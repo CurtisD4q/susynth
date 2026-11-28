@@ -188,12 +188,12 @@ Also new: `:bpf`, `:rbpf`, `:nbpf`, `:nrbpf`, `:band_eq`, `:ring_mod`, `:octaver
 
 All 66 of Sonic Pi's synth names work. Forty-seven are ported straight from Sonic Pi's compiled
 designs, unit generator by unit generator, and were measured against the real synth rendered
-with SuperCollider (pitch, envelope and tone agree to about 1 dB, and they are as loud as the real ones): `:tb303`, `:supersaw`, `:hoover`, `:tech_saws`, `:growl`, `:zawa`,
+with SuperCollider (pitch, envelope and tone agree to about 1 dB): `:tb303`, `:supersaw`, `:hoover`, `:tech_saws`, `:growl`, `:zawa`,
 `:bass_foundation`, `:bass_highend`, `:winwood_lead`, `:subpulse`, `:chiplead`, `:chipbass`, and the
 noise synths `:noise`, `:pnoise` (pink), `:bnoise` (brown), `:gnoise` (gray), `:cnoise` (clip) and
 `:chipnoise`, `:kalimba`, `:gabberkick`, `:rhodey`, `:rodeo` and `:organ_tonewheel` (drawbars and
 rotary speaker), `:prophet`, `:hollow`, `:dark_ambience` (with GVerb), `:blade`, `:dsaw`, `:pretty_bell`, `:dull_bell` and the sixteen `:sc808_` drums (kick, snare, clap, claves, hats, cowbell,
-cymbal, maracas, rim, toms, congas). `:rodeo` has its chorus and compressor (on by default, as in Sonic Pi). `:piano` plays the
+cymbal, maracas, rim, toms, congas; they tune to `note:` as Sonic Pi's do). `:rodeo` has its chorus and compressor (on by default, as in Sonic Pi). `:piano` plays the
 real piano's partials (stretch, level and decay for each note and velocity, measured from the
 real synth) and its hammer noise (measured band by band).
 They read their options by Sonic Pi's names (`cutoff:`, `res:`, `drive:`, `wave:`, `phase:`...)
@@ -202,9 +202,14 @@ does, so two notes differ slightly. Every synth's volume envelope is straight li
 `env_curve:` says otherwise, as in Sonic Pi.
 
 The rest (`:beep`, `:saw`, `:pulse`, `:fm`, `:pluck` and their relatives) are modelled on Sonic Pi's
-designs and checked for pitch and level. `:prophet` is within about 8% of the real level;
+designs and checked for pitch. `:saw`, `:square`/`:pulse` and `:tri` are band-limited, so high notes
+stay clean. `:prophet` is within about 8% of the real level;
 the noise in `:hollow` and `:dark_ambience` is random, so two runs differ by a few dB.
 `:sound_in` (live audio input) is skipped.
+
+Levels: samples and drums play 4 dB under Sonic Pi's level, and the other synths about 17 dB
+under it, as in v0.4.1. The balance between synths is Sonic Pi's, and mixes stay clear of the
+limiter. Sonic Pi's closed hi-hat bursts far past full scale; here it peaks at full scale.
 
 ### Effects
 
@@ -213,7 +218,7 @@ unit of their own with its own stereo bus, effects nest, the tail rings on after
 the effect's `kill_delay`, and `control fx, mix: 0.2` and `kill fx` work on the unit you get from
 `with_fx ... do |fx|`. Stopping a track or live loop stops every unit under it. `:record` with
 `buffer(:name, 8)` records into a buffer that `sample` can play back. The mixer (`Esc`, `m` for the
-pages pop-up) shows the units and the master level. Loudness matches Sonic Pi.
+pages pop-up) shows the units and the master level.
 
 Compatibility: reverb, echo, ping_pong, the filters, distortion, krush, tanh, level, pan, mono,
 normaliser, ring_mod, the moving effects, compressor, octaver, flanger, whammy, band_eq, eq,
@@ -565,8 +570,8 @@ the limiter switch. A level meter shows the output peak. The same controls are i
 Sonic Pi's names and ranges: `set_volume! 0.5`, `set_drive! 0.7`, `set_mixer_control! hpf: 60,
 force_mono: true`, `reset_mixer!`, `set_mixer_invert_stereo!`, `set_mixer_mono_mode!`,
 `set_mixer_standard_stereo!`, `set_mixer_stereo_mode!`, `current_volume` and `current_drive`.
-Notes and samples play at the level they have in Sonic Pi (a full-scale sample peaks at full
-scale), so the same code is as loud here.
+Notes and samples play a little under Sonic Pi's level (see The synths), which leaves headroom
+so the limiter rarely has to work.
 
 ## Keys
 
