@@ -171,6 +171,33 @@ type curveEnv struct {
 	lv, tm []float64
 	shape  int
 	curve  float64
+	n      int     // samples read through ramp or hold
+	a0, a1 float64 // the control-rate values either side of this block
+}
+
+// ramp reads the envelope as an EnvGen.kr multiplying an audio signal does in
+// scsynth: a new value every 64 samples, ramped to from the last one across
+// the block, starting from the envelope's first level.
+func (e *curveEnv) ramp(t float64) float64 {
+	if e.n%64 == 0 {
+		if e.n == 0 {
+			e.a1 = e.lv[0]
+		}
+		e.a0, e.a1 = e.a1, e.at(t)
+	}
+	f := float64(e.n%64) / 64
+	e.n++
+	return e.a0 + (e.a1-e.a0)*f
+}
+
+// hold reads the envelope as a control-rate frequency: a new value every 64
+// samples, held across the block.
+func (e *curveEnv) hold(t float64) float64 {
+	if e.n%64 == 0 {
+		e.a1 = e.at(t)
+	}
+	e.n++
+	return e.a1
 }
 
 func (e *curveEnv) at(t float64) float64 {

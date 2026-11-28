@@ -209,6 +209,8 @@ type Voice struct {
 	envNow                 float64    // the amplitude envelope now, for a native that uses it inside
 	trim                   float32    // this wave's level against Sonic Pi's (waveTrim)
 	lvl                    float32    // this wave's level in v0.4.1 against today's (oldLevel)
+	tri                    float64    // the integrated triangle
+	triOn                  bool
 }
 
 type filterState struct{ lp, hp Filter }
@@ -314,6 +316,9 @@ func New(word string, sr, delay, gate int, p Params, seed uint32) (*Voice, error
 		v.nat = mk(v, func(k string, d float64) float64 {
 			if x, ok := p.Opt[k]; ok {
 				return x
+			}
+			if k == "note" && p.Note > 0 { // the drums tune to the note played
+				return p.Note
 			}
 			return d
 		})
@@ -592,6 +597,23 @@ const ToneGain = 0.9
 var oldLevel = map[string]float32{"sine": 0.248, "saw": 0.316, "square": 0.211, "tri": 0.174,
 	"dtri": 0.178, "dpulse": 0.285, "dsaw": 0.237, "fm": 0.188, "pluck": 0.248, "dullbell": 0.447}
 
+// portedLevel is where the other melodic synths sit: 12.9 dB below Sonic
+// Pi's level, the median of the plain waves above, so Sonic Pi's balance
+// between synths is kept and mixes stay clear of the limiter. The drums stay
+// at Sonic Pi's level, level with the samples, as in v0.4.1.
+const portedLevel = 0.226
+
+func init() {
+	for _, s := range SonicSynths {
+		if _, ok := oldLevel[s.Wave]; ok || isDrumWave(s.Wave) {
+			continue
+		}
+		oldLevel[s.Wave] = portedLevel
+	}
+}
+
+func isDrumWave(w string) bool { return strings.HasPrefix(w, "sc808_") || w == "gabberkick" }
+
 // sampleEnv is the sample's own envelope at this frame: a linear attack, then
 // a linear release either after the held length or ending with the sample.
 func (v *Voice) sampleEnv() float32 {
@@ -696,17 +718,22 @@ func (v *Voice) toneBody() float32 {
 		v.phase += v.freq * 2 * math.Pi / v.sr
 		s = float32(math.Sin(v.phase))
 	case "tri":
-		v.phase += v.freq / v.sr
+		// the band-limited square below, integrated, so high notes do not
+		// alias; a gentle pull toward the plain triangle keeps it centred
+		dt := v.freq / v.sr
+		v.phase += dt
 		v.phase -= math.Floor(v.phase)
-		s = float32(4*math.Abs(v.phase-0.5) - 1)
-	case "square":
-		v.phase += v.freq / v.sr
-		v.phase -= math.Floor(v.phase)
-		if v.phase < 0.5 {
-			s = 0.6
-		} else {
-			s = -0.6
+		if !v.triOn {
+			v.tri, v.triOn = 4*math.Abs(v.phase-0.5)-1, true
 		}
+		v.tri += 4 * dt * blepPulse(v.phase, dt, 0.5)
+		v.tri += 0.002 * (4*math.Abs(v.phase-0.5) - 1 - v.tri)
+		s = float32(v.tri)
+	case "square":
+		dt := v.freq / v.sr
+		v.phase += dt
+		v.phase -= math.Floor(v.phase)
+		s = float32(-0.6 * blepPulse(v.phase, dt, 0.5)) // band-limited
 		v.lp += 0.35 * (s - v.lp)
 		s = v.lp
 	case "fm":
