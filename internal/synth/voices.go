@@ -208,6 +208,7 @@ type Voice struct {
 	nat                    *native    // native.go: a Sonic Pi design ported as it is
 	envNow                 float64    // the amplitude envelope now, for a native that uses it inside
 	trim                   float32    // this wave's level against Sonic Pi's (waveTrim)
+	lvl                    float32    // this wave's level in v0.4.1 against today's (oldLevel)
 }
 
 type filterState struct{ lp, hp Filter }
@@ -227,6 +228,10 @@ func New(word string, sr, delay, gate int, p Params, seed uint32) (*Voice, error
 	v.trim = 1
 	if x, ok := waveTrim[p.Wave]; ok {
 		v.trim = x
+	}
+	v.lvl = 1
+	if x, ok := oldLevel[p.Wave]; ok {
+		v.lvl = x
 	}
 	if v.speed <= 0 {
 		v.speed = 1
@@ -569,17 +574,23 @@ func (v *Voice) sample() float32 {
 	return v.tone()
 }
 
-// ToneGain is the level every voice is played at. The engine trims each voice
-// by 0.8 and the master stage by 28800/32768, so this makes a note come out
-// at the level Sonic Pi's synth or sample has before its mixer (a full-scale
-// sample peaks at full scale).
+// ToneGain is the level every voice is played at: v0.4.1's 0.9, which leaves
+// 4 dB of headroom below Sonic Pi's level (1 / (0.8 * 28800/32768), where a
+// full-scale sample peaks at full scale). The hotter level made mixes run
+// into the limiter.
 // waveTrim brings the modelled waves to the level of the real synth (measured
 // by rendering both): the ported designs need none.
 var waveTrim = map[string]float32{"blade": 0.324, "hollow": 0.188, "ambience": 0.069,
 	"tri": 1.44, "dtri": 1.72, "fm": 1.33, "pluck": 1.4, "saw": 0.785, "prophet": 0.725, "square": 1.17, "dsaw": 1.25,
 	"bell": 0.83, "dullbell": 0.83}
 
-const ToneGain = 1 / (0.8 * 28800.0 / 32768)
+const ToneGain = 0.9
+
+// oldLevel puts the plain waves back at the level they had in v0.4.1, which
+// was 7 to 15 dB below Sonic Pi's (measured by rendering one note in both
+// versions). The ported designs keep Sonic Pi's balance.
+var oldLevel = map[string]float32{"sine": 0.248, "saw": 0.316, "square": 0.211, "tri": 0.174,
+	"dtri": 0.178, "dpulse": 0.285, "dsaw": 0.237, "fm": 0.188, "pluck": 0.248, "dullbell": 0.447}
 
 // sampleEnv is the sample's own envelope at this frame: a linear attack, then
 // a linear release either after the held length or ending with the sample.
@@ -667,18 +678,18 @@ func (v *Voice) toneBody() float32 {
 		}
 		if v.nat.lr != nil {
 			l, r := v.nat.lr()
-			v.right = float32(r) * env * ToneGain
-			return float32(l) * env * ToneGain
+			v.right = float32(r) * env * ToneGain * v.lvl
+			return float32(l) * env * ToneGain * v.lvl
 		}
 		x := v.nat.next()
 		if v.nat.done != nil && v.nat.done() {
 			v.done = true
 		}
-		return float32(x) * env * ToneGain
+		return float32(x) * env * ToneGain * v.lvl
 	}
 	var s float32
 	if extWaves[v.wave] {
-		return v.toneExt() * env * ToneGain * v.trim * float32(v.so.velGain(v.wave))
+		return v.toneExt() * env * ToneGain * v.trim * v.lvl * float32(v.so.velGain(v.wave))
 	}
 	switch v.wave {
 	case "sine":
@@ -731,5 +742,5 @@ func (v *Voice) toneBody() float32 {
 		v.lp += 0.3 * (raw - v.lp)
 		s = v.lp
 	}
-	return s * env * ToneGain * v.trim
+	return s * env * ToneGain * v.trim * v.lvl
 }

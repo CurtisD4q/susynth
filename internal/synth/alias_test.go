@@ -45,9 +45,10 @@ func TestSawKeepsItsLevel(t *testing.T) {
 		s += v * v
 	}
 	rms := math.Sqrt(s / float64(len(x)))
-	// the old naive saw measured 0.279 here, before voices were raised to
-	// the level of Sonic Pi's (ToneGain) and the saw trimmed to its measured level
-	want := 0.279 * ToneGain / 0.35 * float64(waveTrim["saw"])
+	// the old naive saw measured 0.279 here at a voice level of 0.35; voices
+	// now play at ToneGain, trimmed to Sonic Pi's (waveTrim) and then back to
+	// v0.4.1's level (oldLevel)
+	want := 0.279 * ToneGain / 0.35 * float64(waveTrim["saw"]*oldLevel["saw"])
 	if rms < want*0.97 || rms > want*1.03 {
 		t.Fatalf("saw C3 rms %.3f, want about %.3f", rms, want)
 	}
