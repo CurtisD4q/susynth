@@ -43,7 +43,8 @@ func TestSonicPiVoices(t *testing.T) {
 			w0 = want / 2 // its half-rate pulse makes the period an octave down
 		}
 		semis := math.Abs(12 * math.Log2(f/w0))
-		if semis > 0.5 || rms < 0.02 || rms > 1.0 || math.IsNaN(rms) {
+		// dark_ambience is a quiet pad in Sonic Pi too, hence the low floor
+		if semis > 0.5 || rms < 0.004 || rms > 1.0 || math.IsNaN(rms) {
 			t.Errorf("%s: %.1f Hz (want %.1f), level %.3f", w, f, want, rms)
 		}
 	}
@@ -122,5 +123,31 @@ func TestSynthOptionsVoices(t *testing.T) {
 	}
 	if d := diff(voiceWith(t, "saw", nil), voiceWith(t, "saw", map[string]float64{"mr": 7, "mp": 0.25})); d < 0.01 {
 		t.Errorf("mod sweep changed nothing (%.4f)", d)
+	}
+}
+
+// A tuned drum plays the note it is given, as Sonic Pi's do: a tom an octave
+// up rings an octave higher.
+func TestDrumsFollowTheNote(t *testing.T) {
+	crossings := func(note float64) int {
+		sr := 48000
+		v, err := New("60", sr, 0, sr, Params{Gain: 1, Speed: 1, Wave: "sc808_tomlo", Note: note, Release: 0.5}, 3)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, last := 0, 0.0
+		for i := 0; i < sr/2; i++ {
+			l, _ := v.Next()
+			x := float64(l)
+			if i > sr/5 && (x > 0) != (last > 0) {
+				n++
+			}
+			last = x
+		}
+		return n
+	}
+	lo, hi := crossings(40), crossings(52)
+	if r := float64(hi) / float64(lo); r < 1.8 || r > 2.2 {
+		t.Fatalf("tom at note 52 crosses zero %d times, at 40 %d (ratio %.2f, want 2)", hi, lo, r)
 	}
 }

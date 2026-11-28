@@ -183,7 +183,7 @@ func init() {
 		func(f *simpleFX, out, in []float32) {
 			s := f.st.(*whammy)
 			gs := math.Max(f.g("grainsize"), 0.001)
-			gf := f.g("transpose") / gs
+			gf := math.Pow(2, f.g("transpose")/12) / gs // midiratio(transpose) / grainsize
 			for i := 0; i+1 < len(in); i += 2 {
 				// LFSaw(gf, 1.0) for the left, LFSaw(gf, 0.0) for the right; SinOsc windows at -pi/2 and +pi/2
 				for ch := 0; ch < 2; ch++ {

@@ -62,7 +62,8 @@ func drum(v *Voice, gen func(t float64) float64) *native {
 }
 
 // env is a SuperCollider envelope with one curve (shape 5), given as the
-// starting level, then (level, time) pairs.
+// starting level, then (level, time) pairs. Sonic Pi's drums run every
+// envelope at control rate, so the drums read them with ramp and hold.
 func env(curve float64, init float64, pairs ...float64) *curveEnv {
 	e := &curveEnv{lv: []float64{init}, shape: 5, curve: curve}
 	for i := 0; i+1 < len(pairs); i += 2 {
@@ -143,13 +144,13 @@ func newBassdrum(v *Voice, o func(string, float64) float64) *native {
 	lim := newNormalizer(0.5, 0.01, v.sr)
 	lim.limit = true
 	return drum(v, func(t float64) float64 {
-		fa, fb := fe1.at(t), fe2.at(t)
+		fa, fb := fe1.hold(t), fe2.hold(t)
 		p1 += fa / v.sr
 		p2 += fa / v.sr
 		p3 += fb / v.sr
-		a := e1.at(t)
+		a := e1.ramp(t)
 		tri := lfTriAt(p2 + 1.5708/4)
-		x := math.Cos(2*math.Pi*p1)*a + tri*e2.at(t)*0.05
+		x := math.Cos(2*math.Pi*p1)*a + tri*e2.ramp(t)*0.05
 		x += hp.run(math.Cos(2*math.Pi*p3) * a * 2)
 		return lim.run(x*2.5) * 2
 	})
@@ -169,8 +170,8 @@ func newSnare(v *Voice, o func(string, float64) float64) *native {
 	return drum(v, func(t float64) float64 {
 		pa += fa / v.sr
 		pb += fb / v.sr
-		x := (math.Cos(2*math.Pi*pa)*0.6 + math.Cos(2*math.Pi*pb)*0.7) * e2.at(t) * 2.5 * (1 - mix)
-		x += lpf.run(hpf.run(white(v))) * e1.at(t) * mix
+		x := (math.Cos(2*math.Pi*pa)*0.6 + math.Cos(2*math.Pi*pb)*0.7) * e2.ramp(t) * 2.5 * (1 - mix)
+		x += lpf.run(hpf.run(white(v))) * e1.ramp(t) * mix
 		return head.run(x * 2)
 	})
 }
@@ -185,10 +186,10 @@ func newClap(v *Voice, o func(string, float64) float64) *native {
 	l2 := lowpass2(lz, v.sr)
 	var bp scBPF
 	return drum(v, func(t float64) float64 {
-		n2 := white(v) * e2.at(t)
-		x := (white(v)*e1.at(t)*1.4 + n2)
+		n2 := white(v) * e2.ramp(t)
+		x := (white(v)*e1.ramp(t)*1.4 + n2)
 		x = bp.run(h1.run(x), lz, 0.5, v.sr)
-		tail := l2.run(h2.run(white(v)*e3.at(t)*0.02)) * rev
+		tail := l2.run(h2.run(white(v)*e3.ramp(t)*0.02)) * rev
 		return x*1.5 + tail
 	})
 }
@@ -199,7 +200,7 @@ func newClaves(v *Voice, o func(string, float64) float64) *native {
 	var p float64
 	return drum(v, func(t float64) float64 {
 		p += f / v.sr
-		return math.Cos(2*math.Pi*p) * e.at(t)
+		return math.Cos(2*math.Pi*p) * e.ramp(t)
 	})
 }
 
@@ -214,7 +215,11 @@ func newClosedHihat(v *Voice, o func(string, float64) float64) *native {
 	return drum(v, func(t float64) float64 {
 		s := bank.sum(v.sr)
 		x := hp.run(bp.run(s, lz, 1, v.sr)) + bh.run(bb.run(s))
-		return pk.run(x) * e.at(t) * 12
+		// Sonic Pi's design ends "* 12", which bursts to 12.9 times full
+		// scale for ~15 ms, so in Sonic Pi its mixer's limiter pins the
+		// hit at full scale. Scaled here so it peaks there itself rather
+		// than being crushed by the master stage.
+		return pk.run(x) * e.ramp(t) * 12 / 12.9
 	})
 }
 
@@ -233,7 +238,7 @@ func newOpenHihat(v *Voice, o func(string, float64) float64) *native {
 	return drum(v, func(t float64) float64 {
 		x := bank.sum(v.sr) * 0.6
 		x = hs.run(h2.run(h1.run(pk.run(bp.run(sh.run(x), cz, 1, v.sr)))))
-		return lp.run(x*e1.at(t)*0.6+x*e2.at(t)) * 7
+		return lp.run(x*e1.ramp(t)*0.6+x*e2.ramp(t)) * 7
 	})
 }
 
@@ -246,7 +251,7 @@ func newCowbell(v *Voice, o func(string, float64) float64) *native {
 	var pa, pb lfPulse
 	return drum(v, func(t float64) float64 {
 		s := pb.at(fb, 0.5, v.sr) + pa.at(fa, 0.5, v.sr)
-		return lp.run(hp.run((s*e2.at(t)*6+s*e1.at(t))/6)) * 1
+		return lp.run(hp.run((s*e2.ramp(t)*6+s*e1.ramp(t))/6)) * 1
 	})
 }
 
@@ -271,7 +276,7 @@ func newCymbal(v *Voice, o func(string, float64) float64) *native {
 		a := a5.run(a4.run(a3.run(abp.run(a1.run(s), 3000, 1, v.sr))))
 		b := b6.run(b5.run(b4.run(b3.run(bbp.run(b1.run(s), 7400, 1, v.sr)))))
 		c := c5.run(c4.run(c3.run(cbp.run(c1.run(s), 6500, 1, v.sr)))) * 2
-		x := a*e1.at(t)*tone*0.008 + b*e2.at(t)*0.3 + b*e3.at(t)*0.6 + c*e4.at(t)
+		x := a*e1.ramp(t)*tone*0.008 + b*e2.ramp(t)*0.3 + b*e3.ramp(t)*0.6 + c*e4.ramp(t)
 		return out.run(x) * 12
 	})
 }
@@ -279,7 +284,7 @@ func newCymbal(v *Voice, o func(string, float64) float64) *native {
 func newMaracas(v *Voice, o func(string, float64) float64) *native {
 	e := env(o("decay_curve", -250), 0.3, 1, o("click", 0.027), 0, o("decay", 0.07))
 	hp := highpass2(midicps(o("hpf", 113)), v.sr)
-	return drum(v, func(t float64) float64 { return hp.run(white(v) * e.at(t)) })
+	return drum(v, func(t float64) float64 { return hp.run(white(v) * e.ramp(t)) })
 }
 
 func newRimshot(v *Voice, o func(string, float64) float64) *native {
@@ -291,7 +296,7 @@ func newRimshot(v *Voice, o func(string, float64) float64) *native {
 	var pa lfPulse
 	var pb float64
 	return drum(v, func(t float64) float64 {
-		a := e.at(t)
+		a := e.ramp(t)
 		pb += fb / v.sr
 		x := pa.at(fa, 0.8, v.sr)*a + lfTriAt(pb+0.25)*a + white(v)*a*0.46
 		return lp.run(hp.run(pk.run(x)))
@@ -306,8 +311,9 @@ func tuned(note, decay, click, d1, d2, dc float64) nativeMaker {
 		e := env(o("decay_curve", dc), o("click", click), 1, 0, 0, o("decay", decay))
 		var p float64
 		return drum(v, func(t float64) float64 {
-			p += fe.at(t) / v.sr
-			return math.Cos(2*math.Pi*p) * e.at(t)
+			a := e.ramp(t)
+			p += fe.hold(t) / v.sr
+			return math.Cos(2*math.Pi*p) * a
 		})
 	}
 }
@@ -315,7 +321,7 @@ func tuned(note, decay, click, d1, d2, dc float64) nativeMaker {
 // drumNotes are the notes the tuned 808 drums play when the code names none.
 var drumNotes = map[string]float64{"sc808_bassdrum": 34, "sc808_snare": 65, "sc808_claves": 99, "sc808_cowbell": 79.5898,
 	"sc808_rimshot": 92, "sc808_tomlo": 40, "sc808_tommid": 44, "sc808_tomhi": 52,
-	"sc808_congalo": 52, "sc808_congamid": 57, "sc808_congahi": 65}
+	"sc808_congalo": 52, "sc808_congamid": 57, "sc808_congahi": 65, "gabberkick": 34}
 
 // DefaultNote is the note a synth plays when none is given, if its design has
 // one of its own.
