@@ -175,15 +175,32 @@ type curveEnv struct {
 	a0, a1 float64 // the control-rate values either side of this block
 }
 
+// krAt is the value an EnvGen.kr gives for control block j: scsynth runs
+// each segment for a whole number of blocks (its time rounded down, at least
+// one), and block j shows the level after j+1 of them.
+func (e *curveEnv) krAt(j int, sr float64) float64 {
+	b := float64(j + 1)
+	lev := e.lv[0]
+	for i, d := range e.tm {
+		c := math.Max(1, math.Floor(d*sr/64))
+		if b <= c {
+			return shapeAt(e.shape, e.curve, lev, e.lv[i+1], b/c)
+		}
+		b -= c
+		lev = e.lv[i+1]
+	}
+	return lev
+}
+
 // ramp reads the envelope as an EnvGen.kr multiplying an audio signal does in
 // scsynth: a new value every 64 samples, ramped to from the last one across
 // the block, starting from the envelope's first level.
-func (e *curveEnv) ramp(t float64) float64 {
+func (e *curveEnv) ramp(sr float64) float64 {
 	if e.n%64 == 0 {
 		if e.n == 0 {
 			e.a1 = e.lv[0]
 		}
-		e.a0, e.a1 = e.a1, e.at(t)
+		e.a0, e.a1 = e.a1, e.krAt(e.n/64, sr)
 	}
 	f := float64(e.n%64) / 64
 	e.n++
@@ -192,9 +209,9 @@ func (e *curveEnv) ramp(t float64) float64 {
 
 // hold reads the envelope as a control-rate frequency: a new value every 64
 // samples, held across the block.
-func (e *curveEnv) hold(t float64) float64 {
+func (e *curveEnv) hold(sr float64) float64 {
 	if e.n%64 == 0 {
-		e.a1 = e.at(t)
+		e.a1 = e.krAt(e.n/64, sr)
 	}
 	e.n++
 	return e.a1
