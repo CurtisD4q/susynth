@@ -168,13 +168,61 @@ rescue SyntaxError
   code
 end
 
-def __stable_hash(s)
-  s.to_s.bytes.reduce(5381) { |h, b| ((h * 33) ^ b) & 0x7fffffff }
+# SPRng is Sonic Pi's random stream (SonicPi::Core::SPRand): every random
+# number is read from a fixed table of 441000 values, at seed + index, so the
+# same code makes the same choices as in Sonic Pi. Each thread has its own;
+# nidx counts the threads it has started, which seeds them.
+$__rstreams = {}
+class SPRng
+  attr_accessor :seed, :idx, :nidx, :src
+  def initialize(seed = 0, idx = 0, nidx = 0, src = :white)
+    @seed, @idx, @nidx, @src = seed, idx, nidx, src
+  end
+
+  def peek(max = 1, i = @idx, s = @seed)
+    d = $__rstreams[@src] || $__rstreams[:white]
+    return Random.rand * max unless d
+    j = (((s + i) + 1) % 441000).to_i # scsynth swallows the first value
+    v = d.getbyte(2 * j) | (d.getbyte(2 * j + 1) << 8)
+    v -= 65536 if v >= 32768
+    (v / 32768.0) * max
+  end
+
+  def rand!(max = 1)
+    i = @idx
+    @idx += 1
+    peek(max, i)
+  end
+
+  def rand_i!(max) = rand!(max).to_i
+
+  # child is the stream of a thread this one starts (in_thread, live_loop)
+  def child(seed = nil)
+    unless seed
+      seed = peek(441000, @nidx)
+      @nidx += 1
+    end
+    SPRng.new(seed + @seed, 0, @nidx, @src)
+  end
+
+  # shuffle as Sonic Pi does it: swaps read from a stream seeded from this one
+  def shuffle(a)
+    a = a.dup
+    os, oi = @seed, @idx
+    @seed, @idx = rand_i!(441000), 0
+    n = a.size
+    n.times do
+      x, y = rand!(n).to_i, rand!(n).to_i
+      a[x], a[y] = a[y], a[x]
+    end
+    @seed, @idx = os, oi + 1
+    a
+  end
 end
 
 def __default_ctx
   { bpm: 60.0, synth: :beep, sdef: {}, smpdef: {}, transpose: 0, octave: 0,
-    rng: Random.new(0), ticks: {}, density: 1.0 }
+    rng: SPRng.new, ticks: {}, density: 1.0 }
 end
 
 $__main_ctx = __default_ctx
@@ -183,9 +231,9 @@ def __ctx
   $__cur ? $__cur.ctx : $__main_ctx
 end
 
-def __inherit(c, seed)
+def __inherit(c, rng)
   { bpm: c[:bpm], synth: c[:synth], sdef: c[:sdef].dup, smpdef: c[:smpdef].dup,
-    transpose: c[:transpose], octave: c[:octave], rng: Random.new(seed), ticks: {}, density: 1.0 }
+    transpose: c[:transpose], octave: c[:octave], rng: rng || SPRng.new, ticks: {}, density: 1.0 }
 end
 
 def __buffer_line(locs)
@@ -214,7 +262,10 @@ def __spawn(kind, name, parent, at, ctx: nil, &body)
   th.run_id = parent&.run_id
   th.mute_until = parent&.mute_until
   th.iteration = 0
-  th.ctx = ctx || __inherit(parent ? parent.ctx : $__main_ctx, __stable_hash(name))
+  # a run starts at seed 0, as each run does in Sonic Pi; threads seed theirs
+  # from their parent's stream
+  pc = parent ? parent.ctx : $__main_ctx
+  th.ctx = ctx || __inherit(pc, kind == :run ? SPRng.new : pc[:rng].child)
   th.fiber = Fiber.new do
     begin
       catch(:susynth_nosleep) { body.call(th) }
@@ -460,6 +511,10 @@ def live_loop(name = nil, **opts, &blk)
   name = name.to_sym
   parent = __need_thread("live_loop")
   cur = $__loops[[parent.deck, name]]
+  # Sonic Pi starts every live_loop with in_thread, which seeds the thread
+  # from the parent's stream even when the loop is already running
+  rng = parent.ctx[:rng].child
+  rng.seed, rng.idx, rng.nidx = opts[:seed], 0, 0 if opts[:seed]
   if cur && cur.alive
     if !$__swap || cur.pass_start.nil?
       # Sonic Pi's way, and a loop still waiting for its first pass: the new
@@ -473,14 +528,14 @@ def live_loop(name = nil, **opts, &blk)
     __loop_version(name, blk, parent.ctx, parent, cur.pass_start, prev: cur, mute_until: parent.time)
     return nil
   end
-  __loop_version(name, blk, parent.ctx, parent, parent.time, opts: opts)
+  __loop_version(name, blk, parent.ctx, parent, parent.time, opts: opts, rng: rng)
   nil
 end
 
 # __loop_version starts a thread for a live_loop. With prev it continues
 # prev's pass: the same ticks, random numbers and pass number.
-def __loop_version(name, blk, pctx, parent, at, opts: {}, prev: nil, mute_until: nil)
-  th = __spawn(:loop, name, parent, at, ctx: __inherit(pctx, __stable_hash(name))) do |me|
+def __loop_version(name, blk, pctx, parent, at, opts: {}, prev: nil, mute_until: nil, rng: nil)
+  th = __spawn(:loop, name, parent, at, ctx: __inherit(pctx, rng)) do |me|
     __loop_body(me, opts)
   end
   th.block, th.block_ctx, th.mute_until, th.prev = blk, pctx, mute_until, prev
@@ -502,7 +557,7 @@ def __loop_body(me, opts)
     if me.next_block
       me.block, me.block_ctx = me.next_block, me.next_ctx
       me.run_id = me.next_run if me.next_run
-      nc = __inherit(me.next_ctx, 0)
+      nc = __inherit(me.next_ctx, nil)
       nc[:rng], nc[:ticks] = me.ctx[:rng], me.ctx[:ticks]
       me.ctx = nc
       me.next_block = nil
@@ -546,7 +601,7 @@ def __loop_fallback(me)
   gb = me.good_block
   return if gb.nil? || gb.equal?(me.block) || me.pass_start.nil?
   at = me.pass_start
-  fb = __spawn(:loop, me.name, me, at, ctx: __inherit(me.good_ctx, __stable_hash(me.name))) do |t|
+  fb = __spawn(:loop, me.name, me, at, ctx: __inherit(me.good_ctx, nil)) do |t|
     __loop_body(t, {})
   end
   fb.block, fb.block_ctx, fb.run_id = gb, me.good_ctx, me.good_run
@@ -559,11 +614,12 @@ def __loop_fallback(me)
   __send("log", ":#{me.name} went back to the version that worked")
 end
 
-def in_thread(name: nil, delay: 0, sync: nil, **_opts, &blk)
+def in_thread(name: nil, delay: 0, sync: nil, seed: nil, **_opts, &blk)
   parent = __need_thread("in_thread")
   n = name ? name.to_sym : :thread
+  rng = parent.ctx[:rng].child(seed) # before the name check, as in Sonic Pi
   return nil if name && $__run.any? { |t| t.name == n }
-  __spawn(:thread, n, parent, parent.time) do
+  __spawn(:thread, n, parent, parent.time, ctx: __inherit(parent.ctx, rng)) do
     sync(sync) if sync
     sleep(delay) if delay.to_f > 0
     blk.call
@@ -865,9 +921,9 @@ class Ring
   def ring = self
   def tick(k = :___default, **o) = self[tick_counter_advance(k, o)]
   def look(k = :___default, **_o) = self[__ctx[:ticks].fetch(k, 0)]
-  def choose = @a.empty? ? nil : @a[__ctx[:rng].rand(@a.size)]
+  def choose = (i = __ctx[:rng].rand_i!(@a.size)) && (@a.empty? ? nil : @a[i % @a.size])
   def pick(n = 1) = Ring.new(Array.new(n) { choose })
-  def shuffle = Ring.new(@a.__orig_shuffle(random: __ctx[:rng]))
+  def shuffle = Ring.new(__ctx[:rng].shuffle(@a))
   def reverse = Ring.new(@a.reverse)
   def rotate(n = 1) = Ring.new(@a.rotate(n))
   def mirror = Ring.new(@a + @a.reverse)
@@ -946,6 +1002,13 @@ def range(s, e, step_or_opts = 1, step: nil, inclusive: false, **_ignored)
   end
   Ring.new(out.map { |v| v == v.round && s.is_a?(Integer) && st == st.round ? v.round : v })
 end
+def stretch(*args)
+  raise ArgumentError, "stretch needs an even number of arguments, you passed: #{args.size}" unless args.size.even?
+  Ring.new(args.each_slice(2).flat_map do |vals, n|
+    vals = [vals] unless vals.respond_to?(:flat_map)
+    knit(*vals.flat_map { |v| [v, n] }).to_a
+  end)
+end
 
 def line(s, f, steps: 4, inclusive: false)
   n = steps.to_i
@@ -954,17 +1017,26 @@ def line(s, f, steps: 4, inclusive: false)
   Ring.new(Array.new(n) { |i| s + d * i })
 end
 
-def spread(hits, total, rotate: 0)
+# spread is Sonic Pi's Bjorklund: the same hits in the same places.
+def __redistribute(v1, v2)
+  out = []
+  out.unshift(v1.shift + v2.shift) while !v1.empty? && !v2.empty?
+  v1.empty? ? [out, v2] : [out, v1]
+end
+def spread(hits, total, rotate: nil, **_o)
   hits, total = hits.to_i, total.to_i
-  raise ArgumentError, "spread needs hits ≤ total" if hits > total || total <= 0
-  pattern = Array.new(total) { |i| ((i * hits) % total) < hits }
-  first = pattern.index(true) || 0
-  pattern = pattern.rotate(first)
-  rotate.to_i.times do
-    pattern = pattern.rotate(1)
-    pattern = pattern.rotate(1) until pattern.first || pattern.none?
+  return Ring.new([true] * total) if hits >= total
+  return Ring.new([false] * total) if hits <= 0
+  v1, v2 = __redistribute([[true]] * hits, [[false]] * (total - hits))
+  v1, v2 = __redistribute(v1, v2) while v2.length > 1
+  res = (v1 + v2).flatten
+  if rotate.is_a?(Numeric)
+    n = rotate.abs
+    while n > 0
+      n -= 1 if res.rotate!.first == true
+    end
   end
-  Ring.new(pattern)
+  Ring.new(res)
 end
 
 def quantise(n, step) = (n.to_f / step).round * step
@@ -972,35 +1044,54 @@ alias quantize quantise
 def factor?(a, b) = (a % b).zero?
 
 # randomness: deterministic per thread, like Sonic Pi
-def rrand(a, b, **_o) = a + __ctx[:rng].rand * (b - a)
+def rrand(a, b, step: nil, **_o)
+  a, b, q = note(a), note(b), step
+  return q ? quantise(a, q) : a if a == b
+  r = __ctx[:rng].rand!((a - b).abs) + [a, b].min
+  q ? quantise(r, q) : r
+end
 def __range_args(r) = [r.begin.to_f, r.end.to_f]
-def rrand_i(a, b, **_o) = a.to_i + __ctx[:rng].rand((b.to_i - a.to_i).abs + 1) * (b < a ? -1 : 1)
-def rand(m = 1) = m.is_a?(Range) ? rrand(*__range_args(m)) : __ctx[:rng].rand * m
-def rand_i(m = 2) = m.is_a?(Range) ? rrand_i(m.begin, m.end) : __ctx[:rng].rand(m.to_i)
-def rand_look(m = 1) = Random.new(__ctx[:rng].seed + 1).rand * m
-def dice(n = 6) = __ctx[:rng].rand(n.to_i) + 1
-def one_in(n) = __ctx[:rng].rand(n.to_i).zero?
+def rrand_i(a, b, **_o)
+  a, b = note(a), note(b)
+  return a if a == b
+  __ctx[:rng].rand_i!((a - b).abs.to_i + 1) + [a, b].min
+end
+def rand(m = 1)
+  return 0.0 if m == 0
+  m.is_a?(Range) ? rrand(note(m.min), note(m.max)) : __ctx[:rng].rand!(m)
+end
+def rand_i(m = 2)
+  return 0 if m == 0
+  m.is_a?(Range) ? rrand_i(m.min, m.max) : __ctx[:rng].rand_i!(note(m))
+end
+def rand_look(*a) = (r = rand(*a)) && rand_back && r
+def dice(n = 6) = rrand_i(1, n)
+def one_in(n) = n.to_i < 1 ? false : rrand_i(1, n.to_i) == 1
 
 # on runs its block only when the condition is true (Sonic Pi's `on`).
 def on(cond, &blk) = cond ? blk.call : nil
-def choose(list) = list.to_a.empty? ? nil : list.to_a[__ctx[:rng].rand(list.to_a.size)]
+def choose(list = nil) = list.nil? ? ->(c) { c.to_a.choose } : list.to_a.choose
 # pick with no list is a sample filter: sample "tabla_", pick
 def pick(list = nil, n = 1, **_o)
   return ->(names) { [choose(names)] } if list.nil?
   Ring.new(Array.new(n) { choose(list) })
 end
-def shuffle(list) = Ring.new(list.to_a.shuffle(random: __ctx[:rng]))
-def use_random_seed(s) = (__ctx[:rng] = Random.new(s.to_i)) && nil
+def shuffle(list) = list.respond_to?(:shuffle) ? list.shuffle : list.to_a.shuffle
+def use_random_seed(s)
+  r = __ctx[:rng]
+  r.seed, r.idx, r.nidx = s, 0, 0
+  nil
+end
 def with_random_seed(s, &blk)
-  c = __ctx
-  old = c[:rng]
-  c[:rng] = Random.new(s.to_i)
+  r = __ctx[:rng]
+  os, oi, on = r.seed, r.idx, r.nidx
+  r.seed, r.idx, r.nidx = s, 0, 0
   blk.call
 ensure
-  c[:rng] = old if c
+  r.seed, r.idx, r.nidx = os, oi, on if r
 end
-def rand_reset = nil
-def rand_skip(_n = 1) = nil
+def rand_reset = (__ctx[:rng].idx = 0) && nil
+def rand_skip(n = 1) = (__ctx[:rng].idx += n) && __ctx[:rng].peek
 
 # ---- sound ---------------------------------------------------------------------------
 
@@ -1366,7 +1457,7 @@ def __sample_region(o)
     n = (o[:num_slices] || 16).to_i
     n = 16 if n <= 0
     sl = o[:slice]
-    sl = __ctx[:rng].rand(n) if sl == :rand
+    sl = __ctx[:rng].rand_i!(n) if sl == :rand
     sl = sl.to_i % n
     a, w = sl.to_f / n, 1.0 / n
     st, fi = a + st * w, a + fi * w
@@ -1627,8 +1718,8 @@ class Array
   # numbers, so every run of the same code sounds the same
   alias_method :__orig_shuffle, :shuffle
   alias_method :__orig_sample, :sample
-  def shuffle(*a, **o) = $__cur && o.empty? ? __orig_shuffle(random: __ctx[:rng]) : __orig_shuffle(*a, **o)
-  def sample(*a, **o) = $__cur && a.empty? && o.empty? ? choose : __orig_sample(*a, **o)
+  def shuffle(*a, **o) = $__cur && a.empty? && o.empty? ? __ctx[:rng].shuffle(self) : __orig_shuffle(*a, **o)
+  def sample(*a, **o) = $__cur && a.empty? && o.empty? ? self[__ctx[:rng].rand!(size).to_i] : __orig_sample(*a, **o)
 end
 
 class Ring
@@ -1665,8 +1756,8 @@ def math_scale(v, lo, hi, nlo, nhi) = nlo + (v - lo).to_f * (nhi - nlo) / (hi - 
 def pitch_to_ratio(m) = 2.0**(m.to_f / 12)
 def ratio_to_pitch(r) = 12 * Math.log2(r.to_f)
 def rdist(width, centre = 0, **_o) = centre + rrand(-width, width)
-def rand_back(_n = 1) = nil
-def rand_i_look(m = 2) = Random.new(__ctx[:rng].seed + 1).rand(m.to_i)
+def rand_back(n = 1) = (__ctx[:rng].idx -= n) && __ctx[:rng].peek
+def rand_i_look(*a) = (r = rand_i(*a)) && rand_back && r
 def tuplets(list, **_o) = Ring.new(list.to_a)
 
 # time_warp plays its block a little earlier or later (in beats) without
@@ -1717,8 +1808,8 @@ def current_synth_defaults = __ctx[:sdef]
 def current_sample_defaults = __ctx[:smpdef]
 def current_beat_duration = 60.0 / current_bpm
 def current_bpm_mode = :normal
-def current_random_seed = __ctx[:rng].seed
-def current_random_source = :white
+def current_random_seed = __ctx[:rng].idx + __ctx[:rng].seed
+def current_random_source = __ctx[:rng].src
 def current_sched_ahead_time = 0.5
 def current_time = Time.at(0) + ($__cur ? $__cur.time : 0)
 def current_debug = false
@@ -1754,8 +1845,20 @@ def ndefine(name, &blk) = define(name, &blk)
 def comment(*_a) = nil
 def uncomment(*_a, &blk) = blk&.call
 
-def use_random_source(_s) = nil
-def with_random_source(_s, &blk) = blk&.call
+RANDOM_SOURCES = %w[white pink light_pink dark_pink perlin].freeze
+def __random_source(t)
+  return t.to_sym if RANDOM_SOURCES.include?(t.to_s)
+  raise ArgumentError, "invalid noise type '#{t}' - please use one of :white, :pink, :light_pink, :dark_pink or :perlin instead"
+end
+def use_random_source(t) = (__ctx[:rng].src = __random_source(t)) && nil
+def with_random_source(t, &blk)
+  r = __ctx[:rng]
+  old = r.src
+  r.src = __random_source(t)
+  blk.call
+ensure
+  r.src = old if r
+end
 
 def kill(node = nil, **_o)
   return __kill_named(node) if node.is_a?(Symbol) || node.is_a?(String)
@@ -1993,6 +2096,7 @@ end
 # and the code that runs can't disagree). first <= 0 runs the whole buffer and
 # resets top-level defaults, the way Sonic Pi's Run does.
 def __run(id, first, last, at, swap, code)
+  $__warned = {} # each run says once what it can't play
   code = __preparse(code)
   begin
     __parse(code)
@@ -2071,6 +2175,8 @@ def __main
         $__sdur[n] = d.to_f if d
         n
       end
+    when "rnd"
+      $__rstreams[args[0].to_sym] = $stdin.read(args[1].to_i).b
     when "ping"
       __send("pong", RUBY_VERSION)
     end
