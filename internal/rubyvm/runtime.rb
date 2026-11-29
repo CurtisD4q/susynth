@@ -1317,7 +1317,7 @@ end
 # SYNTH_OPTS are the synth-specific options the voices read, as the event
 # key each goes under.
 SYNTH_OPTS = { detune: :det, divisor: :div, depth: :dep, vel: :vel, vibrato_rate: :vr, vibrato_depth: :vd,
-               vibrato_delay: :vdl, vibrato_onset: :von }.freeze
+               vibrato_delay: :vdl, vibrato_onset: :von, pulse_width: :pw, dpulse_width: :dpw }.freeze
 
 # The voices ported straight from Sonic Pi's own designs
 # (internal/synth/native.go) take their options by Sonic Pi's names.

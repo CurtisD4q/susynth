@@ -9,6 +9,7 @@ type synthOpts struct {
 	detune, divisor, depth                float64
 	vibRate, vibDepth, vibDelay, vibOnset float64
 	vel                                   float64 // 0: not given
+	pw, dpw                               float64 // pulse_width:, and dpulse's second width
 	mod                                   *modOsc
 }
 
@@ -57,6 +58,11 @@ func (v *Voice) initOpts(o map[string]float64) {
 	so.detune, so.divisor, so.depth = get("det", 0.1), math.Max(get("div", 2), 1e-3), get("dep", 1)
 	so.vibRate, so.vibDepth, so.vibDelay, so.vibOnset = get("vr", 6), get("vd", 0.15), get("vdl", 0.5), get("von", 0.1)
 	so.vel = get("vel", 0)
+	so.pw = math.Min(math.Max(get("pw", 0.5), 0.01), 0.99)
+	so.dpw = so.pw // dpulse_width: -1 (the default) is pulse_width's
+	if x := get("dpw", -1); x >= 0 {
+		so.dpw = math.Min(math.Max(x, 0.01), 0.99)
+	}
 	if r := get("mr", 0); r != 0 && get("mp", 0) > 0 {
 		so.mod = &modOsc{rng: r, period: o["mp"], off: get("moff", 0), pw: get("mpw", 0.5),
 			wave: int(get("mw", 1)), invert: get("minv", 0) > 0}

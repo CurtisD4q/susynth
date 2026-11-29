@@ -441,7 +441,7 @@ var noteLetters = "ccddeffggaab"
 // Translate turns one "ev" line from Ruby into an engine hit.
 // synthOptKeys are the event keys that carry synth-specific options
 // (see __synth_opts in runtime.rb).
-var synthOptKeys = []string{"det", "div", "dep", "vel", "vr", "vd", "vdl", "von", "mr", "mp", "mw", "mpw", "moff", "minv"}
+var synthOptKeys = []string{"det", "div", "dep", "vel", "vr", "vd", "vdl", "von", "pw", "dpw", "mr", "mp", "mw", "mpw", "moff", "minv"}
 
 func Translate(m rubyvm.Msg) (engine.Hit, error) {
 	var h engine.Hit

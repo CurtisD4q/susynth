@@ -733,7 +733,7 @@ func (v *Voice) toneBody() float32 {
 		dt := v.freq / v.sr
 		v.phase += dt
 		v.phase -= math.Floor(v.phase)
-		s = float32(-0.6 * blepPulse(v.phase, dt, 0.5)) // band-limited
+		s = float32(-0.6 * blepPulse(v.phase, dt, v.so.pw)) // band-limited, high for pulse_width:
 		v.lp += 0.35 * (s - v.lp)
 		s = v.lp
 	case "fm":
