@@ -1,6 +1,7 @@
-# github.com/CurtisD4q/pmin-base v0.0.0-20261123203826-23ade10c5ef5
+# github.com/CurtisD4q/pmin-base v0.0.0-20261129085730-2c4b882464cd
 ## explicit; go 1.21
 github.com/CurtisD4q/pmin-base/clean
+github.com/CurtisD4q/pmin-base/safefile
 github.com/CurtisD4q/pmin-base/selfinstall
 github.com/CurtisD4q/pmin-base/text
 github.com/CurtisD4q/pmin-base/util

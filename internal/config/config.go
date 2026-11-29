@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/CurtisD4q/pmin-base/safefile"
+
 	"github.com/susynth/susynth/internal/paths"
 )
 
@@ -71,5 +73,5 @@ func (c Config) Save() error {
 		return err
 	}
 	b, _ := json.MarshalIndent(c, "", "  ")
-	return os.WriteFile(file(), b, 0o644)
+	return safefile.Write(file(), b, 0o644)
 }

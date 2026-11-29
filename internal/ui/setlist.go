@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/CurtisD4q/pmin-base/safefile"
 	mint "github.com/CurtisD4q/pmin-kit"
 
 	"fmt"
@@ -33,7 +34,7 @@ func (a *App) loadSetlist() {
 
 func (a *App) saveSetlist() {
 	if _, err := paths.Ensure(paths.ConfigDir()); err == nil {
-		err = os.WriteFile(paths.SetlistFile(), []byte(strings.Join(a.setlist, "\n")+"\n"), 0o644)
+		err = safefile.WriteString(paths.SetlistFile(), strings.Join(a.setlist, "\n")+"\n", 0o644)
 		if err != nil {
 			a.say("could not save the set list: "+err.Error(), true)
 		}
