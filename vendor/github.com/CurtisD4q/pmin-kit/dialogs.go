@@ -576,3 +576,93 @@ func TypeToConfirm(title, warning, phrase string) bool {
 		}
 	}
 }
+
+// Ask offers a row of buttons, with sel (0 for the first) preselected, and
+// returns the one chosen, or -1 for Esc, q or Ctrl-C. ←→ or Tab move, Enter
+// or Space chooses, and a button's first letter, typed, chooses it.
+func Ask(title, body string, buttons []string, sel int) int {
+	if title == "" {
+		title = "Choose"
+	}
+	if len(buttons) == 0 {
+		Message(title, body)
+		return -1
+	}
+	sel = max(0, min(sel, len(buttons)-1))
+	keys := " ←→ choose   Enter confirm   Esc cancel "
+	type hitBox struct{ row, col0, col1, sel int }
+	var hits []hitBox
+	bd := &backdrop{}
+	row := func(i int) string {
+		if i == sel {
+			return C.SelBg + C.Bright + " " + buttons[i] + " " + Reset
+		}
+		return C.Muted + " " + buttons[i] + " " + Reset
+	}
+	draw := func() {
+		h, w := TermSize()
+		wide := 0
+		for _, b := range buttons {
+			wide += VLen(b) + 5
+		}
+		_, bw := popupSize(h, w, max(44, widest(body)+4, VLen(title)+8, keysWidth(keys), wide+4), h)
+		lines := wrapLines(body, max(10, bw-4))
+		bh, bw := popupSize(h, w, bw, len(lines)+6)
+		root, cv := popup(bd, h, w, bh, bw, title, keys)
+		hits = hits[:0]
+		r := 3
+		for _, line := range lines {
+			if r > bh-4 {
+				break
+			}
+			if line != "" {
+				cv.put(r, 3, C.Text+line+Reset)
+			}
+			r++
+		}
+		r = max(2, bh-2)
+		col := 3
+		ar, ac := cv.absRow(r), cv.dx
+		for i, b := range buttons {
+			cv.put(r, col, row(i))
+			hits = append(hits, hitBox{ar, ac + col, ac + col + VLen(b) + 1, i})
+			col += VLen(b) + 5
+		}
+		root.paint()
+	}
+	draw()
+	sz := watchSize()
+	for {
+		k := readNav(false)
+		if k == nil {
+			if sz.changed() {
+				draw()
+			}
+			continue
+		}
+		switch n := k.Name; {
+		case n == "esc" || n == "q" || n == "\x03":
+			return -1
+		case n == "left" || n == "S-tab":
+			sel = (sel + len(buttons) - 1) % len(buttons)
+			draw()
+		case n == "right" || n == "\t":
+			sel = (sel + 1) % len(buttons)
+			draw()
+		case n == "\r" || n == "\n" || n == " ":
+			return sel
+		case k.Mouse != nil && k.Mouse.Click:
+			for _, hb := range hits {
+				if k.Mouse.Row == hb.row && k.Mouse.Col >= hb.col0 && k.Mouse.Col <= hb.col1 {
+					return hb.sel
+				}
+			}
+		case len([]rune(n)) == 1:
+			for i, b := range buttons {
+				if strings.EqualFold(string([]rune(b)[:1]), n) {
+					return i
+				}
+			}
+		}
+	}
+}

@@ -81,6 +81,11 @@ type App struct {
 	// Theme screen, or --look NAME, wins over it.
 	Look string
 
+	// Recovery, optional, keeps copies of the unsaved work screens hold
+	// (Screen.Work) and offers them back after a crash. Nil is off; leave
+	// it nil for sensitive work.
+	Recovery *Recovery
+
 	// NoFlags turns off Mint's own command-line flags (--help, --man,
 	// --version, --mint-info, --screen), for apps that parse their
 	// arguments themselves.
@@ -305,6 +310,9 @@ func runHome(items []HomeItem, startSel int, title, breadcrumb, note, hints stri
 	sc := 0
 	for {
 		k := readNav(false)
+		if k == nil && runStartHook() {
+			return -1, true
+		}
 		dirty := false
 		switch {
 		case k == nil:
@@ -447,6 +455,8 @@ func (a *App) Run() {
 				msg = fmt.Sprintf("%v\n%s", p, debug.Stack())
 			}
 		}()
+		startRecovery(a.Recovery)
+		defer stopRecovery()
 		a.showQuickStart()
 		var stack []*Screen
 		sel := 1
@@ -487,29 +497,43 @@ func (a *App) Run() {
 				}
 			}
 			if len(stack) == 0 {
+				setStack(nil)
 				choice, ok := runHome(a.all, sel, title, "Home", note, HomeHints, a.Status)
 				if !ok {
 					return ""
+				}
+				if choice < 0 {
+					stack = append(stack, takePending()...)
+					continue
 				}
 				open(choice)
 				continue
 			}
 			scr := stack[len(stack)-1]
 			a.prepare(scr, stack[:len(stack)-1], sel, crumb)
+			setStack(stack)
 			res := scr.run()
 			switch res.op {
+			case "recover":
+				stack = append(stack, takePending()...)
 			case "quit":
-				if !canLeave(scr, stack) {
+				// The App's own work is asked about too, after the screens'.
+				all := append([]*Screen{appWork}, stack...)
+				ok, keep := canLeave(scr, all)
+				if !ok {
 					continue
 				}
+				closeWork(all, keep)
 				return ""
 			case "back":
 				if a.NoHome && len(stack) == 1 {
 					continue // the first page has nothing under it
 				}
-				if !canLeave(scr, stack[len(stack)-1:]) {
+				ok, keep := canLeave(scr, stack[len(stack)-1:])
+				if !ok {
 					continue
 				}
+				closeWork(stack[len(stack)-1:], keep)
 				if scr.onLeave != nil {
 					scr.onLeave()
 				}
@@ -519,9 +543,11 @@ func (a *App) Run() {
 					stack = append(stack, res.screen)
 				}
 			case "page":
-				if !canLeave(scr, stack) {
+				ok, keep := canLeave(scr, stack)
+				if !ok {
 					continue
 				}
+				closeWork(stack, keep)
 				for i := len(stack) - 1; i >= 0; i-- {
 					if stack[i].onLeave != nil {
 						stack[i].onLeave()
@@ -543,12 +569,25 @@ func (a *App) Run() {
 
 // canLeave asks each of the screens about to close whether it may, the one
 // nearest the front first, and stops at the first that says no. front is
-// the screen on show: a question is drawn over it.
-func canLeave(front *Screen, closing []*Screen) bool {
+// the screen on show: a question is drawn over it. With recovery on, a
+// screen with Work is asked instead whether to keep its unsaved work for
+// later; keep says which said yes.
+func canLeave(front *Screen, closing []*Screen) (ok bool, keep map[*Screen]bool) {
 	prev := activeScreen
 	activeScreen = front
 	defer func() { activeScreen = prev }()
+	keep = map[*Screen]bool{}
 	for i := len(closing) - 1; i >= 0; i-- {
+		if asked, stay, k := leaveWork(closing[i]); asked {
+			if !stay {
+				return false, nil
+			}
+			keep[closing[i]] = k
+			continue
+		}
+		if closing[i] == appWork {
+			continue
+		}
 		ask := closing[i].CanLeave
 		if ask == nil {
 			continue
@@ -558,10 +597,10 @@ func canLeave(front *Screen, closing []*Screen) bool {
 		// leaves ok false: better to stay than to lose work.
 		protect(func() { ok = ask(&Ctx{nav: &navReq{}}) })
 		if !ok {
-			return false
+			return false, nil
 		}
 	}
-	return true
+	return true, keep
 }
 
 // missingTools lists the Require entries that are not on PATH.

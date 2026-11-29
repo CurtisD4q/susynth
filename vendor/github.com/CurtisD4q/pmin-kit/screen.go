@@ -147,6 +147,12 @@ type Screen struct {
 	// or the program panics.
 	CanLeave func(c *Ctx) bool
 
+	// Work, optional, is the unsaved work the screen holds. When the App
+	// keeps recovery copies (App.Recovery), Mint keeps one of it while it
+	// has changes that are not saved, and asks whether to keep it for later
+	// in place of CanLeave. Otherwise it does nothing.
+	Work *Work
+
 	appStatus func() []Badge
 	ui        *uiState
 	customRun func() screenResult
@@ -291,6 +297,11 @@ func (c *Ctx) OpenPages() { c.nav.op = "pages" }
 
 // Confirm asks a Yes/No question (No is preselected).
 func (c *Ctx) Confirm(title, body string) bool { return Confirm(title, body) }
+
+// Ask offers a row of buttons; see Ask.
+func (c *Ctx) Ask(title, body string, buttons []string, sel int) int {
+	return Ask(title, body, buttons, sel)
+}
 
 // Message shows text until it is dismissed.
 func (c *Ctx) Message(title, body string) { Message(title, body) }
@@ -706,6 +717,9 @@ func (screen *Screen) run() screenResult {
 			editing = u.editing != nil
 		}
 		k := ReadKey()
+		if k == nil && runStartHook() {
+			return screenResult{op: "recover"}
+		}
 		if screen.Grab == nil || k == nil {
 			k = navKey(k, editing)
 		}
