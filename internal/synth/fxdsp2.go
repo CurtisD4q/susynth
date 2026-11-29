@@ -13,7 +13,19 @@ type simpleFX struct {
 	kill float64
 	run  func(f *simpleFX, out, in []float32)
 	st   any
+	lat  int // samples the effect delays its sound by (an oversampler's filters)
 }
+
+// Latency is how many samples the effect's output lags its input, so the
+// wrapper can delay the dry sound to match.
+func (f *simpleFX) Latency() int { return f.lat }
+
+// osPair oversamples a stereo saturator.
+type osPair [2]*oversampler
+
+func newOSPair() osPair { return osPair{newOversampler(), newOversampler()} }
+
+func (p osPair) latency() int { return p[0].latency() }
 
 func (f *simpleFX) Set(o map[string]float64) {
 	for k, v := range o {
@@ -32,6 +44,9 @@ func defFX(name string, kill float64, defaults map[string]float64, mk func(sr fl
 		}
 		if mk != nil {
 			f.st = mk(sr)
+		}
+		if l, ok := f.st.(interface{ latency() int }); ok {
+			f.lat = l.latency()
 		}
 		return f
 	}
@@ -55,39 +70,41 @@ func init() {
 		}
 	})
 
-	defFX("distortion", 1, map[string]float64{"distort": 0.5}, nil, func(f *simpleFX, out, in []float32) {
+	// the saturators run oversampled, so their harmonics don't fold back
+	defFX("distortion", 1, map[string]float64{"distort": 0.5}, func(float64) any { return newOSPair() }, func(f *simpleFX, out, in []float32) {
+		os := f.st.(osPair)
 		d := clamp(f.g("distort"), -1, 0.99999)
 		k := 2 * d / (1 - d)
-		for i, v := range in {
-			x := float64(v)
-			out[i] = float32(x * (1 + k) / (1 + k*math.Abs(x)))
-		}
+		sat := func(x float64) float64 { return x * (1 + k) / (1 + k*math.Abs(x)) }
+		stereo(out, in, func(ch int, x float64) float64 { return os[ch].run(x, sat) })
 	})
 
 	defFX("krush", 1, map[string]float64{"gain": 5, "cutoff": 100, "res": 0},
-		func(float64) any { return &krushSt{dc: [2]leakDC{{coef: 0.995}, {coef: 0.995}}} },
+		func(float64) any { return &krushSt{dc: [2]leakDC{{coef: 0.995}, {coef: 0.995}}, os: newOSPair()} },
 		func(f *simpleFX, out, in []float32) {
 			st := f.st.(*krushSt)
 			g := f.g("gain")
 			hz := midicps(f.g("cutoff"))
 			rq := linlin(f.g("res"), 1, 0, 0, 1)
-			stereo(out, in, func(ch int, x float64) float64 {
+			shape := func(x float64) float64 {
 				a := math.Abs(x)
 				s := a * a
-				n := (s + g*a) / (s + a*(g-1) + 1)
-				return st.dc[ch].run(st.f[ch].run(n, hz, rq, f.sr))
+				return (s + g*a) / (s + a*(g-1) + 1)
+			}
+			stereo(out, in, func(ch int, x float64) float64 {
+				return st.dc[ch].run(st.f[ch].run(st.os[ch].run(x, shape), hz, rq, f.sr))
 			})
 		})
 
-	defFX("tanh", 1, map[string]float64{"krunch": 5}, nil, func(f *simpleFX, out, in []float32) {
+	defFX("tanh", 1, map[string]float64{"krunch": 5}, func(float64) any { return newOSPair() }, func(f *simpleFX, out, in []float32) {
+		os := f.st.(osPair)
 		k := f.g("krunch")
 		if k == 0 {
 			k = 0.0001
 		}
 		k *= 5
-		for i, v := range in {
-			out[i] = float32(math.Tanh(k*float64(v)) / k * (1 + k/8))
-		}
+		sat := func(x float64) float64 { return math.Tanh(k*x) / k * (1 + k/8) }
+		stereo(out, in, func(ch int, x float64) float64 { return os[ch].run(x, sat) })
 	})
 
 	type crush struct {
@@ -220,7 +237,10 @@ func init() {
 type krushSt struct {
 	f  [2]scRLPF
 	dc [2]leakDC
+	os osPair
 }
+
+func (k *krushSt) latency() int { return k.os.latency() }
 
 type filtSt struct {
 	rlpf [2]scRLPF

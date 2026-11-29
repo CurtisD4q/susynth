@@ -43,6 +43,26 @@ type fxUnit struct {
 	dead       bool
 	bpm        float64
 	dry        []float32
+	lag        []float32 // the input held back by the effect's latency (interleaved)
+	lagAt      int
+}
+
+// delayed returns the input as it was the effect's latency ago, so the dry
+// sound lines up with an oversampled effect's output.
+func (u *fxUnit) delayed(in []float32) []float32 {
+	l, ok := u.proc.(interface{ Latency() int })
+	if !ok || l.Latency() == 0 {
+		return in
+	}
+	n := 2 * l.Latency()
+	if len(u.lag) != n {
+		u.lag, u.lagAt = make([]float32, n), 0
+	}
+	for k, x := range in {
+		in[k], u.lag[u.lagAt] = u.lag[u.lagAt], x
+		u.lagAt = (u.lagAt + 1) % n
+	}
+	return in
 }
 
 func opt(o map[string]float64, k string, d float64) float64 {
@@ -173,6 +193,7 @@ func (e *Engine) runUnits(mix []float32, n int) {
 			dry[k] = in[k] * pm * float32(spLevel)
 		}
 		u.proc.Process(u.wet, dry)
+		in = u.delayed(in) // after the effect has heard it
 		th := u.mix * math.Pi / 2
 		cd, cw, amp := float32(math.Cos(th)), float32(math.Sin(th)), float32(u.amp)
 		by := 1 - pm
