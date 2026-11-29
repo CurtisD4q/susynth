@@ -8,6 +8,7 @@ package ui
 
 import (
 	"github.com/CurtisD4q/pmin-base/clean"
+	"github.com/CurtisD4q/pmin-base/safefile"
 	txt "github.com/CurtisD4q/pmin-base/text"
 	"github.com/CurtisD4q/pmin-base/values"
 
@@ -858,7 +859,7 @@ func (a *App) saveSet(name string) {
 		_, err = paths.Ensure(paths.SetsDir())
 	}
 	if err == nil {
-		err = os.WriteFile(p, []byte(a.ed.Text()), 0o644)
+		err = safefile.WriteString(p, a.ed.Text(), 0o644)
 	}
 	if err != nil {
 		a.say("save failed: "+err.Error(), true)

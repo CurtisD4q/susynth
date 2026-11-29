@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	github.com/CurtisD4q/pmin-kit v0.0.0-20261128112516-1e576e1d5140
-	github.com/CurtisD4q/pmin-base v0.0.0-20261123203826-23ade10c5ef5
+	github.com/CurtisD4q/pmin-base v0.0.0-20261129085730-2c4b882464cd
 	github.com/ebitengine/oto/v3 v3.5.1
 	github.com/tetratelabs/wazero v1.11.0
 )
