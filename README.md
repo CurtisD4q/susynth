@@ -204,7 +204,7 @@ does, so two notes differ slightly. Every synth's volume envelope is straight li
 
 The rest (`:beep`, `:saw`, `:pulse`, `:fm`, `:pluck` and their relatives) are modelled on Sonic Pi's
 designs and checked for pitch. `:saw`, `:square`/`:pulse` and `:tri` are band-limited, so high notes
-stay clean. `:prophet` is within about 8% of the real level;
+stay clean, and the drive in `:gabberkick`, `:bass_highend` and `:chiplead` runs oversampled. `:prophet` is within about 8% of the real level;
 the noise in `:hollow` and `:dark_ambience` is random, so two runs differ by a few dB.
 `:sound_in` (live audio input) is skipped.
 
@@ -220,6 +220,9 @@ the effect's `kill_delay`, and `control fx, mix: 0.2` and `kill fx` work on the 
 `with_fx ... do |fx|`. Stopping a track or live loop stops every unit under it. `:record` with
 `buffer(:name, 8)` records into a buffer that `sample` can play back. The mixer (`Esc`, `m` for the
 pages pop-up) shows the units and the master level.
+
+distortion, krush and tanh run at 4x the sample rate, so their harmonics don't fold back as
+harsh, unrelated tones.
 
 Compatibility: reverb, echo, ping_pong, the filters, distortion, krush, tanh, level, pan, mono,
 normaliser, ring_mod, the moving effects, compressor, octaver, flanger, whammy, band_eq, eq,
@@ -454,7 +457,9 @@ Put `.wav` files in the samples folder (shown on the Settings page; by default
 
 Files at any sample rate (44.1 kHz, 96 kHz, …) are converted to 48 kHz once, when they load,
 so they play at normal speed exactly as recorded. Stereo files stay stereo (`pan:` then works
-as a balance), and `rate:` changes are band-limited, so fast playback doesn't alias.
+as a balance), and `rate:` changes are band-limited, so fast playback doesn't alias. A sample
+that starts or stops mid-sound (`start:`, `finish:`, `kill`) ramps over a millisecond, as in
+Sonic Pi, so it doesn't click.
 
 On Settings, highlight *Samples* and press `Enter` to reload after adding files.
 

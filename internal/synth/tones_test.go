@@ -165,3 +165,30 @@ func TestPulseWidth(t *testing.T) {
 		}
 	}
 }
+
+// A sample cut into mid-sound (start:, finish:) ramps in and out over one
+// control block, as Sonic Pi's player does, instead of jumping (a click).
+func TestSampleEdgesRamp(t *testing.T) {
+	sr := 48000
+	dir := t.TempDir()
+	monoWAV(t, dir, "edgetest")
+	if _, _, err := LoadSamples(dir); err != nil {
+		t.Fatal(err)
+	}
+	v, err := New("edgetest", sr, 0, sr, Params{Gain: 1, Speed: 1, Start: 0.013, Finish: 0.4}, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []float64
+	for i := 0; i < 2*sr && !v.Done(); i++ {
+		l, _ := v.Next()
+		out = append(out, float64(l))
+	}
+	peak := 0.0
+	for _, x := range out {
+		peak = math.Max(peak, math.Abs(x))
+	}
+	if first, last := math.Abs(out[0]), math.Abs(out[len(out)-1]); first > peak/100 || last > peak/100 {
+		t.Fatalf("starts at %.4f and ends at %.4f of a %.3f peak: the edges jump", first, last, peak)
+	}
+}
