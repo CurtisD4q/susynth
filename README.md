@@ -58,7 +58,8 @@ The pages are icons down the left. Press `m` to open them as a pop-up (in the ed
 * **Sonic Pi's runtime, rewritten.** `internal/rubyvm/runtime.rb` implements Sonic Pi's
   API in Ruby: `live_loop`, `in_thread`, `sync`/`cue`, `play`, `sample`, `sleep`, `use_bpm`,
   `use_synth`, `with_fx`, synth and sample defaults, `ring`/`tick`/`look`, `chord`, `scale`,
-  `spread`, `knit`, `line`, `range`, `rrand`/`choose`/`dice` (deterministic, as in Sonic Pi),
+  `spread`, `knit`, `line`, `range`, `rrand`/`choose`/`dice` (from Sonic Pi's own random stream, so
+  a seed gives the same choices as in Sonic Pi),
   `define`, `at`, `density`, `set`/`get`, `puts`. Each loop is a Ruby Fiber with its own
   virtual time; `sleep` hands control back to a scheduler that always runs the thread that is
   furthest behind, so timing is exact and never depends on the real clock.

@@ -12,7 +12,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	_ "embed"
+	"embed"
 	"errors"
 	"fmt"
 	"github.com/susynth/susynth/internal/synth"
@@ -34,6 +34,13 @@ var stdlibRB string
 
 //go:embed runtime.rb
 var runtimeRB string
+
+// randStreams are Sonic Pi's fixed random streams (etc/buffers/rand-stream*.wav,
+// as 16-bit samples): every rand, choose and shuffle in Sonic Pi reads them,
+// so the same seed gives the same notes here.
+//
+//go:embed randstream/*.s16
+var randStreams embed.FS
 
 // Msg is one line from Ruby, split on tabs.
 type Msg []string
@@ -251,6 +258,15 @@ func (v *VM) instantiate(gen int) error {
 	for _, m := range ms {
 		if m.Kind() == "pong" {
 			rubyVersion = m.Arg(0)
+		}
+	}
+	for _, name := range []string{"white", "pink", "light_pink", "dark_pink", "perlin"} {
+		b, err := randStreams.ReadFile("randstream/" + name + ".s16")
+		if err != nil {
+			return err
+		}
+		if _, err := v.exchange(fmt.Sprintf("rnd\t%s\t%d\n", name, len(b))+string(b), 20*time.Second); err != nil {
+			return fmt.Errorf("Ruby did not take the random streams: %w", err)
 		}
 	}
 	return nil

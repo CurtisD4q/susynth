@@ -1,6 +1,7 @@
 package rubyvm
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -446,10 +447,14 @@ end
 	if len(kv) != 11 {
 		t.Fatalf("events %v", kv)
 	}
-	if !strings.Contains(kv[0], "phase=0.5") || !strings.Contains(kv[1], "parent=98") || !strings.Contains(kv[2], "bus=99") {
+	// unit ids count up through the VM's life, so read the slicer's
+	var slicer int
+	fmt.Sscanf(kv[0][strings.Index(kv[0], "id=")+3:], "%d", &slicer)
+	sl, wb := fmt.Sprint(slicer), fmt.Sprint(slicer+1)
+	if !strings.Contains(kv[0], "phase=0.5") || !strings.Contains(kv[1], "parent="+sl) || !strings.Contains(kv[2], "bus="+wb) {
 		t.Errorf("nested units: %v", kv[:3])
 	}
-	if !strings.Contains(kv[4], "phase=1.0") || !strings.Contains(kv[4], "id=98") || !strings.Contains(kv[5], "bus=98") {
+	if !strings.Contains(kv[4], "phase=1.0") || !strings.Contains(kv[4], "id="+sl) || !strings.Contains(kv[5], "bus="+sl) {
 		t.Errorf("control on the slicer: %s / %s", kv[4], kv[5])
 	}
 	if !strings.Contains(kv[7], "pitch=12.0") || !strings.Contains(kv[8], "bus=") || strings.Contains(kv[10], "x0k") || strings.Contains(kv[10], "bus=") {
@@ -624,6 +629,38 @@ with_timing_warnings(false) { puts "block" }
 	for _, want := range []string{"[64, 67, 72]", "[55, 60, 64]", "block"} {
 		if !strings.Contains(logs, want) {
 			t.Errorf("missing %s in %s", want, logs)
+		}
+	}
+}
+
+// Random numbers come from Sonic Pi's fixed stream, so the values in Sonic
+// Pi's own documentation come out here too.
+func TestRandomMatchesSonicPi(t *testing.T) {
+	v := vm(t)
+	_, other := run(t, v, `
+puts rand
+at do
+  puts "at #{rand}"
+end
+sleep 0.1
+use_random_seed 1
+puts rand
+puts rand
+use_random_seed 0
+puts [1, 2, 3, 4, 5].pick(3).inspect
+use_random_seed 0
+puts (ring 1, 2).pick(5).to_a.inspect
+use_random_source :pink
+rand_reset
+puts rand
+puts spread(5, 8).to_a.map { |x| x ? "x" : "." }.join
+puts spread(3, 8, rotate: 1).to_a.map { |x| x ? "x" : "." }.join
+`, 1)
+	got := strings.Join(flat(other), " ")
+	for _, want := range []string{"0.75006103515625", "at 0.9287109375", "0.733917236328125 log 0.464202880859375",
+		"[4, 4, 3]", "[2, 2, 1, 1, 1]", "0.47808837890625", "x.xx.xx.", "x..x.x.."} {
+		if !strings.Contains(got, want) {
+			t.Errorf("want %q in %s", want, got)
 		}
 	}
 }

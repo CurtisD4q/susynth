@@ -151,3 +151,17 @@ func TestDrumsFollowTheNote(t *testing.T) {
 		t.Fatalf("tom at note 52 crosses zero %d times, at 40 %d (ratio %.2f, want 2)", hi, lo, r)
 	}
 }
+
+// pulse_width: changes the pulse (it was always square).
+func TestPulseWidth(t *testing.T) {
+	for _, w := range []string{"square", "dpulse"} {
+		a, b := voiceWith(t, w, nil), voiceWith(t, w, map[string]float64{"pw": 0.2})
+		var d float64
+		for i := range a {
+			d += math.Abs(a[i] - b[i])
+		}
+		if d /= float64(len(a)); d < 0.005 {
+			t.Errorf("%s: pulse_width 0.2 changed it by only %.4f", w, d)
+		}
+	}
+}

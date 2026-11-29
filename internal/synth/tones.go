@@ -166,7 +166,7 @@ func (v *Voice) toneExt() float32 {
 		var a, b float64
 		switch v.wave {
 		case "dpulse":
-			a, b = blepPulse(v.phase, dt1, 0.5), blepPulse(v.phase2, dt2, 0.5)
+			a, b = -blepPulse(v.phase, dt1, v.so.pw), -blepPulse(v.phase2, dt2, v.so.dpw)
 		case "dtri":
 			a, b = 4*math.Abs(v.phase-0.5)-1, 4*math.Abs(v.phase2-0.5)-1
 		default:
