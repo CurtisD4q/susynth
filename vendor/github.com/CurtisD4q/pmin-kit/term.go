@@ -402,6 +402,7 @@ func mouseKey(params string, press bool) *Key {
 var idleWait = 100 * time.Millisecond
 
 func ReadKey() *Key {
+	recoveryTick()
 	start := time.Now()
 	for {
 		k := readEvent()

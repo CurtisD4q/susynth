@@ -1,0 +1,61 @@
+package ui
+
+import (
+	"encoding/json"
+	"errors"
+
+	"github.com/CurtisD4q/pmin-base/recovery"
+	mint "github.com/CurtisD4q/pmin-kit"
+)
+
+// codeKind is what susynth's recovery copies are called.
+const codeKind = "susynth.code"
+
+// keptCode is the editor's unsaved code in a recovery copy.
+type keptCode struct {
+	Text string `json:"text"`
+	Set  string `json:"set,omitempty"`
+}
+
+// recovery keeps a copy of the editor's unsaved code, so a crash or a
+// closed terminal does not lose it, unless o says not to.
+func (a *App) recovery(o Options) *mint.Recovery {
+	if o.NoRecovery {
+		return nil
+	}
+	store, err := recovery.Open("susynth", "")
+	if err != nil {
+		a.say("recovery copies are off: "+err.Error(), true)
+		return nil
+	}
+	return &mint.Recovery{
+		Store:   store,
+		Work:    &mint.Work{Snapshot: a.snapshotCode},
+		Restore: map[string]func(recovery.Copy) (*mint.Screen, error){codeKind: a.restoreCode},
+	}
+}
+
+// snapshotCode is the editor's code, and whether it has unsaved changes.
+func (a *App) snapshotCode() (recovery.Copy, bool) {
+	b, _ := json.Marshal(keptCode{Text: a.ed.Text(), Set: a.setName})
+	title := "the editor"
+	if a.setName != "" {
+		title = "the set " + a.setName
+	}
+	return recovery.Copy{Kind: codeKind, Title: title, Work: b}, a.dirty
+}
+
+// restoreCode puts recovered code back in the editor, unsaved.
+func (a *App) restoreCode(c recovery.Copy) (*mint.Screen, error) {
+	var k keptCode
+	if err := json.Unmarshal(c.Work, &k); err != nil {
+		return nil, errors.New("the copy is damaged: " + err.Error())
+	}
+	a.ed.SetText(k.Text)
+	a.lineSnap = a.ed.Lines()
+	a.lineEdits, a.runEpoch = nil, nil
+	a.setName, a.dirty = k.Set, true
+	a.errs, a.marks = nil, map[int]bool{}
+	a.say("recovered code that was not saved — ^S saves it", false)
+	return nil, nil
+}

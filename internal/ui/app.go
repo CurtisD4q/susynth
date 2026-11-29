@@ -36,6 +36,8 @@ type Options struct {
 	File  string // optional .rb set to open
 	Sink  string // overrides config when non-empty
 	Theme string // overrides config when non-empty
+	// NoRecovery keeps no copy of unsaved code to offer back after a crash.
+	NoRecovery bool
 }
 
 const starter = `# susynth: Sonic Pi code, running in real Ruby.
@@ -136,6 +138,8 @@ type App struct {
 
 	recFile string
 	quit    bool
+	// rec keeps copies of unsaved code; nil when off.
+	rec *mint.Recovery
 }
 
 // Run starts the interactive UI.
@@ -166,6 +170,7 @@ func Run(o Options) error {
 	}
 	a.reloadSamples(false)
 	defer a.shutdown()
+	a.rec = a.recovery(o)
 	a.inMint = true
 	mint.ToastDuration = 4 * time.Second
 	a.app().Run()

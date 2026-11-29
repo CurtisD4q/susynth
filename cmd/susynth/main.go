@@ -38,6 +38,7 @@ usage:
 flags (editor):
   -sink auto|native|pipewire|pulseaudio|alsa|none
   -theme default|large|contrast
+  -no-recovery  keep no copy of unsaved code to offer back after a crash
 
 flags (render, midi):
   -o FILE      output file (default: set name + .wav / .mid)
@@ -89,9 +90,10 @@ func main() {
 	fs := flag.NewFlagSet("susynth", flag.ExitOnError)
 	sink := fs.String("sink", "", "audio output")
 	theme := fs.String("theme", "", "colour theme")
+	noRec := fs.Bool("no-recovery", false, "keep no copy of unsaved code to offer back after a crash")
 	fs.Usage = func() { fmt.Print(usage) }
 	fs.Parse(args)
-	if err := runEditor(fs.Arg(0), *sink, *theme); err != nil {
+	if err := runEditor(fs.Arg(0), *sink, *theme, *noRec); err != nil {
 		fmt.Fprintln(os.Stderr, "susynth:", err)
 		os.Exit(1)
 	}

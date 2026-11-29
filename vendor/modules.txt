@@ -1,12 +1,13 @@
-# github.com/CurtisD4q/pmin-base v0.0.0-20261129085730-2c4b882464cd
+# github.com/CurtisD4q/pmin-base v0.0.0-20261129101331-5987bc9072fa
 ## explicit; go 1.21
 github.com/CurtisD4q/pmin-base/clean
+github.com/CurtisD4q/pmin-base/recovery
 github.com/CurtisD4q/pmin-base/safefile
 github.com/CurtisD4q/pmin-base/selfinstall
 github.com/CurtisD4q/pmin-base/text
 github.com/CurtisD4q/pmin-base/util
 github.com/CurtisD4q/pmin-base/values
-# github.com/CurtisD4q/pmin-kit v0.0.0-20261128112516-1e576e1d5140
+# github.com/CurtisD4q/pmin-kit v0.0.0-20261129105057-78d63aed42a7
 ## explicit; go 1.21
 github.com/CurtisD4q/pmin-kit
 github.com/CurtisD4q/pmin-kit/theme

@@ -37,6 +37,9 @@ func (a *App) app() *mint.App {
 		Start:       int(a.page) + 1,
 		Context:     a.context,
 		Status:      a.badges,
+		// With recovery on, Mint asks on quit whether to keep unsaved code
+		// for later, in place of canLeave.
+		Recovery: a.rec,
 	}
 	for i := range pageNames {
 		p := page(i)
@@ -62,8 +65,9 @@ func (a *App) screen(p page) *mint.Screen {
 		Grab:  a.grab,
 		Poll:  a.poll,
 		Hints: a.hints(p),
-
-		CanLeave: a.canLeave,
+	}
+	if a.rec == nil {
+		s.CanLeave = a.canLeave
 	}
 	switch p {
 	case pagePlay:
@@ -153,6 +157,9 @@ func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 	a.followMove(k, before)
 	if a.quit {
 		c.Quit()
+		if a.rec != nil {
+			a.quit = false // Mint asks; staying must not quit at the next key
+		}
 	}
 	return true
 }
