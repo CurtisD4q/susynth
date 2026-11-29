@@ -46,7 +46,7 @@ func TestHitsStartOnTheirSample(t *testing.T) {
 		for i := 0; i < 110; i++ {
 			out = append(out, e.Render(480)...)
 		}
-		if got := onset(out); got < int(at) || got > int(at)+3 {
+		if got := onset(out) - Latency(); got < int(at) || got > int(at)+3 {
 			t.Errorf("hit at %d sounded at %d", at, got)
 		}
 	}
@@ -57,7 +57,7 @@ func TestLateHitsPlayAtOnce(t *testing.T) {
 	e.Play()
 	e.Render(4800)
 	e.Schedule(hit(100, "a", "bd")) // already in the past
-	if got := onset(e.Render(4800)); got < 0 || got > 3 {
+	if got := onset(e.Render(4800)) - Latency(); got < 0 || got > 3 {
 		t.Errorf("late hit sounded at %d, want the start of the next block", got)
 	}
 }

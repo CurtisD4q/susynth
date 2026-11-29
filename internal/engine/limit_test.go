@@ -2,59 +2,76 @@ package engine
 
 import (
 	"math"
+	"math/rand"
 	"testing"
-
-	"github.com/susynth/susynth/internal/audiotest"
-	"github.com/susynth/susynth/internal/synth"
 )
 
-func TestLimiterIsLinearBelowTheKneeAndNeverClips(t *testing.T) {
-	for _, v := range []float32{0, 0.001, 0.1, 0.5, limitKnee} {
-		if got := limit(v); got != v || limit(-v) != -v {
-			t.Fatalf("limit(%v) = %v: not linear below the knee", v, got)
+// Below the ceiling the limiter passes the sound unchanged, 1.5 ms late; over
+// it, the output never goes above the ceiling, whatever comes in.
+func TestLimiterIsTransparentAndHoldsTheCeiling(t *testing.T) {
+	const ceil = 0.9
+	l := newLookahead(SampleRate, ceil)
+	if d := l.latency(); d != 72 {
+		t.Fatalf("latency %d samples, want 72 (1.5 ms)", d)
+	}
+	rng := rand.New(rand.NewSource(1))
+	in := make([]float32, 20000)
+	for i := range in {
+		in[i] = float32(rng.Float64()*1.6 - 0.8) // under the ceiling
+	}
+	for i, x := range in {
+		y, _ := l.next(x, -x)
+		if i >= 72 && y != in[i-72] {
+			t.Fatalf("sample %d: %v, want %v (unchanged, 72 samples late)", i, y, in[i-72])
 		}
 	}
-	prev := float32(0)
-	for x := float32(0); x < 100; x += 0.001 {
-		y := limit(x)
-		if y < prev || y > limitCeil {
-			t.Fatalf("limit(%v) = %v: must rise and stay under %v", x, y, limitCeil)
+	l = newLookahead(SampleRate, ceil)
+	worst := 0.0
+	for i := 0; i < 200000; i++ {
+		x := rng.Float64()*2 - 1
+		if i%5000 < 300 { // bursts up to 30 times over
+			x *= 1 + 30*rng.Float64()
 		}
-		prev = y
+		a, b := l.next(float32(x), float32(-0.5*x))
+		worst = math.Max(worst, math.Max(math.Abs(float64(a)), math.Abs(float64(b))))
 	}
-	// no corner at the knee: the slope just above it is still 1
-	d := (limit(limitKnee+1e-3) - limitKnee) / 1e-3
-	if d < 0.99 {
-		t.Fatalf("slope just above the knee %.3f, want ~1", d)
-	}
-	if math.Round(float64(limitCeil)*masterScale) > 32767 {
-		t.Fatal("ceiling overflows int16")
+	if worst > ceil*1.000001 {
+		t.Fatalf("output reached %.6f, over the %.2f ceiling", worst, ceil)
 	}
 }
 
-// harmonics renders a held 1.5 kHz sine at gain g and returns its harmonic
-// distortion as a fraction of the fundamental.
-func harmonics(g float64) float64 {
-	const f = 1500.0
-	e := New()
-	e.Play()
-	e.Schedule(Hit{At: 0, Track: "s", Word: "a4", Gate: SampleRate * 3,
-		Params: synth.Params{Wave: "sine", Note: 69 + 12*math.Log2(f/440), Gain: g * 0.35 / synth.ToneGain, Attack: 0.01}})
-	var out []float32
-	for i := 0; i < 200; i++ {
-		out = append(out, e.Render(480)...)
+// A steady tone pushed far over the ceiling comes out at the ceiling with
+// almost no distortion: the level is turned down rather than the wave bent.
+func TestLimiterDoesNotBendTheWave(t *testing.T) {
+	const ceil = 0.9
+	l := newLookahead(SampleRate, ceil)
+	n := 48000
+	out := make([]float64, n)
+	for i := range out {
+		x := 4 * math.Sin(2*math.Pi*441*float64(i)/SampleRate)
+		y, _ := l.next(float32(x), float32(x))
+		out[i] = float64(y)
 	}
-	l, _ := audiotest.Split(out)
-	return audiotest.THD(l[8192:8192+65536], SampleRate, f)
-}
-
-// Normal levels pass clean; only a very loud mix is bent at all.
-func TestMasterStageDoesNotColourNormalLevels(t *testing.T) {
-	for _, c := range []struct{ gain, most float64 }{{0.5, 0.0005}, {1, 0.0005}, {2, 0.0005}, {4, 0.01}} {
-		if d := harmonics(c.gain); d > c.most {
-			t.Errorf("gain %.1f: %.3f%% harmonic distortion, want under %.2f%%", c.gain, d*100, c.most*100)
-		} else {
-			t.Logf("gain %.1f: %.4f%% harmonic distortion", c.gain, d*100)
-		}
+	// fit the fundamental over the last half second and see what is left
+	seg := out[n/2:]
+	var c, s float64
+	for i, v := range seg {
+		a := 2 * math.Pi * 441 * float64(i+n/2-72) / SampleRate
+		c += v * math.Cos(a)
+		s += v * math.Sin(a)
+	}
+	c, s = 2*c/float64(len(seg)), 2*s/float64(len(seg))
+	var rest, all float64
+	for i, v := range seg {
+		a := 2 * math.Pi * 441 * float64(i+n/2-72) / SampleRate
+		f := c*math.Cos(a) + s*math.Sin(a)
+		rest += (v - f) * (v - f)
+		all += v * v
+	}
+	if d := math.Sqrt(rest / all); d > 0.001 {
+		t.Fatalf("%.3f%% left over besides the tone, want under 0.1%%", d*100)
+	}
+	if amp := math.Hypot(c, s); amp > ceil*1.001 || amp < ceil*0.98 {
+		t.Fatalf("tone comes out at %.3f, want just under the %.2f ceiling", amp, ceil)
 	}
 }

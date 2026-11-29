@@ -465,31 +465,12 @@ func (e *Engine) StopRecording() (time.Duration, error) {
 	return d, err
 }
 
-// The master stage is a limiter. Below the knee it is exactly linear, so normal levels pass untouched; above it the
-// level bends smoothly (slope 1 at the knee, so no corner) toward the
-// ceiling and never clips. Output is float, full scale ±1.
+// The master stage (mixer.go) ends in a look-ahead limiter (limiter.go).
+// Output is float, full scale ±1.
 const (
 	masterScale = 28800                        // mix 1.0 is this many 16-bit steps
 	outScale    = float32(masterScale) / 32768 // mix 1.0 in full-scale float
-	limitCeil   = float32(32000) / masterScale // the loudest output, ~-0.2 dBFS
-	limitKnee   = limitCeil * 0.7079           // 3 dB below the ceiling
-	limitRange  = limitCeil - limitKnee
 )
-
-func limit(v float32) float32 {
-	a := v
-	if a < 0 {
-		a = -a
-	}
-	if a <= limitKnee {
-		return v
-	}
-	y := limitKnee + limitRange*float32(math.Tanh(float64((a-limitKnee)/limitRange)))
-	if v < 0 {
-		return -y
-	}
-	return y
-}
 
 // Render produces n stereo frames, interleaved float32 at full scale ±1.
 func (e *Engine) Render(n int) []float32 {
@@ -882,7 +863,10 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 // run in lockstep with rendering.
 func (e *Engine) RenderOffline(seconds float64, feed func(until float64) error, write func([]float32) error) error {
 	e.Play()
-	total := int64(seconds * SampleRate)
+	// the limiter delays everything by its look-ahead; a file starts that
+	// much later, so each sound lands on its own sample
+	skip := int64(Latency())
+	total := int64(seconds*SampleRate) + skip
 	for done := int64(0); done < total; {
 		n := int64(SampleRate / 100)
 		if total-done < n {
@@ -893,8 +877,15 @@ func (e *Engine) RenderOffline(seconds float64, feed func(until float64) error, 
 				return err
 			}
 		}
-		if err := write(e.Render(int(n))); err != nil {
-			return err
+		out := e.Render(int(n))
+		if skip > 0 {
+			k := min(skip, n)
+			out, skip = out[2*k:], skip-k
+		}
+		if len(out) > 0 {
+			if err := write(out); err != nil {
+				return err
+			}
 		}
 		done += n
 	}

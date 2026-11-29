@@ -577,7 +577,10 @@ Sonic Pi's names and ranges: `set_volume! 0.5`, `set_drive! 0.7`, `set_mixer_con
 force_mono: true`, `reset_mixer!`, `set_mixer_invert_stereo!`, `set_mixer_mono_mode!`,
 `set_mixer_standard_stereo!`, `set_mixer_stereo_mode!`, `current_volume` and `current_drive`.
 Notes and samples play a little under Sonic Pi's level (see The synths), which leaves headroom
-so the limiter rarely has to work.
+so the limiter rarely has to work. When it does, it works as Sonic Pi's does: it looks 1.5 ms
+ahead and turns the level down smoothly before a loud moment, rather than bending the wave, so
+loud mixes don't distort. Everything you hear is 1.5 ms later for it, as in Sonic Pi; rendered
+files are lined up so each sound lands on its own sample.
 
 ## Keys
 

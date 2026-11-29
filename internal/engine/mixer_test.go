@@ -41,8 +41,9 @@ func TestMixerVolumeDriveMonoInvert(t *testing.T) {
 
 func TestMixerLimiterHoldsLoudSound(t *testing.T) {
 	l, _ := runMixer(MixerSet{"drive": 1}, 3, 0)
-	if l > limitCeil || l < limitKnee {
-		t.Fatalf("limited level %v, want between %v and %v", l, limitKnee, limitCeil)
+	ceil := float32(limLevel) / outScale
+	if l > ceil || l < ceil*0.97 {
+		t.Fatalf("limited level %v, want just under the ceiling %v", l, ceil)
 	}
 }
 
