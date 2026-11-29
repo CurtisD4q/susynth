@@ -82,7 +82,7 @@ func TestNewTrackStartsAtFullGain(t *testing.T) {
 	e := New()
 	e.Play()
 	e.Schedule(Hit{At: 0, Track: "k", Word: "bd", Params: synth.Params{Gain: 1}})
-	a := e.Render(480)
+	a := e.Render(480)[2*Latency():]
 	if p := peak(a[:96]); p < 1000 {
 		t.Fatalf("kick attack softened: peak %d in its first 1 ms", p)
 	}

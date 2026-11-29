@@ -81,7 +81,8 @@ type mixerState struct {
 	hpAt     float64
 	lpAt     float64
 	peak     float32 // the output peak of the last block
-	limiting bool    // the limiter bent something in the last block
+	limiting bool    // the limiter turned the level down in the last block
+	lim      *lookahead
 }
 
 type mixBiquad struct{ b0, b1, b2, a1, a2, z1, z2 float64 }
@@ -138,7 +139,11 @@ func (s *mixerState) process(mix []float32) {
 		s.lpOn = false
 	}
 	const glide = 1 / (0.02 * SampleRate)
+	if s.lim == nil {
+		s.lim = newLookahead(SampleRate, limLevel/float64(outScale))
+	}
 	var pk float32
+	least := 1.0
 	for i := 0; i+1 < len(mix); i += 2 {
 		s.pre += (float32(m.PreAmp) - s.pre) * glide
 		s.amp += (float32(m.Amp) - s.amp) * glide
@@ -156,10 +161,14 @@ func (s *mixerState) process(mix []float32) {
 		if m.InvertStereo {
 			l, r = r, l
 		}
+		// the limiter's delay stays when it is bypassed, so switching it
+		// doesn't move the timing
+		ll, lr := s.lim.next(l, r)
 		if m.LimiterBypass {
-			l, r = clip1(l), clip1(r)
+			l, r = clip1(s.lim.raw[0]), clip1(s.lim.raw[1])
 		} else {
-			l, r = limit(l), limit(r)
+			l, r = clip1(ll), clip1(lr) // a backstop: the limiter keeps it under 0.99
+			least = math.Min(least, s.lim.gain)
 		}
 		mix[i], mix[i+1] = l*s.amp, r*s.amp
 		if a := abs32(mix[i]); a > pk {
@@ -169,7 +178,7 @@ func (s *mixerState) process(mix []float32) {
 			pk = a
 		}
 	}
-	s.peak, s.limiting = pk*outScale, !m.LimiterBypass && pk > limitKnee*0.999
+	s.peak, s.limiting = pk*outScale, least < 0.999
 }
 
 func abs32(v float32) float32 {
@@ -186,8 +195,9 @@ func (e *Engine) MixerLevel() (float32, bool) {
 	return e.mixer.peak, e.mixer.limiting
 }
 
+// clip1 holds the output to full scale.
 func clip1(v float32) float32 {
-	c := limitCeil * 1.0
+	c := 1 / outScale
 	if v > c {
 		return c
 	}
