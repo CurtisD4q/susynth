@@ -402,6 +402,11 @@ func newBassHighend(v *Voice, o func(string, float64) float64) *native {
 	shelf := lowShelf(300, 1, -12, v.sr)
 	peak := peakEQ(1600, 1, -6, v.sr)
 	n := 0
+	os := newOversampler() // the drive folds harmonics back otherwise
+	shape := func(y float64) float64 {
+		ab := math.Abs(y)
+		return y * (ab + drive) / ((y*y+drive-1)*ab + 1)
+	}
 	return &native{
 		next: func() float64 {
 			t := float64(n) / v.sr
@@ -411,9 +416,7 @@ func newBassHighend(v *Voice, o func(string, float64) float64) *native {
 				dt := v.freq * m / v.sr
 				x += sawBL(s[i].step(dt), dt) * [3]float64{0.5, 0.4, 0.1}[i]
 			}
-			y := f.run(x, cut.hz()*bassFilterEnv(t)+100, rq, v.sr)
-			ab := math.Abs(y)
-			y = y * (ab + drive) / ((y*y+drive-1)*ab + 1)
+			y := os.run(f.run(x, cut.hz()*bassFilterEnv(t)+100, rq, v.sr), shape)
 			y = peak.run(shelf.run(y))
 			return y * 2
 		},
@@ -569,14 +572,17 @@ func newSubpulse(v *Voice, o func(string, float64) float64) *native {
 func newChiplead(v *Voice, o func(string, float64) float64) *native {
 	w := [3]float64{0.125, 0.25, 0.5}[int(clamp(o("width", 0), 0, 2))]
 	var p osc
+	os := newOversampler()
+	softclip := func(x float64) float64 {
+		if a := math.Abs(x); a > 0.5 {
+			return (a - 0.25) / x
+		}
+		return x
+	}
 	return &native{
 		next: func() float64 {
 			dt := v.freq / v.sr
-			x := pulseBL(p.step(dt), dt, w)
-			if a := math.Abs(x); a > 0.5 { // softclip
-				x = (a - 0.25) / x
-			}
-			return x * 0.8
+			return os.run(pulseBL(p.step(dt), dt, w), softclip) * 0.8
 		},
 	}
 }
@@ -1083,6 +1089,8 @@ func newGabberkick(v *Voice, o func(string, float64) float64) *native {
 	dl := newDelay(0.01, v.sr)
 	var lfo osc
 	n := 0
+	os := newOversampler() // its heavy distortion folds harmonics back otherwise
+	gabber := func(x float64) float64 { return math.Atan(math.Tanh(x*10) * 5.1) }
 	return &native{
 		next: func() float64 {
 			t := float64(n) / v.sr
@@ -1099,7 +1107,7 @@ func newGabberkick(v *Voice, o func(string, float64) float64) *native {
 			for i, m := range [3]float64{0.99424, 1.00579, 1} {
 				x += math.Sin(2 * math.Pi * ph[i].step(fr*m/v.sr))
 			}
-			x = math.Atan(math.Tanh(x*10) * 5.1)
+			x = os.run(x, gabber)
 			if n%16 == 0 { // XLine 2000 -> 100 over 0.3 s
 				keep := eq
 				ft := 100.0
