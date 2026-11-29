@@ -98,6 +98,6 @@ var goldenVoices = map[string]uint64{
 	"sn fx":     0x5ea52e0c559a5862,
 	"hh":        0x9005c3893b3299e6,
 	"cp":        0xcc5880ffb8d3bded,
-	"sample":    0x9b79e53fac8ca8f9,
-	"sample fx": 0x9831912be22f655f,
+	"sample":    0xe31db661996c3915,
+	"sample fx": 0x6dda2d099063571f,
 }

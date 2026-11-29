@@ -289,10 +289,8 @@ func New(word string, sr, delay, gate int, p Params, seed uint32) (*Voice, error
 			v.step = -v.step
 			v.pos = float64(v.end - 2)
 		}
-		if p.Attack > 0 || p.Release > 0 || p.Held > 0 {
-			v.sEnv = true
-			v.sAtk, v.sRel, v.sGate = p.Attack*v.sr, p.Release*v.sr, p.Held*v.sr
-		}
+		v.sEnv = true // always: even with no attack or release it ramps the edges
+		v.sAtk, v.sRel, v.sGate = p.Attack*v.sr, p.Release*v.sr, p.Held*v.sr
 		return v, nil
 	}
 
@@ -614,26 +612,27 @@ func init() {
 
 func isDrumWave(w string) bool { return strings.HasPrefix(w, "sc808_") || w == "gabberkick" }
 
+// sampleEdge is the shortest ramp at a sample's start and end, in frames:
+// Sonic Pi's sample player runs its envelope at control rate, so even with
+// no attack or release it ramps over one 64-sample block rather than starting
+// or stopping on whatever value the sample has there (a click).
+const sampleEdge = 64.0
+
 // sampleEnv is the sample's own envelope at this frame: a linear attack, then
 // a linear release either after the held length or ending with the sample.
 func (v *Voice) sampleEnv() float32 {
 	t := float64(v.t)
-	e := 1.0
+	e := math.Min(1, t/sampleEdge)
 	if v.sAtk > 0 && t < v.sAtk {
-		e = t / v.sAtk
+		e = math.Min(e, t/v.sAtk)
 	}
 	if v.sGate > 0 {
 		if t > v.sGate {
-			if v.sRel <= 0 {
-				return 0
-			}
-			e *= 1 - (t-v.sGate)/v.sRel
+			e *= 1 - (t-v.sGate)/math.Max(v.sRel, sampleEdge)
 		}
-	} else if v.sRel > 0 {
+	} else {
 		left := float64(v.end-v.begin) / math.Abs(v.step)
-		if rem := left - t; rem < v.sRel {
-			e *= math.Max(0, rem/v.sRel)
-		}
+		e *= math.Min(1, (left-t)/math.Max(v.sRel, sampleEdge))
 	}
 	return float32(math.Max(0, e))
 }
