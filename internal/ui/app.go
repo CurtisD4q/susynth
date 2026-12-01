@@ -687,6 +687,8 @@ func (a *App) altKey(k key) {
 		}
 	case k.r == 'c':
 		a.chooseTracks()
+	case k.r == 'v':
+		a.chooseView()
 	case k.r == 'x':
 		a.startPrompt("midi", "export MIDI, seconds (1-600): ", "30")
 	case k.r == 'w':
@@ -916,6 +918,13 @@ func (a *App) finishPrompt(kind, name string) {
 	case "plugfind": // nothing typed shows everything again
 		a.ps.find, a.ps.sel, a.ps.ctl = name, 0, nil
 		a.reopen()
+		return
+	case "viewterm":
+		a.cfg.ViewTerm = strings.TrimSpace(name)
+		a.saveConfig()
+		if a.cfg.ViewTerm == "" {
+			a.say("viewer windows open in a terminal susynth finds", false)
+		}
 		return
 	case "oscaddr":
 		if err := validAddr(name); err != nil {

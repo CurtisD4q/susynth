@@ -24,7 +24,7 @@
         Samples                                                                         ‹ 0 banks, 0 files ›
         Reopen last set                                                                              ‹ off ›
         Screen refresh                                                                              ‹ 0 Hz ›
-
+        Viewer terminal                                                                 ‹ auto: none found ›
      ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
       default, large (projector) or contrast (washed-out projectors)

@@ -14,7 +14,7 @@ import (
 // View runs `susynth view PAGE`: page in a window of its own, from the
 // susynth with process number to (0: the newest running). It waits for
 // one to start, and joins it again when it comes back after stopping.
-func View(page string, to int) error {
+func View(page string, to int, socket string) error {
 	p, ok := viewPageNamed(page)
 	if !ok {
 		return fmt.Errorf("there is no page %q to view: try %s", page, viewPageNames())
@@ -24,7 +24,7 @@ func View(page string, to int) error {
 	}
 	cfg, _ := config.Load()
 	(&App{th: themeByName(cfg.Theme)}).usePalette() // the main window's colours
-	cl := &viewClient{page: p, dir: viewDir(), to: to, status: "looking for susynth…"}
+	cl := &viewClient{page: p, dir: viewDir(), to: to, socket: socket, status: "looking for susynth…"}
 	go cl.connect()
 	fmt.Fprintf(os.Stdout, "\x1b]2;susynth · %s\x07", p.title) // the window's title
 	icon := pageIcons[pagePlay]
@@ -45,9 +45,10 @@ func View(page string, to int) error {
 // viewClient is the viewer's end: the newest frame, and the connection
 // it came on.
 type viewClient struct {
-	page viewPage
-	dir  string
-	to   int
+	page   viewPage
+	dir    string
+	to     int
+	socket string // the socket of the susynth to join, when it says (Esc v)
 
 	mu     sync.Mutex
 	conn   *viewConn
@@ -100,7 +101,7 @@ func (cl *viewClient) connect() {
 		if done {
 			return
 		}
-		conn, err := dialView(cl.dir, cl.to)
+		conn, err := dialView(cl.dir, cl.to, cl.socket)
 		if err != nil {
 			cl.setStatus("waiting for susynth… (this window joins it when it starts)")
 			time.Sleep(time.Second)

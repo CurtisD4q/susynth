@@ -39,7 +39,7 @@
       Ctrl+↑↓                nudge the number under the cursor; while playing it is heard on the next beat                                                    │
       Shift+Ctrl+↑↓ moves it 10×. Esc ↑ / Esc ↓ do the same where Ctrl+↑↓ is taken (macOS).                                                                   │
       Esc r                  switch the right-hand pane between Tracks and the piano roll                                                                     │
-      Esc m                  the pages pop-up; the Mixer page is Sonic Pi's master mixer (volume, drive, filters, mono, limiter)                              │
-      Esc t / a              next theme / next audio output                                                                                                   │
+      Esc c                  the Tracks pane takes the keys: ↑↓ choose a track, then u s ←→ , . k; Esc gives them back                                        │
+      Esc v                  open Tracks, the piano roll, the Mixer or the log in a window of its own, for another monitor                                    │
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
   ↑↓ PgUp PgDn scroll   m pages   ^Q quit

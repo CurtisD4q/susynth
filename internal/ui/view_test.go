@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -9,7 +10,7 @@ import (
 // viewerFor joins a's viewer socket as a viewer of page at w × h.
 func viewerFor(t *testing.T, a *App, page string, w, h int) *viewConn {
 	t.Helper()
-	c, err := dialView(viewDir(), 0)
+	c, err := dialView(viewDir(), 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +157,99 @@ func TestViewerMixerKeepsItsOwnLayout(t *testing.T) {
 func TestViewerSocketGoesWithSusynth(t *testing.T) {
 	a := viewApp(t)
 	a.views.stop()
-	if _, err := dialView(viewDir(), 0); err == nil {
+	if _, err := dialView(viewDir(), 0, ""); err == nil {
 		t.Error("joined a susynth that has stopped")
+	}
+}
+
+// The terminal a viewer opens in: the setting's, else the one susynth runs
+// in, else one installed; and the command each is given.
+func TestTermFor(t *testing.T) {
+	cmd := []string{"/usr/bin/susynth", "view", "roll", "-socket", "/run/u/susynth/7.sock"}
+	all := func(string) bool { return true }
+	none := func(string) bool { return false }
+	only := func(names ...string) func(string) bool {
+		return func(n string) bool {
+			for _, x := range names {
+				if x == n {
+					return true
+				}
+			}
+			return false
+		}
+	}
+	env := func(kv ...string) func(string) string {
+		return func(k string) string {
+			for i := 0; i+1 < len(kv); i += 2 {
+				if kv[i] == k {
+					return kv[i+1]
+				}
+			}
+			return ""
+		}
+	}
+	for _, c := range []struct {
+		name, custom, goos string
+		env                func(string) string
+		have               func(string) bool
+		want               string // the command, joined; "" for none found
+	}{
+		{"in kitty", "", "linux", env("KITTY_WINDOW_ID", "1", "DISPLAY", ":0"), all,
+			"kitty --title T /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+		{"in WezTerm", "", "linux", env("TERM_PROGRAM", "WezTerm"), all,
+			"wezterm start -- /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+		{"in GNOME Terminal", "", "linux", env("GNOME_TERMINAL_SCREEN", "x", "DISPLAY", ":0"), all,
+			"gnome-terminal --window -- /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+		{"in Konsole", "", "linux", env("KONSOLE_VERSION", "230000"), all,
+			"konsole -e /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+		{"kitty's variable but no kitty: the first installed", "", "linux", env("KITTY_WINDOW_ID", "1", "WAYLAND_DISPLAY", "w"), only("foot", "xterm"),
+			"foot --title T /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+		{"an unknown terminal on a desktop", "", "linux", env("DISPLAY", ":0"), only("xterm"),
+			"xterm -T T -e /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+		{"no desktop (over ssh)", "", "linux", env("TERM", "xterm-256color"), all, ""},
+		{"nothing installed", "", "linux", env("DISPLAY", ":0"), none, ""},
+		{"Terminal on a Mac", "", "darwin", env("TERM_PROGRAM", "Apple_Terminal"), none,
+			`osascript -e tell application "Terminal" to do script "/usr/bin/susynth view roll -socket /run/u/susynth/7.sock" -e tell application "Terminal" to activate`},
+		{"iTerm", "", "darwin", env("TERM_PROGRAM", "iTerm.app"), none,
+			`osascript -e tell application "iTerm" to create window with default profile command "/usr/bin/susynth view roll -socket /run/u/susynth/7.sock"`},
+		{"the setting, with {cmd}", "myterm --new -e {cmd}", "linux", env(), none,
+			"myterm --new -e /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+		{"the setting, with nothing to fill in", "myterm -e", "linux", env(), none,
+			"myterm -e /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+		{"the setting, as one shell line", "tmux new-window {cmdline}", "linux", env(), none,
+			"tmux new-window /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+	} {
+		got, ok := termFor(c.custom, cmd, "T", c.goos, c.env, c.have)
+		if g := strings.Join(got.argv, " "); g != c.want || ok != (c.want != "") {
+			t.Errorf("%s:\n got %q (%v)\nwant %q", c.name, g, ok, c.want)
+		}
+	}
+	if l := shellLine([]string{"/my dir/susynth", "view", "it's"}); l != `'/my dir/susynth' view 'it'\''s'` {
+		t.Errorf("shellLine: %s", l)
+	}
+}
+
+// Esc v's choice opens a window: the terminal is run with a viewer joined
+// to this susynth by its socket.
+func TestOpenViewRunsTheTerminal(t *testing.T) {
+	a := viewApp(t)
+	dir := t.TempDir()
+	got := dir + "/argv"
+	script := dir + "/term.sh"
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > "+got+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a.cfg.ViewTerm = script + " -e {cmd}"
+	a.openView(viewPages[2]) // the Mixer
+	var out []byte
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if b, err := os.ReadFile(got); err == nil && len(b) > 0 {
+			out = b
+			break
+		}
+	}
+	args := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if len(args) != 6 || args[0] != "-e" || args[2] != "view" || args[3] != "mixer" || args[4] != "-socket" || args[5] != a.views.path {
+		t.Errorf("the terminal was given %q", args)
 	}
 }

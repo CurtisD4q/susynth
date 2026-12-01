@@ -38,6 +38,7 @@ const (
 	setSamples
 	setAutoLoad
 	setRefresh
+	setViewTerm
 	numSettings
 )
 
@@ -66,6 +67,7 @@ var settingRows = [numSettings]settingRow{
 	setSamples:     {"Samples", "Enter reloads the samples folder (one sub-folder per bank of .wav files)"},
 	setAutoLoad:    {"Reopen last set", "load the set you were editing when susynth starts"},
 	setRefresh:     {"Screen refresh", "playhead redraw rate; 15 Hz is lighter on slow terminals"},
+	setViewTerm:    {"Viewer terminal", "what Esc v opens a page's window in: auto finds yours (kitty, WezTerm, GNOME Terminal, Terminal…) · Enter to give your own, e.g. myterm -e {cmd}"},
 }
 
 func (a *App) samplesDir() string {
@@ -159,6 +161,14 @@ func (a *App) settingValue(i int) string {
 		return onOff(a.cfg.AutoLoad)
 	case setRefresh:
 		return fmt.Sprintf("%d Hz", a.cfg.FrameHz)
+	case setViewTerm:
+		if a.cfg.ViewTerm != "" {
+			return a.cfg.ViewTerm
+		}
+		if t, ok := a.viewTerm([]string{"susynth"}, ""); ok {
+			return "auto: " + t.name
+		}
+		return "auto: none found"
 	}
 	return ""
 }
@@ -242,6 +252,11 @@ func (a *App) changeSetting(i, d int, enter bool) {
 	case setOSCAddr:
 		if enter {
 			a.startPrompt("oscaddr", "OSC host:port: ", a.cfg.OSCAddr)
+		}
+		return
+	case setViewTerm:
+		if enter {
+			a.startPrompt("viewterm", "viewer terminal ({cmd} is the viewer; empty: find one): ", a.cfg.ViewTerm)
 		}
 		return
 	case setPlugins:

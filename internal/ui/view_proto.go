@@ -153,9 +153,16 @@ func viewSocket(dir string, pid int) string {
 	return filepath.Join(dir, strconv.Itoa(pid)+".sock")
 }
 
-// dialView connects to a running susynth: the one with process number to
-// (0: the newest that answers).
-func dialView(dir string, to int) (*viewConn, error) {
+// dialView connects to a running susynth: the one with socket socket, or
+// process number to, or else the newest that answers.
+func dialView(dir string, to int, socket string) (*viewConn, error) {
+	if socket != "" {
+		c, err := net.DialTimeout("unix", socket, time.Second)
+		if err != nil {
+			return nil, errNoSusynth
+		}
+		return newViewConn(c), nil
+	}
 	if to > 0 {
 		c, err := net.DialTimeout("unix", viewSocket(dir, to), time.Second)
 		if err != nil {

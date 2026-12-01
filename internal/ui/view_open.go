@@ -1,0 +1,196 @@
+package ui
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime"
+	"strings"
+	"syscall"
+)
+
+// Opening a viewer window from susynth (Esc v): a new window of the
+// person's terminal, running `susynth view PAGE` joined to this susynth.
+
+// openTerm is a terminal command that opens a window running a program.
+type openTerm struct {
+	name string   // what to call it: "kitty", "the Viewer terminal setting"
+	argv []string // the whole command
+}
+
+// termFor is the command that opens a window running cmd, titled title:
+// the Viewer terminal setting's (custom) if there is one, else the
+// terminal susynth is running in, else the first known terminal that is
+// installed. getenv and have (is a program on the PATH?) are the
+// system's; goos is runtime.GOOS. ok is false when none was found.
+func termFor(custom string, cmd []string, title, goos string, getenv func(string) string, have func(string) bool) (openTerm, bool) {
+	if custom = strings.TrimSpace(custom); custom != "" {
+		return openTerm{"terminal", customTerm(custom, cmd)}, true // the Viewer terminal setting's
+	}
+	line := shellLine(cmd)
+	known := map[string][]string{
+		"kitty":          append([]string{"kitty", "--title", title}, cmd...),
+		"wezterm":        append([]string{"wezterm", "start", "--"}, cmd...),
+		"alacritty":      append([]string{"alacritty", "--title", title, "-e"}, cmd...),
+		"foot":           append([]string{"foot", "--title", title}, cmd...),
+		"ghostty":        append([]string{"ghostty", "--title=" + title, "-e"}, cmd...),
+		"gnome-terminal": append([]string{"gnome-terminal", "--window", "--"}, cmd...),
+		"konsole":        append([]string{"konsole", "-e"}, cmd...),
+		"xfce4-terminal": {"xfce4-terminal", "--title", title, "-x", "sh", "-c", line},
+		"xterm":          append([]string{"xterm", "-T", title, "-e"}, cmd...),
+		"Terminal": {"osascript",
+			"-e", `tell application "Terminal" to do script "` + appleQuote(line) + `"`,
+			"-e", `tell application "Terminal" to activate`},
+		"iTerm": {"osascript",
+			"-e", `tell application "iTerm" to create window with default profile command "` + appleQuote(line) + `"`},
+	}
+	use := func(name string) (openTerm, bool) { return openTerm{name, known[name]}, true }
+	// the terminal susynth is running in, by what it tells its programs
+	switch {
+	case getenv("KITTY_WINDOW_ID") != "" && have("kitty"):
+		return use("kitty")
+	case getenv("TERM_PROGRAM") == "WezTerm" && have("wezterm"):
+		return use("wezterm")
+	case getenv("TERM_PROGRAM") == "ghostty" && have("ghostty"):
+		return use("ghostty")
+	case getenv("ALACRITTY_WINDOW_ID") != "" && have("alacritty"):
+		return use("alacritty")
+	case strings.HasPrefix(getenv("TERM"), "foot") && have("foot"):
+		return use("foot")
+	case getenv("KONSOLE_VERSION") != "" && have("konsole"):
+		return use("konsole")
+	case getenv("GNOME_TERMINAL_SCREEN") != "" && have("gnome-terminal"):
+		return use("gnome-terminal")
+	case goos == "darwin" && getenv("TERM_PROGRAM") == "iTerm.app":
+		return use("iTerm")
+	case goos == "darwin":
+		return use("Terminal") // it comes with every Mac
+	}
+	// else the first one installed, on a desktop
+	if getenv("DISPLAY") == "" && getenv("WAYLAND_DISPLAY") == "" {
+		return openTerm{}, false
+	}
+	for _, name := range []string{"kitty", "wezterm", "ghostty", "alacritty", "foot", "gnome-terminal", "konsole", "xfce4-terminal", "xterm"} {
+		if have(name) {
+			return use(name)
+		}
+	}
+	return openTerm{}, false
+}
+
+// customTerm is the Viewer terminal setting with the viewer's command put
+// in: {cmd} becomes its words, {cmdline} the whole of it as one line for a
+// shell; with neither, the command goes on the end.
+func customTerm(custom string, cmd []string) []string {
+	var out []string
+	put := false
+	for _, f := range strings.Fields(custom) {
+		switch {
+		case f == "{cmd}":
+			out, put = append(out, cmd...), true
+		case strings.Contains(f, "{cmdline}"):
+			out, put = append(out, strings.ReplaceAll(f, "{cmdline}", shellLine(cmd))), true
+		default:
+			out = append(out, f)
+		}
+	}
+	if !put {
+		out = append(out, cmd...)
+	}
+	return out
+}
+
+// shellLine is cmd as one line a shell runs as it is.
+func shellLine(cmd []string) string {
+	q := make([]string, len(cmd))
+	for i, w := range cmd {
+		if w != "" && strings.Trim(w, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./:=") == "" {
+			q[i] = w
+		} else {
+			q[i] = "'" + strings.ReplaceAll(w, "'", `'\''`) + "'"
+		}
+	}
+	return strings.Join(q, " ")
+}
+
+// appleQuote makes s safe inside an AppleScript string.
+func appleQuote(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s)
+}
+
+// viewCommand is the command a viewer window runs for page p, joined to
+// this susynth by its socket (a terminal started by a running terminal
+// server need not see this susynth's environment).
+func (a *App) viewCommand(p viewPage) ([]string, error) {
+	if a.views == nil {
+		if a.viewsErr != nil {
+			return nil, fmt.Errorf("viewer windows can't join this susynth: %v", a.viewsErr)
+		}
+		return nil, errors.New("viewer windows can't join this susynth")
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		exe = "susynth"
+	}
+	return []string{exe, "view", p.name, "-socket", a.views.path}, nil
+}
+
+// openView opens a window of the person's terminal showing page p.
+func (a *App) openView(p viewPage) {
+	cmd, err := a.viewCommand(p)
+	if err != nil {
+		a.say(err.Error(), true)
+		return
+	}
+	t, ok := a.viewTerm(cmd, "susynth · "+p.title)
+	line := "susynth view " + p.name
+	if !ok {
+		a.say("no terminal found: run "+line+" in another"+a.copyLine(line)+" · or name yours in Settings", true)
+		return
+	}
+	c := exec.Command(t.argv[0], t.argv[1:]...)
+	c.Stdin, c.Stdout, c.Stderr = nil, nil, nil
+	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // its own session: it outlives a ^C here
+	if err := c.Start(); err != nil {
+		a.say(fmt.Sprintf("couldn't run %s (%v): run %s in another terminal%s", t.name, err, line, a.copyLine(line)), true)
+		return
+	}
+	go c.Wait() // a terminal that hands the window to one already running ends at once
+	a.say(p.title+" opens in a new "+t.name+" window: drag it to the other monitor · q there closes it", false)
+}
+
+// viewTerm is termFor on this system, with the Viewer terminal setting.
+func (a *App) viewTerm(cmd []string, title string) (openTerm, bool) {
+	return termFor(a.cfg.ViewTerm, cmd, title, runtime.GOOS, os.Getenv, func(name string) bool {
+		_, err := exec.LookPath(name)
+		return err == nil
+	})
+}
+
+// chooseView is Esc v: which page to open in a window of its own.
+func (a *App) chooseView() {
+	if a.ctx == nil {
+		return
+	}
+	var titles []string
+	for _, p := range viewPages {
+		titles = append(titles, p.title)
+	}
+	got, ok := a.ctx.Choose("Open in a window of its own", titles, "for another monitor: it takes that page's keys, and q closes it")
+	if !ok {
+		return
+	}
+	if p, ok := viewPageNamed(got); ok {
+		a.openView(p)
+	}
+}
+
+// copyLine puts a command on the clipboard, where there is one to use,
+// and says so: " (copied)".
+func (a *App) copyLine(line string) string {
+	if a.ctx != nil && a.ctx.Copy(line, "the command") {
+		return " (copied)"
+	}
+	return ""
+}

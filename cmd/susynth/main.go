@@ -647,6 +647,7 @@ func instrumentsCmd(args []string) int {
 func view(args []string) int {
 	fs := flag.NewFlagSet("view", flag.ExitOnError)
 	to := fs.Int("to", 0, "the process number of the susynth to join (default: the newest)")
+	socket := fs.String("socket", "", "the socket of the susynth to join (Esc v gives it)")
 	fs.Usage = func() { fmt.Print(usage) }
 	page := ""
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -660,7 +661,7 @@ func view(args []string) int {
 		fmt.Fprintln(os.Stderr, "susynth view: which page? tracks, roll, mixer or log")
 		return 2
 	}
-	if err := runView(page, *to); err != nil {
+	if err := runView(page, *to, *socket); err != nil {
 		fmt.Fprintln(os.Stderr, "susynth view:", err)
 		return 1
 	}

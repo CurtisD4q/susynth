@@ -1056,6 +1056,7 @@ GVerb's). `:autotuner` is our own design (pitch tracking and granular retuning).
 | `Esc u` then a number | mute / unmute that track. A digit with no prefix does not mute |
 | `Esc k` then a number | stop that track (`Enter` stops the loop under the cursor) |
 | `Esc s` then a number | solo that track (`0` clears solo) |
+| `Esc v` | open Tracks, the piano roll, the Mixer or the log in a window of its own, for another monitor ([more](#use-more-than-one-monitor)) |
 | `Esc c` | the Tracks pane takes the keys: ↑↓ choose a track, then the Mixer's keys change it; `Esc` gives them back ([more](#choose-a-track-from-the-tracks-pane)) |
 | `Esc -` / `Esc =` | level of the live_loop the cursor is in |
 | `Esc ,` / `Esc .` | close / open a filter on the live_loop the cursor is in (`Esc <` / `Esc >`: big steps) |

@@ -537,6 +537,8 @@ var helpLines = []helpLine{
 	{key: "Ctrl+↑↓", text: "nudge the number under the cursor; while playing it is heard on the next beat"},
 	{text: "Shift+Ctrl+↑↓ moves it 10×. Esc ↑ / Esc ↓ do the same where Ctrl+↑↓ is taken (macOS)."},
 	{key: "Esc r", text: "switch the right-hand pane between Tracks and the piano roll"},
+	{key: "Esc c", text: "the Tracks pane takes the keys: ↑↓ choose a track, then u s ←→ , . k; Esc gives them back"},
+	{key: "Esc v", text: "open Tracks, the piano roll, the Mixer or the log in a window of its own, for another monitor"},
 	{key: "Esc m", text: "the pages pop-up; the Mixer page is Sonic Pi's master mixer (volume, drive, filters, mono, limiter)"},
 	{key: "Esc t / a", text: "next theme / next audio output"},
 	{key: "Esc x", text: "export the set as a MIDI file (runs silently in a second sandbox)"},

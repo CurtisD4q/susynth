@@ -10,4 +10,4 @@ func runEditor(file, sink, theme string, noRecovery bool) error {
 }
 
 // runView opens a viewer window: one page of a running susynth.
-func runView(page string, to int) error { return ui.View(page, to) }
+func runView(page string, to int, socket string) error { return ui.View(page, to, socket) }
