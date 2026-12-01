@@ -49,7 +49,7 @@ type Config struct {
 
 // Default returns first-run settings.
 func Default() Config {
-	return Config{Theme: "default", Sink: "auto", BPM: 120, AutoLoad: true, Hints: true, FrameHz: 30, ChangeOn: "beat",
+	return Config{Theme: "default", Sink: "auto", BPM: 120, AutoLoad: true, Hints: true, FrameHz: 60, ChangeOn: "beat",
 		Internal: true, OSCAddr: "127.0.0.1:57120", OSCInPort: 4560, MidiClock: true}
 }
 
@@ -69,7 +69,7 @@ func Load() (Config, bool) {
 		c.BPM = 120
 	}
 	if c.FrameHz != 15 && c.FrameHz != 30 && c.FrameHz != 60 {
-		c.FrameHz = 30
+		c.FrameHz = 60
 	}
 	switch c.ChangeOn {
 	case "beat", "bar", "pass":
