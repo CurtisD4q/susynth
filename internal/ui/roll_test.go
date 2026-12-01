@@ -76,3 +76,29 @@ func TestRollLayoutLanes(t *testing.T) {
 		t.Errorf("nothing played: %s", layText(empty))
 	}
 }
+
+// A row covers a number of semitones that divides an octave, so every C
+// starts a row: the bright C labels and the rule at the top of their rows
+// then fall on a row edge however far the roll is squeezed.
+func TestRollLayoutRowsHoldWholeOctaves(t *testing.T) {
+	for rows := 3; rows <= 40; rows++ {
+		var span engine.RollSpan
+		span.Add(note(21))
+		span.Add(note(108))
+		l := rollLayout(span, nil, rows)
+		if 12%l.step != 0 {
+			t.Errorf("%d rows: %d semitones a row does not divide an octave", rows, l.step)
+		}
+		if l.lo%12 != 0 && l.step < 12 && (l.hi-l.lo+1)/l.step >= 12/l.step {
+			// spare rows may shift the range, but only by whole rows
+			if l.lo%l.step != 0 {
+				t.Errorf("%d rows: lo %d is not on a row edge", rows, l.lo)
+			}
+		}
+		for p := l.lo; p <= l.hi; p++ {
+			if p%12 == 0 && (p-l.lo)%l.step != 0 {
+				t.Errorf("%d rows: C at %d falls inside a row (lo %d, step %d)", rows, p, l.lo, l.step)
+			}
+		}
+	}
+}

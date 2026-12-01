@@ -367,14 +367,15 @@ Press `Esc r` to swap the Tracks pane for a live piano roll. It scrolls as the m
 
 * time runs left to right, and the bright line near the right edge is *now*; shaded notes
   past it are about to play
-* pitched notes sit on a grid of whole octaves, C to B (note names down the left); drums and
+* pitched notes sit on a grid of whole octaves, with every row named down the left: the C rows
+  are bright and have a thin rule along their top edge, so each octave stands out; drums and
   samples get their own lanes underneath
 * the grid stays put while you play: it's laid out from everything your loops have played, not
   just the notes on screen, so it only grows, by a whole octave or a new lane, when a loop goes
   somewhere new. It fits itself again when you run the whole set (`^E` with nothing selected)
   or a loop stops
 * each live_loop has its own colour (key along the bottom); muted loops turn grey
-* dotted lines mark beats and dashed lines mark bars
+* grey bars mark each bar and dashed lines mark the beats
 
 ![The piano roll: the melody and bass on a pitch grid, the drums and hats in lanes of their own](screenshots/pianoroll.png)
 

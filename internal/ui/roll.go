@@ -27,6 +27,9 @@ func rollColor(track int) int16 {
 
 var drumOrder = map[string]int{"bd": 0, "sn": 1, "cp": 2, "rim": 3, "hh": 4, "oh": 5, "tom": 6, "tom:4": 7, "tom:8": 8, "cb": 9}
 
+// nextStep is the next row height, in semitones, that still divides an octave.
+var nextStep = map[int]int{1: 2, 2: 3, 3: 4, 4: 6, 6: 12}
+
 var pitchNames = [12]string{"c", "cs", "d", "eb", "e", "f", "fs", "g", "gs", "a", "bb", "b"}
 
 func pitchName(n int) string { return fmt.Sprintf("%s%d", pitchNames[((n%12)+12)%12], n/12-1) }
@@ -127,8 +130,10 @@ func rollLayout(span engine.RollSpan, notes []engine.RollNote, rows int) rollLay
 		lo, hi := all.Lo, all.Hi
 		lo = int(math.Floor(float64(lo)/12)) * 12
 		hi = int(math.Floor(float64(hi)/12))*12 + 11
-		for (hi-lo)/lay.step+1 > lay.pitchRows {
-			lay.step++
+		// a row covers 1, 2, 3, 4, 6 or 12 semitones: only those divide an
+		// octave, so each C starts a row and the octave marks land on edges
+		for (hi-lo)/lay.step+1 > lay.pitchRows && lay.step < 12 {
+			lay.step = nextStep[lay.step]
 		}
 		hi = lo + ((hi-lo)/lay.step+1)*lay.step - 1                     // whole buckets
 		if extra := lay.pitchRows - ((hi-lo)/lay.step + 1); extra > 0 { // spread spare rows above and below
@@ -173,8 +178,11 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 	}
 	beatAtCol := func(c int) float64 { return rv.Beat + float64(c-nowCol)/float64(cpb) }
 
-	// background: beat and bar lines, and the "now" line
-	grid := func(yy int) {
+	// background: a grey bar line, a dashed beat line, and the "now" line.
+	// On a C row the empty cells are a thin rule along the row's top edge,
+	// so each octave's C stands out from the rows around it.
+	barSt, beatSt, ruleSt := st(245, -1), st(240, -1), st(238, -1)
+	grid := func(yy int, top bool) {
 		for c := 0; c < cols; c++ {
 			b := beatAtCol(c)
 			prev := beatAtCol(c - 1)
@@ -182,33 +190,33 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 			case c == nowCol:
 				f.put(gx+c, yy, '│', th.Frame)
 			case rv.Playing && math.Floor(b/4) != math.Floor(prev/4):
-				f.put(gx+c, yy, '┆', st(240, -1))
+				f.put(gx+c, yy, '▌', barSt)
+			case top:
+				f.put(gx+c, yy, '▔', ruleSt)
 			case rv.Playing && math.Floor(b) != math.Floor(prev):
-				f.put(gx+c, yy, '·', st(238, -1))
+				f.put(gx+c, yy, '┆', beatSt)
 			}
 		}
 	}
 
-	// pitched rows
+	// pitched rows: every row is named, dim, and a row holding a C is bright
 	rowOf := func(p int) int { return (hi - p) / step }
 	if pitched {
 		for r := 0; r < pitchRows; r++ {
 			yy := y + 1 + r
 			top := hi - r*step
-			label := ""
+			label, c := pitchName(top), false
 			for p := top; p > top-step; p-- {
 				if ((p%12)+12)%12 == 0 {
-					label = pitchName(p)
+					label, c = pitchName(p), true
 				}
 			}
-			if r == 0 || r == pitchRows-1 {
-				label = pitchName(top - step + 1)
-				if r == 0 {
-					label = pitchName(top)
-				}
+			ls := th.Muted
+			if c {
+				ls = th.Text
 			}
-			f.text(x, yy, label, th.Muted, labelW-1)
-			grid(yy)
+			f.text(x+labelW-1-len(label), yy, label, ls, len(label))
+			grid(yy, c)
 		}
 	}
 	laneTop := y + 1 + pitchRows
@@ -220,8 +228,8 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 	labels := laneLabels(lanes)
 	for i, d := range lanes {
 		laneRow[d] = laneTop + i
-		f.text(x, laneTop+i, labels[i], th.Muted, labelW-1)
-		grid(laneTop + i)
+		f.text(x+max(0, labelW-1-len(labels[i])), laneTop+i, labels[i], th.Muted, labelW-1)
+		grid(laneTop+i, false)
 	}
 
 	// notes: solid once heard, shaded while still to come
@@ -238,7 +246,11 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 			}
 			yy, c1 = r, c0+1
 		} else {
-			yy = y + 1 + rowOf(int(math.Round(n.Note)))
+			r := rowOf(int(math.Round(n.Note)))
+			if r < 0 || r >= pitchRows {
+				continue
+			}
+			yy = y + 1 + r
 		}
 		col := rollColor(n.Track)
 		if n.Muted {
