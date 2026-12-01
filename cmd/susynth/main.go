@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/CurtisD4q/pmin-base/selfinstall"
@@ -43,6 +44,8 @@ flags (editor):
 flags (render, midi):
   -o FILE      output file (default: set name + .wav / .mid)
   -seconds N   how long to render or export (default 30)
+  -stems       render: also write one WAV per live_loop or thread
+               (set-name.TRACK.wav), lined up with the full mix
 
 Code runs in real Ruby (3.4) inside a sandbox. The first run compiles Ruby,
 which takes a while; later runs start in about a second.
@@ -239,6 +242,7 @@ func render(args []string) int {
 	fs := flag.NewFlagSet("render", flag.ExitOnError)
 	out := fs.String("o", "", "output wav")
 	secs := fs.Float64("seconds", 30, "seconds to render")
+	stems := fs.Bool("stems", false, "also write one WAV per track")
 	fs.Parse(args)
 	if fs.NArg() != 1 || *secs <= 0 || *secs > 3600 {
 		fmt.Fprint(os.Stderr, usage)
@@ -257,6 +261,10 @@ func render(args []string) int {
 		*out = in[:len(in)-len(filepath.Ext(in))] + ".wav"
 	}
 	e := engine.New()
+	var trace *engine.LimiterTrace
+	if *stems {
+		trace = e.TraceLimiter()
+	}
 	w, err := engine.NewWavWriter(paths.Expand(*out), engine.SampleRate)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth:", err)
@@ -275,7 +283,65 @@ func render(args []string) int {
 	if errs > 0 {
 		return 1
 	}
+	if *stems {
+		return renderStems(vm, code, *out, *secs, e.Played(), trace)
+	}
 	return 0
+}
+
+// renderStems renders the set again once per track that played, with only
+// that track heard, into out's name with the track's: set.drums.wav. Each
+// uses the full mix's limiter gain, so the stems add up to the mix.
+func renderStems(vm *rubyvm.VM, code, out string, secs float64, tracks []string, trace *engine.LimiterTrace) int {
+	base := strings.TrimSuffix(out, filepath.Ext(out))
+	used := map[string]bool{}
+	for _, name := range tracks {
+		file := base + "." + stemName(name, used) + ".wav"
+		e := engine.New()
+		e.OnlyTrack(name)
+		replay := e.ReplayLimiter(trace)
+		w, err := engine.NewWavWriter(paths.Expand(file), engine.SampleRate)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "susynth:", err)
+			return 1
+		}
+		_, err = live.Render(vm, e, code, secs, w.Write)
+		if cerr := w.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "susynth:", err)
+			return 1
+		}
+		fmt.Printf("wrote %s (%s)\n", file, name)
+		if replay.Mismatched() {
+			fmt.Fprintf(os.Stderr, "susynth: %s did not line up with the full mix; it may not add up to it exactly\n", file)
+		}
+	}
+	return 0
+}
+
+// stemName makes a track's name safe and unique as part of a file name.
+func stemName(track string, used map[string]bool) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(track) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('_')
+		}
+	}
+	n := strings.Trim(b.String(), "_")
+	if n == "" {
+		n = "main"
+	}
+	name := n
+	for i := 2; used[name]; i++ {
+		name = fmt.Sprintf("%s-%d", n, i)
+	}
+	used[name] = true
+	return name
 }
 
 // samplePacks lists or installs the free sample libraries (internal/packs).

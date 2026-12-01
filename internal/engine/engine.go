@@ -130,6 +130,11 @@ type Engine struct {
 	lit      []litHit
 
 	journal *journal.Journal // live moves, when set (journal.go)
+
+	// stems (stems.go)
+	only   string          // when set, only this track is heard
+	played []string        // tracks that have played a sound, in order
+	seen   map[string]bool // the same, to look up
 }
 
 // Voice aliases synth.Voice so engine callers need one import.
@@ -557,6 +562,7 @@ func (e *Engine) startHits(n int) {
 		}
 		t := e.track(h.Track)
 		e.number(t)
+		e.notePlayed(t.name)
 		t.hist = append(t.hist, stamp{h.At, h.Label})
 		t.lastHit = h.At
 		t.src = h.Word
@@ -635,7 +641,7 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		// A muted track keeps playing at zero gain, so it rejoins mid-note;
 		// the gain glides to its target instead of jumping, so it never clicks.
 		var to float32
-		if audible(t, solo) {
+		if audible(t, solo) && (e.only == "" || t.name == e.only) {
 			to = float32(t.level) * e.deckGain(t, end)
 		}
 		if !t.gainSet {

@@ -537,6 +537,9 @@ are doing. Press `Esc r` again for Tracks. A wider terminal shows more history.
   keeps playing.
 * Without the editor: `./susynth render -seconds 60 set.rb` writes a WAV and
   `./susynth midi -seconds 60 set.rb` writes a MIDI file.
+* Stems: `./susynth render -stems -seconds 60 set.rb` also writes one WAV per `live_loop`
+  or thread that played (`set.drums.wav`, `set.bass.wav`, …). They line up with the full
+  mix and add up to it, the master limiter included, so they drop straight into a DAW.
 
 ### 14. Perform a set list
 

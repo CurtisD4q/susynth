@@ -82,7 +82,10 @@ type mixerState struct {
 	lpAt     float64
 	peak     float32 // the output peak of the last block
 	limiting bool    // the limiter turned the level down in the last block
-	lim      *lookahead
+
+	trace *LimiterTrace // recording or replaying the limiter's gain (stems.go)
+	block int           // which block of the trace is next
+	lim   *lookahead
 }
 
 type mixBiquad struct{ b0, b1, b2, a1, a2, z1, z2 float64 }
@@ -144,6 +147,21 @@ func (s *mixerState) process(mix []float32) {
 	}
 	var pk float32
 	least := 1.0
+	var rec, play []float32 // this block's limiter gains, kept or replayed
+	if t := s.trace; t != nil {
+		if t.replay {
+			if s.block < len(t.blocks) && len(t.blocks[s.block]) == len(mix)/2 {
+				play = t.blocks[s.block]
+			} else if s.block < len(t.blocks) && t.blocks[s.block] == nil {
+				play = nil // the full mix was not limited here
+			} else {
+				t.mismatch = true
+			}
+		} else {
+			rec = make([]float32, 0, len(mix)/2)
+		}
+		s.block++
+	}
 	for i := 0; i+1 < len(mix); i += 2 {
 		s.pre += (float32(m.PreAmp) - s.pre) * glide
 		s.amp += (float32(m.Amp) - s.amp) * glide
@@ -164,6 +182,15 @@ func (s *mixerState) process(mix []float32) {
 		// the limiter's delay stays when it is bypassed, so switching it
 		// doesn't move the timing
 		ll, lr := s.lim.next(l, r)
+		if s.trace != nil && s.trace.replay && !m.LimiterBypass {
+			g := 1.0
+			if play != nil {
+				g = float64(play[i/2])
+			}
+			ll, lr = float32(g*float64(s.lim.raw[0])), float32(g*float64(s.lim.raw[1]))
+		} else if rec != nil {
+			rec = append(rec, float32(s.lim.gain))
+		}
 		if m.LimiterBypass {
 			l, r = clip1(s.lim.raw[0]), clip1(s.lim.raw[1])
 		} else {
@@ -179,6 +206,19 @@ func (s *mixerState) process(mix []float32) {
 		}
 	}
 	s.peak, s.limiting = pk*outScale, least < 0.999
+	if rec != nil {
+		unity := true
+		for _, g := range rec {
+			if g != 1 {
+				unity = false
+				break
+			}
+		}
+		if unity {
+			rec = nil
+		}
+		s.trace.blocks = append(s.trace.blocks, rec)
+	}
 }
 
 func abs32(v float32) float32 {
