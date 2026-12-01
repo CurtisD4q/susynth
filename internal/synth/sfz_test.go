@@ -5,14 +5,20 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/susynth/susynth/internal/synth/sfztest"
 )
 
 func TestSFZReadsAnInstrument(t *testing.T) {
-	z, err := LoadSFZ(901, filepath.Join("testdata", "sfz", "test.sfz"))
+	file, err := sfztest.Write(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, skipped := z.Regions(); n != 7 || skipped != 3 {
+	z, err := LoadSFZ(901, file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, skipped := z.Regions(); n != sfztest.Regions || skipped != sfztest.Skipped {
 		t.Errorf("%d regions and %d left out, want 7 and 3 (a missing file, a release sample, a generator)", n, skipped)
 	}
 	name := func(n SFZNote) string {
@@ -63,10 +69,10 @@ func TestSFZReadsAnInstrument(t *testing.T) {
 		t.Errorf("a key with nothing on it: %+v", n)
 	}
 	// the same file again is the same instrument; a file that is not SFZ is refused
-	if again, _ := LoadSFZ(901, filepath.Join("testdata", "sfz", "test.sfz")); again != z {
+	if again, _ := LoadSFZ(901, file); again != z {
 		t.Error("an unchanged file was read again")
 	}
-	if _, err := LoadSFZ(902, filepath.Join("testdata", "sfz", "a4.wav")); err == nil {
+	if _, err := LoadSFZ(902, filepath.Join(filepath.Dir(file), "a4.wav")); err == nil {
 		t.Error("a sound file was taken for an instrument")
 	}
 }
@@ -74,7 +80,11 @@ func TestSFZReadsAnInstrument(t *testing.T) {
 // A looped sample holds for as long as the note, far past its own length,
 // at a steady level and pitch.
 func TestSFZLoopHolds(t *testing.T) {
-	z, err := LoadSFZ(903, filepath.Join("testdata", "sfz", "test.sfz"))
+	file, err := sfztest.Write(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	z, err := LoadSFZ(903, file)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,12 +2,12 @@ package live
 
 import (
 	"math"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/journal"
+	"github.com/susynth/susynth/internal/synth/sfztest"
 )
 
 // Moves played live come back as code; run, that code makes the same moves
@@ -398,13 +398,16 @@ func TestSidechain(t *testing.T) {
 // the right pitch, held for the note, with no plug-in.
 func TestSFZFromCode(t *testing.T) {
 	v := vm(t)
-	file, _ := filepath.Abs(filepath.Join("..", "synth", "testdata", "sfz", "test.sfz"))
+	file, err := sfztest.Write(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	e := engine.New()
 	var out []float32
 	code := "use_synth :sfz, file: \"" + file + "\"\nplay :a4, sustain: 0.3, release: 0.05\nsleep 0.5\nplay :a5, sustain: 0.3, release: 0.05\nsleep 0.5\nplay 120\nsleep 0.5\n"
-	notes, err := Render(v, e, code, 1.5, func(b []float32) error { out = append(out, b...); return nil })
-	if err != nil {
-		t.Fatal(err)
+	notes, rerr := Render(v, e, code, 1.5, func(b []float32) error { out = append(out, b...); return nil })
+	if rerr != nil {
+		t.Fatal(rerr)
 	}
 	var said []string
 	for _, n := range notes {
