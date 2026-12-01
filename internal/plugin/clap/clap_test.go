@@ -15,14 +15,17 @@ import (
 
 // testSynth builds testdata/testsynth.c, a tiny CLAP instrument, with the
 // system's C compiler (only the test needs one; susynth does not).
-func testSynth(t *testing.T) string {
+func testSynth(t *testing.T) string { return buildPlugin(t, "testsynth") }
+
+// buildPlugin builds testdata/<name>.c into <name>.clap.
+func buildPlugin(t *testing.T, name string) string {
 	t.Helper()
 	cc, err := exec.LookPath("cc")
 	if err != nil {
 		t.Skip("no C compiler to build the test plug-in")
 	}
-	out := filepath.Join(t.TempDir(), "testsynth.clap")
-	args := []string{"-shared", "-fPIC", "-O2", "-o", out, filepath.Join("testdata", "testsynth.c"), "-lm"}
+	out := filepath.Join(t.TempDir(), name+".clap")
+	args := []string{"-shared", "-fPIC", "-O2", "-o", out, filepath.Join("testdata", name+".c"), "-lm"}
 	if runtime.GOOS == "darwin" {
 		args = append([]string{"-dynamiclib"}, args[1:]...)
 	}
@@ -146,5 +149,42 @@ func TestOpenRefusesWhatIsNotCLAP(t *testing.T) {
 	os.WriteFile(junk, []byte("not a library"), 0o644)
 	if _, err := Open(junk); err == nil {
 		t.Fatal("opened junk")
+	}
+}
+
+// A plug-in with a side input and extra outputs is given every port it
+// declares (it fails the block, here, if it is not; a real one would write
+// outside its buffers and crash). Sound goes through its main pair.
+func TestEveryDeclaredPortIsReal(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	lib, err := Open(buildPlugin(t, "testports"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps := lib.Plugins()
+	if len(ps) != 1 || ps[0].Kind != plugin.Effect {
+		t.Fatalf("%+v", ps)
+	}
+	in, err := lib.New(ps[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	if err := in.Activate(48000, 256); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]float32, 512)
+	for i := range buf {
+		buf[i] = 0.25
+	}
+	for block := 0; block < 3; block++ {
+		if err := in.Process(buf[:400], 200); err != nil {
+			t.Fatalf("the plug-in was not given the ports it declared: %v", err)
+		}
+	}
+	// left passes through, right at half each time: the main pair, in and out
+	if buf[0] != 0.25 || buf[1] != 0.25/8 || buf[398] != 0.25 {
+		t.Errorf("through the main ports: %v %v", buf[0], buf[1])
 	}
 }

@@ -23,6 +23,9 @@ func (Format) Dirs() []string {
 	}
 	home, _ := os.UserHomeDir()
 	out := []string{filepath.Join(home, ".vst3"), "/usr/lib/vst3", "/usr/local/lib/vst3"}
+	if os.Getenv("SUSYNTH_PLUGIN_PATH_ONLY") != "" {
+		out = nil // only the folders named in VST3_PATH
+	}
 	for _, d := range filepath.SplitList(os.Getenv("VST3_PATH")) {
 		if d != "" {
 			out = append(out, d)

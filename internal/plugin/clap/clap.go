@@ -356,14 +356,15 @@ type Instance struct {
 	inEv      *cInputEvents
 	outEv     *cOutputEvents
 	proc      *cProcess
-	bufs      [2][]float32
-	chans     *[2]uintptr
-	out       *cAudioBuffer
-	ins       [2][]float32
-	inChans   *[2]uintptr
-	in        *cAudioBuffer
-	stream    []byte
-	steady    int64
+	// its audio ports, as it declares them: buffers for every one, though
+	// only the first of each direction (the main one) carries sound
+	ports    *cAudioPorts
+	inPorts  []audioPort
+	outPorts []audioPort
+	inC      []cAudioBuffer
+	outC     []cAudioBuffer
+	stream   []byte
+	steady   int64
 }
 
 // New makes the plug-in with this id.
@@ -398,6 +399,9 @@ func (l *Lib) New(id string) (*Instance, error) {
 	ext := bind[func(uintptr, *byte) uintptr](in.p.getExtension)
 	if e := ext(pp, cbytes(&in.pin, "clap.params")); e != 0 {
 		in.params = (*cParams)(cptr(e))
+	}
+	if e := ext(pp, cbytes(&in.pin, "clap.audio-ports")); e != 0 {
+		in.ports = (*cAudioPorts)(cptr(e))
 	}
 	if e := ext(pp, cbytes(&in.pin, "clap.render")); e != 0 {
 		in.render = (*cRender)(cptr(e))
@@ -491,22 +495,19 @@ func (in *Instance) Activate(rate float64, maxFrames int) error {
 		return fmt.Errorf("clap: %q would not start at %g Hz", in.info.Name, rate)
 	}
 	in.rate, in.maxFrames, in.active = rate, maxFrames, true
-	for c := range in.bufs {
-		in.bufs[c] = make([]float32, maxFrames)
-		in.pin.Pin(&in.bufs[c][0])
-		in.ins[c] = make([]float32, maxFrames)
-		in.pin.Pin(&in.ins[c][0])
+	in.inPorts, in.inC = in.makePorts(true, maxFrames)
+	in.outPorts, in.outC = in.makePorts(false, maxFrames)
+	if len(in.outPorts) == 0 || len(in.outPorts[0].chans) == 0 {
+		bind[func(uintptr)](in.p.deactivate)(in.pp) // processing never started
+		in.active = false
+		return fmt.Errorf("clap: %q has no sound output", in.info.Name)
 	}
-	in.chans = &[2]uintptr{uintptr(unsafe.Pointer(&in.bufs[0][0])), uintptr(unsafe.Pointer(&in.bufs[1][0]))}
-	in.inChans = &[2]uintptr{uintptr(unsafe.Pointer(&in.ins[0][0])), uintptr(unsafe.Pointer(&in.ins[1][0]))}
-	in.pin.Pin(in.chans)
-	in.pin.Pin(in.inChans)
-	in.out = &cAudioBuffer{data32: uintptr(unsafe.Pointer(in.chans)), channels: 2}
-	in.in = &cAudioBuffer{data32: uintptr(unsafe.Pointer(in.inChans)), channels: 2}
-	in.pin.Pin(in.out)
-	in.pin.Pin(in.in)
-	in.proc = &cProcess{transport: 0, inputs: uintptr(unsafe.Pointer(in.in)), outputs: uintptr(unsafe.Pointer(in.out)),
-		inputCount: 1, outputCount: 1, inEvents: uintptr(unsafe.Pointer(in.inEv)), outEvents: uintptr(unsafe.Pointer(in.outEv))}
+	in.proc = &cProcess{transport: 0, inputCount: uint32(len(in.inC)), outputCount: uint32(len(in.outC)),
+		outputs:  uintptr(unsafe.Pointer(&in.outC[0])),
+		inEvents: uintptr(unsafe.Pointer(in.inEv)), outEvents: uintptr(unsafe.Pointer(in.outEv))}
+	if len(in.inC) > 0 {
+		in.proc.inputs = uintptr(unsafe.Pointer(&in.inC[0]))
+	}
 	in.pin.Pin(in.proc)
 	bind[func(uintptr) bool](in.p.startProcessing)(in.pp)
 	return nil
@@ -563,6 +564,70 @@ func (in *Instance) SetParam(id uint32, value float64, at int) {
 	in.push(uintptr(unsafe.Pointer(ev)), at)
 }
 
+// cAudioPorts is the clap.audio-ports extension: how many audio inputs and
+// outputs a plug-in has, and how many channels each carries.
+type cAudioPorts struct {
+	count uintptr // uint32_t (*)(const clap_plugin_t *, bool is_input)
+	get   uintptr // bool (*)(const clap_plugin_t *, uint32_t index, bool is_input, clap_audio_port_info_t *)
+}
+
+type cAudioPortInfo struct { // clap_audio_port_info_t
+	id          uint32
+	name        [256]byte
+	flags       uint32
+	channels    uint32
+	portType    uintptr
+	inPlacePair uint32
+}
+
+// audioPort is one port's channels: the samples, and the table of pointers
+// to them the plug-in is given.
+type audioPort struct {
+	chans [][]float32
+	ptrs  []uintptr
+}
+
+// makePorts makes buffers for every port a plug-in has in one direction.
+// A plug-in is free to write to any output it declared and read any input,
+// so each must be real memory: one given fewer than it asked for writes
+// past the end and takes the helper down. A plug-in that does not say what
+// it has gets one stereo port.
+func (in *Instance) makePorts(input bool, frames int) ([]audioPort, []cAudioBuffer) {
+	shape := []int{2}
+	if in.ports != nil && in.ports.count != 0 && in.ports.get != 0 {
+		shape = nil
+		n := bind[func(uintptr, bool) uint32](in.ports.count)(in.pp, input)
+		get := bind[func(uintptr, uint32, bool, *cAudioPortInfo) bool](in.ports.get)
+		for i := uint32(0); i < n && i < 64; i++ {
+			var info cAudioPortInfo
+			ch := 2
+			if get(in.pp, i, input, &info) && info.channels <= 64 {
+				ch = int(info.channels)
+			}
+			shape = append(shape, ch)
+		}
+	}
+	ports := make([]audioPort, len(shape))
+	bufs := make([]cAudioBuffer, len(shape))
+	for i, ch := range shape {
+		ports[i].chans, ports[i].ptrs = make([][]float32, ch), make([]uintptr, ch)
+		for c := range ports[i].chans {
+			ports[i].chans[c] = make([]float32, frames)
+			in.pin.Pin(&ports[i].chans[c][0])
+			ports[i].ptrs[c] = uintptr(unsafe.Pointer(&ports[i].chans[c][0]))
+		}
+		bufs[i].channels = uint32(ch)
+		if ch > 0 {
+			in.pin.Pin(&ports[i].ptrs[0])
+			bufs[i].data32 = uintptr(unsafe.Pointer(&ports[i].ptrs[0]))
+		}
+	}
+	if len(bufs) > 0 {
+		in.pin.Pin(&bufs[0])
+	}
+	return ports, bufs
+}
+
 // Process runs one block: buf is interleaved stereo, frames long. An
 // instrument writes into it; an effect reads it and writes over it.
 func (in *Instance) Process(buf []float32, frames int) error {
@@ -572,16 +637,41 @@ func (in *Instance) Process(buf []float32, frames int) error {
 	if frames > in.maxFrames || len(buf) < 2*frames {
 		return errors.New("clap: block too long")
 	}
-	for i := 0; i < frames; i++ {
-		in.ins[0][i], in.ins[1][i] = buf[2*i], buf[2*i+1]
-		in.bufs[0][i], in.bufs[1][i] = 0, 0
+	for pi, p := range in.inPorts {
+		for c, ch := range p.chans {
+			switch {
+			case pi > 0 || c > 1: // a side input, or beyond stereo: silence
+				clear(ch[:frames])
+			case len(p.chans) == 1: // a mono plug-in hears both sides
+				for i := 0; i < frames; i++ {
+					ch[i] = (buf[2*i] + buf[2*i+1]) / 2
+				}
+			default:
+				for i := 0; i < frames; i++ {
+					ch[i] = buf[2*i+c]
+				}
+			}
+		}
+	}
+	for _, p := range in.outPorts {
+		for _, ch := range p.chans {
+			clear(ch[:frames])
+		}
+	}
+	for i := range in.outC {
+		in.outC[i].constantMask = 0
 	}
 	in.proc.steadyTime, in.proc.frames = in.steady, uint32(frames)
 	status := in.fProcess(in.pp, uintptr(unsafe.Pointer(in.proc)))
 	in.steady += int64(frames)
 	in.clearEvents()
+	out := in.outPorts[0].chans
+	l, r := out[0], out[0]
+	if len(out) > 1 {
+		r = out[1]
+	}
 	for i := 0; i < frames; i++ {
-		buf[2*i], buf[2*i+1] = in.bufs[0][i], in.bufs[1][i]
+		buf[2*i], buf[2*i+1] = l[i], r[i]
 	}
 	if status == 0 {
 		return fmt.Errorf("clap: %q failed to process", in.info.Name)

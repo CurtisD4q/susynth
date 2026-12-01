@@ -52,7 +52,7 @@ func TestHostPlaysACLAPSynth(t *testing.T) {
 	exe, _ := os.Executable()
 	lines := make(chan string, 64)
 	restarted := make(chan bool, 2)
-	h, err := StartHost(HostConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "CLAP_PATH=" + filepath.Dir(synth)},
+	h, err := StartHost(HostConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + filepath.Dir(synth)},
 		OnLine: func(l string) { lines <- l }, OnRestart: func(int, string) { restarted <- true }})
 	if err != nil {
 		t.Fatal(err)

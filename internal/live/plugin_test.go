@@ -101,7 +101,7 @@ func pluginRender(t *testing.T, code string, secs float64, noShm bool) ([]float3
 	dir := testSynthDir(t)
 	exe, _ := os.Executable()
 	var said []string
-	s := plughost.NewSession(plughost.SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "CLAP_PATH=" + dir, "VST3_PATH=" + dir, "HOME=" + dir},
+	s := plughost.NewSession(plughost.SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + dir, "VST3_PATH=" + dir, "HOME=" + dir},
 		Rate: engine.SampleRate, MaxFrames: 4096, Wait: true, NoShm: noShm,
 		Log: func(text string, warn bool) { said = append(said, text) }})
 	defer s.Close()
@@ -255,7 +255,7 @@ func TestPluginCodeRunsWithoutPlugins(t *testing.T) {
 func TestPluginPlaysLive(t *testing.T) {
 	dir := testSynthDir(t)
 	exe, _ := os.Executable()
-	ps := plughost.NewSession(plughost.SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "CLAP_PATH=" + dir, "VST3_PATH=" + dir, "HOME=" + dir},
+	ps := plughost.NewSession(plughost.SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + dir, "VST3_PATH=" + dir, "HOME=" + dir},
 		Rate: engine.SampleRate, MaxFrames: 4096})
 	defer ps.Close()
 	v := sharedVM(t)

@@ -79,7 +79,12 @@ func (e *Engine) pluginNote(h Hit, t *track, off int) bool {
 	case plugin.Failed:
 		return false
 	case plugin.Pending:
-		return true // loading: the note is skipped
+		// loading: the note is skipped, but what it set is kept for when
+		// the plug-in is ready
+		for k, v := range h.Plugin.Sets {
+			e.plugins.Set(name, k, v, 0)
+		}
+		return true
 	}
 	for k, v := range h.Plugin.Sets {
 		e.plugins.Set(name, k, v, off)
@@ -102,7 +107,8 @@ func (e *Engine) pluginNote(h Hit, t *track, off int) bool {
 }
 
 func (e *Engine) pluginSet(h Hit) {
-	if e.plugins == nil || e.plugins.Status(h.PluginSet.Name) != plugin.Ready {
+	// a plug-in still loading keeps the change for when it is ready
+	if e.plugins == nil || e.plugins.Status(h.PluginSet.Name) == plugin.Failed {
 		return
 	}
 	off := int(max(h.At-e.samples, 0))

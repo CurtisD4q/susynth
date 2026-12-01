@@ -17,7 +17,7 @@ func (Format) Name() string         { return "clap" }
 func (Format) Extensions() []string { return []string{".clap"} }
 
 // Dirs are where CLAP's spec says plug-ins live on this system, then the
-// folders in CLAP_PATH.
+// folders in CLAP_PATH. With SUSYNTH_PLUGIN_PATH_ONLY set, only those.
 func (Format) Dirs() []string {
 	home, _ := os.UserHomeDir()
 	var out []string
@@ -28,6 +28,9 @@ func (Format) Dirs() []string {
 		out = []string{filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs/Common/CLAP"), filepath.Join(os.Getenv("COMMONPROGRAMFILES"), "CLAP")}
 	default:
 		out = []string{filepath.Join(home, ".clap"), "/usr/lib/clap", "/usr/local/lib/clap"}
+	}
+	if os.Getenv("SUSYNTH_PLUGIN_PATH_ONLY") != "" {
+		out = nil // only the folders named in CLAP_PATH: for tests, and for a tidy machine
 	}
 	for _, d := range filepath.SplitList(os.Getenv("CLAP_PATH")) {
 		if d != "" {

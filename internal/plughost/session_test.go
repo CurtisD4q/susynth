@@ -23,7 +23,7 @@ func testSession(t *testing.T, cfg SessionConfig) (*Session, func() []string) {
 	var mu sync.Mutex
 	var said []string
 	cfg.Path = exe
-	cfg.Env = []string{"PLUGHOST_TEST=1", "CLAP_PATH=" + filepath.Dir(synth), "HOME=" + t.TempDir()}
+	cfg.Env = []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + filepath.Dir(synth), "HOME=" + t.TempDir()}
 	cfg.Rate, cfg.MaxFrames = 48000, 480
 	cfg.Log = func(text string, warn bool) {
 		mu.Lock()
@@ -163,7 +163,7 @@ func TestAChattyPluginDoesNoHarm(t *testing.T) {
 	synth := buildTestSynth(t)
 	exe, _ := os.Executable()
 	s := NewSession(SessionConfig{Path: exe, Rate: 48000, MaxFrames: 480, Wait: true,
-		Env: []string{"PLUGHOST_TEST=1", "TESTSYNTH_CHATTY=1", "CLAP_PATH=" + filepath.Dir(synth), "HOME=" + t.TempDir()}})
+		Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "TESTSYNTH_CHATTY=1", "CLAP_PATH=" + filepath.Dir(synth), "HOME=" + t.TempDir()}})
 	defer s.Close()
 	s.Want("test synth")
 	if s.Status("test synth") != plugin.Ready {
@@ -173,6 +173,57 @@ func TestAChattyPluginDoesNoHarm(t *testing.T) {
 	s.Tick(480)
 	if peakOf(s.Out("test synth")) == 0 {
 		t.Error("it should play")
+	}
+}
+
+// A control set before the plug-in has loaded (plugin_set at the top of a
+// set) is made once it is ready, not lost; and several plug-ins wanted at
+// once look through the folders once between them.
+func TestSetBeforeReadyIsKept(t *testing.T) {
+	s, _ := testSession(t, SessionConfig{})
+	s.Want("Test Synth")
+	s.Set("test synth", "Gain", 0.125, 0) // it cannot be ready yet
+	for _, n := range []string{"nothing a", "nothing b", "nothing c"} {
+		s.Want(n)
+	}
+	waitFor(t, "the plug-in to load", func() bool { return s.Status("test synth") == plugin.Ready })
+	waitFor(t, "the others to be given up on", func() bool { return s.Status("nothing c") == plugin.Failed && s.Status("nothing a") == plugin.Failed })
+	s.Note("test synth", true, 69, 1, 0)
+	var peak float64
+	for i := 0; i < 4; i++ {
+		s.Tick(480)
+		time.Sleep(15 * time.Millisecond)
+		peak = math.Max(peak, peakOf(s.Out("test synth")))
+	}
+	if peak < 0.12 || peak > 0.13 {
+		t.Errorf("peak %v, want the gain 0.125 set while it loaded", peak)
+	}
+	if v := s.Values("test synth"); v[7] != 0.125 {
+		t.Errorf("values %v", v)
+	}
+	s.mu.Lock()
+	scans := s.scans
+	s.mu.Unlock()
+	if scans > 2 {
+		t.Errorf("four plug-ins wanted at once looked through the folders %d times", scans)
+	}
+}
+
+// A loop that names its preset on every pass does not cost the plug-in a
+// block each time.
+func TestSamePresetAgainIsFree(t *testing.T) {
+	s, _ := testSession(t, SessionConfig{Wait: true})
+	s.Want("test synth")
+	s.Preset("test synth", "/no/such.vstpreset") // refused, once, with a message
+	p := s.plug("test synth")
+	for i := 0; i < 50; i++ {
+		s.Preset("test synth", "/no/such.vstpreset")
+		select {
+		case p.lock <- struct{}{}:
+			<-p.lock
+		default:
+			t.Fatal("asking for the same preset again took the plug-in's lock")
+		}
 	}
 }
 
@@ -193,6 +244,14 @@ func TestResolve(t *testing.T) {
 	if _, err := Resolve(found, "surge"); err == nil || !strings.Contains(err.Error(), "Surge XT, Surge XT Effects") {
 		t.Errorf("an unclear name should list what it fits: %v", err)
 	}
+	// for a name to play notes on, instruments come first: an effect that
+	// shares part of the name does not make it unclear
+	mixed := []plugin.Info{{ID: "fx", Name: "Surge XT Effects", Kind: plugin.Effect}, {ID: "syn", Name: "Surge XT", Kind: plugin.Instrument}, {ID: "rev", Name: "Hall Reverb", Kind: plugin.Effect}}
+	for name, want := range map[string]string{"surge": "syn", "Surge XT Effects": "fx", "hall": "rev"} {
+		if got, err := resolveInstrument(mixed, name); err != nil || got.ID != want {
+			t.Errorf("for an instrument, %q: %v %v, want %s", name, got.ID, err, want)
+		}
+	}
 	if _, err := Resolve(found, "moog"); err == nil {
 		t.Error("a name that fits nothing should fail")
 	}
@@ -207,7 +266,7 @@ func BenchmarkTick(b *testing.B) {
 		b.Run(mode.name, func(b *testing.B) {
 			synth := buildTestSynth(b)
 			exe, _ := os.Executable()
-			s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "CLAP_PATH=" + filepath.Dir(synth)}, Rate: 48000, MaxFrames: 480, Wait: true, NoShm: mode.noShm})
+			s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + filepath.Dir(synth)}, Rate: 48000, MaxFrames: 480, Wait: true, NoShm: mode.noShm})
 			defer s.Close()
 			s.Want("test synth")
 			if s.Status("test synth") != plugin.Ready {
@@ -250,7 +309,7 @@ func TestSessionPlaysVST3(t *testing.T) {
 	dir := t.TempDir()
 	buildTestVST3(t, dir)
 	exe, _ := os.Executable()
-	s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "VST3_PATH=" + dir, "HOME=" + t.TempDir()}, Rate: 48000, MaxFrames: 480})
+	s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "VST3_PATH=" + dir, "HOME=" + t.TempDir()}, Rate: 48000, MaxFrames: 480})
 	defer s.Close()
 	found, err := s.Scan()
 	if err != nil || len(found) != 1 || found[0].Format != "vst3" || found[0].Name != "Test Synth 3" {
@@ -311,7 +370,7 @@ func TestSessionLoadsAPreset(t *testing.T) {
 	exe, _ := os.Executable()
 	var mu sync.Mutex
 	var said []string
-	s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "VST3_PATH=" + dir, "HOME=" + t.TempDir()}, Rate: 48000, MaxFrames: 480, Wait: true,
+	s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "VST3_PATH=" + dir, "HOME=" + t.TempDir()}, Rate: 48000, MaxFrames: 480, Wait: true,
 		Log: func(text string, warn bool) { mu.Lock(); said = append(said, text); mu.Unlock() }})
 	defer s.Close()
 	level := func() float64 {

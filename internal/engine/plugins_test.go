@@ -177,7 +177,9 @@ func TestPluginPendingAndFailed(t *testing.T) {
 		e.Schedule(plugHit(0, "keys", "Dexed", 60, 20000))
 		return rmsOf(renderSecs(e, 0.2)), f.log
 	}
-	if v, log := play(plugin.Pending, true); v != 0 || len(log) != 0 {
+	// the note is skipped; the control it set is passed on, to be made when
+	// the plug-in is ready
+	if v, log := play(plugin.Pending, true); v != 0 || fmt.Sprint(log) != "[Dexed cutoff=0.5 @0]" {
 		t.Errorf("a loading plug-in's note should be skipped: %v %v", v, log)
 	}
 	if v, log := play(plugin.Failed, true); v == 0 || len(log) != 0 {

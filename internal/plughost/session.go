@@ -54,6 +54,9 @@ type Session struct {
 	said  map[string]bool
 	shut  bool
 
+	scanMu sync.Mutex // one look through the plug-in folders at a time
+	scans  int        // how many have finished
+
 	blocks, late atomic.Int64
 }
 
@@ -81,8 +84,9 @@ type plug struct {
 
 	state  []byte // its settings when it loaded
 	failed error
-	preset string // the preset file a set asked for, and
-	loaded string // the one it has
+	early  map[string]float64 // controls set before it had loaded, by name
+	preset string             // the preset file a set asked for, and
+	loaded string             // the one it has
 
 	blocks, late, crashes atomic.Int64
 
@@ -204,6 +208,62 @@ func (s *Session) Err(name string) error {
 // Scan lists the plug-ins installed, asking a helper started for the
 // purpose (so one that crashes while being looked at harms nothing).
 func (s *Session) Scan() ([]plugin.Info, error) {
+	s.scanMu.Lock()
+	defer s.scanMu.Unlock()
+	return s.scan()
+}
+
+// find is the installed plug-in a name means, looking through the folders
+// when it is not among those already seen. Several plug-ins wanted at once
+// share one look, rather than each opening every plug-in on the machine.
+func (s *Session) find(name string) (plugin.Info, error) {
+	known := func() (plugin.Info, error, int) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		info, err := resolveInstrument(s.found, name)
+		if !s.seen && err == nil {
+			err = errors.New("not looked for yet")
+		}
+		return info, err, s.scans
+	}
+	info, err, before := known()
+	if err == nil {
+		return info, nil
+	}
+	s.scanMu.Lock()
+	defer s.scanMu.Unlock()
+	if info, err, now := known(); err == nil || now != before {
+		return info, err // found, or looked for while we waited
+	}
+	found, serr := s.scan()
+	if serr != nil && len(found) == 0 {
+		return plugin.Info{}, serr
+	}
+	return resolveInstrument(found, name)
+}
+
+// resolveInstrument is Resolve for a name a set wants to play notes on: it
+// looks among the instruments first, so part of a name ("surge") is not
+// made unclear by the effects that share it. A name that only fits an
+// effect still finds it, to be told it is one.
+func resolveInstrument(found []plugin.Info, name string) (plugin.Info, error) {
+	var inst []plugin.Info
+	for _, i := range found {
+		if i.Kind == plugin.Instrument {
+			inst = append(inst, i)
+		}
+	}
+	info, err := Resolve(inst, name)
+	if err == nil {
+		return info, nil
+	}
+	if fx, ferr := Resolve(found, name); ferr == nil {
+		return fx, nil
+	}
+	return info, err
+}
+
+func (s *Session) scan() ([]plugin.Info, error) {
 	lines := make(chan string, 4096)
 	h, err := StartHost(HostConfig{Path: s.cfg.Path, Env: s.cfg.Env, OnLine: func(l string) { lines <- l },
 		OnRestart: func(int, string) { lines <- crashLine }, OnFail: func(string) { lines <- failLine }})
@@ -229,6 +289,7 @@ func (s *Session) Scan() ([]plugin.Info, error) {
 				sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
 				s.mu.Lock()
 				s.found, s.seen = out, true
+				s.scans++
 				s.mu.Unlock()
 				if f[0] == "err" && len(f) > 1 {
 					return out, errors.New(f[1])
@@ -298,18 +359,7 @@ func (p *plug) load() {
 		p.life.To(plugin.Closed)
 		s.log(true, "plug-in %q: %v; :%s plays in its place", p.name, err, plugin.StandIn(plugin.Info{Kind: plugin.Instrument}))
 	}
-	s.mu.Lock()
-	found, seen := s.found, s.seen
-	s.mu.Unlock()
-	info, err := Resolve(found, p.name)
-	if err != nil || !seen { // look again: it may have been installed since
-		if found, serr := s.Scan(); serr != nil && len(found) == 0 {
-			fail(serr)
-			return
-		} else {
-			info, err = Resolve(found, p.name)
-		}
-	}
+	info, err := s.find(p.name) // looks again when it is not known: it may have been installed since
 	if err != nil {
 		fail(err)
 		return
@@ -351,6 +401,13 @@ func (p *plug) load() {
 	p.syncPreset()
 	p.life.To(plugin.Loaded)
 	p.life.To(plugin.Active)
+	p.evmu.Lock()
+	early := p.early
+	p.early = nil
+	p.evmu.Unlock()
+	for param, v := range early { // what the set asked of it while it loaded
+		s.Set(p.name, param, v, 0)
+	}
 	s.log(false, "plug-in %s is ready", info.Name)
 }
 
@@ -363,8 +420,19 @@ func (s *Session) Preset(name, path string) {
 		return
 	}
 	p.evmu.Lock()
+	same := p.preset == path
 	p.preset = path
 	p.evmu.Unlock()
+	if same {
+		// a loop names its preset on every pass: there is nothing to do, and
+		// taking the plug-in's lock for nothing would cost it a block of sound
+		return
+	}
+	s.kickPreset(p)
+}
+
+// kickPreset loads p's preset if it is not the one loaded.
+func (s *Session) kickPreset(p *plug) {
 	apply := func() {
 		p.lock <- struct{}{}
 		defer func() { <-p.lock }()
@@ -588,7 +656,20 @@ func (s *Session) Note(name string, on bool, k int, velocity float64, at int) {
 // edge.
 func (s *Session) Set(name, param string, value float64, at int) {
 	p := s.plug(name)
-	if p == nil || !p.life.State().Sounding() {
+	if p == nil {
+		return
+	}
+	if st := p.life.State(); !st.Sounding() {
+		// not ready yet (plugin_set at the top of a set runs before the
+		// plug-in has loaded): kept, and made as soon as it is
+		if st != plugin.Closed {
+			p.evmu.Lock()
+			if p.early == nil {
+				p.early = map[string]float64{}
+			}
+			p.early[param] = value
+			p.evmu.Unlock()
+		}
 		return
 	}
 	p.evmu.Lock()
@@ -673,6 +754,10 @@ func (s *Session) Tick(frames int) {
 			case p.lock <- struct{}{}:
 			default:
 				p.stale()
+				p.blocks.Add(1)
+				p.late.Add(1)
+				s.blocks.Add(1)
+				s.late.Add(1)
 				continue // being saved or restored: silent for this block
 			}
 		}
@@ -685,7 +770,11 @@ func (s *Session) Tick(frames int) {
 			if p.settle(wait) != nil {
 				<-p.lock
 				p.stale()
-				continue
+				p.blocks.Add(1)
+				p.late.Add(1)
+				s.blocks.Add(1)
+				s.late.Add(1)
+				continue // still busy with an earlier block: silent for this one too
 			}
 		}
 		if err := p.h.Send(p.tickLine(frames)); err != nil {
@@ -920,6 +1009,6 @@ func (s *Session) ReloadPreset(name string) bool {
 	if path == "" {
 		return false
 	}
-	s.Preset(name, path)
+	s.kickPreset(p)
 	return true
 }

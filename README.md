@@ -671,7 +671,10 @@ you add under **Plug-ins** in Settings; the Sounds page lists them too), and
 `susynth plugins "Dexed"` lists a plug-in's controls with their ranges. Values are in each
 control's own range (a VST3 control always runs from 0 to 1), and part of a name is enough
 when it fits one plug-in (`use_plugin "surge"`). When a plug-in is installed as both, the
-CLAP one is used; `use_plugin "vst3:Surge XT"` asks for the other.
+CLAP one is used; `use_plugin "vst3:Surge XT"` asks for the other. A control set before
+a plug-in has finished loading (`plugin_set` at the top of a set) is made as soon as it is
+ready. With `SUSYNTH_PLUGIN_PATH_ONLY=1`, only the folders in `CLAP_PATH` and `VST3_PATH` are
+searched.
 
 The **Plug-ins** page (after Mixer) has it all in one place: the plug-ins the set is
 playing, each with its state, the loops that play it, its preset, how many blocks came too
