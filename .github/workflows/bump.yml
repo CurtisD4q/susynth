@@ -1,0 +1,19 @@
+name: bump
+
+# Keeps this program on the latest pmin libraries: each day it moves the
+# pmin lines in go.mod to their latest main, checks the program, and opens
+# a pull request if anything changed. See
+# CurtisD4q/pmin/.github/workflows/bump.yml.
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  bump:
+    uses: CurtisD4q/pmin/.github/workflows/bump.yml@main
+    secrets: inherit
