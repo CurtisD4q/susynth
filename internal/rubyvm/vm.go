@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"github.com/susynth/susynth/internal/synth"
 	"io"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -83,6 +84,7 @@ type VM struct {
 	gen     int
 	synths  []string
 	samples []string
+	caps    []string
 }
 
 // Start begins compiling and booting Ruby in the background. cacheDir keeps
@@ -258,6 +260,9 @@ func (v *VM) instantiate(gen int) error {
 	for _, m := range ms {
 		if m.Kind() == "pong" {
 			rubyVersion = m.Arg(0)
+			if p := m.Arg(1); p != strconv.Itoa(Protocol) {
+				return fmt.Errorf("Ruby's runtime speaks protocol %q; this susynth speaks %d", p, Protocol)
+			}
 		}
 	}
 	for _, name := range []string{"white", "pink", "light_pink", "dark_pink", "perlin"} {
@@ -426,4 +431,8 @@ func (v *VM) sendTables() {
 	v.exchange("syn\t"+strings.Join(syn, ",")+"\n", 2*time.Second)
 	v.exchange("cat\t"+synth.Catalogue()+"\n", 2*time.Second)
 	v.exchange("smp\t"+strings.Join(smp, ",")+"\n", 2*time.Second)
+	v.mu.Lock()
+	caps := v.caps
+	v.mu.Unlock()
+	v.exchange("cap\t"+strings.Join(caps, ",")+"\n", 2*time.Second)
 }

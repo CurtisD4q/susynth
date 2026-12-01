@@ -1,0 +1,151 @@
+// Package plugin is where third-party instruments and effects (CLAP and
+// VST3 plug-ins) will come in. It holds the shapes and the rules, and no
+// format yet: with nothing registered, nothing changes.
+//
+//   - Format is a family of plug-ins (CLAP, VST3): it finds them and loads
+//     them, and everything it makes speaks the same Instance interface, so
+//     the engine never cares which family a plug-in is from.
+//   - Lifecycle is the states a loaded plug-in goes through, and which
+//     moves between them are allowed, so a crash is handled in one place.
+//   - Chain tries loaders in turn and, when none can load a plug-in, says
+//     which built-in synth stands in, so the music never goes quiet.
+//
+// Plug-ins will run in a separate helper program (cmd/susynth-plughost), so
+// one that crashes cannot take susynth down with it.
+package plugin
+
+import (
+	"errors"
+	"fmt"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+)
+
+// Kind is what a plug-in does.
+type Kind string
+
+const (
+	Instrument Kind = "instrument"
+	Effect     Kind = "effect"
+)
+
+// Info is one plug-in found on this machine.
+type Info struct {
+	Format string `json:"format"` // "clap", "vst3"
+	// ID is the plug-in's own identifier ("com.u-he.diva").
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Vendor string `json:"vendor,omitempty"`
+	Kind   Kind   `json:"kind"`
+	// Path is the file or bundle it was found in.
+	Path string `json:"path"`
+}
+
+// Param is one of a plug-in's controls.
+type Param struct {
+	ID      uint32  `json:"id"`
+	Name    string  `json:"name"`
+	Min     float64 `json:"min"`
+	Max     float64 `json:"max"`
+	Default float64 `json:"default"`
+}
+
+// Instance is a loaded plug-in. Every format's instances speak this.
+type Instance interface {
+	Info() Info
+	Params() []Param
+	// Activate prepares it for a sample rate and the most frames a
+	// Process call will carry.
+	Activate(rate float64, maxFrames int) error
+	Deactivate()
+	// Note starts (on) or ends a note, at frame offset at of the next
+	// Process call.
+	Note(on bool, key int, velocity float64, at int)
+	SetParam(id uint32, value float64, at int)
+	// Process fills (or, for an effect, changes) buf: interleaved stereo.
+	Process(buf []float32, frames int) error
+	// SaveState and LoadState are the plug-in's own settings, used to put
+	// a restarted plug-in back as it was.
+	SaveState() ([]byte, error)
+	LoadState(state []byte) error
+	Close() error
+}
+
+// Format is a family of plug-ins (the Abstract Factory): it finds its kind
+// of plug-in and makes instances of them.
+type Format interface {
+	Name() string
+	// Extensions are the file or bundle endings: ".clap", ".vst3".
+	Extensions() []string
+	// Dirs are where this system keeps this kind of plug-in.
+	Dirs() []string
+	Scan(dirs []string) ([]Info, error)
+	Load(info Info) (Instance, error)
+}
+
+// Registry holds the formats susynth knows.
+type Registry struct {
+	mu      sync.RWMutex
+	formats []Format
+}
+
+// Register adds formats. One whose name is already there is skipped,
+// never replaced; skipped lists their names.
+func (r *Registry) Register(fs ...Format) (skipped []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	have := map[string]bool{}
+	for _, f := range r.formats {
+		have[f.Name()] = true
+	}
+	for _, f := range fs {
+		if have[f.Name()] {
+			skipped = append(skipped, f.Name())
+			continue
+		}
+		have[f.Name()] = true
+		r.formats = append(r.formats, f)
+	}
+	return skipped
+}
+
+// Formats lists the registered formats in the order they were added.
+func (r *Registry) Formats() []Format {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return append([]Format(nil), r.formats...)
+}
+
+// For finds the format for a plug-in file by its ending.
+func (r *Registry) For(path string) (Format, bool) {
+	ext := strings.ToLower(filepath.Ext(strings.TrimRight(path, `/\`)))
+	for _, f := range r.Formats() {
+		for _, x := range f.Extensions() {
+			if x == ext {
+				return f, true
+			}
+		}
+	}
+	return nil, false
+}
+
+// Scan asks every format for its plug-ins in its usual places, and lists
+// them by name. A format that fails is reported and the rest still are.
+func (r *Registry) Scan() ([]Info, error) {
+	var out []Info
+	var errs []error
+	for _, f := range r.Formats() {
+		got, err := f.Scan(f.Dirs())
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", f.Name(), err))
+		}
+		out = append(out, got...)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+	return out, errors.Join(errs...)
+}
+
+// ErrNoFormat means no registered format reads a plug-in.
+var ErrNoFormat = errors.New("no plug-in format can load this")

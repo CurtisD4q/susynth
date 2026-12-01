@@ -37,6 +37,9 @@ $__samples = []
 $__sdur = {}
 $__warned = {}
 $__store = {}
+$__caps = []
+# The version of the line protocol with the Go side; vm.go checks it.
+$__protocol = 1
 
 def __send(*f)
   $__out << f.map { |x| x.to_s.tr("\t\n", "  ") }.join("\t") << "\n"
@@ -47,6 +50,12 @@ def __flush
   $stdout.write($__out)
   $stdout.flush
   $__out = +""
+end
+
+# Whether this machine can do something optional (live audio in, plug-ins),
+# as the Go side said with "cap". Nothing uses it yet.
+def __cap?(name)
+  $__caps.include?(name.to_s)
 end
 
 def __warn_once(key, msg)
@@ -2177,8 +2186,10 @@ def __main
       end
     when "rnd"
       $__rstreams[args[0].to_sym] = $stdin.read(args[1].to_i).b
+    when "cap"
+      $__caps = args[0].to_s.split(",")
     when "ping"
-      __send("pong", RUBY_VERSION)
+      __send("pong", RUBY_VERSION, $__protocol)
     end
     __flush
   end

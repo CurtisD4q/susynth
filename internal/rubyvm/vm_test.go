@@ -664,3 +664,26 @@ puts spread(3, 8, rotate: 1).to_a.map { |x| x ? "x" : "." }.join
 		}
 	}
 }
+
+// Ruby greets with the protocol this side speaks, and asks what the
+// machine can do with __cap?, which starts with nothing on.
+func TestProtocolAndCapabilities(t *testing.T) {
+	v := vm(t)
+	ms, err := v.Call("ping", "", 2*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ms) == 0 || ms[0].Kind() != "pong" || ms[0].Arg(1) != "1" || Protocol != 1 {
+		t.Fatalf("%v", ms)
+	}
+	_, other := run(t, v, `puts "caps #{__cap?(:osc)} #{__cap?(:plugins)}"`, 1)
+	if logs := strings.Join(flat(other), " | "); !strings.Contains(logs, "caps false false") {
+		t.Fatal(logs)
+	}
+	v.SetCapabilities([]string{CapOSC})
+	defer v.SetCapabilities(nil)
+	_, other = run(t, v, `puts "caps #{__cap?(:osc)} #{__cap?(:plugins)}"`, 1)
+	if logs := strings.Join(flat(other), " | "); !strings.Contains(logs, "caps true false") {
+		t.Fatal(logs)
+	}
+}
