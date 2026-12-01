@@ -976,8 +976,9 @@ func (e *Engine) Snapshot() View {
 		for _, u := range e.units {
 			// a with_fx inside a loop makes its effect anew each pass, and
 			// the last pass's rings on: one name for them all
-			if u.track == t.name && !u.dead && !slices.Contains(tv.FX, u.name) {
-				tv.FX = append(tv.FX, u.name)
+			// a plug-in effect shows as the plug-in's name
+			if name := strings.TrimPrefix(u.name, plugUnitPrefix); u.track == t.name && !u.dead && !slices.Contains(tv.FX, name) {
+				tv.FX = append(tv.FX, name)
 			}
 		}
 		if name := e.plugLast[t.id]; name != "" {

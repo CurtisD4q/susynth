@@ -444,3 +444,16 @@ func TestMixerPage(t *testing.T) {
 		t.Fatalf("reset: %+v", a.eng.Mixer())
 	}
 }
+
+// The section keys reach the song, not the page keys: with no song playing
+// they say so, and the page stays where it was.
+func TestSectionKeysAreNotPageKeys(t *testing.T) {
+	for _, r := range []rune{'j', 'J', '}', '{', 'g', 'h'} {
+		a := testApp()
+		a.handleKey(key{kind: kEsc})
+		a.handleKey(key{kind: kRune, r: r})
+		if a.page != pagePlay || !strings.Contains(a.status, "no song is playing") {
+			t.Errorf("Esc %c: page %v, said %q", r, a.page, a.status)
+		}
+	}
+}

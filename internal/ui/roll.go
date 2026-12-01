@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
+	"strings"
 
 	"github.com/susynth/susynth/internal/engine"
 )
@@ -37,10 +39,35 @@ func drumLabel(d string) string {
 	case len(d) > 0 && d[0] == '@':
 		d = d[1:]
 	}
+	// a sample's own name, without what most of them begin with: Sonic
+	// Pi's samples are "sp.drum_snare_hard", and "drum_" says nothing here
+	d = strings.TrimPrefix(d, "sp.")
+	for _, p := range []string{"drum_", "elec_", "perc_", "loop_"} {
+		if rest, ok := strings.CutPrefix(d, p); ok && rest != "" {
+			d = rest
+			break
+		}
+	}
 	if len(d) > 4 {
 		d = d[:4]
 	}
 	return d
+}
+
+// laneLabels are the lanes' labels, made different where two would read
+// the same: the second gets a 2 at its end, and so on.
+func laneLabels(lanes []string) []string {
+	out := make([]string, len(lanes))
+	seen := map[string]int{}
+	for i, d := range lanes {
+		l := drumLabel(d)
+		seen[l]++
+		if n := seen[l]; n > 1 {
+			l = l[:min(len(l), 3)] + strconv.Itoa(n)
+		}
+		out[i] = l
+	}
+	return out
 }
 
 func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
@@ -175,9 +202,10 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 		laneTop++
 	}
 	laneRow := map[string]int{}
+	labels := laneLabels(lanes)
 	for i, d := range lanes {
 		laneRow[d] = laneTop + i
-		f.text(x, laneTop+i, drumLabel(d), th.Muted, labelW-1)
+		f.text(x, laneTop+i, labels[i], th.Muted, labelW-1)
 		grid(laneTop + i)
 	}
 

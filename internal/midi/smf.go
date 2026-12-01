@@ -142,7 +142,7 @@ func FromHits(hits []engine.Hit, bpm float64) (notes []Note, names map[int]strin
 			ids[h.Track] = id
 			names[id] = h.Track
 		}
-		n, ch, ok := NoteFor(h.Word, id)
+		n, ch, ok := NoteOf(h.Word, h.Params, id)
 		if !ok {
 			skipped++
 			continue

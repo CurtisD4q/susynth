@@ -314,7 +314,7 @@ func (a *App) plugPresetsScreen(s *mint.Screen) {
 	}
 	table := mint.Table(mint.TableOpts{
 		ID:      "plugpre",
-		Headers: []string{"Preset", "Kept"},
+		Headers: []string{"Preset", "In"},
 		Columns: []mint.Column{{}, {Dim: true}},
 		Get: func() [][]string {
 			list, _ := a.plugPresets()
@@ -613,4 +613,21 @@ func (a *App) plugKey(k key) {
 	case isRune('x'), isRune('l'):
 		a.say("that is for a plug-in the set is playing (the list above)", false)
 	}
+}
+
+// plugCount says how many plug-ins were found, instruments and effects
+// apart: "17 instruments and 176 effects".
+func plugCount(found []plugin.Info) string {
+	n, fx := 0, 0
+	for _, i := range found {
+		if i.Kind == plugin.Effect {
+			fx++
+		} else {
+			n++
+		}
+	}
+	if fx == 0 {
+		return txt.Count(n, "instrument")
+	}
+	return txt.Count(n, "instrument") + " and " + txt.Count(fx, "effect")
 }

@@ -666,9 +666,11 @@ func (a *App) altKey(k key) {
 		a.startPrompt("midi", "export MIDI, seconds (1-600): ", "30")
 	case k.r == 'w':
 		a.writeMoves()
-	case k.r == ']', k.r == '[', k.r == '}', k.r == '{':
-		// } and { (with Shift) go at the next bar, not the section's end
-		name := map[bool]string{true: "next", false: "previous"}[k.r == ']' || k.r == '}']
+	case k.r == 'j', k.r == 'J', k.r == '}', k.r == '{':
+		// j and J: the next and previous section, when this one ends; } and {
+		// the same at the next bar. (Esc ] and Esc [ step through the pages,
+		// and a terminal sends Esc [ as the start of an arrow key.)
+		name := map[bool]string{true: "next", false: "previous"}[k.r == 'j' || k.r == '}']
 		a.gotoSection(name, k.r == '}' || k.r == '{')
 	case k.r == 'g':
 		if a.songPlaying() {
@@ -1055,7 +1057,7 @@ func (a *App) writeMoves() {
 // songPlaying says whether a song is playing, with a note when none is.
 func (a *App) songPlaying() bool {
 	if a.seq == nil || a.seq.Song().Current == "" {
-		a.say("no song is playing: song do … end with sections in it, then Esc ] [ g h move through them", true)
+		a.say("no song is playing: song do … end with sections in it, then Esc j and Esc J move through them (Esc g by name, Esc h holds)", true)
 		return false
 	}
 	return true

@@ -747,6 +747,10 @@ func Translate(m rubyvm.Msg) (h engine.Hit, err error) {
 			}
 			sfzGain, sfzPan = p.Gain, p.Pan
 			sfzFill(&h, &p, sfz[0], sfzHeld, sfzAtk, sfzRel)
+			// the note it is, for the piano roll and MIDI export (the sample
+			// plays at its own speed: Note is not read for a sample)
+			p.Note, p.Wave = get("n", 60), "sfz"
+			h.Gate = int(sfzHeld * engine.SampleRate)
 			h.Label = 'z'
 			break
 		}
@@ -851,6 +855,7 @@ func Translate(m rubyvm.Msg) (h engine.Hit, err error) {
 		l.Layers, l.Node = nil, 0
 		lp.Gain, lp.Pan = sfzGain, sfzPan
 		sfzFill(&l, &lp, n, sfzHeld, sfzAtk, sfzRel)
+		lp.Wave = "" // only the note itself is drawn and exported, not each layer
 		l.Params = lp
 		h.Layers = append(h.Layers, l)
 	}
@@ -909,7 +914,18 @@ func Collect(vm *rubyvm.VM, code string, seconds float64) ([]engine.Hit, float64
 	for _, m := range ms {
 		switch m.Kind() {
 		case "ev":
-			if h, e := Translate(m); e == nil {
+			switch m.Arg(3) {
+			case "zl": // use_synth :sfz, file: — its notes need it read
+				if _, e := loadSFZEvent(m); e != nil {
+					notes = append(notes, Note{Kind: "log", Warn: true, Text: e.Error()})
+				}
+				continue
+			case "gu", "gf": // a plug-in wanted: nothing is loaded here
+				continue
+			}
+			if h, e := Translate(m); e == errSFZNoSample {
+				continue
+			} else if e == nil {
 				if h.Ctl != nil || h.Mix != nil || h.Unit != nil {
 					continue // control changes a sound; MIDI export keeps the note as it started
 				}
@@ -958,6 +974,16 @@ func Render(vm *rubyvm.VM, eng *engine.Engine, code string, seconds float64, wri
 // loadSFZ reads the SFZ file a "zl" event names, under the number Ruby
 // gave it, and says what it found the first time.
 func (s *Seq) loadSFZ(m rubyvm.Msg) error {
+	said, err := loadSFZEvent(m)
+	if said != "" {
+		s.note(Note{Kind: "log", Text: said})
+	}
+	return err
+}
+
+// loadSFZEvent reads the SFZ file a "zl" event names. said is what to tell
+// the person the first time the file is read.
+func loadSFZEvent(m rubyvm.Msg) (said string, err error) {
 	id := 0
 	for _, f := range strings.Split(m.Arg(5), ",") {
 		if k, v, ok := strings.Cut(f, "="); ok && k == "id" {
@@ -966,23 +992,23 @@ func (s *Seq) loadSFZ(m rubyvm.Msg) error {
 	}
 	path, err := instruments.Resolve(m.Arg(4)) // an installed instrument's name, or a file
 	if err != nil {
-		return err
+		return "", err
 	}
 	path = paths.Expand(path)
 	had := synth.SFZByID(id)
 	z, err := synth.LoadSFZ(id, path)
 	if err != nil {
-		return fmt.Errorf("use_synth :sfz, file: %q: %v", m.Arg(4), err)
+		return "", fmt.Errorf("use_synth :sfz, file: %q: %v", m.Arg(4), err)
 	}
-	if z != had {
-		n, skipped := z.Regions()
-		text := fmt.Sprintf("SFZ %s: %d samples mapped", filepath.Base(path), n)
-		if skipped > 0 {
-			text += fmt.Sprintf(" (%d more are left out: release samples, missing files or parts this player does not do)", skipped)
-		}
-		s.note(Note{Kind: "log", Text: text})
+	if z == had {
+		return "", nil
 	}
-	return nil
+	n, skipped := z.Regions()
+	said = fmt.Sprintf("SFZ %s: %d samples mapped", filepath.Base(path), n)
+	if skipped > 0 {
+		said += fmt.Sprintf(" (%d more are left out: release samples, missing files or parts this player does not do)", skipped)
+	}
+	return said, nil
 }
 
 // sfzReady reports whether an SFZ note's samples are in memory. A sample

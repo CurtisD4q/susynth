@@ -46,6 +46,11 @@ func (f Format) Scan(dirs []string) ([]plugin.Info, error) {
 	var out []plugin.Info
 	seen := map[string]bool{}
 	for _, d := range dirs {
+		// a folder that is a link to another (as a dotfiles manager makes
+		// ~/.clap) is searched where it leads: WalkDir does not follow links
+		if real, err := filepath.EvalSymlinks(d); err == nil {
+			d = real
+		}
 		filepath.WalkDir(d, func(path string, e fs.DirEntry, err error) error {
 			if err != nil {
 				return nil

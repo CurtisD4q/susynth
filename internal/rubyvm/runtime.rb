@@ -681,7 +681,7 @@ end
 # the one playing now ends, instead of the next in order. at: :bar goes at
 # the next bar line; hold: true stays in the section, going round it, until
 # another goto_section. :next, :previous and :again mean what they say
-# (unless a section has that name). From the keys: Esc ] and Esc [ go to
+# (unless a section has that name). From the keys: Esc j and Esc J go to
 # the next and previous section, Esc g asks for a name, Esc h holds.
 def goto_section(name, at: :end, hold: false)
   s = $__song
@@ -2472,6 +2472,9 @@ def bus(name, fx = nil, plugin: nil, preset: nil, sidechain: nil, **opts)
     n = __plugin_name(plugin)
     unless __cap?(:plugins)
       __warn_once("noplug", "plug-ins can't run here (the susynth-plughost helper is missing, or this system isn't supported yet); the built-in synth plays instead")
+      # the bus is there, so send to it works; with no effect in it, what
+      # is sent to it is not heard, as with a plug-in that is missing
+      $__buses[key] ||= { id: __node_id, fx: "plugin:#{n}" }
       return key.to_sym
     end
     __emit("gf", preset ? "#{n}\x1f#{preset.to_s.strip}" : n, {})

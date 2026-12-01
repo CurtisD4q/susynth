@@ -266,16 +266,27 @@ var loaded struct {
 // go (voices still playing them keep their copy).
 func (s *Sample) ensure() error {
 	loaded.Lock()
-	defer loaded.Unlock()
 	loaded.clock++
 	s.used = loaded.clock
 	if s.path == "" || s.Data != nil {
+		loaded.Unlock()
 		return nil
 	}
 	if s.loadErr != nil {
+		loaded.Unlock()
 		return s.loadErr
 	}
-	d, err := readAudio(s.path)
+	path := s.path
+	loaded.Unlock()
+	// read without the lock: a file can take a while to read and decode,
+	// and every sample that starts playing meanwhile takes the lock too,
+	// the audio thread's among them
+	d, err := readSample(path)
+	loaded.Lock()
+	defer loaded.Unlock()
+	if s.Data != nil { // read by another meanwhile: theirs is kept
+		return nil
+	}
 	if err != nil {
 		s.loadErr = err
 		return err
@@ -298,6 +309,9 @@ func (s *Sample) ensure() error {
 	loaded.list = append(loaded.list, s)
 	return nil
 }
+
+// readSample reads a sample file (a variable so a test can slow it down).
+var readSample = readAudio
 
 // RegisterBuffer makes the stereo sample bank "@rec<id>" that a record
 // effect writes into and sample can play, and returns it. A buffer that is

@@ -122,7 +122,9 @@ func MovesCode(j *journal.Journal, after uint64, bpm float64) (string, uint64) {
 				turned := k < end && (l.moves[k+1].v-l.moves[k].v)*(l.moves[k].v-l.moves[k-1].v) < 0
 				if k == end || turned {
 					a, b := l.moves[from], l.moves[k]
-					lines = append(lines, line{a.beat, a.seq + 1, l.write(b.text, b.beat-a.beat)})
+					if b.text != a.text { // a glide to where it already is says nothing
+						lines = append(lines, line{a.beat, a.seq + 1, l.write(b.text, b.beat-a.beat)})
+					}
 					from = k
 				}
 			}

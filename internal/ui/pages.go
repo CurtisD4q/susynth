@@ -540,7 +540,7 @@ var helpLines = []helpLine{
 	{key: "Esc m", text: "the pages pop-up; the Mixer page is Sonic Pi's master mixer (volume, drive, filters, mono, limiter)"},
 	{key: "Esc t / a", text: "next theme / next audio output"},
 	{key: "Esc x", text: "export the set as a MIDI file (runs silently in a second sandbox)"},
-	{key: "Esc ] [", text: "a song's next or previous section, when this one ends (Esc } { at the next bar) · Esc g by name · Esc h hold"},
+	{key: "Esc j / Esc J", text: "a song's next or previous section, when this one ends (Esc } { at the next bar) · Esc g by name · Esc h hold"},
 	{key: "Esc w", text: "write the live moves (faders, filters, mutes, master, plug-in controls) as code; a sweep becomes a glide"},
 	{key: "Esc n / p", text: "perform: next / previous set in the set list"},
 	{key: "Esc i", text: "mix in the next set: it starts muted on the next bar, beside what plays"},
@@ -636,13 +636,7 @@ func (a *App) pageInfo() string {
 		if a.plugs == nil {
 			return "not available here"
 		}
-		used, n := len(a.plugSetRows()), 0
-		for _, i := range a.plugs.Found() {
-			if i.Kind == plugin.Instrument {
-				n++
-			}
-		}
-		return fmt.Sprintf("%d in this set · %s installed", used, txt.Count(n, "instrument"))
+		return fmt.Sprintf("%d in this set · %s installed", len(a.plugSetRows()), plugCount(a.plugs.Found()))
 	case pageHelp:
 		return "↑↓ PgUp PgDn scroll"
 	}

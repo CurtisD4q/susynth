@@ -215,3 +215,17 @@ func TestPluginsPageWithoutPlugins(t *testing.T) {
 	}
 	a.plugKey(rk('r')) // and no key does harm
 }
+
+func TestPlugCountAndLaneLabels(t *testing.T) {
+	found := []plugin.Info{{Kind: plugin.Instrument}, {Kind: plugin.Effect}, {Kind: plugin.Effect}}
+	if got := plugCount(found); got != "1 instrument and 2 effects" {
+		t.Errorf("plugCount: %q", got)
+	}
+	if got := plugCount(found[:1]); got != "1 instrument" {
+		t.Errorf("plugCount with no effects: %q", got)
+	}
+	got := laneLabels([]string{"@sp.bd_haus", "@sp.drum_snare_hard", "@sp.drum_cymbal_closed", "@sp.drum_cymbal_open", "tom:4"})
+	if strings.Join(got, " ") != "bd_h snar cymb cym2 tom2" {
+		t.Errorf("lane labels: %v", got)
+	}
+}

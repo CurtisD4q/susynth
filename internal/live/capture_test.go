@@ -1,6 +1,8 @@
 package live
 
 import (
+	"fmt"
+	"github.com/susynth/susynth/internal/midi"
 	"math"
 	"strings"
 	"testing"
@@ -88,8 +90,15 @@ func TestMovesCodeSweeps(t *testing.T) {
 	j.Add("plugin:Dexed", 9, "set", "Cutoff", "0.3")
 	j.Add("plugin:Dexed", 9.2, "set", "Cutoff", "0.4")
 	j.Add("plugin:Dexed", 9.4, "set", "Cutoff", "0.6")
+	// a control held at the top of its range: many moves, all the same
+	for i := 0; i < 5; i++ {
+		j.Add("plugin:Surge", 12+float64(i)*0.2, "set", "Cutoff", "1")
+	}
 	code, _ := MovesCode(j, 0, 120)
-	for _, want := range []string{"17 live moves",
+	if strings.Contains(code, `"Surge", "Cutoff", 1, over:`) {
+		t.Errorf("a glide to where it already was:\n%s", code)
+	}
+	for _, want := range []string{"22 live moves", `plugin_set "Surge", "Cutoff", 1 }`,
 		`at(0) { track_level "drums", 0.2 }`,
 		`at(0) { track_level "drums", 1, over: 2 }`,
 		`at(2) { track_level "drums", 0.6, over: 1 }`,
@@ -100,8 +109,8 @@ func TestMovesCodeSweeps(t *testing.T) {
 			t.Errorf("missing %q in\n%s", want, code)
 		}
 	}
-	if n := strings.Count(code, "at("); n != 6 {
-		t.Errorf("%d lines for 17 moves, want 6:\n%s", n, code)
+	if n := strings.Count(code, "at("); n != 7 {
+		t.Errorf("%d lines for 22 moves, want 7:\n%s", n, code)
 	}
 
 	v := vm(t)
@@ -441,5 +450,35 @@ func TestSFZFromCode(t *testing.T) {
 	}
 	if e3 > 1e-6 {
 		t.Error("a key with no sample should be silent")
+	}
+}
+
+// Where code is run without playing it (susynth check, MIDI export), an
+// SFZ instrument is still read, its notes keep their pitch for the MIDI
+// file, and a plug-in bus can be sent to though no plug-in is running.
+func TestCollectReadsSFZAndBuses(t *testing.T) {
+	v := vm(t)
+	file, err := sfztest.Write(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := "use_synth :sfz, file: \"" + file + "\"\nplay :a4, sustain: 0.3\nsleep 0.5\nplay :a5\nsleep 0.5\n" +
+		"bus :hall, plugin: \"Some Reverb\"\nsend :hall, 0.3\nplay 60\nsleep 0.5\n"
+	hits, bpm, notes, err := Collect(v, code, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range notes {
+		if n.Kind == "err" || n.Warn {
+			t.Errorf("said: %s", n.Text)
+		}
+	}
+	mn, _, skipped := midi.FromHits(hits, bpm)
+	var got []int
+	for _, n := range mn {
+		got = append(got, n.Note)
+	}
+	if fmt.Sprint(got) != "[69 81 60]" || skipped != 0 {
+		t.Errorf("MIDI notes %v (skipped %d), want [69 81 60]: the SFZ notes, the last sent to the bus", got, skipped)
 	}
 }

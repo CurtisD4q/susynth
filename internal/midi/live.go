@@ -122,7 +122,7 @@ func (o *Out) loop() {
 		case ev := <-o.in:
 			switch ev.Kind {
 			case engine.KindNote:
-				note, ch, ok := NoteFor(ev.Word, ev.Track)
+				note, ch, ok := NoteOf(ev.Word, ev.Params, ev.Track)
 				if !ok {
 					continue
 				}

@@ -3,6 +3,8 @@
 package midi
 
 import (
+	"math"
+	"strconv"
 	"strings"
 
 	"github.com/susynth/susynth/internal/synth"
@@ -20,6 +22,15 @@ var gmDrums = map[string]int{
 // NoteFor converts a sound word to (note, channel). Drums go to channel 10 as
 // General MIDI percussion; pitched words use the track's own channel.
 // ok is false for sounds with no MIDI meaning (e.g. user samples).
+// NoteOf is NoteFor for a sound that may be a sampled instrument's note
+// (use_synth :sfz): its word names a sample, and its note is in Params.
+func NoteOf(word string, p synth.Params, track int) (note, channel int, ok bool) {
+	if p.Wave == "sfz" && p.Note > 0 {
+		word = strconv.Itoa(int(math.Round(p.Note)))
+	}
+	return NoteFor(word, track)
+}
+
 func NoteFor(word string, track int) (note, channel int, ok bool) {
 	name := word
 	if i := strings.IndexByte(name, ':'); i > 0 {

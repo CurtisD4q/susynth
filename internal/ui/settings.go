@@ -148,7 +148,7 @@ func (a *App) settingValue(i int) string {
 			}
 			return "off: " + a.plugWhy
 		}
-		return txt.Count(len(a.plugs.Found()), "instrument") + " found"
+		return plugCount(a.plugs.Found()) + " found"
 	case setSamples:
 		n := 0
 		for _, b := range synth.Banks() {
