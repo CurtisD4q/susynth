@@ -2,8 +2,6 @@ package live
 
 import (
 	"math"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -13,20 +11,12 @@ import (
 	"github.com/susynth/susynth/internal/synth"
 )
 
+// vm is the Ruby sandbox the tests share (see sharedVM), stopped and with
+// its tempo grid cleared: a sandbox of their own each took over 6 GB under
+// the race detector, whose memory a closed sandbox does not give back.
 func vm(t *testing.T) *rubyvm.VM {
 	t.Helper()
-	v := rubyvm.Start(filepath.Join(os.TempDir(), "susynth-test-wasm"))
-	v.SetTables(synth.SynthNames(), synth.SampleNames())
-	select {
-	case <-v.Ready():
-	case <-time.After(5 * time.Minute):
-		t.Fatal("Ruby did not start")
-	}
-	if err := v.Err(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(v.Close)
-	return v
+	return sharedVM(t)
 }
 
 func TestTranslate(t *testing.T) {

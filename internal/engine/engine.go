@@ -531,9 +531,18 @@ const (
 
 // Render produces n stereo frames, interleaved float32 at full scale ±1.
 func (e *Engine) Render(n int) []float32 {
+	return e.renderInto(make([]float32, n*2))
+}
+
+// renderInto is Render into mix, which it clears first (n is len(mix)/2).
+// The audio loops use one buffer over and over: every sink copies a block
+// before Render runs again, and the audio thread then allocates nothing
+// for its own blocks.
+func (e *Engine) renderInto(mix []float32) []float32 {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	mix := make([]float32, n*2)
+	clear(mix)
+	n := len(mix) / 2
 	e.startHits(n)
 	e.clock(n)
 	e.mixVoices(mix, n)
@@ -1013,6 +1022,7 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 	if e.lowLatency {
 		block, every, ahead = lowBlock, lowTick, lowAhead
 	}
+	blockBuf := make([]float32, block*2)
 	e.mu.Unlock()
 	defer func() {
 		e.mu.Lock()
@@ -1039,7 +1049,7 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 			e.mu.Unlock()
 		}
 		for written < want {
-			buf := e.Render(block)
+			buf := e.renderInto(blockBuf)
 			if err := write(buf); err != nil {
 				return err
 			}
@@ -1088,6 +1098,7 @@ func (e *Engine) RenderOffline(seconds float64, feed func(until float64) error, 
 	// much later, so each sound lands on its own sample
 	skip := int64(Latency())
 	total := int64(seconds*SampleRate) + skip
+	var buf []float32
 	for done := int64(0); done < total; {
 		n := int64(SampleRate / 100)
 		if total-done < n {
@@ -1098,7 +1109,10 @@ func (e *Engine) RenderOffline(seconds float64, feed func(until float64) error, 
 				return err
 			}
 		}
-		out := e.Render(int(n))
+		if cap(buf) < int(n)*2 {
+			buf = make([]float32, int(n)*2)
+		}
+		out := e.renderInto(buf[:n*2])
 		if skip > 0 {
 			k := min(skip, n)
 			out, skip = out[2*k:], skip-k
