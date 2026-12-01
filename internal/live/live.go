@@ -54,6 +54,8 @@ type Seq struct {
 	VM  *rubyvm.VM
 	Eng *engine.Engine
 
+	stopped chan struct{} // closed when Start's loop has returned (see Wait)
+
 	// vm keeps a run and a step of the clock apart, so a change can be timed
 	// after everything Ruby has already played.
 	vm sync.Mutex
@@ -98,7 +100,12 @@ func (s *Seq) RefreshTables() {
 
 // Start keeps Ruby ahead of the audio until ctx ends.
 func (s *Seq) Start(ctx context.Context) {
+	done := make(chan struct{})
+	s.mu.Lock()
+	s.stopped = done
+	s.mu.Unlock()
 	go func() {
+		defer close(done)
 		t := time.NewTicker(10 * time.Millisecond)
 		defer t.Stop()
 		for {
@@ -111,6 +118,18 @@ func (s *Seq) Start(ctx context.Context) {
 			s.tick()
 		}
 	}()
+}
+
+// Wait returns once the loop Start began has stopped (its context is
+// done), so nothing of this sequencer is still talking to Ruby. Without a
+// Start it returns at once.
+func (s *Seq) Wait() {
+	s.mu.Lock()
+	done := s.stopped
+	s.mu.Unlock()
+	if done != nil {
+		<-done
+	}
 }
 
 func (s *Seq) note(n Note) {

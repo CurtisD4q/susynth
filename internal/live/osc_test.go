@@ -33,7 +33,8 @@ func TestOSCOutAndIn(t *testing.T) {
 	s := New(v, e)
 	// in real time, so the outputs get wall-clock times
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	// stop the session and wait for it: the Ruby VM is shared with the next test
+	defer func() { cancel(); s.Wait() }()
 	go e.Run(ctx, func([]float32) error { return nil }, 0)
 	s.Start(ctx)
 	s.Run(`use_bpm 60

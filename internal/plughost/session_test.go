@@ -409,8 +409,12 @@ func TestSessionLoadsAPreset(t *testing.T) {
 	<-p.lock
 	waitFor(t, "the crash to be noticed", func() bool { return s.Status("test synth 3") != plugin.Ready })
 	waitFor(t, "the plug-in to come back", func() bool { return s.Status("test synth 3") == plugin.Ready })
-	if p := level(); p < 0.12 || p > 0.13 {
-		t.Errorf("peak %v after the restart, want the quiet preset's 0.125 back", p)
+	// the first blocks after a restart can come before its sound does (on a
+	// slow machine they did): wait for sound, then look at how loud it is
+	var after float64
+	waitFor(t, "sound after the restart", func() bool { after = level(); return after > 0 })
+	if after < 0.12 || after > 0.13 {
+		t.Errorf("peak %v after the restart, want the quiet preset's 0.125 back", after)
 	}
 }
 

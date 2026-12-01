@@ -100,7 +100,8 @@ func TestFollowsALinkSession(t *testing.T) {
 	f := &fakeSession{bpm: 150, beat: 1001.37, at: time.Now()}
 	s.SetLink(f, 4)
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	// stop the session and wait for it: the Ruby VM is shared with the next test
+	defer func() { cancel(); s.Wait() }()
 	s.Start(ctx)
 	go e.Run(ctx, func([]float32) error { return nil }, 0)
 	time.Sleep(50 * time.Millisecond)

@@ -264,7 +264,8 @@ func TestPluginPlaysLive(t *testing.T) {
 	e.SetPlugins(ps)
 	s := New(v, e)
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	// stop the session and wait for it: the Ruby VM is shared with the next test
+	defer func() { cancel(); s.Wait() }()
 	s.Start(ctx)
 	var mu sync.Mutex
 	var sum float64
