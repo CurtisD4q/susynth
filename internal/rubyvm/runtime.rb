@@ -684,8 +684,8 @@ end
 # the one playing now ends, instead of the next in order. at: :bar goes at
 # the next bar line; hold: true stays in the section, going round it, until
 # another goto_section. :next, :previous and :again mean what they say
-# (unless a section has that name). From the keys: Esc j and Esc J go to
-# the next and previous section, Esc g asks for a name, Esc h holds.
+# (unless a section has that name). From the keys: Alt+j and Alt+J go to
+# the next and previous section, Alt+g asks for a name, Alt+h holds.
 def goto_section(name, at: :end, hold: false)
   s = $__song
   unless s && s[:thread].alive
@@ -2358,8 +2358,8 @@ def kill(node = nil, **_o)
 end
 
 # track_level, track_filter and track_mute do in code what the live keys do
-# to a track (Esc - and =, Esc , and ., Esc u), at the time the code reaches.
-# They are susynth's own (Sonic Pi has no track mixer); Esc w writes the
+# to a track (Alt+- and =, Alt+, and ., Alt+u), at the time the code reaches.
+# They are susynth's own (Sonic Pi has no track mixer); Alt+w writes the
 # moves played live as code that uses them.
 def __track_ctl(name, op, v)
   n = name.to_s.sub(/\A:/, "")
@@ -2369,7 +2369,7 @@ def __track_ctl(name, op, v)
 end
 # __glide takes a control to a value: at once, or, with over (in beats),
 # in small steps from where it was last put. It is how over: and the
-# mixer's *_slide: work, and what Esc w writes for a knob that was swept.
+# mixer's *_slide: work, and what Alt+w writes for a knob that was swept.
 $__glide_from = {}
 def __glide(key, to, over, &set)
   from = $__glide_from[key]

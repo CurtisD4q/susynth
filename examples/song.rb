@@ -1,4 +1,4 @@
-# a song in sections: Esc j and Esc J move between them as it plays.
+# a song in sections: Alt+j and Alt+J move between them as it plays.
 # The Rhodes is a free instrument: susynth instruments install rhodes
 use_bpm 124
 
