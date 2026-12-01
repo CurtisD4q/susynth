@@ -217,22 +217,22 @@ func (s *Session) Scan() ([]plugin.Info, error) {
 // when it is not among those already seen. Several plug-ins wanted at once
 // share one look, rather than each opening every plug-in on the machine.
 func (s *Session) find(name string) (plugin.Info, error) {
-	known := func() (plugin.Info, error, int) {
+	known := func() (plugin.Info, int, error) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		info, err := resolveInstrument(s.found, name)
 		if !s.seen && err == nil {
 			err = errors.New("not looked for yet")
 		}
-		return info, err, s.scans
+		return info, s.scans, err
 	}
-	info, err, before := known()
+	info, before, err := known()
 	if err == nil {
 		return info, nil
 	}
 	s.scanMu.Lock()
 	defer s.scanMu.Unlock()
-	if info, err, now := known(); err == nil || now != before {
+	if info, now, err := known(); err == nil || now != before {
 		return info, err // found, or looked for while we waited
 	}
 	found, serr := s.scan()

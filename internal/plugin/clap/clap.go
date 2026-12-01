@@ -571,13 +571,13 @@ type cAudioPorts struct {
 	get   uintptr // bool (*)(const clap_plugin_t *, uint32_t index, bool is_input, clap_audio_port_info_t *)
 }
 
-type cAudioPortInfo struct { // clap_audio_port_info_t
-	id          uint32
-	name        [256]byte
-	flags       uint32
-	channels    uint32
-	portType    uintptr
-	inPlacePair uint32
+type cAudioPortInfo struct { // clap_audio_port_info_t; blank fields keep its layout
+	_        uint32    // id
+	_        [256]byte // name
+	_        uint32    // flags
+	channels uint32
+	_        uintptr // port type
+	_        uint32  // in-place pair
 }
 
 // audioPort is one port's channels: the samples, and the table of pointers
