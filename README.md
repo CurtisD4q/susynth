@@ -791,6 +791,29 @@ bus. `bus` and `send` are susynth's own. (`send` is also Ruby's word for calling
 by name; that still works, the bus meaning applies only to `send :name, level` for a bus
 that exists.)
 
+**Sidechain.** `sidechain: :kick` has an effect listen to another loop in place of its own
+input, so a compressor turns this sound down when the kick hits:
+
+```ruby
+live_loop :kick do
+  sample :bd_haus
+  sleep 1
+end
+
+live_loop :pad do
+  with_fx :compressor, sidechain: :kick, threshold: 0.05, slope_above: 0.1, relax_time: 0.2 do
+    play :a3, sustain: 4
+    sleep 4
+  end
+end
+```
+
+It works on `with_fx :compressor`, on a `:compressor` bus, and on CLAP effect plug-ins that
+have a sidechain input (the sound goes to their second input). A plug-in may need telling
+to use it: LSP's Sidechain Compressor wants `"Sidechain type" => 1` (external). The effect
+hears the loop as its notes and fader make it, whether or not the loop is muted, and
+silence when it is not playing. VST3 plug-ins are not given a sidechain yet.
+
 **Effect plug-ins** take a block's sound, as `with_fx` does with a built-in effect:
 
 ```ruby

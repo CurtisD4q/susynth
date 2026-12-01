@@ -14,7 +14,23 @@ type simpleFX struct {
 	run  func(f *simpleFX, out, in []float32)
 	st   any
 	lat  int // samples the effect delays its sound by (an oversampler's filters)
+	// key is a sidechain: another sound for the effect to listen to in
+	// place of its own input, for the next block (SetKey). Only an effect
+	// that listens (the compressor) uses it.
+	key []float32
 }
+
+// Keyed is an effect that can be given a sidechain: the sound it judges
+// by, for the next block it processes, while it still works on its input.
+type Keyed interface {
+	SetKey(key []float32)
+}
+
+// SetKey gives the effect its sidechain for the next block.
+func (f *simpleFX) SetKey(key []float32) { f.key = key }
+
+// TakesKey reports whether a built-in effect listens to a sidechain.
+func TakesKey(name string) bool { return name == "compressor" }
 
 // Latency is how many samples the effect's output lags its input, so the
 // wrapper can delay the dry sound to match.

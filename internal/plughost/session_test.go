@@ -553,7 +553,7 @@ func TestEffectPlugin(t *testing.T) {
 	for i := range buf {
 		buf[i] = 0.8
 	}
-	if !s.Process("test gain", buf) {
+	if !s.Process("test gain", buf, nil) {
 		t.Fatal("the block was not processed")
 	}
 	// 32 frames of what it held (nothing), then the input at half
@@ -562,7 +562,7 @@ func TestEffectPlugin(t *testing.T) {
 	}
 	s.Tick(480) // instruments' turn: the effect is not run a second time
 	clear(buf)
-	s.Process("test gain", buf)
+	s.Process("test gain", buf, nil)
 	if buf[0] != 0.4 || buf[2*32] != 0 {
 		t.Errorf("the held sound should come out next, once: %v %v", buf[0], buf[2*32])
 	}
@@ -575,7 +575,7 @@ func TestEffectPlugin(t *testing.T) {
 			t.Errorf("missing %q in %s", want, all)
 		}
 	}
-	if s.Process("test synth", buf) {
+	if s.Process("test synth", buf, nil) {
 		t.Error("an instrument processed sound as an effect")
 	}
 }

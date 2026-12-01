@@ -305,7 +305,7 @@ func (h *host) do(f []string) error {
 		if frames <= 0 || frames > MaxBlock {
 			return fmt.Errorf("bad block length %d", frames)
 		}
-		m, err := shm.Open(f[1], 8*frames)
+		m, err := shm.Open(f[1], 16*frames) // a block, and a sidechain block after it
 		if err != nil {
 			return err
 		}
@@ -339,6 +339,9 @@ func (h *host) do(f []string) error {
 		}
 		if h.mem == nil || in.Info().Kind == plugin.Instrument {
 			clear(buf) // an instrument takes no sound in
+		}
+		if k, ok := in.(plugin.Keyed); ok && h.mem != nil && len(f) > 4 && f[4] == "k" {
+			k.SetKey(shm.Float32s(h.mem.Data)[2*h.memN : 2*h.memN+2*frames])
 		}
 		if err := in.Process(buf, frames); err != nil {
 			return err

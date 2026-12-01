@@ -84,6 +84,8 @@ func (m *meter) view() Meter {
 }
 
 // meterBuf is the track's sound for the block being mixed, cleared.
+// (a track's kbuf is its sound for effects that listen to it: fxunit.go)
+
 func (t *track) meterBuf(n int) []float32 {
 	if len(t.mbuf) != n*2 {
 		t.mbuf = make([]float32, n*2)

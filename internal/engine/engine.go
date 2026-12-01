@@ -97,6 +97,8 @@ type track struct {
 	gainSet    bool    // gain has been applied at least once
 	meter      meter   // its level, for the mixer page (meter.go)
 	mbuf       []float32
+	kbuf       []float32 // its sound for effects that listen to it (sidechain)
+	kbufAt     int64     // the block kbuf holds
 }
 
 // gainSlew is the most a track's gain moves per sample: a full 0 to 1 change
@@ -722,6 +724,9 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 			filtered[t.id] = t
 		}
 	}
+	// loops an effect listens to (sidechain:) are also kept as they play,
+	// before mute, solo and the stem being rendered: a muted kick still ducks
+	keyed := e.keyedTracks(n)
 	in := e.takeInput(n)
 	live := e.voices[:0]
 	for _, v := range e.voices {
@@ -741,12 +746,17 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		}
 		mb := metered[v.Track]
 		sends := e.sendBufs(v.Sends, n)
+		kb := keyed[v.Track]
 		for i := 0; i < n && !v.Done(); i++ {
 			g := gr.to
 			if gr.from != gr.to {
 				g = ramp(gr.from, gr.to, i)
 			}
 			l, r := v.Next()
+			if kb.buf != nil {
+				kb.buf[i*2] += l * kb.level
+				kb.buf[i*2+1] += r * kb.level
+			}
 			l, r = l*g*0.8, r*g*0.8
 			dry[i*2] += l
 			dry[i*2+1] += r
@@ -784,6 +794,11 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 			dry = u.buf(n)
 		}
 		sends := e.sendBufs(p.sends, n)
+		if kb := keyed[p.track]; kb.buf != nil {
+			for i := 0; i < 2*n; i++ {
+				kb.buf[i] += out[i] * p.amp * kb.level
+			}
+		}
 		for i := 0; i < n; i++ {
 			g := gr.to
 			if gr.from != gr.to {

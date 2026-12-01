@@ -19,6 +19,7 @@ type UnitOp struct {
 	ID     int64
 	Parent int64 // open: the unit it sits inside (0: the track)
 	Name   string
+	Key    string // open, bus: the loop whose sound is the effect's sidechain
 	Opts   map[string]float64
 	BPM    float64 // open: the tempo its time options are in beats of
 }
@@ -56,6 +57,11 @@ type fxUnit struct {
 	// a bus (bus :name, :reverb) stays until Stop, whether or not anything
 	// is being sent to it
 	bus bool
+
+	// key is the loop the effect listens to in place of its own input
+	// (sidechain:), and keyBuf that loop's sound at the level effects hear
+	key    string
+	keyBuf []float32
 }
 
 // delayed returns the input as it was the effect's latency ago, so the dry
@@ -85,6 +91,12 @@ func opt(o map[string]float64, k string, d float64) float64 {
 
 func (e *Engine) unitOp(h Hit) {
 	op := h.Unit
+	if name, key, ok := strings.Cut(op.Name, "\x1f"); ok { // the name carries the sidechain's loop
+		o := *op
+		o.Name, o.Key = name, key
+		op = &o
+		h.Unit = op
+	}
 	switch op.Op {
 	case "open":
 		bpm := op.BPM
@@ -102,7 +114,7 @@ func (e *Engine) unitOp(h Hit) {
 		u := &fxUnit{id: op.ID, parent: op.Parent, name: op.Name, track: h.Track, proc: proc,
 			preAmp: opt(op.Opts, "pre_amp", 1), amp: opt(op.Opts, "amp", 1),
 			preMix: clampF(opt(op.Opts, "pre_mix", 1), 0, 1), mix: clampF(opt(op.Opts, "mix", synth.FXDefaultMix(op.Name)), 0, 1),
-			lastBusy: h.At, bpm: bpm}
+			lastBusy: h.At, bpm: bpm, key: op.Key}
 		e.units = append(e.units, u)
 		if e.unitIdx == nil {
 			e.unitIdx = map[int64]*fxUnit{}
@@ -110,6 +122,7 @@ func (e *Engine) unitOp(h Hit) {
 		e.unitIdx[u.id] = u
 	case "bus":
 		if u := e.unitIdx[op.ID]; u != nil && u.name == op.Name { // there already: its options change
+			u.key = op.Key
 			e.applyUnitOpts(u, op.Opts)
 			return
 		}
@@ -131,7 +144,7 @@ func (e *Engine) unitOp(h Hit) {
 		if strings.HasPrefix(op.Name, plugUnitPrefix) {
 			e.openPlugUnit(h, bpm)
 		} else if proc := synth.NewFX(op.Name, SampleRate, scaleBeats(bus.Opts, bpm)); proc != nil {
-			u := &fxUnit{id: op.ID, name: op.Name, proc: proc, preAmp: 1, amp: 1, preMix: 1, mix: 1, lastBusy: h.At, bpm: bpm}
+			u := &fxUnit{id: op.ID, name: op.Name, proc: proc, preAmp: 1, amp: 1, preMix: 1, mix: 1, lastBusy: h.At, bpm: bpm, key: op.Key}
 			e.units = append(e.units, u)
 			if e.unitIdx == nil {
 				e.unitIdx = map[int64]*fxUnit{}
@@ -249,6 +262,9 @@ func (e *Engine) runUnits(mix []float32, n int) {
 		for k := range in {
 			dry[k] = in[k] * pm * float32(spLevel)
 		}
+		if k, ok := u.proc.(synth.Keyed); ok && u.key != "" {
+			k.SetKey(e.keyFor(u, n))
+		}
 		u.proc.Process(u.wet, dry)
 		in = u.delayed(in) // after the effect has heard it
 		th := u.mix * math.Pi / 2
@@ -340,4 +356,50 @@ func (e *Engine) sendBufs(sends []synth.Send, n int) []sendBuf {
 		}
 	}
 	return out
+}
+
+// keyedTracks gives each loop some effect listens to a buffer for its
+// sound this block, by track id, with the level to write it at: the
+// loop's own fader, whatever its mute or solo.
+func (e *Engine) keyedTracks(n int) map[int]sendBuf {
+	var out map[int]sendBuf
+	for _, u := range e.units {
+		if u.dead || u.key == "" {
+			continue
+		}
+		t := e.tracks[u.key]
+		if t == nil || t.id <= 0 {
+			continue
+		}
+		if _, ok := out[t.id]; ok {
+			continue
+		}
+		if len(t.kbuf) != n*2 {
+			t.kbuf = make([]float32, n*2)
+		} else {
+			clear(t.kbuf)
+		}
+		t.kbufAt = e.samples
+		if out == nil {
+			out = map[int]sendBuf{}
+		}
+		out[t.id] = sendBuf{t.kbuf, float32(t.level * 0.8)}
+	}
+	return out
+}
+
+// keyFor is the sound of the loop a unit's effect listens to, for this
+// block, at the level effects hear. A loop that is not playing is
+// silence, so nothing is ducked.
+func (e *Engine) keyFor(u *fxUnit, n int) []float32 {
+	if len(u.keyBuf) != n*2 {
+		u.keyBuf = make([]float32, n*2)
+	}
+	clear(u.keyBuf)
+	if t := e.tracks[u.key]; t != nil && len(t.kbuf) == n*2 && t.kbufAt == e.samples {
+		for i, v := range t.kbuf {
+			u.keyBuf[i] = v * float32(spLevel)
+		}
+	}
+	return u.keyBuf
 }

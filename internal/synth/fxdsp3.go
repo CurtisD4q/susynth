@@ -282,8 +282,13 @@ func init() {
 			}
 			cc, rc := coef(f.g("clamp_time")), coef(f.g("relax_time"))
 			thr := f.g("threshold")
+			// with a sidechain it is the other sound's level that sets the gain
+			heard := in
+			if len(f.key) >= len(in) {
+				heard = f.key
+			}
 			for i := 0; i+1 < len(in); i += 2 {
-				ctl := math.Abs((float64(in[i]) + float64(in[i+1])) / 2)
+				ctl := math.Abs((float64(heard[i]) + float64(heard[i+1])) / 2)
 				if ctl < s.prevMax {
 					ctl += (s.prevMax - ctl) * rc
 				} else {

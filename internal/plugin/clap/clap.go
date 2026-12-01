@@ -362,6 +362,7 @@ type Instance struct {
 	proc      *cProcess
 	// its audio ports, as it declares them: buffers for every one, though
 	// only the first of each direction (the main one) carries sound
+	key        []float32 // the sidechain for the next block (SetKey)
 	lib        *Lib
 	presetLoad *cPresetLoad
 	ports      *cAudioPorts
@@ -486,6 +487,10 @@ type cRender struct {
 
 // SetOffline is plugin.Offliner's: a plug-in that can be told so is told
 // it renders to a file (or, with false, plays live again).
+// SetKey gives the plug-in's second input (its sidechain, where it has
+// one) the sound for the next block.
+func (in *Instance) SetKey(key []float32) { in.key = key }
+
 // cLatency is the clap.latency extension.
 type cLatency struct {
 	get uintptr // uint32_t (*)(const clap_plugin_t *)
@@ -668,7 +673,15 @@ func (in *Instance) Process(buf []float32, frames int) error {
 	for pi, p := range in.inPorts {
 		for c, ch := range p.chans {
 			switch {
-			case pi > 0 || c > 1: // a side input, or beyond stereo: silence
+			case pi == 1 && c < 2 && len(in.key) >= 2*frames: // the sidechain
+				for i := 0; i < frames; i++ {
+					if len(p.chans) == 1 {
+						ch[i] = (in.key[2*i] + in.key[2*i+1]) / 2
+					} else {
+						ch[i] = in.key[2*i+c]
+					}
+				}
+			case pi > 0 || c > 1: // another side input, or beyond stereo: silence
 				clear(ch[:frames])
 			case len(p.chans) == 1: // a mono plug-in hears both sides
 				for i := 0; i < frames; i++ {
@@ -681,6 +694,7 @@ func (in *Instance) Process(buf []float32, frames int) error {
 			}
 		}
 	}
+	in.key = nil // a sidechain is for one block
 	for _, p := range in.outPorts {
 		for _, ch := range p.chans {
 			clear(ch[:frames])

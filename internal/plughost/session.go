@@ -666,7 +666,7 @@ func (p *plug) setup() error {
 	p.mem.Close()
 	p.mem = nil
 	if shm.Supported() && !s.cfg.NoShm {
-		m, err := shm.Create("susynth-plug", 8*s.cfg.MaxFrames)
+		m, err := shm.Create("susynth-plug", 16*s.cfg.MaxFrames) // a block, and a sidechain block after it
 		if err == nil {
 			if _, err = p.ask(10*time.Second, "shm\t%s\t%d", m.Path, s.cfg.MaxFrames); err == nil {
 				m.Unlink() // both hold it now; nothing is left if we crash
@@ -1016,7 +1016,7 @@ func (s *Session) Tick(frames int) {
 // Process is plugin.FXHost's: a block goes through an effect and comes
 // back, in place. It answers within the time a block allows or not at all:
 // then the block is left as it was, and counted late.
-func (s *Session) Process(name string, buf []float32) bool {
+func (s *Session) Process(name string, buf, side []float32) bool {
 	p := s.plug(name)
 	frames := len(buf) / 2
 	if p == nil || !p.fx || !p.life.State().Sounding() || frames <= 0 || frames > s.cfg.MaxFrames {
@@ -1055,7 +1055,12 @@ func (s *Session) Process(name string, buf []float32) bool {
 	}
 	mem := shm.Float32s(p.mem.Data)
 	copy(mem[:2*frames], buf)
-	if err := p.h.Send(p.tickLine(frames)); err != nil {
+	line := p.tickLine(frames)
+	if len(side) >= 2*frames && len(mem) >= 2*s.cfg.MaxFrames+2*frames {
+		copy(mem[2*s.cfg.MaxFrames:], side[:2*frames])
+		line += "\tk"
+	}
+	if err := p.h.Send(line); err != nil {
 		return false
 	}
 	until := time.Now().Add(s.cfg.Late)
@@ -1091,7 +1096,7 @@ func (s *Session) Flush(name string) {
 	rate := int(s.cfg.Rate)
 	for done := 0; done < 60*rate && quiet < rate/4; done += frames {
 		clear(buf)
-		if !s.Process(name, buf) {
+		if !s.Process(name, buf, nil) {
 			return
 		}
 		quiet += frames

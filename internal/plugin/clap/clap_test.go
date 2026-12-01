@@ -188,6 +188,21 @@ func TestEveryDeclaredPortIsReal(t *testing.T) {
 	if buf[0] != 0.25 || buf[1] != 0.25/8 || buf[398] != 0.25 {
 		t.Errorf("through the main ports: %v %v", buf[0], buf[1])
 	}
+	// a sidechain goes to the second input, for one block
+	key := make([]float32, 400)
+	for i := range key {
+		key[i] = 0.5
+	}
+	in.SetKey(key)
+	if err := in.Process(buf[:400], 200); err != nil {
+		t.Fatal(err)
+	}
+	if buf[0] != 0.75 {
+		t.Errorf("with a sidechain of 0.5 the left is %v, want 0.75", buf[0])
+	}
+	if err := in.Process(buf[:400], 200); err != nil || buf[0] != 0.75 {
+		t.Errorf("the block after has no sidechain: %v %v", buf[0], err)
+	}
 }
 
 // Presets: the ones a plug-in carries and the files in the folders it

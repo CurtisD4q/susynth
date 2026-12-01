@@ -344,3 +344,51 @@ func TestBusAndSend(t *testing.T) {
 		t.Errorf("a send to no bus: %+v", notes)
 	}
 }
+
+// sidechain: has a compressor listen to another loop: the pad is turned
+// down while the kick sounds and comes back between hits, and without the
+// kick playing it is left alone.
+func TestSidechain(t *testing.T) {
+	v := vm(t)
+	render := func(code string) []float32 {
+		e := engine.New()
+		var out []float32
+		notes, err := Render(v, e, code, 2, func(b []float32) error { out = append(out, b...); return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range notes {
+			if n.Kind == "err" {
+				t.Fatalf("line %d: %s", n.Line, n.Text)
+			}
+		}
+		return out
+	}
+	rms := func(b []float32, from, to float64) float64 {
+		var e float64
+		a, z := int(from*engine.SampleRate)*2, int(to*engine.SampleRate)*2
+		for _, x := range b[a:z] {
+			e += float64(x) * float64(x)
+		}
+		return math.Sqrt(e / float64(z-a))
+	}
+	// the kick loop is silent to the ear (amp 0 on the master would hide it
+	// from the key too, so it plays into a level of 0 instead)
+	kick := "live_loop :kick do\n  with_fx :level, amp: 0 do\n    sample :bd_haus\n  end\n  sleep 1\nend\n"
+	pad := func(opts string) string {
+		return "live_loop :pad do\n  with_fx :compressor, threshold: 0.05, slope_above: 0.1, clamp_time: 0.005, relax_time: 0.1" + opts + " do\n    use_synth :beep\n    play :a3, sustain: 1.9, release: 0, attack: 0, amp: 0.2\n  end\n  sleep 2\nend\n"
+	}
+	free := render(pad(""))
+	ducked := render(kick + pad(", sidechain: :kick"))
+	alone := render(pad(", sidechain: :kick")) // nothing to listen to
+	onHit, between := rms(ducked, 0.02, 0.08)/rms(free, 0.02, 0.08), rms(ducked, 0.6, 0.9)/rms(free, 0.6, 0.9)
+	if onHit > 0.6 {
+		t.Errorf("on the kick the pad is at %.2f of its level, want it turned well down", onHit)
+	}
+	if between < 0.9 {
+		t.Errorf("between kicks the pad is at %.2f of its level, want it back", between)
+	}
+	if r := rms(alone, 0.02, 0.08) / rms(free, 0.02, 0.08); r < 0.95 {
+		t.Errorf("with no kick playing the pad is at %.2f of its level", r)
+	}
+}

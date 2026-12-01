@@ -21,7 +21,11 @@ type plugFX struct {
 	e    *Engine
 	name string
 	kill float64
+	key  []float32 // the sidechain for the next block
 }
+
+// SetKey is synth.Keyed's: the plug-in's sidechain input hears key.
+func (f *plugFX) SetKey(key []float32) { f.key = key }
 
 // Set passes on the options that are the plug-in's controls (q_<name>).
 func (f *plugFX) Set(o map[string]float64) {
@@ -40,8 +44,9 @@ func (f *plugFX) Set(o map[string]float64) {
 func (f *plugFX) Process(out, in []float32) {
 	copy(out, in)
 	if h, ok := f.e.plugins.(plugin.FXHost); ok {
-		h.Process(f.name, out)
+		h.Process(f.name, out, f.key)
 	}
+	f.key = nil
 }
 
 func (f *plugFX) KillDelay() float64 { return f.kill }
@@ -59,6 +64,7 @@ func (f *plugFX) Latency() int {
 func (e *Engine) openPlugUnit(h Hit, bpm float64) {
 	op := h.Unit
 	name := strings.TrimPrefix(op.Name, plugUnitPrefix)
+	key := op.Key
 	if _, ok := e.plugins.(plugin.FXHost); !ok || name == "" {
 		return // no plug-ins here: the block's sound plays without the effect
 	}
@@ -71,6 +77,9 @@ func (e *Engine) openPlugUnit(h Hit, bpm float64) {
 			u.opens++
 			u.closed = false
 			u.lastBusy = h.At
+			if key != "" {
+				u.key = key
+			}
 			e.unitIdx[op.ID] = u
 			e.applyUnitOpts(u, op.Opts)
 			return
@@ -78,7 +87,7 @@ func (e *Engine) openPlugUnit(h Hit, bpm float64) {
 	}
 	proc := &plugFX{e: e, name: name, kill: 4}
 	u := &fxUnit{id: op.ID, parent: op.Parent, name: op.Name, track: h.Track, proc: proc,
-		preAmp: 1, amp: 1, preMix: 1, mix: 1, lastBusy: h.At, bpm: bpm, opens: 1}
+		preAmp: 1, amp: 1, preMix: 1, mix: 1, lastBusy: h.At, bpm: bpm, opens: 1, key: key}
 	e.units = append(e.units, u)
 	e.unitIdx[u.id] = u
 	e.applyUnitOpts(u, op.Opts)

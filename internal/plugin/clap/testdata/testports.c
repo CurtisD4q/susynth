@@ -1,6 +1,7 @@
 // testports: a CLAP effect with more audio ports than most, for susynth's
 // tests: two stereo inputs (the second a side input) and three outputs (the
-// second mono). It passes its first input to its first output, and checks
+// second mono). It passes its first input to its first output (adding the
+// side input's left to the left, so a sidechain can be told), and checks
 // the host gave it every port it declared: a host that gives fewer would
 // have it write outside its buffers. It fails the block if not.
 #include <math.h>
@@ -50,7 +51,7 @@ static int32_t p_process(const clap_plugin_t *p, const clap_process_t *pr) {
   float side = 0;
   for (uint32_t i = 0; i < pr->frames_count; i++) {
     side += pr->audio_inputs[1].data32[0][i] + pr->audio_inputs[1].data32[1][i]; // read every input
-    pr->audio_outputs[0].data32[0][i] = pr->audio_inputs[0].data32[0][i];
+    pr->audio_outputs[0].data32[0][i] = pr->audio_inputs[0].data32[0][i] + pr->audio_inputs[1].data32[0][i]; // the side input is heard on the left
     pr->audio_outputs[0].data32[1][i] = pr->audio_inputs[0].data32[1][i] * 0.5f;
     pr->audio_outputs[1].data32[0][i] = 1; // and write every output
     pr->audio_outputs[2].data32[0][i] = pr->audio_outputs[2].data32[1][i] = side;

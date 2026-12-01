@@ -122,8 +122,8 @@ func (r *recorder) WantFX(name string) {
 	}
 }
 
-func (r *recorder) Process(name string, buf []float32) bool {
-	return r.t.live != nil && r.t.live.Process(name, buf)
+func (r *recorder) Process(name string, buf, key []float32) bool {
+	return r.t.live != nil && r.t.live.Process(name, buf, key)
 }
 
 func (r *recorder) Latency(name string) int {
@@ -187,8 +187,8 @@ func (p *player) WantFX(name string) {
 	}
 }
 
-func (p *player) Process(name string, buf []float32) bool {
-	return p.t.live != nil && p.t.live.Process(name, buf)
+func (p *player) Process(name string, buf, key []float32) bool {
+	return p.t.live != nil && p.t.live.Process(name, buf, key)
 }
 
 func (p *player) Latency(name string) int {

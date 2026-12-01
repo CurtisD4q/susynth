@@ -165,6 +165,12 @@ type Latent interface {
 	Latency() int
 }
 
+// Keyed is an Instance with a sidechain input: SetKey gives it the sound
+// to listen to (interleaved stereo) for the next block it processes.
+type Keyed interface {
+	SetKey(key []float32)
+}
+
 // Preset is one sound a plug-in can be given: a file, or one it carries
 // inside itself.
 type Preset struct {

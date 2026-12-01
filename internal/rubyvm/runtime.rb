@@ -1429,6 +1429,16 @@ def __with_fx_unit(name, reps, opts, &blk)
   outer = c[:bus]
   num = opts.select { |_, v| v.is_a?(Numeric) || v == true || v == false }
   num = num.transform_values { |v| v == true ? 1 : (v == false ? 0 : v.to_f) }
+  # sidechain: :kick has the effect listen to the loop :kick in place of
+  # its own input: a compressor then turns this block's sound down when
+  # the kick hits. The loop's name rides after the effect's.
+  if (sc = opts[:sidechain])
+    if name.to_s == "compressor" || name.to_s.start_with?("plugin:")
+      name = "#{name}\x1f#{__sidechain_name(sc)}"
+    else
+      __warn_once("sc#{name}", "sidechain: is for with_fx :compressor and effect plug-ins that have a sidechain input; :#{name} takes no notice of it")
+    end
+  end
   if name.to_s == "record"
     b = __buffer_of(opts[:buffer])
     unless b
@@ -2373,6 +2383,13 @@ def __plugin_want(name, preset = nil)
   __emit("gu", name, {})
 end
 
+# __sidechain_name is the loop a sidechain: names.
+def __sidechain_name(sc)
+  n = sc.to_s.sub(/\A:/, "")
+  raise ArgumentError, "sidechain: is the name of a live_loop to listen to, like sidechain: :kick" if n.empty? || !(sc.is_a?(Symbol) || sc.is_a?(String))
+  n.tr("\x1f,\t\n", "    ")
+end
+
 # ---- send buses ---------------------------------------------------------------
 # A bus is an effect that stays, which any number of loops send a share of
 # their sound to: one reverb for the whole band, rather than one each.
@@ -2393,7 +2410,7 @@ end
 # before any with_fx around it. Stop ends the buses; running the set makes
 # them again. bus and send are susynth's own.
 $__buses = {}
-def bus(name, fx = nil, plugin: nil, preset: nil, **opts)
+def bus(name, fx = nil, plugin: nil, preset: nil, sidechain: nil, **opts)
   key = name.to_s.sub(/\A:/, "")
   raise ArgumentError, "bus needs a name, like bus :space, :reverb" if key.empty?
   b = $__buses[key]
@@ -2424,7 +2441,15 @@ def bus(name, fx = nil, plugin: nil, preset: nil, **opts)
     raise ArgumentError, "bus :#{key}'s #{k}: is a number, not #{v.inspect}" unless v.is_a?(Numeric)
     num[plugin && !PLUGIN_FX_OPTS.include?(k.to_sym) ? :"q_#{__plugin_key(k)}" : k.to_sym] = v.to_f
   end
-  __fx_emit("fb", fxname, { id: b[:id], bpm: __ctx[:bpm].to_f }.merge(num))
+  sent = fxname
+  if sidechain
+    if fxname == "compressor" || plugin
+      sent = "#{fxname}\x1f#{__sidechain_name(sidechain)}"
+    else
+      __warn_once("scb#{fxname}", "sidechain: is for a :compressor bus or a plug-in with a sidechain input; :#{fxname} takes no notice of it")
+    end
+  end
+  __fx_emit("fb", sent, { id: b[:id], bpm: __ctx[:bpm].to_f }.merge(num))
   key.to_sym
 end
 
@@ -2494,6 +2519,7 @@ def with_plugin_fx(name, preset: nil, **opts, &blk)
   end
   __emit("gf", wanted, {})
   num = {}
+  num[:sidechain] = opts.delete(:sidechain) if opts.key?(:sidechain)
   opts.each do |k, v|
     raise ArgumentError, "with_plugin_fx's #{k}: is a number, not #{v.inspect}" unless v.is_a?(Numeric)
     num[PLUGIN_FX_OPTS.include?(k.to_sym) ? k.to_sym : :"q_#{__plugin_key(k)}"] = v.to_f

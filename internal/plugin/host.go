@@ -51,7 +51,9 @@ type FXHost interface {
 	// Process puts a block of interleaved stereo through the effect, in
 	// place. It reports false, with buf untouched, when the effect is not
 	// ready or did not answer in time: the sound then goes by unchanged.
-	Process(name string, buf []float32) bool
+	// key, when not nil, is a sidechain: sound the effect listens to (a
+	// compressor ducking to a kick) if it has an input for one.
+	Process(name string, buf, key []float32) bool
 	// Latency is how many frames late the effect's sound comes out.
 	Latency(name string) int
 }
