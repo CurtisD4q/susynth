@@ -2,8 +2,8 @@ github.com/CurtisD4q/pmin-base v0.0.0-20261201021207-9730aa1ac6fc h1:7D/oSgawRlk
 github.com/CurtisD4q/pmin-base v0.0.0-20261201021207-9730aa1ac6fc/go.mod h1:HN1tNRcYB9Xb0Zgji5fy0moaCgHZi8mDrlatMRr1J00=
 github.com/CurtisD4q/pmin-contracts v0.0.0-20261201004450-76fffa29725f h1:1sUdw7VKCCeSuvyDVWcfiYKE5sQfC1rZRJub+aLxPYQ=
 github.com/CurtisD4q/pmin-contracts v0.0.0-20261201004450-76fffa29725f/go.mod h1:V51I9TvLKOmEvbI8eG6lxnqBSquWMPPUvjinqnHyB90=
-github.com/CurtisD4q/pmin-kit v0.0.0-20261201031154-a0adb066b2fd h1:tfVwFfHm8MdAAFv7cQzakmc/BfQIq5j4FQU4H/QSmYY=
-github.com/CurtisD4q/pmin-kit v0.0.0-20261201031154-a0adb066b2fd/go.mod h1:cdvVeU7u+u0KccJ6Wqj3MeOuoGaMLCzsmg9EBezkiSI=
+github.com/CurtisD4q/pmin-kit v0.0.0-20261201142316-c4ddd6dc48e7 h1:+s5ByfdATAoGqab7GfJ1a9oomIVgFVwFydZcNbF3cRw=
+github.com/CurtisD4q/pmin-kit v0.0.0-20261201142316-c4ddd6dc48e7/go.mod h1:3RWloBSZGy9T2QqvwKxBjt6wQ5oUgIc6Mo7rO2BzZXU=
 github.com/CurtisD4q/pmin-media v0.0.0-20261201013645-122b2d41efdc h1:Txsbvks2ojD2kv52P4PiHX9B4kko7yaWNG/HSpuydFI=
 github.com/CurtisD4q/pmin-media v0.0.0-20261201013645-122b2d41efdc/go.mod h1:ho+HWnX30vYQLusnUWxE/NI6q+P3ORSQ6JN0upuPAYM=
 github.com/CurtisD4q/pmin-sys v0.0.0-20261201035511-c7aed480f3a0 h1:9xEAhSFJa4fNedqFXQ05ciVD6KCyuoDvy5qSfe34JP0=
