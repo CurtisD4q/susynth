@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // Third-party instruments (CLAP, and later VST3) play through a plugin.Host
@@ -40,6 +41,7 @@ type plugPart struct {
 	track int
 	bus   int64
 	amp   float32
+	sends []synth.Send
 }
 
 // SetPlugins gives the engine the host its plug-ins play through (nil:
@@ -103,6 +105,7 @@ func (e *Engine) pluginNote(h Hit, t *track, off int) bool {
 	e.plugOffs = append(e.plugOffs, plugOff{at: h.At + int64(max(h.Gate, 1)), name: name, key: key})
 	p := e.plugPart(name)
 	p.track, p.bus, p.amp = t.id, h.Bus, float32(h.Params.Gain)
+	p.sends = h.Sends
 	return true
 }
 

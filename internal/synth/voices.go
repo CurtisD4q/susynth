@@ -71,6 +71,12 @@ func split(word string) (string, int) {
 	return word, 0
 }
 
+// Send is a share of a sound that also goes to a bus.
+type Send struct {
+	Bus   int64
+	Level float32
+}
+
 // Known reports whether the engine can play the word, for eval-time errors.
 func Known(word string) error {
 	name, _ := split(word)
@@ -155,6 +161,7 @@ type Voice struct {
 	Track int
 	ID    int64   // the Ruby node that started it, for control (0: none)
 	Bus   int64   // the with_fx unit it plays into (0: its track)
+	Sends []Send  // shares of it that also go to buses
 	Gain  float32 // the track gain the engine mixer last applied
 
 	k         kind

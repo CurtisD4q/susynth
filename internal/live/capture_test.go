@@ -274,3 +274,73 @@ func TestSectionKeys(t *testing.T) {
 		t.Errorf("after stop: %+v", sg)
 	}
 }
+
+// A bus is an effect that stays; send puts a share of a loop's sound
+// through it, on top of the loop's own. Ruby's own send still works.
+func TestBusAndSend(t *testing.T) {
+	v := vm(t)
+	render := func(code string, secs float64) ([]float32, []Note) {
+		e := engine.New()
+		var out []float32
+		notes, err := Render(v, e, code, secs, func(b []float32) error { out = append(out, b...); return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range notes {
+			if n.Kind == "err" {
+				t.Fatalf("line %d: %s\n%s", n.Line, n.Text, code)
+			}
+		}
+		return out, notes
+	}
+	rms := func(b []float32, from, to float64) float64 {
+		var e float64
+		a, z := int(from*engine.SampleRate)*2, int(to*engine.SampleRate)*2
+		for _, x := range b[a:z] {
+			e += float64(x) * float64(x)
+		}
+		return math.Sqrt(e / float64(z-a))
+	}
+	hit := "sample :drum_snare_hard\nsleep 2\n"
+	dry, _ := render(hit, 2)
+	// an echo a quarter of a second on: the hit comes again from the bus
+	wet, _ := render("bus :rep, :echo, phase: 0.5, decay: 0.01, max_phase: 1\nsend :rep, 0.5\n"+hit, 2)
+	// (Sonic Pi's echo passes its input on as well, so the hit itself is
+	// there one and a half times: the loop's, and half again from the bus)
+	if a, b := rms(dry, 0, 0.2), rms(wet, 0, 0.2); math.Abs(1.5*a-b) > 0.03*a {
+		t.Errorf("the hit with half of it sent to an echo: %.4f, want 1.5 x %.4f", b, a)
+	}
+	if a, b := rms(dry, 0.5, 0.7), rms(wet, 0.5, 0.7); b < 20*a || b < 0.2*rms(dry, 0, 0.2) {
+		t.Errorf("the bus's echo at half a second: %.5f (without the send %.5f)", b, a)
+	}
+	// no send, or a send set back to 0, or after its block: nothing from the bus
+	for _, code := range []string{
+		"bus :rep, :echo, phase: 0.5, decay: 0.01, max_phase: 1\n" + hit,
+		"bus :rep, :echo, phase: 0.5, decay: 0.01, max_phase: 1\nsend :rep, 0.5\nsend :rep, 0\n" + hit,
+		"bus :rep, :echo, phase: 0.5, decay: 0.01, max_phase: 1\nsend :rep, 0.5 do\nend\n" + hit,
+	} {
+		none, _ := render(code, 2)
+		if a, b := rms(dry, 0.5, 0.7), rms(none, 0.5, 0.7); b > 2*a+1e-5 {
+			t.Errorf("sound came from the bus with nothing sent: %.5f\n%s", b, code)
+		}
+	}
+	// a loop started after send carries it; Ruby's send is still itself
+	_, notes := render("bus :rep, :echo\nsend :rep, 0.4\nlive_loop :a do\n  play 60\n  sleep 1\nend\nputs send(:max, 2) rescue puts [3, 4].send(:max)\nputs 5.send(:+, 2)\n", 0.3)
+	var said []string
+	for _, n := range notes {
+		said = append(said, n.Text)
+	}
+	if all := strings.Join(said, "|"); !strings.Contains(all, "4") || !strings.Contains(all, "7") {
+		t.Errorf("Ruby's own send should still work: %s", all)
+	}
+	// a send to a bus that is not there says how to make one
+	e := engine.New()
+	notes, _ = Render(v, e, "send :nowhere, 0.5\n", 0.1, func([]float32) error { return nil })
+	ok := false
+	for _, n := range notes {
+		ok = ok || n.Kind == "err" && strings.Contains(n.Text, "there is no bus :nowhere")
+	}
+	if !ok {
+		t.Errorf("a send to no bus: %+v", notes)
+	}
+}

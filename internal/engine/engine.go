@@ -47,13 +47,14 @@ type Hit struct {
 	// set starts nothing: it changes the playing sounds of that node.
 	Node     int64
 	Ctl      *synth.Control
-	Raw      []byte      // a raw MIDI message for the outputs; it makes no sound
-	Slides   *[5]float64 // note, amp, pan, cutoff, rate slide times (seconds)
-	Mix      MixerSet    // a change to the master mixer; it makes no sound
-	Bus      int64       // the effect unit the sound is written to (0: its track)
-	Unit     *UnitOp     // a change to the effect units; it makes no sound
-	OSC      *OSCSend    // an OSC message for the outputs; it makes no sound
-	TrackCtl *TrackCtl   // a change to a track's level, filter or mute, from code
+	Raw      []byte       // a raw MIDI message for the outputs; it makes no sound
+	Slides   *[5]float64  // note, amp, pan, cutoff, rate slide times (seconds)
+	Mix      MixerSet     // a change to the master mixer; it makes no sound
+	Bus      int64        // the effect unit the sound is written to (0: its track)
+	Sends    []synth.Send // shares of the sound that also go to buses
+	Unit     *UnitOp      // a change to the effect units; it makes no sound
+	OSC      *OSCSend     // an OSC message for the outputs; it makes no sound
+	TrackCtl *TrackCtl    // a change to a track's level, filter or mute, from code
 	// Plugin makes the hit a note for a plug-in (plugins.go); PluginSet a
 	// change to a plug-in's parameters, which makes no sound.
 	Plugin    *PluginNote
@@ -658,6 +659,7 @@ func (e *Engine) startHits(n int) {
 		v.Track = t.id
 		v.ID = h.Node
 		v.Bus = h.Bus
+		v.Sends = h.Sends
 		if h.Slides != nil {
 			sl := h.Slides
 			v.SetSlides(sl[0], sl[1], sl[2], sl[3], sl[4])
@@ -738,6 +740,7 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 			dry = u.buf(n)
 		}
 		mb := metered[v.Track]
+		sends := e.sendBufs(v.Sends, n)
 		for i := 0; i < n && !v.Done(); i++ {
 			g := gr.to
 			if gr.from != gr.to {
@@ -747,6 +750,10 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 			l, r = l*g*0.8, r*g*0.8
 			dry[i*2] += l
 			dry[i*2+1] += r
+			for _, s := range sends {
+				s.buf[i*2] += l * s.level
+				s.buf[i*2+1] += r * s.level
+			}
 			if mb != nil {
 				mb[i*2] += l
 				mb[i*2+1] += r
@@ -776,6 +783,7 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		if u := e.unitFor(p.bus); u != nil {
 			dry = u.buf(n)
 		}
+		sends := e.sendBufs(p.sends, n)
 		for i := 0; i < n; i++ {
 			g := gr.to
 			if gr.from != gr.to {
@@ -784,6 +792,10 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 			g *= p.amp * 0.8
 			dry[i*2] += out[i*2] * g
 			dry[i*2+1] += out[i*2+1] * g
+			for _, s := range sends {
+				s.buf[i*2] += out[i*2] * g * s.level
+				s.buf[i*2+1] += out[i*2+1] * g * s.level
+			}
 			if mb != nil {
 				mb[i*2] += out[i*2] * g
 				mb[i*2+1] += out[i*2+1] * g

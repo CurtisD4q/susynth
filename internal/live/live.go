@@ -603,6 +603,13 @@ func Translate(m rubyvm.Msg) (h engine.Hit, err error) {
 	p := synth.Params{Gain: get("amp", 1), Pan: get("pan", 0), Speed: 1}
 	h.Node = int64(get("id", 0))
 	h.Bus = int64(get("bus", 0))
+	for k, v := range kv { // sends to buses: sd<bus id> = level
+		if id, ok := strings.CutPrefix(k, "sd"); ok && v > 0 {
+			if n, err := strconv.ParseInt(id, 10, 64); err == nil {
+				h.Sends = append(h.Sends, synth.Send{Bus: n, Level: float32(math.Min(v, 4))})
+			}
+		}
+	}
 	slideKeys := [5]string{"nsl", "asl", "psl", "cusl", "rsl"}
 	for i, k := range slideKeys {
 		if v, ok := kv[k]; ok {
@@ -653,10 +660,13 @@ func Translate(m rubyvm.Msg) (h engine.Hit, err error) {
 	case "x": // the master mixer
 		h.Mix = engine.MixerSet(kv)
 		return h, nil
-	case "f", "fc": // with_fx starts (f) or its block ends (fc)
+	case "f", "fc", "fb": // with_fx starts (f) or its block ends (fc); a bus is made or changed (fb)
 		op := "open"
-		if kind == "fc" {
+		switch kind {
+		case "fc":
 			op = "close"
+		case "fb":
+			op = "bus"
 		}
 		opts := map[string]float64{}
 		for k, v := range kv {

@@ -766,6 +766,31 @@ one afresh and `l` loads its preset again.
   `preset:` in the code that differs from the one saved still wins, and `plugin_set` in
   the code is applied on top.
 
+**Send buses.** A bus is an effect that stays, which any number of loops send a share of
+their sound to: one reverb for the whole band instead of one each.
+
+```ruby
+bus :space, :reverb, room: 0.9                          # a built-in effect
+bus :hall, plugin: "Dragonfly Hall Reverb", decay: 3    # or an effect plug-in
+
+live_loop :drums do
+  send :hall, 0.3            # 30% of what follows also goes to :hall
+  sample :drum_snare_hard
+  sleep 1
+end
+```
+
+The bus plays only its effect's sound (`mix: 1`), at `amp:`, straight to the master; the
+loop's own sound is as it was. `send :hall, 0` stops sending, `send :hall, 0.3 do … end`
+sends for the block only, and loops started after a `send` carry it. What is sent is the
+note as its loop's fader leaves it (a muted loop sends nothing), before any `with_fx`
+around it. Saying `bus :space, room: 0.5` again changes its options; Stop ends the buses
+and running the set makes them again. A few effects pass their input on as well as their
+own sound (Sonic Pi's `:echo` does); a reverb plug-in usually wants its dry level at 0 on a
+bus. `bus` and `send` are susynth's own. (`send` is also Ruby's word for calling a method
+by name; that still works, the bus meaning applies only to `send :name, level` for a bus
+that exists.)
+
 **Effect plug-ins** take a block's sound, as `with_fx` does with a built-in effect:
 
 ```ruby
@@ -788,7 +813,8 @@ on every pass keeps feeding the same reverb, tail and all. Effects nest inside e
 and inside `with_fx`. While an effect is loading, or if it is missing or late, the sound
 goes by unchanged. Effects are on the Plug-ins page with the instruments, marked `effect`;
 `i` puts `with_plugin_fx` in your set. When stems are rendered an effect runs again for
-each stem, on that stem's sound alone.
+each stem, on that stem's sound alone; an effect with chance in it (a reverb that
+modulates) then makes stems that add up to the mix nearly, not exactly.
 
 A name with `#` and a tag (`"Dexed#2"`, `"Surge XT#lead"`) is a separate copy of the
 plug-in, so one plug-in can play two sounds in a set.

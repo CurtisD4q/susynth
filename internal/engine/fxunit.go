@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"maps"
 	"math"
 	"strings"
 
@@ -51,6 +52,10 @@ type fxUnit struct {
 	// the other ids it answers to, and how many blocks are open
 	more  []int64
 	opens int
+
+	// a bus (bus :name, :reverb) stays until Stop, whether or not anything
+	// is being sent to it
+	bus bool
 }
 
 // delayed returns the input as it was the effect's latency ago, so the dry
@@ -103,6 +108,40 @@ func (e *Engine) unitOp(h Hit) {
 			e.unitIdx = map[int64]*fxUnit{}
 		}
 		e.unitIdx[u.id] = u
+	case "bus":
+		if u := e.unitIdx[op.ID]; u != nil && u.name == op.Name { // there already: its options change
+			e.applyUnitOpts(u, op.Opts)
+			return
+		}
+		bpm := op.BPM
+		if bpm <= 0 {
+			bpm = e.bpm
+		}
+		h.Track = "" // a bus belongs to no loop: stopping one leaves it
+		bus := *op
+		bus.Parent = 0
+		if _, ok := bus.Opts["mix"]; !ok { // only the effect's own sound
+			bus.Opts = maps.Clone(bus.Opts)
+			if bus.Opts == nil {
+				bus.Opts = map[string]float64{}
+			}
+			bus.Opts["mix"] = 1
+		}
+		h.Unit = &bus
+		if strings.HasPrefix(op.Name, plugUnitPrefix) {
+			e.openPlugUnit(h, bpm)
+		} else if proc := synth.NewFX(op.Name, SampleRate, scaleBeats(bus.Opts, bpm)); proc != nil {
+			u := &fxUnit{id: op.ID, name: op.Name, proc: proc, preAmp: 1, amp: 1, preMix: 1, mix: 1, lastBusy: h.At, bpm: bpm}
+			e.units = append(e.units, u)
+			if e.unitIdx == nil {
+				e.unitIdx = map[int64]*fxUnit{}
+			}
+			e.unitIdx[u.id] = u
+			e.applyUnitOpts(u, bus.Opts)
+		}
+		if u := e.unitIdx[op.ID]; u != nil {
+			u.bus = true
+		}
 	case "close":
 		if u := e.unitIdx[op.ID]; u != nil {
 			if u.opens > 1 { // a shared unit: other blocks still have it open
@@ -236,7 +275,7 @@ func (e *Engine) runUnits(mix []float32, n int) {
 // unitDone: its block has ended, nothing is playing into it, and it has
 // waited out its kill delay.
 func (e *Engine) unitDone(u *fxUnit, end int64) bool {
-	if !u.closed || end < u.closeAt {
+	if u.bus || !u.closed || end < u.closeAt {
 		return false
 	}
 	busy := false
@@ -281,3 +320,24 @@ func (e *Engine) killUnits(track string) {
 const spLevel = float64(outScale)
 
 func clampF(x, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, x)) }
+
+// sendBuf is one bus a sound is sent to: the bus's input, and how much.
+type sendBuf struct {
+	buf   []float32
+	level float32
+}
+
+// sendBufs finds the buses a sound's sends go to; a bus that is gone
+// (Stop) takes nothing.
+func (e *Engine) sendBufs(sends []synth.Send, n int) []sendBuf {
+	if len(sends) == 0 {
+		return nil
+	}
+	out := make([]sendBuf, 0, len(sends))
+	for _, s := range sends {
+		if u := e.unitFor(s.Bus); u != nil && u.bus {
+			out = append(out, sendBuf{u.buf(n), s.Level})
+		}
+	}
+	return out
+}

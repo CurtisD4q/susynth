@@ -1077,6 +1077,33 @@ func (s *Session) Process(name string, buf []float32) bool {
 	return true
 }
 
+// Flush runs silence through an effect until nothing more comes out (or a
+// minute of it has), so a render that starts next does not begin with the
+// tail of the last. It is for renders, which wait for each block.
+func (s *Session) Flush(name string) {
+	p := s.plug(name)
+	if p == nil || !p.fx || !s.cfg.Wait {
+		return
+	}
+	frames := min(s.cfg.MaxFrames, 480)
+	buf := make([]float32, 2*frames)
+	quiet := 0
+	rate := int(s.cfg.Rate)
+	for done := 0; done < 60*rate && quiet < rate/4; done += frames {
+		clear(buf)
+		if !s.Process(name, buf) {
+			return
+		}
+		quiet += frames
+		for _, v := range buf {
+			if v > 1e-6 || v < -1e-6 {
+				quiet = 0
+				break
+			}
+		}
+	}
+}
+
 // Latency is plugin.FXHost's.
 func (s *Session) Latency(name string) int {
 	if p := s.plug(name); p != nil {

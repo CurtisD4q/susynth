@@ -25,6 +25,7 @@ type Tape struct {
 	files  map[string]*os.File
 	err    error
 	live   plugin.FXHost // the session itself, for effects
+	closes []func()      // what to shut when the tape is done with (OnClose)
 }
 
 // NewTape makes an empty tape.
@@ -32,8 +33,16 @@ func NewTape() *Tape {
 	return &Tape{status: map[string]plugin.Status{}, files: map[string]*os.File{}}
 }
 
-// Close removes the tape's files.
+// OnClose has f run when the tape is closed: the session whose effects
+// the stems still need is kept until then.
+func (t *Tape) OnClose(f func()) { t.closes = append(t.closes, f) }
+
+// Close removes the tape's files, after what OnClose was given.
 func (t *Tape) Close() {
+	for _, f := range t.closes {
+		f()
+	}
+	t.closes = nil
 	for _, f := range t.files {
 		f.Close()
 		os.Remove(f.Name())
@@ -156,14 +165,25 @@ func (t *Tape) Replay() plugin.Host {
 }
 
 type player struct {
-	t   *Tape
-	r   map[string]*bufio.Reader
-	out map[string][]float32
+	flushed map[string]bool // the effects emptied for this pass
+	t       *Tape
+	r       map[string]*bufio.Reader
+	out     map[string][]float32
 }
 
 func (p *player) WantFX(name string) {
-	if p.t.live != nil {
-		p.t.live.WantFX(name)
+	if p.t.live == nil {
+		return
+	}
+	p.t.live.WantFX(name)
+	// each pass starts with the effect empty, as the first did: not with
+	// the tail of the pass before
+	if f, ok := p.t.live.(interface{ Flush(string) }); ok && !p.flushed[key(name)] {
+		if p.flushed == nil {
+			p.flushed = map[string]bool{}
+		}
+		p.flushed[key(name)] = true
+		f.Flush(name)
 	}
 }
 

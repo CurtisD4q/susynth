@@ -241,7 +241,7 @@ def __ctx
 end
 
 def __inherit(c, rng)
-  { bpm: c[:bpm], link: c[:link], lpos: c[:lpos], synth: c[:synth], plugin: c[:plugin], sdef: c[:sdef].dup, smpdef: c[:smpdef].dup,
+  { bpm: c[:bpm], link: c[:link], lpos: c[:lpos], synth: c[:synth], plugin: c[:plugin], sends: c[:sends], sdef: c[:sdef].dup, smpdef: c[:smpdef].dup,
     transpose: c[:transpose], octave: c[:octave], rng: rng || SPRng.new, ticks: {}, density: 1.0,
     osc: c[:osc] }
 end
@@ -399,6 +399,7 @@ def __stop_all
   $__last_cue.clear
   $__cue_hist.clear
   $__live_audio.clear
+  $__buses.clear
 end
 
 def __threads = ($__run + $__waiting.values.flatten).uniq.select(&:alive)
@@ -1563,6 +1564,7 @@ def play(n = :__none, *rest, **opts, &_blk)
   ev[:cutoff] = o[:cutoff].to_f if o[:cutoff]
   ev[:res] = o[:res].to_f if o[:res]
   ev[:bus] = c[:bus] if c[:bus]
+  __sends(ev, c)
   ev[:o_input] = o[:input].to_f if SOUND_IN.include?(s.to_s) && o[:input]
   __synth_opts(ev, s.to_s, o, bpm)
   __fx(ev, bpm)
@@ -1707,6 +1709,7 @@ def sample(name = nil, *rest, **opts, &_blk)
   ev.delete(:s) if ev[:s] && ev[:s] < 0 # sustain: -1 is Sonic Pi's "to the end"
   __warn_once("smpon", "sample onset: isn't in susynth; the whole sample plays") if o[:onset]
   ev[:bus] = __ctx[:bus] if __ctx[:bus]
+  __sends(ev, __ctx)
   pitch = o[:pitch]
   # pitch_stretch: fits the sample to that many beats as beat_stretch: does,
   # and shifts the pitch back by as much as the speed moved it, so the
@@ -2370,6 +2373,103 @@ def __plugin_want(name, preset = nil)
   __emit("gu", name, {})
 end
 
+# ---- send buses ---------------------------------------------------------------
+# A bus is an effect that stays, which any number of loops send a share of
+# their sound to: one reverb for the whole band, rather than one each.
+#
+#   bus :space, :reverb, room: 0.9          # a built-in effect
+#   bus :hall, plugin: "Dragonfly Hall Reverb", decay: 3
+#
+#   live_loop :drums do
+#     send :space, 0.3                       # 30% of what follows also goes to :space
+#     sample :drum_snare_hard
+#     sleep 1
+#   end
+#
+# The bus plays only the effect's sound (mix: 1), at amp: (1), straight to
+# the master; the loop's own sound is untouched. send :space, 0 stops
+# sending, and with a block the send lasts for the block. What is sent is
+# the note as its loop's fader leaves it (a muted loop sends nothing),
+# before any with_fx around it. Stop ends the buses; running the set makes
+# them again. bus and send are susynth's own.
+$__buses = {}
+def bus(name, fx = nil, plugin: nil, preset: nil, **opts)
+  key = name.to_s.sub(/\A:/, "")
+  raise ArgumentError, "bus needs a name, like bus :space, :reverb" if key.empty?
+  b = $__buses[key]
+  if plugin
+    n = __plugin_name(plugin)
+    unless __cap?(:plugins)
+      __warn_once("noplug", "plug-ins can't run here (the susynth-plughost helper is missing, or this system isn't supported yet); the built-in synth plays instead")
+      return key.to_sym
+    end
+    __emit("gf", preset ? "#{n}\x1f#{preset.to_s.strip}" : n, {})
+    fxname = "plugin:#{n}"
+  elsif fx
+    fxname = fx.to_s.sub(/\A:/, "").sub(/\Afx_/, "")
+    raise ArgumentError, "bus :#{key}: there is no effect :#{fxname} (see the Sounds page for the effects)" unless $__fxunits.include?(fxname)
+  elsif b
+    fxname = b[:fx]
+  else
+    raise ArgumentError, "bus :#{key} needs an effect the first time: bus :#{key}, :reverb or bus :#{key}, plugin: \"name\""
+  end
+  if b && b[:fx] != fxname # another effect under the same name: the old one goes
+    __fx_emit("c", b[:fx], { id: b[:id], fx: 1, kill: 1 })
+    b = nil
+  end
+  b ||= $__buses[key] = { id: __node_id, fx: fxname }
+  num = {}
+  opts.each do |k, v|
+    v = v ? 1 : 0 if v == true || v == false
+    raise ArgumentError, "bus :#{key}'s #{k}: is a number, not #{v.inspect}" unless v.is_a?(Numeric)
+    num[plugin && !PLUGIN_FX_OPTS.include?(k.to_sym) ? :"q_#{__plugin_key(k)}" : k.to_sym] = v.to_f
+  end
+  __fx_emit("fb", fxname, { id: b[:id], bpm: __ctx[:bpm].to_f }.merge(num))
+  key.to_sym
+end
+
+def __bus_send(key, level, &blk)
+  raise ArgumentError, "send's level is 0 or more (1 sends all of it), not #{level}" if level.negative?
+  c = __ctx
+  was = c[:sends]
+  now = (was || {}).dup
+  level.zero? ? now.delete(key) : now[key] = level
+  c[:sends] = now
+  return nil unless blk
+  begin
+    blk.call
+  ensure
+    c[:sends] = was
+  end
+end
+
+# __sends adds the thread's sends to a note's event: sd<bus id> = level.
+def __sends(ev, c)
+  s = c[:sends]
+  return if s.nil? || s.empty?
+  s.each do |key, level|
+    b = $__buses[key]
+    ev[:"sd#{b[:id]}"] = level if b
+  end
+end
+
+# send is also Ruby's own word for calling a method by name, on every
+# object. Only this one, on the top-level object code runs in, is changed,
+# and only for a bus: anything else is Ruby's send as ever.
+class << self
+  def send(*a, **kw, &blk)
+    name = a[0]
+    if a.size.between?(1, 2) && kw.empty? && (name.is_a?(Symbol) || name.is_a?(String)) && (a[1].nil? || a[1].is_a?(Numeric))
+      key = name.to_s
+      return __bus_send(key, (a[1] || 1.0).to_f, &blk) if $__buses.key?(key)
+      unless respond_to?(key, true)
+        raise ArgumentError, "send :#{key}: there is no bus :#{key} yet; make it first, with bus :#{key}, :reverb"
+      end
+    end
+    __send__(*a, **kw, &blk)
+  end
+end
+
 # with_plugin_fx "Dragonfly Hall Reverb", mix: 0.4 do ... end puts the
 # block's sound through an effect plug-in, as with_fx does through a
 # built-in effect. mix:, amp:, pre_amp: and pre_mix: are the unit's, as on
@@ -2484,6 +2584,7 @@ def __plugin_play(pl, n, o, c)
   ev = { n: nn.to_f, amp: (o[:amp] || 1).to_f, s: held, r: 0.05,
          gv: (o[:vel] || o[:velocity] || 0.8).to_f.clamp(0.0, 1.0) }
   ev[:bus] = c[:bus] if c[:bus]
+  __sends(ev, c)
   o.each do |k, v|
     next if PLUGIN_NOTE_OPTS.include?(k.to_sym) || !v.is_a?(Numeric)
     ev[:"q_#{__plugin_key(k)}"] = v.to_f

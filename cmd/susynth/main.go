@@ -445,10 +445,10 @@ func openPlugins(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape, setFile s
 	// a render with stems: keep what each plug-in plays, for the stems
 	rec := tape.Record(s)
 	e.SetPlugins(rec)
-	return func() {
-		tape.Finish(rec)
-		s.Close()
-	}
+	// the session stays open for the stems: effects run again in each
+	// (the caller closes the tape's session when they are done)
+	tape.OnClose(s.Close)
+	return func() { tape.Finish(rec) }
 }
 
 // listPlugins lists the plug-ins this machine has, or one plug-in's
