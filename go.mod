@@ -6,7 +6,7 @@ require (
 	github.com/CurtisD4q/pmin-base v0.0.0-20261129101331-5987bc9072fa
 	github.com/CurtisD4q/pmin-contracts v0.0.0-20261201004450-76fffa29725f
 	github.com/CurtisD4q/pmin-kit v0.0.0-20261129105057-78d63aed42a7
-	github.com/CurtisD4q/pmin-media v0.0.0-20261201005141-247d44045a37
+	github.com/CurtisD4q/pmin-media v0.0.0-20261201012010-93178c7fe99f
 	github.com/CurtisD4q/pmin-tools v0.0.0-20261201004840-06155ba82020
 	github.com/ebitengine/oto/v3 v3.5.1
 	github.com/tetratelabs/wazero v1.11.0

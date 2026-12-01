@@ -1,7 +1,6 @@
 package synth
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -286,9 +285,8 @@ func loadFile(path string) (string, error) {
 	if k, ok := fileCache.keys[path]; ok {
 		return k, nil
 	}
-	isFLAC := strings.HasSuffix(strings.ToLower(path), ".flac")
-	if !strings.HasSuffix(strings.ToLower(path), ".wav") && !isFLAC {
-		return "", errors.New("only .wav and .flac files can be loaded")
+	if !isSoundFile(path) {
+		return "", fmt.Errorf("only %s files can be loaded", soundEndings())
 	}
 	info, err := os.Stat(path)
 	if err != nil {
@@ -297,23 +295,9 @@ func loadFile(path string) (string, error) {
 	if info.Size() > maxSampleFile {
 		return "", fmt.Errorf("sample %q is larger than %d MB", path, maxSampleFile>>20)
 	}
-	b, err := os.ReadFile(path)
+	s, err := readAudio(path)
 	if err != nil {
-		return "", err
-	}
-	var s *Sample
-	if isFLAC {
-		if s, err = sampleFromFLAC(b); err != nil {
-			return "", fmt.Errorf("sample %q: %w", path, err)
-		}
-	} else {
-		if s, err = ParseWAV(b); err != nil {
-			return "", fmt.Errorf("sample %q: %w", path, err)
-		}
-		if s.prepared() > maxSampleTotal {
-			return "", fmt.Errorf("sample %q is too long to load", path)
-		}
-		s.prepare()
+		return "", fmt.Errorf("sample %q: %w", path, err)
 	}
 	s.Name = filepath.Base(path)
 	key := fmt.Sprintf("@file%d", len(fileCache.keys)+1)

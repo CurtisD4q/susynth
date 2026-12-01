@@ -1,0 +1,144 @@
+package synth
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	cm "github.com/CurtisD4q/pmin-contracts/media"
+	pmedia "github.com/CurtisD4q/pmin-media"
+)
+
+// sounds reads every sound file susynth loads: the sample folder, files
+// named in code and Sonic Pi's built-in samples. It is pmin-media's engine
+// (WAV and FLAC today), so a format added there with Use, such as mp3 or
+// ogg, becomes a sample format here with no other change.
+var sounds = pmedia.New()
+
+// isSoundFile says whether a file name has an ending susynth can read.
+func isSoundFile(name string) bool {
+	_, ok := sounds.For(name)
+	return ok
+}
+
+// soundEndings lists the readable endings for messages: ".wav, .wave or .flac".
+func soundEndings() string {
+	ext := sounds.Extensions()
+	if len(ext) < 2 {
+		return strings.Join(ext, "")
+	}
+	return strings.Join(ext[:len(ext)-1], ", ") + " or " + ext[len(ext)-1]
+}
+
+// decodeSound reads a whole sound file, named name (only its ending is
+// used), into an unprepared Sample.
+func decodeSound(name string, r io.ReadSeeker) (*Sample, error) {
+	d, ok := sounds.For(name)
+	if !ok {
+		return nil, fmt.Errorf("only %s files can be loaded", soundEndings())
+	}
+	c, err := d.Decode(r)
+	if err != nil {
+		return nil, err
+	}
+	return sampleFromClip(c)
+}
+
+// sampleFromClip lays decoded sound out as a Sample: mono stays mono, a
+// stereo file whose two channels are the same becomes mono, other stereo
+// keeps both, and more channels are mixed to mono.
+func sampleFromClip(c cm.Clip) (*Sample, error) {
+	ch, rate := c.Format.Channels, c.Format.Rate
+	if ch < 1 || ch > 8 || rate < 1000 || rate > maxSampleRate {
+		return nil, fmt.Errorf("unsupported sound (%d Hz, %d channels)", rate, ch)
+	}
+	frames := c.Frames()
+	in := c.Samples
+	s := &Sample{Rate: rate}
+	switch ch {
+	case 1:
+		s.Data = in[:frames:frames]
+	case 2:
+		l, r := make([]float32, frames), make([]float32, frames)
+		same := true
+		for i := 0; i < frames; i++ {
+			l[i], r[i] = in[2*i], in[2*i+1]
+			same = same && l[i] == r[i]
+		}
+		s.Data = l
+		if !same {
+			s.Right = r
+		}
+	default:
+		out := make([]float32, frames)
+		for i := 0; i < frames; i++ {
+			var sum float32
+			for k := 0; k < ch; k++ {
+				sum += in[i*ch+k]
+			}
+			out[i] = sum / float32(ch)
+		}
+		s.Data = out
+	}
+	return s, nil
+}
+
+// prepareLoaded refuses a sample too long to hold and resamples the rest.
+func prepareLoaded(s *Sample) (*Sample, error) {
+	if s.prepared() > maxSampleTotal {
+		return nil, errors.New("too long to load")
+	}
+	s.prepare()
+	return s, nil
+}
+
+// readAudio reads and prepares a sound file.
+func readAudio(path string) (*Sample, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	s, err := decodeSound(path, f)
+	if err != nil {
+		return nil, err
+	}
+	return prepareLoaded(s)
+}
+
+// audioHeader reads a file's sample rate and length without decoding it.
+func audioHeader(path string) (rate int, frames int64, err error) {
+	in, err := sounds.Info(path)
+	if err != nil {
+		return 0, 0, err
+	}
+	if in.Format.Rate < 1000 || in.Format.Rate > maxSampleRate {
+		return 0, 0, fmt.Errorf("unsupported sound (%d Hz)", in.Format.Rate)
+	}
+	if in.Frames < 0 {
+		in.Frames = 0 // unknown until it is read
+	}
+	return in.Format.Rate, in.Frames, nil
+}
+
+// ParseWAV decodes WAV data (8, 16, 24 and 32-bit PCM, 32 and 64-bit
+// float) at the file's own rate, laid out as sampleFromClip says. The
+// sample is not yet prepared. The input is untrusted: a damaged file is an
+// error, never a panic, and a data length longer than the file gives what
+// is there.
+func ParseWAV(b []byte) (*Sample, error) {
+	return decodeSound(".wav", bytes.NewReader(b))
+}
+
+// sampleFromFLAC decodes FLAC data into a prepared Sample, laid out the
+// way ParseWAV lays out WAV.
+func sampleFromFLAC(b []byte) (*Sample, error) {
+	s, err := decodeSound(".flac", bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	return prepareLoaded(s)
+}

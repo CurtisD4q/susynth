@@ -118,6 +118,7 @@ func (e *Engine) FadeOld(seconds float64) {
 	e.fadeFrom = e.samples
 	e.fadeLen = int64(math.Max(seconds, 0.05) * SampleRate)
 	e.fadeDone = false
+	e.note(journalMaster, "fade", num(seconds))
 }
 
 // FadeDone returns true once, when a fade started by FadeOld has finished.
@@ -183,6 +184,7 @@ func (e *Engine) AdjustFilter(id, d int) (float64, bool) {
 		return 0, false
 	}
 	t.fstep = max(0, min(FilterSteps, t.fstep-d))
+	e.note(journalTrack(t.name), "filter", num(FilterHz(t.fstep)))
 	return FilterHz(t.fstep), true
 }
 

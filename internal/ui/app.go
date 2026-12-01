@@ -26,6 +26,7 @@ import (
 	"github.com/susynth/susynth/internal/audio"
 	"github.com/susynth/susynth/internal/config"
 	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/journal"
 	"github.com/susynth/susynth/internal/live"
 	"github.com/susynth/susynth/internal/paths"
 	"github.com/susynth/susynth/internal/rubyvm"
@@ -181,6 +182,7 @@ func newApp(cfg config.Config) *App {
 	a := &App{cfg: cfg, eng: engine.New(), th: themeByName(cfg.Theme),
 		marks: map[int]bool{}, audioFail: make(chan error, 1), live: -1, laterMsgs: make(chan laterMsg, 8)}
 	a.eng.SetBPM(cfg.BPM)
+	a.eng.SetJournal(journal.New())
 	a.ps.closed = map[string]bool{"Samples": true, "Drum synths": true}
 	a.usePalette()
 	return a

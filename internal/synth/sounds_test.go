@@ -1,0 +1,70 @@
+package synth
+
+import (
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+
+	cm "github.com/CurtisD4q/pmin-contracts/media"
+)
+
+func TestSoundEndings(t *testing.T) {
+	for _, n := range []string{"a.wav", "B.WAV", "c.wave", "d.flac"} {
+		if !isSoundFile(n) {
+			t.Error(n)
+		}
+	}
+	for _, n := range []string{"a.mp3", "readme.txt", "wav"} {
+		if isSoundFile(n) {
+			t.Error(n)
+		}
+	}
+	if got := soundEndings(); got != ".wav, .wave or .flac" {
+		t.Fatal(got)
+	}
+}
+
+// fakeTone is a made-up format: one second of a constant at 8 kHz, mono.
+type fakeTone struct{}
+
+func (fakeTone) Name() string         { return "tone" }
+func (fakeTone) Extensions() []string { return []string{".tone"} }
+func (fakeTone) Info(io.ReadSeeker) (cm.Info, error) {
+	return cm.Info{Container: "tone", Format: cm.Format{Rate: 8000, Channels: 1}, Frames: 8000}, nil
+}
+func (fakeTone) Decode(io.ReadSeeker) (cm.Clip, error) {
+	c := cm.Clip{Format: cm.Format{Rate: 8000, Channels: 1}, Samples: make([]float32, 8000)}
+	for i := range c.Samples {
+		c.Samples[i] = 0.25
+	}
+	return c, nil
+}
+
+// A format added to pmin-media's engine is a sample format with no other
+// change: the folder lists it, it loads, and its length is known.
+func TestAddedFormatLoads(t *testing.T) {
+	if s := sounds.Use(fakeTone{}); len(s) != 0 {
+		t.Fatal(s)
+	}
+	dir := t.TempDir()
+	p := filepath.Join(dir, "hum.tone")
+	if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !isSoundFile(p) {
+		t.Fatal("not taken")
+	}
+	rate, frames, err := audioHeader(p)
+	if err != nil || rate != 8000 || frames != 8000 {
+		t.Fatal(rate, frames, err)
+	}
+	// loaded samples are resampled to the play rate, as WAV and FLAC are
+	s, err := readAudio(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Rate != 48000 || len(s.Data) != 48000 || s.Right != nil || s.Data[24000] < 0.249 || s.Data[24000] > 0.251 {
+		t.Fatalf("rate %d, %d frames, middle %v", s.Rate, len(s.Data), s.Data[24000])
+	}
+}

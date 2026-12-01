@@ -107,54 +107,6 @@ func decodeBuiltin(name string) (*Sample, error) {
 	return s, nil
 }
 
-// sampleFromFLAC decodes FLAC data into a prepared Sample, keeping stereo
-// the way ParseWAV does.
-func sampleFromFLAC(b []byte) (*Sample, error) {
-	st, err := flac.Decode(b)
-	if err != nil {
-		return nil, err
-	}
-	if st.Rate < 1000 || st.Rate > maxSampleRate || len(st.Samples) == 0 {
-		return nil, fmt.Errorf("unsupported FLAC (%d Hz)", st.Rate)
-	}
-	scale := 1 / float32(int64(1)<<(st.Bits-1))
-	conv := func(c []int32) []float32 {
-		out := make([]float32, len(c))
-		for i, x := range c {
-			out[i] = float32(x) * scale
-		}
-		return out
-	}
-	s := &Sample{Rate: st.Rate}
-	switch len(st.Samples) {
-	case 1:
-		s.Data = conv(st.Samples[0])
-	case 2:
-		l, r := st.Samples[0], st.Samples[1]
-		same := len(l) == len(r)
-		for i := 0; same && i < len(l); i++ {
-			same = l[i] == r[i]
-		}
-		s.Data = conv(l)
-		if !same {
-			s.Right = conv(r)
-		}
-	default:
-		n := len(st.Samples[0])
-		s.Data = make([]float32, n)
-		for _, c := range st.Samples {
-			for i := 0; i < n && i < len(c); i++ {
-				s.Data[i] += float32(c[i]) * scale / float32(len(st.Samples))
-			}
-		}
-	}
-	if s.prepared() > maxSampleTotal {
-		return nil, fmt.Errorf("too long to load")
-	}
-	s.prepare()
-	return s, nil
-}
-
 // SampleSeconds is how long a sample name plays at rate 1, if it is known
 // without loading it: a built-in Sonic Pi sample or a loaded bank.
 func SampleSeconds(name string) (float64, bool) {

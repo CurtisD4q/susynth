@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/susynth/susynth/internal/journal"
 	"github.com/susynth/susynth/internal/synth"
 )
 
@@ -127,6 +128,8 @@ type Engine struct {
 	fadeLen  int64
 	fadeDone bool
 	lit      []litHit
+
+	journal *journal.Journal // live moves, when set (journal.go)
 }
 
 // Voice aliases synth.Voice so engine callers need one import.
@@ -367,6 +370,7 @@ func (e *Engine) ToggleMute(id int) bool {
 	t := e.trackByID(id)
 	if t != nil {
 		t.mute = !t.mute
+		e.note(journalTrack(t.name), "mute", onOff(t.mute))
 	}
 	return t != nil
 }
@@ -379,11 +383,13 @@ func (e *Engine) SetSolo(id int) bool {
 		for _, t := range e.tracks {
 			t.solo = false
 		}
+		e.note(journalMaster, "solo", "off")
 		return true
 	}
 	t := e.trackByID(id)
 	if t != nil {
 		t.solo = !t.solo
+		e.note(journalTrack(t.name), "solo", onOff(t.solo))
 	}
 	return t != nil
 }
@@ -415,6 +421,7 @@ func (e *Engine) SilenceTrack(name string) bool {
 	}
 	e.queue = q
 	e.killUnits(name)
+	e.note(journalTrack(name), "stop")
 	if t.id > 0 {
 		for _, v := range e.voices {
 			if v.Track == t.id {
@@ -434,6 +441,7 @@ func (e *Engine) AdjustLevel(id int, delta float64) (float64, bool) {
 		return 0, false
 	}
 	t.level = math.Max(0, math.Min(1.5, math.Round((t.level+delta)*100)/100))
+	e.note(journalTrack(t.name), "level", num(t.level))
 	return t.level, true
 }
 
