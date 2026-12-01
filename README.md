@@ -38,6 +38,7 @@ end
 * [Install](#install): [prerequisites](#prerequisites), [build from source](#build-from-source), [quick start](#quick-start)
 * [Guide: play live](#guide-play-live): from your first loop to performing a set list
 * [Mix and arrange](#mix-and-arrange): choosing tracks, the Mixer, live moves as code, send buses, sidechain, songs in sections
+* [Use more than one monitor](#use-more-than-one-monitor): Tracks, the piano roll, the Mixer or the log in windows of their own
 * [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments
 * [Play with others](#play-with-others): Link, MIDI in and MIDI learn, live audio input, OSC
 * [Playing Sonic Pi code](#playing-sonic-pi-code): how much plays, the language, samples, synths, effects
@@ -622,6 +623,49 @@ to stay there. `song`, `section` and `goto_section` are susynth's own.
 ![A song in its verse after Esc j: the transport says § verse → chorus. The keys play the free Rhodes, through the built-in SFZ player](screenshots/song.png)
 
 This set is `examples/song.rb`.
+
+## Use more than one monitor
+
+Any of four parts of susynth can have a window of its own, to put on another monitor: Tracks,
+the piano roll, the Mixer and the log. Press `Esc v`, choose one, and it opens in a new window of
+your terminal. Drag that window to the other screen.
+
+![The editor on one screen and the piano roll in a window of its own on the other](screenshots/monitors.png)
+
+* **One susynth.** A window shows the susynth you're playing, as it plays: the same tracks,
+  meters and notes as the main window, drawn at the window's own size.
+* **It takes that page's keys.** Click into a window and its keys act on the music: in Tracks
+  `↑` `↓` choose a track, `u` mutes, `s` solos, `←` `→` set its level, `,` `.` its filter, `k`
+  stops it and `Enter` puts the main editor on its code. In the Mixer, the Mixer page's keys; in
+  the log, `↑` `↓` `PgUp` `PgDn` scroll. `^P`, `^G` and `^R` play, stop and record from any
+  window. Typing code, saving and quitting stay in the main window.
+* **One window has the keyboard at a time.** That is how every desktop works. A MIDI controller
+  doesn't care which window has it, so with [MIDI learn](#midi-in-and-midi-learn) you can mix on
+  knobs while you type code.
+* **`q` closes a window.** If susynth stops, its windows wait, and join it again when it starts.
+
+![The Mixer in a window of its own](screenshots/viewer-mixer.png)
+
+### Which terminal opens
+
+`Esc v` opens the window in the terminal susynth is running in, if it knows how: kitty,
+WezTerm, Ghostty, Alacritty, foot, Konsole and GNOME Terminal on Linux; Terminal and iTerm on
+a Mac. In any other terminal it uses the first of those that is installed, then xterm.
+
+To choose your own, set **Viewer terminal** in Settings to the command that opens a window,
+with `{cmd}` where the program goes: `xfce4-terminal -x {cmd}`, say. `{cmdline}` puts it in as
+one line for a shell, for a terminal that wants that. Leave it empty to let susynth find one.
+
+Where no terminal can be opened (over ssh, say), susynth tells you the command to run in
+another terminal yourself, and copies it if it can:
+
+```
+susynth view tracks       # or roll, mixer, log
+susynth view mixer -to 4120   # the susynth with that process number, when several run
+```
+
+A window joins susynth through a socket in your runtime folder that only you can open. It
+works on Linux and macOS. On Windows the live editor doesn't run yet, so neither do these.
 
 ## Plug-ins and instruments
 
