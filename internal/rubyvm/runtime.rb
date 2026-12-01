@@ -2003,6 +2003,20 @@ def kill(node = nil, **_o)
   nil
 end
 
+# track_level, track_filter and track_mute do in code what the live keys do
+# to a track (Esc - and =, Esc , and ., Esc u), at the time the code reaches.
+# They are susynth's own (Sonic Pi has no track mixer); Esc w writes the
+# moves played live as code that uses them.
+def __track_ctl(name, op, v)
+  n = name.to_s.sub(/\A:/, "")
+  raise ArgumentError, "a track control needs a live_loop or thread name" if n.empty?
+  __emit("t", n, { op => v.to_f })
+  nil
+end
+def track_level(name, level) = __track_ctl(name, :level, level.to_f.clamp(0.0, 1.5))
+def track_filter(name, hz) = __track_ctl(name, :filter, [hz.to_f, 0.0].max)
+def track_mute(name, on = true) = __track_ctl(name, :mute, on ? 1 : 0)
+
 # live_audio :name plays live input until live_audio :name, :stop, as in
 # Sonic Pi (stereo: true for both channels, input: 2 for the right one).
 $__live_audio = {}

@@ -516,6 +516,11 @@ samples played longest ago are let go and read again when next needed.
 * With the cursor inside a loop, `Esc ,` closes a low-pass filter on it and `Esc .` opens
   it again (`Esc <` / `Esc >` in big steps), like the filter knob on a DJ mixer. It acts on
   notes that are already sounding, and the Tracks pane shows it (`lpf 2.1 kHz`).
+* `Esc w` writes the level, filter and mute moves you made at the end of the set, as code that
+  makes them again from where it runs (`at [1, 2.5], [[:level, "drums", 0.75], …]`). The
+  same controls work in code: `track_level :drums, 0.7`, `track_filter :bass, 1200` (Hz, 0 is
+  open) and `track_mute :keys` (`track_mute :keys, false` to unmute). These are susynth's own:
+  Sonic Pi has no track mixer.
 * A `live_loop` you delete (or rename) keeps playing until you stop it, and its row says
   **not in code** so it is not invisible.
 
@@ -627,6 +632,7 @@ files are lined up so each sound lands on its own sample.
 | `Esc l` | session log in the right-hand pane (errors, `puts`, `cue`); Alt+↑↓ scrolls |
 | `Esc r` | switch the right-hand pane between Tracks and the piano roll |
 | `Esc x` | export MIDI (runs silently in a second sandbox; the music keeps playing) |
+| `Esc w` | write the live level, filter and mute moves at the end of the set, as code |
 | `m` | The pages pop-up beside the icons: ↑↓ choose, Enter open, `m` or `Esc` close. In the editor, press `Esc` then `m` |
 | `Esc f` / `Esc b` | next / previous page · `Esc` alone goes back to Play |
 

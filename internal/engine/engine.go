@@ -43,14 +43,23 @@ type Hit struct {
 
 	// Node is the Ruby node the sound belongs to (0: none). A hit with Ctl
 	// set starts nothing: it changes the playing sounds of that node.
-	Node   int64
-	Ctl    *synth.Control
-	Raw    []byte      // a raw MIDI message for the outputs; it makes no sound
-	Slides *[5]float64 // note, amp, pan, cutoff, rate slide times (seconds)
-	Mix    MixerSet    // a change to the master mixer; it makes no sound
-	Bus    int64       // the effect unit the sound is written to (0: its track)
-	Unit   *UnitOp     // a change to the effect units; it makes no sound
-	OSC    *OSCSend    // an OSC message for the outputs; it makes no sound
+	Node     int64
+	Ctl      *synth.Control
+	Raw      []byte      // a raw MIDI message for the outputs; it makes no sound
+	Slides   *[5]float64 // note, amp, pan, cutoff, rate slide times (seconds)
+	Mix      MixerSet    // a change to the master mixer; it makes no sound
+	Bus      int64       // the effect unit the sound is written to (0: its track)
+	Unit     *UnitOp     // a change to the effect units; it makes no sound
+	OSC      *OSCSend    // an OSC message for the outputs; it makes no sound
+	TrackCtl *TrackCtl   // a change to a track's level, filter or mute, from code
+}
+
+// TrackCtl is a change code makes to a track's controls (track_level,
+// track_filter, track_mute), as the live keys do.
+type TrackCtl struct {
+	Name  string // the track: a live_loop or thread name
+	Op    string // "level", "filter" or "mute"
+	Value float64
 }
 
 // OSCSend is an OSC message that code sends (osc "/path", …), for To.
@@ -556,6 +565,10 @@ func (e *Engine) startHits(n int) {
 		}
 		if h.Unit != nil {
 			e.unitOp(h)
+			continue
+		}
+		if h.TrackCtl != nil {
+			e.trackCtl(*h.TrackCtl)
 			continue
 		}
 		if h.OSC != nil {

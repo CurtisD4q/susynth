@@ -114,6 +114,7 @@ type App struct {
 	oscIn      *osc.Server // OSC in, when on (outputs.go)
 	feed       *audio.Feed // live audio input, when on (outputs.go)
 	midiIn     *midi.In    // MIDI input, when on (outputs.go)
+	movesUpTo  uint64      // the last live move Esc w has written
 	midiInPath string
 	oscInPort  int
 	seq        *live.Seq
@@ -639,6 +640,8 @@ func (a *App) altKey(k key) {
 		}
 	case k.r == 'x':
 		a.startPrompt("midi", "export MIDI, seconds (1-600): ", "30")
+	case k.r == 'w':
+		a.writeMoves()
 	case k.r == 'n':
 		a.liveStep(1)
 	case k.r == 'p':
@@ -961,4 +964,28 @@ func (a *App) toggleRecord() {
 		return
 	}
 	a.say("recording → "+a.recFile, false)
+}
+
+// writeMoves (Esc w) adds the live moves made since the last Esc w to the
+// end of the set, as code that makes them again.
+func (a *App) writeMoves() {
+	code, last := live.MovesCode(a.eng.Journal(), a.movesUpTo, a.eng.BPM())
+	if code == "" {
+		a.say("no live moves to write yet: move a level (Esc - =), a filter (Esc , .) or a mute (Esc u) first", false)
+		return
+	}
+	a.movesUpTo = last
+	a.ed.Checkpoint("")
+	a.ed.row = len(a.ed.lines) - 1
+	a.ed.End()
+	a.ed.Newline()
+	for _, r := range code {
+		if r == '\n' {
+			a.ed.Newline()
+			continue
+		}
+		a.ed.Insert(r)
+	}
+	a.edited()
+	a.say("live moves written at the end of the set — ^E on them to play them again", false)
 }

@@ -528,6 +528,16 @@ func Translate(m rubyvm.Msg) (engine.Hit, error) {
 		}
 		h.Raw = raw
 		return h, nil
+	case "t": // track_level / track_filter / track_mute: name is the track
+		for _, op := range []string{"level", "filter", "mute"} {
+			if v, ok := kv[op]; ok {
+				h.TrackCtl = &engine.TrackCtl{Name: name, Op: op, Value: v}
+			}
+		}
+		if h.TrackCtl == nil {
+			return h, errors.New("a track control needs a value")
+		}
+		return h, nil
 	case "x": // the master mixer
 		h.Mix = engine.MixerSet(kv)
 		return h, nil

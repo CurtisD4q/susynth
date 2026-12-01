@@ -20,7 +20,7 @@
       ^E                     run the block under the cursor (the whole live_loop; ┊ marks it)                                                                 █
       Esc Enter              run the whole buffer, like Sonic Pi's Run                                                                                        █
       ^G                     stop every live_loop and thread, like Sonic Pi's Stop                                                                            █
-      ^P                     stop, or run the whole buffer again                                                                                              █
+      ^P                     stop, or run the whole buffer again                                                                                              │
       ^R                     start / stop recording a WAV                                                                                                     │
       ^S  ^O                 save / load a set by name (sets are .rb files)                                                                                   │
       Esc u  n               mute / unmute track n — a digit alone does nothing                                                                               │
@@ -35,11 +35,11 @@
       Esc m                  the pages pop-up; the Mixer page is Sonic Pi's master mixer (volume, drive, filters, mono, limiter)                              │
       Esc t / a              next theme / next audio output                                                                                                   │
       Esc x                  export the set as a MIDI file (runs silently in a second sandbox)                                                                │
+      Esc w                  write the live moves (levels, filters, mutes) at the end of the set, as code that plays them again                               │
       Esc n / p              perform: next / previous set in the set list                                                                                     │
       Esc i                  mix in the next set: it starts muted on the next bar, beside what plays                                                          │
       Esc o                  fade out the old set over 2 bars, then stop it                                                                                   │
       ^Q                     quit (asks first if there are unsaved changes)                                                                                   │
                                                                                                                                                               │
-      EDITING                                                                                                                                                 │
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
   ↑↓ PgUp PgDn scroll   m pages   ^Q quit

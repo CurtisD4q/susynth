@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"math"
 	"strconv"
 
 	"github.com/susynth/susynth/internal/journal"
@@ -50,3 +51,36 @@ func onOff(b bool) string {
 }
 
 func num(f float64) string { return strconv.FormatFloat(f, 'f', -1, 64) }
+
+// trackCtl applies a change code made to a track's controls. It is not
+// noted in the journal: the journal keeps what the performer did. e.mu is
+// held.
+func (e *Engine) trackCtl(c TrackCtl) {
+	t := e.track(c.Name)
+	switch c.Op {
+	case "level":
+		t.level = math.Max(0, math.Min(1.5, c.Value))
+	case "mute":
+		t.mute = c.Value != 0
+	case "filter":
+		t.fstep = filterStepFor(c.Value)
+	}
+}
+
+// filterStepFor is the filter step nearest a cutoff in Hz (0 or above the
+// first step: open).
+func filterStepFor(hz float64) int {
+	if hz <= 0 {
+		return 0
+	}
+	best, bestD := 0, math.Inf(1)
+	for s := 1; s <= FilterSteps; s++ {
+		if d := math.Abs(math.Log(FilterHz(s) / hz)); d < bestD {
+			best, bestD = s, d
+		}
+	}
+	if hz > FilterHz(1)*1.2 {
+		return 0
+	}
+	return best
+}

@@ -486,6 +486,7 @@ var helpLines = []helpLine{
 	{key: "Esc m", text: "the pages pop-up; the Mixer page is Sonic Pi's master mixer (volume, drive, filters, mono, limiter)"},
 	{key: "Esc t / a", text: "next theme / next audio output"},
 	{key: "Esc x", text: "export the set as a MIDI file (runs silently in a second sandbox)"},
+	{key: "Esc w", text: "write the live moves (levels, filters, mutes) at the end of the set, as code that plays them again"},
 	{key: "Esc n / p", text: "perform: next / previous set in the set list"},
 	{key: "Esc i", text: "mix in the next set: it starts muted on the next bar, beside what plays"},
 	{key: "Esc o", text: "fade out the old set over 2 bars, then stop it"},
