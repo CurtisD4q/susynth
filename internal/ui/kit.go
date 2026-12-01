@@ -82,7 +82,10 @@ func (a *App) screen(p page) *mint.Screen {
 		side := &mint.Pane{Beside: true, Width: 1 - s.TopWidth, Draw: a.paneDraw(a.drawSidePane)}
 		side.Info = func() string { _, info := a.sideLabel(a.eng.Snapshot()); return info }
 		s.Panes = []*mint.Pane{side}
-		s.Refresh = func(*mint.Screen) { side.Title, _ = a.sideLabel(a.eng.Snapshot()) }
+		s.Refresh = func(s *mint.Screen) {
+			side.Title, _ = a.sideLabel(a.eng.Snapshot())
+			s.Hints = a.hints(pagePlay) // the Tracks pane has its own keys while it has them
+		}
 	case pageMixer:
 		a.mixerScreen(s)
 	case pagePlugins:
@@ -308,7 +311,10 @@ func (a *App) badges() []mint.Badge {
 
 // hints are the keys on the footer's lower row.
 func (a *App) hints(p page) string {
-	transport := "^E run   ^G stop   ^P play   ^R rec   ^S/^O set   Esc m pages   ^Q quit"
+	transport := "^E run   ^G stop   ^P play   ^R rec   ^S/^O set   Esc c tracks   Esc m pages   ^Q quit"
+	if p == pagePlay && a.tp.focus {
+		return tracksHints
+	}
 	switch p {
 	case pageSets:
 		return "↑↓ select   ⏎ load   a set list   n new   d delete   m pages   ^Q quit"

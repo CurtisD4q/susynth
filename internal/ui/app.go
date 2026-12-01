@@ -148,6 +148,9 @@ type App struct {
 
 	prompt   *prompt
 	awaiting string // "mute", "solo" or "stop" while a track number is expected
+	// the Tracks pane, when it has the keys (Esc c): the track chosen, by
+	// number and by place in case that number stops, and the first row shown
+	tp       trackPane
 	awaitBuf string
 
 	page page
@@ -388,6 +391,9 @@ func (a *App) handleKey(k key) {
 	from := a.page // the page a page-cycling key counts from
 	if k.kind == kEsc && !k.alt {
 		a.escAt, a.escFrom = time.Now(), a.page
+		if !a.tp.focus {
+			a.tp.leftAt = time.Time{} // a fresh Esc: Esc c may take the keys again
+		}
 	} else if !a.escAt.IsZero() {
 		armed := time.Since(a.escAt) < escWindow
 		a.escAt = time.Time{}
@@ -419,6 +425,13 @@ func (a *App) handleKey(k key) {
 	if k.alt {
 		a.altKey(k)
 		return
+	}
+	if a.tp.focus {
+		if a.page == pagePlay && a.side == sideTracks {
+			a.tracksKey(k)
+			return
+		}
+		a.tp.focus = false
 	}
 	if a.page != pagePlay {
 		// transport keys work everywhere; the rest belongs to the page
@@ -662,6 +675,8 @@ func (a *App) altKey(k key) {
 			a.side = sideRoll
 			a.say("piano roll — Esc r goes back to Tracks", false)
 		}
+	case k.r == 'c':
+		a.chooseTracks()
 	case k.r == 'x':
 		a.startPrompt("midi", "export MIDI, seconds (1-600): ", "30")
 	case k.r == 'w':

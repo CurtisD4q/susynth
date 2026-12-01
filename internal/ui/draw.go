@@ -1,8 +1,6 @@
 package ui
 
 import (
-	txt "github.com/CurtisD4q/pmin-base/text"
-
 	"fmt"
 	"strconv"
 	"strings"
@@ -238,41 +236,62 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 	if v.Playing {
 		playCell = int(v.Phase * engine.StepCells)
 	}
+	// the chosen track (Esc c) stays in view; the loop the editor's cursor
+	// is in gets a faint marker, so the code and the pane stay linked
+	sel := -1
+	if a.tp.focus {
+		sel = a.chosen(v)
+	}
+	onCursor := a.loopOnCursor()
+	a.tp.top = trackWindow(a.tp.top, sel, len(v.Tracks), maxT)
 	for i, t := range v.Tracks {
-		if i >= maxT {
-			f.text(x, y+1+i*block, "+"+txt.Count(len(v.Tracks)-i, "more track"), th.Muted, w)
+		if i < a.tp.top {
+			continue
+		}
+		row := i - a.tp.top
+		if row >= maxT {
 			break
 		}
-		yy := y + 1 + i*block
+		yy := y + 1 + row*block
 		quiet := t.Mute || (anySolo && !t.Solo)
-
-		f.text(x, yy, fmt.Sprintf("%d", t.ID), th.Muted, 0)
-		nameW := 12
-		shown := strings.TrimPrefix(t.Name, engine.OldPrefix)
-		f.text(x+2, yy, ":"+shown, th.Keyword, nameW)
-		lx := x + 2 + nameW + 1
-		// level bar (8 cells = 100%)
-		n := int(t.Level*8 + 0.5)
-		for k := 0; k < 8; k++ {
-			if k < n {
-				f.put(lx+k, yy, '▮', th.LevelOn)
-			} else {
-				f.put(lx+k, yy, '▯', th.LevelOff)
-			}
+		col := st(rollColor(t.ID), -1) // the loop's colour, as on the piano roll
+		if quiet {
+			col = th.Muted
 		}
-		cx := lx + 9
-		// Everything after the level bar stops at the pane's edge.
+
+		switch {
+		case i == sel:
+			f.put(x, yy, '▸', th.Title)
+		case t.Name == onCursor:
+			f.put(x, yy, '▸', th.Muted)
+		}
+		f.text(x+1, yy, fmt.Sprintf("%d", t.ID), th.Muted, 0)
+		nameW := 11
+		shown := strings.TrimPrefix(t.Name, engine.OldPrefix)
+		f.text(x+3, yy, ":"+shown, col, nameW)
+		lx := x + 3 + nameW + 1
+		// level meter: what the loop sends to the mix, after its fader
+		mw := max(3, min(8, w-(lx-x)-12))
+		trackMeter(a, f, lx, yy, mw, t.Meter)
+		cx := lx + mw + 1
+		// Everything after the meter stops at the pane's edge.
 		tag := func(s string, st style) {
 			if cx < x+w {
 				cx = f.text(cx, yy, s, st, x+w-cx) + 1
 			}
 		}
 		tag(fmt.Sprintf("%3d%%", int(t.Level*100+0.5)), th.Muted)
-		if t.Mute {
-			tag("[MUTE]", th.MuteTag)
-		}
-		if t.Solo {
-			tag("[SOLO]", th.SoloTag)
+		if cx+3 <= x+w {
+			ms, ss := th.StepOff, th.StepOff
+			if t.Mute {
+				ms = th.MuteTag
+			}
+			if t.Solo {
+				ss = th.SoloTag
+			}
+			f.put(cx, yy, 'M', ms)
+			f.put(cx+2, yy, 'S', ss)
+			cx += 4
 		}
 		switch {
 		case t.Old && t.Fade < 0.999:
@@ -298,7 +317,7 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 			s := th.StepOff
 			ch := '·'
 			if t.Steps[c].On {
-				s = th.StepOn
+				s = style{fg: col.fg, bg: th.StepOn.bg, bold: th.StepOn.bold}
 				ch = rune(t.Steps[c].Label)
 			}
 			if quiet {
@@ -309,6 +328,10 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 			}
 			if c == playCell {
 				s = th.Playhead
+				if t.Steps[c].On && !quiet {
+					// the sound now: the brightest thing on the row
+					s = style{fg: col.fg, bg: -1, rev: true, bold: true}
+				}
 			}
 			if c == playCell && !t.Steps[c].On {
 				ch = '◆'
@@ -318,6 +341,9 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 			if c%4 == 3 {
 				sx++
 			}
+		}
+		if i == sel {
+			f.shade(x, yy, w, th.CursorRow.bg)
 		}
 	}
 }
@@ -386,7 +412,41 @@ func (a *App) sideLabel(v engine.View) (string, string) {
 		return "Log", "Alt+↑↓ scroll · Esc l tracks"
 	}
 	if n := len(v.Tracks); n > 0 {
-		return "Tracks", fmt.Sprintf("%d playing · Esc k stops one", n)
+		if a.tp.focus {
+			return "Tracks", fmt.Sprintf("%d playing · ↑↓ choose · Esc editor", n)
+		}
+		return "Tracks", fmt.Sprintf("%d playing · Esc c chooses one", n)
 	}
-	return "Tracks", "Esc k stops one"
+	return "Tracks", "Esc c chooses one"
+}
+
+// trackWindow is the first track to show so that sel (-1: none) is in view
+// with rows tracks shown out of n.
+func trackWindow(top, sel, n, rows int) int {
+	if sel >= 0 {
+		if sel < top {
+			top = sel
+		}
+		if sel >= top+rows {
+			top = sel - rows + 1
+		}
+	}
+	return max(0, min(top, n-rows))
+}
+
+// trackMeter is a one-row level meter w cells wide: the peak, coloured
+// green, amber near the top and red at full scale.
+func trackMeter(a *App, f *frame, x, y, w int, m engine.Meter) {
+	lit := 0.0
+	if db := engine.DB(m.Peak, -99); db > mixBottomDB {
+		lit = (db - mixBottomDB) / (mixTopDB - mixBottomDB) * float64(w)
+	}
+	for i := 0; i < w; i++ {
+		db := mixBottomDB + (float64(i)+0.5)/float64(w)*(mixTopDB-mixBottomDB)
+		if float64(i) < lit {
+			f.put(x+i, y, '▮', a.meterStyle(db))
+		} else {
+			f.put(x+i, y, '▯', a.th.LevelOff)
+		}
+	}
 }

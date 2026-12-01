@@ -37,7 +37,7 @@ end
 * [How it works](#how-it-works)
 * [Install](#install): [prerequisites](#prerequisites), [build from source](#build-from-source), [quick start](#quick-start)
 * [Guide: play live](#guide-play-live): from your first loop to performing a set list
-* [Mix and arrange](#mix-and-arrange): the Mixer, live moves as code, send buses, sidechain, songs in sections
+* [Mix and arrange](#mix-and-arrange): choosing tracks, the Mixer, live moves as code, send buses, sidechain, songs in sections
 * [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments
 * [Play with others](#play-with-others): Link, MIDI in and MIDI learn, live audio input, OSC
 * [Playing Sonic Pi code](#playing-sonic-pi-code): how much plays, the language, samples, synths, effects
@@ -449,6 +449,28 @@ From the editor, without leaving the code:
   notes that are already sounding, and the Tracks pane shows it (`lpf 2.1 kHz`).
 * A `live_loop` you delete (or rename) keeps playing until you stop it, and its row says
   **not in code** so it is not invisible.
+
+### Choose a track from the Tracks pane
+
+Press `Esc c` and the Tracks pane takes the keys, as the Mixer's strips do. It starts on the
+loop your cursor is in.
+
+![The Tracks pane with :bass chosen: each loop in its own colour, with a level meter, M and S, and its last bar; the footer shows the pane's keys](screenshots/tracks.png)
+
+* `↑` `↓` choose a track (`Home` / `End`: the first and last). A `▸` and a bar mark it, and
+  the list scrolls to keep it in view when there are more tracks than fit.
+* `←` `→` move its level, `0` puts it back at 100%, `u` mutes, `s` solos (again clears it),
+  `,` `.` close and open its filter (`<` `>` in big steps), `k` stops it, and `l` ties a knob
+  on your MIDI controller to its level.
+* `Enter` puts the editor's cursor on that loop's `live_loop` and gives the keys back.
+* `Esc` (or `Esc c` again) gives the keys back to the editor. `^G`, `^P`, `^R` and the other
+  transport keys still work while the pane has them.
+* These are the same moves as the Mixer's, so `Esc w` writes them as code.
+
+Each row shows the loop in the same colour as on the piano roll, a meter of what it sends to
+the mix, its level, `M` and `S` (lit when muted or soloed), its filter and what plays it.
+Under that is the loop's last bar: the step sounding now is the brightest cell on the row.
+When the pane doesn't have the keys, a faint `▸` marks the loop your cursor is in.
 
 ### The Mixer page
 
@@ -1032,6 +1054,7 @@ GVerb's). `:autotuner` is our own design (pitch tracking and granular retuning).
 | `Esc u` then a number | mute / unmute that track. A digit with no prefix does not mute |
 | `Esc k` then a number | stop that track (`Enter` stops the loop under the cursor) |
 | `Esc s` then a number | solo that track (`0` clears solo) |
+| `Esc c` | the Tracks pane takes the keys: ↑↓ choose a track, then the Mixer's keys change it; `Esc` gives them back ([more](#choose-a-track-from-the-tracks-pane)) |
 | `Esc -` / `Esc =` | level of the live_loop the cursor is in |
 | `Esc ,` / `Esc .` | close / open a filter on the live_loop the cursor is in (`Esc <` / `Esc >`: big steps) |
 | `Ctrl+↑` / `Ctrl+↓` | nudge the number under the cursor (`Shift` for 10×); heard on the next beat. Or `Esc` then `↑` / `↓` |
