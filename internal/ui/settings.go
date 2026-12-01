@@ -15,6 +15,7 @@ import (
 const (
 	setTheme = iota
 	setAudio
+	setInput
 	setTempo
 	setChangeOn
 	setInternal
@@ -34,6 +35,7 @@ type settingRow struct{ label, hint string }
 var settingRows = [numSettings]settingRow{
 	setTheme:     {"Theme", "default, large (projector) or contrast (washed-out projectors)"},
 	setAudio:     {"Audio output", "auto = built-in (native), then PipeWire/PulseAudio/ALSA players; none = silent (recording still works)"},
+	setInput:     {"Audio input", "live input for sound_in and live_audio, from the system's default input (PulseAudio or PipeWire, Linux)"},
 	setTempo:     {"Tempo (BPM)", "bar counter and MIDI clock until your code calls use_bpm (Sonic Pi starts at 60)"},
 	setChangeOn:  {"Changes heard", "next beat or next bar: a changed loop carries on from where it is; next pass: Sonic Pi's way"},
 	setInternal:  {"Internal synth", "off = only OSC/MIDI devices make sound (events still flow)"},
@@ -60,6 +62,11 @@ func (a *App) settingValue(i int) string {
 		return a.th.Name
 	case setAudio:
 		return a.cfg.Sink
+	case setInput:
+		if a.feed == nil {
+			return "off"
+		}
+		return "on (" + a.feed.Name() + ")"
 	case setTempo:
 		return fmt.Sprintf("%.0f", a.eng.BPM())
 	case setChangeOn:
@@ -141,6 +148,9 @@ func (a *App) changeSetting(i, d int, enter bool) {
 		if a.seq != nil {
 			a.seq.SetChangeOn(a.cfg.ChangeOn)
 		}
+	case setInput:
+		a.cfg.Input = !a.cfg.Input
+		a.applyInput()
 	case setInternal:
 		a.cfg.Internal = !a.cfg.Internal
 		a.applyOutputs()

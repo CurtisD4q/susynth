@@ -138,6 +138,10 @@ type Engine struct {
 
 	journal *journal.Journal // live moves, when set (journal.go)
 
+	// live input (input.go)
+	input   InputFeed
+	inBlock []float32
+
 	// stems (stems.go)
 	only   string          // when set, only this track is heard
 	played []string        // tracks that have played a sound, in order
@@ -669,8 +673,12 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 			filtered[t.id] = t
 		}
 	}
+	in := e.takeInput(n)
 	live := e.voices[:0]
 	for _, v := range e.voices {
+		if v.WantsInput() {
+			v.SetInput(in)
+		}
 		gr, ok := gains[v.Track]
 		if !ok { // its track is gone (Stop): hold the gain while Kill fades it
 			gr = gainRamp{v.Gain, v.Gain}

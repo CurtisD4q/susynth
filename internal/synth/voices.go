@@ -183,6 +183,14 @@ type Voice struct {
 	ksPos     int
 	variant   float64
 
+	// live input (sound_in): the engine hands each block over with SetInput
+	isInput  bool
+	inStereo bool
+	inChan   int // sound_in's input: 1 left, 2 right
+	inBuf    []float32
+	inPos    int
+	inL, inR float32
+
 	// per-voice effects and sample playback
 	fl        [2]filterState // left (or mono), right
 	ph        [6]float64
@@ -304,6 +312,14 @@ func New(word string, sr, delay, gate int, p Params, seed uint32) (*Voice, error
 		return nil, fmt.Errorf("unknown sound %q", word)
 	}
 	v.k = kTone
+	if p.Wave == "sound_in" || p.Wave == "sound_in_stereo" {
+		v.isInput, v.inStereo = true, p.Wave == "sound_in_stereo"
+		v.stereo = v.inStereo
+		v.inChan = 1
+		if c, ok := p.Opt["input"]; ok && c >= 2 {
+			v.inChan = 2
+		}
+	}
 	note := float64(n)
 	if p.Note > 0 {
 		note = p.Note
@@ -362,6 +378,13 @@ func (v *Voice) noise() float32 {
 	return float32(v.rng)/float32(math.MaxUint32)*2 - 1
 }
 
+// WantsInput says whether the voice plays live input (sound_in).
+func (v *Voice) WantsInput() bool { return v.isInput }
+
+// SetInput hands the voice the live input for the block about to be
+// rendered: interleaved stereo, one frame per Next.
+func (v *Voice) SetInput(block []float32) { v.inBuf, v.inPos = block, 0 }
+
 // Kill fades the voice out over a few milliseconds (hush / stop).
 func (v *Voice) Kill() {
 	if !v.killed {
@@ -377,6 +400,14 @@ func (v *Voice) Done() bool { return v.done }
 func (v *Voice) Next() (float32, float32) {
 	if v.pend != nil || v.ctl != nil {
 		v.stepCtl()
+	}
+	if v.isInput { // keep in step with the input block, even while waiting
+		if v.inPos*2+1 < len(v.inBuf) {
+			v.inL, v.inR = v.inBuf[v.inPos*2], v.inBuf[v.inPos*2+1]
+		} else {
+			v.inL, v.inR = 0, 0
+		}
+		v.inPos++
 	}
 	if v.delay > 0 {
 		v.delay--
@@ -689,6 +720,16 @@ func (v *Voice) toneBody() float32 {
 		return 0
 	}
 	env := v.env.Next()
+	if v.isInput {
+		switch {
+		case v.inStereo:
+			v.right = v.inR * env
+			return v.inL * env
+		case v.inChan == 2:
+			return v.inR * env
+		}
+		return v.inL * env
+	}
 	if v.cutoffMin > 0 && v.t%sweepEvery == 0 && v.t > 0 {
 		v.sweep()
 	}

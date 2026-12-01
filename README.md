@@ -213,7 +213,11 @@ The rest (`:beep`, `:saw`, `:pulse`, `:fm`, `:pluck` and their relatives) are mo
 designs and checked for pitch. `:saw`, `:square`/`:pulse` and `:tri` are band-limited, so high notes
 stay clean, and the drive in `:gabberkick`, `:bass_highend` and `:chiplead` runs oversampled. `:prophet` is within about 8% of the real level;
 the noise in `:hollow` and `:dark_ambience` is random, so two runs differ by a few dB.
-`:sound_in` (live audio input) is skipped.
+`:sound_in` and `:sound_in_stereo` play live audio input, and `live_audio :name` plays it until
+`live_audio :name, :stop`, once **Audio input** is on in Settings. It records from the system's
+default input through PulseAudio or PipeWire, so on Linux only for now; on macOS and Windows
+they are skipped with a note. Input reaches the speakers about 150 ms late (the engine renders
+ahead so it never stutters): fine for sampling, looping and effects, too late to sing along to.
 
 Levels: samples and drums play 4 dB under Sonic Pi's level, and the other synths about 17 dB
 under it, as in v0.4.1. The balance between synths is Sonic Pi's, and mixes stay clear of the
@@ -237,7 +241,8 @@ ixi_techno and vowel were checked against scsynth running Sonic Pi's own synthde
 fraction of a dB, and so were `pitch_shift` and `bitcrusher` (sample for sample, with `time_dis:` 0)
 and `gverb` (its decay and level by band, within a few dB; the reflections' exact pattern is not
 GVerb's). `:autotuner` is our own design (pitch tracking and granular retuning). `:chorus` is not a Sonic Pi effect and was removed.
-`out_bus`/`in_bus` and `:sound_out` give a one-time warning; live audio input is not supported.
+`out_bus`/`in_bus` and `:sound_out` give a one-time warning. Live input through effects works:
+`with_fx :reverb do live_audio :mic end`.
 
 ## Prerequisites
 

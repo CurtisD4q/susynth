@@ -160,6 +160,12 @@ func (a *App) sounds() []soundItem {
 				it.params.Note = n
 			}
 			it.example = "synth :" + sy.Name
+		} else if strings.HasPrefix(sy.Name, "sound_in") {
+			// live input: auditioning plays the input for a moment
+			it.group, it.word = "Synths", "c3"
+			it.params = synth.Params{Wave: sy.Wave, Release: 0.05}
+			it.example = "live_audio :mic" + map[bool]string{true: ", stereo: true", false: ""}[sy.Name == "sound_in_stereo"] +
+				"   # Audio input must be on in Settings\n# live_audio :mic, :stop"
 		} else {
 			it.group, it.word = "Synths", "c3"
 			it.params = synth.Params{Wave: sy.Wave, Release: 0.6}

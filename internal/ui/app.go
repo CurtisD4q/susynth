@@ -111,6 +111,7 @@ type App struct {
 
 	vm        *rubyvm.VM
 	oscIn     *osc.Server // OSC in, when on (outputs.go)
+	feed      *audio.Feed // live audio input, when on (outputs.go)
 	oscInPort int
 	seq       *live.Seq
 	seqCancel context.CancelFunc
@@ -161,7 +162,7 @@ func Run(o Options) error {
 	a := newApp(cfg)
 	// Ruby boots in the background; the editor is usable straight away
 	a.vm = rubyvm.Start(paths.CacheDir())
-	a.vm.SetCapabilities([]string{rubyvm.CapOSC})
+	a.applyInput()
 	a.seq = live.New(a.vm, a.eng)
 	a.seq.SetChangeOn(cfg.ChangeOn)
 	sctx, scancel := context.WithCancel(context.Background())
@@ -229,6 +230,10 @@ func (a *App) shutdown() {
 	a.seqCancel()
 	if a.oscIn != nil {
 		a.oscIn.Close()
+	}
+	if a.feed != nil {
+		a.eng.SetInput(nil)
+		a.feed.Close()
 	}
 	a.vm.Close()
 	a.eng.SetOutputs(nil)

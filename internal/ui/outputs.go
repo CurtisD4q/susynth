@@ -3,8 +3,10 @@ package ui
 import (
 	"fmt"
 
+	"github.com/susynth/susynth/internal/audio"
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/osc"
+	"github.com/susynth/susynth/internal/rubyvm"
 )
 
 type engineOutput = engine.Output
@@ -54,4 +56,31 @@ func (a *App) applyOSCIn() error {
 	}
 	a.oscIn, a.oscInPort = srv, a.cfg.OSCInPort
 	return nil
+}
+
+// applyInput connects or disconnects live audio input to match the
+// settings, and tells Ruby whether sound_in can play.
+func (a *App) applyInput() {
+	if a.feed != nil && !a.cfg.Input {
+		a.eng.SetInput(nil)
+		a.feed.Close()
+		a.feed = nil
+	}
+	if a.cfg.Input && a.feed == nil {
+		src, err := audio.OpenInput("auto")
+		if err != nil {
+			a.cfg.Input = false
+			a.say("audio input: "+err.Error(), true)
+		} else {
+			a.feed = audio.NewFeed(src)
+			a.eng.SetInput(a.feed)
+		}
+	}
+	caps := []string{rubyvm.CapOSC}
+	if a.feed != nil {
+		caps = append(caps, rubyvm.CapSoundIn)
+	}
+	if a.vm != nil {
+		a.vm.SetCapabilities(caps)
+	}
 }

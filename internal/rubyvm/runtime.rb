@@ -398,6 +398,7 @@ def __stop_all
   $__loops.clear
   $__last_cue.clear
   $__cue_hist.clear
+  $__live_audio.clear
 end
 
 def __threads = ($__run + $__waiting.values.flatten).uniq.select(&:alive)
@@ -1290,8 +1291,14 @@ def play(n = :__none, *rest, **opts, &_blk)
   s = __synth_name(sn)
   o = $__ndef[s.to_s].merge(o) if $__ndef.key?(s.to_s)
   if SOUND_IN.include?(s.to_s)
-    __warn_once("sndin", "synth #{s.inspect} needs a live audio input, which susynth hasn't got; it is skipped")
-    return nil
+    unless __cap?(:sound_in)
+      __warn_once("sndin", "synth #{s.inspect} needs live audio input; turn on Audio input in Settings (Linux, for now). It is skipped")
+      return nil
+    end
+    # Sonic Pi's sound_in holds for its sustain (1 beat) with no release
+    o = { sustain: 1, release: 0 }.merge(o)
+    n = 60
+    none = false
   end
   n = $__nnote[s.to_s] if none && $__nnote.key?(s.to_s)
   nn = note(o.key?(:note) ? o.delete(:note) : n)
@@ -1313,6 +1320,7 @@ def play(n = :__none, *rest, **opts, &_blk)
   ev[:cutoff] = o[:cutoff].to_f if o[:cutoff]
   ev[:res] = o[:res].to_f if o[:res]
   ev[:bus] = c[:bus] if c[:bus]
+  ev[:o_input] = o[:input].to_f if SOUND_IN.include?(s.to_s) && o[:input]
   __synth_opts(ev, s.to_s, o, bpm)
   __fx(ev, bpm)
   id = __node_id
@@ -1988,6 +1996,21 @@ def kill(node = nil, **_o)
   nil
 end
 
+# live_audio :name plays live input until live_audio :name, :stop, as in
+# Sonic Pi (stereo: true for both channels, input: 2 for the right one).
+$__live_audio = {}
+def live_audio(name, *args, **o)
+  key = name.to_s.sub(/\A:/, "").to_sym
+  if args.first.to_s == "stop"
+    node = $__live_audio.delete(key)
+    kill(node) if node
+    return nil
+  end
+  return $__live_audio[key] if $__live_audio[key]&.live?
+  syn = o.delete(:stereo) ? :sound_in_stereo : :sound_in
+  $__live_audio[key] = synth(syn, sustain: 1_000_000, release: 0.05, **o)
+end
+
 def assert(arg, msg = nil) = arg ? true : raise("Assert failed#{msg ? ": #{msg}" : ''}")
 def assert_not(arg, msg = nil) = assert(!arg, msg)
 def assert_equal(a, b, msg = nil) = assert(a == b, msg || "#{a.inspect} isn't #{b.inspect}")
@@ -2054,7 +2077,7 @@ def midi_pc(program, **o) = midi_program_change(program, **o)
 
 %i[midi_local_control_off midi_local_control_on midi_mode midi_sysex
    recording_start recording_stop recording_save recording_delete
-   link link_audio link_sync set_link_bpm! live_audio live_track use_track
+   link link_audio link_sync set_link_bpm! live_track use_track
    track_control track_midi track_midi_all_notes_off track_midi_cc track_midi_note_off
    track_midi_note_on track_midi_pitch_bend].each do |m|
   define_method(m) do |*_a, **_o|

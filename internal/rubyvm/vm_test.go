@@ -767,3 +767,33 @@ end
 		t.Fatal(logs)
 	}
 }
+
+// sound_in plays when the machine has live input, and says why it is
+// skipped when it hasn't; live_audio runs until it is stopped.
+func TestSoundIn(t *testing.T) {
+	v := vm(t)
+	v.SetTables([]string{"beep", "sound_in", "sound_in_stereo"}, []string{"bd_haus"})
+	defer v.SetTables([]string{"beep", "saw", "prophet"}, []string{"bd_haus", "drum_snare_hard"})
+	evs, other := run(t, v, `synth :sound_in, sustain: 2`, 1)
+	if len(evs) != 0 || !strings.Contains(strings.Join(flat(other), " | "), "Audio input in Settings") {
+		t.Fatalf("without input: %v %v", flat(evs), flat(other))
+	}
+	v.SetCapabilities([]string{CapSoundIn})
+	defer v.SetCapabilities(nil)
+	evs, _ = run(t, v, `use_bpm 60
+synth :sound_in, sustain: 2, input: 2
+synth :sound_in_stereo, amp: 0.5`, 1)
+	if len(evs) != 2 || evs[0].Arg(4) != "sound_in" || !strings.Contains(evs[0].Arg(5), "s=2") || !strings.Contains(evs[0].Arg(5), "o_input=2") ||
+		!strings.Contains(evs[0].Arg(5), "r=0") || evs[1].Arg(4) != "sound_in_stereo" || !strings.Contains(evs[1].Arg(5), "s=1") {
+		t.Fatalf("%v", flat(evs))
+	}
+	evs, _ = run(t, v, `live_audio :mic, stereo: true
+sleep 1
+live_audio :mic
+sleep 1
+live_audio :mic, :stop`, 3)
+	if len(evs) != 2 || evs[0].Arg(4) != "sound_in_stereo" || evs[1].Arg(3) != "c" || !strings.Contains(evs[1].Arg(5), "kill=1") ||
+		!strings.HasPrefix(evs[1].Arg(0), "2.0") {
+		t.Fatalf("live_audio: %v", flat(evs))
+	}
+}

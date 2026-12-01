@@ -6,14 +6,15 @@ import (
 	"time"
 )
 
-func TestInputNotYet(t *testing.T) {
+func TestNoInputWithoutAServer(t *testing.T) {
+	t.Setenv("PULSE_SERVER", "unix:/nonexistent/pulse")
 	for _, name := range []string{"auto", "pulseaudio", "native"} {
 		if _, err := OpenInput(name); !errors.Is(err, ErrNoInput) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
 	if len(InputAvailable()) != 0 {
-		t.Error("an input backend appeared")
+		t.Error("an input backend appeared with no server")
 	}
 }
 

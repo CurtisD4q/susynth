@@ -4,18 +4,18 @@
 
       ▸ Theme                                                                                                                                      ‹ default ›
         Audio output                                                                                                                                     ‹ — ›
-  ▶     Tempo (BPM)                                                                                                                                     ‹ 60 ›
-  ≡     Changes heard                                                                                                                            ‹ next beat ›
-  ●     Internal synth                                                                                                                                 ‹ off ›
-  ♪     OSC → SuperDirt                                                                                                                                ‹ off ›
-  ⚙     OSC address                                                                                                                                      ‹ — ›
-  ?     OSC in                                                                                                                                         ‹ off ›
-  ◈     MIDI output                                                                                                                                    ‹ off ›
-  ▮     MIDI clock                                                                                                                                     ‹ off ›
+  ▶     Audio input                                                                                                                                    ‹ off ›
+  ≡     Tempo (BPM)                                                                                                                                     ‹ 60 ›
+  ●     Changes heard                                                                                                                            ‹ next beat ›
+  ♪     Internal synth                                                                                                                                 ‹ off ›
+  ⚙     OSC → SuperDirt                                                                                                                                ‹ off ›
+  ?     OSC address                                                                                                                                      ‹ — ›
+  ◈     OSC in                                                                                                                                         ‹ off ›
+  ▮     MIDI output                                                                                                                                    ‹ off ›
+        MIDI clock                                                                                                                                     ‹ off ›
         Samples                                                                                                                           ‹ 0 banks, 0 files ›
         Reopen last set                                                                                                                                ‹ off ›
         Screen refresh                                                                                                                                ‹ 0 Hz ›
-
 
 
 

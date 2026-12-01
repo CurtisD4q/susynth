@@ -25,6 +25,7 @@ type Config struct {
 	FrameHz    int    `json:"frame_hz"`           // screen redraw rate: 15, 30 or 60
 
 	Internal   bool   `json:"internal_synth"` // play through the built-in synth
+	Input      bool   `json:"audio_input"`    // live audio in, for sound_in and live_audio
 	OSC        bool   `json:"osc_enabled"`    // send notes to SuperDirt
 	OSCAddr    string `json:"osc_addr"`       // host:port
 	OSCIn      bool   `json:"osc_in"`         // take OSC messages in as cues (sync "/osc*/…")

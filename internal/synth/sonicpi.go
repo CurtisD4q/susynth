@@ -118,6 +118,8 @@ var SonicSynths = []SonicSynth{
 	{"sc808_congahi", "sc808_congahi", "", "808 high conga (Sonic Pi's design)"},
 	{"sc808_cymbal", "sc808_cymbal", "", "808 cymbal (Sonic Pi's design)"},
 	{"sc808_maracas", "sc808_maracas", "", "808 maracas (Sonic Pi's design)"},
+	{"sound_in", "sound_in", "", "live audio in, one channel (input: 1 or 2)"},
+	{"sound_in_stereo", "sound_in_stereo", "", "live audio in, stereo"},
 }
 
 // SonicSample is a built-in Sonic Pi sample name and the drum that plays it.

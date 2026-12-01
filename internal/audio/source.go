@@ -2,6 +2,7 @@ package audio
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/CurtisD4q/pmin-contracts/media"
@@ -12,20 +13,33 @@ import (
 // many samples it wrote. It is pmin-contracts media.Source.
 type Source = media.Source
 
-// ErrNoInput means live audio input is not available. It is not yet on any
-// system: OpenInput is where each system's recorder will be added (PulseAudio
-// or PipeWire on Linux, Core Audio on macOS, WASAPI on Windows).
-var ErrNoInput = errors.New("live audio input is not supported yet")
+// ErrNoInput means live audio input is not available here: on Linux, no
+// PulseAudio or PipeWire server answered; on macOS and Windows, input is
+// not supported yet.
+var ErrNoInput = errors.New("live audio input is not supported here yet")
 
-// InputAvailable lists the input backends this machine has. None yet.
-func InputAvailable() []string { return nil }
+// InputAvailable lists the input backends this machine has.
+func InputAvailable() []string {
+	if pulseInputWorks() {
+		return []string{"pulseaudio"}
+	}
+	return nil
+}
 
-// OpenInput starts recording from an input backend by name, "auto" for
-// the first that works, or "none" for a silent source that still paces
-// whoever reads it.
+// OpenInput starts recording from an input backend by name: "auto" for
+// the first that works, "pulseaudio" (which PipeWire also answers to), or
+// "none" for a silent source that still paces whoever reads it. It records
+// stereo at 48 kHz from the system's default input.
 func OpenInput(name string) (Source, error) {
-	if name == "none" {
+	switch name {
+	case "none":
 		return &silentSource{}, nil
+	case "auto", "pulseaudio":
+		s, err := openPulseInput()
+		if err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrNoInput, err)
+		}
+		return s, nil
 	}
 	return nil, ErrNoInput
 }
