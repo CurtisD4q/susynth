@@ -60,3 +60,11 @@ func (e *Engine) SecAt(at time.Time) (t float64, ok bool) {
 	d := at.Sub(e.wallBegin) - e.outputDelay
 	return float64(e.samplesAtBegin)/SampleRate + d.Seconds(), true
 }
+
+// Heard is the engine time, in seconds, of the sound leaving the speakers
+// now: Now less what is rendered but not yet played.
+func (e *Engine) Heard() float64 {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return float64(e.samples-e.lead) / SampleRate
+}

@@ -80,6 +80,8 @@ type mixerState struct {
 	lpOn     bool
 	hpAt     float64
 	lpAt     float64
+	meter    meter   // the output's level (meter.go)
+	heldGain float64 // the limiter's least gain lately
 	peak     float32 // the output peak of the last block
 	limiting bool    // the limiter turned the level down in the last block
 
@@ -206,6 +208,21 @@ func (s *mixerState) process(mix []float32) {
 		}
 	}
 	s.peak, s.limiting = pk*outScale, least < 0.999
+	// for the mixer page: the output's level, and how far the limiter has
+	// held it down lately (its least gain, easing back over a second)
+	frames := len(mix) / 2
+	var sum float64
+	for _, v := range mix {
+		sum += float64(v) * float64(v)
+	}
+	s.meter.add(float64(pk*outScale), sum*float64(outScale)*float64(outScale), len(mix), frames)
+	if s.heldGain == 0 {
+		s.heldGain = 1
+	}
+	s.heldGain = math.Min(least, s.heldGain+(1-s.heldGain)*float64(frames)/SampleRate*4)
+	if s.heldGain > 0.9995 {
+		s.heldGain = 1
+	}
 	if rec != nil {
 		unity := true
 		for _, g := range rec {

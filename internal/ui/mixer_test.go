@@ -1,0 +1,152 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/susynth/susynth/internal/engine"
+)
+
+func deskApp(t *testing.T, wide bool) *App {
+	t.Helper()
+	a := layoutApp(t, "default", pageMixer)
+	busyDesk(a)
+	w, h := 80, 24
+	if wide {
+		w, h = 140, 40
+	}
+	a.drawText(w, h) // the page learns its shape when it is drawn
+	if a.ps.wide != wide {
+		t.Fatalf("wide is %v at %dx%d", a.ps.wide, w, h)
+	}
+	return a
+}
+
+func track(a *App, name string) engine.TrackView {
+	for _, t := range a.eng.Snapshot().Tracks {
+		if t.Name == name {
+			return t
+		}
+	}
+	return engine.TrackView{}
+}
+
+func rk(r rune) key { return key{kind: kRune, r: r} }
+
+// On the desk the arrows walk the strips and move the selected fader, and
+// u, s, the filter keys and 0 act on that strip alone.
+func TestMixerStripKeys(t *testing.T) {
+	a := deskApp(t, true)
+	if a.ps.strip != 0 {
+		t.Fatal("the cursor starts on the first strip")
+	}
+	a.mixerKey(key{kind: kRight})
+	a.mixerKey(key{kind: kRight}) // hats
+	before := track(a, "hats")
+	if !before.Mute {
+		t.Fatal("hats starts muted in this set")
+	}
+	a.mixerKey(rk('u'))
+	if track(a, "hats").Mute {
+		t.Error("u should unmute the selected strip")
+	}
+	a.mixerKey(key{kind: kDown})
+	a.mixerKey(key{kind: kDown})
+	if got := track(a, "hats").Level; got < 0.89 || got > 0.91 {
+		t.Errorf("two steps down from 100%% is %v, want 90%%", got)
+	}
+	if track(a, "drums").Level != 1 {
+		t.Error("another strip's fader moved")
+	}
+	a.mixerKey(rk('0'))
+	if got := track(a, "hats").Level; got != 1 {
+		t.Errorf("0 should put the fader back at 100%%, not %v", got)
+	}
+	a.mixerKey(rk('s'))
+	if !track(a, "hats").Solo {
+		t.Error("s should solo the strip")
+	}
+	a.mixerKey(rk('s'))
+	if track(a, "hats").Solo {
+		t.Error("s again should clear the solo")
+	}
+	a.mixerKey(rk(','))
+	a.mixerKey(rk(','))
+	closed := track(a, "hats").LPF
+	if closed == 0 {
+		t.Fatal(", should close the filter")
+	}
+	a.mixerKey(rk('.'))
+	if got := track(a, "hats").LPF; got <= closed {
+		t.Errorf(". should open the filter: %v then %v", closed, got)
+	}
+	// the last strip is the master: its fader is the volume
+	a.mixerKey(key{kind: kEnd})
+	a.mixerKey(key{kind: kDown})
+	if got := a.eng.Mixer().Amp; got < 0.94 || got > 0.96 {
+		t.Errorf("the master fader one step down is %v, want 0.95", got)
+	}
+	a.mixerKey(rk('u'))
+	if track(a, "drums").Mute {
+		t.Error("u on the master must not mute a loop")
+	}
+	// Tab goes to the master's controls and back
+	a.mixerKey(key{kind: kTab})
+	if !a.ps.master {
+		t.Fatal("Tab should reach the master's controls")
+	}
+	a.mixerKey(key{kind: kDown}) // Drive
+	a.mixerKey(key{kind: kRight})
+	if got := engine.PreAmpToDrive(a.eng.Mixer().PreAmp); got < 0.54 || got > 0.56 {
+		t.Errorf("drive is %v, want 55%%", got)
+	}
+	a.mixerKey(key{kind: kTab})
+	if a.ps.master {
+		t.Error("Tab should go back to the strips")
+	}
+}
+
+// On a narrow screen the desk is one list: the strips, then the master's
+// controls; left and right move whatever is selected.
+func TestMixerRowsKeys(t *testing.T) {
+	a := deskApp(t, false)
+	a.mixerKey(key{kind: kDown}) // bass
+	was := track(a, "bass").Level
+	a.mixerKey(key{kind: kRight})
+	if got := track(a, "bass").Level; got <= was {
+		t.Errorf("right should raise the level: %v then %v", was, got)
+	}
+	for i := 0; i < 5; i++ {
+		a.mixerKey(key{kind: kDown})
+	}
+	if !a.ps.master || a.ps.sel != mixVolume {
+		t.Fatalf("past the last strip is the master's Volume: master %v sel %d", a.ps.master, a.ps.sel)
+	}
+	a.mixerKey(key{kind: kLeft})
+	if got := a.eng.Mixer().Amp; got < 0.94 || got > 0.96 {
+		t.Errorf("volume is %v, want 0.95", got)
+	}
+	a.mixerKey(key{kind: kUp})
+	if a.ps.master || a.ps.strip != 5 {
+		t.Errorf("up from Volume is the last strip: master %v strip %d", a.ps.master, a.ps.strip)
+	}
+}
+
+// The desk says what each strip is: a plug-in that is ready, one still
+// loading, one a built-in synth is standing in for; a clip; the limiter.
+func TestMixerShowsWhatIsPlaying(t *testing.T) {
+	a := deskApp(t, true)
+	text := strings.Join(a.drawText(140, 40), "\n")
+	for _, want := range []string{"◆ Dexed", "◌ Surge", "! Vital", "clip", "MUTE", "limit -", "MASTER", "Master controls", "-3.7 dB", "+2.3 dB", "lp "} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the desk should show %q\n%s", want, text)
+		}
+	}
+	a.ps.strip = 5 // pad, whose plug-in is missing
+	if hint := a.mixerHint(); !strings.Contains(hint, "would not load") || !strings.Contains(hint, ":prophet") {
+		t.Errorf("the hint for a stand-in: %q", hint)
+	}
+	if hint := strings.Join(a.drawText(80, 24), "\n"); !strings.Contains(hint, "! Vital") || !strings.Contains(hint, "limiting") {
+		t.Errorf("the narrow desk:\n%s", hint)
+	}
+}

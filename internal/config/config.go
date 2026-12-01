@@ -24,19 +24,21 @@ type Config struct {
 	ChangeOn   string `json:"change_on"`          // a change to a playing loop is heard: beat | bar | pass
 	FrameHz    int    `json:"frame_hz"`           // screen redraw rate: 15, 30 or 60
 
-	Internal   bool   `json:"internal_synth"` // play through the built-in synth
-	Input      bool   `json:"audio_input"`    // live audio in, for sound_in and live_audio
-	OSC        bool   `json:"osc_enabled"`    // send notes to SuperDirt
-	OSCAddr    string `json:"osc_addr"`       // host:port
-	OSCIn      bool   `json:"osc_in"`         // take OSC messages in as cues (sync "/osc*/…")
-	PluginDirs string `json:"plugin_dirs"`    // extra folders of CLAP plug-ins, as in a PATH
-	OSCInPort  int    `json:"osc_in_port"`    // the port they come in on (Sonic Pi's is 4560)
-	MidiDev    string `json:"midi_device"`    // raw MIDI device path, "" = off
-	MidiClock  bool   `json:"midi_clock"`     // send clock/start/stop to the MIDI device
-	Link       bool   `json:"link"`           // keep time with other Link programs on the network
-	LinkStart  bool   `json:"link_start"`     // start and stop with them too
-	MidiIn     string `json:"midi_input"`     // raw MIDI device to take cues from, "" = off
-	SamplesDir string `json:"samples_dir"`    // "" = <data dir>/samples
+	Internal    bool   `json:"internal_synth"` // play through the built-in synth
+	Input       bool   `json:"audio_input"`    // live audio in, for sound_in and live_audio
+	OSC         bool   `json:"osc_enabled"`    // send notes to SuperDirt
+	OSCAddr     string `json:"osc_addr"`       // host:port
+	OSCIn       bool   `json:"osc_in"`         // take OSC messages in as cues (sync "/osc*/…")
+	PluginDirs  string `json:"plugin_dirs"`    // extra folders of CLAP plug-ins, as in a PATH
+	OSCInPort   int    `json:"osc_in_port"`    // the port they come in on (Sonic Pi's is 4560)
+	MidiDev     string `json:"midi_device"`    // raw MIDI device path, "" = off
+	MidiClock   bool   `json:"midi_clock"`     // send clock/start/stop to the MIDI device
+	Link        bool   `json:"link"`           // keep time with other Link programs on the network
+	LinkStart   bool   `json:"link_start"`     // start and stop with them too
+	LinkQuantum int    `json:"link_quantum"`   // beats in a bar shared with them (0: 4)
+	LinkOffset  int    `json:"link_offset_ms"` // milliseconds susynth is moved against them
+	MidiIn      string `json:"midi_input"`     // raw MIDI device to take cues from, "" = off
+	SamplesDir  string `json:"samples_dir"`    // "" = <data dir>/samples
 }
 
 // Default returns first-run settings.

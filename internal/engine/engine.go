@@ -93,6 +93,8 @@ type track struct {
 	filter     trackFilter
 	gain       float32 // gain applied at the end of the last block
 	gainSet    bool    // gain has been applied at least once
+	meter      meter   // its level, for the mixer page (meter.go)
+	mbuf       []float32
 }
 
 // gainSlew is the most a track's gain moves per sample: a full 0 to 1 change
@@ -157,9 +159,10 @@ type Engine struct {
 	inBlock []float32
 
 	// stems (stems.go)
-	plugins   plugin.Host // third-party instruments, when set (plugins.go)
-	plugOffs  []plugOff   // their notes still held, and when each ends
-	plugParts []*plugPart // where each one's sound goes
+	plugins   plugin.Host    // third-party instruments, when set (plugins.go)
+	plugOffs  []plugOff      // their notes still held, and when each ends
+	plugParts []*plugPart    // where each one's sound goes
+	plugLast  map[int]string // by track: the plug-in it last asked for
 
 	only   string          // when set, only this track is heard
 	played []string        // tracks that have played a sound, in order
@@ -280,6 +283,7 @@ func (e *Engine) stopLocked() {
 		v.Kill()
 	}
 	e.pluginQuiet()
+	e.plugLast = nil
 	if len(e.outputs) > 0 {
 		e.emit(Event{Kind: KindStop, At: time.Now()})
 		e.emit(Event{Kind: KindPanic, At: time.Now()})
@@ -633,8 +637,16 @@ func (e *Engine) startHits(n int) {
 		if !e.internal {
 			continue
 		}
-		if h.Plugin != nil && e.pluginNote(h, t, int(off)) {
-			continue
+		if h.Plugin != nil {
+			if e.plugLast == nil {
+				e.plugLast = map[int]string{}
+			}
+			e.plugLast[t.id] = h.Plugin.Name
+			if e.pluginNote(h, t, int(off)) {
+				continue
+			}
+		} else {
+			delete(e.plugLast, t.id)
 		}
 		e.seedCtr++
 		v, err := synth.New(h.Word, SampleRate, int(off), h.Gate, h.Params, e.seedCtr)
@@ -682,6 +694,7 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 	solo := e.anySolo()
 	type gainRamp struct{ from, to float32 }
 	gains := map[int]gainRamp{auditionTrack: {1, 1}}
+	metered := map[int][]float32{} // each track's own sound, to measure
 	filtered := map[int]*track{}
 	end := e.samples + int64(n)
 	for _, t := range e.tracks {
@@ -699,6 +712,7 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		}
 		gains[t.id] = gainRamp{t.gain, to}
 		t.gain = ramp(t.gain, to, n-1)
+		metered[t.id] = t.meterBuf(n)
 		if t.filter.active(t.fstep) {
 			t.filter.bufs(n)
 			filtered[t.id] = t
@@ -721,6 +735,7 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		if u := e.unitFor(v.Bus); u != nil { // inside with_fx: the unit's bus
 			dry = u.buf(n)
 		}
+		mb := metered[v.Track]
 		for i := 0; i < n && !v.Done(); i++ {
 			g := gr.to
 			if gr.from != gr.to {
@@ -730,6 +745,10 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 			l, r = l*g*0.8, r*g*0.8
 			dry[i*2] += l
 			dry[i*2+1] += r
+			if mb != nil {
+				mb[i*2] += l
+				mb[i*2+1] += r
+			}
 		}
 		v.Gain = ramp(gr.from, gr.to, n-1)
 		if !v.Done() {
@@ -747,6 +766,7 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 			continue
 		}
 		gr := gains[p.track] // a track that is gone: silence
+		mb := metered[p.track]
 		dry := mix
 		if t := filtered[p.track]; t != nil {
 			dry = t.filter.buf
@@ -762,6 +782,15 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 			g *= p.amp * 0.8
 			dry[i*2] += out[i*2] * g
 			dry[i*2+1] += out[i*2+1] * g
+			if mb != nil {
+				mb[i*2] += out[i*2] * g
+				mb[i*2+1] += out[i*2+1] * g
+			}
+		}
+	}
+	for _, t := range e.tracks {
+		if mb := metered[t.id]; mb != nil {
+			t.meter.block(mb, n)
 		}
 	}
 	for _, t := range filtered {
@@ -845,26 +874,37 @@ type TrackView struct {
 	Mute  bool
 	Solo  bool
 	Level float64
-	Old   bool    // part of the old set after a mix (Name starts with OldPrefix)
-	Fade  float64 // the old set's fade level now, 1 = full
-	LPF   float64 // the track filter's cutoff in Hz, 0 = open
-	Steps [StepCells]StepCell
+	Meter Meter    // what it is sending to the mix
+	FX    []string // the with_fx effects it plays through, outermost first
+	// Plugin is the plug-in it plays, if any, and PluginStatus how that
+	// plug-in is (plugin.Ready, Pending while it loads or restarts, Failed
+	// when the stand-in synth plays for it).
+	Plugin       string
+	PluginStatus plugin.Status
+	Old          bool    // part of the old set after a mix (Name starts with OldPrefix)
+	Fade         float64 // the old set's fade level now, 1 = full
+	LPF          float64 // the track filter's cutoff in Hz, 0 = open
+	Steps        [StepCells]StepCell
 }
 
 // View is a snapshot of the engine for the UI.
 type View struct {
-	Playing   bool
-	BPM       float64
-	Cycle     int64 // bar number from 0
-	Beat      int   // 1..4
-	Phase     float64
-	Tracks    []TrackView
-	Recording bool
-	RecTime   time.Duration
-	Hushed    bool
-	Pending   int
-	Voices    int
-	Underruns int
+	Master Meter // the output, after the master mixer
+	// LimiterGain is the least gain the limiter has applied lately: 1 when
+	// it is not working, 0.5 when it is holding the mix down by 6 dB.
+	LimiterGain float64
+	Playing     bool
+	BPM         float64
+	Cycle       int64 // bar number from 0
+	Beat        int   // 1..4
+	Phase       float64
+	Tracks      []TrackView
+	Recording   bool
+	RecTime     time.Duration
+	Hushed      bool
+	Pending     int
+	Voices      int
+	Underruns   int
 }
 
 // Snapshot captures the display state, offset by the output latency so the
@@ -872,7 +912,11 @@ type View struct {
 func (e *Engine) Snapshot() View {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	v := View{Playing: e.playing, BPM: e.bpm, Hushed: e.hushed, Voices: len(e.voices), Underruns: e.underruns}
+	v := View{Playing: e.playing, BPM: e.bpm, Hushed: e.hushed, Voices: len(e.voices), Underruns: e.underruns,
+		Master: e.mixer.meter.view(), LimiterGain: e.mixer.heldGain}
+	if v.LimiterGain == 0 { // nothing has been mixed yet
+		v.LimiterGain = 1
+	}
 	if e.rec != nil {
 		v.Recording = true
 		v.RecTime = time.Duration(e.rec.Frames()) * time.Second / SampleRate
@@ -896,7 +940,19 @@ func (e *Engine) Snapshot() View {
 	sort.Slice(list, func(i, j int) bool { return list[i].id < list[j].id })
 	for _, t := range list {
 		tv := TrackView{ID: t.id, Name: t.name, Loop: t.loop, Src: t.src, Mute: t.mute, Solo: t.solo, Level: t.level,
-			Old: isOld(t.name), Fade: float64(e.deckGain(t, heard)), LPF: FilterHz(t.fstep)}
+			Old: isOld(t.name), Fade: float64(e.deckGain(t, heard)), LPF: FilterHz(t.fstep), Meter: t.meter.view()}
+		for _, u := range e.units {
+			if u.track == t.name && !u.dead {
+				tv.FX = append(tv.FX, u.name)
+			}
+		}
+		if name := e.plugLast[t.id]; name != "" {
+			tv.Plugin = name
+			tv.PluginStatus = plugin.Failed
+			if e.plugins != nil {
+				tv.PluginStatus = e.plugins.Status(name)
+			}
+		}
 		for _, s := range t.hist {
 			cell := int((e.beatAt(s.at) - barStart) / BeatsPerCycle * StepCells)
 			if cell >= 0 && cell < StepCells {

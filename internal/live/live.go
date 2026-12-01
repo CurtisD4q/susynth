@@ -62,14 +62,16 @@ type Seq struct {
 	running bool
 	horizon float64
 
-	link     Session     // the Link session followed, if any (link.go)
-	quantum  float64     // a bar's length in beats, for lining up with it
-	linkOff  float64     // the session's beat less the engine's: whole bars
-	gridSent engine.Grid // the grid Ruby was last told
-	runID    int
-	pending  *pendingRun
-	warned   map[string]bool
-	changeOn string
+	link      Session       // the Link session followed, if any (link.go)
+	quantum   float64       // a bar's length in beats, for lining up with it
+	linkOff   float64       // the session's beat less the engine's: whole bars
+	gridSent  engine.Grid   // the grid Ruby was last told
+	linkShift time.Duration // susynth against the session (SetLinkOffset)
+	startAt   float64       // when the first run starts, while it waits for the session's bar
+	runID     int
+	pending   *pendingRun
+	warned    map[string]bool
+	changeOn  string
 }
 
 type pendingRun struct {

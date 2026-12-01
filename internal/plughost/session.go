@@ -84,6 +84,8 @@ type plug struct {
 	preset string // the preset file a set asked for, and
 	loaded string // the one it has
 
+	blocks, late, crashes atomic.Int64
+
 	sent bool // the Tick in hand asked it for a block
 	out  []float32
 	has  bool
@@ -459,6 +461,7 @@ func (p *plug) crashed(gone bool) {
 	if st := p.life.State(); st == plugin.Closed || st == plugin.Found || st == plugin.Loaded {
 		return // it never got as far as playing; load is dealing with it
 	}
+	p.crashes.Add(1)
 	p.life.To(plugin.Crashed)
 	if gone {
 		p.evmu.Lock()
@@ -697,8 +700,10 @@ func (s *Session) Tick(frames int) {
 		}
 		got, err := p.answer(until)
 		s.blocks.Add(1)
+		p.blocks.Add(1)
 		if err != nil {
 			s.late.Add(1)
+			p.late.Add(1)
 		}
 		if err == nil {
 			if p.mem != nil {
@@ -804,4 +809,117 @@ func (s *Session) Close() {
 		p.mem.Close()
 		p.mem = nil
 	}
+}
+
+// PlugView is one wanted plug-in, for a screen that lists them.
+type PlugView struct {
+	Name string      // as the set asked for it
+	Info plugin.Info // what it turned out to be, once found
+	// State is "loading", "ready", "restarting" (after a crash) or
+	// "stand-in" (it would not load, and a built-in synth plays for it).
+	State   string
+	Why     string // for a stand-in: what went wrong
+	Preset  string // the preset file asked for
+	Blocks  int64  // blocks of sound asked of it
+	Late    int64  // and how many came too late to be heard
+	Crashes int64
+}
+
+// Plugs lists the plug-ins wanted so far, in the order they were asked for.
+func (s *Session) Plugs() []PlugView {
+	s.mu.Lock()
+	ps := append([]*plug(nil), s.order...)
+	s.mu.Unlock()
+	out := make([]PlugView, 0, len(ps))
+	for _, p := range ps {
+		v := PlugView{Name: p.name, Blocks: p.blocks.Load(), Late: p.late.Load(), Crashes: p.crashes.Load()}
+		p.evmu.Lock()
+		v.Preset = p.preset
+		if p.failed != nil {
+			v.Why = p.failed.Error()
+		}
+		p.evmu.Unlock()
+		switch st := p.life.State(); {
+		case st.Sounding():
+			v.State, v.Info = "ready", p.info
+		case st == plugin.Closed:
+			v.State = "stand-in"
+		case st == plugin.Crashed || st == plugin.Recovering:
+			v.State, v.Info = "restarting", p.info
+		default:
+			v.State = "loading"
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
+// Values are the controls of a plug-in that a set has changed, by id, and
+// what each was set to.
+func (s *Session) Values(name string) map[uint32]float64 {
+	p := s.plug(name)
+	if p == nil {
+		return nil
+	}
+	p.evmu.Lock()
+	defer p.evmu.Unlock()
+	out := make(map[uint32]float64, len(p.sets))
+	for k, v := range p.sets {
+		out[k] = v
+	}
+	return out
+}
+
+// Restart stops a plug-in's helper and loads the plug-in afresh, with the
+// preset it had: for one that has been given up on, or is misbehaving.
+func (s *Session) Restart(name string) {
+	s.mu.Lock()
+	p := s.plugs[key(name)]
+	if p == nil || s.shut {
+		s.mu.Unlock()
+		return
+	}
+	delete(s.plugs, key(name))
+	for i, o := range s.order {
+		if o == p {
+			s.order = append(s.order[:i:i], s.order[i+1:]...)
+			break
+		}
+	}
+	s.mu.Unlock()
+	p.evmu.Lock()
+	preset := p.preset
+	p.evmu.Unlock()
+	go func() { // let it finish what it is doing, then stop it
+		select {
+		case p.lock <- struct{}{}:
+		case <-time.After(5 * time.Second):
+		}
+		p.life.To(plugin.Closed)
+		if p.h != nil {
+			p.h.Stop(time.Second)
+		}
+		p.mem.Close()
+	}()
+	s.Want(p.name)
+	if preset != "" {
+		s.Preset(p.name, preset)
+	}
+}
+
+// ReloadPreset loads a plug-in's preset file again, as it is on disk now.
+func (s *Session) ReloadPreset(name string) bool {
+	p := s.plug(name)
+	if p == nil {
+		return false
+	}
+	p.evmu.Lock()
+	path := p.preset
+	p.loaded = ""
+	p.evmu.Unlock()
+	if path == "" {
+		return false
+	}
+	s.Preset(name, path)
+	return true
 }

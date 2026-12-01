@@ -2,6 +2,7 @@ package ui
 
 import (
 	"flag"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,8 @@ import (
 	"time"
 
 	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // Layout snapshots: every page drawn as plain text at three sizes, kept in
@@ -115,6 +118,18 @@ func TestLayout(t *testing.T) {
 		}
 	}
 	// The side pane's other views, and an error under the code.
+	// the desk with music on it: a loud loop, a muted one, one through
+	// effects with its filter half closed, and three playing plug-ins that
+	// are ready, loading and missing
+	for _, sz := range layoutSizes {
+		name := "mixer-busy-" + itoa(sz[0]) + "x" + itoa(sz[1])
+		t.Run(name, func(t *testing.T) {
+			a := layoutApp(t, "default", pageMixer)
+			busyDesk(a)
+			a.ps.strip = 2
+			checkLayout(t, name, a, sz[0], sz[1])
+		})
+	}
 	t.Run("play-log-110x32", func(t *testing.T) {
 		a := layoutApp(t, "default", pagePlay)
 		a.side = sideLog
@@ -151,4 +166,72 @@ func itoa(n int) string {
 		b = append([]byte{byte('0' + n%10)}, b...)
 	}
 	return string(b)
+}
+
+// deskHost is a plug-in host for pictures of the desk: each plug-in is in
+// the state its name says, and a ready one hums.
+type deskHost struct{ out []float32 }
+
+func (d *deskHost) Want(string)           {}
+func (d *deskHost) Preset(string, string) {}
+func (d *deskHost) Status(name string) plugin.Status {
+	switch name {
+	case "Dexed":
+		return plugin.Ready
+	case "Surge XT":
+		return plugin.Pending
+	}
+	return plugin.Failed
+}
+func (d *deskHost) Note(string, bool, int, float64, int) {}
+func (d *deskHost) Set(string, string, float64, int)     {}
+func (d *deskHost) Quiet()                               {}
+func (d *deskHost) Tick(n int) {
+	d.out = make([]float32, 2*n)
+	for i := range d.out {
+		d.out[i] = 0.3 * float32(math.Sin(float64(i/2)*0.05))
+	}
+}
+func (d *deskHost) Out(name string) []float32 {
+	if name == "Dexed" {
+		return d.out
+	}
+	return nil
+}
+
+// busyDesk puts a set on a's engine that shows every part of the Mixer.
+func busyDesk(a *App) {
+	e := a.eng
+	e.SetPlugins(&deskHost{})
+	for _, n := range []string{"hats", "keys", "lead", "pad"} {
+		e.ThreadStarted(n, true)
+	}
+	tone := func(track string, note, gain float64) engine.Hit {
+		return engine.Hit{At: 0, Track: track, Word: "a4", Gate: engine.SampleRate * 8,
+			Params: synth.Params{Wave: "saw", Note: note, Gain: gain, Attack: 0.01}}
+	}
+	plug := func(track, name string) engine.Hit {
+		h := tone(track, 60, 1)
+		h.Plugin = &engine.PluginNote{Name: name, Velocity: 0.8}
+		return h
+	}
+	var hs []engine.Hit
+	for i := 0; i < 6; i++ { // loud enough together to light the clip light and work the limiter
+		hs = append(hs, tone("drums", 45+float64(i), 4))
+	}
+	hs = append(hs, tone("bass", 33, 1.5), tone("hats", 80, 0.3), plug("keys", "Dexed"), plug("lead", "Surge XT"), plug("pad", "Vital"))
+	e.Schedule(hs...)
+	e.Render(480)
+	ids := map[string]int{}
+	for _, t := range e.Snapshot().Tracks {
+		ids[t.Name] = t.ID
+	}
+	e.ToggleMute(ids["hats"])
+	e.SetSolo(0)
+	e.AdjustLevel(ids["bass"], -0.35)
+	e.AdjustLevel(ids["keys"], 0.3)
+	e.AdjustFilter(ids["bass"], -6)
+	for i := 0; i < 150; i++ {
+		e.Render(480)
+	}
 }

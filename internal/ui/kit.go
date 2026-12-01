@@ -138,7 +138,10 @@ func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 	if !ok {
 		return true // clicks do nothing: the focus stays where susynth has it
 	}
-	if a.page != pagePlay && a.prompt == nil && a.awaiting == "" && !a.escArmed() && mintMoves(k) {
+	// the Mixer moves its own cursor (its arrows are faders); m still opens
+	// the pages
+	own := a.page == pageMixer && !(k.kind == kRune && k.r == 'm' && !k.alt)
+	if a.page != pagePlay && !own && a.prompt == nil && a.awaiting == "" && !a.escArmed() && mintMoves(k) {
 		return false // Mint moves the cursor, folds groups, runs Enter and opens the pages
 	}
 	a.ctx = c
@@ -283,7 +286,7 @@ func (a *App) hints(p page) string {
 	case pageSettings:
 		return "↑↓ select   ←→ change   ⏎ edit   m pages   ^Q quit"
 	case pageMixer:
-		return "↑↓ select   ←→ change   ⏎ reset   m pages   ^Q quit"
+		return "arrows select and move the fader   u mute   s solo   , . filter   0 unity   Tab master   m pages"
 	case pageHelp:
 		return "↑↓ PgUp PgDn scroll   m pages   ^Q quit"
 	case pagePerform:

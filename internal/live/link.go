@@ -41,6 +41,31 @@ func (s *Seq) SetLink(l Session, quantum float64) {
 	s.mu.Unlock()
 }
 
+// SetLinkOffset moves susynth against the Link session by d: positive when
+// susynth is heard late beside the other programs (its sound takes longer
+// to reach the speakers than it knows), negative when it is early.
+func (s *Seq) SetLinkOffset(d time.Duration) {
+	s.mu.Lock()
+	s.linkShift = d
+	s.mu.Unlock()
+}
+
+// StartsIn is how long until the first run begins, while it waits for the
+// Link session's bar line (0 when nothing is waiting).
+func (s *Seq) StartsIn() time.Duration {
+	s.mu.Lock()
+	at, linked, running := s.startAt, s.link != nil, s.running
+	s.mu.Unlock()
+	if !linked || !running || at == 0 {
+		return 0
+	}
+	// what is heard now is what was rendered a moment ago
+	if d := at - s.Eng.Heard(); d > 0.02 {
+		return time.Duration(d * float64(time.Second))
+	}
+	return 0
+}
+
 // Linked reports whether a Link session is being followed.
 func (s *Seq) Linked() bool {
 	s.mu.Lock()
@@ -67,12 +92,12 @@ func (s *Seq) linkStart(notBefore float64) (at float64, ok bool) {
 	if !ok {
 		return 0, false
 	}
-	bar := link.NextBoundary(l.BeatAt(wall), q)
-	at, ok = s.Eng.SecAt(l.TimeAt(bar))
+	bar := link.NextBoundary(l.BeatAt(wall.Add(s.linkShift)), q)
+	at, ok = s.Eng.SecAt(l.TimeAt(bar).Add(-s.linkShift))
 	if !ok || at < notBefore {
 		return 0, false
 	}
-	s.linkOff = bar
+	s.linkOff, s.startAt = bar, at
 	s.Eng.SetGrid(engine.Grid{At: at, Beat: 0, BPM: l.State().Tempo})
 	return at, true
 }
@@ -94,6 +119,7 @@ func (s *Seq) follow() {
 	g := s.Eng.Grid()
 	s.mu.Lock()
 	running, off := s.running, s.linkOff
+	wall = wall.Add(s.linkShift)
 	s.mu.Unlock()
 	if !running { // nothing to keep in time yet: just show the session's tempo
 		if math.Abs(g.BPM-bpm) > 1e-6 {
@@ -143,6 +169,9 @@ func (s *Seq) linkTempo(m rubyvm.Msg) {
 	t, _ := strconv.ParseFloat(m.Arg(1), 64)
 	if l, _ := s.session(); l != nil {
 		if wall, ok := s.Eng.WallAt(t); ok {
+			s.mu.Lock()
+			wall = wall.Add(s.linkShift)
+			s.mu.Unlock()
 			l.SetTempo(bpm, wall)
 			return
 		}

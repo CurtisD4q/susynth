@@ -70,6 +70,13 @@ type pageState struct {
 	armed    string          // item armed for deletion (press d twice)
 	closed   map[string]bool // Sounds groups that are folded up
 	preview  setPreview      // the set shown in the Details box
+
+	// the Mixer page: the strip under the cursor (the master's is one past
+	// the last loop's), whether the cursor is in the master's controls
+	// (sel is then which), and whether the strips stand side by side
+	strip  int
+	master bool
+	wide   bool
 }
 
 // stepPage moves from a page by step, wrapping around the ends.
@@ -427,6 +434,8 @@ func (a *App) pageKey(k key) {
 		case kEnter:
 			a.changeSetting(a.ps.sel, 1, true)
 		}
+	case pageMixer:
+		a.mixerKey(k)
 	case pageHelp:
 		a.ps.top = moveSel(a.ps.top, len(helpLines), k)
 	case pagePerform:
@@ -566,7 +575,7 @@ func (a *App) pageInfo() string {
 	case pagePerform:
 		return "set list · " + txt.Count(len(a.setlist), "set")
 	case pageMixer:
-		return "master mixer"
+		return "mixing desk"
 	case pageHelp:
 		return "↑↓ PgUp PgDn scroll"
 	}
