@@ -18,6 +18,7 @@ import (
 
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/osc"
+	"github.com/susynth/susynth/internal/paths"
 	"github.com/susynth/susynth/internal/plugin"
 	"github.com/susynth/susynth/internal/rubyvm"
 	"github.com/susynth/susynth/internal/synth"
@@ -420,8 +421,13 @@ func (s *Seq) dispatch(ms []rubyvm.Msg, waits string) {
 			// a plug-in starts loading as soon as code names it (gu), well
 			// before its first note is due
 			if k := m.Arg(3); k == "gu" || k == "g" || k == "gs" {
+				// use_plugin's name may carry a preset file after it
+				name, preset, _ := strings.Cut(m.Arg(4), "\x1f")
 				if host := s.Eng.Plugins(); host != nil {
-					host.Want(m.Arg(4))
+					host.Want(name)
+					if preset != "" {
+						host.Preset(name, paths.Expand(preset))
+					}
 				}
 				if k == "gu" {
 					continue

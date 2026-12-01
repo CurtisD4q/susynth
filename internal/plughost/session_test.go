@@ -1,15 +1,19 @@
 package plughost
 
 import (
+	"encoding/binary"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/plugin/vst3"
 )
 
 func testSession(t *testing.T, cfg SessionConfig) (*Session, func() []string) {
@@ -160,6 +164,13 @@ func TestResolve(t *testing.T) {
 			t.Errorf("%q: %v %v, want %s", name, got.ID, err, want)
 		}
 	}
+	both := append(found, plugin.Info{ID: "ABCD", Name: "Dexed", Format: "vst3"})
+	both[2].Format = "clap"
+	for name, want := range map[string]string{"Dexed": "x.dexed", "vst3:Dexed": "ABCD", "VST3: dex": "ABCD", "clap:dexed": "x.dexed"} {
+		if got, err := Resolve(both, name); err != nil || got.ID != want {
+			t.Errorf("%q: %v %v, want %s", name, got.ID, err, want)
+		}
+	}
 	if _, err := Resolve(found, "surge"); err == nil || !strings.Contains(err.Error(), "Surge XT, Surge XT Effects") {
 		t.Errorf("an unclear name should list what it fits: %v", err)
 	}
@@ -189,5 +200,138 @@ func BenchmarkTick(b *testing.B) {
 				s.Tick(480)
 			}
 		})
+	}
+}
+
+// buildTestVST3 builds the VST3 test synth into a bundle under dir.
+func buildTestVST3(t testing.TB, dir string) {
+	t.Helper()
+	if !vst3.Supported {
+		t.Skip("VST3 is not supported on this system")
+	}
+	cc, err := exec.LookPath("cc")
+	if err != nil {
+		t.Skip("no C compiler to build the test plug-in")
+	}
+	arch := map[string]string{"amd64": "x86_64", "arm64": "aarch64"}[runtime.GOARCH]
+	so := filepath.Join(dir, "TestSynth.vst3", "Contents", arch+"-linux")
+	if err := os.MkdirAll(so, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join("..", "plugin", "vst3", "testdata", "testsynth.c")
+	if b, err := exec.Command(cc, "-shared", "-fPIC", "-O2", "-o", filepath.Join(so, "TestSynth.so"), src, "-lm").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, b)
+	}
+}
+
+// A VST3 plug-in goes through the same helper and the same Session as a
+// CLAP one: it is found by name, plays on the frame, takes a control by
+// its name, and comes back after a crash as it was.
+func TestSessionPlaysVST3(t *testing.T) {
+	dir := t.TempDir()
+	buildTestVST3(t, dir)
+	exe, _ := os.Executable()
+	s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "VST3_PATH=" + dir, "HOME=" + t.TempDir()}, Rate: 48000, MaxFrames: 480})
+	defer s.Close()
+	found, err := s.Scan()
+	if err != nil || len(found) != 1 || found[0].Format != "vst3" || found[0].Name != "Test Synth 3" {
+		t.Fatalf("%+v %v", found, err)
+	}
+	s.Want("test synth 3")
+	waitFor(t, "the plug-in to load", func() bool { return s.Status("test synth 3") == plugin.Ready })
+	s.Set("test synth 3", "gain", 0.25, 0)
+	s.Note("test synth 3", true, 69, 1, 100)
+	var out []float32
+	waitFor(t, "a block", func() bool { s.Tick(480); out = s.Out("test synth 3"); return out != nil })
+	if p := peakOf(out[:200]); p != 0 {
+		t.Errorf("sound before the note's frame: %v", p)
+	}
+	if p := peakOf(out); p < 0.24 || p > 0.26 {
+		t.Errorf("peak %v, want the gain 0.25", p)
+	}
+	p := s.plug("test synth 3")
+	p.lock <- struct{}{}
+	p.h.Send("crash")
+	<-p.lock
+	waitFor(t, "the crash to be noticed", func() bool { return s.Status("test synth 3") != plugin.Ready })
+	waitFor(t, "the plug-in to come back", func() bool { return s.Status("test synth 3") == plugin.Ready })
+	s.Note("test synth 3", true, 60, 1, 0)
+	var peak float64
+	for i := 0; i < 4; i++ {
+		s.Tick(480)
+		time.Sleep(20 * time.Millisecond)
+		peak = math.Max(peak, peakOf(s.Out("test synth 3")))
+	}
+	if peak < 0.24 || peak > 0.26 {
+		t.Errorf("peak %v after the restart, want the gain 0.25 put back", peak)
+	}
+}
+
+// A .vstpreset file gives a VST3 plug-in its sound, whether it is asked for
+// before the plug-in has loaded or after, and one for another plug-in is
+// refused with a message.
+func TestSessionLoadsAPreset(t *testing.T) {
+	dir := t.TempDir()
+	buildTestVST3(t, dir)
+	// the test synth's whole state is its gain, as a float64
+	gain := func(g float64) []byte { return binary.LittleEndian.AppendUint64(nil, math.Float64bits(g)) }
+	write := func(name, class string, g float64) string {
+		b, err := vst3.WritePreset(class, gain(g), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	const class = "737573796E7468207465737473796E31"
+	quiet, loud := write("quiet one.vstpreset", class, 0.125), write("loud.vstpreset", class, 0.75)
+	other := write("other.vstpreset", "00000000000000000000000000000000", 0.3)
+	exe, _ := os.Executable()
+	var mu sync.Mutex
+	var said []string
+	s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "VST3_PATH=" + dir, "HOME=" + t.TempDir()}, Rate: 48000, MaxFrames: 480, Wait: true,
+		Log: func(text string, warn bool) { mu.Lock(); said = append(said, text); mu.Unlock() }})
+	defer s.Close()
+	level := func() float64 {
+		s.Note("test synth 3", true, 69, 1, 0)
+		s.Tick(480)
+		p := peakOf(s.Out("test synth 3"))
+		s.Note("test synth 3", false, 69, 0, 0)
+		s.Tick(480)
+		return p
+	}
+	s.Want("Test Synth 3")
+	s.Preset("test synth 3", quiet)
+	if p := level(); p < 0.12 || p > 0.13 {
+		t.Errorf("peak %v with the quiet preset, want 0.125", p)
+	}
+	s.Preset("test synth 3", loud)
+	if p := level(); p < 0.74 || p > 0.76 {
+		t.Errorf("peak %v with the loud preset, want 0.75", p)
+	}
+	s.Preset("test synth 3", other)
+	s.Preset("test synth 3", filepath.Join(dir, "missing.vstpreset"))
+	if p := level(); p < 0.74 || p > 0.76 {
+		t.Errorf("peak %v after presets that could not load, want the 0.75 it had", p)
+	}
+	mu.Lock()
+	all := strings.Join(said, "\n")
+	mu.Unlock()
+	if !strings.Contains(all, "that preset is for a different plug-in") || !strings.Contains(all, "missing.vstpreset") {
+		t.Errorf("said %q", said)
+	}
+	// a crash: the plug-in comes back with the preset last asked for
+	s.Preset("test synth 3", quiet)
+	p := s.plug("test synth 3")
+	p.lock <- struct{}{}
+	p.h.Send("crash")
+	<-p.lock
+	waitFor(t, "the crash to be noticed", func() bool { return s.Status("test synth 3") != plugin.Ready })
+	waitFor(t, "the plug-in to come back", func() bool { return s.Status("test synth 3") == plugin.Ready })
+	if p := level(); p < 0.12 || p > 0.13 {
+		t.Errorf("peak %v after the restart, want the quiet preset's 0.125 back", p)
 	}
 }

@@ -336,6 +336,7 @@ type Instance struct {
 	pin    runtime.Pinner
 	params *cParams
 	state  *cState
+	render *cRender
 
 	rate      float64
 	maxFrames int
@@ -398,6 +399,9 @@ func (l *Lib) New(id string) (*Instance, error) {
 	if e := ext(pp, cbytes(&in.pin, "clap.params")); e != 0 {
 		in.params = (*cParams)(cptr(e))
 	}
+	if e := ext(pp, cbytes(&in.pin, "clap.render")); e != 0 {
+		in.render = (*cRender)(cptr(e))
+	}
 	if e := ext(pp, cbytes(&in.pin, "clap.state")); e != 0 {
 		in.state = (*cState)(cptr(e))
 	}
@@ -452,6 +456,26 @@ func (in *Instance) Value(id uint32) (float64, bool) {
 	var v float64
 	ok := in.fParamVal(in.pp, id, &v)
 	return v, ok
+}
+
+// cRender is the clap.render extension: how a plug-in is told it renders
+// to a file.
+type cRender struct {
+	hasHardRealtimeRequirement uintptr // bool (*)(const clap_plugin_t *)
+	set                        uintptr // bool (*)(const clap_plugin_t *, clap_plugin_render_mode)
+}
+
+// SetOffline is plugin.Offliner's: a plug-in that can be told so is told
+// it renders to a file (or, with false, plays live again).
+func (in *Instance) SetOffline(offline bool) {
+	if in.render == nil || in.render.set == 0 {
+		return
+	}
+	mode := int32(0) // CLAP_RENDER_REALTIME
+	if offline {
+		mode = 1 // CLAP_RENDER_OFFLINE
+	}
+	bind[func(uintptr, int32) bool](in.render.set)(in.pp, mode)
 }
 
 // Activate prepares it for a sample rate and the most frames a Process

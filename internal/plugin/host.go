@@ -26,6 +26,8 @@ type Host interface {
 	// Want says a set uses the plug-in, and starts loading it if it is not
 	// loaded. It is safe to call often.
 	Want(name string)
+	// Preset has the plug-in load a preset file, now or once it is ready.
+	Preset(name, path string)
 	Status(name string) Status
 	// Note starts (on) or ends a note at frame at of the next Tick.
 	Note(name string, on bool, key int, velocity float64, at int)

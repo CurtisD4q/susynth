@@ -565,7 +565,8 @@ samples played longest ago are let go and read again when next needed.
   susynth's Link is its own implementation of the protocol, written in Go; it is not
   Ableton's library. It is tested against Ableton's (their LinkHut example): they find
   each other across networks, agree on the beat, and pass tempo changes both ways.
-* **Plug-ins.** CLAP instruments on this computer play from code (Linux and macOS):
+* **Plug-ins.** CLAP and VST3 instruments on this computer play from code (CLAP on Linux and
+  macOS, VST3 on Linux):
 
   ```ruby
   use_plugin "Surge XT"            # notes now go to it; use_plugin nil to go back
@@ -578,20 +579,31 @@ samples played longest ago are let go and read again when next needed.
   with_plugin "Dexed" do
     play :c2
   end
+  use_plugin "sfizz", preset: "~/sounds/piano.vstpreset"   # a VST3 preset file
   ```
 
   A note is held for its `attack + decay + sustain + release` (1 beat when none is given) and
   then let go; the fade after that is the plug-in's own. `synth :saw` still plays a built-in
-  synth. `susynth plugins` lists the plug-ins found (in `~/.clap`, `/usr/lib/clap`, the folders
-  in `CLAP_PATH`, and any you add under **Plug-ins** in Settings; the Sounds page lists them
-  too), and `susynth plugins "Dexed"` lists a plug-in's controls with their ranges. Values are
-  in each control's own range, and part of a name is enough when it fits one plug-in
-  (`use_plugin "surge"`).
+  synth. `susynth plugins` lists the plug-ins found (CLAP in `~/.clap`, `/usr/lib/clap` and the
+  folders in `CLAP_PATH`; VST3 in `~/.vst3`, `/usr/lib/vst3` and `VST3_PATH`; and any folder
+  you add under **Plug-ins** in Settings; the Sounds page lists them too), and
+  `susynth plugins "Dexed"` lists a plug-in's controls with their ranges. Values are in each
+  control's own range (a VST3 control always runs from 0 to 1), and part of a name is enough
+  when it fits one plug-in (`use_plugin "surge"`). When a plug-in is installed as both, the
+  CLAP one is used; `use_plugin "vst3:Surge XT"` asks for the other.
+
+  `preset:` loads a `.vstpreset` file into a VST3 plug-in: the file a VST3 host's "save
+  preset" writes, and the kind many plug-ins come with. It is how a plug-in that needs a
+  file chosen in its window (a sampler's instrument, say) gets one here.
 
   Each plug-in runs in a helper program of its own (`susynth-plughost`), so one that crashes
   cannot stop susynth: it is started again with its settings and joins back in. Notes land on
   their exact sample, live and in `susynth render`, and a plug-in's sound belongs to the loop
-  that plays it: that loop's level, filter, mute, `with_fx` and stem. While a plug-in loads its
+  that plays it: that loop's level, filter, mute, `with_fx` and stem. A render tells the
+  plug-in it is not live, so a sampler loads every sample before it plays, and `-stems`
+  reuses what each plug-in played in the full mix, so the stems add up to it. (Some
+  plug-ins never play the same thing twice, Surge XT's drifting oscillators for one: two
+  renders of the same set then differ, as they would in any host.) While a plug-in loads its
   notes are skipped; one that is not installed is played by `:prophet`, with a note saying so.
   These words are susynth's own: Sonic Pi does not host plug-ins.
 * A `live_loop` you delete (or rename) keeps playing until you stop it, and its row says
@@ -787,8 +799,10 @@ original (it won't sound the same).
 * **Link** shares tempo, beat and start/stop. A bar is 4 beats (Link's "quantum" is not a
   setting yet), there is no Link Audio, and IPv4 networks only. Windows is written but not
   yet tested.
-* **Plug-ins: CLAP instruments on Linux and macOS.** No effects yet, no VST3 yet, no Windows
-  yet, and no plug-in windows: a plug-in is driven from code, by its controls' names. There is
-  no preset loading, so a plug-in starts on its own default sound. One plug-in name is one
+* **Plug-ins: instruments only**, CLAP on Linux and macOS and VST3 on Linux. No effects
+  yet, no Windows yet, no VST3 on macOS yet, and no plug-in windows: a plug-in is driven
+  from code, by its controls' names, and takes its sound from a `.vstpreset` (VST3) or
+  starts on its default. CLAP presets are not loaded yet. One plug-in name is one
   instrument: played from two loops at once, its sound follows the loop that played it last
-  (its level, filter and stem).
+  (its level, filter and stem). VST3 plug-ins whose two halves must exchange messages
+  through the host to work are not served that yet (the ones tried here did not need it).

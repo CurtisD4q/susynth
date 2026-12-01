@@ -91,7 +91,7 @@ func offBeat(f *fakeSession, at time.Time, step float64) float64 {
 // and they still do after the session's tempo changes and after its beat
 // jumps (another session was joined).
 func TestFollowsALinkSession(t *testing.T) {
-	v := vm(t)
+	v := sharedVM(t)
 	v.SetCapabilities([]string{rubyvm.CapLink})
 	e := engine.New()
 	notes := &noteTimes{}
@@ -190,7 +190,7 @@ func TestFollowsALinkSession(t *testing.T) {
 // Ruby keeps to the grid Go gives it: each sleep is so many of the grid's
 // beats, through a tempo change, and link waits for the bar line.
 func TestRubyKeepsToTheGrid(t *testing.T) {
-	v := vm(t)
+	v := sharedVM(t)
 	v.SetCapabilities([]string{rubyvm.CapLink})
 	if _, err := v.StopAll(); err != nil {
 		t.Fatal(err)

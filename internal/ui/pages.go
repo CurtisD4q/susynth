@@ -204,7 +204,7 @@ var soundGroups = []struct{ name, blurb string }{
 	{"Drum synths", "Sonic Pi's sc808 drums: synth :sc808_bassdrum"},
 	{"Samples", "Sonic Pi sample names played by susynth's own drums"},
 	{"Effects", "with_fx :name do … end; other Sonic Pi effects are skipped with a note"},
-	{"Plug-ins", "CLAP instruments on this computer: use_plugin \"name\", then play notes"},
+	{"Plug-ins", "CLAP and VST3 instruments on this computer: use_plugin \"name\", then play notes"},
 	{"Sample banks", "your WAV folders: sample :bank, n — or sample :file for one file"},
 }
 

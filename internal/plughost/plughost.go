@@ -1,5 +1,5 @@
 // Package plughost is what runs inside susynth-plughost, the helper program
-// CLAP (and later VST3) plug-ins run in, so a plug-in that crashes ends that
+// CLAP and VST3 plug-ins run in, so a plug-in that crashes ends that
 // program and not susynth.
 //
 // It speaks the pmin-tools helper protocol: it greets with its protocol and
@@ -10,13 +10,14 @@
 //	scan                                     → plug<TAB>format<TAB>id<TAB>name<TAB>vendor<TAB>kind<TAB>path …
 //	load <path> <id>                         → loaded<TAB>handle<TAB>name<TAB>kind
 //	params <h>                               → param<TAB>id<TAB>name<TAB>min<TAB>max<TAB>default …
-//	activate <h> <rate> <maxframes>
+//	activate <h> <rate> <maxframes> [offline]  offline: rendering to a file, so take the time each block needs
 //	note <h> on|off <key> <velocity> <frame>
 //	set <h> <param id> <value> <frame>
 //	run <h> <frames> [<base64 input>]        → audio<TAB>base64 of interleaved float32 LE
 //	save <h>                                 → state<TAB>base64
 //	restore <h> <base64>
 //	close <h>
+//	preset <h> <file>                        load a preset file (.vstpreset, for VST3)
 //	shm <path> <maxframes>                   map memory shared with susynth
 //	tick <h> <frames> [<events>]             → audio<TAB>base64, without shm
 //
@@ -38,6 +39,8 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -46,6 +49,7 @@ import (
 	"github.com/CurtisD4q/pmin-tools/helper"
 	"github.com/susynth/susynth/internal/plugin"
 	"github.com/susynth/susynth/internal/plugin/clap"
+	"github.com/susynth/susynth/internal/plugin/vst3"
 )
 
 // Protocol and Version are what the host speaks; susynth checks them
@@ -58,7 +62,7 @@ const (
 // Registry is the formats the host can load.
 func Registry() *plugin.Registry {
 	r := &plugin.Registry{}
-	r.Register(clap.Format{})
+	r.Register(clap.Format{}, vst3.Format{})
 	return r
 }
 
@@ -179,6 +183,9 @@ func (h *host) do(f []string) error {
 			return err
 		}
 		frames, _ := strconv.Atoi(f[3])
+		if o, ok := in.(plugin.Offliner); ok {
+			o.SetOffline(len(f) > 4 && f[4] == "offline")
+		}
 		return in.Activate(num(f[2]), frames)
 	case "note":
 		if err := need(f, 6); err != nil {
@@ -253,6 +260,15 @@ func (h *host) do(f []string) error {
 			in.Close()
 			delete(h.insts, n)
 		}
+	case "preset":
+		if err := need(f, 3); err != nil {
+			return err
+		}
+		in, err := h.inst(f[1])
+		if err != nil {
+			return err
+		}
+		return loadPreset(in, f[2])
 	case "shm":
 		if err := need(f, 3); err != nil {
 			return err
@@ -306,6 +322,30 @@ func (h *host) do(f []string) error {
 		return fmt.Errorf("%s: not known to this plug-in host", f[0])
 	}
 	return nil
+}
+
+// loadPreset gives a plug-in the sound saved in a preset file.
+func loadPreset(in plugin.Instance, path string) error {
+	info := in.Info()
+	if info.Format != "vst3" || !strings.EqualFold(filepath.Ext(path), ".vstpreset") {
+		return fmt.Errorf("only .vstpreset files, for VST3 plug-ins, can be loaded so far (%s is %s)", info.Name, strings.ToUpper(info.Format))
+	}
+	fi, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if fi.Size() > 256<<20 {
+		return fmt.Errorf("%s is too big to be a preset", filepath.Base(path))
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	st, err := vst3.PresetState(b, info.ID)
+	if err != nil {
+		return err
+	}
+	return in.LoadState(st)
 }
 
 // MaxBlock is the most frames one block may carry.

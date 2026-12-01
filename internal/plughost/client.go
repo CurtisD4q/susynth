@@ -11,6 +11,7 @@ import (
 	"github.com/CurtisD4q/pmin-tools/action"
 	"github.com/CurtisD4q/pmin-tools/helper"
 	"github.com/susynth/susynth/internal/plugin/clap"
+	"github.com/susynth/susynth/internal/plugin/vst3"
 )
 
 // HostConfig says how to run the plug-in host and what to tell susynth.
@@ -70,7 +71,7 @@ func fileExists(p string) bool {
 }
 
 // Supported says whether any plug-in format can be hosted on this system.
-func Supported() bool { return clap.Supported }
+func Supported() bool { return clap.Supported || vst3.Supported }
 
 // Open makes the Session a set's plug-ins play through, or says why there
 // can be none here (the helper program is missing, or no plug-in format

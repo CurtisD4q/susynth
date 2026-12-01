@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"os"
 	"os/exec"
@@ -16,6 +17,7 @@ import (
 	"github.com/susynth/susynth/internal/plughost"
 	"github.com/susynth/susynth/internal/plugin"
 	"github.com/susynth/susynth/internal/rubyvm"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // Run with PLUGHOST_TEST set, the test binary is the plug-in host.
@@ -27,6 +29,34 @@ func TestMain(m *testing.M) {
 		return
 	}
 	os.Exit(m.Run())
+}
+
+// A Ruby sandbox takes a good deal of memory, and under the race detector
+// much more, so the tests here and in link_test.go share one: each begins
+// by stopping whatever the last left running.
+var (
+	sharedOnce sync.Once
+	sharedRuby *rubyvm.VM
+)
+
+func sharedVM(t *testing.T) *rubyvm.VM {
+	t.Helper()
+	sharedOnce.Do(func() {
+		v := rubyvm.Start(filepath.Join(os.TempDir(), "susynth-test-wasm"))
+		v.SetTables(synth.SynthNames(), synth.SampleNames())
+		select {
+		case <-v.Ready():
+		case <-time.After(5 * time.Minute):
+		}
+		sharedRuby = v
+	})
+	if sharedRuby == nil || !sharedRuby.IsReady() {
+		t.Fatalf("Ruby did not start: %v", sharedRuby.Err())
+	}
+	if _, err := sharedRuby.StopAll(); err != nil {
+		t.Fatal(err)
+	}
+	return sharedRuby
 }
 
 // testSynthDir builds the test CLAP synth into a folder of its own.
@@ -47,6 +77,17 @@ func testSynthDir(t *testing.T) string {
 	if b, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, b)
 	}
+	// and the VST3 one, as a bundle, where VST3 can be hosted
+	if arch := map[string]string{"amd64": "x86_64", "arm64": "aarch64"}[runtime.GOARCH]; runtime.GOOS == "linux" && arch != "" {
+		so := filepath.Join(dir, "TestSynth.vst3", "Contents", arch+"-linux")
+		if err := os.MkdirAll(so, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		src := filepath.Join("..", "plugin", "vst3", "testdata", "testsynth.c")
+		if b, err := exec.Command(cc, "-shared", "-fPIC", "-O2", "-o", filepath.Join(so, "TestSynth.so"), src, "-lm").CombinedOutput(); err != nil {
+			t.Fatalf("%v\n%s", err, b)
+		}
+	}
 	return dir
 }
 
@@ -56,11 +97,11 @@ func pluginRender(t *testing.T, code string, secs float64, noShm bool) ([]float3
 	dir := testSynthDir(t)
 	exe, _ := os.Executable()
 	var said []string
-	s := plughost.NewSession(plughost.SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "CLAP_PATH=" + dir, "HOME=" + dir},
+	s := plughost.NewSession(plughost.SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "CLAP_PATH=" + dir, "VST3_PATH=" + dir, "HOME=" + dir},
 		Rate: engine.SampleRate, MaxFrames: 4096, Wait: true, NoShm: noShm,
 		Log: func(text string, warn bool) { said = append(said, text) }})
 	defer s.Close()
-	v := vm(t)
+	v := sharedVM(t)
 	v.SetCapabilities([]string{rubyvm.CapPlugins})
 	e := engine.New()
 	e.SetPlugins(s)
@@ -134,6 +175,31 @@ end
 	}
 }
 
+// A VST3 plug-in plays from the same code as a CLAP one, sample for sample
+// (the two test synths make the same sound).
+func TestVST3PlaysFromCode(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("VST3 is hosted on Linux only so far")
+	}
+	code := "use_bpm 120\nuse_plugin %q\nplugin_set \"Gain\", 0.5\nplay :a4, sustain: 0.5, amp: 0.5\nsleep 1\nplay [:c4, :e4], sustain: 0.25, gain: 0.2\nsleep 1\n"
+	vst, _, said := pluginRender(t, fmt.Sprintf(code, "Test Synth 3"), 1, false)
+	if !strings.Contains(strings.Join(said, "\n"), "plug-in Test Synth 3 is ready") {
+		t.Fatalf("said %q", said)
+	}
+	clap, _, _ := pluginRender(t, fmt.Sprintf(code, "clap:Test Synth"), 1, false)
+	var peak, worst float64
+	for i := range vst {
+		peak = math.Max(peak, math.Abs(float64(vst[i])))
+		worst = math.Max(worst, math.Abs(float64(vst[i]-clap[i])))
+	}
+	if peak < 0.1 {
+		t.Fatalf("the VST3 plug-in is silent (peak %v)", peak)
+	}
+	if worst > 1e-6 {
+		t.Errorf("VST3 and CLAP differ by up to %v (peak %v)", worst, peak)
+	}
+}
+
 // A plug-in that is not installed does not stop the music: the built-in
 // stand-in plays its notes and the person is told once.
 func TestMissingPluginPlaysTheStandIn(t *testing.T) {
@@ -154,7 +220,7 @@ func TestMissingPluginPlaysTheStandIn(t *testing.T) {
 // Without plug-ins on this machine the same code still runs, on the
 // built-in synth, with one warning.
 func TestPluginCodeRunsWithoutPlugins(t *testing.T) {
-	v := vm(t)
+	v := sharedVM(t)
 	v.SetCapabilities(nil)
 	var out []float32
 	notes, err := Render(v, engine.New(), "use_plugin \"Surge XT\"\nplugin_set \"Cutoff\", 0.2\nplay 60, cutoff: 0.4\nsleep 1\n", 1,
@@ -185,10 +251,10 @@ func TestPluginCodeRunsWithoutPlugins(t *testing.T) {
 func TestPluginPlaysLive(t *testing.T) {
 	dir := testSynthDir(t)
 	exe, _ := os.Executable()
-	ps := plughost.NewSession(plughost.SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "CLAP_PATH=" + dir, "HOME=" + dir},
+	ps := plughost.NewSession(plughost.SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "CLAP_PATH=" + dir, "VST3_PATH=" + dir, "HOME=" + dir},
 		Rate: engine.SampleRate, MaxFrames: 4096})
 	defer ps.Close()
-	v := vm(t)
+	v := sharedVM(t)
 	v.SetCapabilities([]string{rubyvm.CapPlugins})
 	e := engine.New()
 	e.SetPlugins(ps)

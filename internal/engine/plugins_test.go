@@ -30,6 +30,7 @@ func newFakeHost() *fakeHost {
 }
 
 func (f *fakeHost) Want(name string)                 {}
+func (f *fakeHost) Preset(name, path string)         {}
 func (f *fakeHost) Status(name string) plugin.Status { return f.status[name] }
 func (f *fakeHost) Quiet()                           { f.quiet++; clear(f.held) }
 func (f *fakeHost) Out(name string) []float32        { return f.out[name] }

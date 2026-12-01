@@ -54,7 +54,7 @@ var settingRows = [numSettings]settingRow{
 	setMidiDev:   {"MIDI output", "←→ cycle detected devices · Enter to type a device path, e.g. /dev/snd/midiC1D0"},
 	setMidiClock: {"MIDI clock", "send clock, start and stop so external gear follows susynth's tempo"},
 	setMidiIn:    {"MIDI input", "keys and knobs as cues: sync \"/midi*/note_on\", get \"/midi*/control_change\" · ←→ cycle devices · Enter to type a path"},
-	setPlugins:   {"Plug-ins", "CLAP instruments for use_plugin \"name\" (the Sounds page lists them) · Enter adds folders to look in, and looks again"},
+	setPlugins:   {"Plug-ins", "CLAP and VST3 instruments for use_plugin \"name\" (the Sounds page lists them) · Enter adds folders to look in, and looks again"},
 	setSamples:   {"Samples", "Enter reloads the samples folder (one sub-folder per bank of .wav files)"},
 	setAutoLoad:  {"Reopen last set", "load the set you were editing when susynth starts"},
 	setRefresh:   {"Screen refresh", "playhead redraw rate; 15 Hz is lighter on slow terminals"},

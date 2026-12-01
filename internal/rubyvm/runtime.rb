@@ -2224,27 +2224,33 @@ end
 
 def __plugin_key(k) = k.to_s.downcase.gsub(/[^a-z0-9]/, "")
 
-def __plugin_want(name)
+def __plugin_want(name, preset = nil)
   return unless name
   unless __cap?(:plugins)
     __warn_once("noplug", "plug-ins can't run here (the susynth-plughost helper is missing, or this system isn't supported yet); the built-in synth plays instead")
     return
   end
+  if preset
+    raise ArgumentError, "preset: is the path of a preset file, like preset: \"~/sounds/keys.vstpreset\"" unless preset.is_a?(String) && !preset.strip.empty?
+    name = "#{name}\x1f#{preset.strip.tr("\x1f", " ")}"
+  end
   __emit("gu", name, {})
 end
 
-def use_plugin(name, &blk)
+# use_plugin "sfizz", preset: "~/sounds/piano.vstpreset" also loads a preset
+# file: the plug-in's sound as a VST3 host saved it.
+def use_plugin(name, preset: nil, &blk)
   raise ArgumentError, "use_plugin does not take a block, use with_plugin" if blk
   n = __plugin_name(name)
   __top_set(:plugin, n)
-  __plugin_want(n)
+  __plugin_want(n, preset)
   n
 end
 
-def with_plugin(name, &blk)
+def with_plugin(name, preset: nil, &blk)
   raise ArgumentError, "with_plugin needs a block" unless blk
   n = __plugin_name(name)
-  __plugin_want(n)
+  __plugin_want(n, preset)
   __with(:plugin, n, &blk)
 end
 

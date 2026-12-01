@@ -73,6 +73,14 @@ type Instance interface {
 	Close() error
 }
 
+// Offliner is an Instance that can be told it is rendering to a file, not
+// playing live: it may then take as long as it needs over each block (wait
+// for samples to load from disk, say) rather than play what it has in
+// time. Call it before Activate.
+type Offliner interface {
+	SetOffline(offline bool)
+}
+
 // Format is a family of plug-ins (the Abstract Factory): it finds its kind
 // of plug-in and makes instances of them.
 type Format interface {

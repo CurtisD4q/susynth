@@ -81,6 +81,8 @@ type plug struct {
 
 	state  []byte // its settings when it loaded
 	failed error
+	preset string // the preset file a set asked for, and
+	loaded string // the one it has
 
 	sent bool // the Tick in hand asked it for a block
 	out  []float32
@@ -247,9 +249,21 @@ func (s *Session) Found() []plugin.Info {
 }
 
 // Resolve finds the installed plug-in a name means: its id, its name
-// whatever the case, or the one plug-in whose name contains it.
+// whatever the case, or the one plug-in whose name contains it. A format
+// and a colon before the name ("vst3:Dexed") keeps to that format.
 func Resolve(found []plugin.Info, name string) (plugin.Info, error) {
 	want := key(name)
+	// "vst3:Surge XT" or "clap:Surge XT" picks between two kinds of the
+	// same plug-in; without, the first found (CLAP before VST3) is used
+	if format, rest, ok := strings.Cut(want, ":"); ok && (format == "clap" || format == "vst3") {
+		var of []plugin.Info
+		for _, i := range found {
+			if i.Format == format {
+				of = append(of, i)
+			}
+		}
+		found, want, name = of, strings.TrimSpace(rest), strings.TrimSpace(name[len(format)+1:])
+	}
 	var part []plugin.Info
 	for _, i := range found {
 		if i.ID == name || strings.ToLower(i.Name) == want {
@@ -332,9 +346,53 @@ func (p *plug) load() {
 			}
 		}
 	}
+	p.syncPreset()
 	p.life.To(plugin.Loaded)
 	p.life.To(plugin.Active)
 	s.log(false, "plug-in %s is ready", info.Name)
+}
+
+// Preset has a plug-in load a preset file (a .vstpreset, for a VST3
+// plug-in): now if it is ready, or as soon as it is. Asking again for the
+// one it has does nothing.
+func (s *Session) Preset(name, path string) {
+	p := s.plug(name)
+	if p == nil {
+		return
+	}
+	p.evmu.Lock()
+	p.preset = path
+	p.evmu.Unlock()
+	apply := func() {
+		p.lock <- struct{}{}
+		defer func() { <-p.lock }()
+		if p.life.State().Sounding() {
+			p.syncPreset()
+		}
+	}
+	if s.cfg.Wait {
+		apply()
+		return
+	}
+	go apply()
+}
+
+// syncPreset loads the preset asked for, if it is not the one loaded. The
+// caller holds the lock.
+func (p *plug) syncPreset() {
+	p.evmu.Lock()
+	want, have := p.preset, p.loaded
+	p.evmu.Unlock()
+	if want == "" || want == have {
+		return
+	}
+	_, err := p.ask(60*time.Second, "preset\t1\t%s", strings.NewReplacer("\t", " ", "\n", " ").Replace(want))
+	p.evmu.Lock()
+	p.loaded = want // right or wrong, it is not tried again until another is asked for
+	p.evmu.Unlock()
+	if err != nil {
+		p.s.log(true, "plug-in %s: preset %s: %v", p.info.Name, want, strings.TrimPrefix(err.Error(), "refused: "))
+	}
 }
 
 // setup readies a helper that has just started: shared memory, the
@@ -381,7 +439,11 @@ func (p *plug) setup() error {
 	p.evmu.Lock()
 	p.plist, p.byKey = plist, byKey
 	p.evmu.Unlock()
-	if _, err := p.ask(30*time.Second, "activate\t1\t%g\t%d", s.cfg.Rate, s.cfg.MaxFrames); err != nil {
+	mode := ""
+	if s.cfg.Wait {
+		mode = "\toffline" // a render: the plug-in may take the time it needs
+	}
+	if _, err := p.ask(30*time.Second, "activate\t1\t%g\t%d%s", s.cfg.Rate, s.cfg.MaxFrames, mode); err != nil {
 		return err
 	}
 	return nil
@@ -424,6 +486,12 @@ func (p *plug) crashed(gone bool) {
 		err := p.setup()
 		if err == nil && p.state != nil {
 			_, err = p.ask(30*time.Second, "restore\t1\t%s", base64.StdEncoding.EncodeToString(p.state))
+		}
+		if err == nil {
+			p.evmu.Lock()
+			p.loaded = ""
+			p.evmu.Unlock()
+			p.syncPreset()
 		}
 		if err != nil {
 			if p.life.State() == plugin.Recovering {

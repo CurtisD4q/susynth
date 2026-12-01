@@ -103,6 +103,11 @@ func (a *App) applyPlugins() {
 			dirs = append(dirs, paths.Expand(d))
 		}
 		env = append(env, "CLAP_PATH="+strings.Join(dirs, string(os.PathListSeparator)))
+		dirs = filepath.SplitList(os.Getenv("VST3_PATH"))
+		for _, d := range filepath.SplitList(a.cfg.PluginDirs) {
+			dirs = append(dirs, paths.Expand(d))
+		}
+		env = append(env, "VST3_PATH="+strings.Join(dirs, string(os.PathListSeparator)))
 	}
 	seq := a.seq
 	s, err := plughost.Open(plughost.SessionConfig{Env: env, Rate: engine.SampleRate, MaxFrames: 4096,

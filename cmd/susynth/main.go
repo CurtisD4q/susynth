@@ -38,7 +38,7 @@ usage:
   susynth samples install NAME     download one into the samples folder (tr808, vcsl, vsco)
   susynth devices                  list detected audio outputs and MIDI devices
   susynth link [-bpm n]            watch the Link session on the network: peers, tempo, beat
-  susynth plugins [name]           list the CLAP plug-ins found, or one's controls (Linux and macOS)
+  susynth plugins [name]           list the CLAP and VST3 plug-ins found, or one's controls
   susynth install [--system]       put susynth on your PATH (~/.local/bin, or /usr/local)
   susynth uninstall                take it off again; your sets and samples are kept
 
@@ -280,9 +280,18 @@ func render(args []string) int {
 		fmt.Fprintln(os.Stderr, "susynth:", err)
 		return 1
 	}
-	closePlugins := openPlugins(vm, e)
+	var tape *plughost.Tape
+	if *stems {
+		tape = plughost.NewTape()
+		defer tape.Close()
+	}
+	closePlugins := openPlugins(vm, e, tape)
 	ns, err := live.Render(vm, e, code, *secs, w.Write)
 	closePlugins()
+	if tape != nil && tape.Err() != nil {
+		fmt.Fprintln(os.Stderr, "susynth: keeping the plug-ins' sound for the stems:", tape.Err())
+		return 1
+	}
 	errs := printNotes(in, ns)
 	if cerr := w.Close(); err == nil {
 		err = cerr
@@ -296,15 +305,16 @@ func render(args []string) int {
 		return 1
 	}
 	if *stems {
-		return renderStems(vm, code, *out, *secs, e.Played(), trace)
+		return renderStems(vm, code, *out, *secs, e.Played(), trace, tape)
 	}
 	return 0
 }
 
 // renderStems renders the set again once per track that played, with only
 // that track heard, into out's name with the track's: set.drums.wav. Each
-// uses the full mix's limiter gain, so the stems add up to the mix.
-func renderStems(vm *rubyvm.VM, code, out string, secs float64, tracks []string, trace *engine.LimiterTrace) int {
+// uses the full mix's limiter gain, and what the plug-ins played in it, so
+// the stems add up to the mix.
+func renderStems(vm *rubyvm.VM, code, out string, secs float64, tracks []string, trace *engine.LimiterTrace, tape *plughost.Tape) int {
 	base := strings.TrimSuffix(out, filepath.Ext(out))
 	used := map[string]bool{}
 	for _, name := range tracks {
@@ -317,9 +327,11 @@ func renderStems(vm *rubyvm.VM, code, out string, secs float64, tracks []string,
 			fmt.Fprintln(os.Stderr, "susynth:", err)
 			return 1
 		}
-		closePlugins := openPlugins(vm, e) // fresh for each stem, so each starts the same
+		// the plug-ins are not played again: each stem hears what they
+		// played in the full mix, so the stems add up to it even when a
+		// plug-in never plays the same thing twice
+		e.SetPlugins(tape.Replay())
 		_, err = live.Render(vm, e, code, secs, w.Write)
-		closePlugins()
 		if cerr := w.Close(); err == nil {
 			err = cerr
 		}
@@ -407,7 +419,7 @@ func samplePacks(args []string) int {
 // they are there. Without them (no helper beside susynth, or a system they
 // do not run on yet) it does nothing, and a set's plug-in notes go to a
 // built-in synth. The caller closes what it returns.
-func openPlugins(vm *rubyvm.VM, e *engine.Engine) func() {
+func openPlugins(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape) func() {
 	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true,
 		Log: func(text string, warn bool) {
 			if warn {
@@ -418,9 +430,18 @@ func openPlugins(vm *rubyvm.VM, e *engine.Engine) func() {
 		vm.SetCapabilities(nil)
 		return func() {}
 	}
-	e.SetPlugins(s)
 	vm.SetCapabilities([]string{rubyvm.CapPlugins})
-	return s.Close
+	if tape == nil {
+		e.SetPlugins(s)
+		return s.Close
+	}
+	// a render with stems: keep what each plug-in plays, for the stems
+	rec := tape.Record(s)
+	e.SetPlugins(rec)
+	return func() {
+		tape.Finish(rec)
+		s.Close()
+	}
 }
 
 // listPlugins lists the plug-ins this machine has, or one plug-in's
@@ -461,7 +482,7 @@ func listPlugins(args []string) int {
 		fmt.Printf("  %-28s %-10s %-11s %s\n      %s  (%s)\n", i.Name, i.Format, i.Kind, i.Vendor, i.Path, i.ID)
 	}
 	if len(found) == 0 {
-		fmt.Println("no plug-ins found; CLAP plug-ins go in ~/.clap or /usr/lib/clap (or a folder in CLAP_PATH)")
+		fmt.Println("no plug-ins found; CLAP plug-ins go in ~/.clap or /usr/lib/clap (or a folder in CLAP_PATH), VST3 in ~/.vst3 or /usr/lib/vst3 (or VST3_PATH)")
 	} else {
 		fmt.Println("\nsusynth plugins \"name\" lists a plug-in's controls; use_plugin \"name\" plays it from code")
 	}
