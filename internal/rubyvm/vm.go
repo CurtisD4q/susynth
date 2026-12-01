@@ -388,6 +388,19 @@ func (v *VM) Kill(name string) ([]Msg, error) {
 	return v.Call("kill\t"+name, "", 2*time.Second)
 }
 
+// Cue hands Ruby a cue from outside (an OSC message, a MIDI note) at time
+// at: threads that sync on path, or on a pattern it matches, wake then,
+// and get(path) returns args. Each arg is typed: "i:3", "f:0.5", "s:text",
+// "T:", "F:" or "N:".
+func (v *VM) Cue(at float64, path string, args []string) ([]Msg, error) {
+	clean := strings.NewReplacer("\t", " ", "\n", " ")
+	f := []string{"xcue", fmt.Sprintf("%.6f", at), clean.Replace(path)}
+	for _, a := range args {
+		f = append(f, clean.Replace(a))
+	}
+	return v.Call(strings.Join(f, "\t"), "", 2*time.Second)
+}
+
 // Check reports syntax errors without running anything.
 func (v *VM) Check(code string) ([]Msg, error) {
 	return v.Call(fmt.Sprintf("chk\t%d", len(code)), code, 5*time.Second)

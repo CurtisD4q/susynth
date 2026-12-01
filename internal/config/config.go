@@ -27,6 +27,8 @@ type Config struct {
 	Internal   bool   `json:"internal_synth"` // play through the built-in synth
 	OSC        bool   `json:"osc_enabled"`    // send notes to SuperDirt
 	OSCAddr    string `json:"osc_addr"`       // host:port
+	OSCIn      bool   `json:"osc_in"`         // take OSC messages in as cues (sync "/osc*/…")
+	OSCInPort  int    `json:"osc_in_port"`    // the port they come in on (Sonic Pi's is 4560)
 	MidiDev    string `json:"midi_device"`    // raw MIDI device path, "" = off
 	MidiClock  bool   `json:"midi_clock"`     // send clock/start/stop to the MIDI device
 	SamplesDir string `json:"samples_dir"`    // "" = <data dir>/samples
@@ -35,7 +37,7 @@ type Config struct {
 // Default returns first-run settings.
 func Default() Config {
 	return Config{Theme: "default", Sink: "auto", BPM: 120, AutoLoad: true, Hints: true, FrameHz: 30, ChangeOn: "beat",
-		Internal: true, OSCAddr: "127.0.0.1:57120", MidiClock: true}
+		Internal: true, OSCAddr: "127.0.0.1:57120", OSCInPort: 4560, MidiClock: true}
 }
 
 func file() string { return filepath.Join(paths.ConfigDir(), "config.json") }

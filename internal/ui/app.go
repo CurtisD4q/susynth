@@ -28,6 +28,7 @@ import (
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/journal"
 	"github.com/susynth/susynth/internal/live"
+	"github.com/susynth/susynth/internal/osc"
 	"github.com/susynth/susynth/internal/paths"
 	"github.com/susynth/susynth/internal/rubyvm"
 )
@@ -109,6 +110,8 @@ type App struct {
 	runEpoch  map[int]int // run id -> len(lineEdits) when it ran
 
 	vm        *rubyvm.VM
+	oscIn     *osc.Server // OSC in, when on (outputs.go)
+	oscInPort int
 	seq       *live.Seq
 	seqCancel context.CancelFunc
 	waitToast bool
@@ -158,6 +161,7 @@ func Run(o Options) error {
 	a := newApp(cfg)
 	// Ruby boots in the background; the editor is usable straight away
 	a.vm = rubyvm.Start(paths.CacheDir())
+	a.vm.SetCapabilities([]string{rubyvm.CapOSC})
 	a.seq = live.New(a.vm, a.eng)
 	a.seq.SetChangeOn(cfg.ChangeOn)
 	sctx, scancel := context.WithCancel(context.Background())
@@ -223,6 +227,9 @@ func (a *App) shutdown() {
 		_ = d
 	}
 	a.seqCancel()
+	if a.oscIn != nil {
+		a.oscIn.Close()
+	}
 	a.vm.Close()
 	a.eng.SetOutputs(nil)
 	for _, o := range a.outs {
@@ -817,6 +824,16 @@ func (a *App) finishPrompt(kind, name string) {
 			return
 		}
 		a.cfg.OSCAddr = name
+		a.applyOutputs()
+		a.saveConfig()
+		return
+	case "oscinport":
+		var port int
+		if _, err := fmt.Sscan(name, &port); err != nil || port < 1 || port > 65535 {
+			a.say("use a port number from 1 to 65535", true)
+			return
+		}
+		a.cfg.OSCInPort, a.cfg.OSCIn = port, true
 		a.applyOutputs()
 		a.saveConfig()
 		return

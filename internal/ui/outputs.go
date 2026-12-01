@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"fmt"
+
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/osc"
 )
@@ -16,4 +18,40 @@ func openOSC(addr string) (engine.Output, error) {
 		return nil, err
 	}
 	return o, nil
+}
+
+// oscSender is the output that sends what osc and osc_send in code make.
+func (a *App) oscSender() engine.Output { return osc.NewSender() }
+
+// applyOSCIn starts, moves or stops the OSC listener to match the
+// settings. It listens on this computer only. Each message becomes a cue
+// named as in Sonic Pi: "/osc:127.0.0.1:53000/trigger/kick".
+func (a *App) applyOSCIn() error {
+	want := a.cfg.OSCIn
+	if a.oscIn != nil && (!want || a.oscInPort != a.cfg.OSCInPort) {
+		a.oscIn.Close()
+		a.oscIn = nil
+	}
+	if !want || a.oscIn != nil {
+		return nil
+	}
+	if a.cfg.OSCInPort < 1 || a.cfg.OSCInPort > 65535 {
+		return fmt.Errorf("port %d is not a port number", a.cfg.OSCInPort)
+	}
+	seq := a.seq
+	srv, err := osc.Listen(fmt.Sprintf("127.0.0.1:%d", a.cfg.OSCInPort), func(from string, m osc.Msg) {
+		if seq == nil {
+			return
+		}
+		args := make([]string, len(m.Args))
+		for i, x := range m.Args {
+			args[i] = osc.Code(x)
+		}
+		seq.ExternalCue("/osc:"+from+m.Addr, args)
+	})
+	if err != nil {
+		return err
+	}
+	a.oscIn, a.oscInPort = srv, a.cfg.OSCInPort
+	return nil
 }

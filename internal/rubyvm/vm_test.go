@@ -687,3 +687,83 @@ func TestProtocolAndCapabilities(t *testing.T) {
 		t.Fatal(logs)
 	}
 }
+
+// osc sends on time to use_osc's host and port; osc_send names its own.
+func TestOSCSend(t *testing.T) {
+	v := vm(t)
+	_, other := run(t, v, `
+use_bpm 60
+live_loop :o do
+  use_osc "localhost", 57000
+  osc "/hello", 1, 0.5, "hi", :sym, true
+  sleep 1
+  osc_send "10.0.0.2", 9000, "/x"
+  with_osc "127.0.0.1", 4561 do
+    osc "/y", 2
+  end
+  stop
+end
+`, 3)
+	var got []string
+	for _, m := range other {
+		if m.Kind() == "osc" {
+			got = append(got, strings.Join(append([]string{m.Arg(0)[:4]}, m[4:]...), " "))
+		}
+	}
+	want := []string{
+		"0.00 localhost 57000 /hello i:1 f:0.5 s:hi s:sym T:",
+		"1.00 10.0.0.2 9000 /x",
+		"1.00 127.0.0.1 4561 /y i:2",
+	}
+	if strings.Join(got, " | ") != strings.Join(want, " | ") {
+		t.Fatalf("got %q", got)
+	}
+	_, other = run(t, v, `live_loop(:bad) { osc "nope"; sleep 1 }`, 1)
+	if logs := strings.Join(flat(other), " | "); !strings.Contains(logs, "starts with /") {
+		t.Fatal(logs)
+	}
+}
+
+// A cue from outside wakes threads that sync on its path or a pattern,
+// at the time it is given, and get reads its value.
+func TestExternalCues(t *testing.T) {
+	v := vm(t)
+	evs, _ := run(t, v, `
+use_bpm 60
+live_loop :exact do
+  v = sync "/osc:127.0.0.1:5000/trigger/kick"
+  sample :bd_haus, amp: v[0]
+end
+live_loop :pattern do
+  sync "/osc*/trigger/*"
+  play 60
+end
+`, 1)
+	if len(evs) != 0 {
+		t.Fatalf("played before any cue: %v", summary(evs))
+	}
+	ms, err := v.Cue(1.5, "/osc:127.0.0.1:5000/trigger/kick", []string{"f:0.25", "s:x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	more, err := v.Advance(3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evs = nil
+	for _, m := range append(ms, more...) {
+		if m.Kind() == "ev" {
+			evs = append(evs, m)
+		}
+	}
+	if s := summary(evs); !strings.Contains(s, "1.500 exact bd_haus") || !strings.Contains(s, "1.500 pattern") || len(evs) != 2 {
+		t.Fatalf("%s", s)
+	}
+	if !strings.Contains(evs[0].Arg(5)+evs[1].Arg(5), "amp=0.25") {
+		t.Fatalf("value not passed: %v", flat(evs))
+	}
+	_, other := run(t, v, `puts get("/osc:127.0.0.1:5000/trigger/kick").inspect, get("/osc*/trigger/kick").inspect`, 1)
+	if logs := strings.Join(flat(other), " | "); !strings.Contains(logs, `[0.25, "x"]`) {
+		t.Fatal(logs)
+	}
+}

@@ -20,6 +20,7 @@ const (
 	setInternal
 	setOSC
 	setOSCAddr
+	setOSCIn
 	setMidiDev
 	setMidiClock
 	setSamples
@@ -38,6 +39,7 @@ var settingRows = [numSettings]settingRow{
 	setInternal:  {"Internal synth", "off = only OSC/MIDI devices make sound (events still flow)"},
 	setOSC:       {"OSC → SuperDirt", "send every note to SuperDirt as /dirt/play bundles over UDP"},
 	setOSCAddr:   {"OSC address", "Enter to edit host:port (SuperDirt default 127.0.0.1:57120)"},
+	setOSCIn:     {"OSC in", "take OSC messages from this computer as cues: sync \"/osc*/trigger\" · Enter to set the port (Sonic Pi's is 4560)"},
 	setMidiDev:   {"MIDI output", "←→ cycle detected devices · Enter to type a device path, e.g. /dev/snd/midiC1D0"},
 	setMidiClock: {"MIDI clock", "send clock, start and stop so external gear follows susynth's tempo"},
 	setSamples:   {"Samples", "Enter reloads the samples folder (one sub-folder per bank of .wav files)"},
@@ -68,6 +70,11 @@ func (a *App) settingValue(i int) string {
 		return onOff(a.cfg.OSC)
 	case setOSCAddr:
 		return a.cfg.OSCAddr
+	case setOSCIn:
+		if !a.cfg.OSCIn {
+			return "off"
+		}
+		return fmt.Sprintf("on, port %d", a.cfg.OSCInPort)
 	case setMidiDev:
 		if a.cfg.MidiDev == "" {
 			return "off"
@@ -145,6 +152,13 @@ func (a *App) changeSetting(i, d int, enter bool) {
 			a.startPrompt("oscaddr", "OSC host:port: ", a.cfg.OSCAddr)
 		}
 		return
+	case setOSCIn:
+		if enter {
+			a.startPrompt("oscinport", "OSC in port: ", fmt.Sprint(a.cfg.OSCInPort))
+			return
+		}
+		a.cfg.OSCIn = !a.cfg.OSCIn
+		a.applyOutputs()
 	case setMidiDev:
 		if enter {
 			a.startPrompt("mididev", "MIDI device path (empty = off): ", a.cfg.MidiDev)
@@ -210,8 +224,12 @@ func (a *App) stepAudio(d int) {
 
 // applyOutputs (re)creates the OSC and MIDI outputs from the config.
 func (a *App) applyOutputs() {
-	var next []engineOutput
+	next := []engineOutput{a.oscSender()}
 	var problems []string
+	if err := a.applyOSCIn(); err != nil {
+		problems = append(problems, "OSC in: "+err.Error())
+		a.cfg.OSCIn = false
+	}
 	if a.cfg.OSC {
 		if o, err := openOSC(a.cfg.OSCAddr); err != nil {
 			problems = append(problems, "OSC: "+err.Error())

@@ -16,6 +16,7 @@ const (
 	KindStop              // transport stopped at At
 	KindPanic             // silence everything now (hush)
 	KindRaw               // raw MIDI bytes (Event.Data) at At, from midi_note_on and friends
+	KindOSC               // an OSC message (Event.Data) for Event.To at At, from osc in code
 )
 
 // Event is what external outputs (OSC, MIDI) receive. Times are wall-clock,
@@ -29,7 +30,8 @@ type Event struct {
 	Params synth.Params
 	Dur    time.Duration
 	BPM    float64
-	Data   []byte // KindRaw: the MIDI message
+	Data   []byte // KindRaw: the MIDI message; KindOSC: the OSC message
+	To     string // KindOSC: host:port
 }
 
 // Output receives events. Emit is called with the engine lock held, so it

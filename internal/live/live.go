@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/osc"
 	"github.com/susynth/susynth/internal/rubyvm"
 	"github.com/susynth/susynth/internal/synth"
 )
@@ -152,6 +154,23 @@ func (s *Seq) tick() {
 	if err != nil {
 		s.crashed(err)
 	}
+}
+
+// ExternalCue hands Ruby a cue from outside: an OSC message ("/osc:127.0.0.1:53000/trigger")
+// or a MIDI message. It happens at the time Ruby has reached, so whatever
+// a thread does when it wakes is heard as soon as the music can take it.
+func (s *Seq) ExternalCue(path string, args []string) error {
+	s.vm.Lock()
+	defer s.vm.Unlock()
+	s.mu.Lock()
+	running, h := s.running, s.horizon
+	s.mu.Unlock()
+	if !running || !s.VM.IsReady() {
+		return nil
+	}
+	ms, err := s.VM.Cue(h, path, args)
+	s.dispatch(ms, "")
+	return err
 }
 
 // SetChangeOn says when a run reaches music that is already playing: OnBeat,
@@ -400,6 +419,15 @@ func (s *Seq) dispatch(ms []rubyvm.Msg, waits string) {
 				continue
 			}
 			hits = append(hits, h)
+		case "osc":
+			// time, thread, line, host, port, address, typed arguments
+			t, err := strconv.ParseFloat(m.Arg(0), 64)
+			if err != nil || len(m) < 7 {
+				continue
+			}
+			line, _ := strconv.Atoi(m.Arg(2))
+			hits = append(hits, engine.Hit{At: int64(math.Round(t * engine.SampleRate)), Track: m.Arg(1), Line: line,
+				OSC: &engine.OSCSend{To: net.JoinHostPort(m.Arg(3), m.Arg(4)), Data: osc.Typed(m.Arg(5), m[7:])}})
 		case "bpm":
 			if b, err := strconv.ParseFloat(m.Arg(0), 64); err == nil {
 				if at, err := strconv.ParseFloat(m.Arg(1), 64); err == nil {

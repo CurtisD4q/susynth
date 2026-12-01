@@ -50,6 +50,13 @@ type Hit struct {
 	Mix    MixerSet    // a change to the master mixer; it makes no sound
 	Bus    int64       // the effect unit the sound is written to (0: its track)
 	Unit   *UnitOp     // a change to the effect units; it makes no sound
+	OSC    *OSCSend    // an OSC message for the outputs; it makes no sound
+}
+
+// OSCSend is an OSC message that code sends (osc "/path", …), for To.
+type OSCSend struct {
+	To   string // host:port
+	Data []byte
 }
 
 type stamp struct {
@@ -545,6 +552,14 @@ func (e *Engine) startHits(n int) {
 		}
 		if h.Unit != nil {
 			e.unitOp(h)
+			continue
+		}
+		if h.OSC != nil {
+			if len(e.outputs) > 0 {
+				if at := e.wallAt(h.At); !at.IsZero() {
+					e.emit(Event{Kind: KindOSC, At: at, Data: h.OSC.Data, To: h.OSC.To})
+				}
+			}
 			continue
 		}
 		if h.Mix != nil {

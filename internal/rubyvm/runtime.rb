@@ -242,7 +242,8 @@ end
 
 def __inherit(c, rng)
   { bpm: c[:bpm], synth: c[:synth], sdef: c[:sdef].dup, smpdef: c[:smpdef].dup,
-    transpose: c[:transpose], octave: c[:octave], rng: rng || SPRng.new, ticks: {}, density: 1.0 }
+    transpose: c[:transpose], octave: c[:octave], rng: rng || SPRng.new, ticks: {}, density: 1.0,
+    osc: c[:osc] }
 end
 
 def __buffer_line(locs)
@@ -453,6 +454,11 @@ def sync(*names, **_opts)
   th.slept = true
   name = names.first.to_s.sub(/\A:/, "").to_sym
   key = [th.deck, name]
+  if __pattern?(name)
+    Fiber.yield([:sync, key])
+    th.wait_for = [key, th.time]
+    return th.cue_val
+  end
   # a cue at exactly this moment counts, whichever thread the scheduler ran first
   if (c = $__last_cue[key]) && (c[0] - th.time).abs < 1e-9 && th.wait_for != [key, c[0]]
     th.wait_for = [key, c[0]]
@@ -1628,15 +1634,116 @@ def midi_continue(**_o) = __midi(0, nil, 0xFB)
 def midi_stop(**_o) = __midi(0, nil, 0xFC)
 %i[midi_raw midi_clock_beat midi_reset midi_devices midi_ports].each { |m| define_method(m) { |*_a, **_o| nil } }
 
-%i[osc osc_send].each do |m|
-  define_method(m) do |*_a, **_o|
-    __warn_once("io#{m}", "#{m} isn't available inside the Ruby sandbox; use Settings > MIDI output or OSC instead")
-    nil
+# ---- OSC ------------------------------------------------------------------------
+# osc sends an OSC message on time, as Sonic Pi does. The sandbox has no
+# network: the message goes to susynth, which sends it at the moment the
+# code reached. use_osc / with_osc say where to (Sonic Pi's default is
+# localhost:4560).
+
+def __osc_to(host, port)
+  h = host.to_s.strip
+  h = "localhost" if h.empty?
+  p = port.to_i
+  raise ArgumentError, "OSC port #{port.inspect} is not a port number" unless p.between?(1, 65535)
+  raise ArgumentError, "OSC host #{host.inspect} is not a host name" unless h.match?(/\A[A-Za-z0-9.\-:\[\]]+\z/)
+  [h, p]
+end
+
+def __osc_arg(a)
+  case a
+  when Integer then "i:#{a.clamp(-2**31, 2**31 - 1)}"
+  when Float then "f:#{a}"
+  when true then "T:"
+  when false then "F:"
+  when nil then "N:"
+  when Symbol, String then "s:#{a.to_s.tr("\t\n", "  ")}"
+  else
+    a.respond_to?(:to_f) ? "f:#{a.to_f}" : "s:#{a.to_s.tr("\t\n", "  ")}"
+  end
+end
+
+def __osc_send(host, port, path, args)
+  th = __need_thread("osc")
+  path = path.to_s
+  raise ArgumentError, "an OSC address starts with /, like \"/trigger/kick\"" unless path.start_with?("/")
+  h, p = __osc_to(host, port)
+  return nil if __silent?(th)
+  line = __buffer_line(caller_locations(2, 12))
+  __send("osc", format("%.6f", th.time), __tname(th), line, h, p, path, *args.map { |a| __osc_arg(a) })
+  nil
+end
+
+def use_osc(host, port = 4560, &blk)
+  raise ArgumentError, "use_osc does not take a block, use with_osc" if blk
+  __top_set(:osc, __osc_to(host, port))
+end
+
+def with_osc(host, port = 4560, &blk) = __with(:osc, __osc_to(host, port), &blk)
+def current_osc = (__ctx[:osc] || ["localhost", 4560]).dup
+
+def osc(path, *args)
+  h, p = __ctx[:osc] || ["localhost", 4560]
+  __osc_send(h, p, path, args)
+end
+
+def osc_send(host, port, path, *args) = __osc_send(host, port, path, args)
+
+# Incoming OSC and MIDI become cues, as in Sonic Pi: susynth hands each one
+# over with the time it should be heard, and it wakes the threads that sync
+# on its path, also by pattern (sync "/osc*/trigger/kick"). get reads the
+# last value of a path the same way.
+
+def __pattern?(name) = name.to_s.match?(/[*?]/)
+
+def __pattern_match?(pat, name)
+  return pat.to_s == name.to_s unless __pattern?(pat)
+  re = Regexp.new("\\A" + Regexp.escape(pat.to_s).gsub("\\*", "[^/]*").gsub("\\?", "[^/]") + "\\z")
+  re.match?(name.to_s)
+end
+
+def __ext_cue(path, t, val)
+  path = path.to_s
+  $__store.delete(path)
+  $__store[path] = val
+  key = [$__deck, path.to_sym]
+  $__last_cue[key] = [t, val]
+  hist = $__cue_hist[key]
+  hist << [t, val]
+  hist.shift while hist.size > 256 || (hist.size > 1 && hist.first[0] < t - 120)
+  $__waiting.keys.each do |k|
+    next unless k[0] == $__deck && __pattern_match?(k[1], path)
+    keep = []
+    $__waiting[k].each do |w|
+      if t >= w.wait_from && w.alive
+        w.time = t
+        w.cue_val = val
+        $__run << w
+      else
+        keep << w
+      end
+    end
+    keep.empty? ? $__waiting.delete(k) : ($__waiting[k] = keep)
+  end
+  __send("cue", path) if $__cue_log
+  nil
+end
+
+def __decode_args(f)
+  f.map do |a|
+    t, v = a.split(":", 2)
+    case t
+    when "i" then v.to_i
+    when "f" then v.to_f
+    when "T" then true
+    when "F" then false
+    when "N" then nil
+    else v.to_s
+    end
   end
 end
 
 %i[use_debug use_arg_checks use_timing_guarantees use_real_time use_sched_ahead_time
-   set_sched_ahead_time! use_osc use_midi_defaults set_audio_latency!
+   set_sched_ahead_time! use_midi_defaults set_audio_latency!
    set_cent_tuning! use_tuning use_cent_tuning].each do |m|
   define_method(m) { |*_a, **_o| nil }
 end
@@ -1654,7 +1761,12 @@ def use_cue_logging(on = true, &blk)
 end
 
 def set(k, v) = ($__store[k] = v) && nil
-def get(k = nil) = k.nil? ? $__store : $__store[k]
+def get(k = nil)
+  return $__store if k.nil?
+  return $__store[k] unless __pattern?(k)
+  hit = $__store.keys.reverse.find { |key| __pattern_match?(k, key) }
+  hit.nil? ? nil : $__store[hit]
+end
 
 def define(name, &blk)
   raise ArgumentError, "define needs a name and a do ... end block" unless blk
@@ -2050,7 +2162,7 @@ end
 
 # with_* settings that only matter to Sonic Pi's app: the block runs as it is.
 %i[with_arg_bpm_scaling with_arg_checks with_cent_tuning with_debug with_merged_midi_defaults
-   with_midi_defaults with_midi_logging with_osc with_osc_logging with_real_time with_sched_ahead_time
+   with_midi_defaults with_midi_logging with_osc_logging with_real_time with_sched_ahead_time
    with_send with_timing_guarantees with_track with_tuning].each do |m|
   define_method(m) { |*_a, **_o, &blk| blk&.call }
 end
@@ -2188,6 +2300,9 @@ def __main
       $__rstreams[args[0].to_sym] = $stdin.read(args[1].to_i).b
     when "cap"
       $__caps = args[0].to_s.split(",")
+    when "xcue"
+      vals = __decode_args(args[2..] || [])
+      __ext_cue(args[1], args[0].to_f, vals)
     when "ping"
       __send("pong", RUBY_VERSION, $__protocol)
     end

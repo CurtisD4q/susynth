@@ -98,8 +98,9 @@ valid Ruby are left out).
 | Sonic Pi's examples (34) | 100% | 0% | 0% |
 | Songs from GitHub (1,159) | 66% | 13% | 22% |
 
-Most of what's left out is something that needs a device or the author's own files: OSC,
-Ableton Link, sound files on their computer. Most of the errors would happen in Sonic Pi
+Most of what's left out is something that needs a device or the author's own files: OSC
+from other programs, Ableton Link, sound files on their computer. (These figures were measured
+before susynth could send and receive OSC.) Most of the errors would happen in Sonic Pi
 too: code that loads Ruby gems, reads values from a controller, or has a typo or a missing
 helper. This is measured against susynth, not against Sonic Pi itself.
 
@@ -121,8 +122,14 @@ are there:
 * Note arithmetic: `:c4 + 12`, `chord(:e3, :minor) + 12`, `"x-x-".ring`.
 * `midi_note_on`, `midi`, `midi_cc`, `midi_pitch_bend`, `midi_program_change` and the rest of
   the `midi_*` calls go to the MIDI device chosen in Settings, on time and on any channel
-  (`channel: [1, 2]` or `"*"`); with no device they stay silent. OSC, Ableton Link, recording
+  (`channel: [1, 2]` or `"*"`); with no device they stay silent. Ableton Link, recording
   and track functions run as harmless no-ops with a note.
+* `osc "/path", args…`, `use_osc host, port`, `with_osc` and `osc_send` send OSC on time, as
+  Sonic Pi does (to `localhost:4560` unless you say otherwise). The Ruby sandbox still has no
+  network: it hands the message to susynth, which sends it when the music reaches it.
+* With **OSC in** on (Settings), OSC sent to this computer on port 4560 becomes cues, named as
+  in Sonic Pi: `sync "/osc*/trigger/kick"` waits for one and gives its arguments, and
+  `get "/osc*/trigger/kick"` reads the last. `sync` takes `*` and `?` patterns.
 * Ruby's own `Set`, and `require 'json'`, `'csv'`, `'stringio'`, `'securerandom'`,
   `'ostruct'`, `'forwardable'`, `'singleton'` and a few more, work with no files on disk. A
   gem that isn't part of Ruby is still a `LoadError`, as it would be on a machine without it.
@@ -681,6 +688,6 @@ original (it won't sound the same).
 
 * `control` on an effect only changes sounds that start after it; sounds already playing keep
   the old settings.
-* No sample `onset:`. An `.mp3` keeps the short silence its encoder put at the start. OSC calls in code are skipped; `midi_*` calls go to the MIDI
-  device in Settings.
+* No sample `onset:`. An `.mp3` keeps the short silence its encoder put at the start.
+  `midi_*` calls go to the MIDI device in Settings. OSC in listens on this computer only.
 * Ruby's own `Thread` isn't available; Sonic Pi's `in_thread` and `live_loop` are.
