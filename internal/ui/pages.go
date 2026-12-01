@@ -29,10 +29,11 @@ const (
 	pageHelp
 	pagePerform
 	pageMixer
+	pagePlugins
 	numPages
 )
 
-var pageNames = [numPages]string{"Play", "Sets", "Recordings", "Sounds", "Settings", "Help", "Perform", "Mixer"}
+var pageNames = [numPages]string{"Play", "Sets", "Recordings", "Sounds", "Settings", "Help", "Perform", "Mixer", "Plug-ins"}
 
 // pageStep reports +1 or -1 for a next/previous page key, otherwise 0.
 // Esc f / Esc b (and Alt+f / Alt+b) are the pair to use: f and b are
@@ -77,6 +78,16 @@ type pageState struct {
 	strip  int
 	master bool
 	wide   bool
+
+	// the Plug-ins page: the table the cursor is in, the plug-in whose
+	// controls are open ("" for the lists), what is searched for, and the
+	// controls' rows as last made
+	table  string
+	plug   string
+	find   string
+	ctl    [][]string
+	ctlAt  time.Time
+	ctlFor string
 }
 
 // stepPage moves from a page by step, wrapping around the ends.
@@ -337,6 +348,10 @@ func (a *App) pageKey(k key) {
 		a.gotoPage(pagePlay)
 		return
 	}
+	if a.page == pagePlugins {
+		a.plugKey(k)
+		return
+	}
 	isRune := func(r rune) bool { return k.kind == kRune && !k.alt && k.r == r }
 	switch a.page {
 	case pageSets:
@@ -576,6 +591,17 @@ func (a *App) pageInfo() string {
 		return "set list · " + txt.Count(len(a.setlist), "set")
 	case pageMixer:
 		return "mixing desk"
+	case pagePlugins:
+		if a.plugs == nil {
+			return "not available here"
+		}
+		used, n := len(a.plugSetRows()), 0
+		for _, i := range a.plugs.Found() {
+			if i.Kind == plugin.Instrument {
+				n++
+			}
+		}
+		return fmt.Sprintf("%d in this set · %s installed", used, txt.Count(n, "instrument"))
 	case pageHelp:
 		return "↑↓ PgUp PgDn scroll"
 	}

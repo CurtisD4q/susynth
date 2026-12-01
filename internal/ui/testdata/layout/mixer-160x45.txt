@@ -12,7 +12,7 @@
   ?         │  ··     │  ··                                                                                        │   │  ··    │ Swap channels           off
   ◈         │  ··     │  ··                                                                                        │   │  ··    │ Limiter                  on
   ▮         │  ··     │  ··                                                                                        │   │  ··    │ Reset                 Enter
-       -6   │  ··     │  ··                                                                                        │   │  ··    │
+  ◆    -6   │  ··     │  ··                                                                                        │   │  ··    │
             │  ··     │  ··                                                                                        │   │  ··    │ Tab: these ⇄ the strips
             │  ··     │  ··                                                                                        │   │  ··    │
       -12   │  ··     │  ··                                                                                        │   │  ··    │

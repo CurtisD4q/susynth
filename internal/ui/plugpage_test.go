@@ -1,0 +1,158 @@
+package ui
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/susynth/susynth/internal/plughost"
+	"github.com/susynth/susynth/internal/plugin"
+)
+
+// fakePlugs is the plug-ins for pictures and key tests: three in the set
+// (ready, loading, missing) and a handful installed.
+type fakePlugs struct {
+	deskHost
+	wanted    []string
+	restarted []string
+	reloaded  []string
+	scans     int
+}
+
+func (f *fakePlugs) Want(name string) { f.wanted = append(f.wanted, name) }
+func (f *fakePlugs) Plugs() []plughost.PlugView {
+	return []plughost.PlugView{
+		{Name: "Dexed", Info: plugin.Info{Name: "Dexed", Format: "clap"}, State: "ready", Blocks: 48211, Late: 0},
+		{Name: "sfizz", Info: plugin.Info{Name: "sfizz", Format: "vst3"}, State: "ready", Preset: "/home/me/sounds/piano.vstpreset", Blocks: 48211, Late: 3, Crashes: 1},
+		{Name: "Surge XT", State: "loading"},
+		{Name: "Vital", State: "stand-in", Why: "it is not installed (susynth plugins lists the ones that are)"},
+	}
+}
+func (f *fakePlugs) Found() []plugin.Info {
+	return []plugin.Info{
+		{Name: "Dexed", Format: "clap", Vendor: "Digital Suburban", Kind: plugin.Instrument, Path: "/home/me/.clap/Dexed.clap"},
+		{Name: "Odin2", Format: "clap", Vendor: "TheWaveWarden", Kind: plugin.Instrument, Path: "/home/me/.clap/Odin2.clap"},
+		{Name: "Some Reverb", Format: "clap", Vendor: "Nobody", Kind: plugin.Effect, Path: "/home/me/.clap/Reverb.clap"},
+		{Name: "sfizz", Format: "vst3", Vendor: "SFZTools", Kind: plugin.Instrument, Path: "/home/me/.vst3/sfizz.vst3"},
+		{Name: "Surge XT", Format: "clap", Vendor: "Surge Synth Team", Kind: plugin.Instrument, Path: "/usr/lib/clap/Surge XT.clap"},
+	}
+}
+func (f *fakePlugs) Scan() ([]plugin.Info, error) { f.scans++; return f.Found(), nil }
+func (f *fakePlugs) Params(name string) []plugin.Param {
+	if name != "Dexed" {
+		return nil
+	}
+	return []plugin.Param{
+		{ID: 1, Name: "Cutoff", Min: 0, Max: 1, Default: 1},
+		{ID: 2, Name: "Resonance", Min: 0, Max: 1, Default: 0},
+		{ID: 3, Name: "Algorithm", Min: 0, Max: 31, Default: 0},
+		{ID: 4, Name: "Lfo Rate", Min: 0, Max: 99, Default: 35},
+	}
+}
+func (f *fakePlugs) Values(name string) map[uint32]float64 {
+	if name == "Dexed" {
+		return map[uint32]float64{1: 0.4}
+	}
+	return nil
+}
+func (f *fakePlugs) Err(name string) error {
+	if name == "Vital" {
+		return errors.New("it is not installed")
+	}
+	return nil
+}
+func (f *fakePlugs) Restart(name string) { f.restarted = append(f.restarted, name) }
+func (f *fakePlugs) ReloadPreset(name string) bool {
+	f.reloaded = append(f.reloaded, name)
+	return name == "sfizz"
+}
+func (f *fakePlugs) Close() {}
+
+func plugApp(t *testing.T) (*App, *fakePlugs) {
+	t.Helper()
+	a := layoutApp(t, "default", pagePlugins)
+	busyDesk(a)
+	f := &fakePlugs{}
+	a.plugs = f
+	a.eng.SetPlugins(f)
+	return a, f
+}
+
+// The Plug-ins page lists what the set plays and how each is doing, and
+// what is installed; its keys act on the plug-in under the cursor.
+func TestPluginsPage(t *testing.T) {
+	a, f := plugApp(t)
+	text := strings.Join(a.drawText(140, 40), "\n")
+	for _, want := range []string{"In this set", "Installed", "Dexed", "CLAP", "VST3", "piano.vstpreset", "3 of 48211", ":prophet stands in",
+		"loading", ":keys", "Surge Synth Team", "/home/me/.vst3"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the page should show %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "Some Reverb") {
+		t.Error("an effect is not an instrument to play: it should not be listed")
+	}
+	// the set's list: x restarts, l reloads a preset
+	a.ps.table, a.ps.sel = "plugset", 1
+	a.plugKey(rk('x'))
+	a.plugKey(rk('l'))
+	if strings.Join(f.restarted, ",") != "sfizz" || strings.Join(f.reloaded, ",") != "sfizz" {
+		t.Errorf("restarted %v, reloaded %v", f.restarted, f.reloaded)
+	}
+	a.plugKey(rk('r'))
+	// the installed list: i puts it in the set, and takes you to it
+	a.ps.table, a.ps.sel = "pluginst", 1
+	a.plugKey(rk('x'))
+	if len(f.restarted) != 1 {
+		t.Error("x is only for a plug-in the set is playing")
+	}
+	a.plugKey(rk('i'))
+	if !strings.Contains(a.ed.Text(), `use_plugin "Odin2"`) || a.page != pagePlay {
+		t.Errorf("i should put use_plugin in the set and show it: page %v\n%s", a.page, a.ed.Text())
+	}
+}
+
+// A plug-in's controls: listed with their ranges and what the set has set,
+// searched, and put into the set as plugin_set.
+func TestPluginControls(t *testing.T) {
+	a, f := plugApp(t)
+	a.openPlug(nil, "Dexed")
+	text := strings.Join(a.drawText(140, 40), "\n")
+	for _, want := range []string{"Controls of Dexed", "Cutoff", "Algorithm", "31", "0.4", "Lfo Rate"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the controls should show %q\n%s", want, text)
+		}
+	}
+	if len(f.wanted) == 0 || f.wanted[0] != "Dexed" {
+		t.Error("opening a plug-in's controls should load it")
+	}
+	a.finishPrompt("plugfind", "reso")
+	if cs := a.plugControls(); len(cs) != 1 || cs[0].Name != "Resonance" {
+		t.Fatalf("searching for reso: %v", cs)
+	}
+	a.finishPrompt("plugfind", "")
+	a.ps.sel = 0 // Cutoff, which the set has at 0.4
+	a.plugKey(rk('i'))
+	if !strings.Contains(a.ed.Text(), `plugin_set "Dexed", "Cutoff", 0.4`) {
+		t.Errorf("i should insert the control at its present value:\n%s", a.ed.Text())
+	}
+	a.gotoPage(pagePlugins)
+	a.openPlug(nil, "Vital")
+	if text := strings.Join(a.drawText(140, 40), "\n"); !strings.Contains(text, "would not load") {
+		t.Errorf("a plug-in that will not load should say so:\n%s", text)
+	}
+	a.plugKey(key{kind: kLeft})
+	if a.ps.plug != "" {
+		t.Error("← should go back to the lists")
+	}
+}
+
+func TestPluginsPageWithoutPlugins(t *testing.T) {
+	a := layoutApp(t, "default", pagePlugins)
+	a.plugWhy = "susynth-plughost is not installed beside susynth"
+	text := strings.Join(a.drawText(110, 32), "\n")
+	if !strings.Contains(text, "Plug-ins cannot run here: susynth-plughost is not installed") || !strings.Contains(text, ":prophet") {
+		t.Errorf("%s", text)
+	}
+	a.plugKey(rk('r')) // and no key does harm
+}

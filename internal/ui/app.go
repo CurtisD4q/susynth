@@ -32,7 +32,6 @@ import (
 	"github.com/susynth/susynth/internal/midi"
 	"github.com/susynth/susynth/internal/osc"
 	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/plughost"
 	"github.com/susynth/susynth/internal/rubyvm"
 )
 
@@ -113,14 +112,14 @@ type App struct {
 	runEpoch  map[int]int // run id -> len(lineEdits) when it ran
 
 	vm         *rubyvm.VM
-	oscIn      *osc.Server       // OSC in, when on (outputs.go)
-	lnk        *link.Link        // the Link session, when Link is on (outputs.go)
-	lnkPlaying bool              // the session's transport as last acted on
-	plugs      *plughost.Session // plug-ins for use_plugin, when they can run here
-	plugWhy    string            // why they cannot, otherwise
-	feed       *audio.Feed       // live audio input, when on (outputs.go)
-	midiIn     *midi.In          // MIDI input, when on (outputs.go)
-	movesUpTo  uint64            // the last live move Esc w has written
+	oscIn      *osc.Server // OSC in, when on (outputs.go)
+	lnk        *link.Link  // the Link session, when Link is on (outputs.go)
+	lnkPlaying bool        // the session's transport as last acted on
+	plugs      plugSession // plug-ins for use_plugin, when they can run here
+	plugWhy    string      // why they cannot, otherwise
+	feed       *audio.Feed // live audio input, when on (outputs.go)
+	midiIn     *midi.In    // MIDI input, when on (outputs.go)
+	movesUpTo  uint64      // the last live move Esc w has written
 	midiInPath string
 	oscInPort  int
 	seq        *live.Seq
@@ -853,6 +852,10 @@ func (a *App) promptKey(k key) {
 // finishPrompt acts on what was typed for a question of this kind.
 func (a *App) finishPrompt(kind, name string) {
 	switch kind {
+	case "plugfind": // nothing typed shows everything again
+		a.ps.find, a.ps.sel, a.ps.ctl = name, 0, nil
+		a.reopen()
+		return
 	case "oscaddr":
 		if err := validAddr(name); err != nil {
 			a.say(err.Error(), true)

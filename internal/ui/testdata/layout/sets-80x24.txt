@@ -12,7 +12,7 @@
   ?                                           use_bpm 96
   ◈                                           live_loop :drums do
   ▮                                             sample :bd_haus
-                                                sleep 1
+  ◆                                             sleep 1
                                               end
                                               live_loop :hats do
                                                 sample :bd_haus

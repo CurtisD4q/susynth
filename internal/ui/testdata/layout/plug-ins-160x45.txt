@@ -1,0 +1,45 @@
+
+ ◇ susynth › ◆ Plug-ins · not available here
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+      Plug-ins cannot run here: plug-ins have not been started.
+      A set that names one still plays: the built-in :prophet takes its notes.
+  ▶
+  ≡
+  ●
+  ♪
+  ⚙
+  ?
+  ◈
+  ▮
+  ◆
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
+  ↑↓ select   ⏎ controls   p play   i insert   / search   r rescan   x restart   l preset   m pages

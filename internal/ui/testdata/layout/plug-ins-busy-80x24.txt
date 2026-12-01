@@ -1,0 +1,24 @@
+
+ ◇ susynth › ◆ Plug-ins · 4 in this set · 4 instruments insta…   ⏎ opens Dexed
+ ─────────────────────────────────────────────────────────────────────────────
+
+      ┄ In this set
+          Plug-in   Kind  State     Played by  Preset          Late  Crashes
+  ▶       ────────  ────  ────────  ─────────  ─────────  ─────────  ───────
+  ≡   ▸ ◆ Dexed     CLAP  ready     :keys      —          0 of 482…        0
+  ●     ◆ sfizz     VST3  ready     —          piano.vs…  3 of 482…        1
+  ♪     ◌ Surge XT  —     loading   :lead      —                  —        0
+  ⚙     ! Vital     —     :prophe…  :pad       —                  —        0
+  ?   ┄ Installed
+  ◈     Name      Kind  By                In
+  ▮     ────────  ────  ────────────────  ──────────────
+  ◆     Dexed     CLAP  Digital Suburban  /home/me/.clap
+        Odin2     CLAP  TheWaveWarden     /home/me/.clap
+        sfizz     VST3  SFZTools          /home/me/.vst3
+        Surge XT  CLAP  Surge Synth Team  /usr/lib/clap
+     ─────────────────────────────────────────────────────────────────────────
+
+      Enter opens its controls · p plays a note · x starts it afresh · l
+      loads its preset again
+  ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off
+  p play   i insert   / search   r rescan   x restart   l preset   m pages

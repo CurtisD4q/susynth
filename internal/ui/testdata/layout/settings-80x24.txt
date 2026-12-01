@@ -12,7 +12,7 @@
   ?     Internal synth                                                 ‹ off ›█
   ◈     OSC → SuperDirt                                                ‹ off ›█
   ▮     OSC address                                                      ‹ — ›█
-        OSC in                                                         ‹ off ›█
+  ◆     OSC in                                                         ‹ off ›█
         MIDI output                                                    ‹ off ›█
         MIDI clock                                                     ‹ off ›█
         MIDI input                                                     ‹ off ›│

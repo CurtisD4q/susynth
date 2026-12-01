@@ -158,3 +158,20 @@ func (e *Engine) pluginRelease(track int) {
 		e.plugOffs = kept
 	}
 }
+
+// AuditionPlugin plays one note on a plug-in that is ready, for frames
+// frames, heard at once whatever is muted: trying a plug-in out. A plug-in
+// a loop is already playing is heard through that loop's strip.
+func (e *Engine) AuditionPlugin(name string, key int, velocity float64, frames int) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.plugins == nil || e.plugins.Status(name) != plugin.Ready {
+		return false
+	}
+	e.plugins.Note(name, true, key, velocity, 0)
+	e.plugOffs = append(e.plugOffs, plugOff{at: e.samples + int64(max(frames, 1)), name: name, key: key})
+	if p := e.plugPart(name); p.track == 0 {
+		p.track, p.amp = auditionTrack, 1
+	}
+	return true
+}

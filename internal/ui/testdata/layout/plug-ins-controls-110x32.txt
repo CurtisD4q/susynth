@@ -1,0 +1,32 @@
+
+ ◇ susynth › ◆ Plug-ins · 4 in this set · 4 instruments installed                             ⏎ opens Cutoff
+ ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+      ┄ Controls of Dexed
+          Control    From  To  Starts at  Set to
+  ▶       ─────────  ────  ──  ─────────  ──────
+  ≡   ▸ ● Cutoff        0   1          1     0.4
+  ●       Resonance     0   1          0       —
+  ♪       Algorithm     0  31          0       —
+  ⚙       Lfo Rate      0  99         35       —
+  ?
+  ◈
+  ▮
+  ◆
+
+
+
+
+
+
+
+
+
+
+
+
+     ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+      Enter or i puts plugin_set for this control in your set · / searches · ← goes back to the plug-ins
+  ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off
+  ↑↓ select   ⏎ insert plugin_set   p play   / search   ← back   m pages   ^Q quit

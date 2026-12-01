@@ -24,7 +24,7 @@ import (
 // in any other Mint program; in the editor, where m is typed, it is Esc m.
 
 // pageIcons are the pages' icons, in page order.
-var pageIcons = []string{"▶", "≡", "●", "♪", "⚙", "?", "◈", "▮"}
+var pageIcons = []string{"▶", "≡", "●", "♪", "⚙", "?", "◈", "▮", "◆"}
 
 // app is the Mint program: one page per item, no launch menu.
 func (a *App) app() *mint.App {
@@ -84,6 +84,8 @@ func (a *App) screen(p page) *mint.Screen {
 		s.Refresh = func(*mint.Screen) { side.Title, _ = a.sideLabel(a.eng.Snapshot()) }
 	case pageMixer:
 		a.mixerScreen(s)
+	case pagePlugins:
+		a.plugScreen(s)
 	default:
 		a.listScreen(s, p)
 	}
@@ -141,6 +143,9 @@ func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 	// the Mixer moves its own cursor (its arrows are faders); m still opens
 	// the pages
 	own := a.page == pageMixer && !(k.kind == kRune && k.r == 'm' && !k.alt)
+	if a.page == pagePlugins && a.ps.plug != "" && k.kind == kLeft && !k.alt {
+		own = true // ← leaves a plug-in's controls
+	}
 	if a.page != pagePlay && !own && a.prompt == nil && a.awaiting == "" && !a.escArmed() && mintMoves(k) {
 		return false // Mint moves the cursor, folds groups, runs Enter and opens the pages
 	}
@@ -287,6 +292,11 @@ func (a *App) hints(p page) string {
 		return "↑↓ select   ←→ change   ⏎ edit   m pages   ^Q quit"
 	case pageMixer:
 		return "arrows select and move the fader   u mute   s solo   , . filter   0 unity   Tab master   m pages"
+	case pagePlugins:
+		if a.ps.plug != "" {
+			return "↑↓ select   ⏎ insert plugin_set   p play   / search   ← back   m pages   ^Q quit"
+		}
+		return "↑↓ select   ⏎ controls   p play   i insert   / search   r rescan   x restart   l preset   m pages"
 	case pageHelp:
 		return "↑↓ PgUp PgDn scroll   m pages   ^Q quit"
 	case pagePerform:

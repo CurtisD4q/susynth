@@ -12,7 +12,7 @@
   ?   MASTER       ──────────█─ 0.0 dB   ██████████      limiting -6.6 dB
   ◈     Volume                  100%
   ▮     Drive                   50%
-        High-pass               off
+  ◆     High-pass               off
         Low-pass                off
         Mono                    off
         Swap channels           off

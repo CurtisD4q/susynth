@@ -12,7 +12,7 @@
   ?     Low-pass                off
   ◈     Mono                    off
   ▮     Swap channels           off
-        Limiter                 on
+  ◆     Limiter                 on
         Reset                   Enter
 
 

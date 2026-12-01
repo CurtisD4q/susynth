@@ -12,7 +12,7 @@
   ?   Sets                   ↑↓ select · Enter load · a add to the set list · n new · d delete (asks        █
   ◈   first)                                                                                                │
   ▮   Recordings             ↑↓ select · Enter show the path · d delete (asks first)                        │
-      Sounds                 ↑↓ select · ←→ fold a group · Enter preview or fold · i insert the example     │
+  ◆   Sounds                 ↑↓ select · ←→ fold a group · Enter preview or fold · i insert the example     │
       Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │
       Help                   ↑↓ PgUp PgDn scroll                                                            │
       Perform                Enter go live · i mix in · Esc n / Esc p next / previous · [ ] reorder · d     │

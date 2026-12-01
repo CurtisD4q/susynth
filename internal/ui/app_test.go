@@ -191,8 +191,8 @@ func TestPageKeysSkipTheEditor(t *testing.T) {
 	}
 	a.page = pagePlay
 	a.handleKey(key{kind: kRune, r: 'b', alt: true})
-	if a.page != pageMixer {
-		t.Fatalf("Alt+b from Play -> page %d, want Mixer", a.page)
+	if a.page != pagePlugins {
+		t.Fatalf("Alt+b from Play -> page %d, want Plug-ins, the last page", a.page)
 	}
 	a.handleKey(key{kind: kRune, r: 'f', alt: true})
 	if a.page != pagePlay {

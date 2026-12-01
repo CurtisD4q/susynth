@@ -335,3 +335,46 @@ func TestSessionLoadsAPreset(t *testing.T) {
 		t.Errorf("peak %v after the restart, want the quiet preset's 0.125 back", p)
 	}
 }
+
+// What a screen is told about the plug-ins: each one's state, its late
+// blocks and crashes; and a plug-in that was given up on can be started
+// afresh.
+func TestSessionViewAndRestart(t *testing.T) {
+	s, _ := testSession(t, SessionConfig{Wait: true})
+	s.Want("Test Synth")
+	s.Want("No Such Synth")
+	s.Set("test synth", "gain", 0.3, 0)
+	s.Tick(480)
+	ps := s.Plugs()
+	if len(ps) != 2 || ps[0].State != "ready" || ps[0].Info.Format != "clap" || ps[0].Blocks != 1 || ps[0].Late != 0 || ps[0].Crashes != 0 {
+		t.Fatalf("%+v", ps)
+	}
+	if ps[1].State != "stand-in" || !strings.Contains(ps[1].Why, "not installed") {
+		t.Errorf("%+v", ps[1])
+	}
+	if v := s.Values("test synth"); len(v) != 1 || v[7] != 0.3 {
+		t.Errorf("values %v", v)
+	}
+	if s.ReloadPreset("test synth") {
+		t.Error("there is no preset to load again")
+	}
+	p := s.plug("test synth")
+	p.lock <- struct{}{}
+	p.h.Send("crash")
+	<-p.lock
+	waitFor(t, "the crash to be counted", func() bool { return s.Plugs()[0].Crashes == 1 })
+	waitFor(t, "the plug-in to come back", func() bool { return s.Status("test synth") == plugin.Ready })
+	s.Restart("Test Synth")
+	if st := s.Status("test synth"); st != plugin.Ready {
+		t.Fatalf("after a restart it should be loaded afresh: %v", st)
+	}
+	ps = s.Plugs()
+	if len(ps) != 2 || ps[1].Name != "Test Synth" || ps[1].Crashes != 0 {
+		t.Errorf("a restarted plug-in starts its counts again: %+v", ps)
+	}
+	s.Note("test synth", true, 69, 1, 0)
+	s.Tick(480)
+	if peakOf(s.Out("test synth")) == 0 {
+		t.Error("the restarted plug-in should play")
+	}
+}

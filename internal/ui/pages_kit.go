@@ -248,6 +248,11 @@ func (a *App) syncSel(s *mint.Screen) {
 		if sel.Cells != nil {
 			a.ps.sel = sel.Index
 		}
+	case pagePlugins:
+		if sel.Cells != nil && len(sel.Headers) > 0 {
+			a.ps.sel = sel.Index
+			a.ps.table = map[string]string{"Plug-in": "plugset", "Name": "pluginst", "Control": "plugctl"}[sel.Headers[0]]
+		}
 	case pageSettings:
 		if n, ok := strings.CutPrefix(sel.ID, "set:"); ok {
 			if i, err := strconv.Atoi(n); err == nil {

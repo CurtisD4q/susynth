@@ -130,6 +130,18 @@ func TestLayout(t *testing.T) {
 			checkLayout(t, name, a, sz[0], sz[1])
 		})
 	}
+	for _, sz := range layoutSizes {
+		name := "plug-ins-busy-" + itoa(sz[0]) + "x" + itoa(sz[1])
+		t.Run(name, func(t *testing.T) {
+			a, _ := plugApp(t)
+			checkLayout(t, name, a, sz[0], sz[1])
+		})
+	}
+	t.Run("plug-ins-controls-110x32", func(t *testing.T) {
+		a, _ := plugApp(t)
+		a.openPlug(nil, "Dexed")
+		checkLayout(t, "plug-ins-controls-110x32", a, 110, 32)
+	})
 	t.Run("play-log-110x32", func(t *testing.T) {
 		a := layoutApp(t, "default", pagePlay)
 		a.side = sideLog
