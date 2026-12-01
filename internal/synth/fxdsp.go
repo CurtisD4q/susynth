@@ -208,7 +208,6 @@ func init() {
 		r := &reverbFX{}
 		r.z.mix, r.z.room, r.z.damp = 0.4, 0.6, 0.5
 		k := 1.0 // SuperCollider's FreeVerb2 does not scale its delay lengths with the sample rate
-		_ = sr
 		for ch := 0; ch < 2; ch++ {
 			for i, n := range [8]int{1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617} {
 				r.z.comb[ch][i].buf = make([]float64, int(float64(n+23*ch)*k))

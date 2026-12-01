@@ -150,7 +150,7 @@ func (v *VM) boot() {
 	v.mu.Unlock()
 
 	go func() {
-		err := v.instantiate(gen)
+		err := v.instantiate()
 		v.mu.Lock()
 		if gen != v.gen { // superseded by a restart
 			v.mu.Unlock()
@@ -223,7 +223,7 @@ func compile(cacheDir string, status func(string)) (wazero.Runtime, wazero.Compi
 	return rt, mod, nil
 }
 
-func (v *VM) instantiate(gen int) error {
+func (v *VM) instantiate() error {
 	rt, mod, err := compile(v.cacheDir, v.setStatus)
 	if err != nil {
 		return err
@@ -248,8 +248,9 @@ func (v *VM) instantiate(gen int) error {
 		WithStdin(inR).WithStdout(outW).WithStderr(&stderr).
 		WithArgs("ruby", "--disable-gems", "-W0", "-e", stdlibRB+"\n"+runtimeRB)
 	go func() {
-		_, err := rt.InstantiateModule(ctx, mod, cfg)
-		_ = err
+		// Ruby's exit, error or not, shows as its output ending: the next
+		// exchange reports it, with what Ruby said on stderr
+		_, _ = rt.InstantiateModule(ctx, mod, cfg)
 		outW.Close()
 	}()
 

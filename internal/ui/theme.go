@@ -8,7 +8,6 @@ type Theme struct {
 	Frame     style // the rounded border around the window
 	Rule      style // dividing lines inside the frame
 	Title     style
-	Divider   style
 	Text      style
 	Muted     style
 	Pane      style // pane header
@@ -24,10 +23,6 @@ type Theme struct {
 	ErrRow    style
 	Toast     style
 	ToastErr  style
-	Bar       style // transport bar
-	BarKey    style
-	Rec       style
-	Hush      style
 	Pending   style
 	StepOn    style
 	StepOff   style
@@ -39,7 +34,6 @@ type Theme struct {
 	Lit       style // code whose sound has just started
 
 	CellW int // width of one step cell
-	Bold  bool
 }
 
 func st(fg, bg int16) style { return style{fg: fg, bg: bg} }
@@ -73,7 +67,6 @@ func themeDefault() *Theme {
 		Frame:     st(109, -1),
 		Rule:      st(109, -1),
 		Title:     style{fg: accent, bg: -1, bold: true},
-		Divider:   st(109, -1),
 		Text:      st(253, -1),
 		Muted:     st(245, -1),
 		Pane:      style{fg: accent, bg: -1, bold: true},
@@ -89,10 +82,6 @@ func themeDefault() *Theme {
 		ErrRow:    st(203, -1),
 		Toast:     st(253, -1),
 		ToastErr:  style{fg: 203, bg: -1, bold: true},
-		Bar:       st(253, -1),
-		BarKey:    st(245, -1),
-		Rec:       style{fg: 203, bg: -1, bold: true},
-		Hush:      style{fg: 214, bg: -1, bold: true},
 		Pending:   style{fg: 214, bg: -1, bold: true},
 		StepOn:    style{fg: bright, bg: -1, bold: true},
 		StepOff:   st(240, -1),
@@ -111,7 +100,6 @@ func themeLarge() *Theme {
 	t := themeDefault()
 	t.Name = "large"
 	t.CellW = 3
-	t.Bold = true
 	t.Muted = style{fg: 248, bg: -1}
 	t.Text = style{fg: 255, bg: -1, bold: true}
 	t.Base = style{fg: 255, bg: -1, bold: true}
@@ -123,12 +111,10 @@ func themeContrast() *Theme {
 	t := themeDefault()
 	t.Name = "contrast"
 	t.CellW = 3
-	t.Bold = true
 	t.Base = style{fg: 15, bg: 0, bold: true}
 	t.Frame = style{fg: 15, bg: 0, bold: true}
 	t.Rule = st(15, 0)
 	t.Title = style{fg: 11, bg: 0, bold: true}
-	t.Divider = st(15, 0)
 	t.Text = style{fg: 15, bg: 0, bold: true}
 	t.Muted = st(250, 0)
 	t.Pane = style{fg: 11, bg: 0, bold: true}
@@ -144,10 +130,6 @@ func themeContrast() *Theme {
 	t.ErrRow = style{fg: 15, bg: 1, bold: true}
 	t.Toast = style{fg: 0, bg: 15, bold: true}
 	t.ToastErr = style{fg: 15, bg: 1, bold: true}
-	t.Bar = style{fg: 0, bg: 15, bold: true}
-	t.BarKey = style{fg: 0, bg: 15}
-	t.Rec = style{fg: 15, bg: 1, bold: true}
-	t.Hush = style{fg: 0, bg: 11, bold: true}
 	t.Pending = style{fg: 0, bg: 11, bold: true}
 	t.StepOn = style{fg: 10, bg: 0, bold: true}
 	t.StepOff = st(244, 0)

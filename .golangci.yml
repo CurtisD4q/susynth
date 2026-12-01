@@ -1,0 +1,9 @@
+# Checks run by the lint job in .github/workflows/ci.yml, beyond the shared
+# pmin CI's gofmt, vet and staticcheck. Run them here with: golangci-lint run
+version: "2"
+linters:
+  default: none
+  enable:
+    - ineffassign # a value stored and never read
+    - copyloopvar # a loop variable copied for nothing since Go 1.22
+    - unconvert   # a conversion to the type a value already has

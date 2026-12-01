@@ -62,7 +62,7 @@ func (f *scRLPF) run(in, freq, rq, sr float64) float64 {
 	y0 := f.a0*in + f.b1*f.y1 + f.b2*f.y2
 	out := y0 + 2*f.y1 + f.y2
 	if math.IsNaN(out) || math.IsInf(out, 0) {
-		f.y1, f.y2, out = 0, 0, 0
+		f.y1, f.y2 = 0, 0
 		return 0
 	}
 	f.y2, f.y1 = f.y1, y0
@@ -611,12 +611,8 @@ func newTB303(v *Voice, o func(string, float64) float64) *native {
 	cmin := o("cutoff_min", 30)
 	rq := rqOf(o("res", 0.9))
 	wave, pw := int(o("wave", 0)), o("pulse_width", 0.5)
+	// the level envelope is the voice's own; these time the filter's
 	att, dec, sus, rel := o("attack", 0.01), o("decay", 0), o("sustain", 0), o("release", 1)
-	al, sl := o("attack_level", 1), o("sustain_level", 1)
-	dl := o("decay_level", -1)
-	if dl < 0 {
-		dl = sl
-	}
 	pick := func(k string, d float64) float64 {
 		if x := o(k, -1); x >= 0 {
 			return x
@@ -634,7 +630,6 @@ func newTB303(v *Voice, o func(string, float64) float64) *native {
 	var f scRLPF
 	var p osc
 	n := 0
-	_ = att + dec + sus + rel + al + dl
 	return &native{
 		next: func() float64 {
 			t := float64(n) / v.sr
@@ -753,7 +748,7 @@ type fvAllp struct {
 	i   int
 }
 
-func newFreeVerb(sr, mix, room, damp float64) *freeVerb {
+func newFreeVerb(mix, room, damp float64) *freeVerb {
 	z := &freeVerb{mix: clamp(mix, 0, 1)}
 	for i, n := range [8]int{1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617} {
 		z.comb[i].buf = make([]float64, n)
@@ -817,7 +812,7 @@ func newTechSaws(v *Voice, o func(string, float64) float64) *native {
 	}
 	var fl, fr scRLPF
 	var pk pinkKellet
-	var vl, vr = newFreeVerb(v.sr, 0.45, 1.8, 0.5), newFreeVerb(v.sr, 0.45, 1.8, 0.5)
+	var vl, vr = newFreeVerb(0.45, 1.8, 0.5), newFreeVerb(0.45, 1.8, 0.5)
 	nl, nr := newNormalizer(1, 0.01, v.sr), newNormalizer(1, 0.01, v.sr)
 	return &native{
 		lr: func() (float64, float64) {
@@ -1186,7 +1181,7 @@ func newRodeo(v *Voice, o func(string, float64) float64) *native {
 		next: func() float64 {
 			t := float64(n) / v.sr
 			n++
-			fe := 1.0 // the filter envelope: 1 falling to 0.8 over a second, squared
+			var fe float64 // the filter envelope: 1 falling to 0.8 over a second, squared
 			if t < 1 {
 				fe = shapeAt(5, -4, 1, 0.8, t)
 			} else {

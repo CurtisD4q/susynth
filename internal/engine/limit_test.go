@@ -11,7 +11,7 @@ import (
 func TestLimiterIsTransparentAndHoldsTheCeiling(t *testing.T) {
 	const ceil = 0.9
 	l := newLookahead(SampleRate, ceil)
-	if d := l.latency(); d != 72 {
+	if d := l.d; d != 72 {
 		t.Fatalf("latency %d samples, want 72 (1.5 ms)", d)
 	}
 	rng := rand.New(rand.NewSource(1))

@@ -105,7 +105,7 @@ func TestPluginNotesLandOnTheSample(t *testing.T) {
 		t.Fatalf("got %v\nwant %v", f.log, want)
 	}
 	first, last := span(out)
-	lat := int(Latency())
+	lat := Latency()
 	if first != 1234+lat || last < 4233+lat || last > 4233+lat+2*lat {
 		t.Errorf("sound from %d to %d, want from %d to about %d", first, last, 1234+lat, 4233+lat)
 	}

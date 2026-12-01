@@ -247,9 +247,7 @@ func (a *App) loadInitial(o Options, first bool) {
 }
 
 func (a *App) shutdown() {
-	if d, _ := a.eng.StopRecording(); d > 0 {
-		_ = d
-	}
+	a.eng.StopRecording() // a recording still going is finished and kept
 	a.seqCancel()
 	if a.lnk != nil {
 		a.lnk.Stop()
@@ -357,17 +355,16 @@ var loopRe = regexp.MustCompile(`^\s*live_loop\s+:?"?([A-Za-z_][A-Za-z0-9_]*)`)
 
 // trackOnCursor finds the live_loop the cursor is in and its track number.
 func (a *App) trackOnCursor() (int, string, bool) {
-	for i := a.ed.row; i >= 0; i-- {
-		if m := loopRe.FindStringSubmatch(a.ed.Line(i)); m != nil {
-			for _, t := range a.eng.Snapshot().Tracks {
-				if t.Name == m[1] {
-					return t.ID, t.Name, true
-				}
-			}
-			return 0, m[1], false
+	name := a.loopOnCursor()
+	if name == "" {
+		return 0, "", false
+	}
+	for _, t := range a.eng.Snapshot().Tracks {
+		if t.Name == name {
+			return t.ID, t.Name, true
 		}
 	}
-	return 0, "", false
+	return 0, name, false
 }
 
 // escWindow is how long after Esc the next key counts as an Esc shortcut.

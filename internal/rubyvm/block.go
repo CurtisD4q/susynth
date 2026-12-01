@@ -289,7 +289,7 @@ func consumeToken(s *scanner, stack *[]frame, prevExpr, cont, pendingDo *bool, d
 		return false
 	}
 	if c == '%' && !*prevExpr && isPercentString(s) {
-		readPercent(s, stack)
+		readPercent(s)
 		*prevExpr = true
 		*cont = false
 		return false
@@ -495,7 +495,7 @@ func isPercentString(s *scanner) bool {
 	return false
 }
 
-func readPercent(s *scanner, stack *[]frame) {
+func readPercent(s *scanner) {
 	s.next() // %
 	if unicode.IsLetter(s.peek()) {
 		s.next()
@@ -527,5 +527,4 @@ func readPercent(s *scanner, stack *[]frame) {
 			depth--
 		}
 	}
-	_ = stack
 }

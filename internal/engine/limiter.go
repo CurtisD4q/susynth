@@ -59,9 +59,6 @@ func newLookahead(sr float64, ceil float64) *lookahead {
 // Latency is the delay the master limiter adds to everything, in samples.
 func Latency() int { return int(math.Round(limLookahead * SampleRate)) }
 
-// latency is the delay the limiter adds, in samples.
-func (l *lookahead) latency() int { return l.d }
-
 func (l *lookahead) wrap(i int) int {
 	if i >= len(l.minv) {
 		return i - len(l.minv)

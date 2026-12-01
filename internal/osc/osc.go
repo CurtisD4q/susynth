@@ -82,7 +82,7 @@ func PlayMessage(ev engine.Event, cps float64) []byte {
 	if i := strings.IndexByte(word, ':'); i > 0 {
 		for _, c := range word[i+1:] {
 			if c >= '0' && c <= '9' {
-				n = n*10 + int32(c-'0')
+				n = n*10 + c - '0'
 			}
 		}
 		word = word[:i]

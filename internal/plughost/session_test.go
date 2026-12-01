@@ -248,7 +248,7 @@ func TestResolve(t *testing.T) {
 	// shares part of the name does not make it unclear
 	mixed := []plugin.Info{{ID: "fx", Name: "Surge XT Effects", Kind: plugin.Effect}, {ID: "syn", Name: "Surge XT", Kind: plugin.Instrument}, {ID: "rev", Name: "Hall Reverb", Kind: plugin.Effect}}
 	for name, want := range map[string]string{"surge": "syn", "Surge XT Effects": "fx", "hall": "rev"} {
-		if got, err := resolveInstrument(mixed, name); err != nil || got.ID != want {
+		if got, err := resolveKind(mixed, name, plugin.Instrument); err != nil || got.ID != want {
 			t.Errorf("for an instrument, %q: %v %v, want %s", name, got.ID, err, want)
 		}
 	}

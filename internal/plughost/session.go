@@ -283,10 +283,6 @@ func resolveKind(found []plugin.Info, name string, kind plugin.Kind) (plugin.Inf
 	return info, err
 }
 
-func resolveInstrument(found []plugin.Info, name string) (plugin.Info, error) {
-	return resolveKind(found, name, plugin.Instrument)
-}
-
 func (s *Session) scan() ([]plugin.Info, error) {
 	lines := make(chan string, 4096)
 	h, err := StartHost(HostConfig{Path: s.cfg.Path, Env: s.cfg.Env, OnLine: func(l string) { lines <- l },

@@ -123,7 +123,6 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 		s.Context = a.pageInfo
 		var rows []mint.Row
 		for i := range settingRows {
-			i := i
 			rows = append(rows, mint.Picker(mint.PickerOpts{
 				ID:    "set:" + strconv.Itoa(i),
 				Label: settingRows[i].label,
@@ -155,7 +154,6 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 				if it.group != g.name {
 					continue
 				}
-				it := it
 				hint := "▶ preview"
 				if it.word == "" && it.plug == "" {
 					hint = "i insert"
