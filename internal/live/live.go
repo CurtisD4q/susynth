@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/instruments"
 	"github.com/susynth/susynth/internal/osc"
 	"github.com/susynth/susynth/internal/paths"
 	"github.com/susynth/susynth/internal/plugin"
@@ -60,6 +61,7 @@ type Seq struct {
 	mu      sync.Mutex
 	notes   []Note
 	song    SongView
+	wait    bool // rendering: reading a sample file may hold things up
 	running bool
 	horizon float64
 
@@ -457,6 +459,13 @@ func (s *Seq) dispatch(ms []rubyvm.Msg, waits string) {
 		case "ev":
 			// a plug-in starts loading as soon as code names it (gu), well
 			// before its first note is due
+			if m.Arg(3) == "zl" { // use_synth :sfz, file: — read the instrument now
+				if err := s.loadSFZ(m); err != nil {
+					line, _ := strconv.Atoi(m.Arg(2))
+					s.note(Note{Kind: "log", Warn: true, Line: line, Thread: m.Arg(1), Text: err.Error()})
+				}
+				continue
+			}
 			if k := m.Arg(3); k == "gu" || k == "g" || k == "gs" || k == "gf" {
 				// use_plugin's name may carry a preset file after it
 				name, preset, _ := strings.Cut(m.Arg(4), "\x1f")
@@ -469,6 +478,11 @@ func (s *Seq) dispatch(ms []rubyvm.Msg, waits string) {
 					if preset != "" {
 						// a file's path, a preset's name, or sfz:<file>
 						if f, ok := strings.CutPrefix(preset, "sfz:"); ok {
+							if p, err := instruments.Resolve(f); err == nil { // "piano": an installed one
+								f = p
+							} else {
+								s.note(Note{Kind: "log", Warn: true, Text: err.Error()})
+							}
 							preset = "sfz:" + paths.Expand(f)
 						} else {
 							preset = paths.Expand(preset)
@@ -481,6 +495,9 @@ func (s *Seq) dispatch(ms []rubyvm.Msg, waits string) {
 				}
 			}
 			h, err := Translate(m)
+			if err == errSFZNoSample {
+				continue
+			}
 			if err != nil {
 				key := err.Error()
 				s.mu.Lock()
@@ -499,7 +516,11 @@ func (s *Seq) dispatch(ms []rubyvm.Msg, waits string) {
 				}
 				continue
 			}
+			if strings.HasPrefix(h.Word, "@sfz") && !s.sfzReady(&h) {
+				continue
+			}
 			hits = append(hits, h)
+			hits = append(hits, h.Layers...)
 		case "osc":
 			// time, thread, line, host, port, address, typed arguments
 			t, err := strconv.ParseFloat(m.Arg(0), 64)
@@ -599,7 +620,9 @@ func Translate(m rubyvm.Msg) (h engine.Hit, err error) {
 		}
 		return math.Max(v, 1e-9)
 	}
-	defRes := 0.0 // the synth's own resonance
+	defRes := 0.0           // the synth's own resonance
+	var sfz []synth.SFZNote // an SFZ note's samples (the first is this hit, the rest its Layers)
+	var sfzHeld, sfzAtk, sfzRel, sfzGain, sfzPan float64
 	p := synth.Params{Gain: get("amp", 1), Pan: get("pan", 0), Speed: 1}
 	h.Node = int64(get("id", 0))
 	h.Bus = int64(get("bus", 0))
@@ -708,6 +731,25 @@ func Translate(m rubyvm.Msg) (h engine.Hit, err error) {
 		h.Slides = nil
 		return h, nil
 	case "p":
+		if name == "sfz" { // the built-in SFZ player: a sample or more for the note
+			z := synth.SFZByID(int(get("zi", 0)))
+			if z == nil {
+				return h, errors.New("use_synth :sfz: its file did not load, so its notes are skipped")
+			}
+			sfz = z.Play(get("n", 60), get("gv", 0.8), get("zr", 0))
+			if len(sfz) == 0 {
+				return h, errSFZNoSample // nothing is mapped there: a rest
+			}
+			sfzHeld = math.Max(get("s", 1), 1e-3)
+			sfzRel, sfzAtk = get("r", -1), get("a", -1)
+			if c, ok := kv["cutoff"]; ok {
+				p.LPF = midiHz(c)
+			}
+			sfzGain, sfzPan = p.Gain, p.Pan
+			sfzFill(&h, &p, sfz[0], sfzHeld, sfzAtk, sfzRel)
+			h.Label = 'z'
+			break
+		}
 		sy, ok := synth.LookupSynth(name)
 		if !ok {
 			return h, fmt.Errorf("synth :%s isn't available", name)
@@ -804,7 +846,40 @@ func Translate(m rubyvm.Msg) (h engine.Hit, err error) {
 	p.Res = get("res", defRes)
 	p.Mods = mods(kv)
 	h.Params = p
+	for _, n := range sfz[min(1, len(sfz)):] { // an SFZ note's other layers
+		l, lp := h, p
+		l.Layers, l.Node = nil, 0
+		lp.Gain, lp.Pan = sfzGain, sfzPan
+		sfzFill(&l, &lp, n, sfzHeld, sfzAtk, sfzRel)
+		l.Params = lp
+		h.Layers = append(h.Layers, l)
+	}
 	return h, nil
+}
+
+// errSFZNoSample is a note an SFZ instrument has no sample for: skipped
+// without a word, as a real instrument is silent past its range.
+var errSFZNoSample = errors.New("")
+
+// sfzFill sets a hit to play one of an SFZ note's samples: held seconds
+// long (unless it is a one-shot, which plays out), with the attack and
+// release the code gave or else the instrument's.
+func sfzFill(h *engine.Hit, p *synth.Params, n synth.SFZNote, held, attack, release float64) {
+	h.Word = n.Word
+	p.Speed, p.Pan = n.Speed, math.Max(-1, math.Min(1, p.Pan+n.Pan))
+	p.Gain *= n.Gain
+	p.Start, p.Finish, p.LoopA, p.LoopB = n.Start, n.Finish, n.LoopA, n.LoopB
+	p.Attack, p.Release = n.Attack, n.Release
+	if attack >= 0 {
+		p.Attack = attack
+	}
+	if release >= 0 {
+		p.Release = release
+	}
+	p.Held = 0
+	if !n.OneShot {
+		p.Held = held
+	}
 }
 
 // mods reads a sample's own pitch: shifter, which Ruby sends as x0k=1 and its
@@ -858,6 +933,7 @@ func Collect(vm *rubyvm.VM, code string, seconds float64) ([]engine.Hit, float64
 // in lockstep with Ruby. Ruby must be ready.
 func Render(vm *rubyvm.VM, eng *engine.Engine, code string, seconds float64, write func([]float32) error) ([]Note, error) {
 	s := New(vm, eng)
+	s.wait = true // a render waits for a sample to be read; playing live does not
 	if _, err := vm.StopAll(); err != nil {
 		return nil, err
 	}
@@ -877,4 +953,68 @@ func Render(vm *rubyvm.VM, eng *engine.Engine, code string, seconds float64, wri
 	}, write)
 	vm.StopAll()
 	return s.Notes(), err
+}
+
+// loadSFZ reads the SFZ file a "zl" event names, under the number Ruby
+// gave it, and says what it found the first time.
+func (s *Seq) loadSFZ(m rubyvm.Msg) error {
+	id := 0
+	for _, f := range strings.Split(m.Arg(5), ",") {
+		if k, v, ok := strings.Cut(f, "="); ok && k == "id" {
+			id, _ = strconv.Atoi(v)
+		}
+	}
+	path, err := instruments.Resolve(m.Arg(4)) // an installed instrument's name, or a file
+	if err != nil {
+		return err
+	}
+	path = paths.Expand(path)
+	had := synth.SFZByID(id)
+	z, err := synth.LoadSFZ(id, path)
+	if err != nil {
+		return fmt.Errorf("use_synth :sfz, file: %q: %v", m.Arg(4), err)
+	}
+	if z != had {
+		n, skipped := z.Regions()
+		text := fmt.Sprintf("SFZ %s: %d samples mapped", filepath.Base(path), n)
+		if skipped > 0 {
+			text += fmt.Sprintf(" (%d more are left out: release samples, missing files or parts this player does not do)", skipped)
+		}
+		s.note(Note{Kind: "log", Text: text})
+	}
+	return nil
+}
+
+// sfzReady reports whether an SFZ note's samples are in memory. A sample
+// file takes a moment to read, and reading it here would hold up every
+// loop, so when playing live a note whose sample is not in yet is left
+// out and the file is read on the side: the note plays from its next
+// time. A render waits instead.
+func (s *Seq) sfzReady(h *engine.Hit) bool {
+	words := []string{h.Word}
+	for _, l := range h.Layers {
+		words = append(words, l.Word)
+	}
+	ready := true
+	for _, w := range words {
+		if synth.SampleLoaded(w) {
+			continue
+		}
+		if s.wait {
+			synth.PreloadSample(w)
+			continue
+		}
+		ready = false
+		go synth.PreloadSample(w)
+	}
+	if !ready {
+		s.mu.Lock()
+		seen := s.warned["sfzread"]
+		s.warned["sfzread"] = true
+		s.mu.Unlock()
+		if !seen {
+			s.note(Note{Kind: "log", Text: "SFZ: each sample is read the first time its note is played, so a note's first playing may be missed"})
+		}
+	}
+	return ready
 }

@@ -2,6 +2,7 @@ package live
 
 import (
 	"math"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -390,5 +391,52 @@ func TestSidechain(t *testing.T) {
 	}
 	if r := rms(alone, 0.02, 0.08) / rms(free, 0.02, 0.08); r < 0.95 {
 		t.Errorf("with no kick playing the pad is at %.2f of its level", r)
+	}
+}
+
+// use_synth :sfz plays an SFZ instrument from code: the right sample at
+// the right pitch, held for the note, with no plug-in.
+func TestSFZFromCode(t *testing.T) {
+	v := vm(t)
+	file, _ := filepath.Abs(filepath.Join("..", "synth", "testdata", "sfz", "test.sfz"))
+	e := engine.New()
+	var out []float32
+	code := "use_synth :sfz, file: \"" + file + "\"\nplay :a4, sustain: 0.3, release: 0.05\nsleep 0.5\nplay :a5, sustain: 0.3, release: 0.05\nsleep 0.5\nplay 120\nsleep 0.5\n"
+	notes, err := Render(v, e, code, 1.5, func(b []float32) error { out = append(out, b...); return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	var said []string
+	for _, n := range notes {
+		if n.Kind == "err" {
+			t.Fatalf("line %d: %s", n.Line, n.Text)
+		}
+		said = append(said, n.Text)
+	}
+	if all := strings.Join(said, "|"); !strings.Contains(all, "SFZ test.sfz: 7 samples mapped") {
+		t.Errorf("what it found should be said: %s", all)
+	}
+	hz := func(from, to float64) float64 {
+		zc := 0
+		a, z := int(from*engine.SampleRate), int(to*engine.SampleRate)
+		for i := a + 1; i < z; i++ {
+			if (out[2*i] > 0) != (out[2*(i-1)] > 0) {
+				zc++
+			}
+		}
+		return float64(zc) / 2 / (to - from)
+	}
+	if f := hz(0.05, 0.25); math.Abs(f-440) > 6 {
+		t.Errorf("A4 sounds at %.0f Hz", f)
+	}
+	if f := hz(0.55, 0.75); math.Abs(f-880) > 12 {
+		t.Errorf("A5 (the A4 sample, an octave up) sounds at %.0f Hz", f)
+	}
+	var e3 float64
+	for _, x := range out[2*int(1.05*engine.SampleRate) : 2*int(1.4*engine.SampleRate)] {
+		e3 += float64(x) * float64(x)
+	}
+	if e3 > 1e-6 {
+		t.Error("a key with no sample should be silent")
 	}
 }

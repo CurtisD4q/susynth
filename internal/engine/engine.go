@@ -52,6 +52,7 @@ type Hit struct {
 	Mix      MixerSet     // a change to the master mixer; it makes no sound
 	Bus      int64        // the effect unit the sound is written to (0: its track)
 	Sends    []synth.Send // shares of the sound that also go to buses
+	Layers   []Hit        // more hits that belong to this one (an SFZ note's other samples); the sequencer schedules them
 	Unit     *UnitOp      // a change to the effect units; it makes no sound
 	OSC      *OSCSend     // an OSC message for the outputs; it makes no sound
 	TrackCtl *TrackCtl    // a change to a track's level, filter or mute, from code

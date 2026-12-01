@@ -21,7 +21,19 @@
 //	latency <h>                              → latency<TAB>frames it delays sound by
 //	presets <h>                              → preset<TAB>name<TAB>file|internal<TAB>location<TAB>key …
 //	shm <path> <maxframes>                   map memory shared with susynth
-//	tick <h> <frames> [<events>]             → audio<TAB>base64, without shm
+//	tick <h> <frames> [<events>] [k]         → audio<TAB>base64, without shm; k: a sidechain block follows the block in shm
+//
+// Plug-in windows are not opened: susynth is a terminal program, and every
+// control is reached by name instead. The way is left open for them. A
+// plug-in already lives in a process of its own, which is where its window
+// would have to be made (a "gui <h> open|close" command here, calling
+// clap.gui or IPlugView on this process's main thread, which Serve keeps
+// for plug-in calls); what the person changes in a window reaches the set
+// the way a change from the Plug-ins page does, because the plug-in's whole
+// state is saved beside the set (Session.Save) and given back (Keep); and a
+// change made in a window is told to the host through the parameter events
+// the two formats already send, which run and tick would pass back as
+// lines. None of that needs the protocol or the session reshaped.
 //
 // tick is one block of music in one line: the block's notes and parameter
 // changes, each with the frame it lands on, and then the audio. With memory

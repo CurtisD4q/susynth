@@ -585,6 +585,7 @@ var helpLines = []helpLine{
 	{key: "play :e3, sustain: 1", text: "held for attack + decay + sustain + release (1 beat if none); vel: how hard, amp: how loud"},
 	{key: "plugin_set \"Cutoff\", 0.4", text: "set a control by its name; play 60, cutoff: 0.4 sets it as the note starts"},
 	{key: "preset: \"Bright Pad\"", text: "after use_plugin \"name\": load one of its presets by name, or a preset file"},
+	{key: "use_synth :sfz, file: \"piano\"", text: "play an SFZ instrument with the built-in player: a file, or one fetched with susynth instruments install"},
 	{key: "sidechain: :kick", text: "on with_fx :compressor (or a plug-in with a sidechain input): duck this sound when the loop :kick plays"},
 	{key: "bus :space, :reverb", text: "an effect that stays, for loops to share (plugin: \"name\" for a plug-in) · send :space, 0.3 sends 30% there"},
 	{key: "with_plugin_fx \"name\" do", text: "the block's sound goes through an effect plug-in · mix: as on with_fx · other options set its controls"},

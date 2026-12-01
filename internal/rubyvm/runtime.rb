@@ -241,7 +241,7 @@ def __ctx
 end
 
 def __inherit(c, rng)
-  { bpm: c[:bpm], link: c[:link], lpos: c[:lpos], synth: c[:synth], plugin: c[:plugin], sends: c[:sends], sdef: c[:sdef].dup, smpdef: c[:smpdef].dup,
+  { bpm: c[:bpm], link: c[:link], lpos: c[:lpos], synth: c[:synth], sfz: c[:sfz], plugin: c[:plugin], sends: c[:sends], sdef: c[:sdef].dup, smpdef: c[:smpdef].dup,
     transpose: c[:transpose], octave: c[:octave], rng: rng || SPRng.new, ticks: {}, density: 1.0,
     osc: c[:osc] }
 end
@@ -1364,13 +1364,66 @@ ensure
   c[key] = old if c
 end
 
-def use_synth(s, &blk)
+# use_synth :sfz, file: "~/sounds/piano.sfz" plays an SFZ instrument with
+# the built-in sample player: no plug-in needed. Notes are played as on any
+# synth; vel: (0 to 1) picks the velocity layer, amp: the level.
+$__sfz = {}
+def __sfz_use(file)
+  raise ArgumentError, "use_synth :sfz needs its instrument: use_synth :sfz, file: \"~/sounds/piano.sfz\"" unless file.is_a?(String) && !file.strip.empty?
+  path = file.strip
+  id = ($__sfz[path] ||= $__sfz.size + 1)
+  __emit("zl", path, { id: id })
+  id
+end
+
+def use_synth(s, file: nil, &blk)
   raise ArgumentError, "use_synth does not take a block, use with_synth" if blk
+  if s.to_s.sub(/\A:/, "") == "sfz"
+    __top_set(:sfz, __sfz_use(file))
+    return __top_set(:synth, :sfz)
+  end
+  raise ArgumentError, "file: goes with use_synth :sfz" if file
   __top_set(:synth, __synth_name(s))
 end
 
-def with_synth(s, &blk)
+def with_synth(s, file: nil, &blk)
+  if s.to_s.sub(/\A:/, "") == "sfz"
+    id = __sfz_use(file)
+    return __with(:sfz, id) { __with(:synth, :sfz, &blk) }
+  end
   __with(:synth, __synth_name(s), &blk)
+end
+
+# __sfz_play plays a note on the SFZ instrument in use.
+def __sfz_play(n, o, c)
+  n = 52 if n == :__none
+  nn = note(o.key?(:note) ? o[:note] : n)
+  return nil if nn.nil?
+  unless c[:sfz]
+    __warn_once("sfznone", "synth :sfz needs an instrument first: use_synth :sfz, file: \"piano.sfz\"; the note is skipped")
+    return nil
+  end
+  nn += c[:transpose] + c[:octave] * 12
+  bpm = c[:bpm]
+  env = %i[attack decay sustain]
+  held = env.any? { |k| o.key?(k) } ? env.sum { |k| __beats(o, k, bpm) || 0.0 } : 60.0 / bpm
+  ev = { n: nn.to_f, amp: (o[:amp] || 1).to_f, pan: (o[:pan] || 0).to_f, s: held, zi: c[:sfz],
+         gv: (o[:vel] || o[:velocity] || 0.8).to_f.clamp(0.0, 1.0) }
+  ev[:r] = __beats(o, :release, bpm) if o.key?(:release)
+  ev[:a] = __beats(o, :attack, bpm) if o.key?(:attack)
+  cut = o[:cutoff] || o[:lpf]
+  ev[:cutoff] = cut.to_f if cut.is_a?(Numeric)
+  ev[:bus] = c[:bus] if c[:bus]
+  __sends(ev, c)
+  id = __node_id
+  ev[:id] = id
+  # a number from 0 up to 1 for instruments that pick a sample by chance;
+  # it comes from the note's number, so the code's own random numbers are
+  # left as they were
+  ev[:zr] = (id * 0.6180339887) % 1.0
+  __emit("p", "sfz", ev)
+  th = $__cur
+  SusynthNode.new(:synth, :sfz, th && th.time + held, [id])
 end
 
 def current_synth = __ctx[:synth]
@@ -1537,6 +1590,7 @@ def play(n = :__none, *rest, **opts, &_blk)
   if (pl = c[:plugin]) && !opts.key?(:synth) && __cap?(:plugins)
     return __plugin_play(pl, none ? :__none : n, opts, c)
   end
+  return __sfz_play(none ? :__none : n, o, c) if sn.to_s == "sfz"
   if SAMPLE_PLAYERS.include?(sn.to_s)
     # mono_player and stereo_player play a sample file through synth
     return nil unless (path = o[:path])

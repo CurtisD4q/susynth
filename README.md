@@ -766,6 +766,30 @@ one afresh and `l` loads its preset again.
   `preset:` in the code that differs from the one saved still wins, and `plugin_set` in
   the code is applied on top.
 
+**SFZ instruments without a plug-in.** `use_synth :sfz, file:` plays an SFZ instrument (the
+open format most free sampled instruments come in) with a player built into susynth:
+
+```ruby
+use_synth :sfz, file: "piano"                  # one installed with susynth instruments
+use_synth :sfz, file: "~/sounds/strings.sfz"   # or any SFZ file
+play :c4, sustain: 2, vel: 0.9                 # vel: picks the velocity layer, amp: the level
+```
+
+`susynth instruments` lists free instruments that were tried with it, each with its licence,
+and `susynth instruments install piano` fetches one (a grand piano, a Rhodes, a plucked and
+a bowed double bass, an acoustic drum kit; from 150 MB to 2.6 GB). They are fetched from
+their public repositories at a fixed commit, over HTTPS or with git, and kept in the data
+folder. The same names work with sfizz: `use_plugin sfz: "piano"`.
+
+The player reads what most instruments are written in: which sample plays for which keys
+and velocities, tuning, level and pan, round robins and random alternatives, loops,
+`#include` and `#define`, and the envelope's attack and release. It does not do filters,
+LFOs, pitch envelopes, release samples, pedal samples or key switches (the first
+articulation plays): loading an instrument says how many of its samples are mapped and how
+many left out. sfizz does all of it. Each sample file is read the first time its note
+plays; live, that note's first playing may be missed while the file is read (a render
+waits). Notes on `:sfz` go through `with_fx`, buses and the mixer like any other.
+
 **Send buses.** A bus is an effect that stays, which any number of loops send a share of
 their sound to: one reverb for the whole band instead of one each.
 

@@ -15,6 +15,7 @@ import (
 	"github.com/CurtisD4q/pmin-base/selfinstall"
 	"github.com/susynth/susynth/internal/audio"
 	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/instruments"
 	"github.com/susynth/susynth/internal/link"
 	"github.com/susynth/susynth/internal/live"
 	"github.com/susynth/susynth/internal/midi"
@@ -39,6 +40,9 @@ usage:
   susynth devices                  list detected audio outputs and MIDI devices
   susynth link [-bpm n]            watch the Link session on the network: peers, tempo, beat
   susynth plugins [name]           list the CLAP and VST3 plug-ins found, or one's controls
+  susynth instruments              list free SFZ instruments that can be downloaded
+  susynth instruments install NAME download one (piano, rhodes, bass, bowed-bass, drums, or all)
+  susynth instruments remove NAME  delete one
   susynth install [--system]       put susynth on your PATH (~/.local/bin, or /usr/local)
   susynth uninstall                take it off again; your sets and samples are kept
 
@@ -68,6 +72,8 @@ func main() {
 		switch args[0] {
 		case "plugins":
 			os.Exit(listPlugins(args[1:]))
+		case "instruments":
+			os.Exit(instrumentsCmd(args[1:]))
 		case "link":
 			os.Exit(linkWatch(args[1:]))
 		case "render":
@@ -548,4 +554,81 @@ func linkWatch(args []string) int {
 		}
 	}
 	return 0
+}
+
+// instrumentsCmd lists, installs and removes the free SFZ instruments.
+func instrumentsCmd(args []string) int {
+	if len(args) == 0 {
+		fmt.Println("Free SFZ instruments. Install one and play it by name:")
+		fmt.Println()
+		for _, i := range instruments.Catalogue {
+			mark := "  "
+			if _, ok := i.Path(); ok {
+				mark = "✓ "
+			}
+			fmt.Printf("%s%-11s %s: %s\n", mark, i.Name, i.Title, i.About)
+			fmt.Printf("              %s · %s · %s\n", i.Size, i.Licence, i.Credit)
+		}
+		fmt.Println()
+		fmt.Println("  susynth instruments install piano     fetch it (✓ marks those installed)")
+		fmt.Println("  use_synth :sfz, file: \"piano\"         play it from code, with the built-in player")
+		fmt.Println("  use_plugin sfz: \"piano\"              or with the sfizz plug-in, if you have it")
+		fmt.Println()
+		fmt.Println("They are kept in " + instruments.Dir())
+		return 0
+	}
+	if len(args) < 2 || (args[0] != "install" && args[0] != "remove") {
+		fmt.Fprintln(os.Stderr, "usage: susynth instruments [install NAME… | remove NAME…]")
+		return 2
+	}
+	var list []instruments.Instrument
+	for _, name := range args[1:] {
+		if name == "all" {
+			list = append(list, instruments.Catalogue...)
+			continue
+		}
+		i, ok := instruments.Find(name)
+		if !ok {
+			fmt.Fprintf(os.Stderr, "susynth: there is no instrument %q; susynth instruments lists them\n", name)
+			return 1
+		}
+		list = append(list, i)
+	}
+	code := 0
+	for _, i := range list {
+		if args[0] == "remove" {
+			if err := instruments.Remove(i); err != nil {
+				fmt.Fprintln(os.Stderr, "susynth:", err)
+				code = 1
+				continue
+			}
+			fmt.Println("removed", i.Name)
+			continue
+		}
+		if _, ok := i.Path(); ok {
+			fmt.Printf("%s is installed already\n", i.Name)
+			continue
+		}
+		fmt.Printf("fetching %s (%s, about %s)…\n", i.Name, i.Title, i.Size)
+		last := time.Now()
+		err := instruments.Install(context.Background(), i, func(done, total int64) {
+			if time.Since(last) < time.Second {
+				return
+			}
+			last = time.Now()
+			if total > 0 {
+				fmt.Printf("\r  %d of %d MB", done>>20, total>>20)
+			} else {
+				fmt.Printf("\r  %d MB", done>>20)
+			}
+		})
+		fmt.Print("\r")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "susynth: %s: %v\n", i.Name, err)
+			code = 1
+			continue
+		}
+		fmt.Printf("installed %s: use_synth :sfz, file: %q   (%s; %s)\n", i.Name, i.Name, i.Licence, i.Credit)
+	}
+	return code
 }

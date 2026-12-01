@@ -124,6 +124,9 @@ type Params struct {
 	// and Reverse plays it backwards (a negative rate:).
 	Start, Finish float64
 	Reverse       bool
+	// LoopA and LoopB are a part of the sample to go round while the note
+	// is held (fractions of the sample; LoopB 0 means no loop).
+	LoopA, LoopB float64
 	// Held is how long (seconds) a sample plays before its release, when
 	// sustain: was given; 0 plays to the end.
 	Held float64
@@ -189,6 +192,8 @@ type Voice struct {
 	ks        []float32
 	ksPos     int
 	variant   float64
+	loopA     int // a sample's loop, in its frames (loopB 0: none)
+	loopB     int
 
 	// live input (sound_in): the engine hands each block over with SetInput
 	isInput  bool
@@ -303,6 +308,12 @@ func New(word string, sr, delay, gate int, p Params, seed uint32) (*Voice, error
 		if rev {
 			v.step = -v.step
 			v.pos = float64(v.end - 2)
+		}
+		if p.LoopB > p.LoopA && !rev {
+			v.loopA, v.loopB = int(p.LoopA*float64(n)), min(v.end-2, int(p.LoopB*float64(n)))
+			if v.loopB-v.loopA < 8 {
+				v.loopA, v.loopB = 0, 0
+			}
 		}
 		v.sEnv = true // always: even with no attack or release it ramps the edges
 		v.sAtk, v.sRel, v.sGate = p.Attack*v.sr, p.Release*v.sr, p.Held*v.sr
@@ -602,6 +613,9 @@ func (v *Voice) sample() float32 {
 			}
 		}
 		v.pos += v.step
+		if v.loopB > 0 && v.pos >= float64(v.loopB) { // a held note goes round its loop
+			v.pos -= float64(v.loopB - v.loopA)
+		}
 		if v.sEnv {
 			e := v.sampleEnv()
 			if e <= 0 && float64(v.t) > v.sAtk {
