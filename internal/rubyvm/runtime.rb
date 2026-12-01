@@ -525,6 +525,7 @@ def live_loop(name = nil, **opts, &blk)
   end
   raise ArgumentError, "live_loop :#{name} needs a do ... end block" unless blk
   name = name.to_sym
+  $__section_loops << name if $__section_loops
   parent = __need_thread("live_loop")
   cur = $__loops[[parent.deck, name]]
   # Sonic Pi starts every live_loop with in_thread, which seeds the thread
@@ -628,6 +629,70 @@ def __loop_fallback(me)
   fb.good_block, fb.good_ctx, fb.good_run = gb, me.good_ctx, me.good_run
   $__loops[key] = fb
   __send("log", ":#{me.name} went back to the version that worked")
+end
+
+# ---- arrangement ------------------------------------------------------------
+# A song is sections played one after another, each so many bars long (four
+# beats a bar). A section's block starts its live_loops; when the next
+# section starts, the loops it does not start again are stopped, and the
+# last section's loops stop when it ends (or the song goes round again with
+# repeat: true). Each section cues its name, so other code can sync on it.
+# This is susynth's own; Sonic Pi has no arrangement.
+#
+#   song do
+#     section :intro, bars: 4 do
+#       live_loop(:drums) { sample :bd_haus; sleep 1 }
+#     end
+#     section :verse, bars: 8 do
+#       live_loop(:drums) { sample :bd_haus; sleep 1 }
+#       live_loop(:bass) { play :e2; sleep 0.5 }
+#     end
+#   end
+$__section_loops = nil
+$__sections = nil
+
+def section(name, bars: 4, &blk)
+  raise ArgumentError, "section goes inside song do ... end" unless $__sections
+  raise ArgumentError, "section :#{name} needs a do ... end block" unless blk
+  raise ArgumentError, "section :#{name} needs bars: of at least 1" unless bars.to_f >= 1
+  $__sections << [name.to_s.sub(/\A:/, "").to_sym, bars.to_f, blk]
+  nil
+end
+
+def song(name: :song, repeat: false, &blk)
+  raise ArgumentError, "song needs a do ... end block with sections in it" unless blk
+  outer = $__sections
+  $__sections = []
+  begin
+    blk.call
+    parts = $__sections
+  ensure
+    $__sections = outer
+  end
+  raise ArgumentError, "a song needs at least one section" if parts.empty?
+  in_thread(name: name) do
+    loop do
+      playing = []
+      parts.each do |sname, bars, sblk|
+        $__section_loops = []
+        begin
+          sblk.call
+          started = $__section_loops
+        ensure
+          $__section_loops = nil
+        end
+        (playing - started).each { |l| __kill_named(l) }
+        playing = started
+        cue sname
+        __send("log", "section :#{sname} (#{bars.to_i == bars ? bars.to_i : bars} bars)")
+        sleep bars * 4
+      end
+      next if repeat
+      playing.each { |l| __kill_named(l) }
+      break
+    end
+  end
+  nil
 end
 
 def in_thread(name: nil, delay: 0, sync: nil, seed: nil, **_opts, &blk)

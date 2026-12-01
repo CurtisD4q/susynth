@@ -516,6 +516,25 @@ samples played longest ago are let go and read again when next needed.
 * With the cursor inside a loop, `Esc ,` closes a low-pass filter on it and `Esc .` opens
   it again (`Esc <` / `Esc >` in big steps), like the filter knob on a DJ mixer. It acts on
   notes that are already sounding, and the Tracks pane shows it (`lpf 2.1 kHz`).
+* **Arrange a song in code.** `song do … end` plays `section`s one after another, each so
+  many bars long. A section starts its loops; when the next section starts, loops it does not
+  start again stop, and the last section's loops stop when it ends (`song repeat: true` goes
+  round again). Each section cues its name (`sync :verse`) and shows in the log.
+
+  ```ruby
+  song do
+    section :intro, bars: 4 do
+      live_loop(:drums) { sample :bd_haus; sleep 1 }
+    end
+    section :verse, bars: 8 do
+      live_loop(:drums) { sample :bd_haus; sleep 1 }
+      live_loop(:bass) { play :e2; sleep 0.5 }
+    end
+  end
+  ```
+
+  Running the song again while it plays changes its loops but does not start it over: stop
+  everything (`^G`) and run it to start from the top. `song` and `section` are susynth's own.
 * `Esc w` writes the level, filter and mute moves you made at the end of the set, as code that
   makes them again from where it runs (`at [1, 2.5], [[:level, "drums", 0.75], …]`). The
   same controls work in code: `track_level :drums, 0.7`, `track_filter :bass, 1200` (Hz, 0 is

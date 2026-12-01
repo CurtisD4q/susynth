@@ -2,6 +2,7 @@ package rubyvm
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -825,5 +826,56 @@ sample :loop_amen, pitch_stretch: 0.8765, pitch: 2`, 1)
 	}
 	if logs := strings.Join(flat(other), " | "); strings.Contains(logs, "pitch_stretch") {
 		t.Errorf("still warns: %s", logs)
+	}
+}
+
+// A song plays its sections in order: each starts its loops, loops the
+// next section does not start again stop, and the last section's stop at
+// the end.
+func TestSong(t *testing.T) {
+	v := vm(t)
+	evs, other := run(t, v, `use_bpm 240
+song do
+  section :intro, bars: 1 do
+    live_loop(:drums) { sample :bd_haus; sleep 1 }
+  end
+  section :verse, bars: 2 do
+    live_loop(:drums) { sample :bd_haus; sleep 1 }
+    live_loop(:bass) { play :e2; sleep 1 }
+  end
+  section :outro, bars: 1 do
+    live_loop(:bass) { play :e2; sleep 1 }
+  end
+end`, 6)
+	// at 240 bpm a beat is 0.25 s: intro 0-1 s, verse 1-3 s, outro 3-4 s
+	count := map[string]int{}
+	var last float64
+	for _, e := range evs {
+		var at float64
+		fmt.Sscan(e.Arg(0), &at)
+		count[e.Arg(1)]++
+		switch {
+		case e.Arg(1) == "drums" && at > 3.001:
+			t.Errorf("drums played in the outro at %v", at)
+		case e.Arg(1) == "bass" && at < 0.999:
+			t.Errorf("bass played in the intro at %v", at)
+		}
+		last = math.Max(last, at)
+	}
+	if count["drums"] != 12 || count["bass"] != 12 {
+		t.Errorf("drums %d bass %d: %s", count["drums"], count["bass"], summary(evs))
+	}
+	if last > 4.001 {
+		t.Errorf("still playing after the song ended, at %v", last)
+	}
+	logs := strings.Join(flat(other), " | ")
+	for _, w := range []string{"section :intro (1 bars)", "section :verse (2 bars)", "section :outro (1 bars)"} {
+		if !strings.Contains(logs, w) {
+			t.Errorf("missing %q in %s", w, logs)
+		}
+	}
+	_, other = run(t, v, `section :x do end`, 1)
+	if !strings.Contains(strings.Join(flat(other), " | "), "inside song") {
+		t.Error("section outside a song should say so")
 	}
 }
