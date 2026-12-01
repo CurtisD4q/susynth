@@ -37,8 +37,11 @@ type Config struct {
 	LinkStart   bool   `json:"link_start"`     // start and stop with them too
 	LinkQuantum int    `json:"link_quantum"`   // beats in a bar shared with them (0: 4)
 	LinkOffset  int    `json:"link_offset_ms"` // milliseconds susynth is moved against them
-	MidiIn      string `json:"midi_input"`     // raw MIDI device to take cues from, "" = off
-	SamplesDir  string `json:"samples_dir"`    // "" = <data dir>/samples
+	MidiIn      string `json:"midi_input"`     // "all" for every MIDI device, or one raw device's path; "" = off
+	// MidiMap is what MIDI learn has tied: a controller's knob to a fader
+	// or a plug-in's control.
+	MidiMap    []MidiBinding `json:"midi_map,omitempty"`
+	SamplesDir string        `json:"samples_dir"` // "" = <data dir>/samples
 }
 
 // Default returns first-run settings.
@@ -83,4 +86,12 @@ func (c Config) Save() error {
 	}
 	b, _ := json.MarshalIndent(c, "", "  ")
 	return safefile.Write(file(), b, 0o644)
+}
+
+// MidiBinding ties a MIDI control (a knob or fader on a controller) to
+// something it moves; see the ui package's MIDI learn for the targets.
+type MidiBinding struct {
+	Channel int    `json:"channel"` // 1 to 16
+	Control int    `json:"control"` // the controller number, 0 to 127
+	Target  string `json:"target"`
 }

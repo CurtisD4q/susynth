@@ -306,7 +306,7 @@ func (a *App) hints(p page) string {
 	case pageSettings:
 		return "↑↓ select   ←→ change   ⏎ edit   m pages   ^Q quit"
 	case pageMixer:
-		return "arrows select and move the fader   u mute   s solo   , . filter   0 unity   Tab master   m pages"
+		return "arrows select and move the fader   u mute   s solo   , . filter   0 unity   l learn a knob   Tab master"
 	case pagePlugins:
 		if a.ps.plug != "" {
 			if a.ps.presets {

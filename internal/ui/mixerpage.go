@@ -299,6 +299,10 @@ func (a *App) mixerKey(k key) {
 			a.changeMixer(mixVolume, -1, false)
 		case isRune('0'):
 			a.eng.SetMixer(engine.MixerSet{"amp": 1})
+		case isRune('l'):
+			a.learn("master")
+		case isRune('L'):
+			a.forget("master")
 		case isRune('u'), isRune('s'), isRune(','), isRune('.'):
 			a.say("the master has no mute, solo or filter of that kind: Tab reaches its own controls", false)
 		}
@@ -312,6 +316,10 @@ func (a *App) mixerKey(k key) {
 		a.eng.AdjustLevel(t.ID, -0.05)
 	case isRune('0'):
 		a.eng.AdjustLevel(t.ID, 1-t.Level)
+	case isRune('l'):
+		a.learn("track:" + t.Name)
+	case isRune('L'):
+		a.forget("track:" + t.Name)
 	case isRune('u'):
 		a.eng.ToggleMute(t.ID)
 	case isRune('s'):

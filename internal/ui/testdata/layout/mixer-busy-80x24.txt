@@ -21,4 +21,4 @@
      to 100% · Esc w on Play writes the moves as code
 
   ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off
-  u mute   s solo   , . filter   0 unity   Tab master   m pages
+  u mute   s solo   , . filter   0 unity   l learn a knob   Tab master

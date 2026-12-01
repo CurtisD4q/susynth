@@ -232,22 +232,29 @@ func (a *App) applyMidiIn() error {
 	want := paths.Expand(a.cfg.MidiIn)
 	if a.midiIn != nil && a.midiInPath != want {
 		a.midiIn.Close()
-		a.midiIn, a.midiInPath = nil, ""
+		a.midiIn, a.midiInPath, a.midiPorts = nil, "", nil
 	}
 	defer a.setCaps()
 	if want == "" || a.midiIn != nil {
 		return nil
 	}
-	seq, port := a.seq, midi.PortName(want)
-	in, err := midi.OpenIn(want, func(m midi.Message) {
-		if seq == nil || m.Kind == "" {
-			return
+	if a.midiCC == nil {
+		a.midiCC = make(chan midi.Message, 256)
+	}
+	if want == midi.AllDevices {
+		all, err := midi.OpenAll(a.midiGot)
+		if err != nil {
+			return err
 		}
-		seq.ExternalCue(m.Cue(port))
-	})
+		a.midiIn, a.midiInPath, a.midiPorts = all, want, all.Ports
+		return nil
+	}
+	port := midi.PortName(want)
+	in, err := midi.OpenIn(want, func(m midi.Message) { a.midiGot(port, m) })
 	if err != nil {
 		return err
 	}
+	a.midiPorts = func() []string { return []string{port} }
 	a.midiIn, a.midiInPath = in, want
 	return nil
 }

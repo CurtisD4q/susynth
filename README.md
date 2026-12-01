@@ -138,6 +138,15 @@ are there:
   A key played to a loop: `n, vel = sync "/midi*/note_on"` then `play n, amp: vel / 127.0`.
   A knob mapped to anything: `cc, val = get("/midi*/control_change") || [0, 64]` inside a loop,
   then use `val`. A note on at velocity 0 arrives as `note_off`.
+  Set it to **all devices** and every keyboard and controller plays in at once, through the
+  ALSA sequencer: ones plugged in later join by themselves, and so do other MIDI programs.
+  Their cues carry the device's name (`/midi:arturia_keystep_32_midi_1:1/note_on`). Without
+  the sequencer, every raw MIDI device found is read instead. One device can still be
+  chosen by its path.
+* **MIDI learn**: point at a strip on the Mixer (or the master), or at a control on a
+  plug-in's page, press `l` and move a knob or fader on your controller. From then on that
+  knob moves it. `L` forgets one, and **MIDI learn** in Settings forgets them all. What was
+  learnt is kept in the settings; a plug-in control shows its knob (`cc21`) beside its value.
 * Ruby's own `Set`, and `require 'json'`, `'csv'`, `'stringio'`, `'securerandom'`,
   `'ostruct'`, `'forwardable'`, `'singleton'` and a few more, work with no files on disk. A
   gem that isn't part of Ruby is still a `LoadError`, as it would be on a machine without it.

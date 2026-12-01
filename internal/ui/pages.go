@@ -515,6 +515,7 @@ var helpLines = []helpLine{
 	{key: "Perform", text: "Enter go live · i mix in · Esc n / Esc p next / previous · [ ] reorder · d remove"},
 	{key: "Mixer", text: "←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% · Tab the master's controls"},
 	{key: "Plug-ins", text: "Enter a plug-in's controls · p play a note · i insert · / search · r look again · x restart · l reload its preset"},
+	{key: "MIDI learn", text: "on a Mixer strip or a plug-in's control: l, then move a knob on your controller · L forgets it"},
 	{key: "", text: "in a plug-in: + - change a control now · s its presets (p loads one) · saving the set keeps each plug-in's sound"},
 	{text: ""},
 	{head: true, text: "PLAYING"},

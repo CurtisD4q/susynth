@@ -247,13 +247,16 @@ func (a *App) plugControlsScreen(s *mint.Screen) {
 				if v, ok := vals[p.ID]; ok {
 					now = num(v)
 				}
+				if cc := a.learnt("plugin:" + name + "\x1f" + p.Name); cc != "" {
+					now += " " + cc
+				}
 				rows = append(rows, []string{p.Name, num(p.Min), num(p.Max), num(p.Default), now})
 			}
 			a.ps.ctl, a.ps.ctlAt, a.ps.ctlFor = rows, time.Now(), name+"\x00"+a.ps.find
 			return rows
 		},
 		Mark: func(_ int, cells []string) mint.Mark {
-			if len(cells) > 4 && cells[4] != "—" {
+			if len(cells) > 4 && !strings.HasPrefix(cells[4], "—") {
 				return mint.Mark{Glyph: "●", Kind: mint.BadgeInfo} // the set has changed this one
 			}
 			return mint.Mark{}
@@ -531,6 +534,15 @@ func (a *App) plugKey(k key) {
 				a.auditionPlug(a.ps.plug)
 			}
 		case a.ps.presets:
+		case isRune('l'), isRune('L'):
+			if cs := a.plugControls(); a.ps.sel >= 0 && a.ps.sel < len(cs) {
+				target := "plugin:" + a.ps.plug + "\x1f" + cs[a.ps.sel].Name
+				if isRune('l') {
+					a.learn(target)
+				} else {
+					a.forget(target)
+				}
+			}
 		case isRune('+'), isRune('='):
 			a.nudgeControl(1)
 		case isRune('-'), isRune('_'):

@@ -32,6 +32,7 @@ const (
 	setMidiDev
 	setMidiClock
 	setMidiIn
+	setMidiLearn
 	setPlugins
 	setPluginScan
 	setSamples
@@ -58,7 +59,8 @@ var settingRows = [numSettings]settingRow{
 	setOSCIn:       {"OSC in", "take OSC messages from this computer as cues: sync \"/osc*/trigger\" · Enter to set the port (Sonic Pi's is 4560)"},
 	setMidiDev:     {"MIDI output", "←→ cycle detected devices · Enter to type a device path, e.g. /dev/snd/midiC1D0"},
 	setMidiClock:   {"MIDI clock", "send clock, start and stop so external gear follows susynth's tempo"},
-	setMidiIn:      {"MIDI input", "keys and knobs as cues: sync \"/midi*/note_on\", get \"/midi*/control_change\" · ←→ cycle devices · Enter to type a path"},
+	setMidiIn:      {"MIDI input", "keys and knobs as cues: sync \"/midi*/note_on\", get \"/midi*/control_change\" · ←→ all devices, one, or off · Enter to type a path"},
+	setMidiLearn:   {"MIDI learn", "knobs tied to faders and plug-in controls: press l on a Mixer strip or a plug-in's control, then move the knob · Enter forgets them all"},
 	setPlugins:     {"Plug-ins", "CLAP and VST3 instruments for use_plugin \"name\" (the Sounds page lists them) · Enter adds folders to look in, and looks again"},
 	setPluginScan:  {"Look for plug-ins", "Enter looks through the plug-in folders again, for ones installed since susynth started (the Plug-ins page: r)"},
 	setSamples:     {"Samples", "Enter reloads the samples folder (one sub-folder per bank of .wav files)"},
@@ -121,10 +123,24 @@ func (a *App) settingValue(i int) string {
 	case setMidiClock:
 		return onOff(a.cfg.MidiClock)
 	case setMidiIn:
-		if a.cfg.MidiIn == "" {
+		switch {
+		case a.cfg.MidiIn == "":
 			return "off"
+		case a.cfg.MidiIn == midi.AllDevices && a.midiPorts != nil:
+			ports := a.midiPorts()
+			if len(ports) == 0 {
+				return "all devices (none plugged in yet)"
+			}
+			return "all devices: " + strings.Join(ports, ", ")
+		case a.cfg.MidiIn == midi.AllDevices:
+			return "all devices"
 		}
 		return a.cfg.MidiIn
+	case setMidiLearn:
+		if len(a.cfg.MidiMap) == 0 {
+			return "nothing learnt"
+		}
+		return txt.Count(len(a.cfg.MidiMap), "knob") + " learnt"
 	case setPlugins:
 		if a.plugs == nil {
 			if a.plugWhy == "" {
@@ -265,7 +281,7 @@ func (a *App) changeSetting(i, d int, enter bool) {
 			a.startPrompt("midiin", "MIDI input device path (empty = off): ", a.cfg.MidiIn)
 			return
 		}
-		opts := append([]string{""}, midi.Devices()...)
+		opts := append([]string{"", midi.AllDevices}, midi.Devices()...)
 		idx := 0
 		for k, o := range opts {
 			if o == a.cfg.MidiIn {
@@ -273,10 +289,14 @@ func (a *App) changeSetting(i, d int, enter bool) {
 			}
 		}
 		a.cfg.MidiIn = opts[((idx+d)%len(opts)+len(opts))%len(opts)]
-		if len(opts) == 1 {
-			a.say("no MIDI devices found — press Enter to type a device path", true)
-		}
 		a.applyOutputs()
+	case setMidiLearn:
+		if enter && len(a.cfg.MidiMap) > 0 {
+			a.cfg.MidiMap = nil
+			a.say("every learnt knob is forgotten", false)
+		} else {
+			a.say("on the Mixer or a plug-in's controls, l then a move of a knob ties it · L forgets one", false)
+		}
 	case setSamples:
 		if enter {
 			a.reloadSamples(true)
