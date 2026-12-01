@@ -26,7 +26,9 @@ type pulseSource struct {
 // dropped, so a reader that stalls catches up instead of falling behind.
 const pulseQueue = 48000 / 2 * 2
 
-func pulseInputWorks() bool {
+func systemInputName() string { return "pulseaudio" }
+
+func systemInputWorks() bool {
 	c, err := pulse.NewClient(pulse.ClientApplicationName("susynth"), pulse.ClientTimeout(500*time.Millisecond))
 	if err != nil {
 		return false
@@ -35,7 +37,7 @@ func pulseInputWorks() bool {
 	return true
 }
 
-func openPulseInput() (Source, error) {
+func openSystemInput() (Source, error) {
 	c, err := pulse.NewClient(pulse.ClientApplicationName("susynth"), pulse.ClientTimeout(2*time.Second))
 	if err != nil {
 		return nil, err
@@ -43,7 +45,7 @@ func openPulseInput() (Source, error) {
 	s := &pulseSource{c: c}
 	s.more = sync.NewCond(&s.mu)
 	rec, err := c.NewRecord(pulse.Float32Writer(s.write), pulse.RecordStereo, pulse.RecordSampleRate(48000),
-		pulse.RecordLatency(0.01), pulse.RecordMediaName("susynth live input"))
+		pulse.RecordLatency(0.005), pulse.RecordMediaName("susynth live input"))
 	if err != nil {
 		c.Close()
 		return nil, err
@@ -71,7 +73,7 @@ func (s *pulseSource) write(p []float32) (int, error) {
 }
 
 func (s *pulseSource) Name() string           { return "pulseaudio" }
-func (s *pulseSource) Latency() time.Duration { return 10 * time.Millisecond }
+func (s *pulseSource) Latency() time.Duration { return 5 * time.Millisecond }
 
 // Read waits for sound, then gives as much as fits, in whole frames.
 func (s *pulseSource) Read(frames []float32) (int, error) {

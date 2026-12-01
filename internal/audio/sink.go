@@ -42,6 +42,9 @@ func Available() []string {
 			out = append(out, b.name)
 		}
 	}
+	if lowLatencyWorks() {
+		out = append(out, lowLatencyName)
+	}
 	return out
 }
 
@@ -50,6 +53,13 @@ func Available() []string {
 func Open(name string) (Sink, error) {
 	if name == "none" {
 		return &nullSink{}, nil
+	}
+	if name == lowLatencyName {
+		s, err := openLowLatency()
+		if err != nil {
+			return nil, fmt.Errorf("lowlatency audio: %w", err)
+		}
+		return s, nil
 	}
 	var nativeErr error
 	if name == "auto" || name == "native" {
@@ -123,3 +133,7 @@ func (*nullSink) Name() string           { return "silent" }
 func (*nullSink) Write([]float32) error  { return nil }
 func (*nullSink) Close() error           { return nil }
 func (*nullSink) Latency() time.Duration { return 0 }
+
+// LowLatency says whether a sink is the quick one, which the engine can
+// render close behind.
+func LowLatency(s Sink) bool { return s != nil && s.Name() == lowLatencyName }

@@ -216,6 +216,9 @@ func (a *App) setCaps() {
 	}
 	if a.feed != nil {
 		caps = append(caps, rubyvm.CapSoundIn)
+		// how late input reaches a recording, for record_input to line it up
+		a.inLate = a.inputLatency()
+		caps = append(caps, fmt.Sprintf("input_latency=%.4f", a.inLate.Seconds()))
 	}
 	if a.midiIn != nil {
 		caps = append(caps, rubyvm.CapMIDIIn)
@@ -257,4 +260,30 @@ func (a *App) applyMidiIn() error {
 	a.midiPorts = func() []string { return []string{port} }
 	a.midiIn, a.midiInPath = in, want
 	return nil
+}
+
+// inputLatency is how late live input is against the beat when it is
+// recorded: the input's own delay, and the output's, since the player
+// keeps time with what they hear.
+func (a *App) inputLatency() time.Duration {
+	if a.feed == nil {
+		return 0
+	}
+	d := a.feed.Latency() + a.eng.RunAhead()
+	if a.sink != nil {
+		d += a.sink.Latency()
+	}
+	return d
+}
+
+// pollInput tells Ruby when the input's delay has changed (the feed holds
+// more once it has run short), so record_input keeps lining up.
+func (a *App) pollInput() {
+	if a.feed == nil || time.Since(a.inLateAt) < time.Second {
+		return
+	}
+	a.inLateAt = time.Now()
+	if d := a.inputLatency() - a.inLate; d > time.Millisecond || d < -time.Millisecond {
+		a.setCaps()
+	}
 }

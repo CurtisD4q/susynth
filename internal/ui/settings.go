@@ -46,7 +46,7 @@ type settingRow struct{ label, hint string }
 var settingRows = [numSettings]settingRow{
 	setTheme:       {"Theme", "default, large (projector) or contrast (washed-out projectors)"},
 	setAudio:       {"Audio output", "auto = built-in (native), then PipeWire/PulseAudio/ALSA players; none = silent (recording still works)"},
-	setInput:       {"Audio input", "live input for sound_in and live_audio, from the system's default input (PulseAudio or PipeWire, Linux)"},
+	setInput:       {"Audio input", "live input for sound_in, live_audio and record_input, from the system's default input · it holds as little in hand as this machine allows"},
 	setTempo:       {"Tempo (BPM)", "bar counter and MIDI clock until your code calls use_bpm (Sonic Pi starts at 60)"},
 	setLink:        {"Link", "keep time with Ableton Live, Bitwig, Sonic Pi and other Link programs on your network; code keeps to it with use_bpm :link"},
 	setLinkStart:   {"Link start/stop", "start and stop with the other Link programs that share theirs (the first run still waits for the session's bar line)"},
@@ -85,7 +85,7 @@ func (a *App) settingValue(i int) string {
 		if a.feed == nil {
 			return "off"
 		}
-		return "on (" + a.feed.Name() + ")"
+		return fmt.Sprintf("on (%s) · heard about %d ms late", a.feed.Name(), a.inputLatency().Milliseconds())
 	case setTempo:
 		return fmt.Sprintf("%.0f", a.eng.BPM())
 	case setLink:

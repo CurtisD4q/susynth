@@ -1607,7 +1607,9 @@ def sample(name = nil, *rest, **opts, &_blk)
     n = name.sample_name
   when Symbol
     n = name.to_s
-    if !$__samples.empty? && !$__samples.include?(n)
+    if !$__samples.include?(n) && $__buffers.key?(n)
+      n = $__buffers[n].sample_name # a recording by its name: sample :take
+    elsif !$__samples.empty? && !$__samples.include?(n)
       __warn_once("smp#{n}", "sample #{name.inspect} isn't in susynth yet; it is skipped")
       return nil
     end
@@ -2373,6 +2375,40 @@ def live_audio(name, *args, **o)
   return $__live_audio[key] if $__live_audio[key]&.live?
   syn = o.delete(:stereo) ? :sound_in_stereo : :sound_in
   $__live_audio[key] = synth(syn, sustain: 1_000_000, release: 0.05, **o)
+end
+
+# record_input :take, 4 records the next 4 beats of live input into a
+# buffer called take, and gives the buffer back: sample :take plays it
+# once those beats have passed, in time, because the recording starts as
+# late as the input arrives (the delay Settings shows for Audio input).
+# monitor: true lets the input be heard while it records, stereo: false
+# records the left input on both sides. It is susynth's own word; in Sonic
+# Pi the same is with_fx :record around a sound_in.
+def record_input(name, beats = 4, monitor: false, stereo: true)
+  raise ArgumentError, "record_input needs a name for the recording, like record_input :take, 4" if name.nil? || name.to_s.empty?
+  raise ArgumentError, "record_input records for a number of beats above 0, not #{beats.inspect}" unless beats.is_a?(Numeric) && beats.positive?
+  bpm = __ctx[:bpm]
+  secs = beats * 60.0 / bpm
+  b = buffer(name, secs)
+  unless __cap?(:sound_in)
+    __warn_once("recin", "record_input needs audio input: turn it on in Settings (the recording stays silent)")
+    return b
+  end
+  late = __input_latency
+  with_fx :level, amp: (monitor ? 1 : 0) do
+    with_fx :record, buffer: b, skip: late do
+      synth (stereo ? :sound_in_stereo : :sound_in), sustain: beats + late * bpm / 60.0, attack: 0, release: 0
+    end
+  end
+  b
+end
+
+# __input_latency is how late live input reaches a recording, in seconds:
+# the input's own delay and the output's, since what is played along to is
+# heard that much late too. Go sends it with the capabilities.
+def __input_latency
+  e = $__caps.find { |c| c.start_with?("input_latency=") }
+  e ? e.split("=", 2)[1].to_f : 0.0
 end
 
 def assert(arg, msg = nil) = arg ? true : raise("Assert failed#{msg ? ": #{msg}" : ''}")

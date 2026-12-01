@@ -142,3 +142,56 @@ func TestMovesCodeSweeps(t *testing.T) {
 		t.Errorf("the master is at %v, want 0.5", amp)
 	}
 }
+
+// toneIn is live input for a test: silence, then a tone from a given time.
+type toneIn struct {
+	frame int
+	from  int
+}
+
+func (in *toneIn) Take(dst []float32) {
+	for i := 0; i+1 < len(dst); i += 2 {
+		var v float32
+		if in.frame >= in.from {
+			v = float32(0.5 * math.Sin(2*math.Pi*440*float64(in.frame)/engine.SampleRate))
+		}
+		dst[i], dst[i+1] = v, v
+		in.frame++
+	}
+}
+
+// record_input records live input into a buffer that sample then plays,
+// lined up with the beat: what was played on a beat is on that beat in the
+// recording, though the input arrives late.
+func TestRecordInput(t *testing.T) {
+	const late = 0.1 // the input is this far behind, and Ruby is told so
+	v := vm(t)
+	v.SetCapabilities([]string{"sound_in", "input_latency=0.1000"})
+	defer v.SetCapabilities(nil)
+	e := engine.New()
+	// a note played a quarter of a second in reaches the engine 0.1 s after
+	e.SetInput(&toneIn{from: int((0.25 + late) * engine.SampleRate)})
+	var out []float32
+	code := "use_bpm 60\nrecord_input :take, 1\nsleep 1.5\nsample :take\nsleep 1.5\n"
+	notes, err := Render(v, e, code, 3, func(b []float32) error { out = append(out, b...); return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range notes {
+		if n.Kind == "err" {
+			t.Fatalf("line %d: %s", n.Line, n.Text)
+		}
+	}
+	onset := -1.0
+	for i := 0; i+1 < len(out); i += 2 {
+		if math.Abs(float64(out[i])) > 0.02 {
+			onset = float64(i/2) / engine.SampleRate
+			break
+		}
+	}
+	// silent while it records (monitor is off), then the take from 1.5 s,
+	// with the note a quarter of a second into it
+	if math.Abs(onset-1.75) > 0.02 {
+		t.Errorf("the recorded note is heard at %.3f s, want 1.75 (1.85 would be the input's delay left in)", onset)
+	}
+}

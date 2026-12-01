@@ -140,6 +140,7 @@ type Engine struct {
 	// outputs
 	outputs        []Output
 	internal       bool
+	lowLatency     bool // Run renders close to what is heard (SetLowLatency)
 	wallBegin      time.Time
 	samplesAtBegin int64
 	startPending   bool
@@ -970,10 +971,13 @@ func (e *Engine) Snapshot() View {
 // Run renders audio into write until ctx is cancelled. The scheduler ticks
 // every 10 ms and keeps ~100 ms rendered ahead of the wall clock.
 func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLatency time.Duration) error {
-	block := SampleRate / 100
+	block, every, ahead := SampleRate/100, tickEvery, lookAhead
 	begin := time.Now()
 	e.mu.Lock()
 	e.wallBegin, e.samplesAtBegin = begin, e.samples
+	if e.lowLatency {
+		block, every, ahead = lowBlock, lowTick, lowAhead
+	}
 	e.mu.Unlock()
 	defer func() {
 		e.mu.Lock()
@@ -981,7 +985,7 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 		e.mu.Unlock()
 	}()
 	var written int64
-	tick := time.NewTicker(tickEvery)
+	tick := time.NewTicker(every)
 	defer tick.Stop()
 	for {
 		select {
@@ -991,7 +995,7 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 		}
 		elapsed := time.Since(begin)
 		heard := int64(elapsed.Seconds() * SampleRate)
-		want := heard + int64(lookAhead.Seconds()*SampleRate)
+		want := heard + int64(ahead.Seconds()*SampleRate)
 		if written > 0 && written < heard {
 			e.mu.Lock()
 			if e.playing { // a gap while nothing plays can't be heard
@@ -1010,6 +1014,34 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 		e.lead = written - heard + int64(sinkLatency.Seconds()*SampleRate)
 		e.mu.Unlock()
 	}
+}
+
+// Low latency: for playing live input through, the engine renders only a
+// little ahead of what is heard, in small blocks, and looks more often. It
+// costs more of the processor and forgives a busy machine less, so it is
+// only used with an output that is itself quick (the lowlatency one).
+const (
+	lowBlock = 128
+	lowTick  = 2 * time.Millisecond
+	lowAhead = 12 * time.Millisecond
+)
+
+// SetLowLatency chooses how far ahead the next Run renders: a tenth of a
+// second (safe everywhere), or, low, about a hundredth.
+func (e *Engine) SetLowLatency(low bool) {
+	e.mu.Lock()
+	e.lowLatency = low
+	e.mu.Unlock()
+}
+
+// RunAhead is how far ahead of what is heard the engine renders.
+func (e *Engine) RunAhead() time.Duration {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.lowLatency {
+		return lowAhead
+	}
+	return lookAhead
 }
 
 // RenderOffline renders seconds of audio without a device. Before each block,

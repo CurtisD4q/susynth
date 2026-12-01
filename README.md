@@ -233,9 +233,33 @@ stay clean, and the drive in `:gabberkick`, `:bass_highend` and `:chiplead` runs
 the noise in `:hollow` and `:dark_ambience` is random, so two runs differ by a few dB.
 `:sound_in` and `:sound_in_stereo` play live audio input, and `live_audio :name` plays it until
 `live_audio :name, :stop`, once **Audio input** is on in Settings. It records from the system's
-default input through PulseAudio or PipeWire, so on Linux only for now; on macOS and Windows
-they are skipped with a note. Input reaches the speakers about 150 ms late (the engine renders
-ahead so it never stutters): fine for sampling, looping and effects, too late to sing along to.
+default input: PulseAudio or PipeWire on Linux, Core Audio on macOS, the wave-in device on
+Windows. The macOS and Windows inputs were written from the systems' documentation and have
+not been run on those systems yet.
+
+How late the input is heard depends on the **Audio** output, and Settings shows the figure
+beside Audio input. With the usual outputs it is about 150 ms: fine for sampling, looping and
+effects, too late to play along to. The **lowlatency** output (Linux, PulseAudio or PipeWire)
+plays through a 10 ms buffer and has the engine render only 12 ms ahead; input then comes
+back about 30 ms late (measured through a virtual sound card; a real one adds its own delay).
+It asks more of the machine, and a busy one may click. The input side holds as little sound
+in hand as it can, and a little more each time it runs short.
+
+`record_input :take, 4` records the next 4 beats of live input into a buffer, and
+`sample :take` plays it. The recording starts as late as the input arrives, so what was
+played on a beat sits on that beat in the take. `monitor: true` lets the input be heard as
+it records.
+
+```ruby
+live_loop :looper do
+  record_input :take, 4      # play for four beats
+  sleep 4
+  4.times do
+    sample :take             # and hear them come round
+    sleep 4
+  end
+end
+```
 
 Levels: samples and drums play 4 dB under Sonic Pi's level, and the other synths about 17 dB
 under it, as in v0.4.1. The balance between synths is Sonic Pi's, and mixes stay clear of the

@@ -62,7 +62,7 @@ func TestFeedGivesInputInOrder(t *testing.T) {
 	f.mu.Lock()
 	held := len(f.buf)
 	f.mu.Unlock()
-	if held > 2*FeedTarget+4800 {
+	if held > FeedMax+feedSlack {
 		t.Fatalf("holds %d samples", held)
 	}
 }
@@ -73,7 +73,7 @@ func TestPulseInputRecords(t *testing.T) {
 	if _, err := exec.LookPath("paplay"); err != nil {
 		t.Skip("no paplay")
 	}
-	if !pulseInputWorks() {
+	if !systemInputWorks() {
 		t.Skip("no PulseAudio server")
 	}
 	src, err := OpenInput("pulseaudio")
@@ -115,5 +115,29 @@ func writeTone(t *testing.T, path string) {
 	}
 	if err := os.WriteFile(path, b, 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The feed holds little to begin with, and more once it has run short, so
+// the delay it adds settles just above what the engine's blocks need.
+func TestFeedHoldsWhatItNeeds(t *testing.T) {
+	f := NewFeed(&fakeSource{})
+	defer f.Close()
+	if l := f.Latency(); l != 10*time.Millisecond {
+		t.Fatalf("starts %v behind, want 10ms", l)
+	}
+	time.Sleep(60 * time.Millisecond)
+	big := make([]float32, 2*48*40) // a 40 ms block: more than it holds
+	f.Take(big)
+	if f.Short() != 1 {
+		t.Fatalf("short %d times, want 1", f.Short())
+	}
+	if l := f.Latency(); l < 40*time.Millisecond || l > 50*time.Millisecond {
+		t.Errorf("after a 40 ms block came up short it is %v behind, want a little over 40ms", l)
+	}
+	time.Sleep(150 * time.Millisecond) // in hand again
+	f.Take(make([]float32, 2*48*200))  // nothing satisfies this
+	if l := f.Latency(); l != 80*time.Millisecond {
+		t.Errorf("it should stop at 80ms behind, not %v", l)
 	}
 }

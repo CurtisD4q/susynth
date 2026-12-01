@@ -113,14 +113,16 @@ type App struct {
 	runEpoch  map[int]int // run id -> len(lineEdits) when it ran
 
 	vm          *rubyvm.VM
-	oscIn       *osc.Server       // OSC in, when on (outputs.go)
-	lnk         *link.Link        // the Link session, when Link is on (outputs.go)
-	lnkPlaying  bool              // the session's transport as last acted on
-	plugs       plugSession       // plug-ins for use_plugin, when they can run here
-	plugWhy     string            // why they cannot, otherwise
-	plugTouched bool              // a plug-in's sound was changed by hand since the set was opened
-	setFile     string            // the file the set was read from or saved to, when there is one
-	feed        *audio.Feed       // live audio input, when on (outputs.go)
+	oscIn       *osc.Server   // OSC in, when on (outputs.go)
+	lnk         *link.Link    // the Link session, when Link is on (outputs.go)
+	lnkPlaying  bool          // the session's transport as last acted on
+	plugs       plugSession   // plug-ins for use_plugin, when they can run here
+	plugWhy     string        // why they cannot, otherwise
+	plugTouched bool          // a plug-in's sound was changed by hand since the set was opened
+	setFile     string        // the file the set was read from or saved to, when there is one
+	feed        *audio.Feed   // live audio input, when on (outputs.go)
+	inLate      time.Duration // the input delay Ruby was last told
+	inLateAt    time.Time
 	midiIn      io.Closer         // MIDI input, when on (outputs.go)
 	midiPorts   func() []string   // the devices it is listening to
 	midiCC      chan midi.Message // control changes waiting for the next frame
@@ -313,6 +315,7 @@ func (a *App) startAudio(name string) {
 		s, _ = audio.Open("none")
 	}
 	a.sink = s
+	a.eng.SetLowLatency(audio.LowLatency(s))
 	defer a.applyOutputs()
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
@@ -760,6 +763,7 @@ func (a *App) later(text string, isErr bool) {
 // pollSeq shows what Ruby reported since the last frame.
 func (a *App) pollSeq() {
 	a.pollMidi()
+	a.pollInput()
 	for len(a.laterMsgs) > 0 {
 		m := <-a.laterMsgs
 		a.say(m.text, m.isErr)

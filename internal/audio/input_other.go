@@ -1,11 +1,13 @@
-//go:build !(linux || freebsd)
+//go:build !(linux || freebsd || darwin || windows)
 
 package audio
 
 import "errors"
 
-func pulseInputWorks() bool { return false }
+func systemInputName() string { return "system" }
 
-func openPulseInput() (Source, error) {
-	return nil, errors.New("live audio input is only supported on Linux so far")
+func systemInputWorks() bool { return false }
+
+func openSystemInput() (Source, error) {
+	return nil, errors.New("live audio input is not written for this system yet")
 }
