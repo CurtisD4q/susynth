@@ -546,11 +546,16 @@ samples played longest ago are let go and read again when next needed.
 
   Running the song again while it plays changes its loops but does not start it over: stop
   everything (`^G`) and run it to start from the top. `song` and `section` are susynth's own.
-* `Esc w` writes the level, filter and mute moves you made at the end of the set, as code that
-  makes them again from where it runs (`at [1, 2.5], [[:level, "drums", 0.75], …]`). The
-  same controls work in code: `track_level :drums, 0.7`, `track_filter :bass, 1200` (Hz, 0 is
-  open) and `track_mute :keys` (`track_mute :keys, false` to unmute). These are susynth's own:
-  Sonic Pi has no track mixer.
+* `Esc w` writes the moves you made by hand at the end of the set, as code that makes them
+  again from where it is run: a loop's level, filter and mute, the master's volume, drive
+  and filters, and plug-in controls, whether from the keys or a learnt MIDI knob. A control
+  that was swept (a knob turned, a key held) is written as one glide to where it went,
+  `track_level "drums", 1, over: 2`, not as every step. `over:` is in beats and works on
+  `track_level`, `track_filter` and `plugin_set` in your own code too, as does `amp_slide:`
+  (and `hpf_slide:`, `lpf_slide:`) on `set_mixer_control!`. The loop controls are
+  susynth's own (Sonic Pi has no track mixer): `track_level :drums, 0.7`,
+  `track_filter :bass, 1200` (Hz, 0 is open) and `track_mute :keys`
+  (`track_mute :keys, false` to unmute).
 * The Mixer page is a full desk for these moves ([15](#15-mix-on-the-mixer-page)); plug-ins
   and Link have sections of their own ([16](#16-play-plug-ins), [17](#17-play-in-time-with-others-link)).
 * A `live_loop` you delete (or rename) keeps playing until you stop it, and its row says
@@ -799,7 +804,7 @@ Deleting the cache is safe; Ruby is compiled again on the next launch.
 | `Esc l` | session log in the right-hand pane (errors, `puts`, `cue`); Alt+↑↓ scrolls |
 | `Esc r` | switch the right-hand pane between Tracks and the piano roll |
 | `Esc x` | export MIDI (runs silently in a second sandbox; the music keeps playing) |
-| `Esc w` | write the live level, filter and mute moves at the end of the set, as code |
+| `Esc w` | write the live moves (faders, filters, mutes, master, plug-in controls) at the end of the set, as code |
 | `m` | The pages pop-up beside the icons: ↑↓ choose, Enter open, `m` or `Esc` close. In the editor, press `Esc` then `m` |
 | `Esc f` / `Esc b` | next / previous page · `Esc` alone goes back to Play |
 

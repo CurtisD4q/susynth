@@ -84,3 +84,12 @@ func filterStepFor(hz float64) int {
 	}
 	return best
 }
+
+// NoteMove records a move made by hand that the engine did not make
+// itself (the master's controls, a plug-in's control), so Esc w can write
+// it as code with the rest. target is "master" or "plugin:<name>".
+func (e *Engine) NoteMove(target, op string, args ...string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.note(target, op, args...)
+}

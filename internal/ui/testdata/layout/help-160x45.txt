@@ -39,7 +39,7 @@
       Esc m                  the pages pop-up; the Mixer page is Sonic Pi's master mixer (volume, drive, filters, mono, limiter)                              │
       Esc t / a              next theme / next audio output                                                                                                   │
       Esc x                  export the set as a MIDI file (runs silently in a second sandbox)                                                                │
-      Esc w                  write the live moves (levels, filters, mutes) at the end of the set, as code that plays them again                               │
+      Esc w                  write the live moves (faders, filters, mutes, master, plug-in controls) as code; a sweep becomes a glide                         │
       Esc n / p              perform: next / previous set in the set list                                                                                     │
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
   ↑↓ PgUp PgDn scroll   m pages   ^Q quit

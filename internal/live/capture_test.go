@@ -22,8 +22,8 @@ func TestMovesCodeRoundTrip(t *testing.T) {
 	if last != 3 {
 		t.Fatalf("last move %d, want 3", last)
 	}
-	for _, want := range []string{"3 live moves", "use_bpm 120", "at [1, 2.5, 4]", `[:level, "drums", 0.75]`,
-		`[:filter, "bass", 1200]`, `[:mute, "keys", true]`, `send("track_#{m[0]}", m[1], m[2])`} {
+	for _, want := range []string{"3 live moves", "use_bpm 120", `at(1) { track_level "drums", 0.75 }`,
+		`at(2.5) { track_filter "bass", 1200 }`, `at(4) { track_mute "keys", true }`} {
 		if !strings.Contains(code, want) {
 			t.Errorf("missing %q in\n%s", want, code)
 		}
@@ -68,5 +68,77 @@ func TestMovesCodeRoundTrip(t *testing.T) {
 	}
 	if _, m, _ := level("keys"); !m {
 		t.Error("keys not muted")
+	}
+}
+
+// A knob that was swept is written as a glide to where it went, not as
+// every step; the master and plug-in controls are written too; and run,
+// the glide passes through the values between.
+func TestMovesCodeSweeps(t *testing.T) {
+	j := journal.New()
+	// a fader pushed up over two beats, then pulled half way back over one
+	for i := 0; i <= 8; i++ {
+		j.Add("track:drums", 4+float64(i)*0.25, "level", trim(0.2+0.1*float64(i)))
+	}
+	for i := 1; i <= 4; i++ {
+		j.Add("track:drums", 6+float64(i)*0.25, "level", trim(1.0-0.1*float64(i)))
+	}
+	j.Add("master", 8, "mixer", "amp", "0.5")
+	j.Add("plugin:Dexed", 9, "set", "Cutoff", "0.3")
+	j.Add("plugin:Dexed", 9.2, "set", "Cutoff", "0.4")
+	j.Add("plugin:Dexed", 9.4, "set", "Cutoff", "0.6")
+	code, _ := MovesCode(j, 0, 120)
+	for _, want := range []string{"17 live moves",
+		`at(0) { track_level "drums", 0.2 }`,
+		`at(0) { track_level "drums", 1, over: 2 }`,
+		`at(2) { track_level "drums", 0.6, over: 1 }`,
+		`at(4) { set_mixer_control! amp: 0.5 }`,
+		`at(5) { plugin_set "Dexed", "Cutoff", 0.3 }`,
+		`at(5) { plugin_set "Dexed", "Cutoff", 0.6, over: 0.4 }`} {
+		if !strings.Contains(code, want) {
+			t.Errorf("missing %q in\n%s", want, code)
+		}
+	}
+	if n := strings.Count(code, "at("); n != 6 {
+		t.Errorf("%d lines for 17 moves, want 6:\n%s", n, code)
+	}
+
+	v := vm(t)
+	e := engine.New()
+	e.Play()
+	e.ThreadStarted("drums", true)
+	s := New(v, e)
+	s.Run(code, 0)
+	level := func() float64 {
+		for _, tr := range e.Snapshot().Tracks {
+			if tr.Name == "drums" {
+				return tr.Level
+			}
+		}
+		return -1
+	}
+	clock(e, s, 0.5) // a beat in: half way up the glide
+	for _, n := range s.Notes() {
+		if n.Kind == "err" {
+			t.Fatalf("the code has an error: %s", n.Text)
+		}
+	}
+	if l := level(); l < 0.5 || l > 0.7 {
+		t.Errorf("a beat into a two-beat glide from 0.2 to 1 the level is %v, want about 0.6", l)
+	}
+	clock(e, s, 1.1)
+	if l := level(); l < 0.9 {
+		t.Errorf("at the top of the glide the level is %v, want about 1", l)
+	}
+	clock(e, s, 1.7)
+	if l := level(); math.Abs(l-0.6) > 0.05 {
+		t.Errorf("after gliding back the level is %v, want 0.6", l)
+	}
+	if amp := e.Mixer().Amp; amp != 1 {
+		t.Errorf("the master moved too soon: %v", amp)
+	}
+	clock(e, s, 2.2)
+	if amp := e.Mixer().Amp; amp != 0.5 {
+		t.Errorf("the master is at %v, want 0.5", amp)
 	}
 }

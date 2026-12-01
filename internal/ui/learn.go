@@ -140,7 +140,7 @@ func targetName(target string) string {
 func (a *App) moveTarget(target string, v float64) {
 	switch kind, rest, _ := strings.Cut(target, ":"); kind {
 	case "master":
-		a.eng.SetMixer(engine.MixerSet{"amp": round2(v)}) // the master tops out at unity
+		a.setMaster(engine.MixerSet{"amp": round2(v)}) // the master tops out at unity
 	case "track":
 		for _, t := range a.eng.Snapshot().Tracks {
 			if t.Name == rest {
@@ -154,7 +154,7 @@ func (a *App) moveTarget(target string, v float64) {
 		}
 		for _, p := range a.plugs.Params(name) {
 			if p.Name == control {
-				a.plugs.Set(name, control, p.Min+v*(p.Max-p.Min), 0)
+				a.setPlug(name, control, p.Min+v*(p.Max-p.Min))
 				a.ps.ctl = nil
 				a.plugTouched = true
 			}
@@ -163,3 +163,23 @@ func (a *App) moveTarget(target string, v float64) {
 }
 
 func round2(v float64) float64 { return float64(int(v*100+0.5)) / 100 }
+
+// setMaster changes the master's controls by hand, and notes the move so
+// Esc w can write it as code.
+func (a *App) setMaster(set engine.MixerSet) {
+	a.eng.SetMixer(set)
+	if v, ok := set["drive"]; ok {
+		a.eng.NoteMove("master", "mixer", "pre_amp", num(engine.DriveToPreAmp(v)))
+	}
+	for _, k := range []string{"amp", "hpf", "lpf"} {
+		if v, ok := set[k]; ok {
+			a.eng.NoteMove("master", "mixer", k, num(v))
+		}
+	}
+}
+
+// setPlug changes a plug-in's control by hand, and notes the move.
+func (a *App) setPlug(name, control string, v float64) {
+	a.plugs.Set(name, control, v, 0)
+	a.eng.NoteMove("plugin:"+name, "set", control, num(v))
+}

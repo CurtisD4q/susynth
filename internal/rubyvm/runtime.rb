@@ -2193,8 +2193,37 @@ def __track_ctl(name, op, v)
   __emit("t", n, { op => v.to_f })
   nil
 end
-def track_level(name, level) = __track_ctl(name, :level, level.to_f.clamp(0.0, 1.5))
-def track_filter(name, hz) = __track_ctl(name, :filter, [hz.to_f, 0.0].max)
+# __glide takes a control to a value: at once, or, with over (in beats),
+# in small steps from where it was last put. It is how over: and the
+# mixer's *_slide: work, and what Esc w writes for a knob that was swept.
+$__glide_from = {}
+def __glide(key, to, over, &set)
+  from = $__glide_from[key]
+  $__glide_from[key] = to
+  raise ArgumentError, "over: is a time in beats, not #{over.inspect}" unless over.nil? || over.is_a?(Numeric)
+  if over.nil? || over <= 0 || from.nil? || from == to
+    set.call(to)
+    return nil
+  end
+  steps = (over * 8).ceil.clamp(1, 512)
+  in_thread do
+    steps.times do |i|
+      sleep over.to_f / steps
+      set.call(from + (to - from) * (i + 1).to_f / steps)
+    end
+  end
+  nil
+end
+
+# track_level "drums", 0.5 sets a loop's fader; over: 4 glides there in 4
+# beats from where it was last set.
+def track_level(name, level, over: nil)
+  __glide([:level, name.to_s], level.to_f.clamp(0.0, 1.5), over) { |v| __track_ctl(name, :level, v) }
+end
+
+def track_filter(name, hz, over: nil)
+  __glide([:filter, name.to_s], [hz.to_f, 0.0].max, over) { |v| __track_ctl(name, :filter, v) }
+end
 def track_mute(name, on = true) = __track_ctl(name, :mute, on ? 1 : 0)
 
 # Plug-ins: third-party instruments (CLAP) played from code. They are
@@ -2291,12 +2320,20 @@ def plugin_set(*a, **kw)
   when 0 then nil
   else raise ArgumentError, "plugin_set takes a plug-in, a control and a value"
   end
+  over = kw.delete(:over) # glide there over this many beats
   sets.merge!(kw)
   name = __plugin_name(name) || __ctx[:plugin]
   raise ArgumentError, "plugin_set needs a plug-in: plugin_set \"Surge XT\", \"Cutoff\", 0.4, or use_plugin first" unless name
   raise ArgumentError, "plugin_set needs a control and a value" if sets.empty?
   sets.each { |k2, v2| raise ArgumentError, "plugin_set: #{k2} needs a number, not #{v2.inspect}" unless v2.is_a?(Numeric) }
   return nil unless __cap?(:plugins)
+  if over
+    sets.each do |k2, v2|
+      __glide([:plugin, name, __plugin_key(k2)], v2.to_f, over) { |v| __emit("gs", name, { :"q_#{__plugin_key(k2)}" => v }) }
+    end
+    return nil
+  end
+  sets.each { |k2, v2| $__glide_from[[:plugin, name, __plugin_key(k2)]] = v2.to_f }
   __emit("gs", name, sets.to_h { |k2, v2| [:"q_#{__plugin_key(k2)}", v2.to_f] })
   nil
 end
@@ -2476,11 +2513,20 @@ MIXER_KEYS = %i[pre_amp amp hpf lpf hpf_bypass lpf_bypass force_mono invert_ster
 
 def set_mixer_control!(**opts)
   kv = {}
+  slides = {}
   opts.each do |k, v|
     next unless MIXER_KEYS.include?(k)
     v = v ? 1 : 0 if v == true || v == false
-    kv[k] = v.to_f
+    slide = opts[:"#{k}_slide"]
+    if slide.is_a?(Numeric) && slide.positive? && $__glide_from.key?([:mixer, k])
+      slides[k] = [v.to_f, slide]
+    else
+      $__glide_from[[:mixer, k]] = v.to_f
+      kv[k] = v.to_f
+    end
   end
+  # amp_slide: 4 glides the master there over 4 beats, from where code last put it
+  slides.each { |k, (v, slide)| __glide([:mixer, k], v, slide) { |x| __mixer_set(k => x) } }
   $__mixer[:volume] = kv[:amp].clamp(0.0, 1.0) if kv.key?(:amp)
   $__mixer[:drive] = Math.log([kv[:pre_amp], 1e-6].max / 0.25) / Math.log(16) if kv.key?(:pre_amp)
   __mixer_set(**kv) unless kv.empty?

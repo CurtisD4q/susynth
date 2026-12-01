@@ -389,7 +389,7 @@ func (a *App) nudgeControl(dir float64) {
 		v = set
 	}
 	v = math.Max(c.Min, math.Min(c.Max, v+dir*(c.Max-c.Min)/50))
-	a.plugs.Set(a.ps.plug, c.Name, v, 0)
+	a.setPlug(a.ps.plug, c.Name, v)
 	a.ps.ctl = nil
 	a.plugTouched = true
 	a.dirty = true

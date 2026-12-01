@@ -118,7 +118,7 @@ func (a *App) changeMixer(i, d int, enter bool) {
 		set["reset"] = 1
 		a.say("mixer reset", false)
 	}
-	a.eng.SetMixer(set)
+	a.setMaster(set)
 }
 
 func b2f(b bool) float64 {
@@ -298,7 +298,7 @@ func (a *App) mixerKey(k key) {
 		case down:
 			a.changeMixer(mixVolume, -1, false)
 		case isRune('0'):
-			a.eng.SetMixer(engine.MixerSet{"amp": 1})
+			a.setMaster(engine.MixerSet{"amp": 1})
 		case isRune('l'):
 			a.learn("master")
 		case isRune('L'):

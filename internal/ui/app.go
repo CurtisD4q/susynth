@@ -1012,7 +1012,7 @@ func (a *App) toggleRecord() {
 func (a *App) writeMoves() {
 	code, last := live.MovesCode(a.eng.Journal(), a.movesUpTo, a.eng.BPM())
 	if code == "" {
-		a.say("no live moves to write yet: move a level (Esc - =), a filter (Esc , .) or a mute (Esc u) first", false)
+		a.say("no live moves to write yet: move a fader, a filter, a mute, the master or a plug-in's control first (keys or a learnt knob)", false)
 		return
 	}
 	a.movesUpTo = last
