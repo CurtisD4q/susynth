@@ -37,7 +37,9 @@ end
 | ![Playing](screenshots/play.png) **Play:** four `live_loop`s running; each sound lights up its line as it plays, and the Tracks pane shows each loop's level, last sound and a one-bar step display. | ![An error in one loop](screenshots/error.png) **A change that fails:** a typo on line 34 is marked in red, and `:melody` keeps playing the version that worked, so nothing drops out. |
 | ![First launch](screenshots/coldstart.png) **First launch:** the editor opens at once while Ruby compiles in the background; code you run now starts when Ruby is ready. | ![Sounds](screenshots/sounds.png) **Sounds:** Sonic Pi synth, sample and effect names in folding groups; `Enter` previews, `i` inserts an example. |
 | ![Piano roll](screenshots/pianoroll.png) **Piano roll (`Esc r`):** every note each loop plays, scrolling live; colours match the key at the bottom, drums have their own lanes. | ![Copy and paste](screenshots/select.png) **Selecting:** Shift+arrows select, then `^C` / `^X` / `^V`. |
-| ![Settings](screenshots/settings.png) **Settings:** when changes are heard, audio output, OSC, MIDI, samples folder, theme. (Taken with audio off, so it shows `none`.) | ![Help](screenshots/help.png) **Help:** keys and a Sonic Pi language reference. |
+| ![Settings](screenshots/settings.png) **Settings:** Link, when changes are heard, audio output, OSC, MIDI, plug-in folders, samples, theme. (Taken with audio off, so it shows `none`.) | ![Help](screenshots/help.png) **Help:** keys and a Sonic Pi language reference. |
+| ![Mixer](screenshots/mixer.png) **Mixer:** a channel strip for each loop (fader, level meter, mute, solo, filter, effects, and the plug-in it plays), then the master with its limiter and controls. | ![Plug-ins](screenshots/plugins.png) **Plug-ins:** the CLAP and VST3 instruments the set plays and how each is doing, and every one installed; `Enter` opens a plug-in's controls. |
+| ![Plug-ins playing](screenshots/play-plugins.png) **Plug-ins from code:** `use_plugin` in each loop; the Tracks pane marks the plug-in, and `Link · 1 peer` shows another program keeping time. | ![A plug-in's controls](screenshots/plugin-controls.png) **A plug-in's controls:** every control with its range; `i` puts `plugin_set` for it in your set. |
 
 The pages are icons down the left. Press `m` to open them as a pop-up (in the editor on Play, where `m` types the letter, press `Esc` then `m`).
 
@@ -540,84 +542,8 @@ samples played longest ago are let go and read again when next needed.
   same controls work in code: `track_level :drums, 0.7`, `track_filter :bass, 1200` (Hz, 0 is
   open) and `track_mute :keys` (`track_mute :keys, false` to unmute). These are susynth's own:
   Sonic Pi has no track mixer.
-* **Link.** Turn on **Link** in Settings and susynth keeps time with Ableton Live, Bitwig,
-  Sonic Pi, phone apps and anything else on your network that speaks Link: one tempo for
-  everyone, and bar lines that fall together.
-
-  ```ruby
-  use_bpm :link          # keep to the session's tempo and beat, as in Sonic Pi
-  live_loop :drums do
-    sample :bd_haus
-    sleep 1
-  end
-  # set_link_bpm! 128    # change the tempo for everyone
-  # link                 # wait for the session's next bar line (link 8: every 8 beats)
-  ```
-
-  The first run waits for the session's next bar line, so you come in with the others.
-  When anyone changes the tempo, loops that said `use_bpm :link` follow from their next
-  note; a loop with a tempo of its own (`use_bpm 120`) keeps it, as in Sonic Pi. With Link on,
-  **Tempo** in Settings changes the tempo for the whole session, and **Link start/stop**
-  starts and stops your set with the other programs that share their transport. The
-  transport shows `Link` and how many others are there, and counts down while your first run
-  waits for the bar. **Link bar length** is the bar you share (4 beats unless the others use
-  another), and **Link offset** moves you a few milliseconds earlier or later if you are
-  heard out of step with them (wireless speakers add delay susynth cannot measure).
-  `susynth link` prints the peers, tempo and beat it sees, to check two machines can find
-  each other. With Link off, `use_bpm :link` keeps to susynth's own tempo.
-
-  susynth's Link is its own implementation of the protocol, written in Go; it is not
-  Ableton's library. It is tested against Ableton's (their LinkHut example): they find
-  each other across networks, agree on the beat, and pass tempo changes both ways.
-* **Plug-ins.** CLAP and VST3 instruments on this computer play from code (CLAP on Linux and
-  macOS, VST3 on Linux):
-
-  ```ruby
-  use_plugin "Surge XT"            # notes now go to it; use_plugin nil to go back
-  plugin_set "Cutoff", 0.4         # a control, by the name the plug-in gives it
-  live_loop :keys do
-    play :e3, sustain: 1, vel: 0.9 # vel: how hard the key is struck, amp: how loud in the mix
-    play :g3, cutoff: 0.7          # any other option is a control, set as the note starts
-    sleep 2
-  end
-  with_plugin "Dexed" do
-    play :c2
-  end
-  use_plugin "sfizz", preset: "~/sounds/piano.vstpreset"   # a VST3 preset file
-  ```
-
-  A note is held for its `attack + decay + sustain + release` (1 beat when none is given) and
-  then let go; the fade after that is the plug-in's own. `synth :saw` still plays a built-in
-  synth. `susynth plugins` lists the plug-ins found (CLAP in `~/.clap`, `/usr/lib/clap` and the
-  folders in `CLAP_PATH`; VST3 in `~/.vst3`, `/usr/lib/vst3` and `VST3_PATH`; and any folder
-  you add under **Plug-ins** in Settings; the Sounds page lists them too), and
-  `susynth plugins "Dexed"` lists a plug-in's controls with their ranges. Values are in each
-  control's own range (a VST3 control always runs from 0 to 1), and part of a name is enough
-  when it fits one plug-in (`use_plugin "surge"`). When a plug-in is installed as both, the
-  CLAP one is used; `use_plugin "vst3:Surge XT"` asks for the other.
-
-  The **Plug-ins** page (after Mixer) has it all in one place: the plug-ins the set is
-  playing, each with its state, the loops that play it, its preset, how many blocks came too
-  late to be heard and how often it has crashed; then every instrument installed. `Enter`
-  opens a plug-in's controls, with their ranges and what the set has set them to (`/`
-  searches: some plug-ins have thousands), and `i` there puts `plugin_set` in your set. `p`
-  plays a note, `i` puts `use_plugin` in your set, `r` looks for plug-ins again, `x` starts
-  one afresh and `l` loads its preset again.
-
-  `preset:` loads a `.vstpreset` file into a VST3 plug-in: the file a VST3 host's "save
-  preset" writes, and the kind many plug-ins come with. It is how a plug-in that needs a
-  file chosen in its window (a sampler's instrument, say) gets one here.
-
-  Each plug-in runs in a helper program of its own (`susynth-plughost`), so one that crashes
-  cannot stop susynth: it is started again with its settings and joins back in. Notes land on
-  their exact sample, live and in `susynth render`, and a plug-in's sound belongs to the loop
-  that plays it: that loop's level, filter, mute, `with_fx` and stem. A render tells the
-  plug-in it is not live, so a sampler loads every sample before it plays, and `-stems`
-  reuses what each plug-in played in the full mix, so the stems add up to it. (Some
-  plug-ins never play the same thing twice, Surge XT's drifting oscillators for one: two
-  renders of the same set then differ, as they would in any host.) While a plug-in loads its
-  notes are skipped; one that is not installed is played by `:prophet`, with a note saying so.
-  These words are susynth's own: Sonic Pi does not host plug-ins.
+* The Mixer page is a full desk for these moves ([15](#15-mix-on-the-mixer-page)); plug-ins
+  and Link have sections of their own ([16](#16-play-plug-ins), [17](#17-play-in-time-with-others-link)).
 * A `live_loop` you delete (or rename) keeps playing until you stop it, and its row says
   **not in code** so it is not invisible.
 
@@ -681,20 +607,12 @@ To blend from one set into the next, as a DJ would, mix it in instead: `i` on Pe
 The new set's `use_bpm` sets the tempo shown on the bar; the old set keeps playing at its
 own tempo until it stops.
 
-### Where things are kept
-
-| What | Linux / macOS default | Change with |
-|---|---|---|
-| Sets, recordings, samples | `~/.local/share/susynth/` | `SUSYNTH_DATA` |
-| Settings, set list | `~/.config/susynth/` (macOS: `~/Library/Application Support/susynth/`) | `SUSYNTH_CONFIG` |
-| Compiled Ruby cache | `~/.cache/susynth/ruby` (macOS: `~/Library/Caches/susynth/ruby`) | `SUSYNTH_CACHE` |
-
-Deleting the cache is safe; Ruby is compiled again on the next launch.
-
-### 12. The Mixer
+### 15. Mix on the Mixer page
 
 Open the Mixer page (`Esc m`, then pick Mixer). It is a mixing desk: a channel strip for every
 loop that is playing, then the master.
+
+![The Mixer: a strip for each loop, then the master](screenshots/mixer.png)
 
 * **A strip** has the loop's fader, a level meter beside it, mute, solo, its filter, the
   `with_fx` effects it plays through, and what is making its sound. For a plug-in that is
@@ -723,6 +641,108 @@ so the limiter rarely has to work. When it does, it works as Sonic Pi's does: it
 ahead and turns the level down smoothly before a loud moment, rather than bending the wave, so
 loud mixes don't distort. Everything you hear is 1.5 ms later for it, as in Sonic Pi; rendered
 files are lined up so each sound lands on its own sample.
+
+### 16. Play plug-ins
+
+CLAP and VST3 instruments on this computer play from code (CLAP on Linux and
+macOS, VST3 on Linux):
+
+```ruby
+use_plugin "Surge XT"            # notes now go to it; use_plugin nil to go back
+plugin_set "Cutoff", 0.4         # a control, by the name the plug-in gives it
+live_loop :keys do
+  play :e3, sustain: 1, vel: 0.9 # vel: how hard the key is struck, amp: how loud in the mix
+  play :g3, cutoff: 0.7          # any other option is a control, set as the note starts
+  sleep 2
+end
+with_plugin "Dexed" do
+  play :c2
+end
+use_plugin "sfizz", preset: "~/sounds/piano.vstpreset"   # a VST3 preset file
+```
+
+![A set playing Dexed, Surge XT and the sfizz piano; the Tracks pane marks each loop's plug-in](screenshots/play-plugins.png)
+
+A note is held for its `attack + decay + sustain + release` (1 beat when none is given) and
+then let go; the fade after that is the plug-in's own. `synth :saw` still plays a built-in
+synth. `susynth plugins` lists the plug-ins found (CLAP in `~/.clap`, `/usr/lib/clap` and the
+folders in `CLAP_PATH`; VST3 in `~/.vst3`, `/usr/lib/vst3` and `VST3_PATH`; and any folder
+you add under **Plug-ins** in Settings; the Sounds page lists them too), and
+`susynth plugins "Dexed"` lists a plug-in's controls with their ranges. Values are in each
+control's own range (a VST3 control always runs from 0 to 1), and part of a name is enough
+when it fits one plug-in (`use_plugin "surge"`). When a plug-in is installed as both, the
+CLAP one is used; `use_plugin "vst3:Surge XT"` asks for the other.
+
+The **Plug-ins** page (after Mixer) has it all in one place: the plug-ins the set is
+playing, each with its state, the loops that play it, its preset, how many blocks came too
+late to be heard and how often it has crashed; then every instrument installed. `Enter`
+opens a plug-in's controls, with their ranges and what the set has set them to (`/`
+searches: some plug-ins have thousands), and `i` there puts `plugin_set` in your set. `p`
+plays a note, `i` puts `use_plugin` in your set, `r` looks for plug-ins again, `x` starts
+one afresh and `l` loads its preset again.
+
+| | |
+|---|---|
+| ![The Plug-ins page](screenshots/plugins.png) **The Plug-ins page:** what the set plays and how each is doing (`◆` ready, `◌` loading, `!` not installed, so `:prophet` plays instead), then everything installed. | ![A plug-in's controls](screenshots/plugin-controls.png) **A plug-in's controls:** each with its range, where it starts, and what the set has set it to (`●`). |
+
+`preset:` loads a `.vstpreset` file into a VST3 plug-in: the file a VST3 host's "save
+preset" writes, and the kind many plug-ins come with. It is how a plug-in that needs a
+file chosen in its window (a sampler's instrument, say) gets one here.
+
+Each plug-in runs in a helper program of its own (`susynth-plughost`), so one that crashes
+cannot stop susynth: it is started again with its settings and joins back in. Notes land on
+their exact sample, live and in `susynth render`, and a plug-in's sound belongs to the loop
+that plays it: that loop's level, filter, mute, `with_fx` and stem. A render tells the
+plug-in it is not live, so a sampler loads every sample before it plays, and `-stems`
+reuses what each plug-in played in the full mix, so the stems add up to it. (Some
+plug-ins never play the same thing twice, Surge XT's drifting oscillators for one: two
+renders of the same set then differ, as they would in any host.) While a plug-in loads its
+notes are skipped; one that is not installed is played by `:prophet`, with a note saying so.
+These words are susynth's own: Sonic Pi does not host plug-ins.
+
+### 17. Play in time with others (Link)
+
+Turn on **Link** in Settings and susynth keeps time with Ableton Live, Bitwig,
+Sonic Pi, phone apps and anything else on your network that speaks Link: one tempo for
+everyone, and bar lines that fall together.
+
+```ruby
+use_bpm :link          # keep to the session's tempo and beat, as in Sonic Pi
+live_loop :drums do
+  sample :bd_haus
+  sleep 1
+end
+# set_link_bpm! 128    # change the tempo for everyone
+# link                 # wait for the session's next bar line (link 8: every 8 beats)
+```
+
+![Settings with Link on and one other program in the session](screenshots/settings.png)
+
+The first run waits for the session's next bar line, so you come in with the others.
+When anyone changes the tempo, loops that said `use_bpm :link` follow from their next
+note; a loop with a tempo of its own (`use_bpm 120`) keeps it, as in Sonic Pi. With Link on,
+**Tempo** in Settings changes the tempo for the whole session, and **Link start/stop**
+starts and stops your set with the other programs that share their transport. The
+transport shows `Link` and how many others are there, and counts down while your first run
+waits for the bar. **Link bar length** is the bar you share (4 beats unless the others use
+another), and **Link offset** moves you a few milliseconds earlier or later if you are
+heard out of step with them (wireless speakers add delay susynth cannot measure).
+`susynth link` prints the peers, tempo and beat it sees, to check two machines can find
+each other. With Link off, `use_bpm :link` keeps to susynth's own tempo.
+
+susynth's Link is its own implementation of the protocol, written in Go; it is not
+Ableton's library. It is tested against Ableton's (their LinkHut example): they find
+each other across networks, agree on the beat, and pass tempo changes both ways.
+
+### Where things are kept
+
+| What | Linux / macOS default | Change with |
+|---|---|---|
+| Sets, recordings, samples | `~/.local/share/susynth/` | `SUSYNTH_DATA` |
+| Settings, set list | `~/.config/susynth/` (macOS: `~/Library/Application Support/susynth/`) | `SUSYNTH_CONFIG` |
+| Compiled Ruby cache | `~/.cache/susynth/ruby` (macOS: `~/Library/Caches/susynth/ruby`) | `SUSYNTH_CACHE` |
+
+Deleting the cache is safe; Ruby is compiled again on the next launch.
 
 ## Keys
 
