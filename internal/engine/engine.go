@@ -8,6 +8,7 @@ package engine
 import (
 	"context"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -942,7 +943,9 @@ func (e *Engine) Snapshot() View {
 		tv := TrackView{ID: t.id, Name: t.name, Loop: t.loop, Src: t.src, Mute: t.mute, Solo: t.solo, Level: t.level,
 			Old: isOld(t.name), Fade: float64(e.deckGain(t, heard)), LPF: FilterHz(t.fstep), Meter: t.meter.view()}
 		for _, u := range e.units {
-			if u.track == t.name && !u.dead {
+			// a with_fx inside a loop makes its effect anew each pass, and
+			// the last pass's rings on: one name for them all
+			if u.track == t.name && !u.dead && !slices.Contains(tv.FX, u.name) {
 				tv.FX = append(tv.FX, u.name)
 			}
 		}

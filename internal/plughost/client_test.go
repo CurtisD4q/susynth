@@ -25,7 +25,11 @@ func TestMain(m *testing.M) {
 			}
 			w.Close()
 		}()
-		if err := Serve(r, os.Stdout); err != nil {
+		out, err := OwnStdout()
+		if err != nil {
+			os.Exit(1)
+		}
+		if err := Serve(r, out); err != nil {
 			os.Exit(1)
 		}
 		return

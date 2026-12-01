@@ -190,10 +190,10 @@ func (a *App) meterStyle(db float64) style {
 // sourceTag is what makes a strip's sound, and for a plug-in how it is.
 func (a *App) sourceTag(t engine.TrackView) (string, style) {
 	if t.Plugin == "" {
-		if t.Src == "" {
-			return "—", a.th.Muted
+		if src := soundName(t.Src); src != "" {
+			return src, a.th.Muted
 		}
-		return t.Src, a.th.Muted
+		return "—", a.th.Muted
 	}
 	switch t.PluginStatus {
 	case plugin.Ready:

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	txt "github.com/CurtisD4q/pmin-base/text"
 	mint "github.com/CurtisD4q/pmin-kit"
 	"github.com/CurtisD4q/pmin-kit/theme"
 
@@ -254,6 +255,20 @@ func (a *App) badges() []mint.Badge {
 		out = append(out, mint.Badge{Text: fmt.Sprintf("rec %02d:%02d", secs/60, secs%60), Kind: mint.BadgeError})
 	} else {
 		out = append(out, mint.Badge{Text: "rec off", Kind: mint.BadgeIdle})
+	}
+	if a.lnk != nil {
+		// Link: who else is there, and the wait for the session's bar line
+		st := a.lnk.State()
+		kind := mint.BadgeIdle
+		if st.Peers > 0 {
+			kind = mint.BadgeOK
+		}
+		out = append(out, mint.Badge{Text: "Link · " + txt.Count(st.Peers, "peer"), Kind: kind})
+		if a.seq != nil {
+			if d := a.seq.StartsIn(); d > 0 {
+				out = append(out, mint.Badge{Text: fmt.Sprintf("starts on the bar in %.1f s", d.Seconds()), Kind: mint.BadgeWarn})
+			}
+		}
 	}
 	if v.Hushed {
 		out = append(out, mint.Badge{Text: "stopped", Kind: mint.BadgeWarn})

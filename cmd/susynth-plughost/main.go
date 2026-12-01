@@ -16,7 +16,12 @@ func main() {
 		fmt.Println("susynth-plughost: the helper susynth runs plug-ins in. It is started by susynth; there is nothing to run by hand.")
 		return
 	}
-	if err := plughost.Serve(os.Stdin, os.Stdout); err != nil {
+	out, err := plughost.OwnStdout() // before any plug-in can print to it
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "susynth-plughost:", err)
+		os.Exit(1)
+	}
+	if err := plughost.Serve(os.Stdin, out); err != nil {
 		fmt.Fprintln(os.Stderr, "susynth-plughost:", err)
 		os.Exit(1)
 	}

@@ -157,7 +157,7 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 				}
 				it := it
 				hint := "▶ preview"
-				if it.word == "" {
+				if it.word == "" && it.plug == "" {
 					hint = "i insert"
 				}
 				rows = append(rows, mint.Action(mint.ActionOpts{
@@ -165,7 +165,7 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 					Label: pad(it.name, 20) + " " + it.desc,
 					Hint:  hint,
 					Does: func() string {
-						if it.word == "" {
+						if it.word == "" && it.plug == "" {
 							return "i inserts an example"
 						}
 						return "plays a preview"
@@ -290,6 +290,10 @@ func (a *App) onRow(c *mint.Ctx, i int, k key) {
 
 // audition plays a sound from the Sounds page.
 func (a *App) audition(it soundItem) {
+	if it.plug != "" && a.plugs != nil {
+		a.auditionPlug(it.plug)
+		return
+	}
 	if it.word == "" {
 		a.say("effects change other sounds — i inserts an example to try", false)
 		return

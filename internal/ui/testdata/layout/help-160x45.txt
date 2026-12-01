@@ -15,11 +15,13 @@
   ◆   Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                                                                    █
       Help                   ↑↓ PgUp PgDn scroll                                                                                                              █
       Perform                Enter go live · i mix in · Esc n / Esc p next / previous · [ ] reorder · d remove                                                █
-                                                                                                                                                              █
-      PLAYING                                                                                                                                                 █
-      ^E                     run the block under the cursor (the whole live_loop; ┊ marks it)                                                                 █
-      Esc Enter              run the whole buffer, like Sonic Pi's Run                                                                                        █
-      ^G                     stop every live_loop and thread, like Sonic Pi's Stop                                                                            █
+      Mixer                  ←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% · Tab the master's controls                              █
+      Plug-ins               Enter a plug-in's controls · p play a note · i insert · / search · r look again · x restart · l reload its preset                █
+                                                                                                                                                              │
+      PLAYING                                                                                                                                                 │
+      ^E                     run the block under the cursor (the whole live_loop; ┊ marks it)                                                                 │
+      Esc Enter              run the whole buffer, like Sonic Pi's Run                                                                                        │
+      ^G                     stop every live_loop and thread, like Sonic Pi's Stop                                                                            │
       ^P                     stop, or run the whole buffer again                                                                                              │
       ^R                     start / stop recording a WAV                                                                                                     │
       ^S  ^O                 save / load a set by name (sets are .rb files)                                                                                   │
@@ -39,7 +41,5 @@
       Esc n / p              perform: next / previous set in the set list                                                                                     │
       Esc i                  mix in the next set: it starts muted on the next bar, beside what plays                                                          │
       Esc o                  fade out the old set over 2 bars, then stop it                                                                                   │
-      ^Q                     quit (asks first if there are unsaved changes)                                                                                   │
-                                                                                                                                                              │
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
   ↑↓ PgUp PgDn scroll   m pages   ^Q quit

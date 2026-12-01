@@ -285,7 +285,10 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 		if t.LPF > 0 {
 			tag("lpf "+hzLabel(t.LPF), th.SoloTag)
 		}
-		if src := soundName(t.Src); cx < x+w && src != "" {
+		if t.Plugin != "" {
+			// a plug-in plays this loop: its name, and how it is
+			tag(a.sourceTag(t))
+		} else if src := soundName(t.Src); cx < x+w && src != "" {
 			f.text(cx, yy, src, th.Muted, x+w-cx)
 		}
 

@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 typedef struct { uint32_t major, minor, revision; } clap_version_t;
 typedef struct { uint32_t size, time; uint16_t space_id, type; uint32_t flags; } clap_event_header_t;
@@ -35,7 +36,13 @@ static const clap_plugin_descriptor_t desc = {{1, 2, 0}, "org.susynth.testsynth"
 
 static bool p_init(const clap_plugin_t *p) { return true; }
 static void p_destroy(const clap_plugin_t *p) { free(p->plugin_data); }
-static bool p_activate(const clap_plugin_t *p, double rate, uint32_t a, uint32_t b) { ((synth_t *)p->plugin_data)->rate = rate; return true; }
+// With TESTSYNTH_CHATTY set it prints to standard output, with no end of
+// line, as some real plug-ins do: a host that shares that pipe must cope.
+static bool p_activate(const clap_plugin_t *p, double rate, uint32_t a, uint32_t b) {
+  ((synth_t *)p->plugin_data)->rate = rate;
+  if (getenv("TESTSYNTH_CHATTY")) { const char *m = "a plug-in talking on standard output"; if (write(1, m, strlen(m)) < 0) return true; }
+  return true;
+}
 static void p_deactivate(const clap_plugin_t *p) {}
 static bool p_start(const clap_plugin_t *p) { return true; }
 static void p_stop(const clap_plugin_t *p) {}

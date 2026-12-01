@@ -23,7 +23,11 @@ import (
 // Run with PLUGHOST_TEST set, the test binary is the plug-in host.
 func TestMain(m *testing.M) {
 	if os.Getenv("PLUGHOST_TEST") != "" {
-		if err := plughost.Serve(os.Stdin, os.Stdout); err != nil {
+		out, err := plughost.OwnStdout()
+		if err != nil {
+			os.Exit(1)
+		}
+		if err := plughost.Serve(os.Stdin, out); err != nil {
 			os.Exit(1)
 		}
 		return

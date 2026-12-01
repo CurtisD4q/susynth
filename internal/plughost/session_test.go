@@ -157,6 +157,25 @@ func TestSessionFailsSoftly(t *testing.T) {
 	}
 }
 
+// A plug-in that prints to standard output, in the middle of a line, does
+// not break the helper's conversation with susynth: it loads and plays.
+func TestAChattyPluginDoesNoHarm(t *testing.T) {
+	synth := buildTestSynth(t)
+	exe, _ := os.Executable()
+	s := NewSession(SessionConfig{Path: exe, Rate: 48000, MaxFrames: 480, Wait: true,
+		Env: []string{"PLUGHOST_TEST=1", "TESTSYNTH_CHATTY=1", "CLAP_PATH=" + filepath.Dir(synth), "HOME=" + t.TempDir()}})
+	defer s.Close()
+	s.Want("test synth")
+	if s.Status("test synth") != plugin.Ready {
+		t.Fatalf("it should load all the same: %v", s.Err("test synth"))
+	}
+	s.Note("test synth", true, 69, 1, 0)
+	s.Tick(480)
+	if peakOf(s.Out("test synth")) == 0 {
+		t.Error("it should play")
+	}
+}
+
 func TestResolve(t *testing.T) {
 	found := []plugin.Info{{ID: "a.b.surge", Name: "Surge XT"}, {ID: "a.b.fx", Name: "Surge XT Effects"}, {ID: "x.dexed", Name: "Dexed"}}
 	for name, want := range map[string]string{"Surge XT": "a.b.surge", "surge xt": "a.b.surge", "x.dexed": "x.dexed", "dex": "x.dexed", "effects": "a.b.fx"} {

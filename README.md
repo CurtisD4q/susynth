@@ -558,7 +558,11 @@ samples played longest ago are let go and read again when next needed.
   When anyone changes the tempo, loops that said `use_bpm :link` follow from their next
   note; a loop with a tempo of its own (`use_bpm 120`) keeps it, as in Sonic Pi. With Link on,
   **Tempo** in Settings changes the tempo for the whole session, and **Link start/stop**
-  starts and stops your set with the other programs that share their transport.
+  starts and stops your set with the other programs that share their transport. The
+  transport shows `Link` and how many others are there, and counts down while your first run
+  waits for the bar. **Link bar length** is the bar you share (4 beats unless the others use
+  another), and **Link offset** moves you a few milliseconds earlier or later if you are
+  heard out of step with them (wireless speakers add delay susynth cannot measure).
   `susynth link` prints the peers, tempo and beat it sees, to check two machines can find
   each other. With Link off, `use_bpm :link` keeps to susynth's own tempo.
 
@@ -591,6 +595,14 @@ samples played longest ago are let go and read again when next needed.
   control's own range (a VST3 control always runs from 0 to 1), and part of a name is enough
   when it fits one plug-in (`use_plugin "surge"`). When a plug-in is installed as both, the
   CLAP one is used; `use_plugin "vst3:Surge XT"` asks for the other.
+
+  The **Plug-ins** page (after Mixer) has it all in one place: the plug-ins the set is
+  playing, each with its state, the loops that play it, its preset, how many blocks came too
+  late to be heard and how often it has crashed; then every instrument installed. `Enter`
+  opens a plug-in's controls, with their ranges and what the set has set them to (`/`
+  searches: some plug-ins have thousands), and `i` there puts `plugin_set` in your set. `p`
+  plays a note, `i` puts `use_plugin` in your set, `r` looks for plug-ins again, `x` starts
+  one afresh and `l` loads its preset again.
 
   `preset:` loads a `.vstpreset` file into a VST3 plug-in: the file a VST3 host's "save
   preset" writes, and the kind many plug-ins come with. It is how a plug-in that needs a
@@ -679,12 +691,30 @@ own tempo until it stops.
 
 Deleting the cache is safe; Ruby is compiled again on the next launch.
 
-### 12. The master mixer
+### 12. The Mixer
 
-Open the Mixer page (`Esc m`, then pick Mixer; `Esc b` from Play also lands on it). It is Sonic
-Pi's master mixer: **Volume** is the fader after the limiter, **Drive** pushes the mix into the
-limiter, and there are a high-pass and low-pass for the whole mix, mono, swapped channels and
-the limiter switch. A level meter shows the output peak. The same controls are in code, with
+Open the Mixer page (`Esc m`, then pick Mixer). It is a mixing desk: a channel strip for every
+loop that is playing, then the master.
+
+* **A strip** has the loop's fader, a level meter beside it, mute, solo, its filter, the
+  `with_fx` effects it plays through, and what is making its sound. For a plug-in that is
+  `◆ name` when it is ready, `◌ name` while it loads or restarts, and `! name` when it would
+  not load and `:prophet` is standing in.
+* **The fader** is drawn like the pages' scroll slider: a thumb on a line. **The meter** is
+  solid blocks: the peak in green, amber near the top and red at full scale, the average
+  beside it, a tick where the peak was held, and `clip` when the strip went over full scale.
+  It shows what the loop sends to the mix, after its fader and mute.
+* **Keys:** `←` `→` choose a strip, `↑` `↓` move its fader, `u` mutes, `s` solos, `,` `.`
+  close and open its filter, `0` puts the fader back at 100%. These are the same moves as
+  `Esc -`, `Esc u` and the rest on the Play page, so `Esc w` writes them as code.
+* **The master strip** is last: its fader is Volume, its meter is the output, and it says
+  how many decibels the limiter is holding the mix down by. `Tab` moves to the master's
+  controls and back.
+* On a screen narrower than 100 columns each strip is a row, and `←` `→` move the fader.
+
+The master's controls are Sonic Pi's master mixer: **Volume** is the fader after the limiter,
+**Drive** pushes the mix into the limiter, and there are a high-pass and low-pass for the
+whole mix, mono, swapped channels and the limiter switch. The same controls are in code, with
 Sonic Pi's names and ranges: `set_volume! 0.5`, `set_drive! 0.7`, `set_mixer_control! hpf: 60,
 force_mono: true`, `reset_mixer!`, `set_mixer_invert_stereo!`, `set_mixer_mono_mode!`,
 `set_mixer_standard_stereo!`, `set_mixer_stereo_mode!`, `current_volume` and `current_drive`.
@@ -796,8 +826,7 @@ original (it won't sound the same).
 * No sample `onset:`. An `.mp3` keeps the short silence its encoder put at the start.
   `midi_*` calls go to the MIDI device in Settings. OSC in listens on this computer only.
 * Ruby's own `Thread` isn't available; Sonic Pi's `in_thread` and `live_loop` are.
-* **Link** shares tempo, beat and start/stop. A bar is 4 beats (Link's "quantum" is not a
-  setting yet), there is no Link Audio, and IPv4 networks only. Windows is written but not
+* **Link** shares tempo, beat and start/stop. There is no Link Audio, and IPv4 networks only. Windows is written but not
   yet tested.
 * **Plug-ins: instruments only**, CLAP on Linux and macOS and VST3 on Linux. No effects
   yet, no Windows yet, no VST3 on macOS yet, and no plug-in windows: a plug-in is driven

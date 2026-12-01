@@ -144,10 +144,30 @@ func (a *App) applyLink() {
 			a.say("Link: "+err.Error(), true)
 		} else {
 			a.lnk, a.lnkPlaying = l, false
-			a.seq.SetLink(l, engine.BeatsPerCycle)
+			a.applyLinkTiming()
 		}
 	}
 	a.setCaps()
+}
+
+// linkQuantum is the bar length shared with the Link session, in beats.
+func (a *App) linkQuantum() int {
+	if a.cfg.LinkQuantum < 1 || a.cfg.LinkQuantum > 16 {
+		return engine.BeatsPerCycle
+	}
+	return a.cfg.LinkQuantum
+}
+
+// applyLinkTiming gives the sequencer the bar length and offset from the
+// settings.
+func (a *App) applyLinkTiming() {
+	if a.seq == nil {
+		return
+	}
+	a.seq.SetLinkOffset(time.Duration(a.cfg.LinkOffset) * time.Millisecond)
+	if a.lnk != nil {
+		a.seq.SetLink(a.lnk, float64(a.linkQuantum()))
+	}
 }
 
 // linkTransport tells the Link session that susynth has started or

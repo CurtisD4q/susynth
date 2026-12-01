@@ -149,6 +149,7 @@ func (a *App) refreshRecs() {
 
 type soundItem struct {
 	name, group, desc, example string
+	plug                       string // a plug-in: Enter plays a note on it
 	word                       string // what Enter auditions ("" = nothing to preview)
 	params                     synth.Params
 }
@@ -204,8 +205,15 @@ func (a *App) sounds() []soundItem {
 			if pl.Kind != plugin.Instrument {
 				continue
 			}
-			out = append(out, soundItem{name: pl.Name, group: "Plug-ins", desc: strings.TrimSpace(pl.Vendor + " · " + strings.ToUpper(pl.Format)),
-				example: fmt.Sprintf("use_plugin %q   # susynth plugins %q lists its controls\nplay :e3, sustain: 1", pl.Name, pl.Name)})
+			desc := strings.ToUpper(pl.Format) + " · " + pl.Vendor
+			switch a.plugs.Status(pl.Name) {
+			case plugin.Ready:
+				desc += " · loaded"
+			case plugin.Pending:
+				desc += " · loading"
+			}
+			out = append(out, soundItem{name: pl.Name, group: "Plug-ins", desc: desc, plug: pl.Name,
+				example: fmt.Sprintf("use_plugin %q   # the Plug-ins page lists its controls\nplay :e3, sustain: 1", pl.Name)})
 		}
 	}
 	for _, b := range synth.Banks() {
@@ -222,7 +230,7 @@ var soundGroups = []struct{ name, blurb string }{
 	{"Drum synths", "Sonic Pi's sc808 drums: synth :sc808_bassdrum"},
 	{"Samples", "Sonic Pi sample names played by susynth's own drums"},
 	{"Effects", "with_fx :name do … end; other Sonic Pi effects are skipped with a note"},
-	{"Plug-ins", "CLAP and VST3 instruments on this computer: use_plugin \"name\", then play notes"},
+	{"Plug-ins", "CLAP and VST3 instruments on this computer: use_plugin \"name\", then play notes · the Plug-ins page has their controls"},
 	{"Sample banks", "your WAV folders: sample :bank, n — or sample :file for one file"},
 }
 
@@ -504,6 +512,8 @@ var helpLines = []helpLine{
 	{key: "Settings", text: "↑↓ select · ←→ change · Enter edit or reload where it says so"},
 	{key: "Help", text: "↑↓ PgUp PgDn scroll"},
 	{key: "Perform", text: "Enter go live · i mix in · Esc n / Esc p next / previous · [ ] reorder · d remove"},
+	{key: "Mixer", text: "←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% · Tab the master's controls"},
+	{key: "Plug-ins", text: "Enter a plug-in's controls · p play a note · i insert · / search · r look again · x restart · l reload its preset"},
 	{text: ""},
 	{head: true, text: "PLAYING"},
 	{key: "^E", text: "run the block under the cursor (the whole live_loop; ┊ marks it)"},
@@ -562,11 +572,29 @@ var helpLines = []helpLine{
 	{key: "define :riff do |n|", text: "your own functions; or plain Ruby def, each, map, hashes…"},
 	{key: "puts x", text: "prints x to the log (Esc l); cue :name does too"},
 	{text: ""},
+	{head: true, text: "PLUG-INS  (CLAP and VST3 instruments; susynth's own words)"},
+	{key: "use_plugin \"Surge XT\"", text: "notes now go to that plug-in; use_plugin nil goes back to the built-in synths"},
+	{key: "with_plugin \"Dexed\" do", text: "the same, for a block"},
+	{key: "play :e3, sustain: 1", text: "held for attack + decay + sustain + release (1 beat if none); vel: how hard, amp: how loud"},
+	{key: "plugin_set \"Cutoff\", 0.4", text: "set a control by its name; play 60, cutoff: 0.4 sets it as the note starts"},
+	{key: "preset: \"x.vstpreset\"", text: "after use_plugin \"name\": load a VST3 preset file (a sampler's instrument, say)"},
+	{text: "The Plug-ins page lists what is installed and each plug-in's controls. One that is not"},
+	{text: "installed, or will not load, is played by :prophet, and the Mixer marks its strip with !."},
+	{text: ""},
+	{head: true, text: "PLAYING WITH OTHERS  (Link: Ableton Live, Bitwig, Sonic Pi, phone apps)"},
+	{text: "Turn on Link in Settings. Everyone on your network who has Link on shares one tempo,"},
+	{text: "and bars that start together. Your first run waits for the next bar line."},
+	{key: "use_bpm :link", text: "keep this code to the shared tempo and beat (a loop with use_bpm 120 keeps its own)"},
+	{key: "link", text: "wait for the next shared bar line; link 8 for every 8 beats"},
+	{key: "set_link_bpm! 128", text: "change the tempo for everyone; so does Tempo in Settings while Link is on"},
+	{text: "The transport shows Link and how many others are there. If you are heard a little"},
+	{text: "early or late beside them, move Link offset in Settings."},
+	{text: ""},
 	{head: true, text: "HOW IT RUNS"},
 	{text: "Your code runs in real Ruby inside a sandbox with no network or file access."},
 	{text: "Sonic Pi's synths, samples and effects are played by susynth's own sounds, so"},
-	{text: "the names work but the timbre is susynth's. MIDI and OSC calls in code are"},
-	{text: "skipped: use the Settings page to send notes to MIDI devices or SuperDirt instead."},
+	{text: "the names work but the timbre is susynth's. midi_* and osc calls in code go to the"},
+	{text: "MIDI device and OSC address chosen on the Settings page."},
 	{text: ""},
 	{head: true, text: "WHEN SOMETHING GOES WRONG"},
 	{text: "A syntax error runs nothing, and a red row under the editor names the line."},

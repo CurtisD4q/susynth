@@ -22,6 +22,8 @@ const (
 	setTempo
 	setLink
 	setLinkStart
+	setLinkQuantum
+	setLinkOffset
 	setChangeOn
 	setInternal
 	setOSC
@@ -31,6 +33,7 @@ const (
 	setMidiClock
 	setMidiIn
 	setPlugins
+	setPluginScan
 	setSamples
 	setAutoLoad
 	setRefresh
@@ -40,24 +43,27 @@ const (
 type settingRow struct{ label, hint string }
 
 var settingRows = [numSettings]settingRow{
-	setTheme:     {"Theme", "default, large (projector) or contrast (washed-out projectors)"},
-	setAudio:     {"Audio output", "auto = built-in (native), then PipeWire/PulseAudio/ALSA players; none = silent (recording still works)"},
-	setInput:     {"Audio input", "live input for sound_in and live_audio, from the system's default input (PulseAudio or PipeWire, Linux)"},
-	setTempo:     {"Tempo (BPM)", "bar counter and MIDI clock until your code calls use_bpm (Sonic Pi starts at 60)"},
-	setLink:      {"Link", "keep time with Ableton Live, Bitwig, Sonic Pi and other Link programs on your network; code keeps to it with use_bpm :link"},
-	setLinkStart: {"Link start/stop", "start and stop with the other Link programs that share theirs (the first run still waits for the session's bar line)"},
-	setChangeOn:  {"Changes heard", "next beat or next bar: a changed loop carries on from where it is; next pass: Sonic Pi's way"},
-	setInternal:  {"Internal synth", "off = only OSC/MIDI devices make sound (events still flow)"},
-	setOSC:       {"OSC → SuperDirt", "send every note to SuperDirt as /dirt/play bundles over UDP"},
-	setOSCAddr:   {"OSC address", "Enter to edit host:port (SuperDirt default 127.0.0.1:57120)"},
-	setOSCIn:     {"OSC in", "take OSC messages from this computer as cues: sync \"/osc*/trigger\" · Enter to set the port (Sonic Pi's is 4560)"},
-	setMidiDev:   {"MIDI output", "←→ cycle detected devices · Enter to type a device path, e.g. /dev/snd/midiC1D0"},
-	setMidiClock: {"MIDI clock", "send clock, start and stop so external gear follows susynth's tempo"},
-	setMidiIn:    {"MIDI input", "keys and knobs as cues: sync \"/midi*/note_on\", get \"/midi*/control_change\" · ←→ cycle devices · Enter to type a path"},
-	setPlugins:   {"Plug-ins", "CLAP and VST3 instruments for use_plugin \"name\" (the Sounds page lists them) · Enter adds folders to look in, and looks again"},
-	setSamples:   {"Samples", "Enter reloads the samples folder (one sub-folder per bank of .wav files)"},
-	setAutoLoad:  {"Reopen last set", "load the set you were editing when susynth starts"},
-	setRefresh:   {"Screen refresh", "playhead redraw rate; 15 Hz is lighter on slow terminals"},
+	setTheme:       {"Theme", "default, large (projector) or contrast (washed-out projectors)"},
+	setAudio:       {"Audio output", "auto = built-in (native), then PipeWire/PulseAudio/ALSA players; none = silent (recording still works)"},
+	setInput:       {"Audio input", "live input for sound_in and live_audio, from the system's default input (PulseAudio or PipeWire, Linux)"},
+	setTempo:       {"Tempo (BPM)", "bar counter and MIDI clock until your code calls use_bpm (Sonic Pi starts at 60)"},
+	setLink:        {"Link", "keep time with Ableton Live, Bitwig, Sonic Pi and other Link programs on your network; code keeps to it with use_bpm :link"},
+	setLinkStart:   {"Link start/stop", "start and stop with the other Link programs that share theirs (the first run still waits for the session's bar line)"},
+	setLinkQuantum: {"Link bar length", "beats in the bar you share with the others: your first run, and the link command, wait for a multiple of it (4 unless the others use another)"},
+	setLinkOffset:  {"Link offset", "milliseconds: raise it if you are heard late beside the others, lower it if early (it makes up for delay susynth cannot measure, such as wireless speakers)"},
+	setChangeOn:    {"Changes heard", "next beat or next bar: a changed loop carries on from where it is; next pass: Sonic Pi's way"},
+	setInternal:    {"Internal synth", "off = only OSC/MIDI devices make sound (events still flow)"},
+	setOSC:         {"OSC → SuperDirt", "send every note to SuperDirt as /dirt/play bundles over UDP"},
+	setOSCAddr:     {"OSC address", "Enter to edit host:port (SuperDirt default 127.0.0.1:57120)"},
+	setOSCIn:       {"OSC in", "take OSC messages from this computer as cues: sync \"/osc*/trigger\" · Enter to set the port (Sonic Pi's is 4560)"},
+	setMidiDev:     {"MIDI output", "←→ cycle detected devices · Enter to type a device path, e.g. /dev/snd/midiC1D0"},
+	setMidiClock:   {"MIDI clock", "send clock, start and stop so external gear follows susynth's tempo"},
+	setMidiIn:      {"MIDI input", "keys and knobs as cues: sync \"/midi*/note_on\", get \"/midi*/control_change\" · ←→ cycle devices · Enter to type a path"},
+	setPlugins:     {"Plug-ins", "CLAP and VST3 instruments for use_plugin \"name\" (the Sounds page lists them) · Enter adds folders to look in, and looks again"},
+	setPluginScan:  {"Look for plug-ins", "Enter looks through the plug-in folders again, for ones installed since susynth started (the Plug-ins page: r)"},
+	setSamples:     {"Samples", "Enter reloads the samples folder (one sub-folder per bank of .wav files)"},
+	setAutoLoad:    {"Reopen last set", "load the set you were editing when susynth starts"},
+	setRefresh:     {"Screen refresh", "playhead redraw rate; 15 Hz is lighter on slow terminals"},
 }
 
 func (a *App) samplesDir() string {
@@ -88,6 +94,12 @@ func (a *App) settingValue(i int) string {
 		return fmt.Sprintf("on · %s · %.1f bpm", txt.Count(st.Peers, "peer"), st.Tempo)
 	case setLinkStart:
 		return onOff(a.cfg.LinkStart)
+	case setLinkQuantum:
+		return txt.Count(a.linkQuantum(), "beat")
+	case setLinkOffset:
+		return fmt.Sprintf("%+d ms", a.cfg.LinkOffset)
+	case setPluginScan:
+		return "Enter"
 	case setChangeOn:
 		return map[string]string{"beat": "next beat", "bar": "next bar", "pass": "next pass"}[a.changeOn()]
 	case setInternal:
@@ -178,6 +190,17 @@ func (a *App) changeSetting(i, d int, enter bool) {
 		a.applyLink()
 	case setLinkStart:
 		a.cfg.LinkStart = !a.cfg.LinkStart
+	case setLinkQuantum:
+		a.cfg.LinkQuantum = max(1, min(16, a.linkQuantum()+d))
+		a.applyLinkTiming()
+	case setLinkOffset:
+		a.cfg.LinkOffset = max(-250, min(250, a.cfg.LinkOffset+d))
+		a.applyLinkTiming()
+	case setPluginScan:
+		if enter {
+			a.rescanPlugins()
+		}
+		return
 	case setChangeOn:
 		opts := []string{"beat", "bar", "pass"}
 		k := 0
