@@ -84,6 +84,7 @@ type stamp struct {
 type track struct {
 	id         int
 	name       string
+	span       RollSpan // what it has played, for a piano roll that stays put (rollspan.go)
 	loop       bool
 	refs       int
 	mute, solo bool
@@ -625,7 +626,10 @@ func (e *Engine) startHits(n int) {
 		t.hist = append(t.hist, stamp{h.At, h.Label})
 		t.lastHit = h.At
 		t.src = h.Word
-		e.roll = append(e.roll, rollNote(h, t))
+		if rn := rollNote(h, t); !rn.rest() {
+			e.roll = append(e.roll, rn)
+			t.span.Add(rn)
+		}
 		if !audible(t, solo) {
 			continue
 		}
@@ -1154,6 +1158,10 @@ type RollView struct {
 	SamplesPerBeat float64
 	Playing        bool
 	Notes          []RollNote
+	// Span is what the loops still here have played since the set was last
+	// run as a whole: the roll is laid out from it, so it stays put while
+	// notes come and go from view.
+	Span RollSpan
 }
 
 // Roll returns notes from pastBeats before the audible moment to futureBeats
@@ -1173,14 +1181,17 @@ func (e *Engine) Roll(pastBeats, futureBeats float64) RollView {
 			v.Notes = append(v.Notes, n)
 		}
 	}
+	for _, t := range e.tracks {
+		v.Span.Merge(t.span)
+	}
 	// notes Ruby has already scheduled but the engine hasn't started yet
 	for _, h := range e.queue {
 		if h.At > to {
 			break
 		}
 		t := e.track(h.Track)
-		if t.id > 0 {
-			v.Notes = append(v.Notes, rollNote(h, t))
+		if n := rollNote(h, t); t.id > 0 && !n.rest() {
+			v.Notes = append(v.Notes, n)
 		}
 	}
 	return v

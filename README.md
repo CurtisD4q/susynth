@@ -367,8 +367,12 @@ Press `Esc r` to swap the Tracks pane for a live piano roll. It scrolls as the m
 
 * time runs left to right, and the bright line near the right edge is *now*; shaded notes
   past it are about to play
-* pitched notes sit on a semitone grid (note names down the left) that fits itself to what's
-  playing; drums and samples get their own lanes underneath
+* pitched notes sit on a grid of whole octaves, C to B (note names down the left); drums and
+  samples get their own lanes underneath
+* the grid stays put while you play: it's laid out from everything your loops have played, not
+  just the notes on screen, so it only grows, by a whole octave or a new lane, when a loop goes
+  somewhere new. It fits itself again when you run the whole set (`^E` with nothing selected)
+  or a loop stops
 * each live_loop has its own colour (key along the bottom); muted loops turn grey
 * dotted lines mark beats and dashed lines mark bars
 

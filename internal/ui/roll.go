@@ -12,7 +12,8 @@ import (
 
 // The piano roll: a live, read-only view of what every loop plays. Time runs
 // left to right with "now" near the right edge; pitched notes sit on a
-// semitone grid that fits itself to the notes on screen, and drums and
+// grid of whole octaves laid out from what the loops have played (see
+// engine.RollSpan), so it stays put as notes come and go, and drums and
 // samples get lanes of their own underneath. Each loop has its own colour.
 
 var rollColors = []int16{114, 110, 214, 176, 116, 222, 203, 147}
@@ -70,6 +71,75 @@ func laneLabels(lanes []string) []string {
 	return out
 }
 
+// rollLay is where things go on the piano roll: the pitches shown (lo to
+// hi, step semitones a row, in pitchRows rows) and the drum lanes under them.
+type rollLay struct {
+	pitched      bool
+	lo, hi, step int
+	pitchRows    int
+	lanes        []string
+}
+
+// rollLayout lays the roll out from what the loops have played (span), so
+// it stays put as notes come and go from view, and from the notes in view,
+// which it always has room for. The pitches shown are whole octaves, C to
+// B, so a melody that moves about within them moves nothing else.
+func rollLayout(span engine.RollSpan, notes []engine.RollNote, rows int) rollLay {
+	all := engine.RollSpan{} // a copy: the notes in view are added to it
+	all.Merge(span)
+	for _, n := range notes { // in view, though maybe not yet in the record
+		all.Add(n)
+	}
+	var lay rollLay
+	for d := range all.Drums {
+		lay.lanes = append(lay.lanes, d)
+	}
+	sort.Slice(lay.lanes, func(i, j int) bool {
+		oi, iok := drumOrder[lay.lanes[i]]
+		oj, jok := drumOrder[lay.lanes[j]]
+		if iok != jok {
+			return iok
+		}
+		if iok {
+			return oi < oj
+		}
+		return lay.lanes[i] < lay.lanes[j]
+	})
+	lay.pitched = all.Pitched
+	maxLanes := rows
+	if lay.pitched {
+		maxLanes = max(1, rows/3)
+	}
+	if len(lay.lanes) > maxLanes {
+		lay.lanes = lay.lanes[:maxLanes]
+	}
+	lay.pitchRows = rows
+	if len(lay.lanes) > 0 {
+		lay.pitchRows = rows - len(lay.lanes)
+		if lay.pitched {
+			lay.pitchRows-- // a rule between notes and drums
+		}
+	}
+	lay.step = 1
+	if lay.pitched {
+		// whole octaves: from the C at or below the lowest note to the B
+		// above the highest
+		lo, hi := all.Lo, all.Hi
+		lo = int(math.Floor(float64(lo)/12)) * 12
+		hi = int(math.Floor(float64(hi)/12))*12 + 11
+		for (hi-lo)/lay.step+1 > lay.pitchRows {
+			lay.step++
+		}
+		hi = lo + ((hi-lo)/lay.step+1)*lay.step - 1                     // whole buckets
+		if extra := lay.pitchRows - ((hi-lo)/lay.step + 1); extra > 0 { // spread spare rows above and below
+			hi += (extra / 2) * lay.step
+			lo -= (extra - extra/2) * lay.step
+		}
+		lay.lo, lay.hi = lo, hi
+	}
+	return lay
+}
+
 func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 	th := a.th
 	const labelW = 5
@@ -87,70 +157,15 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 	past := float64(nowCol) / float64(cpb)
 	rv := a.eng.Roll(past+1, future+1)
 
-	if len(rv.Notes) == 0 {
+	lay := rollLayout(rv.Span, rv.Notes, rows)
+	if !lay.pitched && len(lay.lanes) == 0 {
 		f.text(x, y+2, "nothing playing", th.Muted, w)
 		f.text(x, y+3, "notes appear here as your", th.Muted, w)
 		f.text(x, y+4, "loops play them", th.Muted, w)
 		a.drawRollLegend(f, x, y+h-1, w, v)
 		return
 	}
-
-	// which drums, and which pitch range, are on screen
-	drums := map[string]bool{}
-	lo, hi := math.MaxInt, math.MinInt
-	for _, n := range rv.Notes {
-		if n.Drum != "" {
-			drums[n.Drum] = true
-			continue
-		}
-		p := int(math.Round(n.Note))
-		lo, hi = min(lo, p), max(hi, p)
-	}
-	var lanes []string
-	for d := range drums {
-		lanes = append(lanes, d)
-	}
-	sort.Slice(lanes, func(i, j int) bool {
-		oi, iok := drumOrder[lanes[i]]
-		oj, jok := drumOrder[lanes[j]]
-		if iok != jok {
-			return iok
-		}
-		if iok {
-			return oi < oj
-		}
-		return lanes[i] < lanes[j]
-	})
-	pitched := lo <= hi
-	maxLanes := rows
-	if pitched {
-		maxLanes = max(1, rows/3)
-	}
-	if len(lanes) > maxLanes {
-		lanes = lanes[:maxLanes]
-	}
-	pitchRows := rows
-	if len(lanes) > 0 {
-		pitchRows = rows - len(lanes)
-		if pitched {
-			pitchRows-- // a rule between notes and drums
-		}
-	}
-	step := 1
-	if pitched {
-		if hi-lo < 11 { // show at least an octave, centred on the notes
-			pad := (11 - (hi - lo)) / 2
-			lo, hi = lo-pad, lo-pad+11
-		}
-		for (hi-lo)/step+1 > pitchRows {
-			step++
-		}
-		hi = lo + ((hi-lo)/step+1)*step - 1                     // whole buckets
-		if extra := pitchRows - ((hi-lo)/step + 1); extra > 0 { // spread spare rows above and below
-			hi += (extra / 2) * step
-			lo -= (extra - extra/2) * step
-		}
-	}
+	pitched, hi, step, lanes, pitchRows := lay.pitched, lay.hi, lay.step, lay.lanes, lay.pitchRows
 
 	gx := x + labelW
 	colOf := func(s int64) int {

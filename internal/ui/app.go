@@ -751,6 +751,9 @@ func (a *App) eval(all bool) {
 	if !a.seq.Running() {
 		a.linkTransport(true)
 	}
+	if all { // the piano roll fits itself to the set afresh
+		a.eng.ResetRollSpans()
+	}
 	a.runStarted(a.seq.Run(a.ed.Text(), cursor))
 	if !a.vm.IsReady() {
 		if err := a.vm.Err(); err != nil {
