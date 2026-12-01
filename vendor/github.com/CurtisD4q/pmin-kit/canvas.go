@@ -2,10 +2,12 @@ package mint
 
 import (
 	"fmt"
-	"github.com/CurtisD4q/pmin-kit/term"
+	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/CurtisD4q/pmin-base/util"
+	"github.com/CurtisD4q/pmin-kit/term"
 )
 
 // Paint is a grid of cells to draw on: text, fills and box lines that join
@@ -41,7 +43,58 @@ type Ink struct {
 	Bold, Dim, Reverse, Underline bool
 }
 
+// sgr is the escape code that starts a run of cells in k. It is made once
+// for each ink and colour mode (full colour, 16 colours, none) and then
+// kept: a frame asks for one per run of cells, every frame.
 func (k Ink) sgr() string {
+	key := sgrKey{k, colourMode()}
+	sgrMu.Lock()
+	code, ok := sgrCache[key]
+	sgrMu.Unlock()
+	if ok {
+		return code
+	}
+	code = k.makeSGR(key.mode)
+	sgrMu.Lock()
+	if len(sgrCache) >= sgrCacheMax { // a program with endless inks: start again
+		clear(sgrCache)
+	}
+	sgrCache[key] = code
+	sgrMu.Unlock()
+	return code
+}
+
+type sgrKey struct {
+	k    Ink
+	mode uint8
+}
+
+const (
+	modeNone uint8 = iota // NO_COLOR: the weight only
+	mode16                // the nearest of 16 colours
+	modeFull              // 256 colours, or more
+)
+
+// sgrCacheMax bounds the cache; a program uses a few hundred inks at most.
+const sgrCacheMax = 4096
+
+var (
+	sgrMu    sync.Mutex
+	sgrCache = map[sgrKey]string{}
+)
+
+// colourMode is the colour mode of the palette in use, C.
+func colourMode() uint8 {
+	switch {
+	case C.Text == "":
+		return modeNone
+	case strings.Contains(C.Text, ";5;") || strings.Contains(C.Text, ";2;"):
+		return modeFull
+	}
+	return mode16
+}
+
+func (k Ink) makeSGR(mode uint8) string {
 	var b strings.Builder
 	b.WriteString(term.Reset)
 	if k.Bold {
@@ -56,20 +109,19 @@ func (k Ink) sgr() string {
 	if k.Reverse {
 		b.WriteString(term.Esc + "7m")
 	}
-	if C.Text == "" {
-		return b.String() // no colour
+	if mode == modeNone {
+		return b.String()
 	}
-	full := strings.Contains(C.Text, ";5;") || strings.Contains(C.Text, ";2;")
 	colour := func(c Colour, bg bool) {
 		if c <= 0 {
 			return
 		}
 		n := int(c) - 1
 		switch {
-		case full && bg:
-			fmt.Fprintf(&b, term.Esc+"48;5;%dm", n)
-		case full:
-			fmt.Fprintf(&b, term.Esc+"38;5;%dm", n)
+		case mode == modeFull && bg:
+			b.WriteString(term.Esc + "48;5;" + strconv.Itoa(n) + "m")
+		case mode == modeFull:
+			b.WriteString(term.Esc + "38;5;" + strconv.Itoa(n) + "m")
 		default:
 			b.WriteString(term.ANSI16From256(n, bg))
 		}
@@ -308,23 +360,11 @@ func (p *Paint) Plain() string {
 
 // row renders one row with the palette's styles, in runs of one role.
 func (p *Paint) row(y int) string {
+	// Each run of cells alike is its start code, its characters and a
+	// reset, written straight into one buffer sized for the row.
 	var b strings.Builder
-	var run strings.Builder
-	cur, curInk, inked := RoleText, Ink{}, false
-	flush := func() {
-		if run.Len() == 0 {
-			return
-		}
-		switch {
-		case inked:
-			b.WriteString(curInk.sgr() + run.String() + term.Reset)
-		case cur == RoleText:
-			b.WriteString(C.Text + run.String() + term.Reset)
-		default:
-			b.WriteString(roleStyle(cur) + run.String() + term.Reset)
-		}
-		run.Reset()
-	}
+	b.Grow(p.w*4 + 64)
+	cur, curInk, inked, open := RoleText, Ink{}, false, false
 	for x := 0; x < p.w; x++ {
 		r, role := p.Cell(x, y)
 		if r == 0 {
@@ -336,13 +376,26 @@ func (p *Paint) row(y int) string {
 		if hasInk {
 			k = p.ink[i]
 		}
-		if role != cur || hasInk != inked || k != curInk {
-			flush()
-			cur, inked, curInk = role, hasInk, k
+		if open && (role != cur || hasInk != inked || k != curInk) {
+			b.WriteString(term.Reset)
+			open = false
 		}
-		run.WriteRune(r)
+		if !open {
+			cur, inked, curInk, open = role, hasInk, k, true
+			switch {
+			case inked:
+				b.WriteString(curInk.sgr())
+			case cur == RoleText:
+				b.WriteString(C.Text)
+			default:
+				b.WriteString(roleStyle(cur))
+			}
+		}
+		b.WriteRune(r)
 	}
-	flush()
+	if open {
+		b.WriteString(term.Reset)
+	}
 	return b.String()
 }
 
