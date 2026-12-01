@@ -1460,10 +1460,17 @@ def sample(name = nil, *rest, **opts, &_blk)
   ev[:res] = o[:res].to_f if o[:res]
   %i[attack decay sustain release].each { |k| (v = __beats(o, k, bpm)) && ev[k.to_s[0].to_sym] = v }
   ev.delete(:s) if ev[:s] && ev[:s] < 0 # sustain: -1 is Sonic Pi's "to the end"
-  __warn_once("smpps", "sample pitch_stretch: changes the pitch too in susynth") if o[:pitch_stretch]
   __warn_once("smpon", "sample onset: isn't in susynth; the whole sample plays") if o[:onset]
   ev[:bus] = __ctx[:bus] if __ctx[:bus]
-  __fx(ev, bpm, sample: true, pitch: o[:pitch])
+  pitch = o[:pitch]
+  # pitch_stretch: fits the sample to that many beats as beat_stretch: does,
+  # and shifts the pitch back by as much as the speed moved it, so the
+  # tempo changes and the pitch does not (a time-stretch, as in Sonic Pi)
+  if (ps = o[:pitch_stretch]) && ps.to_f > 0 && (d = __sample_seconds(n))
+    k = d / (ps.to_f * 60.0 / bpm)
+    pitch = (pitch || 0).to_f - 12 * Math.log2(k) if k > 0
+  end
+  __fx(ev, bpm, sample: true, pitch: pitch)
   id = __node_id
   ev[:id] = id
   __slides(o, ev, bpm)

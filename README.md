@@ -152,7 +152,8 @@ time they play.
 `sample` takes Sonic Pi's options:
 
 ```ruby
-sample :loop_amen, beat_stretch: 4          # fit the loop to 4 beats
+sample :loop_amen, beat_stretch: 4          # fit the loop to 4 beats (its pitch moves with it)
+sample :loop_amen, pitch_stretch: 4         # fit it to 4 beats and keep its pitch (a time-stretch)
 sample :loop_amen, slice: 3, num_slices: 8  # play an eighth of it
 sample :loop_amen, rate: -1                 # backwards
 sample :loop_amen, start: 0.25, finish: 0.5, release: 0.1

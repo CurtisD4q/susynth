@@ -797,3 +797,33 @@ live_audio :mic, :stop`, 3)
 		t.Fatalf("live_audio: %v", flat(evs))
 	}
 }
+
+// pitch_stretch: changes the speed as beat_stretch: does and shifts the
+// pitch back by the same amount: a time-stretch.
+func TestPitchStretch(t *testing.T) {
+	v := vm(t)
+	v.SetTables([]string{"beep"}, []string{"loop_amen=1.753"})
+	defer v.SetTables([]string{"beep", "saw", "prophet"}, []string{"bd_haus", "drum_snare_hard"})
+	evs, other := run(t, v, `use_bpm 60
+sample :loop_amen, beat_stretch: 3.506
+sample :loop_amen, pitch_stretch: 3.506
+sample :loop_amen, pitch_stretch: 0.8765, pitch: 2`, 1)
+	if len(evs) < 3 {
+		t.Fatalf("%v %v", flat(evs), flat(other))
+	}
+	kv := func(e Msg) string { return e.Arg(5) }
+	if !strings.Contains(kv(evs[0]), "rate=0.5") || strings.Contains(kv(evs[0]), "pitch") {
+		t.Errorf("beat_stretch: %s", kv(evs[0]))
+	}
+	// half speed is an octave down: shifted back up 12 semitones
+	if !strings.Contains(kv(evs[1]), "rate=0.5") || !strings.Contains(kv(evs[1]), "=12") {
+		t.Errorf("pitch_stretch: %s", kv(evs[1]))
+	}
+	// double speed is an octave up: shifted down 12, plus the 2 asked for
+	if !strings.Contains(kv(evs[2]), "rate=2") || !strings.Contains(kv(evs[2]), "=-10") {
+		t.Errorf("pitch_stretch with pitch: %s", kv(evs[2]))
+	}
+	if logs := strings.Join(flat(other), " | "); strings.Contains(logs, "pitch_stretch") {
+		t.Errorf("still warns: %s", logs)
+	}
+}
