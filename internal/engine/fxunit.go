@@ -62,6 +62,12 @@ type fxUnit struct {
 	// (sidechain:), and keyBuf that loop's sound at the level effects hear
 	key    string
 	keyBuf []float32
+
+	// delay compensation (pdc.go): how late the sound reaching this unit
+	// is, and the delays that line up what is less late
+	inLat   int
+	inHold  pdcDelay // on the notes played straight into it
+	outHold pdcDelay // on what it sends on
 }
 
 // delayed returns the input as it was the effect's latency ago, so the dry
@@ -230,9 +236,12 @@ func (u *fxUnit) buf(n int) []float32 {
 // that are done.
 func (e *Engine) runUnits(mix []float32, n int) {
 	if len(e.units) == 0 {
+		e.pdcIn = 0
+		e.pdcMaster.run(mix, 0)
 		return
 	}
 	end := e.samples + int64(n)
+	late := e.compensate(mix, n)
 	for i := len(e.units) - 1; i >= 0; i-- {
 		u := e.units[i]
 		if u.dead {
@@ -272,7 +281,17 @@ func (e *Engine) runUnits(mix []float32, n int) {
 		by := 1 - pm
 		for k := range in {
 			w := u.wet[k]*up + in[k]*by
-			out[k] += (in[k]*cd + w*cw) * amp
+			u.wet[k] = (in[k]*cd + w*cw) * amp
+		}
+		if late { // held back to meet the latest sound where it joins
+			to := e.pdcIn
+			if p := e.unitFor(u.parent); p != nil {
+				to = p.inLat
+			}
+			u.outHold.run(u.wet, to-u.inLat-unitLatency(u))
+		}
+		for k, w := range u.wet {
+			out[k] += w
 		}
 		clear(in)
 	}

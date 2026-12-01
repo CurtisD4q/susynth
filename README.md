@@ -814,6 +814,15 @@ to use it: LSP's Sidechain Compressor wants `"Sidechain type" => 1` (external). 
 hears the loop as its notes and fader make it, whether or not the loop is muted, and
 silence when it is not playing. VST3 plug-ins are not given a sidechain yet.
 
+**Delay compensation.** An effect that looks ahead or filters without smearing phase gives
+its sound out late, by an amount it reports (a look-ahead limiter a few milliseconds, a
+linear-phase equaliser a good deal more). susynth holds the rest of the mix back by the
+same amount, wherever sounds meet, so a loop through such an effect stays in time with
+the others. It applies to plug-in effects (CLAP and VST3 both report it) and to the
+built-in effects that oversample. Everything is then that much later, which is not heard
+when playing code but adds to the delay of live input. Instrument plug-ins are taken to be
+on time.
+
 **Effect plug-ins** take a block's sound, as `with_fx` does with a built-in effect:
 
 ```ruby

@@ -143,7 +143,9 @@ type Engine struct {
 	// outputs
 	outputs        []Output
 	internal       bool
-	lowLatency     bool // Run renders close to what is heard (SetLowLatency)
+	lowLatency     bool     // Run renders close to what is heard (SetLowLatency)
+	pdcIn          int      // how late the mix is, with effects that are late (pdc.go)
+	pdcMaster      pdcDelay // on the sound that goes straight to the master
 	wallBegin      time.Time
 	samplesAtBegin int64
 	startPending   bool

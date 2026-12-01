@@ -655,6 +655,10 @@ func (p *plug) syncPreset() {
 	p.evmu.Unlock()
 	if err != nil {
 		p.s.log(true, "plug-in %s: preset %s: %v", p.info.Name, want, strings.TrimPrefix(err.Error(), "refused: "))
+		return
+	}
+	if p.life.State().Sounding() {
+		p.askLatency() // another sound may be later, or less late
 	}
 }
 

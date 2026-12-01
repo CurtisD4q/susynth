@@ -379,3 +379,30 @@ func TestWithPluginFX(t *testing.T) {
 		t.Errorf("without the effect the note is %.3f of itself: %v", r, said)
 	}
 }
+
+// Delay compensation: an effect that gives its sound out late (Test Gain,
+// by 32 frames) does not put its loop behind the others. A note through
+// it on the right and a note beside it on the left start together.
+func TestDelayCompensation(t *testing.T) {
+	onset := func(b []float32, ch int) int {
+		for i := ch; i < len(b); i += 2 {
+			if math.Abs(float64(b[i])) > 0.01 {
+				return i / 2
+			}
+		}
+		return -1
+	}
+	note := func(pan string) string {
+		return "use_synth :pulse\nplay :a4, attack: 0, sustain: 0.2, release: 0, pan: " + pan + "\n"
+	}
+	both, _, said := pluginRender(t, "in_thread do\n"+note("-1")+"end\nwith_plugin_fx \"Test Gain\" do\n"+note("1")+"sleep 1\nend\n", 0.4, false)
+	l, r := onset(both, 0), onset(both, 1)
+	if l < 0 || r < 0 || l != r {
+		t.Errorf("the note beside the effect starts at frame %d and the one through it at %d: they should start together (%v)", l, r, said)
+	}
+	// and it is the effect's 32 frames that everything waits
+	alone, _, _ := pluginRender(t, note("-1")+"sleep 1\n", 0.4, false)
+	if a := onset(alone, 0); l-a != 32 {
+		t.Errorf("with the effect in use the mix is %d frames later, want its 32", l-a)
+	}
+}
