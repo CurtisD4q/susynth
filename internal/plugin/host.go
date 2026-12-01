@@ -1,0 +1,58 @@
+package plugin
+
+// Status is what the engine needs to know of a plug-in a set asks for.
+type Status int
+
+const (
+	// Pending: loading, or being put back after a crash. Its notes are
+	// skipped until it is ready.
+	Pending Status = iota
+	// Ready: it plays.
+	Ready
+	// Failed: it is not installed or would not load. Its notes go to the
+	// stand-in synth (StandIn), so the set keeps playing.
+	Failed
+)
+
+// Host is what the engine plays plug-ins through; the helper programs they
+// run in are behind it (plughost.Session). Plug-ins are known by the name
+// a set uses for them.
+//
+// For each block of sound the engine calls Note and Set for what lands in
+// the block, each with its frame, then Tick once, then Out for each
+// plug-in's sound. None of them may wait on a plug-in for long: one that
+// is late is silent for that block.
+type Host interface {
+	// Want says a set uses the plug-in, and starts loading it if it is not
+	// loaded. It is safe to call often.
+	Want(name string)
+	Status(name string) Status
+	// Note starts (on) or ends a note at frame at of the next Tick.
+	Note(name string, on bool, key int, velocity float64, at int)
+	// Set changes a parameter, by its name, at frame at of the next Tick.
+	Set(name, param string, value float64, at int)
+	// Quiet ends every note that is held (Stop).
+	Quiet()
+	// Tick makes frames of sound from every ready plug-in.
+	Tick(frames int)
+	// Out is the plug-in's sound from the last Tick, interleaved stereo,
+	// or nil when it made none. It is only good until the next Tick.
+	Out(name string) []float32
+}
+
+// ParamKey is how a parameter's name is matched: letters and digits only,
+// in lower case, so "Filter Cutoff", "filter_cutoff" and "FilterCutoff"
+// are one.
+func ParamKey(name string) string {
+	b := make([]byte, 0, len(name))
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		switch {
+		case c >= 'A' && c <= 'Z':
+			b = append(b, c+32)
+		case c >= 'a' && c <= 'z', c >= '0' && c <= '9':
+			b = append(b, c)
+		}
+	}
+	return string(b)
+}

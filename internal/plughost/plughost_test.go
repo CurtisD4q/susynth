@@ -16,7 +16,7 @@ func TestServe(t *testing.T) {
 	if err := Serve(strings.NewReader("ping\n\nfly\tx\nload\t/x/none.vst9\tid\n"), &out); err != nil {
 		t.Fatal(err)
 	}
-	want := "hello susynth-plughost 2\npong\nok\nerr\tfly: not known to this plug-in host\nerr\tno plug-in format can load this\n"
+	want := "hello susynth-plughost 3\npong\nok\nerr\tfly: not known to this plug-in host\nerr\tno plug-in format can load this\n"
 	if out.String() != want {
 		t.Fatalf("%q", out.String())
 	}
@@ -24,7 +24,7 @@ func TestServe(t *testing.T) {
 
 // buildTestSynth compiles the CLAP test synth (the clap package's
 // testdata) with the system's C compiler.
-func buildTestSynth(t *testing.T) string {
+func buildTestSynth(t testing.TB) string {
 	t.Helper()
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("CLAP is hosted on Linux and macOS so far")

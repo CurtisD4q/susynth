@@ -17,9 +17,18 @@
 //	save <h>                                 → state<TAB>base64
 //	restore <h> <base64>
 //	close <h>
+//	shm <path> <maxframes>                   map memory shared with susynth
+//	tick <h> <frames> [<events>]             → audio<TAB>base64, without shm
 //
-// Audio crossing as base64 lines is the prototype's way; it will move to
-// shared memory when plug-ins join the engine.
+// tick is one block of music in one line: the block's notes and parameter
+// changes, each with the frame it lands on, and then the audio. With memory
+// shared (shm) the audio is written there, at its start, as interleaved
+// stereo float32, and for an effect read from there first; nothing but
+// "ok" crosses the pipe. Without, it comes back as a base64 line, as run's
+// does. Events are joined by ';':
+//
+//	n,<1 on|0 off>,<key>,<velocity>,<frame>
+//	p,<param id>,<value>,<frame>
 package plughost
 
 import (
@@ -33,6 +42,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/CurtisD4q/pmin-sys/shm"
 	"github.com/CurtisD4q/pmin-tools/helper"
 	"github.com/susynth/susynth/internal/plugin"
 	"github.com/susynth/susynth/internal/plugin/clap"
@@ -42,7 +52,7 @@ import (
 // before sending anything.
 const (
 	Protocol = "susynth-plughost"
-	Version  = 2
+	Version  = 3
 )
 
 // Registry is the formats the host can load.
@@ -57,6 +67,9 @@ type host struct {
 	insts map[int]plugin.Instance
 	next  int
 	w     *bufio.Writer
+	mem   *shm.Region // audio shared with susynth, once "shm" has said where
+	memN  int         // the most frames a block in it holds
+	block []float32   // a block's audio when no memory is shared
 }
 
 // Serve answers lines from in on out until in closes. Plug-ins are driven
@@ -69,6 +82,7 @@ func Serve(in io.Reader, out io.Writer) error {
 		for _, i := range h.insts {
 			i.Close()
 		}
+		h.mem.Close()
 	}()
 	if err := helper.Hello(h.w, Protocol, Version); err != nil {
 		return err
@@ -197,7 +211,7 @@ func (h *host) do(f []string) error {
 			return err
 		}
 		frames, _ := strconv.Atoi(f[2])
-		if frames <= 0 || frames > 1<<16 {
+		if frames <= 0 || frames > MaxBlock {
 			return fmt.Errorf("bad block length %d", frames)
 		}
 		buf := make([]float32, 2*frames)
@@ -239,8 +253,86 @@ func (h *host) do(f []string) error {
 			in.Close()
 			delete(h.insts, n)
 		}
+	case "shm":
+		if err := need(f, 3); err != nil {
+			return err
+		}
+		frames, _ := strconv.Atoi(f[2])
+		if frames <= 0 || frames > MaxBlock {
+			return fmt.Errorf("bad block length %d", frames)
+		}
+		m, err := shm.Open(f[1], 8*frames)
+		if err != nil {
+			return err
+		}
+		h.mem.Close()
+		h.mem, h.memN = m, frames
+	case "tick":
+		if err := need(f, 3); err != nil {
+			return err
+		}
+		in, err := h.inst(f[1])
+		if err != nil {
+			return err
+		}
+		frames, _ := strconv.Atoi(f[2])
+		if frames <= 0 || frames > MaxBlock || (h.mem != nil && frames > h.memN) {
+			return fmt.Errorf("bad block length %d", frames)
+		}
+		if len(f) > 3 {
+			if err := applyEvents(in, f[3], frames); err != nil {
+				return err
+			}
+		}
+		var buf []float32
+		if h.mem != nil {
+			buf = shm.Float32s(h.mem.Data)[:2*frames]
+		} else {
+			if len(h.block) < 2*frames {
+				h.block = make([]float32, 2*frames)
+			}
+			buf = h.block[:2*frames]
+		}
+		if h.mem == nil || in.Info().Kind == plugin.Instrument {
+			clear(buf) // an instrument takes no sound in
+		}
+		if err := in.Process(buf, frames); err != nil {
+			return err
+		}
+		if h.mem == nil {
+			fmt.Fprintf(h.w, "audio\t%s\n", EncodeAudio(buf))
+		}
 	default:
 		return fmt.Errorf("%s: not known to this plug-in host", f[0])
+	}
+	return nil
+}
+
+// MaxBlock is the most frames one block may carry.
+const MaxBlock = 1 << 16
+
+// applyEvents queues a tick's notes and parameter changes on a plug-in.
+func applyEvents(in plugin.Instance, evs string, frames int) error {
+	for _, ev := range strings.Split(evs, ";") {
+		if ev == "" {
+			continue
+		}
+		v := strings.Split(ev, ",")
+		at := 0
+		if len(v) > 0 {
+			at, _ = strconv.Atoi(v[len(v)-1])
+		}
+		at = max(0, min(frames-1, at))
+		switch {
+		case v[0] == "n" && len(v) == 5:
+			key, _ := strconv.Atoi(v[2])
+			in.Note(v[1] == "1", key, num(v[3]), at)
+		case v[0] == "p" && len(v) == 4:
+			id, _ := strconv.ParseUint(v[1], 10, 32)
+			in.SetParam(uint32(id), num(v[2]), at)
+		default:
+			return fmt.Errorf("bad event %q", ev)
+		}
 	}
 	return nil
 }

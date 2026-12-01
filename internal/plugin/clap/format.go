@@ -47,7 +47,9 @@ func (f Format) Scan(dirs []string) ([]plugin.Info, error) {
 			if err != nil {
 				return nil
 			}
-			if !strings.EqualFold(filepath.Ext(path), ".clap") {
+			// the folder being searched is never itself a plug-in, even
+			// though the usual one on Linux is named ~/.clap
+			if path == d || !strings.EqualFold(filepath.Ext(path), ".clap") {
 				return nil
 			}
 			if !seen[path] {

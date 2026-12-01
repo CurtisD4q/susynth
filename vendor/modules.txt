@@ -19,6 +19,9 @@ github.com/CurtisD4q/pmin-kit/theme
 ## explicit; go 1.21
 github.com/CurtisD4q/pmin-media
 github.com/CurtisD4q/pmin-media/flac
+# github.com/CurtisD4q/pmin-sys v0.0.0-20261201035511-c7aed480f3a0
+## explicit; go 1.21
+github.com/CurtisD4q/pmin-sys/shm
 # github.com/CurtisD4q/pmin-tools v0.0.0-20261201004840-06155ba82020
 ## explicit; go 1.21
 github.com/CurtisD4q/pmin-tools/action

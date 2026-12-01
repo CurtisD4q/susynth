@@ -7,6 +7,7 @@ require (
 	github.com/CurtisD4q/pmin-contracts v0.0.0-20261201004450-76fffa29725f
 	github.com/CurtisD4q/pmin-kit v0.0.0-20261201031154-a0adb066b2fd
 	github.com/CurtisD4q/pmin-media v0.0.0-20261201013645-122b2d41efdc
+	github.com/CurtisD4q/pmin-sys v0.0.0-20261201035511-c7aed480f3a0
 	github.com/CurtisD4q/pmin-tools v0.0.0-20261201004840-06155ba82020
 	github.com/ebitengine/oto/v3 v3.5.1
 	github.com/ebitengine/purego v0.11.0

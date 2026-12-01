@@ -1,0 +1,728 @@
+package plughost
+
+import (
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/CurtisD4q/pmin-sys/shm"
+	"github.com/CurtisD4q/pmin-tools/helper"
+	"github.com/susynth/susynth/internal/plugin"
+)
+
+// SessionConfig says how a Session runs plug-ins.
+type SessionConfig struct {
+	// Path is the susynth-plughost program; Env its environment (nil:
+	// this program's).
+	Path string
+	Env  []string
+	// Rate is the sample rate; MaxFrames the longest block Tick is asked
+	// for.
+	Rate      float64
+	MaxFrames int
+	// Wait is for rendering to a file: Want returns once the plug-in has
+	// loaded and Tick waits as long as a plug-in takes, so a render is the
+	// same every time. Without it (live), plug-ins load in the background
+	// and one that is late for a block is silent for that block.
+	Wait bool
+	// Late is how long a live Tick waits for the plug-ins (0: 40 ms).
+	Late time.Duration
+	// Log, optional, hears what the person should know: a plug-in not
+	// found, a crash, a parameter that does not exist.
+	Log func(text string, warn bool)
+	// NoShm passes audio as text lines even where memory can be shared.
+	NoShm bool
+}
+
+// Session runs the plug-ins a set uses and is the engine's plugin.Host.
+// Each plug-in has a helper program of its own, so one that crashes or is
+// slow to load never stops another, and they work side by side.
+type Session struct {
+	cfg SessionConfig
+
+	mu    sync.Mutex
+	plugs map[string]*plug
+	order []*plug
+	found []plugin.Info
+	seen  bool // found has been filled
+	said  map[string]bool
+	shut  bool
+}
+
+type plug struct {
+	s    *Session
+	name string
+	life *plugin.Lifecycle
+
+	// lock is held by whoever is talking to the helper: one question, then
+	// its answer.
+	lock  chan struct{}
+	h     *helper.Helper
+	lines chan string
+	owed  int // answers a late Tick did not wait for
+
+	mem   *shm.Region
+	info  plugin.Info
+	plist []plugin.Param
+	byKey map[string]plugin.Param
+
+	evmu sync.Mutex
+	evs  []event
+	sets map[uint32]float64 // every parameter a set has changed, to put back
+	keys map[int]bool       // the notes held down
+
+	state  []byte // its settings when it loaded
+	failed error
+
+	sent bool // the Tick in hand asked it for a block
+	out  []float32
+	has  bool
+	buf  []float32 // the block, when no memory is shared
+}
+
+type event struct {
+	note   bool
+	on     bool
+	id     uint32 // key or parameter
+	value  float64
+	at     int
+	queued bool
+}
+
+const (
+	crashLine = "\x00crash"
+	failLine  = "\x00fail"
+)
+
+var (
+	errLate    = errors.New("the plug-in did not answer in time")
+	errCrashed = errors.New("the plug-in crashed")
+)
+
+// NewSession makes a Session; no program is started until a plug-in is
+// wanted.
+func NewSession(cfg SessionConfig) *Session {
+	if cfg.MaxFrames <= 0 {
+		cfg.MaxFrames = 4096
+	}
+	if cfg.Late <= 0 {
+		cfg.Late = 40 * time.Millisecond
+	}
+	return &Session{cfg: cfg, plugs: map[string]*plug{}, said: map[string]bool{}}
+}
+
+func (s *Session) log(warn bool, format string, a ...any) {
+	if s.cfg.Log == nil {
+		return
+	}
+	text := fmt.Sprintf(format, a...)
+	if s.cfg.Wait {
+		s.cfg.Log(text, warn)
+		return
+	}
+	go s.cfg.Log(text, warn) // never hold up the audio for a message
+}
+
+// once says a thing only the first time.
+func (s *Session) once(key string, warn bool, format string, a ...any) {
+	s.mu.Lock()
+	seen := s.said[key]
+	s.said[key] = true
+	s.mu.Unlock()
+	if !seen {
+		s.log(warn, format, a...)
+	}
+}
+
+func key(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
+
+func (s *Session) plug(name string) *plug {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.plugs[key(name)]
+}
+
+// Want is plugin.Host's.
+func (s *Session) Want(name string) {
+	s.mu.Lock()
+	if s.shut || s.plugs[key(name)] != nil {
+		s.mu.Unlock()
+		return
+	}
+	p := &plug{s: s, name: strings.TrimSpace(name), life: plugin.NewLifecycle(), lock: make(chan struct{}, 1),
+		lines: make(chan string, 1024), sets: map[uint32]float64{}, keys: map[int]bool{}}
+	s.plugs[key(name)] = p
+	s.order = append(s.order, p)
+	s.mu.Unlock()
+	if s.cfg.Wait {
+		p.load()
+		return
+	}
+	go p.load()
+}
+
+// Status is plugin.Host's.
+func (s *Session) Status(name string) plugin.Status {
+	p := s.plug(name)
+	if p == nil {
+		return plugin.Failed
+	}
+	switch st := p.life.State(); {
+	case st.Sounding():
+		if p.h.State() != helper.Running {
+			return plugin.Pending // it has just crashed and is being started again
+		}
+		return plugin.Ready
+	case st == plugin.Closed:
+		return plugin.Failed
+	}
+	return plugin.Pending
+}
+
+// Err is why a plug-in failed, or nil.
+func (s *Session) Err(name string) error {
+	if p := s.plug(name); p != nil {
+		p.evmu.Lock()
+		defer p.evmu.Unlock()
+		return p.failed
+	}
+	return nil
+}
+
+// Scan lists the plug-ins installed, asking a helper started for the
+// purpose (so one that crashes while being looked at harms nothing).
+func (s *Session) Scan() ([]plugin.Info, error) {
+	lines := make(chan string, 4096)
+	h, err := StartHost(HostConfig{Path: s.cfg.Path, Env: s.cfg.Env, OnLine: func(l string) { lines <- l },
+		OnRestart: func(int, string) { lines <- crashLine }, OnFail: func(string) { lines <- failLine }})
+	if err != nil {
+		return nil, err
+	}
+	defer h.Stop(time.Second)
+	if err := h.Send("scan"); err != nil {
+		return nil, err
+	}
+	var out []plugin.Info
+	timeout := time.After(60 * time.Second)
+	for {
+		select {
+		case l := <-lines:
+			f := strings.Split(l, "\t")
+			switch f[0] {
+			case "plug":
+				if len(f) >= 7 {
+					out = append(out, plugin.Info{Format: f[1], ID: f[2], Name: f[3], Vendor: f[4], Kind: plugin.Kind(f[5]), Path: f[6]})
+				}
+			case "ok", "err":
+				sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+				s.mu.Lock()
+				s.found, s.seen = out, true
+				s.mu.Unlock()
+				if f[0] == "err" && len(f) > 1 {
+					return out, errors.New(f[1])
+				}
+				return out, nil
+			case crashLine, failLine:
+				return out, errors.New("a plug-in crashed while being looked at")
+			}
+		case <-timeout:
+			return out, errors.New("looking for plug-ins took too long")
+		}
+	}
+}
+
+// Found is the plug-ins the last Scan saw.
+func (s *Session) Found() []plugin.Info {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]plugin.Info(nil), s.found...)
+}
+
+// Resolve finds the installed plug-in a name means: its id, its name
+// whatever the case, or the one plug-in whose name contains it.
+func Resolve(found []plugin.Info, name string) (plugin.Info, error) {
+	want := key(name)
+	var part []plugin.Info
+	for _, i := range found {
+		if i.ID == name || strings.ToLower(i.Name) == want {
+			return i, nil
+		}
+		if want != "" && strings.Contains(strings.ToLower(i.Name), want) {
+			part = append(part, i)
+		}
+	}
+	switch len(part) {
+	case 1:
+		return part[0], nil
+	case 0:
+		return plugin.Info{}, fmt.Errorf("it is not installed (susynth plugins lists the ones that are)")
+	}
+	var names []string
+	for _, i := range part {
+		names = append(names, i.Name)
+	}
+	return plugin.Info{}, fmt.Errorf("the name fits %s; use one of those", strings.Join(names, ", "))
+}
+
+// load finds, starts and readies the plug-in.
+func (p *plug) load() {
+	s := p.s
+	fail := func(err error) {
+		p.evmu.Lock()
+		p.failed = err
+		p.evmu.Unlock()
+		p.life.To(plugin.Closed)
+		s.log(true, "plug-in %q: %v; :%s plays in its place", p.name, err, plugin.StandIn(plugin.Info{Kind: plugin.Instrument}))
+	}
+	s.mu.Lock()
+	found, seen := s.found, s.seen
+	s.mu.Unlock()
+	info, err := Resolve(found, p.name)
+	if err != nil || !seen { // look again: it may have been installed since
+		if found, serr := s.Scan(); serr != nil && len(found) == 0 {
+			fail(serr)
+			return
+		} else {
+			info, err = Resolve(found, p.name)
+		}
+	}
+	if err != nil {
+		fail(err)
+		return
+	}
+	if info.Kind != plugin.Instrument {
+		fail(errors.New("it is an effect, and only instruments play from code so far"))
+		return
+	}
+	p.info = info
+	p.lock <- struct{}{}
+	defer func() { <-p.lock }()
+	h, err := StartHost(HostConfig{Path: s.cfg.Path, Env: s.cfg.Env,
+		OnLine: func(l string) {
+			select {
+			case p.lines <- l:
+			default: // nobody is reading: drop it and keep the helper moving
+			}
+		},
+		OnRestart: func(int, string) { p.crashed(false) },
+		OnFail:    func(string) { p.crashed(true) },
+	})
+	if err != nil {
+		fail(err)
+		return
+	}
+	p.h = h
+	if err := p.setup(); err != nil {
+		h.Stop(time.Second)
+		fail(err)
+		return
+	}
+	if st, err := p.ask(10*time.Second, "save\t1"); err == nil {
+		for _, l := range st {
+			if f := strings.SplitN(l, "\t", 2); f[0] == "state" && len(f) == 2 {
+				p.state, _ = base64.StdEncoding.DecodeString(f[1])
+			}
+		}
+	}
+	p.life.To(plugin.Loaded)
+	p.life.To(plugin.Active)
+	s.log(false, "plug-in %s is ready", info.Name)
+}
+
+// setup readies a helper that has just started: shared memory, the
+// plug-in, its parameters. The caller holds the lock.
+func (p *plug) setup() error {
+	s := p.s
+	p.owed = 0
+	p.mem.Close()
+	p.mem = nil
+	if shm.Supported() && !s.cfg.NoShm {
+		m, err := shm.Create("susynth-plug", 8*s.cfg.MaxFrames)
+		if err == nil {
+			if _, err = p.ask(10*time.Second, "shm\t%s\t%d", m.Path, s.cfg.MaxFrames); err == nil {
+				m.Unlink() // both hold it now; nothing is left if we crash
+				p.mem = m
+			} else {
+				m.Close()
+			}
+		}
+	}
+	if _, err := p.ask(120*time.Second, "load\t%s\t%s", p.info.Path, p.info.ID); err != nil {
+		return err
+	}
+	ps, err := p.ask(30*time.Second, "params\t1")
+	if err != nil {
+		return err
+	}
+	var plist []plugin.Param
+	byKey := map[string]plugin.Param{}
+	for _, l := range ps {
+		f := strings.Split(l, "\t")
+		if f[0] != "param" || len(f) < 6 {
+			continue
+		}
+		id, _ := strconv.ParseUint(f[1], 10, 32)
+		pm := plugin.Param{ID: uint32(id), Name: f[2], Min: num(f[3]), Max: num(f[4]), Default: num(f[5])}
+		plist = append(plist, pm)
+		if k := plugin.ParamKey(pm.Name); k != "" {
+			if _, dup := byKey[k]; !dup {
+				byKey[k] = pm
+			}
+		}
+	}
+	p.evmu.Lock()
+	p.plist, p.byKey = plist, byKey
+	p.evmu.Unlock()
+	if _, err := p.ask(30*time.Second, "activate\t1\t%g\t%d", s.cfg.Rate, s.cfg.MaxFrames); err != nil {
+		return err
+	}
+	return nil
+}
+
+// crashed is called when the helper has ended: it is running again (or,
+// gone, has been given up on).
+func (p *plug) crashed(gone bool) {
+	select {
+	case p.lines <- crashLine: // wake whoever waits for an answer
+	default:
+	}
+	if st := p.life.State(); st == plugin.Closed || st == plugin.Found || st == plugin.Loaded {
+		return // it never got as far as playing; load is dealing with it
+	}
+	p.life.To(plugin.Crashed)
+	if gone {
+		p.evmu.Lock()
+		p.failed = errors.New("it keeps crashing")
+		p.evmu.Unlock()
+		p.life.To(plugin.Closed)
+		p.s.log(true, "plug-in %s keeps crashing and has been stopped; :prophet plays in its place", p.info.Name)
+		return
+	}
+	go func() {
+		p.lock <- struct{}{}
+		defer func() { <-p.lock }()
+		if p.life.State() != plugin.Crashed {
+			return
+		}
+		p.life.To(plugin.Recovering)
+	drain:
+		for {
+			select {
+			case <-p.lines:
+			default:
+				break drain
+			}
+		}
+		err := p.setup()
+		if err == nil && p.state != nil {
+			_, err = p.ask(30*time.Second, "restore\t1\t%s", base64.StdEncoding.EncodeToString(p.state))
+		}
+		if err != nil {
+			if p.life.State() == plugin.Recovering {
+				p.life.To(plugin.Crashed) // it crashed again while coming back; the next restart retries
+			}
+			return
+		}
+		p.evmu.Lock()
+		p.evs = p.evs[:0] // notes from before the crash are gone
+		clear(p.keys)
+		for id, v := range p.sets {
+			p.evs = append(p.evs, event{id: id, value: v})
+		}
+		p.evmu.Unlock()
+		p.life.To(plugin.Active)
+		p.s.log(true, "plug-in %s crashed; it has been started again with its settings", p.info.Name)
+	}()
+}
+
+// ask sends one line and gathers the answer's lines up to its "ok". The
+// caller holds the lock.
+func (p *plug) ask(wait time.Duration, format string, a ...any) ([]string, error) {
+	if err := p.settle(wait); err != nil {
+		return nil, err
+	}
+	if err := p.h.Send(fmt.Sprintf(format, a...)); err != nil {
+		return nil, err
+	}
+	return p.answer(time.Now().Add(wait))
+}
+
+// settle reads the answers owed to Ticks that gave up waiting.
+func (p *plug) settle(wait time.Duration) error {
+	for p.owed > 0 {
+		p.owed--
+		if _, err := p.answer(time.Now().Add(wait)); err != nil && !errors.Is(err, errRefused) {
+			return err
+		}
+	}
+	return nil
+}
+
+var errRefused = errors.New("refused")
+
+func (p *plug) answer(until time.Time) ([]string, error) {
+	var got []string
+	t := time.NewTimer(time.Until(until))
+	defer t.Stop()
+	for {
+		var l string
+		select {
+		case l = <-p.lines: // what has arrived always counts, even past the time
+		default:
+			select {
+			case l = <-p.lines:
+			case <-t.C:
+				p.owed++
+				return got, errLate
+			}
+		}
+		switch {
+		case l == "ok":
+			return got, nil
+		case l == crashLine:
+			return got, errCrashed
+		case strings.HasPrefix(l, "err\t") || l == "err":
+			return got, fmt.Errorf("%w: %s", errRefused, strings.TrimPrefix(strings.TrimPrefix(l, "err"), "\t"))
+		}
+		got = append(got, l)
+	}
+}
+
+// Note is plugin.Host's.
+func (s *Session) Note(name string, on bool, k int, velocity float64, at int) {
+	p := s.plug(name)
+	if p == nil {
+		return
+	}
+	k = max(0, min(127, k))
+	p.evmu.Lock()
+	p.evs = append(p.evs, event{note: true, on: on, id: uint32(k), value: velocity, at: at})
+	if on {
+		p.keys[k] = true
+	} else {
+		delete(p.keys, k)
+	}
+	p.evmu.Unlock()
+}
+
+// Set is plugin.Host's. A value past the parameter's range is held at its
+// edge.
+func (s *Session) Set(name, param string, value float64, at int) {
+	p := s.plug(name)
+	if p == nil || !p.life.State().Sounding() {
+		return
+	}
+	p.evmu.Lock()
+	pm, ok := p.byKey[plugin.ParamKey(param)]
+	plist := p.plist
+	p.evmu.Unlock()
+	if !ok {
+		var like []string
+		k := plugin.ParamKey(param)
+		for _, x := range plist {
+			if k != "" && strings.Contains(plugin.ParamKey(x.Name), k) && len(like) < 6 {
+				like = append(like, strconv.Quote(x.Name))
+			}
+		}
+		hint := "susynth plugins " + strconv.Quote(p.info.Name) + " lists its controls"
+		if len(like) > 0 {
+			hint = "did you mean " + strings.Join(like, ", ") + "?"
+		}
+		s.once("param:"+key(name)+":"+k, true, "plug-in %s has no control named %q; %s", p.info.Name, param, hint)
+		return
+	}
+	if pm.Max > pm.Min {
+		value = max(pm.Min, min(pm.Max, value))
+	}
+	p.evmu.Lock()
+	p.sets[pm.ID] = value
+	p.evs = append(p.evs, event{id: pm.ID, value: value, at: at})
+	p.evmu.Unlock()
+}
+
+// Params lists a loaded plug-in's controls.
+func (s *Session) Params(name string) []plugin.Param {
+	p := s.plug(name)
+	if p == nil || !p.life.State().Sounding() {
+		return nil
+	}
+	p.evmu.Lock()
+	defer p.evmu.Unlock()
+	return append([]plugin.Param(nil), p.plist...)
+}
+
+// Info is the installed plug-in a wanted name turned out to be.
+func (s *Session) Info(name string) (plugin.Info, bool) {
+	p := s.plug(name)
+	if p == nil || !p.life.State().Sounding() {
+		return plugin.Info{}, false
+	}
+	return p.info, true
+}
+
+// Names are the plug-ins wanted so far, in the order they were asked for.
+func (s *Session) Names() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	for _, p := range s.order {
+		out = append(out, p.name)
+	}
+	return out
+}
+
+// Tick is plugin.Host's. Every ready plug-in is sent its block first and
+// the answers are gathered after, so they all work at once.
+func (s *Session) Tick(frames int) {
+	s.mu.Lock()
+	ps := append([]*plug(nil), s.order...)
+	s.mu.Unlock()
+	until := time.Now().Add(s.cfg.Late)
+	if s.cfg.Wait {
+		until = time.Now().Add(5 * time.Minute)
+	}
+	for _, p := range ps {
+		p.sent, p.has = false, false
+		if !p.life.State().Sounding() || frames <= 0 || frames > s.cfg.MaxFrames {
+			p.stale()
+			continue
+		}
+		if s.cfg.Wait {
+			p.lock <- struct{}{}
+		} else {
+			select {
+			case p.lock <- struct{}{}:
+			default:
+				p.stale()
+				continue // being saved or restored: silent for this block
+			}
+		}
+		if p.owed > 0 {
+			// still working on an earlier block; take what has arrived
+			wait := time.Duration(0)
+			if s.cfg.Wait {
+				wait = time.Minute
+			}
+			if p.settle(wait) != nil {
+				<-p.lock
+				p.stale()
+				continue
+			}
+		}
+		if err := p.h.Send(p.tickLine(frames)); err != nil {
+			<-p.lock
+			continue
+		}
+		p.sent = true
+	}
+	for _, p := range ps {
+		if !p.sent {
+			continue
+		}
+		got, err := p.answer(until)
+		if err == nil {
+			if p.mem != nil {
+				// copied while the lock is held: the memory goes away if
+				// the helper is restarted
+				p.buf = append(p.buf[:0], shm.Float32s(p.mem.Data)[:2*frames]...)
+				p.out, p.has = p.buf, true
+			} else {
+				for _, l := range got {
+					if f := strings.SplitN(l, "\t", 2); f[0] == "audio" && len(f) == 2 {
+						if a, derr := DecodeAudio(f[1]); derr == nil && len(a) >= 2*frames {
+							p.buf = append(p.buf[:0], a[:2*frames]...)
+							p.out, p.has = p.buf, true
+						}
+					}
+				}
+			}
+		} else if errors.Is(err, errRefused) {
+			s.once("tick:"+key(p.name), true, "plug-in %s: %v", p.info.Name, err)
+		}
+		<-p.lock
+	}
+}
+
+// stale marks the waiting events as late: their block was skipped, so they
+// go at the start of the next one.
+func (p *plug) stale() {
+	p.evmu.Lock()
+	for i := range p.evs {
+		p.evs[i].queued = true
+	}
+	p.evmu.Unlock()
+}
+
+// Quiet is plugin.Host's: it ends every note that is held.
+func (s *Session) Quiet() {
+	s.mu.Lock()
+	ps := append([]*plug(nil), s.order...)
+	s.mu.Unlock()
+	for _, p := range ps {
+		p.evmu.Lock()
+		for k := range p.keys {
+			p.evs = append(p.evs, event{note: true, id: uint32(k)})
+		}
+		clear(p.keys)
+		p.evmu.Unlock()
+	}
+}
+
+// tickLine takes the queued events and writes the block's line.
+func (p *plug) tickLine(frames int) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "tick\t1\t%d\t", frames)
+	p.evmu.Lock()
+	for _, e := range p.evs {
+		at := e.at
+		if e.queued {
+			at = 0 // it was for a block that was skipped: as soon as possible
+		}
+		at = max(0, min(frames-1, at))
+		if e.note {
+			on := 0
+			if e.on {
+				on = 1
+			}
+			fmt.Fprintf(&b, "n,%d,%d,%g,%d;", on, e.id, e.value, at)
+		} else {
+			fmt.Fprintf(&b, "p,%d,%g,%d;", e.id, e.value, at)
+		}
+	}
+	p.evs = p.evs[:0]
+	p.evmu.Unlock()
+	return b.String()
+}
+
+// Out is plugin.Host's.
+func (s *Session) Out(name string) []float32 {
+	if p := s.plug(name); p != nil && p.has {
+		return p.out
+	}
+	return nil
+}
+
+// Close stops every plug-in and its helper.
+func (s *Session) Close() {
+	s.mu.Lock()
+	ps := s.order
+	s.plugs, s.order, s.shut = map[string]*plug{}, nil, true
+	s.mu.Unlock()
+	for _, p := range ps {
+		select {
+		case p.lock <- struct{}{}:
+		case <-time.After(2 * time.Second):
+		}
+		p.life.To(plugin.Closed)
+		if p.h != nil {
+			p.h.Stop(time.Second)
+		}
+		p.mem.Close()
+		p.mem = nil
+	}
+}
