@@ -3,20 +3,14 @@ package audio
 import (
 	"errors"
 	"time"
+
+	"github.com/CurtisD4q/pmin-contracts/media"
 )
 
 // Source records sound: the input twin of Sink. It fills frames with
 // interleaved stereo 48 kHz float32 samples, full scale ±1, and says how
-// many samples it wrote. It has the shape of pmin-contracts media.Source,
-// so a recorder from the pmin family can stand in for one.
-type Source interface {
-	Name() string
-	Read(frames []float32) (int, error)
-	Close() error
-	// Latency is how long ago the first sample of a Read reached the
-	// device, used to line a recording up with what was playing.
-	Latency() time.Duration
-}
+// many samples it wrote. It is pmin-contracts media.Source.
+type Source = media.Source
 
 // ErrNoInput means live audio input is not available. It is not yet on any
 // system: OpenInput is where each system's recorder will be added (PulseAudio

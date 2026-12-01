@@ -1,9 +1,13 @@
-github.com/CurtisD4q/pmin-base v0.0.0-20261122172944-820bcd6bb510/go.mod h1:HN1tNRcYB9Xb0Zgji5fy0moaCgHZi8mDrlatMRr1J00=
 github.com/CurtisD4q/pmin-base v0.0.0-20261129101331-5987bc9072fa h1:1QTQd56puwmuyceLDDwRM2rdO3UEpb8sRRdgzBQ+5fo=
 github.com/CurtisD4q/pmin-base v0.0.0-20261129101331-5987bc9072fa/go.mod h1:HN1tNRcYB9Xb0Zgji5fy0moaCgHZi8mDrlatMRr1J00=
+github.com/CurtisD4q/pmin-contracts v0.0.0-20261201004450-76fffa29725f h1:1sUdw7VKCCeSuvyDVWcfiYKE5sQfC1rZRJub+aLxPYQ=
+github.com/CurtisD4q/pmin-contracts v0.0.0-20261201004450-76fffa29725f/go.mod h1:V51I9TvLKOmEvbI8eG6lxnqBSquWMPPUvjinqnHyB90=
 github.com/CurtisD4q/pmin-kit v0.0.0-20261129105057-78d63aed42a7 h1:qn4cpB2p7zgYV+nnHpY+osr0n2KwnJYApNGngFtrKWk=
 github.com/CurtisD4q/pmin-kit v0.0.0-20261129105057-78d63aed42a7/go.mod h1:cdvVeU7u+u0KccJ6Wqj3MeOuoGaMLCzsmg9EBezkiSI=
-github.com/CurtisD4q/pmin-sys v0.0.0-20261122173255-2d622fa382f1/go.mod h1:V0Rr6rAlFn0iGiPZhLFEewR2YSQCukKlo9cAH/g8AqY=
+github.com/CurtisD4q/pmin-media v0.0.0-20261201005141-247d44045a37 h1:kBem0IZsb9tfXGF4uvRiwfke4BCb0hd02NakjBEWEAU=
+github.com/CurtisD4q/pmin-media v0.0.0-20261201005141-247d44045a37/go.mod h1:ZHogCjTnWrft9wKN4n7I7p5iXODBVRSWhi2LFYkXxdM=
+github.com/CurtisD4q/pmin-tools v0.0.0-20261201004840-06155ba82020 h1:3pC3tCMqSpBDmdBvnEEoymSvZJHdwVwPzwLIsp0R5x8=
+github.com/CurtisD4q/pmin-tools v0.0.0-20261201004840-06155ba82020/go.mod h1:ZvPqdmVUfTQiCbnbxuA2cYWEvtzBtC0YGiu80DC6V7Q=
 github.com/ebitengine/oto/v3 v3.5.1 h1:7gL5DxxSQp8S1Me2jDSp+gSAyondYxpjM5RPBBqLT0c=
 github.com/ebitengine/oto/v3 v3.5.1/go.mod h1:Elkm7yzTRns3w2efvibzVOoQ65YOwmec9a76dCiK10o=
 github.com/ebitengine/purego v0.11.0 h1:jhp/D+Nyv7UUW8HAcmcjt2N2rYrYi9m3SL21k0Ua/NI=
@@ -12,3 +16,5 @@ github.com/jfreymuth/pulse v0.1.3 h1:bc5TdxiB8E+2INnFjFWWgyfgXtz2IyNNNCX+Wt/ZD14
 github.com/jfreymuth/pulse v0.1.3/go.mod h1:cpYspI6YljhkUf1WLXLLDmeaaPFc3CnGLjDZf9dZ4no=
 github.com/tetratelabs/wazero v1.11.0 h1:+gKemEuKCTevU4d7ZTzlsvgd1uaToIDtlQlmNbwqYhA=
 github.com/tetratelabs/wazero v1.11.0/go.mod h1:eV28rsN8Q+xwjogd7f4/Pp4xFxO7uOGbLcD/LzB1wiU=
+golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=
+golang.org/x/sys v0.47.0/go.mod h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=

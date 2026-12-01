@@ -9,17 +9,14 @@ import (
 	"os/exec"
 	"time"
 
+	"github.com/CurtisD4q/pmin-contracts/media"
 	"github.com/susynth/susynth/internal/pcm"
 )
 
 // Sink consumes interleaved stereo 48 kHz float32 frames, full scale ±1.
-type Sink interface {
-	Name() string
-	Write([]float32) error
-	Close() error
-	// Latency is the player's own buffering, used to line up the playhead.
-	Latency() time.Duration
-}
+// It is pmin-contracts media.Sink: Name, Write, Close, and Latency, the
+// player's own buffering, used to line up the playhead.
+type Sink = media.Sink
 
 type backend struct {
 	name    string

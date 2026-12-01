@@ -13,7 +13,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/susynth/susynth/internal/flac"
+	"github.com/CurtisD4q/pmin-media/flac"
 )
 
 // Sample is a decoded WAV file. Mono files (and stereo files whose two

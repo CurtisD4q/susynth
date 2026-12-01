@@ -6,7 +6,10 @@
   "audience": "user",
   "requires": [
     "pmin-base",
-    "pmin-kit"
+    "pmin-contracts",
+    "pmin-kit",
+    "pmin-media",
+    "pmin-tools"
   ],
   "status": "v0"
 }
