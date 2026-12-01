@@ -45,6 +45,7 @@ usage:
   susynth instruments remove NAME  delete one
   susynth install [--system]       put susynth on your PATH (~/.local/bin, or /usr/local)
   susynth uninstall                take it off again; your sets and samples are kept
+  susynth version                  print which release this is
 
 flags (editor):
   -sink auto|native|pipewire|pulseaudio|alsa|none
@@ -100,6 +101,9 @@ func main() {
 		case "devices":
 			fmt.Println("audio outputs:", audio.Available())
 			fmt.Println("midi devices: ", midi.Devices())
+			return
+		case "version", "-version", "--version":
+			fmt.Println("susynth", version())
 			return
 		case "help", "-h", "--help":
 			fmt.Print(usage)

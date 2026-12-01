@@ -101,6 +101,8 @@ That is the whole job: no Go, no source checkout and no access to any other repo
 
 Or by hand: download the archive for your machine from Releases, check it against `SHA256SUMS`, unpack it and run `./susynth install`. The download can be deleted afterwards.
 
+`susynth version` says which release you have; the Help page shows it too.
+
 To remove it: `susynth uninstall`. Your settings and data are kept.
 
 ### Prerequisites

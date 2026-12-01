@@ -191,6 +191,9 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 	case pageHelp:
 		s.Context = a.pageInfo
 		var rows []mint.Row
+		if a.version != "" {
+			rows = append(rows, mint.Note("susynth "+a.version), mint.Spacer())
+		}
 		for _, l := range helpLines {
 			switch {
 			case l.head:

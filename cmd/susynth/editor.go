@@ -6,5 +6,5 @@ import "github.com/susynth/susynth/internal/ui"
 
 // runEditor opens the live editor.
 func runEditor(file, sink, theme string, noRecovery bool) error {
-	return ui.Run(ui.Options{File: file, Sink: sink, Theme: theme, NoRecovery: noRecovery})
+	return ui.Run(ui.Options{Version: version(), File: file, Sink: sink, Theme: theme, NoRecovery: noRecovery})
 }

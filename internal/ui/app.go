@@ -38,9 +38,10 @@ import (
 
 // Options come from the command line.
 type Options struct {
-	File  string // optional .rb set to open
-	Sink  string // overrides config when non-empty
-	Theme string // overrides config when non-empty
+	Version string // the release, shown on the Help page
+	File    string // optional .rb set to open
+	Sink    string // overrides config when non-empty
+	Theme   string // overrides config when non-empty
 	// NoRecovery keeps no copy of unsaved code to offer back after a crash.
 	NoRecovery bool
 }
@@ -150,7 +151,9 @@ type App struct {
 	awaiting string // "mute", "solo" or "stop" while a track number is expected
 	// the Tracks pane, when it has the keys (Esc c): the track chosen, by
 	// number and by place in case that number stops, and the first row shown
-	tp       trackPane
+	tp trackPane
+
+	version  string // the release, for the Help page ("" in tests)
 	awaitBuf string
 
 	page page
@@ -180,6 +183,7 @@ func Run(o Options) error {
 		return errors.New("susynth needs an interactive terminal (for headless use try: susynth render set.syn -o out.wav)")
 	}
 	a := newApp(cfg)
+	a.version = o.Version
 	// Ruby boots in the background; the editor is usable straight away
 	a.vm = rubyvm.Start(paths.CacheDir())
 	a.applyInput()
