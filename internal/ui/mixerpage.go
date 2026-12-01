@@ -218,9 +218,6 @@ func plugNote(t engine.TrackView) string {
 	return " · the plug-in " + t.Plugin + " would not load: :prophet plays in its place (see the Plug-ins page)"
 }
 
-// mixTracks is the strips, in order, and the master's place after them.
-func (a *App) mixTracks() []engine.TrackView { return a.eng.Snapshot().Tracks }
-
 // mixerKey is a key on the Mixer page.
 func (a *App) mixerKey(k key) {
 	v := a.eng.Snapshot()
