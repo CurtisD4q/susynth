@@ -47,7 +47,7 @@ type viewer struct {
 }
 
 // startViews opens the socket viewers join. Without one (no folder for it,
-// say) susynth plays as ever, and Esc v says why there are no viewers.
+// say) susynth plays as ever, and Alt+v says why there are no viewers.
 func (a *App) startViews() error {
 	dir := viewDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {

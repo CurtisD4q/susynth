@@ -40,14 +40,15 @@ func TestEscDoesNotClearOrMute(t *testing.T) {
 	if a.status != "line 3: nope" || !a.statusErr {
 		t.Fatalf("Esc cleared the error: %q", a.status)
 	}
-	if !strings.Contains(frameText(a), "Esc…") {
-		t.Fatal("transport has no pending-Esc indicator")
+	// Esc is not half of a shortcut: no "Esc…" waits for a second key.
+	if strings.Contains(frameText(a), "Esc…") {
+		t.Fatal("the transport waits for a key after Esc")
 	}
-	// A digit after Esc changes nothing; it says how the track keys work.
-	a.handleKey(key{kind: kRune, r: '9'})
+	// Alt with a digit changes nothing; it says how the track keys work.
+	a.handleKey(key{kind: kRune, r: '9', alt: true})
 	for _, tr := range a.eng.Snapshot().Tracks {
 		if tr.Mute {
-			t.Fatalf("digit after Esc muted track %d", tr.ID)
+			t.Fatalf("Alt with a digit muted track %d", tr.ID)
 		}
 	}
 	if a.ed.Text() != before {
@@ -56,7 +57,7 @@ func TestEscDoesNotClearOrMute(t *testing.T) {
 	if a.page != pagePlay {
 		t.Fatalf("digit 9 changed page to %d", a.page)
 	}
-	if !strings.Contains(a.status, "Esc u") {
+	if !strings.Contains(a.status, "Alt+u") {
 		t.Fatalf("status %q", a.status)
 	}
 	// The log kept the original error.
@@ -73,8 +74,7 @@ func TestEscDoesNotClearOrMute(t *testing.T) {
 
 func TestMuteAndStopNeedAShownPrefix(t *testing.T) {
 	a := testApp()
-	a.handleKey(key{kind: kEsc})
-	a.handleKey(key{kind: kRune, r: 'u'})
+	a.handleKey(key{kind: kRune, r: 'u', alt: true})
 	if a.awaiting != "mute" || a.pendingLabel() != "mute…" {
 		t.Fatalf("awaiting %q label %q", a.awaiting, a.pendingLabel())
 	}
@@ -159,31 +159,22 @@ func TestPageKeysSkipTheEditor(t *testing.T) {
 		t.Fatalf("editor received %q", got)
 	}
 
-	// Esc or Alt with a digit is no page shortcut, and inserts nothing.
+	// Alt with a digit is no page shortcut, and inserts nothing.
 	for r := '0'; r <= '9'; r++ {
-		a.handleKey(key{kind: kEsc})
-		a.handleKey(key{kind: kRune, r: r})
-		if a.page != pagePlay {
-			t.Fatalf("Esc %c changed page to %d", r, a.page)
-		}
 		a.handleKey(key{kind: kRune, r: r, alt: true})
 		if a.page != pagePlay {
 			t.Fatalf("Alt+%c changed page to %d", r, a.page)
 		}
 	}
 	if a.ed.Text() != got {
-		t.Fatalf("Esc or Alt with a digit typed into the editor: %q", a.ed.Text())
+		t.Fatalf("Alt with a digit typed into the editor: %q", a.ed.Text())
 	}
 	a.gotoPage(pageSettings)
 
-	// Esc f / Esc b cycle from the page Esc was pressed on, wrapping.
-	a.handleKey(key{kind: kEsc})
-	if a.page != pagePlay {
-		t.Fatal("Esc did not return to Play")
-	}
-	a.handleKey(key{kind: kRune, r: 'f'})
+	// Alt+f / Alt+b cycle through the pages, wrapping; Esc goes to Play.
+	a.handleKey(key{kind: kRune, r: 'f', alt: true})
 	if a.page != pageHelp {
-		t.Fatalf("Esc f from Settings -> page %d, want Help", a.page)
+		t.Fatalf("Alt+f from Settings -> page %d, want Help", a.page)
 	}
 	a.handleKey(key{kind: kRune, r: 'b', alt: true})
 	if a.page != pageSettings {
@@ -229,13 +220,11 @@ func TestPageKeysLeaveTransportAndTrackShortcuts(t *testing.T) {
 		t.Fatalf("page %d errs %v", a.page, a.errs)
 	}
 
-	a.handleKey(key{kind: kEsc})
-	a.handleKey(key{kind: kRune, r: 'l'})
+	a.handleKey(key{kind: kRune, r: 'l', alt: true})
 	if a.page != pagePlay || a.side != sideLog {
 		t.Fatalf("Esc l page %d side %d", a.page, a.side)
 	}
-	a.handleKey(key{kind: kEsc})
-	a.handleKey(key{kind: kRune, r: 'k'})
+	a.handleKey(key{kind: kRune, r: 'k', alt: true})
 	if a.awaiting != "stop" || a.page != pagePlay {
 		t.Fatalf("awaiting %q page %d", a.awaiting, a.page)
 	}
@@ -247,15 +236,13 @@ func TestPageKeysLeaveTransportAndTrackShortcuts(t *testing.T) {
 	// Esc while a number is pending cancels that command. It does not arm
 	// the next key, so solo starts with a fresh Esc.
 	a.handleKey(key{kind: kEsc})
-	a.handleKey(key{kind: kEsc})
-	a.handleKey(key{kind: kRune, r: 's'})
+	a.handleKey(key{kind: kRune, r: 's', alt: true})
 	if a.awaiting != "solo" || a.page != pagePlay {
 		t.Fatalf("awaiting %q page %d", a.awaiting, a.page)
 	}
 
 	a = testApp()
-	a.handleKey(key{kind: kEsc})
-	a.handleKey(key{kind: kRune, r: 'u'})
+	a.handleKey(key{kind: kRune, r: 'u', alt: true})
 	a.handleKey(key{kind: kRune, r: '1'})
 	muted := false
 	for _, tr := range a.eng.Snapshot().Tracks {
@@ -304,12 +291,12 @@ func TestTheTrailAndThePageIcons(t *testing.T) {
 	if strings.Contains(screen, "Recordings") {
 		t.Errorf("the shut pages show their names:\n%s", screen)
 	}
-	if !strings.Contains(screen, "Esc m pages") {
+	if !strings.Contains(screen, "Alt+m pages") {
 		t.Errorf("the footer does not say how to open the pages:\n%s", screen)
 	}
 
 	a.gotoPage(pageSounds)
-	if footer := strings.Join(a.drawRows(110), "\n"); !strings.Contains(footer, " m pages") || strings.Contains(footer, "Esc m pages") {
+	if footer := strings.Join(a.drawRows(110), "\n"); !strings.Contains(footer, " m pages") || strings.Contains(footer, "Alt+m pages") {
 		t.Errorf("off the editor the footer does not say m opens the pages:\n%s", footer)
 	}
 	if title := a.drawRows(110)[1]; !strings.Contains(title, "susynth › ♪ Sounds") {
@@ -318,7 +305,7 @@ func TestTheTrailAndThePageIcons(t *testing.T) {
 
 	a.gotoPage(pageHelp)
 	help := strings.Join(a.drawRows(110), "\n")
-	for _, want := range []string{"the pages pop-up", "Esc f  /  Esc b"} {
+	for _, want := range []string{"the pages pop-up", "Alt+f  /  Alt+b"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("help page missing %q", want)
 		}
@@ -334,7 +321,7 @@ func TestTheTrailAndThePageIcons(t *testing.T) {
 		all.WriteByte('\n')
 	}
 	body := all.String()
-	for _, want := range []string{"press Esc m there", "the Sounds page", "the Settings page", "Esc f  /  Esc b",
+	for _, want := range []string{"press Alt+m there", "the Sounds page", "the Settings page", "Alt+f  /  Alt+b",
 		"a add to the set list", "Enter show the path", "i insert the example", "[ ] reorder", "←→ change"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("help text missing %q", want)
@@ -450,8 +437,7 @@ func TestMixerPage(t *testing.T) {
 func TestSectionKeysAreNotPageKeys(t *testing.T) {
 	for _, r := range []rune{'j', 'J', '}', '{', 'g', 'h'} {
 		a := testApp()
-		a.handleKey(key{kind: kEsc})
-		a.handleKey(key{kind: kRune, r: r})
+		a.handleKey(key{kind: kRune, r: r, alt: true})
 		if a.page != pagePlay || !strings.Contains(a.status, "no song is playing") {
 			t.Errorf("Esc %c: page %v, said %q", r, a.page, a.status)
 		}

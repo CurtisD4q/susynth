@@ -17,8 +17,8 @@ import (
 // it, high- and low-pass filters, mono and channel swap. The master's
 // controls are set_drive!, set_volume! and set_mixer_control! in code;
 // whichever changed last wins. A strip's are track_level, track_mute and
-// track_filter, and moves made here are kept for Esc w like those made
-// with the Esc keys on the Play page.
+// track_filter, and moves made here are kept for Alt+w like those made
+// with the Alt keys on the Play page.
 //
 // On a wide screen the strips stand side by side. A fader is drawn as the
 // pages' own scroll slider is, a thumb on a line, so it reads as something
@@ -723,7 +723,7 @@ func (a *App) mixerHint() string {
 		return "the output after the master mixer · the fader is Volume · peaks in colour, the average beside them · Tab reaches the master's controls"
 	}
 	t := v.Tracks[a.ps.strip]
-	return fmt.Sprintf(":%s at %.0f%%%s · u mute · s solo · , . close and open its filter · 0 back to 100%% · Esc w on Play writes the moves as code",
+	return fmt.Sprintf(":%s at %.0f%%%s · u mute · s solo · , . close and open its filter · 0 back to 100%% · Alt+w on Play writes the moves as code",
 		t.Name, t.Level*100, plugNote(t))
 }
 

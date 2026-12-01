@@ -47,7 +47,7 @@ usage:
   susynth uninstall                take it off again; your sets and samples are kept
   susynth view PAGE [-to PID]      show one page of a running susynth in this
                                    window (tracks, roll, mixer, log): put it on
-                                   another monitor. Esc v opens one for you.
+                                   another monitor. Alt+v opens one for you.
   susynth version                  print which release this is
 
 flags (editor):
@@ -647,7 +647,7 @@ func instrumentsCmd(args []string) int {
 func view(args []string) int {
 	fs := flag.NewFlagSet("view", flag.ExitOnError)
 	to := fs.Int("to", 0, "the process number of the susynth to join (default: the newest)")
-	socket := fs.String("socket", "", "the socket of the susynth to join (Esc v gives it)")
+	socket := fs.String("socket", "", "the socket of the susynth to join (Alt+v gives it)")
 	fs.Usage = func() { fmt.Print(usage) }
 	page := ""
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {

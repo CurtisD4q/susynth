@@ -337,7 +337,7 @@ func (e *Engine) Schedule(hs ...Hit) {
 }
 
 // track returns (creating) the track for a thread name. Tracks get a number
-// (for Esc u / Esc k) only once they are worth showing: a live_loop, or a
+// (for Alt+u / Alt+k) only once they are worth showing: a live_loop, or a
 // thread that played something. One-off runs that only define loops stay hidden.
 func (e *Engine) track(name string) *track {
 	t, ok := e.tracks[name]

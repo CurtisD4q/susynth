@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 )
 
 func chooseApp(t *testing.T) *App {
@@ -22,14 +21,16 @@ func press(a *App, ks ...key) {
 
 var escKey = key{kind: kEsc}
 
+func altKey(r rune) key { return key{kind: kRune, r: r, alt: true} }
+
 // Esc c gives the keys to the Tracks pane, ↑↓ choose, the Mixer's keys act
 // on the chosen track only, and Esc gives the keys back to the editor.
 func TestTracksPaneKeys(t *testing.T) {
 	a := chooseApp(t)
 	text := a.ed.Text()
-	press(a, escKey, rk('c'))
+	press(a, altKey('c'))
 	if !a.tp.focus {
-		t.Fatal("Esc c should give the keys to the Tracks pane")
+		t.Fatal("Alt+c should give the keys to the Tracks pane")
 	}
 	if got := a.eng.Snapshot().Tracks[a.chosen(a.eng.Snapshot())].Name; got != "drums" {
 		t.Fatalf("starts on %q, want the first track", got)
@@ -65,28 +66,26 @@ func TestTracksPaneKeys(t *testing.T) {
 	if a.tp.focus {
 		t.Fatal("Esc should give the keys back to the editor")
 	}
-	if h := a.hints(pagePlay); !strings.Contains(h, "Esc c tracks") {
+	if h := a.hints(pagePlay); !strings.Contains(h, "Alt+c tracks") {
 		t.Errorf("footer in the editor: %q", h)
 	}
-	a.escAt = time.Time{} // later than the Esc window, or x would be Esc x
 	press(a, rk('x'))
 	if a.ed.Text() == text {
 		t.Error("typing should reach the editor again")
 	}
 }
 
-// Esc c while choosing gives the keys back (its Esc does, and the c does
-// not take them again); a fresh Esc c later takes them.
-func TestTracksPaneEscCToggles(t *testing.T) {
+// Alt+c while choosing gives the keys back; Alt+c again takes them.
+func TestTracksPaneAltCToggles(t *testing.T) {
 	a := chooseApp(t)
-	press(a, escKey, rk('c'))
-	press(a, escKey, rk('c'))
+	press(a, altKey('c'))
+	press(a, altKey('c'))
 	if a.tp.focus {
-		t.Fatal("Esc c while choosing should give the keys back")
+		t.Fatal("Alt+c while choosing should give the keys back")
 	}
-	press(a, escKey, rk('c'))
+	press(a, altKey('c'))
 	if !a.tp.focus {
-		t.Fatal("a fresh Esc c should take them again")
+		t.Fatal("Alt+c again should take them again")
 	}
 }
 
@@ -95,7 +94,7 @@ func TestTracksPaneEscCToggles(t *testing.T) {
 func TestTracksPaneChoiceFollowsTrack(t *testing.T) {
 	a := chooseApp(t)
 	a.ed.SetText("live_loop :drums do\n  sleep 1\nend\n\nlive_loop :pad do\n  sleep 1\nend\n")
-	press(a, escKey, rk('c'), key{kind: kEnd})
+	press(a, altKey('c'), key{kind: kEnd})
 	v := a.eng.Snapshot()
 	if got := v.Tracks[a.chosen(v)].Name; got != "pad" {
 		t.Fatalf("End chose %q", got)
@@ -106,10 +105,10 @@ func TestTracksPaneChoiceFollowsTrack(t *testing.T) {
 	}
 	// from inside a loop, Esc c starts on that loop
 	a.ed.row = 1
-	press(a, escKey, rk('c'))
+	press(a, altKey('c'))
 	v = a.eng.Snapshot()
 	if got := v.Tracks[a.chosen(v)].Name; got != "drums" {
-		t.Errorf("Esc c inside :drums chose %q", got)
+		t.Errorf("Alt+c inside :drums chose %q", got)
 	}
 }
 
@@ -127,7 +126,7 @@ func TestTrackWindow(t *testing.T) {
 		}
 	}
 	a := chooseApp(t)
-	press(a, escKey, rk('c'), key{kind: kEnd})
+	press(a, altKey('c'), key{kind: kEnd})
 	lines := a.drawText(110, 14) // room for three of the six tracks
 	if !strings.Contains(strings.Join(lines, "\n"), "▸6 :pad") {
 		t.Errorf("the chosen last track is not shown with its marker:\n%s", strings.Join(lines, "\n"))
@@ -153,10 +152,28 @@ func TestKeyLinesFit80Columns(t *testing.T) {
 	a.ps.presets = true
 	check("plug-in presets", a, pagePlugins)
 	a.ps.plug = ""
-	press(a, escKey, rk('c'))
+	press(a, altKey('c'))
 	check("tracks", a, pagePlay)
 	press(a, escKey)
 	if l := a.drawText(80, 24)[23]; !strings.Contains(l, "^E run") || !strings.Contains(l, "^Q quit") {
 		t.Errorf("the Play page's footer at 80 columns: %q", l)
+	}
+}
+
+// Shortcuts are Alt+key only: Esc and then a letter is no shortcut. In the
+// editor the letter is typed, as it would be without the Esc.
+func TestEscThenALetterIsNoShortcut(t *testing.T) {
+	a := chooseApp(t)
+	side, before := a.side, a.ed.Text()
+	press(a, escKey, rk('r'))
+	if a.side != side {
+		t.Error("Esc then r swapped the side pane, as Alt+r does")
+	}
+	if a.ed.Text() == before {
+		t.Error("the r after Esc should be typed into the editor")
+	}
+	press(a, altKey('r'))
+	if a.side == side {
+		t.Error("Alt+r should swap the side pane")
 	}
 }

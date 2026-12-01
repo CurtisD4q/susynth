@@ -185,7 +185,7 @@ func (a *App) mixIn(i int) {
 		return
 	}
 	a.runStarted(id)
-	a.say(fmt.Sprintf("MIXING IN %d/%d: %s, muted — Esc u brings parts in, Esc o fades the old set",
+	a.say(fmt.Sprintf("MIXING IN %d/%d: %s, muted — Alt+u brings parts in, Alt+o fades the old set",
 		i+1, len(a.setlist), name), false)
 }
 
@@ -209,7 +209,7 @@ func (a *App) mixStep(d int) {
 // fadeOld fades the old set out over two bars; it stops when the fade ends.
 func (a *App) fadeOld() {
 	if !a.eng.HasOld() {
-		a.say("no old set is playing (Esc i mixes in the next set)", false)
+		a.say("no old set is playing (Alt+i mixes in the next set)", false)
 		return
 	}
 	bpm := a.eng.BPM()

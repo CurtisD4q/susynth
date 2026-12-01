@@ -18,7 +18,7 @@
 
 
      :drums at 100% · u mute · s solo · , . close and open its filter · 0 back
-     to 100% · Esc w on Play writes the moves as code
+     to 100% · Alt+w on Play writes the moves as code
 
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
   arrows move  u mute  s solo  , . filter  0 unity  l learn  Tab master

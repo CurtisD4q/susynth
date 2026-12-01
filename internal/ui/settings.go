@@ -67,7 +67,7 @@ var settingRows = [numSettings]settingRow{
 	setSamples:     {"Samples", "Enter reloads the samples folder (one sub-folder per bank of .wav files)"},
 	setAutoLoad:    {"Reopen last set", "load the set you were editing when susynth starts"},
 	setRefresh:     {"Screen refresh", "playhead redraw rate; 15 Hz is lighter on slow terminals"},
-	setViewTerm:    {"Viewer terminal", "what Esc v opens a page's window in: auto finds yours (kitty, WezTerm, GNOME Terminal, Terminal…) · Enter to give your own, e.g. myterm -e {cmd}"},
+	setViewTerm:    {"Viewer terminal", "what Alt+v opens a page's window in: auto finds yours (kitty, WezTerm, GNOME Terminal, Terminal…) · Enter to give your own, e.g. myterm -e {cmd}"},
 }
 
 func (a *App) samplesDir() string {

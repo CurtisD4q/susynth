@@ -4,10 +4,10 @@
 
       PAGES                                                                                                 █
       m                      the pages pop-up beside the icons: ↑↓ choose, Enter open, m or Esc close       █
-  ▶   In the editor on Play, m types the letter: press Esc m there.                                         █
-  ≡   Esc f  /  Esc b        next / previous page                                                           █
+  ▶   In the editor on Play, m types the letter: press Alt+m there.                                         █
+  ≡   Alt+f  /  Alt+b        next / previous page                                                           █
   ●   Esc                    from any page, back to Play                                                    █
-  ♪   For Esc keys, press Esc, then the key within 1.5 s, or hold Alt.                                      │
+  ♪   Shortcuts are Alt+key: hold Alt and press the key (on a Mac, set Option to act as Meta).              │
   ⚙   KEYS ON EACH PAGE                                                                                     │
   ?   Sets                   ↑↓ select · Enter load · a add to the set list · n new · d delete (asks        │
   ◈   first)                                                                                                │
@@ -15,7 +15,7 @@
   ◆   Sounds                 ↑↓ select · ←→ fold a group · Enter preview or fold · i insert the example     │
       Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │
       Help                   ↑↓ PgUp PgDn scroll                                                            │
-      Perform                Enter go live · i mix in · Esc n / Esc p next / previous · [ ] reorder · d     │
+      Perform                Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder · d     │
       remove                                                                                                │
       Mixer                  ←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% ·      │
       Tab the master's controls                                                                             │

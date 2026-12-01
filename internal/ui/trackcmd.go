@@ -7,7 +7,7 @@ import (
 )
 
 // trackCommand finishes a mute, solo or stop that is waiting for a number.
-// The prefix (Esc u, Esc s, Esc k) is already on the message row and the
+// The prefix (Alt+u, Alt+s, Alt+k) is already on the message row and the
 // transport, so a stray digit cannot change a track by itself.
 func (a *App) trackCommand(k key) {
 	mode := a.awaiting

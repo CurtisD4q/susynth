@@ -38,7 +38,7 @@
           mute solo mute solo MUTE solo mute solo mute solo mute solo                                              │ peak 0     │
           lp open   lp 4.8k   lp open   lp open   lp open   lp open                                                │ 9 voices   │
                                                                                                                    │            │
-     :hats at 100% · u mute · s solo · , . close and open its filter · 0 back to 100% · Esc w on Play writes the moves as code
+     :hats at 100% · u mute · s solo · , . close and open its filter · 0 back to 100% · Alt+w on Play writes the moves as code
 
 
   ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off

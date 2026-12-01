@@ -236,7 +236,7 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 	if v.Playing {
 		playCell = int(v.Phase * engine.StepCells)
 	}
-	// the chosen track (Esc c) stays in view; the loop the editor's cursor
+	// the chosen track (Alt+c) stays in view; the loop the editor's cursor
 	// is in gets a faint marker, so the code and the pane stay linked
 	sel := -1
 	if a.tp.focus || a.viewing("tracks") { // a Tracks window always has the keys
@@ -412,17 +412,17 @@ func (a *App) sideLabel(v engine.View) (string, string) {
 func (a *App) sideLabelFor(side sidePane, v engine.View) (string, string) {
 	switch side {
 	case sideRoll:
-		return "Piano roll", "Esc r tracks"
+		return "Piano roll", "Alt+r tracks"
 	case sideLog:
-		return "Log", "Alt+↑↓ scroll · Esc l tracks"
+		return "Log", "Alt+↑↓ scroll · Alt+l tracks"
 	}
 	if n := len(v.Tracks); n > 0 {
 		if a.tp.focus {
-			return "Tracks", fmt.Sprintf("%d playing · ↑↓ choose · Esc editor", n)
+			return "Tracks", fmt.Sprintf("%d playing · ↑↓ choose · Esc back", n)
 		}
-		return "Tracks", fmt.Sprintf("%d playing · Esc c chooses one", n)
+		return "Tracks", fmt.Sprintf("%d playing · Alt+c chooses one", n)
 	}
-	return "Tracks", "Esc c chooses one"
+	return "Tracks", "Alt+c chooses one"
 }
 
 // trackWindow is the first track to show so that sel (-1: none) is in view

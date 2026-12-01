@@ -77,8 +77,5 @@ func (a *App) pendingLabel() string {
 		}
 		return "stop…"
 	}
-	if !a.escAt.IsZero() && time.Since(a.escAt) < escWindow {
-		return "Esc…"
-	}
 	return ""
 }

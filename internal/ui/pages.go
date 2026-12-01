@@ -36,9 +36,9 @@ const (
 var pageNames = [numPages]string{"Play", "Sets", "Recordings", "Sounds", "Settings", "Help", "Perform", "Mixer", "Plug-ins"}
 
 // pageStep reports +1 or -1 for a next/previous page key, otherwise 0.
-// Esc f / Esc b (and Alt+f / Alt+b) are the pair to use: f and b are
+// Alt+f / Alt+b (and Alt+f / Alt+b) are the pair to use: f and b are
 // unshifted on Latin keyboards, and a terminal sends Alt+letter as ESC
-// plus that letter. Esc ] / Esc [ and Esc M are older aliases (Esc m opens
+// plus that letter. Alt+] / Alt+[ and Alt+M are older aliases (Alt+m opens
 // the pages pop-up). Alt+[ never arrives; ESC [ starts a cursor sequence.
 func pageStep(r rune) int {
 	switch r {
@@ -92,9 +92,7 @@ type pageState struct {
 }
 
 // stepPage moves from a page by step, wrapping around the ends.
-// from is where the key counts from, which can differ from a.page: Esc
-// returns to Play before the following key arrives, and a cycle still
-// starts on the page Esc was pressed on.
+// from is the page the step counts from.
 func (a *App) stepPage(from page, step int) {
 	n := int(numPages)
 	i := (int(from) + step) % n
@@ -502,17 +500,17 @@ type helpLine struct {
 var helpLines = []helpLine{
 	{head: true, text: "PAGES"},
 	{key: "m", text: "the pages pop-up beside the icons: ↑↓ choose, Enter open, m or Esc close"},
-	{text: "In the editor on Play, m types the letter: press Esc m there."},
-	{key: "Esc f  /  Esc b", text: "next / previous page"},
+	{text: "In the editor on Play, m types the letter: press Alt+m there."},
+	{key: "Alt+f  /  Alt+b", text: "next / previous page"},
 	{key: "Esc", text: "from any page, back to Play"},
-	{text: "For Esc keys, press Esc, then the key within 1.5 s, or hold Alt."},
+	{text: "Shortcuts are Alt+key: hold Alt and press the key (on a Mac, set Option to act as Meta)."},
 	{head: true, text: "KEYS ON EACH PAGE"},
 	{key: "Sets", text: "↑↓ select · Enter load · a add to the set list · n new · d delete (asks first)"},
 	{key: "Recordings", text: "↑↓ select · Enter show the path · d delete (asks first)"},
 	{key: "Sounds", text: "↑↓ select · ←→ fold a group · Enter preview or fold · i insert the example"},
 	{key: "Settings", text: "↑↓ select · ←→ change · Enter edit or reload where it says so"},
 	{key: "Help", text: "↑↓ PgUp PgDn scroll"},
-	{key: "Perform", text: "Enter go live · i mix in · Esc n / Esc p next / previous · [ ] reorder · d remove"},
+	{key: "Perform", text: "Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder · d remove"},
 	{key: "Mixer", text: "←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% · Tab the master's controls"},
 	{key: "Plug-ins", text: "Enter a plug-in's controls · p play a note · i insert · / search · r look again · x restart · l reload its preset"},
 	{key: "goto_section :chorus", text: "send the song to a section when this one ends (at: :bar sooner, hold: true to stay there)"},
@@ -523,30 +521,30 @@ var helpLines = []helpLine{
 	{text: ""},
 	{head: true, text: "PLAYING"},
 	{key: "^E", text: "run the block under the cursor (the whole live_loop; ┊ marks it)"},
-	{key: "Esc Enter", text: "run the whole buffer, like Sonic Pi's Run"},
+	{key: "Alt+Enter", text: "run the whole buffer, like Sonic Pi's Run"},
 	{key: "^G", text: "stop every live_loop and thread, like Sonic Pi's Stop"},
 	{key: "^P", text: "stop, or run the whole buffer again"},
 	{key: "^R", text: "start / stop recording a WAV"},
 	{key: "^S  ^O", text: "save / load a set by name (sets are .rb files)"},
-	{key: "Esc u  n", text: "mute / unmute track n — a digit alone does nothing"},
-	{key: "Esc k  n", text: "stop that track (Enter stops the loop under the cursor)"},
-	{key: "Esc s  n", text: "solo track n (0 clears)"},
-	{key: "Esc l", text: "session log (errors, puts, cue) in the right pane; Alt+↑↓ scrolls"},
-	{key: "Esc - / =", text: "level of the live_loop the cursor is in"},
-	{key: "Esc , / .", text: "close / open a filter on the live_loop the cursor is in (Esc < / > in big steps)"},
+	{key: "Alt+u  n", text: "mute / unmute track n — a digit alone does nothing"},
+	{key: "Alt+k  n", text: "stop that track (Enter stops the loop under the cursor)"},
+	{key: "Alt+s  n", text: "solo track n (0 clears)"},
+	{key: "Alt+l", text: "session log (errors, puts, cue) in the right pane; Alt+↑↓ scrolls"},
+	{key: "Alt+- / =", text: "level of the live_loop the cursor is in"},
+	{key: "Alt+, / .", text: "close / open a filter on the live_loop the cursor is in (Alt+< / > in big steps)"},
 	{key: "Ctrl+↑↓", text: "nudge the number under the cursor; while playing it is heard on the next beat"},
-	{text: "Shift+Ctrl+↑↓ moves it 10×. Esc ↑ / Esc ↓ do the same where Ctrl+↑↓ is taken (macOS)."},
-	{key: "Esc r", text: "switch the right-hand pane between Tracks and the piano roll"},
-	{key: "Esc c", text: "the Tracks pane takes the keys: ↑↓ choose a track, then u s ←→ , . k; Esc gives them back"},
-	{key: "Esc v", text: "open Tracks, the piano roll, the Mixer or the log in a window of its own, for another monitor"},
-	{key: "Esc m", text: "the pages pop-up; the Mixer page is Sonic Pi's master mixer (volume, drive, filters, mono, limiter)"},
-	{key: "Esc t / a", text: "next theme / next audio output"},
-	{key: "Esc x", text: "export the set as a MIDI file (runs silently in a second sandbox)"},
-	{key: "Esc j / Esc J", text: "a song's next or previous section, when this one ends (Esc } { at the next bar) · Esc g by name · Esc h hold"},
-	{key: "Esc w", text: "write the live moves (faders, filters, mutes, master, plug-in controls) as code; a sweep becomes a glide"},
-	{key: "Esc n / p", text: "perform: next / previous set in the set list"},
-	{key: "Esc i", text: "mix in the next set: it starts muted on the next bar, beside what plays"},
-	{key: "Esc o", text: "fade out the old set over 2 bars, then stop it"},
+	{text: "Shift+Ctrl+↑↓ moves it 10×. Alt+↑ / Alt+↓ do the same where Ctrl+↑↓ is taken (macOS)."},
+	{key: "Alt+r", text: "switch the right-hand pane between Tracks and the piano roll"},
+	{key: "Alt+c", text: "the Tracks pane takes the keys: ↑↓ choose a track, then u s ←→ , . k; Esc gives them back"},
+	{key: "Alt+v", text: "open Tracks, the piano roll, the Mixer or the log in a window of its own, for another monitor"},
+	{key: "Alt+m", text: "the pages pop-up; the Mixer page is Sonic Pi's master mixer (volume, drive, filters, mono, limiter)"},
+	{key: "Alt+t / a", text: "next theme / next audio output"},
+	{key: "Alt+x", text: "export the set as a MIDI file (runs silently in a second sandbox)"},
+	{key: "Alt+j / Alt+J", text: "a song's next or previous section, when this one ends (Alt+} { at the next bar) · Alt+g by name · Alt+h hold"},
+	{key: "Alt+w", text: "write the live moves (faders, filters, mutes, master, plug-in controls) as code; a sweep becomes a glide"},
+	{key: "Alt+n / p", text: "perform: next / previous set in the set list"},
+	{key: "Alt+i", text: "mix in the next set: it starts muted on the next bar, beside what plays"},
+	{key: "Alt+o", text: "fade out the old set over 2 bars, then stop it"},
 	{key: "^Q", text: "quit (asks first if there are unsaved changes)"},
 	{text: ""},
 	{head: true, text: "EDITING"},
@@ -579,7 +577,7 @@ var helpLines = []helpLine{
 	{key: "chord(:e3, :m7)", text: "also :major :minor :dom7 :sus4 :dim; invert: 1"},
 	{key: "rrand(0.5, 1)", text: "rrand_i choose dice one_in rand — repeatable, like Sonic Pi"},
 	{key: "define :riff do |n|", text: "your own functions; or plain Ruby def, each, map, hashes…"},
-	{key: "puts x", text: "prints x to the log (Esc l); cue :name does too"},
+	{key: "puts x", text: "prints x to the log (Alt+l); cue :name does too"},
 	{text: ""},
 	{head: true, text: "PLUG-INS  (CLAP and VST3 instruments; susynth's own words)"},
 	{key: "use_plugin \"Surge XT\"", text: "notes now go to that plug-in; use_plugin nil goes back to the built-in synths"},
@@ -615,7 +613,7 @@ var helpLines = []helpLine{
 	{text: "A syntax error runs nothing, and a red row under the editor names the line."},
 	{text: "An error inside a live_loop stops that loop only; the others keep playing."},
 	{text: "A loop that never sleeps stops, with a \"did not sleep\" error. The others"},
-	{text: "keep playing. A loop you delete is marked \"not in code\"; Esc k stops it."},
+	{text: "keep playing. A loop you delete is marked \"not in code\"; Alt+k stops it."},
 	{text: "Errors stay in the log for the session. Inserting a line moves their marker."},
 }
 

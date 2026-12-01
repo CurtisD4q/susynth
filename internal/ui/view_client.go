@@ -48,7 +48,7 @@ type viewClient struct {
 	page   viewPage
 	dir    string
 	to     int
-	socket string // the socket of the susynth to join, when it says (Esc v)
+	socket string // the socket of the susynth to join, when it says (Alt+v)
 
 	mu     sync.Mutex
 	conn   *viewConn

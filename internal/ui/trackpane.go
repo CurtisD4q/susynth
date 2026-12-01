@@ -3,36 +3,29 @@ package ui
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/susynth/susynth/internal/engine"
 )
 
-// The Tracks pane can take the keys (Esc c), as the Mixer's strips do: ↑↓
+// The Tracks pane can take the keys (Alt+c), as the Mixer's strips do: ↑↓
 // choose a track, and the Mixer's keys change it. Esc gives the keys back to
-// the editor. The moves are the same as the Mixer's and Esc u's, so Esc w
+// the editor. The moves are the same as the Mixer's and Alt+u's, so Alt+w
 // writes them as code.
 
 type trackPane struct {
-	focus  bool      // the pane has the keys
-	id     int       // the chosen track's number
-	idx    int       // and its place, for when that number stops
-	top    int       // the first track shown, when they don't all fit
-	leftAt time.Time // when Esc gave the keys back (so Esc c doesn't take them again)
+	focus bool // the pane has the keys
+	id    int  // the chosen track's number
+	idx   int  // and its place, for when that number stops
+	top   int  // the first track shown, when they don't all fit
 }
 
 const tracksHints = "↑↓ choose  ←→ level  u mute  s solo  , . filter  k stop  ⏎ code  Esc back"
 
 // chooseTracks gives the keys to the Tracks pane, or back to the editor.
 func (a *App) chooseTracks() {
-	switch {
-	case a.tp.focus:
+	if a.tp.focus {
 		a.tp.focus = false
 		a.say("keys back to the editor", false)
-		return
-	case time.Since(a.tp.leftAt) < escWindow:
-		// this Esc c's own Esc has just given the keys back: leave it there
-		a.tp.leftAt = time.Time{}
 		return
 	}
 	if a.page != pagePlay {
@@ -85,7 +78,7 @@ func (a *App) tracksKey(k key) {
 	}
 	switch {
 	case k.kind == kEsc:
-		a.tp.focus, a.tp.leftAt = false, time.Now()
+		a.tp.focus = false
 		a.say("keys back to the editor", false)
 		return
 	case k.kind == kCtrl:

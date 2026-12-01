@@ -183,8 +183,8 @@ The screen has four parts (see the picture at the top):
 * **Editor** (left): your code. A green bar in the left margin marks lines that are running;
   a red bar marks a line with an error. A dotted bar (`┊`) marks the block `^E` will run.
 * **Tracks** (right): one row per running `live_loop`, with its number, level, the last sound
-  it played, and a one-bar step display. The `◆` is where the bar is now. `Esc l` swaps this
-  pane for the session log; `Esc r` swaps it for the piano roll.
+  it played, and a one-bar step display. The `◆` is where the bar is now. `Alt+l` swaps this
+  pane for the session log; `Alt+r` swaps it for the piano roll.
 * **Message row**: the latest error, `puts` or action, with the time it happened. It stays
   until something newer replaces it. `Esc` does not clear it.
 * **Transport bar** (bottom): playing or stopped, tempo, bar and beat, recording, Link, and
@@ -192,11 +192,11 @@ The screen has four parts (see the picture at the top):
 
 The pages are icons down the left: Play, Sets, Recordings, Sounds, Settings, Help, Perform,
 Mixer and Plug-ins. Press `m` to open them as a pop-up (in the editor on Play, where `m`
-types the letter, press `Esc` then `m`), or step through them with `Esc f` and `Esc b`.
+types the letter, press `Alt+m`), or step through them with `Alt+f` and `Alt+b`.
 
 ### 2. Play the starter set
 
-Press `Esc` then `Enter` to run the whole buffer. Drums, hats, an acid bass and a melody
+Press `Alt+Enter` to run the whole buffer. Drums, hats, an acid bass and a melody
 start together. Press `^G` to stop everything.
 
 ### 3. Write your first loop
@@ -229,7 +229,7 @@ end
 
 `^E` runs the Ruby block the cursor is in: the whole `live_loop` (or other `do`/`end`),
 even when that block has blank lines inside it. A dotted bar in the margin shows the lines
-that will run. `Esc Enter` runs the whole file again.
+that will run. `Alt+Enter` runs the whole file again.
 
 **Changes heard** in Settings says when a change reaches the music: on the **next beat** (the
 default), the **next bar**, or the loop's **next pass**, which is how Sonic Pi does it. With
@@ -243,8 +243,8 @@ moment when its sound starts.
 **Live knobs:** put the cursor on a number and press `Ctrl+↑` / `Ctrl+↓` to nudge it
 (`Shift` for ten steps: 0.8 becomes 0.9, or 1.8). While music plays, each nudge runs the loop
 again, so you hear it on the next beat. One `^Z` takes back a run of nudges. Where
-`Ctrl+↑` / `Ctrl+↓` are taken (macOS uses them for Mission Control), press `Esc` then `↑` /
-`↓` instead.
+`Ctrl+↑` / `Ctrl+↓` are taken (macOS uses them for Mission Control), press `Alt+↑` /
+`Alt+↓` instead.
 
 ### 5. Copy, cut, paste and undo
 
@@ -315,7 +315,7 @@ shared by several loops, see [send buses](#send-buses); for plug-in effects, see
 
 ### 8. Find sounds
 
-Press `Esc` then `m` and choose Sounds. Groups fold open and shut with `←` / `→`. Highlight
+Press `Alt+m` and choose Sounds. Groups fold open and shut with `←` / `→`. Highlight
 a synth or sample and press `Enter` to hear it, or `i` to insert an example into your set.
 `Esc` returns to the editor.
 
@@ -366,7 +366,7 @@ For whole sampled instruments (a piano across the keyboard, say), see
 
 ### 10. Watch the piano roll
 
-Press `Esc r` to swap the Tracks pane for a live piano roll. It scrolls as the music plays:
+Press `Alt+r` to swap the Tracks pane for a live piano roll. It scrolls as the music plays:
 
 * time runs left to right, and the bright line near the right edge is *now*; shaded notes
   past it are about to play
@@ -383,7 +383,7 @@ Press `Esc r` to swap the Tracks pane for a live piano roll. It scrolls as the m
 ![The piano roll: the melody and bass on a pitch grid, the drums and hats in lanes of their own](screenshots/pianoroll.png)
 
 It shows what actually plays, so it's a quick way to see what `.choose`, `rrand` or `spread`
-are doing. Press `Esc r` again for Tracks. A wider terminal shows more history.
+are doing. Press `Alt+r` again for Tracks. A wider terminal shows more history.
 
 ### 11. When something goes wrong
 
@@ -394,8 +394,8 @@ are doing. Press `Esc r` again for Tracks. A wider terminal shows more history.
 * **An error in a loop that was already working:** that loop stops, the others keep playing.
 * **A loop with no `sleep`:** that loop stops with `did not sleep`. Every other loop keeps
   playing. Add a `sleep` and press `^E` again.
-* `puts "bar #{tick}"` and `cue :drop` are written to the log, with the time. `Esc l` opens
-  it in the right-hand pane (Alt+↑ / Alt+↓ scroll, or `Esc` then ↑ / ↓). It lasts for the
+* `puts "bar #{tick}"` and `cue :drop` are written to the log, with the time. `Alt+l` opens
+  it in the right-hand pane (`Alt+↑` / `Alt+↓` scroll). It lasts for the
   session. `use_cue_logging true` also logs each `live_loop`'s own cue.
 * An error marker follows the code: inserting or deleting a line above it moves the red
   bar instead of clearing it. `^L` clears the markers; the log keeps the text.
@@ -406,7 +406,7 @@ are doing. Press `Esc r` again for Tracks. A wider terminal shows more history.
 
 * `^S` saves the set (as a `.rb` file); `^O` loads one. The Sets page lists them.
 * `^R` starts and stops recording what you hear to a 24-bit WAV file; the Recordings page lists them.
-* `Esc x` exports a MIDI file. It runs your code silently in a second sandbox, so the music
+* `Alt+x` exports a MIDI file. It runs your code silently in a second sandbox, so the music
   keeps playing.
 * Without the editor: `susynth render -seconds 60 set.rb` writes a WAV and
   `susynth midi -seconds 60 set.rb` writes a MIDI file.
@@ -420,17 +420,17 @@ are doing. Press `Esc r` again for Tracks. A wider terminal shows more history.
 
 On Sets, highlight a set and press `a` to add it to the set list. On Perform,
 reorder with `[` / `]` and press `Enter` to go live with a set. During a show,
-`Esc n` and `Esc p` move to the next and previous set.
+`Alt+n` and `Alt+p` move to the next and previous set.
 
 To blend from one set into the next, as a DJ would, mix it in instead: `i` on Perform, or
-`Esc i` for the next set in the list.
+`Alt+i` for the next set in the list.
 
 1. The new set starts on the next bar with every part muted, beside the set that is playing.
    That set becomes the **old set**: its tracks say `old set`, and its loops keep their own
    names, cues and `sync`s, so both sets can have a `:drums`.
-2. Bring the new parts in one at a time with `Esc u` and a track number.
-3. Lower or filter the old parts as you like, stop them one by one with `Esc k`, or press
-   `Esc o` to fade the whole old set out over 2 bars. It stops when the fade ends.
+2. Bring the new parts in one at a time with `Alt+u` and a track number.
+3. Lower or filter the old parts as you like, stop them one by one with `Alt+k`, or press
+   `Alt+o` to fade the whole old set out over 2 bars. It stops when the fade ends.
 
 The new set's `use_bpm` sets the tempo shown on the bar; the old set keeps playing at its
 own tempo until it stops.
@@ -441,21 +441,21 @@ own tempo until it stops.
 
 From the editor, without leaving the code:
 
-* `Esc u`, then a track number, mutes or unmutes it. The transport shows `mute…` while it
+* `Alt+u`, then a track number, mutes or unmutes it. The transport shows `mute…` while it
   waits, so a stray digit cannot mute anything.
-* `Esc k`, then a number, stops that one track. `Esc k` then `Enter` stops the loop the
+* `Alt+k`, then a number, stops that one track. `Alt+k` then `Enter` stops the loop the
   cursor is in. `^G` still stops everything.
-* `Esc s` then a number solos a track; `Esc s 0` clears solo.
-* With the cursor inside a loop, `Esc -` and `Esc =` lower or raise its level.
-* With the cursor inside a loop, `Esc ,` closes a low-pass filter on it and `Esc .` opens
-  it again (`Esc <` / `Esc >` in big steps), like the filter knob on a DJ mixer. It acts on
+* `Alt+s` then a number solos a track; `Alt+s` then `0` clears solo.
+* With the cursor inside a loop, `Alt+-` and `Alt+=` lower or raise its level.
+* With the cursor inside a loop, `Alt+,` closes a low-pass filter on it and `Alt+.` opens
+  it again (`Alt+<` / `Alt+>` in big steps), like the filter knob on a DJ mixer. It acts on
   notes that are already sounding, and the Tracks pane shows it (`lpf 2.1 kHz`).
 * A `live_loop` you delete (or rename) keeps playing until you stop it, and its row says
   **not in code** so it is not invisible.
 
 ### Choose a track from the Tracks pane
 
-Press `Esc c` and the Tracks pane takes the keys, as the Mixer's strips do. It starts on the
+Press `Alt+c` and the Tracks pane takes the keys, as the Mixer's strips do. It starts on the
 loop your cursor is in.
 
 ![The Tracks pane with :bass chosen: each loop in its own colour, with a level meter, M and S, and its last bar; the footer shows the pane's keys](screenshots/tracks.png)
@@ -466,9 +466,9 @@ loop your cursor is in.
   `,` `.` close and open its filter (`<` `>` in big steps), `k` stops it, and `l` ties a knob
   on your MIDI controller to its level.
 * `Enter` puts the editor's cursor on that loop's `live_loop` and gives the keys back.
-* `Esc` (or `Esc c` again) gives the keys back to the editor. `^G`, `^P`, `^R` and the other
+* `Esc` (or `Alt+c` again) gives the keys back to the editor. `^G`, `^P`, `^R` and the other
   transport keys still work while the pane has them.
-* These are the same moves as the Mixer's, so `Esc w` writes them as code.
+* These are the same moves as the Mixer's, so `Alt+w` writes them as code.
 
 Each row shows the loop in the same colour as on the piano roll, a meter of what it sends to
 the mix, its level, `M` and `S` (lit when muted or soloed), its filter and what plays it.
@@ -477,7 +477,7 @@ When the pane doesn't have the keys, a faint `▸` marks the loop your cursor is
 
 ### The Mixer page
 
-Open the Mixer page (`Esc m`, then pick Mixer). It is a mixing desk: a channel strip for every
+Open the Mixer page (`Alt+m`, then pick Mixer). It is a mixing desk: a channel strip for every
 loop that is playing, then the master.
 
 ![The Mixer: a strip for each loop, showing what plays it (Dexed, Surge XT, sfizz) and its effects, then the master and its controls](screenshots/mixer.png)
@@ -493,7 +493,7 @@ loop that is playing, then the master.
 * **Keys:** `←` `→` choose a strip, `↑` `↓` move its fader, `u` mutes, `s` solos, `,` `.`
   close and open its filter, `0` puts the fader back at 100%, and `l` ties a knob on your
   MIDI controller to the fader ([MIDI learn](#midi-in-and-midi-learn)). These are the same
-  moves as `Esc -`, `Esc u` and the rest on the Play page, so `Esc w` writes them as code.
+  moves as `Alt+-`, `Alt+u` and the rest on the Play page, so `Alt+w` writes them as code.
 * **The master strip** is last: its fader is Volume, its meter is the output, and it says
   how many decibels the limiter is holding the mix down by. `Tab` moves to the master's
   controls and back.
@@ -513,13 +513,13 @@ files are lined up so each sound lands on its own sample.
 
 ### Write your moves as code
 
-`Esc w` writes the moves you made by hand at the end of the set, as code that makes them
+`Alt+w` writes the moves you made by hand at the end of the set, as code that makes them
 again from where it is run: a loop's level, filter and mute, the master's volume, drive
 and filters, and plug-in controls, whether from the keys, the Mixer, a plug-in's page or a
 learnt MIDI knob. A control that was swept (a knob turned, a key held) is written as one
 glide to where it went, not as every step:
 
-![Esc w after a few moves: the drums fader pulled down and up again, :keys muted, and Dexed's Cutoff turned down, each sweep written as one glide](screenshots/moves.png)
+![Alt+w after a few moves: the drums fader pulled down and up again, :keys muted, and Dexed's Cutoff turned down, each sweep written as one glide](screenshots/moves.png)
 
 `over:` is in beats and works on `track_level`, `track_filter` and `plugin_set` in your own
 code too, as does `amp_slide:` (and `hpf_slide:`, `lpf_slide:`) on `set_mixer_control!`. The
@@ -613,21 +613,21 @@ Running the song again while it plays changes its loops but does not start it ov
 everything (`^G`) and run it to start from the top.
 
 **Steer it as it plays.** The transport shows the section playing (`§ verse`), and where it
-goes next when you have asked for somewhere (`§ verse → chorus`). `Esc j` and `Esc J` ask
-for the next and previous section when this one ends; `Esc }` and `Esc {` go at the next
-bar line instead; `Esc g` asks for a section by name; `Esc h` holds the section playing,
+goes next when you have asked for somewhere (`§ verse → chorus`). `Alt+j` and `Alt+J` ask
+for the next and previous section when this one ends; `Alt+}` and `Alt+{` go at the next
+bar line instead; `Alt+g` asks for a section by name; `Alt+h` holds the section playing,
 round and round, until pressed again. From code it is `goto_section :chorus` (also
 `:next`, `:previous`, `:again`), with `at: :bar` to go at the next bar and `hold: true`
 to stay there. `song`, `section` and `goto_section` are susynth's own.
 
-![A song in its verse after Esc j: the transport says § verse → chorus. The keys play the free Rhodes, through the built-in SFZ player](screenshots/song.png)
+![A song in its verse after Alt+j: the transport says § verse → chorus. The keys play the free Rhodes, through the built-in SFZ player](screenshots/song.png)
 
 This set is `examples/song.rb`.
 
 ## Use more than one monitor
 
 Any of four parts of susynth can have a window of its own, to put on another monitor: Tracks,
-the piano roll, the Mixer and the log. Press `Esc v`, choose one, and it opens in a new window of
+the piano roll, the Mixer and the log. Press `Alt+v`, choose one, and it opens in a new window of
 your terminal. Drag that window to the other screen.
 
 ![The editor on one screen and the piano roll in a window of its own on the other](screenshots/monitors.png)
@@ -648,7 +648,7 @@ your terminal. Drag that window to the other screen.
 
 ### Which terminal opens
 
-`Esc v` opens the window in the terminal susynth is running in, if it knows how: kitty,
+`Alt+v` opens the window in the terminal susynth is running in, if it knows how: kitty,
 WezTerm, Ghostty, Alacritty, foot, Konsole and GNOME Terminal on Linux; Terminal and iTerm on
 a Mac. In any other terminal it uses the first of those that is installed, then xterm.
 
@@ -1089,7 +1089,7 @@ GVerb's). `:autotuner` is our own design (pitch tracking and granular retuning).
 | key | action |
 |---|---|
 | `^E` | run the block under the cursor (the whole `live_loop` / `do`…`end`; `┊` marks it) |
-| `Esc Enter` | run the whole buffer (Sonic Pi's Run) |
+| `Alt+Enter` | run the whole buffer (Sonic Pi's Run) |
 | `^G` | stop every loop and thread (Sonic Pi's Stop) |
 | `^P` | stop, or run the whole buffer again |
 | `^R` | record a WAV · `^S` / `^O` save / load a set (`.rb`) |
@@ -1097,39 +1097,40 @@ GVerb's). `:autotuner` is our own design (pitch tracking and granular retuning).
 | `^C` / `^X` / `^V` | copy / cut / paste the selection (with nothing selected: the whole line) |
 | `Backspace` / `Delete` | delete the selection, or one character |
 | `^Z` / `^Y` | undo / redo · `^K` deletes the current line |
-| `Esc u` then a number | mute / unmute that track. A digit with no prefix does not mute |
-| `Esc k` then a number | stop that track (`Enter` stops the loop under the cursor) |
-| `Esc s` then a number | solo that track (`0` clears solo) |
-| `Esc v` | open Tracks, the piano roll, the Mixer or the log in a window of its own, for another monitor ([more](#use-more-than-one-monitor)) |
-| `Esc c` | the Tracks pane takes the keys: ↑↓ choose a track, then the Mixer's keys change it; `Esc` gives them back ([more](#choose-a-track-from-the-tracks-pane)) |
-| `Esc -` / `Esc =` | level of the live_loop the cursor is in |
-| `Esc ,` / `Esc .` | close / open a filter on the live_loop the cursor is in (`Esc <` / `Esc >`: big steps) |
-| `Ctrl+↑` / `Ctrl+↓` | nudge the number under the cursor (`Shift` for 10×); heard on the next beat. Or `Esc` then `↑` / `↓` |
-| `Esc i` / `Esc o` | mix in the next set (it starts muted) / fade out the old set |
-| `Esc n` / `Esc p` | next / previous set in the set list |
-| `Esc l` | session log in the right-hand pane (errors, `puts`, `cue`); Alt+↑↓ scrolls |
-| `Esc r` | switch the right-hand pane between Tracks and the piano roll |
-| `Esc x` | export MIDI (runs silently in a second sandbox; the music keeps playing) |
-| `Esc j` / `Esc J` | a song's next / previous section when this one ends (`Esc }` / `Esc {` at the next bar); `Esc g` by name, `Esc h` hold |
-| `Esc w` | write the live moves (faders, filters, mutes, master, plug-in controls) at the end of the set, as code |
-| `m` | The pages pop-up beside the icons: ↑↓ choose, Enter open, `m` or `Esc` close. In the editor, press `Esc` then `m` |
-| `Esc f` / `Esc b` | next / previous page · `Esc` alone goes back to Play |
+| `Alt+u` then a number | mute / unmute that track. A digit with no prefix does not mute |
+| `Alt+k` then a number | stop that track (`Enter` stops the loop under the cursor) |
+| `Alt+s` then a number | solo that track (`0` clears solo) |
+| `Alt+v` | open Tracks, the piano roll, the Mixer or the log in a window of its own, for another monitor ([more](#use-more-than-one-monitor)) |
+| `Alt+c` | the Tracks pane takes the keys: ↑↓ choose a track, then the Mixer's keys change it; `Esc` gives them back ([more](#choose-a-track-from-the-tracks-pane)) |
+| `Alt+-` / `Alt+=` | level of the live_loop the cursor is in |
+| `Alt+,` / `Alt+.` | close / open a filter on the live_loop the cursor is in (`Alt+<` / `Alt+>`: big steps) |
+| `Ctrl+↑` / `Ctrl+↓` | nudge the number under the cursor (`Shift` for 10×); heard on the next beat. Or `Alt+↑` / `Alt+↓` |
+| `Alt+i` / `Alt+o` | mix in the next set (it starts muted) / fade out the old set |
+| `Alt+n` / `Alt+p` | next / previous set in the set list |
+| `Alt+l` | session log in the right-hand pane (errors, `puts`, `cue`); Alt+↑↓ scrolls |
+| `Alt+r` | switch the right-hand pane between Tracks and the piano roll |
+| `Alt+x` | export MIDI (runs silently in a second sandbox; the music keeps playing) |
+| `Alt+j` / `Alt+J` | a song's next / previous section when this one ends (`Alt+}` / `Alt+{` at the next bar); `Alt+g` by name, `Alt+h` hold |
+| `Alt+w` | write the live moves (faders, filters, mutes, master, plug-in controls) at the end of the set, as code |
+| `m` | The pages pop-up beside the icons: ↑↓ choose, Enter open, `m` or `Esc` close. In the editor, press `Alt+m` |
+| `Alt+f` / `Alt+b` | next / previous page · `Esc` alone goes back to Play |
 
-**Esc shortcuts** (`Esc m`, `Esc r`, `Esc u`, `Esc Enter`…): press `Esc`, let go, then the key within
-about 1.5 seconds (the transport shows `Esc…` while it waits), or hold `Alt` (or `Option`
-set to act as Meta on macOS) and press the key. `Esc` alone goes back to Play and does not
-clear the message row or the log. These are plain Esc and letter bytes, so they work over SSH
-and inside tmux.
+**Alt shortcuts** (`Alt+m`, `Alt+r`, `Alt+u`, `Alt+Enter`…): hold `Alt` and press the key. On a
+Mac, set `Option` to act as Meta (Terminal: Settings → Profiles → Keyboard → "Use Option as
+Meta key"; iTerm: Profiles → Keys → Left Option key → Esc+). Terminals send these as an escape
+byte and the key together, so they work over SSH and inside tmux. `Esc` on its own is not part
+of a shortcut: it goes back to Play, gives the Tracks pane's keys back and closes questions, and
+does not clear the message row or the log.
 
-**Pages** open from the pop-up (`m`, or `Esc m` in the editor); `Esc f` / `Esc b` step through
-them. `Esc ]` also moves to the next page, and `Esc M` to the previous one, where the
+**Pages** open from the pop-up (`m`, or `Alt+m` in the editor); `Alt+f` / `Alt+b` step through
+them. `Alt+]` also moves to the next page, and `Alt+M` to the previous one, where the
 terminal delivers them. Each page shows its own keys along the bottom.
 
 Re-running a `live_loop` is heard on the next beat, from the same place in the loop (choose
 next bar, or Sonic Pi's next pass, in Settings). A change that fails leaves the working
 version playing; an error in a loop that was working stops that loop only. A loop that never
 sleeps stops with `did not sleep` and the others keep playing. A loop you delete from the text
-is marked **not in code** and keeps playing until `Esc k` (that track) or `^G` (everything).
+is marked **not in code** and keeps playing until `Alt+k` (that track) or `^G` (everything).
 
 The **Help** page has the keys and a reference to the language, with susynth's own words:
 

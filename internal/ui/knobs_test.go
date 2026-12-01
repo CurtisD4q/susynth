@@ -65,8 +65,7 @@ func TestNudgeChangesTheNumberAndUndoes(t *testing.T) {
 		t.Fatalf("one undo should take every nudge back: %q", got)
 	}
 	// Esc then ↑ does the same where Ctrl+↑ is taken
-	a.handleKey(key{kind: kEsc})
-	a.handleKey(key{kind: kUp})
+	a.handleKey(key{kind: kUp, alt: true})
 	if got := a.ed.Line(2); got != "  play 61" || a.ed.row != 2 {
 		t.Fatalf("Esc ↑: line %q row %d", got, a.ed.row)
 	}

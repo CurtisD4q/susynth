@@ -143,7 +143,7 @@ func MovesCode(j *journal.Journal, after uint64, bpm float64) (string, uint64) {
 	if n != 1 {
 		b.WriteString("s")
 	}
-	b.WriteString(", written as code with Esc w: they play again from where this runs\n")
+	b.WriteString(", written as code with Alt+w: they play again from where this runs\n")
 	b.WriteString("in_thread do\n")
 	fmt.Fprintf(&b, "  use_bpm %s\n", trim(bpm))
 	for _, l := range lines {

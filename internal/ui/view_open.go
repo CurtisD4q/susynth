@@ -10,7 +10,7 @@ import (
 	"syscall"
 )
 
-// Opening a viewer window from susynth (Esc v): a new window of the
+// Opening a viewer window from susynth (Alt+v): a new window of the
 // person's terminal, running `susynth view PAGE` joined to this susynth.
 
 // openTerm is a terminal command that opens a window running a program.
@@ -168,7 +168,7 @@ func (a *App) viewTerm(cmd []string, title string) (openTerm, bool) {
 	})
 }
 
-// chooseView is Esc v: which page to open in a window of its own.
+// chooseView is Alt+v: which page to open in a window of its own.
 func (a *App) chooseView() {
 	if a.ctx == nil {
 		return

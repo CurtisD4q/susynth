@@ -47,9 +47,9 @@ type Options struct {
 }
 
 const starter = `# susynth: Sonic Pi code, running in real Ruby.
-# ^E runs the block under the cursor, Esc-Enter runs everything.
+# ^E runs the block under the cursor, Alt+Enter runs everything.
 # ^G stops all loops. ^Q quits.
-# Esc m opens the pages. Help is one of them.
+# Alt+m opens the pages. Help is one of them.
 
 use_bpm 120
 
@@ -128,7 +128,7 @@ type App struct {
 	midiPorts   func() []string   // the devices it is listening to
 	midiCC      chan midi.Message // control changes waiting for the next frame
 	learning    string            // MIDI learn: the target waiting for a knob to move
-	movesUpTo   uint64            // the last live move Esc w has written
+	movesUpTo   uint64            // the last live move Alt+w has written
 	midiInPath  string
 	oscInPort   int
 	seq         *live.Seq
@@ -136,8 +136,6 @@ type App struct {
 	waitToast   bool
 	clipboard   string // what ^C or ^X copied last
 	side        sidePane
-	escAt       time.Time
-	escFrom     page
 	laterMsgs   chan laterMsg
 	marks       map[int]bool
 
@@ -149,7 +147,7 @@ type App struct {
 
 	prompt   *prompt
 	awaiting string // "mute", "solo" or "stop" while a track number is expected
-	// the Tracks pane, when it has the keys (Esc c): the track chosen, by
+	// the Tracks pane, when it has the keys (Alt+c): the track chosen, by
 	// number and by place in case that number stops, and the first row shown
 	tp trackPane
 
@@ -309,7 +307,7 @@ func (a *App) addLog(kind, text string, line int) {
 	if kind != "cue" {
 		a.status, a.statusErr, a.statusAt = text, kind == "err", time.Now()
 		if a.inMint && (kind == "info" || kind == "err") {
-			// Shown on the footer for a few seconds; the log keeps it (Esc l).
+			// Shown on the footer for a few seconds; the log keeps it (Alt+l).
 			if kind == "err" {
 				mint.ToastError(text)
 			} else {
@@ -380,12 +378,8 @@ func (a *App) trackOnCursor() (int, string, bool) {
 	return 0, name, false
 }
 
-// escWindow is how long after Esc the next key counts as an Esc shortcut.
-const escWindow = 1500 * time.Millisecond
-
 func (a *App) handleKey(k key) {
 	if a.prompt != nil {
-		a.escAt = time.Time{}
 		a.awaiting, a.awaitBuf = "", ""
 		a.promptKey(k)
 		return
@@ -394,32 +388,10 @@ func (a *App) handleKey(k key) {
 		a.trackCommand(k)
 		return
 	}
-	// "Esc, then a key" shortcuts: a person can't press the second key within
-	// the few milliseconds that mark an Alt+key, so a lone Esc arms the next
-	// key for a moment. The transport shows Esc… while it is armed. Esc goes
-	// back to Play; it does not clear the log or an error.
+	// The shortcuts are Alt+key. Esc on its own goes back to Play, gives the
+	// Tracks pane's keys back and closes questions; it is not a shortcut's
+	// first half, and it does not clear the log or an error.
 	from := a.page // the page a page-cycling key counts from
-	if k.kind == kEsc && !k.alt {
-		a.escAt, a.escFrom = time.Now(), a.page
-		if !a.tp.focus {
-			a.tp.leftAt = time.Time{} // a fresh Esc: Esc c may take the keys again
-		}
-	} else if !a.escAt.IsZero() {
-		armed := time.Since(a.escAt) < escWindow
-		a.escAt = time.Time{}
-		if armed && !k.alt && a.side == sideLog && isLogScroll(k) {
-			a.scrollLog(k, 8)
-			return
-		}
-		if armed && !k.alt && a.page == pagePlay && (k.kind == kUp || k.kind == kDown) && a.numberUnderCursor() {
-			a.nudge(map[bool]int{true: 1, false: -1}[k.kind == kUp], k.shift)
-			return
-		}
-		if armed && !k.alt && (k.kind == kRune || k.kind == kEnter) {
-			k.alt = true
-			from = a.escFrom // Esc already took us to Play; cycle from where we were
-		}
-	}
 	if k.alt && k.kind == kRune && k.r == 'm' {
 		if a.ctx != nil {
 			a.ctx.OpenPages()
@@ -625,9 +597,9 @@ func (a *App) altKey(k key) {
 		a.eval(true)
 	case k.kind != kRune:
 	case k.r >= '1' && k.r <= '9':
-		// A digit on its own used to mute. That caught people who were still
-		// in the Esc window. Mute and stop now ask for a number on purpose.
-		a.say("tracks: Esc u then a number mutes, Esc k then a number stops, Esc s solos", false)
+		// A digit on its own used to mute, and caught people by surprise.
+		// Mute and stop now ask for a number on purpose.
+		a.say("tracks: Alt+u then a number mutes, Alt+k then a number stops, Alt+s solos", false)
 	case k.r == 'u':
 		a.awaiting, a.awaitBuf = "mute", ""
 		a.say("mute: track number (Enter confirms)", false)
@@ -668,11 +640,11 @@ func (a *App) altKey(k key) {
 		}
 		if a.side == sideLog {
 			a.side = sideTracks
-			a.say("tracks — Esc l shows the log", false)
+			a.say("tracks — Alt+l shows the log", false)
 		} else {
 			a.side = sideLog
 			a.logOff = 0
-			a.say("log — Alt+↑↓ scrolls, Esc l goes back to tracks", false)
+			a.say("log — Alt+↑↓ scrolls, Alt+l goes back to tracks", false)
 		}
 	case k.r == 'r':
 		if a.page != pagePlay {
@@ -680,10 +652,10 @@ func (a *App) altKey(k key) {
 		}
 		if a.side == sideRoll {
 			a.side = sideTracks
-			a.say("tracks — Esc r shows the piano roll, Esc l the log", false)
+			a.say("tracks — Alt+r shows the piano roll, Alt+l the log", false)
 		} else {
 			a.side = sideRoll
-			a.say("piano roll — Esc r goes back to Tracks", false)
+			a.say("piano roll — Alt+r goes back to Tracks", false)
 		}
 	case k.r == 'c':
 		a.chooseTracks()
@@ -695,8 +667,8 @@ func (a *App) altKey(k key) {
 		a.writeMoves()
 	case k.r == 'j', k.r == 'J', k.r == '}', k.r == '{':
 		// j and J: the next and previous section, when this one ends; } and {
-		// the same at the next bar. (Esc ] and Esc [ step through the pages,
-		// and a terminal sends Esc [ as the start of an arrow key.)
+		// the same at the next bar. (Alt+] and Alt+[ step through the pages,
+		// and a terminal sends Alt+[ as the start of an arrow key.)
 		name := map[bool]string{true: "next", false: "previous"}[k.r == 'j' || k.r == '}']
 		a.gotoSection(name, k.r == '}' || k.r == '{')
 	case k.r == 'g':
@@ -749,7 +721,7 @@ func (a *App) ctrlKey(r rune) {
 		a.say("sets: "+a.listSets(), false)
 	case 'l':
 		a.errs = nil
-		a.say("error markers cleared — the log keeps them (Esc l)", false)
+		a.say("error markers cleared — the log keeps them (Alt+l)", false)
 	case 'q':
 		a.quit = true // Mint asks canLeave before it closes
 	}
@@ -1030,7 +1002,7 @@ func (a *App) loadSet(name string) {
 	a.errs, a.marks = nil, map[int]bool{}
 	a.setFile = p
 	a.keepPlugSounds(p)
-	a.say("loaded "+a.setName+" — ^E runs a block, Esc-Enter runs everything", false)
+	a.say("loaded "+a.setName+" — ^E runs a block, Alt+Enter runs everything", false)
 }
 
 func (a *App) listSets() string {
@@ -1069,7 +1041,7 @@ func (a *App) toggleRecord() {
 	a.say("recording → "+a.recFile, false)
 }
 
-// writeMoves (Esc w) adds the live moves made since the last Esc w to the
+// writeMoves (Alt+w) adds the live moves made since the last Alt+w to the
 // end of the set, as code that makes them again.
 func (a *App) writeMoves() {
 	code, last := live.MovesCode(a.eng.Journal(), a.movesUpTo, a.eng.BPM())
@@ -1096,7 +1068,7 @@ func (a *App) writeMoves() {
 // songPlaying says whether a song is playing, with a note when none is.
 func (a *App) songPlaying() bool {
 	if a.seq == nil || a.seq.Song().Current == "" {
-		a.say("no song is playing: song do … end with sections in it, then Esc j and Esc J move through them (Esc g by name, Esc h holds)", true)
+		a.say("no song is playing: song do … end with sections in it, then Alt+j and Alt+J move through them (Alt+g by name, Alt+h holds)", true)
 		return false
 	}
 	return true

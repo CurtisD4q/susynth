@@ -165,7 +165,7 @@ func (a *App) moveTarget(target string, v float64) {
 func round2(v float64) float64 { return float64(int(v*100+0.5)) / 100 }
 
 // setMaster changes the master's controls by hand, and notes the move so
-// Esc w can write it as code.
+// Alt+w can write it as code.
 func (a *App) setMaster(set engine.MixerSet) {
 	a.eng.SetMixer(set)
 	if v, ok := set["drive"]; ok {

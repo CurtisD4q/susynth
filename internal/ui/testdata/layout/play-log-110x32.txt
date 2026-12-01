@@ -2,7 +2,7 @@
  ◇ susynth › ▶ Play · night-drive • · no audio
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-     Editor · ^E run block · Esc-Enter run all                    Log · Alt+↑↓ scroll · Esc l tracks
+     Editor · ^E run block · Alt+Enter run all                    Log · Alt+↑↓ scroll · Alt+l tracks
      ──────────────────────────────────────────────────────────── ───────────────────────────────────────────
   ▶  ┊ 1 use_bpm 120                                              00:00:00 hello from the drums loop
   ≡    2 live_loop :bass do                                       00:00:00 undefined method 'sampel' for main
@@ -29,4 +29,4 @@
 
 
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
-  ^E run  ^G stop  ^P play  ^R rec  ^S set  Esc c tracks  Esc m pages  ^Q quit
+  ^E run  ^G stop  ^P play  ^R rec  ^S set  Alt+c tracks  Alt+m pages  ^Q quit

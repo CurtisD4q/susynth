@@ -42,7 +42,7 @@ type Config struct {
 	// or a plug-in's control.
 	MidiMap    []MidiBinding `json:"midi_map,omitempty"`
 	SamplesDir string        `json:"samples_dir"` // "" = <data dir>/samples
-	// ViewTerm opens viewer windows (Esc v): a command with {cmd} where the
+	// ViewTerm opens viewer windows (Alt+v): a command with {cmd} where the
 	// viewer goes, or {cmdline} for it as one shell line; "" finds one.
 	ViewTerm string `json:"viewer_terminal"`
 }

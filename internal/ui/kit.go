@@ -20,9 +20,9 @@ import (
 // icons down the left and the pages pop-up (m), each pane's title and
 // rule, and the footer: the transport as badges, then the keys. susynth
 // draws inside the panes, and takes every key first (Screen.Grab), so
-// typing in the editor never reaches Mint's own keys; Esc then a key is its
-// way to everything else, as before. Off the editor, m is left to Mint, as
-// in any other Mint program; in the editor, where m is typed, it is Esc m.
+// typing in the editor never reaches Mint's own keys; Alt+key is its way
+// to everything else. Off the editor, m is left to Mint, as
+// in any other Mint program; in the editor, where m is typed, it is Alt+m.
 
 // pageIcons are the pages' icons, in page order.
 var pageIcons = []string{"▶", "≡", "●", "♪", "⚙", "?", "◈", "▮", "◆"}
@@ -73,7 +73,7 @@ func (a *App) screen(p page) *mint.Screen {
 	switch p {
 	case pagePlay:
 		s.TopTitle = "Editor"
-		s.TopInfo = func() string { return "^E run block · Esc-Enter run all" }
+		s.TopInfo = func() string { return "^E run block · Alt+Enter run all" }
 		s.TopWidth = 0.58
 		if a.th.CellW > 2 { // projector themes: give the step display more room
 			s.TopWidth = 0.45
@@ -150,7 +150,7 @@ func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 	if a.page == pagePlugins && a.ps.plug != "" && k.kind == kLeft && !k.alt {
 		own = true // ← leaves a plug-in's controls
 	}
-	if a.page != pagePlay && !own && a.prompt == nil && a.awaiting == "" && !a.escArmed() && mintMoves(k) {
+	if a.page != pagePlay && !own && a.prompt == nil && a.awaiting == "" && mintMoves(k) {
 		return false // Mint moves the cursor, folds groups, runs Enter and opens the pages
 	}
 	a.ctx = c
@@ -199,16 +199,12 @@ func mintMoves(k key) bool {
 	return false
 }
 
-// escArmed reports whether Esc was pressed a moment ago, so the next key is
-// an Esc shortcut.
-func (a *App) escArmed() bool { return !a.escAt.IsZero() && time.Since(a.escAt) < escWindow }
-
 // poll runs before each frame: what Ruby said, a failed audio output, and
-// the end of the Esc window.
+// the viewer windows.
 func (a *App) poll(*mint.Screen) bool {
 	select {
 	case err := <-a.audioFail:
-		a.say("audio output stopped ("+err.Error()+") — switched to silent; Esc a picks another", true)
+		a.say("audio output stopped ("+err.Error()+") — switched to silent; Alt+a picks another", true)
 		a.startAudio("none")
 	default:
 	}
@@ -217,9 +213,6 @@ func (a *App) poll(*mint.Screen) bool {
 	if a.eng.FadeDone() {
 		a.seq.StopOld()
 		a.say("the old set has faded out and stopped", false)
-	}
-	if !a.escAt.IsZero() && time.Since(a.escAt) >= escWindow {
-		a.escAt = time.Time{}
 	}
 	return true
 }
@@ -314,7 +307,7 @@ func (a *App) badges() []mint.Badge {
 func (a *App) hints(p page) string {
 	// Every key line fits an 80-column terminal (76 cells after the frame):
 	// past that Mint drops hints from the front, where the important ones are.
-	transport := "^E run  ^G stop  ^P play  ^R rec  ^S set  Esc c tracks  Esc m pages  ^Q quit"
+	transport := "^E run  ^G stop  ^P play  ^R rec  ^S set  Alt+c tracks  Alt+m pages  ^Q quit"
 	if p == pagePlay && a.tp.focus {
 		return tracksHints
 	}
@@ -340,7 +333,7 @@ func (a *App) hints(p page) string {
 	case pageHelp:
 		return "↑↓ PgUp PgDn scroll   m pages   ^Q quit"
 	case pagePerform:
-		return "⏎ go live   i mix in   Esc n/p next/previous   [ ] move   d remove   m pages"
+		return "⏎ go live   i mix in   Alt+n/p next/previous   [ ] move   d remove   m pages"
 	}
 	return transport
 }
@@ -376,7 +369,7 @@ func inkOf(s style) mint.Ink {
 	return k
 }
 
-// drawEditorPane is the code, with a question being typed (^S, ^O, Esc x)
+// drawEditorPane is the code, with a question being typed (^S, ^O, Alt+x)
 // on its last row: on the Play page nothing covers the code.
 func (a *App) drawEditorPane(f *frame, w, h int) (int, int) {
 	if a.prompt == nil {
