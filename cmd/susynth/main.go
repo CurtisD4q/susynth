@@ -45,6 +45,9 @@ usage:
   susynth instruments remove NAME  delete one
   susynth install [--system]       put susynth on your PATH (~/.local/bin, or /usr/local)
   susynth uninstall                take it off again; your sets and samples are kept
+  susynth view PAGE [-to PID]      show one page of a running susynth in this
+                                   window (tracks, roll, mixer, log): put it on
+                                   another monitor. Esc v opens one for you.
   susynth version                  print which release this is
 
 flags (editor):
@@ -102,6 +105,8 @@ func main() {
 			fmt.Println("audio outputs:", audio.Available())
 			fmt.Println("midi devices: ", midi.Devices())
 			return
+		case "view":
+			os.Exit(view(args[1:]))
 		case "version", "-version", "--version":
 			fmt.Println("susynth", version())
 			return
@@ -635,4 +640,29 @@ func instrumentsCmd(args []string) int {
 		fmt.Printf("installed %s: use_synth :sfz, file: %q   (%s; %s)\n", i.Name, i.Name, i.Licence, i.Credit)
 	}
 	return code
+}
+
+// view is `susynth view PAGE`: one page of a running susynth, in this
+// terminal.
+func view(args []string) int {
+	fs := flag.NewFlagSet("view", flag.ExitOnError)
+	to := fs.Int("to", 0, "the process number of the susynth to join (default: the newest)")
+	fs.Usage = func() { fmt.Print(usage) }
+	page := ""
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		page, args = args[0], args[1:]
+	}
+	fs.Parse(args)
+	if page == "" {
+		page = fs.Arg(0)
+	}
+	if page == "" {
+		fmt.Fprintln(os.Stderr, "susynth view: which page? tracks, roll, mixer or log")
+		return 2
+	}
+	if err := runView(page, *to); err != nil {
+		fmt.Fprintln(os.Stderr, "susynth view:", err)
+		return 1
+	}
+	return 0
 }

@@ -1,0 +1,209 @@
+package ui
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"sync"
+	"time"
+
+	mint "github.com/CurtisD4q/pmin-kit"
+	"github.com/susynth/susynth/internal/config"
+)
+
+// View runs `susynth view PAGE`: page in a window of its own, from the
+// susynth with process number to (0: the newest running). It waits for
+// one to start, and joins it again when it comes back after stopping.
+func View(page string, to int) error {
+	p, ok := viewPageNamed(page)
+	if !ok {
+		return fmt.Errorf("there is no page %q to view: try %s", page, viewPageNames())
+	}
+	if !mint.Interactive() {
+		return errors.New("susynth view needs an interactive terminal")
+	}
+	cfg, _ := config.Load()
+	(&App{th: themeByName(cfg.Theme)}).usePalette() // the main window's colours
+	cl := &viewClient{page: p, dir: viewDir(), to: to, status: "looking for susynth…"}
+	go cl.connect()
+	fmt.Fprintf(os.Stdout, "\x1b]2;susynth · %s\x07", p.title) // the window's title
+	icon := pageIcons[pagePlay]
+	if p.name == "mixer" {
+		icon = pageIcons[pageMixer]
+	}
+	app := &mint.App{
+		Title: "◇ susynth", Crumb: "◇ susynth",
+		NoFlags: true, NoHome: true, NoThemeItem: true, Start: 1,
+		Items:   []mint.HomeItem{{Icon: icon, Label: p.title, Open: cl.screen}},
+		Context: cl.info, // after the trail: "◇ susynth › ▶ Tracks · 4 playing"
+	}
+	app.Run()
+	cl.close()
+	return nil
+}
+
+// viewClient is the viewer's end: the newest frame, and the connection
+// it came on.
+type viewClient struct {
+	page viewPage
+	dir  string
+	to   int
+
+	mu     sync.Mutex
+	conn   *viewConn
+	frame  *viewMsg
+	status string // shown in place of the page: "waiting for susynth…"
+	sentW  int    // the size susynth was last told
+	sentH  int
+	done   bool
+}
+
+func (cl *viewClient) screen() *mint.Screen {
+	s := &mint.Screen{
+		Boxed:    true,
+		Every:    time.Second / 30,
+		TopTitle: cl.page.title,
+		Hints:    "q close",
+		Poll:     func(*mint.Screen) bool { return true },
+		Grab:     cl.grab,
+		Draw:     cl.draw,
+	}
+	s.Refresh = func(s *mint.Screen) {
+		cl.mu.Lock()
+		defer cl.mu.Unlock()
+		if cl.frame != nil && cl.status == "" {
+			s.Hints = cl.frame.Hints
+		} else {
+			s.Hints = "q close"
+		}
+	}
+	return s
+}
+
+// info is the line beside the page's name: what susynth says of it.
+func (cl *viewClient) info() string {
+	cl.mu.Lock()
+	defer cl.mu.Unlock()
+	if cl.frame == nil || cl.status != "" {
+		return ""
+	}
+	return cl.frame.Info
+}
+
+// connect joins a susynth and reads its frames; when it goes, it waits
+// and joins again.
+func (cl *viewClient) connect() {
+	for {
+		cl.mu.Lock()
+		done := cl.done
+		cl.mu.Unlock()
+		if done {
+			return
+		}
+		conn, err := dialView(cl.dir, cl.to)
+		if err != nil {
+			cl.setStatus("waiting for susynth… (this window joins it when it starts)")
+			time.Sleep(time.Second)
+			continue
+		}
+		cl.mu.Lock()
+		cl.conn, cl.sentW, cl.sentH = conn, 0, 0
+		cl.mu.Unlock()
+		if conn.send(viewMsg{Kind: "hello", Page: cl.page.name}) != nil {
+			cl.lost()
+			continue
+		}
+		cl.setStatus("")
+		for {
+			m, err := conn.recv()
+			if err != nil {
+				break
+			}
+			switch m.Kind {
+			case "frame":
+				cl.mu.Lock()
+				cl.frame = &m
+				cl.mu.Unlock()
+			case "bye":
+				cl.setStatus(m.Text)
+			}
+		}
+		cl.lost()
+	}
+}
+
+func (cl *viewClient) lost() {
+	cl.mu.Lock()
+	if cl.conn != nil {
+		cl.conn.c.Close()
+		cl.conn = nil
+	}
+	cl.frame = nil
+	cl.mu.Unlock()
+	cl.setStatus("susynth has stopped: waiting for it to start again…")
+	time.Sleep(time.Second)
+}
+
+func (cl *viewClient) setStatus(s string) {
+	cl.mu.Lock()
+	cl.status = s
+	cl.mu.Unlock()
+}
+
+func (cl *viewClient) close() {
+	cl.mu.Lock()
+	cl.done = true
+	if cl.conn != nil {
+		cl.conn.c.Close()
+	}
+	cl.mu.Unlock()
+}
+
+// draw paints the newest frame, and tells susynth when the pane's size
+// has changed.
+func (cl *viewClient) draw(p *mint.Paint, _ bool) {
+	w, h := p.Size()
+	cl.mu.Lock()
+	conn, fr, status := cl.conn, cl.frame, cl.status
+	resize := conn != nil && (w != cl.sentW || h != cl.sentH)
+	if resize {
+		cl.sentW, cl.sentH = w, h
+	}
+	cl.mu.Unlock()
+	if resize {
+		conn.send(viewMsg{Kind: "size", W: w, H: h})
+	}
+	if status != "" || fr == nil {
+		if status == "" {
+			status = "joining susynth…"
+		}
+		p.Text(max(0, (w-len([]rune(status)))/2), h/2, status, mint.RoleMuted)
+		return
+	}
+	for y := 0; y < min(h, fr.H); y++ {
+		for x := 0; x < min(w, fr.W); x++ {
+			c := fr.Cells[y*fr.W+x]
+			p.SetInk(x, y, c.R, inkOf(c.style()))
+		}
+	}
+}
+
+// grab sends every key to susynth, but for q and ^C, which close this
+// window.
+func (cl *viewClient) grab(c *mint.Ctx, mk *mint.Key) bool {
+	k, ok := keyFrom(mk)
+	if !ok {
+		return true
+	}
+	if (k.kind == kRune && k.r == 'q' && !k.alt) || (k.kind == kCtrl && (k.r == 'q' || k.r == 'c')) {
+		c.Quit()
+		return true
+	}
+	cl.mu.Lock()
+	conn := cl.conn
+	cl.mu.Unlock()
+	if conn != nil {
+		conn.send(viewMsg{Kind: "key", Key: toViewKey(k)}) // in order, so keys arrive as pressed
+	}
+	return true
+}

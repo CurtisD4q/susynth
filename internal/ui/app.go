@@ -153,7 +153,10 @@ type App struct {
 	// number and by place in case that number stops, and the first row shown
 	tp trackPane
 
-	version  string // the release, for the Help page ("" in tests)
+	version string // the release, for the Help page ("" in tests)
+
+	views    *viewServer // viewer windows (nil: none can join)
+	viewsErr error       // why not
 	awaitBuf string
 
 	page page
@@ -201,6 +204,9 @@ func Run(o Options) error {
 		a.say("welcome! ^E runs the block under the cursor — audio: "+a.sink.Name(), false)
 	}
 	a.reloadSamples(false)
+	if err := a.startViews(); err != nil {
+		a.viewsErr = err
+	}
 	defer a.shutdown()
 	a.rec = a.recovery(o)
 	a.inMint = true
@@ -251,6 +257,9 @@ func (a *App) loadInitial(o Options, first bool) {
 }
 
 func (a *App) shutdown() {
+	if a.views != nil {
+		a.views.stop()
+	}
 	a.eng.StopRecording() // a recording still going is finished and kept
 	a.seqCancel()
 	if a.lnk != nil {

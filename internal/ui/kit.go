@@ -213,6 +213,7 @@ func (a *App) poll(*mint.Screen) bool {
 	default:
 	}
 	a.pollSeq()
+	a.pollViews()
 	if a.eng.FadeDone() {
 		a.seq.StopOld()
 		a.say("the old set has faded out and stopped", false)

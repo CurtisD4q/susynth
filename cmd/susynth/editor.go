@@ -8,3 +8,6 @@ import "github.com/susynth/susynth/internal/ui"
 func runEditor(file, sink, theme string, noRecovery bool) error {
 	return ui.Run(ui.Options{Version: version(), File: file, Sink: sink, Theme: theme, NoRecovery: noRecovery})
 }
+
+// runView opens a viewer window: one page of a running susynth.
+func runView(page string, to int) error { return ui.View(page, to) }

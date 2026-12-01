@@ -239,7 +239,7 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 	// the chosen track (Esc c) stays in view; the loop the editor's cursor
 	// is in gets a faint marker, so the code and the pane stay linked
 	sel := -1
-	if a.tp.focus {
+	if a.tp.focus || a.viewing("tracks") { // a Tracks window always has the keys
 		sel = a.chosen(v)
 	}
 	onCursor := a.loopOnCursor()
@@ -405,7 +405,12 @@ func soundName(word string) string {
 
 // sideLabel is the side box's title and the words beside it.
 func (a *App) sideLabel(v engine.View) (string, string) {
-	switch a.side {
+	return a.sideLabelFor(a.side, v)
+}
+
+// sideLabelFor is the title and line beside it for side pane side.
+func (a *App) sideLabelFor(side sidePane, v engine.View) (string, string) {
+	switch side {
 	case sideRoll:
 		return "Piano roll", "Esc r tracks"
 	case sideLog:
