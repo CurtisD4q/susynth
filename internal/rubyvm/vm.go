@@ -401,6 +401,12 @@ func (v *VM) Cue(at float64, path string, args []string) ([]Msg, error) {
 	return v.Call(strings.Join(f, "\t"), "", 2*time.Second)
 }
 
+// Grid tells Ruby the beat grid from time at on: which beat falls then, and
+// the tempo. Code that keeps to the grid (use_bpm :link) follows it.
+func (v *VM) Grid(at, beat, bpm float64) ([]Msg, error) {
+	return v.Call(fmt.Sprintf("grid\t%.6f\t%.6f\t%.6f", at, beat, bpm), "", 2*time.Second)
+}
+
 // Check reports syntax errors without running anything.
 func (v *VM) Check(code string) ([]Msg, error) {
 	return v.Call(fmt.Sprintf("chk\t%d", len(code)), code, 5*time.Second)

@@ -5,9 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/susynth/susynth/internal/audio"
 	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/link"
 	"github.com/susynth/susynth/internal/midi"
 	"github.com/susynth/susynth/internal/osc"
 	"github.com/susynth/susynth/internal/paths"
@@ -120,11 +122,69 @@ func (a *App) applyPlugins() {
 	a.setCaps()
 }
 
+// applyLink joins or leaves the Link session to match the settings. While
+// joined, susynth's tempo and bar lines are the session's (see
+// live.Seq.SetLink), and code that says use_bpm :link plays in time with
+// the other programs in it.
+func (a *App) applyLink() {
+	if a.lnk != nil && !a.cfg.Link {
+		a.seq.SetLink(nil, 0)
+		a.lnk.Stop()
+		a.lnk = nil
+	}
+	if a.lnk == nil && a.cfg.Link {
+		l, err := link.Start(link.Config{Tempo: a.eng.BPM(), Log: func(s string) { a.later(s, false) }})
+		if err != nil {
+			a.cfg.Link = false
+			a.say("Link: "+err.Error(), true)
+		} else {
+			a.lnk, a.lnkPlaying = l, false
+			a.seq.SetLink(l, engine.BeatsPerCycle)
+		}
+	}
+	a.setCaps()
+}
+
+// linkTransport tells the Link session that susynth has started or
+// stopped, when start and stop are shared.
+func (a *App) linkTransport(playing bool) {
+	if a.lnk == nil || !a.cfg.LinkStart || a.lnkPlaying == playing {
+		return
+	}
+	a.lnkPlaying = playing
+	a.lnk.SetPlaying(playing, time.Now())
+}
+
+// pollLink starts or stops the set when another program in the session has
+// pressed play or stop, when start and stop are shared.
+func (a *App) pollLink() {
+	if a.lnk == nil || !a.cfg.LinkStart {
+		return
+	}
+	playing := a.lnk.State().Playing
+	if playing == a.lnkPlaying {
+		return
+	}
+	a.lnkPlaying = playing
+	switch {
+	case playing && !a.seq.Running():
+		a.eval(true)
+		a.say("started by the Link session", false)
+	case !playing && a.seq.Running():
+		a.seq.Stop(false)
+		a.marks = map[int]bool{}
+		a.say("stopped by the Link session", false)
+	}
+}
+
 // setCaps tells Ruby what this machine can do now.
 func (a *App) setCaps() {
 	caps := []string{rubyvm.CapOSC}
 	if a.plugs != nil {
 		caps = append(caps, rubyvm.CapPlugins)
+	}
+	if a.lnk != nil {
+		caps = append(caps, rubyvm.CapLink)
 	}
 	if a.feed != nil {
 		caps = append(caps, rubyvm.CapSoundIn)

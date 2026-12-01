@@ -19,6 +19,7 @@ const (
 	CapMIDIIn  = "midi_in"  // MIDI from a keyboard or controller
 	CapPlugins = "plugins"  // VST3 and CLAP plug-ins
 	CapOSC     = "osc"      // sending and receiving OSC from code
+	CapLink    = "link"     // following a Link session on the network
 )
 
 // SetCapabilities tells Ruby what this machine can do. It is safe to call

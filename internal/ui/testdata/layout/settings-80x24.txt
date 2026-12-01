@@ -6,17 +6,17 @@
         Audio output                                                     ‹ — ›█
   ▶     Audio input                                                    ‹ off ›█
   ≡     Tempo (BPM)                                                     ‹ 60 ›█
-  ●     Changes heard                                            ‹ next beat ›█
-  ♪     Internal synth                                                 ‹ off ›█
-  ⚙     OSC → SuperDirt                                                ‹ off ›█
-  ?     OSC address                                                      ‹ — ›█
-  ◈     OSC in                                                         ‹ off ›█
-  ▮     MIDI output                                                    ‹ off ›█
+  ●     Link                                                           ‹ off ›█
+  ♪     Link start/stop                                                ‹ off ›█
+  ⚙     Changes heard                                            ‹ next beat ›█
+  ?     Internal synth                                                 ‹ off ›█
+  ◈     OSC → SuperDirt                                                ‹ off ›█
+  ▮     OSC address                                                      ‹ — ›█
+        OSC in                                                         ‹ off ›█
+        MIDI output                                                    ‹ off ›█
         MIDI clock                                                     ‹ off ›█
-        MIDI input                                                     ‹ off ›█
-        Plug-ins                                                       ‹ off ›█
-        Samples                                           ‹ 0 banks, 0 files ›█
-        Reopen last set                                                ‹ off ›│
+        MIDI input                                                     ‹ off ›│
+        Plug-ins                                                       ‹ off ›│
      ─────────────────────────────────────────────────────────────────────────
 
       default, large (projector) or contrast (washed-out projectors)

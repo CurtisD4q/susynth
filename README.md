@@ -100,7 +100,7 @@ valid Ruby are left out).
 
 Most of what's left out is something that needs a device or the author's own files: OSC
 from other programs, Ableton Link, sound files on their computer. (These figures were measured
-before susynth could send and receive OSC.) Most of the errors would happen in Sonic Pi
+before susynth could send and receive OSC, or follow a Link session.) Most of the errors would happen in Sonic Pi
 too: code that loads Ruby gems, reads values from a controller, or has a typo or a missing
 helper. This is measured against susynth, not against Sonic Pi itself.
 
@@ -122,8 +122,8 @@ are there:
 * Note arithmetic: `:c4 + 12`, `chord(:e3, :minor) + 12`, `"x-x-".ring`.
 * `midi_note_on`, `midi`, `midi_cc`, `midi_pitch_bend`, `midi_program_change` and the rest of
   the `midi_*` calls go to the MIDI device chosen in Settings, on time and on any channel
-  (`channel: [1, 2]` or `"*"`); with no device they stay silent. Ableton Link, recording
-  and track functions run as harmless no-ops with a note.
+  (`channel: [1, 2]` or `"*"`); with no device they stay silent. Recording and track
+  functions run as harmless no-ops with a note.
 * `osc "/path", args…`, `use_osc host, port`, `with_osc` and `osc_send` send OSC on time, as
   Sonic Pi does (to `localhost:4560` unless you say otherwise). The Ruby sandbox still has no
   network: it hands the message to susynth, which sends it when the music reaches it.
@@ -540,6 +540,31 @@ samples played longest ago are let go and read again when next needed.
   same controls work in code: `track_level :drums, 0.7`, `track_filter :bass, 1200` (Hz, 0 is
   open) and `track_mute :keys` (`track_mute :keys, false` to unmute). These are susynth's own:
   Sonic Pi has no track mixer.
+* **Link.** Turn on **Link** in Settings and susynth keeps time with Ableton Live, Bitwig,
+  Sonic Pi, phone apps and anything else on your network that speaks Link: one tempo for
+  everyone, and bar lines that fall together.
+
+  ```ruby
+  use_bpm :link          # keep to the session's tempo and beat, as in Sonic Pi
+  live_loop :drums do
+    sample :bd_haus
+    sleep 1
+  end
+  # set_link_bpm! 128    # change the tempo for everyone
+  # link                 # wait for the session's next bar line (link 8: every 8 beats)
+  ```
+
+  The first run waits for the session's next bar line, so you come in with the others.
+  When anyone changes the tempo, loops that said `use_bpm :link` follow from their next
+  note; a loop with a tempo of its own (`use_bpm 120`) keeps it, as in Sonic Pi. With Link on,
+  **Tempo** in Settings changes the tempo for the whole session, and **Link start/stop**
+  starts and stops your set with the other programs that share their transport.
+  `susynth link` prints the peers, tempo and beat it sees, to check two machines can find
+  each other. With Link off, `use_bpm :link` keeps to susynth's own tempo.
+
+  susynth's Link is its own implementation of the protocol, written in Go; it is not
+  Ableton's library. It is tested against Ableton's (their LinkHut example): they find
+  each other across networks, agree on the beat, and pass tempo changes both ways.
 * **Plug-ins.** CLAP instruments on this computer play from code (Linux and macOS):
 
   ```ruby
@@ -759,6 +784,9 @@ original (it won't sound the same).
 * No sample `onset:`. An `.mp3` keeps the short silence its encoder put at the start.
   `midi_*` calls go to the MIDI device in Settings. OSC in listens on this computer only.
 * Ruby's own `Thread` isn't available; Sonic Pi's `in_thread` and `live_loop` are.
+* **Link** shares tempo, beat and start/stop. A bar is 4 beats (Link's "quantum" is not a
+  setting yet), there is no Link Audio, and IPv4 networks only. Windows is written but not
+  yet tested.
 * **Plug-ins: CLAP instruments on Linux and macOS.** No effects yet, no VST3 yet, no Windows
   yet, and no plug-in windows: a plug-in is driven from code, by its controls' names. There is
   no preset loading, so a plug-in starts on its own default sound. One plug-in name is one

@@ -241,7 +241,7 @@ def __ctx
 end
 
 def __inherit(c, rng)
-  { bpm: c[:bpm], synth: c[:synth], plugin: c[:plugin], sdef: c[:sdef].dup, smpdef: c[:smpdef].dup,
+  { bpm: c[:bpm], link: c[:link], lpos: c[:lpos], synth: c[:synth], plugin: c[:plugin], sdef: c[:sdef].dup, smpdef: c[:smpdef].dup,
     transpose: c[:transpose], octave: c[:octave], rng: rng || SPRng.new, ticks: {}, density: 1.0,
     osc: c[:osc] }
 end
@@ -437,7 +437,12 @@ def sleep(beats)
   th = __need_thread("sleep")
   b = beats.is_a?(Numeric) ? beats.to_f : beats.to_s.to_f
   raise ArgumentError, "sleep needs a number of beats" if b.nan? || b.infinite?
-  th.time += b * 60.0 / th.ctx[:bpm] / th.ctx[:density]
+  if th.ctx[:link] && b.positive?
+    # in step with the shared grid: so many of its beats on from here
+    __grid_move(th, __grid_pos(th) + b / th.ctx[:density])
+  else
+    th.time += b * 60.0 / th.ctx[:bpm] / th.ctx[:density]
+  end
   # Sonic Pi lets time go backwards (a negative sleep) and a sleep inside
   # time_warp only moves that block's time: neither hands control back.
   return nil if b.negative? || th.ctx[:warp]
@@ -736,14 +741,117 @@ ensure
   c[:density] = old if c
 end
 
+# The grid is susynth's beat grid as Go keeps it: which beat falls at which
+# moment, and the tempo from there. When susynth follows a Link session the
+# grid is the session's, so code that keeps to it (use_bpm :link) plays in
+# time with every other program in the session, tempo changes and all. Go
+# sends a new piece of grid whenever it changes ("grid" below): each piece
+# is [from this time, this beat falls then, tempo].
+$__grid = []
+
+def __grid_put(t0, b0, bpm)
+  $__grid.reject! { |g| g[0] >= t0 }
+  $__grid << [t0, b0, bpm]
+  $__grid.shift while $__grid.size > 32
+end
+
+def __grid_at(t)
+  seg = $__grid.first
+  $__grid.each do |g|
+    break if g[0] > t
+    seg = g
+  end
+  seg || [0.0, 0.0, $__main_ctx[:bpm].is_a?(Numeric) ? $__main_ctx[:bpm] : 60.0]
+end
+
+def __grid_beat(t)
+  g = __grid_at(t)
+  g[1] + (t - g[0]) * g[2] / 60.0
+end
+
+def __grid_bpm(t) = __grid_at(t)[2]
+
+# The time the grid reaches beat b, for a thread now at time from: through
+# every piece of grid between here and there.
+def __grid_time(b, from)
+  segs = $__grid.empty? ? [__grid_at(from)] : $__grid
+  idx = 0
+  segs.each_with_index { |g, k| idx = k if g[0] <= from }
+  t = from
+  loop do
+    g = segs[idx]
+    t = g[0] + (b - g[1]) * 60.0 / g[2]
+    nxt = segs[idx + 1]
+    break unless nxt && t > nxt[0]
+    idx += 1
+  end
+  [t, from].max
+end
+
+# A thread that keeps to the grid counts in beats, not seconds: it knows the
+# beat it is on, and each sleep takes it to a later beat, wherever the grid
+# then puts that beat. So when the tempo changes while it sleeps, or the
+# session's beat is moved, its next note is back on the beat.
+def __grid_pos(th)
+  pos = th.ctx[:lpos]
+  pos && (pos[0] - th.time).abs < 1e-9 ? pos[1] : __grid_beat(th.time)
+end
+
+def __grid_move(th, beat)
+  th.time = __grid_time(beat, th.time)
+  th.ctx[:lpos] = [th.time, beat]
+  th.ctx[:bpm] = __grid_bpm(th.time)
+end
+
+def __link_on(c)
+  __warn_once("nolink", "Link is off in Settings, so use_bpm :link keeps to susynth's own tempo") unless __cap?(:link)
+  c[:link] = true
+  c[:bpm] = __grid_bpm($__cur ? $__cur.time : 0.0)
+end
+
+# link waits for the session's next bar line (quantum beats long), as in
+# Sonic Pi, and keeps this thread to the session's tempo from then on.
+def link(quantum = 4, phase = 0, **_o)
+  th = __need_thread("link")
+  __link_on(th.ctx)
+  q = quantum.to_f
+  q = 4.0 unless q.positive?
+  b = __grid_pos(th)
+  __grid_move(th, ((b - phase.to_f) / q - 1e-9).ceil * q + phase.to_f)
+  return nil if th.ctx[:warp]
+  th.slept = true
+  Fiber.yield(:sleep)
+  nil
+end
+
+def link_sync(quantum = 4, phase = 0, **o) = link(quantum, phase, **o)
+
+# set_link_bpm! changes the tempo for everyone in the Link session (or, with
+# Link off, susynth's own tempo), from the time the code has reached.
+def set_link_bpm!(bpm)
+  raise ArgumentError, "set_link_bpm! needs a tempo, like set_link_bpm! 120" unless bpm.is_a?(Numeric) && bpm.positive?
+  __send("lbpm", bpm.to_f, format("%.6f", $__cur ? $__cur.time : 0))
+  nil
+end
+
 def use_bpm(b, &blk)
   raise ArgumentError, "use_bpm does not take a block, use with_bpm" if blk
+  if b.to_s == "link"
+    c = __ctx
+    __link_on(c)
+    if $__cur && $__cur.kind == :run
+      $__main_ctx[:link] = true
+      $__main_ctx[:bpm] = c[:bpm]
+    end
+    return nil
+  end
   unless b.is_a?(Numeric) && b.positive?
-    # use_bpm :link, or a tempo read with get before anything set it
+    # a tempo read with get before anything set it
     __warn_once("bpm#{b.inspect}", "use_bpm #{b.inspect} isn't a tempo here; keeping #{__ctx[:bpm].round(2)} bpm")
     return nil
   end
   b = b.to_f
+  __top_set(:link, false)
   __top_set(:bpm, b)
   __send("bpm", b, format("%.6f", $__cur ? $__cur.time : 0)) if $__cur.nil? || $__cur.kind == :run
   nil
@@ -751,11 +859,15 @@ end
 
 def with_bpm(b, &blk)
   c = __ctx
-  old = c[:bpm]
-  c[:bpm] = b.is_a?(Numeric) && b.positive? ? b.to_f : old
+  old, was = c[:bpm], c[:link]
+  if b.to_s == "link"
+    __link_on(c)
+  elsif b.is_a?(Numeric) && b.positive?
+    c[:bpm], c[:link] = b.to_f, false
+  end
   blk.call
 ensure
-  c[:bpm] = old if c
+  c[:bpm], c[:link] = old, was if c
 end
 
 def current_bpm = __ctx[:bpm]
@@ -2011,7 +2123,7 @@ def current_octave = __ctx[:octave]
 def current_synth_defaults = __ctx[:sdef]
 def current_sample_defaults = __ctx[:smpdef]
 def current_beat_duration = 60.0 / current_bpm
-def current_bpm_mode = :normal
+def current_bpm_mode = __ctx[:link] ? :link : :normal
 def current_random_seed = __ctx[:rng].idx + __ctx[:rng].seed
 def current_random_source = __ctx[:rng].src
 def current_sched_ahead_time = 0.5
@@ -2262,13 +2374,13 @@ def __buffer_of(v)
   end
 end
 
-# MIDI, recording, Ableton Link, live audio and tracks need Sonic Pi's own
+# MIDI, recording, Link audio and tracks need Sonic Pi's own
 # app and devices; here they quietly do nothing.
 def midi_pc(program, **o) = midi_program_change(program, **o)
 
 %i[midi_local_control_off midi_local_control_on midi_mode midi_sysex
    recording_start recording_stop recording_save recording_delete
-   link link_audio link_sync set_link_bpm! live_track use_track
+   link_audio live_track use_track
    track_control track_midi track_midi_all_notes_off track_midi_cc track_midi_note_off
    track_midi_note_on track_midi_pitch_bend].each do |m|
   define_method(m) do |*_a, **_o|
@@ -2514,6 +2626,8 @@ def __main
       $__rstreams[args[0].to_sym] = $stdin.read(args[1].to_i).b
     when "cap"
       $__caps = args[0].to_s.split(",")
+    when "grid"
+      __grid_put(args[0].to_f, args[1].to_f, args[2].to_f)
     when "xcue"
       vals = __decode_args(args[2..] || [])
       __ext_cue(args[1], args[0].to_f, vals)

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"math"
 	"net"
 	"strings"
 	"time"
@@ -19,6 +20,8 @@ const (
 	setAudio
 	setInput
 	setTempo
+	setLink
+	setLinkStart
 	setChangeOn
 	setInternal
 	setOSC
@@ -41,6 +44,8 @@ var settingRows = [numSettings]settingRow{
 	setAudio:     {"Audio output", "auto = built-in (native), then PipeWire/PulseAudio/ALSA players; none = silent (recording still works)"},
 	setInput:     {"Audio input", "live input for sound_in and live_audio, from the system's default input (PulseAudio or PipeWire, Linux)"},
 	setTempo:     {"Tempo (BPM)", "bar counter and MIDI clock until your code calls use_bpm (Sonic Pi starts at 60)"},
+	setLink:      {"Link", "keep time with Ableton Live, Bitwig, Sonic Pi and other Link programs on your network; code keeps to it with use_bpm :link"},
+	setLinkStart: {"Link start/stop", "start and stop with the other Link programs that share theirs (the first run still waits for the session's bar line)"},
 	setChangeOn:  {"Changes heard", "next beat or next bar: a changed loop carries on from where it is; next pass: Sonic Pi's way"},
 	setInternal:  {"Internal synth", "off = only OSC/MIDI devices make sound (events still flow)"},
 	setOSC:       {"OSC → SuperDirt", "send every note to SuperDirt as /dirt/play bundles over UDP"},
@@ -75,6 +80,14 @@ func (a *App) settingValue(i int) string {
 		return "on (" + a.feed.Name() + ")"
 	case setTempo:
 		return fmt.Sprintf("%.0f", a.eng.BPM())
+	case setLink:
+		if a.lnk == nil {
+			return "off"
+		}
+		st := a.lnk.State()
+		return fmt.Sprintf("on · %s · %.1f bpm", txt.Count(st.Peers, "peer"), st.Tempo)
+	case setLinkStart:
+		return onOff(a.cfg.LinkStart)
 	case setChangeOn:
 		return map[string]string{"beat": "next beat", "bar": "next bar", "pass": "next pass"}[a.changeOn()]
 	case setInternal:
@@ -152,8 +165,19 @@ func (a *App) changeSetting(i, d int, enter bool) {
 	case setAudio:
 		a.stepAudio(d)
 	case setTempo:
+		if a.lnk != nil { // the tempo is the session's: change it for everyone
+			bpm := math.Round(a.lnk.State().Tempo) + float64(d)
+			a.lnk.SetTempo(bpm, time.Now())
+			a.cfg.BPM = bpm
+			break
+		}
 		a.eng.SetBPM(a.eng.BPM() + float64(d))
 		a.cfg.BPM = a.eng.BPM()
+	case setLink:
+		a.cfg.Link = !a.cfg.Link
+		a.applyLink()
+	case setLinkStart:
+		a.cfg.LinkStart = !a.cfg.LinkStart
 	case setChangeOn:
 		opts := []string{"beat", "bar", "pass"}
 		k := 0

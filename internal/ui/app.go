@@ -27,6 +27,7 @@ import (
 	"github.com/susynth/susynth/internal/config"
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/journal"
+	"github.com/susynth/susynth/internal/link"
 	"github.com/susynth/susynth/internal/live"
 	"github.com/susynth/susynth/internal/midi"
 	"github.com/susynth/susynth/internal/osc"
@@ -113,6 +114,8 @@ type App struct {
 
 	vm         *rubyvm.VM
 	oscIn      *osc.Server       // OSC in, when on (outputs.go)
+	lnk        *link.Link        // the Link session, when Link is on (outputs.go)
+	lnkPlaying bool              // the session's transport as last acted on
 	plugs      *plughost.Session // plug-ins for use_plugin, when they can run here
 	plugWhy    string            // why they cannot, otherwise
 	feed       *audio.Feed       // live audio input, when on (outputs.go)
@@ -176,6 +179,7 @@ func Run(o Options) error {
 	a.seqCancel = scancel
 	a.seq.Start(sctx)
 	a.applyPlugins()
+	a.applyLink()
 	a.loadInitial(o, first)
 	a.loadSetlist()
 	a.startAudio(cfg.Sink)
@@ -236,6 +240,9 @@ func (a *App) shutdown() {
 		_ = d
 	}
 	a.seqCancel()
+	if a.lnk != nil {
+		a.lnk.Stop()
+	}
 	if a.plugs != nil {
 		a.eng.SetPlugins(nil)
 		a.plugs.Close()
@@ -668,11 +675,13 @@ func (a *App) ctrlKey(r rune) {
 	case 'e':
 		a.eval(false)
 	case 'g':
+		a.linkTransport(false)
 		a.seq.Stop(true)
 		a.marks = map[int]bool{}
 		a.say("stopped every loop (^E or ^P to start again)", false)
 	case 'p':
 		if a.seq.Running() || a.eng.Playing() {
+			a.linkTransport(false)
 			a.seq.Stop(false)
 			a.marks = map[int]bool{}
 			a.say("stopped", false)
@@ -716,6 +725,9 @@ func (a *App) eval(all bool) {
 		cursor = 0
 	}
 	a.errs = nil
+	if !a.seq.Running() {
+		a.linkTransport(true)
+	}
 	a.runStarted(a.seq.Run(a.ed.Text(), cursor))
 	if !a.vm.IsReady() {
 		if err := a.vm.Err(); err != nil {
@@ -745,6 +757,7 @@ func (a *App) pollSeq() {
 		m := <-a.laterMsgs
 		a.say(m.text, m.isErr)
 	}
+	a.pollLink()
 	if a.waitToast && a.vm.IsReady() && !a.seq.Waiting() {
 		a.waitToast = false
 	}

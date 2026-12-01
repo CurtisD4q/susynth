@@ -56,10 +56,15 @@ type Seq struct {
 	// after everything Ruby has already played.
 	vm sync.Mutex
 
-	mu       sync.Mutex
-	notes    []Note
-	running  bool
-	horizon  float64
+	mu      sync.Mutex
+	notes   []Note
+	running bool
+	horizon float64
+
+	link     Session     // the Link session followed, if any (link.go)
+	quantum  float64     // a bar's length in beats, for lining up with it
+	linkOff  float64     // the session's beat less the engine's: whole bars
+	gridSent engine.Grid // the grid Ruby was last told
 	runID    int
 	pending  *pendingRun
 	warned   map[string]bool
@@ -143,12 +148,14 @@ func (s *Seq) Waiting() bool {
 func (s *Seq) tick() {
 	s.vm.Lock()
 	defer s.vm.Unlock()
+	s.follow()
 	s.mu.Lock()
 	running, h := s.running, s.horizon
 	s.mu.Unlock()
 	if !running || !s.VM.IsReady() {
 		return
 	}
+	s.dispatch(s.sendGrid(false), "")
 	target := s.Eng.Now() + ahead
 	if target <= h {
 		return
@@ -277,6 +284,10 @@ func (s *Seq) when(mix bool) (at float64, mode, waits string) {
 	at = s.Eng.Now() + 0.03
 	mode = "swap"
 	if !s.running {
+		if bar, ok := s.linkStart(at); ok {
+			return bar, mode, "bar" // wait for the Link session's bar line
+		}
+		s.Eng.SetDownbeat(at) // the first run starts the bar
 		return at, mode, ""
 	}
 	on := s.changeOn
@@ -314,9 +325,9 @@ func (s *Seq) run(id int, code string, cursor int, mix bool) {
 	at, mode, waits := s.when(mix)
 	if !s.running {
 		s.horizon = at
-		s.Eng.SetDownbeat(at) // the first run starts the bar
 	}
 	s.mu.Unlock()
+	s.dispatch(s.sendGrid(true), "")
 	ms, err := s.VM.RunMode(id, cursor, at, mode, code)
 	s.dispatch(ms, waits)
 	if err != nil {
@@ -445,7 +456,12 @@ func (s *Seq) dispatch(ms []rubyvm.Msg, waits string) {
 			line, _ := strconv.Atoi(m.Arg(2))
 			hits = append(hits, engine.Hit{At: int64(math.Round(t * engine.SampleRate)), Track: m.Arg(1), Line: line,
 				OSC: &engine.OSCSend{To: net.JoinHostPort(m.Arg(3), m.Arg(4)), Data: osc.Typed(m.Arg(5), m[7:])}})
+		case "lbpm":
+			s.linkTempo(m)
 		case "bpm":
+			if s.Linked() {
+				break // the grid is the Link session's; code's own tempo does not move it
+			}
 			if b, err := strconv.ParseFloat(m.Arg(0), 64); err == nil {
 				if at, err := strconv.ParseFloat(m.Arg(1), 64); err == nil {
 					s.Eng.SetBPMAt(b, at)
@@ -766,6 +782,10 @@ func Collect(vm *rubyvm.VM, code string, seconds float64) ([]engine.Hit, float64
 func Render(vm *rubyvm.VM, eng *engine.Engine, code string, seconds float64, write func([]float32) error) ([]Note, error) {
 	s := New(vm, eng)
 	if _, err := vm.StopAll(); err != nil {
+		return nil, err
+	}
+	g := eng.Grid() // use_bpm :link, in a render, keeps to the engine's own grid
+	if _, err := vm.Grid(g.At, g.Beat, g.BPM); err != nil {
 		return nil, err
 	}
 	ms, err := vm.Run(1, 0, 0, code)

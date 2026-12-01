@@ -5,6 +5,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"math"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"github.com/CurtisD4q/pmin-base/selfinstall"
 	"github.com/susynth/susynth/internal/audio"
 	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/link"
 	"github.com/susynth/susynth/internal/live"
 	"github.com/susynth/susynth/internal/midi"
 	"github.com/susynth/susynth/internal/packs"
@@ -35,6 +37,7 @@ usage:
   susynth samples packs            list free sample libraries that can be downloaded
   susynth samples install NAME     download one into the samples folder (tr808, vcsl, vsco)
   susynth devices                  list detected audio outputs and MIDI devices
+  susynth link [-bpm n]            watch the Link session on the network: peers, tempo, beat
   susynth plugins [name]           list the CLAP plug-ins found, or one's controls (Linux and macOS)
   susynth install [--system]       put susynth on your PATH (~/.local/bin, or /usr/local)
   susynth uninstall                take it off again; your sets and samples are kept
@@ -65,6 +68,8 @@ func main() {
 		switch args[0] {
 		case "plugins":
 			os.Exit(listPlugins(args[1:]))
+		case "link":
+			os.Exit(linkWatch(args[1:]))
 		case "render":
 			os.Exit(render(args[1:]))
 		case "check":
@@ -462,6 +467,40 @@ func listPlugins(args []string) int {
 	}
 	if err != nil {
 		return 1
+	}
+	return 0
+}
+
+// linkWatch joins the Link session on the network and prints what it sees,
+// to check that susynth and another Link program can find each other.
+func linkWatch(args []string) int {
+	fs := flag.NewFlagSet("link", flag.ExitOnError)
+	bpm := fs.Float64("bpm", 0, "set the session's tempo once a peer is found")
+	secs := fs.Float64("seconds", 0, "stop after this long (0: until Ctrl+C)")
+	every := fs.Duration("every", 500*time.Millisecond, "how often to print")
+	precise := fs.Bool("precise", false, "print the clock time and beat of each line in full, to compare two machines")
+	fs.Parse(args)
+	l, err := link.Start(link.Config{Log: func(s string) { fmt.Println(s) }})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "susynth:", err)
+		return 1
+	}
+	defer l.Stop()
+	fmt.Println("peers   tempo     beat   in the bar (of 4)")
+	begin, set := time.Now(), false
+	for *secs <= 0 || time.Since(begin).Seconds() < *secs {
+		time.Sleep(*every)
+		st, now := l.State(), time.Now()
+		beat := l.BeatAt(now)
+		if *precise {
+			fmt.Printf("%d %.6f %d %.4f\n", now.UnixMicro(), beat, st.Peers, st.Tempo)
+		} else {
+			fmt.Printf("%5d  %6.2f  %7.2f   %.2f\n", st.Peers, st.Tempo, beat, beat-4*math.Floor(beat/4))
+		}
+		if *bpm > 0 && !set && st.Peers > 0 {
+			l.SetTempo(*bpm, now)
+			set = true
+		}
 	}
 	return 0
 }
