@@ -114,12 +114,15 @@ type cProcess struct {
 	inEvents, outEvents     uintptr
 }
 
-type cParamInfo struct {
-	id, flags       uint32
-	cookie          uintptr
-	name            [256]byte
-	module          [1024]byte
-	min, max, deflt float64
+type cParamInfo struct { // blank fields keep clap_param_info's layout
+	id    uint32
+	_     uint32  // flags
+	_     uintptr // cookie
+	name  [256]byte
+	_     [1024]byte // module
+	min   float64
+	max   float64
+	deflt float64
 }
 
 type cParams struct{ count, getInfo, getValue, valueToText, textToValue, flush uintptr }
