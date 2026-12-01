@@ -666,6 +666,18 @@ func (a *App) altKey(k key) {
 		a.startPrompt("midi", "export MIDI, seconds (1-600): ", "30")
 	case k.r == 'w':
 		a.writeMoves()
+	case k.r == ']', k.r == '[', k.r == '}', k.r == '{':
+		// } and { (with Shift) go at the next bar, not the section's end
+		name := map[bool]string{true: "next", false: "previous"}[k.r == ']' || k.r == '}']
+		a.gotoSection(name, k.r == '}' || k.r == '{')
+	case k.r == 'g':
+		if a.songPlaying() {
+			a.startPrompt("section", "go to section ("+strings.Join(a.seq.Song().Sections, ", ")+"): ", "")
+		}
+	case k.r == 'h':
+		if a.songPlaying() {
+			a.seq.HoldSection()
+		}
 	case k.r == 'n':
 		a.liveStep(1)
 	case k.r == 'p':
@@ -864,6 +876,11 @@ func (a *App) promptKey(k key) {
 // finishPrompt acts on what was typed for a question of this kind.
 func (a *App) finishPrompt(kind, name string) {
 	switch kind {
+	case "section":
+		if name != "" {
+			a.gotoSection(strings.TrimPrefix(name, ":"), false)
+		}
+		return
 	case "plugfind": // nothing typed shows everything again
 		a.ps.find, a.ps.sel, a.ps.ctl = name, 0, nil
 		a.reopen()
@@ -1033,4 +1050,25 @@ func (a *App) writeMoves() {
 	}
 	a.edited()
 	a.say("live moves written at the end of the set — ^E on them to play them again", false)
+}
+
+// songPlaying says whether a song is playing, with a note when none is.
+func (a *App) songPlaying() bool {
+	if a.seq == nil || a.seq.Song().Current == "" {
+		a.say("no song is playing: song do … end with sections in it, then Esc ] [ g h move through them", true)
+		return false
+	}
+	return true
+}
+
+// gotoSection sends the song to a section by name (or next, previous).
+func (a *App) gotoSection(name string, atBar bool) {
+	if !a.songPlaying() {
+		return
+	}
+	if strings.ContainsAny(name, "/ \t") {
+		a.say("a section's name has no spaces or slashes", true)
+		return
+	}
+	a.seq.GotoSection(name, atBar)
 }

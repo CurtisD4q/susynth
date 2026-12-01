@@ -233,3 +233,44 @@ func TestStretchMode(t *testing.T) {
 		t.Errorf("a wrong mode should be refused, naming the modes: %+v", notes)
 	}
 }
+
+// The section keys reach a playing song: the next section is asked for,
+// the footer is told, and the song goes there; hold keeps it.
+func TestSectionKeys(t *testing.T) {
+	v := vm(t)
+	e := engine.New()
+	e.Play()
+	s := New(v, e)
+	s.Run("use_bpm 240\nsong repeat: true do\n  section :a, bars: 2 do end\n  section :b, bars: 2 do end\n  section :c, bars: 2 do end\nend\n", 0)
+	clock(e, s, 0.5)
+	if sg := s.Song(); sg.Current != "a" || strings.Join(sg.Sections, ",") != "a,b,c" || sg.Next != "" {
+		t.Fatalf("the song: %+v", sg)
+	}
+	if err := s.GotoSection("c", false); err != nil {
+		t.Fatal(err)
+	}
+	if sg := s.Song(); sg.Current != "a" || sg.Next != "c" {
+		t.Errorf("after asking for c: %+v", sg)
+	}
+	clock(e, s, 2.2) // a ended at 2 s
+	if sg := s.Song(); sg.Current != "c" || sg.Next != "" {
+		t.Errorf("after a ended: %+v", sg)
+	}
+	s.HoldSection()
+	clock(e, s, 4.5) // c ended at 4 s, and is held
+	if sg := s.Song(); sg.Current != "c" || !sg.Hold {
+		t.Errorf("held in c: %+v", sg)
+	}
+	s.GotoSection("nowhere", false)
+	warned := false
+	for _, n := range s.Notes() {
+		warned = warned || strings.Contains(n.Text, "no section :nowhere")
+	}
+	if !warned {
+		t.Error("a section that is not there should be said")
+	}
+	s.Stop(true)
+	if sg := s.Song(); sg.Current != "" {
+		t.Errorf("after stop: %+v", sg)
+	}
+}

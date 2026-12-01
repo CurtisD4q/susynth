@@ -580,7 +580,15 @@ samples played longest ago are let go and read again when next needed.
   ```
 
   Running the song again while it plays changes its loops but does not start it over: stop
-  everything (`^G`) and run it to start from the top. `song` and `section` are susynth's own.
+  everything (`^G`) and run it to start from the top.
+
+  **Steer it as it plays.** The footer shows the section playing (`§ verse`), and where it
+  goes next when you have asked for somewhere (`§ verse → chorus`). `Esc ]` and `Esc [` ask
+  for the next and previous section when this one ends; `Esc }` and `Esc {` go at the next
+  bar line instead; `Esc g` asks for a section by name; `Esc h` holds the section playing,
+  round and round, until pressed again. From code it is `goto_section :chorus` (also
+  `:next`, `:previous`, `:again`), with `at: :bar` to go at the next bar and `hold: true`
+  to stay there. `song`, `section` and `goto_section` are susynth's own.
 * `Esc w` writes the moves you made by hand at the end of the set, as code that makes them
   again from where it is run: a loop's level, filter and mute, the master's volume, drive
   and filters, and plug-in controls, whether from the keys or a learnt MIDI knob. A control
@@ -839,6 +847,7 @@ Deleting the cache is safe; Ruby is compiled again on the next launch.
 | `Esc l` | session log in the right-hand pane (errors, `puts`, `cue`); Alt+↑↓ scrolls |
 | `Esc r` | switch the right-hand pane between Tracks and the piano roll |
 | `Esc x` | export MIDI (runs silently in a second sandbox; the music keeps playing) |
+| `Esc ]` `Esc [` | a song's next or previous section when this one ends (`Esc }` `Esc {` at the next bar); `Esc g` by name, `Esc h` hold |
 | `Esc w` | write the live moves (faders, filters, mutes, master, plug-in controls) at the end of the set, as code |
 | `m` | The pages pop-up beside the icons: ↑↓ choose, Enter open, `m` or `Esc` close. In the editor, press `Esc` then `m` |
 | `Esc f` / `Esc b` | next / previous page · `Esc` alone goes back to Play |

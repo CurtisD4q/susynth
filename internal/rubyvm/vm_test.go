@@ -879,3 +879,47 @@ end`, 6)
 		t.Error("section outside a song should say so")
 	}
 }
+
+// goto_section sends a song to a section when the one playing ends, or at
+// the next bar; hold: keeps it there; and what is coming is told, for the
+// footer.
+func TestGotoSection(t *testing.T) {
+	v := vm(t)
+	_, other := run(t, v, `use_bpm 240
+song do
+  section :a, bars: 1 do end
+  section :b, bars: 2 do end
+  section :c, bars: 1 do end
+end
+in_thread do
+  sleep 2
+  goto_section :c            # 0.5 s, in a: c follows a at 1 s
+  sleep 5
+  goto_section :b, hold: true # 1.75 s, in c: b from 2 s, and again from 4 s
+  sleep 10
+  goto_section :a, at: :bar  # 4.25 s, in b's second time round: a at the bar line, 5 s
+  sleep 3
+  goto_section :nowhere rescue puts "no such section"
+end`, 6.5)
+	var order, told []string
+	for _, m := range other {
+		switch {
+		case m.Kind() == "log" && strings.HasPrefix(m.Arg(0), "section :"):
+			order = append(order, strings.Fields(strings.TrimPrefix(m.Arg(0), "section :"))[0])
+		case m.Kind() == "log":
+			told = append(told, "log:"+m.Arg(0))
+		case m.Kind() == "sec":
+			told = append(told, m.Arg(0)+">"+m.Arg(3)+" "+m.Arg(4))
+		}
+	}
+	// a, then c (asked), b (asked, held: twice), a (at the bar), then on to b
+	if got := strings.Join(order, " "); got != "a c b b a b" {
+		t.Errorf("sections played: %s, want a c b b a b", got)
+	}
+	all := strings.Join(told, " | ")
+	for _, want := range []string{"a>c 0", "c>b 1", "b>b 1", "b>a 0", "a> 0", "log:no such section"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("missing %q in what was told: %s", want, all)
+		}
+	}
+}

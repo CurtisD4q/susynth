@@ -664,6 +664,45 @@ def section(name, bars: 4, &blk)
   nil
 end
 
+# The song that is playing, for goto_section and the footer: its sections'
+# names, the one playing, and a jump that has been asked for.
+$__song = nil
+
+def __song_tell
+  s = $__song
+  return __send("sec", "", "0", "", "", "0") unless s
+  g = s[:goto]
+  nxt = g ? s[:names][g[:index]] : (s[:hold] ? s[:current] : nil)
+  __send("sec", s[:current].to_s, s[:bars].to_s, s[:names].join(","), nxt.to_s, (g ? g[:hold] : s[:hold]) ? "1" : "0")
+end
+
+# goto_section :chorus has the song that is playing go to that section when
+# the one playing now ends, instead of the next in order. at: :bar goes at
+# the next bar line; hold: true stays in the section, going round it, until
+# another goto_section. :next, :previous and :again mean what they say
+# (unless a section has that name). From the keys: Esc ] and Esc [ go to
+# the next and previous section, Esc g asks for a name, Esc h holds.
+def goto_section(name, at: :end, hold: false)
+  s = $__song
+  unless s && s[:thread].alive
+    __warn_once("goto", "goto_section needs a song playing (song do ... end)")
+    return nil
+  end
+  raise ArgumentError, "goto_section's at: is :end (when this section ends) or :bar (the next bar line), not #{at.inspect}" unless %i[end bar].include?(at.to_s.to_sym)
+  n = name.to_s.sub(/\A:/, "").to_sym
+  cur = s[:names].index(s[:current]) || 0
+  i = s[:names].index(n)
+  i ||= case n
+        when :next then (cur + 1) % s[:names].size
+        when :previous, :prev then (cur - 1) % s[:names].size
+        when :again then cur
+        end
+  raise ArgumentError, "the song has no section :#{n}; it has #{s[:names].map(&:inspect).join(', ')}" unless i
+  s[:goto] = { index: i, at: at.to_s.to_sym, hold: hold ? true : false }
+  __song_tell
+  nil
+end
+
 def song(name: :song, repeat: false, &blk)
   raise ArgumentError, "song needs a do ... end block with sections in it" unless blk
   outer = $__sections
@@ -676,25 +715,49 @@ def song(name: :song, repeat: false, &blk)
   end
   raise ArgumentError, "a song needs at least one section" if parts.empty?
   in_thread(name: name) do
+    me = __need_thread("song")
+    st = $__song = { names: parts.map(&:first), thread: me, hold: false, goto: nil }
+    playing = []
+    i = 0
     loop do
-      playing = []
-      parts.each do |sname, bars, sblk|
-        $__section_loops = []
-        begin
-          sblk.call
-          started = $__section_loops
-        ensure
-          $__section_loops = nil
-        end
-        (playing - started).each { |l| __kill_named(l) }
-        playing = started
-        cue sname
-        __send("log", "section :#{sname} (#{bars.to_i == bars ? bars.to_i : bars} bars)")
-        sleep bars * 4
+      sname, bars, sblk = parts[i]
+      $__section_loops = []
+      begin
+        sblk.call
+        started = $__section_loops
+      ensure
+        $__section_loops = nil
       end
-      next if repeat
-      playing.each { |l| __kill_named(l) }
-      break
+      (playing - started).each { |l| __kill_named(l) }
+      playing = started
+      cue sname
+      st[:current], st[:bars] = sname, bars
+      __song_tell if $__song.equal?(st)
+      __send("log", "section :#{sname} (#{bars.to_i == bars ? bars.to_i : bars} bars)")
+      # a bar at a time, so a jump asked for at: :bar is taken at the next one
+      done = 0.0
+      while done < bars
+        step = [1.0, bars - done].min
+        sleep step * 4
+        done += step
+        break if st[:goto] && st[:goto][:at] == :bar
+      end
+      g, st[:goto] = st[:goto], nil
+      if g
+        i = g[:index]
+        st[:hold] = g[:hold]
+      elsif !st[:hold]
+        i += 1
+        if i >= parts.size
+          break unless repeat
+          i = 0
+        end
+      end
+    end
+    playing.each { |l| __kill_named(l) }
+    if $__song.equal?(st)
+      $__song = nil
+      __song_tell
     end
   end
   nil
@@ -1921,6 +1984,24 @@ end
 
 def __ext_cue(path, t, val)
   path = path.to_s
+  # the section keys: /susynth/section/<name>/<end|bar>/<hold|go>
+  if path.start_with?("/susynth/section/")
+    _, _, _, name, at, hold = path.split("/")
+    begin
+      if name == "hold" # hold or let go of the section playing
+        if (s = $__song)
+          s[:hold] = !s[:hold]
+          s[:goto] = nil
+          __song_tell
+        end
+      else
+        goto_section(name, at: at || "end", hold: hold == "hold")
+      end
+    rescue ArgumentError => e
+      __send("log", e.message, "warn")
+    end
+    return
+  end
   $__store.delete(path)
   $__store[path] = val
   key = [$__deck, path.to_sym]

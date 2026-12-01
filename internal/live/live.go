@@ -59,6 +59,7 @@ type Seq struct {
 
 	mu      sync.Mutex
 	notes   []Note
+	song    SongView
 	running bool
 	horizon float64
 
@@ -188,6 +189,39 @@ func (s *Seq) ExternalCue(path string, args []string) error {
 	ms, err := s.VM.Cue(h, path, args)
 	s.dispatch(ms, "")
 	return err
+}
+
+// SongView is the song that is playing: its sections in order, the one
+// playing, the one that comes next if a jump was asked for (or the same
+// one, when held), and whether it is held.
+type SongView struct {
+	Sections []string
+	Current  string
+	Next     string
+	Bars     float64
+	Hold     bool
+}
+
+// Song is the song playing; Current is "" when there is none.
+func (s *Seq) Song() SongView {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.song
+}
+
+// GotoSection has the song go to a section (by name, or next, previous,
+// again) when the one playing ends, or at the next bar line with atBar.
+func (s *Seq) GotoSection(name string, atBar bool) error {
+	at := "end"
+	if atBar {
+		at = "bar"
+	}
+	return s.ExternalCue("/susynth/section/"+name+"/"+at+"/go", nil)
+}
+
+// HoldSection keeps the song in the section playing, or lets it go on.
+func (s *Seq) HoldSection() error {
+	return s.ExternalCue("/susynth/section/hold", nil)
 }
 
 // SetChangeOn says when a run reaches music that is already playing: OnBeat,
@@ -362,6 +396,7 @@ func (s *Seq) run(id int, code string, cursor int, mix bool) {
 // Stop ends every loop and thread and silences the engine.
 func (s *Seq) Stop(hush bool) {
 	s.mu.Lock()
+	s.song = SongView{}
 	s.running = false
 	s.pending = nil
 	s.horizon = 0
@@ -493,6 +528,15 @@ func (s *Seq) dispatch(ms []rubyvm.Msg, waits string) {
 			s.note(errNote(m))
 		case "log":
 			s.note(Note{Kind: "log", Text: m.Arg(0), Warn: m.Arg(1) == "warn"})
+		case "sec": // the song's section: playing, bars, all of them, next, held
+			sv := SongView{Current: m.Arg(0), Next: m.Arg(3), Hold: m.Arg(4) == "1"}
+			sv.Bars, _ = strconv.ParseFloat(m.Arg(1), 64)
+			if m.Arg(2) != "" {
+				sv.Sections = strings.Split(m.Arg(2), ",")
+			}
+			s.mu.Lock()
+			s.song = sv
+			s.mu.Unlock()
 		case "cue":
 			s.note(Note{Kind: "cue", Text: "cue :" + m.Arg(0)})
 		case "ran":

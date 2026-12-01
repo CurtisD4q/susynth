@@ -270,6 +270,19 @@ func (a *App) badges() []mint.Badge {
 			}
 		}
 	}
+	if a.seq != nil {
+		// the song: the section playing, and where it goes next if not on
+		if sg := a.seq.Song(); sg.Current != "" {
+			text, kind := "§ "+sg.Current, mint.BadgeInfo
+			switch {
+			case sg.Hold && (sg.Next == "" || sg.Next == sg.Current):
+				text, kind = text+" (held)", mint.BadgeWarn
+			case sg.Next != "":
+				text, kind = text+" → "+sg.Next, mint.BadgeWarn
+			}
+			out = append(out, mint.Badge{Text: text, Kind: kind})
+		}
+	}
 	if v.Hushed {
 		out = append(out, mint.Badge{Text: "stopped", Kind: mint.BadgeWarn})
 	}
