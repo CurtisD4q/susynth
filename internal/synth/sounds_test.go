@@ -10,17 +10,17 @@ import (
 )
 
 func TestSoundEndings(t *testing.T) {
-	for _, n := range []string{"a.wav", "B.WAV", "c.wave", "d.flac"} {
+	for _, n := range []string{"a.wav", "B.WAV", "c.wave", "d.flac", "e.aiff", "f.aif", "g.mp3", "h.ogg"} {
 		if !isSoundFile(n) {
 			t.Error(n)
 		}
 	}
-	for _, n := range []string{"a.mp3", "readme.txt", "wav"} {
+	for _, n := range []string{"a.opus", "readme.txt", "wav"} {
 		if isSoundFile(n) {
 			t.Error(n)
 		}
 	}
-	if got := soundEndings(); got != ".wav, .wave or .flac" {
+	if got := soundEndings(); got != ".wav, .wave, .flac, .aiff, .aif, .aifc, .mp3, .ogg or .oga" {
 		t.Fatal(got)
 	}
 }
@@ -66,5 +66,26 @@ func TestAddedFormatLoads(t *testing.T) {
 	}
 	if s.Rate != 48000 || len(s.Data) != 48000 || s.Right != nil || s.Data[24000] < 0.249 || s.Data[24000] > 0.251 {
 		t.Fatalf("rate %d, %d frames, middle %v", s.Rate, len(s.Data), s.Data[24000])
+	}
+}
+
+// The new formats load as samples, through the folder.
+func TestNewFormatsInTheFolder(t *testing.T) {
+	src := "testdata" // 0.1 s tones made with ffmpeg, as in pmin-media's tests
+	for _, name := range []string{"tone.mp3", "tone.ogg", "tone16.aiff"} {
+		b, err := os.ReadFile(filepath.Join(src, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := filepath.Join(t.TempDir(), name)
+		os.WriteFile(p, b, 0o644)
+		rate, frames, err := audioHeader(p)
+		if err != nil || rate != 44100 || frames < 4000 {
+			t.Errorf("%s: %d Hz, %d frames, %v", name, rate, frames, err)
+		}
+		s, err := readAudio(p)
+		if err != nil || s.Right == nil || len(s.Data) < 4000 {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

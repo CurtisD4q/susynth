@@ -14,7 +14,7 @@ github.com/CurtisD4q/pmin-contracts/media
 ## explicit; go 1.21
 github.com/CurtisD4q/pmin-kit
 github.com/CurtisD4q/pmin-kit/theme
-# github.com/CurtisD4q/pmin-media v0.0.0-20261201012010-93178c7fe99f
+# github.com/CurtisD4q/pmin-media v0.0.0-20261201013645-122b2d41efdc
 ## explicit; go 1.21
 github.com/CurtisD4q/pmin-media
 github.com/CurtisD4q/pmin-media/flac
@@ -35,6 +35,21 @@ github.com/ebitengine/purego/internal/cgo
 github.com/ebitengine/purego/internal/fakecgo
 github.com/ebitengine/purego/internal/strings
 github.com/ebitengine/purego/objc
+# github.com/hajimehoshi/go-mp3 v0.3.4
+## explicit; go 1.14
+github.com/hajimehoshi/go-mp3
+github.com/hajimehoshi/go-mp3/internal/bits
+github.com/hajimehoshi/go-mp3/internal/consts
+github.com/hajimehoshi/go-mp3/internal/frame
+github.com/hajimehoshi/go-mp3/internal/frameheader
+github.com/hajimehoshi/go-mp3/internal/huffman
+github.com/hajimehoshi/go-mp3/internal/imdct
+github.com/hajimehoshi/go-mp3/internal/maindata
+github.com/hajimehoshi/go-mp3/internal/sideinfo
+# github.com/jfreymuth/oggvorbis v1.0.6
+## explicit; go 1.15
+github.com/jfreymuth/oggvorbis
+github.com/jfreymuth/oggvorbis/vorbis
 # github.com/jfreymuth/pulse v0.1.3
 ## explicit; go 1.12
 github.com/jfreymuth/pulse

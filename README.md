@@ -72,7 +72,7 @@ The pages are icons down the left. Press `m` to open them as a pop-up (in the ed
 Sonic Pi's synth, sample and effect **names** all work (see
 [Playing Sonic Pi code](#playing-sonic-pi-code)). The synths are susynth's own voices,
 modelled on Sonic Pi's designs (no SuperCollider); the samples are Sonic Pi's own. The Sounds
-page lists every name. Put your own `.wav` or `.flac` files in the samples folder to add
+page lists every name. Put your own `.wav`, `.flac`, `.aiff`, `.mp3` or `.ogg` files in the samples folder to add
 samples (`sample :mybank, 2`, `sample :kick`, or `sample "~/path/to/file.wav"`); a file of
 your own with a built-in's name plays instead of it.
 
@@ -243,7 +243,7 @@ To **run** a prebuilt binary:
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, installed on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
 | Disk space | Yes | About 20 MB for the program, plus about 85 MB of cache the first time Ruby is compiled. |
 | Ruby, SuperCollider, Sonic Pi | No | Ruby is built in. No other music software is needed. |
-| Your own samples | Optional | `.wav` files (8/16/24/32-bit or float) or `.flac` files in the samples folder. |
+| Your own samples | Optional | `.wav` (8/16/24/32-bit or float), `.flac`, `.aiff`, `.mp3` or `.ogg` files in the samples folder. |
 | MIDI device | Optional | Linux raw MIDI device (for example `/dev/snd/midiC1D0`) for live MIDI out. |
 | SuperDirt | Optional | Only if you want to send notes to SuperCollider over OSC. |
 
@@ -448,7 +448,7 @@ insert an example into your set. `Esc` returns to the editor.
 
 ### 9. Use your own samples
 
-Put `.wav` files in the samples folder (shown on the Settings page; by default
+Put sound files (`.wav`, `.flac`, `.aiff`, `.mp3` or `.ogg`) in the samples folder (shown on the Settings page; by default
 `~/.local/share/susynth/samples`):
 
 * a folder `samples/kit/` becomes `sample :kit, 0`, `sample :kit, 1`, …
@@ -678,7 +678,6 @@ original (it won't sound the same).
 
 * `control` on an effect only changes sounds that start after it; sounds already playing keep
   the old settings.
-* No sample `onset:`; `.mp3` and `.ogg` sample files can't be loaded
-  (`.wav` and `.flac` can). OSC calls in code are skipped; `midi_*` calls go to the MIDI
+* No sample `onset:`. An `.mp3` keeps the short silence its encoder put at the start. OSC calls in code are skipped; `midi_*` calls go to the MIDI
   device in Settings.
 * Ruby's own `Thread` isn't available; Sonic Pi's `in_thread` and `live_loop` are.

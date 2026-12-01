@@ -1,7 +1,7 @@
 // Package media reads sound files: what a file holds (its format and
 // length) without decoding it, and the whole sound as float samples. It
-// reads WAV and FLAC on its own, in pure Go; more formats are added as
-// decoders with Use. It is the pmin-contracts media.Engine a program
+// reads WAV, FLAC, AIFF, MP3 and Ogg Vorbis, in pure Go; more formats are
+// added as decoders with Use. It is the pmin-contracts media.Engine a program
 // plugs into a module that shows or plays sound.
 //
 // Files are untrusted: every length is checked, a damaged file is an
@@ -27,8 +27,11 @@ type Engine struct {
 	decoders []cm.Decoder
 }
 
-// New returns an engine with the built-in decoders, WAV and FLAC.
-func New() *Engine { return &Engine{decoders: []cm.Decoder{WAV{}, FLAC{}}} }
+// New returns an engine with the built-in decoders: WAV, FLAC, AIFF, MP3
+// and Ogg Vorbis.
+func New() *Engine {
+	return &Engine{decoders: []cm.Decoder{WAV{}, FLAC{}, AIFF{}, MP3{}, Ogg{}}}
+}
 
 // Use adds decoders. One whose Name is already there is skipped, never
 // replaced; skipped lists their names.
@@ -125,4 +128,7 @@ var (
 	_ cm.Engine  = (*Engine)(nil)
 	_ cm.Decoder = WAV{}
 	_ cm.Decoder = FLAC{}
+	_ cm.Decoder = AIFF{}
+	_ cm.Decoder = MP3{}
+	_ cm.Decoder = Ogg{}
 )
