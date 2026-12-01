@@ -130,6 +130,12 @@ are there:
 * With **OSC in** on (Settings), OSC sent to this computer on port 4560 becomes cues, named as
   in Sonic Pi: `sync "/osc*/trigger/kick"` waits for one and gives its arguments, and
   `get "/osc*/trigger/kick"` reads the last. `sync` takes `*` and `?` patterns.
+* **MIDI input** (Settings, Linux): a keyboard or controller's messages become cues as in Sonic
+  Pi: `note_on`, `note_off`, `control_change`, `program_change`, `pitch_bend`,
+  `channel_pressure` and `poly_pressure`, named `/midi:midic1d0:1/note_on` (device, channel).
+  A key played to a loop: `n, vel = sync "/midi*/note_on"` then `play n, amp: vel / 127.0`.
+  A knob mapped to anything: `cc, val = get("/midi*/control_change") || [0, 64]` inside a loop,
+  then use `val`. A note on at velocity 0 arrives as `note_off`.
 * Ruby's own `Set`, and `require 'json'`, `'csv'`, `'stringio'`, `'securerandom'`,
   `'ostruct'`, `'forwardable'`, `'singleton'` and a few more, work with no files on disk. A
   gem that isn't part of Ruby is still a `LoadError`, as it would be on a machine without it.

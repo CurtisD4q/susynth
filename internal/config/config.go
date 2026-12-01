@@ -32,6 +32,7 @@ type Config struct {
 	OSCInPort  int    `json:"osc_in_port"`    // the port they come in on (Sonic Pi's is 4560)
 	MidiDev    string `json:"midi_device"`    // raw MIDI device path, "" = off
 	MidiClock  bool   `json:"midi_clock"`     // send clock/start/stop to the MIDI device
+	MidiIn     string `json:"midi_input"`     // raw MIDI device to take cues from, "" = off
 	SamplesDir string `json:"samples_dir"`    // "" = <data dir>/samples
 }
 

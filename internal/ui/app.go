@@ -28,6 +28,7 @@ import (
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/journal"
 	"github.com/susynth/susynth/internal/live"
+	"github.com/susynth/susynth/internal/midi"
 	"github.com/susynth/susynth/internal/osc"
 	"github.com/susynth/susynth/internal/paths"
 	"github.com/susynth/susynth/internal/rubyvm"
@@ -109,19 +110,21 @@ type App struct {
 	lineEdits []lineEdit  // edits that moved lines, for lighting up code that plays
 	runEpoch  map[int]int // run id -> len(lineEdits) when it ran
 
-	vm        *rubyvm.VM
-	oscIn     *osc.Server // OSC in, when on (outputs.go)
-	feed      *audio.Feed // live audio input, when on (outputs.go)
-	oscInPort int
-	seq       *live.Seq
-	seqCancel context.CancelFunc
-	waitToast bool
-	clipboard string // what ^C or ^X copied last
-	side      sidePane
-	escAt     time.Time
-	escFrom   page
-	laterMsgs chan laterMsg
-	marks     map[int]bool
+	vm         *rubyvm.VM
+	oscIn      *osc.Server // OSC in, when on (outputs.go)
+	feed       *audio.Feed // live audio input, when on (outputs.go)
+	midiIn     *midi.In    // MIDI input, when on (outputs.go)
+	midiInPath string
+	oscInPort  int
+	seq        *live.Seq
+	seqCancel  context.CancelFunc
+	waitToast  bool
+	clipboard  string // what ^C or ^X copied last
+	side       sidePane
+	escAt      time.Time
+	escFrom    page
+	laterMsgs  chan laterMsg
+	marks      map[int]bool
 
 	log       []logLine // session log: errors, puts, cues, what you did
 	logOff    int       // lines above the newest; 0 keeps the latest in view
@@ -234,6 +237,9 @@ func (a *App) shutdown() {
 	if a.feed != nil {
 		a.eng.SetInput(nil)
 		a.feed.Close()
+	}
+	if a.midiIn != nil {
+		a.midiIn.Close()
 	}
 	a.vm.Close()
 	a.eng.SetOutputs(nil)
@@ -829,6 +835,11 @@ func (a *App) finishPrompt(kind, name string) {
 			return
 		}
 		a.cfg.OSCAddr = name
+		a.applyOutputs()
+		a.saveConfig()
+		return
+	case "midiin":
+		a.cfg.MidiIn = name
 		a.applyOutputs()
 		a.saveConfig()
 		return

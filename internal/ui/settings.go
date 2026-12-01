@@ -24,6 +24,7 @@ const (
 	setOSCIn
 	setMidiDev
 	setMidiClock
+	setMidiIn
 	setSamples
 	setAutoLoad
 	setRefresh
@@ -44,6 +45,7 @@ var settingRows = [numSettings]settingRow{
 	setOSCIn:     {"OSC in", "take OSC messages from this computer as cues: sync \"/osc*/trigger\" · Enter to set the port (Sonic Pi's is 4560)"},
 	setMidiDev:   {"MIDI output", "←→ cycle detected devices · Enter to type a device path, e.g. /dev/snd/midiC1D0"},
 	setMidiClock: {"MIDI clock", "send clock, start and stop so external gear follows susynth's tempo"},
+	setMidiIn:    {"MIDI input", "keys and knobs as cues: sync \"/midi*/note_on\", get \"/midi*/control_change\" · ←→ cycle devices · Enter to type a path"},
 	setSamples:   {"Samples", "Enter reloads the samples folder (one sub-folder per bank of .wav files)"},
 	setAutoLoad:  {"Reopen last set", "load the set you were editing when susynth starts"},
 	setRefresh:   {"Screen refresh", "playhead redraw rate; 15 Hz is lighter on slow terminals"},
@@ -89,6 +91,11 @@ func (a *App) settingValue(i int) string {
 		return a.cfg.MidiDev
 	case setMidiClock:
 		return onOff(a.cfg.MidiClock)
+	case setMidiIn:
+		if a.cfg.MidiIn == "" {
+			return "off"
+		}
+		return a.cfg.MidiIn
 	case setSamples:
 		n := 0
 		for _, b := range synth.Banks() {
@@ -189,6 +196,23 @@ func (a *App) changeSetting(i, d int, enter bool) {
 	case setMidiClock:
 		a.cfg.MidiClock = !a.cfg.MidiClock
 		a.applyOutputs()
+	case setMidiIn:
+		if enter {
+			a.startPrompt("midiin", "MIDI input device path (empty = off): ", a.cfg.MidiIn)
+			return
+		}
+		opts := append([]string{""}, midi.Devices()...)
+		idx := 0
+		for k, o := range opts {
+			if o == a.cfg.MidiIn {
+				idx = k
+			}
+		}
+		a.cfg.MidiIn = opts[((idx+d)%len(opts)+len(opts))%len(opts)]
+		if len(opts) == 1 {
+			a.say("no MIDI devices found — press Enter to type a device path", true)
+		}
+		a.applyOutputs()
 	case setSamples:
 		if enter {
 			a.reloadSamples(true)
@@ -239,6 +263,10 @@ func (a *App) applyOutputs() {
 	if err := a.applyOSCIn(); err != nil {
 		problems = append(problems, "OSC in: "+err.Error())
 		a.cfg.OSCIn = false
+	}
+	if err := a.applyMidiIn(); err != nil {
+		problems = append(problems, "MIDI in: "+err.Error())
+		a.cfg.MidiIn = ""
 	}
 	if a.cfg.OSC {
 		if o, err := openOSC(a.cfg.OSCAddr); err != nil {

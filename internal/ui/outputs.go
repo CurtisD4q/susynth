@@ -5,7 +5,9 @@ import (
 
 	"github.com/susynth/susynth/internal/audio"
 	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/midi"
 	"github.com/susynth/susynth/internal/osc"
+	"github.com/susynth/susynth/internal/paths"
 	"github.com/susynth/susynth/internal/rubyvm"
 )
 
@@ -76,11 +78,46 @@ func (a *App) applyInput() {
 			a.eng.SetInput(a.feed)
 		}
 	}
+	a.setCaps()
+}
+
+// setCaps tells Ruby what this machine can do now.
+func (a *App) setCaps() {
 	caps := []string{rubyvm.CapOSC}
 	if a.feed != nil {
 		caps = append(caps, rubyvm.CapSoundIn)
 	}
+	if a.midiIn != nil {
+		caps = append(caps, rubyvm.CapMIDIIn)
+	}
 	if a.vm != nil {
 		a.vm.SetCapabilities(caps)
 	}
+}
+
+// applyMidiIn opens or closes the MIDI input to match the settings. Each
+// message becomes a cue named as in Sonic Pi:
+// "/midi:midic1d0:1/note_on" with the note and velocity.
+func (a *App) applyMidiIn() error {
+	want := paths.Expand(a.cfg.MidiIn)
+	if a.midiIn != nil && a.midiInPath != want {
+		a.midiIn.Close()
+		a.midiIn, a.midiInPath = nil, ""
+	}
+	defer a.setCaps()
+	if want == "" || a.midiIn != nil {
+		return nil
+	}
+	seq, port := a.seq, midi.PortName(want)
+	in, err := midi.OpenIn(want, func(m midi.Message) {
+		if seq == nil || m.Kind == "" {
+			return
+		}
+		seq.ExternalCue(m.Cue(port))
+	})
+	if err != nil {
+		return err
+	}
+	a.midiIn, a.midiInPath = in, want
+	return nil
 }
