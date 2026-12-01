@@ -111,26 +111,28 @@ type App struct {
 	lineEdits []lineEdit  // edits that moved lines, for lighting up code that plays
 	runEpoch  map[int]int // run id -> len(lineEdits) when it ran
 
-	vm         *rubyvm.VM
-	oscIn      *osc.Server // OSC in, when on (outputs.go)
-	lnk        *link.Link  // the Link session, when Link is on (outputs.go)
-	lnkPlaying bool        // the session's transport as last acted on
-	plugs      plugSession // plug-ins for use_plugin, when they can run here
-	plugWhy    string      // why they cannot, otherwise
-	feed       *audio.Feed // live audio input, when on (outputs.go)
-	midiIn     *midi.In    // MIDI input, when on (outputs.go)
-	movesUpTo  uint64      // the last live move Esc w has written
-	midiInPath string
-	oscInPort  int
-	seq        *live.Seq
-	seqCancel  context.CancelFunc
-	waitToast  bool
-	clipboard  string // what ^C or ^X copied last
-	side       sidePane
-	escAt      time.Time
-	escFrom    page
-	laterMsgs  chan laterMsg
-	marks      map[int]bool
+	vm          *rubyvm.VM
+	oscIn       *osc.Server // OSC in, when on (outputs.go)
+	lnk         *link.Link  // the Link session, when Link is on (outputs.go)
+	lnkPlaying  bool        // the session's transport as last acted on
+	plugs       plugSession // plug-ins for use_plugin, when they can run here
+	plugWhy     string      // why they cannot, otherwise
+	plugTouched bool        // a plug-in's sound was changed by hand since the set was opened
+	setFile     string      // the file the set was read from or saved to, when there is one
+	feed        *audio.Feed // live audio input, when on (outputs.go)
+	midiIn      *midi.In    // MIDI input, when on (outputs.go)
+	movesUpTo   uint64      // the last live move Esc w has written
+	midiInPath  string
+	oscInPort   int
+	seq         *live.Seq
+	seqCancel   context.CancelFunc
+	waitToast   bool
+	clipboard   string // what ^C or ^X copied last
+	side        sidePane
+	escAt       time.Time
+	escFrom     page
+	laterMsgs   chan laterMsg
+	marks       map[int]bool
 
 	log       []logLine // session log: errors, puts, cues, what you did
 	logOff    int       // lines above the newest; 0 keeps the latest in view
@@ -211,6 +213,7 @@ func (a *App) loadInitial(o Options, first bool) {
 		if b, err := os.ReadFile(paths.Expand(o.File)); err == nil {
 			text = string(b)
 			a.setName = strings.TrimSuffix(filepath.Base(o.File), ".rb")
+			a.setFile = paths.Expand(o.File)
 		} else {
 			a.setName = strings.TrimSuffix(filepath.Base(o.File), ".rb")
 		}
@@ -220,7 +223,7 @@ func (a *App) loadInitial(o Options, first bool) {
 		if p := filepath.Join(paths.SetsDir(), a.cfg.Set+".rb"); !values.Within(paths.SetsDir(), p) {
 			a.say("not loading "+clean.Line(a.cfg.Set)+": it is outside the sets folder", true)
 		} else if b, err := os.ReadFile(p); err == nil {
-			text, a.setName = string(b), a.cfg.Set
+			text, a.setName, a.setFile = string(b), a.cfg.Set, p
 		}
 	}
 	a.ed = newEditor(text)
@@ -938,6 +941,8 @@ func (a *App) saveSet(name string) {
 		return
 	}
 	a.setName, a.dirty = strings.TrimSuffix(name, ".rb"), false
+	a.setFile = p
+	a.savePlugSounds(p)
 	a.say("saved "+p, false)
 }
 
@@ -956,6 +961,8 @@ func (a *App) loadSet(name string) {
 	a.lineEdits, a.runEpoch = nil, nil // lines from the old code no longer apply
 	a.setName, a.dirty = strings.TrimSuffix(name, ".rb"), false
 	a.errs, a.marks = nil, map[int]bool{}
+	a.setFile = p
+	a.keepPlugSounds(p)
 	a.say("loaded "+a.setName+" — ^E runs a block, Esc-Enter runs everything", false)
 }
 

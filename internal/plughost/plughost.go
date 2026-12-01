@@ -17,7 +17,8 @@
 //	save <h>                                 → state<TAB>base64
 //	restore <h> <base64>
 //	close <h>
-//	preset <h> <file>                        load a preset file (.vstpreset, for VST3)
+//	preset <h> <file|name|sfz:file>          load a preset: a file, one of those listed by its name, or an SFZ file (sfizz)
+//	presets <h>                              → preset<TAB>name<TAB>file|internal<TAB>location<TAB>key …
 //	shm <path> <maxframes>                   map memory shared with susynth
 //	tick <h> <frames> [<events>]             → audio<TAB>base64, without shm
 //
@@ -36,6 +37,7 @@ import (
 	"bufio"
 	"encoding/base64"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -269,6 +271,21 @@ func (h *host) do(f []string) error {
 			return err
 		}
 		return loadPreset(in, f[2])
+	case "presets":
+		in, err := h.inst(f[min(1, len(f)-1)])
+		if err != nil {
+			return err
+		}
+		if pr, ok := in.(plugin.Presetter); ok {
+			clean := strings.NewReplacer("\t", " ", "\n", " ")
+			for _, p := range pr.Presets() {
+				kind := "file"
+				if p.Internal {
+					kind = "internal"
+				}
+				fmt.Fprintf(h.w, "preset\t%s\t%s\t%s\t%s\n", clean.Replace(p.Name), kind, clean.Replace(p.Location), clean.Replace(p.Key))
+			}
+		}
 	case "shm":
 		if err := need(f, 3); err != nil {
 			return err
@@ -324,28 +341,71 @@ func (h *host) do(f []string) error {
 	return nil
 }
 
-// loadPreset gives a plug-in the sound saved in a preset file.
-func loadPreset(in plugin.Instance, path string) error {
+// loadPreset gives a plug-in a sound: a preset file, a preset by its name
+// (one of those the plug-in lists), or, as "sfz:<file>", an SFZ instrument
+// for a sampler that plays them.
+func loadPreset(in plugin.Instance, what string) error {
+	if path, ok := strings.CutPrefix(what, "sfz:"); ok {
+		return loadSFZ(in, path)
+	}
+	pr, ok := in.(plugin.Presetter)
+	if !ok {
+		return fmt.Errorf("%s plug-ins cannot load presets yet", strings.ToUpper(in.Info().Format))
+	}
+	if _, err := os.Stat(what); err == nil {
+		return pr.LoadPreset(plugin.Preset{Location: what})
+	} else if filepath.IsAbs(what) || strings.ContainsAny(what, `/\`) {
+		return err
+	}
+	all := pr.Presets()
+	if len(all) == 0 {
+		// find out why: a plug-in that cannot load any says so
+		if err := pr.LoadPreset(plugin.Preset{Location: what}); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return fmt.Errorf("%s lists no presets, and there is no file %s", in.Info().Name, what)
+	}
+	p, err := plugin.FindPreset(all, what)
+	if err != nil {
+		return err
+	}
+	return pr.LoadPreset(p)
+}
+
+// loadSFZ has sfizz play an SFZ file. sfizz keeps the file's path at the
+// start of its saved state (a version, then the path as a counted string),
+// so the path is swapped in a copy of the state it has and given back.
+func loadSFZ(in plugin.Instance, path string) error {
 	info := in.Info()
-	if info.Format != "vst3" || !strings.EqualFold(filepath.Ext(path), ".vstpreset") {
-		return fmt.Errorf("only .vstpreset files, for VST3 plug-ins, can be loaded so far (%s is %s)", info.Name, strings.ToUpper(info.Format))
+	if !strings.Contains(strings.ToLower(info.Name), "sfizz") {
+		return fmt.Errorf("sfz: needs the sfizz plug-in (use_plugin \"sfizz\", sfz: …); %s cannot be given an SFZ file this way", info.Name)
 	}
-	fi, err := os.Stat(path)
+	if info.Format != "vst3" {
+		return errors.New("sfz: works with sfizz's VST3 form")
+	}
+	if _, err := os.Stat(path); err != nil {
+		return err
+	}
+	st, err := in.SaveState()
 	if err != nil {
 		return err
 	}
-	if fi.Size() > 256<<20 {
-		return fmt.Errorf("%s is too big to be a preset", filepath.Base(path))
-	}
-	b, err := os.ReadFile(path)
+	comp, ctrl, err := vst3.SplitState(st)
 	if err != nil {
 		return err
 	}
-	st, err := vst3.PresetState(b, info.ID)
-	if err != nil {
-		return err
+	if len(comp) < 12 {
+		return errors.New("sfizz's saved state is not in the form expected")
 	}
-	return in.LoadState(st)
+	n := int(binary.LittleEndian.Uint32(comp[8:]))
+	if n < 1 || 12+n > len(comp) {
+		return errors.New("sfizz's saved state is not in the form expected")
+	}
+	out := append([]byte(nil), comp[:8]...)
+	out = binary.LittleEndian.AppendUint32(out, uint32(len(path)+1))
+	out = append(append(out, path...), 0)
+	out = append(out, comp[12+n:]...)
+	return in.LoadState(vst3.JoinState(out, ctrl))
 }
 
 // MaxBlock is the most frames one block may carry.

@@ -123,6 +123,9 @@ func (a *App) applyPlugins() {
 	}
 	a.plugs, a.plugWhy = s, ""
 	a.eng.SetPlugins(s)
+	if a.setFile != "" {
+		a.keepPlugSounds(a.setFile) // the sounds saved with the set that is open
+	}
 	go s.Scan() // the Sounds page and Settings show what it finds
 	a.setCaps()
 }

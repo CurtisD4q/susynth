@@ -285,7 +285,7 @@ func render(args []string) int {
 		tape = plughost.NewTape()
 		defer tape.Close()
 	}
-	closePlugins := openPlugins(vm, e, tape)
+	closePlugins := openPlugins(vm, e, tape, paths.Expand(in))
 	ns, err := live.Render(vm, e, code, *secs, w.Write)
 	closePlugins()
 	if tape != nil && tape.Err() != nil {
@@ -419,7 +419,7 @@ func samplePacks(args []string) int {
 // they are there. Without them (no helper beside susynth, or a system they
 // do not run on yet) it does nothing, and a set's plug-in notes go to a
 // built-in synth. The caller closes what it returns.
-func openPlugins(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape) func() {
+func openPlugins(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape, setFile string) func() {
 	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true,
 		Log: func(text string, warn bool) {
 			if warn {
@@ -431,6 +431,13 @@ func openPlugins(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape) func() {
 		return func() {}
 	}
 	vm.SetCapabilities([]string{rubyvm.CapPlugins})
+	if setFile != "" { // the plug-in sounds saved with the set
+		saved, err := plughost.ReadSaved(setFile)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "susynth:", err)
+		}
+		s.Keep(saved)
+	}
 	if tape == nil {
 		e.SetPlugins(s)
 		return s.Close
@@ -471,6 +478,14 @@ func listPlugins(args []string) int {
 		fmt.Printf("  %-40s %12s %12s %12s\n", "name", "from", "to", "starts at")
 		for _, p := range ps {
 			fmt.Printf("  %-40s %12.6g %12.6g %12.6g\n", p.Name, p.Min, p.Max, p.Default)
+		}
+		if presets, _ := s.Presets(name); len(presets) > 0 {
+			fmt.Printf("\n%d presets. Load one with use_plugin %q, preset: \"name\" (part of a name will do)\n", len(presets), info.Name)
+			for _, p := range presets {
+				fmt.Println("  " + p.Name)
+			}
+		} else {
+			fmt.Printf("\nIt lists no presets. use_plugin %q, preset: \"file\" loads a preset file, if it can read one;\nits sound is also kept with a set when the set is saved.\n", info.Name)
 		}
 		return 0
 	}

@@ -456,3 +456,82 @@ func TestSessionViewAndRestart(t *testing.T) {
 		t.Error("the restarted plug-in should play")
 	}
 }
+
+// peakPlaying plays a note on a ready plug-in and returns how loud it came.
+func peakPlaying(s *Session, name string) float64 {
+	s.Note(name, true, 69, 1, 0)
+	var peak float64
+	for i := 0; i < 4; i++ {
+		s.Tick(480)
+		time.Sleep(15 * time.Millisecond)
+		peak = math.Max(peak, peakOf(s.Out(name)))
+	}
+	s.Note(name, false, 69, 0, 0)
+	s.Tick(480)
+	return peak
+}
+
+// A plug-in's sound is saved with the set and given back when the set is
+// opened again; and a name with a tag ("Test Synth#two") is a copy of the
+// plug-in with a sound of its own.
+func TestSoundKeptWithTheSet(t *testing.T) {
+	set := filepath.Join(t.TempDir(), "song.rb")
+	a, _ := testSession(t, SessionConfig{Wait: true})
+	a.Want("Test Synth")
+	a.Want("Test Synth#two")
+	a.Set("test synth", "Gain", 0.3, 0)
+	a.Tick(480)
+	if err := WriteSaved(set, a.Save()); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := ReadSaved(set)
+	if err != nil || len(saved) != 2 || saved["Test Synth"].ID != "org.susynth.testsynth" {
+		t.Fatalf("saved: %v %v", saved, err)
+	}
+
+	b, _ := testSession(t, SessionConfig{Wait: true})
+	b.Keep(saved)
+	b.Want("test synth")
+	b.Want("test synth#two")
+	if p := peakPlaying(b, "test synth"); p < 0.29 || p > 0.31 {
+		t.Errorf("peak %v, want the 0.3 saved with the set", p)
+	}
+	if p := peakPlaying(b, "test synth#two"); p < 0.49 || p > 0.51 {
+		t.Errorf("the second copy's peak %v, want its own 0.5", p)
+	}
+	// given to one that is playing already (another set is opened)
+	saved["Test Synth#two"] = saved["Test Synth"]
+	b.Keep(saved)
+	if p := peakPlaying(b, "test synth#two"); p < 0.29 || p > 0.31 {
+		t.Errorf("peak %v after the saved sound was given to a playing plug-in", p)
+	}
+	// nothing saved: the file goes
+	if err := WriteSaved(set, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ReadSaved(set); got != nil || err != nil {
+		t.Errorf("after saving nothing: %v %v", got, err)
+	}
+}
+
+// Presets are listed, and one is loaded by its name or part of it.
+func TestPresetByName(t *testing.T) {
+	s, said := testSession(t, SessionConfig{Wait: true})
+	s.Want("test synth")
+	list, ok := s.Presets("test synth")
+	if !ok || len(list) != 2 || list[0].Name != "Loud" || !list[0].Internal {
+		t.Fatalf("presets: %v %v", list, ok)
+	}
+	s.Preset("test synth", "loud")
+	if p := peakPlaying(s, "test synth"); p < 0.89 || p > 0.91 {
+		t.Errorf("peak %v, want the Loud preset's 0.9", p)
+	}
+	s.Preset("test synth", "sof")
+	if p := peakPlaying(s, "test synth"); p < 0.09 || p > 0.11 {
+		t.Errorf("peak %v, want the Soft preset's 0.1", p)
+	}
+	s.Preset("test synth", "no such sound")
+	if !strings.Contains(strings.Join(said(), "\n"), `no preset is called "no such sound"`) {
+		t.Errorf("a wrong name should be said: %v", said())
+	}
+}

@@ -157,3 +157,50 @@ func (r *Registry) Scan() ([]Info, error) {
 
 // ErrNoFormat means no registered format reads a plug-in.
 var ErrNoFormat = errors.New("no plug-in format can load this")
+
+// Preset is one sound a plug-in can be given: a file, or one it carries
+// inside itself.
+type Preset struct {
+	Name string `json:"name"`
+	// Location is the preset's file; for one inside the plug-in (Internal),
+	// whatever the plug-in calls the place it is kept.
+	Location string `json:"location,omitempty"`
+	// Key picks one preset out of a place that holds several.
+	Key      string `json:"key,omitempty"`
+	Internal bool   `json:"internal,omitempty"`
+}
+
+// Presetter is an Instance that lists the presets it can find and loads
+// them. LoadPreset also takes a Preset with only its Location set: a file
+// the user named.
+type Presetter interface {
+	Presets() []Preset
+	LoadPreset(p Preset) error
+}
+
+// FindPreset picks the preset a name means: the whole name whatever its
+// case, or, failing that, the only one whose name contains it.
+func FindPreset(all []Preset, name string) (Preset, error) {
+	want := strings.ToLower(strings.TrimSpace(name))
+	var part []Preset
+	for _, p := range all {
+		n := strings.ToLower(p.Name)
+		if n == want {
+			return p, nil
+		}
+		if strings.Contains(n, want) {
+			part = append(part, p)
+		}
+	}
+	switch {
+	case len(part) == 1:
+		return part[0], nil
+	case len(part) == 0:
+		return Preset{}, fmt.Errorf("no preset is called %q", name)
+	}
+	names := make([]string, 0, 4)
+	for _, p := range part[:min(3, len(part))] {
+		names = append(names, p.Name)
+	}
+	return Preset{}, fmt.Errorf("%q fits %d presets (%s…): give more of the name", name, len(part), strings.Join(names, ", "))
+}

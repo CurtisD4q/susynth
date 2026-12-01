@@ -2231,24 +2231,42 @@ def __plugin_want(name, preset = nil)
     return
   end
   if preset
-    raise ArgumentError, "preset: is the path of a preset file, like preset: \"~/sounds/keys.vstpreset\"" unless preset.is_a?(String) && !preset.strip.empty?
+    raise ArgumentError, "preset: is a preset's name or the path of a preset file, like preset: \"Bright Pad\" or preset: \"~/sounds/keys.vstpreset\"" unless preset.is_a?(String) && !preset.strip.empty?
     name = "#{name}\x1f#{preset.strip.tr("\x1f", " ")}"
   end
   __emit("gu", name, {})
 end
 
-# use_plugin "sfizz", preset: "~/sounds/piano.vstpreset" also loads a preset
-# file: the plug-in's sound as a VST3 host saved it.
-def use_plugin(name, preset: nil, &blk)
+# sfz: turns use_plugin sfz: "~/sounds/piano.sfz" into the sfizz plug-in
+# playing that SFZ instrument. Each file gets a copy of sfizz of its own
+# (named "sfizz#piano" here), so several can play at once.
+def __plugin_sfz(name, preset, sfz)
+  return [name, preset] unless sfz
+  raise ArgumentError, "sfz: is the path of an SFZ file, like sfz: \"~/sounds/piano.sfz\"" unless sfz.is_a?(String) && !sfz.strip.empty?
+  raise ArgumentError, "give sfz: or preset:, not both" if preset
+  name = "sfizz" if name.nil?
+  name = name.to_s
+  name = "#{name}##{File.basename(sfz.strip, ".*")}" unless name.include?("#")
+  [name, "sfz:#{sfz.strip}"]
+end
+
+# use_plugin "Surge XT", preset: "Bright Pad" also loads a preset: one the
+# plug-in lists (susynth plugins "Surge XT" shows them; part of a name will
+# do) or a preset file (preset: "~/sounds/piano.vstpreset").
+# use_plugin sfz: "~/sounds/piano.sfz" plays an SFZ instrument with sfizz.
+# use_plugin "Dexed#2" is a second copy of Dexed, with a sound of its own.
+def use_plugin(name = nil, preset: nil, sfz: nil, &blk)
   raise ArgumentError, "use_plugin does not take a block, use with_plugin" if blk
+  name, preset = __plugin_sfz(name, preset, sfz)
   n = __plugin_name(name)
   __top_set(:plugin, n)
   __plugin_want(n, preset)
   n
 end
 
-def with_plugin(name, preset: nil, &blk)
+def with_plugin(name = nil, preset: nil, sfz: nil, &blk)
   raise ArgumentError, "with_plugin needs a block" unless blk
+  name, preset = __plugin_sfz(name, preset, sfz)
   n = __plugin_name(name)
   __plugin_want(n, preset)
   __with(:plugin, n, &blk)

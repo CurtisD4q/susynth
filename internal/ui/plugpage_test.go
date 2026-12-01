@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -17,7 +18,25 @@ type fakePlugs struct {
 	restarted []string
 	reloaded  []string
 	scans     int
+	sets      []string
+	presets   []string
+	kept      map[string]plughost.Saved
 }
+
+func (f *fakePlugs) Set(name, param string, v float64, at int) {
+	f.sets = append(f.sets, fmt.Sprintf("%s %s=%g", name, param, v))
+}
+func (f *fakePlugs) Preset(name, preset string) { f.presets = append(f.presets, name+" "+preset) }
+func (f *fakePlugs) Presets(name string) ([]plugin.Preset, bool) {
+	if name != "Dexed" {
+		return nil, true
+	}
+	return []plugin.Preset{{Name: "Bright Pad", Internal: true}, {Name: "E.Piano 1", Location: "/home/me/presets/Keys/E.Piano 1.syx"}}, true
+}
+func (f *fakePlugs) Save() map[string]plughost.Saved {
+	return map[string]plughost.Saved{"Dexed": {ID: "dexed", Format: "clap", State: []byte("its sound")}}
+}
+func (f *fakePlugs) Keep(saved map[string]plughost.Saved) { f.kept = saved }
 
 func (f *fakePlugs) Want(name string) { f.wanted = append(f.wanted, name) }
 func (f *fakePlugs) Plugs() []plughost.PlugView {
@@ -135,6 +154,41 @@ func TestPluginControls(t *testing.T) {
 	a.plugKey(rk('i'))
 	if !strings.Contains(a.ed.Text(), `plugin_set "Dexed", "Cutoff", 0.4`) {
 		t.Errorf("i should insert the control at its present value:\n%s", a.ed.Text())
+	}
+	// + moves a control now; the sound is then kept with the set
+	a.gotoPage(pagePlugins)
+	a.openPlug(nil, "Dexed")
+	a.ps.sel = 0
+	a.plugKey(rk('+'))
+	if len(f.sets) != 1 || !strings.HasPrefix(f.sets[0], "Dexed Cutoff=0.42") || !a.dirty {
+		t.Errorf("+ should move the control a step: %v", f.sets)
+	}
+	// s shows the presets; p tries one, i puts it in the set
+	a.plugKey(rk('s'))
+	text = strings.Join(a.drawText(140, 40), "\n")
+	for _, want := range []string{"Presets of Dexed", "Bright Pad", "in the plug-in", "E.Piano 1", "Keys"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the presets should show %q\n%s", want, text)
+		}
+	}
+	a.ps.sel = 1
+	a.plugKey(rk('p'))
+	if len(f.presets) != 1 || f.presets[0] != "Dexed E.Piano 1" {
+		t.Errorf("p should load the preset: %v", f.presets)
+	}
+	a.plugKey(rk('i'))
+	if !strings.Contains(a.ed.Text(), `use_plugin "Dexed", preset: "E.Piano 1"`) {
+		t.Errorf("i should put the preset in the set:\n%s", a.ed.Text())
+	}
+	// saving the set keeps the plug-ins' sounds beside it; opening it gives them back
+	a.saveSet("kept")
+	if saved, err := plughost.ReadSaved(a.setFile); err != nil || string(saved["Dexed"].State) != "its sound" {
+		t.Errorf("saved beside %s: %v %v", a.setFile, saved, err)
+	}
+	f.kept = nil
+	a.loadSet("kept")
+	if string(f.kept["Dexed"].State) != "its sound" {
+		t.Errorf("opening the set should give the sounds back: %v", f.kept)
 	}
 	a.gotoPage(pagePlugins)
 	a.openPlug(nil, "Vital")

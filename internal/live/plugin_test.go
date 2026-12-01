@@ -318,3 +318,28 @@ func TestTranslatePluginEvents(t *testing.T) {
 		t.Errorf("%+v %v", h, err)
 	}
 }
+
+// A preset is asked for by name from code, two copies of one plug-in each
+// keep a sound of their own, and sfz: without sfizz installed says what is
+// missing and the set plays on.
+func TestPresetsAndCopiesFromCode(t *testing.T) {
+	peakOf := func(b []float32) (p float64) {
+		for _, v := range b {
+			p = math.Max(p, math.Abs(float64(v)))
+		}
+		return p
+	}
+	loud, _, _ := pluginRender(t, "use_plugin \"Test Synth\", preset: \"Loud\"\nplay :a4, sustain: 0.5\nsleep 1\n", 0.5, false)
+	soft, _, said := pluginRender(t, "use_plugin \"Test Synth#b\", preset: \"soft\"\nplay :a4, sustain: 0.5\nsleep 1\n", 0.5, false)
+	if l, s := peakOf(loud), peakOf(soft); s < 0.01 || l < 8*s {
+		t.Errorf("Loud peaks at %v and Soft at %v: the presets were not loaded (%v)", l, s, said)
+	}
+	both, _, _ := pluginRender(t, "use_plugin \"Test Synth\", preset: \"Loud\"\nplay :a4, sustain: 0.5\nuse_plugin \"Test Synth#b\", preset: \"soft\"\nplay :a4, sustain: 0.5\nsleep 1\n", 0.5, false)
+	if b, want := peakOf(both), peakOf(loud)+peakOf(soft); math.Abs(b-want) > 0.02*want {
+		t.Errorf("two copies together peak at %v, want %v", b, want)
+	}
+	_, _, said = pluginRender(t, "use_plugin sfz: \"~/piano.sfz\"\nplay :a4\nsleep 1\n", 0.25, false)
+	if !strings.Contains(strings.Join(said, "\n"), `"sfizz#piano"`) {
+		t.Errorf("sfz: should ask for a copy of sfizz named after the file: %v", said)
+	}
+}

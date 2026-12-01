@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/susynth/susynth/internal/plugin"
@@ -186,5 +187,55 @@ func TestEveryDeclaredPortIsReal(t *testing.T) {
 	// left passes through, right at half each time: the main pair, in and out
 	if buf[0] != 0.25 || buf[1] != 0.25/8 || buf[398] != 0.25 {
 		t.Errorf("through the main ports: %v %v", buf[0], buf[1])
+	}
+}
+
+// Presets: the ones a plug-in carries and the files in the folders it
+// names are listed, those meant for another plug-in are left out, and each
+// loads.
+func TestPresets(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "Quiet Keys.tsp"), []byte("0.25"), 0o644)
+	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("not a preset"), 0o644)
+	t.Setenv("TESTSYNTH_PRESETS", dir)
+	lib, err := Open(buildPlugin(t, "testsynth"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := lib.New("org.susynth.testsynth")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	ps := in.Presets()
+	var names []string
+	for _, p := range ps {
+		names = append(names, p.Name)
+	}
+	if strings.Join(names, ",") != "Loud,Quiet Keys,Soft" {
+		t.Fatalf("presets: %v", names)
+	}
+	for _, c := range []struct {
+		name string
+		gain float64
+	}{{"loud", 0.9}, {"quiet", 0.25}, {"Soft", 0.1}} {
+		p, err := plugin.FindPreset(ps, c.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := in.LoadPreset(p); err != nil {
+			t.Fatal(err)
+		}
+		if v, _ := in.Value(7); v != c.gain {
+			t.Errorf("after %s the gain is %v, want %v", p.Name, v, c.gain)
+		}
+	}
+	if err := in.LoadPreset(plugin.Preset{Location: filepath.Join(dir, "notes.txt")}); err == nil {
+		t.Error("a file that is no preset loaded")
+	}
+	if _, err := plugin.FindPreset(ps, "o"); err == nil || !strings.Contains(err.Error(), "fits") {
+		t.Errorf("an unclear name: %v", err)
 	}
 }

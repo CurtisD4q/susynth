@@ -54,6 +54,8 @@ type Session struct {
 	said  map[string]bool
 	shut  bool
 
+	kept map[string]Saved // sounds saved with the set, by plug-in name, to give back
+
 	scanMu sync.Mutex // one look through the plug-in folders at a time
 	scans  int        // how many have finished
 
@@ -82,11 +84,15 @@ type plug struct {
 	sets map[uint32]float64 // every parameter a set has changed, to put back
 	keys map[int]bool       // the notes held down
 
-	state  []byte // its settings when it loaded
-	failed error
-	early  map[string]float64 // controls set before it had loaded, by name
-	preset string             // the preset file a set asked for, and
-	loaded string             // the one it has
+	state   []byte // its settings when it loaded, or when last saved or given back
+	inState string // the preset those settings already hold
+
+	presets    []plugin.Preset
+	presetsGot int32 // 0 not asked, 1 asking, 2 listed
+	failed     error
+	early      map[string]float64 // controls set before it had loaded, by name
+	preset     string             // the preset file a set asked for, and
+	loaded     string             // the one it has
 
 	blocks, late, crashes atomic.Int64
 
@@ -359,7 +365,7 @@ func (p *plug) load() {
 		p.life.To(plugin.Closed)
 		s.log(true, "plug-in %q: %v; :%s plays in its place", p.name, err, plugin.StandIn(plugin.Info{Kind: plugin.Instrument}))
 	}
-	info, err := s.find(p.name) // looks again when it is not known: it may have been installed since
+	info, err := s.find(BaseName(p.name)) // looks again when it is not known: it may have been installed since
 	if err != nil {
 		fail(err)
 		return
@@ -391,12 +397,8 @@ func (p *plug) load() {
 		fail(err)
 		return
 	}
-	if st, err := p.ask(10*time.Second, "save\t1"); err == nil {
-		for _, l := range st {
-			if f := strings.SplitN(l, "\t", 2); f[0] == "state" && len(f) == 2 {
-				p.state, _ = base64.StdEncoding.DecodeString(f[1])
-			}
-		}
+	if !p.giveBack() {
+		p.state, _ = p.save()
 	}
 	p.syncPreset()
 	p.life.To(plugin.Loaded)
@@ -409,6 +411,170 @@ func (p *plug) load() {
 		s.Set(p.name, param, v, 0)
 	}
 	s.log(false, "plug-in %s is ready", info.Name)
+}
+
+// BaseName is the plug-in a name asks for: "sfizz#piano" is a copy of sfizz
+// of its own, called piano, so one plug-in can be used twice in a set with
+// different sounds.
+func BaseName(name string) string {
+	if i := strings.Index(name, "#"); i > 0 {
+		return strings.TrimSpace(name[:i])
+	}
+	return name
+}
+
+// Saved is a plug-in's sound as kept with a set.
+type Saved struct {
+	// ID and Format are the plug-in it was saved from: it is only given
+	// back to the same one.
+	ID     string `json:"id"`
+	Format string `json:"format"`
+	// Preset is the preset the plug-in had been asked for: the state holds
+	// it already, so it is not loaded again on top.
+	Preset string `json:"preset,omitempty"`
+	State  []byte `json:"state"`
+}
+
+// save asks the plug-in for its settings. The caller holds the lock.
+func (p *plug) save() ([]byte, error) {
+	st, err := p.ask(10*time.Second, "save\t1")
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range st {
+		if f := strings.SplitN(l, "\t", 2); f[0] == "state" && len(f) == 2 {
+			return base64.StdEncoding.DecodeString(f[1])
+		}
+	}
+	return nil, errors.New("it gave no state")
+}
+
+// giveBack restores the sound kept with the set, if there is one for this
+// plug-in. The caller holds the lock.
+func (p *plug) giveBack() bool {
+	p.s.mu.Lock()
+	k, ok := p.s.kept[key(p.name)]
+	p.s.mu.Unlock()
+	if !ok || len(k.State) == 0 || k.ID != p.info.ID || k.Format != p.info.Format {
+		return false
+	}
+	if _, err := p.ask(60*time.Second, "restore\t1\t%s", base64.StdEncoding.EncodeToString(k.State)); err != nil {
+		p.s.log(true, "plug-in %s: the sound saved with the set would not load: %v", p.info.Name, strings.TrimPrefix(err.Error(), "refused: "))
+		return false
+	}
+	p.state = k.State
+	p.evmu.Lock()
+	p.inState = k.Preset
+	if p.preset == k.Preset || p.preset == "" {
+		p.loaded = p.preset // the state holds it
+	}
+	p.evmu.Unlock()
+	return true
+}
+
+// Save is every ready plug-in's sound, by the name the set uses for it, to
+// keep with the set. It waits for each plug-in to answer.
+func (s *Session) Save() map[string]Saved {
+	s.mu.Lock()
+	order := append([]*plug(nil), s.order...)
+	s.mu.Unlock()
+	out := map[string]Saved{}
+	for _, p := range order {
+		if !p.life.State().Sounding() {
+			continue
+		}
+		select {
+		case p.lock <- struct{}{}:
+		case <-time.After(5 * time.Second):
+			continue
+		}
+		st, err := p.save()
+		if err == nil && p.life.State().Sounding() {
+			p.evmu.Lock()
+			preset := p.loaded
+			p.inState = preset
+			p.evmu.Unlock()
+			p.state = st // a crash now puts it back as it was saved
+			out[p.name] = Saved{ID: p.info.ID, Format: p.info.Format, Preset: preset, State: st}
+		}
+		<-p.lock
+	}
+	return out
+}
+
+// Keep takes the sounds saved with a set: each is given to its plug-in when
+// it loads, or now if it is playing already.
+func (s *Session) Keep(saved map[string]Saved) {
+	s.mu.Lock()
+	s.kept = map[string]Saved{}
+	for name, v := range saved {
+		s.kept[key(name)] = v
+	}
+	order := append([]*plug(nil), s.order...)
+	kept := s.kept
+	s.mu.Unlock()
+	for _, p := range order {
+		if _, ok := kept[key(p.name)]; !ok || !p.life.State().Sounding() {
+			continue
+		}
+		apply := func() {
+			p.lock <- struct{}{}
+			defer func() { <-p.lock }()
+			if p.life.State().Sounding() && p.giveBack() {
+				p.evmu.Lock()
+				clear(p.sets) // what was set by hand before is in the past
+				p.evmu.Unlock()
+				p.syncPreset()
+			}
+		}
+		if s.cfg.Wait {
+			apply()
+		} else {
+			go apply()
+		}
+	}
+}
+
+// Presets lists the presets a plug-in offers, once it has been asked: the
+// first call for a ready plug-in starts the asking and ok is false until
+// the list is in.
+func (s *Session) Presets(name string) (list []plugin.Preset, ok bool) {
+	p := s.plug(name)
+	if p == nil || !p.life.State().Sounding() {
+		return nil, false
+	}
+	if atomic.CompareAndSwapInt32(&p.presetsGot, 0, 1) {
+		read := func() {
+			p.lock <- struct{}{}
+			defer func() { <-p.lock }()
+			lines, err := p.ask(120*time.Second, "presets\t1")
+			if err != nil {
+				atomic.StoreInt32(&p.presetsGot, 0)
+				return
+			}
+			var out []plugin.Preset
+			for _, l := range lines {
+				if f := strings.Split(l, "\t"); f[0] == "preset" && len(f) >= 5 {
+					out = append(out, plugin.Preset{Name: f[1], Internal: f[2] == "internal", Location: f[3], Key: f[4]})
+				}
+			}
+			p.evmu.Lock()
+			p.presets = out
+			p.evmu.Unlock()
+			atomic.StoreInt32(&p.presetsGot, 2)
+		}
+		if s.cfg.Wait {
+			read()
+		} else {
+			go read()
+		}
+	}
+	if atomic.LoadInt32(&p.presetsGot) != 2 {
+		return nil, false
+	}
+	p.evmu.Lock()
+	defer p.evmu.Unlock()
+	return p.presets, true
 }
 
 // Preset has a plug-in load a preset file (a .vstpreset, for a VST3
@@ -560,7 +726,7 @@ func (p *plug) crashed(gone bool) {
 		}
 		if err == nil {
 			p.evmu.Lock()
-			p.loaded = ""
+			p.loaded = p.inState // the saved settings may hold the preset already
 			p.evmu.Unlock()
 			p.syncPreset()
 		}

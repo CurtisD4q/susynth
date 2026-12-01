@@ -21,12 +21,12 @@
       Tab the master's controls                                                                             │
       Plug-ins               Enter a plug-in's controls · p play a note · i insert · / search · r look      │
       again · x restart · l reload its preset                                                               │
+      in a plug-in: + - change a control now · s its presets (p loads one) · saving the set keeps each      │
+      plug-in's sound                                                                                       │
                                                                                                             │
       PLAYING                                                                                               │
       ^E                     run the block under the cursor (the whole live_loop; ┊ marks it)               │
       Esc Enter              run the whole buffer, like Sonic Pi's Run                                      │
       ^G                     stop every live_loop and thread, like Sonic Pi's Stop                          │
-      ^P                     stop, or run the whole buffer again                                            │
-      ^R                     start / stop recording a WAV                                                   │
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
   ↑↓ PgUp PgDn scroll   m pages   ^Q quit

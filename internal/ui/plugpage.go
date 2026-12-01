@@ -2,11 +2,13 @@ package ui
 
 import (
 	"fmt"
+	"math"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/CurtisD4q/pmin-base/clean"
 	txt "github.com/CurtisD4q/pmin-base/text"
 	mint "github.com/CurtisD4q/pmin-kit"
 
@@ -32,6 +34,9 @@ type plugSession interface {
 	Err(name string) error
 	Restart(name string)
 	ReloadPreset(name string) bool
+	Presets(name string) ([]plugin.Preset, bool)
+	Save() map[string]plughost.Saved
+	Keep(saved map[string]plughost.Saved)
 	Close()
 }
 
@@ -216,6 +221,10 @@ func (a *App) plugScreen(s *mint.Screen) {
 
 // plugControlsScreen is one plug-in's controls.
 func (a *App) plugControlsScreen(s *mint.Screen) {
+	if a.ps.presets {
+		a.plugPresetsScreen(s)
+		return
+	}
 	name := a.ps.plug
 	a.plugs.Want(name) // its controls can only be read once it is loaded
 	title := "Controls of " + name
@@ -260,7 +269,7 @@ func (a *App) plugControlsScreen(s *mint.Screen) {
 	s.Sections = []mint.Section{{Name: title, Rows: []mint.Row{table}}}
 	s.Refresh = func(s *mint.Screen) {
 		a.syncSel(s)
-		line := "Enter or i puts plugin_set for this control in your set · / searches · ← goes back to the plug-ins"
+		line := "+ and - change it now (kept when the set is saved) · Enter or i puts plugin_set in your set · s shows presets · / searches · ← goes back"
 		switch st := a.plugs.Status(name); {
 		case st == plugin.Pending:
 			line = name + " is loading: its controls appear when it is ready · ← goes back"
@@ -275,6 +284,144 @@ func (a *App) plugControlsScreen(s *mint.Screen) {
 	}
 }
 
+// plugPresets is the presets of the plug-in shown, less those the search
+// leaves out; ok is false while they are still being listed.
+func (a *App) plugPresets() ([]plugin.Preset, bool) {
+	if a.plugs == nil || a.ps.plug == "" {
+		return nil, true
+	}
+	all, ok := a.plugs.Presets(a.ps.plug)
+	var out []plugin.Preset
+	for _, p := range all {
+		if a.plugMatches(p.Name) {
+			out = append(out, p)
+		}
+	}
+	return out, ok
+}
+
+// plugPresetsScreen lists one plug-in's presets.
+func (a *App) plugPresetsScreen(s *mint.Screen) {
+	name := a.ps.plug
+	a.plugs.Want(name)
+	title := "Presets of " + name
+	if a.ps.find != "" {
+		title += ", with “" + a.ps.find + "”"
+	}
+	table := mint.Table(mint.TableOpts{
+		ID:      "plugpre",
+		Headers: []string{"Preset", "Kept"},
+		Columns: []mint.Column{{}, {Dim: true}},
+		Get: func() [][]string {
+			list, _ := a.plugPresets()
+			rows := make([][]string, 0, len(list))
+			for _, p := range list {
+				where := "in the plug-in"
+				if !p.Internal {
+					where = clean.Line(filepath.Base(filepath.Dir(p.Location)))
+				}
+				rows = append(rows, []string{clean.Line(p.Name), where})
+			}
+			return rows
+		},
+		OnSelect: func(c *mint.Ctx, i int, _ []string) {
+			a.ctx = c
+			defer func() { a.ctx = nil }()
+			a.ps.sel = i
+			a.insertPreset()
+		},
+		Empty: "",
+	})
+	s.Sections = []mint.Section{{Name: title, Rows: []mint.Row{table}}}
+	s.Refresh = func(s *mint.Screen) {
+		a.syncSel(s)
+		list, ok := a.plugPresets()
+		line := "p loads it and plays a note · Enter or i puts it in your set · s shows the controls · / searches · ← goes back"
+		switch st := a.plugs.Status(name); {
+		case st == plugin.Pending:
+			line = name + " is loading: its presets appear when it is ready · ← goes back"
+		case st == plugin.Failed:
+			line = name + " would not load: " + fmt.Sprint(a.plugs.Err(name)) + " · ← goes back"
+		case !ok:
+			line = "listing " + name + "'s presets…"
+		case len(list) == 0 && a.ps.find != "":
+			line = "no preset of " + name + " has “" + a.ps.find + "” in its name · / searches again (empty shows them all)"
+		case len(list) == 0:
+			line = name + " lists no presets: shape its sound on the controls (s) and save the set to keep it · ← goes back"
+		}
+		s.Dock = []mint.Section{{Rows: []mint.Row{mint.Note(line)}}}
+	}
+}
+
+// selectedPreset is the preset under the cursor.
+func (a *App) selectedPreset() (plugin.Preset, bool) {
+	list, _ := a.plugPresets()
+	if a.ps.sel < 0 || a.ps.sel >= len(list) {
+		return plugin.Preset{}, false
+	}
+	return list[a.ps.sel], true
+}
+
+// insertPreset puts use_plugin with the preset under the cursor at the end
+// of the set.
+func (a *App) insertPreset() {
+	if p, ok := a.selectedPreset(); ok {
+		a.insertExample(soundItem{example: fmt.Sprintf("use_plugin %q, preset: %q\nplay :e3, sustain: 1", a.ps.plug, p.Name)})
+	}
+}
+
+// nudgeControl moves the control under the cursor a step, now. It is not
+// in the code: the plug-in's sound is kept with the set when it is saved.
+func (a *App) nudgeControl(dir float64) {
+	cs := a.plugControls()
+	if a.ps.sel < 0 || a.ps.sel >= len(cs) {
+		return
+	}
+	if a.plugs.Status(a.ps.plug) != plugin.Ready {
+		return
+	}
+	c := cs[a.ps.sel]
+	v := c.Default
+	if set, ok := a.plugs.Values(a.ps.plug)[c.ID]; ok {
+		v = set
+	}
+	v = math.Max(c.Min, math.Min(c.Max, v+dir*(c.Max-c.Min)/50))
+	a.plugs.Set(a.ps.plug, c.Name, v, 0)
+	a.ps.ctl = nil
+	a.plugTouched = true
+	a.dirty = true
+	a.say(fmt.Sprintf("%s: %s is %s — save the set to keep it", a.ps.plug, c.Name, num(v)), false)
+}
+
+// savePlugSounds keeps the plug-ins' sounds beside the set at path.
+func (a *App) savePlugSounds(path string) {
+	if a.plugs == nil {
+		return
+	}
+	saved := a.plugs.Save()
+	if len(saved) == 0 && !a.plugTouched {
+		// nothing is playing: what was kept before stays, rather than be
+		// lost because the set was saved before its plug-ins had loaded
+		return
+	}
+	if err := plughost.WriteSaved(path, saved); err != nil {
+		a.say("the plug-ins' sounds were not saved: "+err.Error(), true)
+	}
+}
+
+// keepPlugSounds gives the plug-ins the sounds kept beside the set at path.
+func (a *App) keepPlugSounds(path string) {
+	if a.plugs == nil {
+		return
+	}
+	saved, err := plughost.ReadSaved(path)
+	if err != nil {
+		a.say("the plug-ins' saved sounds could not be read: "+err.Error(), true)
+	}
+	a.plugs.Keep(saved)
+	a.plugTouched = false
+}
+
 // reopen builds the page shown again, when what it lists has changed shape.
 func (a *App) reopen() {
 	if a.ctx != nil {
@@ -284,7 +431,7 @@ func (a *App) reopen() {
 
 // openPlug shows one plug-in's controls.
 func (a *App) openPlug(c *mint.Ctx, name string) {
-	a.ps.plug, a.ps.find, a.ps.sel, a.ps.ctl = name, "", 0, nil
+	a.ps.plug, a.ps.find, a.ps.sel, a.ps.ctl, a.ps.presets = name, "", 0, nil, false
 	if c != nil {
 		c.Page(int(pagePlugins))
 	}
@@ -370,8 +517,24 @@ func (a *App) plugKey(k key) {
 	if a.ps.plug != "" { // one plug-in's controls
 		switch {
 		case k.kind == kLeft, k.kind == kBackspace:
-			a.ps.plug, a.ps.find, a.ps.sel, a.ps.ctl = "", "", 0, nil
+			a.ps.plug, a.ps.find, a.ps.sel, a.ps.ctl, a.ps.presets = "", "", 0, nil, false
 			a.reopen()
+		case isRune('s'):
+			a.ps.presets, a.ps.find, a.ps.sel = !a.ps.presets, "", 0
+			a.reopen()
+		case a.ps.presets && (isRune('i') || k.kind == kEnter):
+			a.insertPreset()
+		case a.ps.presets && isRune('p'):
+			if p, ok := a.selectedPreset(); ok {
+				a.plugs.Preset(a.ps.plug, p.Name)
+				a.plugTouched, a.dirty = true, true
+				a.auditionPlug(a.ps.plug)
+			}
+		case a.ps.presets:
+		case isRune('+'), isRune('='):
+			a.nudgeControl(1)
+		case isRune('-'), isRune('_'):
+			a.nudgeControl(-1)
 		case isRune('i'), k.kind == kEnter:
 			a.insertControl()
 		case isRune('p'):

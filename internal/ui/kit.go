@@ -309,7 +309,10 @@ func (a *App) hints(p page) string {
 		return "arrows select and move the fader   u mute   s solo   , . filter   0 unity   Tab master   m pages"
 	case pagePlugins:
 		if a.ps.plug != "" {
-			return "↑↓ select   ⏎ insert plugin_set   p play   / search   ← back   m pages   ^Q quit"
+			if a.ps.presets {
+				return "↑↓ select   p load and play   ⏎ insert   s controls   / search   ← back   m pages   ^Q quit"
+			}
+			return "↑↓ select   + - change   ⏎ insert plugin_set   p play   s presets   / search   ← back   m pages"
 		}
 		return "↑↓ select   ⏎ controls   p play   i insert   / search   r rescan   x restart   l preset   m pages"
 	case pageHelp:

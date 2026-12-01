@@ -428,7 +428,13 @@ func (s *Seq) dispatch(ms []rubyvm.Msg, waits string) {
 				if host := s.Eng.Plugins(); host != nil {
 					host.Want(name)
 					if preset != "" {
-						host.Preset(name, paths.Expand(preset))
+						// a file's path, a preset's name, or sfz:<file>
+						if f, ok := strings.CutPrefix(preset, "sfz:"); ok {
+							preset = "sfz:" + paths.Expand(f)
+						} else {
+							preset = paths.Expand(preset)
+						}
+						host.Preset(name, preset)
 					}
 				}
 				if k == "gu" {

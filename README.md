@@ -658,7 +658,9 @@ end
 with_plugin "Dexed" do
   play :c2
 end
-use_plugin "sfizz", preset: "~/sounds/piano.vstpreset"   # a VST3 preset file
+use_plugin "Six Sines", preset: "Bass 1"        # one of the plug-in's presets, by name
+use_plugin sfz: "~/sounds/piano.sfz"            # an SFZ instrument, played by sfizz
+use_plugin "Dexed#2"                            # a second copy of Dexed, with its own sound
 ```
 
 ![A set playing Dexed, Surge XT and the sfizz piano; the Tracks pane marks each loop's plug-in](screenshots/play-plugins.png)
@@ -680,7 +682,8 @@ The **Plug-ins** page (after Mixer) has it all in one place: the plug-ins the se
 playing, each with its state, the loops that play it, its preset, how many blocks came too
 late to be heard and how often it has crashed; then every instrument installed. `Enter`
 opens a plug-in's controls, with their ranges and what the set has set them to (`/`
-searches: some plug-ins have thousands), and `i` there puts `plugin_set` in your set. `p`
+searches: some plug-ins have thousands); `i` there puts `plugin_set` in your set, `+` and
+`-` change the control at once, and `s` swaps to the plug-in's presets. `p`
 plays a note, `i` puts `use_plugin` in your set, `r` looks for plug-ins again, `x` starts
 one afresh and `l` loads its preset again.
 
@@ -688,9 +691,26 @@ one afresh and `l` loads its preset again.
 |---|---|
 | ![The Plug-ins page](screenshots/plugins.png) **The Plug-ins page:** what the set plays and how each is doing (`◆` ready, `◌` loading, `!` not installed, so `:prophet` plays instead), then everything installed. | ![A plug-in's controls](screenshots/plugin-controls.png) **A plug-in's controls:** each with its range, where it starts, and what the set has set it to (`●`). |
 
-`preset:` loads a `.vstpreset` file into a VST3 plug-in: the file a VST3 host's "save
-preset" writes, and the kind many plug-ins come with. It is how a plug-in that needs a
-file chosen in its window (a sampler's instrument, say) gets one here.
+**A plug-in's sound** comes four ways:
+
+* **`preset:` by name.** `susynth plugins "Six Sines"` lists a plug-in's presets after its
+  controls, and so does `s` on its page. Part of a name is enough when it fits one. A CLAP
+  plug-in lists presets when it has CLAP's preset-load (Surge XT and Six Sines do; Dexed
+  and Odin 2 do not); a VST3 plug-in lists the `.vstpreset` files in the usual folders
+  (`~/.vst3/presets/<vendor>/<plug-in>/`, `/usr/share/vst3/presets/…`, `VST3_PRESET_PATH`).
+* **`preset:` with a file**: a `.vstpreset` for a VST3 plug-in, or a file the CLAP plug-in
+  reads itself (an `.fxp` for Surge XT).
+* **`sfz:`**: `use_plugin sfz: "piano.sfz"` has the sfizz plug-in (VST3) play an SFZ
+  instrument. Each file gets its own copy of sfizz, so several play at once.
+* **Saved with the set.** On a plug-in's page, `+` and `-` move the control under the
+  cursor now, and `p` on a preset loads it. When the set is saved, every plug-in's own
+  state is written beside it (`song.rb` gets `song.plugins.json`), and given back when the
+  set is opened or rendered. This is how a plug-in with no presets keeps a sound. A
+  `preset:` in the code that differs from the one saved still wins, and `plugin_set` in
+  the code is applied on top.
+
+A name with `#` and a tag (`"Dexed#2"`, `"Surge XT#lead"`) is a separate copy of the
+plug-in, so one plug-in can play two sounds in a set.
 
 Each plug-in runs in a helper program of its own (`susynth-plughost`), so one that crashes
 cannot stop susynth: it is started again with its settings and joins back in. Notes land on
@@ -853,8 +873,8 @@ original (it won't sound the same).
   yet tested.
 * **Plug-ins: instruments only**, CLAP on Linux and macOS and VST3 on Linux. No effects
   yet, no Windows yet, no VST3 on macOS yet, and no plug-in windows: a plug-in is driven
-  from code, by its controls' names, and takes its sound from a `.vstpreset` (VST3) or
-  starts on its default. CLAP presets are not loaded yet. One plug-in name is one
+  from code and from its page, by its controls' names. Presets by name need the plug-in
+  to offer them (CLAP preset-load, or `.vstpreset` files). One plug-in name is one
   instrument: played from two loops at once, its sound follows the loop that played it last
   (its level, filter and stem). VST3 plug-ins whose two halves must exchange messages
   through the host to work are not served that yet (the ones tried here did not need it).

@@ -24,9 +24,9 @@
 
 
 
-
      ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-      Enter or i puts plugin_set for this control in your set · / searches · ← goes back to the plug-ins
+      + and - change it now (kept when the set is saved) · Enter or i puts plugin_set in your set · s
+      shows presets · / searches · ← goes back
   ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off
-  ↑↓ select   ⏎ insert plugin_set   p play   / search   ← back   m pages   ^Q quit
+  ↑↓ select   + - change   ⏎ insert plugin_set   p play   s presets   / search   ← back   m pages

@@ -82,12 +82,13 @@ type pageState struct {
 	// the Plug-ins page: the table the cursor is in, the plug-in whose
 	// controls are open ("" for the lists), what is searched for, and the
 	// controls' rows as last made
-	table  string
-	plug   string
-	find   string
-	ctl    [][]string
-	ctlAt  time.Time
-	ctlFor string
+	table   string
+	plug    string
+	find    string
+	ctl     [][]string
+	ctlAt   time.Time
+	ctlFor  string
+	presets bool // the plug-in's presets are shown, not its controls
 }
 
 // stepPage moves from a page by step, wrapping around the ends.
@@ -514,6 +515,7 @@ var helpLines = []helpLine{
 	{key: "Perform", text: "Enter go live · i mix in · Esc n / Esc p next / previous · [ ] reorder · d remove"},
 	{key: "Mixer", text: "←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% · Tab the master's controls"},
 	{key: "Plug-ins", text: "Enter a plug-in's controls · p play a note · i insert · / search · r look again · x restart · l reload its preset"},
+	{key: "", text: "in a plug-in: + - change a control now · s its presets (p loads one) · saving the set keeps each plug-in's sound"},
 	{text: ""},
 	{head: true, text: "PLAYING"},
 	{key: "^E", text: "run the block under the cursor (the whole live_loop; ┊ marks it)"},
@@ -577,7 +579,9 @@ var helpLines = []helpLine{
 	{key: "with_plugin \"Dexed\" do", text: "the same, for a block"},
 	{key: "play :e3, sustain: 1", text: "held for attack + decay + sustain + release (1 beat if none); vel: how hard, amp: how loud"},
 	{key: "plugin_set \"Cutoff\", 0.4", text: "set a control by its name; play 60, cutoff: 0.4 sets it as the note starts"},
-	{key: "preset: \"x.vstpreset\"", text: "after use_plugin \"name\": load a VST3 preset file (a sampler's instrument, say)"},
+	{key: "preset: \"Bright Pad\"", text: "after use_plugin \"name\": load one of its presets by name, or a preset file"},
+	{key: "use_plugin sfz: \"p.sfz\"", text: "play an SFZ instrument (needs the sfizz plug-in); each file is its own copy"},
+	{key: "use_plugin \"Dexed#2\"", text: "a second copy of a plug-in, with a sound of its own"},
 	{text: "The Plug-ins page lists what is installed and each plug-in's controls. One that is not"},
 	{text: "installed, or will not load, is played by :prophet, and the Mixer marks its strip with !."},
 	{text: ""},

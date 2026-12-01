@@ -186,6 +186,9 @@ type Lib struct {
 	entry   *cEntry
 	factory *cFactory
 	pin     runtime.Pinner
+
+	presetOnce sync.Once
+	presetList []libPreset
 }
 
 var (
@@ -358,13 +361,15 @@ type Instance struct {
 	proc      *cProcess
 	// its audio ports, as it declares them: buffers for every one, though
 	// only the first of each direction (the main one) carries sound
-	ports    *cAudioPorts
-	inPorts  []audioPort
-	outPorts []audioPort
-	inC      []cAudioBuffer
-	outC     []cAudioBuffer
-	stream   []byte
-	steady   int64
+	lib        *Lib
+	presetLoad *cPresetLoad
+	ports      *cAudioPorts
+	inPorts    []audioPort
+	outPorts   []audioPort
+	inC        []cAudioBuffer
+	outC       []cAudioBuffer
+	stream     []byte
+	steady     int64
 }
 
 // New makes the plug-in with this id.
@@ -379,7 +384,7 @@ func (l *Lib) New(id string) (*Instance, error) {
 	if info.ID == "" {
 		return nil, fmt.Errorf("clap: no plug-in %q in %s", id, filepath.Base(l.Path))
 	}
-	in := &Instance{info: info}
+	in := &Instance{info: info, lib: l}
 	in.host = &cHost{ver: hostVersion, name: cbytes(&in.pin, "susynth"), vendor: cbytes(&in.pin, "susynth"),
 		url: cbytes(&in.pin, "https://github.com/CurtisD4q/susynth"), version: cbytes(&in.pin, "1"),
 		getExtension: cbHostExt, requestRestart: cbRequest, requestProcess: cbRequest, requestCB: cbRequest}
@@ -405,6 +410,12 @@ func (l *Lib) New(id string) (*Instance, error) {
 	}
 	if e := ext(pp, cbytes(&in.pin, "clap.render")); e != 0 {
 		in.render = (*cRender)(cptr(e))
+	}
+	for _, id := range []string{"clap.preset-load/2", "clap.preset-load.draft/2"} {
+		if e := ext(pp, cbytes(&in.pin, id)); e != 0 {
+			in.presetLoad = (*cPresetLoad)(cptr(e))
+			break
+		}
 	}
 	if e := ext(pp, cbytes(&in.pin, "clap.state")); e != 0 {
 		in.state = (*cState)(cptr(e))

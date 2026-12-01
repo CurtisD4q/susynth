@@ -114,7 +114,29 @@ static bool state_load(const clap_plugin_t *p, const clap_istream_t *is) {
 }
 static const clap_plugin_state_t state = {state_save, state_load};
 
+// Presets: two it carries itself (Soft and Loud, under the keys "soft" and
+// "loud"), and files ending .tsp in the folder TESTSYNTH_PRESETS names,
+// each holding the gain as text.
+typedef struct { bool (*from_location)(const clap_plugin_t *, uint32_t, const char *, const char *); } clap_plugin_preset_load_t;
+#include <stdio.h>
+static bool preset_load(const clap_plugin_t *p, uint32_t kind, const char *loc, const char *key) {
+  synth_t *s = p->plugin_data;
+  if (kind == 1) {
+    if (!key) return false;
+    if (!strcmp(key, "soft")) { s->gain = 0.1; return true; }
+    if (!strcmp(key, "loud")) { s->gain = 0.9; return true; }
+    return false;
+  }
+  FILE *f = loc ? fopen(loc, "r") : NULL;
+  if (!f) return false;
+  double g; int n = fscanf(f, "%lf", &g); fclose(f);
+  if (n != 1) return false;
+  s->gain = g;
+  return true;
+}
+static const clap_plugin_preset_load_t preset_ext = {preset_load};
 static const void *p_ext(const clap_plugin_t *p, const char *id) {
+  if (!strcmp(id, "clap.preset-load/2") && !getenv("TESTSYNTH_NO_PRESETS")) return &preset_ext;
   if (!strcmp(id, "clap.params")) return &params;
   if (!strcmp(id, "clap.state")) return &state;
   return NULL;
@@ -135,7 +157,51 @@ static const clap_plugin_t *f_create(const clap_plugin_factory_t *f, const clap_
 }
 static const clap_plugin_factory_t factory = {f_count, f_desc, f_create};
 
+typedef struct { const char *name, *description, *file_extension; } clap_preset_discovery_filetype_t;
+typedef struct { uint32_t flags; const char *name; uint32_t kind; const char *location; } clap_preset_discovery_location_t;
+typedef struct { const char *abi, *id; } clap_universal_plugin_id_t;
+typedef struct clap_preset_discovery_metadata_receiver { void *receiver_data; void (*on_error)(const struct clap_preset_discovery_metadata_receiver *, int32_t, const char *); bool (*begin_preset)(const struct clap_preset_discovery_metadata_receiver *, const char *, const char *); void (*add_plugin_id)(const struct clap_preset_discovery_metadata_receiver *, const clap_universal_plugin_id_t *); void (*set_soundpack_id)(const struct clap_preset_discovery_metadata_receiver *, const char *); void (*set_flags)(const struct clap_preset_discovery_metadata_receiver *, uint32_t); void (*add_creator)(const struct clap_preset_discovery_metadata_receiver *, const char *); void (*set_description)(const struct clap_preset_discovery_metadata_receiver *, const char *); void (*set_timestamps)(const struct clap_preset_discovery_metadata_receiver *, uint64_t, uint64_t); void (*add_feature)(const struct clap_preset_discovery_metadata_receiver *, const char *); void (*add_extra_info)(const struct clap_preset_discovery_metadata_receiver *, const char *, const char *); } clap_preset_discovery_metadata_receiver_t;
+typedef struct clap_preset_discovery_indexer { clap_version_t clap_version; const char *name, *vendor, *url, *version; void *indexer_data; bool (*declare_filetype)(const struct clap_preset_discovery_indexer *, const clap_preset_discovery_filetype_t *); bool (*declare_location)(const struct clap_preset_discovery_indexer *, const clap_preset_discovery_location_t *); bool (*declare_soundpack)(const struct clap_preset_discovery_indexer *, const void *); const void *(*get_extension)(const struct clap_preset_discovery_indexer *, const char *); } clap_preset_discovery_indexer_t;
+typedef struct { clap_version_t clap_version; const char *id, *name, *vendor; } clap_preset_discovery_provider_descriptor_t;
+typedef struct clap_preset_discovery_provider { const clap_preset_discovery_provider_descriptor_t *desc; void *provider_data; bool (*init)(const struct clap_preset_discovery_provider *); void (*destroy)(const struct clap_preset_discovery_provider *); bool (*get_metadata)(const struct clap_preset_discovery_provider *, uint32_t, const char *, const clap_preset_discovery_metadata_receiver_t *); const void *(*get_extension)(const struct clap_preset_discovery_provider *, const char *); } clap_preset_discovery_provider_t;
+typedef struct clap_preset_discovery_factory { uint32_t (*count)(const struct clap_preset_discovery_factory *); const clap_preset_discovery_provider_descriptor_t *(*get_descriptor)(const struct clap_preset_discovery_factory *, uint32_t); const clap_preset_discovery_provider_t *(*create)(const struct clap_preset_discovery_factory *, const clap_preset_discovery_indexer_t *, const char *); } clap_preset_discovery_factory_t;
+static const clap_preset_discovery_provider_descriptor_t pv_desc = {{1, 2, 0}, "org.susynth.testsynth.presets", "Test Synth presets", "susynth"};
+typedef struct { clap_preset_discovery_provider_t pv; const clap_preset_discovery_indexer_t *ix; } provider_t;
+static bool pv_init(const clap_preset_discovery_provider_t *pv) {
+  const clap_preset_discovery_indexer_t *ix = ((provider_t *)pv->provider_data)->ix;
+  clap_preset_discovery_filetype_t ft = {"Test Synth preset", "", "tsp"};
+  ix->declare_filetype(ix, &ft);
+  clap_preset_discovery_location_t in = {1, "Built in", 1, NULL};
+  ix->declare_location(ix, &in);
+  const char *dir = getenv("TESTSYNTH_PRESETS");
+  if (dir) { clap_preset_discovery_location_t files = {0, "Files", 0, dir}; ix->declare_location(ix, &files); }
+  return true;
+}
+static void pv_destroy(const clap_preset_discovery_provider_t *pv) { free(pv->provider_data); }
+static bool pv_meta(const clap_preset_discovery_provider_t *pv, uint32_t kind, const char *loc, const clap_preset_discovery_metadata_receiver_t *r) {
+  if (kind != 1) return false;
+  clap_universal_plugin_id_t me = {"clap", "org.susynth.testsynth"};
+  if (r->begin_preset(r, "Soft", "soft")) { r->add_plugin_id(r, &me); r->set_flags(r, 1); r->add_creator(r, "susynth"); r->set_timestamps(r, 0, 0); r->add_extra_info(r, "a", "b"); }
+  if (r->begin_preset(r, "Loud", "loud")) { r->add_plugin_id(r, &me); r->add_feature(r, "loud"); }
+  clap_universal_plugin_id_t other = {"clap", "org.susynth.someone-else"};
+  if (r->begin_preset(r, "Not Mine", "x")) r->add_plugin_id(r, &other);
+  return true;
+}
+static const void *pv_ext(const clap_preset_discovery_provider_t *pv, const char *id) { return NULL; }
+static uint32_t df_count(const clap_preset_discovery_factory_t *f) { return 1; }
+static const clap_preset_discovery_provider_descriptor_t *df_desc(const clap_preset_discovery_factory_t *f, uint32_t i) { return i == 0 ? &pv_desc : NULL; }
+static const clap_preset_discovery_provider_t *df_create(const clap_preset_discovery_factory_t *f, const clap_preset_discovery_indexer_t *ix, const char *id) {
+  if (strcmp(id, pv_desc.id)) return NULL;
+  provider_t *p = calloc(1, sizeof *p);
+  p->ix = ix;
+  p->pv = (clap_preset_discovery_provider_t){&pv_desc, p, pv_init, pv_destroy, pv_meta, pv_ext};
+  return &p->pv;
+}
+static const clap_preset_discovery_factory_t disc_factory = {df_count, df_desc, df_create};
 static bool e_init(const char *path) { return path != NULL; }
 static void e_deinit(void) {}
-static const void *e_factory(const char *id) { return strcmp(id, "clap.plugin-factory") ? NULL : &factory; }
+static const void *e_factory(const char *id) {
+  if (!strcmp(id, "clap.preset-discovery-factory/2")) return &disc_factory;
+  return strcmp(id, "clap.plugin-factory") ? NULL : &factory;
+}
 __attribute__((visibility("default"))) const clap_plugin_entry_t clap_entry = {{1, 2, 0}, e_init, e_deinit, e_factory};
