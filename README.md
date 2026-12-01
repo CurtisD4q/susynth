@@ -6,7 +6,9 @@ pass. One standalone Go binary: no cgo, no Ruby to install, no external player p
 
 It **plays Sonic Pi code you find online**, with **Sonic Pi's real samples** and its
 **moving effects** (`slicer`, `wobble`, `flanger`, …): all 34 example songs that ship with
-Sonic Pi play with nothing left out. See [Playing Sonic Pi code](#playing-sonic-pi-code).
+Sonic Pi play with nothing left out. Beyond Sonic Pi, it hosts **CLAP and VST3 plug-ins**,
+plays **SFZ instruments**, has a **mixing desk**, **send buses** and **sidechain**, arranges
+songs in **sections**, and keeps time with others over **Ableton Link**.
 
 **Install:** `curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh` (Linux and macOS; [more ways below](#install)).
 
@@ -28,20 +30,22 @@ live_loop :bass do
 end
 ```
 
-![susynth playing four live loops](screenshots/play.png)
+![susynth playing the starter set: the code on the left lights up as each sound plays, and each loop's last bar runs along on the right](screenshots/play.png)
 
-## Screenshots
+## Contents
 
-| | |
-|---|---|
-| ![Playing](screenshots/play.png) **Play:** four `live_loop`s running; each sound lights up its line as it plays, and the Tracks pane shows each loop's level, last sound and a one-bar step display. | ![An error in one loop](screenshots/error.png) **A change that fails:** a typo on line 34 is marked in red, and `:melody` keeps playing the version that worked, so nothing drops out. |
-| ![First launch](screenshots/coldstart.png) **First launch:** the editor opens at once while Ruby compiles in the background; code you run now starts when Ruby is ready. | ![Sounds](screenshots/sounds.png) **Sounds:** Sonic Pi synth, sample and effect names in folding groups; `Enter` previews, `i` inserts an example. |
-| ![Piano roll](screenshots/pianoroll.png) **Piano roll (`Esc r`):** every note each loop plays, scrolling live; colours match the key at the bottom, drums have their own lanes. | ![Copy and paste](screenshots/select.png) **Selecting:** Shift+arrows select, then `^C` / `^X` / `^V`. |
-| ![Settings](screenshots/settings.png) **Settings:** Link, when changes are heard, audio output, OSC, MIDI, plug-in folders, samples, theme. (Taken with audio off, so it shows `none`.) | ![Help](screenshots/help.png) **Help:** keys and a Sonic Pi language reference. |
-| ![Mixer](screenshots/mixer.png) **Mixer:** a channel strip for each loop (fader, level meter, mute, solo, filter, effects, and the plug-in it plays), then the master with its limiter and controls. | ![Plug-ins](screenshots/plugins.png) **Plug-ins:** the CLAP and VST3 instruments the set plays and how each is doing, and every one installed; `Enter` opens a plug-in's controls. |
-| ![Plug-ins playing](screenshots/play-plugins.png) **Plug-ins from code:** `use_plugin` in each loop; the Tracks pane marks the plug-in, and `Link · 1 peer` shows another program keeping time. | ![A plug-in's controls](screenshots/plugin-controls.png) **A plug-in's controls:** every control with its range; `i` puts `plugin_set` for it in your set. |
+* [How it works](#how-it-works)
+* [Install](#install): [prerequisites](#prerequisites), [build from source](#build-from-source), [quick start](#quick-start)
+* [Guide: play live](#guide-play-live): from your first loop to performing a set list
+* [Mix and arrange](#mix-and-arrange): the Mixer, live moves as code, send buses, sidechain, songs in sections
+* [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments
+* [Play with others](#play-with-others): Link, MIDI in and MIDI learn, live audio input, OSC
+* [Playing Sonic Pi code](#playing-sonic-pi-code): how much plays, the language, samples, synths, effects
+* [Keys](#keys)
+* [Reference](#reference): where things are kept, build, libraries, verification status, known gaps
 
-The pages are icons down the left. Press `m` to open them as a pop-up (in the editor on Play, where `m` types the letter, press `Esc` then `m`).
+The screenshots were taken in a terminal 120 columns wide, with audio off (so the title says
+`audio: silent`) and one other Link program on the network.
 
 ## How it works
 
@@ -70,6 +74,8 @@ The pages are icons down the left. Press `m` to open them as a pop-up (in the ed
   `puts` back to the screen.
 * **The audio engine** (`internal/engine`) starts every note on its exact sample and mixes,
   records, and sends MIDI/OSC as before.
+* **Plug-ins** run in a helper program, `susynth-plughost`, one per plug-in, so one that
+  crashes cannot take susynth down (see [How plug-ins run](#how-plug-ins-run)).
 
 Sonic Pi's synth, sample and effect **names** all work (see
 [Playing Sonic Pi code](#playing-sonic-pi-code)). The synths are susynth's own voices,
@@ -81,7 +87,766 @@ your own with a built-in's name plays instead of it.
 The engine works in 32-bit float to the sound card and records 24-bit WAVs. Synths have
 Sonic Pi's ADSR envelope (`attack:`, `decay:`, `sustain:`, `release:` and their `_level`s) and a
 24 dB resonant low-pass (`cutoff:`, `res:`); `:tb303` adds its filter envelope (`cutoff_min:`,
-`cutoff_attack:`, …). Every `with_fx` effect is an effect unit as in Sonic Pi (see "Effects" below).
+`cutoff_attack:`, …). Every `with_fx` effect is an effect unit as in Sonic Pi (see [Effects](#effects)).
+
+## Install
+
+One command downloads the latest release, checks it against its checksum and installs it (Linux and macOS):
+
+```
+curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh
+```
+
+That is the whole job: no Go, no source checkout and no access to any other repository is needed. `susynth` goes into `~/.local/bin`. If that folder is not on your PATH, the installer prints the line to add. After that, run `susynth` from anywhere. To install for everyone in `/usr/local` instead, add `-s -- --system` after `sh`. On Windows, unpack the `windows-amd64` archive and put `susynth.exe` in a folder on your PATH.
+
+Or by hand: download the archive for your machine from Releases, check it against `SHA256SUMS`, unpack it and run `./susynth install`. The download can be deleted afterwards.
+
+To remove it: `susynth uninstall`. Your settings and data are kept.
+
+### Prerequisites
+
+To **run** a prebuilt binary:
+
+| What | Needed? | Details |
+|---|---|---|
+| Operating system | Yes | Linux (x86-64 or ARM64) or macOS (Intel or Apple Silicon). On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
+| Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
+| Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, installed on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
+| Disk space | Yes | About 20 MB for the program, plus about 85 MB of cache the first time Ruby is compiled. |
+| Ruby, SuperCollider, Sonic Pi | No | Ruby is built in. No other music software is needed. |
+| Your own samples | Optional | `.wav` (8/16/24/32-bit or float), `.flac`, `.aiff`, `.mp3` or `.ogg` files in the samples folder. |
+| Plug-ins | Optional | CLAP plug-ins (Linux, macOS) and VST3 plug-ins (Linux). |
+| MIDI devices | Optional | Linux: keyboards and controllers in through the ALSA sequencer or a raw MIDI device (for example `/dev/snd/midiC1D0`); a raw device for MIDI out. |
+| SuperDirt | Optional | Only if you want to send notes to SuperCollider over OSC. |
+
+To **build** from source:
+
+| What | Needed? | Details |
+|---|---|---|
+| Go | Yes | 1.25 or newer. Dependencies are vendored, so no internet is needed. |
+| C compiler | No | The build uses `CGO_ENABLED=0`. |
+| make | Optional | For `make build`, `make dist` and `make test`; plain `go build` works too. |
+| C compiler + cgo | Optional | Only for `go test -race`. |
+
+### Build from source
+
+Needs Go 1.25 or newer. Every library is vendored, so nothing else is fetched:
+
+```
+git clone https://github.com/CurtisD4q/susynth
+cd susynth
+make install        # builds, then installs into ~/.local/bin
+```
+
+After `make install` the cloned folder can be deleted. To clone over SSH instead, use `git@github.com:CurtisD4q/susynth.git`; when updating the vendored pmin libraries (`go get`, `go mod vendor`), tell git once to fetch them over SSH too: `git config --global url."git@github.com:".insteadOf "https://github.com/"`.
+
+### Quick start
+
+Once installed:
+
+```
+susynth                             # open the live editor
+susynth examples/first.rb
+susynth render -seconds 30 set.rb   # render a WAV, no sound device needed
+susynth midi -seconds 30 set.rb     # export a Standard MIDI File
+susynth check set.rb                # syntax check, then run 8 s silently to catch errors
+susynth samples                     # list loaded sample banks (and the built-in count)
+susynth samples install tr808       # download a free sample library (see: susynth samples packs)
+susynth instruments                 # free SFZ instruments to download (piano, Rhodes, bass, drums)
+susynth plugins                     # the CLAP and VST3 plug-ins found
+susynth devices                     # audio outputs and MIDI devices
+```
+
+**First launch:** Ruby is compiled to machine code the first time (about 10–15 s, cached in
+`~/.cache/susynth/ruby`, roughly 85 MB). The editor opens at once and Ruby warms up in the
+background; code you run before it is ready plays as soon as it is. Later launches start Ruby
+in about a second.
+
+![The first launch: the editor is ready while the title says Ruby is compiling](screenshots/coldstart.png)
+
+Audio is built in (PulseAudio/PipeWire, ALSA, CoreAudio, WASAPI via oto), with a fallback to
+`pw-cat`/`paplay`/`aplay`. With nothing, it runs silent and `^R` still records a WAV.
+
+## Guide: play live
+
+### 1. Start it
+
+Run `susynth`. The editor opens with a starter set already in it. On the very first launch
+the title says *compiling Ruby (first run only)…*; you can read and edit while it
+finishes, and anything you run in the meantime starts as soon as Ruby is ready.
+
+The screen has four parts (see the picture at the top):
+
+* **Editor** (left): your code. A green bar in the left margin marks lines that are running;
+  a red bar marks a line with an error. A dotted bar (`┊`) marks the block `^E` will run.
+* **Tracks** (right): one row per running `live_loop`, with its number, level, the last sound
+  it played, and a one-bar step display. The `◆` is where the bar is now. `Esc l` swaps this
+  pane for the session log; `Esc r` swaps it for the piano roll.
+* **Message row**: the latest error, `puts` or action, with the time it happened. It stays
+  until something newer replaces it. `Esc` does not clear it.
+* **Transport bar** (bottom): playing or stopped, tempo, bar and beat, recording, Link, and
+  the song section playing. While `Esc` is waiting for a shortcut it shows `Esc…`.
+
+The pages are icons down the left: Play, Sets, Recordings, Sounds, Settings, Help, Perform,
+Mixer and Plug-ins. Press `m` to open them as a pop-up (in the editor on Play, where `m`
+types the letter, press `Esc` then `m`), or step through them with `Esc f` and `Esc b`.
+
+### 2. Play the starter set
+
+Press `Esc` then `Enter` to run the whole buffer. Drums, hats, an acid bass and a melody
+start together. Press `^G` to stop everything.
+
+### 3. Write your first loop
+
+Clear the starter text with `^A` then `Delete`, and type:
+
+```ruby
+live_loop :beat do
+  sample :bd_haus
+  sleep 1
+end
+```
+
+Put the cursor anywhere inside the loop and press `^E`. A kick plays once a beat. Every
+`live_loop` needs a name (`:beat`) and must `sleep` somewhere inside it.
+
+### 4. Change it while it plays
+
+Edit the loop and press `^E` again. You hear the new version from the next beat, and it
+carries on from the same place in the loop, so the music never stops or jumps:
+
+```ruby
+live_loop :beat do
+  sample :bd_haus
+  sleep 0.5
+  sample :drum_snare_hard
+  sleep 0.5
+end
+```
+
+`^E` runs the Ruby block the cursor is in: the whole `live_loop` (or other `do`/`end`),
+even when that block has blank lines inside it. A dotted bar in the margin shows the lines
+that will run. `Esc Enter` runs the whole file again.
+
+**Changes heard** in Settings says when a change reaches the music: on the **next beat** (the
+default), the **next bar**, or the loop's **next pass**, which is how Sonic Pi does it. With
+next beat or next bar, susynth quietly runs the new version from the start of the pass the
+loop is in, then switches to it on the beat, so a change half-way through an 8-bar loop is
+heard in place, at the right point in the loop. The first run always starts at once.
+
+While you edit, the code lights up as it plays: each `play` or `sample` is highlighted for a
+moment when its sound starts.
+
+**Live knobs:** put the cursor on a number and press `Ctrl+↑` / `Ctrl+↓` to nudge it
+(`Shift` for ten steps: 0.8 becomes 0.9, or 1.8). While music plays, each nudge runs the loop
+again, so you hear it on the next beat. One `^Z` takes back a run of nudges. Where
+`Ctrl+↑` / `Ctrl+↓` are taken (macOS uses them for Mission Control), press `Esc` then `↑` /
+`↓` instead.
+
+### 5. Copy, cut, paste and undo
+
+* Hold **Shift** and use the arrow keys (or Home, End, PgUp, PgDn) to select; `^A` selects
+  everything.
+* `^C` copies and `^X` cuts the selection. With nothing selected they copy or cut the whole
+  line the cursor is on. `^V` pastes.
+* `Backspace` or `Delete` removes the selection. `^Z` undoes and `^Y` redoes.
+* To paste code from another app (a browser, Sonic Pi, a text file), use your terminal's own
+  paste: `Ctrl+Shift+V` on most Linux terminals, `Cmd+V` on macOS. It arrives as one block,
+  indentation intact. To start from an empty editor, press `^A` then `Delete` first.
+* What you copy also goes to the system clipboard in terminals that support it (kitty,
+  WezTerm, iTerm2, Alacritty, foot, Windows Terminal and others). Where it isn't, select
+  with the mouse and use the terminal's copy.
+
+![The :drums loop selected with Shift and the arrows, while the set plays](screenshots/select.png)
+
+A handy live move: duplicate a loop with `^C` `^V`, rename the copy, change it and press `^E`.
+
+### 6. Add more loops and keep them in time
+
+A blank line between loops is for you, not for `^E`: the block follows `do`/`end`. Use
+`sync` so a new loop starts on the beat of another:
+
+```ruby
+use_bpm 120
+
+live_loop :beat do
+  sample :bd_haus
+  sleep 1
+end
+
+live_loop :bass do
+  sync :beat
+  use_synth :tb303
+  play (ring :e2, :g2, :a2, :g2).tick, release: 0.3, cutoff: 90
+  sleep 1
+end
+```
+
+`use_bpm` sets the tempo (Sonic Pi starts at 60). `(ring …).tick` steps through the notes,
+one per pass.
+
+### 7. Add effects
+
+Wrap sounds in `with_fx`:
+
+```ruby
+live_loop :keys do
+  sync :beat
+  use_synth :prophet
+  with_fx :reverb, mix: 0.5 do
+    play chord(:e3, :minor), release: 2, amp: 0.5
+  end
+  sleep 4
+end
+```
+
+Available effects: `reverb`, `gverb`, `echo`, `ping_pong`, the `lpf`/`hpf` family, `bitcrusher`,
+`krush`, `distortion`, `tanh`, `compressor`, `normaliser`, `eq`, `level`, `pan`, and
+the moving ones, synced to the beat: `slicer`, `panslicer`, `tremolo`, `wobble`, `ixi_techno`
+and `flanger`. There are also `bpf`, `rbpf`, `nbpf`, `nrbpf`, `band_eq`, `ring_mod`,
+`octaver`, `vowel`, `mono`, `pitch_shift` and `whammy`. `control` on an effect (`with_fx
+:slicer do |s| … control s, phase: 1`) changes it for the sounds that start after it.
+`autotuner` retunes what is played in it. The Sounds page lists them all. For one effect
+shared by several loops, see [send buses](#send-buses); for plug-in effects, see
+[effect plug-ins](#effect-plug-ins).
+
+### 8. Find sounds
+
+Press `Esc` then `m` and choose Sounds. Groups fold open and shut with `←` / `→`. Highlight
+a synth or sample and press `Enter` to hear it, or `i` to insert an example into your set.
+`Esc` returns to the editor.
+
+![The Sounds page: Sonic Pi's synths with what each sounds like; Enter plays a preview](screenshots/sounds.png)
+
+### 9. Use your own samples
+
+Put sound files (`.wav`, `.flac`, `.aiff`, `.mp3` or `.ogg`) in the samples folder (shown on the Settings page; by default
+`~/.local/share/susynth/samples`):
+
+* a folder `samples/kit/` becomes `sample :kit, 0`, `sample :kit, 1`, …
+* a file anywhere in there, `kick.wav`, can also be played as `sample :kick`
+* or give a path: `sample "~/Music/loop.wav"`
+
+Files at any sample rate (44.1 kHz, 96 kHz, …) are converted to 48 kHz once, when they load,
+so they play at normal speed exactly as recorded. Stereo files stay stereo (`pan:` then works
+as a balance), and `rate:` changes are band-limited, so fast playback doesn't alias. A sample
+that starts or stops mid-sound (`start:`, `finish:`, `kill`) ramps over a millisecond, as in
+Sonic Pi, so it doesn't click.
+
+On Settings, highlight *Samples* and press `Enter` to reload after adding files.
+
+#### Free sample libraries
+
+susynth can download three free (CC0) libraries into the samples folder:
+
+```
+susynth samples packs            # what there is
+susynth samples install tr808    # the Roland TR-808, every drum at every setting (13 MB)
+susynth samples install vcsl     # Versilian Community Sample Library: ~4,200 instrument recordings
+susynth samples install vsco     # VSCO 2 Community Edition: ~3,200 orchestral recordings
+```
+
+Each folder of a library becomes a bank named after the pack and the folder,
+for example `sample :tr808_bd8, 3`; `susynth samples` lists them. The
+licence and credits go in `samples/licences/`. If a download is cut short, run
+the same command again: finished files are kept. VCSL and VSCO are large, so
+check your free disk space first. The TR-808 set was released as CC0 by the
+TidalCycles project, but it hasn't been confirmed that the original recordist
+agreed to that.
+
+Files in the samples folder are only read when they are first played, so a
+big library costs nothing until it is used. If too much is loaded at once, the
+samples played longest ago are let go and read again when next needed.
+
+For whole sampled instruments (a piano across the keyboard, say), see
+[SFZ instruments](#sfz-instruments-without-a-plug-in).
+
+### 10. Watch the piano roll
+
+Press `Esc r` to swap the Tracks pane for a live piano roll. It scrolls as the music plays:
+
+* time runs left to right, and the bright line near the right edge is *now*; shaded notes
+  past it are about to play
+* pitched notes sit on a semitone grid (note names down the left) that fits itself to what's
+  playing; drums and samples get their own lanes underneath
+* each live_loop has its own colour (key along the bottom); muted loops turn grey
+* dotted lines mark beats and dashed lines mark bars
+
+![The piano roll: the melody and bass on a pitch grid, the drums and hats in lanes of their own](screenshots/pianoroll.png)
+
+It shows what actually plays, so it's a quick way to see what `.choose`, `rrand` or `spread`
+are doing. Press `Esc r` again for Tracks. A wider terminal shows more history.
+
+### 11. When something goes wrong
+
+* **Syntax error:** nothing runs; a red row names the line. Fix it and press `^E` again.
+* **A change that fails** (a typo, a wrong name) does not stop the music. If it fails before
+  it takes over, the old version keeps playing; if it fails later, the version that worked
+  comes back, in time. The error is shown and the log says which happened.
+* **An error in a loop that was already working:** that loop stops, the others keep playing.
+* **A loop with no `sleep`:** that loop stops with `did not sleep`. Every other loop keeps
+  playing. Add a `sleep` and press `^E` again.
+* `puts "bar #{tick}"` and `cue :drop` are written to the log, with the time. `Esc l` opens
+  it in the right-hand pane (Alt+↑ / Alt+↓ scroll, or `Esc` then ↑ / ↓). It lasts for the
+  session. `use_cue_logging true` also logs each `live_loop`'s own cue.
+* An error marker follows the code: inserting or deleting a line above it moves the red
+  bar instead of clearing it. `^L` clears the markers; the log keeps the text.
+
+![A typo on line 32 is marked in red, and :melody keeps playing the version that worked](screenshots/error.png)
+
+### 12. Save, record and export
+
+* `^S` saves the set (as a `.rb` file); `^O` loads one. The Sets page lists them.
+* `^R` starts and stops recording what you hear to a 24-bit WAV file; the Recordings page lists them.
+* `Esc x` exports a MIDI file. It runs your code silently in a second sandbox, so the music
+  keeps playing.
+* Without the editor: `susynth render -seconds 60 set.rb` writes a WAV and
+  `susynth midi -seconds 60 set.rb` writes a MIDI file.
+* Stems: `susynth render -stems -seconds 60 set.rb` also writes one WAV per `live_loop`
+  or thread that played (`set.drums.wav`, `set.bass.wav`, …). They line up with the full
+  mix and add up to it, the master limiter included, so they drop straight into a DAW.
+* A set that uses plug-ins keeps each plug-in's sound in a file beside it
+  (see [A plug-in's sound](#a-plug-ins-sound)).
+
+### 13. Perform a set list
+
+On Sets, highlight a set and press `a` to add it to the set list. On Perform,
+reorder with `[` / `]` and press `Enter` to go live with a set. During a show,
+`Esc n` and `Esc p` move to the next and previous set.
+
+To blend from one set into the next, as a DJ would, mix it in instead: `i` on Perform, or
+`Esc i` for the next set in the list.
+
+1. The new set starts on the next bar with every part muted, beside the set that is playing.
+   That set becomes the **old set**: its tracks say `old set`, and its loops keep their own
+   names, cues and `sync`s, so both sets can have a `:drums`.
+2. Bring the new parts in one at a time with `Esc u` and a track number.
+3. Lower or filter the old parts as you like, stop them one by one with `Esc k`, or press
+   `Esc o` to fade the whole old set out over 2 bars. It stops when the fade ends.
+
+The new set's `use_bpm` sets the tempo shown on the bar; the old set keeps playing at its
+own tempo until it stops.
+
+## Mix and arrange
+
+### Mix while you play
+
+From the editor, without leaving the code:
+
+* `Esc u`, then a track number, mutes or unmutes it. The transport shows `mute…` while it
+  waits, so a stray digit cannot mute anything.
+* `Esc k`, then a number, stops that one track. `Esc k` then `Enter` stops the loop the
+  cursor is in. `^G` still stops everything.
+* `Esc s` then a number solos a track; `Esc s 0` clears solo.
+* With the cursor inside a loop, `Esc -` and `Esc =` lower or raise its level.
+* With the cursor inside a loop, `Esc ,` closes a low-pass filter on it and `Esc .` opens
+  it again (`Esc <` / `Esc >` in big steps), like the filter knob on a DJ mixer. It acts on
+  notes that are already sounding, and the Tracks pane shows it (`lpf 2.1 kHz`).
+* A `live_loop` you delete (or rename) keeps playing until you stop it, and its row says
+  **not in code** so it is not invisible.
+
+### The Mixer page
+
+Open the Mixer page (`Esc m`, then pick Mixer). It is a mixing desk: a channel strip for every
+loop that is playing, then the master.
+
+![The Mixer: a strip for each loop, showing what plays it (Dexed, Surge XT, sfizz) and its effects, then the master and its controls](screenshots/mixer.png)
+
+* **A strip** has the loop's fader, a level meter beside it, mute, solo, its filter, the
+  effects it plays through (`with_fx` and plug-in effects, by name), and what is making its
+  sound. For a plug-in that is `◆ name` when it is ready, `◌ name` while it loads or
+  restarts, and `! name` when it would not load and `:prophet` is standing in.
+* **The fader** is drawn like the pages' scroll slider: a thumb on a line. **The meter** is
+  solid blocks: the peak in green, amber near the top and red at full scale, the average
+  beside it, a tick where the peak was held, and `clip` when the strip went over full scale.
+  It shows what the loop sends to the mix, after its fader and mute.
+* **Keys:** `←` `→` choose a strip, `↑` `↓` move its fader, `u` mutes, `s` solos, `,` `.`
+  close and open its filter, `0` puts the fader back at 100%, and `l` ties a knob on your
+  MIDI controller to the fader ([MIDI learn](#midi-in-and-midi-learn)). These are the same
+  moves as `Esc -`, `Esc u` and the rest on the Play page, so `Esc w` writes them as code.
+* **The master strip** is last: its fader is Volume, its meter is the output, and it says
+  how many decibels the limiter is holding the mix down by. `Tab` moves to the master's
+  controls and back.
+* On a screen narrower than 100 columns each strip is a row, and `←` `→` move the fader.
+
+The master's controls are Sonic Pi's master mixer: **Volume** is the fader after the limiter,
+**Drive** pushes the mix into the limiter, and there are a high-pass and low-pass for the
+whole mix, mono, swapped channels and the limiter switch. The same controls are in code, with
+Sonic Pi's names and ranges: `set_volume! 0.5`, `set_drive! 0.7`, `set_mixer_control! hpf: 60,
+force_mono: true`, `reset_mixer!`, `set_mixer_invert_stereo!`, `set_mixer_mono_mode!`,
+`set_mixer_standard_stereo!`, `set_mixer_stereo_mode!`, `current_volume` and `current_drive`.
+Notes and samples play a little under Sonic Pi's level (see [The synths](#the-synths)), which leaves headroom
+so the limiter rarely has to work. When it does, it works as Sonic Pi's does: it looks 1.5 ms
+ahead and turns the level down smoothly before a loud moment, rather than bending the wave, so
+loud mixes don't distort. Everything you hear is 1.5 ms later for it, as in Sonic Pi; rendered
+files are lined up so each sound lands on its own sample.
+
+### Write your moves as code
+
+`Esc w` writes the moves you made by hand at the end of the set, as code that makes them
+again from where it is run: a loop's level, filter and mute, the master's volume, drive
+and filters, and plug-in controls, whether from the keys, the Mixer, a plug-in's page or a
+learnt MIDI knob. A control that was swept (a knob turned, a key held) is written as one
+glide to where it went, not as every step:
+
+![Esc w after a few moves: the drums fader pulled down and up again, :keys muted, and Dexed's Cutoff turned down, each sweep written as one glide](screenshots/moves.png)
+
+`over:` is in beats and works on `track_level`, `track_filter` and `plugin_set` in your own
+code too, as does `amp_slide:` (and `hpf_slide:`, `lpf_slide:`) on `set_mixer_control!`. The
+loop controls are susynth's own (Sonic Pi has no track mixer): `track_level :drums, 0.7`,
+`track_filter :bass, 1200` (Hz, 0 is open) and `track_mute :keys` (`track_mute :keys, false`
+to unmute).
+
+### Send buses
+
+A bus is an effect that stays, which any number of loops send a share of their sound to: one
+reverb for the whole band instead of one each.
+
+```ruby
+bus :space, :reverb, room: 0.9                          # a built-in effect
+bus :hall, plugin: "Dragonfly Hall Reverb", decay: 3    # or an effect plug-in
+
+live_loop :drums do
+  send :hall, 0.3            # 30% of what follows also goes to :hall
+  sample :drum_snare_hard
+  sleep 1
+end
+```
+
+The bus plays only its effect's sound (`mix: 1`), at `amp:`, straight to the master; the
+loop's own sound is as it was. `send :hall, 0` stops sending, `send :hall, 0.3 do … end`
+sends for the block only, and loops started after a `send` carry it. What is sent is the
+note as its loop's fader leaves it (a muted loop sends nothing), before any `with_fx`
+around it. Saying `bus :space, room: 0.5` again changes its options; Stop ends the buses
+and running the set makes them again. A few effects pass their input on as well as their
+own sound (Sonic Pi's `:echo` does); a reverb plug-in usually wants its dry level at 0 on a
+bus. Where plug-ins cannot run, a plug-in bus is still there to send to, and what is sent
+to it is not heard. `bus` and `send` are susynth's own. (`send` is also Ruby's word for
+calling a method by name; that still works, the bus meaning applies only to
+`send :name, level` for a bus that exists.)
+
+### Sidechain
+
+`sidechain: :kick` has an effect listen to another loop in place of its own input, so a
+compressor turns this sound down when the kick hits:
+
+```ruby
+live_loop :kick do
+  sample :bd_haus
+  sleep 1
+end
+
+live_loop :pad do
+  with_fx :compressor, sidechain: :kick, threshold: 0.05, slope_above: 0.1, relax_time: 0.2 do
+    play :a3, sustain: 4
+    sleep 4
+  end
+end
+```
+
+It works on `with_fx :compressor`, on a `:compressor` bus, and on CLAP effect plug-ins that
+have a sidechain input (the sound goes to their second input). A plug-in may need telling
+to use it: LSP's Sidechain Compressor wants `"Sidechain type" => 1` (external). The effect
+hears the loop as its notes and fader make it, whether or not the loop is muted, and
+silence when it is not playing. VST3 plug-ins are not given a sidechain yet.
+
+### Delay compensation
+
+An effect that looks ahead or filters without smearing phase gives its sound out late, by an
+amount it reports (a look-ahead limiter a few milliseconds, a linear-phase equaliser a good
+deal more). susynth holds the rest of the mix back by the same amount, wherever sounds meet,
+so a loop through such an effect stays in time with the others. It applies to plug-in
+effects (CLAP and VST3 both report it) and to the built-in effects that oversample.
+Everything is then that much later, which is not heard when playing code but adds to the
+delay of live input. Instrument plug-ins are taken to be on time.
+
+### Arrange a song
+
+`song do … end` plays `section`s one after another, each so many bars long. A section starts
+its loops; when the next section starts, loops it does not start again stop, and the last
+section's loops stop when it ends (`song repeat: true` goes round again). Each section cues
+its name (`sync :verse`) and shows in the log.
+
+```ruby
+song do
+  section :intro, bars: 4 do
+    live_loop(:drums) { sample :bd_haus; sleep 1 }
+  end
+  section :verse, bars: 8 do
+    live_loop(:drums) { sample :bd_haus; sleep 1 }
+    live_loop(:bass) { play :e2; sleep 0.5 }
+  end
+end
+```
+
+Running the song again while it plays changes its loops but does not start it over: stop
+everything (`^G`) and run it to start from the top.
+
+**Steer it as it plays.** The transport shows the section playing (`§ verse`), and where it
+goes next when you have asked for somewhere (`§ verse → chorus`). `Esc j` and `Esc J` ask
+for the next and previous section when this one ends; `Esc }` and `Esc {` go at the next
+bar line instead; `Esc g` asks for a section by name; `Esc h` holds the section playing,
+round and round, until pressed again. From code it is `goto_section :chorus` (also
+`:next`, `:previous`, `:again`), with `at: :bar` to go at the next bar and `hold: true`
+to stay there. `song`, `section` and `goto_section` are susynth's own.
+
+![A song in its verse after Esc j: the transport says § verse → chorus. The keys play the free Rhodes, through the built-in SFZ player](screenshots/song.png)
+
+This set is `examples/song.rb`.
+
+## Plug-ins and instruments
+
+### Play instrument plug-ins
+
+CLAP and VST3 instruments on this computer play from code (CLAP on Linux and
+macOS, VST3 on Linux):
+
+```ruby
+use_plugin "Surge XT"            # notes now go to it; use_plugin nil to go back
+plugin_set "Cutoff", 0.4         # a control, by the name the plug-in gives it
+live_loop :keys do
+  play :e3, sustain: 1, vel: 0.9 # vel: how hard the key is struck, amp: how loud in the mix
+  play :g3, cutoff: 0.7          # any other option is a control, set as the note starts
+  sleep 2
+end
+with_plugin "Dexed" do
+  play :c2
+end
+use_plugin "Six Sines", preset: "Bass 1"        # one of the plug-in's presets, by name
+use_plugin sfz: "piano"                         # an SFZ instrument, played by sfizz
+use_plugin "Dexed#2"                            # a second copy of Dexed, with its own sound
+```
+
+![examples/plugins.rb playing: Dexed, Surge XT and sfizz on three loops, a shared hall reverb and a plate reverb plug-in](screenshots/play-plugins.png)
+
+A note is held for its `attack + decay + sustain + release` (1 beat when none is given) and
+then let go; the fade after that is the plug-in's own. `synth :saw` still plays a built-in
+synth. `susynth plugins` lists the plug-ins found (CLAP in `~/.clap`, `/usr/lib/clap` and the
+folders in `CLAP_PATH`; VST3 in `~/.vst3`, `/usr/lib/vst3` and `VST3_PATH`; and any folder
+you add under **Plug-ins** in Settings; a folder that is a link to another is followed), and
+`susynth plugins "Dexed"` lists a plug-in's controls with their ranges, then its presets.
+Values are in each control's own range (a VST3 control always runs from 0 to 1), and part
+of a name is enough when it fits one plug-in (`use_plugin "surge"`). When a plug-in is
+installed as both, the CLAP one is used; `use_plugin "vst3:Surge XT"` asks for the other. A
+control set before a plug-in has finished loading (`plugin_set` at the top of a set) is made
+as soon as it is ready. With `SUSYNTH_PLUGIN_PATH_ONLY=1`, only the folders in `CLAP_PATH`
+and `VST3_PATH` are searched.
+
+A name with `#` and a tag (`"Dexed#2"`, `"Surge XT#lead"`) is a separate copy of the
+plug-in, so one plug-in can play two sounds in a set.
+
+### The Plug-ins page
+
+The **Plug-ins** page (after Mixer) has it all in one place: the plug-ins the set is
+playing, each with its state, the loops that play it, its preset, how many blocks came too
+late to be heard and how often it has crashed; then every instrument and effect installed.
+`p` plays a note, `i` puts `use_plugin` (or, for an effect, `with_plugin_fx`) in your set,
+`r` looks for plug-ins again, `x` starts one afresh and `l` loads its preset again.
+
+![The Plug-ins page: what the set plays and how each is doing (◆ ready, ◌ loading, ! not installed, so :prophet plays instead), then everything installed](screenshots/plugins.png)
+
+`Enter` opens a plug-in's controls, with their ranges and what the set has set them to (`/`
+searches: some plug-ins have thousands). There, `+` and `-` change the control under the
+cursor at once, `i` puts `plugin_set` for it in your set, `l` ties a MIDI knob to it, and `s`
+swaps to the plug-in's presets, where `p` loads one and plays a note and `i` puts
+`use_plugin …, preset:` in your set.
+
+| | |
+|---|---|
+| ![Dexed's controls: Cutoff turned down to 0.84 with -, with the MIDI knob cc21 learnt for it](screenshots/plugin-controls.png) **A plug-in's controls:** each with its range, where it starts, and what it is set to; `cc21` is the MIDI knob learnt for it. | ![Surge XT's presets with "pad" in their name, and the folder each is kept in](screenshots/plugin-presets.png) **A plug-in's presets:** `/` searches them; `p` loads one and plays it. |
+
+### A plug-in's sound
+
+A plug-in's sound comes four ways:
+
+* **`preset:` by name.** `susynth plugins "Six Sines"` lists a plug-in's presets after its
+  controls, and so does `s` on its page. Part of a name is enough when it fits one. A CLAP
+  plug-in lists presets when it has CLAP's preset-load (Surge XT and Six Sines do; Dexed
+  and Odin 2 do not); a VST3 plug-in lists the `.vstpreset` files in the usual folders
+  (`~/.vst3/presets/<vendor>/<plug-in>/`, `/usr/share/vst3/presets/…`, `VST3_PRESET_PATH`).
+* **`preset:` with a file**: a `.vstpreset` for a VST3 plug-in, or a file the CLAP plug-in
+  reads itself (an `.fxp` for Surge XT).
+* **`sfz:`**: `use_plugin sfz: "piano.sfz"` has the sfizz plug-in (VST3) play an SFZ
+  instrument. Each file gets its own copy of sfizz, so several play at once. An instrument
+  installed with `susynth instruments` works by its name: `use_plugin sfz: "piano"`.
+* **Saved with the set.** On a plug-in's page, `+` and `-` move the control under the
+  cursor now, and `p` on a preset loads it. When the set is saved, every plug-in's own
+  state is written beside it (`song.rb` gets `song.plugins.json`), and given back when the
+  set is opened or rendered. This is how a plug-in with no presets keeps a sound. A
+  `preset:` in the code that differs from the one saved still wins, and `plugin_set` in
+  the code is applied on top.
+
+### Effect plug-ins
+
+Effect plug-ins take a block's sound, as `with_fx` does with a built-in effect:
+
+```ruby
+with_plugin_fx "Dragonfly Hall Reverb", mix: 0.4 do
+  sample :drum_snare_hard
+  sleep 1
+end
+
+with_plugin_fx "Dragonfly Plate Reverb", decay: 3, "Dry Level" => 0 do
+  use_plugin "Dexed"         # an instrument plug-in, through an effect plug-in
+  play :c3
+end
+```
+
+`mix:`, `amp:`, `pre_amp:` and `pre_mix:` are the unit's own, as on `with_fx`;
+`kill_delay:` is how many seconds its tail rings after the block (4); `preset:` loads a
+preset; any other option sets the plug-in's control of that name, and `plugin_set` changes
+one later. A plug-in is one effect however many blocks use it: a `live_loop` that opens it
+on every pass keeps feeding the same reverb, tail and all. Effects nest inside each other
+and inside `with_fx`. While an effect is loading, or if it is missing or late, the sound
+goes by unchanged. Effects are on the Plug-ins page with the instruments, marked `effect`.
+When stems are rendered an effect runs again for each stem, on that stem's sound alone; an
+effect with chance in it (a reverb that modulates) then makes stems that add up to the mix
+nearly, not exactly. Effect plug-ins can also be [send buses](#send-buses) and
+[sidechained](#sidechain).
+
+### SFZ instruments without a plug-in
+
+`use_synth :sfz, file:` plays an SFZ instrument (the open format most free sampled
+instruments come in) with a player built into susynth:
+
+```ruby
+use_synth :sfz, file: "piano"                  # one installed with susynth instruments
+use_synth :sfz, file: "~/sounds/strings.sfz"   # or any SFZ file
+play :c4, sustain: 2, vel: 0.9                 # vel: picks the velocity layer, amp: the level
+```
+
+`susynth instruments` lists free instruments that were tried with it, each with its licence,
+and `susynth instruments install piano` fetches one (`all` fetches every one). They are
+fetched from their public repositories at a fixed commit, over HTTPS or with git, and kept
+in the data folder.
+
+![susynth instruments: five free instruments with their sizes and licences; the piano and Rhodes are installed](screenshots/instruments.png)
+
+The player reads what most instruments are written in: which sample plays for which keys
+and velocities, tuning, level and pan, round robins and random alternatives, loops,
+`#include` and `#define`, and the envelope's attack and release. It does not do filters,
+LFOs, pitch envelopes, release samples, pedal samples or key switches (the first
+articulation plays): loading an instrument says how many of its samples are mapped and how
+many left out. sfizz does all of it. Each sample file is read the first time its note
+plays; live, that note's first playing may be missed while the file is read (a render
+waits). Notes on `:sfz` go through `with_fx`, buses and the mixer like any other, show on
+the piano roll at their pitch, and export to MIDI as their notes.
+
+### How plug-ins run
+
+Each plug-in runs in a helper program of its own (`susynth-plughost`), so one that crashes
+cannot stop susynth: it is started again with its settings and joins back in. Notes land on
+their exact sample, live and in `susynth render`, and a plug-in's sound belongs to the loop
+that plays it: that loop's level, filter, mute, `with_fx` and stem. A render tells the
+plug-in it is not live, so a sampler loads every sample before it plays, and `-stems`
+reuses what each plug-in played in the full mix, so the stems add up to it. (Some
+plug-ins never play the same thing twice, Surge XT's drifting oscillators for one: two
+renders of the same set then differ, as they would in any host.) While a plug-in loads its
+notes are skipped; one that is not installed is played by `:prophet`, with a note saying so.
+These words are susynth's own: Sonic Pi does not host plug-ins.
+
+The set in the screenshots above is `examples/plugins.rb`.
+
+## Play with others
+
+![Settings: Link on with one other program, audio input on, two MIDI knobs learnt, and the plug-ins found](screenshots/settings.png)
+
+### Link
+
+Turn on **Link** in Settings and susynth keeps time with Ableton Live, Bitwig,
+Sonic Pi, phone apps and anything else on your network that speaks Link: one tempo for
+everyone, and bar lines that fall together.
+
+```ruby
+use_bpm :link          # keep to the session's tempo and beat, as in Sonic Pi
+live_loop :drums do
+  sample :bd_haus
+  sleep 1
+end
+# set_link_bpm! 128    # change the tempo for everyone
+# link                 # wait for the session's next bar line (link 8: every 8 beats)
+```
+
+The first run waits for the session's next bar line, so you come in with the others.
+When anyone changes the tempo, loops that said `use_bpm :link` follow from their next
+note; a loop with a tempo of its own (`use_bpm 120`) keeps it, as in Sonic Pi. With Link on,
+**Tempo** in Settings changes the tempo for the whole session, and **Link start/stop**
+starts and stops your set with the other programs that share their transport. The
+transport shows `Link` and how many others are there, and counts down while your first run
+waits for the bar. **Link bar length** is the bar you share (4 beats unless the others use
+another), and **Link offset** moves you a few milliseconds earlier or later if you are
+heard out of step with them (wireless speakers add delay susynth cannot measure).
+`susynth link` prints the peers, tempo and beat it sees, to check two machines can find
+each other. With Link off, `use_bpm :link` keeps to susynth's own tempo.
+
+susynth's Link is its own implementation of the protocol, written in Go; it is not
+Ableton's library. It is tested against Ableton's (their LinkHut example): they find
+each other across networks, agree on the beat, and pass tempo changes both ways.
+
+### MIDI in and MIDI learn
+
+* **MIDI input** (Settings, Linux): a keyboard or controller's messages become cues as in Sonic
+  Pi: `note_on`, `note_off`, `control_change`, `program_change`, `pitch_bend`,
+  `channel_pressure` and `poly_pressure`, named `/midi:midic1d0:1/note_on` (device, channel).
+  A key played to a loop: `n, vel = sync "/midi*/note_on"` then `play n, amp: vel / 127.0`.
+  A knob mapped to anything: `cc, val = get("/midi*/control_change") || [0, 64]` inside a loop,
+  then use `val`. A note on at velocity 0 arrives as `note_off`.
+* Set it to **all devices** and every keyboard and controller plays in at once, through the
+  ALSA sequencer: ones plugged in later join by themselves, and so do other MIDI programs.
+  Their cues carry the device's name (`/midi:arturia_keystep_32_midi_1:1/note_on`). Without
+  the sequencer, every raw MIDI device found is read instead. One device can still be
+  chosen by its path.
+* **MIDI learn**: point at a strip on the Mixer (or the master), or at a control on a
+  plug-in's page, press `l` and move a knob or fader on your controller. From then on that
+  knob moves it. `L` forgets one, and **MIDI learn** in Settings forgets them all. What was
+  learnt is kept in the settings; a plug-in control shows its knob (`cc21`) beside its value.
+* **MIDI out:** `midi_note_on`, `midi`, `midi_cc`, `midi_pitch_bend`, `midi_program_change`
+  and the rest of the `midi_*` calls go to the MIDI device chosen in Settings, on time and on
+  any channel (`channel: [1, 2]` or `"*"`); with no device they stay silent. **MIDI clock**
+  sends clock, start and stop to it.
+
+### Live audio input
+
+`:sound_in` and `:sound_in_stereo` play live audio input, and `live_audio :name` plays it until
+`live_audio :name, :stop`, once **Audio input** is on in Settings. It records from the system's
+default input: PulseAudio or PipeWire on Linux, Core Audio on macOS, the wave-in device on
+Windows. The macOS and Windows inputs were written from the systems' documentation and have
+not been run on those systems yet. Live input through effects works:
+`with_fx :reverb do live_audio :mic end`.
+
+How late the input is heard depends on the **Audio** output, and Settings shows the figure
+beside Audio input. With the usual outputs it is about 150 ms: fine for sampling, looping and
+effects, too late to play along to. The **lowlatency** output (Linux, PulseAudio or PipeWire)
+plays through a 10 ms buffer and has the engine render only 12 ms ahead; input then comes
+back about 30 ms late (measured through a virtual sound card; a real one adds its own delay).
+It asks more of the machine, and a busy one may click. The input side holds as little sound
+in hand as it can, and a little more each time it runs short.
+
+`record_input :take, 4` records the next 4 beats of live input into a buffer, and
+`sample :take` plays it. The recording starts as late as the input arrives, so what was
+played on a beat sits on that beat in the take. `monitor: true` lets the input be heard as
+it records.
+
+```ruby
+live_loop :looper do
+  record_input :take, 4      # play for four beats
+  sleep 4
+  4.times do
+    sample :take             # and hear them come round
+    sleep 4
+  end
+end
+```
+
+### OSC
+
+* `osc "/path", args…`, `use_osc host, port`, `with_osc` and `osc_send` send OSC on time, as
+  Sonic Pi does (to `localhost:4560` unless you say otherwise). The Ruby sandbox still has no
+  network: it hands the message to susynth, which sends it when the music reaches it.
+* With **OSC in** on (Settings), OSC sent to this computer on port 4560 becomes cues, named as
+  in Sonic Pi: `sync "/osc*/trigger/kick"` waits for one and gives its arguments, and
+  `get "/osc*/trigger/kick"` reads the last. `sync` takes `*` and `?` patterns.
+* **OSC → SuperDirt** in Settings sends every note to SuperCollider's SuperDirt as well.
 
 ## Playing Sonic Pi code
 
@@ -122,31 +887,8 @@ are there:
 * `time_warp`, `with_swing`, negative `sleep`, `density` with an index, `stop :name`,
   `defonce`, `comment`/`uncomment`, `use_bpm_mul`, `use_sample_bpm`, `rand(2..5)`.
 * Note arithmetic: `:c4 + 12`, `chord(:e3, :minor) + 12`, `"x-x-".ring`.
-* `midi_note_on`, `midi`, `midi_cc`, `midi_pitch_bend`, `midi_program_change` and the rest of
-  the `midi_*` calls go to the MIDI device chosen in Settings, on time and on any channel
-  (`channel: [1, 2]` or `"*"`); with no device they stay silent. Recording and track
-  functions run as harmless no-ops with a note.
-* `osc "/path", args…`, `use_osc host, port`, `with_osc` and `osc_send` send OSC on time, as
-  Sonic Pi does (to `localhost:4560` unless you say otherwise). The Ruby sandbox still has no
-  network: it hands the message to susynth, which sends it when the music reaches it.
-* With **OSC in** on (Settings), OSC sent to this computer on port 4560 becomes cues, named as
-  in Sonic Pi: `sync "/osc*/trigger/kick"` waits for one and gives its arguments, and
-  `get "/osc*/trigger/kick"` reads the last. `sync` takes `*` and `?` patterns.
-* **MIDI input** (Settings, Linux): a keyboard or controller's messages become cues as in Sonic
-  Pi: `note_on`, `note_off`, `control_change`, `program_change`, `pitch_bend`,
-  `channel_pressure` and `poly_pressure`, named `/midi:midic1d0:1/note_on` (device, channel).
-  A key played to a loop: `n, vel = sync "/midi*/note_on"` then `play n, amp: vel / 127.0`.
-  A knob mapped to anything: `cc, val = get("/midi*/control_change") || [0, 64]` inside a loop,
-  then use `val`. A note on at velocity 0 arrives as `note_off`.
-  Set it to **all devices** and every keyboard and controller plays in at once, through the
-  ALSA sequencer: ones plugged in later join by themselves, and so do other MIDI programs.
-  Their cues carry the device's name (`/midi:arturia_keystep_32_midi_1:1/note_on`). Without
-  the sequencer, every raw MIDI device found is read instead. One device can still be
-  chosen by its path.
-* **MIDI learn**: point at a strip on the Mixer (or the master), or at a control on a
-  plug-in's page, press `l` and move a knob or fader on your controller. From then on that
-  knob moves it. `L` forgets one, and **MIDI learn** in Settings forgets them all. What was
-  learnt is kept in the settings; a plug-in control shows its knob (`cc21`) beside its value.
+* MIDI, OSC and Link calls work (see [Play with others](#play-with-others)). Recording and
+  track functions run as harmless no-ops with a note.
 * Ruby's own `Set`, and `require 'json'`, `'csv'`, `'stringio'`, `'securerandom'`,
   `'ostruct'`, `'forwardable'`, `'singleton'` and a few more, work with no files on disk. A
   gem that isn't part of Ruby is still a `LoadError`, as it would be on a machine without it.
@@ -242,35 +984,8 @@ The rest (`:beep`, `:saw`, `:pulse`, `:fm`, `:pluck` and their relatives) are mo
 designs and checked for pitch. `:saw`, `:square`/`:pulse` and `:tri` are band-limited, so high notes
 stay clean, and the drive in `:gabberkick`, `:bass_highend` and `:chiplead` runs oversampled. `:prophet` is within about 8% of the real level;
 the noise in `:hollow` and `:dark_ambience` is random, so two runs differ by a few dB.
-`:sound_in` and `:sound_in_stereo` play live audio input, and `live_audio :name` plays it until
-`live_audio :name, :stop`, once **Audio input** is on in Settings. It records from the system's
-default input: PulseAudio or PipeWire on Linux, Core Audio on macOS, the wave-in device on
-Windows. The macOS and Windows inputs were written from the systems' documentation and have
-not been run on those systems yet.
-
-How late the input is heard depends on the **Audio** output, and Settings shows the figure
-beside Audio input. With the usual outputs it is about 150 ms: fine for sampling, looping and
-effects, too late to play along to. The **lowlatency** output (Linux, PulseAudio or PipeWire)
-plays through a 10 ms buffer and has the engine render only 12 ms ahead; input then comes
-back about 30 ms late (measured through a virtual sound card; a real one adds its own delay).
-It asks more of the machine, and a busy one may click. The input side holds as little sound
-in hand as it can, and a little more each time it runs short.
-
-`record_input :take, 4` records the next 4 beats of live input into a buffer, and
-`sample :take` plays it. The recording starts as late as the input arrives, so what was
-played on a beat sits on that beat in the take. `monitor: true` lets the input be heard as
-it records.
-
-```ruby
-live_loop :looper do
-  record_input :take, 4      # play for four beats
-  sleep 4
-  4.times do
-    sample :take             # and hear them come round
-    sleep 4
-  end
-end
-```
+`:sound_in` and `:sound_in_stereo` play live input (see [Live audio input](#live-audio-input)),
+and `:sfz` plays an SFZ instrument (see [SFZ instruments](#sfz-instruments-without-a-plug-in)).
 
 Levels: samples and drums play 4 dB under Sonic Pi's level, and the other synths about 17 dB
 under it, as in v0.4.1. The balance between synths is Sonic Pi's, and mixes stay clear of the
@@ -282,8 +997,8 @@ Every `with_fx` runs the way Sonic Pi's does: the block's notes and samples play
 unit of their own with its own stereo bus, effects nest, the tail rings on after the block until
 the effect's `kill_delay`, and `control fx, mix: 0.2` and `kill fx` work on the unit you get from
 `with_fx ... do |fx|`. Stopping a track or live loop stops every unit under it. `:record` with
-`buffer(:name, 8)` records into a buffer that `sample` can play back. The mixer (`Esc`, `m` for the
-pages pop-up) shows the units and the master level.
+`buffer(:name, 8)` records into a buffer that `sample` can play back. The Mixer page shows
+each loop's effects and the master level.
 
 distortion, krush and tanh run at 4x the sample rate, so their harmonics don't fold back as
 harsh, unrelated tones.
@@ -294,641 +1009,7 @@ ixi_techno and vowel were checked against scsynth running Sonic Pi's own synthde
 fraction of a dB, and so were `pitch_shift` and `bitcrusher` (sample for sample, with `time_dis:` 0)
 and `gverb` (its decay and level by band, within a few dB; the reflections' exact pattern is not
 GVerb's). `:autotuner` is our own design (pitch tracking and granular retuning). `:chorus` is not a Sonic Pi effect and was removed.
-`out_bus`/`in_bus` and `:sound_out` give a one-time warning. Live input through effects works:
-`with_fx :reverb do live_audio :mic end`.
-
-## Prerequisites
-
-To **run** a prebuilt binary:
-
-| What | Needed? | Details |
-|---|---|---|
-| Operating system | Yes | Linux (x86-64 or ARM64) or macOS (Intel or Apple Silicon). On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
-| Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
-| Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, installed on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
-| Disk space | Yes | About 20 MB for the program, plus about 85 MB of cache the first time Ruby is compiled. |
-| Ruby, SuperCollider, Sonic Pi | No | Ruby is built in. No other music software is needed. |
-| Your own samples | Optional | `.wav` (8/16/24/32-bit or float), `.flac`, `.aiff`, `.mp3` or `.ogg` files in the samples folder. |
-| MIDI device | Optional | Linux raw MIDI device (for example `/dev/snd/midiC1D0`) for live MIDI out. |
-| SuperDirt | Optional | Only if you want to send notes to SuperCollider over OSC. |
-
-To **build** from source:
-
-| What | Needed? | Details |
-|---|---|---|
-| Go | Yes | 1.25 or newer. Dependencies are vendored, so no internet is needed. |
-| C compiler | No | The build uses `CGO_ENABLED=0`. |
-| make | Optional | For `make build`, `make dist` and `make test`; plain `go build` works too. |
-| C compiler + cgo | Optional | Only for `go test -race`. |
-
-## Install
-
-One command downloads the latest release, checks it against its checksum and installs it (Linux and macOS):
-
-```
-curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh
-```
-
-That is the whole job: no Go, no source checkout and no access to any other repository is needed. `susynth` goes into `~/.local/bin`. If that folder is not on your PATH, the installer prints the line to add. After that, run `susynth` from anywhere. To install for everyone in `/usr/local` instead, add `-s -- --system` after `sh`. On Windows, unpack the `windows-amd64` archive and put `susynth.exe` in a folder on your PATH.
-
-Or by hand: download the archive for your machine from Releases, check it against `SHA256SUMS`, unpack it and run `./susynth install`. The download can be deleted afterwards.
-
-To remove it: `susynth uninstall`. Your settings and data are kept.
-
-### Build from source
-
-Needs Go 1.25 or newer. Every library is vendored, so nothing else is fetched:
-
-```
-git clone https://github.com/CurtisD4q/susynth
-cd susynth
-make install        # builds, then installs into ~/.local/bin
-```
-
-After `make install` the cloned folder can be deleted. To clone over SSH instead, use `git@github.com:CurtisD4q/susynth.git`; when updating the vendored pmin libraries (`go get`, `go mod vendor`), tell git once to fetch them over SSH too: `git config --global url."git@github.com:".insteadOf "https://github.com/"`.
-
-## Quick start
-
-Once installed:
-
-```
-susynth                             # open the live editor
-susynth examples/first.rb
-susynth render -seconds 30 set.rb   # render a WAV, no sound device needed
-susynth midi -seconds 30 set.rb     # export a Standard MIDI File
-susynth check set.rb                # syntax check, then run 8 s silently to catch errors
-susynth samples                     # list loaded sample banks (and the built-in count)
-susynth samples install tr808       # download a free sample library (see: susynth samples packs)
-susynth devices                     # audio outputs and MIDI devices
-```
-
-**First launch:** Ruby is compiled to machine code the first time (about 10–15 s, cached in
-`~/.cache/susynth/ruby`, roughly 85 MB). The editor opens at once and Ruby warms up in the
-background; code you run before it is ready plays as soon as it is. Later launches start Ruby
-in about a second.
-
-Audio is built in (PulseAudio/PipeWire, ALSA, CoreAudio, WASAPI via oto), with a fallback to
-`pw-cat`/`paplay`/`aplay`. With nothing, it runs silent and `^R` still records a WAV.
-
-## Guide
-
-### 1. Start it
-
-Run `./susynth`. The editor opens with a starter set already in it. On the very first launch
-the Tracks pane says *compiling Ruby (first run only)…*; you can read and edit while it
-finishes, and anything you run in the meantime starts as soon as Ruby is ready.
-
-The screen has four parts:
-
-* **Editor** (left): your code. A green bar in the left margin marks lines that are running;
-  a red bar marks a line with an error. A dotted bar (`┊`) marks the block `^E` will run.
-* **Tracks** (right): one row per running `live_loop`, with its number, level, the last sound
-  it played, and a one-bar step display. The `◆` is where the bar is now. `Esc l` swaps this
-  pane for the session log; `Esc r` swaps it for the piano roll.
-* **Message row**: the latest error, `puts` or action, with the time it happened. It stays
-  until something newer replaces it. `Esc` does not clear it.
-* **Transport bar** (bottom): playing or stopped, tempo, bar and beat, recording. While
-  `Esc` is waiting for a shortcut it shows `Esc…`.
-
-### 2. Play the starter set
-
-Press `Esc` then `Enter` to run the whole buffer. Drums, hats, an acid bass and a melody
-start together. Press `^G` to stop everything.
-
-### 3. Write your first loop
-
-Clear the starter text with `^A` then `Delete`, and type:
-
-```ruby
-live_loop :beat do
-  sample :bd_haus
-  sleep 1
-end
-```
-
-Put the cursor anywhere inside the loop and press `^E`. A kick plays once a beat. Every
-`live_loop` needs a name (`:beat`) and must `sleep` somewhere inside it.
-
-### 4. Change it while it plays
-
-Edit the loop and press `^E` again. You hear the new version from the next beat, and it
-carries on from the same place in the loop, so the music never stops or jumps:
-
-```ruby
-live_loop :beat do
-  sample :bd_haus
-  sleep 0.5
-  sample :drum_snare_hard
-  sleep 0.5
-end
-```
-
-`^E` runs the Ruby block the cursor is in: the whole `live_loop` (or other `do`/`end`),
-even when that block has blank lines inside it. A dotted bar in the margin shows the lines
-that will run. `Esc Enter` runs the whole file again.
-
-**Changes heard** in Settings says when a change reaches the music: on the **next beat** (the
-default), the **next bar**, or the loop's **next pass**, which is how Sonic Pi does it. With
-next beat or next bar, susynth quietly runs the new version from the start of the pass the
-loop is in, then switches to it on the beat, so a change half-way through an 8-bar loop is
-heard in place, at the right point in the loop. The first run always starts at once.
-
-While you edit, the code lights up as it plays: each `play` or `sample` is highlighted for a
-moment when its sound starts.
-
-**Live knobs:** put the cursor on a number and press `Ctrl+↑` / `Ctrl+↓` to nudge it
-(`Shift` for ten steps: 0.8 becomes 0.9, or 1.8). While music plays, each nudge runs the loop
-again, so you hear it on the next beat. One `^Z` takes back a run of nudges. Where
-`Ctrl+↑` / `Ctrl+↓` are taken (macOS uses them for Mission Control), press `Esc` then `↑` /
-`↓` instead.
-
-### 5. Copy, cut, paste and undo
-
-* Hold **Shift** and use the arrow keys (or Home, End, PgUp, PgDn) to select; `^A` selects
-  everything.
-* `^C` copies and `^X` cuts the selection. With nothing selected they copy or cut the whole
-  line the cursor is on. `^V` pastes.
-* `Backspace` or `Delete` removes the selection. `^Z` undoes and `^Y` redoes.
-* To paste code from another app (a browser, Sonic Pi, a text file), use your terminal's own
-  paste: `Ctrl+Shift+V` on most Linux terminals, `Cmd+V` on macOS. It arrives as one block,
-  indentation intact. To start from an empty editor, press `^A` then `Delete` first.
-* What you copy also goes to the system clipboard in terminals that support it (kitty,
-  WezTerm, iTerm2, Alacritty, foot, Windows Terminal and others). Where it isn't, select
-  with the mouse and use the terminal's copy.
-
-A handy live move: duplicate a loop with `^C` `^V`, rename the copy, change it and press `^E`.
-
-### 6. Add more loops and keep them in time
-
-A blank line between loops is for you, not for `^E` — the block follows `do`/`end`. Use
-`sync` so a new loop starts on the beat of another:
-
-```ruby
-use_bpm 120
-
-live_loop :beat do
-  sample :bd_haus
-  sleep 1
-end
-
-live_loop :bass do
-  sync :beat
-  use_synth :tb303
-  play (ring :e2, :g2, :a2, :g2).tick, release: 0.3, cutoff: 90
-  sleep 1
-end
-```
-
-`use_bpm` sets the tempo (Sonic Pi starts at 60). `(ring …).tick` steps through the notes,
-one per pass.
-
-### 7. Add effects
-
-Wrap sounds in `with_fx`:
-
-```ruby
-live_loop :keys do
-  sync :beat
-  use_synth :prophet
-  with_fx :reverb, mix: 0.5 do
-    play chord(:e3, :minor), release: 2, amp: 0.5
-  end
-  sleep 4
-end
-```
-
-Available effects: `reverb`, `gverb`, `echo`, `ping_pong`, the `lpf`/`hpf` family, `bitcrusher`,
-`krush`, `distortion`, `tanh`, `compressor`, `normaliser`, `eq`, `level`, `pan`, and
-the moving ones, synced to the beat: `slicer`, `panslicer`, `tremolo`, `wobble`, `ixi_techno`
-and `flanger`. There are also `bpf`, `rbpf`, `nbpf`, `nrbpf`, `band_eq`, `ring_mod`,
-`octaver`, `vowel`, `mono`, `pitch_shift` and `whammy`. `control` on an effect (`with_fx
-:slicer do |s| … control s, phase: 1`) changes it for the sounds that start after it.
-`autotuner` retunes what is played in it. The Sounds page lists them all.
-
-### 8. Find sounds
-
-Press `Esc` then `4` for the Sounds page (`m` opens the list of pages). Groups fold open and
-shut with `←` / `→`. Highlight a synth or sample and press `Enter` to hear it, or `i` to
-insert an example into your set. `Esc` returns to the editor.
-
-### 9. Use your own samples
-
-Put sound files (`.wav`, `.flac`, `.aiff`, `.mp3` or `.ogg`) in the samples folder (shown on the Settings page; by default
-`~/.local/share/susynth/samples`):
-
-* a folder `samples/kit/` becomes `sample :kit, 0`, `sample :kit, 1`, …
-* a file anywhere in there, `kick.wav`, can also be played as `sample :kick`
-* or give a path: `sample "~/Music/loop.wav"`
-
-Files at any sample rate (44.1 kHz, 96 kHz, …) are converted to 48 kHz once, when they load,
-so they play at normal speed exactly as recorded. Stereo files stay stereo (`pan:` then works
-as a balance), and `rate:` changes are band-limited, so fast playback doesn't alias. A sample
-that starts or stops mid-sound (`start:`, `finish:`, `kill`) ramps over a millisecond, as in
-Sonic Pi, so it doesn't click.
-
-On Settings, highlight *Samples* and press `Enter` to reload after adding files.
-
-#### Free sample libraries
-
-susynth can download three free (CC0) libraries into the samples folder:
-
-```
-susynth samples packs            # what there is
-susynth samples install tr808    # the Roland TR-808, every drum at every setting (13 MB)
-susynth samples install vcsl     # Versilian Community Sample Library: ~4,200 instrument recordings
-susynth samples install vsco     # VSCO 2 Community Edition: ~3,200 orchestral recordings
-```
-
-Each folder of a library becomes a bank named after the pack and the folder,
-for example `sample :tr808_bd8, 3`; `susynth samples` lists them. The
-licence and credits go in `samples/licences/`. If a download is cut short, run
-the same command again: finished files are kept. VCSL and VSCO are large, so
-check your free disk space first. The TR-808 set was released as CC0 by the
-TidalCycles project, but it hasn't been confirmed that the original recordist
-agreed to that.
-
-Files in the samples folder are only read when they are first played, so a
-big library costs nothing until it is used. If too much is loaded at once, the
-samples played longest ago are let go and read again when next needed.
-
-### 10. Mix while you play
-
-* `Esc u`, then a track number, mutes or unmutes it. The transport shows `mute…` while it
-  waits, so a stray digit cannot mute anything.
-* `Esc k`, then a number, stops that one track. `Esc k` then `Enter` stops the loop the
-  cursor is in. `^G` still stops everything.
-* `Esc s` then a number solos a track; `Esc s 0` clears solo.
-* With the cursor inside a loop, `Esc -` and `Esc =` lower or raise its level.
-* With the cursor inside a loop, `Esc ,` closes a low-pass filter on it and `Esc .` opens
-  it again (`Esc <` / `Esc >` in big steps), like the filter knob on a DJ mixer. It acts on
-  notes that are already sounding, and the Tracks pane shows it (`lpf 2.1 kHz`).
-* **Arrange a song in code.** `song do … end` plays `section`s one after another, each so
-  many bars long. A section starts its loops; when the next section starts, loops it does not
-  start again stop, and the last section's loops stop when it ends (`song repeat: true` goes
-  round again). Each section cues its name (`sync :verse`) and shows in the log.
-
-  ```ruby
-  song do
-    section :intro, bars: 4 do
-      live_loop(:drums) { sample :bd_haus; sleep 1 }
-    end
-    section :verse, bars: 8 do
-      live_loop(:drums) { sample :bd_haus; sleep 1 }
-      live_loop(:bass) { play :e2; sleep 0.5 }
-    end
-  end
-  ```
-
-  Running the song again while it plays changes its loops but does not start it over: stop
-  everything (`^G`) and run it to start from the top.
-
-  **Steer it as it plays.** The footer shows the section playing (`§ verse`), and where it
-  goes next when you have asked for somewhere (`§ verse → chorus`). `Esc ]` and `Esc [` ask
-  for the next and previous section when this one ends; `Esc }` and `Esc {` go at the next
-  bar line instead; `Esc g` asks for a section by name; `Esc h` holds the section playing,
-  round and round, until pressed again. From code it is `goto_section :chorus` (also
-  `:next`, `:previous`, `:again`), with `at: :bar` to go at the next bar and `hold: true`
-  to stay there. `song`, `section` and `goto_section` are susynth's own.
-* `Esc w` writes the moves you made by hand at the end of the set, as code that makes them
-  again from where it is run: a loop's level, filter and mute, the master's volume, drive
-  and filters, and plug-in controls, whether from the keys or a learnt MIDI knob. A control
-  that was swept (a knob turned, a key held) is written as one glide to where it went,
-  `track_level "drums", 1, over: 2`, not as every step. `over:` is in beats and works on
-  `track_level`, `track_filter` and `plugin_set` in your own code too, as does `amp_slide:`
-  (and `hpf_slide:`, `lpf_slide:`) on `set_mixer_control!`. The loop controls are
-  susynth's own (Sonic Pi has no track mixer): `track_level :drums, 0.7`,
-  `track_filter :bass, 1200` (Hz, 0 is open) and `track_mute :keys`
-  (`track_mute :keys, false` to unmute).
-* The Mixer page is a full desk for these moves ([15](#15-mix-on-the-mixer-page)); plug-ins
-  and Link have sections of their own ([16](#16-play-plug-ins), [17](#17-play-in-time-with-others-link)).
-* A `live_loop` you delete (or rename) keeps playing until you stop it, and its row says
-  **not in code** so it is not invisible.
-
-### 11. Watch the piano roll
-
-Press `Esc r` to swap the Tracks pane for a live piano roll. It scrolls as the music plays:
-
-* time runs left to right, and the bright line near the right edge is *now*; shaded notes
-  past it are about to play
-* pitched notes sit on a semitone grid (note names down the left) that fits itself to what's
-  playing; drums and samples get their own lanes underneath
-* each live_loop has its own colour (key along the bottom); muted loops turn grey
-* dotted lines mark beats and dashed lines mark bars
-
-It shows what actually plays, so it's a quick way to see what `.choose`, `rrand` or `spread`
-are doing. Press `Esc r` again for Tracks. A wider terminal shows more history.
-
-### 12. When something goes wrong
-
-* **Syntax error:** nothing runs; a red row names the line. Fix it and press `^E` again.
-* **A change that fails** (a typo, a wrong name) does not stop the music. If it fails before
-  it takes over, the old version keeps playing; if it fails later, the version that worked
-  comes back, in time. The error is shown and the log says which happened.
-* **An error in a loop that was already working:** that loop stops, the others keep playing.
-* **A loop with no `sleep`:** that loop stops with `did not sleep`. Every other loop keeps
-  playing. Add a `sleep` and press `^E` again.
-* `puts "bar #{tick}"` and `cue :drop` are written to the log, with the time. `Esc l` opens
-  it in the right-hand pane (Alt+↑ / Alt+↓ scroll, or `Esc` then ↑ / ↓). It lasts for the
-  session. `use_cue_logging true` also logs each `live_loop`'s own cue.
-* An error marker follows the code: inserting or deleting a line above it moves the red
-  bar instead of clearing it. `^L` clears the markers; the log keeps the text.
-
-### 13. Save, record and export
-
-* `^S` saves the set (as a `.rb` file); `^O` loads one. The Sets page lists them.
-* `^R` starts and stops recording what you hear to a 24-bit WAV file; the Recordings page lists them.
-* `Esc x` exports a MIDI file. It runs your code silently in a second sandbox, so the music
-  keeps playing.
-* Without the editor: `./susynth render -seconds 60 set.rb` writes a WAV and
-  `./susynth midi -seconds 60 set.rb` writes a MIDI file.
-* Stems: `./susynth render -stems -seconds 60 set.rb` also writes one WAV per `live_loop`
-  or thread that played (`set.drums.wav`, `set.bass.wav`, …). They line up with the full
-  mix and add up to it, the master limiter included, so they drop straight into a DAW.
-
-### 14. Perform a set list
-
-On Sets, highlight a set and press `a` to add it to the set list. On Perform,
-reorder with `[` / `]` and press `Enter` to go live with a set. During a show,
-`Esc n` and `Esc p` move to the next and previous set.
-
-To blend from one set into the next, as a DJ would, mix it in instead: `i` on Perform, or
-`Esc i` for the next set in the list.
-
-1. The new set starts on the next bar with every part muted, beside the set that is playing.
-   That set becomes the **old set**: its tracks say `old set`, and its loops keep their own
-   names, cues and `sync`s, so both sets can have a `:drums`.
-2. Bring the new parts in one at a time with `Esc u` and a track number.
-3. Lower or filter the old parts as you like, stop them one by one with `Esc k`, or press
-   `Esc o` to fade the whole old set out over 2 bars. It stops when the fade ends.
-
-The new set's `use_bpm` sets the tempo shown on the bar; the old set keeps playing at its
-own tempo until it stops.
-
-### 15. Mix on the Mixer page
-
-Open the Mixer page (`Esc m`, then pick Mixer). It is a mixing desk: a channel strip for every
-loop that is playing, then the master.
-
-![The Mixer: a strip for each loop, then the master](screenshots/mixer.png)
-
-* **A strip** has the loop's fader, a level meter beside it, mute, solo, its filter, the
-  `with_fx` effects it plays through, and what is making its sound. For a plug-in that is
-  `◆ name` when it is ready, `◌ name` while it loads or restarts, and `! name` when it would
-  not load and `:prophet` is standing in.
-* **The fader** is drawn like the pages' scroll slider: a thumb on a line. **The meter** is
-  solid blocks: the peak in green, amber near the top and red at full scale, the average
-  beside it, a tick where the peak was held, and `clip` when the strip went over full scale.
-  It shows what the loop sends to the mix, after its fader and mute.
-* **Keys:** `←` `→` choose a strip, `↑` `↓` move its fader, `u` mutes, `s` solos, `,` `.`
-  close and open its filter, `0` puts the fader back at 100%. These are the same moves as
-  `Esc -`, `Esc u` and the rest on the Play page, so `Esc w` writes them as code.
-* **The master strip** is last: its fader is Volume, its meter is the output, and it says
-  how many decibels the limiter is holding the mix down by. `Tab` moves to the master's
-  controls and back.
-* On a screen narrower than 100 columns each strip is a row, and `←` `→` move the fader.
-
-The master's controls are Sonic Pi's master mixer: **Volume** is the fader after the limiter,
-**Drive** pushes the mix into the limiter, and there are a high-pass and low-pass for the
-whole mix, mono, swapped channels and the limiter switch. The same controls are in code, with
-Sonic Pi's names and ranges: `set_volume! 0.5`, `set_drive! 0.7`, `set_mixer_control! hpf: 60,
-force_mono: true`, `reset_mixer!`, `set_mixer_invert_stereo!`, `set_mixer_mono_mode!`,
-`set_mixer_standard_stereo!`, `set_mixer_stereo_mode!`, `current_volume` and `current_drive`.
-Notes and samples play a little under Sonic Pi's level (see The synths), which leaves headroom
-so the limiter rarely has to work. When it does, it works as Sonic Pi's does: it looks 1.5 ms
-ahead and turns the level down smoothly before a loud moment, rather than bending the wave, so
-loud mixes don't distort. Everything you hear is 1.5 ms later for it, as in Sonic Pi; rendered
-files are lined up so each sound lands on its own sample.
-
-### 16. Play plug-ins
-
-CLAP and VST3 instruments on this computer play from code (CLAP on Linux and
-macOS, VST3 on Linux):
-
-```ruby
-use_plugin "Surge XT"            # notes now go to it; use_plugin nil to go back
-plugin_set "Cutoff", 0.4         # a control, by the name the plug-in gives it
-live_loop :keys do
-  play :e3, sustain: 1, vel: 0.9 # vel: how hard the key is struck, amp: how loud in the mix
-  play :g3, cutoff: 0.7          # any other option is a control, set as the note starts
-  sleep 2
-end
-with_plugin "Dexed" do
-  play :c2
-end
-use_plugin "Six Sines", preset: "Bass 1"        # one of the plug-in's presets, by name
-use_plugin sfz: "~/sounds/piano.sfz"            # an SFZ instrument, played by sfizz
-use_plugin "Dexed#2"                            # a second copy of Dexed, with its own sound
-```
-
-![A set playing Dexed, Surge XT and the sfizz piano; the Tracks pane marks each loop's plug-in](screenshots/play-plugins.png)
-
-A note is held for its `attack + decay + sustain + release` (1 beat when none is given) and
-then let go; the fade after that is the plug-in's own. `synth :saw` still plays a built-in
-synth. `susynth plugins` lists the plug-ins found (CLAP in `~/.clap`, `/usr/lib/clap` and the
-folders in `CLAP_PATH`; VST3 in `~/.vst3`, `/usr/lib/vst3` and `VST3_PATH`; and any folder
-you add under **Plug-ins** in Settings; the Sounds page lists them too), and
-`susynth plugins "Dexed"` lists a plug-in's controls with their ranges. Values are in each
-control's own range (a VST3 control always runs from 0 to 1), and part of a name is enough
-when it fits one plug-in (`use_plugin "surge"`). When a plug-in is installed as both, the
-CLAP one is used; `use_plugin "vst3:Surge XT"` asks for the other. A control set before
-a plug-in has finished loading (`plugin_set` at the top of a set) is made as soon as it is
-ready. With `SUSYNTH_PLUGIN_PATH_ONLY=1`, only the folders in `CLAP_PATH` and `VST3_PATH` are
-searched.
-
-The **Plug-ins** page (after Mixer) has it all in one place: the plug-ins the set is
-playing, each with its state, the loops that play it, its preset, how many blocks came too
-late to be heard and how often it has crashed; then every instrument installed. `Enter`
-opens a plug-in's controls, with their ranges and what the set has set them to (`/`
-searches: some plug-ins have thousands); `i` there puts `plugin_set` in your set, `+` and
-`-` change the control at once, and `s` swaps to the plug-in's presets. `p`
-plays a note, `i` puts `use_plugin` in your set, `r` looks for plug-ins again, `x` starts
-one afresh and `l` loads its preset again.
-
-| | |
-|---|---|
-| ![The Plug-ins page](screenshots/plugins.png) **The Plug-ins page:** what the set plays and how each is doing (`◆` ready, `◌` loading, `!` not installed, so `:prophet` plays instead), then everything installed. | ![A plug-in's controls](screenshots/plugin-controls.png) **A plug-in's controls:** each with its range, where it starts, and what the set has set it to (`●`). |
-
-**A plug-in's sound** comes four ways:
-
-* **`preset:` by name.** `susynth plugins "Six Sines"` lists a plug-in's presets after its
-  controls, and so does `s` on its page. Part of a name is enough when it fits one. A CLAP
-  plug-in lists presets when it has CLAP's preset-load (Surge XT and Six Sines do; Dexed
-  and Odin 2 do not); a VST3 plug-in lists the `.vstpreset` files in the usual folders
-  (`~/.vst3/presets/<vendor>/<plug-in>/`, `/usr/share/vst3/presets/…`, `VST3_PRESET_PATH`).
-* **`preset:` with a file**: a `.vstpreset` for a VST3 plug-in, or a file the CLAP plug-in
-  reads itself (an `.fxp` for Surge XT).
-* **`sfz:`**: `use_plugin sfz: "piano.sfz"` has the sfizz plug-in (VST3) play an SFZ
-  instrument. Each file gets its own copy of sfizz, so several play at once.
-* **Saved with the set.** On a plug-in's page, `+` and `-` move the control under the
-  cursor now, and `p` on a preset loads it. When the set is saved, every plug-in's own
-  state is written beside it (`song.rb` gets `song.plugins.json`), and given back when the
-  set is opened or rendered. This is how a plug-in with no presets keeps a sound. A
-  `preset:` in the code that differs from the one saved still wins, and `plugin_set` in
-  the code is applied on top.
-
-**SFZ instruments without a plug-in.** `use_synth :sfz, file:` plays an SFZ instrument (the
-open format most free sampled instruments come in) with a player built into susynth:
-
-```ruby
-use_synth :sfz, file: "piano"                  # one installed with susynth instruments
-use_synth :sfz, file: "~/sounds/strings.sfz"   # or any SFZ file
-play :c4, sustain: 2, vel: 0.9                 # vel: picks the velocity layer, amp: the level
-```
-
-`susynth instruments` lists free instruments that were tried with it, each with its licence,
-and `susynth instruments install piano` fetches one (a grand piano, a Rhodes, a plucked and
-a bowed double bass, an acoustic drum kit; from 150 MB to 2.6 GB). They are fetched from
-their public repositories at a fixed commit, over HTTPS or with git, and kept in the data
-folder. The same names work with sfizz: `use_plugin sfz: "piano"`.
-
-The player reads what most instruments are written in: which sample plays for which keys
-and velocities, tuning, level and pan, round robins and random alternatives, loops,
-`#include` and `#define`, and the envelope's attack and release. It does not do filters,
-LFOs, pitch envelopes, release samples, pedal samples or key switches (the first
-articulation plays): loading an instrument says how many of its samples are mapped and how
-many left out. sfizz does all of it. Each sample file is read the first time its note
-plays; live, that note's first playing may be missed while the file is read (a render
-waits). Notes on `:sfz` go through `with_fx`, buses and the mixer like any other.
-
-**Send buses.** A bus is an effect that stays, which any number of loops send a share of
-their sound to: one reverb for the whole band instead of one each.
-
-```ruby
-bus :space, :reverb, room: 0.9                          # a built-in effect
-bus :hall, plugin: "Dragonfly Hall Reverb", decay: 3    # or an effect plug-in
-
-live_loop :drums do
-  send :hall, 0.3            # 30% of what follows also goes to :hall
-  sample :drum_snare_hard
-  sleep 1
-end
-```
-
-The bus plays only its effect's sound (`mix: 1`), at `amp:`, straight to the master; the
-loop's own sound is as it was. `send :hall, 0` stops sending, `send :hall, 0.3 do … end`
-sends for the block only, and loops started after a `send` carry it. What is sent is the
-note as its loop's fader leaves it (a muted loop sends nothing), before any `with_fx`
-around it. Saying `bus :space, room: 0.5` again changes its options; Stop ends the buses
-and running the set makes them again. A few effects pass their input on as well as their
-own sound (Sonic Pi's `:echo` does); a reverb plug-in usually wants its dry level at 0 on a
-bus. `bus` and `send` are susynth's own. (`send` is also Ruby's word for calling a method
-by name; that still works, the bus meaning applies only to `send :name, level` for a bus
-that exists.)
-
-**Sidechain.** `sidechain: :kick` has an effect listen to another loop in place of its own
-input, so a compressor turns this sound down when the kick hits:
-
-```ruby
-live_loop :kick do
-  sample :bd_haus
-  sleep 1
-end
-
-live_loop :pad do
-  with_fx :compressor, sidechain: :kick, threshold: 0.05, slope_above: 0.1, relax_time: 0.2 do
-    play :a3, sustain: 4
-    sleep 4
-  end
-end
-```
-
-It works on `with_fx :compressor`, on a `:compressor` bus, and on CLAP effect plug-ins that
-have a sidechain input (the sound goes to their second input). A plug-in may need telling
-to use it: LSP's Sidechain Compressor wants `"Sidechain type" => 1` (external). The effect
-hears the loop as its notes and fader make it, whether or not the loop is muted, and
-silence when it is not playing. VST3 plug-ins are not given a sidechain yet.
-
-**Delay compensation.** An effect that looks ahead or filters without smearing phase gives
-its sound out late, by an amount it reports (a look-ahead limiter a few milliseconds, a
-linear-phase equaliser a good deal more). susynth holds the rest of the mix back by the
-same amount, wherever sounds meet, so a loop through such an effect stays in time with
-the others. It applies to plug-in effects (CLAP and VST3 both report it) and to the
-built-in effects that oversample. Everything is then that much later, which is not heard
-when playing code but adds to the delay of live input. Instrument plug-ins are taken to be
-on time.
-
-**Effect plug-ins** take a block's sound, as `with_fx` does with a built-in effect:
-
-```ruby
-with_plugin_fx "Dragonfly Hall Reverb", mix: 0.4 do
-  sample :drum_snare_hard
-  sleep 1
-end
-
-with_plugin_fx "Dragonfly Plate Reverb", decay: 3, "Dry Level" => 0 do
-  use_plugin "Dexed"         # an instrument plug-in, through an effect plug-in
-  play :c3
-end
-```
-
-`mix:`, `amp:`, `pre_amp:` and `pre_mix:` are the unit's own, as on `with_fx`;
-`kill_delay:` is how many seconds its tail rings after the block (4); `preset:` loads a
-preset; any other option sets the plug-in's control of that name, and `plugin_set` changes
-one later. A plug-in is one effect however many blocks use it: a `live_loop` that opens it
-on every pass keeps feeding the same reverb, tail and all. Effects nest inside each other
-and inside `with_fx`. While an effect is loading, or if it is missing or late, the sound
-goes by unchanged. Effects are on the Plug-ins page with the instruments, marked `effect`;
-`i` puts `with_plugin_fx` in your set. When stems are rendered an effect runs again for
-each stem, on that stem's sound alone; an effect with chance in it (a reverb that
-modulates) then makes stems that add up to the mix nearly, not exactly.
-
-A name with `#` and a tag (`"Dexed#2"`, `"Surge XT#lead"`) is a separate copy of the
-plug-in, so one plug-in can play two sounds in a set.
-
-Each plug-in runs in a helper program of its own (`susynth-plughost`), so one that crashes
-cannot stop susynth: it is started again with its settings and joins back in. Notes land on
-their exact sample, live and in `susynth render`, and a plug-in's sound belongs to the loop
-that plays it: that loop's level, filter, mute, `with_fx` and stem. A render tells the
-plug-in it is not live, so a sampler loads every sample before it plays, and `-stems`
-reuses what each plug-in played in the full mix, so the stems add up to it. (Some
-plug-ins never play the same thing twice, Surge XT's drifting oscillators for one: two
-renders of the same set then differ, as they would in any host.) While a plug-in loads its
-notes are skipped; one that is not installed is played by `:prophet`, with a note saying so.
-These words are susynth's own: Sonic Pi does not host plug-ins.
-
-### 17. Play in time with others (Link)
-
-Turn on **Link** in Settings and susynth keeps time with Ableton Live, Bitwig,
-Sonic Pi, phone apps and anything else on your network that speaks Link: one tempo for
-everyone, and bar lines that fall together.
-
-```ruby
-use_bpm :link          # keep to the session's tempo and beat, as in Sonic Pi
-live_loop :drums do
-  sample :bd_haus
-  sleep 1
-end
-# set_link_bpm! 128    # change the tempo for everyone
-# link                 # wait for the session's next bar line (link 8: every 8 beats)
-```
-
-![Settings with Link on and one other program in the session](screenshots/settings.png)
-
-The first run waits for the session's next bar line, so you come in with the others.
-When anyone changes the tempo, loops that said `use_bpm :link` follow from their next
-note; a loop with a tempo of its own (`use_bpm 120`) keeps it, as in Sonic Pi. With Link on,
-**Tempo** in Settings changes the tempo for the whole session, and **Link start/stop**
-starts and stops your set with the other programs that share their transport. The
-transport shows `Link` and how many others are there, and counts down while your first run
-waits for the bar. **Link bar length** is the bar you share (4 beats unless the others use
-another), and **Link offset** moves you a few milliseconds earlier or later if you are
-heard out of step with them (wireless speakers add delay susynth cannot measure).
-`susynth link` prints the peers, tempo and beat it sees, to check two machines can find
-each other. With Link off, `use_bpm :link` keeps to susynth's own tempo.
-
-susynth's Link is its own implementation of the protocol, written in Go; it is not
-Ableton's library. It is tested against Ableton's (their LinkHut example): they find
-each other across networks, agree on the beat, and pass tempo changes both ways.
-
-### Where things are kept
-
-| What | Linux / macOS default | Change with |
-|---|---|---|
-| Sets, recordings, samples | `~/.local/share/susynth/` | `SUSYNTH_DATA` |
-| Settings, set list | `~/.config/susynth/` (macOS: `~/Library/Application Support/susynth/`) | `SUSYNTH_CONFIG` |
-| Compiled Ruby cache | `~/.cache/susynth/ruby` (macOS: `~/Library/Caches/susynth/ruby`) | `SUSYNTH_CACHE` |
-
-Deleting the cache is safe; Ruby is compiled again on the next launch.
+`out_bus`/`in_bus` and `:sound_out` give a one-time warning.
 
 ## Keys
 
@@ -950,23 +1031,24 @@ Deleting the cache is safe; Ruby is compiled again on the next launch.
 | `Esc ,` / `Esc .` | close / open a filter on the live_loop the cursor is in (`Esc <` / `Esc >`: big steps) |
 | `Ctrl+↑` / `Ctrl+↓` | nudge the number under the cursor (`Shift` for 10×); heard on the next beat. Or `Esc` then `↑` / `↓` |
 | `Esc i` / `Esc o` | mix in the next set (it starts muted) / fade out the old set |
+| `Esc n` / `Esc p` | next / previous set in the set list |
 | `Esc l` | session log in the right-hand pane (errors, `puts`, `cue`); Alt+↑↓ scrolls |
 | `Esc r` | switch the right-hand pane between Tracks and the piano roll |
 | `Esc x` | export MIDI (runs silently in a second sandbox; the music keeps playing) |
-| `Esc ]` `Esc [` | a song's next or previous section when this one ends (`Esc }` `Esc {` at the next bar); `Esc g` by name, `Esc h` hold |
+| `Esc j` / `Esc J` | a song's next / previous section when this one ends (`Esc }` / `Esc {` at the next bar); `Esc g` by name, `Esc h` hold |
 | `Esc w` | write the live moves (faders, filters, mutes, master, plug-in controls) at the end of the set, as code |
 | `m` | The pages pop-up beside the icons: ↑↓ choose, Enter open, `m` or `Esc` close. In the editor, press `Esc` then `m` |
 | `Esc f` / `Esc b` | next / previous page · `Esc` alone goes back to Play |
 
 **Esc shortcuts** (`Esc m`, `Esc r`, `Esc u`, `Esc Enter`…): press `Esc`, let go, then the key within
-about 1.5 seconds — the transport shows `Esc…` while it waits — or hold `Alt` (or `Option`
+about 1.5 seconds (the transport shows `Esc…` while it waits), or hold `Alt` (or `Option`
 set to act as Meta on macOS) and press the key. `Esc` alone goes back to Play and does not
 clear the message row or the log. These are plain Esc and letter bytes, so they work over SSH
 and inside tmux.
 
 **Pages** open from the pop-up (`m`, or `Esc m` in the editor); `Esc f` / `Esc b` step through
-them. `Esc ]` also moves to the next page, and `Esc [` / `Esc M` to the previous one, where
-the terminal delivers them.
+them. `Esc ]` also moves to the next page, and `Esc M` to the previous one, where the
+terminal delivers them. Each page shows its own keys along the bottom.
 
 Re-running a `live_loop` is heard on the next beat, from the same place in the loop (choose
 next bar, or Sonic Pi's next pass, in Settings). A change that fails leaves the working
@@ -974,7 +1056,24 @@ version playing; an error in a loop that was working stops that loop only. A loo
 sleeps stops with `did not sleep` and the others keep playing. A loop you delete from the text
 is marked **not in code** and keeps playing until `Esc k` (that track) or `^G` (everything).
 
-## Build
+The **Help** page has the keys and a reference to the language, with susynth's own words:
+
+![The Help page: keys, then Sonic Pi's language with susynth's additions](screenshots/help.png)
+
+## Reference
+
+### Where things are kept
+
+| What | Linux / macOS default | Change with |
+|---|---|---|
+| Sets, recordings, samples, instruments | `~/.local/share/susynth/` | `SUSYNTH_DATA` |
+| Settings, set list, learnt MIDI knobs | `~/.config/susynth/` (macOS: `~/Library/Application Support/susynth/`) | `SUSYNTH_CONFIG` |
+| Compiled Ruby cache | `~/.cache/susynth/ruby` (macOS: `~/Library/Caches/susynth/ruby`) | `SUSYNTH_CACHE` |
+| A set's plug-in sounds | beside the set: `song.rb` has `song.plugins.json` | |
+
+Deleting the cache is safe; Ruby is compiled again on the next launch.
+
+### Build
 
 Needs Go 1.25+. Dependencies are vendored, so it builds offline. `make build` builds `susynth`
 and `susynth-plughost`, the helper plug-ins run in; a release ships both, and `susynth install`
@@ -988,7 +1087,7 @@ make test     # vet + tests (the race detector needs CGO_ENABLED=1)
 Binaries are about 15 MB, most of which is the compressed Ruby (`internal/rubyvm/ruby.wasm.gz`,
 provenance and licences in `internal/rubyvm/LICENSES`).
 
-## Libraries
+### Libraries
 
 * [wazero](https://github.com/tetratelabs/wazero) v1.11 (Apache-2.0): runs the Ruby sandbox.
 * [ruby.wasm](https://github.com/ruby/ruby.wasm) 2.7.1 build of CRuby 3.4.1 (Ruby/BSD; MIT).
@@ -1009,24 +1108,31 @@ provenance and licences in `internal/rubyvm/LICENSES`).
 The sandbox blocked the Go module proxy and checksum database, so modules were fetched from
 GitHub with checksum verification off; run `go mod verify` on a networked machine.
 
-## Verification status
+### Verification status
 
 Verified in a sandbox: unit tests (with `-race`), Sonic Pi features through real Ruby (loops,
 sync, ring/tick, define, hashes, interpolation, chords, spread, effects, error line numbers,
 recovery from a loop that never sleeps), Ruby → engine → audio rendered offline and checked
 for beats, live redefinition in real time, the editor through a pty including a first launch
 with an empty cache, rendered levels (no clipping), MIDI export, cross-compiles for five targets.
-Sonic Pi compatibility is measured on 209 real Sonic Pi files (see
+Sonic Pi compatibility is measured on real Sonic Pi files (see
 [How much plays](#how-much-plays)); the FLAC decoder matches ffmpeg bit for bit on all of
 Sonic Pi's samples.
 Sound quality is measured by tests (`internal/audiotest`): aliasing, distortion, clicks on
 changes, dither, reverb decay and density, echo, filter and EQ responses, envelopes, compression.
 
-**Not verified:** a real sound card, macOS, Windows, a real MIDI device or SuperDirt, listening
-(every sound change was measured, not heard), and how close each Sonic Pi synth sounds to the
-original (it won't sound the same).
+Plug-ins were tried with real ones: Dexed, Odin 2, Six Sines and Surge XT (CLAP), sfizz with
+the Salamander and Splendid grand pianos (VST3), Dragonfly Reverb (CLAP and VST3) and LSP's
+compressors, sidechain included. Link was tried against Ableton's LinkHut across virtual
+networks. The SFZ player was tried with the five instruments `susynth instruments` offers.
+Live input was measured through PulseAudio with a virtual sound card.
 
-## Known gaps
+**Not verified:** a real sound card, macOS, Windows (including their audio inputs, which were
+written but never run), a real MIDI device or the ALSA sequencer (MIDI in was tested with
+recorded messages only), SuperDirt, listening (every sound change was measured, not heard),
+and how close each Sonic Pi synth sounds to the original (it won't sound the same).
+
+### Known gaps
 
 * `control` on an effect only changes sounds that start after it; sounds already playing keep
   the old settings.
@@ -1035,10 +1141,14 @@ original (it won't sound the same).
 * Ruby's own `Thread` isn't available; Sonic Pi's `in_thread` and `live_loop` are.
 * **Link** shares tempo, beat and start/stop. There is no Link Audio, and IPv4 networks only. Windows is written but not
   yet tested.
-* **Plug-ins: instruments only**, CLAP on Linux and macOS and VST3 on Linux. No effects
-  yet, no Windows yet, no VST3 on macOS yet, and no plug-in windows: a plug-in is driven
-  from code and from its page, by its controls' names. Presets by name need the plug-in
-  to offer them (CLAP preset-load, or `.vstpreset` files). One plug-in name is one
-  instrument: played from two loops at once, its sound follows the loop that played it last
-  (its level, filter and stem). VST3 plug-ins whose two halves must exchange messages
+* **Plug-ins:** CLAP on Linux and macOS, VST3 on Linux. No Windows yet, no VST3 on macOS yet,
+  and no plug-in windows: a plug-in is driven from code and from its page, by its controls'
+  names (the helper is built so windows could be added later). Presets by name need the
+  plug-in to offer them (CLAP preset-load, or `.vstpreset` files). VST3 effects are not given
+  a sidechain. One plug-in name is one instrument: played from two loops at once, its sound
+  follows the loop that played it last (its level, filter and stem); use a tag
+  (`"Dexed#2"`) for a second copy. VST3 plug-ins whose two halves must exchange messages
   through the host to work are not served that yet (the ones tried here did not need it).
+* **The SFZ player** leaves out filters, LFOs, pitch envelopes, release and pedal samples and
+  key switches; sfizz plays those. Live, a sample's first note may be missed while its file
+  is read.
