@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	txt "github.com/CurtisD4q/pmin-base/text"
+
 	"github.com/susynth/susynth/internal/audio"
 	"github.com/susynth/susynth/internal/midi"
 	"github.com/susynth/susynth/internal/paths"
@@ -25,6 +27,7 @@ const (
 	setMidiDev
 	setMidiClock
 	setMidiIn
+	setPlugins
 	setSamples
 	setAutoLoad
 	setRefresh
@@ -46,6 +49,7 @@ var settingRows = [numSettings]settingRow{
 	setMidiDev:   {"MIDI output", "←→ cycle detected devices · Enter to type a device path, e.g. /dev/snd/midiC1D0"},
 	setMidiClock: {"MIDI clock", "send clock, start and stop so external gear follows susynth's tempo"},
 	setMidiIn:    {"MIDI input", "keys and knobs as cues: sync \"/midi*/note_on\", get \"/midi*/control_change\" · ←→ cycle devices · Enter to type a path"},
+	setPlugins:   {"Plug-ins", "CLAP instruments for use_plugin \"name\" (the Sounds page lists them) · Enter adds folders to look in, and looks again"},
 	setSamples:   {"Samples", "Enter reloads the samples folder (one sub-folder per bank of .wav files)"},
 	setAutoLoad:  {"Reopen last set", "load the set you were editing when susynth starts"},
 	setRefresh:   {"Screen refresh", "playhead redraw rate; 15 Hz is lighter on slow terminals"},
@@ -96,6 +100,14 @@ func (a *App) settingValue(i int) string {
 			return "off"
 		}
 		return a.cfg.MidiIn
+	case setPlugins:
+		if a.plugs == nil {
+			if a.plugWhy == "" {
+				return "off"
+			}
+			return "off: " + a.plugWhy
+		}
+		return txt.Count(len(a.plugs.Found()), "instrument") + " found"
 	case setSamples:
 		n := 0
 		for _, b := range synth.Banks() {
@@ -167,6 +179,11 @@ func (a *App) changeSetting(i, d int, enter bool) {
 	case setOSCAddr:
 		if enter {
 			a.startPrompt("oscaddr", "OSC host:port: ", a.cfg.OSCAddr)
+		}
+		return
+	case setPlugins:
+		if enter {
+			a.startPrompt("plugindirs", "more plug-in folders (a:b): ", a.cfg.PluginDirs)
 		}
 		return
 	case setOSCIn:

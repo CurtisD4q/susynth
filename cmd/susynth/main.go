@@ -19,6 +19,7 @@ import (
 	"github.com/susynth/susynth/internal/packs"
 	"github.com/susynth/susynth/internal/paths"
 	"github.com/susynth/susynth/internal/plughost"
+	"github.com/susynth/susynth/internal/plugin"
 	"github.com/susynth/susynth/internal/rubyvm"
 	"github.com/susynth/susynth/internal/synth"
 )
@@ -34,7 +35,7 @@ usage:
   susynth samples packs            list free sample libraries that can be downloaded
   susynth samples install NAME     download one into the samples folder (tr808, vcsl, vsco)
   susynth devices                  list detected audio outputs and MIDI devices
-  susynth plugins                  list the CLAP plug-ins found (Linux and macOS)
+  susynth plugins [name]           list the CLAP plug-ins found, or one's controls (Linux and macOS)
   susynth install [--system]       put susynth on your PATH (~/.local/bin, or /usr/local)
   susynth uninstall                take it off again; your sets and samples are kept
 
@@ -63,7 +64,7 @@ func main() {
 	if len(args) > 0 {
 		switch args[0] {
 		case "plugins":
-			os.Exit(listPlugins())
+			os.Exit(listPlugins(args[1:]))
 		case "render":
 			os.Exit(render(args[1:]))
 		case "check":
@@ -274,7 +275,9 @@ func render(args []string) int {
 		fmt.Fprintln(os.Stderr, "susynth:", err)
 		return 1
 	}
+	closePlugins := openPlugins(vm, e)
 	ns, err := live.Render(vm, e, code, *secs, w.Write)
+	closePlugins()
 	errs := printNotes(in, ns)
 	if cerr := w.Close(); err == nil {
 		err = cerr
@@ -309,7 +312,9 @@ func renderStems(vm *rubyvm.VM, code, out string, secs float64, tracks []string,
 			fmt.Fprintln(os.Stderr, "susynth:", err)
 			return 1
 		}
+		closePlugins := openPlugins(vm, e) // fresh for each stem, so each starts the same
 		_, err = live.Render(vm, e, code, secs, w.Write)
+		closePlugins()
 		if cerr := w.Close(); err == nil {
 			err = cerr
 		}
@@ -393,49 +398,70 @@ func samplePacks(args []string) int {
 	return 2
 }
 
-// listPlugins asks the plug-in host, in its own process, which plug-ins
-// this machine has: a plug-in that crashes while it is looked at cannot
-// take susynth down.
-func listPlugins() int {
-	path, err := plughost.Find()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
-		return 1
-	}
-	lines := make(chan string, 256)
-	h, err := plughost.StartHost(plughost.HostConfig{Path: path, Env: os.Environ(), OnLine: func(l string) { lines <- l }})
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
-		return 1
-	}
-	defer h.Stop(2 * time.Second)
-	if err := h.Send("scan"); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
-		return 1
-	}
-	n := 0
-	for {
-		select {
-		case l := <-lines:
-			f := strings.Split(l, "\t")
-			switch f[0] {
-			case "plug":
-				if len(f) >= 7 {
-					n++
-					fmt.Printf("  %-28s %-10s %-11s %s\n      %s  (%s)\n", f[3], f[1], f[5], f[4], f[6], f[2])
-				}
-			case "ok", "err":
-				if f[0] == "err" && len(f) > 1 {
-					fmt.Fprintln(os.Stderr, "susynth:", f[1])
-				}
-				if n == 0 {
-					fmt.Println("no plug-ins found; CLAP plug-ins go in ~/.clap or /usr/lib/clap (or a folder in CLAP_PATH)")
-				}
-				return 0
+// openPlugins gives a render its plug-ins: e plays them and Ruby is told
+// they are there. Without them (no helper beside susynth, or a system they
+// do not run on yet) it does nothing, and a set's plug-in notes go to a
+// built-in synth. The caller closes what it returns.
+func openPlugins(vm *rubyvm.VM, e *engine.Engine) func() {
+	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true,
+		Log: func(text string, warn bool) {
+			if warn {
+				fmt.Fprintln(os.Stderr, "susynth:", text)
 			}
-		case <-time.After(60 * time.Second):
-			fmt.Fprintln(os.Stderr, "susynth: the plug-in host did not finish looking")
+		}})
+	if err != nil {
+		vm.SetCapabilities(nil)
+		return func() {}
+	}
+	e.SetPlugins(s)
+	vm.SetCapabilities([]string{rubyvm.CapPlugins})
+	return s.Close
+}
+
+// listPlugins lists the plug-ins this machine has, or one plug-in's
+// controls. Plug-ins are looked at in the helper program, so one that
+// crashes cannot take susynth down.
+func listPlugins(args []string) int {
+	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true,
+		Log: func(text string, warn bool) {
+			if warn {
+				fmt.Fprintln(os.Stderr, "susynth:", text)
+			}
+		}})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "susynth:", err)
+		return 1
+	}
+	defer s.Close()
+	if len(args) > 0 {
+		name := strings.Join(args, " ")
+		s.Want(name)
+		if s.Status(name) != plugin.Ready {
 			return 1
 		}
+		info, _ := s.Info(name)
+		ps := s.Params(name)
+		fmt.Printf("%s (%s, %s) has %d controls. Set one with plugin_set %q, \"name\", value\n", info.Name, info.Vendor, info.Format, len(ps), info.Name)
+		fmt.Printf("  %-40s %12s %12s %12s\n", "name", "from", "to", "starts at")
+		for _, p := range ps {
+			fmt.Printf("  %-40s %12.6g %12.6g %12.6g\n", p.Name, p.Min, p.Max, p.Default)
+		}
+		return 0
 	}
+	found, err := s.Scan()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "susynth:", err)
+	}
+	for _, i := range found {
+		fmt.Printf("  %-28s %-10s %-11s %s\n      %s  (%s)\n", i.Name, i.Format, i.Kind, i.Vendor, i.Path, i.ID)
+	}
+	if len(found) == 0 {
+		fmt.Println("no plug-ins found; CLAP plug-ins go in ~/.clap or /usr/lib/clap (or a folder in CLAP_PATH)")
+	} else {
+		fmt.Println("\nsusynth plugins \"name\" lists a plug-in's controls; use_plugin \"name\" plays it from code")
+	}
+	if err != nil {
+		return 1
+	}
+	return 0
 }

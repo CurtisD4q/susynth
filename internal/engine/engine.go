@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/susynth/susynth/internal/journal"
+	"github.com/susynth/susynth/internal/plugin"
 	"github.com/susynth/susynth/internal/synth"
 )
 
@@ -52,6 +53,10 @@ type Hit struct {
 	Unit     *UnitOp     // a change to the effect units; it makes no sound
 	OSC      *OSCSend    // an OSC message for the outputs; it makes no sound
 	TrackCtl *TrackCtl   // a change to a track's level, filter or mute, from code
+	// Plugin makes the hit a note for a plug-in (plugins.go); PluginSet a
+	// change to a plug-in's parameters, which makes no sound.
+	Plugin    *PluginNote
+	PluginSet *PluginSet
 }
 
 // TrackCtl is a change code makes to a track's controls (track_level,
@@ -152,6 +157,10 @@ type Engine struct {
 	inBlock []float32
 
 	// stems (stems.go)
+	plugins   plugin.Host // third-party instruments, when set (plugins.go)
+	plugOffs  []plugOff   // their notes still held, and when each ends
+	plugParts []*plugPart // where each one's sound goes
+
 	only   string          // when set, only this track is heard
 	played []string        // tracks that have played a sound, in order
 	seen   map[string]bool // the same, to look up
@@ -270,6 +279,7 @@ func (e *Engine) stopLocked() {
 	for _, v := range e.voices {
 		v.Kill()
 	}
+	e.pluginQuiet()
 	if len(e.outputs) > 0 {
 		e.emit(Event{Kind: KindStop, At: time.Now()})
 		e.emit(Event{Kind: KindPanic, At: time.Now()})
@@ -453,6 +463,7 @@ func (e *Engine) SilenceTrack(name string) bool {
 				v.Kill()
 			}
 		}
+		e.pluginRelease(t.id)
 	}
 	return true
 }
@@ -571,6 +582,10 @@ func (e *Engine) startHits(n int) {
 			e.trackCtl(*h.TrackCtl)
 			continue
 		}
+		if h.PluginSet != nil {
+			e.pluginSet(h)
+			continue
+		}
 		if h.OSC != nil {
 			if len(e.outputs) > 0 {
 				if at := e.wallAt(h.At); !at.IsZero() {
@@ -616,6 +631,9 @@ func (e *Engine) startHits(n int) {
 			}
 		}
 		if !e.internal {
+			continue
+		}
+		if h.Plugin != nil && e.pluginNote(h, t, int(off)) {
 			continue
 		}
 		e.seedCtr++
@@ -719,6 +737,33 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		}
 	}
 	e.voices = live
+	e.pluginBlock(n)
+	for _, p := range e.plugParts {
+		if e.plugins == nil {
+			break
+		}
+		out := e.plugins.Out(p.name)
+		if len(out) < 2*n {
+			continue
+		}
+		gr := gains[p.track] // a track that is gone: silence
+		dry := mix
+		if t := filtered[p.track]; t != nil {
+			dry = t.filter.buf
+		}
+		if u := e.unitFor(p.bus); u != nil {
+			dry = u.buf(n)
+		}
+		for i := 0; i < n; i++ {
+			g := gr.to
+			if gr.from != gr.to {
+				g = ramp(gr.from, gr.to, i)
+			}
+			g *= p.amp * 0.8
+			dry[i*2] += out[i*2] * g
+			dry[i*2+1] += out[i*2+1] * g
+		}
+	}
 	for _, t := range filtered {
 		t.filter.run(FilterHz(t.fstep), mix, n)
 	}

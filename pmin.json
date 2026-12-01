@@ -9,6 +9,7 @@
     "pmin-contracts",
     "pmin-kit",
     "pmin-media",
+    "pmin-sys",
     "pmin-tools"
   ],
   "status": "v0"

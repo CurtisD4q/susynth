@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/CurtisD4q/pmin-sys/shm"
@@ -52,6 +53,8 @@ type Session struct {
 	seen  bool // found has been filled
 	said  map[string]bool
 	shut  bool
+
+	blocks, late atomic.Int64
 }
 
 type plug struct {
@@ -625,6 +628,10 @@ func (s *Session) Tick(frames int) {
 			continue
 		}
 		got, err := p.answer(until)
+		s.blocks.Add(1)
+		if err != nil {
+			s.late.Add(1)
+		}
 		if err == nil {
 			if p.mem != nil {
 				// copied while the lock is held: the memory goes away if
@@ -698,6 +705,10 @@ func (p *plug) tickLine(frames int) string {
 	p.evmu.Unlock()
 	return b.String()
 }
+
+// Stats counts the blocks plug-ins have been asked for and how many of
+// them did not arrive in time (and so were silent).
+func (s *Session) Stats() (blocks, late int64) { return s.blocks.Load(), s.late.Load() }
 
 // Out is plugin.Host's.
 func (s *Session) Out(name string) []float32 {

@@ -35,6 +35,9 @@ import (
 type clapVersion struct{ major, minor, revision uint32 }
 
 // hostVersion is the CLAP version susynth speaks.
+// Supported says whether CLAP plug-ins can be hosted on this system.
+const Supported = true
+
 var hostVersion = clapVersion{1, 2, 0}
 
 type cEntry struct {

@@ -2,21 +2,21 @@
  ◇ susynth › ⚙ Settings · saved automatically                 ←→ changes Theme
  ─────────────────────────────────────────────────────────────────────────────
 
-      ▸ Theme                                                      ‹ default ›
-        Audio output                                                     ‹ — ›
-  ▶     Audio input                                                    ‹ off ›
-  ≡     Tempo (BPM)                                                     ‹ 60 ›
-  ●     Changes heard                                            ‹ next beat ›
-  ♪     Internal synth                                                 ‹ off ›
-  ⚙     OSC → SuperDirt                                                ‹ off ›
-  ?     OSC address                                                      ‹ — ›
-  ◈     OSC in                                                         ‹ off ›
-  ▮     MIDI output                                                    ‹ off ›
-        MIDI clock                                                     ‹ off ›
-        MIDI input                                                     ‹ off ›
-        Samples                                           ‹ 0 banks, 0 files ›
-        Reopen last set                                                ‹ off ›
-        Screen refresh                                                ‹ 0 Hz ›
+      ▸ Theme                                                      ‹ default ›█
+        Audio output                                                     ‹ — ›█
+  ▶     Audio input                                                    ‹ off ›█
+  ≡     Tempo (BPM)                                                     ‹ 60 ›█
+  ●     Changes heard                                            ‹ next beat ›█
+  ♪     Internal synth                                                 ‹ off ›█
+  ⚙     OSC → SuperDirt                                                ‹ off ›█
+  ?     OSC address                                                      ‹ — ›█
+  ◈     OSC in                                                         ‹ off ›█
+  ▮     MIDI output                                                    ‹ off ›█
+        MIDI clock                                                     ‹ off ›█
+        MIDI input                                                     ‹ off ›█
+        Plug-ins                                                       ‹ off ›█
+        Samples                                           ‹ 0 banks, 0 files ›█
+        Reopen last set                                                ‹ off ›│
      ─────────────────────────────────────────────────────────────────────────
 
       default, large (projector) or contrast (washed-out projectors)

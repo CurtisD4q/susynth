@@ -17,6 +17,9 @@ var ErrUnsupported = errors.New("clap: plug-ins are not supported on this system
 type Lib struct{ Path string }
 
 // Instance would be a plug-in.
+// Supported says whether CLAP plug-ins can be hosted on this system.
+const Supported = false
+
 type Instance struct{ plugin.Instance }
 
 // Value would read a parameter.

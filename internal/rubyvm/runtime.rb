@@ -241,7 +241,7 @@ def __ctx
 end
 
 def __inherit(c, rng)
-  { bpm: c[:bpm], synth: c[:synth], sdef: c[:sdef].dup, smpdef: c[:smpdef].dup,
+  { bpm: c[:bpm], synth: c[:synth], plugin: c[:plugin], sdef: c[:sdef].dup, smpdef: c[:smpdef].dup,
     transpose: c[:transpose], octave: c[:octave], rng: rng || SPRng.new, ticks: {}, density: 1.0,
     osc: c[:osc] }
 end
@@ -1348,6 +1348,9 @@ def play(n = :__none, *rest, **opts, &_blk)
   return nil if o.key?(:on) && !o[:on]
   sn = o.delete(:synth) || c[:synth]
   __warn_once("outbus", "out_bus: / in_bus: aren't in susynth; the sound goes to the main mix") if o.key?(:out_bus) || o.key?(:in_bus)
+  if (pl = c[:plugin]) && !opts.key?(:synth) && __cap?(:plugins)
+    return __plugin_play(pl, none ? :__none : n, opts, c)
+  end
   if SAMPLE_PLAYERS.include?(sn.to_s)
     # mono_player and stereo_player play a sample file through synth
     return nil unless (path = o[:path])
@@ -2081,6 +2084,108 @@ end
 def track_level(name, level) = __track_ctl(name, :level, level.to_f.clamp(0.0, 1.5))
 def track_filter(name, hz) = __track_ctl(name, :filter, [hz.to_f, 0.0].max)
 def track_mute(name, on = true) = __track_ctl(name, :mute, on ? 1 : 0)
+
+# Plug-ins: third-party instruments (CLAP) played from code. They are
+# susynth's own words; Sonic Pi does not host plug-ins.
+#
+#   use_plugin "Surge XT"        # play and synth-less notes now go to it
+#   play :e3, sustain: 2, vel: 0.9
+#   plugin_set "Cutoff", 0.4     # a control, by the name the plug-in gives it
+#   play 60, cutoff: 0.4         # the same, as the note starts
+#   with_plugin "Dexed" do ... end
+#   use_plugin nil               # back to the built-in synths
+#
+# A note is held for its attack + decay + sustain + release (1 beat when
+# none is given) and then let go; how it fades after that is the plug-in's
+# own business. vel: is how hard the key is struck (0 to 1, 0.8 unless
+# said), amp: how loud the plug-in sits in the mix. synth :name still
+# plays a built-in synth. A plug-in that is not installed, or will not
+# load, is played by a built-in synth so the set carries on.
+PLUGIN_NOTE_OPTS = %i[note amp vel velocity attack decay sustain release on synth pan].freeze
+
+def __plugin_name(n)
+  return nil if n.nil? || n == false || n.to_s == "none"
+  s = n.to_s.strip
+  raise ArgumentError, "a plug-in is asked for by name, like use_plugin \"Surge XT\"" if s.empty?
+  s
+end
+
+def __plugin_key(k) = k.to_s.downcase.gsub(/[^a-z0-9]/, "")
+
+def __plugin_want(name)
+  return unless name
+  unless __cap?(:plugins)
+    __warn_once("noplug", "plug-ins can't run here (the susynth-plughost helper is missing, or this system isn't supported yet); the built-in synth plays instead")
+    return
+  end
+  __emit("gu", name, {})
+end
+
+def use_plugin(name, &blk)
+  raise ArgumentError, "use_plugin does not take a block, use with_plugin" if blk
+  n = __plugin_name(name)
+  __top_set(:plugin, n)
+  __plugin_want(n)
+  n
+end
+
+def with_plugin(name, &blk)
+  raise ArgumentError, "with_plugin needs a block" unless blk
+  n = __plugin_name(name)
+  __plugin_want(n)
+  __with(:plugin, n, &blk)
+end
+
+def current_plugin = __ctx[:plugin]
+
+# plugin_set "Cutoff", 0.4 changes a control of the current plug-in at the
+# time the code has reached; plugin_set "Dexed", "Cutoff", 0.4 names the
+# plug-in; plugin_set "Dexed", cutoff: 0.4, resonance: 0.2 changes several.
+# Values are in the control's own range (susynth plugins "Dexed" lists
+# them); one past the range is held at its edge.
+def plugin_set(*a, **kw)
+  sets = {}
+  name = nil
+  case a.length
+  when 3 then name, k, v = a
+              sets[k] = v
+  when 2 then k, v = a
+              sets[k] = v
+  when 1 then name = a[0]
+  when 0 then nil
+  else raise ArgumentError, "plugin_set takes a plug-in, a control and a value"
+  end
+  sets.merge!(kw)
+  name = __plugin_name(name) || __ctx[:plugin]
+  raise ArgumentError, "plugin_set needs a plug-in: plugin_set \"Surge XT\", \"Cutoff\", 0.4, or use_plugin first" unless name
+  raise ArgumentError, "plugin_set needs a control and a value" if sets.empty?
+  sets.each { |k2, v2| raise ArgumentError, "plugin_set: #{k2} needs a number, not #{v2.inspect}" unless v2.is_a?(Numeric) }
+  return nil unless __cap?(:plugins)
+  __emit("gs", name, sets.to_h { |k2, v2| [:"q_#{__plugin_key(k2)}", v2.to_f] })
+  nil
+end
+
+def __plugin_play(pl, n, o, c)
+  n = 52 if n == :__none
+  nn = note(o.key?(:note) ? o[:note] : n)
+  return nil if nn.nil?
+  nn += c[:transpose] + c[:octave] * 12
+  bpm = c[:bpm]
+  env = %i[attack decay sustain release]
+  held = env.any? { |k| o.key?(k) } ? env.sum { |k| __beats(o, k, bpm) || 0.0 } : 60.0 / bpm
+  ev = { n: nn.to_f, amp: (o[:amp] || 1).to_f, s: held, r: 0.05,
+         gv: (o[:vel] || o[:velocity] || 0.8).to_f.clamp(0.0, 1.0) }
+  ev[:bus] = c[:bus] if c[:bus]
+  o.each do |k, v|
+    next if PLUGIN_NOTE_OPTS.include?(k.to_sym) || !v.is_a?(Numeric)
+    ev[:"q_#{__plugin_key(k)}"] = v.to_f
+  end
+  id = __node_id
+  ev[:id] = id
+  __emit("g", pl, ev)
+  th = $__cur
+  SusynthNode.new(:synth, pl, th && th.time + held, [id])
+end
 
 # live_audio :name plays live input until live_audio :name, :stop, as in
 # Sonic Pi (stereo: true for both channels, input: 2 for the right one).

@@ -29,6 +29,7 @@ type Config struct {
 	OSC        bool   `json:"osc_enabled"`    // send notes to SuperDirt
 	OSCAddr    string `json:"osc_addr"`       // host:port
 	OSCIn      bool   `json:"osc_in"`         // take OSC messages in as cues (sync "/osc*/…")
+	PluginDirs string `json:"plugin_dirs"`    // extra folders of CLAP plug-ins, as in a PATH
 	OSCInPort  int    `json:"osc_in_port"`    // the port they come in on (Sonic Pi's is 4560)
 	MidiDev    string `json:"midi_device"`    // raw MIDI device path, "" = off
 	MidiClock  bool   `json:"midi_clock"`     // send clock/start/stop to the MIDI device

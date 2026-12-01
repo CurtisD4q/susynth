@@ -540,6 +540,35 @@ samples played longest ago are let go and read again when next needed.
   same controls work in code: `track_level :drums, 0.7`, `track_filter :bass, 1200` (Hz, 0 is
   open) and `track_mute :keys` (`track_mute :keys, false` to unmute). These are susynth's own:
   Sonic Pi has no track mixer.
+* **Plug-ins.** CLAP instruments on this computer play from code (Linux and macOS):
+
+  ```ruby
+  use_plugin "Surge XT"            # notes now go to it; use_plugin nil to go back
+  plugin_set "Cutoff", 0.4         # a control, by the name the plug-in gives it
+  live_loop :keys do
+    play :e3, sustain: 1, vel: 0.9 # vel: how hard the key is struck, amp: how loud in the mix
+    play :g3, cutoff: 0.7          # any other option is a control, set as the note starts
+    sleep 2
+  end
+  with_plugin "Dexed" do
+    play :c2
+  end
+  ```
+
+  A note is held for its `attack + decay + sustain + release` (1 beat when none is given) and
+  then let go; the fade after that is the plug-in's own. `synth :saw` still plays a built-in
+  synth. `susynth plugins` lists the plug-ins found (in `~/.clap`, `/usr/lib/clap`, the folders
+  in `CLAP_PATH`, and any you add under **Plug-ins** in Settings; the Sounds page lists them
+  too), and `susynth plugins "Dexed"` lists a plug-in's controls with their ranges. Values are
+  in each control's own range, and part of a name is enough when it fits one plug-in
+  (`use_plugin "surge"`).
+
+  Each plug-in runs in a helper program of its own (`susynth-plughost`), so one that crashes
+  cannot stop susynth: it is started again with its settings and joins back in. Notes land on
+  their exact sample, live and in `susynth render`, and a plug-in's sound belongs to the loop
+  that plays it: that loop's level, filter, mute, `with_fx` and stem. While a plug-in loads its
+  notes are skipped; one that is not installed is played by `:prophet`, with a note saying so.
+  These words are susynth's own: Sonic Pi does not host plug-ins.
 * A `live_loop` you delete (or rename) keeps playing until you stop it, and its row says
   **not in code** so it is not invisible.
 
@@ -730,8 +759,8 @@ original (it won't sound the same).
 * No sample `onset:`. An `.mp3` keeps the short silence its encoder put at the start.
   `midi_*` calls go to the MIDI device in Settings. OSC in listens on this computer only.
 * Ruby's own `Thread` isn't available; Sonic Pi's `in_thread` and `live_loop` are.
-* **Plug-ins are a prototype.** `susynth plugins` lists the CLAP plug-ins on this machine (Linux
-  and macOS), and the plug-in host can load one, play notes into it, change its parameters,
-  save and restore its state, and is started again with its plug-ins put back if one crashes.
-  Plug-ins can't be played from code yet: that comes when the host joins the engine. VST3 and
-  Windows come after that.
+* **Plug-ins: CLAP instruments on Linux and macOS.** No effects yet, no VST3 yet, no Windows
+  yet, and no plug-in windows: a plug-in is driven from code, by its controls' names. There is
+  no preset loading, so a plug-in starts on its own default sound. One plug-in name is one
+  instrument: played from two loops at once, its sound follows the loop that played it last
+  (its level, filter and stem).

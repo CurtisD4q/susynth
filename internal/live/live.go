@@ -18,6 +18,7 @@ import (
 
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/osc"
+	"github.com/susynth/susynth/internal/plugin"
 	"github.com/susynth/susynth/internal/rubyvm"
 	"github.com/susynth/susynth/internal/synth"
 )
@@ -108,6 +109,12 @@ func (s *Seq) note(n Note) {
 		s.notes = s.notes[len(s.notes)-200:]
 	}
 	s.mu.Unlock()
+}
+
+// Say adds a message for the person from outside the code that is running
+// (a plug-in that crashed, say). It is safe from any goroutine.
+func (s *Seq) Say(text string, warn bool) {
+	s.note(Note{Kind: "log", Warn: warn, Text: text})
 }
 
 // Notes returns and clears what happened since the last call.
@@ -399,6 +406,16 @@ func (s *Seq) dispatch(ms []rubyvm.Msg, waits string) {
 	for _, m := range ms {
 		switch m.Kind() {
 		case "ev":
+			// a plug-in starts loading as soon as code names it (gu), well
+			// before its first note is due
+			if k := m.Arg(3); k == "gu" || k == "g" || k == "gs" {
+				if host := s.Eng.Plugins(); host != nil {
+					host.Want(m.Arg(4))
+				}
+				if k == "gu" {
+					continue
+				}
+			}
 			h, err := Translate(m)
 			if err != nil {
 				key := err.Error()
@@ -471,8 +488,7 @@ var noteLetters = "ccddeffggaab"
 // (see __synth_opts in runtime.rb).
 var synthOptKeys = []string{"det", "div", "dep", "vel", "vr", "vd", "vdl", "von", "pw", "dpw", "mr", "mp", "mw", "mpw", "moff", "minv"}
 
-func Translate(m rubyvm.Msg) (engine.Hit, error) {
-	var h engine.Hit
+func Translate(m rubyvm.Msg) (h engine.Hit, err error) {
 	t, err := strconv.ParseFloat(m.Arg(0), 64)
 	if err != nil {
 		return h, errors.New("bad event time")
@@ -517,6 +533,24 @@ func Translate(m rubyvm.Msg) (engine.Hit, error) {
 			}
 			h.Slides[i] = v
 		}
+	}
+	// A note for a plug-in (g) is also a note for the synth that stands in
+	// when the plug-in will not load, so it is read as one (p) and marked.
+	var plug *engine.PluginNote
+	if kind == "g" || kind == "gs" {
+		sets := map[string]float64{}
+		for k, v := range kv {
+			if strings.HasPrefix(k, "q_") {
+				sets[k[2:]] = v
+			}
+		}
+		if kind == "gs" {
+			h.PluginSet = &engine.PluginSet{Name: name, Sets: sets}
+			return h, nil
+		}
+		plug = &engine.PluginNote{Name: name, Velocity: math.Max(0, math.Min(1, get("gv", 0.8))), Sets: sets}
+		kind, name = "p", plugin.StandIn(plugin.Info{Kind: plugin.Instrument})
+		defer func() { h.Plugin = plug }()
 	}
 	switch kind {
 	case "m": // a raw MIDI message: status and up to two data bytes

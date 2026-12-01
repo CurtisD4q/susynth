@@ -13,6 +13,7 @@ import (
 
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/plugin"
 	"github.com/susynth/susynth/internal/rubyvm"
 	"github.com/susynth/susynth/internal/synth"
 )
@@ -180,6 +181,15 @@ func (a *App) sounds() []soundItem {
 	for _, fx := range fxItems {
 		out = append(out, soundItem{name: fx.name, group: "Effects", desc: fx.desc, example: fx.example})
 	}
+	if a.plugs != nil {
+		for _, pl := range a.plugs.Found() {
+			if pl.Kind != plugin.Instrument {
+				continue
+			}
+			out = append(out, soundItem{name: pl.Name, group: "Plug-ins", desc: strings.TrimSpace(pl.Vendor + " · " + strings.ToUpper(pl.Format)),
+				example: fmt.Sprintf("use_plugin %q   # susynth plugins %q lists its controls\nplay :e3, sustain: 1", pl.Name, pl.Name)})
+		}
+	}
 	for _, b := range synth.Banks() {
 		out = append(out, soundItem{name: b.Name, group: "Sample banks",
 			desc:    fmt.Sprintf("%s, %.1fs — sample :%s, 0 / 1 / … picks a file", txt.Count(len(b.Samples), "file"), b.Seconds(), b.Name),
@@ -194,6 +204,7 @@ var soundGroups = []struct{ name, blurb string }{
 	{"Drum synths", "Sonic Pi's sc808 drums: synth :sc808_bassdrum"},
 	{"Samples", "Sonic Pi sample names played by susynth's own drums"},
 	{"Effects", "with_fx :name do … end; other Sonic Pi effects are skipped with a note"},
+	{"Plug-ins", "CLAP instruments on this computer: use_plugin \"name\", then play notes"},
 	{"Sample banks", "your WAV folders: sample :bank, n — or sample :file for one file"},
 }
 
@@ -227,6 +238,9 @@ func (a *App) soundRows() []soundRow {
 			if groupOf(it) == g.name {
 				items = append(items, it)
 			}
+		}
+		if len(items) == 0 && g.name == "Plug-ins" {
+			continue // none installed: no empty heading
 		}
 		if len(items) == 0 && g.name == "Sample banks" {
 			out = append(out, soundRow{header: true, group: g.name})

@@ -31,6 +31,7 @@ import (
 	"github.com/susynth/susynth/internal/midi"
 	"github.com/susynth/susynth/internal/osc"
 	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/plughost"
 	"github.com/susynth/susynth/internal/rubyvm"
 )
 
@@ -111,10 +112,12 @@ type App struct {
 	runEpoch  map[int]int // run id -> len(lineEdits) when it ran
 
 	vm         *rubyvm.VM
-	oscIn      *osc.Server // OSC in, when on (outputs.go)
-	feed       *audio.Feed // live audio input, when on (outputs.go)
-	midiIn     *midi.In    // MIDI input, when on (outputs.go)
-	movesUpTo  uint64      // the last live move Esc w has written
+	oscIn      *osc.Server       // OSC in, when on (outputs.go)
+	plugs      *plughost.Session // plug-ins for use_plugin, when they can run here
+	plugWhy    string            // why they cannot, otherwise
+	feed       *audio.Feed       // live audio input, when on (outputs.go)
+	midiIn     *midi.In          // MIDI input, when on (outputs.go)
+	movesUpTo  uint64            // the last live move Esc w has written
 	midiInPath string
 	oscInPort  int
 	seq        *live.Seq
@@ -172,6 +175,7 @@ func Run(o Options) error {
 	sctx, scancel := context.WithCancel(context.Background())
 	a.seqCancel = scancel
 	a.seq.Start(sctx)
+	a.applyPlugins()
 	a.loadInitial(o, first)
 	a.loadSetlist()
 	a.startAudio(cfg.Sink)
@@ -232,6 +236,10 @@ func (a *App) shutdown() {
 		_ = d
 	}
 	a.seqCancel()
+	if a.plugs != nil {
+		a.eng.SetPlugins(nil)
+		a.plugs.Close()
+	}
 	if a.oscIn != nil {
 		a.oscIn.Close()
 	}
@@ -844,6 +852,11 @@ func (a *App) finishPrompt(kind, name string) {
 	case "midiin":
 		a.cfg.MidiIn = name
 		a.applyOutputs()
+		a.saveConfig()
+		return
+	case "plugindirs":
+		a.cfg.PluginDirs = strings.TrimSpace(name)
+		a.applyPlugins()
 		a.saveConfig()
 		return
 	case "oscinport":

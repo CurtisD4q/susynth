@@ -2,12 +2,16 @@ package ui
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/susynth/susynth/internal/audio"
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/midi"
 	"github.com/susynth/susynth/internal/osc"
 	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/plughost"
 	"github.com/susynth/susynth/internal/rubyvm"
 )
 
@@ -81,9 +85,47 @@ func (a *App) applyInput() {
 	a.setCaps()
 }
 
+// applyPlugins starts (or starts afresh) the plug-ins use_plugin plays,
+// looking in the usual folders and any added in Settings. Where they cannot
+// run, plugWhy says why and sets that name one play a built-in synth.
+func (a *App) applyPlugins() {
+	if a.plugs != nil {
+		a.eng.SetPlugins(nil)
+		a.plugs.Close()
+		a.plugs = nil
+	}
+	env := os.Environ()
+	if a.cfg.PluginDirs != "" {
+		dirs := filepath.SplitList(os.Getenv("CLAP_PATH"))
+		for _, d := range filepath.SplitList(a.cfg.PluginDirs) {
+			dirs = append(dirs, paths.Expand(d))
+		}
+		env = append(env, "CLAP_PATH="+strings.Join(dirs, string(os.PathListSeparator)))
+	}
+	seq := a.seq
+	s, err := plughost.Open(plughost.SessionConfig{Env: env, Rate: engine.SampleRate, MaxFrames: 4096,
+		Log: func(text string, warn bool) {
+			if seq != nil {
+				seq.Say(text, warn)
+			}
+		}})
+	if err != nil {
+		a.plugWhy = err.Error()
+		a.setCaps()
+		return
+	}
+	a.plugs, a.plugWhy = s, ""
+	a.eng.SetPlugins(s)
+	go s.Scan() // the Sounds page and Settings show what it finds
+	a.setCaps()
+}
+
 // setCaps tells Ruby what this machine can do now.
 func (a *App) setCaps() {
 	caps := []string{rubyvm.CapOSC}
+	if a.plugs != nil {
+		caps = append(caps, rubyvm.CapPlugins)
+	}
 	if a.feed != nil {
 		caps = append(caps, rubyvm.CapSoundIn)
 	}

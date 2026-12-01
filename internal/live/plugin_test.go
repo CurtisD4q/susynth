@@ -1,0 +1,250 @@
+package live
+
+import (
+	"context"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/plughost"
+	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/rubyvm"
+)
+
+// Run with PLUGHOST_TEST set, the test binary is the plug-in host.
+func TestMain(m *testing.M) {
+	if os.Getenv("PLUGHOST_TEST") != "" {
+		if err := plughost.Serve(os.Stdin, os.Stdout); err != nil {
+			os.Exit(1)
+		}
+		return
+	}
+	os.Exit(m.Run())
+}
+
+// testSynthDir builds the test CLAP synth into a folder of its own.
+func testSynthDir(t *testing.T) string {
+	t.Helper()
+	if !plughost.Supported() {
+		t.Skip("plug-ins are not supported on this system")
+	}
+	cc, err := exec.LookPath("cc")
+	if err != nil {
+		t.Skip("no C compiler to build the test plug-in")
+	}
+	dir := t.TempDir()
+	args := []string{"-shared", "-fPIC", "-O2", "-o", filepath.Join(dir, "testsynth.clap"), filepath.Join("..", "plugin", "clap", "testdata", "testsynth.c"), "-lm"}
+	if runtime.GOOS == "darwin" {
+		args[0] = "-dynamiclib"
+	}
+	if b, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, b)
+	}
+	return dir
+}
+
+// pluginRender renders code with the test CLAP synth installed.
+func pluginRender(t *testing.T, code string, secs float64, noShm bool) ([]float32, []Note, []string) {
+	t.Helper()
+	dir := testSynthDir(t)
+	exe, _ := os.Executable()
+	var said []string
+	s := plughost.NewSession(plughost.SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "CLAP_PATH=" + dir, "HOME=" + dir},
+		Rate: engine.SampleRate, MaxFrames: 4096, Wait: true, NoShm: noShm,
+		Log: func(text string, warn bool) { said = append(said, text) }})
+	defer s.Close()
+	v := vm(t)
+	v.SetCapabilities([]string{rubyvm.CapPlugins})
+	e := engine.New()
+	e.SetPlugins(s)
+	var out []float32
+	notes, err := Render(v, e, code, secs, func(b []float32) error { out = append(out, b...); return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range notes {
+		if n.Kind == "err" {
+			t.Fatalf("line %d: %s", n.Line, n.Text)
+		}
+	}
+	return out, notes, said
+}
+
+// Ruby code plays a real CLAP plug-in, in its helper program, and each
+// note starts and ends on its own sample of the rendered file.
+func TestPluginPlaysFromCode(t *testing.T) {
+	code := `
+use_bpm 120
+use_plugin "Test Synth"
+plugin_set "Gain", 0.5
+live_loop :keys do
+  play :a4, sustain: 0.5, amp: 0.5
+  sleep 1
+  with_plugin nil do
+    sleep 1
+  end
+end
+`
+	out, _, said := pluginRender(t, code, 0.9, false)
+	// the test synth is a sine from the note's first sample to its last:
+	// a4 for a quarter second from 0 and nothing after
+	first, last := -1, -1
+	for i := 0; i < len(out)/2; i++ {
+		if math.Abs(float64(out[2*i])) > 1e-4 {
+			if first < 0 {
+				first = i
+			}
+			last = i
+		}
+	}
+	if first < 1 || first > 3 {
+		t.Errorf("the note starts at frame %d, want 1 (a sine is 0 on its very first)", first)
+	}
+	if last < 11990 || last > 12001 {
+		t.Errorf("the note ends at frame %d, want 12000 (a quarter second)", last)
+	}
+	var peak float64
+	for _, v := range out {
+		peak = math.Max(peak, math.Abs(float64(v)))
+	}
+	// velocity 0.8 × gain 0.5 from the plug-in, × amp 0.5 × the engine's own scale
+	want := 0.8 * 0.5 * 0.5 * 0.8 * 28800 / 32768
+	if math.Abs(peak-want) > 0.01 {
+		t.Errorf("peak %.4f, want %.4f", peak, want)
+	}
+	if !strings.Contains(strings.Join(said, "\n"), "plug-in Test Synth is ready") {
+		t.Errorf("said %q", said)
+	}
+	// shared memory or text lines, the file is the same
+	lines, _, _ := pluginRender(t, code, 0.9, true)
+	if len(lines) != len(out) {
+		t.Fatalf("%d and %d samples", len(lines), len(out))
+	}
+	for i := range out {
+		if out[i] != lines[i] {
+			t.Fatalf("sample %d differs between shared memory and text lines: %v %v", i, out[i], lines[i])
+		}
+	}
+}
+
+// A plug-in that is not installed does not stop the music: the built-in
+// stand-in plays its notes and the person is told once.
+func TestMissingPluginPlaysTheStandIn(t *testing.T) {
+	out, _, said := pluginRender(t, "use_plugin \"No Such Synth\"\nplay 60\nsleep 1\nplay 64\nsleep 1\n", 1, false)
+	var sum float64
+	for _, v := range out {
+		sum += math.Abs(float64(v))
+	}
+	if sum == 0 {
+		t.Error("the stand-in synth should play")
+	}
+	n := strings.Count(strings.Join(said, "\n"), `plug-in "No Such Synth": it is not installed`)
+	if n != 1 {
+		t.Errorf("want one warning, got %d: %q", n, said)
+	}
+}
+
+// Without plug-ins on this machine the same code still runs, on the
+// built-in synth, with one warning.
+func TestPluginCodeRunsWithoutPlugins(t *testing.T) {
+	v := vm(t)
+	v.SetCapabilities(nil)
+	var out []float32
+	notes, err := Render(v, engine.New(), "use_plugin \"Surge XT\"\nplugin_set \"Cutoff\", 0.2\nplay 60, cutoff: 0.4\nsleep 1\n", 1,
+		func(b []float32) error { out = append(out, b...); return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	warned := 0
+	for _, n := range notes {
+		if n.Kind == "err" {
+			t.Fatalf("line %d: %s", n.Line, n.Text)
+		}
+		if strings.Contains(n.Text, "plug-ins can't run here") {
+			warned++
+		}
+	}
+	var sum float64
+	for _, x := range out {
+		sum += math.Abs(float64(x))
+	}
+	if sum == 0 || warned != 1 {
+		t.Errorf("sound %v, warnings %d", sum > 0, warned)
+	}
+}
+
+// Live, as the app runs it: the plug-in loads in the background while the
+// loop is already going, joins in when it is ready, and no block is late.
+func TestPluginPlaysLive(t *testing.T) {
+	dir := testSynthDir(t)
+	exe, _ := os.Executable()
+	ps := plughost.NewSession(plughost.SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "CLAP_PATH=" + dir, "HOME=" + dir},
+		Rate: engine.SampleRate, MaxFrames: 4096})
+	defer ps.Close()
+	v := vm(t)
+	v.SetCapabilities([]string{rubyvm.CapPlugins})
+	e := engine.New()
+	e.SetPlugins(ps)
+	s := New(v, e)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s.Start(ctx)
+	var mu sync.Mutex
+	var sum float64
+	go e.Run(ctx, func(b []float32) error {
+		mu.Lock()
+		for _, x := range b {
+			sum += math.Abs(float64(x))
+		}
+		mu.Unlock()
+		return nil
+	}, 0)
+	s.Run("use_plugin \"Test Synth\"\nlive_loop :keys do\n  play :a4, sustain: 0.2\n  sleep 0.25\nend\n", 0)
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		mu.Lock()
+		heard := sum > 1
+		mu.Unlock()
+		if heard {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the plug-in was never heard (status %v, %v)", ps.Status("test synth"), ps.Err("test synth"))
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if ps.Status("Test Synth") != plugin.Ready {
+		t.Fatalf("what was heard was not the plug-in: %v", ps.Err("test synth"))
+	}
+	time.Sleep(500 * time.Millisecond)
+	blocks, late := ps.Stats()
+	if blocks < 20 || late*20 > blocks {
+		t.Errorf("%d of %d blocks were late", late, blocks)
+	}
+	for _, n := range s.Notes() {
+		if n.Kind == "err" {
+			t.Errorf("line %d: %s", n.Line, n.Text)
+		}
+	}
+}
+
+func TestTranslatePluginEvents(t *testing.T) {
+	h, err := Translate(rubyvm.Msg{"ev", "0.5", "keys", "3", "g", "Surge XT", "n=64.0,amp=0.5,s=0.25,r=0.05,gv=0.9,q_cutoff=0.4,id=3", "1"})
+	if err != nil || h.Plugin == nil || h.Plugin.Name != "Surge XT" || h.Plugin.Velocity != 0.9 || h.Plugin.Sets["cutoff"] != 0.4 || len(h.Plugin.Sets) != 1 {
+		t.Fatalf("%+v %+v %v", h, h.Plugin, err)
+	}
+	if h.At != 24000 || h.Gate != 12000 || h.Params.Note != 64 || h.Params.Gain != 0.5 || h.Word == "" {
+		t.Errorf("%+v", h)
+	}
+	h, err = Translate(rubyvm.Msg{"ev", "1", "keys", "3", "gs", "Surge XT", "q_cutoff=0.4,q_filter1type=2", "1"})
+	if err != nil || h.PluginSet == nil || h.PluginSet.Name != "Surge XT" || len(h.PluginSet.Sets) != 2 || h.Plugin != nil {
+		t.Errorf("%+v %v", h, err)
+	}
+}

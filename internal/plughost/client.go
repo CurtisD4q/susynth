@@ -10,6 +10,7 @@ import (
 
 	"github.com/CurtisD4q/pmin-tools/action"
 	"github.com/CurtisD4q/pmin-tools/helper"
+	"github.com/susynth/susynth/internal/plugin/clap"
 )
 
 // HostConfig says how to run the plug-in host and what to tell susynth.
@@ -66,4 +67,27 @@ func Find() (string, error) {
 func fileExists(p string) bool {
 	fi, err := os.Stat(p)
 	return err == nil && !fi.IsDir()
+}
+
+// Supported says whether any plug-in format can be hosted on this system.
+func Supported() bool { return clap.Supported }
+
+// Open makes the Session a set's plug-ins play through, or says why there
+// can be none here (the helper program is missing, or no plug-in format
+// works on this system yet).
+func Open(cfg SessionConfig) (*Session, error) {
+	if !Supported() {
+		return nil, errors.New("plug-ins are not supported on this system yet")
+	}
+	if cfg.Path == "" {
+		p, err := Find()
+		if err != nil {
+			return nil, err
+		}
+		cfg.Path = p
+	}
+	if cfg.Env == nil {
+		cfg.Env = os.Environ()
+	}
+	return NewSession(cfg), nil
 }
