@@ -1,3 +1,5 @@
 /susynth
 *.wav
 /dist
+/susynth-plughost
+/susynth-plughost.exe

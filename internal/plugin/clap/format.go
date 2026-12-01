@@ -1,0 +1,81 @@
+package clap
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	"github.com/susynth/susynth/internal/plugin"
+)
+
+// Format is CLAP as a plugin.Format.
+type Format struct{}
+
+func (Format) Name() string         { return "clap" }
+func (Format) Extensions() []string { return []string{".clap"} }
+
+// Dirs are where CLAP's spec says plug-ins live on this system, then the
+// folders in CLAP_PATH.
+func (Format) Dirs() []string {
+	home, _ := os.UserHomeDir()
+	var out []string
+	switch runtime.GOOS {
+	case "darwin":
+		out = []string{filepath.Join(home, "Library/Audio/Plug-Ins/CLAP"), "/Library/Audio/Plug-Ins/CLAP"}
+	case "windows":
+		out = []string{filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs/Common/CLAP"), filepath.Join(os.Getenv("COMMONPROGRAMFILES"), "CLAP")}
+	default:
+		out = []string{filepath.Join(home, ".clap"), "/usr/lib/clap", "/usr/local/lib/clap"}
+	}
+	for _, d := range filepath.SplitList(os.Getenv("CLAP_PATH")) {
+		if d != "" {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// Scan finds .clap files under dirs (a macOS bundle counts as one) and
+// lists the plug-ins in each. A file that will not load is skipped.
+func (f Format) Scan(dirs []string) ([]plugin.Info, error) {
+	var out []plugin.Info
+	seen := map[string]bool{}
+	for _, d := range dirs {
+		filepath.WalkDir(d, func(path string, e fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if !strings.EqualFold(filepath.Ext(path), ".clap") {
+				return nil
+			}
+			if !seen[path] {
+				seen[path] = true
+				if lib, err := Open(path); err == nil {
+					out = append(out, lib.Plugins()...)
+				}
+			}
+			if e.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		})
+	}
+	return out, nil
+}
+
+// Load makes the plug-in an Info names.
+func (Format) Load(info plugin.Info) (plugin.Instance, error) {
+	lib, err := Open(info.Path)
+	if err != nil {
+		return nil, err
+	}
+	in, err := lib.New(info.ID)
+	if err != nil {
+		return nil, err
+	}
+	return in, nil
+}
+
+var _ plugin.Format = Format{}

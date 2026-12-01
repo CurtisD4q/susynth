@@ -1,0 +1,150 @@
+//go:build (linux && (amd64 || arm64)) || darwin
+
+package clap
+
+import (
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"testing"
+
+	"github.com/susynth/susynth/internal/plugin"
+)
+
+// testSynth builds testdata/testsynth.c, a tiny CLAP instrument, with the
+// system's C compiler (only the test needs one; susynth does not).
+func testSynth(t *testing.T) string {
+	t.Helper()
+	cc, err := exec.LookPath("cc")
+	if err != nil {
+		t.Skip("no C compiler to build the test plug-in")
+	}
+	out := filepath.Join(t.TempDir(), "testsynth.clap")
+	args := []string{"-shared", "-fPIC", "-O2", "-o", out, filepath.Join("testdata", "testsynth.c"), "-lm"}
+	if runtime.GOOS == "darwin" {
+		args = append([]string{"-dynamiclib"}, args[1:]...)
+	}
+	if b, err := exec.Command(cc, args...).CombinedOutput(); err != nil {
+		t.Fatalf("building the test plug-in: %v\n%s", err, b)
+	}
+	return out
+}
+
+// peak and crossings describe the left channel of interleaved stereo.
+func peak(buf []float32) (p float64) {
+	for i := 0; i < len(buf); i += 2 {
+		p = math.Max(p, math.Abs(float64(buf[i])))
+	}
+	return p
+}
+
+func crossings(buf []float32) int {
+	n := 0
+	for i := 2; i < len(buf); i += 2 {
+		if (buf[i-2] < 0) != (buf[i] < 0) {
+			n++
+		}
+	}
+	return n
+}
+
+func TestHostsACLAPSynth(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	lib, err := Open(testSynth(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps := lib.Plugins()
+	if len(ps) != 1 || ps[0].ID != "org.susynth.testsynth" || ps[0].Name != "Test Synth" || ps[0].Vendor != "susynth" ||
+		ps[0].Kind != plugin.Instrument || ps[0].Format != "clap" {
+		t.Fatalf("%+v", ps)
+	}
+	in, err := lib.New("org.susynth.testsynth")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	params := in.Params()
+	if len(params) != 1 || params[0].ID != 7 || params[0].Name != "Gain" || params[0].Max != 1 || params[0].Default != 0.5 {
+		t.Fatalf("%+v", params)
+	}
+	if err := in.Activate(48000, 480); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]float32, 2*480)
+	// silent until a note
+	if err := in.Process(buf, 480); err != nil || peak(buf) != 0 {
+		t.Fatal(err, peak(buf))
+	}
+	// A4 at full velocity, gain 0.5: a 440 Hz sine of 0.5
+	in.Note(true, 69, 1, 0)
+	var second []float32
+	for b := 0; b < 100; b++ { // one second
+		if err := in.Process(buf, 480); err != nil {
+			t.Fatal(err)
+		}
+		second = append(second, buf...)
+	}
+	if p := peak(second); math.Abs(p-0.5) > 0.01 {
+		t.Errorf("peak %v, want 0.5", p)
+	}
+	if c := crossings(second); c < 878 || c > 882 { // 440 Hz: 880 a second
+		t.Errorf("%d zero crossings in a second, want 880", c)
+	}
+	if buf[0] != buf[1] {
+		t.Error("left and right differ")
+	}
+	// a parameter change takes effect at its frame
+	in.SetParam(7, 1, 240)
+	in.Process(buf, 480)
+	if a, b := peak(buf[:400]), peak(buf[560:]); a > 0.51 || b < 0.95 {
+		t.Errorf("before the change %v, after %v", a, b)
+	}
+	if v, ok := in.Value(7); !ok || v != 1 {
+		t.Errorf("value %v %v", v, ok)
+	}
+	// state: save at 0.2, move to 0.9, load: 0.2 again
+	in.SetParam(7, 0.2, 0)
+	in.Process(buf, 480)
+	st, err := in.SaveState()
+	if err != nil || len(st) != 8 {
+		t.Fatal(st, err)
+	}
+	in.SetParam(7, 0.9, 0)
+	in.Process(buf, 480)
+	if err := in.LoadState(st); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := in.Value(7); math.Abs(v-0.2) > 1e-9 {
+		t.Errorf("after loading the state the gain is %v, want 0.2", v)
+	}
+	// note off: silent again
+	in.Note(false, 69, 0, 0)
+	in.Process(buf, 480)
+	in.Process(buf, 480)
+	if p := peak(buf); p != 0 {
+		t.Errorf("still sounding after note off: %v", p)
+	}
+	// many blocks with events: nothing grows without end
+	for i := 0; i < 2000; i++ {
+		in.Note(true, 60+i%12, 0.5, i%480)
+		in.Note(false, 60+i%12, 0, (i+100)%480)
+		if err := in.Process(buf, 480); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestOpenRefusesWhatIsNotCLAP(t *testing.T) {
+	if _, err := Open(filepath.Join(t.TempDir(), "missing.clap")); err == nil {
+		t.Fatal("opened a missing file")
+	}
+	junk := filepath.Join(t.TempDir(), "junk.clap")
+	os.WriteFile(junk, []byte("not a library"), 0o644)
+	if _, err := Open(junk); err == nil {
+		t.Fatal("opened junk")
+	}
+}

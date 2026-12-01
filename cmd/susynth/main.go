@@ -18,6 +18,7 @@ import (
 	"github.com/susynth/susynth/internal/midi"
 	"github.com/susynth/susynth/internal/packs"
 	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/plughost"
 	"github.com/susynth/susynth/internal/rubyvm"
 	"github.com/susynth/susynth/internal/synth"
 )
@@ -33,6 +34,7 @@ usage:
   susynth samples packs            list free sample libraries that can be downloaded
   susynth samples install NAME     download one into the samples folder (tr808, vcsl, vsco)
   susynth devices                  list detected audio outputs and MIDI devices
+  susynth plugins                  list the CLAP plug-ins found (Linux and macOS)
   susynth install [--system]       put susynth on your PATH (~/.local/bin, or /usr/local)
   susynth uninstall                take it off again; your sets and samples are kept
 
@@ -54,12 +56,14 @@ which takes a while; later runs start in about a second.
 func main() {
 	// `susynth install` puts this program on the PATH; `susynth uninstall`
 	// takes it off again.
-	if ok, code := selfinstall.Handle(selfinstall.Program{Name: "susynth"}, os.Args[1:], os.Stdout, os.Stderr); ok {
+	if ok, code := selfinstall.Handle(selfinstall.Program{Name: "susynth", Helpers: []string{"susynth-plughost"}}, os.Args[1:], os.Stdout, os.Stderr); ok {
 		os.Exit(code)
 	}
 	args := os.Args[1:]
 	if len(args) > 0 {
 		switch args[0] {
+		case "plugins":
+			os.Exit(listPlugins())
 		case "render":
 			os.Exit(render(args[1:]))
 		case "check":
@@ -387,4 +391,51 @@ func samplePacks(args []string) int {
 	}
 	fmt.Fprintf(os.Stderr, "unknown samples command %q (try: susynth samples packs)\n", args[0])
 	return 2
+}
+
+// listPlugins asks the plug-in host, in its own process, which plug-ins
+// this machine has: a plug-in that crashes while it is looked at cannot
+// take susynth down.
+func listPlugins() int {
+	path, err := plughost.Find()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "susynth:", err)
+		return 1
+	}
+	lines := make(chan string, 256)
+	h, err := plughost.StartHost(plughost.HostConfig{Path: path, Env: os.Environ(), OnLine: func(l string) { lines <- l }})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "susynth:", err)
+		return 1
+	}
+	defer h.Stop(2 * time.Second)
+	if err := h.Send("scan"); err != nil {
+		fmt.Fprintln(os.Stderr, "susynth:", err)
+		return 1
+	}
+	n := 0
+	for {
+		select {
+		case l := <-lines:
+			f := strings.Split(l, "\t")
+			switch f[0] {
+			case "plug":
+				if len(f) >= 7 {
+					n++
+					fmt.Printf("  %-28s %-10s %-11s %s\n      %s  (%s)\n", f[3], f[1], f[5], f[4], f[6], f[2])
+				}
+			case "ok", "err":
+				if f[0] == "err" && len(f) > 1 {
+					fmt.Fprintln(os.Stderr, "susynth:", f[1])
+				}
+				if n == 0 {
+					fmt.Println("no plug-ins found; CLAP plug-ins go in ~/.clap or /usr/lib/clap (or a folder in CLAP_PATH)")
+				}
+				return 0
+			}
+		case <-time.After(60 * time.Second):
+			fmt.Fprintln(os.Stderr, "susynth: the plug-in host did not finish looking")
+			return 1
+		}
+	}
 }

@@ -32,6 +32,11 @@ type Program struct {
 	// name alone (a release archive keeps them at its top). One found in
 	// neither place is skipped with a note.
 	Files []string
+	// Helpers are other programs that ship with this one (a helper it
+	// runs, such as a plug-in host), installed beside it in the bin folder
+	// and runnable. Each is looked for beside the program (with .exe on
+	// Windows); one that is not there is skipped with a note.
+	Helpers []string
 	// Man, optional, is a manual page in roff, written as man1/<Name>.1.
 	Man string
 	// After, optional, is printed after a successful install, such as how
@@ -140,6 +145,25 @@ func Install(p Program, exe string, pl Places, out io.Writer) error {
 	wrote = append(wrote, bin)
 	fmt.Fprintf(out, "Installed %s\n", bin)
 	beside := filepath.Dir(exe)
+	for _, h := range p.Helpers {
+		name := h
+		if runtime.GOOS == "windows" && !strings.HasSuffix(name, ".exe") {
+			name += ".exe"
+		}
+		src := filepath.Join(beside, name)
+		if _, err := os.Stat(src); err != nil {
+			fmt.Fprintf(out, "Skipped %s: it is not beside the program\n", name)
+			continue
+		}
+		dst := filepath.Join(pl.Bin, name)
+		if same, _ := sameFile(src, dst); !same {
+			if err := copyFile(src, dst, 0o755); err != nil {
+				return err
+			}
+		}
+		wrote = append(wrote, dst)
+		fmt.Fprintf(out, "Installed %s\n", dst)
+	}
 	for _, f := range p.Files {
 		src := filepath.Join(beside, f)
 		if _, err := os.Stat(src); err != nil {

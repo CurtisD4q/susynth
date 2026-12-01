@@ -1,0 +1,615 @@
+//go:build (linux && (amd64 || arm64)) || darwin
+
+// Package clap hosts CLAP plug-ins (instruments and effects) in pure Go,
+// through purego: no C compiler, no cgo. It loads a .clap file, lists the
+// plug-ins in it, makes one, and runs it a block at a time with notes and
+// parameter changes, reading its audio back. It is a plugin.Format, so
+// susynth's plug-in host can offer CLAP next to other formats.
+//
+// CLAP is plain C: the structs here mirror clap/clap.h (CLAP 1.x) byte for
+// byte on 64-bit systems. Memory a plug-in keeps a pointer to (the host,
+// strings) is pinned with runtime.Pinner for as long as the plug-in lives.
+// The plug-in calls back into Go for its event lists and streams, through
+// a fixed set of callbacks made once.
+//
+// A plug-in should be driven from one goroutine with its OS thread locked
+// (runtime.LockOSThread), as CLAP wants its main and audio thread calls to
+// come from known threads; the plug-in host program does this.
+package clap
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"unsafe"
+
+	"github.com/ebitengine/purego"
+	"github.com/susynth/susynth/internal/plugin"
+)
+
+type clapVersion struct{ major, minor, revision uint32 }
+
+// hostVersion is the CLAP version susynth speaks.
+var hostVersion = clapVersion{1, 2, 0}
+
+type cEntry struct {
+	ver        clapVersion
+	_          uint32
+	init       uintptr // bool (*)(const char *path)
+	deinit     uintptr
+	getFactory uintptr // const void *(*)(const char *id)
+}
+
+type cFactory struct {
+	getPluginCount      uintptr
+	getPluginDescriptor uintptr
+	createPlugin        uintptr
+}
+
+type cDescriptor struct {
+	ver                                    clapVersion
+	_                                      uint32
+	id, name, vendor, url, manual, support uintptr
+	version, description, features         uintptr
+}
+
+type cHost struct {
+	ver                                       clapVersion
+	_                                         uint32
+	hostData                                  uintptr
+	name, vendor, url, version                *byte
+	getExtension                              uintptr
+	requestRestart, requestProcess, requestCB uintptr
+}
+
+type cPlugin struct {
+	desc, data                                      uintptr
+	init, destroy, activate, deactivate             uintptr
+	startProcessing, stopProcessing, reset, process uintptr
+	getExtension, onMainThread                      uintptr
+}
+
+type cEventHeader struct {
+	size, time    uint32
+	spaceID, kind uint16
+	flags         uint32
+}
+
+type cEventNote struct {
+	h                  cEventHeader
+	noteID             int32
+	port, channel, key int16
+	velocity           float64
+}
+
+type cEventParam struct {
+	h                  cEventHeader
+	paramID            uint32
+	cookie             uintptr
+	noteID             int32
+	port, channel, key int16
+	value              float64
+}
+
+type cInputEvents struct{ ctx, size, get uintptr }
+type cOutputEvents struct{ ctx, tryPush uintptr }
+
+type cAudioBuffer struct {
+	data32, data64    uintptr
+	channels, latency uint32
+	constantMask      uint64
+}
+
+type cProcess struct {
+	steadyTime              int64
+	frames                  uint32
+	transport               uintptr
+	inputs, outputs         uintptr
+	inputCount, outputCount uint32
+	inEvents, outEvents     uintptr
+}
+
+type cParamInfo struct {
+	id, flags       uint32
+	cookie          uintptr
+	name            [256]byte
+	module          [1024]byte
+	min, max, deflt float64
+}
+
+type cParams struct{ count, getInfo, getValue, valueToText, textToValue, flush uintptr }
+type cState struct{ save, load uintptr }
+type cStream struct{ ctx, fn uintptr }
+
+// maxEvents is the most notes, and the most parameter changes, one block
+// carries.
+const maxEvents = 1024
+
+const (
+	eventNoteOn  = 0
+	eventNoteOff = 1
+	eventParam   = 5
+)
+
+// bind makes a Go function that calls the C function at fn. It is not
+// cheap (purego builds it with reflection), so each instance binds what it
+// calls when it is made, not on every block.
+func bind[T any](fn uintptr) T {
+	var f T
+	purego.RegisterFunc(&f, fn)
+	return f
+}
+
+// cptr turns an address that C gave us (a plug-in's struct, a string, a
+// buffer) into a pointer. The memory is the plug-in's, not Go's, so the
+// garbage collector neither moves nor frees it; the round trip through a
+// variable keeps go vet's unsafeptr check, meant for Go memory, quiet.
+func cptr(addr uintptr) unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&addr)) }
+
+func cstr(p uintptr) string {
+	if p == 0 {
+		return ""
+	}
+	var b []byte
+	for i := uintptr(0); i < 4096; i++ {
+		c := *(*byte)(cptr(p + i))
+		if c == 0 {
+			break
+		}
+		b = append(b, c)
+	}
+	return string(b)
+}
+
+// cbytes is a NUL-terminated copy of s, kept by the pinner.
+func cbytes(p *runtime.Pinner, s string) *byte {
+	b := append([]byte(s), 0)
+	p.Pin(&b[0])
+	return &b[0]
+}
+
+// Lib is a loaded .clap file.
+type Lib struct {
+	Path    string
+	handle  uintptr
+	entry   *cEntry
+	factory *cFactory
+	pin     runtime.Pinner
+}
+
+var (
+	libsMu sync.Mutex
+	libs   = map[string]*Lib{} // a file is loaded once; CLAP's init/deinit pair with dlopen
+)
+
+// Open loads a .clap file (on macOS, the bundle). It is loaded once per
+// process.
+func Open(path string) (*Lib, error) {
+	libsMu.Lock()
+	defer libsMu.Unlock()
+	if l := libs[path]; l != nil {
+		return l, nil
+	}
+	file := path
+	if st, err := os.Stat(path); err == nil && st.IsDir() { // a macOS bundle
+		file = filepath.Join(path, "Contents", "MacOS", strings.TrimSuffix(filepath.Base(path), ".clap"))
+	}
+	h, err := purego.Dlopen(file, purego.RTLD_NOW|purego.RTLD_LOCAL)
+	if err != nil {
+		return nil, fmt.Errorf("clap: %s: %w", filepath.Base(path), err)
+	}
+	sym, err := purego.Dlsym(h, "clap_entry")
+	if err != nil {
+		purego.Dlclose(h)
+		return nil, fmt.Errorf("clap: %s has no clap_entry", filepath.Base(path))
+	}
+	l := &Lib{Path: path, handle: h, entry: (*cEntry)(cptr(sym))}
+	if l.entry.ver.major < 1 {
+		return nil, fmt.Errorf("clap: %s is CLAP %d, before 1.0", filepath.Base(path), l.entry.ver.major)
+	}
+	initFn := bind[func(*byte) bool](l.entry.init)
+	if !initFn(cbytes(&l.pin, path)) {
+		return nil, fmt.Errorf("clap: %s would not start", filepath.Base(path))
+	}
+	getFactory := bind[func(*byte) uintptr](l.entry.getFactory)
+	f := getFactory(cbytes(&l.pin, "clap.plugin-factory"))
+	if f == 0 {
+		return nil, fmt.Errorf("clap: %s has no plug-in factory", filepath.Base(path))
+	}
+	l.factory = (*cFactory)(cptr(f))
+	libs[path] = l
+	return l, nil
+}
+
+// Plugins lists the plug-ins in the file.
+func (l *Lib) Plugins() []plugin.Info {
+	count := bind[func(uintptr) uint32](l.factory.getPluginCount)(uintptr(unsafe.Pointer(l.factory)))
+	get := bind[func(uintptr, uint32) uintptr](l.factory.getPluginDescriptor)
+	var out []plugin.Info
+	for i := uint32(0); i < count && i < 1024; i++ {
+		d := get(uintptr(unsafe.Pointer(l.factory)), i)
+		if d == 0 {
+			continue
+		}
+		desc := (*cDescriptor)(cptr(d))
+		info := plugin.Info{Format: "clap", ID: cstr(desc.id), Name: cstr(desc.name), Vendor: cstr(desc.vendor),
+			Kind: plugin.Effect, Path: l.Path}
+		for _, f := range features(desc.features) {
+			if f == "instrument" {
+				info.Kind = plugin.Instrument
+			}
+		}
+		if info.Name == "" {
+			info.Name = info.ID
+		}
+		out = append(out, info)
+	}
+	return out
+}
+
+func features(p uintptr) []string {
+	var out []string
+	for i := uintptr(0); p != 0 && i < 64; i++ {
+		s := *(*uintptr)(cptr(p + i*unsafe.Sizeof(p)))
+		if s == 0 {
+			break
+		}
+		out = append(out, cstr(s))
+	}
+	return out
+}
+
+// callbacks the plug-ins call; made once (purego keeps them for good).
+var (
+	cbOnce                                         sync.Once
+	cbHostExt, cbRequest, cbSize, cbGet, cbTryPush uintptr
+	cbWrite, cbRead                                uintptr
+
+	liveMu sync.Mutex
+	live   = map[uintptr]*Instance{} // by the id in the event lists' and streams' ctx
+	nextID uintptr
+)
+
+func makeCallbacks() {
+	cbOnce.Do(func() {
+		cbHostExt = purego.NewCallback(func(host, id uintptr) uintptr { return 0 }) // no host extensions yet
+		cbRequest = purego.NewCallback(func(host uintptr) {})
+		cbSize = purego.NewCallback(func(list uintptr) uintptr {
+			in := instanceFor((*cInputEvents)(cptr(list)).ctx)
+			if in == nil {
+				return 0
+			}
+			return uintptr(len(in.events))
+		})
+		cbGet = purego.NewCallback(func(list, index uintptr) uintptr {
+			in := instanceFor((*cInputEvents)(cptr(list)).ctx)
+			if in == nil || index >= uintptr(len(in.events)) {
+				return 0
+			}
+			return in.events[index]
+		})
+		cbTryPush = purego.NewCallback(func(list, event uintptr) uintptr { return 1 }) // output events are dropped
+		cbWrite = purego.NewCallback(func(stream, buf, size uintptr) uintptr {
+			in := instanceFor((*cStream)(cptr(stream)).ctx)
+			if in == nil || size > 64<<20 {
+				return ^uintptr(0) // -1
+			}
+			in.stream = append(in.stream, unsafe.Slice((*byte)(cptr(buf)), size)...)
+			return size
+		})
+		cbRead = purego.NewCallback(func(stream, buf, size uintptr) uintptr {
+			in := instanceFor((*cStream)(cptr(stream)).ctx)
+			if in == nil {
+				return ^uintptr(0)
+			}
+			n := copy(unsafe.Slice((*byte)(cptr(buf)), size), in.stream)
+			in.stream = in.stream[n:]
+			return uintptr(n)
+		})
+	})
+}
+
+func instanceFor(id uintptr) *Instance {
+	liveMu.Lock()
+	defer liveMu.Unlock()
+	return live[id]
+}
+
+// Instance is one plug-in made from a Lib.
+type Instance struct {
+	info   plugin.Info
+	id     uintptr
+	p      *cPlugin
+	pp     uintptr
+	host   *cHost
+	pin    runtime.Pinner
+	params *cParams
+	state  *cState
+
+	rate      float64
+	maxFrames int
+	active    bool
+
+	// the next block's events: slots in pinned pools, used in turn
+	notes   *[maxEvents]cEventNote
+	pvals   *[maxEvents]cEventParam
+	nNotes  int
+	nParams int
+	events  []uintptr
+	order   []uint32 // each event's time, to keep them sorted
+
+	// the plug-in's functions, bound once
+	fProcess  func(uintptr, uintptr) int32
+	fParamVal func(uintptr, uint32, *float64) bool
+	inEv      *cInputEvents
+	outEv     *cOutputEvents
+	proc      *cProcess
+	bufs      [2][]float32
+	chans     *[2]uintptr
+	out       *cAudioBuffer
+	ins       [2][]float32
+	inChans   *[2]uintptr
+	in        *cAudioBuffer
+	stream    []byte
+	steady    int64
+}
+
+// New makes the plug-in with this id.
+func (l *Lib) New(id string) (*Instance, error) {
+	makeCallbacks()
+	var info plugin.Info
+	for _, i := range l.Plugins() {
+		if i.ID == id {
+			info = i
+		}
+	}
+	if info.ID == "" {
+		return nil, fmt.Errorf("clap: no plug-in %q in %s", id, filepath.Base(l.Path))
+	}
+	in := &Instance{info: info}
+	in.host = &cHost{ver: hostVersion, name: cbytes(&in.pin, "susynth"), vendor: cbytes(&in.pin, "susynth"),
+		url: cbytes(&in.pin, "https://github.com/CurtisD4q/susynth"), version: cbytes(&in.pin, "1"),
+		getExtension: cbHostExt, requestRestart: cbRequest, requestProcess: cbRequest, requestCB: cbRequest}
+	in.pin.Pin(in.host)
+	create := bind[func(uintptr, uintptr, *byte) uintptr](l.factory.createPlugin)
+	pp := create(uintptr(unsafe.Pointer(l.factory)), uintptr(unsafe.Pointer(in.host)), cbytes(&in.pin, id))
+	if pp == 0 {
+		in.pin.Unpin()
+		return nil, fmt.Errorf("clap: %s would not make %q", filepath.Base(l.Path), id)
+	}
+	in.pp, in.p = pp, (*cPlugin)(cptr(pp))
+	if !bind[func(uintptr) bool](in.p.init)(pp) {
+		bind[func(uintptr)](in.p.destroy)(pp)
+		in.pin.Unpin()
+		return nil, fmt.Errorf("clap: %q would not start", info.Name)
+	}
+	ext := bind[func(uintptr, *byte) uintptr](in.p.getExtension)
+	if e := ext(pp, cbytes(&in.pin, "clap.params")); e != 0 {
+		in.params = (*cParams)(cptr(e))
+	}
+	if e := ext(pp, cbytes(&in.pin, "clap.state")); e != 0 {
+		in.state = (*cState)(cptr(e))
+	}
+	liveMu.Lock()
+	nextID++
+	in.id = nextID
+	live[in.id] = in
+	liveMu.Unlock()
+	in.notes, in.pvals = new([maxEvents]cEventNote), new([maxEvents]cEventParam)
+	in.pin.Pin(in.notes)
+	in.pin.Pin(in.pvals)
+	in.fProcess = bind[func(uintptr, uintptr) int32](in.p.process)
+	if in.params != nil {
+		in.fParamVal = bind[func(uintptr, uint32, *float64) bool](in.params.getValue)
+	}
+	in.inEv = &cInputEvents{ctx: in.id, size: cbSize, get: cbGet}
+	in.outEv = &cOutputEvents{ctx: in.id, tryPush: cbTryPush}
+	in.pin.Pin(in.inEv)
+	in.pin.Pin(in.outEv)
+	return in, nil
+}
+
+func (in *Instance) Info() plugin.Info { return in.info }
+
+// Params lists the plug-in's parameters.
+func (in *Instance) Params() []plugin.Param {
+	if in.params == nil {
+		return nil
+	}
+	n := bind[func(uintptr) uint32](in.params.count)(in.pp)
+	get := bind[func(uintptr, uint32, *cParamInfo) bool](in.params.getInfo)
+	var out []plugin.Param
+	for i := uint32(0); i < n && i < 4096; i++ {
+		var pi cParamInfo
+		if !get(in.pp, i, &pi) {
+			continue
+		}
+		name := string(pi.name[:])
+		if k := strings.IndexByte(name, 0); k >= 0 {
+			name = name[:k]
+		}
+		out = append(out, plugin.Param{ID: pi.id, Name: name, Min: pi.min, Max: pi.max, Default: pi.deflt})
+	}
+	return out
+}
+
+// Value reads a parameter's value.
+func (in *Instance) Value(id uint32) (float64, bool) {
+	if in.params == nil {
+		return 0, false
+	}
+	var v float64
+	ok := in.fParamVal(in.pp, id, &v)
+	return v, ok
+}
+
+// Activate prepares it for a sample rate and the most frames a Process
+// call will carry.
+func (in *Instance) Activate(rate float64, maxFrames int) error {
+	if in.active {
+		return nil
+	}
+	if maxFrames <= 0 || maxFrames > 1<<16 || rate <= 0 {
+		return errors.New("clap: bad rate or block size")
+	}
+	if !bind[func(uintptr, float64, uint32, uint32) bool](in.p.activate)(in.pp, rate, 1, uint32(maxFrames)) {
+		return fmt.Errorf("clap: %q would not start at %g Hz", in.info.Name, rate)
+	}
+	in.rate, in.maxFrames, in.active = rate, maxFrames, true
+	for c := range in.bufs {
+		in.bufs[c] = make([]float32, maxFrames)
+		in.pin.Pin(&in.bufs[c][0])
+		in.ins[c] = make([]float32, maxFrames)
+		in.pin.Pin(&in.ins[c][0])
+	}
+	in.chans = &[2]uintptr{uintptr(unsafe.Pointer(&in.bufs[0][0])), uintptr(unsafe.Pointer(&in.bufs[1][0]))}
+	in.inChans = &[2]uintptr{uintptr(unsafe.Pointer(&in.ins[0][0])), uintptr(unsafe.Pointer(&in.ins[1][0]))}
+	in.pin.Pin(in.chans)
+	in.pin.Pin(in.inChans)
+	in.out = &cAudioBuffer{data32: uintptr(unsafe.Pointer(in.chans)), channels: 2}
+	in.in = &cAudioBuffer{data32: uintptr(unsafe.Pointer(in.inChans)), channels: 2}
+	in.pin.Pin(in.out)
+	in.pin.Pin(in.in)
+	in.proc = &cProcess{transport: 0, inputs: uintptr(unsafe.Pointer(in.in)), outputs: uintptr(unsafe.Pointer(in.out)),
+		inputCount: 1, outputCount: 1, inEvents: uintptr(unsafe.Pointer(in.inEv)), outEvents: uintptr(unsafe.Pointer(in.outEv))}
+	in.pin.Pin(in.proc)
+	bind[func(uintptr) bool](in.p.startProcessing)(in.pp)
+	return nil
+}
+
+// Deactivate stops it; Activate starts it again.
+func (in *Instance) Deactivate() {
+	if !in.active {
+		return
+	}
+	bind[func(uintptr)](in.p.stopProcessing)(in.pp)
+	bind[func(uintptr)](in.p.deactivate)(in.pp)
+	in.active = false
+}
+
+func (in *Instance) push(ptr uintptr, at int) {
+	// keep them in time order, as CLAP asks; a stable insertion
+	k := len(in.events)
+	for k > 0 && in.order[k-1] > uint32(at) {
+		k--
+	}
+	in.events = append(in.events, 0)
+	in.order = append(in.order, 0)
+	copy(in.events[k+1:], in.events[k:])
+	copy(in.order[k+1:], in.order[k:])
+	in.events[k], in.order[k] = ptr, uint32(at)
+}
+
+// Note starts (on) or ends a note at frame offset at of the next Process.
+func (in *Instance) Note(on bool, key int, velocity float64, at int) {
+	if in.nNotes >= maxEvents {
+		return // more than a block can carry: dropped
+	}
+	kind := uint16(eventNoteOff)
+	if on {
+		kind = eventNoteOn
+	}
+	ev := &in.notes[in.nNotes]
+	in.nNotes++
+	*ev = cEventNote{h: cEventHeader{size: uint32(unsafe.Sizeof(cEventNote{})), time: uint32(max(at, 0)), kind: kind},
+		noteID: -1, port: 0, channel: 0, key: int16(max(0, min(127, key))), velocity: math.Max(0, math.Min(1, velocity))}
+	in.push(uintptr(unsafe.Pointer(ev)), at)
+}
+
+// SetParam changes a parameter at frame offset at of the next Process.
+func (in *Instance) SetParam(id uint32, value float64, at int) {
+	if in.nParams >= maxEvents {
+		return
+	}
+	ev := &in.pvals[in.nParams]
+	in.nParams++
+	*ev = cEventParam{h: cEventHeader{size: uint32(unsafe.Sizeof(cEventParam{})), time: uint32(max(at, 0)), kind: eventParam},
+		paramID: id, noteID: -1, port: -1, channel: -1, key: -1, value: value}
+	in.push(uintptr(unsafe.Pointer(ev)), at)
+}
+
+// Process runs one block: buf is interleaved stereo, frames long. An
+// instrument writes into it; an effect reads it and writes over it.
+func (in *Instance) Process(buf []float32, frames int) error {
+	if !in.active {
+		return errors.New("clap: not active")
+	}
+	if frames > in.maxFrames || len(buf) < 2*frames {
+		return errors.New("clap: block too long")
+	}
+	for i := 0; i < frames; i++ {
+		in.ins[0][i], in.ins[1][i] = buf[2*i], buf[2*i+1]
+		in.bufs[0][i], in.bufs[1][i] = 0, 0
+	}
+	in.proc.steadyTime, in.proc.frames = in.steady, uint32(frames)
+	status := in.fProcess(in.pp, uintptr(unsafe.Pointer(in.proc)))
+	in.steady += int64(frames)
+	in.clearEvents()
+	for i := 0; i < frames; i++ {
+		buf[2*i], buf[2*i+1] = in.bufs[0][i], in.bufs[1][i]
+	}
+	if status == 0 {
+		return fmt.Errorf("clap: %q failed to process", in.info.Name)
+	}
+	return nil
+}
+
+// clearEvents empties the event list for the next block.
+func (in *Instance) clearEvents() {
+	in.events, in.order, in.nNotes, in.nParams = in.events[:0], in.order[:0], 0, 0
+}
+
+// SaveState returns the plug-in's own settings.
+func (in *Instance) SaveState() ([]byte, error) {
+	if in.state == nil {
+		return nil, errors.New("clap: this plug-in does not save its state")
+	}
+	in.stream = nil
+	s := &cStream{ctx: in.id, fn: cbWrite}
+	var p runtime.Pinner
+	p.Pin(s)
+	defer p.Unpin()
+	if !bind[func(uintptr, uintptr) bool](in.state.save)(in.pp, uintptr(unsafe.Pointer(s))) {
+		return nil, fmt.Errorf("clap: %q would not save", in.info.Name)
+	}
+	out := in.stream
+	in.stream = nil
+	return out, nil
+}
+
+// LoadState puts saved settings back.
+func (in *Instance) LoadState(state []byte) error {
+	if in.state == nil {
+		return errors.New("clap: this plug-in does not load state")
+	}
+	in.stream = append([]byte(nil), state...)
+	s := &cStream{ctx: in.id, fn: cbRead}
+	var p runtime.Pinner
+	p.Pin(s)
+	defer p.Unpin()
+	if !bind[func(uintptr, uintptr) bool](in.state.load)(in.pp, uintptr(unsafe.Pointer(s))) {
+		return fmt.Errorf("clap: %q would not load its state", in.info.Name)
+	}
+	return nil
+}
+
+// Close destroys the plug-in.
+func (in *Instance) Close() error {
+	in.Deactivate()
+	if in.pp != 0 {
+		bind[func(uintptr)](in.p.destroy)(in.pp)
+		in.pp = 0
+	}
+	liveMu.Lock()
+	delete(live, in.id)
+	liveMu.Unlock()
+	in.pin.Unpin()
+	return nil
+}
+
+var _ plugin.Instance = (*Instance)(nil)

@@ -1,17 +1,31 @@
-package plugin
+package plughost
 
 import (
+	"bufio"
+	"io"
 	"os"
 	"testing"
 	"time"
-
-	"github.com/susynth/susynth/internal/plughost"
 )
 
 // Run with PLUGHOST_TEST set, the test binary is the plug-in host.
 func TestMain(m *testing.M) {
 	if os.Getenv("PLUGHOST_TEST") != "" {
-		if err := plughost.Serve(os.Stdin, os.Stdout); err != nil {
+		// a "crash" line ends the host the hard way, as a crashing
+		// plug-in would; everything else goes to the real host
+		r, w := io.Pipe()
+		go func() {
+			sc := bufio.NewScanner(os.Stdin)
+			sc.Buffer(make([]byte, 64<<10), 64<<20)
+			for sc.Scan() {
+				if sc.Text() == "crash" {
+					os.Exit(3)
+				}
+				w.Write(append(sc.Bytes(), '\n'))
+			}
+			w.Close()
+		}()
+		if err := Serve(r, os.Stdout); err != nil {
 			os.Exit(1)
 		}
 		return
@@ -30,7 +44,7 @@ func TestStartHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer h.Stop(time.Second)
-	if h.Version() != plughost.Version {
+	if h.Version() != Version {
 		t.Fatal(h.Version())
 	}
 	if err := h.Send("ping"); err != nil {

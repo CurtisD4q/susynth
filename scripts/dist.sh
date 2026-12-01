@@ -12,6 +12,10 @@
 # TARGETS   default linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
 # FILES     extra files to ship at the archive's top (README.md and LICENSE
 #           always go in)
+# HELPERS   other commands the program runs (built from ./cmd/HELPER), each
+#           built for the same target and shipped beside the program; list
+#           them in selfinstall.Program.Helpers so install puts them on the
+#           PATH too
 #
 # Each archive NAME-VERSION-OS-ARCH.tar.gz holds one folder with the
 # program, README.md, LICENSE, FILES, and THIRD_PARTY/<module>/ with each
@@ -24,6 +28,7 @@ cmd=${CMD:-./cmd/$NAME}
 version=${VERSION:-$(git describe --tags --always --dirty 2>/dev/null | sed 's/^v//')}
 targets=${TARGETS:-"linux/amd64 linux/arm64 darwin/amd64 darwin/arm64"}
 files=${FILES:-}
+helpers=${HELPERS:-}
 out=${OUT:-dist}
 
 rm -rf "$out"
@@ -33,7 +38,10 @@ mkdir -p "$out"
 # vendored module has no folder of its own, so look in vendor/)
 third=$(mktemp -d)
 trap 'rm -rf "$third"' EXIT
-go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' "$cmd" | sort -u |
+helper_cmds=
+for h in $helpers; do helper_cmds="$helper_cmds ./cmd/$h"; done
+# shellcheck disable=SC2086 # helper_cmds is a list
+go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' "$cmd" $helper_cmds | sort -u |
 while read -r path dir; do
 	[ -n "$dir" ] || dir="vendor/$path"
 	[ -d "$dir" ] || continue
@@ -60,6 +68,12 @@ for t in $targets; do
 	mkdir -p "$dir"
 	GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -trimpath \
 		-ldflags="-s -w -X main.Version=$version" -o "$dir/$exe" "$cmd"
+	for h in $helpers; do
+		hexe=$h
+		[ "$os" = windows ] && hexe=$h.exe
+		GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -trimpath \
+			-ldflags="-s -w -X main.Version=$version" -o "$dir/$hexe" "./cmd/$h"
+	done
 	cp README.md LICENSE "$dir/"
 	for f in $files; do cp "$f" "$dir/"; done
 	cp -R "$third" "$dir/THIRD_PARTY"

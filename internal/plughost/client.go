@@ -1,11 +1,15 @@
-package plugin
+package plughost
 
 import (
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/CurtisD4q/pmin-tools/action"
 	"github.com/CurtisD4q/pmin-tools/helper"
-	"github.com/susynth/susynth/internal/plughost"
 )
 
 // HostConfig says how to run the plug-in host and what to tell susynth.
@@ -24,20 +28,42 @@ type HostConfig struct {
 	Record action.Recorder
 }
 
-// StartHost runs the plug-in host through pmin-tools' helper, which checks
-// its protocol and version, and restarts it when it crashes. Nothing calls
-// it yet.
+// StartHost runs the plug-in host program through pmin-tools' helper, which
+// checks its protocol and version, and restarts it when it crashes.
 func StartHost(c HostConfig) (*helper.Helper, error) {
 	return helper.Start(helper.Config{
 		Name:         "plug-in host",
 		Path:         c.Path,
 		Env:          c.Env,
-		Protocol:     plughost.Protocol,
-		Version:      plughost.Version,
+		Protocol:     Protocol,
+		Version:      Version,
 		StartTimeout: 10 * time.Second,
 		OnLine:       c.OnLine,
 		OnRestart:    c.OnRestart,
 		OnFail:       c.OnFail,
 		Record:       c.Record,
 	})
+}
+
+// Find is the susynth-plughost program: beside the running program (as
+// install puts it, and as a release archive has it), else on the PATH.
+func Find() (string, error) {
+	name := "susynth-plughost"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	if exe, err := os.Executable(); err == nil {
+		if p := filepath.Join(filepath.Dir(exe), name); fileExists(p) {
+			return p, nil
+		}
+	}
+	if p, err := exec.LookPath(name); err == nil {
+		return p, nil
+	}
+	return "", errors.New("susynth-plughost is not installed beside susynth (make build, or install a release)")
+}
+
+func fileExists(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && !fi.IsDir()
 }

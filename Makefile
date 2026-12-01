@@ -1,12 +1,14 @@
 # Made from pmin/templates/program/Makefile, with susynth's own run and demo.
 NAME := susynth
 FILES :=
+HELPERS := susynth-plughost
 TARGETS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64
 
 .PHONY: build test run demo install uninstall dist clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -o $(NAME) ./cmd/$(NAME)
+	for h in $(HELPERS); do CGO_ENABLED=0 go build -trimpath -o $$h ./cmd/$$h || exit 1; done
 
 test:
 	go vet ./... && CGO_ENABLED=1 go test -race ./...
@@ -27,7 +29,7 @@ uninstall: build
 
 # One archive per target in dist/, with SHA256SUMS.
 dist:
-	NAME=$(NAME) FILES="$(FILES)" TARGETS="$(TARGETS)" sh scripts/dist.sh
+	NAME=$(NAME) FILES="$(FILES)" HELPERS="$(HELPERS)" TARGETS="$(TARGETS)" sh scripts/dist.sh
 
 clean:
-	rm -rf $(NAME) dist
+	rm -rf $(NAME) $(HELPERS) dist

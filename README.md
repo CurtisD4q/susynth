@@ -647,7 +647,9 @@ is marked **not in code** and keeps playing until `Esc k` (that track) or `^G` (
 
 ## Build
 
-Needs Go 1.25+. Dependencies are vendored, so it builds offline.
+Needs Go 1.25+. Dependencies are vendored, so it builds offline. `make build` builds `susynth`
+and `susynth-plughost`, the helper plug-ins run in; a release ships both, and `susynth install`
+puts both on the PATH.
 
 ```
 make dist     # archives for linux amd64/arm64, macOS amd64/arm64, windows amd64, with SHA256SUMS -> dist/
@@ -702,3 +704,8 @@ original (it won't sound the same).
 * No sample `onset:`. An `.mp3` keeps the short silence its encoder put at the start.
   `midi_*` calls go to the MIDI device in Settings. OSC in listens on this computer only.
 * Ruby's own `Thread` isn't available; Sonic Pi's `in_thread` and `live_loop` are.
+* **Plug-ins are a prototype.** `susynth plugins` lists the CLAP plug-ins on this machine (Linux
+  and macOS), and the plug-in host can load one, play notes into it, change its parameters,
+  save and restore its state, and is started again with its plug-ins put back if one crashes.
+  Plug-ins can't be played from code yet: that comes when the host joins the engine. VST3 and
+  Windows come after that.

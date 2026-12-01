@@ -1,4 +1,4 @@
-# github.com/CurtisD4q/pmin-base v0.0.0-20261129101331-5987bc9072fa
+# github.com/CurtisD4q/pmin-base v0.0.0-20261201021207-9730aa1ac6fc
 ## explicit; go 1.21
 github.com/CurtisD4q/pmin-base/clean
 github.com/CurtisD4q/pmin-base/recovery
