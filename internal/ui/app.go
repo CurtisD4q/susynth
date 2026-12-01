@@ -693,7 +693,9 @@ func (a *App) altKey(k key) {
 		}
 	case k.r == 'h':
 		if a.songPlaying() {
-			a.seq.HoldSection()
+			if err := a.seq.HoldSection(); err != nil {
+				a.say("hold: "+err.Error(), true)
+			}
 		}
 	case k.r == 'n':
 		a.liveStep(1)
@@ -1090,5 +1092,7 @@ func (a *App) gotoSection(name string, atBar bool) {
 		a.say("a section's name has no spaces or slashes", true)
 		return
 	}
-	a.seq.GotoSection(name, atBar)
+	if err := a.seq.GotoSection(name, atBar); err != nil {
+		a.say("section "+name+": "+err.Error(), true)
+	}
 }

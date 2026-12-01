@@ -311,7 +311,9 @@ func (a *App) badges() []mint.Badge {
 
 // hints are the keys on the footer's lower row.
 func (a *App) hints(p page) string {
-	transport := "^E run   ^G stop   ^P play   ^R rec   ^S/^O set   Esc c tracks   Esc m pages   ^Q quit"
+	// Every key line fits an 80-column terminal (76 cells after the frame):
+	// past that Mint drops hints from the front, where the important ones are.
+	transport := "^E run  ^G stop  ^P play  ^R rec  ^S set  Esc c tracks  Esc m pages  ^Q quit"
 	if p == pagePlay && a.tp.focus {
 		return tracksHints
 	}
@@ -325,15 +327,15 @@ func (a *App) hints(p page) string {
 	case pageSettings:
 		return "↑↓ select   ←→ change   ⏎ edit   m pages   ^Q quit"
 	case pageMixer:
-		return "arrows select and move the fader   u mute   s solo   , . filter   0 unity   l learn a knob   Tab master"
+		return "arrows move  u mute  s solo  , . filter  0 unity  l learn  Tab master"
 	case pagePlugins:
 		if a.ps.plug != "" {
 			if a.ps.presets {
-				return "↑↓ select   p load and play   ⏎ insert   s controls   / search   ← back   m pages   ^Q quit"
+				return "↑↓ select  p play  ⏎ insert  s controls  / search  ← back  ^Q quit"
 			}
-			return "↑↓ select   + - change   ⏎ insert plugin_set   p play   s presets   / search   ← back   m pages"
+			return "↑↓ select  + - change  ⏎ insert  p play  s presets  / search  ← back"
 		}
-		return "↑↓ select   ⏎ controls   p play   i insert   / search   r rescan   x restart   l preset   m pages"
+		return "↑↓ select  ⏎ controls  p play  i insert  / search  r rescan  l preset"
 	case pageHelp:
 		return "↑↓ PgUp PgDn scroll   m pages   ^Q quit"
 	case pagePerform:

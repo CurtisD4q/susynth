@@ -21,4 +21,4 @@
 
 
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
-  p play   i insert   / search   r rescan   x restart   l preset   m pages
+  ↑↓ select  ⏎ controls  p play  i insert  / search  r rescan  l preset

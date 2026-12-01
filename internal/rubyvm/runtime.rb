@@ -400,6 +400,9 @@ def __stop_all
   $__cue_hist.clear
   $__live_audio.clear
   $__buses.clear
+  # the next run is sent the grid again; an old point left here would time
+  # that run's first beats on a tempo that is no longer playing
+  $__grid.clear
 end
 
 def __threads = ($__run + $__waiting.values.flatten).uniq.select(&:alive)

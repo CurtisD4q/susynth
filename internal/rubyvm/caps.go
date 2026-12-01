@@ -33,7 +33,9 @@ func (v *VM) SetCapabilities(caps []string) {
 		v.mu.Lock()
 		c := v.caps
 		v.mu.Unlock()
-		v.exchange("cap\t"+strings.Join(c, ",")+"\n", 2*time.Second)
+		// a failure here is a Ruby that has stopped answering: the next
+		// run finds that out and says so
+		_, _ = v.exchange("cap\t"+strings.Join(c, ",")+"\n", 2*time.Second)
 		v.call.Unlock()
 	}
 }

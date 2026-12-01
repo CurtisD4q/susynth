@@ -29,4 +29,4 @@
                                                                   ■ :drums  ■ :bass
 
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
-  ^E run   ^G stop   ^P play   ^R rec   ^S/^O set   Esc c tracks   Esc m pages   ^Q quit
+  ^E run  ^G stop  ^P play  ^R rec  ^S set  Esc c tracks  Esc m pages  ^Q quit

@@ -21,7 +21,7 @@ type trackPane struct {
 	leftAt time.Time // when Esc gave the keys back (so Esc c doesn't take them again)
 }
 
-const tracksHints = "↑↓ choose   ←→ level   u mute   s solo   , . filter   0 100%   k stop   ⏎ code   l learn   Esc editor"
+const tracksHints = "↑↓ choose  ←→ level  u mute  s solo  , . filter  k stop  ⏎ code  Esc back"
 
 // chooseTracks gives the keys to the Tracks pane, or back to the editor.
 func (a *App) chooseTracks() {

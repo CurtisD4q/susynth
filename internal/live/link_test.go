@@ -235,3 +235,26 @@ func TestRubyKeepsToTheGrid(t *testing.T) {
 	}
 	t.Log(said)
 }
+
+// A stop forgets the tempo grid Ruby was given: the next run is sent one
+// of its own, and an old point would time that run's first beats on a tempo
+// that is no longer playing. (It did: a session test after this file's grid
+// test had every note but the first 20 ms off the session's beat.)
+func TestStopForgetsTheGrid(t *testing.T) {
+	v := sharedVM(t)
+	v.Grid(0, 0, 120)
+	v.Grid(1, 2, 60)
+	if _, err := v.StopAll(); err != nil {
+		t.Fatal(err)
+	}
+	ms, err := v.Run(1, 0, 0, "puts $__grid.size")
+	if err != nil {
+		t.Fatal(err)
+	}
+	more, _ := v.Advance(1)
+	for _, m := range append(ms, more...) {
+		if m.Kind() == "log" && m.Arg(len(m)-2) != "0" {
+			t.Errorf("Ruby still has %s grid points after a stop", m.Arg(len(m)-2))
+		}
+	}
+}

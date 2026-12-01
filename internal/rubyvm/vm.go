@@ -156,16 +156,24 @@ func (v *VM) boot() {
 			v.mu.Unlock()
 			return
 		}
-		v.err = err
-		if err != nil {
-			v.status = "Ruby failed to start"
-		} else {
-			v.status = "Ruby " + rubyVersion
-		}
 		v.mu.Unlock()
 		if err == nil {
-			v.sendTables()
+			// a Ruby that will not take its tables would play every synth
+			// and sample name without checking it: it has not started
+			if terr := v.sendTables(); terr != nil {
+				err = fmt.Errorf("Ruby started but did not take its tables: %w", terr)
+			}
 		}
+		v.mu.Lock()
+		if gen == v.gen {
+			v.err = err
+			if err != nil {
+				v.status = "Ruby failed to start"
+			} else {
+				v.status = "Ruby " + rubyVersion
+			}
+		}
+		v.mu.Unlock()
 		close(ready)
 	}()
 }
@@ -436,22 +444,28 @@ func (v *VM) SetTables(synths, samples []string) {
 	v.mu.Unlock()
 	if v.IsReady() {
 		v.call.Lock()
-		v.sendTables()
+		// a failure here is a Ruby that has stopped answering: the next run
+		// finds that out and says so
+		_ = v.sendTables()
 		v.call.Unlock()
 	}
 }
 
 // sendTables runs while nothing else can talk to Ruby (during boot, or with
-// the call lock held).
-func (v *VM) sendTables() {
+// the call lock held). It stops at the first table Ruby does not take.
+func (v *VM) sendTables() error {
 	v.mu.Lock()
-	syn, smp := v.synths, v.samples
+	syn, smp, caps := v.synths, v.samples, v.caps
 	v.mu.Unlock()
-	v.exchange("syn\t"+strings.Join(syn, ",")+"\n", 2*time.Second)
-	v.exchange("cat\t"+synth.Catalogue()+"\n", 2*time.Second)
-	v.exchange("smp\t"+strings.Join(smp, ",")+"\n", 2*time.Second)
-	v.mu.Lock()
-	caps := v.caps
-	v.mu.Unlock()
-	v.exchange("cap\t"+strings.Join(caps, ",")+"\n", 2*time.Second)
+	for _, cmd := range []string{
+		"syn\t" + strings.Join(syn, ","),
+		"cat\t" + synth.Catalogue(),
+		"smp\t" + strings.Join(smp, ","),
+		"cap\t" + strings.Join(caps, ","),
+	} {
+		if _, err := v.exchange(cmd+"\n", 2*time.Second); err != nil {
+			return err
+		}
+	}
+	return nil
 }

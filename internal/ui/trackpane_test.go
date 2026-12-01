@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -130,5 +131,32 @@ func TestTrackWindow(t *testing.T) {
 	lines := a.drawText(110, 14) // room for three of the six tracks
 	if !strings.Contains(strings.Join(lines, "\n"), "▸6 :pad") {
 		t.Errorf("the chosen last track is not shown with its marker:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+// Every page's key line fits an 80-column terminal whole. Past its room
+// Mint drops hints from the front, which is where the important ones are:
+// ^E run went first when Esc c tracks was added.
+func TestKeyLinesFit80Columns(t *testing.T) {
+	check := func(name string, a *App, p page) {
+		h := a.hints(p)
+		if n := len([]rune(h)); n > 76 {
+			t.Errorf("%s: key line is %d cells, room for 76: %q", name, n, h)
+		}
+	}
+	a := chooseApp(t)
+	for p := page(0); p < numPages; p++ {
+		check(fmt.Sprint("page ", p), a, p)
+	}
+	a.ps.plug, a.ps.presets = "x", false
+	check("plug-in controls", a, pagePlugins)
+	a.ps.presets = true
+	check("plug-in presets", a, pagePlugins)
+	a.ps.plug = ""
+	press(a, escKey, rk('c'))
+	check("tracks", a, pagePlay)
+	press(a, escKey)
+	if l := a.drawText(80, 24)[23]; !strings.Contains(l, "^E run") || !strings.Contains(l, "^Q quit") {
+		t.Errorf("the Play page's footer at 80 columns: %q", l)
 	}
 }

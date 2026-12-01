@@ -42,4 +42,4 @@
 
 
   ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off
-  arrows select and move the fader   u mute   s solo   , . filter   0 unity   l learn a knob   Tab master
+  arrows move  u mute  s solo  , . filter  0 unity  l learn  Tab master

@@ -150,12 +150,18 @@ func (s *Seq) sendGrid(force bool) []rubyvm.Msg {
 	g := s.Eng.Grid()
 	s.mu.Lock()
 	same := g == s.gridSent
-	s.gridSent = g
 	s.mu.Unlock()
 	if (same && !force) || !s.VM.IsReady() {
 		return nil
 	}
-	ms, _ := s.VM.Grid(g.At, g.Beat, g.BPM)
+	ms, err := s.VM.Grid(g.At, g.Beat, g.BPM)
+	if err == nil {
+		// only a grid Ruby has taken counts as told: one sent while it was
+		// starting, or that failed, goes again on the next tick
+		s.mu.Lock()
+		s.gridSent = g
+		s.mu.Unlock()
+	}
 	return ms
 }
 
