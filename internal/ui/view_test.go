@@ -7,7 +7,9 @@ import (
 	"time"
 )
 
-// viewerFor joins a's viewer socket as a viewer of page at w × h.
+// viewerFor joins a's viewer socket as a viewer of page at w × h (with
+// no size, only the hello is sent: for a page susynth refuses, which
+// closes the connection at once).
 func viewerFor(t *testing.T, a *App, page string, w, h int) *viewConn {
 	t.Helper()
 	c, err := dialView(viewDir(), 0, "")
@@ -17,6 +19,9 @@ func viewerFor(t *testing.T, a *App, page string, w, h int) *viewConn {
 	t.Cleanup(func() { c.c.Close() })
 	if err := c.send(viewMsg{Kind: "hello", Page: page}); err != nil {
 		t.Fatal(err)
+	}
+	if w == 0 {
+		return c
 	}
 	if err := c.send(viewMsg{Kind: "size", W: w, H: h}); err != nil {
 		t.Fatal(err)
@@ -126,7 +131,7 @@ func TestViewerKeysStayOutOfTheEditor(t *testing.T) {
 // viewer takes are forgiving.
 func TestViewerPages(t *testing.T) {
 	a := viewApp(t)
-	c := viewerFor(t, a, "sets", 60, 10)
+	c := viewerFor(t, a, "sets", 0, 0)
 	if m := nextFrame(t, a, c); m.Kind != "bye" || !strings.Contains(m.Text, "tracks, roll, mixer, log") {
 		t.Errorf("a page with no viewer: %+v", m)
 	}
