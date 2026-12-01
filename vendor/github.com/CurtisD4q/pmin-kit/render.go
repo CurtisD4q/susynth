@@ -2,6 +2,7 @@ package mint
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"os"
 	"regexp"
 	"strings"
@@ -69,8 +70,8 @@ func SetPalette(p theme.Palette) bool {
 		return false
 	}
 	basePalette = p
-	if screenActive {
-		C = rt.quantizePalette(p)
+	if term.ScreenActive() {
+		C = term.QuantizePalette(p)
 	} else {
 		// The terminal is not known yet; ScreenEnter fits it.
 		C = p
@@ -105,7 +106,7 @@ type canvas struct {
 
 func begin(h, w int) *canvas {
 	c := &canvas{w: w}
-	c.b.WriteString(esc + "2J")
+	c.b.WriteString(term.Esc + "2J")
 	return c
 }
 
@@ -125,7 +126,7 @@ func (c *canvas) put(r, col int, s string) {
 		c.parent.put(r+c.dy, col+c.dx, s)
 		return
 	}
-	c.b.WriteString(move(r, col))
+	c.b.WriteString(term.MoveTo(r, col))
 	c.b.WriteString(s)
 }
 
@@ -133,7 +134,7 @@ func (c *canvas) put(r, col int, s string) {
 // Terminals embedded in editors scroll their window to keep the cursor in
 // view; leaving it at the bottom right made Neovim's :terminal stay
 // scrolled sideways after the window shrank.
-func (c *canvas) paint() { showFrame(c.b.String() + esc + "H") }
+func (c *canvas) paint() { term.ShowFrame(c.b.String() + term.Esc + "H") }
 
 // frame used to draw a thin border round the whole screen. Screens have
 // no border now: only panes (in boxed screens) and pop-ups have one, so it
@@ -161,7 +162,7 @@ func paintRule(c *canvas, row, w int) {
 	if n < 1 {
 		return
 	}
-	c.put(row, 2, ruleStyle()+dividerLine(look.Rule, n)+Reset)
+	c.put(row, 2, ruleStyle()+dividerLine(look.Rule, n)+term.Reset)
 }
 
 func (c *canvas) chromeTitle(w int, title, crumb string) {
@@ -170,9 +171,9 @@ func (c *canvas) chromeTitle(w int, title, crumb string) {
 		room = 4
 	}
 	title, crumb = CleanLine(title), CleanLine(crumb)
-	c.put(2, 3, C.Accent+C.Bold+Truncate(title, room)+Reset)
+	c.put(2, 3, C.Accent+C.Bold+Truncate(title, room)+term.Reset)
 	if crumb != "" && w-2-VLen(crumb) > 3 {
-		c.put(2, w-2-VLen(crumb), C.Text+crumb+Reset)
+		c.put(2, w-2-VLen(crumb), C.Text+crumb+term.Reset)
 	}
 }
 
@@ -181,13 +182,13 @@ func (c *canvas) chromeFooter(h, w int, keys string) {
 	if width < 0 {
 		width = 0
 	}
-	c.put(h-1, 2, C.Dim+strings.Repeat(" ", width)+Reset)
+	c.put(h-1, 2, C.Dim+strings.Repeat(" ", width)+term.Reset)
 	keys = fitHints(keys, w-3)
 	col := w - 1 - VLen(keys)
 	if col < 2 {
 		col = 2
 	}
-	c.put(h-1, col, C.Muted+keys+Reset)
+	c.put(h-1, col, C.Muted+keys+term.Reset)
 }
 
 // fitHints shortens a footer's key hints ("  ↑↓ move   Enter open  ") to
@@ -225,7 +226,7 @@ func (c *canvas) scrollbar(col, top, rows, thumb, tpos int) {
 		if k >= tpos && k < tpos+thumb {
 			glyph, colour = look.ScrollThumb, C.Accent
 		}
-		c.put(top+k, col, colour+glyph+Reset)
+		c.put(top+k, col, colour+glyph+term.Reset)
 	}
 }
 
@@ -234,21 +235,21 @@ func (c *canvas) selBar(r, w int) {
 	if n < 0 {
 		n = 0
 	}
-	c.put(r, 2, C.SelBg+strings.Repeat(" ", n)+Reset)
+	c.put(r, 2, C.SelBg+strings.Repeat(" ", n)+term.Reset)
 }
 
 // sizeWatch notices terminal resizes on idle ticks.
 type sizeWatch struct{ h, w int }
 
 func watchSize() *sizeWatch {
-	h, w := TermSize()
+	h, w := term.TermSize()
 	return &sizeWatch{h, w}
 }
 
 // changed reports whether the size differs from the last call.
 func (s *sizeWatch) changed() bool {
-	sigResized := rt.consumeResize()
-	h, w := TermSize()
+	sigResized := term.ConsumeResize()
+	h, w := term.TermSize()
 	if sigResized || h != s.h || w != s.w {
 		s.h, s.w = h, w
 		return true

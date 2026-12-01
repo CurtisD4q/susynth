@@ -1,6 +1,7 @@
 package mint
 
 import (
+	"github.com/CurtisD4q/pmin-kit/term"
 	"strings"
 	"unicode/utf8"
 )
@@ -292,5 +293,5 @@ func clipCells(s string, n int) string {
 	if linkOpen {
 		b.WriteString("\x1b]8;;\x1b\\")
 	}
-	return b.String() + Reset
+	return b.String() + term.Reset
 }

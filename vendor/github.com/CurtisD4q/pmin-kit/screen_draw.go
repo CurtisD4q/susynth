@@ -2,6 +2,7 @@ package mint
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"strings"
 	"time"
 )
@@ -20,12 +21,12 @@ func (ss *screenSession) finish(cv *canvas) {
 		return
 	}
 	if ss.screen.live() {
-		tail := esc + "?25l" + esc + "H"
+		tail := term.Esc + "?25l" + term.Esc + "H"
 		if ss.screen.cursor != "" && !ss.screen.railOn {
-			tail = ss.screen.cursor + esc + "?25h"
+			tail = ss.screen.cursor + term.Esc + "?25h"
 		}
-		h, w := TermSize()
-		showDiff(cv.b.String(), h, w, tail)
+		h, w := term.TermSize()
+		term.ShowDiff(cv.b.String(), h, w, tail)
 		return
 	}
 	cv.paint()
@@ -84,8 +85,8 @@ func (ss *screenSession) draw(h, w int) {
 	cv := begin(h, w)
 	if w < 48 || h < 12 {
 		cv.frame(h, w)
-		cv.put(2, 3, C.Amber+"Terminal too small"+Reset)
-		cv.put(3, 3, C.Muted+fmt.Sprintf("need 48x12, have %dx%d", w, h)+Reset)
+		cv.put(2, 3, C.Amber+"Terminal too small"+term.Reset)
+		cv.put(3, 3, C.Muted+fmt.Sprintf("need 48x12, have %dx%d", w, h)+term.Reset)
 		ss.finish(cv)
 		return
 	}
@@ -111,7 +112,7 @@ func (ss *screenSession) draw(h, w int) {
 			lines[2] = Truncate(lines[2]+" …", max(8, w-4))
 		}
 		for i, l := range lines {
-			cv.put(4+i, 2, C.Amber+Truncate(l, max(8, w-4))+Reset)
+			cv.put(4+i, 2, C.Amber+Truncate(l, max(8, w-4))+term.Reset)
 		}
 		contentTop = 5 + len(lines)
 	}

@@ -2,6 +2,7 @@ package mint
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"strings"
 )
 
@@ -48,7 +49,7 @@ func rowText(it Row) string {
 
 // filterKey handles / and the keys typed into a filter. It reports
 // whether it used k.
-func (ss *screenSession) filterKey(k *Key) bool {
+func (ss *screenSession) filterKey(k *term.Key) bool {
 	if k == nil || k.Mouse != nil || ss.st.editing != nil {
 		return false
 	}
@@ -97,12 +98,12 @@ func (ss *screenSession) filterLine() string {
 	}
 	count := ""
 	if st.filter != "" {
-		count = C.Muted + "  " + plural(n, "match") + Reset
+		count = C.Muted + "  " + plural(n, "match") + term.Reset
 	}
 	if st.filtering {
-		return C.Accent + C.Bold + "/ " + Reset + C.Bright + CleanLine(st.filter) + C.Accent + "▏" + Reset + count
+		return C.Accent + C.Bold + "/ " + term.Reset + C.Bright + CleanLine(st.filter) + C.Accent + "▏" + term.Reset + count
 	}
-	return C.Muted + "filter: " + Reset + C.Bright + CleanLine(st.filter) + Reset + count + C.Muted + "  (Esc clears)" + Reset
+	return C.Muted + "filter: " + term.Reset + C.Bright + CleanLine(st.filter) + term.Reset + count + C.Muted + "  (Esc clears)" + term.Reset
 }
 
 // filterHints are the footer's keys while a filter is being typed.

@@ -1,6 +1,7 @@
 package mint
 
 import (
+	"github.com/CurtisD4q/pmin-kit/term"
 	"math"
 	"strings"
 	"time"
@@ -29,7 +30,7 @@ func (ss *screenSession) takeNav() *screenResult {
 	return &screenResult{op: "quit"}
 }
 
-func (ss *screenSession) editKey(k *Key) bool {
+func (ss *screenSession) editKey(k *term.Key) bool {
 	ed := ss.st.editing
 	if !ed.numeric && ed.buf == nil {
 		ed.buf = newLineBuffer(strings.Join(ed.chars, ""))
@@ -142,7 +143,7 @@ func (ss *screenSession) copyRow() {
 
 // grab gives k to the screen's Grab, and says what it asked for and
 // whether it used the key.
-func (ss *screenSession) grab(k *Key) (*screenResult, bool) {
+func (ss *screenSession) grab(k *term.Key) (*screenResult, bool) {
 	used := false
 	protect(func() { used = ss.screen.Grab(ss.ctx, k) })
 	if res := ss.takeNav(); res != nil {
@@ -151,7 +152,7 @@ func (ss *screenSession) grab(k *Key) (*screenResult, bool) {
 	return nil, used || ss.screen.railOn
 }
 
-func (ss *screenSession) onKey(k *Key, h, w, sc *int) (*screenResult, bool) {
+func (ss *screenSession) onKey(k *term.Key, h, w, sc *int) (*screenResult, bool) {
 	dirty := false
 	consumed := false
 	if ss.screen.focusCount() > 1 {
@@ -197,9 +198,9 @@ func (ss *screenSession) onKey(k *Key, h, w, sc *int) (*screenResult, bool) {
 	switch {
 	case k == nil:
 		*sc = *sc + 1
-		if rt.consumeResize() || *sc >= 2 {
+		if term.ConsumeResize() || *sc >= 2 {
 			*sc = 0
-			if nh, nw := TermSize(); nh != *h || nw != *w {
+			if nh, nw := term.TermSize(); nh != *h || nw != *w {
 				*h, *w = nh, nw
 				dirty = true
 			}
@@ -455,7 +456,7 @@ var reservedKeys = map[string]bool{
 }
 
 // screenKey is the screen's own key for k, or nil.
-func (ss *screenSession) screenKey(k *Key) *ScreenKey {
+func (ss *screenSession) screenKey(k *term.Key) *ScreenKey {
 	if k == nil || k.Special || k.Mouse != nil || ss.st.editing != nil || reservedKeys[k.Name] {
 		return nil
 	}

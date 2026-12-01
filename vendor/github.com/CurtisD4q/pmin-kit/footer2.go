@@ -1,6 +1,7 @@
 package mint
 
 import (
+	"github.com/CurtisD4q/pmin-kit/term"
 	"strings"
 	"sync"
 	"time"
@@ -62,10 +63,10 @@ func (c *canvas) footer2(h, w int, hints string, status []Badge, line string) {
 		left = line
 	case hasToast:
 		gc, g := toastParts(msg, kind)
-		left = gc + g + Reset + " " + C.Text + Truncate(msg, max(1, room-2)) + Reset
+		left = gc + g + term.Reset + " " + C.Text + Truncate(msg, max(1, room-2)) + term.Reset
 	default:
 		if msg, spin, ok := currentActivity(); ok {
-			left = C.Accent + spin + Reset + " " + C.Muted + Truncate(msg, max(1, room-2)) + Reset
+			left = C.Accent + spin + term.Reset + " " + C.Muted + Truncate(msg, max(1, room-2)) + term.Reset
 		}
 	}
 	// The badges go on the right of the upper row, or on its left when
@@ -116,9 +117,9 @@ func accentHints(hints string) string {
 		} else if i := strings.IndexByte(h, ' '); i > 0 {
 			key, action = h[:i], strings.TrimSpace(h[i+1:])
 		}
-		s := C.Accent + C.Bold + key + Reset
+		s := C.Accent + C.Bold + key + term.Reset
 		if action != "" {
-			s += " " + C.Muted + action + Reset
+			s += " " + C.Muted + action + term.Reset
 		}
 		out = append(out, s)
 	}

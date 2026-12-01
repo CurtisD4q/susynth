@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"os"
 	"strings"
 	"unicode"
@@ -53,7 +54,7 @@ func Copy(text string) error {
 }
 
 // writeClipboard sends the sequence to the terminal; tests replace it.
-var writeClipboard = out
+var writeClipboard = term.Out
 
 // copyText is text as it will be copied: each line cleaned of escape
 // sequences and control characters.
@@ -105,7 +106,7 @@ func copied(err error, what string) {
 	switch {
 	case err != nil:
 		ToastWarn("Not copied: " + err.Error())
-	case !rt.profile.OSC52:
+	case !term.Profile().OSC52:
 		Toast("Sent " + what + " to the clipboard (if this terminal takes OSC 52)")
 	default:
 		Toast("Copied " + what)

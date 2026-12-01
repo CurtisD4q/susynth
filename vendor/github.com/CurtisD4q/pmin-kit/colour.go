@@ -15,6 +15,7 @@ package mint
 // too, so coloured text can never be made invisible.
 
 import (
+	"github.com/CurtisD4q/pmin-kit/term"
 	"os"
 	"regexp"
 	"strconv"
@@ -244,16 +245,16 @@ func renderColoured(text string, runs []ColourRun, room int, base string) string
 		want := ri < len(runs) && runs[ri].Start <= pos
 		switch {
 		case want && (!in || runs[ri].Start == pos):
-			b.WriteString(Reset + base + sgrFor(runs[ri]))
+			b.WriteString(term.Reset + base + sgrFor(runs[ri]))
 			in = true
 		case !want && in:
-			b.WriteString(Reset + base)
+			b.WriteString(term.Reset + base)
 			in = false
 		}
 		b.WriteRune(r)
 		pos++
 	}
-	b.WriteString(Reset)
+	b.WriteString(term.Reset)
 	return b.String()
 }
 

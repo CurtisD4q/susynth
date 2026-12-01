@@ -2,6 +2,7 @@ package mint
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"strings"
 )
 
@@ -536,32 +537,32 @@ func paintRows(cv *canvas, st *uiState, items []Row, at region, showCursor bool,
 				cv.paintPressed(r, w, arrow+" "+name)
 			case selected:
 				cv.selBar(r, w)
-				cv.put(r, left, C.SelBg+C.Accent+C.Bold+arrow+" "+C.Bright+name+Reset)
+				cv.put(r, left, C.SelBg+C.Accent+C.Bold+arrow+" "+C.Bright+name+term.Reset)
 				if right != "" {
-					cv.put(r, rx, C.SelBg+C.Muted+right+Reset)
+					cv.put(r, rx, C.SelBg+C.Muted+right+term.Reset)
 				}
 			case hoverAt(cv, r):
-				cv.put(r, left, C.Accent+C.Bold+arrow+" "+C.Bright+name+Reset)
+				cv.put(r, left, C.Accent+C.Bold+arrow+" "+C.Bright+name+term.Reset)
 				if right != "" {
-					cv.put(r, rx, C.Muted+right+Reset)
+					cv.put(r, rx, C.Muted+right+term.Reset)
 				}
 			default:
-				cv.put(r, left, C.Accent+C.Bold+arrow+" "+name+Reset)
+				cv.put(r, left, C.Accent+C.Bold+arrow+" "+name+term.Reset)
 				if right != "" {
-					cv.put(r, rx, C.Muted+right+Reset)
+					cv.put(r, rx, C.Muted+right+term.Reset)
 				}
 			}
 		case it.kind == "section":
-			cv.put(r, left, C.Accent+C.Bold+look.Section+" "+Truncate(it.name, w-8)+Reset)
+			cv.put(r, left, C.Accent+C.Bold+look.Section+" "+Truncate(it.name, w-8)+term.Reset)
 		case it.wtype == wtNote:
-			cv.put(r, left, C.Dim+Truncate(it.label, w-8)+Reset)
+			cv.put(r, left, C.Dim+Truncate(it.label, w-8)+term.Reset)
 		case it.wtype == wtDivider:
-			cv.put(r, left, ruleStyle()+dividerLine(ruleChar(it.divChar), max(0, w-4))+Reset)
+			cv.put(r, left, ruleStyle()+dividerLine(ruleChar(it.divChar), max(0, w-4))+term.Reset)
 		case it.wtype == wtLogLine:
 			cv.logLine(r, w, it)
 		case it.wtype == wtSpacer:
 		case it.wtype == wtLabel:
-			cv.put(r, left+it.indent, labelStyle(it.style)+Truncate(it.label, w-6-it.indent)+Reset)
+			cv.put(r, left+it.indent, labelStyle(it.style)+Truncate(it.label, w-6-it.indent)+term.Reset)
 		case it.wtype == wtTableRow && it.segs != nil:
 			st.hit[r] = hitEntry{idx: i}
 			paintStyledRow(cv, r, w, it, selected, it.isSelectable() && !selected && hoverAt(cv, r), pressedAt(cv, r))
@@ -625,39 +626,39 @@ func paintRows(cv *canvas, st *uiState, items []Row, at region, showCursor bool,
 				}
 			case it.alert && selected:
 				cv.selBar(r, w)
-				cv.put(r, left, alertPrefix(true)+cursorMark()+label+Reset)
+				cv.put(r, left, alertPrefix(true)+cursorMark()+label+term.Reset)
 				if wv > 0 {
 					cv.put(r, wx, paintAlert(wt, true))
 				}
 			case it.alert:
 				if hovered {
-					cv.put(r, left, C.Muted+hoverMark+Reset)
+					cv.put(r, left, C.Muted+hoverMark+term.Reset)
 				}
-				cv.put(r, left+2, alertPrefix(false)+label+Reset)
+				cv.put(r, left+2, alertPrefix(false)+label+term.Reset)
 				if wv > 0 {
 					cv.put(r, wx, paintAlert(wt, false))
 				}
 			case selected && mark != "":
 				cv.selBar(r, w)
-				cv.put(r, left, C.SelBg+C.Accent+C.Bold+cursorMark()+Reset+C.SelBg+markCol+mark+" "+
-					Reset+C.SelBg+C.Bright+C.Bold+label+Reset)
+				cv.put(r, left, C.SelBg+C.Accent+C.Bold+cursorMark()+term.Reset+C.SelBg+markCol+mark+" "+
+					term.Reset+C.SelBg+C.Bright+C.Bold+label+term.Reset)
 			case selected:
 				cv.selBar(r, w)
-				cv.put(r, left, C.SelBg+C.Accent+C.Bold+cursorMark()+C.Bright+label+Reset)
+				cv.put(r, left, C.SelBg+C.Accent+C.Bold+cursorMark()+C.Bright+label+term.Reset)
 				if wv > 0 {
-					cv.put(r, wx, linkWidget(C.SelBg+wt+Reset))
+					cv.put(r, wx, linkWidget(C.SelBg+wt+term.Reset))
 				}
 			case mark != "" && hovered:
-				cv.put(r, left, C.Muted+hoverMark+Reset+markCol+mark+Reset+" "+C.Bright+label+Reset)
+				cv.put(r, left, C.Muted+hoverMark+term.Reset+markCol+mark+term.Reset+" "+C.Bright+label+term.Reset)
 			case mark != "":
-				cv.put(r, left+2, markCol+mark+Reset+" "+C.Text+label+Reset)
+				cv.put(r, left+2, markCol+mark+term.Reset+" "+C.Text+label+term.Reset)
 			case hovered:
-				cv.put(r, left, C.Muted+hoverMark+Reset+C.Bright+label+Reset)
+				cv.put(r, left, C.Muted+hoverMark+term.Reset+C.Bright+label+term.Reset)
 				if wv > 0 {
 					cv.put(r, wx, linkWidget(wt))
 				}
 			default:
-				cv.put(r, left+2, C.Text+label+Reset)
+				cv.put(r, left+2, C.Text+label+term.Reset)
 				if wv > 0 {
 					cv.put(r, wx, linkWidget(wt))
 				}
@@ -785,7 +786,7 @@ func (s *Screen) paintColumnRules(cv *canvas, b paneBand, bottom int) {
 	}
 	for _, c := range b.cols[1:] {
 		for r := first; r <= last; r++ {
-			cv.put(r, c.x0, ruleStyle()+look.PaneLine+Reset)
+			cv.put(r, c.x0, ruleStyle()+look.PaneLine+term.Reset)
 		}
 	}
 }
@@ -899,7 +900,7 @@ func paintDivider(cv *canvas, row, w int, title string, focused bool) {
 	if focused {
 		mark = look.Cursor
 	}
-	cv.put(row, 3, C.Accent+C.Bold+Truncate(mark+" "+title, max(4, w-8))+Reset)
+	cv.put(row, 3, C.Accent+C.Bold+Truncate(mark+" "+title, max(4, w-8))+term.Reset)
 }
 
 // plainText reports whether s has no escape or control character, so it can
@@ -928,9 +929,9 @@ func paintStyledRow(cv *canvas, r, w int, it *Row, selected, hovered, pressed bo
 	case selected:
 		cv.selBar(r, w)
 		bg = C.SelBg
-		lead = C.SelBg + C.Accent + C.Bold + cursorMark() + Reset
+		lead = C.SelBg + C.Accent + C.Bold + cursorMark() + term.Reset
 	case hovered:
-		lead = C.Muted + hoverMark + Reset
+		lead = C.Muted + hoverMark + term.Reset
 	}
 	var b strings.Builder
 	b.WriteString(lead)
@@ -939,7 +940,7 @@ func paintStyledRow(cv *canvas, r, w int, it *Row, selected, hovered, pressed bo
 		if g == "" {
 			g = " "
 		}
-		b.WriteString(bg + markStyle(it.mark.Kind) + g + Reset + bg + strings.Repeat(" ", it.gutter-1))
+		b.WriteString(bg + markStyle(it.mark.Kind) + g + term.Reset + bg + strings.Repeat(" ", it.gutter-1))
 	}
 	room := max(1, w-4-it.gutter)
 	used := 0
@@ -957,7 +958,7 @@ func paintStyledRow(cv *canvas, r, w int, it *Row, selected, hovered, pressed bo
 		if selected {
 			b.WriteString(C.Bold)
 		}
-		b.WriteString(sg.text + Reset)
+		b.WriteString(sg.text + term.Reset)
 		used += n
 		if used >= room {
 			break

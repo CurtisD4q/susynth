@@ -1,6 +1,9 @@
 package mint
 
-import "strings"
+import (
+	"github.com/CurtisD4q/pmin-kit/term"
+	"strings"
+)
 
 // The page rail and the trail.
 //
@@ -98,7 +101,7 @@ func (s *Screen) paintRailAt(cv *canvas, top, bottom, rw int, open bool) {
 		if s.railOff+r == s.railCur {
 			style = C.Accent + C.Bold
 		}
-		cv.put(first+r, left, style+" "+icon+Reset)
+		cv.put(first+r, left, style+" "+icon+term.Reset)
 	}
 	if !open {
 		return
@@ -109,10 +112,10 @@ func (s *Screen) paintRailAt(cv *canvas, top, bottom, rw int, open bool) {
 	edge := boxStyle(true)
 	inner := pr - pl - 1
 	blank := strings.Repeat(" ", max(0, inner))
-	cv.put(top-1, pl, edge+look.TopLeft+strings.Repeat(look.Edge, max(0, inner))+look.TopRight+Reset)
-	cv.put(top, pl, edge+look.Side+Reset+blank+edge+look.Side+Reset)
-	cv.put(top, pl+2, C.Accent+C.Bold+"Pages"+Reset)
-	cv.put(top+1, pl, edge+look.Side+Reset+edge+strings.Repeat(look.Edge, max(0, inner))+look.Side+Reset)
+	cv.put(top-1, pl, edge+look.TopLeft+strings.Repeat(look.Edge, max(0, inner))+look.TopRight+term.Reset)
+	cv.put(top, pl, edge+look.Side+term.Reset+blank+edge+look.Side+term.Reset)
+	cv.put(top, pl+2, C.Accent+C.Bold+"Pages"+term.Reset)
+	cv.put(top+1, pl, edge+look.Side+term.Reset+edge+strings.Repeat(look.Edge, max(0, inner))+look.Side+term.Reset)
 	for r := 0; r < shown; r++ {
 		i := s.railOff + r
 		it := s.rail[i]
@@ -134,15 +137,15 @@ func (s *Screen) paintRailAt(cv *canvas, top, bottom, rw int, open bool) {
 			style = C.SelBg + C.Bright + C.Bold
 		}
 		pad := strings.Repeat(" ", max(0, inner-VLen(text)))
-		cv.put(first+r, pl, edge+look.Side+Reset+style+text+pad+Reset+edge+look.Side+Reset)
+		cv.put(first+r, pl, edge+look.Side+term.Reset+style+text+pad+term.Reset+edge+look.Side+term.Reset)
 	}
-	cv.put(first+shown, pl, edge+look.BottomLeft+strings.Repeat(look.Edge, max(0, inner))+look.BottomRight+Reset)
+	cv.put(first+shown, pl, edge+look.BottomLeft+strings.Repeat(look.Edge, max(0, inner))+look.BottomRight+term.Reset)
 }
 
 // railKey gives the rail the keys it wants. It returns the key to pass on
 // (a click's column moved into the screen's own area), a result when the
 // rail chose a page, and handled when the rail took the key.
-func (s *Screen) railKey(k *Key) (*Key, *screenResult, bool) {
+func (s *Screen) railKey(k *term.Key) (*term.Key, *screenResult, bool) {
 	if len(s.rail) == 0 || s.railW <= 0 || k == nil {
 		return k, nil, false
 	}
@@ -273,13 +276,13 @@ func (s *Screen) paintTrail(cv *canvas, w int, title, preview string) {
 	for _, p := range parts {
 		b.WriteString(C.Text + p + sep)
 	}
-	b.WriteString(C.Accent + C.Bold + Truncate(title, max(1, room)) + Reset)
+	b.WriteString(C.Accent + C.Bold + Truncate(title, max(1, room)) + term.Reset)
 	if ctx != "" && room-used > 4 {
-		b.WriteString(C.Text + " · " + Truncate(ctx, room-used-3) + Reset)
+		b.WriteString(C.Text + " · " + Truncate(ctx, room-used-3) + term.Reset)
 	}
 	cv.put(2, 2, b.String())
 	if preview != "" {
-		cv.put(2, w-1-VLen(preview), C.Text+preview+Reset)
+		cv.put(2, w-1-VLen(preview), C.Text+preview+term.Reset)
 	}
 }
 

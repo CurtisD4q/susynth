@@ -1,4 +1,4 @@
-package mint
+package term
 
 import (
 	"encoding/binary"
@@ -13,8 +13,6 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/CurtisD4q/pmin-base/util"
 	"github.com/CurtisD4q/pmin-kit/theme"
@@ -365,7 +363,7 @@ func probeTerminalFeatures(interactiveWireProbe bool) termProfile {
 
 	// Non-blocking wire probe (DECRQM ?1006, ?2004, ?2026, ?2027, XTVERSION, DA1)
 	// when running interactively on a real TTY. Each capability is tested independently.
-	if interactiveWireProbe && isTerminal() && term != "dumb" {
+	if interactiveWireProbe && IsTerminal() && term != "dumb" {
 		wireReply := queryTerminalWire(45 * time.Millisecond)
 		if wireReply != "" {
 			applyWireReply(&p, wireReply)
@@ -536,7 +534,7 @@ func ambiguousRune(glyph string) bool {
 }
 
 // repeatTo returns glyph repeated to fill at most n columns.
-func (p termProfile) repeatTo(glyph string, n int) string {
+func (p termProfile) RepeatTo(glyph string, n int) string {
 	if n <= 0 {
 		return ""
 	}
@@ -590,7 +588,7 @@ func EnsureTermProfile(forceProbe bool) (prof TermProfile, path string, cached b
 		}
 	}
 
-	prof = probeTerminalFeatures(forceProbe || isTerminal())
+	prof = probeTerminalFeatures(forceProbe || IsTerminal())
 	cache.UpdatedAt = prof.ProbedAt
 	cache.ActiveKey = sig
 	cache.Default = prof
@@ -678,12 +676,12 @@ type level1Runtime struct {
 	baseRuntime
 }
 
-// monoPalette is the palette for a terminal with no colour. Emphasis that
+// MonoPalette is the palette for a terminal with no colour. Emphasis that
 // would have been colour becomes bold or reverse. Text and Muted stay empty
 // on purpose: they are the roles such a terminal shows plainly, and empty is
 // how a role is left unstyled. Complete() is false for it by design, so
 // loadPalette's fallback never mistakes it for a loaded theme.
-func monoPalette() theme.Palette {
+func MonoPalette() theme.Palette {
 	return theme.Palette{
 		Accent: "",
 		Bright: "\x1b[1m",
@@ -700,14 +698,14 @@ func monoPalette() theme.Palette {
 
 func (l1 *level1Runtime) quantizePalette(p theme.Palette) theme.Palette {
 	if l1.profile.ColorDepth == 0 {
-		return monoPalette()
+		return MonoPalette()
 	}
 	if l1.profile.ColorDepth > 16 {
 		return p
 	}
 	quant := func(seq string, isBg bool) string {
 		if idx, ok := parse256SGR(seq); ok {
-			return ansi16From256(idx, isBg)
+			return ANSI16From256(idx, isBg)
 		}
 		return seq
 	}
@@ -725,7 +723,7 @@ func (l1 *level1Runtime) quantizePalette(p theme.Palette) theme.Palette {
 	}
 }
 
-var asciiReplacer = strings.NewReplacer(
+var ASCIIReplacer = strings.NewReplacer(
 	"╭", "+", "╮", "+", "╰", "+", "╯", "+",
 	"┌", "+", "┐", "+", "└", "+", "┘", "+",
 	"─", "-", "━", "=", "│", "|", "┃", "|",
@@ -743,7 +741,7 @@ func (l1 *level1Runtime) sanitizeGlyphs(s string) string {
 	if !l1.profile.ASCIIOnly {
 		return s
 	}
-	return asciiReplacer.Replace(s)
+	return ASCIIReplacer.Replace(s)
 }
 
 // level2Runtime embeds level1Runtime and adds alternate screen, SGR mouse
@@ -755,37 +753,37 @@ type level2Runtime struct {
 func (l2 *level2Runtime) enterSeq() string {
 	var b strings.Builder
 	if l2.profile.AltScreen {
-		b.WriteString(esc + "?1049h")
+		b.WriteString(Esc + "?1049h")
 	}
-	b.WriteString(esc + "?25l")
+	b.WriteString(Esc + "?25l")
 	if l2.profile.SGRMouse {
-		b.WriteString(esc + "?1000h")
-		if hoverWanted() {
+		b.WriteString(Esc + "?1000h")
+		if HoverWanted() {
 			// Every motion, button held or not: hover and pressed looks.
-			b.WriteString(esc + "?1003h")
+			b.WriteString(Esc + "?1003h")
 		}
-		b.WriteString(esc + "?1006h")
+		b.WriteString(Esc + "?1006h")
 	}
 	if l2.profile.BracketedPaste {
-		b.WriteString(esc + "?2004h")
+		b.WriteString(Esc + "?2004h")
 	}
-	b.WriteString(esc + "2J" + esc + "H")
+	b.WriteString(Esc + "2J" + Esc + "H")
 	return b.String()
 }
 
 func (l2 *level2Runtime) leaveSeq() string {
 	var b strings.Builder
 	if l2.profile.BracketedPaste {
-		b.WriteString(esc + "?2004l")
+		b.WriteString(Esc + "?2004l")
 	}
 	if l2.profile.SGRMouse {
 		// ?1003l even when it was not asked for: a no-op then, and it
 		// never leaves the terminal reporting motion to the shell.
-		b.WriteString(esc + "?1006l" + esc + "?1003l" + esc + "?1000l")
+		b.WriteString(Esc + "?1006l" + Esc + "?1003l" + Esc + "?1000l")
 	}
-	b.WriteString(esc + "?25h")
+	b.WriteString(Esc + "?25h")
 	if l2.profile.AltScreen {
-		b.WriteString(esc + "?1049l")
+		b.WriteString(Esc + "?1049l")
 	}
 	b.WriteString(Reset)
 	return b.String()
@@ -802,7 +800,7 @@ func (l3 *level3Runtime) wrapFrame(frame string) string {
 	if !l3.profile.SyncOutput {
 		return frame
 	}
-	return esc + "?2026h" + frame + esc + "?2026l"
+	return Esc + "?2026h" + frame + Esc + "?2026l"
 }
 
 // level4Runtime embeds level3Runtime and adds Mode 2027 Unicode grapheme
@@ -814,7 +812,7 @@ type level4Runtime struct {
 func (l4 *level4Runtime) enterSeq() string {
 	s := l4.level2Runtime.enterSeq()
 	if l4.profile.GraphemeCluster {
-		s += esc + "?2027h"
+		s += Esc + "?2027h"
 	}
 	return s
 }
@@ -822,7 +820,7 @@ func (l4 *level4Runtime) enterSeq() string {
 func (l4 *level4Runtime) leaveSeq() string {
 	var prefix string
 	if l4.profile.GraphemeCluster {
-		prefix += esc + "?2027l"
+		prefix += Esc + "?2027l"
 	}
 	return prefix + l4.level2Runtime.leaveSeq()
 }
@@ -836,7 +834,7 @@ type level5Runtime struct {
 func (l5 *level5Runtime) enterSeq() string {
 	s := l5.level4Runtime.enterSeq()
 	if l5.profile.FocusEvents {
-		s += esc + "?1004h"
+		s += Esc + "?1004h"
 	}
 	return s
 }
@@ -844,7 +842,7 @@ func (l5 *level5Runtime) enterSeq() string {
 func (l5 *level5Runtime) leaveSeq() string {
 	var prefix string
 	if l5.profile.FocusEvents {
-		prefix += esc + "?1004l"
+		prefix += Esc + "?1004l"
 	}
 	return prefix + l5.level4Runtime.leaveSeq()
 }
@@ -871,7 +869,7 @@ func parse256SGR(seq string) (idx int, ok bool) {
 	return n, err == nil
 }
 
-func ansi16From256(idx int, isBg bool) string {
+func ANSI16From256(idx int, isBg bool) string {
 	base := 37
 	if isBg {
 		base = 40
@@ -897,344 +895,7 @@ func ansi16From256(idx int, isBg bool) string {
 	}
 }
 
-// ── baseRuntime LineBuffer Engine (Unicode + Cursor Movement + Paste) ────────
-
-// lineBuffer manages a single-line Unicode text editor with grapheme-cluster
-// cursor movement, horizontal viewport scrolling, word/line deletion, and
-// bracketed paste insertion.
-type lineBuffer struct {
-	clusters []string // grapheme clusters
-	cursor   int      // index in [0..len(clusters)]
-}
-
-func newLineBuffer(initial string) *lineBuffer {
-	c := util.Chars(initial)
-	return &lineBuffer{
-		clusters: c,
-		cursor:   len(c),
-	}
-}
-
-func (lb *lineBuffer) setString(s string) {
-	lb.clusters = util.Chars(s)
-	lb.cursor = len(lb.clusters)
-}
-
-func (lb *lineBuffer) String() string {
-	return strings.Join(lb.clusters, "")
-}
-
-func (lb *lineBuffer) insertText(s string) {
-	// Strip control newlines/tabs inside single-line inputs while keeping all printable Unicode.
-	var clean strings.Builder
-	for _, r := range s {
-		if r == '\r' || r == '\n' || r == '\t' {
-			clean.WriteByte(' ')
-		} else if r >= 32 && r != 0x7f {
-			clean.WriteRune(r)
-		}
-	}
-	// Pasted text can hold anything: also drop C1 controls and the bidi
-	// controls that would reorder what is shown (see CleanLine).
-	added := util.Chars(CleanLine(clean.String()))
-	if len(added) == 0 {
-		return
-	}
-	next := make([]string, 0, len(lb.clusters)+len(added))
-	next = append(next, lb.clusters[:lb.cursor]...)
-	next = append(next, added...)
-	next = append(next, lb.clusters[lb.cursor:]...)
-	lb.clusters = next
-	lb.cursor += len(added)
-}
-
-func (lb *lineBuffer) handleKey(k *Key) (handled bool) {
-	if k == nil {
-		return false
-	}
-	if k.paste != "" {
-		lb.insertText(k.paste)
-		return true
-	}
-	switch k.Name {
-	case "left", "\x02":
-		if lb.cursor > 0 {
-			lb.cursor--
-		}
-		return true
-	case "right", "\x06":
-		if lb.cursor < len(lb.clusters) {
-			lb.cursor++
-		}
-		return true
-	case "home", "\x01":
-		lb.cursor = 0
-		return true
-	case "end", "\x05":
-		lb.cursor = len(lb.clusters)
-		return true
-	case "\x7f", "\x08": // Backspace
-		if lb.cursor > 0 {
-			lb.clusters = append(lb.clusters[:lb.cursor-1], lb.clusters[lb.cursor:]...)
-			lb.cursor--
-		}
-		return true
-	case "delete", "\x04": // Delete forward
-		if lb.cursor < len(lb.clusters) {
-			lb.clusters = append(lb.clusters[:lb.cursor], lb.clusters[lb.cursor+1:]...)
-		}
-		return true
-	case "\x15": // Ctrl+U: clear to start of line
-		if lb.cursor > 0 {
-			lb.clusters = lb.clusters[lb.cursor:]
-			lb.cursor = 0
-		}
-		return true
-	case "\x0b": // Ctrl+K: clear to end of line
-		if lb.cursor < len(lb.clusters) {
-			lb.clusters = lb.clusters[:lb.cursor]
-		}
-		return true
-	case "\x17": // Ctrl+W: delete previous word
-		if lb.cursor > 0 {
-			i := lb.cursor
-			for i > 0 && strings.TrimSpace(lb.clusters[i-1]) == "" {
-				i--
-			}
-			for i > 0 && strings.TrimSpace(lb.clusters[i-1]) != "" {
-				i--
-			}
-			lb.clusters = append(lb.clusters[:i], lb.clusters[lb.cursor:]...)
-			lb.cursor = i
-		}
-		return true
-	}
-	if k.IsText() {
-		lb.insertText(k.Name)
-		return true
-	}
-	return false
-}
-
-// renderViewport renders the line buffer within maxCols terminal cells, keeping
-// the cursor visible and drawing a highlighted cursor block at the active position.
-func (lb *lineBuffer) renderViewport(maxCols int, mask string) string {
-	if maxCols < 2 {
-		maxCols = 2
-	}
-	n := len(lb.clusters)
-	display := make([]string, n)
-	widths := make([]int, n)
-	for i, c := range lb.clusters {
-		if mask != "" {
-			display[i] = mask
-			widths[i] = 1
-		} else {
-			display[i] = c
-			w := VLen(c)
-			if w <= 0 {
-				w = 1
-			}
-			widths[i] = w
-		}
-	}
-
-	// Compute horizontal scroll window [start..end) so lb.cursor is always visible.
-	budget := maxCols - 1 // reserve 1 cell when cursor is at end-of-line
-	start := 0
-	if lb.cursor > 0 {
-		cols := 0
-		for i := lb.cursor - 1; i >= 0; i-- {
-			if cols+widths[i] > budget-1 {
-				start = i + 1
-				break
-			}
-			cols += widths[i]
-		}
-	}
-
-	var b strings.Builder
-	used := 0
-	for i := start; i < n; i++ {
-		if used+widths[i] > maxCols {
-			break
-		}
-		if i == lb.cursor {
-			b.WriteString(C.Accent + C.Bold + "▏" + Reset + C.SelBg + C.Bright + display[i])
-		} else {
-			b.WriteString(display[i])
-		}
-		used += widths[i]
-	}
-	if lb.cursor >= n {
-		b.WriteString(C.Accent + "▏" + Reset)
-	} else {
-		b.WriteString(Reset)
-	}
-	return b.String()
-}
-
-// ── baseRuntime VirtualList Engine (100k+ items, zero-alloc containsFold) ────
-
-// containsFold performs zero-allocation Unicode case-insensitive substring matching.
-func containsFold(haystack, needle string) bool {
-	if needle == "" {
-		return true
-	}
-	if len(needle) > len(haystack) {
-		return false
-	}
-	firstRune, firstLen := utf8.DecodeRuneInString(needle)
-	restNeedle := needle[firstLen:]
-	for i := 0; i < len(haystack); {
-		r, w := utf8.DecodeRuneInString(haystack[i:])
-		if runesEqualFold(r, firstRune) {
-			if hasPrefixFold(haystack[i+w:], restNeedle) {
-				return true
-			}
-		}
-		i += w
-	}
-	return false
-}
-
-func hasPrefixFold(s, prefix string) bool {
-	for len(prefix) > 0 {
-		if len(s) == 0 {
-			return false
-		}
-		sr, sw := utf8.DecodeRuneInString(s)
-		pr, pw := utf8.DecodeRuneInString(prefix)
-		if !runesEqualFold(sr, pr) {
-			return false
-		}
-		s = s[sw:]
-		prefix = prefix[pw:]
-	}
-	return true
-}
-
-func runesEqualFold(a, b rune) bool {
-	if a == b {
-		return true
-	}
-	if a < utf8.RuneSelf && b < utf8.RuneSelf {
-		if 'A' <= a && a <= 'Z' {
-			a += 'a' - 'A'
-		}
-		if 'A' <= b && b <= 'Z' {
-			b += 'a' - 'A'
-		}
-		return a == b
-	}
-	return unicode.SimpleFold(a) == b || unicode.ToLower(a) == unicode.ToLower(b)
-}
-
-// virtualList manages a filtered viewport over 100k+ Choices with
-// incremental narrowing when the query extends the previous query.
-type virtualList struct {
-	all         []Choice
-	filteredIdx []int
-	lastQuery   string
-	selectedSet map[string]bool
-}
-
-func newVirtualList(items []Choice, preselected []string) *virtualList {
-	idx := make([]int, len(items))
-	for i := range items {
-		idx[i] = i
-	}
-	sel := map[string]bool{}
-	for _, v := range preselected {
-		if v != "" {
-			sel[v] = true
-		}
-	}
-	return &virtualList{
-		all:         items,
-		filteredIdx: idx,
-		selectedSet: sel,
-	}
-}
-
-func (vl *virtualList) filter(query string) {
-	if query == vl.lastQuery {
-		return
-	}
-	if query == "" {
-		idx := make([]int, len(vl.all))
-		for i := range vl.all {
-			idx[i] = i
-		}
-		vl.filteredIdx = idx
-		vl.lastQuery = ""
-		return
-	}
-	// Incremental narrowing: if the new query extends lastQuery, only scan the
-	// already-matched index slice instead of all 100k+ items.
-	if vl.lastQuery != "" && strings.HasPrefix(query, vl.lastQuery) {
-		next := make([]int, 0, len(vl.filteredIdx))
-		for _, i := range vl.filteredIdx {
-			it := vl.all[i]
-			if containsFold(it.Label, query) || containsFold(it.Value, query) {
-				next = append(next, i)
-			}
-		}
-		vl.filteredIdx = next
-		vl.lastQuery = query
-		return
-	}
-	next := make([]int, 0, len(vl.all)/2+1)
-	for i, it := range vl.all {
-		if containsFold(it.Label, query) || containsFold(it.Value, query) {
-			next = append(next, i)
-		}
-	}
-	vl.filteredIdx = next
-	vl.lastQuery = query
-}
-
-func (vl *virtualList) count() int {
-	return len(vl.filteredIdx)
-}
-
-func (vl *virtualList) itemAt(pos int) Choice {
-	if pos < 0 || pos >= len(vl.filteredIdx) {
-		return Choice{}
-	}
-	return vl.all[vl.filteredIdx[pos]]
-}
-
-func (vl *virtualList) toggleAt(pos int) {
-	if pos < 0 || pos >= len(vl.filteredIdx) {
-		return
-	}
-	it := vl.all[vl.filteredIdx[pos]]
-	val := it.Value
-	if val == "" {
-		val = it.Label
-	}
-	if vl.selectedSet[val] {
-		delete(vl.selectedSet, val)
-	} else {
-		vl.selectedSet[val] = true
-	}
-}
-
-func (vl *virtualList) hasSelected() bool {
-	return len(vl.selectedSet) > 0
-}
-
-func (vl *virtualList) selectedValues() []string {
-	var out []string
-	for _, it := range vl.all {
-		v := it.Value
-		if v == "" {
-			v = it.Label
-		}
-		if vl.selectedSet[v] {
-			out = append(out, v)
-		}
-	}
-	return out
+// HoverWanted reports whether Mint asks the terminal for motion reports.
+func HoverWanted() bool {
+	return rt.profile.SGRMouse && os.Getenv("MINT_HOVER") != "0"
 }

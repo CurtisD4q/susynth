@@ -2,6 +2,7 @@ package mint
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"os"
 	"path/filepath"
 	"strings"
@@ -123,7 +124,7 @@ func showKeyBox(title string, lines []keyLine, keys string) {
 	}
 	top := 0
 	draw := func() {
-		h, w := TermSize()
+		h, w := term.TermSize()
 		// border, blank, the lines, blank, border
 		bh, bw := popupSize(h, w, max(44, keyW+textW+8, VLen(title)+8, keysWidth(keys)), len(lines)+4)
 		room := max(1, bh-4)
@@ -134,12 +135,12 @@ func showKeyBox(title string, lines []keyLine, keys string) {
 			row := 3 + i
 			if l.key == "" {
 				if l.does != "" {
-					cv.put(row, 3, C.Accent+C.Bold+Truncate(l.does, bw-4)+Reset)
+					cv.put(row, 3, C.Accent+C.Bold+Truncate(l.does, bw-4)+term.Reset)
 				}
 				continue
 			}
 			k := l.key + strings.Repeat(" ", max(0, keyW-VLen(l.key)))
-			cv.put(row, 3, C.Bright+C.Bold+k+Reset+"  "+C.Text+Truncate(l.does, max(1, bw-6-keyW))+Reset)
+			cv.put(row, 3, C.Bright+C.Bold+k+term.Reset+"  "+C.Text+Truncate(l.does, max(1, bw-6-keyW))+term.Reset)
 		}
 		root.paint()
 	}

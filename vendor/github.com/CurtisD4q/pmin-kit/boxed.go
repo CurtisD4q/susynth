@@ -1,6 +1,7 @@
 package mint
 
 import (
+	"github.com/CurtisD4q/pmin-kit/term"
 	"strings"
 )
 
@@ -27,7 +28,7 @@ func (s *Screen) paneInfo(index int) string {
 // paneDigit moves focus to pane n when k is the digit n, on a boxed screen
 // with that many panes, unless the screen's own Keys use the digit. It
 // reports whether it moved focus.
-func (s *Screen) paneDigit(k *Key) bool {
+func (s *Screen) paneDigit(k *term.Key) bool {
 	if !s.boxed() || k == nil || k.Special || k.Mouse != nil || len(k.Name) != 1 {
 		return false
 	}
@@ -107,7 +108,7 @@ func (s *Screen) paintBoxes(cv *canvas, at region, use func(*uiState), hooks row
 				}
 				continue
 			}
-			cv.put(ruleRow, left, boxStyle(focused)+strings.Repeat(look.Edge, right-left+1)+Reset)
+			cv.put(ruleRow, left, boxStyle(focused)+strings.Repeat(look.Edge, right-left+1)+term.Reset)
 			width := right - left + 1
 			if f := s.drawAt(c.index); f != nil {
 				s.paintCustom(cv.view(left, width), f, ruleRow+1, inner, width, focused)
@@ -163,13 +164,13 @@ func paintBoxTitle(cv *canvas, row, left, right int, l boxLabel, focused bool) {
 			info = ""
 		}
 	}
-	text := ts + title + Reset
+	text := ts + title + term.Reset
 	if info != "" {
-		text += C.Text + " · " + info + Reset
+		text += C.Text + " · " + info + term.Reset
 	}
 	cv.put(row, left, text)
 	if preview != "" {
-		cv.put(row, right-VLen(preview), C.Text+preview+Reset)
+		cv.put(row, right-VLen(preview), C.Text+preview+term.Reset)
 	}
 }
 
@@ -251,9 +252,9 @@ func paintBoxEdge(cv *canvas, row, left, right int, l boxLabel, focused, closed 
 				}
 			}
 		}
-		label = ts + title + Reset
+		label = ts + title + term.Reset
 		if info != "" {
-			label += is + " · " + info + Reset
+			label += is + " · " + info + term.Reset
 		}
 		label = " " + label + " "
 	}
@@ -263,17 +264,17 @@ func paintBoxEdge(cv *canvas, row, left, right int, l boxLabel, focused, closed 
 		fill = 0
 	}
 	var b strings.Builder
-	b.WriteString(line + lc + look.Edge + Reset)
+	b.WriteString(line + lc + look.Edge + term.Reset)
 	b.WriteString(label)
-	b.WriteString(line + strings.Repeat(look.Edge, fill) + Reset)
+	b.WriteString(line + strings.Repeat(look.Edge, fill) + term.Reset)
 	if tag != "" {
 		ts := C.Muted
 		if focused {
 			ts = C.Accent
 		}
-		b.WriteString(ts + tag + Reset + line + look.Edge + Reset)
+		b.WriteString(ts + tag + term.Reset + line + look.Edge + term.Reset)
 	}
-	b.WriteString(line + rc + Reset)
+	b.WriteString(line + rc + term.Reset)
 	cv.put(row, left, b.String())
 }
 

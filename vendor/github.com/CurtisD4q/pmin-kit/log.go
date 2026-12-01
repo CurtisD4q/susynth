@@ -2,6 +2,7 @@ package mint
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"math"
 	"os"
 	"path/filepath"
@@ -134,7 +135,7 @@ func expandLog(r Row) []Row {
 
 func (c *canvas) logLine(r, w int, it *Row) {
 	room := max(4, w-8)
-	prefix := C.Dim + "│ " + Reset
+	prefix := C.Dim + "│ " + term.Reset
 	txt := util.Truncate(it.logLine.Text, room)
 	link := func(s string) string { return s }
 	if !it.logEmpty && linksOn() {
@@ -145,15 +146,15 @@ func (c *canvas) logLine(r, w int, it *Row) {
 	}
 	switch {
 	case it.logLine.panicLine:
-		c.put(r, 3, prefix+roleStyle(RoleError)+txt+Reset)
+		c.put(r, 3, prefix+roleStyle(RoleError)+txt+term.Reset)
 	case it.logEmpty:
-		c.put(r, 3, prefix+C.Dim+txt+Reset)
+		c.put(r, 3, prefix+C.Dim+txt+term.Reset)
 	case it.logLine.Err:
-		c.put(r, 3, prefix+link(C.Amber+txt+Reset))
+		c.put(r, 3, prefix+link(C.Amber+txt+term.Reset))
 	case len(it.logLine.Colours) > 0 && coloursOn():
 		c.put(r, 3, prefix+link(renderColoured(it.logLine.Text, it.logLine.Colours, room, C.Text)))
 	default:
-		c.put(r, 3, prefix+link(C.Text+txt+Reset))
+		c.put(r, 3, prefix+link(C.Text+txt+term.Reset))
 	}
 }
 
@@ -342,8 +343,8 @@ func runViewLog(screen *Screen, opts ViewLogOpts) screenResult {
 		cv := begin(h, w)
 		if w < 48 || h < 12 {
 			cv.frame(h, w)
-			cv.put(2, 3, C.Amber+"Terminal too small"+Reset)
-			cv.put(3, 3, C.Muted+fmt.Sprintf("need 48x12, have %dx%d", w, h)+Reset)
+			cv.put(2, 3, C.Amber+"Terminal too small"+term.Reset)
+			cv.put(3, 3, C.Muted+fmt.Sprintf("need 48x12, have %dx%d", w, h)+term.Reset)
 			cv.paint()
 			return 1, lines
 		}
@@ -388,7 +389,7 @@ func runViewLog(screen *Screen, opts ViewLogOpts) screenResult {
 		}
 
 		if total == 0 {
-			cv.put(contentTop, 3, C.Dim+"(no output)"+Reset)
+			cv.put(contentTop, 3, C.Dim+"(no output)"+term.Reset)
 		} else {
 			for row := 0; row < avail; row++ {
 				idx := scroll + row
@@ -414,20 +415,20 @@ func runViewLog(screen *Screen, opts ViewLogOpts) screenResult {
 				coloured := len(runs) > 0 && coloursOn() && idx != activeLine && !isMatch
 				switch {
 				case line.panicLine:
-					cv.put(y, 3, roleStyle(RoleError)+shown+Reset)
+					cv.put(y, 3, roleStyle(RoleError)+shown+term.Reset)
 				case coloured && lines[idx].Err:
 					cv.put(y, 3, link(renderColoured(shown, runs, lineWidth, C.Amber)))
 				case coloured:
 					cv.put(y, 3, link(renderColoured(shown, runs, lineWidth, C.Text)))
 				case idx == activeLine:
 					cv.selBar(y, w)
-					cv.put(y, 3, link(C.SelBg+C.Accent+C.Bold+shown+Reset))
+					cv.put(y, 3, link(C.SelBg+C.Accent+C.Bold+shown+term.Reset))
 				case isMatch:
-					cv.put(y, 3, link(C.Bright+C.Bold+shown+Reset))
+					cv.put(y, 3, link(C.Bright+C.Bold+shown+term.Reset))
 				case lines[idx].Err:
-					cv.put(y, 3, link(C.Amber+shown+Reset))
+					cv.put(y, 3, link(C.Amber+shown+term.Reset))
 				default:
-					cv.put(y, 3, link(C.Text+shown+Reset))
+					cv.put(y, 3, link(C.Text+shown+term.Reset))
 				}
 			}
 		}
@@ -452,7 +453,7 @@ func runViewLog(screen *Screen, opts ViewLogOpts) screenResult {
 		return avail, lines
 	}
 
-	h, w := TermSize()
+	h, w := term.TermSize()
 	avail, lines := draw(h, w)
 	sc := 0
 	for {
@@ -462,9 +463,9 @@ func runViewLog(screen *Screen, opts ViewLogOpts) screenResult {
 		switch {
 		case k == nil:
 			sc++
-			if rt.consumeResize() || sc >= 2 {
+			if term.ConsumeResize() || sc >= 2 {
 				sc = 0
-				if nh, nw := TermSize(); nh != h || nw != w {
+				if nh, nw := term.TermSize(); nh != h || nw != w {
 					h, w = nh, nw
 					dirty = true
 				}

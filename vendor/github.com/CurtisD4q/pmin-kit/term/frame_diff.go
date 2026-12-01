@@ -1,4 +1,4 @@
-package mint
+package term
 
 import (
 	"strconv"
@@ -144,12 +144,12 @@ func render(grid [][]diffCell) []string {
 	return out
 }
 
-// showDiff writes frame, an h × w screen, sending only the rows that
+// ShowDiff writes frame, an h × w screen, sending only the rows that
 // differ from the last frame sent this way. tail goes after it (the
 // cursor).
-func showDiff(frame string, h, w int, tail string) {
+func ShowDiff(frame string, h, w int, tail string) {
 	lastFrame.Lock()
-	lastFrame.s = frame + esc + "H"
+	lastFrame.s = frame + Esc + "H"
 	lastFrame.Unlock()
 	dim := !rt.focused.Load() && dimWanted()
 	rows := frameRows(frame, h, w)
@@ -157,22 +157,22 @@ func showDiff(frame string, h, w int, tail string) {
 	full := lastSent.h != h || lastSent.w != w || lastSent.dimmed != dim || lastSent.seq != frameSeq || lastSent.rows == nil
 	var b strings.Builder
 	if full {
-		b.WriteString(esc + "2J")
+		b.WriteString(Esc + "2J")
 	}
 	for y, r := range rows {
 		if !full && y < len(lastSent.rows) && lastSent.rows[y] == r {
 			continue
 		}
-		b.WriteString(move(y+1, 1) + r)
+		b.WriteString(MoveTo(y+1, 1) + r)
 	}
 	lastSent.rows, lastSent.h, lastSent.w, lastSent.dimmed, lastSent.seq = rows, h, w, dim, frameSeq
 	lastSent.Unlock()
 	out := b.String()
 	if dim {
-		out = dimFrame(out)
+		out = DimFrame(out)
 	}
 	if tail == "" {
-		tail = esc + "H"
+		tail = Esc + "H"
 	}
-	writeFrame(rt.wrapFrame(out + tail))
+	WriteFrame(rt.wrapFrame(out + tail))
 }

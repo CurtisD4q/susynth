@@ -2,6 +2,7 @@ package mint
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"strings"
 	"time"
 )
@@ -17,7 +18,7 @@ func Message(title, body string) {
 	}
 	bd := &backdrop{}
 	draw := func() {
-		h, w := TermSize()
+		h, w := term.TermSize()
 		_, bw := popupSize(h, w, max(44, widest(body)+4, VLen(title)+8, keysWidth(" Enter dismiss ")), h)
 		lines := wrapLines(body, max(10, bw-4))
 		// border, blank, the text, blank, OK, blank, border
@@ -28,10 +29,10 @@ func Message(title, body string) {
 			if row > bh-4 {
 				break
 			}
-			cv.put(row, 3, C.Text+line+Reset)
+			cv.put(row, 3, C.Text+line+term.Reset)
 			row++
 		}
-		cv.put(max(2, bh-2), 3, C.SelBg+C.Bright+" OK "+Reset)
+		cv.put(max(2, bh-2), 3, C.SelBg+C.Bright+" OK "+term.Reset)
 		root.paint()
 	}
 	draw()
@@ -65,7 +66,7 @@ func Confirm(title, warning string) bool {
 	var hits []hitBox
 	bd := &backdrop{}
 	draw := func() {
-		h, w := TermSize()
+		h, w := term.TermSize()
 		_, bw := popupSize(h, w, max(44, widest(warning)+4, VLen(title)+8, keysWidth(confirmKeys)), h)
 		lines := wrapLines(warning, max(10, bw-4))
 		bh, bw := popupSize(h, w, bw, len(lines)+6)
@@ -77,17 +78,17 @@ func Confirm(title, warning string) bool {
 				break
 			}
 			if line != "" {
-				cv.put(row, 3, C.Text+line+Reset)
+				cv.put(row, 3, C.Text+line+term.Reset)
 			}
 			row++
 		}
-		yes := C.Muted + " Yes " + Reset
+		yes := C.Muted + " Yes " + term.Reset
 		if sel == 1 {
-			yes = C.SelBg + C.Bright + " Yes " + Reset
+			yes = C.SelBg + C.Bright + " Yes " + term.Reset
 		}
-		no := C.Muted + " No " + Reset
+		no := C.Muted + " No " + term.Reset
 		if sel == 2 {
-			no = C.SelBg + C.Bright + " No " + Reset
+			no = C.SelBg + C.Bright + " No " + term.Reset
 		}
 		row = max(2, bh-2)
 		cv.put(row, 3, yes+"   "+no)
@@ -190,7 +191,7 @@ func ChooseItem(title string, items []Choice, subtitle string) (Choice, bool) {
 	}
 	draw := func() {
 		syncFilter()
-		h, w := TermSize()
+		h, w := term.TermSize()
 		total := vl.count()
 		if sel > total {
 			sel = max(1, total)
@@ -229,18 +230,18 @@ func ChooseItem(title string, items []Choice, subtitle string) (Choice, bool) {
 		root, cv := popup(bd, h, w, bh, bw, boxTitle, footer)
 		filterRow := 2
 		if subtitle != "" {
-			cv.put(2, 3, C.Muted+Truncate(subtitle, bw-4)+Reset)
+			cv.put(2, 3, C.Muted+Truncate(subtitle, bw-4)+term.Reset)
 			filterRow = 3
 		}
 		filter := filterBuf.String()
 		if filter != "" {
-			cv.put(filterRow, 3, C.Bright+"filter: "+filterBuf.renderViewport(max(8, bw-14), "")+Reset)
+			cv.put(filterRow, 3, C.Bright+"filter: "+filterBuf.renderViewport(max(8, bw-14), "")+term.Reset)
 		} else {
-			cv.put(filterRow, 3, C.Dim+"type to filter"+Reset)
+			cv.put(filterRow, 3, C.Dim+"type to filter"+term.Reset)
 		}
 		hit = map[int]int{}
 		if total == 0 {
-			cv.put(listTop, 3, C.Muted+"no matches"+Reset)
+			cv.put(listTop, 3, C.Muted+"no matches"+term.Reset)
 		} else {
 			for i := 0; i < listH; i++ {
 				idx := top + i
@@ -256,9 +257,9 @@ func ChooseItem(title string, items []Choice, subtitle string) (Choice, bool) {
 				mark := ""
 				if vl.hasSelected() {
 					if vl.selectedSet[valKey] {
-						mark = C.On + markOn + Reset
+						mark = C.On + markOn + term.Reset
 					} else {
-						mark = C.Muted + markOff + Reset
+						mark = C.Muted + markOff + term.Reset
 					}
 				}
 				label := Truncate(it.Label, max(4, bw-10))
@@ -271,14 +272,14 @@ func ChooseItem(title string, items []Choice, subtitle string) (Choice, bool) {
 						if vl.selectedSet[valKey] {
 							box = markOn
 						}
-						cv.put(row, 3, C.SelBg+C.Accent+C.Bold+cursorMark()+box+C.Bright+label+Reset)
+						cv.put(row, 3, C.SelBg+C.Accent+C.Bold+cursorMark()+box+C.Bright+label+term.Reset)
 					} else {
-						cv.put(row, 3, C.SelBg+C.Accent+C.Bold+cursorMark()+C.Bright+label+Reset)
+						cv.put(row, 3, C.SelBg+C.Accent+C.Bold+cursorMark()+C.Bright+label+term.Reset)
 					}
 				} else if hoverAt(cv, row) {
-					cv.put(row, 3, C.Muted+hoverMark+Reset+mark+C.Bright+label+Reset)
+					cv.put(row, 3, C.Muted+hoverMark+term.Reset+mark+C.Bright+label+term.Reset)
 				} else {
-					cv.put(row, 3, "  "+mark+C.Text+label+Reset)
+					cv.put(row, 3, "  "+mark+C.Text+label+term.Reset)
 				}
 				hit[cv.absRow(row)] = idx
 			}
@@ -415,7 +416,7 @@ func editLoop(o editOpts) (string, bool) {
 	value := func() string { return buf.String() }
 	bd := &backdrop{}
 	draw := func() {
-		h, w := TermSize()
+		h, w := term.TermSize()
 		hint := " ←→ move   Enter confirm   Esc cancel "
 		if len(o.history) > 0 {
 			hint = " ↑↓ earlier   Enter confirm   Esc cancel "
@@ -436,7 +437,7 @@ func editLoop(o editOpts) (string, bool) {
 		root, cv := popup(bd, h, w, bh, bw, o.title, hint)
 		fieldRow := 3
 		if o.subtitle != "" {
-			cv.put(3, 3, C.Muted+Truncate(o.subtitle, bw-4)+Reset)
+			cv.put(3, 3, C.Muted+Truncate(o.subtitle, bw-4)+term.Reset)
 			fieldRow = 5
 		}
 		fieldRow = min(fieldRow, bh-1)
@@ -523,7 +524,7 @@ func TypeToConfirm(title, warning, phrase string) bool {
 	bd := &backdrop{}
 	draw := func() {
 		typed := buf.String()
-		h, w := TermSize()
+		h, w := term.TermSize()
 		match := typed == phrase
 		keys := " type the phrase   Esc cancel "
 		if match {
@@ -539,10 +540,10 @@ func TypeToConfirm(title, warning, phrase string) bool {
 			if row > bh-5 {
 				break
 			}
-			cv.put(row, 3, C.Text+line+Reset)
+			cv.put(row, 3, C.Text+line+term.Reset)
 			row++
 		}
-		cv.put(bh-3, 3, C.Dim+"Type "+Reset+C.Bright+phrase+Reset+C.Dim+" to confirm:"+Reset)
+		cv.put(bh-3, 3, C.Dim+"Type "+term.Reset+C.Bright+phrase+term.Reset+C.Dim+" to confirm:"+term.Reset)
 		fieldW := bw - 4
 		if match {
 			inputField(cv, bh-2, 3, fieldW, C.On+typed)
@@ -595,12 +596,12 @@ func Ask(title, body string, buttons []string, sel int) int {
 	bd := &backdrop{}
 	row := func(i int) string {
 		if i == sel {
-			return C.SelBg + C.Bright + " " + buttons[i] + " " + Reset
+			return C.SelBg + C.Bright + " " + buttons[i] + " " + term.Reset
 		}
-		return C.Muted + " " + buttons[i] + " " + Reset
+		return C.Muted + " " + buttons[i] + " " + term.Reset
 	}
 	draw := func() {
-		h, w := TermSize()
+		h, w := term.TermSize()
 		wide := 0
 		for _, b := range buttons {
 			wide += VLen(b) + 5
@@ -616,7 +617,7 @@ func Ask(title, body string, buttons []string, sel int) int {
 				break
 			}
 			if line != "" {
-				cv.put(r, 3, C.Text+line+Reset)
+				cv.put(r, 3, C.Text+line+term.Reset)
 			}
 			r++
 		}

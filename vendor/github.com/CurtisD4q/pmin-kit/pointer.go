@@ -1,7 +1,7 @@
 package mint
 
 import (
-	"os"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"sync"
 )
 
@@ -34,11 +34,6 @@ type pointerState struct {
 }
 
 var ptr pointerState
-
-// hoverWanted reports whether Mint asks the terminal for motion reports.
-func hoverWanted() bool {
-	return rt.profile.SGRMouse && os.Getenv("MINT_HOVER") != "0"
-}
 
 // movePointer records a motion report. It reports whether the row or the
 // button changed, which is when a screen needs to redraw.
@@ -93,7 +88,7 @@ func forgetPointer() {
 func hoverRow() (int, bool) {
 	ptr.mu.Lock()
 	defer ptr.mu.Unlock()
-	return ptr.row, ptr.known && hoverWanted()
+	return ptr.row, ptr.known && term.HoverWanted()
 }
 
 // pressedRow is the row being pressed: the button went down on it and the
@@ -145,8 +140,8 @@ func (w *pointerWatch) changed() bool {
 // Looks for the two states. Both are palette-free, so they read on a
 // terminal with no colour too.
 const (
-	hoverMark = "› "       // in the cursor column of the row under the pointer
-	reverse   = esc + "7m" // a pressed row is drawn in reverse video
+	hoverMark = "› "            // in the cursor column of the row under the pointer
+	reverse   = term.Esc + "7m" // a pressed row is drawn in reverse video
 )
 
 // paintPressed draws row r as pressed: a reverse-video bar with the label.
@@ -159,7 +154,7 @@ func (c *canvas) paintPressed(r, w int, label string) {
 	if pad < 0 {
 		pad = 0
 	}
-	c.put(r, 2, reverse+C.Bold+" "+text+spaces(pad)+" "+Reset)
+	c.put(r, 2, reverse+C.Bold+" "+text+spaces(pad)+" "+term.Reset)
 }
 
 func spaces(n int) string {

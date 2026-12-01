@@ -3,6 +3,7 @@ package mint
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"math"
 	"os"
 	"os/exec"
@@ -19,7 +20,7 @@ const Version = "0.1.0"
 
 // isInteractive reports whether Run may take over the terminal. Tests
 // replace it to exercise the interactive loop without a TTY.
-var isInteractive = isTerminal
+var isInteractive = term.IsTerminal
 
 // Interactive reports whether the program runs in a terminal a person can
 // type into, as App.Run needs.
@@ -189,8 +190,8 @@ func runHome(items []HomeItem, startSel int, title, breadcrumb, note, hints stri
 		cv := begin(h, w)
 		if w < 40 || h < 12 {
 			cv.frame(h, w)
-			cv.put(2, 3, C.Amber+"Terminal too small"+Reset)
-			cv.put(3, 3, C.Muted+fmt.Sprintf("need 40x12, have %dx%d", w, h)+Reset)
+			cv.put(2, 3, C.Amber+"Terminal too small"+term.Reset)
+			cv.put(3, 3, C.Muted+fmt.Sprintf("need 40x12, have %dx%d", w, h)+term.Reset)
 			cv.paint()
 			return
 		}
@@ -209,10 +210,10 @@ func runHome(items []HomeItem, startSel int, title, breadcrumb, note, hints stri
 		// between the note and the list.
 		contentTop := 4
 		if len(noteLines) > 0 && noteLines[0] != "" {
-			cv.put(4, 3, C.Amber+noteLines[0]+Reset)
+			cv.put(4, 3, C.Amber+noteLines[0]+term.Reset)
 			contentTop = 6
 			if len(noteLines) > 1 {
-				cv.put(5, 3, C.Amber+noteLines[1]+Reset)
+				cv.put(5, 3, C.Amber+noteLines[1]+term.Reset)
 				contentTop = 7
 			}
 		}
@@ -243,7 +244,7 @@ func runHome(items []HomeItem, startSel int, title, breadcrumb, note, hints stri
 		textw := max(8, w-8)
 		hit = map[int]int{}
 		if n == 0 {
-			cv.put(contentTop, 3, C.Dim+"No entries"+Reset)
+			cv.put(contentTop, 3, C.Dim+"No entries"+term.Reset)
 		}
 		for idx := scroll + 1; idx <= min(scroll+vis, n); idx++ {
 			cat := items[idx-1]
@@ -267,18 +268,18 @@ func runHome(items []HomeItem, startSel int, title, breadcrumb, note, hints stri
 				cv.paintPressed(y, w, label)
 			case idx == sel:
 				cv.selBar(y, w)
-				cv.put(y, 3, C.SelBg+C.Accent+C.Bold+cursorMark()+C.Bright+label+Reset)
+				cv.put(y, 3, C.SelBg+C.Accent+C.Bold+cursorMark()+C.Bright+label+term.Reset)
 			case hovered:
-				cv.put(y, 3, C.Muted+hoverMark+Reset+C.Bright+label+Reset)
+				cv.put(y, 3, C.Muted+hoverMark+term.Reset+C.Bright+label+term.Reset)
 			default:
-				cv.put(y, 3, C.Text+"  "+label+Reset)
+				cv.put(y, 3, C.Text+"  "+label+term.Reset)
 			}
 			lines := wrap2(cat.Desc, textw)
 			if lines[0] != "" && y+1 <= contentBottom {
-				cv.put(y+1, 5, C.Text+lines[0]+Reset)
+				cv.put(y+1, 5, C.Text+lines[0]+term.Reset)
 			}
 			if lines[1] != "" && y+2 <= contentBottom {
-				cv.put(y+2, 5, C.Text+lines[1]+Reset)
+				cv.put(y+2, 5, C.Text+lines[1]+term.Reset)
 			}
 			for dy := 0; dy < homeBlock; dy++ {
 				if y+dy <= contentBottom {
@@ -305,7 +306,7 @@ func runHome(items []HomeItem, startSel int, title, breadcrumb, note, hints stri
 		cv.paint()
 	}
 
-	h, w := TermSize()
+	h, w := term.TermSize()
 	draw(h, w)
 	sc := 0
 	for {
@@ -317,9 +318,9 @@ func runHome(items []HomeItem, startSel int, title, breadcrumb, note, hints stri
 		switch {
 		case k == nil:
 			sc++
-			if rt.consumeResize() || sc >= 2 {
+			if term.ConsumeResize() || sc >= 2 {
 				sc = 0
-				if nh, nw := TermSize(); nh != h || nw != w {
+				if nh, nw := term.TermSize(); nh != h || nw != w {
 					h, w = nh, nw
 					dirty = true
 				}
@@ -448,10 +449,10 @@ func (a *App) Run() {
 		exitProcess(2)
 	}
 
-	ScreenEnter()
+	term.ScreenEnter()
 	failed := func() (msg string) {
 		defer func() {
-			if p := recover(); p != nil && p != errHangup {
+			if p := recover(); p != nil && p != term.ErrHangup {
 				msg = fmt.Sprintf("%v\n%s", p, debug.Stack())
 			}
 		}()
@@ -560,7 +561,7 @@ func (a *App) Run() {
 			}
 		}
 	}()
-	ScreenLeave()
+	term.ScreenLeave()
 	if failed != "" {
 		fmt.Fprint(os.Stderr, "error: "+strings.TrimRight(failed, "\n")+"\n")
 		exitProcess(1)

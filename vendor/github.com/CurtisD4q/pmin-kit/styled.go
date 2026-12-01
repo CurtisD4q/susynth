@@ -2,6 +2,7 @@ package mint
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"math"
 	"strings"
 
@@ -134,7 +135,7 @@ func renderStyled(l StyledLine, width int) string {
 			t = util.Truncate(t, left)
 		}
 		left -= VLen(t)
-		b.WriteString(roleStyle(s.Role) + t + Reset)
+		b.WriteString(roleStyle(s.Role) + t + term.Reset)
 	}
 	return b.String()
 }
@@ -212,8 +213,8 @@ func runViewStyled(screen *Screen, opts ViewStyledOpts) screenResult {
 		cv := begin(h, w)
 		if w < 48 || h < 12 {
 			cv.frame(h, w)
-			cv.put(2, 3, C.Amber+"Terminal too small"+Reset)
-			cv.put(3, 3, C.Muted+fmt.Sprintf("need 48x12, have %dx%d", w, h)+Reset)
+			cv.put(2, 3, C.Amber+"Terminal too small"+term.Reset)
+			cv.put(3, 3, C.Muted+fmt.Sprintf("need 48x12, have %dx%d", w, h)+term.Reset)
 			cv.paint()
 			return 1
 		}
@@ -248,7 +249,7 @@ func runViewStyled(screen *Screen, opts ViewStyledOpts) screenResult {
 		cv.titleRule(w)
 
 		if total == 0 {
-			cv.put(top, 3, C.Dim+"(nothing to show)"+Reset)
+			cv.put(top, 3, C.Dim+"(nothing to show)"+term.Reset)
 		}
 		for row := 0; row < avail && scroll+row < total; row++ {
 			cv.put(top+row, 3, renderStyled(lineAt(scroll+row), inner))
@@ -270,7 +271,7 @@ func runViewStyled(screen *Screen, opts ViewStyledOpts) screenResult {
 		return avail
 	}
 
-	h, w := TermSize()
+	h, w := term.TermSize()
 	avail := draw(h, w)
 	sc := 0
 	for {
@@ -288,9 +289,9 @@ func runViewStyled(screen *Screen, opts ViewStyledOpts) screenResult {
 				dirty = dirty || changed
 			}
 			sc++
-			if rt.consumeResize() || sc >= 2 {
+			if term.ConsumeResize() || sc >= 2 {
 				sc = 0
-				if nh, nw := TermSize(); nh != h || nw != w {
+				if nh, nw := term.TermSize(); nh != h || nw != w {
 					h, w = nh, nw
 					dirty = true
 				}

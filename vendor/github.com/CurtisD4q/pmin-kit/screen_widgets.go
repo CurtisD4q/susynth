@@ -2,6 +2,7 @@ package mint
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"math"
 	"strconv"
 	"strings"
@@ -68,13 +69,13 @@ func (ss *screenSession) widget(it *Row, idx int) string {
 			if ph == "" {
 				ph = "…"
 			}
-			return C.Dim + ph + Reset + C.Accent + "▏" + Reset
+			return C.Dim + ph + term.Reset + C.Accent + "▏" + term.Reset
 		}
-		return C.Bright + ss.st.editing.buf.renderViewport(28, "") + Reset
+		return C.Bright + ss.st.editing.buf.renderViewport(28, "") + term.Reset
 	}
 	if it.wtype == wtStepper && editingHere {
-		return C.Dim + "− " + Reset + C.Bright + strings.Join(ss.st.editing.chars, "") +
-			C.Accent + "_" + Reset + C.Dim + " +" + Reset
+		return C.Dim + "− " + term.Reset + C.Bright + strings.Join(ss.st.editing.chars, "") +
+			C.Accent + "_" + term.Reset + C.Dim + " +" + term.Reset
 	}
 	if it.wtype == wtCheck || it.wtype == wtRadio || it.wtype == wtTableRow {
 		return ""
@@ -90,7 +91,7 @@ func (ss *screenSession) widget(it *Row, idx int) string {
 		case it.wtype == wtSlider || it.wtype == wtProgress:
 			val = it.min
 		case failed:
-			return C.Amber + "  " + Truncate(msg, 18) + Reset
+			return C.Amber + "  " + Truncate(msg, 18) + term.Reset
 		case it.wtype == wtStepper:
 			val = 0
 		}
@@ -98,9 +99,9 @@ func (ss *screenSession) widget(it *Row, idx int) string {
 	switch it.wtype {
 	case wtToggle:
 		if truthy(val) {
-			return C.On + "● ON " + Reset
+			return C.On + "● ON " + term.Reset
 		}
-		return C.Muted + "  OFF" + Reset
+		return C.Muted + "  OFF" + term.Reset
 	case wtSlider:
 		lo, hi := float64(it.min), float64(it.max)
 		v := math.Max(lo, math.Min(hi, toNumber(val)))
@@ -115,9 +116,9 @@ func (ss *screenSession) widget(it *Row, idx int) string {
 		default:
 			num = " " + strconv.Itoa(floorf(v))
 		}
-		return C.Accent + rt.profile.repeatTo("━", fill) + "●" +
-			C.Dim + rt.profile.repeatTo("─", bar-fill) + Reset +
-			C.Muted + num + Reset
+		return C.Accent + term.Profile().RepeatTo("━", fill) + "●" +
+			C.Dim + term.Profile().RepeatTo("─", bar-fill) + term.Reset +
+			C.Muted + num + term.Reset
 	case wtProgress:
 		v := math.Max(0, math.Min(100, toNumber(val)))
 		const bar = 13
@@ -126,25 +127,25 @@ func (ss *screenSession) widget(it *Row, idx int) string {
 		if it.format != nil {
 			num = " " + it.numberText(floorf(v))
 		}
-		return C.Accent + rt.profile.repeatTo("━", fill) +
-			C.Dim + rt.profile.repeatTo("─", bar-fill) + Reset +
-			C.Muted + num + Reset
+		return C.Accent + term.Profile().RepeatTo("━", fill) +
+			C.Dim + term.Profile().RepeatTo("─", bar-fill) + term.Reset +
+			C.Muted + num + term.Reset
 	case wtStepper:
 		v := int(toNumber(val))
-		minus, plus := C.Accent+"−"+Reset, C.Accent+"+"+Reset
+		minus, plus := C.Accent+"−"+term.Reset, C.Accent+"+"+term.Reset
 		if it.limited() && v <= it.min {
-			minus = C.Dim + "−" + Reset
+			minus = C.Dim + "−" + term.Reset
 		}
 		if it.limited() && v >= it.max {
-			plus = C.Dim + "+" + Reset
+			plus = C.Dim + "+" + term.Reset
 		}
-		return minus + " " + C.Text + Truncate(it.numberText(v), 20) + Reset + " " + plus
+		return minus + " " + C.Text + Truncate(it.numberText(v), 20) + term.Reset + " " + plus
 	case wtPicker:
 		shown := "—"
 		if val != nil && tostr(val) != "" {
 			shown = tostr(val)
 		}
-		return C.Text + "‹ " + Truncate(shown, 24) + " ›" + Reset
+		return C.Text + "‹ " + Truncate(shown, 24) + " ›" + term.Reset
 	case wtAction:
 		right := it.hint
 		if right == "" && val != nil {
@@ -153,21 +154,21 @@ func (ss *screenSession) widget(it *Row, idx int) string {
 		if right == "" {
 			right = "open"
 		}
-		return C.Muted + Truncate(right, 22) + Reset
+		return C.Muted + Truncate(right, 22) + term.Reset
 	case wtText:
 		if val == nil || tostr(val) == "" {
 			ph := it.placeholder
 			if ph == "" {
 				ph = "…"
 			}
-			return C.Dim + ph + Reset
+			return C.Dim + ph + term.Reset
 		}
-		return C.Text + Truncate(tostr(val), 28) + Reset
+		return C.Text + Truncate(tostr(val), 28) + term.Reset
 	}
 	if val == nil || tostr(val) == "" {
-		return C.Muted + "—" + Reset
+		return C.Muted + "—" + term.Reset
 	}
-	return C.Muted + Truncate(tostr(val), 28) + Reset
+	return C.Muted + Truncate(tostr(val), 28) + term.Reset
 }
 
 func (ss *screenSession) current() (*Row, int) {

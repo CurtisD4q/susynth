@@ -2,6 +2,7 @@ package mint
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"strings"
 	"sync"
 	"time"
@@ -45,7 +46,7 @@ func (b Badge) render() string {
 	case BadgeIdle:
 		dot, col = "○", C.Muted
 	}
-	return col + dot + Reset + " " + C.Muted + b.Text + Reset
+	return col + dot + term.Reset + " " + C.Muted + b.Text + term.Reset
 }
 
 func (b Badge) width() int { return 2 + VLen(b.Text) }
@@ -207,7 +208,7 @@ func (c *canvas) footer(h, w int, hints string, status []Badge) {
 		return
 	}
 	width := max(0, w-2)
-	c.put(h-1, 2, C.Dim+strings.Repeat(" ", width)+Reset)
+	c.put(h-1, 2, C.Dim+strings.Repeat(" ", width)+term.Reset)
 	hints = fitHints(hints, w-3)
 	hcol := max(2, w-1-VLen(hints))
 	room := hcol - 1 - 3 // cells from column 3 up to one gap before the hints
@@ -219,7 +220,7 @@ func (c *canvas) footer(h, w int, hints string, status []Badge) {
 			showHints = false
 			room = w - 4
 		}
-		c.put(h-1, 3, gc+g+Reset+" "+C.Text+Truncate(msg, max(1, room-2))+Reset)
+		c.put(h-1, 3, gc+g+term.Reset+" "+C.Text+Truncate(msg, max(1, room-2))+term.Reset)
 	} else {
 		var b strings.Builder
 		used := 0
@@ -242,7 +243,7 @@ func (c *canvas) footer(h, w int, hints string, status []Badge) {
 		}
 	}
 	if showHints {
-		c.put(h-1, hcol, C.Muted+hints+Reset)
+		c.put(h-1, hcol, C.Muted+hints+term.Reset)
 	}
 }
 
@@ -255,15 +256,15 @@ var LoadingDelay = 150 * time.Millisecond
 var spinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 
 func paintSpinner(frame int, msg string) {
-	h, w := TermSize()
+	h, w := term.TermSize()
 	if w < 4 || h < 4 {
 		return
 	}
 	var b strings.Builder
-	b.WriteString(move(h-1, 2) + C.Dim + strings.Repeat(" ", w-2) + Reset)
-	b.WriteString(move(h-1, 3) + C.Accent + spinnerFrames[frame%len(spinnerFrames)] + Reset +
-		" " + C.Muted + Truncate(msg, max(1, w-6)) + Reset)
-	out(b.String() + esc + "H") // park the cursor, as paint does
+	b.WriteString(term.MoveTo(h-1, 2) + C.Dim + strings.Repeat(" ", w-2) + term.Reset)
+	b.WriteString(term.MoveTo(h-1, 3) + C.Accent + spinnerFrames[frame%len(spinnerFrames)] + term.Reset +
+		" " + C.Muted + Truncate(msg, max(1, w-6)) + term.Reset)
+	term.Out(b.String() + term.Esc + "H") // park the cursor, as paint does
 }
 
 // withLoading runs fn in the background. If it takes longer than
@@ -294,7 +295,7 @@ func withLoading(msg string, fn func()) any {
 			return p
 		default:
 		}
-		ReadKey() // waits up to 100 ms; input during loading is dropped
+		term.ReadKey() // waits up to 100 ms; input during loading is dropped
 	}
 }
 
@@ -305,10 +306,10 @@ func (c *canvas) footerLine(h, w int, hints string, status []Badge, line string)
 		c.footer(h, w, hints, status)
 		return
 	}
-	c.put(h-1, 2, C.Dim+strings.Repeat(" ", max(0, w-2))+Reset)
+	c.put(h-1, 2, C.Dim+strings.Repeat(" ", max(0, w-2))+term.Reset)
 	hints = fitHints(hints, max(0, w-3-VLen(line)-3))
 	c.put(h-1, 3, line)
 	if hints != "" {
-		c.put(h-1, max(2, w-1-VLen(hints)), C.Muted+hints+Reset)
+		c.put(h-1, max(2, w-1-VLen(hints)), C.Muted+hints+term.Reset)
 	}
 }

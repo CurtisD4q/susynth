@@ -1,6 +1,7 @@
 package mint
 
 import (
+	"github.com/CurtisD4q/pmin-kit/term"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -43,7 +44,7 @@ func osc8Open(uri string) string { return "\x1b]8;;" + uri + "\x1b\\" }
 
 // linksOn reports whether output gets OSC 8 links.
 func linksOn() bool {
-	if !rt.profile.OSC8 || os.Getenv("MINT_LINKS") == "0" {
+	if !term.Profile().OSC8 || os.Getenv("MINT_LINKS") == "0" {
 		return false
 	}
 	// Emacs's term shows unknown OSC sequences as text. vterm does not.
@@ -206,7 +207,7 @@ func withLinks(styled string, spans []linkSpan, srcOf func(int) int) string {
 	v := 0
 	for i := 0; i < len(styled); {
 		if styled[i] == 0x1b {
-			n := escLen(styled[i:])
+			n := term.EscLen(styled[i:])
 			b.WriteString(styled[i : i+n])
 			i += n
 			continue
@@ -238,33 +239,6 @@ func withLinks(styled string, spans []linkSpan, srcOf func(int) int) string {
 		b.WriteString(osc8Close)
 	}
 	return b.String()
-}
-
-// escLen is the length of the escape sequence at the start of s.
-func escLen(s string) int {
-	if len(s) < 2 {
-		return len(s)
-	}
-	switch s[1] {
-	case '[':
-		for j := 2; j < len(s); j++ {
-			if s[j] >= 0x40 && s[j] <= 0x7e {
-				return j + 1
-			}
-		}
-		return len(s)
-	case ']':
-		for j := 2; j < len(s); j++ {
-			if s[j] == 0x07 {
-				return j + 1
-			}
-			if s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\' {
-				return j + 2
-			}
-		}
-		return len(s)
-	}
-	return 2
 }
 
 // truncSrc is srcOf for a line cut with Truncate to shown: every rune is

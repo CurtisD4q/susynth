@@ -2,6 +2,7 @@ package mint
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"math"
 	"strings"
 	"time"
@@ -114,7 +115,7 @@ type Screen struct {
 	// does nothing more with it and draws the screen again. A screen you
 	// type into uses it to keep its own keys (q, b, m and the rest are
 	// then text); c can Push, Pop, Quit, Page and OpenPages.
-	Grab func(c *Ctx, k *Key) bool
+	Grab func(c *Ctx, k *term.Key) bool
 
 	// Every, when set, draws the screen again that often, calling Poll each
 	// time, for a screen that moves on its own (a playhead, a level meter).
@@ -180,8 +181,8 @@ type Screen struct {
 	cursor string // where the terminal's cursor goes, from a Draw's SetCursor
 
 	redraw  func(int, int)
-	onKey   func(*Key, *int, *int, *int) (*screenResult, bool)
-	grabKey func(*Key) (*screenResult, bool)
+	onKey   func(*term.Key, *int, *int, *int) (*screenResult, bool)
+	grabKey func(*term.Key) (*screenResult, bool)
 	// finishEdit takes what has been typed into a field that is still
 	// being edited.
 	finishEdit func()
@@ -582,7 +583,7 @@ func alertPrefix(selected bool) string {
 }
 
 func paintAlert(styled string, selected bool) string {
-	return alertPrefix(selected) + sgrSeq.ReplaceAllString(styled, "") + Reset
+	return alertPrefix(selected) + sgrSeq.ReplaceAllString(styled, "") + term.Reset
 }
 
 func labelStyle(s Style) string {
@@ -594,9 +595,9 @@ func labelStyle(s Style) string {
 	case StyleCaption:
 		return C.Muted
 	case StyleItalic:
-		return C.Text + esc + "3m"
+		return C.Text + term.Esc + "3m"
 	case StyleUnderline:
-		return C.Text + esc + "4m"
+		return C.Text + term.Esc + "4m"
 	}
 	return C.Text
 }
@@ -704,11 +705,11 @@ func (screen *Screen) run() screenResult {
 	activeScreen = screen
 	defer func() { activeScreen = prev }()
 	if screen.Every > 0 {
-		old := idleWait
-		idleWait = max(10*time.Millisecond, min(screen.Every, 100*time.Millisecond))
-		defer func() { idleWait = old }()
+		old := term.IdleWait
+		term.IdleWait = max(10*time.Millisecond, min(screen.Every, 100*time.Millisecond))
+		defer func() { term.IdleWait = old }()
 	}
-	h, w := TermSize()
+	h, w := term.TermSize()
 	screen.redraw(h, w)
 	sc := 0
 	for {
@@ -716,7 +717,7 @@ func (screen *Screen) run() screenResult {
 		if u := screen.uiAt(screen.focus); u != nil {
 			editing = u.editing != nil
 		}
-		k := ReadKey()
+		k := term.ReadKey()
 		if k == nil && runStartHook() {
 			return screenResult{op: "recover"}
 		}

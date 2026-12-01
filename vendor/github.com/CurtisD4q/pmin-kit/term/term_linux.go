@@ -1,6 +1,6 @@
 //go:build linux
 
-package mint
+package term
 
 import "syscall"
 

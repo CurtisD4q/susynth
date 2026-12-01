@@ -1,4 +1,4 @@
-package mint
+package term
 
 import (
 	"errors"
@@ -12,16 +12,16 @@ import (
 	"unsafe"
 )
 
-const esc = "\x1b["
+const Esc = "\x1b["
 
 // Reset clears all colours and attributes.
-const Reset = esc + "0m"
+const Reset = Esc + "0m"
 
-func move(r, c int) string {
-	return esc + strconv.Itoa(r) + ";" + strconv.Itoa(c) + "H"
+func MoveTo(r, c int) string {
+	return Esc + strconv.Itoa(r) + ";" + strconv.Itoa(c) + "H"
 }
 
-func out(s string) { _, _ = os.Stdout.WriteString(s) }
+func Out(s string) { _, _ = os.Stdout.WriteString(s) }
 
 // ── raw mode ─────────────────────────────────────────────────────────────────
 
@@ -55,10 +55,8 @@ func ScreenEnter() {
 	}
 	rt.profile = loadOrProbeTermProfile(false)
 	rt.initSignals()
-	C = rt.quantizePalette(basePalette)
-	if paletteWarn != "" {
-		ToastWarn(paletteWarn)
-		paletteWarn = ""
+	if hooks.Enter != nil {
+		hooks.Enter()
 	}
 	if t, err := tcget(0); err == nil {
 		saved := *t
@@ -69,7 +67,7 @@ func ScreenEnter() {
 		raw.Cc[syscall.VTIME] = 1
 		_ = tcset(0, &raw)
 	}
-	out(rt.enterSeq())
+	Out(rt.enterSeq())
 	screenActive = true
 
 	// If we are killed, put the terminal back first.
@@ -89,7 +87,7 @@ func ScreenLeave() {
 	if !screenActive {
 		return
 	}
-	out(rt.leaveSeq())
+	Out(rt.leaveSeq())
 	lastFrame.Lock()
 	lastFrame.s = ""
 	lastFrame.Unlock()
@@ -104,9 +102,9 @@ func ScreenLeave() {
 	screenActive = false
 }
 
-// termSize reports the terminal's rows and columns. Tests replace it so a
+// SizeFunc reports the terminal's rows and columns. Tests replace it so a
 // frame can be drawn at a fixed size without a real terminal.
-var termSize = func() (int, int) {
+var SizeFunc = func() (int, int) {
 	var ws struct{ Row, Col, X, Y uint16 }
 	for _, fd := range []int{0, 1} {
 		if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, uintptr(fd), syscall.TIOCGWINSZ, uintptr(unsafe.Pointer(&ws))); e == 0 && ws.Row > 0 && ws.Col > 0 {
@@ -117,7 +115,7 @@ var termSize = func() (int, int) {
 }
 
 // TermSize returns the terminal's rows and columns (24x80 if unknown).
-func TermSize() (int, int) { return termSize() }
+func TermSize() (int, int) { return SizeFunc() }
 
 // ── input ────────────────────────────────────────────────────────────────────
 
@@ -178,11 +176,11 @@ var (
 	inBuf        [4096]byte
 	inPos, inLen int
 	// readInput reads raw terminal input; tests replace it.
-	readInput = func(b []byte) (int, error) { return syscall.Read(0, b) }
+	ReadInput = func(b []byte) (int, error) { return syscall.Read(0, b) }
 )
 
 // errHangup is raised when the terminal disappears.
-var errHangup = errors.New("mint: terminal closed")
+var ErrHangup = errors.New("mint: terminal closed")
 
 // readByte returns the next input byte, or false when the 100 ms read
 // timeout expires with nothing typed.
@@ -192,9 +190,9 @@ func readByte() (byte, bool) {
 		inPos++
 		return b, true
 	}
-	n, err := readInput(inBuf[:])
+	n, err := ReadInput(inBuf[:])
 	if err != nil && !errors.Is(err, syscall.EINTR) && !errors.Is(err, syscall.EAGAIN) {
-		panic(errHangup)
+		panic(ErrHangup)
 	}
 	if n <= 0 {
 		inPos, inLen = 0, 0
@@ -227,9 +225,9 @@ func readUTF8(first byte) string {
 	return string(s)
 }
 
-func named(n string) *Key  { return &Key{Name: n, Special: true} }
-func char(s string) *Key   { return &Key{Name: s} }
-func pasted(s string) *Key { return &Key{Name: s, paste: s} }
+func NamedKey(n string) *Key { return &Key{Name: n, Special: true} }
+func TextKey(s string) *Key  { return &Key{Name: s} }
+func PasteKey(s string) *Key { return &Key{Name: s, paste: s} }
 
 // tildeKeys maps the number in "ESC [ n ~" to a key.
 var tildeKeys = map[string]string{
@@ -259,7 +257,7 @@ func readBracketedPaste() *Key {
 			break
 		}
 	}
-	return pasted(string(buf))
+	return PasteKey(string(buf))
 }
 
 func decodeKittyCSIu(params string) *Key {
@@ -276,31 +274,31 @@ func decodeKittyCSIu(params string) *Key {
 	}
 	switch code {
 	case 27:
-		return named("esc")
+		return NamedKey("esc")
 	case '[':
 		// Ctrl+[ is Esc. Some terminals send Esc this way: vterm sends
 		// ESC [ 91 ; 7 u (Ctrl+Alt+[) when Esc is pressed twice.
 		if (mod-1)&4 != 0 {
-			return named("esc")
+			return NamedKey("esc")
 		}
 	case 13:
-		return char("\r")
+		return TextKey("\r")
 	case 9:
 		if (mod-1)&1 != 0 {
-			return named("btab")
+			return NamedKey("btab")
 		}
-		return char("\t")
+		return TextKey("\t")
 	case 127, 8:
-		return char("\x7f")
+		return TextKey("\x7f")
 	}
 	if (mod-1)&4 != 0 && code >= 'a' && code <= 'z' {
-		return char(string(rune(code - 'a' + 1)))
+		return TextKey(string(rune(code - 'a' + 1)))
 	}
 	if (mod-1)&2 != 0 && code >= 32 && code < 127 {
-		return named("M-" + string(rune(code)))
+		return NamedKey("M-" + string(rune(code)))
 	}
 	if code >= 32 && utf8.ValidRune(rune(code)) {
-		return char(string(rune(code)))
+		return TextKey(string(rune(code)))
 	}
 	return nil
 }
@@ -314,13 +312,13 @@ func readCSI() *Key {
 		b, ok := readByte()
 		if !ok {
 			if len(params) == 0 {
-				return named("esc")
+				return NamedKey("esc")
 			}
 			return nil
 		}
 		if b >= 0x40 && b <= 0x7e { // final byte
 			if len(params) > 0 && params[0] == '<' && (b == 'M' || b == 'm') {
-				return mouseKey(string(params[1:]), b == 'M')
+				return MouseKey(string(params[1:]), b == 'M')
 			}
 			if b == 'I' && len(params) == 0 {
 				setFocused(true)
@@ -339,12 +337,12 @@ func readCSI() *Key {
 					return readBracketedPaste()
 				}
 				if n, ok := tildeKeys[num]; ok {
-					return withMods(named(n), mod)
+					return withMods(NamedKey(n), mod)
 				}
 				return nil
 			}
 			if n, ok := finalKeys[b]; ok {
-				return withMods(named(n), mod)
+				return withMods(NamedKey(n), mod)
 			}
 			return nil
 		}
@@ -355,14 +353,14 @@ func readCSI() *Key {
 	}
 }
 
-// swallowed is what readEvent returns for a report that changed nothing a
+// Swallowed is what readEvent returns for a report that changed nothing a
 // screen draws (the pointer moved within one row). ReadKey reads on.
-var swallowed = &Key{}
+var Swallowed = &Key{}
 
-// mouseKey decodes an SGR mouse report. Presses become keys. Motion and
-// releases only move the pointer (see pointer.go): they return nil, an
+// MouseKey decodes an SGR mouse report. Presses become keys. Motion and
+// releases only move the pointer (through the Pointer hooks): they return nil, an
 // idle tick, when the row or the button changed, and swallowed otherwise.
-func mouseKey(params string, press bool) *Key {
+func MouseKey(params string, press bool) *Key {
 	parts := strings.Split(params, ";")
 	if len(parts) != 3 {
 		return nil
@@ -375,38 +373,40 @@ func mouseKey(params string, press bool) *Key {
 	}
 	switch {
 	case !press:
-		if n&3 == 0 && n&64 == 0 && releasePointer(row, col) {
+		if n&3 == 0 && n&64 == 0 && hooks.PointerRelease != nil && hooks.PointerRelease(row, col) {
 			return nil
 		}
-		return swallowed
+		return Swallowed
 	case n&32 != 0 && n&64 == 0:
 		// Motion: button 3 means none is held; 0 is a drag with the left.
-		if movePointer(row, col, n&3 == 0) {
+		if hooks.PointerMove != nil && hooks.PointerMove(row, col, n&3 == 0) {
 			return nil
 		}
-		return swallowed
+		return Swallowed
 	}
-	if n == 0 {
-		pressPointer(row, col)
+	if n == 0 && hooks.PointerPress != nil {
+		hooks.PointerPress(row, col)
 	}
 	return &Key{Mouse: &Mouse{Btn: n, Col: col, Row: row,
 		WheelUp: n == 64, WheelDown: n == 65, Click: n == 0}}
 }
 
+// IdleWait is how long ReadKey waits for a key before it returns nil, so
+// the screen can update. A screen with Every sets it while it is shown.
+var IdleWait = 100 * time.Millisecond
+
 // ReadKey waits up to about 100 ms for one key or mouse event. It returns
 // nil when nothing arrived, for mouse releases and motion (which move the
-// pointer, see pointer.go), and for keys Mint does not know; callers treat
+// pointer, through the Pointer hooks), and for keys Mint does not know; callers treat
 // nil as an idle tick.
-// idleWait is how long ReadKey waits for a key before it returns nil, so
-// the screen can update. A screen with Every sets it while it is shown.
-var idleWait = 100 * time.Millisecond
-
 func ReadKey() *Key {
-	recoveryTick()
+	if hooks.Idle != nil {
+		hooks.Idle()
+	}
 	start := time.Now()
 	for {
 		k := readEvent()
-		if k != swallowed {
+		if k != Swallowed {
 			if k != nil && (k.Mouse == nil || k.Mouse.Click) {
 				// A key or a click means the terminal has focus, even if
 				// the focus-in report was lost.
@@ -414,7 +414,7 @@ func ReadKey() *Key {
 			}
 			return k
 		}
-		if time.Since(start) >= idleWait {
+		if time.Since(start) >= IdleWait {
 			return nil
 		}
 	}
@@ -429,7 +429,7 @@ func readEvent() *Key {
 	if c == 0x1b {
 		a, ok := readByte()
 		if !ok {
-			return named("esc")
+			return NamedKey("esc")
 		}
 		switch {
 		case a == '[':
@@ -437,42 +437,42 @@ func readEvent() *Key {
 		case a == 'O':
 			b, ok := readByte()
 			if !ok {
-				return named("esc")
+				return NamedKey("esc")
 			}
 			if n, ok := finalKeys[b]; ok {
-				return named(n)
+				return NamedKey(n)
 			}
 			return nil
 		case a == 0x1b:
-			return named("esc")
+			return NamedKey("esc")
 		case a == '\r' || a == '\n':
 			// Alt+Enter, or Esc and Enter pressed together.
-			return named("M-\r")
+			return NamedKey("M-\r")
 		case a >= 0xC2:
 			s := readUTF8(a)
 			if !utf8.ValidString(s) {
 				return nil
 			}
-			return named("M-" + s)
+			return NamedKey("M-" + s)
 		case a >= 32 && a < 0x7f:
-			return named("M-" + string([]byte{a}))
+			return NamedKey("M-" + string([]byte{a}))
 		}
-		return named("esc")
+		return NamedKey("esc")
 	}
 	if c >= 0x80 {
 		// A character must be valid UTF-8: a stray or cut-off byte, or a
 		// code past U+10FFFF, is dropped, never typed into a box (and so
 		// never into a command line).
 		if s := readUTF8(c); utf8.ValidString(s) {
-			return char(s)
+			return TextKey(s)
 		}
 		return nil
 	}
-	return char(string([]byte{c}))
+	return TextKey(string([]byte{c}))
 }
 
-// isTerminal reports whether standard input is a terminal.
-func isTerminal() bool {
+// IsTerminal reports whether standard input is a terminal.
+func IsTerminal() bool {
 	_, err := tcget(0)
 	return err == nil
 }

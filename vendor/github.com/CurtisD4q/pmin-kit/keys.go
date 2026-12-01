@@ -1,6 +1,7 @@
 package mint
 
 import (
+	"github.com/CurtisD4q/pmin-kit/term"
 	"os"
 	"strings"
 )
@@ -52,22 +53,22 @@ func KeyProfile() string { return keyProfile }
 
 // navKey translates a profile's keys into the standard names. While typing
 // into a text field, plain letters are left alone so they can be typed.
-func navKey(k *Key, typing bool) *Key {
+func navKey(k *term.Key, typing bool) *term.Key {
 	if k == nil || k.Mouse != nil {
 		return k
 	}
 	switch keyProfile {
 	case "emacs":
 		if n, ok := emacsKeys[k.Name]; ok {
-			return named(n)
+			return term.NamedKey(n)
 		}
 	case "vim":
 		if n, ok := vimControl[k.Name]; ok && !k.Special {
-			return named(n)
+			return term.NamedKey(n)
 		}
 		if !typing && !k.Special {
 			if n, ok := vimLetters[k.Name]; ok {
-				return named(n)
+				return term.NamedKey(n)
 			}
 		}
 	}
@@ -75,7 +76,7 @@ func navKey(k *Key, typing bool) *Key {
 }
 
 // readNav reads one key and applies the profile.
-func readNav(typing bool) *Key { return navKey(ReadKey(), typing) }
+func readNav(typing bool) *term.Key { return navKey(term.ReadKey(), typing) }
 
 const (
 	defaultHomeHints   = " ↑↓ move   ⏎ open   q quit "

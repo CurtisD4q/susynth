@@ -2,6 +2,7 @@ package mint
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"strings"
 
 	"github.com/CurtisD4q/pmin-base/util"
@@ -42,18 +43,18 @@ type Ink struct {
 
 func (k Ink) sgr() string {
 	var b strings.Builder
-	b.WriteString(Reset)
+	b.WriteString(term.Reset)
 	if k.Bold {
-		b.WriteString(esc + "1m")
+		b.WriteString(term.Esc + "1m")
 	}
 	if k.Dim {
-		b.WriteString(esc + "2m")
+		b.WriteString(term.Esc + "2m")
 	}
 	if k.Underline {
-		b.WriteString(esc + "4m")
+		b.WriteString(term.Esc + "4m")
 	}
 	if k.Reverse {
-		b.WriteString(esc + "7m")
+		b.WriteString(term.Esc + "7m")
 	}
 	if C.Text == "" {
 		return b.String() // no colour
@@ -66,11 +67,11 @@ func (k Ink) sgr() string {
 		n := int(c) - 1
 		switch {
 		case full && bg:
-			fmt.Fprintf(&b, esc+"48;5;%dm", n)
+			fmt.Fprintf(&b, term.Esc+"48;5;%dm", n)
 		case full:
-			fmt.Fprintf(&b, esc+"38;5;%dm", n)
+			fmt.Fprintf(&b, term.Esc+"38;5;%dm", n)
 		default:
-			b.WriteString(ansi16From256(n, bg))
+			b.WriteString(term.ANSI16From256(n, bg))
 		}
 	}
 	colour(k.Fg, false)
@@ -316,11 +317,11 @@ func (p *Paint) row(y int) string {
 		}
 		switch {
 		case inked:
-			b.WriteString(curInk.sgr() + run.String() + Reset)
+			b.WriteString(curInk.sgr() + run.String() + term.Reset)
 		case cur == RoleText:
-			b.WriteString(C.Text + run.String() + Reset)
+			b.WriteString(C.Text + run.String() + term.Reset)
 		default:
-			b.WriteString(roleStyle(cur) + run.String() + Reset)
+			b.WriteString(roleStyle(cur) + run.String() + term.Reset)
 		}
 		run.Reset()
 	}
@@ -390,7 +391,7 @@ func canvasArea(h, w int) (top, left, rows, cols int) {
 
 // canvasKey handles one key or click, and says whether to redraw and
 // whether the screen is left.
-func canvasKey(opts CanvasOpts, k *Key, h, w int) (dirty bool, res *screenResult) {
+func canvasKey(opts CanvasOpts, k *term.Key, h, w int) (dirty bool, res *screenResult) {
 	c := &Ctx{nav: &navReq{}}
 	switch {
 	case k.Mouse != nil:
@@ -455,8 +456,8 @@ func runViewCanvas(screen *Screen, opts CanvasOpts) screenResult {
 		cv := begin(h, w)
 		if w < 48 || h < 12 {
 			cv.frame(h, w)
-			cv.put(2, 3, C.Amber+"Terminal too small"+Reset)
-			cv.put(3, 3, C.Muted+fmt.Sprintf("need 48x12, have %dx%d", w, h)+Reset)
+			cv.put(2, 3, C.Amber+"Terminal too small"+term.Reset)
+			cv.put(3, 3, C.Muted+fmt.Sprintf("need 48x12, have %dx%d", w, h)+term.Reset)
 			cv.paint()
 			return
 		}
@@ -481,7 +482,7 @@ func runViewCanvas(screen *Screen, opts CanvasOpts) screenResult {
 		cv.paint()
 	}
 
-	h, w := TermSize()
+	h, w := term.TermSize()
 	draw(h, w)
 	sc := 0
 	for {
@@ -494,9 +495,9 @@ func runViewCanvas(screen *Screen, opts CanvasOpts) screenResult {
 				dirty = changed
 			}
 			sc++
-			if rt.consumeResize() || sc >= 2 {
+			if term.ConsumeResize() || sc >= 2 {
 				sc = 0
-				if nh, nw := TermSize(); nh != h || nw != w {
+				if nh, nw := term.TermSize(); nh != h || nw != w {
 					h, w = nh, nw
 					dirty = true
 				}

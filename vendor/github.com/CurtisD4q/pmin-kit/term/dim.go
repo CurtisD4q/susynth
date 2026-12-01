@@ -1,4 +1,4 @@
-package mint
+package term
 
 import (
 	"os"
@@ -27,17 +27,17 @@ func dimWanted() bool {
 	return rt.profile.FocusEvents && os.Getenv("MINT_DIM_UNFOCUSED") != "0"
 }
 
-// showFrame writes a frame, faint when the terminal has lost focus, and
+// ShowFrame writes a frame, faint when the terminal has lost focus, and
 // keeps it to draw again when focus changes.
-func showFrame(frame string) {
+func ShowFrame(frame string) {
 	frameSeq++
 	lastFrame.Lock()
 	lastFrame.s = frame
 	lastFrame.Unlock()
 	if !rt.focused.Load() && dimWanted() {
-		frame = dimFrame(frame)
+		frame = DimFrame(frame)
 	}
-	writeFrame(rt.wrapFrame(frame))
+	WriteFrame(rt.wrapFrame(frame))
 }
 
 // setFocused records a focus change and draws the last frame again in its
@@ -46,8 +46,8 @@ func setFocused(focused bool) {
 	if rt.focused.Swap(focused) == focused {
 		return
 	}
-	if !focused {
-		forgetPointer()
+	if hooks.Focus != nil {
+		hooks.Focus(focused)
 	}
 	if !screenActive || !dimWanted() {
 		return
@@ -59,17 +59,17 @@ func setFocused(focused bool) {
 		return
 	}
 	if !focused {
-		frame = dimFrame(frame)
+		frame = DimFrame(frame)
 	}
 	frameSeq++
-	writeFrame(rt.wrapFrame(frame))
+	WriteFrame(rt.wrapFrame(frame))
 }
 
-// dimFrame is frame drawn faint. Faint is set after every cursor move and
+// DimFrame is frame drawn faint. Faint is set after every cursor move and
 // again after every colour sequence that would end it (a reset, or 22,
 // "normal intensity"), so the whole frame stays faint whatever colours it
 // uses. Colours themselves are kept.
-func dimFrame(frame string) string {
+func DimFrame(frame string) string {
 	const faint = "\x1b[2m"
 	var b strings.Builder
 	b.Grow(len(frame) + len(frame)/8)
@@ -77,7 +77,7 @@ func dimFrame(frame string) string {
 	for i := 0; i < len(frame); {
 		if frame[i] != 0x1b || i+1 >= len(frame) || frame[i+1] != '[' {
 			if frame[i] == 0x1b {
-				n := escLen(frame[i:])
+				n := EscLen(frame[i:])
 				b.WriteString(frame[i : i+n])
 				i += n
 				continue
@@ -86,7 +86,7 @@ func dimFrame(frame string) string {
 			i++
 			continue
 		}
-		n := escLen(frame[i:])
+		n := EscLen(frame[i:])
 		seq := frame[i : i+n]
 		b.WriteString(seq)
 		i += n
@@ -115,5 +115,32 @@ func endsFaint(params string) bool {
 	return false
 }
 
-// writeFrame sends a frame to the terminal; tests replace it.
-var writeFrame = out
+// WriteFrame sends a frame to the terminal; tests replace it.
+var WriteFrame = Out
+
+// EscLen is the length of the escape sequence at the start of s.
+func EscLen(s string) int {
+	if len(s) < 2 {
+		return len(s)
+	}
+	switch s[1] {
+	case '[':
+		for j := 2; j < len(s); j++ {
+			if s[j] >= 0x40 && s[j] <= 0x7e {
+				return j + 1
+			}
+		}
+		return len(s)
+	case ']':
+		for j := 2; j < len(s); j++ {
+			if s[j] == 0x07 {
+				return j + 1
+			}
+			if s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\' {
+				return j + 2
+			}
+		}
+		return len(s)
+	}
+	return 2
+}

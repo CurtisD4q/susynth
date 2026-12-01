@@ -2,6 +2,7 @@ package mint
 
 import (
 	"errors"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"os"
 	"os/exec"
 )
@@ -25,13 +26,13 @@ func Handover(argv []string, dir string, env []string) (int, error) {
 	if env != nil {
 		cmd.Env = append(os.Environ(), env...)
 	}
-	active := screenActive
+	active := term.ScreenActive()
 	if active {
-		ScreenLeave()
+		term.ScreenLeave()
 	}
 	err = cmd.Run()
 	if active {
-		ScreenEnter()
+		term.ScreenEnter()
 	}
 	code := 0
 	if err != nil {

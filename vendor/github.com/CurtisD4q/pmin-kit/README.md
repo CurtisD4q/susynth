@@ -45,7 +45,8 @@ func main() {
 
 | Package | What it gives you |
 |---|---|
-| `mint` (the module root) | The runtime: screens, panes side by side or stacked, a docked bar, rows (text, picker, toggle, slider, stepper, checkbox, radio, value, action, table, log, progress, collapsible), dialogs (confirm, type-to-confirm, choose, prompt, password, message, toast), a home list, keys (default, emacs, vim), mouse, themes, looks, terminal detection with fallbacks to 256 colours, 16 colours, no colour and ASCII |
+| `mint` (the module root) | The runtime: screens, panes side by side or stacked, a docked bar, rows (text, picker, toggle, slider, stepper, checkbox, radio, value, action, table, log, progress, collapsible), dialogs (confirm, type-to-confirm, choose, prompt, password, message, toast), a home list, keys (default, emacs, vim), mouse, themes, looks. The terminal names (`Key`, `ReadKey`, `TermSize`, …) are kept here too, so a program needs one import |
+| `term` | The terminal layer, under the screens: raw mode, key and mouse input, terminal detection with fallbacks to 256 colours, 16 colours, no colour and ASCII, and writing frames that send only the rows that changed. It knows nothing about screens; the root tells it what to do on focus, pointer and idle through `SetHooks`. Use it on its own for terminal work without Mint's screens |
 | `layouts` | The seven base template shapes as ready screens: **Config** (read, edit, see the difference, apply), **Runner** (inputs, the exact command, run once, output), **Scanner** (run, then one result per row), **Monitor** (a live list with actions on each row and details beside it), **Explorer** (query, matches, context beside them), **Suite** (tabs on the left, the open tab beside them), **Home** (a multi-screen program). Also `Wrap` and `Paragraphs` for readable text in panes. |
 | `runner` | Runs a program in the background for a screen: never through a shell, with a timeout, an output cap, cancellation and live lines |
 | `theme` | The colour roles and the seventeen themes, the theme file, and `look = NAME` |
@@ -108,6 +109,10 @@ saved or discarded. Leave `Recovery` nil for sensitive work: nothing is written.
 Work that belongs to the whole program rather than one screen, such as an editor every page
 shares, goes in `Recovery.Work`: moving between screens neither asks about it nor drops it,
 only quitting asks, and its `Restore` puts it back in place and returns no screen.
+
+`layouts.Config` keeps copies of changes not yet applied when `ConfigOpts.Kind` is set (pass
+`Config.Restore` for that kind). A `Setting` marked `Secret` is never written to a copy, and
+its value is not shown in "What will change".
 
 `Ask` (and `Ctx.Ask`) is the question with a row of buttons that these use.
 

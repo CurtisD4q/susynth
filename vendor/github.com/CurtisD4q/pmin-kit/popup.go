@@ -1,6 +1,9 @@
 package mint
 
-import "strings"
+import (
+	"github.com/CurtisD4q/pmin-kit/term"
+	"strings"
+)
 
 // Pop-up boxes.
 //
@@ -47,12 +50,10 @@ func (b *backdrop) at(h, w int) string {
 		drawingBackdrop = false
 	}
 	if frame == "" {
-		lastFrame.Lock()
-		frame = lastFrame.s
-		lastFrame.Unlock()
+		frame = term.LastFrame()
 	}
 	if frame != "" {
-		frame = dimFrame(frame) + Reset
+		frame = term.DimFrame(frame) + term.Reset
 	}
 	b.h, b.w, b.frame = h, w, frame
 	return frame
@@ -80,14 +81,14 @@ func popup(bd *backdrop, h, w, bh, bw int, title, keys string) (root, box *canva
 	if bg := bd.at(h, w); bg != "" {
 		root.b.WriteString(bg)
 	} else {
-		root.b.WriteString(esc + "2J")
+		root.b.WriteString(term.Esc + "2J")
 	}
 	top := (h-bh)/2 + 1
 	left := (w-bw)/2 + 1
 	right := left + bw - 1
 	bottom := top + bh - 1
-	side := C.Accent + look.Side + Reset
-	blank := Reset + strings.Repeat(" ", max(0, bw-2))
+	side := C.Accent + look.Side + term.Reset
+	blank := term.Reset + strings.Repeat(" ", max(0, bw-2))
 	for r := top + 1; r < bottom; r++ {
 		root.put(r, left, side+blank+side)
 	}
@@ -116,11 +117,11 @@ func paintKeysEdge(cv *canvas, row, left, right int, keys string) {
 	}
 	line := C.Accent
 	var b strings.Builder
-	b.WriteString(line + look.BottomLeft + strings.Repeat(look.Edge, max(0, fill)) + Reset)
+	b.WriteString(line + look.BottomLeft + strings.Repeat(look.Edge, max(0, fill)) + term.Reset)
 	if label != "" {
-		b.WriteString(C.Muted + label + Reset + line + look.Edge + Reset)
+		b.WriteString(C.Muted + label + term.Reset + line + look.Edge + term.Reset)
 	}
-	b.WriteString(line + look.BottomRight + Reset)
+	b.WriteString(line + look.BottomRight + term.Reset)
 	cv.put(row, left, b.String())
 }
 
@@ -131,7 +132,7 @@ func inputField(cv *canvas, row, col, width int, text string) {
 		return
 	}
 	pad := max(0, width-VLen(text))
-	cv.put(row, col, C.SelBg+C.Bright+text+C.SelBg+strings.Repeat(" ", pad)+Reset)
+	cv.put(row, col, C.SelBg+C.Bright+text+C.SelBg+strings.Repeat(" ", pad)+term.Reset)
 }
 
 // widest is the widest of lines, in cells.

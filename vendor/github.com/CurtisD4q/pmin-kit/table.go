@@ -2,6 +2,7 @@ package mint
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/pmin-kit/term"
 	"regexp"
 	"strings"
 	"unicode"
@@ -304,7 +305,7 @@ func formatTableRow(cells []string, colW []int, sep string) string {
 func formatTableRule(colW []int, sep string) string {
 	var parts []string
 	for _, w := range colW {
-		parts = append(parts, rt.profile.repeatTo("─", max(1, w)))
+		parts = append(parts, term.Profile().RepeatTo("─", max(1, w)))
 	}
 	return strings.Join(parts, strings.Repeat(" ", util.VLen(sep)))
 }
@@ -890,7 +891,7 @@ func alignCell(val string, w int, right, last bool) string {
 // itself, so the same value has the same colour on every screen and every
 // run. With no colour there is no tint.
 func tintFor(val string) string {
-	if C.Accent == "" || rt.profile.ColorDepth == 0 {
+	if C.Accent == "" || term.Profile().ColorDepth == 0 {
 		return C.Text
 	}
 	var h uint32 = 2166136261
@@ -898,7 +899,7 @@ func tintFor(val string) string {
 		h ^= uint32(val[i])
 		h *= 16777619
 	}
-	if rt.profile.ColorDepth <= 16 {
+	if term.Profile().ColorDepth <= 16 {
 		// The six basic colours other than black and white.
 		return fmt.Sprintf("\x1b[%dm", 31+int(h%6))
 	}
