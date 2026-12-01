@@ -165,12 +165,23 @@ time they play.
 ```ruby
 sample :loop_amen, beat_stretch: 4          # fit the loop to 4 beats (its pitch moves with it)
 sample :loop_amen, pitch_stretch: 4         # fit it to 4 beats and keep its pitch (a time-stretch)
+sample :loop_amen, pitch_stretch: 4, stretch_mode: :beats   # the same, keeping the drum hits sharp
 sample :loop_amen, slice: 3, num_slices: 8  # play an eighth of it
 sample :loop_amen, rate: -1                 # backwards
 sample :loop_amen, start: 0.25, finish: 0.5, release: 0.1
 sample :ambi_choir, rpitch: 7, lpf: 90
 sleep sample_duration(:loop_amen)           # the real length, at the current bpm
 ```
+
+`stretch_mode:` chooses how `pitch_stretch:` keeps the pitch. Left off (or `:grain`), the
+sample plays faster or slower and grains shift the pitch back, as in Sonic Pi: quick, but it
+smears drums and warbles on held notes. `:beats` cuts the sample at its hits, keeps each hit's
+attack exactly as recorded and stretches only the ring after it: for drums and loops.
+`:tones` lays overlapping windows of the sound closer or further apart, each where it best
+continues the last: for melodies, chords, voices and whole mixes. Both work out a stretched
+copy the first time (a fraction of a second for a loop) and keep it; samples up to 90
+seconds can be stretched this way, and `start:`, `finish:` and `slice:` then cut the
+stretched copy. It is susynth's own option.
 
 Sample filters work too: `sample "bd_", 2` plays the third built-in whose name contains
 `bd_`. `pitch:` shifts a sample's pitch without changing its speed. Not there yet: `onset:`.

@@ -17,6 +17,7 @@
       Perform                Enter go live · i mix in · Esc n / Esc p next / previous · [ ] reorder · d remove                                                █
       Mixer                  ←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% · Tab the master's controls                              █
       Plug-ins               Enter a plug-in's controls · p play a note · i insert · / search · r look again · x restart · l reload its preset                │
+      stretch_mode: :beats   with pitch_stretch: — keep drum hits sharp; :tones for melodies and voices; off is Sonic Pi's grains                             │
       record_input :take, 4  record 4 beats of live input, lined up with the beat; sample :take plays it (Audio input on)                                     │
       MIDI learn             on a Mixer strip or a plug-in's control: l, then move a knob on your controller · L forgets it                                   │
       in a plug-in: + - change a control now · s its presets (p loads one) · saving the set keeps each plug-in's sound                                        │
@@ -40,6 +41,5 @@
       Esc m                  the pages pop-up; the Mixer page is Sonic Pi's master mixer (volume, drive, filters, mono, limiter)                              │
       Esc t / a              next theme / next audio output                                                                                                   │
       Esc x                  export the set as a MIDI file (runs silently in a second sandbox)                                                                │
-      Esc w                  write the live moves (faders, filters, mutes, master, plug-in controls) as code; a sweep becomes a glide                         │
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
   ↑↓ PgUp PgDn scroll   m pages   ^Q quit

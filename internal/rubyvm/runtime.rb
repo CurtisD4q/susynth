@@ -1648,9 +1648,17 @@ def sample(name = nil, *rest, **opts, &_blk)
   # pitch_stretch: fits the sample to that many beats as beat_stretch: does,
   # and shifts the pitch back by as much as the speed moved it, so the
   # tempo changes and the pitch does not (a time-stretch, as in Sonic Pi)
+  # stretch_mode: :tones or :beats does it a better way than grains: a
+  # stretched copy of the sample is worked out once and played as it is.
   if (ps = o[:pitch_stretch]) && ps.to_f > 0 && (d = __sample_seconds(n))
     k = d / (ps.to_f * 60.0 / bpm)
-    pitch = (pitch || 0).to_f - 12 * Math.log2(k) if k > 0
+    if (mode = __stretch_mode(o[:stretch_mode])) > 0
+      ev[:stk], ev[:stm] = k, mode
+    elsif k > 0
+      pitch = (pitch || 0).to_f - 12 * Math.log2(k)
+    end
+  elsif o[:stretch_mode]
+    __warn_once("stmode", "stretch_mode: goes with pitch_stretch: (the beats to fit the sample to); alone it does nothing")
   end
   __fx(ev, bpm, sample: true, pitch: pitch)
   id = __node_id
@@ -1677,12 +1685,25 @@ def __sample_region(o)
   [st.clamp(0.0, 1.0), fi.clamp(0.0, 1.0)]
 end
 
+# __stretch_mode is stretch_mode: as the number the engine takes: 0 for
+# grains (Sonic Pi's way), 1 for :tones, 2 for :beats.
+def __stretch_mode(m)
+  case m.to_s
+  when "", "grain", "grains" then 0
+  when "tones", "tone" then 1
+  when "beats", "beat" then 2
+  else raise ArgumentError, "stretch_mode: is :tones (melodies, chords, voices), :beats (drums) or :grain (as Sonic Pi does it), not #{m.inspect}"
+  end
+end
+
 # __sample_rate is the speed to play at: rate:, rpitch: (semitones), and
 # beat_stretch: (fit the whole sample to that many beats).
 def __sample_rate(n, o, bpm)
   r = (o[:rate] || 1).to_f
   r *= 2**(o[:rpitch].to_f / 12) if o[:rpitch]
   bs = o[:beat_stretch] || o[:pitch_stretch]
+  # a stretched copy plays at its own speed: it is already the right length
+  bs = nil if o[:pitch_stretch] && !o[:beat_stretch] && __stretch_mode(o[:stretch_mode]) > 0
   if bs && bs.to_f > 0 && (d = __sample_seconds(n))
     r *= d / (bs.to_f * 60.0 / bpm)
   end

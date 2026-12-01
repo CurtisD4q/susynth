@@ -195,3 +195,41 @@ func TestRecordInput(t *testing.T) {
 		t.Errorf("the recorded note is heard at %.3f s, want 1.75 (1.85 would be the input's delay left in)", onset)
 	}
 }
+
+// stretch_mode: plays a stretched copy that lasts the beats asked for, and
+// a mode that does not exist is refused with the ones that do.
+func TestStretchMode(t *testing.T) {
+	v := vm(t)
+	for _, mode := range []string{"tones", "beats"} {
+		e := engine.New()
+		var out []float32
+		code := "use_bpm 60\nsample :loop_amen, pitch_stretch: 3, stretch_mode: :" + mode + "\nsleep 4\n"
+		notes, err := Render(v, e, code, 4, func(b []float32) error { out = append(out, b...); return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range notes {
+			if n.Kind == "err" {
+				t.Fatalf("%s, line %d: %s", mode, n.Line, n.Text)
+			}
+		}
+		last := 0
+		for i := 0; i+1 < len(out); i += 2 {
+			if math.Abs(float64(out[i])) > 0.01 {
+				last = i / 2
+			}
+		}
+		if secs := float64(last) / engine.SampleRate; secs < 2.6 || secs > 3.05 {
+			t.Errorf("%s: the break stretched to 3 beats ends at %.2f s, want about 3", mode, secs)
+		}
+	}
+	e := engine.New()
+	notes, _ := Render(v, e, "sample :loop_amen, pitch_stretch: 3, stretch_mode: :warp\n", 0.1, func([]float32) error { return nil })
+	found := false
+	for _, n := range notes {
+		found = found || n.Kind == "err" && strings.Contains(n.Text, ":tones") && strings.Contains(n.Text, ":beats")
+	}
+	if !found {
+		t.Errorf("a wrong mode should be refused, naming the modes: %+v", notes)
+	}
+}

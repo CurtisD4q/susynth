@@ -709,6 +709,11 @@ func Translate(m rubyvm.Msg) (h engine.Hit, err error) {
 		if err != nil {
 			return h, err
 		}
+		if k, ok := kv["stk"]; ok { // stretch_mode: a stretched copy plays instead
+			if w, err = synth.Stretched(w, k, int(get("stm", synth.StretchTones))); err != nil {
+				return h, err
+			}
+		}
 		h.Word = w
 		h.Label = w[0]
 		if strings.HasPrefix(w, "@") || strings.Contains(w, ":") && !strings.HasPrefix(w, "tom") {
