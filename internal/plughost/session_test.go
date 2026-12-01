@@ -535,3 +535,47 @@ func TestPresetByName(t *testing.T) {
 		t.Errorf("a wrong name should be said: %v", said())
 	}
 }
+
+// An effect plug-in: sound goes through it and comes back changed, it says
+// how late it is, and its controls are set like an instrument's. A plug-in
+// asked for as the wrong kind is refused with the right word to use.
+func TestEffectPlugin(t *testing.T) {
+	s, said := testSession(t, SessionConfig{Wait: true})
+	s.WantFX("Test Gain")
+	if st := s.Status("test gain"); st != plugin.Ready {
+		t.Fatalf("status %v: %v", st, said())
+	}
+	if l := s.Latency("test gain"); l != 32 {
+		t.Errorf("latency %d, want the 32 frames it says", l)
+	}
+	s.Set("test gain", "Gain", 0.5, 0)
+	buf := make([]float32, 2*480)
+	for i := range buf {
+		buf[i] = 0.8
+	}
+	if !s.Process("test gain", buf) {
+		t.Fatal("the block was not processed")
+	}
+	// 32 frames of what it held (nothing), then the input at half
+	if buf[0] != 0 || buf[2*31+1] != 0 || buf[2*32] != 0.4 || buf[len(buf)-1] != 0.4 {
+		t.Errorf("through the effect: %v … %v %v … %v", buf[0], buf[2*31+1], buf[2*32], buf[len(buf)-1])
+	}
+	s.Tick(480) // instruments' turn: the effect is not run a second time
+	clear(buf)
+	s.Process("test gain", buf)
+	if buf[0] != 0.4 || buf[2*32] != 0 {
+		t.Errorf("the held sound should come out next, once: %v %v", buf[0], buf[2*32])
+	}
+	// the wrong kind, each way
+	s.WantFX("Test Synth")
+	s.Want("Test Gain#2")
+	all := strings.Join(said(), "\n")
+	for _, want := range []string{"it is an instrument: use_plugin plays it", "it is an effect: with_plugin_fx puts sound through it"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("missing %q in %s", want, all)
+		}
+	}
+	if s.Process("test synth", buf) {
+		t.Error("an instrument processed sound as an effect")
+	}
+}

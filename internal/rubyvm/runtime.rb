@@ -2370,6 +2370,37 @@ def __plugin_want(name, preset = nil)
   __emit("gu", name, {})
 end
 
+# with_plugin_fx "Dragonfly Hall Reverb", mix: 0.4 do ... end puts the
+# block's sound through an effect plug-in, as with_fx does through a
+# built-in effect. mix:, amp:, pre_amp: and pre_mix: are the unit's, as on
+# with_fx; kill_delay: is how many seconds its tail rings on (4); preset:
+# loads one of its presets; anything else sets the plug-in's control of
+# that name (decay: 3, "Dry Level": 0). plugin_set changes them later.
+# A plug-in is one effect however many blocks use it: a live_loop that
+# opens it on every pass keeps feeding the same reverb.
+PLUGIN_FX_OPTS = %i[mix amp pre_amp pre_mix kill_delay].freeze
+def with_plugin_fx(name, preset: nil, **opts, &blk)
+  raise ArgumentError, "with_plugin_fx needs a block" unless blk
+  n = __plugin_name(name)
+  raise ArgumentError, "with_plugin_fx needs a plug-in's name, like with_plugin_fx \"Dragonfly Hall Reverb\" do ... end" unless n
+  unless __cap?(:plugins)
+    __warn_once("noplug", "plug-ins can't run here (the susynth-plughost helper is missing, or this system isn't supported yet); the built-in synth plays instead")
+    return blk.call(SusynthNode.new(:fx, n, nil, [], opts))
+  end
+  wanted = n
+  if preset
+    raise ArgumentError, "preset: is a preset's name or the path of a preset file" unless preset.is_a?(String) && !preset.strip.empty?
+    wanted = "#{n}\x1f#{preset.strip.tr("\x1f", " ")}"
+  end
+  __emit("gf", wanted, {})
+  num = {}
+  opts.each do |k, v|
+    raise ArgumentError, "with_plugin_fx's #{k}: is a number, not #{v.inspect}" unless v.is_a?(Numeric)
+    num[PLUGIN_FX_OPTS.include?(k.to_sym) ? k.to_sym : :"q_#{__plugin_key(k)}"] = v.to_f
+  end
+  __with_fx_unit("plugin:#{n}", 1, num, &blk)
+end
+
 # sfz: turns use_plugin sfz: "~/sounds/piano.sfz" into the sfizz plug-in
 # playing that SFZ instrument. Each file gets a copy of sfizz of its own
 # (named "sfizz#piano" here), so several can play at once.

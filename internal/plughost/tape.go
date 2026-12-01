@@ -24,6 +24,7 @@ type Tape struct {
 	status map[string]plugin.Status
 	files  map[string]*os.File
 	err    error
+	live   plugin.FXHost // the session itself, for effects
 }
 
 // NewTape makes an empty tape.
@@ -46,6 +47,7 @@ func (t *Tape) Err() error { return t.err }
 // Record is a plugin.Host that passes everything to host and keeps what
 // each plug-in plays.
 func (t *Tape) Record(host plugin.Host) plugin.Host {
+	t.live, _ = host.(plugin.FXHost)
 	return &recorder{Host: host, t: t, w: map[string]*bufio.Writer{}}
 }
 
@@ -103,6 +105,25 @@ func (r *recorder) Tick(frames int) {
 	}
 }
 
+// Effects are not taped: what comes out of one depends on what goes in,
+// and a stem puts less in. They run again, live, in every pass.
+func (r *recorder) WantFX(name string) {
+	if r.t.live != nil {
+		r.t.live.WantFX(name)
+	}
+}
+
+func (r *recorder) Process(name string, buf []float32) bool {
+	return r.t.live != nil && r.t.live.Process(name, buf)
+}
+
+func (r *recorder) Latency(name string) int {
+	if r.t.live == nil {
+		return 0
+	}
+	return r.t.live.Latency(name)
+}
+
 // done writes out what is still waiting. Replay calls it.
 func (r *recorder) done() {
 	for _, w := range r.w {
@@ -138,6 +159,23 @@ type player struct {
 	t   *Tape
 	r   map[string]*bufio.Reader
 	out map[string][]float32
+}
+
+func (p *player) WantFX(name string) {
+	if p.t.live != nil {
+		p.t.live.WantFX(name)
+	}
+}
+
+func (p *player) Process(name string, buf []float32) bool {
+	return p.t.live != nil && p.t.live.Process(name, buf)
+}
+
+func (p *player) Latency(name string) int {
+	if p.t.live == nil {
+		return 0
+	}
+	return p.t.live.Latency(name)
 }
 
 func (p *player) Want(string)                          {}

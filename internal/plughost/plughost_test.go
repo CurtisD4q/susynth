@@ -81,7 +81,7 @@ func TestHostPlaysACLAPSynth(t *testing.T) {
 		}
 	}
 	scan := ask("scan")
-	if len(scan) != 1 || !strings.Contains(scan[0], "org.susynth.testsynth\tTest Synth\tsusynth\tinstrument") {
+	if len(scan) != 2 || !strings.Contains(scan[0], "org.susynth.testsynth\tTest Synth\tsusynth\tinstrument") {
 		t.Fatalf("%q", scan)
 	}
 	loaded := ask("load\t" + synth + "\torg.susynth.testsynth")

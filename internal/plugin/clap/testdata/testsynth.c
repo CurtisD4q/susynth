@@ -29,7 +29,8 @@ typedef struct clap_istream { void *ctx; int64_t (*read)(const struct clap_istre
 typedef struct { bool (*save)(const clap_plugin_t *, const clap_ostream_t *); bool (*load)(const clap_plugin_t *, const clap_istream_t *); } clap_plugin_state_t;
 
 #define VOICES 16
-typedef struct { clap_plugin_t plugin; const clap_host_t *host; double rate, gain; int key[VOICES]; double phase[VOICES], vel[VOICES]; } synth_t;
+#define FX_LATE 32 // frames the effect below holds sound back by
+typedef struct { clap_plugin_t plugin; const clap_host_t *host; double rate, gain; int key[VOICES]; double phase[VOICES], vel[VOICES]; float held[2][FX_LATE]; int at; } synth_t;
 
 static const char *features[] = {"instrument", "synthesizer", NULL};
 static const clap_plugin_descriptor_t desc = {{1, 2, 0}, "org.susynth.testsynth", "Test Synth", "susynth", "", "", "", "1.0", "a sine per note", features};
@@ -85,6 +86,29 @@ static int32_t p_process(const clap_plugin_t *p, const clap_process_t *pr) {
   return 1;
 }
 
+// The file's second plug-in, Test Gain, is an effect: what goes in comes
+// out FX_LATE frames later, times its Gain. It says so (clap.latency).
+static const char *fx_features[] = {"audio-effect", NULL};
+static const clap_plugin_descriptor_t desc_fx = {{1, 2, 0}, "org.susynth.testgain", "Test Gain", "susynth", "", "", "", "1.0", "a gain, a little late", fx_features};
+static int32_t fx_process(const clap_plugin_t *p, const clap_process_t *pr) {
+  synth_t *s = p->plugin_data;
+  uint32_t n = pr->in_events ? pr->in_events->size(pr->in_events) : 0;
+  for (uint32_t i = 0; i < n; i++) handle(s, pr->in_events->get(pr->in_events, i));
+  if (pr->audio_inputs_count < 1 || pr->audio_outputs_count < 1) return 0;
+  for (uint32_t i = 0; i < pr->frames_count; i++) {
+    for (int c = 0; c < 2; c++) {
+      float in = pr->audio_inputs[0].data32[c][i];
+      pr->audio_outputs[0].data32[c][i] = (float)(s->held[c][s->at] * s->gain);
+      s->held[c][s->at] = in;
+    }
+    s->at = (s->at + 1) % FX_LATE;
+  }
+  return 1;
+}
+typedef struct { uint32_t (*get)(const clap_plugin_t *); } clap_plugin_latency_t;
+static uint32_t fx_latency(const clap_plugin_t *p) { return FX_LATE; }
+static const clap_plugin_latency_t latency_ext = {fx_latency};
+
 static uint32_t params_count(const clap_plugin_t *p) { return 1; }
 static bool params_info(const clap_plugin_t *p, uint32_t i, clap_param_info_t *info) {
   if (i != 0) return false;
@@ -136,6 +160,7 @@ static bool preset_load(const clap_plugin_t *p, uint32_t kind, const char *loc, 
 }
 static const clap_plugin_preset_load_t preset_ext = {preset_load};
 static const void *p_ext(const clap_plugin_t *p, const char *id) {
+  if (!strcmp(id, "clap.latency")) return p->desc == &desc_fx ? &latency_ext : NULL;
   if (!strcmp(id, "clap.preset-load/2") && !getenv("TESTSYNTH_NO_PRESETS")) return &preset_ext;
   if (!strcmp(id, "clap.params")) return &params;
   if (!strcmp(id, "clap.state")) return &state;
@@ -143,16 +168,18 @@ static const void *p_ext(const clap_plugin_t *p, const char *id) {
 }
 static void p_main(const clap_plugin_t *p) {}
 
-static uint32_t f_count(const clap_plugin_factory_t *f) { return 1; }
-static const clap_plugin_descriptor_t *f_desc(const clap_plugin_factory_t *f, uint32_t i) { return i == 0 ? &desc : NULL; }
+static uint32_t f_count(const clap_plugin_factory_t *f) { return 2; }
+static const clap_plugin_descriptor_t *f_desc(const clap_plugin_factory_t *f, uint32_t i) { return i == 0 ? &desc : i == 1 ? &desc_fx : NULL; }
 static const clap_plugin_t *f_create(const clap_plugin_factory_t *f, const clap_host_t *host, const char *id) {
-  if (strcmp(id, desc.id)) return NULL;
+  bool fx = !strcmp(id, desc_fx.id);
+  if (!fx && strcmp(id, desc.id)) return NULL;
   if (!host || !host->name) return NULL; // a host must say who it is
   synth_t *s = calloc(1, sizeof *s);
   s->host = host; s->gain = 0.5; s->rate = 48000;
   for (int v = 0; v < VOICES; v++) s->key[v] = -1;
   s->plugin = (clap_plugin_t){&desc, s, p_init, p_destroy, p_activate, p_deactivate, p_start, p_stop, p_reset, p_process, p_ext, p_main};
   s->plugin.plugin_data = s;
+  if (fx) { s->plugin.desc = &desc_fx; s->plugin.process = fx_process; s->gain = 1; }
   return &s->plugin;
 }
 static const clap_plugin_factory_t factory = {f_count, f_desc, f_create};

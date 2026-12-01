@@ -457,11 +457,15 @@ func (s *Seq) dispatch(ms []rubyvm.Msg, waits string) {
 		case "ev":
 			// a plug-in starts loading as soon as code names it (gu), well
 			// before its first note is due
-			if k := m.Arg(3); k == "gu" || k == "g" || k == "gs" {
+			if k := m.Arg(3); k == "gu" || k == "g" || k == "gs" || k == "gf" {
 				// use_plugin's name may carry a preset file after it
 				name, preset, _ := strings.Cut(m.Arg(4), "\x1f")
 				if host := s.Eng.Plugins(); host != nil {
-					host.Want(name)
+					if fx, ok := host.(plugin.FXHost); ok && k == "gf" {
+						fx.WantFX(name) // with_plugin_fx: wanted as an effect
+					} else if k != "gf" && k != "gs" {
+						host.Want(name)
+					}
 					if preset != "" {
 						// a file's path, a preset's name, or sfz:<file>
 						if f, ok := strings.CutPrefix(preset, "sfz:"); ok {
@@ -472,7 +476,7 @@ func (s *Seq) dispatch(ms []rubyvm.Msg, waits string) {
 						host.Preset(name, preset)
 					}
 				}
-				if k == "gu" {
+				if k == "gu" || k == "gf" {
 					continue
 				}
 			}

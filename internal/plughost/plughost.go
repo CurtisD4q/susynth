@@ -18,6 +18,7 @@
 //	restore <h> <base64>
 //	close <h>
 //	preset <h> <file|name|sfz:file>          load a preset: a file, one of those listed by its name, or an SFZ file (sfizz)
+//	latency <h>                              → latency<TAB>frames it delays sound by
 //	presets <h>                              → preset<TAB>name<TAB>file|internal<TAB>location<TAB>key …
 //	shm <path> <maxframes>                   map memory shared with susynth
 //	tick <h> <frames> [<events>]             → audio<TAB>base64, without shm
@@ -271,6 +272,16 @@ func (h *host) do(f []string) error {
 			return err
 		}
 		return loadPreset(in, f[2])
+	case "latency":
+		in, err := h.inst(f[min(1, len(f)-1)])
+		if err != nil {
+			return err
+		}
+		n := 0
+		if l, ok := in.(plugin.Latent); ok {
+			n = l.Latency()
+		}
+		fmt.Fprintf(h.w, "latency\t%d\n", n)
 	case "presets":
 		in, err := h.inst(f[min(1, len(f)-1)])
 		if err != nil {

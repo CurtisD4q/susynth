@@ -62,7 +62,7 @@ func TestHostsACLAPSynth(t *testing.T) {
 		t.Fatal(err)
 	}
 	ps := lib.Plugins()
-	if len(ps) != 1 || ps[0].ID != "org.susynth.testsynth" || ps[0].Name != "Test Synth" || ps[0].Vendor != "susynth" ||
+	if len(ps) != 2 || ps[1].Kind != plugin.Effect || ps[0].ID != "org.susynth.testsynth" || ps[0].Name != "Test Synth" || ps[0].Vendor != "susynth" ||
 		ps[0].Kind != plugin.Instrument || ps[0].Format != "clap" {
 		t.Fatalf("%+v", ps)
 	}

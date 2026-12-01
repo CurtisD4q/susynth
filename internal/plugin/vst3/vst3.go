@@ -620,6 +620,17 @@ func (in *Instance) Activate(rate float64, maxFrames int) error {
 // told it renders to a file.
 func (in *Instance) SetOffline(offline bool) { in.offline = offline }
 
+// fnGetLatency is IAudioProcessor::getLatencySamples.
+const fnGetLatency = 6
+
+// Latency is how many frames late the plug-in's sound comes out.
+func (in *Instance) Latency() int {
+	if in.proc == 0 {
+		return 0
+	}
+	return int(min(uint32(call(in.proc, fnGetLatency)), 1<<20))
+}
+
 // Deactivate is plugin.Instance's.
 func (in *Instance) Deactivate() {
 	if !in.active {

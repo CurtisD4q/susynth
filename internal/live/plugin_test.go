@@ -343,3 +343,39 @@ func TestPresetsAndCopiesFromCode(t *testing.T) {
 		t.Errorf("sfz: should ask for a copy of sfizz named after the file: %v", said)
 	}
 }
+
+// with_plugin_fx puts a block's sound through an effect plug-in: its
+// controls are set by name, mix: blends as on with_fx, a loop that opens
+// it on every pass shares one effect, and without the plug-in the sound
+// plays on as it is.
+func TestWithPluginFX(t *testing.T) {
+	rms := func(b []float32) float64 {
+		var e float64
+		for _, v := range b {
+			e += float64(v) * float64(v)
+		}
+		return math.Sqrt(e / float64(len(b)))
+	}
+	note := "use_synth :beep\nplay :a4, sustain: 0.4, release: 0\nsleep 1\n"
+	plain, _, _ := pluginRender(t, note, 0.5, false)
+	quarter, _, said := pluginRender(t, "with_plugin_fx \"Test Gain\", gain: 0.25 do\n"+note+"end\n", 0.5, false)
+	if r := rms(quarter) / rms(plain); math.Abs(r-0.25) > 0.02 {
+		t.Errorf("through a gain of 0.25 the note is %.3f of itself (%v)", r, said)
+	}
+	// mix: 0 is all the unprocessed sound
+	dry, _, _ := pluginRender(t, "with_plugin_fx \"Test Gain\", gain: 0, mix: 0 do\n"+note+"end\n", 0.5, false)
+	if r := rms(dry) / rms(plain); math.Abs(r-1) > 0.02 {
+		t.Errorf("with mix: 0 the note is %.3f of itself, want all of it", r)
+	}
+	// a loop opening it every pass, and plugin_set reaching it
+	loop, _, said := pluginRender(t, "live_loop :a do\n  with_plugin_fx \"Test Gain\" do\n    use_synth :beep\n    play :a4, sustain: 0.2, release: 0\n    sleep 0.25\n  end\nend\nplugin_set \"Test Gain\", gain: 0.5\n", 1, false)
+	ref, _, _ := pluginRender(t, "live_loop :a do\n  use_synth :beep\n  play :a4, sustain: 0.2, release: 0\n  sleep 0.25\nend\n", 1, false)
+	if r := rms(loop) / rms(ref); math.Abs(r-0.5) > 0.03 {
+		t.Errorf("a loop through a gain set to 0.5 is %.3f of itself (%v)", r, said)
+	}
+	// no such effect: said once, and the sound is as it was
+	none, _, said := pluginRender(t, "with_plugin_fx \"No Such Effect\" do\n"+note+"end\n", 0.5, false)
+	if r := rms(none) / rms(plain); math.Abs(r-1) > 0.02 || !strings.Contains(strings.Join(said, "\n"), "goes by without it") {
+		t.Errorf("without the effect the note is %.3f of itself: %v", r, said)
+	}
+}

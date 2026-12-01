@@ -2,6 +2,7 @@ package engine
 
 import (
 	"math"
+	"strings"
 
 	"github.com/susynth/susynth/internal/synth"
 )
@@ -45,6 +46,11 @@ type fxUnit struct {
 	dry        []float32
 	lag        []float32 // the input held back by the effect's latency (interleaved)
 	lagAt      int
+
+	// a plug-in's unit is shared by every block that opens it (plugfx.go):
+	// the other ids it answers to, and how many blocks are open
+	more  []int64
+	opens int
 }
 
 // delayed returns the input as it was the effect's latency ago, so the dry
@@ -80,6 +86,10 @@ func (e *Engine) unitOp(h Hit) {
 		if bpm <= 0 {
 			bpm = e.bpm
 		}
+		if strings.HasPrefix(op.Name, plugUnitPrefix) {
+			e.openPlugUnit(h, bpm)
+			return
+		}
 		proc := synth.NewFX(op.Name, SampleRate, scaleBeats(op.Opts, bpm))
 		if proc == nil {
 			return
@@ -95,6 +105,11 @@ func (e *Engine) unitOp(h Hit) {
 		e.unitIdx[u.id] = u
 	case "close":
 		if u := e.unitIdx[op.ID]; u != nil {
+			if u.opens > 1 { // a shared unit: other blocks still have it open
+				u.opens--
+				return
+			}
+			u.opens = 0
 			u.closed, u.closeAt = true, h.At
 		}
 	case "ctl":
@@ -136,6 +151,9 @@ func scaleBeats(o map[string]float64, bpm float64) map[string]float64 {
 func (e *Engine) dropUnit(u *fxUnit) {
 	u.dead = true
 	delete(e.unitIdx, u.id)
+	for _, id := range u.more {
+		delete(e.unitIdx, id)
+	}
 }
 
 // unitFor is the live unit a sound writes to, or nil.
@@ -223,16 +241,23 @@ func (e *Engine) unitDone(u *fxUnit, end int64) bool {
 	}
 	busy := false
 	for _, v := range e.voices {
-		if v.Bus == u.id && !v.Done() {
+		if u.has(v.Bus) && !v.Done() {
 			busy = true
 			break
 		}
 	}
 	if !busy {
 		for _, c := range e.units {
-			if c.parent == u.id && !c.dead {
+			if u.has(c.parent) && !c.dead {
 				busy = true
 				break
+			}
+		}
+	}
+	if !busy {
+		for _, o := range e.plugOffs { // a plug-in instrument holding a note into it
+			for _, p := range e.plugParts {
+				busy = busy || p.name == o.name && u.has(p.bus)
 			}
 		}
 	}

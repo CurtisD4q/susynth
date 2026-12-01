@@ -42,6 +42,20 @@ type Host interface {
 	Out(name string) []float32
 }
 
+// FXHost is a Host that also runs effect plug-ins: sound goes in and comes
+// out changed, a block at a time.
+type FXHost interface {
+	// WantFX asks for a plug-in by name as an effect. Like Want, it does
+	// not wait.
+	WantFX(name string)
+	// Process puts a block of interleaved stereo through the effect, in
+	// place. It reports false, with buf untouched, when the effect is not
+	// ready or did not answer in time: the sound then goes by unchanged.
+	Process(name string, buf []float32) bool
+	// Latency is how many frames late the effect's sound comes out.
+	Latency(name string) int
+}
+
 // ParamKey is how a parameter's name is matched: letters and digits only,
 // in lower case, so "Filter Cutoff", "filter_cutoff" and "FilterCutoff"
 // are one.

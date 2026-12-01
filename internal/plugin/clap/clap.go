@@ -340,6 +340,7 @@ type Instance struct {
 	params *cParams
 	state  *cState
 	render *cRender
+	latent *cLatency
 
 	rate      float64
 	maxFrames int
@@ -410,6 +411,9 @@ func (l *Lib) New(id string) (*Instance, error) {
 	}
 	if e := ext(pp, cbytes(&in.pin, "clap.render")); e != 0 {
 		in.render = (*cRender)(cptr(e))
+	}
+	if e := ext(pp, cbytes(&in.pin, "clap.latency")); e != 0 {
+		in.latent = (*cLatency)(cptr(e))
 	}
 	for _, id := range []string{"clap.preset-load/2", "clap.preset-load.draft/2"} {
 		if e := ext(pp, cbytes(&in.pin, id)); e != 0 {
@@ -482,6 +486,19 @@ type cRender struct {
 
 // SetOffline is plugin.Offliner's: a plug-in that can be told so is told
 // it renders to a file (or, with false, plays live again).
+// cLatency is the clap.latency extension.
+type cLatency struct {
+	get uintptr // uint32_t (*)(const clap_plugin_t *)
+}
+
+// Latency is how many frames late the plug-in's sound comes out.
+func (in *Instance) Latency() int {
+	if in.latent == nil || in.latent.get == 0 || !in.active {
+		return 0
+	}
+	return int(min(bind[func(uintptr) uint32](in.latent.get)(in.pp), 1<<20))
+}
+
 func (in *Instance) SetOffline(offline bool) {
 	if in.render == nil || in.render.set == 0 {
 		return

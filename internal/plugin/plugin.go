@@ -158,6 +158,13 @@ func (r *Registry) Scan() ([]Info, error) {
 // ErrNoFormat means no registered format reads a plug-in.
 var ErrNoFormat = errors.New("no plug-in format can load this")
 
+// Latent is an Instance that says how many frames late its sound comes
+// out (a look-ahead limiter, a linear-phase filter). It is asked once the
+// instance is active.
+type Latent interface {
+	Latency() int
+}
+
 // Preset is one sound a plug-in can be given: a file, or one it carries
 // inside itself.
 type Preset struct {

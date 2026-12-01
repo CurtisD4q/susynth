@@ -585,6 +585,7 @@ var helpLines = []helpLine{
 	{key: "play :e3, sustain: 1", text: "held for attack + decay + sustain + release (1 beat if none); vel: how hard, amp: how loud"},
 	{key: "plugin_set \"Cutoff\", 0.4", text: "set a control by its name; play 60, cutoff: 0.4 sets it as the note starts"},
 	{key: "preset: \"Bright Pad\"", text: "after use_plugin \"name\": load one of its presets by name, or a preset file"},
+	{key: "with_plugin_fx \"name\" do", text: "the block's sound goes through an effect plug-in · mix: as on with_fx · other options set its controls"},
 	{key: "use_plugin sfz: \"p.sfz\"", text: "play an SFZ instrument (needs the sfizz plug-in); each file is its own copy"},
 	{key: "use_plugin \"Dexed#2\"", text: "a second copy of a plug-in, with a sound of its own"},
 	{text: "The Plug-ins page lists what is installed and each plug-in's controls. One that is not"},

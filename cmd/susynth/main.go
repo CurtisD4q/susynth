@@ -468,6 +468,12 @@ func listPlugins(args []string) int {
 	defer s.Close()
 	if len(args) > 0 {
 		name := strings.Join(args, " ")
+		// an effect is loaded as one: use_plugin would refuse it
+		if found, _ := s.Scan(); len(found) > 0 {
+			if info, err := plughost.Resolve(found, plughost.BaseName(name)); err == nil && info.Kind == plugin.Effect {
+				s.WantFX(name)
+			}
+		}
 		s.Want(name)
 		if s.Status(name) != plugin.Ready {
 			return 1
@@ -475,6 +481,9 @@ func listPlugins(args []string) int {
 		info, _ := s.Info(name)
 		ps := s.Params(name)
 		fmt.Printf("%s (%s, %s) has %d controls. Set one with plugin_set %q, \"name\", value\n", info.Name, info.Vendor, info.Format, len(ps), info.Name)
+		if info.Kind == plugin.Effect {
+			fmt.Printf("It is an effect: with_plugin_fx %q do ... end puts sound through it; a control can be set there too (decay: 3)\n", info.Name)
+		}
 		fmt.Printf("  %-40s %12s %12s %12s\n", "name", "from", "to", "starts at")
 		for _, p := range ps {
 			fmt.Printf("  %-40s %12.6g %12.6g %12.6g\n", p.Name, p.Min, p.Max, p.Default)

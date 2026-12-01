@@ -24,7 +24,7 @@ func TestScanSearchesAFolderNamedDotClap(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := Format{}.Scan([]string{dir})
-	if err != nil || len(got) != 1 || got[0].Name != "Test Synth" {
+	if err != nil || len(got) != 2 || got[0].Name != "Test Synth" {
 		t.Fatalf("%v %v", got, err)
 	}
 }

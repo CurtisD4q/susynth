@@ -766,6 +766,30 @@ one afresh and `l` loads its preset again.
   `preset:` in the code that differs from the one saved still wins, and `plugin_set` in
   the code is applied on top.
 
+**Effect plug-ins** take a block's sound, as `with_fx` does with a built-in effect:
+
+```ruby
+with_plugin_fx "Dragonfly Hall Reverb", mix: 0.4 do
+  sample :drum_snare_hard
+  sleep 1
+end
+
+with_plugin_fx "Dragonfly Plate Reverb", decay: 3, "Dry Level" => 0 do
+  use_plugin "Dexed"         # an instrument plug-in, through an effect plug-in
+  play :c3
+end
+```
+
+`mix:`, `amp:`, `pre_amp:` and `pre_mix:` are the unit's own, as on `with_fx`;
+`kill_delay:` is how many seconds its tail rings after the block (4); `preset:` loads a
+preset; any other option sets the plug-in's control of that name, and `plugin_set` changes
+one later. A plug-in is one effect however many blocks use it: a `live_loop` that opens it
+on every pass keeps feeding the same reverb, tail and all. Effects nest inside each other
+and inside `with_fx`. While an effect is loading, or if it is missing or late, the sound
+goes by unchanged. Effects are on the Plug-ins page with the instruments, marked `effect`;
+`i` puts `with_plugin_fx` in your set. When stems are rendered an effect runs again for
+each stem, on that stem's sound alone.
+
 A name with `#` and a tag (`"Dexed#2"`, `"Surge XT#lead"`) is a separate copy of the
 plug-in, so one plug-in can play two sounds in a set.
 

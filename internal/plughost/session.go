@@ -87,6 +87,9 @@ type plug struct {
 	state   []byte // its settings when it loaded, or when last saved or given back
 	inState string // the preset those settings already hold
 
+	fx      bool         // wanted as an effect: sound goes through it (Process)
+	latency atomic.Int32 // frames late its sound comes out
+
 	presets    []plugin.Preset
 	presetsGot int32 // 0 not asked, 1 asking, 2 listed
 	failed     error
@@ -165,13 +168,18 @@ func (s *Session) plug(name string) *plug {
 }
 
 // Want is plugin.Host's.
-func (s *Session) Want(name string) {
+func (s *Session) Want(name string) { s.want(name, false) }
+
+// WantFX is plugin.FXHost's: the plug-in is wanted as an effect.
+func (s *Session) WantFX(name string) { s.want(name, true) }
+
+func (s *Session) want(name string, fx bool) {
 	s.mu.Lock()
 	if s.shut || s.plugs[key(name)] != nil {
 		s.mu.Unlock()
 		return
 	}
-	p := &plug{s: s, name: strings.TrimSpace(name), life: plugin.NewLifecycle(), lock: make(chan struct{}, 1),
+	p := &plug{s: s, fx: fx, name: strings.TrimSpace(name), life: plugin.NewLifecycle(), lock: make(chan struct{}, 1),
 		lines: make(chan string, 1024), sets: map[uint32]float64{}, keys: map[int]bool{}}
 	s.plugs[key(name)] = p
 	s.order = append(s.order, p)
@@ -222,7 +230,13 @@ func (s *Session) Scan() ([]plugin.Info, error) {
 // find is the installed plug-in a name means, looking through the folders
 // when it is not among those already seen. Several plug-ins wanted at once
 // share one look, rather than each opening every plug-in on the machine.
-func (s *Session) find(name string) (plugin.Info, error) {
+func (s *Session) find(name string, fx bool) (plugin.Info, error) {
+	resolveInstrument := func(found []plugin.Info, name string) (plugin.Info, error) {
+		if fx {
+			return resolveKind(found, name, plugin.Effect)
+		}
+		return resolveKind(found, name, plugin.Instrument)
+	}
 	known := func() (plugin.Info, int, error) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -252,10 +266,10 @@ func (s *Session) find(name string) (plugin.Info, error) {
 // looks among the instruments first, so part of a name ("surge") is not
 // made unclear by the effects that share it. A name that only fits an
 // effect still finds it, to be told it is one.
-func resolveInstrument(found []plugin.Info, name string) (plugin.Info, error) {
+func resolveKind(found []plugin.Info, name string, kind plugin.Kind) (plugin.Info, error) {
 	var inst []plugin.Info
 	for _, i := range found {
-		if i.Kind == plugin.Instrument {
+		if i.Kind == kind {
 			inst = append(inst, i)
 		}
 	}
@@ -267,6 +281,10 @@ func resolveInstrument(found []plugin.Info, name string) (plugin.Info, error) {
 		return fx, nil
 	}
 	return info, err
+}
+
+func resolveInstrument(found []plugin.Info, name string) (plugin.Info, error) {
+	return resolveKind(found, name, plugin.Instrument)
 }
 
 func (s *Session) scan() ([]plugin.Info, error) {
@@ -363,15 +381,23 @@ func (p *plug) load() {
 		p.failed = err
 		p.evmu.Unlock()
 		p.life.To(plugin.Closed)
+		if p.fx {
+			s.log(true, "plug-in effect %q: %v; the sound goes by without it", p.name, err)
+			return
+		}
 		s.log(true, "plug-in %q: %v; :%s plays in its place", p.name, err, plugin.StandIn(plugin.Info{Kind: plugin.Instrument}))
 	}
-	info, err := s.find(BaseName(p.name)) // looks again when it is not known: it may have been installed since
+	info, err := s.find(BaseName(p.name), p.fx) // looks again when it is not known: it may have been installed since
 	if err != nil {
 		fail(err)
 		return
 	}
-	if info.Kind != plugin.Instrument {
-		fail(errors.New("it is an effect, and only instruments play from code so far"))
+	switch {
+	case p.fx && info.Kind != plugin.Effect:
+		fail(errors.New("it is an instrument: use_plugin plays it, with_plugin_fx is for effects"))
+		return
+	case !p.fx && info.Kind != plugin.Instrument:
+		fail(errors.New("it is an effect: with_plugin_fx puts sound through it, use_plugin is for instruments"))
 		return
 	}
 	p.info = info
@@ -401,6 +427,7 @@ func (p *plug) load() {
 		p.state, _ = p.save()
 	}
 	p.syncPreset()
+	p.askLatency()
 	p.life.To(plugin.Loaded)
 	p.life.To(plugin.Active)
 	p.evmu.Lock()
@@ -909,6 +936,9 @@ func (s *Session) Tick(frames int) {
 	}
 	for _, p := range ps {
 		p.sent, p.has = false, false
+		if p.fx {
+			continue // an effect is run by Process, when its sound is in
+		}
 		if !p.life.State().Sounding() || frames <= 0 || frames > s.cfg.MaxFrames {
 			p.stale()
 			continue
@@ -980,6 +1010,92 @@ func (s *Session) Tick(frames int) {
 			s.once("tick:"+key(p.name), true, "plug-in %s: %v", p.info.Name, err)
 		}
 		<-p.lock
+	}
+}
+
+// Process is plugin.FXHost's: a block goes through an effect and comes
+// back, in place. It answers within the time a block allows or not at all:
+// then the block is left as it was, and counted late.
+func (s *Session) Process(name string, buf []float32) bool {
+	p := s.plug(name)
+	frames := len(buf) / 2
+	if p == nil || !p.fx || !p.life.State().Sounding() || frames <= 0 || frames > s.cfg.MaxFrames {
+		return false
+	}
+	late := func() bool {
+		p.stale()
+		p.blocks.Add(1)
+		p.late.Add(1)
+		s.blocks.Add(1)
+		s.late.Add(1)
+		return false
+	}
+	if s.cfg.Wait {
+		p.lock <- struct{}{}
+	} else {
+		select {
+		case p.lock <- struct{}{}:
+		default:
+			return late() // being saved or restored
+		}
+	}
+	defer func() { <-p.lock }()
+	if p.mem == nil { // sound reaches an effect through shared memory only
+		s.once("fxmem:"+key(p.name), true, "plug-in %s: effects need shared memory, which this system did not give; the sound goes by unchanged", p.info.Name)
+		return false
+	}
+	if p.owed > 0 {
+		wait := time.Duration(0)
+		if s.cfg.Wait {
+			wait = time.Minute
+		}
+		if p.settle(wait) != nil {
+			return late() // still busy with an earlier block
+		}
+	}
+	mem := shm.Float32s(p.mem.Data)
+	copy(mem[:2*frames], buf)
+	if err := p.h.Send(p.tickLine(frames)); err != nil {
+		return false
+	}
+	until := time.Now().Add(s.cfg.Late)
+	if s.cfg.Wait {
+		until = time.Now().Add(5 * time.Minute)
+	}
+	_, err := p.answer(until)
+	s.blocks.Add(1)
+	p.blocks.Add(1)
+	if err != nil {
+		s.late.Add(1)
+		p.late.Add(1)
+		if errors.Is(err, errRefused) {
+			s.once("tick:"+key(p.name), true, "plug-in %s: %v", p.info.Name, err)
+		}
+		return false
+	}
+	copy(buf, mem[:2*frames])
+	return true
+}
+
+// Latency is plugin.FXHost's.
+func (s *Session) Latency(name string) int {
+	if p := s.plug(name); p != nil {
+		return int(p.latency.Load())
+	}
+	return 0
+}
+
+// askLatency reads how late the plug-in's sound is. The caller holds the lock.
+func (p *plug) askLatency() {
+	lines, err := p.ask(5*time.Second, "latency\t1")
+	if err != nil {
+		return
+	}
+	for _, l := range lines {
+		if f := strings.Split(l, "\t"); f[0] == "latency" && len(f) == 2 {
+			n, _ := strconv.Atoi(f[1])
+			p.latency.Store(int32(max(0, n)))
+		}
 	}
 }
 

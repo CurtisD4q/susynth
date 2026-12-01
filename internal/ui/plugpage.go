@@ -34,6 +34,7 @@ type plugSession interface {
 	Err(name string) error
 	Restart(name string)
 	ReloadPreset(name string) bool
+	WantFX(name string)
 	Presets(name string) ([]plugin.Preset, bool)
 	Save() map[string]plughost.Saved
 	Keep(saved map[string]plughost.Saved)
@@ -69,7 +70,7 @@ func (a *App) plugInstalled() []plugin.Info {
 	}
 	var out []plugin.Info
 	for _, i := range a.plugs.Found() {
-		if i.Kind == plugin.Instrument && a.plugMatches(i.Name, i.Vendor, i.Format) {
+		if a.plugMatches(i.Name, i.Vendor, i.Format, string(i.Kind)) {
 			out = append(out, i)
 		}
 	}
@@ -180,7 +181,7 @@ func (a *App) plugScreen(s *mint.Screen) {
 		Get: func() [][]string {
 			var rows [][]string
 			for _, i := range a.plugInstalled() {
-				rows = append(rows, []string{i.Name, strings.ToUpper(i.Format), i.Vendor, filepath.Dir(i.Path)})
+				rows = append(rows, []string{i.Name, strings.ToUpper(i.Format) + " " + string(i.Kind), i.Vendor, filepath.Dir(i.Path)})
 			}
 			return rows
 		},
@@ -226,7 +227,7 @@ func (a *App) plugControlsScreen(s *mint.Screen) {
 		return
 	}
 	name := a.ps.plug
-	a.plugs.Want(name) // its controls can only be read once it is loaded
+	a.wantPlug(name) // its controls can only be read once it is loaded
 	title := "Controls of " + name
 	if a.ps.find != "" {
 		title += ", with “" + a.ps.find + "”"
@@ -306,7 +307,7 @@ func (a *App) plugPresets() ([]plugin.Preset, bool) {
 // plugPresetsScreen lists one plug-in's presets.
 func (a *App) plugPresetsScreen(s *mint.Screen) {
 	name := a.ps.plug
-	a.plugs.Want(name)
+	a.wantPlug(name)
 	title := "Presets of " + name
 	if a.ps.find != "" {
 		title += ", with “" + a.ps.find + "”"
@@ -368,7 +369,9 @@ func (a *App) selectedPreset() (plugin.Preset, bool) {
 // insertPreset puts use_plugin with the preset under the cursor at the end
 // of the set.
 func (a *App) insertPreset() {
-	if p, ok := a.selectedPreset(); ok {
+	if p, ok := a.selectedPreset(); ok && a.plugIsEffect(a.ps.plug) {
+		a.insertExample(soundItem{example: fmt.Sprintf("with_plugin_fx %q, preset: %q do\n  sample :drum_snare_hard\nend", a.ps.plug, p.Name)})
+	} else if ok {
 		a.insertExample(soundItem{example: fmt.Sprintf("use_plugin %q, preset: %q\nplay :e3, sustain: 1", a.ps.plug, p.Name)})
 	}
 }
@@ -440,6 +443,25 @@ func (a *App) openPlug(c *mint.Ctx, name string) {
 	}
 }
 
+// plugIsEffect reports whether a name means an effect among the plug-ins
+// found: sound goes through it, it plays no notes.
+func (a *App) plugIsEffect(name string) bool {
+	if a.plugs == nil {
+		return false
+	}
+	info, err := plughost.Resolve(a.plugs.Found(), plughost.BaseName(name))
+	return err == nil && info.Kind == plugin.Effect
+}
+
+// wantPlug loads a plug-in as what it is: an instrument or an effect.
+func (a *App) wantPlug(name string) {
+	if a.plugIsEffect(name) {
+		a.plugs.WantFX(name)
+		return
+	}
+	a.plugs.Want(name)
+}
+
 // selectedPlug is the plug-in under the cursor on the lists.
 func (a *App) selectedPlug() (name string, inSet bool, ok bool) {
 	switch a.ps.table {
@@ -472,7 +494,11 @@ func (a *App) insertControl() {
 
 // auditionPlug plays a note on a plug-in, loading it first if need be.
 func (a *App) auditionPlug(name string) {
-	a.plugs.Want(name)
+	if a.plugIsEffect(name) {
+		a.say(name+" is an effect: it makes no sound of its own — i puts with_plugin_fx in your set", false)
+		return
+	}
+	a.wantPlug(name)
 	switch a.plugs.Status(name) {
 	case plugin.Ready:
 		a.eng.AuditionPlugin(name, 60, 0.8, engine.SampleRate/2)
@@ -493,17 +519,19 @@ func (a *App) rescanPlugins() {
 	a.say("looking for plug-ins…", false)
 	go func() {
 		found, err := s.Scan()
-		n := 0
+		n, fx := 0, 0
 		for _, i := range found {
 			if i.Kind == plugin.Instrument {
 				n++
+			} else {
+				fx++
 			}
 		}
 		if err != nil {
 			a.later("looking for plug-ins: "+err.Error(), true)
 			return
 		}
-		a.later("found "+txt.Count(n, "instrument"), false)
+		a.later("found "+txt.Count(n, "instrument")+" and "+txt.Count(fx, "effect"), false)
 	}()
 }
 
@@ -568,6 +596,10 @@ func (a *App) plugKey(k key) {
 	case isRune('p'):
 		a.auditionPlug(name)
 	case isRune('i'):
+		if a.plugIsEffect(name) {
+			a.insertExample(soundItem{example: fmt.Sprintf("with_plugin_fx %q, mix: 0.5 do\n  sample :drum_snare_hard\nend", name)})
+			return
+		}
 		a.insertExample(soundItem{example: fmt.Sprintf("use_plugin %q\nplay :e3, sustain: 1", name)})
 	case isRune('x') && inSet:
 		a.plugs.Restart(name)

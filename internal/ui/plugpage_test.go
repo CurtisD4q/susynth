@@ -26,6 +26,7 @@ type fakePlugs struct {
 func (f *fakePlugs) Set(name, param string, v float64, at int) {
 	f.sets = append(f.sets, fmt.Sprintf("%s %s=%g", name, param, v))
 }
+func (f *fakePlugs) WantFX(name string)         { f.Want(name) }
 func (f *fakePlugs) Preset(name, preset string) { f.presets = append(f.presets, name+" "+preset) }
 func (f *fakePlugs) Presets(name string) ([]plugin.Preset, bool) {
 	if name != "Dexed" {
@@ -108,8 +109,12 @@ func TestPluginsPage(t *testing.T) {
 			t.Errorf("the page should show %q\n%s", want, text)
 		}
 	}
-	if strings.Contains(text, "Some Reverb") {
-		t.Error("an effect is not an instrument to play: it should not be listed")
+	// effects are listed too, marked as such: with_plugin_fx uses them
+	if !strings.Contains(text, "Some Reverb") || !strings.Contains(text, "effect") {
+		t.Errorf("an effect should be listed, as an effect\n%s", text)
+	}
+	if !a.plugIsEffect("Some Reverb") || a.plugIsEffect("Dexed") {
+		t.Error("which is an effect and which an instrument")
 	}
 	// the set's list: x restarts, l reloads a preset
 	a.ps.table, a.ps.sel = "plugset", 1
