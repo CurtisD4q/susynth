@@ -7,6 +7,14 @@
 #   sh install.sh                 for you, in ~/.local/bin
 #   sh install.sh --system        for everyone, in /usr/local (asks for sudo)
 #   VERSION=0.2.0 sh install.sh   a given release instead of the latest
+#   ATTEST=require sh install.sh  refuse unless who built it can be checked
+#   ATTEST=skip sh install.sh     check the checksum only
+#
+# Two checks. The checksum shows the download arrived whole. The build
+# attestation shows who built it: that the archive came out of pmin's
+# release workflow run for this repository, and was not put on the release
+# page some other way. The attestation is checked with the GitHub CLI when
+# it is logged in; without it the script says so and goes by the checksum.
 #
 # It uses the GitHub CLI (gh) when you are logged in, which also works while
 # the repository is private, and curl otherwise.
@@ -68,6 +76,26 @@ else
 	got=$(shasum -a 256 "$tmp/$archive" | cut -d' ' -f1)
 fi
 [ "$got" = "$want" ] || die "$archive does not match its checksum; nothing was installed"
+
+attest=${ATTEST:-auto}
+case $attest in
+auto | require | skip) ;;
+*) die "ATTEST is auto, require or skip, not $attest" ;;
+esac
+if [ "$attest" = skip ]; then
+	say "Checked against its checksum only (ATTEST=skip)."
+elif [ $via = gh ] && gh attestation verify --help >/dev/null 2>&1; then
+	if gh attestation verify "$tmp/$archive" --repo "$repo" --signer-repo CurtisD4q/pmin >"$tmp/attest.out" 2>&1; then
+		say "Verified: built by the release workflow for $repo."
+	else
+		cat "$tmp/attest.out" >&2
+		die "cannot verify who built $archive; nothing was installed. If this machine cannot reach the verification service, ATTEST=skip installs on the checksum alone."
+	fi
+elif [ "$attest" = require ]; then
+	die "ATTEST=require needs the GitHub CLI, logged in (gh auth login), new enough to have 'gh attestation'; nothing was installed"
+else
+	say "Checked against its checksum only. To also check who built it, log in with the GitHub CLI (gh auth login) and run this again."
+fi
 
 tar -C "$tmp" -xzf "$tmp/$archive"
 bin="$tmp/$name-$v-$os-$arch/$name"

@@ -13,7 +13,7 @@ permissions:
 # susynth ships for Linux, macOS and Windows, so it also builds for each.
 jobs:
   go:
-    uses: CurtisD4q/pmin/.github/workflows/go.yml@main
+    uses: CurtisD4q/pmin/.github/workflows/go.yml@v1
     secrets: inherit
     with:
       extra: >-

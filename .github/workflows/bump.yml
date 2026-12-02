@@ -15,5 +15,5 @@ permissions:
 
 jobs:
   bump:
-    uses: CurtisD4q/pmin/.github/workflows/bump.yml@main
+    uses: CurtisD4q/pmin/.github/workflows/bump.yml@v1
     secrets: inherit

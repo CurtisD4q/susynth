@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   release:
-    uses: CurtisD4q/pmin/.github/workflows/release.yml@main
+    uses: CurtisD4q/pmin/.github/workflows/release.yml@v1
     with:
       name: "susynth"
       files: ""
