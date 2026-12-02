@@ -7,7 +7,7 @@ github.com/CurtisD4q/pmin-base/selfinstall
 github.com/CurtisD4q/pmin-base/text
 github.com/CurtisD4q/pmin-base/util
 github.com/CurtisD4q/pmin-base/values
-# github.com/CurtisD4q/pmin-contracts v0.0.0-20261201004450-76fffa29725f
+# github.com/CurtisD4q/pmin-contracts v0.0.0-20261202223049-714dcdc55fd8
 ## explicit; go 1.21
 github.com/CurtisD4q/pmin-contracts/media
 # github.com/CurtisD4q/pmin-kit v0.0.0-20261201171337-f80da27da4f3
@@ -22,7 +22,7 @@ github.com/CurtisD4q/pmin-media/flac
 # github.com/CurtisD4q/pmin-sys v0.0.0-20261201035511-c7aed480f3a0
 ## explicit; go 1.21
 github.com/CurtisD4q/pmin-sys/shm
-# github.com/CurtisD4q/pmin-tools v0.0.0-20261201004840-06155ba82020
+# github.com/CurtisD4q/pmin-tools v0.0.0-20261202222441-9694822b8907
 ## explicit; go 1.21
 github.com/CurtisD4q/pmin-tools/action
 github.com/CurtisD4q/pmin-tools/helper

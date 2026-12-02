@@ -343,13 +343,19 @@ type Entry struct {
 	Commands []string  `json:"commands"`
 	// Previewed: a dry run ran first. Asked: a person was asked. Agreed:
 	// they said yes (always true for Read, which does not ask).
-	Previewed bool    `json:"previewed,omitempty"`
-	Asked     bool    `json:"asked,omitempty"`
-	Agreed    bool    `json:"agreed"`
-	Ran       int     `json:"ran"` // how many steps ran
-	Exit      int     `json:"exit"`
-	Seconds   float64 `json:"seconds"`
-	Error     string  `json:"error,omitempty"`
+	Previewed bool `json:"previewed,omitempty"`
+	Asked     bool `json:"asked,omitempty"`
+	Agreed    bool `json:"agreed"`
+	// Started marks the entry written before the steps of a Change or
+	// Destroy action ran: nothing changes without a record that it was
+	// about to. The entry that follows it, with the same Time and Name,
+	// says how it ended; a Started entry with none after it is an action
+	// that was cut off part-way.
+	Started bool    `json:"started,omitempty"`
+	Ran     int     `json:"ran"` // how many steps ran
+	Exit    int     `json:"exit"`
+	Seconds float64 `json:"seconds"`
+	Error   string  `json:"error,omitempty"`
 }
 
 // Recorder keeps entries.
@@ -381,13 +387,22 @@ var (
 	ErrNoExecutor = errors.New("nothing to run commands with")
 	ErrNoAsker    = errors.New("this action changes things, and there is no one to ask")
 	ErrDeclined   = errors.New("not agreed to; nothing was run")
+	// ErrNoRecorder: only a Read action may run without a Recorder.
+	ErrNoRecorder = errors.New("this action changes things, and there is nowhere to record it; nothing was run")
+	// ErrNotRecorded wraps the Recorder's error when the record could not
+	// be written before the steps ran.
+	ErrNotRecorded = errors.New("this action could not be recorded; nothing was run")
 )
 
 // Doer carries an action through: plan, preview, ask, run, record.
 type Doer struct {
-	Exec   Executor
-	Ask    Asker    // needed for any action above Read
-	Record Recorder // optional
+	Exec Executor
+	Ask  Asker // needed for any action above Read
+	// Record is needed for any action above Read: a Change or Destroy
+	// action is recorded before its steps run, and is refused when there is
+	// no Recorder or the record cannot be written. A Read action is
+	// recorded when there is a Recorder and runs without one.
+	Record Recorder
 	// Now, optional, is the clock (tests set it).
 	Now func() time.Time
 }
@@ -421,6 +436,8 @@ func (d Doer) Prepare(ctx context.Context, a Action) Prepared {
 		p.Err = err
 	case d.Exec == nil:
 		p.Err = ErrNoExecutor
+	case a.Risk > Read && d.Record == nil:
+		p.Err = ErrNoRecorder
 	case a.Preview != nil:
 		r := d.Exec.Run(ctx, a.Preview)
 		p.Preview = &r
@@ -430,7 +447,10 @@ func (d Doer) Prepare(ctx context.Context, a Action) Prepared {
 
 // Finish runs a prepared action's steps if agreed is true (Read actions
 // are always agreed), stopping at the first that fails, and records the
-// attempt whatever happened.
+// attempt whatever happened. A Change or Destroy action is recorded twice:
+// once before its steps run (Entry.Started), so that nothing changes
+// without a record, and once with how it ended. If that first record
+// cannot be written, no step runs.
 func (d Doer) Finish(ctx context.Context, p Prepared, agreed bool) Outcome {
 	a := p.Action
 	if p.start.IsZero() {
@@ -439,6 +459,24 @@ func (d Doer) Finish(ctx context.Context, p Prepared, agreed bool) Outcome {
 	out := Outcome{Plan: p.Plan, Preview: p.Preview, Err: p.Err}
 	if out.Err == nil && a.Risk > Read && !agreed {
 		out.Err = ErrDeclined
+	}
+	entry := func() Entry {
+		return Entry{Time: p.start, Name: a.Name, Target: a.Target, Risk: a.Risk.String(),
+			Commands: out.Plan.Commands, Previewed: out.Preview != nil, Asked: a.Risk > Read && p.Err == nil}
+	}
+	if out.Err == nil && a.Risk > Read {
+		// Finish can be reached without Prepare having checked this.
+		if d.Record == nil {
+			out.Err = ErrNoRecorder
+		} else {
+			e := entry()
+			e.Agreed, e.Started = true, true
+			if err := d.Record.Record(e); err != nil {
+				out.RecordErr = err
+				out.Err = fmt.Errorf("%w: %v", ErrNotRecorded, err)
+				return out
+			}
+		}
 	}
 	if out.Err == nil {
 		out.Agreed = true
@@ -455,9 +493,8 @@ func (d Doer) Finish(ctx context.Context, p Prepared, agreed bool) Outcome {
 		}
 	}
 	if d.Record != nil {
-		e := Entry{Time: p.start, Name: a.Name, Target: a.Target, Risk: a.Risk.String(),
-			Commands: out.Plan.Commands, Previewed: out.Preview != nil, Asked: a.Risk > Read && p.Err == nil,
-			Agreed: out.Agreed, Ran: len(out.Results), Seconds: d.now().Sub(p.start).Seconds()}
+		e := entry()
+		e.Agreed, e.Ran, e.Seconds = out.Agreed, len(out.Results), d.now().Sub(p.start).Seconds()
 		if n := len(out.Results); n > 0 {
 			e.Exit = out.Results[n-1].Exit
 			if err := out.Results[n-1].Err; err != nil {
@@ -474,8 +511,9 @@ func (d Doer) Finish(ctx context.Context, p Prepared, agreed bool) Outcome {
 
 // Do carries a through: Prepare, ask (never for a Read action, and never
 // without an Asker for any other), Finish. It never runs a step of a
-// Change or Destroy action unless the Asker agreed, and records the
-// attempt whether it ran, failed or was declined.
+// Change or Destroy action unless the Asker agreed and the record that it
+// is about to run was written, and records the attempt whether it ran,
+// failed or was declined.
 func (d Doer) Do(ctx context.Context, a Action) Outcome {
 	p := d.Prepare(ctx, a)
 	if p.NeedsAsking() && d.Ask == nil {
