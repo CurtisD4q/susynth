@@ -10,7 +10,7 @@ Sonic Pi play with nothing left out. Beyond Sonic Pi, it hosts **CLAP and VST3 p
 plays **SFZ instruments**, has a **mixing desk**, **send buses** and **sidechain**, arranges
 songs in **sections**, and keeps time with others over **Ableton Link**.
 
-**Install:** `curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh` (Linux and macOS; [more ways below](#install)).
+**Install:** `curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh` (Linux; there are macOS builds too, which are not tested; [more ways below](#install)).
 
 ```ruby
 use_bpm 120
@@ -92,7 +92,7 @@ Sonic Pi's ADSR envelope (`attack:`, `decay:`, `sustain:`, `release:` and their 
 
 ## Install
 
-One command downloads the latest release, checks it against its checksum and installs it (Linux and macOS):
+One command downloads the latest release, checks it against its checksum and installs it (Linux; the macOS builds are not tested):
 
 ```
 curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh
@@ -114,7 +114,7 @@ To **run** a prebuilt binary:
 
 | What | Needed? | Details |
 |---|---|---|
-| Operating system | Yes | Linux (x86-64 or ARM64) or macOS (Intel or Apple Silicon). On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
+| Operating system | Yes | Linux (x86-64 or ARM64): where susynth is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, installed on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
 | Disk space | Yes | About 20 MB for the program, plus about 85 MB of cache the first time Ruby is compiled. |
