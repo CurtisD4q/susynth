@@ -10,7 +10,25 @@ import (
 	"github.com/susynth/susynth/internal/rubyvm"
 )
 
-const gutterW = 4
+// gutterDigitsMax is the most digits a line number is shown with.
+const gutterDigitsMax = 4
+
+// gutterDigits is how many digits the line numbers of a file of n lines
+// take: two for a short file, growing to four as the file does.
+func gutterDigits(n int) int {
+	d := 2
+	for lim := 100; n >= lim && d < gutterDigitsMax; lim *= 10 {
+		d++
+	}
+	return d
+}
+
+// lineNumber is line n as the gutter shows it: set to the right in d
+// cells. A file past 9999 lines shows each number's last four digits.
+func lineNumber(n, d int) string {
+	s := fmt.Sprintf("%*d", d, n)
+	return s[len(s)-d:]
+}
 
 func (a *App) sinkName() string {
 	au := "no audio"
@@ -43,6 +61,9 @@ func (a *App) drawEditor(f *frame, x, y, w, h int) (int, int) {
 	if textH < 1 {
 		textH = 1
 	}
+	// The mark, the numbers, a space: wide enough for the last line's number.
+	digits := gutterDigits(len(a.ed.lines))
+	gutterW := digits + 2
 	textW := w - gutterW - 1
 	a.ed.scroll(textW, textH)
 
@@ -74,7 +95,7 @@ func (a *App) drawEditor(f *frame, x, y, w, h int) (int, int) {
 			f.put(x, yy, '┊', th.Keyword.over(base))
 			num = th.Keyword.over(base)
 		}
-		f.text(x+1, yy, fmt.Sprintf("%2d", row+1), num, 2)
+		f.text(x+1, yy, lineNumber(row+1, digits), num, digits)
 		a.drawCode(f, x+gutterW, yy, a.ed.lines[row], a.ed.left, textW, base)
 		if _, on := lit[row]; on {
 			// the sound this line made is starting now
@@ -82,7 +103,7 @@ func (a *App) drawEditor(f *frame, x, y, w, h int) (int, int) {
 			for c := max(s, a.ed.left); c < e && c-a.ed.left < textW; c++ {
 				f.tint(x+gutterW+c-a.ed.left, yy, style{fg: th.Lit.fg, bg: th.Lit.bg, bold: true})
 			}
-			f.text(x+1, yy, fmt.Sprintf("%2d", row+1), th.Lit, 2)
+			f.text(x+1, yy, lineNumber(row+1, digits), th.Lit, digits)
 		}
 		// selection: the selected characters, plus one cell for a selected line break
 		for c := a.ed.left; c <= len(a.ed.lines[row]) && c-a.ed.left < textW; c++ {
