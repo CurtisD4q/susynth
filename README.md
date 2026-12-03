@@ -482,7 +482,7 @@ When the pane doesn't have the keys, a faint `▸` marks the loop your cursor is
 Open the Mixer page (`Alt+m`, then pick Mixer). It is a mixing desk: a channel strip for every
 loop that is playing, then the master.
 
-![The Mixer: a strip for each loop, showing what plays it (Dexed, Surge XT, sfizz) and its effects, then the master and its controls](screenshots/mixer.png)
+![The Mixer: a strip for each loop, showing what plays it and its effects (Dexed, Surge XT and sfizz are not installed here, so they show !), then the master and its controls](screenshots/mixer.png)
 
 * **A strip** has the loop's fader, a level meter beside it, mute, solo, its filter, the
   effects it plays through (`with_fx` and plug-in effects, by name), and what is making its
@@ -521,7 +521,7 @@ and filters, and plug-in controls, whether from the keys, the Mixer, a plug-in's
 learnt MIDI knob. A control that was swept (a knob turned, a key held) is written as one
 glide to where it went, not as every step:
 
-![Alt+w after a few moves: the drums fader pulled down and up again, :keys muted, and Dexed's Cutoff turned down, each sweep written as one glide](screenshots/moves.png)
+![Alt+w after a few moves: the drums fader pulled down and up again, :keys muted, and the hall reverb's Decay turned down; a quick sweep is written as one glide](screenshots/moves.png)
 
 `over:` is in beats and works on `track_level`, `track_filter` and `plugin_set` in your own
 code too, as does `amp_slide:` (and `hpf_slide:`, `lpf_slide:`) on `set_mixer_control!`. The
@@ -699,7 +699,7 @@ use_plugin sfz: "piano"                         # an SFZ instrument, played by s
 use_plugin "Dexed#2"                            # a second copy of Dexed, with its own sound
 ```
 
-![examples/plugins.rb playing: Dexed, Surge XT and sfizz on three loops, a shared hall reverb and a plate reverb plug-in](screenshots/play-plugins.png)
+![examples/plugins.rb playing on a computer without Dexed, Surge XT or sfizz: those three loops show !, and :prophet plays them; the Dragonfly hall and plate reverbs are installed](screenshots/play-plugins.png)
 
 A note is held for its `attack + decay + sustain + release` (1 beat when none is given) and
 then let go; the fade after that is the plug-in's own. `synth :saw` still plays a built-in
@@ -735,7 +735,7 @@ swaps to the plug-in's presets, where `p` loads one and plays a note and `i` put
 
 | | |
 |---|---|
-| ![Dexed's controls: Cutoff turned down to 0.84 with -, with the MIDI knob cc21 learnt for it](screenshots/plugin-controls.png) **A plug-in's controls:** each with its range, where it starts, and what it is set to; `cc21` is the MIDI knob learnt for it. | ![Surge XT's presets with "pad" in their name, and the folder each is kept in](screenshots/plugin-presets.png) **A plug-in's presets:** `/` searches them; `p` loads one and plays it. |
+| ![Dragonfly Hall Reverb's controls: Decay turned down to 0.706 with -, with the MIDI knob cc21 learnt for it](screenshots/plugin-controls.png) **A plug-in's controls:** each with its range, where it starts, and what it is set to; `cc21` is the MIDI knob learnt for it. | ![Presets saved for Dragonfly Hall Reverb with "hall" in their name, and the plug-in each is for](screenshots/plugin-presets.png) **A plug-in's presets:** `/` searches them; `p` loads one and plays it. |
 
 ### A plug-in's sound
 
