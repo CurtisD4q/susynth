@@ -240,6 +240,23 @@ func (a Action) Validate() error {
 		if err := a.Preview.Validate(); err != nil {
 			return fmt.Errorf("preview: %w", err)
 		}
+		// A preview runs without asking, whatever the action's risk.
+		for _, c := range a.Preview {
+			if why := Changes(c); why != "" {
+				return fmt.Errorf("the preview must only read, and %s", why)
+			}
+		}
+	}
+	// A Read action runs without asking, so it may not hold a command
+	// known to change something: its risk would be understated.
+	if a.Risk == Read {
+		for i, s := range a.Steps {
+			for _, c := range s {
+				if why := Changes(c); why != "" {
+					return fmt.Errorf("step %d is marked as a read, and %s; mark the action as a change", i+1, why)
+				}
+			}
+		}
 	}
 	for i, u := range a.Undo {
 		if err := u.Validate(); err != nil {
