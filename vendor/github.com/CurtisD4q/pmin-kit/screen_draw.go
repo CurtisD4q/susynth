@@ -75,7 +75,7 @@ func (ss *screenSession) followCursor(w int) {
 		before, beforeRow := s.focusSig(), s.selSig()
 		st := s.uiAt(0)
 		ss.st = st
-		st.items = filterRows(st.flatten(s.Sections, cw, s.SectionSpacing), st.filter)
+		st.items = filterRows(st.flatten(s.Sections, cw, s.plainSpacing()), st.filter)
 		ss.clamp()
 		s.noteSelection(st)
 		s.noteFocusSelection()
@@ -250,7 +250,7 @@ func (ss *screenSession) draw(h, w int) {
 	}
 	ss.st = ss.screen.uiAt(0)
 	ss.st.page = paneAvail
-	items := filterRows(ss.st.flatten(ss.screen.Sections, cw, ss.screen.SectionSpacing), ss.st.filter)
+	items := filterRows(ss.st.flatten(ss.screen.Sections, cw, ss.screen.plainSpacing()), ss.st.filter)
 	ss.st.items = items
 	sel := selectable(items)
 	ss.clamp()

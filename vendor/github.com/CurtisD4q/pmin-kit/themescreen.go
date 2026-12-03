@@ -103,6 +103,13 @@ func ThemeScreen() *Screen {
 		lookSaved = look.Name
 	}
 	lookShowing := look.Name
+	const dotsLabel, chipsLabel = "dots — a dot and the text", "chips — a tinted block, with the dot"
+	badgesSaved := theme.BadgeStyle()
+	badgesBefore := chips()
+	badgesShowing := "dots"
+	if badgesBefore {
+		badgesShowing = "chips"
+	}
 	lookOptions := make([]string, len(Looks))
 	lookByLabel := map[string]string{}
 	for i, l := range Looks {
@@ -143,7 +150,7 @@ func ThemeScreen() *Screen {
 		Title: "Theme",
 		Sections: []Section{
 			{Rows: []Row{
-				Note("Choose a theme and a look to see them now. Use this theme saves both for every Mint app."),
+				Note("Choose a theme, a look and how footer badges are drawn to see them now. Use this theme saves them for every Mint app."),
 				Radio(RadioOpts{
 					ID:      "theme",
 					Label:   "Themes",
@@ -168,13 +175,31 @@ func ThemeScreen() *Screen {
 						}
 					},
 				}),
+				Radio(RadioOpts{
+					ID:      "badges",
+					Label:   "Footer badges",
+					Options: []string{dotsLabel, chipsLabel},
+					Get: func() string {
+						if badgesShowing == "chips" {
+							return chipsLabel
+						}
+						return dotsLabel
+					},
+					Set: func(label string) {
+						badgesShowing = "dots"
+						if label == chipsLabel {
+							badgesShowing = "chips"
+						}
+						setChips(badgesShowing == "chips")
+					},
+				}),
 			}},
 			{Rows: []Row{
 				Action(ActionOpts{
 					ID:    "save",
 					Label: "Use this theme",
 					Get: func() string {
-						if showing == saved && lookShowing == lookSaved {
+						if showing == saved && lookShowing == lookSaved && badgesShowing == badgesSaved {
 							return "saved"
 						}
 						return "not saved"
@@ -188,7 +213,12 @@ func ThemeScreen() *Screen {
 							ToastError("Could not save the look: " + err.Error())
 							return
 						}
-						saved, lookSaved = showing, lookShowing
+						if err := theme.SetBadgeStyle(badgesShowing); err != nil {
+							ToastError("Could not save the badge style: " + err.Error())
+							return
+						}
+						saved, lookSaved, badgesSaved = showing, lookShowing, badgesShowing
+						badgesBefore = badgesShowing == "chips"
 						before, beforeName = basePalette, showing
 						lookBefore, lookBeforeName = look, ""
 						Toast(fmt.Sprintf("Theme %s with the %s look saved", showing, lookShowing))
@@ -207,6 +237,11 @@ func ThemeScreen() *Screen {
 						SetLook(lookBefore)
 						shownLook = lookBeforeName
 						lookShowing = lookBefore.Name
+						setChips(badgesBefore)
+						badgesShowing = "dots"
+						if badgesBefore {
+							badgesShowing = "chips"
+						}
 					},
 				}),
 			}},

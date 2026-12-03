@@ -4,13 +4,13 @@
 
       ▸ Now                                                                                                                                      ▶ night-drive
         Next                                                                                                                                            opener
-  ▶   ┄ Set list
-  ≡       #  Set           State
-  ●       ─  ────────────  ────────────
-  ♪     ▶ 1  night-drive   live
-  ⚙       2  opener
-  ?     ! 3  gone-missing  file missing
-  ◈
+  ▶
+  ≡   ┄ Set list
+  ●       #  Set           State
+  ♪       ─  ────────────  ────────────
+  ⚙     ▶ 1  night-drive   live
+  ?       2  opener
+  ◈     ! 3  gone-missing  file missing
   ▮
   ◆
 

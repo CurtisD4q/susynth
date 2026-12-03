@@ -224,6 +224,11 @@ func taskBadges() []Badge {
 		t := running[0]
 		text := t.title
 		if pct, ok := t.Percent(); ok {
+			if hideKeys {
+				// With the keys out of the footer there is room for a bar.
+				text = Truncate(text, 20) + " " + BarText(8, float64(pct)/100) + fmt.Sprintf(" %d%%", pct)
+				return []Badge{{Text: text, Kind: BadgeInfo}}
+			}
 			text += fmt.Sprintf(" %d%%", pct)
 		} else {
 			text += " …"
@@ -308,7 +313,13 @@ func TasksPane() *Pane {
 				hint = "stop"
 			}
 			rows = append(rows, Action(ActionOpts{
-				ID: fmt.Sprintf("task-%p", t), Label: t.title, Hint: hint, Get: t.summary,
+				ID: fmt.Sprintf("task-%p", t), Label: t.title, Hint: hint,
+				Get: func() string {
+					if pct, ok := t.Percent(); ok && t.Running() {
+						return BarText(6, float64(pct)/100) + " " + t.summary()
+					}
+					return t.summary()
+				},
 				Alert: t.State() == TaskFailed,
 				Does: func() string {
 					if t.Running() {

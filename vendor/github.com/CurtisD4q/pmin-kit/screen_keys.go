@@ -31,7 +31,14 @@ func (ss *screenSession) takeNav() *screenResult {
 	case "float":
 		p, w, h := ss.nav.float, ss.nav.fw, ss.nav.fh
 		ss.nav.float = nil
-		ss.screen.OpenFloat(p, w, h)
+		switch ss.nav.fkind {
+		case "stack":
+			ss.screen.StackFloat(p, w, h)
+		case "drawer":
+			ss.screen.OpenDrawer(p, w)
+		default:
+			ss.screen.OpenFloat(p, w, h)
+		}
 		return nil
 	case "pages":
 		if len(ss.screen.rail) > 0 {

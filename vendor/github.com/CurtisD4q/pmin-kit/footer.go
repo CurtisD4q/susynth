@@ -3,6 +3,7 @@ package mint
 import (
 	"fmt"
 	"github.com/CurtisD4q/pmin-kit/term"
+	"github.com/CurtisD4q/pmin-kit/theme"
 	"strings"
 	"sync"
 	"time"
@@ -46,12 +47,46 @@ func (b Badge) render() string {
 	case BadgeIdle:
 		dot, col = "○", C.Muted
 	}
+	if chips() {
+		bg := C.SelBg
+		switch tint := map[BadgeKind]string{BadgeInfo: C.ChipInfo, BadgeOK: C.ChipOK, BadgeWarn: C.ChipWarn, BadgeError: C.ChipErr, BadgeIdle: C.ChipIdle}[b.Kind]; {
+		case tint != "":
+			bg = tint
+		}
+		// The dot stays: on or off shows by its shape, not by colour alone.
+		return bg + " " + col + dot + " " + C.Text + b.Text + " " + term.Reset
+	}
 	return col + dot + term.Reset + " " + C.Muted + b.Text + term.Reset
 }
 
-func (b Badge) width() int { return 2 + VLen(b.Text) }
+func (b Badge) width() int {
+	if chips() {
+		return 4 + VLen(b.Text)
+	}
+	return 2 + VLen(b.Text)
+}
 
 const badgeGap = "   "
+
+// Footer badges are drawn as dots and text, or as chips: a block in a
+// faint tint of the state's colour, holding the dot and the text. Which is
+// the person's choice, on the Theme page, kept in the theme file ("badges
+// = chips") for every Mint app. Dots are the default.
+var badgeStyle struct {
+	once  sync.Once
+	chips bool
+}
+
+func chips() bool {
+	badgeStyle.once.Do(func() { badgeStyle.chips = theme.BadgeStyle() == "chips" })
+	return badgeStyle.chips && C.Text != ""
+}
+
+// setChips shows badges as chips, or not, from now on.
+func setChips(on bool) {
+	badgeStyle.once.Do(func() {})
+	badgeStyle.chips = on
+}
 
 func callStatus(fn func() []Badge) (out []Badge) {
 	if fn == nil {

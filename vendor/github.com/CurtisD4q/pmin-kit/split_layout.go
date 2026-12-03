@@ -23,6 +23,20 @@ type panePlan struct {
 	content bool
 }
 
+// plainSpacing is the blank lines before every named section but the
+// first on a screen without panes: one, unless the screen asks for more or
+// (with a negative SectionSpacing) for none. One rule for every screen, so
+// sections never sit hard against each other.
+func (s *Screen) plainSpacing() int {
+	switch {
+	case s == nil || s.SectionSpacing < 0:
+		return 0
+	case s.SectionSpacing == 0:
+		return 1
+	}
+	return s.SectionSpacing
+}
+
 // splitSpacing is the blank lines before every named section but the first
 // inside a pane. A negative SectionSpacing still means none. Otherwise a
 // pane screen uses two, so sections sit the same distance apart as panes.

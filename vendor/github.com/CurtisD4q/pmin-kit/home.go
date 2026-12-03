@@ -134,8 +134,10 @@ type App struct {
 	// and Start come first. See session.go.
 	Remember bool
 
-	parked map[int][]*Screen // KeepPages: the open pages not on show, by item (1 is the first)
-	reopen map[int]bool      // Remember: pages open last time and not yet shown in this run
+	parked map[int][]*Screen      // KeepPages: the open pages not on show, by item (1 is the first)
+	reopen map[int]bool           // Remember: pages open last time and not yet shown in this run
+	splits map[string]map[int]int // Remember: how each page's panes were resized, by page
+	roots  map[int]*Screen        // Remember: each page's own screen, by item, to read its sizes from
 }
 
 const homeBlock = 3
@@ -527,6 +529,19 @@ func (a *App) Run() {
 					if item.Icon != "" {
 						scr.Icon = item.Icon
 					}
+					if a.Remember {
+						// The pane sizes the person left this page with.
+						if was := a.splits[item.Label]; len(was) > 0 && scr.bias == nil {
+							scr.bias = map[int]int{}
+							for pane, rows := range was {
+								scr.bias[pane] = rows
+							}
+						}
+						if a.roots == nil {
+							a.roots = map[int]*Screen{}
+						}
+						a.roots[choice] = scr
+					}
 					stack = append(stack, scr)
 				}
 			}
@@ -534,7 +549,7 @@ func (a *App) Run() {
 		if start == 0 {
 			start = a.Start
 		}
-		a.reopen = nil
+		a.reopen, a.splits, a.roots = nil, nil, nil
 		if a.Remember {
 			was, others := a.loadSession()
 			a.reopen = others
@@ -593,6 +608,7 @@ func (a *App) Run() {
 					continue
 				}
 				closeWork(all, keep)
+				a.saveSession(sel) // with the pane sizes as they are now
 				return ""
 			case "back":
 				if a.NoHome && len(stack) == 1 {

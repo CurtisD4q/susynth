@@ -97,7 +97,32 @@ func popup(bd *backdrop, h, w, bh, bw int, title, keys string) (root, box *canva
 	}
 	paintBoxEdge(root, top, left, right, boxLabel{title: CleanLine(title)}, true, true)
 	paintKeysEdge(root, bottom, left, right, keys)
+	paintShadow(root, h, w, top, bottom, left, right)
 	return root, root.area(top, left, bw)
+}
+
+// paintShadow is the shadow a box casts on the page behind it: a cell to
+// its right and half a row beneath, set off down and right, in the theme's
+// Shadow. It is what lifts a pop-up off the page. A theme with no Shadow
+// (16 colours, no colour) and the plain looks have none, and it is left
+// off where the screen has no room for it.
+func paintShadow(cv *canvas, h, w, top, bottom, left, right int) {
+	if C.Shadow == "" || look.Name == "ascii" || look.Name == "minimal" {
+		return
+	}
+	if right+1 <= w {
+		cell := C.Shadow + " " + term.Reset
+		for r := top + 1; r <= min(bottom, h); r++ {
+			cv.put(r, right+1, cell)
+		}
+	}
+	if bottom+1 <= h {
+		// The upper half of the row only, in the shadow's colour as ink.
+		ink := strings.Replace(C.Shadow, "[48;", "[38;", 1)
+		if n := min(right+1, w) - (left + 1) + 1; n > 0 && ink != C.Shadow {
+			cv.put(bottom+1, left+1, ink+strings.Repeat("▀", n)+term.Reset)
+		}
+	}
 }
 
 // paintKeysEdge is a box's bottom border with the keys set into it at the
