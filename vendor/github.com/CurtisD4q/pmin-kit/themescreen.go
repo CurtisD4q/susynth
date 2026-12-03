@@ -20,8 +20,8 @@ const themeItemLabel = "Theme"
 
 // themeDescs say what each theme looks like.
 var themeDescs = map[string]string{
-	"default-dark":        "Mint's purple, for dark terminals",
-	"default-light":       "Mint's purple, for light terminals",
+	"default-dark":        "pale pastel blue, for dark terminals",
+	"default-light":       "deep pastel blue, for light terminals",
 	"terminal":            "your terminal's own 16 colours",
 	"nord":                "cool blues",
 	"gruvbox":             "warm, retro",

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"math"
 	"testing"
 
 	"github.com/CurtisD4q/pmin-kit/palettetest"
@@ -55,3 +56,76 @@ func TestSharedThemes(t *testing.T) {
 
 // Colours come from the theme, not from escape codes written here.
 func TestPalette(t *testing.T) { palettetest.Check(t, "../..") }
+
+// The two default themes colour code as a code editor does: each kind of
+// code its own colour, readable on the theme's page and on the cursor row
+// (comments, which may be skipped, at 3 to 1 on the cursor row).
+func TestDefaultCodeColours(t *testing.T) {
+	ratio := contrastOf
+	for _, name := range []string{"default-dark", "default-light"} {
+		th := themeByName(name)
+		spec, _ := theme.RGB(name)
+		page, row := rgb(spec["bg"]), th.CursorRow.bg
+		roles := map[string]style{"keyword": th.Keyword, "call": th.Call, "symbol": th.Symbol, "string": th.String,
+			"number": th.Number, "label": th.Label, "comment": th.Comment}
+		seen := map[int32]string{}
+		for role, s := range roles {
+			if s.fg < rgbBit {
+				t.Errorf("%s %s is not an exact colour", name, role)
+				continue
+			}
+			if other, dup := seen[s.fg]; dup {
+				t.Errorf("%s: %s and %s share a colour", name, role, other)
+			}
+			seen[s.fg] = role
+			want := 4.5
+			if c := ratio(s.fg, page); c < want {
+				t.Errorf("%s %s is %.2f to 1 on the page", name, role, c)
+			}
+			if role == "comment" {
+				want = 3
+			}
+			if c := ratio(s.fg, row); c < want {
+				t.Errorf("%s %s is %.2f to 1 on the cursor row", name, role, c)
+			}
+		}
+	}
+}
+
+// On a light page every loop's colour reads at 4.5 to 1.
+func TestLoopColoursOnLightPages(t *testing.T) {
+	for _, name := range []string{"default-light", "solarized-light", "high-contrast-light"} {
+		th := themeByName(name)
+		spec, _ := theme.RGB(name)
+		if !th.LightPage {
+			t.Fatalf("%s is not marked light", name)
+		}
+		for i := 1; i <= 8; i++ {
+			if c := contrastOf(th.loopColour(i), rgb(spec["bg"])); c < 4.5 {
+				t.Errorf("%s loop %d is %.2f to 1", name, i, c)
+			}
+		}
+	}
+	if themeByName("default-dark").LightPage {
+		t.Error("default-dark is marked light")
+	}
+}
+
+// contrastOf is the WCAG contrast of two exact colours.
+func contrastOf(a, b int32) float64 {
+	lum := func(n int32) float64 {
+		ch := func(v int32) float64 {
+			x := float64(v&255) / 255
+			if x <= 0.03928 {
+				return x / 12.92
+			}
+			return math.Pow((x+0.055)/1.055, 2.4)
+		}
+		return 0.2126*ch(n>>16) + 0.7152*ch(n>>8) + 0.0722*ch(n)
+	}
+	x, y := lum(a), lum(b)
+	if x < y {
+		x, y = y, x
+	}
+	return (x + 0.05) / (y + 0.05)
+}

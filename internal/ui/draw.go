@@ -159,13 +159,13 @@ func (a *App) drawCode(f *frame, x, y int, line []rune, left, w int, base style)
 				}
 			}
 		case r == ':' && i+1 < len(line) && (unicode.IsLetter(line[i+1]) || line[i+1] == '_') && (i == 0 || !isIdent(line[i-1]) && line[i-1] != ':'):
-			put(i, r, th.String)
+			put(i, r, th.Symbol)
 			for i++; i < len(line) && (isIdent(line[i]) || line[i] == '?'); i++ {
-				put(i, line[i], th.String)
+				put(i, line[i], th.Symbol)
 			}
 		case unicode.IsDigit(r) && (i == 0 || !isIdent(line[i-1])):
 			for ; i < len(line) && (unicode.IsDigit(line[i]) || line[i] == '.'); i++ {
-				put(i, line[i], th.Modifier)
+				put(i, line[i], th.Number)
 			}
 		case isIdent(r):
 			j := i
@@ -177,17 +177,17 @@ func (a *App) drawCode(f *frame, x, y int, line []rune, left, w int, base style)
 			label := j < len(line) && line[j] == ':' && (j+1 >= len(line) || line[j+1] != ':')
 			switch {
 			case label:
-				s = th.Modifier
+				s = th.Label
 			case rubyKeywords[word]:
 				s = th.Keyword
 			case soundWords[word]:
-				s = style{fg: th.Text.fg, bg: th.Text.bg, bold: true}
+				s = th.Call
 			}
 			for ; i < j; i++ {
 				put(i, line[i], s)
 			}
 			if label {
-				put(i, ':', th.Modifier)
+				put(i, ':', th.Label)
 				i++
 			}
 		default:
@@ -254,7 +254,7 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 		}
 		yy := y + 1 + row*block
 		quiet := t.Mute || (anySolo && !t.Solo)
-		col := st(rollColor(t.ID), -1) // the loop's colour, as on the piano roll
+		col := st(a.th.loopColour(t.ID), -1) // the loop's colour, as on the piano roll
 		if quiet {
 			col = th.Muted
 		}

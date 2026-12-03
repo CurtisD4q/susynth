@@ -13,7 +13,7 @@ import (
 )
 
 // C is the active palette. It starts as the theme selected in
-// ~/.config/mint-interfaces/theme.conf (the default purple if none),
+// ~/.config/mint-interfaces/theme.conf (default-dark, pale blue, if none),
 // quantised to the terminal's probed colour depth when necessary.
 //
 // The quantiser is not used here: at package initialisation rt.profile has

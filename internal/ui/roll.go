@@ -18,11 +18,22 @@ import (
 
 var rollColors = []int32{114, 110, 214, 176, 116, 222, 203, 147}
 
-func rollColor(track int) int32 {
+// rollColorsLight are the same eight, deep enough to read on a light page.
+var rollColorsLight = []int32{
+	rgbBit | 20<<16 | 120<<8 | 50, rgbBit | 40<<16 | 90<<8 | 170, rgbBit | 170<<16 | 90<<8 | 0, rgbBit | 140<<16 | 50<<8 | 160,
+	rgbBit | 0<<16 | 115<<8 | 125, rgbBit | 125<<16 | 95<<8 | 0, rgbBit | 185<<16 | 30<<8 | 40, rgbBit | 80<<16 | 70<<8 | 180,
+}
+
+// loopColour is a loop's own colour, on the piano roll and in Tracks.
+func (t *Theme) loopColour(track int) int32 {
 	if track <= 0 {
-		return 250
+		return t.Muted.fg
 	}
-	return rollColors[(track-1)%len(rollColors)]
+	list := rollColors
+	if t.LightPage {
+		list = rollColorsLight
+	}
+	return list[(track-1)%len(list)]
 }
 
 var drumOrder = map[string]int{"bd": 0, "sn": 1, "cp": 2, "rim": 3, "hh": 4, "oh": 5, "tom": 6, "tom:4": 7, "tom:8": 8, "cb": 9}
@@ -252,7 +263,7 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 			}
 			yy = y + 1 + r
 		}
-		col := rollColor(n.Track)
+		col := a.th.loopColour(n.Track)
 		if n.Muted {
 			col = 240
 		}
@@ -276,7 +287,7 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 func (a *App) drawRollLegend(f *frame, x, y, w int, v engine.View) {
 	cx := x
 	for _, t := range v.Tracks {
-		col := rollColor(t.ID)
+		col := a.th.loopColour(t.ID)
 		if t.Mute {
 			col = 240
 		}
