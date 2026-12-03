@@ -155,8 +155,21 @@ func TestKeyLinesFit80Columns(t *testing.T) {
 	press(a, altKey('c'))
 	check("tracks", a, pagePlay)
 	press(a, escKey)
-	if l := a.drawText(80, 24)[23]; !strings.Contains(l, "^E run") || !strings.Contains(l, "^Q quit") {
-		t.Errorf("the Play page's footer at 80 columns: %q", l)
+	// The footer itself names no keys; every key a page's line has is on
+	// the Help page.
+	if l := a.drawText(80, 24)[23]; strings.Contains(l, "^E run") || strings.Contains(l, "^Q quit") {
+		t.Errorf("the Play page's footer still names keys: %q", l)
+	}
+	var help strings.Builder
+	for _, l := range helpLines {
+		help.WriteString(l.key + " " + l.text + "\n")
+	}
+	for _, k := range []string{"^E", "^G", "^P", "^R", "^S", "Alt+c", "Alt+m", "^Q", "a add to the set list", "n new", "d delete", "Enter preview", "i insert",
+		"←→ change", "u mute", "s solo", ", . filter", "0 back to 100%", "Tab the master", "MIDI learn", "+ - change", "p play", "/ search", "← back",
+		"r look again", "l reload", "Enter go live", "i mix in", "[ ] reorder", "d remove", "k stop", "Enter go to its code", "Esc back to the editor", "q closes it", "Esc cancel"} {
+		if !strings.Contains(help.String(), k) {
+			t.Errorf("the Help page lacks %q", k)
+		}
 	}
 }
 

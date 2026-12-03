@@ -54,6 +54,9 @@ func currentActivity() (string, string, bool) {
 // typed), a toast or the work in progress, or the badges, on row h-1, and
 // the keys on row h, the screen's last.
 func (c *canvas) footer2(h, w int, hints string, status []Badge, line string) {
+	if hideKeys {
+		hints = ""
+	}
 	room := max(0, w-4)
 	c.put(h-1, 2, strings.Repeat(" ", max(0, w-2)))
 	c.put(h, 2, strings.Repeat(" ", max(0, w-2)))

@@ -63,6 +63,7 @@ func (ss *screenSession) keyList() []keyLine {
 	group("Rows")
 	add("Enter", "open the row, or change it")
 	add("Space", "tick or change the row")
+	add("← →", "change the row's value")
 	add("y", "copy the row")
 	if ss.ownKey("/") == nil {
 		add("/", "filter the list; Esc clears the filter")
@@ -84,6 +85,31 @@ func (ss *screenSession) keyList() []keyLine {
 			add(k.Key, does)
 		}
 	}
+
+	group("On a wide table")
+	add("← →", "scroll sideways")
+	add("H  L", "make the column narrower or wider")
+
+	group("While changing a row")
+	add("type", "the new value")
+	add("Enter", "save it")
+	add("Esc", "leave it as it was")
+
+	if ss.ownKey("/") == nil {
+		group("While filtering")
+		add("↑ ↓", "move through what matches")
+		add("Enter", "keep the filter")
+		add("Esc", "clear it")
+	}
+
+	group("In a pop-up")
+	add("← →", "choose between the answers")
+	add("y  n", "yes or no")
+	add("↑ ↓", "move in a list; type to filter it")
+	add("Space", "mark a row, where several can be chosen")
+	add("Tab", "show or hide what is typed, where that is offered")
+	add("Enter", "confirm, select or dismiss")
+	add("Esc", "cancel")
 
 	group("The mouse")
 	add("click", "choose a row; twice to open it")
@@ -130,12 +156,41 @@ func hintFor(hints, key string) string {
 
 // showKeys shows the key list for the screen until a key is pressed.
 func (ss *screenSession) showKeys() {
-	showKeyBox("Keys", ss.keyList(), " ↑↓ scroll   any other key closes ")
+	showKeyBox("Keys", ss.keyList(), keyBoxKeys)
+}
+
+// keyBoxKeys is the bottom edge of a key list.
+const keyBoxKeys = " ↑↓ scroll   any other key closes "
+
+// hideKeys is App.HideKeys: no key hints in footers or on pop-ups.
+var hideKeys bool
+
+// hintLines turns a footer's hints (" ↑↓ move   ⏎ open   q quit ") into
+// lines of a key list under a heading, so a list of keys can be made from
+// what a footer would have said.
+func hintLines(heading, hints string) []keyLine {
+	l := []keyLine{{does: heading}}
+	for _, h := range strings.Split(hints, "  ") {
+		h = strings.TrimSpace(h)
+		if h == "" {
+			continue
+		}
+		key, does, ok := strings.Cut(h, " ")
+		if !ok {
+			key, does = h, ""
+		}
+		l = append(l, keyLine{key, strings.TrimSpace(does)})
+	}
+	return l
 }
 
 // showKeyBox shows lines in a box in the middle of the screen. ↑↓ and
 // PgUp/PgDn scroll a list longer than the screen; any other key closes it.
 func showKeyBox(title string, lines []keyLine, keys string) {
+	if hideKeys && title == "Keys" {
+		// The box's own edge says nothing either, so its keys go in it.
+		lines = append(lines, keyLine{}, keyLine{does: "This list"}, keyLine{"↑ ↓", "scroll"}, keyLine{"any other key", "closes it"})
+	}
 	bd := &backdrop{}
 	keyW := 0
 	textW := 0

@@ -15,6 +15,7 @@
   ◆   Sounds                 ↑↓ select · ←→ fold a group · Enter preview or fold · i insert the example     │
       Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │
       Help                   ↑↓ PgUp PgDn scroll                                                            │
+      every page but Play    m the pages · ^Q quit                                                          │
       Perform                Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder · d     │
       remove                                                                                                │
       Mixer                  ←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% ·      │
@@ -27,6 +28,5 @@
       voices; off is Sonic Pi's grains                                                                      │
       record_input :take, 4  record 4 beats of live input, lined up with the beat; sample :take plays       │
       it (Audio input on)                                                                                   │
-      MIDI learn             on a Mixer strip or a plug-in's control: l, then move a knob on your           │
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
-  ↑↓ PgUp PgDn scroll   m pages   ^Q quit
+

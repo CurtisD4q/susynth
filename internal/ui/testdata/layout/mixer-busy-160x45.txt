@@ -42,4 +42,4 @@
 
 
   ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off
-  arrows move  u mute  s solo  , . filter  0 unity  l learn  Tab master
+

@@ -42,4 +42,4 @@
 
       Enter opens its controls · p plays a note · x starts it afresh · l loads its preset again
   ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off
-  ↑↓ select  ⏎ controls  p play  i insert  / search  r rescan  l preset
+

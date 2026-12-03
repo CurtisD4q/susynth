@@ -194,6 +194,9 @@ func addHint(hints, extra string) string {
 // is showing, otherwise the status badges. With neither, it is exactly the
 // original footer.
 func (c *canvas) footer(h, w int, hints string, status []Badge) {
+	if hideKeys {
+		hints = ""
+	}
 	msg, kind, hasToast := activeToast()
 	if !hasToast {
 		if amsg, spin, ok := currentActivity(); ok {
@@ -302,6 +305,9 @@ func withLoading(msg string, fn func()) any {
 // footerLine is footer with line (a filter) on the left in place of a
 // toast or the badges. With no line it is footer.
 func (c *canvas) footerLine(h, w int, hints string, status []Badge, line string) {
+	if hideKeys {
+		hints = ""
+	}
 	if line == "" {
 		c.footer(h, w, hints, status)
 		return

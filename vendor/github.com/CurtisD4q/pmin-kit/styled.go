@@ -328,6 +328,10 @@ func runViewStyled(screen *Screen, opts ViewStyledOpts) screenResult {
 				pinned = opts.Follow && scroll == sb.maxoff
 				dirty = true
 			}
+		case k.Name == "?":
+			showKeyBox("Keys", append(hintLines("This viewer", hints),
+				keyLine{"PgUp PgDn", "a page at a time"}, keyLine{"Home End", "the start or the end"}, keyLine{"q", "quit"}), keyBoxKeys)
+			dirty = true
 		case k.Name == "up":
 			unpin()
 			scroll, dirty = max(0, scroll-1), true

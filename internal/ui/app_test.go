@@ -291,13 +291,14 @@ func TestTheTrailAndThePageIcons(t *testing.T) {
 	if strings.Contains(screen, "Recordings") {
 		t.Errorf("the shut pages show their names:\n%s", screen)
 	}
-	if !strings.Contains(screen, "Alt+m pages") {
-		t.Errorf("the footer does not say how to open the pages:\n%s", screen)
+	// The footer names no keys: they are on the Help page.
+	if strings.Contains(screen, "Alt+m pages") || strings.Contains(screen, "^Q quit") {
+		t.Errorf("the footer still names keys:\n%s", screen)
 	}
 
 	a.gotoPage(pageSounds)
-	if footer := strings.Join(a.drawRows(110), "\n"); !strings.Contains(footer, " m pages") || strings.Contains(footer, "Alt+m pages") {
-		t.Errorf("off the editor the footer does not say m opens the pages:\n%s", footer)
+	if footer := strings.Join(a.drawRows(110), "\n"); strings.Contains(footer, " m pages") || strings.Contains(footer, "⏎ preview") {
+		t.Errorf("off the editor the footer still names keys:\n%s", footer)
 	}
 	if title := a.drawRows(110)[1]; !strings.Contains(title, "susynth › ♪ Sounds") {
 		t.Fatalf("sounds trail %q", title)

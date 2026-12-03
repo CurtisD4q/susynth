@@ -1145,6 +1145,8 @@ The **Help** page has the keys and a reference to the language, with susynth's o
 
 ![The Help page: keys, then Sonic Pi's language with susynth's additions](screenshots/help.png)
 
+The footer shows the transport and messages and names no keys: every key, for every page, pane and pop-up, is on the Help page.
+
 ## Reference
 
 ### Where things are kept

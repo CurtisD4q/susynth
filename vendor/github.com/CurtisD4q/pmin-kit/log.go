@@ -499,6 +499,10 @@ func runViewLog(screen *Screen, opts ViewLogOpts) screenResult {
 				scroll = clampInt(int(math.Floor(frac*float64(sb.maxoff)+0.5)), 0, sb.maxoff)
 				dirty = true
 			}
+		case k.Name == "?":
+			showKeyBox("Keys", append(hintLines("This viewer", viewHints),
+				keyLine{"PgUp PgDn", "a page at a time"}, keyLine{"Home End", "the start or the end"}, keyLine{"0", "back to the left edge"}, keyLine{"q", "quit"}), keyBoxKeys)
+			dirty = true
 		case k.Name == "up":
 			follow = false
 			scroll = max(0, scroll-1)

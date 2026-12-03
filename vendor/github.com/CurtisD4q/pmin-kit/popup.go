@@ -77,6 +77,9 @@ func popupSize(h, w, wantW, wantH int) (bh, bw int) {
 // middle of it with title in the top border and keys in the bottom border.
 // It returns the canvas to paint and a canvas for the inside of the box.
 func popup(bd *backdrop, h, w, bh, bw int, title, keys string) (root, box *canvas) {
+	if hideKeys {
+		keys = ""
+	}
 	root = &canvas{w: w}
 	if bg := bd.at(h, w); bg != "" {
 		root.b.WriteString(bg)
