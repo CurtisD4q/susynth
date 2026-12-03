@@ -190,6 +190,16 @@ Two things for a screen reader, a braille display or a magnifier that follows th
 - `MINT_ACCESSIBLE=1` shows the terminal's own cursor at the start of the selected row, in every list. Without it Mint hides the cursor and marks the row with colour, which such tools do not follow. Hover is also off, so the screen changes only when a key is pressed.
 - `PROGRAM --screen NAME --text` prints that screen as plain text and stops.
 
+## Staying on the palette
+
+Every theme is tested for readable contrast against the background it is made for: text and the state colours at 4.5 to 1, the quiet colour at 3 to 1, and the two high-contrast themes at 7 and 4.5. `theme.RGB(name)` gives a preset's colours, for a program that draws with its own inks, and `mint.RGB(r, g, b)` is an exact colour for an `Ink` (the nearest of 256 or 16 where the terminal has no more). A program keeps itself on the palette with one test:
+
+```go
+func TestPalette(t *testing.T) { palettetest.Check(t, "..") }
+```
+
+It fails on any colour written into the program as an escape code.
+
 ## The footer
 
 A line divides the footer from the page, as one divides the title, on every screen, the launch menu and the viewers included.

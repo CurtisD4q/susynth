@@ -13,7 +13,7 @@ import (
 
 // Config is saved as config.json in the config dir.
 type Config struct {
-	Theme string  `json:"theme"` // default | large | contrast
+	Theme string  `json:"theme"` // default, large, contrast, or one of Mint's themes (nord, gruvbox, catppuccin…)
 	Sink  string  `json:"sink"`  // auto | pipewire | pulseaudio | alsa | none
 	BPM   float64 `json:"bpm"`
 	Set   string  `json:"last_set"`

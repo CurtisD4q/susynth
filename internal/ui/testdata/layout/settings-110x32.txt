@@ -21,12 +21,12 @@
         MIDI learn                                                                        ‹ nothing learnt ›█
         Plug-ins                                                                                     ‹ off ›█
         Look for plug-ins                                                                          ‹ Enter ›█
-        Samples                                                                         ‹ 0 banks, 0 files ›█
-        Reopen last set                                                                              ‹ off ›█
-        Screen refresh                                                                              ‹ 0 Hz ›│
+        Samples                                                                         ‹ 0 banks, 0 files ›│
+        Reopen last set                                                                              ‹ off ›│
      ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-      default, large (projector) or contrast (washed-out projectors)
+      default, large (projector), contrast (washed-out projectors), or a shared theme: nord, gruvbox,
+      catppuccin, tokyo-night…
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
 

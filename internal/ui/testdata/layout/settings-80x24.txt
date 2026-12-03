@@ -9,16 +9,16 @@
   ●     Link                                                           ‹ off ›█
   ♪     Link start/stop                                                ‹ off ›█
   ⚙     Link bar length                                            ‹ 4 beats ›█
-  ?     Link offset                                                  ‹ +0 ms ›█
-  ◈     Changes heard                                            ‹ next beat ›█
+  ?     Link offset                                                  ‹ +0 ms ›│
+  ◈     Changes heard                                            ‹ next beat ›│
   ▮     Internal synth                                                 ‹ off ›│
   ◆     OSC → SuperDirt                                                ‹ off ›│
         OSC address                                                      ‹ — ›│
         OSC in                                                         ‹ off ›│
-        MIDI output                                                    ‹ off ›│
      ─────────────────────────────────────────────────────────────────────────
 
-      default, large (projector) or contrast (washed-out projectors)
+      default, large (projector), contrast (washed-out projectors), or a
+      shared theme: nord, gruvbox, catppuccin, tokyo-night…
  ─────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
 
