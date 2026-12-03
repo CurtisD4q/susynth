@@ -38,6 +38,15 @@ type Theme struct {
 	LevelOff  style
 	Lit       style // code whose sound has just started
 
+	// The code's other colours, as a code editor has them: sound calls
+	// (play, sample, sleep…), :symbols, numbers and name: labels.
+	Call   style
+	Symbol style
+	Number style
+	Label  style
+
+	LightPage bool // made for a light terminal: loops get deeper colours
+
 	CellW int // width of one step cell
 }
 
@@ -53,7 +62,11 @@ func allThemes() []*Theme {
 	list := []*Theme{themeDefault(), themeLarge(), themeContrast()}
 	for _, name := range theme.Names {
 		if spec, ok := theme.RGB(name); ok && name != "default-dark" {
-			list = append(list, themeFromPreset(name, spec))
+			t := themeFromPreset(name, spec)
+			if name == "default-light" {
+				lightCode(t)
+			}
+			list = append(list, t)
 		}
 	}
 	return list
@@ -81,7 +94,7 @@ func colourOf(n int32) mint.Colour {
 func themeFromPreset(name string, c map[string][3]int) *Theme {
 	accent, bright, text, muted := rgb(c["accent"]), rgb(c["bright"]), rgb(c["text"]), rgb(c["muted"])
 	on, amber, sel, bad, bg := rgb(c["on"]), rgb(c["amber"]), rgb(c["selbg"]), rgb(c["err"]), rgb(c["bg"])
-	t := themeDefault()
+	t := themeBase()
 	t.Name = name
 	t.Base, t.Text, t.Toast = st(text, -1), st(text, -1), st(text, -1)
 	t.Frame, t.Rule = st(accent, -1), st(accent, -1)
@@ -101,7 +114,42 @@ func themeFromPreset(name string, c map[string][3]int) *Theme {
 	t.StepOn = style{fg: bright, bg: -1, bold: true}
 	t.Playhead = style{fg: text, bg: -1, bold: true}
 	t.Lit = style{fg: bg, bg: amber, bold: true}
+	t.LightPage = c["bg"][0]+c["bg"][1]+c["bg"][2] > 384
+	plainCode(t)
 	return t
+}
+
+// plainCode colours the code with the theme's own few colours, as every
+// shared theme but the two defaults does: symbols as strings, numbers and
+// labels as modifiers, sound calls in bold.
+func plainCode(t *Theme) {
+	t.Call = style{fg: t.Text.fg, bg: t.Text.bg, bold: true}
+	t.Symbol, t.Number, t.Label = t.String, t.Modifier, t.Modifier
+}
+
+// darkCode is default-dark's code: a dark code editor's scheme. Every
+// colour reads at 4.5 to 1 on the dark page, and on the cursor row.
+func darkCode(t *Theme) {
+	t.Keyword = style{fg: rgb([3]int{206, 146, 200}), bg: -1, bold: true}
+	t.Call = st(rgb([3]int{220, 220, 170}), -1)
+	t.Symbol = st(rgb([3]int{78, 201, 176}), -1)
+	t.String = st(rgb([3]int{206, 145, 120}), -1)
+	t.Number = st(rgb([3]int{181, 206, 168}), -1)
+	t.Label = st(rgb([3]int{156, 220, 254}), -1)
+	t.Comment = st(rgb([3]int{106, 153, 85}), -1)
+	t.Modifier = t.Number
+}
+
+// lightCode is default-light's code: the same scheme for a light page.
+func lightCode(t *Theme) {
+	t.Keyword = style{fg: rgb([3]int{160, 0, 200}), bg: -1, bold: true}
+	t.Call = st(rgb([3]int{110, 85, 30}), -1)
+	t.Symbol = st(rgb([3]int{25, 110, 135}), -1)
+	t.String = st(rgb([3]int{163, 21, 21}), -1)
+	t.Number = st(rgb([3]int{10, 115, 75}), -1)
+	t.Label = st(rgb([3]int{0, 16, 128}), -1)
+	t.Comment = st(rgb([3]int{0, 115, 0}), -1)
+	t.Modifier = t.Number
 }
 
 func themeByName(n string) *Theme {
@@ -123,11 +171,20 @@ func nextTheme(cur *Theme) *Theme {
 	return themes[0]
 }
 
+// themeDefault is default-dark, Mint's theme of that name (pale blue), with
+// a dark code editor's colours for the code.
 func themeDefault() *Theme {
-	// Mint's look: a teal frame, pale-cyan titles, a slate selection bar.
+	spec, _ := theme.RGB("default-dark")
+	t := themeFromPreset("default-dark", spec)
+	darkCode(t)
+	return t
+}
+
+// themeBase is the 256-colour starting point the other themes change.
+func themeBase() *Theme {
 	accent, bright, slate := int32(110), int32(116), int32(237)
 	return &Theme{
-		Name:      "default-dark",
+		Name:      "base",
 		Base:      st(253, -1),
 		Frame:     st(109, -1),
 		Rule:      st(109, -1),
@@ -204,5 +261,6 @@ func themeContrast() *Theme {
 	t.LevelOn = style{fg: 10, bg: 0, bold: true}
 	t.LevelOff = st(244, 0)
 	t.Lit = style{fg: 0, bg: 11, bold: true}
+	plainCode(t)
 	return t
 }

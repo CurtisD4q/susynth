@@ -1,5 +1,5 @@
 // Package mint is a zero-dependency terminal UI library: a rounded frame
-// (purple by default, in one of seventeen colour themes and seven looks), a title and
+// (pale blue by default, in one of eighteen colour themes and seven looks), a title and
 // breadcrumb, a home list, a selection bar, value rows, sliders, ‹ ›
 // pickers, toggles, actions, section headers, panes, a scrollbar and a
 // key-hint footer. Keyboard and mouse both work (click selects, double-click

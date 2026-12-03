@@ -402,9 +402,7 @@ func (a *App) usePalette() {
 	if os.Getenv("MINT_PALETTE") != "" {
 		return
 	}
-	// default-dark is susynth's own look (its colours are drawn below), not
-	// the shared preset of the same name.
-	if _, preset := theme.RGB(a.th.Name); preset && a.th.Name != "default-dark" {
+	if _, preset := theme.RGB(a.th.Name); preset {
 		// One of the shared themes, chosen in Settings: Mint's own parts
 		// (the trail, the footer, pop-ups) take it too.
 		mint.SetPalette(theme.Load(a.th.Name))

@@ -5,8 +5,8 @@
 //
 // Foreground colours are painted on the terminal's own background.
 //
-//	default-dark  Mint's purple, for a dark terminal (the default)
-//	default-light the same purple, for a light terminal
+//	default-dark  light pastel blue, for a dark terminal (the default)
+//	default-light dark pastel blue, for a light terminal
 //	terminal    the terminal's ANSI palette
 //	nord / gruvbox / dracula / catppuccin
 //	custom      RGB from ~/.config/mint-interfaces/theme.conf
@@ -205,28 +205,28 @@ func RGB(name string) (roles map[string][3]int, ok bool) {
 }
 
 var presets = map[string]rgbSpec{
-	// Mint's own purple: for a dark terminal (the default theme) and for
-	// a light one.
+	// Mint's own: a light pastel blue for a dark terminal (the default
+	// theme), and a dark pastel blue for a light one.
 	"default-dark": {
 		"bg":     {20, 22, 26},
-		"accent": {175, 135, 255},
-		"bright": {215, 175, 255},
+		"accent": {137, 180, 250},
+		"bright": {180, 208, 255},
 		"text":   {218, 218, 218},
 		"muted":  {138, 138, 138},
 		"on":     {135, 215, 135},
 		"amber":  {255, 175, 0},
-		"selbg":  {58, 58, 58},
+		"selbg":  {44, 54, 72},
 		"err":    {255, 95, 95},
 	},
 	"default-light": {
 		"bg":     {250, 250, 252},
-		"accent": {98, 60, 190},
-		"bright": {125, 60, 185},
+		"accent": {56, 98, 150},
+		"bright": {38, 84, 138},
 		"text":   {40, 40, 48},
 		"muted":  {100, 100, 112},
 		"on":     {20, 110, 50},
 		"amber":  {150, 85, 0},
-		"selbg":  {226, 220, 245},
+		"selbg":  {218, 229, 244},
 		"err":    {185, 30, 40},
 	},
 	"nord": {
