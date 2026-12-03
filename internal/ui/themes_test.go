@@ -10,13 +10,25 @@ import (
 // susynth has its own three themes and every preset Mint has, each with
 // the preset's exact colours.
 func TestSharedThemes(t *testing.T) {
-	for _, name := range []string{"default", "large", "contrast", "nord", "gruvbox", "catppuccin", "tokyo-night", "solarized-light", "high-contrast"} {
+	for _, name := range []string{"default-dark", "large", "contrast", "nord", "gruvbox", "catppuccin", "tokyo-night", "solarized-light", "high-contrast"} {
 		if th := themeByName(name); th.Name != name {
 			t.Errorf("no theme %q (got %q)", name, th.Name)
 		}
 	}
-	if themeByName("nonesuch").Name != "default" {
+	if themeByName("nonesuch").Name != "default-dark" {
 		t.Fatal("an unknown name is the default")
+	}
+	// An older config says "default" for what is now default-dark, and the
+	// theme Mint shares is not listed twice.
+	if themeByName("default").Name != "default-dark" {
+		t.Fatal("default is default-dark")
+	}
+	listed := map[string]int{}
+	for _, th := range themes {
+		listed[th.Name]++
+	}
+	if listed["default-dark"] != 1 || listed["default"] != 0 || listed["default-light"] != 1 {
+		t.Fatalf("themes listed: %v", listed)
 	}
 	spec, _ := theme.RGB("catppuccin")
 	th := themeByName("catppuccin")

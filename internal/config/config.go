@@ -13,7 +13,7 @@ import (
 
 // Config is saved as config.json in the config dir.
 type Config struct {
-	Theme string  `json:"theme"` // default, large, contrast, or one of Mint's themes (nord, gruvbox, catppuccin…)
+	Theme string  `json:"theme"` // default-dark, large, contrast, or one of Mint's themes (nord, gruvbox, catppuccin…)
 	Sink  string  `json:"sink"`  // auto | pipewire | pulseaudio | alsa | none
 	BPM   float64 `json:"bpm"`
 	Set   string  `json:"last_set"`
@@ -49,7 +49,7 @@ type Config struct {
 
 // Default returns first-run settings.
 func Default() Config {
-	return Config{Theme: "default", Sink: "auto", BPM: 120, AutoLoad: true, Hints: true, FrameHz: 60, ChangeOn: "beat",
+	return Config{Theme: "default-dark", Sink: "auto", BPM: 120, AutoLoad: true, Hints: true, FrameHz: 60, ChangeOn: "beat",
 		Internal: true, OSCAddr: "127.0.0.1:57120", OSCInPort: 4560, MidiClock: true}
 }
 

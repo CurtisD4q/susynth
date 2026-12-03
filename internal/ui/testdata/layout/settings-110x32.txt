@@ -2,7 +2,7 @@
  ◇ susynth › ⚙ Settings · saved automatically                                               ←→ changes Theme
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-      ▸ Theme                                                                                    ‹ default ›█
+      ▸ Theme                                                                               ‹ default-dark ›█
         Audio output                                                                                   ‹ — ›█
   ▶     Audio input                                                                                  ‹ off ›█
   ≡     Tempo (BPM)                                                                                   ‹ 60 ›█
@@ -25,8 +25,8 @@
         Reopen last set                                                                              ‹ off ›│
      ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-      default, large (projector), contrast (washed-out projectors), or a shared theme: nord, gruvbox,
-      catppuccin, tokyo-night…
+      default-dark, large (projector), contrast (washed-out projectors), or a shared theme: nord,
+      gruvbox, catppuccin, tokyo-night…
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
 
