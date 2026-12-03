@@ -81,8 +81,26 @@ const (
 	toastError
 )
 
-// ToastDuration is how long a toast stays in the footer.
+// ToastDuration is the least time a toast stays in the footer. A longer
+// message stays long enough to read, and a warning or an error, which
+// says what went wrong, stays at least ToastErrorDuration: see toastTime.
 var ToastDuration = 2 * time.Second
+
+// ToastErrorDuration is the least time a warning or an error stays.
+var ToastErrorDuration = 6 * time.Second
+
+// toastTime is how long msg stays: time to read it, at about 240 words a
+// minute plus a moment to look down, and never less than ToastDuration
+// (ToastErrorDuration for a warning or an error), nor more than 12 seconds
+// unless those are longer.
+func toastTime(kind toastKind, msg string) time.Duration {
+	least := ToastDuration
+	if kind == toastWarn || kind == toastError {
+		least = max(least, ToastErrorDuration)
+	}
+	read := 1500*time.Millisecond + time.Duration(len(strings.Fields(msg)))*250*time.Millisecond
+	return max(least, min(read, 12*time.Second))
+}
 
 var toast struct {
 	sync.Mutex
@@ -96,7 +114,7 @@ func showToast(kind toastKind, msg string) {
 	// The footer is one row; CleanLine keeps it that way.
 	msg = CleanLine(msg)
 	toast.Lock()
-	toast.msg, toast.kind, toast.until = msg, kind, time.Now().Add(ToastDuration)
+	toast.msg, toast.kind, toast.until = msg, kind, time.Now().Add(toastTime(kind, msg))
 	toast.Unlock()
 }
 
