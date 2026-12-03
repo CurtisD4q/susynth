@@ -10,12 +10,11 @@
   ♪     0   █  ··     █  ··                                      │   █  ··    │ Low-pass                off
   ⚙         │  ··     │  ··                                      │   │  ··    │ Mono                    off
   ?    -6   │  ··     │  ··                                      │   │  ··    │ Swap channels           off
-  ◈         │  ··     │  ··                                      │   │  ··    │ Limiter                  on
-  ▮   -12   │  ··     │  ··                                      │   │  ··    │ Reset                 Enter
+  ◈   -12   │  ··     │  ··                                      │   │  ··    │ Limiter                  on
+  ▮         │  ··     │  ··                                      │   │  ··    │ Reset                 Enter
   ◆         │  ··     │  ··                                      │   │  ··    │
             │  ··     │  ··                                      │   │  ··    │ Tab: these ⇄ the strips
       -24   │  ··     │  ··                                      │   │  ··    │
-            │  ··     │  ··                                      │   │  ··    │
             │  ··     │  ··                                      │   │  ··    │
             │  ··     │  ··                                      │   │  ··    │
       -36   │  ··     │  ··                                      │   │  ··    │
@@ -28,5 +27,6 @@
      :drums at 100% · u mute · s solo · , . close and open its filter · 0 back to 100% · Alt+w on Play
      writes the moves as code
 
+ ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
 

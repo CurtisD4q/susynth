@@ -351,7 +351,7 @@ func runViewLog(screen *Screen, opts ViewLogOpts) screenResult {
 		cv.frame(h, w)
 
 		contentTop := 4
-		contentBottom := h - 2
+		contentBottom := h - 3 // the footer's rule is on h-2
 		avail := max(1, contentBottom-contentTop+1)
 		maxScroll := max(0, total-avail)
 		if follow {

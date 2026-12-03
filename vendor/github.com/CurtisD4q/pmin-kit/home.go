@@ -244,7 +244,7 @@ func runHome(items []HomeItem, startSel int, title, breadcrumb, note, hints stri
 				contentTop = 7
 			}
 		}
-		contentBottom := h - 2
+		contentBottom := h - 3 // the footer's rule is on h-2
 		avail := contentBottom - contentTop + 1
 		vis := max(1, floorf(float64(avail)/homeBlock))
 		pageItems = vis

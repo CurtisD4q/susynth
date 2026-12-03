@@ -3,7 +3,7 @@
  ─────────────────────────────────────────────────────────────────────────────
 
       PAGES                                                                   █
-      m                      the pages pop-up beside the icons: ↑↓            █
+      m                      the pages pop-up beside the icons: ↑↓            │
   ▶   choose, Enter open, m or Esc close                                      │
   ≡   In the editor on Play, m types the letter: press Alt+m there.           │
   ●   Alt+f  /  Alt+b        next / previous page                             │
@@ -19,6 +19,6 @@
       or fold · i insert the example                                          │
       Settings               ↑↓ select · ←→ change · Enter edit or reload     │
       where it says so                                                        │
-      Help                   ↑↓ PgUp PgDn scroll                              │
+ ─────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
 

@@ -6,7 +6,7 @@
       m                      the pages pop-up beside the icons: ↑↓ choose, Enter open, m or Esc close       █
   ▶   In the editor on Play, m types the letter: press Alt+m there.                                         █
   ≡   Alt+f  /  Alt+b        next / previous page                                                           █
-  ●   Esc                    from any page, back to Play                                                    █
+  ●   Esc                    from any page, back to Play                                                    │
   ♪   Shortcuts are Alt+key: hold Alt and press the key (on a Mac, set Option to act as Meta).              │
   ⚙   KEYS ON EACH PAGE                                                                                     │
   ?   Sets                   ↑↓ select · Enter load · a add to the set list · n new · d delete (asks        │
@@ -27,6 +27,6 @@
       stretch_mode: :beats   with pitch_stretch: — keep drum hits sharp; :tones for melodies and            │
       voices; off is Sonic Pi's grains                                                                      │
       record_input :take, 4  record 4 beats of live input, lined up with the beat; sample :take plays       │
-      it (Audio input on)                                                                                   │
+ ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
 

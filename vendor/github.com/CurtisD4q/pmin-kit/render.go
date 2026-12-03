@@ -146,6 +146,10 @@ func (c *canvas) frame(h, w int) {}
 // same dim rule as the gaps between sections.
 func (c *canvas) titleRule(w int) { paintRule(c, 3, w) }
 
+// footerRule is the same line above the footer, on row h-2, so the footer
+// stands apart from the page as the title does. Pages end on h-3.
+func (c *canvas) footerRule(h, w int) { paintRule(c, h-2, w) }
+
 // ruleStyle is how every dividing line is drawn: the line under the
 // title, the lines between panes and above the run bar and footer, and
 // Divider rows. It is the theme's accent colour, dimmed, so the lines

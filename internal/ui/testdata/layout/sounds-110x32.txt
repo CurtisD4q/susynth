@@ -23,10 +23,10 @@
         hoover               the rave hoover (Sonic Pi's design)                                   ▶ preview│
         tech_saws            stereo detuned saws through a reverb (Sonic Pi's design)              ▶ preview│
         square               square, low-passed                                                    ▶ preview│
-        pulse                square                                                                ▶ preview│
      ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
       use_synth :name, then play notes; each plays the nearest susynth voice
       Enter or ←→ opens and folds this group
+ ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
 

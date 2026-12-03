@@ -190,7 +190,11 @@ Two things for a screen reader, a braille display or a magnifier that follows th
 - `MINT_ACCESSIBLE=1` shows the terminal's own cursor at the start of the selected row, in every list. Without it Mint hides the cursor and marks the row with colour, which such tools do not follow. Hover is also off, so the screen changes only when a key is pressed.
 - `PROGRAM --screen NAME --text` prints that screen as plain text and stops.
 
-## A footer without the keys
+## The footer
+
+A line divides the footer from the page, as one divides the title, on every screen, the launch menu and the viewers included.
+
+### Without the keys
 
 `App.HideKeys` leaves the key hints out of every footer and off the bottom edge of every pop-up. The rest of the footer stays: status badges, messages, the progress of background work and the filter being typed. Every key is in the list `?` opens, which the launch menu and the log, text and canvas viewers answer too. In a pop-up, Enter confirms and Esc cancels, as the list says.
 

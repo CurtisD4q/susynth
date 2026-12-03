@@ -57,6 +57,7 @@ func (c *canvas) footer2(h, w int, hints string, status []Badge, line string) {
 	if hideKeys {
 		hints = ""
 	}
+	c.footerRule(h, w)
 	room := max(0, w-4)
 	c.put(h-1, 2, strings.Repeat(" ", max(0, w-2)))
 	c.put(h, 2, strings.Repeat(" ", max(0, w-2)))
