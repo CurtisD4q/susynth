@@ -71,7 +71,8 @@ const badgeGap = "   "
 // Footer badges are drawn as dots and text, or as chips: a block in a
 // faint tint of the state's colour, holding the dot and the text. Which is
 // the person's choice, on the Theme page, kept in the theme file ("badges
-// = chips") for every Mint app. Dots are the default.
+// = chips") for every Mint app that offers chips (App.Chips). Dots are
+// the default, and all a program that does not offer chips ever draws.
 var badgeStyle struct {
 	once  sync.Once
 	chips bool
@@ -79,8 +80,12 @@ var badgeStyle struct {
 
 func chips() bool {
 	badgeStyle.once.Do(func() { badgeStyle.chips = theme.BadgeStyle() == "chips" })
-	return badgeStyle.chips && C.Text != ""
+	return chipsOffered && badgeStyle.chips && C.Text != ""
 }
+
+// chipsOffered is App.Chips: whether this program offers chips at all.
+// Without it badges are dots whatever the theme file says.
+var chipsOffered bool
 
 // setChips shows badges as chips, or not, from now on.
 func setChips(on bool) {

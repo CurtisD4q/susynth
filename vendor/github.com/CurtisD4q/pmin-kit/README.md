@@ -235,7 +235,7 @@ A pop-up is drawn over a dimmed copy of the page and casts a thin shadow down an
 
 ## Footer badges: dots or chips
 
-A badge is a dot and its text, or a chip: a block in a faint tint of the state's colour, holding the same dot and text. The person chooses on the Theme page, and the choice is kept in the theme file (`badges = chips`) for every Mint app. Dots are the default. The dot stays in a chip, so on and off show by shape and not by colour alone.
+A badge is a dot and its text, or a chip: a block in a faint tint of the state's colour, holding the same dot and text. A program offers them with `App.Chips`: its Theme page then has the choice, kept in the theme file (`badges = chips`). Without `App.Chips` a program's badges are always dots. The dot stays in a chip, so on and off show by shape and not by colour alone.
 
 ## The footer
 

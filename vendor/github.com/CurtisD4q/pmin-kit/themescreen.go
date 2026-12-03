@@ -150,7 +150,7 @@ func ThemeScreen() *Screen {
 		Title: "Theme",
 		Sections: []Section{
 			{Rows: []Row{
-				Note("Choose a theme, a look and how footer badges are drawn to see them now. Use this theme saves them for every Mint app."),
+				Note("Choose a theme and a look to see them now. Use this theme saves both for every Mint app."),
 				Radio(RadioOpts{
 					ID:      "theme",
 					Label:   "Themes",
@@ -173,24 +173,6 @@ func ThemeScreen() *Screen {
 						if applyLook(name) {
 							lookShowing = name
 						}
-					},
-				}),
-				Radio(RadioOpts{
-					ID:      "badges",
-					Label:   "Footer badges",
-					Options: []string{dotsLabel, chipsLabel},
-					Get: func() string {
-						if badgesShowing == "chips" {
-							return chipsLabel
-						}
-						return dotsLabel
-					},
-					Set: func(label string) {
-						badgesShowing = "dots"
-						if label == chipsLabel {
-							badgesShowing = "chips"
-						}
-						setChips(badgesShowing == "chips")
 					},
 				}),
 			}},
@@ -246,6 +228,28 @@ func ThemeScreen() *Screen {
 				}),
 			}},
 		},
+	}
+	if chipsOffered {
+		scr.Sections[0].Rows = append(scr.Sections[0].Rows,
+			Radio(RadioOpts{
+				ID:      "badges",
+				Label:   "Footer badges",
+				Options: []string{dotsLabel, chipsLabel},
+				Get: func() string {
+					if badgesShowing == "chips" {
+						return chipsLabel
+					}
+					return dotsLabel
+				},
+				Set: func(label string) {
+					badgesShowing = "dots"
+					if label == chipsLabel {
+						badgesShowing = "chips"
+					}
+					setChips(badgesShowing == "chips")
+				},
+			}),
+		)
 	}
 	scr.Sections = append(scr.Sections, Section{Name: "Theme file", Rows: themeFileRows()})
 	// A file that names a theme Mint does not have says so.

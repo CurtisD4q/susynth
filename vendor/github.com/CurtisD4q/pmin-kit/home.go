@@ -128,6 +128,11 @@ type App struct {
 	// every screen, the launch menu and the viewers included.
 	HideKeys bool
 
+	// Chips offers footer badges as chips: the Theme page gains the choice
+	// between dots and chips, and the choice in the theme file is used.
+	// Without it the program's badges are always dots.
+	Chips bool
+
 	// Remember starts the program on the page that was on show when it
 	// was last closed and, with KeepPages, marks the pages that were open
 	// then as open again (each is made afresh when first shown). --screen
@@ -156,6 +161,7 @@ func (a *App) prepare(scr *Screen, under []*Screen, sel int, crumb string) {
 	scr.railCur = sel - 1
 	scr.keepPages = a.KeepPages
 	hideKeys = a.HideKeys
+	chipsOffered = a.Chips
 	scr.trail = scr.trail[:0]
 	for _, u := range under {
 		scr.trail = append(scr.trail, u.Title)
@@ -461,6 +467,7 @@ func (a *App) Run() {
 	note := a.homeNote()
 	a.all = a.items()
 	hideKeys = a.HideKeys
+	chipsOffered = a.Chips
 
 	if a.Keys != "" {
 		SetKeyProfile(a.Keys)
