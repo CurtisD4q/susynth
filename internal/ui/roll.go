@@ -20,8 +20,8 @@ var rollColors = []int32{114, 110, 214, 176, 116, 222, 203, 147}
 
 // rollColorsLight are the same eight, deep enough to read on a light page.
 var rollColorsLight = []int32{
-	rgbBit | 20<<16 | 120<<8 | 50, rgbBit | 40<<16 | 90<<8 | 170, rgbBit | 170<<16 | 90<<8 | 0, rgbBit | 140<<16 | 50<<8 | 160,
-	rgbBit | 0<<16 | 115<<8 | 125, rgbBit | 125<<16 | 95<<8 | 0, rgbBit | 185<<16 | 30<<8 | 40, rgbBit | 80<<16 | 70<<8 | 180,
+	rgb([3]int{20, 120, 50}), rgb([3]int{40, 90, 170}), rgb([3]int{170, 90, 0}), rgb([3]int{140, 50, 160}),
+	rgb([3]int{0, 115, 125}), rgb([3]int{125, 95, 0}), rgb([3]int{185, 30, 40}), rgb([3]int{80, 70, 180}),
 }
 
 // loopColour is a loop's own colour, on the piano roll and in Tracks.
