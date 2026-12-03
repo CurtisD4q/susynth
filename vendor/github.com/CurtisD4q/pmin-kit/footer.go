@@ -197,6 +197,7 @@ func (c *canvas) footer(h, w int, hints string, status []Badge) {
 	if hideKeys {
 		hints = ""
 	}
+	c.footerRule(h, w)
 	msg, kind, hasToast := activeToast()
 	if !hasToast {
 		if amsg, spin, ok := currentActivity(); ok {
@@ -308,6 +309,7 @@ func (c *canvas) footerLine(h, w int, hints string, status []Badge, line string)
 	if hideKeys {
 		hints = ""
 	}
+	c.footerRule(h, w)
 	if line == "" {
 		c.footer(h, w, hints, status)
 		return

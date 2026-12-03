@@ -40,6 +40,6 @@
       Alt+s  n               solo track n (0 clears)                                                                                                          │
       Alt+l                  session log (errors, puts, cue) in the right pane; Alt+↑↓ scrolls                                                                │
       Alt+- / =              level of the live_loop the cursor is in                                                                                          │
-      Alt+, / .              close / open a filter on the live_loop the cursor is in (Alt+< / > in big steps)                                                 │
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
 

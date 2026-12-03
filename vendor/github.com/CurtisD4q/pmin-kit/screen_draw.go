@@ -125,7 +125,7 @@ func (ss *screenSession) draw(h, w int) {
 		}
 		contentTop = 5 + len(lines)
 	}
-	contentBottom := h - 2
+	contentBottom := h - 3 // the footer's rule is on h-2
 	avail := contentBottom - contentTop + 1
 	if avail < 1 {
 		ss.screen.paintTrail(cv, w, title, "")

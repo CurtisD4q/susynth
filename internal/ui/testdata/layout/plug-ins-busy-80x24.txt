@@ -13,12 +13,12 @@
   ◈     Name         Kind             By                In                    █
   ▮     ───────────  ───────────────  ────────────────  ──────────────        █
   ◆     Dexed        CLAP instrument  Digital Suburban  /home/me/.clap        █
-        Odin2        CLAP instrument  TheWaveWarden     /home/me/.clap        █
-        Some Reverb  CLAP effect      Nobody            /home/me/.clap        █
-        sfizz        VST3 instrument  SFZTools          /home/me/.vst3        │
+        Odin2        CLAP instrument  TheWaveWarden     /home/me/.clap        │
+        Some Reverb  CLAP effect      Nobody            /home/me/.clap        │
      ─────────────────────────────────────────────────────────────────────────
 
       Enter opens its controls · p plays a note · x starts it afresh · l
       loads its preset again
+ ─────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off
 

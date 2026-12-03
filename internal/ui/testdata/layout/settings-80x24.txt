@@ -11,14 +11,14 @@
   ⚙     Link bar length                                            ‹ 4 beats ›█
   ?     Link offset                                                  ‹ +0 ms ›█
   ◈     Changes heard                                            ‹ next beat ›█
-  ▮     Internal synth                                                 ‹ off ›█
+  ▮     Internal synth                                                 ‹ off ›│
   ◆     OSC → SuperDirt                                                ‹ off ›│
         OSC address                                                      ‹ — ›│
         OSC in                                                         ‹ off ›│
         MIDI output                                                    ‹ off ›│
-        MIDI clock                                                     ‹ off ›│
      ─────────────────────────────────────────────────────────────────────────
 
       default, large (projector) or contrast (washed-out projectors)
+ ─────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
 

@@ -16,9 +16,9 @@
         Reset                   Enter
 
 
-
      :drums at 100% · u mute · s solo · , . close and open its filter · 0 back
      to 100% · Alt+w on Play writes the moves as code
 
+ ─────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
 

@@ -235,7 +235,7 @@ func runViewStyled(screen *Screen, opts ViewStyledOpts) screenResult {
 			layout(inner)
 		}
 		cv.frame(h, w)
-		top, bottom := 4, h-2
+		top, bottom := 4, h-3
 		avail := max(1, bottom-top+1)
 		total := count()
 		maxScroll := max(0, total-avail)

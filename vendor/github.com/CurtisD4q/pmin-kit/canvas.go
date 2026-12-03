@@ -439,7 +439,7 @@ func ViewCanvas(opts CanvasOpts) *Screen {
 // canvasArea is where a canvas view's drawing goes on a terminal of h × w:
 // inside the frame and margins, between the title rule and the footer.
 func canvasArea(h, w int) (top, left, rows, cols int) {
-	return 4, 3, max(0, h-5), max(0, w-4)
+	return 4, 3, max(0, h-6), max(0, w-4)
 }
 
 // canvasKey handles one key or click, and says whether to redraw and

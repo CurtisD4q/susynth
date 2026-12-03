@@ -23,10 +23,10 @@
 
 
 
-
      ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
       + and - change it now (kept when the set is saved) · Enter or i puts plugin_set in your set · s
       shows presets · / searches · ← goes back
+ ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off
 
