@@ -10,9 +10,10 @@ github.com/CurtisD4q/pmin-base/values
 # github.com/CurtisD4q/pmin-contracts v0.0.0-20261203004333-34bdfc9e7a6d
 ## explicit; go 1.21
 github.com/CurtisD4q/pmin-contracts/media
-# github.com/CurtisD4q/pmin-kit v0.0.0-20261203131848-8f81b36ed41c
+# github.com/CurtisD4q/pmin-kit v0.0.0-20261203173247-af0c160a47ed
 ## explicit; go 1.21
 github.com/CurtisD4q/pmin-kit
+github.com/CurtisD4q/pmin-kit/palettetest
 github.com/CurtisD4q/pmin-kit/term
 github.com/CurtisD4q/pmin-kit/theme
 # github.com/CurtisD4q/pmin-media v0.0.0-20261202235745-d25521083bf3

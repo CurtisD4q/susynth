@@ -160,8 +160,28 @@ func fromRGB(s rgbSpec) Palette {
 	}
 }
 
+// RGB is the colours of a named preset theme, by role ("accent", "bright",
+// "text", "muted", "on", "amber", "selbg", "err"), each as red, green and
+// blue, with "bg": the background the theme is made for. Mint does not
+// paint the background (the terminal's own shows); "bg" is what the
+// theme's colours are checked against, and what a program that does paint
+// one would use. ok is false for a name with no fixed colours ("default",
+// "terminal", "custom").
+func RGB(name string) (roles map[string][3]int, ok bool) {
+	spec, ok := presets[name]
+	if !ok {
+		return nil, false
+	}
+	roles = make(map[string][3]int, len(spec))
+	for k, v := range spec {
+		roles[k] = v
+	}
+	return roles, true
+}
+
 var presets = map[string]rgbSpec{
 	"nord": {
+		"bg":     {46, 52, 64},
 		"accent": {136, 192, 208},
 		"bright": {143, 188, 187},
 		"text":   {216, 222, 233},
@@ -169,9 +189,10 @@ var presets = map[string]rgbSpec{
 		"on":     {163, 190, 140},
 		"amber":  {235, 203, 139},
 		"selbg":  {59, 66, 82},
-		"err":    {191, 97, 106},
+		"err":    {208, 138, 145},
 	},
 	"gruvbox": {
+		"bg":     {40, 40, 40},
 		"accent": {250, 189, 47},
 		"bright": {254, 128, 25},
 		"text":   {235, 219, 178},
@@ -179,9 +200,10 @@ var presets = map[string]rgbSpec{
 		"on":     {184, 187, 38},
 		"amber":  {250, 189, 47},
 		"selbg":  {60, 56, 54},
-		"err":    {251, 73, 52},
+		"err":    {251, 88, 68},
 	},
 	"dracula": {
+		"bg":     {40, 42, 54},
 		"accent": {189, 147, 249},
 		"bright": {255, 121, 198},
 		"text":   {248, 248, 242},
@@ -192,6 +214,7 @@ var presets = map[string]rgbSpec{
 		"err":    {255, 85, 85},
 	},
 	"catppuccin": {
+		"bg":     {30, 30, 46},
 		"accent": {203, 166, 247},
 		"bright": {245, 194, 231},
 		"text":   {205, 214, 244},
@@ -202,6 +225,7 @@ var presets = map[string]rgbSpec{
 		"err":    {243, 139, 168},
 	},
 	"solarized-dark": {
+		"bg":     {0, 43, 54},
 		"accent": {42, 161, 152},
 		"bright": {108, 196, 235},
 		"text":   {147, 161, 161},
@@ -212,6 +236,7 @@ var presets = map[string]rgbSpec{
 		"err":    {240, 90, 85},
 	},
 	"solarized-light": {
+		"bg":     {253, 246, 227},
 		"accent": {20, 115, 108},
 		"bright": {25, 100, 170},
 		"text":   {74, 96, 103},
@@ -222,6 +247,7 @@ var presets = map[string]rgbSpec{
 		"err":    {190, 35, 33},
 	},
 	"tokyo-night": {
+		"bg":     {26, 27, 38},
 		"accent": {122, 162, 247},
 		"bright": {187, 154, 247},
 		"text":   {192, 202, 245},
@@ -232,6 +258,7 @@ var presets = map[string]rgbSpec{
 		"err":    {247, 118, 142},
 	},
 	"rose-pine": {
+		"bg":     {25, 23, 36},
 		"accent": {196, 167, 231},
 		"bright": {235, 188, 186},
 		"text":   {224, 222, 244},
@@ -242,6 +269,7 @@ var presets = map[string]rgbSpec{
 		"err":    {235, 111, 146},
 	},
 	"everforest": {
+		"bg":     {45, 53, 59},
 		"accent": {167, 192, 128},
 		"bright": {131, 192, 146},
 		"text":   {211, 198, 170},
@@ -252,6 +280,7 @@ var presets = map[string]rgbSpec{
 		"err":    {230, 126, 128},
 	},
 	"one-dark": {
+		"bg":     {40, 44, 52},
 		"accent": {97, 175, 239},
 		"bright": {198, 120, 221},
 		"text":   {171, 178, 191},
@@ -259,9 +288,10 @@ var presets = map[string]rgbSpec{
 		"on":     {152, 195, 121},
 		"amber":  {229, 192, 123},
 		"selbg":  {62, 68, 81},
-		"err":    {224, 108, 117},
+		"err":    {225, 114, 123},
 	},
 	"high-contrast": {
+		"bg":     {0, 0, 0},
 		"accent": {95, 215, 255},
 		"bright": {255, 255, 255},
 		"text":   {255, 255, 255},
@@ -272,6 +302,7 @@ var presets = map[string]rgbSpec{
 		"err":    {255, 110, 110},
 	},
 	"high-contrast-light": {
+		"bg":     {255, 255, 255},
 		"accent": {0, 0, 170},
 		"bright": {0, 0, 0},
 		"text":   {0, 0, 0},
@@ -282,6 +313,7 @@ var presets = map[string]rgbSpec{
 		"err":    {170, 0, 0},
 	},
 	"calm": {
+		"bg":     {32, 34, 37},
 		"accent": {150, 175, 190},
 		"bright": {170, 190, 175},
 		"text":   {205, 208, 210},
@@ -292,6 +324,7 @@ var presets = map[string]rgbSpec{
 		"err":    {210, 140, 140},
 	},
 	"amber": {
+		"bg":     {20, 14, 0},
 		"accent": {255, 176, 0},
 		"bright": {255, 204, 85},
 		"text":   {240, 170, 20},

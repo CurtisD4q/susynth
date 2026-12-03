@@ -1,5 +1,10 @@
 package ui
 
+import (
+	mint "github.com/CurtisD4q/pmin-kit"
+	"github.com/CurtisD4q/pmin-kit/theme"
+)
+
 // Theme holds every colour the UI uses, so a projector theme is one struct.
 type Theme struct {
 	Name string
@@ -36,9 +41,66 @@ type Theme struct {
 	CellW int // width of one step cell
 }
 
-func st(fg, bg int16) style { return style{fg: fg, bg: bg} }
+func st(fg, bg int32) style { return style{fg: fg, bg: bg} }
 
-var themes = []*Theme{themeDefault(), themeLarge(), themeContrast()}
+var themes = allThemes()
+
+// allThemes are susynth's own three, then the themes every Mint app has
+// (nord, gruvbox, catppuccin and the rest), in Mint's order.
+func allThemes() []*Theme {
+	list := []*Theme{themeDefault(), themeLarge(), themeContrast()}
+	for _, name := range theme.Names {
+		if spec, ok := theme.RGB(name); ok {
+			list = append(list, themeFromPreset(name, spec))
+		}
+	}
+	return list
+}
+
+// rgbBit marks an exact colour made by rgb, as against an xterm number.
+const rgbBit = 1 << 24
+
+func rgb(c [3]int) int32 { return rgbBit | int32(c[0])<<16 | int32(c[1])<<8 | int32(c[2]) }
+
+// colourOf is a style's colour as Mint draws it.
+func colourOf(n int32) mint.Colour {
+	switch {
+	case n < 0:
+		return 0
+	case n >= rgbBit:
+		return mint.RGB(int(n>>16)&255, int(n>>8)&255, int(n)&255)
+	}
+	return mint.Xterm(int(n))
+}
+
+// themeFromPreset is one of Mint's themes as susynth's: the same eight
+// colours, given to the editor, the tracks and the meters by what they
+// mean. Like every Mint theme it leaves the background to the terminal.
+func themeFromPreset(name string, c map[string][3]int) *Theme {
+	accent, bright, text, muted := rgb(c["accent"]), rgb(c["bright"]), rgb(c["text"]), rgb(c["muted"])
+	on, amber, sel, bad, bg := rgb(c["on"]), rgb(c["amber"]), rgb(c["selbg"]), rgb(c["err"]), rgb(c["bg"])
+	t := themeDefault()
+	t.Name = name
+	t.Base, t.Text, t.Toast = st(text, -1), st(text, -1), st(text, -1)
+	t.Frame, t.Rule = st(accent, -1), st(accent, -1)
+	t.Title = style{fg: accent, bg: -1, bold: true}
+	t.Pane = style{fg: accent, bg: -1, bold: true}
+	t.Keyword = style{fg: accent, bg: -1, bold: true}
+	t.Muted, t.Gutter, t.Comment, t.StepOff, t.LevelOff = st(muted, -1), st(muted, -1), st(muted, -1), st(muted, -1), st(muted, -1)
+	t.CursorRow = st(text, sel)
+	t.Select = st(bg, accent)
+	t.GutterOK, t.String, t.LevelOn = st(on, -1), st(on, -1), st(on, -1)
+	t.GutterErr, t.ErrRow = st(bad, -1), st(bad, -1)
+	t.ToastErr = style{fg: bad, bg: -1, bold: true}
+	t.MuteTag = style{fg: bad, bg: -1, bold: true}
+	t.Modifier = st(amber, -1)
+	t.Pending = style{fg: amber, bg: -1, bold: true}
+	t.SoloTag = style{fg: amber, bg: -1, bold: true}
+	t.StepOn = style{fg: bright, bg: -1, bold: true}
+	t.Playhead = style{fg: text, bg: -1, bold: true}
+	t.Lit = style{fg: bg, bg: amber, bold: true}
+	return t
+}
 
 func themeByName(n string) *Theme {
 	for _, t := range themes {
@@ -60,7 +122,7 @@ func nextTheme(cur *Theme) *Theme {
 
 func themeDefault() *Theme {
 	// Mint's look: a teal frame, pale-cyan titles, a slate selection bar.
-	accent, bright, slate := int16(110), int16(116), int16(237)
+	accent, bright, slate := int32(110), int32(116), int32(237)
 	return &Theme{
 		Name:      "default",
 		Base:      st(253, -1),

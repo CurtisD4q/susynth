@@ -16,9 +16,9 @@ import (
 // engine.RollSpan), so it stays put as notes come and go, and drums and
 // samples get lanes of their own underneath. Each loop has its own colour.
 
-var rollColors = []int16{114, 110, 214, 176, 116, 222, 203, 147}
+var rollColors = []int32{114, 110, 214, 176, 116, 222, 203, 147}
 
-func rollColor(track int) int16 {
+func rollColor(track int) int32 {
 	if track <= 0 {
 		return 250
 	}

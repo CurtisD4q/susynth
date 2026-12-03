@@ -91,7 +91,7 @@ func (v viewKey) key() key {
 // and dim (4).
 type vCell struct {
 	R      rune
-	Fg, Bg int16
+	Fg, Bg int32
 	F      uint8
 }
 

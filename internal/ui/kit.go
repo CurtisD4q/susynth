@@ -363,12 +363,7 @@ func (a *App) paneDraw(draw func(f *frame, w, h int) (int, int)) func(*mint.Pain
 
 func inkOf(s style) mint.Ink {
 	k := mint.Ink{Bold: s.bold, Dim: s.dim, Reverse: s.rev}
-	if s.fg >= 0 {
-		k.Fg = mint.Xterm(int(s.fg))
-	}
-	if s.bg >= 0 {
-		k.Bg = mint.Xterm(int(s.bg))
-	}
+	k.Fg, k.Bg = colourOf(s.fg), colourOf(s.bg)
 	return k
 }
 
@@ -404,7 +399,17 @@ func (a *App) drawSidePane(f *frame, w, h int) (int, int) {
 // usePalette gives Mint's parts (the trail, the titles, the footer) the
 // theme's colours, unless the person has chosen a Mint theme.
 func (a *App) usePalette() {
-	if os.Getenv("MINT_PALETTE") != "" || theme.Current() != "default" {
+	if os.Getenv("MINT_PALETTE") != "" {
+		return
+	}
+	if _, preset := theme.RGB(a.th.Name); preset {
+		// One of the shared themes, chosen in Settings: Mint's own parts
+		// (the trail, the footer, pop-ups) take it too.
+		mint.SetPalette(theme.Load(a.th.Name))
+		return
+	}
+	if cur := theme.Current(); cur != "default" {
+		mint.SetPalette(theme.Load(cur)) // the theme chosen for every Mint app
 		return
 	}
 	th := a.th
@@ -417,9 +422,11 @@ func (a *App) usePalette() {
 }
 
 // hexOf is xterm colour n as #rrggbb.
-func hexOf(n int16) string {
+func hexOf(n int32) string {
 	var r, g, b int
 	switch {
+	case n >= rgbBit:
+		r, g, b = int(n>>16)&255, int(n>>8)&255, int(n)&255
 	case n < 0:
 		r, g, b = 220, 220, 220
 	case n < 16:

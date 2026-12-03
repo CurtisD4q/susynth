@@ -1145,6 +1145,8 @@ The **Help** page has the keys and a reference to the language, with susynth's o
 
 ![The Help page: keys, then Sonic Pi's language with susynth's additions](screenshots/help.png)
 
+**Themes.** Settings › Theme steps through susynth's own three (default, large for a projector, contrast for a washed-out one) and the themes every pmin program has: nord, gruvbox, dracula, catppuccin, solarized, tokyo-night, rose-pine, everforest, one-dark, the two high-contrast themes, calm and amber. The dark default stays the default.
+
 The footer shows the transport and messages and names no keys: every key, for every page, pane and pop-up, is on the Help page.
 
 ## Reference

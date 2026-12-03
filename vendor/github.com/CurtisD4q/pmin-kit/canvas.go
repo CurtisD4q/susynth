@@ -2,6 +2,7 @@ package mint
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,12 +28,30 @@ type Paint struct {
 	cursor bool
 }
 
-// Colour is an xterm 256-colour number for Ink, made with Xterm. The zero
-// Colour is the terminal's own colour.
-type Colour int16
+// Colour is a colour for Ink: an xterm 256-colour number, made with Xterm,
+// or an exact colour, made with RGB. The zero Colour is the terminal's own
+// colour.
+type Colour int32
 
 // Xterm is colour n (0-255) of the xterm 256-colour palette.
 func Xterm(n int) Colour { return Colour(max(0, min(255, n)) + 1) }
+
+// rgbFlag marks a Colour made with RGB; the low 24 bits are the colour.
+const rgbFlag Colour = 1 << 24
+
+// RGB is an exact colour, each part 0 to 255. It is sent as it is to a
+// terminal that says it has 24-bit colour (COLORTERM), as the nearest of
+// the 256 to one that does not, and as the nearest of 16 below that.
+func RGB(r, g, b int) Colour {
+	c := func(v int) Colour { return Colour(max(0, min(255, v))) }
+	return rgbFlag | c(r)<<16 | c(g)<<8 | c(b)
+}
+
+// trueColour reports whether the terminal says it has 24-bit colour.
+var trueColour = func() bool {
+	ct := strings.ToLower(strings.TrimSpace(os.Getenv("COLORTERM")))
+	return ct == "truecolor" || ct == "24bit"
+}
 
 // Ink is a cell's own colours and weight, for a drawing that needs more
 // than the roles: code with its syntax colours, a piano roll with a colour
@@ -47,7 +66,7 @@ type Ink struct {
 // for each ink and colour mode (full colour, 16 colours, none) and then
 // kept: a frame asks for one per run of cells, every frame.
 func (k Ink) sgr() string {
-	key := sgrKey{k, colourMode()}
+	key := sgrKey{k, colourMode(), trueColour()}
 	sgrMu.Lock()
 	code, ok := sgrCache[key]
 	sgrMu.Unlock()
@@ -67,6 +86,7 @@ func (k Ink) sgr() string {
 type sgrKey struct {
 	k    Ink
 	mode uint8
+	full bool // 24-bit colour, which an RGB colour is written for
 }
 
 const (
@@ -117,6 +137,18 @@ func (k Ink) makeSGR(mode uint8) string {
 			return
 		}
 		n := int(c) - 1
+		if c&rgbFlag != 0 {
+			r, g, bl := int(c>>16)&255, int(c>>8)&255, int(c)&255
+			if mode == modeFull && trueColour() {
+				lead := "38"
+				if bg {
+					lead = "48"
+				}
+				b.WriteString(term.Esc + lead + ";2;" + strconv.Itoa(r) + ";" + strconv.Itoa(g) + ";" + strconv.Itoa(bl) + "m")
+				return
+			}
+			n = int(xtermOf(uint32(r), uint32(g), uint32(bl))) - 1
+		}
 		switch {
 		case mode == modeFull && bg:
 			b.WriteString(term.Esc + "48;5;" + strconv.Itoa(n) + "m")

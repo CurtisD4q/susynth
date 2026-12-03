@@ -6,7 +6,7 @@ import (
 
 // style is one cell's look. fg/bg are 256-colour indexes, -1 = terminal default.
 type style struct {
-	fg, bg int16
+	fg, bg int32 // an xterm colour 0-255, an exact one from rgb, or -1 for none
 	bold   bool
 	rev    bool
 	dim    bool
@@ -88,7 +88,7 @@ func (f *frame) tint(x, y int, s style) {
 
 // shade gives the cells of a row that have no background of their own the
 // background bg, as a highlight bar under what is drawn there.
-func (f *frame) shade(x, y, w int, bg int16) {
+func (f *frame) shade(x, y, w int, bg int32) {
 	if y < 0 || y >= f.h {
 		return
 	}
