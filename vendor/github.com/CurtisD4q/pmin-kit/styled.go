@@ -23,6 +23,10 @@ const (
 	RoleWarn                // something to notice
 	RoleError               // something wrong
 	RoleMark                // an emphasised run inside a line (changed characters)
+	RoleStrong              // strong text: bold
+	RoleEmph                // emphasis: italic, or underlined where there is no colour
+	RoleCode                // code, a command, a file name
+	RoleLink                // the words of a link
 )
 
 // Seg is a run of text in one role. Text is cleaned (CleanLineVisible)
@@ -115,6 +119,14 @@ func roleStyle(r Role) string {
 		return C.Amber + C.Bold
 	case RoleMark:
 		return C.SelBg + C.Bright + C.Bold
+	case RoleStrong:
+		return C.Bright + C.Bold
+	case RoleEmph:
+		return C.Text + term.Esc + "3m"
+	case RoleCode:
+		return C.On
+	case RoleLink:
+		return C.Accent + term.Esc + "4m"
 	}
 	return C.Text
 }

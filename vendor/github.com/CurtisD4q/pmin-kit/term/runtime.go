@@ -897,5 +897,11 @@ func ANSI16From256(idx int, isBg bool) string {
 
 // HoverWanted reports whether Mint asks the terminal for motion reports.
 func HoverWanted() bool {
+	// Hover redraws the screen as the pointer moves, which a screen
+	// reader reads out: with MINT_ACCESSIBLE the screen changes only on a
+	// key.
+	if v := os.Getenv("MINT_ACCESSIBLE"); v != "" && v != "0" {
+		return false
+	}
 	return rt.profile.SGRMouse && os.Getenv("MINT_HOVER") != "0"
 }

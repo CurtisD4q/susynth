@@ -12,7 +12,10 @@ func init() {
 				paletteWarn = ""
 			}
 		},
-		Idle: recoveryTick,
+		Idle: func() {
+			recoveryTick()
+			taskTick()
+		},
 		Focus: func(focused bool) {
 			if !focused {
 				forgetPointer()

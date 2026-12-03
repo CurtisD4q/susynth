@@ -121,6 +121,9 @@ func (s *Screen) paneWeight(index int) float64 {
 }
 
 func (s *Screen) uiAt(index int) *uiState {
+	if s != nil && s.float != nil && index == s.floatIndex() {
+		return s.floatUI()
+	}
 	if s != nil && len(s.Dock) > 0 && index >= s.paneCount() {
 		return s.dockState()
 	}
@@ -169,6 +172,9 @@ func (s *Screen) focusCount() int {
 	}
 	n := s.paneCount()
 	if len(s.Dock) > 0 {
+		n++
+	}
+	if s.float != nil {
 		n++
 	}
 	return n
@@ -802,7 +808,7 @@ func (s *Screen) paintDock(cv *canvas, at region, use func(*uiState), hooks rowH
 	st := s.dockState()
 	use(st)
 	preparePane(st, s.Dock, w, 0, rows)
-	paintRows(cv, st, st.items, region{top, rows, w}, s.focus >= s.paneCount(), hooks)
+	paintRows(cv, st, st.items, region{top, rows, w}, s.focus == s.dockIndex(), hooks)
 	s.dockTop, s.dockRows = top, rows
 }
 

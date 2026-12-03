@@ -20,6 +20,19 @@ func (ss *screenSession) takeNav() *screenResult {
 		return &screenResult{op: "back"}
 	case "page":
 		return &screenResult{op: "page", page: ss.nav.page}
+	case "zoom":
+		if ss.screen.zoomOf != nil {
+			return &screenResult{op: "back"}
+		}
+		if ss.screen.canZoom() {
+			return &screenResult{op: "push", screen: ss.screen.zoomed(ss.screen.focus)}
+		}
+		return nil
+	case "float":
+		p, w, h := ss.nav.float, ss.nav.fw, ss.nav.fh
+		ss.nav.float = nil
+		ss.screen.OpenFloat(p, w, h)
+		return nil
 	case "pages":
 		if len(ss.screen.rail) > 0 {
 			ss.screen.railOn = true
@@ -153,12 +166,26 @@ func (ss *screenSession) grab(k *term.Key) (*screenResult, bool) {
 }
 
 func (ss *screenSession) onKey(k *term.Key, h, w, sc *int) (*screenResult, bool) {
+	if k != nil && k.Mouse != nil && term.InputLogging() {
+		ed := ss.st != nil && ss.st.editing != nil
+		term.LogNote("screen %q gets the mouse event: focus=%d editing=%v filtering=%v", ss.screen.Title, ss.screen.focus, ed, ss.st != nil && ss.st.filtering)
+	}
 	dirty := false
 	consumed := false
 	if ss.screen.focusCount() > 1 {
 		ss.st = ss.screen.uiAt(ss.screen.focus)
 	}
-	if k != nil && k.Mouse != nil && (len(ss.screen.Panes) > 0 || len(ss.screen.Dock) > 0) {
+	onFloat := false
+	if f := ss.screen.float; f != nil && k != nil && k.Mouse != nil && f.has(k.Mouse.Row, k.Mouse.Col) {
+		// The float is on top: what is under it does not get the click.
+		onFloat = true
+		if !k.Mouse.WheelUp && !k.Mouse.WheelDown {
+			ss.screen.focus = ss.screen.floatIndex()
+		}
+		ss.st = ss.screen.uiAt(ss.screen.floatIndex())
+		dirty = true
+	}
+	if !onFloat && k != nil && k.Mouse != nil && (len(ss.screen.Panes) > 0 || len(ss.screen.Dock) > 0) {
 		switch {
 		case ss.screen.dockRows > 0 && k.Mouse.Row >= ss.screen.dockTop && k.Mouse.Row < ss.screen.dockTop+ss.screen.dockRows:
 			ss.screen.focus = ss.screen.paneCount()
@@ -182,6 +209,9 @@ func (ss *screenSession) onKey(k *term.Key, h, w, sc *int) (*screenResult, bool)
 		}
 		ss.screen.cycleFocus(dir)
 		ss.st = ss.screen.uiAt(ss.screen.focus)
+		return nil, true
+	}
+	if ss.floatKey(k) {
 		return nil, true
 	}
 	if ss.filterKey(k) {
@@ -221,6 +251,9 @@ func (ss *screenSession) onKey(k *term.Key, h, w, sc *int) (*screenResult, bool)
 		if ss.screen.ptrSeen.changed() {
 			dirty = true
 		}
+		if ss.dragTick() {
+			dirty = true
+		}
 	case consumed:
 	case k.Mouse != nil && (k.Mouse.WheelUp || k.Mouse.WheelDown):
 		n := len(selectable(ss.st.items))
@@ -232,26 +265,17 @@ func (ss *screenSession) onKey(k *term.Key, h, w, sc *int) (*screenResult, bool)
 			ss.st.row++
 			dirty = true
 		}
+	case k.Mouse != nil && k.Mouse.Btn == 2 && !k.Mouse.Click && !k.Mouse.WheelUp && !k.Mouse.WheelDown && ss.st.editing == nil:
+		ss.rowMenu(k.Mouse)
+		dirty = true
 	case k.Mouse != nil && k.Mouse.Click:
+		ss.notePress(k.Mouse)
 		// A pane's hit columns are relative to its own window.
 		local := *k.Mouse
 		local.Col -= ss.st.x0
 		m := &local
 		if sb := ss.st.sb; sb != nil && m.Col == sb.col && m.Row >= sb.top && m.Row <= sb.top+sb.rows-1 {
-			frac := float64(m.Row-sb.top) / float64(max(1, sb.rows-1))
-			ss.st.scroll = clampInt(floorf(frac*float64(sb.maxoff)+0.5), 0, sb.maxoff)
-			sel := selectable(ss.st.items)
-			firstVis, lastVis := ss.st.scroll+1, ss.st.scroll+sb.rows
-			if ss.st.row >= 1 && ss.st.row <= len(sel) {
-				if cur := sel[ss.st.row-1]; cur < firstVis || cur > lastVis {
-					for si, ii := range sel {
-						if ii >= firstVis && ii <= lastVis {
-							ss.st.row = si + 1
-							break
-						}
-					}
-				}
-			}
+			scrollBarTo(ss.st, m.Row)
 			dirty = true
 		} else if entry, ok := ss.st.hit[m.Row]; ok {
 			if si := ss.selIndexOf(entry.idx); si >= 1 {
@@ -364,6 +388,17 @@ func (ss *screenSession) onKey(k *term.Key, h, w, sc *int) (*screenResult, bool)
 		key := ss.screenKey(k)
 		protect(func() { key.Do(ss.ctx) })
 		dirty = true
+	case ss.screen.keepPages && !k.Special && ss.st.editing == nil && (k.Name == "," || k.Name == "."):
+		// Step to the open page before or after this one.
+		dir := 1
+		if k.Name == "," {
+			dir = -1
+		}
+		if p := ss.screen.openPage(dir); p >= 0 {
+			return &screenResult{op: "page", page: p}, false
+		}
+	case k.Name == "z" && !k.Special && ss.st.editing == nil && (ss.screen.zoomOf != nil || ss.screen.canZoom()):
+		ss.ctx.Zoom()
 	case k.Name == "?" && !k.Special && ss.st.editing == nil:
 		ss.showKeys()
 		dirty = true

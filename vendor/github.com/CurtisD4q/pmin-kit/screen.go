@@ -34,16 +34,19 @@ type Screen struct {
 	// 10.0.0.0/24"). Without one, the app's Context is used.
 	Context func() string
 
-	trail      []string   // titles of the screens under this one (App.Run)
-	rail       []railItem // the app's pages, for the page rail (App.Run)
-	railCur    int        // the page this screen belongs to, or -1
-	railOn     bool       // the rail has the keys (m)
-	railSel    int        // the page selected in the rail
-	railW      int        // columns the rail took, as last drawn
-	railOpenW  int        // columns the open pop-up reaches (its right edge), as last drawn
-	railPopW   int        // the pop-up's own width
-	railTop    int        // row of the rail's first page, as last drawn
-	railOff    int        // pages scrolled off the rail's top
+	trail      []string    // titles of the screens under this one (App.Run)
+	rail       []railItem  // the app's pages, for the page rail (App.Run)
+	railCur    int         // the page this screen belongs to, or -1
+	keepPages  bool        // the app keeps pages open (App.KeepPages): , and . step through them
+	zoomOf     *Screen     // set on a zoomed pane: the screen it is a pane of
+	float      *floatState // the pane floating over the screen, or nil (float.go)
+	railOn     bool        // the rail has the keys (m)
+	railSel    int         // the page selected in the rail
+	railW      int         // columns the rail took, as last drawn
+	railOpenW  int         // columns the open pop-up reaches (its right edge), as last drawn
+	railPopW   int         // the pop-up's own width
+	railTop    int         // row of the rail's first page, as last drawn
+	railOff    int         // pages scrolled off the rail's top
 	appContext func() string
 	Banner     string // amber line under the title
 	Hints      string // footer override
@@ -116,6 +119,11 @@ type Screen struct {
 	// type into uses it to keep its own keys (q, b, m and the rest are
 	// then text); c can Push, Pop, Quit, Page and OpenPages.
 	Grab func(c *Ctx, k *term.Key) bool
+
+	// Drop, optional, is called when a row is carried with the mouse and
+	// let go on another row or in another pane (see Drop). Rows can be
+	// picked up only on a screen that sets it.
+	Drop func(c *Ctx, d Drop)
 
 	// Every, when set, draws the screen again that often, calling Poll each
 	// time, for a screen that moves on its own (a playhead, a level meter).
@@ -287,6 +295,8 @@ type navReq struct {
 	op     string
 	screen *Screen
 	page   int
+	float  *Pane // op "float": the pane to float, and its size
+	fw, fh int
 }
 
 // Page opens page i of the app (0 is the first item of the launch menu),
@@ -768,6 +778,7 @@ type screenSession struct {
 	lastClickTime time.Time
 	lastClickPane *uiState // rows are numbered per pane, so a double click is on one pane
 	lastDraw      time.Time
+	press         pressState // what the left button is held on (mouse.go)
 }
 
 func (screen *Screen) bind() {

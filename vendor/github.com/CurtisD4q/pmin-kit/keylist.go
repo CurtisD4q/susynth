@@ -49,6 +49,16 @@ func (ss *screenSession) keyList() []keyLine {
 			add("|", "hide or show the pane")
 		}
 	}
+	if s.canZoom() {
+		add("z", "the pane alone, filling the page")
+	}
+	if s.float != nil {
+		add("Esc", "on the floating pane: close it")
+		add("Alt+arrows", "on the floating pane: move it; with Shift, resize it")
+	}
+	if s.zoomOf != nil {
+		add("z", "back to every pane")
+	}
 
 	group("Rows")
 	add("Enter", "open the row, or change it")
@@ -75,7 +85,22 @@ func (ss *screenSession) keyList() []keyLine {
 		}
 	}
 
+	group("The mouse")
+	add("click", "choose a row; twice to open it")
+	add("wheel", "scroll")
+	add("drag", "a pane's title line to resize it, a scroll bar to scroll")
+	if s.Drop != nil {
+		add("drag a row", "carry it to another row or pane")
+	}
+	add("right button", "a menu for the row")
+
 	group("Everywhere")
+	if len(s.rail) > 0 && !s.ownsKey("m") {
+		add("m", "the pages")
+	}
+	if s.keepPages {
+		add(",  .", "the open page before or after this one")
+	}
 	add("b  Esc", "back")
 	add("q", "quit")
 	add("?", "this list")
