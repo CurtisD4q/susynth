@@ -61,6 +61,15 @@ const (
 	maxFile     = 32 << 20 // the samples folder skips bigger files anyway
 )
 
+// client gives up on a server that does not answer; a download that has
+// started may take as long as it needs (ctx stops it).
+var client = &http.Client{Transport: &http.Transport{
+	Proxy:                 http.ProxyFromEnvironment,
+	TLSHandshakeTimeout:   15 * time.Second,
+	ResponseHeaderTimeout: 30 * time.Second,
+	IdleConnTimeout:       30 * time.Second,
+}}
+
 // Result says what an install did.
 type Result struct {
 	Banks, Files, Skipped int
@@ -91,7 +100,7 @@ func Install(ctx context.Context, p Pack, samplesDir string, progress func(strin
 	if err != nil {
 		return res, err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return res, err
 	}
@@ -169,7 +178,9 @@ func Install(ctx context.Context, p Pack, samplesDir string, progress func(strin
 		if len(licence) > 0 {
 			text += "\n" + string(licence)
 		}
-		os.WriteFile(res.Licence, []byte(text), 0o644)
+		if os.WriteFile(res.Licence, []byte(text), 0o644) != nil {
+			res.Licence = "" // not written: do not say it was
+		}
 	}
 	return res, nil
 }
@@ -196,9 +207,13 @@ func extract(f *zip.File, dst string) error {
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(out, io.LimitReader(rc, maxFile+1))
+	n, err := io.Copy(out, io.LimitReader(rc, maxFile+1))
 	if cerr := out.Close(); err == nil {
 		err = cerr
+	}
+	if err == nil && n > maxFile {
+		// bigger than the archive said it was: not kept, cut short
+		err = errors.New("the file is larger than the archive says")
 	}
 	if err != nil {
 		os.Remove(part)

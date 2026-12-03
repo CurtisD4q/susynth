@@ -156,6 +156,13 @@ func viewSocket(dir string, pid int) string {
 // dialView connects to a running susynth: the one with socket socket, or
 // process number to, or else the newest that answers.
 func dialView(dir string, to int, socket string) (*viewConn, error) {
+	if socket == "" {
+		// Only a folder of this user's own: somebody else's could hold a
+		// socket that is not susynth.
+		if err := privateDir(dir); err != nil {
+			return nil, errNoSusynth
+		}
+	}
 	if socket != "" {
 		c, err := net.DialTimeout("unix", socket, time.Second)
 		if err != nil {

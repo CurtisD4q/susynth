@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 )
 
 // The susynth side of viewer windows: a socket for viewers to join, and
@@ -51,6 +52,9 @@ type viewer struct {
 func (a *App) startViews() error {
 	dir := viewDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := privateDir(dir); err != nil {
 		return err
 	}
 	path := viewSocket(dir, os.Getpid())
@@ -287,4 +291,25 @@ func tracksViewKey(k key) bool {
 		return !k.alt && strings.ContainsRune("usk0,.<>=+-_lL", k.r)
 	}
 	return false
+}
+
+// privateDir reports whether dir is a real folder of this user's that
+// nobody else can write to. A viewer's keys reach the editor, so a socket
+// folder somebody else made (in /tmp, where there is no runtime folder)
+// must not be used: they could put their own socket in it.
+func privateDir(dir string) error {
+	fi, err := os.Lstat(dir)
+	if err != nil {
+		return err
+	}
+	if !fi.IsDir() {
+		return fmt.Errorf("%s is not a folder", dir)
+	}
+	if st, ok := fi.Sys().(*syscall.Stat_t); ok && int(st.Uid) != os.Getuid() {
+		return fmt.Errorf("%s belongs to somebody else, so viewers are off", dir)
+	}
+	if fi.Mode().Perm()&0o022 != 0 {
+		return fmt.Errorf("%s can be written to by others, so viewers are off", dir)
+	}
+	return nil
 }
