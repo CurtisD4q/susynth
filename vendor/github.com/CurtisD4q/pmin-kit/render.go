@@ -45,9 +45,9 @@ func loadPalette() (p theme.Palette) {
 	defer func() {
 		if rec := recover(); rec != nil {
 			warn = CleanLine(fmt.Sprint(rec))
-			p = theme.Load("default")
+			p = theme.Load("default-dark")
 		} else if !p.Complete() {
-			p = theme.Load("default")
+			p = theme.Load("default-dark")
 		}
 		paletteWarn = warn
 	}()

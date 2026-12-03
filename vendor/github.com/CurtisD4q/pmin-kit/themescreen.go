@@ -20,7 +20,6 @@ const themeItemLabel = "Theme"
 
 // themeDescs say what each theme looks like.
 var themeDescs = map[string]string{
-	"default":             "Mint's purple",
 	"default-dark":        "Mint's purple, for dark terminals",
 	"default-light":       "Mint's purple, for light terminals",
 	"terminal":            "your terminal's own 16 colours",
@@ -43,6 +42,7 @@ var themeDescs = map[string]string{
 
 // knownTheme reports whether name is one of theme.Names.
 func knownTheme(name string) bool {
+	name = theme.Canonical(name)
 	for _, n := range theme.Names {
 		if n == name {
 			return true
@@ -57,6 +57,7 @@ var shownTheme string
 
 // applyTheme shows the named theme now, without saving it.
 func applyTheme(name string) bool {
+	name = theme.Canonical(name)
 	if !knownTheme(name) || !SetPalette(theme.Load(name)) {
 		return false
 	}
@@ -91,7 +92,7 @@ func ThemeScreen() *Screen {
 	before := basePalette
 	saved := theme.Current()
 	if !knownTheme(saved) {
-		saved = "default"
+		saved = "default-dark"
 	}
 	showing := saved
 	if shownTheme != "" {

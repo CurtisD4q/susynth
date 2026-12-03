@@ -45,12 +45,14 @@ func st(fg, bg int32) style { return style{fg: fg, bg: bg} }
 
 var themes = allThemes()
 
-// allThemes are susynth's own three, then the themes every Mint app has
-// (nord, gruvbox, catppuccin and the rest), in Mint's order.
+// allThemes are susynth's own three (default-dark, which is also Mint's
+// default, then large and contrast), then the other themes every Mint app
+// has (default-light, nord, gruvbox, catppuccin and the rest), in Mint's
+// order.
 func allThemes() []*Theme {
 	list := []*Theme{themeDefault(), themeLarge(), themeContrast()}
 	for _, name := range theme.Names {
-		if spec, ok := theme.RGB(name); ok {
+		if spec, ok := theme.RGB(name); ok && name != "default-dark" {
 			list = append(list, themeFromPreset(name, spec))
 		}
 	}
@@ -103,6 +105,7 @@ func themeFromPreset(name string, c map[string][3]int) *Theme {
 }
 
 func themeByName(n string) *Theme {
+	n = theme.Canonical(n) // "default", as an older config says it
 	for _, t := range themes {
 		if t.Name == n {
 			return t
@@ -124,7 +127,7 @@ func themeDefault() *Theme {
 	// Mint's look: a teal frame, pale-cyan titles, a slate selection bar.
 	accent, bright, slate := int32(110), int32(116), int32(237)
 	return &Theme{
-		Name:      "default",
+		Name:      "default-dark",
 		Base:      st(253, -1),
 		Frame:     st(109, -1),
 		Rule:      st(109, -1),

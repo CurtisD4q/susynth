@@ -408,7 +408,7 @@ func (a *App) usePalette() {
 		mint.SetPalette(theme.Load(a.th.Name))
 		return
 	}
-	if cur := theme.Current(); cur != "default" {
+	if cur := theme.Current(); cur != "default-dark" {
 		mint.SetPalette(theme.Load(cur)) // the theme chosen for every Mint app
 		return
 	}
@@ -416,7 +416,7 @@ func (a *App) usePalette() {
 	spec := fmt.Sprintf("accent=%s,bright=%s,text=%s,muted=%s,on=%s,amber=%s,selbg=%s,err=%s",
 		hexOf(th.Pane.fg), hexOf(th.StepOn.fg), hexOf(th.Text.fg), hexOf(th.Muted.fg),
 		hexOf(114), hexOf(th.Pending.fg), hexOf(th.CursorRow.bg), hexOf(th.ToastErr.fg))
-	if p, err := theme.FromSpec(theme.Load("default"), spec); err == nil {
+	if p, err := theme.FromSpec(theme.Load("default-dark"), spec); err == nil {
 		mint.SetPalette(p)
 	}
 }

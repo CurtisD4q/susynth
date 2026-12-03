@@ -5,10 +5,8 @@
 //
 // Foreground colours are painted on the terminal's own background.
 //
-//	default     built-in purple (256-colour)
-//	default-dark / default-light
-//	            the same purple as exact colours, for a dark or a
-//	            light terminal
+//	default-dark  Mint's purple, for a dark terminal (the default)
+//	default-light the same purple, for a light terminal
 //	terminal    the terminal's ANSI palette
 //	nord / gruvbox / dracula / catppuccin
 //	custom      RGB from ~/.config/mint-interfaces/theme.conf
@@ -127,31 +125,8 @@ func rgbBg(c [3]int) string {
 	return sgr(48, 2, c[0], c[1], c[2])
 }
 
-// defaultBg is the dark page the default theme is drawn for.
-var defaultBg = [3]int{20, 22, 26}
-
-func themeDefault() Palette {
-	return Palette{
-		Accent: idxFg(141),
-		Bright: idxFg(183),
-		Text:   idxFg(253),
-		Muted:  idxFg(245),
-		On:     idxFg(114),
-		Amber:  idxFg(214),
-		SelBg:  idxBg(237),
-		Bold:   bold,
-		Dim:    dim,
-		Err:    idxFg(203),
-
-		// The same thin tints the presets get, from these colours' own
-		// values (141, 114, 214 and 203 of the 256) over a near-black page.
-		ChipInfo: rgbBg(mix([3]int{175, 135, 255}, defaultBg, 0.24)), ChipOK: rgbBg(mix([3]int{135, 215, 135}, defaultBg, 0.24)),
-		ChipWarn: rgbBg(mix([3]int{255, 175, 0}, defaultBg, 0.24)), ChipErr: rgbBg(mix([3]int{255, 95, 95}, defaultBg, 0.24)),
-		ChipIdle: idxBg(237),
-		Shadow:   rgbBg(mix([3]int{0, 0, 0}, defaultBg, 0.55)),
-		Stripe:   rgbBg(mix([3]int{218, 218, 218}, defaultBg, 0.055)),
-	}
-}
+// themeDefault is the theme used when none is chosen: default-dark.
+func themeDefault() Palette { return fromRGB(presets["default-dark"]) }
 
 func themeTerminal() Palette {
 	return Palette{
@@ -230,8 +205,8 @@ func RGB(name string) (roles map[string][3]int, ok bool) {
 }
 
 var presets = map[string]rgbSpec{
-	// Mint's own purple, as exact colours: for a dark terminal (the same
-	// look as "default") and for a light one.
+	// Mint's own purple: for a dark terminal (the default theme) and for
+	// a light one.
 	"default-dark": {
 		"bg":     {20, 22, 26},
 		"accent": {175, 135, 255},
@@ -467,7 +442,7 @@ func sudoUserConfigPath() string {
 }
 
 // Names lists the selectable themes.
-var Names = []string{"default", "default-dark", "default-light", "terminal", "nord", "gruvbox", "dracula", "catppuccin",
+var Names = []string{"default-dark", "default-light", "terminal", "nord", "gruvbox", "dracula", "catppuccin",
 	"solarized-dark", "solarized-light", "tokyo-night", "rose-pine", "everforest", "one-dark",
 	"high-contrast", "high-contrast-light", "calm", "amber", "custom"}
 
@@ -563,17 +538,29 @@ func readSelected() string {
 	if name == "" {
 		name = bare
 	}
-	return name
+	return Canonical(name)
 }
 
 func readSelectedName() string {
 	if name := readSelected(); known(name) {
 		return name
 	}
-	return "default"
+	return "default-dark"
+}
+
+// Canonical is the name a theme goes by now. "default" was Mint's theme
+// before there were two: it is default-dark, and a file or flag that says
+// "default" still works.
+func Canonical(name string) string {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name == "default" {
+		return "default-dark"
+	}
+	return name
 }
 
 func known(name string) bool {
+	name = Canonical(name)
 	for _, n := range Names {
 		if n == name {
 			return true
@@ -589,20 +576,18 @@ func Problem() string {
 	if name == "" || known(name) {
 		return ""
 	}
-	return fmt.Sprintf("%s names the theme %q, which Mint does not have, so it uses default. Themes: %s.",
+	return fmt.Sprintf("%s names the theme %q, which Mint does not have, so it uses default-dark. Themes: %s.",
 		ReadPath(), name, strings.Join(Names, ", "))
 }
 
 // Load returns the palette for a theme name. An empty name means the theme
-// selected in ConfigPath. Unknown names fall back to the default purple.
+// selected in ConfigPath. Unknown names fall back to default-dark.
 func Load(name string) Palette {
-	name = strings.ToLower(strings.TrimSpace(name))
+	name = Canonical(name)
 	if name == "" {
 		name = readSelectedName()
 	}
 	switch name {
-	case "default":
-		return themeDefault()
 	case "terminal":
 		return themeTerminal()
 	case "custom":
