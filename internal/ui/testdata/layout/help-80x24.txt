@@ -21,4 +21,4 @@
       where it says so                                                        │
       Help                   ↑↓ PgUp PgDn scroll                              │
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
-  ↑↓ PgUp PgDn scroll   m pages   ^Q quit
+

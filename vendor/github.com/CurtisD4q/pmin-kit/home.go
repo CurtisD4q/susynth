@@ -121,6 +121,13 @@ type App struct {
 	KeepPages bool
 
 	all []HomeItem // Items plus the Theme item, set by Run
+	// HideKeys leaves the key hints out of every footer and out of the
+	// bottom edge of every pop-up. Everything else a footer shows stays:
+	// the status badges, messages, the progress of background work and
+	// the filter being typed. The keys are all in the list ? opens, on
+	// every screen, the launch menu and the viewers included.
+	HideKeys bool
+
 	// Remember starts the program on the page that was on show when it
 	// was last closed and, with KeepPages, marks the pages that were open
 	// then as open again (each is made afresh when first shown). --screen
@@ -146,6 +153,7 @@ func (a *App) prepare(scr *Screen, under []*Screen, sel int, crumb string) {
 	}
 	scr.railCur = sel - 1
 	scr.keepPages = a.KeepPages
+	hideKeys = a.HideKeys
 	scr.trail = scr.trail[:0]
 	for _, u := range under {
 		scr.trail = append(scr.trail, u.Title)
@@ -406,6 +414,10 @@ func runHome(items []HomeItem, startSel int, title, breadcrumb, note, hints stri
 			if sel >= 1 && sel <= len(items) {
 				return sel, true
 			}
+		case k.Name == "?":
+			showKeyBox("Keys", append(hintLines("This menu", hints), keyLine{}, keyLine{does: "The mouse"},
+				keyLine{"click", "choose a row; twice to open it"}, keyLine{"wheel", "scroll"}), keyBoxKeys)
+			dirty = true
 		case k.Name == "q" || k.Name == "\x03":
 			return 0, false
 		}
@@ -446,6 +458,7 @@ func (a *App) Run() {
 	}
 	note := a.homeNote()
 	a.all = a.items()
+	hideKeys = a.HideKeys
 
 	if a.Keys != "" {
 		SetKeyProfile(a.Keys)

@@ -34,8 +34,9 @@ func View(page string, to int, socket string) error {
 	app := &mint.App{
 		Title: "◇ susynth", Crumb: "◇ susynth",
 		NoFlags: true, NoHome: true, NoThemeItem: true, Start: 1,
-		Items:   []mint.HomeItem{{Icon: icon, Label: p.title, Open: cl.screen}},
-		Context: cl.info, // after the trail: "◇ susynth › ▶ Tracks · 4 playing"
+		Items:    []mint.HomeItem{{Icon: icon, Label: p.title, Open: cl.screen}},
+		Context:  cl.info, // after the trail: "◇ susynth › ▶ Tracks · 4 playing"
+		HideKeys: true,    // as in susynth itself: the keys are on its Help page
 	}
 	app.Run()
 	cl.close()

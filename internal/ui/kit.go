@@ -41,6 +41,9 @@ func (a *App) app() *mint.App {
 		// With recovery on, Mint asks on quit whether to keep unsaved code
 		// for later, in place of canLeave.
 		Recovery: a.rec,
+		// The footer shows the transport and messages, not the keys:
+		// they are all on the Help page.
+		HideKeys: true,
 	}
 	for i := range pageNames {
 		p := page(i)

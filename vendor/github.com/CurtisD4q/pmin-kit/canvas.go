@@ -470,6 +470,9 @@ func canvasKey(opts CanvasOpts, k *term.Key, h, w int) (dirty bool, res *screenR
 				return false, &screenResult{op: "back"}
 			case "q", "\x03":
 				return false, &screenResult{op: "quit"}
+			case "?":
+				showKeyBox("Keys", append(hintLines("This view", canvasHints(opts)), keyLine{"q", "quit"}), keyBoxKeys)
+				dirty = true
 			}
 		}
 	}
