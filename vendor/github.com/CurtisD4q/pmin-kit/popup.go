@@ -97,7 +97,8 @@ func popup(bd *backdrop, h, w, bh, bw int, title, keys string) (root, box *canva
 	}
 	paintBoxEdge(root, top, left, right, boxLabel{title: CleanLine(title)}, true, true)
 	paintKeysEdge(root, bottom, left, right, keys)
-	paintShadow(root, h, w, top, bottom, left, right)
+	// Not over the footer or the rule above it: what they say stays readable.
+	paintShadow(root, h-3, w, top, bottom, left, right)
 	return root, root.area(top, left, bw)
 }
 
@@ -105,7 +106,8 @@ func popup(bd *backdrop, h, w, bh, bw int, title, keys string) (root, box *canva
 // its right and half a row beneath, set off down and right, in the theme's
 // Shadow. It is what lifts a pop-up off the page. A theme with no Shadow
 // (16 colours, no colour) and the plain looks have none, and it is left
-// off where the screen has no room for it.
+// off where the screen has no room for it. h is the last row it may
+// touch and w the last column.
 func paintShadow(cv *canvas, h, w, top, bottom, left, right int) {
 	if C.Shadow == "" || look.Name == "ascii" || look.Name == "minimal" {
 		return
