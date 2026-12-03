@@ -45,10 +45,11 @@ type TableOpts struct {
 	Stripes bool
 }
 
-// A column whose every value is a number (with a unit or a % sign, if it
-// has one) is set to the right, so the digits line up, whether or not its
+// A column whose every value is a number (one number: digits, commas
+// between thousands, one decimal point, then a unit or a % sign if it has
+// one; not an address, a version or a time) is set to the right, so the digits line up, whether or not its
 // Column says Right.
-var numberCell = regexp.MustCompile(`^[-+−]?[0-9][0-9.,]*\s?(%|[kKMGTP]i?B?|B|ms|µs|ns|s|m|min|h|d|x)?$`)
+var numberCell = regexp.MustCompile(`^[-+−]?([0-9]{1,3}(,[0-9]{3})+|[0-9]+)(\.[0-9]+)?\s?(%|[kKMGTP]i?B?|B|ms|µs|ns|s|m|min|h|d|x)?$`)
 
 // numericColumns reports, for each column, whether it holds only numbers.
 // Cells that are empty or a dash do not count either way; a column needs
