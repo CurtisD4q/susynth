@@ -6,6 +6,9 @@
 // Foreground colours are painted on the terminal's own background.
 //
 //	default     built-in purple (256-colour)
+//	default-dark / default-light
+//	            the same purple as exact colours, for a dark or a
+//	            light terminal
 //	terminal    the terminal's ANSI palette
 //	nord / gruvbox / dracula / catppuccin
 //	custom      RGB from ~/.config/mint-interfaces/theme.conf
@@ -227,6 +230,30 @@ func RGB(name string) (roles map[string][3]int, ok bool) {
 }
 
 var presets = map[string]rgbSpec{
+	// Mint's own purple, as exact colours: for a dark terminal (the same
+	// look as "default") and for a light one.
+	"default-dark": {
+		"bg":     {20, 22, 26},
+		"accent": {175, 135, 255},
+		"bright": {215, 175, 255},
+		"text":   {218, 218, 218},
+		"muted":  {138, 138, 138},
+		"on":     {135, 215, 135},
+		"amber":  {255, 175, 0},
+		"selbg":  {58, 58, 58},
+		"err":    {255, 95, 95},
+	},
+	"default-light": {
+		"bg":     {250, 250, 252},
+		"accent": {98, 60, 190},
+		"bright": {125, 60, 185},
+		"text":   {40, 40, 48},
+		"muted":  {100, 100, 112},
+		"on":     {20, 110, 50},
+		"amber":  {150, 85, 0},
+		"selbg":  {226, 220, 245},
+		"err":    {185, 30, 40},
+	},
 	"nord": {
 		"bg":     {46, 52, 64},
 		"accent": {136, 192, 208},
@@ -440,7 +467,7 @@ func sudoUserConfigPath() string {
 }
 
 // Names lists the selectable themes.
-var Names = []string{"default", "terminal", "nord", "gruvbox", "dracula", "catppuccin",
+var Names = []string{"default", "default-dark", "default-light", "terminal", "nord", "gruvbox", "dracula", "catppuccin",
 	"solarized-dark", "solarized-light", "tokyo-night", "rose-pine", "everforest", "one-dark",
 	"high-contrast", "high-contrast-light", "calm", "amber", "custom"}
 

@@ -257,7 +257,7 @@ The file then holds every byte the terminal sent, every event Mint made of them,
 
 ## Themes and looks
 
-Seventeen colour themes (`default`, `terminal`, `nord`, `gruvbox`, `dracula`, `catppuccin`, `solarized-dark`, `solarized-light`, `tokyo-night`, `rose-pine`, `everforest`, `one-dark`, `high-contrast`, `high-contrast-light`, `calm`, `amber`, `custom`) and seven looks for the shapes (`rounded`, `square`, `double`, `heavy`, `dashed`, `minimal`, `ascii`). Every app gets a Theme item on its home list to choose both. A person's own choice (`--theme`, `--look`, or the saved one) always wins over the app's default (`App.Look`). Every glyph of every look is one cell wide, so a look never moves anything, and each has an ASCII fallback.
+Nineteen colour themes (`default`, `default-dark`, `default-light`, `terminal`, `nord`, `gruvbox`, `dracula`, `catppuccin`, `solarized-dark`, `solarized-light`, `tokyo-night`, `rose-pine`, `everforest`, `one-dark`, `high-contrast`, `high-contrast-light`, `calm`, `amber`, `custom`) and seven looks for the shapes (`rounded`, `square`, `double`, `heavy`, `dashed`, `minimal`, `ascii`). Every app gets a Theme item on its home list to choose both. A person's own choice (`--theme`, `--look`, or the saved one) always wins over the app's default (`App.Look`). Every glyph of every look is one cell wide, so a look never moves anything, and each has an ASCII fallback.
 
 ## Rules the library keeps
 
