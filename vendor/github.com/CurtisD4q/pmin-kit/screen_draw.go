@@ -8,10 +8,17 @@ import (
 )
 
 func (ss *screenSession) status() []Badge {
+	var b []Badge
 	if ss.screen.Status != nil {
-		return callStatus(ss.screen.Status)
+		b = callStatus(ss.screen.Status)
+	} else {
+		b = callStatus(ss.screen.appStatus)
 	}
-	return callStatus(ss.screen.appStatus)
+	// Tasks running in the background are in every screen's footer.
+	if tb := taskBadges(); len(tb) > 0 {
+		b = append(append([]Badge(nil), b...), tb...)
+	}
+	return b
 }
 
 func (ss *screenSession) finish(cv *canvas) {
@@ -24,6 +31,8 @@ func (ss *screenSession) finish(cv *canvas) {
 		tail := term.Esc + "?25l" + term.Esc + "H"
 		if ss.screen.cursor != "" && !ss.screen.railOn {
 			tail = ss.screen.cursor + term.Esc + "?25h"
+		} else if accessible() && accCursor.row > 0 {
+			tail = frameTail()
 		}
 		h, w := term.TermSize()
 		term.ShowDiff(cv.b.String(), h, w, tail)
@@ -135,6 +144,12 @@ func (ss *screenSession) draw(h, w int) {
 	}
 	// The open rail is drawn last, over the left of the page.
 	overlay := func() {
+		// The floating pane is over the page's own panes, under the
+		// pop-ups.
+		if ss.screen.float != nil {
+			ss.screen.paintFloat(cv, contentTop, contentBottom, max(2, rw+1), w-1, ss.usePane, ss.hooks())
+			ss.st = ss.screen.uiAt(ss.screen.focus)
+		}
 		if rw > 0 && ss.screen.railOn {
 			ss.screen.paintRailOpen(cv, contentTop, contentBottom, ss.screen.railOpenWidth(w))
 		}

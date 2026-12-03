@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"errors"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -256,5 +258,46 @@ func TestOpenViewRunsTheTerminal(t *testing.T) {
 	args := strings.Split(strings.TrimSpace(string(out)), "\n")
 	if len(args) != 6 || args[0] != "-e" || args[2] != "view" || args[3] != "mixer" || args[4] != "-socket" || args[5] != a.views.path {
 		t.Errorf("the terminal was given %q", args)
+	}
+}
+
+// Where the terminal can split, a page opens in a pane beside susynth:
+// the same viewer command a window runs. With no window to open at all
+// (over ssh), that is what Alt+v's choice does without asking.
+func TestOpenViewBeside(t *testing.T) {
+	a := viewApp(t)
+	var ran [][]string
+	oldHow, oldOpen := besideHow, openBeside
+	t.Cleanup(func() { besideHow, openBeside = oldHow, oldOpen })
+	besideHow = func() string { return "tmux" }
+	openBeside = func(argv []string, dir string) (string, error) {
+		ran = append(ran, argv)
+		return "tmux", nil
+	}
+	a.openViewBeside(viewPages[2]) // the Mixer
+	if len(ran) != 1 || len(ran[0]) != 5 || ran[0][1] != "view" || ran[0][2] != "mixer" || ran[0][3] != "-socket" || ran[0][4] != a.views.path {
+		t.Fatalf("the pane was given %q", ran)
+	}
+
+	// No desktop and no terminal named: openView falls to a pane.
+	t.Setenv("DISPLAY", "")
+	t.Setenv("WAYLAND_DISPLAY", "")
+	for _, k := range []string{"KITTY_WINDOW_ID", "TERM_PROGRAM", "ALACRITTY_WINDOW_ID", "KONSOLE_VERSION", "GNOME_TERMINAL_SCREEN"} {
+		t.Setenv(k, "")
+	}
+	t.Setenv("TERM", "xterm-256color")
+	a.cfg.ViewTerm = ""
+	if runtime.GOOS != "darwin" {
+		a.openView(viewPages[2])
+		if len(ran) != 2 {
+			t.Fatalf("with no window to open, the page opens in a pane: %q", ran)
+		}
+	}
+
+	// The terminal refusing is said, and nothing else is run.
+	openBeside = func([]string, string) (string, error) { return "", errors.New("no space for new pane") }
+	a.openViewBeside(viewPages[2])
+	if last := a.log[len(a.log)-1]; last.Kind != "err" || !strings.Contains(last.Text, "no space") {
+		t.Fatalf("the failure is said: %+v", last)
 	}
 }

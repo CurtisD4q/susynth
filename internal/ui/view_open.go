@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
+
+	mint "github.com/CurtisD4q/pmin-kit"
 )
 
 // Opening a viewer window from susynth (Alt+v): a new window of the
@@ -145,6 +147,11 @@ func (a *App) openView(p viewPage) {
 	}
 	t, ok := a.viewTerm(cmd, "susynth · "+p.title)
 	line := "susynth view " + p.name
+	if !ok && besideHow() != "" {
+		// No window to open (over ssh, say), but the terminal can split.
+		a.openViewBeside(p)
+		return
+	}
 	if !ok {
 		a.say("no terminal found: run "+line+" in another"+a.copyLine(line)+" · or name yours in Settings", true)
 		return
@@ -181,9 +188,49 @@ func (a *App) chooseView() {
 	if !ok {
 		return
 	}
-	if p, ok := viewPageNamed(got); ok {
-		a.openView(p)
+	p, ok := viewPageNamed(got)
+	if !ok {
+		return
 	}
+	// Where the terminal can split (tmux, kitty, WezTerm), the page can
+	// open in a pane beside this one in place of a window. A Viewer
+	// terminal the person has named is their answer already.
+	if how := besideHow(); how != "" && strings.TrimSpace(a.cfg.ViewTerm) == "" {
+		beside := "Beside this one, in a new " + how + " pane"
+		where, ok := a.ctx.Choose(p.title, []string{beside, "In a window of its own"}, "a pane stays in this terminal; a window can go on another monitor")
+		if !ok {
+			return
+		}
+		if where == beside {
+			a.openViewBeside(p)
+			return
+		}
+	}
+	a.openView(p)
+}
+
+// How a page is opened beside susynth: Mint's, as variables so tests can
+// stand in.
+var (
+	besideHow  = mint.BesideHow
+	openBeside = mint.OpenBeside
+)
+
+// openViewBeside opens page p in a new pane of the terminal susynth is
+// in, beside it: the same viewer a window runs, joined by the socket.
+func (a *App) openViewBeside(p viewPage) {
+	cmd, err := a.viewCommand(p)
+	if err != nil {
+		a.say(err.Error(), true)
+		return
+	}
+	how, err := openBeside(cmd, "")
+	if err != nil {
+		line := "susynth view " + p.name
+		a.say(fmt.Sprintf("couldn't open a pane (%v): run %s in another terminal%s", err, line, a.copyLine(line)), true)
+		return
+	}
+	a.say(p.title+" opens beside this, in a new "+how+" pane · q there closes it", false)
 }
 
 // copyLine puts a command on the clipboard, where there is one to use,

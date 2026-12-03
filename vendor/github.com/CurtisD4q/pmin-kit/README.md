@@ -129,6 +129,75 @@ something that moves while nobody types. `App.NoHome` and `App.Start` open a pro
 page instead of the launch menu, and `App.FrameText` draws a page as the program shows it,
 for tests and pictures. [susynth](https://github.com/susynth/susynth) is built this way.
 
+## Pages that stay open
+
+`App.KeepPages` makes an app's pages behave as tabs. Moving to another page from the page pop-up (or `Ctx.Page`) leaves the page you were on open: its screens, selection, scroll and unsaved input are as they were when you come back, and nothing is asked on the way out. Open pages carry a `•` beside their icon and in the pop-up, and `,` and `.` step through them. Back on a page's first screen closes it, when there is a launch menu, and quitting asks about every open page. Without `KeepPages`, leaving a page closes it, as before.
+
+`App.Remember` starts the program on the page that was on show when it was last closed, with the pages that were open then marked open again. Each is made afresh when first shown: what is remembered is which pages, not what was in them.
+
+## One pane, filling the page
+
+On a screen with more than one pane, `z` shows the focused pane alone, the way a window is maximised, and `z` again (or back) returns to every pane. It is the same pane both ways round: its selection, scroll and anything typed into it carry over, the screen's own keys still work, and it keeps refreshing. A screen that takes its own keys (`Grab`) calls `Ctx.Zoom`. `[` `]` resize a pane and `|` hides one, as before.
+
+## A pane that floats
+
+`Screen.OpenFloat(pane, width, height)`, or `Ctx.Float` from a key, opens a pane floating over the screen: a box with a title, holding rows like any pane or a `Draw` of its own. Nothing is dimmed and nothing waits for it, so the person keeps working on the screen underneath with the float beside what they are doing: notes, a preview, a log to watch.
+
+Tab reaches it like any pane. With the focus on it, its rows take the keys, Esc closes it, Alt+arrows move it and Alt+Shift+arrows resize it. With the mouse, its top edge drags it and its bottom edge resizes it, and a click on it does not reach what is under it. One floats at a time: opening another replaces it.
+
+## The mouse
+
+Clicks choose and open rows, the wheel scrolls, and rows show a hover and a pressed look. Holding the left button and moving does more, by where it went down:
+
+- **on a pane's title line**, it resizes the panes either side;
+- **on a scroll bar**, it scrolls;
+- **on a floating pane's top or bottom edge**, it moves or resizes the pane;
+- **on a row**, on a screen with `Drop` set, it carries the row to where the button is let go. `Drop` receives what was picked up and where it landed: on a row, or in a pane.
+
+The right button opens a menu for the row under it, with what Enter, `y`, the screen's own keys, `z` and `?` do, by name. Everything the mouse does has a key, so nothing needs it.
+
+## Work that carries on in the background
+
+`StartTask(title, run)` runs work on its own goroutine while the person does something else. `run` reports how far it has got with `t.Progress(done, total)` and `t.Note`, and returns when `t.Context()` is done. While a task runs, every screen's footer shows it with its percentage (or how many are running); when it ends the footer says how, and if the terminal's window is not in front the terminal is asked to notify the person (its bell, and a desktop notification where it has them). `TasksPane()` lists the tasks, newest first; Enter on a running one asks, then stops it. Put it on a screen or float it with `Ctx.Float`.
+
+## Programs side by side
+
+`Ctx.OpenBeside(argv, dir)` opens another program in a new pane to the right of this one, using the terminal's own splitting: tmux, kitty (with remote control on) or WezTerm. Each program is its own process with its own keys, and the terminal draws both. Where the terminal cannot split, the program is handed the whole terminal until it ends, as `Handover` does. `BesideHow()` says which it would be.
+
+A program is told where to open with `--screen NAME` and what to have selected with `--select TEXT`; the screen reads it with `StartSelection()`. `BesideArgs(screen, sel)` builds that command line for this same program, to show two of its pages side by side.
+
+## Charts and pictures
+
+Drawn with ordinary characters and the 256 colours, so they show in any terminal Mint runs in, over ssh and inside tmux:
+
+- `Sparkline(values)` is one line of bars (`▁▂▃▅█`) to put in a label or beside a value.
+- `Paint.Plot` is a line chart in braille dots, eight to a cell; `PlotPane(title, unit, get)` is a ready pane with its lowest and highest values named.
+- `Paint.Bars` is a bar chart in eighth-of-a-cell steps.
+- `Paint.Image` draws any `image.Image` in half-cell blocks, two pixels to a cell, keeping its shape; with no colour it falls back to shades of grey characters.
+
+The pixel protocols some terminals have (kitty graphics, sixel) are not used: these are previews and trends, not photographs.
+
+## Text to read
+
+`mint.ViewMarkdown(title, text)` is a screen showing Markdown text: headings, paragraphs wrapped to the width, bullet and numbered lists, quotes, code blocks and rules, with **strong**, *emphasis*, `code` and links inside lines. `n` and `p` step between headings. `mint.Markdown(text, width)` gives the same as styled lines, to put in a screen of your own. It covers the Markdown people write by hand: no tables and no HTML.
+
+## Without seeing the screen
+
+Two things for a screen reader, a braille display or a magnifier that follows the cursor. Both are a start, not a full answer.
+
+- `MINT_ACCESSIBLE=1` shows the terminal's own cursor at the start of the selected row, in every list. Without it Mint hides the cursor and marks the row with colour, which such tools do not follow. Hover is also off, so the screen changes only when a key is pressed.
+- `PROGRAM --screen NAME --text` prints that screen as plain text and stops.
+
+## When a key or a click does nothing
+
+Run the program with `MINT_INPUT_LOG` set to a file's path, do the thing that does nothing, and quit:
+
+```
+MINT_INPUT_LOG=/tmp/input.txt cairn
+```
+
+The file then holds every byte the terminal sent, every event Mint made of them, and what the screen did with a mouse event, each with its time. That shows whether the terminal sent anything, and what. It records everything typed, passwords too, so use it for a short run and delete the file afterwards. It is off unless the variable is set.
+
 ## Themes and looks
 
 Seventeen colour themes (`default`, `terminal`, `nord`, `gruvbox`, `dracula`, `catppuccin`, `solarized-dark`, `solarized-light`, `tokyo-night`, `rose-pine`, `everforest`, `one-dark`, `high-contrast`, `high-contrast-light`, `calm`, `amber`, `custom`) and seven looks for the shapes (`rounded`, `square`, `double`, `heavy`, `dashed`, `minimal`, `ascii`). Every app gets a Theme item on its home list to choose both. A person's own choice (`--theme`, `--look`, or the saved one) always wins over the app's default (`App.Look`). Every glyph of every look is one cell wide, so a look never moves anything, and each has an ASCII fallback.

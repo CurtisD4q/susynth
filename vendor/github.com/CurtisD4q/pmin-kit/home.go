@@ -110,7 +110,25 @@ type App struct {
 	// a page does not leave it.
 	NoHome bool
 
+	// KeepPages keeps a page open when the person moves to another one
+	// from the page pop-up (or Ctx.Page), the way tabs do: its screens,
+	// selection, scroll and unsaved input are as they were on coming
+	// back, and nothing is asked on the way out. Pages that are open are
+	// marked in the pop-up and beside their icons, and , and . step
+	// through them. Back on a page's first screen closes the page (when
+	// there is a launch menu); quitting asks about every open page.
+	// Without KeepPages a page is closed, and asked about, on leaving it.
+	KeepPages bool
+
 	all []HomeItem // Items plus the Theme item, set by Run
+	// Remember starts the program on the page that was on show when it
+	// was last closed and, with KeepPages, marks the pages that were open
+	// then as open again (each is made afresh when first shown). --screen
+	// and Start come first. See session.go.
+	Remember bool
+
+	parked map[int][]*Screen // KeepPages: the open pages not on show, by item (1 is the first)
+	reopen map[int]bool      // Remember: pages open last time and not yet shown in this run
 }
 
 const homeBlock = 3
@@ -123,10 +141,11 @@ func (a *App) prepare(scr *Screen, under []*Screen, sel int, crumb string) {
 		scr.Breadcrumb = crumb
 	}
 	scr.rail = scr.rail[:0]
-	for _, it := range a.all {
-		scr.rail = append(scr.rail, railItem{icon: it.Icon, label: it.Label})
+	for i, it := range a.all {
+		scr.rail = append(scr.rail, railItem{icon: it.Icon, label: it.Label, open: len(a.parked[i+1]) > 0 || a.reopen[i+1]})
 	}
 	scr.railCur = sel - 1
+	scr.keepPages = a.KeepPages
 	scr.trail = scr.trail[:0]
 	for _, u := range under {
 		scr.trail = append(scr.trail, u.Title)
@@ -461,8 +480,26 @@ func (a *App) Run() {
 		a.showQuickStart()
 		var stack []*Screen
 		sel := 1
+		saved := -1 // the page last written to the session
+		a.parked = nil
+		// everything is every open screen: the parked pages', then the
+		// page's on show.
+		everything := func() []*Screen {
+			var all []*Screen
+			for i := 1; i <= len(a.all); i++ {
+				all = append(all, a.parked[i]...)
+			}
+			return append(all, stack...)
+		}
 		open := func(choice int) {
 			sel = choice
+			delete(a.reopen, choice)
+			if kept := a.parked[choice]; len(kept) > 0 {
+				// The page is open: bring it back as it was.
+				delete(a.parked, choice)
+				stack = append(stack[:0], kept...)
+				return
+			}
 			if item := a.all[choice-1]; item.Open != nil {
 				var scr *Screen
 				if p := withLoading("Loading "+item.Label+"…", func() { scr = item.Open() }); p != nil {
@@ -484,6 +521,16 @@ func (a *App) Run() {
 		if start == 0 {
 			start = a.Start
 		}
+		a.reopen = nil
+		if a.Remember {
+			was, others := a.loadSession()
+			a.reopen = others
+			if start == 0 {
+				start = was
+			} else {
+				delete(a.reopen, start)
+			}
+		}
 		if start == 0 && a.NoHome {
 			start = 1
 		}
@@ -499,6 +546,8 @@ func (a *App) Run() {
 			}
 			if len(stack) == 0 {
 				setStack(nil)
+				a.saveSession(0)
+				saved = 0
 				choice, ok := runHome(a.all, sel, title, "Home", note, HomeHints, a.Status)
 				if !ok {
 					return ""
@@ -512,14 +561,20 @@ func (a *App) Run() {
 			}
 			scr := stack[len(stack)-1]
 			a.prepare(scr, stack[:len(stack)-1], sel, crumb)
-			setStack(stack)
+			setStack(everything())
+			if sel != saved {
+				// Written when the page changes, not only on leaving, so
+				// a terminal that is closed loses nothing.
+				a.saveSession(sel)
+				saved = sel
+			}
 			res := scr.run()
 			switch res.op {
 			case "recover":
 				stack = append(stack, takePending()...)
 			case "quit":
 				// The App's own work is asked about too, after the screens'.
-				all := append([]*Screen{appWork}, stack...)
+				all := append([]*Screen{appWork}, everything()...)
 				ok, keep := canLeave(scr, all)
 				if !ok {
 					continue
@@ -544,6 +599,26 @@ func (a *App) Run() {
 					stack = append(stack, res.screen)
 				}
 			case "page":
+				if a.KeepPages {
+					// Leave the page open and go to the other one.
+					target := res.page + 1
+					if target < 1 || target > len(a.all) || target == sel {
+						continue
+					}
+					if a.parked == nil {
+						a.parked = map[int][]*Screen{}
+					}
+					from := sel
+					a.parked[from] = append([]*Screen(nil), stack...)
+					stack = stack[:0]
+					open(target)
+					if len(stack) == 0 {
+						// The item opened nothing (it only ran something):
+						// stay where we were.
+						open(from)
+					}
+					continue
+				}
 				ok, keep := canLeave(scr, stack)
 				if !ok {
 					continue
@@ -706,6 +781,8 @@ func (a *App) handleArgs(args []string, title, crumb, note string) (done bool, i
 		fmt.Println("Usage:")
 		fmt.Printf("  %-28s open the interface\n", prog)
 		fmt.Printf("  %-28s open one screen directly\n", prog+" --screen NAME")
+		fmt.Printf("  %-28s and start on that row there\n", "    … --select TEXT")
+		fmt.Printf("  %-28s or print it as plain text and stop\n", "    … --text")
 		fmt.Printf("  %-28s use a theme for this run (%s)\n", prog+" --theme NAME", strings.Join(theme.Names, ", "))
 		fmt.Printf("  %-28s use a look for this run (%s)\n", prog+" --look NAME", strings.Join(LookNames(), ", "))
 		fmt.Printf("  %-28s print the version\n", prog+" --version")
@@ -763,7 +840,22 @@ func (a *App) handleArgs(args []string, title, crumb, note string) (done bool, i
 		if name == "" && len(args) > 1 {
 			name = args[1]
 		}
+		// --select TEXT may follow: what to have selected there.
+		for i := 1; i < len(args); i++ {
+			if args[i] == "--select" && i+1 < len(args) {
+				startSelection = args[i+1]
+			} else if v, ok := strings.CutPrefix(args[i], "--select="); ok {
+				startSelection = v
+			}
+		}
 		if i := a.findItem(name); i > 0 {
+			// --text: print the screen as plain text and stop.
+			for _, x := range args[1:] {
+				if x == "--text" {
+					a.printText(i)
+					return true, 0
+				}
+			}
 			return false, i
 		}
 		fmt.Fprintf(os.Stderr, "%s: no screen named %q. Screens:", prog, name)

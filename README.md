@@ -648,6 +648,13 @@ your terminal. Drag that window to the other screen.
 
 ![The Mixer in a window of its own](screenshots/viewer-mixer.png)
 
+Inside tmux, or in kitty or WezTerm with their remote control on, `Alt+v` also offers **Beside this
+one**: the page opens in a new pane of the same terminal, next to the editor. Over ssh, where there
+is no window to open, that is what `Alt+v` does without asking. If you have named a Viewer
+terminal in Settings, that is used and the question is not asked.
+
+![The editor and Tracks on the left, the Mixer in a tmux pane beside them](screenshots/beside.png)
+
 ### Which terminal opens
 
 `Alt+v` opens the window in the terminal susynth is running in, if it knows how: kitty,

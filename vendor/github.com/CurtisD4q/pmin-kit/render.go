@@ -107,6 +107,7 @@ type canvas struct {
 func begin(h, w int) *canvas {
 	c := &canvas{w: w}
 	c.b.WriteString(term.Esc + "2J")
+	accCursor.row = 0
 	return c
 }
 
@@ -134,7 +135,7 @@ func (c *canvas) put(r, col int, s string) {
 // Terminals embedded in editors scroll their window to keep the cursor in
 // view; leaving it at the bottom right made Neovim's :terminal stay
 // scrolled sideways after the window shrank.
-func (c *canvas) paint() { term.ShowFrame(c.b.String() + term.Esc + "H") }
+func (c *canvas) paint() { term.ShowFrame(c.b.String() + frameTail()) }
 
 // frame used to draw a thin border round the whole screen. Screens have
 // no border now: only panes (in boxed screens) and pop-ups have one, so it
@@ -236,6 +237,7 @@ func (c *canvas) selBar(r, w int) {
 		n = 0
 	}
 	c.put(r, 2, C.SelBg+strings.Repeat(" ", n)+term.Reset)
+	noteSelected(c, r)
 }
 
 // sizeWatch notices terminal resizes on idle ticks.

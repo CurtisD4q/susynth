@@ -191,6 +191,9 @@ func readByte() (byte, bool) {
 		return b, true
 	}
 	n, err := ReadInput(inBuf[:])
+	if n > 0 {
+		logBytes(inBuf[:n])
+	}
 	if err != nil && !errors.Is(err, syscall.EINTR) && !errors.Is(err, syscall.EAGAIN) {
 		panic(ErrHangup)
 	}
@@ -371,6 +374,9 @@ func MouseKey(params string, press bool) *Key {
 	if e1 != nil || e2 != nil || e3 != nil || n < 0 || col < 1 || row < 1 {
 		return nil
 	}
+	if InputLogging() {
+		LogNote("mouse report n=%d col=%d row=%d press=%v", n, col, row, press)
+	}
 	switch {
 	case !press:
 		if n&3 == 0 && n&64 == 0 && hooks.PointerRelease != nil && hooks.PointerRelease(row, col) {
@@ -406,6 +412,7 @@ func ReadKey() *Key {
 	start := time.Now()
 	for {
 		k := readEvent()
+		logKey(k)
 		if k != Swallowed {
 			if k != nil && (k.Mouse == nil || k.Mouse.Click) {
 				// A key or a click means the terminal has focus, even if

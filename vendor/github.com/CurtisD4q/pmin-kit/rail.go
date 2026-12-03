@@ -16,7 +16,11 @@ import (
 // The top line is the trail: the app, the screens under this one and this
 // screen, then what the screen is working on (its Context).
 
-type railItem struct{ icon, label string }
+// railItem is one page. open says it is open but not on show (App.KeepPages).
+type railItem struct {
+	icon, label string
+	open        bool
+}
 
 const (
 	railMaxW  = 28 // widest the rail gets with names
@@ -98,10 +102,14 @@ func (s *Screen) paintRailAt(cv *canvas, top, bottom, rw int, open bool) {
 			icon = "·"
 		}
 		style := C.Text
+		mark := " "
 		if s.railOff+r == s.railCur {
 			style = C.Accent + C.Bold
+		} else if it.open {
+			// open, not on show: a dot beside the icon, never colour alone
+			mark = "•"
 		}
-		cv.put(first+r, left, style+" "+icon+term.Reset)
+		cv.put(first+r, left, style+mark+icon+term.Reset)
 	}
 	if !open {
 		return
@@ -127,6 +135,8 @@ func (s *Screen) paintRailAt(cv *canvas, top, bottom, rw int, open bool) {
 		tail := ""
 		if i == s.railCur {
 			tail = "◂"
+		} else if it.open {
+			tail = "•"
 		}
 		text += strings.Repeat(" ", max(1, inner-1-VLen(text))) + tail
 		style := C.Text
@@ -345,4 +355,20 @@ func selectedRow(st *uiState) *Row {
 func (r Row) Does(f func() string) Row {
 	r.does = f
 	return r
+}
+
+// openPage is the next open page after this one (dir 1) or before it
+// (dir -1), going round, or -1 when no other page is open.
+func (s *Screen) openPage(dir int) int {
+	n := len(s.rail)
+	if n == 0 || s.railCur < 0 {
+		return -1
+	}
+	for step := 1; step < n; step++ {
+		i := ((s.railCur+dir*step)%n + n) % n
+		if s.rail[i].open {
+			return i
+		}
+	}
+	return -1
 }

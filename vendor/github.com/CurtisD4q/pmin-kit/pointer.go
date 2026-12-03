@@ -40,7 +40,9 @@ var ptr pointerState
 func movePointer(row, col int, down bool) bool {
 	ptr.mu.Lock()
 	defer ptr.mu.Unlock()
-	changed := !ptr.known || row != ptr.row || down != ptr.down
+	// With the button held, a move along the row counts too: something
+	// may be being dragged sideways.
+	changed := !ptr.known || row != ptr.row || down != ptr.down || (down && col != ptr.col)
 	ptr.known, ptr.row, ptr.col = true, row, col
 	if !down {
 		ptr.down = false
