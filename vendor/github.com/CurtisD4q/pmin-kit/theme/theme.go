@@ -690,7 +690,26 @@ func write(themeName, lookName, badges string) error {
 		b.WriteString("amber = 251 191 36\n")
 		b.WriteString("selbg = 55 48 107\n")
 	}
-	return os.WriteFile(ConfigPath, []byte(b.String()), 0o644)
+	// By way of a temporary file, so a write that is cut short cannot
+	// leave half a theme file (and lose the custom colours in it).
+	tmp, err := os.CreateTemp(filepath.Dir(ConfigPath), ".theme-*.tmp")
+	if err != nil {
+		return err
+	}
+	_, err = tmp.WriteString(b.String())
+	if err == nil {
+		err = tmp.Chmod(0o644)
+	}
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), ConfigPath)
+	}
+	if err != nil {
+		os.Remove(tmp.Name())
+	}
+	return err
 }
 
 // FromSpec overrides roles of base from a spec such as
