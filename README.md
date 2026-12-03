@@ -460,7 +460,7 @@ From the editor, without leaving the code:
 Press `Alt+c` and the Tracks pane takes the keys, as the Mixer's strips do. It starts on the
 loop your cursor is in.
 
-![The Tracks pane with :bass chosen: each loop in its own colour, with a level meter, M and S, and its last bar; the footer shows the pane's keys](screenshots/tracks.png)
+![The Tracks pane with :bass chosen: each loop in its own colour, with a level meter, M and S, and its last bar](screenshots/tracks.png)
 
 * `↑` `↓` choose a track (`Home` / `End`: the first and last). A `▸` and a bar mark it, and
   the list scrolls to keep it in view when there are more tracks than fit.
@@ -831,7 +831,7 @@ The set in the screenshots above is `examples/plugins.rb`.
 
 ## Play with others
 
-![Settings: Link on with one other program, audio input on, two MIDI knobs learnt, and the plug-ins found](screenshots/settings.png)
+![Settings: Link on with one other program, two MIDI knobs learnt, and the plug-ins found](screenshots/settings.png)
 
 ### Link
 
