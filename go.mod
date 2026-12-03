@@ -4,8 +4,8 @@ go 1.25.0
 
 require (
 	github.com/CurtisD4q/pmin-base v0.0.0-20261202235659-2dabf170decf
-	github.com/CurtisD4q/pmin-contracts v0.0.0-20261202223049-714dcdc55fd8
-	github.com/CurtisD4q/pmin-kit v0.0.0-20261203024208-54aa5cd5f826
+	github.com/CurtisD4q/pmin-contracts v0.0.0-20261203004333-34bdfc9e7a6d
+	github.com/CurtisD4q/pmin-kit v0.0.0-20261203031003-8a8dbec5dbe6
 	github.com/CurtisD4q/pmin-media v0.0.0-20261202235745-d25521083bf3
 	github.com/CurtisD4q/pmin-sys v0.0.0-20261202235757-05ef81c765c0
 	github.com/CurtisD4q/pmin-tools v0.0.0-20261203003435-d15cfbc30465

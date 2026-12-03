@@ -1,6 +1,8 @@
 # pmin-kit
 
-A lightweight, zero-dependency Go library for building terminal interfaces on Linux: screens, panes, widgets, themes and looks, plus the seven base template layouts ready to assemble.
+A lightweight Go library for building terminal interfaces on Linux, with no third-party dependencies: screens, panes, widgets, themes and looks, plus the seven base template layouts ready to assemble.
+
+Beyond the widgets it gives a program what a desktop toolkit would: pages that stay open like tabs, a pane zoomed to fill the page, a floating pane, the mouse (click, drag, scroll, right-click menus), work that carries on in the background, another program opened beside this one, charts and pictures drawn in characters, Markdown text, a start on use without seeing the screen, and the open pages remembered between runs. Each has a section below.
 
 Kit is the screens layer (3 of 5) of the pmin foundation. What it used to hold has moved: `util` and `clean` to [pmin-base](https://github.com/CurtisD4q/pmin-base); `findings`, `fileplan`, `procnet`, `helprun` and diff reading to [pmin-sys](https://github.com/CurtisD4q/pmin-sys); `reorder` and `secure` to [pmin-tools](https://github.com/CurtisD4q/pmin-tools).
 
@@ -12,7 +14,7 @@ pmin-kit is the interface library that used to live inside [Mint-Interfaces](htt
 go get github.com/CurtisD4q/pmin-kit
 ```
 
-It needs Go 1.21 or newer and nothing else: no cgo, no terminfo, no third-party modules. The repository is private for now, so tell Go to fetch it directly: `export GOPRIVATE='github.com/CurtisD4q/*'`.
+It needs Go 1.21 or newer, and the two foundation layers under it (pmin-base and pmin-sys), which Go fetches with it. Nothing else: no cgo, no terminfo, no third-party modules. The repository is private for now, so tell Go to fetch it directly: `export GOPRIVATE='github.com/CurtisD4q/*'`.
 
 ## A screen in a few lines
 
@@ -223,7 +225,7 @@ These came from pmin-wrap when it became a library.
 
 ## Versions
 
-pmin-kit starts at v0 so the new `layouts` package can settle with real programs; the rest is mature code that came from Mint-Interfaces 1.4. Pull requests that change the public API in a breaking way fail CI unless they carry the `breaking` label (`scripts/apicheck.sh`, which uses `apidiff`).
+pmin-kit is at v0 and has no release tags yet: programs pin a commit on `main`, and each program's daily bump workflow moves it forward. The `layouts` package is still settling with real programs; the rest is mature code that came from Mint-Interfaces 1.4. Pull requests that change the public API in a breaking way fail CI unless they carry the `breaking` label (`scripts/apicheck.sh`, which uses `apidiff`).
 
 ## Licence
 
