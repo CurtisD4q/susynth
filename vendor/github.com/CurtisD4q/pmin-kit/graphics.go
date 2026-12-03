@@ -64,63 +64,7 @@ func span(values []float64) (lo, hi float64, ok bool) {
 // spread across the width, the lowest at the bottom and the highest at
 // the top, and joined up. It returns the lowest and highest, for labels.
 func (p *Paint) Plot(x0, y0, w, h int, values []float64, role Role) (lo, hi float64) {
-	lo, hi, ok := span(values)
-	if !ok || w < 1 || h < 1 {
-		return lo, hi
-	}
-	dw, dh := w*2, h*4
-	dots := make([]bool, dw*dh)
-	at := func(i int) (int, int, bool) {
-		v := values[i]
-		if math.IsNaN(v) || math.IsInf(v, 0) {
-			return 0, 0, false
-		}
-		x := 0
-		if len(values) > 1 {
-			x = i * (dw - 1) / (len(values) - 1)
-		}
-		y := dh / 2
-		if hi > lo {
-			y = int((hi-v)/(hi-lo)*float64(dh-1) + 0.5)
-		}
-		return x, y, true
-	}
-	px, py, have := 0, 0, false
-	for i := range values {
-		x, y, ok := at(i)
-		if !ok {
-			have = false
-			continue
-		}
-		if have {
-			// join the last point to this one
-			steps := max(abs(x-px), abs(y-py), 1)
-			for s := 0; s <= steps; s++ {
-				dots[(py+(y-py)*s/steps)*dw+px+(x-px)*s/steps] = true
-			}
-		} else {
-			dots[y*dw+x] = true
-		}
-		px, py, have = x, y, true
-	}
-	// braille: dots 1-3 and 7 down the left, 4-6 and 8 down the right
-	bit := [4][2]rune{{0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}}
-	for cy := 0; cy < h; cy++ {
-		for cx := 0; cx < w; cx++ {
-			var r rune
-			for dy := 0; dy < 4; dy++ {
-				for dx := 0; dx < 2; dx++ {
-					if dots[(cy*4+dy)*dw+cx*2+dx] {
-						r |= bit[dy][dx]
-					}
-				}
-			}
-			if r != 0 {
-				p.Set(x0+cx, y0+cy, 0x2800+r, role)
-			}
-		}
-	}
-	return lo, hi
+	return p.plotLines(x0, y0, w, h, []Series{{Values: values, Role: role}}, nil)
 }
 
 func abs(n int) int {
@@ -135,6 +79,10 @@ func abs(n int) int {
 // cell. Each bar is as wide as the room allows, with a gap between bars
 // where there is room for one. Values below zero count as zero.
 func (p *Paint) Bars(x0, y0, w, h int, values []float64, role Role) {
+	p.bars(x0, y0, w, h, values, role, nil)
+}
+
+func (p *Paint) bars(x0, y0, w, h int, values []float64, role Role, roleAt func(float64) Role) {
 	n := len(values)
 	if n == 0 || w < 1 || h < 1 {
 		return
@@ -158,8 +106,12 @@ func (p *Paint) Bars(x0, y0, w, h int, values []float64, role Role) {
 			if fill == 0 {
 				break
 			}
+			r := role
+			if roleAt != nil {
+				r = roleAt(v)
+			}
 			for c := 0; c < bw; c++ {
-				p.Set(x+c, y0+h-1-row, sparks[fill-1], role)
+				p.Set(x+c, y0+h-1-row, sparks[fill-1], r)
 			}
 		}
 	}
@@ -253,6 +205,10 @@ func xtermOf(r, g, b uint32) Colour {
 // "MB", "" for none), and how many values there are. get is called on
 // every draw; keep it cheap.
 func PlotPane(title, unit string, get func() []float64) *Pane {
+	return plotPane(title, unit, get, nil)
+}
+
+func plotPane(title, unit string, get func() []float64, lv *Levels) *Pane {
 	return &Pane{Title: title, Draw: func(p *Paint, _ bool) {
 		w, h := p.Size()
 		var values []float64
@@ -266,6 +222,10 @@ func PlotPane(title, unit string, get func() []float64) *Pane {
 		gutter := max(VLen(top), VLen(bottom)) + 2
 		p.Text(1, 0, top, RoleMuted)
 		p.Text(1, h-1, bottom, RoleMuted)
+		if lv != nil {
+			p.PlotLevels(gutter, 0, w-gutter, h, values, *lv)
+			return
+		}
 		p.Plot(gutter, 0, w-gutter, h, values, RoleAccent)
 	}}
 }

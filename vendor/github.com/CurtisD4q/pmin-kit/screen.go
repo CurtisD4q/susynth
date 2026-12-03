@@ -272,6 +272,7 @@ type scrollInfo struct {
 type uiState struct {
 	row, scroll int
 	lastGood    map[string]any
+	changed     map[string]time.Time // when a Flash value last changed, by row
 	editing     *editState
 	hit         map[int]hitEntry
 	sb          *scrollInfo
@@ -297,6 +298,7 @@ type navReq struct {
 	page   int
 	float  *Pane // op "float": the pane to float, and its size
 	fw, fh int
+	fkind  string // "" (one float), "stack" or "drawer"
 }
 
 // Page opens page i of the app (0 is the first item of the launch menu),

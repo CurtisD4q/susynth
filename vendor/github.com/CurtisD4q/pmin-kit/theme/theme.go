@@ -31,6 +31,16 @@ type Palette struct {
 	// Err colours error badges and toasts. It is optional: when empty,
 	// Amber is used.
 	Err string
+
+	// The backgrounds of footer chips, by what the chip says (a faint tint
+	// of that state's colour), and of the shadow under a pop-up. All are
+	// optional: a chip without one is drawn on SelBg, and a pop-up without
+	// Shadow has none.
+	ChipInfo, ChipOK, ChipWarn, ChipErr, ChipIdle, Shadow string
+
+	// Stripe is the faint background of every other row of a striped
+	// table. Optional: without it tables are not striped.
+	Stripe string
 }
 
 // Complete reports whether every required role is set (Err is optional).
@@ -113,6 +123,10 @@ func rgbBg(c [3]int) string {
 	}
 	return sgr(48, 2, c[0], c[1], c[2])
 }
+
+// defaultBg is the dark page the default theme is drawn for.
+var defaultBg = [3]int{20, 22, 26}
+
 func themeDefault() Palette {
 	return Palette{
 		Accent: idxFg(141),
@@ -125,6 +139,14 @@ func themeDefault() Palette {
 		Bold:   bold,
 		Dim:    dim,
 		Err:    idxFg(203),
+
+		// The same thin tints the presets get, from these colours' own
+		// values (141, 114, 214 and 203 of the 256) over a near-black page.
+		ChipInfo: rgbBg(mix([3]int{175, 135, 255}, defaultBg, 0.24)), ChipOK: rgbBg(mix([3]int{135, 215, 135}, defaultBg, 0.24)),
+		ChipWarn: rgbBg(mix([3]int{255, 175, 0}, defaultBg, 0.24)), ChipErr: rgbBg(mix([3]int{255, 95, 95}, defaultBg, 0.24)),
+		ChipIdle: idxBg(237),
+		Shadow:   rgbBg(mix([3]int{0, 0, 0}, defaultBg, 0.55)),
+		Stripe:   rgbBg(mix([3]int{218, 218, 218}, defaultBg, 0.055)),
 	}
 }
 
@@ -146,6 +168,16 @@ func themeTerminal() Palette {
 type rgbSpec map[string][3]int
 
 func fromRGB(s rgbSpec) Palette {
+	bg, has := s["bg"]
+	if !has {
+		bg = [3]int{20, 22, 26}
+	}
+	// A chip is the state's colour laid thinly over the background; the
+	// shadow is the background, darker. On a light theme both are fainter.
+	tint, shade := 0.24, 0.55
+	if bg[0]+bg[1]+bg[2] > 384 {
+		tint, shade = 0.22, 0.2
+	}
 	return Palette{
 		Accent: rgbFg(s["accent"]),
 		Bright: rgbFg(s["bright"]),
@@ -157,7 +189,22 @@ func fromRGB(s rgbSpec) Palette {
 		Bold:   bold,
 		Dim:    dim,
 		Err:    rgbFg(s["err"]),
+
+		ChipInfo: rgbBg(mix(s["accent"], bg, tint)), ChipOK: rgbBg(mix(s["on"], bg, tint)),
+		ChipWarn: rgbBg(mix(s["amber"], bg, tint)), ChipErr: rgbBg(mix(s["err"], bg, tint)),
+		ChipIdle: rgbBg(s["selbg"]),
+		Shadow:   rgbBg(mix([3]int{0, 0, 0}, bg, shade)),
+		Stripe:   rgbBg(mix(s["text"], bg, 0.055)),
 	}
+}
+
+// mix is a of the way from b to c: 0 is b, 1 is c.
+func mix(c, b [3]int, a float64) [3]int {
+	var out [3]int
+	for i := range out {
+		out[i] = int(float64(b[i]) + (float64(c[i])-float64(b[i]))*a + 0.5)
+	}
+	return out
 }
 
 // RGB is the colours of a named preset theme, by role ("accent", "bright",
@@ -549,8 +596,32 @@ func Current() string { return readSelectedName() }
 // Set writes the selected theme to ConfigPath, keeping any custom RGB lines
 // and the selected look.
 func Set(name string) error {
-	return write(name, LookName())
+	return write(name, LookName(), BadgeStyle())
 }
+
+// BadgeStyle is how ConfigPath says footer badges are drawn ("badges =
+// chips"): "chips", or "dots", which is also what no line means.
+func BadgeStyle() string {
+	lines, _ := readLines(ReadPath())
+	style := "dots"
+	for _, line := range lines {
+		if m := badgeLine.FindStringSubmatch(line); m != nil {
+			if strings.EqualFold(m[1], "chips") {
+				style = "chips"
+			} else {
+				style = "dots"
+			}
+		}
+	}
+	return style
+}
+
+// SetBadgeStyle writes "chips" or "dots" to ConfigPath, keeping the rest.
+func SetBadgeStyle(style string) error {
+	return write(readSelectedName(), LookName(), style)
+}
+
+var badgeLine = regexp.MustCompile(`(?i)^[ \t]*badges[ \t]*[=:][ \t]*["']?[ \t]*([A-Za-z]*)`)
 
 // LookName is the look ConfigPath selects ("look = square"), lower case,
 // or "" when it names none. Mint checks the name; this only reads it.
@@ -568,12 +639,12 @@ func LookName() string {
 // SetLook writes the selected look to ConfigPath, keeping the theme and
 // any custom RGB lines. An empty name removes the look line.
 func SetLook(name string) error {
-	return write(readSelectedName(), name)
+	return write(readSelectedName(), name, BadgeStyle())
 }
 
 // write saves the theme file: the theme, the look (when set) and the custom
 // RGB lines already in it.
-func write(themeName, lookName string) error {
+func write(themeName, lookName, badges string) error {
 	var roles []string
 	if lines, ok := readLines(ReadPath()); ok {
 		for _, l := range lines {
@@ -588,6 +659,9 @@ func write(themeName, lookName string) error {
 	b.WriteString("theme = " + themeName + "\n")
 	if lookName != "" {
 		b.WriteString("look = " + lookName + "\n")
+	}
+	if badges == "chips" {
+		b.WriteString("badges = chips\n")
 	}
 	if len(roles) > 0 {
 		b.WriteString("\n# custom RGB (used when theme = custom); role = R G B (0-255)\n")

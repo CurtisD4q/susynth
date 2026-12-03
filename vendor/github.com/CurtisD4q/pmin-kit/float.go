@@ -17,7 +17,13 @@ import (
 // keys, Esc closes it, Alt+arrows move it and Alt+Shift+arrows resize it.
 // With the mouse, its top edge drags it and its bottom edge resizes it.
 //
-// One at a time: opening another replaces the one that is open.
+// OpenFloat keeps to one: opening another replaces the one that is open.
+// StackFloat opens one over it instead; the newest is on top and has the
+// keys, and closing it gives them back to the one beneath.
+//
+// A drawer is a floating pane held to the right edge, the height of the
+// page: for the details of the row a person is on, say. It cannot be moved
+// and only its width changes. Esc closes it like any float.
 
 // floatState is the floating pane and where it is.
 type floatState struct {
@@ -28,6 +34,8 @@ type floatState struct {
 	wantH     int
 	placed    bool
 	onClose   func()
+	drawer    bool        // held to the right edge, the page's height
+	under     *floatState // the float this one was opened over, if any
 }
 
 const (
@@ -42,8 +50,50 @@ func (s *Screen) OpenFloat(p *Pane, width, height int) {
 	if s == nil || p == nil {
 		return
 	}
-	s.CloseFloat()
+	for s.float != nil {
+		s.CloseFloat()
+	}
 	s.float = &floatState{pane: p, wantW: width, wantH: height}
+	s.focus = s.floatIndex()
+}
+
+// StackFloat opens p floating over the screen and over any float already
+// open, which stays where it is underneath, without the keys, until p is
+// closed. At most floatStackMax are kept: past that the oldest is closed.
+func (s *Screen) StackFloat(p *Pane, width, height int) {
+	if s == nil || p == nil {
+		return
+	}
+	f := &floatState{pane: p, wantW: width, wantH: height, under: s.float}
+	n, last := 1, f
+	for at := f.under; at != nil; at = at.under {
+		n++
+		if n > floatStackMax {
+			last.under = nil
+			if at.onClose != nil {
+				protect(at.onClose)
+			}
+			break
+		}
+		last = at
+	}
+	s.float = f
+	s.focus = s.floatIndex()
+}
+
+const floatStackMax = 4
+
+// OpenDrawer opens p as a drawer: over the right edge of the page, its
+// whole height, about width cells wide (0 picks two fifths of the page).
+// It takes the focus, and replaces any float that is open.
+func (s *Screen) OpenDrawer(p *Pane, width int) {
+	if s == nil || p == nil {
+		return
+	}
+	for s.float != nil {
+		s.CloseFloat()
+	}
+	s.float = &floatState{pane: p, wantW: width, drawer: true}
 	s.focus = s.floatIndex()
 }
 
@@ -54,8 +104,12 @@ func (s *Screen) CloseFloat() {
 	}
 	wasOn := s.focus == s.floatIndex()
 	f := s.float
-	s.float = nil
-	if wasOn || s.focus >= s.focusCount() {
+	s.float = f.under // the one it was opened over, if any, is on top again
+	if s.float != nil {
+		if wasOn {
+			s.focus = s.floatIndex()
+		}
+	} else if wasOn || s.focus >= s.focusCount() {
 		s.focus = 0
 	}
 	if f.onClose != nil {
@@ -74,7 +128,19 @@ func (s *Screen) Floating() *Pane {
 // Float opens p floating over the screen the key came from (see
 // Screen.OpenFloat).
 func (c *Ctx) Float(p *Pane, width, height int) {
-	c.nav.op, c.nav.float, c.nav.fw, c.nav.fh = "float", p, width, height
+	c.nav.op, c.nav.float, c.nav.fw, c.nav.fh, c.nav.fkind = "float", p, width, height, ""
+}
+
+// FloatOver opens p floating over the screen and over any float already
+// open (see Screen.StackFloat).
+func (c *Ctx) FloatOver(p *Pane, width, height int) {
+	c.nav.op, c.nav.float, c.nav.fw, c.nav.fh, c.nav.fkind = "float", p, width, height, "stack"
+}
+
+// Drawer opens p as a drawer over the right edge of the screen the key
+// came from (see Screen.OpenDrawer).
+func (c *Ctx) Drawer(p *Pane, width int) {
+	c.nav.op, c.nav.float, c.nav.fw, c.nav.fh, c.nav.fkind = "float", p, width, 0, "drawer"
 }
 
 // dockIndex is the focus number of the docked bar, or -1.
@@ -98,8 +164,10 @@ func (s *Screen) floatIndex() int {
 	return n
 }
 
-func (s *Screen) floatUI() *uiState {
-	p := s.float.pane
+func (s *Screen) floatUI() *uiState { return paneUI(s.float.pane) }
+
+// paneUI is a floating pane's own state, made on first use.
+func paneUI(p *Pane) *uiState {
 	if p.ui == nil {
 		p.ui = &uiState{row: 1, lastGood: map[string]any{}, collapsed: map[string]bool{}}
 	}
@@ -116,6 +184,18 @@ func (s *Screen) floatUI() *uiState {
 // left..right. The first time, it goes to the right, a little down.
 func (f *floatState) place(top, bottom, left, right int) {
 	areaH, areaW := bottom-top+1, right-left+1
+	if f.drawer {
+		if !f.placed {
+			f.w = f.wantW
+			if f.w <= 0 {
+				f.w = max(floatMinW, areaW*2/5)
+			}
+			f.placed = true
+		}
+		f.w = clampInt(f.w, min(floatMinW, areaW), areaW)
+		f.h, f.top, f.left = areaH, top, right-f.w+1
+		return
+	}
 	if !f.placed {
 		f.w, f.h = f.wantW, f.wantH
 		if f.w <= 0 {
@@ -130,6 +210,10 @@ func (f *floatState) place(top, bottom, left, right int) {
 	if !f.placed {
 		f.left = right - f.w - 1
 		f.top = top + 1
+		if u := f.under; u != nil && u.placed {
+			// Over another: down and to the left of it, so both titles show.
+			f.left, f.top = u.left-4, u.top+2
+		}
 		f.placed = true
 	}
 	f.left = clampInt(f.left, left, right-f.w+1)
@@ -144,16 +228,28 @@ func (f *floatState) has(row, col int) bool {
 // paintFloat draws the floating pane over what is already in cv, within
 // rows top..bottom and columns left..right.
 func (s *Screen) paintFloat(cv *canvas, top, bottom, left, right int, use func(*uiState), hooks rowHooks) {
-	f := s.float
-	if f == nil || bottom-top < 2 || right-left < 8 {
+	if s.float == nil || bottom-top < 2 || right-left < 8 {
 		return
 	}
+	// The ones underneath first, oldest first, so each lies over the last.
+	var stack []*floatState
+	for f := s.float; f != nil; f = f.under {
+		stack = append(stack, f)
+	}
+	for i := len(stack) - 1; i >= 0; i-- {
+		s.paintOneFloat(cv, stack[i], i == 0, top, bottom, left, right, use, hooks)
+	}
+}
+
+// paintOneFloat draws one float of the stack; onTop is the one with the
+// keys.
+func (s *Screen) paintOneFloat(cv *canvas, f *floatState, onTop bool, top, bottom, left, right int, use func(*uiState), hooks rowHooks) {
 	f.place(top, bottom, left, right)
 	p := f.pane
 	if p.Refresh != nil {
 		protect(func() { p.Refresh(p) })
 	}
-	focused := s.focus == s.floatIndex()
+	focused := onTop && s.focus == s.floatIndex()
 	edge := boxStyle(focused)
 	l, r, t, b := f.left, f.left+f.w-1, f.top, f.top+f.h-1
 	innerW, innerH := f.w-4, f.h-2
@@ -167,10 +263,16 @@ func (s *Screen) paintFloat(cv *canvas, top, bottom, left, right int, use func(*
 	}
 	paintBoxEdge(cv, t, l, r, label, focused, true)
 	keys := ""
-	if focused {
+	switch {
+	case focused && f.drawer:
+		keys = "Esc close   Alt+←→ width"
+	case focused:
 		keys = "Esc close   Alt+arrows move"
 	}
 	paintFloatBottom(cv, b, l, r, keys, focused)
+	if !f.drawer {
+		paintShadow(cv, bottom, right, t, b, l, r)
+	}
 	if innerW < 1 || innerH < 1 {
 		return
 	}
@@ -179,8 +281,10 @@ func (s *Screen) paintFloat(cv *canvas, top, bottom, left, right int, use func(*
 		s.paintCustom(in.view(2, innerW), p.Draw, t+1, innerH, innerW, focused)
 		return
 	}
-	st := s.floatUI()
-	use(st)
+	st := paneUI(p)
+	if onTop {
+		use(st)
+	}
 	st.x0 = cv.absCol(l+1) - 1
 	st.page = innerH
 	preparePane(st, p.Sections, f.w-2, s.SectionSpacing, innerH)
@@ -242,6 +346,11 @@ func (ss *screenSession) floatKey(k *term.Key) bool {
 		dc = 2
 	default:
 		return false
+	}
+	if f.drawer {
+		// Held to the edge: left and right make it wider and narrower.
+		f.w = max(floatMinW, f.w-dc)
+		return true
 	}
 	if k.Shift {
 		f.h, f.w = max(floatMinH, f.h+dr), max(floatMinW, f.w+dc)

@@ -137,6 +137,14 @@ for tests and pictures. [susynth](https://github.com/susynth/susynth) is built t
 
 `App.Remember` starts the program on the page that was on show when it was last closed, with the pages that were open then marked open again. Each is made afresh when first shown: what is remembered is which pages, not what was in them.
 
+With `Remember`, the sizes a person has given a page's panes with `[` and `]` or by dragging are remembered too, and each page opens as it was left.
+
+## Spacing, and a place with nothing in it
+
+Named sections on a screen without panes have one blank row between them; set `SectionSpacing` for more, or below zero for none.
+
+`mint.Empty(mint.EmptyOpts{Icon, Title, Text, Action, OnActivate})` is the rows for a list with nothing in it: a mark and a few words, a sentence under them, and the row that makes the first one.
+
 ## One pane, filling the page
 
 On a screen with more than one pane, `z` shows the focused pane alone, the way a window is maximised, and `z` again (or back) returns to every pane. It is the same pane both ways round: its selection, scroll and anything typed into it carry over, the screen's own keys still work, and it keeps refreshing. A screen that takes its own keys (`Grab`) calls `Ctx.Zoom`. `[` `]` resize a pane and `|` hides one, as before.
@@ -199,6 +207,35 @@ func TestPalette(t *testing.T) { palettetest.Check(t, "..") }
 ```
 
 It fails on any colour written into the program as an escape code.
+
+## Charts and drawings
+
+Beside `Plot`, `Bars`, `Sparkline` and `Image`:
+
+- `mint.NewBraille(w, h)` is a drawing in dots, two across and four down in each cell: `Dot`, `Line` and `Fill` put them on, each in a role, and `Paint.Braille` draws it.
+- `Paint.PlotSeries` draws several lines to one scale, each in its own role.
+- `mint.Levels{Warn, Bad}` says where a value starts to matter. `Paint.PlotLevels`, `Paint.BarsLevels`, `SparklineLevels` and `PlotLevelsPane` colour by it: green below Warn, amber from there, red from Bad.
+- `Paint.Area` is a filled chart, a cell across for each column and its top in eighths of a cell.
+
+## Tables
+
+A column that holds only numbers (with a unit or a % sign) is set to the right, so the digits line up. A table's headings stay in view while its rows scroll under them. `TableOpts.Stripes` shades every other row faintly; a `Viewer` table of five columns or more is striped without asking. Themes with 16 colours or none have no stripes.
+
+## Depth
+
+A pop-up is drawn over a dimmed copy of the page and casts a thin shadow down and to the right, in themes that have one (not with 16 colours, and not in the ascii and minimal looks). A floating pane casts one too.
+
+- `Screen.StackFloat(pane, w, h)` (`ctx.FloatOver`) opens a float over the one already open, set off from it. The newest has the keys; closing it gives them back to the one beneath. Four at most.
+- `Screen.OpenDrawer(pane, width)` (`ctx.Drawer`) opens a pane over the right edge, the height of the page: the details of the row a person is on, say. Esc closes it; Alt+← and Alt+→ change its width.
+
+## Showing progress and change
+
+- `mint.Bar(width, frac)` is a bar that fills an eighth of a cell at a time; `BarText` is the same without colours. Progress rows use it, the task list does, and so does the footer's task badge where the footer has no key hints.
+- `ValueOpts.Flash` marks a row's value in the accent colour for a moment after it changes.
+
+## Footer badges: dots or chips
+
+A badge is a dot and its text, or a chip: a block in a faint tint of the state's colour, holding the same dot and text. The person chooses on the Theme page, and the choice is kept in the theme file (`badges = chips`) for every Mint app. Dots are the default. The dot stays in a chip, so on and off show by shape and not by colour alone.
 
 ## The footer
 

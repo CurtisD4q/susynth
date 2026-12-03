@@ -38,6 +38,42 @@ type TableOpts struct {
 	// leaves the margin blank. With Mark set, every row keeps the margin so
 	// the columns line up.
 	Mark func(row int, cells []string) Mark
+
+	// Stripes shades every other row faintly, so the eye can follow a row
+	// across a wide table. A Viewer table of five columns or more has
+	// them without asking.
+	Stripes bool
+}
+
+// A column whose every value is a number (with a unit or a % sign, if it
+// has one) is set to the right, so the digits line up, whether or not its
+// Column says Right.
+var numberCell = regexp.MustCompile(`^[-+−]?[0-9][0-9.,]*\s?(%|[kKMGTP]i?B?|B|ms|µs|ns|s|m|min|h|d|x)?$`)
+
+// numericColumns reports, for each column, whether it holds only numbers.
+// Cells that are empty or a dash do not count either way; a column needs
+// at least one number.
+func numericColumns(rows [][]string, numCols int) []bool {
+	num := make([]bool, numCols)
+	seen := make([]bool, numCols)
+	bad := make([]bool, numCols)
+	for _, row := range rows {
+		for c := 0; c < numCols && c < len(row); c++ {
+			v := strings.TrimSpace(row[c])
+			if v == "" || v == "-" || v == "—" || v == "–" {
+				continue
+			}
+			if numberCell.MatchString(v) {
+				seen[c] = true
+			} else {
+				bad[c] = true
+			}
+		}
+	}
+	for c := range num {
+		num[c] = seen[c] && !bad[c]
+	}
+	return num
 }
 
 // Column is how one column of a table is drawn.
@@ -90,6 +126,7 @@ func Table(o TableOpts) Row {
 		placeholder: empty,
 		separator:   sep,
 		viewer:      o.Viewer && len(o.Columns) == 0 && o.Mark == nil,
+		stripes:     o.Stripes,
 		columns:     o.Columns,
 		markFn:      o.Mark,
 	}
@@ -136,18 +173,20 @@ func expandTable(r Row, width int) []Row {
 	// The cells a row may show: the table scrolls inside this, so a row is
 	// never wider than the screen.
 	window := max(16, width-8)
+	right := numericColumns(rows, numCols)
+	striped := r.stripes || (r.viewer && numCols >= 5)
 
 	var out []Row
 	if len(headers) > 0 {
-		hdrLine := tableWindow(formatTableRow(headers, colW, sep), r.hscroll, window)
+		hdrLine := tableWindow(formatTableRow(headers, colW, sep, right...), r.hscroll, window)
 		ruleLine := tableWindow(formatTableRule(colW, sep), r.hscroll, window)
 		out = append(out,
-			Row{kind: "row", wtype: wtLabel, style: StyleHeading, label: hdrLine, indent: 2, pin: r.viewer, tableHead: true},
+			// The headings and their rule stay in view while the rows
+			// scroll under them.
+			Row{kind: "row", wtype: wtLabel, style: StyleHeading, label: hdrLine, indent: 2, pin: true, tableHead: true},
 			tableRule(ruleLine),
 		)
-		if r.viewer {
-			out[len(out)-1].pin = true
-		}
+		out[len(out)-1].pin = true
 	}
 	if len(rows) == 0 {
 		out = append(out, Note("  "+r.placeholder))
@@ -162,7 +201,7 @@ func expandTable(r Row, width int) []Row {
 	hdrCopy := append([]string(nil), headers...)
 	for i := 0; i < limit; i++ {
 		row := rows[i]
-		line := tableWindow(formatTableRow(row, colW, sep), r.hscroll, window)
+		line := tableWindow(formatTableRow(row, colW, sep, right...), r.hscroll, window)
 		idx := i
 		rowCopy := append([]string(nil), row...)
 		var act func(*Ctx)
@@ -193,6 +232,7 @@ func expandTable(r Row, width int) []Row {
 			cells:    rowCopy,
 			cellHead: append([]string(nil), hdrCopy...),
 			cellIdx:  idx,
+			stripe:   striped && i%2 == 1,
 		})
 	}
 
@@ -285,12 +325,16 @@ func computeColumnWidths(headers []string, rows [][]string, numCols, avail int, 
 	return colW
 }
 
-func formatTableRow(cells []string, colW []int, sep string) string {
+func formatTableRow(cells []string, colW []int, sep string, right ...bool) string {
 	var parts []string
 	for c, w := range colW {
 		val := ""
 		if c < len(cells) {
 			val = CleanLine(strings.TrimSpace(cells[c]))
+		}
+		if c < len(right) && right[c] {
+			parts = append(parts, alignCell(val, w, true, c == len(colW)-1))
+			continue
 		}
 		t := Truncate(val, w)
 		pad := w - util.VLen(t)
@@ -787,6 +831,8 @@ func expandStyledTable(r Row, headers []string, rows [][]string, numCols, width 
 		return Column{}
 	}
 	pad := strings.Repeat(" ", gutter)
+	numeric := numericColumns(rows, numCols)
+	isRight := func(c int) bool { return col(c).Right || (c < len(numeric) && numeric[c]) }
 	var out []Row
 	if len(headers) > 0 {
 		var hb strings.Builder
@@ -798,12 +844,13 @@ func expandStyledTable(r Row, headers []string, rows [][]string, numCols, width 
 			if c < len(headers) {
 				h = CleanLine(strings.TrimSpace(headers[c]))
 			}
-			hb.WriteString(alignCell(h, w, col(c).Right, c == len(colW)-1))
+			hb.WriteString(alignCell(h, w, isRight(c), c == len(colW)-1))
 		}
 		out = append(out,
-			Row{kind: "row", wtype: wtLabel, style: StyleHeading, label: pad + strings.TrimRight(hb.String(), " "), indent: 2, tableHead: true},
+			Row{kind: "row", wtype: wtLabel, style: StyleHeading, label: pad + strings.TrimRight(hb.String(), " "), indent: 2, pin: true, tableHead: true},
 			tableRule(pad+formatTableRule(colW, sep)),
 		)
+		out[len(out)-1].pin = true
 	}
 	if len(rows) == 0 {
 		return append(out, Note("  "+pad+r.placeholder))
@@ -822,7 +869,7 @@ func expandStyledTable(r Row, headers []string, rows [][]string, numCols, width 
 			if c < len(row) {
 				val = CleanLine(strings.TrimSpace(row[c]))
 			}
-			text := alignCell(val, w, col(c).Right, c == len(colW)-1)
+			text := alignCell(val, w, isRight(c), c == len(colW)-1)
 			if c > 0 {
 				text = sep + text
 			}
@@ -862,6 +909,7 @@ func expandStyledTable(r Row, headers []string, rows [][]string, numCols, width 
 			segs:       segs,
 			mark:       mark,
 			gutter:     gutter,
+			stripe:     r.stripes && i%2 == 1,
 		})
 	}
 	if len(rows) > limit {

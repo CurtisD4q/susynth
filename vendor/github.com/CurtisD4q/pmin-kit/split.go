@@ -663,6 +663,9 @@ func paintRows(cv *canvas, st *uiState, items []Row, at region, showCursor bool,
 				if wv > 0 {
 					cv.put(r, wx, linkWidget(wt))
 				}
+			case it.stripe && C.Stripe != "":
+				cv.stripeBar(r, w)
+				cv.put(r, left+2, C.Stripe+C.Text+label+term.Reset)
 			default:
 				cv.put(r, left+2, C.Text+label+term.Reset)
 				if wv > 0 {
@@ -938,6 +941,10 @@ func paintStyledRow(cv *canvas, r, w int, it *Row, selected, hovered, pressed bo
 		lead = C.SelBg + C.Accent + C.Bold + cursorMark() + term.Reset
 	case hovered:
 		lead = C.Muted + hoverMark + term.Reset
+	case it.stripe && C.Stripe != "":
+		cv.stripeBar(r, w)
+		bg = C.Stripe
+		lead = C.Stripe + "  " + term.Reset
 	}
 	var b strings.Builder
 	b.WriteString(lead)

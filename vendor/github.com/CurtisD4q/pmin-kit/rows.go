@@ -85,6 +85,7 @@ type Row struct {
 	optionsFunc func() []string
 
 	getStr     func() string
+	flash      bool // mark the value for a moment after it changes
 	setStr     func(string)
 	getBool    func() bool
 	setBool    func(bool)
@@ -114,6 +115,8 @@ type Row struct {
 	// viewer keeps a table's columns at their natural width and scrolls the
 	// whole table sideways, instead of shrinking the widest column to fit.
 	viewer     bool
+	stripes    bool        // a table: shade every other row
+	stripe     bool        // a table row: one of the shaded ones
 	hscroll    int         // columns scrolled off the left, in cells
 	scrollRows int         // rows scrolled off the top, when the body is taller
 	colWidths  map[int]int // column -> width, when the reader has resized it
@@ -375,6 +378,10 @@ type ValueOpts struct {
 	Value      string
 	Get        func() string
 	OnActivate func(*Ctx)
+	// Flash marks the value, in the accent colour, for a moment after it
+	// changes: a count that went up, a state that turned. It is for the
+	// few values a person is watching, not for every row.
+	Flash bool
 }
 
 // Value creates a row displaying a label on the left and a value on the right.
@@ -388,6 +395,7 @@ func Value(opts ValueOpts) Row {
 		hasValue:   opts.Value != "",
 		getStr:     opts.Get,
 		onActivate: opts.OnActivate,
+		flash:      opts.Flash,
 	}
 }
 

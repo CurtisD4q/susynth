@@ -9,12 +9,12 @@
   ●     ◆ sfizz     VST3  ready     —          piano.vs…  3 of 482…        1  █
   ♪     ◌ Surge XT  —     loading   :lead      —                  —        0  █
   ⚙     ! Vital     —     :prophe…  :pad       —                  —        0  █
-  ?   ┄ Installed                                                             █
-  ◈     Name         Kind             By                In                    █
-  ▮     ───────────  ───────────────  ────────────────  ──────────────        █
-  ◆     Dexed        CLAP instrument  Digital Suburban  /home/me/.clap        █
+  ?                                                                           █
+  ◈   ┄ Installed                                                             █
+  ▮     Name         Kind             By                In                    █
+  ◆     ───────────  ───────────────  ────────────────  ──────────────        █
+        Dexed        CLAP instrument  Digital Suburban  /home/me/.clap        │
         Odin2        CLAP instrument  TheWaveWarden     /home/me/.clap        │
-        Some Reverb  CLAP effect      Nobody            /home/me/.clap        │
      ─────────────────────────────────────────────────────────────────────────
 
       Enter opens its controls · p plays a note · x starts it afresh · l

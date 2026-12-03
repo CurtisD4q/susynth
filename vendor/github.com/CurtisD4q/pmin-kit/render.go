@@ -235,6 +235,11 @@ func (c *canvas) scrollbar(col, top, rows, thumb, tpos int) {
 	}
 }
 
+// stripeBar is the faint band under every other row of a striped table.
+func (c *canvas) stripeBar(r, w int) {
+	c.put(r, 2, C.Stripe+strings.Repeat(" ", max(0, w-2))+term.Reset)
+}
+
 func (c *canvas) selBar(r, w int) {
 	n := w - 2
 	if n < 0 {

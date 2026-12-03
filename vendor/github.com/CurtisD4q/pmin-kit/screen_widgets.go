@@ -6,6 +6,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/CurtisD4q/pmin-base/util"
 )
@@ -32,6 +33,12 @@ func (ss *screenSession) readValue(it *Row, key string) (any, string, bool) {
 			val = lg
 		}
 	} else {
+		if was, seen := ss.st.lastGood[key]; it.flash && seen && was != val {
+			if ss.st.changed == nil {
+				ss.st.changed = map[string]time.Time{}
+			}
+			ss.st.changed[key] = time.Now()
+		}
 		ss.st.lastGood[key] = val
 	}
 	return val, msg, failed
@@ -122,14 +129,11 @@ func (ss *screenSession) widget(it *Row, idx int) string {
 	case wtProgress:
 		v := math.Max(0, math.Min(100, toNumber(val)))
 		const bar = 13
-		fill := floorf(v / 100 * bar)
 		num := fmt.Sprintf(" %d%%", floorf(v))
 		if it.format != nil {
 			num = " " + it.numberText(floorf(v))
 		}
-		return C.Accent + term.Profile().RepeatTo("━", fill) +
-			C.Dim + term.Profile().RepeatTo("─", bar-fill) + term.Reset +
-			C.Muted + num + term.Reset
+		return Bar(bar, v/100) + C.Muted + num + term.Reset
 	case wtStepper:
 		v := int(toNumber(val))
 		minus, plus := C.Accent+"−"+term.Reset, C.Accent+"+"+term.Reset
@@ -168,7 +172,20 @@ func (ss *screenSession) widget(it *Row, idx int) string {
 	if val == nil || tostr(val) == "" {
 		return C.Muted + "—" + term.Reset
 	}
+	if it.flash && ss.justChanged(ss.keyOf(it, idx)) {
+		return C.Accent + C.Bold + Truncate(tostr(val), 28) + term.Reset
+	}
 	return C.Muted + Truncate(tostr(val), 28) + term.Reset
+}
+
+// flashFor is how long a value that has just changed stays marked.
+const flashFor = 1500 * time.Millisecond
+
+// justChanged reports whether the value kept under key changed a moment
+// ago (see ValueOpts.Flash).
+func (ss *screenSession) justChanged(key string) bool {
+	at, ok := ss.st.changed[key]
+	return ok && time.Since(at) < flashFor
 }
 
 func (ss *screenSession) current() (*Row, int) {
