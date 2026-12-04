@@ -71,7 +71,7 @@ func TestAddedFormatLoads(t *testing.T) {
 
 // The new formats load as samples, through the folder.
 func TestNewFormatsInTheFolder(t *testing.T) {
-	src := "testdata" // 0.1 s tones made with ffmpeg, as in pmin-media's tests
+	src := "testdata" // 0.1 s tones made with ffmpeg, as in min-media's tests
 	for _, name := range []string{"tone.mp3", "tone.ogg", "tone16.aiff"} {
 		b, err := os.ReadFile(filepath.Join(src, name))
 		if err != nil {
