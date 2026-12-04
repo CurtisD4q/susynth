@@ -214,10 +214,11 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 			row[i] = col
 		}
 	}
-	// background: a grey bar line a cell wide, a dashed beat line, and the
-	// "now" line. On a C row the empty cells are a thin rule along the row's
+	// background: a dashed line at each beat, the same in bold at each bar,
+	// and the "now" line. They are in the cell their beat falls in, by the
+	// scale the notes are on, so a note on a bar begins in its line's cell. On a C row the empty cells are a thin rule along the row's
 	// top edge, so each octave's C stands out from the rows around it.
-	barSt, beatSt, ruleSt := st(242, -1), st(240, -1), st(238, -1)
+	barSt, beatSt, ruleSt := style{fg: 250, bg: -1, bold: true}, st(240, -1), st(238, -1)
 	firstBeat := int(math.Floor(sc.beat-float64(nowCol)/float64(cpb))) - 1
 	lastBeat := int(math.Ceil(sc.beat+float64(cols-nowCol)/float64(cpb))) + 1
 	grid := func(yy int, top bool) {
@@ -230,9 +231,10 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 			for b := firstBeat; b <= lastBeat; b++ {
 				e := sc.at(float64(b))
 				switch c := floorDiv(e, 8); {
+				case c < 0 || c >= cols:
 				case b%4 == 0:
-					span(yy, e, e+8, barSt.fg)
-				case !top && c >= 0 && c < cols:
+					f.put(gx+c, yy, '┇', barSt)
+				case !top:
 					f.put(gx+c, yy, '┆', beatSt)
 				}
 			}

@@ -380,9 +380,9 @@ Press `Alt+r` to swap the Tracks pane for a live piano roll. It scrolls as the m
   somewhere new. It fits itself again when you run the whole set (`^E` with nothing selected)
   or a loop stops
 * each live_loop has its own colour (key along the bottom); muted loops turn grey
-* grey bars mark each bar and dashed lines mark the beats
-* it scrolls smoothly: bars and notes slide an eighth of a character at a time, together, at
-  any tempo. Notes played end to end take turns at a second shade, so you can tell them apart.
+* dashed lines mark the beats, and the same in bold marks each bar
+* it scrolls smoothly: notes slide an eighth of a character at a time, at any tempo, and a
+  note on a bar always begins on its bar line. Notes played end to end take turns at a second shade, so you can tell them apart.
   If your terminal's font draws part blocks with gaps, set **Piano roll motion** to `steps` in
   Settings and it moves a whole character at a time
 

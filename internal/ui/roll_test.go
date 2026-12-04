@@ -179,8 +179,8 @@ func edge8(f *frame, y int, col int32, upTo int) int {
 	return found
 }
 
-// As the roll scrolls, a bar line slides an eighth of a cell at a time and
-// a note that starts on the bar stays on it, every frame.
+// As the roll scrolls, a note slides an eighth of a cell at a time, and
+// one that starts on a bar always begins in its bar line's cell.
 func TestRollBarAndNoteMoveTogether(t *testing.T) {
 	for _, steps := range []bool{false, true} {
 		a := layoutApp(t, "default", pagePlay)
@@ -210,20 +210,21 @@ func TestRollBarAndNoteMoveTogether(t *testing.T) {
 					barRow = y
 				}
 			}
-			if note >= 0 {
-				bar = edge8(f, barRow, 242, note) // the bar the note is on
+			if note >= 0 { // the bar line the note is on: the last at or before it
+				for x := 5; x <= 5+note/8 && x < f.w; x++ {
+					if c, _ := f.at(x, barRow); c.r == '┇' {
+						bar = (x - 5) * 8
+					}
+				}
 			}
 			if bar <= 8 || note < 0 || (note > 49*8 && note < 52*8) {
 				last = -1
 				continue // not yet in view, leaving it, or under the "now" line
 			}
-			if want := bar; !steps && note != want {
-				t.Fatalf("frame %d: the note begins at %d eighths with its bar at %d, want %d", i, note, bar, want)
+			if note/8*8 != bar || (steps && note != bar) {
+				t.Fatalf("steps %v, frame %d: the note begins at %d eighths, and its bar line is in the cell at %d", steps, i, note, bar)
 			}
-			if steps && (bar%8 != 0 || note != bar) {
-				t.Fatalf("steps, frame %d: bar at %d, note at %d", i, bar, note)
-			}
-			if d := last - bar; last >= 0 && (d < 0 || (!steps && d > 1)) {
+			if d := last - bar; last >= 0 && (d < 0 || d > 8) {
 				t.Fatalf("frame %d: the bar went from %d to %d eighths", i, last, bar)
 			} else if last >= 0 {
 				moved += d
