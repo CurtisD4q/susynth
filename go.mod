@@ -8,7 +8,7 @@ require (
 	github.com/CurtisD4q/min-kit v0.0.0-20261204205028-934b97859c4f
 	github.com/CurtisD4q/min-media v0.0.0-20261204191802-ddb52ed0158b
 	github.com/CurtisD4q/min-sys v0.0.0-20261204185653-208e2b03d251
-	github.com/CurtisD4q/min-tools v0.0.0-20261204190345-9cc13aa2449f
+	github.com/CurtisD4q/min-tools v0.0.0-20261204215913-df1dfa739941
 	github.com/ebitengine/oto/v3 v3.5.1
 	github.com/ebitengine/purego v0.11.0
 	github.com/jfreymuth/pulse v0.1.3
