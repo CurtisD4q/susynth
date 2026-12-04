@@ -9,7 +9,7 @@
 //	default-light dark pastel blue, for a light terminal
 //	terminal    the terminal's ANSI palette
 //	nord / gruvbox / dracula / catppuccin
-//	custom      RGB from ~/.config/mint-interfaces/theme.conf
+//	custom      RGB from ~/.config/min-interfaces/theme.conf
 package theme
 
 import (
@@ -427,7 +427,9 @@ func sudoUserConfigPath() string {
 	if err != nil || u.HomeDir == "" || !filepath.IsAbs(u.HomeDir) {
 		return ""
 	}
-	p := filepath.Join(u.HomeDir, ".config", "mint-interfaces", "theme.conf")
+	// The folder made before the rename to min is read while it is the only one.
+	p := util.PreferNew(filepath.Join(u.HomeDir, ".config", "min-interfaces", "theme.conf"),
+		filepath.Join(u.HomeDir, ".config", "mint-interfaces", "theme.conf"))
 	fi, err := os.Lstat(p)
 	if err != nil || !fi.Mode().IsRegular() {
 		return ""
@@ -667,7 +669,7 @@ func write(themeName, lookName, badges string) error {
 	}
 	_ = os.MkdirAll(filepath.Dir(ConfigPath), 0o755)
 	var b strings.Builder
-	b.WriteString("# mint-interfaces theme\n")
+	b.WriteString("# min-interfaces theme\n")
 	b.WriteString("theme = " + themeName + "\n")
 	if lookName != "" {
 		b.WriteString("look = " + lookName + "\n")

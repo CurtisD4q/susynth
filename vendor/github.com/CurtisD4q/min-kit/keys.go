@@ -2,8 +2,9 @@ package mint
 
 import (
 	"github.com/CurtisD4q/min-kit/term"
-	"os"
 	"strings"
+
+	"github.com/CurtisD4q/min-base/util"
 )
 
 // Key profiles. Arrow keys, Enter, Space, Esc, b and q work in every
@@ -14,7 +15,7 @@ import (
 //	         C-a/M-< first, C-e/M-> last
 //	vim      j/k move, h/l change, g/G first/last, C-d/C-u (or C-f/C-b) page
 //
-// The person running an app picks one with the MINT_KEYS environment
+// The person running an app picks one with the MIN_KEYS environment
 // variable; App.Keys sets the app's default.
 var KeyProfiles = []string{"default", "emacs", "vim"}
 
@@ -102,9 +103,9 @@ func applyProfileHints() {
 	}
 }
 
-// profileFromEnv applies MINT_KEYS if it names a profile.
+// profileFromEnv applies MIN_KEYS if it names a profile.
 func profileFromEnv() {
-	if v := os.Getenv("MINT_KEYS"); v != "" {
+	if v := util.Getenv("MIN_KEYS"); v != "" {
 		SetKeyProfile(v)
 	}
 }

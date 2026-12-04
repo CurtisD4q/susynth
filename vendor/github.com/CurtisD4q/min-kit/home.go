@@ -70,7 +70,7 @@ type App struct {
 	Require []string
 
 	// Keys is the app's default key profile: "default", "emacs" or "vim".
-	// The MINT_KEYS environment variable overrides it.
+	// The MIN_KEYS environment variable overrides it.
 	Keys string
 
 	// Group, optional, is the heading a launcher lists the app under
@@ -833,8 +833,8 @@ func (a *App) handleArgs(args []string, title, crumb, note string) (done bool, i
 			}
 		}
 		fmt.Println()
-		fmt.Println("Keys: set MINT_KEYS to default, emacs or vim (now: " + keyProfile + ").")
-		fmt.Println("See `mint-g --help` for a guide.")
+		fmt.Println("Keys: set MIN_KEYS to default, emacs or vim (now: " + keyProfile + ").")
+		fmt.Println("See `min-g --help` for a guide.")
 		return true, 0
 	case arg == "--man":
 		if i := a.findItem("Manual"); i > 0 {

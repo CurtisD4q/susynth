@@ -1,9 +1,10 @@
 package term
 
 import (
-	"os"
 	"strings"
 	"sync"
+
+	"github.com/CurtisD4q/min-base/util"
 )
 
 // Dimming when the terminal loses focus.
@@ -15,7 +16,7 @@ import (
 // arrives, the frame is drawn as it was. Nothing is laid out again: the
 // frame is the one already on screen, so this costs one write.
 //
-// Set MINT_DIM_UNFOCUSED=0 to keep apps bright when unfocused.
+// Set MIN_DIM_UNFOCUSED=0 to keep apps bright when unfocused.
 
 var lastFrame struct {
 	sync.Mutex
@@ -24,7 +25,7 @@ var lastFrame struct {
 
 // dimWanted reports whether an unfocused app is drawn faint.
 func dimWanted() bool {
-	return rt.profile.FocusEvents && os.Getenv("MINT_DIM_UNFOCUSED") != "0"
+	return rt.profile.FocusEvents && util.Getenv("MIN_DIM_UNFOCUSED") != "0"
 }
 
 // ShowFrame writes a frame, faint when the terminal has lost focus, and

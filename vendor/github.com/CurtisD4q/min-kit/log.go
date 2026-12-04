@@ -590,7 +590,7 @@ func runViewLog(screen *Screen, opts ViewLogOpts) screenResult {
 			}
 			defName := opts.SaveName
 			if defName == "" {
-				defName = fmt.Sprintf("mint-output-%s.txt", time.Now().Format("20060102-150405"))
+				defName = fmt.Sprintf("min-output-%s.txt", time.Now().Format("20060102-150405"))
 			}
 			initial := filepath.Join(defDir, defName)
 			if dest, ok := Prompt("Save output to file", "Directory will be created if needed", initial); ok && strings.TrimSpace(dest) != "" {

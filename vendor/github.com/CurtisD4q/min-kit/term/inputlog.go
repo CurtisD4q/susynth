@@ -6,11 +6,13 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/CurtisD4q/min-base/util"
 )
 
 // The input log, for finding out what a terminal really sends.
 //
-// With MINT_INPUT_LOG set to a file's path, every byte read from the
+// With MIN_INPUT_LOG set to a file's path, every byte read from the
 // terminal, every event made of them, and a few notes from the screens
 // are written to that file, each with the time since the program started.
 // It is how "this key or this click does nothing here" is answered.
@@ -28,7 +30,7 @@ var inputLog struct {
 
 func inputLogFile() *os.File {
 	inputLog.once.Do(func() {
-		path := os.Getenv("MINT_INPUT_LOG")
+		path := util.Getenv("MIN_INPUT_LOG")
 		if path == "" {
 			return
 		}
@@ -43,7 +45,7 @@ func inputLogFile() *os.File {
 	return inputLog.f
 }
 
-// InputLogging reports whether MINT_INPUT_LOG is on.
+// InputLogging reports whether MIN_INPUT_LOG is on.
 func InputLogging() bool { return inputLogFile() != nil }
 
 // LogNote writes a line to the input log, when it is on: what a screen

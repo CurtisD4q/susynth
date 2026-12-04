@@ -18,9 +18,9 @@ import (
 	"github.com/CurtisD4q/min-kit/theme"
 )
 
-// ── Multi-Terminal Capability Cache (~/.config/mint-interfaces/termcaps.json) ──
+// ── Multi-Terminal Capability Cache (~/.config/min-interfaces/termcaps.json) ──
 
-// TermProfile is what Mint knows about one terminal. mint and mint-g both
+// TermProfile is what Mint knows about one terminal. mint and min-g both
 // read and write it in termcaps.json, so there is one definition: a second
 // copy drops any field it does not list when it rewrites the file.
 type TermProfile struct {
@@ -60,7 +60,7 @@ type (
 )
 
 func termCapsPath() string {
-	if p := os.Getenv("MINT_TERMCAPS"); p != "" {
+	if p := util.Getenv("MIN_TERMCAPS"); p != "" {
 		return p
 	}
 	return filepath.Join(util.ConfigDir(), "termcaps.json")
@@ -146,7 +146,7 @@ var terminalProbes = []terminalProbe{
 
 // DetectProgram names the terminal from the environment: TERM_PROGRAM, then
 // each terminal's private variable. It is what the capability cache is keyed
-// on, and mint-g uses it so both sides agree on the key.
+// on, and min-g uses it so both sides agree on the key.
 func DetectProgram() string { return detectProgram() }
 
 // termNames are the terminal names that come from $TERM when no private
@@ -556,7 +556,7 @@ func computeRuntimeLevel(p termProfile) int {
 	}
 }
 
-// loadOrProbeTermProfile reads ~/.config/mint-interfaces/termcaps.json for the
+// loadOrProbeTermProfile reads ~/.config/min-interfaces/termcaps.json for the
 // current terminal signature. If missing (or forceProbe is true), it probes
 // once, updates the multi-terminal cache file, and returns the profile.
 func loadOrProbeTermProfile(forceProbe bool) termProfile {
@@ -898,10 +898,10 @@ func ANSI16From256(idx int, isBg bool) string {
 // HoverWanted reports whether Mint asks the terminal for motion reports.
 func HoverWanted() bool {
 	// Hover redraws the screen as the pointer moves, which a screen
-	// reader reads out: with MINT_ACCESSIBLE the screen changes only on a
+	// reader reads out: with MIN_ACCESSIBLE the screen changes only on a
 	// key.
-	if v := os.Getenv("MINT_ACCESSIBLE"); v != "" && v != "0" {
+	if v := util.Getenv("MIN_ACCESSIBLE"); v != "" && v != "0" {
 		return false
 	}
-	return rt.profile.SGRMouse && os.Getenv("MINT_HOVER") != "0"
+	return rt.profile.SGRMouse && util.Getenv("MIN_HOVER") != "0"
 }

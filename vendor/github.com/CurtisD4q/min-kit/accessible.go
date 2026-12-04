@@ -2,10 +2,10 @@ package mint
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/CurtisD4q/min-base/util"
 	"github.com/CurtisD4q/min-kit/term"
 )
 
@@ -14,7 +14,7 @@ import (
 // Two things, for a screen reader, a braille display or a magnifier that
 // follows the cursor:
 //
-//   - With MINT_ACCESSIBLE=1 the terminal's own cursor is shown, at the
+//   - With MIN_ACCESSIBLE=1 the terminal's own cursor is shown, at the
 //     start of the row that is selected, on every screen and in every
 //     list. Mint otherwise hides it and marks the row with colour and a
 //     ▸, which such tools do not follow. Motion reports for hover are not
@@ -25,9 +25,9 @@ import (
 //
 // This is a start, not a full account of what such tools need.
 
-// accessible reports whether MINT_ACCESSIBLE is on.
+// accessible reports whether MIN_ACCESSIBLE is on.
 func accessible() bool {
-	v := os.Getenv("MINT_ACCESSIBLE")
+	v := util.Getenv("MIN_ACCESSIBLE")
 	return v != "" && v != "0"
 }
 

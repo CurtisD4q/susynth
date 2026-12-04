@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/CurtisD4q/min-base/util"
 )
 
 // Clickable links (OSC 8).
@@ -27,7 +29,7 @@ import (
 // sequences are removed when its output is cleaned, so a program cannot
 // make text that says one thing open another.
 //
-// Set MINT_LINKS=0 to turn them off.
+// Set MIN_LINKS=0 to turn them off.
 
 // linkSpan is a link in a line: its runes [start, end) and where it goes.
 type linkSpan struct {
@@ -44,7 +46,7 @@ func osc8Open(uri string) string { return "\x1b]8;;" + uri + "\x1b\\" }
 
 // linksOn reports whether output gets OSC 8 links.
 func linksOn() bool {
-	if !term.Profile().OSC8 || os.Getenv("MINT_LINKS") == "0" {
+	if !term.Profile().OSC8 || util.Getenv("MIN_LINKS") == "0" {
 		return false
 	}
 	// Emacs's term shows unknown OSC sequences as text. vterm does not.

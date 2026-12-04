@@ -1,12 +1,12 @@
-# pmin-kit
+# min-kit
 
 A lightweight Go library for building terminal interfaces on Linux, with no third-party dependencies: screens, panes, widgets, themes and looks, plus the seven base template layouts ready to assemble.
 
 Beyond the widgets it gives a program what a desktop toolkit would: pages that stay open like tabs, a pane zoomed to fill the page, a floating pane, the mouse (click, drag, scroll, right-click menus), work that carries on in the background, another program opened beside this one, charts and pictures drawn in characters, Markdown text, a start on use without seeing the screen, and the open pages remembered between runs. Each has a section below.
 
-Kit is the screens layer (3 of 5) of the pmin foundation. What it used to hold has moved: `util` and `clean` to [pmin-base](https://github.com/CurtisD4q/min-base); `findings`, `fileplan`, `procnet`, `helprun` and diff reading to [pmin-sys](https://github.com/CurtisD4q/min-sys); `reorder` and `secure` to [pmin-tools](https://github.com/CurtisD4q/min-tools).
+Kit is the screens layer (3 of 5) of the pmin foundation. What it used to hold has moved: `util` and `clean` to [min-base](https://github.com/CurtisD4q/min-base); `findings`, `fileplan`, `procnet`, `helprun` and diff reading to [min-sys](https://github.com/CurtisD4q/min-sys); `reorder` and `secure` to [min-tools](https://github.com/CurtisD4q/min-tools).
 
-pmin-kit is the interface library that used to live inside [Mint-Interfaces](https://github.com/CurtisD4q/mint-interfaces) (`mint/`), moved here with its history so that programs can use it without the generator, the archetypes or the generated apps. Mint-Interfaces now uses it too.
+min-kit is the interface library that used to live inside [Mint-Interfaces](https://github.com/CurtisD4q/mint-interfaces) (`mint/`), moved here with its history so that programs can use it without the generator, the archetypes or the generated apps. Mint-Interfaces now uses it too.
 
 ## Install
 
@@ -14,7 +14,7 @@ pmin-kit is the interface library that used to live inside [Mint-Interfaces](htt
 go get github.com/CurtisD4q/min-kit
 ```
 
-It needs Go 1.21 or newer, and the two foundation layers under it (pmin-base and pmin-sys), which Go fetches with it. Nothing else: no cgo, no terminfo, no third-party modules. The repository is private for now, so tell Go to fetch it directly: `export GOPRIVATE='github.com/CurtisD4q/*'`.
+It needs Go 1.21 or newer, and the two foundation layers under it (min-base and min-sys), which Go fetches with it. Nothing else: no cgo, no terminfo, no third-party modules. The repository is private for now, so tell Go to fetch it directly: `export GOPRIVATE='github.com/CurtisD4q/*'`.
 
 ## A screen in a few lines
 
@@ -53,7 +53,7 @@ func main() {
 | `runner` | Runs a program in the background for a screen: never through a shell, with a timeout, an output cap, cancellation and live lines |
 | `theme` | The colour roles and the seventeen themes, the theme file, and `look = NAME` |
 | `follow` | Keeps the recent lines of a log as they arrive, with level filters |
-| `diff` | Drawing a diff side by side or unified (`Layout`). Reading diff and cmp output moved to [pmin-sys](https://github.com/CurtisD4q/min-sys) `diff`; those names forward from here | v0 |
+| `diff` | Drawing a diff side by side or unified (`Layout`). Reading diff and cmp output moved to [min-sys](https://github.com/CurtisD4q/min-sys) `diff`; those names forward from here | v0 |
 | `transcript` | Drives an interactive program (gdb, psql, sqlite3, …) as a transcript |
 | `eventcache` | Polls a background stream without blocking the screen |
 
@@ -90,7 +90,7 @@ It cannot be asked when the program is killed or the terminal closes.
 ### Recovering work after a crash
 
 A screen describes its work with `Work`, and a program turns recovery on with
-`App.Recovery` (a store from pmin-base `recovery`, and how to bring each kind back):
+`App.Recovery` (a store from min-base `recovery`, and how to bring each kind back):
 
 ```go
 scr.Work = &mint.Work{Snapshot: func() (recovery.Copy, bool) {
@@ -195,7 +195,7 @@ The pixel protocols some terminals have (kitty graphics, sixel) are not used: th
 
 Two things for a screen reader, a braille display or a magnifier that follows the cursor. Both are a start, not a full answer.
 
-- `MINT_ACCESSIBLE=1` shows the terminal's own cursor at the start of the selected row, in every list. Without it Mint hides the cursor and marks the row with colour, which such tools do not follow. Hover is also off, so the screen changes only when a key is pressed.
+- `MIN_ACCESSIBLE=1` shows the terminal's own cursor at the start of the selected row, in every list. Without it Mint hides the cursor and marks the row with colour, which such tools do not follow. Hover is also off, so the screen changes only when a key is pressed.
 - `PROGRAM --screen NAME --text` prints that screen as plain text and stops.
 
 ## Staying on the palette
@@ -247,10 +247,10 @@ A line divides the footer from the page, as one divides the title, on every scre
 
 ## When a key or a click does nothing
 
-Run the program with `MINT_INPUT_LOG` set to a file's path, do the thing that does nothing, and quit:
+Run the program with `MIN_INPUT_LOG` set to a file's path, do the thing that does nothing, and quit:
 
 ```
-MINT_INPUT_LOG=/tmp/input.txt cairn
+MIN_INPUT_LOG=/tmp/input.txt cairn
 ```
 
 The file then holds every byte the terminal sent, every event Mint made of them, and what the screen did with a mouse event, each with its time. That shows whether the terminal sent anything, and what. It records everything typed, passwords too, so use it for a short run and delete the file afterwards. It is off unless the variable is set.
@@ -268,7 +268,7 @@ Eighteen colour themes (`default-dark`, `default-light`, `terminal`, `nord`, `gr
 ## Examples, Emacs and static builds
 
 ```
-go run ./examples/example   # a small program on pmin-kit
+go run ./examples/example   # a small program on min-kit
 go run ./examples/demo      # every widget and dialog
 go run ./examples/features  # the additions, including a background job
 go run ./examples/columns   # panes side by side
@@ -276,11 +276,11 @@ go run ./examples/columns   # panes side by side
 
 `emacs/mint.el` launches any Mint program from Emacs, with Emacs keys and the Emacs theme's colours; see [emacs/README.md](emacs/README.md). `tools/build.sh <package> [binary]` builds a Mint program into one static executable that runs on any Linux machine without Go.
 
-These came from pmin-wrap when it became a library.
+These came from min-wrap when it became a library.
 
 ## Versions
 
-pmin-kit is at v0 and has no release tags yet: programs pin a commit on `main`, and each program's daily bump workflow moves it forward. The `layouts` package is still settling with real programs; the rest is mature code that came from Mint-Interfaces 1.4. Pull requests that change the public API in a breaking way fail CI unless they carry the `breaking` label (`scripts/apicheck.sh`, which uses `apidiff`).
+min-kit is at v0 and has no release tags yet: programs pin a commit on `main`, and each program's daily bump workflow moves it forward. The `layouts` package is still settling with real programs; the rest is mature code that came from Mint-Interfaces 1.4. Pull requests that change the public API in a breaking way fail CI unless they carry the `breaking` label (`scripts/apicheck.sh`, which uses `apidiff`).
 
 ## Licence
 

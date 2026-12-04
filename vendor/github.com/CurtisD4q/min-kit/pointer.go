@@ -19,7 +19,7 @@ import (
 // every screen already handles, and the screen redraws if pointerWatch
 // says the pointer changed. Moving within one row costs nothing.
 //
-// Set MINT_HOVER=0 to turn motion reporting off (for a slow SSH link, say);
+// Set MIN_HOVER=0 to turn motion reporting off (for a slow SSH link, say);
 // clicks and the wheel work as before.
 
 // pointerState is the last pointer position the terminal reported.
