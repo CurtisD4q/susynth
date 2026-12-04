@@ -24,7 +24,7 @@ func View(page string, to int, socket string) error {
 	}
 	cfg, _ := config.Load()
 	(&App{th: themeByName(cfg.Theme)}).usePalette() // the main window's colours
-	cl := &viewClient{page: p, dir: viewDir(), to: to, socket: socket, status: "looking for susynth…"}
+	cl := &viewClient{hz: max(cfg.FrameHz, 15), page: p, dir: viewDir(), to: to, socket: socket, status: "looking for susynth…"}
 	go cl.connect()
 	fmt.Fprintf(os.Stdout, "\x1b]2;susynth · %s\x07", p.title) // the window's title
 	icon := pageIcons[pagePlay]
@@ -46,6 +46,7 @@ func View(page string, to int, socket string) error {
 // viewClient is the viewer's end: the newest frame, and the connection
 // it came on.
 type viewClient struct {
+	hz     int // the Screen refresh setting
 	page   viewPage
 	dir    string
 	to     int
@@ -63,7 +64,7 @@ type viewClient struct {
 func (cl *viewClient) screen() *mint.Screen {
 	s := &mint.Screen{
 		Boxed:    true,
-		Every:    time.Second / 30,
+		Every:    time.Second / time.Duration(cl.hz), // as often as the main window draws
 		TopTitle: cl.page.title,
 		Hints:    "q close",
 		Poll:     func(*mint.Screen) bool { return true },

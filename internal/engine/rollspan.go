@@ -79,3 +79,24 @@ func (e *Engine) ResetRollSpans() {
 // rest reports whether n is a rest (:r, or a note with no pitch): it has
 // no place on the roll, and must not stretch the range down to note 0.
 func (n RollNote) rest() bool { return n.Drum == "" && n.Note <= 0 }
+
+// rollTouch is how far the last note on a row reaches, and its shade.
+type rollTouch struct {
+	end int64
+	alt bool
+}
+
+// shade sets n.Alt from the note before it, in last, and puts n there in
+// its place: a drum's last hit, or the loop's last note of any pitch (the
+// roll can put several pitches on a row). A drum hit reaches a sixteenth,
+// which is the width the roll draws it.
+func (n *RollNote) shade(last map[string]rollTouch, spb float64) {
+	key, reach := n.Drum, n.At+int64(spb/4)
+	if n.Drum == "" {
+		key, reach = "", n.End
+	}
+	if p, ok := last[key]; ok && n.At <= p.end+int64(spb/32) {
+		n.Alt = !p.alt
+	}
+	last[key] = rollTouch{reach, n.Alt}
+}

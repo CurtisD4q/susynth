@@ -3,9 +3,11 @@ package ui
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/susynth/susynth/internal/engine"
 )
@@ -184,28 +186,55 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 	pitched, hi, step, lanes, pitchRows := lay.pitched, lay.hi, lay.step, lay.lanes, lay.pitchRows
 
 	gx := x + labelW
-	colOf := func(s int64) int {
-		return nowCol + int(math.Floor(float64(s-rv.Now)/rv.SamplesPerBeat*float64(cpb)))
+	// One clock and one scale place everything that moves: bar lines, beat
+	// lines and notes are all put at an eighth of a cell by sc.at, so they
+	// move together, in the same frame. (A bar line used to round one way and
+	// a note the other, and a note on a bar flickered a cell either side.)
+	nowS := float64(rv.Now)
+	if a.smoothRoll {
+		nowS = a.rollClock.at(time.Now(), rv.Now)
 	}
-	beatAtCol := func(c int) float64 { return rv.Beat + float64(c-nowCol)/float64(cpb) }
-
-	// background: a grey bar line, a dashed beat line, and the "now" line.
-	// On a C row the empty cells are a thin rule along the row's top edge,
-	// so each octave's C stands out from the rows around it.
-	barSt, beatSt, ruleSt := st(245, -1), st(240, -1), st(238, -1)
+	sc := rollScale{nowCol: nowCol, cpb: cpb, beat: rv.Beat + (nowS-float64(rv.Now))/rv.SamplesPerBeat, steps: a.cfg.RollSteps}
+	beatOf := func(s int64) float64 { return sc.beat + (float64(s)-nowS)/rv.SamplesPerBeat }
+	// What moves is painted into rows of eighths, a colour for each, and
+	// each cell is then the one character that shows its eight: a full
+	// block, or a part block with one colour to its left and one to its
+	// right. A row of the frame that the roll paints has its eighths here.
+	paint := map[int][]int32{}
+	span := func(yy, a8, b8 int, col int32) {
+		row := paint[yy]
+		if row == nil {
+			row = make([]int32, cols*8)
+			for i := range row {
+				row[i] = -1
+			}
+			paint[yy] = row
+		}
+		for i := max(a8, 0); i < min(b8, len(row)); i++ {
+			row[i] = col
+		}
+	}
+	// background: a grey bar line a cell wide, a dashed beat line, and the
+	// "now" line. On a C row the empty cells are a thin rule along the row's
+	// top edge, so each octave's C stands out from the rows around it.
+	barSt, beatSt, ruleSt := st(242, -1), st(240, -1), st(238, -1)
+	firstBeat := int(math.Floor(sc.beat-float64(nowCol)/float64(cpb))) - 1
+	lastBeat := int(math.Ceil(sc.beat+float64(cols-nowCol)/float64(cpb))) + 1
 	grid := func(yy int, top bool) {
-		for c := 0; c < cols; c++ {
-			b := beatAtCol(c)
-			prev := beatAtCol(c - 1)
-			switch {
-			case c == nowCol:
-				f.put(gx+c, yy, '│', th.Frame)
-			case rv.Playing && math.Floor(b/4) != math.Floor(prev/4):
-				f.put(gx+c, yy, '▌', barSt)
-			case top:
+		if top {
+			for c := 0; c < cols; c++ {
 				f.put(gx+c, yy, '▔', ruleSt)
-			case rv.Playing && math.Floor(b) != math.Floor(prev):
-				f.put(gx+c, yy, '┆', beatSt)
+			}
+		}
+		if rv.Playing {
+			for b := firstBeat; b <= lastBeat; b++ {
+				e := sc.at(float64(b))
+				switch c := floorDiv(e, 8); {
+				case b%4 == 0:
+					span(yy, e, e+8, barSt.fg)
+				case !top && c >= 0 && c < cols:
+					f.put(gx+c, yy, '┆', beatSt)
+				}
 			}
 		}
 	}
@@ -243,19 +272,19 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 		grid(laneTop+i, false)
 	}
 
-	// notes: solid once heard, shaded while still to come
+	// notes: in their loop's colour once heard, and a darker tone of it
+	// while still to come. Each is at least a cell wide. One that follows
+	// straight on from the note before it is in a second shade (Alt), so
+	// that notes played end to end show as separate notes.
 	for _, n := range rv.Notes {
-		c0, c1 := colOf(n.At), colOf(n.End)
-		if c1 <= c0 {
-			c1 = c0 + 1
-		}
+		a8, b8 := sc.at(beatOf(n.At)), sc.at(beatOf(n.End))
 		var yy int
 		if n.Drum != "" {
 			r, ok := laneRow[n.Drum]
 			if !ok {
 				continue
 			}
-			yy, c1 = r, c0+1
+			yy, b8 = r, a8+8
 		} else {
 			r := rowOf(int(math.Round(n.Note)))
 			if r < 0 || r >= pitchRows {
@@ -267,18 +296,53 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 		if n.Muted {
 			col = 240
 		}
-		for c := max(c0, 0); c < min(c1, cols); c++ {
-			ch := '█'
-			switch {
-			case n.Drum != "":
-				ch = '■'
-			case n.At > rv.Now:
-				ch = '▒'
-			case c == c0:
-				ch = '▐'
-			}
-			f.put(gx+c, yy, ch, st(col, -1))
+		if n.Alt {
+			col = tone(col, 0.7, th.LightPage)
 		}
+		if n.At > rv.Now {
+			col = tone(col, 0.5, th.LightPage)
+		}
+		span(yy, a8, max(b8, a8+8), col)
+	}
+
+	// each painted row's cells, and the "now" line over them
+	for yy, row := range paint {
+		for c := 0; c < cols; c++ {
+			e := row[c*8 : c*8+8]
+			k := 1
+			for k < 8 && e[k] == e[0] {
+				k++
+			}
+			l, r := e[0], e[7]
+			if k < 8 && slices.Index(e[k:], l) >= 0 {
+				// more than two parts (hits closer than a cell): as near as
+				// one character gets is a half each
+				if l, r, k = e[1], e[5], 4; l == r {
+					k = 8
+				}
+			}
+			switch {
+			case c == nowCol: // what passes shows behind the line
+			case k == 8 && l < 0:
+			case k == 8:
+				f.put(gx+c, yy, '█', st(l, -1))
+			case l < 0: // the right of the cell: the left part block, reversed
+				f.put(gx+c, yy, eighths[k], style{fg: r, bg: -1, rev: true})
+			default:
+				f.put(gx+c, yy, eighths[k], style{fg: l, bg: r})
+			}
+		}
+	}
+	for r := 0; r < pitchRows+len(lanes); r++ {
+		yy := y + 1 + r
+		if r >= pitchRows {
+			yy = laneTop + r - pitchRows
+		}
+		s := th.Frame
+		if row := paint[yy]; row != nil {
+			s.bg = row[nowCol*8+4]
+		}
+		f.put(gx+nowCol, yy, '│', s)
 	}
 	a.drawRollLegend(f, x, y+h-1, w, v)
 }
@@ -298,4 +362,105 @@ func (a *App) drawRollLegend(f *frame, x, y, w int, v engine.View) {
 		f.put(cx, y, '■', st(col, -1))
 		cx = f.text(cx+2, y, label, st(col, -1), 0) + 2
 	}
+}
+
+// eighths are the blocks that fill a cell from its left edge, by eighths.
+var eighths = [...]rune{' ', '▏', '▎', '▍', '▌', '▋', '▊', '▉', '█'}
+
+// rollScale places a beat on the roll, in eighths of a cell from the
+// grid's left edge: the beat now is at the left edge of column nowCol.
+// With steps, places are whole cells, for a terminal whose font draws part
+// blocks badly.
+type rollScale struct {
+	nowCol, cpb int
+	beat        float64 // the beat now
+	steps       bool
+}
+
+func (sc rollScale) at(beat float64) int {
+	e := sc.nowCol*8 + int(math.Floor((beat-sc.beat)*float64(sc.cpb)*8+1e-6))
+	if sc.steps {
+		e = floorDiv(e, 8) * 8
+	}
+	return e
+}
+
+func floorDiv(a, b int) int {
+	q := a / b
+	if a%b != 0 && (a < 0) != (b < 0) {
+		q--
+	}
+	return q
+}
+
+// rollClock is the engine's clock made steady for the eye. The engine's
+// own moves a block of sound at a time, less a guess at the sound card's
+// delay that is made anew each tick, so it comes in uneven steps. This one
+// runs with the wall clock between readings, is drawn gently towards the
+// engine's, never goes back, and jumps only when the two are far apart (a
+// stop, a new sound card).
+type rollClock struct {
+	t  time.Time
+	s  float64
+	ok bool
+}
+
+func (c *rollClock) at(t time.Time, now int64) float64 {
+	e := float64(now)
+	if !c.ok {
+		c.t, c.s, c.ok = t, e, true
+		return e
+	}
+	s := c.s + t.Sub(c.t).Seconds()*float64(engine.SampleRate)
+	switch d := e - s; {
+	case math.Abs(d) > 0.08*float64(engine.SampleRate):
+		s = e
+	default:
+		s = max(c.s, s+d*0.05)
+	}
+	c.t, c.s = t, s
+	return s
+}
+
+// tone is colour c with its brightness scaled by k (less than 1): darker
+// on a dark page, and on a light one paler, towards the page.
+func tone(c int32, k float64, light bool) int32 {
+	if c < 0 {
+		return c
+	}
+	v := xtermRGB(c)
+	for i := range v {
+		if light {
+			v[i] = int(255 - float64(255-v[i])*k)
+		} else {
+			v[i] = int(float64(v[i]) * k)
+		}
+	}
+	return rgb(v)
+}
+
+// xtermRGB is the red, green and blue of a colour: an exact one's own, or
+// those xterm gives one of its 256.
+func xtermRGB(c int32) [3]int {
+	switch {
+	case c&rgbBit != 0:
+		return [3]int{int(c >> 16 & 0xff), int(c >> 8 & 0xff), int(c & 0xff)}
+	case c >= 232: // the grey ramp
+		g := 8 + 10*int(c-232)
+		return [3]int{g, g, g}
+	case c >= 16: // the 6 × 6 × 6 cube
+		level := func(n int32) int {
+			if n == 0 {
+				return 0
+			}
+			return 55 + 40*int(n)
+		}
+		c -= 16
+		return [3]int{level(c / 36), level(c / 6 % 6), level(c % 6)}
+	}
+	// the 16 named colours, as xterm has them
+	return [16][3]int{
+		{0, 0, 0}, {205, 0, 0}, {0, 205, 0}, {205, 205, 0}, {0, 0, 238}, {205, 0, 205}, {0, 205, 205}, {229, 229, 229},
+		{127, 127, 127}, {255, 0, 0}, {0, 255, 0}, {255, 255, 0}, {92, 92, 255}, {255, 0, 255}, {0, 255, 255}, {255, 255, 255},
+	}[c]
 }

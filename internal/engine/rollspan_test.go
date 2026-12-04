@@ -106,3 +106,37 @@ func TestRollSkipsRests(t *testing.T) {
 		t.Errorf("after the rest has played: %s", got)
 	}
 }
+
+// Notes played end to end on one row take turns at the second shade, so
+// the roll can show them apart; a note after a gap is never shaded. The
+// shade a queued note is shown in is the one it keeps when it starts.
+func TestRollNotesEndToEndAlternate(t *testing.T) {
+	e := New()
+	e.Play()
+	e.ThreadStarted("hats", true)
+	spb := int64(60 / e.bpm * SampleRate)
+	var hits []Hit
+	for i := int64(0); i < 4; i++ { // four sixteenths, then a gap, then one more
+		hits = append(hits, Hit{At: spb + i*spb/4, Track: "hats", Word: "hh"})
+	}
+	hits = append(hits, Hit{At: 3 * spb, Track: "hats", Word: "hh"})
+	e.Schedule(hits...)
+	alts := func() string {
+		s := ""
+		for _, n := range e.Roll(8, 8).Notes {
+			s += map[bool]string{false: "-", true: "A"}[n.Alt]
+		}
+		return s
+	}
+	if got := alts(); got != "-A-A-" {
+		t.Fatalf("queued: %s, want -A-A-", got)
+	}
+	e.Render(int(spb + spb/2)) // two have started, three are queued
+	if got := alts(); got != "-A-A-" {
+		t.Errorf("part started: %s, want -A-A-", got)
+	}
+	e.Render(int(3 * spb))
+	if got := alts(); got != "-A-A-" {
+		t.Errorf("all started: %s, want -A-A-", got)
+	}
+}

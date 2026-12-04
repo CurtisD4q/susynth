@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/synth"
+	"time"
 )
 
 func note(p float64) engine.RollNote { return engine.RollNote{Note: p} }
@@ -100,5 +102,154 @@ func TestRollLayoutRowsHoldWholeOctaves(t *testing.T) {
 				t.Errorf("%d rows: C at %d falls inside a row (lo %d, step %d)", rows, p, l.lo, l.step)
 			}
 		}
+	}
+}
+
+// The steady clock runs with the wall clock between the engine's uneven
+// readings, never goes back, and jumps only when they are far apart.
+func TestRollClockIsSteady(t *testing.T) {
+	var c rollClock
+	t0 := time.Unix(1000, 0)
+	last := c.at(t0, 48000)
+	// the engine's clock comes in 10 ms blocks with a wobble; frames at 60 Hz
+	for i := 1; i <= 600; i++ {
+		at := t0.Add(time.Duration(i) * time.Second / 60)
+		exact := 48000 + float64(i)*800
+		eng := int64(exact/480)*480 + int64((i*37)%240-120)
+		got := c.at(at, eng)
+		if step := got - last; step < 0 || step > 1600 {
+			t.Fatalf("frame %d: the clock moved %v samples, want a steady 800 or so", i, step)
+		}
+		if d := got - exact; i > 120 && (d < -700 || d > 700) {
+			t.Fatalf("frame %d: %v samples from the engine's time", i, d)
+		}
+		last = got
+	}
+	// a stop and a start somewhere else: it goes there at once
+	if got := c.at(t0.Add(11*time.Second), 48000); got != 48000 {
+		t.Errorf("after a jump the clock is at %v, want 48000", got)
+	}
+}
+
+// One scale places bars and notes, by eighths of a cell, or by whole
+// cells with steps.
+func TestRollScale(t *testing.T) {
+	sc := rollScale{nowCol: 10, cpb: 4, beat: 2}
+	for beat, want := range map[float64]int{2: 80, 3: 112, 2.5: 96, 1.96875: 79, 4: 144} {
+		if got := sc.at(beat); got != want {
+			t.Errorf("beat %v at %d, want %d", beat, got, want)
+		}
+	}
+	sc.steps = true
+	for beat, want := range map[float64]int{2.5: 96, 2.53125: 96, 1.96875: 72} {
+		if got := sc.at(beat); got != want {
+			t.Errorf("steps: beat %v at %d, want %d", beat, got, want)
+		}
+	}
+}
+
+// edge8 is where colour col begins on row y of the roll, in eighths of a
+// cell, reading the part blocks back: the last such place at or before
+// upTo (-1: none).
+func edge8(f *frame, y int, col int32, upTo int) int {
+	idx := func(r rune) int {
+		for i, e := range eighths {
+			if e == r {
+				return i
+			}
+		}
+		return -1
+	}
+	found, in := -1, false
+	for x := 5; x < f.w; x++ {
+		c, _ := f.at(x, y)
+		i, e := idx(c.r), -1
+		switch {
+		case i < 1:
+		case c.r == '█' && c.s.fg == col:
+			e = (x - 5) * 8
+		case c.s.rev && c.s.fg == col, c.s.bg == col:
+			e = (x-5)*8 + i
+		}
+		if e >= 0 && !in && e <= upTo {
+			found = e
+		}
+		in = i >= 1 && (c.s.fg == col || c.s.bg == col)
+	}
+	return found
+}
+
+// As the roll scrolls, a bar line slides an eighth of a cell at a time and
+// a note that starts on the bar stays on it, every frame.
+func TestRollBarAndNoteMoveTogether(t *testing.T) {
+	for _, steps := range []bool{false, true} {
+		a := layoutApp(t, "default", pagePlay)
+		a.cfg.RollSteps = steps
+		a.eng.Play()
+		a.eng.ThreadStarted("lead", true)
+		spb := int64(a.eng.Roll(1, 1).SamplesPerBeat)
+		// a note a beat long, on the bar at beat 4
+		a.eng.Schedule(engine.Hit{At: 4 * spb, Track: "lead", Word: "62", Gate: int(spb), Params: synth.Params{Gain: 0.1, Wave: "saw", Note: 62}})
+		a.eng.Render(int(3 * spb))
+		noteCol := int32(-1)
+		for _, tr := range a.eng.Snapshot().Tracks {
+			if tr.Name == "lead" {
+				noteCol = a.th.loopColour(tr.ID)
+			}
+		}
+		last, moved := -1, 0
+		for i := 0; i < 700; i++ {
+			a.eng.Render(int(spb / 160)) // a fifth of an eighth of a cell
+			f := newFrame(60, 20, a.th.Base)
+			a.drawRoll(f, 0, 0, 60, 20, a.eng.Snapshot())
+			bar, note, barRow := -1, -1, -1
+			for y := 1; y < 18; y++ {
+				if e := edge8(f, y, noteCol, 1<<30); e >= 0 {
+					note = e
+				} else if c, _ := f.at(5, y); c.r != '▔' {
+					barRow = y
+				}
+			}
+			if note >= 0 {
+				bar = edge8(f, barRow, 242, note) // the bar the note is on
+			}
+			if bar <= 8 || note < 0 || (note > 49*8 && note < 52*8) {
+				last = -1
+				continue // not yet in view, leaving it, or under the "now" line
+			}
+			if want := bar; !steps && note != want {
+				t.Fatalf("frame %d: the note begins at %d eighths with its bar at %d, want %d", i, note, bar, want)
+			}
+			if steps && (bar%8 != 0 || note != bar) {
+				t.Fatalf("steps, frame %d: bar at %d, note at %d", i, bar, note)
+			}
+			if d := last - bar; last >= 0 && (d < 0 || (!steps && d > 1)) {
+				t.Fatalf("frame %d: the bar went from %d to %d eighths", i, last, bar)
+			} else if last >= 0 {
+				moved += d
+			}
+			last = bar
+		}
+		if moved < 60 {
+			t.Errorf("steps %v: the bar moved only %d eighths while in view", steps, moved)
+		}
+	}
+}
+
+// tone darkens a loop's colour on a dark page and pales it on a light one.
+func TestTone(t *testing.T) {
+	c := rgb([3]int{200, 100, 50})
+	if got := tone(c, 0.5, false); got != rgb([3]int{100, 50, 25}) {
+		t.Errorf("dark page: %x", got)
+	}
+	if got := tone(c, 0.5, true); got != rgb([3]int{227, 177, 152}) {
+		t.Errorf("light page: %x", got)
+	}
+	// one of xterm's 256: 214 is 255, 175, 0, and grey 240 is 88
+	if got := tone(214, 0.5, false); got != rgb([3]int{127, 87, 0}) {
+		t.Errorf("xterm 214: %x", got)
+	}
+	if got := tone(240, 0.5, false); got != rgb([3]int{44, 44, 44}) {
+		t.Errorf("a grey: %x", got)
 	}
 }

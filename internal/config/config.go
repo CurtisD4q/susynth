@@ -23,6 +23,8 @@ type Config struct {
 	StartOnBar bool   `json:"start_on_bar"`       // older files: changes waited for the bar
 	ChangeOn   string `json:"change_on"`          // a change to a playing loop is heard: beat | bar | pass
 	FrameHz    int    `json:"frame_hz"`           // screen redraw rate: 15, 30 or 60
+	// RollSteps moves the piano roll a whole cell at a time, not by eighths.
+	RollSteps bool `json:"roll_steps"`
 
 	Internal    bool   `json:"internal_synth"` // play through the built-in synth
 	Input       bool   `json:"audio_input"`    // live audio in, for sound_in and live_audio

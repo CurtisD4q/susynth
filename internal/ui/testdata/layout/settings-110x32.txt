@@ -20,7 +20,7 @@
         MIDI input                                                                                   ‹ off ›█
         MIDI learn                                                                        ‹ nothing learnt ›█
         Plug-ins                                                                                     ‹ off ›█
-        Look for plug-ins                                                                          ‹ Enter ›█
+        Look for plug-ins                                                                          ‹ Enter ›│
         Samples                                                                         ‹ 0 banks, 0 files ›│
         Reopen last set                                                                              ‹ off ›│
      ───────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -370,8 +370,8 @@ For whole sampled instruments (a piano across the keyboard, say), see
 
 Press `Alt+r` to swap the Tracks pane for a live piano roll. It scrolls as the music plays:
 
-* time runs left to right, and the bright line near the right edge is *now*; shaded notes
-  past it are about to play
+* time runs left to right, and the bright line near the right edge is *now*; notes still to
+  come are in a darker tone of their colour
 * pitched notes sit on a grid of whole octaves, with every row named down the left: the C rows
   are bright and have a thin rule along their top edge, so each octave stands out; drums and
   samples get their own lanes underneath
@@ -381,6 +381,10 @@ Press `Alt+r` to swap the Tracks pane for a live piano roll. It scrolls as the m
   or a loop stops
 * each live_loop has its own colour (key along the bottom); muted loops turn grey
 * grey bars mark each bar and dashed lines mark the beats
+* it scrolls smoothly: bars and notes slide an eighth of a character at a time, together, at
+  any tempo. Notes played end to end take turns at a second shade, so you can tell them apart.
+  If your terminal's font draws part blocks with gaps, set **Piano roll motion** to `steps` in
+  Settings and it moves a whole character at a time
 
 ![The piano roll: the melody and bass on a pitch grid, the drums and hats in lanes of their own](screenshots/pianoroll.png)
 

@@ -7,6 +7,7 @@ package engine
 
 import (
 	"context"
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -84,7 +85,8 @@ type stamp struct {
 type track struct {
 	id         int
 	name       string
-	span       RollSpan // what it has played, for a piano roll that stays put (rollspan.go)
+	span       RollSpan             // what it has played, for a piano roll that stays put (rollspan.go)
+	touch      map[string]rollTouch // where each row\'s last note reaches, for RollNote.Alt
 	loop       bool
 	refs       int
 	mute, solo bool
@@ -636,6 +638,10 @@ func (e *Engine) startHits(n int) {
 		t.lastHit = h.At
 		t.src = h.Word
 		if rn := rollNote(h, t); !rn.rest() {
+			if t.touch == nil {
+				t.touch = map[string]rollTouch{}
+			}
+			rn.shade(t.touch, 60/e.bpm*SampleRate)
 			e.roll = append(e.roll, rn)
 			t.span.Add(rn)
 		}
@@ -1147,6 +1153,11 @@ type RollNote struct {
 	Track   int // track number (for colour)
 	Name    string
 	Muted   bool
+	// Alt marks a note that begins where its loop's note before it ends
+	// (for a drum, that drum's hit before it), when that one is not
+	// marked: the roll draws it in a second shade, so that notes played
+	// end to end show as separate notes.
+	Alt bool
 }
 
 func rollNote(h Hit, t *track) RollNote {
@@ -1199,12 +1210,22 @@ func (e *Engine) Roll(pastBeats, futureBeats float64) RollView {
 		v.Span.Merge(t.span)
 	}
 	// notes Ruby has already scheduled but the engine hasn't started yet
+	queued := map[*track]map[string]rollTouch{}
 	for _, h := range e.queue {
 		if h.At > to {
 			break
 		}
 		t := e.track(h.Track)
 		if n := rollNote(h, t); t.id > 0 && !n.rest() {
+			// shaded as it will be when it starts: from the track's last
+			// note on, through the notes queued before it
+			if queued[t] == nil {
+				queued[t] = maps.Clone(t.touch)
+				if queued[t] == nil {
+					queued[t] = map[string]rollTouch{}
+				}
+			}
+			n.shade(queued[t], spb)
 			v.Notes = append(v.Notes, n)
 		}
 	}

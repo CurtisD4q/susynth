@@ -24,8 +24,8 @@
         Samples                                                                                                                           ‹ 0 banks, 0 files ›
         Reopen last set                                                                                                                                ‹ off ›
         Screen refresh                                                                                                                                ‹ 0 Hz ›
+        Piano roll motion                                                                                                                           ‹ smooth ›
         Viewer terminal                                                                                                                   ‹ auto: none found ›
-
 
 
 
