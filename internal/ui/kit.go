@@ -399,7 +399,8 @@ func (a *App) drawSidePane(f *frame, w, h int) (int, int) {
 // usePalette gives Mint's parts (the trail, the titles, the footer) the
 // theme's colours, unless the person has chosen a Mint theme.
 func (a *App) usePalette() {
-	if os.Getenv("MINT_PALETTE") != "" {
+	// MINT_PALETTE is the name from before the rename to min.
+	if os.Getenv("MIN_PALETTE") != "" || os.Getenv("MINT_PALETTE") != "" {
 		return
 	}
 	if _, preset := theme.RGB(a.th.Name); preset {
