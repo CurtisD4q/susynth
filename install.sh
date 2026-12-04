@@ -82,8 +82,16 @@ case $attest in
 auto | require | skip) ;;
 *) die "ATTEST is auto, require or skip, not $attest" ;;
 esac
+# GitHub keeps no attestations for a person's private repositories, so
+# their releases have none to check.
+private=
+if [ $via = gh ] && [ "$attest" = auto ] && [ "$(gh api "repos/$repo" --jq .private 2>/dev/null)" = true ]; then
+	private=1
+fi
 if [ "$attest" = skip ]; then
 	say "Checked against its checksum only (ATTEST=skip)."
+elif [ -n "$private" ]; then
+	say "Checked against its checksum only: $repo is private, and GitHub keeps no build attestations for it."
 elif [ $via = gh ] && gh attestation verify --help >/dev/null 2>&1; then
 	if gh attestation verify "$tmp/$archive" --repo "$repo" --signer-repo CurtisD4q/pmin >"$tmp/attest.out" 2>&1; then
 		say "Verified: built by the release workflow for $repo."
