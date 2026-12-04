@@ -1,7 +1,7 @@
 // Package media reads sound files: what a file holds (its format and
 // length) without decoding it, and the whole sound as float samples. It
 // reads WAV, FLAC, AIFF, MP3 and Ogg Vorbis, in pure Go; more formats are
-// added as decoders with Use. It is the pmin-contracts media.Engine a program
+// added as decoders with Use. It is the min-contracts media.Engine a program
 // plugs into a module that shows or plays sound.
 //
 // Files are untrusted: every length is checked, a damaged file is an

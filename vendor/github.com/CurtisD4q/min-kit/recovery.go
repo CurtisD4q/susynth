@@ -17,7 +17,7 @@ import (
 // that is sensitive, such as work under an industry framework that sets
 // NoRecovery.
 type Recovery struct {
-	// Store is where the copies go (see pmin-base/recovery).
+	// Store is where the copies go (see min-base/recovery).
 	Store *recovery.Store
 	// Restore brings back a copy, by its Kind: it returns the screen to
 	// show the work on, with its unsaved changes in place and its Work

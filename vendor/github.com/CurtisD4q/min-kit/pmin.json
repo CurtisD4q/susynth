@@ -1,5 +1,5 @@
 {
-  "name": "pmin-kit",
+  "name": "min-kit",
   "module": "github.com/CurtisD4q/min-kit",
   "tier": "foundation",
   "layer": 3,
@@ -9,8 +9,8 @@
     "examples/"
   ],
   "requires": [
-    "pmin-base",
-    "pmin-sys"
+    "min-base",
+    "min-sys"
   ],
   "status": "v0"
 }

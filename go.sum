@@ -1,3 +1,15 @@
+github.com/CurtisD4q/min-base v0.0.0-20261204184524-f123127ca96a h1:Dz7VU3MF0JtyMalM+hpVE5pc/K4TRDa4M+i9Z2XCUNc=
+github.com/CurtisD4q/min-base v0.0.0-20261204184524-f123127ca96a/go.mod h1:iGz40Ma6+/+QBOUVi7TKeWAQikN8I1LErxcTyr+XEsg=
+github.com/CurtisD4q/min-contracts v0.0.0-20261204190536-d35a013281ee h1:TAQBbXFdTKNiIvurEu+u5p2g9lWD10DhGWbbwML1uv0=
+github.com/CurtisD4q/min-contracts v0.0.0-20261204190536-d35a013281ee/go.mod h1:hwGd4i0sA+6plxji2grqubHIuFfyAeGazhmayepNUlM=
+github.com/CurtisD4q/min-kit v0.0.0-20261204205028-934b97859c4f h1:CE3/gHUD5KEPpAl54ao6o9cm3mYW7JL9HCdjDpULIAk=
+github.com/CurtisD4q/min-kit v0.0.0-20261204205028-934b97859c4f/go.mod h1:5LhqUHgV4j3jaZOz/UH42hYW3+1mcX5sb97uCCcrKUs=
+github.com/CurtisD4q/min-media v0.0.0-20261204191802-ddb52ed0158b h1:UZ6V6M2oCbPt4C7d2NMvcqzYo9pvTiFmwxG1OF6jhCg=
+github.com/CurtisD4q/min-media v0.0.0-20261204191802-ddb52ed0158b/go.mod h1:sYJGdiI38DIwpIKhGzS4aJQJooGiBqqC2cLtOpvIjJ0=
+github.com/CurtisD4q/min-sys v0.0.0-20261204185653-208e2b03d251 h1:kZnQ5fUg21JzW36omXZQWsKZtfZPoTySWD2pigmmsWg=
+github.com/CurtisD4q/min-sys v0.0.0-20261204185653-208e2b03d251/go.mod h1:lZb29HWw9a4RwX8Djnhm4ztIzD4Cxc9cBQvZSJP185E=
+github.com/CurtisD4q/min-tools v0.0.0-20261204190345-9cc13aa2449f h1:baBKl91D1cuY2yfivvYelav0ahYgE6Cc+dlqYfw5afg=
+github.com/CurtisD4q/min-tools v0.0.0-20261204190345-9cc13aa2449f/go.mod h1:8/Yi5YNwEvx5clC6GXGMa0Jir1Pg5VT/q8OY4gRGvQQ=
 github.com/ebitengine/oto/v3 v3.5.1 h1:7gL5DxxSQp8S1Me2jDSp+gSAyondYxpjM5RPBBqLT0c=
 github.com/ebitengine/oto/v3 v3.5.1/go.mod h1:Elkm7yzTRns3w2efvibzVOoQ65YOwmec9a76dCiK10o=
 github.com/ebitengine/purego v0.11.0 h1:jhp/D+Nyv7UUW8HAcmcjt2N2rYrYi9m3SL21k0Ua/NI=

@@ -29,9 +29,11 @@ func UnderSudo() bool {
 }
 
 // ConfigDir is the folder Mint keeps its own settings in
-// (…/.config/mint-interfaces): under $XDG_CONFIG_HOME, else ~/.config.
+// (…/.config/min-interfaces): under $XDG_CONFIG_HOME, else ~/.config.
+// A folder made before the rename, …/.config/min-interfaces, is used
+// while there is no min-interfaces beside it.
 //
-// Under sudo it is always root's own (/root/.config/mint-interfaces),
+// Under sudo it is always root's own (/root/.config/min-interfaces),
 // whatever HOME and XDG_CONFIG_HOME say: sudo often keeps them pointing at
 // the user's home, and a file root wrote there would belong to root, in
 // the user's own folder.
@@ -41,7 +43,7 @@ func ConfigDir() string {
 		if err != nil || home == "" || !filepath.IsAbs(home) {
 			home = "/root"
 		}
-		return filepath.Join(home, ".config", "mint-interfaces")
+		return configIn(filepath.Join(home, ".config"))
 	}
 	base := os.Getenv("XDG_CONFIG_HOME")
 	if base == "" {
@@ -51,5 +53,10 @@ func ConfigDir() string {
 		}
 		base = filepath.Join(home, ".config")
 	}
-	return filepath.Join(base, "mint-interfaces")
+	return configIn(base)
+}
+
+// configIn is the settings folder under base, new name or old.
+func configIn(base string) string {
+	return PreferNew(filepath.Join(base, "min-interfaces"), filepath.Join(base, "mint-interfaces"))
 }

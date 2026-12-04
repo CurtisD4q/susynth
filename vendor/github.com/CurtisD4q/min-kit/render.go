@@ -3,7 +3,6 @@ package mint
 import (
 	"fmt"
 	"github.com/CurtisD4q/min-kit/term"
-	"os"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -13,7 +12,7 @@ import (
 )
 
 // C is the active palette. It starts as the theme selected in
-// ~/.config/mint-interfaces/theme.conf (default-dark, pale blue, if none),
+// ~/.config/min-interfaces/theme.conf (default-dark, pale blue, if none),
 // quantised to the terminal's probed colour depth when necessary.
 //
 // The quantiser is not used here: at package initialisation rt.profile has
@@ -29,13 +28,13 @@ var C = basePalette
 // before the screen opened is kept.
 var basePalette = loadPalette()
 
-// paletteWarn is a problem loading the theme or MINT_PALETTE. ScreenEnter
+// paletteWarn is a problem loading the theme or MIN_PALETTE. ScreenEnter
 // shows it once. A bad spec used to be ignored, so a launcher's colours
 // could fail and the screen would look like the file theme with no hint.
 var paletteWarn string
 
-// loadPalette picks the theme from ~/.config/mint-interfaces/theme.conf,
-// then applies any colours given in the MINT_PALETTE environment variable
+// loadPalette picks the theme from ~/.config/min-interfaces/theme.conf,
+// then applies any colours given in the MIN_PALETTE environment variable
 // (see theme.FromSpec), which is how launchers such as Emacs pass their
 // own colours in. A spec that does not parse leaves the file theme in
 // place and records paletteWarn. A panic falls back to the default theme
@@ -52,7 +51,7 @@ func loadPalette() (p theme.Palette) {
 		paletteWarn = warn
 	}()
 	p = theme.Load("")
-	if spec := os.Getenv("MINT_PALETTE"); spec != "" {
+	if spec := util.Getenv("MIN_PALETTE"); spec != "" {
 		q, err := theme.FromSpec(p, spec)
 		if err != nil {
 			warn = CleanLine(err.Error())

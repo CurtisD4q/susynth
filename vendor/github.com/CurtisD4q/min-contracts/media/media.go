@@ -1,7 +1,7 @@
 // Package media is the shape of sound: the format of a stream of samples,
 // a clip of decoded sound, what a sound file holds, the Decoder that reads
 // one, and the Sink and Source that play and record. Decoding is
-// pmin-media's; finding sound devices is pmin-sys/sound's. A program
+// min-media's; finding sound devices is min-sys/sound's. A program
 // plugs the real ones in.
 //
 // Samples are always float32, full scale ±1, with channels interleaved
@@ -155,7 +155,7 @@ type Decoder interface {
 	Decode(r io.ReadSeeker) (Clip, error)
 }
 
-// Engine reads sound files with whichever decoders it has. pmin-media is
+// Engine reads sound files with whichever decoders it has. min-media is
 // one; a program plugs it into a module that shows or plays sound.
 type Engine interface {
 	// Decoders lists what it reads, in the order it tries them.
