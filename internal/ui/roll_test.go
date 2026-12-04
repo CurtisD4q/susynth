@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/susynth/susynth/internal/engine"
@@ -252,5 +253,33 @@ func TestTone(t *testing.T) {
 	}
 	if got := tone(240, 0.5, false); got != rgb([3]int{44, 44, 44}) {
 		t.Errorf("a grey: %x", got)
+	}
+}
+
+// Each row is named by its lowest note, so the names step evenly: at three
+// semitones a row, c, a, fs, eb, then c again.
+func TestRollRowNamesStepEvenly(t *testing.T) {
+	a := layoutApp(t, "default", pagePlay)
+	a.eng.Play()
+	a.eng.ThreadStarted("lead", true)
+	for i, p := range []float64{48, 83} { // c3 and b5: three octaves
+		a.eng.Schedule(engine.Hit{At: int64(i) * 4800, Track: "lead", Word: "60", Gate: 2400, Params: synth.Params{Gain: 0.1, Wave: "saw", Note: p}})
+	}
+	a.eng.Render(12000)
+	f := newFrame(40, 14, a.th.Base)
+	a.drawRoll(f, 0, 0, 40, 14, a.eng.Snapshot())
+	var names []string
+	for y := 1; y < 13; y++ {
+		row := ""
+		for x := 0; x < 4; x++ {
+			c, _ := f.at(x, y)
+			if c.r != 0 && c.r != ' ' {
+				row += string(c.r)
+			}
+		}
+		names = append(names, row)
+	}
+	if got := strings.Join(names, " "); got != "a5 fs5 eb5 c5 a4 fs4 eb4 c4 a3 fs3 eb3 c3" {
+		t.Errorf("row names: %s", got)
 	}
 }

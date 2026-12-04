@@ -246,13 +246,11 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 	if pitched {
 		for r := 0; r < pitchRows; r++ {
 			yy := y + 1 + r
-			top := hi - r*step
-			label, c := pitchName(top), false
-			for p := top; p > top-step; p-- {
-				if ((p%12)+12)%12 == 0 {
-					label, c = pitchName(p), true
-				}
-			}
+			// a row is named by its lowest note: every C starts a row, so
+			// the names step evenly (c, eb, fs, a at three to a row) and a
+			// C row's name is its C
+			bottom := hi - r*step - step + 1
+			label, c := pitchName(bottom), ((bottom%12)+12)%12 == 0
 			ls := th.Muted
 			if c {
 				ls = th.Text

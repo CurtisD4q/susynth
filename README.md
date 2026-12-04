@@ -372,7 +372,8 @@ Press `Alt+r` to swap the Tracks pane for a live piano roll. It scrolls as the m
 
 * time runs left to right, and the bright line near the right edge is *now*; notes still to
   come are in a darker tone of their colour
-* pitched notes sit on a grid of whole octaves, with every row named down the left: the C rows
+* pitched notes sit on a grid of whole octaves, with every row named down the left by its lowest
+  note, so the names step evenly (`c`, `a`, `fs`, `eb` when a row holds three notes): the C rows
   are bright and have a thin rule along their top edge, so each octave stands out; drums and
   samples get their own lanes underneath
 * the grid stays put while you play: it's laid out from everything your loops have played, not
