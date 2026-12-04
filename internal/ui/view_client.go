@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	mint "github.com/CurtisD4q/pmin-kit"
+	mint "github.com/CurtisD4q/min-kit"
 	"github.com/susynth/susynth/internal/config"
 )
 

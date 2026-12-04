@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	txt "github.com/CurtisD4q/pmin-base/text"
+	txt "github.com/CurtisD4q/min-base/text"
 
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/rubyvm"

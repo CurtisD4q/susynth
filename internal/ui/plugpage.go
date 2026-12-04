@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/CurtisD4q/pmin-base/clean"
-	txt "github.com/CurtisD4q/pmin-base/text"
-	mint "github.com/CurtisD4q/pmin-kit"
+	"github.com/CurtisD4q/min-base/clean"
+	txt "github.com/CurtisD4q/min-base/text"
+	mint "github.com/CurtisD4q/min-kit"
 
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/plughost"

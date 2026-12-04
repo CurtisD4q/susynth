@@ -1187,16 +1187,16 @@ provenance and licences in `internal/rubyvm/LICENSES`).
 * [ruby.wasm](https://github.com/ruby/ruby.wasm) 2.7.1 build of CRuby 3.4.1 (Ruby/BSD; MIT).
 * [oto](https://github.com/ebitengine/oto) v3.5.1 for audio output, with purego, jfreymuth/pulse
   and x/sys.
-* [pmin-kit](https://github.com/CurtisD4q/pmin-kit), pmin's terminal interface kit: it runs
+* [min-kit](https://github.com/CurtisD4q/min-kit), pmin's terminal interface kit: it runs
   the terminal and draws everything around susynth's panes (the trail along the top, the
   page icons and pop-up, the pane titles, the footer and the pop-ups), the same way it does
   for pmin's other programs. susynth draws inside its panes and keeps its own keys.
-* [pmin-base](https://github.com/CurtisD4q/pmin-base), the first layer of the pmin foundation:
+* [min-base](https://github.com/CurtisD4q/min-base), the first layer of the pmin foundation:
   wording (`text`), cleaning text before it reaches the terminal (`clean`) and keeping paths
   inside a folder (`values`). susynth is one of the programs built with pmin (tier `example`
-  in `pmin.json`). pmin-kit and pmin-base are private repositories; they are vendored like
+  in `pmin.json`). min-kit and min-base are private repositories; they are vendored like
   the rest, so the build still works offline, and updating them needs
-  `GOPRIVATE='github.com/CurtisD4q/*'`. pmin-kit needs a Unix terminal, so on Windows the
+  `GOPRIVATE='github.com/CurtisD4q/*'`. min-kit needs a Unix terminal, so on Windows the
   live editor is left out of the build, as it always was unavailable there.
 
 The sandbox blocked the Go module proxy and checksum database, so modules were fetched from

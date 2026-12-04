@@ -1,0 +1,87 @@
+package media
+
+import (
+	"fmt"
+	"io"
+
+	cm "github.com/CurtisD4q/min-contracts/media"
+	"github.com/CurtisD4q/min-media/flac"
+)
+
+// FLAC reads FLAC files with the decoder in the flac package.
+type FLAC struct{}
+
+func (FLAC) Name() string         { return "flac" }
+func (FLAC) Extensions() []string { return []string{".flac"} }
+
+func flacType(bits int) cm.SampleType {
+	switch {
+	case bits <= 8:
+		return cm.Int8
+	case bits <= 16:
+		return cm.Int16
+	case bits <= 24:
+		return cm.Int24
+	}
+	return cm.Int32
+}
+
+// Info reads STREAMINFO. Frames is -1 when the file does not say.
+func (FLAC) Info(r io.ReadSeeker) (cm.Info, error) {
+	if _, err := r.Seek(0, io.SeekStart); err != nil {
+		return cm.Info{}, err
+	}
+	head, err := io.ReadAll(io.LimitReader(r, headLimit))
+	if err != nil {
+		return cm.Info{}, err
+	}
+	in, err := flac.ReadInfo(head)
+	if err != nil {
+		return cm.Info{}, err
+	}
+	f := cm.Format{Rate: in.Rate, Channels: in.Channels, Sample: flacType(in.Bits)}
+	if err := f.Check(); err != nil {
+		return cm.Info{}, err
+	}
+	frames := in.Frames
+	if frames == 0 {
+		frames = -1
+	}
+	return cm.Info{Container: "flac", Format: f, Frames: frames}, nil
+}
+
+// Decode reads the whole file.
+func (FLAC) Decode(r io.ReadSeeker) (cm.Clip, error) {
+	if _, err := r.Seek(0, io.SeekStart); err != nil {
+		return cm.Clip{}, err
+	}
+	b, err := io.ReadAll(io.LimitReader(r, MaxBytes+1))
+	if err != nil {
+		return cm.Clip{}, err
+	}
+	if len(b) > MaxBytes {
+		return cm.Clip{}, fmt.Errorf("flac: the file is more than %d bytes", MaxBytes)
+	}
+	st, err := flac.Decode(b)
+	if err != nil {
+		return cm.Clip{}, err
+	}
+	f := cm.Format{Rate: st.Rate, Channels: st.Channels, Sample: flacType(st.Bits)}
+	if err := f.Check(); err != nil {
+		return cm.Clip{}, err
+	}
+	frames := len(st.Samples[0])
+	for _, c := range st.Samples {
+		if len(c) < frames {
+			frames = len(c)
+		}
+	}
+	scale := 1 / float32(int64(1)<<(st.Bits-1))
+	out := make([]float32, frames*st.Channels)
+	for i := 0; i < frames; i++ {
+		for c := 0; c < st.Channels; c++ {
+			out[i*st.Channels+c] = float32(st.Samples[c][i]) * scale
+		}
+	}
+	return cm.Clip{Format: f, Samples: out}, nil
+}

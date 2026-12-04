@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/CurtisD4q/pmin-base/selfinstall"
+	"github.com/CurtisD4q/min-base/selfinstall"
 	"github.com/susynth/susynth/internal/audio"
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/instruments"

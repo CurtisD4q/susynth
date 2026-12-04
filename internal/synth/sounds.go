@@ -8,12 +8,12 @@ import (
 	"os"
 	"strings"
 
-	cm "github.com/CurtisD4q/pmin-contracts/media"
-	pmedia "github.com/CurtisD4q/pmin-media"
+	cm "github.com/CurtisD4q/min-contracts/media"
+	pmedia "github.com/CurtisD4q/min-media"
 )
 
 // sounds reads every sound file susynth loads: the sample folder, files
-// named in code and Sonic Pi's built-in samples. It is pmin-media's engine
+// named in code and Sonic Pi's built-in samples. It is min-media's engine
 // (WAV and FLAC today), so a format added there with Use, such as mp3 or
 // ogg, becomes a sample format here with no other change.
 var sounds = pmedia.New()

@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/CurtisD4q/pmin-base/safefile"
+	"github.com/CurtisD4q/min-base/safefile"
 )
 
 // A set's plug-in sounds are kept in a file beside it: song.rb has

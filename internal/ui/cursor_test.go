@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	mint "github.com/CurtisD4q/pmin-kit"
+	mint "github.com/CurtisD4q/min-kit"
 )
 
 // Sounds, Settings and Perform are screens with one pane. These draw them

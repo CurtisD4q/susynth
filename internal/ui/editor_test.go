@@ -1,7 +1,7 @@
 package ui
 
 import (
-	mint "github.com/CurtisD4q/pmin-kit"
+	mint "github.com/CurtisD4q/min-kit"
 
 	"testing"
 )

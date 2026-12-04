@@ -9,7 +9,7 @@ import (
 	"strings"
 	"syscall"
 
-	mint "github.com/CurtisD4q/pmin-kit"
+	mint "github.com/CurtisD4q/min-kit"
 )
 
 // Opening a viewer window from susynth (Alt+v): a new window of the

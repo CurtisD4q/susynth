@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	mint "github.com/CurtisD4q/pmin-kit"
+	mint "github.com/CurtisD4q/min-kit"
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/plugin"
 )

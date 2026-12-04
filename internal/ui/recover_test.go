@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/pmin-base/recovery"
+	"github.com/CurtisD4q/min-base/recovery"
 )
 
 func TestSnapshotAndRestoreCode(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/CurtisD4q/pmin-tools/action"
-	"github.com/CurtisD4q/pmin-tools/helper"
+	"github.com/CurtisD4q/min-tools/action"
+	"github.com/CurtisD4q/min-tools/helper"
 	"github.com/susynth/susynth/internal/plugin/clap"
 	"github.com/susynth/susynth/internal/plugin/vst3"
 )
@@ -30,7 +30,7 @@ type HostConfig struct {
 	Record action.Recorder
 }
 
-// StartHost runs the plug-in host program through pmin-tools' helper, which
+// StartHost runs the plug-in host program through min-tools' helper, which
 // checks its protocol and version, and restarts it when it crashes.
 func StartHost(c HostConfig) (*helper.Helper, error) {
 	return helper.Start(helper.Config{

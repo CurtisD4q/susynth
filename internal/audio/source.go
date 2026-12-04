@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/CurtisD4q/pmin-contracts/media"
+	"github.com/CurtisD4q/min-contracts/media"
 )
 
 // Source records sound: the input twin of Sink. It fills frames with
 // interleaved stereo 48 kHz float32 samples, full scale ±1, and says how
-// many samples it wrote. It is pmin-contracts media.Source.
+// many samples it wrote. It is min-contracts media.Source.
 type Source = media.Source
 
 // ErrNoInput means live audio input is not available here: on Linux, no

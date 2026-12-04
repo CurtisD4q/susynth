@@ -1,8 +1,8 @@
 package ui
 
 import (
-	"github.com/CurtisD4q/pmin-base/safefile"
-	mint "github.com/CurtisD4q/pmin-kit"
+	"github.com/CurtisD4q/min-base/safefile"
+	mint "github.com/CurtisD4q/min-kit"
 
 	"fmt"
 	"os"

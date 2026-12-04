@@ -1,8 +1,8 @@
 package ui
 
 import (
-	txt "github.com/CurtisD4q/pmin-base/text"
-	mint "github.com/CurtisD4q/pmin-kit"
+	txt "github.com/CurtisD4q/min-base/text"
+	mint "github.com/CurtisD4q/min-kit"
 
 	"fmt"
 	"os"

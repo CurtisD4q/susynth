@@ -2,7 +2,7 @@
 // CLAP and VST3 plug-ins run in, so a plug-in that crashes ends that
 // program and not susynth.
 //
-// It speaks the pmin-tools helper protocol: it greets with its protocol and
+// It speaks the min-tools helper protocol: it greets with its protocol and
 // version, then answers one tab-separated line with one or more lines, the
 // last of which is "ok" or "err<TAB>why". It ends when its input closes.
 //
@@ -60,8 +60,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/CurtisD4q/pmin-sys/shm"
-	"github.com/CurtisD4q/pmin-tools/helper"
+	"github.com/CurtisD4q/min-sys/shm"
+	"github.com/CurtisD4q/min-tools/helper"
 	"github.com/susynth/susynth/internal/plugin"
 	"github.com/susynth/susynth/internal/plugin/clap"
 	"github.com/susynth/susynth/internal/plugin/vst3"

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/CurtisD4q/pmin-media/flac"
+	"github.com/CurtisD4q/min-media/flac"
 )
 
 // Sonic Pi's own samples (CC0, see sonicpi_samples/README.md), so code that

@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/CurtisD4q/pmin-base/recovery"
-	mint "github.com/CurtisD4q/pmin-kit"
+	"github.com/CurtisD4q/min-base/recovery"
+	mint "github.com/CurtisD4q/min-kit"
 )
 
 // codeKind is what susynth's recovery copies are called.
