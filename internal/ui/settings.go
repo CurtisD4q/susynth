@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	txt "github.com/CurtisD4q/pmin-base/text"
+	txt "github.com/CurtisD4q/min-base/text"
 
 	"github.com/susynth/susynth/internal/audio"
 	"github.com/susynth/susynth/internal/midi"

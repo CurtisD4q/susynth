@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/CurtisD4q/pmin-kit/palettetest"
-	"github.com/CurtisD4q/pmin-kit/theme"
+	"github.com/CurtisD4q/min-kit/palettetest"
+	"github.com/CurtisD4q/min-kit/theme"
 )
 
 // susynth has its own three themes and every preset Mint has, each with

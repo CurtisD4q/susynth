@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/CurtisD4q/pmin-sys/shm"
-	"github.com/CurtisD4q/pmin-tools/helper"
+	"github.com/CurtisD4q/min-sys/shm"
+	"github.com/CurtisD4q/min-tools/helper"
 	"github.com/susynth/susynth/internal/plugin"
 )
 

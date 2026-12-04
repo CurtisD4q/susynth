@@ -1,0 +1,12 @@
+{
+  "name": "pmin-media",
+  "module": "github.com/CurtisD4q/min-media",
+  "tier": "engine",
+  "summary": "Sound-file engine: reads WAV and FLAC, and what a sound file holds, for programs and Function 2 (pmin-lens)",
+  "function": 2,
+  "audience": "user",
+  "requires": [
+    "pmin-contracts"
+  ],
+  "status": "v0"
+}

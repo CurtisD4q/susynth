@@ -3,12 +3,12 @@ module github.com/susynth/susynth
 go 1.25.0
 
 require (
-	github.com/CurtisD4q/pmin-base v0.0.0-20261202235659-2dabf170decf
-	github.com/CurtisD4q/pmin-contracts v0.0.0-20261203004333-34bdfc9e7a6d
-	github.com/CurtisD4q/pmin-kit v0.0.0-20261203222751-7fadfbe43f6c
-	github.com/CurtisD4q/pmin-media v0.0.0-20261202235745-d25521083bf3
-	github.com/CurtisD4q/pmin-sys v0.0.0-20261202235757-05ef81c765c0
-	github.com/CurtisD4q/pmin-tools v0.0.0-20261203003435-d15cfbc30465
+	github.com/CurtisD4q/min-base v0.0.0-20261202235659-2dabf170decf
+	github.com/CurtisD4q/min-contracts v0.0.0-20261203004333-34bdfc9e7a6d
+	github.com/CurtisD4q/min-kit v0.0.0-20261203222751-7fadfbe43f6c
+	github.com/CurtisD4q/min-media v0.0.0-20261202235745-d25521083bf3
+	github.com/CurtisD4q/min-sys v0.0.0-20261202235757-05ef81c765c0
+	github.com/CurtisD4q/min-tools v0.0.0-20261203003435-d15cfbc30465
 	github.com/ebitengine/oto/v3 v3.5.1
 	github.com/ebitengine/purego v0.11.0
 	github.com/jfreymuth/pulse v0.1.3

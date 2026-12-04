@@ -2,15 +2,15 @@
   "name": "susynth",
   "module": "github.com/susynth/susynth",
   "tier": "example",
-  "summary": "A live-coding music instrument for the terminal, built with pmin-kit",
+  "summary": "A live-coding music instrument for the terminal, built with min-kit",
   "audience": "user",
   "requires": [
-    "pmin-base",
-    "pmin-contracts",
-    "pmin-kit",
-    "pmin-media",
-    "pmin-sys",
-    "pmin-tools"
+    "min-base",
+    "min-contracts",
+    "min-kit",
+    "min-media",
+    "min-sys",
+    "min-tools"
   ],
   "status": "v0"
 }

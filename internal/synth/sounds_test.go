@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	cm "github.com/CurtisD4q/pmin-contracts/media"
+	cm "github.com/CurtisD4q/min-contracts/media"
 )
 
 func TestSoundEndings(t *testing.T) {
@@ -41,7 +41,7 @@ func (fakeTone) Decode(io.ReadSeeker) (cm.Clip, error) {
 	return c, nil
 }
 
-// A format added to pmin-media's engine is a sample format with no other
+// A format added to min-media's engine is a sample format with no other
 // change: the folder lists it, it loads, and its length is known.
 func TestAddedFormatLoads(t *testing.T) {
 	if s := sounds.Use(fakeTone{}); len(s) != 0 {

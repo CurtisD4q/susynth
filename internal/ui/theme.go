@@ -1,8 +1,8 @@
 package ui
 
 import (
-	mint "github.com/CurtisD4q/pmin-kit"
-	"github.com/CurtisD4q/pmin-kit/theme"
+	mint "github.com/CurtisD4q/min-kit"
+	"github.com/CurtisD4q/min-kit/theme"
 )
 
 // Theme holds every colour the UI uses, so a projector theme is one struct.

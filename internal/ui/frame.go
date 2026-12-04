@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"github.com/CurtisD4q/pmin-base/clean"
+	"github.com/CurtisD4q/min-base/clean"
 )
 
 // style is one cell's look. fg/bg are 256-colour indexes, -1 = terminal default.

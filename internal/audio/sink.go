@@ -9,12 +9,12 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/CurtisD4q/pmin-contracts/media"
+	"github.com/CurtisD4q/min-contracts/media"
 	"github.com/susynth/susynth/internal/pcm"
 )
 
 // Sink consumes interleaved stereo 48 kHz float32 frames, full scale ±1.
-// It is pmin-contracts media.Sink: Name, Write, Close, and Latency, the
+// It is min-contracts media.Sink: Name, Write, Close, and Latency, the
 // player's own buffering, used to line up the playhead.
 type Sink = media.Sink
 

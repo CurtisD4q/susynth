@@ -3,7 +3,7 @@ package ui
 import (
 	"testing"
 
-	mint "github.com/CurtisD4q/pmin-kit"
+	mint "github.com/CurtisD4q/min-kit"
 )
 
 // Off the editor m is left to Mint, which opens the pages pop-up, as in any

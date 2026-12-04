@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/CurtisD4q/pmin-base/safefile"
+	"github.com/CurtisD4q/min-base/safefile"
 
 	"github.com/susynth/susynth/internal/paths"
 )

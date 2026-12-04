@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	txt "github.com/CurtisD4q/pmin-base/text"
-	mint "github.com/CurtisD4q/pmin-kit"
-	"github.com/CurtisD4q/pmin-kit/theme"
+	txt "github.com/CurtisD4q/min-base/text"
+	mint "github.com/CurtisD4q/min-kit"
+	"github.com/CurtisD4q/min-kit/theme"
 
 	"github.com/susynth/susynth/internal/engine"
 )

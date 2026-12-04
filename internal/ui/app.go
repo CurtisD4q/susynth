@@ -1,16 +1,16 @@
 // Package ui is the terminal front end: editor, track panes, step display,
-// transport and toasts. It is a Mint program: pmin-kit runs the terminal,
+// transport and toasts. It is a Mint program: min-kit runs the terminal,
 // the trail, the pages, the pane titles, the footer and the pop-ups, and
 // susynth draws what is inside its panes (the code, the piano roll, the
 // lists) and keeps its own keys. The small helpers (wording, clipping,
-// cleaning text, checking paths) come from pmin-base.
+// cleaning text, checking paths) come from min-base.
 package ui
 
 import (
-	"github.com/CurtisD4q/pmin-base/clean"
-	"github.com/CurtisD4q/pmin-base/safefile"
-	txt "github.com/CurtisD4q/pmin-base/text"
-	"github.com/CurtisD4q/pmin-base/values"
+	"github.com/CurtisD4q/min-base/clean"
+	"github.com/CurtisD4q/min-base/safefile"
+	txt "github.com/CurtisD4q/min-base/text"
+	"github.com/CurtisD4q/min-base/values"
 
 	"context"
 	"errors"
@@ -22,7 +22,7 @@ import (
 	"strings"
 	"time"
 
-	mint "github.com/CurtisD4q/pmin-kit"
+	mint "github.com/CurtisD4q/min-kit"
 
 	"github.com/susynth/susynth/internal/audio"
 	"github.com/susynth/susynth/internal/config"
