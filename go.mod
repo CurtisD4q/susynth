@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	github.com/CurtisD4q/min-base v0.0.0-20261204184524-f123127ca96a
-	github.com/CurtisD4q/min-contracts v0.0.0-20261204190536-d35a013281ee
+	github.com/CurtisD4q/min-contracts v0.0.0-20261205003154-370539c5ad12
 	github.com/CurtisD4q/min-kit v0.0.0-20261204205028-934b97859c4f
 	github.com/CurtisD4q/min-media v0.0.0-20261204191802-ddb52ed0158b
 	github.com/CurtisD4q/min-sys v0.0.0-20261204185653-208e2b03d251
