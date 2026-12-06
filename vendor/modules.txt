@@ -7,7 +7,7 @@ github.com/CurtisD4q/min-base/selfinstall
 github.com/CurtisD4q/min-base/text
 github.com/CurtisD4q/min-base/util
 github.com/CurtisD4q/min-base/values
-# github.com/CurtisD4q/min-contracts v0.0.0-20261204190536-d35a013281ee
+# github.com/CurtisD4q/min-contracts v0.0.0-20261205003154-370539c5ad12
 ## explicit; go 1.21
 github.com/CurtisD4q/min-contracts/media
 # github.com/CurtisD4q/min-kit v0.0.0-20261204205028-934b97859c4f
