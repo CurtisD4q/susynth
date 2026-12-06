@@ -260,7 +260,7 @@ type litHit struct {
 func (e *Engine) LitLines(window float64) []LitLine {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	heard := e.samples - e.lead
+	heard := e.heardNow()
 	from := heard - int64(window*SampleRate)
 	var out []LitLine
 	for _, h := range e.lit {

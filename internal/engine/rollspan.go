@@ -63,7 +63,7 @@ func (s RollSpan) Empty() bool { return !s.Pitched && len(s.Drums) == 0 }
 func (e *Engine) ResetRollSpans() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	now := e.samples - e.lead
+	now := e.heardNow()
 	for _, t := range e.tracks {
 		t.span = RollSpan{}
 	}

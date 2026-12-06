@@ -76,5 +76,16 @@ func (e *Engine) wallAt(abs int64) time.Time {
 	if e.wallBegin.IsZero() {
 		return time.Time{}
 	}
-	return e.wallBegin.Add(time.Duration(abs-e.samplesAtBegin)*time.Second/SampleRate + e.outputDelay)
+	return e.wallBegin.Add(time.Duration(abs-e.samplesAtBegin)*time.Second/SampleRate + e.heardDelay())
+}
+
+// heardDelay is how much later than the wall clock's run of samples the
+// sound is heard: the output's delay, and, while the internal synth plays,
+// what the mix holds back (the limiter's look-ahead, delay compensation).
+func (e *Engine) heardDelay() time.Duration {
+	d := e.outputDelay
+	if e.internal {
+		d += time.Duration(e.mixLate()) * time.Second / SampleRate
+	}
+	return d
 }

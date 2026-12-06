@@ -158,6 +158,9 @@ func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 	if a.page == pagePlugins && a.ps.plug != "" && !a.ps.presets && !(k.kind == kRune && k.r == 'm' && !k.alt) {
 		own = true // a plug-in's controls are susynth's own drawing, as the Mixer is
 	}
+	if a.tap != nil {
+		own = true // the tap test takes every key: Space taps
+	}
 	if a.page != pagePlay && !own && a.prompt == nil && a.awaiting == "" && mintMoves(k) {
 		return false // Mint moves the cursor, folds groups, runs Enter and opens the pages
 	}
@@ -218,6 +221,7 @@ func (a *App) poll(*mint.Screen) bool {
 	}
 	a.pollSeq()
 	a.pollViews()
+	a.pollTap()
 	if a.eng.FadeDone() {
 		a.seq.StopOld()
 		a.say("the old set has faded out and stopped", false)

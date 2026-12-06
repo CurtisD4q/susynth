@@ -13,10 +13,14 @@ import (
 
 // Config is saved as config.json in the config dir.
 type Config struct {
-	Theme string  `json:"theme"` // default-dark, large, contrast, or one of Mint's themes (nord, gruvbox, catppuccin…)
-	Sink  string  `json:"sink"`  // auto | pipewire | pulseaudio | alsa | none
-	BPM   float64 `json:"bpm"`
-	Set   string  `json:"last_set"`
+	Theme string `json:"theme"` // default-dark, large, contrast, or one of Mint's themes (nord, gruvbox, catppuccin…)
+	Sink  string `json:"sink"`  // auto | pipewire | pulseaudio | alsa | none
+	// OutputDelay is, by output (native, pipewire…), milliseconds added to
+	// the delay susynth takes that output to have, so the playhead meets
+	// the sound on this machine.
+	OutputDelay map[string]int `json:"output_delay_ms,omitempty"`
+	BPM         float64        `json:"bpm"`
+	Set         string         `json:"last_set"`
 
 	AutoLoad   bool   `json:"auto_load_last_set"` // reopen the last set on start
 	Hints      bool   `json:"show_key_hints"`     // no longer used: kept so older config files still read

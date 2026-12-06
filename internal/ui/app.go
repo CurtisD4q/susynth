@@ -91,6 +91,7 @@ type prompt struct {
 
 // App is the whole UI state.
 type App struct {
+	tap    *tapTest     // the output delay's tap test, while it runs (tap.go)
 	ctx    *mint.Ctx    // while a key is being handled: to change page
 	scr    *mint.Screen // the page shown
 	inMint bool         // running under Mint: questions are its pop-ups
@@ -347,10 +348,11 @@ func (a *App) startAudio(name string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
 	a.runDone = make(chan struct{})
-	done, eng := a.runDone, a.eng
+	done, eng, delay := a.runDone, a.eng, a.outDelay()
+	a.tap = nil // its clicks were timed for the output before
 	go func() {
 		defer close(done)
-		if err := eng.Run(ctx, s.Write, s.Latency()); err != nil && ctx.Err() == nil {
+		if err := eng.Run(ctx, s.Write, delay); err != nil && ctx.Err() == nil {
 			select {
 			case a.audioFail <- err:
 			default:
@@ -394,6 +396,10 @@ func (a *App) trackOnCursor() (int, string, bool) {
 }
 
 func (a *App) handleKey(k key) {
+	if a.tap != nil {
+		a.tapKey(k)
+		return
+	}
 	if a.prompt != nil {
 		a.awaiting, a.awaitBuf = "", ""
 		a.promptKey(k)

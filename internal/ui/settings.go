@@ -18,6 +18,7 @@ import (
 const (
 	setTheme = iota
 	setAudio
+	setOutDelay
 	setInput
 	setTempo
 	setLink
@@ -48,6 +49,7 @@ type settingRow struct{ label, hint string }
 var settingRows = [numSettings]settingRow{
 	setTheme:       {"Theme", "default-dark, large (projector), contrast (washed-out projectors), or a shared theme: nord, gruvbox, catppuccin, tokyo-night…"},
 	setAudio:       {"Audio output", "auto = built-in (native), then PipeWire/PulseAudio/ALSA players; none = silent (recording still works)"},
+	setOutDelay:    {"Output delay", "how late this output plays what susynth gives it: raise it if notes are heard after the piano roll's line, lower it if before · ←→ 5 ms · Enter: tap Space along to clicks and susynth works it out"},
 	setInput:       {"Audio input", "live input for sound_in, live_audio and record_input, from the system's default input · it holds as little in hand as this machine allows"},
 	setTempo:       {"Tempo (BPM)", "bar counter and MIDI clock until your code calls use_bpm (Sonic Pi starts at 60)"},
 	setLink:        {"Link", "keep time with Ableton Live, Bitwig, Sonic Pi and other Link programs on your network; code keeps to it with use_bpm :link"},
@@ -85,6 +87,18 @@ func (a *App) settingValue(i int) string {
 		return a.th.Name
 	case setAudio:
 		return a.cfg.Sink
+	case setOutDelay:
+		if a.tap != nil {
+			return a.tap.status()
+		}
+		if a.sink == nil || a.sink.Name() == "none" {
+			return "no output"
+		}
+		v := fmt.Sprintf("%d ms", a.outDelay().Milliseconds())
+		if off := a.cfg.OutputDelay[a.sink.Name()]; off != 0 {
+			v += fmt.Sprintf(" (%s's %d %+d)", a.sink.Name(), a.sink.Latency().Milliseconds(), off)
+		}
+		return v + " · Enter: tap along"
 	case setInput:
 		if a.feed == nil {
 			return "off"
@@ -209,6 +223,15 @@ func (a *App) changeSetting(i, d int, enter bool) {
 		a.cfg.Theme = a.th.Name
 	case setAudio:
 		a.stepAudio(d)
+	case setOutDelay:
+		if a.sink == nil || a.sink.Name() == "none" {
+			return
+		}
+		if enter {
+			a.startTap()
+			return
+		}
+		a.setOutOffset(a.cfg.OutputDelay[a.sink.Name()] + 5*d)
 	case setTempo:
 		if a.lnk != nil { // the tempo is the session's: change it for everyone
 			bpm := math.Round(a.lnk.State().Tempo) + float64(d)
@@ -398,7 +421,7 @@ func (a *App) applyOutputs() {
 	a.eng.SetInternal(a.cfg.Internal)
 	var delay time.Duration
 	if a.cfg.Internal && a.sink != nil {
-		delay = a.sink.Latency() // line external gear up with the delayed audio
+		delay = a.outDelay() // line external gear up with the delayed audio
 	}
 	a.eng.SetOutputDelay(delay)
 	for _, o := range old {

@@ -132,8 +132,10 @@ type Engine struct {
 	voices     []*Voice
 	seedCtr    uint32
 
-	samples   int64 // frames rendered so far
-	lead      int64 // frames rendered but not yet audible (for the playhead)
+	samples   int64   // frames rendered so far
+	lead      int64   // frames rendered but not yet audible (for the playhead)
+	sinkLate  int64   // frames the output takes to play what it is given (SetSinkLatency)
+	clicks    []int64 // the tap test's clicks still to play (Clicks)
 	hushed    bool
 	underruns int
 
@@ -546,6 +548,7 @@ func (e *Engine) renderInto(mix []float32) []float32 {
 	clear(mix)
 	n := len(mix) / 2
 	e.startHits(n)
+	e.startClicks(n)
 	e.clock(n)
 	e.mixVoices(mix, n)
 	e.runUnits(mix, n)
@@ -972,7 +975,7 @@ func (e *Engine) Snapshot() View {
 		v.Recording = true
 		v.RecTime = time.Duration(e.rec.Frames()) * time.Second / SampleRate
 	}
-	heard := e.samples - e.lead
+	heard := e.heardNow()
 	beat := e.beatAt(heard)
 	if !e.playing || beat < 0 {
 		beat = 0
@@ -1035,6 +1038,9 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 		e.wallBegin = time.Time{}
 		e.mu.Unlock()
 	}()
+	e.mu.Lock()
+	e.sinkLate = int64(sinkLatency.Seconds() * SampleRate)
+	e.mu.Unlock()
 	var written int64
 	tick := time.NewTicker(every)
 	defer tick.Stop()
@@ -1062,8 +1068,50 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 			written += int64(block)
 		}
 		e.mu.Lock()
-		e.lead = written - heard + int64(sinkLatency.Seconds()*SampleRate)
+		e.lead = written - heard + e.sinkLate
 		e.mu.Unlock()
+	}
+}
+
+// SetSinkLatency changes how long the output is taken to need to play
+// what it is given, while Run goes on: the playhead and the piano roll's
+// line move by the change.
+func (e *Engine) SetSinkLatency(d time.Duration) {
+	e.mu.Lock()
+	e.sinkLate = int64(d.Seconds() * SampleRate)
+	e.mu.Unlock()
+}
+
+// heardNow is the sample leaving the speakers now: what is rendered, less
+// what the output still holds, less what the mix itself holds back: the
+// limiter's look-ahead, and delay compensation (every sound is that much
+// later while an effect in use is late).
+func (e *Engine) heardNow() int64 { return e.samples - e.lead - e.mixLate() }
+
+func (e *Engine) mixLate() int64 { return int64(Latency() + e.pdcIn) }
+
+// Clicks plays a short click at each of the given engine times (seconds),
+// on no track, even while stopped: the output delay's tap test.
+func (e *Engine) Clicks(at ...float64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, t := range at {
+		e.clicks = append(e.clicks, int64(math.Round(t*SampleRate)))
+	}
+	slices.Sort(e.clicks)
+}
+
+// startClicks starts the clicks due in this block.
+func (e *Engine) startClicks(n int) {
+	end := e.samples + int64(n)
+	for len(e.clicks) > 0 && e.clicks[0] < end {
+		off := max(0, e.clicks[0]-e.samples)
+		e.clicks = e.clicks[1:]
+		e.seedCtr++
+		if v, err := synth.New("clave", SampleRate, int(off), SampleRate/20, synth.Params{Gain: 1}, e.seedCtr); err == nil {
+			v.Track = auditionTrack
+			e.voices = append(e.voices, v)
+		}
 	}
 }
 
@@ -1195,7 +1243,7 @@ func (e *Engine) Roll(pastBeats, futureBeats float64) RollView {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	spb := 60 / e.bpm * SampleRate
-	now := e.samples - e.lead
+	now := e.heardNow()
 	v := RollView{Now: now, SamplesPerBeat: spb, Playing: e.playing}
 	if e.playing {
 		v.Beat = e.beatAt(now)

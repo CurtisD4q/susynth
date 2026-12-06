@@ -4,25 +4,25 @@
 
       ▸ Theme                                                                               ‹ default-dark ›█
         Audio output                                                                                   ‹ — ›█
-  ▶     Audio input                                                                                  ‹ off ›█
-  ≡     Tempo (BPM)                                                                                   ‹ 60 ›█
-  ●     Link                                                                                         ‹ off ›█
-  ♪     Link start/stop                                                                              ‹ off ›█
-  ⚙     Link bar length                                                                          ‹ 4 beats ›█
-  ?     Link offset                                                                                ‹ +0 ms ›█
-  ◈     Changes heard                                                                          ‹ next beat ›█
-  ▮     Internal synth                                                                               ‹ off ›█
-  ◆     OSC → SuperDirt                                                                              ‹ off ›█
-  ▣     OSC address                                                                                    ‹ — ›█
+  ▶     Output delay                                                                           ‹ no output ›█
+  ≡     Audio input                                                                                  ‹ off ›█
+  ●     Tempo (BPM)                                                                                   ‹ 60 ›█
+  ♪     Link                                                                                         ‹ off ›█
+  ⚙     Link start/stop                                                                              ‹ off ›█
+  ?     Link bar length                                                                          ‹ 4 beats ›█
+  ◈     Link offset                                                                                ‹ +0 ms ›█
+  ▮     Changes heard                                                                          ‹ next beat ›█
+  ◆     Internal synth                                                                               ‹ off ›█
+  ▣     OSC → SuperDirt                                                                              ‹ off ›█
+        OSC address                                                                                    ‹ — ›█
         OSC in                                                                                       ‹ off ›█
         MIDI output                                                                                  ‹ off ›█
         MIDI clock                                                                                   ‹ off ›█
         MIDI input                                                                                   ‹ off ›█
         MIDI learn                                                                        ‹ nothing learnt ›█
-        Plug-ins                                                                                     ‹ off ›█
+        Plug-ins                                                                                     ‹ off ›│
         Look for plug-ins                                                                          ‹ Enter ›│
         Samples                                                                         ‹ 0 banks, 0 files ›│
-        Reopen last set                                                                              ‹ off ›│
      ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
       default-dark, large (projector), contrast (washed-out projectors), or a shared theme: nord,

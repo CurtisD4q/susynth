@@ -57,8 +57,22 @@ func (e *Engine) SecAt(at time.Time) (t float64, ok bool) {
 	if e.wallBegin.IsZero() {
 		return 0, false
 	}
-	d := at.Sub(e.wallBegin) - e.outputDelay
+	d := at.Sub(e.wallBegin) - e.heardDelay()
 	return float64(e.samplesAtBegin)/SampleRate + d.Seconds(), true
+}
+
+// HeardAt is the engine time, in seconds, of the sound the playhead has
+// leaving the speakers at moment t: Heard for any moment, to the sample
+// (Heard moves on only as blocks are rendered). ok is false while the
+// engine is not playing to a device.
+func (e *Engine) HeardAt(t time.Time) (float64, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.wallBegin.IsZero() {
+		return 0, false
+	}
+	s := e.samplesAtBegin + int64(t.Sub(e.wallBegin).Seconds()*SampleRate) - e.sinkLate - e.mixLate()
+	return float64(s) / SampleRate, true
 }
 
 // Heard is the engine time, in seconds, of the sound leaving the speakers
@@ -66,5 +80,5 @@ func (e *Engine) SecAt(at time.Time) (t float64, ok bool) {
 func (e *Engine) Heard() float64 {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return float64(e.samples-e.lead) / SampleRate
+	return float64(e.heardNow()) / SampleRate
 }

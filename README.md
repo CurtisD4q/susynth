@@ -386,6 +386,10 @@ Press `Alt+r` then `2` to swap the Tracks pane for a live piano roll. It scrolls
   note on a bar always begins on its bar line. Notes played end to end take turns at a second shade, so you can tell them apart.
   If your terminal's font draws part blocks with gaps, set **Piano roll motion** to `steps` in
   Settings and it moves a whole character at a time
+* if notes are heard before or after they reach the bright line, set **Output delay** in
+  Settings: press `Enter` on it and tap `Space` on each of the clicks it plays, and susynth
+  works out how late your output plays and moves the line to meet the sound (`←→` fine-tune it
+  5 ms at a time). It's kept for each audio output
 
 ![The piano roll: the melody and bass on a pitch grid, the drums and hats in lanes of their own](screenshots/pianoroll.png)
 
