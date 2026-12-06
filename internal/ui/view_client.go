@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -30,6 +31,9 @@ func View(page string, to int, socket string) error {
 	icon := pageIcons[pagePlay]
 	if p.name == "mixer" {
 		icon = pageIcons[pageMixer]
+	}
+	if strings.HasPrefix(p.name, plugViewPrefix) {
+		icon = pageIcons[pagePlugins]
 	}
 	app := &mint.App{
 		Title: "◇ susynth", Crumb: "◇ susynth",

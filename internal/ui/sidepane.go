@@ -3,8 +3,6 @@ package ui
 import (
 	"fmt"
 	"strings"
-
-	"github.com/susynth/susynth/internal/plugin"
 )
 
 // The pane beside the code on the Play page shows one tool at a time:
@@ -145,9 +143,9 @@ func (a *App) sideHints() string {
 		return "↑↓ select  ⏎ preview  ←→ fold  i insert  Esc back"
 	case sidePlugins:
 		if a.sideps.plug != "" {
-			return "↑↓ select  + - change  ⏎ insert  p play  l learn  ← back  Esc editor"
+			return plugPanelHints(a.sideps.presets, "⌫ back  Esc editor")
 		}
-		return "↑↓ select  ⏎ controls  p play  Esc back"
+		return "↑↓ select  ⏎ controls  w window  p play  Esc back"
 	}
 	return tracksHints
 }
@@ -270,47 +268,19 @@ func (a *App) drawSidePlugins(f *frame, w, h int) {
 			p := ps[i]
 			x := f.text(0, y, p.Name, style{fg: th.Text.fg, bg: bg}, w)
 			by := loopsPlaying(v, p.Name)
-			if by == "" {
-				by = p.State
+			if p.State != "ready" || p.Crashes > 0 || p.Late > 0 {
+				by = plugStatus(p) // how it is doing, when that is news
 			}
 			f.text(x+2, y, by, style{fg: th.Muted.fg, bg: bg}, w-x-2)
 		})
 		return
 	}
-	name := a.ps.plug
-	a.wantPlug(name)
-	line(1, "Controls of "+name, style{fg: th.Pane.fg, bg: th.Base.bg, bold: true})
-	switch st := a.plugs.Status(name); {
-	case st == plugin.Pending:
-		line(2, "loading…", th.Muted)
-		return
-	case st == plugin.Failed:
-		line(2, "would not load: "+fmt.Sprint(a.plugs.Err(name)), th.Muted)
-		return
+	what := "Controls"
+	if a.ps.presets {
+		what = "Presets"
 	}
-	cs := a.plugControls()
-	if len(cs) == 0 {
-		line(2, "it has no controls", th.Muted)
-		return
-	}
-	vals := a.plugs.Values(name)
-	list(len(cs), func(i, y int, bg int32) {
-		c := cs[i]
-		now, set := num(c.Default), false
-		if v, ok := vals[c.ID]; ok {
-			now, set = num(v), true
-		}
-		if cc := a.learnt("plugin:" + name + "\x1f" + c.Name); cc != "" {
-			now += " " + cc
-		}
-		vw := min(len([]rune(now)), w/2)
-		f.text(0, y, c.Name, style{fg: th.Text.fg, bg: bg}, w-vw-1)
-		vs := style{fg: th.Muted.fg, bg: bg}
-		if set {
-			vs = style{fg: th.Pane.fg, bg: bg, bold: true} // the set has changed this one
-		}
-		f.text(w-vw, y, now, vs, vw)
-	})
+	line(1, what+" of "+a.ps.plug, style{fg: th.Pane.fg, bg: th.Base.bg, bold: true})
+	a.drawPlugPanel(f, 2, w, h-2, a.tp.focus)
 }
 
 // sidePlugKey is a key on the Plug-ins pane.
@@ -319,29 +289,22 @@ func (a *App) sidePlugKey(k key) {
 	if a.plugs == nil {
 		return
 	}
-	if a.ps.plug != "" { // one plug-in's controls
-		cs := a.plugControls()
-		a.ps.sel = moveSel(a.ps.sel, len(cs), k)
+	if a.ps.plug != "" { // one plug-in's controls, or its presets
 		switch {
-		case k.kind == kLeft, k.kind == kBackspace:
-			a.ps.plug, a.ps.sel, a.ps.top, a.ps.ctl = "", a.ps.plugAt, 0, nil
-		case isRune('+'), isRune('='), k.kind == kRight:
-			a.nudgeControl(1)
-		case isRune('-'), isRune('_'):
-			a.nudgeControl(-1)
-		case isRune('i'), k.kind == kEnter:
-			a.insertControl()
-		case isRune('p'):
-			a.auditionPlug(a.ps.plug)
-		case isRune('l'), isRune('L'):
-			if a.ps.sel >= 0 && a.ps.sel < len(cs) {
-				target := "plugin:" + a.ps.plug + "\x1f" + cs[a.ps.sel].Name
-				if isRune('l') {
-					a.learn(target)
-				} else {
-					a.forget(target)
-				}
+		case k.kind == kBackspace:
+			if a.ps.presets {
+				a.ps.presets, a.ps.sel, a.ps.top = false, 0, 0
+			} else {
+				a.ps.plug, a.ps.sel, a.ps.top, a.ps.ctl = "", a.ps.plugAt, 0, nil
 			}
+		case isRune('w'):
+			a.openPlugView(a.ps.plug)
+		case k.kind == kEnter && !a.ps.presets:
+			if cs := a.plugControls(); a.ps.sel >= 0 && a.ps.sel < len(cs) {
+				a.askControl(a.ps.plug, cs[a.ps.sel])
+			}
+		default:
+			a.plugPanelKey(k)
 		}
 		return
 	}
@@ -356,6 +319,8 @@ func (a *App) sidePlugKey(k key) {
 		a.ps.plugAt = a.ps.sel
 		a.ps.plug, a.ps.sel, a.ps.top, a.ps.find = name, 0, 0, ""
 		a.wantPlug(name)
+	case isRune('w'):
+		a.openPlugView(name)
 	case isRune('p'):
 		a.auditionPlug(name)
 	}

@@ -3,21 +3,21 @@
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
       ┄ In this set
-          Plug-in   Kind  State               Played by  Preset                 Late  Crashes
-  ▶       ────────  ────  ──────────────────  ─────────  ───────────────  ──────────  ───────
-  ≡   ▸ ◆ Dexed     CLAP  ready               :keys      —                0 of 48211        0
-  ●     ◆ sfizz     VST3  ready               —          piano.vstpreset  3 of 48211        1
-  ♪     ◌ Surge XT  —     loading             :lead      —                         —        0
-  ⚙     ! Vital     —     :prophet stands in  :pad       —                         —        0
+          Plug-in   Played by  Status                                 Preset
+  ▶       ────────  ─────────  ─────────────────────────────────────  ───────────────
+  ≡   ▸ ◆ Dexed     :keys      ready                                  —
+  ●     ◆ sfizz     —          ready · crashed once · gaps 3 times    piano.vstpreset
+  ♪     ◌ Surge XT  :lead      loading…                               —
+  ⚙     ! Vital     :pad       couldn't load: :prophet plays instead  —
   ?
   ◈   ┄ Installed
-  ▮     Name         Kind             By                In
-  ◆     ───────────  ───────────────  ────────────────  ──────────────
-  ▣     Dexed        CLAP instrument  Digital Suburban  /home/me/.clap
-        Odin2        CLAP instrument  TheWaveWarden     /home/me/.clap
-        Some Reverb  CLAP effect      Nobody            /home/me/.clap
-        sfizz        VST3 instrument  SFZTools          /home/me/.vst3
-        Surge XT     CLAP instrument  Surge Synth Team  /usr/lib/clap
+  ▮     Name         Type        Maker
+  ◆     ───────────  ──────────  ────────────────
+  ▣     Dexed        Instrument  Digital Suburban
+        Odin2        Instrument  TheWaveWarden
+        Some Reverb  Effect      Nobody
+        sfizz        Instrument  SFZTools
+        Surge XT     Instrument  Surge Synth Team
 
 
 
@@ -39,7 +39,7 @@
 
      ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-      Enter opens its controls · p plays a note · x starts it afresh · l loads its preset again
+      Enter opens its controls · w opens it in a window of its own · p plays a note · x starts it afresh
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off
 

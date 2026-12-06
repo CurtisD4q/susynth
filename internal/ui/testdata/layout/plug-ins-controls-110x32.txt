@@ -3,12 +3,12 @@
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
       ┄ Controls of Dexed
-          Control    From  To  Starts at  Set to
-  ▶       ─────────  ────  ──  ─────────  ──────
-  ≡   ▸ ● Cutoff        0   1          1     0.4
-  ●       Resonance     0   1          0       —
-  ♪       Algorithm     0  31          0       —
-  ⚙       Lfo Rate      0  99         35       —
+          Control                          Value
+  ▶       ─────────  ────────────────────  ─────
+  ≡   ▸ ● Cutoff     ━━━━━━━━●···········    0.4
+  ●       Resonance  ●···················      0
+  ♪       Algorithm  ●···················      0
+  ⚙       Lfo Rate   ━━━━━━━●············     35
   ?
   ◈
   ▮
@@ -25,8 +25,8 @@
 
      ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-      + and - change it now (kept when the set is saved) · Enter or i puts plugin_set in your set · s
-      shows presets · / searches · ← goes back
+      Cutoff: from 0 to 1, starts at 1 · ←→ change it (Shift: bigger steps) · Enter types a value · f
+      favourite · i puts it in your set · s presets · w its own window · / search · Esc back
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off
 

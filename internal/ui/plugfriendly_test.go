@@ -1,0 +1,150 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/susynth/susynth/internal/plughost"
+)
+
+// A control's slider moves a fiftieth of its range with ←→ and a tenth
+// with Shift; Enter asks for a value, typed as a number or a percentage,
+// kept inside the control's range.
+func TestControlSlidersAndTypedValues(t *testing.T) {
+	a, f := plugApp(t)
+	a.openPlug(nil, "Dexed")
+	a.ps.sel = 0 // Cutoff, 0 to 1, at 0.4
+	a.plugKey(key{kind: kRight})
+	a.plugKey(key{kind: kLeft, shift: true})
+	if got := strings.Join(f.sets, " "); got != "Dexed Cutoff=0.42 Dexed Cutoff=0.3" {
+		t.Errorf("→ then Shift+←: %s", got)
+	}
+	lfo := a.plugControls()[3] // Lfo Rate, 0 to 99
+	for _, c := range []struct{ typed, want string }{
+		{"50%", "Dexed Lfo Rate=49.5"},
+		{"12.5", "Dexed Lfo Rate=12.5"},
+		{"500", "Dexed Lfo Rate=99"}, // kept inside its range
+	} {
+		f.sets = nil
+		a.askControl("Dexed", lfo)
+		a.prompt = nil
+		a.finishPrompt("plugval", c.typed)
+		if got := strings.Join(f.sets, " "); got != c.want {
+			t.Errorf("typed %q: %q, want %q", c.typed, got, c.want)
+		}
+	}
+	f.sets = nil
+	a.askControl("Dexed", lfo)
+	a.prompt = nil
+	a.finishPrompt("plugval", "loud")
+	if len(f.sets) != 0 || a.log[len(a.log)-1].Kind != "err" {
+		t.Error("a word is not a value, and says so")
+	}
+	if s := slider(0.5, 0, 1, 11); s != "━━━━━●·····" {
+		t.Errorf("slider at half way: %q", s)
+	}
+}
+
+// f makes a control a favourite: it comes first, starred, and is kept
+// with the set.
+func TestFavouriteControls(t *testing.T) {
+	a, _ := plugApp(t)
+	a.openPlug(nil, "Dexed")
+	a.ps.sel = 3 // Lfo Rate
+	a.plugKey(rk('f'))
+	if cs := a.plugControls(); cs[0].Name != "Lfo Rate" || cs[1].Name != "Cutoff" {
+		t.Fatalf("the favourite comes first: %v", cs)
+	}
+	if a.ps.sel != 0 {
+		t.Errorf("the cursor goes with it: row %d", a.ps.sel)
+	}
+	if text := strings.Join(a.drawText(140, 40), "\n"); !strings.Contains(text, "★ Lfo Rate") {
+		t.Errorf("starred:\n%s", text)
+	}
+	a.saveSet("favs")
+	if favs, err := plughost.ReadFavourites(a.setFile); err != nil || strings.Join(favs["Dexed"], ",") != "Lfo Rate" {
+		t.Errorf("kept with the set: %v %v", favs, err)
+	}
+	// Esc, as pressed, goes back to the lists, not to Play
+	a.handleKey(key{kind: kEsc})
+	if a.page != pagePlugins || a.ps.plug != "" {
+		t.Errorf("Esc in the controls: page %d, plug %q", a.page, a.ps.plug)
+	}
+	a.plugFavs = nil
+	a.loadSet("favs")
+	if !a.isFav("Dexed", "Lfo Rate") {
+		t.Error("opening the set brings its favourites back")
+	}
+	a.gotoPage(pagePlugins)
+	a.openPlug(nil, "Dexed")
+	a.ps.sel = 0
+	a.plugKey(rk('f'))
+	if a.isFav("Dexed", "Lfo Rate") {
+		t.Error("f again makes it a favourite no more")
+	}
+}
+
+// An installed plug-in goes into a loop: an instrument as use_plugin at
+// its top (in place of one there), an effect around what it plays; or
+// into a loop of its own.
+func TestAddPluginToALoop(t *testing.T) {
+	a, _ := plugApp(t)
+	a.ed.SetText("live_loop :drums do\n  sample :bd_haus\n  sleep 1\nend\n\nlive_loop :bass do\n  use_plugin \"Dexed\"\n  play :e2\n  sleep 1\nend\n")
+	info := func(name string) (i int) {
+		for n, p := range a.plugs.Found() {
+			if p.Name == name {
+				return n
+			}
+		}
+		t.Fatalf("no %s", name)
+		return
+	}
+	found := a.plugs.Found()
+	if !a.putInLoop("bass", found[info("Odin2")]) || !a.putInLoop("drums", found[info("Some Reverb")]) {
+		t.Fatal("the loops should be found")
+	}
+	want := "live_loop :drums do\n  with_plugin_fx \"Some Reverb\" do\n    sample :bd_haus\n    sleep 1\n  end\nend\n\nlive_loop :bass do\n  use_plugin \"Odin2\"\n  play :e2\n  sleep 1\nend\n"
+	if a.ed.Text() != want {
+		t.Errorf("got:\n%s\nwant:\n%s", a.ed.Text(), want)
+	}
+	// with no question to ask (nothing on screen), a loop of its own
+	a.addToLoop(found[info("Surge XT")])
+	if !strings.Contains(a.ed.Text(), "live_loop :surge_xt do\n  use_plugin \"Surge XT\"") || a.page != pagePlay {
+		t.Errorf("a loop of its own, shown on Play:\n%s", a.ed.Text())
+	}
+	if a.ed.Line(a.ed.row) != "live_loop :surge_xt do" {
+		t.Errorf("the cursor is on the new loop, for ^E: %q", a.ed.Line(a.ed.row))
+	}
+	a.ed.Undo()
+	if strings.Contains(a.ed.Text(), "surge_xt") {
+		t.Error("^Z takes it back")
+	}
+}
+
+// w opens a plug-in in a window of its own: its controls with sliders,
+// whose keys act on it, and Enter types a value there.
+func TestPluginWindow(t *testing.T) {
+	a := viewApp(t)
+	f := &fakePlugs{}
+	a.plugs = f
+	a.eng.SetPlugins(f)
+	c := viewerFor(t, a, "plugin:Dexed", 60, 20)
+	m := nextFrame(t, a, c)
+	if m.Title != "Dexed" || !strings.Contains(viewText(m), "Cutoff") || !strings.Contains(viewText(m), "●") {
+		t.Fatalf("the window shows Dexed's controls (%q):\n%s", m.Title, viewText(m))
+	}
+	for _, k := range []key{{kind: kRight}, {kind: kEnter}, {kind: kBackspace}, {kind: kBackspace}, {kind: kBackspace}, rk('0'), rk('.'), rk('7'), {kind: kEnter}} {
+		c.send(viewMsg{Kind: "key", Key: toViewKey(k)})
+	}
+	for deadline := time.Now().Add(3 * time.Second); len(f.sets) < 2 && time.Now().Before(deadline); {
+		a.pollViews()
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := strings.Join(f.sets, " "); got != "Dexed Cutoff=0.42 Dexed Cutoff=0.7" {
+		t.Errorf("→, then Enter 0.7 Enter, in the window: %s", got)
+	}
+	if a.ps.plug != "" {
+		t.Error("the window keeps its own place, apart from the Plug-ins page")
+	}
+}

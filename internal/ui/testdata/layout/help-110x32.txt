@@ -22,8 +22,8 @@
       Tab the master's controls                                                                             │
       Layout                 ↑↓ select · Enter shows a tool in the pane beside the code, or opens a         │
       page in a window of its own                                                                           │
-      Plug-ins               Enter a plug-in's controls · p play a note · i insert · / search · r look      │
-      again · x restart · l reload its preset                                                               │
+      Plug-ins               Enter on one installed adds it to a loop · → or Enter: its controls · w        │
+      its own window · p play · / search · r look again · x restart · l reload its preset                   │
       goto_section :chorus   send the song to a section when this one ends (at: :bar sooner, hold: true     │
       to stay there)                                                                                        │
       stretch_mode: :beats   with pitch_stretch: — keep drum hits sharp; :tones for melodies and            │

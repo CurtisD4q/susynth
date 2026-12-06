@@ -46,8 +46,9 @@ usage:
   susynth install [--system]       put susynth on your PATH (~/.local/bin, or /usr/local)
   susynth uninstall                take it off again; your sets and samples are kept
   susynth view PAGE [-to PID]      show one page of a running susynth in this
-                                   window (tracks, roll, mixer, log): put it on
-                                   another monitor. Alt+v opens one for you.
+                                   window (tracks, roll, mixer, log, or
+                                   plugin:NAME for a plug-in's controls): put it
+                                   on another monitor. Alt+v opens one for you.
   susynth version                  print which release this is
 
 flags (editor):

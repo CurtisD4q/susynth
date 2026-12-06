@@ -3,22 +3,22 @@
  ─────────────────────────────────────────────────────────────────────────────
 
       ┄ In this set                                                           █
-          Plug-in   Kind  State     Played by  Preset          Late  Crashes  █
-  ▶       ────────  ────  ────────  ─────────  ─────────  ─────────  ───────  █
-  ≡   ▸ ◆ Dexed     CLAP  ready     :keys      —          0 of 482…        0  █
-  ●     ◆ sfizz     VST3  ready     —          piano.vs…  3 of 482…        1  █
-  ♪     ◌ Surge XT  —     loading   :lead      —                  —        0  █
-  ⚙     ! Vital     —     :prophe…  :pad       —                  —        0  █
+          Plug-in   Played by  Status                        Preset           █
+  ▶       ────────  ─────────  ────────────────────────────  ───────────────  █
+  ≡   ▸ ◆ Dexed     :keys      ready                         —                █
+  ●     ◆ sfizz     —          ready · crashed once · gaps…  piano.vstpreset  █
+  ♪     ◌ Surge XT  :lead      loading…                      —                █
+  ⚙     ! Vital     :pad       couldn't load: :prophet pla…  —                █
   ?                                                                           █
   ◈   ┄ Installed                                                             █
-  ▮     Name         Kind             By                In                    █
-  ◆     ───────────  ───────────────  ────────────────  ──────────────        █
-  ▣     Dexed        CLAP instrument  Digital Suburban  /home/me/.clap        │
-        Odin2        CLAP instrument  TheWaveWarden     /home/me/.clap        │
+  ▮     Name         Type        Maker                                        █
+  ◆     ───────────  ──────────  ────────────────                             █
+  ▣     Dexed        Instrument  Digital Suburban                             │
+        Odin2        Instrument  TheWaveWarden                                │
      ─────────────────────────────────────────────────────────────────────────
 
-      Enter opens its controls · p plays a note · x starts it afresh · l
-      loads its preset again
+      Enter opens its controls · w opens it in a window of its own · p
+      plays a note · x starts it afresh
  ─────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off
 

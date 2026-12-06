@@ -165,7 +165,7 @@ func TestKeyLinesFit80Columns(t *testing.T) {
 		help.WriteString(l.key + " " + l.text + "\n")
 	}
 	for _, k := range []string{"^E", "^G", "^P", "^R", "^S", "Alt+c", "Alt+m", "^Q", "a add to the set list", "n new", "d delete", "Enter preview", "i insert",
-		"←→ change", "u mute", "s solo", ", . filter", "0 back to 100%", "Tab the master", "MIDI learn", "+ - change", "p play", "/ search", "← back",
+		"←→ change", "u mute", "s solo", ", . filter", "0 back to 100%", "Tab the master", "MIDI learn", "←→ change", "f fav", "w its own window", "p play", "/ search", "Esc back",
 		"r look again", "l reload", "Enter go live", "i mix in", "[ ] reorder", "d remove", "k stop", "Enter go to its code", "Esc back to the editor", "q closes it", "Esc cancel"} {
 		if !strings.Contains(help.String(), k) {
 			t.Errorf("the Help page lacks %q", k)

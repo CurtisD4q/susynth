@@ -507,9 +507,10 @@ stay held for the second key, and `Esc` changes nothing. The first four are numb
 * **Mixer**: the [Mixer page](#the-mixer-page)'s keys. A narrow pane shows a row for each strip.
 * **Sounds**: `↑` `↓` choose, `Enter` plays a preview, `←` `→` fold a group, `i` puts the example
   at the end of your set.
-* **Plug-ins**: the plug-ins your set plays. `Enter` opens one's controls: `+` `-` change the one
-  under the cursor, `Enter` or `i` puts it in your set as `plugin_set`, `p` plays a note, `l`
-  learns a knob for it, and `←` goes back. Every installed plug-in, presets and searching are on
+* **Plug-ins**: the plug-ins your set plays. `Enter` opens one's controls, with the Plug-ins
+  page's keys: `←` `→` move a slider, `Enter` types a value, `f` makes it a favourite, `i` puts
+  it in your set as `plugin_set`, `s` its presets, and `Backspace` goes back. `w` opens the
+  plug-in in a window of its own. Every installed plug-in, presets and searching are on
   the [Plug-ins page](#the-plug-ins-page).
 
 The pane keeps its own place: the strip, sound or control it was on stays put when you visit the
@@ -759,23 +760,43 @@ plug-in, so one plug-in can play two sounds in a set.
 
 ### The Plug-ins page
 
-The **Plug-ins** page (after Mixer) has it all in one place: the plug-ins the set is
-playing, each with its state, the loops that play it, its preset, how many blocks came too
-late to be heard and how often it has crashed; then every instrument and effect installed.
-`p` plays a note, `i` puts `use_plugin` (or, for an effect, `with_plugin_fx`) in your set,
-`r` looks for plug-ins again, `x` starts one afresh and `l` loads its preset again.
+The **Plug-ins** page (after Mixer) has it all in one place. First, the plug-ins the set is
+playing: the loops that play each one, its preset, and how it is doing, in plain words
+(`ready`, `loading…`, `couldn't load: :prophet plays instead`; `crashed once` or `gaps 3
+times`, when it was too slow to be heard, only when that has happened). Then every
+instrument and effect installed, with its maker; the line at the bottom says where it is.
 
-![The Plug-ins page: what the set plays and how each is doing (◆ ready, ◌ loading, ! not installed, so :prophet plays instead), then everything installed](screenshots/plugins.png)
+* **Add one to your music**: `Enter` on an installed plug-in asks which `live_loop` should
+  play it, or gives it a loop of its own. An instrument goes in as `use_plugin "Dexed"` at
+  the top of the loop (in place of one already there); an effect wraps what the loop plays in
+  `with_plugin_fx "…" do … end`. The Play page then has the cursor on that loop: `^E` runs
+  it, and `^Z` takes it back.
+* `→` opens its controls, `p` plays a note, `i` puts an example at the end of your set, `r`
+  looks for plug-ins again, `x` starts one afresh and `l` loads its preset again.
+* **`w` opens a plug-in the set plays in a window of its own**, for another monitor: its
+  controls and presets, the loops that play it with their meters, and the same keys as
+  here; `Enter` types a value in the window itself. `q` closes it. The [Layout
+  page](#use-more-than-one-monitor) lists them too. From a terminal: `susynth view
+  plugin:Dexed`.
 
-`Enter` opens a plug-in's controls, with their ranges and what the set has set them to (`/`
-searches: some plug-ins have thousands). There, `+` and `-` change the control under the
-cursor at once, `i` puts `plugin_set` for it in your set, `l` ties a MIDI knob to it, and `s`
-swaps to the plug-in's presets, where `p` loads one and plays a note and `i` puts
-`use_plugin …, preset:` in your set.
+![Dexed in a window of its own: the loop that plays it with its meter, then its controls, and a value being typed for Resonance](screenshots/plugin-window.png)
+
+![The Plug-ins page: the plug-ins the set plays, the loops that play them and how each is doing, then everything installed with its type and maker](screenshots/plugins.png)
+
+`Enter` on a plug-in the set plays opens its controls, each with a slider and its value (`●`
+marks one the set has changed; `/` searches: some plug-ins have thousands). There:
+
+* `←` `→` move the slider a small step, `Shift+←` `→` a big one, at once.
+* `Enter` asks for a value: a number (`0.65`, `440`) or a part of its range (`50%`).
+* `f` makes it a **favourite**: favourites come first, with a `★`, and are kept with the set.
+* `i` puts `plugin_set` for it in your set, and `l` ties a MIDI knob to it.
+* `s` swaps to the plug-in's presets, where `p` loads one and plays a note and `i` puts
+  `use_plugin …, preset:` in your set.
+* `Esc` or `Backspace` goes back to the lists.
 
 | | |
 |---|---|
-| ![Dragonfly Hall Reverb's controls: Decay turned down to 0.706 with -, with the MIDI knob cc21 learnt for it](screenshots/plugin-controls.png) **A plug-in's controls:** each with its range, where it starts, and what it is set to; `cc21` is the MIDI knob learnt for it. | ![Presets saved for Dragonfly Hall Reverb with "hall" in their name, and the plug-in each is for](screenshots/plugin-presets.png) **A plug-in's presets:** `/` searches them; `p` loads one and plays it. |
+| ![Dexed's controls, each with a slider: Feedback made a favourite, so it comes first with a ★, and Cutoff turned down to 0.84, with the MIDI knob cc21 learnt for it](screenshots/plugin-controls.png) **A plug-in's controls:** a slider for each, its value, `●` where the set has changed it, `★` favourites first; `cc21` is the MIDI knob learnt for it. | ![Presets saved for Dragonfly Hall Reverb with "hall" in their name, and the plug-in each is for](screenshots/plugin-presets.png) **A plug-in's presets:** `/` searches them; `p` loads one and plays it. |
 
 ### A plug-in's sound
 
@@ -791,7 +812,7 @@ A plug-in's sound comes four ways:
 * **`sfz:`**: `use_plugin sfz: "piano.sfz"` has the sfizz plug-in (VST3) play an SFZ
   instrument. Each file gets its own copy of sfizz, so several play at once. An instrument
   installed with `susynth instruments` works by its name: `use_plugin sfz: "piano"`.
-* **Saved with the set.** On a plug-in's page, `+` and `-` move the control under the
+* **Saved with the set.** On a plug-in's page, `←` `→` move the control under the
   cursor now, and `p` on a preset loads it. When the set is saved, every plug-in's own
   state is written beside it (`song.rb` gets `song.plugins.json`), and given back when the
   set is opened or rendered. This is how a plug-in with no presets keeps a sound. A

@@ -40,6 +40,8 @@ type viewer struct {
 
 	wide bool // the Mixer's layout at this viewer's size (see drawView)
 
+	plug *plugViewState // a plug-in's window: its own place in the controls
+
 	last   viewMsg // the frame last sent, to send only a changed one
 	closed atomic.Bool
 
@@ -94,6 +96,9 @@ func (s *viewServer) join(conn *viewConn) {
 		return
 	}
 	v := &viewer{page: p, conn: conn, w: m.W, h: m.H, wake: make(chan struct{}, 1)}
+	if name, ok := strings.CutPrefix(p.name, plugViewPrefix); ok {
+		v.plug = &plugViewState{ps: pageState{plug: name}}
+	}
 	s.mu.Lock()
 	s.viewers = append(s.viewers, v)
 	s.mu.Unlock()
@@ -237,6 +242,14 @@ func (a *App) drawView(v *viewer, w, h int) viewMsg {
 	case "log":
 		a.drawLog(f, 0, 0, w, h)
 		m.Hints = "↑↓ PgUp PgDn scroll  End newest  q close"
+	default:
+		if v.plug != nil {
+			if a.plugs == nil {
+				f.text(0, 2, "plug-ins cannot run in this susynth", a.th.Muted, w)
+				break
+			}
+			a.drawPlugView(f, v.plug, w, h, &m)
+		}
 	}
 	m.Cells = make([]vCell, 0, w*h)
 	for _, c := range f.cells[w:] {
@@ -254,6 +267,10 @@ func (a *App) viewKeyPressed(v *viewer, k key) {
 		case 'p', 'g', 'r':
 			a.ctrlKey(k.r)
 		}
+		return
+	}
+	if v.plug != nil && a.plugs != nil && k.kind != kPaste {
+		a.plugViewKey(v.plug, k)
 		return
 	}
 	if k.kind == kEsc || k.kind == kPaste {

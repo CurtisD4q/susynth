@@ -103,14 +103,20 @@ func plugApp(t *testing.T) (*App, *fakePlugs) {
 func TestPluginsPage(t *testing.T) {
 	a, f := plugApp(t)
 	text := strings.Join(a.drawText(140, 40), "\n")
-	for _, want := range []string{"In this set", "Installed", "Dexed", "CLAP", "VST3", "piano.vstpreset", "3 of 48211", ":prophet stands in",
-		"loading", ":keys", "Surge Synth Team", "/home/me/.vst3"} {
+	// in plain words: no formats, block counts or folders in the tables
+	for _, want := range []string{"In this set", "Installed", "Dexed", "Instrument", "piano.vstpreset", "crashed once", "gaps 3 times",
+		"couldn't load: :prophet plays instead", "loading", ":keys", "Surge Synth Team"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the page should show %q\n%s", want, text)
 		}
 	}
 	// effects are listed too, marked as such: with_plugin_fx uses them
-	if !strings.Contains(text, "Some Reverb") || !strings.Contains(text, "effect") {
+	for _, gone := range []string{"48211", "/home/me/.vst3", "Late", "Crashes"} {
+		if strings.Contains(text, gone) {
+			t.Errorf("the page should no longer show %q\n%s", gone, text)
+		}
+	}
+	if !strings.Contains(text, "Some Reverb") || !strings.Contains(text, "Effect") {
 		t.Errorf("an effect should be listed, as an effect\n%s", text)
 	}
 	if !a.plugIsEffect("Some Reverb") || a.plugIsEffect("Dexed") {
@@ -142,7 +148,7 @@ func TestPluginControls(t *testing.T) {
 	a, f := plugApp(t)
 	a.openPlug(nil, "Dexed")
 	text := strings.Join(a.drawText(140, 40), "\n")
-	for _, want := range []string{"Controls of Dexed", "Cutoff", "Algorithm", "31", "0.4", "Lfo Rate"} {
+	for _, want := range []string{"Controls of Dexed", "Cutoff", "Algorithm", "0.4", "Lfo Rate", "━━━━━━━━●·"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the controls should show %q\n%s", want, text)
 		}
@@ -200,9 +206,9 @@ func TestPluginControls(t *testing.T) {
 	if text := strings.Join(a.drawText(140, 40), "\n"); !strings.Contains(text, "would not load") {
 		t.Errorf("a plug-in that will not load should say so:\n%s", text)
 	}
-	a.plugKey(key{kind: kLeft})
+	a.plugKey(key{kind: kEsc})
 	if a.ps.plug != "" {
-		t.Error("← should go back to the lists")
+		t.Error("Esc should go back to the lists")
 	}
 }
 

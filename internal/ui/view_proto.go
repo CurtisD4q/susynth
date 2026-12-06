@@ -35,7 +35,12 @@ type viewPage struct{ name, title string }
 
 // viewPageNamed is the page a name means: its own name, or its title in
 // any case, with or without spaces or dashes ("piano-roll", "Piano roll").
+// "plugin:NAME" is plug-in NAME's own window.
 func viewPageNamed(s string) (viewPage, bool) {
+	if name, ok := strings.CutPrefix(s, plugViewPrefix); ok && strings.TrimSpace(name) != "" {
+		name = strings.TrimSpace(name)
+		return viewPage{plugViewPrefix + name, name}, true
+	}
 	norm := func(s string) string {
 		return strings.NewReplacer(" ", "", "-", "", "_", "").Replace(strings.ToLower(s))
 	}
@@ -52,7 +57,7 @@ func viewPageNames() string {
 	for _, p := range viewPages {
 		ns = append(ns, p.name)
 	}
-	return strings.Join(ns, ", ")
+	return strings.Join(ns, ", ") + " or plugin:NAME"
 }
 
 // viewMsg is everything sent either way: the viewer's hello, size and

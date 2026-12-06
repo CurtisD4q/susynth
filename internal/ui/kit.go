@@ -152,8 +152,8 @@ func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 	// the Mixer moves its own cursor (its arrows are faders); m still opens
 	// the pages
 	own := a.page == pageMixer && !(k.kind == kRune && k.r == 'm' && !k.alt)
-	if a.page == pagePlugins && a.ps.plug != "" && k.kind == kLeft && !k.alt {
-		own = true // ← leaves a plug-in's controls
+	if a.page == pagePlugins && !k.alt && (k.kind == kLeft || k.kind == kRight) {
+		own = true // ←→ move a control's slider, and open a plug-in's controls
 	}
 	if a.page != pagePlay && !own && a.prompt == nil && a.awaiting == "" && mintMoves(k) {
 		return false // Mint moves the cursor, folds groups, runs Enter and opens the pages
@@ -332,11 +332,11 @@ func (a *App) hints(p page) string {
 	case pagePlugins:
 		if a.ps.plug != "" {
 			if a.ps.presets {
-				return "↑↓ select  p play  ⏎ insert  s controls  / search  ← back  ^Q quit"
+				return "↑↓ select  p play  ⏎ insert  s controls  / search  Esc back  ^Q quit"
 			}
-			return "↑↓ select  + - change  ⏎ insert  p play  s presets  / search  ← back"
+			return "←→ change  ⏎ type  f fav  i insert  s presets  w window  Esc back"
 		}
-		return "↑↓ select  ⏎ controls  p play  i insert  / search  r rescan  l preset"
+		return "⏎ add to a loop  → controls  w window  p play  / search  r rescan"
 	case pageHelp:
 		return "↑↓ PgUp PgDn scroll   m pages   ^Q quit"
 	case pagePerform:

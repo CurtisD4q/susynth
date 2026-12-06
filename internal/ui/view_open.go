@@ -248,6 +248,20 @@ func (a *App) layoutScreen(s *mint.Screen) {
 			},
 		}))
 	}
+	for _, pv := range a.plugSetRows() { // the set's plug-ins, each with its controls
+		p := viewPage{plugViewPrefix + pv.Name, pv.Name}
+		wins = append(wins, mint.Action(mint.ActionOpts{
+			ID:    "win:" + p.name,
+			Label: pv.Name + " (plug-in)",
+			Hint:  "w on Plug-ins",
+			Does:  func() string { return "opens " + pv.Name + "'s controls in a window of its own" },
+			OnActivate: func(c *mint.Ctx) {
+				a.ctx = c
+				defer func() { a.ctx = nil }()
+				a.askOpenView(p)
+			},
+		}))
+	}
 	wins = append(wins, mint.Note("a window takes that page's keys; q in it closes it"))
 	s.Sections = []mint.Section{
 		{Name: "Pane beside the code", Rows: pane},

@@ -127,9 +127,9 @@ func TestPlugInsInThePane(t *testing.T) {
 	if txt := sideText(a, 44, 24); !strings.Contains(txt, "Controls of "+a.sideps.plug) {
 		t.Errorf("its controls:\n%s", txt)
 	}
-	press(a, key{kind: kLeft})
+	press(a, key{kind: kBackspace})
 	if a.sideps.plug != "" {
-		t.Error("← goes back to the list")
+		t.Error("Backspace goes back to the list")
 	}
 }
 

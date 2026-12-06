@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"math"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -79,16 +78,7 @@ func (a *App) plugInstalled() []plugin.Info {
 
 // plugControls is the open plug-in's controls that fit the search.
 func (a *App) plugControls() []plugin.Param {
-	if a.plugs == nil || a.ps.plug == "" {
-		return nil
-	}
-	var out []plugin.Param
-	for _, p := range a.plugs.Params(a.ps.plug) {
-		if a.plugMatches(p.Name) {
-			out = append(out, p)
-		}
-	}
-	return out
+	return a.controlsOf(a.ps.plug, a.ps.find)
 }
 
 // loopsPlaying names the loops that play a plug-in now.
@@ -128,29 +118,21 @@ func (a *App) plugScreen(s *mint.Screen) {
 	}
 	set := mint.Table(mint.TableOpts{
 		ID:      "plugset",
-		Headers: []string{"Plug-in", "Kind", "State", "Played by", "Preset", "Late", "Crashes"},
-		Columns: []mint.Column{{}, {Dim: true}, {}, {}, {Dim: true}, {Right: true}, {Right: true}},
+		Headers: []string{"Plug-in", "Played by", "Status", "Preset"},
+		Columns: []mint.Column{{}, {}, {}, {Dim: true}},
 		Get: func() [][]string {
 			v := a.eng.Snapshot()
 			var rows [][]string
 			for _, p := range a.plugSetRows() {
-				name, kind := p.Name, "—"
+				name := p.Name
 				if p.Info.Name != "" {
-					name, kind = p.Info.Name, strings.ToUpper(p.Info.Format)
-				}
-				state := p.State
-				if p.State == "stand-in" {
-					state = ":prophet stands in"
-				}
-				late := "—"
-				if p.Blocks > 0 {
-					late = fmt.Sprintf("%d of %d", p.Late, p.Blocks)
+					name = p.Info.Name
 				}
 				preset := "—"
 				if p.Preset != "" {
 					preset = filepath.Base(p.Preset)
 				}
-				rows = append(rows, []string{name, kind, state, loopsPlaying(v, p.Name), preset, late, fmt.Sprint(p.Crashes)})
+				rows = append(rows, []string{name, loopsPlaying(v, p.Name), plugStatus(p), preset})
 			}
 			return rows
 		},
@@ -159,11 +141,13 @@ func (a *App) plugScreen(s *mint.Screen) {
 			if i >= len(ps) {
 				return mint.Mark{}
 			}
-			switch ps[i].State {
-			case "ready":
-				return mint.Mark{Glyph: "◆", Kind: mint.BadgeOK}
-			case "stand-in":
+			switch {
+			case ps[i].State == "stand-in":
 				return mint.Mark{Glyph: "!", Kind: mint.BadgeError}
+			case ps[i].State == "ready" && ps[i].Crashes == 0 && ps[i].Late == 0:
+				return mint.Mark{Glyph: "◆", Kind: mint.BadgeOK}
+			case ps[i].State == "ready":
+				return mint.Mark{Glyph: "◆", Kind: mint.BadgeWarn}
 			}
 			return mint.Mark{Glyph: "◌", Kind: mint.BadgeWarn}
 		},
@@ -172,22 +156,24 @@ func (a *App) plugScreen(s *mint.Screen) {
 				a.openPlug(c, ps[i].Name)
 			}
 		},
-		Empty: "the set plays no plug-in yet — i on one below puts use_plugin in your set",
+		Empty: "the set plays no plug-in yet — Enter on one below adds it to a loop",
 	})
 	installed := mint.Table(mint.TableOpts{
 		ID:      "pluginst",
-		Headers: []string{"Name", "Kind", "By", "In"},
-		Columns: []mint.Column{{}, {Dim: true}, {}, {Dim: true}},
+		Headers: []string{"Name", "Type", "Maker"},
+		Columns: []mint.Column{{}, {Dim: true}, {Dim: true}},
 		Get: func() [][]string {
 			var rows [][]string
 			for _, i := range a.plugInstalled() {
-				rows = append(rows, []string{i.Name, strings.ToUpper(i.Format) + " " + string(i.Kind), i.Vendor, filepath.Dir(i.Path)})
+				rows = append(rows, []string{i.Name, kindWord(i.Kind), i.Vendor})
 			}
 			return rows
 		},
 		OnSelect: func(c *mint.Ctx, i int, _ []string) {
 			if list := a.plugInstalled(); i < len(list) {
-				a.openPlug(c, list[i].Name)
+				a.ctx = c
+				defer func() { a.ctx = nil }()
+				a.addToLoop(list[i])
 			}
 		},
 		Empty: "none found — CLAP goes in ~/.clap, VST3 in ~/.vst3; r looks again, Settings adds folders",
@@ -202,18 +188,25 @@ func (a *App) plugScreen(s *mint.Screen) {
 	}
 	s.Refresh = func(s *mint.Screen) {
 		a.syncSel(s)
-		line := "Enter opens its controls · p plays a note · i puts use_plugin in your set · / searches · r looks for plug-ins again"
-		if a.ps.table == "plugset" {
+		line := "Enter adds it to a loop · → its controls · p plays a note · / searches · r looks for plug-ins again"
+		switch a.ps.table {
+		case "plugset":
 			if ps := a.plugSetRows(); a.ps.sel >= 0 && a.ps.sel < len(ps) {
 				p := ps[a.ps.sel]
 				switch {
 				case p.State == "stand-in":
-					line = p.Name + ": " + p.Why + " · x tries it again"
+					line = p.Name + " couldn't load: " + p.Why + " · x tries it again"
 				case p.Late > 0:
-					line = fmt.Sprintf("%s was late with %s (each a moment of silence from it) · x starts it afresh · l loads its preset again", p.Name, txt.Count(int(p.Late), "block"))
+					line = fmt.Sprintf("%s was too slow %s, a moment of silence each time · x starts it afresh · l loads its preset again", p.Name, txt.Count(int(p.Late), "time"))
 				default:
-					line = "Enter opens its controls · p plays a note · x starts it afresh · l loads its preset again"
+					line = "Enter opens its controls · w opens it in a window of its own · p plays a note · x starts it afresh"
 				}
+			}
+		case "pluginst":
+			if list := a.plugInstalled(); a.ps.sel >= 0 && a.ps.sel < len(list) {
+				i := list[a.ps.sel]
+				line = fmt.Sprintf("%s %s, %s, in %s · Enter adds it to a loop · → its controls · p plays a note",
+					strings.ToUpper(i.Format), strings.ToLower(kindWord(i.Kind)), i.Vendor, filepath.Dir(i.Path))
 			}
 		}
 		s.Dock = []mint.Section{{Rows: []mint.Row{mint.Note(line)}}}
@@ -234,55 +227,64 @@ func (a *App) plugControlsScreen(s *mint.Screen) {
 	}
 	table := mint.Table(mint.TableOpts{
 		ID:      "plugctl",
-		Headers: []string{"Control", "From", "To", "Starts at", "Set to"},
-		Columns: []mint.Column{{}, {Right: true, Dim: true}, {Right: true, Dim: true}, {Right: true}, {Right: true}},
+		Headers: []string{"Control", "", "Value"},
+		Columns: []mint.Column{{}, {}, {Right: true}},
 		Get: func() [][]string {
 			// thousands of rows are not made again for every frame
 			if time.Since(a.ps.ctlAt) < 500*time.Millisecond && a.ps.ctlFor == name+"\x00"+a.ps.find && a.ps.ctl != nil {
 				return a.ps.ctl
 			}
-			vals := a.plugs.Values(name)
 			var rows [][]string
 			for _, p := range a.plugControls() {
-				now := "—"
-				if v, ok := vals[p.ID]; ok {
-					now = num(v)
-				}
+				v, _ := a.controlValue(name, p)
+				now := num(v)
 				if cc := a.learnt("plugin:" + name + "\x1f" + p.Name); cc != "" {
 					now += " " + cc
 				}
-				rows = append(rows, []string{p.Name, num(p.Min), num(p.Max), num(p.Default), now})
+				label := p.Name
+				if a.isFav(name, p.Name) {
+					label = "★ " + label
+				}
+				rows = append(rows, []string{label, slider(v, p.Min, p.Max, 20), now})
 			}
 			a.ps.ctl, a.ps.ctlAt, a.ps.ctlFor = rows, time.Now(), name+"\x00"+a.ps.find
 			return rows
 		},
-		Mark: func(_ int, cells []string) mint.Mark {
-			if len(cells) > 4 && !strings.HasPrefix(cells[4], "—") {
-				return mint.Mark{Glyph: "●", Kind: mint.BadgeInfo} // the set has changed this one
+		Mark: func(i int, _ []string) mint.Mark {
+			if cs := a.plugControls(); i < len(cs) {
+				if _, set := a.controlValue(name, cs[i]); set {
+					return mint.Mark{Glyph: "●", Kind: mint.BadgeInfo} // the set has changed this one
+				}
 			}
 			return mint.Mark{}
 		},
 		OnSelect: func(c *mint.Ctx, i int, _ []string) {
-			a.ctx = c
-			defer func() { a.ctx = nil }()
-			a.ps.sel = i
-			a.insertControl()
+			if cs := a.plugControls(); i < len(cs) {
+				a.ctx = c
+				defer func() { a.ctx = nil }()
+				a.ps.sel = i
+				a.askControl(name, cs[i])
+			}
 		},
 		Empty: "",
 	})
 	s.Sections = []mint.Section{{Name: title, Rows: []mint.Row{table}}}
 	s.Refresh = func(s *mint.Screen) {
 		a.syncSel(s)
-		line := "+ and - change it now (kept when the set is saved) · Enter or i puts plugin_set in your set · s shows presets · / searches · ← goes back"
+		line := "←→ change it (Shift: bigger steps) · Enter types a value · f favourite · i puts it in your set · s presets · w its own window · / search · Esc back"
+		cs := a.plugControls()
 		switch st := a.plugs.Status(name); {
 		case st == plugin.Pending:
-			line = name + " is loading: its controls appear when it is ready · ← goes back"
+			line = name + " is loading: its controls appear when it is ready · Esc goes back"
 		case st == plugin.Failed:
-			line = name + " would not load, so its controls cannot be read: " + fmt.Sprint(a.plugs.Err(name)) + " · ← goes back"
-		case len(a.plugControls()) == 0 && a.ps.find != "":
+			line = name + " would not load, so its controls cannot be read: " + fmt.Sprint(a.plugs.Err(name)) + " · Esc goes back"
+		case len(cs) == 0 && a.ps.find != "":
 			line = "no control of " + name + " has “" + a.ps.find + "” in its name · / searches again (empty shows them all)"
-		case len(a.plugControls()) == 0:
-			line = name + " has no controls to set · ← goes back"
+		case len(cs) == 0:
+			line = name + " has no controls to set · Esc goes back"
+		case a.ps.sel >= 0 && a.ps.sel < len(cs):
+			c := cs[a.ps.sel]
+			line = fmt.Sprintf("%s: from %s to %s, starts at %s · ", c.Name, num(c.Min), num(c.Max), num(c.Default)) + line
 		}
 		s.Dock = []mint.Section{{Rows: []mint.Row{mint.Note(line)}}}
 	}
@@ -376,29 +378,6 @@ func (a *App) insertPreset() {
 	}
 }
 
-// nudgeControl moves the control under the cursor a step, now. It is not
-// in the code: the plug-in's sound is kept with the set when it is saved.
-func (a *App) nudgeControl(dir float64) {
-	cs := a.plugControls()
-	if a.ps.sel < 0 || a.ps.sel >= len(cs) {
-		return
-	}
-	if a.plugs.Status(a.ps.plug) != plugin.Ready {
-		return
-	}
-	c := cs[a.ps.sel]
-	v := c.Default
-	if set, ok := a.plugs.Values(a.ps.plug)[c.ID]; ok {
-		v = set
-	}
-	v = math.Max(c.Min, math.Min(c.Max, v+dir*(c.Max-c.Min)/50))
-	a.setPlug(a.ps.plug, c.Name, v)
-	a.ps.ctl = nil
-	a.plugTouched = true
-	a.dirty = true
-	a.say(fmt.Sprintf("%s: %s is %s — save the set to keep it", a.ps.plug, c.Name, num(v)), false)
-}
-
 // savePlugSounds keeps the plug-ins' sounds beside the set at path.
 func (a *App) savePlugSounds(path string) {
 	if a.plugs == nil {
@@ -410,7 +389,7 @@ func (a *App) savePlugSounds(path string) {
 		// lost because the set was saved before its plug-ins had loaded
 		return
 	}
-	if err := plughost.WriteSaved(path, saved); err != nil {
+	if err := plughost.WriteSet(path, saved, a.favList()); err != nil {
 		a.say("the plug-ins' sounds were not saved: "+err.Error(), true)
 	}
 }
@@ -424,6 +403,8 @@ func (a *App) keepPlugSounds(path string) {
 	if err != nil {
 		a.say("the plug-ins' saved sounds could not be read: "+err.Error(), true)
 	}
+	favs, _ := plughost.ReadFavourites(path)
+	a.setFavs(favs)
 	a.plugs.Keep(saved)
 	a.plugTouched = false
 }
@@ -475,21 +456,6 @@ func (a *App) selectedPlug() (name string, inSet bool, ok bool) {
 		}
 	}
 	return "", false, false
-}
-
-// insertControl puts a plugin_set line for the control under the cursor at
-// the end of the set.
-func (a *App) insertControl() {
-	cs := a.plugControls()
-	if a.ps.sel < 0 || a.ps.sel >= len(cs) {
-		return
-	}
-	c := cs[a.ps.sel]
-	v := c.Default
-	if set, ok := a.plugs.Values(a.ps.plug)[c.ID]; ok {
-		v = set
-	}
-	a.insertExample(soundItem{example: fmt.Sprintf("plugin_set %q, %q, %s   # from %s to %s", a.ps.plug, c.Name, num(v), num(c.Min), num(c.Max))})
 }
 
 // auditionPlug plays a note on a plug-in, loading it first if need be.
@@ -545,14 +511,20 @@ func (a *App) plugKey(k key) {
 		a.startPrompt("plugfind", "search for: ", a.ps.find)
 		return
 	}
-	if a.ps.plug != "" { // one plug-in's controls
+	if a.ps.plug != "" { // one plug-in's controls, or its presets
 		switch {
-		case k.kind == kLeft, k.kind == kBackspace:
-			a.ps.plug, a.ps.find, a.ps.sel, a.ps.ctl, a.ps.presets = "", "", 0, nil, false
+		case k.kind == kEsc, k.kind == kBackspace, a.ps.presets && k.kind == kLeft:
+			if a.ps.presets {
+				a.ps.presets, a.ps.find, a.ps.sel = false, "", 0
+			} else {
+				a.ps.plug, a.ps.find, a.ps.sel, a.ps.ctl = "", "", 0, nil
+			}
 			a.reopen()
 		case isRune('s'):
 			a.ps.presets, a.ps.find, a.ps.sel = !a.ps.presets, "", 0
 			a.reopen()
+		case isRune('w'):
+			a.openPlugView(a.ps.plug)
 		case a.ps.presets && (isRune('i') || k.kind == kEnter):
 			a.insertPreset()
 		case a.ps.presets && isRune('p'):
@@ -562,23 +534,12 @@ func (a *App) plugKey(k key) {
 				a.auditionPlug(a.ps.plug)
 			}
 		case a.ps.presets:
-		case isRune('l'), isRune('L'):
-			if cs := a.plugControls(); a.ps.sel >= 0 && a.ps.sel < len(cs) {
-				target := "plugin:" + a.ps.plug + "\x1f" + cs[a.ps.sel].Name
-				if isRune('l') {
-					a.learn(target)
-				} else {
-					a.forget(target)
-				}
-			}
-		case isRune('+'), isRune('='):
-			a.nudgeControl(1)
-		case isRune('-'), isRune('_'):
-			a.nudgeControl(-1)
-		case isRune('i'), k.kind == kEnter:
-			a.insertControl()
 		case isRune('p'):
 			a.auditionPlug(a.ps.plug)
+		default:
+			if cs := a.plugControls(); a.ps.sel >= 0 && a.ps.sel < len(cs) {
+				a.controlKey(a.ps.plug, cs[a.ps.sel], k)
+			}
 		}
 		return
 	}
@@ -591,8 +552,16 @@ func (a *App) plugKey(k key) {
 		return
 	}
 	switch {
-	case k.kind == kEnter:
+	case k.kind == kEnter && inSet, k.kind == kRight:
 		a.openPlug(a.ctx, name)
+	case k.kind == kEnter:
+		if list := a.plugInstalled(); a.ps.sel < len(list) {
+			a.addToLoop(list[a.ps.sel])
+		}
+	case isRune('w') && inSet:
+		a.openPlugView(name)
+	case isRune('w'):
+		a.say("w opens a plug-in the set plays (the list above): Enter adds this one to a loop first", false)
 	case isRune('p'):
 		a.auditionPlug(name)
 	case isRune('i'):

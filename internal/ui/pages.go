@@ -353,6 +353,10 @@ func (a *App) sure(armed, name, question, again string) bool {
 func (a *App) pageKey(k key) {
 	armed := a.ps.armed
 	a.ps.armed = ""
+	if a.page == pagePlugins && a.ps.plug != "" {
+		a.plugKey(k) // Esc goes back from a plug-in's controls to the lists
+		return
+	}
 	if k.kind == kEsc {
 		a.gotoPage(pagePlay)
 		return
@@ -484,15 +488,15 @@ var helpLines = []helpLine{
 	{key: "Perform", text: "Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder · d remove"},
 	{key: "Mixer", text: "←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% · Tab the master's controls"},
 	{key: "Layout", text: "↑↓ select · Enter shows a tool in the pane beside the code, or opens a page in a window of its own"},
-	{key: "Plug-ins", text: "Enter a plug-in's controls · p play a note · i insert · / search · r look again · x restart · l reload its preset"},
+	{key: "Plug-ins", text: "Enter on one installed adds it to a loop · → or Enter: its controls · w its own window · p play · / search · r look again · x restart · l reload its preset"},
 	{key: "goto_section :chorus", text: "send the song to a section when this one ends (at: :bar sooner, hold: true to stay there)"},
 	{key: "stretch_mode: :beats", text: "with pitch_stretch: — keep drum hits sharp; :tones for melodies and voices; off is Sonic Pi's grains"},
 	{key: "record_input :take, 4", text: "record 4 beats of live input, lined up with the beat; sample :take plays it (Audio input on)"},
 	{key: "MIDI learn", text: "on a Mixer strip or a plug-in's control: l, then move a knob on your controller · L forgets it"},
-	{key: "", text: "in a plug-in: ↑↓ select · + - change a control now · Enter insert it as code · p play a note · / search · ← back to the list"},
+	{key: "", text: "its controls: ←→ change (Shift: bigger) · Enter type a value · f fav favourite · i insert as code · p play · / search · Esc back"},
 	{key: "", text: "s its presets: ↑↓ select · p play one · Enter insert it · s back to the controls · saving the set keeps each plug-in's sound"},
 	{key: "Tracks pane (Alt+c)", text: "↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · k stop · Enter go to its code · Esc back to the editor"},
-	{key: "the pane's tools (Alt+c)", text: "Mixer: its page's keys · Sounds: ↑↓ ⏎ preview ←→ fold i insert · Plug-ins: ⏎ controls, + - change, i insert, ← back"},
+	{key: "the pane's tools (Alt+c)", text: "Mixer: its page's keys · Sounds: ↑↓ ⏎ preview ←→ fold i insert · Plug-ins: ⏎ controls, ←→ change, ⏎ type, f fav, ⌫ back, w window"},
 	{key: "a window (Alt+v 1-4)", text: "that page's keys, as above · q closes it"},
 	{key: "a pop-up", text: "↑↓ move in a list, type to filter it · ←→ choose between answers · y n yes or no · Enter confirm · Esc cancel"},
 	{text: ""},
