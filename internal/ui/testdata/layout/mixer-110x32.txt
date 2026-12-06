@@ -6,20 +6,20 @@
           —         —                                            │ the output │
   ▶       no fx     no fx                                        │ limit —    │ Volume                 100%
   ≡         ▾                                                    │            │ Drive                   50%
-  ●         │  ··     │  ··                                      │   │  ··    │ High-pass               off
-  ♪     0   █  ··     █  ··                                      │   █  ··    │ Low-pass                off
-  ⚙         │  ··     │  ··                                      │   │  ··    │ Mono                    off
-  ?    -6   │  ··     │  ··                                      │   │  ··    │ Swap channels           off
-  ◈   -12   │  ··     │  ··                                      │   │  ··    │ Limiter                  on
-  ▮         │  ··     │  ··                                      │   │  ··    │ Reset                 Enter
-  ◆         │  ··     │  ··                                      │   │  ··    │
-  ▣         │  ··     │  ··                                      │   │  ··    │ Tab: these ⇄ the strips
-      -24   │  ··     │  ··                                      │   │  ··    │
-            │  ··     │  ··                                      │   │  ··    │
-            │  ··     │  ··                                      │   │  ··    │
-      -36   │  ··     │  ··                                      │   │  ··    │
-            │  ··     │  ··                                      │   │  ··    │
-      off   │  ··     │  ··                                      │   │  ··    │
+  ●         ·  ··     ·  ··                                      │   ·  ··    │ High-pass               off
+  ♪     0   ●  ··     ●  ··                                      │   ●  ··    │ Low-pass                off
+  ⚙         ┃  ··     ┃  ··                                      │   ┃  ··    │ Mono                    off
+  ?    -6   ┃  ··     ┃  ··                                      │   ┃  ··    │ Swap channels           off
+  ◈   -12   ┃  ··     ┃  ··                                      │   ┃  ··    │ Limiter                  on
+  ▮         ┃  ··     ┃  ··                                      │   ┃  ··    │ Reset                 Enter
+  ◆         ┃  ··     ┃  ··                                      │   ┃  ··    │
+  ▣         ┃  ··     ┃  ··                                      │   ┃  ··    │ Tab: these ⇄ the strips
+      -24   ┃  ··     ┃  ··                                      │   ┃  ··    │
+            ┃  ··     ┃  ··                                      │   ┃  ··    │
+            ┃  ··     ┃  ··                                      │   ┃  ··    │
+      -36   ┃  ··     ┃  ··                                      │   ┃  ··    │
+            ┃  ··     ┃  ··                                      │   ┃  ··    │
+      off   ┃  ··     ┃  ··                                      │   ┃  ··    │
           0.0 dB    0.0 dB                                       │ 0.0 dB     │
           mute solo mute solo                                    │            │
           lp open   lp open                                      │ 0 voices   │

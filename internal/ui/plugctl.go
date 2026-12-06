@@ -79,6 +79,16 @@ func (a *App) controlValue(plug string, c plugin.Param) float64 {
 	return c.Default
 }
 
+// The slider, as every page draws it: a line ━ up to the knob ●, then ·
+// for the rest. Upright (the Mixer's faders on a wide screen) the line is
+// ┃ below the knob and · above it.
+const (
+	sliderLine  = '━'
+	sliderUp    = '┃'
+	sliderKnob  = '●'
+	sliderSpace = '·'
+)
+
 // slider is a control's value as a bar w cells wide: ━ up to the knob ●,
 // then ·.
 func slider(v, lo, hi float64, w int) string {
@@ -89,8 +99,18 @@ func slider(v, lo, hi float64, w int) string {
 	if hi > lo {
 		at = int(math.Round((v - lo) / (hi - lo) * float64(w-1)))
 	}
+	return sliderAt(at, w)
+}
+
+// sliderAt is a slider w cells wide with its knob in cell at (0 is the
+// left end), for scales that are not straight lines, such as the Mixer's
+// decibels.
+func sliderAt(at, w int) string {
+	if w < 1 {
+		return ""
+	}
 	at = max(0, min(w-1, at))
-	return strings.Repeat("━", at) + "●" + strings.Repeat("·", w-1-at)
+	return strings.Repeat(string(sliderLine), at) + string(sliderKnob) + strings.Repeat(string(sliderSpace), w-1-at)
 }
 
 // plugAsk is the control a typed value is for, while it is asked.

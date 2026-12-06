@@ -4,14 +4,14 @@
 
      Editor · ^E run block · Alt+Enter run all                    Mixer · has the keys · Esc back
      ──────────────────────────────────────────────────────────── ───────────────────────────────────────────
-  ▶  ┊ 1 use_bpm 120                                               1 drums      ──────────█─ 0.0 dB   ███████
-  ≡    2 live_loop :bass do                                       ▸2 bass       ─────────█── -3.7 dB  ██████·
-  ●    3   play 60                                                 3 hats       ──────────█─ 0.0 dB   ·······
-  ♪    4                                                           4 keys       ───────────█ +2.3 dB  ███████
-  ⚙    5   sleep 1                                                 5 lead       ──────────█─ 0.0 dB   ·······
-  ?    6 end                                                       6 pad        ──────────█─ 0.0 dB   ██████·
+  ▶  ┊ 1 use_bpm 120                                               1 drums      ━━━━━━━━━━●· 0.0 dB   ███████
+  ≡    2 live_loop :bass do                                       ▸2 bass       ━━━━━━━━━●·· -3.7 dB  ██████·
+  ●    3   play 60                                                 3 hats       ━━━━━━━━━━●· 0.0 dB   ·······
+  ♪    4                                                           4 keys       ━━━━━━━━━━━● +2.3 dB  ███████
+  ⚙    5   sleep 1                                                 5 lead       ━━━━━━━━━━●· 0.0 dB   ·······
+  ?    6 end                                                       6 pad        ━━━━━━━━━━●· 0.0 dB   ██████·
   ◈
-  ▮                                                                MASTER       ──────────█─ 0.0 dB   ███████
+  ▮                                                                MASTER       ━━━━━━━━━━●· 0.0 dB   ███████
   ◆                                                                  Volume                  100%
   ▣                                                                  Drive                   50%
                                                                      High-pass               off
