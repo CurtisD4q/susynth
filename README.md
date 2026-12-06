@@ -531,7 +531,8 @@ loop that is playing, then the master.
   effects it plays through (`with_fx` and plug-in effects, by name), and what is making its
   sound. For a plug-in that is `◆ name` when it is ready, `◌ name` while it loads or
   restarts, and `! name` when it would not load and `:prophet` is standing in.
-* **The fader** is drawn like the pages' scroll slider: a thumb on a line. **The meter** is
+* **The fader** is drawn like every slider, the plug-ins' controls too: a line up to a knob `●`,
+  then dots (upright on a wide screen). **The meter** is
   solid blocks: the peak in green, amber near the top and red at full scale, the average
   beside it, a tick where the peak was held, and `clip` when the strip went over full scale.
   It shows what the loop sends to the mix, after its fader and mute.
