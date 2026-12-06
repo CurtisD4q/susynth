@@ -23,8 +23,8 @@ func View(page string, to int, socket string) error {
 		return errors.New("susynth view needs an interactive terminal")
 	}
 	cfg, _ := config.Load()
-	(&App{th: themeByName(cfg.Theme)}).usePalette() // the main window's colours
-	cl := &viewClient{hz: max(cfg.FrameHz, 15), page: p, dir: viewDir(), to: to, socket: socket, status: "looking for susynth…"}
+	cl := &viewClient{theme: cfg.Theme, hz: max(cfg.FrameHz, 15), page: p, dir: viewDir(), to: to, socket: socket, status: "looking for susynth…"}
+	(&App{th: themeByName(cl.theme)}).usePalette() // the main window's colours
 	go cl.connect()
 	fmt.Fprintf(os.Stdout, "\x1b]2;susynth · %s\x07", p.title) // the window's title
 	icon := pageIcons[pagePlay]
@@ -59,6 +59,7 @@ type viewClient struct {
 	sentW  int    // the size susynth was last told
 	sentH  int
 	done   bool
+	theme  string // the theme the window's frame is drawn in
 }
 
 func (cl *viewClient) screen() *mint.Screen {
@@ -76,11 +77,22 @@ func (cl *viewClient) screen() *mint.Screen {
 		defer cl.mu.Unlock()
 		if cl.frame != nil && cl.status == "" {
 			s.Hints = cl.frame.Hints
+			cl.followTheme(cl.frame.Theme)
 		} else {
 			s.Hints = "q close"
 		}
 	}
 	return s
+}
+
+// followTheme takes susynth's theme when it changes, so the window's
+// lines, title and key line match the page drawn inside them.
+func (cl *viewClient) followTheme(name string) {
+	if name == "" || name == cl.theme {
+		return
+	}
+	cl.theme = name
+	(&App{th: themeByName(name)}).usePalette()
 }
 
 // info is the line beside the page's name: what susynth says of it.

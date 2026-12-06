@@ -301,3 +301,17 @@ func TestOpenViewBeside(t *testing.T) {
 		t.Fatalf("the failure is said: %+v", last)
 	}
 }
+
+// A viewer is told susynth's theme with each frame, so its window's
+// lines and title change with the main window's when the theme does.
+func TestViewerFollowsTheTheme(t *testing.T) {
+	a := viewApp(t)
+	c := viewerFor(t, a, "mixer", 70, 20)
+	if m := nextFrame(t, a, c); m.Theme != a.th.Name {
+		t.Fatalf("frame theme %q, susynth's %q", m.Theme, a.th.Name)
+	}
+	a.th = nextTheme(a.th)
+	if m := nextFrame(t, a, c); m.Theme != a.th.Name {
+		t.Errorf("after a change: frame theme %q, susynth's %q", m.Theme, a.th.Name)
+	}
+}

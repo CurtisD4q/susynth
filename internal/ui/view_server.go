@@ -217,7 +217,7 @@ func (a *App) viewing(name string) bool {
 func (a *App) drawView(v *viewer, w, h int) viewMsg {
 	f := newFrame(w, h+1, a.th.Base) // row 0 is where a pane's title goes
 	snap := a.eng.Snapshot()
-	m := viewMsg{Kind: "frame", W: w, H: h, Title: v.page.title}
+	m := viewMsg{Kind: "frame", W: w, H: h, Title: v.page.title, Theme: a.th.Name}
 	switch v.page.name {
 	case "tracks":
 		a.drawTracks(f, 0, 0, w, h, snap)
