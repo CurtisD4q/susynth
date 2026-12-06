@@ -20,10 +20,11 @@ import (
 // track_filter, and moves made here are kept for Alt+w like those made
 // with the Alt keys on the Play page.
 //
-// On a wide screen the strips stand side by side. A fader is drawn as the
-// pages' own scroll slider is, a thumb on a line, so it reads as something
-// to move; the meter beside it is solid blocks in green, amber and red, so
-// "where I set it" and "what is playing" cannot be mistaken for each other.
+// On a wide screen the strips stand side by side. A fader is drawn as every
+// slider is (the plug-ins' controls too): a line up to a knob ●, then dots,
+// so it reads as something to move; the meter beside it is solid blocks in
+// green, amber and red, so "where I set it" and "what is playing" cannot
+// be mistaken for each other.
 // On a narrow screen each strip is a row.
 
 const (
@@ -339,11 +340,10 @@ func (a *App) mixerKey(k key) {
 	}
 }
 
-// drawFader draws a fader as the scroll slider is drawn: a line, and a
-// thumb where the level is.
+// drawFader draws an upright fader as every slider is drawn: the knob ●
+// where the level is, the line ┃ below it and dots above. The bottom row
+// is "off".
 func (a *App) drawFader(f *frame, x, y, rows int, level float64, selected bool) {
-	look := mint.CurrentLook()
-	track, thumb := firstRune(look.ScrollTrack, '│'), firstRune(look.ScrollThumb, '█')
 	at := rows - 1
 	if level > 0.0005 {
 		at = int(math.Round(dbRow(levelDB(level), rows)))
@@ -354,19 +354,15 @@ func (a *App) drawFader(f *frame, x, y, rows int, level float64, selected bool) 
 		ts = a.th.Text
 	}
 	for r := 0; r < rows; r++ {
-		if r == at {
-			f.put(x, y+r, thumb, ts)
-		} else {
-			f.put(x, y+r, track, a.th.StepOff)
+		switch {
+		case r == at:
+			f.put(x, y+r, sliderKnob, ts)
+		case r > at:
+			f.put(x, y+r, sliderUp, ts)
+		default:
+			f.put(x, y+r, sliderSpace, a.th.StepOff)
 		}
 	}
-}
-
-func firstRune(s string, or rune) rune {
-	for _, r := range s {
-		return r
-	}
-	return or
 }
 
 // drawMeter draws a level meter rows tall: the peak in colour, the average
@@ -564,8 +560,6 @@ func txtVoices(n int) string {
 func (a *App) drawMixerRows(f *frame, w, h int, v engine.View) {
 	th := a.th
 	n := len(v.Tracks)
-	look := mint.CurrentLook()
-	thumb := firstRune(look.ScrollThumb, '█')
 	const nameW, faderW, meterW = 12, 12, 10
 	bar := func(x, y int, m engine.Meter) {
 		lit := 0.0
@@ -584,21 +578,23 @@ func (a *App) drawMixerRows(f *frame, w, h int, v engine.View) {
 			f.text(x+meterW+1, y, "clip", th.MuteTag, 4)
 		}
 	}
+	// A fader on its side, drawn as every slider is: the line ━ up to the
+	// knob ●, then dots. The left end is "off".
 	fader := func(x, y int, level float64, sel bool) {
 		at := 0
 		if level > 0.0005 {
 			at = max(1, faderW-1-int(math.Round(dbRow(levelDB(level), faderW))))
 		}
-		for i := 0; i < faderW; i++ {
-			if i == at {
-				ts := th.Text
-				if sel {
-					ts = th.Title
-				}
-				f.put(x+i, y, thumb, ts)
-			} else {
-				f.put(x+i, y, '─', th.StepOff)
+		ts := th.Text
+		if sel {
+			ts = th.Title
+		}
+		for i, r := range []rune(sliderAt(at, faderW)) {
+			st := ts
+			if r == sliderSpace {
+				st = th.StepOff
 			}
+			f.put(x+i, y, r, st)
 		}
 	}
 	a.drawHint(f, 0, h-1, w, 2, a.mixerHint())
