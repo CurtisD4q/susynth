@@ -20,8 +20,8 @@
       remove                                                                                                │
       Mixer                  ←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% ·      │
       Tab the master's controls                                                                             │
-      New window             ↑↓ choose a page · Enter open it in a window of its own (or a pane beside      │
-      this one)                                                                                             │
+      Layout                 ↑↓ select · Enter shows a tool in the pane beside the code, or opens a         │
+      page in a window of its own                                                                           │
       Plug-ins               Enter a plug-in's controls · p play a note · i insert · / search · r look      │
       again · x restart · l reload its preset                                                               │
       goto_section :chorus   send the song to a section when this one ends (at: :bar sooner, hold: true     │

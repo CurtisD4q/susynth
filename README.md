@@ -495,6 +495,9 @@ The pane beside the code shows one tool at a time. Press `Alt+r`, then its numbe
 | `5` | Sounds |
 | `6` | Plug-ins |
 
+The **Layout** page (`Alt+m`) lists them too, with a `●` by the one shown: choose one and
+press `Enter`.
+
 `Alt+r` then `+` shows the next one and `Alt+r` then `-` the one before, round the ends. Alt can
 stay held for the second key, and `Esc` changes nothing. The first four are numbered as
 [`Alt+v`](#use-more-than-one-monitor)'s windows are. `Alt+l` still goes straight to the log and back.
@@ -666,8 +669,8 @@ This set is `examples/song.rb`.
 Any of four parts of susynth can have a window of its own, to put on another monitor: Tracks,
 the piano roll, the Mixer and the log. Press `Alt+v`, then its number, and it opens in a new
 window of your terminal: `1` Tracks, `2` the piano roll, `3` the Mixer, `4` the log (`Esc`
-changes your mind). Drag that window to the other screen. The **New window** page (`Alt+m`)
-lists the same four: choose one and press `Enter`.
+changes your mind). Drag that window to the other screen. The **Layout** page (`Alt+m`)
+lists the same four under New window: choose one and press `Enter`.
 
 ![The editor on one screen and the piano roll in a window of its own on the other](screenshots/monitors.png)
 
@@ -685,7 +688,7 @@ lists the same four: choose one and press `Enter`.
 
 ![The Mixer in a window of its own](screenshots/viewer-mixer.png)
 
-Inside tmux, or in kitty or WezTerm with their remote control on, the New window page also
+Inside tmux, or in kitty or WezTerm with their remote control on, the Layout page also
 asks whether to open it **beside this one**: in a new pane of the same terminal, next to the
 editor. Over ssh, where there is no window to open, `Alt+v` does that without asking. If you have
 named a Viewer terminal in Settings, that is used and nothing is asked.

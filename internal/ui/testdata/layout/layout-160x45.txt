@@ -1,0 +1,45 @@
+
+ ◇ susynth › ▣ Layout · night-drive • · no audio                                                                    ⏎ shows Tracks in the pane beside the code
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+      ┄ Pane beside the code
+      ▸ Tracks                                                                                                                               ● shown · Alt+r 1
+  ▶     Piano roll                                                                                                                                     Alt+r 2
+  ≡     Mixer                                                                                                                                          Alt+r 3
+  ●     Log                                                                                                                                            Alt+r 4
+  ♪     Sounds                                                                                                                                         Alt+r 5
+  ⚙     Plug-ins                                                                                                                                       Alt+r 6
+  ?
+  ◈   ┄ New window
+  ▮     Tracks                                                                                                                                         Alt+v 1
+  ◆     Piano roll                                                                                                                                     Alt+v 2
+  ▣     Mixer                                                                                                                                          Alt+v 3
+        Log                                                                                                                                            Alt+v 4
+      a window takes that page's keys; q in it closes it
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
+

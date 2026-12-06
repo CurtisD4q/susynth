@@ -207,15 +207,36 @@ func (a *App) viewKey(k key) {
 	a.openView(viewPages[k.r-'1'])
 }
 
-// windowsScreen is the New window page (Alt+m): the pages that can have
-// a window of their own. Enter opens one; where the terminal can split, it
-// asks first whether to open it in a pane beside this one instead.
-func (a *App) windowsScreen(s *mint.Screen) {
-	s.TopTitle = pageNames[pageWindows]
+// layoutScreen is the Layout page (Alt+m): what the pane beside the code
+// on the Play page shows (as Alt+r does), and the pages that can have a
+// window of their own (as Alt+v does). Enter on a window asks first, where
+// the terminal can split, whether a pane beside this one would do.
+func (a *App) layoutScreen(s *mint.Screen) {
+	s.TopTitle = pageNames[pageLayout]
 	s.TopInfo = a.pageInfo
-	var rows []mint.Row
+	var pane []mint.Row
+	for i, t := range sideTools {
+		pane = append(pane, mint.Action(mint.ActionOpts{
+			ID:    "side:" + t.title,
+			Label: t.title,
+			// the value, not a hint: it changes as the pane does
+			Get: func() string {
+				if a.side == t.side {
+					return fmt.Sprintf("● shown · Alt+r %d", i+1)
+				}
+				return fmt.Sprintf("Alt+r %d", i+1)
+			},
+			Does: func() string { return "shows " + t.title + " in the pane beside the code" },
+			OnActivate: func(c *mint.Ctx) {
+				a.ctx = c
+				defer func() { a.ctx = nil }()
+				a.showSide(t.side)
+			},
+		}))
+	}
+	var wins []mint.Row
 	for i, p := range viewPages {
-		rows = append(rows, mint.Action(mint.ActionOpts{
+		wins = append(wins, mint.Action(mint.ActionOpts{
 			ID:    "win:" + p.name,
 			Label: p.title,
 			Hint:  fmt.Sprintf("Alt+v %d", i+1),
@@ -227,8 +248,11 @@ func (a *App) windowsScreen(s *mint.Screen) {
 			},
 		}))
 	}
-	rows = append(rows, mint.Note("it takes that page's keys; q in it closes it · Alt+v then a number opens one from anywhere"))
-	s.Sections = []mint.Section{{Rows: rows}}
+	wins = append(wins, mint.Note("a window takes that page's keys; q in it closes it"))
+	s.Sections = []mint.Section{
+		{Name: "Pane beside the code", Rows: pane},
+		{Name: "New window", Rows: wins},
+	}
 }
 
 // askOpenView opens page p in a window, first asking, where the terminal

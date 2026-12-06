@@ -30,11 +30,11 @@ const (
 	pagePerform
 	pageMixer
 	pagePlugins
-	pageWindows
+	pageLayout
 	numPages
 )
 
-var pageNames = [numPages]string{"Play", "Sets", "Recordings", "Sounds", "Settings", "Help", "Perform", "Mixer", "Plug-ins", "New window"}
+var pageNames = [numPages]string{"Play", "Sets", "Recordings", "Sounds", "Settings", "Help", "Perform", "Mixer", "Plug-ins", "Layout"}
 
 // pageStep reports +1 or -1 for a next/previous page key, otherwise 0.
 // Alt+f / Alt+b (and Alt+f / Alt+b) are the pair to use: f and b are
@@ -483,7 +483,7 @@ var helpLines = []helpLine{
 	{key: "every page but Play", text: "m the pages · ^Q quit"},
 	{key: "Perform", text: "Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder · d remove"},
 	{key: "Mixer", text: "←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% · Tab the master's controls"},
-	{key: "New window", text: "↑↓ choose a page · Enter open it in a window of its own (or a pane beside this one)"},
+	{key: "Layout", text: "↑↓ select · Enter shows a tool in the pane beside the code, or opens a page in a window of its own"},
 	{key: "Plug-ins", text: "Enter a plug-in's controls · p play a note · i insert · / search · r look again · x restart · l reload its preset"},
 	{key: "goto_section :chorus", text: "send the song to a section when this one ends (at: :bar sooner, hold: true to stay there)"},
 	{key: "stretch_mode: :beats", text: "with pitch_stretch: — keep drum hits sharp; :tones for melodies and voices; off is Sonic Pi's grains"},
@@ -616,8 +616,9 @@ func (a *App) pageInfo() string {
 		return fmt.Sprintf("%d in this set · %s installed", len(a.plugSetRows()), plugCount(a.plugs.Found()))
 	case pageHelp:
 		return "↑↓ PgUp PgDn scroll"
-	case pageWindows:
-		return "a page in a window of its own, for another monitor"
+	case pageLayout:
+		_, t := toolOf(a.side)
+		return "the pane beside the code shows " + t.title
 	}
 	return ""
 }

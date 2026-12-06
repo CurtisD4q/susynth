@@ -133,16 +133,21 @@ func TestPlugInsInThePane(t *testing.T) {
 	}
 }
 
-// The New window page lists the pages that open in a window, one row
-// each, and Enter on one runs the terminal.
-func TestNewWindowPage(t *testing.T) {
+// The Layout page lists the pane's tools, then the pages that open in a
+// window; it says which tool the pane shows, and Enter on a window runs
+// the terminal.
+func TestLayoutPage(t *testing.T) {
 	a := viewApp(t)
-	s := a.screen(pageWindows)
-	if len(s.Sections) != 1 || len(s.Sections[0].Rows) != len(viewPages)+1 {
-		t.Fatalf("one row per page, then a note: %d sections", len(s.Sections))
+	s := a.screen(pageLayout)
+	if len(s.Sections) != 2 || len(s.Sections[0].Rows) != len(sideTools) || len(s.Sections[1].Rows) != len(viewPages)+1 {
+		t.Fatalf("the pane's tools, then a row per window and a note: %d sections", len(s.Sections))
 	}
-	if pageNames[pageWindows] != "New window" || len(pageIcons) != int(numPages) {
-		t.Error("New window is a page, with an icon")
+	if pageNames[pageLayout] != "Layout" || len(pageIcons) != int(numPages) {
+		t.Error("Layout is a page, with an icon")
+	}
+	a.showSide(sideSounds)
+	if a.side != sideSounds || !strings.Contains(a.pageInfo(), "Sounds") {
+		t.Errorf("the page says what the pane shows: %q", a.pageInfo())
 	}
 	// what Enter on a row runs: with a terminal named, no question first
 	dir := t.TempDir()

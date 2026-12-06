@@ -93,8 +93,8 @@ func (a *App) screen(p page) *mint.Screen {
 		a.mixerScreen(s)
 	case pagePlugins:
 		a.plugScreen(s)
-	case pageWindows:
-		a.windowsScreen(s)
+	case pageLayout:
+		a.layoutScreen(s)
 	default:
 		a.listScreen(s, p)
 	}
@@ -323,7 +323,7 @@ func (a *App) hints(p page) string {
 		return "↑↓ select   ⏎ path   d delete   m pages   ^Q quit"
 	case pageSounds:
 		return "↑↓ select   ⏎ preview   ←→ fold   i insert   m pages   ^Q quit"
-	case pageWindows:
+	case pageLayout:
 		return "↑↓ select   ⏎ open   m pages   ^Q quit"
 	case pageSettings:
 		return "↑↓ select   ←→ change   ⏎ edit   m pages   ^Q quit"
