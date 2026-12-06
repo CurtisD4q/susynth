@@ -71,6 +71,8 @@ func (a *App) pendingLabel() string {
 			return "solo " + a.awaitBuf + "…"
 		}
 		return "solo…"
+	case "view":
+		return "window…"
 	case "stop":
 		if a.awaitBuf != "" {
 			return "stop " + a.awaitBuf + "…"

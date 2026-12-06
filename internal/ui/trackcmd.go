@@ -11,6 +11,10 @@ import (
 // transport, so a stray digit cannot change a track by itself.
 func (a *App) trackCommand(k key) {
 	mode := a.awaiting
+	if mode == "view" {
+		a.viewKey(k)
+		return
+	}
 	switch {
 	case k.kind == kEsc:
 		a.awaiting, a.awaitBuf = "", ""

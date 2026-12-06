@@ -146,7 +146,7 @@ type App struct {
 	statusAt  time.Time
 
 	prompt   *prompt
-	awaiting string // "mute", "solo" or "stop" while a track number is expected
+	awaiting string // "mute", "solo" or "stop" while a track number is expected; "view" while a page's number is (Alt+v)
 	// the Tracks pane, when it has the keys (Alt+c): the track chosen, by
 	// number and by place in case that number stops, and the first row shown
 	tp trackPane

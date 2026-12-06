@@ -25,7 +25,7 @@
       in a plug-in: ↑↓ select · + - change a control now · Enter insert it as code · p play a note · / search · ← back to the list                            │
       s its presets: ↑↓ select · p play one · Enter insert it · s back to the controls · saving the set keeps each plug-in's sound                            │
       Tracks pane (Alt+c)    ↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · k stop · Enter go to its code · Esc back to the editor         │
-      a window or pane (Alt… that page's keys, as above · q closes it                                                                                         │
+      a window (Alt+v 1-4)   that page's keys, as above · q closes it                                                                                         │
       a pop-up               ↑↓ move in a list, type to filter it · ←→ choose between answers · y n yes or no · Enter confirm · Esc cancel                    │
                                                                                                                                                               │
       PLAYING                                                                                                                                                 │

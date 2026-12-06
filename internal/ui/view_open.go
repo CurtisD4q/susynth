@@ -175,38 +175,36 @@ func (a *App) viewTerm(cmd []string, title string) (openTerm, bool) {
 	})
 }
 
-// chooseView is Alt+v: which page to open in a window of its own.
+// chooseView is Alt+v: the next key, a number, is the page to open in a
+// window of its own (1 Tracks, 2 the piano roll, 3 the Mixer, 4 the log).
 func (a *App) chooseView() {
-	if a.ctx == nil {
-		return
-	}
-	var titles []string
-	for _, p := range viewPages {
-		titles = append(titles, p.title)
-	}
-	got, ok := a.ctx.Choose("Open in a window of its own", titles, "for another monitor: it takes that page's keys, and q closes it")
-	if !ok {
-		return
-	}
-	p, ok := viewPageNamed(got)
-	if !ok {
-		return
-	}
-	// Where the terminal can split (tmux, kitty, WezTerm), the page can
-	// open in a pane beside this one in place of a window. A Viewer
-	// terminal the person has named is their answer already.
-	if how := besideHow(); how != "" && strings.TrimSpace(a.cfg.ViewTerm) == "" {
-		beside := "Beside this one, in a new " + how + " pane"
-		where, ok := a.ctx.Choose(p.title, []string{beside, "In a window of its own"}, "a pane stays in this terminal; a window can go on another monitor")
-		if !ok {
-			return
+	a.awaiting, a.awaitBuf = "view", ""
+	a.say("new window: "+viewChoices()+" · Esc cancels", false)
+}
+
+// viewChoices is "1 Tracks · 2 Piano roll · …", the numbers Alt+v takes.
+func viewChoices() string {
+	var b strings.Builder
+	for i, p := range viewPages {
+		if i > 0 {
+			b.WriteString(" · ")
 		}
-		if where == beside {
-			a.openViewBeside(p)
-			return
-		}
+		fmt.Fprintf(&b, "%d %s", i+1, p.title)
 	}
-	a.openView(p)
+	return b.String()
+}
+
+// viewKey is the key after Alt+v: a page's number opens it in a new
+// window (Alt held or not); anything else lets it go.
+func (a *App) viewKey(k key) {
+	a.awaiting, a.awaitBuf = "", ""
+	if k.kind != kRune || k.r < '1' || int(k.r-'1') >= len(viewPages) {
+		if k.kind != kEsc {
+			a.say("no window opened: Alt+v then "+viewChoices(), false)
+		}
+		return
+	}
+	a.openView(viewPages[k.r-'1'])
 }
 
 // How a page is opened beside susynth: Mint's, as variables so tests can

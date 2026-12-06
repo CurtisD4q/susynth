@@ -236,7 +236,7 @@ func TestTermFor(t *testing.T) {
 	}
 }
 
-// Esc v's choice opens a window: the terminal is run with a viewer joined
+// Alt+v and a number open a window: the terminal is run with a viewer joined
 // to this susynth by its socket.
 func TestOpenViewRunsTheTerminal(t *testing.T) {
 	a := viewApp(t)
@@ -314,4 +314,50 @@ func TestViewerFollowsTheTheme(t *testing.T) {
 	if m := nextFrame(t, a, c); m.Theme != a.th.Name {
 		t.Errorf("after a change: frame theme %q, susynth's %q", m.Theme, a.th.Name)
 	}
+}
+
+// Alt+v then a page's number opens it in a new window, with Alt still
+// held or not; Esc or any other key opens nothing.
+func TestAltVThenANumberOpensThatPage(t *testing.T) {
+	a := viewApp(t)
+	dir := t.TempDir()
+	script := dir + "/term.sh"
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" >> "+dir+"/ran\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a.cfg.ViewTerm = script + " -e {cmd}"
+	ran := func(want int) string {
+		t.Helper()
+		var b []byte
+		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+			b, _ = os.ReadFile(dir + "/ran")
+			if strings.Count(string(b), "-e\n") >= want {
+				break
+			}
+		}
+		if n := strings.Count(string(b), "-e\n"); n != want {
+			t.Fatalf("%d windows opened, want %d:\n%s", n, want, b)
+		}
+		return string(b)
+	}
+	press(a, altKey('v'))
+	if a.awaiting != "view" || !strings.Contains(a.log[len(a.log)-1].Text, "3 Mixer") {
+		t.Fatalf("Alt+v waits for a number, saying which: %q, %q", a.awaiting, a.log[len(a.log)-1].Text)
+	}
+	press(a, rk('3'))
+	if out := ran(1); !strings.Contains(out, "view\nmixer\n") || a.awaiting != "" {
+		t.Fatalf("Alt+v 3 opens the Mixer:\n%s", out)
+	}
+	press(a, altKey('v'), altKey('2')) // Alt held through both
+	if out := ran(2); !strings.Contains(out, "view\nroll\n") {
+		t.Fatalf("Alt+v Alt+2 opens the piano roll:\n%s", out)
+	}
+	for _, k := range []key{{kind: kEsc}, rk('9'), rk('x')} {
+		press(a, altKey('v'), k)
+		if a.awaiting != "" {
+			t.Errorf("%v leaves Alt+v waiting", k)
+		}
+	}
+	time.Sleep(200 * time.Millisecond)
+	ran(2) // nothing more opened
 }

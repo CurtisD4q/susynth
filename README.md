@@ -634,8 +634,9 @@ This set is `examples/song.rb`.
 ## Use more than one monitor
 
 Any of four parts of susynth can have a window of its own, to put on another monitor: Tracks,
-the piano roll, the Mixer and the log. Press `Alt+v`, choose one, and it opens in a new window of
-your terminal. Drag that window to the other screen.
+the piano roll, the Mixer and the log. Press `Alt+v`, then its number, and it opens in a new
+window of your terminal: `1` Tracks, `2` the piano roll, `3` the Mixer, `4` the log (`Esc`
+changes your mind). Drag that window to the other screen.
 
 ![The editor on one screen and the piano roll in a window of its own on the other](screenshots/monitors.png)
 
@@ -653,10 +654,9 @@ your terminal. Drag that window to the other screen.
 
 ![The Mixer in a window of its own](screenshots/viewer-mixer.png)
 
-Inside tmux, or in kitty or WezTerm with their remote control on, `Alt+v` also offers **Beside this
-one**: the page opens in a new pane of the same terminal, next to the editor. Over ssh, where there
-is no window to open, that is what `Alt+v` does without asking. If you have named a Viewer
-terminal in Settings, that is used and the question is not asked.
+Over ssh, where there is no window to open, `Alt+v` opens the page in a new pane of the same
+terminal instead, next to the editor, when that terminal can split: tmux, or kitty or WezTerm
+with their remote control on.
 
 ![The editor and Tracks on the left, the Mixer in a tmux pane beside them](screenshots/beside.png)
 
@@ -1114,7 +1114,7 @@ GVerb's). `:autotuner` is our own design (pitch tracking and granular retuning).
 | `Alt+u` then a number | mute / unmute that track. A digit with no prefix does not mute |
 | `Alt+k` then a number | stop that track (`Enter` stops the loop under the cursor) |
 | `Alt+s` then a number | solo that track (`0` clears solo) |
-| `Alt+v` | open Tracks, the piano roll, the Mixer or the log in a window of its own, for another monitor ([more](#use-more-than-one-monitor)) |
+| `Alt+v` `1`–`4` | open Tracks (1), the piano roll (2), the Mixer (3) or the log (4) in a new window, for another monitor ([more](#use-more-than-one-monitor)) |
 | `Alt+c` | the Tracks pane takes the keys: ↑↓ choose a track, then the Mixer's keys change it; `Esc` gives them back ([more](#choose-a-track-from-the-tracks-pane)) |
 | `Alt+-` / `Alt+=` | level of the live_loop the cursor is in |
 | `Alt+,` / `Alt+.` | close / open a filter on the live_loop the cursor is in (`Alt+<` / `Alt+>`: big steps) |
