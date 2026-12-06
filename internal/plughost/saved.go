@@ -54,11 +54,6 @@ func readSavedFile(setPath string) (savedFile, error) {
 	return f, nil
 }
 
-// WriteSaved keeps sounds with a set. With none, the file is removed.
-func WriteSaved(setPath string, saved map[string]Saved) error {
-	return WriteSet(setPath, saved, nil)
-}
-
 // WriteSet keeps sounds and favourite controls with a set. With neither,
 // the file is removed.
 func WriteSet(setPath string, saved map[string]Saved, favs map[string][]string) error {

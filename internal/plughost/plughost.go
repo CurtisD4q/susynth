@@ -76,7 +76,7 @@ import (
 // before sending anything.
 const (
 	Protocol = "susynth-plughost"
-	Version  = 3
+	Version  = 4 // 4: describe, text, value, values
 )
 
 // Registry is the formats the host can load.

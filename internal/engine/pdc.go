@@ -85,11 +85,3 @@ func (e *Engine) compensate(mix []float32, n int) bool {
 	}
 	return any
 }
-
-// Compensation is how late the whole mix is, in frames, because of
-// effects that are: 0 when none is.
-func (e *Engine) Compensation() int {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.pdcIn
-}

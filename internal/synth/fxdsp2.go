@@ -29,9 +29,6 @@ type Keyed interface {
 // SetKey gives the effect its sidechain for the next block.
 func (f *simpleFX) SetKey(key []float32) { f.key = key }
 
-// TakesKey reports whether a built-in effect listens to a sidechain.
-func TakesKey(name string) bool { return name == "compressor" }
-
 // Latency is how many samples the effect's output lags its input, so the
 // wrapper can delay the dry sound to match.
 func (f *simpleFX) Latency() int { return f.lat }

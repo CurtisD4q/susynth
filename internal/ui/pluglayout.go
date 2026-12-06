@@ -263,9 +263,15 @@ func buildModel(name string, instrument bool, params []plugin.Param, desc plugin
 		m.src = "groups from names"
 	}
 	if m.flat {
+		shown := map[int]bool{} // on the Play strip's first page, the person's or the plug-in's
+		if len(m.pages) > 0 {
+			for _, i := range m.pages[0].ctls {
+				shown[i] = true
+			}
+		}
 		var list []int
 		for _, i := range rest {
-			if !in[i] {
+			if !shown[i] {
 				list = append(list, i)
 			}
 		}
@@ -370,7 +376,7 @@ func newFamily(label, col string, first int) *family {
 	return &family{label: label, col: col, first: first, parts: map[int]bool{}, at: map[string]int{}, cells: map[[2]int]int{}}
 }
 
-func (f *family) add(row string, part, ctl int) bool {
+func (f *family) add(row string, part, ctl int) {
 	k := strings.ToLower(row)
 	r, ok := f.at[k]
 	if !ok {
@@ -379,11 +385,10 @@ func (f *family) add(row string, part, ctl int) bool {
 		f.rows = append(f.rows, row)
 	}
 	if _, taken := f.cells[[2]int{r, part}]; taken {
-		return false
+		return // two controls of one name: the second stays out of the grid
 	}
 	f.parts[part] = true
 	f.cells[[2]int{r, part}] = ctl
-	return true
 }
 
 // shared is how many rows more than one part has.

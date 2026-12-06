@@ -798,6 +798,9 @@ func (p *plug) readTexts() {
 		<-p.lock
 		if err != nil {
 			p.evmu.Lock()
+			for _, k := range keys {
+				delete(p.texts, k) // not answered: to be asked again when next wanted
+			}
 			p.textBusy = false
 			p.evmu.Unlock()
 			return

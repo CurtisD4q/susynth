@@ -91,7 +91,7 @@ const (
 
 	fnControllerClass, fnBusCount, fnBusInfo, fnActivateBus, fnSetActive, fnCompSetState, fnCompGetState = 5, 7, 8, 10, 11, 12, 13
 
-	fnSetBusArr, fnSetupProcessing, fnSetProcessing, fnProcess = 3, 7, 8, 9
+	fnSetupProcessing, fnSetProcessing, fnProcess = 7, 8, 9
 
 	fnCtrlSetComponentState, fnCtrlSetState, fnCtrlGetState, fnParamCount, fnParamInfo = 5, 6, 7, 8, 9
 	fnGetParam, fnSetParam, fnSetHandler                                               = 14, 15, 16

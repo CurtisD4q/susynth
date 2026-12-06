@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CurtisD4q/min-base/safefile"
+
 	"github.com/susynth/susynth/internal/paths"
 	"github.com/susynth/susynth/internal/plughost"
 	"github.com/susynth/susynth/internal/plugin"
@@ -76,7 +78,7 @@ func (a *App) setPlugOverride(base string, o plugOverride) {
 	b, err := json.MarshalIndent(a.plugOver, "", " ")
 	if err == nil {
 		if _, err = paths.Ensure(paths.ConfigDir()); err == nil {
-			err = os.WriteFile(plugOverFile(), append(b, '\n'), 0o644)
+			err = safefile.WriteString(plugOverFile(), string(b)+"\n", 0o644)
 		}
 	}
 	if err != nil {
@@ -363,10 +365,9 @@ func (a *App) setControl(plug string, c plugin.Param, v float64) {
 	v = math.Max(c.Min, math.Min(c.Max, v))
 	// 0.42, not 0.42000000000000004 after a step
 	v, _ = strconv.ParseFloat(strconv.FormatFloat(v, 'g', 10, 64), 64)
-	was, _ := a.controlValue(plug, c)
+	was := a.controlValue(plug, c)
 	_, worded := a.plugs.Text(plug, c.ID, was) // it has words for its values
 	a.setPlug(plug, c.Name, v)
-	a.ps.ctl = nil
 	a.plugTouched, a.dirty = true, true
 	words := "is " + num(v)
 	if sh := a.plugModel(plug).shapes[c.ID]; len(sh.Options) > 0 {
@@ -381,7 +382,7 @@ func (a *App) setControl(plug string, c plugin.Param, v float64) {
 
 // nudgeCtl moves a control a step: dir is +1 or -1, big a larger step.
 func (a *App) nudgeCtl(plug string, m *plugModel, c plugin.Param, dir int, big bool) {
-	v, _ := a.controlValue(plug, c)
+	v := a.controlValue(plug, c)
 	span := c.Max - c.Min
 	wrap := c.Flags&plugin.FlagPeriodic != 0
 	sh := m.shapes[c.ID]
@@ -679,7 +680,7 @@ func (d *plugDraw) gridLine(y, w int, l pline, on bool) {
 		}
 		p := d.m.params[i]
 		v, set := d.val(i)
-		t := ""
+		var t string
 		if sh := d.m.shapes[p.ID]; sh.Kind == plugin.Toggle && len(sh.Options) == 2 {
 			t = "[ ]"
 			if sh.Nearest(v) == 1 {
@@ -710,13 +711,13 @@ func (d *plugDraw) gridLine(y, w int, l pline, on bool) {
 
 // plugPanelKey is a key on a plug-in's panel, other than Enter on a
 // control to type its value (which is asked where the panel is) and
-// going back. It reports whether it took the key.
-func (a *App) plugPanelKey(k key) bool {
+// going back.
+func (a *App) plugPanelKey(k key) {
 	isRune := func(r rune) bool { return k.kind == kRune && !k.alt && k.r == r }
 	name := a.ps.plug
 	if isRune('s') {
 		a.ps.presets, a.ps.sel, a.ps.top = !a.ps.presets, 0, 0
-		return true
+		return
 	}
 	if a.ps.presets {
 		ps, _ := a.plugPresets()
@@ -731,19 +732,17 @@ func (a *App) plugPanelKey(k key) bool {
 			}
 		case isRune('i'), k.kind == kEnter:
 			a.insertPreset()
-		default:
-			return false
 		}
-		return true
+		return
 	}
 	if k.alt {
-		return false
+		return
 	}
 	m := a.plugModel(name)
 	lines := a.plugLinesNow(name, m)
 	sel := a.plugSel(lines)
 	if sel < 0 {
-		return false
+		return
 	}
 	l := lines[sel]
 	step := func(d, n int) { // to the nth line that can have the cursor, in direction d
@@ -784,7 +783,7 @@ func (a *App) plugPanelKey(k key) bool {
 		a.plugTab(m, lines, sel, k.shift)
 	case isRune('['), isRune(']'):
 		if l.kind == lnGroup {
-			return true
+			return
 		}
 		d := 1
 		if isRune('[') {
@@ -806,13 +805,11 @@ func (a *App) plugPanelKey(k key) bool {
 			a.setPlugOpen(name, g.name, true)
 		case k.kind == kLeft:
 			a.setPlugOpen(name, g.name, false)
-		default:
-			return false
 		}
 	default:
 		i := l.ctls[max(0, min(a.ps.col, len(l.ctls)-1))]
 		if i < 0 {
-			return false
+			return
 		}
 		c := m.params[i]
 		switch {
@@ -835,11 +832,8 @@ func (a *App) plugPanelKey(k key) bool {
 			a.learn("plugin:" + name + "\x1f" + c.Name)
 		case isRune('L'):
 			a.forget("plugin:" + name + "\x1f" + c.Name)
-		default:
-			return false
 		}
 	}
-	return true
 }
 
 // plugEnter is Enter on a panel's line: it folds a group, flips a
@@ -869,7 +863,7 @@ func (a *App) plugEnter() (c plugin.Param, ask bool) {
 		a.nudgeCtl(name, m, c, 1, false)
 	case len(sh.Options) > 0:
 		if a.ctx == nil || !a.inMint { // nowhere to show a list: the next value
-			v, _ := a.controlValue(name, c)
+			v := a.controlValue(name, c)
 			a.setControl(name, c, sh.Options[(sh.Nearest(v)+1)%len(sh.Options)].Value)
 			return c, false
 		}

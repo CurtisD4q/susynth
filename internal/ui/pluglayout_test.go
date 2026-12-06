@@ -374,3 +374,26 @@ func TestTypedValuesAreInThePlugInsUnits(t *testing.T) {
 		t.Errorf("25%%: %q", got)
 	}
 }
+
+// A small plug-in with a page of its own lists each control once; and
+// Shift+Tab, a key of these controls, types nothing in the editor.
+func TestSmallPlugInWithAPageAndShiftTab(t *testing.T) {
+	a, f := plugApp(t)
+	f.params = map[string][]plugin.Param{"Small": params("Gain", "Pan", "Width", "Mix")}
+	f.pages = []plugin.Page{{Name: "Main", Params: []uint32{1, 2}}}
+	a.openPlug(nil, "Small")
+	a.drawText(110, 32)
+	if got := strings.Join(plugNames(a), ","); got != "Gain,Pan,Width,Mix" {
+		t.Errorf("each control once: %s", got)
+	}
+	b := chooseApp(t)
+	before := b.ed.Text()
+	b.handleKey(key{kind: kTab, shift: true})
+	if b.ed.Text() != before {
+		t.Error("Shift+Tab typed into the editor")
+	}
+	b.handleKey(key{kind: kTab})
+	if b.ed.Text() == before {
+		t.Error("Tab still indents")
+	}
+}

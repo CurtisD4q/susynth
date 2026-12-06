@@ -295,7 +295,7 @@ func (a *App) sidePlugKey(k key) {
 			if a.ps.presets {
 				a.ps.presets, a.ps.sel, a.ps.top = false, 0, 0
 			} else {
-				a.ps.plug, a.ps.sel, a.ps.top, a.ps.ctl = "", a.ps.plugAt, 0, nil
+				a.ps.plug, a.ps.sel, a.ps.top = "", a.ps.plugAt, 0
 			}
 		case isRune('w'):
 			a.openPlugView(a.ps.plug)

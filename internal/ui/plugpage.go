@@ -408,7 +408,7 @@ func (a *App) reopen() {
 
 // openPlug shows one plug-in's controls.
 func (a *App) openPlug(c *mint.Ctx, name string) {
-	a.ps.plug, a.ps.find, a.ps.sel, a.ps.ctl, a.ps.presets = name, "", 0, nil, false
+	a.ps.plug, a.ps.find, a.ps.sel, a.ps.presets = name, "", 0, false
 	if c != nil {
 		c.Page(int(pagePlugins))
 	}
@@ -507,7 +507,7 @@ func (a *App) plugKey(k key) {
 			if a.ps.presets {
 				a.ps.presets, a.ps.find, a.ps.sel = false, "", 0
 			} else {
-				a.ps.plug, a.ps.find, a.ps.sel, a.ps.ctl = "", "", 0, nil
+				a.ps.plug, a.ps.find, a.ps.sel = "", "", 0
 			}
 			a.reopen()
 		case isRune('s'):

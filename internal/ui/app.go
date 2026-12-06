@@ -514,6 +514,9 @@ func (a *App) editorKey(k key) {
 		}
 		edit(kind, func() { ed.DeleteSelection(); ed.Insert(k.r) })
 	case kTab:
+		if k.shift {
+			return // Shift+Tab is a plug-in's controls' key: it types nothing
+		}
 		edit("", func() { ed.DeleteSelection(); ed.Insert(' '); ed.Insert(' ') })
 	case kEnter:
 		edit("", func() { ed.DeleteSelection(); ed.Newline() })
@@ -906,7 +909,7 @@ func (a *App) finishPrompt(kind, name string) {
 		a.typedControl(name)
 		return
 	case "plugfind": // nothing typed shows everything again
-		a.ps.find, a.ps.sel, a.ps.ctl = name, 0, nil
+		a.ps.find, a.ps.sel = name, 0
 		a.reopen()
 		return
 	case "viewterm":

@@ -86,7 +86,6 @@ type pageState struct {
 	table   string
 	plug    string
 	find    string
-	ctl     [][]string
 	presets bool // the plug-in's presets are shown, not its controls
 	plugAt  int  // in the pane: the plug-in whose controls are open, to go back to
 	col     int  // a plug-in's controls: the column the cursor is in, in a grid or a row of two

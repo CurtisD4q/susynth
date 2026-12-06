@@ -224,7 +224,7 @@ func (a *App) mixerKey(k key) {
 	n := len(v.Tracks)
 	a.ps.strip = max(0, min(n, a.ps.strip))
 	isRune := func(r rune) bool { return k.kind == kRune && !k.alt && k.r == r }
-	if isRune('\t') || k.kind == kTab {
+	if isRune('\t') || (k.kind == kTab && !k.shift) {
 		a.ps.master = !a.ps.master
 		if a.ps.master {
 			a.ps.strip = n

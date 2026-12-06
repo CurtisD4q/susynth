@@ -25,7 +25,6 @@ type Filter struct {
 // Butterworth damping (1/Q) for the two stages of a 4-pole low-pass.
 const (
 	bwK1 = 1 / 0.5412
-	bwK2 = 1 / 1.3066
 )
 
 // filterGlide is the per-sample approach of the cutoff and resonance to

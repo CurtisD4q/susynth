@@ -67,17 +67,16 @@ func (a *App) setFavs(saved map[string][]string) {
 	}
 }
 
-// controlValue is a control's value now, and whether the set has changed
-// it from where the plug-in starts it.
-func (a *App) controlValue(plug string, c plugin.Param) (float64, bool) {
+// controlValue is a control's value now: what the set has set it to, else
+// what a preset or the plug-in itself left it at.
+func (a *App) controlValue(plug string, c plugin.Param) float64 {
 	if v, ok := a.plugs.Values(plug)[c.ID]; ok {
-		return v, true
+		return v
 	}
-	// what a preset, or the plug-in itself, left it at
 	if v, ok := a.plugs.Now(plug)[c.ID]; ok {
-		return v, false
+		return v
 	}
-	return c.Default, false
+	return c.Default
 }
 
 // slider is a control's value as a bar w cells wide: ━ up to the knob ●,
@@ -116,7 +115,7 @@ func (a *App) askControl(plug string, c plugin.Param) {
 // start from.
 func (a *App) askWords(plug string, c plugin.Param) (label, now string) {
 	m := a.plugModel(plug)
-	v, _ := a.controlValue(plug, c)
+	v := a.controlValue(plug, c)
 	now = a.valueWords(plug, m, c, v)
 	if n := leadingNum(now); n != "" {
 		now = n
@@ -163,7 +162,7 @@ func (a *App) setTyped(plug string, c plugin.Param, s string) {
 		a.setControl(plug, c, v)
 		return
 	}
-	v, _ := a.controlValue(plug, c)
+	v := a.controlValue(plug, c)
 	if _, words := a.plugs.Text(plug, c.ID, v); !words {
 		if v, ok := parseControl(s, c); ok {
 			a.setControl(plug, c, v)
@@ -195,7 +194,7 @@ func parseControl(s string, c plugin.Param) (float64, bool) {
 // insertControlOf puts a plugin_set line for a control at the end of the
 // set.
 func (a *App) insertControlOf(plug string, c plugin.Param) {
-	v, _ := a.controlValue(plug, c)
+	v := a.controlValue(plug, c)
 	a.insertExample(soundItem{example: fmt.Sprintf("plugin_set %q, %q, %s   # from %s to %s", plug, c.Name, num(v), num(c.Min), num(c.Max))})
 }
 

@@ -245,13 +245,6 @@ func abs32(v float32) float32 {
 	return v
 }
 
-// MixerLevel is the output peak (1 is full scale) and whether the limiter is working.
-func (e *Engine) MixerLevel() (float32, bool) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.mixer.peak, e.mixer.limiting
-}
-
 // clip1 holds the output to full scale.
 func clip1(v float32) float32 {
 	c := 1 / outScale

@@ -516,7 +516,7 @@ func TestSoundKeptWithTheSet(t *testing.T) {
 	a.Want("Test Synth#two")
 	a.Set("test synth", "Gain", 0.3, 0)
 	a.Tick(480)
-	if err := WriteSaved(set, a.Save()); err != nil {
+	if err := WriteSet(set, a.Save(), nil); err != nil {
 		t.Fatal(err)
 	}
 	saved, err := ReadSaved(set)
@@ -541,7 +541,7 @@ func TestSoundKeptWithTheSet(t *testing.T) {
 		t.Errorf("peak %v after the saved sound was given to a playing plug-in", p)
 	}
 	// nothing saved: the file goes
-	if err := WriteSaved(set, nil); err != nil {
+	if err := WriteSet(set, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := ReadSaved(set); got != nil || err != nil {

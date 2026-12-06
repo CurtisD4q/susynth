@@ -16,7 +16,7 @@ func TestServe(t *testing.T) {
 	if err := Serve(strings.NewReader("ping\n\nfly\tx\nload\t/x/none.vst9\tid\n"), &out); err != nil {
 		t.Fatal(err)
 	}
-	want := "hello susynth-plughost 3\npong\nok\nerr\tfly: not known to this plug-in host\nerr\tno plug-in format can load this\n"
+	want := "hello susynth-plughost 4\npong\nok\nerr\tfly: not known to this plug-in host\nerr\tno plug-in format can load this\n"
 	if out.String() != want {
 		t.Fatalf("%q", out.String())
 	}

@@ -13,9 +13,6 @@ import (
 	"github.com/susynth/susynth/internal/synth"
 )
 
-// DefaultAddr is where SuperDirt listens.
-const DefaultAddr = "127.0.0.1:57120"
-
 func pad4(b []byte) []byte {
 	for len(b)%4 != 0 {
 		b = append(b, 0)

@@ -27,9 +27,6 @@ type UnitOp struct {
 // FXUnitNames lists the effects that run as units, sorted.
 func FXUnitNames() []string { return synth.FXUnits() }
 
-// HasUnit reports whether with_fx name runs as a unit.
-func HasUnit(name string) bool { return synth.NewFX(name, SampleRate, nil) != nil }
-
 type fxUnit struct {
 	id, parent int64
 	name       string
