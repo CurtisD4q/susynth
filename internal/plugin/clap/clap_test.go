@@ -72,8 +72,25 @@ func TestHostsACLAPSynth(t *testing.T) {
 	}
 	defer in.Close()
 	params := in.Params()
-	if len(params) != 1 || params[0].ID != 7 || params[0].Name != "Gain" || params[0].Max != 1 || params[0].Default != 0.5 {
+	if len(params) != 2 || params[0].ID != 7 || params[0].Name != "Gain" || params[0].Max != 1 || params[0].Default != 0.5 || params[0].Group != "Out" {
 		t.Fatalf("%+v", params)
+	}
+	// what it says of its controls: a group, a list declared stepped, its words
+	if m := params[1]; m.Name != "Mode" || m.Group != "Out/Shape" || m.Flags != plugin.FlagStepped || m.Max != 2 {
+		t.Errorf("%+v", m)
+	}
+	if s, ok := in.ValueText(8, 1); !ok || s != "Hard" {
+		t.Errorf("the words for Mode 1: %q %v", s, ok)
+	}
+	if _, ok := in.ValueText(7, 0.5); ok {
+		t.Error("Gain has no words")
+	}
+	d := plugin.Describe(in)
+	if sh := d.Shapes[8]; sh.Kind != plugin.Options || len(sh.Options) != 3 || sh.Options[2].Label != "Off" || len(d.Shapes) != 1 {
+		t.Errorf("shapes %+v", d.Shapes)
+	}
+	if len(d.Features) == 0 || d.Features[0] != "instrument" {
+		t.Errorf("features %v", d.Features)
 	}
 	if err := in.Activate(48000, 480); err != nil {
 		t.Fatal(err)

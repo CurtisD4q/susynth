@@ -88,8 +88,20 @@ func TestHostPlaysACLAPSynth(t *testing.T) {
 	if len(loaded) != 1 || !strings.HasPrefix(loaded[0], "loaded\t1\tTest Synth") {
 		t.Fatal(loaded)
 	}
-	if p := ask("params\t1"); len(p) != 1 || !strings.HasPrefix(p[0], "param\t7\tGain\t0\t1\t0.5") {
-		t.Fatal(p)
+	if p := ask("params\t1"); len(p) != 2 || p[0] != "param\t7\tGain\t0\t1\t0.5\tOut\t0\t0" || p[1] != "param\t8\tMode\t0\t2\t0\tOut/Shape\t1\t0" {
+		t.Fatalf("%q", p)
+	}
+	if d := ask("describe\t1"); len(d) != 3 || d[0] != "feature\tinstrument" || d[1] != "feature\tsynthesizer" || d[2] != "shape\t8\toptions\t0\t0=Soft\x1f1=Hard\x1f2=Off" {
+		t.Fatalf("describe: %q", d)
+	}
+	if v := ask("values\t1"); len(v) != 2 || v[0] != "v\t7\t0.5" || v[1] != "v\t8\t0" {
+		t.Fatalf("values: %q", v)
+	}
+	if v := ask("value\t1\t8\tHard"); len(v) != 1 || v[0] != "value\t8\t1" {
+		t.Fatalf("value: %q", v)
+	}
+	if x := ask("text\t1\t8=2;7=0.5"); len(x) != 1 || x[0] != "text\t8\t2\tOff" {
+		t.Fatalf("text: %q", x)
 	}
 	ask("activate\t1\t48000\t480")
 	ask("set\t1\t7\t0.8\t0")

@@ -124,7 +124,7 @@ func TestPlugInsInThePane(t *testing.T) {
 	if a.sideps.plug == "" || a.ps.plug != "" {
 		t.Fatalf("Enter opens the controls in the pane only: pane %q, page %q", a.sideps.plug, a.ps.plug)
 	}
-	if txt := sideText(a, 44, 24); !strings.Contains(txt, "Controls of "+a.sideps.plug) {
+	if txt := sideText(a, 44, 24); !strings.Contains(txt, a.sideps.plug+" · ") {
 		t.Errorf("its controls:\n%s", txt)
 	}
 	press(a, key{kind: kBackspace})

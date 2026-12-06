@@ -6,7 +6,42 @@ import (
 	"time"
 
 	"github.com/susynth/susynth/internal/plughost"
+	"github.com/susynth/susynth/internal/plugin"
 )
+
+// plugNames is the controls a plug-in's panel lists, top to bottom.
+func plugNames(a *App) []string {
+	m := a.plugModel(a.ps.plug)
+	var out []string
+	for _, l := range a.plugLinesNow(a.ps.plug, m) {
+		if l.kind == lnCtl || l.kind == lnGridRow {
+			for _, i := range l.ctls {
+				if i >= 0 {
+					out = append(out, m.params[i].Name)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func plugParam(t *testing.T, a *App, name string) plugin.Param {
+	t.Helper()
+	for _, p := range a.plugs.Params(a.ps.plug) {
+		if p.Name == name {
+			return p
+		}
+	}
+	t.Fatalf("no control %q", name)
+	return plugin.Param{}
+}
+
+func onControl(t *testing.T, a *App, name string) {
+	t.Helper()
+	if !a.plugGoto(name) {
+		t.Fatalf("no control %q to put the cursor on", name)
+	}
+}
 
 // A control's slider moves a fiftieth of its range with ←→ and a tenth
 // with Shift; Enter asks for a value, typed as a number or a percentage,
@@ -14,13 +49,13 @@ import (
 func TestControlSlidersAndTypedValues(t *testing.T) {
 	a, f := plugApp(t)
 	a.openPlug(nil, "Dexed")
-	a.ps.sel = 0 // Cutoff, 0 to 1, at 0.4
+	onControl(t, a, "Cutoff") // 0 to 1, at 0.4
 	a.plugKey(key{kind: kRight})
 	a.plugKey(key{kind: kLeft, shift: true})
 	if got := strings.Join(f.sets, " "); got != "Dexed Cutoff=0.42 Dexed Cutoff=0.3" {
 		t.Errorf("→ then Shift+←: %s", got)
 	}
-	lfo := a.plugControls()[3] // Lfo Rate, 0 to 99
+	lfo := plugParam(t, a, "Lfo Rate") // 0 to 99
 	for _, c := range []struct{ typed, want string }{
 		{"50%", "Dexed Lfo Rate=49.5"},
 		{"12.5", "Dexed Lfo Rate=12.5"},
@@ -51,9 +86,9 @@ func TestControlSlidersAndTypedValues(t *testing.T) {
 func TestFavouriteControls(t *testing.T) {
 	a, _ := plugApp(t)
 	a.openPlug(nil, "Dexed")
-	a.ps.sel = 3 // Lfo Rate
+	onControl(t, a, "Lfo Rate")
 	a.plugKey(rk('f'))
-	if cs := a.plugControls(); cs[0].Name != "Lfo Rate" || cs[1].Name != "Cutoff" {
+	if cs := plugNames(a); cs[0] != "Lfo Rate" || cs[1] != "Cutoff" {
 		t.Fatalf("the favourite comes first: %v", cs)
 	}
 	if a.ps.sel != 0 {
@@ -78,7 +113,7 @@ func TestFavouriteControls(t *testing.T) {
 	}
 	a.gotoPage(pagePlugins)
 	a.openPlug(nil, "Dexed")
-	a.ps.sel = 0
+	onControl(t, a, "Lfo Rate")
 	a.plugKey(rk('f'))
 	if a.isFav("Dexed", "Lfo Rate") {
 		t.Error("f again makes it a favourite no more")

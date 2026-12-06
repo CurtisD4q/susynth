@@ -152,8 +152,39 @@ func TestSessionFailsSoftly(t *testing.T) {
 	if !strings.Contains(all, `has no control named "cutoff"; susynth plugins`) || !strings.Contains(all, `did you mean "Gain"?`) {
 		t.Errorf("said %q", said())
 	}
-	if ps := s.Params("test"); len(ps) != 1 || ps[0].Name != "Gain" {
+	if ps := s.Params("test"); len(ps) != 2 || ps[0].Name != "Gain" || ps[1].Group != "Out/Shape" || ps[1].Flags != plugin.FlagStepped {
 		t.Errorf("params %v", ps)
+	}
+	// what it says of itself, and its words for a value, come when asked for
+	var d plugin.Desc
+	for ok, until := false, time.Now().Add(5*time.Second); !ok && time.Now().Before(until); time.Sleep(10 * time.Millisecond) {
+		d, ok = s.Describe("test")
+	}
+	if sh := d.Shapes[8]; sh.Kind != plugin.Options || len(sh.Options) != 3 || sh.Options[1].Label != "Hard" {
+		t.Errorf("describe: %+v", d)
+	}
+	var word string
+	for ok, until := false, time.Now().Add(5*time.Second); !ok && time.Now().Before(until); time.Sleep(10 * time.Millisecond) {
+		word, ok = s.Text("test", 8, 2)
+	}
+	if word != "Off" {
+		t.Errorf("the words for Mode 2: %q", word)
+	}
+	var now map[uint32]float64
+	for until := time.Now().Add(5 * time.Second); now == nil && time.Now().Before(until); time.Sleep(10 * time.Millisecond) {
+		now = s.Now("test")
+	}
+	if _, ok := now[7]; !ok || len(now) != 2 {
+		t.Errorf("every control's value now: %v", now)
+	}
+	if v, ok := s.ValueOf("test", 8, "Hard"); !ok || v != 1 {
+		t.Errorf("the value it shows as Hard: %v %v", v, ok)
+	}
+	if _, ok := s.ValueOf("test", 8, "Loud"); ok {
+		t.Error("Loud is no value of Mode")
+	}
+	if _, ok := s.Text("test", 7, 0.5); ok {
+		t.Error("Gain has no words, however often it is asked")
 	}
 }
 

@@ -122,6 +122,10 @@ type App struct {
 	plugTouched bool                       // a plug-in's sound was changed by hand since the set was opened
 	plugFavs    map[string]map[string]bool // each plug-in's favourite controls, kept with the set
 	asking      *plugAsk                   // the control a value is being typed for
+	plugModels  map[string]*plugModelEntry // each plug-in's controls, laid out
+	plugGen     int                        // goes up when a layout must be made again
+	plugFold    map[string]map[string]bool // groups opened or closed by hand, by plug-in
+	plugOver    map[string]plugOverride    // what the person changed of a plug-in's layout
 	setFile     string                     // the file the set was read from or saved to, when there is one
 	feed        *audio.Feed                // live audio input, when on (outputs.go)
 	inLate      time.Duration              // the input delay Ruby was last told

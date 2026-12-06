@@ -22,23 +22,6 @@ const (
 	ctlBigStep = 1.0 / 10 // Shift+←→: a tenth
 )
 
-// controlsOf is plug-in plug's controls whose names have find in them,
-// favourites first, each lot in the plug-in's own order.
-func (a *App) controlsOf(plug, find string) []plugin.Param {
-	if a.plugs == nil || plug == "" {
-		return nil
-	}
-	want := strings.ToLower(find)
-	var out []plugin.Param
-	for _, p := range a.plugs.Params(plug) {
-		if want == "" || strings.Contains(strings.ToLower(p.Name), want) {
-			out = append(out, p)
-		}
-	}
-	sort.SliceStable(out, func(i, j int) bool { return a.isFav(plug, out[i].Name) && !a.isFav(plug, out[j].Name) })
-	return out
-}
-
 func (a *App) isFav(plug, control string) bool { return a.plugFavs[plug][control] }
 
 // toggleFav makes a control a favourite, or not. Favourites are kept
@@ -58,19 +41,7 @@ func (a *App) toggleFav(plug string, c plugin.Param) {
 		a.say("★ "+c.Name+" is a favourite: it stays at the top · save the set to keep it", false)
 	}
 	a.plugTouched, a.dirty = true, true
-}
-
-// followControl keeps the cursor on control c when favourites move it.
-func (a *App) followControl(plug string, c plugin.Param) {
-	for i, p := range a.controlsOf(plug, a.ps.find) {
-		if p.ID == c.ID {
-			if a.page == pagePlugins && a.ps.plug == plug && a.scr != nil {
-				a.scr.MoveCursor(i - a.ps.sel) // Mint's cursor, on the page
-			}
-			a.ps.sel = i
-			return
-		}
-	}
+	a.plugGen++
 }
 
 // favList is the favourites as they are saved: names, in order.
@@ -86,6 +57,7 @@ func (a *App) favList() map[string][]string {
 }
 
 func (a *App) setFavs(saved map[string][]string) {
+	a.plugGen++
 	a.plugFavs = map[string]map[string]bool{}
 	for plug, names := range saved {
 		a.plugFavs[plug] = map[string]bool{}
@@ -100,6 +72,10 @@ func (a *App) setFavs(saved map[string][]string) {
 func (a *App) controlValue(plug string, c plugin.Param) (float64, bool) {
 	if v, ok := a.plugs.Values(plug)[c.ID]; ok {
 		return v, true
+	}
+	// what a preset, or the plug-in itself, left it at
+	if v, ok := a.plugs.Now(plug)[c.ID]; ok {
+		return v, false
 	}
 	return c.Default, false
 }
@@ -118,43 +94,49 @@ func slider(v, lo, hi float64, w int) string {
 	return strings.Repeat("━", at) + "●" + strings.Repeat("·", w-1-at)
 }
 
-// setControl sets a control now. It is not code: the plug-in's sound is
-// kept with the set when the set is saved.
-func (a *App) setControl(plug string, c plugin.Param, v float64) {
-	if a.plugs.Status(plug) != plugin.Ready {
-		a.say(plug+" is not ready yet", false)
-		return
-	}
-	v = math.Max(c.Min, math.Min(c.Max, v))
-	// 0.42, not 0.42000000000000004 after a step
-	v, _ = strconv.ParseFloat(strconv.FormatFloat(v, 'g', 10, 64), 64)
-	a.setPlug(plug, c.Name, v)
-	a.ps.ctl = nil
-	a.plugTouched, a.dirty = true, true
-	a.say(fmt.Sprintf("%s: %s is %s — save the set to keep it", plug, c.Name, num(v)), false)
-}
-
-// stepControl moves a control by part of its range.
-func (a *App) stepControl(plug string, c plugin.Param, part float64) {
-	v, _ := a.controlValue(plug, c)
-	a.setControl(plug, c, v+part*(c.Max-c.Min))
-}
-
 // plugAsk is the control a typed value is for, while it is asked.
 type plugAsk struct {
 	plug string
 	ctl  plugin.Param
 }
 
-// askControl asks for a value to type for a control.
+// askControl asks for a value to type for a control, in the plug-in's
+// own terms: Hz where it shows Hz.
 func (a *App) askControl(plug string, c plugin.Param) {
 	if a.plugs.Status(plug) != plugin.Ready {
 		a.say(plug+" is not ready yet", false)
 		return
 	}
-	v, _ := a.controlValue(plug, c)
+	label, now := a.askWords(plug, c)
 	a.asking = &plugAsk{plug, c}
-	a.startPrompt("plugval", fmt.Sprintf("%s (%s to %s): ", c.Name, num(c.Min), num(c.Max)), num(v))
+	a.startPrompt("plugval", label, now)
+}
+
+// askWords is the question a typed value answers, and the value now to
+// start from.
+func (a *App) askWords(plug string, c plugin.Param) (label, now string) {
+	m := a.plugModel(plug)
+	v, _ := a.controlValue(plug, c)
+	now = a.valueWords(plug, m, c, v)
+	if n := leadingNum(now); n != "" {
+		now = n
+	} else if _, ok := a.plugs.Text(plug, c.ID, v); ok {
+		now = "" // words with no number in them ("-inf dB"): nothing to edit
+	}
+	return fmt.Sprintf("%s (%s to %s): ", c.Name, a.valueWords(plug, m, c, c.Min), a.valueWords(plug, m, c, c.Max)), now
+}
+
+// leadingNum is the number s starts with, or "".
+func leadingNum(s string) string {
+	s = strings.TrimSpace(s)
+	i := 0
+	for i < len(s) && strings.ContainsRune("+-.0123456789", rune(s[i])) {
+		i++
+	}
+	if _, err := strconv.ParseFloat(s[:i], 64); err != nil {
+		return ""
+	}
+	return s[:i]
 }
 
 // typedControl is the answer to askControl.
@@ -164,12 +146,32 @@ func (a *App) typedControl(s string) {
 	if ask == nil || s == "" {
 		return
 	}
-	v, ok := parseControl(s, ask.ctl)
-	if !ok {
-		a.say(fmt.Sprintf("%q is not a number from %s to %s", s, num(ask.ctl.Min), num(ask.ctl.Max)), true)
+	a.setTyped(ask.plug, ask.ctl, s)
+}
+
+// setTyped sets a control from what was typed: a part of its range
+// ("50%"), else a value as the plug-in shows it ("440" where it shows
+// Hz), else, for a plug-in with no words for its values, the number.
+func (a *App) setTyped(plug string, c plugin.Param, s string) {
+	if strings.HasSuffix(strings.TrimSpace(s), "%") {
+		if v, ok := parseControl(s, c); ok {
+			a.setControl(plug, c, v)
+			return
+		}
+	}
+	if v, ok := a.plugs.ValueOf(plug, c.ID, s); ok {
+		a.setControl(plug, c, v)
 		return
 	}
-	a.setControl(ask.plug, ask.ctl, v)
+	v, _ := a.controlValue(plug, c)
+	if _, words := a.plugs.Text(plug, c.ID, v); !words {
+		if v, ok := parseControl(s, c); ok {
+			a.setControl(plug, c, v)
+			return
+		}
+	}
+	m := a.plugModel(plug)
+	a.say(fmt.Sprintf("%q is not a value of %s: it goes from %s to %s", s, c.Name, a.valueWords(plug, m, c, c.Min), a.valueWords(plug, m, c, c.Max)), true)
 }
 
 // parseControl reads a typed value: a number, or a percentage of the
@@ -188,44 +190,6 @@ func parseControl(s string, c plugin.Param) (float64, bool) {
 		return 0, false
 	}
 	return f, true
-}
-
-// controlKey is a key on control c of plug, wherever it is shown. It
-// reports whether the key was one of a control's.
-func (a *App) controlKey(plug string, c plugin.Param, k key) bool {
-	if k.alt {
-		return false
-	}
-	isRune := func(rs ...rune) bool {
-		for _, r := range rs {
-			if k.kind == kRune && k.r == r {
-				return true
-			}
-		}
-		return false
-	}
-	step := ctlStep
-	if k.shift {
-		step = ctlBigStep
-	}
-	switch {
-	case k.kind == kRight, isRune('+', '='):
-		a.stepControl(plug, c, step)
-	case k.kind == kLeft, isRune('-', '_'):
-		a.stepControl(plug, c, -step)
-	case isRune('f'):
-		a.toggleFav(plug, c)
-		a.followControl(plug, c)
-	case isRune('i'):
-		a.insertControlOf(plug, c)
-	case isRune('l'):
-		a.learn("plugin:" + plug + "\x1f" + c.Name)
-	case isRune('L'):
-		a.forget("plugin:" + plug + "\x1f" + c.Name)
-	default:
-		return false
-	}
-	return true
 }
 
 // insertControlOf puts a plugin_set line for a control at the end of the

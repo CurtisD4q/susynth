@@ -18,6 +18,7 @@
 package clap
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"math"
@@ -117,15 +118,15 @@ type cProcess struct {
 	inEvents, outEvents     uintptr
 }
 
-type cParamInfo struct { // blank fields keep clap_param_info's layout
-	id    uint32
-	_     uint32  // flags
-	_     uintptr // cookie
-	name  [256]byte
-	_     [1024]byte // module
-	min   float64
-	max   float64
-	deflt float64
+type cParamInfo struct { // clap_param_info's layout
+	id     uint32
+	flags  uint32
+	cookie uintptr
+	name   [256]byte
+	module [1024]byte
+	min    float64
+	max    float64
+	deflt  float64
 }
 
 type cParams struct{ count, getInfo, getValue, valueToText, textToValue, flush uintptr }
@@ -247,8 +248,8 @@ func (l *Lib) Plugins() []plugin.Info {
 		}
 		desc := (*cDescriptor)(cptr(d))
 		info := plugin.Info{Format: "clap", ID: cstr(desc.id), Name: cstr(desc.name), Vendor: cstr(desc.vendor),
-			Kind: plugin.Effect, Path: l.Path}
-		for _, f := range features(desc.features) {
+			Kind: plugin.Effect, Path: l.Path, Features: features(desc.features)}
+		for _, f := range info.Features {
 			if f == "instrument" {
 				info.Kind = plugin.Instrument
 			}
@@ -355,11 +356,13 @@ type Instance struct {
 	order   []uint32 // each event's time, to keep them sorted
 
 	// the plug-in's functions, bound once
-	fProcess  func(uintptr, uintptr) int32
-	fParamVal func(uintptr, uint32, *float64) bool
-	inEv      *cInputEvents
-	outEv     *cOutputEvents
-	proc      *cProcess
+	fProcess   func(uintptr, uintptr) int32
+	fParamVal  func(uintptr, uint32, *float64) bool
+	fValueText func(uintptr, uint32, float64, *byte, uint32) bool
+	cookies    map[uint32]uintptr // each control's cookie, by its id
+	inEv       *cInputEvents
+	outEv      *cOutputEvents
+	proc       *cProcess
 	// its audio ports, as it declares them: buffers for every one, though
 	// only the first of each direction (the main one) carries sound
 	key        []float32 // the sidechain for the next block (SetKey)
@@ -463,9 +466,100 @@ func (in *Instance) Params() []plugin.Param {
 		if k := strings.IndexByte(name, 0); k >= 0 {
 			name = name[:k]
 		}
-		out = append(out, plugin.Param{ID: pi.id, Name: name, Min: pi.min, Max: pi.max, Default: pi.deflt})
+		pm := plugin.Param{ID: pi.id, Name: name, Min: pi.min, Max: pi.max, Default: pi.deflt}
+		if in.cookies == nil {
+			in.cookies = map[uint32]uintptr{}
+		}
+		in.cookies[pi.id] = pi.cookie
+		pm.Group = strings.Trim(zstr(pi.module[:]), "/")
+		// CLAP_PARAM_IS_STEPPED, _PERIODIC, _HIDDEN, _READONLY, _BYPASS
+		for bit, f := range []plugin.ParamFlags{plugin.FlagStepped, plugin.FlagPeriodic, plugin.FlagHidden, plugin.FlagReadOnly, plugin.FlagBypass} {
+			if pi.flags&(1<<bit) != 0 {
+				pm.Flags |= f
+			}
+		}
+		out = append(out, pm)
 	}
 	return out
+}
+
+func zstr(b []byte) string {
+	if k := bytes.IndexByte(b, 0); k >= 0 {
+		b = b[:k]
+	}
+	return string(b)
+}
+
+// ValueText is plugin.Texter's: the plug-in's words for a value.
+func (in *Instance) ValueText(id uint32, v float64) (string, bool) {
+	if in.params == nil || in.params.valueToText == 0 {
+		return "", false
+	}
+	if in.fValueText == nil {
+		in.fValueText = bind[func(uintptr, uint32, float64, *byte, uint32) bool](in.params.valueToText)
+	}
+	var buf [256]byte
+	if !in.fValueText(in.pp, id, v, &buf[0], uint32(len(buf))) {
+		return "", false
+	}
+	return zstr(buf[:]), true
+}
+
+// TextValue is plugin.Valuer's: the value the plug-in reads from words.
+func (in *Instance) TextValue(id uint32, s string) (float64, bool) {
+	if in.params == nil || in.params.textToValue == 0 {
+		return 0, false
+	}
+	var pin runtime.Pinner
+	defer pin.Unpin()
+	var v float64
+	if !bind[func(uintptr, uint32, *byte, *float64) bool](in.params.textToValue)(in.pp, id, cbytes(&pin, s), &v) {
+		return 0, false
+	}
+	return v, true
+}
+
+// cRemoteControls is clap_plugin_remote_controls, and cRemotePage its
+// clap_remote_controls_page.
+type cRemoteControls struct{ count, get uintptr }
+type cRemotePage struct {
+	section [256]byte
+	_       uint32 // the page's id
+	name    [256]byte
+	params  [8]uint32
+	_       bool // it is for the preset now loaded
+}
+
+// Pages is plugin.Pager's: the pages of controls the plug-in has chosen.
+func (in *Instance) Pages() []plugin.Page {
+	ext := bind[func(uintptr, *byte) uintptr](in.p.getExtension)
+	for _, id := range []string{"clap.remote-controls/2", "clap.remote-controls.draft/2"} {
+		e := ext(in.pp, cbytes(&in.pin, id))
+		if e == 0 {
+			continue
+		}
+		rc := (*cRemoteControls)(cptr(e))
+		n := bind[func(uintptr) uint32](rc.count)(in.pp)
+		get := bind[func(uintptr, uint32, *cRemotePage) bool](rc.get)
+		var out []plugin.Page
+		for i := uint32(0); i < n && i < 256; i++ {
+			var pg cRemotePage
+			if !get(in.pp, i, &pg) {
+				continue
+			}
+			page := plugin.Page{Section: zstr(pg.section[:]), Name: zstr(pg.name[:])}
+			for _, id := range pg.params {
+				if id != math.MaxUint32 {
+					page.Params = append(page.Params, id)
+				}
+			}
+			if len(page.Params) > 0 {
+				out = append(out, page)
+			}
+		}
+		return out
+	}
+	return nil
 }
 
 // Value reads a parameter's value.
@@ -593,8 +687,18 @@ func (in *Instance) SetParam(id uint32, value float64, at int) {
 	ev := &in.pvals[in.nParams]
 	in.nParams++
 	*ev = cEventParam{h: cEventHeader{size: uint32(unsafe.Sizeof(cEventParam{})), time: uint32(max(at, 0)), kind: eventParam},
-		paramID: id, noteID: -1, port: -1, channel: -1, key: -1, value: value}
+		paramID: id, cookie: in.cookie(id), noteID: -1, port: -1, channel: -1, key: -1, value: value}
 	in.push(uintptr(unsafe.Pointer(ev)), at)
+}
+
+// cookie is what the plug-in gave with a control, to be handed back with
+// every change to it: some plug-ins find the control by it alone, and stop
+// when it is missing.
+func (in *Instance) cookie(id uint32) uintptr {
+	if in.cookies == nil {
+		in.Params() // reads them
+	}
+	return in.cookies[id]
 }
 
 // cAudioPorts is the clap.audio-ports extension: how many audio inputs and

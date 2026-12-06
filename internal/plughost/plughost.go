@@ -10,6 +10,11 @@
 //	scan                                     → plug<TAB>format<TAB>id<TAB>name<TAB>vendor<TAB>kind<TAB>path …
 //	load <path> <id>                         → loaded<TAB>handle<TAB>name<TAB>kind
 //	params <h>                               → param<TAB>id<TAB>name<TAB>min<TAB>max<TAB>default …
+//	                                           (then group, flags and steps, where the plug-in gives them)
+//	describe <h>                             → feature<TAB>name … shape<TAB>id<TAB>kind<TAB>steps<TAB>value=label␟… page<TAB>section<TAB>name<TAB>ids
+//	text <h> <id>=<value>;…                  → text<TAB>id<TAB>value<TAB>the plug-in's words for it …
+//	values <h>                               → v<TAB>id<TAB>value … every control's value now
+//	value <h> <id> <words>                   → value<TAB>id<TAB>the value the plug-in shows as those words (none: it cannot say)
 //	activate <h> <rate> <maxframes> [offline]  offline: rendering to a file, so take the time each block needs
 //	note <h> on|off <key> <velocity> <frame>
 //	set <h> <param id> <value> <frame>
@@ -187,7 +192,86 @@ func (h *host) do(f []string) error {
 			return err
 		}
 		for _, p := range in.Params() {
-			fmt.Fprintf(h.w, "param\t%d\t%s\t%g\t%g\t%g\n", p.ID, p.Name, p.Min, p.Max, p.Default)
+			fmt.Fprintf(h.w, "param\t%d\t%s\t%g\t%g\t%g\t%s\t%d\t%d\n", p.ID, oneLine(p.Name), p.Min, p.Max, p.Default, oneLine(p.Group), p.Flags, p.Steps)
+		}
+	case "describe":
+		in, err := h.inst(f[min(1, len(f)-1)])
+		if err != nil {
+			return err
+		}
+		d := plugin.Describe(in)
+		for _, ft := range d.Features {
+			fmt.Fprintf(h.w, "feature\t%s\n", oneLine(ft))
+		}
+		for _, p := range in.Params() { // in the controls' order
+			sh, ok := d.Shapes[p.ID]
+			if !ok {
+				continue
+			}
+			opts := make([]string, len(sh.Options))
+			for i, o := range sh.Options {
+				opts[i] = fmt.Sprintf("%g=%s", o.Value, oneLine(o.Label))
+			}
+			fmt.Fprintf(h.w, "shape\t%d\t%s\t%d\t%s\n", p.ID, sh.Kind, sh.N, strings.Join(opts, "\x1f"))
+		}
+		for _, pg := range d.Pages {
+			ids := make([]string, len(pg.Params))
+			for i, id := range pg.Params {
+				ids[i] = strconv.FormatUint(uint64(id), 10)
+			}
+			fmt.Fprintf(h.w, "page\t%s\t%s\t%s\n", oneLine(pg.Section), oneLine(pg.Name), strings.Join(ids, ","))
+		}
+	case "values":
+		in, err := h.inst(f[min(1, len(f)-1)])
+		if err != nil {
+			return err
+		}
+		if vr, ok := in.(interface {
+			Value(id uint32) (float64, bool)
+		}); ok {
+			for _, p := range in.Params() {
+				if v, ok := vr.Value(p.ID); ok {
+					fmt.Fprintf(h.w, "v\t%d\t%s\n", p.ID, strconv.FormatFloat(v, 'g', -1, 64))
+				}
+			}
+		}
+	case "value":
+		if err := need(f, 4); err != nil {
+			return err
+		}
+		in, err := h.inst(f[1])
+		if err != nil {
+			return err
+		}
+		id, _ := strconv.ParseUint(f[2], 10, 32)
+		for _, p := range in.Params() {
+			if p.ID == uint32(id) {
+				if v, ok := plugin.ValueFromText(in, p, f[3]); ok {
+					fmt.Fprintf(h.w, "value\t%d\t%s\n", id, strconv.FormatFloat(v, 'g', -1, 64))
+				}
+			}
+		}
+	case "text":
+		if err := need(f, 3); err != nil {
+			return err
+		}
+		in, err := h.inst(f[1])
+		if err != nil {
+			return err
+		}
+		tx, ok := in.(plugin.Texter)
+		if !ok {
+			return nil
+		}
+		for _, q := range strings.Split(f[2], ";") {
+			ids, vs, _ := strings.Cut(q, "=")
+			id, err := strconv.ParseUint(ids, 10, 32)
+			if err != nil {
+				continue
+			}
+			if t, ok := tx.ValueText(uint32(id), num(vs)); ok {
+				fmt.Fprintf(h.w, "text\t%d\t%s\t%s\n", id, vs, oneLine(t))
+			}
 		}
 	case "activate":
 		if err := need(f, 4); err != nil {
@@ -492,4 +576,14 @@ func decodeAudio(s string, buf []float32) error {
 	}
 	copy(buf, a)
 	return nil
+}
+
+// oneLine makes a plug-in's words safe for a line of the protocol.
+func oneLine(s string) string {
+	return strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r < ' ' || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, s))
 }

@@ -38,7 +38,7 @@ type key struct {
 }
 
 // keyFrom turns a key as Mint reads it into susynth's own. ok is false
-// for what susynth has no use for (a click, Shift+Tab).
+// for what susynth has no use for (a click).
 func keyFrom(k *mint.Key) (key, bool) {
 	if k == nil || k.Mouse != nil {
 		return key{}, false
@@ -81,6 +81,8 @@ func keyFrom(k *mint.Key) (key, bool) {
 			return mods(key{kind: kPgDn})
 		case "delete":
 			return mods(key{kind: kDelete})
+		case "btab":
+			return key{kind: kTab, shift: true}, true
 		}
 		return key{}, false
 	}

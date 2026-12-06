@@ -275,12 +275,12 @@ func (a *App) drawSidePlugins(f *frame, w, h int) {
 		})
 		return
 	}
-	what := "Controls"
 	if a.ps.presets {
-		what = "Presets"
+		line(1, "Presets of "+a.ps.plug, style{fg: th.Pane.fg, bg: th.Base.bg, bold: true})
+		a.drawPlugPanel(f, 2, w, h-2, a.tp.focus)
+		return
 	}
-	line(1, what+" of "+a.ps.plug, style{fg: th.Pane.fg, bg: th.Base.bg, bold: true})
-	a.drawPlugPanel(f, 2, w, h-2, a.tp.focus)
+	a.drawPlugPanel(f, 1, w, h-1, a.tp.focus)
 }
 
 // sidePlugKey is a key on the Plug-ins pane.
@@ -300,8 +300,8 @@ func (a *App) sidePlugKey(k key) {
 		case isRune('w'):
 			a.openPlugView(a.ps.plug)
 		case k.kind == kEnter && !a.ps.presets:
-			if cs := a.plugControls(); a.ps.sel >= 0 && a.ps.sel < len(cs) {
-				a.askControl(a.ps.plug, cs[a.ps.sel])
+			if c, ask := a.plugEnter(); ask {
+				a.askControl(a.ps.plug, c)
 			}
 		default:
 			a.plugPanelKey(k)

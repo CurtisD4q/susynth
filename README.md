@@ -507,10 +507,10 @@ stay held for the second key, and `Esc` changes nothing. The first four are numb
 * **Mixer**: the [Mixer page](#the-mixer-page)'s keys. A narrow pane shows a row for each strip.
 * **Sounds**: `↑` `↓` choose, `Enter` plays a preview, `←` `→` fold a group, `i` puts the example
   at the end of your set.
-* **Plug-ins**: the plug-ins your set plays. `Enter` opens one's controls, with the Plug-ins
-  page's keys: `←` `→` move a slider, `Enter` types a value, `f` makes it a favourite, `i` puts
-  it in your set as `plugin_set`, `s` its presets, and `Backspace` goes back. `w` opens the
-  plug-in in a window of its own. Every installed plug-in, presets and searching are on
+* **Plug-ins**: the plug-ins your set plays. `Enter` opens one's controls, laid out and with
+  the keys [as on the Plug-ins page](#a-plug-ins-controls): the Play strip, groups and grids
+  (a grid shows the columns that fit and follows the cursor). `Backspace` goes back, and `w`
+  opens the plug-in in a window of its own. Every installed plug-in and searching are on
   the [Plug-ins page](#the-plug-ins-page).
 
 The pane keeps its own place: the strip, sound or control it was on stays put when you visit the
@@ -783,20 +783,57 @@ instrument and effect installed, with its maker; the line at the bottom says whe
 
 ![The Plug-ins page: the plug-ins the set plays, the loops that play them and how each is doing, then everything installed with its type and maker](screenshots/plugins.png)
 
-`Enter` on a plug-in the set plays opens its controls, each with a slider and its value (`●`
-marks one the set has changed; `/` searches: some plug-ins have thousands). There:
+### A plug-in's controls
 
-* `←` `→` move the slider a small step, `Shift+←` `→` a big one, at once.
-* `Enter` asks for a value: a number (`0.65`, `440`) or a part of its range (`50%`).
-* `f` makes it a **favourite**: favourites come first, with a `★`, and are kept with the set.
+`Enter` on a plug-in the set plays opens its controls. A plug-in can have three controls or
+three thousand, so susynth lays them out from what the plug-in says of itself, the same way for
+every plug-in:
+
+* **The Play strip**, at the top: up to eight controls that matter most. They are the plug-in's
+  own pages of controls where it has them (Surge XT does: `Tab` shows the next page); otherwise
+  your favourites, then the ones susynth picks for that kind of plug-in: threshold, ratio,
+  attack and release for a compressor; cutoff, resonance and the envelope for a synth.
+* **Groups**, under it, that fold: `Enter` (or `←` `→`) on a heading opens and closes it, `Tab`
+  goes to the next heading, `z` folds them all and `Z` opens them. The groups are the plug-in's
+  own where it has them (the header says `groups from the plug-in`), and otherwise come from
+  the controls' names: everything called `Sidechain …` together.
+* **Grids**, for parts that repeat: an FM synth's operators, an equaliser's bands, a synth's
+  oscillators are one column each, with a row for each control they share. `↑` `↓` move down a
+  column, `[` `]` across, and `←` `→` change the cell.
+
+![Dexed's controls: the Play strip, then its groups, with the six operators open as a grid, a column each](screenshots/plugin-controls.png)
+
+Each control is shown as what it is, with its value in the plug-in's own words (`2.1 kHz`,
+`-12 dB`, `Bell`):
+
+| | | |
+|---|---|---|
+| a slider | `━━━━━●·····  2.1 kHz` | `←` `→` move it a small step, `Shift+←` `→` a big one |
+| on or off | `[x]` | `←` `→` or `Enter` flips it |
+| one of a few | `Peak [RMS] LPF SMA` | `←` `→` the next |
+| one of many | `‹ Bell ›` | `←` `→` the next; `Enter` lists them all |
+
+There, too:
+
+* `Enter` on a slider asks for a value, in the plug-in's own units: `440` where it shows Hz,
+  `-6` where it shows dB; or a part of its range (`50%`).
+* `f` makes a control a **favourite**: it leads the Play strip, with a `★`, and is kept with the
+  set. `h` puts a control in the Play strip, or takes it out, for every set.
+* `t` says what kind of plug-in it is, when susynth has it wrong (the header shows what it took
+  it for: `Dexed · FM synth`). The kind only chooses the Play strip.
 * `i` puts `plugin_set` for it in your set, and `l` ties a MIDI knob to it.
-* `s` swaps to the plug-in's presets, where `p` loads one and plays a note and `i` puts
-  `use_plugin …, preset:` in your set.
+* `/` searches the controls by name; `s` swaps to the plug-in's presets, where `p` loads one
+  and plays a note and `i` puts `use_plugin …, preset:` in your set.
 * `Esc` or `Backspace` goes back to the lists.
+
+A plug-in with few controls is simply a list of them. Controls that only change the plug-in's
+own picture (level meters, graphs) are kept apart, under **Screen only**. These choices are
+susynth's reading of the plug-in, and nothing in the plug-in is changed by them.
 
 | | |
 |---|---|
-| ![Dexed's controls, each with a slider: Feedback made a favourite, so it comes first with a ★, and Cutoff turned down to 0.84, with the MIDI knob cc21 learnt for it](screenshots/plugin-controls.png) **A plug-in's controls:** a slider for each, its value, `●` where the set has changed it, `★` favourites first; `cc21` is the MIDI knob learnt for it. | ![Presets saved for Dragonfly Hall Reverb with "hall" in their name, and the plug-in each is for](screenshots/plugin-presets.png) **A plug-in's presets:** `/` searches them; `p` loads one and plays it. |
+| ![An 8-band equaliser: its bands as a grid, a column a band, with the type of band 2 being chosen](screenshots/plugin-eq.png) **An equaliser:** the bands are a grid. | ![A compressor: threshold, ratio, attack, release, make-up gain and knee in the Play strip, the rest in groups](screenshots/plugin-compressor.png) **A compressor:** the Play strip has what you reach for. |
+| ![Odin 2: a Play strip of its filter and envelope, and groups made from its controls' names](screenshots/plugin-synth.png) **A synth with no groups of its own:** they come from its controls' names. | ![Presets saved for Dragonfly Hall Reverb with "hall" in their name, and the plug-in each is for](screenshots/plugin-presets.png) **A plug-in's presets:** `/` searches them; `p` loads one and plays it. |
 
 ### A plug-in's sound
 

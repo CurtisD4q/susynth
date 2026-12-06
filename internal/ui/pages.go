@@ -87,10 +87,12 @@ type pageState struct {
 	plug    string
 	find    string
 	ctl     [][]string
-	ctlAt   time.Time
-	ctlFor  string
 	presets bool // the plug-in's presets are shown, not its controls
 	plugAt  int  // in the pane: the plug-in whose controls are open, to go back to
+	col     int  // a plug-in's controls: the column the cursor is in, in a grid or a row of two
+	gcol    int  // the first column shown of a grid too wide to show whole
+	spage   int  // which page of the Play strip is shown
+	pw, ph  int  // the size the controls were last drawn at
 }
 
 // stepPage moves from a page by step, wrapping around the ends.
@@ -493,10 +495,12 @@ var helpLines = []helpLine{
 	{key: "stretch_mode: :beats", text: "with pitch_stretch: — keep drum hits sharp; :tones for melodies and voices; off is Sonic Pi's grains"},
 	{key: "record_input :take, 4", text: "record 4 beats of live input, lined up with the beat; sample :take plays it (Audio input on)"},
 	{key: "MIDI learn", text: "on a Mixer strip or a plug-in's control: l, then move a knob on your controller · L forgets it"},
-	{key: "", text: "its controls: ←→ change (Shift: bigger) · Enter type a value · f fav favourite · i insert as code · p play · / search · Esc back"},
+	{key: "", text: "its controls: a Play strip of the ones that matter, then groups that fold, and grids for parts that repeat (operators, bands)"},
+	{key: "", text: "←→ change (Shift: bigger) · Enter type a value in its own units, fold a group, pick from a list · Tab group, or the strip's next page"},
+	{key: "", text: "[ ] column in a grid · z Z fold, open all · f fav favourite · h play: in or out of the Play strip · t kind of plug-in · i insert as code · p play · / search · Esc back"},
 	{key: "", text: "s its presets: ↑↓ select · p play one · Enter insert it · s back to the controls · saving the set keeps each plug-in's sound"},
 	{key: "Tracks pane (Alt+c)", text: "↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · k stop · Enter go to its code · Esc back to the editor"},
-	{key: "the pane's tools (Alt+c)", text: "Mixer: its page's keys · Sounds: ↑↓ ⏎ preview ←→ fold i insert · Plug-ins: ⏎ controls, ←→ change, ⏎ type, f fav, ⌫ back, w window"},
+	{key: "the pane's tools (Alt+c)", text: "Mixer: its page's keys · Sounds: ↑↓ ⏎ preview ←→ fold i insert · Plug-ins: ⏎ controls, then their page's keys, ⌫ back, w window"},
 	{key: "a window (Alt+v 1-4)", text: "that page's keys, as above · q closes it"},
 	{key: "a pop-up", text: "↑↓ move in a list, type to filter it · ←→ choose between answers · y n yes or no · Enter confirm · Esc cancel"},
 	{text: ""},

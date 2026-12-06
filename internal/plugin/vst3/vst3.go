@@ -60,6 +60,7 @@ var (
 	iidEventList        = iid(0x3A2C4214, 0x346349FE, 0xB2C4F397, 0xB9695A44)
 	iidParameterChanges = iid(0xA4779663, 0x0BB64A56, 0xB44384A8, 0x466FEB9D)
 	iidParamValueQueue  = iid(0x01263A18, 0xED074F6F, 0x98C9D356, 0x4686F9BA)
+	iidUnitInfo         = iid(0x3D4BD6B5, 0x913A4FD2, 0xA886E768, 0xA5EB92C1)
 )
 
 // Results a call gives back, and the constants the calls take.
@@ -374,7 +375,8 @@ func (l *Lib) read() {
 			vendor = l.vendor
 		}
 		l.classes = append(l.classes, class{cid: ci.cid, info: plugin.Info{Format: "vst3", ID: strings.ToUpper(hex.EncodeToString(ci.cid[:])),
-			Name: cstring(ci.name[:]), Vendor: vendor, Kind: kind, Path: l.path}})
+			Name: cstring(ci.name[:]), Vendor: vendor, Kind: kind, Path: l.path,
+			Features: strings.FieldsFunc(cstring(ci.subCategories[:]), func(r rune) bool { return r == '|' })}})
 	}
 }
 
@@ -428,6 +430,7 @@ type Instance struct {
 	process func(uintptr, uintptr) int32
 	setPar  func(uintptr, uint32, float64) int32
 	getPar  func(uintptr, uint32) float64
+	parText func(uintptr, uint32, float64, *[128]uint16) int32
 }
 
 // busBuffers is one bus's channels: the samples and the table of pointers
@@ -506,6 +509,7 @@ func (l *Lib) New(id string) (*Instance, error) {
 func (in *Instance) readParams() {
 	n := int(call(in.ctrl, fnParamCount))
 	in.params = in.params[:0]
+	units := in.unitPaths()
 	for i := 0; i < n && i < 1<<16; i++ {
 		var pi cParamInfo
 		if call(in.ctrl, fnParamInfo, uintptr(i), uintptr(unsafe.Pointer(&pi))) != resultOK {
@@ -515,8 +519,99 @@ func (in *Instance) readParams() {
 		if pi.flags&(hidden|readOnly) != 0 {
 			continue
 		}
-		in.params = append(in.params, plugin.Param{ID: pi.id, Name: str16(pi.title[:]), Min: 0, Max: 1, Default: pi.defaultValue})
+		pm := plugin.Param{ID: pi.id, Name: str16(pi.title[:]), Min: 0, Max: 1, Default: pi.defaultValue}
+		pm.Group = units[pi.unitID]
+		if pi.stepCount > 0 {
+			pm.Steps = int(pi.stepCount)
+			pm.Flags |= plugin.FlagStepped
+		}
+		const wrap, bypass = 1 << 2, 1 << 16
+		if pi.flags&wrap != 0 {
+			pm.Flags |= plugin.FlagPeriodic
+		}
+		if pi.flags&bypass != 0 {
+			pm.Flags |= plugin.FlagBypass
+		}
+		in.params = append(in.params, pm)
 	}
+}
+
+// cUnitInfo is Steinberg::Vst::UnitInfo.
+type cUnitInfo struct {
+	id, parent int32
+	name       [128]uint16
+	programs   int32
+}
+
+// unitPaths is each unit's path from the top ("Oscillators/Osc 1"), by its
+// id: how a plug-in files its controls. The root unit has no name here.
+func (in *Instance) unitPaths() map[int32]string {
+	u := query(in.ctrl, &iidUnitInfo)
+	if u == 0 {
+		return nil
+	}
+	defer release(u)
+	const fnUnitCount, fnUnitInfo = 3, 4
+	n := int(call(u, fnUnitCount))
+	type unit struct {
+		parent int32
+		name   string
+	}
+	us := map[int32]unit{}
+	for i := 0; i < n && i < 4096; i++ {
+		var ui cUnitInfo
+		if call(u, fnUnitInfo, uintptr(i), uintptr(unsafe.Pointer(&ui))) == resultOK {
+			us[ui.id] = unit{ui.parent, str16(ui.name[:])}
+		}
+	}
+	out := map[int32]string{}
+	for id := range us {
+		var parts []string
+		for at, hops := id, 0; at != 0 && hops < 16; hops++ { // 0 is the root unit
+			x, ok := us[at]
+			if !ok {
+				break
+			}
+			if x.name != "" {
+				parts = append([]string{x.name}, parts...)
+			}
+			at = x.parent
+		}
+		out[id] = strings.Join(parts, "/")
+	}
+	return out
+}
+
+// TextValue is plugin.Valuer's: the value (0 to 1) the plug-in reads from
+// words.
+func (in *Instance) TextValue(id uint32, s string) (float64, bool) {
+	if in.ctrl == 0 {
+		return 0, false
+	}
+	const fnParamValueByString = 11
+	var buf [128]uint16
+	copy(buf[:127], utf16.Encode([]rune(s)))
+	var v float64
+	if bind[func(uintptr, uint32, *[128]uint16, *float64) int32](method(in.ctrl, fnParamValueByString))(in.ctrl, id, &buf, &v) != resultOK {
+		return 0, false
+	}
+	return v, true
+}
+
+// ValueText is plugin.Texter's: the plug-in's words for a value (0 to 1).
+func (in *Instance) ValueText(id uint32, v float64) (string, bool) {
+	if in.ctrl == 0 {
+		return "", false
+	}
+	if in.parText == nil {
+		const fnParamStringByValue = 10
+		in.parText = bind[func(uintptr, uint32, float64, *[128]uint16) int32](method(in.ctrl, fnParamStringByValue))
+	}
+	var buf [128]uint16
+	if in.parText(in.ctrl, id, v, &buf) != resultOK {
+		return "", false
+	}
+	return str16(buf[:]), true
 }
 
 // Info is plugin.Instance's.

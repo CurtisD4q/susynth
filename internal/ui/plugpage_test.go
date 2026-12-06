@@ -21,6 +21,13 @@ type fakePlugs struct {
 	sets      []string
 	presets   []string
 	kept      map[string]plughost.Saved
+	feats     []string
+	shapes    map[uint32]plugin.Shape
+	pages     []plugin.Page
+	text      func(id uint32, v float64) (string, bool)
+	valueOf   func(id uint32, words string) (float64, bool)
+	now       map[uint32]float64
+	params    map[string][]plugin.Param // more plug-ins' controls, by name
 }
 
 func (f *fakePlugs) Set(name, param string, v float64, at int) {
@@ -59,6 +66,9 @@ func (f *fakePlugs) Found() []plugin.Info {
 }
 func (f *fakePlugs) Scan() ([]plugin.Info, error) { f.scans++; return f.Found(), nil }
 func (f *fakePlugs) Params(name string) []plugin.Param {
+	if ps, ok := f.params[name]; ok {
+		return ps
+	}
 	if name != "Dexed" {
 		return nil
 	}
@@ -87,6 +97,22 @@ func (f *fakePlugs) ReloadPreset(name string) bool {
 	return name == "sfizz"
 }
 func (f *fakePlugs) Close() {}
+func (f *fakePlugs) Describe(name string) (plugin.Desc, bool) {
+	return plugin.Desc{Features: f.feats, Shapes: f.shapes, Pages: f.pages}, true
+}
+func (f *fakePlugs) Now(name string) map[uint32]float64 { return f.now }
+func (f *fakePlugs) ValueOf(name string, id uint32, words string) (float64, bool) {
+	if f.valueOf != nil {
+		return f.valueOf(id, words)
+	}
+	return 0, false
+}
+func (f *fakePlugs) Text(name string, id uint32, v float64) (string, bool) {
+	if f.text != nil {
+		return f.text(id, v)
+	}
+	return "", false
+}
 
 func plugApp(t *testing.T) (*App, *fakePlugs) {
 	t.Helper()
@@ -148,7 +174,7 @@ func TestPluginControls(t *testing.T) {
 	a, f := plugApp(t)
 	a.openPlug(nil, "Dexed")
 	text := strings.Join(a.drawText(140, 40), "\n")
-	for _, want := range []string{"Controls of Dexed", "Cutoff", "Algorithm", "0.4", "Lfo Rate", "━━━━━━━━●·"} {
+	for _, want := range []string{"Dexed · FM synth", "Cutoff", "Algorithm", "0.4", "Lfo Rate", "━━━━━━━━●·"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the controls should show %q\n%s", want, text)
 		}
@@ -157,11 +183,11 @@ func TestPluginControls(t *testing.T) {
 		t.Error("opening a plug-in's controls should load it")
 	}
 	a.finishPrompt("plugfind", "reso")
-	if cs := a.plugControls(); len(cs) != 1 || cs[0].Name != "Resonance" {
+	if cs := plugNames(a); len(cs) != 1 || cs[0] != "Resonance" {
 		t.Fatalf("searching for reso: %v", cs)
 	}
 	a.finishPrompt("plugfind", "")
-	a.ps.sel = 0 // Cutoff, which the set has at 0.4
+	onControl(t, a, "Cutoff") // which the set has at 0.4
 	a.plugKey(rk('i'))
 	if !strings.Contains(a.ed.Text(), `plugin_set "Dexed", "Cutoff", 0.4`) {
 		t.Errorf("i should insert the control at its present value:\n%s", a.ed.Text())
@@ -169,7 +195,7 @@ func TestPluginControls(t *testing.T) {
 	// + moves a control now; the sound is then kept with the set
 	a.gotoPage(pagePlugins)
 	a.openPlug(nil, "Dexed")
-	a.ps.sel = 0
+	onControl(t, a, "Cutoff")
 	a.plugKey(rk('+'))
 	if len(f.sets) != 1 || !strings.HasPrefix(f.sets[0], "Dexed Cutoff=0.42") || !a.dirty {
 		t.Errorf("+ should move the control a step: %v", f.sets)
@@ -234,4 +260,11 @@ func TestPlugCountAndLaneLabels(t *testing.T) {
 	if strings.Join(got, " ") != "bd_h snar cymb cym2 tom2" {
 		t.Errorf("lane labels: %v", got)
 	}
+}
+
+func (f *fakePlugs) Status(name string) plugin.Status {
+	if _, ok := f.params[name]; ok {
+		return plugin.Ready
+	}
+	return f.deskHost.Status(name)
 }

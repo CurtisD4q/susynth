@@ -31,6 +31,7 @@ typedef struct { bool (*save)(const clap_plugin_t *, const clap_ostream_t *); bo
 #define VOICES 16
 #define FX_LATE 32 // frames the effect below holds sound back by
 typedef struct { clap_plugin_t plugin; const clap_host_t *host; double rate, gain; int key[VOICES]; double phase[VOICES], vel[VOICES]; float held[2][FX_LATE]; int at; } synth_t;
+static int gain_cookie; // its address is the Gain control's cookie
 
 static const char *features[] = {"instrument", "synthesizer", NULL};
 static const clap_plugin_descriptor_t desc = {{1, 2, 0}, "org.susynth.testsynth", "Test Synth", "susynth", "", "", "", "1.0", "a sine per note", features};
@@ -59,7 +60,8 @@ static void handle(synth_t *s, const clap_event_header_t *h) {
     }
   } else if (h->type == 5) {
     const clap_event_param_value_t *pv = (const clap_event_param_value_t *)h;
-    if (pv->param_id == 7) s->gain = pv->value;
+    // as some real plug-ins do, it knows a control only by the cookie it gave with it
+    if (pv->cookie == &gain_cookie) s->gain = pv->value;
   }
 }
 
@@ -109,17 +111,31 @@ typedef struct { uint32_t (*get)(const clap_plugin_t *); } clap_plugin_latency_t
 static uint32_t fx_latency(const clap_plugin_t *p) { return FX_LATE; }
 static const clap_plugin_latency_t latency_ext = {fx_latency};
 
-static uint32_t params_count(const clap_plugin_t *p) { return 1; }
+static uint32_t params_count(const clap_plugin_t *p) { return 2; }
 static bool params_info(const clap_plugin_t *p, uint32_t i, clap_param_info_t *info) {
-  if (i != 0) return false;
+  if (i > 1) return false;
   memset(info, 0, sizeof *info);
-  info->id = 7; strcpy(info->name, "Gain"); strcpy(info->module, "Out");
+  if (i == 1) { // a list of three, declared stepped, that does nothing
+    info->id = 8; info->flags = 1; strcpy(info->name, "Mode"); strcpy(info->module, "/Out/Shape");
+    info->min_value = 0; info->max_value = 2; info->default_value = 0;
+    return true;
+  }
+  info->id = 7; info->cookie = &gain_cookie; strcpy(info->name, "Gain"); strcpy(info->module, "Out");
   info->min_value = 0; info->max_value = 1; info->default_value = 0.5;
   return true;
 }
-static bool params_value(const clap_plugin_t *p, uint32_t id, double *v) { if (id != 7) return false; *v = ((synth_t *)p->plugin_data)->gain; return true; }
-static bool params_to_text(const clap_plugin_t *p, uint32_t id, double v, char *b, uint32_t n) { return false; }
-static bool params_to_value(const clap_plugin_t *p, uint32_t id, const char *t, double *v) { return false; }
+static bool params_value(const clap_plugin_t *p, uint32_t id, double *v) { if (id == 8) { *v = 0; return true; } if (id != 7) return false; *v = ((synth_t *)p->plugin_data)->gain; return true; }
+static bool params_to_text(const clap_plugin_t *p, uint32_t id, double v, char *b, uint32_t n) {
+  static const char *modes[] = {"Soft", "Hard", "Off"};
+  if (id != 8 || v < 0 || v > 2 || n < 5) return false;
+  strcpy(b, modes[(int)(v + 0.5)]);
+  return true;
+}
+static bool params_to_value(const clap_plugin_t *p, uint32_t id, const char *t, double *v) {
+  if (id != 8) return false;
+  if (!strcmp(t, "Soft")) *v = 0; else if (!strcmp(t, "Hard")) *v = 1; else if (!strcmp(t, "Off")) *v = 2; else return false;
+  return true;
+}
 static void params_flush(const clap_plugin_t *p, const clap_input_events_t *in, const clap_output_events_t *out) {
   uint32_t n = in->size(in);
   for (uint32_t i = 0; i < n; i++) handle(p->plugin_data, in->get(in, i));

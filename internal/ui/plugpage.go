@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/CurtisD4q/min-base/clean"
 	txt "github.com/CurtisD4q/min-base/text"
@@ -35,6 +34,10 @@ type plugSession interface {
 	ReloadPreset(name string) bool
 	WantFX(name string)
 	Presets(name string) ([]plugin.Preset, bool)
+	Describe(name string) (plugin.Desc, bool)
+	Text(name string, id uint32, v float64) (string, bool)
+	ValueOf(name string, id uint32, words string) (float64, bool)
+	Now(name string) map[uint32]float64
 	Save() map[string]plughost.Saved
 	Keep(saved map[string]plughost.Saved)
 	Close()
@@ -74,11 +77,6 @@ func (a *App) plugInstalled() []plugin.Info {
 		}
 	}
 	return out
-}
-
-// plugControls is the open plug-in's controls that fit the search.
-func (a *App) plugControls() []plugin.Param {
-	return a.controlsOf(a.ps.plug, a.ps.find)
 }
 
 // loopsPlaying names the loops that play a plug-in now.
@@ -213,7 +211,7 @@ func (a *App) plugScreen(s *mint.Screen) {
 	}
 }
 
-// plugControlsScreen is one plug-in's controls.
+// plugControlsScreen is one plug-in's controls: its panel, the page wide.
 func (a *App) plugControlsScreen(s *mint.Screen) {
 	if a.ps.presets {
 		a.plugPresetsScreen(s)
@@ -221,73 +219,65 @@ func (a *App) plugControlsScreen(s *mint.Screen) {
 	}
 	name := a.ps.plug
 	a.wantPlug(name) // its controls can only be read once it is loaded
-	title := "Controls of " + name
-	if a.ps.find != "" {
-		title += ", with “" + a.ps.find + "”"
-	}
-	table := mint.Table(mint.TableOpts{
-		ID:      "plugctl",
-		Headers: []string{"Control", "", "Value"},
-		Columns: []mint.Column{{}, {}, {Right: true}},
-		Get: func() [][]string {
-			// thousands of rows are not made again for every frame
-			if time.Since(a.ps.ctlAt) < 500*time.Millisecond && a.ps.ctlFor == name+"\x00"+a.ps.find && a.ps.ctl != nil {
-				return a.ps.ctl
-			}
-			var rows [][]string
-			for _, p := range a.plugControls() {
-				v, _ := a.controlValue(name, p)
-				now := num(v)
-				if cc := a.learnt("plugin:" + name + "\x1f" + p.Name); cc != "" {
-					now += " " + cc
-				}
-				label := p.Name
-				if a.isFav(name, p.Name) {
-					label = "★ " + label
-				}
-				rows = append(rows, []string{label, slider(v, p.Min, p.Max, 20), now})
-			}
-			a.ps.ctl, a.ps.ctlAt, a.ps.ctlFor = rows, time.Now(), name+"\x00"+a.ps.find
-			return rows
-		},
-		Mark: func(i int, _ []string) mint.Mark {
-			if cs := a.plugControls(); i < len(cs) {
-				if _, set := a.controlValue(name, cs[i]); set {
-					return mint.Mark{Glyph: "●", Kind: mint.BadgeInfo} // the set has changed this one
-				}
-			}
-			return mint.Mark{}
-		},
-		OnSelect: func(c *mint.Ctx, i int, _ []string) {
-			if cs := a.plugControls(); i < len(cs) {
-				a.ctx = c
-				defer func() { a.ctx = nil }()
-				a.ps.sel = i
-				a.askControl(name, cs[i])
-			}
-		},
-		Empty: "",
-	})
-	s.Sections = []mint.Section{{Name: title, Rows: []mint.Row{table}}}
-	s.Refresh = func(s *mint.Screen) {
-		a.syncSel(s)
-		line := "←→ change it (Shift: bigger steps) · Enter types a value · f favourite · i puts it in your set · s presets · w its own window · / search · Esc back"
-		cs := a.plugControls()
-		switch st := a.plugs.Status(name); {
-		case st == plugin.Pending:
-			line = name + " is loading: its controls appear when it is ready · Esc goes back"
-		case st == plugin.Failed:
-			line = name + " would not load, so its controls cannot be read: " + fmt.Sprint(a.plugs.Err(name)) + " · Esc goes back"
-		case len(cs) == 0 && a.ps.find != "":
-			line = "no control of " + name + " has “" + a.ps.find + "” in its name · / searches again (empty shows them all)"
-		case len(cs) == 0:
-			line = name + " has no controls to set · Esc goes back"
-		case a.ps.sel >= 0 && a.ps.sel < len(cs):
-			c := cs[a.ps.sel]
-			line = fmt.Sprintf("%s: from %s to %s, starts at %s · ", c.Name, num(c.Min), num(c.Max), num(c.Default)) + line
+	s.Draw = a.paneDraw(func(f *frame, w, h int) (int, int) {
+		// the panel, then two lines on the control under the cursor and the keys
+		a.drawPlugPanel(f, 1, w, h-3, true)
+		for i, l := range wrapWords(a.plugHelp(name), w-2, 2) {
+			f.text(1, h-1+i, l, a.th.Muted, w-2)
 		}
-		s.Dock = []mint.Section{{Rows: []mint.Row{mint.Note(line)}}}
+		return -1, -1
+	})
+}
+
+// plugHelp is the lines under a plug-in's controls: the control under the
+// cursor, then the keys.
+func (a *App) plugHelp(name string) string {
+	switch st := a.plugs.Status(name); {
+	case st == plugin.Pending:
+		return name + " is loading: its controls appear when it is ready · Esc goes back"
+	case st == plugin.Failed:
+		return name + " would not load, so its controls cannot be read: " + fmt.Sprint(a.plugs.Err(name)) + " · Esc goes back"
 	}
+	keys := "←→ change (Shift: more) · Enter type a value · Tab next group · f favourite · h Play strip · t kind · i into your set · s presets · w window · / search · Esc back"
+	m, i, ok := a.plugCurrent()
+	if !ok {
+		return "Enter or ←→ folds and opens the group · z folds them all, Z opens them · " + keys
+	}
+	c := m.params[i]
+	what := fmt.Sprintf("from %s to %s", a.valueWords(name, m, c, c.Min), a.valueWords(name, m, c, c.Max))
+	if sh := m.shapes[c.ID]; len(sh.Options) > 0 {
+		what = txt.Count(len(sh.Options), "value")
+	}
+	return fmt.Sprintf("%s: %s, starts at %s · ", c.Name, what, a.valueWords(name, m, c, c.Default)) + keys
+}
+
+// wrapWords breaks s into at most n lines of w cells, at spaces; what
+// does not fit is cut with an ellipsis.
+func wrapWords(s string, w, n int) []string {
+	var lines []string
+	cur := ""
+	for _, word := range strings.Fields(s) {
+		switch {
+		case cur == "":
+			cur = word
+		case len([]rune(cur))+1+len([]rune(word)) <= w:
+			cur += " " + word
+		default:
+			lines = append(lines, cur)
+			cur = word
+		}
+	}
+	if cur != "" {
+		lines = append(lines, cur)
+	}
+	if len(lines) > n {
+		last := []rune(lines[n-1])
+		if len(last) > w-2 {
+			last = last[:max(0, w-2)]
+		}
+		lines = append(lines[:n-1], string(last)+" …")
+	}
+	return lines
 }
 
 // plugPresets is the presets of the plug-in shown, less those the search
@@ -536,10 +526,12 @@ func (a *App) plugKey(k key) {
 		case a.ps.presets:
 		case isRune('p'):
 			a.auditionPlug(a.ps.plug)
-		default:
-			if cs := a.plugControls(); a.ps.sel >= 0 && a.ps.sel < len(cs) {
-				a.controlKey(a.ps.plug, cs[a.ps.sel], k)
+		case k.kind == kEnter:
+			if c, ask := a.plugEnter(); ask {
+				a.askControl(a.ps.plug, c)
 			}
+		default:
+			a.plugPanelKey(k)
 		}
 		return
 	}

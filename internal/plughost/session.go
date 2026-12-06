@@ -92,6 +92,14 @@ type plug struct {
 
 	presets    []plugin.Preset
 	presetsGot int32 // 0 not asked, 1 asking, 2 listed
+	desc       plugin.Desc
+	descGot    int32              // as presetsGot
+	texts      map[textKey]string // values' words, as the plug-in gives them ("": asked, none)
+	textWant   map[textKey]bool
+	textBusy   bool
+	now        map[uint32]float64 // every control's value, as last read
+	nowAt      time.Time
+	nowBusy    bool
 	failed     error
 	early      map[string]float64 // controls set before it had loaded, by name
 	preset     string             // the preset file a set asked for, and
@@ -600,6 +608,211 @@ func (s *Session) Presets(name string) (list []plugin.Preset, ok bool) {
 	return p.presets, true
 }
 
+// Describe is what a plug-in says of itself (its features, its controls'
+// shapes, its pages), once it has been asked: the first call for a ready
+// plug-in starts the asking, and ok is false until the answer is in.
+func (s *Session) Describe(name string) (d plugin.Desc, ok bool) {
+	p := s.plug(name)
+	if p == nil || !p.life.State().Sounding() {
+		return plugin.Desc{}, false
+	}
+	if atomic.CompareAndSwapInt32(&p.descGot, 0, 1) {
+		read := func() {
+			p.lock <- struct{}{}
+			defer func() { <-p.lock }()
+			lines, err := p.ask(120*time.Second, "describe\t1")
+			if err != nil {
+				atomic.StoreInt32(&p.descGot, 0)
+				return
+			}
+			d := ParseDesc(lines)
+			p.evmu.Lock()
+			p.desc = d
+			p.evmu.Unlock()
+			atomic.StoreInt32(&p.descGot, 2)
+		}
+		if s.cfg.Wait {
+			read()
+		} else {
+			go read()
+		}
+	}
+	if atomic.LoadInt32(&p.descGot) != 2 {
+		return plugin.Desc{}, false
+	}
+	p.evmu.Lock()
+	defer p.evmu.Unlock()
+	return p.desc, true
+}
+
+// ParseDesc reads the answer to describe.
+func ParseDesc(lines []string) plugin.Desc {
+	d := plugin.Desc{Shapes: map[uint32]plugin.Shape{}}
+	for _, l := range lines {
+		f := strings.Split(l, "\t")
+		switch {
+		case f[0] == "feature" && len(f) >= 2:
+			d.Features = append(d.Features, f[1])
+		case f[0] == "shape" && len(f) >= 5:
+			id, _ := strconv.ParseUint(f[1], 10, 32)
+			sh := plugin.Shape{Kind: plugin.ShapeKind(f[2])}
+			sh.N, _ = strconv.Atoi(f[3])
+			for _, o := range strings.Split(f[4], "\x1f") {
+				if v, label, ok := strings.Cut(o, "="); ok {
+					sh.Options = append(sh.Options, plugin.Option{Value: num(v), Label: label})
+				}
+			}
+			d.Shapes[uint32(id)] = sh
+		case f[0] == "page" && len(f) >= 4:
+			pg := plugin.Page{Section: f[1], Name: f[2]}
+			for _, x := range strings.Split(f[3], ",") {
+				if id, err := strconv.ParseUint(x, 10, 32); err == nil {
+					pg.Params = append(pg.Params, uint32(id))
+				}
+			}
+			d.Pages = append(d.Pages, pg)
+		}
+	}
+	return d
+}
+
+type textKey struct {
+	id uint32
+	v  float64
+}
+
+// Text is the plug-in's own words for a control's value ("2.1 kHz"). The
+// first call for a value asks for it, and ok is false until it is known.
+func (s *Session) Text(name string, id uint32, v float64) (string, bool) {
+	p := s.plug(name)
+	if p == nil || !p.life.State().Sounding() {
+		return "", false
+	}
+	k := textKey{id, v}
+	p.evmu.Lock()
+	defer p.evmu.Unlock()
+	if t, ok := p.texts[k]; ok {
+		return t, t != ""
+	}
+	if p.texts == nil || len(p.texts) > 8192 {
+		p.texts = map[textKey]string{}
+	}
+	if p.textWant == nil {
+		p.textWant = map[textKey]bool{}
+	}
+	p.textWant[k] = true
+	if !p.textBusy {
+		p.textBusy = true
+		go p.readTexts()
+	}
+	return "", false
+}
+
+// Now is every control's value as the plug-in has it: what a preset or
+// its own start left there, not only what the set has set. It is read at
+// most every two seconds, and only while it is being asked for; nil until
+// the first reading is in.
+func (s *Session) Now(name string) map[uint32]float64 {
+	p := s.plug(name)
+	if p == nil || !p.life.State().Sounding() {
+		return nil
+	}
+	p.evmu.Lock()
+	defer p.evmu.Unlock()
+	if !p.nowBusy && time.Since(p.nowAt) > 2*time.Second {
+		p.nowBusy = true
+		go func() {
+			p.lock <- struct{}{}
+			lines, err := p.ask(5*time.Second, "values\t1")
+			<-p.lock
+			var now map[uint32]float64
+			if err == nil {
+				now = make(map[uint32]float64, len(lines))
+				for _, l := range lines {
+					if f := strings.Split(l, "\t"); f[0] == "v" && len(f) >= 3 {
+						id, _ := strconv.ParseUint(f[1], 10, 32)
+						now[uint32(id)] = num(f[2])
+					}
+				}
+			}
+			p.evmu.Lock()
+			if now != nil {
+				p.now = now
+			}
+			p.nowAt, p.nowBusy = time.Now(), false
+			p.evmu.Unlock()
+		}()
+	}
+	return p.now // replaced whole, never changed: safe to read
+}
+
+// ValueOf is the value of a control that the plug-in shows as words
+// ("440 Hz", "2.5"); ok is false when it cannot say.
+func (s *Session) ValueOf(name string, id uint32, words string) (float64, bool) {
+	p := s.plug(name)
+	words = strings.Join(strings.Fields(words), " ")
+	if p == nil || !p.life.State().Sounding() || words == "" {
+		return 0, false
+	}
+	p.lock <- struct{}{}
+	lines, err := p.ask(3*time.Second, "value\t1\t%d\t%s", id, words)
+	<-p.lock
+	if err != nil {
+		return 0, false
+	}
+	for _, l := range lines {
+		if f := strings.Split(l, "\t"); f[0] == "value" && len(f) >= 3 {
+			return num(f[2]), true
+		}
+	}
+	return 0, false
+}
+
+// readTexts asks for the values' words that are wanted, until none are.
+func (p *plug) readTexts() {
+	for {
+		p.evmu.Lock()
+		var keys []textKey
+		for k := range p.textWant {
+			keys = append(keys, k)
+			if len(keys) == 64 {
+				break
+			}
+		}
+		if len(keys) == 0 {
+			p.textBusy = false
+			p.evmu.Unlock()
+			return
+		}
+		for _, k := range keys {
+			delete(p.textWant, k)
+			p.texts[k] = "" // asked: not asked again, whatever comes back
+		}
+		p.evmu.Unlock()
+		qs := make([]string, len(keys))
+		for i, k := range keys {
+			qs[i] = fmt.Sprintf("%d=%s", k.id, strconv.FormatFloat(k.v, 'g', -1, 64))
+		}
+		p.lock <- struct{}{}
+		lines, err := p.ask(5*time.Second, "text\t1\t%s", strings.Join(qs, ";"))
+		<-p.lock
+		if err != nil {
+			p.evmu.Lock()
+			p.textBusy = false
+			p.evmu.Unlock()
+			return
+		}
+		p.evmu.Lock()
+		for _, l := range lines {
+			if f := strings.Split(l, "\t"); f[0] == "text" && len(f) >= 4 {
+				id, _ := strconv.ParseUint(f[1], 10, 32)
+				p.texts[textKey{uint32(id), num(f[2])}] = f[3]
+			}
+		}
+		p.evmu.Unlock()
+	}
+}
+
 // Preset has a plug-in load a preset file (a .vstpreset, for a VST3
 // plug-in): now if it is ready, or as soon as it is. Asking again for the
 // one it has does nothing.
@@ -692,6 +905,11 @@ func (p *plug) setup() error {
 		}
 		id, _ := strconv.ParseUint(f[1], 10, 32)
 		pm := plugin.Param{ID: uint32(id), Name: f[2], Min: num(f[3]), Max: num(f[4]), Default: num(f[5])}
+		if len(f) >= 9 {
+			fl, _ := strconv.Atoi(f[7])
+			pm.Group, pm.Flags = f[6], plugin.ParamFlags(fl)
+			pm.Steps, _ = strconv.Atoi(f[8])
+		}
 		plist = append(plist, pm)
 		if k := plugin.ParamKey(pm.Name); k != "" {
 			if _, dup := byKey[k]; !dup {

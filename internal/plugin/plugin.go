@@ -41,6 +41,9 @@ type Info struct {
 	Kind   Kind   `json:"kind"`
 	// Path is the file or bundle it was found in.
 	Path string `json:"path"`
+	// Features are what the plug-in says it is: CLAP's features
+	// ("synthesizer", "reverb"), VST3's sub-categories ("Fx", "EQ").
+	Features []string `json:"features,omitempty"`
 }
 
 // Param is one of a plug-in's controls.
@@ -50,6 +53,13 @@ type Param struct {
 	Min     float64 `json:"min"`
 	Max     float64 `json:"max"`
 	Default float64 `json:"default"`
+	// Group is where the plug-in files it: CLAP's module path, VST3's
+	// unit, parts joined by "/". Empty when it says nothing.
+	Group string     `json:"group,omitempty"`
+	Flags ParamFlags `json:"flags,omitempty"`
+	// Steps is how many steps it moves in, when the plug-in says (VST3);
+	// 0 otherwise.
+	Steps int `json:"steps,omitempty"`
 }
 
 // Instance is a loaded plug-in. Every format's instances speak this.
