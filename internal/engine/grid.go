@@ -71,7 +71,7 @@ func (e *Engine) HeardAt(t time.Time) (float64, bool) {
 	if e.wallBegin.IsZero() {
 		return 0, false
 	}
-	s := e.samplesAtBegin + int64(t.Sub(e.wallBegin).Seconds()*SampleRate) - e.sinkLate - e.mixLate()
+	s := e.samplesAtBegin + int64(t.Sub(e.wallBegin).Seconds()*SampleRate) - e.sinkLate - e.sinkMiss - e.mixLate()
 	return float64(s) / SampleRate, true
 }
 

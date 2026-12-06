@@ -7,6 +7,8 @@ import (
 	"time"
 
 	txt "github.com/CurtisD4q/min-base/text"
+
+	"github.com/susynth/susynth/internal/audio"
 )
 
 // The output delay's tap test. susynth plays a run of clicks and you tap
@@ -39,6 +41,13 @@ func (a *App) outDelay() time.Duration {
 		return 0
 	}
 	return a.sink.Latency() + time.Duration(a.cfg.OutputDelay[a.sink.Name()])*time.Millisecond
+}
+
+// isHeard says whether the output tells susynth what has been heard, so
+// its delay is measured rather than guessed.
+func (a *App) isHeard() bool {
+	_, ok := a.sink.(audio.Heard)
+	return ok
 }
 
 // setOutOffset sets the current output's added delay, in milliseconds,
@@ -116,10 +125,10 @@ func (a *App) pollTap() {
 	case spread > tapUneven:
 		a.say(fmt.Sprintf("the taps were uneven (±%.0f ms): Enter to try again", spread*1000), true)
 	default:
-		was := a.outDelay()
+		was := a.outDelay() + a.eng.OutputMiss()
 		a.setOutOffset(a.cfg.OutputDelay[a.sink.Name()] + int(math.Round(late*1000)))
 		a.say(fmt.Sprintf("output delay %d ms (was %d): heard %+.0f ms from where the line had it · ←→ to fine-tune",
-			a.outDelay().Milliseconds(), was.Milliseconds(), late*1000), false)
+			(a.outDelay()+a.eng.OutputMiss()).Milliseconds(), was.Milliseconds(), late*1000), false)
 	}
 }
 

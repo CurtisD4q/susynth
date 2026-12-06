@@ -48,7 +48,7 @@ type settingRow struct{ label, hint string }
 
 var settingRows = [numSettings]settingRow{
 	setTheme:       {"Theme", "default-dark, large (projector), contrast (washed-out projectors), or a shared theme: nord, gruvbox, catppuccin, tokyo-night…"},
-	setAudio:       {"Audio output", "auto = built-in (native), then PipeWire/PulseAudio/ALSA players; none = silent (recording still works)"},
+	setAudio:       {"Audio output", "auto = PulseAudio/PipeWire's server, which says what has been heard so the piano roll's line meets the sound; else built-in (native), then the ALSA player; none = silent (recording still works)"},
 	setOutDelay:    {"Output delay", "how late this output plays what susynth gives it: raise it if notes are heard after the piano roll's line, lower it if before · ←→ 5 ms · Enter: tap Space along to clicks and susynth works it out"},
 	setInput:       {"Audio input", "live input for sound_in, live_audio and record_input, from the system's default input · it holds as little in hand as this machine allows"},
 	setTempo:       {"Tempo (BPM)", "bar counter and MIDI clock until your code calls use_bpm (Sonic Pi starts at 60)"},
@@ -94,8 +94,15 @@ func (a *App) settingValue(i int) string {
 		if a.sink == nil || a.sink.Name() == "none" {
 			return "no output"
 		}
-		v := fmt.Sprintf("%d ms", a.outDelay().Milliseconds())
-		if off := a.cfg.OutputDelay[a.sink.Name()]; off != 0 {
+		miss := a.eng.OutputMiss()
+		v := fmt.Sprintf("%d ms", (a.outDelay() + miss).Milliseconds())
+		off := a.cfg.OutputDelay[a.sink.Name()]
+		switch {
+		case a.isHeard() && off != 0:
+			v += fmt.Sprintf(" (measured %d %+d)", (a.sink.Latency() + miss).Milliseconds(), off)
+		case a.isHeard():
+			v += " (measured)"
+		case off != 0:
 			v += fmt.Sprintf(" (%s's %d %+d)", a.sink.Name(), a.sink.Latency().Milliseconds(), off)
 		}
 		return v + " · Enter: tap along"

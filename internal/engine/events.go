@@ -81,11 +81,12 @@ func (e *Engine) wallAt(abs int64) time.Time {
 
 // heardDelay is how much later than the wall clock's run of samples the
 // sound is heard: the output's delay, and, while the internal synth plays,
-// what the mix holds back (the limiter's look-ahead, delay compensation).
+// what the mix holds back (the limiter's look-ahead, delay compensation)
+// and how far the output's own guess at its delay has been found out.
 func (e *Engine) heardDelay() time.Duration {
 	d := e.outputDelay
 	if e.internal {
-		d += time.Duration(e.mixLate()) * time.Second / SampleRate
+		d += time.Duration(e.mixLate()+e.sinkMiss) * time.Second / SampleRate
 	}
 	return d
 }

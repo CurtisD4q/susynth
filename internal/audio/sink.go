@@ -1,5 +1,7 @@
-// Package audio sends rendered PCM to the system. The default "native" backend
-// uses oto (no external programs, no cgo). If it cannot open a device, the
+// Package audio sends rendered PCM to the system. Where a PulseAudio or
+// PipeWire server answers, "auto" plays to it over its own protocol, which
+// says where playback has got to; otherwise the "native" backend uses oto
+// (no external programs, no cgo), and if it cannot open a device, the
 // engine falls back to piping raw PCM into pw-cat, paplay or aplay.
 package audio
 
@@ -38,7 +40,7 @@ var backends = []backend{
 func Available() []string {
 	out := []string{"native"}
 	for _, b := range backends {
-		if _, err := exec.LookPath(b.bin); err == nil {
+		if _, err := exec.LookPath(b.bin); err == nil || (b.name == "pulseaudio" && lowLatencyWorks()) {
 			out = append(out, b.name)
 		}
 	}
@@ -61,6 +63,14 @@ func Open(name string) (Sink, error) {
 		}
 		return s, nil
 	}
+	if name == "auto" {
+		// a PulseAudio or PipeWire server: play to it over its own
+		// protocol, which says where playback has got to, so the playhead
+		// meets the sound (the native output can only guess)
+		if s, err := openPulseOut(); err == nil {
+			return s, nil
+		}
+	}
 	var nativeErr error
 	if name == "auto" || name == "native" {
 		s, err := openNative()
@@ -75,6 +85,14 @@ func Open(name string) (Sink, error) {
 	for _, b := range backends {
 		if name != "auto" && name != b.name {
 			continue
+		}
+		if b.name == "pulseaudio" {
+			// over the server's own protocol: it says where playback has
+			// got to (paplay starts a second or more late, by a different
+			// amount each time); paplay if that fails
+			if s, err := openPulseOut(); err == nil {
+				return s, nil
+			}
 		}
 		path, err := exec.LookPath(b.bin)
 		if err != nil {

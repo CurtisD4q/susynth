@@ -132,10 +132,16 @@ type Engine struct {
 	voices     []*Voice
 	seedCtr    uint32
 
-	samples   int64   // frames rendered so far
-	lead      int64   // frames rendered but not yet audible (for the playhead)
-	sinkLate  int64   // frames the output takes to play what it is given (SetSinkLatency)
-	clicks    []int64 // the tap test's clicks still to play (Clicks)
+	samples  int64   // frames rendered so far
+	lead     int64   // frames rendered but not yet audible (for the playhead)
+	sinkLate int64   // frames the output takes to play what it is given (SetSinkLatency)
+	clicks   []int64 // the tap test's clicks still to play (Clicks)
+	// heardFrom, when the output can say what has been heard (SetHeardFrom):
+	// sinkMiss is how much later than its guess it really plays, in frames
+	heardFrom func() (int64, time.Time, bool)
+	sinkGuess int64
+	sinkMiss  int64
+	missKnown bool
 	hushed    bool
 	underruns int
 
@@ -1040,6 +1046,8 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 	}()
 	e.mu.Lock()
 	e.sinkLate = int64(sinkLatency.Seconds() * SampleRate)
+	e.sinkMiss, e.missKnown = 0, false
+	heardFrom := e.heardFrom
 	e.mu.Unlock()
 	var written int64
 	tick := time.NewTicker(every)
@@ -1067,8 +1075,20 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 			}
 			written += int64(block)
 		}
+		var miss int64
+		var missOK bool
+		if heardFrom != nil {
+			if h, at, ok := heardFrom(); ok {
+				// how far the speakers are behind the wall clock's run of
+				// frames, against how far the output's guess has them
+				miss, missOK = int64(at.Sub(begin).Seconds()*SampleRate)-h, true
+			}
+		}
 		e.mu.Lock()
-		e.lead = written - heard + e.sinkLate
+		if missOK {
+			e.followMiss(miss - e.sinkGuess)
+		}
+		e.lead = written - heard + e.sinkLate + e.sinkMiss
 		e.mu.Unlock()
 	}
 }
@@ -1080,6 +1100,37 @@ func (e *Engine) SetSinkLatency(d time.Duration) {
 	e.mu.Lock()
 	e.sinkLate = int64(d.Seconds() * SampleRate)
 	e.mu.Unlock()
+}
+
+// SetHeardFrom gives the next Run an output that says how many of the
+// frames written to it have been heard (f), and the delay it guesses it
+// has (guess): the playhead then follows the sound, however far the guess
+// is out. nil goes back to the guess alone.
+func (e *Engine) SetHeardFrom(f func() (int64, time.Time, bool), guess time.Duration) {
+	e.mu.Lock()
+	e.heardFrom, e.sinkGuess = f, int64(guess.Seconds()*SampleRate)
+	e.mu.Unlock()
+}
+
+// followMiss takes a new reading of how far the output's guess is out. A
+// reading close to the last one moves it an eighth of the way, so the
+// playhead does not shake with the server's answers; a jump (sound held up
+// at the server, or caught up) is taken at once.
+func (e *Engine) followMiss(m int64) {
+	jump := int64(SampleRate / 50)
+	if !e.missKnown || m-e.sinkMiss > jump || e.sinkMiss-m > jump {
+		e.sinkMiss, e.missKnown = m, true
+		return
+	}
+	e.sinkMiss += (m - e.sinkMiss) / 8
+}
+
+// OutputMiss is how much later than its own guess the output plays, as
+// measured while Run goes on (0 for an output that cannot say).
+func (e *Engine) OutputMiss() time.Duration {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return time.Duration(e.sinkMiss) * time.Second / SampleRate
 }
 
 // heardNow is the sample leaving the speakers now: what is rendered, less

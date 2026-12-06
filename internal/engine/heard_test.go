@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"math"
 	"testing"
 	"time"
@@ -53,5 +54,39 @@ func TestSetSinkLatencyMovesThePlayhead(t *testing.T) {
 	e.SetSinkLatency(250 * time.Millisecond)
 	if h, _ := e.HeardAt(now); math.Abs(h-(0.75-look)) > 1e-4 {
 		t.Fatalf("heard at %v s, want %v", h, 0.75-look)
+	}
+}
+
+// An output that says what has been heard moves the playhead to it: here
+// the speakers are 300 ms behind the wall clock, where the output guessed
+// 100 ms.
+func TestPlayheadFollowsWhatTheOutputHeard(t *testing.T) {
+	e := New()
+	begin := time.Now()
+	e.SetHeardFrom(func() (int64, time.Time, bool) {
+		now := time.Now()
+		return int64((now.Sub(begin) - 300*time.Millisecond).Seconds() * SampleRate), now, true
+	}, 100*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
+	defer cancel()
+	if err := e.Run(ctx, func([]float32) error { return nil }, 100*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	if m := e.OutputMiss(); m < 190*time.Millisecond || m > 210*time.Millisecond {
+		t.Fatalf("measured the output %v later than its guess, want 200ms", m)
+	}
+}
+
+// Readings close together are smoothed; a jump is taken at once.
+func TestFollowMiss(t *testing.T) {
+	e := New()
+	e.followMiss(4800)
+	e.followMiss(4800 + 80)
+	if e.sinkMiss != 4810 {
+		t.Fatalf("smoothed to %d, want 4810", e.sinkMiss)
+	}
+	e.followMiss(9600)
+	if e.sinkMiss != 9600 {
+		t.Fatalf("a jump gave %d, want 9600", e.sinkMiss)
 	}
 }

@@ -344,6 +344,11 @@ func (a *App) startAudio(name string) {
 	}
 	a.sink = s
 	a.eng.SetLowLatency(audio.LowLatency(s))
+	if h, ok := s.(audio.Heard); ok { // the playhead follows the sound itself
+		a.eng.SetHeardFrom(h.Heard, s.Latency())
+	} else {
+		a.eng.SetHeardFrom(nil, 0)
+	}
 	defer a.applyOutputs()
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel

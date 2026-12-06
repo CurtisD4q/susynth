@@ -3,51 +3,85 @@
 package audio
 
 import (
+	"errors"
 	"sync"
 	"time"
 
 	"github.com/jfreymuth/pulse"
+	"github.com/jfreymuth/pulse/proto"
 )
 
 // The lowlatency output plays through PulseAudio (or PipeWire's PulseAudio
 // server) over its own protocol, asking for a 10 ms buffer where the other
 // outputs keep 60 to 120 ms. With it the engine renders close to what is
 // heard, so live input comes back out soon enough to play along to. A busy
-// machine is likelier to click with it than with the others.
+// machine is likelier to click with it than with the others. The
+// pulseaudio output is the same with the usual buffers.
 
 const lowLatencyName = "lowlatency"
 
+// pulseSink plays through PulseAudio (or PipeWire's PulseAudio server)
+// over its own protocol. As the lowlatency output it keeps 10 ms with the
+// server and drops the oldest sound past pulseOutMax, so it never falls
+// behind; as the pulseaudio output it keeps 60 ms, and Write waits while
+// pulseAhead is queued, as the other players do. Either way it asks the
+// server where playback has got to (Heard), so the playhead follows the
+// sound and not a guess at the server's delay.
 type pulseSink struct {
 	c    *pulse.Client
 	play *pulse.PlaybackStream
+	name string
+	low  bool // lowlatency: drop the oldest, never wait
 
-	mu  sync.Mutex
-	buf []float32
+	mu     sync.Mutex
+	more   *sync.Cond // Write waits on it while pulseAhead is queued
+	buf    []float32
+	closed bool
+	stop   chan struct{}
+	track  playTrack
 }
 
 const (
 	pulseOutLatency = 10 * time.Millisecond
-	// pulseOutMax is the most it keeps unplayed; past it the oldest goes,
-	// so sound never falls behind when the clocks drift
+	// pulseOutMax is the most the lowlatency output keeps unplayed; past
+	// it the oldest goes, so sound never falls behind when the clocks drift
 	pulseOutMax = 48000 * 60 / 1000 * 2
+
+	pulseLatency = 60 * time.Millisecond  // the pulseaudio output's buffer with the server
+	pulseAhead   = 100 * time.Millisecond // and what it keeps queued here
+	pulseAsk     = 50 * time.Millisecond  // how often it asks where playback is
 )
 
 func lowLatencyWorks() bool { return systemInputWorks() }
 
-func openLowLatency() (Sink, error) {
+func openLowLatency() (Sink, error) { return openPulse(lowLatencyName, true) }
+
+// openPulseOut is the pulseaudio output over the server's protocol.
+func openPulseOut() (Sink, error) { return openPulse("pulseaudio", false) }
+
+func openPulse(name string, low bool) (Sink, error) {
 	c, err := pulse.NewClient(pulse.ClientApplicationName("susynth"), pulse.ClientTimeout(2*time.Second))
+	if err != nil { // once more: a server can turn away one try and take the next
+		c, err = pulse.NewClient(pulse.ClientApplicationName("susynth"), pulse.ClientTimeout(2*time.Second))
+	}
 	if err != nil {
 		return nil, err
 	}
-	s := &pulseSink{c: c}
+	s := &pulseSink{c: c, name: name, low: low, stop: make(chan struct{})}
+	s.more = sync.NewCond(&s.mu)
+	lat := pulseLatency
+	if low {
+		lat = pulseOutLatency
+	}
 	play, err := c.NewPlayback(pulse.Float32Reader(s.read), pulse.PlaybackStereo, pulse.PlaybackSampleRate(48000),
-		pulse.PlaybackLatency(pulseOutLatency.Seconds()), pulse.PlaybackMediaName("susynth"))
+		pulse.PlaybackLatency(lat.Seconds()), pulse.PlaybackMediaName("susynth"))
 	if err != nil {
 		c.Close()
 		return nil, err
 	}
 	s.play = play
 	play.Start()
+	go s.ask()
 	return s, nil
 }
 
@@ -57,26 +91,85 @@ func (s *pulseSink) read(p []float32) (int, error) {
 	s.mu.Lock()
 	n := copy(p, s.buf)
 	s.buf = append(s.buf[:0], s.buf[n:]...)
+	s.more.Broadcast()
 	s.mu.Unlock()
 	clear(p[n:])
+	s.track.gave(len(p)/2, (len(p)-n)/2)
 	return len(p), nil
 }
 
-func (s *pulseSink) Name() string           { return lowLatencyName }
-func (s *pulseSink) Latency() time.Duration { return pulseOutLatency }
+// ask asks the server, every pulseAsk, which frame is leaving the
+// speakers: what it has read of the stream, less the sink's own delay.
+func (s *pulseSink) ask() {
+	t := time.NewTicker(pulseAsk)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.stop:
+			return
+		case <-t.C:
+		}
+		var r proto.GetPlaybackLatencyReply
+		sent := time.Now()
+		if err := s.c.RawRequest(&proto.GetPlaybackLatency{StreamIndex: s.play.StreamIndex(), Time: protoTime(sent)}, &r); err != nil {
+			continue
+		}
+		back := time.Now()
+		if back.Sub(sent) > 20*time.Millisecond {
+			continue // too slow an answer to say when it was true
+		}
+		at := sent.Add(back.Sub(sent) / 2)
+		frame := r.ReadIndex/8 - int64(r.Latency)*48000/1_000_000
+		s.track.report(frame, at)
+	}
+}
+
+func protoTime(t time.Time) proto.Time {
+	return proto.Time{Seconds: uint32(t.Unix()), Microseconds: uint32(t.Nanosecond() / 1000)}
+}
+
+func (s *pulseSink) Name() string { return s.name }
+
+// Latency is the guess until the server has said where playback is; the
+// engine then follows Heard.
+func (s *pulseSink) Latency() time.Duration {
+	if s.low {
+		return pulseOutLatency
+	}
+	return pulseLatency + pulseAhead/2
+}
+
+func (s *pulseSink) Heard() (int64, time.Time, bool) { return s.track.Heard() }
 
 func (s *pulseSink) Write(frames []float32) error {
 	s.mu.Lock()
-	s.buf = append(s.buf, frames...)
-	if over := len(s.buf) - pulseOutMax; over > 0 {
-		over += over & 1
-		s.buf = append(s.buf[:0], s.buf[over:]...)
+	defer s.mu.Unlock()
+	if !s.low {
+		max := int(pulseAhead.Seconds()*48000) * 2
+		for len(s.buf) > max && !s.closed {
+			s.more.Wait()
+		}
 	}
-	s.mu.Unlock()
+	if s.closed {
+		return errors.New("audio output closed")
+	}
+	s.buf = append(s.buf, frames...)
+	if s.low {
+		if over := len(s.buf) - pulseOutMax; over > 0 {
+			over += over & 1
+			s.buf = append(s.buf[:0], s.buf[over:]...)
+			s.track.dropped(over / 2)
+		}
+	}
 	return nil
 }
 
 func (s *pulseSink) Close() error {
+	s.mu.Lock()
+	s.closed = true
+	s.more.Broadcast()
+	s.mu.Unlock()
+	close(s.stop)
 	s.play.Stop()
 	s.play.Close()
 	s.c.Close()

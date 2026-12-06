@@ -170,7 +170,9 @@ in about a second.
 ![The first launch: the editor is ready while the title says Ruby is compiling](screenshots/coldstart.png)
 
 Audio is built in (PulseAudio/PipeWire, ALSA, CoreAudio, WASAPI via oto), with a fallback to
-`pw-cat`/`paplay`/`aplay`. With nothing, it runs silent and `^R` still records a WAV.
+`pw-cat`/`paplay`/`aplay`. With nothing, it runs silent and `^R` still records a WAV. On Linux
+with PulseAudio or PipeWire, susynth plays to the sound server directly and asks it what has
+been heard, so the piano roll's line meets the sound.
 
 ## Guide: play live
 
@@ -386,7 +388,8 @@ Press `Alt+r` then `2` to swap the Tracks pane for a live piano roll. It scrolls
   note on a bar always begins on its bar line. Notes played end to end take turns at a second shade, so you can tell them apart.
   If your terminal's font draws part blocks with gaps, set **Piano roll motion** to `steps` in
   Settings and it moves a whole character at a time
-* if notes are heard before or after they reach the bright line, set **Output delay** in
+* the line follows the sound itself through PulseAudio or PipeWire. With another output, if
+  notes are heard before or after they reach the bright line, set **Output delay** in
   Settings: press `Enter` on it and tap `Space` on each of the clicks it plays, and susynth
   works out how late your output plays and moves the line to meet the sound (`←→` fine-tune it
   5 ms at a time). It's kept for each audio output

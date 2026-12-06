@@ -271,7 +271,7 @@ func (a *App) inputLatency() time.Duration {
 	}
 	d := a.feed.Latency() + a.eng.RunAhead()
 	if a.sink != nil {
-		d += a.outDelay()
+		d += a.outDelay() + a.eng.OutputMiss()
 	}
 	return d
 }
