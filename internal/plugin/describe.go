@@ -4,6 +4,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // What a plug-in says about its controls beyond their names and ranges,
@@ -135,21 +136,45 @@ type Pager interface {
 // Describe reads what in says of itself. It asks for many values' words,
 // so it is for the helper's main thread, not the audio.
 func Describe(in Instance) Desc {
+	params := in.Params()
+	d := DescribeHead(in)
+	for from := 0; from < len(params); {
+		from = DescribeShapes(in, params, from, 0, d.Shapes)
+	}
+	return d
+}
+
+// DescribeHead is what a plug-in says of itself as a whole: its features
+// and its pages. Shapes are left for DescribeShapes.
+func DescribeHead(in Instance) Desc {
 	d := Desc{Features: in.Info().Features, Shapes: map[uint32]Shape{}}
+	if pg, ok := in.(Pager); ok {
+		d.Pages = pg.Pages()
+	}
+	return d
+}
+
+// DescribeShapes works out the shapes of params, from the one at from,
+// into shapes, until it has spent budget (0: no limit). It is the place
+// to go on from: len(params) when it has finished. One control is always
+// done, so it gets there.
+func DescribeShapes(in Instance, params []Param, from int, budget time.Duration, shapes map[uint32]Shape) int {
 	tx, _ := in.(Texter)
-	for _, p := range in.Params() {
+	start := time.Now()
+	for i := from; i < len(params); i++ {
+		if budget > 0 && i > from && time.Since(start) >= budget {
+			return i
+		}
+		p := params[i]
 		var text func(float64) (string, bool)
 		if tx != nil {
 			text = func(v float64) (string, bool) { return tx.ValueText(p.ID, v) }
 		}
 		if s := ShapeOf(p, text); s.Kind != Continuous {
-			d.Shapes[p.ID] = s
+			shapes[p.ID] = s
 		}
 	}
-	if pg, ok := in.(Pager); ok {
-		d.Pages = pg.Pages()
-	}
-	return d
+	return len(params)
 }
 
 // ShapeOf works out a control's shape. text gives the plug-in's words for
@@ -219,12 +244,28 @@ func ShapeOf(p Param, text func(float64) (string, bool)) Shape {
 // values, then change, is a list of options.
 func plateaus(p Param, say func(float64) (string, bool)) Shape {
 	span := p.Max - p.Min
-	const coarse = 16
+	// The words are looked at on a grid of fine steps, but only where they
+	// change: at every coarse step, then halving between two that differ.
+	// A plug-in can be slow to give words, so few are asked for.
+	const fine, coarse = 512, 32
+	words := map[int]string{}
+	failed := false
+	at := func(i int) string {
+		if l, ok := words[i]; ok {
+			return l
+		}
+		l, ok := say(p.Min + span*float64(i)/fine)
+		if !ok {
+			failed = true
+		}
+		words[i] = l
+		return l
+	}
 	seen := map[string]bool{}
 	numbers, whole := true, true
-	for i := 0; i <= coarse; i++ {
-		l, ok := say(p.Min + span*float64(i)/coarse)
-		if !ok {
+	for i := 0; i <= fine; i += fine / coarse {
+		l := at(i)
+		if failed {
 			return Shape{}
 		}
 		seen[l] = true
@@ -234,37 +275,52 @@ func plateaus(p Param, say func(float64) (string, bool)) Shape {
 			whole = false
 		}
 	}
-	if len(seen) < 2 || (len(seen) > coarse && !whole) {
-		return Shape{} // a different word at every point, and not whole numbers: a slider
+	switch {
+	case len(seen) < 2:
+		return Shape{}
+	case whole && len(seen) > 8:
+		// whole numbers, many: a slider that moves a step at a time
+		lo, _ := strconv.ParseFloat(leadingNumber(at(0)), 64)
+		hi, _ := strconv.ParseFloat(leadingNumber(at(fine)), 64)
+		if n := int(math.Abs(hi - lo)); n > 1 && n <= fine/2 {
+			return Shape{Kind: Steps, N: n}
+		}
+		return Shape{} // more whole numbers than could be steps of their own (20 Hz to 20 kHz): a slider
+	case len(seen) > 24:
+		return Shape{} // a different word at nearly every point: a slider
 	}
-	// Few words: find each word's run of values, and take its middle.
-	const fine = 512
+	// Few words: find where each changes to the next.
+	var edges []int // the first grid step of each new word
+	var split func(lo, hi int)
+	split = func(lo, hi int) {
+		if at(lo) == at(hi) || failed {
+			return
+		}
+		if hi-lo == 1 {
+			edges = append(edges, hi)
+			return
+		}
+		mid := (lo + hi) / 2
+		split(lo, mid)
+		split(mid, hi)
+	}
+	for i := 0; i < fine; i += fine / coarse {
+		split(i, i+fine/coarse)
+	}
+	if failed || len(edges)+1 > 64 {
+		return Shape{}
+	}
 	type run struct {
 		from, to int
 		label    string
 	}
-	var runs []run
-	start, last := 0, ""
-	for i := 0; i <= fine; i++ {
-		l, ok := say(p.Min + span*float64(i)/fine)
-		if !ok {
-			return Shape{}
-		}
-		if i == 0 {
-			last = l
-		}
-		if l != last {
-			runs = append(runs, run{start, i - 1, last})
-			start, last = i, l
-		}
-		if !numeric(l) {
-			numbers = false
-		}
+	runs := make([]run, 0, len(edges)+1)
+	from := 0
+	for _, e := range edges {
+		runs = append(runs, run{from, e - 1, at(from)})
+		from = e
 	}
-	runs = append(runs, run{start, fine, last})
-	if len(runs) < 2 || len(runs) > 129 {
-		return Shape{}
-	}
+	runs = append(runs, run{from, fine, at(from)})
 	var opts []Option
 	for k, r := range runs {
 		if r.to == r.from && k != 0 && k != len(runs)-1 {
@@ -272,24 +328,14 @@ func plateaus(p Param, say func(float64) (string, bool)) Shape {
 		}
 		// its value: where a list of this many would put it, if that is in
 		// its run; else the run's middle
-		at := float64(k) / float64(len(runs)-1)
-		if at*fine < float64(r.from) || at*fine > float64(r.to) {
-			at = float64(r.from+r.to) / 2 / fine
+		v := float64(k) / float64(len(runs)-1)
+		if v*fine < float64(r.from) || v*fine > float64(r.to) {
+			v = float64(r.from+r.to) / 2 / fine
 		}
-		opts = append(opts, Option{p.Min + span*at, r.label})
+		opts = append(opts, Option{p.Min + span*v, r.label})
 	}
-	if numbers {
-		for _, o := range opts {
-			if f, err := strconv.ParseFloat(leadingNumber(o.Label), 64); err != nil || f != math.Trunc(f) {
-				return Shape{} // 0.1, 0.2…: a slider shown coarsely
-			}
-		}
-		if len(opts) > 8 { // whole numbers, many: a slider that moves a step at a time
-			return Shape{Kind: Steps, N: len(opts) - 1}
-		}
-	}
-	if len(opts) < 2 || len(opts) > 64 {
-		return Shape{}
+	if numbers && !whole {
+		return Shape{} // 0.1, 0.2…: a slider shown coarsely
 	}
 	if len(opts) == 2 && onOff(opts[0].Label, opts[1].Label) {
 		return Shape{Kind: Toggle, Options: opts}

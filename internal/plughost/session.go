@@ -69,10 +69,16 @@ type plug struct {
 
 	// lock is held by whoever is talking to the helper: one question, then
 	// its answer.
-	lock  chan struct{}
-	h     *helper.Helper
-	lines chan string
-	owed  int // answers a late Tick did not wait for
+	lock chan struct{}
+	h    *helper.Helper
+	// asking is set while the lock is held for a short question (between):
+	// a block of sound waits for it to be answered rather than go silent.
+	asking atomic.Bool
+	// ticked is told each time a block of sound has been made: right after,
+	// the helper is idle for the longest, the time to ask it something.
+	ticked chan struct{}
+	lines  *lineQueue
+	owed   int // answers a late Tick did not wait for
 
 	mem   *shm.Region
 	info  plugin.Info
@@ -187,8 +193,8 @@ func (s *Session) want(name string, fx bool) {
 		s.mu.Unlock()
 		return
 	}
-	p := &plug{s: s, fx: fx, name: strings.TrimSpace(name), life: plugin.NewLifecycle(), lock: make(chan struct{}, 1),
-		lines: make(chan string, 1024), sets: map[uint32]float64{}, keys: map[int]bool{}}
+	p := &plug{s: s, fx: fx, name: strings.TrimSpace(name), life: plugin.NewLifecycle(), lock: make(chan struct{}, 1), ticked: make(chan struct{}, 1),
+		lines: newLineQueue(), sets: map[uint32]float64{}, keys: map[int]bool{}}
 	s.plugs[key(name)] = p
 	s.order = append(s.order, p)
 	s.mu.Unlock()
@@ -408,12 +414,7 @@ func (p *plug) load() {
 	p.lock <- struct{}{}
 	defer func() { <-p.lock }()
 	h, err := StartHost(HostConfig{Path: s.cfg.Path, Env: s.cfg.Env,
-		OnLine: func(l string) {
-			select {
-			case p.lines <- l:
-			default: // nobody is reading: drop it and keep the helper moving
-			}
-		},
+		OnLine:    p.lines.push,
 		OnRestart: func(int, string) { p.crashed(false) },
 		OnFail:    func(string) { p.crashed(true) },
 	})
@@ -618,14 +619,19 @@ func (s *Session) Describe(name string) (d plugin.Desc, ok bool) {
 	}
 	if atomic.CompareAndSwapInt32(&p.descGot, 0, 1) {
 		read := func() {
-			p.lock <- struct{}{}
-			defer func() { <-p.lock }()
-			lines, err := p.ask(120*time.Second, "describe\t1")
-			if err != nil {
-				atomic.StoreInt32(&p.descGot, 0)
-				return
+			// in pieces, each between two blocks of sound
+			d := plugin.Desc{Shapes: map[uint32]plugin.Shape{}}
+			for at := 0; at >= 0; {
+				var lines []string
+				var err error
+				p.between(func() { lines, err = p.ask(10*time.Second, "describe\t1\t%d", at) })
+				if err != nil {
+					atomic.StoreInt32(&p.descGot, 0)
+					return
+				}
+				parseDescInto(&d, lines)
+				at = nextOf(lines, at)
 			}
-			d := ParseDesc(lines)
 			p.evmu.Lock()
 			p.desc = d
 			p.evmu.Unlock()
@@ -648,6 +654,25 @@ func (s *Session) Describe(name string) (d plugin.Desc, ok bool) {
 // ParseDesc reads the answer to describe.
 func ParseDesc(lines []string) plugin.Desc {
 	d := plugin.Desc{Shapes: map[uint32]plugin.Shape{}}
+	parseDescInto(&d, lines)
+	return d
+}
+
+// nextOf is where an answer given in pieces goes on from, -1 when it has
+// finished. A piece that would not move on ends it too.
+func nextOf(lines []string, at int) int {
+	for _, l := range lines {
+		if f := strings.Split(l, "\t"); f[0] == "next" && len(f) >= 2 {
+			if n, err := strconv.Atoi(f[1]); err == nil && n > at {
+				return n
+			}
+		}
+	}
+	return -1
+}
+
+// parseDescInto adds a piece of the answer to describe to d.
+func parseDescInto(d *plugin.Desc, lines []string) {
 	for _, l := range lines {
 		f := strings.Split(l, "\t")
 		switch {
@@ -673,7 +698,6 @@ func ParseDesc(lines []string) plugin.Desc {
 			d.Pages = append(d.Pages, pg)
 		}
 	}
-	return d
 }
 
 type textKey struct {
@@ -722,18 +746,22 @@ func (s *Session) Now(name string) map[uint32]float64 {
 	if !p.nowBusy && time.Since(p.nowAt) > 2*time.Second {
 		p.nowBusy = true
 		go func() {
-			p.lock <- struct{}{}
-			lines, err := p.ask(5*time.Second, "values\t1")
-			<-p.lock
-			var now map[uint32]float64
-			if err == nil {
-				now = make(map[uint32]float64, len(lines))
+			now := map[uint32]float64{}
+			for at := 0; at >= 0; { // in pieces, each between two blocks of sound
+				var lines []string
+				var err error
+				p.between(func() { lines, err = p.ask(5*time.Second, "values\t1\t%d", at) })
+				if err != nil {
+					now = nil
+					break
+				}
 				for _, l := range lines {
 					if f := strings.Split(l, "\t"); f[0] == "v" && len(f) >= 3 {
 						id, _ := strconv.ParseUint(f[1], 10, 32)
 						now[uint32(id)] = num(f[2])
 					}
 				}
+				at = nextOf(lines, at)
 			}
 			p.evmu.Lock()
 			if now != nil {
@@ -754,9 +782,9 @@ func (s *Session) ValueOf(name string, id uint32, words string) (float64, bool) 
 	if p == nil || !p.life.State().Sounding() || words == "" {
 		return 0, false
 	}
-	p.lock <- struct{}{}
-	lines, err := p.ask(3*time.Second, "value\t1\t%d\t%s", id, words)
-	<-p.lock
+	var lines []string
+	var err error
+	p.between(func() { lines, err = p.ask(3*time.Second, "value\t1\t%d\t%s", id, words) })
 	if err != nil {
 		return 0, false
 	}
@@ -775,7 +803,7 @@ func (p *plug) readTexts() {
 		var keys []textKey
 		for k := range p.textWant {
 			keys = append(keys, k)
-			if len(keys) == 64 {
+			if len(keys) == 16 { // a few at a time: answered between two blocks of sound
 				break
 			}
 		}
@@ -793,9 +821,9 @@ func (p *plug) readTexts() {
 		for i, k := range keys {
 			qs[i] = fmt.Sprintf("%d=%s", k.id, strconv.FormatFloat(k.v, 'g', -1, 64))
 		}
-		p.lock <- struct{}{}
-		lines, err := p.ask(5*time.Second, "text\t1\t%s", strings.Join(qs, ";"))
-		<-p.lock
+		var lines []string
+		var err error
+		p.between(func() { lines, err = p.ask(5*time.Second, "text\t1\t%s", strings.Join(qs, ";")) })
 		if err != nil {
 			p.evmu.Lock()
 			for _, k := range keys {
@@ -936,10 +964,7 @@ func (p *plug) setup() error {
 // crashed is called when the helper has ended: it is running again (or,
 // gone, has been given up on).
 func (p *plug) crashed(gone bool) {
-	select {
-	case p.lines <- crashLine: // wake whoever waits for an answer
-	default:
-	}
+	p.lines.push(crashLine) // wake whoever waits for an answer
 	if st := p.life.State(); st == plugin.Closed || st == plugin.Found || st == plugin.Loaded {
 		return // it never got as far as playing; load is dealing with it
 	}
@@ -960,14 +985,7 @@ func (p *plug) crashed(gone bool) {
 			return
 		}
 		p.life.To(plugin.Recovering)
-	drain:
-		for {
-			select {
-			case <-p.lines:
-			default:
-				break drain
-			}
-		}
+		p.lines.clear()
 		err := p.setup()
 		if err == nil && p.state != nil {
 			_, err = p.ask(30*time.Second, "restore\t1\t%s", base64.StdEncoding.EncodeToString(p.state))
@@ -1026,16 +1044,10 @@ func (p *plug) answer(until time.Time) ([]string, error) {
 	t := time.NewTimer(time.Until(until))
 	defer t.Stop()
 	for {
-		var l string
-		select {
-		case l = <-p.lines: // what has arrived always counts, even past the time
-		default:
-			select {
-			case l = <-p.lines:
-			case <-t.C:
-				p.owed++
-				return got, errLate
-			}
+		l, ok := p.lines.next(t.C) // what has arrived always counts, even past the time
+		if !ok {
+			p.owed++
+			return got, errLate
 		}
 		switch {
 		case l == "ok":
@@ -1164,19 +1176,13 @@ func (s *Session) Tick(frames int) {
 			p.stale()
 			continue
 		}
-		if s.cfg.Wait {
-			p.lock <- struct{}{}
-		} else {
-			select {
-			case p.lock <- struct{}{}:
-			default:
-				p.stale()
-				p.blocks.Add(1)
-				p.late.Add(1)
-				s.blocks.Add(1)
-				s.late.Add(1)
-				continue // being saved or restored: silent for this block
-			}
+		if !p.take(s.cfg.Wait, until) {
+			p.stale()
+			p.blocks.Add(1)
+			p.late.Add(1)
+			s.blocks.Add(1)
+			s.late.Add(1)
+			continue // being saved or restored: silent for this block
 		}
 		if p.owed > 0 {
 			// still working on an earlier block; take what has arrived
@@ -1231,7 +1237,66 @@ func (s *Session) Tick(frames int) {
 			s.once("tick:"+key(p.name), true, "plug-in %s: %v", p.info.Name, err)
 		}
 		<-p.lock
+		p.made()
 	}
+}
+
+// take takes the helper for a block of sound, by until at the latest. A
+// short question being answered (between) is waited for; a long job (a
+// save, a restore, a restart) is not, and take reports false.
+func (p *plug) take(wait bool, until time.Time) bool {
+	if wait {
+		p.lock <- struct{}{}
+		return true
+	}
+	select {
+	case p.lock <- struct{}{}:
+		return true
+	default:
+	}
+	if !p.asking.Load() {
+		return false
+	}
+	t := time.NewTimer(min(time.Until(until), 2*chunkWait))
+	defer t.Stop()
+	select {
+	case p.lock <- struct{}{}:
+		return true
+	case <-t.C:
+		return false
+	}
+}
+
+// chunkWait is the most a short question keeps the helper: the helper's
+// own piece (2 ms) and the time its answer takes to come back.
+const chunkWait = 5 * time.Millisecond
+
+// made says a block of sound has been made, for between.
+func (p *plug) made() {
+	select {
+	case p.ticked <- struct{}{}:
+	default:
+	}
+}
+
+// between runs fn with the helper to itself, right after a block of sound
+// has been made, so that it is answered before the next block is wanted.
+// fn must be quick: one question that the helper answers in a piece. With
+// no sound being made (nothing plays it, or a render), it does not wait.
+func (p *plug) between(fn func()) {
+	if !p.s.cfg.Wait {
+		select {
+		case <-p.ticked:
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	p.lock <- struct{}{}
+	p.asking.Store(true)
+	defer func() {
+		p.asking.Store(false)
+		<-p.lock
+	}()
+	fn()
 }
 
 // Process is plugin.FXHost's: a block goes through an effect and comes
@@ -1251,16 +1316,13 @@ func (s *Session) Process(name string, buf, side []float32) bool {
 		s.late.Add(1)
 		return false
 	}
-	if s.cfg.Wait {
-		p.lock <- struct{}{}
-	} else {
-		select {
-		case p.lock <- struct{}{}:
-		default:
-			return late() // being saved or restored
-		}
+	if !p.take(s.cfg.Wait, time.Now().Add(s.cfg.Late)) {
+		return late() // being saved or restored
 	}
-	defer func() { <-p.lock }()
+	defer func() {
+		<-p.lock
+		p.made()
+	}()
 	if p.mem == nil { // sound reaches an effect through shared memory only
 		s.once("fxmem:"+key(p.name), true, "plug-in %s: effects need shared memory, which this system did not give; the sound goes by unchanged", p.info.Name)
 		return false

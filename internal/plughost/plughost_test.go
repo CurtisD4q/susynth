@@ -94,6 +94,12 @@ func TestHostPlaysACLAPSynth(t *testing.T) {
 	if d := ask("describe\t1"); len(d) != 3 || d[0] != "feature\tinstrument" || d[1] != "feature\tsynthesizer" || d[2] != "shape\t8\toptions\t0\t0=Soft\x1f1=Hard\x1f2=Off" {
 		t.Fatalf("describe: %q", d)
 	}
+	if d := ask("describe\t1\t1"); len(d) != 1 || !strings.HasPrefix(d[0], "shape\t8\t") {
+		t.Fatalf("describe from the second control: %q", d)
+	}
+	if v := ask("values\t1\t1"); len(v) != 1 || v[0] != "v\t8\t0" {
+		t.Fatalf("values from the second control: %q", v)
+	}
 	if v := ask("values\t1"); len(v) != 2 || v[0] != "v\t7\t0.5" || v[1] != "v\t8\t0" {
 		t.Fatalf("values: %q", v)
 	}

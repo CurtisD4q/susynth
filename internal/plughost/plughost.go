@@ -11,9 +11,11 @@
 //	load <path> <id>                         → loaded<TAB>handle<TAB>name<TAB>kind
 //	params <h>                               → param<TAB>id<TAB>name<TAB>min<TAB>max<TAB>default …
 //	                                           (then group, flags and steps, where the plug-in gives them)
-//	describe <h>                             → feature<TAB>name … shape<TAB>id<TAB>kind<TAB>steps<TAB>value=label␟… page<TAB>section<TAB>name<TAB>ids
+//	describe <h> [from]                      → feature<TAB>name … page<TAB>section<TAB>name<TAB>ids (from 0 only) shape<TAB>id<TAB>kind<TAB>steps<TAB>value=label␟… [next<TAB>from]
 //	text <h> <id>=<value>;…                  → text<TAB>id<TAB>value<TAB>the plug-in's words for it …
-//	values <h>                               → v<TAB>id<TAB>value … every control's value now
+//	values <h> [from]                        → v<TAB>id<TAB>value … every control's value now [next<TAB>from]
+//	                                           describe and values answer in pieces of about 2 ms, so they fit
+//	                                           between two blocks of sound; next says where the next piece starts
 //	value <h> <id> <words>                   → value<TAB>id<TAB>the value the plug-in shows as those words (none: it cannot say)
 //	activate <h> <rate> <maxframes> [offline]  offline: rendering to a file, so take the time each block needs
 //	note <h> on|off <key> <velocity> <frame>
@@ -64,6 +66,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/CurtisD4q/min-sys/shm"
 	"github.com/CurtisD4q/min-tools/helper"
@@ -94,6 +97,44 @@ type host struct {
 	mem   *shm.Region // audio shared with susynth, once "shm" has said where
 	memN  int         // the most frames a block in it holds
 	block []float32   // a block's audio when no memory is shared
+
+	params map[int][]plugin.Param // each plug-in's controls, as last read: a long list is costly to read again
+}
+
+// chunk is how long one answer to describe or values may take: short
+// enough to fit between two blocks of sound, so a plug-in that is
+// playing is not kept from making the next.
+const chunk = 2 * time.Millisecond
+
+// controls is plug-in n's controls, read once.
+func (h *host) controls(n string, in plugin.Instance) []plugin.Param {
+	k, _ := strconv.Atoi(n)
+	if ps, ok := h.params[k]; ok {
+		return ps
+	}
+	if h.params == nil {
+		h.params = map[int][]plugin.Param{}
+	}
+	ps := in.Params()
+	h.params[k] = ps
+	return ps
+}
+
+// forget drops what was read of plug-in n's controls: after a preset or
+// a restore they may be other ones.
+func (h *host) forget(n string) {
+	k, _ := strconv.Atoi(n)
+	delete(h.params, k)
+}
+
+// from is where an answer given in pieces goes on from: the field at i,
+// or 0.
+func from(f []string, i int) int {
+	if len(f) <= i {
+		return 0
+	}
+	n, _ := strconv.Atoi(f[i])
+	return max(0, n)
 }
 
 // Serve answers lines from in on out until in closes. Plug-ins are driven
@@ -199,12 +240,24 @@ func (h *host) do(f []string) error {
 		if err != nil {
 			return err
 		}
-		d := plugin.Describe(in)
-		for _, ft := range d.Features {
-			fmt.Fprintf(h.w, "feature\t%s\n", oneLine(ft))
+		ps, at := h.controls(f[min(1, len(f)-1)], in), from(f, 2)
+		if at == 0 { // the first piece: what it is, and its pages
+			d := plugin.DescribeHead(in)
+			for _, ft := range d.Features {
+				fmt.Fprintf(h.w, "feature\t%s\n", oneLine(ft))
+			}
+			for _, pg := range d.Pages {
+				ids := make([]string, len(pg.Params))
+				for i, id := range pg.Params {
+					ids[i] = strconv.FormatUint(uint64(id), 10)
+				}
+				fmt.Fprintf(h.w, "page\t%s\t%s\t%s\n", oneLine(pg.Section), oneLine(pg.Name), strings.Join(ids, ","))
+			}
 		}
-		for _, p := range in.Params() { // in the controls' order
-			sh, ok := d.Shapes[p.ID]
+		shapes := map[uint32]plugin.Shape{}
+		next := plugin.DescribeShapes(in, ps, at, chunk, shapes)
+		for _, p := range ps[min(at, len(ps)):next] { // in the controls' order
+			sh, ok := shapes[p.ID]
 			if !ok {
 				continue
 			}
@@ -214,25 +267,29 @@ func (h *host) do(f []string) error {
 			}
 			fmt.Fprintf(h.w, "shape\t%d\t%s\t%d\t%s\n", p.ID, sh.Kind, sh.N, strings.Join(opts, "\x1f"))
 		}
-		for _, pg := range d.Pages {
-			ids := make([]string, len(pg.Params))
-			for i, id := range pg.Params {
-				ids[i] = strconv.FormatUint(uint64(id), 10)
-			}
-			fmt.Fprintf(h.w, "page\t%s\t%s\t%s\n", oneLine(pg.Section), oneLine(pg.Name), strings.Join(ids, ","))
+		if next < len(ps) {
+			fmt.Fprintf(h.w, "next\t%d\n", next)
 		}
 	case "values":
 		in, err := h.inst(f[min(1, len(f)-1)])
 		if err != nil {
 			return err
 		}
-		if vr, ok := in.(interface {
+		vr, ok := in.(interface {
 			Value(id uint32) (float64, bool)
-		}); ok {
-			for _, p := range in.Params() {
-				if v, ok := vr.Value(p.ID); ok {
-					fmt.Fprintf(h.w, "v\t%d\t%s\n", p.ID, strconv.FormatFloat(v, 'g', -1, 64))
-				}
+		})
+		if !ok {
+			return nil
+		}
+		ps, at := h.controls(f[min(1, len(f)-1)], in), from(f, 2)
+		start := time.Now()
+		for i := at; i < len(ps); i++ {
+			if i > at && time.Since(start) >= chunk {
+				fmt.Fprintf(h.w, "next\t%d\n", i)
+				break
+			}
+			if v, ok := vr.Value(ps[i].ID); ok {
+				fmt.Fprintf(h.w, "v\t%d\t%s\n", ps[i].ID, strconv.FormatFloat(v, 'g', -1, 64))
 			}
 		}
 	case "value":
@@ -352,12 +409,14 @@ func (h *host) do(f []string) error {
 		if err != nil {
 			return err
 		}
+		h.forget(f[1])
 		return in.LoadState(st)
 	case "close":
 		n, _ := strconv.Atoi(f[min(1, len(f)-1)])
 		if in := h.insts[n]; in != nil {
 			in.Close()
 			delete(h.insts, n)
+			delete(h.params, n)
 		}
 	case "preset":
 		if err := need(f, 3); err != nil {
@@ -367,6 +426,7 @@ func (h *host) do(f []string) error {
 		if err != nil {
 			return err
 		}
+		h.forget(f[1])
 		return loadPreset(in, f[2])
 	case "latency":
 		in, err := h.inst(f[min(1, len(f)-1)])
