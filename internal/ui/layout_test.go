@@ -111,7 +111,7 @@ func checkLayout(t *testing.T, name string, a *App, w, h int) {
 func TestLayout(t *testing.T) {
 	for p := page(0); p < numPages; p++ {
 		for _, sz := range layoutSizes {
-			name := strings.ToLower(pageNames[p]) + "-" + itoa(sz[0]) + "x" + itoa(sz[1])
+			name := strings.ReplaceAll(strings.ToLower(pageNames[p]), " ", "-") + "-" + itoa(sz[0]) + "x" + itoa(sz[1])
 			t.Run(name, func(t *testing.T) {
 				checkLayout(t, name, layoutApp(t, "default", p), sz[0], sz[1])
 			})
@@ -152,6 +152,25 @@ func TestLayout(t *testing.T) {
 		a := layoutApp(t, "default", pagePlay)
 		a.side = sideRoll
 		checkLayout(t, "play-roll-110x32", a, 110, 32)
+	})
+	// The Mixer, Sounds and Plug-ins in the pane beside the code (Alt+r),
+	// with the keys (Alt+c).
+	t.Run("play-mixer-110x32", func(t *testing.T) {
+		a := layoutApp(t, "default", pagePlay)
+		busyDesk(a)
+		press(a, altKey('r'), rk('3'), altKey('c'), key{kind: kDown})
+		checkLayout(t, "play-mixer-110x32", a, 110, 32)
+	})
+	t.Run("play-sounds-110x32", func(t *testing.T) {
+		a := layoutApp(t, "default", pagePlay)
+		press(a, altKey('r'), rk('5'), altKey('c'), key{kind: kDown})
+		checkLayout(t, "play-sounds-110x32", a, 110, 32)
+	})
+	t.Run("play-plug-ins-110x32", func(t *testing.T) {
+		a, _ := plugApp(t)
+		a.gotoPage(pagePlay)
+		press(a, altKey('r'), rk('6'), altKey('c'))
+		checkLayout(t, "play-plug-ins-110x32", a, 110, 32)
 	})
 	// A question on the Play page is the line under the code. (Off it, a
 	// question is Mint's pop-up.)

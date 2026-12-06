@@ -150,6 +150,9 @@ type App struct {
 	// the Tracks pane, when it has the keys (Alt+c): the track chosen, by
 	// number and by place in case that number stops, and the first row shown
 	tp trackPane
+	// sideps is the place of the Mixer, Sounds and Plug-ins in the pane
+	// beside the code: their own, apart from their pages'
+	sideps pageState
 
 	version string // the release, for the Help page ("" in tests)
 
@@ -415,9 +418,15 @@ func (a *App) handleKey(k key) {
 		return
 	}
 	if a.tp.focus {
-		if a.page == pagePlay && a.side == sideTracks {
-			a.tracksKey(k)
-			return
+		if a.page == pagePlay {
+			switch a.side {
+			case sideTracks:
+				a.tracksKey(k)
+				return
+			case sideMixer, sideSounds, sidePlugins:
+				a.sideToolKey(k)
+				return
+			}
 		}
 		a.tp.focus = false
 	}
@@ -656,13 +665,7 @@ func (a *App) altKey(k key) {
 		if a.page != pagePlay {
 			a.gotoPage(pagePlay)
 		}
-		if a.side == sideRoll {
-			a.side = sideTracks
-			a.say("tracks — Alt+r shows the piano roll, Alt+l the log", false)
-		} else {
-			a.side = sideRoll
-			a.say("piano roll — Alt+r goes back to Tracks", false)
-		}
+		a.chooseSide()
 	case k.r == 'c':
 		a.chooseTracks()
 	case k.r == 'v':

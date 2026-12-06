@@ -1,0 +1,162 @@
+package ui
+
+import (
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+// sideText is the pane beside the code drawn at w by h, as text.
+func sideText(a *App, w, h int) string {
+	f := newFrame(w, h, a.th.Base)
+	a.drawSidePane(f, w, h)
+	var b strings.Builder
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			c, _ := f.at(x, y)
+			b.WriteRune(c.r)
+		}
+		b.WriteByte('\n')
+	}
+	return b.String()
+}
+
+// Alt+r then a number puts that tool in the pane; + and - step through
+// them, round the ends, with Alt held or not. Anything else changes
+// nothing, and the editor gets none of it.
+func TestAltRChoosesThePanesTool(t *testing.T) {
+	a := chooseApp(t)
+	text := a.ed.Text()
+	for _, c := range []struct {
+		keys []key
+		want sidePane
+	}{
+		{[]key{altKey('r'), rk('3')}, sideMixer},
+		{[]key{altKey('r'), rk('+')}, sideLog},
+		{[]key{altKey('r'), altKey('-')}, sideMixer},
+		{[]key{altKey('r'), altKey('5')}, sideSounds},
+		{[]key{altKey('r'), rk('6')}, sidePlugins},
+		{[]key{altKey('r'), rk('=')}, sideTracks}, // round the end
+		{[]key{altKey('r'), rk('-')}, sidePlugins},
+		{[]key{altKey('r'), rk('9')}, sidePlugins},
+		{[]key{altKey('r'), rk('x')}, sidePlugins},
+		{[]key{altKey('r'), escKey}, sidePlugins},
+		{[]key{altKey('r'), rk('2')}, sideRoll},
+		{[]key{altKey('r'), rk('1')}, sideTracks},
+	} {
+		press(a, c.keys...)
+		if a.side != c.want || a.awaiting != "" {
+			t.Fatalf("%v: pane %d (waiting %q), want %d", c.keys, a.side, a.awaiting, c.want)
+		}
+	}
+	if a.ed.Text() != text {
+		t.Error("keys after Alt+r reached the editor")
+	}
+}
+
+// The Mixer in the pane has the keys after Alt+c, keeps its own strip
+// apart from the Mixer page's, and Esc gives the keys back.
+func TestMixerInThePane(t *testing.T) {
+	a := chooseApp(t)
+	text := a.ed.Text()
+	press(a, altKey('r'), rk('3'))
+	if txt := sideText(a, 44, 24); !strings.Contains(txt, "drums") || !strings.Contains(txt, "bass") {
+		t.Fatalf("the Mixer's strips in the pane:\n%s", txt)
+	}
+	press(a, altKey('c'))
+	if !a.tp.focus {
+		t.Fatal("Alt+c gives the Mixer in the pane the keys")
+	}
+	press(a, key{kind: kDown}, rk('u')) // the second strip: bass
+	if !track(a, "bass").Mute {
+		t.Error("u in the pane mutes the strip under its cursor")
+	}
+	if a.ps.strip != 0 || a.sideps.strip != 1 {
+		t.Errorf("the pane's strip %d, the page's %d: the pane keeps its own", a.sideps.strip, a.ps.strip)
+	}
+	if !strings.Contains(a.hints(pagePlay), "Esc back") {
+		t.Errorf("the key line is the Mixer's: %q", a.hints(pagePlay))
+	}
+	press(a, escKey)
+	if a.tp.focus || a.ed.Text() != text {
+		t.Error("Esc gives the keys back, and nothing was typed")
+	}
+}
+
+// Sounds in the pane: ↑↓ move, ←→ fold, i inserts the example.
+func TestSoundsInThePane(t *testing.T) {
+	a := chooseApp(t)
+	press(a, altKey('r'), rk('5'), altKey('c'))
+	if txt := sideText(a, 44, 24); !strings.Contains(txt, "▾ ") {
+		t.Fatalf("Sounds' groups in the pane:\n%s", txt)
+	}
+	before := len(a.ed.lines)
+	press(a, key{kind: kDown}, rk('i'))
+	if a.sideps.sel != 1 || a.ps.sel != 0 {
+		t.Errorf("the pane's place %d, the page's %d", a.sideps.sel, a.ps.sel)
+	}
+	if len(a.ed.lines) <= before || a.page != pagePlay {
+		t.Error("i puts the sound's example in the set, staying on Play")
+	}
+	press(a, key{kind: kUp}, key{kind: kLeft}) // fold the first group
+	if rows := a.withSideRows(); len(rows) > 0 && !a.sideps.closed[rows[0].group] {
+		t.Error("← on a group folds it")
+	}
+}
+
+func (a *App) withSideRows() (rows []soundRow) {
+	a.withSide(func() { rows = a.soundRows() })
+	return rows
+}
+
+// Plug-ins in the pane: the set's plug-ins; Enter opens one's controls,
+// + changes one, ← goes back to the list.
+func TestPlugInsInThePane(t *testing.T) {
+	a, _ := plugApp(t)
+	a.gotoPage(pagePlay)
+	press(a, altKey('r'), rk('6'), altKey('c'))
+	txt := sideText(a, 44, 24)
+	if !strings.Contains(txt, "in the set") {
+		t.Fatalf("the set's plug-ins in the pane:\n%s", txt)
+	}
+	press(a, key{kind: kEnter})
+	if a.sideps.plug == "" || a.ps.plug != "" {
+		t.Fatalf("Enter opens the controls in the pane only: pane %q, page %q", a.sideps.plug, a.ps.plug)
+	}
+	if txt := sideText(a, 44, 24); !strings.Contains(txt, "Controls of "+a.sideps.plug) {
+		t.Errorf("its controls:\n%s", txt)
+	}
+	press(a, key{kind: kLeft})
+	if a.sideps.plug != "" {
+		t.Error("← goes back to the list")
+	}
+}
+
+// The New window page lists the pages that open in a window, one row
+// each, and Enter on one runs the terminal.
+func TestNewWindowPage(t *testing.T) {
+	a := viewApp(t)
+	s := a.screen(pageWindows)
+	if len(s.Sections) != 1 || len(s.Sections[0].Rows) != len(viewPages)+1 {
+		t.Fatalf("one row per page, then a note: %d sections", len(s.Sections))
+	}
+	if pageNames[pageWindows] != "New window" || len(pageIcons) != int(numPages) {
+		t.Error("New window is a page, with an icon")
+	}
+	// what Enter on a row runs: with a terminal named, no question first
+	dir := t.TempDir()
+	script := dir + "/term.sh"
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > "+dir+"/ran\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a.cfg.ViewTerm = script + " -e {cmd}"
+	a.askOpenView(viewPages[1])
+	var b []byte
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline) && len(b) == 0; time.Sleep(20 * time.Millisecond) {
+		b, _ = os.ReadFile(dir + "/ran")
+	}
+	if !strings.Contains(string(b), "view\nroll\n") {
+		t.Errorf("the piano roll's window was not opened: %q", b)
+	}
+}

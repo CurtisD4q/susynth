@@ -9,6 +9,9 @@ const (
 	sideTracks sidePane = iota
 	sideRoll
 	sideLog
+	sideMixer
+	sideSounds
+	sidePlugins
 )
 
 // logLine is one session entry. It stays until susynth quits.
@@ -73,6 +76,8 @@ func (a *App) pendingLabel() string {
 		return "solo…"
 	case "view":
 		return "window…"
+	case "side":
+		return "pane…"
 	case "stop":
 		if a.awaitBuf != "" {
 			return "stop " + a.awaitBuf + "…"

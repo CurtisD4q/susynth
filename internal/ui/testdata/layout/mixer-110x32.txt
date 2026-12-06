@@ -13,7 +13,7 @@
   ◈   -12   │  ··     │  ··                                      │   │  ··    │ Limiter                  on
   ▮         │  ··     │  ··                                      │   │  ··    │ Reset                 Enter
   ◆         │  ··     │  ··                                      │   │  ··    │
-            │  ··     │  ··                                      │   │  ··    │ Tab: these ⇄ the strips
+  ▣         │  ··     │  ··                                      │   │  ··    │ Tab: these ⇄ the strips
       -24   │  ··     │  ··                                      │   │  ··    │
             │  ··     │  ··                                      │   │  ··    │
             │  ··     │  ··                                      │   │  ··    │

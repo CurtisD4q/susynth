@@ -13,7 +13,7 @@
   ◈     Changes heard                                                                                                                            ‹ next beat ›
   ▮     Internal synth                                                                                                                                 ‹ off ›
   ◆     OSC → SuperDirt                                                                                                                                ‹ off ›
-        OSC address                                                                                                                                      ‹ — ›
+  ▣     OSC address                                                                                                                                      ‹ — ›
         OSC in                                                                                                                                         ‹ off ›
         MIDI output                                                                                                                                    ‹ off ›
         MIDI clock                                                                                                                                     ‹ off ›

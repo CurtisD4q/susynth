@@ -207,6 +207,48 @@ func (a *App) viewKey(k key) {
 	a.openView(viewPages[k.r-'1'])
 }
 
+// windowsScreen is the New window page (Alt+m): the pages that can have
+// a window of their own. Enter opens one; where the terminal can split, it
+// asks first whether to open it in a pane beside this one instead.
+func (a *App) windowsScreen(s *mint.Screen) {
+	s.TopTitle = pageNames[pageWindows]
+	s.TopInfo = a.pageInfo
+	var rows []mint.Row
+	for i, p := range viewPages {
+		rows = append(rows, mint.Action(mint.ActionOpts{
+			ID:    "win:" + p.name,
+			Label: p.title,
+			Hint:  fmt.Sprintf("Alt+v %d", i+1),
+			Does:  func() string { return "opens " + p.title + " in a window of its own, for another monitor" },
+			OnActivate: func(c *mint.Ctx) {
+				a.ctx = c
+				defer func() { a.ctx = nil }()
+				a.askOpenView(p)
+			},
+		}))
+	}
+	rows = append(rows, mint.Note("it takes that page's keys; q in it closes it · Alt+v then a number opens one from anywhere"))
+	s.Sections = []mint.Section{{Rows: rows}}
+}
+
+// askOpenView opens page p in a window, first asking, where the terminal
+// can split (tmux, kitty, WezTerm), whether a pane beside this one would
+// do. A Viewer terminal the person has named is their answer already.
+func (a *App) askOpenView(p viewPage) {
+	if how := besideHow(); how != "" && strings.TrimSpace(a.cfg.ViewTerm) == "" && a.ctx != nil {
+		beside := "Beside this one, in a new " + how + " pane"
+		where, ok := a.ctx.Choose(p.title, []string{beside, "In a window of its own"}, "a pane stays in this terminal; a window can go on another monitor")
+		if !ok {
+			return
+		}
+		if where == beside {
+			a.openViewBeside(p)
+			return
+		}
+	}
+	a.openView(p)
+}
+
 // How a page is opened beside susynth: Mint's, as variables so tests can
 // stand in.
 var (

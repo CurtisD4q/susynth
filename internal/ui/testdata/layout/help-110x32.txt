@@ -13,20 +13,20 @@
   ◈   first)                                                                                                │
   ▮   Recordings             ↑↓ select · Enter show the path · d delete (asks first)                        │
   ◆   Sounds                 ↑↓ select · ←→ fold a group · Enter preview or fold · i insert the example     │
-      Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │
+  ▣   Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │
       Help                   ↑↓ PgUp PgDn scroll                                                            │
       every page but Play    m the pages · ^Q quit                                                          │
       Perform                Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder · d     │
       remove                                                                                                │
       Mixer                  ←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% ·      │
       Tab the master's controls                                                                             │
+      New window             ↑↓ choose a page · Enter open it in a window of its own (or a pane beside      │
+      this one)                                                                                             │
       Plug-ins               Enter a plug-in's controls · p play a note · i insert · / search · r look      │
       again · x restart · l reload its preset                                                               │
       goto_section :chorus   send the song to a section when this one ends (at: :bar sooner, hold: true     │
       to stay there)                                                                                        │
       stretch_mode: :beats   with pitch_stretch: — keep drum hits sharp; :tones for melodies and            │
-      voices; off is Sonic Pi's grains                                                                      │
-      record_input :take, 4  record 4 beats of live input, lined up with the beat; sample :take plays       │
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
 

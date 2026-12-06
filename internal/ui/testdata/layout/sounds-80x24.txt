@@ -13,7 +13,7 @@
   ◈     zawa                 sync saw wobble (Sonic Pi's design)     ▶ preview│
   ▮     growl                growling saw and sine (Sonic Pi's des…  ▶ preview│
   ◆     winwood_lead         Winwood lead (Sonic Pi's design)        ▶ preview│
-        bass_foundation      saw bass (Sonic Pi's design)            ▶ preview│
+  ▣     bass_foundation      saw bass (Sonic Pi's design)            ▶ preview│
      ─────────────────────────────────────────────────────────────────────────
 
       use_synth :name, then play notes; each plays the nearest susynth

@@ -30,10 +30,11 @@ const (
 	pagePerform
 	pageMixer
 	pagePlugins
+	pageWindows
 	numPages
 )
 
-var pageNames = [numPages]string{"Play", "Sets", "Recordings", "Sounds", "Settings", "Help", "Perform", "Mixer", "Plug-ins"}
+var pageNames = [numPages]string{"Play", "Sets", "Recordings", "Sounds", "Settings", "Help", "Perform", "Mixer", "Plug-ins", "New window"}
 
 // pageStep reports +1 or -1 for a next/previous page key, otherwise 0.
 // Alt+f / Alt+b (and Alt+f / Alt+b) are the pair to use: f and b are
@@ -89,6 +90,7 @@ type pageState struct {
 	ctlAt   time.Time
 	ctlFor  string
 	presets bool // the plug-in's presets are shown, not its controls
+	plugAt  int  // in the pane: the plug-in whose controls are open, to go back to
 }
 
 // stepPage moves from a page by step, wrapping around the ends.
@@ -413,39 +415,7 @@ func (a *App) pageKey(k key) {
 			a.ps.sel = moveSel(a.ps.sel, len(a.ps.recs), key{})
 		}
 	case pageSounds:
-		rows := a.soundRows()
-		a.ps.sel = moveSel(a.ps.sel, len(rows), k)
-		row := rows[a.ps.sel]
-		if row.header {
-			open := !a.ps.closed[row.group]
-			switch {
-			case k.kind == kEnter || isRune(' '):
-				a.toggleGroup(row.group, !open)
-			case k.kind == kRight:
-				a.toggleGroup(row.group, true)
-			case k.kind == kLeft:
-				a.toggleGroup(row.group, false)
-			}
-			return
-		}
-		it := row.item
-		switch {
-		case k.kind == kLeft: // fold the group and land on its header
-			a.toggleGroup(row.group, false)
-			for i, r := range a.soundRows() {
-				if r.header && r.group == row.group {
-					a.ps.sel = i
-				}
-			}
-		case k.kind == kEnter || isRune(' '):
-			if it.word == "" {
-				a.say("effects change other sounds — i inserts an example to try", false)
-			} else if err := a.eng.Audition(it.word, it.params, engine.SampleRate/3); err != nil {
-				a.say(err.Error(), true)
-			}
-		case isRune('i'):
-			a.insertExample(it)
-		}
+		a.soundsKey(k)
 	case pageSettings:
 		a.ps.sel = moveSel(a.ps.sel, len(settingRows), k)
 		switch k.kind {
@@ -513,6 +483,7 @@ var helpLines = []helpLine{
 	{key: "every page but Play", text: "m the pages · ^Q quit"},
 	{key: "Perform", text: "Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder · d remove"},
 	{key: "Mixer", text: "←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% · Tab the master's controls"},
+	{key: "New window", text: "↑↓ choose a page · Enter open it in a window of its own (or a pane beside this one)"},
 	{key: "Plug-ins", text: "Enter a plug-in's controls · p play a note · i insert · / search · r look again · x restart · l reload its preset"},
 	{key: "goto_section :chorus", text: "send the song to a section when this one ends (at: :bar sooner, hold: true to stay there)"},
 	{key: "stretch_mode: :beats", text: "with pitch_stretch: — keep drum hits sharp; :tones for melodies and voices; off is Sonic Pi's grains"},
@@ -521,6 +492,7 @@ var helpLines = []helpLine{
 	{key: "", text: "in a plug-in: ↑↓ select · + - change a control now · Enter insert it as code · p play a note · / search · ← back to the list"},
 	{key: "", text: "s its presets: ↑↓ select · p play one · Enter insert it · s back to the controls · saving the set keeps each plug-in's sound"},
 	{key: "Tracks pane (Alt+c)", text: "↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · k stop · Enter go to its code · Esc back to the editor"},
+	{key: "the pane's tools (Alt+c)", text: "Mixer: its page's keys · Sounds: ↑↓ ⏎ preview ←→ fold i insert · Plug-ins: ⏎ controls, + - change, i insert, ← back"},
 	{key: "a window (Alt+v 1-4)", text: "that page's keys, as above · q closes it"},
 	{key: "a pop-up", text: "↑↓ move in a list, type to filter it · ←→ choose between answers · y n yes or no · Enter confirm · Esc cancel"},
 	{text: ""},
@@ -539,8 +511,8 @@ var helpLines = []helpLine{
 	{key: "Alt+, / .", text: "close / open a filter on the live_loop the cursor is in (Alt+< / > in big steps)"},
 	{key: "Ctrl+↑↓", text: "nudge the number under the cursor; while playing it is heard on the next beat"},
 	{text: "Shift+Ctrl+↑↓ moves it 10×. Alt+↑ / Alt+↓ do the same where Ctrl+↑↓ is taken (macOS)."},
-	{key: "Alt+r", text: "switch the right-hand pane between Tracks and the piano roll"},
-	{key: "Alt+c", text: "the Tracks pane takes the keys: ↑↓ choose a track, then u s ←→ , . k; Esc gives them back"},
+	{key: "Alt+r  1-6", text: "the right-hand pane: 1 Tracks · 2 piano roll · 3 Mixer · 4 log · 5 Sounds · 6 Plug-ins · + - next / previous"},
+	{key: "Alt+c", text: "the right-hand pane takes the keys (Tracks: ↑↓ choose a track, then u s ←→ , . k); Esc gives them back"},
 	{key: "Alt+v  1-4", text: "a new window, for another monitor: 1 Tracks · 2 the piano roll · 3 the Mixer · 4 the log"},
 	{key: "Alt+m", text: "the pages pop-up; the Mixer page is Sonic Pi's master mixer (volume, drive, filters, mono, limiter)"},
 	{key: "Alt+t / a", text: "next theme / next audio output"},
@@ -644,6 +616,8 @@ func (a *App) pageInfo() string {
 		return fmt.Sprintf("%d in this set · %s installed", len(a.plugSetRows()), plugCount(a.plugs.Found()))
 	case pageHelp:
 		return "↑↓ PgUp PgDn scroll"
+	case pageWindows:
+		return "a page in a window of its own, for another monitor"
 	}
 	return ""
 }

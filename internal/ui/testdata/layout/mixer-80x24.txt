@@ -13,7 +13,7 @@
   ◈     Mono                    off
   ▮     Swap channels           off
   ◆     Limiter                 on
-        Reset                   Enter
+  ▣     Reset                   Enter
 
 
      :drums at 100% · u mute · s solo · , . close and open its filter · 0 back

@@ -13,7 +13,7 @@
   ◈     Volume                  100%
   ▮     Drive                   50%
   ◆     High-pass               off
-        Low-pass                off
+  ▣     Low-pass                off
         Mono                    off
         Swap channels           off
      :hats at 100% · u mute · s solo · , . close and open its filter · 0 back

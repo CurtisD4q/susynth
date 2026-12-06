@@ -433,9 +433,15 @@ func (a *App) sideLabel(v engine.View) (string, string) {
 func (a *App) sideLabelFor(side sidePane, v engine.View) (string, string) {
 	switch side {
 	case sideRoll:
-		return "Piano roll", "Alt+r tracks"
+		return "Piano roll", "Alt+r chooses another"
 	case sideLog:
 		return "Log", "Alt+↑↓ scroll · Alt+l tracks"
+	case sideMixer, sideSounds, sidePlugins:
+		_, t := toolOf(side)
+		if a.tp.focus {
+			return t.title, "has the keys · Esc back"
+		}
+		return t.title, "Alt+c gives it the keys · Alt+r another"
 	}
 	if n := len(v.Tracks); n > 0 {
 		if a.tp.focus {

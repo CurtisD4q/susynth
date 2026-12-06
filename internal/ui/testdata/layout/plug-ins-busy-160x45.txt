@@ -13,7 +13,7 @@
   ◈   ┄ Installed
   ▮     Name         Kind             By                In
   ◆     ───────────  ───────────────  ────────────────  ──────────────
-        Dexed        CLAP instrument  Digital Suburban  /home/me/.clap
+  ▣     Dexed        CLAP instrument  Digital Suburban  /home/me/.clap
         Odin2        CLAP instrument  TheWaveWarden     /home/me/.clap
         Some Reverb  CLAP effect      Nobody            /home/me/.clap
         sfizz        VST3 instrument  SFZTools          /home/me/.vst3

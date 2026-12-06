@@ -185,8 +185,8 @@ func TestEscThenALetterIsNoShortcut(t *testing.T) {
 	if a.ed.Text() == before {
 		t.Error("the r after Esc should be typed into the editor")
 	}
-	press(a, altKey('r'))
-	if a.side == side {
-		t.Error("Alt+r should swap the side pane")
+	press(a, altKey('r'), rk('2'))
+	if a.side != sideRoll {
+		t.Error("Alt+r 2 should show the piano roll")
 	}
 }

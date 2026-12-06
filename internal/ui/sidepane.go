@@ -1,0 +1,362 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/susynth/susynth/internal/plugin"
+)
+
+// The pane beside the code on the Play page shows one tool at a time:
+// Tracks, the piano roll, the Mixer, the log, Sounds or Plug-ins. Alt+r
+// then a number chooses one (the first four are numbered as Alt+v's
+// windows), and Alt+r then + or - steps through them. Alt+c gives the
+// pane the keys, for the tools that take them, and Esc gives them back.
+//
+// The Mixer, Sounds and Plug-ins keep their own place in the pane
+// (sideps), apart from their pages: the pane is drawn and given keys with
+// sideps swapped in as the page state, so the pages' own code serves both.
+
+// sideTool is one tool the pane can show.
+type sideTool struct {
+	side  sidePane
+	title string
+	keys  bool // Alt+c gives it the keys
+}
+
+// sideTools are the tools in the order of Alt+r's numbers.
+var sideTools = []sideTool{
+	{sideTracks, "Tracks", true},
+	{sideRoll, "Piano roll", false},
+	{sideMixer, "Mixer", true},
+	{sideLog, "Log", false},
+	{sideSounds, "Sounds", true},
+	{sidePlugins, "Plug-ins", true},
+}
+
+func toolOf(s sidePane) (int, sideTool) {
+	for i, t := range sideTools {
+		if t.side == s {
+			return i, t
+		}
+	}
+	return 0, sideTools[0]
+}
+
+// sideChoices is "1 Tracks · 2 Piano roll · …", what Alt+r takes.
+func sideChoices() string {
+	var b strings.Builder
+	for i, t := range sideTools {
+		if i > 0 {
+			b.WriteString(" · ")
+		}
+		fmt.Fprintf(&b, "%d %s", i+1, t.title)
+	}
+	return b.String()
+}
+
+// chooseSide is Alt+r: the next key says what the pane shows.
+func (a *App) chooseSide() {
+	if a.page != pagePlay {
+		a.gotoPage(pagePlay)
+	}
+	a.awaiting, a.awaitBuf = "side", ""
+	a.say("right-hand pane: "+sideChoices()+" · + - next / previous · Esc cancels", false)
+}
+
+// sideKey is the key after Alt+r: a tool's number, or + or - to step.
+func (a *App) sideKey(k key) {
+	a.awaiting, a.awaitBuf = "", ""
+	i, _ := toolOf(a.side)
+	n := len(sideTools)
+	switch {
+	case k.kind == kRune && k.r >= '1' && int(k.r-'1') < n:
+		a.showSide(sideTools[k.r-'1'].side)
+	case k.kind == kRune && (k.r == '+' || k.r == '='):
+		a.showSide(sideTools[(i+1)%n].side)
+	case k.kind == kRune && (k.r == '-' || k.r == '_'):
+		a.showSide(sideTools[(i+n-1)%n].side)
+	case k.kind != kEsc:
+		a.say("the pane is unchanged: Alt+r then "+sideChoices()+", or + -", false)
+	}
+}
+
+// showSide puts tool s in the pane. The keys go back to the editor.
+func (a *App) showSide(s sidePane) {
+	a.side, a.tp.focus = s, false
+	i, t := toolOf(s)
+	if s == sideLog {
+		a.logOff = 0
+	}
+	how := ""
+	switch {
+	case t.keys:
+		how = " — Alt+c gives it the keys"
+	case s == sideLog:
+		how = " — Alt+↑↓ scrolls"
+	}
+	a.say(fmt.Sprintf("%d %s%s · Alt+r + - steps on", i+1, t.title, how), false)
+}
+
+// withSide runs fn with the pane's own page state in place of the page's.
+func (a *App) withSide(fn func()) {
+	a.ps, a.sideps = a.sideps, a.ps
+	defer func() { a.ps, a.sideps = a.sideps, a.ps }()
+	fn()
+}
+
+// focusSide is Alt+c on a tool other than Tracks: it takes the keys.
+func (a *App) focusSide() {
+	_, t := toolOf(a.side)
+	a.tp.focus = true
+	a.say(strings.ToLower(t.title)+" has the keys · Esc gives them back to the editor", false)
+}
+
+// sideToolKey is a key while the Mixer, Sounds or Plug-ins in the pane
+// have the keys.
+func (a *App) sideToolKey(k key) {
+	switch {
+	case k.kind == kEsc:
+		a.tp.focus = false
+		a.say("keys back to the editor", false)
+		return
+	case k.kind == kCtrl:
+		a.ctrlKey(k.r) // run, stop, play, record, save, quit…
+		return
+	}
+	a.withSide(func() {
+		switch a.side {
+		case sideMixer:
+			a.mixerKey(k)
+		case sideSounds:
+			a.soundsKey(k)
+		case sidePlugins:
+			a.sidePlugKey(k)
+		}
+	})
+}
+
+// sideHints is the key line while the pane has the keys.
+func (a *App) sideHints() string {
+	switch a.side {
+	case sideMixer:
+		return "arrows move  u mute  s solo  , . filter  0 unity  Tab master  Esc back"
+	case sideSounds:
+		return "↑↓ select  ⏎ preview  ←→ fold  i insert  Esc back"
+	case sidePlugins:
+		if a.sideps.plug != "" {
+			return "↑↓ select  + - change  ⏎ insert  p play  l learn  ← back  Esc editor"
+		}
+		return "↑↓ select  ⏎ controls  p play  Esc back"
+	}
+	return tracksHints
+}
+
+// ---- Sounds in the pane ----------------------------------------------------
+
+func (a *App) drawSideSounds(f *frame, w, h int) {
+	th := a.th
+	rows := a.soundRows()
+	if len(rows) == 0 {
+		return
+	}
+	a.ps.sel = max(0, min(a.ps.sel, len(rows)-1))
+	vis := h - 1
+	a.ps.top = trackWindow(a.ps.top, a.ps.sel, len(rows), vis)
+	for r := 0; r < vis && a.ps.top+r < len(rows); r++ {
+		i, y := a.ps.top+r, 1+r
+		row := rows[i]
+		sel := i == a.ps.sel && a.tp.focus
+		bg := th.Base.bg
+		if sel {
+			bg = th.CursorRow.bg
+			f.fill(0, y, w, 1, th.CursorRow)
+		}
+		if row.header {
+			fold := "▾"
+			if a.ps.closed[row.group] {
+				fold = "▸"
+			}
+			x := f.text(0, y, fold+" "+row.group, style{fg: th.Pane.fg, bg: bg, bold: true}, w)
+			if row.count > 0 {
+				f.text(x+1, y, fmt.Sprint(row.count), style{fg: th.Muted.fg, bg: bg}, w-x-1)
+			}
+			continue
+		}
+		x := f.text(2, y, row.item.name, style{fg: th.Text.fg, bg: bg}, min(w-2, 18))
+		f.text(max(x+1, 21), y, row.item.desc, style{fg: th.Muted.fg, bg: bg}, w-max(x+1, 21))
+	}
+}
+
+// soundsKey is a key on the Sounds list: the page's, and the pane's.
+func (a *App) soundsKey(k key) {
+	isRune := func(r rune) bool { return k.kind == kRune && !k.alt && k.r == r }
+	rows := a.soundRows()
+	if len(rows) == 0 {
+		return
+	}
+	a.ps.sel = moveSel(a.ps.sel, len(rows), k)
+	row := rows[a.ps.sel]
+	if row.header {
+		open := !a.ps.closed[row.group]
+		switch {
+		case k.kind == kEnter || isRune(' '):
+			a.toggleGroup(row.group, !open)
+		case k.kind == kRight:
+			a.toggleGroup(row.group, true)
+		case k.kind == kLeft:
+			a.toggleGroup(row.group, false)
+		}
+		return
+	}
+	switch {
+	case k.kind == kLeft: // fold the group and land on its header
+		a.toggleGroup(row.group, false)
+		for i, r := range a.soundRows() {
+			if r.header && r.group == row.group {
+				a.ps.sel = i
+			}
+		}
+	case k.kind == kEnter || isRune(' '):
+		a.audition(row.item)
+	case isRune('i'):
+		a.insertExample(row.item)
+	}
+}
+
+// ---- Plug-ins in the pane --------------------------------------------------
+//
+// The pane lists the plug-ins the set plays, and one's controls. The
+// Plug-ins page (Alt+m) has the rest: every installed plug-in, presets,
+// searching.
+
+func (a *App) drawSidePlugins(f *frame, w, h int) {
+	th := a.th
+	line := func(y int, s string, st style) { f.text(0, y, s, st, w) }
+	if a.plugs == nil {
+		why := a.plugWhy
+		if why == "" {
+			why = "plug-ins have not been started"
+		}
+		line(2, "plug-ins cannot run here:", th.Muted)
+		line(2, why, th.Muted)
+		return
+	}
+	vis := h - 2
+	list := func(n int, row func(i, y int, bg int32)) {
+		a.ps.sel = max(0, min(a.ps.sel, n-1))
+		a.ps.top = trackWindow(a.ps.top, a.ps.sel, n, vis)
+		for r := 0; r < vis && a.ps.top+r < n; r++ {
+			i, y := a.ps.top+r, 2+r
+			bg := th.Base.bg
+			if i == a.ps.sel && a.tp.focus {
+				bg = th.CursorRow.bg
+				f.fill(0, y, w, 1, th.CursorRow)
+			}
+			row(i, y, bg)
+		}
+	}
+	if a.ps.plug == "" {
+		ps := a.plugSetRows()
+		if len(ps) == 0 {
+			line(1, "the set plays no plug-ins", th.Muted)
+			line(2, `use_plugin "name" plays one;`, th.Muted)
+			line(3, "Alt+m › Plug-ins lists every one installed", th.Muted)
+			return
+		}
+		line(1, "in the set", style{fg: th.Pane.fg, bg: th.Base.bg, bold: true})
+		v := a.eng.Snapshot()
+		list(len(ps), func(i, y int, bg int32) {
+			p := ps[i]
+			x := f.text(0, y, p.Name, style{fg: th.Text.fg, bg: bg}, w)
+			by := loopsPlaying(v, p.Name)
+			if by == "" {
+				by = p.State
+			}
+			f.text(x+2, y, by, style{fg: th.Muted.fg, bg: bg}, w-x-2)
+		})
+		return
+	}
+	name := a.ps.plug
+	a.wantPlug(name)
+	line(1, "Controls of "+name, style{fg: th.Pane.fg, bg: th.Base.bg, bold: true})
+	switch st := a.plugs.Status(name); {
+	case st == plugin.Pending:
+		line(2, "loading…", th.Muted)
+		return
+	case st == plugin.Failed:
+		line(2, "would not load: "+fmt.Sprint(a.plugs.Err(name)), th.Muted)
+		return
+	}
+	cs := a.plugControls()
+	if len(cs) == 0 {
+		line(2, "it has no controls", th.Muted)
+		return
+	}
+	vals := a.plugs.Values(name)
+	list(len(cs), func(i, y int, bg int32) {
+		c := cs[i]
+		now, set := num(c.Default), false
+		if v, ok := vals[c.ID]; ok {
+			now, set = num(v), true
+		}
+		if cc := a.learnt("plugin:" + name + "\x1f" + c.Name); cc != "" {
+			now += " " + cc
+		}
+		vw := min(len([]rune(now)), w/2)
+		f.text(0, y, c.Name, style{fg: th.Text.fg, bg: bg}, w-vw-1)
+		vs := style{fg: th.Muted.fg, bg: bg}
+		if set {
+			vs = style{fg: th.Pane.fg, bg: bg, bold: true} // the set has changed this one
+		}
+		f.text(w-vw, y, now, vs, vw)
+	})
+}
+
+// sidePlugKey is a key on the Plug-ins pane.
+func (a *App) sidePlugKey(k key) {
+	isRune := func(r rune) bool { return k.kind == kRune && !k.alt && k.r == r }
+	if a.plugs == nil {
+		return
+	}
+	if a.ps.plug != "" { // one plug-in's controls
+		cs := a.plugControls()
+		a.ps.sel = moveSel(a.ps.sel, len(cs), k)
+		switch {
+		case k.kind == kLeft, k.kind == kBackspace:
+			a.ps.plug, a.ps.sel, a.ps.top, a.ps.ctl = "", a.ps.plugAt, 0, nil
+		case isRune('+'), isRune('='), k.kind == kRight:
+			a.nudgeControl(1)
+		case isRune('-'), isRune('_'):
+			a.nudgeControl(-1)
+		case isRune('i'), k.kind == kEnter:
+			a.insertControl()
+		case isRune('p'):
+			a.auditionPlug(a.ps.plug)
+		case isRune('l'), isRune('L'):
+			if a.ps.sel >= 0 && a.ps.sel < len(cs) {
+				target := "plugin:" + a.ps.plug + "\x1f" + cs[a.ps.sel].Name
+				if isRune('l') {
+					a.learn(target)
+				} else {
+					a.forget(target)
+				}
+			}
+		}
+		return
+	}
+	ps := a.plugSetRows()
+	a.ps.sel = moveSel(a.ps.sel, len(ps), k)
+	if a.ps.sel < 0 || a.ps.sel >= len(ps) {
+		return
+	}
+	name := ps[a.ps.sel].Name
+	switch {
+	case k.kind == kEnter, k.kind == kRight:
+		a.ps.plugAt = a.ps.sel
+		a.ps.plug, a.ps.sel, a.ps.top, a.ps.find = name, 0, 0, ""
+		a.wantPlug(name)
+	case isRune('p'):
+		a.auditionPlug(name)
+	}
+}

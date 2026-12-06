@@ -185,8 +185,8 @@ The screen has four parts (see the picture at the top):
 * **Editor** (left): your code. A green bar in the left margin marks lines that are running;
   a red bar marks a line with an error. A dotted bar (`┊`) marks the block `^E` will run.
 * **Tracks** (right): one row per running `live_loop`, with its number, level, the last sound
-  it played, and a one-bar step display. The `◆` is where the bar is now. `Alt+l` swaps this
-  pane for the session log; `Alt+r` swaps it for the piano roll.
+  it played, and a one-bar step display. The `◆` is where the bar is now. `Alt+r` then a
+  number puts another tool here: the piano roll, the Mixer, the log, Sounds or Plug-ins ([more](#change-what-the-right-hand-pane-shows)).
 * **Message row**: the latest error, `puts` or action, with the time it happened. It stays
   until something newer replaces it. `Esc` does not clear it.
 * **Transport bar** (bottom): playing or stopped, tempo, bar and beat, recording, Link, and
@@ -368,7 +368,7 @@ For whole sampled instruments (a piano across the keyboard, say), see
 
 ### 10. Watch the piano roll
 
-Press `Alt+r` to swap the Tracks pane for a live piano roll. It scrolls as the music plays:
+Press `Alt+r` then `2` to swap the Tracks pane for a live piano roll. It scrolls as the music plays:
 
 * time runs left to right, and the bright line near the right edge is *now*; notes still to
   come are in a darker tone of their colour
@@ -390,7 +390,7 @@ Press `Alt+r` to swap the Tracks pane for a live piano roll. It scrolls as the m
 ![The piano roll: the melody and bass on a pitch grid, the drums and hats in lanes of their own](screenshots/pianoroll.png)
 
 It shows what actually plays, so it's a quick way to see what `.choose`, `rrand` or `spread`
-are doing. Press `Alt+r` again for Tracks. A wider terminal shows more history.
+are doing. Press `Alt+r` then `1` for Tracks again. A wider terminal shows more history.
 
 ### 11. When something goes wrong
 
@@ -481,6 +481,36 @@ Each row shows the loop in the same colour as on the piano roll, a meter of what
 the mix, its level, `M` and `S` (lit when muted or soloed), its filter and what plays it.
 Under that is the loop's last bar: the step sounding now is the brightest cell on the row.
 When the pane doesn't have the keys, a faint `▸` marks the loop your cursor is in.
+
+### Change what the right-hand pane shows
+
+The pane beside the code shows one tool at a time. Press `Alt+r`, then its number:
+
+| | |
+|---|---|
+| `1` | Tracks |
+| `2` | the piano roll |
+| `3` | the Mixer |
+| `4` | the log |
+| `5` | Sounds |
+| `6` | Plug-ins |
+
+`Alt+r` then `+` shows the next one and `Alt+r` then `-` the one before, round the ends. Alt can
+stay held for the second key, and `Esc` changes nothing. The first four are numbered as
+[`Alt+v`](#use-more-than-one-monitor)'s windows are. `Alt+l` still goes straight to the log and back.
+
+`Alt+c` gives the pane the keys, as it does for Tracks, and `Esc` gives them back to the editor:
+
+* **Mixer**: the [Mixer page](#the-mixer-page)'s keys. A narrow pane shows a row for each strip.
+* **Sounds**: `↑` `↓` choose, `Enter` plays a preview, `←` `→` fold a group, `i` puts the example
+  at the end of your set.
+* **Plug-ins**: the plug-ins your set plays. `Enter` opens one's controls: `+` `-` change the one
+  under the cursor, `Enter` or `i` puts it in your set as `plugin_set`, `p` plays a note, `l`
+  learns a knob for it, and `←` goes back. Every installed plug-in, presets and searching are on
+  the [Plug-ins page](#the-plug-ins-page).
+
+The pane keeps its own place: the strip, sound or control it was on stays put when you visit the
+pages themselves.
 
 ### The Mixer page
 
@@ -636,7 +666,8 @@ This set is `examples/song.rb`.
 Any of four parts of susynth can have a window of its own, to put on another monitor: Tracks,
 the piano roll, the Mixer and the log. Press `Alt+v`, then its number, and it opens in a new
 window of your terminal: `1` Tracks, `2` the piano roll, `3` the Mixer, `4` the log (`Esc`
-changes your mind). Drag that window to the other screen.
+changes your mind). Drag that window to the other screen. The **New window** page (`Alt+m`)
+lists the same four: choose one and press `Enter`.
 
 ![The editor on one screen and the piano roll in a window of its own on the other](screenshots/monitors.png)
 
@@ -654,9 +685,10 @@ changes your mind). Drag that window to the other screen.
 
 ![The Mixer in a window of its own](screenshots/viewer-mixer.png)
 
-Over ssh, where there is no window to open, `Alt+v` opens the page in a new pane of the same
-terminal instead, next to the editor, when that terminal can split: tmux, or kitty or WezTerm
-with their remote control on.
+Inside tmux, or in kitty or WezTerm with their remote control on, the New window page also
+asks whether to open it **beside this one**: in a new pane of the same terminal, next to the
+editor. Over ssh, where there is no window to open, `Alt+v` does that without asking. If you have
+named a Viewer terminal in Settings, that is used and nothing is asked.
 
 ![The editor and Tracks on the left, the Mixer in a tmux pane beside them](screenshots/beside.png)
 
@@ -1115,14 +1147,14 @@ GVerb's). `:autotuner` is our own design (pitch tracking and granular retuning).
 | `Alt+k` then a number | stop that track (`Enter` stops the loop under the cursor) |
 | `Alt+s` then a number | solo that track (`0` clears solo) |
 | `Alt+v` `1`–`4` | open Tracks (1), the piano roll (2), the Mixer (3) or the log (4) in a new window, for another monitor ([more](#use-more-than-one-monitor)) |
-| `Alt+c` | the Tracks pane takes the keys: ↑↓ choose a track, then the Mixer's keys change it; `Esc` gives them back ([more](#choose-a-track-from-the-tracks-pane)) |
+| `Alt+c` | the right-hand pane takes the keys: in Tracks ↑↓ choose a track, then the Mixer's keys change it; `Esc` gives them back ([more](#choose-a-track-from-the-tracks-pane)) |
 | `Alt+-` / `Alt+=` | level of the live_loop the cursor is in |
 | `Alt+,` / `Alt+.` | close / open a filter on the live_loop the cursor is in (`Alt+<` / `Alt+>`: big steps) |
 | `Ctrl+↑` / `Ctrl+↓` | nudge the number under the cursor (`Shift` for 10×); heard on the next beat. Or `Alt+↑` / `Alt+↓` |
 | `Alt+i` / `Alt+o` | mix in the next set (it starts muted) / fade out the old set |
 | `Alt+n` / `Alt+p` | next / previous set in the set list |
 | `Alt+l` | session log in the right-hand pane (errors, `puts`, `cue`); Alt+↑↓ scrolls |
-| `Alt+r` | switch the right-hand pane between Tracks and the piano roll |
+| `Alt+r` `1`–`6` | the right-hand pane shows Tracks (1), the piano roll (2), the Mixer (3), the log (4), Sounds (5) or Plug-ins (6); `Alt+r` `+` / `-` the next / previous ([more](#change-what-the-right-hand-pane-shows)) |
 | `Alt+x` | export MIDI (runs silently in a second sandbox; the music keeps playing) |
 | `Alt+j` / `Alt+J` | a song's next / previous section when this one ends (`Alt+}` / `Alt+{` at the next bar); `Alt+g` by name, `Alt+h` hold |
 | `Alt+w` | write the live moves (faders, filters, mutes, master, plug-in controls) at the end of the set, as code |

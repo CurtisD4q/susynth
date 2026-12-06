@@ -25,7 +25,7 @@ import (
 // in any other Mint program; in the editor, where m is typed, it is Alt+m.
 
 // pageIcons are the pages' icons, in page order.
-var pageIcons = []string{"▶", "≡", "●", "♪", "⚙", "?", "◈", "▮", "◆"}
+var pageIcons = []string{"▶", "≡", "●", "♪", "⚙", "?", "◈", "▮", "◆", "▣"}
 
 // app is the Mint program: one page per item, no launch menu.
 func (a *App) app() *mint.App {
@@ -93,6 +93,8 @@ func (a *App) screen(p page) *mint.Screen {
 		a.mixerScreen(s)
 	case pagePlugins:
 		a.plugScreen(s)
+	case pageWindows:
+		a.windowsScreen(s)
 	default:
 		a.listScreen(s, p)
 	}
@@ -312,7 +314,7 @@ func (a *App) hints(p page) string {
 	// past that Mint drops hints from the front, where the important ones are.
 	transport := "^E run  ^G stop  ^P play  ^R rec  ^S set  Alt+c tracks  Alt+m pages  ^Q quit"
 	if p == pagePlay && a.tp.focus {
-		return tracksHints
+		return a.sideHints()
 	}
 	switch p {
 	case pageSets:
@@ -321,6 +323,8 @@ func (a *App) hints(p page) string {
 		return "↑↓ select   ⏎ path   d delete   m pages   ^Q quit"
 	case pageSounds:
 		return "↑↓ select   ⏎ preview   ←→ fold   i insert   m pages   ^Q quit"
+	case pageWindows:
+		return "↑↓ select   ⏎ open   m pages   ^Q quit"
 	case pageSettings:
 		return "↑↓ select   ←→ change   ⏎ edit   m pages   ^Q quit"
 	case pageMixer:
@@ -382,7 +386,7 @@ func (a *App) drawEditorPane(f *frame, w, h int) (int, int) {
 	return x, y
 }
 
-// drawSidePane is the pane beside the code: tracks, the piano roll or the log.
+// drawSidePane is the pane beside the code: the tool Alt+r chose.
 func (a *App) drawSidePane(f *frame, w, h int) (int, int) {
 	v := a.eng.Snapshot()
 	switch a.side {
@@ -390,6 +394,12 @@ func (a *App) drawSidePane(f *frame, w, h int) (int, int) {
 		a.drawRoll(f, 0, 0, w, h, v)
 	case sideLog:
 		a.drawLog(f, 0, 0, w, h)
+	case sideMixer:
+		a.withSide(func() { a.drawMixer(f, w, h) })
+	case sideSounds:
+		a.withSide(func() { a.drawSideSounds(f, w, h) })
+	case sidePlugins:
+		a.withSide(func() { a.drawSidePlugins(f, w, h) })
 	default:
 		a.drawTracks(f, 0, 0, w, h, v)
 	}

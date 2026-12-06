@@ -1,0 +1,24 @@
+
+ … › ▣ New window   ⏎ opens Tracks in a window of its own, for another monitor
+ ─────────────────────────────────────────────────────────────────────────────
+
+      ▸ Tracks                                                         Alt+v 1
+        Piano roll                                                     Alt+v 2
+  ▶     Mixer                                                          Alt+v 3
+  ≡     Log                                                            Alt+v 4
+  ●   it takes that page's keys; q in it closes it · Alt+v then a number
+  ♪   opens one from anywhere
+  ⚙
+  ?
+  ◈
+  ▮
+  ◆
+  ▣
+
+
+
+
+
+ ─────────────────────────────────────────────────────────────────────────────
+  ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
+

@@ -21,7 +21,8 @@ type trackPane struct {
 
 const tracksHints = "↑↓ choose  ←→ level  u mute  s solo  , . filter  k stop  ⏎ code  Esc back"
 
-// chooseTracks gives the keys to the Tracks pane, or back to the editor.
+// chooseTracks (Alt+c) gives the keys to the pane beside the code, or back
+// to the editor. The piano roll and the log take none: Tracks comes back.
 func (a *App) chooseTracks() {
 	if a.tp.focus {
 		a.tp.focus = false
@@ -30,6 +31,10 @@ func (a *App) chooseTracks() {
 	}
 	if a.page != pagePlay {
 		a.gotoPage(pagePlay)
+	}
+	if _, t := toolOf(a.side); t.keys && a.side != sideTracks {
+		a.focusSide()
+		return
 	}
 	a.side = sideTracks
 	v := a.eng.Snapshot()
