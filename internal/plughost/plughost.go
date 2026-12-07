@@ -100,6 +100,7 @@ type host struct {
 	mem   *shm.Region // audio shared with susynth, once "shm" has said where
 	// the words a block's answer is given by, in mem (fast.go)
 	done, status, late *uint32
+	toldLate           int       // the delay last told
 	memN               int       // the most frames a block in it holds
 	block              []float32 // a block's audio when no memory is shared
 
@@ -181,10 +182,12 @@ func Serve(in io.Reader, out io.Writer) error {
 			dropRT()
 		}
 		err := h.do(f)
-		restarted := h.attend()
-		if restarted || f[0] == "activate" {
-			h.tellLatency()
-		}
+		h.attend()
+		// The plug-in's delay is read after everything it is asked,
+		// blocks included: one that is restarted has a new one, and some
+		// (LSP's VST3 plug-ins) change theirs once they have played a
+		// little without a word to the host.
+		lateChanged := h.tellLatency()
 		if slow {
 			dropRT, rtErr = rt.Realtime(rt.Helper)
 		}
@@ -197,7 +200,7 @@ func Serve(in io.Reader, out io.Writer) error {
 			finish(h.done, h.status, seq, how)
 			continue
 		}
-		if restarted && f[0] == "tick" {
+		if lateChanged && f[0] == "tick" {
 			// the answer is a line: the new delay goes with it
 			fmt.Fprintf(h.w, "latency\t%d\n", h.latency())
 		}
@@ -239,11 +242,15 @@ func (h *host) latency() int {
 	return n
 }
 
-// tellLatency writes the delay where susynth reads it each block.
-func (h *host) tellLatency() {
+// tellLatency writes the delay where susynth reads it each block, and
+// reports whether it has changed since it was last told.
+func (h *host) tellLatency() (changed bool) {
+	n := h.latency()
 	if h.late != nil {
-		atomic.StoreUint32(h.late, uint32(h.latency()))
+		atomic.StoreUint32(h.late, uint32(n))
 	}
+	changed, h.toldLate = n != h.toldLate, n
+	return changed
 }
 
 func (h *host) inst(s string) (plugin.Instance, error) {

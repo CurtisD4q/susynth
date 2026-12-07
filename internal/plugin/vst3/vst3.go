@@ -26,6 +26,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"unicode/utf16"
 	"unsafe"
 
@@ -404,9 +405,10 @@ func (l *Lib) Close() error {
 
 // Instance is one running plug-in.
 type Instance struct {
-	lib  *Lib
-	info plugin.Info
-	id   uintptr
+	wantRestart atomic.Bool // the plug-in has asked to be switched off and on (restartComponent)
+	lib         *Lib
+	info        plugin.Info
+	id          uintptr
 
 	comp, proc, ctrl uintptr // its three interfaces
 	compCP, ctrlCP   uintptr // and how its two halves talk, when it has two
@@ -724,6 +726,21 @@ func (in *Instance) Latency() int {
 		return 0
 	}
 	return int(min(uint32(call(in.proc, fnGetLatency)), 1<<20))
+}
+
+// Idle is plugin.Asker's: a VST3 plug-in has nothing to be called for.
+func (in *Instance) Idle() {}
+
+// Restart is plugin.Asker's: it switches the plug-in off and on again if
+// it has asked for that (restartComponent: its delay has changed, say),
+// and reports whether it did. Latency is right afterwards.
+func (in *Instance) Restart() (bool, error) {
+	if !in.wantRestart.Swap(false) || !in.active {
+		return false, nil
+	}
+	rate, frames := in.rate, in.maxN
+	in.Deactivate()
+	return true, in.Activate(rate, frames)
 }
 
 // Deactivate is plugin.Instance's.

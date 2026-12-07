@@ -1351,7 +1351,10 @@ A plug-in may tell its host its delay only as it starts, so one that finds it ou
 playing a little asks to be restarted (CLAP's `request_restart`); susynth now restarts it,
 reads the delay again and lines the other sound up with it. LSP's Limiter, whose sound came
 out 240 samples after everything else, is now on the sample. Plug-ins are also given the
-main-thread call they ask for (`request_callback`) and `clap.thread-check`.
+main-thread call they ask for (`request_callback`) and `clap.thread-check`. A VST3 plug-in
+that says its delay has changed (`restartComponent`) is switched off and on the same way.
+Some change it without a word (LSP's VST3 Limiter does), so the delay is also read after
+every block, in either format: that Limiter was 240 samples out too, and is on the sample.
 
 ### Verification status
 

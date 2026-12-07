@@ -22,6 +22,14 @@ import (
 // functions look the instance up by it.
 
 // The kinds of host object, each answering to its own interface.
+// IComponentHandler::restartComponent's flags that need the plug-in
+// switched off and on.
+const (
+	restartReload  = 1 << 0 // kReloadComponent
+	restartIO      = 1 << 1 // kIoChanged
+	restartLatency = 1 << 3 // kLatencyChanged
+)
+
 const (
 	kindApp = iota
 	kindHandler
@@ -132,7 +140,16 @@ func makeTables() {
 	t[kindHandler][3] = purego.NewCallback(func(this uintptr, id uint32) uintptr { return ok() })
 	t[kindHandler][4] = purego.NewCallback(func(this uintptr, id uint32, value float64) uintptr { return ok() })
 	t[kindHandler][5] = purego.NewCallback(func(this uintptr, id uint32) uintptr { return ok() })
-	t[kindHandler][6] = purego.NewCallback(func(this uintptr, flags int32) uintptr { return ok() })
+	// restartComponent is how a plug-in says its delay has changed (or its
+	// buses, or that it must be loaded afresh): the host is to switch it
+	// off and on again and ask the delay anew. It may be called from any
+	// thread, so it leaves a note for the host's own (Instance.Restart).
+	t[kindHandler][6] = purego.NewCallback(func(this uintptr, flags int32) uintptr {
+		if h, _ := objFor(this); h != nil && h.in != nil && flags&(restartReload|restartIO|restartLatency) != 0 {
+			h.in.wantRestart.Store(true)
+		}
+		return ok()
+	})
 
 	// IEventList: getEventCount, getEvent, addEvent
 	t[kindEvents][3] = purego.NewCallback(func(this uintptr) uintptr {
