@@ -24,6 +24,7 @@ func soak(args []string) int {
 	sinkName := fs.String("sink", "none", "audio output")
 	low := fs.Bool("low", false, "render close to what is heard")
 	screen := fs.Bool("screen", true, "read the engine as the editor's screen does, 60 times a second")
+	clock := fs.String("clock", "device", "device: keep time by what the sound device takes, where the output can say; computer: by the computer's clock")
 	brief := fs.Bool("brief", false, "report on one line")
 	prof := fs.String("cpuprofile", "", "write a CPU profile of the measured time to this file")
 	fs.Parse(args)
@@ -48,6 +49,13 @@ func soak(args []string) int {
 	defer sink.Close()
 	e := engine.New()
 	e.SetLowLatency(*low)
+	e.KeepComputerClock(*clock == "computer")
+	if p, ok := sink.(audio.Pulling); ok { // as the editor sets the engine up
+		e.SetPulledFrom(p.Pulled)
+	}
+	if h, ok := sink.(audio.Heard); ok {
+		e.SetHeardFrom(h.Heard, sink.Latency())
+	}
 	plugs, closePlugins := openPluginSession(vm, e, nil, paths.Expand(in), false)
 	defer closePlugins()
 
@@ -144,6 +152,14 @@ func soakReport(in, sinkName string, secs float64, st engine.Stats, plugBlocks, 
 	made := float64(st.Blocks) * st.Budget.Seconds() / secs
 	fmt.Printf("  kept up         %.0f%% of the time was filled with sound\n", 100*min(made, 1))
 	fmt.Printf("  load            %.0f%% of one processor core\n", 100*st.Load)
+	switch {
+	case !st.DeviceClock:
+		fmt.Println("  clock           the computer's (this output cannot say what the device has taken)")
+	case st.DriftKnown:
+		fmt.Printf("  clock           the sound device's: it runs %+.0f parts in a million against the computer's\n", st.Drift)
+	default:
+		fmt.Println("  clock           the sound device's")
+	}
 	if st.Realtime {
 		fmt.Println("  priority        real-time: the render runs ahead of ordinary programs")
 	} else {

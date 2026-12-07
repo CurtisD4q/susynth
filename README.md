@@ -1324,6 +1324,19 @@ Voices and effects are made when a note is scheduled, a quarter of a second befo
 sounds, not as it starts: asking the system for an echo's or a reverb's memory in the middle
 of a block was the longest thing a block waited for (10 to 15 ms; now under 1 ms).
 
+### The sound device is the clock
+
+A sound card plays at its own rate, a little off the computer's clock, and the two drift
+apart for as long as a set plays: a hundred parts in a million is a third of a second in an
+hour. Where the output can say how much the device has taken (PulseAudio, PipeWire and the
+built-in native output), susynth keeps time by that: the engine keeps its look-ahead in
+front of what the device has taken, however fast or slow it runs, and the playhead, MIDI
+clock and Link follow it. Sound is no longer thrown away or run short to make up the
+difference. `susynth soak` reports the clock in use and the device's measured drift, and
+counts the sound server's own buffer running dry as a dropout (`-clock computer` keeps the
+computer's clock, to compare). The outputs that pipe into another program (`pipewire`,
+`alsa`) and `none` keep the computer's clock.
+
 ### Verification status
 
 Verified in a sandbox: unit tests (with `-race`), Sonic Pi features through real Ruby (loops,

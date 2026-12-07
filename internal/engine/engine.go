@@ -146,9 +146,12 @@ type Engine struct {
 	// heardFrom, when the output can say what has been heard (SetHeardFrom):
 	// sinkMiss is how much later than its guess it really plays, in frames
 	heardFrom func() (int64, time.Time, bool)
-	sinkGuess int64
-	sinkMiss  int64
-	missKnown bool
+	// pulledFrom, when the device pulls from the output (SetPulledFrom)
+	pulledFrom func() (frames, short int64, at time.Time, ok bool)
+	byComputer bool // keep the computer's clock all the same (KeepComputerClock)
+	sinkGuess  int64
+	sinkMiss   int64
+	missKnown  bool
 
 	stat      statState // what it measures about itself (stats.go)
 	prep      prepSeeds // numbers the voices made ahead of time (prepare.go)
@@ -1093,8 +1096,11 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 	e.mu.Lock()
 	e.sinkLate = int64(sinkLatency.Seconds() * SampleRate)
 	e.sinkMiss, e.missKnown = 0, false
-	heardFrom := e.heardFrom
+	heardFrom, pulledFrom, byComputer := e.heardFrom, e.pulledFrom, e.byComputer
+	e.stat.devClock, e.stat.driftOK = false, false
 	e.mu.Unlock()
+	var clk devClock
+	var short int64 // frames of silence the output made up for want of sound
 	// ahead of ordinary programs, where the system allows: what holds the
 	// sound up is mostly this thread waiting its turn for a processor
 	dropRT, rtErr := realtime()
@@ -1118,10 +1124,22 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 		if wokeLate > 4*every { // held up for long: carry on from now, not in a burst
 			next = time.Now()
 		}
-		elapsed := time.Since(begin)
-		heard := int64(elapsed.Seconds() * SampleRate)
+		// how far the device has got: by its own count where the output
+		// can say, by the computer's clock where it cannot
+		now := time.Now()
+		heard := int64(now.Sub(begin).Seconds() * SampleRate)
+		ranDry := false
+		if pulledFrom != nil {
+			if frames, sh, at, ok := pulledFrom(); ok {
+				if !byComputer {
+					clk.read(frames, at, begin)
+					heard = clk.pos(now, begin)
+				}
+				ranDry, short = written > 0 && sh > short, sh
+			}
+		}
 		want := heard + int64(ahead.Seconds()*SampleRate)
-		if written > 0 && written < heard {
+		if (written > 0 && written < heard) || ranDry {
 			e.mu.Lock()
 			if e.playing { // a gap while nothing plays can't be heard
 				e.underruns++
@@ -1156,10 +1174,20 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 			if h, at, ok := heardFrom(); ok {
 				// how far the speakers are behind the wall clock's run of
 				// frames, against how far the output's guess has them
-				miss, missOK = int64(at.Sub(begin).Seconds()*SampleRate)-h, true
+				from := begin
+				if clk.set {
+					from = clk.begin(begin)
+				}
+				miss, missOK = int64(at.Sub(from).Seconds()*SampleRate)-h, true
 			}
 		}
 		e.mu.Lock()
+		if clk.set {
+			// the engine's frames are heard by the device's clock
+			e.wallBegin = clk.begin(begin)
+			e.stat.devClock = true
+			e.stat.drift, e.stat.driftOK = clk.drift(now, begin)
+		}
 		if missOK {
 			e.followMiss(miss - e.sinkGuess)
 		}
@@ -1187,6 +1215,26 @@ func (e *Engine) SetSinkLatency(d time.Duration) {
 func (e *Engine) SetHeardFrom(f func() (int64, time.Time, bool), guess time.Duration) {
 	e.mu.Lock()
 	e.heardFrom, e.sinkGuess = f, int64(guess.Seconds()*SampleRate)
+	e.mu.Unlock()
+}
+
+// SetPulledFrom gives the next Run an output the device pulls from: f
+// says how many frames the device has taken, how many of them were
+// silence made up because the engine had given it none, and when it last
+// took some. The device is then the clock (devclock.go). nil goes back to
+// the computer's clock.
+func (e *Engine) SetPulledFrom(f func() (frames, short int64, at time.Time, ok bool)) {
+	e.mu.Lock()
+	e.pulledFrom = f
+	e.mu.Unlock()
+}
+
+// KeepComputerClock has the next Run keep time by the computer's clock
+// even with an output the device pulls from (whose dropouts are still
+// counted): to compare the two.
+func (e *Engine) KeepComputerClock(on bool) {
+	e.mu.Lock()
+	e.byComputer = on
 	e.mu.Unlock()
 }
 

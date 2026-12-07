@@ -16,10 +16,15 @@ import (
 // on macOS, WASAPI on Windows. No external player program is needed and no cgo.
 
 const (
-	nativeBuffer = 40 * time.Millisecond  // oto's device buffer
-	playerBuffer = 30 * time.Millisecond  // how much oto pulls from us at a time
-	nativeAhead  = 100 * time.Millisecond // how much we keep queued ahead of oto
-	frameBytes   = 8                      // stereo float32
+	nativeBuffer = 40 * time.Millisecond // oto's device buffer
+	playerBuffer = 30 * time.Millisecond // how much oto pulls from us at a time
+	// nativeAhead is the most kept queued ahead of oto before Write waits.
+	// The engine keeps its own look-ahead (100 ms) in front of what oto
+	// has taken, so this is only met if something has gone wrong
+	nativeAhead = 250 * time.Millisecond
+	// nativeQueued is what the queue is taken to hold, for Latency
+	nativeQueued = 50 * time.Millisecond
+	frameBytes   = 8 // stereo float32
 	bytesPerSec  = 48000 * frameBytes
 )
 
@@ -64,6 +69,16 @@ type nativeSink struct {
 	q      []byte
 	closed bool
 	enc    *pcm.Encoder
+
+	// what oto has taken: the device's clock (Pulling)
+	taken, short int64
+	takenAt      time.Time
+}
+
+func (s *nativeSink) Pulled() (frames, short int64, at time.Time, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.taken, s.short, s.takenAt, !s.takenAt.IsZero()
 }
 
 func openNative() (Sink, error) {
@@ -81,7 +96,7 @@ func openNative() (Sink, error) {
 
 func (s *nativeSink) Name() string { return "native" }
 func (s *nativeSink) Latency() time.Duration {
-	return nativeBuffer + playerBuffer + nativeAhead/2
+	return nativeBuffer + playerBuffer + nativeQueued
 }
 
 // Read implements io.Reader for oto. It returns whatever audio is queued
@@ -108,11 +123,16 @@ func (s *nativeSink) Read(p []byte) (int, error) {
 	if len(s.q) < frameBytes { // the engine has stalled: a little silence, not a long gap
 		n := min(len(p), int(0.005*bytesPerSec)) / frameBytes * frameBytes
 		clear(p[:n])
+		s.taken += int64(n / frameBytes)
+		s.short += int64(n / frameBytes)
+		s.takenAt = time.Now()
 		return n, nil
 	}
 	n := min(len(p), len(s.q)) / frameBytes * frameBytes
 	copy(p, s.q[:n])
 	s.q = s.q[n:]
+	s.taken += int64(n / frameBytes)
+	s.takenAt = time.Now()
 	s.cond.Broadcast()
 	return n, nil
 }

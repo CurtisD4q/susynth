@@ -344,6 +344,11 @@ func (a *App) startAudio(name string) {
 	}
 	a.sink = s
 	a.eng.SetLowLatency(audio.LowLatency(s))
+	if p, ok := s.(audio.Pulling); ok { // the device is the clock
+		a.eng.SetPulledFrom(p.Pulled)
+	} else {
+		a.eng.SetPulledFrom(nil)
+	}
 	if h, ok := s.(audio.Heard); ok { // the playhead follows the sound itself
 		a.eng.SetHeardFrom(h.Heard, s.Latency())
 	} else {

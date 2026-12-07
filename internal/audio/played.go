@@ -16,12 +16,24 @@ type Heard interface {
 	Heard() (frames int64, at time.Time, ok bool)
 }
 
+// Pulling is an output the sound device pulls from as it plays, so it
+// knows how much the device has taken and when: the device's own clock,
+// which the engine keeps time by in place of the computer's.
+type Pulling interface {
+	// Pulled is how many frames the device has taken (short of them
+	// silence, made up because none had been written), as of the moment
+	// at, when it last took some. ok is false until it has taken any.
+	Pulled() (frames, short int64, at time.Time, ok bool)
+}
+
 // playTrack maps the stream the server plays back to the frames the
 // engine wrote: silence put in where the engine had not kept up shifts
 // it one way, frames dropped to catch up shift it the other.
 type playTrack struct {
 	mu     sync.Mutex
 	stream int64      // frames handed to the server
+	short  int64      // of them, silence the engine did not write
+	gaveAt time.Time  // when the last were handed over
 	base   int64      // engine frame minus stream frame, before the shifts
 	shifts []playEdit // still ahead of what has been heard
 
@@ -46,8 +58,24 @@ func (t *playTrack) gave(n, pad int) {
 	defer t.mu.Unlock()
 	if pad > 0 {
 		t.shifts = append(t.shifts, playEdit{at: t.stream + int64(n-pad), n: int64(pad), silence: true})
+		t.short += int64(pad)
 	}
 	t.stream += int64(n)
+	t.gaveAt = time.Now()
+}
+
+// ranDry records frames the server went without, though it had been
+// given all it asked for: it ran out between its asking and our answer.
+func (t *playTrack) ranDry(frames int64) {
+	t.mu.Lock()
+	t.short += frames
+	t.mu.Unlock()
+}
+
+func (t *playTrack) Pulled() (frames, short int64, at time.Time, ok bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.stream, t.short, t.gaveAt, !t.gaveAt.IsZero()
 }
 
 // dropped records n frames the engine wrote that will not be played: they

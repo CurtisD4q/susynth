@@ -36,11 +36,6 @@ func layoutApp(t *testing.T, theme string, p page) *App {
 	t.Setenv("SUSYNTH_DATA", filepath.Join(dir, "data"))
 	t.Setenv("SUSYNTH_CONFIG", filepath.Join(dir, "config"))
 	t.Setenv("SUSYNTH_CACHE", filepath.Join(dir, "cache"))
-	// Times are shown in local time: draw them in UTC so the snapshots
-	// are the same in every time zone.
-	saved := time.Local
-	time.Local = time.UTC
-	t.Cleanup(func() { time.Local = saved })
 	seedLayoutData(t, filepath.Join(dir, "data"))
 	a := testApp()
 	a.th = themeByName(theme)
@@ -266,3 +261,9 @@ func busyDesk(a *App) {
 		e.Render(480)
 	}
 }
+
+// Times are shown in local time: the tests draw them in UTC, so the
+// snapshots are the same in every time zone. Set once, before any test
+// runs: set and put back by each test, it changed under the timers other
+// tests had left running.
+func init() { time.Local = time.UTC }

@@ -37,6 +37,14 @@ type Stats struct {
 	Realtime    bool
 	RealtimeWhy string
 
+	// DeviceClock says the engine keeps time by what the sound device has
+	// taken, not by the computer's clock; Drift is how much faster than
+	// the computer's clock the device runs, in parts in a million, once
+	// DriftKnown (live only)
+	DeviceClock bool
+	Drift       float64
+	DriftKnown  bool
+
 	LockWaitMax time.Duration // the longest a render waited for the engine's lock
 	WakeLateMax time.Duration // the latest the scheduler woke after its time (live only)
 	Underruns   int           // times the output had caught up with the render (live only)
@@ -77,6 +85,9 @@ type statState struct {
 	mallocBase uint64
 	realtime   bool
 	rtWhy      string
+	devClock   bool
+	drift      float64
+	driftOK    bool
 }
 
 // ResetStats starts the measurements again from nothing.
@@ -85,7 +96,8 @@ func (e *Engine) ResetStats() {
 	runtime.ReadMemStats(&m)
 	e.mu.Lock()
 	e.stat = statState{underBase: e.underruns, gcBase: m.NumGC, mallocBase: m.Mallocs,
-		realtime: e.stat.realtime, rtWhy: e.stat.rtWhy}
+		realtime: e.stat.realtime, rtWhy: e.stat.rtWhy,
+		devClock: e.stat.devClock, drift: e.stat.drift, driftOK: e.stat.driftOK}
 	e.mu.Unlock()
 }
 
@@ -147,6 +159,7 @@ func (e *Engine) Stats() Stats {
 		Hits: s.hits, LateHits: s.late, LateWorst: frames(s.lateWorst),
 		VoicesPeak: s.voicesPeak, GCs: m.NumGC - s.gcBase,
 		Realtime: s.realtime, RealtimeWhy: s.rtWhy,
+		DeviceClock: s.devClock, Drift: s.drift, DriftKnown: s.driftOK,
 	}
 	if s.marginSet {
 		out.MarginMin = frames(s.marginMin)

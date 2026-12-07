@@ -47,9 +47,12 @@ const (
 	// it the oldest goes, so sound never falls behind when the clocks drift
 	pulseOutMax = 48000 * 60 / 1000 * 2
 
-	pulseLatency = 60 * time.Millisecond  // the pulseaudio output's buffer with the server
-	pulseAhead   = 100 * time.Millisecond // and what it keeps queued here
-	pulseAsk     = 50 * time.Millisecond  // how often it asks where playback is
+	pulseLatency = 60 * time.Millisecond // the pulseaudio output's buffer with the server
+	// the most it keeps queued here before Write waits. The engine keeps
+	// its own look-ahead (100 ms) in front of what the server has taken,
+	// so this is only met if something has gone wrong
+	pulseAhead = 250 * time.Millisecond
+	pulseAsk   = 50 * time.Millisecond // how often it asks where playback is
 )
 
 func lowLatencyWorks() bool { return systemInputWorks() }
@@ -103,6 +106,7 @@ func (s *pulseSink) read(p []float32) (int, error) {
 func (s *pulseSink) ask() {
 	t := time.NewTicker(pulseAsk)
 	defer t.Stop()
+	var dryFor, playedFor uint64
 	for {
 		select {
 		case <-s.stop:
@@ -118,6 +122,16 @@ func (s *pulseSink) ask() {
 		if back.Sub(sent) > 20*time.Millisecond {
 			continue // too slow an answer to say when it was true
 		}
+		// The server's own buffer running dry is a gap in the sound that
+		// nothing here would see: it says for how long it has been dry,
+		// and for how long it has played since it last was.
+		switch {
+		case r.UnderrunFor > dryFor:
+			s.track.ranDry(int64(r.UnderrunFor-dryFor)/8 + 1)
+		case r.PlayingFor < playedFor && r.Running:
+			s.track.ranDry(1) // dry and going again between two looks
+		}
+		dryFor, playedFor = r.UnderrunFor, r.PlayingFor
 		at := sent.Add(back.Sub(sent) / 2)
 		frame := r.ReadIndex/8 - int64(r.Latency)*48000/1_000_000
 		s.track.report(frame, at)
@@ -140,6 +154,8 @@ func (s *pulseSink) Latency() time.Duration {
 }
 
 func (s *pulseSink) Heard() (int64, time.Time, bool) { return s.track.Heard() }
+
+func (s *pulseSink) Pulled() (frames, short int64, at time.Time, ok bool) { return s.track.Pulled() }
 
 func (s *pulseSink) Write(frames []float32) error {
 	s.mu.Lock()
