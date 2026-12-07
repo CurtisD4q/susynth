@@ -94,6 +94,10 @@ func soak(args []string) int {
 	ms := func(d time.Duration) string { return fmt.Sprintf("%.2f ms", float64(d.Microseconds())/1000) }
 	fmt.Printf("played %s for %.0f s through %s: %d blocks of %s, up to %d voices\n",
 		in, *secs, sink.Name(), st.Blocks, ms(st.Budget), st.VoicesPeak)
+	// the sound made against the time that passed: under all of it, the
+	// engine fell behind (too slow), or the output stopped taking sound
+	made := float64(st.Blocks) * st.Budget.Seconds() / *secs
+	fmt.Printf("  kept up         %.0f%% of the time was filled with sound\n", 100*min(made, 1))
 	fmt.Printf("  load            %.0f%% of one processor core\n", 100*st.Load)
 	fmt.Printf("  render time     half under %s · 99%% under %s · 99.9%% under %s · longest %s (%.0f%% of a block)\n",
 		ms(st.Render50), ms(st.Render99), ms(st.Render999), ms(st.RenderMax), 100*float64(st.RenderMax)/float64(max(st.Budget, 1)))
@@ -105,7 +109,14 @@ func soak(args []string) int {
 	if plugBlocks > 0 {
 		fmt.Printf("  plug-ins        %d blocks, %d late\n", plugBlocks, plugLate)
 	}
-	if errs > 0 || st.Underruns > 0 || st.LateHits > 0 || plugLate > 0 {
+	switch {
+	case st.Blocks == 0:
+		fmt.Fprintf(os.Stderr, "susynth: no sound was made: the %s output took none\n", sink.Name())
+		return 1
+	case made < 0.98:
+		fmt.Fprintln(os.Stderr, "susynth: the engine fell behind: it made less sound than the time that passed")
+		return 1
+	case errs > 0 || st.Underruns > 0 || st.LateHits > 0 || plugLate > 0:
 		return 1
 	}
 	return 0
