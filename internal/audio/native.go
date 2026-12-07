@@ -22,8 +22,8 @@ const (
 	// The engine keeps its own look-ahead (100 ms) in front of what oto
 	// has taken, so this is only met if something has gone wrong
 	nativeAhead = 250 * time.Millisecond
-	frameBytes   = 8 // stereo float32
-	bytesPerSec  = 48000 * frameBytes
+	frameBytes  = 8 // stereo float32
+	bytesPerSec = 48000 * frameBytes
 )
 
 var (
@@ -93,6 +93,7 @@ func openNative() (Sink, error) {
 }
 
 func (s *nativeSink) Name() string { return "native" }
+
 // Latency is what the sound system holds once it has taken sound from
 // here: its device buffer and the player's. What waits in the queue is not
 // guessed at: the engine counts it, by what has been taken (Pulled).
