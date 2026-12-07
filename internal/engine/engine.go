@@ -7,6 +7,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"math"
 	"slices"
@@ -62,6 +63,11 @@ type Hit struct {
 	// change to a plug-in's parameters, which makes no sound.
 	Plugin    *PluginNote
 	PluginSet *PluginSet
+
+	// made ahead of time by Schedule, off the render thread (prepare.go)
+	voice   *Voice
+	proc    synth.FX
+	procBPM float64
 }
 
 // TrackCtl is a change code makes to a track's controls (track_level,
@@ -145,6 +151,7 @@ type Engine struct {
 	missKnown bool
 
 	stat      statState // what it measures about itself (stats.go)
+	prep      prepSeeds // numbers the voices made ahead of time (prepare.go)
 	hushed    bool
 	underruns int
 
@@ -343,13 +350,24 @@ func (e *Engine) Schedule(hs ...Hit) {
 	if len(hs) == 0 {
 		return
 	}
+	hs = e.prepare(hs)
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for i := range hs {
 		e.noteMargin(hs[i].At)
 	}
-	e.queue = append(e.queue, hs...)
-	sort.SliceStable(e.queue, func(i, j int) bool { return e.queue[i].At < e.queue[j].At })
+	// The render waits for this lock, so the queue is kept in order as
+	// cheaply as can be: hits nearly always come later than all that are
+	// waiting, and go on the end; one that does not is put in its place
+	// (after any at the same moment, as a stable sort would leave it).
+	for _, h := range hs {
+		if n := len(e.queue); n == 0 || e.queue[n-1].At <= h.At {
+			e.queue = append(e.queue, h)
+			continue
+		}
+		i := sort.Search(len(e.queue), func(i int) bool { return e.queue[i].At > h.At })
+		e.queue = slices.Insert(e.queue, i, h)
+	}
 }
 
 // track returns (creating) the track for a thread name. Tracks get a number
@@ -558,11 +576,20 @@ func (e *Engine) renderInto(mix []float32) []float32 {
 	asked := time.Now()
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	began := time.Now()
+	began, cpu := time.Now(), threadCPU()
 	n := len(mix) / 2
-	defer func() { e.noteRender(n, began.Sub(asked), time.Since(began)) }()
+	defer func() {
+		took := time.Since(began)
+		e.noteRender(n, began.Sub(asked), took)
+		if c := threadCPU(); cpu > 0 && c > 0 && took-(c-cpu) > e.stat.stallMax {
+			e.stat.stallMax = took - (c - cpu)
+		}
+	}()
 	clear(mix)
 	e.startHits(n)
+	if d := time.Since(began); d > e.stat.setupMax {
+		e.stat.setupMax = d
+	}
 	e.startClicks(n)
 	e.clock(n)
 	e.mixVoices(mix, n)
@@ -604,8 +631,11 @@ func (e *Engine) startHits(n int) {
 	if k == 0 {
 		return
 	}
+	// the due hits are taken off the front where they lie (no copy of all
+	// that wait), and cleared when started so what they hold can be freed
 	due := e.queue[:k]
-	e.queue = append([]Hit(nil), e.queue[k:]...)
+	e.queue = e.queue[k:]
+	defer clear(due)
 	solo := e.anySolo()
 	for _, h := range due {
 		e.noteHit(h.At)
@@ -694,10 +724,15 @@ func (e *Engine) startHits(n int) {
 		} else {
 			delete(e.plugLast, t.id)
 		}
-		e.seedCtr++
-		v, err := synth.New(h.Word, SampleRate, int(off), h.Gate, h.Params, e.seedCtr)
-		if err != nil {
-			continue
+		v := h.voice
+		if v != nil {
+			v.SetDelay(int(off))
+		} else { // not made ahead (a plug-in's note it could not play, say)
+			e.seedCtr++
+			var err error
+			if v, err = synth.New(h.Word, SampleRate, int(off), h.Gate, h.Params, e.seedCtr); err != nil {
+				continue
+			}
 		}
 		v.Track = t.id
 		v.ID = h.Node
@@ -1060,16 +1095,28 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 	e.sinkMiss, e.missKnown = 0, false
 	heardFrom := e.heardFrom
 	e.mu.Unlock()
+	// ahead of ordinary programs, where the system allows: what holds the
+	// sound up is mostly this thread waiting its turn for a processor
+	dropRT, rtErr := realtime()
+	defer func() { dropRT() }()
+	e.mu.Lock()
+	e.stat.realtime, e.stat.rtWhy = rtErr == nil, ""
+	if rtErr != nil {
+		e.stat.rtWhy = rtErr.Error()
+	}
+	e.mu.Unlock()
 	var written int64
-	var wokeLate time.Duration
-	tick := time.NewTicker(every)
-	defer tick.Stop()
+	var wokeLate, behind time.Duration
+	next := begin
 	for {
-		select {
-		case <-ctx.Done():
+		next = next.Add(every)
+		sleepUntil(next)
+		if ctx.Err() != nil {
 			return nil
-		case at := <-tick.C:
-			wokeLate = time.Since(at) // the ticker's own time is when it should have fired
+		}
+		wokeLate = time.Since(next)
+		if wokeLate > 4*every { // held up for long: carry on from now, not in a burst
+			next = time.Now()
 		}
 		elapsed := time.Since(begin)
 		heard := int64(elapsed.Seconds() * SampleRate)
@@ -1080,6 +1127,21 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 				e.underruns++
 			}
 			e.mu.Unlock()
+		}
+		// A set this machine cannot render in real time never lets the
+		// loop sleep. At real-time priority that would starve everything
+		// else of this processor, so after a second of it the priority
+		// is given back.
+		if written > 0 && written < heard {
+			if behind += every; behind > time.Second && rtErr == nil {
+				dropRT()
+				dropRT, rtErr = func() {}, errFellBehind
+				e.mu.Lock()
+				e.stat.realtime, e.stat.rtWhy = false, rtErr.Error()
+				e.mu.Unlock()
+			}
+		} else {
+			behind = 0
 		}
 		for written < want {
 			buf := e.renderInto(blockBuf)
@@ -1148,6 +1210,8 @@ func (e *Engine) OutputMiss() time.Duration {
 	defer e.mu.Unlock()
 	return time.Duration(e.sinkMiss) * time.Second / SampleRate
 }
+
+var errFellBehind = errors.New("given back: the engine could not keep up for a second")
 
 // noDenormals is fpu.NoDenormals: every loop that renders begins with it.
 var noDenormals = fpu.NoDenormals

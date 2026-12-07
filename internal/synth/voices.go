@@ -389,6 +389,10 @@ func New(word string, sr, delay, gate int, p Params, seed uint32) (*Voice, error
 	return v, nil
 }
 
+// SetDelay sets the frames before the voice starts within its first
+// block: a voice made ahead of time is told when it is put to work.
+func (v *Voice) SetDelay(frames int) { v.delay = max(0, frames) }
+
 func (v *Voice) noise() float32 {
 	v.rng ^= v.rng << 13
 	v.rng ^= v.rng >> 17

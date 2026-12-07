@@ -62,6 +62,7 @@ flags (soak):
   -seconds N   how long to play (default 60)
   -sink NAME   the output to play through (default none: silent, same timing)
   -low         render close to what is heard, as the lowlatency output does
+  -screen=false  do not read the engine as the editor's screen does
 
 flags (render, midi):
   -o FILE      output file (default: set name + .wav / .mid)

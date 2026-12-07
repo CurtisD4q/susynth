@@ -21,9 +21,21 @@ type Stats struct {
 
 	Render50, Render99, Render999, RenderMax time.Duration
 	OverBudget                               int64 // blocks that took longer than they last
+	// StallMax is the longest a render was off the processor part-way
+	// through a block: not working, waiting for the system to run it
+	// again (measured on Linux)
+	StallMax time.Duration
+	// SetupMax is the longest a block spent starting notes and effects
+	// before it made any sound: work that is not rendering
+	SetupMax time.Duration
 	// Load is the share of real time spent rendering: 0.25 is a quarter
 	// of one processor core, 1 is as much sound as one core can make
 	Load float64
+
+	// Realtime says the render thread runs at real-time priority, ahead of
+	// ordinary programs; when not, RealtimeWhy says why (live only)
+	Realtime    bool
+	RealtimeWhy string
 
 	LockWaitMax time.Duration // the longest a render waited for the engine's lock
 	WakeLateMax time.Duration // the latest the scheduler woke after its time (live only)
@@ -50,6 +62,8 @@ type statState struct {
 	hist       [renderBuckets]int64
 	renderMax  time.Duration
 	renderSum  time.Duration
+	setupMax   time.Duration
+	stallMax   time.Duration
 	over       int64
 	lockMax    time.Duration
 	wakeMax    time.Duration
@@ -61,6 +75,8 @@ type statState struct {
 	voicesPeak int
 	gcBase     uint32
 	mallocBase uint64
+	realtime   bool
+	rtWhy      string
 }
 
 // ResetStats starts the measurements again from nothing.
@@ -68,7 +84,8 @@ func (e *Engine) ResetStats() {
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
 	e.mu.Lock()
-	e.stat = statState{underBase: e.underruns, gcBase: m.NumGC, mallocBase: m.Mallocs}
+	e.stat = statState{underBase: e.underruns, gcBase: m.NumGC, mallocBase: m.Mallocs,
+		realtime: e.stat.realtime, rtWhy: e.stat.rtWhy}
 	e.mu.Unlock()
 }
 
@@ -125,10 +142,11 @@ func (e *Engine) Stats() Stats {
 	frames := func(n int64) time.Duration { return time.Duration(n) * time.Second / SampleRate }
 	out := Stats{
 		Blocks: s.blocks, BlockFrames: s.frames, Budget: frames(int64(s.frames)),
-		RenderMax: s.renderMax, OverBudget: s.over,
+		RenderMax: s.renderMax, OverBudget: s.over, SetupMax: s.setupMax, StallMax: s.stallMax,
 		LockWaitMax: s.lockMax, WakeLateMax: s.wakeMax, Underruns: e.underruns - s.underBase,
 		Hits: s.hits, LateHits: s.late, LateWorst: frames(s.lateWorst),
 		VoicesPeak: s.voicesPeak, GCs: m.NumGC - s.gcBase,
+		Realtime: s.realtime, RealtimeWhy: s.rtWhy,
 	}
 	if s.marginSet {
 		out.MarginMin = frames(s.marginMin)

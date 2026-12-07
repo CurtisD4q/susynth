@@ -1303,6 +1303,27 @@ provenance and licences in `internal/rubyvm/LICENSES`).
 The sandbox blocked the Go module proxy and checksum database, so modules were fetched from
 GitHub with checksum verification off; run `go mod verify` on a networked machine.
 
+### Real-time priority (Linux)
+
+The thread that makes the sound asks Linux to run it ahead of ordinary programs, so the
+screen, Ruby or another program cannot hold it up. Linux allows that only to programs given
+the right. `susynth soak set.rb` says whether it was given (`priority: real-time` or
+`ordinary`). To give it, either:
+
+```sh
+sudo setcap cap_sys_nice+ep "$(command -v susynth)"    # this one program
+```
+
+or let your user ask for it (many audio setups already do, through the `audio` group): a
+file `/etc/security/limits.d/audio.conf` with the line `@audio - rtprio 95`, your user in
+the `audio` group, and a new login. Without it susynth plays as before, at ordinary priority.
+If a set is too heavy for the machine to play in real time, susynth gives the priority back
+after a second, so it can never lock the machine up.
+
+Voices and effects are made when a note is scheduled, a quarter of a second before it
+sounds, not as it starts: asking the system for an echo's or a reverb's memory in the middle
+of a block was the longest thing a block waited for (10 to 15 ms; now under 1 ms).
+
 ### Verification status
 
 Verified in a sandbox: unit tests (with `-race`), Sonic Pi features through real Ruby (loops,
@@ -1320,7 +1341,8 @@ Whether the sound is safe while playing live is measured too: `susynth soak set.
 set as the editor does and reports the share of a processor core it took, how long each block
 took to render against the time it had, dropouts, the longest wait for the engine's lock,
 notes that arrived late from Ruby, memory allocations and garbage-collector pauses, and
-plug-in blocks that came late. It fails when sound was lost. The render loops and the plug-in
+plug-in blocks that came late, with the screen read sixty times a second as the editor
+reads it. It fails when sound was lost or the engine fell behind. The render loops and the plug-in
 helper run with denormal numbers off (amd64 and arm64), so a reverb's tail dying into silence
 costs no more than the reverb with sound in it; left on, `gverb`'s tail took twenty times as
 long and a set with it could not be rendered in real time.

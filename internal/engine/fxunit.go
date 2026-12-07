@@ -110,7 +110,10 @@ func (e *Engine) unitOp(h Hit) {
 			e.openPlugUnit(h, bpm)
 			return
 		}
-		proc := synth.NewFX(op.Name, SampleRate, scaleBeats(op.Opts, bpm))
+		proc := h.proc
+		if proc == nil || h.procBPM != bpm { // not made ahead, or the tempo has moved since
+			proc = synth.NewFX(op.Name, SampleRate, scaleBeats(op.Opts, bpm))
+		}
 		if proc == nil {
 			return
 		}

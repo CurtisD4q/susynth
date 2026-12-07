@@ -3,6 +3,7 @@ package synth
 import (
 	"math"
 	"strconv"
+	"sync"
 )
 
 // Saturating stages (distortion, krush, tanh, and the drive in a few synths)
@@ -24,9 +25,14 @@ func oversampleStages() int {
 
 // halfband filters are the up- and down-sampling filters of one 2x stage:
 // Kaiser-windowed, linear phase, cutting at a quarter of their rate.
-var halfbands = map[int][]float64{}
+var (
+	halfbands   = map[int][]float64{}
+	halfbandsMu sync.Mutex // effects are made on more than one thread
+)
 
 func halfband(n int) []float64 {
+	halfbandsMu.Lock()
+	defer halfbandsMu.Unlock()
 	if h, ok := halfbands[n]; ok {
 		return h
 	}
