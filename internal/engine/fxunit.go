@@ -57,6 +57,9 @@ type fxUnit struct {
 
 	// key is the loop the effect listens to in place of its own input
 	// (sidechain:), and keyBuf that loop's sound at the level effects hear
+	depth int       // how deep it is nested this block (runUnits)
+	heard []float32 // what it heard this block, cleared once its sound has joined
+
 	key    string
 	keyBuf []float32
 
@@ -241,59 +244,62 @@ func (e *Engine) runUnits(mix []float32, n int) {
 		return
 	}
 	end := e.samples + int64(n)
-	late := e.compensate(mix, n)
-	for i := len(e.units) - 1; i >= 0; i-- {
-		u := e.units[i]
-		if u.dead {
-			continue
+	e.unitLate, e.renderN = e.compensate(mix, n), n
+	if e.unitFn == nil {
+		e.unitFn = func(i int) { e.runUnit(e.levelUnits[i]) }
+	}
+	// An effect hears what its loop and the effects nested in it make,
+	// so the deepest run first. Effects at one depth are made side by
+	// side on the cores; then each result joins what it is nested in, in
+	// the order they always did. A plug-in's effect (which talks to its
+	// helper) and record (which writes a shared buffer) are made on this
+	// thread, while the others are made on the rest.
+	e.unitJob.shared = e.sharing()
+	deepest := 0
+	for _, u := range e.units {
+		u.depth = 0
+		for p := e.unitFor(u.parent); p != nil && u.depth < len(e.units); p = e.unitFor(p.parent) {
+			u.depth++
 		}
-		in := u.buf(n)
-		out := mix
-		if p := e.unitFor(u.parent); p != nil {
-			out = p.buf(n)
-		}
-		if u.preAmp != 1 {
-			for k := range in {
-				in[k] *= float32(u.preAmp)
+		deepest = max(deepest, u.depth)
+	}
+	for d := deepest; d >= 0; d-- {
+		par, here := e.levelUnits[:0], e.levelHere[:0]
+		for i := len(e.units) - 1; i >= 0; i-- {
+			u := e.units[i]
+			if u.dead || u.depth != d {
+				continue
+			}
+			if _, plug := u.proc.(*plugFX); plug || u.name == "record" {
+				here = append(here, u)
+			} else {
+				par = append(par, u)
 			}
 		}
-		// Sonic Pi's def-fx: the effect hears pre_mix of the sound, the rest
-		// goes round it, and an equal-power cross-fade (mix) joins the
-		// unprocessed sound to the result.
-		pm := float32(u.preMix)
-		// The effects run at Sonic Pi's levels (the mix inside the engine is
-		// 1/outScale louder, and the master brings it back).
-		up := float32(1 / spLevel)
-		if cap(u.dry) < len(in) {
-			u.dry = make([]float32, len(in))
+		e.levelUnits, e.levelHere = par, here
+		var first func()
+		if len(here) > 0 {
+			first = func() {
+				for _, u := range e.levelHere {
+					e.runUnit(u)
+				}
+			}
 		}
-		dry := u.dry[:len(in)]
-		for k := range in {
-			dry[k] = in[k] * pm * float32(spLevel)
-		}
-		if k, ok := u.proc.(synth.Keyed); ok && u.key != "" {
-			k.SetKey(e.keyFor(u, n))
-		}
-		u.proc.Process(u.wet, dry)
-		in = u.delayed(in) // after the effect has heard it
-		th := u.mix * math.Pi / 2
-		cd, cw, amp := float32(math.Cos(th)), float32(math.Sin(th)), float32(u.amp)
-		by := 1 - pm
-		for k := range in {
-			w := u.wet[k]*up + in[k]*by
-			u.wet[k] = (in[k]*cd + w*cw) * amp
-		}
-		if late { // held back to meet the latest sound where it joins
-			to := e.pdcIn
+		workPool.share(&e.unitJob, len(par), e.rtNow, first, e.unitFn)
+		for i := len(e.units) - 1; i >= 0; i-- {
+			u := e.units[i]
+			if u.dead || u.depth != d {
+				continue
+			}
+			out := mix
 			if p := e.unitFor(u.parent); p != nil {
-				to = p.inLat
+				out = p.buf(n)
 			}
-			u.outHold.run(u.wet, to-u.inLat-unitLatency(u))
+			for k, w := range u.wet {
+				out[k] += w
+			}
+			clear(u.heard)
 		}
-		for k, w := range u.wet {
-			out[k] += w
-		}
-		clear(in)
 	}
 	live := e.units[:0]
 	for _, u := range e.units {
@@ -421,4 +427,52 @@ func (e *Engine) keyFor(u *fxUnit, n int) []float32 {
 		}
 	}
 	return u.keyBuf
+}
+
+// runUnit makes one effect's sound for the block, from what it has heard,
+// into u.wet: all of what the effects loop did for it but join it to what
+// it is nested in. It touches only the unit itself, and reads what nothing
+// writes while effects are made, so units at one depth can run at once.
+func (e *Engine) runUnit(u *fxUnit) {
+	n := e.renderN
+	in := u.buf(n)
+	if u.preAmp != 1 {
+		for k := range in {
+			in[k] *= float32(u.preAmp)
+		}
+	}
+	// Sonic Pi's def-fx: the effect hears pre_mix of the sound, the rest
+	// goes round it, and an equal-power cross-fade (mix) joins the
+	// unprocessed sound to the result.
+	pm := float32(u.preMix)
+	// The effects run at Sonic Pi's levels (the mix inside the engine is
+	// 1/outScale louder, and the master brings it back).
+	up := float32(1 / spLevel)
+	if cap(u.dry) < len(in) {
+		u.dry = make([]float32, len(in))
+	}
+	dry := u.dry[:len(in)]
+	for k := range in {
+		dry[k] = in[k] * pm * float32(spLevel)
+	}
+	if k, ok := u.proc.(synth.Keyed); ok && u.key != "" {
+		k.SetKey(e.keyFor(u, n))
+	}
+	u.proc.Process(u.wet, dry)
+	in = u.delayed(in) // after the effect has heard it
+	th := u.mix * math.Pi / 2
+	cd, cw, amp := float32(math.Cos(th)), float32(math.Sin(th)), float32(u.amp)
+	by := 1 - pm
+	for k := range in {
+		w := u.wet[k]*up + in[k]*by
+		u.wet[k] = (in[k]*cd + w*cw) * amp
+	}
+	if e.unitLate { // held back to meet the latest sound where it joins
+		to := e.pdcIn
+		if p := e.unitFor(u.parent); p != nil {
+			to = p.inLat
+		}
+		u.outHold.run(u.wet, to-u.inLat-unitLatency(u))
+	}
+	u.heard = in
 }

@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"runtime"
 	"runtime/pprof"
 	"time"
 
@@ -26,6 +27,7 @@ func soak(args []string) int {
 	screen := fs.Bool("screen", true, "read the engine as the editor's screen does, 60 times a second")
 	clock := fs.String("clock", "device", "device: keep time by what the sound device takes, where the output can say; computer: by the computer's clock")
 	answers := fs.String("answers", "wake", "wake: plug-ins answer a block by waking the render directly; text: with a line of text")
+	share := fs.String("share", "auto", "auto: share the render's work over the cores with 4 or more; on; off")
 	brief := fs.Bool("brief", false, "report on one line")
 	prof := fs.String("cpuprofile", "", "write a CPU profile of the measured time to this file")
 	fs.Parse(args)
@@ -51,6 +53,12 @@ func soak(args []string) int {
 	e := engine.New()
 	e.SetLowLatency(*low)
 	e.KeepComputerClock(*clock == "computer")
+	switch *share {
+	case "on":
+		e.ShareWork(engine.ShareAlways)
+	case "off":
+		e.ShareWork(engine.ShareNever)
+	}
 	if p, ok := sink.(audio.Pulling); ok { // as the editor sets the engine up
 		e.SetPulledFrom(p.Pulled)
 	}
@@ -124,8 +132,8 @@ func soak(args []string) int {
 		if !st.Realtime {
 			rt = "--"
 		}
-		fmt.Printf("%s  load %3.0f%%  p99 %s  longest %s  setup %s  stalled %s  over %d  dropouts %d  lock %s  wake %s  late %d  allocs %.1f  gc %s  plug-late %d\n",
-			rt, 100*st.Load, ms(st.Render99), ms(st.RenderMax), ms(st.SetupMax), ms(st.StallMax), st.OverBudget, st.Underruns, ms(st.LockWaitMax), ms(st.WakeLateMax),
+		fmt.Printf("%s x%d  load %3.0f%%  p99 %s  longest %s  setup %s  stalled %s  over %d  dropouts %d  lock %s  wake %s  late %d  allocs %.1f  gc %s  plug-late %d\n",
+			rt, st.Threads, 100*st.Load, ms(st.Render99), ms(st.RenderMax), ms(st.SetupMax), ms(st.StallMax), st.OverBudget, st.Underruns, ms(st.LockWaitMax), ms(st.WakeLateMax),
 			st.LateHits, st.AllocsPerBlock, ms(st.GCPauseMax), plugLate)
 	} else {
 		soakReport(in, sink.Name(), *secs, st, plugBlocks, plugLate)
@@ -160,6 +168,11 @@ func soakReport(in, sinkName string, secs float64, st engine.Stats, plugBlocks, 
 		fmt.Printf("  clock           the sound device's: it runs %+.0f parts in a million against the computer's\n", st.Drift)
 	default:
 		fmt.Println("  clock           the sound device's")
+	}
+	if st.Threads > 1 {
+		fmt.Printf("  threads         %d: the render's work shared over the processor cores\n", st.Threads)
+	} else {
+		fmt.Printf("  threads         1 (%d processor cores: too few to share a live render)\n", runtime.NumCPU())
 	}
 	if st.Realtime {
 		fmt.Println("  priority        real-time: the render runs ahead of ordinary programs")

@@ -63,6 +63,7 @@ flags (soak):
   -sink NAME   the output to play through (default none: silent, same timing)
   -low         render close to what is heard, as the lowlatency output does
   -screen=false  do not read the engine as the editor's screen does
+  -share on|off  share the render over the processor cores, or not (auto: with 4 or more cores)
   -answers text  plug-ins answer each block with a line of text, not the direct wake-up (to compare)
   -clock computer  keep time by the computer's clock, not the sound device's (to compare)
 

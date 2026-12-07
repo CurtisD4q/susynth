@@ -1356,6 +1356,18 @@ that says its delay has changed (`restartComponent`) is switched off and on the 
 Some change it without a word (LSP's VST3 Limiter does), so the delay is also read after
 every block, in either format: that Limiter was 240 samples out too, and is on the sample.
 
+### Rendering on more than one core
+
+A block's work is shared out over the processor cores: each voice's sound, and the effects
+at one depth of nesting, are made side by side, while the render's own thread waits for the
+plug-ins' blocks. The pieces are then added up in the order they always were, so a set
+renders bit for bit the same on any number of cores (a test checks it). An offline render
+always shares its work (a minute of a six-loop set: 47 s on two cores, against 59 on one).
+Playing live it shares on machines with four cores or more: Ruby, the plug-ins' helpers,
+the screen and the sound server need cores too, and on two the helpers only waited their
+turn (a live render there did no better, and in low-latency mode worse). `susynth soak`
+reports the threads used, and `-share on` or `-share off` compares the two.
+
 ### Verification status
 
 Verified in a sandbox: unit tests (with `-race`), Sonic Pi features through real Ruby (loops,

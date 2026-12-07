@@ -154,10 +154,25 @@ type Engine struct {
 	sinkMiss   int64
 	missKnown  bool
 
-	stat      statState // what it measures about itself (stats.go)
-	prep      prepSeeds // numbers the voices made ahead of time (prepare.go)
-	hushed    bool
-	underruns int
+	stat statState // what it measures about itself (stats.go)
+
+	// the block's work shared out over the cores (pool.go)
+	rtNow             bool // the render is at real-time priority: so are its helpers
+	live              bool // Run is rendering to a device
+	share             Share
+	renderN           int
+	vbufs             [][]float32 // each voice's sound for the block
+	vlen              []int
+	voiceJob, unitJob job
+	renderVoiceFn     func(int)
+	pluginBlockFn     func()
+	unitFn            func(int)
+	levelUnits        []*fxUnit // effects at one depth made on the cores
+	levelHere         []*fxUnit // and those made on the render's own thread
+	unitLate          bool      // delay compensation holds sound back this block
+	prep              prepSeeds // numbers the voices made ahead of time (prepare.go)
+	hushed            bool
+	underruns         int
 
 	rec *WavWriter
 
@@ -776,6 +791,41 @@ func (e *Engine) clock(n int) {
 }
 
 // mixVoices mixes every voice into mix (or the unit bus it plays into).
+// ShareWork says whether renders share their work over the processor
+// cores (pool.go): ShareAuto decides by the render and the machine.
+func (e *Engine) ShareWork(s Share) {
+	e.mu.Lock()
+	e.share = s
+	e.mu.Unlock()
+}
+
+// sharing says whether this block's work is shared out.
+func (e *Engine) sharing() bool {
+	workPool.start()
+	switch {
+	case workPool.workers == 0 || e.share == ShareNever:
+		return false
+	case e.share == ShareAlways || !e.live:
+		return true
+	}
+	return workPool.workers+1 >= liveCores
+}
+
+// renderVoice makes voice i's sound for the block into its own buffer, and
+// notes how much it made (a voice that ends part-way makes less).
+func (e *Engine) renderVoice(i int) {
+	n, v := e.renderN, e.voices[i]
+	if cap(e.vbufs[i]) < 2*n {
+		e.vbufs[i] = make([]float32, 2*n)
+	}
+	b := e.vbufs[i][:2*n]
+	k := 0
+	for ; k < n && !v.Done(); k++ {
+		b[k*2], b[k*2+1] = v.Next()
+	}
+	e.vlen[i] = k
+}
+
 func (e *Engine) mixVoices(mix []float32, n int) {
 	solo := e.anySolo()
 	type gainRamp struct{ from, to float32 }
@@ -808,11 +858,28 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 	// before mute, solo and the stem being rendered: a muted kick still ducks
 	keyed := e.keyedTracks(n)
 	in := e.takeInput(n)
-	live := e.voices[:0]
 	for _, v := range e.voices {
 		if v.WantsInput() {
 			v.SetInput(in)
 		}
+	}
+	// Each voice's sound is made on whichever core is free, into a buffer
+	// of its own, while this thread waits for the plug-ins' blocks (their
+	// helpers make them on other cores meanwhile). The sounds are then
+	// added up in the order of the voices, as they always were.
+	if len(e.vbufs) < len(e.voices) {
+		e.vbufs = append(e.vbufs, make([][]float32, len(e.voices)-len(e.vbufs))...)
+		e.vlen = make([]int, len(e.vbufs))
+	}
+	e.renderN = n
+	e.voiceJob.shared = e.sharing()
+	if e.renderVoiceFn == nil {
+		e.renderVoiceFn, e.pluginBlockFn = e.renderVoice, func() { e.pluginBlock(e.renderN) }
+	}
+	workPool.share(&e.voiceJob, len(e.voices), e.rtNow, e.pluginBlockFn, e.renderVoiceFn)
+	live := e.voices[:0]
+	for vi, v := range e.voices {
+		vb, made := e.vbufs[vi], e.vlen[vi]
 		gr, ok := gains[v.Track]
 		if !ok { // its track is gone (Stop): hold the gain while Kill fades it
 			gr = gainRamp{v.Gain, v.Gain}
@@ -827,12 +894,12 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		mb := metered[v.Track]
 		sends := e.sendBufs(v.Sends, n)
 		kb := keyed[v.Track]
-		for i := 0; i < n && !v.Done(); i++ {
+		for i := 0; i < made; i++ {
 			g := gr.to
 			if gr.from != gr.to {
 				g = ramp(gr.from, gr.to, i)
 			}
-			l, r := v.Next()
+			l, r := vb[i*2], vb[i*2+1]
 			if kb.buf != nil {
 				kb.buf[i*2] += l * kb.level
 				kb.buf[i*2+1] += r * kb.level
@@ -855,7 +922,6 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		}
 	}
 	e.voices = live
-	e.pluginBlock(n)
 	for _, p := range e.plugParts {
 		if e.plugins == nil {
 			break
@@ -1105,9 +1171,16 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 	// ahead of ordinary programs, where the system allows: what holds the
 	// sound up is mostly this thread waiting its turn for a processor
 	dropRT, rtErr := rt.Realtime(rt.Render)
-	defer func() { dropRT() }()
+	defer func() {
+		dropRT()
+		e.mu.Lock()
+		e.rtNow, e.live = false, false // an offline render after this is neither
+		e.mu.Unlock()
+	}()
 	e.mu.Lock()
 	e.stat.realtime, e.stat.rtWhy = rtErr == nil, ""
+	e.rtNow = rtErr == nil
+	e.live = true
 	if rtErr != nil {
 		e.stat.rtWhy = rtErr.Error()
 	}
@@ -1157,6 +1230,7 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 				dropRT, rtErr = func() {}, errFellBehind
 				e.mu.Lock()
 				e.stat.realtime, e.stat.rtWhy = false, rtErr.Error()
+				e.rtNow = false
 				e.mu.Unlock()
 			}
 		} else {

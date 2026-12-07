@@ -41,6 +41,10 @@ type Stats struct {
 	// taken, not by the computer's clock; Drift is how much faster than
 	// the computer's clock the device runs, in parts in a million, once
 	// DriftKnown (live only)
+	// Threads is how many threads made the sound: 1 when the render did
+	// not share its work over the cores
+	Threads int
+
 	DeviceClock bool
 	Drift       float64
 	DriftKnown  bool
@@ -85,6 +89,7 @@ type statState struct {
 	mallocBase uint64
 	realtime   bool
 	rtWhy      string
+	threads    int
 	devClock   bool
 	drift      float64
 	driftOK    bool
@@ -118,6 +123,10 @@ func (e *Engine) noteRender(frames int, waited, took time.Duration) {
 	}
 	if waited > s.lockMax {
 		s.lockMax = waited
+	}
+	s.threads = 1
+	if e.voiceJob.shared {
+		s.threads = workPool.workers + 1
 	}
 	if len(e.voices) > s.voicesPeak {
 		s.voicesPeak = len(e.voices)
@@ -159,7 +168,7 @@ func (e *Engine) Stats() Stats {
 		Hits: s.hits, LateHits: s.late, LateWorst: frames(s.lateWorst),
 		VoicesPeak: s.voicesPeak, GCs: m.NumGC - s.gcBase,
 		Realtime: s.realtime, RealtimeWhy: s.rtWhy,
-		DeviceClock: s.devClock, Drift: s.drift, DriftKnown: s.driftOK,
+		Threads: max(1, s.threads), DeviceClock: s.devClock, Drift: s.drift, DriftKnown: s.driftOK,
 	}
 	if s.marginSet {
 		out.MarginMin = frames(s.marginMin)
