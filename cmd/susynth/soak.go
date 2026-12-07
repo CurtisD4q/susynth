@@ -154,7 +154,7 @@ func soakReport(in, sinkName string, secs float64, st engine.Stats, plugBlocks, 
 	fmt.Printf("  load            %.0f%% of one processor core\n", 100*st.Load)
 	switch {
 	case !st.DeviceClock:
-		fmt.Println("  clock           the computer's (this output cannot say what the device has taken)")
+		fmt.Println("  clock           the computer's")
 	case st.DriftKnown:
 		fmt.Printf("  clock           the sound device's: it runs %+.0f parts in a million against the computer's\n", st.Drift)
 	default:
