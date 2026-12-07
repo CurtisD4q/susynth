@@ -803,9 +803,12 @@ func (s *Screen) paintColumnRules(cv *canvas, b paneBand, bottom int) {
 // paintDock draws the command bar in the rows of at. It sits under Output
 // and does not scroll with the panes.
 func (s *Screen) paintDock(cv *canvas, at region, use func(*uiState), hooks rowHooks) {
+	if s == nil {
+		return
+	}
 	w, top, rows := at.w, at.top, at.rows
 	s.dockTop, s.dockRows = 0, 0
-	if s == nil || rows < 1 || len(s.Dock) == 0 {
+	if rows < 1 || len(s.Dock) == 0 {
 		return
 	}
 	st := s.dockState()

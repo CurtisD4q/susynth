@@ -422,6 +422,8 @@ func expand(r Row, width int) []Row {
 		return expandTable(r, width)
 	case wtCard:
 		return expandCard(r, width)
+	case wtTree:
+		return expandTree(r, width)
 	case wtNote:
 		// A note is drawn eight cells in from the edge; it wraps there
 		// rather than being cut with an ellipsis.

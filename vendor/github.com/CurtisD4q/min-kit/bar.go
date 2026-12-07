@@ -54,3 +54,47 @@ func BarText(width int, frac float64) string {
 	full, track := barCells(width, frac)
 	return full + track
 }
+
+// A slider's look, for drawing one in a place of your own.
+//
+// SliderLine is how a Slider row draws its value: a line up to the knob,
+// then dots (━━━━●·······). The set part and the rest differ in shape, not
+// only in colour, so they read apart without colour too; plain terminals
+// draw ====*....... Use it wherever a level or a share is shown as a
+// slider, such as a column of run lengths, so it matches the Slider rows.
+
+// sliderCells is the slider's line and dots, without colour: width cells
+// with the knob frac (0 to 1) of the way along.
+func sliderCells(width int, frac float64) (line, dots string) {
+	if width < 1 {
+		return "", ""
+	}
+	if frac != frac || frac < 0 { // NaN, or less than nothing
+		frac = 0
+	}
+	if frac > 1 {
+		frac = 1
+	}
+	at := floorf(frac * float64(width-1))
+	return term.Profile().RepeatTo("━", at), term.Profile().RepeatTo("·", width-1-at)
+}
+
+// SliderLine is a slider width cells wide, its knob frac (0 to 1) of the
+// way along, in the theme's colours.
+func SliderLine(width int, frac float64) string {
+	if width < 1 {
+		return ""
+	}
+	line, dots := sliderCells(width, frac)
+	return C.Accent + line + "●" + C.Dim + dots + term.Reset
+}
+
+// SliderText is the same slider without colours, for a place that takes
+// plain text (a table cell, a row's value).
+func SliderText(width int, frac float64) string {
+	if width < 1 {
+		return ""
+	}
+	line, dots := sliderCells(width, frac)
+	return line + "●" + dots
+}

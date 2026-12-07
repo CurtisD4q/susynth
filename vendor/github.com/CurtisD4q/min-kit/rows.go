@@ -50,11 +50,13 @@ const (
 	wtTable       widgetType = "table"
 	wtTableRow    widgetType = "tablerow" // one row of a table, made when the table is expanded
 	wtCard        widgetType = "card"     // a details card, expanded into its lines
+	wtTree        widgetType = "tree"     // a tree of lines, expanded into its lines
 )
 
 // Row is one item in a Section. Construct rows with Value, Action, Toggle,
 // Checkbox, Radio, Picker (or Select), Slider, Progress, Stepper, Text,
-// Note, Label, Heading, Divider, Spacer, Log, Collapsible, or Table.
+// Note, Label, Heading, Divider, Spacer, Log, Collapsible, Table, Card or
+// Tree.
 type Row struct {
 	kind        string // "row" or "section"
 	name        string
@@ -151,6 +153,9 @@ type Row struct {
 	// lines of its body, which scroll under its pinned heading.
 	card     *CardOpts
 	cardBody bool
+
+	// tree holds a tree's lines before it is expanded.
+	tree []TreeNode
 
 	// tableHead marks a table's headings and the rule under them, which a
 	// filter keeps.

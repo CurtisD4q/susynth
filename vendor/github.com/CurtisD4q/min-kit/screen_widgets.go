@@ -113,7 +113,6 @@ func (ss *screenSession) widget(it *Row, idx int) string {
 		lo, hi := float64(it.min), float64(it.max)
 		v := math.Max(lo, math.Min(hi, toNumber(val)))
 		const bar = 12
-		fill := floorf((v - lo) / (hi - lo) * bar)
 		var num string
 		switch {
 		case it.format != nil || it.unit != "":
@@ -123,9 +122,7 @@ func (ss *screenSession) widget(it *Row, idx int) string {
 		default:
 			num = " " + strconv.Itoa(floorf(v))
 		}
-		return C.Accent + term.Profile().RepeatTo("━", fill) + "●" +
-			C.Dim + term.Profile().RepeatTo("─", bar-fill) + term.Reset +
-			C.Muted + num + term.Reset
+		return SliderLine(bar+1, (v-lo)/(hi-lo)) + C.Muted + num + term.Reset
 	case wtProgress:
 		v := math.Max(0, math.Min(100, toNumber(val)))
 		const bar = 13
