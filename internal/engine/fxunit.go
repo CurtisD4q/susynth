@@ -115,7 +115,7 @@ func (e *Engine) unitOp(h Hit) {
 		}
 		proc := h.proc
 		if proc == nil || h.procBPM != bpm { // not made ahead, or the tempo has moved since
-			proc = synth.NewFX(op.Name, SampleRate, scaleBeats(op.Opts, bpm))
+			proc = synth.NewFX(op.Name, SampleRate, e.fxOptions(op.Name, op.Opts, bpm))
 		}
 		if proc == nil {
 			return
@@ -152,7 +152,7 @@ func (e *Engine) unitOp(h Hit) {
 		h.Unit = &bus
 		if strings.HasPrefix(op.Name, plugUnitPrefix) {
 			e.openPlugUnit(h, bpm)
-		} else if proc := synth.NewFX(op.Name, SampleRate, scaleBeats(bus.Opts, bpm)); proc != nil {
+		} else if proc := synth.NewFX(op.Name, SampleRate, e.fxOptions(op.Name, bus.Opts, bpm)); proc != nil {
 			u := &fxUnit{id: op.ID, name: op.Name, proc: proc, preAmp: 1, amp: 1, preMix: 1, mix: 1, lastBusy: h.At, bpm: bpm, key: op.Key}
 			e.units = append(e.units, u)
 			if e.unitIdx == nil {
@@ -197,6 +197,20 @@ func (e *Engine) unitOp(h Hit) {
 }
 
 // scaleBeats gives the effect its time options in seconds.
+// fxOptions are an effect's options as its unit is made: beats made
+// seconds, and, rendering offline, pitch_shift at its high quality unless
+// the code chose (its 85 ms of delay is made up for, and nobody plays
+// along to a render).
+func (e *Engine) fxOptions(name string, o map[string]float64, bpm float64) map[string]float64 {
+	out := scaleBeats(o, bpm)
+	if name, _, _ := strings.Cut(name, "\x1f"); name == "pitch_shift" && e.offline.Load() {
+		if _, set := out["quality"]; !set {
+			out["quality"] = 1
+		}
+	}
+	return out
+}
+
 func scaleBeats(o map[string]float64, bpm float64) map[string]float64 {
 	out := make(map[string]float64, len(o))
 	for k, v := range o {

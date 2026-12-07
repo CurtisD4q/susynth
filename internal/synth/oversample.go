@@ -156,9 +156,12 @@ type oversampler struct {
 // steady state, so skipping the work changes nothing.
 const quietAfter = 128
 
-func newOversampler() *oversampler {
+func newOversampler() *oversampler { return newOversamplerN(oversampleStages()) }
+
+// newOversamplerN runs at 2^stages times the rate.
+func newOversamplerN(stages int) *oversampler {
 	o := &oversampler{}
-	for i := 0; i < oversampleStages(); i++ {
+	for i := 0; i < stages; i++ {
 		h := halfband(stageTaps(i))
 		o.up = append(o.up, newHBUp(h))
 		o.down = append(o.down, newHBDown(h))

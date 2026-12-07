@@ -4,7 +4,7 @@
 
           1 drums   2 bass    3 hats    4 keys    5 lead         │ MASTER     │ Master controls
           a4        a4        a4        ◆ Dexed   ◌ Surge …      │ the output │
-  ▶       no fx     no fx     no fx     no fx     no fx          │ limit -7.9 │ Volume                 100%
+  ▶       no fx     no fx     no fx     no fx     no fx          │ limit -8.0 │ Volume                 100%
   ≡           clip              ▾                 1 more ›       │            │ Drive                   50%
   ●         ·  ▔·     ·  ··     ·  ··     ●  ··     ·  ··        │   ·  ··    │ High-pass               off
   ♪     0   ●  █▄     ·  ··     ●  ··     ┃  ··     ●  ··        │   ●  ▇·    │ Low-pass                off

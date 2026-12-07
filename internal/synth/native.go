@@ -253,7 +253,7 @@ func lfSawAt(p float64) float64 { // starts at 0, rising to 1, then wraps to -1
 
 // sawBL is SuperCollider's Saw at phase p (0..1) and phase step dt:
 // band-limited, and half the size of an LFSaw (measured against scsynth).
-func sawBL(p, dt float64) float64 { return 0.5 * (2*p - 1 - polyBLEP(p, dt)) }
+func sawBL(p, dt float64) float64 { return 0.5 * rampBL(p, dt) }
 
 // pulseBL is SuperCollider's Pulse of width w: band-limited, with no DC, and
 // half the size of an LFPulse.
@@ -261,7 +261,7 @@ func pulseBL(p, dt, w float64) float64 {
 	if w >= 1 { // scsynth takes the fraction of a width past one (1.2 plays as 0.2)
 		w -= math.Floor(w)
 	}
-	return 0.5 * blepPulse(p, dt, w)
+	return 0.5 * pulseRamp(p, dt, w)
 }
 
 // osc is a phase accumulator.
@@ -580,9 +580,7 @@ func newSubpulse(v *Voice, o func(string, float64) float64) *native {
 }
 
 func newChiplead(v *Voice, o func(string, float64) float64) *native {
-	// the pulse is read from band-limited tables: made with polyBLEP edges,
-	// it left folded-back tones 34 to 44 dB down from C4 up
-	tabs := pulseTables(int(clamp(o("width", 0), 0, 2)))
+	w := [3]float64{0.125, 0.25, 0.5}[int(clamp(o("width", 0), 0, 2))]
 	var p osc
 	os := newOversampler()
 	softclip := func(x float64) float64 {
@@ -594,7 +592,10 @@ func newChiplead(v *Voice, o func(string, float64) float64) *native {
 	return &native{
 		next: func() float64 {
 			dt := v.freq / v.sr
-			return os.run(tabs.forStep(dt).at(p.step(dt)), softclip) * 0.8
+			// its harmonics kept under 0.4 of the sample rate: the
+			// oversampler's filters let through what is above, and the
+			// clip would fold it back
+			return os.run(pulseBL(p.step(dt), dt/0.8, w), softclip) * 0.8
 		},
 	}
 }

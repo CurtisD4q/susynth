@@ -46,7 +46,7 @@ func (e *Engine) prepare(hs []Hit) []Hit {
 				}
 				b = bpm
 			}
-			h.proc, h.procBPM = synth.NewFX(name, SampleRate, scaleBeats(op.Opts, b)), b
+			h.proc, h.procBPM = synth.NewFX(name, SampleRate, e.fxOptions(name, op.Opts, b)), b
 		case h.Plugin == nil && h.Word != "":
 			if v, err := synth.New(h.Word, SampleRate, 0, h.Gate, h.Params, e.prep.n.Add(1)); err == nil {
 				h.voice = v

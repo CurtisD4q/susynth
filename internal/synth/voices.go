@@ -175,6 +175,8 @@ type Voice struct {
 	speed     float64
 	phase     float64
 	phase2    float64
+	fmDown    *hbDown // fm: twice the rate and back, for a note whose sidebands pass half the rate
+	fmChosen  bool
 	freq      float64
 	rng       uint32
 	prev      float32
@@ -237,8 +239,6 @@ type Voice struct {
 	envNow                 float64    // the amplitude envelope now, for a native that uses it inside
 	trim                   float32    // this wave's level against Sonic Pi's (waveTrim)
 	lvl                    float32    // this wave's level in v0.4.1 against today's (oldLevel)
-	tri                    float64    // the integrated triangle
-	triOn                  bool
 }
 
 type filterState struct{ lp, hp Filter }
@@ -671,18 +671,18 @@ const ToneGain = 0.9
 // synth changed the mix. The sc808 kit moves as one, its kick still over
 // its hats.
 var houseLevel = map[string]float64{
-	"ambience": 29.71, "bass_foundation": 6.77, "bass_highend": 1.44, "bell": 5.67, "blade": 12.67,
-	"chipbass": 1.88, "chiplead": 9.55, "chipnoise": 4.91, "dpulse": -3.55, "dsaw": 1.65,
+	"ambience": 29.71, "bass_foundation": 6.77, "bass_highend": 1.42, "bell": 5.67, "blade": 12.65,
+	"chipbass": 1.88, "chiplead": 9.55, "chipnoise": 4.91, "dpulse": -3.56, "dsaw": 1.66,
 	"dtri": 0.47, "dullbell": 0.57, "fm": 2.59, "gabberkick": -0.20, "growl": 2.02, "hollow": 16.45,
 	"hoover": -13.19, "kalimba": 24.96, "organ_tonewheel": 10.08, "piano": 7.22, "pluck": 5.32,
-	"prophet": 8.22, "rhodey": 3.07, "rodeo": -2.44, "saw": 1.63, "sc808_bassdrum": -0.68,
-	"sc808_clap": -0.68, "sc808_claves": -0.68, "sc808_closed_hihat": -0.68, "sc808_congahi": -0.68,
-	"sc808_congalo": -0.68, "sc808_congamid": -0.68, "sc808_cowbell": -0.68, "sc808_cymbal": -0.68,
-	"sc808_maracas": -0.68, "sc808_open_hihat": -0.68, "sc808_rimshot": -0.68, "sc808_snare": -0.68,
-	"sc808_tomhi": -0.68, "sc808_tomlo": -0.68, "sc808_tommid": -0.68, "sine": -0.17,
+	"prophet": 10.34, "rhodey": 3.07, "rodeo": -2.46, "saw": 1.61, "sc808_bassdrum": -0.74,
+	"sc808_clap": -0.74, "sc808_claves": -0.74, "sc808_closed_hihat": -0.74, "sc808_congahi": -0.74,
+	"sc808_congalo": -0.74, "sc808_congamid": -0.74, "sc808_cowbell": -0.74, "sc808_cymbal": -0.74,
+	"sc808_maracas": -0.74, "sc808_open_hihat": -0.74, "sc808_rimshot": -0.74, "sc808_snare": -0.74,
+	"sc808_tomhi": -0.74, "sc808_tomlo": -0.74, "sc808_tommid": -0.74, "sine": -0.17,
 	"sp_bnoise": 4.06, "sp_cnoise": 4.44, "sp_gnoise": 1.68, "sp_noise": 5.73, "sp_pnoise": 4.59,
-	"square": 1.28, "subpulse": 5.37, "supersaw": 7.36, "tb303": 5.04, "tech_saws": 8.04, "tri": 1.48,
-	"winwood_lead": 9.06, "zawa": 0.22,
+	"square": 1.27, "subpulse": 5.37, "supersaw": 7.36, "tb303": 4.80, "tech_saws": 8.04, "tri": 1.47,
+	"winwood_lead": 9.01, "zawa": 0.22,
 }
 
 // oldLevel puts the plain waves back at the level they had in v0.4.1, which
@@ -731,24 +731,6 @@ func (v *Voice) sampleEnv() float32 {
 		e *= math.Min(1, (left-t)/math.Max(v.sRel, sampleEdge))
 	}
 	return float32(math.Max(0, e))
-}
-
-// polyBLEP smooths the jump of a ramp that wraps at phase 0, spreading it
-// over the samples either side of the wrap so it has (almost) no energy above
-// the Nyquist frequency to fold back as aliasing. Subtract it from 2t-1.
-func polyBLEP(t, dt float64) float64 {
-	dt = math.Min(math.Abs(dt), 0.5)
-	switch {
-	case dt == 0:
-		return 0
-	case t < dt:
-		x := t / dt
-		return x + x - x*x - 1
-	case t > 1-dt:
-		x := (t - 1) / dt
-		return x*x + x + x + 1
-	}
-	return 0
 }
 
 // sweepEvery is how often (samples) the filter envelope moves the cutoff.
@@ -824,22 +806,16 @@ func (v *Voice) toneBody() float32 {
 		v.phase += v.freq * 2 * math.Pi / v.sr
 		s = float32(math.Sin(v.phase))
 	case "tri":
-		// the band-limited square below, integrated, so high notes do not
-		// alias; a gentle pull toward the plain triangle keeps it centred
+		// band-limited, so high notes do not alias
 		dt := v.freq / v.sr
 		v.phase += dt
 		v.phase -= math.Floor(v.phase)
-		if !v.triOn {
-			v.tri, v.triOn = 4*math.Abs(v.phase-0.5)-1, true
-		}
-		v.tri += 4 * dt * blepPulse(v.phase, dt, 0.5)
-		v.tri += 0.002 * (4*math.Abs(v.phase-0.5) - 1 - v.tri)
-		s = float32(v.tri)
+		s = float32(triBL(v.phase, dt))
 	case "square":
 		dt := v.freq / v.sr
 		v.phase += dt
 		v.phase -= math.Floor(v.phase)
-		s = float32(-0.6 * blepPulse(v.phase, dt, v.so.pw)) // band-limited, high for pulse_width:
+		s = float32(-0.6 * pulseRamp(v.phase, dt, v.so.pw)) // band-limited, high for pulse_width:
 		v.lp += 0.35 * (s - v.lp)
 		s = v.lp
 	case "fm":
@@ -847,9 +823,7 @@ func (v *Voice) toneBody() float32 {
 		// swings the carrier by depth times the note's own frequency, shaped
 		// by the envelope, which is an index of depth*divisor
 		idx := v.so.depth * v.so.divisor * float64(env)
-		v.phase2 += v.freq / v.so.divisor * 2 * math.Pi / v.sr
-		v.phase += v.freq * 2 * math.Pi / v.sr
-		s = float32(math.Sin(v.phase+idx*math.Sin(v.phase2))) * 0.8
+		s = float32(v.fm(idx)) * 0.8
 	case "organ":
 		v.phase += v.freq * 2 * math.Pi / v.sr
 		for k, w := range [5]float64{1, 0.6, 0.4, 0.3, 0.2} {
@@ -874,7 +848,7 @@ func (v *Voice) toneBody() float32 {
 		dt := v.freq / v.sr
 		v.phase += dt
 		v.phase -= math.Floor(v.phase)
-		raw := float32(2*v.phase - 1 - polyBLEP(v.phase, dt))
+		raw := float32(rampBL(v.phase, dt))
 		v.lp += 0.3 * (raw - v.lp)
 		s = v.lp
 	}
@@ -893,4 +867,37 @@ func ampOf(a float64) float64 {
 		return 0
 	}
 	return math.Min(a, maxAmp)
+}
+
+// fm is one sample of Sonic Pi's fm at index idx. Its sidebands spread a
+// modulator's width apart, out to about (index + 1) of them either side
+// (Carson's rule): high notes at a large depth: pass half the sample rate
+// and fold back as tones that are not in the note (depth 10 at C7 left
+// them 38 dB down). Such a note is made at twice the rate and filtered
+// back down; the others, most notes, cost nothing more.
+func (v *Voice) fm(idx float64) float64 {
+	if !v.fmChosen {
+		v.fmChosen = true
+		mod := v.freq / v.so.divisor
+		if v.freq+(v.so.depth*v.so.divisor+1)*mod > 0.45*v.sr {
+			v.fmDown = newHBDown(halfband(stageTaps(0)))
+		}
+	}
+	at := func(steps float64) float64 {
+		v.phase2 += v.freq / v.so.divisor * 2 * math.Pi / v.sr / steps
+		v.phase += v.freq * 2 * math.Pi / v.sr / steps
+		if v.phase > 2*math.Pi {
+			v.phase -= 2 * math.Pi
+		}
+		if v.phase2 > 2*math.Pi {
+			v.phase2 -= 2 * math.Pi
+		}
+		return math.Sin(v.phase + idx*math.Sin(v.phase2))
+	}
+	if v.fmDown == nil {
+		return at(1)
+	}
+	v.fmDown.push(at(2))
+	v.fmDown.push(at(2))
+	return v.fmDown.out()
 }

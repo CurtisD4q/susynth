@@ -34,11 +34,18 @@ func pitchNear(x []float64, want float64) float64 {
 		w[i] = x[i] * (0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/float64(len(x)-1)))
 	}
 	mag := func(f float64) float64 {
+		// a phasor turned a step a sample (renewed every 4096, so its
+		// rounding cannot build up), in place of a cosine and sine each
 		var re, im float64
 		step := 2 * math.Pi * f / sr
-		for i, v := range w {
-			re += v * math.Cos(step*float64(i))
-			im -= v * math.Sin(step*float64(i))
+		sn, cs := math.Sincos(step)
+		for i0 := 0; i0 < len(w); i0 += 4096 {
+			pi, pr := math.Sincos(step * float64(i0))
+			for _, v := range w[i0:min(i0+4096, len(w))] {
+				re += v * pr
+				im -= v * pi
+				pr, pi = pr*cs-pi*sn, pr*sn+pi*cs
+			}
 		}
 		return math.Hypot(re, im)
 	}

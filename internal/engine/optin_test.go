@@ -46,7 +46,7 @@ func optInScene() uint64 {
 // The compressor, EQ and chorus are opt-in: a set that does not use them
 // sounds bit-for-bit as it did before they existed.
 func TestDynamicsAreOptIn(t *testing.T) {
-	const before uint64 = 0xd44542c5ad8ed111 // re-recorded when synths were evened to the house loudness
+	const before uint64 = 0x7ebe3c2970976d45 // re-recorded when the oscillators came to be read from band-limited tables
 	if got := optInScene(); got != before {
 		t.Fatalf("a set without effects changed: hash %#x, was %#x", got, before)
 	}

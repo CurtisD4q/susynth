@@ -83,13 +83,6 @@ func (v *Voice) pinkNoise() float32 {
 	return (x.pink[0] + x.pink[1] + x.pink[2] + w*0.1848) * 0.25
 }
 
-// blepPulse is a band-limited pulse of width w (0..1) at phase p.
-func blepPulse(p, dt, w float64) float64 {
-	q := p + (1 - w)
-	q -= math.Floor(q)
-	return (2*p - 1 - polyBLEP(p, dt)) - (2*q - 1 - polyBLEP(q, dt))
-}
-
 func (v *Voice) toneExt() float32 {
 	if v.ext == nil {
 		v.initExt()
@@ -129,8 +122,8 @@ func (v *Voice) toneExt() float32 {
 		w4 := 0.8 * (1.2 + tri(0.4, 0.19)) / 2
 		w5 := 0.8 * (1.2 + tri(2.1, 0)) / 2
 		cl := func(w float64) float64 { return math.Max(0.02, math.Min(0.98, w)) }
-		s = blepPulse(v.phase, dt, cl(w1)) + blepPulse(v.phase, dt, cl(w2)) + blepPulse(v.phase, dt, cl(w3)) +
-			blepPulse(v.phase, dt, cl(w4)) + 0.5*blepPulse(v.phase2, dt/2, cl(w5))
+		s = pulseRamp(v.phase, dt, cl(w1)) + pulseRamp(v.phase, dt, cl(w2)) + pulseRamp(v.phase, dt, cl(w3)) +
+			pulseRamp(v.phase, dt, cl(w4)) + 0.5*pulseRamp(v.phase2, dt/2, cl(w5))
 		s *= 0.25
 		s = s * math.Abs(s) // Sonic Pi squares the mix before its filter
 		// leak DC
@@ -144,7 +137,7 @@ func (v *Voice) toneExt() float32 {
 		dt := fv / sr
 		v.phase += dt
 		v.phase -= math.Floor(v.phase)
-		raw := float32(2*v.phase - 1 - polyBLEP(v.phase, dt))
+		raw := float32(rampBL(v.phase, dt))
 		for k := 0; k < 3; k++ {
 			s += float64(x.bq[k].run(raw))
 		}
@@ -166,12 +159,11 @@ func (v *Voice) toneExt() float32 {
 		var a, b float64
 		switch v.wave {
 		case "dpulse":
-			a, b = -blepPulse(v.phase, dt1, v.so.pw), -blepPulse(v.phase2, dt2, v.so.dpw)
+			a, b = -pulseRamp(v.phase, dt1, v.so.pw), -pulseRamp(v.phase2, dt2, v.so.dpw)
 		case "dtri":
-			a, b = 4*math.Abs(v.phase-0.5)-1, 4*math.Abs(v.phase2-0.5)-1
+			a, b = triBL(v.phase, dt1), triBL(v.phase2, dt2)
 		default:
-			a = 2*v.phase - 1 - polyBLEP(v.phase, dt1)
-			b = 2*v.phase2 - 1 - polyBLEP(v.phase2, dt2)
+			a, b = rampBL(v.phase, dt1), rampBL(v.phase2, dt2)
 		}
 		x.lp[0] += 0.3 * (float32(a+b)*0.5 - x.lp[0])
 		s = float64(x.lp[0]) * 1.2

@@ -163,3 +163,47 @@ func pitchMag(x []float64, f float64) float64 {
 	}
 	return math.Hypot(re, im)
 }
+
+// pitch_shift at quality: 1 (what a render uses) shifts a tone to its new
+// pitch within a cent, at its level within half a dB, and with whatever
+// is not the tone 75 dB under it (the grains, 7 to 57); noise keeps its
+// level within half a dB (below 10 kHz, so a shift up keeps all of it).
+// With pitch_dis: or time_dis:, the grains' own character, it is the
+// grain shifter still.
+func TestHighQualityPitchShift(t *testing.T) {
+	low := noiseOf(48000*4, 0.2)
+	var lp butter
+	for i := range low {
+		low[i] = lp.low(low[i], 9000, 48000)
+	}
+	shifts, freqs := []float64{-12, -5, 3, 7, 12}, []float64{113.7, 431.1, 1777.7, 5003.1}
+	if raceOn {
+		shifts, freqs = []float64{-5, 12}, []float64{431.1, 5003.1}
+	}
+	for _, p := range shifts {
+		opts := map[string]float64{"pitch": p, "quality": 1}
+		for _, f := range freqs {
+			in := audiotest.Sine(48000, f, 48000*4)
+			out := throughFX("pitch_shift", opts, in, 1)
+			want := f * math.Pow(2, p/12)
+			if c := cents(pitchNear(out[:131072], want), want); math.Abs(c) > 1 {
+				t.Errorf("quality 1, pitch %+.0f on %.1f Hz: %+.1f cents", p, f, c)
+			}
+			if g := 20 * math.Log10(audiotest.RMS(out)/audiotest.RMS(in[48000:])); math.Abs(g) > 0.5 {
+				t.Errorf("quality 1, pitch %+.0f on %.1f Hz: %+.2f dB", p, f, g)
+			}
+			if c := audiotest.Inharmonic(out[:131072], 48000, want, 20000); c < 75 {
+				t.Errorf("quality 1, pitch %+.0f on %.1f Hz: the rest only %.0f dB under", p, f, c)
+			}
+		}
+		if g := 20 * math.Log10(audiotest.RMS(throughFX("pitch_shift", opts, low, 1))/audiotest.RMS(low[48000:])); math.Abs(g) > 0.5 {
+			t.Errorf("quality 1, pitch %+.0f on noise: %+.2f dB", p, g)
+		}
+	}
+	if _, ok := NewFX("pitch_shift", 48000, map[string]float64{"quality": 1, "time_dis": 0.1}).(*pvShift); ok {
+		t.Error("with time_dis: the grains' character was lost")
+	}
+	if l := NewFX("pitch_shift", 48000, map[string]float64{"quality": 1}).(interface{ Latency() int }).Latency(); l != pvLatency {
+		t.Errorf("reports %d samples of delay, want %d", l, pvLatency)
+	}
+}

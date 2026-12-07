@@ -1179,8 +1179,10 @@ does, so two notes differ slightly. Every synth's volume envelope is straight li
 `env_curve:` says otherwise, as in Sonic Pi.
 
 The rest (`:beep`, `:saw`, `:pulse`, `:fm`, `:pluck` and their relatives) are modelled on Sonic Pi's
-designs and checked for pitch. `:saw`, `:square`/`:pulse` and `:tri` are band-limited, so high notes
-stay clean, and the drive in `:gabberkick`, `:bass_highend` and `:chiplead` runs oversampled. `:prophet` is within about 8% of the real level;
+designs and checked for pitch. The saws, squares, pulses and triangles (`:saw`, `:square`, `:pulse`,
+`:tri`, the detuned and super saws, `:prophet` and the rest built on them) are read from band-limited
+tables a quarter-octave apart, so high notes stay clean; `:fm` is made at twice the rate for a note
+whose sidebands would pass half the sample rate; and the drive in `:gabberkick`, `:bass_highend` and `:chiplead` runs oversampled. `:prophet` is within about 8% of the real level;
 the noise in `:hollow` and `:dark_ambience` is random, so two runs differ by a few dB.
 `:sound_in` and `:sound_in_stereo` play live input (see [Live audio input](#live-audio-input)),
 and `:sfz` plays an SFZ instrument (see [SFZ instruments](#sfz-instruments-without-a-plug-in)).
@@ -1209,14 +1211,18 @@ peaks at full scale.
 
 Every synth and effect is held to one standard, checked by the tests on each change:
 
-- **In tune**: within 1 cent from C2 to C7.
+- **In tune**: every synth with one steady pitch within 1 cent from C2 to C7. The ones that are not
+  one steady pitch by design are named in the test with why (the detuned saws, vibrato, a rotary
+  speaker, a pitch sweep, a bell's partials, a piano's stretch tuning).
 - **Even**: every synth played with plain `play` at `amp: 1`, its own defaults and all, comes out
   of the master at `:beep`'s loudness, -22 LUFS (the loudest moment of a note, averaged over C3,
-  C4 and C5), within 1 LU; any one note is within about 3 LU. The sc808 drum kit moves as one,
+  C4 and C5), within 0.5 LU; any one note is within about 3 LU. The sc808 drum kit moves as one,
   so its balance stays.
 - **No lean**: no synth sits to one side of zero (under -60 dB of its level; -50 for noise).
-- **Clean**: what folds back above half the sample rate stays well under the note (60 dB for
-  `:chiplead` and `:rhodey` from C3 to C7; the band-limited `:saw` family has its own bounds).
+- **Clean**: what folds back above half the sample rate stays well under the note: 80 dB for the
+  saws, squares and triangles (C2 to C7), 65 for `:chiplead` and `:rhodey` and 85 for `:fm` up to
+  `depth: 10` (C3 to C7); the saturating effects have bounds of their own by setting (55 dB for
+  `distortion` at `distort: 0.95` and `tanh` at `krunch: 5`, down to 34 for `krush` at `gain: 20`).
 - **Honest effects**: an effect does what its options say.
 - **Headroom**: mixes stay clear of the limiter at the levels above.
 
@@ -1234,6 +1240,10 @@ departs on purpose. What changed, before and after:
 | `:pluck` tuning | C7 over a semitone sharp | within half a cent |
 | `:chipbass` | wrong pitch above A6, stepped edges folded back | in tune at any pitch, band-limited |
 | `amp:` | capped at 4 | not capped (held at 100) |
+| `:saw`, `:square`, `:tri` aliasing | 45 to 60 dB under the note | 85 to 110 dB under |
+| `:fm` aliasing at `depth: 10` | 38 dB under at C7, worse above | 100 dB or more under to C7 |
+| `distortion`, `tanh`, `krush` aliasing (strong settings) | 7 to 31 dB under | 37 to 59 dB under |
+| `pitch_shift` in a render | the grain shifter (its grains beat on a steady tone: 7 to 57 dB clean) | `quality: 1`: within a cent, its level, 81 to 99 dB clean |
 
 The biggest changes are to synths that were far quieter than the rest (`:ambience` +30 dB,
 `:kalimba` +25, `:hollow` +16, `:blade` +13, `:organ_tonewheel` +10) and to `:hoover`, which was
@@ -1257,8 +1267,20 @@ the effect's `kill_delay`, and `control fx, mix: 0.2` and `kill fx` work on the 
 `buffer(:name, 8)` records into a buffer that `sample` can play back. The Mixer page shows
 each loop's effects and the master level.
 
-distortion, krush and tanh run at 4x the sample rate, so their harmonics don't fold back as
-harsh, unrelated tones.
+distortion, krush and tanh run at 4x the sample rate with their shapes anti-aliased (ADAA: each
+sample is the shape's mean over the line from the last input, from its antiderivative), so their
+harmonics don't fold back as harsh, unrelated tones. A strong setting folded back 7 to 31 dB under
+a tone with the oversampling alone; it is now 37 to 59 dB under. `bitcrusher` does the same for
+its quantiser when `sample_rate:` is the full rate; a lower rate folds back by design, and stays
+sample for sample scsynth's.
+
+`pitch_shift` has two shifters. The grain shifter (Sonic Pi's design) adds no delay worth
+speaking of, so it is the one live. `quality: 1` uses a phase vocoder: each peak of the spectrum,
+with the frequencies around it, moves to its new pitch keeping its shape and phases, and comes
+out within a cent, at its level, and clean, where the grains beat against each other on a
+steady tone. It is 85 ms late, which susynth makes up for by holding back what plays beside it,
+so it is in time but too late to play along to. `susynth render` uses it unless the code says
+`quality: 0`; `pitch_dis:` and `time_dis:` are the grains' own character, and keep the grains.
 
 Compatibility: reverb, echo, ping_pong, the filters, distortion, krush, tanh, level, pan, mono,
 normaliser, the moving effects, compressor, octaver, flanger, band_eq, eq,

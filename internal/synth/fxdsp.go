@@ -31,6 +31,9 @@ var fxDefaultMix = map[string]float64{"reverb": 0.4}
 
 // NewFX makes the effect name at sample rate sr, or nil.
 func NewFX(name string, sr float64, o map[string]float64) FX {
+	if name == "pitch_shift" && o["quality"] >= 1 && o["pitch_dis"] <= 0 && o["time_dis"] <= 0 {
+		return newPVShift(sr, o) // pvshift.go
+	}
 	mk, ok := fxMakers[name]
 	if !ok {
 		return nil

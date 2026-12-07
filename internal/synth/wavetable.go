@@ -99,29 +99,6 @@ func chipTables() *waveTables {
 	return chipTabs
 }
 
-var (
-	pulseOnce [3]sync.Once
-	pulseTabs [3]*waveTables
-)
-
-// pulseTables are the band-limited tables of chiplead's pulse, for widths
-// 1/8, 1/4 and 1/2 (w is 0, 1 or 2), at -0.5 to 0.5 with no lean.
-func pulseTables(w int) *waveTables {
-	pulseOnce[w].Do(func() {
-		width := [3]float64{0.125, 0.25, 0.5}[w]
-		shape := make([]float64, wtLen)
-		for i := range shape {
-			if float64(i)/wtLen < width {
-				shape[i] = width - 1
-			} else {
-				shape[i] = width
-			}
-		}
-		pulseTabs[w] = newWaveTables(shape)
-	})
-	return pulseTabs[w]
-}
-
 // dcBlock is a one-pole high-pass: it takes out a steady lean to one
 // side, and nothing that is heard. Its zero value has its corner at 3 Hz
 // for 48 kHz (a C1 loses 0.04 dB).

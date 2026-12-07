@@ -64,8 +64,8 @@ func TestSynthsAreEvenlyLoud(t *testing.T) {
 			kit = append(kit, l)
 			continue
 		}
-		if math.Abs(l-houseLUFS) > 1 {
-			t.Errorf(":%s: %.1f LUFS, want %.0f ± 1", s.Name, l, houseLUFS)
+		if math.Abs(l-houseLUFS) > 0.5 {
+			t.Errorf(":%s: %.1f LUFS, want %.0f ± 0.5", s.Name, l, houseLUFS)
 		}
 	}
 	mean := func(x []float64) float64 {
@@ -75,8 +75,8 @@ func TestSynthsAreEvenlyLoud(t *testing.T) {
 		}
 		return s / float64(len(x))
 	}
-	if k := mean(kit); math.Abs(k-houseLUFS) > 1 {
-		t.Errorf("the sc808 kit: %.1f LUFS on average, want %.0f ± 1", k, houseLUFS)
+	if k := mean(kit); math.Abs(k-houseLUFS) > 0.5 {
+		t.Errorf("the sc808 kit: %.1f LUFS on average, want %.0f ± 0.5", k, houseLUFS)
 	}
 	if os.Getenv("HOUSE_PRINT") != "" {
 		var ws []string
