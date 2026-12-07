@@ -191,9 +191,17 @@ type Voice struct {
 	wave      string
 	ks        []float32
 	ksPos     int
-	variant   float64
-	loopA     int // a sample's loop, in its frames (loopB 0: none)
-	loopB     int
+	ksA       float32 // the string's tuning all-pass, and its last input and output
+	ksX, ksY  float32
+	// dc takes a steady offset out of the synth's own sound, before its
+	// envelope: twelve synths leaned to one side (pulses not half and
+	// half, a noise burst that does not average to nothing, saws that run
+	// 0 to 1), which takes headroom and pushes the limiter. Taken out
+	// before the envelope, nothing trails after the note ends.
+	dc      [2]dcBlock
+	variant float64
+	loopA   int // a sample's loop, in its frames (loopB 0: none)
+	loopB   int
 
 	// live input (sound_in): the engine hands each block over with SetInput
 	isInput  bool
@@ -258,7 +266,7 @@ func New(word string, sr, delay, gate int, p Params, seed uint32) (*Voice, error
 	if v.speed <= 0 {
 		v.speed = 1
 	}
-	g := math.Max(0, math.Min(p.Gain, 4))
+	g := ampOf(p.Gain)
 	pan := math.Max(-1, math.Min(1, p.Pan))
 	ang := (pan + 1) * math.Pi / 4
 	v.gl = float32(g * math.Cos(ang))
@@ -377,10 +385,16 @@ func New(word string, sr, delay, gate int, p Params, seed uint32) (*Voice, error
 		v.env = NewEnvelope(v.sr, EnvTimes{Sustain: 30, Release: 0.005, Shape: 1})
 	}
 	if v.wave == "pluck" {
-		n := int(v.sr / v.freq)
-		if n < 2 {
-			n = 2
-		}
+		// The string's length is the note's period: the delay line, less
+		// the half sample the averaging filter takes off (it averages in
+		// the sample about to come round), and a fraction of a sample made
+		// up by an all-pass filter (Jaffe and Smith's tuning). A whole
+		// number of samples alone played high notes sharp: over a
+		// semitone at C7.
+		p := v.sr/v.freq + 0.5
+		n := max(2, int(p-0.418)) // keeps the fraction in [0.418, 1.418), where the all-pass is steady
+		frac := p - float64(n)
+		v.ksA = float32((1 - frac) / (1 + frac))
 		v.ks = make([]float32, n)
 		for i := range v.ks {
 			v.ks[i] = v.noise()
@@ -765,10 +779,10 @@ func (v *Voice) toneBody() float32 {
 		}
 		if v.nat.lr != nil {
 			l, r := v.nat.lr()
-			v.right = float32(r) * env * ToneGain * v.lvl
-			return float32(l) * env * ToneGain * v.lvl
+			v.right = float32(v.dc[1].run(r)) * env * ToneGain * v.lvl
+			return float32(v.dc[0].run(l)) * env * ToneGain * v.lvl
 		}
-		x := v.nat.next()
+		x := v.dc[0].run(v.nat.next())
 		if v.nat.done != nil && v.nat.done() {
 			v.done = true
 		}
@@ -776,7 +790,8 @@ func (v *Voice) toneBody() float32 {
 	}
 	var s float32
 	if extWaves[v.wave] {
-		return v.toneExt() * env * ToneGain * v.trim * v.lvl * float32(v.so.velGain(v.wave))
+		x := float32(v.dc[0].run(float64(v.toneExt())))
+		return x * env * ToneGain * v.trim * v.lvl * float32(v.so.velGain(v.wave))
 	}
 	switch v.wave {
 	case "sine":
@@ -824,7 +839,10 @@ func (v *Voice) toneBody() float32 {
 		i := v.ksPos
 		j := (i + 1) % len(v.ks)
 		s = v.ks[i]
-		v.ks[i] = 0.5 * (v.ks[i] + v.ks[j]) * 0.997
+		x := 0.5 * (v.ks[i] + v.ks[j]) * 0.997
+		y := v.ksA*x + v.ksX - v.ksA*v.ksY // the all-pass: the fraction of a sample
+		v.ksX, v.ksY = x, y
+		v.ks[i] = y
 		v.ksPos = j
 	default: // saw, band-limited so high notes do not alias
 		dt := v.freq / v.sr
@@ -834,5 +852,19 @@ func (v *Voice) toneBody() float32 {
 		v.lp += 0.3 * (raw - v.lp)
 		s = v.lp
 	}
-	return s * env * ToneGain * v.trim * v.lvl
+	return float32(v.dc[0].run(float64(s))) * env * ToneGain * v.trim * v.lvl
+}
+
+// maxAmp is the most amp a sound is given. amp is not capped at a level a
+// player might want: louder goes on into the limiter, as in Sonic Pi. This
+// only keeps a mistyped number (amp: 1e9) from becoming a burst of noise.
+const maxAmp = 100
+
+// ampOf is amp as a voice uses it: nothing below zero, no NaN, at most
+// maxAmp.
+func ampOf(a float64) float64 {
+	if math.IsNaN(a) || a < 0 {
+		return 0
+	}
+	return math.Min(a, maxAmp)
 }

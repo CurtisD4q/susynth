@@ -118,7 +118,7 @@ func (v *Voice) applyCtl(c Control) {
 		k.slide[0] = c.NoteSlide
 	}
 	if !math.IsNaN(c.Amp) {
-		k.amp.set(math.Max(0, math.Min(c.Amp, 4)), frames(c.AmpSlide, 1))
+		k.amp.set(ampOf(c.Amp), frames(c.AmpSlide, 1))
 	}
 	if !math.IsNaN(c.Pan) {
 		k.pan.set(math.Max(-1, math.Min(1, c.Pan)), frames(c.PanSlide, 2))

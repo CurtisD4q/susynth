@@ -1175,6 +1175,21 @@ the noise in `:hollow` and `:dark_ambience` is random, so two runs differ by a f
 `:sound_in` and `:sound_in_stereo` play live input (see [Live audio input](#live-audio-input)),
 and `:sfz` plays an SFZ instrument (see [SFZ instruments](#sfz-instruments-without-a-plug-in)).
 
+`:pluck` is tuned to a fraction of a sample, so it is in tune to within half a cent up to C7 (its
+string a whole number of samples long, C7 was over a semitone sharp). `:chipbass` plays from
+band-limited tables, so it is in tune at any pitch and its steps do not fold back into tones
+that are not in the music (stepped once a sample at most, it could not go above 1500 Hz and
+played A6 up at the wrong pitch). No synth leans to one side: twelve did (a pulse that is not
+half and half, a noise burst that does not average to nothing, `:hoover`'s saws that run 0 to
+1), by up to 3% of their level, which took headroom and pushed the limiter; each synth's own
+sound is now centred before its envelope, so nothing trails after a note. A sound that drives
+the limiter hard can still lean a little while it is being limited (`:hoover` at `amp: 6`,
+about 1%).
+
+`amp:` is not capped: twice the amp is twice the level, on into the limiter, as in Sonic Pi
+(it was capped at 4). Only a number past 100 is held there, so a mistyped `amp: 1e9` does not
+become a burst of noise.
+
 Levels: samples and drums play 4 dB under Sonic Pi's level, and the other synths about 17 dB
 under it, as in v0.4.1. The balance between synths is Sonic Pi's, and mixes stay clear of the
 limiter. Sonic Pi's closed hi-hat bursts far past full scale; here it peaks at full scale.

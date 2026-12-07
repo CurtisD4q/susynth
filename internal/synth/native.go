@@ -598,22 +598,26 @@ func newChiplead(v *Voice, o func(string, float64) float64) *native {
 }
 
 func newChipbass(v *Voice, o func(string, float64) float64) *native {
-	// a 32-step triangle, 16 levels, stepped at 32 times the note
+	// a 32-step triangle, 16 levels, stepped at 32 times the note: read
+	// from band-limited tables, at any speed. Stepped one step a sample at
+	// most, it could not go above 1500 Hz (48000/32) and played high notes
+	// at the wrong pitch; stepped as it was, each step aliased.
+	tabs := chipTables()
+	dt := v.freq / v.sr
+	tab := tabs.forStep(dt)
 	var p osc
-	step := 0
 	return &native{
-		next: func() float64 {
-			ph := p.p
-			if p.step(32*v.freq/v.sr) < ph { // wrapped: the next step
-				step = (step + 1) % 32
-			}
-			i := step
-			if i > 15 {
-				i = 31 - i
-			}
-			return linlin(float64(i), 0, 15, -1, 1)
-		},
+		next: func() float64 { return tab.at(p.step(dt)) },
 	}
+}
+
+// chipbassLevel is the 32-step triangle's level for step i: 16 levels
+// from -1 to 1, up then down.
+func chipbassLevel(i int) float64 {
+	if i > 15 {
+		i = 31 - i
+	}
+	return linlin(float64(i), 0, 15, -1, 1)
 }
 
 func newTB303(v *Voice, o func(string, float64) float64) *native {
@@ -681,6 +685,7 @@ func newHoover(v *Voice, o func(string, float64) float64) *native {
 		eq2[k] = peakEQ(3500, 1, 6, v.sr)
 	}
 	chPh := [3]float64{math.Pi / 2, 3 * math.Pi / 2, math.Pi / 2}
+	dc := newDCBlockAt(12, v.sr)
 	n := 0
 	return &native{
 		next: func() float64 {
@@ -709,7 +714,12 @@ func newHoover(v *Voice, o func(string, float64) float64) *native {
 				x += 0.5 * dl[k].run(x, dt, v.sr)
 				out += f[k].run(pre*x, cut.hz(), rq, v.sr)
 			}
-			return out * 2.5
+			// Its saws run 0 to 1 and are gated on and off, so the sum
+			// leans to one side (5% of full scale), and the lean sways with
+			// its vibrato and pulse width (2 to 3 Hz). Neither is heard,
+			// but both take headroom and push the limiter: taken out here,
+			// below its lowest note.
+			return dc.run(out * 2.5)
 		},
 		cut: func(m float64) { cut.midi = m },
 		cur: func() float64 { return cut.midi },

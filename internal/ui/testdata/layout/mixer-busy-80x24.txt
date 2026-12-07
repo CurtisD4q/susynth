@@ -9,7 +9,7 @@
   ●   5 lead       ━━━━━━━━━━●· 0.0 dB   ··········                    ◌ Surg…
   ♪   6 pad        ━━━━━━━━━━●· 0.0 dB   ██████····                    ! Vital
   ⚙
-  ?   MASTER       ━━━━━━━━━━●· 0.0 dB   ██████████      limiting -6.6 dB
+  ?   MASTER       ━━━━━━━━━━●· 0.0 dB   ██████████      limiting -6.5 dB
   ◈     Volume                  100%
   ▮     Drive                   50%
   ◆     High-pass               off
