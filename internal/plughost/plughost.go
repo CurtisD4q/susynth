@@ -63,8 +63,10 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/CurtisD4q/min-sys/shm"
@@ -73,13 +75,14 @@ import (
 	"github.com/susynth/susynth/internal/plugin"
 	"github.com/susynth/susynth/internal/plugin/clap"
 	"github.com/susynth/susynth/internal/plugin/vst3"
+	"github.com/susynth/susynth/internal/rt"
 )
 
 // Protocol and Version are what the host speaks; susynth checks them
 // before sending anything.
 const (
 	Protocol = "susynth-plughost"
-	Version  = 4 // 4: describe, text, value, values
+	Version  = 5 // 4: describe, text, value, values; 5: a block's answer by the shared words
 )
 
 // Registry is the formats the host can load.
@@ -95,8 +98,10 @@ type host struct {
 	next  int
 	w     *bufio.Writer
 	mem   *shm.Region // audio shared with susynth, once "shm" has said where
-	memN  int         // the most frames a block in it holds
-	block []float32   // a block's audio when no memory is shared
+	// the words a block's answer is given by, in mem (fast.go)
+	done, status, late *uint32
+	memN               int       // the most frames a block in it holds
+	block              []float32 // a block's audio when no memory is shared
 
 	params map[int][]plugin.Param // each plug-in's controls, as last read: a long list is costly to read again
 }
@@ -156,6 +161,14 @@ func Serve(in io.Reader, out io.Writer) error {
 	if err := h.w.Flush(); err != nil {
 		return err
 	}
+	// While it waits for the next block it is a real-time thread, a
+	// little under the engine's render, so the engine's asking wakes it
+	// at once however busy the machine is. Anything else it is asked
+	// (loading a plug-in, reading its controls, saving its sound) can
+	// take long, and is done at ordinary priority: a plug-in that runs
+	// away must not take the machine with it.
+	dropRT, rtErr := rt.Realtime(rt.Helper)
+	defer func() { dropRT() }()
 	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 64<<10), 64<<20)
 	for sc.Scan() {
@@ -163,7 +176,32 @@ func Serve(in io.Reader, out io.Writer) error {
 		if f[0] == "" {
 			continue
 		}
-		if err := h.do(f); err != nil {
+		slow := rtErr == nil && f[0] != "tick"
+		if slow {
+			dropRT()
+		}
+		err := h.do(f)
+		restarted := h.attend()
+		if restarted || f[0] == "activate" {
+			h.tellLatency()
+		}
+		if slow {
+			dropRT, rtErr = rt.Realtime(rt.Helper)
+		}
+		if seq, ok := fastSeq(f); ok && h.done != nil {
+			// a block: the answer is a word and a wake-up, not a line
+			how := uint32(ackOK)
+			if err != nil {
+				how = ackRefused
+			}
+			finish(h.done, h.status, seq, how)
+			continue
+		}
+		if restarted && f[0] == "tick" {
+			// the answer is a line: the new delay goes with it
+			fmt.Fprintf(h.w, "latency\t%d\n", h.latency())
+		}
+		if err != nil {
 			fmt.Fprintf(h.w, "err\t%s\n", strings.ReplaceAll(err.Error(), "\n", " "))
 		} else {
 			fmt.Fprintln(h.w, "ok")
@@ -173,6 +211,39 @@ func Serve(in io.Reader, out io.Writer) error {
 		}
 	}
 	return sc.Err()
+}
+
+// attend does what the plug-ins have asked of their host since it last
+// looked: work on their main thread, and a restart. It reports whether
+// one was restarted (its delay may have changed).
+func (h *host) attend() (restarted bool) {
+	for _, in := range h.insts {
+		if a, ok := in.(plugin.Asker); ok {
+			a.Idle()
+			if did, _ := a.Restart(); did {
+				restarted = true
+			}
+		}
+	}
+	return restarted
+}
+
+// latency is how many frames late the plug-in's sound comes out.
+func (h *host) latency() int {
+	n := 0
+	for _, in := range h.insts {
+		if l, ok := in.(plugin.Latent); ok {
+			n = max(n, l.Latency())
+		}
+	}
+	return n
+}
+
+// tellLatency writes the delay where susynth reads it each block.
+func (h *host) tellLatency() {
+	if h.late != nil {
+		atomic.StoreUint32(h.late, uint32(h.latency()))
+	}
 }
 
 func (h *host) inst(s string) (plugin.Instance, error) {
@@ -462,12 +533,14 @@ func (h *host) do(f []string) error {
 		if frames <= 0 || frames > MaxBlock {
 			return fmt.Errorf("bad block length %d", frames)
 		}
-		m, err := shm.Open(f[1], 16*frames) // a block, and a sidechain block after it
+		m, err := shm.Open(f[1], memSize(frames))
 		if err != nil {
 			return err
 		}
 		h.mem.Close()
 		h.mem, h.memN = m, frames
+		h.done, h.status, h.late = ackWords(m, frames)
+		h.tellLatency()
 	case "tick":
 		if err := need(f, 3); err != nil {
 			return err
@@ -497,7 +570,7 @@ func (h *host) do(f []string) error {
 		if h.mem == nil || in.Info().Kind == plugin.Instrument {
 			clear(buf) // an instrument takes no sound in
 		}
-		if k, ok := in.(plugin.Keyed); ok && h.mem != nil && len(f) > 4 && f[4] == "k" {
+		if k, ok := in.(plugin.Keyed); ok && h.mem != nil && len(f) > 4 && slices.Contains(f[4:], "k") {
 			k.SetKey(shm.Float32s(h.mem.Data)[2*h.memN : 2*h.memN+2*frames])
 		}
 		if err := in.Process(buf, frames); err != nil {

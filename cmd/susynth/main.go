@@ -63,6 +63,7 @@ flags (soak):
   -sink NAME   the output to play through (default none: silent, same timing)
   -low         render close to what is heard, as the lowlatency output does
   -screen=false  do not read the engine as the editor's screen does
+  -answers text  plug-ins answer each block with a line of text, not the direct wake-up (to compare)
   -clock computer  keep time by the computer's clock, not the sound device's (to compare)
 
 flags (render, midi):
@@ -447,14 +448,14 @@ func samplePacks(args []string) int {
 // do not run on yet) it does nothing, and a set's plug-in notes go to a
 // built-in synth. The caller closes what it returns.
 func openPlugins(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape, setFile string) func() {
-	_, done := openPluginSession(vm, e, tape, setFile, true)
+	_, done := openPluginSession(vm, e, tape, setFile, true, false)
 	return done
 }
 
 // openPluginSession is openPlugins, waiting for each plug-in's blocks (a
 // render) or not (playing live, where a late block is a gap).
-func openPluginSession(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape, setFile string, wait bool) (*plughost.Session, func()) {
-	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: wait,
+func openPluginSession(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape, setFile string, wait, slowAnswers bool) (*plughost.Session, func()) {
+	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: wait, SlowAnswers: slowAnswers,
 		Log: func(text string, warn bool) {
 			if warn {
 				fmt.Fprintln(os.Stderr, "susynth:", text)

@@ -293,11 +293,12 @@ func BenchmarkTick(b *testing.B) {
 	for _, mode := range []struct {
 		name  string
 		noShm bool
-	}{{"shm", false}, {"lines", true}} {
+		slow  bool
+	}{{"shm, woken", false, false}, {"shm, text answer", false, true}, {"lines", true, false}} {
 		b.Run(mode.name, func(b *testing.B) {
 			synth := buildTestSynth(b)
 			exe, _ := os.Executable()
-			s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + filepath.Dir(synth)}, Rate: 48000, MaxFrames: 480, Wait: true, NoShm: mode.noShm})
+			s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + filepath.Dir(synth)}, Rate: 48000, MaxFrames: 480, Wait: true, NoShm: mode.noShm, SlowAnswers: mode.slow})
 			defer s.Close()
 			s.Want("test synth")
 			if s.Status("test synth") != plugin.Ready {

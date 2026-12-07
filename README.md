@@ -1337,6 +1337,22 @@ counts the sound server's own buffer running dry as a dropout (`-clock computer`
 computer's clock, to compare). The outputs that pipe into another program (`pipewire`,
 `alsa`) and `none` keep the computer's clock.
 
+### How plug-ins are driven
+
+Each plug-in runs in a helper program of its own, so one that crashes takes only its own
+sound with it. For every block susynth asks the helper for sound, which passes through
+memory the two share. On Linux the helper's answer is a wake-up on that memory: the kernel
+wakes the render thread itself the moment the block is done, where a line of text went by
+way of an ordinary reader thread (a block there and back: 70 µs, against 110). While it
+waits for blocks the helper is a real-time thread a little under the render's; anything
+else it is asked (loading, reading controls, saving) it does at ordinary priority.
+
+A plug-in may tell its host its delay only as it starts, so one that finds it out after
+playing a little asks to be restarted (CLAP's `request_restart`); susynth now restarts it,
+reads the delay again and lines the other sound up with it. LSP's Limiter, whose sound came
+out 240 samples after everything else, is now on the sample. Plug-ins are also given the
+main-thread call they ask for (`request_callback`) and `clap.thread-check`.
+
 ### Verification status
 
 Verified in a sandbox: unit tests (with `-race`), Sonic Pi features through real Ruby (loops,

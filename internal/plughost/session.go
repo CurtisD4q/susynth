@@ -24,8 +24,11 @@ type SessionConfig struct {
 	Env  []string
 	// Rate is the sample rate; MaxFrames the longest block Tick is asked
 	// for.
-	Rate      float64
-	MaxFrames int
+	// SlowAnswers has a block's answer come as a line of text even where
+	// the shared words could give it: to compare, and for tests
+	SlowAnswers bool
+	Rate        float64
+	MaxFrames   int
 	// Wait is for rendering to a file: Want returns once the plug-in has
 	// loaded and Tick waits as long as a plug-in takes, so a render is the
 	// same every time. Without it (live), plug-ins load in the background
@@ -79,6 +82,13 @@ type plug struct {
 	ticked chan struct{}
 	lines  *lineQueue
 	owed   int // answers a late Tick did not wait for
+
+	// a block's answer by the words in the shared memory (fast.go)
+	done, status *uint32
+	lateWord     *uint32     // the plug-in's delay, as the helper last found it
+	seq          uint32      // the last block asked for
+	fastOwed     bool        // it was not finished when its Tick gave up
+	gone         atomic.Bool // the helper has died: no answer will come
 
 	mem   *shm.Region
 	info  plugin.Info
@@ -906,15 +916,20 @@ func (p *plug) syncPreset() {
 // plug-in, its parameters. The caller holds the lock.
 func (p *plug) setup() error {
 	s := p.s
-	p.owed = 0
+	p.owed, p.fastOwed, p.seq = 0, false, 0
+	p.done, p.status, p.lateWord = nil, nil, nil
+	p.gone.Store(false)
 	p.mem.Close()
 	p.mem = nil
 	if shm.Supported() && !s.cfg.NoShm {
-		m, err := shm.Create("susynth-plug", 16*s.cfg.MaxFrames) // a block, and a sidechain block after it
+		m, err := shm.Create("susynth-plug", memSize(s.cfg.MaxFrames))
 		if err == nil {
 			if _, err = p.ask(10*time.Second, "shm\t%s\t%d", m.Path, s.cfg.MaxFrames); err == nil {
 				m.Unlink() // both hold it now; nothing is left if we crash
 				p.mem = m
+				if fastAnswers && p.h.Version() >= 5 && !s.cfg.SlowAnswers {
+					p.done, p.status, p.lateWord = ackWords(m, s.cfg.MaxFrames)
+				}
 			} else {
 				m.Close()
 			}
@@ -964,6 +979,7 @@ func (p *plug) setup() error {
 // crashed is called when the helper has ended: it is running again (or,
 // gone, has been given up on).
 func (p *plug) crashed(gone bool) {
+	p.gone.Store(true)
 	p.lines.push(crashLine) // wake whoever waits for an answer
 	if st := p.life.State(); st == plugin.Closed || st == plugin.Found || st == plugin.Loaded {
 		return // it never got as far as playing; load is dealing with it
@@ -1034,7 +1050,54 @@ func (p *plug) settle(wait time.Duration) error {
 			return err
 		}
 	}
+	if p.fastOwed {
+		if done, _ := await(p.done, p.status, p.seq, time.Now().Add(wait), &p.gone); !done {
+			return errLate
+		}
+		p.fastOwed = false
+	}
 	return nil
+}
+
+// sendBlock asks the helper for a block (line is its tick line), with
+// the answer to come by the shared words where they are there.
+func (p *plug) sendBlock(line string) error {
+	if p.done != nil {
+		p.seq++
+		line += fastField(p.seq)
+	}
+	return p.h.Send(line)
+}
+
+// blockAnswer waits for the answer to the block sendBlock asked for.
+func (p *plug) blockAnswer(until time.Time) ([]string, error) {
+	if p.done == nil {
+		return p.answer(until)
+	}
+	done, how := await(p.done, p.status, p.seq, until, &p.gone)
+	switch {
+	case !done && p.gone.Load():
+		return nil, errCrashed
+	case !done:
+		p.fastOwed = true
+		return nil, errLate
+	case how != ackOK:
+		return nil, fmt.Errorf("%w: it would not make the block", errRefused)
+	}
+	// a plug-in may find its delay out only once it has played a little
+	p.latency.Store(int32(min(atomic.LoadUint32(p.lateWord), 1<<20)))
+	return nil, nil
+}
+
+// lateLine takes a block's answer given as lines, and keeps the plug-in's
+// delay if the helper sent it along (it had changed).
+func (p *plug) lateLine(got []string) {
+	for _, l := range got {
+		if f := strings.Split(l, "\t"); f[0] == "latency" && len(f) == 2 {
+			n, _ := strconv.Atoi(f[1])
+			p.latency.Store(int32(max(0, n)))
+		}
+	}
 }
 
 var errRefused = errors.New("refused")
@@ -1184,7 +1247,7 @@ func (s *Session) Tick(frames int) {
 			s.late.Add(1)
 			continue // being saved or restored: silent for this block
 		}
-		if p.owed > 0 {
+		if p.owed > 0 || p.fastOwed {
 			// still working on an earlier block; take what has arrived
 			wait := time.Duration(0)
 			if s.cfg.Wait {
@@ -1200,7 +1263,7 @@ func (s *Session) Tick(frames int) {
 				continue // still busy with an earlier block: silent for this one too
 			}
 		}
-		if err := p.h.Send(p.tickLine(frames)); err != nil {
+		if err := p.sendBlock(p.tickLine(frames)); err != nil {
 			<-p.lock
 			continue
 		}
@@ -1210,7 +1273,8 @@ func (s *Session) Tick(frames int) {
 		if !p.sent {
 			continue
 		}
-		got, err := p.answer(until)
+		got, err := p.blockAnswer(until)
+		p.lateLine(got)
 		s.blocks.Add(1)
 		p.blocks.Add(1)
 		if err != nil {
@@ -1327,7 +1391,7 @@ func (s *Session) Process(name string, buf, side []float32) bool {
 		s.once("fxmem:"+key(p.name), true, "plug-in %s: effects need shared memory, which this system did not give; the sound goes by unchanged", p.info.Name)
 		return false
 	}
-	if p.owed > 0 {
+	if p.owed > 0 || p.fastOwed {
 		wait := time.Duration(0)
 		if s.cfg.Wait {
 			wait = time.Minute
@@ -1343,14 +1407,15 @@ func (s *Session) Process(name string, buf, side []float32) bool {
 		copy(mem[2*s.cfg.MaxFrames:], side[:2*frames])
 		line += "\tk"
 	}
-	if err := p.h.Send(line); err != nil {
+	if err := p.sendBlock(line); err != nil {
 		return false
 	}
 	until := time.Now().Add(s.cfg.Late)
 	if s.cfg.Wait {
 		until = time.Now().Add(5 * time.Minute)
 	}
-	_, err := p.answer(until)
+	got, err := p.blockAnswer(until)
+	p.lateLine(got)
 	s.blocks.Add(1)
 	p.blocks.Add(1)
 	if err != nil {

@@ -27,6 +27,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -279,6 +280,13 @@ var (
 	cbOnce                                         sync.Once
 	cbHostExt, cbRequest, cbSize, cbGet, cbTryPush uintptr
 	cbWrite, cbRead                                uintptr
+	cbRestart, cbCallback, cbLatency, cbTrue       uintptr
+
+	// what the host offers plug-ins: made once, never moved
+	hostLatency     *cHostLatency
+	hostThreadCheck *cHostThreadCheck
+	hostPin         runtime.Pinner
+	byHost          sync.Map // the address of an instance's clap_host -> *Instance
 
 	liveMu sync.Mutex
 	live   = map[uintptr]*Instance{} // by the id in the event lists' and streams' ctx
@@ -287,8 +295,44 @@ var (
 
 func makeCallbacks() {
 	cbOnce.Do(func() {
-		cbHostExt = purego.NewCallback(func(host, id uintptr) uintptr { return 0 }) // no host extensions yet
-		cbRequest = purego.NewCallback(func(host uintptr) {})
+		// A plug-in may call these from any of its threads, so they only
+		// leave a note for the host's own thread (Idle, Restart).
+		cbRestart = purego.NewCallback(func(host uintptr) {
+			if in, ok := byHost.Load(host); ok {
+				in.(*Instance).wantRestart.Store(true)
+			}
+		})
+		cbCallback = purego.NewCallback(func(host uintptr) {
+			if in, ok := byHost.Load(host); ok {
+				in.(*Instance).wantCallback.Store(true)
+			}
+		})
+		// clap_host_latency.changed: the plug-in's delay has changed. It
+		// may only say so while it is being activated, and the delay is
+		// read after every activation, so there is nothing more to do; a
+		// plug-in that says it at another time is asking for a restart.
+		cbLatency = purego.NewCallback(func(host uintptr) {
+			if in, ok := byHost.Load(host); ok && !in.(*Instance).activating.Load() {
+				in.(*Instance).wantRestart.Store(true)
+			}
+		})
+		// clap_host_thread_check: the helper drives a plug-in from one
+		// thread, which is both its main and its audio thread
+		cbTrue = purego.NewCallback(func(host uintptr) uintptr { return 1 })
+		hostLatency = &cHostLatency{changed: cbLatency}
+		hostThreadCheck = &cHostThreadCheck{isMain: cbTrue, isAudio: cbTrue}
+		hostPin.Pin(hostLatency)
+		hostPin.Pin(hostThreadCheck)
+		cbHostExt = purego.NewCallback(func(host, id uintptr) uintptr {
+			switch cstr(id) {
+			case "clap.latency":
+				return uintptr(unsafe.Pointer(hostLatency))
+			case "clap.thread-check":
+				return uintptr(unsafe.Pointer(hostThreadCheck))
+			}
+			return 0
+		})
+		cbRequest = purego.NewCallback(func(host uintptr) {}) // request_process: it is always processed
 		cbSize = purego.NewCallback(func(list uintptr) uintptr {
 			in := instanceFor((*cInputEvents)(cptr(list)).ctx)
 			if in == nil {
@@ -347,6 +391,9 @@ type Instance struct {
 	maxFrames int
 	active    bool
 
+	// what the plug-in has asked of its host, from whichever thread
+	wantRestart, wantCallback, activating atomic.Bool
+
 	// the next block's events: slots in pinned pools, used in turn
 	notes   *[maxEvents]cEventNote
 	pvals   *[maxEvents]cEventParam
@@ -392,8 +439,16 @@ func (l *Lib) New(id string) (*Instance, error) {
 	in := &Instance{info: info, lib: l}
 	in.host = &cHost{ver: hostVersion, name: cbytes(&in.pin, "susynth"), vendor: cbytes(&in.pin, "susynth"),
 		url: cbytes(&in.pin, "https://github.com/CurtisD4q/susynth"), version: cbytes(&in.pin, "1"),
-		getExtension: cbHostExt, requestRestart: cbRequest, requestProcess: cbRequest, requestCB: cbRequest}
+		getExtension: cbHostExt, requestRestart: cbRestart, requestProcess: cbRequest, requestCB: cbCallback}
 	in.pin.Pin(in.host)
+	hostAddr := uintptr(unsafe.Pointer(in.host))
+	byHost.Store(hostAddr, in) // before it is made: a plug-in may call its host as it starts
+	made := false
+	defer func() {
+		if !made {
+			byHost.Delete(hostAddr)
+		}
+	}()
 	create := bind[func(uintptr, uintptr, *byte) uintptr](l.factory.createPlugin)
 	pp := create(uintptr(unsafe.Pointer(l.factory)), uintptr(unsafe.Pointer(in.host)), cbytes(&in.pin, id))
 	if pp == 0 {
@@ -428,6 +483,7 @@ func (l *Lib) New(id string) (*Instance, error) {
 	if e := ext(pp, cbytes(&in.pin, "clap.state")); e != 0 {
 		in.state = (*cState)(cptr(e))
 	}
+	made = true
 	liveMu.Lock()
 	nextID++
 	in.id = nextID
@@ -590,6 +646,34 @@ type cLatency struct {
 	get uintptr // uint32_t (*)(const clap_plugin_t *)
 }
 
+// cHostLatency and cHostThreadCheck are the host's sides of clap.latency
+// and clap.thread-check.
+type cHostLatency struct{ changed uintptr }
+
+type cHostThreadCheck struct{ isMain, isAudio uintptr }
+
+// Idle does what the plug-in has asked to do on its main thread
+// (clap_host.request_callback): plug-ins put off work this way, and wait
+// for ever for a host that never calls.
+func (in *Instance) Idle() {
+	if in.wantCallback.Swap(false) && in.p.onMainThread != 0 {
+		bind[func(uintptr)](in.p.onMainThread)(in.pp)
+	}
+}
+
+// Restart stops and starts the plug-in again if it has asked for that
+// (clap_host.request_restart), and reports whether it did. A plug-in may
+// change its delay only as it is activated, so one that finds its delay
+// out late asks for this, and Latency is right afterwards.
+func (in *Instance) Restart() (bool, error) {
+	if !in.wantRestart.Swap(false) || !in.active {
+		return false, nil
+	}
+	rate, frames := in.rate, in.maxFrames
+	in.Deactivate()
+	return true, in.Activate(rate, frames)
+}
+
 // Latency is how many frames late the plug-in's sound comes out.
 func (in *Instance) Latency() int {
 	if in.latent == nil || in.latent.get == 0 || !in.active {
@@ -618,7 +702,10 @@ func (in *Instance) Activate(rate float64, maxFrames int) error {
 	if maxFrames <= 0 || maxFrames > 1<<16 || rate <= 0 {
 		return errors.New("clap: bad rate or block size")
 	}
-	if !bind[func(uintptr, float64, uint32, uint32) bool](in.p.activate)(in.pp, rate, 1, uint32(maxFrames)) {
+	in.activating.Store(true)
+	ok := bind[func(uintptr, float64, uint32, uint32) bool](in.p.activate)(in.pp, rate, 1, uint32(maxFrames))
+	in.activating.Store(false)
+	if !ok {
 		return fmt.Errorf("clap: %q would not start at %g Hz", in.info.Name, rate)
 	}
 	in.rate, in.maxFrames, in.active = rate, maxFrames, true
@@ -873,6 +960,7 @@ func (in *Instance) Close() error {
 	}
 	liveMu.Lock()
 	delete(live, in.id)
+	byHost.Delete(uintptr(unsafe.Pointer(in.host)))
 	liveMu.Unlock()
 	in.pin.Unpin()
 	return nil

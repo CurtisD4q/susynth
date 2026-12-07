@@ -25,6 +25,7 @@ func soak(args []string) int {
 	low := fs.Bool("low", false, "render close to what is heard")
 	screen := fs.Bool("screen", true, "read the engine as the editor's screen does, 60 times a second")
 	clock := fs.String("clock", "device", "device: keep time by what the sound device takes, where the output can say; computer: by the computer's clock")
+	answers := fs.String("answers", "wake", "wake: plug-ins answer a block by waking the render directly; text: with a line of text")
 	brief := fs.Bool("brief", false, "report on one line")
 	prof := fs.String("cpuprofile", "", "write a CPU profile of the measured time to this file")
 	fs.Parse(args)
@@ -56,7 +57,7 @@ func soak(args []string) int {
 	if h, ok := sink.(audio.Heard); ok {
 		e.SetHeardFrom(h.Heard, sink.Latency())
 	}
-	plugs, closePlugins := openPluginSession(vm, e, nil, paths.Expand(in), false)
+	plugs, closePlugins := openPluginSession(vm, e, nil, paths.Expand(in), false, *answers == "text")
 	defer closePlugins()
 
 	ctx, cancel := context.WithCancel(context.Background())

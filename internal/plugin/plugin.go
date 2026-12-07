@@ -175,6 +175,16 @@ type Latent interface {
 	Latency() int
 }
 
+// Asker is an Instance whose plug-in can ask things of its host between
+// blocks. Idle does what it has asked to do on its main thread; Restart
+// stops and starts it again if it has asked for that (its delay may have
+// changed: ask Latency again), and reports whether it did. The host
+// calls both often, from the thread it drives the plug-in on.
+type Asker interface {
+	Idle()
+	Restart() (restarted bool, err error)
+}
+
 // Keyed is an Instance with a sidechain input: SetKey gives it the sound
 // to listen to (interleaved stereo) for the next block it processes.
 type Keyed interface {

@@ -19,6 +19,7 @@ import (
 	"github.com/susynth/susynth/internal/fpu"
 	"github.com/susynth/susynth/internal/journal"
 	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/rt"
 	"github.com/susynth/susynth/internal/synth"
 )
 
@@ -579,12 +580,12 @@ func (e *Engine) renderInto(mix []float32) []float32 {
 	asked := time.Now()
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	began, cpu := time.Now(), threadCPU()
+	began, cpu := time.Now(), rt.ThreadCPU()
 	n := len(mix) / 2
 	defer func() {
 		took := time.Since(began)
 		e.noteRender(n, began.Sub(asked), took)
-		if c := threadCPU(); cpu > 0 && c > 0 && took-(c-cpu) > e.stat.stallMax {
+		if c := rt.ThreadCPU(); cpu > 0 && c > 0 && took-(c-cpu) > e.stat.stallMax {
 			e.stat.stallMax = took - (c - cpu)
 		}
 	}()
@@ -1103,7 +1104,7 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 	var short int64 // frames of silence the output made up for want of sound
 	// ahead of ordinary programs, where the system allows: what holds the
 	// sound up is mostly this thread waiting its turn for a processor
-	dropRT, rtErr := realtime()
+	dropRT, rtErr := rt.Realtime(rt.Render)
 	defer func() { dropRT() }()
 	e.mu.Lock()
 	e.stat.realtime, e.stat.rtWhy = rtErr == nil, ""
@@ -1116,7 +1117,7 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 	next := begin
 	for {
 		next = next.Add(every)
-		sleepUntil(next)
+		rt.SleepUntil(next)
 		if ctx.Err() != nil {
 			return nil
 		}
