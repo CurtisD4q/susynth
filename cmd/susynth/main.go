@@ -33,6 +33,8 @@ usage:
   susynth [flags] [set.rb]         open the live editor
   susynth render [flags] set.rb    render a set to a WAV file, no sound device needed
   susynth check set.rb             report syntax and runtime errors
+  susynth soak [flags] set.rb      play a set live for a while and report how safely:
+                                   render time against the time it had, dropouts, late notes
   susynth midi [flags] set.rb      export a set as a Standard MIDI File
   susynth samples                  list the sample banks found in the samples folder
   susynth samples packs            list free sample libraries that can be downloaded
@@ -55,6 +57,11 @@ flags (editor):
   -sink auto|native|pipewire|pulseaudio|alsa|none
   -theme default|large|contrast
   -no-recovery  keep no copy of unsaved code to offer back after a crash
+
+flags (soak):
+  -seconds N   how long to play (default 60)
+  -sink NAME   the output to play through (default none: silent, same timing)
+  -low         render close to what is heard, as the lowlatency output does
 
 flags (render, midi):
   -o FILE      output file (default: set name + .wav / .mid)
@@ -83,6 +90,8 @@ func main() {
 			os.Exit(linkWatch(args[1:]))
 		case "render":
 			os.Exit(render(args[1:]))
+		case "soak":
+			os.Exit(soak(os.Args[2:]))
 		case "check":
 			os.Exit(check(args[1:]))
 		case "midi":
@@ -436,7 +445,14 @@ func samplePacks(args []string) int {
 // do not run on yet) it does nothing, and a set's plug-in notes go to a
 // built-in synth. The caller closes what it returns.
 func openPlugins(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape, setFile string) func() {
-	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true,
+	_, done := openPluginSession(vm, e, tape, setFile, true)
+	return done
+}
+
+// openPluginSession is openPlugins, waiting for each plug-in's blocks (a
+// render) or not (playing live, where a late block is a gap).
+func openPluginSession(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape, setFile string, wait bool) (*plughost.Session, func()) {
+	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: wait,
 		Log: func(text string, warn bool) {
 			if warn {
 				fmt.Fprintln(os.Stderr, "susynth:", text)
@@ -444,7 +460,7 @@ func openPlugins(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape, setFile s
 		}})
 	if err != nil {
 		vm.SetCapabilities(nil)
-		return func() {}
+		return nil, func() {}
 	}
 	vm.SetCapabilities([]string{rubyvm.CapPlugins})
 	if setFile != "" { // the plug-in sounds saved with the set
@@ -456,7 +472,7 @@ func openPlugins(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape, setFile s
 	}
 	if tape == nil {
 		e.SetPlugins(s)
-		return s.Close
+		return s, s.Close
 	}
 	// a render with stems: keep what each plug-in plays, for the stems
 	rec := tape.Record(s)
@@ -464,7 +480,7 @@ func openPlugins(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape, setFile s
 	// the session stays open for the stems: effects run again in each
 	// (the caller closes the tape's session when they are done)
 	tape.OnClose(s.Close)
-	return func() { tape.Finish(rec) }
+	return s, func() { tape.Finish(rec) }
 }
 
 // listPlugins lists the plug-ins this machine has, or one plug-in's

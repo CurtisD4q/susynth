@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/susynth/susynth/internal/fpu"
 	"github.com/susynth/susynth/internal/journal"
 	"github.com/susynth/susynth/internal/plugin"
 	"github.com/susynth/susynth/internal/synth"
@@ -142,6 +143,8 @@ type Engine struct {
 	sinkGuess int64
 	sinkMiss  int64
 	missKnown bool
+
+	stat      statState // what it measures about itself (stats.go)
 	hushed    bool
 	underruns int
 
@@ -342,6 +345,9 @@ func (e *Engine) Schedule(hs ...Hit) {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	for i := range hs {
+		e.noteMargin(hs[i].At)
+	}
 	e.queue = append(e.queue, hs...)
 	sort.SliceStable(e.queue, func(i, j int) bool { return e.queue[i].At < e.queue[j].At })
 }
@@ -549,10 +555,13 @@ func (e *Engine) Render(n int) []float32 {
 // before Render runs again, and the audio thread then allocates nothing
 // for its own blocks.
 func (e *Engine) renderInto(mix []float32) []float32 {
+	asked := time.Now()
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	clear(mix)
+	began := time.Now()
 	n := len(mix) / 2
+	defer func() { e.noteRender(n, began.Sub(asked), time.Since(began)) }()
+	clear(mix)
 	e.startHits(n)
 	e.startClicks(n)
 	e.clock(n)
@@ -599,6 +608,7 @@ func (e *Engine) startHits(n int) {
 	e.queue = append([]Hit(nil), e.queue[k:]...)
 	solo := e.anySolo()
 	for _, h := range due {
+		e.noteHit(h.At)
 		if h.Raw != nil {
 			if len(e.outputs) > 0 {
 				if at := e.wallAt(h.At); !at.IsZero() {
@@ -1030,6 +1040,7 @@ func (e *Engine) Snapshot() View {
 // Run renders audio into write until ctx is cancelled. The scheduler ticks
 // every 10 ms and keeps ~100 ms rendered ahead of the wall clock.
 func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLatency time.Duration) error {
+	defer noDenormals()() // a tail dying away must not cost many times the sound
 	block, every, ahead := SampleRate/100, tickEvery, lookAhead
 	begin := time.Now()
 	e.mu.Lock()
@@ -1050,13 +1061,15 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 	heardFrom := e.heardFrom
 	e.mu.Unlock()
 	var written int64
+	var wokeLate time.Duration
 	tick := time.NewTicker(every)
 	defer tick.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-tick.C:
+		case at := <-tick.C:
+			wokeLate = time.Since(at) // the ticker's own time is when it should have fired
 		}
 		elapsed := time.Since(begin)
 		heard := int64(elapsed.Seconds() * SampleRate)
@@ -1089,6 +1102,9 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 			e.followMiss(miss - e.sinkGuess)
 		}
 		e.lead = written - heard + e.sinkLate + e.sinkMiss
+		if wokeLate > e.stat.wakeMax {
+			e.stat.wakeMax = wokeLate
+		}
 		e.mu.Unlock()
 	}
 }
@@ -1132,6 +1148,9 @@ func (e *Engine) OutputMiss() time.Duration {
 	defer e.mu.Unlock()
 	return time.Duration(e.sinkMiss) * time.Second / SampleRate
 }
+
+// noDenormals is fpu.NoDenormals: every loop that renders begins with it.
+var noDenormals = fpu.NoDenormals
 
 // heardNow is the sample leaving the speakers now: what is rendered, less
 // what the output still holds, less what the mix itself holds back: the
@@ -1198,6 +1217,7 @@ func (e *Engine) RunAhead() time.Duration {
 // feed is asked to schedule everything due up to the given time, so code can
 // run in lockstep with rendering.
 func (e *Engine) RenderOffline(seconds float64, feed func(until float64) error, write func([]float32) error) error {
+	defer noDenormals()()
 	e.Play()
 	// the limiter delays everything by its look-ahead; a file starts that
 	// much later, so each sound lands on its own sample

@@ -1,0 +1,112 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"os"
+	"runtime/pprof"
+	"time"
+
+	"github.com/susynth/susynth/internal/audio"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/live"
+	"github.com/susynth/susynth/internal/paths"
+)
+
+// soak plays a set live, as the editor does (Ruby kept ahead of the sound,
+// the engine rendering against the clock, plug-ins not waited for), and
+// reports what the engine measured: whether the sound was ever at risk.
+// It fails when sound was lost.
+func soak(args []string) int {
+	fs := flag.NewFlagSet("soak", flag.ExitOnError)
+	secs := fs.Float64("seconds", 60, "seconds to play")
+	sinkName := fs.String("sink", "none", "audio output")
+	low := fs.Bool("low", false, "render close to what is heard")
+	prof := fs.String("cpuprofile", "", "write a CPU profile of the measured time to this file")
+	fs.Parse(args)
+	if fs.NArg() != 1 || *secs <= 0 || *secs > 24*3600 {
+		fmt.Fprint(os.Stderr, usage)
+		return 2
+	}
+	in := fs.Arg(0)
+	code, ok := readSet(in)
+	if !ok {
+		return 1
+	}
+	vm, ok := startRuby()
+	if !ok {
+		return 1
+	}
+	sink, err := audio.Open(*sinkName)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "susynth:", err)
+		return 1
+	}
+	defer sink.Close()
+	e := engine.New()
+	e.SetLowLatency(*low)
+	plugs, closePlugins := openPluginSession(vm, e, nil, paths.Expand(in), false)
+	defer closePlugins()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	seq := live.New(vm, e)
+	seq.Start(ctx)
+	runErr := make(chan error, 1)
+	go func() { runErr <- e.Run(ctx, sink.Write, sink.Latency()) }()
+
+	seq.Run(code, 0)
+	// the first seconds load samples and start plug-ins: let them pass
+	settle := min(5*time.Second, time.Duration(*secs*float64(time.Second))/5)
+	time.Sleep(settle)
+	if *prof != "" {
+		f, err := os.Create(*prof)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "susynth:", err)
+			return 1
+		}
+		defer f.Close()
+		pprof.StartCPUProfile(f)
+		defer pprof.StopCPUProfile()
+	}
+	e.ResetStats()
+	var plugBlocks0, plugLate0 int64
+	if plugs != nil {
+		plugBlocks0, plugLate0 = plugs.Stats()
+	}
+	select {
+	case err := <-runErr:
+		fmt.Fprintln(os.Stderr, "susynth: the output stopped:", err)
+		return 1
+	case <-time.After(time.Duration(*secs * float64(time.Second))):
+	}
+	st := e.Stats()
+	var plugBlocks, plugLate int64
+	if plugs != nil {
+		b, l := plugs.Stats()
+		plugBlocks, plugLate = b-plugBlocks0, l-plugLate0
+	}
+	cancel()
+	seq.Wait()
+	errs := printNotes(in, seq.Notes())
+
+	ms := func(d time.Duration) string { return fmt.Sprintf("%.2f ms", float64(d.Microseconds())/1000) }
+	fmt.Printf("played %s for %.0f s through %s: %d blocks of %s, up to %d voices\n",
+		in, *secs, sink.Name(), st.Blocks, ms(st.Budget), st.VoicesPeak)
+	fmt.Printf("  load            %.0f%% of one processor core\n", 100*st.Load)
+	fmt.Printf("  render time     half under %s · 99%% under %s · 99.9%% under %s · longest %s (%.0f%% of a block)\n",
+		ms(st.Render50), ms(st.Render99), ms(st.Render999), ms(st.RenderMax), 100*float64(st.RenderMax)/float64(max(st.Budget, 1)))
+	fmt.Printf("  over a block    %d renders took longer than the sound they made\n", st.OverBudget)
+	fmt.Printf("  dropouts        %d (the output caught up with the render)\n", st.Underruns)
+	fmt.Printf("  waits           longest for the engine's lock %s · latest wake-up %s\n", ms(st.LockWaitMax), ms(st.WakeLateMax))
+	fmt.Printf("  events          %d started, %d late (worst %s) · least time in hand %s\n", st.Hits, st.LateHits, ms(st.LateWorst), ms(st.MarginMin))
+	fmt.Printf("  memory          %.1f allocations a block · %d collections, longest pause %s\n", st.AllocsPerBlock, st.GCs, ms(st.GCPauseMax))
+	if plugBlocks > 0 {
+		fmt.Printf("  plug-ins        %d blocks, %d late\n", plugBlocks, plugLate)
+	}
+	if errs > 0 || st.Underruns > 0 || st.LateHits > 0 || plugLate > 0 {
+		return 1
+	}
+	return 0
+}

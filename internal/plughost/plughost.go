@@ -63,13 +63,13 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/CurtisD4q/min-sys/shm"
 	"github.com/CurtisD4q/min-tools/helper"
+	"github.com/susynth/susynth/internal/fpu"
 	"github.com/susynth/susynth/internal/plugin"
 	"github.com/susynth/susynth/internal/plugin/clap"
 	"github.com/susynth/susynth/internal/plugin/vst3"
@@ -140,8 +140,9 @@ func from(f []string, i int) int {
 // Serve answers lines from in on out until in closes. Plug-ins are driven
 // from this one goroutine, on one OS thread, as CLAP asks.
 func Serve(in io.Reader, out io.Writer) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
+	// one thread, with denormal numbers off as a host's audio thread has
+	// them: a plug-in's dying tail must not cost many times its sound
+	defer fpu.NoDenormals()()
 	h := &host{reg: Registry(), insts: map[int]plugin.Instance{}, w: bufio.NewWriter(out)}
 	defer func() {
 		for _, i := range h.insts {

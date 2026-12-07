@@ -19,7 +19,7 @@ func init() {
 func lfTriKr(p float64) float64 { return lfTriAt(p) }
 
 func newProphet(v *Voice, o func(string, float64) float64) *native {
-	cut := &cutoffHolder{o("cutoff", 110)}
+	cut := &cutoffHolder{midi: o("cutoff", 110)}
 	rq := 1 - o("res", 0.7)
 	var p1, p5 osc
 	nz := newNormalizer(1, 0.01, v.sr)
@@ -59,7 +59,7 @@ func newProphet(v *Voice, o func(string, float64) float64) *native {
 }
 
 func newHollow(v *Voice, o func(string, float64) float64) *native {
-	cut := &cutoffHolder{o("cutoff", 90)}
+	cut := &cutoffHolder{midi: o("cutoff", 90)}
 	rq := 1 - o("res", 0.99)
 	norm := o("norm", 0) != 0
 	var src func() float64
@@ -105,7 +105,7 @@ func newHollow(v *Voice, o func(string, float64) float64) *native {
 }
 
 func newBlade(v *Voice, o func(string, float64) float64) *native {
-	cut := &cutoffHolder{o("cutoff", 100)}
+	cut := &cutoffHolder{midi: o("cutoff", 100)}
 	rate, depth := v.so.vibRate, v.so.vibDepth
 	delay, onset := v.so.vibDelay, v.so.vibOnset
 	var lp, hp butter
@@ -139,7 +139,7 @@ func newBlade(v *Voice, o func(string, float64) float64) *native {
 }
 
 func newDsaw(v *Voice, o func(string, float64) float64) *native {
-	cut := &cutoffHolder{o("cutoff", 100)}
+	cut := &cutoffHolder{midi: o("cutoff", 100)}
 	det := v.so.detune
 	var a, b osc
 	var lp butter
@@ -211,7 +211,7 @@ func bellEnv(t, a, d, s, r, al, sl float64) float64 {
 // reverb_time 100 by default, spread 15), soft-clipped, band-limited by an
 // RLPF and balanced.
 func newAmbience(v *Voice, o func(string, float64) float64) *native {
-	cut := &cutoffHolder{o("cutoff", 110)}
+	cut := &cutoffHolder{midi: o("cutoff", 110)}
 	rq := 1 - o("res", 0.7)
 	ring := o("ring", 0.2)
 	var src func() float64

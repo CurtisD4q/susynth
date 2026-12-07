@@ -1316,6 +1316,15 @@ Sonic Pi's samples.
 Sound quality is measured by tests (`internal/audiotest`): aliasing, distortion, clicks on
 changes, dither, reverb decay and density, echo, filter and EQ responses, envelopes, compression.
 
+Whether the sound is safe while playing live is measured too: `susynth soak set.rb` plays a
+set as the editor does and reports the share of a processor core it took, how long each block
+took to render against the time it had, dropouts, the longest wait for the engine's lock,
+notes that arrived late from Ruby, memory allocations and garbage-collector pauses, and
+plug-in blocks that came late. It fails when sound was lost. The render loops and the plug-in
+helper run with denormal numbers off (amd64 and arm64), so a reverb's tail dying into silence
+costs no more than the reverb with sound in it; left on, `gverb`'s tail took twenty times as
+long and a set with it could not be rendered in real time.
+
 Plug-ins were tried with real ones: Dexed, Odin 2, Six Sines and Surge XT (CLAP), sfizz with
 the Salamander and Splendid grand pianos (VST3), Dragonfly Reverb (CLAP and VST3) and LSP's
 compressors, sidechain included. Link was tried against Ableton's LinkHut across virtual
