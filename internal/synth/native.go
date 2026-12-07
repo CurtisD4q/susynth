@@ -580,7 +580,9 @@ func newSubpulse(v *Voice, o func(string, float64) float64) *native {
 }
 
 func newChiplead(v *Voice, o func(string, float64) float64) *native {
-	w := [3]float64{0.125, 0.25, 0.5}[int(clamp(o("width", 0), 0, 2))]
+	// the pulse is read from band-limited tables: made with polyBLEP edges,
+	// it left folded-back tones 34 to 44 dB down from C4 up
+	tabs := pulseTables(int(clamp(o("width", 0), 0, 2)))
 	var p osc
 	os := newOversampler()
 	softclip := func(x float64) float64 {
@@ -592,7 +594,7 @@ func newChiplead(v *Voice, o func(string, float64) float64) *native {
 	return &native{
 		next: func() float64 {
 			dt := v.freq / v.sr
-			return os.run(pulseBL(p.step(dt), dt, w), softclip) * 0.8
+			return os.run(tabs.forStep(dt).at(p.step(dt)), softclip) * 0.8
 		},
 	}
 }
@@ -1149,15 +1151,21 @@ func newRhodey(v *Voice, o func(string, float64) float64) *native {
 	lw, lr := o("lfo_width", 0.3), o("lfo_rate", 0.4)*12
 	var p4, p3, p2, p1, lfo osc
 	n := 0
+	// the tine's bell comes from a modulator 15 times the carrier. Its
+	// first sideband (16 times) passes half the sample rate from about
+	// G5, and the modulator itself from G#5, where both fold back as tones
+	// that are not in the note; so the bell fades out as they come near
+	// (it is then above 18 kHz, mostly out of hearing).
 	return &native{
 		next: func() float64 {
 			t := float64(n) / v.sr
 			n++
 			f := v.freq * 2
+			tine := clamp((0.46*v.sr-16*f)/(0.08*v.sr), 0, 1)
 			e1, e2, e3 := env.at(t, 1.25), env.at(t, 1), env.at(t, 1.5)
 			osc4 := math.Sin(2*math.Pi*p4.step(f*0.5/v.sr)) * 2 * math.Pi * 2 * 0.535887 * mod * e3 * vel
 			osc3 := math.Sin(2*math.Pi*p3.step(f/v.sr)+osc4) * e3 * vel
-			osc2 := math.Sin(2*math.Pi*p2.step(f*15/v.sr)) * 2 * math.Pi * 0.108819 * e2 * vel
+			osc2 := math.Sin(2*math.Pi*p2.step(f*15/v.sr)) * 2 * math.Pi * 0.108819 * e2 * vel * tine
 			osc1 := math.Sin(2*math.Pi*p1.step(f/v.sr)+osc2) * e1 * vel
 			x := osc3*(1-mix) + osc1*mix
 			return x * (math.Sin(2*math.Pi*lfo.step(lr/v.sr))*lw + 1)

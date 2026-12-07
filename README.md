@@ -1190,9 +1190,53 @@ about 1%).
 (it was capped at 4). Only a number past 100 is held there, so a mistyped `amp: 1e9` does not
 become a burst of noise.
 
-Levels: samples and drums play 4 dB under Sonic Pi's level, and the other synths about 17 dB
-under it, as in v0.4.1. The balance between synths is Sonic Pi's, and mixes stay clear of the
-limiter. Sonic Pi's closed hi-hat bursts far past full scale; here it peaks at full scale.
+Levels: samples and drums play 4 dB under Sonic Pi's level. Every synth at `amp: 1` plays at
+the same loudness (see [The house standard](#the-house-standard)), so swapping one synth for
+another does not jump the mix; Sonic Pi's closed hi-hat bursts far past full scale, and here it
+peaks at full scale.
+
+### The house standard
+
+Every synth and effect is held to one standard, checked by the tests on each change:
+
+- **In tune**: within 1 cent from C2 to C7.
+- **Even**: every synth played with plain `play` at `amp: 1`, its own defaults and all, comes out
+  of the master at `:beep`'s loudness, -22 LUFS (the loudest moment of a note, averaged over C3,
+  C4 and C5), within 1 LU; any one note is within about 3 LU. The sc808 drum kit moves as one,
+  so its balance stays.
+- **No lean**: no synth sits to one side of zero (under -60 dB of its level; -50 for noise).
+- **Clean**: what folds back above half the sample rate stays well under the note (60 dB for
+  `:chiplead` and `:rhodey` from C3 to C7; the band-limited `:saw` family has its own bounds).
+- **Honest effects**: an effect does what its options say.
+- **Headroom**: mixes stay clear of the limiter at the levels above.
+
+This is our own standard, not a copy of Sonic Pi: where Sonic Pi's design misses it, susynth
+departs on purpose. What changed, before and after:
+
+| | Before | After |
+|---|---|---|
+| Synth loudness at `amp: 1` | 43 LU apart: `:hoover` 13 over `:beep`, `:kalimba` 25 under, `:ambience` 30 under; 40 of 53 synths more than 1 LU out | all within 1 LU of `:beep` |
+| `whammy` `transpose: 12` | an octave and a fifth (three times the pitch) | the octave: a C4 comes out centred on C5, within 1 cent |
+| `ring_mod` | the dry tone 6 dB over its sidebands | true ring modulation: dry tone gone (-119 dB) |
+| `pitch_shift` level | noise about 5 dB quiet; single tones -6 to -84 dB | noise and a saw within 1 dB; any single tone within 1.6 dB |
+| `:chiplead` aliasing | 34 to 44 dB under the note | 73 to 81 dB under |
+| `:rhodey` aliasing | 38 dB under above G5 | 65 dB or more under |
+| `:pluck` tuning | C7 over a semitone sharp | within half a cent |
+| `:chipbass` | wrong pitch above A6, stepped edges folded back | in tune at any pitch, band-limited |
+| `amp:` | capped at 4 | not capped (held at 100) |
+
+The biggest changes are to synths that were far quieter than the rest (`:ambience` +30 dB,
+`:kalimba` +25, `:hollow` +16, `:blade` +13, `:organ_tonewheel` +10) and to `:hoover`, which was
+far louder (-13 dB). A set written around the old balance will sound different; turn a synth's
+`amp:` back down to keep it.
+
+`pitch_shift` now crossfades two grains and measures, as it plays, how alike they are, so two
+grains of the same tone neither swell nor cancel where they overlap. `whammy` keeps its
+character: each channel is one grain stream, so a steady tone picks up a flutter at the grain
+rate (sidebands 13 Hz either side of the octave with the default `grainsize:`), centred on the
+interval asked for in each channel. The two channels run half a grain apart; summed to mono they
+partly cancel, and the centre can lean by up to a third of a semitone (put `whammy` after a
+`mono` rather than before one).
 
 ### Effects
 
@@ -1207,11 +1251,12 @@ distortion, krush and tanh run at 4x the sample rate, so their harmonics don't f
 harsh, unrelated tones.
 
 Compatibility: reverb, echo, ping_pong, the filters, distortion, krush, tanh, level, pan, mono,
-normaliser, ring_mod, the moving effects, compressor, octaver, flanger, whammy, band_eq, eq,
+normaliser, the moving effects, compressor, octaver, flanger, band_eq, eq,
 ixi_techno and vowel were checked against scsynth running Sonic Pi's own synthdefs, within a
-fraction of a dB, and so were `pitch_shift` and `bitcrusher` (sample for sample, with `time_dis:` 0)
+fraction of a dB, and so was `bitcrusher` (sample for sample)
 and `gverb` (its decay and level by band, within a few dB; the reflections' exact pattern is not
-GVerb's). `:autotuner` is our own design (pitch tracking and granular retuning). `:chorus` is not a Sonic Pi effect and was removed.
+GVerb's). `ring_mod`, `whammy` and `pitch_shift` depart from Sonic Pi's on purpose (see
+[The house standard](#the-house-standard)). `:autotuner` is our own design (pitch tracking and granular retuning). `:chorus` is not a Sonic Pi effect and was removed.
 `out_bus`/`in_bus` and `:sound_out` give a one-time warning.
 
 ## Keys

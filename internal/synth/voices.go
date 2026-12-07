@@ -263,6 +263,9 @@ func New(word string, sr, delay, gate int, p Params, seed uint32) (*Voice, error
 	if x, ok := oldLevel[p.Wave]; ok {
 		v.lvl = x
 	}
+	if db, ok := houseLevel[p.Wave]; ok {
+		v.lvl *= float32(math.Pow(10, db/20))
+	}
 	if v.speed <= 0 {
 		v.speed = 1
 	}
@@ -658,6 +661,29 @@ var waveTrim = map[string]float32{"blade": 0.324, "hollow": 0.188, "ambience": 0
 	"bell": 0.83, "dullbell": 0.83}
 
 const ToneGain = 0.9
+
+// houseLevel evens the synths out: the dB that brings each to beep's
+// loudness when code plays it with `play` at amp: 1, its own defaults and
+// all (the loudest moment of a note, BS.1770, averaged over C3, C4 and C5;
+// live's TestSynthsAreEvenlyLoud measures it, and with HOUSE_PRINT set
+// prints what is left to fold in here). Played as they were, the synths
+// spanned 43 LU, hoover 13 over beep and ambience 30 under, so changing a
+// synth changed the mix. The sc808 kit moves as one, its kick still over
+// its hats.
+var houseLevel = map[string]float64{
+	"ambience": 29.71, "bass_foundation": 6.77, "bass_highend": 1.44, "bell": 5.67, "blade": 12.67,
+	"chipbass": 1.88, "chiplead": 9.55, "chipnoise": 4.91, "dpulse": -3.55, "dsaw": 1.65,
+	"dtri": 0.47, "dullbell": 0.57, "fm": 2.59, "gabberkick": -0.20, "growl": 2.02, "hollow": 16.45,
+	"hoover": -13.19, "kalimba": 24.96, "organ_tonewheel": 10.08, "piano": 7.22, "pluck": 5.32,
+	"prophet": 8.22, "rhodey": 3.07, "rodeo": -2.44, "saw": 1.63, "sc808_bassdrum": -0.68,
+	"sc808_clap": -0.68, "sc808_claves": -0.68, "sc808_closed_hihat": -0.68, "sc808_congahi": -0.68,
+	"sc808_congalo": -0.68, "sc808_congamid": -0.68, "sc808_cowbell": -0.68, "sc808_cymbal": -0.68,
+	"sc808_maracas": -0.68, "sc808_open_hihat": -0.68, "sc808_rimshot": -0.68, "sc808_snare": -0.68,
+	"sc808_tomhi": -0.68, "sc808_tomlo": -0.68, "sc808_tommid": -0.68, "sine": -0.17,
+	"sp_bnoise": 4.06, "sp_cnoise": 4.44, "sp_gnoise": 1.68, "sp_noise": 5.73, "sp_pnoise": 4.59,
+	"square": 1.28, "subpulse": 5.37, "supersaw": 7.36, "tb303": 5.04, "tech_saws": 8.04, "tri": 1.48,
+	"winwood_lead": 9.06, "zawa": 0.22,
+}
 
 // oldLevel puts the plain waves back at the level they had in v0.4.1, which
 // was 7 to 15 dB below Sonic Pi's (measured by rendering one note in both

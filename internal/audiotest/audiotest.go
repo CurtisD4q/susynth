@@ -275,3 +275,39 @@ func Roughness(x []float64, sr, lo, hi, bandHz float64) float64 {
 
 // NoiseFloor is the RMS level of x in dB relative to full scale 1.0.
 func NoiseFloor(x []float64) float64 { return 20 * math.Log10(RMS(x)+1e-300) }
+
+// Loudness is the loudest moment of a sound, in LUFS: the broadcast
+// loudness measure (ITU-R BS.1770: K-weighted, both channels' power
+// summed), over 400 ms windows every 100 ms, and the loudest window taken.
+// The loudest moment, not the average, so a pluck that dies away is
+// measured fairly beside a pad that holds. sr must be 48000.
+func Loudness(l, r []float64) float64 {
+	const win, hop = 19200, 4800
+	kw := func(x []float64) []float64 {
+		// the two K-weighting stages at 48 kHz, from the standard
+		stages := [2][5]float64{
+			{1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585},
+			{1, -2, 1, -1.99004745483398, 0.99007225036621},
+		}
+		y := append([]float64(nil), x...)
+		for _, c := range stages {
+			var x1, x2, y1, y2 float64
+			for i, v := range y {
+				o := c[0]*v + c[1]*x1 + c[2]*x2 - c[3]*y1 - c[4]*y2
+				x2, x1, y2, y1 = x1, v, y1, o
+				y[i] = o
+			}
+		}
+		return y
+	}
+	kl, kr := kw(l), kw(r)
+	best := math.Inf(-1)
+	for s := 0; s+win <= len(kl); s += hop {
+		var p float64
+		for i := s; i < s+win; i++ {
+			p += kl[i]*kl[i] + kr[i]*kr[i]
+		}
+		best = math.Max(best, -0.691+10*math.Log10(p/win+1e-300))
+	}
+	return best
+}

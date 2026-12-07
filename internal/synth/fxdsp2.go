@@ -241,7 +241,10 @@ func init() {
 				st.p -= math.Floor(st.p)
 				for ch := 0; ch < 2; ch++ {
 					x := float64(in[i+ch])
-					out[i+ch] = float32(st.lm[ch].run(x*m + x))
+					// ring modulation: the sound times the carrier, so a
+					// tone comes out as their sum and difference and none
+					// of itself (x*m + x let the sound through whole)
+					out[i+ch] = float32(st.lm[ch].run(x * m))
 				}
 			}
 		})

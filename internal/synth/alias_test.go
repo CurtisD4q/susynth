@@ -47,9 +47,24 @@ func TestSawKeepsItsLevel(t *testing.T) {
 	rms := math.Sqrt(s / float64(len(x)))
 	// the old naive saw measured 0.279 here at a voice level of 0.35; voices
 	// now play at ToneGain, trimmed to Sonic Pi's (waveTrim) and then back to
-	// v0.4.1's level (oldLevel)
-	want := 0.279 * ToneGain / 0.35 * float64(waveTrim["saw"]*oldLevel["saw"])
+	// v0.4.1's level (oldLevel), then to the house loudness (houseLevel)
+	want := 0.279 * ToneGain / 0.35 * float64(waveTrim["saw"]*oldLevel["saw"]) * math.Pow(10, houseLevel["saw"]/20)
 	if rms < want*0.97 || rms > want*1.03 {
 		t.Fatalf("saw C3 rms %.3f, want about %.3f", rms, want)
+	}
+}
+
+// chiplead and rhodey keep what folds back 60 dB under the note from C3 to
+// C7. (chiplead's polyBLEP pulse left it 34 to 44 dB down; rhodey's tine
+// modulator, 30 times the note, passed half the sample rate above G5 and
+// left it 38 dB down.)
+func TestChipleadAndRhodeyDoNotAlias(t *testing.T) {
+	for _, w := range []string{"chiplead", "rhodey"} {
+		for _, n := range []float64{48.37, 60.37, 72.37, 84.37, 96.37} {
+			f := 440 * math.Pow(2, (n-69)/12)
+			if got := audiotest.Inharmonic(renderTone(t, w, n), 48000, f, 20000); got < 60 {
+				t.Errorf("%s %.0f Hz: aliasing only %.1f dB down, want 60", w, f, got)
+			}
+		}
 	}
 }
