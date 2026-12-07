@@ -19,8 +19,11 @@ type Config struct {
 	// the delay susynth takes that output to have, so the playhead meets
 	// the sound on this machine.
 	OutputDelay map[string]int `json:"output_delay_ms,omitempty"`
-	BPM         float64        `json:"bpm"`
-	Set         string         `json:"last_set"`
+	// LowBuffer is the lowlatency output's buffer in milliseconds; 0 is
+	// the default (audio.DefaultLowLatencyBuffer).
+	LowBuffer int     `json:"low_latency_buffer_ms,omitempty"`
+	BPM       float64 `json:"bpm"`
+	Set       string  `json:"last_set"`
 
 	AutoLoad   bool   `json:"auto_load_last_set"` // reopen the last set on start
 	Hints      bool   `json:"show_key_hints"`     // no longer used: kept so older config files still read

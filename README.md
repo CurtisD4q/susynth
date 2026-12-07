@@ -1005,10 +1005,20 @@ not been run on those systems yet. Live input through effects works:
 How late the input is heard depends on the **Audio** output, and Settings shows the figure
 beside Audio input. With the usual outputs it is about 150 ms: fine for sampling, looping and
 effects, too late to play along to. The **lowlatency** output (Linux, PulseAudio or PipeWire)
-plays through a 10 ms buffer and has the engine render only 12 ms ahead; input then comes
-back about 30 ms late (measured through a virtual sound card; a real one adds its own delay).
-It asks more of the machine, and a busy one may click. The input side holds as little sound
-in hand as it can, and a little more each time it runs short.
+keeps a smaller buffer with the sound server, and has the engine render only a little ahead
+of it: sound is heard about 120 ms after it is made, half the usual outputs' 240 (measured
+through a virtual sound card; a real one adds its own delay). Settings › **Low-latency
+buffer** sets that buffer, 40 ms unless changed. Smaller is heard sooner (10 ms: about 40 ms
+after) but asks more of the machine: on the machines it was tried on, 10 ms dropped out about
+once a second, 20 ms every few seconds and 40 ms once in five minutes. The input side holds
+as little sound in hand as it can, and a little more each time it runs short.
+
+When the sound drops out, the status line counts it and says why, from what the engine saw
+at that moment: **output buffer** (the sound server ran dry while sound was ready: a larger
+Low-latency buffer), **no real-time priority** (other programs ran first: see below),
+**held up by the system** (it ran late even at real-time priority), or **too much to play**
+(rendering took as long as the sound lasts: lighten the set). The first time a cause is seen,
+the status line says what to do about it.
 
 `record_input :take, 4` records the next 4 beats of live input into a buffer, and
 `sample :take` plays it. The recording starts as late as the input arrives, so what was
@@ -1368,7 +1378,8 @@ GitHub with checksum verification off; run `go mod verify` on a networked machin
 The thread that makes the sound asks Linux to run it ahead of ordinary programs, so the
 screen, Ruby or another program cannot hold it up. Linux allows that only to programs given
 the right. `susynth soak set.rb` says whether it was given (`priority: real-time` or
-`ordinary`). To give it, either:
+`ordinary`), and so does Settings › **Real-time priority**, where Enter gives the command for
+this copy of susynth. To give it, either:
 
 ```sh
 sudo setcap cap_sys_nice+ep "$(command -v susynth)"    # this one program
@@ -1443,7 +1454,8 @@ changes, dither, reverb decay and density, echo, filter and EQ responses, envelo
 
 Whether the sound is safe while playing live is measured too: `susynth soak set.rb` plays a
 set as the editor does and reports the share of a processor core it took, how long each block
-took to render against the time it had, dropouts, the longest wait for the engine's lock,
+took to render against the time it had, dropouts and their causes, how long after it is made
+a sound is heard (`heard-in`), the longest wait for the engine's lock,
 notes that arrived late from Ruby, memory allocations and garbage-collector pauses, and
 plug-in blocks that came late, with the screen read sixty times a second as the editor
 reads it. It fails when sound was lost or the engine fell behind. The render loops and the plug-in

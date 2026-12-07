@@ -11,6 +11,7 @@ import (
 	mint "github.com/CurtisD4q/min-kit"
 	"github.com/CurtisD4q/min-kit/theme"
 
+	"github.com/susynth/susynth/internal/audio"
 	"github.com/susynth/susynth/internal/engine"
 )
 
@@ -310,7 +311,13 @@ func (a *App) badges() []mint.Badge {
 		out = append(out, mint.Badge{Text: "old set playing", Kind: mint.BadgeWarn})
 	}
 	if v.Underruns > 0 {
-		out = append(out, mint.Badge{Text: fmt.Sprintf("xruns %d", v.Underruns), Kind: mint.BadgeIdle})
+		a.noteDropouts(v)
+		text := dropBadge(v)
+		kind := mint.BadgeIdle
+		if time.Since(a.dropAt) < 10*time.Second {
+			kind = mint.BadgeWarn // one in the last few seconds
+		}
+		out = append(out, mint.Badge{Text: text, Kind: kind})
 	}
 	return out
 }
@@ -473,3 +480,59 @@ func copyToSystem(text string) {
 }
 
 var _ = strings.TrimSpace
+
+// dropBadge is the status line's count of dropouts, and the last one's
+// cause.
+func dropBadge(v engine.View) string {
+	text := fmt.Sprintf("dropouts %d", v.Underruns)
+	if w := dropWord[v.DropCause]; w != "" {
+		text += ": " + w
+	}
+	return text
+}
+
+// dropWord is a dropout's cause on the status line.
+var dropWord = map[engine.DropCause]string{
+	engine.DropBusy:       "too much to play",
+	engine.DropWaitedNoRT: "no real-time priority",
+	engine.DropWaited:     "held up by the system",
+	engine.DropOutput:     "output buffer",
+}
+
+// noteDropouts explains a dropout's cause, with its fix, the first time
+// that cause is seen and then at most once a minute.
+func (a *App) noteDropouts(v engine.View) {
+	if v.Underruns <= a.dropSeen {
+		a.dropSeen = min(a.dropSeen, v.Underruns) // the count was reset
+		return
+	}
+	a.dropSeen, a.dropAt = v.Underruns, time.Now()
+	if v.DropCause == a.dropSaid && time.Since(a.dropSaidAt) < time.Minute {
+		return
+	}
+	a.dropSaid, a.dropSaidAt = v.DropCause, time.Now()
+	a.say("sound dropped out: "+a.dropWhy(v.DropCause), true)
+}
+
+// dropWhy says what a dropout's cause means, and what to do about it,
+// short enough to show whole on an 80-column status line.
+func (a *App) dropWhy(c engine.DropCause) string {
+	low := audio.LowLatency(a.sink)
+	switch c {
+	case engine.DropBusy:
+		return fmt.Sprintf("too much to play (%.0f%% of a core) — lighten the set", 100*a.eng.Stats().Load)
+	case engine.DropWaitedNoRT:
+		return "other programs ran first — Settings › Real-time priority"
+	case engine.DropWaited:
+		if low {
+			return "the system held susynth up — a larger Low-latency buffer helps"
+		}
+		return "the system held susynth up"
+	case engine.DropOutput:
+		if low {
+			return fmt.Sprintf("buffer too small (%d ms) — Settings › Low-latency buffer", audio.LowLatencyBuffer().Milliseconds())
+		}
+		return "the sound server ran dry with sound ready"
+	}
+	return "cause unknown"
+}

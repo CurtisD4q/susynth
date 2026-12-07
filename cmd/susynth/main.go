@@ -62,6 +62,7 @@ flags (soak):
   -seconds N   how long to play (default 60)
   -sink NAME   the output to play through (default none: silent, same timing)
   -low         render close to what is heard, as the lowlatency output does
+  -buffer D    the lowlatency output's buffer, e.g. 20ms (default 40ms; Settings › Low-latency buffer)
   -screen=false  do not read the engine as the editor's screen does
   -share on|off  share the render over the processor cores, or not (auto: with 4 or more cores)
   -answers text  plug-ins answer each block with a line of text, not the direct wake-up (to compare)

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -19,6 +21,8 @@ const (
 	setTheme = iota
 	setAudio
 	setOutDelay
+	setLowBuffer
+	setRealtime
 	setInput
 	setTempo
 	setLink
@@ -50,6 +54,8 @@ var settingRows = [numSettings]settingRow{
 	setTheme:       {"Theme", "default-dark, large (projector), contrast (washed-out projectors), or a shared theme: nord, gruvbox, catppuccin, tokyo-night…"},
 	setAudio:       {"Audio output", "auto = PulseAudio/PipeWire's server, which says what has been heard so the piano roll's line meets the sound; else built-in (native), then the ALSA player; none = silent (recording still works)"},
 	setOutDelay:    {"Output delay", "how late this output plays what susynth gives it: raise it if notes are heard after the piano roll's line, lower it if before · ←→ 5 ms · Enter: tap Space along to clicks and susynth works it out"},
+	setLowBuffer:   {"Low-latency buffer", "for the lowlatency output: how much sound it keeps in hand · smaller is heard sooner (for playing live input through), larger drops out less · 40 ms was all but clean on the machines it was tried on; 10 ms dropped out every second"},
+	setRealtime:    {"Real-time priority", "whether the sound runs ahead of other programs, so the screen, Ruby or a browser cannot hold it up · Enter shows the one-line fix (Linux; then start susynth again)"},
 	setInput:       {"Audio input", "live input for sound_in, live_audio and record_input, from the system's default input · it holds as little in hand as this machine allows"},
 	setTempo:       {"Tempo (BPM)", "bar counter and MIDI clock until your code calls use_bpm (Sonic Pi starts at 60)"},
 	setLink:        {"Link", "keep time with Ableton Live, Bitwig, Sonic Pi and other Link programs on your network; code keeps to it with use_bpm :link"},
@@ -106,6 +112,14 @@ func (a *App) settingValue(i int) string {
 			v += fmt.Sprintf(" (%s's %d %+d)", a.sink.Name(), a.sink.Latency().Milliseconds(), off)
 		}
 		return v + " · Enter: tap along"
+	case setLowBuffer:
+		v := fmt.Sprintf("%d ms", audio.LowLatencyBuffer().Milliseconds())
+		if a.cfg.LowBuffer == 0 {
+			v += " (default)"
+		}
+		return v
+	case setRealtime:
+		return a.realtimeValue()
 	case setInput:
 		if a.feed == nil {
 			return "off"
@@ -239,6 +253,17 @@ func (a *App) changeSetting(i, d int, enter bool) {
 			return
 		}
 		a.setOutOffset(a.cfg.OutputDelay[a.sink.Name()] + 5*d)
+	case setLowBuffer:
+		a.stepLowBuffer(d)
+	case setRealtime:
+		if enter {
+			if on, _, _ := a.eng.Realtime(); on {
+				a.say("real-time priority is on: nothing to fix", false)
+			} else {
+				a.say("to allow it: "+realtimeFix()+" — then start susynth again", false)
+			}
+		}
+		return
 	case setTempo:
 		if a.lnk != nil { // the tempo is the session's: change it for everyone
 			bpm := math.Round(a.lnk.State().Tempo) + float64(d)
@@ -464,4 +489,67 @@ func (a *App) reloadSamples(report bool) {
 			a.say(fmt.Sprintf("samples: %d banks, %d files from %s", banks, files, a.samplesDir()), false)
 		}
 	}
+}
+
+// lowBuffers are the lowlatency output's buffers to choose from (ms).
+var lowBuffers = []int{10, 15, 20, 30, 40, 60, 80}
+
+// stepLowBuffer moves the lowlatency output's buffer d steps, and opens
+// that output again if it is the one playing.
+func (a *App) stepLowBuffer(d int) {
+	cur := int(audio.LowLatencyBuffer().Milliseconds())
+	k := 0
+	for i, b := range lowBuffers {
+		if b <= cur {
+			k = i
+		}
+	}
+	k = max(0, min(len(lowBuffers)-1, k+d))
+	a.cfg.LowBuffer = lowBuffers[k]
+	if time.Duration(a.cfg.LowBuffer)*time.Millisecond == audio.DefaultLowLatencyBuffer {
+		a.cfg.LowBuffer = 0
+	}
+	a.applyLowBuffer()
+	if audio.LowLatency(a.sink) {
+		a.startAudio(a.cfg.Sink)
+	}
+}
+
+// applyLowBuffer gives the lowlatency output's buffer to the output and
+// the engine (from the next time the output opens).
+func (a *App) applyLowBuffer() {
+	audio.SetLowLatencyBuffer(time.Duration(a.cfg.LowBuffer) * time.Millisecond)
+	a.eng.SetLowLatencyBuffer(audio.LowLatencyBuffer())
+}
+
+// realtimeValue is the Real-time priority row: on, or off and why.
+func (a *App) realtimeValue() string {
+	on, why, live := a.eng.Realtime()
+	switch {
+	case !live:
+		return "not playing yet"
+	case on:
+		return "on"
+	case strings.Contains(why, "not permitted") || strings.Contains(why, "permission"):
+		return "off: not allowed (Enter)"
+	case why != "":
+		return "off: " + why
+	}
+	return "off"
+}
+
+// realtimeFix is the command that lets this susynth ask for real-time
+// priority: the README's "Real-time priority".
+func realtimeFix() string {
+	path := `"$(command -v susynth)"`
+	if p, err := os.Executable(); err == nil {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			p = r
+		}
+		path = p
+		if strings.ContainsAny(p, " '\"$") {
+			path = "'" + strings.ReplaceAll(p, "'", `'\''`) + "'"
+		}
+	}
+	return "sudo setcap cap_sys_nice+ep " + path
 }

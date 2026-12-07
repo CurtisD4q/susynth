@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"sync/atomic"
 	"time"
 
 	"github.com/CurtisD4q/min-contracts/media"
@@ -151,6 +152,29 @@ func (*nullSink) Name() string           { return "silent" }
 func (*nullSink) Write([]float32) error  { return nil }
 func (*nullSink) Close() error           { return nil }
 func (*nullSink) Latency() time.Duration { return 0 }
+
+// DefaultLowLatencyBuffer is the buffer the lowlatency output asks the
+// server for unless set otherwise.
+// Soaked on two machines (a 2-core x86-64 Ubuntu 24.04 machine and the one
+// it was written on), at ordinary priority and real-time: 10 ms, what it
+// was, dropped out about once a second; 20 ms every few seconds; 30 ms
+// now and then; 40 ms once in about five minutes of runs. Sound is then
+// heard about 120 ms after it is made, half the usual outputs' 240.
+const DefaultLowLatencyBuffer = 40 * time.Millisecond
+
+var lowBuffer atomic.Int64 // the lowlatency output's buffer, in ns; 0 is the default
+
+// SetLowLatencyBuffer sets the buffer the lowlatency output asks the
+// server for, from the next time it opens. 0 is the default.
+func SetLowLatencyBuffer(d time.Duration) { lowBuffer.Store(int64(max(d, 0))) }
+
+// LowLatencyBuffer is the buffer the lowlatency output asks for.
+func LowLatencyBuffer() time.Duration {
+	if d := time.Duration(lowBuffer.Load()); d > 0 {
+		return d
+	}
+	return DefaultLowLatencyBuffer
+}
 
 // LowLatency says whether a sink is the quick one, which the engine can
 // render close behind.

@@ -12,8 +12,8 @@ import (
 )
 
 // The lowlatency output plays through PulseAudio (or PipeWire's PulseAudio
-// server) over its own protocol, asking for a 10 ms buffer where the other
-// outputs keep 60 to 120 ms. With it the engine renders close to what is
+// server) over its own protocol, asking for a small buffer (40 ms unless
+// set otherwise) where the other outputs keep 60 to 120 ms. With it the engine renders close to what is
 // heard, so live input comes back out soon enough to play along to. A busy
 // machine is likelier to click with it than with the others. The
 // pulseaudio output is the same with the usual buffers.
@@ -21,8 +21,8 @@ import (
 const lowLatencyName = "lowlatency"
 
 // pulseSink plays through PulseAudio (or PipeWire's PulseAudio server)
-// over its own protocol. As the lowlatency output it keeps 10 ms with the
-// server and drops the oldest sound past pulseOutMax, so it never falls
+// over its own protocol. As the lowlatency output it keeps that buffer
+// with the server and drops the oldest sound past pulseOutMax, so it never falls
 // behind; as the pulseaudio output it keeps 60 ms, and Write waits while
 // pulseAhead is queued, as the other players do. Either way it asks the
 // server where playback has got to (Heard), so the playhead follows the
@@ -31,7 +31,9 @@ type pulseSink struct {
 	c    *pulse.Client
 	play *pulse.PlaybackStream
 	name string
-	low  bool // lowlatency: drop the oldest, never wait
+	low  bool          // lowlatency: drop the oldest, never wait
+	lat  time.Duration // the buffer asked of the server
+	most int           // lowlatency: the most kept unplayed (samples), past which the oldest goes
 
 	mu     sync.Mutex
 	more   *sync.Cond // Write waits on it while pulseAhead is queued
@@ -42,9 +44,9 @@ type pulseSink struct {
 }
 
 const (
-	pulseOutLatency = 10 * time.Millisecond
-	// pulseOutMax is the most the lowlatency output keeps unplayed; past
-	// it the oldest goes, so sound never falls behind when the clocks drift
+	// pulseOutMax is the least the lowlatency output keeps unplayed
+	// before the oldest goes (three times its buffer, if more), so sound
+	// never falls behind when the clocks drift
 	pulseOutMax = 48000 * 60 / 1000 * 2
 
 	pulseLatency = 60 * time.Millisecond // the pulseaudio output's buffer with the server
@@ -74,8 +76,10 @@ func openPulse(name string, low bool) (Sink, error) {
 	s.more = sync.NewCond(&s.mu)
 	lat := pulseLatency
 	if low {
-		lat = pulseOutLatency
+		lat = LowLatencyBuffer()
+		s.most = max(pulseOutMax, int(3*lat.Seconds()*48000)*2)
 	}
+	s.lat = lat
 	play, err := c.NewPlayback(pulse.Float32Reader(s.read), pulse.PlaybackStereo, pulse.PlaybackSampleRate(48000),
 		pulse.PlaybackLatency(lat.Seconds()), pulse.PlaybackMediaName("susynth"))
 	if err != nil {
@@ -148,7 +152,7 @@ func (s *pulseSink) Name() string { return s.name }
 // engine then follows Heard.
 func (s *pulseSink) Latency() time.Duration {
 	if s.low {
-		return pulseOutLatency
+		return s.lat
 	}
 	return pulseLatency + pulseAhead/2
 }
@@ -161,8 +165,8 @@ func (s *pulseSink) Write(frames []float32) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.low {
-		max := int(pulseAhead.Seconds()*48000) * 2
-		for len(s.buf) > max && !s.closed {
+		most := int(pulseAhead.Seconds()*48000) * 2
+		for len(s.buf) > most && !s.closed {
 			s.more.Wait()
 		}
 	}
@@ -171,7 +175,7 @@ func (s *pulseSink) Write(frames []float32) error {
 	}
 	s.buf = append(s.buf, frames...)
 	if s.low {
-		if over := len(s.buf) - pulseOutMax; over > 0 {
+		if over := len(s.buf) - s.most; over > 0 {
 			over += over & 1
 			s.buf = append(s.buf[:0], s.buf[over:]...)
 			s.track.dropped(over / 2)

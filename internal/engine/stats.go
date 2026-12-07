@@ -49,9 +49,10 @@ type Stats struct {
 	Drift       float64
 	DriftKnown  bool
 
-	LockWaitMax time.Duration // the longest a render waited for the engine's lock
-	WakeLateMax time.Duration // the latest the scheduler woke after its time (live only)
-	Underruns   int           // times the output had caught up with the render (live only)
+	LockWaitMax time.Duration       // the longest a render waited for the engine's lock
+	WakeLateMax time.Duration       // the latest the scheduler woke after its time (live only)
+	Underruns   int                 // times the output had caught up with the render (live only)
+	DropsBy     [DropOutput + 1]int // of them, how many for each cause (DropCause)
 
 	Hits       int64         // notes and other events started
 	LateHits   int64         // of them, those that arrived after their moment
@@ -80,6 +81,7 @@ type statState struct {
 	lockMax    time.Duration
 	wakeMax    time.Duration
 	underBase  int
+	dropsBy    [DropOutput + 1]int
 	hits, late int64
 	lateWorst  int64 // frames
 	marginMin  int64 // frames
@@ -115,6 +117,7 @@ func (e *Engine) noteRender(frames int, waited, took time.Duration) {
 	us := uint64(took / time.Microsecond)
 	s.hist[min(bits.Len64(us), renderBuckets-1)]++
 	s.renderSum += took
+	e.tickWork += took
 	if took > s.renderMax {
 		s.renderMax = took
 	}
@@ -164,7 +167,7 @@ func (e *Engine) Stats() Stats {
 	out := Stats{
 		Blocks: s.blocks, BlockFrames: s.frames, Budget: frames(int64(s.frames)),
 		RenderMax: s.renderMax, OverBudget: s.over, SetupMax: s.setupMax, StallMax: s.stallMax,
-		LockWaitMax: s.lockMax, WakeLateMax: s.wakeMax, Underruns: e.underruns - s.underBase,
+		LockWaitMax: s.lockMax, WakeLateMax: s.wakeMax, Underruns: e.underruns - s.underBase, DropsBy: s.dropsBy,
 		Hits: s.hits, LateHits: s.late, LateWorst: frames(s.lateWorst),
 		VoicesPeak: s.voicesPeak, GCs: m.NumGC - s.gcBase,
 		Realtime: s.realtime, RealtimeWhy: s.rtWhy,

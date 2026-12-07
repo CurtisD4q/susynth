@@ -115,10 +115,14 @@ type App struct {
 	runEpoch  map[int]int // run id -> len(lineEdits) when it ran
 
 	vm          *rubyvm.VM
-	oscIn       *osc.Server                // OSC in, when on (outputs.go)
-	lnk         *link.Link                 // the Link session, when Link is on (outputs.go)
-	lnkPlaying  bool                       // the session's transport as last acted on
-	plugs       plugSession                // plug-ins for use_plugin, when they can run here
+	oscIn       *osc.Server      // OSC in, when on (outputs.go)
+	lnk         *link.Link       // the Link session, when Link is on (outputs.go)
+	lnkPlaying  bool             // the session's transport as last acted on
+	plugs       plugSession      // plug-ins for use_plugin, when they can run here
+	dropSeen    int              // dropouts the status line has seen
+	dropAt      time.Time        // when it saw the last
+	dropSaid    engine.DropCause // the cause it last explained, and when
+	dropSaidAt  time.Time
 	plugWhy     string                     // why they cannot, otherwise
 	plugTouched bool                       // a plug-in's sound was changed by hand since the set was opened
 	plugFavs    map[string]map[string]bool // each plug-in's favourite controls, kept with the set
@@ -213,6 +217,7 @@ func Run(o Options) error {
 	a.applyLink()
 	a.loadInitial(o, first)
 	a.loadSetlist()
+	a.applyLowBuffer()
 	a.startAudio(cfg.Sink)
 	if first && !a.statusErr {
 		a.say("welcome! ^E runs the block under the cursor — audio: "+a.sink.Name(), false)

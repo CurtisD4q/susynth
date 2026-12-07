@@ -7,6 +7,7 @@ import (
 	"os"
 	"runtime"
 	"runtime/pprof"
+	"strings"
 	"time"
 
 	"github.com/susynth/susynth/internal/audio"
@@ -24,6 +25,8 @@ func soak(args []string) int {
 	secs := fs.Float64("seconds", 60, "seconds to play")
 	sinkName := fs.String("sink", "none", "audio output")
 	low := fs.Bool("low", false, "render close to what is heard")
+	buffer := fs.Duration("buffer", 0, "the lowlatency output's buffer, and the engine's with -low (0: the default)")
+	aheadBy := fs.Duration("ahead", 0, "with -low, how far ahead the engine renders, whatever the buffer (0: the buffer's)")
 	screen := fs.Bool("screen", true, "read the engine as the editor's screen does, 60 times a second")
 	clock := fs.String("clock", "device", "device: keep time by what the sound device takes, where the output can say; computer: by the computer's clock")
 	answers := fs.String("answers", "wake", "wake: plug-ins answer a block by waking the render directly; text: with a line of text")
@@ -44,6 +47,7 @@ func soak(args []string) int {
 	if !ok {
 		return 1
 	}
+	audio.SetLowLatencyBuffer(*buffer)
 	sink, err := audio.Open(*sinkName)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth:", err)
@@ -52,6 +56,8 @@ func soak(args []string) int {
 	defer sink.Close()
 	e := engine.New()
 	e.SetLowLatency(*low)
+	e.SetLowLatencyBuffer(audio.LowLatencyBuffer())
+	e.SetLowLatencyAhead(*aheadBy)
 	e.KeepComputerClock(*clock == "computer")
 	switch *share {
 	case "on":
@@ -106,6 +112,26 @@ func soak(args []string) int {
 		defer pprof.StopCPUProfile()
 	}
 	e.ResetStats()
+	// how late what is rendered is heard, on average over the run
+	var heardSum time.Duration
+	var heardN int
+	heardCtx, heardStop := context.WithCancel(ctx)
+	defer heardStop()
+	heardDone := make(chan struct{})
+	go func() {
+		defer close(heardDone)
+		t := time.NewTicker(100 * time.Millisecond)
+		defer t.Stop()
+		for {
+			select {
+			case <-heardCtx.Done():
+				return
+			case <-t.C:
+				heardSum += e.HeardIn()
+				heardN++
+			}
+		}
+	}()
 	var plugBlocks0, plugLate0 int64
 	if plugs != nil {
 		plugBlocks0, plugLate0 = plugs.Stats()
@@ -117,6 +143,9 @@ func soak(args []string) int {
 	case <-time.After(time.Duration(*secs * float64(time.Second))):
 	}
 	st := e.Stats()
+	heardStop()
+	<-heardDone
+	heardIn := heardSum / time.Duration(max(heardN, 1))
 	var plugBlocks, plugLate int64
 	if plugs != nil {
 		b, l := plugs.Stats()
@@ -132,9 +161,9 @@ func soak(args []string) int {
 		if !st.Realtime {
 			rt = "--"
 		}
-		fmt.Printf("%s x%d  load %3.0f%%  p99 %s  longest %s  setup %s  stalled %s  over %d  dropouts %d  lock %s  wake %s  late %d  allocs %.1f  gc %s  plug-late %d\n",
-			rt, st.Threads, 100*st.Load, ms(st.Render99), ms(st.RenderMax), ms(st.SetupMax), ms(st.StallMax), st.OverBudget, st.Underruns, ms(st.LockWaitMax), ms(st.WakeLateMax),
-			st.LateHits, st.AllocsPerBlock, ms(st.GCPauseMax), plugLate)
+		fmt.Printf("%s x%d  load %3.0f%%  p99 %s  longest %s  setup %s  stalled %s  over %d  dropouts %d%s  lock %s  wake %s  late %d  allocs %.1f  gc %s  plug-late %d  heard-in %s\n",
+			rt, st.Threads, 100*st.Load, ms(st.Render99), ms(st.RenderMax), ms(st.SetupMax), ms(st.StallMax), st.OverBudget, st.Underruns, dropsBy(st), ms(st.LockWaitMax), ms(st.WakeLateMax),
+			st.LateHits, st.AllocsPerBlock, ms(st.GCPauseMax), plugLate, ms(heardIn))
 	} else {
 		soakReport(in, sink.Name(), *secs, st, plugBlocks, plugLate)
 	}
@@ -184,11 +213,25 @@ func soakReport(in, sinkName string, secs float64, st engine.Stats, plugBlocks, 
 	fmt.Printf("  stalled         longest %s off the processor in the middle of a block\n", ms(st.StallMax))
 	fmt.Printf("  setup           longest %s starting notes and effects inside a block\n", ms(st.SetupMax))
 	fmt.Printf("  over a block    %d renders took longer than the sound they made\n", st.OverBudget)
-	fmt.Printf("  dropouts        %d (the output caught up with the render)\n", st.Underruns)
+	fmt.Printf("  dropouts        %d%s (the output caught up with the render)\n", st.Underruns, dropsBy(st))
 	fmt.Printf("  waits           longest for the engine's lock %s · latest wake-up %s\n", ms(st.LockWaitMax), ms(st.WakeLateMax))
 	fmt.Printf("  events          %d started, %d late (worst %s) · least time in hand %s\n", st.Hits, st.LateHits, ms(st.LateWorst), ms(st.MarginMin))
 	fmt.Printf("  memory          %.1f allocations a block · %d collections, longest pause %s\n", st.AllocsPerBlock, st.GCs, ms(st.GCPauseMax))
 	if plugBlocks > 0 {
 		fmt.Printf("  plug-ins        %d blocks, %d late\n", plugBlocks, plugLate)
 	}
+}
+
+// dropsBy is the dropouts by cause, " (busy 2, output 1)", or nothing.
+func dropsBy(st engine.Stats) string {
+	var parts []string
+	for c, n := range st.DropsBy {
+		if n > 0 && c > 0 {
+			parts = append(parts, fmt.Sprintf("%s %d", engine.DropCause(c).Short(), n))
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(parts, ", ") + ")"
 }

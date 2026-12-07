@@ -173,6 +173,8 @@ type Engine struct {
 	prep              prepSeeds // numbers the voices made ahead of time (prepare.go)
 	hushed            bool
 	underruns         int
+	dropCause         DropCause     // why the last dropout happened
+	tickWork          time.Duration // render time since Run last looked
 
 	rec *WavWriter
 
@@ -184,9 +186,11 @@ type Engine struct {
 	// outputs
 	outputs        []Output
 	internal       bool
-	lowLatency     bool     // Run renders close to what is heard (SetLowLatency)
-	pdcIn          int      // how late the mix is, with effects that are late (pdc.go)
-	pdcMaster      pdcDelay // on the sound that goes straight to the master
+	lowLatency     bool          // Run renders close to what is heard (SetLowLatency)
+	lowAheadBy     time.Duration // how close, with lowLatency (SetLowLatencyBuffer)
+	lowAheadSet    time.Duration // or this, set outright (SetLowLatencyAhead)
+	pdcIn          int           // how late the mix is, with effects that are late (pdc.go)
+	pdcMaster      pdcDelay      // on the sound that goes straight to the master
 	wallBegin      time.Time
 	samplesAtBegin int64
 	startPending   bool
@@ -1080,6 +1084,7 @@ type View struct {
 	Pending     int
 	Voices      int
 	Underruns   int
+	DropCause   DropCause // why the last of them happened
 }
 
 // Snapshot captures the display state, offset by the output latency so the
@@ -1087,7 +1092,7 @@ type View struct {
 func (e *Engine) Snapshot() View {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	v := View{Playing: e.playing, BPM: e.bpm, Hushed: e.hushed, Voices: len(e.voices), Underruns: e.underruns,
+	v := View{Playing: e.playing, BPM: e.bpm, Hushed: e.hushed, Voices: len(e.voices), Underruns: e.underruns, DropCause: e.dropCause,
 		Master: e.mixer.meter.view(), LimiterGain: e.mixer.heldGain}
 	if v.LimiterGain == 0 { // nothing has been mixed yet
 		v.LimiterGain = 1
@@ -1151,7 +1156,7 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 	e.mu.Lock()
 	e.wallBegin, e.samplesAtBegin = begin, e.samples
 	if e.lowLatency {
-		block, every, ahead = lowBlock, lowTick, lowAhead
+		block, every, ahead = lowBlock, lowTick, e.lowAheadLocked()
 	}
 	blockBuf := make([]float32, block*2)
 	e.mu.Unlock()
@@ -1213,13 +1218,15 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 			}
 		}
 		want := heard + int64(ahead.Seconds()*SampleRate)
-		if (written > 0 && written < heard) || ranDry {
-			e.mu.Lock()
-			if e.playing { // a gap while nothing plays can't be heard
-				e.underruns++
-			}
-			e.mu.Unlock()
+		e.mu.Lock()
+		work := e.tickWork
+		e.tickWork = 0
+		if fell := written > 0 && written < heard; (fell || ranDry) && e.playing { // a gap while nothing plays can't be heard
+			e.underruns++
+			e.dropCause = dropCauseOf(fell, work, wokeLate, ahead, e.rtNow)
+			e.stat.dropsBy[e.dropCause]++
 		}
+		e.mu.Unlock()
 		// A set this machine cannot render in real time never lets the
 		// loop sleep. At real-time priority that would starve everything
 		// else of this processor, so after a second of it the priority
@@ -1343,6 +1350,16 @@ var noDenormals = fpu.NoDenormals
 // what the output still holds, less what the mix itself holds back: the
 // limiter's look-ahead, and delay compensation (every sound is that much
 // later while an effect in use is late).
+// HeardIn is how long after it is rendered a sound is heard now: the
+// look-ahead in front of the device, and the output's own delay as
+// measured (live input played through comes out this much later, and its
+// own delay more).
+func (e *Engine) HeardIn() time.Duration {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return time.Duration(e.lead+e.mixLate()) * time.Second / SampleRate
+}
+
 func (e *Engine) heardNow() int64 { return e.samples - e.lead - e.mixLate() }
 
 func (e *Engine) mixLate() int64 { return int64(Latency() + e.pdcIn) }
@@ -1379,15 +1396,51 @@ func (e *Engine) startClicks(n int) {
 const (
 	lowBlock = 128
 	lowTick  = 2 * time.Millisecond
-	lowAhead = 12 * time.Millisecond
+	lowAhead = 60 * time.Millisecond // the default buffer, 40 ms, and its margin (SetLowLatencyBuffer)
 )
 
+// lowMargin is what the engine renders beyond the output's buffer with low
+// latency: enough for its own wake-ups to come late without the output
+// running dry.
+func lowMargin(buffer time.Duration) time.Duration { return max(2*time.Millisecond, buffer/2) }
+
 // SetLowLatency chooses how far ahead the next Run renders: a tenth of a
-// second (safe everywhere), or, low, about a hundredth.
+// second (safe everywhere), or, low, the low-latency buffer and a margin.
 func (e *Engine) SetLowLatency(low bool) {
 	e.mu.Lock()
 	e.lowLatency = low
 	e.mu.Unlock()
+}
+
+// SetLowLatencyBuffer sets how far ahead of what is heard the engine
+// renders with low latency: buffer, the output's own, and a margin over it
+// for the render to wake late. 0 is the default.
+func (e *Engine) SetLowLatencyBuffer(buffer time.Duration) {
+	e.mu.Lock()
+	e.lowAheadBy = 0
+	if buffer > 0 {
+		e.lowAheadBy = buffer + lowMargin(buffer)
+	}
+	e.mu.Unlock()
+}
+
+// SetLowLatencyAhead sets how far ahead the engine renders with low
+// latency outright, whatever the buffer (for measuring); 0 goes back to
+// the buffer's.
+func (e *Engine) SetLowLatencyAhead(d time.Duration) {
+	e.mu.Lock()
+	e.lowAheadSet = d
+	e.mu.Unlock()
+}
+
+func (e *Engine) lowAheadLocked() time.Duration {
+	if e.lowAheadSet > 0 {
+		return e.lowAheadSet
+	}
+	if e.lowAheadBy > 0 {
+		return e.lowAheadBy
+	}
+	return lowAhead
 }
 
 // RunAhead is how far ahead of what is heard the engine renders.
@@ -1395,7 +1448,7 @@ func (e *Engine) RunAhead() time.Duration {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.lowLatency {
-		return lowAhead
+		return e.lowAheadLocked()
 	}
 	return lookAhead
 }
