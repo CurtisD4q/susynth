@@ -220,7 +220,7 @@ func (a *App) layoutSection() mint.Section {
 			Label: t.title,
 			// the value, not a hint: it changes as the pane does
 			Get: func() string {
-				if a.side == t.side {
+				if a.side == t.side && !a.cfg.CodeOnly {
 					return fmt.Sprintf("● Alt+r %d", i+1) // ● the one shown
 				}
 				return fmt.Sprintf("Alt+r %d", i+1)
@@ -233,6 +233,22 @@ func (a *App) layoutSection() mint.Section {
 			},
 		}))
 	}
+	pane = append(pane, mint.Action(mint.ActionOpts{
+		ID:    "side:none",
+		Label: "Code only",
+		Get: func() string {
+			if a.cfg.CodeOnly {
+				return "● Alt+r 0"
+			}
+			return "Alt+r 0"
+		},
+		Does: func() string { return "the code alone, the whole width" },
+		OnActivate: func(c *mint.Ctx) {
+			a.ctx = c
+			defer func() { a.ctx = nil }()
+			a.setCodeOnly(true)
+		},
+	}))
 	var wins []mint.Row
 	for i, p := range viewPages {
 		wins = append(wins, mint.Action(mint.ActionOpts{

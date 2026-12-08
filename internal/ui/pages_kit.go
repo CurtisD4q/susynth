@@ -217,6 +217,9 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 			Sections: []mint.Section{a.layoutSection()},
 			Info: func() string {
 				_, t := toolOf(a.side)
+				if a.cfg.CodeOnly {
+					return "● the code alone is shown"
+				}
 				return "● " + t.title + " is shown"
 			},
 		}}

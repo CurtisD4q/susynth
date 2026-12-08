@@ -683,6 +683,7 @@ func (a *App) altKey(k key) {
 		if a.page != pagePlay {
 			a.gotoPage(pagePlay)
 		}
+		a.setCodeOnly(false)
 		if a.side == sideLog {
 			a.side = sideTracks
 			a.say("tracks — Alt+l shows the log", false)

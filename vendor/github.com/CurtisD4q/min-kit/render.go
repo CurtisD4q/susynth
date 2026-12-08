@@ -160,6 +160,13 @@ const (
 	pageTop  = 4 // the page's first row, after the title's rule and a blank row
 )
 
+// noFooter is App.NoFooter: screens end on the last row, with no footer.
+var noFooter bool
+
+// minTermW and minTermH are the smallest terminal a screen is drawn in
+// (App.MinWidth, App.MinHeight).
+var minTermW, minTermH = 48, 12
+
 // pageBottom is the page's last row with a footer of footRows rows (1 or
 // 2): above the blank row over the footer's rule.
 func pageBottom(h, footRows int) int { return h - 2 - footRows }

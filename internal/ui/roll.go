@@ -94,6 +94,7 @@ type rollLay struct {
 	lo, hi, step int
 	pitchRows    int
 	lanes        []string
+	fold         bool // every drum on one row, with no rule over it (the short layout)
 }
 
 // rollLayout lays the roll out from what the loops have played (span), so
@@ -101,6 +102,13 @@ type rollLay struct {
 // which it always has room for. The pitches shown are whole octaves, C to
 // B, so a melody that moves about within them moves nothing else.
 func rollLayout(span engine.RollSpan, notes []engine.RollNote, rows int) rollLay {
+	return rollLayoutFor(span, notes, rows, false)
+}
+
+// rollLayoutFor is rollLayout, with fold putting every drum on one row
+// and leaving out the rule between the notes and the drums: the roll's
+// short layout, which keeps its rows for the pitches.
+func rollLayoutFor(span engine.RollSpan, notes []engine.RollNote, rows int, fold bool) rollLay {
 	all := engine.RollSpan{} // a copy: the notes in view are added to it
 	all.Merge(span)
 	for _, n := range notes { // in view, though maybe not yet in the record
@@ -126,13 +134,16 @@ func rollLayout(span engine.RollSpan, notes []engine.RollNote, rows int) rollLay
 	if lay.pitched {
 		maxLanes = max(1, rows/3)
 	}
+	if fold && len(lay.lanes) > 0 {
+		lay.fold, maxLanes = true, 1
+	}
 	if len(lay.lanes) > maxLanes {
 		lay.lanes = lay.lanes[:maxLanes]
 	}
 	lay.pitchRows = rows
 	if len(lay.lanes) > 0 {
 		lay.pitchRows = rows - len(lay.lanes)
-		if lay.pitched {
+		if lay.pitched && !fold {
 			lay.pitchRows-- // a rule between notes and drums
 		}
 	}
@@ -160,9 +171,29 @@ func rollLayout(span engine.RollSpan, notes []engine.RollNote, rows int) rollLay
 
 func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 	th := a.th
-	const labelW = 5
-	cols, rows := w-labelW, h-1 // the legend on the last row, h
-	if cols < 8 || rows < 3 {
+	// The layout for the room (see sizes.go):
+	//
+	//	full    pitches named down the left, the drums in rows of their
+	//	        own, the loops and their colours on the last row
+	//	narrow  only each C is named, and the last row is the colours alone
+	//	short   no last row, and every drum on one row
+	//	tiny    a row a loop: when it plays, not what
+	//
+	// Short falls to a row a loop too when it has under five rows.
+	size := sizeFor(w, h, rollNarrowW, rollShortH)
+	labelW, legend := 5, 1
+	if size == sizeNarrow || size == sizeTiny {
+		labelW = 3
+	}
+	if size == sizeShort || size == sizeTiny {
+		legend = 0
+	}
+	byLoop := size == sizeTiny || (size == sizeShort && h < 5)
+	if byLoop {
+		labelW = max(2, min(7, w/4))
+	}
+	cols, rows := w-labelW, h-legend // the legend on the last row, h
+	if cols < 4 || rows < 1 || (!byLoop && rows < 3) {
 		f.text(x, y+1, "too small", th.Muted, w)
 		return
 	}
@@ -175,15 +206,26 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 	past := float64(nowCol) / float64(cpb)
 	rv := a.eng.Roll(past+1, future+1)
 
-	lay := rollLayout(rv.Span, rv.Notes, rows)
-	if !lay.pitched && len(lay.lanes) == 0 {
-		f.text(x, y+2, "nothing playing", th.Muted, w)
-		f.text(x, y+3, "notes appear here as your", th.Muted, w)
-		f.text(x, y+4, "loops play them", th.Muted, w)
-		a.drawRollLegend(f, x, y+h, w, v)
+	lay := rollLayoutFor(rv.Span, rv.Notes, rows, size == sizeShort)
+	if (!lay.pitched && len(lay.lanes) == 0) || (byLoop && len(v.Tracks) == 0) {
+		a.emptyNote(f, x, y, w, rows, "nothing playing", "notes appear here as your", "loops play them")
+		if legend > 0 {
+			a.drawRollLegend(f, x, y+h, w, v, size == sizeFull)
+		}
 		return
 	}
 	pitched, hi, step, lanes, pitchRows := lay.pitched, lay.hi, lay.step, lay.lanes, lay.pitchRows
+	loopRow := map[int]int{} // a row a loop: the row of each loop's number
+	if byLoop {
+		pitched, pitchRows, lanes = false, 0, nil
+		for i, t := range v.Tracks {
+			if i >= rows {
+				break
+			}
+			loopRow[t.ID] = y + 1 + i
+			lanes = append(lanes, t.Name)
+		}
+	}
 
 	gx := x + labelW
 	// One clock and one scale place everything that moves: bar lines, beat
@@ -255,20 +297,38 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 			if c {
 				ls = th.Text
 			}
-			f.text(x+labelW-1-len(label), yy, label, ls, len(label))
+			if lx := x + labelW - 1 - len(label); lx >= x && (c || labelW >= 5) {
+				f.text(lx, yy, label, ls, len(label))
+			}
 			grid(yy, c)
 		}
 	}
 	laneTop := y + 1 + pitchRows
-	if pitched && len(lanes) > 0 {
+	if pitched && len(lanes) > 0 && !lay.fold {
 		f.hline(x, laneTop, w, '─', th.Rule)
 		laneTop++
 	}
 	laneRow := map[string]int{}
 	labels := laneLabels(lanes)
+	switch {
+	case byLoop: // the loop's number and as much of its name as fits, in its colour
+		for i, t := range v.Tracks[:len(lanes)] {
+			col := a.th.loopColour(t.ID)
+			if t.Mute {
+				col = 240
+			}
+			label := []rune(fmt.Sprintf("%d%s", t.ID, strings.TrimPrefix(t.Name, engine.OldPrefix)))
+			f.text(x, laneTop+i, string(label[:min(len(label), labelW-1)]), st(col, -1), labelW-1)
+		}
+	case lay.fold && len(lanes) > 0:
+		labels = []string{"drum"}
+	}
 	for i, d := range lanes {
-		laneRow[d] = laneTop + i
-		f.text(x+max(0, labelW-1-len(labels[i])), laneTop+i, labels[i], th.Muted, labelW-1)
+		if !byLoop {
+			laneRow[d] = laneTop + i
+			label := labels[i][:min(len(labels[i]), labelW-1)] // cut, not ended with an ellipsis: every column counts
+			f.text(x+max(0, labelW-1-len(label)), laneTop+i, label, th.Muted, labelW-1)
+		}
 		grid(laneTop+i, false)
 	}
 
@@ -279,8 +339,19 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 	for _, n := range rv.Notes {
 		a8, b8 := sc.at(beatOf(n.At)), sc.at(beatOf(n.End))
 		var yy int
-		if n.Drum != "" {
+		if byLoop {
+			r, ok := loopRow[n.Track]
+			if !ok {
+				continue
+			}
+			if yy = r; n.Drum != "" {
+				b8 = a8 + 8
+			}
+		} else if n.Drum != "" {
 			r, ok := laneRow[n.Drum]
+			if lay.fold && len(lanes) > 0 {
+				r, ok = laneTop, true
+			}
 			if !ok {
 				continue
 			}
@@ -344,11 +415,14 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 		}
 		f.put(gx+nowCol, yy, '│', s)
 	}
-	a.drawRollLegend(f, x, y+h, w, v)
+	if legend > 0 {
+		a.drawRollLegend(f, x, y+h, w, v, size == sizeFull)
+	}
 }
 
 // drawRollLegend shows each loop in its colour, so the roll can be read.
-func (a *App) drawRollLegend(f *frame, x, y, w int, v engine.View) {
+// Without names it is each loop's number in its colour.
+func (a *App) drawRollLegend(f *frame, x, y, w int, v engine.View, names bool) {
 	cx := x
 	for _, t := range v.Tracks {
 		col := a.th.loopColour(t.ID)
@@ -356,6 +430,9 @@ func (a *App) drawRollLegend(f *frame, x, y, w int, v engine.View) {
 			col = 240
 		}
 		label := ":" + t.Name
+		if !names {
+			label = strconv.Itoa(t.ID)
+		}
 		if cx+len(label)+2 > x+w {
 			break
 		}

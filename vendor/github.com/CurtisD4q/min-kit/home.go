@@ -125,6 +125,18 @@ type App struct {
 	// the pages, as a pop-up in the middle of the screen.
 	NoRail bool
 
+	// NoFooter leaves the footer off every screen: no rule, no badges, no
+	// messages and no keys, and the page runs to the last row. For a small
+	// window that shows one thing. Toasts and the filter being typed are
+	// not shown either, so it suits screens that draw themselves.
+	NoFooter bool
+
+	// MinWidth and MinHeight are the smallest terminal a screen is drawn
+	// in; smaller, it says the terminal is too small. 0 is 48 by 12. A
+	// program whose pages have layouts for little room can ask for less
+	// (not under 16 by 4).
+	MinWidth, MinHeight int
+
 	all []HomeItem // Items plus the Theme item, set by Run
 	// HideKeys leaves the key hints out of every footer and out of the
 	// bottom edge of every pop-up. Everything else a footer shows stays:
@@ -174,6 +186,7 @@ func (a *App) prepare(scr *Screen, under []*Screen, sel int, crumb string) {
 	scr.noRail = a.NoRail
 	scr.keepPages = a.KeepPages
 	hideKeys = a.HideKeys
+	a.frameOptions()
 	chipsOffered = a.Chips
 	scr.trail = scr.trail[:0]
 	for _, u := range under {
@@ -480,6 +493,7 @@ func (a *App) Run() {
 	note := a.homeNote()
 	a.all = a.items()
 	hideKeys = a.HideKeys
+	a.frameOptions()
 	chipsOffered = a.Chips
 
 	if a.Keys != "" {
@@ -915,4 +929,16 @@ func (a *App) handleArgs(args []string, title, crumb, note string) (done bool, i
 		exitProcess(2)
 	}
 	return false, 0
+}
+
+// frameOptions takes the App's choices about the frame every screen draws.
+func (a *App) frameOptions() {
+	noFooter = a.NoFooter
+	minTermW, minTermH = 48, 12
+	if a.MinWidth > 0 {
+		minTermW = max(16, a.MinWidth)
+	}
+	if a.MinHeight > 0 {
+		minTermH = max(4, a.MinHeight)
+	}
 }

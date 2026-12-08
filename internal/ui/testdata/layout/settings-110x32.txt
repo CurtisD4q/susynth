@@ -18,7 +18,7 @@
     OSC address                                                                                        ‹ — ›█
     OSC in                                                                                           ‹ off ›█
     MIDI output                                                                                      ‹ off ›█
-    MIDI clock                                                                                       ‹ off ›█
+    MIDI clock                                                                                       ‹ off ›│
     MIDI input                                                                                       ‹ off ›│
     MIDI learn                                                                            ‹ nothing learnt ›│
     Plug-ins                                                                                         ‹ off ›│

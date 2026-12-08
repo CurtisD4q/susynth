@@ -1,0 +1,5 @@
+▸1 drums    ███ 0
+ 2 bass     ██· -4
+ 3 hats     ··· 0   M
+ 4 keys     ███ +2
+ MASTER     ███ 0

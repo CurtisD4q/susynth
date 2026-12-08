@@ -38,7 +38,9 @@ func TestAltRChoosesThePanesTool(t *testing.T) {
 		{[]key{altKey('r'), altKey('-')}, sideMixer},
 		{[]key{altKey('r'), altKey('5')}, sideSounds},
 		{[]key{altKey('r'), rk('6')}, sidePlugins},
-		{[]key{altKey('r'), rk('=')}, sideTracks}, // round the end
+		{[]key{altKey('r'), rk('=')}, sidePlugins}, // after the last tool: the code alone
+		{[]key{altKey('r'), rk('=')}, sideTracks},  // and round the end
+		{[]key{altKey('r'), rk('-')}, sideTracks},  // back to the code alone
 		{[]key{altKey('r'), rk('-')}, sidePlugins},
 		{[]key{altKey('r'), rk('9')}, sidePlugins},
 		{[]key{altKey('r'), rk('x')}, sidePlugins},
@@ -147,8 +149,9 @@ func TestLayoutIsOnTheHelpPage(t *testing.T) {
 	if len(s.Panes) != 1 || s.Panes[0].Title != "Layout" || s.TopTitle != "Keys" {
 		t.Fatalf("the keys, and a Layout pane beside them: %q and %d panes", s.TopTitle, len(s.Panes))
 	}
-	// two headings and a spacer, the pane's tools, a row per window and a note
-	if rows := s.Panes[0].Sections[0].Rows; len(rows) != 3+len(sideTools)+len(viewPages)+1 {
+	// two headings and a spacer, the pane's tools and the code alone, a
+	// row per window and a note
+	if rows := s.Panes[0].Sections[0].Rows; len(rows) != 3+len(sideTools)+1+len(viewPages)+1 {
 		t.Fatalf("the Layout pane has %d rows", len(rows))
 	}
 	if a.grab(nil, &mint.Key{Name: "\t"}) {

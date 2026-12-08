@@ -32,6 +32,10 @@ func (a *App) chooseTracks() {
 	if a.page != pagePlay {
 		a.gotoPage(pagePlay)
 	}
+	if a.cfg.CodeOnly {
+		a.say("the Play page shows the code only: Alt+r 1 brings Tracks back, and the Tracks page has these keys", false)
+		return
+	}
 	if _, t := toolOf(a.side); t.keys && a.side != sideTracks {
 		a.focusSide()
 		return

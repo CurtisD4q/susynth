@@ -1,0 +1,4 @@
+17:00:00 set loaded
+17:00:01 line 12: undefined method `plya' for main: did you…
+17:00:02 bar 1
+17:00:07 tick ×5

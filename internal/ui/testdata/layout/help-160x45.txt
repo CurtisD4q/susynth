@@ -10,14 +10,14 @@
    Alt+f  /  Alt+b        next / previous page                                                         █      Log                                     Alt+r 4
    Esc                    from any page, back to Play                                                  █      Sounds                                  Alt+r 5
    Shortcuts are Alt+key: hold Alt and press the key (on a Mac, set Option to act as Meta).            █      Plug-ins                                Alt+r 6
-   KEYS ON EACH PAGE                                                                                   █
-   Sets                   ↑↓ select · Enter load · a add to the set list · n new · d delete (asks           A NEW WINDOW
-   first)                                                                                                     Tracks                                  Alt+v 1
-   Recordings             ↑↓ select · Enter show the path · d delete (asks first)                             Piano roll                              Alt+v 2
-   Sounds                 ↑↓ select · ←→ fold a group · Enter preview or fold · i insert the                  Mixer                                   Alt+v 3
-   example                                                                                                    Log                                     Alt+v 4
-   Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                     a window takes its page's keys; q closes it
-   Help                   ↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the
+   KEYS ON EACH PAGE                                                                                   █      Code only                               Alt+r 0
+   Sets                   ↑↓ select · Enter load · a add to the set list · n new · d delete (asks
+   first)                                                                                                   A NEW WINDOW
+   Recordings             ↑↓ select · Enter show the path · d delete (asks first)                             Tracks                                  Alt+v 1
+   Sounds                 ↑↓ select · ←→ fold a group · Enter preview or fold · i insert the                  Piano roll                              Alt+v 2
+   example                                                                                                    Mixer                                   Alt+v 3
+   Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                       Log                                     Alt+v 4
+   Help                   ↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the          a window takes its page's keys; q closes it
    code, or opens a page in a window of its own
    every page but Play    m the pages · ^Q quit
    Perform                Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder ·

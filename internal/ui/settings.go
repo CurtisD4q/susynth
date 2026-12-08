@@ -44,6 +44,7 @@ const (
 	setAutoLoad
 	setRefresh
 	setRollMotion
+	setPlayPage
 	setViewTerm
 	numSettings
 )
@@ -76,6 +77,7 @@ var settingRows = [numSettings]settingRow{
 	setSamples:     {"Samples", "Enter reloads the samples folder (one sub-folder per bank of .wav files)"},
 	setAutoLoad:    {"Reopen last set", "load the set you were editing when susynth starts"},
 	setRollMotion:  {"Piano roll motion", "smooth slides the roll by eighths of a character; steps moves it a whole character at a time, for a font that draws part blocks with gaps"},
+	setPlayPage:    {"Play page", "code and a tool beside it (Tracks, the piano roll, the Mixer, the log…), or the code alone with the whole width · Alt+r 0 and Alt+r 1-6 do the same from the editor"},
 	setRefresh:     {"Screen refresh", "how often the screen redraws: 60 Hz is smoothest; 30 or 15 Hz is lighter on slow terminals"},
 	setViewTerm:    {"Viewer terminal", "what Alt+v opens a page's window in: auto finds yours (kitty, WezTerm, GNOME Terminal, Terminal…) · Enter to give your own, e.g. myterm -e {cmd}"},
 }
@@ -203,6 +205,11 @@ func (a *App) settingValue(i int) string {
 			return "steps"
 		}
 		return "smooth"
+	case setPlayPage:
+		if a.cfg.CodeOnly {
+			return "code only"
+		}
+		return "code and a tool"
 	case setViewTerm:
 		if a.cfg.ViewTerm != "" {
 			return a.cfg.ViewTerm
@@ -383,6 +390,9 @@ func (a *App) changeSetting(i, d int, enter bool) {
 		a.cfg.AutoLoad = !a.cfg.AutoLoad
 	case setRollMotion:
 		a.cfg.RollSteps = !a.cfg.RollSteps
+	case setPlayPage:
+		a.cfg.CodeOnly = !a.cfg.CodeOnly
+		a.tp.focus = false
 	case setRefresh:
 		opts := []int{15, 30, 60}
 		for k, o := range opts {

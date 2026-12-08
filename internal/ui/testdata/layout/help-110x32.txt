@@ -10,15 +10,15 @@
    Alt+f  /  Alt+b        next / previous page                               Log                    Alt+r 4
    Esc                    from any page, back to Play                        Sounds                 Alt+r 5
    Shortcuts are Alt+key: hold Alt and press the key (on a Mac,              Plug-ins               Alt+r 6
-   set Option to act as Meta).
-   KEYS ON EACH PAGE                                                       A NEW WINDOW
-   Sets                   ↑↓ select · Enter load · a add to the              Tracks                 Alt+v 1
-   set list · n new · d delete (asks first)                                  Piano roll             Alt+v 2
-   Recordings             ↑↓ select · Enter show the path · d                Mixer                  Alt+v 3
-   delete (asks first)                                                       Log                    Alt+v 4
-   Sounds                 ↑↓ select · ←→ fold a group · Enter              a window takes its page's
-   preview or fold · i insert the example                                  keys; q closes it
-   Settings               ↑↓ select · ←→ change · Enter edit or
+   set Option to act as Meta).                                               Code only              Alt+r 0
+   KEYS ON EACH PAGE
+   Sets                   ↑↓ select · Enter load · a add to the            A NEW WINDOW
+   set list · n new · d delete (asks first)                                  Tracks                 Alt+v 1
+   Recordings             ↑↓ select · Enter show the path · d                Piano roll             Alt+v 2
+   delete (asks first)                                                       Mixer                  Alt+v 3
+   Sounds                 ↑↓ select · ←→ fold a group · Enter                Log                    Alt+v 4
+   preview or fold · i insert the example                                  a window takes its page's
+   Settings               ↑↓ select · ←→ change · Enter edit or            keys; q closes it
    reload where it says so
    Help                   ↑↓ PgUp PgDn scroll · Tab the Layout
    rows: Enter shows a tool beside the code, or opens a page in a

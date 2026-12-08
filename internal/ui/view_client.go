@@ -41,6 +41,11 @@ func View(page string, to int, socket string) error {
 		Items:    []mint.HomeItem{{Icon: icon, Label: p.title, Open: cl.screen}},
 		Context:  cl.info, // after the trail: "◇ susynth › ▶ Tracks · 4 playing"
 		HideKeys: true,    // as in susynth itself: the keys are on its Help page
+		// A window shows one tool: it has no footer, so the tool runs to
+		// the last row, and it may be small, where the tool's tiny layout
+		// is what fits (sizes.go).
+		NoFooter: true, MinWidth: 20, MinHeight: 6,
+		NoRail: true, // one page: no icon down the left, the tool has every column
 	}
 	app.Run()
 	cl.close()

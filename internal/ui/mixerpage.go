@@ -29,7 +29,9 @@ import (
 // (mixerLayout): the strips draw closer, the lines above and below the
 // faders that say what a strip plays go to the line under the desk, and
 // the master's controls are shown when Tab asks for them. Only where no
-// upright fader fits (under 40 columns or 12 rows) is each strip a row.
+// upright fader fits is each strip a row: with its fader on its side where
+// the desk is short, and as a line of a few words (drawMixerTiny) where it
+// is narrow too. mixLay.size names the four as the other tools' are named.
 
 const (
 	mixVolume = iota
@@ -150,8 +152,22 @@ type mixLay struct {
 	scaleW  int  // the decibel scale at the left
 	fader   int  // a strip's fader, columns from its left; the meter is after it
 	meter   int
-	top     int // the faders' first row
-	rows    int // and their height
+	top     int  // the faders' first row
+	rows    int  // and their height
+	tiny    bool // not upright: a line a strip and nothing else
+}
+
+// size names the layout as the other tools' are named (see sizes.go).
+func (l mixLay) size() viewSize {
+	switch {
+	case l.tiny:
+		return sizeTiny
+	case !l.upright:
+		return sizeShort
+	case l.slim:
+		return sizeNarrow
+	}
+	return sizeFull
 }
 
 // mixerLayout is the desk's layout in w columns and h rows.
@@ -159,10 +175,19 @@ func mixerLayout(w, h int) mixLay {
 	switch {
 	case w >= 100 && h >= 17:
 		return mixLay{upright: true, stripW: 10, masterW: 12, panelW: 30, scaleW: 5, fader: 2, meter: 5, top: 5, rows: h - 10}
-	case w >= 40 && h >= 12:
-		return mixLay{upright: true, slim: true, stripW: 6, masterW: 11, panelW: min(28, w-15), scaleW: 4, fader: 1, meter: 3, top: 3, rows: h - 6}
+	case w >= 24 && h >= 12:
+		// narrow: the desk stays upright and slims. Under 40 columns the
+		// master's controls have no room beside it: Tab still reaches
+		// them, and the line under the desk says which and its value.
+		panel := min(28, w-15)
+		if w < 40 {
+			panel = 0
+		}
+		return mixLay{upright: true, slim: true, stripW: 6, masterW: 11, panelW: panel, scaleW: 4, fader: 1, meter: 3, top: 3, rows: h - 6}
+	case w >= 50:
+		return mixLay{} // short: a row a strip, its fader on its side
 	}
-	return mixLay{}
+	return mixLay{tiny: true} // narrow and short, or too narrow for a desk
 }
 
 // dbRow is the row (0 at the top) of a level in decibels on a scale rows
@@ -428,6 +453,10 @@ func (a *App) drawMixer(f *frame, w, h int) (int, int) {
 	lay := mixerLayout(w, h)
 	a.ps.wide, a.ps.slim = lay.upright, lay.slim
 	a.ps.strip = max(0, min(n, a.ps.strip))
+	if lay.tiny {
+		a.drawMixerTiny(f, w, h, v)
+		return -1, -1
+	}
 	if !lay.upright {
 		a.drawMixerRows(f, w, h, v)
 		return -1, -1
@@ -438,7 +467,7 @@ func (a *App) drawMixer(f *frame, w, h int) (int, int) {
 	// slim, the master's controls are beside the desk only while they
 	// have the keys (Tab),
 	panelW := lay.panelW
-	if lay.slim && !a.ps.master && w-scaleW-masterW-panelW < max(1, n)*lay.stripW {
+	if lay.slim && panelW > 0 && !a.ps.master && w-scaleW-masterW-panelW < max(1, n)*lay.stripW {
 		panelW = 0 // unless every strip fits beside them
 	}
 	mark := top - 1 // the row over the faders: the cursor, and "clip"
@@ -695,8 +724,15 @@ func (a *App) drawMixerRows(f *frame, w, h int, v engine.View) {
 			f.put(x+i, y, r, st)
 		}
 	}
-	a.drawHint(f, 0, h, w, 2, a.mixerHint())
-	h -= 3
+	// the line under the desk gives way as the rows run out
+	switch {
+	case h >= 8:
+		a.drawHint(f, 0, h, w, 2, a.mixerHint())
+		h -= 3
+	case h >= 5:
+		a.drawHint(f, 0, h, w, 1, a.mixerHint())
+		h--
+	}
 	// everything is one list; keep the selected row on screen
 	total := n + 2 + int(numMixer)
 	pos := a.ps.strip
@@ -778,6 +814,90 @@ func (a *App) drawMixerRows(f *frame, w, h int, v engine.View) {
 	}
 }
 
+// drawMixerTiny is the desk with no room for one: a line a strip (its
+// number and name, a meter of three, its level in decibels and M S), and
+// the master on the last line. The keys are the rows layout's: ↑↓ choose,
+// ←→ level. Past the last strip ↑↓ go through the master's controls,
+// which the master's line then shows one at a time.
+func (a *App) drawMixerTiny(f *frame, w, h int, v engine.View) {
+	th := a.th
+	n := len(v.Tracks)
+	const meterW = 3
+	meter := func(x, y int, m engine.Meter) {
+		lit := 0.0
+		if db := engine.DB(m.Peak, -99); db > mixBottomDB {
+			lit = (db - mixBottomDB) / (mixTopDB - mixBottomDB) * meterW
+		}
+		for i := 0; i < meterW; i++ {
+			db := mixBottomDB + (float64(i)+0.5)/meterW*(mixTopDB-mixBottomDB)
+			switch {
+			case m.Clip:
+				f.put(x+i, y, '█', th.MuteTag)
+			case float64(i) < lit:
+				f.put(x+i, y, '█', a.meterStyle(db))
+			default:
+				f.put(x+i, y, '·', th.StepOff)
+			}
+		}
+	}
+	short := func(level float64) string { // "-3", "0", "+2", "off"
+		if level <= 0.0005 {
+			return "off"
+		}
+		return strings.Replace(fmt.Sprintf("%+.0f", levelDB(level)), "+0", "0", 1)
+	}
+	nameW := max(3, min(14, w-12))
+	onMaster := a.ps.master || a.ps.strip >= n
+	rows := h - 1 // the strips; the master has the last line
+	if h < 2 {
+		rows = h
+	}
+	if !onMaster {
+		a.ps.top = trackWindow(a.ps.top, a.ps.strip, n, rows)
+	}
+	a.ps.top = max(0, min(a.ps.top, max(0, n-rows)))
+	for r := 0; r < rows && a.ps.top+r < n; r++ {
+		i, y := a.ps.top+r, 1+r
+		t := v.Tracks[i]
+		rs := th.Text
+		if i == a.ps.strip && !onMaster {
+			rs = th.CursorRow
+			f.fill(0, y, w, 1, rs)
+			f.put(0, y, '▸', rs)
+		}
+		f.text(1, y, fmt.Sprintf("%d %s", t.ID, strings.TrimPrefix(t.Name, engine.OldPrefix)), rs, nameW)
+		meter(nameW+2, y, t.Meter)
+		f.text(nameW+meterW+3, y, short(t.Level), rs, 3)
+		if t.Mute {
+			f.put(w-2, y, 'M', th.MuteTag)
+		}
+		if t.Solo {
+			f.put(w-1, y, 'S', th.SoloTag)
+		}
+	}
+	if n == 0 && rows >= 1 && h >= 2 {
+		f.text(1, 1, "no loops playing", th.Muted, w-1)
+	}
+	if h < 2 && n > 0 && !onMaster {
+		return
+	}
+	y := h
+	m := a.eng.Mixer()
+	if onMaster {
+		// one of the master's controls, with its value
+		i := min(a.ps.sel, int(numMixer)-1)
+		f.fill(0, y, w, 1, th.CursorRow)
+		f.put(0, y, '▸', th.CursorRow)
+		val := a.mixerValue(i)
+		f.text(1, y, mixerRows[i].label, th.CursorRow, max(1, w-2-len([]rune(val))))
+		f.text(w-len([]rune(val)), y, val, th.CursorRow, 0)
+		return
+	}
+	f.text(1, y, "MASTER", th.Pane, nameW)
+	meter(nameW+2, y, v.Master)
+	f.text(nameW+meterW+3, y, short(m.Amp), th.Text, 3)
+}
+
 // drawHint writes a line of help wrapped over up to lines rows, the last
 // of them row y.
 func (a *App) drawHint(f *frame, x, y, w, lines int, text string) {
@@ -811,7 +931,11 @@ func (a *App) mixerHint() string {
 	v := a.eng.Snapshot()
 	n := len(v.Tracks)
 	if a.ps.master || (a.ps.strip >= n && !a.ps.wide) {
-		return mixerRows[min(a.ps.sel, int(numMixer)-1)].hint
+		i := min(a.ps.sel, int(numMixer)-1)
+		if a.ps.slim { // the controls may have no room beside the desk: say which, and its value
+			return mixerRows[i].label + " " + a.mixerValue(i) + " · " + mixerRows[i].hint
+		}
+		return mixerRows[i].hint
 	}
 	if a.ps.strip >= n {
 		return "the output after the master mixer · the fader is Volume · peaks in colour, the average beside them · Tab reaches the master's controls"

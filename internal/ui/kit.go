@@ -84,10 +84,21 @@ func (a *App) screen(p page) *mint.Screen {
 			s.TopWidth = 0.45
 		}
 		s.Draw = a.paneDraw(a.drawEditorPane)
-		side := &mint.Pane{Beside: true, Width: 1 - s.TopWidth, Draw: a.paneDraw(a.drawSidePane)}
+		// The tools have layouts for little room (sizes.go), so the pane
+		// stays beside the code on a narrow terminal, down to 18 columns.
+		s.TopMinWidth = 26
+		side := &mint.Pane{Beside: true, Width: 1 - s.TopWidth, MinWidth: 18, Draw: a.paneDraw(a.drawSidePane)}
 		side.Info = func() string { _, info := a.sideLabel(a.eng.Snapshot()); return info }
-		s.Panes = []*mint.Pane{side}
+		panes := []*mint.Pane{side}
+		s.Panes = panes
+		if a.cfg.CodeOnly {
+			s.Panes = nil
+		}
 		s.Refresh = func(s *mint.Screen) {
+			// code only (Alt+r 0, Settings): the editor alone, full width
+			if s.Panes = panes; a.cfg.CodeOnly {
+				s.Panes = nil
+			}
 			side.Title, _ = a.sideLabel(a.eng.Snapshot())
 			s.Hints = a.hints(pagePlay) // the Tracks pane has its own keys while it has them
 		}
@@ -261,6 +272,10 @@ func (a *App) context() string {
 	}
 	if a.dirty {
 		set += " •"
+	}
+	if a.page == pagePlay && a.cfg.CodeOnly {
+		// the editor alone has no title row to say so
+		return set + " · " + a.sinkName() + " · code only (Alt+r 1-6: a tool beside it)"
 	}
 	return set + " · " + a.sinkName()
 }

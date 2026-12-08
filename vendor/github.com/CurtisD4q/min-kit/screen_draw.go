@@ -92,10 +92,10 @@ func (ss *screenSession) draw(h, w int) {
 	ss.followCursor(w)
 	ss.screen.cursor = ""
 	cv := begin(h, w)
-	if w < 48 || h < 12 {
+	if w < minTermW || h < minTermH {
 		cv.frame(h, w)
-		cv.put(2, 3, C.Amber+"Terminal too small"+term.Reset)
-		cv.put(3, 3, C.Muted+fmt.Sprintf("need 48x12, have %dx%d", w, h)+term.Reset)
+		cv.put(1, 2, C.Amber+Truncate("Terminal too small", max(1, w-2))+term.Reset)
+		cv.put(2, 2, C.Muted+Truncate(fmt.Sprintf("need %dx%d, have %dx%d", minTermW, minTermH, w, h), max(1, w-2))+term.Reset)
 		ss.finish(cv)
 		return
 	}
@@ -128,6 +128,9 @@ func (ss *screenSession) draw(h, w int) {
 	// The page ends with a blank row over the footer's rule. A footer with
 	// a row of keys (a boxed or live screen) is a row taller.
 	contentBottom := pageBottom(h, ss.footRows())
+	if noFooter {
+		contentBottom = h // App.NoFooter: the page has the last row
+	}
 	avail := contentBottom - contentTop + 1
 	if avail < 1 {
 		ss.screen.paintTrail(cv, w, title, "")
@@ -322,10 +325,16 @@ func (ss *screenSession) footRows() int {
 
 // footer2 is the two-row footer (or one row with the keys hidden).
 func (ss *screenSession) footer2(cv *canvas, h, w int, hints string, status []Badge, line string) {
+	if noFooter {
+		return
+	}
 	cv.footer2(h, w, hints, status, line)
 }
 
 // footerLine is the one-row footer.
 func (ss *screenSession) footerLine(cv *canvas, h, w int, hints string, status []Badge, line string) {
+	if noFooter {
+		return
+	}
 	cv.footerLine(h, w, hints, status, line)
 }

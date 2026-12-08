@@ -18,8 +18,24 @@ import (
 // it: every member then becomes a pane of its own, exactly as if Beside had
 // not been set. Nothing else about a screen changes.
 
-// splitMinPaneWidth is the narrowest a pane may be drawn beside another.
+// splitMinPaneWidth is the narrowest a pane may be drawn beside another,
+// unless it says otherwise (Pane.MinWidth, Screen.TopMinWidth).
 const splitMinPaneWidth = 30
+
+// paneMinWidth is the narrowest the pane at index may be beside another.
+func (s *Screen) paneMinWidth(index int) int {
+	n := s.TopMinWidth
+	if index >= 1 {
+		n = 0
+		if p := s.paneAt(index); p != nil {
+			n = p.MinWidth
+		}
+	}
+	if n <= 0 {
+		return splitMinPaneWidth
+	}
+	return max(8, n)
+}
 
 // colSpan is where one pane of a group sits: its first column and width.
 type colSpan struct{ index, x0, w int }
@@ -64,7 +80,11 @@ func (s *Screen) groups() [][]colSpan {
 			out = append(out, []colSpan{{g[0], 1, width}})
 			continue
 		}
-		if len(g)*splitMinPaneWidth > width {
+		need := 0
+		for _, i := range g {
+			need += s.paneMinWidth(i)
+		}
+		if need > width {
 			// Too narrow: each member goes back to a band of its own.
 			for _, i := range g {
 				out = append(out, []colSpan{{i, 1, width}})
@@ -77,7 +97,7 @@ func (s *Screen) groups() [][]colSpan {
 }
 
 // spansFor shares width between the panes of one group by their Width, or
-// equally when none is set. Every pane keeps at least splitMinPaneWidth.
+// equally when none is set. Every pane keeps at least its minimum width.
 func spansFor(s *Screen, g []int, width int) []colSpan {
 	shares := make([]float64, len(g))
 	sum := 0.0
@@ -93,25 +113,37 @@ func spansFor(s *Screen, g []int, width int) []colSpan {
 	used := 0
 	for k := range g {
 		ws[k] = int(float64(width) * shares[k] / sum)
-		if ws[k] < splitMinPaneWidth {
-			ws[k] = splitMinPaneWidth
+		if m := s.paneMinWidth(g[k]); ws[k] < m {
+			ws[k] = m
 		}
 		used += ws[k]
 	}
-	// Settle the difference on the widest pane, so the sum is the width.
+	// Settle the difference so the sum is the width: columns left over go
+	// to the widest pane, and columns owed come from the pane with the
+	// most to spare over its minimum.
 	for used != width {
-		widest := 0
-		for k := range ws {
-			if ws[k] > ws[widest] {
-				widest = k
+		if used < width {
+			widest := 0
+			for k := range ws {
+				if ws[k] > ws[widest] {
+					widest = k
+				}
 			}
-		}
-		step := width - used
-		if ws[widest]+step < splitMinPaneWidth {
+			ws[widest] += width - used
 			break
 		}
-		ws[widest] += step
-		used += step
+		most, spare := -1, 0
+		for k, i := range g {
+			if sp := ws[k] - s.paneMinWidth(i); sp > spare {
+				most, spare = k, sp
+			}
+		}
+		if most < 0 {
+			break
+		}
+		step := min(spare, used-width)
+		ws[most] -= step
+		used -= step
 	}
 	spans := make([]colSpan, len(g))
 	x := 1

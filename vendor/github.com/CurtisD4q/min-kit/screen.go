@@ -64,6 +64,10 @@ type Screen struct {
 	// has Beside set (0 shares equally).
 	TopWidth float64
 
+	// TopMinWidth is the narrowest the top pane may be drawn beside
+	// another (0 is 30 columns). See Pane.MinWidth.
+	TopMinWidth int
+
 	// TopTitle names the top band when it is a pane of its own, such as
 	// Basic Options. Empty keeps the screen title as that band's name and
 	// draws no divider while the band is open.
@@ -234,6 +238,12 @@ type Pane struct {
 	// On a terminal too narrow for them, the panes are stacked as usual.
 	Beside bool
 	Width  float64
+
+	// MinWidth is the narrowest this pane may be drawn beside another
+	// (0 is 30 columns). A pane that still reads well when thin can ask
+	// for less, so it stays beside its neighbour on a narrower terminal:
+	// the panes are stacked only when their minimums do not fit.
+	MinWidth int
 
 	// Info returns short live facts shown after the title in a boxed
 	// screen, such as "20 · newest". It is called on every draw; keep it

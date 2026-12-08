@@ -1,0 +1,4 @@
+ 1 :drums    ▮▮▮ M S
+ 2 :bass     ▮▮▯ M S
+ 3 :hats     ▯▯▯ M S
+ +3 more

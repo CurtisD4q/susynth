@@ -41,9 +41,11 @@ func toolOf(s sidePane) (int, sideTool) {
 	return 0, sideTools[0]
 }
 
-// sideChoices is "1 Tracks · 2 Piano roll · …", what Alt+r takes.
+// sideChoices is "0 code only · 1 Tracks · 2 Piano roll · …", what Alt+r
+// takes.
 func sideChoices() string {
 	var b strings.Builder
+	b.WriteString("0 code only · ")
 	for i, t := range sideTools {
 		if i > 0 {
 			b.WriteString(" · ")
@@ -65,22 +67,52 @@ func (a *App) chooseSide() {
 // sideKey is the key after Alt+r: a tool's number, or + or - to step.
 func (a *App) sideKey(k key) {
 	a.awaiting, a.awaitBuf = "", ""
+	// + and - step through the tools and then the code alone
 	i, _ := toolOf(a.side)
 	n := len(sideTools)
+	if a.cfg.CodeOnly {
+		i = n
+	}
+	step := func(to int) {
+		if to == n {
+			a.setCodeOnly(true)
+			return
+		}
+		a.showSide(sideTools[to].side)
+	}
 	switch {
+	case k.kind == kRune && k.r == '0':
+		a.setCodeOnly(true)
 	case k.kind == kRune && k.r >= '1' && int(k.r-'1') < n:
 		a.showSide(sideTools[k.r-'1'].side)
 	case k.kind == kRune && (k.r == '+' || k.r == '='):
-		a.showSide(sideTools[(i+1)%n].side)
+		step((i + 1) % (n + 1))
 	case k.kind == kRune && (k.r == '-' || k.r == '_'):
-		a.showSide(sideTools[(i+n-1)%n].side)
+		step((i + n) % (n + 1))
 	case k.kind != kEsc:
 		a.say("the pane is unchanged: Alt+r then "+sideChoices()+", or + -", false)
 	}
 }
 
+// setCodeOnly leaves the pane off the Play page, so the code has the whole
+// width, or brings it back. The choice is kept between runs.
+func (a *App) setCodeOnly(on bool) {
+	if a.cfg.CodeOnly == on {
+		if on {
+			a.say("code only · Alt+r 1-6 brings a tool back", false)
+		}
+		return
+	}
+	a.cfg.CodeOnly, a.tp.focus = on, false
+	a.saveConfig()
+	if on {
+		a.say("code only · Alt+r 1-6 brings a tool back", false)
+	}
+}
+
 // showSide puts tool s in the pane. The keys go back to the editor.
 func (a *App) showSide(s sidePane) {
+	a.setCodeOnly(false)
 	a.side, a.tp.focus = s, false
 	i, t := toolOf(s)
 	if s == sideLog {

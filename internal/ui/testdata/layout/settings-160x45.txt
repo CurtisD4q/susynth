@@ -27,8 +27,8 @@
     Reopen last set                                                                                                                                    ‹ off ›
     Screen refresh                                                                                                                                    ‹ 0 Hz ›
     Piano roll motion                                                                                                                               ‹ smooth ›
+    Play page                                                                                                                              ‹ code and a tool ›
     Viewer terminal                                                                                                                       ‹ auto: none found ›
-
 
 
 

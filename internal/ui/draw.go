@@ -227,16 +227,18 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 		names = rubyvm.LiveLoopNames(a.ed.Text())
 	}
 	if len(v.Tracks) == 0 {
-		f.text(x, y+2, "nothing playing", th.Muted, w)
 		if a.seq != nil && a.seq.Waiting() {
-			f.text(x, y+3, a.vm.Status(), th.Muted, w)
-			f.text(x, y+4, "your code runs when Ruby is ready", th.Muted, w)
+			a.emptyNote(f, x, y, w, h, "nothing playing", a.vm.Status(), "your code runs when Ruby is ready")
 		} else {
-			f.text(x, y+3, "put the cursor in a live_loop", th.Muted, w)
-			f.text(x, y+4, "and press ^E", th.Muted, w)
+			a.emptyNote(f, x, y, w, h, "nothing playing", "put the cursor in a live_loop", "and press ^E")
 		}
 		return
 	}
+	// The layout for the room (see sizes.go): full and narrow have a row
+	// of steps under each name; short and tiny are a row a track.
+	size := sizeFor(w, h, tracksNarrowW, tracksShortH)
+	slim := size == sizeNarrow || size == sizeTiny
+	steps := size == sizeFull || size == sizeNarrow
 	anySolo := false
 	for _, t := range v.Tracks {
 		anySolo = anySolo || t.Solo
@@ -245,7 +247,10 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 	for cw > 1 && 16*cw+3 > w {
 		cw--
 	}
-	if a.page == pageTracks && !a.tp.focus {
+	if slim {
+		cw = 1
+	}
+	if a.page == pageTracks && !a.tp.focus && !slim {
 		// the Tracks page has the width: the steps spread to fill it
 		for cw < 6 && 16*(cw+1)+3 <= w {
 			cw++
@@ -255,9 +260,16 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 	if th.CellW > 2 {
 		block = 4
 	}
+	if !steps {
+		block = 1
+	}
 	maxT := h / block
 	if maxT < 1 {
 		maxT = 1
+	}
+	if !steps && len(v.Tracks) > maxT && maxT > 1 {
+		maxT-- // the last row says how many more there are
+		f.text(x+1, y+h, fmt.Sprintf("+%d more", len(v.Tracks)-maxT), th.Muted, w-1)
 	}
 	playCell := -1
 	if v.Playing {
@@ -294,20 +306,31 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 		}
 		f.text(x+1, yy, fmt.Sprintf("%d", t.ID), th.Muted, 0)
 		nameW := 11
+		if slim { // the number, the name, a meter of three and M S
+			nameW = max(3, min(11, w-11))
+		}
 		shown := strings.TrimPrefix(t.Name, engine.OldPrefix)
 		f.text(x+3, yy, ":"+shown, col, nameW)
 		lx := x + 3 + nameW + 1
 		// level meter: what the loop sends to the mix, after its fader
 		mw := max(3, min(8, w-(lx-x)-12))
+		if slim {
+			mw = 3
+		}
 		trackMeter(a, f, lx, yy, mw, t.Meter)
 		cx := lx + mw + 1
 		// Everything after the meter stops at the pane's edge.
 		tag := func(s string, st style) {
+			if slim && cx+len([]rune(s)) > x+w {
+				return // whole or not at all, where every column counts
+			}
 			if cx < x+w {
 				cx = f.text(cx, yy, s, st, x+w-cx) + 1
 			}
 		}
-		tag(fmt.Sprintf("%3d%%", int(t.Level*100+0.5)), th.Muted)
+		if !slim {
+			tag(fmt.Sprintf("%3d%%", int(t.Level*100+0.5)), th.Muted)
+		}
 		if cx+3 <= x+w {
 			ms, ss := th.StepOff, th.StepOff
 			if t.Mute {
@@ -331,7 +354,9 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 		if t.LPF > 0 {
 			tag("lpf "+hzLabel(t.LPF), th.SoloTag)
 		}
-		if t.Plugin != "" {
+		if slim {
+			// no room to say what plays it
+		} else if t.Plugin != "" {
 			// a plug-in plays this loop: its name, and how it is
 			tag(a.sourceTag(t))
 		} else if src := soundName(t.Src); cx < x+w && src != "" {
@@ -340,7 +365,8 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 
 		// step grid; the playhead cell is highlighted
 		sx := x + 1
-		for c := 0; c < engine.StepCells; c++ {
+		gaps := 16*cw+4 <= w // a space after each beat, where there is room
+		for c := 0; c < engine.StepCells && steps; c++ {
 			s := th.StepOff
 			ch := '·'
 			if t.Steps[c].On {
@@ -365,7 +391,7 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 			}
 			f.put(sx, yy+1, ch, s)
 			sx += cw
-			if c%4 == 3 {
+			if c%4 == 3 && gaps {
 				sx++
 			}
 		}
@@ -382,36 +408,111 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 func (a *App) drawLog(f *frame, x, y, w, h int) {
 	th := a.th
 	if len(a.log) == 0 {
-		f.text(x, y+2, "nothing yet", th.Muted, w)
-		f.text(x, y+3, "errors, puts and cue stay here", th.Muted, w)
+		a.emptyNote(f, x, y, w, h, "nothing yet", "errors, puts and cue stay here")
 		return
 	}
-	visible := h
-	if visible < 1 {
+	if h < 1 {
 		return
 	}
 	if a.logOff > len(a.log)-1 {
 		a.logOff = len(a.log) - 1
 	}
-	bottom := len(a.log) - 1 - a.logOff
-	top := bottom - visible + 1
-	if top < 0 {
-		top = 0
-	}
-	row := 0
-	for i := top; i <= bottom && row < visible; i++ {
-		e := a.log[i]
-		yy := y + 1 + row
-		row++
+	rows := logRows(a.log[:len(a.log)-a.logOff], w, h)
+	for i, r := range rows {
+		yy := y + 1 + i
 		s := th.Text
-		if e.Kind == "err" {
+		switch r.kind {
+		case "err":
 			s = style{fg: th.ErrRow.fg, bg: th.Base.bg, bold: true}
-		} else if e.Kind == "cue" {
+		case "cue", "note":
 			s = th.Muted
 		}
-		f.text(x, yy, e.At.Format("15:04:05"), th.Muted, 8)
-		f.text(x+9, yy, e.Text, s, w-9)
+		tx := x
+		if r.at != "" {
+			f.text(x, yy, r.at, th.Muted, 8)
+			tx = x + 9
+		}
+		f.text(tx, yy, r.text, s, w-(tx-x))
 	}
+}
+
+// logRow is one row of the log as drawn.
+type logRow struct {
+	at   string // the time, on a message's first row in the wide layouts
+	kind string // the entry's kind, or "note" for a row the log adds
+	text string
+}
+
+// logRows are the rows that show the end of log in w by h cells, oldest
+// first. The layout is the room's (see sizes.go):
+//
+//	full    the time and the message, a row each
+//	narrow  no time, and a long message wraps onto the rows it needs
+//	short   as full, and a message said again and again is one row, ×N
+//	tiny    the newest message alone, wrapped, over a count of the errors
+//	        above it when there are any
+func logRows(log []logLine, w, h int) []logRow {
+	size := sizeFor(w, h, logNarrowW, logShortH)
+	wrap := size == sizeNarrow || size == sizeTiny
+	fold := size == sizeShort || size == sizeTiny
+	var out [][]logRow // newest first, each entry's rows in order
+	used := 0
+	for i := len(log) - 1; i >= 0 && used < h; i-- {
+		e := log[i]
+		n := 1
+		if fold {
+			for i > 0 && log[i-1].Text == e.Text && log[i-1].Kind == e.Kind {
+				i--
+				n++
+			}
+		}
+		text := e.Text
+		if n > 1 {
+			text += fmt.Sprintf(" ×%d", n)
+		}
+		var rows []logRow
+		if wrap {
+			for _, l := range wrapWords(text, max(4, w), max(1, h)) {
+				rows = append(rows, logRow{kind: e.Kind, text: l})
+			}
+		} else {
+			rows = []logRow{{at: e.At.Format("15:04:05"), kind: e.Kind, text: text}}
+		}
+		if len(rows) == 0 {
+			rows = []logRow{{kind: e.Kind}}
+		}
+		if size == sizeTiny {
+			// the newest alone; say what is above it when that is errors
+			errs := 0
+			for _, o := range log[:i] {
+				if o.Kind == "err" {
+					errs++
+				}
+			}
+			if errs > 0 && h > 1 {
+				note := fmt.Sprintf("%d errors above", errs)
+				if errs == 1 {
+					note = "1 error above"
+				}
+				if len(rows) > h-1 {
+					rows = rows[:h-1]
+				}
+				rows = append([]logRow{{kind: "note", text: note}}, rows...)
+			}
+			out = append(out, rows)
+			break
+		}
+		out = append(out, rows)
+		used += len(rows)
+	}
+	var flat []logRow
+	for i := len(out) - 1; i >= 0; i-- {
+		flat = append(flat, out[i]...)
+	}
+	if len(flat) > h {
+		flat = flat[len(flat)-h:]
+	}
+	return flat
 }
 
 // soundName shows what a track last played in readable form.

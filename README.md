@@ -509,13 +509,39 @@ The pane beside the code shows one tool at a time. Press `Alt+r`, then its numbe
 | `4` | the log |
 | `5` | Sounds |
 | `6` | Plug-ins |
+| `0` | nothing: the code alone, the whole width |
 
 The **Help** page (`Alt+m`) lists them too, in the Layout pane beside the keys, with a `●`
 by the one shown: `Tab` moves to it, then choose one and press `Enter`.
 
-`Alt+r` then `+` shows the next one and `Alt+r` then `-` the one before, round the ends. Alt can
+**Code only.** `Alt+r` then `0` takes the pane away, so the editor has the whole width; a
+number brings a tool back, and the top line says so while the pane is away. The choice is
+kept between runs, and is also the **Play page** row in Settings. The Tracks page has the
+track keys while the pane is away.
+
+`Alt+r` then `+` shows the next one and `Alt+r` then `-` the one before, round the ends (the
+code alone comes after the last tool). Alt can
 stay held for the second key, and `Esc` changes nothing. The first four are numbered as
 [`Alt+v`](#use-more-than-one-monitor)'s windows are. `Alt+l` still goes straight to the log and back.
+
+#### Four sizes of each tool
+
+Tracks, the piano roll, the Mixer and the log each have four layouts, and the one shown
+depends only on the room the tool has. So a tool looks the same in the pane beside the code,
+on its own page and in a [window of its own](#use-more-than-one-monitor), and the pane stays
+beside the code down to a terminal 48 columns wide.
+
+| | wide enough | too narrow |
+|---|---|---|
+| **tall enough** | full | narrow |
+| **too short** | short | tiny |
+
+| Tool | Narrow | Short | Tiny |
+|---|---|---|---|
+| **Tracks** (under 30 columns, 9 rows) | the name, a meter of three and `M` `S`; the steps a cell each | a row a track, no steps; `+N more` when they do not all fit | a row a track: the name, a meter of three, `M` `S` |
+| **Piano roll** (under 36 columns, 9 rows) | only each C is named; the last row is each loop's number in its colour | no last row, and every drum on one row | a row a loop: when it plays, not what |
+| **Mixer** (see [the Mixer page](#the-mixer-page)) | the slim upright desk, down to 24 columns | a row a strip, its fader on its side | a line a strip (name, meter, decibels, `M` `S`), the master last |
+| **Log** (under 36 columns, 6 rows) | no time, and a long message wraps | a message said again and again is one row, `×N` | the newest message, under `N errors above` when there are any |
 
 `Alt+c` gives the pane the keys, as it does for Tracks, and `Esc` gives them back to the editor:
 
@@ -560,9 +586,16 @@ loop that is playing, then the master.
   (a name, the fader and meter, the level, `m` `s` that turn to `M` `S` when on, `!!` over a
   meter that clipped), and what a strip plays, its effects and its filter are on the line
   under the desk for the strip the cursor is on. The master's controls are beside the strips
-  when there is room for both, and otherwise come in when `Tab` asks for them. Only where no
-  upright fader fits (under 40 columns or 12 rows, as in a very small pane) is each strip a
-  row, and there `←` `→` move the fader.
+  when there is room for both, and otherwise come in when `Tab` asks for them (under 40
+  columns there is no room for them: `Tab` still reaches them, and the line under the desk
+  names the one the cursor is on and its value). The desk stays upright down to 24 columns
+  and 12 rows.
+* **Smaller than that, each strip is a row**, and `↑` `↓` choose a strip while `←` `→` move its
+  fader. Where the desk is short but wide (50 columns or more) a row has the fader on its
+  side, the level, a meter and what plays the strip. Where it is narrow too it is a line:
+  the strip's number and name, a meter of three, its level in decibels and `M` `S`, with the
+  master on the last line; `↓` past the last strip goes through the master's controls, which
+  that line then shows one at a time.
 
 The master's controls are Sonic Pi's master mixer: **Volume** is the fader after the limiter,
 **Drive** pushes the mix into the limiter, and there are a high-pass and low-pass for the
@@ -696,7 +729,9 @@ the piano roll, the Mixer and the log. Press `Alt+v`, then its number, and it op
 window of your terminal: `1` Tracks, `2` the piano roll, `3` the Mixer, `4` the log (`Esc`
 changes your mind). Drag that window to the other screen. The **Help** page (`Alt+m`)
 lists the same four in its Layout pane, under A new window: `Tab` to the pane, choose one and
-press `Enter`.
+press `Enter`. A window has no footer and no menu: under its title the tool has every row and
+column, and the window can be as small as 20 columns by 6 rows, where the tool's
+[tiny layout](#four-sizes-of-each-tool) is what shows.
 
 ![The editor on one screen and the piano roll in a window of its own on the other](screenshots/monitors.png)
 
@@ -1332,7 +1367,7 @@ GVerb's). `ring_mod`, `whammy` and `pitch_shift` depart from Sonic Pi's on purpo
 | `Alt+i` / `Alt+o` | mix in the next set (it starts muted) / fade out the old set |
 | `Alt+n` / `Alt+p` | next / previous set in the set list |
 | `Alt+l` | session log in the right-hand pane (errors, `puts`, `cue`); Alt+↑↓ scrolls |
-| `Alt+r` `1`–`6` | the right-hand pane shows Tracks (1), the piano roll (2), the Mixer (3), the log (4), Sounds (5) or Plug-ins (6); `Alt+r` `+` / `-` the next / previous ([more](#change-what-the-right-hand-pane-shows)) |
+| `Alt+r` `0`–`6` | the right-hand pane shows Tracks (1), the piano roll (2), the Mixer (3), the log (4), Sounds (5) or Plug-ins (6), or goes away to leave the code alone (0); `Alt+r` `+` / `-` the next / previous ([more](#change-what-the-right-hand-pane-shows)) |
 | `Alt+x` | export MIDI (runs silently in a second sandbox; the music keeps playing) |
 | `Alt+j` / `Alt+J` | a song's next / previous section when this one ends (`Alt+}` / `Alt+{` at the next bar); `Alt+g` by name, `Alt+h` hold |
 | `Alt+w` | write the live moves (faders, filters, mutes, master, plug-in controls) at the end of the set, as code |

@@ -51,6 +51,9 @@ type Config struct {
 	// or a plug-in's control.
 	MidiMap    []MidiBinding `json:"midi_map,omitempty"`
 	SamplesDir string        `json:"samples_dir"` // "" = <data dir>/samples
+	// CodeOnly leaves the tool beside the code off the Play page: the
+	// editor has the whole width (Alt+r 0; Alt+r 1-6 brings a tool back).
+	CodeOnly bool `json:"play_code_only,omitempty"`
 	// ViewTerm opens viewer windows (Alt+v): a command with {cmd} where the
 	// viewer goes, or {cmdline} for it as one shell line; "" finds one.
 	ViewTerm string `json:"viewer_terminal"`

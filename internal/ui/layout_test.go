@@ -83,7 +83,13 @@ func checkLayout(t *testing.T, name string, a *App, w, h int) {
 	for i := range lines {
 		lines[i] = strings.TrimRight(lines[i], " ")
 	}
-	got = strings.Join(lines, "\n") + "\n"
+	checkSnapshot(t, name, strings.Join(lines, "\n")+"\n")
+}
+
+// checkSnapshot compares got with testdata/layout/name.txt, or writes it
+// with -update.
+func checkSnapshot(t *testing.T, name, got string) {
+	t.Helper()
 	path := filepath.Join("testdata", "layout", name+".txt")
 	if *update {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -96,10 +102,10 @@ func checkLayout(t *testing.T, name string, a *App, w, h int) {
 	}
 	want, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("no snapshot %s: run go test ./internal/ui -run TestLayout -update", path)
+		t.Fatalf("no snapshot %s: run go test ./internal/ui -run 'TestLayout|TestTools' -update", path)
 	}
 	if string(want) != got {
-		t.Errorf("%s changed. If that is meant, run go test ./internal/ui -run TestLayout -update\n--- want\n%s\n--- got\n%s", name, want, got)
+		t.Errorf("%s changed. If that is meant, run go test ./internal/ui -run 'TestLayout|TestTools' -update\n--- want\n%s\n--- got\n%s", name, want, got)
 	}
 }
 
@@ -125,6 +131,26 @@ func TestLayout(t *testing.T) {
 			checkLayout(t, name, a, sz[0], sz[1])
 		})
 	}
+	// The Play page where room is short: the tool beside the code in its
+	// narrow, short and tiny layouts, and the code alone.
+	for _, c := range []struct {
+		tool string
+		side sidePane
+	}{{"tracks", sideTracks}, {"roll", sideRoll}, {"mixer", sideMixer}, {"log", sideLog}} {
+		for _, sz := range [][2]int{{48, 12}, {60, 30}, {100, 14}} {
+			name := "play-" + c.tool + "-" + itoa(sz[0]) + "x" + itoa(sz[1])
+			t.Run(name, func(t *testing.T) {
+				a := sizesApp(t)
+				a.side = c.side
+				checkLayout(t, name, a, sz[0], sz[1])
+			})
+		}
+	}
+	t.Run("play-code-only-80x24", func(t *testing.T) {
+		a := layoutApp(t, "default", pagePlay)
+		a.cfg.CodeOnly = true
+		checkLayout(t, "play-code-only-80x24", a, 80, 24)
+	})
 	for _, sz := range layoutSizes {
 		name := "plug-ins-busy-" + itoa(sz[0]) + "x" + itoa(sz[1])
 		t.Run(name, func(t *testing.T) {
