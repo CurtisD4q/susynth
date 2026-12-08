@@ -245,6 +245,12 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 	for cw > 1 && 16*cw+3 > w {
 		cw--
 	}
+	if a.page == pageTracks && !a.tp.focus {
+		// the Tracks page has the width: the steps spread to fill it
+		for cw < 6 && 16*(cw+1)+3 <= w {
+			cw++
+		}
+	}
 	block := 3
 	if th.CellW > 2 {
 		block = 4
@@ -260,7 +266,7 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 	// the chosen track (Alt+c) stays in view; the loop the editor's cursor
 	// is in gets a faint marker, so the code and the pane stay linked
 	sel := -1
-	if a.tp.focus || a.viewing("tracks") { // a Tracks window always has the keys
+	if a.tp.focus || a.page == pageTracks || a.viewing("tracks") { // the Tracks page and a Tracks window always have the keys
 		sel = a.chosen(v)
 	}
 	onCursor := a.loopOnCursor()

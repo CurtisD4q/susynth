@@ -1,24 +1,24 @@
 
- ◇ susynth › ? Help · ↑↓ PgUp PgDn scroll
+ ◇ susynth › ? Help · night-drive • · no audio
  ─────────────────────────────────────────────────────────────────────────────
 
-      PAGES                                                                   █
-      m                      the pages pop-up beside the icons: ↑↓            │
-  ▶   choose, Enter open, m or Esc close                                      │
-  ≡   In the editor on Play, m types the letter: press Alt+m there.           │
-  ●   Alt+f  /  Alt+b        next / previous page                             │
-  ♪   Esc                    from any page, back to Play                      │
-  ⚙   Shortcuts are Alt+key: hold Alt and press the key (on a Mac, set        │
-  ?   Option to act as Meta).                                                 │
-  ◈   KEYS ON EACH PAGE                                                       │
-  ▮   Sets                   ↑↓ select · Enter load · a add to the set        │
-  ◆   list · n new · d delete (asks first)                                    │
-  ▣   Recordings             ↑↓ select · Enter show the path · d delete       │
-      (asks first)                                                            │
-      Sounds                 ↑↓ select · ←→ fold a group · Enter preview      │
-      or fold · i insert the example                                          │
-      Settings               ↑↓ select · ←→ change · Enter edit or reload     │
-      where it says so                                                        │
+ Keys · ↑↓ PgUp PgDn scroll · Tab: Layout         Layout · ● Tracks is shown
+ ──────────────────────────────────────────────── ─────────────────────────────
+   PAGES                                       █    BESIDE THE CODE          █
+   m                      the pages                   Tracks        ● Alt+r 1█
+   pop-up, in the middle of the screen: ↑↓            Piano roll      Alt+r 2█
+   choose, Enter open, m or Esc close                 Mixer           Alt+r 3█
+   In the editor on Play, m types the                 Log             Alt+r 4█
+   letter: press Alt+m there.                         Sounds          Alt+r 5█
+   Alt+f  /  Alt+b        next / previous             Plug-ins        Alt+r 6█
+   page                                                                      █
+   Esc                    from any page,            A NEW WINDOW             █
+   back to Play                                       Tracks          Alt+v 1█
+   Shortcuts are Alt+key: hold Alt and                Piano roll      Alt+v 2█
+   press the key (on a Mac, set Option to             Mixer           Alt+v 3█
+   act as Meta).                                      Log             Alt+v 4█
+   KEYS ON EACH PAGE                                a window takes its       █
+   Sets                   ↑↓ select ·               page's keys; q
  ─────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
 

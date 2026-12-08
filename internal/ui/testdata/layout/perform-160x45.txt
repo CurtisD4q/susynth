@@ -2,18 +2,18 @@
  ◇ susynth › ◈ Perform · set list · 3 sets
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-      ▸ Now                                                                                                                                      ▶ night-drive
-        Next                                                                                                                                            opener
-  ▶
-  ≡   ┄ Set list
-  ●       #  Set           State
-  ♪       ─  ────────────  ────────────
-  ⚙     ▶ 1  night-drive   live
-  ?       2  opener
-  ◈     ! 3  gone-missing  file missing
-  ▮
-  ◆
-  ▣
+  ▸ Now                                                                                                                                          ▶ night-drive
+    Next                                                                                                                                                opener
+
+  ┄ Set list
+      #  Set           State
+      ─  ────────────  ────────────
+    ▶ 1  night-drive   live
+      2  opener
+    ! 3  gone-missing  file missing
+
+
+
 
 
 

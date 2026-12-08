@@ -153,9 +153,12 @@ func (ss *screenSession) draw(h, w int) {
 		if rw > 0 && ss.screen.railOn {
 			ss.screen.paintRailOpen(cv, contentTop, contentBottom, ss.screen.railOpenWidth(w))
 		}
+		if ss.screen.noRail && ss.screen.railOn && len(ss.screen.rail) > 0 {
+			ss.screen.paintPagesPopup(cv, contentTop, contentBottom, w)
+		}
 	}
 	addRailHints := func(hints string) string {
-		if rw == 0 {
+		if rw == 0 && !(ss.screen.noRail && len(ss.screen.rail) > 0) {
 			return hints
 		}
 		if ss.screen.railOn {

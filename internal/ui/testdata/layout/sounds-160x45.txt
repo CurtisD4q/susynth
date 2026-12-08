@@ -2,44 +2,44 @@
  ◇ susynth › ♪ Sounds · Sonic Pi names, played by susynth's own synthesised sounds · ←→ fold a group                                   ⏎ opens or folds Synths
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-      ▾ Synths                                                                                                                                                █
-        beep                 pure sine (Sonic Pi's default)                                                                                          ▶ preview█
-  ▶     sine                 pure sine                                                                                                               ▶ preview█
-  ≡     mod_sine             sine                                                                                                                    ▶ preview█
-  ●     mod_beep             sine                                                                                                                    ▶ preview█
-  ♪     saw                  saw, gently low-passed                                                                                                  ▶ preview█
-  ⚙     mod_saw              saw                                                                                                                     ▶ preview█
-  ?     tb303                Roland TB-303 style bass (Sonic Pi's design)                                                                            ▶ preview│
-  ◈     zawa                 sync saw wobble (Sonic Pi's design)                                                                                     ▶ preview│
-  ▮     growl                growling saw and sine (Sonic Pi's design)                                                                               ▶ preview│
-  ◆     winwood_lead         Winwood lead (Sonic Pi's design)                                                                                        ▶ preview│
-  ▣     bass_foundation      saw bass (Sonic Pi's design)                                                                                            ▶ preview│
-        bass_highend         driven saw bass (Sonic Pi's design)                                                                                     ▶ preview│
-        dsaw                 two saws a tenth of a semitone apart                                                                                    ▶ preview│
-        mod_dsaw             two detuned saws                                                                                                        ▶ preview│
-        supersaw             supersaw (Sonic Pi's design)                                                                                            ▶ preview│
-        prophet              pulse-width-modulated pulses, Prophet-style                                                                             ▶ preview│
-        blade                saw with vibrato through violin formants                                                                                ▶ preview│
-        hoover               the rave hoover (Sonic Pi's design)                                                                                     ▶ preview│
-        tech_saws            stereo detuned saws through a reverb (Sonic Pi's design)                                                                ▶ preview│
-        square               square, low-passed                                                                                                      ▶ preview│
-        pulse                square                                                                                                                  ▶ preview│
-        subpulse             pulse with a sub sine (Sonic Pi's design)                                                                               ▶ preview│
-        dpulse               two pulses a tenth of a semitone apart                                                                                  ▶ preview│
-        mod_pulse            square                                                                                                                  ▶ preview│
-        chipbass             chiptune triangle bass (Sonic Pi's design)                                                                              ▶ preview│
-        chiplead             chiptune pulse lead (Sonic Pi's design)                                                                                 ▶ preview│
-        tri                  triangle                                                                                                                ▶ preview│
-        dtri                 two triangles a tenth of a semitone apart                                                                               ▶ preview│
-        mod_tri              triangle                                                                                                                ▶ preview│
-        fm                   two-operator FM                                                                                                         ▶ preview│
-        mod_fm               FM                                                                                                                      ▶ preview│
-        pretty_bell          sine-partial bell                                                                                                       ▶ preview│
-        dull_bell            dull sine-partial bell                                                                                                  ▶ preview│
-     ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ▾ Synths                                                                                                                                                    █
+    beep                 pure sine (Sonic Pi's default)                                                                                              ▶ preview█
+    sine                 pure sine                                                                                                                   ▶ preview█
+    mod_sine             sine                                                                                                                        ▶ preview█
+    mod_beep             sine                                                                                                                        ▶ preview█
+    saw                  saw, gently low-passed                                                                                                      ▶ preview█
+    mod_saw              saw                                                                                                                         ▶ preview█
+    tb303                Roland TB-303 style bass (Sonic Pi's design)                                                                                ▶ preview│
+    zawa                 sync saw wobble (Sonic Pi's design)                                                                                         ▶ preview│
+    growl                growling saw and sine (Sonic Pi's design)                                                                                   ▶ preview│
+    winwood_lead         Winwood lead (Sonic Pi's design)                                                                                            ▶ preview│
+    bass_foundation      saw bass (Sonic Pi's design)                                                                                                ▶ preview│
+    bass_highend         driven saw bass (Sonic Pi's design)                                                                                         ▶ preview│
+    dsaw                 two saws a tenth of a semitone apart                                                                                        ▶ preview│
+    mod_dsaw             two detuned saws                                                                                                            ▶ preview│
+    supersaw             supersaw (Sonic Pi's design)                                                                                                ▶ preview│
+    prophet              pulse-width-modulated pulses, Prophet-style                                                                                 ▶ preview│
+    blade                saw with vibrato through violin formants                                                                                    ▶ preview│
+    hoover               the rave hoover (Sonic Pi's design)                                                                                         ▶ preview│
+    tech_saws            stereo detuned saws through a reverb (Sonic Pi's design)                                                                    ▶ preview│
+    square               square, low-passed                                                                                                          ▶ preview│
+    pulse                square                                                                                                                      ▶ preview│
+    subpulse             pulse with a sub sine (Sonic Pi's design)                                                                                   ▶ preview│
+    dpulse               two pulses a tenth of a semitone apart                                                                                      ▶ preview│
+    mod_pulse            square                                                                                                                      ▶ preview│
+    chipbass             chiptune triangle bass (Sonic Pi's design)                                                                                  ▶ preview│
+    chiplead             chiptune pulse lead (Sonic Pi's design)                                                                                     ▶ preview│
+    tri                  triangle                                                                                                                    ▶ preview│
+    dtri                 two triangles a tenth of a semitone apart                                                                                   ▶ preview│
+    mod_tri              triangle                                                                                                                    ▶ preview│
+    fm                   two-operator FM                                                                                                             ▶ preview│
+    mod_fm               FM                                                                                                                          ▶ preview│
+    pretty_bell          sine-partial bell                                                                                                           ▶ preview│
+    dull_bell            dull sine-partial bell                                                                                                      ▶ preview│
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-      use_synth :name, then play notes; each plays the nearest susynth voice
-      Enter or ←→ opens and folds this group
+  use_synth :name, then play notes; each plays the nearest susynth voice
+  Enter or ←→ opens and folds this group
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
 

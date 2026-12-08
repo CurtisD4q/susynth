@@ -189,7 +189,12 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 			s.Dock = []mint.Section{{Rows: []mint.Row{mint.Note(line), mint.Note(how)}}}
 		}
 	case pageHelp:
-		s.Context = a.pageInfo
+		// Two panes: the keys, which scroll, and beside them the Layout
+		// rows (they were a page of their own). Tab goes from one to the
+		// other; a page of rows to choose could not also be scrolled past.
+		s.TopTitle = "Keys"
+		s.TopInfo = func() string { return "↑↓ PgUp PgDn scroll · Tab: Layout" }
+		s.TopWidth = 0.66
 		var rows []mint.Row
 		if a.version != "" {
 			rows = append(rows, mint.Note("susynth "+a.version), mint.Spacer())
@@ -207,6 +212,14 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 			}
 		}
 		s.Sections = []mint.Section{{Rows: rows}}
+		s.Panes = []*mint.Pane{{
+			Title: "Layout", Beside: true, Width: 1 - s.TopWidth,
+			Sections: []mint.Section{a.layoutSection()},
+			Info: func() string {
+				_, t := toolOf(a.side)
+				return "● " + t.title + " is shown"
+			},
+		}}
 	}
 }
 

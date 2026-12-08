@@ -2,30 +2,30 @@
  ◇ susynth › ▮ Mixer · night-drive • · no audio
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-          1 drums   2 bass    3 hats    4 keys    5 lead         │ MASTER     │ Master controls
-          a4        a4        a4        ◆ Dexed   ◌ Surge …      │ the output │
-  ▶       no fx     no fx     no fx     no fx     no fx          │ limit -8.0 │ Volume                 100%
-  ≡           clip              ▾                 1 more ›       │            │ Drive                   50%
-  ●         ·  ▔·     ·  ··     ·  ··     ●  ··     ·  ··        │   ·  ··    │ High-pass               off
-  ♪     0   ●  █▄     ·  ··     ●  ··     ┃  ··     ●  ··        │   ●  ▇·    │ Low-pass                off
-  ⚙         ┃  ██     ●  ··     ┃  ··     ┃  ··     ┃  ··        │   ┃  █·    │ Mono                    off
-  ?    -6   ┃  ██     ┃  ··     ┃  ··     ┃  ▁·     ┃  ··        │   ┃  █▇    │ Swap channels           off
-  ◈   -12   ┃  ██     ┃  ··     ┃  ··     ┃  █▃     ┃  ··        │   ┃  ██    │ Limiter                  on
-  ▮         ┃  ██     ┃  ▄·     ┃  ··     ┃  ██     ┃  ··        │   ┃  ██    │ Reset                 Enter
-  ◆         ┃  ██     ┃  █▁     ┃  ··     ┃  ██     ┃  ··        │   ┃  ██    │
-  ▣         ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··        │   ┃  ██    │ Tab: these ⇄ the strips
-      -24   ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··        │   ┃  ██    │
-            ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··        │   ┃  ██    │
-            ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··        │   ┃  ██    │
-      -36   ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··        │   ┃  ██    │
-            ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··        │   ┃  ██    │
-      off   ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··        │   ┃  ██    │
-          0.0 dB    -3.7 dB   0.0 dB    +2.3 dB   0.0 dB         │ 0.0 dB     │
-          mute solo mute solo MUTE solo mute solo mute solo      │ peak 0     │
-          lp open   lp 4.8k   lp open   lp open   lp open        │ 9 voices   │
+      1 drums   2 bass    3 hats    4 keys    5 lead             │ MASTER     │ Master controls
+      a4        a4        a4        ◆ Dexed   ◌ Surge …          │ the output │
+      no fx     no fx     no fx     no fx     no fx              │ limit -8.0 │ Volume                 100%
+          clip              ▾                 1 more ›           │            │ Drive                   50%
+        ·  ▔·     ·  ··     ·  ··     ●  ··     ·  ··            │   ·  ··    │ High-pass               off
+    0   ●  █▄     ·  ··     ●  ··     ┃  ··     ●  ··            │   ●  ▇·    │ Low-pass                off
+        ┃  ██     ●  ··     ┃  ··     ┃  ··     ┃  ··            │   ┃  █·    │ Mono                    off
+   -6   ┃  ██     ┃  ··     ┃  ··     ┃  ▁·     ┃  ··            │   ┃  █▇    │ Swap channels           off
+  -12   ┃  ██     ┃  ··     ┃  ··     ┃  █▃     ┃  ··            │   ┃  ██    │ Limiter                  on
+        ┃  ██     ┃  ▄·     ┃  ··     ┃  ██     ┃  ··            │   ┃  ██    │ Reset                 Enter
+        ┃  ██     ┃  █▁     ┃  ··     ┃  ██     ┃  ··            │   ┃  ██    │
+        ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··            │   ┃  ██    │ Tab: these ⇄ the strips
+  -24   ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··            │   ┃  ██    │
+        ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··            │   ┃  ██    │
+        ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··            │   ┃  ██    │
+  -36   ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··            │   ┃  ██    │
+        ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··            │   ┃  ██    │
+  off   ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··            │   ┃  ██    │
+      0.0 dB    -3.7 dB   0.0 dB    +2.3 dB   0.0 dB             │ 0.0 dB     │
+      mute solo mute solo MUTE solo mute solo mute solo          │ peak 0     │
+      lp open   lp 4.8k   lp open   lp open   lp open            │ 9 voices   │
                                                                  │            │
-     :hats at 100% · u mute · s solo · , . close and open its filter · 0 back to 100% · Alt+w on Play writes
-     the moves as code
+ :hats at 100% · u mute · s solo · , . close and open its filter · 0 back to 100% · Alt+w on Play writes the
+ moves as code
 
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off

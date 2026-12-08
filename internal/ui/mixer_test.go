@@ -11,7 +11,7 @@ func deskApp(t *testing.T, wide bool) *App {
 	t.Helper()
 	a := layoutApp(t, "default", pageMixer)
 	busyDesk(a)
-	w, h := 80, 24
+	w, h := 80, 18 // too short for an upright fader: a row for each strip
 	if wide {
 		w, h = 140, 40
 	}
@@ -106,8 +106,9 @@ func TestMixerStripKeys(t *testing.T) {
 	}
 }
 
-// On a narrow screen the desk is one list: the strips, then the master's
-// controls; left and right move whatever is selected.
+// On a screen too small for upright faders the desk is one list: the
+// strips, then the master's controls; left and right move whatever is
+// selected.
 func TestMixerRowsKeys(t *testing.T) {
 	a := deskApp(t, false)
 	a.mixerKey(key{kind: kDown}) // bass
@@ -146,7 +147,63 @@ func TestMixerShowsWhatIsPlaying(t *testing.T) {
 	if hint := a.mixerHint(); !strings.Contains(hint, "would not load") || !strings.Contains(hint, ":prophet") {
 		t.Errorf("the hint for a stand-in: %q", hint)
 	}
-	if hint := strings.Join(a.drawText(80, 24), "\n"); !strings.Contains(hint, "! Vital") || !strings.Contains(hint, "limiting") {
-		t.Errorf("the narrow desk:\n%s", hint)
+	if hint := strings.Join(a.drawText(80, 18), "\n"); !strings.Contains(hint, "! Vital") || !strings.Contains(hint, "limiting") {
+		t.Errorf("the desk in rows:\n%s", hint)
+	}
+}
+
+// Narrower or shorter than the full desk, the Mixer stays a desk: the
+// faders upright, the strips drawn closer, with what the full desk writes
+// over and under each strip said on the line under it for the strip the
+// cursor is on. The arrows work as on the full desk, and Tab brings the
+// master's controls in beside the strips.
+func TestMixerSlimsButStaysUpright(t *testing.T) {
+	a := layoutApp(t, "default", pageMixer)
+	busyDesk(a)
+	for _, sz := range [][2]int{{80, 24}, {60, 20}, {120, 20}, {99, 40}} {
+		text := strings.Join(a.drawText(sz[0], sz[1]), "\n")
+		if !a.ps.wide || !a.ps.slim {
+			t.Fatalf("%dx%d: upright %v, slim %v", sz[0], sz[1], a.ps.wide, a.ps.slim)
+		}
+		if n := strings.Count(text, "┃"); n < 20 {
+			t.Errorf("%dx%d: %d cells of upright fader:\n%s", sz[0], sz[1], n, text)
+		}
+		for _, want := range []string{"MASTER", "!!", "lim -", "-3.7", "+2.3", "-12", "off"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("%dx%d: the slim desk should show %q\n%s", sz[0], sz[1], want, text)
+			}
+		}
+		if strings.Contains(text, "━━━") {
+			t.Errorf("%dx%d: a fader lies on its side:\n%s", sz[0], sz[1], text)
+		}
+	}
+	text := strings.Join(a.drawText(80, 24), "\n")
+	for _, name := range []string{"drums", "bass", "hats", "keys", "lead", "pad"} {
+		if !strings.Contains(text, name) {
+			t.Errorf("80x24: no strip for %s:\n%s", name, text)
+		}
+	}
+	if strings.Contains(text, "Master controls") {
+		t.Errorf("the master's controls are shown before Tab asks:\n%s", text)
+	}
+	// the arrows are the full desk's: ←→ a strip, ↑↓ its fader
+	a.mixerKey(key{kind: kRight})
+	a.mixerKey(key{kind: kDown})
+	if got := track(a, "bass").Level; a.ps.strip != 1 || got > 0.62 {
+		t.Errorf("→ then ↓: strip %d, bass at %v", a.ps.strip, got)
+	}
+	a.ps.strip = 5 // pad, whose plug-in is missing
+	if hint := a.mixerHint(); !strings.Contains(hint, "! Vital") || !strings.Contains(hint, "no fx") || !strings.Contains(hint, "6 :pad") {
+		t.Errorf("the line under the slim desk: %q", hint)
+	}
+	a.mixerKey(key{kind: kTab})
+	text = strings.Join(a.drawText(80, 24), "\n")
+	if !strings.Contains(text, "Master controls") || !strings.Contains(text, "Swap channels") || !strings.Contains(text, "┃") {
+		t.Errorf("Tab brings the master's controls beside the strips:\n%s", text)
+	}
+	// with room for every strip beside them, they are always there
+	a.mixerKey(key{kind: kTab})
+	if text = strings.Join(a.drawText(120, 20), "\n"); !strings.Contains(text, "Master controls") {
+		t.Errorf("120x20 has room for the master's controls:\n%s", text)
 	}
 }

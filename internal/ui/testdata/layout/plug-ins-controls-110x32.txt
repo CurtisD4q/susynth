@@ -2,18 +2,11 @@
  ◇ susynth › ◆ Plug-ins · 4 in this set · 4 instruments and 1 effect installed
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-     Dexed · FM synth · 4 controls
-      Cutoff                         ━━━━━━━━●·············         0.4
-  ▶   Resonance                      ●·····················           0
-  ≡   Algorithm                      ●·····················           0
-  ●   Lfo Rate                       ━━━━━━━●··············          35
-  ♪
-  ⚙
-  ?
-  ◈
-  ▮
-  ◆
-  ▣
+ Dexed · FM synth · 4 controls
+  Cutoff                         ━━━━━━━━●·············         0.4
+  Resonance                      ●·····················           0
+  Algorithm                      ●·····················           0
+  Lfo Rate                       ━━━━━━━●··············          35
 
 
 
@@ -25,8 +18,15 @@
 
 
 
-      Cutoff: from 0 to 1, starts at 1 · ←→ change (Shift: more) · Enter type a value · Tab next group · f
-      favourite · h Play strip · t kind · i into your set · s presets · w window · / search · Esc back
+
+
+
+
+
+
+
+  Cutoff: from 0 to 1, starts at 1 · ←→ change (Shift: more) · Enter type a value · Tab next group · f
+  favourite · h Play strip · t kind · i into your set · s presets · w window · / search · Esc back
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ○●○○   ○ rec off
 

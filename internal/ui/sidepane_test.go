@@ -1,6 +1,7 @@
 package ui
 
 import (
+	mint "github.com/CurtisD4q/min-kit"
 	"os"
 	"strings"
 	"testing"
@@ -68,7 +69,10 @@ func TestMixerInThePane(t *testing.T) {
 	if !a.tp.focus {
 		t.Fatal("Alt+c gives the Mixer in the pane the keys")
 	}
-	press(a, key{kind: kDown}, rk('u')) // the second strip: bass
+	if !a.sideps.wide || !a.sideps.slim {
+		t.Fatal("the Mixer in the pane is the slim desk, its faders upright")
+	}
+	press(a, key{kind: kRight}, rk('u')) // the second strip: bass
 	if !track(a, "bass").Mute {
 		t.Error("u in the pane mutes the strip under its cursor")
 	}
@@ -133,21 +137,34 @@ func TestPlugInsInThePane(t *testing.T) {
 	}
 }
 
-// The Layout page lists the pane's tools, then the pages that open in a
-// window; it says which tool the pane shows, and Enter on a window runs
-// the terminal.
-func TestLayoutPage(t *testing.T) {
+// The Help page has the Layout rows (they were a page of their own) in a
+// pane beside the keys: the pane's tools, then the pages that open in a
+// window; it says which tool the pane shows, Tab is left to Mint to reach
+// it, and Enter on a window runs the terminal.
+func TestLayoutIsOnTheHelpPage(t *testing.T) {
 	a := viewApp(t)
-	s := a.screen(pageLayout)
-	if len(s.Sections) != 2 || len(s.Sections[0].Rows) != len(sideTools) || len(s.Sections[1].Rows) != len(viewPages)+1 {
-		t.Fatalf("the pane's tools, then a row per window and a note: %d sections", len(s.Sections))
+	s := a.screen(pageHelp)
+	if len(s.Panes) != 1 || s.Panes[0].Title != "Layout" || s.TopTitle != "Keys" {
+		t.Fatalf("the keys, and a Layout pane beside them: %q and %d panes", s.TopTitle, len(s.Panes))
 	}
-	if pageNames[pageLayout] != "Layout" || len(pageIcons) != int(numPages) {
-		t.Error("Layout is a page, with an icon")
+	// two headings and a spacer, the pane's tools, a row per window and a note
+	if rows := s.Panes[0].Sections[0].Rows; len(rows) != 3+len(sideTools)+len(viewPages)+1 {
+		t.Fatalf("the Layout pane has %d rows", len(rows))
+	}
+	if a.grab(nil, &mint.Key{Name: "\t"}) {
+		t.Error("susynth took Tab on Help, so the Layout rows cannot be reached")
+	}
+	for _, n := range pageNames {
+		if n == "Layout" {
+			t.Error("Layout is still a page")
+		}
+	}
+	if len(pageIcons) != int(numPages) {
+		t.Error("every page has an icon")
 	}
 	a.showSide(sideSounds)
-	if a.side != sideSounds || !strings.Contains(a.pageInfo(), "Sounds") {
-		t.Errorf("the page says what the pane shows: %q", a.pageInfo())
+	if a.side != sideSounds || !strings.Contains(s.Panes[0].Info(), "Sounds") {
+		t.Errorf("the pane says what is beside the code: %q", s.Panes[0].Info())
 	}
 	// what Enter on a row runs: with a terminal named, no question first
 	dir := t.TempDir()

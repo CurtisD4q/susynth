@@ -2,18 +2,18 @@
  ◇ susynth › ● Recordings · night-drive • · no audio
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-     Recordings · 2 recorded …  ⏎ opens set-20261120-2100.wav  Details
-     ───────────────────────────────────────────────────────── ──────────────────────────────────────────────
-  ▶      File                   Length     Size                set-20261120-2100.wav
-  ≡      ─────────────────────  ──────  ───────                3:25 · 37.5 MB
-  ●    ▸ set-20261120-2100.wav    3:25  37.5 MB                recorded 2026-11-20 21:00
-  ♪      set-20261119-2200.mid    midi      4 B
-  ⚙                                                            WAV audio, 16-bit stereo at 48000 Hz
-  ?
-  ◈                                                            /tmp/susynth-layout/data/recordings/set-20261…
-  ▮
-  ◆
-  ▣
+ Recordings · 2 recorded · …  ⏎ opens set-20261120-2100.wav  Details
+ ─────────────────────────────────────────────────────────── ────────────────────────────────────────────────
+     File                   Length     Size                  set-20261120-2100.wav
+     ─────────────────────  ──────  ───────                  3:25 · 37.5 MB
+   ▸ set-20261120-2100.wav    3:25  37.5 MB                  recorded 2026-11-20 21:00
+     set-20261119-2200.mid    midi      4 B
+                                                             WAV audio, 16-bit stereo at 48000 Hz
+
+                                                             /tmp/susynth-layout/data/recordings/set-2026112…
+
+
+
 
 
 

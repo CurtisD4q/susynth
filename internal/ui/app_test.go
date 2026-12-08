@@ -182,8 +182,8 @@ func TestPageKeysSkipTheEditor(t *testing.T) {
 	}
 	a.page = pagePlay
 	a.handleKey(key{kind: kRune, r: 'b', alt: true})
-	if a.page != pageLayout {
-		t.Fatalf("Alt+b from Play -> page %d, want Layout, the last page", a.page)
+	if a.page != pageRoll {
+		t.Fatalf("Alt+b from Play -> page %d, want the piano roll, the last page", a.page)
 	}
 	a.handleKey(key{kind: kRune, r: 'f', alt: true})
 	if a.page != pagePlay {
@@ -278,15 +278,19 @@ func TestTheTrailAndThePageIcons(t *testing.T) {
 	if strings.Contains(screen, "Shift+arrows select") {
 		t.Fatalf("the hint line is still drawn:\n%s", screen)
 	}
-	// The top line is the trail; the pages are icons down the left, and
-	// Esc m opens them as Mint's pop-up from the editor.
+	// The top line is the trail. There are no page icons down the left:
+	// the page has every column, and Esc m opens the pages as Mint's
+	// pop-up from the editor.
 	if !strings.Contains(rows[1], "susynth › ▶ Play") {
 		t.Errorf("trail %q", rows[1])
 	}
-	for _, icon := range pageIcons {
-		if !strings.Contains(screen, icon) {
-			t.Errorf("no %s icon:\n%s", icon, screen)
+	for _, icon := range pageIcons[1:] {
+		if strings.Contains(strings.Join(rows[3:], "\n"), "  "+icon+"  ") {
+			t.Errorf("the %s icon is drawn down the left:\n%s", icon, screen)
 		}
+	}
+	if x := strings.Index(rows[4], "Editor"); x < 0 || len([]rune(rows[4][:x])) > 3 {
+		t.Errorf("the editor does not start at the left edge: %q", rows[4])
 	}
 	if strings.Contains(screen, "Recordings") {
 		t.Errorf("the shut pages show their names:\n%s", screen)

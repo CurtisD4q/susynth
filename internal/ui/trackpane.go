@@ -70,7 +70,12 @@ func (a *App) chosen(v engine.View) int {
 }
 
 // tracksKey is a key while the Tracks pane has the keys.
-func (a *App) tracksKey(k key) {
+func (a *App) tracksKey(k key) { a.tracksKeyOn(k, false) }
+
+// tracksKeyOn is a key for the tracks: in the pane beside the code or a
+// window, or (page) on the Tracks page, which always has the keys and
+// whose Esc is the page's own.
+func (a *App) tracksKeyOn(k key, page bool) {
 	v := a.eng.Snapshot()
 	i := a.chosen(v)
 	isRune := func(rs ...rune) bool {
@@ -82,7 +87,7 @@ func (a *App) tracksKey(k key) {
 		return false
 	}
 	switch {
-	case k.kind == kEsc:
+	case k.kind == kEsc && !page:
 		a.tp.focus = false
 		a.say("keys back to the editor", false)
 		return
@@ -91,6 +96,10 @@ func (a *App) tracksKey(k key) {
 		return
 	}
 	if i < 0 {
+		if page {
+			a.say("nothing playing to choose: ^P plays the set", false)
+			return
+		}
 		a.tp.focus = false
 		a.say("nothing playing: keys back to the editor", false)
 		return
@@ -145,12 +154,17 @@ func (a *App) tracksKey(k key) {
 	case k.kind == kEnter:
 		if a.gotoLoop(t.Name) {
 			a.tp.focus = false
+			if page {
+				a.gotoPage(pagePlay)
+			}
 			a.say(":"+name+" in the code", false)
 		} else {
 			a.say(":"+name+" is not in the code", true)
 		}
 	default:
-		a.say("tracks have the keys: Esc goes back to the editor", false)
+		if !page {
+			a.say("tracks have the keys: Esc goes back to the editor", false)
+		}
 	}
 }
 

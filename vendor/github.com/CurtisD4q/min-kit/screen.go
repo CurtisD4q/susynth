@@ -41,6 +41,8 @@ type Screen struct {
 	zoomOf     *Screen     // set on a zoomed pane: the screen it is a pane of
 	float      *floatState // the pane floating over the screen, or nil (float.go)
 	railOn     bool        // the rail has the keys (m)
+	noRail     bool        // no icons down the left: the pages are a pop-up in the middle (App.NoRail)
+	railLeft   int         // the pop-up's left edge, as last drawn
 	railSel    int         // the page selected in the rail
 	railW      int         // columns the rail took, as last drawn
 	railOpenW  int         // columns the open pop-up reaches (its right edge), as last drawn

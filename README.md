@@ -194,9 +194,17 @@ The screen has four parts (see the picture at the top):
 * **Transport bar** (bottom): playing or stopped, tempo, bar and beat, recording, Link, and
   the song section playing. While `Esc` is waiting for a shortcut it shows `Esc…`.
 
-The pages are icons down the left: Play, Sets, Recordings, Sounds, Settings, Help, Perform,
-Mixer and Plug-ins. Press `m` to open them as a pop-up (in the editor on Play, where `m`
-types the letter, press `Alt+m`), or step through them with `Alt+f` and `Alt+b`.
+The pages are Play, Sets, Recordings, Sounds, Settings, Help, Perform, Mixer, Plug-ins, Tracks
+and Piano roll. Press `m` to open them as a pop-up in the middle of the screen (in the editor
+on Play, where `m` types the letter, press `Alt+m`): `↑` `↓` choose one and `Enter` opens it.
+Or step through them with `Alt+f` and `Alt+b`. Nothing is drawn down the left of a page: a
+page has the whole width.
+
+**Tracks** and **Piano roll** are the two tools the pane beside the code shows first, each
+with a page to itself. On the Tracks page the keys are the tracks' without `Alt+c` first:
+`↑` `↓` choose a track, `←` `→` move its level, `u` mutes, `s` solos, `,` `.` close and open
+its filter, `k` stops it, and `Enter` goes to its `live_loop` in the code. The steps spread
+to fill the width. The Piano roll page shows more beats of the past the wider it is.
 
 ### 2. Play the starter set
 
@@ -502,8 +510,8 @@ The pane beside the code shows one tool at a time. Press `Alt+r`, then its numbe
 | `5` | Sounds |
 | `6` | Plug-ins |
 
-The **Layout** page (`Alt+m`) lists them too, with a `●` by the one shown: choose one and
-press `Enter`.
+The **Help** page (`Alt+m`) lists them too, in the Layout pane beside the keys, with a `●`
+by the one shown: `Tab` moves to it, then choose one and press `Enter`.
 
 `Alt+r` then `+` shows the next one and `Alt+r` then `-` the one before, round the ends. Alt can
 stay held for the second key, and `Esc` changes nothing. The first four are numbered as
@@ -511,7 +519,8 @@ stay held for the second key, and `Esc` changes nothing. The first four are numb
 
 `Alt+c` gives the pane the keys, as it does for Tracks, and `Esc` gives them back to the editor:
 
-* **Mixer**: the [Mixer page](#the-mixer-page)'s keys. A narrow pane shows a row for each strip.
+* **Mixer**: the [Mixer page](#the-mixer-page)'s keys. In the pane it is the slim desk: the
+  faders upright, the strips close together.
 * **Sounds**: `↑` `↓` choose, `Enter` plays a preview, `←` `→` fold a group, `i` puts the example
   at the end of your set.
 * **Plug-ins**: the plug-ins your set plays. `Enter` opens one's controls, laid out and with
@@ -535,7 +544,7 @@ loop that is playing, then the master.
   sound. For a plug-in that is `◆ name` when it is ready, `◌ name` while it loads or
   restarts, and `! name` when it would not load and `:prophet` is standing in.
 * **The fader** is drawn like every slider, the plug-ins' controls too: a line up to a knob `●`,
-  then dots (upright on a wide screen). **The meter** is
+  then dots, upright. **The meter** is
   solid blocks: the peak in green, amber near the top and red at full scale, the average
   beside it, a tick where the peak was held, and `clip` when the strip went over full scale.
   It shows what the loop sends to the mix, after its fader and mute.
@@ -546,7 +555,14 @@ loop that is playing, then the master.
 * **The master strip** is last: its fader is Volume, its meter is the output, and it says
   how many decibels the limiter is holding the mix down by. `Tab` moves to the master's
   controls and back.
-* On a screen narrower than 100 columns each strip is a row, and `←` `→` move the fader.
+* **On a smaller screen the desk slims, and stays a desk.** Under 100 columns, or 17 rows of
+  page, the faders stay upright and the keys stay the same; the strips draw closer together
+  (a name, the fader and meter, the level, `m` `s` that turn to `M` `S` when on, `!!` over a
+  meter that clipped), and what a strip plays, its effects and its filter are on the line
+  under the desk for the strip the cursor is on. The master's controls are beside the strips
+  when there is room for both, and otherwise come in when `Tab` asks for them. Only where no
+  upright fader fits (under 40 columns or 12 rows, as in a very small pane) is each strip a
+  row, and there `←` `→` move the fader.
 
 The master's controls are Sonic Pi's master mixer: **Volume** is the fader after the limiter,
 **Drive** pushes the mix into the limiter, and there are a high-pass and low-pass for the
@@ -678,8 +694,9 @@ This set is `examples/song.rb`.
 Any of four parts of susynth can have a window of its own, to put on another monitor: Tracks,
 the piano roll, the Mixer and the log. Press `Alt+v`, then its number, and it opens in a new
 window of your terminal: `1` Tracks, `2` the piano roll, `3` the Mixer, `4` the log (`Esc`
-changes your mind). Drag that window to the other screen. The **Layout** page (`Alt+m`)
-lists the same four under New window: choose one and press `Enter`.
+changes your mind). Drag that window to the other screen. The **Help** page (`Alt+m`)
+lists the same four in its Layout pane, under A new window: `Tab` to the pane, choose one and
+press `Enter`.
 
 ![The editor on one screen and the piano roll in a window of its own on the other](screenshots/monitors.png)
 
@@ -697,7 +714,7 @@ lists the same four under New window: choose one and press `Enter`.
 
 ![The Mixer in a window of its own](screenshots/viewer-mixer.png)
 
-Inside tmux, or in kitty or WezTerm with their remote control on, the Layout page also
+Inside tmux, or in kitty or WezTerm with their remote control on, the Layout pane also
 asks whether to open it **beside this one**: in a new pane of the same terminal, next to the
 editor. Over ssh, where there is no window to open, `Alt+v` does that without asking. If you have
 named a Viewer terminal in Settings, that is used and nothing is asked.
@@ -784,7 +801,7 @@ instrument and effect installed, with its maker; the line at the bottom says whe
 * **`w` opens a plug-in the set plays in a window of its own**, for another monitor: its
   controls and presets, the loops that play it with their meters, and the same keys as
   here; `Enter` types a value in the window itself. `q` closes it. The [Layout
-  page](#use-more-than-one-monitor) lists them too. From a terminal: `susynth view
+  pane on Help](#use-more-than-one-monitor) lists them too. From a terminal: `susynth view
   plugin:Dexed`.
 
 ![Dexed in a window of its own: the loop that plays it with its meter, then its controls, and a value being typed for Resonance](screenshots/plugin-window.png)
@@ -1319,7 +1336,7 @@ GVerb's). `ring_mod`, `whammy` and `pitch_shift` depart from Sonic Pi's on purpo
 | `Alt+x` | export MIDI (runs silently in a second sandbox; the music keeps playing) |
 | `Alt+j` / `Alt+J` | a song's next / previous section when this one ends (`Alt+}` / `Alt+{` at the next bar); `Alt+g` by name, `Alt+h` hold |
 | `Alt+w` | write the live moves (faders, filters, mutes, master, plug-in controls) at the end of the set, as code |
-| `m` | The pages pop-up beside the icons: ↑↓ choose, Enter open, `m` or `Esc` close. In the editor, press `Alt+m` |
+| `m` | The pages pop-up, in the middle of the screen: ↑↓ choose, Enter open, `m` or `Esc` close. In the editor, press `Alt+m` |
 | `Alt+f` / `Alt+b` | next / previous page · `Esc` alone goes back to Play |
 
 **Alt shortcuts** (`Alt+m`, `Alt+r`, `Alt+u`, `Alt+Enter`…): hold `Alt` and press the key. On a
@@ -1382,7 +1399,7 @@ provenance and licences in `internal/rubyvm/LICENSES`).
   and x/sys.
 * [min-kit](https://github.com/CurtisD4q/min-kit), pmin's terminal interface kit: it runs
   the terminal and draws everything around susynth's panes (the trail along the top, the
-  page icons and pop-up, the pane titles, the footer and the pop-ups), the same way it does
+  pages pop-up, the pane titles, the footer and the pop-ups), the same way it does
   for pmin's other programs. susynth draws inside its panes and keeps its own keys.
 * [min-base](https://github.com/CurtisD4q/min-base), the first layer of the pmin foundation:
   wording (`text`), cleaning text before it reaches the terminal (`clean`) and keeping paths

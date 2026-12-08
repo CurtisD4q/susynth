@@ -30,11 +30,12 @@ const (
 	pagePerform
 	pageMixer
 	pagePlugins
-	pageLayout
+	pageTracks
+	pageRoll
 	numPages
 )
 
-var pageNames = [numPages]string{"Play", "Sets", "Recordings", "Sounds", "Settings", "Help", "Perform", "Mixer", "Plug-ins", "Layout"}
+var pageNames = [numPages]string{"Play", "Sets", "Recordings", "Sounds", "Settings", "Help", "Perform", "Mixer", "Plug-ins", "Tracks", "Piano roll"}
 
 // pageStep reports +1 or -1 for a next/previous page key, otherwise 0.
 // Alt+f / Alt+b (and Alt+f / Alt+b) are the pair to use: f and b are
@@ -79,6 +80,7 @@ type pageState struct {
 	strip  int
 	master bool
 	wide   bool
+	slim   bool // side by side, drawn close for a narrow screen
 
 	// the Plug-ins page: the table the cursor is in, the plug-in whose
 	// controls are open ("" for the lists), what is searched for, and the
@@ -433,6 +435,8 @@ func (a *App) pageKey(k key) {
 		}
 	case pageMixer:
 		a.mixerKey(k)
+	case pageTracks:
+		a.tracksKeyOn(k, true)
 	case pageHelp:
 		a.ps.top = moveSel(a.ps.top, len(helpLines), k)
 	case pagePerform:
@@ -474,7 +478,7 @@ type helpLine struct {
 
 var helpLines = []helpLine{
 	{head: true, text: "PAGES"},
-	{key: "m", text: "the pages pop-up beside the icons: ↑↓ choose, Enter open, m or Esc close"},
+	{key: "m", text: "the pages pop-up, in the middle of the screen: ↑↓ choose, Enter open, m or Esc close"},
 	{text: "In the editor on Play, m types the letter: press Alt+m there."},
 	{key: "Alt+f  /  Alt+b", text: "next / previous page"},
 	{key: "Esc", text: "from any page, back to Play"},
@@ -484,11 +488,12 @@ var helpLines = []helpLine{
 	{key: "Recordings", text: "↑↓ select · Enter show the path · d delete (asks first)"},
 	{key: "Sounds", text: "↑↓ select · ←→ fold a group · Enter preview or fold · i insert the example"},
 	{key: "Settings", text: "↑↓ select · ←→ change · Enter edit or reload where it says so"},
-	{key: "Help", text: "↑↓ PgUp PgDn scroll"},
+	{key: "Help", text: "↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the code, or opens a page in a window of its own"},
 	{key: "every page but Play", text: "m the pages · ^Q quit"},
 	{key: "Perform", text: "Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder · d remove"},
 	{key: "Mixer", text: "←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% · Tab the master's controls"},
-	{key: "Layout", text: "↑↓ select · Enter shows a tool in the pane beside the code, or opens a page in a window of its own"},
+	{key: "Tracks", text: "↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · 0 back to 100% · k stop · Enter: its code on Play"},
+	{key: "Piano roll", text: "the notes as they play; nothing to press but ^P ^G ^R"},
 	{key: "Plug-ins", text: "Enter on one installed adds it to a loop · → or Enter: its controls · w its own window · p play · / search · r look again · x restart · l reload its preset"},
 	{key: "goto_section :chorus", text: "send the song to a section when this one ends (at: :bar sooner, hold: true to stay there)"},
 	{key: "stretch_mode: :beats", text: "with pitch_stretch: — keep drum hits sharp; :tones for melodies and voices; off is Sonic Pi's grains"},
@@ -622,10 +627,7 @@ func (a *App) pageInfo() string {
 		}
 		return fmt.Sprintf("%d in this set · %s installed", len(a.plugSetRows()), plugCount(a.plugs.Found()))
 	case pageHelp:
-		return "↑↓ PgUp PgDn scroll"
-	case pageLayout:
-		_, t := toolOf(a.side)
-		return "the pane beside the code shows " + t.title
+		return "every key, and the Layout rows"
 	}
 	return ""
 }

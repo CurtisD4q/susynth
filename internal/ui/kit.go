@@ -17,16 +17,16 @@ import (
 
 // susynth as a Mint program.
 //
-// Each page is a Mint screen. Mint draws the trail along the top, the page
-// icons down the left and the pages pop-up (m), each pane's title and
-// rule, and the footer: the transport as badges, then the keys. susynth
+// Each page is a Mint screen. Mint draws the trail along the top, the
+// pages pop-up in the middle of the screen (m; there are no page icons down
+// the left: App.NoRail), each pane's title and rule, and the footer: the transport as badges, then the keys. susynth
 // draws inside the panes, and takes every key first (Screen.Grab), so
 // typing in the editor never reaches Mint's own keys; Alt+key is its way
 // to everything else. Off the editor, m is left to Mint, as
 // in any other Mint program; in the editor, where m is typed, it is Alt+m.
 
 // pageIcons are the pages' icons, in page order.
-var pageIcons = []string{"▶", "≡", "●", "♪", "⚙", "?", "◈", "▮", "◆", "▣"}
+var pageIcons = []string{"▶", "≡", "●", "♪", "⚙", "?", "◈", "▮", "◆", "▤", "▦"}
 
 // app is the Mint program: one page per item, no launch menu.
 func (a *App) app() *mint.App {
@@ -35,6 +35,7 @@ func (a *App) app() *mint.App {
 		Crumb:       "◇ susynth",
 		NoFlags:     true,
 		NoHome:      true,
+		NoRail:      true, // the pages are the pop-up alone: every column is the page's
 		NoThemeItem: true,
 		Start:       int(a.page) + 1,
 		Context:     a.context,
@@ -94,8 +95,26 @@ func (a *App) screen(p page) *mint.Screen {
 		a.mixerScreen(s)
 	case pagePlugins:
 		a.plugScreen(s)
-	case pageLayout:
-		a.layoutScreen(s)
+	case pageTracks:
+		s.TopTitle = pageNames[p]
+		s.TopInfo = func() string {
+			n := len(a.eng.Snapshot().Tracks)
+			if n == 0 {
+				return "the loops that are playing, a row each"
+			}
+			return fmt.Sprintf("%d playing · ↑↓ choose one · the Mixer's keys change it · Enter: its code", n)
+		}
+		s.Draw = a.paneDraw(func(f *frame, w, h int) (int, int) {
+			a.drawTracks(f, 0, 0, w, h, a.eng.Snapshot())
+			return -1, -1
+		})
+	case pageRoll:
+		s.TopTitle = pageNames[p]
+		s.TopInfo = func() string { return "the notes as the loops play them: the past to the left, now at the line" }
+		s.Draw = a.paneDraw(func(f *frame, w, h int) (int, int) {
+			a.drawRoll(f, 0, 0, w, h, a.eng.Snapshot())
+			return -1, -1
+		})
 	default:
 		a.listScreen(s, p)
 	}
@@ -152,7 +171,8 @@ func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 	}
 	// the Mixer moves its own cursor (its arrows are faders); m still opens
 	// the pages
-	own := a.page == pageMixer && !(k.kind == kRune && k.r == 'm' && !k.alt)
+	// (and the Tracks page: its arrows choose a track and move its level)
+	own := (a.page == pageMixer || a.page == pageTracks) && !(k.kind == kRune && k.r == 'm' && !k.alt)
 	if a.page == pagePlugins && !k.alt && (k.kind == kLeft || k.kind == kRight) {
 		own = true // → opens a plug-in's controls
 	}
@@ -161,6 +181,9 @@ func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 	}
 	if a.tap != nil {
 		own = true // the tap test takes every key: Space taps
+	}
+	if a.page == pageHelp && k.kind == kTab && a.prompt == nil && a.awaiting == "" {
+		return false // Mint moves between the keys and the Layout rows
 	}
 	if a.page != pagePlay && !own && a.prompt == nil && a.awaiting == "" && mintMoves(k) {
 		return false // Mint moves the cursor, folds groups, runs Enter and opens the pages
@@ -337,8 +360,10 @@ func (a *App) hints(p page) string {
 		return "↑↓ select   ⏎ path   d delete   m pages   ^Q quit"
 	case pageSounds:
 		return "↑↓ select   ⏎ preview   ←→ fold   i insert   m pages   ^Q quit"
-	case pageLayout:
-		return "↑↓ select   ⏎ open   m pages   ^Q quit"
+	case pageTracks:
+		return "↑↓ choose  ←→ level  u mute  s solo  , . filter  k stop  ⏎ code  m pages"
+	case pageRoll:
+		return "^P play   ^G stop   ^R rec   m pages   ^Q quit"
 	case pageSettings:
 		return "↑↓ select   ←→ change   ⏎ edit   m pages   ^Q quit"
 	case pageMixer:
@@ -352,7 +377,7 @@ func (a *App) hints(p page) string {
 		}
 		return "⏎ add to a loop  → controls  w window  p play  / search  r rescan"
 	case pageHelp:
-		return "↑↓ PgUp PgDn scroll   m pages   ^Q quit"
+		return "↑↓ PgUp PgDn scroll   Tab Layout   ⏎ show or open   m pages   ^Q quit"
 	case pagePerform:
 		return "⏎ go live   i mix in   Alt+n/p next/previous   [ ] move   d remove   m pages"
 	}

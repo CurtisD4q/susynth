@@ -2,23 +2,23 @@
  ◇ susynth › ♪ Sounds · Sonic Pi names, played by s…   ⏎ opens or folds Synths
  ─────────────────────────────────────────────────────────────────────────────
 
-      ▾ Synths                                                                █
-        beep                 pure sine (Sonic Pi's default)          ▶ preview│
-  ▶     sine                 pure sine                               ▶ preview│
-  ≡     mod_sine             sine                                    ▶ preview│
-  ●     mod_beep             sine                                    ▶ preview│
-  ♪     saw                  saw, gently low-passed                  ▶ preview│
-  ⚙     mod_saw              saw                                     ▶ preview│
-  ?     tb303                Roland TB-303 style bass (Sonic Pi's …  ▶ preview│
-  ◈     zawa                 sync saw wobble (Sonic Pi's design)     ▶ preview│
-  ▮     growl                growling saw and sine (Sonic Pi's des…  ▶ preview│
-  ◆     winwood_lead         Winwood lead (Sonic Pi's design)        ▶ preview│
-  ▣     bass_foundation      saw bass (Sonic Pi's design)            ▶ preview│
-     ─────────────────────────────────────────────────────────────────────────
+  ▾ Synths                                                                    █
+    beep                 pure sine (Sonic Pi's default)              ▶ preview│
+    sine                 pure sine                                   ▶ preview│
+    mod_sine             sine                                        ▶ preview│
+    mod_beep             sine                                        ▶ preview│
+    saw                  saw, gently low-passed                      ▶ preview│
+    mod_saw              saw                                         ▶ preview│
+    tb303                Roland TB-303 style bass (Sonic Pi's desi…  ▶ preview│
+    zawa                 sync saw wobble (Sonic Pi's design)         ▶ preview│
+    growl                growling saw and sine (Sonic Pi's design)   ▶ preview│
+    winwood_lead         Winwood lead (Sonic Pi's design)            ▶ preview│
+    bass_foundation      saw bass (Sonic Pi's design)                ▶ preview│
+    bass_highend         driven saw bass (Sonic Pi's design)         ▶ preview│
+ ─────────────────────────────────────────────────────────────────────────────
 
-      use_synth :name, then play notes; each plays the nearest susynth
-      voice
-      Enter or ←→ opens and folds this group
+  use_synth :name, then play notes; each plays the nearest susynth voice
+  Enter or ←→ opens and folds this group
  ─────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
 

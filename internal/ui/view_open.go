@@ -207,13 +207,12 @@ func (a *App) viewKey(k key) {
 	a.openView(viewPages[k.r-'1'])
 }
 
-// layoutScreen is the Layout page (Alt+m): what the pane beside the code
-// on the Play page shows (as Alt+r does), and the pages that can have a
-// window of their own (as Alt+v does). Enter on a window asks first, where
-// the terminal can split, whether a pane beside this one would do.
-func (a *App) layoutScreen(s *mint.Screen) {
-	s.TopTitle = pageNames[pageLayout]
-	s.TopInfo = a.pageInfo
+// layoutSection is the Layout pane's rows on the Help page: what
+// the pane beside the code on the Play page shows (as Alt+r does), and the
+// pages that can have a window of their own (as Alt+v does). Enter on a
+// window asks first, where the terminal can split, whether a pane beside
+// this one would do. (They were a page of their own, Layout.)
+func (a *App) layoutSection() mint.Section {
 	var pane []mint.Row
 	for i, t := range sideTools {
 		pane = append(pane, mint.Action(mint.ActionOpts{
@@ -222,11 +221,11 @@ func (a *App) layoutScreen(s *mint.Screen) {
 			// the value, not a hint: it changes as the pane does
 			Get: func() string {
 				if a.side == t.side {
-					return fmt.Sprintf("● shown · Alt+r %d", i+1)
+					return fmt.Sprintf("● Alt+r %d", i+1) // ● the one shown
 				}
 				return fmt.Sprintf("Alt+r %d", i+1)
 			},
-			Does: func() string { return "shows " + t.title + " in the pane beside the code" },
+			Does: func() string { return "shows " + t.title + " beside the code" },
 			OnActivate: func(c *mint.Ctx) {
 				a.ctx = c
 				defer func() { a.ctx = nil }()
@@ -240,7 +239,7 @@ func (a *App) layoutScreen(s *mint.Screen) {
 			ID:    "win:" + p.name,
 			Label: p.title,
 			Hint:  fmt.Sprintf("Alt+v %d", i+1),
-			Does:  func() string { return "opens " + p.title + " in a window of its own, for another monitor" },
+			Does:  func() string { return "opens " + p.title + " in a window of its own" },
 			OnActivate: func(c *mint.Ctx) {
 				a.ctx = c
 				defer func() { a.ctx = nil }()
@@ -262,11 +261,10 @@ func (a *App) layoutScreen(s *mint.Screen) {
 			},
 		}))
 	}
-	wins = append(wins, mint.Note("a window takes that page's keys; q in it closes it"))
-	s.Sections = []mint.Section{
-		{Name: "Pane beside the code", Rows: pane},
-		{Name: "New window", Rows: wins},
-	}
+	wins = append(wins, mint.Note("a window takes its page's keys; q closes it"))
+	rows := append([]mint.Row{mint.Heading("BESIDE THE CODE")}, pane...)
+	rows = append(rows, mint.Spacer(), mint.Heading("A NEW WINDOW"))
+	return mint.Section{Rows: append(rows, wins...)}
 }
 
 // askOpenView opens page p in a window, first asking, where the terminal

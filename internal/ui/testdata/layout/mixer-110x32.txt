@@ -2,30 +2,30 @@
  ◇ susynth › ▮ Mixer · night-drive • · no audio
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-          1 drums   2 bass                                       │ MASTER     │ Master controls
-          —         —                                            │ the output │
-  ▶       no fx     no fx                                        │ limit —    │ Volume                 100%
-  ≡         ▾                                                    │            │ Drive                   50%
-  ●         ·  ··     ·  ··                                      │   ·  ··    │ High-pass               off
-  ♪     0   ●  ··     ●  ··                                      │   ●  ··    │ Low-pass                off
-  ⚙         ┃  ··     ┃  ··                                      │   ┃  ··    │ Mono                    off
-  ?    -6   ┃  ··     ┃  ··                                      │   ┃  ··    │ Swap channels           off
-  ◈   -12   ┃  ··     ┃  ··                                      │   ┃  ··    │ Limiter                  on
-  ▮         ┃  ··     ┃  ··                                      │   ┃  ··    │ Reset                 Enter
-  ◆         ┃  ··     ┃  ··                                      │   ┃  ··    │
-  ▣         ┃  ··     ┃  ··                                      │   ┃  ··    │ Tab: these ⇄ the strips
-      -24   ┃  ··     ┃  ··                                      │   ┃  ··    │
-            ┃  ··     ┃  ··                                      │   ┃  ··    │
-            ┃  ··     ┃  ··                                      │   ┃  ··    │
-      -36   ┃  ··     ┃  ··                                      │   ┃  ··    │
-            ┃  ··     ┃  ··                                      │   ┃  ··    │
-      off   ┃  ··     ┃  ··                                      │   ┃  ··    │
-          0.0 dB    0.0 dB                                       │ 0.0 dB     │
-          mute solo mute solo                                    │            │
-          lp open   lp open                                      │ 0 voices   │
+      1 drums   2 bass                                           │ MASTER     │ Master controls
+      —         —                                                │ the output │
+      no fx     no fx                                            │ limit —    │ Volume                 100%
+        ▾                                                        │            │ Drive                   50%
+        ·  ··     ·  ··                                          │   ·  ··    │ High-pass               off
+    0   ●  ··     ●  ··                                          │   ●  ··    │ Low-pass                off
+        ┃  ··     ┃  ··                                          │   ┃  ··    │ Mono                    off
+   -6   ┃  ··     ┃  ··                                          │   ┃  ··    │ Swap channels           off
+  -12   ┃  ··     ┃  ··                                          │   ┃  ··    │ Limiter                  on
+        ┃  ··     ┃  ··                                          │   ┃  ··    │ Reset                 Enter
+        ┃  ··     ┃  ··                                          │   ┃  ··    │
+        ┃  ··     ┃  ··                                          │   ┃  ··    │ Tab: these ⇄ the strips
+  -24   ┃  ··     ┃  ··                                          │   ┃  ··    │
+        ┃  ··     ┃  ··                                          │   ┃  ··    │
+        ┃  ··     ┃  ··                                          │   ┃  ··    │
+  -36   ┃  ··     ┃  ··                                          │   ┃  ··    │
+        ┃  ··     ┃  ··                                          │   ┃  ··    │
+  off   ┃  ··     ┃  ··                                          │   ┃  ··    │
+      0.0 dB    0.0 dB                                           │ 0.0 dB     │
+      mute solo mute solo                                        │            │
+      lp open   lp open                                          │ 0 voices   │
                                                                  │            │
-     :drums at 100% · u mute · s solo · , . close and open its filter · 0 back to 100% · Alt+w on Play
-     writes the moves as code
+ :drums at 100% · u mute · s solo · , . close and open its filter · 0 back to 100% · Alt+w on Play writes
+ the moves as code
 
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
