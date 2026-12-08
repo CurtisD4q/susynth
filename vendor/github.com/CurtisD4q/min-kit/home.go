@@ -120,6 +120,11 @@ type App struct {
 	// Without KeepPages a page is closed, and asked about, on leaving it.
 	KeepPages bool
 
+	// NoRail leaves the page icons off the left of every screen, which
+	// gives the screen those columns. m (and Ctx.OpenPages) still opens
+	// the pages, as a pop-up in the middle of the screen.
+	NoRail bool
+
 	all []HomeItem // Items plus the Theme item, set by Run
 	// HideKeys leaves the key hints out of every footer and out of the
 	// bottom edge of every pop-up. Everything else a footer shows stays:
@@ -159,6 +164,7 @@ func (a *App) prepare(scr *Screen, under []*Screen, sel int, crumb string) {
 		scr.rail = append(scr.rail, railItem{icon: it.Icon, label: it.Label, open: len(a.parked[i+1]) > 0 || a.reopen[i+1]})
 	}
 	scr.railCur = sel - 1
+	scr.noRail = a.NoRail
 	scr.keepPages = a.KeepPages
 	hideKeys = a.HideKeys
 	chipsOffered = a.Chips

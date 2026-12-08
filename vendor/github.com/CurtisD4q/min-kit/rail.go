@@ -13,6 +13,9 @@ import (
 // the icons, with a title and a rule under it and each page's icon and name:
 // ↑↓ choose a page, Enter opens it, m or Esc closes it.
 //
+// With App.NoRail there are no icons: the screen has the full width, and m
+// opens the same pop-up in the middle of the screen.
+//
 // The top line is the trail: the app, the screens under this one and this
 // screen, then what the screen is working on (its Context).
 
@@ -34,7 +37,7 @@ const (
 // open, it is drawn over the left of the page and takes nothing more. It is
 // 0 when there is no rail.
 func (s *Screen) railWidth(w int) int {
-	if len(s.rail) == 0 || w < 48 {
+	if len(s.rail) == 0 || w < 48 || s.noRail {
 		return 0
 	}
 	return railIconW
@@ -65,6 +68,32 @@ func (s *Screen) paintRail(cv *canvas, top, bottom, rw int) {
 func (s *Screen) paintRailOpen(cv *canvas, top, bottom, ow int) {
 	s.railOpenW = ow
 	s.paintRailAt(cv, top, bottom, ow, true)
+}
+
+// paintPagesPopup draws the pages as a pop-up in the middle of the screen,
+// for an app without the icons (App.NoRail). top and bottom are the rows
+// the page has; w is the screen's width.
+func (s *Screen) paintPagesPopup(cv *canvas, top, bottom, w int) {
+	n := VLen("Pages")
+	for _, it := range s.rail {
+		n = max(n, VLen(CleanLine(it.label)))
+	}
+	pw := max(8, min(railMaxW, n+8, w-4)) // the pop-up's width, its sides included
+	rows := min(len(s.rail), max(1, bottom-top-2))
+	boxH := rows + 4 // the top edge, the title, the rule, the pages, the bottom edge
+	first := top - 1 + max(0, (bottom-top+2-boxH)/2)
+	left := max(1, (w-pw)/2+1)
+	s.railLeft, s.railPopW, s.railOpenW = left, pw, left+pw-1
+	s.railTop = first + 3
+	sel := s.railSel
+	if sel < s.railOff {
+		s.railOff = sel
+	}
+	if sel >= s.railOff+rows {
+		s.railOff = sel - rows + 1
+	}
+	s.railOff = max(0, min(s.railOff, len(s.rail)-rows))
+	s.paintPagesBox(cv, first, left, left+pw-1, rows)
 }
 
 // paintRailAt draws the icons (always) and, when open, the pop-up. Its rows
@@ -115,8 +144,15 @@ func (s *Screen) paintRailAt(cv *canvas, top, bottom, rw int, open bool) {
 		return
 	}
 
-	// The pop-up: a bordered pane with a title and a rule under it.
-	pl, pr := railIconW, rw
+	s.railLeft = railIconW
+	s.paintPagesBox(cv, top-1, railIconW, rw, shown)
+}
+
+// paintPagesBox draws the pop-up: a bordered pane from column pl to pr, its
+// top edge on row y, with a title, a rule under it and shown pages from
+// railOff.
+func (s *Screen) paintPagesBox(cv *canvas, y, pl, pr, shown int) {
+	top, first := y+1, y+3
 	edge := boxStyle(true)
 	inner := pr - pl - 1
 	blank := strings.Repeat(" ", max(0, inner))
@@ -156,7 +192,23 @@ func (s *Screen) paintRailAt(cv *canvas, top, bottom, rw int, open bool) {
 // (a click's column moved into the screen's own area), a result when the
 // rail chose a page, and handled when the rail took the key.
 func (s *Screen) railKey(k *term.Key) (*term.Key, *screenResult, bool) {
-	if len(s.rail) == 0 || s.railW <= 0 || k == nil {
+	if len(s.rail) == 0 || (s.railW <= 0 && !s.noRail) || k == nil {
+		return k, nil, false
+	}
+	if m := k.Mouse; m != nil && s.noRail {
+		// No icons: only the open pop-up takes clicks; one outside shuts it
+		// and goes through to the page.
+		if !s.railOn {
+			return k, nil, false
+		}
+		s.railOn = false
+		if m.Col >= s.railLeft && m.Col <= s.railOpenW {
+			if i := s.railOff + m.Row - s.railTop; m.Click && m.Row >= s.railTop && i < len(s.rail) {
+				return nil, &screenResult{op: "page", page: i}, true
+			}
+			s.railOn = true // on its edge or title: it stays
+			return nil, nil, true
+		}
 		return k, nil, false
 	}
 	if m := k.Mouse; m != nil {
