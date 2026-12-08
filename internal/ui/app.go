@@ -119,7 +119,7 @@ type App struct {
 	lnk         *link.Link       // the Link session, when Link is on (outputs.go)
 	lnkPlaying  bool             // the session's transport as last acted on
 	plugs       plugSession      // plug-ins for use_plugin, when they can run here
-	dropSeen    int              // dropouts the status line has seen
+	dropSeen    int              // dropouts the bottom band has seen
 	dropAt      time.Time        // when it saw the last
 	dropSaid    engine.DropCause // the cause it last explained, and when
 	dropSaidAt  time.Time

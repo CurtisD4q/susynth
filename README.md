@@ -45,7 +45,7 @@ end
 * [Keys](#keys)
 * [Reference](#reference): where things are kept, build, libraries, verification status, known gaps
 
-The screenshots were taken in a terminal 120 columns wide, with audio off (so the title says
+The screenshots were taken in a terminal 120 columns wide, with audio off (so the bottom band says
 `audio: silent`) and one other Link program on the network.
 
 ## How it works
@@ -167,7 +167,7 @@ susynth devices                     # audio outputs and MIDI devices
 background; code you run before it is ready plays as soon as it is. Later launches start Ruby
 in about a second.
 
-![The first launch: the editor is ready while the title says Ruby is compiling](screenshots/coldstart.png)
+![The first launch: the editor is ready while the bottom band says Ruby is compiling](screenshots/coldstart.png)
 
 Audio is built in (PulseAudio/PipeWire, ALSA, CoreAudio, WASAPI via oto), with a fallback to
 `pw-cat`/`paplay`/`aplay`. With nothing, it runs silent and `^R` still records a WAV. On Linux
@@ -179,20 +179,24 @@ been heard, so the piano roll's line meets the sound.
 ### 1. Start it
 
 Run `susynth`. The editor opens with a starter set already in it. On the very first launch
-the title says *compiling Ruby (first run only)…*; you can read and edit while it
+the band at the bottom says *compiling Ruby (first run only)…*; you can read and edit while it
 finishes, and anything you run in the meantime starts as soon as Ruby is ready.
 
-The screen has four parts (see the picture at the top):
+The screen has four parts (see the picture at the top). Each pane's first row is its heading:
+a band with the pane's name on blue, and beside it what is worth knowing now.
 
-* **Editor** (left): your code. A green bar in the left margin marks lines that are running;
+* **Code** (left): your code. A green bar in the left margin marks lines that are running;
   a red bar marks a line with an error. A dotted bar (`┊`) marks the block `^E` will run.
-* **Tracks** (right): one row per running `live_loop`, with its number, level, the last sound
-  it played, and a one-bar step display. The `◆` is where the bar is now. `Alt+r` then a
+  The line the cursor is on has its number in blue.
+* **Tracks** (right, after a line): two rows per running `live_loop`: its number, name, meter
+  and level, then a one-bar step display. The `◆` is where the bar is now. `Alt+r` then a
   number puts another tool here: the piano roll, the Mixer, the log, Sounds or Plug-ins ([more](#change-what-the-right-hand-pane-shows)).
-* **Message row**: the latest error, `puts` or action, with the time it happened. It stays
-  until something newer replaces it. `Esc` does not clear it.
-* **Transport bar** (bottom): playing or stopped, tempo, bar and beat, recording, Link, and
-  the song section playing. While `Esc` is waiting for a shortcut it shows `Esc…`.
+* **Bottom band**: the page, the set (`•` when it has changes not saved), then playing or
+  stopped with the tempo, the bar and its beats, and recording. At its right: Link, the song
+  section playing, anything waiting, and where the sound goes. While `Esc` is waiting for a
+  shortcut it shows `Esc…`.
+* **Message row** (last): the latest error, `puts` or action. It stays until something newer
+  replaces it. `Esc` does not clear it.
 
 The pages are Play, Sets, Recordings, Sounds, Settings, Help, Perform, Mixer, Plug-ins, Tracks
 and Piano roll. Press `m` to open them as a pop-up in the middle of the screen (in the editor
@@ -410,7 +414,7 @@ are doing. Press `Alt+r` then `1` for Tracks again. A wider terminal shows more 
 
 ### 11. When something goes wrong
 
-* **Syntax error:** nothing runs; a red row names the line. Fix it and press `^E` again.
+* **Syntax error:** nothing runs; a line in red under the code names the line. Fix it and press `^E` again.
 * **A change that fails** (a typo, a wrong name) does not stop the music. If it fails before
   it takes over, the old version keeps playing; if it fails later, the version that worked
   comes back, in time. The error is shown and the log says which happened.
@@ -464,7 +468,7 @@ own tempo until it stops.
 
 From the editor, without leaving the code:
 
-* `Alt+u`, then a track number, mutes or unmutes it. The transport shows `mute…` while it
+* `Alt+u`, then a track number, mutes or unmutes it. The bottom band shows `mute…` while it
   waits, so a stray digit cannot mute anything.
 * `Alt+k`, then a number, stops that one track. `Alt+k` then `Enter` stops the loop the
   cursor is in. `^G` still stops everything.
@@ -516,7 +520,7 @@ The **Help** page (`Alt+m`) lists them too, in the Layout pane beside the keys, 
 by the one shown: `Tab` moves to it, then choose one and press `Enter`.
 
 **Code only.** `Alt+r` then `0` takes the pane away, so the editor has the whole width; a
-number brings a tool back, and the top line says so while the pane is away. The choice is
+number brings a tool back, and the bottom band says so while the pane is away. The choice is
 kept between runs, and is also the **Play page** row in Settings. The Tracks page has the
 track keys while the pane is away.
 
@@ -721,7 +725,7 @@ end
 Running the song again while it plays changes its loops but does not start it over: stop
 everything (`^G`) and run it to start from the top.
 
-**Steer it as it plays.** The transport shows the section playing (`§ verse`), and where it
+**Steer it as it plays.** The bottom band shows the section playing (`§ verse`), and where it
 goes next when you have asked for somewhere (`§ verse → chorus`). `Alt+j` and `Alt+J` ask
 for the next and previous section when this one ends; `Alt+}` and `Alt+{` go at the next
 bar line instead; `Alt+g` asks for a section by name; `Alt+h` holds the section playing,
@@ -729,7 +733,7 @@ round and round, until pressed again. From code it is `goto_section :chorus` (al
 `:next`, `:previous`, `:again`), with `at: :bar` to go at the next bar and `hold: true`
 to stay there. `song`, `section` and `goto_section` are susynth's own.
 
-![A song in its verse after Alt+j: the transport says § verse → chorus. The keys play the free Rhodes, through the built-in SFZ player](screenshots/song.png)
+![A song in its verse after Alt+j: the bottom band says § verse → chorus. The keys play the free Rhodes, through the built-in SFZ player](screenshots/song.png)
 
 This set is `examples/song.rb`.
 
@@ -1076,12 +1080,12 @@ after) but asks more of the machine: on the machines it was tried on, 10 ms drop
 once a second, 20 ms every few seconds and 40 ms once in five minutes. The input side holds
 as little sound in hand as it can, and a little more each time it runs short.
 
-When the sound drops out, the status line counts it and says why, from what the engine saw
+When the sound drops out, the bottom band counts it and says why, from what the engine saw
 at that moment: **output buffer** (the sound server ran dry while sound was ready: a larger
 Low-latency buffer), **no real-time priority** (other programs ran first: see below),
 **held up by the system** (it ran late even at real-time priority), or **too much to play**
 (rendering took as long as the sound lasts: lighten the set). The first time a cause is seen,
-the status line says what to do about it.
+the message row says what to do about it.
 
 `record_input :take, 4` records the next 4 beats of live input into a buffer, and
 `sample :take` plays it. The recording starts as late as the input arrives, so what was

@@ -1,12 +1,12 @@
   code  ^E run block · Alt+Enter run all                   log  Alt+↑↓ scroll · Alt+l tracks
- ┊ 1 use_bpm 120                                         │00:00 · set loaded
-   2 live_loop :bass do                                  │00:01 ! line 12: undefined method `plya'…
-   3   play 60                                           │00:02   bar 1
-   4                                                     │00:03   tick
-   5   sleep 1                                           │00:04   tick
-   6 end                                                 │00:05   tick
-                                                         │00:06   tick
-                                                         │00:07   tick
+ ┊ 1 use_bpm 120                                         │ 00:00 · set loaded
+   2 live_loop :bass do                                  │ 00:01 ! line 12: undefined method `plya…
+   3   play 60                                           │ 00:02   bar 1
+   4                                                     │ 00:03   tick
+   5   sleep 1                                           │ 00:04   tick
+   6 end                                                 │ 00:05   tick
+                                                         │ 00:06   tick
+                                                         │ 00:07   tick
                                                          │
                                                          │
                                                          │

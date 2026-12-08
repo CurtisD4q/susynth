@@ -9,7 +9,7 @@ import (
 	"github.com/susynth/susynth/internal/engine"
 )
 
-// A dropout shows on the status line with its cause, and is explained
+// A dropout shows in the bottom band with its cause, and is explained
 // once, with what to do about it: not again for the same cause within a
 // minute, but at once for a new one.
 func TestDropoutsShowTheirCause(t *testing.T) {

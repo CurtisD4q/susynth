@@ -1,8 +1,8 @@
   code  ^E run block · Alt+Enter run all                         piano roll  Alt+r chooses another
  ┊ 1 use_bpm 120                                               │
-   2 live_loop :bass do                                        │nothing playing
-   3   play 60                                                 │notes appear here as your
-   4                                                           │loops play them
+   2 live_loop :bass do                                        │ nothing playing
+   3   play 60                                                 │ notes appear here as your
+   4                                                           │ loops play them
    5   sleep 1                                                 │
    6 end                                                       │
                                                                │
@@ -27,6 +27,6 @@
                                                                │
                                                                │
                                                                │
-                                                               │■ 1 drums  ■ 2 bass
+                                                               │ ■ 1 drums  ■ 2 bass
   play  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                                                no audio
 

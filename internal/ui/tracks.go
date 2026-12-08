@@ -56,7 +56,7 @@ func (a *App) paintTracks(p *mint.Paint, v engine.View, pl *place) {
 			row = 0
 		}
 		for i, l := range lines {
-			p.Text(0, row+i, l, mint.RoleMuted)
+			p.Text(min(1, max(0, w-len([]rune(l)))), row+i, l, mint.RoleMuted) // clear of the line, as the rows are
 		}
 		return
 	}

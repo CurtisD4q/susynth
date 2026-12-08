@@ -96,13 +96,13 @@ func (a *App) screen(p page) *mint.Screen {
 			switch {
 			case a.cfg.CodeOnly:
 			case a.side == sideLog:
-				a.paintLog(p)
+				clearOfLine(p, a.paintLog)
 				return
 			case a.side == sideTracks:
 				a.paintTracks(p, a.eng.Snapshot(), a.sidePlace())
 				return
 			case a.side == sideRoll:
-				a.paintRoll(p, a.eng.Snapshot())
+				clearOfLine(p, func(q *mint.Paint) { a.paintRoll(q, a.eng.Snapshot()) })
 				return
 			case a.side == sideSounds, a.side == sidePlugins:
 				sideList(p, focused) // lists: room for the mark before the chosen row
@@ -333,6 +333,10 @@ func (a *App) badges() []mint.Badge {
 	} else {
 		out = append(out, mint.Badge{Text: "rec off", Kind: mint.BadgeIdle, Lead: true})
 	}
+	if a.vm != nil && !a.vm.IsReady() {
+		// Ruby is still starting (compiling, on a first run): code waits for it
+		out = append(out, mint.Badge{Text: a.vm.Status(), Kind: mint.BadgeWarn})
+	}
 	if v.Underruns > 0 {
 		a.noteDropouts(v)
 		kind := mint.BadgeIdle
@@ -480,6 +484,29 @@ func (a *App) paneDrawIn(in int, draw func(f *frame, w, h int) (int, int)) func(
 	}
 }
 
+// clearOfLine draws a tool beside the code a column clear of the line
+// that parts the panes, as Tracks and the lists are. A pane with little
+// room keeps every column.
+func clearOfLine(p *mint.Paint, draw func(*mint.Paint)) {
+	w, h := p.Size()
+	if w < 30 {
+		draw(p)
+		return
+	}
+	q := mint.NewPaint(w-1, h)
+	draw(q)
+	for y := 0; y < h; y++ {
+		for x := 0; x < w-1; x++ {
+			switch r, k, role, inked := q.CellInk(x, y); {
+			case inked:
+				p.SetInk(x+1, y, r, k)
+			case r != 0:
+				p.Set(x+1, y, r, role)
+			}
+		}
+	}
+}
+
 func inkOf(s style) mint.Ink {
 	k := mint.Ink{Bold: s.bold, Dim: s.dim, Reverse: s.rev}
 	k.Fg, k.Bg = colourOf(s.fg), colourOf(s.bg)
@@ -581,7 +608,7 @@ func copyToSystem(text string) {
 
 var _ = strings.TrimSpace
 
-// dropBadge is the status line's count of dropouts, and the last one's
+// dropBadge is the bottom band's count of dropouts, and the last one's
 // cause.
 func dropBadge(v engine.View) string {
 	text := fmt.Sprintf("dropouts %d", v.Underruns)
@@ -591,7 +618,7 @@ func dropBadge(v engine.View) string {
 	return text
 }
 
-// dropWord is a dropout's cause on the status line.
+// dropWord is a dropout's cause in the bottom band.
 var dropWord = map[engine.DropCause]string{
 	engine.DropBusy:       "too much to play",
 	engine.DropWaitedNoRT: "no real-time priority",

@@ -36,9 +36,6 @@ func (a *App) sinkName() string {
 	if a.sink != nil {
 		au = "audio: " + a.sink.Name()
 	}
-	if a.vm != nil && !a.vm.IsReady() {
-		return a.vm.Status() + " · " + au
-	}
 	return au
 }
 
