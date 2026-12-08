@@ -16,7 +16,7 @@
     mod_dsaw             two detuned saws                            ▶ preview│
     supersaw             supersaw (Sonic Pi's design)                ▶ preview│
     prophet              pulse-width-modulated pulses, Prophet-sty…  ▶ preview│
- ─────────────────────────────────────────────────────────────────────────────
+    blade                saw with vibrato through violin formants    ▶ preview│
 
   use_synth :name, then play notes; each plays the nearest susynth voice
   Enter or ←→ opens and folds this group

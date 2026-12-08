@@ -24,7 +24,7 @@
     subpulse             pulse with a sub sine (Sonic Pi's design)                                 ▶ preview│
     dpulse               two pulses a tenth of a semitone apart                                    ▶ preview│
     mod_pulse            square                                                                    ▶ preview│
- ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+    chipbass             chiptune triangle bass (Sonic Pi's design)                                ▶ preview│
 
   use_synth :name, then play notes; each plays the nearest susynth voice
   Enter or ←→ opens and folds this group

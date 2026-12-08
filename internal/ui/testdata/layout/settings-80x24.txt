@@ -9,14 +9,14 @@
     Link                                                               ‹ off ›█
     Link start/stop                                                    ‹ off ›█
     Link bar length                                                ‹ 4 beats ›█
-    Link offset                                                      ‹ +0 ms ›│
-    Changes heard                                                ‹ next beat ›│
+    Link offset                                                      ‹ +0 ms ›█
+    Changes heard                                                ‹ next beat ›█
     Internal synth                                                     ‹ off ›│
     OSC → SuperDirt                                                    ‹ off ›│
     OSC address                                                          ‹ — ›│
     OSC in                                                             ‹ off ›│
     MIDI output                                                        ‹ off ›│
- ─────────────────────────────────────────────────────────────────────────────
+    MIDI clock                                                         ‹ off ›│
 
   default-dark, large (projector), contrast (washed-out projectors), or a
   shared theme: nord, gruvbox, catppuccin, tokyo-night…

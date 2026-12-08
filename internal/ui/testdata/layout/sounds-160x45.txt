@@ -37,7 +37,7 @@
     piano                piano fitted to Sonic Pi's (MdaPiano) partials                                                                              ▶ preview│
     kalimba              kalimba (Sonic Pi's design)                                                                                                 ▶ preview│
     hollow               breathy noise through narrow band-passes                                                                                    ▶ preview│
- ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    organ_tonewheel      tonewheel organ with drawbars and rotary speaker (Sonic Pi's design)                                                        ▶ preview│
 
   use_synth :name, then play notes; each plays the nearest susynth voice
   Enter or ←→ opens and folds this group

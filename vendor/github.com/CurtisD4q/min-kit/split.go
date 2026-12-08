@@ -869,7 +869,7 @@ func (s *Screen) paintGapRules(cv *canvas, bands []paneBand, w int) {
 			if gap > paneGapLines {
 				gap = paneGapLines
 			}
-			if gap >= 2 {
+			if gap >= 2 && !banded { // a banded pane's heading parts it from the one above
 				ruleRow := b.divRow - gap
 				if ruleRow >= 1 && !divAt[ruleRow-1] {
 					paintRule(cv, ruleRow, w)

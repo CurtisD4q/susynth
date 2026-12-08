@@ -38,7 +38,7 @@
 
 
 
- ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
 
   default-dark, large (projector), contrast (washed-out projectors), or a shared theme: nord, gruvbox, catppuccin, tokyo-night…
   settings  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                                                                                              no audio

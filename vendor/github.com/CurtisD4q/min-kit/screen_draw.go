@@ -209,7 +209,11 @@ func (ss *screenSession) draw(h, w int) {
 	}
 	if dockH > 0 {
 		dockRule, dockGap = 1, 1
-		if avail-dockH-dockRule-dockGap < paneMinRows {
+		if banded {
+			// no line across the page: a blank row parts the dock from
+			// the rows above it
+			dockRule = 0
+		} else if avail-dockH-dockRule-dockGap < paneMinRows {
 			dockGap = 0
 		}
 		if room := avail - dockRule - dockGap - 1; dockH > room {
@@ -224,7 +228,9 @@ func (ss *screenSession) draw(h, w int) {
 	if len(ss.screen.Panes) > 0 {
 		ss.screen.paintSplit(cc, region{contentTop, paneAvail, cw}, ss.usePane, ss.hooks())
 		if dockH > 0 {
-			paintRule(cc, contentTop+paneAvail, cw)
+			if dockRule > 0 {
+				paintRule(cc, contentTop+paneAvail, cw)
+			}
 			ss.screen.paintDock(cc, region{contentTop + paneAvail + dockRule + dockGap, dockH, cw}, ss.usePane, ss.hooks())
 		}
 		ss.st = ss.screen.uiAt(ss.screen.focus)
@@ -317,7 +323,9 @@ func (ss *screenSession) draw(h, w int) {
 	paintRows(cc, ss.st, items, region{contentTop, paneAvail, cw}, ss.screen.focus == 0, ss.hooks())
 	head()
 	if dockH > 0 {
-		paintRule(cc, contentTop+paneAvail, cw)
+		if dockRule > 0 {
+			paintRule(cc, contentTop+paneAvail, cw)
+		}
 		ss.screen.paintDock(cc, region{contentTop + paneAvail + dockRule + dockGap, dockH, cw}, ss.usePane, ss.hooks())
 	}
 	ss.st = ss.screen.uiAt(ss.screen.focus)

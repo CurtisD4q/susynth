@@ -38,7 +38,7 @@
 
 
 
- ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
 
   Enter opens its controls · w opens it in a window of its own · p plays a note · x starts it afresh
   plug-ins  night-drive •  ▶ 60 bpm  bar 1 ○●○○  rec off                                                                                              no audio

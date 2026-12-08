@@ -21,10 +21,10 @@
     MIDI learn                                                                            ‹ nothing learnt ›█
     Plug-ins                                                                                         ‹ off ›█
     Look for plug-ins                                                                              ‹ Enter ›█
-    Samples                                                                             ‹ 0 banks, 0 files ›│
-    Reopen last set                                                                                  ‹ off ›│
+    Samples                                                                             ‹ 0 banks, 0 files ›█
+    Reopen last set                                                                                  ‹ off ›█
     Screen refresh                                                                                  ‹ 0 Hz ›│
- ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+    Piano roll motion                                                                             ‹ smooth ›│
 
   default-dark, large (projector), contrast (washed-out projectors), or a shared theme: nord, gruvbox,
   catppuccin, tokyo-night…

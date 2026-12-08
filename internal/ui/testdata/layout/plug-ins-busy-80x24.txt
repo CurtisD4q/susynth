@@ -16,7 +16,7 @@
     sfizz        Instrument  SFZTools
     Surge XT     Instrument  Surge Synth Team
 
- ─────────────────────────────────────────────────────────────────────────────
+
 
   Enter opens its controls · w opens it in a window of its own · p plays
   a note · x starts it afresh
