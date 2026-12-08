@@ -18,7 +18,7 @@ const (
 	// The Mixer's are mixerLayout's: the full desk, the slim desk it
 	// narrows to, and the least a row a strip needs before it is a line.
 	mixerFullW, mixerFullH = 100, 17
-	mixerSlimW, mixerSlimH = 24, 12
+	mixerSlimW, mixerSlimH = 24, 9
 	mixerPanelW            = 40 // under this the slim desk has no room for the master's controls
 	mixerRowsW             = 50
 )

@@ -11,13 +11,16 @@ func deskApp(t *testing.T, wide bool) *App {
 	t.Helper()
 	a := layoutApp(t, "default", pageMixer)
 	busyDesk(a)
-	w, h := 80, 13 // too short for an upright fader: a row for each strip
+	// the page learns its shape when it is drawn. On the smallest
+	// terminal the Mixer page is still a desk: the layout with a row for
+	// each strip is the one a short pane or window gets.
 	if wide {
-		w, h = 140, 40
+		a.drawText(140, 40)
+	} else {
+		toolText(a, "mixer", 80, 8)
 	}
-	a.drawText(w, h) // the page learns its shape when it is drawn
 	if a.ps.wide != wide {
-		t.Fatalf("wide is %v at %dx%d", a.ps.wide, w, h)
+		t.Fatalf("wide is %v", a.ps.wide)
 	}
 	return a
 }
@@ -147,7 +150,7 @@ func TestMixerShowsWhatIsPlaying(t *testing.T) {
 	if hint := a.mixerHint(); !strings.Contains(hint, "would not load") || !strings.Contains(hint, ":prophet") {
 		t.Errorf("the hint for a stand-in: %q", hint)
 	}
-	if hint := strings.Join(a.drawText(80, 14), "\n"); !strings.Contains(hint, "! Vital") || !strings.Contains(hint, "limiting") {
+	if hint := strings.Join(toolText(a, "mixer", 80, 8), "\n"); !strings.Contains(hint, "! Vital") || !strings.Contains(hint, "limiting") {
 		t.Errorf("the desk in rows:\n%s", hint)
 	}
 }

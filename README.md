@@ -597,7 +597,7 @@ loop that is playing, then the master.
   when there is room for both, and otherwise come in when `Tab` asks for them (under 40
   columns there is no room for them: `Tab` still reaches them, and the band
   names the one the cursor is on and its value). The desk stays upright down to 24 columns
-  and 12 rows.
+  and 9 rows.
 * **Smaller than that, each strip is a row**, and `↑` `↓` choose a strip while `←` `→` move its
   fader. Where the desk is short but wide (50 columns or more) a row has the fader on its
   side, the level, a meter and what plays the strip. Where it is narrow too it is a line:

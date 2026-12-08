@@ -1,14 +1,14 @@
   code  ^E run block · Alt+Enter run all                   mixer  Alt+c gives it the keys · Alt+r…
- ┊ 1 use_bpm 120                                         │▸1 drums        ███ 0
-   2 live_loop :bass do                                  │ 2 bass         ██· -4
-   3   play 60                                           │ 3 hats         ··· 0                  M
-   4                                                     │ 4 keys         ███ +2
-   5   sleep 1                                           │ 5 lead         ··· 0
-   6 end                                                 │ 6 pad          ██· 0
-                                                         │
-                                                         │
-                                                         │
-                                                         │
-                                                         │ MASTER         ███ 0
+ ┊ 1 use_bpm 120                                         │   ▸drums bass  hats  keys  2›│ MASTER
+   2 live_loop :bass do                                  │     · ██  · ··  · ··  ● ··   │  · ▂▂
+   3   play 60                                           │ -6  ● ██  ● ··  ● ··  ┃ ··   │  ● ██
+   4                                                     │-12  ┃ ██  ┃ ··  ┃ ··  ┃ ▅▅   │  ┃ ██
+   5   sleep 1                                           │     ┃ ██  ┃ ▅▅  ┃ ··  ┃ ██   │  ┃ ██
+   6 end                                                 │-24  ┃ ██  ┃ ██  ┃ ··  ┃ ██   │  ┃ ██
+                                                         │     ┃ ██  ┃ ██  ┃ ··  ┃ ██   │  ┃ ██
+                                                         │-36  ┃ ██  ┃ ██  ┃ ··  ┃ ██   │  ┃ ██
+                                                         │off  ┃ ██  ┃ ██  ┃ ··  ┃ ██   │  ┃ ██
+                                                         │    0.0 ! -3.7  0.0   +2.3    │ 0.0 dB
+                                                         │    m s   m s   M s   m s     │ lim -8.0
   play  night-drive •  ▶ 60 bpm  bar 1 ○●○○  rec off                                      no audio
 

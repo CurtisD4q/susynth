@@ -22,7 +22,7 @@ import (
 //
 // The strips stand side by side with their faders upright (the desk:
 // mixerdesk.go) wherever one fits, the full desk in 100 columns and 17
-// rows and a slimmer one down to 24 columns and 12 rows. Smaller than
+// rows and a slimmer one down to 24 columns and 9 rows. Smaller than
 // that each strip is a row: with its fader on its side where the desk is
 // short, and as a line of a few words (drawMixerTiny) where it is narrow
 // too. mixLay.size names the four as the other tools' are named. What
