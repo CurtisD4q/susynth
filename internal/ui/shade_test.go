@@ -82,3 +82,20 @@ func paintText(draw func(*mint.Paint, bool), w, h int) []string {
 	}
 	return out
 }
+
+// A window's band names a tool in small letters, as every pane's does,
+// and a plug-in as its maker wrote it.
+func TestWindowBandKeepsAPlugInsName(t *testing.T) {
+	for _, c := range []struct {
+		page viewPage
+		want string
+	}{
+		{viewPage{"roll", "Piano roll"}, "piano roll"},
+		{viewPage{plugViewPrefix + "Surge XT", "Surge XT"}, "Surge XT"},
+	} {
+		cl := &viewClient{page: c.page}
+		if got := cl.bandTitle(); got != c.want {
+			t.Errorf("band of %q = %q, want %q", c.page.name, got, c.want)
+		}
+	}
+}

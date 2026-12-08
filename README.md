@@ -46,7 +46,7 @@ end
 * [Reference](#reference): where things are kept, build, libraries, verification status, known gaps
 
 The screenshots were taken in a terminal 120 columns wide, with audio off (so the bottom band says
-`audio: silent`) and one other Link program on the network.
+`audio: silent`) and, in most, one other Link program on the network.
 
 ## How it works
 
@@ -574,7 +574,7 @@ pages themselves.
 Open the Mixer page (`Alt+m`, then pick Mixer). It is a mixing desk: a channel strip for every
 loop that is playing, then the master.
 
-![The Mixer: a strip for each loop, showing what plays it and its effects (Dexed, Surge XT and sfizz are not installed here, so they show !), then the master and its controls](screenshots/mixer.png)
+![The Mixer: a strip for each loop, showing what plays it and its effects with its fader and meter, then the master and its controls](screenshots/mixer.png)
 
 * **A strip** has the loop's fader, a level meter beside it, mute, solo, its filter, the
   effects it plays through (`with_fx` and plug-in effects, by name), and what is making its
@@ -815,7 +815,7 @@ use_plugin sfz: "piano"                         # an SFZ instrument, played by s
 use_plugin "Dexed#2"                            # a second copy of Dexed, with its own sound
 ```
 
-![examples/plugins.rb playing on a computer without Dexed, Surge XT or sfizz: those three loops show !, and :prophet plays them; the Dragonfly hall and plate reverbs are installed](screenshots/play-plugins.png)
+![A set played through plug-ins: ◆ beside :keys, :pad and :piano names the plug-in each plays (Dexed, Surge XT, sfizz), and the snare goes to a Dragonfly hall reverb](screenshots/play-plugins.png)
 
 A note is held for its `attack + decay + sustain + release` (1 beat when none is given) and
 then let go; the fade after that is the plug-in's own. `synth :saw` still plays a built-in
@@ -854,7 +854,7 @@ instrument and effect installed, with its maker; the line at the bottom says whe
   pane on Help](#use-more-than-one-monitor) lists them too. From a terminal: `susynth view
   plugin:Dexed`.
 
-![Dexed in a window of its own: the loop that plays it with its meter, then its controls, and a value being typed for Resonance](screenshots/plugin-window.png)
+![Dexed in a window of its own: the loop that plays it with its meter, then its controls, and a value being typed for Cutoff](screenshots/plugin-window.png)
 
 ![The Plug-ins page: the plug-ins the set plays, the loops that play them and how each is doing, then everything installed with its type and maker](screenshots/plugins.png)
 
@@ -907,7 +907,7 @@ susynth's reading of the plug-in, and nothing in the plug-in is changed by them.
 
 | | |
 |---|---|
-| ![An 8-band equaliser: its bands as a grid, a column a band, with the type of band 2 being chosen](screenshots/plugin-eq.png) **An equaliser:** the bands are a grid. | ![A compressor: threshold, ratio, attack, release, make-up gain and knee in the Play strip, the rest in groups](screenshots/plugin-compressor.png) **A compressor:** the Play strip has what you reach for. |
+| ![An 8-band equaliser: its bands as a grid, a column a band, with band 2 set to Bell and band 3's gain turned up](screenshots/plugin-eq.png) **An equaliser:** the bands are a grid. | ![A compressor: threshold, ratio, attack, release, make-up gain and knee in the Play strip, the rest in groups](screenshots/plugin-compressor.png) **A compressor:** the Play strip has what you reach for. |
 | ![Odin 2: a Play strip of its filter and envelope, and groups made from its controls' names](screenshots/plugin-synth.png) **A synth with no groups of its own:** they come from its controls' names. | ![Presets saved for Dragonfly Hall Reverb with "hall" in their name, and the plug-in each is for](screenshots/plugin-presets.png) **A plug-in's presets:** `/` searches them; `p` loads one and plays it. |
 
 ### A plug-in's sound

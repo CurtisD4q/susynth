@@ -76,7 +76,7 @@ func (cl *viewClient) screen() *mint.Screen {
 	s := &mint.Screen{
 		Boxed:    true,
 		Every:    time.Second / time.Duration(cl.hz), // as often as the main window draws
-		TopTitle: strings.ToLower(cl.page.title),
+		TopTitle: cl.bandTitle(),
 		TopInfo:  cl.info, // beside the name: "tracks  4 playing"
 		Poll:     func(*mint.Screen) bool { return true },
 		Grab:     cl.grab,
@@ -228,4 +228,13 @@ func (cl *viewClient) grab(c *mint.Ctx, mk *mint.Key) bool {
 		conn.send(viewMsg{Kind: "key", Key: toViewKey(k)}) // in order, so keys arrive as pressed
 	}
 	return true
+}
+
+// bandTitle is the window's name on its band: a tool's in small letters,
+// as every pane's is; a plug-in's as its maker wrote it.
+func (cl *viewClient) bandTitle() string {
+	if strings.HasPrefix(cl.page.name, plugViewPrefix) {
+		return cl.page.title
+	}
+	return strings.ToLower(cl.page.title)
 }

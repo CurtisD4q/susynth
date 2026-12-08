@@ -234,7 +234,15 @@ func (a *App) drawView(v *viewer, w, h int) viewMsg {
 				f.text(0, 2, "plug-ins cannot run in this susynth", a.th.Muted, w)
 				break
 			}
-			a.drawPlugView(f, v.plug, w, h, &m)
+			// a column in, so ▸ and a space come before the chosen control
+			inner := newFrame(w-1, h+1, a.th.Base)
+			a.drawPlugView(inner, v.plug, w-1, h, &m)
+			rows := inner.unshade(a.th.CursorRow.bg)
+			f.blit(inner, 1)
+			for y := range rows {
+				rows[y]++
+			}
+			f.mark(rows, cell{'▸', a.th.Title})
 		}
 	}
 	f.mark(f.unshade(a.th.CursorRow.bg), cell{'▸', a.th.Title})
