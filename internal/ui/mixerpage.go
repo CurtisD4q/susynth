@@ -173,18 +173,18 @@ func (l mixLay) size() viewSize {
 // mixerLayout is the desk's layout in w columns and h rows.
 func mixerLayout(w, h int) mixLay {
 	switch {
-	case w >= 100 && h >= 17:
+	case w >= mixerFullW && h >= mixerFullH:
 		return mixLay{upright: true, stripW: 10, masterW: 12, panelW: 30, scaleW: 5, fader: 2, meter: 5, top: 5, rows: h - 10}
-	case w >= 24 && h >= 12:
+	case w >= mixerSlimW && h >= mixerSlimH:
 		// narrow: the desk stays upright and slims. Under 40 columns the
 		// master's controls have no room beside it: Tab still reaches
 		// them, and the line under the desk says which and its value.
 		panel := min(28, w-15)
-		if w < 40 {
+		if w < mixerPanelW {
 			panel = 0
 		}
 		return mixLay{upright: true, slim: true, stripW: 6, masterW: 11, panelW: panel, scaleW: 4, fader: 1, meter: 3, top: 3, rows: h - 6}
-	case w >= 50:
+	case w >= mixerRowsW:
 		return mixLay{} // short: a row a strip, its fader on its side
 	}
 	return mixLay{tiny: true} // narrow and short, or too narrow for a desk

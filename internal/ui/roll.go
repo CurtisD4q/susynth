@@ -80,7 +80,7 @@ func laneLabels(lanes []string) []string {
 		l := drumLabel(d)
 		seen[l]++
 		if n := seen[l]; n > 1 {
-			l = l[:min(len(l), 3)] + strconv.Itoa(n)
+			l = cutRunes(l, 3) + strconv.Itoa(n)
 		}
 		out[i] = l
 	}
@@ -317,8 +317,8 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 			if t.Mute {
 				col = 240
 			}
-			label := []rune(fmt.Sprintf("%d%s", t.ID, strings.TrimPrefix(t.Name, engine.OldPrefix)))
-			f.text(x, laneTop+i, string(label[:min(len(label), labelW-1)]), st(col, -1), labelW-1)
+			label := cutRunes(fmt.Sprintf("%d%s", t.ID, strings.TrimPrefix(t.Name, engine.OldPrefix)), labelW-1)
+			f.text(x, laneTop+i, label, st(col, -1), labelW-1)
 		}
 	case lay.fold && len(lanes) > 0:
 		labels = []string{"drum"}
@@ -326,8 +326,8 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 	for i, d := range lanes {
 		if !byLoop {
 			laneRow[d] = laneTop + i
-			label := labels[i][:min(len(labels[i]), labelW-1)] // cut, not ended with an ellipsis: every column counts
-			f.text(x+max(0, labelW-1-len(label)), laneTop+i, label, th.Muted, labelW-1)
+			label := cutRunes(labels[i], labelW-1) // cut, not ended with an ellipsis: every column counts
+			f.text(x+max(0, labelW-1-len([]rune(label))), laneTop+i, label, th.Muted, labelW-1)
 		}
 		grid(laneTop+i, false)
 	}
@@ -433,7 +433,7 @@ func (a *App) drawRollLegend(f *frame, x, y, w int, v engine.View, names bool) {
 		if !names {
 			label = strconv.Itoa(t.ID)
 		}
-		if cx+len(label)+2 > x+w {
+		if cx+len([]rune(label))+2 > x+w {
 			break
 		}
 		f.put(cx, y, '■', st(col, -1))

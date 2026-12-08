@@ -38,7 +38,10 @@ type viewer struct {
 	mu   sync.Mutex
 	w, h int
 
-	wide bool // the Mixer's layout at this viewer's size (see drawView)
+	// The window is a place of its own: where its Tracks are scrolled to,
+	// and its Mixer's cursor and layout. Used on the drawing goroutine.
+	at place
+	ps pageState
 
 	plug *plugViewState // a plug-in's window: its own place in the controls
 
@@ -203,21 +206,6 @@ func (a *App) pollViews() {
 	}
 }
 
-// viewing reports whether a viewer window shows page name.
-func (a *App) viewing(name string) bool {
-	if a.views == nil {
-		return false
-	}
-	a.views.mu.Lock()
-	defer a.views.mu.Unlock()
-	for _, v := range a.views.viewers {
-		if v.page.name == name && !v.closed.Load() {
-			return true
-		}
-	}
-	return false
-}
-
 // drawView is a viewer's page drawn at w × h, with its title and keys.
 func (a *App) drawView(v *viewer, w, h int) viewMsg {
 	f := newFrame(w, h+1, a.th.Base) // row 0 is where a pane's title goes
@@ -225,23 +213,19 @@ func (a *App) drawView(v *viewer, w, h int) viewMsg {
 	m := viewMsg{Kind: "frame", W: w, H: h, Title: v.page.title, Theme: a.th.Name}
 	switch v.page.name {
 	case "tracks":
-		a.drawTracks(f, 0, 0, w, h, snap)
+		v.at.keys, v.at.spread = true, true // a window has the keys and the width
+		a.drawTracks(f, 0, 0, w, h, snap, &v.at)
 		if n := len(snap.Tracks); n > 0 {
 			m.Info = fmt.Sprintf("%d playing", n)
 		}
-		m.Hints = "↑↓ choose  ←→ level  u mute  s solo  , . filter  k stop  ⏎ code  q close"
 	case "roll":
 		a.drawRoll(f, 0, 0, w, h, snap)
-		m.Hints = "^P play  ^G stop  ^R rec  q close"
 	case "mixer":
-		wide := a.ps.wide // the Mixer page in the main window keeps its own
-		a.drawMixer(f, w, h)
-		v.wide, a.ps.wide = a.ps.wide, wide
+		// the Mixer page in the main window keeps its own cursor and layout
+		a.withState(&v.ps, func() { a.drawMixer(f, w, h) })
 		m.Info = "a strip for each loop, then the master"
-		m.Hints = "arrows move  u mute  s solo  , . filter  0 unity  Tab master  q close"
 	case "log":
 		a.drawLog(f, 0, 0, w, h)
-		m.Hints = "↑↓ PgUp PgDn scroll  End newest  q close"
 	default:
 		if v.plug != nil {
 			if a.plugs == nil {
@@ -287,10 +271,7 @@ func (a *App) viewKeyPressed(v *viewer, k key) {
 			a.tp.focus = focus // the keys stay where they were in the main window
 		}
 	case "mixer":
-		wide := a.ps.wide
-		a.ps.wide = v.wide
-		a.mixerKey(k)
-		a.ps.wide = wide
+		a.withState(&v.ps, func() { a.mixerKey(k) })
 	case "log":
 		v.mu.Lock()
 		h := v.h

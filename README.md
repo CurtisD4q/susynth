@@ -729,7 +729,7 @@ the piano roll, the Mixer and the log. Press `Alt+v`, then its number, and it op
 window of your terminal: `1` Tracks, `2` the piano roll, `3` the Mixer, `4` the log (`Esc`
 changes your mind). Drag that window to the other screen. The **Help** page (`Alt+m`)
 lists the same four in its Layout pane, under A new window: `Tab` to the pane, choose one and
-press `Enter`. A window has no footer and no menu: under its title the tool has every row and
+press `Enter`. Each window is a place of its own: a Mixer window has its own cursor and layout, and a Tracks window its own scroll, so a small window never changes what the main window shows. A window has no footer and no menu: under its title the tool has every row and
 column, and the window can be as small as 20 columns by 6 rows, where the tool's
 [tiny layout](#four-sizes-of-each-tool) is what shows.
 

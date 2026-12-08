@@ -13,10 +13,23 @@ import (
 // writes them as code.
 
 type trackPane struct {
-	focus bool // the pane has the keys
-	id    int  // the chosen track's number
-	idx   int  // and its place, for when that number stops
-	top   int  // the first track shown, when they don't all fit
+	focus bool  // the pane has the keys
+	id    int   // the chosen track's number
+	idx   int   // and its place, for when that number stops
+	at    place // the pane beside the code: its scroll
+	page  place // and the Tracks page's
+}
+
+// sidePlace is the pane beside the code, as a place Tracks is drawn.
+func (a *App) sidePlace() *place {
+	a.tp.at.keys, a.tp.at.spread = a.tp.focus, false
+	return &a.tp.at
+}
+
+// pagePlace is the Tracks page: it always has the keys, and the width.
+func (a *App) pagePlace() *place {
+	a.tp.page.keys, a.tp.page.spread = true, true
+	return &a.tp.page
 }
 
 const tracksHints = "↑↓ choose  ←→ level  u mute  s solo  , . filter  k stop  ⏎ code  Esc back"

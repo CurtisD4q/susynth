@@ -76,7 +76,6 @@ func (cl *viewClient) screen() *mint.Screen {
 		Boxed:    true,
 		Every:    time.Second / time.Duration(cl.hz), // as often as the main window draws
 		TopTitle: cl.page.title,
-		Hints:    "q close",
 		Poll:     func(*mint.Screen) bool { return true },
 		Grab:     cl.grab,
 		Draw:     cl.draw,
@@ -85,10 +84,7 @@ func (cl *viewClient) screen() *mint.Screen {
 		cl.mu.Lock()
 		defer cl.mu.Unlock()
 		if cl.frame != nil && cl.status == "" {
-			s.Hints = cl.frame.Hints
 			cl.followTheme(cl.frame.Theme)
-		} else {
-			s.Hints = "q close"
 		}
 	}
 	return s

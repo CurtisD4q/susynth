@@ -220,7 +220,7 @@ func (a *App) drawCode(f *frame, x, y int, line []rune, left, w int, base style)
 
 // ---- track panes + step display --------------------------------------------------
 
-func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
+func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View, pl *place) {
 	th := a.th
 	names := map[string]bool{}
 	if a.ed != nil {
@@ -250,8 +250,8 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 	if slim {
 		cw = 1
 	}
-	if a.page == pageTracks && !a.tp.focus && !slim {
-		// the Tracks page has the width: the steps spread to fill it
+	if pl.spread && !slim {
+		// a page or a window has the width: the steps spread to fill it
 		for cw < 6 && 16*(cw+1)+3 <= w {
 			cw++
 		}
@@ -278,16 +278,16 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 	// the chosen track (Alt+c) stays in view; the loop the editor's cursor
 	// is in gets a faint marker, so the code and the pane stay linked
 	sel := -1
-	if a.tp.focus || a.page == pageTracks || a.viewing("tracks") { // the Tracks page and a Tracks window always have the keys
+	if pl.keys { // the Tracks page and a Tracks window always have the keys
 		sel = a.chosen(v)
 	}
 	onCursor := a.loopOnCursor()
-	a.tp.top = trackWindow(a.tp.top, sel, len(v.Tracks), maxT)
+	pl.top = trackWindow(pl.top, sel, len(v.Tracks), maxT)
 	for i, t := range v.Tracks {
-		if i < a.tp.top {
+		if i < pl.top {
 			continue
 		}
-		row := i - a.tp.top
+		row := i - pl.top
 		if row >= maxT {
 			break
 		}

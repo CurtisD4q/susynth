@@ -28,11 +28,7 @@ type plugViewState struct {
 	ask    *plugAsk
 }
 
-func (a *App) withPlugView(st *plugViewState, fn func()) {
-	a.ps, st.ps = st.ps, a.ps
-	defer func() { a.ps, st.ps = st.ps, a.ps }()
-	fn()
-}
+func (a *App) withPlugView(st *plugViewState, fn func()) { a.withState(&st.ps, fn) }
 
 // drawPlugView is a plug-in's window: what plays it and how loud, then
 // its panel, and the value being typed on the last row.
@@ -59,7 +55,6 @@ func (a *App) drawPlugView(f *frame, st *plugViewState, w, h int, m *viewMsg) {
 		}
 		a.drawPlugPanel(f, 3, w, rows, true)
 		m.Info = map[bool]string{true: "presets", false: "controls"}[a.ps.presets]
-		m.Hints = plugPanelHints(a.ps.presets, "q close")
 		if st.typing != nil && st.ask != nil {
 			y := h
 			f.fill(0, y, w, 1, th.CursorRow)
@@ -67,7 +62,6 @@ func (a *App) drawPlugView(f *frame, st *plugViewState, w, h int, m *viewMsg) {
 			label := "▸ " + q
 			x := f.text(0, y, label, style{fg: th.Pane.fg, bg: th.CursorRow.bg, bold: true}, w)
 			f.text(x, y, string(st.typing)+"▏", style{fg: th.Toast.fg, bg: th.CursorRow.bg, bold: true}, w-x)
-			m.Hints = "type a number, or 50%  ⏎ set it  Esc cancel"
 		}
 	})
 }

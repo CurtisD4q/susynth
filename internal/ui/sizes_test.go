@@ -13,7 +13,7 @@ func toolText(a *App, tool string, w, h int) []string {
 	v := a.eng.Snapshot()
 	switch tool {
 	case "tracks":
-		a.drawTracks(f, 0, 0, w, h, v)
+		a.drawTracks(f, 0, 0, w, h, v, a.sidePlace())
 	case "roll":
 		a.drawRoll(f, 0, 0, w, h, v)
 	case "mixer":

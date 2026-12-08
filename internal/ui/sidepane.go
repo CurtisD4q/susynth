@@ -129,11 +129,7 @@ func (a *App) showSide(s sidePane) {
 }
 
 // withSide runs fn with the pane's own page state in place of the page's.
-func (a *App) withSide(fn func()) {
-	a.ps, a.sideps = a.sideps, a.ps
-	defer func() { a.ps, a.sideps = a.sideps, a.ps }()
-	fn()
-}
+func (a *App) withSide(fn func()) { a.withState(&a.sideps, fn) }
 
 // focusSide is Alt+c on a tool other than Tracks: it takes the keys.
 func (a *App) focusSide() {

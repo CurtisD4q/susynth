@@ -116,7 +116,7 @@ func (a *App) screen(p page) *mint.Screen {
 			return fmt.Sprintf("%d playing · ↑↓ choose one · the Mixer's keys change it · Enter: its code", n)
 		}
 		s.Draw = a.paneDraw(func(f *frame, w, h int) (int, int) {
-			a.drawTracks(f, 0, 0, w, h, a.eng.Snapshot())
+			a.drawTracks(f, 0, 0, w, h, a.eng.Snapshot(), a.pagePlace())
 			return -1, -1
 		})
 	case pageRoll:
@@ -455,7 +455,7 @@ func (a *App) drawSidePane(f *frame, w, h int) (int, int) {
 	case sidePlugins:
 		a.withSide(func() { a.drawSidePlugins(f, w, h) })
 	default:
-		a.drawTracks(f, 0, 0, w, h, v)
+		a.drawTracks(f, 0, 0, w, h, v, a.sidePlace())
 	}
 	return -1, -1
 }

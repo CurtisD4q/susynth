@@ -70,10 +70,10 @@ type viewMsg struct {
 
 	Key viewKey // key
 
-	Title, Info, Hints string  // frame: the pane's title and the key line
-	Theme              string  // frame: the theme susynth is drawn in
-	Cells              []vCell // frame: H rows of W cells
-	Text               string  // bye: why
+	Title, Info string  // frame: the pane's title and the line beside it
+	Theme       string  // frame: the theme susynth is drawn in
+	Cells       []vCell // frame: H rows of W cells
+	Text        string  // bye: why
 }
 
 // viewKey is a key as it goes over the socket.

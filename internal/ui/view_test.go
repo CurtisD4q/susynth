@@ -96,8 +96,8 @@ func TestViewerShowsTracksAndTakesTheirKeys(t *testing.T) {
 	if txt := viewText(m); !strings.Contains(txt, ":drums") || !strings.Contains(txt, "▸1") {
 		t.Errorf("the tracks, with the first chosen:\n%s", txt)
 	}
-	if m.Info != "6 playing" || !strings.Contains(m.Hints, "q close") {
-		t.Errorf("info %q, hints %q", m.Info, m.Hints)
+	if m.Info != "6 playing" {
+		t.Errorf("info %q", m.Info)
 	}
 	// ↓ chooses the second track, u mutes it: here, in the main susynth
 	for _, k := range []key{{kind: kDown}, rk('u')} {
