@@ -46,7 +46,7 @@ func TestATracksWindowLeavesThePaneAlone(t *testing.T) {
 		a.viewKeyPressed(v, key{kind: kDown})
 	}
 	win := placeText(a, v, 40, 3)
-	if !strings.Contains(strings.Join(win, "\n"), ":pad") {
+	if !strings.Contains(strings.Join(win, "\n"), "6 pad") {
 		t.Fatalf("the window did not follow its chosen track:\n%s", strings.Join(win, "\n"))
 	}
 	a.views = &viewServer{viewers: []*viewer{v}}

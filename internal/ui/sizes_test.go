@@ -92,7 +92,7 @@ func TestToolsAtTheFourSizes(t *testing.T) {
 func TestTracksShortAndTiny(t *testing.T) {
 	a := sizesApp(t)
 	short := toolText(a, "tracks", 60, 6)
-	for i, name := range []string{":drums", ":bass", ":hats", ":keys", ":lead", ":pad"} {
+	for i, name := range []string{"1 drums", "2 bass", "3 hats", "4 keys", "5 lead", "6 pad"} {
 		if !strings.Contains(short[i], name) {
 			t.Fatalf("row %d is not %s:\n%s", i+1, name, strings.Join(short, "\n"))
 		}
@@ -101,7 +101,7 @@ func TestTracksShortAndTiny(t *testing.T) {
 		t.Errorf("the short layout dropped the level:\n%s", strings.Join(short, "\n"))
 	}
 	tiny := toolText(a, "tracks", 20, 4)
-	if !strings.Contains(tiny[3], "+3 more") || !strings.Contains(tiny[0], ":drum") || strings.Contains(tiny[0], "%") {
+	if !strings.Contains(tiny[3], "+3 more") || !strings.Contains(tiny[0], "1 drums") || strings.Contains(tiny[0], "%") {
 		t.Errorf("tiny:\n%s", strings.Join(tiny, "\n"))
 	}
 	narrow := strings.Join(toolText(a, "tracks", 20, 20), "\n")

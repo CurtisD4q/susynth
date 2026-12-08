@@ -128,7 +128,7 @@ func TestTrackWindow(t *testing.T) {
 	a := chooseApp(t)
 	press(a, altKey('c'), key{kind: kEnd})
 	lines := a.drawText(110, 14) // room for three of the six tracks
-	if !strings.Contains(strings.Join(lines, "\n"), "▸6 :pad") {
+	if !strings.Contains(strings.Join(lines, "\n"), "▸6 pad") {
 		t.Errorf("the chosen last track is not shown with its marker:\n%s", strings.Join(lines, "\n"))
 	}
 }

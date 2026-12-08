@@ -471,7 +471,7 @@ From the editor, without leaving the code:
 * With the cursor inside a loop, `Alt+-` and `Alt+=` lower or raise its level.
 * With the cursor inside a loop, `Alt+,` closes a low-pass filter on it and `Alt+.` opens
   it again (`Alt+<` / `Alt+>` in big steps), like the filter knob on a DJ mixer. It acts on
-  notes that are already sounding, and the Tracks pane shows it (`lpf 2.1 kHz`).
+  notes that are already sounding, and the Tracks pane shows it (`lp 2.1 kHz`).
 * A `live_loop` you delete (or rename) keeps playing until you stop it, and its row says
   **not in code** so it is not invisible.
 
@@ -538,10 +538,12 @@ beside the code down to a terminal 48 columns wide.
 
 | Tool | Narrow | Short | Tiny |
 |---|---|---|---|
-| **Tracks** (under 30 columns, 9 rows) | the name, a meter of three and `M` `S`; the steps a cell each | a row a track, no steps; `+N more` when they do not all fit | a row a track: the name, a meter of three, `M` `S` |
+| **Tracks** (under 30 columns, 9 rows) | the name, a meter of three and `MS`; the steps a cell each | a row a track, its steps on the same row between two lines where there is room; `+N more` when they do not all fit | a row a track: the name, a meter of three, `MS` |
 | **Piano roll** (under 36 columns, 9 rows) | only each C is named; the last row is each loop's number in its colour | no last row, and every drum on one row | a row a loop: when it plays, not what |
 | **Mixer** (see [the Mixer page](#the-mixer-page)) | the slim upright desk, down to 24 columns | a row a strip, its fader on its side | a line a strip (name, meter, decibels, `M` `S`), the master last |
 | **Log** (under 36 columns, 6 rows) | no time, and a long message wraps | a message said again and again is one row, `×N` | the newest message, under `N errors above` when there are any |
+
+In its full layout a loop in Tracks is two rows: its number and name in its colour, a meter, its level, `MS` (red and amber when on) and what plays it; then its sixteen steps, two cells each where there is room. The loop the keys are on has `▸` before it, and the step being played is bright, or `◆` where it is silent. Nothing is shaded.
 
 A line of the log is its time (minutes and seconds where the log is under 60 columns wide), a mark for its kind (`!` an error, `›` a cue, `·` something susynth did, nothing for what your code printed) and its words. It is drawn by Peppermint's journal, which any of its programs can use.
 

@@ -14,7 +14,7 @@ func TestTracksPage(t *testing.T) {
 	busyDesk(a)
 	rows := a.drawText(110, 32)
 	text := strings.Join(rows, "\n")
-	for _, want := range []string{" tracks ", ":drums", ":bass", ":pad", "▸1", "65%"} {
+	for _, want := range []string{" tracks ", "1 drums", "2 bass", "6 pad", "▸1", "65%"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the Tracks page should show %q\n%s", want, text)
 		}

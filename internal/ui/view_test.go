@@ -93,7 +93,7 @@ func TestViewerShowsTracksAndTakesTheirKeys(t *testing.T) {
 	if m.W != 70 || m.H != 20 || len(m.Cells) != 70*20 || m.Title != "Tracks" {
 		t.Fatalf("frame %dx%d with %d cells, title %q", m.W, m.H, len(m.Cells), m.Title)
 	}
-	if txt := viewText(m); !strings.Contains(txt, ":drums") || !strings.Contains(txt, "▸1") {
+	if txt := viewText(m); !strings.Contains(txt, "1 drums") || !strings.Contains(txt, "▸1") {
 		t.Errorf("the tracks, with the first chosen:\n%s", txt)
 	}
 	if m.Info != "6 playing" {

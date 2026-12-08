@@ -1,9 +1,9 @@
   tracks  2 playing · ↑↓ choose one · the Mixer's keys change it · Enter: its…
- ▸1 :drums      ▯▯▯▯▯▯▯▯ 100% M S not in code
+ ▸1 drums   ······ 100% MS not in code
+  ◆   ·   ·   ·    ·   ·   ·   ·    ·   ·   ·   ·    ·   ·   ·   ·
+  2 bass    ······ 100% MS
   ◆   ·   ·   ·    ·   ·   ·   ·    ·   ·   ·   ·    ·   ·   ·   ·
 
-  2 :bass       ▯▯▯▯▯▯▯▯ 100% M S
-  ◆   ·   ·   ·    ·   ·   ·   ·    ·   ·   ·   ·    ·   ·   ·   ·
 
 
 

@@ -1,4 +1,4 @@
- 1 :drums    ▮▮▮ M S
- 2 :bass     ▮▮▯ M S
- 3 :hats     ▯▯▯ M S
+ 1 drums   ███ MS
+ 2 bass    █▊· MS
+ 3 hats    ··· MS
  +3 more

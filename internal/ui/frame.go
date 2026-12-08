@@ -86,19 +86,6 @@ func (f *frame) tint(x, y int, s style) {
 	f.cells[y*f.w+x].s = s
 }
 
-// shade gives the cells of a row that have no background of their own the
-// background bg, as a highlight bar under what is drawn there.
-func (f *frame) shade(x, y, w int, bg int32) {
-	if y < 0 || y >= f.h {
-		return
-	}
-	for xx := max(0, x); xx < min(f.w, x+w); xx++ {
-		if c := &f.cells[y*f.w+xx]; c.s.bg < 0 && !c.s.rev {
-			c.s.bg = bg
-		}
-	}
-}
-
 // at is the cell at x, y, if it is on the frame.
 func (f *frame) at(x, y int) (cell, bool) {
 	if x < 0 || y < 0 || x >= f.w || y >= f.h {

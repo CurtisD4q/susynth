@@ -1,5 +1,5 @@
- 1 :drums      ▮▮▮▮▮▮▮▮ 100% M S not in code a4
- 2 :bass       ▮▮▮▮▮▯▯▯  65% M S lpf 4.8 kHz a4
- 3 :hats       ▯▯▯▯▯▯▯▯ 100% M S not in code a4
- 4 :keys       ▮▮▮▮▮▮▯▯ 130% M S not in code ◆ Dexed
+ 1 drums   ██████ 100% MS│•··· ··◆· ···· ···· │not in code …
+ 2 bass    ███▌··  65% MS│•··· ··◆· ···· ···· │lp 4.8 kHz a4
+ 3 hats    ······ 100% MS│•··· ··◆· ···· ···· │not in code …
+ 4 keys    ████▎· 130% MS│•··· ··◆· ···· ···· │not in code …
  +2 more
