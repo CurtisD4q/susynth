@@ -347,6 +347,11 @@ func (a *App) startAudio(name string) {
 		a.say("no sound: "+err.Error()+" — running silent; ^R still records", true)
 		s, _ = audio.Open("none")
 	}
+	a.runAudio(s)
+}
+
+// runAudio plays the engine into s, on a goroutine of its own.
+func (a *App) runAudio(s audio.Sink) {
 	a.sink = s
 	a.eng.SetLowLatency(audio.LowLatency(s))
 	if p, ok := s.(audio.Pulling); ok { // the device is the clock
@@ -379,13 +384,20 @@ func (a *App) startAudio(name string) {
 func (a *App) stopAudio() {
 	if a.cancel != nil {
 		a.cancel()
+	}
+	// The sink is closed before the engine is waited for: the engine may
+	// be inside the sink's Write, waiting for a device that has stopped
+	// taking sound (a sound server gone, a card unplugged), and only Close
+	// wakes it. Waiting first froze susynth on Alt+a, a new output in
+	// Settings, or ^Q.
+	if a.sink != nil {
+		a.sink.Close()
+	}
+	if a.cancel != nil {
 		<-a.runDone
 		a.cancel = nil
 	}
-	if a.sink != nil {
-		a.sink.Close()
-		a.sink = nil
-	}
+	a.sink = nil
 }
 
 func (a *App) cycleAudio() { a.stepAudio(1) }
