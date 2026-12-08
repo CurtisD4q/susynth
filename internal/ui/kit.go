@@ -101,6 +101,9 @@ func (a *App) screen(p page) *mint.Screen {
 			case a.side == sideTracks:
 				a.paintTracks(p, a.eng.Snapshot(), a.sidePlace())
 				return
+			case a.side == sideRoll:
+				a.paintRoll(p, a.eng.Snapshot())
+				return
 			}
 			sideDraw(p, focused)
 		}}
@@ -135,10 +138,7 @@ func (a *App) screen(p page) *mint.Screen {
 	case pageRoll:
 		s.TopTitle = pageNames[p]
 		s.TopInfo = func() string { return "the notes as the loops play them: the past to the left, now at the line" }
-		s.Draw = a.paneDraw(func(f *frame, w, h int) (int, int) {
-			a.drawRoll(f, 0, 0, w, h, a.eng.Snapshot())
-			return -1, -1
-		})
+		s.Draw = func(p *mint.Paint, _ bool) { a.paintRoll(p, a.eng.Snapshot()) }
 	default:
 		a.listScreen(s, p)
 	}

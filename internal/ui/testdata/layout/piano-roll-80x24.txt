@@ -19,6 +19,6 @@
 
 
 
- ■ :drums  ■ :bass
+ ■ 1 drums  ■ 2 bass
   piano roll  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off            no audio
 

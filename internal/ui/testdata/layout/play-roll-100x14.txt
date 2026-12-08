@@ -9,6 +9,6 @@
                                                          │  c2 ▔▔▔▔▔▔▔▔┇▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔┇▔▔▔▔▔▔│▔▔▔▔
                                                          │ fs1 ┆   ┆   ┇   ┆   ┆   ┆   ▉██████│████
                                                          │  c1 ▔▔▔▔▔▔▔▔┇▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔┇▔▔▔▔▔▔│▔▔▔▔
-                                                         │■ :drums  ■ :bass  ■ :hats  ■ :keys
+                                                         │■ 1 drums  ■ 2 bass  ■ 3 hats  ■ 4 keys
   play  night-drive •  ▶ 60 bpm  bar 1 ○●○○  rec off                                      no audio
 

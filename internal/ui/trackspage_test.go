@@ -59,7 +59,7 @@ func TestPianoRollPage(t *testing.T) {
 	a := layoutApp(t, "default", pageRoll)
 	busyDesk(a)
 	text := strings.Join(a.drawText(110, 32), "\n")
-	for _, want := range []string{" piano roll ", "c4", ":drums", ":pad"} {
+	for _, want := range []string{" piano roll ", "c4", "1 drums", "6 pad"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the piano roll page should show %q\n%s", want, text)
 		}

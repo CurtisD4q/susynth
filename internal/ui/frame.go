@@ -72,12 +72,6 @@ func (f *frame) fill(x, y, w, h int, s style) {
 	}
 }
 
-func (f *frame) hline(x, y, w int, r rune, s style) {
-	for i := 0; i < w; i++ {
-		f.put(x+i, y, r, s)
-	}
-}
-
 // tint recolours one cell (selection highlight), keeping its character.
 func (f *frame) tint(x, y int, s style) {
 	if x < 0 || y < 0 || x >= f.w || y >= f.h {

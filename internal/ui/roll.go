@@ -4,7 +4,6 @@ import (
 	"fmt"
 	mint "github.com/CurtisD4q/min-kit"
 	"math"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -144,9 +143,6 @@ func rollLayoutFor(span engine.RollSpan, notes []engine.RollNote, rows int, fold
 	lay.pitchRows = rows
 	if len(lay.lanes) > 0 {
 		lay.pitchRows = rows - len(lay.lanes)
-		if lay.pitched && !fold {
-			lay.pitchRows-- // a rule between notes and drums
-		}
 	}
 	lay.step = 1
 	if lay.pitched {
@@ -170,8 +166,11 @@ func rollLayoutFor(span engine.RollSpan, notes []engine.RollNote, rows int, fold
 	return lay
 }
 
-func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
+func (a *App) paintRoll(p *mint.Paint, v engine.View) {
 	th := a.th
+	w, h := p.Size()
+	x, y := 0, 0
+	f := onPaint{p} // rows are counted from 1 here, as a frame's are
 	// The layout for the room (see sizes.go):
 	//
 	//	full    pitches named down the left, the drums in rows of their
@@ -209,7 +208,15 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 
 	lay := rollLayoutFor(rv.Span, rv.Notes, rows, size == mint.SizeShort)
 	if (!lay.pitched && len(lay.lanes) == 0) || (byLoop && len(v.Tracks) == 0) {
-		a.emptyNote(f, x, y, w, rows, "nothing playing", "notes appear here as your", "loops play them")
+		first := 2
+		if rows < 5 {
+			first = 1
+		}
+		for i, l := range []string{"nothing playing", "notes appear here as your", "loops play them"} {
+			if first+i <= rows {
+				f.text(x, y+first+i, l, th.Muted, w)
+			}
+		}
 		if legend > 0 {
 			a.drawRollLegend(f, x, y+h, w, v, size == mint.SizeFull)
 		}
@@ -239,24 +246,12 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 	}
 	sc := rollScale{nowCol: nowCol, cpb: cpb, beat: rv.Beat + (nowS-float64(rv.Now))/rv.SamplesPerBeat, steps: a.cfg.RollSteps}
 	beatOf := func(s int64) float64 { return sc.beat + (float64(s)-nowS)/rv.SamplesPerBeat }
-	// What moves is painted into rows of eighths, a colour for each, and
-	// each cell is then the one character that shows its eight: a full
-	// block, or a part block with one colour to its left and one to its
-	// right. A row of the frame that the roll paints has its eighths here.
-	paint := map[int][]int32{}
-	span := func(yy, a8, b8 int, col int32) {
-		row := paint[yy]
-		if row == nil {
-			row = make([]int32, cols*8)
-			for i := range row {
-				row[i] = -1
-			}
-			paint[yy] = row
-		}
-		for i := max(a8, 0); i < min(b8, len(row)); i++ {
-			row[i] = col
-		}
-	}
+	// What moves is put on a timeline (Mint's), which places a span to an
+	// eighth of a cell and draws each cell as the one character that shows
+	// its eight: a full block, or a part block with one colour to its left
+	// and one to its right.
+	tl := mint.NewTimeline(cols, h)
+	span := func(yy, a8, b8 int, col int32) { tl.Span(yy-1, a8, b8, colourOf(col)) }
 	// background: a dashed line at each beat, the same in bold at each bar,
 	// and the "now" line. They are in the cell their beat falls in, by the
 	// scale the notes are on, so a note on a bar begins in its line's cell. On a C row the empty cells are a thin rule along the row's
@@ -305,10 +300,6 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 		}
 	}
 	laneTop := y + 1 + pitchRows
-	if pitched && len(lanes) > 0 && !lay.fold {
-		f.hline(x, laneTop, w, '─', th.Rule)
-		laneTop++
-	}
 	laneRow := map[string]int{}
 	labels := laneLabels(lanes)
 	switch {
@@ -377,42 +368,17 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 		span(yy, a8, max(b8, a8+8), col)
 	}
 
-	// each painted row's cells, and the "now" line over them
-	for yy, row := range paint {
-		for c := 0; c < cols; c++ {
-			e := row[c*8 : c*8+8]
-			k := 1
-			for k < 8 && e[k] == e[0] {
-				k++
-			}
-			l, r := e[0], e[7]
-			if k < 8 && slices.Index(e[k:], l) >= 0 {
-				// more than two parts (hits closer than a cell): as near as
-				// one character gets is a half each
-				if l, r, k = e[1], e[5], 4; l == r {
-					k = 8
-				}
-			}
-			switch {
-			case c == nowCol: // what passes shows behind the line
-			case k == 8 && l < 0:
-			case k == 8:
-				f.put(gx+c, yy, '█', st(l, -1))
-			case l < 0: // the right of the cell: the left part block, reversed
-				f.put(gx+c, yy, eighths[k], style{fg: r, bg: -1, rev: true})
-			default:
-				f.put(gx+c, yy, eighths[k], style{fg: l, bg: r})
-			}
-		}
-	}
+	// the spans over the grid, and the "now" line over them: what passes
+	// shows behind the line
+	p.Timeline(gx, 0, tl)
 	for r := 0; r < pitchRows+len(lanes); r++ {
 		yy := y + 1 + r
 		if r >= pitchRows {
 			yy = laneTop + r - pitchRows
 		}
 		s := th.Frame
-		if row := paint[yy]; row != nil {
-			s.bg = row[nowCol*8+4]
+		if c := tl.At(yy-1, nowCol*8+4); c != 0 {
+			s.bg = colourBack(c)
 		}
 		f.put(gx+nowCol, yy, '│', s)
 	}
@@ -423,14 +389,14 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 
 // drawRollLegend shows each loop in its colour, so the roll can be read.
 // Without names it is each loop's number in its colour.
-func (a *App) drawRollLegend(f *frame, x, y, w int, v engine.View, names bool) {
+func (a *App) drawRollLegend(f onPaint, x, y, w int, v engine.View, names bool) {
 	cx := x
 	for _, t := range v.Tracks {
 		col := a.th.loopColour(t.ID)
 		if t.Mute {
 			col = 240
 		}
-		label := ":" + t.Name
+		label := fmt.Sprintf("%d %s", t.ID, t.Name) // as Tracks names it
 		if !names {
 			label = strconv.Itoa(t.ID)
 		}
@@ -441,9 +407,6 @@ func (a *App) drawRollLegend(f *frame, x, y, w int, v engine.View, names bool) {
 		cx = f.text(cx+2, y, label, st(col, -1), 0) + 2
 	}
 }
-
-// eighths are the blocks that fill a cell from its left edge, by eighths.
-var eighths = [...]rune{' ', '▏', '▎', '▍', '▌', '▋', '▊', '▉', '█'}
 
 // rollScale places a beat on the roll, in eighths of a cell from the
 // grid's left edge: the beat now is at the left edge of column nowCol.
@@ -541,4 +504,29 @@ func xtermRGB(c int32) [3]int {
 		{0, 0, 0}, {205, 0, 0}, {0, 205, 0}, {205, 205, 0}, {0, 0, 238}, {205, 0, 205}, {0, 205, 205}, {229, 229, 229},
 		{127, 127, 127}, {255, 0, 0}, {0, 255, 0}, {255, 255, 0}, {92, 92, 255}, {255, 0, 255}, {0, 255, 255}, {255, 255, 255},
 	}[c]
+}
+
+// drawRoll is the roll in a frame, for the places that still take one (a
+// window's cells).
+func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
+	p := mint.NewPaint(w, h)
+	a.paintRoll(p, v)
+	a.copyPaint(f, p, x, y+1)
+}
+
+// onPaint writes on Mint's canvas with a frame's calls, rows counted
+// from 1 as a frame's are: for a tool written against a frame and moved
+// onto the canvas.
+type onPaint struct{ p *mint.Paint }
+
+func (o onPaint) put(x, y int, r rune, s style) { o.p.SetInk(x, y-1, r, inkOf(s)) }
+
+// text writes str from x, cut to maxw cells (0: to the edge), and returns
+// the column after it.
+func (o onPaint) text(x, y int, str string, s style, maxw int) int {
+	w, _ := o.p.Size()
+	if maxw <= 0 || x+maxw > w {
+		maxw = w - x
+	}
+	return x + o.p.TextInk(x, y-1, maxw, str, inkOf(s))
 }

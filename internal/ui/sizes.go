@@ -52,22 +52,6 @@ func cutRunes(s string, n int) string {
 	return s
 }
 
-// emptyNote writes the lines said when a tool has nothing to show, from
-// the third row where there is room and the first where there is not.
-func (a *App) emptyNote(f *frame, x, y, w, h int, lines ...string) {
-	row := 2
-	if h < len(lines)+2 {
-		row = 1
-	}
-	for _, l := range lines {
-		if row > h {
-			return
-		}
-		f.text(x, y+row, l, a.th.Muted, w)
-		row++
-	}
-}
-
 // copyPaint copies a drawing made on Mint's canvas into a frame, its
 // top left at x, y: a cell with its own ink keeps its colours, and one in
 // a role takes the theme's style for it. It is how a tool that draws on

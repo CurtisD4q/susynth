@@ -72,7 +72,7 @@ func TestRollLayoutLanes(t *testing.T) {
 	span.Add(drum("bd"))
 	span.Add(note(60))
 	l := rollLayout(span, nil, 20)
-	if fmt.Sprint(l.lanes) != "[bd cym]" || l.pitchRows != 17 {
+	if fmt.Sprint(l.lanes) != "[bd cym]" || l.pitchRows != 18 { // the drums follow the notes with no rule between
 		t.Errorf("lanes: %s", layText(l))
 	}
 	if empty := rollLayout(engine.RollSpan{}, nil, 20); empty.pitched || len(empty.lanes) != 0 {
@@ -148,6 +148,9 @@ func TestRollScale(t *testing.T) {
 		}
 	}
 }
+
+// eighths are the blocks that fill a cell from its left edge, by eighths.
+var eighths = [...]rune{' ', '▏', '▎', '▍', '▌', '▋', '▊', '▉', '█'}
 
 // edge8 is where colour col begins on row y of the roll, in eighths of a
 // cell, reading the part blocks back: the last such place at or before

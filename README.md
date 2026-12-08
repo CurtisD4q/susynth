@@ -545,6 +545,8 @@ beside the code down to a terminal 48 columns wide.
 
 In its full layout a loop in Tracks is two rows: its number and name in its colour, a meter, its level, `MS` (red and amber when on) and what plays it; then its sixteen steps, two cells each where there is room. The loop the keys are on has `▸` before it, and the step being played is bright, or `◆` where it is silent. Nothing is shaded.
 
+The piano roll's notes are spans on Peppermint's timeline, which places each to an eighth of a cell; the drums follow the notes with no line between, and the last row names each loop in its colour as Tracks does (`■ 1 drums`).
+
 A line of the log is its time (minutes and seconds where the log is under 60 columns wide), a mark for its kind (`!` an error, `›` a cue, `·` something susynth did, nothing for what your code printed) and its words. It is drawn by Peppermint's journal, which any of its programs can use.
 
 `Alt+c` gives the pane the keys, as it does for Tracks, and `Esc` gives them back to the editor:

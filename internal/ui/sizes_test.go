@@ -171,11 +171,11 @@ func TestRollTinyIsARowALoop(t *testing.T) {
 		}
 	}
 	short := strings.Join(toolText(a, "roll", 60, 7), "\n")
-	if strings.Contains(short, ":drums") {
+	if strings.Contains(short, "1 drums") {
 		t.Errorf("the short roll has a legend:\n%s", short)
 	}
 	narrow := toolText(a, "roll", 24, 20)
-	if last := narrow[len(narrow)-1]; !strings.Contains(last, "■ 1") || strings.Contains(last, ":") {
+	if last := narrow[len(narrow)-1]; !strings.Contains(last, "■ 1") || strings.Contains(last, "drums") {
 		t.Errorf("the narrow roll's legend should be numbers: %q", last)
 	}
 }
