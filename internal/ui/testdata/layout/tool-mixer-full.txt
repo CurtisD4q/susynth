@@ -1,20 +1,20 @@
-     1 drums   2 bass    3 hats    4 keys    5 lead    6 pad      │ MASTER     │ Master controls
-     a4        a4        a4        ◆ Dexed   ◌ Surge … ! Vital    │ the output │
-     no fx     no fx     no fx     no fx     no fx     no fx      │ limit -8.0 │ Volume                 100%
-       ▾ clip                                                     │            │ Drive                   50%
-       ·  ▔·     ·  ··     ·  ··     ●  ··     ·  ··     ·  ··    │   ·  ▂·    │ High-pass               off
-   0   ●  ██     ●  ··     ●  ··     ┃  ··     ●  ··     ●  ··    │   ●  █·    │ Low-pass                off
-  -6   ┃  ██     ┃  ··     ┃  ··     ┃  ▃·     ┃  ··     ┃  ··    │   ┃  █▇    │ Mono                    off
- -12   ┃  ██     ┃  ▁·     ┃  ··     ┃  █▆     ┃  ··     ┃  ▁·    │   ┃  ██    │ Swap channels           off
-       ┃  ██     ┃  █▂     ┃  ··     ┃  ██     ┃  ··     ┃  █▂    │   ┃  ██    │ Limiter                  on
- -24   ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··     ┃  ██    │   ┃  ██    │ Reset                 Enter
-       ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··     ┃  ██    │   ┃  ██    │
-       ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··     ┃  ██    │   ┃  ██    │ Tab: these ⇄ the strips
- -36   ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··     ┃  ██    │   ┃  ██    │
- off   ┃  ██     ┃  ██     ┃  ··     ┃  ██     ┃  ··     ┃  ██    │   ┃  ██    │
-     0.0 dB    -3.7 dB   0.0 dB    +2.3 dB   0.0 dB    0.0 dB     │ 0.0 dB     │
-     mute solo mute solo MUTE solo mute solo mute solo mute solo  │ peak 0     │
-     lp open   lp 4.8k   lp open   lp open   lp open   lp open    │ 9 voices   │
-                                                                  │            │
-:drums at 100% · u mute · s solo · , . close and open its filter · 0 back to 100% · Alt+w on Play writes the
-moves as code
+    ▸1 drums   2 bass    3 hats    4 keys    5 lead    6 pad        │ MASTER   │ Volume                   100%
+     a4        a4        a4        ◆ Dexed   ◌ Surge … ! Vital      │ the outp…│ Drive                     50%
+     no fx     no fx     no fx     no fx     no fx     no fx        │ 9 voices │ High-pass                 off
+      · ██      · ··      · ··      ● ··      · ··      · ··        │  · ··    │ Low-pass                  off
+   0  ● ██      · ··      ● ··      ┃ ··      ● ··      ● ··        │  ● ▆▆    │ Mono                      off
+      ┃ ██      ● ··      ┃ ··      ┃ ··      ┃ ··      ┃ ··        │  ┃ ██    │ Swap channels             off
+  -6  ┃ ██      ┃ ··      ┃ ··      ┃ ··      ┃ ··      ┃ ··        │  ┃ ██    │ Limiter                    on
+ -12  ┃ ██      ┃ ··      ┃ ··      ┃ ▇▇      ┃ ··      ┃ ··        │  ┃ ██    │ Reset                   Enter
+      ┃ ██      ┃ ··      ┃ ··      ┃ ██      ┃ ··      ┃ ··        │  ┃ ██    │
+      ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██        │  ┃ ██    │ Tab: these ⇄ the strips
+      ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██        │  ┃ ██    │
+ -24  ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██        │  ┃ ██    │
+      ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██        │  ┃ ██    │
+      ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██        │  ┃ ██    │
+ -36  ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██        │  ┃ ██    │
+      ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██        │  ┃ ██    │
+ off  ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██        │  ┃ ██    │
+     0.0 !     -3.7      0.0       +2.3      0.0       0.0          │ 0.0 dB   │
+     m s       m s       M s       m s       m s       m s          │ lim -8.0 │
+     lp open   lp 4.8k   lp open   lp open   lp open   lp open      │ peak 0   │

@@ -69,3 +69,34 @@ func (p *Paint) CellInk(x, y int) (r rune, k Ink, role Role, inked bool) {
 	i := y*p.w + x
 	return r, p.ink[i], role, p.inked[i]
 }
+
+// FaderUp draws a fader standing in a column h cells tall, its top at x,
+// y: the knob frac (0 to 1) of the way up, a stem under it and dots over
+// it, so it reads as something to move. hot is the fader the keys are on:
+// its knob and stem are in the accent colour. It is SliderLine stood on
+// its end, for faders side by side with a MeterUp beside each.
+func (p *Paint) FaderUp(x, y, h int, frac float64, hot bool) {
+	if h < 1 {
+		return
+	}
+	frac = max(0, min(1, frac))
+	knob := h - 1 - int(frac*float64(h-1)+0.5)
+	role, stem := RoleText, RoleMuted
+	if hot {
+		role, stem = RoleAccent, RoleAccent
+	}
+	for r := 0; r < h; r++ {
+		switch {
+		case look.Name == "ascii" && r == knob:
+			p.Set(x, y+r, 'O', role)
+		case look.Name == "ascii" && r > knob:
+			p.Set(x, y+r, '|', stem)
+		case r == knob:
+			p.Set(x, y+r, '●', role)
+		case r > knob:
+			p.Set(x, y+r, '┃', stem)
+		default:
+			p.Set(x, y+r, '·', RoleMuted)
+		}
+	}
+}

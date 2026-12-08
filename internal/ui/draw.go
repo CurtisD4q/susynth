@@ -291,6 +291,11 @@ func (a *App) sideLabelFor(side sidePane, v engine.View) (string, string) {
 		return "Log", "Alt+↑↓ scroll · Alt+l tracks"
 	case sideMixer, sideSounds, sidePlugins:
 		_, t := toolOf(side)
+		if a.tp.focus && side == sideMixer {
+			info := "" // the strip the keys are on
+			a.withSide(func() { info = a.mixerHint() })
+			return t.title, info + " · Esc back"
+		}
 		if a.tp.focus {
 			return t.title, "has the keys · Esc back"
 		}

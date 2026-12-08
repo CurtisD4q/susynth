@@ -1,24 +1,24 @@
-  mixer  a strip for each loop, then the master · track_level track_mute trac…
-     1 drums  2 bass                    │ MASTER  │ Master controls
-      ▾                                 │         │ Volume               100%
-      · ··     · ··                     │  · ··   │ Drive                 50%
-   0  ● ··     ● ··                     │  ● ··   │ High-pass             off
-      ┃ ··     ┃ ··                     │  ┃ ··   │ Low-pass              off
-  -6  ┃ ··     ┃ ··                     │  ┃ ··   │ Mono                  off
-      ┃ ··     ┃ ··                     │  ┃ ··   │ Swap channels         off
- -12  ┃ ··     ┃ ··                     │  ┃ ··   │ Limiter                on
-      ┃ ··     ┃ ··                     │  ┃ ··   │ Reset               Enter
-      ┃ ··     ┃ ··                     │  ┃ ··   │
- -24  ┃ ··     ┃ ··                     │  ┃ ··   │ Tab: these ⇄ the strips
-      ┃ ··     ┃ ··                     │  ┃ ··   │
-      ┃ ··     ┃ ··                     │  ┃ ··   │
-      ┃ ··     ┃ ··                     │  ┃ ··   │
- -36  ┃ ··     ┃ ··                     │  ┃ ··   │
-      ┃ ··     ┃ ··                     │  ┃ ··   │
- off  ┃ ··     ┃ ··                     │  ┃ ··   │
-     0.0      0.0                       │ 0.0 dB  │
-     m s      m s                       │ lim —   │
- 1 :drums at 100% · — · no fx · lp open · u mute · s solo · , . filter · 0
- unity · Tab master
+  mixer  1 drums 100% · — · no fx · lp open · ←→ choose · ↑↓ level · Tab mast…
+    ▸1 drums   2 bass                   │ MASTER  │ Volume                 100%
+      · ··      · ··                    │  · ··   │ Drive                   50%
+   0  ● ··      ● ··                    │  ● ··   │ High-pass               off
+      ┃ ··      ┃ ··                    │  ┃ ··   │ Low-pass                off
+      ┃ ··      ┃ ··                    │  ┃ ··   │ Mono                    off
+  -6  ┃ ··      ┃ ··                    │  ┃ ··   │ Swap channels           off
+      ┃ ··      ┃ ··                    │  ┃ ··   │ Limiter                  on
+ -12  ┃ ··      ┃ ··                    │  ┃ ··   │ Reset                 Enter
+      ┃ ··      ┃ ··                    │  ┃ ··   │
+      ┃ ··      ┃ ··                    │  ┃ ··   │ Tab: these ⇄ the strips
+      ┃ ··      ┃ ··                    │  ┃ ··   │
+ -24  ┃ ··      ┃ ··                    │  ┃ ··   │
+      ┃ ··      ┃ ··                    │  ┃ ··   │
+      ┃ ··      ┃ ··                    │  ┃ ··   │
+      ┃ ··      ┃ ··                    │  ┃ ··   │
+ -36  ┃ ··      ┃ ··                    │  ┃ ··   │
+      ┃ ··      ┃ ··                    │  ┃ ··   │
+      ┃ ··      ┃ ··                    │  ┃ ··   │
+ off  ┃ ··      ┃ ··                    │  ┃ ··   │
+     0.0       0.0                      │ 0.0 dB  │
+     m s       m s                      │ lim —   │
   mixer  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                 no audio
 

@@ -20,18 +20,14 @@ import (
 // track_filter, and moves made here are kept for Alt+w like those made
 // with the Alt keys on the Play page.
 //
-// The strips stand side by side. A fader is drawn as every slider is (the
-// plug-ins' controls too): a line up to a knob ●, then dots, so it reads as
-// something to move; the meter beside it is solid blocks in green, amber
-// and red, so "where I set it" and "what is playing" cannot be mistaken
-// for each other.
-// As the screen narrows or shortens the desk stays upright and slims
-// (mixerLayout): the strips draw closer, the lines above and below the
-// faders that say what a strip plays go to the line under the desk, and
-// the master's controls are shown when Tab asks for them. Only where no
-// upright fader fits is each strip a row: with its fader on its side where
-// the desk is short, and as a line of a few words (drawMixerTiny) where it
-// is narrow too. mixLay.size names the four as the other tools' are named.
+// The strips stand side by side with their faders upright (the desk:
+// mixerdesk.go) wherever one fits, the full desk in 100 columns and 17
+// rows and a slimmer one down to 24 columns and 12 rows. Smaller than
+// that each strip is a row: with its fader on its side where the desk is
+// short, and as a line of a few words (drawMixerTiny) where it is narrow
+// too. mixLay.size names the four as the other tools' are named. What
+// there is no room to say of the chosen strip is on the Mixer's band
+// (mixerHint): nothing is written under the desk.
 
 const (
 	mixVolume = iota
@@ -387,65 +383,6 @@ func (a *App) mixerKey(k key) {
 	}
 }
 
-// drawFader draws an upright fader as every slider is drawn: the knob ●
-// where the level is, the line ┃ below it and dots above. The bottom row
-// is "off".
-func (a *App) drawFader(f *frame, x, y, rows int, level float64, selected bool) {
-	at := rows - 1
-	if level > 0.0005 {
-		at = int(math.Round(dbRow(levelDB(level), rows)))
-		at = min(at, rows-2) // the bottom row is kept for "off"
-	}
-	ts := a.th.Title
-	if !selected {
-		ts = a.th.Text
-	}
-	for r := 0; r < rows; r++ {
-		switch {
-		case r == at:
-			f.put(x, y+r, sliderKnob, ts)
-		case r > at:
-			f.put(x, y+r, sliderUp, ts)
-		default:
-			f.put(x, y+r, sliderSpace, a.th.StepOff)
-		}
-	}
-}
-
-// drawMeter draws a level meter rows tall: the peak in colour, the average
-// beside it, a tick where the peak was held, all in solid blocks.
-func (a *App) drawMeter(f *frame, x, y, rows int, m engine.Meter) {
-	parts := []rune(" ▁▂▃▄▅▆▇█")
-	col := func(cx int, level float64, st func(db float64) style) {
-		top := float64(rows) // nothing lit
-		if level > 0 {
-			if db := engine.DB(level, -99); db > mixBottomDB {
-				top = dbRow(db, rows)
-			}
-		}
-		for r := 0; r < rows; r++ {
-			// the decibels this row stands for, for its colour
-			db := mixTopDB - float64(r)/float64(rows-1)*(mixTopDB-mixBottomDB)
-			fill := float64(r+1) - top // how much of this row is lit, 0 to 1
-			switch {
-			case fill >= 1:
-				f.put(cx, y+r, '█', st(db))
-			case fill > 0.06:
-				f.put(cx, y+r, parts[int(math.Round(fill*8))], st(db))
-			default:
-				f.put(cx, y+r, '·', a.th.StepOff)
-			}
-		}
-	}
-	col(x, m.Peak, a.meterStyle)
-	col(x+1, m.RMS, func(float64) style { return a.th.LevelOn })
-	if m.Hold > 0 && m.Hold > m.Peak*1.05 {
-		if db := engine.DB(m.Hold, -99); db > mixBottomDB {
-			f.put(x, y+int(math.Round(dbRow(db, rows))), '▔', a.meterStyle(db))
-		}
-	}
-}
-
 // drawMixer draws the desk into rows 1 to h.
 func (a *App) drawMixer(f *frame, w, h int) (int, int) {
 	v := a.eng.Snapshot()
@@ -461,217 +398,10 @@ func (a *App) drawMixer(f *frame, w, h int) (int, int) {
 		a.drawMixerRows(f, w, h, v)
 		return -1, -1
 	}
-	th := a.th
-	rows, top := lay.rows, lay.top
-	scaleW, masterW := lay.scaleW, lay.masterW
-	// slim, the master's controls are beside the desk only while they
-	// have the keys (Tab),
-	panelW := lay.panelW
-	if lay.slim && panelW > 0 && !a.ps.master && w-scaleW-masterW-panelW < max(1, n)*lay.stripW {
-		panelW = 0 // unless every strip fits beside them
-	}
-	mark := top - 1 // the row over the faders: the cursor, and "clip"
-	a.drawHint(f, 0, h, w, 2, a.mixerHint())
-	// the decibel scale
-	for _, db := range []float64{0, -6, -12, -24, -36} {
-		y := top + int(math.Round(dbRow(db, rows)))
-		f.text(0, y, fmt.Sprintf("%*.0f", scaleW-1, db), th.Muted, scaleW)
-	}
-	f.text(scaleW-4, top+rows-1, "off", th.Muted, scaleW)
-	// which strips fit; the window follows the selected one. Slim, the
-	// strips take what room there is, up to their full width.
-	room := w - scaleW - masterW - panelW
-	if !lay.slim {
-		room -= 2
-	}
-	stripW := lay.stripW
-	if lay.slim && n > 0 {
-		stripW = max(stripW, min(9, room/n))
-	}
-	fit := max(0, room/stripW)
-	if !lay.slim {
-		fit = max(1, fit)
-	}
-	if a.ps.strip < n && fit > 0 {
-		if a.ps.strip < a.ps.top {
-			a.ps.top = a.ps.strip
-		}
-		if a.ps.strip >= a.ps.top+fit {
-			a.ps.top = a.ps.strip - fit + 1
-		}
-	}
-	a.ps.top = max(0, min(a.ps.top, max(0, n-fit)))
-	x := scaleW
-	for i := a.ps.top; i < n && i < a.ps.top+fit; i++ {
-		t := v.Tracks[i]
-		sel := i == a.ps.strip && !a.ps.master
-		head := th.Pane
-		if sel {
-			head = th.CursorRow
-			f.fill(x, 1, stripW-1, 1, head)
-		}
-		name := strings.TrimPrefix(t.Name, engine.OldPrefix)
-		if stripW >= 8 {
-			name = fmt.Sprintf("%d %s", t.ID, name)
-		} // closer than that the name has the room: the number is on the line under the desk
-		f.text(x, 1, name, head, stripW-1)
-		if !lay.slim {
-			src, ss := a.sourceTag(t)
-			f.text(x, 2, src, ss, stripW-1)
-			fx := "no fx"
-			if len(t.FX) > 0 {
-				fx = strings.Join(t.FX, "›")
-			}
-			f.text(x, 3, fx, th.Muted, stripW-1)
-		}
-		if t.Meter.Clip {
-			if lay.slim {
-				f.text(x+lay.meter, mark, "!!", th.MuteTag, 2) // over the meter, as a desk's clip light
-			} else {
-				f.text(x+4, mark, "clip", th.MuteTag, 5)
-			}
-		}
-		if sel {
-			f.put(x+lay.fader, mark, '▾', th.Title)
-		}
-		a.drawFader(f, x+lay.fader, top, rows, t.Level, sel)
-		a.drawMeter(f, x+lay.meter, top, rows, t.Meter)
-		mute, solo := th.StepOff, th.StepOff
-		if t.Mute {
-			mute = th.MuteTag
-		}
-		if t.Solo {
-			solo = th.SoloTag
-		}
-		// lit and in capitals when on, so it shows without colour too
-		ml, sl := "mute", "solo"
-		if t.Mute {
-			ml = "MUTE"
-		}
-		if t.Solo {
-			sl = "SOLO"
-		}
-		if lay.slim {
-			f.text(x, top+rows, strings.TrimSuffix(dbText(t.Level), " dB"), th.Text, stripW-1)
-			f.text(x, top+rows+1, ml[:1], mute, 1)
-			f.text(x+2, top+rows+1, sl[:1], solo, 1)
-			if t.LPF > 0 && stripW >= 8 {
-				f.text(x+4, top+rows+1, "lp", th.Modifier, 2)
-			}
-		} else {
-			f.text(x, top+rows, dbText(t.Level), th.Text, stripW-1)
-			f.text(x, top+rows+1, ml, mute, 4)
-			f.text(x+5, top+rows+1, sl, solo, 4)
-			fs := th.Muted
-			if t.LPF > 0 {
-				fs = th.Modifier
-			}
-			f.text(x, top+rows+2, "lp "+hzText(t.LPF), fs, stripW-1)
-		}
-		x += stripW
-	}
-	if n == 0 && room > 0 {
-		f.text(scaleW, top+rows/2, "no loops are playing: ^P on the Play page starts the set", th.Muted, room)
-		x = scaleW + fit*stripW
-	}
-	if left := a.ps.top; left > 0 && fit > 0 {
-		if lay.slim {
-			f.text(0, mark, fmt.Sprintf("‹%d", left), th.Muted, scaleW)
-		} else {
-			f.text(scaleW, mark, fmt.Sprintf("‹ %d more", left), th.Muted, stripW)
-		}
-	}
-	if right := n - a.ps.top - fit; right > 0 && fit > 0 {
-		if lay.slim {
-			more := fmt.Sprintf("%d›", right)
-			f.text(max(scaleW, scaleW+room-len([]rune(more))-1), mark, more, th.Muted, len([]rune(more)))
-		} else {
-			f.text(x-stripW, mark, fmt.Sprintf("%d more ›", right), th.Muted, stripW)
-		}
-	}
-	// the master strip
-	mx := w - panelW - masterW
-	if lay.slim {
-		mx += 2 // its rule is in its own columns
-	}
-	for y := 1; y <= h-2; y++ {
-		f.put(mx-2, y, '│', th.Rule)
-	}
-	mw := masterW - 2 // the columns it writes in
-	if lay.slim {
-		mw = masterW - 3
-	}
-	sel := a.ps.strip >= n && !a.ps.master
-	head := th.Pane
-	if sel {
-		head = th.CursorRow
-		f.fill(mx, 1, mw, 1, head)
-	}
-	f.text(mx, 1, "MASTER", head, mw)
-	m := a.eng.Mixer()
-	limit, ls := "limit —", th.Muted
-	switch {
-	case m.LimiterBypass:
-		limit, ls = "limiter off", th.Pending
-	case v.LimiterGain < 0.999:
-		limit, ls = fmt.Sprintf("limit %.1f", engine.DB(v.LimiterGain, -60)), th.SoloTag
-	}
-	if !lay.slim {
-		f.text(mx, 2, "the output", th.Muted, mw)
-		f.text(mx, 3, limit, ls, mw)
-	}
-	if v.Master.Clip {
-		if lay.slim {
-			f.text(mx+lay.meter, mark, "!!", th.MuteTag, 2)
-		} else {
-			f.text(mx+4, mark, "clip", th.MuteTag, 5)
-		}
-	}
-	if sel {
-		f.put(mx+lay.fader, mark, '▾', th.Title)
-	}
-	a.drawFader(f, mx+lay.fader, top, rows, m.Amp, sel)
-	a.drawMeter(f, mx+lay.meter, top, rows, v.Master)
-	if lay.slim {
-		f.text(mx, top+rows, dbText(m.Amp), th.Text, mw)
-		// what the limiter is doing, in the words that fit: "lim -8.0"
-		short := strings.NewReplacer("limiter", "lim", "limit", "lim").Replace(limit)
-		f.text(mx, top+rows+1, short, ls, mw)
-	} else {
-		f.text(mx, top+rows, dbText(m.Amp), th.Text, mw)
-		if pk := engine.DB(v.Master.Hold, -60); pk > -59.5 {
-			f.text(mx, top+rows+1, strings.Replace(fmt.Sprintf("peak %.0f", pk), "-0", "0", 1), th.Muted, mw)
-		}
-		f.text(mx, top+rows+2, txtVoices(v.Voices), th.Muted, mw)
-	}
-	if panelW == 0 {
-		return -1, -1
-	}
-	// the master's controls
-	px := w - panelW + 1
-	for y := 1; y <= h-2; y++ {
-		f.put(px-2, y, '│', th.Rule)
-	}
-	f.text(px, 1, "Master controls", th.Pane, panelW-2)
-	first := 3
-	if lay.slim {
-		first = 2
-	}
-	for i := range mixerRows {
-		y := first + i
-		rs := th.Text
-		if a.ps.master && i == a.ps.sel {
-			rs = th.CursorRow
-			f.fill(px, y, panelW-2, 1, rs)
-			f.put(px-1, y, '▸', th.Title)
-		}
-		f.text(px, y, mixerRows[i].label, rs, 16)
-		val := a.mixerValue(i)
-		f.text(px+panelW-3-len([]rune(val)), y, val, rs, 0)
-	}
-	if y := first + 1 + int(numMixer); y <= h-3 {
-		f.text(px, y, "Tab: these ⇄ the strips", th.Muted, panelW-2)
-	}
+	// the desk, drawn on Mint's canvas
+	p := mint.NewPaint(w, h)
+	a.paintDesk(p, lay, v)
+	a.copyPaint(f, p, 0, 1)
 	return -1, -1
 }
 
@@ -724,15 +454,6 @@ func (a *App) drawMixerRows(f *frame, w, h int, v engine.View) {
 			f.put(x+i, y, r, st)
 		}
 	}
-	// the line under the desk gives way as the rows run out
-	switch {
-	case h >= 8:
-		a.drawHint(f, 0, h, w, 2, a.mixerHint())
-		h -= 3
-	case h >= 5:
-		a.drawHint(f, 0, h, w, 1, a.mixerHint())
-		h--
-	}
 	// everything is one list; keep the selected row on screen
 	total := n + 2 + int(numMixer)
 	pos := a.ps.strip
@@ -757,9 +478,8 @@ func (a *App) drawMixerRows(f *frame, w, h int, v engine.View) {
 			sel := line == a.ps.strip && !a.ps.master
 			rs := th.Text
 			if sel {
-				rs = th.CursorRow
-				f.fill(0, y, w, 1, rs)
-				f.put(0, y, '▸', rs)
+				rs = style{fg: th.Text.fg, bg: -1, bold: true} // marked, not shaded
+				f.put(0, y, '▸', th.Title)
 			}
 			f.text(1, y, fmt.Sprintf("%d %s", t.ID, strings.TrimPrefix(t.Name, engine.OldPrefix)), rs, nameW)
 			fader(nameW+2, y, t.Level, sel)
@@ -778,9 +498,6 @@ func (a *App) drawMixerRows(f *frame, w, h int, v engine.View) {
 			src, ss := a.sourceTag(t)
 			if len(t.FX) > 0 {
 				src += " › " + strings.Join(t.FX, "›")
-			}
-			if sel {
-				ss.bg = rs.bg
 			}
 			f.text(x+14, y, src, ss, w-x-15)
 		case line == n:
@@ -804,9 +521,8 @@ func (a *App) drawMixerRows(f *frame, w, h int, v engine.View) {
 			i := line - n - 2
 			rs := th.Text
 			if (a.ps.master || a.ps.strip >= n) && i == a.ps.sel {
-				rs = th.CursorRow
-				f.fill(0, y, w, 1, rs)
-				f.put(0, y, '▸', rs)
+				rs = style{fg: th.Text.fg, bg: -1, bold: true} // marked, not shaded
+				f.put(0, y, '▸', th.Title)
 			}
 			f.text(3, y, mixerRows[i].label, rs, 16)
 			f.text(nameW+faderW+3, y, a.mixerValue(i), rs, 12)
@@ -861,9 +577,8 @@ func (a *App) drawMixerTiny(f *frame, w, h int, v engine.View) {
 		t := v.Tracks[i]
 		rs := th.Text
 		if i == a.ps.strip && !onMaster {
-			rs = th.CursorRow
-			f.fill(0, y, w, 1, rs)
-			f.put(0, y, '▸', rs)
+			rs = style{fg: th.Text.fg, bg: -1, bold: true} // marked, not shaded
+			f.put(0, y, '▸', th.Title)
 		}
 		f.text(1, y, fmt.Sprintf("%d %s", t.ID, strings.TrimPrefix(t.Name, engine.OldPrefix)), rs, nameW)
 		meter(nameW+2, y, t.Meter)
@@ -886,11 +601,10 @@ func (a *App) drawMixerTiny(f *frame, w, h int, v engine.View) {
 	if onMaster {
 		// one of the master's controls, with its value
 		i := min(a.ps.sel, int(numMixer)-1)
-		f.fill(0, y, w, 1, th.CursorRow)
-		f.put(0, y, '▸', th.CursorRow)
+		f.put(0, y, '▸', th.Title)
 		val := a.mixerValue(i)
-		f.text(1, y, mixerRows[i].label, th.CursorRow, max(1, w-2-len([]rune(val))))
-		f.text(w-len([]rune(val)), y, val, th.CursorRow, 0)
+		f.text(1, y, mixerRows[i].label, style{fg: th.Text.fg, bg: -1, bold: true}, max(1, w-2-len([]rune(val))))
+		f.text(w-len([]rune(val)), y, val, th.Text, 0)
 		return
 	}
 	f.text(1, y, "MASTER", th.Pane, nameW)
@@ -898,71 +612,41 @@ func (a *App) drawMixerTiny(f *frame, w, h int, v engine.View) {
 	f.text(nameW+meterW+3, y, short(m.Amp), th.Text, 3)
 }
 
-// drawHint writes a line of help wrapped over up to lines rows, the last
-// of them row y.
-func (a *App) drawHint(f *frame, x, y, w, lines int, text string) {
-	var out []string
-	words := strings.Fields(text)
-	cur := ""
-	for _, wd := range words {
-		if cur != "" && len([]rune(cur))+1+len([]rune(wd)) > w-x-1 {
-			out = append(out, cur)
-			cur = ""
-		}
-		if cur != "" {
-			cur += " "
-		}
-		cur += wd
-	}
-	if cur != "" {
-		out = append(out, cur)
-	}
-	if len(out) > lines {
-		out = out[:lines]
-		out[lines-1] += " …"
-	}
-	for i, l := range out {
-		f.text(x, y-len(out)+1+i, l, a.th.Muted, w-x) // its last line on row y
-	}
-}
-
-// mixerHint is the line under the desk: what is selected and its keys.
+// mixerHint is what the Mixer's band says: the strip or the master's
+// control the keys are on, in words the desk has no room for, then the
+// keys that move about it.
 func (a *App) mixerHint() string {
 	v := a.eng.Snapshot()
 	n := len(v.Tracks)
 	if a.ps.master || (a.ps.strip >= n && !a.ps.wide) {
 		i := min(a.ps.sel, int(numMixer)-1)
-		if a.ps.slim { // the controls may have no room beside the desk: say which, and its value
-			return mixerRows[i].label + " " + a.mixerValue(i) + " · " + mixerRows[i].hint
-		}
-		return mixerRows[i].hint
+		return mixerRows[i].label + " " + a.mixerValue(i) + " · " + mixerRows[i].hint
+	}
+	keys := "←→ choose · ↑↓ level · Tab master"
+	if !a.ps.wide {
+		keys = "↑↓ choose · ←→ level"
 	}
 	if a.ps.strip >= n {
-		return "the output after the master mixer · the fader is Volume · peaks in colour, the average beside them · Tab reaches the master's controls"
+		return "master · the output after the master mixer · " + keys
 	}
 	t := v.Tracks[a.ps.strip]
-	if a.ps.slim {
-		// what the slim desk has no rows for: what plays, through what
-		src, _ := a.sourceTag(t)
-		fx := "no fx"
-		if len(t.FX) > 0 {
-			fx = strings.Join(t.FX, "›")
-		}
-		clip := ""
-		if t.Meter.Clip {
-			clip = " · clipped"
-		}
-		return fmt.Sprintf("%d :%s at %.0f%% · %s · %s · lp %s%s · u mute · s solo · , . filter · 0 unity · Tab master",
-			t.ID, t.Name, t.Level*100, src, fx, hzText(t.LPF), clip)
+	src, _ := a.sourceTag(t)
+	if t.Plugin != "" && !strings.HasPrefix(src, "◆") {
+		src += strings.TrimPrefix(plugNote(t), " · the plug-in "+t.Plugin) // loading, or a stand-in plays
 	}
-	return fmt.Sprintf(":%s at %.0f%%%s · u mute · s solo · , . close and open its filter · 0 back to 100%% · Alt+w on Play writes the moves as code",
-		t.Name, t.Level*100, plugNote(t))
+	fx := "no fx"
+	if len(t.FX) > 0 {
+		fx = strings.Join(t.FX, "›")
+	}
+	clip := ""
+	if t.Meter.Clip {
+		clip = " · clipped"
+	}
+	return fmt.Sprintf("%d %s %.0f%% · %s · %s · lp %s%s · %s", t.ID, t.Name, t.Level*100, src, fx, hzText(t.LPF), clip, keys)
 }
 
 func (a *App) mixerScreen(s *mint.Screen) {
 	s.TopTitle = pageNames[pageMixer]
-	s.TopInfo = func() string {
-		return "a strip for each loop, then the master · track_level track_mute track_filter · set_volume! set_mixer_control!"
-	}
+	s.TopInfo = a.mixerHint // the strip the keys are on, then the keys
 	s.Draw = a.paneDraw(a.drawMixer)
 }

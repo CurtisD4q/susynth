@@ -574,10 +574,14 @@ loop that is playing, then the master.
   sound. For a plug-in that is `◆ name` when it is ready, `◌ name` while it loads or
   restarts, and `! name` when it would not load and `:prophet` is standing in.
 * **The fader** is drawn like every slider, the plug-ins' controls too: a line up to a knob `●`,
-  then dots, upright. **The meter** is
-  solid blocks: the peak in green, amber near the top and red at full scale, the average
-  beside it, a tick where the peak was held, and `clip` when the strip went over full scale.
-  It shows what the loop sends to the mix, after its fader and mute.
+  then dots, upright. **The meter** beside it is two columns of solid blocks, filled to the
+  peak: green, amber from -12 dB and red from -3 dB. A strip that went over full scale has
+  `!` after its level, in red. The meter shows what the loop sends to the mix, after its
+  fader and mute. Both are Peppermint's (`FaderUp`, `MeterUp`).
+* **Nothing is shaded and nothing is written under the desk.** The strip the keys are on has
+  `▸` before its name and its fader in the accent colour, and the Mixer's band says the rest
+  of it: its number, name and level, what plays it, its effects and its filter, then the
+  keys that move about the desk.
 * **Keys:** `←` `→` choose a strip, `↑` `↓` move its fader, `u` mutes, `s` solos, `,` `.`
   close and open its filter, `0` puts the fader back at 100%, and `l` ties a knob on your
   MIDI controller to the fader ([MIDI learn](#midi-in-and-midi-learn)). These are the same
@@ -587,11 +591,11 @@ loop that is playing, then the master.
   controls and back.
 * **On a smaller screen the desk slims, and stays a desk.** Under 100 columns, or 17 rows of
   page, the faders stay upright and the keys stay the same; the strips draw closer together
-  (a name, the fader and meter, the level, `m` `s` that turn to `M` `S` when on, `!!` over a
-  meter that clipped), and what a strip plays, its effects and its filter are on the line
-  under the desk for the strip the cursor is on. The master's controls are beside the strips
+  (a name, the fader and meter, the level, `m` `s` that turn to `M` `S` when on), and what
+  a strip plays, its effects and its filter are on the band only, for the strip the cursor
+  is on. The master's controls are beside the strips
   when there is room for both, and otherwise come in when `Tab` asks for them (under 40
-  columns there is no room for them: `Tab` still reaches them, and the line under the desk
+  columns there is no room for them: `Tab` still reaches them, and the band
   names the one the cursor is on and its value). The desk stays upright down to 24 columns
   and 12 rows.
 * **Smaller than that, each strip is a row**, and `↑` `↓` choose a strip while `←` `→` move its

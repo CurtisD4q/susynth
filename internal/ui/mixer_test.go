@@ -138,7 +138,7 @@ func TestMixerRowsKeys(t *testing.T) {
 func TestMixerShowsWhatIsPlaying(t *testing.T) {
 	a := deskApp(t, true)
 	text := strings.Join(a.drawText(140, 40), "\n")
-	for _, want := range []string{"◆ Dexed", "◌ Surge", "! Vital", "clip", "MUTE", "limit -", "MASTER", "Master controls", "-3.7 dB", "+2.3 dB", "lp "} {
+	for _, want := range []string{"◆ Dexed", "◌ Surge", "! Vital", "0.0 !", "M s", "lim -", "MASTER", "Swap channels", "-3.7", "+2.3", "lp 4.8k"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the desk should show %q\n%s", want, text)
 		}
@@ -168,7 +168,7 @@ func TestMixerSlimsButStaysUpright(t *testing.T) {
 		if n := strings.Count(text, "┃"); n < 20 {
 			t.Errorf("%dx%d: %d cells of upright fader:\n%s", sz[0], sz[1], n, text)
 		}
-		for _, want := range []string{"MASTER", "!!", "lim -", "-3.7", "+2.3", "-12", "off"} {
+		for _, want := range []string{"MASTER", "0.0 !", "lim -", "-3.7", "+2.3", "-12", "off"} {
 			if !strings.Contains(text, want) {
 				t.Errorf("%dx%d: the slim desk should show %q\n%s", sz[0], sz[1], want, text)
 			}
@@ -183,7 +183,7 @@ func TestMixerSlimsButStaysUpright(t *testing.T) {
 			t.Errorf("80x24: no strip for %s:\n%s", name, text)
 		}
 	}
-	if strings.Contains(text, "Master controls") {
+	if strings.Contains(text, "Swap channels") {
 		t.Errorf("the master's controls are shown before Tab asks:\n%s", text)
 	}
 	// the arrows are the full desk's: ←→ a strip, ↑↓ its fader
@@ -193,17 +193,17 @@ func TestMixerSlimsButStaysUpright(t *testing.T) {
 		t.Errorf("→ then ↓: strip %d, bass at %v", a.ps.strip, got)
 	}
 	a.ps.strip = 5 // pad, whose plug-in is missing
-	if hint := a.mixerHint(); !strings.Contains(hint, "! Vital") || !strings.Contains(hint, "no fx") || !strings.Contains(hint, "6 :pad") {
-		t.Errorf("the line under the slim desk: %q", hint)
+	if hint := a.mixerHint(); !strings.Contains(hint, "! Vital") || !strings.Contains(hint, "no fx") || !strings.Contains(hint, "6 pad") {
+		t.Errorf("the desk's band: %q", hint)
 	}
 	a.mixerKey(key{kind: kTab})
 	text = strings.Join(a.drawText(80, 24), "\n")
-	if !strings.Contains(text, "Master controls") || !strings.Contains(text, "Swap channels") || !strings.Contains(text, "┃") {
+	if !strings.Contains(text, "Limiter") || !strings.Contains(text, "Swap channels") || !strings.Contains(text, "┃") {
 		t.Errorf("Tab brings the master's controls beside the strips:\n%s", text)
 	}
 	// with room for every strip beside them, they are always there
 	a.mixerKey(key{kind: kTab})
-	if text = strings.Join(a.drawText(120, 20), "\n"); !strings.Contains(text, "Master controls") {
+	if text = strings.Join(a.drawText(120, 20), "\n"); !strings.Contains(text, "Swap channels") {
 		t.Errorf("120x20 has room for the master's controls:\n%s", text)
 	}
 }

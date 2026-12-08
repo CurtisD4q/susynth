@@ -264,16 +264,21 @@ func (ss *screenSession) draw(h, w int) {
 		return
 	}
 	ss.screen.bands = nil
-	if headRow > 0 {
-		name := ss.screen.TopTitle
-		if name == "" {
-			name = ss.screen.Title
+	// The one pane's band is drawn after the pane, as a pane's title is
+	// in a split, so its info can say what was just drawn.
+	head := func() {
+		if headRow > 0 {
+			name := ss.screen.TopTitle
+			if name == "" {
+				name = ss.screen.Title
+			}
+			paintBand(cc, headRow, 2, cw-1, boxLabel{title: name, info: ss.screen.paneInfo(0)}, true)
 		}
-		paintBand(cc, headRow, 2, cw-1, boxLabel{title: name, info: ss.screen.paneInfo(0)}, true)
 	}
 	if f := ss.screen.Draw; f != nil {
 		// The screen draws its content itself.
 		ss.screen.paintCustom(cc.view(2, max(1, cw-2)), f, contentTop, paneAvail, max(1, cw-2), true)
+		head()
 		ss.screen.paintTrail(cv, w, title, "")
 		hints := addRailHints(ss.screen.Hints)
 		badges := ss.status()
@@ -310,6 +315,7 @@ func (ss *screenSession) draw(h, w int) {
 	}
 	// One pane is drawn as the panes of a split screen are.
 	paintRows(cc, ss.st, items, region{contentTop, paneAvail, cw}, ss.screen.focus == 0, ss.hooks())
+	head()
 	if dockH > 0 {
 		paintRule(cc, contentTop+paneAvail, cw)
 		ss.screen.paintDock(cc, region{contentTop + paneAvail + dockRule + dockGap, dockH, cw}, ss.usePane, ss.hooks())

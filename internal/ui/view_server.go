@@ -222,8 +222,10 @@ func (a *App) drawView(v *viewer, w, h int) viewMsg {
 		a.drawRoll(f, 0, 0, w, h, snap)
 	case "mixer":
 		// the Mixer page in the main window keeps its own cursor and layout
-		a.withState(&v.ps, func() { a.drawMixer(f, w, h) })
-		m.Info = "a strip for each loop, then the master"
+		a.withState(&v.ps, func() {
+			a.drawMixer(f, w, h)
+			m.Info = a.mixerHint() // the strip the keys are on
+		})
 	case "log":
 		a.drawLog(f, 0, 0, w, h)
 	default:
