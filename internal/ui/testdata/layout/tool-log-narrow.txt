@@ -1,14 +1,14 @@
-set loaded
-line 12: undefined
-method `plya' for main:
-did you mean play?
-bar 1
-tick
-tick
-tick
-tick
-tick
-
+· set loaded
+! line 12: undefined
+  method `plya' for
+  main: did you mean
+  play?
+  bar 1
+  tick
+  tick
+  tick
+  tick
+  tick
 
 
 

@@ -1,41 +1,11 @@
 package ui
 
-// Tracks, the piano roll, the Mixer and the log each have four layouts,
-// chosen by the room they are given and nothing else, so a tool looks
-// the same beside the code, on its own page and in a window of its own:
-//
-//	             wide enough    too narrow
-//	tall enough  full           narrow
-//	too short    short          tiny
-//
-// Each tool has its own idea of narrow and short (the columns and rows
-// its full layout needs), given to sizeFor.
-type viewSize int
-
-const (
-	sizeFull viewSize = iota
-	sizeNarrow
-	sizeShort
-	sizeTiny
-)
-
-func (s viewSize) String() string {
-	return [...]string{"full", "narrow", "short", "tiny"}[s]
-}
-
-// sizeFor is the layout for w columns and h rows: narrow under minW
-// columns, short under minH rows, tiny under both.
-func sizeFor(w, h, minW, minH int) viewSize {
-	switch narrow, short := w < minW, h < minH; {
-	case narrow && short:
-		return sizeTiny
-	case narrow:
-		return sizeNarrow
-	case short:
-		return sizeShort
-	}
-	return sizeFull
-}
+// Tracks, the piano roll, the Mixer and the log each have four layouts
+// (Mint's: full, narrow, short and tiny, see mint.SizeOf), chosen by the
+// room they are given and nothing else, so a tool looks the same beside
+// the code, on its own page and in a window of its own. Each tool has its
+// own idea of narrow and short: the columns and rows its full layout
+// needs.
 
 // The columns and rows under which each tool leaves its full layout.
 const (

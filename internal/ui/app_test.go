@@ -112,7 +112,7 @@ func TestLogPaneKeepsErrorsPutsAndCues(t *testing.T) {
 	}
 	a.side = sideLog
 	got := frameText(a)
-	for _, want := range []string{"15:04:05", "did not sleep", "hello", "cue :drop"} {
+	for _, want := range []string{"04:05 ! line 4: did not sleep", "hello", "› cue :drop"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("log pane missing %q", want)
 		}

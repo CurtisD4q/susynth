@@ -90,7 +90,14 @@ func (a *App) screen(p page) *mint.Screen {
 		// The tools have layouts for little room (sizes.go), so the pane
 		// stays beside the code on a narrow terminal, down to 18 columns.
 		s.TopMinWidth = 26
-		side := &mint.Pane{Beside: true, Width: 1 - s.TopWidth, MinWidth: 18, Draw: a.paneDraw(a.drawSidePane)}
+		sideDraw := a.paneDraw(a.drawSidePane)
+		side := &mint.Pane{Beside: true, Width: 1 - s.TopWidth, MinWidth: 18, Draw: func(p *mint.Paint, focused bool) {
+			if a.side == sideLog && !a.cfg.CodeOnly {
+				a.paintLog(p) // Mint's own widget, straight onto the pane
+				return
+			}
+			sideDraw(p, focused)
+		}}
 		side.Info = func() string { _, info := a.sideLabel(a.eng.Snapshot()); return info }
 		panes := []*mint.Pane{side}
 		s.Panes = panes

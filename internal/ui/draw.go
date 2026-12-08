@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	mint "github.com/CurtisD4q/min-kit"
 	"strconv"
 	"strings"
 	"unicode"
@@ -236,9 +237,9 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View, pl *place) {
 	}
 	// The layout for the room (see sizes.go): full and narrow have a row
 	// of steps under each name; short and tiny are a row a track.
-	size := sizeFor(w, h, tracksNarrowW, tracksShortH)
-	slim := size == sizeNarrow || size == sizeTiny
-	steps := size == sizeFull || size == sizeNarrow
+	size := mint.SizeOf(w, h, tracksNarrowW, tracksShortH)
+	slim := size == mint.SizeNarrow || size == mint.SizeTiny
+	steps := size == mint.SizeFull || size == mint.SizeNarrow
 	anySolo := false
 	for _, t := range v.Tracks {
 		anySolo = anySolo || t.Solo
@@ -406,113 +407,61 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View, pl *place) {
 // drawLog is the session log in the right-hand pane: errors, puts and cues,
 // with the time they happened. It does not expire and it is not a dialog.
 func (a *App) drawLog(f *frame, x, y, w, h int) {
+	// Mint draws it; here it is copied into a frame, a role to a style,
+	// for the places that still take one (a window's cells)
+	p := mint.NewPaint(w, h)
+	a.paintLog(p)
 	th := a.th
-	if len(a.log) == 0 {
-		a.emptyNote(f, x, y, w, h, "nothing yet", "errors, puts and cue stay here")
-		return
+	for yy := 0; yy < h; yy++ {
+		for xx := 0; xx < w; xx++ {
+			r, role := p.Cell(xx, yy)
+			if r == ' ' || r == 0 {
+				continue
+			}
+			s := th.Text
+			switch role {
+			case mint.RoleMuted:
+				s = th.Muted
+			case mint.RoleError:
+				s = style{fg: th.ErrRow.fg, bg: th.Base.bg, bold: true}
+			case mint.RoleWarn:
+				s = th.Pending
+			}
+			f.put(x+xx, y+1+yy, r, s)
+		}
 	}
-	if h < 1 {
+}
+
+// paintLog draws the session log with Mint's Journal: the time, a mark
+// for the kind and the words, in the layout the room calls for.
+func (a *App) paintLog(p *mint.Paint) {
+	if len(a.log) == 0 {
+		_, h := p.Size()
+		row := 2
+		if h < 4 {
+			row = 0
+		}
+		p.Text(0, row, "nothing yet", mint.RoleMuted)
+		p.Text(0, row+1, "errors, puts and cue stay here", mint.RoleMuted)
 		return
 	}
 	if a.logOff > len(a.log)-1 {
 		a.logOff = len(a.log) - 1
 	}
-	rows := logRows(a.log[:len(a.log)-a.logOff], w, h)
-	for i, r := range rows {
-		yy := y + 1 + i
-		s := th.Text
-		switch r.kind {
+	entries := make([]mint.JournalEntry, len(a.log))
+	for i, l := range a.log {
+		kind := mint.JournalPlain
+		switch l.Kind {
 		case "err":
-			s = style{fg: th.ErrRow.fg, bg: th.Base.bg, bold: true}
-		case "cue", "note":
-			s = th.Muted
+			kind = mint.JournalError
+		case "cue":
+			kind = mint.JournalEvent
+		case "info":
+			kind = mint.JournalInfo
 		}
-		tx := x
-		if r.at != "" {
-			f.text(x, yy, r.at, th.Muted, 8)
-			tx = x + 9
-		}
-		f.text(tx, yy, r.text, s, w-(tx-x))
+		entries[i] = mint.JournalEntry{At: l.At, Kind: kind, Text: l.Text}
 	}
-}
-
-// logRow is one row of the log as drawn.
-type logRow struct {
-	at   string // the time, on a message's first row in the wide layouts
-	kind string // the entry's kind, or "note" for a row the log adds
-	text string
-}
-
-// logRows are the rows that show the end of log in w by h cells, oldest
-// first. The layout is the room's (see sizes.go):
-//
-//	full    the time and the message, a row each
-//	narrow  no time, and a long message wraps onto the rows it needs
-//	short   as full, and a message said again and again is one row, ×N
-//	tiny    the newest message alone, wrapped, over a count of the errors
-//	        above it when there are any
-func logRows(log []logLine, w, h int) []logRow {
-	size := sizeFor(w, h, logNarrowW, logShortH)
-	wrap := size == sizeNarrow || size == sizeTiny
-	fold := size == sizeShort || size == sizeTiny
-	var out [][]logRow // newest first, each entry's rows in order
-	used := 0
-	for i := len(log) - 1; i >= 0 && used < h; i-- {
-		e := log[i]
-		n := 1
-		if fold {
-			for i > 0 && log[i-1].Text == e.Text && log[i-1].Kind == e.Kind {
-				i--
-				n++
-			}
-		}
-		text := e.Text
-		if n > 1 {
-			text += fmt.Sprintf(" ×%d", n)
-		}
-		var rows []logRow
-		if wrap {
-			for _, l := range wrapWords(text, max(4, w), max(1, h)) {
-				rows = append(rows, logRow{kind: e.Kind, text: l})
-			}
-		} else {
-			rows = []logRow{{at: e.At.Format("15:04:05"), kind: e.Kind, text: text}}
-		}
-		if len(rows) == 0 {
-			rows = []logRow{{kind: e.Kind}}
-		}
-		if size == sizeTiny {
-			// the newest alone; say what is above it when that is errors
-			errs := 0
-			for _, o := range log[:i] {
-				if o.Kind == "err" {
-					errs++
-				}
-			}
-			if errs > 0 && h > 1 {
-				note := fmt.Sprintf("%d errors above", errs)
-				if errs == 1 {
-					note = "1 error above"
-				}
-				if len(rows) > h-1 {
-					rows = rows[:h-1]
-				}
-				rows = append([]logRow{{kind: "note", text: note}}, rows...)
-			}
-			out = append(out, rows)
-			break
-		}
-		out = append(out, rows)
-		used += len(rows)
-	}
-	var flat []logRow
-	for i := len(out) - 1; i >= 0; i-- {
-		flat = append(flat, out[i]...)
-	}
-	if len(flat) > h {
-		flat = flat[len(flat)-h:]
-	}
-	return flat
+	p.Journal(entries, mint.JournalOpts{Back: a.logOff, NarrowW: logNarrowW, ShortH: logShortH})
 }
 
 // soundName shows what a track last played in readable form.

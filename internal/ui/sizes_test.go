@@ -1,6 +1,7 @@
 package ui
 
 import (
+	mint "github.com/CurtisD4q/min-kit"
 	"strings"
 	"testing"
 	"time"
@@ -33,11 +34,11 @@ func toolText(a *App, tool string, w, h int) []string {
 }
 
 // toolSizes are a size in each layout, for each tool.
-var toolSizes = map[string]map[viewSize][2]int{
-	"tracks": {sizeFull: {60, 20}, sizeNarrow: {20, 20}, sizeShort: {60, 5}, sizeTiny: {20, 4}},
-	"roll":   {sizeFull: {60, 20}, sizeNarrow: {24, 20}, sizeShort: {60, 7}, sizeTiny: {20, 4}},
-	"mixer":  {sizeFull: {110, 20}, sizeNarrow: {30, 16}, sizeShort: {70, 7}, sizeTiny: {22, 5}},
-	"log":    {sizeFull: {60, 20}, sizeNarrow: {24, 20}, sizeShort: {60, 4}, sizeTiny: {20, 3}},
+var toolSizes = map[string]map[mint.Size][2]int{
+	"tracks": {mint.SizeFull: {60, 20}, mint.SizeNarrow: {20, 20}, mint.SizeShort: {60, 5}, mint.SizeTiny: {20, 4}},
+	"roll":   {mint.SizeFull: {60, 20}, mint.SizeNarrow: {24, 20}, mint.SizeShort: {60, 7}, mint.SizeTiny: {20, 4}},
+	"mixer":  {mint.SizeFull: {110, 20}, mint.SizeNarrow: {30, 16}, mint.SizeShort: {70, 7}, mint.SizeTiny: {22, 5}},
+	"log":    {mint.SizeFull: {60, 20}, mint.SizeNarrow: {24, 20}, mint.SizeShort: {60, 4}, mint.SizeTiny: {20, 3}},
 }
 
 func sizesApp(t *testing.T) *App {
@@ -86,17 +87,6 @@ func TestToolsAtTheFourSizes(t *testing.T) {
 	}
 }
 
-func TestSizeFor(t *testing.T) {
-	for _, c := range []struct {
-		w, h int
-		want viewSize
-	}{{40, 12, sizeFull}, {29, 12, sizeNarrow}, {40, 8, sizeShort}, {29, 8, sizeTiny}, {30, 9, sizeFull}} {
-		if got := sizeFor(c.w, c.h, 30, 9); got != c.want {
-			t.Errorf("%dx%d is %s, want %s", c.w, c.h, got, c.want)
-		}
-	}
-}
-
 // Tracks: short and tiny are a row a track, with no steps; when there are
 // more tracks than rows the last row says how many more.
 func TestTracksShortAndTiny(t *testing.T) {
@@ -129,7 +119,7 @@ func TestLogAtTheFourSizes(t *testing.T) {
 		t.Errorf("full:\n%s", full)
 	}
 	narrow := strings.Join(toolText(a, "log", 24, 20), "\n")
-	if strings.Contains(narrow, "17:00") || !strings.Contains(narrow, "did you mean play?") {
+	if strings.Contains(narrow, "17:00") || !strings.Contains(narrow, "play?") || !strings.Contains(narrow, "! line 12:") {
 		t.Errorf("narrow should wrap the error and drop the time:\n%s", narrow)
 	}
 	short := strings.Join(toolText(a, "log", 60, 4), "\n")

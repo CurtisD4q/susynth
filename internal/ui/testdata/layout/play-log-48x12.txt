@@ -1,12 +1,12 @@
   code  ^E run block · Al…   log  Alt+↑↓ scro…
- ┊ 1 use_bpm 120           │method `plya' for
-   2 live_loop :bass do    │main: did you mean
-   3   play 60             │play?
-   4                       │bar 1
-   5   sleep 1             │tick
-   6 end                   │tick
-                           │tick
-                           │tick
-                           │tick
+ ┊ 1 use_bpm 120           │  `plya' for main:
+   2 live_loop :bass do    │  did you mean
+   3   play 60             │  play?
+   4                       │  bar 1
+   5   sleep 1             │  tick
+   6 end                   │  tick
+                           │  tick
+                           │  tick
+                           │  tick
   play  ▶ 60  1 ○●○○  rec off         no audio
 

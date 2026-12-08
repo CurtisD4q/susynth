@@ -543,6 +543,8 @@ beside the code down to a terminal 48 columns wide.
 | **Mixer** (see [the Mixer page](#the-mixer-page)) | the slim upright desk, down to 24 columns | a row a strip, its fader on its side | a line a strip (name, meter, decibels, `M` `S`), the master last |
 | **Log** (under 36 columns, 6 rows) | no time, and a long message wraps | a message said again and again is one row, `×N` | the newest message, under `N errors above` when there are any |
 
+A line of the log is its time (minutes and seconds where the log is under 60 columns wide), a mark for its kind (`!` an error, `›` a cue, `·` something susynth did, nothing for what your code printed) and its words. It is drawn by Peppermint's journal, which any of its programs can use.
+
 `Alt+c` gives the pane the keys, as it does for Tracks, and `Esc` gives them back to the editor:
 
 * **Mixer**: the [Mixer page](#the-mixer-page)'s keys. In the pane it is the slim desk: the

@@ -158,16 +158,16 @@ type mixLay struct {
 }
 
 // size names the layout as the other tools' are named (see sizes.go).
-func (l mixLay) size() viewSize {
+func (l mixLay) size() mint.Size {
 	switch {
 	case l.tiny:
-		return sizeTiny
+		return mint.SizeTiny
 	case !l.upright:
-		return sizeShort
+		return mint.SizeShort
 	case l.slim:
-		return sizeNarrow
+		return mint.SizeNarrow
 	}
-	return sizeFull
+	return mint.SizeFull
 }
 
 // mixerLayout is the desk's layout in w columns and h rows.

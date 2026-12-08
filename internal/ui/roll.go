@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	mint "github.com/CurtisD4q/min-kit"
 	"math"
 	"slices"
 	"sort"
@@ -180,15 +181,15 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 	//	tiny    a row a loop: when it plays, not what
 	//
 	// Short falls to a row a loop too when it has under five rows.
-	size := sizeFor(w, h, rollNarrowW, rollShortH)
+	size := mint.SizeOf(w, h, rollNarrowW, rollShortH)
 	labelW, legend := 5, 1
-	if size == sizeNarrow || size == sizeTiny {
+	if size == mint.SizeNarrow || size == mint.SizeTiny {
 		labelW = 3
 	}
-	if size == sizeShort || size == sizeTiny {
+	if size == mint.SizeShort || size == mint.SizeTiny {
 		legend = 0
 	}
-	byLoop := size == sizeTiny || (size == sizeShort && h < 5)
+	byLoop := size == mint.SizeTiny || (size == mint.SizeShort && h < 5)
 	if byLoop {
 		labelW = max(2, min(7, w/4))
 	}
@@ -206,11 +207,11 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 	past := float64(nowCol) / float64(cpb)
 	rv := a.eng.Roll(past+1, future+1)
 
-	lay := rollLayoutFor(rv.Span, rv.Notes, rows, size == sizeShort)
+	lay := rollLayoutFor(rv.Span, rv.Notes, rows, size == mint.SizeShort)
 	if (!lay.pitched && len(lay.lanes) == 0) || (byLoop && len(v.Tracks) == 0) {
 		a.emptyNote(f, x, y, w, rows, "nothing playing", "notes appear here as your", "loops play them")
 		if legend > 0 {
-			a.drawRollLegend(f, x, y+h, w, v, size == sizeFull)
+			a.drawRollLegend(f, x, y+h, w, v, size == mint.SizeFull)
 		}
 		return
 	}
@@ -416,7 +417,7 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 		f.put(gx+nowCol, yy, '│', s)
 	}
 	if legend > 0 {
-		a.drawRollLegend(f, x, y+h, w, v, size == sizeFull)
+		a.drawRollLegend(f, x, y+h, w, v, size == mint.SizeFull)
 	}
 }
 
