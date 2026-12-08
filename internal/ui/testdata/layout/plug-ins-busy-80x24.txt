@@ -1,4 +1,4 @@
-  plug-ins
+  plug-ins  4 in this set · 4 instruments and 1 effect installed
   ┄ In this set
       Plug-in   Played by  Status                            Preset
       ────────  ─────────  ────────────────────────────────  ───────────────
@@ -20,5 +20,5 @@
 
   Enter opens its controls · w opens it in a window of its own · p plays
   a note · x starts it afresh
-  plug-ins  ▶ 60 bpm  bar 1 ○●○○  rec off                             no audio
+  plug-ins  night-drive •  ▶ 60 bpm  bar 1 ○●○○  rec off              no audio
 

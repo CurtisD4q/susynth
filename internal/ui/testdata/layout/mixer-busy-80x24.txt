@@ -1,4 +1,4 @@
-  mixer  3 hats 100% · a4 · no fx · lp open · ←→ choose · ↑↓ level · Tab mast…
+  mixer  3 hats 100% · a4 · no fx · lp open · ←→ choose · ↑↓ level
      1 drums   2 bass   ▸3 hats    4 keys    5 lead    6 pad        │ MASTER
       · ██      · ··      · ··      · ··      · ··      · ··        │  · ··
    0  ● ██      · ··      ● ··      ● ··      ● ··      ● ··        │  ● ▃▃

@@ -1,4 +1,4 @@
-  code  ^E run block · Alt+Enter run all                   mixer  Alt+c gives it the keys · Alt+r…
+  code  ^E run block · Alt+Enter run all                   mixer  Alt+c gives it the keys
  ┊ 1 use_bpm 120                                         │   ▸drums bass  hats  keys  2›│ MASTER
    2 live_loop :bass do                                  │     · ██  · ··  · ··  ● ··   │  · ▂▂
    3   play 60                                           │ -6  ● ██  ● ··  ● ··  ┃ ··   │  ● ██

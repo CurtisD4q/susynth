@@ -80,6 +80,58 @@ func (f *frame) tint(x, y int, s style) {
 	f.cells[y*f.w+x].s = s
 }
 
+// unshade takes the shading off each row shaded with bg and makes its
+// words bold. It returns those rows, each with its first shaded column.
+// The lists drawn in a frame shade the row the keys are on; nothing in
+// susynth is shaded now but the headings, so mark puts ▸ before each.
+func (f *frame) unshade(bg int32) map[int]int {
+	rows := map[int]int{}
+	if bg < 0 {
+		return rows
+	}
+	for y := 0; y < f.h; y++ {
+		for x := 0; x < f.w; x++ {
+			c := &f.cells[y*f.w+x]
+			if c.s.bg != bg || c.s.rev {
+				continue
+			}
+			if _, ok := rows[y]; !ok {
+				rows[y] = x
+			}
+			c.s.bg, c.s.bold = -1, true
+		}
+	}
+	return rows
+}
+
+// mark puts m before each of rows (from unshade): two columns left of
+// where the row's shading began when that cell is empty, so a space
+// parts it from the words; else where the shading began. A row with no
+// empty cell there is drawn in m's colour instead.
+func (f *frame) mark(rows map[int]int, m cell) {
+	for y, first := range rows {
+		put := false
+		for _, x := range []int{max(0, first-2), first} {
+			if c := &f.cells[y*f.w+x]; c.r == ' ' {
+				*c, put = m, true
+				break
+			}
+		}
+		for x := first; !put && x < f.w; x++ {
+			f.cells[y*f.w+x].s.fg = m.s.fg
+		}
+	}
+}
+
+// blit copies src onto f with its left edge at column x.
+func (f *frame) blit(src *frame, x int) {
+	for y := 0; y < min(f.h, src.h); y++ {
+		for sx := 0; sx < src.w && x+sx < f.w; sx++ {
+			f.cells[y*f.w+x+sx] = src.cells[y*src.w+sx]
+		}
+	}
+}
+
 // at is the cell at x, y, if it is on the frame.
 func (f *frame) at(x, y int) (cell, bool) {
 	if x < 0 || y < 0 || x >= f.w || y >= f.h {

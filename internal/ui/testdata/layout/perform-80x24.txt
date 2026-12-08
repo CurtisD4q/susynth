@@ -1,4 +1,4 @@
-  perform
+  perform  set list · 3 sets
   ▸ Now                                                          ▶ night-drive
     Next                                                                opener
 
@@ -20,5 +20,5 @@
 
 
 
-  perform  set list · 3 sets  ▶ 60 bpm  bar 1 ●○○○  rec off           no audio
+  perform  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off               no audio
 

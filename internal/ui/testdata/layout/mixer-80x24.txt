@@ -1,4 +1,4 @@
-  mixer  1 drums 100% · — · no fx · lp open · ←→ choose · ↑↓ level · Tab mast…
+  mixer  1 drums 100% · — · no fx · lp open · ←→ choose · ↑↓ level
     ▸1 drums   2 bass                   │ MASTER  │ Volume                 100%
       · ··      · ··                    │  · ··   │ Drive                   50%
    0  ● ··      ● ··                    │  ● ··   │ High-pass               off

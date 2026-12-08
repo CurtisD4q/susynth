@@ -1,4 +1,4 @@
-  code  ^E run block · Alt+Enter…   log  Alt+↑↓ scroll · …
+  code  ^E run block                log  Alt+↑↓ scroll
  ┊ 1 use_bpm 120                  │· set loaded
    2 live_loop :bass do           │! line 12: undefined
    3   play 60                    │  method `plya' for

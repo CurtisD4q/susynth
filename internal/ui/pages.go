@@ -614,7 +614,7 @@ func (a *App) pageInfo() string {
 	case pageRecs:
 		return fmt.Sprintf("%d recorded · %s", len(a.ps.recs), paths.RecordingsDir())
 	case pageSounds:
-		return "Sonic Pi names, played by susynth's own synthesised sounds · ←→ fold a group"
+		return "susynth's own sounds, by Sonic Pi's names · ←→ fold a group"
 	case pageSettings:
 		return "saved automatically"
 	case pagePerform:

@@ -249,8 +249,9 @@ next beat or next bar, susynth quietly runs the new version from the start of th
 loop is in, then switches to it on the beat, so a change half-way through an 8-bar loop is
 heard in place, at the right point in the loop. The first run always starts at once.
 
-While you edit, the code lights up as it plays: each `play` or `sample` is highlighted for a
-moment when its sound starts.
+While you edit, the code lights up as it plays: each `play` or `sample` turns amber and bold
+for a moment when its sound starts. Nothing in the code is shaded: the line the cursor is on
+has its number in blue, and a line with a mistake has it written under the code in red.
 
 **Live knobs:** put the cursor on a number and press `Ctrl+↑` / `Ctrl+↓` to nudge it
 (`Shift` for ten steps: 0.8 becomes 0.9, or 1.8). While music plays, each nudge runs the loop
@@ -327,7 +328,7 @@ shared by several loops, see [send buses](#send-buses); for plug-in effects, see
 
 ### 8. Find sounds
 
-Press `Alt+m` and choose Sounds. Groups fold open and shut with `←` / `→`. Highlight
+Press `Alt+m` and choose Sounds. Groups fold open and shut with `←` / `→`. Choose
 a synth or sample and press `Enter` to hear it, or `i` to insert an example into your set.
 `Esc` returns to the editor.
 
@@ -348,7 +349,7 @@ as a balance), and `rate:` changes are band-limited, so fast playback doesn't al
 that starts or stops mid-sound (`start:`, `finish:`, `kill`) ramps over a millisecond, as in
 Sonic Pi, so it doesn't click.
 
-On Settings, highlight *Samples* and press `Enter` to reload after adding files.
+On Settings, choose *Samples* and press `Enter` to reload after adding files.
 
 #### Free sample libraries
 
@@ -440,7 +441,7 @@ are doing. Press `Alt+r` then `1` for Tracks again. A wider terminal shows more 
 
 ### 13. Perform a set list
 
-On Sets, highlight a set and press `a` to add it to the set list. On Perform,
+On Sets, choose a set and press `a` to add it to the set list. On Perform,
 reorder with `[` / `]` and press `Enter` to go live with a set. During a show,
 `Alt+n` and `Alt+p` move to the next and previous set.
 
@@ -1407,7 +1408,7 @@ The **Help** page has the keys and a reference to the language, with susynth's o
 
 **Themes.** Settings › Theme steps through susynth's own three (default-dark, large for a projector, contrast for a washed-out one) and the themes every pmin program has: default-light, nord, gruvbox, dracula, catppuccin, solarized, tokyo-night, rose-pine, everforest, one-dark, the two high-contrast themes, calm and amber. default-dark is the default; a saved `default` still means it.
 
-The frame is banded. Nothing is above the page: its first row is its panes' headings, and each heading is a band, with the pane's name on blue and what is worth saying beside it in bold. Panes side by side have a line between them, and the row the cursor is on is marked with `▸`, not shaded. The band at the bottom says where you are and what is going on: the page, the set (with `•` when it has changes not saved), then the tempo, the bar and its beats, and whether it is recording; at its right, what is happening now (dropouts, a change waiting for its bar, the song's section, Link, and where the sound goes). On a narrow terminal the band lets go of the set's name first, then says less (`▶ 120`), then drops the quietest words at the right. The last row is for messages. No keys are named: every key, for every page, pane and pop-up, is on the Help page.
+The frame is banded. Nothing is above the page: its first row is its panes' headings, and each heading is a band, with the pane's name on blue and what is worth saying beside it in bold. Panes side by side have a line between them, and the row the cursor is on is marked with `▸`, not shaded. That holds everywhere: in the lists beside the code (Sounds, Plug-ins), in a plug-in's controls and in the code itself, the only shading is the headings'. A band short of room leaves whole things out, last first, before it cuts one short. The band at the bottom says where you are and what is going on: the page, the set (with `•` when it has changes not saved), then the tempo, the bar and its beats, and whether it is recording; at its right, what is happening now (dropouts, a change waiting for its bar, the song's section, Link, and where the sound goes). On a narrow terminal the band lets go of the set's name first, then says less (`▶ 120`), then drops the quietest words at the right. The last row is for messages. No keys are named: every key, for every page, pane and pop-up, is on the Help page.
 
 ## Reference
 

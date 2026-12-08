@@ -74,7 +74,7 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 		})}}}
 		s.Panes = []*mint.Pane{a.detailsPane(s)}
 	case pagePerform:
-		s.Context = a.pageInfo
+		s.TopInfo = a.pageInfo // on the page's band: the bottom band keeps the set
 		now := func() string {
 			if a.live >= 0 && a.live < len(a.setlist) {
 				return "▶ " + a.setlist[a.live]
@@ -120,7 +120,7 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 			})}},
 		}
 	case pageSettings:
-		s.Context = a.pageInfo
+		s.TopInfo = a.pageInfo // on the page's band: the bottom band keeps the set
 		var rows []mint.Row
 		for i := range settingRows {
 			rows = append(rows, mint.Picker(mint.PickerOpts{
@@ -145,7 +145,7 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 			s.Dock = []mint.Section{{Rows: []mint.Row{mint.Note(settingRows[min(a.ps.sel, int(numSettings)-1)].hint)}}}
 		}
 	case pageSounds:
-		s.Context = a.pageInfo
+		s.TopInfo = a.pageInfo // on the page's band: the bottom band keeps the set
 		list := a.sounds()
 		var sections []mint.Section
 		for _, g := range soundGroups {
@@ -229,7 +229,7 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 // detailsPane is the row under the cursor in full, beside the list.
 func (a *App) detailsPane(s *mint.Screen) *mint.Pane {
 	return &mint.Pane{Title: "Details", Beside: true, Width: 1 - s.TopWidth,
-		Draw: a.paneDraw(func(f *frame, w, h int) (int, int) {
+		Draw: a.paneDrawIn(1, func(f *frame, w, h int) (int, int) { // a column clear of the line
 			a.syncSel(s)
 			a.drawDetails(f, 0, 0, w, h)
 			return -1, -1

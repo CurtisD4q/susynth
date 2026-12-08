@@ -1,4 +1,4 @@
-  sounds
+  sounds  susynth's own sounds, by Sonic Pi's names · ←→ fold a group
   ▾ Synths                                                                    █
     beep                 pure sine (Sonic Pi's default)              ▶ preview█
     sine                 pure sine                                   ▶ preview│
@@ -20,5 +20,5 @@
 
   use_synth :name, then play notes; each plays the nearest susynth voice
   Enter or ←→ opens and folds this group
-  sounds  ▶ 60 bpm  bar 1 ●○○○  rec off                               no audio
+  sounds  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                no audio
 

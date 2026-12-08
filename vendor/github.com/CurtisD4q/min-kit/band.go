@@ -80,8 +80,24 @@ func paintBand(cv *canvas, row, left, right int, l boxLabel, key bool) {
 		rest -= VLen(tag) + 2
 	}
 	if info != "" && rest > 3 {
-		cv.put(row, x+1, bg+C.Text+C.Bold+Truncate(info, rest-2)+term.Reset)
+		cv.put(row, x+1, bg+C.Text+C.Bold+Truncate(bandFit(info, rest-2), rest-2)+term.Reset)
 	}
+}
+
+// bandFit is info with its last parts dropped until it fits in room
+// cells: a band says several things parted by " · ", and a whole thing
+// left out reads better than one cut short. The first part always stays
+// (the caller cuts that one if it must).
+func bandFit(info string, room int) string {
+	const sep = " · "
+	for VLen(info) > room {
+		i := strings.LastIndex(info, sep)
+		if i < 0 {
+			break
+		}
+		info = info[:i]
+	}
+	return info
 }
 
 // bandBadge is a badge in the bottom band: its words in the colour of

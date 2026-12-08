@@ -90,7 +90,7 @@ func (a *App) screen(p page) *mint.Screen {
 		// The tools have layouts for little room (sizes.go), so the pane
 		// stays beside the code on a narrow terminal, down to 18 columns.
 		s.TopMinWidth = 26
-		sideDraw := a.paneDraw(a.drawSidePane)
+		sideDraw, sideList := a.paneDraw(a.drawSidePane), a.paneDrawIn(2, a.drawSidePane)
 		side := &mint.Pane{Beside: true, Width: 1 - s.TopWidth, MinWidth: 18, Draw: func(p *mint.Paint, focused bool) {
 			// the tools that draw straight onto Mint's canvas
 			switch {
@@ -103,6 +103,9 @@ func (a *App) screen(p page) *mint.Screen {
 				return
 			case a.side == sideRoll:
 				a.paintRoll(p, a.eng.Snapshot())
+				return
+			case a.side == sideSounds, a.side == sidePlugins:
+				sideList(p, focused) // lists: room for the mark before the chosen row
 				return
 			}
 			sideDraw(p, focused)
@@ -132,12 +135,12 @@ func (a *App) screen(p page) *mint.Screen {
 			if n == 0 {
 				return "the loops that are playing, a row each"
 			}
-			return fmt.Sprintf("%d playing · ↑↓ choose one · the Mixer's keys change it · Enter: its code", n)
+			return fmt.Sprintf("%d playing · ↑↓ choose · ←→ level · u s , . k · Enter: its code", n)
 		}
 		s.Draw = func(p *mint.Paint, _ bool) { a.paintTracks(p, a.eng.Snapshot(), a.pagePlace()) }
 	case pageRoll:
 		s.TopTitle = pageNames[p]
-		s.TopInfo = func() string { return "the notes as the loops play them: the past to the left, now at the line" }
+		s.TopInfo = func() string { return "the past to the left, now at the line" }
 		s.Draw = func(p *mint.Paint, _ bool) { a.paintRoll(p, a.eng.Snapshot()) }
 	default:
 		a.listScreen(s, p)
@@ -434,10 +437,37 @@ func (a *App) hints(p page) string {
 // function draws rows 1 to h of a frame w wide (row 0 is where its title
 // was) and returns where the cursor goes, or -1.
 func (a *App) paneDraw(draw func(f *frame, w, h int) (int, int)) func(*mint.Paint, bool) {
+	return a.paneDrawIn(0, draw)
+}
+
+// paneDrawIn is paneDraw with the drawing in columns further right: a
+// list gets two, for the ▸ before its chosen row and a space; a pane of
+// words beside the line that parts two panes gets one. A pane too narrow
+// to spare them is drawn from its first column.
+func (a *App) paneDrawIn(in int, draw func(f *frame, w, h int) (int, int)) func(*mint.Paint, bool) {
 	return func(p *mint.Paint, focused bool) {
 		w, h := p.Size()
+		in := in
+		if w < 16+in {
+			in = 0
+		}
 		f := newFrame(w, h+1, a.th.Base)
-		cx, cy := draw(f, w, h)
+		inner := f
+		if in > 0 {
+			inner = newFrame(w-in, h+1, a.th.Base)
+		}
+		cx, cy := draw(inner, w-in, h)
+		rows := inner.unshade(a.th.CursorRow.bg)
+		if in > 0 {
+			f.blit(inner, in)
+			for y := range rows {
+				rows[y] += in
+			}
+			if cx >= 0 {
+				cx += in
+			}
+		}
+		f.mark(rows, cell{'▸', a.th.Title})
 		for y := 1; y <= h; y++ {
 			for x := 0; x < w; x++ {
 				c := f.cells[y*w+x]
@@ -465,9 +495,8 @@ func (a *App) drawEditorPane(f *frame, w, h int) (int, int) {
 	a.drawEditor(f, 0, 0, w, h-1)
 	th := a.th
 	y := h
-	f.fill(0, y, w, 1, th.CursorRow)
-	x := f.text(1, y, "▸ "+a.prompt.label, style{fg: th.Pane.fg, bg: th.CursorRow.bg, bold: true}, 0)
-	x = f.text(x, y, string(a.prompt.buf), style{fg: th.Toast.fg, bg: th.CursorRow.bg, bold: true}, w-x-1)
+	x := f.text(1, y, "▸ "+a.prompt.label, style{fg: th.Pane.fg, bg: -1, bold: true}, 0)
+	x = f.text(x, y, string(a.prompt.buf), style{fg: th.Toast.fg, bg: -1, bold: true}, w-x-1)
 	return x, y
 }
 

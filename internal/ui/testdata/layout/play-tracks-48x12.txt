@@ -1,4 +1,4 @@
-  code  ^E run block · Al…   tracks  6 playin…
+  code  ^E run block         tracks  6 playing
  ┊ 1 use_bpm 120           │ 1 drums   ███ MS
    2 live_loop :bass do    │ •·····◆·········
    3   play 60             │ 2 bass    █▊· MS

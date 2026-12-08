@@ -81,11 +81,12 @@ func (a *App) drawEditor(f *frame, x, y, w, h int) (int, int) {
 		}
 		yy := y + 1 + i
 		base := th.Text
-		if row == a.ed.row {
-			f.fill(x, yy, w, 1, th.CursorRow)
-			base = th.CursorRow
-		}
 		num := th.Gutter.over(base)
+		if row == a.ed.row {
+			// the line the cursor is on: its number says so, in the accent
+			// colour. Nothing is shaded.
+			num = style{fg: th.Title.fg, bg: -1, bold: true}
+		}
 		switch {
 		case bad[row]:
 			f.put(x, yy, '▌', th.GutterErr)
@@ -102,9 +103,9 @@ func (a *App) drawEditor(f *frame, x, y, w, h int) (int, int) {
 			// the sound this line made is starting now
 			s, e := litSpan(a.ed.lines[row])
 			for c := max(s, a.ed.left); c < e && c-a.ed.left < textW; c++ {
-				f.tint(x+gutterW+c-a.ed.left, yy, style{fg: th.Lit.fg, bg: th.Lit.bg, bold: true})
+				f.tint(x+gutterW+c-a.ed.left, yy, litStyle(th))
 			}
-			f.text(x+1, yy, lineNumber(row+1, digits), th.Lit, digits)
+			f.text(x+1, yy, lineNumber(row+1, digits), litStyle(th), digits)
 		}
 		// selection: the selected characters, plus one cell for a selected line break
 		for c := a.ed.left; c <= len(a.ed.lines[row]) && c-a.ed.left < textW; c++ {
@@ -117,8 +118,11 @@ func (a *App) drawEditor(f *frame, x, y, w, h int) (int, int) {
 	for i := 0; i < errN; i++ {
 		e := a.errs[len(a.errs)-errN+i]
 		yy := y + h - errN + 1 + i
-		f.fill(x, yy, w, 1, th.ErrRow)
-		f.text(x+1, yy, "✗ "+e.String(), style{fg: th.ErrRow.fg, bg: th.ErrRow.bg, bold: true}, w-2)
+		es := style{fg: th.ErrRow.fg, bg: -1, bold: true}
+		if th.ErrRow.bg >= 0 { // a theme that shaded the row: its colour is the words' now
+			es.fg = th.ErrRow.bg
+		}
+		f.text(x+1, yy, "✗ "+e.String(), es, w-2)
 	}
 	return x + gutterW + a.ed.col - a.ed.left, y + 1 + a.ed.row - a.ed.top
 }
@@ -339,4 +343,13 @@ func trackMeter(a *App, f *frame, x, y, w int, m engine.Meter) {
 			f.put(x+i, y, '▯', a.th.LevelOff)
 		}
 	}
+}
+
+// litStyle is how code whose sound has just started is drawn: bold, in
+// the theme's colour for it, with no background.
+func litStyle(th *Theme) style {
+	if th.Lit.bg >= 0 {
+		return style{fg: th.Lit.bg, bg: -1, bold: true}
+	}
+	return style{fg: th.Lit.fg, bg: -1, bold: true}
 }

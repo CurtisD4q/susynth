@@ -57,11 +57,10 @@ func (a *App) drawPlugView(f *frame, st *plugViewState, w, h int, m *viewMsg) {
 		m.Info = map[bool]string{true: "presets", false: "controls"}[a.ps.presets]
 		if st.typing != nil && st.ask != nil {
 			y := h
-			f.fill(0, y, w, 1, th.CursorRow)
 			q, _ := a.askWords(st.ask.plug, st.ask.ctl)
 			label := "▸ " + q
-			x := f.text(0, y, label, style{fg: th.Pane.fg, bg: th.CursorRow.bg, bold: true}, w)
-			f.text(x, y, string(st.typing)+"▏", style{fg: th.Toast.fg, bg: th.CursorRow.bg, bold: true}, w-x)
+			x := f.text(0, y, label, style{fg: th.Pane.fg, bg: -1, bold: true}, w)
+			f.text(x, y, string(st.typing)+"▏", style{fg: th.Toast.fg, bg: -1, bold: true}, w-x)
 		}
 	})
 }

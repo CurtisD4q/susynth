@@ -1,4 +1,4 @@
-  code  ^E run block · Alt+Enter run all                         mixer  2 bass 65% · a4 · no fx · lp 4.8k ·…
+  code  ^E run block · Alt+Enter run all                         mixer  2 bass 65% · a4 · no fx · lp 4.8k
  ┊ 1 use_bpm 120                                               │    drums▸bass  hats  keys  lead1›│ MASTER
    2 live_loop :bass do                                        │     · ██  · ··  · ··  · ··  · ·· │  · ··
    3   play 60                                                 │     · ██  · ··  · ··  ● ··  · ·· │  · ··

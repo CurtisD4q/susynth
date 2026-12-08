@@ -138,11 +138,17 @@ func (s *Screen) paintBoxes(cv *canvas, at region, use func(*uiState), hooks row
 				}
 				continue
 			}
+			rowsLeft := left
+			if banded && c.x0 > 1 && width > 8 {
+				// rows stand a column clear of the line that parts the
+				// panes (a pane that draws itself keeps every column)
+				rowsLeft, width = left+1, width-1
+			}
 			pst := s.uiAt(c.index)
 			use(pst)
-			pst.x0 = left - 1
+			pst.x0 = rowsLeft - 1
 			preparePane(pst, s.sectionsAt(c.index), width, sp, inner)
-			paintRows(cv.view(left, width), pst, pst.items, region{first, inner, width}, c.index == s.focus, hooks)
+			paintRows(cv.view(rowsLeft, width), pst, pst.items, region{first, inner, width}, c.index == s.focus, hooks)
 			if titleRow > 0 {
 				paintBoxTitle(cv, titleRow, left, right, s.boxTitle(c.index, focused), focused)
 			}

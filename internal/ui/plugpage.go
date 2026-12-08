@@ -98,7 +98,7 @@ func num(v float64) string { return strconv.FormatFloat(v, 'g', 5, 64) }
 // plugScreen fills s with the Plug-ins page: the lists, or one plug-in's
 // controls.
 func (a *App) plugScreen(s *mint.Screen) {
-	s.Context = a.pageInfo
+	s.TopInfo = a.pageInfo // on the page's band: the bottom band keeps the set
 	if a.plugs == nil {
 		why := a.plugWhy
 		if why == "" {
@@ -219,11 +219,11 @@ func (a *App) plugControlsScreen(s *mint.Screen) {
 	}
 	name := a.ps.plug
 	a.wantPlug(name) // its controls can only be read once it is loaded
-	s.Draw = a.paneDraw(func(f *frame, w, h int) (int, int) {
+	s.Draw = a.paneDrawIn(1, func(f *frame, w, h int) (int, int) {
 		// the panel, then two lines on the control under the cursor and the keys
 		a.drawPlugPanel(f, 1, w, h-3, true)
-		for i, l := range wrapWords(a.plugHelp(name), w-2, 2) {
-			f.text(1, h-1+i, l, a.th.Muted, w-2)
+		for i, l := range wrapWords(a.plugHelp(name), w-1, 2) {
+			f.text(0, h-1+i, l, a.th.Muted, w-1)
 		}
 		return -1, -1
 	})

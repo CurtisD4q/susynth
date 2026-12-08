@@ -1,4 +1,4 @@
-  piano roll  the notes as the loops play them: the past to the left, now at the line
+  piano roll  the past to the left, now at the line
 
  nothing playing
  notes appear here as your

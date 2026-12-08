@@ -237,6 +237,7 @@ func (a *App) drawView(v *viewer, w, h int) viewMsg {
 			a.drawPlugView(f, v.plug, w, h, &m)
 		}
 	}
+	f.mark(f.unshade(a.th.CursorRow.bg), cell{'▸', a.th.Title})
 	m.Cells = make([]vCell, 0, w*h)
 	for _, c := range f.cells[w:] {
 		m.Cells = append(m.Cells, toVCell(c))

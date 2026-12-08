@@ -1,9 +1,9 @@
   code  ^E run block · Alt+Enter run all                         plug-ins  has the keys · Esc back
- ┊ 1 use_bpm 120                                               │in the set
-   2 live_loop :bass do                                        │Dexed  :keys
-   3   play 60                                                 │sfizz  ready · crashed once · gaps 3 times
-   4                                                           │Surge XT  loading…
-   5   sleep 1                                                 │Vital  couldn't load: :prophet plays instead
+ ┊ 1 use_bpm 120                                               │  in the set
+   2 live_loop :bass do                                        │▸ Dexed  :keys
+   3   play 60                                                 │  sfizz  ready · crashed once · gaps 3 times
+   4                                                           │  Surge XT  loading…
+   5   sleep 1                                                 │  Vital  couldn't load: :prophet plays inste…
    6 end                                                       │
                                                                │
                                                                │

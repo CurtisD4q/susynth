@@ -1,4 +1,4 @@
-  plug-ins
+  plug-ins  not available here
   Plug-ins cannot run here: plug-ins have not been started.
   A set that names one still plays: the built-in :prophet takes its notes.
 
@@ -20,5 +20,5 @@
 
 
 
-  plug-ins  not available here  ▶ 60 bpm  bar 1 ●○○○  rec off         no audio
+  plug-ins  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off              no audio
 
