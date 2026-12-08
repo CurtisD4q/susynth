@@ -141,6 +141,26 @@ func (c *canvas) paint() { term.ShowFrame(c.b.String() + frameTail()) }
 // draws nothing. It stays so every screen's drawing reads the same.
 func (c *canvas) frame(h, w int) {}
 
+// compactChrome is App.Compact: the trail on row 1 and a one-row footer.
+var compactChrome bool
+
+// trailRow is the row the trail is on: 2, or 1 in the compact frame.
+func trailRow() int {
+	if compactChrome {
+		return 1
+	}
+	return 2
+}
+
+// compactRows is how many rows lower the footer's rule is in the compact
+// frame: 1, or 0.
+func compactRows() int {
+	if compactChrome {
+		return 1
+	}
+	return 0
+}
+
 // titleRule is the plain divider directly under the title bar. It uses the
 // same dim rule as the gaps between sections.
 func (c *canvas) titleRule(w int) { paintRule(c, 3, w) }

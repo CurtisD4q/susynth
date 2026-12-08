@@ -36,6 +36,7 @@ func (a *App) app() *mint.App {
 		NoFlags:     true,
 		NoHome:      true,
 		NoRail:      true, // the pages are the pop-up alone: every column is the page's
+		Compact:     true, // the trail on the top row, a one-row footer: three more rows for the page
 		NoThemeItem: true,
 		Start:       int(a.page) + 1,
 		Context:     a.context,

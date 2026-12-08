@@ -342,9 +342,9 @@ func (s *Screen) paintTrail(cv *canvas, w int, title, preview string) {
 	if ctx != "" && room-used > 4 {
 		b.WriteString(C.Text + " · " + Truncate(ctx, room-used-3) + term.Reset)
 	}
-	cv.put(2, 2, b.String())
+	cv.put(trailRow(), 2, b.String())
 	if preview != "" {
-		cv.put(2, w-1-VLen(preview), C.Text+preview+term.Reset)
+		cv.put(trailRow(), w-1-VLen(preview), C.Text+preview+term.Reset)
 	}
 }
 

@@ -133,6 +133,12 @@ type App struct {
 	// every screen, the launch menu and the viewers included.
 	HideKeys bool
 
+	// Compact gives the screens a tighter frame: the trail on the top row
+	// with its rule under it and the page straight after, and a footer of
+	// one row (the badges, messages and keys together) under its rule.
+	// The page gains three rows. The launch menu and viewers are unchanged.
+	Compact bool
+
 	// Chips offers footer badges as chips: the Theme page gains the choice
 	// between dots and chips, and the choice in the theme file is used.
 	// Without it the program's badges are always dots.
@@ -167,6 +173,7 @@ func (a *App) prepare(scr *Screen, under []*Screen, sel int, crumb string) {
 	scr.noRail = a.NoRail
 	scr.keepPages = a.KeepPages
 	hideKeys = a.HideKeys
+	compactChrome = a.Compact
 	chipsOffered = a.Chips
 	scr.trail = scr.trail[:0]
 	for _, u := range under {
@@ -473,6 +480,7 @@ func (a *App) Run() {
 	note := a.homeNote()
 	a.all = a.items()
 	hideKeys = a.HideKeys
+	compactChrome = a.Compact
 	chipsOffered = a.Chips
 
 	if a.Keys != "" {

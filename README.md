@@ -1362,7 +1362,7 @@ The **Help** page has the keys and a reference to the language, with susynth's o
 
 **Themes.** Settings › Theme steps through susynth's own three (default-dark, large for a projector, contrast for a washed-out one) and the themes every pmin program has: default-light, nord, gruvbox, dracula, catppuccin, solarized, tokyo-night, rose-pine, everforest, one-dark, the two high-contrast themes, calm and amber. default-dark is the default; a saved `default` still means it.
 
-The footer shows the transport and messages and names no keys: every key, for every page, pane and pop-up, is on the Help page.
+The frame is compact: the trail is the top row with a rule under it, and the footer is one row at the bottom, under its own rule, so the page has every other row. The footer shows the transport and messages and names no keys: every key, for every page, pane and pop-up, is on the Help page.
 
 ## Reference
 

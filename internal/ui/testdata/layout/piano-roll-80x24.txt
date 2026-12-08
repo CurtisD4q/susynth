@@ -1,7 +1,5 @@
-
  ◇ susynth › ▦ Piano roll · night-drive • · no audio
  ─────────────────────────────────────────────────────────────────────────────
-
 
  nothing playing
  notes appear here as your
@@ -17,8 +15,10 @@
 
 
 
+
+
+
  ■ :drums  ■ :bass
 
  ─────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
-

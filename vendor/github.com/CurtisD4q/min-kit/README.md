@@ -129,7 +129,8 @@ so a screen you type into keeps its own keys, and `Ctx.Page` and `Ctx.OpenPages`
 page from it. `Every` redraws the screen on a timer, sending only the rows that changed, for
 something that moves while nobody types. `App.NoHome` and `App.Start` open a program on a
 page instead of the launch menu, `App.NoRail` leaves the page icons off the left (`m` then
-opens the pages as a pop-up in the middle of the screen), and `App.FrameText` draws a page as the program shows it,
+opens the pages as a pop-up in the middle of the screen), `App.Compact` tightens the frame
+(the trail on the top row and a one-row footer, three more rows for the page), and `App.FrameText` draws a page as the program shows it,
 for tests and pictures. [susynth](https://github.com/susynth/susynth) is built this way.
 
 ## Pages that stay open

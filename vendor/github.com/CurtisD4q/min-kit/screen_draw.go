@@ -110,8 +110,13 @@ func (ss *screenSession) draw(h, w int) {
 	// The top line is the trail, with a rule under it and a blank row
 	// below that. A banner goes under the rule, with a blank row after it
 	// too.
-	paintRule(cv, 3, w)
-	contentTop := 5
+	// In the compact frame (App.Compact) the rule is on row 2 and the
+	// page starts on row 3.
+	ruleRow, contentTop := 3, 5
+	if compactChrome {
+		ruleRow, contentTop = 2, 3
+	}
+	paintRule(cv, ruleRow, w)
 	if ss.screen.Banner != "" {
 		// A long banner wraps onto up to three lines, the last cut with an
 		// ellipsis, and the content moves down to make room.
@@ -121,11 +126,14 @@ func (ss *screenSession) draw(h, w int) {
 			lines[2] = Truncate(lines[2]+" …", max(8, w-4))
 		}
 		for i, l := range lines {
-			cv.put(4+i, 2, C.Amber+Truncate(l, max(8, w-4))+term.Reset)
+			cv.put(ruleRow+1+i, 2, C.Amber+Truncate(l, max(8, w-4))+term.Reset)
 		}
-		contentTop = 5 + len(lines)
+		contentTop += len(lines)
 	}
 	contentBottom := h - 3 // the footer's rule is on h-2
+	if compactChrome {
+		contentBottom = h - 2 // the footer's rule is on h-1, its row on h
+	}
 	avail := contentBottom - contentTop + 1
 	if avail < 1 {
 		ss.screen.paintTrail(cv, w, title, "")
@@ -228,9 +236,9 @@ func (ss *screenSession) draw(h, w int) {
 		}
 		badges := ss.status()
 		if ss.screen.boxed() {
-			cv.footer2(h, w, hints, badges, ss.filterLine())
+			ss.footer2(cv, h, w, hints, badges, ss.filterLine())
 		} else {
-			cv.footerLine(h, w, hints, badges, ss.filterLine())
+			ss.footerLine(cv, h, w, hints, badges, ss.filterLine())
 		}
 		ss.st.footSig = footerSig(badges)
 		overlay()
@@ -244,7 +252,7 @@ func (ss *screenSession) draw(h, w int) {
 		ss.screen.paintTrail(cv, w, title, "")
 		hints := addRailHints(ss.screen.Hints)
 		badges := ss.status()
-		cv.footer2(h, w, hints, badges, "")
+		ss.footer2(cv, h, w, hints, badges, "")
 		ss.st = ss.screen.uiAt(0)
 		ss.st.footSig = footerSig(badges)
 		overlay()
@@ -295,11 +303,29 @@ func (ss *screenSession) draw(h, w int) {
 	if ss.screen.live() {
 		// A screen that moves on its own has the two-row footer: what is
 		// happening above, the keys below.
-		cv.footer2(h, w, hints, badges, ss.filterLine())
+		ss.footer2(cv, h, w, hints, badges, ss.filterLine())
 	} else {
-		cv.footerLine(h, w, hints, badges, ss.filterLine())
+		ss.footerLine(cv, h, w, hints, badges, ss.filterLine())
 	}
 	ss.st.footSig = footerSig(badges)
 	overlay()
 	ss.finish(cv)
+}
+
+// footer2 is the two-row footer, or in the compact frame one row: the
+// one-row footer drawn a row lower, its rule on h-1 and its row on h.
+func (ss *screenSession) footer2(cv *canvas, h, w int, hints string, status []Badge, line string) {
+	if compactChrome {
+		cv.footerLine(h+1, w, hints, status, line)
+		return
+	}
+	cv.footer2(h, w, hints, status, line)
+}
+
+// footerLine is the one-row footer, a row lower in the compact frame.
+func (ss *screenSession) footerLine(cv *canvas, h, w int, hints string, status []Badge, line string) {
+	if compactChrome {
+		h++
+	}
+	cv.footerLine(h, w, hints, status, line)
 }

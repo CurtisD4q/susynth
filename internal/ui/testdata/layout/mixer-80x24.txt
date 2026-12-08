@@ -1,18 +1,19 @@
-
  ◇ susynth › ▮ Mixer · night-drive • · no audio
  ─────────────────────────────────────────────────────────────────────────────
-
      1 drums  2 bass                    │ MASTER  │ Master controls
       ▾                                 │         │ Volume               100%
       · ··     · ··                     │  · ··   │ Drive                 50%
    0  ● ··     ● ··                     │  ● ··   │ High-pass             off
-  -6  ┃ ··     ┃ ··                     │  ┃ ··   │ Low-pass              off
- -12  ┃ ··     ┃ ··                     │  ┃ ··   │ Mono                  off
-      ┃ ··     ┃ ··                     │  ┃ ··   │ Swap channels         off
- -24  ┃ ··     ┃ ··                     │  ┃ ··   │ Limiter                on
+      ┃ ··     ┃ ··                     │  ┃ ··   │ Low-pass              off
+  -6  ┃ ··     ┃ ··                     │  ┃ ··   │ Mono                  off
+ -12  ┃ ··     ┃ ··                     │  ┃ ··   │ Swap channels         off
+      ┃ ··     ┃ ··                     │  ┃ ··   │ Limiter                on
       ┃ ··     ┃ ··                     │  ┃ ··   │ Reset               Enter
+ -24  ┃ ··     ┃ ··                     │  ┃ ··   │
+      ┃ ··     ┃ ··                     │  ┃ ··   │ Tab: these ⇄ the strips
       ┃ ··     ┃ ··                     │  ┃ ··   │
- -36  ┃ ··     ┃ ··                     │  ┃ ··   │ Tab: these ⇄ the strips
+ -36  ┃ ··     ┃ ··                     │  ┃ ··   │
+      ┃ ··     ┃ ··                     │  ┃ ··   │
  off  ┃ ··     ┃ ··                     │  ┃ ··   │
      0.0      0.0                       │ 0.0 dB  │
      m s      m s                       │ lim —   │
@@ -21,4 +22,3 @@
 
  ─────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
-
