@@ -110,8 +110,18 @@ func (ss *screenSession) draw(h, w int) {
 	// The frame (see pageTop): the trail on the top row, its rule, a blank
 	// row, then the page. A banner goes after that blank row, with a blank
 	// row after it too.
-	paintRule(cv, titleRow+1, w)
 	contentTop := pageTop
+	if banded {
+		// The banded frame: the page starts on the first row, and the
+		// chosen row is marked, not shaded.
+		contentTop = 1
+		bandSel = C.SelBg
+		C.SelBg = ""
+		defer func() { C.SelBg = bandSel }()
+	} else {
+		paintRule(cv, titleRow+1, w)
+	}
+	bannerTop := contentTop
 	if ss.screen.Banner != "" {
 		// A long banner wraps onto up to three lines, the last cut with an
 		// ellipsis, and the content moves down to make room.
@@ -121,17 +131,28 @@ func (ss *screenSession) draw(h, w int) {
 			lines[2] = Truncate(lines[2]+" …", max(8, w-4))
 		}
 		for i, l := range lines {
-			cv.put(pageTop+i, 2, C.Amber+Truncate(l, max(8, w-4))+term.Reset)
+			cv.put(bannerTop+i, 2, C.Amber+Truncate(l, max(8, w-4))+term.Reset)
 		}
-		contentTop = pageTop + len(lines) + 1
+		contentTop = bannerTop + len(lines) + 1
 	}
 	// The page ends with a blank row over the footer's rule. A footer with
 	// a row of keys (a boxed or live screen) is a row taller.
 	contentBottom := pageBottom(h, ss.footRows())
+	if banded {
+		contentBottom = h - 2 // the band on h-1, messages on h
+	}
 	if noFooter {
 		contentBottom = h // App.NoFooter: the page has the last row
 	}
 	avail := contentBottom - contentTop + 1
+	// A screen of one pane has no pane heading of its own: in the banded
+	// frame its first row is its band.
+	headRow := 0
+	if banded && len(ss.screen.Panes) == 0 && avail > 1 {
+		headRow = contentTop
+		contentTop++
+		avail--
+	}
 	if avail < 1 {
 		ss.screen.paintTrail(cv, w, title, "")
 		ss.finish(cv)
@@ -243,6 +264,13 @@ func (ss *screenSession) draw(h, w int) {
 		return
 	}
 	ss.screen.bands = nil
+	if headRow > 0 {
+		name := ss.screen.TopTitle
+		if name == "" {
+			name = ss.screen.Title
+		}
+		paintBand(cc, headRow, 2, cw-1, boxLabel{title: name, info: ss.screen.paneInfo(0)}, true)
+	}
 	if f := ss.screen.Draw; f != nil {
 		// The screen draws its content itself.
 		ss.screen.paintCustom(cc.view(2, max(1, cw-2)), f, contentTop, paneAvail, max(1, cw-2), true)
@@ -328,12 +356,20 @@ func (ss *screenSession) footer2(cv *canvas, h, w int, hints string, status []Ba
 	if noFooter {
 		return
 	}
+	if banded {
+		ss.bandFoot(cv, h, w, hints, status, line)
+		return
+	}
 	cv.footer2(h, w, hints, status, line)
 }
 
 // footerLine is the one-row footer.
 func (ss *screenSession) footerLine(cv *canvas, h, w int, hints string, status []Badge, line string) {
 	if noFooter {
+		return
+	}
+	if banded {
+		ss.bandFoot(cv, h, w, hints, status, line)
 		return
 	}
 	cv.footerLine(h, w, hints, status, line)

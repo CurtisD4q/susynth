@@ -1,6 +1,4 @@
- ◇ susynth › ◈ Perform · set list · 3 sets
- ─────────────────────────────────────────────────────────────────────────────
-
+  perform
   ▸ Now                                                          ▶ night-drive
     Next                                                                opener
 
@@ -20,5 +18,7 @@
 
 
 
- ─────────────────────────────────────────────────────────────────────────────
-  ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
+
+
+  perform  set list · 3 sets  ▶ 60 bpm  bar 1 ●○○○  rec off           no audio
+

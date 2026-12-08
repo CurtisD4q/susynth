@@ -1397,7 +1397,7 @@ The **Help** page has the keys and a reference to the language, with susynth's o
 
 **Themes.** Settings › Theme steps through susynth's own three (default-dark, large for a projector, contrast for a washed-out one) and the themes every pmin program has: default-light, nord, gruvbox, dracula, catppuccin, solarized, tokyo-night, rose-pine, everforest, one-dark, the two high-contrast themes, calm and amber. default-dark is the default; a saved `default` still means it.
 
-The frame is spaced the same at the top and the bottom: the trail on the top row, a rule, a blank row, then the page; a blank row, a rule, and the footer on the last row. The footer shows the transport and messages and names no keys: every key, for every page, pane and pop-up, is on the Help page.
+The frame is banded. Nothing is above the page: its first row is its panes' headings, and each heading is a band, with the pane's name on blue and what is worth saying beside it in bold. Panes side by side have a line between them, and the row the cursor is on is marked with `▸`, not shaded. The band at the bottom says where you are and what is going on: the page, the set (with `•` when it has changes not saved), then the tempo, the bar and its beats, and whether it is recording; at its right, what is happening now (dropouts, a change waiting for its bar, the song's section, Link, and where the sound goes). On a narrow terminal the band lets go of the set's name first, then says less (`▶ 120`), then drops the quietest words at the right. The last row is for messages. No keys are named: every key, for every page, pane and pop-up, is on the Help page.
 
 ## Reference
 
@@ -1433,8 +1433,8 @@ provenance and licences in `internal/rubyvm/LICENSES`).
 * [oto](https://github.com/ebitengine/oto) v3.5.1 for audio output, with purego, jfreymuth/pulse
   and x/sys.
 * [min-kit](https://github.com/CurtisD4q/min-kit), pmin's terminal interface kit: it runs
-  the terminal and draws everything around susynth's panes (the trail along the top, the
-  pages pop-up, the pane titles, the footer and the pop-ups), the same way it does
+  the terminal and draws everything around susynth's panes (the heading bands, the bottom band, the
+  pages pop-up and the other pop-ups), the same way it does
   for pmin's other programs. susynth draws inside its panes and keeps its own keys.
 * [min-base](https://github.com/CurtisD4q/min-base), the first layer of the pmin foundation:
   wording (`text`), cleaning text before it reaches the terminal (`clean`) and keeping paths

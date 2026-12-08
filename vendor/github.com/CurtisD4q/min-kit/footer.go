@@ -26,6 +26,13 @@ const (
 type Badge struct {
 	Text string
 	Kind BadgeKind
+
+	// In the banded frame's bottom band: Lead puts the badge at the left,
+	// after the page's name and Context (the state that is always there),
+	// where the others are at the right (what is going on now); Short is
+	// what it says where the band has no room for Text.
+	Lead  bool
+	Short string
 }
 
 func errColour() string {

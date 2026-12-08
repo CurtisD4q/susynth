@@ -1,24 +1,25 @@
- ◇ susynth › ▮ Mixer · night-drive • · no audio
- ───────────────────────────────────────────────────────────────────────────────────────────────────────────
-
+  mixer  a strip for each loop, then the master · track_level track_mute track_filter · set_volume! set_mix…
       1 drums   2 bass                                           │ MASTER     │ Master controls
       —         —                                                │ the output │
       no fx     no fx                                            │ limit —    │ Volume                 100%
         ▾                                                        │            │ Drive                   50%
         ·  ··     ·  ··                                          │   ·  ··    │ High-pass               off
-    0   ●  ··     ●  ··                                          │   ●  ··    │ Low-pass                off
-        ┃  ··     ┃  ··                                          │   ┃  ··    │ Mono                    off
-   -6   ┃  ··     ┃  ··                                          │   ┃  ··    │ Swap channels           off
-        ┃  ··     ┃  ··                                          │   ┃  ··    │ Limiter                  on
-  -12   ┃  ··     ┃  ··                                          │   ┃  ··    │ Reset                 Enter
-        ┃  ··     ┃  ··                                          │   ┃  ··    │
+        ·  ··     ·  ··                                          │   ·  ··    │ Low-pass                off
+    0   ●  ··     ●  ··                                          │   ●  ··    │ Mono                    off
+        ┃  ··     ┃  ··                                          │   ┃  ··    │ Swap channels           off
+   -6   ┃  ··     ┃  ··                                          │   ┃  ··    │ Limiter                  on
+        ┃  ··     ┃  ··                                          │   ┃  ··    │ Reset                 Enter
+  -12   ┃  ··     ┃  ··                                          │   ┃  ··    │
         ┃  ··     ┃  ··                                          │   ┃  ··    │ Tab: these ⇄ the strips
+        ┃  ··     ┃  ··                                          │   ┃  ··    │
+        ┃  ··     ┃  ··                                          │   ┃  ··    │
         ┃  ··     ┃  ··                                          │   ┃  ··    │
   -24   ┃  ··     ┃  ··                                          │   ┃  ··    │
         ┃  ··     ┃  ··                                          │   ┃  ··    │
         ┃  ··     ┃  ··                                          │   ┃  ··    │
         ┃  ··     ┃  ··                                          │   ┃  ··    │
   -36   ┃  ··     ┃  ··                                          │   ┃  ··    │
+        ┃  ··     ┃  ··                                          │   ┃  ··    │
         ┃  ··     ┃  ··                                          │   ┃  ··    │
   off   ┃  ··     ┃  ··                                          │   ┃  ··    │
       0.0 dB    0.0 dB                                           │ 0.0 dB     │
@@ -27,6 +28,5 @@
                                                                  │            │
  :drums at 100% · u mute · s solo · , . close and open its filter · 0 back to 100% · Alt+w on Play writes
  the moves as code
+  mixer  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                                               no audio
 
- ───────────────────────────────────────────────────────────────────────────────────────────────────────────
-  ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

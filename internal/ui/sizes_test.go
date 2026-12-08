@@ -196,7 +196,7 @@ func TestCodeOnly(t *testing.T) {
 	a := chooseApp(t)
 	wide := func() bool {
 		for _, r := range a.drawRows(110) {
-			if strings.Contains(r, "Tracks ·") {
+			if strings.Contains(r, " tracks ") {
 				return false
 			}
 		}
@@ -217,7 +217,7 @@ func TestCodeOnly(t *testing.T) {
 		t.Error("Alt+c gave the keys to a pane that is not shown")
 	}
 	press(a, altKey('r'), rk('2'))
-	if a.cfg.CodeOnly || a.side != sideRoll || !strings.Contains(strings.Join(a.drawRows(110), "\n"), "Piano roll ·") {
+	if a.cfg.CodeOnly || a.side != sideRoll || !strings.Contains(strings.Join(a.drawRows(110), "\n"), " piano roll ") {
 		t.Fatal("Alt+r 2 did not bring the piano roll back")
 	}
 	a.changeSetting(setPlayPage, 1, false)

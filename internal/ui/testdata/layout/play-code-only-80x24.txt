@@ -1,6 +1,4 @@
- ◇ susynth › ▶ Play · night-drive • · no audio · code only (Alt+r 1-6: a tool…
- ─────────────────────────────────────────────────────────────────────────────
-
+  code  ^E run block · Alt+Enter run all
  ┊ 1 use_bpm 120
    2 live_loop :bass do
    3   play 60
@@ -20,5 +18,7 @@
 
 
 
- ─────────────────────────────────────────────────────────────────────────────
-  ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
+
+
+  play  ▶ 60  1 ●○○○  rec off                              code only  no audio
+

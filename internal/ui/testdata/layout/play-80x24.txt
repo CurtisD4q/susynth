@@ -1,24 +1,24 @@
- ◇ susynth › ▶ Play · night-drive • · no audio
- ─────────────────────────────────────────────────────────────────────────────
+  code  ^E run block · Alt+Enter run all        tracks  2 playing · Alt+c cho…
+ ┊ 1 use_bpm 120                              │ 1 :drums      ▯▯▯▯▯ 100% M S n…
+   2 live_loop :bass do                       │ ◆··· ···· ···· ····
+   3   play 60                                │
+   4                                          │ 2 :bass       ▯▯▯▯▯ 100% M S
+   5   sleep 1                                │ ◆··· ···· ···· ····
+   6 end                                      │
+                                              │
+                                              │
+                                              │
+                                              │
+                                              │
+                                              │
+                                              │
+                                              │
+                                              │
+                                              │
+                                              │
+                                              │
+                                              │
+                                              │
+                                              │
+  play  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                  no audio
 
- Editor · ^E run block · Alt+Enter run all     Tracks · 2 playing · Alt+c choo…
- ───────────────────────────────────────────── ────────────────────────────────
- ┊ 1 use_bpm 120                                1 :drums      ▯▯▯▯▯ 100% M S n…
-   2 live_loop :bass do                         ◆··· ···· ···· ····
-   3   play 60
-   4                                            2 :bass       ▯▯▯▯▯ 100% M S
-   5   sleep 1                                  ◆··· ···· ···· ····
-   6 end
-
-
-
-
-
-
-
-
-
-
-
- ─────────────────────────────────────────────────────────────────────────────
-  ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

@@ -31,11 +31,14 @@ var pageIcons = []string{"▶", "≡", "●", "♪", "⚙", "?", "◈", "▮", "
 // app is the Mint program: one page per item, no launch menu.
 func (a *App) app() *mint.App {
 	app := &mint.App{
-		Title:       "◇ susynth",
-		Crumb:       "◇ susynth",
-		NoFlags:     true,
-		NoHome:      true,
-		NoRail:      true, // the pages are the pop-up alone: every column is the page's
+		Title:   "◇ susynth",
+		Crumb:   "◇ susynth",
+		NoFlags: true,
+		NoHome:  true,
+		NoRail:  true, // the pages are the pop-up alone: every column is the page's
+		// The banded frame: headings are bands, nothing is above the page,
+		// and the bottom band says the page, the set and the transport.
+		Banded:      true,
 		NoThemeItem: true,
 		Start:       int(a.page) + 1,
 		Context:     a.context,
@@ -77,7 +80,7 @@ func (a *App) screen(p page) *mint.Screen {
 	}
 	switch p {
 	case pagePlay:
-		s.TopTitle = "Editor"
+		s.TopTitle = "code"
 		s.TopInfo = func() string { return "^E run block · Alt+Enter run all" }
 		s.TopWidth = 0.58
 		if a.th.CellW > 2 { // projector themes: give the step display more room
@@ -130,6 +133,20 @@ func (a *App) screen(p page) *mint.Screen {
 		a.listScreen(s, p)
 	}
 	a.scr = s
+	// In the banded frame a name is a keyword: the page's in the bottom
+	// band and each pane's on its band, all in small letters. Mint names
+	// the screen after its page each time it opens it, and the side pane
+	// is named anew each frame, so they are set as the screen refreshes.
+	refresh := s.Refresh
+	s.Refresh = func(s *mint.Screen) {
+		if refresh != nil {
+			refresh(s)
+		}
+		s.Title, s.TopTitle = strings.ToLower(s.Title), strings.ToLower(s.TopTitle)
+		for _, p := range s.Panes {
+			p.Title = strings.ToLower(p.Title)
+		}
+	}
 	return s
 }
 
@@ -264,7 +281,8 @@ func (a *App) poll(*mint.Screen) bool {
 	return true
 }
 
-// context is what susynth is working on, after the page in the trail.
+// context is the set being worked on, after the page's name in the
+// bottom band. It is the first thing the band lets go of when narrow.
 func (a *App) context() string {
 	set := a.setName
 	if set == "" {
@@ -273,21 +291,19 @@ func (a *App) context() string {
 	if a.dirty {
 		set += " •"
 	}
-	if a.page == pagePlay && a.cfg.CodeOnly {
-		// the editor alone has no title row to say so
-		return set + " · " + a.sinkName() + " · code only (Alt+r 1-6: a tool beside it)"
-	}
-	return set + " · " + a.sinkName()
+	return set
 }
 
-// badges are the transport, on the footer's upper row.
+// badges are the bottom band's words. The Lead ones are the transport,
+// which is always there: tempo, bar and recording, at the left after the
+// set. The others are what is going on now, at the right, the ones that
+// matter most first: the band drops them from the last when it is narrow.
 func (a *App) badges() []mint.Badge {
 	v := a.eng.Snapshot()
 	var out []mint.Badge
+	tempo := mint.Badge{Text: fmt.Sprintf("■ %.0f bpm", v.BPM), Short: fmt.Sprintf("■ %.0f", v.BPM), Kind: mint.BadgeIdle, Lead: true}
 	if v.Playing {
-		out = append(out, mint.Badge{Text: "play", Kind: mint.BadgeOK})
-	} else {
-		out = append(out, mint.Badge{Text: "stop", Kind: mint.BadgeIdle})
+		tempo = mint.Badge{Text: fmt.Sprintf("▶ %.0f bpm", v.BPM), Short: fmt.Sprintf("▶ %.0f", v.BPM), Kind: mint.BadgeOK, Lead: true}
 	}
 	beats := ""
 	for b := 1; b <= engine.BeatsPerCycle; b++ {
@@ -297,26 +313,29 @@ func (a *App) badges() []mint.Badge {
 			beats += "○"
 		}
 	}
-	out = append(out, mint.Badge{Text: fmt.Sprintf("%.0f bpm · bar %d · %s", v.BPM, v.Cycle+1, beats), Kind: mint.BadgeInfo})
+	out = append(out, tempo, mint.Badge{Text: fmt.Sprintf("bar %d %s", v.Cycle+1, beats), Short: fmt.Sprintf("%d %s", v.Cycle+1, beats), Kind: mint.BadgeInfo, Lead: true})
 	if v.Recording {
 		secs := int(v.RecTime.Seconds())
-		out = append(out, mint.Badge{Text: fmt.Sprintf("rec %02d:%02d", secs/60, secs%60), Kind: mint.BadgeError})
+		out = append(out, mint.Badge{Text: fmt.Sprintf("● rec %02d:%02d", secs/60, secs%60), Kind: mint.BadgeError, Lead: true})
 	} else {
-		out = append(out, mint.Badge{Text: "rec off", Kind: mint.BadgeIdle})
+		out = append(out, mint.Badge{Text: "rec off", Kind: mint.BadgeIdle, Lead: true})
 	}
-	if a.lnk != nil {
-		// Link: who else is there, and the wait for the session's bar line
-		st := a.lnk.State()
+	if v.Underruns > 0 {
+		a.noteDropouts(v)
 		kind := mint.BadgeIdle
-		if st.Peers > 0 {
-			kind = mint.BadgeOK
+		if time.Since(a.dropAt) < 10*time.Second {
+			kind = mint.BadgeWarn // one in the last few seconds
 		}
-		out = append(out, mint.Badge{Text: "Link · " + txt.Count(st.Peers, "peer"), Kind: kind})
-		if a.seq != nil {
-			if d := a.seq.StartsIn(); d > 0 {
-				out = append(out, mint.Badge{Text: fmt.Sprintf("starts on the bar in %.1f s", d.Seconds()), Kind: mint.BadgeWarn})
-			}
-		}
+		out = append(out, mint.Badge{Text: dropBadge(v), Short: fmt.Sprintf("%d dropouts", v.Underruns), Kind: kind})
+	}
+	if v.Hushed {
+		out = append(out, mint.Badge{Text: "stopped", Kind: mint.BadgeWarn})
+	}
+	if v.Pending > 0 {
+		out = append(out, mint.Badge{Text: "next cycle", Kind: mint.BadgeWarn})
+	}
+	if label := a.pendingLabel(); label != "" {
+		out = append(out, mint.Badge{Text: label, Kind: mint.BadgeWarn})
 	}
 	if a.seq != nil {
 		// the song: the section playing, and where it goes next if not on
@@ -328,35 +347,37 @@ func (a *App) badges() []mint.Badge {
 			case sg.Next != "":
 				text, kind = text+" → "+sg.Next, mint.BadgeWarn
 			}
-			out = append(out, mint.Badge{Text: text, Kind: kind})
+			out = append(out, mint.Badge{Text: text, Short: "§ " + sg.Current, Kind: kind})
 		}
-	}
-	if v.Hushed {
-		out = append(out, mint.Badge{Text: "stopped", Kind: mint.BadgeWarn})
-	}
-	if v.Pending > 0 {
-		out = append(out, mint.Badge{Text: "next cycle", Kind: mint.BadgeWarn})
-	}
-	if label := a.pendingLabel(); label != "" {
-		out = append(out, mint.Badge{Text: label, Kind: mint.BadgeWarn})
-	}
-	if a.seq != nil && a.seq.ChangeOn() != "beat" {
-		out = append(out, mint.Badge{Text: "changes: next " + a.seq.ChangeOn(), Kind: mint.BadgeIdle})
 	}
 	if f := a.eng.Fading(); f >= 0 {
 		out = append(out, mint.Badge{Text: fmt.Sprintf("old set fading %d%%", int(f*100)), Kind: mint.BadgeWarn})
 	} else if a.eng.HasOld() {
 		out = append(out, mint.Badge{Text: "old set playing", Kind: mint.BadgeWarn})
 	}
-	if v.Underruns > 0 {
-		a.noteDropouts(v)
-		text := dropBadge(v)
+	if a.lnk != nil {
+		// Link: who else is there, and the wait for the session's bar line
+		st := a.lnk.State()
 		kind := mint.BadgeIdle
-		if time.Since(a.dropAt) < 10*time.Second {
-			kind = mint.BadgeWarn // one in the last few seconds
+		if st.Peers > 0 {
+			kind = mint.BadgeOK
 		}
-		out = append(out, mint.Badge{Text: text, Kind: kind})
+		if a.seq != nil {
+			if d := a.seq.StartsIn(); d > 0 {
+				out = append(out, mint.Badge{Text: fmt.Sprintf("starts on the bar in %.1f s", d.Seconds()), Kind: mint.BadgeWarn})
+			}
+		}
+		out = append(out, mint.Badge{Text: "Link · " + txt.Count(st.Peers, "peer"), Short: fmt.Sprintf("Link %d", st.Peers), Kind: kind})
 	}
+	if a.seq != nil && a.seq.ChangeOn() != "beat" {
+		out = append(out, mint.Badge{Text: "changes: next " + a.seq.ChangeOn(), Kind: mint.BadgeIdle})
+	}
+	if a.page == pagePlay && a.cfg.CodeOnly {
+		// the editor alone: how to bring a tool back
+		out = append(out, mint.Badge{Text: "code only · Alt+r 1-6 a tool", Short: "code only", Kind: mint.BadgeIdle})
+	}
+	// the quietest, and the first to go: where the sound goes
+	out = append(out, mint.Badge{Text: a.sinkName(), Kind: mint.BadgeIdle})
 	return out
 }
 

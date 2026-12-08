@@ -1,6 +1,4 @@
- ◇ susynth › ⚙ Settings · saved automatically                                               ←→ changes Theme
- ───────────────────────────────────────────────────────────────────────────────────────────────────────────
-
+  settings
   ▸ Theme                                                                                   ‹ default-dark ›█
     Audio output                                                                                       ‹ — ›█
     Output delay                                                                               ‹ no output ›█
@@ -18,15 +16,17 @@
     OSC address                                                                                        ‹ — ›█
     OSC in                                                                                           ‹ off ›█
     MIDI output                                                                                      ‹ off ›█
-    MIDI clock                                                                                       ‹ off ›│
-    MIDI input                                                                                       ‹ off ›│
-    MIDI learn                                                                            ‹ nothing learnt ›│
-    Plug-ins                                                                                         ‹ off ›│
-    Look for plug-ins                                                                              ‹ Enter ›│
+    MIDI clock                                                                                       ‹ off ›█
+    MIDI input                                                                                       ‹ off ›█
+    MIDI learn                                                                            ‹ nothing learnt ›█
+    Plug-ins                                                                                         ‹ off ›█
+    Look for plug-ins                                                                              ‹ Enter ›█
+    Samples                                                                             ‹ 0 banks, 0 files ›│
+    Reopen last set                                                                                  ‹ off ›│
+    Screen refresh                                                                                  ‹ 0 Hz ›│
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
   default-dark, large (projector), contrast (washed-out projectors), or a shared theme: nord, gruvbox,
   catppuccin, tokyo-night…
+  settings  saved automatically  ▶ 60 bpm  bar 1 ●○○○  rec off                                      no audio
 
- ───────────────────────────────────────────────────────────────────────────────────────────────────────────
-  ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

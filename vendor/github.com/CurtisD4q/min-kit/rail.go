@@ -284,6 +284,9 @@ func (s *Screen) ownsKey(name string) bool {
 // this one, then what it is working on. preview, when set, is what Enter
 // does, at the right.
 func (s *Screen) paintTrail(cv *canvas, w int, title, preview string) {
+	if banded {
+		return // the page's name is in the bottom band
+	}
 	var parts []string
 	if app := CleanLine(s.Breadcrumb); app != "" {
 		parts = append(parts, app)

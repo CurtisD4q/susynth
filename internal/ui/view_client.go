@@ -46,6 +46,7 @@ func View(page string, to int, socket string) error {
 		// is what fits (sizes.go).
 		NoFooter: true, MinWidth: 20, MinHeight: 6,
 		NoRail: true, // one page: no icon down the left, the tool has every column
+		Banded: true, // its heading is a band on the first row, as in susynth itself
 	}
 	app.Run()
 	cl.close()
@@ -75,7 +76,8 @@ func (cl *viewClient) screen() *mint.Screen {
 	s := &mint.Screen{
 		Boxed:    true,
 		Every:    time.Second / time.Duration(cl.hz), // as often as the main window draws
-		TopTitle: cl.page.title,
+		TopTitle: strings.ToLower(cl.page.title),
+		TopInfo:  cl.info, // beside the name: "tracks  4 playing"
 		Poll:     func(*mint.Screen) bool { return true },
 		Grab:     cl.grab,
 		Draw:     cl.draw,

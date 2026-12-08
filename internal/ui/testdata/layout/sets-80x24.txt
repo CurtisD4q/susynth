@@ -1,24 +1,24 @@
- ◇ susynth › ≡ Sets · night-drive • · no audio
- ─────────────────────────────────────────────────────────────────────────────
+  sets  3 saved · /t…  ⏎ opens night-drive   details
+       Name               Tracks  Lines    │night-drive
+       ─────────────────  ──────  ─────    │13 lines · modified 2026-11-20 21:…
+   ▸ ● night-drive             3     13    │live loops: :bass :drums :hats
+       opener                  1      4    │open in the editor, with unsaved c…
+       a-very-long-set-…       2      8    │
+                                           │use_bpm 96
+                                           │live_loop :drums do
+                                           │  sample :bd_haus
+                                           │  sleep 1
+                                           │end
+                                           │live_loop :hats do
+                                           │  sample :bd_haus
+                                           │  sleep 1
+                                           │end
+                                           │live_loop :bass do
+                                           │  sample :bd_haus
+                                           │  sleep 1
+                                           │end
+                                           │
+                                           │
+                                           │
+  sets  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                  no audio
 
- Sets · 3 saved · /t…  ⏎ opens night-drive  Details
- ────────────────────────────────────────── ───────────────────────────────────
-       Name               Tracks  Lines     night-drive
-       ─────────────────  ──────  ─────     13 lines · modified 2026-11-20 21:…
-   ▸ ● night-drive             3     13     live loops: :bass :drums :hats
-       opener                  1      4     open in the editor, with unsaved c…
-       a-very-long-set-…       2      8
-                                            use_bpm 96
-                                            live_loop :drums do
-                                              sample :bd_haus
-                                              sleep 1
-                                            end
-                                            live_loop :hats do
-                                              sample :bd_haus
-                                              sleep 1
-                                            end
-                                            …
-
-
- ─────────────────────────────────────────────────────────────────────────────
-  ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

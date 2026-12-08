@@ -1,6 +1,4 @@
- ◇ susynth › ♪ Sounds · Sonic Pi names, played by susynth's own synthesised sounds · ←→ fold a group                                   ⏎ opens or folds Synths
- ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
+  sounds
   ▾ Synths                                                                                                                                                    █
     beep                 pure sine (Sonic Pi's default)                                                                                              ▶ preview█
     sine                 pure sine                                                                                                                   ▶ preview█
@@ -9,7 +7,7 @@
     saw                  saw, gently low-passed                                                                                                      ▶ preview█
     mod_saw              saw                                                                                                                         ▶ preview█
     tb303                Roland TB-303 style bass (Sonic Pi's design)                                                                                ▶ preview█
-    zawa                 sync saw wobble (Sonic Pi's design)                                                                                         ▶ preview│
+    zawa                 sync saw wobble (Sonic Pi's design)                                                                                         ▶ preview█
     growl                growling saw and sine (Sonic Pi's design)                                                                                   ▶ preview│
     winwood_lead         Winwood lead (Sonic Pi's design)                                                                                            ▶ preview│
     bass_foundation      saw bass (Sonic Pi's design)                                                                                                ▶ preview│
@@ -36,10 +34,12 @@
     pretty_bell          sine-partial bell                                                                                                           ▶ preview│
     dull_bell            dull sine-partial bell                                                                                                      ▶ preview│
     pluck                plucked string                                                                                                              ▶ preview│
+    piano                piano fitted to Sonic Pi's (MdaPiano) partials                                                                              ▶ preview│
+    kalimba              kalimba (Sonic Pi's design)                                                                                                 ▶ preview│
+    hollow               breathy noise through narrow band-passes                                                                                    ▶ preview│
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
   use_synth :name, then play notes; each plays the nearest susynth voice
   Enter or ←→ opens and folds this group
+  sounds  Sonic Pi names, played by susynth's own synthesised sounds · ←→ fold a group  ▶ 60 bpm  bar 1 ●○○○  rec off                                 no audio
 
- ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

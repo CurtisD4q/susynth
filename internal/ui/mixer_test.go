@@ -11,7 +11,7 @@ func deskApp(t *testing.T, wide bool) *App {
 	t.Helper()
 	a := layoutApp(t, "default", pageMixer)
 	busyDesk(a)
-	w, h := 80, 17 // too short for an upright fader: a row for each strip
+	w, h := 80, 13 // too short for an upright fader: a row for each strip
 	if wide {
 		w, h = 140, 40
 	}
@@ -147,7 +147,7 @@ func TestMixerShowsWhatIsPlaying(t *testing.T) {
 	if hint := a.mixerHint(); !strings.Contains(hint, "would not load") || !strings.Contains(hint, ":prophet") {
 		t.Errorf("the hint for a stand-in: %q", hint)
 	}
-	if hint := strings.Join(a.drawText(80, 17), "\n"); !strings.Contains(hint, "! Vital") || !strings.Contains(hint, "limiting") {
+	if hint := strings.Join(a.drawText(80, 14), "\n"); !strings.Contains(hint, "! Vital") || !strings.Contains(hint, "limiting") {
 		t.Errorf("the desk in rows:\n%s", hint)
 	}
 }
@@ -160,7 +160,7 @@ func TestMixerShowsWhatIsPlaying(t *testing.T) {
 func TestMixerSlimsButStaysUpright(t *testing.T) {
 	a := layoutApp(t, "default", pageMixer)
 	busyDesk(a)
-	for _, sz := range [][2]int{{80, 24}, {60, 20}, {120, 20}, {99, 40}} {
+	for _, sz := range [][2]int{{80, 24}, {60, 20}, {120, 19}, {99, 40}} {
 		text := strings.Join(a.drawText(sz[0], sz[1]), "\n")
 		if !a.ps.wide || !a.ps.slim {
 			t.Fatalf("%dx%d: upright %v, slim %v", sz[0], sz[1], a.ps.wide, a.ps.slim)

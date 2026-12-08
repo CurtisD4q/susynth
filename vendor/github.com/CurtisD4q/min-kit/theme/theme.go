@@ -42,6 +42,12 @@ type Palette struct {
 	// Stripe is the faint background of every other row of a striped
 	// table. Optional: without it tables are not striped.
 	Stripe string
+
+	// The banded frame's colours (App.Banded): Band is the background of a
+	// heading's band, BandKey the background of its keyword and BandInk
+	// the keyword's own colour. All optional: without Band the band is on
+	// SelBg, and without BandKey the keyword is the accent, reversed.
+	Band, BandKey, BandInk string
 }
 
 // Complete reports whether every required role is set (Err is optional).
@@ -173,6 +179,9 @@ func fromRGB(s rgbSpec) Palette {
 		ChipIdle: rgbBg(s["selbg"]),
 		Shadow:   rgbBg(mix([3]int{0, 0, 0}, bg, shade)),
 		Stripe:   rgbBg(mix(s["text"], bg, 0.055)),
+		Band:     rgbBg(mix(s["text"], bg, 0.13)),
+		BandKey:  rgbBg(mix(s["accent"], bg, 0.62)),
+		BandInk:  rgbFg(bg),
 	}
 }
 

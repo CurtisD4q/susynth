@@ -1,32 +1,32 @@
- ◇ susynth › ? Help · night-drive • · no audio
- ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+  keys  ↑↓ PgUp PgDn scroll · Tab: Layout                                 layout  ● Tracks is shown
+   PAGES                                                              █ │  BESIDE THE CODE
+   m                      the pages pop-up, in the middle of the      █ │    Tracks               ● Alt+r 1
+   screen: ↑↓ choose, Enter open, m or Esc close                      █ │    Piano roll             Alt+r 2
+   In the editor on Play, m types the letter: press Alt+m there.      █ │    Mixer                  Alt+r 3
+   Alt+f  /  Alt+b        next / previous page                          │    Log                    Alt+r 4
+   Esc                    from any page, back to Play                   │    Sounds                 Alt+r 5
+   Shortcuts are Alt+key: hold Alt and press the key (on a Mac,         │    Plug-ins               Alt+r 6
+   set Option to act as Meta).                                          │    Code only              Alt+r 0
+   KEYS ON EACH PAGE                                                    │
+   Sets                   ↑↓ select · Enter load · a add to the         │  A NEW WINDOW
+   set list · n new · d delete (asks first)                             │    Tracks                 Alt+v 1
+   Recordings             ↑↓ select · Enter show the path · d           │    Piano roll             Alt+v 2
+   delete (asks first)                                                  │    Mixer                  Alt+v 3
+   Sounds                 ↑↓ select · ←→ fold a group · Enter           │    Log                    Alt+v 4
+   preview or fold · i insert the example                               │  a window takes its page's
+   Settings               ↑↓ select · ←→ change · Enter edit or         │  keys; q closes it
+   reload where it says so                                              │
+   Help                   ↑↓ PgUp PgDn scroll · Tab the Layout          │
+   rows: Enter shows a tool beside the code, or opens a page in a       │
+   window of its own                                                    │
+   every page but Play    m the pages · ^Q quit                         │
+   Perform                Enter go live · i mix in · Alt+n /            │
+   Alt+p next / previous · [ ] reorder · d remove                       │
+   Mixer                  ←→ strip · ↑↓ its fader · u mute · s          │
+   solo · , . filter · 0 back to 100% · Tab the master's controls       │
+   Tracks                 ↑↓ choose a track · ←→ its level · u          │
+   mute · s solo · , . filter · 0 back to 100% · k stop · Enter:        │
+   its code on Play                                                     │
+   Piano roll             the notes as they play; nothing to            │
+  help  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                                                no audio
 
- Keys · ↑↓ PgUp PgDn scroll · Tab: Layout                                Layout · ● Tracks is shown
- ─────────────────────────────────────────────────────────────────────── ────────────────────────────────────
-   PAGES                                                              █    BESIDE THE CODE
-   m                      the pages pop-up, in the middle of the      █      Tracks               ● Alt+r 1
-   screen: ↑↓ choose, Enter open, m or Esc close                             Piano roll             Alt+r 2
-   In the editor on Play, m types the letter: press Alt+m there.             Mixer                  Alt+r 3
-   Alt+f  /  Alt+b        next / previous page                               Log                    Alt+r 4
-   Esc                    from any page, back to Play                        Sounds                 Alt+r 5
-   Shortcuts are Alt+key: hold Alt and press the key (on a Mac,              Plug-ins               Alt+r 6
-   set Option to act as Meta).                                               Code only              Alt+r 0
-   KEYS ON EACH PAGE
-   Sets                   ↑↓ select · Enter load · a add to the            A NEW WINDOW
-   set list · n new · d delete (asks first)                                  Tracks                 Alt+v 1
-   Recordings             ↑↓ select · Enter show the path · d                Piano roll             Alt+v 2
-   delete (asks first)                                                       Mixer                  Alt+v 3
-   Sounds                 ↑↓ select · ←→ fold a group · Enter                Log                    Alt+v 4
-   preview or fold · i insert the example                                  a window takes its page's
-   Settings               ↑↓ select · ←→ change · Enter edit or            keys; q closes it
-   reload where it says so
-   Help                   ↑↓ PgUp PgDn scroll · Tab the Layout
-   rows: Enter shows a tool beside the code, or opens a page in a
-   window of its own
-   every page but Play    m the pages · ^Q quit
-   Perform                Enter go live · i mix in · Alt+n /
-   Alt+p next / previous · [ ] reorder · d remove
-   Mixer                  ←→ strip · ↑↓ its fader · u mute · s
-
- ───────────────────────────────────────────────────────────────────────────────────────────────────────────
-  ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

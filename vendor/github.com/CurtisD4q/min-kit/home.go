@@ -125,6 +125,14 @@ type App struct {
 	// the pages, as a pop-up in the middle of the screen.
 	NoRail bool
 
+	// Banded draws every screen in the banded frame: no line of title at
+	// the top, each pane's heading a band (its name on a key colour, then
+	// its info, in bold) with no rule under it, a line between panes side
+	// by side, the chosen row marked and not shaded, and at the bottom a
+	// band with the page's name, Context and the status badges over a row
+	// for messages. See band.go.
+	Banded bool
+
 	// NoFooter leaves the footer off every screen: no rule, no badges, no
 	// messages and no keys, and the page runs to the last row. For a small
 	// window that shows one thing. Toasts and the filter being typed are
@@ -934,6 +942,7 @@ func (a *App) handleArgs(args []string, title, crumb, note string) (done bool, i
 // frameOptions takes the App's choices about the frame every screen draws.
 func (a *App) frameOptions() {
 	noFooter = a.NoFooter
+	banded = a.Banded
 	minTermW, minTermH = 48, 12
 	if a.MinWidth > 0 {
 		minTermW = max(16, a.MinWidth)

@@ -1,45 +1,45 @@
- ◇ susynth › ? Help · night-drive • · no audio
- ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  keys  ↑↓ PgUp PgDn scroll · Tab: Layout                                                                  layout  ● Tracks i…  ⏎ shows Tracks beside the code
+   PAGES                                                                                               █ │  BESIDE THE CODE
+   m                      the pages pop-up, in the middle of the screen: ↑↓ choose, Enter open, m      █ │    Tracks                                ● Alt+r 1
+   or Esc close                                                                                        █ │    Piano roll                              Alt+r 2
+   In the editor on Play, m types the letter: press Alt+m there.                                       █ │    Mixer                                   Alt+r 3
+   Alt+f  /  Alt+b        next / previous page                                                         █ │    Log                                     Alt+r 4
+   Esc                    from any page, back to Play                                                  █ │    Sounds                                  Alt+r 5
+   Shortcuts are Alt+key: hold Alt and press the key (on a Mac, set Option to act as Meta).            █ │    Plug-ins                                Alt+r 6
+   KEYS ON EACH PAGE                                                                                   █ │    Code only                               Alt+r 0
+   Sets                   ↑↓ select · Enter load · a add to the set list · n new · d delete (asks      █ │
+   first)                                                                                              █ │  A NEW WINDOW
+   Recordings             ↑↓ select · Enter show the path · d delete (asks first)                      █ │    Tracks                                  Alt+v 1
+   Sounds                 ↑↓ select · ←→ fold a group · Enter preview or fold · i insert the             │    Piano roll                              Alt+v 2
+   example                                                                                               │    Mixer                                   Alt+v 3
+   Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │    Log                                     Alt+v 4
+   Help                   ↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the       │  a window takes its page's keys; q closes it
+   code, or opens a page in a window of its own                                                          │
+   every page but Play    m the pages · ^Q quit                                                          │
+   Perform                Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder ·       │
+   d remove                                                                                              │
+   Mixer                  ←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100%        │
+   · Tab the master's controls                                                                           │
+   Tracks                 ↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · 0 back       │
+   to 100% · k stop · Enter: its code on Play                                                            │
+   Piano roll             the notes as they play; nothing to press but ^P ^G ^R                          │
+   Plug-ins               Enter on one installed adds it to a loop · → or Enter: its controls · w        │
+   its own window · p play · / search · r look again · x restart · l reload its preset                   │
+   goto_section :chorus   send the song to a section when this one ends (at: :bar sooner, hold:          │
+   true to stay there)                                                                                   │
+   stretch_mode: :beats   with pitch_stretch: — keep drum hits sharp; :tones for melodies and            │
+   voices; off is Sonic Pi's grains                                                                      │
+   record_input :take, 4  record 4 beats of live input, lined up with the beat; sample :take plays       │
+   it (Audio input on)                                                                                   │
+   MIDI learn             on a Mixer strip or a plug-in's control: l, then move a knob on your           │
+   controller · L forgets it                                                                             │
+   its controls: a Play strip of the ones that matter, then groups that fold, and grids for parts        │
+   that repeat (operators, bands)                                                                        │
+   ←→ change (Shift: bigger) · Enter type a value in its own units, fold a group, pick from a list       │
+   · Tab group, or the strip's next page                                                                 │
+   [ ] column in a grid · z Z fold, open all · f fav favourite · h play: in or out of the Play           │
+   strip · t kind of plug-in · i insert as code · p play · / search · Esc back                           │
+   s its presets: ↑↓ select · p play one · Enter insert it · s back to the controls · saving the         │
+   set keeps each plug-in's sound                                                                        │
+  help  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                                                                                                  no audio
 
- Keys · ↑↓ PgUp PgDn scroll · Tab: Layout                                                                 Layout · ● Tracks is shown
- ──────────────────────────────────────────────────────────────────────────────────────────────────────── ─────────────────────────────────────────────────────
-   PAGES                                                                                               █    BESIDE THE CODE
-   m                      the pages pop-up, in the middle of the screen: ↑↓ choose, Enter open, m      █      Tracks                                ● Alt+r 1
-   or Esc close                                                                                        █      Piano roll                              Alt+r 2
-   In the editor on Play, m types the letter: press Alt+m there.                                       █      Mixer                                   Alt+r 3
-   Alt+f  /  Alt+b        next / previous page                                                         █      Log                                     Alt+r 4
-   Esc                    from any page, back to Play                                                  █      Sounds                                  Alt+r 5
-   Shortcuts are Alt+key: hold Alt and press the key (on a Mac, set Option to act as Meta).            █      Plug-ins                                Alt+r 6
-   KEYS ON EACH PAGE                                                                                   █      Code only                               Alt+r 0
-   Sets                   ↑↓ select · Enter load · a add to the set list · n new · d delete (asks
-   first)                                                                                                   A NEW WINDOW
-   Recordings             ↑↓ select · Enter show the path · d delete (asks first)                             Tracks                                  Alt+v 1
-   Sounds                 ↑↓ select · ←→ fold a group · Enter preview or fold · i insert the                  Piano roll                              Alt+v 2
-   example                                                                                                    Mixer                                   Alt+v 3
-   Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                       Log                                     Alt+v 4
-   Help                   ↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the          a window takes its page's keys; q closes it
-   code, or opens a page in a window of its own
-   every page but Play    m the pages · ^Q quit
-   Perform                Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder ·
-   d remove
-   Mixer                  ←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100%
-   · Tab the master's controls
-   Tracks                 ↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · 0 back
-   to 100% · k stop · Enter: its code on Play
-   Piano roll             the notes as they play; nothing to press but ^P ^G ^R
-   Plug-ins               Enter on one installed adds it to a loop · → or Enter: its controls · w
-   its own window · p play · / search · r look again · x restart · l reload its preset
-   goto_section :chorus   send the song to a section when this one ends (at: :bar sooner, hold:
-   true to stay there)
-   stretch_mode: :beats   with pitch_stretch: — keep drum hits sharp; :tones for melodies and
-   voices; off is Sonic Pi's grains
-   record_input :take, 4  record 4 beats of live input, lined up with the beat; sample :take plays
-   it (Audio input on)
-   MIDI learn             on a Mixer strip or a plug-in's control: l, then move a knob on your
-   controller · L forgets it
-   its controls: a Play strip of the ones that matter, then groups that fold, and grids for parts
-   that repeat (operators, bands)
-   ←→ change (Shift: bigger) · Enter type a value in its own units, fold a group, pick from a list
-
- ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

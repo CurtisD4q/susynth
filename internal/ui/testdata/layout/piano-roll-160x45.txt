@@ -1,6 +1,4 @@
- ◇ susynth › ▦ Piano roll · night-drive • · no audio
- ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
+  piano roll  the notes as the loops play them: the past to the left, now at the line
 
  nothing playing
  notes appear here as your
@@ -39,7 +37,9 @@
 
 
 
- ■ :drums  ■ :bass
 
- ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off
+
+
+ ■ :drums  ■ :bass
+  piano roll  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                                                                                            no audio
+

@@ -89,6 +89,9 @@ func (s *Screen) paintBoxes(cv *canvas, at region, use func(*uiState), hooks row
 			// The row a box's bottom used is the blank row before the
 			// next band.
 			lastRow = b.top + b.rows - 2
+			if banded { // the next pane's band parts them: no blank row
+				lastRow++
+			}
 		}
 		if i == lastBand {
 			lastRow = bottom
@@ -100,6 +103,22 @@ func (s *Screen) paintBoxes(cv *canvas, at region, use func(*uiState), hooks row
 			}
 			focused := c.index == s.focus
 			inner := lastRow - ruleRow
+			first := ruleRow + 1 // the pane's first row of content
+			if banded {
+				// no rule under the band: the pane has that row too. A
+				// screen that takes its own keys has no focused pane to
+				// show, so every keyword is on its key colour.
+				first, inner = ruleRow, inner+1
+				focused = focused || s.Grab != nil
+				if c.x0 > 1 && ruleRow > 0 && inner >= 1 {
+					if titleRow > 0 {
+						cv.put(titleRow, left-1, bandBg()+" "+term.Reset)
+					}
+					for r := first; r <= lastRow; r++ {
+						cv.put(r, left-1, ruleStyle()+look.Side+term.Reset)
+					}
+				}
+			}
 			if ruleRow <= 0 || inner < 1 {
 				// A collapsed or hidden pane, or no room for a row: its
 				// title alone, so it can still be found and focused.
@@ -108,10 +127,12 @@ func (s *Screen) paintBoxes(cv *canvas, at region, use func(*uiState), hooks row
 				}
 				continue
 			}
-			cv.put(ruleRow, left, boxStyle(focused)+strings.Repeat(look.Edge, right-left+1)+term.Reset)
+			if !banded {
+				cv.put(ruleRow, left, boxStyle(focused)+strings.Repeat(look.Edge, right-left+1)+term.Reset)
+			}
 			width := right - left + 1
 			if f := s.drawAt(c.index); f != nil {
-				s.paintCustom(cv.view(left, width), f, ruleRow+1, inner, width, focused)
+				s.paintCustom(cv.view(left, width), f, first, inner, width, c.index == s.focus)
 				if titleRow > 0 {
 					paintBoxTitle(cv, titleRow, left, right, s.boxTitle(c.index, focused), focused)
 				}
@@ -121,7 +142,7 @@ func (s *Screen) paintBoxes(cv *canvas, at region, use func(*uiState), hooks row
 			use(pst)
 			pst.x0 = left - 1
 			preparePane(pst, s.sectionsAt(c.index), width, sp, inner)
-			paintRows(cv.view(left, width), pst, pst.items, region{ruleRow + 1, inner, width}, focused, hooks)
+			paintRows(cv.view(left, width), pst, pst.items, region{first, inner, width}, c.index == s.focus, hooks)
 			if titleRow > 0 {
 				paintBoxTitle(cv, titleRow, left, right, s.boxTitle(c.index, focused), focused)
 			}
@@ -132,6 +153,10 @@ func (s *Screen) paintBoxes(cv *canvas, at region, use func(*uiState), hooks row
 // paintBoxTitle draws a pane's title and info on the line above its rule,
 // starting where the rule starts, and what Enter does at the right.
 func paintBoxTitle(cv *canvas, row, left, right int, l boxLabel, focused bool) {
+	if banded {
+		paintBand(cv, row, left, right, l, focused)
+		return
+	}
 	room := right - left + 1
 	if room < 1 || l.title == "" {
 		return

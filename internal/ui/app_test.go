@@ -278,24 +278,25 @@ func TestTheTrailAndThePageIcons(t *testing.T) {
 	if strings.Contains(screen, "Shift+arrows select") {
 		t.Fatalf("the hint line is still drawn:\n%s", screen)
 	}
-	// The top line is the trail, on the top row (the compact frame). There
-	// are no page icons down the left:
-	// the page has every column, and Esc m opens the pages as Mint's
-	// pop-up from the editor.
-	if !strings.Contains(rows[0], "susynth › ▶ Play") {
-		t.Errorf("trail %q", rows[0])
+	// The banded frame: nothing is above the page, whose first row is its
+	// panes' bands. There are no page icons down the left: the page has
+	// every column, and Esc m opens the pages as Mint's pop-up from the
+	// editor.
+	if !strings.Contains(rows[0], " code  ^E run block") || !strings.Contains(rows[0], " tracks ") {
+		t.Errorf("the first row is not the panes' bands: %q", rows[0])
 	}
-	// The footer is one row, the last: nothing under the badges.
-	if last := rows[len(rows)-1]; !strings.Contains(last, "bpm") {
-		t.Errorf("the last row is not the footer's badges: %q", last)
+	// The bottom band says the page, the set and the transport, over a
+	// row for messages.
+	if band := rows[len(rows)-2]; !strings.Contains(band, " play ") || !strings.Contains(band, "bpm") || !strings.Contains(band, "rec off") {
+		t.Errorf("the bottom band: %q", band)
 	}
 	for _, icon := range pageIcons[1:] {
 		if strings.Contains(strings.Join(rows[3:], "\n"), "  "+icon+"  ") {
 			t.Errorf("the %s icon is drawn down the left:\n%s", icon, screen)
 		}
 	}
-	if x := strings.Index(rows[3], "Editor"); x < 0 || len([]rune(rows[3][:x])) > 3 {
-		t.Errorf("the editor does not start at the left edge: %q", rows[3])
+	if x := strings.Index(rows[0], "code"); x < 0 || len([]rune(rows[0][:x])) > 3 {
+		t.Errorf("the editor does not start at the left edge: %q", rows[0])
 	}
 	if strings.Contains(screen, "Recordings") {
 		t.Errorf("the shut pages show their names:\n%s", screen)
@@ -309,8 +310,8 @@ func TestTheTrailAndThePageIcons(t *testing.T) {
 	if footer := strings.Join(a.drawRows(110), "\n"); strings.Contains(footer, " m pages") || strings.Contains(footer, "⏎ preview") {
 		t.Errorf("off the editor the footer still names keys:\n%s", footer)
 	}
-	if title := a.drawRows(110)[0]; !strings.Contains(title, "susynth › ♪ Sounds") {
-		t.Fatalf("sounds trail %q", title)
+	if rows := a.drawRows(110); !strings.Contains(rows[0], " sounds") || !strings.Contains(rows[len(rows)-2], " sounds ") {
+		t.Fatalf("the Sounds page is not named on its band and the bottom band: %q, %q", rows[0], rows[len(rows)-2])
 	}
 
 	a.gotoPage(pageHelp)
