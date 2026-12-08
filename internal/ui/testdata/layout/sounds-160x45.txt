@@ -1,5 +1,6 @@
  ◇ susynth › ♪ Sounds · Sonic Pi names, played by susynth's own synthesised sounds · ←→ fold a group                                   ⏎ opens or folds Synths
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
   ▾ Synths                                                                                                                                                    █
     beep                 pure sine (Sonic Pi's default)                                                                                              ▶ preview█
     sine                 pure sine                                                                                                                   ▶ preview█
@@ -35,11 +36,10 @@
     pretty_bell          sine-partial bell                                                                                                           ▶ preview│
     dull_bell            dull sine-partial bell                                                                                                      ▶ preview│
     pluck                plucked string                                                                                                              ▶ preview│
-    piano                piano fitted to Sonic Pi's (MdaPiano) partials                                                                              ▶ preview│
-    kalimba              kalimba (Sonic Pi's design)                                                                                                 ▶ preview│
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
   use_synth :name, then play notes; each plays the nearest susynth voice
   Enter or ←→ opens and folds this group
+
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

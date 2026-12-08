@@ -1,10 +1,11 @@
  ◇ susynth › ? Help · night-drive • · no audio
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+
  Keys · ↑↓ PgUp PgDn scroll · Tab: Layout                                Layout · ● Tracks is shown
  ─────────────────────────────────────────────────────────────────────── ────────────────────────────────────
    PAGES                                                              █    BESIDE THE CODE
    m                      the pages pop-up, in the middle of the      █      Tracks               ● Alt+r 1
-   screen: ↑↓ choose, Enter open, m or Esc close                      █      Piano roll             Alt+r 2
+   screen: ↑↓ choose, Enter open, m or Esc close                             Piano roll             Alt+r 2
    In the editor on Play, m types the letter: press Alt+m there.             Mixer                  Alt+r 3
    Alt+f  /  Alt+b        next / previous page                               Log                    Alt+r 4
    Esc                    from any page, back to Play                        Sounds                 Alt+r 5
@@ -26,7 +27,6 @@
    Perform                Enter go live · i mix in · Alt+n /
    Alt+p next / previous · [ ] reorder · d remove
    Mixer                  ←→ strip · ↑↓ its fader · u mute · s
-   solo · , . filter · 0 back to 100% · Tab the master's controls
-   Tracks                 ↑↓ choose a track · ←→ its level · u
+
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

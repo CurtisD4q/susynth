@@ -1,5 +1,6 @@
  ◇ susynth › ? Help · night-drive • · no audio
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
  Keys · ↑↓ PgUp PgDn scroll · Tab: Layout                                                                 Layout · ● Tracks is shown
  ──────────────────────────────────────────────────────────────────────────────────────────────────────── ─────────────────────────────────────────────────────
    PAGES                                                                                               █    BESIDE THE CODE
@@ -10,7 +11,7 @@
    Esc                    from any page, back to Play                                                  █      Sounds                                  Alt+r 5
    Shortcuts are Alt+key: hold Alt and press the key (on a Mac, set Option to act as Meta).            █      Plug-ins                                Alt+r 6
    KEYS ON EACH PAGE                                                                                   █
-   Sets                   ↑↓ select · Enter load · a add to the set list · n new · d delete (asks      █    A NEW WINDOW
+   Sets                   ↑↓ select · Enter load · a add to the set list · n new · d delete (asks           A NEW WINDOW
    first)                                                                                                     Tracks                                  Alt+v 1
    Recordings             ↑↓ select · Enter show the path · d delete (asks first)                             Piano roll                              Alt+v 2
    Sounds                 ↑↓ select · ←→ fold a group · Enter preview or fold · i insert the                  Mixer                                   Alt+v 3
@@ -39,7 +40,6 @@
    its controls: a Play strip of the ones that matter, then groups that fold, and grids for parts
    that repeat (operators, bands)
    ←→ change (Shift: bigger) · Enter type a value in its own units, fold a group, pick from a list
-   · Tab group, or the strip's next page
-   [ ] column in a grid · z Z fold, open all · f fav favourite · h play: in or out of the Play
+
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

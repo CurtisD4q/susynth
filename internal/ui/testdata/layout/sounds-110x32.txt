@@ -1,9 +1,10 @@
  ◇ susynth › ♪ Sounds · Sonic Pi names, played by susynth's own synthesised sound…   ⏎ opens or folds Synths
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+
   ▾ Synths                                                                                                  █
     beep                 pure sine (Sonic Pi's default)                                            ▶ preview█
     sine                 pure sine                                                                 ▶ preview█
-    mod_sine             sine                                                                      ▶ preview█
+    mod_sine             sine                                                                      ▶ preview│
     mod_beep             sine                                                                      ▶ preview│
     saw                  saw, gently low-passed                                                    ▶ preview│
     mod_saw              saw                                                                       ▶ preview│
@@ -22,11 +23,10 @@
     tech_saws            stereo detuned saws through a reverb (Sonic Pi's design)                  ▶ preview│
     square               square, low-passed                                                        ▶ preview│
     pulse                square                                                                    ▶ preview│
-    subpulse             pulse with a sub sine (Sonic Pi's design)                                 ▶ preview│
-    dpulse               two pulses a tenth of a semitone apart                                    ▶ preview│
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
   use_synth :name, then play notes; each plays the nearest susynth voice
   Enter or ←→ opens and folds this group
+
  ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

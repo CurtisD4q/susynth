@@ -9,7 +9,7 @@ import (
 
 // The two-row footer of a boxed screen.
 //
-// A boxed screen uses the two rows under its boxes, the screen's last two,
+// A boxed screen uses the two rows under its rule, the screen's last two,
 // as podmutt does:
 //
 //	⠹ refreshing 3 of 12…                      ● case default
@@ -53,11 +53,14 @@ func currentActivity() (string, string, bool) {
 // footer2 draws a boxed screen's two footer rows: line (a filter being
 // typed), a toast or the work in progress, or the badges, on row h-1, and
 // the keys on row h, the screen's last.
+//
+// With the keys hidden (App.HideKeys) it is the one-row footer.
 func (c *canvas) footer2(h, w int, hints string, status []Badge, line string) {
 	if hideKeys {
-		hints = ""
+		c.footerLine(h, w, "", status, line)
+		return
 	}
-	c.footerRule(h, w)
+	paintRule(c, h-2, w)
 	room := max(0, w-4)
 	c.put(h-1, 2, strings.Repeat(" ", max(0, w-2)))
 	c.put(h, 2, strings.Repeat(" ", max(0, w-2)))

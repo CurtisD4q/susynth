@@ -57,7 +57,7 @@ func (a *App) drawEditor(f *frame, x, y, w, h int) (int, int) {
 	if errN > maxErr {
 		errN = maxErr
 	}
-	textH := h - 1 - errN
+	textH := h - errN // rows 1 to h: the frame's row 0 is not shown
 	if textH < 1 {
 		textH = 1
 	}
@@ -115,7 +115,7 @@ func (a *App) drawEditor(f *frame, x, y, w, h int) (int, int) {
 	// error rows: red, never a dialog
 	for i := 0; i < errN; i++ {
 		e := a.errs[len(a.errs)-errN+i]
-		yy := y + h - errN + i
+		yy := y + h - errN + 1 + i
 		f.fill(x, yy, w, 1, th.ErrRow)
 		f.text(x+1, yy, "✗ "+e.String(), style{fg: th.ErrRow.fg, bg: th.ErrRow.bg, bold: true}, w-2)
 	}
@@ -255,7 +255,7 @@ func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View) {
 	if th.CellW > 2 {
 		block = 4
 	}
-	maxT := (h - 1) / block
+	maxT := h / block
 	if maxT < 1 {
 		maxT = 1
 	}
@@ -386,7 +386,7 @@ func (a *App) drawLog(f *frame, x, y, w, h int) {
 		f.text(x, y+3, "errors, puts and cue stay here", th.Muted, w)
 		return
 	}
-	visible := h - 1
+	visible := h
 	if visible < 1 {
 		return
 	}

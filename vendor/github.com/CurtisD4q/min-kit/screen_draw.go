@@ -107,16 +107,11 @@ func (ss *screenSession) draw(h, w int) {
 	if ss.screen.Icon != "" {
 		title = ss.screen.Icon + " " + title
 	}
-	// The top line is the trail, with a rule under it and a blank row
-	// below that. A banner goes under the rule, with a blank row after it
-	// too.
-	// In the compact frame (App.Compact) the rule is on row 2 and the
-	// page starts on row 3.
-	ruleRow, contentTop := 3, 5
-	if compactChrome {
-		ruleRow, contentTop = 2, 3
-	}
-	paintRule(cv, ruleRow, w)
+	// The frame (see pageTop): the trail on the top row, its rule, a blank
+	// row, then the page. A banner goes after that blank row, with a blank
+	// row after it too.
+	paintRule(cv, titleRow+1, w)
+	contentTop := pageTop
 	if ss.screen.Banner != "" {
 		// A long banner wraps onto up to three lines, the last cut with an
 		// ellipsis, and the content moves down to make room.
@@ -126,14 +121,13 @@ func (ss *screenSession) draw(h, w int) {
 			lines[2] = Truncate(lines[2]+" …", max(8, w-4))
 		}
 		for i, l := range lines {
-			cv.put(ruleRow+1+i, 2, C.Amber+Truncate(l, max(8, w-4))+term.Reset)
+			cv.put(pageTop+i, 2, C.Amber+Truncate(l, max(8, w-4))+term.Reset)
 		}
-		contentTop += len(lines)
+		contentTop = pageTop + len(lines) + 1
 	}
-	contentBottom := h - 3 // the footer's rule is on h-2
-	if compactChrome {
-		contentBottom = h - 2 // the footer's rule is on h-1, its row on h
-	}
+	// The page ends with a blank row over the footer's rule. A footer with
+	// a row of keys (a boxed or live screen) is a row taller.
+	contentBottom := pageBottom(h, ss.footRows())
 	avail := contentBottom - contentTop + 1
 	if avail < 1 {
 		ss.screen.paintTrail(cv, w, title, "")
@@ -312,20 +306,26 @@ func (ss *screenSession) draw(h, w int) {
 	ss.finish(cv)
 }
 
-// footer2 is the two-row footer, or in the compact frame one row: the
-// one-row footer drawn a row lower, its rule on h-1 and its row on h.
-func (ss *screenSession) footer2(cv *canvas, h, w int, hints string, status []Badge, line string) {
-	if compactChrome {
-		cv.footerLine(h+1, w, hints, status, line)
-		return
+// footRows is how many rows the screen's footer takes: two, messages
+// over keys, on a boxed screen or one that moves on its own, unless the
+// keys are hidden; otherwise one.
+func (ss *screenSession) footRows() int {
+	s := ss.screen
+	if hideKeys {
+		return 1
 	}
+	if (len(s.Panes) > 0 && s.boxed()) || (len(s.Panes) == 0 && s.live()) {
+		return 2
+	}
+	return 1
+}
+
+// footer2 is the two-row footer (or one row with the keys hidden).
+func (ss *screenSession) footer2(cv *canvas, h, w int, hints string, status []Badge, line string) {
 	cv.footer2(h, w, hints, status, line)
 }
 
-// footerLine is the one-row footer, a row lower in the compact frame.
+// footerLine is the one-row footer.
 func (ss *screenSession) footerLine(cv *canvas, h, w int, hints string, status []Badge, line string) {
-	if compactChrome {
-		h++
-	}
 	cv.footerLine(h, w, hints, status, line)
 }

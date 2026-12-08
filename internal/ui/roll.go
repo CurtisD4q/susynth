@@ -161,7 +161,7 @@ func rollLayout(span engine.RollSpan, notes []engine.RollNote, rows int) rollLay
 func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 	th := a.th
 	const labelW = 5
-	cols, rows := w-labelW, h-2
+	cols, rows := w-labelW, h-1 // the legend on the last row, h
 	if cols < 8 || rows < 3 {
 		f.text(x, y+1, "too small", th.Muted, w)
 		return
@@ -180,7 +180,7 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 		f.text(x, y+2, "nothing playing", th.Muted, w)
 		f.text(x, y+3, "notes appear here as your", th.Muted, w)
 		f.text(x, y+4, "loops play them", th.Muted, w)
-		a.drawRollLegend(f, x, y+h-1, w, v)
+		a.drawRollLegend(f, x, y+h, w, v)
 		return
 	}
 	pitched, hi, step, lanes, pitchRows := lay.pitched, lay.hi, lay.step, lay.lanes, lay.pitchRows
@@ -344,7 +344,7 @@ func (a *App) drawRoll(f *frame, x, y, w, h int, v engine.View) {
 		}
 		f.put(gx+nowCol, yy, '│', s)
 	}
-	a.drawRollLegend(f, x, y+h-1, w, v)
+	a.drawRollLegend(f, x, y+h, w, v)
 }
 
 // drawRollLegend shows each loop in its colour, so the roll can be read.

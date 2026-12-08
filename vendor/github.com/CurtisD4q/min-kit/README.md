@@ -129,8 +129,7 @@ so a screen you type into keeps its own keys, and `Ctx.Page` and `Ctx.OpenPages`
 page from it. `Every` redraws the screen on a timer, sending only the rows that changed, for
 something that moves while nobody types. `App.NoHome` and `App.Start` open a program on a
 page instead of the launch menu, `App.NoRail` leaves the page icons off the left (`m` then
-opens the pages as a pop-up in the middle of the screen), `App.Compact` tightens the frame
-(the trail on the top row and a one-row footer, three more rows for the page), and `App.FrameText` draws a page as the program shows it,
+opens the pages as a pop-up in the middle of the screen), and `App.FrameText` draws a page as the program shows it,
 for tests and pictures. [susynth](https://github.com/susynth/susynth) is built this way.
 
 ## Pages that stay open
@@ -241,7 +240,19 @@ A badge is a dot and its text, or a chip: a block in a faint tint of the state's
 
 ## The footer
 
-A line divides the footer from the page, as one divides the title, on every screen, the launch menu and the viewers included.
+Every screen, the launch menu and the viewers included, shares one frame, and the page is spaced the same at the top and the bottom:
+
+```
+ App › Page · context          row 1: the title or trail
+ ───────────────────────────   a rule
+                               a blank row
+ the page …
+                               a blank row
+ ───────────────────────────   a rule
+  ● play   ○ rec off           the footer, on the last row
+```
+
+A boxed or live screen that shows its keys has a footer of two rows, the messages over the keys, so its rule is a row higher. With `App.HideKeys` every footer is one row. (`App.Compact`, which used to ask for this frame, does nothing now.)
 
 ### Without the keys
 

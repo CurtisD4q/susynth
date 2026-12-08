@@ -1,5 +1,6 @@
  ◇ susynth › ▮ Mixer · night-drive • · no audio
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
       1 drums   2 bass                                                                                             │ MASTER     │ Master controls
       —         —                                                                                                  │ the output │
       no fx     no fx                                                                                              │ limit —    │ Volume                 100%
@@ -12,7 +13,6 @@
         ┃  ··     ┃  ··                                                                                            │   ┃  ··    │ Reset                 Enter
    -6   ┃  ··     ┃  ··                                                                                            │   ┃  ··    │
         ┃  ··     ┃  ··                                                                                            │   ┃  ··    │ Tab: these ⇄ the strips
-        ┃  ··     ┃  ··                                                                                            │   ┃  ··    │
         ┃  ··     ┃  ··                                                                                            │   ┃  ··    │
   -12   ┃  ··     ┃  ··                                                                                            │   ┃  ··    │
         ┃  ··     ┃  ··                                                                                            │   ┃  ··    │
@@ -38,8 +38,8 @@
       mute solo mute solo                                                                                          │            │
       lp open   lp open                                                                                            │ 0 voices   │
                                                                                                                    │            │
- :drums at 100% · u mute · s solo · , . close and open its filter · 0 back to 100% · Alt+w on Play writes the moves as code
 
+ :drums at 100% · u mute · s solo · , . close and open its filter · 0 back to 100% · Alt+w on Play writes the moves as code
 
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

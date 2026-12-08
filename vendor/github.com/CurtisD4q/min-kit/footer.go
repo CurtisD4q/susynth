@@ -270,7 +270,7 @@ func (c *canvas) footer(h, w int, hints string, status []Badge) {
 		return
 	}
 	width := max(0, w-2)
-	c.put(h-1, 2, C.Dim+strings.Repeat(" ", width)+term.Reset)
+	c.put(h, 2, C.Dim+strings.Repeat(" ", width)+term.Reset)
 	hints = fitHints(hints, w-3)
 	hcol := max(2, w-1-VLen(hints))
 	room := hcol - 1 - 3 // cells from column 3 up to one gap before the hints
@@ -282,7 +282,7 @@ func (c *canvas) footer(h, w int, hints string, status []Badge) {
 			showHints = false
 			room = w - 4
 		}
-		c.put(h-1, 3, gc+g+term.Reset+" "+C.Text+Truncate(msg, max(1, room-2))+term.Reset)
+		c.put(h, 3, gc+g+term.Reset+" "+C.Text+Truncate(msg, max(1, room-2))+term.Reset)
 	} else {
 		var b strings.Builder
 		used := 0
@@ -301,11 +301,11 @@ func (c *canvas) footer(h, w int, hints string, status []Badge) {
 			used += add
 		}
 		if used > 0 {
-			c.put(h-1, 3, b.String())
+			c.put(h, 3, b.String())
 		}
 	}
 	if showHints {
-		c.put(h-1, hcol, C.Muted+hints+term.Reset)
+		c.put(h, hcol, C.Muted+hints+term.Reset)
 	}
 }
 
@@ -323,8 +323,8 @@ func paintSpinner(frame int, msg string) {
 		return
 	}
 	var b strings.Builder
-	b.WriteString(term.MoveTo(h-1, 2) + C.Dim + strings.Repeat(" ", w-2) + term.Reset)
-	b.WriteString(term.MoveTo(h-1, 3) + C.Accent + spinnerFrames[frame%len(spinnerFrames)] + term.Reset +
+	b.WriteString(term.MoveTo(h, 2) + C.Dim + strings.Repeat(" ", w-2) + term.Reset)
+	b.WriteString(term.MoveTo(h, 3) + C.Accent + spinnerFrames[frame%len(spinnerFrames)] + term.Reset +
 		" " + C.Muted + Truncate(msg, max(1, w-6)) + term.Reset)
 	term.Out(b.String() + term.Esc + "H") // park the cursor, as paint does
 }
@@ -372,10 +372,10 @@ func (c *canvas) footerLine(h, w int, hints string, status []Badge, line string)
 		c.footer(h, w, hints, status)
 		return
 	}
-	c.put(h-1, 2, C.Dim+strings.Repeat(" ", max(0, w-2))+term.Reset)
+	c.put(h, 2, C.Dim+strings.Repeat(" ", max(0, w-2))+term.Reset)
 	hints = fitHints(hints, max(0, w-3-VLen(line)-3))
-	c.put(h-1, 3, line)
+	c.put(h, 3, line)
 	if hints != "" {
-		c.put(h-1, max(2, w-1-VLen(hints)), C.Muted+hints+term.Reset)
+		c.put(h, max(2, w-1-VLen(hints)), C.Muted+hints+term.Reset)
 	}
 }

@@ -1,5 +1,6 @@
  ◇ susynth › ? Help · night-drive • · no audio
  ─────────────────────────────────────────────────────────────────────────────
+
  Keys · ↑↓ PgUp PgDn scroll · Tab: Layout         Layout · ● Tracks is shown
  ──────────────────────────────────────────────── ─────────────────────────────
    PAGES                                       █    BESIDE THE CODE
@@ -18,7 +19,6 @@
    KEYS ON EACH PAGE                                a window takes its
    Sets                   ↑↓ select ·               page's keys; q
    Enter load · a add to the set list · n           closes it
-   new · d delete (asks first)
-   Recordings             ↑↓ select ·
+
  ─────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

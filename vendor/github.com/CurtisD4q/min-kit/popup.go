@@ -97,8 +97,9 @@ func popup(bd *backdrop, h, w, bh, bw int, title, keys string) (root, box *canva
 	}
 	paintBoxEdge(root, top, left, right, boxLabel{title: CleanLine(title)}, true, true)
 	paintKeysEdge(root, bottom, left, right, keys)
-	// Not over the footer or the rule above it: what they say stays readable.
-	paintShadow(root, h-3+compactRows(), w, top, bottom, left, right)
+	// Not over the footer or the rule above it (h-2 for a two-row footer):
+	// what they say stays readable.
+	paintShadow(root, h-3, w, top, bottom, left, right)
 	return root, root.area(top, left, bw)
 }
 

@@ -1,7 +1,8 @@
  ◇ susynth › ♪ Sounds · Sonic Pi names, played by s…   ⏎ opens or folds Synths
  ─────────────────────────────────────────────────────────────────────────────
+
   ▾ Synths                                                                    █
-    beep                 pure sine (Sonic Pi's default)              ▶ preview█
+    beep                 pure sine (Sonic Pi's default)              ▶ preview│
     sine                 pure sine                                   ▶ preview│
     mod_sine             sine                                        ▶ preview│
     mod_beep             sine                                        ▶ preview│
@@ -14,11 +15,10 @@
     bass_foundation      saw bass (Sonic Pi's design)                ▶ preview│
     bass_highend         driven saw bass (Sonic Pi's design)         ▶ preview│
     dsaw                 two saws a tenth of a semitone apart        ▶ preview│
-    mod_dsaw             two detuned saws                            ▶ preview│
-    supersaw             supersaw (Sonic Pi's design)                ▶ preview│
  ─────────────────────────────────────────────────────────────────────────────
 
   use_synth :name, then play notes; each plays the nearest susynth voice
   Enter or ←→ opens and folds this group
+
  ─────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

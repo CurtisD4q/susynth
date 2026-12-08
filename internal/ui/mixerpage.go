@@ -158,9 +158,9 @@ type mixLay struct {
 func mixerLayout(w, h int) mixLay {
 	switch {
 	case w >= 100 && h >= 17:
-		return mixLay{upright: true, stripW: 10, masterW: 12, panelW: 30, scaleW: 5, fader: 2, meter: 5, top: 5, rows: h - 11}
+		return mixLay{upright: true, stripW: 10, masterW: 12, panelW: 30, scaleW: 5, fader: 2, meter: 5, top: 5, rows: h - 10}
 	case w >= 40 && h >= 12:
-		return mixLay{upright: true, slim: true, stripW: 6, masterW: 11, panelW: min(28, w-15), scaleW: 4, fader: 1, meter: 3, top: 3, rows: h - 7}
+		return mixLay{upright: true, slim: true, stripW: 6, masterW: 11, panelW: min(28, w-15), scaleW: 4, fader: 1, meter: 3, top: 3, rows: h - 6}
 	}
 	return mixLay{}
 }
@@ -442,7 +442,7 @@ func (a *App) drawMixer(f *frame, w, h int) (int, int) {
 		panelW = 0 // unless every strip fits beside them
 	}
 	mark := top - 1 // the row over the faders: the cursor, and "clip"
-	a.drawHint(f, 0, h-1, w, 2, a.mixerHint())
+	a.drawHint(f, 0, h, w, 2, a.mixerHint())
 	// the decibel scale
 	for _, db := range []float64{0, -6, -12, -24, -36} {
 		y := top + int(math.Round(dbRow(db, rows)))
@@ -565,7 +565,7 @@ func (a *App) drawMixer(f *frame, w, h int) (int, int) {
 	if lay.slim {
 		mx += 2 // its rule is in its own columns
 	}
-	for y := 1; y <= h-3; y++ {
+	for y := 1; y <= h-2; y++ {
 		f.put(mx-2, y, '│', th.Rule)
 	}
 	mw := masterW - 2 // the columns it writes in
@@ -620,7 +620,7 @@ func (a *App) drawMixer(f *frame, w, h int) (int, int) {
 	}
 	// the master's controls
 	px := w - panelW + 1
-	for y := 1; y <= h-3; y++ {
+	for y := 1; y <= h-2; y++ {
 		f.put(px-2, y, '│', th.Rule)
 	}
 	f.text(px, 1, "Master controls", th.Pane, panelW-2)
@@ -695,7 +695,7 @@ func (a *App) drawMixerRows(f *frame, w, h int, v engine.View) {
 			f.put(x+i, y, r, st)
 		}
 	}
-	a.drawHint(f, 0, h-1, w, 2, a.mixerHint())
+	a.drawHint(f, 0, h, w, 2, a.mixerHint())
 	h -= 3
 	// everything is one list; keep the selected row on screen
 	total := n + 2 + int(numMixer)
@@ -802,7 +802,7 @@ func (a *App) drawHint(f *frame, x, y, w, lines int, text string) {
 		out[lines-1] += " …"
 	}
 	for i, l := range out {
-		f.text(x, y-lines+1+i, l, a.th.Muted, w-x)
+		f.text(x, y-len(out)+1+i, l, a.th.Muted, w-x) // its last line on row y
 	}
 }
 

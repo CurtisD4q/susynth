@@ -1,5 +1,6 @@
  ◇ susynth › ≡ Sets · night-drive • · no audio
  ─────────────────────────────────────────────────────────────────────────────
+
  Sets · 3 saved · /t…  ⏎ opens night-drive  Details
  ────────────────────────────────────────── ───────────────────────────────────
        Name               Tracks  Lines     night-drive
@@ -16,9 +17,8 @@
                                               sample :bd_haus
                                               sleep 1
                                             end
-                                            live_loop :bass do
-                                              sample :bd_haus
                                             …
+
 
  ─────────────────────────────────────────────────────────────────────────────
   ● play   ● 60 bpm · bar 1 · ●○○○   ○ rec off

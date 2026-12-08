@@ -141,33 +141,37 @@ func (c *canvas) paint() { term.ShowFrame(c.b.String() + frameTail()) }
 // draws nothing. It stays so every screen's drawing reads the same.
 func (c *canvas) frame(h, w int) {}
 
-// compactChrome is App.Compact: the trail on row 1 and a one-row footer.
-var compactChrome bool
+// The frame every screen shares, top to bottom:
+//
+//	row 1      the title (or trail)
+//	row 2      a rule
+//	row 3      a blank row
+//	rows 4…    the page
+//	h-2        a blank row
+//	h-1        a rule
+//	h          the footer
+//
+// The page sits between two blank rows, one under the title's rule and
+// one over the footer's, so it is spaced the same at the top and the
+// bottom. A footer with a row of keys under its messages (a boxed or live
+// screen whose keys are not hidden) is a row taller: its rule is on h-2.
+const (
+	titleRow = 1 // the title or trail
+	pageTop  = 4 // the page's first row, after the title's rule and a blank row
+)
 
-// trailRow is the row the trail is on: 2, or 1 in the compact frame.
-func trailRow() int {
-	if compactChrome {
-		return 1
-	}
-	return 2
-}
-
-// compactRows is how many rows lower the footer's rule is in the compact
-// frame: 1, or 0.
-func compactRows() int {
-	if compactChrome {
-		return 1
-	}
-	return 0
-}
+// pageBottom is the page's last row with a footer of footRows rows (1 or
+// 2): above the blank row over the footer's rule.
+func pageBottom(h, footRows int) int { return h - 2 - footRows }
 
 // titleRule is the plain divider directly under the title bar. It uses the
 // same dim rule as the gaps between sections.
-func (c *canvas) titleRule(w int) { paintRule(c, 3, w) }
+func (c *canvas) titleRule(w int) { paintRule(c, titleRow+1, w) }
 
-// footerRule is the same line above the footer, on row h-2, so the footer
-// stands apart from the page as the title does. Pages end on h-3.
-func (c *canvas) footerRule(h, w int) { paintRule(c, h-2, w) }
+// footerRule is the same line above a one-row footer, on row h-1, so the
+// footer stands apart from the page as the title does. Pages end on h-3,
+// with a blank row under them.
+func (c *canvas) footerRule(h, w int) { paintRule(c, h-1, w) }
 
 // ruleStyle is how every dividing line is drawn: the line under the
 // title, the lines between panes and above the run bar and footer, and
@@ -195,9 +199,9 @@ func (c *canvas) chromeTitle(w int, title, crumb string) {
 		room = 4
 	}
 	title, crumb = CleanLine(title), CleanLine(crumb)
-	c.put(2, 3, C.Accent+C.Bold+Truncate(title, room)+term.Reset)
+	c.put(titleRow, 3, C.Accent+C.Bold+Truncate(title, room)+term.Reset)
 	if crumb != "" && w-2-VLen(crumb) > 3 {
-		c.put(2, w-2-VLen(crumb), C.Text+crumb+term.Reset)
+		c.put(titleRow, w-2-VLen(crumb), C.Text+crumb+term.Reset)
 	}
 }
 
@@ -206,13 +210,13 @@ func (c *canvas) chromeFooter(h, w int, keys string) {
 	if width < 0 {
 		width = 0
 	}
-	c.put(h-1, 2, C.Dim+strings.Repeat(" ", width)+term.Reset)
+	c.put(h, 2, C.Dim+strings.Repeat(" ", width)+term.Reset)
 	keys = fitHints(keys, w-3)
 	col := w - 1 - VLen(keys)
 	if col < 2 {
 		col = 2
 	}
-	c.put(h-1, col, C.Muted+keys+term.Reset)
+	c.put(h, col, C.Muted+keys+term.Reset)
 }
 
 // fitHints shortens a footer's key hints ("  ↑↓ move   Enter open  ") to

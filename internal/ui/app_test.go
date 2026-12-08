@@ -294,8 +294,8 @@ func TestTheTrailAndThePageIcons(t *testing.T) {
 			t.Errorf("the %s icon is drawn down the left:\n%s", icon, screen)
 		}
 	}
-	if x := strings.Index(rows[2], "Editor"); x < 0 || len([]rune(rows[2][:x])) > 3 {
-		t.Errorf("the editor does not start at the left edge: %q", rows[2])
+	if x := strings.Index(rows[3], "Editor"); x < 0 || len([]rune(rows[3][:x])) > 3 {
+		t.Errorf("the editor does not start at the left edge: %q", rows[3])
 	}
 	if strings.Contains(screen, "Recordings") {
 		t.Errorf("the shut pages show their names:\n%s", screen)
