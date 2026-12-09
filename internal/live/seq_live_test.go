@@ -257,7 +257,9 @@ func TestMixInDoesNotHoldRuby(t *testing.T) {
 // run replaces is ended by one. Every thread ran inside a catch, so every
 // run of a five-loop set left about 115 KB, without end.
 func TestRunAgainDoesNotGrowRubysMemory(t *testing.T) {
-	if testing.Short() {
+	if testing.Short() || raceOn {
+		// it measures Ruby's memory, which the race detector has nothing to
+		// say about, and under it takes minutes
 		t.Skip("120 runs of a set")
 	}
 	v := vm(t)
