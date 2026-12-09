@@ -1547,7 +1547,30 @@ took to render against the time it had, dropouts and their causes, how long afte
 a sound is heard (`heard-in`), the longest wait for the engine's lock,
 notes that arrived late from Ruby, memory allocations and garbage-collector pauses, and
 plug-in blocks that came late, with the screen read sixty times a second as the editor
-reads it. It fails when sound was lost or the engine fell behind. The render loops and the plug-in
+reads it. It fails when sound was lost or the engine fell behind.
+
+A soak can also do what a player does to a set while it plays, and check that the sound holds:
+`-thorough` turns on all of these, or each can be given on its own with how often.
+
+| flag | what it does while the set plays |
+|------|----------------------------------|
+| `-edit 8s` | runs the code again, as `^E` does; now and then stops a loop and brings it back, or mixes the set in beside itself and fades the old one out (Alt+i, Alt+o) |
+| `-mix 250ms` | moves the Mixer: levels, a mute or solo for a moment, a filter closed a step, the master volume |
+| `-plugs 400ms` | turns a plug-in control within a quarter of its range; one move in ten loads one of its presets |
+| `-crash 20s` | stops a plug-in's helper program as a crash would, and checks every plug-in that was playing plays again within 15 s (spread out so none is given up on) |
+| `-switch 30s` | closes the sound output and opens it again, as Alt+a does, and fails if the sound does not stop within 5 s |
+| `-record` | records the whole time, as `^R` does, and checks the recording is as long as the sound made |
+| `-every 60s` | prints a line of figures this often, to see when something happened in a long soak |
+
+Dropouts and late notes in the second after a switch or a crash are expected and reported
+apart, not held against the sound. All through, the soak keeps watch: if the engine makes no
+sound for 3 s it says so and prints what every part of susynth was doing, and a soak of two
+minutes or more fails if the goroutines, open files, memory in use after a collection or
+plug-in helpers keep growing. Measuring starts once every plug-in has loaded. On the test
+machine, `soak-in-vm.sh --plugins --load 1` gives the soak real plug-ins and a busy processor
+beside it.
+
+The render loops and the plug-in
 helper run with denormal numbers off (amd64 and arm64), so a reverb's tail dying into silence
 costs no more than the reverb with sound in it; left on, `gverb`'s tail took twenty times as
 long and a set with it could not be rendered in real time.

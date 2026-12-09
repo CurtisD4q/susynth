@@ -67,6 +67,14 @@ flags (soak):
   -share on|off  share the render over the processor cores, or not (auto: with 4 or more cores)
   -answers text  plug-ins answer each block with a line of text, not the direct wake-up (to compare)
   -clock computer  keep time by the computer's clock, not the sound device's (to compare)
+  -thorough    do what a player does while it plays, all of the below, and check the sound holds
+  -edit D      run the code again this often (8s); now and then stop a loop, or mix the set in and fade the old
+  -mix D       move the Mixer this often (250ms)
+  -plugs D     turn a plug-in control this often (400ms); one in ten loads a preset
+  -crash D     stop a plug-in's helper this often (20s) and check it comes back
+  -switch D    close the sound output and open it again this often (30s), as Alt+a does
+  -record      record the whole time and check the recording's length
+  -every D     print a line of figures this often
 
 flags (render, midi):
   -o FILE      output file (default: set name + .wav / .mid)

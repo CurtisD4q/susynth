@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"math/rand"
 	"os"
 	"runtime"
 	"runtime/pprof"
@@ -33,7 +34,29 @@ func soak(args []string) int {
 	share := fs.String("share", "auto", "auto: share the render's work over the cores with 4 or more; on; off")
 	brief := fs.Bool("brief", false, "report on one line")
 	prof := fs.String("cpuprofile", "", "write a CPU profile of the measured time to this file")
+	var o churnOpts
+	fs.DurationVar(&o.edit, "edit", 0, "run the code again this often, as ^E does; now and then stop a loop and bring it back, or mix the set in beside itself and fade the old one")
+	fs.DurationVar(&o.mix, "mix", 0, "move the mixer this often: levels, mutes, solos, filters, the master")
+	fs.DurationVar(&o.plugs, "plugs", 0, "turn a plug-in control this often; one in ten loads a preset")
+	fs.DurationVar(&o.crash, "crash", 0, "stop a plug-in's helper program this often, as a crash does, and check it comes back")
+	fs.DurationVar(&o.swap, "switch", 0, "close the sound output and open it again this often, as Alt+a does")
+	fs.BoolVar(&o.record, "record", false, "record the whole time, as ^R does, and check the recording's length")
+	fs.DurationVar(&o.every, "every", 0, "print a line of figures this often")
+	all := fs.Bool("thorough", false, "all of -edit -mix -plugs -crash -switch -record, at a player's pace; a flag given as well wins")
 	fs.Parse(args)
+	if *all {
+		given := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+		for name, set := range map[string]func(){
+			"edit": func() { o.edit = thorough.edit }, "mix": func() { o.mix = thorough.mix },
+			"plugs": func() { o.plugs = thorough.plugs }, "crash": func() { o.crash = thorough.crash },
+			"switch": func() { o.swap = thorough.swap }, "record": func() { o.record = thorough.record },
+		} {
+			if !given[name] {
+				set()
+			}
+		}
+	}
 	if fs.NArg() != 1 || *secs <= 0 || *secs > 24*3600 {
 		fmt.Fprint(os.Stderr, usage)
 		return 2
@@ -48,12 +71,6 @@ func soak(args []string) int {
 		return 1
 	}
 	audio.SetLowLatencyBuffer(*buffer)
-	sink, err := audio.Open(*sinkName)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
-		return 1
-	}
-	defer sink.Close()
 	e := engine.New()
 	e.SetLowLatency(*low)
 	e.SetLowLatencyBuffer(audio.LowLatencyBuffer())
@@ -65,12 +82,7 @@ func soak(args []string) int {
 	case "off":
 		e.ShareWork(engine.ShareNever)
 	}
-	if p, ok := sink.(audio.Pulling); ok { // as the editor sets the engine up
-		e.SetPulledFrom(p.Pulled)
-	}
-	if h, ok := sink.(audio.Heard); ok {
-		e.SetHeardFrom(h.Heard, sink.Latency())
-	}
+	out := newPlayer(e, *sinkName)
 	plugs, closePlugins := openPluginSession(vm, e, nil, paths.Expand(in), false, *answers == "text")
 	defer closePlugins()
 
@@ -78,8 +90,16 @@ func soak(args []string) int {
 	defer cancel()
 	seq := live.New(vm, e)
 	seq.Start(ctx)
-	runErr := make(chan error, 1)
-	go func() { runErr <- e.Run(ctx, sink.Write, sink.Latency()) }()
+	if err := out.start(); err != nil {
+		fmt.Fprintln(os.Stderr, "susynth:", err)
+		return 1
+	}
+	defer func() {
+		if err := out.stop(5 * time.Second); err != nil {
+			fmt.Fprintln(os.Stderr, "susynth:", err)
+		}
+	}()
+	sinkLabel := out.sink.Name()
 
 	seq.Run(code, 0)
 	if *screen {
@@ -101,6 +121,19 @@ func soak(args []string) int {
 	// the first seconds load samples and start plug-ins: let them pass
 	settle := min(5*time.Second, time.Duration(*secs*float64(time.Second))/5)
 	time.Sleep(settle)
+	// a real plug-in can take longer than that to load (a synth reading its
+	// presets): the measuring starts once every one is playing, or 30 s on
+	if plugs != nil {
+		for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+			loading := false
+			for _, v := range plugs.Plugs() {
+				loading = loading || v.State == "loading" || v.State == "restarting"
+			}
+			if !loading {
+				break
+			}
+		}
+	}
 	if *prof != "" {
 		f, err := os.Create(*prof)
 		if err != nil {
@@ -136,12 +169,38 @@ func soak(args []string) int {
 	if plugs != nil {
 		plugBlocks0, plugLate0 = plugs.Stats()
 	}
-	select {
-	case err := <-runErr:
-		fmt.Fprintln(os.Stderr, "susynth: the output stopped:", err)
-		return 1
-	case <-time.After(time.Duration(*secs * float64(time.Second))):
+	measured := time.Duration(*secs * float64(time.Second))
+	ch := &churn{o: o, e: e, seq: seq, plugs: plugs, code: code, p: out, rng: rand.New(rand.NewSource(time.Now().UnixNano()))}
+	churnCtx, churnStop := context.WithCancel(ctx)
+	defer churnStop()
+	ch.run(churnCtx)
+	var tick <-chan time.Time
+	if o.every > 0 {
+		t := time.NewTicker(o.every)
+		defer t.Stop()
+		tick = t.C
 	}
+	t0, end := time.Now(), time.After(measured)
+	prevSt, prevT, prevGaps := e.Stats(), ch.trouble(), time.Duration(0)
+wait:
+	for {
+		select {
+		case err := <-out.failed:
+			fmt.Fprintln(os.Stderr, "susynth: the output stopped:", err)
+			return 1
+		case <-tick:
+			st, t := e.Stats(), ch.trouble()
+			ch.mu.Lock()
+			gaps := ch.gaps
+			ch.mu.Unlock()
+			fmt.Println(ch.line(time.Since(t0), st, prevSt, t, prevT, gaps-prevGaps))
+			prevSt, prevT, prevGaps = st, t, gaps
+		case <-end:
+			break wait
+		}
+	}
+	churnStop()
+	ch.finish()
 	st := e.Stats()
 	heardStop()
 	<-heardDone
@@ -153,7 +212,14 @@ func soak(args []string) int {
 	}
 	cancel()
 	seq.Wait()
-	errs := printNotes(in, seq.Notes())
+	errs := printNotes(in, onceEach(seq.Notes()))
+	// what was expected (just after a switch or a crash) is not held against the sound
+	ch.mu.Lock()
+	ex, gaps := ch.excused, ch.gaps
+	ch.mu.Unlock()
+	underruns, lateHits := st.Underruns-ex.dropouts, st.LateHits-ex.late
+	plugLate -= ex.plugLate
+	playedFor := *secs - gaps.Seconds()
 
 	ms := func(d time.Duration) string { return fmt.Sprintf("%.2f ms", float64(d.Microseconds())/1000) }
 	if *brief {
@@ -164,18 +230,28 @@ func soak(args []string) int {
 		fmt.Printf("%s x%d  load %3.0f%%  p99 %s  longest %s  setup %s  stalled %s  over %d  dropouts %d%s  lock %s  wake %s  late %d  allocs %.1f  gc %s  plug-late %d  heard-in %s\n",
 			rt, st.Threads, 100*st.Load, ms(st.Render99), ms(st.RenderMax), ms(st.SetupMax), ms(st.StallMax), st.OverBudget, st.Underruns, dropsBy(st), ms(st.LockWaitMax), ms(st.WakeLateMax),
 			st.LateHits, st.AllocsPerBlock, ms(st.GCPauseMax), plugLate, ms(heardIn))
+		if o.any() {
+			fmt.Println(ch.brief())
+		}
 	} else {
-		soakReport(in, sink.Name(), *secs, st, plugBlocks, plugLate)
+		soakReport(in, sinkLabel, playedFor, st, plugBlocks, plugLate)
+		if o.any() {
+			ch.report()
+		}
 	}
-	made := float64(st.Blocks) * st.Budget.Seconds() / *secs
+	failures := ch.failures(measured)
+	for _, f := range failures {
+		fmt.Fprintln(os.Stderr, "susynth:", f)
+	}
+	made := float64(st.Blocks) * st.Budget.Seconds() / playedFor
 	switch {
 	case st.Blocks == 0:
-		fmt.Fprintf(os.Stderr, "susynth: no sound was made: the %s output took none\n", sink.Name())
+		fmt.Fprintf(os.Stderr, "susynth: no sound was made: the %s output took none\n", sinkLabel)
 		return 1
 	case made < 0.98:
 		fmt.Fprintln(os.Stderr, "susynth: the engine fell behind: it made less sound than the time that passed")
 		return 1
-	case errs > 0 || st.Underruns > 0 || st.LateHits > 0 || plugLate > 0:
+	case errs > 0 || underruns > 0 || lateHits > 0 || plugLate > 0 || len(failures) > 0:
 		return 1
 	}
 	return 0
@@ -234,4 +310,30 @@ func dropsBy(st engine.Stats) string {
 		return ""
 	}
 	return " (" + strings.Join(parts, ", ") + ")"
+}
+
+// onceEach is the notes with each said once: running the code again says
+// the same things again (a warning about an instrument not installed, on
+// every run), and a soak that runs it a hundred times would repeat them a
+// hundred times. A note said more than once says how often.
+func onceEach(ns []live.Note) []live.Note {
+	type said struct {
+		kind, text string
+		line       int
+		warn       bool
+	}
+	count := map[said]int{}
+	var out []live.Note
+	for _, n := range ns {
+		k := said{n.Kind, n.Text, n.Line, n.Warn}
+		if count[k]++; count[k] == 1 {
+			out = append(out, n)
+		}
+	}
+	for i, n := range out {
+		if c := count[said{n.Kind, n.Text, n.Line, n.Warn}]; c > 1 {
+			out[i].Text += fmt.Sprintf(" (%d times)", c)
+		}
+	}
+	return out
 }
