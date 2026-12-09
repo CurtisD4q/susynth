@@ -152,6 +152,11 @@ type churn struct {
 	samples  []health
 
 	switching atomic.Bool
+	excusing  atomic.Bool
+
+	acts      []act       // what was done, the latest last
+	incidents []incident  // each second with trouble in it
+	ruby      live.Timing // over the whole run
 
 	// held is a mute, solo or closed filter made by the last mixer move,
 	// undone by the next: the set keeps sounding as a whole.
@@ -164,6 +169,45 @@ type churn struct {
 	recLen                                                                 time.Duration
 	recErr                                                                 error
 	recFrom                                                                int64 // blocks made when the recording started
+}
+
+// act is one thing the churn did, and when (from the start).
+type act struct {
+	at   time.Duration
+	what string
+}
+
+// incident is a second with trouble in it: how much, what Ruby and the
+// collector were doing, and what had been done just before.
+type incident struct {
+	at      time.Duration
+	d       trouble
+	drops   [engine.DropOutput + 1]int
+	ruby    live.Timing
+	gcs     uint32
+	before  []string
+	excused bool // in the moments after a switch or crash
+}
+
+// did notes an action, for the incidents.
+func (c *churn) did(format string, args ...any) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.acts = append(c.acts, act{time.Since(c.start), fmt.Sprintf(format, args...)})
+	if len(c.acts) > 400 {
+		c.acts = append(c.acts[:0], c.acts[200:]...)
+	}
+}
+
+// actsSince are the actions in the last d, the oldest first (c.mu held).
+func (c *churn) actsSince(now, d time.Duration) []string {
+	var out []string
+	for _, a := range c.acts {
+		if a.at >= now-d && a.at <= now {
+			out = append(out, fmt.Sprintf("%.1fs %s", a.at.Seconds(), a.what))
+		}
+	}
+	return out
 }
 
 func (c *churn) problem(format string, args ...any) {
@@ -186,6 +230,8 @@ func (c *churn) trouble() trouble {
 // as expected (a switched output starts empty; a crashed plug-in is
 // silent until it is back).
 func (c *churn) excuse(settle time.Duration, fn func()) {
+	c.excusing.Store(true)
+	defer c.excusing.Store(false)
 	before := c.trouble()
 	fn()
 	time.Sleep(settle)
@@ -272,6 +318,7 @@ func (c *churn) edit(ctx context.Context) {
 			return
 		}
 		c.stopped++
+		c.did("stopped :%s", name)
 		c.act.Unlock()
 		sleepCtx(ctx, c.o.edit/2)
 		c.act.Lock()
@@ -281,6 +328,7 @@ func (c *churn) edit(ctx context.Context) {
 			return
 		}
 		c.mixedIn++
+		c.did("mixed the set in")
 		// the new loops start on the next bar, muted: bring them in, fade
 		// the old ones out over two bars, and stop them when it has
 		c.act.Unlock()
@@ -292,6 +340,7 @@ func (c *churn) edit(ctx context.Context) {
 			}
 		}
 		c.e.FadeOld(2 * c.barTime().Seconds())
+		c.did("brought the new set in, fading the old")
 		c.act.Unlock()
 		deadline := time.Now().Add(4*c.barTime() + 5*time.Second)
 		faded := false // FadeDone says so once only
@@ -307,10 +356,12 @@ func (c *churn) edit(ctx context.Context) {
 			c.problem("the old set did not finish fading out")
 		}
 		c.seq.StopOld()
+		c.did("stopped the old set")
 		return
 	}
 	c.seq.Run(c.code, 0)
 	c.reruns++
+	c.did("ran the code again")
 }
 
 func (c *churn) barTime() time.Duration {
@@ -346,6 +397,8 @@ func (c *churn) mixMove() {
 	}
 	t := tracks[c.rng.Intn(len(tracks))]
 	c.moves++
+	lastMove := "master volume"
+	defer func() { c.did("mixer: %s", lastMove) }()
 	switch r := c.rng.Intn(8); {
 	case r < 4:
 		d := 0.05
@@ -353,15 +406,19 @@ func (c *churn) mixMove() {
 			d = -d
 		}
 		c.e.AdjustLevel(t.ID, d)
+		lastMove = "level of " + t.Name
 	case r == 4:
 		c.e.ToggleMute(t.ID)
+		lastMove = "muted " + t.Name
 		id := t.ID
 		c.held = func() { c.e.ToggleMute(id) }
 	case r == 5:
 		c.e.SetSolo(t.ID)
+		lastMove = "solo " + t.Name
 		c.held = func() { c.e.SetSolo(0) }
 	case r == 6:
 		c.e.AdjustFilter(t.ID, -1)
+		lastMove = "filter of " + t.Name
 		id := t.ID
 		c.held = func() { c.e.AdjustFilter(id, 1) }
 	default:
@@ -397,8 +454,10 @@ func (c *churn) plugMove() {
 	name := ready[c.rng.Intn(len(ready))]
 	if c.rng.Intn(10) == 0 {
 		if list, ok := c.plugs.Presets(name); ok && len(list) > 0 {
-			c.plugs.Preset(name, list[c.rng.Intn(len(list))].Name)
+			pr := list[c.rng.Intn(len(list))].Name
+			c.plugs.Preset(name, pr)
 			c.presets++
+			c.did("%s: preset %q", name, pr)
 			return
 		}
 	}
@@ -419,6 +478,7 @@ func (c *churn) plugMove() {
 	v := def[i] + (c.rng.Float64()-0.5)*span/2
 	c.plugs.Set(name, ps[i], max(lo[i], min(hi[i], v)), 0)
 	c.plugMoves++
+	c.did("%s: %s", name, ps[i])
 }
 
 // ---- switches and crashes -------------------------------------------------
@@ -447,6 +507,7 @@ func (c *churn) switchOutput() bool {
 	c.excuse(time.Second, func() {
 		c.switching.Store(true)
 		defer c.switching.Store(false)
+		c.did("switched the output")
 		t0 := time.Now()
 		if err := c.p.stop(5 * time.Second); err != nil {
 			c.problem("switching the output: %v", err)
@@ -493,6 +554,7 @@ func (c *churn) crashOne(ctx context.Context) time.Duration {
 	var back time.Duration
 	c.excuse(time.Second, func() {
 		pid := pids[c.rng.Intn(len(pids))]
+		c.did("crashed a plug-in helper")
 		if err := killHelper(pid); err != nil {
 			c.problem("could not stop a plug-in's helper: %v", err)
 			return
@@ -532,14 +594,39 @@ func (c *churn) crashOne(ctx context.Context) time.Duration {
 func (c *churn) watch(ctx context.Context) {
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
-	last, lastAt, dumped := c.e.Stats().Blocks, time.Now(), false
+	st0 := c.e.Stats()
+	last, lastAt, dumped := st0.Blocks, time.Now(), false
+	prevT, prevSt := c.trouble(), st0
+	if c.seq != nil {
+		c.seq.TakeTiming()
+	}
 	for n := 0; ; n++ {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 		}
-		if b := c.e.Stats().Blocks; b != last || c.switching.Load() {
+		st, tr := c.e.Stats(), c.trouble()
+		var rt live.Timing
+		if c.seq != nil {
+			rt = c.seq.TakeTiming()
+		}
+		c.mu.Lock()
+		c.ruby.Steps += rt.Steps
+		c.ruby.Behind += rt.Behind
+		c.ruby.StepMax = max(c.ruby.StepMax, rt.StepMax)
+		c.ruby.LockWaitMax = max(c.ruby.LockWaitMax, rt.LockWaitMax)
+		if d := tr.minus(prevT); d != (trouble{}) {
+			in := incident{at: time.Since(c.start), d: d, ruby: rt, gcs: st.GCs - prevSt.GCs, excused: c.excusing.Load()}
+			for i := range in.drops {
+				in.drops[i] = st.DropsBy[i] - prevSt.DropsBy[i]
+			}
+			in.before = c.actsSince(in.at, 3*time.Second)
+			c.incidents = append(c.incidents, in)
+		}
+		c.mu.Unlock()
+		prevT, prevSt = tr, st
+		if b := st.Blocks; b != last || c.switching.Load() {
 			last, lastAt = b, time.Now()
 		} else if since := time.Since(lastAt); since > 3*time.Second && !dumped {
 			c.problem("the engine made no sound for %.0f s", since.Seconds())
@@ -667,6 +754,20 @@ func (c *churn) report() {
 		fmt.Printf("  expected        %d dropouts, %d late notes, %d late plug-in blocks: in the moments after a switch or a crash\n",
 			c.excused.dropouts, c.excused.late, c.excused.plugLate)
 	}
+	if c.ruby.Steps > 0 {
+		fmt.Printf("  Ruby            %d steps of its clock, the longest %s · behind the audio %d times · waited for a run up to %s\n",
+			c.ruby.Steps, round(c.ruby.StepMax), c.ruby.Behind, round(c.ruby.LockWaitMax))
+	}
+	if len(c.incidents) > 0 {
+		fmt.Printf("  trouble         %d seconds had some; each with what Ruby, the collector and the churn were doing:\n", len(c.incidents))
+		for i, in := range c.incidents {
+			if i == 40 {
+				fmt.Printf("                  … and %d more\n", len(c.incidents)-40)
+				break
+			}
+			fmt.Println("    " + in.String())
+		}
+	}
 	if q, ok := growth(c.samples); ok {
 		files := ""
 		if q[0].files >= 0 {
@@ -718,4 +819,67 @@ func sleepCtx(ctx context.Context, d time.Duration) {
 	case <-ctx.Done():
 	case <-time.After(d):
 	}
+}
+
+func (in incident) String() string {
+	var parts []string
+	if in.d.late > 0 {
+		parts = append(parts, fmt.Sprintf("%d late notes", in.d.late))
+	}
+	if in.d.dropouts > 0 {
+		var why []string
+		for i, n := range in.drops {
+			if n > 0 {
+				why = append(why, fmt.Sprintf("%s %d", engine.DropCause(i).Short(), n))
+			}
+		}
+		parts = append(parts, fmt.Sprintf("%d dropouts (%s)", in.d.dropouts, strings.Join(why, ", ")))
+	}
+	if in.d.plugLate > 0 {
+		parts = append(parts, fmt.Sprintf("%d late plug-in blocks", in.d.plugLate))
+	}
+	s := fmt.Sprintf("%5.0fs  %s", in.at.Seconds(), strings.Join(parts, ", "))
+	if in.excused {
+		s += " [expected]"
+	}
+	s += fmt.Sprintf(" · Ruby: longest step %s%s, waited %s, behind %d", round(in.ruby.StepMax), stepWhy(in.ruby), round(in.ruby.LockWaitMax), in.ruby.Behind)
+	if in.gcs > 0 {
+		s += fmt.Sprintf(" · %d collections", in.gcs)
+	}
+	if len(in.before) > 0 {
+		// the mixer and plug-in moves are many: the rest say more
+		var keep []string
+		moves := 0
+		for _, b := range in.before {
+			if strings.Contains(b, "mixer: ") || (strings.Contains(b, ": ") && !strings.Contains(b, "preset")) && !strings.Contains(b, "ran") && !strings.Contains(b, "stopped") && !strings.Contains(b, "mixed") {
+				moves++
+				continue
+			}
+			keep = append(keep, b)
+		}
+		if moves > 0 {
+			keep = append(keep, fmt.Sprintf("%d mixer and plug-in moves", moves))
+		}
+		s += " · before: " + strings.Join(keep, "; ")
+	}
+	return s
+}
+
+// stepWhy says what the longest step was doing: Ruby collecting its
+// garbage, or this program short of a processor.
+func stepWhy(t live.Timing) string {
+	if t.StepMax < 50*time.Millisecond {
+		return ""
+	}
+	var w []string
+	if t.StepGCs > 0 {
+		w = append(w, fmt.Sprintf("%d of Ruby's collections, %d full", t.StepGCs, t.StepMajorGCs))
+	}
+	if t.StepCPU >= 0 {
+		w = append(w, fmt.Sprintf("%s of processor for all of susynth", round(t.StepCPU)))
+	}
+	if len(w) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(w, "; ") + ")"
 }

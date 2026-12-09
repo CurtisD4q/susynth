@@ -3045,6 +3045,9 @@ def __main
       __check($stdin.read(args[0].to_i).to_s.force_encoding("UTF-8"))
     when "adv"
       __advance(args[0].to_f)
+      # Ruby's collections so far, so a slow step can be told apart: Ruby
+      # collecting its garbage, or Ruby waiting for a processor
+      __send("gc", GC.count, GC.stat(:major_gc_count))
     when "stop"
       __stop_all
     when "deck"

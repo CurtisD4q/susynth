@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/experimental"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
@@ -233,7 +234,7 @@ func (v *VM) instantiate() error {
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	lines := make(chan string, 4096)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(experimental.WithMemoryAllocator(context.Background(), memoryAllocator()))
 
 	go func() {
 		sc := bufio.NewScanner(outR)

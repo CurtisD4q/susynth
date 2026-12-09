@@ -72,6 +72,8 @@ type Seq struct {
 	wait    bool // rendering: reading a sample file may hold things up
 	running bool
 	horizon float64
+	timing  Timing // since TakeTiming
+	lastGC  [2]int // Ruby's collections, and full ones, after the last step
 
 	link      Session       // the Link session followed, if any (link.go)
 	quantum   float64       // a bar's length in beats, for lining up with it
@@ -102,6 +104,30 @@ func New(vm *rubyvm.VM, eng *engine.Engine) *Seq {
 // folder is reloaded, for example).
 func (s *Seq) RefreshTables() {
 	s.VM.SetTables(synth.SynthNames(), synth.SampleTable())
+}
+
+// Timing is how well Ruby kept ahead of the audio.
+type Timing struct {
+	Steps       int           // steps of Ruby's clock
+	StepMax     time.Duration // the longest one took
+	LockWaitMax time.Duration // the longest a step waited for a run (or a stop) to finish with Ruby
+	Behind      int           // steps that began after the audio had passed what Ruby had sent: notes late
+
+	// Of the longest step: Ruby's garbage collections during it (and how
+	// many of them were full ones), and the processor time this program
+	// had in it: much less than the step took is a step that waited for a
+	// processor, not one that worked (-1: not measured here)
+	StepGCs, StepMajorGCs int
+	StepCPU               time.Duration
+}
+
+// TakeTiming returns the timing since the last call, and starts again.
+func (s *Seq) TakeTiming() Timing {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t := s.timing
+	s.timing = Timing{}
+	return t
 }
 
 // Start keeps Ruby ahead of the audio until ctx ends.
@@ -177,22 +203,52 @@ func (s *Seq) Waiting() bool {
 }
 
 func (s *Seq) tick() {
+	t0 := time.Now()
 	s.vm.Lock()
 	defer s.vm.Unlock()
+	waited := time.Since(t0)
 	s.follow()
 	s.mu.Lock()
 	running, h := s.running, s.horizon
+	s.timing.LockWaitMax = max(s.timing.LockWaitMax, waited)
 	s.mu.Unlock()
 	if !running || !s.VM.IsReady() {
 		return
 	}
 	s.dispatch(s.sendGrid(false), "")
-	target := s.Eng.Now() + ahead
+	now := s.Eng.Now()
+	target := now + ahead
 	if target <= h {
 		return
 	}
+	t1, cpu1 := time.Now(), cpuTime()
 	ms, err := s.VM.Advance(target)
+	took, cpu := time.Since(t1), cpuTime()-cpu1
+	gcs, majors := -1, -1
+	for i := len(ms) - 1; i >= 0; i-- {
+		if ms[i].Kind() == "gc" {
+			gcs, _ = strconv.Atoi(ms[i].Arg(0))
+			majors, _ = strconv.Atoi(ms[i].Arg(1))
+			ms = append(ms[:i], ms[i+1:]...)
+			break
+		}
+	}
 	s.mu.Lock()
+	s.timing.Steps++
+	if took > s.timing.StepMax {
+		s.timing.StepMax = took
+		s.timing.StepGCs, s.timing.StepMajorGCs = gcs-s.lastGC[0], majors-s.lastGC[1]
+		s.timing.StepCPU = cpu
+		if cpu1 < 0 {
+			s.timing.StepCPU = -1
+		}
+	}
+	if gcs >= 0 {
+		s.lastGC = [2]int{gcs, majors}
+	}
+	if now > h {
+		s.timing.Behind++ // the audio had passed what Ruby had sent
+	}
 	s.horizon = target
 	s.mu.Unlock()
 	s.dispatch(ms, "")

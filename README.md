@@ -1563,7 +1563,9 @@ A soak can also do what a player does to a set while it plays, and check that th
 | `-every 60s` | prints a line of figures this often, to see when something happened in a long soak |
 
 Dropouts and late notes in the second after a switch or a crash are expected and reported
-apart, not held against the sound. All through, the soak keeps watch: if the engine makes no
+apart, not held against the sound. A thorough soak lists each second that had trouble in it, with what Ruby was
+doing then (its longest step, its garbage collections, the processor time susynth had) and what
+was done in the seconds before: the place to start when something is late. All through, the soak keeps watch: if the engine makes no
 sound for 3 s it says so and prints what every part of susynth was doing, and a soak of two
 minutes or more fails if the goroutines, open files, memory in use after a collection, Ruby's
 memory or plug-in helpers keep growing. Measuring starts once every plug-in has loaded. On the test
