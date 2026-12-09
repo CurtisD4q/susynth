@@ -155,3 +155,98 @@ func TestRunAgainKeepsNothingBehind(t *testing.T) {
 		}
 	}
 }
+
+// A change made while music plays lands at least changeAhead off, and
+// Ruby takes it in with that much in hand: it steps up to just before the
+// change in ordinary steps first. Taking a change in is Ruby's heaviest
+// step; with only ahead in hand, a slow one made notes late.
+func TestAChangeLandsWithTimeInHand(t *testing.T) {
+	v := vm(t)
+	e := engine.New()
+	s := New(v, e)
+	defer s.Stop(true)
+	code := "use_bpm 120\nlive_loop :drums do\n  sample :bd_haus\n  sleep 0.5\nend\n"
+	s.Run(code, 0)
+	clock(e, s, 1.07)
+	ranAt := e.Now()
+	s.Run(code, 0)
+	s.mu.Lock()
+	at := s.changeAt
+	s.mu.Unlock()
+	if at < ranAt+changeAhead-1e-9 {
+		t.Fatalf("the change lands at %.3f, less than %.1f s after it was made at %.3f", at, changeAhead, ranAt)
+	}
+	for e.Now() < at {
+		s.mu.Lock()
+		h := s.horizon
+		s.mu.Unlock()
+		e.Render(engine.SampleRate / 100)
+		s.tick()
+		s.mu.Lock()
+		crossed := s.horizon > at
+		s.mu.Unlock()
+		if crossed {
+			if inHand := at - e.Now(); inHand < changeAhead-0.1 {
+				t.Errorf("Ruby took the change in with %.0f ms in hand", inHand*1000)
+			}
+			if h < at-0.01 {
+				t.Errorf("Ruby was at %.3f, not just before the change at %.3f, when it took it in", h, at)
+			}
+			break
+		}
+	}
+	s.mu.Lock()
+	pending := s.changeAt
+	s.mu.Unlock()
+	if pending != 0 {
+		t.Errorf("the change is still on its way after Ruby passed it")
+	}
+	clock(e, s, at+1)
+	if late := e.Stats().LateHits; late > 0 {
+		t.Errorf("%d notes came late", late)
+	}
+}
+
+// Mixing a set in does not hold Ruby until the bar it starts on: the run
+// returns at once, its tracks start muted when Ruby gets there, and what
+// starts after that starts as usual.
+func TestMixInDoesNotHoldRuby(t *testing.T) {
+	v := vm(t)
+	e := engine.New()
+	s := New(v, e)
+	defer s.Stop(true)
+	s.Run("use_bpm 120\nlive_loop :drums do\n  sample :bd_haus\n  sleep 0.5\nend\n", 0)
+	clock(e, s, 1.07)
+	s.mu.Lock()
+	before := s.horizon
+	s.mu.Unlock()
+	if _, err := s.MixIn("use_bpm 120\nlive_loop :bass do\n  play :e2\n  sleep 1\nend\n"); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	after, until := s.horizon, s.mixUntil
+	s.mu.Unlock()
+	if after > before+0.01 {
+		t.Errorf("mixing in stepped Ruby from %.3f to %.3f there and then", before, after)
+	}
+	if until == 0 {
+		t.Fatal("no bar for the mixed-in set to start on")
+	}
+	clock(e, s, until+0.6)
+	muted := map[string]bool{}
+	for _, tr := range e.Snapshot().Tracks {
+		muted[tr.Name] = tr.Mute
+	}
+	if !muted["bass"] {
+		t.Errorf("the mixed-in :bass started unmuted: %v", muted)
+	}
+	if muted["old/drums"] {
+		t.Errorf("the old set was muted: %v", muted)
+	}
+	s.mu.Lock()
+	left := s.mixUntil
+	s.mu.Unlock()
+	if left != 0 {
+		t.Error("tracks that start from now on would still start muted")
+	}
+}

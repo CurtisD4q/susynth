@@ -71,7 +71,7 @@ The screenshots were taken in a terminal 120 columns wide, with audio off (so th
   virtual time; `sleep` hands control back to a scheduler that always runs the thread that is
   furthest behind, so timing is exact and never depends on the real clock.
 * **The middleman** (`internal/live`) keeps Ruby's virtual time about 250 ms ahead of the
-  audio, turns the notes Ruby plays into sample-accurate engine hits, and brings errors and
+  audio (500 ms while a change is on its way in, so even a slow computer takes it in on time), turns the notes Ruby plays into sample-accurate engine hits, and brings errors and
   `puts` back to the screen.
 * **The audio engine** (`internal/engine`) starts every note on its exact sample and mixes,
   records, and sends MIDI/OSC as before.
@@ -251,7 +251,10 @@ that will run. `Alt+Enter` runs the whole file again.
 default), the **next bar**, or the loop's **next pass**, which is how Sonic Pi does it. With
 next beat or next bar, susynth quietly runs the new version from the start of the pass the
 loop is in, then switches to it on the beat, so a change half-way through an 8-bar loop is
-heard in place, at the right point in the loop. The first run always starts at once.
+heard in place, at the right point in the loop. A change lands at least half a second after
+you run it, on the first beat or bar from then: taking it in is Ruby's heaviest moment, and the
+half second lets even a busy computer do that without a note coming late. The first run always
+starts at once.
 
 While you edit, the code lights up as it plays: each `play` or `sample` turns amber and bold
 for a moment when its sound starts. Nothing in the code is shaded: the line the cursor is on
@@ -919,6 +922,8 @@ A plug-in's sound comes four ways:
   plug-in lists presets when it has CLAP's preset-load (Surge XT and Six Sines do; Dexed
   and Odin 2 do not); a VST3 plug-in lists the `.vstpreset` files in the usual folders
   (`~/.vst3/presets/<vendor>/<plug-in>/`, `/usr/share/vst3/presets/…`, `VST3_PRESET_PATH`).
+  On Linux a CLAP plug-in goes on playing while a preset loads (it loads on a thread of its
+  own, as in a DAW); a VST3 plug-in, and any plug-in elsewhere, is silent until it is loaded.
 * **`preset:` with a file**: a `.vstpreset` for a VST3 plug-in, or a file the CLAP plug-in
   reads itself (an `.fxp` for Surge XT).
 * **`sfz:`**: `use_plugin sfz: "piano.sfz"` has the sfizz plug-in (VST3) play an SFZ

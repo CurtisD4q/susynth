@@ -552,7 +552,7 @@ func (c *churn) crashOne(ctx context.Context) time.Duration {
 		}
 	}
 	var back time.Duration
-	c.excuse(time.Second, func() {
+	c.excuse(0, func() {
 		pid := pids[c.rng.Intn(len(pids))]
 		c.did("crashed a plug-in helper")
 		if err := killHelper(pid); err != nil {
@@ -571,6 +571,9 @@ func (c *churn) crashOne(ctx context.Context) time.Duration {
 			}
 			if len(notBack) == 0 {
 				back = time.Since(t0)
+				// a plug-in started again plays late for a moment while it
+				// warms up: that too is the crash's
+				c.warmUp(ctx)
 				break
 			}
 			if time.Now().After(deadline) {
@@ -585,6 +588,24 @@ func (c *churn) crashOne(ctx context.Context) time.Duration {
 	c.crashBack = max(c.crashBack, back)
 	c.mu.Unlock()
 	return 30 * time.Second / time.Duration(max(1, len(pids)))
+}
+
+// warmUp waits out a restarted plug-in's warming up: until a whole second
+// passes with no late block, or 5 s.
+func (c *churn) warmUp(ctx context.Context) {
+	if c.plugs == nil {
+		return
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	_, late := c.plugs.Stats()
+	for time.Now().Before(deadline) && ctx.Err() == nil {
+		sleepCtx(ctx, time.Second)
+		_, now := c.plugs.Stats()
+		if now == late {
+			return
+		}
+		late = now
+	}
 }
 
 // ---- watching -------------------------------------------------------------

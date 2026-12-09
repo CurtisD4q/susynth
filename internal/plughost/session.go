@@ -899,7 +899,13 @@ func (p *plug) syncPreset() {
 	if want == "" || want == have {
 		return
 	}
-	_, err := p.ask(60*time.Second, "preset\t1\t%s", strings.NewReplacer("\t", " ", "\n", " ").Replace(want))
+	what := strings.NewReplacer("\t", " ", "\n", " ").Replace(want)
+	var err error
+	if p.life.State().Sounding() && !p.s.cfg.Wait && p.h.Version() >= 6 {
+		err = p.presetBeside(what)
+	} else {
+		_, err = p.ask(60*time.Second, "preset\t1\t%s", what)
+	}
 	p.evmu.Lock()
 	p.loaded = want // right or wrong, it is not tried again until another is asked for
 	p.evmu.Unlock()
@@ -909,6 +915,36 @@ func (p *plug) syncPreset() {
 	}
 	if p.life.State().Sounding() {
 		p.askLatency() // another sound may be later, or less late
+	}
+}
+
+// presetBeside loads a preset while the plug-in goes on playing: the
+// helper loads it on a thread of its own, and the lock is let go while it
+// does, so blocks are asked for as usual. Loading one in the helper's own
+// thread, as preset does, left the plug-in silent until it was done: a
+// quarter of a second for some of Surge XT's. The caller holds the lock,
+// and holds it again after.
+func (p *plug) presetBeside(what string) error {
+	if _, err := p.ask(5*time.Second, "presetbg\t1\t%s", what); err != nil {
+		return err
+	}
+	<-p.lock // blocks are asked for as usual while it loads
+	defer func() { p.lock <- struct{}{} }()
+	deadline := time.Now().Add(60 * time.Second)
+	for {
+		time.Sleep(20 * time.Millisecond)
+		var got []string
+		var err error
+		// a short question, put between two blocks
+		p.between(func() { got, err = p.ask(5*time.Second, "presetpoll") })
+		switch {
+		case err != nil:
+			return err
+		case len(got) == 0 || got[0] != "loading":
+			return nil
+		case time.Now().After(deadline):
+			return errors.New("it took over a minute to load")
+		}
 	}
 }
 

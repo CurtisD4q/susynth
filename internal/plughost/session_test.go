@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/plugin/clap"
 	"github.com/susynth/susynth/internal/plugin/vst3"
 )
 
@@ -613,5 +614,45 @@ func TestEffectPlugin(t *testing.T) {
 	}
 	if s.Process("test synth", buf, nil) {
 		t.Error("an instrument processed sound as an effect")
+	}
+}
+
+// A preset that takes a while to load does not silence the plug-in: it
+// loads on a thread of its own, the plug-in is told truly which thread is
+// its main one and which its audio one, and the blocks asked for while it
+// loads come in time. Loaded on the helper's one thread, as it was, every
+// block for the 400 ms was late and the plug-in silent.
+func TestPresetLoadsBesideTheSound(t *testing.T) {
+	if clap.ThreadID() == 0 {
+		t.Skip("threads cannot be told apart here: presets load between blocks")
+	}
+	synth := buildTestSynth(t)
+	exe, _ := os.Executable()
+	s := NewSession(SessionConfig{Path: exe, Rate: 48000, MaxFrames: 480,
+		Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + filepath.Dir(synth), "HOME=" + t.TempDir(), "TESTSYNTH_SLOW_PRESET=400"},
+		Log: func(string, bool) {}})
+	defer s.Close()
+	s.Want("Test Synth")
+	waitFor(t, "the plug-in to load", func() bool { return s.Status("test synth") == plugin.Ready })
+	s.Note("test synth", true, 69, 1, 0)
+	play := func(blocks int) (late int64, peak float64) {
+		_, l0 := s.Stats()
+		for i := 0; i < blocks; i++ {
+			s.Tick(480)
+			time.Sleep(10 * time.Millisecond)
+			peak = math.Max(peak, peakOf(s.Out("test synth")))
+		}
+		_, l := s.Stats()
+		return l - l0, peak
+	}
+	play(10)
+	s.Preset("test synth", "slow")
+	late, _ := play(60) // through the 400 ms it takes
+	if late > 4 {
+		t.Errorf("%d of 60 blocks were late while the preset loaded", late)
+	}
+	waitFor(t, "the preset to load", func() bool { _, p := play(3); return p > 0.45 })
+	if _, peak := play(5); peak < 0.49 || peak > 0.51 {
+		t.Errorf("peak %v: want 0.5, what the preset gives only when it is told it loads on the main thread and not the audio one", peak)
 	}
 }

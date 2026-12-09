@@ -277,10 +277,10 @@ func features(p uintptr) []string {
 
 // callbacks the plug-ins call; made once (purego keeps them for good).
 var (
-	cbOnce                                         sync.Once
-	cbHostExt, cbRequest, cbSize, cbGet, cbTryPush uintptr
-	cbWrite, cbRead                                uintptr
-	cbRestart, cbCallback, cbLatency, cbTrue       uintptr
+	cbOnce                                                sync.Once
+	cbHostExt, cbRequest, cbSize, cbGet, cbTryPush        uintptr
+	cbWrite, cbRead                                       uintptr
+	cbRestart, cbCallback, cbLatency, cbIsMain, cbIsAudio uintptr
 
 	// what the host offers plug-ins: made once, never moved
 	hostLatency     *cHostLatency
@@ -317,10 +317,13 @@ func makeCallbacks() {
 			}
 		})
 		// clap_host_thread_check: the helper drives a plug-in from one
-		// thread, which is both its main and its audio thread
-		cbTrue = purego.NewCallback(func(host uintptr) uintptr { return 1 })
+		// thread, its main and its audio thread both, but for a preset
+		// loading on a thread of its own while the plug-in plays on
+		// (SetThreads): then each is only the one it is
+		cbIsMain = purego.NewCallback(func(host uintptr) uintptr { return is(&mainThread) })
+		cbIsAudio = purego.NewCallback(func(host uintptr) uintptr { return is(&audioThread) })
 		hostLatency = &cHostLatency{changed: cbLatency}
-		hostThreadCheck = &cHostThreadCheck{isMain: cbTrue, isAudio: cbTrue}
+		hostThreadCheck = &cHostThreadCheck{isMain: cbIsMain, isAudio: cbIsAudio}
 		hostPin.Pin(hostLatency)
 		hostPin.Pin(hostThreadCheck)
 		cbHostExt = purego.NewCallback(func(host, id uintptr) uintptr {

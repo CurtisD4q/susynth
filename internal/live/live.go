@@ -35,6 +35,15 @@ const ahead = 0.25
 // 30 ms the first notes of every start came late.
 const startAhead = 0.15
 
+// changeAhead is how far ahead Ruby keeps while a change is on its way in.
+// Taking it in is Ruby's heaviest step: the run's own code, every loop it
+// swaps catching up with its pass, perhaps a collection of Ruby's garbage
+// too. That took over 250 ms on a busy computer, more than ahead leaves,
+// and notes came late. So a change lands on a beat at least this far off,
+// and Ruby is brought up to just before it in ordinary steps, to take it
+// with this much in hand.
+const changeAhead = 0.5
+
 // Note is something for the screen: an error, a puts line, or "ran".
 type Note struct {
 	Kind   string // "err", "log", "ran", "info", "cue"
@@ -74,6 +83,12 @@ type Seq struct {
 	horizon float64
 	timing  Timing // since TakeTiming
 	lastGC  [2]int // Ruby's collections, and full ones, after the last step
+
+	// changeAt is when a change made while music plays lands (0: none on
+	// its way): Ruby steps up to just before it, then takes it in one step
+	// with changeAhead in hand. mixUntil is when a set mixed in starts:
+	// tracks that start before Ruby reaches it start muted.
+	changeAt, mixUntil float64
 
 	link      Session       // the Link session followed, if any (link.go)
 	quantum   float64       // a bar's length in beats, for lining up with it
@@ -209,7 +224,7 @@ func (s *Seq) tick() {
 	waited := time.Since(t0)
 	s.follow()
 	s.mu.Lock()
-	running, h := s.running, s.horizon
+	running, h, changeAt, mixUntil := s.running, s.horizon, s.changeAt, s.mixUntil
 	s.timing.LockWaitMax = max(s.timing.LockWaitMax, waited)
 	s.mu.Unlock()
 	if !running || !s.VM.IsReady() {
@@ -218,6 +233,15 @@ func (s *Seq) tick() {
 	s.dispatch(s.sendGrid(false), "")
 	now := s.Eng.Now()
 	target := now + ahead
+	if changeAt > 0 {
+		if changeAt-1e-4 > h {
+			// a change is coming: up to just before it, in ordinary steps
+			target = min(now+changeAhead, changeAt-1e-4)
+		} else {
+			// up to it: take it in with all that is in hand
+			target = max(target, now+changeAhead, changeAt+1e-4)
+		}
+	}
 	if target <= h {
 		return
 	}
@@ -250,8 +274,20 @@ func (s *Seq) tick() {
 		s.timing.Behind++ // the audio had passed what Ruby had sent
 	}
 	s.horizon = target
+	if changeAt > 0 && target > changeAt {
+		s.changeAt = 0
+	}
+	mixed := mixUntil > 0 && target >= mixUntil
+	if mixed {
+		s.mixUntil = 0
+	}
 	s.mu.Unlock()
 	s.dispatch(ms, "")
+	if mixed {
+		// the mixed-in set's tracks have all started, muted: what starts
+		// from now on starts as usual
+		s.Eng.MuteNewTracks(false)
+	}
 	if err != nil {
 		s.crashed(err)
 	}
@@ -329,7 +365,9 @@ func (s *Seq) crashed(err error) {
 	s.mu.Lock()
 	s.running = false
 	s.horizon = 0
+	s.changeAt, s.mixUntil = 0, 0
 	s.mu.Unlock()
+	s.Eng.MuteNewTracks(false)
 	s.Eng.Hush()
 	s.note(Note{Kind: "err", Text: err.Error()})
 }
@@ -421,8 +459,9 @@ func (s *Seq) when(mix bool) (at float64, mode, waits string) {
 	if on == OnBar {
 		step = engine.BeatsPerCycle
 	}
-	// at least 50 ms ahead, and after everything Ruby has already sent
-	return s.Eng.NextGrid(step, math.Max(s.horizon, s.Eng.Now()+0.05)), mode, on
+	// far enough ahead for Ruby to take it in (changeAhead), and after
+	// everything Ruby has already sent
+	return s.Eng.NextGrid(step, math.Max(s.horizon, s.Eng.Now()+changeAhead)), mode, on
 }
 
 func (s *Seq) run(id int, code string, cursor int, mix bool) {
@@ -438,8 +477,9 @@ func (s *Seq) run(id int, code string, cursor int, mix bool) {
 			s.crashed(err)
 			return
 		}
+		// the new set's tracks start muted until Ruby has reached the bar
+		// it starts on (tick lets them be then), to be brought in by hand
 		s.Eng.MuteNewTracks(true)
-		defer s.Eng.MuteNewTracks(false)
 	}
 	s.mu.Lock()
 	at, mode, waits := s.when(mix)
@@ -447,6 +487,11 @@ func (s *Seq) run(id int, code string, cursor int, mix bool) {
 		// the run plays at at itself: a change made before Ruby steps on
 		// is timed after it, so nothing there plays twice
 		s.horizon = at + 1e-6
+	} else if mode == "swap" && at > s.horizon {
+		s.changeAt = max(s.changeAt, at)
+	}
+	if mix && s.running {
+		s.mixUntil = at + 0.001
 	}
 	s.mu.Unlock()
 	s.dispatch(s.sendGrid(true), "")
@@ -459,23 +504,6 @@ func (s *Seq) run(id int, code string, cursor int, mix bool) {
 	s.mu.Lock()
 	s.running = true
 	s.mu.Unlock()
-	if mix {
-		// the new set's loops start when Ruby reaches at; step there now, so
-		// they are made (and muted) before anyone can hear them
-		s.mu.Lock()
-		h := s.horizon
-		s.mu.Unlock()
-		if at+0.001 > h {
-			ms, err = s.VM.Advance(at + 0.001)
-			s.mu.Lock()
-			s.horizon = at + 0.001
-			s.mu.Unlock()
-			s.dispatch(ms, "")
-			if err != nil {
-				s.crashed(err)
-			}
-		}
-	}
 }
 
 // Stop ends every loop and thread and silences the engine.
@@ -485,7 +513,9 @@ func (s *Seq) Stop(hush bool) {
 	s.running = false
 	s.pending = nil
 	s.horizon = 0
+	s.changeAt, s.mixUntil = 0, 0
 	s.mu.Unlock()
+	s.Eng.MuteNewTracks(false)
 	if s.VM.IsReady() {
 		s.vm.Lock()
 		ms, _ := s.VM.StopAll()

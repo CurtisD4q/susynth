@@ -310,3 +310,11 @@ func (in *Instance) LoadPreset(p plugin.Preset) error {
 }
 
 var _ plugin.Presetter = (*Instance)(nil)
+
+// LoadsPresetsBeside reports whether a preset can load on a thread of its
+// own while the plug-in plays: CLAP's preset-load is a main-thread call,
+// and process an audio-thread one, which a plug-in must allow to happen
+// at once; where threads cannot be told apart (ThreadID is 0) it cannot.
+func (in *Instance) LoadsPresetsBeside() bool {
+	return in.presetLoad != nil && ThreadID() != 0
+}

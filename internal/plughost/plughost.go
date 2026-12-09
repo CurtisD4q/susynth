@@ -25,6 +25,8 @@
 //	restore <h> <base64>
 //	close <h>
 //	preset <h> <file|name|sfz:file>          load a preset: a file, one of those listed by its name, or an SFZ file (sfizz)
+//	presetbg <h> <file|name|sfz:file>        as preset, but loading on a thread of its own while blocks go on (6)
+//	presetpoll                               → loading, or done (err if it would not load)
 //	latency <h>                              → latency<TAB>frames it delays sound by
 //	presets <h>                              → preset<TAB>name<TAB>file|internal<TAB>location<TAB>key …
 //	shm <path> <maxframes>                   map memory shared with susynth
@@ -63,6 +65,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -82,7 +85,7 @@ import (
 // before sending anything.
 const (
 	Protocol = "susynth-plughost"
-	Version  = 5 // 4: describe, text, value, values; 5: a block's answer by the shared words
+	Version  = 6 // 4: describe, text, value, values; 5: a block's answer by the shared words; 6: presetbg, presetpoll
 )
 
 // Registry is the formats the host can load.
@@ -105,6 +108,29 @@ type host struct {
 	block              []float32 // a block's audio when no memory is shared
 
 	params map[int][]plugin.Param // each plug-in's controls, as last read: a long list is costly to read again
+
+	thread int64   // the OS thread Serve runs on (clap.ThreadID)
+	bg     *bgLoad // a preset loading beside the sound, until presetpoll has told of it
+}
+
+// bgLoad is a preset loading on a thread of its own while the plug-in
+// goes on playing (presetbg). Until it is done, blocks are made and
+// nothing else is asked of any plug-in: everything else is main-thread
+// work, and the loading thread is the main thread meanwhile.
+type bgLoad struct {
+	done     chan error
+	finished bool
+	err      error
+}
+
+// loading reports whether a preset is loading beside the sound now.
+func (h *host) loading() bool { return h.bg != nil && !h.bg.finished }
+
+// waitLoad waits for a preset loading beside the sound to be done.
+func (h *host) waitLoad() {
+	if h.loading() {
+		h.bg.err, h.bg.finished = <-h.bg.done, true
+	}
 }
 
 // chunk is how long one answer to describe or values may take: short
@@ -170,6 +196,10 @@ func Serve(in io.Reader, out io.Writer) error {
 	// away must not take the machine with it.
 	dropRT, rtErr := rt.Realtime(rt.Helper)
 	defer func() { dropRT() }()
+	// this thread is the plug-ins' main and audio thread (fpu locked it)
+	h.thread = clap.ThreadID()
+	clap.SetThreads(h.thread, h.thread)
+	defer h.waitLoad() // a plug-in is not closed under a preset loading
 	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 64<<10), 64<<20)
 	for sc.Scan() {
@@ -181,13 +211,19 @@ func Serve(in io.Reader, out io.Writer) error {
 		if slow {
 			dropRT()
 		}
+		if f[0] != "tick" && f[0] != "presetpoll" {
+			h.waitLoad() // main-thread work waits for the loading thread
+		}
 		err := h.do(f)
-		h.attend()
-		// The plug-in's delay is read after everything it is asked,
-		// blocks included: one that is restarted has a new one, and some
-		// (LSP's VST3 plug-ins) change theirs once they have played a
-		// little without a word to the host.
-		lateChanged := h.tellLatency()
+		lateChanged := false
+		if !h.loading() { // both are main-thread calls
+			h.attend()
+			// The plug-in's delay is read after everything it is asked,
+			// blocks included: one that is restarted has a new one, and
+			// some (LSP's VST3 plug-ins) change theirs once they have
+			// played a little without a word to the host.
+			lateChanged = h.tellLatency()
+		}
 		if slow {
 			dropRT, rtErr = rt.Realtime(rt.Helper)
 		}
@@ -507,6 +543,56 @@ func (h *host) do(f []string) error {
 		}
 		h.forget(f[1])
 		return loadPreset(in, f[2])
+	case "presetbg":
+		// as preset, on a thread of its own while blocks go on being made;
+		// presetpoll says when it is done. Where that cannot be (not a
+		// CLAP preset, threads that cannot be told apart) it is loaded
+		// here and now, as preset is.
+		if err := need(f, 3); err != nil {
+			return err
+		}
+		in, err := h.inst(f[1])
+		if err != nil {
+			return err
+		}
+		h.forget(f[1])
+		bg := &bgLoad{done: make(chan error, 1)}
+		h.bg = bg
+		b, ok := in.(interface{ LoadsPresetsBeside() bool })
+		if !ok || !b.LoadsPresetsBeside() || strings.HasPrefix(f[2], "sfz:") {
+			bg.err, bg.finished = loadPreset(in, f[2]), true
+			return nil
+		}
+		serve, what := h.thread, f[2]
+		go func() {
+			runtime.LockOSThread()
+			defer runtime.UnlockOSThread()
+			clap.SetThreads(clap.ThreadID(), serve)
+			err := loadPreset(in, what)
+			clap.SetThreads(serve, serve)
+			bg.done <- err
+		}()
+	case "presetpoll":
+		// loading, or done (an err if the preset would not load)
+		if h.bg == nil {
+			fmt.Fprintln(h.w, "done")
+			return nil
+		}
+		if !h.bg.finished {
+			select {
+			case h.bg.err = <-h.bg.done:
+				h.bg.finished = true
+			default:
+				fmt.Fprintln(h.w, "loading")
+				return nil
+			}
+		}
+		err := h.bg.err
+		h.bg = nil
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(h.w, "done")
 	case "latency":
 		in, err := h.inst(f[min(1, len(f)-1)])
 		if err != nil {

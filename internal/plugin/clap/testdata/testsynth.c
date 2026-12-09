@@ -159,10 +159,25 @@ static const clap_plugin_state_t state = {state_save, state_load};
 // each holding the gain as text.
 typedef struct { bool (*from_location)(const clap_plugin_t *, uint32_t, const char *, const char *); } clap_plugin_preset_load_t;
 #include <stdio.h>
+#include <time.h>
+// With TESTSYNTH_SLOW_PRESET set it carries a third, Slow, that takes that
+// many milliseconds to load and is only right (gain 0.5, not 0.66) if the
+// host says, while it loads, that this is the main thread and not the
+// audio thread: a host loading it beside the sound, and telling the truth.
+typedef struct { bool (*is_main_thread)(const clap_host_t *); bool (*is_audio_thread)(const clap_host_t *); } clap_host_thread_check_t;
 static bool preset_load(const clap_plugin_t *p, uint32_t kind, const char *loc, const char *key) {
   synth_t *s = p->plugin_data;
   if (kind == 1) {
     if (!key) return false;
+    const char *slow = getenv("TESTSYNTH_SLOW_PRESET");
+    if (slow && !strcmp(key, "slow")) {
+      long ms = atol(slow);
+      struct timespec ts = {ms / 1000, (ms % 1000) * 1000000L};
+      nanosleep(&ts, NULL);
+      const clap_host_thread_check_t *tc = s->host->get_extension(s->host, "clap.thread-check");
+      s->gain = (tc && tc->is_main_thread(s->host) && !tc->is_audio_thread(s->host)) ? 0.5 : 0.66;
+      return true;
+    }
     if (!strcmp(key, "soft")) { s->gain = 0.1; return true; }
     if (!strcmp(key, "loud")) { s->gain = 0.9; return true; }
     return false;
@@ -226,6 +241,7 @@ static bool pv_meta(const clap_preset_discovery_provider_t *pv, uint32_t kind, c
   clap_universal_plugin_id_t me = {"clap", "org.susynth.testsynth"};
   if (r->begin_preset(r, "Soft", "soft")) { r->add_plugin_id(r, &me); r->set_flags(r, 1); r->add_creator(r, "susynth"); r->set_timestamps(r, 0, 0); r->add_extra_info(r, "a", "b"); }
   if (r->begin_preset(r, "Loud", "loud")) { r->add_plugin_id(r, &me); r->add_feature(r, "loud"); }
+  if (getenv("TESTSYNTH_SLOW_PRESET") && r->begin_preset(r, "Slow", "slow")) r->add_plugin_id(r, &me);
   clap_universal_plugin_id_t other = {"clap", "org.susynth.someone-else"};
   if (r->begin_preset(r, "Not Mine", "x")) r->add_plugin_id(r, &other);
   return true;
