@@ -26,7 +26,8 @@
 //	close <h>
 //	preset <h> <file|name|sfz:file>          load a preset: a file, one of those listed by its name, or an SFZ file (sfizz)
 //	presetbg <h> <file|name|sfz:file>        as preset, but loading on a thread of its own while blocks go on (6)
-//	presetpoll                               → loading, or done (err if it would not load)
+//	presetsbg <h>                            as presets, listed on a thread of its own; presetpoll tells them (7)
+//	presetpoll                               → loading, or done (err if it would not load), after any presets found
 //	latency <h>                              → latency<TAB>frames it delays sound by
 //	presets <h>                              → preset<TAB>name<TAB>file|internal<TAB>location<TAB>key …
 //	shm <path> <maxframes>                   map memory shared with susynth
@@ -85,7 +86,7 @@ import (
 // before sending anything.
 const (
 	Protocol = "susynth-plughost"
-	Version  = 6 // 4: describe, text, value, values; 5: a block's answer by the shared words; 6: presetbg, presetpoll
+	Version  = 7 // 4: describe, text, value, values; 5: a block's answer by the shared words; 6: presetbg, presetpoll; 7: presetsbg
 )
 
 // Registry is the formats the host can load.
@@ -121,6 +122,7 @@ type bgLoad struct {
 	done     chan error
 	finished bool
 	err      error
+	lines    []string // what it found (presetsbg), for presetpoll to tell
 }
 
 // loading reports whether a preset is loading beside the sound now.
@@ -569,8 +571,53 @@ func (h *host) do(f []string) error {
 			defer runtime.UnlockOSThread()
 			clap.SetThreads(clap.ThreadID(), serve)
 			err := loadPreset(in, what)
+			// what the plug-in wants done on its main thread after a load
+			// (Surge XT tells of its controls again) is done here too,
+			// not between two blocks, where it made one late
+			if a, ok := in.(plugin.Asker); ok {
+				a.Idle()
+			}
 			clap.SetThreads(serve, serve)
 			bg.done <- err
+		}()
+	case "presetsbg":
+		// as presets, listed on a thread of its own while blocks go on
+		// being made (a synth with thousands of presets takes a while);
+		// presetpoll tells them when it is done
+		in, err := h.inst(f[min(1, len(f)-1)])
+		if err != nil {
+			return err
+		}
+		bg := &bgLoad{done: make(chan error, 1)}
+		h.bg = bg
+		list := func() {
+			pr, ok := in.(plugin.Presetter)
+			if !ok {
+				return
+			}
+			clean := strings.NewReplacer("\t", " ", "\n", " ")
+			for _, p := range pr.Presets() {
+				kind := "file"
+				if p.Internal {
+					kind = "internal"
+				}
+				bg.lines = append(bg.lines, fmt.Sprintf("preset\t%s\t%s\t%s\t%s", clean.Replace(p.Name), kind, clean.Replace(p.Location), clean.Replace(p.Key)))
+			}
+		}
+		b, ok := in.(interface{ LoadsPresetsBeside() bool })
+		if !ok || !b.LoadsPresetsBeside() {
+			list()
+			bg.finished = true
+			return nil
+		}
+		serve := h.thread
+		go func() {
+			runtime.LockOSThread()
+			defer runtime.UnlockOSThread()
+			clap.SetThreads(clap.ThreadID(), serve)
+			list()
+			clap.SetThreads(serve, serve)
+			bg.done <- nil
 		}()
 	case "presetpoll":
 		// loading, or done (an err if the preset would not load)
@@ -587,10 +634,13 @@ func (h *host) do(f []string) error {
 				return nil
 			}
 		}
-		err := h.bg.err
+		err, lines := h.bg.err, h.bg.lines
 		h.bg = nil
 		if err != nil {
 			return err
+		}
+		for _, l := range lines {
+			fmt.Fprintln(h.w, l)
 		}
 		fmt.Fprintln(h.w, "done")
 	case "latency":

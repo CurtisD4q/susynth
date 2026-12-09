@@ -122,6 +122,12 @@ type plug struct {
 	loaded     string             // the one it has
 
 	blocks, late, crashes atomic.Int64
+	// why blocks were late: the plug-in was being asked something else
+	// (lateBusy), was still making an earlier block (lateOwed), or did not
+	// answer in time (lateSlow)
+	lateBusy, lateOwed, lateSlow atomic.Int64
+	asked                        atomic.Pointer[string] // the last thing asked of the helper
+	busyWith                     atomic.Pointer[string] // what it was being asked when a block was last late for it
 
 	sent bool // the Tick in hand asked it for a block
 	out  []float32
@@ -589,7 +595,13 @@ func (s *Session) Presets(name string) (list []plugin.Preset, ok bool) {
 		read := func() {
 			p.lock <- struct{}{}
 			defer func() { <-p.lock }()
-			lines, err := p.ask(120*time.Second, "presets\t1")
+			var lines []string
+			var err error
+			if p.life.State().Sounding() && !s.cfg.Wait && p.h.Version() >= 7 {
+				lines, err = p.beside(120*time.Second, "presetsbg\t1")
+			} else {
+				lines, err = p.ask(120*time.Second, "presets\t1")
+			}
 			if err != nil {
 				atomic.StoreInt32(&p.presetsGot, 0)
 				return
@@ -927,30 +939,41 @@ func (p *plug) syncPreset() {
 // quarter of a second for some of Surge XT's. The caller holds the lock,
 // and holds it again after.
 func (p *plug) presetBeside(what string) error {
+	_, err := p.beside(60*time.Second, "presetbg\t1\t%s", what)
+	return err
+}
+
+// beside asks the helper for something it does on a thread of its own
+// while blocks go on being made (presetbg, presetsbg), and waits for it:
+// what presetpoll tells when it is done, less its last line. The caller
+// holds the lock, and holds it again after.
+func (p *plug) beside(limit time.Duration, format string, a ...any) ([]string, error) {
 	// starting it is a short question: a block wanted meanwhile waits the
 	// moment it takes (asking), where it would be given up as late
 	p.asking.Store(true)
-	_, err := p.ask(5*time.Second, "presetbg\t1\t%s", what)
+	_, err := p.ask(5*time.Second, format, a...)
 	p.asking.Store(false)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	<-p.lock // blocks are asked for as usual while it loads
 	defer func() { p.lock <- struct{}{} }()
-	deadline := time.Now().Add(60 * time.Second)
+	deadline := time.Now().Add(limit)
 	for {
 		time.Sleep(20 * time.Millisecond)
 		var got []string
-		var err error
 		// a short question, put between two blocks
 		p.between(func() { got, err = p.ask(5*time.Second, "presetpoll") })
 		switch {
 		case err != nil:
-			return err
+			return nil, err
 		case len(got) == 0 || got[0] != "loading":
-			return nil
+			if n := len(got); n > 0 && got[n-1] == "done" {
+				got = got[:n-1]
+			}
+			return got, nil
 		case time.Now().After(deadline):
-			return errors.New("it took over a minute to load")
+			return nil, fmt.Errorf("it took over %s", limit)
 		}
 	}
 }
@@ -1079,6 +1102,8 @@ func (p *plug) ask(wait time.Duration, format string, a ...any) ([]string, error
 	if err := p.settle(wait); err != nil {
 		return nil, err
 	}
+	verb, _, _ := strings.Cut(format, "\t")
+	p.asked.Store(&verb)
 	if err := p.h.Send(fmt.Sprintf(format, a...)); err != nil {
 		return nil, err
 	}
@@ -1286,6 +1311,8 @@ func (s *Session) Tick(frames int) {
 			p.stale()
 			p.blocks.Add(1)
 			p.late.Add(1)
+			p.lateBusy.Add(1)
+			p.busyWith.Store(p.asked.Load())
 			s.blocks.Add(1)
 			s.late.Add(1)
 			continue // being saved or restored: silent for this block
@@ -1301,6 +1328,7 @@ func (s *Session) Tick(frames int) {
 				p.stale()
 				p.blocks.Add(1)
 				p.late.Add(1)
+				p.lateOwed.Add(1)
 				s.blocks.Add(1)
 				s.late.Add(1)
 				continue // still busy with an earlier block: silent for this one too
@@ -1323,6 +1351,7 @@ func (s *Session) Tick(frames int) {
 		if err != nil {
 			s.late.Add(1)
 			p.late.Add(1)
+			p.lateSlow.Add(1)
 		}
 		if err == nil {
 			if p.mem != nil {
@@ -1415,16 +1444,18 @@ func (s *Session) Process(name string, buf, side []float32) bool {
 	if p == nil || !p.fx || !p.life.State().Sounding() || frames <= 0 || frames > s.cfg.MaxFrames {
 		return false
 	}
-	late := func() bool {
+	late := func(why *atomic.Int64) bool {
 		p.stale()
 		p.blocks.Add(1)
 		p.late.Add(1)
+		why.Add(1)
 		s.blocks.Add(1)
 		s.late.Add(1)
 		return false
 	}
 	if !p.take(s.cfg.Wait, time.Now().Add(s.cfg.Late)) {
-		return late() // being saved or restored
+		p.busyWith.Store(p.asked.Load())
+		return late(&p.lateBusy) // being saved or restored
 	}
 	defer func() {
 		<-p.lock
@@ -1440,7 +1471,7 @@ func (s *Session) Process(name string, buf, side []float32) bool {
 			wait = time.Minute
 		}
 		if p.settle(wait) != nil {
-			return late() // still busy with an earlier block
+			return late(&p.lateOwed) // still busy with an earlier block
 		}
 	}
 	mem := shm.Float32s(p.mem.Data)
@@ -1464,6 +1495,7 @@ func (s *Session) Process(name string, buf, side []float32) bool {
 	if err != nil {
 		s.late.Add(1)
 		p.late.Add(1)
+		p.lateSlow.Add(1)
 		if errors.Is(err, errRefused) {
 			s.once("tick:"+key(p.name), true, "plug-in %s: %v", p.info.Name, err)
 		}
@@ -1611,12 +1643,16 @@ type PlugView struct {
 	Info plugin.Info // what it turned out to be, once found
 	// State is "loading", "ready", "restarting" (after a crash) or
 	// "stand-in" (it would not load, and a built-in synth plays for it).
-	State   string
-	Why     string // for a stand-in: what went wrong
-	Preset  string // the preset file asked for
-	Blocks  int64  // blocks of sound asked of it
-	Late    int64  // and how many came too late to be heard
-	Crashes int64
+	State  string
+	Why    string // for a stand-in: what went wrong
+	Preset string // the preset file asked for
+	Blocks int64  // blocks of sound asked of it
+	Late   int64  // and how many came too late to be heard
+	// of the late ones: the plug-in was being asked something else, was
+	// still making an earlier block, or did not answer in time
+	LateBusy, LateOwed, LateSlow int64
+	BusyWith                     string // what it was being asked, the last time
+	Crashes                      int64
 }
 
 // Plugs lists the plug-ins wanted so far, in the order they were asked for.
@@ -1626,7 +1662,11 @@ func (s *Session) Plugs() []PlugView {
 	s.mu.Unlock()
 	out := make([]PlugView, 0, len(ps))
 	for _, p := range ps {
-		v := PlugView{Name: p.name, Blocks: p.blocks.Load(), Late: p.late.Load(), Crashes: p.crashes.Load()}
+		v := PlugView{Name: p.name, Blocks: p.blocks.Load(), Late: p.late.Load(), Crashes: p.crashes.Load(),
+			LateBusy: p.lateBusy.Load(), LateOwed: p.lateOwed.Load(), LateSlow: p.lateSlow.Load()}
+		if w := p.busyWith.Load(); w != nil {
+			v.BusyWith = *w
+		}
 		p.evmu.Lock()
 		v.Preset = p.preset
 		if p.failed != nil {

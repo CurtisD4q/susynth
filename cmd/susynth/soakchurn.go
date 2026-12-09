@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"runtime/metrics"
 	"runtime/pprof"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -214,6 +215,7 @@ func (c *churn) probe(ctx context.Context) {
 // incident is a second with trouble in it: how much, what Ruby and the
 // collector were doing, and what had been done just before.
 type incident struct {
+	plugs   string        // which plug-ins' blocks were late, and why
 	machine time.Duration // the longest the machine kept susynth off the processor, then or the second before
 	steal   int64         // processor time a hypervisor took in that second, in ticks (-1: not known)
 	at      time.Duration
@@ -627,6 +629,18 @@ func (c *churn) crashOne(ctx context.Context) time.Duration {
 	return 30 * time.Second / time.Duration(max(1, len(pids)))
 }
 
+// lateByPlug is each plug-in's late blocks so far, by why.
+func (c *churn) lateByPlug() map[string][3]int64 {
+	out := map[string][3]int64{}
+	if c.plugs == nil {
+		return out
+	}
+	for _, v := range c.plugs.Plugs() {
+		out[v.Name] = [3]int64{v.LateBusy, v.LateOwed, v.LateSlow}
+	}
+	return out
+}
+
 // warmUp waits out a restarted plug-in's warming up: until a whole second
 // passes with no late block, or 5 s.
 func (c *churn) warmUp(ctx context.Context) {
@@ -660,6 +674,7 @@ func (c *churn) watch(ctx context.Context) {
 	}
 	c.probeGap.Store(0)
 	prevGap, prevSteal := time.Duration(0), stolen()
+	prevLate := c.lateByPlug()
 	for n := 0; ; n++ {
 		select {
 		case <-ctx.Done():
@@ -686,6 +701,33 @@ func (c *churn) watch(ctx context.Context) {
 				machine: max(gap, prevGap), steal: -1}
 			if steal >= 0 && prevSteal >= 0 {
 				in.steal = steal - prevSteal
+			}
+			if d.plugLate > 0 {
+				now := c.lateByPlug()
+				busy := map[string]string{}
+				for _, v := range c.plugs.Plugs() {
+					busy[v.Name] = v.BusyWith
+				}
+				var which []string
+				for name, n := range now {
+					was := prevLate[name]
+					if n[0]+n[1]+n[2] == was[0]+was[1]+was[2] {
+						continue
+					}
+					var why []string
+					for i, w := range []string{"asked something else", "still on an earlier block", "no answer in time"} {
+						if k := n[i] - was[i]; k > 0 {
+							why = append(why, fmt.Sprintf("%d %s", k, w))
+						}
+					}
+					if n[0] > was[0] {
+						why[0] += " (" + busy[name] + ")"
+					}
+					which = append(which, name+": "+strings.Join(why, ", "))
+				}
+				sort.Strings(which)
+				in.plugs = strings.Join(which, "; ")
+				prevLate = now
 			}
 			// trouble while the machine kept susynth off the processor is
 			// the machine's (told apart only by a probe above the render:
@@ -924,7 +966,11 @@ func (in incident) String() string {
 		parts = append(parts, fmt.Sprintf("%d dropouts (%s)", in.d.dropouts, strings.Join(why, ", ")))
 	}
 	if in.d.plugLate > 0 {
-		parts = append(parts, fmt.Sprintf("%d late plug-in blocks", in.d.plugLate))
+		p := fmt.Sprintf("%d late plug-in blocks", in.d.plugLate)
+		if in.plugs != "" {
+			p += " (" + in.plugs + ")"
+		}
+		parts = append(parts, p)
 	}
 	s := fmt.Sprintf("%5.0fs  %s", in.at.Seconds(), strings.Join(parts, ", "))
 	if in.excused {

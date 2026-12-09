@@ -646,6 +646,20 @@ func TestPresetLoadsBesideTheSound(t *testing.T) {
 		return l - l0, peak
 	}
 	play(10)
+	// its presets are listed beside the sound too, and all are told
+	var names []string
+	waitFor(t, "the presets to be listed", func() bool {
+		play(1)
+		list, ok := s.Presets("test synth")
+		names = names[:0]
+		for _, p := range list {
+			names = append(names, p.Name)
+		}
+		return ok
+	})
+	if got := strings.Join(names, ","); !strings.Contains(got, "Slow") || !strings.Contains(got, "Loud") || len(names) != 3 {
+		t.Fatalf("presets listed while it plays: %q", got)
+	}
 	s.Preset("test synth", "slow")
 	late, _ := play(60) // through the 400 ms it takes
 	if late > 4 {

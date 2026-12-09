@@ -922,8 +922,8 @@ A plug-in's sound comes four ways:
   plug-in lists presets when it has CLAP's preset-load (Surge XT and Six Sines do; Dexed
   and Odin 2 do not); a VST3 plug-in lists the `.vstpreset` files in the usual folders
   (`~/.vst3/presets/<vendor>/<plug-in>/`, `/usr/share/vst3/presets/…`, `VST3_PRESET_PATH`).
-  On Linux a CLAP plug-in goes on playing while a preset loads (it loads on a thread of its
-  own, as in a DAW); a VST3 plug-in, and any plug-in elsewhere, is silent until it is loaded.
+  On Linux a CLAP plug-in goes on playing while a preset loads, and while its presets are
+  listed (both on a thread of its own, as in a DAW); a VST3 plug-in, and any plug-in elsewhere, is silent until it is loaded.
 * **`preset:` with a file**: a `.vstpreset` for a VST3 plug-in, or a file the CLAP plug-in
   reads itself (an `.fxp` for Surge XT).
 * **`sfz:`**: `use_plugin sfz: "piano.sfz"` has the sfizz plug-in (VST3) play an SFZ
