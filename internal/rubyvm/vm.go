@@ -1,4 +1,4 @@
-// Package rubyvm runs real Ruby (CRuby 3.4 compiled to WebAssembly) inside a
+// Package rubyvm runs real Ruby (CRuby 4.0 compiled to WebAssembly) inside a
 // wazero sandbox, with susynth's Sonic Pi runtime loaded. Go talks to it over
 // stdin/stdout with one tab-separated line per message (see runtime.rb).
 //
@@ -30,9 +30,6 @@ import (
 
 //go:embed ruby.wasm.gz
 var rubyGz []byte
-
-//go:embed iter.rb
-var iterRB string
 
 //go:embed stdlib.rb
 var stdlibRB string
@@ -184,7 +181,7 @@ func (v *VM) boot() {
 }
 
 var (
-	rubyVersion = "3.4"
+	rubyVersion = "4.0"
 	instances   atomic.Int64 // module names must be unique within the runtime
 )
 
@@ -218,11 +215,16 @@ func compile(cacheDir string, status func(string)) (wazero.Runtime, wazero.Compi
 		compileError = err
 		return nil, nil, err
 	}
+	wasm = fastMemset(wasm)
 	status("compiling Ruby (first run only)…")
 	mod, err := rt.CompileModule(ctx, wasm)
 	if err != nil {
 		compileError = fmt.Errorf("compile Ruby: %w", err)
 		return nil, nil, compileError
+	}
+	if err := hostStubs(ctx, rt, mod); err != nil {
+		compileError = err
+		return nil, nil, err
 	}
 	compiled, compiledRT = mod, rt
 	return rt, mod, nil
@@ -252,11 +254,18 @@ func (v *VM) instantiate() error {
 	cfg := wazero.NewModuleConfig().
 		WithName(modName).
 		WithStdin(inR).WithStdout(outW).WithStderr(&stderr).
-		WithArgs("ruby", "--disable-gems", "-W0", "-e", iterRB+"\n"+stdlibRB+"\n"+runtimeRB)
+		WithStartFunctions("_initialize").WithArgs("ruby")
 	go func() {
-		// Ruby's exit, error or not, shows as its output ending: the next
+		// Ruby's end, error or not, shows as its output ending: the next
 		// exchange reports it, with what Ruby said on stderr
-		_, _ = rt.InstantiateModule(ctx, mod, cfg)
+		m, err := rt.InstantiateModule(ctx, mod, cfg)
+		if err == nil {
+			err = runRuby(ctx, m, rubyArgs(), stdlibRB+"\n"+runtimeRB)
+			_ = m.Close(context.Background())
+		}
+		if err != nil && ctx.Err() == nil {
+			fmt.Fprintln(&stderr, err)
+		}
 		outW.Close()
 	}()
 

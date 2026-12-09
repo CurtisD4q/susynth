@@ -2795,7 +2795,7 @@ rescue cls
   true
 end
 
-def run_code(code, **_o) = TOPLEVEL_BINDING.eval("using SusynthIter; " + code.to_s, "run_code", 1) && nil
+def run_code(code, **_o) = TOPLEVEL_BINDING.eval(code.to_s, "run_code", 1) && nil
 
 %i[run_file eval_file load_buffer load_example load_synthdef load_synthdefs].each do |m|
   define_method(m) do |*_a, **_o|
@@ -3045,9 +3045,7 @@ def __run(id, first, last, at, swap, code)
   $__swap = swap
   th = __spawn(:run, :main, nil, at) do
     __send("bpm", 60.0, format("%.6f", at)) if full # until the code's own use_bpm
-    # on the first line, so the lines keep their numbers: the code's
-    # iterators are the ones written in Ruby (iter.rb)
-    TOPLEVEL_BINDING.eval("using SusynthIter; " + slice, "buffer", first)
+    TOPLEVEL_BINDING.eval(slice, "buffer", first)
   end
   th.run_id = id.to_i
   __send("ran", id, first, last)
@@ -3058,39 +3056,6 @@ def __check(code)
 rescue SyntaxError => e
   __send("err", __syntax_line(e), "", __syntax_msg(e))
 end
-
-# A ring's iterators, with the iterators written in Ruby (iter.rb) in use:
-# a loop replaced while it sleeps inside (ring 60, 64).each leaves nothing
-# behind either. Enumerable's own would go through each in C.
-TOPLEVEL_BINDING.eval(<<~'RUBY', "ring-iterators")
-  using SusynthIter
-  class Ring
-    def each(&b) = b ? (@a.each(&b); self) : @a.each
-    def each_with_index(&b) = b ? (@a.each_with_index(&b); self) : @a.each_with_index
-    def reverse_each(&b) = b ? (@a.reverse_each(&b); self) : @a.reverse_each
-    def each_slice(n, &b) = b ? (@a.each_slice(n, &b); self) : @a.each_slice(n)
-    def each_cons(n, &b) = b ? (@a.each_cons(n, &b); self) : @a.each_cons(n)
-    def each_with_object(m, &b) = @a.each_with_object(m, &b)
-    def cycle(n = nil, &b) = @a.cycle(n, &b)
-    def map(&b) = @a.map(&b)
-    alias collect map
-    def flat_map(&b) = @a.flat_map(&b)
-    def select(&b) = @a.select(&b)
-    alias filter select
-    def reject(&b) = @a.reject(&b)
-    def find(*a, &b) = @a.find(*a, &b)
-    alias detect find
-    def find_index(*a, &b) = @a.find_index(*a, &b)
-    def any?(*a, &b) = @a.any?(*a, &b)
-    def all?(*a, &b) = @a.all?(*a, &b)
-    def none?(*a, &b) = @a.none?(*a, &b)
-    def take_while(&b) = @a.take_while(&b)
-  end
-RUBY
-
-# __unrefined calls a method as Ruby's own, not the one written in Ruby
-# (iter.rb), for the test that the two do the same.
-def __unrefined(obj, meth, *args, &blk) = obj.__send__(meth, *args, &blk)
 
 def __main
   while (line = $stdin.gets)

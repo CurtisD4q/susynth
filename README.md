@@ -52,13 +52,13 @@ The screenshots were taken in a terminal 120 columns wide, with audio off (so th
 
 ```
   terminal UI (Go)  ──code──▶  live (Go middleman)  ──"run" / "advance to t"──▶  Ruby sandbox
-        ▲                         │        ▲                                      (CRuby 3.4 in
+        ▲                         │        ▲                                      (CRuby 4.0 in
         │ tracks, errors, puts    │        └──── timed notes, errors, puts ─────  WebAssembly)
         │                         ▼
         └──────────────── audio engine (Go) ──▶ sound card / WAV / MIDI / OSC
 ```
 
-* **Real Ruby.** Your code runs in CRuby 3.4, compiled to WebAssembly and run by
+* **Real Ruby.** Your code runs in CRuby 4.0, compiled to WebAssembly and run by
   [wazero](https://github.com/tetratelabs/wazero), a pure-Go runtime. Everything Ruby can
   do works: methods, `define`, blocks, `each`/`map`, hashes, string interpolation, classes.
 * **Sandboxed.** The Ruby side has no network and no file system. It can only make sound.
@@ -117,7 +117,7 @@ To **run** a prebuilt binary:
 | Operating system | Yes | Linux (x86-64 or ARM64): where susynth is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, installed on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
-| Disk space | Yes | About 20 MB for the program, plus about 85 MB of cache the first time Ruby is compiled. |
+| Disk space | Yes | About 55 MB for the program, plus about 75 MB of cache the first time Ruby is compiled. |
 | Ruby, SuperCollider, Sonic Pi | No | Ruby is built in. No other music software is needed. |
 | Your own samples | Optional | `.wav` (8/16/24/32-bit or float), `.flac`, `.aiff`, `.mp3` or `.ogg` files in the samples folder. |
 | Plug-ins | Optional | CLAP plug-ins (Linux, macOS) and VST3 plug-ins (Linux). |
@@ -163,7 +163,7 @@ susynth devices                     # audio outputs and MIDI devices
 ```
 
 **First launch:** Ruby is compiled to machine code the first time (about 10–15 s, cached in
-`~/.cache/susynth/ruby`, roughly 85 MB). The editor opens at once and Ruby warms up in the
+`~/.cache/susynth/ruby`, roughly 75 MB). The editor opens at once and Ruby warms up in the
 background; code you run before it is ready plays as soon as it is. Later launches start Ruby
 in about a second.
 
@@ -1443,19 +1443,17 @@ make dist     # archives for linux amd64/arm64, macOS amd64/arm64, windows amd64
 make test     # vet + tests (the race detector needs CGO_ENABLED=1)
 ```
 
-Binaries are about 15 MB, most of which is the compressed Ruby (`internal/rubyvm/ruby.wasm.gz`,
+Binaries are about 55 MB, 5 MB of which is the compressed Ruby (`internal/rubyvm/ruby.wasm.gz`,
 provenance and licences in `internal/rubyvm/LICENSES`).
 
 ### Libraries
 
 * [wazero](https://github.com/tetratelabs/wazero) v1.11 (Apache-2.0): runs the Ruby sandbox.
-* [ruby.wasm](https://github.com/ruby/ruby.wasm) 2.7.1 build of CRuby 3.4.1 (Ruby/BSD; MIT).
-  In this build, leaving a block early (a `break`, a `return`, an error, or a loop replaced
-  while it sleeps) leaves 24 KB behind for good when the block was called by an iterator
-  written in C, so in a set's code `each`, `map`, `each_with_index`, `find` and their kin on
-  arrays, hashes, rings and whole-number ranges are written in Ruby
-  (`internal/rubyvm/iter.rb`). A chain through an Enumerator (`each.with_index`) is still
-  Ruby's own.
+* [ruby.wasm](https://github.com/ruby/ruby.wasm) 2.10.1 build of CRuby 4.0.0 (Ruby/BSD; MIT;
+  the third-party parts of the build are listed in `internal/rubyvm/LICENSES`). Earlier builds
+  left about 24 KB behind each time a block was left early through C (a `break` out of `each`,
+  a `throw`, a loop replaced while it slept inside `each`), and ended Ruby after several
+  hundred exceptions in one loop; CRuby 4.0 has the fix for both.
 * [oto](https://github.com/ebitengine/oto) v3.5.1 for audio output, with purego, jfreymuth/pulse
   and x/sys.
 * [min-kit](https://github.com/CurtisD4q/min-kit), pmin's terminal interface kit: it runs

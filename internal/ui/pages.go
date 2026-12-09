@@ -545,7 +545,7 @@ var helpLines = []helpLine{
 	{key: "^K", text: "delete the current line"},
 	{text: "Copies also go to the system clipboard in terminals that support it (OSC 52)."},
 	{text: ""},
-	{head: true, text: "THE LANGUAGE  (Sonic Pi, running in real Ruby 3.4)"},
+	{head: true, text: "THE LANGUAGE  (Sonic Pi, running in real Ruby 4.0)"},
 	{key: "live_loop :name do", text: "a loop that runs forever; re-run it to change it on its next pass"},
 	{key: "  play :e3", text: "a note: :c4 :fs3 :eb2 or MIDI 60; chords: play chord(:e3, :minor)"},
 	{key: "  sample :bd_haus", text: "a sample (see the Sounds page); sample :mybank, 2 for your own"},

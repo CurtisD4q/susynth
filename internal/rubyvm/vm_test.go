@@ -1,7 +1,10 @@
 package rubyvm
 
 import (
+	"bytes"
+	"compress/gzip"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -921,5 +924,46 @@ end`, 6.5)
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q in what was told: %s", want, all)
 		}
+	}
+}
+
+// A loop that raises and rescues errors keeps running: in the ruby.wasm
+// before 2.10 (CRuby 3.4.1), every raise inside a fiber, which every loop
+// is, used up part of something that was never given back, and after
+// several hundred Ruby itself ended with "stack level too deep".
+func TestALoopCanRescueAsOftenAsItLikes(t *testing.T) {
+	v := vm(t)
+	evs, other := run(t, v, "live_loop :t do\n  100.times { begin; raise ArgumentError; rescue ArgumentError; end }\n  play 60\n  sleep 0.25\nend\n", 5)
+	for _, m := range other {
+		if m.Kind() == "err" {
+			t.Fatalf("%v", m)
+		}
+	}
+	// 2,000 raises over 20 passes, each pass ending in a note
+	if len(evs) < 20 {
+		t.Fatalf("the loop played %d notes in 20 passes", len(evs))
+	}
+}
+
+// The embedded Ruby's memset is the one memset.go replaces with
+// memory.fill: a new build of Ruby needs its memset found again.
+func TestMemsetIsReplaced(t *testing.T) {
+	zr, err := gzip.NewReader(bytes.NewReader(rubyGz))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wasm, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := fastMemset(wasm)
+	if len(got) >= len(wasm) || !bytes.Contains(got, append([]byte{byte(len(memsetBody))}, memsetBody...)) {
+		t.Fatalf("memset was not replaced (%d bytes before, %d after)", len(wasm), len(got))
+	}
+	if again := fastMemset(got); len(again) != len(got) {
+		t.Fatal("memset was replaced twice")
+	}
+	if got := fastMemset(append([]byte{}, wasm[:len(wasm)/2]...)); len(got) != len(wasm)/2 {
+		t.Fatal("a module cut short was changed")
 	}
 }

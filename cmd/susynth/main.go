@@ -82,7 +82,7 @@ flags (render, midi):
   -stems       render: also write one WAV per live_loop or thread
                (set-name.TRACK.wav), lined up with the full mix
 
-Code runs in real Ruby (3.4) inside a sandbox. The first run compiles Ruby,
+Code runs in real Ruby (4.0) inside a sandbox. The first run compiles Ruby,
 which takes a while; later runs start in about a second.
 `
 

@@ -274,10 +274,12 @@ func TestRunAgainDoesNotGrowRubysMemory(t *testing.T) {
 		"live_loop :keys do\n  play_pattern_timed [:e3, :g3, :b3, :d4], [0.5]\nend\n" +
 		"live_loop :lead do\n  play scale(:e4, :minor_pentatonic).choose\n  sleep 0.5\nend\n" +
 		// as Sonic Pi code is written: asleep inside each when it is replaced,
-		// and leaving each early (iter.rb)
+		// and leaving blocks early every way there is (the ruby.wasm before
+		// 2.10 left 24 KB behind for each, and a fiber that raised a few
+		// hundred times took Ruby down)
 		"live_loop :arp do\n  [60, 64, 67, 72].each do |n|\n    play n\n    sleep 0.5\n  end\nend\n" +
 		"live_loop :rings do\n  (ring 48, 52, 55).each_with_index do |n, i|\n    play n\n    sleep 0.5\n  end\nend\n" +
-		"live_loop :pick do\n  (1..8).each { |i| break if i > 2 }\n  {a: 1, b: 2}.each { |k, v| break }\n  play [:c5, :e5].find { |n| n == :e5 }\n  sleep 0.25\nend\n"
+		"live_loop :pick do\n  (1..8).each { |i| break if i > 2 }\n  {a: 1, b: 2}.each { |k, v| break }\n  [1, 2].each_with_index.map { |x, i| break }\n  catch(:x) { throw :x }\n  begin; [1].each { raise ArgumentError }; rescue ArgumentError; end\n  play [:c5, :e5].find { |n| n == :e5 }\n  sleep 0.25\nend\n"
 	s.Run(code, 0)
 	clock(e, s, 1)
 	again := func(n int) {
