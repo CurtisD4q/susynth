@@ -18,6 +18,7 @@ import (
 	"github.com/susynth/susynth/internal/engine"
 	"github.com/susynth/susynth/internal/live"
 	"github.com/susynth/susynth/internal/plughost"
+	"github.com/susynth/susynth/internal/rt"
 )
 
 // What a player does to a set while it plays, for soak to do at the same
@@ -147,12 +148,22 @@ type churn struct {
 
 	mu       sync.Mutex
 	excused  trouble       // in the moments after a switch or a crash, where it is expected
+	machines trouble       // in seconds when the machine kept susynth off the processor (probe)
 	gaps     time.Duration // time with no output, while switching
 	problems []string
 	samples  []health
 
 	switching atomic.Bool
 	excusing  atomic.Bool
+
+	// the probe: a thread above the render's priority that only sleeps a
+	// millisecond at a time. A long gap between two of its wakings is the
+	// machine keeping susynth off the processor (a hypervisor taking the
+	// time, the kernel throttling real-time threads): nothing susynth did.
+	probeGap  atomic.Int64 // the longest gap since watch last looked, ns
+	probeRT   atomic.Bool  // it has real-time priority: its gaps are the machine's
+	stalls    int          // seconds with a gap over stallGap
+	stallLong time.Duration
 
 	acts      []act       // what was done, the latest last
 	incidents []incident  // each second with trouble in it
@@ -177,9 +188,34 @@ type act struct {
 	what string
 }
 
+// stallGap is how long off the processor counts as the machine's doing:
+// longer than a block of sound, and than any pause of susynth's own.
+const stallGap = 15 * time.Millisecond
+
+// probe measures how long the machine keeps a thread that asks for
+// nothing off the processor, until ctx ends.
+func (c *churn) probe(ctx context.Context) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	restore, err := rt.Realtime(rt.Render + 1)
+	defer restore()
+	c.probeRT.Store(err == nil)
+	last := time.Now()
+	for ctx.Err() == nil {
+		rt.SleepUntil(last.Add(time.Millisecond))
+		now := time.Now()
+		if gap := int64(now.Sub(last)); gap > c.probeGap.Load() {
+			c.probeGap.Store(gap)
+		}
+		last = now
+	}
+}
+
 // incident is a second with trouble in it: how much, what Ruby and the
 // collector were doing, and what had been done just before.
 type incident struct {
+	machine time.Duration // the longest the machine kept susynth off the processor, then or the second before
+	steal   int64         // processor time a hypervisor took in that second, in ticks (-1: not known)
 	at      time.Duration
 	d       trouble
 	drops   [engine.DropOutput + 1]int
@@ -276,6 +312,7 @@ func (c *churn) run(ctx context.Context) {
 	if c.o.swap > 0 || c.o.crash > 0 {
 		go c.disrupt(ctx)
 	}
+	go c.probe(ctx)
 	go c.watch(ctx)
 }
 
@@ -621,6 +658,8 @@ func (c *churn) watch(ctx context.Context) {
 	if c.seq != nil {
 		c.seq.TakeTiming()
 	}
+	c.probeGap.Store(0)
+	prevGap, prevSteal := time.Duration(0), stolen()
 	for n := 0; ; n++ {
 		select {
 		case <-ctx.Done():
@@ -632,13 +671,28 @@ func (c *churn) watch(ctx context.Context) {
 		if c.seq != nil {
 			rt = c.seq.TakeTiming()
 		}
+		gap, steal := time.Duration(c.probeGap.Swap(0)), stolen()
 		c.mu.Lock()
+		if gap > stallGap {
+			c.stalls++
+			c.stallLong = max(c.stallLong, gap)
+		}
 		c.ruby.Steps += rt.Steps
 		c.ruby.Behind += rt.Behind
 		c.ruby.StepMax = max(c.ruby.StepMax, rt.StepMax)
 		c.ruby.LockWaitMax = max(c.ruby.LockWaitMax, rt.LockWaitMax)
 		if d := tr.minus(prevT); d != (trouble{}) {
-			in := incident{at: time.Since(c.start), d: d, ruby: rt, gcs: st.GCs - prevSt.GCs, excused: c.excusing.Load()}
+			in := incident{at: time.Since(c.start), d: d, ruby: rt, gcs: st.GCs - prevSt.GCs, excused: c.excusing.Load(),
+				machine: max(gap, prevGap), steal: -1}
+			if steal >= 0 && prevSteal >= 0 {
+				in.steal = steal - prevSteal
+			}
+			// trouble while the machine kept susynth off the processor is
+			// the machine's (told apart only by a probe above the render:
+			// at ordinary priority its gaps could be susynth's own work)
+			if !in.excused && in.machine > stallGap && c.probeRT.Load() {
+				c.machines = c.machines.plus(d)
+			}
 			for i := range in.drops {
 				in.drops[i] = st.DropsBy[i] - prevSt.DropsBy[i]
 			}
@@ -646,7 +700,7 @@ func (c *churn) watch(ctx context.Context) {
 			c.incidents = append(c.incidents, in)
 		}
 		c.mu.Unlock()
-		prevT, prevSt = tr, st
+		prevT, prevSt, prevGap, prevSteal = tr, st, gap, steal
 		if b := st.Blocks; b != last || c.switching.Load() {
 			last, lastAt = b, time.Now()
 		} else if since := time.Since(lastAt); since > 3*time.Second && !dumped {
@@ -775,6 +829,18 @@ func (c *churn) report() {
 		fmt.Printf("  expected        %d dropouts, %d late notes, %d late plug-in blocks: in the moments after a switch or a crash\n",
 			c.excused.dropouts, c.excused.late, c.excused.plugLate)
 	}
+	if c.machines != (trouble{}) {
+		fmt.Printf("  the machine's   %d dropouts, %d late notes, %d late plug-in blocks: in seconds when it kept susynth off the processor\n",
+			c.machines.dropouts, c.machines.late, c.machines.plugLate)
+	}
+	if c.stalls > 0 {
+		how := "a thread above the render's priority that only sleeps"
+		if !c.probeRT.Load() {
+			how = "a thread that only sleeps, at ordinary priority (so it may have been susynth's own work)"
+		}
+		fmt.Printf("  the machine     kept susynth off the processor for over %d ms in %d seconds, the longest %s (measured by %s)\n",
+			stallGap.Milliseconds(), c.stalls, round(c.stallLong), how)
+	}
 	if c.ruby.Steps > 0 {
 		fmt.Printf("  Ruby            %d steps of its clock, the longest %s · behind the audio %d times · waited for a run up to %s\n",
 			c.ruby.Steps, round(c.ruby.StepMax), c.ruby.Behind, round(c.ruby.LockWaitMax))
@@ -807,6 +873,7 @@ func (c *churn) brief() string {
 	s := fmt.Sprintf("  churn rerun %d stop %d mixin %d moves %d plug %d preset %d crash %d switch %d excused %d/%d/%d",
 		c.reruns, c.stopped, c.mixedIn, c.moves, c.plugMoves, c.presets, c.crashes, c.switches,
 		c.excused.dropouts, c.excused.late, c.excused.plugLate)
+	s += fmt.Sprintf(" machine %d/%d/%d stalls %d", c.machines.dropouts, c.machines.late, c.machines.plugLate, c.stalls)
 	if q, ok := growth(c.samples); ok {
 		s += fmt.Sprintf("  goroutines %d,%d,%d heap %.0f,%.0f,%.0f MB ruby %.0f,%.0f,%.0f MB", q[0].goroutines, q[1].goroutines, q[2].goroutines,
 			q[0].heapMB, q[1].heapMB, q[2].heapMB, q[0].rubyMB, q[1].rubyMB, q[2].rubyMB)
@@ -862,6 +929,12 @@ func (in incident) String() string {
 	s := fmt.Sprintf("%5.0fs  %s", in.at.Seconds(), strings.Join(parts, ", "))
 	if in.excused {
 		s += " [expected]"
+	}
+	if in.machine > stallGap {
+		s += fmt.Sprintf(" · THE MACHINE kept susynth off the processor %s", round(in.machine))
+		if in.steal > 0 {
+			s += fmt.Sprintf(" (a hypervisor took %d ms)", in.steal*10)
+		}
 	}
 	s += fmt.Sprintf(" · Ruby: longest step %s%s, waited %s, behind %d", round(in.ruby.StepMax), stepWhy(in.ruby), round(in.ruby.LockWaitMax), in.ruby.Behind)
 	if in.gcs > 0 {

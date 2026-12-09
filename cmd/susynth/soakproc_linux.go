@@ -50,3 +50,22 @@ func openFiles() int {
 	}
 	return len(fds)
 }
+
+// stolen is the processor time a hypervisor has taken from this machine,
+// in ticks (-1: not known).
+func stolen() int64 {
+	b, err := os.ReadFile("/proc/stat")
+	if err != nil {
+		return -1
+	}
+	line, _, _ := strings.Cut(string(b), "\n")
+	f := strings.Fields(line)
+	if len(f) < 9 {
+		return -1
+	}
+	n, err := strconv.ParseInt(f[8], 10, 64)
+	if err != nil {
+		return -1
+	}
+	return n
+}

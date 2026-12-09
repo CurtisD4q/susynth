@@ -250,3 +250,43 @@ func TestMixInDoesNotHoldRuby(t *testing.T) {
 		t.Error("tracks that start from now on would still start muted")
 	}
 }
+
+// Ruby's memory stays put however many times the code is run again. In
+// WebAssembly an exception that passes over a catch (or a C iterator such
+// as each) on its way out leaves 23 KB behind for good, and each loop a
+// run replaces is ended by one. Every thread ran inside a catch, so every
+// run of a five-loop set left about 115 KB, without end.
+func TestRunAgainDoesNotGrowRubysMemory(t *testing.T) {
+	if testing.Short() {
+		t.Skip("120 runs of a set")
+	}
+	v := vm(t)
+	e := engine.New()
+	s := New(v, e)
+	defer s.Stop(true)
+	code := "use_bpm 120\n" +
+		"live_loop :kick do\n  sample :bd_haus\n  sleep 1\nend\n" +
+		"live_loop :hats do\n  4.times { sample :drum_cymbal_closed, amp: 0.3; sleep 0.25 }\nend\n" +
+		"live_loop :bass do\n  with_fx :lpf, cutoff: 80 do\n    play :e1, release: 0.2\n    sleep 2\n  end\nend\n" +
+		"live_loop :keys do\n  play_pattern_timed [:e3, :g3, :b3, :d4], [0.5]\nend\n" +
+		"live_loop :lead do\n  play scale(:e4, :minor_pentatonic).choose\n  sleep 0.5\nend\n"
+	s.Run(code, 0)
+	clock(e, s, 1)
+	again := func(n int) {
+		for i := 0; i < n; i++ {
+			s.Run(code, 0)
+			clock(e, s, e.Now()+0.7)
+		}
+	}
+	again(60) // Ruby's memory only grows: let what it uses over and over settle
+	before := v.Memory()
+	again(60)
+	if grew := int64(v.Memory()) - int64(before); grew > 3<<20 {
+		t.Errorf("Ruby's memory grew by %.1f MB over 60 runs of the same code", float64(grew)/(1<<20))
+	}
+	for _, nn := range s.Notes() {
+		if nn.Kind == "err" {
+			t.Fatalf("the code has an error: %s", nn.Text)
+		}
+	}
+}

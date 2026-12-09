@@ -914,7 +914,9 @@ func (p *plug) syncPreset() {
 		return
 	}
 	if p.life.State().Sounding() {
-		p.askLatency() // another sound may be later, or less late
+		p.asking.Store(true) // a short question: a block wanted meanwhile waits for it
+		p.askLatency()       // another sound may be later, or less late
+		p.asking.Store(false)
 	}
 }
 
@@ -925,7 +927,12 @@ func (p *plug) syncPreset() {
 // quarter of a second for some of Surge XT's. The caller holds the lock,
 // and holds it again after.
 func (p *plug) presetBeside(what string) error {
-	if _, err := p.ask(5*time.Second, "presetbg\t1\t%s", what); err != nil {
+	// starting it is a short question: a block wanted meanwhile waits the
+	// moment it takes (asking), where it would be given up as late
+	p.asking.Store(true)
+	_, err := p.ask(5*time.Second, "presetbg\t1\t%s", what)
+	p.asking.Store(false)
+	if err != nil {
 		return err
 	}
 	<-p.lock // blocks are asked for as usual while it loads

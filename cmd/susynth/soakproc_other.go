@@ -9,3 +9,4 @@ import "errors"
 func plugHelpers() []int   { return nil }
 func killHelper(int) error { return errors.New("not on this system") }
 func openFiles() int       { return -1 }
+func stolen() int64        { return -1 }

@@ -134,3 +134,20 @@ func TestSoakNotesOnceEach(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// A second with trouble in it says when the machine had kept susynth off
+// the processor, and how much of that a hypervisor took.
+func TestSoakIncidentNamesTheMachine(t *testing.T) {
+	in := incident{at: 86 * time.Second, d: trouble{dropouts: 1}, machine: 31 * time.Millisecond, steal: 3}
+	in.drops[engine.DropOutput] = 1
+	got := in.String()
+	for _, want := range []string{"1 dropouts (output 1)", "THE MACHINE kept susynth off the processor 31 ms", "a hypervisor took 30 ms"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q lacks %q", got, want)
+		}
+	}
+	quiet := incident{at: time.Second, d: trouble{late: 2}, machine: 2 * time.Millisecond}
+	if strings.Contains(quiet.String(), "MACHINE") {
+		t.Errorf("a 2 ms gap was called the machine's: %q", quiet.String())
+	}
+}

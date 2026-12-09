@@ -215,7 +215,7 @@ wait:
 	errs := printNotes(in, onceEach(seq.Notes()))
 	// what was expected (just after a switch or a crash) is not held against the sound
 	ch.mu.Lock()
-	ex, gaps := ch.excused, ch.gaps
+	ex, gaps := ch.excused.plus(ch.machines), ch.gaps
 	ch.mu.Unlock()
 	underruns, lateHits := st.Underruns-ex.dropouts, st.LateHits-ex.late
 	plugLate -= ex.plugLate

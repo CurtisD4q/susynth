@@ -68,6 +68,20 @@ end
 
 class SusynthStop < Exception; end
 
+# SusynthNoSleep is raised in a thread that runs on without sleeping, to
+# abandon it (the guard below). It was a throw, to a catch around every
+# thread: but in WebAssembly an exception that passes over a catch on its
+# way out leaves that catch's 23 KB of memory behind for good, and every
+# loop a run of the code replaces is ended by one (__end_fiber). That was
+# 23 KB for each loop of every run, for as long as susynth ran.
+class SusynthNoSleep < Exception; end
+
+# One of each is made, and raised again each time: an exception kept after
+# it is rescued (ruby.wasm keeps some, backtrace and all, from stale words
+# in memory it reads conservatively) is then at most these two.
+$__stop_exc = SusynthStop.new
+$__nosleep_exc = SusynthNoSleep.new
+
 class SusynthThread
   attr_accessor :name, :kind, :time, :fiber, :ctx, :block, :next_block, :next_ctx,
                 :slept, :alive, :wait_from, :wait_for, :seq, :cue_val, :start,
@@ -115,7 +129,7 @@ $__guard = TracePoint.new(:line, :call, :b_call) do |tp|
   $__nosleep_line = tp.lineno
   $__nosleep_n = 0
   tp.disable
-  throw :susynth_nosleep
+  raise $__nosleep_exc
 end
 
 # An empty `while true; end` never changes line and never calls a method, so
@@ -131,7 +145,7 @@ def __tick
   $__nosleep_hit = true
   $__nosleep_line = __buffer_line(caller_locations(1, 12))
   $__nosleep_n = 0
-  throw :susynth_nosleep
+  raise $__nosleep_exc
 end
 
 def __walk_spins(node, edits)
@@ -278,15 +292,14 @@ def __spawn(kind, name, parent, at, ctx: nil, &body)
   th.ctx = ctx || __inherit(pc, kind == :run ? SPRng.new : pc[:rng].child)
   th.fiber = Fiber.new do
     begin
-      catch(:susynth_nosleep) { body.call(th) }
-      if $__nosleep_hit
-        line = $__nosleep_line.to_i
-        $__nosleep_hit = false
-        where = th.kind == :loop ? "live_loop :#{th.name}: " : ""
-        __send("err", line, __tname(th), where + "did not sleep: add a sleep inside the loop")
-        __loop_fallback(th) if th.kind == :loop
-      end
+      body.call(th)
     rescue SusynthStop
+    rescue SusynthNoSleep
+      line = $__nosleep_line.to_i
+      $__nosleep_hit = false
+      where = th.kind == :loop ? "live_loop :#{th.name}: " : ""
+      __send("err", line, __tname(th), where + "did not sleep: add a sleep inside the loop")
+      __loop_fallback(th) if th.kind == :loop
     rescue Exception => e
       __report(e, th)
     end
@@ -320,7 +333,7 @@ def __end_fiber(th)
   cur = $__cur
   $__cur = nil # nothing it does while it unwinds is played
   begin
-    f.raise(SusynthStop)
+    f.raise($__stop_exc)
   rescue FiberError, SusynthStop
     # a fiber that never started has no stack to give back
   ensure
@@ -625,7 +638,7 @@ def __loop_body(me, opts)
     begin
       me.block.call(me.iteration)
       raise "did not sleep: add a sleep inside the loop" unless me.slept
-    rescue SusynthStop
+    rescue SusynthStop, SusynthNoSleep
       raise
     rescue Exception => e
       __report(e, me)
@@ -1717,19 +1730,29 @@ end
 
 def play_chord(notes, **opts) = play(notes.to_a, **opts)
 
+# These two sleep between notes, so a loop is often stopped in the middle
+# of one. They walk the notes with while, not each: an exception that ends
+# a replaced loop (__end_fiber) and passes over each on its way out leaves
+# 23 KB behind for good in WebAssembly.
 def play_pattern(notes, **opts)
-  notes.to_a.each do |n|
-    play(n, **opts)
+  ns = notes.to_a
+  i = 0
+  while i < ns.size
+    play(ns[i], **opts)
     sleep 1
+    i += 1
   end
   nil
 end
 
 def play_pattern_timed(notes, times, **opts)
   ts = times.is_a?(Numeric) ? [times] : times.to_a
-  notes.to_a.each_with_index do |n, i|
-    play(n, **opts)
+  ns = notes.to_a
+  i = 0
+  while i < ns.size
+    play(ns[i], **opts)
     sleep ts[i % ts.size]
+    i += 1
   end
   nil
 end
