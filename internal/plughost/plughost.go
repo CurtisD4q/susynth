@@ -209,7 +209,7 @@ func Serve(in io.Reader, out io.Writer) error {
 		if f[0] == "" {
 			continue
 		}
-		slow := rtErr == nil && f[0] != "tick"
+		slow := rtErr == nil && !h.short(f)
 		if slow {
 			dropRT()
 		}
@@ -267,6 +267,40 @@ func (h *host) attend() (restarted bool) {
 		}
 	}
 	return restarted
+}
+
+// short reports whether a command is a block of sound or one of the short
+// questions put between two blocks (a value, a piece of a description, how
+// a preset is coming on): those are answered at real-time priority, as the
+// blocks are. At ordinary priority, on a busy computer, the answer to one
+// could wait its turn for longer than the next block waits (10 ms), and
+// that block was late.
+func (h *host) short(f []string) bool {
+	switch f[0] {
+	case "tick", "presetpoll", "value", "text", "latency":
+		return true
+	case "describe", "values":
+		// a piece of 2 ms, once the plug-in's controls have been read:
+		// reading them the first time can take long
+		if len(f) < 2 {
+			return false
+		}
+		k, _ := strconv.Atoi(f[1])
+		_, read := h.params[k]
+		return read
+	case "presetbg", "presetsbg":
+		// only started here, when the work goes to a thread of its own
+		if len(f) < 2 || (f[0] == "presetbg" && len(f) > 2 && strings.HasPrefix(f[2], "sfz:")) {
+			return false
+		}
+		in, err := h.inst(f[1])
+		if err != nil {
+			return false
+		}
+		b, ok := in.(interface{ LoadsPresetsBeside() bool })
+		return ok && b.LoadsPresetsBeside()
+	}
+	return false
 }
 
 // latency is how many frames late the plug-in's sound comes out.

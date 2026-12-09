@@ -76,7 +76,7 @@ type plug struct {
 	h    *helper.Helper
 	// asking is set while the lock is held for a short question (between):
 	// a block of sound waits for it to be answered rather than go silent.
-	asking atomic.Bool
+	asking atomic.Int32
 	// ticked is told each time a block of sound has been made: right after,
 	// the helper is idle for the longest, the time to ask it something.
 	ticked chan struct{}
@@ -128,6 +128,7 @@ type plug struct {
 	lateBusy, lateOwed, lateSlow atomic.Int64
 	asked                        atomic.Pointer[string] // the last thing asked of the helper
 	busyWith                     atomic.Pointer[string] // what it was being asked when a block was last late for it
+	askedAt, busyFor             atomic.Int64           // when that was asked, and how long before the block gave up (ns)
 
 	sent bool // the Tick in hand asked it for a block
 	out  []float32
@@ -593,8 +594,8 @@ func (s *Session) Presets(name string) (list []plugin.Preset, ok bool) {
 	}
 	if atomic.CompareAndSwapInt32(&p.presetsGot, 0, 1) {
 		read := func() {
-			p.lock <- struct{}{}
-			defer func() { <-p.lock }()
+			release := p.short(7)
+			defer release()
 			var lines []string
 			var err error
 			if p.life.State().Sounding() && !s.cfg.Wait && p.h.Version() >= 7 {
@@ -889,8 +890,8 @@ func (s *Session) Preset(name, path string) {
 // kickPreset loads p's preset if it is not the one loaded.
 func (s *Session) kickPreset(p *plug) {
 	apply := func() {
-		p.lock <- struct{}{}
-		defer func() { <-p.lock }()
+		release := p.short(6)
+		defer release()
 		if p.life.State().Sounding() {
 			p.syncPreset()
 		}
@@ -926,9 +927,28 @@ func (p *plug) syncPreset() {
 		return
 	}
 	if p.life.State().Sounding() {
-		p.asking.Store(true) // a short question: a block wanted meanwhile waits for it
-		p.askLatency()       // another sound may be later, or less late
-		p.asking.Store(false)
+		p.asking.Add(1) // a short question: a block wanted meanwhile waits for it
+		p.askLatency()  // another sound may be later, or less late
+		p.asking.Add(-1)
+	}
+}
+
+// short takes the plug-in's lock for work that goes beside the sound
+// when the helper can do that (its protocol is at least version; see
+// beside): then all that is done with the lock held is short, and it is
+// counted in asking from before the lock is asked for until it is let go,
+// so no block finds the lock taken and gives up at once.
+func (p *plug) short(version int) (release func()) {
+	beside := p.life.State().Sounding() && !p.s.cfg.Wait && p.h != nil && p.h.Version() >= version
+	if beside {
+		p.asking.Add(1)
+	}
+	p.lock <- struct{}{}
+	return func() {
+		<-p.lock
+		if beside {
+			p.asking.Add(-1)
+		}
 	}
 }
 
@@ -948,16 +968,20 @@ func (p *plug) presetBeside(what string) error {
 // what presetpoll tells when it is done, less its last line. The caller
 // holds the lock, and holds it again after.
 func (p *plug) beside(limit time.Duration, format string, a ...any) ([]string, error) {
-	// starting it is a short question: a block wanted meanwhile waits the
-	// moment it takes (asking), where it would be given up as late
-	p.asking.Store(true)
+	// starting it is a short question, and so is all the caller does with
+	// the lock before and after (it counts itself in asking, see short): a
+	// block wanted meanwhile waits the moment it takes, where it would be
+	// given up as late
 	_, err := p.ask(5*time.Second, format, a...)
-	p.asking.Store(false)
 	if err != nil {
 		return nil, err
 	}
 	<-p.lock // blocks are asked for as usual while it loads
-	defer func() { p.lock <- struct{}{} }()
+	p.asking.Add(-1)
+	defer func() {
+		p.asking.Add(1)
+		p.lock <- struct{}{}
+	}()
 	deadline := time.Now().Add(limit)
 	for {
 		time.Sleep(20 * time.Millisecond)
@@ -1104,6 +1128,7 @@ func (p *plug) ask(wait time.Duration, format string, a ...any) ([]string, error
 	}
 	verb, _, _ := strings.Cut(format, "\t")
 	p.asked.Store(&verb)
+	p.askedAt.Store(time.Now().UnixNano())
 	if err := p.h.Send(fmt.Sprintf(format, a...)); err != nil {
 		return nil, err
 	}
@@ -1313,6 +1338,7 @@ func (s *Session) Tick(frames int) {
 			p.late.Add(1)
 			p.lateBusy.Add(1)
 			p.busyWith.Store(p.asked.Load())
+			p.busyFor.Store(time.Now().UnixNano() - p.askedAt.Load())
 			s.blocks.Add(1)
 			s.late.Add(1)
 			continue // being saved or restored: silent for this block
@@ -1390,7 +1416,7 @@ func (p *plug) take(wait bool, until time.Time) bool {
 		return true
 	default:
 	}
-	if !p.asking.Load() {
+	if p.asking.Load() <= 0 {
 		return false
 	}
 	t := time.NewTimer(min(time.Until(until), 2*chunkWait))
@@ -1426,11 +1452,13 @@ func (p *plug) between(fn func()) {
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
+	// counted before the lock is asked for and until it is let go: a
+	// block that finds the lock taken must find the count there too
+	p.asking.Add(1)
 	p.lock <- struct{}{}
-	p.asking.Store(true)
 	defer func() {
-		p.asking.Store(false)
 		<-p.lock
+		p.asking.Add(-1)
 	}()
 	fn()
 }
@@ -1455,6 +1483,7 @@ func (s *Session) Process(name string, buf, side []float32) bool {
 	}
 	if !p.take(s.cfg.Wait, time.Now().Add(s.cfg.Late)) {
 		p.busyWith.Store(p.asked.Load())
+		p.busyFor.Store(time.Now().UnixNano() - p.askedAt.Load())
 		return late(&p.lateBusy) // being saved or restored
 	}
 	defer func() {
@@ -1651,7 +1680,8 @@ type PlugView struct {
 	// of the late ones: the plug-in was being asked something else, was
 	// still making an earlier block, or did not answer in time
 	LateBusy, LateOwed, LateSlow int64
-	BusyWith                     string // what it was being asked, the last time
+	BusyWith                     string        // what it was being asked, the last time
+	BusyFor                      time.Duration // and how long ago it had been asked, when the block gave up
 	Crashes                      int64
 }
 
@@ -1666,6 +1696,7 @@ func (s *Session) Plugs() []PlugView {
 			LateBusy: p.lateBusy.Load(), LateOwed: p.lateOwed.Load(), LateSlow: p.lateSlow.Load()}
 		if w := p.busyWith.Load(); w != nil {
 			v.BusyWith = *w
+			v.BusyFor = time.Duration(p.busyFor.Load())
 		}
 		p.evmu.Lock()
 		v.Preset = p.preset

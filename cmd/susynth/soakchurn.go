@@ -706,7 +706,7 @@ func (c *churn) watch(ctx context.Context) {
 				now := c.lateByPlug()
 				busy := map[string]string{}
 				for _, v := range c.plugs.Plugs() {
-					busy[v.Name] = v.BusyWith
+					busy[v.Name] = fmt.Sprintf("%s, asked %s before", v.BusyWith, round(v.BusyFor))
 				}
 				var which []string
 				for name, n := range now {
@@ -975,6 +975,9 @@ func (in incident) String() string {
 	s := fmt.Sprintf("%5.0fs  %s", in.at.Seconds(), strings.Join(parts, ", "))
 	if in.excused {
 		s += " [expected]"
+	}
+	if in.machine <= stallGap && in.d.plugLate > 0 {
+		s += fmt.Sprintf(" · longest the machine kept susynth off the processor: %s", round(in.machine))
 	}
 	if in.machine > stallGap {
 		s += fmt.Sprintf(" · THE MACHINE kept susynth off the processor %s", round(in.machine))
