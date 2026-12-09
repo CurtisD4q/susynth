@@ -1,0 +1,30 @@
+0.00	thr+	main	run
+0.00	ran	1	1	15
+0.06	bpm	60.0	0.000000
+0.06	bpm	45.0	0.000000
+0.06	ev	0.000000	main	8	f	reverb	id=1,parent=0,bpm=45.0	1
+0.06	ev	0.000000	main	9	f	echo	id=2,parent=1,bpm=45.0,delay=0.5,decay=4.0	1
+0.06	thr+	echoes	loop
+0.06	ev	0.000000	main	9	fc	echo	id=2	1
+0.06	ev	0.000000	main	8	fc	reverb	id=1	1
+0.06	thr-	main	run
+0.06	ev	0.000000	echoes	11	p	tb303	n=35.0,amp=0.5,pan=0.0,a=0.0,r=1.94967,cutoff=68.32092,o_attack=0.0,o_cutoff=68.32092,o_amp=0.5,o_release=1.94967,o_cutoff_max=110.0,id=3	1
+0.34	ev	0.333333	echoes	11	p	tb303	n=38.0,amp=0.5,pan=0.0,a=0.0,r=1.988,cutoff=46.85181,o_attack=0.0,o_cutoff=46.85181,o_amp=0.5,o_release=1.988,o_cutoff_max=110.0,id=4	1
+1.01	ev	1.000000	echoes	11	p	tb303	n=66.0,amp=0.5,pan=0.0,a=0.0,r=1.69421,cutoff=53.6908,o_attack=0.0,o_cutoff=53.6908,o_amp=0.5,o_release=1.69421,o_cutoff_max=110.0,id=5	1
+2.34	ev	2.333333	echoes	11	p	tb303	n=47.0,amp=0.5,pan=0.0,a=0.0,r=1.38497,cutoff=47.78931,o_attack=0.0,o_cutoff=47.78931,o_amp=0.5,o_release=1.38497,o_cutoff_max=110.0,id=6	1
+2.67	ev	2.666667	echoes	11	p	tb303	n=62.0,amp=0.5,pan=0.0,a=0.0,r=2.32153,cutoff=80.77759,o_attack=0.0,o_cutoff=80.77759,o_amp=0.5,o_release=2.32153,o_cutoff_max=110.0,id=7	1
+4.01	ev	4.000000	echoes	11	p	tb303	n=50.0,amp=0.5,pan=0.0,a=0.0,r=1.54061,cutoff=71.16272,o_attack=0.0,o_cutoff=71.16272,o_amp=0.5,o_release=1.54061,o_cutoff_max=110.0,id=8	1
+4.67	ev	4.666667	echoes	11	p	tb303	n=55.0,amp=0.5,pan=0.0,a=0.0,r=2.14453,cutoff=65.02502,o_attack=0.0,o_cutoff=65.02502,o_amp=0.5,o_release=2.14453,o_cutoff_max=110.0,id=9	1
+5.34	ev	5.333333	echoes	11	p	tb303	n=35.0,amp=0.5,pan=0.0,a=0.0,r=1.50529,cutoff=58.97705,o_attack=0.0,o_cutoff=58.97705,o_amp=0.5,o_release=1.50529,o_cutoff_max=110.0,id=10	1
+5.67	ev	5.666667	echoes	11	p	tb303	n=47.0,amp=0.5,pan=0.0,a=0.0,r=1.7762,cutoff=68.29895,o_attack=0.0,o_cutoff=68.29895,o_amp=0.5,o_release=1.7762,o_cutoff_max=110.0,id=11	1
+7.01	ev	7.000000	echoes	11	p	tb303	n=50.0,amp=0.5,pan=0.0,a=0.0,r=1.71773,cutoff=76.68152,o_attack=0.0,o_cutoff=76.68152,o_amp=0.5,o_release=1.71773,o_cutoff_max=110.0,id=12	1
+8.34	ev	8.333333	echoes	11	p	tb303	n=62.0,amp=0.5,pan=0.0,a=0.0,r=2.30562,cutoff=64.35486,o_attack=0.0,o_cutoff=64.35486,o_amp=0.5,o_release=2.30562,o_cutoff_max=110.0,id=13	1
+9.67	ev	9.666667	echoes	11	p	tb303	n=35.0,amp=0.5,pan=0.0,a=0.0,r=2.48287,cutoff=56.20667,o_attack=0.0,o_cutoff=56.20667,o_amp=0.5,o_release=2.48287,o_cutoff_max=110.0,id=14	1
+10.34	ev	10.333333	echoes	11	p	tb303	n=50.0,amp=0.5,pan=0.0,a=0.0,r=2.65698,cutoff=74.63806,o_attack=0.0,o_cutoff=74.63806,o_amp=0.5,o_release=2.65698,o_cutoff_max=110.0,id=15	1
+10.67	ev	10.666667	echoes	11	p	tb303	n=55.0,amp=0.5,pan=0.0,a=0.0,r=2.35388,cutoff=82.20764,o_attack=0.0,o_cutoff=82.20764,o_amp=0.5,o_release=2.35388,o_cutoff_max=110.0,id=16	1
+11.01	ev	11.000000	echoes	11	p	tb303	n=43.0,amp=0.5,pan=0.0,a=0.0,r=1.91028,cutoff=55.19592,o_attack=0.0,o_cutoff=55.19592,o_amp=0.5,o_release=1.91028,o_cutoff_max=110.0,id=17	1
+11.67	ev	11.666667	echoes	11	p	tb303	n=35.0,amp=0.5,pan=0.0,a=0.0,r=2.64815,cutoff=66.71875,o_attack=0.0,o_cutoff=66.71875,o_amp=0.5,o_release=2.64815,o_cutoff_max=110.0,id=18	1
+12.34	ev	12.333333	echoes	11	p	tb303	n=59.0,amp=0.5,pan=0.0,a=0.0,r=2.44116,cutoff=95.87646,o_attack=0.0,o_cutoff=95.87646,o_amp=0.5,o_release=2.44116,o_cutoff_max=110.0,id=19	1
+13.67	ev	13.666667	echoes	11	p	tb303	n=50.0,amp=0.5,pan=0.0,a=0.0,r=2.26839,cutoff=78.60046,o_attack=0.0,o_cutoff=78.60046,o_amp=0.5,o_release=2.26839,o_cutoff_max=110.0,id=20	1
+15.01	ev	15.000000	echoes	11	p	tb303	n=47.0,amp=0.5,pan=0.0,a=0.0,r=1.3855,cutoff=57.70996,o_attack=0.0,o_cutoff=57.70996,o_amp=0.5,o_release=1.3855,o_cutoff_max=110.0,id=21	1
+exit	0

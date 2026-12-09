@@ -1,0 +1,43 @@
+0.00	thr+	main	run
+0.00	ran	1	1	19
+0.06	bpm	60.0	0.000000
+0.06	bpm	50.0	0.000000
+0.06	ev	0.000000	main	4	f	lpf	id=1,parent=0,bpm=50.0,cutoff=90.0	1
+0.06	ev	0.000000	main	5	f	reverb	id=2,parent=1,bpm=50.0,mix=0.5	1
+0.06	ev	0.000000	main	6	f	compressor	id=3,parent=2,bpm=50.0,pre_amp=40.0	1
+0.06	ev	0.000000	main	7	f	distortion	id=4,parent=3,bpm=50.0,distort=0.4	1
+0.06	thr+	jungle	loop
+0.06	ev	0.000000	main	7	fc	distortion	id=4	1
+0.06	ev	0.000000	main	6	fc	compressor	id=3	1
+0.06	ev	0.000000	main	5	fc	reverb	id=2	1
+0.06	ev	0.000000	main	4	fc	lpf	id=1	1
+0.06	thr-	main	run
+0.06	ev	0.000000	jungle	11	s	loop_amen	amp=0.5,pan=0.0,rate=-0.73055,fi=0.5,id=5	1
+0.06	ev	0.000000	jungle	12	s	loop_amen	amp=1.0,pan=0.0,rate=1.46109,id=6	1
+1.21	ev	1.200000	jungle	11	s	loop_amen	amp=0.5,pan=0.0,rate=-0.73055,fi=0.5,id=7	1
+1.21	ev	1.200000	jungle	12	s	loop_amen	amp=1.0,pan=0.0,rate=1.46109,id=8	1
+2.41	ev	2.400000	jungle	11	s	loop_amen	amp=0.5,pan=0.0,rate=0.73055,fi=0.5,id=9	1
+2.41	ev	2.400000	jungle	12	s	loop_amen	amp=1.0,pan=0.0,rate=1.46109,id=10	1
+3.60	ev	3.600000	jungle	11	s	loop_amen	amp=0.5,pan=0.0,rate=0.73055,fi=0.5,id=11	1
+3.60	ev	3.600000	jungle	12	s	loop_amen	amp=1.0,pan=0.0,rate=1.46109,id=12	1
+4.81	ev	4.800000	jungle	11	s	loop_amen	amp=0.5,pan=0.0,rate=-0.73055,fi=0.5,id=13	1
+4.81	ev	4.800000	jungle	12	s	loop_amen	amp=1.0,pan=0.0,rate=1.46109,id=14	1
+6.01	ev	6.000000	jungle	11	s	loop_amen	amp=0.5,pan=0.0,rate=-0.73055,fi=0.5,id=15	1
+6.01	ev	6.000000	jungle	12	s	loop_amen	amp=1.0,pan=0.0,rate=1.46109,id=16	1
+7.21	ev	7.200000	jungle	11	s	loop_amen	amp=0.5,pan=0.0,rate=0.73055,fi=0.5,id=17	1
+7.21	ev	7.200000	jungle	12	s	loop_amen	amp=1.0,pan=0.0,rate=1.46109,id=18	1
+8.41	ev	8.400000	jungle	11	s	loop_amen	amp=0.5,pan=0.0,rate=0.73055,fi=0.5,id=19	1
+8.41	ev	8.400000	jungle	12	s	loop_amen	amp=1.0,pan=0.0,rate=1.46109,id=20	1
+9.61	ev	9.600000	jungle	11	s	loop_amen	amp=0.5,pan=0.0,rate=-0.73055,fi=0.5,id=21	1
+9.61	ev	9.600000	jungle	12	s	loop_amen	amp=1.0,pan=0.0,rate=1.46109,id=22	1
+10.80	ev	10.800000	jungle	11	s	loop_amen	amp=0.5,pan=0.0,rate=-0.73055,fi=0.5,id=23	1
+10.80	ev	10.800000	jungle	12	s	loop_amen	amp=1.0,pan=0.0,rate=1.46109,id=24	1
+12.00	ev	12.000000	jungle	11	s	loop_amen	amp=0.5,pan=0.0,rate=0.73055,fi=0.5,id=25	1
+12.00	ev	12.000000	jungle	12	s	loop_amen	amp=1.0,pan=0.0,rate=1.46109,id=26	1
+13.20	ev	13.200000	jungle	11	s	loop_amen	amp=0.5,pan=0.0,rate=0.73055,fi=0.5,id=27	1
+13.20	ev	13.200000	jungle	12	s	loop_amen	amp=1.0,pan=0.0,rate=1.46109,id=28	1
+14.40	ev	14.400000	jungle	11	s	loop_amen	amp=0.5,pan=0.0,rate=-0.73055,fi=0.5,id=29	1
+14.40	ev	14.400000	jungle	12	s	loop_amen	amp=1.0,pan=0.0,rate=1.46109,id=30	1
+15.60	ev	15.600000	jungle	11	s	loop_amen	amp=0.5,pan=0.0,rate=-0.73055,fi=0.5,id=31	1
+15.60	ev	15.600000	jungle	12	s	loop_amen	amp=1.0,pan=0.0,rate=1.46109,id=32	1
+exit	0

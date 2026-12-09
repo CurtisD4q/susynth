@@ -36,6 +36,10 @@ usage:
   susynth soak [flags] set.rb      play a set live for a while and report how safely:
                                    render time against the time it had, dropouts, late notes
   susynth midi [flags] set.rb      export a set as a Standard MIDI File
+  susynth events [flags] set.rb    print every message Ruby sends while a set runs,
+                                   with no sound (for checking that Ruby's output is unchanged)
+  susynth bench [-cold] set.rb     time Ruby's side of a set, with no sound: starting,
+                                   the run, the first note, running it again, each step
   susynth samples                  list the sample banks found in the samples folder
   susynth samples packs            list free sample libraries that can be downloaded
   susynth samples install NAME     download one into the samples folder (tr808, vcsl, vsco)
@@ -82,6 +86,12 @@ flags (render, midi):
   -stems       render: also write one WAV per live_loop or thread
                (set-name.TRACK.wav), lined up with the full mix
 
+flags (events):
+  -o FILE      output file (default: standard output)
+  -seconds N   how long to run the set (default 16)
+  -step S      seconds between advances (default 0.01, as a render)
+  -gc          keep the gc lines (Ruby's collection counts)
+
 Code runs in real Ruby (4.0) inside a sandbox. The first run compiles Ruby,
 which takes a while; later runs start in about a second.
 `
@@ -109,6 +119,10 @@ func main() {
 			os.Exit(check(args[1:]))
 		case "midi":
 			os.Exit(exportMIDI(args[1:]))
+		case "events":
+			os.Exit(events(args[1:]))
+		case "bench":
+			os.Exit(bench(args[1:]))
 		case "samples":
 			if len(args) > 1 {
 				os.Exit(samplePacks(args[1:]))

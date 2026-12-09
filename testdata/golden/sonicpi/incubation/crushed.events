@@ -1,0 +1,22 @@
+0.00	thr+	main	run
+0.00	ran	1	1	10
+0.06	bpm	60.0	0.000000
+0.06	ev	0.000000	main	1	f	bitcrusher	id=1,parent=0,bpm=60.0	1
+0.06	ev	0.000000	main	4	p	mod_fm	n=50.0,amp=1.0,pan=0.0,r=1.0,bus=1,mr=12.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=2	1
+0.51	ev	0.500000	main	7	p	mod_dsaw	n=50.0,amp=1.0,pan=0.0,a=0.5,r=1.5,bus=1,o_mod_phase=0.25,o_release=1.5,o_mod_range=24.0,o_attack=0.5,mr=24.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=3	1
+2.01	ev	2.000000	main	4	p	mod_fm	n=55.0,amp=1.0,pan=0.0,r=1.0,bus=1,mr=24.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=4	1
+2.51	ev	2.500000	main	7	p	mod_dsaw	n=50.0,amp=1.0,pan=0.0,a=0.5,r=1.5,bus=1,o_mod_phase=0.25,o_release=1.5,o_mod_range=27.0,o_attack=0.5,mr=27.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=5	1
+4.01	ev	4.000000	main	4	p	mod_fm	n=50.0,amp=1.0,pan=0.0,r=1.0,bus=1,mr=27.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=6	1
+4.51	ev	4.500000	main	7	p	mod_dsaw	n=50.0,amp=1.0,pan=0.0,a=0.5,r=1.5,bus=1,o_mod_phase=0.25,o_release=1.5,o_mod_range=24.0,o_attack=0.5,mr=24.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=7	1
+6.01	ev	6.000000	main	4	p	mod_fm	n=50.0,amp=1.0,pan=0.0,r=1.0,bus=1,mr=12.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=8	1
+6.51	ev	6.500000	main	7	p	mod_dsaw	n=50.0,amp=1.0,pan=0.0,a=0.5,r=1.5,bus=1,o_mod_phase=0.25,o_release=1.5,o_mod_range=24.0,o_attack=0.5,mr=24.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=9	1
+8.01	ev	8.000000	main	4	p	mod_fm	n=50.0,amp=1.0,pan=0.0,r=1.0,bus=1,mr=27.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=10	1
+8.51	ev	8.500000	main	7	p	mod_dsaw	n=50.0,amp=1.0,pan=0.0,a=0.5,r=1.5,bus=1,o_mod_phase=0.25,o_release=1.5,o_mod_range=27.0,o_attack=0.5,mr=27.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=11	1
+10.01	ev	10.000000	main	4	p	mod_fm	n=55.0,amp=1.0,pan=0.0,r=1.0,bus=1,mr=27.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=12	1
+10.51	ev	10.500000	main	7	p	mod_dsaw	n=50.0,amp=1.0,pan=0.0,a=0.5,r=1.5,bus=1,o_mod_phase=0.25,o_release=1.5,o_mod_range=27.0,o_attack=0.5,mr=27.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=13	1
+12.01	ev	12.000000	main	4	p	mod_fm	n=50.0,amp=1.0,pan=0.0,r=1.0,bus=1,mr=12.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=14	1
+12.51	ev	12.500000	main	7	p	mod_dsaw	n=50.0,amp=1.0,pan=0.0,a=0.5,r=1.5,bus=1,o_mod_phase=0.25,o_release=1.5,o_mod_range=27.0,o_attack=0.5,mr=27.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=15	1
+14.01	ev	14.000000	main	4	p	mod_fm	n=55.0,amp=1.0,pan=0.0,r=1.0,bus=1,mr=24.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=16	1
+14.51	ev	14.500000	main	7	p	mod_dsaw	n=50.0,amp=1.0,pan=0.0,a=0.5,r=1.5,bus=1,o_mod_phase=0.25,o_release=1.5,o_mod_range=24.0,o_attack=0.5,mr=24.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=17	1
+16.01	ev	16.000000	main	4	p	mod_fm	n=55.0,amp=1.0,pan=0.0,r=1.0,bus=1,mr=27.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=18	1
+exit	0

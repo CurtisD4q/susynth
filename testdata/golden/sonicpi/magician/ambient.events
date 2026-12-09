@@ -1,0 +1,32 @@
+0.00	thr+	main	run
+0.00	ran	1	1	20
+0.06	bpm	60.0	0.000000
+2.01	ev	2.000000	main	6	f	reverb	id=1,parent=0,bpm=60.0,mix=0.8	1
+2.01	thr+	foo	loop
+2.01	ev	2.000000	main	6	fc	reverb	id=1	1
+2.01	thr-	main	run
+2.01	ev	2.000000	foo	16	s	tbd_fxbed_loop	amp=1.0,pan=-0.93909,rate=0.5,cutoff=114.93408,id=2,psl=1.0	1
+2.01	ev	2.000000	foo	17	c	tbd_fxbed_loop	pan=-0.66302,id=2	1
+3.01	ev	3.000000	foo	16	s	hat_gump	amp=1.0,pan=-0.67273,rate=0.5,cutoff=120.06287,id=3,psl=2.0	1
+3.01	ev	3.000000	foo	17	c	hat_gump	pan=-0.13751,id=3	1
+5.01	ev	5.000000	foo	16	s	tabla_tun1	amp=1.0,pan=-0.28308,rate=1.0,cutoff=127.18384,id=4,psl=1.0	1
+5.01	ev	5.000000	foo	17	c	tabla_tun1	pan=0.40442,id=4	1
+6.01	ev	6.000000	foo	16	s	bd_klub	amp=1.0,pan=0.75897,rate=1.0,cutoff=119.4165,id=5,psl=1.0	1
+6.01	ev	6.000000	foo	17	c	bd_klub	pan=-0.6239,id=5	1
+7.01	ev	7.000000	foo	16	s	ambi_lunar_land	amp=1.0,pan=0.34766,rate=0.5,cutoff=104.07043,id=6,psl=1.0	1
+7.01	ev	7.000000	foo	17	c	ambi_lunar_land	pan=0.08234,id=6	1
+8.01	ev	8.000000	foo	16	s	tabla_ghe4	amp=1.0,pan=-0.62823,rate=1.0,cutoff=95.50659,id=7,psl=1.0	1
+8.01	ev	8.000000	foo	17	c	tabla_ghe4	pan=0.80725,id=7	1
+9.01	ev	9.000000	foo	16	s	bd_fat	amp=1.0,pan=-0.39557,rate=1.0,cutoff=77.24731,id=8,psl=1.0	1
+9.01	ev	9.000000	foo	17	c	bd_fat	pan=0.72534,id=8	1
+10.01	ev	10.000000	foo	16	s	drum_tom_lo_hard	amp=1.0,pan=-0.53003,rate=1.0,cutoff=93.79089,id=9,psl=1.0	1
+10.01	ev	10.000000	foo	17	c	drum_tom_lo_hard	pan=-0.11237,id=9	1
+11.01	ev	11.000000	foo	16	s	arovane_beat_a	amp=1.0,pan=0.55841,rate=0.5,cutoff=72.14966,id=10,psl=2.0	1
+11.01	ev	11.000000	foo	17	c	arovane_beat_a	pan=-0.51532,id=10	1
+13.01	ev	13.000000	foo	16	s	ambi_glass_hum	amp=1.0,pan=-0.37488,rate=0.5,cutoff=115.09888,id=11,psl=1.0	1
+13.01	ev	13.000000	foo	17	c	ambi_glass_hum	pan=0.87946,id=11	1
+14.01	ev	14.000000	foo	16	s	tabla_te_ne	amp=1.0,pan=0.76526,rate=1.0,cutoff=117.09106,id=12,psl=2.0	1
+14.01	ev	14.000000	foo	17	c	tabla_te_ne	pan=-0.44824,id=12	1
+16.01	ev	16.000000	foo	16	s	hat_yosh	amp=1.0,pan=0.60223,rate=1.0,cutoff=77.08069,id=13,psl=2.0	1
+16.01	ev	16.000000	foo	17	c	hat_yosh	pan=-0.63635,id=13	1
+exit	0

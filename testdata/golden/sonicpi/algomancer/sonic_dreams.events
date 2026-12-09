@@ -1,0 +1,33 @@
+0.00	thr+	main	run
+0.00	ran	1	1	251
+0.06	bpm	60.0	0.000000
+0.06	log	Introduction
+0.06	log	The Curved Ebb of Carpentry
+2.01	cue	oceans
+2.01	thr+	thread	thread
+2.01	thr+	thread	thread
+2.01	ev	2.000000	main	112	f	reverb	id=1,parent=0,bpm=45.0	1
+2.01	ev	2.000000	main	113	f	echo	id=2,parent=1,bpm=45.0,delay=0.5,decay=4.0	1
+2.01	thr+	thread	thread
+2.01	ev	2.000000	thread	12	p	cnoise	n=52.0,amp=0.74249,pan=0.66229,a=0.14429,s=1.44027,r=6.14742,cutoff=61.24878,o_amp=0.74249,o_attack=0.14429,o_sustain=1.44027,o_release=6.14742,o_cutoff_slide=2.74094,o_cutoff=61.24878,o_pan=0.66229,o_pan_slide=1.0,id=3,psl=1.33333,cusl=3.65458	1
+2.01	ev	2.000000	thread	13	c	cnoise	pan=0.37903,cutoff=77.836,id=3	1
+5.56	ev	5.550008	thread	12	p	cnoise	n=52.0,amp=1.01877,pan=0.42065,a=0.05339,s=1.7627,r=4.05656,cutoff=93.71582,o_amp=1.01877,o_attack=0.05339,o_sustain=1.7627,o_release=4.05656,o_cutoff_slide=3.44131,o_cutoff=93.71582,o_pan=0.42065,o_pan_slide=1.0,id=4,psl=1.33333,cusl=4.58842	1
+5.56	ev	5.550008	thread	13	c	cnoise	pan=-0.83575,cutoff=75.00549,id=4	1
+7.05	ev	7.041687	thread	12	p	bnoise	n=52.0,amp=0.92249,pan=0.92938,a=0.79875,s=2.23657,r=4.29439,cutoff=96.30493,o_amp=0.92249,o_attack=0.79875,o_sustain=2.23657,o_release=4.29439,o_cutoff_slide=3.91205,o_cutoff=96.30493,o_pan=0.92938,o_pan_slide=1.0,id=5,psl=1.33333,cusl=5.21606	1
+7.05	ev	7.041687	thread	13	c	bnoise	pan=-0.90607,cutoff=98.20953,id=5	1
+9.01	cue	crash
+9.01	thr-	thread	thread
+9.39	ev	9.386576	thread	12	p	bnoise	n=52.0,amp=1.18903,pan=0.86041,a=1.16321,s=2.29012,r=3.36727,cutoff=74.81323,o_amp=1.18903,o_attack=1.16321,o_sustain=2.29012,o_release=3.36727,o_cutoff_slide=1.17264,o_cutoff=74.81323,o_pan=0.86041,o_pan_slide=1.0,id=6,psl=1.33333,cusl=1.56352	1
+9.39	ev	9.386576	thread	13	c	bnoise	pan=0.52588,cutoff=88.33405,id=6	1
+10.77	ev	10.769735	thread	12	p	gnoise	n=52.0,amp=0.70703,pan=0.30756,a=0.13961,s=0.57202,r=4.03682,cutoff=66.427,o_amp=0.70703,o_attack=0.13961,o_sustain=0.57202,o_release=4.03682,o_cutoff_slide=4.44,o_cutoff=66.427,o_pan=0.30756,o_pan_slide=1.0,id=7,psl=1.33333,cusl=5.92	1
+10.77	ev	10.769735	thread	13	c	gnoise	pan=0.26929,cutoff=109.12872,id=7	1
+11.63	ev	11.620544	thread	12	p	cnoise	n=52.0,amp=0.6445,pan=-0.35095,a=0.51884,s=2.55062,r=1.46541,cutoff=66.427,o_amp=0.6445,o_attack=0.51884,o_sustain=2.55062,o_release=1.46541,o_cutoff_slide=0.59494,o_cutoff=66.427,o_pan=-0.35095,o_pan_slide=1.0,id=8,psl=1.33333,cusl=0.79325	1
+11.63	ev	11.620544	thread	13	c	cnoise	pan=-0.7619,cutoff=91.15845,id=8	1
+13.42	ev	13.412862	thread	12	p	gnoise	n=52.0,amp=0.20691,pan=-0.51575,a=1.16138,s=2.05379,r=2.83504,cutoff=78.92334,o_amp=0.20691,o_attack=1.16138,o_sustain=2.05379,o_release=2.83504,o_cutoff_slide=4.22226,o_cutoff=78.92334,o_pan=-0.51575,o_pan_slide=1.0,id=9,psl=1.33333,cusl=5.62968	1
+13.42	ev	13.412862	thread	13	c	gnoise	pan=0.38989,cutoff=76.09802,id=9	1
+14.01	cue	within_oceans
+14.01	thr-	thread	thread
+14.49	thr-	thread	thread
+15.34	ev	15.333333	main	20	p	beep	n=38.0,amp=0.5,pan=-0.12476,a=0.0,r=1.44902,cutoff=90.04639,res=0.9,bus=2,id=10	1
+16.01	ev	16.000000	main	20	p	beep	n=47.0,amp=0.5,pan=-0.59588,a=0.0,r=1.78687,cutoff=81.97144,res=0.9,bus=2,id=11	1
+exit	0

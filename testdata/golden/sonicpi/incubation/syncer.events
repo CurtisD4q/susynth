@@ -1,0 +1,59 @@
+0.00	thr+	main	run
+0.00	ran	1	1	21
+0.06	bpm	60.0	0.000000
+0.06	thr+	thread	thread
+0.06	thr+	thread	thread
+0.06	thr+	thread	thread
+0.06	thr-	main	run
+0.06	cue	tick
+0.06	ev	0.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=1	1
+0.06	ev	0.000000	thread	19	p	mod_saw	n=28.0,amp=1.0,pan=0.0,r=1.0,cutoff=103.81378,mr=5.0,mp=0.125,mw=1,mpw=0.5,moff=0.0,id=2	1
+1.01	cue	tick
+1.01	ev	1.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=3	1
+1.01	ev	1.000000	thread	19	p	mod_saw	n=31.0,amp=1.0,pan=0.0,r=1.0,cutoff=103.15186,mr=5.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=4	1
+2.01	cue	tick
+2.01	ev	2.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=5	1
+2.01	ev	2.000000	thread	19	p	mod_saw	n=28.0,amp=1.0,pan=0.0,r=1.0,cutoff=80.54016,mr=5.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=6	1
+3.01	cue	tick
+3.01	ev	3.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=7	1
+3.01	ev	3.000000	thread	19	p	mod_saw	n=35.0,amp=1.0,pan=0.0,r=1.0,cutoff=102.20428,mr=5.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=8	1
+4.01	cue	tick
+4.01	ev	4.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=9	1
+4.01	ev	4.000000	thread	19	p	mod_saw	n=28.0,amp=1.0,pan=0.0,r=1.0,cutoff=86.61469,mr=5.0,mp=0.5,mw=1,mpw=0.5,moff=0.0,id=10	1
+5.01	cue	tick
+5.01	ev	5.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=11	1
+5.01	ev	5.000000	thread	19	p	mod_saw	n=28.0,amp=1.0,pan=0.0,r=1.0,cutoff=107.94098,mr=5.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=12	1
+6.01	cue	tick
+6.01	ev	6.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=13	1
+6.01	ev	6.000000	thread	19	p	mod_saw	n=31.0,amp=1.0,pan=0.0,r=1.0,cutoff=96.97662,mr=5.0,mp=0.5,mw=1,mpw=0.5,moff=0.0,id=14	1
+7.01	cue	tick
+7.01	ev	7.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=15	1
+7.01	ev	7.000000	thread	19	p	mod_saw	n=35.0,amp=1.0,pan=0.0,r=1.0,cutoff=97.03888,mr=5.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=16	1
+8.01	cue	tick
+8.01	ev	8.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=17	1
+8.01	ev	8.000000	thread	19	p	mod_saw	n=31.0,amp=1.0,pan=0.0,r=1.0,cutoff=98.40759,mr=5.0,mp=0.125,mw=1,mpw=0.5,moff=0.0,id=18	1
+9.01	cue	tick
+9.01	ev	9.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=19	1
+9.01	ev	9.000000	thread	19	p	mod_saw	n=28.0,amp=1.0,pan=0.0,r=1.0,cutoff=104.63043,mr=5.0,mp=0.5,mw=1,mpw=0.5,moff=0.0,id=20	1
+10.01	cue	tick
+10.01	ev	10.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=21	1
+10.01	ev	10.000000	thread	19	p	mod_saw	n=35.0,amp=1.0,pan=0.0,r=1.0,cutoff=99.53094,mr=5.0,mp=0.125,mw=1,mpw=0.5,moff=0.0,id=22	1
+11.01	cue	tick
+11.01	ev	11.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=23	1
+11.01	ev	11.000000	thread	19	p	mod_saw	n=28.0,amp=1.0,pan=0.0,r=1.0,cutoff=106.33789,mr=5.0,mp=0.5,mw=1,mpw=0.5,moff=0.0,id=24	1
+12.01	cue	tick
+12.01	ev	12.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=25	1
+12.01	ev	12.000000	thread	19	p	mod_saw	n=35.0,amp=1.0,pan=0.0,r=1.0,cutoff=89.39697,mr=5.0,mp=1.0,mw=1,mpw=0.5,moff=0.0,id=26	1
+13.01	cue	tick
+13.01	ev	13.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=27	1
+13.01	ev	13.000000	thread	19	p	mod_saw	n=31.0,amp=1.0,pan=0.0,r=1.0,cutoff=106.0321,mr=5.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=28	1
+14.01	cue	tick
+14.01	ev	14.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=29	1
+14.01	ev	14.000000	thread	19	p	mod_saw	n=35.0,amp=1.0,pan=0.0,r=1.0,cutoff=93.89771,mr=5.0,mp=0.25,mw=1,mpw=0.5,moff=0.0,id=30	1
+15.01	cue	tick
+15.01	ev	15.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=31	1
+15.01	ev	15.000000	thread	19	p	mod_saw	n=35.0,amp=1.0,pan=0.0,r=1.0,cutoff=82.71454,mr=5.0,mp=0.5,mw=1,mpw=0.5,moff=0.0,id=32	1
+16.01	cue	tick
+16.01	ev	16.000000	thread	11	s	drum_heavy_kick	amp=1.0,pan=0.0,rate=1.0,id=33	1
+16.01	ev	16.000000	thread	19	p	mod_saw	n=31.0,amp=1.0,pan=0.0,r=1.0,cutoff=95.87341,mr=5.0,mp=0.125,mw=1,mpw=0.5,moff=0.0,id=34	1
+exit	0

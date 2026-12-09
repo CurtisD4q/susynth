@@ -42,3 +42,25 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go test -count=1 -run 'RunAgain' ./internal/live
+
+  # That Ruby still says the same things for susynth's examples and Sonic
+  # Pi's own (testdata/golden): a change to how Ruby is run must not change
+  # what plays. After a change that is meant to, record them again.
+  golden:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/susynth
+          key: susynth-ruby-${{ hashFiles('internal/rubyvm/ruby.wasm.gz', 'go.sum') }}
+      - run: make build
+      - run: scripts/golden.sh compare examples testdata/golden/examples
+      - run: |
+          git clone -q --filter=blob:none --sparse https://github.com/sonic-pi-net/sonic-pi /tmp/sonic-pi
+          git -C /tmp/sonic-pi checkout -q "$(cat testdata/golden/sonicpi/COMMIT)"
+          git -C /tmp/sonic-pi sparse-checkout set etc/examples
+          scripts/golden.sh compare /tmp/sonic-pi/etc/examples testdata/golden/sonicpi

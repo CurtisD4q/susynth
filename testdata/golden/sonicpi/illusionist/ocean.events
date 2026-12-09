@@ -1,0 +1,20 @@
+0.00	thr+	main	run
+0.00	ran	1	1	9
+0.06	bpm	60.0	0.000000
+0.06	ev	0.000000	main	3	f	reverb	id=1,parent=0,bpm=60.0,mix=0.5	1
+0.06	thr+	oceans	loop
+0.06	ev	0.000000	main	3	fc	reverb	id=1	1
+0.06	thr-	main	run
+0.06	ev	0.000000	oceans	5	p	gnoise	n=52.0,amp=0.68105,pan=0.7738,a=2.99561,s=0.18683,r=1.12183,cutoff=79.97925,o_attack=2.99561,o_sustain=0.18683,o_release=1.12183,o_cutoff_slide=0.84244,o_cutoff=79.97925,o_pan=0.7738,o_pan_slide=4.33752,o_amp=0.68105,id=2,psl=4.33752,cusl=0.84244	1
+0.06	ev	0.000000	oceans	6	c	gnoise	pan=-0.67273,cutoff=81.56219,id=2	1
+3.84	ev	3.834106	oceans	5	p	cnoise	n=52.0,amp=0.93974,pan=0.64722,a=2.08838,s=0.71692,r=3.80884,cutoff=79.646,o_attack=2.08838,o_sustain=0.71692,o_release=3.80884,o_cutoff_slide=0.82275,o_cutoff=79.646,o_pan=0.64722,o_pan_slide=4.46179,o_amp=0.93974,id=3,psl=4.46179,cusl=0.82275	1
+3.84	ev	3.834106	oceans	6	c	cnoise	pan=-0.6239,cutoff=61.46484,id=3	1
+6.00	ev	5.996643	oceans	5	p	cnoise	n=52.0,amp=0.95181,pan=0.68451,a=2.69531,s=1.08234,r=4.29211,cutoff=77.00439,o_attack=2.69531,o_sustain=1.08234,o_release=4.29211,o_cutoff_slide=1.5741,o_cutoff=77.00439,o_pan=0.68451,o_pan_slide=1.74353,o_amp=0.95181,id=4,psl=1.74353,cusl=1.5741	1
+6.00	ev	5.996643	oceans	6	c	cnoise	pan=-0.70966,cutoff=66.12946,id=4	1
+8.24	ev	8.238220	oceans	5	p	gnoise	n=52.0,amp=0.52722,pan=-0.53003,a=3.45068,s=0.54401,r=2.43005,cutoff=80.40161,o_attack=3.45068,o_sustain=0.54401,o_release=2.43005,o_cutoff_slide=1.98257,o_cutoff=80.40161,o_pan=-0.53003,o_pan_slide=2.77527,o_amp=0.52722,id=5,psl=2.77527,cusl=1.98257	1
+8.24	ev	8.238220	oceans	6	c	gnoise	pan=0.34747,cutoff=61.79138,id=5	1
+11.11	ev	11.109375	oceans	5	p	gnoise	n=52.0,amp=0.85007,pan=0.87946,a=0.05933,s=0.95972,r=4.00659,cutoff=72.50244,o_attack=0.05933,o_sustain=0.95972,o_release=4.00659,o_cutoff_slide=0.69641,o_cutoff=72.50244,o_pan=0.87946,o_pan_slide=4.63501,o_amp=0.85007,id=6,psl=4.63501,cusl=0.69641	1
+11.11	ev	11.109375	oceans	6	c	gnoise	pan=0.5697,cutoff=94.41925,id=6	1
+14.88	ev	14.874634	oceans	5	p	bnoise	n=52.0,amp=0.85701,pan=-0.29761,a=3.74854,s=0.23602,r=3.59155,cutoff=67.27295,o_attack=3.74854,o_sustain=0.23602,o_release=3.59155,o_cutoff_slide=4.00558,o_cutoff=67.27295,o_pan=-0.29761,o_pan_slide=1.4353,o_amp=0.85701,id=7,psl=1.4353,cusl=4.00558	1
+14.88	ev	14.874634	oceans	6	c	bnoise	pan=0.08252,cutoff=75.86304,id=7	1
+exit	0

@@ -1,0 +1,63 @@
+0.00	thr+	main	run
+0.00	ran	1	1	10
+0.06	bpm	60.0	0.000000
+0.06	thr+	idm_bb	loop
+0.06	thr-	main	run
+0.06	ev	0.000000	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=1	1
+0.06	ev	0.000000	idm_bb	6	s	ambi_drone	amp=0.25,pan=0.0,rate=0.125,id=2	1
+0.06	ev	0.000000	idm_bb	7	s	ambi_lunar_land	amp=0.25,pan=0.0,rate=0.5,id=3	1
+0.06	ev	0.000000	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.9375,a=0.0,r=0.05,id=4	1
+0.11	ev	0.109582	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=5	1
+0.11	ev	0.109582	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.75,a=0.0,r=0.05,id=6	1
+0.55	ev	0.547909	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=7	1
+0.55	ev	0.547909	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,a=0.0,r=0.05,id=8	1
+2.31	ev	2.301219	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=9	1
+2.31	ev	2.301219	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.9375,a=0.0,r=0.05,id=10	1
+2.42	ev	2.410801	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=11	1
+2.42	ev	2.410801	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=-1.0,a=0.0,r=0.05,id=12	1
+4.17	ev	4.164111	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=13	1
+4.17	ev	4.164111	idm_bb	7	s	ambi_lunar_land	amp=0.25,pan=0.0,rate=0.5,id=14	1
+4.17	ev	4.164111	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.9375,a=0.0,r=0.05,id=15	1
+4.28	ev	4.273693	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=16	1
+4.28	ev	4.273693	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.5,a=0.0,r=0.05,id=17	1
+5.16	ev	5.150348	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=18	1
+5.16	ev	5.150348	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.5,a=0.0,r=0.05,id=19	1
+6.03	ev	6.027003	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=20	1
+6.03	ev	6.027003	idm_bb	7	s	ambi_lunar_land	amp=0.25,pan=0.0,rate=0.5,id=21	1
+6.03	ev	6.027003	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=-1.0,st=0.9375,a=0.0,r=0.05,id=22	1
+6.14	ev	6.136585	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=23	1
+6.14	ev	6.136585	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.5,a=0.0,r=0.05,id=24	1
+7.02	ev	7.013240	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=25	1
+7.02	ev	7.013240	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.5,a=0.0,r=0.05,id=26	1
+7.89	ev	7.889895	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=27	1
+7.89	ev	7.889895	idm_bb	7	s	ambi_lunar_land	amp=0.25,pan=0.0,rate=1.0,id=28	1
+7.89	ev	7.889895	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,a=0.0,r=0.05,id=29	1
+9.65	ev	9.643205	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=30	1
+9.65	ev	9.643205	idm_bb	6	s	ambi_drone	amp=0.25,pan=0.0,rate=0.5,id=31	1
+9.65	ev	9.643205	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.5,a=0.0,r=0.05,id=32	1
+10.52	ev	10.519860	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=33	1
+10.52	ev	10.519860	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.5,a=0.0,r=0.05,id=34	1
+11.40	ev	11.396515	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=35	1
+11.40	ev	11.396515	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.875,a=0.0,r=0.05,id=36	1
+11.62	ev	11.615679	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=37	1
+11.62	ev	11.615679	idm_bb	7	s	ambi_lunar_land	amp=0.25,pan=0.0,rate=-1.0,id=38	1
+11.62	ev	11.615679	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.75,a=0.0,r=0.05,id=39	1
+12.06	ev	12.054006	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=40	1
+12.06	ev	12.054006	idm_bb	7	s	ambi_lunar_land	amp=0.25,pan=0.0,rate=-1.0,id=41	1
+12.06	ev	12.054006	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,a=0.0,r=0.05,id=42	1
+13.81	ev	13.807316	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=43	1
+13.81	ev	13.807316	idm_bb	7	s	ambi_lunar_land	amp=0.25,pan=0.0,rate=-0.5,id=44	1
+13.81	ev	13.807316	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.5,a=0.0,r=0.05,id=45	1
+14.69	ev	14.683971	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=46	1
+14.69	ev	14.683971	idm_bb	6	s	ambi_drone	amp=0.25,pan=0.0,rate=0.125,id=47	1
+14.69	ev	14.683971	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.9375,a=0.0,r=0.05,id=48	1
+14.80	ev	14.793553	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=49	1
+14.80	ev	14.793553	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.9375,a=0.0,r=0.05,id=50	1
+14.91	ev	14.903135	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=51	1
+14.91	ev	14.903135	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=-1.0,st=0.9375,a=0.0,r=0.05,id=52	1
+15.02	ev	15.012717	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=53	1
+15.02	ev	15.012717	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=1.0,st=0.5,a=0.0,r=0.05,id=54	1
+15.89	ev	15.889372	idm_bb	5	s	drum_heavy_kick	amp=2.0,pan=0.0,rate=1.0,id=55	1
+15.89	ev	15.889372	idm_bb	6	s	ambi_drone	amp=0.25,pan=0.0,rate=0.125,id=56	1
+15.89	ev	15.889372	idm_bb	8	s	loop_amen	amp=1.0,pan=0.0,rate=-1.0,a=0.0,r=0.05,id=57	1
+exit	0

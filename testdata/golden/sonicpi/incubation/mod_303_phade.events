@@ -1,0 +1,11 @@
+0.00	thr+	main	run
+0.00	ran	1	1	13
+0.06	bpm	60.0	0.000000
+0.06	thr+	foo	loop
+0.06	ev	0.000000	main	9	f	reverb	id=1,parent=0,bpm=60.0	1
+0.06	ev	0.000000	main	10	f	slicer	id=2,parent=1,bpm=60.0,phase=0.5,wave=0.0,invert_wave=1.0	1
+0.06	ev	0.000000	main	11	p	tb303	n=26.0,amp=1.0,pan=0.0,a=0.01,r=60.0,ca=0.3,cutoff=120.0,res=0.93,bus=2,o_attack=0.01,o_cutoff=120.0,o_cutoff_attack=0.3,o_res=0.93,o_release=60.0,id=3	1
+0.06	ev	0.000000	main	10	fc	slicer	id=2	1
+0.06	ev	0.000000	main	9	fc	reverb	id=1	1
+0.06	thr-	main	run
+exit	0

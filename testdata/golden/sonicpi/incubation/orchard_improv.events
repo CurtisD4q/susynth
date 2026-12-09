@@ -1,0 +1,167 @@
+0.00	thr+	main	run
+0.00	ran	1	1	57
+0.06	bpm	60.0	0.000000
+0.06	ev	0.000000	main	15	f	reverb	id=1,parent=0,bpm=60.0,rate=0.2	1
+0.06	ev	0.000000	main	35	p	tri	n=71.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=2	1
+0.06	ev	0.000000	main	35	p	tri	n=75.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=3	1
+0.19	ev	0.186667	main	35	p	tri	n=70.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=4	1
+0.38	ev	0.373333	main	35	p	tri	n=68.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=5	1
+0.38	ev	0.373333	main	35	p	tri	n=75.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=6	1
+0.38	ev	0.373333	main	35	p	tri	n=71.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=7	1
+0.38	ev	0.373333	main	35	p	tri	n=63.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=8	1
+0.57	ev	0.560000	main	35	p	tri	n=66.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=9	1
+0.57	ev	0.560000	main	35	p	tri	n=70.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=10	1
+0.75	ev	0.746667	main	35	p	tri	n=63.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=11	1
+0.94	ev	0.933333	main	35	p	tri	n=61.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=12	1
+1.13	ev	1.120000	main	35	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=13	1
+1.41	ev	1.400000	main	35	p	tri	n=61.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=14	1
+1.41	ev	1.400000	main	35	p	tri	n=70.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=15	1
+1.69	ev	1.680000	main	35	p	tri	n=63.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=16	1
+1.69	ev	1.680000	main	35	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=17	1
+1.97	ev	1.960000	main	35	p	tri	n=66.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=18	1
+1.97	ev	1.960000	main	35	p	tri	n=70.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=19	1
+2.25	ev	2.240000	main	35	p	tri	n=68.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=20	1
+2.81	ev	2.800000	main	35	p	tri	n=66.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=21	1
+3.37	log	repeat mode
+3.37	ev	3.360000	main	49	p	tri	n=66.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=22	1
+3.93	ev	3.920000	main	49	p	tri	n=63.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=23	1
+4.49	log	repeat mode
+4.49	log	repeat mode
+4.49	log	repeat mode
+4.49	log	repeat mode
+4.49	log	repeat mode
+4.49	log	repeat mode
+4.49	log	repeat mode
+4.49	log	repeat mode
+4.49	log	repeat mode
+4.49	log	repeat mode
+4.49	log	repeat mode
+4.49	ev	4.480000	main	35	p	tri	n=63.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=24	1
+4.63	ev	4.620000	main	35	p	tri	n=61.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=25	1
+4.77	ev	4.760000	main	35	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=26	1
+4.77	ev	4.760000	main	35	p	tri	n=51.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=27	1
+4.90	ev	4.900000	main	35	p	tri	n=58.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=28	1
+5.04	ev	5.040000	main	35	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=29	1
+5.18	ev	5.180000	main	35	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=30	1
+5.18	ev	5.180000	main	35	p	tri	n=49.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=31	1
+5.32	ev	5.320000	main	35	p	tri	n=51.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=32	1
+5.46	ev	5.460000	main	35	p	tri	n=49.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=33	1
+5.46	ev	5.460000	main	35	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=34	1
+5.60	log	repeat mode
+5.60	ev	5.600000	main	49	p	tri	n=66.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=35	1
+5.74	ev	5.740000	main	49	p	tri	n=63.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=36	1
+5.88	ev	5.880000	main	49	p	tri	n=61.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=37	1
+5.88	ev	5.880000	main	49	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=38	1
+6.02	ev	6.020000	main	49	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=39	1
+6.16	ev	6.160000	main	49	p	tri	n=58.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=40	1
+6.30	ev	6.300000	main	49	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=41	1
+6.30	ev	6.300000	main	49	p	tri	n=51.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=42	1
+6.44	ev	6.440000	main	49	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=43	1
+6.58	ev	6.580000	main	49	p	tri	n=51.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=44	1
+6.58	ev	6.580000	main	49	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=45	1
+6.72	log	repeat mode
+6.72	ev	6.720000	main	49	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=46	1
+6.86	ev	6.860000	main	49	p	tri	n=58.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=47	1
+7.00	ev	7.000000	main	49	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=48	1
+7.00	ev	7.000000	main	49	p	tri	n=47.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=49	1
+7.14	ev	7.140000	main	49	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=50	1
+7.28	ev	7.280000	main	49	p	tri	n=51.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=51	1
+7.42	ev	7.420000	main	49	p	tri	n=49.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=52	1
+7.42	ev	7.420000	main	49	p	tri	n=46.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=53	1
+7.56	ev	7.560000	main	49	p	tri	n=47.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=54	1
+7.70	ev	7.700000	main	49	p	tri	n=46.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=55	1
+7.70	ev	7.700000	main	49	p	tri	n=49.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=56	1
+7.84	ev	7.840000	main	35	p	tri	n=47.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=57	1
+7.84	ev	7.840000	main	35	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=58	1
+7.98	ev	7.980000	main	35	p	tri	n=49.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=59	1
+7.98	ev	7.980000	main	35	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=60	1
+8.12	ev	8.120000	main	35	p	tri	n=51.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=61	1
+8.26	ev	8.260000	main	35	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=62	1
+8.26	ev	8.260000	main	35	p	tri	n=49.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=63	1
+8.40	ev	8.400000	main	35	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=64	1
+8.40	ev	8.400000	main	35	p	tri	n=63.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=65	1
+8.40	ev	8.400000	main	35	p	tri	n=47.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=66	1
+8.40	ev	8.400000	main	35	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=67	1
+8.54	ev	8.540000	main	35	p	tri	n=58.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=68	1
+8.54	ev	8.540000	main	35	p	tri	n=66.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=69	1
+8.68	ev	8.680000	main	35	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=70	1
+8.68	ev	8.680000	main	35	p	tri	n=68.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=71	1
+8.82	ev	8.820000	main	35	p	tri	n=61.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=72	1
+8.82	ev	8.820000	main	35	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=73	1
+8.96	log	repeat mode
+8.96	ev	8.960000	main	49	p	tri	n=47.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=74	1
+8.96	ev	8.960000	main	49	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=75	1
+9.10	ev	9.100000	main	49	p	tri	n=49.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=76	1
+9.10	ev	9.100000	main	49	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=77	1
+9.24	ev	9.240000	main	49	p	tri	n=51.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=78	1
+9.38	ev	9.380000	main	49	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=79	1
+9.38	ev	9.380000	main	49	p	tri	n=49.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=80	1
+9.52	ev	9.520000	main	49	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=81	1
+9.52	ev	9.520000	main	49	p	tri	n=63.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=82	1
+9.52	ev	9.520000	main	49	p	tri	n=47.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=83	1
+9.52	ev	9.520000	main	49	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=84	1
+9.66	ev	9.660000	main	49	p	tri	n=58.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=85	1
+9.66	ev	9.660000	main	49	p	tri	n=66.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=86	1
+9.80	ev	9.800000	main	49	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=87	1
+9.80	ev	9.800000	main	49	p	tri	n=68.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=88	1
+9.95	ev	9.940000	main	49	p	tri	n=61.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=89	1
+9.95	ev	9.940000	main	49	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=90	1
+10.09	ev	10.080000	main	35	p	tri	n=63.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=91	1
+10.27	ev	10.266667	main	35	p	tri	n=61.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=92	1
+10.27	ev	10.266667	main	35	p	tri	n=66.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=93	1
+10.46	ev	10.453333	main	35	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=94	1
+10.46	ev	10.453333	main	35	p	tri	n=51.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=95	1
+10.65	ev	10.640000	main	35	p	tri	n=58.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=96	1
+10.65	ev	10.640000	main	35	p	tri	n=49.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=97	1
+10.83	ev	10.826667	main	35	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=98	1
+11.02	ev	11.013333	main	35	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=99	1
+11.02	ev	11.013333	main	35	p	tri	n=58.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=100	1
+11.21	log	repeat mode
+11.21	ev	11.200000	main	49	p	tri	n=63.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=101	1
+11.39	ev	11.386667	main	49	p	tri	n=61.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=102	1
+11.39	ev	11.386667	main	49	p	tri	n=66.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=103	1
+11.58	ev	11.573333	main	49	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=104	1
+11.58	ev	11.573333	main	49	p	tri	n=51.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=105	1
+11.77	ev	11.760000	main	49	p	tri	n=58.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=106	1
+11.77	ev	11.760000	main	49	p	tri	n=49.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=107	1
+11.95	ev	11.946667	main	49	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=108	1
+12.14	ev	12.133333	main	49	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=109	1
+12.14	ev	12.133333	main	49	p	tri	n=58.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=110	1
+12.33	log	repeat mode
+12.33	ev	12.320000	main	49	p	tri	n=66.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=111	1
+12.51	ev	12.506667	main	49	p	tri	n=63.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=112	1
+12.51	ev	12.506667	main	49	p	tri	n=68.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=113	1
+12.70	ev	12.693333	main	49	p	tri	n=61.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=114	1
+12.70	ev	12.693333	main	49	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=115	1
+12.89	ev	12.880000	main	49	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=116	1
+12.89	ev	12.880000	main	49	p	tri	n=51.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=117	1
+13.07	ev	13.066667	main	49	p	tri	n=58.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=118	1
+13.26	ev	13.253333	main	49	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=119	1
+13.26	ev	13.253333	main	49	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=120	1
+13.45	log	repeat mode
+13.45	ev	13.440000	main	49	p	tri	n=63.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=121	1
+13.63	ev	13.626667	main	49	p	tri	n=61.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=122	1
+13.63	ev	13.626667	main	49	p	tri	n=66.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=123	1
+13.82	ev	13.813333	main	49	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=124	1
+13.82	ev	13.813333	main	49	p	tri	n=51.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=125	1
+14.01	ev	14.000000	main	49	p	tri	n=58.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=126	1
+14.01	ev	14.000000	main	49	p	tri	n=49.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=127	1
+14.19	ev	14.186667	main	49	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=128	1
+14.38	ev	14.373333	main	49	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=129	1
+14.38	ev	14.373333	main	49	p	tri	n=58.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=130	1
+14.57	log	repeat mode
+14.57	ev	14.560000	main	49	p	tri	n=61.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=131	1
+14.75	ev	14.746667	main	49	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=132	1
+14.75	ev	14.746667	main	49	p	tri	n=63.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=133	1
+14.94	ev	14.933333	main	49	p	tri	n=58.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=134	1
+14.94	ev	14.933333	main	49	p	tri	n=49.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=135	1
+15.13	ev	15.120000	main	49	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=136	1
+15.13	ev	15.120000	main	49	p	tri	n=47.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=137	1
+15.31	ev	15.306667	main	49	p	tri	n=54.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=138	1
+15.50	ev	15.493333	main	49	p	tri	n=51.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=139	1
+15.50	ev	15.493333	main	49	p	tri	n=56.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=140	1
+15.69	log	repeat mode
+15.69	ev	15.680000	main	49	p	tri	n=59.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=141	1
+15.87	ev	15.866667	main	49	p	tri	n=58.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=142	1
+15.87	ev	15.866667	main	49	p	tri	n=61.0,amp=1.0,pan=0.0,r=1.0,bus=1,id=143	1
+exit	0

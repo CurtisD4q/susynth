@@ -1,0 +1,24 @@
+0.00	thr+	main	run
+0.00	ran	1	1	21
+0.06	bpm	60.0	0.000000
+0.06	thr+	tron	loop
+0.06	thr-	main	run
+0.06	ev	0.000000	tron	8	f	slicer	id=1,parent=0,bpm=60.0,phase=0.125	1
+0.06	ev	0.000000	tron	9	f	reverb	id=2,parent=1,bpm=60.0,room=0.5,mix=0.3	1
+0.06	ev	0.000000	tron	14	p	dsaw	n=50.0,amp=2.0,pan=0.0,r=8.0,cutoff=30.0,bus=2,det=0.1788,o_amp=2.0,o_release=8.0,o_note_slide=4.0,o_cutoff=30.0,o_cutoff_slide=4.0,o_detune=0.1788,id=3,nsl=4.0,cusl=4.0	1
+0.06	ev	0.000000	tron	15	c	dsaw	n=42.0,cutoff=81.63818,id=3	1
+0.06	ev	0.000000	tron	9	fc	reverb	id=2	1
+0.06	ev	0.000000	tron	8	fc	slicer	id=1	1
+8.01	ev	8.000000	tron	8	f	slicer	id=4,parent=0,bpm=60.0,phase=0.25	1
+8.01	ev	8.000000	tron	9	f	reverb	id=5,parent=4,bpm=60.0,room=0.5,mix=0.3	1
+8.01	ev	8.000000	tron	14	p	dsaw	n=40.0,amp=2.0,pan=0.0,r=8.0,cutoff=30.0,bus=5,det=0.18912,o_amp=2.0,o_release=8.0,o_note_slide=4.0,o_cutoff=30.0,o_cutoff_slide=4.0,o_detune=0.18912,id=6,nsl=4.0,cusl=4.0	1
+8.01	ev	8.000000	tron	15	c	dsaw	n=66.0,cutoff=96.54785,id=6	1
+8.01	ev	8.000000	tron	9	fc	reverb	id=5	1
+8.01	ev	8.000000	tron	8	fc	slicer	id=4	1
+16.01	ev	16.000000	tron	8	f	slicer	id=7,parent=0,bpm=60.0,phase=0.25	1
+16.01	ev	16.000000	tron	9	f	reverb	id=8,parent=7,bpm=60.0,room=0.5,mix=0.3	1
+16.01	ev	16.000000	tron	14	p	dsaw	n=47.0,amp=2.0,pan=0.0,r=8.0,cutoff=30.0,bus=8,det=0.05703,o_amp=2.0,o_release=8.0,o_note_slide=4.0,o_cutoff=30.0,o_cutoff_slide=4.0,o_detune=0.05703,id=9,nsl=4.0,cusl=4.0	1
+16.01	ev	16.000000	tron	15	c	dsaw	n=55.0,cutoff=86.40625,id=9	1
+16.01	ev	16.000000	tron	9	fc	reverb	id=8	1
+16.01	ev	16.000000	tron	8	fc	slicer	id=7	1
+exit	0

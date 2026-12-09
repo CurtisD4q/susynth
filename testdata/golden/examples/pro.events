@@ -1,0 +1,182 @@
+0.00	thr+	main	run
+0.00	ran	1	1	52
+0.06	bpm	60.0	0.000000
+0.06	bpm	124.0	0.000000
+0.06	thr+	conductor	loop
+0.06	thr+	kick	loop
+0.06	thr+	bass	loop
+0.06	thr+	pad	loop
+0.06	thr-	main	run
+0.06	log	bar 1: intro
+0.06	ev	0.000000	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=1	1
+0.06	ev	0.000000	pad	46	f	reverb	id=2,parent=0,bpm=124.0,room=0.9,mix=0.6	1
+0.06	ev	0.000000	pad	48	p	hollow	n=57.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=2,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=3	1
+0.06	ev	0.000000	pad	48	p	hollow	n=60.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=2,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=4	1
+0.06	ev	0.000000	pad	48	p	hollow	n=64.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=2,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=5	1
+0.06	ev	0.000000	pad	48	p	hollow	n=67.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=2,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=6	1
+0.06	ev	0.000000	pad	48	p	hollow	n=71.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=2,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=7	1
+0.06	ev	0.000000	pad	46	fc	reverb	id=2	1
+1.94	log	bar 2: intro
+1.94	ev	1.935484	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=8	1
+1.94	ev	1.935484	pad	46	f	reverb	id=9,parent=0,bpm=124.0,room=0.9,mix=0.6	1
+1.94	ev	1.935484	pad	48	p	hollow	n=57.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=9,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=10	1
+1.94	ev	1.935484	pad	48	p	hollow	n=60.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=9,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=11	1
+1.94	ev	1.935484	pad	48	p	hollow	n=64.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=9,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=12	1
+1.94	ev	1.935484	pad	48	p	hollow	n=67.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=9,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=13	1
+1.94	ev	1.935484	pad	48	p	hollow	n=71.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=9,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=14	1
+1.94	ev	1.935484	pad	46	fc	reverb	id=9	1
+2.42	ev	2.419355	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=15	1
+2.91	ev	2.903226	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=16	1
+3.39	ev	3.387097	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=17	1
+3.88	log	bar 3: intro
+3.88	ev	3.870968	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=18	1
+3.88	ev	3.870968	pad	46	f	reverb	id=19,parent=0,bpm=124.0,room=0.9,mix=0.6	1
+3.88	ev	3.870968	pad	48	p	hollow	n=57.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=19,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=20	1
+3.88	ev	3.870968	pad	48	p	hollow	n=60.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=19,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=21	1
+3.88	ev	3.870968	pad	48	p	hollow	n=64.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=19,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=22	1
+3.88	ev	3.870968	pad	48	p	hollow	n=67.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=19,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=23	1
+3.88	ev	3.870968	pad	48	p	hollow	n=71.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=19,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=24	1
+3.88	ev	3.870968	pad	46	fc	reverb	id=19	1
+4.36	ev	4.354839	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=25	1
+4.84	ev	4.838710	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=26	1
+5.33	ev	5.322581	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=27	1
+5.81	log	bar 4: intro
+5.81	ev	5.806452	pad	46	f	reverb	id=28,parent=0,bpm=124.0,room=0.9,mix=0.6	1
+5.81	ev	5.806452	pad	48	p	hollow	n=57.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=28,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=29	1
+5.81	ev	5.806452	pad	48	p	hollow	n=60.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=28,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=30	1
+5.81	ev	5.806452	pad	48	p	hollow	n=64.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=28,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=31	1
+5.81	ev	5.806452	pad	48	p	hollow	n=67.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=28,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=32	1
+5.81	ev	5.806452	pad	48	p	hollow	n=71.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=28,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=33	1
+5.81	ev	5.806452	pad	46	fc	reverb	id=28	1
+5.81	ev	5.806452	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=34	1
+6.30	ev	6.290323	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=35	1
+6.78	ev	6.774194	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=36	1
+7.26	ev	7.258065	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=37	1
+7.75	log	bar 5: groove
+7.75	ev	7.741935	pad	46	f	reverb	id=38,parent=0,bpm=124.0,room=0.9,mix=0.6	1
+7.75	ev	7.741935	pad	48	p	hollow	n=57.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=38,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=39	1
+7.75	ev	7.741935	pad	48	p	hollow	n=60.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=38,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=40	1
+7.75	ev	7.741935	pad	48	p	hollow	n=64.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=38,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=41	1
+7.75	ev	7.741935	pad	48	p	hollow	n=67.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=38,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=42	1
+7.75	ev	7.741935	pad	48	p	hollow	n=71.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=38,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=43	1
+7.75	ev	7.741935	pad	46	fc	reverb	id=38	1
+7.75	ev	7.741935	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=44	1
+7.75	ev	7.741935	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=45	1
+7.87	ev	7.862903	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=46	1
+7.99	ev	7.983871	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=47	1
+8.11	ev	8.104839	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=48	1
+8.23	ev	8.225806	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=49	1
+8.23	ev	8.225806	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=50	1
+8.35	ev	8.346774	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=51	1
+8.47	ev	8.467742	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=52	1
+8.59	ev	8.588710	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=53	1
+8.71	ev	8.709677	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=54	1
+8.71	ev	8.709677	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=55	1
+8.84	ev	8.830645	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=56	1
+8.96	ev	8.951613	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=57	1
+9.08	ev	9.072581	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=58	1
+9.20	ev	9.193548	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=59	1
+9.20	ev	9.193548	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=60	1
+9.32	ev	9.314516	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=61	1
+9.44	ev	9.435484	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=62	1
+9.56	ev	9.556452	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=63	1
+9.68	log	bar 6: groove
+9.68	ev	9.677419	pad	46	f	reverb	id=64,parent=0,bpm=124.0,room=0.9,mix=0.6	1
+9.68	ev	9.677419	pad	48	p	hollow	n=57.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=64,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=65	1
+9.68	ev	9.677419	pad	48	p	hollow	n=60.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=64,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=66	1
+9.68	ev	9.677419	pad	48	p	hollow	n=64.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=64,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=67	1
+9.68	ev	9.677419	pad	48	p	hollow	n=67.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=64,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=68	1
+9.68	ev	9.677419	pad	48	p	hollow	n=71.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=64,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=69	1
+9.68	ev	9.677419	pad	46	fc	reverb	id=64	1
+9.68	ev	9.677419	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=70	1
+9.68	ev	9.677419	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=71	1
+9.80	ev	9.798387	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=72	1
+9.92	ev	9.919355	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=73	1
+10.05	ev	10.040323	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=74	1
+10.17	ev	10.161290	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=75	1
+10.17	ev	10.161290	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=76	1
+10.29	ev	10.282258	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=77	1
+10.41	ev	10.403226	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=78	1
+10.53	ev	10.524194	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=79	1
+10.65	ev	10.645161	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=80	1
+10.65	ev	10.645161	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=81	1
+10.77	ev	10.766129	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=82	1
+10.89	ev	10.887097	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=83	1
+11.01	ev	11.008065	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=84	1
+11.13	ev	11.129032	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=85	1
+11.13	ev	11.129032	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=86	1
+11.26	ev	11.250000	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=87	1
+11.38	ev	11.370968	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=88	1
+11.50	ev	11.491935	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=89	1
+11.62	log	bar 7: groove
+11.62	ev	11.612903	pad	46	f	reverb	id=90,parent=0,bpm=124.0,room=0.9,mix=0.6	1
+11.62	ev	11.612903	pad	48	p	hollow	n=57.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=90,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=91	1
+11.62	ev	11.612903	pad	48	p	hollow	n=60.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=90,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=92	1
+11.62	ev	11.612903	pad	48	p	hollow	n=64.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=90,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=93	1
+11.62	ev	11.612903	pad	48	p	hollow	n=67.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=90,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=94	1
+11.62	ev	11.612903	pad	48	p	hollow	n=71.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=90,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=95	1
+11.62	ev	11.612903	pad	46	fc	reverb	id=90	1
+11.62	ev	11.612903	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=96	1
+11.62	ev	11.612903	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=97	1
+11.74	ev	11.733871	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=98	1
+11.86	ev	11.854839	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=99	1
+11.98	ev	11.975806	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=100	1
+12.10	ev	12.096774	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=101	1
+12.10	ev	12.096774	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=102	1
+12.22	ev	12.217742	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=103	1
+12.34	ev	12.338710	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=104	1
+12.46	ev	12.459677	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=105	1
+12.59	ev	12.580645	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=106	1
+12.59	ev	12.580645	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=107	1
+12.71	ev	12.701613	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=108	1
+12.83	ev	12.822581	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=109	1
+12.95	ev	12.943548	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=110	1
+13.07	ev	13.064516	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=111	1
+13.07	ev	13.064516	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=112	1
+13.19	ev	13.185484	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=113	1
+13.31	ev	13.306452	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=114	1
+13.43	ev	13.427419	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=115	1
+13.55	log	bar 8: groove
+13.55	ev	13.548387	pad	46	f	reverb	id=116,parent=0,bpm=124.0,room=0.9,mix=0.6	1
+13.55	ev	13.548387	pad	48	p	hollow	n=57.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=116,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=117	1
+13.55	ev	13.548387	pad	48	p	hollow	n=60.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=116,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=118	1
+13.55	ev	13.548387	pad	48	p	hollow	n=64.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=116,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=119	1
+13.55	ev	13.548387	pad	48	p	hollow	n=67.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=116,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=120	1
+13.55	ev	13.548387	pad	48	p	hollow	n=71.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=116,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=121	1
+13.55	ev	13.548387	pad	46	fc	reverb	id=116	1
+13.55	ev	13.548387	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=122	1
+13.55	ev	13.548387	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=123	1
+13.67	ev	13.669355	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=124	1
+13.80	ev	13.790323	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=125	1
+13.92	ev	13.911290	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=126	1
+14.04	ev	14.032258	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=127	1
+14.04	ev	14.032258	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=128	1
+14.16	ev	14.153226	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=129	1
+14.28	ev	14.274194	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=130	1
+14.40	ev	14.395161	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=131	1
+14.52	ev	14.516129	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=132	1
+14.52	ev	14.516129	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=133	1
+14.64	ev	14.637097	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=134	1
+14.76	ev	14.758065	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=135	1
+14.88	ev	14.879032	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=136	1
+15.01	ev	15.000000	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=137	1
+15.01	ev	15.000000	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=138	1
+15.13	ev	15.120968	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=139	1
+15.25	ev	15.241935	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=140	1
+15.37	ev	15.362903	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=141	1
+15.49	log	bar 9: groove
+15.49	ev	15.483871	pad	46	f	reverb	id=142,parent=0,bpm=124.0,room=0.9,mix=0.6	1
+15.49	ev	15.483871	pad	48	p	hollow	n=57.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=142,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=143	1
+15.49	ev	15.483871	pad	48	p	hollow	n=60.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=142,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=144	1
+15.49	ev	15.483871	pad	48	p	hollow	n=64.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=142,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=145	1
+15.49	ev	15.483871	pad	48	p	hollow	n=67.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=142,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=146	1
+15.49	ev	15.483871	pad	48	p	hollow	n=71.0,amp=0.3,pan=0.0,a=0.48387,r=1.45161,bus=142,o_attack=0.48387,o_release=1.45161,o_amp=0.3,id=147	1
+15.49	ev	15.483871	pad	46	fc	reverb	id=142	1
+15.49	ev	15.483871	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=148	1
+15.49	ev	15.483871	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=149	1
+15.61	ev	15.604839	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=150	1
+15.73	ev	15.725806	bass	36	p	dsaw	n=40.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=151	1
+15.85	ev	15.846774	bass	36	p	dsaw	n=43.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=152	1
+15.97	ev	15.967742	kick	27	s	bd_haus	amp=1.0,pan=0.0,rate=1.0,id=153	1
+15.97	ev	15.967742	bass	36	p	dsaw	n=33.0,amp=0.7,pan=0.0,r=0.09677,cutoff=85.0,o_release=0.09677,o_cutoff=85.0,o_amp=0.7,id=154	1
+exit	0

@@ -1,0 +1,24 @@
+0.00	thr+	main	run
+0.00	ran	1	1	6
+0.06	bpm	60.0	0.000000
+0.06	thr+	haunted	loop
+0.06	thr-	main	run
+0.06	ev	0.000000	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=1.28613,id=1	1
+0.30	ev	0.298303	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=0.7467,id=2	1
+0.58	ev	0.575790	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=-1.40863,id=3	1
+1.00	ev	0.995917	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=-0.00156,id=4	1
+2.79	ev	2.781030	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=1.00314,id=5	1
+3.57	ev	3.569003	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=-1.00909,id=6	1
+4.49	ev	4.488367	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=1.25116,id=7	1
+5.43	ev	5.425241	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=1.35919,id=8	1
+6.52	ev	6.517221	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=-0.42462,id=9	1
+7.96	ev	7.951419	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=-1.00635,id=10	1
+8.99	ev	8.984604	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=0.97083,id=11	1
+10.73	ev	10.728955	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=1.13846,id=12	1
+11.19	ev	11.186249	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=-1.41211,id=13	1
+11.45	ev	11.440659	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=0.20352,id=14	1
+12.23	ev	12.222427	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=0.52148,id=15	1
+13.36	ev	13.350647	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=0.96909,id=16	1
+14.05	ev	14.048804	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=-0.22467,id=17	1
+15.75	ev	15.749088	haunted	4	s	perc_bell	amp=1.0,pan=0.0,rate=-0.94235,id=18	1
+exit	0
