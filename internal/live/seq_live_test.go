@@ -45,12 +45,12 @@ func TestChangeIsHeardOnTheNextBeat(t *testing.T) {
 	clock(e, s, 3.5)
 	got := strings.Join(heard(e), "\n")
 	// Ruby had already sent the note at 1.5 s or so; the next beat is 2 s.
-	for _, w := range []string{"1.03 a @sp.bd_haus", "2.03 a @sp.drum_snare_hard", "3.03 a @sp.drum_snare_hard"} { // the first run started at 0.03
+	for _, w := range []string{"1.15 a @sp.bd_haus", "2.15 a @sp.drum_snare_hard", "3.15 a @sp.drum_snare_hard"} { // the first run started at 0.15
 		if !strings.Contains(got, w) {
 			t.Errorf("missing %q in\n%s", w, got)
 		}
 	}
-	if strings.Contains(got, "2.03 a @sp.bd_haus") {
+	if strings.Contains(got, "2.15 a @sp.bd_haus") {
 		t.Errorf("the old loop played on the beat it handed over:\n%s", got)
 	}
 	var ran *Note
@@ -88,8 +88,8 @@ func TestMixInKeepsTheOldSetAndMutesTheNew(t *testing.T) {
 	}
 	got := strings.Join(heard(e), "\n")
 	// the new set starts on the next bar, 2 s at 120 bpm
-	// (the first run started at 0.03, and the bars count from there)
-	if !strings.Contains(got, "2.03 drums @sp.drum_snare_hard") || !strings.Contains(got, "2.03 old/drums @sp.bd_haus") || strings.Contains(got, "1.53 drums @sp.drum_snare_hard") {
+	// (the first run started at 0.15, and the bars count from there)
+	if !strings.Contains(got, "2.15 drums @sp.drum_snare_hard") || !strings.Contains(got, "2.15 old/drums @sp.bd_haus") || strings.Contains(got, "1.65 drums @sp.drum_snare_hard") {
 		t.Errorf("notes:\n%s", got)
 	}
 	s.StopOld()
@@ -102,6 +102,56 @@ func TestMixInKeepsTheOldSetAndMutesTheNew(t *testing.T) {
 	for _, tr := range e.Snapshot().Tracks {
 		if tr.Old {
 			t.Errorf("old track left after StopOld: %+v", tr)
+		}
+	}
+}
+
+// Running the code again and again does not leave the loops it replaced
+// behind: their fibers end, and Ruby's memory stops growing. Each run
+// used to keep every earlier version of each loop, a fiber and its stack
+// each; Ruby's memory grew by megabytes a run, susynth's collector took
+// longer and longer over it, and notes came late.
+func TestRunAgainKeepsNothingBehind(t *testing.T) {
+	v := vm(t)
+	e := engine.New()
+	s := New(v, e)
+	defer s.Stop(true)
+	code := "use_bpm 120\n" +
+		"live_loop :kick do\n  sample :bd_haus\n  sleep 1\nend\n" +
+		"live_loop :hats do\n  4.times { sample :drum_cymbal_closed, amp: 0.3; sleep 0.25 }\nend\n" +
+		"live_loop :bass do\n  play scale(:e1, :minor_pentatonic).choose, release: 0.2\n  sleep 8\nend\n"
+	s.Run(code, 0)
+	clock(e, s, 1)
+	base, err := v.Fibers()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mem10 uint64
+	for i := 1; i <= 40; i++ {
+		s.Run(code, 0)
+		// most runs come before :bass has finished a pass, which kept the
+		// chain of versions longest
+		clock(e, s, e.Now()+0.6)
+		if i == 10 {
+			mem10 = v.Memory()
+		}
+	}
+	n, err := v.Fibers()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n > base+3 {
+		t.Errorf("after 40 runs %d fibers are alive, against %d after the first: the loops replaced are kept", n, base)
+	}
+	if mem10 == 0 {
+		t.Fatal("Ruby's memory could not be read")
+	}
+	if grew := int64(v.Memory()) - int64(mem10); grew > 8<<20 {
+		t.Errorf("Ruby's memory grew by %d MB over 30 runs of the same code", grew>>20)
+	}
+	for _, nn := range s.Notes() {
+		if nn.Kind == "err" {
+			t.Fatalf("the code has an error: %s", nn.Text)
 		}
 	}
 }

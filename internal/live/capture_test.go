@@ -44,7 +44,7 @@ func TestMovesCodeRoundTrip(t *testing.T) {
 	}
 	s := New(v, e)
 	s.Run(code, 0)
-	clock(e, s, 0.6)
+	clock(e, s, 0.72) // 0.6 s into the run, which starts 0.15 s ahead
 	for _, n := range s.Notes() {
 		if n.Kind == "err" {
 			t.Fatalf("the code has an error: %s", n.Text)
@@ -65,7 +65,7 @@ func TestMovesCodeRoundTrip(t *testing.T) {
 	if _, _, lpf := level("bass"); lpf != 0 {
 		t.Errorf("bass filtered too soon: %v", lpf)
 	}
-	clock(e, s, 2.2)
+	clock(e, s, 2.32)
 	if _, _, lpf := level("bass"); lpf < 1000 || lpf > 1400 {
 		t.Errorf("bass filter %v Hz, want about 1200", lpf)
 	}
@@ -127,7 +127,7 @@ func TestMovesCodeSweeps(t *testing.T) {
 		}
 		return -1
 	}
-	clock(e, s, 0.5) // a beat in: half way up the glide
+	clock(e, s, 0.62) // a beat in: half way up the glide
 	for _, n := range s.Notes() {
 		if n.Kind == "err" {
 			t.Fatalf("the code has an error: %s", n.Text)
@@ -136,18 +136,18 @@ func TestMovesCodeSweeps(t *testing.T) {
 	if l := level(); l < 0.5 || l > 0.7 {
 		t.Errorf("a beat into a two-beat glide from 0.2 to 1 the level is %v, want about 0.6", l)
 	}
-	clock(e, s, 1.1)
+	clock(e, s, 1.22)
 	if l := level(); l < 0.9 {
 		t.Errorf("at the top of the glide the level is %v, want about 1", l)
 	}
-	clock(e, s, 1.7)
+	clock(e, s, 1.82)
 	if l := level(); math.Abs(l-0.6) > 0.05 {
 		t.Errorf("after gliding back the level is %v, want 0.6", l)
 	}
 	if amp := e.Mixer().Amp; amp != 1 {
 		t.Errorf("the master moved too soon: %v", amp)
 	}
-	clock(e, s, 2.2)
+	clock(e, s, 2.32)
 	if amp := e.Mixer().Amp; amp != 0.5 {
 		t.Errorf("the master is at %v, want 0.5", amp)
 	}

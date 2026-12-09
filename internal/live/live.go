@@ -29,6 +29,12 @@ import (
 // the engine's own buffer so notes are always scheduled before they are due.
 const ahead = 0.25
 
+// startAhead is how far ahead of the audio a run starts when nothing is
+// playing (or in Sonic Pi's way of changing, OnPass). Running the code and
+// Ruby's first step take tens of milliseconds, on a slow computer more: at
+// 30 ms the first notes of every start came late.
+const startAhead = 0.15
+
 // Note is something for the screen: an error, a puts line, or "ran".
 type Note struct {
 	Kind   string // "err", "log", "ran", "info", "cue"
@@ -339,7 +345,7 @@ func (s *Seq) StopOld() {
 // While music plays, a change is timed from the next beat or bar after
 // everything Ruby has already sent, so no note is played twice.
 func (s *Seq) when(mix bool) (at float64, mode, waits string) {
-	at = s.Eng.Now() + 0.03
+	at = s.Eng.Now() + startAhead
 	mode = "swap"
 	if !s.running {
 		if bar, ok := s.linkStart(at); ok {
@@ -382,7 +388,9 @@ func (s *Seq) run(id int, code string, cursor int, mix bool) {
 	s.mu.Lock()
 	at, mode, waits := s.when(mix)
 	if !s.running {
-		s.horizon = at
+		// the run plays at at itself: a change made before Ruby steps on
+		// is timed after it, so nothing there plays twice
+		s.horizon = at + 1e-6
 	}
 	s.mu.Unlock()
 	s.dispatch(s.sendGrid(true), "")

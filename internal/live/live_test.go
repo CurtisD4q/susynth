@@ -128,18 +128,18 @@ func TestQuantiseSecondRunLandsOnTheBar(t *testing.T) {
 	s.Run("sample :bd_haus\n", 0)
 	s.tick() // the immediate hit is due now; the bar hit waits until Ruby is advanced to it
 	var out []float32
-	for i := 0; i < 450; i++ { // 4.5 s, one bar is 4 s
+	for i := 0; i < 450; i++ { // 4.5 s, one bar is 4 s (from 0.15 s, where the first run starts)
 		out = append(out, e.Render(480)...)
 		s.tick()
 	}
-	if rms(out, 1400, 4000) < 200 {
+	if rms(out, 7160, 9760) < 200 {
 		t.Error("the first run should sound straight away")
 	}
-	if rms(out, 170000, 188000) > 40 {
-		t.Errorf("second hit arrived before the bar (rms %.0f)", rms(out, 170000, 188000))
+	if rms(out, 175760, 193760) > 40 {
+		t.Errorf("second hit arrived before the bar (rms %.0f)", rms(out, 175760, 193760))
 	}
-	if rms(out, 192000, 196000) < 200 {
-		t.Errorf("second hit was not on the bar (rms %.0f)", rms(out, 192000, 196000))
+	if rms(out, 197760, 201760) < 200 {
+		t.Errorf("second hit was not on the bar (rms %.0f)", rms(out, 197760, 201760))
 	}
 	var quantised bool
 	for _, n := range s.Notes() {

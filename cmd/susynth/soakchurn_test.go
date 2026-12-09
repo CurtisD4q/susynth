@@ -39,11 +39,11 @@ func TestSoakGrowth(t *testing.T) {
 	}
 	leaking := make([]health, 40)
 	for i := range leaking {
-		leaking[i] = health{goroutines: 40 + 2*i, heapMB: 30 + 8*float64(i), files: 20 + i, helpers: 4}
+		leaking[i] = health{goroutines: 40 + 2*i, heapMB: 30 + 8*float64(i), files: 20 + i, helpers: 4, rubyMB: 40 + 7*float64(i)}
 	}
 	q, _ = growth(leaking)
 	l := strings.Join(leaks(q), "; ")
-	for _, want := range []string{"goroutines", "open files", "memory"} {
+	for _, want := range []string{"goroutines", "open files", "memory in use", "Ruby's memory"} {
 		if !strings.Contains(l, want) {
 			t.Errorf("a steady climb in %s was not noticed: %q", want, l)
 		}

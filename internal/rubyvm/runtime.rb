@@ -305,6 +305,27 @@ def __finish(th)
   key = [th.deck, th.name]
   $__loops.delete(key) if th.kind == :loop && $__loops[key].equal?(th)
   __send("thr-", __tname(th), th.kind)
+  __end_fiber(th)
+end
+
+# __end_fiber ends a finished thread's fiber where it stopped (at a sleep or
+# a sync), so its stack is given back. Left suspended, a fiber keeps its
+# stack, and Ruby (in WebAssembly) reads every live stack for what it still
+# holds, so a stack left behind can keep older loops alive in a chain: each
+# run of the code left more of them, Ruby's memory grew without end, and
+# susynth's collector took longer and longer, until notes came late.
+def __end_fiber(th)
+  f = th.fiber
+  return unless f&.alive? && !f.equal?(Fiber.current)
+  cur = $__cur
+  $__cur = nil # nothing it does while it unwinds is played
+  begin
+    f.raise(SusynthStop)
+  rescue FiberError, SusynthStop
+    # a fiber that never started has no stack to give back
+  ensure
+    $__cur = cur
+  end
 end
 
 def __nosleep_finish(th)
@@ -561,9 +582,7 @@ end
 # __loop_version starts a thread for a live_loop. With prev it continues
 # prev's pass: the same ticks, random numbers and pass number.
 def __loop_version(name, blk, pctx, parent, at, opts: {}, prev: nil, mute_until: nil, rng: nil)
-  th = __spawn(:loop, name, parent, at, ctx: __inherit(pctx, rng)) do |me|
-    __loop_body(me, opts)
-  end
+  th = __loop_thread(name, parent, at, __inherit(pctx, rng), opts)
   th.block, th.block_ctx, th.mute_until, th.prev = blk, pctx, mute_until, prev
   if prev
     th.ctx[:ticks] = prev.pass_ticks.dup if prev.pass_ticks
@@ -574,6 +593,15 @@ def __loop_version(name, blk, pctx, parent, at, opts: {}, prev: nil, mute_until:
   end
   $__loops[[th.deck, name]] = th
   th
+end
+
+# __loop_thread starts the thread a live_loop runs on. The block is made
+# here, not where the thread is set up, so it holds only what it uses: a
+# block made in __loop_version would hold that method's prev, the version
+# it took over from, and so every earlier version of the loop in a chain,
+# each with its fiber and stack, for as long as the loop played.
+def __loop_thread(name, parent, at, ctx, opts)
+  __spawn(:loop, name, parent, at, ctx: ctx) { |me| __loop_body(me, opts) }
 end
 
 def __loop_body(me, opts)
@@ -606,6 +634,9 @@ def __loop_body(me, opts)
     end
     me.iteration += 1
     me.good_block, me.good_ctx, me.good_run = me.block, me.block_ctx, me.run_id
+    # a pass has worked, so the version this one took over from is never
+    # gone back to (__loop_fallback): let it go
+    me.prev = nil
   end
 end
 
@@ -627,9 +658,7 @@ def __loop_fallback(me)
   gb = me.good_block
   return if gb.nil? || gb.equal?(me.block) || me.pass_start.nil?
   at = me.pass_start
-  fb = __spawn(:loop, me.name, me, at, ctx: __inherit(me.good_ctx, nil)) do |t|
-    __loop_body(t, {})
-  end
+  fb = __loop_thread(me.name, me, at, __inherit(me.good_ctx, nil), {})
   fb.block, fb.block_ctx, fb.run_id = gb, me.good_ctx, me.good_run
   fb.mute_until = me.time
   fb.ctx[:ticks] = me.pass_ticks.dup
@@ -3059,6 +3088,8 @@ def __main
       __ext_cue(args[1], args[0].to_f, vals)
     when "ping"
       __send("pong", RUBY_VERSION, $__protocol)
+    when "fibers"
+      __send("fibers", ObjectSpace.each_object(Fiber).count(&:alive?))
     end
     __flush
   end

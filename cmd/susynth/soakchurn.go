@@ -128,8 +128,9 @@ func (t trouble) plus(u trouble) trouble {
 type health struct {
 	goroutines int
 	heapMB     float64
-	files      int // -1: not known here
-	helpers    int // plug-in helper programs running
+	files      int     // -1: not known here
+	helpers    int     // plug-in helper programs running
+	rubyMB     float64 // Ruby's memory, which only grows: what it holds at most
 }
 
 // churn does the things churnOpts asks for, and keeps count.
@@ -547,7 +548,7 @@ func (c *churn) watch(ctx context.Context) {
 			dumped = true
 		}
 		if n%5 == 0 {
-			h := sampleHealth()
+			h := c.health()
 			c.mu.Lock()
 			c.samples = append(c.samples, h)
 			c.mu.Unlock()
@@ -559,6 +560,14 @@ func (c *churn) watch(ctx context.Context) {
 // collection found still in use: the heap also holds what is no longer
 // used until the next collection, which susynth makes rare (for the
 // sound's sake), so it would look like growth.
+func (c *churn) health() health {
+	h := sampleHealth()
+	if c.seq != nil && c.seq.VM != nil {
+		h.rubyMB = float64(c.seq.VM.Memory()) / (1 << 20)
+	}
+	return h
+}
+
 func sampleHealth() health {
 	m := []metrics.Sample{{Name: "/gc/heap/live:bytes"}}
 	metrics.Read(m)
@@ -584,6 +593,7 @@ func growth(s []health) (q [3]health, ok bool) {
 			h.heapMB = min(h.heapMB, x.heapMB)
 			h.files = min(h.files, x.files)
 			h.helpers = min(h.helpers, x.helpers)
+			h.rubyMB = min(h.rubyMB, x.rubyMB)
 		}
 		return h
 	}
@@ -610,6 +620,9 @@ func leaks(q [3]health) []string {
 	if climbs(a.heapMB, b.heapMB, c.heapMB, 64) {
 		out = append(out, fmt.Sprintf("memory in use kept growing: %.0f, %.0f, %.0f MB", a.heapMB, b.heapMB, c.heapMB))
 	}
+	if climbs(a.rubyMB, b.rubyMB, c.rubyMB, 32) {
+		out = append(out, fmt.Sprintf("Ruby's memory kept growing: %.0f, %.0f, %.0f MB", a.rubyMB, b.rubyMB, c.rubyMB))
+	}
 	if c.helpers > b.helpers && b.helpers > a.helpers {
 		out = append(out, fmt.Sprintf("plug-in helper programs kept growing: %d, %d, %d", a.helpers, b.helpers, c.helpers))
 	}
@@ -620,11 +633,11 @@ func leaks(q [3]health) []string {
 
 // line is the figures since the last line, for -every.
 func (c *churn) line(at time.Duration, st, prev engine.Stats, t, tPrev trouble, gaps time.Duration) string {
-	h := sampleHealth()
+	h := c.health()
 	made := float64(st.Blocks-prev.Blocks) * st.Budget.Seconds() / max((c.o.every-gaps).Seconds(), 0.001)
 	d := t.minus(tPrev)
-	return fmt.Sprintf("%6.0fs  made %3.0f%%  load %3.0f%%  dropouts %d  late %d  plug-late %d  goroutines %d  live heap %.0f MB  helpers %d",
-		at.Seconds(), 100*min(made, 9.99), 100*st.Load, d.dropouts, d.late, d.plugLate, h.goroutines, h.heapMB, h.helpers)
+	return fmt.Sprintf("%6.0fs  made %3.0f%%  load %3.0f%%  dropouts %d  late %d  plug-late %d  goroutines %d  live heap %.0f MB  Ruby %.0f MB  helpers %d",
+		at.Seconds(), 100*min(made, 9.99), 100*st.Load, d.dropouts, d.late, d.plugLate, h.goroutines, h.heapMB, h.rubyMB, h.helpers)
 }
 
 func (c *churn) report() {
@@ -659,8 +672,9 @@ func (c *churn) report() {
 		if q[0].files >= 0 {
 			files = fmt.Sprintf(" · open files %d, %d, %d", q[0].files, q[1].files, q[2].files)
 		}
-		fmt.Printf("  held            through the run: goroutines %d, %d, %d · memory %.0f, %.0f, %.0f MB%s · plug-in helpers %d, %d, %d\n",
-			q[0].goroutines, q[1].goroutines, q[2].goroutines, q[0].heapMB, q[1].heapMB, q[2].heapMB, files, q[0].helpers, q[1].helpers, q[2].helpers)
+		fmt.Printf("  held            through the run: goroutines %d, %d, %d · memory %.0f, %.0f, %.0f MB · Ruby's %.0f, %.0f, %.0f MB%s · plug-in helpers %d, %d, %d\n",
+			q[0].goroutines, q[1].goroutines, q[2].goroutines, q[0].heapMB, q[1].heapMB, q[2].heapMB,
+			q[0].rubyMB, q[1].rubyMB, q[2].rubyMB, files, q[0].helpers, q[1].helpers, q[2].helpers)
 	}
 }
 
@@ -672,7 +686,8 @@ func (c *churn) brief() string {
 		c.reruns, c.stopped, c.mixedIn, c.moves, c.plugMoves, c.presets, c.crashes, c.switches,
 		c.excused.dropouts, c.excused.late, c.excused.plugLate)
 	if q, ok := growth(c.samples); ok {
-		s += fmt.Sprintf("  goroutines %d,%d,%d heap %.0f,%.0f,%.0f MB", q[0].goroutines, q[1].goroutines, q[2].goroutines, q[0].heapMB, q[1].heapMB, q[2].heapMB)
+		s += fmt.Sprintf("  goroutines %d,%d,%d heap %.0f,%.0f,%.0f MB ruby %.0f,%.0f,%.0f MB", q[0].goroutines, q[1].goroutines, q[2].goroutines,
+			q[0].heapMB, q[1].heapMB, q[2].heapMB, q[0].rubyMB, q[1].rubyMB, q[2].rubyMB)
 	}
 	return s
 }

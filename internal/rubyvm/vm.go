@@ -81,6 +81,7 @@ type VM struct {
 	lines   chan string
 	cancel  context.CancelFunc
 	runtime wazero.Runtime
+	modName string // the name Ruby runs under in runtime, for Memory
 	gen     int
 	synths  []string
 	samples []string
@@ -243,8 +244,9 @@ func (v *VM) instantiate() error {
 		close(lines)
 	}()
 	var stderr bytes.Buffer
+	modName := fmt.Sprintf("ruby%d", instances.Add(1))
 	cfg := wazero.NewModuleConfig().
-		WithName(fmt.Sprintf("ruby%d", instances.Add(1))).
+		WithName(modName).
 		WithStdin(inR).WithStdout(outW).WithStderr(&stderr).
 		WithArgs("ruby", "--disable-gems", "-W0", "-e", stdlibRB+"\n"+runtimeRB)
 	go func() {
@@ -255,7 +257,7 @@ func (v *VM) instantiate() error {
 	}()
 
 	v.mu.Lock()
-	v.stdin, v.lines, v.cancel, v.runtime = inW, lines, cancel, rt
+	v.stdin, v.lines, v.cancel, v.runtime, v.modName = inW, lines, cancel, rt, modName
 	v.mu.Unlock()
 
 	// the first exchange proves Ruby is listening
@@ -365,6 +367,40 @@ func (v *VM) Close() {
 	if v.stdin != nil {
 		v.stdin.Close()
 	}
+}
+
+// Memory is the size of Ruby's memory, in bytes: everything Ruby holds
+// (its objects, the stacks of its threads) lives in it, and it only ever
+// grows, so a Ruby that keeps holding more shows here. 0 when Ruby is not
+// running.
+func (v *VM) Memory() uint64 {
+	v.mu.Lock()
+	rt, name := v.runtime, v.modName
+	v.mu.Unlock()
+	if rt == nil {
+		return 0
+	}
+	m := rt.Module(name)
+	if m == nil || m.Memory() == nil {
+		return 0
+	}
+	return uint64(m.Memory().Size())
+}
+
+// Fibers is how many of Ruby's fibers are alive: one for each live_loop
+// and thread playing, and a few of Ruby's own. More, and finished ones are
+// being kept.
+func (v *VM) Fibers() (int, error) {
+	ms, err := v.Call("fibers", "", 2*time.Second)
+	if err != nil {
+		return 0, err
+	}
+	for _, m := range ms {
+		if m.Kind() == "fibers" {
+			return strconv.Atoi(m.Arg(0))
+		}
+	}
+	return 0, errors.New("Ruby did not say")
 }
 
 // Convenience wrappers ---------------------------------------------------------
