@@ -255,12 +255,13 @@ func TestMixInDoesNotHoldRuby(t *testing.T) {
 // WebAssembly an exception that passes over a catch (or a C iterator such
 // as each) on its way out leaves 23 KB behind for good, and each loop a
 // run replaces is ended by one. Every thread ran inside a catch, so every
-// run of a five-loop set left about 115 KB, without end.
+// run of a five-loop set left about 115 KB, without end; and so did a loop
+// replaced while it slept inside each, and every break out of one.
 func TestRunAgainDoesNotGrowRubysMemory(t *testing.T) {
 	if testing.Short() || raceOn {
 		// it measures Ruby's memory, which the race detector has nothing to
 		// say about, and under it takes minutes
-		t.Skip("120 runs of a set")
+		t.Skip("160 runs of a set")
 	}
 	v := vm(t)
 	e := engine.New()
@@ -271,7 +272,12 @@ func TestRunAgainDoesNotGrowRubysMemory(t *testing.T) {
 		"live_loop :hats do\n  4.times { sample :drum_cymbal_closed, amp: 0.3; sleep 0.25 }\nend\n" +
 		"live_loop :bass do\n  with_fx :lpf, cutoff: 80 do\n    play :e1, release: 0.2\n    sleep 2\n  end\nend\n" +
 		"live_loop :keys do\n  play_pattern_timed [:e3, :g3, :b3, :d4], [0.5]\nend\n" +
-		"live_loop :lead do\n  play scale(:e4, :minor_pentatonic).choose\n  sleep 0.5\nend\n"
+		"live_loop :lead do\n  play scale(:e4, :minor_pentatonic).choose\n  sleep 0.5\nend\n" +
+		// as Sonic Pi code is written: asleep inside each when it is replaced,
+		// and leaving each early (iter.rb)
+		"live_loop :arp do\n  [60, 64, 67, 72].each do |n|\n    play n\n    sleep 0.5\n  end\nend\n" +
+		"live_loop :rings do\n  (ring 48, 52, 55).each_with_index do |n, i|\n    play n\n    sleep 0.5\n  end\nend\n" +
+		"live_loop :pick do\n  (1..8).each { |i| break if i > 2 }\n  {a: 1, b: 2}.each { |k, v| break }\n  play [:c5, :e5].find { |n| n == :e5 }\n  sleep 0.25\nend\n"
 	s.Run(code, 0)
 	clock(e, s, 1)
 	again := func(n int) {
@@ -280,11 +286,20 @@ func TestRunAgainDoesNotGrowRubysMemory(t *testing.T) {
 			clock(e, s, e.Now()+0.7)
 		}
 	}
-	again(60) // Ruby's memory only grows: let what it uses over and over settle
-	before := v.Memory()
-	again(60)
-	if grew := int64(v.Memory()) - int64(before); grew > 3<<20 {
-		t.Errorf("Ruby's memory grew by %.1f MB over 60 runs of the same code", float64(grew)/(1<<20))
+	again(40) // let what Ruby uses over and over settle
+	// Ruby's memory also grows in steps of several MB now and then, as its
+	// heap does: a leak grows in every stretch of runs, a step in one
+	least := int64(1) << 40
+	var grew []string
+	for i := 0; i < 3; i++ {
+		before := v.Memory()
+		again(40)
+		g := int64(v.Memory()) - int64(before)
+		least = min(least, g)
+		grew = append(grew, fmt.Sprintf("%.1f", float64(g)/(1<<20)))
+	}
+	if least > 1<<20 {
+		t.Errorf("Ruby's memory grew in every stretch of 40 runs of the same code: by %s MB", strings.Join(grew, ", "))
 	}
 	for _, nn := range s.Notes() {
 		if nn.Kind == "err" {

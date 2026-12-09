@@ -1450,6 +1450,12 @@ provenance and licences in `internal/rubyvm/LICENSES`).
 
 * [wazero](https://github.com/tetratelabs/wazero) v1.11 (Apache-2.0): runs the Ruby sandbox.
 * [ruby.wasm](https://github.com/ruby/ruby.wasm) 2.7.1 build of CRuby 3.4.1 (Ruby/BSD; MIT).
+  In this build, leaving a block early (a `break`, a `return`, an error, or a loop replaced
+  while it sleeps) leaves 24 KB behind for good when the block was called by an iterator
+  written in C, so in a set's code `each`, `map`, `each_with_index`, `find` and their kin on
+  arrays, hashes, rings and whole-number ranges are written in Ruby
+  (`internal/rubyvm/iter.rb`). A chain through an Enumerator (`each.with_index`) is still
+  Ruby's own.
 * [oto](https://github.com/ebitengine/oto) v3.5.1 for audio output, with purego, jfreymuth/pulse
   and x/sys.
 * [min-kit](https://github.com/CurtisD4q/min-kit), pmin's terminal interface kit: it runs

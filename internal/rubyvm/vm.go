@@ -31,6 +31,9 @@ import (
 //go:embed ruby.wasm.gz
 var rubyGz []byte
 
+//go:embed iter.rb
+var iterRB string
+
 //go:embed stdlib.rb
 var stdlibRB string
 
@@ -249,7 +252,7 @@ func (v *VM) instantiate() error {
 	cfg := wazero.NewModuleConfig().
 		WithName(modName).
 		WithStdin(inR).WithStdout(outW).WithStderr(&stderr).
-		WithArgs("ruby", "--disable-gems", "-W0", "-e", stdlibRB+"\n"+runtimeRB)
+		WithArgs("ruby", "--disable-gems", "-W0", "-e", iterRB+"\n"+stdlibRB+"\n"+runtimeRB)
 	go func() {
 		// Ruby's exit, error or not, shows as its output ending: the next
 		// exchange reports it, with what Ruby said on stderr

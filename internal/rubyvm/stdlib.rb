@@ -523,7 +523,7 @@ module Kernel
     return false if $__stdlib_done[n]
     if (src = $__stdlib[n])
       $__stdlib_done[n] = true
-      TOPLEVEL_BINDING.eval(src, "<#{n}>")
+      TOPLEVEL_BINDING.eval("using SusynthIter; " + src, "<#{n}>")
       return true
     end
     if $__stdlib_noop.include?(n)
