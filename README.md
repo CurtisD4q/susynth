@@ -163,9 +163,11 @@ susynth devices                     # audio outputs and MIDI devices
 ```
 
 **First launch:** Ruby is compiled to machine code the first time (about 10–15 s, cached in
-`~/.cache/susynth/ruby`, roughly 75 MB). The editor opens at once and Ruby warms up in the
-background; code you run before it is ready plays as soon as it is. Later launches start Ruby
-in about a second.
+`~/.cache/susynth/ruby`, roughly 75 MB). `susynth install` does this straight after
+installing, so the first launch starts like any other; `susynth warm` does it on its own (an
+install with `--system` or through `sudo` leaves it to each person's first launch). Without
+it, the editor opens at once and Ruby warms up in the background; code you run before it is
+ready plays as soon as it is. Later launches start Ruby in about a second.
 
 ![The first launch: the editor is ready while the bottom band says Ruby is compiling](screenshots/coldstart.png)
 

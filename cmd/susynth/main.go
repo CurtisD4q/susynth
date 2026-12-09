@@ -51,6 +51,8 @@ usage:
   susynth instruments remove NAME  delete one
   susynth install [--system]       put susynth on your PATH (~/.local/bin, or /usr/local)
   susynth uninstall                take it off again; your sets and samples are kept
+  susynth warm                     compile Ruby now, so the first launch starts quickly
+                                   (install does this for you)
   susynth view PAGE [-to PID]      show one page of a running susynth in this
                                    window (tracks, roll, mixer, log, or
                                    plugin:NAME for a plug-in's controls): put it
@@ -100,6 +102,9 @@ func main() {
 	// `susynth install` puts this program on the PATH; `susynth uninstall`
 	// takes it off again.
 	if ok, code := selfinstall.Handle(selfinstall.Program{Name: "susynth", Helpers: []string{"susynth-plughost"}}, os.Args[1:], os.Stdout, os.Stderr); ok {
+		if code == 0 {
+			warmAfterInstall(os.Args[1:])
+		}
 		os.Exit(code)
 	}
 	args := os.Args[1:]
@@ -123,6 +128,8 @@ func main() {
 			os.Exit(events(args[1:]))
 		case "bench":
 			os.Exit(bench(args[1:]))
+		case "warm":
+			os.Exit(warm(args[1:]))
 		case "samples":
 			if len(args) > 1 {
 				os.Exit(samplePacks(args[1:]))
