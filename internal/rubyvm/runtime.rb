@@ -114,9 +114,20 @@ $__nosleep_n = 0
 $__nosleep_t0 = 0.0
 
 # A live_loop that never sleeps never yields its fiber, which used to wedge the
-# whole sandbox. While a fiber is resumed, count its own source lines (not the
-# runtime's) and abandon just that fiber if it runs on too long. Other loops
-# keep their place in the scheduler.
+# whole sandbox. While a fiber is resumed, count what its own code does (not
+# the runtime's) and abandon just that fiber if it runs on too long. Other
+# loops keep their place in the scheduler.
+#
+# Code that runs is armed (__arm_blocks): each block, lambda and method body
+# in it calls __btick, and each while/until/for pass __tick, so the count
+# costs a call per pass. A run whose code could not be armed, or that
+# evaluates strings of code, is traced instead: $__guard, a line trace,
+# is enabled around each of its fibers' resumes. That is how every run was
+# guarded before, and it was most of the time a step took when a loop woke:
+# enabling and disabling a line trace rewrites every method Ruby has loaded,
+# and every line Ruby runs while it is on calls the trace.
+$__traced_runs = {}
+$__guard_on = false # true while __step resumes a fiber, until the guard fires
 $__guard = TracePoint.new(:line, :call, :b_call) do |tp|
   next if $__nosleep_hit || tp.path == "-e"
   $__nosleep_n += 1
@@ -129,6 +140,25 @@ $__guard = TracePoint.new(:line, :call, :b_call) do |tp|
   $__nosleep_line = tp.lineno
   $__nosleep_n = 0
   tp.disable
+  raise $__nosleep_exc
+end
+
+# __btick is planted at the start of every block, lambda and method body in
+# armed code. A pass costs 4 of the budget: about what the line trace counted
+# for a short block (the call, a line or two, the iterator's own lines), so a
+# runaway loop is stopped after about as many passes as before.
+def __btick
+  return if !$__guard_on || $__nosleep_hit
+  n = ($__nosleep_n += 4)
+  overdue = n >= 4_000
+  if !overdue && (n & 15).zero?
+    overdue = Process.clock_gettime(Process::CLOCK_MONOTONIC) - $__nosleep_t0 > 0.25
+  end
+  return unless overdue
+  $__nosleep_hit = true
+  $__nosleep_line = __buffer_line(caller_locations(1, 12))
+  $__nosleep_n = 0
+  $__guard_on = false
   raise $__nosleep_exc
 end
 
@@ -172,6 +202,13 @@ def __arm_spins(code)
   ast = __parse(code)
   edits = []
   __walk_spins(ast, edits)
+  __tick_lines(code, edits)
+rescue SyntaxError
+  code
+end
+
+# __tick_lines plants __tick on the lines __walk_spins found.
+def __tick_lines(code, edits)
   return code if edits.empty?
   lines = code.lines
   edits.uniq.each do |ln|
@@ -187,8 +224,113 @@ def __arm_spins(code)
     end
   end
   lines.join
+end
+
+# __arm plants __btick at the start of every block, lambda and method body
+# in code, on the line where the body starts, so line numbers stay as they
+# are, and __tick in each while/until/for as __arm_spins does. It returns nil
+# when code is not to be armed (it evaluates strings of code) or cannot be,
+# and the run is traced instead; if Ruby will not take what it returns,
+# __eval_armed falls back to tracing too.
+#
+# code is lines first..last of the buffer whose syntax tree is ast (from
+# __parse, which __run has already made), or the whole of what ast is of
+# when first is 1 and last is nil: one tree, walked once, for both kinds of
+# tick.
+def __arm(code, ast = nil, first = 1, last = nil)
+  return nil if __trace?(code)
+  ast ||= RubyVM::AbstractSyntaxTree.parse(code)
+  last ||= first + code.count("\n")
+  starts = [0]
+  code.each_line { |l| starts << starts.last + l.bytesize }
+  # offsets are counted from the start of code; lines from the buffer's
+  # first line, so starts is indexed by line - first
+  at = ->(line, col) { starts[line - first] + col }
+  src = code.b
+  ins = []
+  spins = []
+  __walk_arm(ast, src, at, first, last, ins, spins)
+  out = src.dup
+  # from the end, so each offset is still right when it is used
+  ins.each_with_index.sort_by { |(o, _), i| [-o, -i] }.each { |(o, t), _| out.insert(o, t) }
+  out.force_encoding(code.encoding)
+  return nil unless out.valid_encoding?
+  __tick_lines(out, spins.map { |ln| ln - first + 1 })
+rescue SyntaxError, ArgumentError, NoMethodError, TypeError
+  nil
+end
+
+# __walk_arm finds, in the nodes wholly on lines first..last, where to plant
+# __btick (ins: [offset, text]) and the lines __walk_spins would give __tick.
+def __walk_arm(node, src, at, first, last, ins, spins)
+  return unless node.is_a?(RubyVM::AbstractSyntaxTree::Node)
+  return if node.last_lineno < first || node.first_lineno > last
+  inside = node.first_lineno >= first && node.last_lineno <= last
+  if inside
+    case node.type
+    when :WHILE, :UNTIL, :FOR
+      spins << node.last_lineno
+    when :ITER, :LAMBDA
+      scope = node.children.last
+      __plant(node, scope, src, at, ins, false) if scope.is_a?(RubyVM::AbstractSyntaxTree::Node) && scope.type == :SCOPE
+    when :DEFN, :DEFS
+      scope = node.children.last
+      __plant(node, scope, src, at, ins, true) if scope.is_a?(RubyVM::AbstractSyntaxTree::Node) && scope.type == :SCOPE
+    end
+  end
+  node.children.each do |c|
+    case c
+    when RubyVM::AbstractSyntaxTree::Node then __walk_arm(c, src, at, first, last, ins, spins)
+    when Array then c.each { |x| __walk_arm(x, src, at, first, last, ins, spins) }
+    end
+  end
+end
+
+# __plant arms one body: "__btick; " before its first statement, or before
+# the closing `}` or `end` of an empty one. An endless method (def f = x)
+# has no statements to stand before, so its body is wrapped: (__btick; x).
+def __plant(node, scope, src, at, ins, method)
+  body = scope.children[2]
+  if body.nil?
+    e = at.(node.last_lineno, node.last_column)
+    if src.byteslice(e - 1, 1) == "}"
+      ins << [e - 1, "__btick; "]
+    elsif e >= 3 && src.byteslice(e - 3, 3) == "end"
+      ins << [e - 3, "__btick; "]
+    else
+      raise ArgumentError, "no end to arm"
+    end
+    return
+  end
+  b = at.(body.first_lineno, body.first_column)
+  before = src.byteslice([b - 64, 0].max, [b, 64].min).rstrip
+  if method && before.end_with?("=") && !before.end_with?("==")
+    ins << [b, "(__btick; "]
+    ins << [at.(body.last_lineno, body.last_column), ")"]
+  else
+    ins << [b, "__btick; "]
+  end
+end
+
+# __trace? says whether code evaluates strings of code: those are not armed,
+# so its run is traced.
+def __trace?(code) = code.match?(/\b(?:eval|instance_eval|class_eval|module_eval)\b/)
+
+# __eval_armed evaluates armed code, or plain code under the line trace if
+# Ruby will not take the armed code (a fault in __arm: nothing has run yet,
+# since Ruby compiles all of it first). The rest of the run is traced too.
+def __eval_armed(armed, plain, path, line, run_id)
+  return TOPLEVEL_BINDING.eval(armed, path, line) if armed
+  TOPLEVEL_BINDING.eval(plain, path, line)
 rescue SyntaxError
-  code
+  raise if armed.nil?
+  $__traced_runs[run_id.to_i] = true
+  $__guard.enable
+  begin
+    TOPLEVEL_BINDING.eval(__arm_spins(plain), path, line)
+  ensure
+    $__guard.disable
+  end
 end
 
 # SPRng is Sonic Pi's random stream (SonicPi::Core::SPRand): every random
@@ -363,11 +505,14 @@ def __step(th)
   $__nosleep_hit = false
   $__nosleep_n = 0
   $__nosleep_t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-  $__guard.enable
+  traced = $__traced_runs.key?(th.run_id.to_i)
+  $__guard_on = true
+  $__guard.enable if traced
   begin
     r = th.fiber.resume
   ensure
-    $__guard.disable
+    $__guard.disable if traced
+    $__guard_on = false
     $__cur = nil
   end
   case r
@@ -2795,7 +2940,17 @@ rescue cls
   true
 end
 
-def run_code(code, **_o) = TOPLEVEL_BINDING.eval(code.to_s, "run_code", 1) && nil
+def run_code(code, **_o)
+  code = code.to_s
+  armed = __arm(code)
+  run = $__cur&.run_id
+  if armed.nil?
+    # the rest of this run is traced, from the loop's next pass
+    $__traced_runs[run.to_i] = true if $__cur
+    code = __arm_spins(code)
+  end
+  __eval_armed(armed, code, "run_code", 1, run) && nil
+end
 
 %i[run_file eval_file load_buffer load_example load_synthdef load_synthdefs].each do |m|
   define_method(m) do |*_a, **_o|
@@ -3024,7 +3179,7 @@ def __run(id, first, last, at, swap, code)
   $__warned = {} # each run says once what it can't play
   code = __preparse(code)
   begin
-    __parse(code)
+    ast = __parse(code)
   rescue SyntaxError => e
     __send("err", __syntax_line(e), "", __syntax_msg(e))
     __send("ran", id, 0, 0)
@@ -3041,11 +3196,16 @@ def __run(id, first, last, at, swap, code)
     return
   end
   last = lines.size if last > lines.size
-  slice = __arm_spins(lines[(first - 1)..(last - 1)].join)
+  slice = lines[(first - 1)..(last - 1)].join
+  armed = __arm(slice, ast, first, last)
+  if armed.nil?
+    $__traced_runs[id.to_i] = true
+    slice = __arm_spins(slice)
+  end
   $__swap = swap
   th = __spawn(:run, :main, nil, at) do
     __send("bpm", 60.0, format("%.6f", at)) if full # until the code's own use_bpm
-    TOPLEVEL_BINDING.eval(slice, "buffer", first)
+    __eval_armed(armed, slice, "buffer", first, id)
   end
   th.run_id = id.to_i
   __send("ran", id, first, last)
