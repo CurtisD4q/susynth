@@ -104,7 +104,7 @@ One command downloads the latest release, checks it against its checksum and ins
 curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh
 ```
 
-That is the whole job: no Go, no source checkout and no access to any other repository is needed. `susynth` goes into `~/.local/bin`. If that folder is not on your PATH, the installer prints the line to add. Installing ends by compiling Ruby for this computer (10–15 s, once), so even the first launch starts at once. After that, run `susynth` from anywhere. To install for everyone in `/usr/local` instead, add `-s -- --system` after `sh`; then each person's first launch compiles Ruby for them. On Windows, unpack the `windows-amd64` archive and put `susynth.exe` in a folder on your PATH.
+That is the whole job: no Go, no source checkout and no access to any other repository is needed. `susynth` goes into `~/.local/bin`. If that folder is not on your PATH, the installer prints the line to add. Installing ends by compiling Ruby for this computer (10–15 s, once), so even the first launch starts at once. After that, run `susynth` from anywhere; `man susynth` has its manual. To install for everyone in `/usr/local` instead, add `-s -- --system` after `sh`; then each person's first launch compiles Ruby for them. On Windows, unpack the `windows-amd64` archive and put `susynth.exe` in a folder on your PATH.
 
 The command makes two checks before it installs anything. The checksum shows the download arrived whole. The build attestation shows who built it: that the archive came out of this repository's release workflow. The second check needs the [GitHub CLI](https://cli.github.com), logged in; without it the script says so and goes by the checksum. Put `ATTEST=require` before `sh` to refuse the install unless both checks pass.
 
@@ -112,7 +112,7 @@ Or by hand, which also works on a machine with no internet: download the archive
 
 `susynth version` says which release you have; the Help page shows it too.
 
-To remove it: `susynth uninstall`. Your settings and data are kept.
+To remove it: `susynth uninstall`, which takes away the program, its helper and its manual page. Your settings and data are kept.
 
 ### Prerequisites
 
@@ -1459,7 +1459,8 @@ taken again.
 
 Needs Go 1.25+. Dependencies are vendored, so it builds offline. `make build` builds `susynth`
 and `susynth-plughost`, the helper plug-ins run in; a release ships both, and `susynth install`
-puts both on the PATH.
+puts both on the PATH, with the manual page (`cmd/susynth/susynth.1`, built into the program).
+A test keeps the page in step with `susynth help`: every command and flag there must be in it.
 
 ```
 make dist     # archives for linux amd64/arm64, macOS amd64/arm64, windows amd64, with SHA256SUMS -> dist/

@@ -94,6 +94,11 @@ flags (events):
   -step S      seconds between advances (default 0.01, as a render)
   -gc          keep the gc lines (Ruby's collection counts)
 
+flags (bench):
+  -seconds N   how long to run the set (default 16; more than 1)
+  -step S      seconds between advances (default 0.01, as a render)
+  -cold        start with no compiled Ruby on disk, as a first run does
+
 Code runs in real Ruby (4.0) inside a sandbox. The first run compiles Ruby,
 which takes a while (susynth install does it for you); later runs start in
 about half a second.
@@ -102,7 +107,7 @@ about half a second.
 func main() {
 	// `susynth install` puts this program on the PATH; `susynth uninstall`
 	// takes it off again.
-	if ok, code := selfinstall.Handle(selfinstall.Program{Name: "susynth", Helpers: []string{"susynth-plughost"}}, os.Args[1:], os.Stdout, os.Stderr); ok {
+	if ok, code := selfinstall.Handle(selfinstall.Program{Name: "susynth", Helpers: []string{"susynth-plughost"}, Man: manPage}, os.Args[1:], os.Stdout, os.Stderr); ok {
 		if code == 0 {
 			warmAfterInstall(os.Args[1:])
 		}

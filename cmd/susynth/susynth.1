@@ -1,0 +1,424 @@
+.\" susynth(1): `susynth install` puts this page in man1, `susynth uninstall`
+.\" takes it away. Kept beside main.go, whose usage text says the same in short.
+.TH SUSYNTH 1 "December 2026" "susynth" "User Commands"
+.SH NAME
+susynth \- live\-code music in your terminal, in Sonic Pi's language
+.SH SYNOPSIS
+.B susynth
+.RI [ flags ]
+.RI [ set.rb ]
+.br
+.B susynth
+.I command
+.RI [ flags ]
+.RI [ arguments ]
+.SH DESCRIPTION
+.B susynth
+plays music written in Sonic Pi's language.
+Write
+.B live_loop
+blocks in its editor, press
+.B ^E
+and hear them; change one and press
+.B ^E
+again, and the change is heard on the next beat, from the same place in the loop.
+.PP
+The code runs in real Ruby (CRuby 4.0) in a sandbox inside the program, with no network,
+no file system and 1 GB of memory: it can only make sound.
+The sounds come from susynth's own synthesiser, Sonic Pi's samples, your own samples,
+SFZ instruments, and CLAP and VST3 plug-ins, through a mixer with send buses and
+sidechains.
+It is one program: no Ruby, SuperCollider or Sonic Pi to install.
+.PP
+With no command,
+.B susynth
+opens the live editor, with
+.I set.rb
+in it if one is given.
+.SH COMMANDS
+.TP
+.BI render " " "\fR[\fIflags\fR] \fIset.rb"
+Render a set to a WAV file, with no sound device needed.
+.TP
+.BI midi " " "\fR[\fIflags\fR] \fIset.rb"
+Export a set as a Standard MIDI File.
+.TP
+.BI check " set.rb"
+Check a set's syntax, then run it silently for 8 seconds to catch the errors that only
+show while it runs.
+.TP
+.BI soak " " "\fR[\fIflags\fR] \fIset.rb"
+Play a set live for a while and report how safely: the time each block took to render
+against the time it had, dropouts and their causes, notes that came late from Ruby.
+It fails when sound was lost or the engine fell behind.
+.TP
+.BI events " " "\fR[\fIflags\fR] \fIset.rb"
+Print every message Ruby sends while a set runs, with no sound.
+It is what the golden files in the source are made of: a change to how Ruby runs must
+leave it alone.
+.TP
+.BI bench " " "\fR[\fIflags\fR] \fIset.rb"
+Time Ruby's side of a set, with no sound: starting, the run, the first note, running the
+code again as
+.B ^E
+does, and each step of time.
+.TP
+.B samples
+List the sample banks found in the samples folder.
+.TP
+.B samples packs
+List free sample libraries that can be downloaded.
+.TP
+.BI "samples install " NAME
+Download one into the samples folder:
+.BR tr808 ,
+.B vcsl
+or
+.BR vsco .
+.TP
+.B instruments
+List free SFZ instruments that can be downloaded.
+.TP
+.BI "instruments install " NAME
+Download one:
+.BR piano ,
+.BR rhodes ,
+.BR bass ,
+.BR bowed\-bass ,
+.BR drums ,
+or
+.BR all .
+.TP
+.BI "instruments remove " NAME
+Delete one.
+.TP
+.BR plugins " [\fIname\fR]"
+List the CLAP and VST3 plug-ins found, or one plug-in's controls with their ranges, then
+its presets.
+.TP
+.B devices
+List the audio outputs and MIDI devices found.
+.TP
+.BR link " [\fB\-bpm\fR \fIn\fR]"
+Watch the Link session on the network: its peers, tempo and beat.
+.TP
+.BI view " PAGE" "\fR [\fB\-to\fR \fIPID\fR]"
+Show one page of a running susynth in this window, to put it on another monitor:
+.BR tracks ,
+.BR roll ,
+.BR mixer ,
+.BR log ,
+or
+.BI plugin: NAME
+for a plug-in's controls.
+.B Alt+v
+in the editor opens one for you.
+.TP
+.BR install " [\fB\-\-system\fR | \fB\-\-prefix\fR \fIDIR\fR]"
+Put susynth on your PATH, in
+.I ~/.local/bin
+(or
+.I /usr/local/bin
+with
+.BR \-\-system ),
+with this page and the helper program plug-ins run in, then compile Ruby for this
+computer (see
+.BR "STARTING RUBY" ).
+.TP
+.B uninstall
+Take away what
+.B install
+put in place. Your sets, samples and settings are kept.
+.TP
+.B warm
+Compile Ruby for this computer now, and keep a snapshot of it started, so that susynth
+starts at once.
+.B install
+does this for you.
+.TP
+.B version
+Print which release this is.
+.SH OPTIONS
+.SS The editor
+.TP
+.BR \-sink " \fBauto\fR|\fBnative\fR|\fBpipewire\fR|\fBpulseaudio\fR|\fBalsa\fR|\fBnone\fR"
+Where the sound goes.
+.B none
+plays silently, with the same timing.
+.TP
+.BR \-theme " \fBdefault\fR|\fBlarge\fR|\fBcontrast\fR"
+The look: the default,
+.B large
+for a projector, or
+.B contrast
+for a washed-out one.
+Settings has more themes.
+.TP
+.B \-no\-recovery
+Keep no copy of unsaved code to offer back after a crash.
+.SS render and midi
+.TP
+.BI \-o " FILE"
+The file to write (default: the set's name with
+.B .wav
+or
+.BR .mid ).
+.TP
+.BI \-seconds " N"
+How long to render or export (default 30).
+.TP
+.B \-stems
+render: also write one WAV for each
+.B live_loop
+or thread
+.RI ( set.TRACK.wav ),
+lined up with the full mix.
+.SS soak
+.TP
+.BI \-seconds " N"
+How long to play (default 60).
+.TP
+.BI \-sink " NAME"
+The output to play through (default
+.BR none :
+silent, with the same timing).
+.TP
+.B \-low
+Render close to what is heard, as the low-latency output does.
+.TP
+.BI \-buffer " D"
+The low-latency output's buffer, such as
+.B 20ms
+(default 40ms).
+.TP
+.B \-screen=false
+Do not read the engine as the editor's screen does.
+.TP
+.BR \-share " \fBon\fR|\fBoff\fR"
+Share the render over the processor cores, or not (by default, with four cores or more).
+.TP
+.BI \-answers " text"
+Plug-ins answer each block with a line of text, not the direct wake-up (to compare).
+.TP
+.BI \-clock " computer"
+Keep time by the computer's clock, not the sound device's (to compare).
+.TP
+.B \-thorough
+Do what a player does while the set plays, all of the following, and check that the sound
+holds.
+.TP
+.BI \-edit " D"
+Run the code again this often (8s); now and then stop a loop, or mix the set in beside
+itself and fade the old one out.
+.TP
+.BI \-mix " D"
+Move the mixer this often (250ms).
+.TP
+.BI \-plugs " D"
+Turn a plug-in control this often (400ms); one move in ten loads a preset.
+.TP
+.BI \-crash " D"
+Stop a plug-in's helper program this often (20s), and check that it comes back.
+.TP
+.BI \-switch " D"
+Close the sound output and open it again this often (30s), as
+.B Alt+a
+does.
+.TP
+.B \-record
+Record the whole time, and check that the recording is as long as the sound made.
+.TP
+.BI \-every " D"
+Print a line of figures this often.
+.SS events
+.TP
+.BI \-o " FILE"
+The file to write (default: standard output).
+.TP
+.BI \-seconds " N"
+How long to run the set (default 16).
+.TP
+.BI \-step " S"
+Seconds between steps of time (default 0.01, as a render).
+.TP
+.B \-gc
+Keep the lines with Ruby's garbage collection counts, which change with how Ruby is run.
+.SS bench
+.TP
+.BI \-seconds " N"
+How long to run the set (default 16; more than 1).
+.TP
+.BI \-step " S"
+Seconds between steps of time (default 0.01, as a render).
+.TP
+.B \-cold
+Start with no compiled Ruby on disk, as a first run does.
+.SH KEYS
+The editor's main keys.
+The Help page lists every key, for every page.
+.TP
+.B ^E
+Run the block under the cursor: the whole
+.B live_loop
+or other
+.BR do \&...\& end .
+.TP
+.B Alt+Enter
+Run the whole set.
+.TP
+.B ^G
+Stop every loop and thread.
+.TP
+.B ^P
+Stop, or run the whole set again.
+.TP
+.B ^R
+Record a WAV.
+.TP
+.BR ^S " / " ^O
+Save / load a set.
+.TP
+.BR ^Z " / " ^Y
+Undo / redo.
+.TP
+.BR Ctrl+Up " / " Ctrl+Down
+Nudge the number under the cursor; heard on the next beat.
+.TP
+.BR Alt+u ", " Alt+s ", " Alt+k " then a number"
+Mute, solo, or stop that track.
+.TP
+.BR "Alt+r " 0 \- 6
+Choose what the right-hand pane shows: Tracks, the piano roll, the mixer, the log, Sounds
+or Plug-ins, or nothing.
+.TP
+.BR "Alt+v " 1 \- 4
+Open Tracks, the piano roll, the mixer or the log in a new window, for another monitor.
+.TP
+.B Alt+m
+The pages: Sets, Recordings, Sounds, Settings, Help, Perform, Mixer, Plug-ins and more.
+.PP
+On a Mac, set Option to act as Meta in the terminal for the
+.B Alt
+keys.
+.SH STARTING RUBY
+susynth compiles Ruby to machine code for the computer it runs on, once (10 to 15
+seconds), and keeps it with a snapshot of Ruby started and Sonic Pi's runtime loaded.
+From the snapshot, Ruby is ready in about half a second at each launch, and at once after a
+restart.
+.B install
+and
+.B warm
+make both; an install for everyone
+.RB ( \-\-system ,
+or through
+.BR sudo )
+leaves them to each person's first launch, which opens the editor at once and plays what
+you run as soon as Ruby is ready.
+.SH WHEN SOMETHING GOES WRONG
+A change that fails does not stop the music: the version that worked keeps playing, and
+the error is shown.
+An error in a loop that was working stops that loop only.
+.PP
+A loop that never sleeps stops with
+.BR "did not sleep" ,
+and the other loops keep playing.
+A loop that keeps more and more stops when Ruby's 1 GB is full, with
+.BR "Ruby's memory is full" .
+.PP
+Ruby stuck in one long calculation, which the check for a loop that never sleeps cannot
+step into, is restarted after 2 seconds; the new Ruby is ready at once, but every loop
+stops, with
+.BR "Ruby stopped responding and was restarted" .
+.B Alt+Enter
+starts the set again.
+.SH FILES
+.TP
+.I ~/.local/share/susynth/
+Sets, recordings, samples and instruments.
+.TP
+.I ~/.config/susynth/
+Settings, the set list and learnt MIDI knobs (macOS:
+.IR "~/Library/Application Support/susynth/" ).
+.TP
+.I ~/.cache/susynth/ruby/
+Ruby compiled for this computer (about 75 MB) and its snapshot (16 MB) (macOS:
+.IR ~/Library/Caches/susynth/ruby/ ).
+Deleting it is safe: they are made again.
+.TP
+.I set.plugins.json
+Beside a set: the sounds of the plug-ins it plays.
+.SH ENVIRONMENT
+.TP
+.B SUSYNTH_DATA
+The folder for sets, recordings, samples and instruments.
+.TP
+.B SUSYNTH_CONFIG
+The folder for settings.
+.TP
+.B SUSYNTH_CACHE
+The folder for compiled Ruby and its snapshot.
+.TP
+.B SUSYNTH_SNAPSHOT
+.B off
+starts Ruby without the snapshot, which takes about half a second longer.
+.TP
+.BR CLAP_PATH ", " VST3_PATH
+More folders to look for plug-ins in, beside
+.IR ~/.clap ,
+.IR /usr/lib/clap ,
+.I ~/.vst3
+and
+.IR /usr/lib/vst3 .
+.TP
+.B SUSYNTH_PLUGIN_PATH_ONLY
+.B 1
+looks for plug-ins only in the folders in
+.B CLAP_PATH
+and
+.BR VST3_PATH .
+.TP
+.BR XDG_DATA_HOME ", " XDG_CONFIG_HOME ", " XDG_CACHE_HOME
+Where the data, settings and cache folders go when
+.BR SUSYNTH_DATA ,
+.B SUSYNTH_CONFIG
+or
+.B SUSYNTH_CACHE
+is not set.
+.SH EXIT STATUS
+0 when the command did what was asked, 1 when it could not or found errors
+.RB ( check ,
+.BR soak ),
+2 when it was given the wrong arguments.
+.SH EXAMPLES
+Play a set, then change it while it plays:
+.PP
+.RS
+.nf
+susynth examples/first.rb
+.fi
+.RE
+.PP
+Render 60 seconds of a set, with a WAV for each loop:
+.PP
+.RS
+.nf
+susynth render \-stems \-seconds 60 set.rb
+.fi
+.RE
+.PP
+Check a set before a gig, then play it for ten minutes doing what a player does:
+.PP
+.RS
+.nf
+susynth check set.rb
+susynth soak \-seconds 600 \-thorough set.rb
+.fi
+.RE
+.SH SEE ALSO
+The README, with a guide from a first loop to a set list:
+.UR https://github.com/CurtisD4q/susynth
+.UE
+.PP
+Sonic Pi:
+.UR https://sonic-pi.net
+.UE
