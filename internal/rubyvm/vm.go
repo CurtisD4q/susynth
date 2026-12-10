@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/experimental"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
@@ -235,6 +236,34 @@ func (v *VM) instantiate() error {
 	if err != nil {
 		return err
 	}
+	s := currentSnapshot(v.cacheDir)
+	err = v.start(rt, mod, s)
+	if err != nil && s != nil {
+		// a snapshot this Ruby would not start from: drop it, the long way
+		forgetSnapshot(v.cacheDir)
+		v.stop()
+		err = v.start(rt, mod, nil)
+	}
+	return err
+}
+
+// stop ends the instance start made, if any.
+func (v *VM) stop() {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.cancel != nil {
+		v.cancel()
+	}
+	if v.stdin != nil {
+		v.stdin.CloseWithError(errors.New("restart"))
+	}
+	v.stdin, v.lines, v.cancel = nil, nil, nil
+}
+
+// start makes an instance of Ruby and starts it: from the snapshot s, or
+// (s nil) the long way, after which, if snapshots are on and there is none
+// yet, Ruby rests so one can be taken.
+func (v *VM) start(rt wazero.Runtime, mod wazero.CompiledModule, s *snapshot) error {
 	v.setStatus("starting Ruby…")
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
@@ -254,13 +283,35 @@ func (v *VM) instantiate() error {
 	cfg := wazero.NewModuleConfig().
 		WithName(modName).
 		WithStdin(inR).WithStdout(outW).WithStderr(&stderr).
-		WithStartFunctions("_initialize").WithArgs("ruby")
+		WithArgs("ruby")
+	if s == nil {
+		cfg = cfg.WithStartFunctions("_initialize")
+	} else {
+		cfg = cfg.WithStartFunctions() // _initialize's work is in the snapshot
+	}
+	// a Ruby started the long way may be told to rest: rest takes the
+	// snapshot while it is still, and Ruby goes on
+	var resting atomic.Bool
+	took := make(chan *snapshot, 1)
+	rest := func(mem api.Memory) bool {
+		if !resting.Swap(false) {
+			return false // it ended for another reason
+		}
+		took <- takeSnapshot(mem)
+		return true
+	}
 	go func() {
 		// Ruby's end, error or not, shows as its output ending: the next
 		// exchange reports it, with what Ruby said on stderr
 		m, err := rt.InstantiateModule(ctx, mod, cfg)
 		if err == nil {
-			err = runRuby(ctx, m, rubyArgs(), stdlibRB+"\n"+runtimeRB)
+			if s != nil {
+				if err = s.restore(m.Memory()); err == nil {
+					err = resumeRuby(ctx, m)
+				}
+			} else {
+				err = runRuby(ctx, m, rubyArgs(), stdlibRB+"\n"+runtimeRB, rest)
+			}
 			_ = m.Close(context.Background())
 		}
 		if err != nil && ctx.Err() == nil {
@@ -289,6 +340,9 @@ func (v *VM) instantiate() error {
 			}
 		}
 	}
+	if s != nil {
+		return nil // the random streams are in the snapshot
+	}
 	for _, name := range []string{"white", "pink", "light_pink", "dark_pink", "perlin"} {
 		b, err := randStreams.ReadFile("randstream/" + name + ".s16")
 		if err != nil {
@@ -296,6 +350,20 @@ func (v *VM) instantiate() error {
 		}
 		if _, err := v.exchange(fmt.Sprintf("rnd\t%s\t%d\n", name, len(b))+string(b), 20*time.Second); err != nil {
 			return fmt.Errorf("Ruby did not take the random streams: %w", err)
+		}
+	}
+	if snapshotsOn() && currentSnapshot(v.cacheDir) == nil {
+		resting.Store(true)
+		if _, err := v.exchange("rest\n", 20*time.Second); err != nil {
+			return fmt.Errorf("Ruby did not rest: %w", err)
+		}
+		select {
+		case snap := <-took:
+			if snap != nil {
+				keepSnapshot(v.cacheDir, snap)
+			}
+		case <-time.After(20 * time.Second):
+			return errors.New("Ruby did not rest")
 		}
 	}
 	return nil
@@ -357,15 +425,7 @@ func (v *VM) Call(cmd string, payload string, timeout time.Duration) ([]Msg, err
 }
 
 func (v *VM) restart() {
-	v.mu.Lock()
-	if v.cancel != nil {
-		v.cancel()
-	}
-	if v.stdin != nil {
-		v.stdin.CloseWithError(errors.New("restart"))
-	}
-	v.stdin, v.lines, v.cancel = nil, nil, nil
-	v.mu.Unlock()
+	v.stop()
 	v.boot()
 }
 

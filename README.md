@@ -117,7 +117,7 @@ To **run** a prebuilt binary:
 | Operating system | Yes | Linux (x86-64 or ARM64): where susynth is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, installed on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
-| Disk space | Yes | About 55 MB for the program, plus about 75 MB of cache the first time Ruby is compiled. |
+| Disk space | Yes | About 55 MB for the program, plus about 90 MB of cache the first time Ruby is compiled (75 MB of compiled Ruby, and a 16 MB snapshot of it started). |
 | Ruby, SuperCollider, Sonic Pi | No | Ruby is built in. No other music software is needed. |
 | Your own samples | Optional | `.wav` (8/16/24/32-bit or float), `.flac`, `.aiff`, `.mp3` or `.ogg` files in the samples folder. |
 | Plug-ins | Optional | CLAP plug-ins (Linux, macOS) and VST3 plug-ins (Linux). |
@@ -167,7 +167,10 @@ susynth devices                     # audio outputs and MIDI devices
 installing, so the first launch starts like any other; `susynth warm` does it on its own (an
 install with `--system` or through `sudo` leaves it to each person's first launch). Without
 it, the editor opens at once and Ruby warms up in the background; code you run before it is
-ready plays as soon as it is. Later launches start Ruby in about a second.
+ready plays as soon as it is. Later launches start Ruby in about half a second: the first
+start also keeps a snapshot of Ruby with susynth's language loaded (16 MB, beside the
+compiled Ruby), and every later Ruby, a restart included, starts from it.
+`SUSYNTH_SNAPSHOT=off` starts Ruby the long way every time.
 
 ![The first launch: the editor is ready while the bottom band says Ruby is compiling](screenshots/coldstart.png)
 
@@ -1432,7 +1435,8 @@ The frame is banded. Nothing is above the page: its first row is its panes' head
 | Compiled Ruby cache | `~/.cache/susynth/ruby` (macOS: `~/Library/Caches/susynth/ruby`) | `SUSYNTH_CACHE` |
 | A set's plug-in sounds | beside the set: `song.rb` has `song.plugins.json` | |
 
-Deleting the cache is safe; Ruby is compiled again on the next launch.
+Deleting the cache is safe; Ruby is compiled again on the next launch, and the snapshot
+taken again.
 
 ### Build
 

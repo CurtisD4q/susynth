@@ -3274,6 +3274,11 @@ def __main
       __ext_cue(args[1], args[0].to_f, vals)
     when "ping"
       __send("pong", RUBY_VERSION, $__protocol)
+    when "rest"
+      # Go keeps a copy of Ruby as it is now, with nothing running, to start
+      # the next Ruby from (snapshot.go), then calls __main again
+      __flush
+      return
     when "fibers"
       __send("fibers", ObjectSpace.each_object(Fiber).count(&:alive?))
     end
