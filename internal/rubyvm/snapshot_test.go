@@ -27,7 +27,15 @@ func TestSnapshotStartsTheSameRuby(t *testing.T) {
 		snap, snapLoaded = nil, !disk
 		snapMu.Unlock()
 	}
-	t.Cleanup(func() { reset(false) })
+	// put back the process's snapshot, so later tests start Ruby from it
+	snapMu.Lock()
+	was, wasLoaded := snap, snapLoaded
+	snapMu.Unlock()
+	t.Cleanup(func() {
+		snapMu.Lock()
+		snap, snapLoaded = was, wasLoaded
+		snapMu.Unlock()
+	})
 
 	const code = `
 use_random_seed 7
@@ -192,6 +200,9 @@ func TestStuckRubyRestartsQuickly(t *testing.T) {
 // (memoryLimit), with a message that says so, and only its loop stops. It
 // has a Ruby of its own: a full one stays full.
 func TestMemoryHogStopsOnlyItself(t *testing.T) {
+	if raceOn {
+		t.Skip("the race detector makes a step that keeps 50 MB slower than Ruby may take")
+	}
 	vm(t) // compiled, and the snapshot taken
 	v := Start(os.Getenv("SUSYNTH_TEST_CACHE"))
 	defer v.Close()

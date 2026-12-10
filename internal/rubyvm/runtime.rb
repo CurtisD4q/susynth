@@ -33,7 +33,9 @@
 $stdout.binmode
 $__out = +""
 $__synths = []
+$__synthset = {} # $__synths, to look up
 $__samples = []
+$__sampleset = {} # $__samples, to look up
 $__sdur = {}
 $__warned = {}
 $__store = {}
@@ -41,8 +43,43 @@ $__caps = []
 # The version of the line protocol with the Go side; vm.go checks it.
 $__protocol = 1
 
+# A field with a tab or a newline in it has them as spaces, so it stays one
+# field on one line. A note's line is sent on every note, so its fields'
+# text is joined in one go, and each is looked at only when one holds a tab
+# or a newline (the line has more tabs than fields, or a newline).
 def __send(*f)
-  $__out << f.map { |x| x.to_s.tr("\t\n", "  ") }.join("\t") << "\n"
+  t = f.map(&:to_s)
+  line = t.join("\t")
+  line = t.map { |x| x.tr("\t\n", "  ") }.join("\t") if line.count("\t") != f.size - 1 || line.include?("\n")
+  $__out << line << "\n"
+end
+
+# __kv writes a sound's options as k=v,k=v: a Float to 5 places. Formatting
+# a Float is the costly part, and a set plays the same few values over and
+# over, so their text is kept (not 0.0, which -0.0 would find, nor what is
+# not finite).
+$__ftext = {}
+$__ktext = {} # "amp=" for :amp
+def __kv(h)
+  s = +""
+  sep = ""
+  h.each do |k, v|
+    s << sep << ($__ktext[k] ||= "#{k}=".freeze)
+    sep = ","
+    if v.is_a?(Float)
+      if (t = $__ftext[v])
+        s << t
+      elsif v != 0.0 && v.finite?
+        $__ftext.clear if $__ftext.size >= 4096
+        s << ($__ftext[v] = v.round(5).to_s.freeze)
+      else
+        s << v.round(5).to_s
+      end
+    else
+      s << (v.is_a?(String) ? v : "#{v}")
+    end
+  end
+  s
 end
 
 def __flush
@@ -1632,8 +1669,9 @@ SAMPLE_PLAYERS = %w[mono_player stereo_player basic_mono_player basic_stereo_pla
 # __synth_name gives the synth to play: the name asked for, or :beep with a
 # warning when susynth hasn't got it, so the music carries on.
 def __synth_name(s)
-  n = s.to_s.sub(/\A:/, "")
-  return n.to_sym if $__synths.empty? || $__synths.include?(n) || SOUND_IN.include?(n) || SAMPLE_PLAYERS.include?(n)
+  n = s.to_s
+  n = n.sub(/\A:/, "") if n.start_with?(":")
+  return n.to_sym if $__synths.empty? || $__synthset.key?(n) || SOUND_IN.include?(n) || SAMPLE_PLAYERS.include?(n)
   __warn_once("syn#{n}", "synth #{s.inspect} isn't in susynth; :beep plays instead")
   :beep
 end
@@ -1654,9 +1692,10 @@ def use_octave(n) = __top_set(:octave, n)
 def with_octave(n, &blk) = __with(:octave, n, &blk)
 
 def with_fx(name, reps: 1, **opts, &blk)
-  name = name.to_s.sub(/\A:/, "").sub(/\Afx_/, "").to_sym
+  name = ($__fxname[name] ||= name.to_s.sub(/\A:/, "").sub(/\Afx_/, "").to_sym) if name.is_a?(Symbol)
+  name = name.to_s.sub(/\A:/, "").sub(/\Afx_/, "").to_sym unless name.is_a?(Symbol)
   opts = opts.dup
-  return __with_fx_unit(name, reps, opts, &blk) if $__fxunits.include?(name.to_s)
+  return __with_fx_unit(name, reps, opts, &blk) if $__fxunitset.key?(name.to_s)
   node = SusynthNode.new(:fx, name, nil, [], opts)
   msg = FX_DRY.include?(name) ? "does nothing in susynth" : "isn't available in susynth"
   __warn_once("fx#{name}", "with_fx #{name.inspect} #{msg}; the block plays without it")
@@ -1669,6 +1708,8 @@ end
 # list comes from Go with the catalogue). The block's notes and samples go
 # to the unit's bus; units inside units feed the one around them.
 $__fxunits = []
+$__fxunitset = {} # $__fxunits, to look up
+$__fxname = {} # :fx_reverb's name as with_fx takes it (:reverb), worked out once
 
 def __with_fx_unit(name, reps, opts, &blk)
   c = __ctx
@@ -1716,8 +1757,10 @@ end
 def __fx_emit(kind, name, kv)
   th = __need_thread("play")
   return if __silent?(th)
-  line = __buffer_line(caller_locations(2, 12))
-  s = kv.map { |k, v| "#{k}=#{v.is_a?(Float) ? v.round(5) : v}" }.join(",")
+  # the code is nearly always within three frames (__with_fx_unit, with_fx)
+  line = __buffer_line(caller_locations(2, 3))
+  line = __buffer_line(caller_locations(2, 12)) if line.zero?
+  s = __kv(kv)
   __send("ev", format("%.6f", th.time), __tname(th), line, kind, name, s, th.run_id.to_i)
 end
 
@@ -1735,8 +1778,10 @@ end
 
 def __emit(kind, name, o, delay = 0.0)
   th = __need_thread(kind == "s" ? "sample" : "play")
-  line = __buffer_line(caller_locations(2, 12))
-  kv = o.map { |k, v| "#{k}=#{v.is_a?(Float) ? v.round(5) : v}" }.join(",")
+  # the caller's caller is nearly always the code itself: one frame first
+  l = caller_locations(2, 1)&.first
+  line = l && l.path == "buffer" ? l.lineno : __buffer_line(caller_locations(2, 12))
+  kv = __kv(o)
   return if __silent?(th)
   __send("ev", format("%.6f", th.time + delay), __tname(th), line, kind, name, kv, th.run_id.to_i)
 end
@@ -1808,15 +1853,25 @@ def play(n = :__none, *rest, **opts, &_blk)
   nn += c[:transpose] + c[:octave] * 12
   bpm = c[:bpm]
   ev = { n: nn.to_f, amp: (o[:amp] || 1).to_f, pan: (o[:pan] || 0).to_f }
-  %i[attack decay sustain release].each { |k| (v = __beats(o, k, bpm)) && ev[k.to_s[0].to_sym] = v }
-  ev[:r] ||= 60.0 / bpm unless o.key?(:release)
-  { attack_level: :al, decay_level: :dl, sustain_level: :sl,
-    cutoff_attack_level: :cal, cutoff_decay_level: :cdl, cutoff_sustain_level: :csl }.each do |k, s|
-    ev[s] = o[k].to_f if o.key?(k)
+  # written out, not walked: this runs for every note
+  ev[:a] = o[:attack].to_f * 60.0 / bpm if o.key?(:attack)
+  ev[:d] = o[:decay].to_f * 60.0 / bpm if o.key?(:decay)
+  ev[:s] = o[:sustain].to_f * 60.0 / bpm if o.key?(:sustain)
+  if o.key?(:release)
+    ev[:r] = o[:release].to_f * 60.0 / bpm
+  else
+    ev[:r] ||= 60.0 / bpm
   end
-  { cutoff_attack: :ca, cutoff_decay: :cd, cutoff_sustain: :cs, cutoff_release: :cr }.each do |k, s|
-    (v = __beats(o, k, bpm)) && ev[s] = v
-  end
+  ev[:al] = o[:attack_level].to_f if o.key?(:attack_level)
+  ev[:dl] = o[:decay_level].to_f if o.key?(:decay_level)
+  ev[:sl] = o[:sustain_level].to_f if o.key?(:sustain_level)
+  ev[:cal] = o[:cutoff_attack_level].to_f if o.key?(:cutoff_attack_level)
+  ev[:cdl] = o[:cutoff_decay_level].to_f if o.key?(:cutoff_decay_level)
+  ev[:csl] = o[:cutoff_sustain_level].to_f if o.key?(:cutoff_sustain_level)
+  ev[:ca] = o[:cutoff_attack].to_f * 60.0 / bpm if o.key?(:cutoff_attack)
+  ev[:cd] = o[:cutoff_decay].to_f * 60.0 / bpm if o.key?(:cutoff_decay)
+  ev[:cs] = o[:cutoff_sustain].to_f * 60.0 / bpm if o.key?(:cutoff_sustain)
+  ev[:cr] = o[:cutoff_release].to_f * 60.0 / bpm if o.key?(:cutoff_release)
   ev[:cmin] = o[:cutoff_min].to_f if o.key?(:cutoff_min)
   ev[:ec] = o[:env_curve].to_f if o[:env_curve].is_a?(Numeric)
   ev[:cutoff] = o[:cutoff].to_f if o[:cutoff]
@@ -1854,18 +1909,22 @@ $__nat = {}
 $__nnote = {}
 $__ndef = {}
 $__beats = []
+$__beatset = {} # $__beats, to look up
+$__osym = {} # :o_cutoff for :cutoff, made once
 
 # The mod_ synths sweep their note up by mod_range semitones on an
 # oscillator (a pulse by default) one mod_phase beats long.
 def __synth_opts(ev, synth, o, bpm)
-  SYNTH_OPTS.each { |k, d| ev[d] = o[k].to_f if o[k].is_a?(Numeric) }
+  if o.any? { |k, _| SYNTH_OPTS.key?(k) }
+    SYNTH_OPTS.each { |k, d| ev[d] = o[k].to_f if o[k].is_a?(Numeric) }
+  end
   if $__nat.key?(synth)
     # these voices are Sonic Pi's own designs and read every option by name
     o.each do |k, val|
       next unless val.is_a?(Numeric) || val == true || val == false
       val = val == true ? 1 : (val == false ? 0 : val)
-      val = val.to_f * 60.0 / bpm if $__beats.include?(k)
-      ev[:"o_#{k}"] = val.to_f
+      val = val.to_f * 60.0 / bpm if $__beatset.key?(k)
+      ev[$__osym[k] ||= :"o_#{k}"] = val.to_f
     end
   end
   return unless synth.start_with?("mod_")
@@ -1940,9 +1999,9 @@ def sample(name = nil, *rest, **opts, &_blk)
     n = name.sample_name
   when Symbol
     n = name.to_s
-    if !$__samples.include?(n) && $__buffers.key?(n)
+    if !$__sampleset.key?(n) && $__buffers.key?(n)
       n = $__buffers[n].sample_name # a recording by its name: sample :take
-    elsif !$__samples.empty? && !$__samples.include?(n)
+    elsif !$__samples.empty? && !$__sampleset.key?(n)
       __warn_once("smp#{n}", "sample #{name.inspect} isn't in susynth yet; it is skipped")
       return nil
     end
@@ -1973,7 +2032,11 @@ def sample(name = nil, *rest, **opts, &_blk)
   ev[:cutoff] = cut.to_f if cut.is_a?(Numeric)
   ev[:hpf] = o[:hpf].to_f if o[:hpf].is_a?(Numeric)
   ev[:res] = o[:res].to_f if o[:res]
-  %i[attack decay sustain release].each { |k| (v = __beats(o, k, bpm)) && ev[k.to_s[0].to_sym] = v }
+  # written out, not walked: this runs for every sample
+  ev[:a] = o[:attack].to_f * 60.0 / bpm if o.key?(:attack)
+  ev[:d] = o[:decay].to_f * 60.0 / bpm if o.key?(:decay)
+  ev[:s] = o[:sustain].to_f * 60.0 / bpm if o.key?(:sustain)
+  ev[:r] = o[:release].to_f * 60.0 / bpm if o.key?(:release)
   ev.delete(:s) if ev[:s] && ev[:s] < 0 # sustain: -1 is Sonic Pi's "to the end"
   __warn_once("smpon", "sample onset: isn't in susynth; the whole sample plays") if o[:onset]
   ev[:bus] = __ctx[:bus] if __ctx[:bus]
@@ -2082,10 +2145,18 @@ SLIDES = { note_slide: :nsl, amp_slide: :asl, pan_slide: :psl, cutoff_slide: :cu
 # __slides adds the slide times (in seconds) a sound starts with or a
 # control asks for. slide: sets them all.
 def __slides(o, ev, bpm)
-  SLIDES.each do |k, key|
-    v = o.key?(k) ? o[k] : o[:slide]
-    ev[key] = v.to_f * 60.0 / bpm if v
-  end
+  # SLIDES, written out: this runs for every note
+  sl = o[:slide]
+  v = o.key?(:note_slide) ? o[:note_slide] : sl
+  ev[:nsl] = v.to_f * 60.0 / bpm if v
+  v = o.key?(:amp_slide) ? o[:amp_slide] : sl
+  ev[:asl] = v.to_f * 60.0 / bpm if v
+  v = o.key?(:pan_slide) ? o[:pan_slide] : sl
+  ev[:psl] = v.to_f * 60.0 / bpm if v
+  v = o.key?(:cutoff_slide) ? o[:cutoff_slide] : sl
+  ev[:cusl] = v.to_f * 60.0 / bpm if v
+  v = o.key?(:rate_slide) ? o[:rate_slide] : sl
+  ev[:rsl] = v.to_f * 60.0 / bpm if v
 end
 
 # control changes a sound that is playing: its note, amp, pan, cutoff or
@@ -2220,7 +2291,9 @@ def __osc_send(host, port, path, args)
   raise ArgumentError, "an OSC address starts with /, like \"/trigger/kick\"" unless path.start_with?("/")
   h, p = __osc_to(host, port)
   return nil if __silent?(th)
-  line = __buffer_line(caller_locations(2, 12))
+  # the caller's caller is nearly always the code itself: one frame first
+  l = caller_locations(2, 1)&.first
+  line = l && l.path == "buffer" ? l.lineno : __buffer_line(caller_locations(2, 12))
   __send("osc", format("%.6f", th.time), __tname(th), line, h, p, path, *args.map { |a| __osc_arg(a) })
   nil
 end
@@ -3053,8 +3126,10 @@ $__mixer = { volume: 1.0, drive: 0.5 }
 def __mixer_set(**kv)
   th = __need_thread("play")
   return if __silent?(th)
-  line = __buffer_line(caller_locations(2, 12))
-  s = kv.map { |k, v| "#{k}=#{v.is_a?(Float) ? v.round(5) : v}" }.join(",")
+  # the caller's caller is nearly always the code itself: one frame first
+  l = caller_locations(2, 1)&.first
+  line = l && l.path == "buffer" ? l.lineno : __buffer_line(caller_locations(2, 12))
+  s = __kv(kv)
   __send("ev", format("%.6f", th.time), __tname(th), line, "x", "mixer", s, th.run_id.to_i)
 end
 
@@ -3245,6 +3320,7 @@ def __main
       __kill_named(args[0])
     when "syn"
       $__synths = args[0].to_s.split(",")
+      $__synthset = $__synths.to_h { |n| [n, true] }
     when "cat"
       ents, beats, units = args[0].to_s.split("~", 3)
       $__nat = {}
@@ -3258,7 +3334,9 @@ def __main
         $__ndef[n] = kv.split(";").to_h { |p| k, v = p.split("=", 2); [k.to_sym, v.to_f] }
       end
       $__beats = beats.to_s.split(",").map(&:to_sym)
+      $__beatset = $__beats.to_h { |b| [b, true] }
       $__fxunits = units.to_s.split(",")
+      $__fxunitset = $__fxunits.to_h { |u| [u, true] }
     when "smp"
       # name or name=seconds (its length at rate 1)
       $__sdur = {}
@@ -3267,6 +3345,7 @@ def __main
         $__sdur[n] = d.to_f if d
         n
       end
+      $__sampleset = $__samples.to_h { |n| [n, true] }
     when "rnd"
       $__rstreams[args[0].to_sym] = $stdin.read(args[1].to_i).b
     when "cap"
