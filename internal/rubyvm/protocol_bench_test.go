@@ -13,7 +13,7 @@ import (
 //	go test -run '^$' -bench . ./internal/rubyvm
 
 func BenchmarkPing(b *testing.B) {
-	v := vmB(b)
+	v := vm(b)
 	for b.Loop() {
 		if _, err := v.Call("ping", "", 2*time.Second); err != nil {
 			b.Fatal(err)
@@ -22,7 +22,7 @@ func BenchmarkPing(b *testing.B) {
 }
 
 func BenchmarkAdvanceIdle(b *testing.B) {
-	v := vmB(b)
+	v := vm(b)
 	v.StopAll()
 	t := 0.0
 	for b.Loop() {
@@ -35,7 +35,7 @@ func BenchmarkAdvanceIdle(b *testing.B) {
 
 // 64 notes a step, each a line: what it costs per line, Ruby's work included.
 func BenchmarkAdvanceNotes(b *testing.B) {
-	v := vmB(b)
+	v := vm(b)
 	v.StopAll()
 	if _, err := v.Run(1, 0, 0, "live_loop :many do\n  64.times { play 60 }\n  sleep 0.01\nend\n"); err != nil {
 		b.Fatal(err)
@@ -58,9 +58,4 @@ func BenchmarkSplitLine(b *testing.B) {
 	for b.Loop() {
 		_ = Msg(strings.Split(l, "\t"))
 	}
-}
-
-func vmB(b *testing.B) *VM {
-	b.Helper()
-	return vm(b)
 }

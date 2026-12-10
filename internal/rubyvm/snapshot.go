@@ -16,6 +16,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/tetratelabs/wazero/api"
 )
@@ -48,6 +49,9 @@ type chunk struct {
 
 const snapChunk = 64 << 10
 
+// wasmPage is the size of a page of WebAssembly memory, which memory grows by.
+const wasmPage = 64 << 10
+
 // snapshotVersion changes when what runs before a snapshot is taken changes
 // in a way the key does not see: how Ruby is started (rubyArgs, bootstrap,
 // hostStubs), what fastMemset does to the module.
@@ -58,6 +62,7 @@ var (
 	snap       *snapshot
 	snapLoaded bool // the disk has been looked at, in this process
 	snapKeyed  string
+	snapSaving sync.WaitGroup // snapshots being written to disk
 )
 
 func snapshotsOn() bool { return os.Getenv("SUSYNTH_SNAPSHOT") != "off" }
@@ -91,7 +96,7 @@ func allZero(b []byte) bool {
 // restore puts s into mem, a new instance's that nothing has run in.
 func (s *snapshot) restore(mem api.Memory) error {
 	if have := mem.Size(); have < s.size {
-		if _, ok := mem.Grow((s.size - have) / snapChunk); !ok {
+		if _, ok := mem.Grow((s.size - have) / wasmPage); !ok {
 			return errors.New("Ruby's memory could not grow to the snapshot's size")
 		}
 	}
@@ -104,15 +109,6 @@ func (s *snapshot) restore(mem api.Memory) error {
 		}
 	}
 	return nil
-}
-
-// bytes is how much of the snapshot is kept.
-func (s *snapshot) bytes() int {
-	n := 0
-	for _, c := range s.chunks {
-		n += len(c.b)
-	}
-	return n
 }
 
 // snapshotKey names what a snapshot depends on: the Ruby, the runtime and
@@ -174,6 +170,8 @@ func currentSnapshot(cacheDir string) *snapshot {
 
 // keepSnapshot makes s the process's snapshot and writes it to the disk,
 // in the background: a Ruby that took it has gone on reading commands.
+// VM.Close waits for the write (waitSnapshotsSaved), so a command that
+// stops as soon as Ruby has started (susynth warm) still leaves it behind.
 func keepSnapshot(cacheDir string, s *snapshot) {
 	snapMu.Lock()
 	snap = s
@@ -181,18 +179,40 @@ func keepSnapshot(cacheDir string, s *snapshot) {
 	if cacheDir == "" {
 		return
 	}
+	snapSaving.Add(1)
 	go func() {
+		defer snapSaving.Done()
 		key := snapshotKey()
 		if err := saveSnapshot(snapshotPath(cacheDir, key), key, s); err == nil {
-			// older ones are for other builds
-			old, _ := filepath.Glob(filepath.Join(cacheDir, "snapshot-*.bin"))
+			// older ones are for other builds; a .tmp an hour old is a write
+			// that a process stopped in the middle of
+			old, _ := filepath.Glob(filepath.Join(cacheDir, "snapshot-*"))
 			for _, p := range old {
-				if p != snapshotPath(cacheDir, key) {
-					os.Remove(p)
+				if p == snapshotPath(cacheDir, key) {
+					continue
 				}
+				if strings.HasSuffix(p, ".tmp") {
+					if fi, err := os.Stat(p); err != nil || time.Since(fi.ModTime()) < time.Hour {
+						continue // perhaps another susynth's, being written
+					}
+				}
+				os.Remove(p)
 			}
 		}
 	}()
+}
+
+// waitSnapshotsSaved waits, for up to d, for snapshots being written.
+func waitSnapshotsSaved(d time.Duration) {
+	done := make(chan struct{})
+	go func() {
+		snapSaving.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(d):
+	}
 }
 
 // forgetSnapshot drops a snapshot that a Ruby would not start from.

@@ -19,7 +19,7 @@ func BenchmarkNote(b *testing.B) {
 		{"play_chord", "play chord(:e3, :minor), release: 0.3"},
 	} {
 		b.Run(c.name, func(b *testing.B) {
-			v := vmB(b)
+			v := vm(b)
 			v.SetTables(synth.SynthNames(), synth.SampleTable()) // as susynth does
 			v.StopAll()
 			code := "live_loop :many do\n  64.times { " + c.note + " }\n  sleep 0.01\nend\n"

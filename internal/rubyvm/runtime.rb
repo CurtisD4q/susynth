@@ -172,7 +172,7 @@ $__nosleep_t0 = 0.0
 # the runtime's) and abandon just that fiber if it runs on too long. Other
 # loops keep their place in the scheduler.
 #
-# Code that runs is armed (__arm_blocks): each block, lambda and method body
+# Code that runs is armed (__arm): each block, lambda and method body
 # in it calls __btick, and each while/until/for pass __tick, so the count
 # costs a call per pass. A run whose code could not be armed, or that
 # evaluates strings of code, is traced instead: $__guard, a line trace,
@@ -370,18 +370,34 @@ end
 # so its run is traced.
 def __trace?(code) = code.match?(/\b(?:eval|instance_eval|class_eval|module_eval)\b/)
 
-# __eval_armed evaluates armed code, or plain code under the line trace if
-# Ruby will not take the armed code (a fault in __arm: nothing has run yet,
-# since Ruby compiles all of it first). The rest of the run is traced too.
+# __eval_armed evaluates armed code, or, with armed nil, plain code under
+# the line trace. If Ruby will not take the armed code (a fault in __arm),
+# it evaluates the plain code under the trace instead, and the rest of the
+# run is traced too: nothing of it has run, since Ruby compiles all of the
+# code before it runs any. Only that SyntaxError does this: one from
+# compiling this very code (its path), raised where none of it is running.
+# Code that runs and compiles other code (run_code) and fails is an error
+# in the code, and is reported as one.
 def __eval_armed(armed, plain, path, line, run_id)
-  return TOPLEVEL_BINDING.eval(armed, path, line) if armed
-  TOPLEVEL_BINDING.eval(plain, path, line)
-rescue SyntaxError
-  raise if armed.nil?
-  $__traced_runs[run_id.to_i] = true
+  return __traced { TOPLEVEL_BINDING.eval(plain, path, line) } unless armed
+  begin
+    TOPLEVEL_BINDING.eval(armed, path, line)
+  rescue SyntaxError => e
+    raise unless e.path == path && (e.backtrace_locations || []).none? { |l| l.path == path }
+    $__traced_runs[run_id.to_i] = true if run_id
+    __traced { TOPLEVEL_BINDING.eval(__arm_spins(plain), path, line) }
+  end
+end
+
+# __traced runs the block under the line trace, while a fiber runs (it is
+# the guard's), unless the trace is on already: a traced run's resume has
+# it on, and turning it off here would leave the rest of that resume
+# unguarded.
+def __traced
+  return yield if !$__guard_on || $__guard.enabled?
   $__guard.enable
   begin
-    TOPLEVEL_BINDING.eval(__arm_spins(plain), path, line)
+    yield
   ensure
     $__guard.disable
   end
@@ -1955,8 +1971,7 @@ SYNTH_OPTS = { detune: :det, divisor: :div, depth: :dep, vel: :vel, vibrato_rate
 $__nat = {}
 $__nnote = {}
 $__ndef = {}
-$__beats = []
-$__beatset = {} # $__beats, to look up
+$__beatset = {} # the options that are lengths of time, to look up
 $__osym = {} # :o_cutoff for :cutoff, made once
 
 # The mod_ synths sweep their note up by mod_range semitones on an
@@ -2187,12 +2202,11 @@ def sample_free_all = nil
 $__node_id = 0
 def __node_id = ($__node_id += 1)
 
-SLIDES = { note_slide: :nsl, amp_slide: :asl, pan_slide: :psl, cutoff_slide: :cusl, rate_slide: :rsl }.freeze
-
 # __slides adds the slide times (in seconds) a sound starts with or a
-# control asks for. slide: sets them all.
+# control asks for: note_slide: (nsl), amp_slide: (asl), pan_slide: (psl),
+# cutoff_slide: (cusl), rate_slide: (rsl). slide: sets them all. Written
+# out, not walked from a table: this runs for every note.
 def __slides(o, ev, bpm)
-  # SLIDES, written out: this runs for every note
   sl = o[:slide]
   v = o.key?(:note_slide) ? o[:note_slide] : sl
   ev[:nsl] = v.to_f * 60.0 / bpm if v
@@ -3069,8 +3083,9 @@ def run_code(code, **_o)
   armed = __arm(code)
   run = $__cur&.run_id
   if armed.nil?
-    # the rest of this run is traced, from the loop's next pass
-    $__traced_runs[run.to_i] = true if $__cur
+    # traced now (__eval_armed), and the rest of this run from the loop's
+    # next pass
+    $__traced_runs[run.to_i] = true if run
     code = __arm_spins(code)
   end
   __eval_armed(armed, code, "run_code", 1, run) && nil
@@ -3380,8 +3395,7 @@ def __main
         next if kv.to_s.empty?
         $__ndef[n] = kv.split(";").to_h { |p| k, v = p.split("=", 2); [k.to_sym, v.to_f] }
       end
-      $__beats = beats.to_s.split(",").map(&:to_sym)
-      $__beatset = $__beats.to_h { |b| [b, true] }
+      $__beatset = beats.to_s.split(",").to_h { |b| [b.to_sym, true] }
       $__fxunits = units.to_s.split(",")
       $__fxunitset = $__fxunits.to_h { |u| [u, true] }
     when "smp"
