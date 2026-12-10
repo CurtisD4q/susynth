@@ -186,6 +186,14 @@ func TestStuckRubyRestartsQuickly(t *testing.T) {
 	if len(evs) != 1 {
 		t.Errorf("the new Ruby played %d notes, want 1", len(evs))
 	}
+	// with the watchdog, the stuck Ruby was stopped; without it, it goes on
+	// (this one for a while), and Stray says so
+	time.Sleep(3500 * time.Millisecond)
+	if n := v.Stray(); watchdogOn() && n != 0 {
+		t.Errorf("Stray = %d with the watchdog", n)
+	} else if !watchdogOn() {
+		t.Logf("Stray = %d without the watchdog", n)
+	}
 }
 
 // Code that keeps more and more memory stops when Ruby's memory is full

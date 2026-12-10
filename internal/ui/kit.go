@@ -337,6 +337,15 @@ func (a *App) badges() []mint.Badge {
 		// Ruby is still starting (compiling, on a first run): code waits for it
 		out = append(out, mint.Badge{Text: a.vm.Status(), Kind: mint.BadgeWarn})
 	}
+	if a.vm != nil {
+		// a Ruby that was stuck, replaced, and is still running (rubyvm's
+		// watchdog): it keeps a processor busy until it ends or susynth quits
+		if n := a.vm.Stray(); n == 1 {
+			out = append(out, mint.Badge{Text: "a stuck Ruby is still running: quit susynth to stop it", Kind: mint.BadgeWarn})
+		} else if n > 1 {
+			out = append(out, mint.Badge{Text: fmt.Sprintf("%d stuck Rubys are still running: quit susynth to stop them", n), Kind: mint.BadgeWarn})
+		}
+	}
 	if v.Underruns > 0 {
 		a.noteDropouts(v)
 		kind := mint.BadgeIdle
