@@ -432,12 +432,6 @@ are doing. Press `Alt+r` then `1` for Tracks again. A wider terminal shows more 
 * **A loop that keeps more and more:** Ruby has 1 GB. When it is full, that loop stops
   with `Ruby's memory is full`, and the others keep playing. What it kept stays until
   susynth is started again.
-* **Ruby stuck in one long calculation** (a number with millions of digits, say): after
-  2 seconds, Ruby is restarted, a new one ready at once. The stuck one is left to finish,
-  and keeps a processor busy until it does; if it has not finished a few seconds later,
-  the status bar says `a stuck Ruby is still running: quit susynth to stop it`.
-  `SUSYNTH_WATCHDOG=on` stops it straight away instead, at the cost of making every run
-  and step about twice as slow (Ruby is compiled again the first time).
 * `puts "bar #{tick}"` and `cue :drop` are written to the log, with the time. `Alt+l` opens
   it in the right-hand pane (`Alt+↑` / `Alt+↓` scroll). It lasts for the
   session. `use_cue_logging true` also logs each `live_loop`'s own cue.

@@ -17,9 +17,6 @@ import (
 	"fmt"
 	"github.com/susynth/susynth/internal/synth"
 	"io"
-	"os"
-	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -72,23 +69,6 @@ func (m Msg) Arg(i int) string {
 // its own inside Ruby and does not take this path; this is only a real hang.
 var ErrStuck = errors.New("Ruby stopped responding and was restarted")
 
-// The watchdog is wazero's way to stop a Ruby that is stuck: with it, the
-// compiled Ruby checks, at every call and every turn of a loop, whether it
-// has been told to stop. Those checks were about half of what a run (^E) and
-// a step cost. Without them a Ruby stuck where susynth's own guards cannot
-// see (in C: a number with millions of digits) cannot be stopped: it is
-// left to finish while a new Ruby takes over at once (from the snapshot),
-// and it keeps a processor busy until it does, or until susynth quits.
-// Stray reports one that has gone on for a while, and the status bar shows
-// it. SUSYNTH_WATCHDOG=on compiles Ruby with the checks, as before.
-func watchdogOn() bool { return os.Getenv("SUSYNTH_WATCHDOG") == "on" }
-
-// An instance is one Ruby start made, while it runs.
-type instance struct {
-	running bool
-	left    time.Time // when it was given up on (a restart, Close), if it was
-}
-
 // VM is one Ruby sandbox. Calls are serialised.
 type VM struct {
 	cacheDir string
@@ -103,9 +83,7 @@ type VM struct {
 	lines   chan string
 	cancel  context.CancelFunc
 	runtime wazero.Runtime
-	modName string    // the name Ruby runs under in runtime, for Memory
-	inst    *instance // the Ruby start made
-	strays  []*instance
+	modName string // the name Ruby runs under in runtime, for Memory
 	gen     int
 	synths  []string
 	samples []string
@@ -223,9 +201,9 @@ func compile(cacheDir string, status func(string)) (wazero.Runtime, wazero.Compi
 		return compiledRT, compiled, compileError
 	}
 	ctx := context.Background()
-	cfg := wazero.NewRuntimeConfig().WithCloseOnContextDone(watchdogOn()).WithMemoryLimitPages(memoryLimit / 65536)
-	if dir := compiledDir(cacheDir); dir != "" {
-		if c, err := wazero.NewCompilationCacheWithDir(dir); err == nil {
+	cfg := wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(memoryLimit / 65536)
+	if cacheDir != "" {
+		if c, err := wazero.NewCompilationCacheWithDir(cacheDir); err == nil {
 			cfg = cfg.WithCompilationCache(c)
 		}
 	}
@@ -256,34 +234,7 @@ func compile(cacheDir string, status func(string)) (wazero.Runtime, wazero.Compi
 		return nil, nil, err
 	}
 	compiled, compiledRT = mod, rt
-	dropOtherCompiled(cacheDir)
 	return rt, mod, nil
-}
-
-// compiledDir is where Ruby compiled with or without the watchdog's checks
-// is kept. They must not share a folder: wazero's cache does not tell them
-// apart, and would load one for the other.
-func compiledDir(cacheDir string) string {
-	if cacheDir == "" || watchdogOn() {
-		return cacheDir
-	}
-	return filepath.Join(cacheDir, "unguarded")
-}
-
-// dropOtherCompiled deletes Ruby compiled the other way (about 75 MB), once
-// this way's is in place. Switching back compiles it again.
-func dropOtherCompiled(cacheDir string) {
-	if cacheDir == "" {
-		return
-	}
-	if watchdogOn() {
-		os.RemoveAll(filepath.Join(cacheDir, "unguarded"))
-		return
-	}
-	old, _ := filepath.Glob(filepath.Join(cacheDir, "wazero-*"))
-	for _, d := range old {
-		os.RemoveAll(d)
-	}
 }
 
 func (v *VM) instantiate() error {
@@ -306,7 +257,6 @@ func (v *VM) instantiate() error {
 func (v *VM) stop() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	v.leave()
 	if v.cancel != nil {
 		v.cancel()
 	}
@@ -356,14 +306,7 @@ func (v *VM) start(rt wazero.Runtime, mod wazero.CompiledModule, s *snapshot) er
 		took <- takeSnapshot(mem)
 		return true
 	}
-	in := &instance{running: true}
 	go func() {
-		defer func() {
-			v.mu.Lock()
-			in.running = false
-			v.strays = slices.DeleteFunc(v.strays, func(x *instance) bool { return !x.running })
-			v.mu.Unlock()
-		}()
 		// Ruby's end, error or not, shows as its output ending: the next
 		// exchange reports it, with what Ruby said on stderr
 		m, err := rt.InstantiateModule(ctx, mod, cfg)
@@ -384,7 +327,7 @@ func (v *VM) start(rt wazero.Runtime, mod wazero.CompiledModule, s *snapshot) er
 	}()
 
 	v.mu.Lock()
-	v.stdin, v.lines, v.cancel, v.runtime, v.modName, v.inst = inW, lines, cancel, rt, modName, in
+	v.stdin, v.lines, v.cancel, v.runtime, v.modName = inW, lines, cancel, rt, modName
 	v.mu.Unlock()
 
 	// the first exchange proves Ruby is listening
@@ -496,7 +439,6 @@ func (v *VM) restart() {
 func (v *VM) Close() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	v.leave()
 	v.gen++
 	if v.cancel != nil {
 		v.cancel()
@@ -504,31 +446,6 @@ func (v *VM) Close() {
 	if v.stdin != nil {
 		v.stdin.Close()
 	}
-}
-
-// leave gives up on the current instance (v.mu held): it is told to stop,
-// and if it does not (a stuck Ruby, without the watchdog), Stray sees it.
-func (v *VM) leave() {
-	if in := v.inst; in != nil && in.running && in.left.IsZero() {
-		in.left = time.Now()
-		v.strays = append(v.strays, in)
-	}
-	v.inst = nil
-}
-
-// Stray is how many Rubys this VM gave up on are still running a few
-// seconds later: stuck, without the watchdog to stop them, each keeping a
-// processor busy until it finishes or susynth quits.
-func (v *VM) Stray() int {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	n := 0
-	for _, in := range v.strays {
-		if in.running && time.Since(in.left) > 3*time.Second {
-			n++
-		}
-	}
-	return n
 }
 
 // Memory is the size of Ruby's memory, in bytes: everything Ruby holds
