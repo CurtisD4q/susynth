@@ -54,18 +54,35 @@ def __send(*f)
   $__out << line << "\n"
 end
 
+# __send_ev sends a sound's line ("ev"): what __send does with these eight
+# fields, in one string. Interpolating takes each field's to_s, as __send
+# does; a field with a tab or a newline goes the long way (__send).
+def __send_ev(time, tname, line, kind, name, kv, run)
+  t = "ev\t#{time}\t#{tname}\t#{line}\t#{kind}\t#{name}\t#{kv}\t#{run}"
+  if t.count("\t") == 7 && !t.include?("\n")
+    $__out << t << "\n"
+  else
+    __send("ev", time, tname, line, kind, name, kv, run)
+  end
+end
+
 # __kv writes a sound's options as k=v,k=v: a Float to 5 places. Formatting
 # a Float is the costly part, and a set plays the same few values over and
 # over, so their text is kept (not 0.0, which -0.0 would find, nor what is
 # not finite).
 $__ftext = {}
 $__ktext = {} # "amp=" for :amp
+$__kctext = {} # ",amp=" for :amp
 def __kv(h)
   s = +""
-  sep = ""
+  first = true
   h.each do |k, v|
-    s << sep << ($__ktext[k] ||= "#{k}=".freeze)
-    sep = ","
+    if first
+      s << ($__ktext[k] ||= "#{k}=".freeze)
+      first = false
+    else
+      s << ($__kctext[k] ||= ",#{k}=".freeze)
+    end
     if v.is_a?(Float)
       if (t = $__ftext[v])
         s << t
@@ -1692,10 +1709,13 @@ def use_octave(n) = __top_set(:octave, n)
 def with_octave(n, &blk) = __with(:octave, n, &blk)
 
 def with_fx(name, reps: 1, **opts, &blk)
-  name = ($__fxname[name] ||= name.to_s.sub(/\A:/, "").sub(/\Afx_/, "").to_sym) if name.is_a?(Symbol)
-  name = name.to_s.sub(/\A:/, "").sub(/\Afx_/, "").to_sym unless name.is_a?(Symbol)
+  name = if name.is_a?(Symbol)
+           $__fxname[name] ||= name.to_s.sub(/\A:/, "").sub(/\Afx_/, "").to_sym
+         else
+           name.to_s.sub(/\A:/, "").sub(/\Afx_/, "").to_sym
+         end
   opts = opts.dup
-  return __with_fx_unit(name, reps, opts, &blk) if $__fxunitset.key?(name.to_s)
+  return __with_fx_unit(name, reps, opts, &blk) if $__fxunitset.key?(name.name)
   node = SusynthNode.new(:fx, name, nil, [], opts)
   msg = FX_DRY.include?(name) ? "does nothing in susynth" : "isn't available in susynth"
   __warn_once("fx#{name}", "with_fx #{name.inspect} #{msg}; the block plays without it")
@@ -1715,8 +1735,17 @@ def __with_fx_unit(name, reps, opts, &blk)
   c = __ctx
   id = __node_id
   outer = c[:bus]
-  num = opts.select { |_, v| v.is_a?(Numeric) || v == true || v == false }
-  num = num.transform_values { |v| v == true ? 1 : (v == false ? 0 : v.to_f) }
+  # the options that are numbers (true and false are 1 and 0), in one pass
+  num = {}
+  opts.each do |k, v|
+    if v.is_a?(Numeric)
+      num[k] = v.to_f
+    elsif v == true
+      num[k] = 1
+    elsif v == false
+      num[k] = 0
+    end
+  end
   # sidechain: :kick has the effect listen to the loop :kick in place of
   # its own input: a compressor then turns this block's sound down when
   # the kick hits. The loop's name rides after the effect's.
@@ -1727,7 +1756,7 @@ def __with_fx_unit(name, reps, opts, &blk)
       __warn_once("sc#{name}", "sidechain: is for with_fx :compressor and effect plug-ins that have a sidechain input; :#{name} takes no notice of it")
     end
   end
-  if name.to_s == "record"
+  if name == :record || name == "record"
     b = __buffer_of(opts[:buffer])
     unless b
       __warn_once("fxrecord", "with_fx :record does nothing in susynth without a buffer: (buffer(:name, seconds)); the block plays without it")
@@ -1740,28 +1769,46 @@ def __with_fx_unit(name, reps, opts, &blk)
   end
   th = $__cur
   bpm = c[:bpm].to_f
-  __fx_emit("f", name, { id: id, parent: outer.to_i, bpm: bpm }.merge(num)) if th
+  # the effect's two lines (it starts, it closes) both come from the line
+  # that called with_fx: it is looked for once (as __fx_emit would)
+  line = nil
+  if th && !__silent?(th)
+    line = __buffer_line(caller_locations(1, 3))
+    line = __buffer_line(caller_locations(1, 12)) if line.zero?
+  end
+  if th
+    kv = { id: id, parent: outer.to_i, bpm: bpm }
+    num.each { |k, v| kv[k] = v } # as merge: a key already there keeps its place
+    __fx_emit("f", name, kv, line)
+  end
   node = SusynthNode.new(:fx, name, nil, [id], opts)
   node.unit!
   c[:bus] = id
   r = nil
   begin
-    reps.to_i.times { r = blk.call(node) }
+    if (n = reps.to_i) == 1
+      r = blk.call(node)
+    else
+      n.times { r = blk.call(node) }
+    end
   ensure
     c[:bus] = outer
-    __fx_emit("fc", name, { id: id }) if $__cur
+    __fx_emit("fc", name, { id: id }, line) if $__cur
   end
   r
 end
 
-def __fx_emit(kind, name, kv)
+# line is the line of the code the effect is for, if the caller has it.
+def __fx_emit(kind, name, kv, line = nil)
   th = __need_thread("play")
   return if __silent?(th)
-  # the code is nearly always within three frames (__with_fx_unit, with_fx)
-  line = __buffer_line(caller_locations(2, 3))
-  line = __buffer_line(caller_locations(2, 12)) if line.zero?
+  unless line
+    # the code is nearly always within three frames (__with_fx_unit, with_fx)
+    line = __buffer_line(caller_locations(2, 3))
+    line = __buffer_line(caller_locations(2, 12)) if line.zero?
+  end
   s = __kv(kv)
-  __send("ev", format("%.6f", th.time), __tname(th), line, kind, name, s, th.run_id.to_i)
+  __send_ev(format("%.6f", th.time), __tname(th), line, kind, name, s, th.run_id.to_i)
 end
 
 def __beats(o, k, bpm) = o.key?(k) ? o[k].to_f * 60.0 / bpm : nil
@@ -1783,7 +1830,7 @@ def __emit(kind, name, o, delay = 0.0)
   line = l && l.path == "buffer" ? l.lineno : __buffer_line(caller_locations(2, 12))
   kv = __kv(o)
   return if __silent?(th)
-  __send("ev", format("%.6f", th.time + delay), __tname(th), line, kind, name, kv, th.run_id.to_i)
+  __send_ev(format("%.6f", th.time + delay), __tname(th), line, kind, name, kv, th.run_id.to_i)
 end
 
 # A node stands for a sound that has started (a note, a sample or an effect),
@@ -3130,7 +3177,7 @@ def __mixer_set(**kv)
   l = caller_locations(2, 1)&.first
   line = l && l.path == "buffer" ? l.lineno : __buffer_line(caller_locations(2, 12))
   s = __kv(kv)
-  __send("ev", format("%.6f", th.time), __tname(th), line, "x", "mixer", s, th.run_id.to_i)
+  __send_ev(format("%.6f", th.time), __tname(th), line, "x", "mixer", s, th.run_id.to_i)
 end
 
 def set_volume!(vol, _now = false, _silent = false)

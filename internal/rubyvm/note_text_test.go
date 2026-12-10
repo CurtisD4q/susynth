@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// __kv and __send write a note's line faster than they did, and must write
-// what they did: checked here against the old code, inside Ruby, on what
+// __kv, __send and __send_ev write a note's line faster than __send and the
+// old option text did, and must write what they did: checked here against the old code, inside Ruby, on what
 // the golden files do not hold (-0.0, NaN, infinities, the same Float
 // again, tabs and newlines in fields, rings, string keys).
 func TestNoteTextIsAsItWas(t *testing.T) {
@@ -44,6 +44,20 @@ end
   got = $__out
   $__out = keep
   bad << ["send", f.inspect, got, old_send.(*f)] unless got == old_send.(*f)
+end
+[
+  ["1.000000", "main", 3, "p", :beep, "n=60.0,amp=1.0", 1],
+  ["1.000000", "a\tb", 3, "s", "kick\tdrum", "x=1", 2],
+  ["1.000000", "main", 0, "p", :saw, "note=a\nb", 1],
+  ["1.000000", "old/x", 12, "f", (ring 1, 2), [1, [2, 3]], nil],
+  ["0.500000", :sym, 1.5, true, "compressor\x1fkick", "", 0],
+].each do |f|
+  keep = $__out
+  $__out = +""
+  __send_ev(*f)
+  got = $__out
+  $__out = keep
+  bad << ["send_ev", f.inspect, got, old_send.("ev", *f)] unless got == old_send.("ev", *f)
 end
 __send("log", bad.empty? ? "same" : bad.inspect)
 `
