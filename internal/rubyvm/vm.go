@@ -181,6 +181,12 @@ func (v *VM) boot() {
 	}()
 }
 
+// memoryLimit is the most memory Ruby may have. Ruby starts at about 310 MB,
+// nearly all of it zeros that cost nothing; a set uses a few MB more. Code
+// that keeps more and more gets NoMemoryError, and only its loop stops: with
+// WebAssembly's own limit of 4 GB, it took the machine's memory first.
+const memoryLimit = 1 << 30
+
 var (
 	rubyVersion = "4.0"
 	instances   atomic.Int64 // module names must be unique within the runtime
@@ -195,7 +201,7 @@ func compile(cacheDir string, status func(string)) (wazero.Runtime, wazero.Compi
 		return compiledRT, compiled, compileError
 	}
 	ctx := context.Background()
-	cfg := wazero.NewRuntimeConfig().WithCloseOnContextDone(true)
+	cfg := wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(memoryLimit / 65536)
 	if cacheDir != "" {
 		if c, err := wazero.NewCompilationCacheWithDir(cacheDir); err == nil {
 			cfg = cfg.WithCompilationCache(c)

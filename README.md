@@ -429,6 +429,9 @@ are doing. Press `Alt+r` then `1` for Tracks again. A wider terminal shows more 
 * **An error in a loop that was already working:** that loop stops, the others keep playing.
 * **A loop with no `sleep`:** that loop stops with `did not sleep`. Every other loop keeps
   playing. Add a `sleep` and press `^E` again.
+* **A loop that keeps more and more:** Ruby has 1 GB. When it is full, that loop stops
+  with `Ruby's memory is full`, and the others keep playing. What it kept stays until
+  susynth is started again.
 * `puts "bar #{tick}"` and `cue :drop` are written to the log, with the time. `Alt+l` opens
   it in the right-hand pane (`Alt+↑` / `Alt+↓` scroll). It lasts for the
   session. `use_cue_logging true` also logs each `live_loop`'s own cue.

@@ -187,3 +187,47 @@ func TestStuckRubyRestartsQuickly(t *testing.T) {
 		t.Errorf("the new Ruby played %d notes, want 1", len(evs))
 	}
 }
+
+// Code that keeps more and more memory stops when Ruby's memory is full
+// (memoryLimit), with a message that says so, and only its loop stops. It
+// has a Ruby of its own: a full one stays full.
+func TestMemoryHogStopsOnlyItself(t *testing.T) {
+	vm(t) // compiled, and the snapshot taken
+	v := Start(os.Getenv("SUSYNTH_TEST_CACHE"))
+	defer v.Close()
+	<-v.Ready()
+	if err := v.Err(); err != nil {
+		t.Fatal(err)
+	}
+	v.SetTables([]string{"beep"}, nil)
+	code := "live_loop :hog do\n  $a ||= []\n  $a << (\"x\" * 50_000_000)\n  sleep 0.1\nend\nlive_loop :ok do\n  play 60\n  sleep 0.5\nend\n"
+	if _, err := v.Run(1, 0, 0, code); err != nil {
+		t.Fatal(err)
+	}
+	full, ok := false, 0
+	for i := 1; i <= 60; i++ {
+		at := float64(i) / 10
+		ms, err := v.Advance(at)
+		if err != nil {
+			t.Fatalf("at %.1fs: %v", at, err)
+		}
+		for _, m := range ms {
+			line := strings.Join(m, " ")
+			if m.Kind() == "err" && strings.Contains(line, "hog") && strings.Contains(line, "memory is full") {
+				full = true
+			}
+			if m.Kind() == "ev" && m.Arg(1) == "ok" && full {
+				ok++
+			}
+		}
+	}
+	if !full {
+		t.Fatal("no 'memory is full' for :hog")
+	}
+	if ok < 2 {
+		t.Fatalf(":ok played %d notes after :hog stopped", ok)
+	}
+	if v.Memory() > memoryLimit {
+		t.Errorf("Ruby's memory is %d bytes, past the limit", v.Memory())
+	}
+}

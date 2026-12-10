@@ -414,6 +414,10 @@ def __report(e, th)
   end
   msg = e.message.to_s.lines.first.to_s.strip
   msg = "#{e.class}: #{msg}" unless e.instance_of?(RuntimeError)
+  if e.is_a?(NoMemoryError)
+    # Ruby has a fixed amount of memory (vm.go's memoryLimit)
+    msg = "Ruby's memory is full: this keeps more than it can hold (#{msg})"
+  end
   where = th.kind == :loop ? "live_loop :#{th.name}: " : ""
   __send("err", line, __tname(th), where + msg)
 end
