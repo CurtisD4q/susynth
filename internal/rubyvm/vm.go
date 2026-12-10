@@ -201,7 +201,7 @@ func compile(cacheDir string, status func(string)) (wazero.Runtime, wazero.Compi
 		return compiledRT, compiled, compileError
 	}
 	ctx := context.Background()
-	cfg := wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(memoryLimit / 65536)
+	cfg := wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(memoryLimit / wasmPage)
 	if cacheDir != "" {
 		if c, err := wazero.NewCompilationCacheWithDir(cacheDir); err == nil {
 			cfg = cfg.WithCompilationCache(c)
@@ -437,6 +437,8 @@ func (v *VM) restart() {
 
 // Close stops Ruby.
 func (v *VM) Close() {
+	// a snapshot this Ruby took may still be on its way to the disk
+	waitSnapshotsSaved(10 * time.Second)
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.gen++

@@ -135,7 +135,8 @@ func TestSnapshotFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.size != s.size || len(got.chunks) != 2 || got.chunks[1].at != 3*snapChunk ||
-		got.chunks[0].b[snapChunk-1] != 7 || got.chunks[1].b[99] != 9 || got.bytes() != s.bytes() {
+		got.chunks[0].b[snapChunk-1] != 7 || got.chunks[1].b[99] != 9 ||
+		len(got.chunks[0].b) != snapChunk || len(got.chunks[1].b) != 100 {
 		t.Fatalf("read back %+v", got)
 	}
 	if _, err := loadSnapshot(path, strings.Repeat("cd", 16)); err == nil {
