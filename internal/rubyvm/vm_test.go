@@ -15,7 +15,7 @@ import (
 
 var shared *VM
 
-func vm(t *testing.T) *VM {
+func vm(t testing.TB) *VM {
 	t.Helper()
 	if shared == nil {
 		dir := os.Getenv("SUSYNTH_TEST_CACHE")
