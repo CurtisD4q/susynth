@@ -15,8 +15,9 @@ import (
 // as Ruby wrote it. Time moves on as a render moves it (in 10 ms steps, 50 ms
 // ahead), but nothing is played, so the output depends only on Ruby and the
 // set. Ruby's garbage collection counts ("gc") are left out unless asked
-// for: they are a measurement, not something the set does. Kept as golden files, it shows whether a change to how Ruby is run
-// changes what Ruby says: scripts/golden.sh records and compares them.
+// for: they are a measurement, not something the set does. Kept as golden
+// files, it shows whether a change to how Ruby is run changes what Ruby
+// says: scripts/golden.sh records and compares them.
 func events(args []string) int {
 	fs := flag.NewFlagSet("events", flag.ExitOnError)
 	out := fs.String("o", "", "output file (default: standard output)")
@@ -24,7 +25,8 @@ func events(args []string) int {
 	step := fs.Float64("step", 0.01, "seconds between advances (a render's is 0.01)")
 	gc := fs.Bool("gc", false, "keep the gc lines (Ruby's collection counts, which change with how Ruby is run)")
 	fs.Parse(args)
-	if fs.NArg() != 1 || *secs <= 0 || *secs > 3600 || *step <= 0 || *step > 1 {
+	// written so that NaN fails them too
+	if fs.NArg() != 1 || !(*secs > 0 && *secs <= 3600) || !(*step > 0 && *step <= 1) {
 		fmt.Fprint(os.Stderr, usage)
 		return 2
 	}

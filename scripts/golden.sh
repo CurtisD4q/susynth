@@ -46,12 +46,15 @@ esac
 (cd "$sets" && find . -name '*.rb' | sort) >"$work/list"
 total=$(wc -l <"$work/list" | tr -d ' ')
 [ "$total" -gt 0 ] || { echo "golden: no .rb files under $sets" >&2; exit 2; }
+# NUL between paths, so a set's name may hold spaces
 while read -r f; do
 	mkdir -p "$out/$(dirname "$f")"
-	printf '%s\n%s\n' "$sets/$f" "$out/${f%.rb}.events"
+	printf '%s\0%s\0' "$sets/$f" "$out/${f%.rb}.events"
 done <"$work/list" >"$work/jobs"
 export SUSYNTH SECONDS_
-xargs -P "$JOBS" -n 2 sh "$0" __one <"$work/jobs"
+# compiled and snapshotted once, not by every job at the same time
+"$SUSYNTH" warm >/dev/null 2>&1 || true
+xargs -0 -P "$JOBS" -n 2 sh "$0" __one <"$work/jobs"
 
 if [ "$mode" = record ]; then
 	echo "recorded $total set(s) in $golden"

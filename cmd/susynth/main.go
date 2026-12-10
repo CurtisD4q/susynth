@@ -95,7 +95,8 @@ flags (events):
   -gc          keep the gc lines (Ruby's collection counts)
 
 Code runs in real Ruby (4.0) inside a sandbox. The first run compiles Ruby,
-which takes a while; later runs start in about a second.
+which takes a while (susynth install does it for you); later runs start in
+about half a second.
 `
 
 func main() {

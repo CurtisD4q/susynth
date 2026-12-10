@@ -23,7 +23,8 @@ func bench(args []string) int {
 	step := fs.Float64("step", 0.01, "seconds between advances (a render's is 0.01)")
 	cold := fs.Bool("cold", false, "start with no compiled Ruby on disk, as a first run does")
 	fs.Parse(args)
-	if fs.NArg() != 1 || *secs <= 1 || *secs > 3600 || *step <= 0 || *step > 1 {
+	// written so that NaN fails them too
+	if fs.NArg() != 1 || !(*secs > 1 && *secs <= 3600) || !(*step > 0 && *step <= 1) {
 		fmt.Fprint(os.Stderr, usage)
 		return 2
 	}
@@ -82,7 +83,7 @@ func bench(args []string) int {
 	// a slow step, and whether Ruby collected its garbage in it
 	slow, slowGC, slowEv, lastGC := 0, 0, 0, -1
 	n := int(*secs / *step + 0.5)
-	again := n / 2 // halfway through, take the code again, as ^E does
+	again := max(1, n/2) // halfway through, take the code again, as ^E does
 	var edit time.Duration
 	for i := 1; i <= n; i++ {
 		at := float64(i)**step + 0.05
