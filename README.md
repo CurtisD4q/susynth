@@ -61,7 +61,11 @@ The screenshots were taken in a terminal 120 columns wide, with audio off (so th
 * **Real Ruby.** Your code runs in CRuby 4.0, compiled to WebAssembly and run by
   [wazero](https://github.com/tetratelabs/wazero), a pure-Go runtime. Everything Ruby can
   do works: methods, `define`, blocks, `each`/`map`, hashes, string interpolation, classes.
-* **Sandboxed.** The Ruby side has no network and no file system. It can only make sound.
+* **Sandboxed.** The Ruby side has no network and no file system, and 1 GB of memory. It
+  can only make sound.
+* **Quick to start.** Ruby is compiled for your computer once, and kept with a snapshot of
+  itself with Sonic Pi's runtime loaded: a launch has it ready in about half a second, a
+  restart at once (see [Starting Ruby](#starting-ruby)).
 * **Sonic Pi's runtime, rewritten.** `internal/rubyvm/runtime.rb` implements Sonic Pi's
   API in Ruby: `live_loop`, `in_thread`, `sync`/`cue`, `play`, `sample`, `sleep`, `use_bpm`,
   `use_synth`, `with_fx`, synth and sample defaults, `ring`/`tick`/`look`, `chord`, `scale`,
@@ -69,7 +73,9 @@ The screenshots were taken in a terminal 120 columns wide, with audio off (so th
   a seed gives the same choices as in Sonic Pi),
   `define`, `at`, `density`, `set`/`get`, `puts`. Each loop is a Ruby Fiber with its own
   virtual time; `sleep` hands control back to a scheduler that always runs the thread that is
-  furthest behind, so timing is exact and never depends on the real clock.
+  furthest behind, so timing is exact and never depends on the real clock. Each block and
+  method in your code counts its passes as it runs, so a loop that never sleeps is stopped on
+  its own while the others play on.
 * **The middleman** (`internal/live`) keeps Ruby's virtual time about 250 ms ahead of the
   audio (500 ms while a change is on its way in, so even a slow computer takes it in on time), turns the notes Ruby plays into sample-accurate engine hits, and brings errors and
   `puts` back to the screen.
@@ -98,7 +104,7 @@ One command downloads the latest release, checks it against its checksum and ins
 curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh
 ```
 
-That is the whole job: no Go, no source checkout and no access to any other repository is needed. `susynth` goes into `~/.local/bin`. If that folder is not on your PATH, the installer prints the line to add. After that, run `susynth` from anywhere. To install for everyone in `/usr/local` instead, add `-s -- --system` after `sh`. On Windows, unpack the `windows-amd64` archive and put `susynth.exe` in a folder on your PATH.
+That is the whole job: no Go, no source checkout and no access to any other repository is needed. `susynth` goes into `~/.local/bin`. If that folder is not on your PATH, the installer prints the line to add. Installing ends by compiling Ruby for this computer (10–15 s, once), so even the first launch starts at once. After that, run `susynth` from anywhere. To install for everyone in `/usr/local` instead, add `-s -- --system` after `sh`; then each person's first launch compiles Ruby for them. On Windows, unpack the `windows-amd64` archive and put `susynth.exe` in a folder on your PATH.
 
 The command makes two checks before it installs anything. The checksum shows the download arrived whole. The build attestation shows who built it: that the archive came out of this repository's release workflow. The second check needs the [GitHub CLI](https://cli.github.com), logged in; without it the script says so and goes by the checksum. Put `ATTEST=require` before `sh` to refuse the install unless both checks pass.
 
@@ -117,7 +123,7 @@ To **run** a prebuilt binary:
 | Operating system | Yes | Linux (x86-64 or ARM64): where susynth is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, installed on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
-| Disk space | Yes | About 55 MB for the program, plus about 90 MB of cache the first time Ruby is compiled (75 MB of compiled Ruby, and a 16 MB snapshot of it started). |
+| Disk space | Yes | About 55 MB for the program, plus about 90 MB of cache, made when it is installed: Ruby compiled for this computer (75 MB) and a snapshot of it started (16 MB). |
 | Ruby, SuperCollider, Sonic Pi | No | Ruby is built in. No other music software is needed. |
 | Your own samples | Optional | `.wav` (8/16/24/32-bit or float), `.flac`, `.aiff`, `.mp3` or `.ogg` files in the samples folder. |
 | Plug-ins | Optional | CLAP plug-ins (Linux, macOS) and VST3 plug-ins (Linux). |
@@ -160,19 +166,22 @@ susynth samples install tr808       # download a free sample library (see: susyn
 susynth instruments                 # free SFZ instruments to download (piano, Rhodes, bass, drums)
 susynth plugins                     # the CLAP and VST3 plug-ins found
 susynth devices                     # audio outputs and MIDI devices
+susynth warm                        # compile Ruby now (installing does it), so it starts at once
 ```
 
-**First launch:** Ruby is compiled to machine code the first time (about 10–15 s, cached in
-`~/.cache/susynth/ruby`, roughly 75 MB). `susynth install` does this straight after
-installing, so the first launch starts like any other; `susynth warm` does it on its own (an
-install with `--system` or through `sudo` leaves it to each person's first launch). Without
-it, the editor opens at once and Ruby warms up in the background; code you run before it is
-ready plays as soon as it is. Later launches start Ruby in about half a second: the first
-start also keeps a snapshot of Ruby with susynth's language loaded (16 MB, beside the
-compiled Ruby), and every later Ruby, a restart included, starts from it.
-`SUSYNTH_SNAPSHOT=off` starts Ruby the long way every time.
+#### Starting Ruby
 
-![The first launch: the editor is ready while the bottom band says Ruby is compiling](screenshots/coldstart.png)
+susynth compiles Ruby to machine code for your computer once (10–15 s) and keeps it in
+`~/.cache/susynth/ruby` (about 75 MB), with a snapshot of Ruby started and Sonic Pi's runtime
+loaded (16 MB). From the snapshot, Ruby is ready in about half a second at every launch,
+and at once after a restart. `susynth install` makes both, so the first launch is as quick as
+any other. `susynth warm` makes them on their own: for a copy that was not installed, or one
+installed with `--system` or through `sudo`, which leave them to each person's first launch.
+A launch that still has to compile opens the editor at once and says so in the bottom band;
+code you run meanwhile plays as soon as Ruby is ready. `SUSYNTH_SNAPSHOT=off` starts Ruby without the
+snapshot, which takes about half a second longer.
+
+![When Ruby still has to be compiled, the editor is ready at once and the bottom band says so](screenshots/coldstart.png)
 
 Audio is built in (PulseAudio/PipeWire, ALSA, CoreAudio, WASAPI via oto), with a fallback to
 `pw-cat`/`paplay`/`aplay`. With nothing, it runs silent and `^R` still records a WAV. On Linux
@@ -183,9 +192,10 @@ been heard, so the piano roll's line meets the sound.
 
 ### 1. Start it
 
-Run `susynth`. The editor opens with a starter set already in it. On the very first launch
-the band at the bottom says *compiling Ruby (first run only)…*; you can read and edit while it
-finishes, and anything you run in the meantime starts as soon as Ruby is ready.
+Run `susynth`. The editor opens with a starter set already in it. If Ruby was not compiled
+when susynth was installed ([Starting Ruby](#starting-ruby)), the band at the bottom says
+*compiling Ruby (first run only)…* the first time; you can read and edit while it finishes,
+and anything you run in the meantime starts as soon as Ruby is ready.
 
 The screen has four parts (see the picture at the top). Each pane's first row is its heading:
 a band with the pane's name on blue, and beside it what is worth knowing now.
@@ -432,6 +442,10 @@ are doing. Press `Alt+r` then `1` for Tracks again. A wider terminal shows more 
 * **A loop that keeps more and more:** Ruby has 1 GB. When it is full, that loop stops
   with `Ruby's memory is full`, and the others keep playing. What it kept stays until
   susynth is started again.
+* **Ruby stuck in one long calculation** (a number with millions of digits, say), where
+  the check for a loop with no `sleep` cannot step in: after 2 seconds Ruby is restarted and
+  the new one is ready at once, but every loop stops, with `Ruby stopped responding and was
+  restarted`. `Alt+Enter` starts the set again.
 * `puts "bar #{tick}"` and `cue :drop` are written to the log, with the time. `Alt+l` opens
   it in the right-hand pane (`Alt+↑` / `Alt+↓` scroll). It lasts for the
   session. `use_cue_logging true` also logs each `live_loop`'s own cue.
@@ -1435,7 +1449,7 @@ The frame is banded. Nothing is above the page: its first row is its panes' head
 |---|---|---|
 | Sets, recordings, samples, instruments | `~/.local/share/susynth/` | `SUSYNTH_DATA` |
 | Settings, set list, learnt MIDI knobs | `~/.config/susynth/` (macOS: `~/Library/Application Support/susynth/`) | `SUSYNTH_CONFIG` |
-| Compiled Ruby cache | `~/.cache/susynth/ruby` (macOS: `~/Library/Caches/susynth/ruby`) | `SUSYNTH_CACHE` |
+| Compiled Ruby and its snapshot | `~/.cache/susynth/ruby` (macOS: `~/Library/Caches/susynth/ruby`) | `SUSYNTH_CACHE` |
 | A set's plug-in sounds | beside the set: `song.rb` has `song.plugins.json` | |
 
 Deleting the cache is safe; Ruby is compiled again on the next launch, and the snapshot
@@ -1454,6 +1468,18 @@ make test     # vet + tests (the race detector needs CGO_ENABLED=1)
 
 Binaries are about 55 MB, 5 MB of which is the compressed Ruby (`internal/rubyvm/ruby.wasm.gz`,
 provenance and licences in `internal/rubyvm/LICENSES`).
+
+**Checking a change to how Ruby runs.** A change to how Ruby starts, how it talks to Go or
+how the runtime writes a note must leave what Ruby says alone. `testdata/golden` holds what it
+says for susynth's examples and for the 34 that ship with Sonic Pi, and CI compares them on
+every push ([how](testdata/golden/README.md)):
+
+```
+susynth events -seconds 16 set.rb                            # every line Ruby sends Go, no sound
+scripts/golden.sh compare examples testdata/golden/examples  # the same as recorded?
+susynth bench set.rb                                         # Ruby's start, run, ^E and steps, timed
+go test -run '^$' -bench . ./internal/rubyvm                 # a round trip, a note, each kind of note
+```
 
 ### Libraries
 
@@ -1554,8 +1580,9 @@ recovery from a loop that never sleeps), Ruby → engine → audio rendered offl
 for beats, live redefinition in real time, the editor through a pty including a first launch
 with an empty cache, rendered levels (no clipping), MIDI export, cross-compiles for five targets.
 Sonic Pi compatibility is measured on real Sonic Pi files (see
-[How much plays](#how-much-plays)); the FLAC decoder matches ffmpeg bit for bit on all of
-Sonic Pi's samples.
+[How much plays](#how-much-plays)), and what Ruby says for susynth's examples and Sonic Pi's
+is compared with golden files on every push; the FLAC decoder matches ffmpeg bit for bit on
+all of Sonic Pi's samples.
 Sound quality is measured by tests (`internal/audiotest`): aliasing, distortion, clicks on
 changes, dither, reverb decay and density, echo, filter and EQ responses, envelopes, compression.
 
