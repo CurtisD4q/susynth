@@ -17,7 +17,7 @@ func Message(title, body string) {
 		title = "Notice"
 	}
 	bd := &backdrop{}
-	draw := func() {
+	draw := unshaded(func() {
 		h, w := term.TermSize()
 		_, bw := popupSize(h, w, max(44, widest(body)+4, VLen(title)+8, keysWidth(" Enter dismiss ")), h)
 		lines := wrapLines(body, max(10, bw-4))
@@ -32,9 +32,9 @@ func Message(title, body string) {
 			cv.put(row, 3, C.Text+line+term.Reset)
 			row++
 		}
-		cv.put(max(2, bh-2), 3, C.SelBg+C.Bright+" OK "+term.Reset)
+		cv.put(max(2, bh-2), 3, answer("OK", true))
 		root.paint()
-	}
+	})
 	draw()
 	sz := watchSize()
 	for {
@@ -65,7 +65,7 @@ func Confirm(title, warning string) bool {
 	type hitBox struct{ row, col0, col1, sel int }
 	var hits []hitBox
 	bd := &backdrop{}
-	draw := func() {
+	draw := unshaded(func() {
 		h, w := term.TermSize()
 		_, bw := popupSize(h, w, max(44, widest(warning)+4, VLen(title)+8, keysWidth(confirmKeys)), h)
 		lines := wrapLines(warning, max(10, bw-4))
@@ -82,20 +82,13 @@ func Confirm(title, warning string) bool {
 			}
 			row++
 		}
-		yes := C.Muted + " Yes " + term.Reset
-		if sel == 1 {
-			yes = C.SelBg + C.Bright + " Yes " + term.Reset
-		}
-		no := C.Muted + " No " + term.Reset
-		if sel == 2 {
-			no = C.SelBg + C.Bright + " No " + term.Reset
-		}
+		yes, no := answer("Yes", sel == 1), answer("No", sel == 2)
 		row = max(2, bh-2)
 		cv.put(row, 3, yes+"   "+no)
 		ar, ac := cv.absRow(row), cv.dx
 		hits = append(hits, hitBox{ar, ac + 3, ac + 7, 1}, hitBox{ar, ac + 11, ac + 14, 2})
 		root.paint()
-	}
+	})
 	draw()
 	sz := watchSize()
 	for {
@@ -189,7 +182,7 @@ func ChooseItem(title string, items []Choice, subtitle string) (Choice, bool) {
 			break
 		}
 	}
-	draw := func() {
+	draw := unshaded(func() {
 		syncFilter()
 		h, w := term.TermSize()
 		total := vl.count()
@@ -285,7 +278,7 @@ func ChooseItem(title string, items []Choice, subtitle string) (Choice, bool) {
 			}
 		}
 		root.paint()
-	}
+	})
 
 	draw()
 	sz := watchSize()
@@ -415,7 +408,7 @@ func editLoop(o editOpts) (string, bool) {
 	reveal := false
 	value := func() string { return buf.String() }
 	bd := &backdrop{}
-	draw := func() {
+	draw := unshaded(func() {
 		h, w := term.TermSize()
 		hint := " ←→ move   Enter confirm   Esc cancel "
 		if len(o.history) > 0 {
@@ -453,7 +446,7 @@ func editLoop(o editOpts) (string, bool) {
 			inputField(cv, fieldRow, 3, fieldW, buf.renderViewport(max(6, fieldW-1), maskChar))
 		}
 		root.paint()
-	}
+	})
 	draw()
 	sz := watchSize()
 	for {
@@ -522,7 +515,7 @@ func TypeToConfirm(title, warning, phrase string) bool {
 	}
 	buf := newLineBuffer("")
 	bd := &backdrop{}
-	draw := func() {
+	draw := unshaded(func() {
 		typed := buf.String()
 		h, w := term.TermSize()
 		match := typed == phrase
@@ -551,7 +544,7 @@ func TypeToConfirm(title, warning, phrase string) bool {
 			inputField(cv, bh-2, 3, fieldW, buf.renderViewport(max(6, fieldW-1), ""))
 		}
 		root.paint()
-	}
+	})
 	draw()
 	sz := watchSize()
 	for {
@@ -594,13 +587,8 @@ func Ask(title, body string, buttons []string, sel int) int {
 	type hitBox struct{ row, col0, col1, sel int }
 	var hits []hitBox
 	bd := &backdrop{}
-	row := func(i int) string {
-		if i == sel {
-			return C.SelBg + C.Bright + " " + buttons[i] + " " + term.Reset
-		}
-		return C.Muted + " " + buttons[i] + " " + term.Reset
-	}
-	draw := func() {
+	row := func(i int) string { return answer(buttons[i], i == sel) }
+	draw := unshaded(func() {
 		h, w := term.TermSize()
 		wide := 0
 		for _, b := range buttons {
@@ -630,7 +618,7 @@ func Ask(title, body string, buttons []string, sel int) int {
 			col += VLen(b) + 5
 		}
 		root.paint()
-	}
+	})
 	draw()
 	sz := watchSize()
 	for {

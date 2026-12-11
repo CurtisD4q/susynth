@@ -81,10 +81,16 @@ func (s *Screen) paintPagesPopup(cv *canvas, top, bottom, w int) {
 	pw := max(8, min(railMaxW, n+8, w-4)) // the pop-up's width, its sides included
 	rows := min(len(s.rail), max(1, bottom-top-2))
 	boxH := rows + 4 // the top edge, the title, the rule, the pages, the bottom edge
+	if banded {
+		boxH = rows + 2 // the title's band, the pages, the keys' band
+	}
 	first := top - 1 + max(0, (bottom-top+2-boxH)/2)
 	left := max(1, (w-pw)/2+1)
 	s.railLeft, s.railPopW, s.railOpenW = left, pw, left+pw-1
 	s.railTop = first + 3
+	if banded {
+		s.railTop = first + 1
+	}
 	sel := s.railSel
 	if sel < s.railOff {
 		s.railOff = sel
@@ -93,7 +99,51 @@ func (s *Screen) paintPagesPopup(cv *canvas, top, bottom, w int) {
 		s.railOff = sel - rows + 1
 	}
 	s.railOff = max(0, min(s.railOff, len(s.rail)-rows))
+	if banded {
+		s.paintPagesBand(cv, first, left, left+pw-1, rows)
+		return
+	}
 	s.paintPagesBox(cv, first, left, left+pw-1, rows)
+}
+
+// paintPagesBand draws the pages pop-up in the banded frame, as a dialog
+// is drawn there (popup): a band with "Pages" on the key colour across
+// the top, a thin line in the band's grey down each side, a row for each
+// page, and a band at the foot (empty: the keys are the screen's, at
+// its foot). The page chosen is marked,
+// not shaded; the page on show has ◂ at the right, in its colour, and a page
+// left open •.
+func (s *Screen) paintPagesBand(cv *canvas, y, pl, pr, shown int) {
+	first := y + 1
+	inner := pr - pl - 1
+	side := bandRule() + look.Side + term.Reset
+	paintBand(cv, y, pl, pr, boxLabel{title: "Pages"}, true)
+	for r := 0; r < shown; r++ {
+		i := s.railOff + r
+		it := s.rail[i]
+		icon := CleanLine(it.icon)
+		if icon == "" {
+			icon = "·"
+		}
+		mark, style := " ", C.Text
+		if i == s.railCur {
+			style = C.Accent + C.Bold
+		}
+		if i == s.railSel {
+			mark, style = C.Accent+C.Bold+look.Cursor+term.Reset, C.Bright+C.Bold
+		}
+		text := " " + icon + " " + Truncate(CleanLine(it.label), max(1, inner-6))
+		tail := ""
+		if i == s.railCur {
+			tail = "◂"
+		} else if it.open {
+			tail = "•"
+		}
+		gap := strings.Repeat(" ", max(1, inner-2-VLen(text)))
+		cv.put(first+r, pl, side+mark+style+text+term.Reset+gap+style+tail+term.Reset+
+			strings.Repeat(" ", max(0, inner-1-VLen(text)-VLen(gap)-VLen(tail)))+side)
+	}
+	paintKeysBand(cv, first+shown, pl, pr, "") // the screen's own keys say them
 }
 
 // paintRailAt draws the icons (always) and, when open, the pop-up. Its rows
@@ -145,6 +195,11 @@ func (s *Screen) paintRailAt(cv *canvas, top, bottom, rw int, open bool) {
 	}
 
 	s.railLeft = railIconW
+	if banded {
+		// the band just above the pages, so they stay level with the icons
+		s.paintPagesBand(cv, first-1, railIconW, rw, shown)
+		return
+	}
 	s.paintPagesBox(cv, top-1, railIconW, rw, shown)
 }
 

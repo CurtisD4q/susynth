@@ -1,6 +1,7 @@
 package mint
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/CurtisD4q/min-kit/term"
@@ -50,6 +51,54 @@ func bandKey() string {
 		return C.BandKey + C.BandInk + C.Bold
 	}
 	return C.Accent + C.Bold + term.Esc + "[7m"
+}
+
+// bandRule is the colour of a line in the band's grey: the band's
+// background as ink, or, where it has none to give, the muted colour.
+func bandRule() string {
+	bg := bandBg()
+	if strings.Contains(bg, "[48;") {
+		return strings.Replace(bg, "[48;", "[38;", 1)
+	}
+	// 16 colours: a background of 40-47 or 100-107 is the ink 10 less
+	if n, ok := sgrNumber(bg); ok && (n >= 40 && n <= 47 || n >= 100 && n <= 107) {
+		return term.Esc + "[" + strconv.Itoa(n-10) + "m"
+	}
+	return C.Muted
+}
+
+// sgrNumber is the number in an SGR sequence of one, such as ESC[100m.
+func sgrNumber(s string) (int, bool) {
+	s, ok := strings.CutPrefix(s, term.Esc+"[")
+	if !ok {
+		return 0, false
+	}
+	s, ok = strings.CutSuffix(s, "m")
+	if !ok || s == "" {
+		return 0, false
+	}
+	n := 0
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n, true
+}
+
+// paintKeysBand is a dialog's bottom in the banded frame: a band with its
+// keys in it, at the left, joined by dots.
+func paintKeysBand(cv *canvas, row, left, right int, keys string) {
+	room := right - left + 1
+	if room < 1 {
+		return
+	}
+	bg := bandBg()
+	cv.put(row, left, bg+strings.Repeat(" ", room)+term.Reset)
+	if keys = keysText(keys); keys != "" && room > 4 {
+		cv.put(row, left+1, bg+C.Muted+C.Bold+Truncate(keys, room-2)+term.Reset)
+	}
 }
 
 // paintBand draws a heading's band on row from left to right: the name

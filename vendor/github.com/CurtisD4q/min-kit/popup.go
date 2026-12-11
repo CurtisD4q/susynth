@@ -21,6 +21,21 @@ import (
 //
 // Inside the box, row 1 and column 1 are the border and the contents start
 // at column 3, as on a full screen, so a dialog draws its rows the same way.
+//
+// In the banded frame (App.Banded) a dialog is a small page instead: its
+// title is a heading's band across the top (the name on the key colour),
+// a thin line in the band's grey runs down each side, and its keys are in
+// a band across the bottom. Nothing in it is shaded and it casts no
+// shadow: the chosen row and the chosen answer are marked, as on a banded
+// screen. The rows inside are where they are in a box, so a dialog draws
+// them the same way in either frame.
+//
+//	 Delete the set?  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁   (a band; the title on blue)
+//	│                                     │
+//	│ This removes the file for good.     │
+//	│                                     │
+//	│ ▸ Yes    No                         │
+//	 ←→ choose · Esc cancel ▁▁▁▁▁▁▁▁▁▁▁▁▁   (a band)
 
 // activeScreen is the screen whose loop is running. A dialog opened from it
 // draws it, faint, behind the box.
@@ -90,6 +105,16 @@ func popup(bd *backdrop, h, w, bh, bw int, title, keys string) (root, box *canva
 	left := (w-bw)/2 + 1
 	right := left + bw - 1
 	bottom := top + bh - 1
+	if banded {
+		side := bandRule() + look.Side + term.Reset
+		blank := term.Reset + strings.Repeat(" ", max(0, bw-2))
+		for r := top + 1; r < bottom; r++ {
+			root.put(r, left, side+blank+side)
+		}
+		paintBand(root, top, left, right, boxLabel{title: title}, true)
+		paintKeysBand(root, bottom, left, right, keys)
+		return root, root.area(top, left, bw)
+	}
 	side := C.Accent + look.Side + term.Reset
 	blank := term.Reset + strings.Repeat(" ", max(0, bw-2))
 	for r := top + 1; r < bottom; r++ {
@@ -157,13 +182,54 @@ func paintKeysEdge(cv *canvas, row, left, right int, keys string) {
 }
 
 // inputField draws a text field: a shaded band of width cells at row, col
-// with text (already styled for the band) in it.
+// with text (already styled for the band) in it. With nothing to shade it
+// with (a dialog in the banded frame), the field is its text over a thin
+// line on the row beneath, which a dialog keeps clear for it.
 func inputField(cv *canvas, row, col, width int, text string) {
 	if width < 1 {
 		return
 	}
 	pad := max(0, width-VLen(text))
+	if C.SelBg == "" {
+		cv.put(row, col, C.Bright+text+term.Reset+strings.Repeat(" ", pad))
+		cv.put(row+1, col, C.Muted+strings.Repeat(look.Edge, width)+term.Reset)
+		return
+	}
 	cv.put(row, col, C.SelBg+C.Bright+text+C.SelBg+strings.Repeat(" ", pad)+term.Reset)
+}
+
+// unshaded is a dialog's draw, drawn as a banded screen is (screen_draw.go)
+// when the frame is banded: with no SelBg, so nothing in the dialog is
+// shaded and the bands are the only colour. A dialog opened while a banded
+// screen draws finds SelBg empty already.
+func unshaded(draw func()) func() {
+	return func() {
+		if !banded || C.SelBg == "" {
+			draw()
+			return
+		}
+		was := bandSel
+		bandSel = C.SelBg
+		C.SelBg = ""
+		defer func() { C.SelBg, bandSel = bandSel, was }()
+		draw()
+	}
+}
+
+// answer is one of a dialog's answers (a button), label padded to the
+// same width either way: shaded when chosen, or, with nothing to shade
+// it with, marked.
+func answer(label string, chosen bool) string {
+	if C.SelBg == "" {
+		if chosen {
+			return C.Accent + C.Bold + look.Cursor + " " + C.Bright + label + term.Reset
+		}
+		return "  " + C.Muted + label + term.Reset
+	}
+	if chosen {
+		return C.SelBg + C.Bright + " " + label + " " + term.Reset
+	}
+	return C.Muted + " " + label + " " + term.Reset
 }
 
 // widest is the widest of lines, in cells.

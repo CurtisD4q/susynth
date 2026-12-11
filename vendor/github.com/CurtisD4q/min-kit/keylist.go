@@ -203,7 +203,7 @@ func showKeyBox(title string, lines []keyLine, keys string) {
 		}
 	}
 	top := 0
-	draw := func() {
+	draw := unshaded(func() {
 		h, w := term.TermSize()
 		// border, blank, the lines, blank, border
 		bh, bw := popupSize(h, w, max(44, keyW+textW+8, VLen(title)+8, keysWidth(keys)), len(lines)+4)
@@ -223,7 +223,7 @@ func showKeyBox(title string, lines []keyLine, keys string) {
 			cv.put(row, 3, C.Bright+C.Bold+k+term.Reset+"  "+C.Text+Truncate(l.does, max(1, bw-6-keyW))+term.Reset)
 		}
 		root.paint()
-	}
+	})
 	draw()
 	sz := watchSize()
 	for {
