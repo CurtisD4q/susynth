@@ -263,13 +263,14 @@ func TestWaitForBarAndClear(t *testing.T) {
 
 func TestACrashIsAnError(t *testing.T) {
 	v := start(t)
-	// Glicol 0.13.5's pan panics when its place is a number.
-	if err := v.Update("o: sin 440 >> pan 0.5"); err != nil {
-		t.Skip("this Glicol refuses the code before it can crash:", err)
+	// Glicol 0.13.5's pan panics when its place is a number. Update would
+	// give it a chain instead (Portable), so the code goes in as it is.
+	if err := v.updateRaw("o: sin 440 >> pan 0.5"); err != nil {
+		t.Fatal("Glicol refused the code before it could crash:", err)
 	}
 	out := make([]float32, 512)
 	if err := v.Read(out); err == nil {
-		t.Skip("this Glicol plays pan with a number")
+		t.Fatal("Glicol played pan with a number: find another way to crash it, so a crash stays tested")
 	}
 }
 
