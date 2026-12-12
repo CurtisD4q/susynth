@@ -176,7 +176,8 @@ func (a *App) viewTerm(cmd []string, title string) (openTerm, bool) {
 }
 
 // chooseView is Alt+v: the next key, a number, is the page to open in a
-// window of its own (1 Tracks, 2 the piano roll, 3 the Mixer, 4 the log).
+// window of its own (1 Tracks, 2 the piano roll, 3 the Mixer, 4 the log,
+// 0 the code alone).
 func (a *App) chooseView() {
 	a.awaiting, a.awaitBuf = "view", ""
 	a.say("new window: "+viewChoices()+" · Esc cancels", false)
@@ -189,7 +190,7 @@ func viewChoices() string {
 		if i > 0 {
 			b.WriteString(" · ")
 		}
-		fmt.Fprintf(&b, "%d %s", i+1, p.title)
+		fmt.Fprintf(&b, "%c %s", viewNumber(i), p.title)
 	}
 	return b.String()
 }
@@ -198,13 +199,17 @@ func viewChoices() string {
 // window (Alt held or not); anything else lets it go.
 func (a *App) viewKey(k key) {
 	a.awaiting, a.awaitBuf = "", ""
-	if k.kind != kRune || k.r < '1' || int(k.r-'1') >= len(viewPages) {
-		if k.kind != kEsc {
-			a.say("no window opened: Alt+v then "+viewChoices(), false)
+	if k.kind == kRune {
+		for i := range viewPages {
+			if viewNumber(i) == k.r {
+				a.openView(viewPages[i])
+				return
+			}
 		}
-		return
 	}
-	a.openView(viewPages[k.r-'1'])
+	if k.kind != kEsc {
+		a.say("no window opened: Alt+v then "+viewChoices(), false)
+	}
 }
 
 // layoutSection is the Layout pane's rows on the Help page: what
@@ -254,7 +259,7 @@ func (a *App) layoutSection() mint.Section {
 		wins = append(wins, mint.Action(mint.ActionOpts{
 			ID:    "win:" + p.name,
 			Label: p.title,
-			Hint:  fmt.Sprintf("Alt+v %d", i+1),
+			Hint:  fmt.Sprintf("Alt+v %c", viewNumber(i)),
 			Does:  func() string { return "opens " + p.title + " in a window of its own" },
 			OnActivate: func(c *mint.Ctx) {
 				a.ctx = c

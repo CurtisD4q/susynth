@@ -228,6 +228,8 @@ func (a *App) drawView(v *viewer, w, h int) viewMsg {
 		})
 	case "log":
 		a.drawLog(f, 0, 0, w, h)
+	case "code":
+		a.drawEditor(f, 0, 0, w, h)
 	default:
 		if v.plug != nil {
 			if a.plugs == nil {
@@ -257,6 +259,12 @@ func (a *App) drawView(v *viewer, w, h int) viewMsg {
 // play, stop and record. Quitting, saving and the editor's keys stay in
 // the main window.
 func (a *App) viewKeyPressed(v *viewer, k key) {
+	// The code window is the editor: its keys are the editor's, except
+	// the ones that run and record, which stay as they are everywhere.
+	if v.page.name == "code" && !k.alt && k.kind != kEsc && !(k.kind == kCtrl && strings.ContainsRune("pgr", k.r)) {
+		a.editorKey(k)
+		return
+	}
 	if k.kind == kCtrl {
 		switch k.r {
 		case 'p', 'g', 'r':

@@ -13,8 +13,8 @@
    Sounds                 ↑↓ select · ←→ fold a group · Enter preview or fold · i insert the             │     Piano roll                             Alt+v 2
    example                                                                                               │     Mixer                                  Alt+v 3
    Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │     Log                                    Alt+v 4
-   Help                   ↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the       │   a window takes its page's keys; q closes it
-   code, or opens a page in a window of its own                                                          │
+   Help                   ↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the       │     Code                                   Alt+v 0
+   code, or opens a page in a window of its own                                                          │   a window takes its page's keys; q closes it
    every page but Play    m the pages · ^Q quit                                                          │
    Perform                Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder ·       │
    d remove                                                                                              │

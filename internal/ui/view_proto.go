@@ -29,9 +29,19 @@ var viewPages = []viewPage{
 	{"roll", "Piano roll"},
 	{"mixer", "Mixer"},
 	{"log", "Log"},
+	{"code", "Code"},
 }
 
 type viewPage struct{ name, title string }
+
+// viewNumber is the key that opens page i of viewPages with Alt+v: 1 to 4
+// for the first four, and 0 for the code window.
+func viewNumber(i int) rune {
+	if viewPages[i].name == "code" {
+		return '0'
+	}
+	return rune('1' + i)
+}
 
 // viewPageNamed is the page a name means: its own name, or its title in
 // any case, with or without spaces or dashes ("piano-roll", "Piano roll").

@@ -715,7 +715,7 @@ func view(args []string) int {
 		page = fs.Arg(0)
 	}
 	if page == "" {
-		fmt.Fprintln(os.Stderr, "susynth-sonicpi view: which page? tracks, roll, mixer or log")
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi view: which page? tracks, roll, mixer, log or code")
 		return 2
 	}
 	if err := runView(page, *to, *socket); err != nil {

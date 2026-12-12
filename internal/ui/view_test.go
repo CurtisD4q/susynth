@@ -361,3 +361,27 @@ func TestAltVThenANumberOpensThatPage(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	ran(2) // nothing more opened
 }
+
+// Alt+v 0 opens the code alone: a window that shows the editor and types
+// into it, as the main window's editor does.
+func TestCodeWindowIsTheEditor(t *testing.T) {
+	a := viewApp(t)
+	if !strings.Contains(viewChoices(), "0 Code") {
+		t.Errorf("Alt+v's choices %q lack 0 Code", viewChoices())
+	}
+	if p, ok := viewPageNamed("code"); !ok || p.name != "code" {
+		t.Errorf("the code window is named %q %v", p.name, ok)
+	}
+	v := &viewer{page: viewPage{"code", "Code"}}
+	m := a.drawView(v, 60, 10)
+	if m.Title != "Code" || !strings.Contains(viewText(m), strings.TrimSpace(string(a.ed.lines[0]))) {
+		t.Fatalf("the code window shows the editor, titled %q:\n%s", m.Title, viewText(m))
+	}
+	before := a.ed.Text()
+	a.viewKeyPressed(v, rk('Z'))
+	if a.ed.Text() == before || !strings.Contains(a.ed.Text(), "Z") {
+		t.Error("a key in the code window should type into the editor")
+	}
+	// Esc is left to the main window, as in the other windows
+	a.viewKeyPressed(v, key{kind: kEsc})
+}

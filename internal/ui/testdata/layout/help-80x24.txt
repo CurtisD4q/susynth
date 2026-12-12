@@ -13,10 +13,10 @@
    press the key (on a Mac, set Option to        │     Piano roll     Alt+v 2
    act as Meta).                                 │     Mixer          Alt+v 3
    KEYS ON EACH PAGE                             │     Log            Alt+v 4
-   Sets                   ↑↓ select ·            │   a window takes its
-   Enter load · a add to the set list · n        │   page's keys; q
-   new · d delete (asks first)                   │   closes it
-   Recordings             ↑↓ select ·            │
+   Sets                   ↑↓ select ·            │     Code           Alt+v 0
+   Enter load · a add to the set list · n        │   a window takes its
+   new · d delete (asks first)                   │   page's keys; q
+   Recordings             ↑↓ select ·            │   closes it
    Enter show the path · d delete (asks          │
    first)                                        │
    Sounds                 ↑↓ select · ←→         │

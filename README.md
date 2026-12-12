@@ -764,10 +764,10 @@ This set is `examples/song.rb`.
 
 ## Use more than one monitor
 
-Any of four parts of susynth-sonicpi can have a window of its own, to put on another monitor: Tracks,
-the piano roll, the Mixer and the log. Press `Alt+v`, then its number, and it opens in a new
-window of your terminal: `1` Tracks, `2` the piano roll, `3` the Mixer, `4` the log (`Esc`
-changes your mind). Drag that window to the other screen. The **Help** page (`Alt+m`)
+Any of five parts of susynth-sonicpi can have a window of its own, to put on another monitor: Tracks,
+the piano roll, the Mixer, the log and the code. Press `Alt+v`, then its number, and it opens in a new
+window of your terminal: `1` Tracks, `2` the piano roll, `3` the Mixer, `4` the log, `0` the code alone
+(its keys are the editor's, so you can type in it; `Esc` changes your mind). Drag that window to the other screen. The **Help** page (`Alt+m`)
 lists the same four in its Layout pane, under A new window: `Tab` to the pane, choose one and
 press `Enter`. Each window is a place of its own: a Mixer window has its own cursor and layout, and a Tracks window its own scroll, so a small window never changes what the main window shows. A window has no footer and no menu: under its title the tool has every row and
 column, and the window can be as small as 20 columns by 6 rows, where the tool's
@@ -1401,7 +1401,7 @@ GVerb's). `ring_mod`, `whammy` and `pitch_shift` depart from Sonic Pi's on purpo
 | `Alt+u` then a number | mute / unmute that track. A digit with no prefix does not mute |
 | `Alt+k` then a number | stop that track (`Enter` stops the loop under the cursor) |
 | `Alt+s` then a number | solo that track (`0` clears solo) |
-| `Alt+v` `1`–`4` | open Tracks (1), the piano roll (2), the Mixer (3) or the log (4) in a new window, for another monitor ([more](#use-more-than-one-monitor)) |
+| `Alt+v` `0`–`4` | open Tracks (1), the piano roll (2), the Mixer (3), the log (4) or the code alone (0) in a new window, for another monitor ([more](#use-more-than-one-monitor)) |
 | `Alt+c` | the right-hand pane takes the keys: in Tracks ↑↓ choose a track, then the Mixer's keys change it; `Esc` gives them back ([more](#choose-a-track-from-the-tracks-pane)) |
 | `Alt+-` / `Alt+=` | level of the live_loop the cursor is in |
 | `Alt+,` / `Alt+.` | close / open a filter on the live_loop the cursor is in (`Alt+<` / `Alt+>`: big steps) |

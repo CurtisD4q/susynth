@@ -13,9 +13,9 @@
    Recordings             ↑↓ select · Enter show the path · d           │     Piano roll            Alt+v 2
    delete (asks first)                                                  │     Mixer                 Alt+v 3
    Sounds                 ↑↓ select · ←→ fold a group · Enter           │     Log                   Alt+v 4
-   preview or fold · i insert the example                               │   a window takes its page's
-   Settings               ↑↓ select · ←→ change · Enter edit or         │   keys; q closes it
-   reload where it says so                                              │
+   preview or fold · i insert the example                               │     Code                  Alt+v 0
+   Settings               ↑↓ select · ←→ change · Enter edit or         │   a window takes its page's
+   reload where it says so                                              │   keys; q closes it
    Help                   ↑↓ PgUp PgDn scroll · Tab the Layout          │
    rows: Enter shows a tool beside the code, or opens a page in a       │
    window of its own                                                    │
