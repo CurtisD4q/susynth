@@ -415,3 +415,34 @@ func (e *Engine) Rendered() int64 {
 	defer e.mu.Unlock()
 	return e.samples
 }
+
+// PlayPreview plays a sound made elsewhere (a Sounds page preview, already
+// at the output's level) once, from the next block, in place of any
+// preview still playing.
+func (e *Engine) PlayPreview(left, right []float32) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.previewL, e.previewR, e.previewPos = left, right, 0
+}
+
+// StopPreview ends a preview playing.
+func (e *Engine) StopPreview() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.previewL, e.previewR = nil, nil
+}
+
+// addPreview adds this block of the preview to mix. e.mu is held.
+func (e *Engine) addPreview(mix []float32, n int) {
+	if e.previewL == nil {
+		return
+	}
+	for i := 0; i < n && e.previewPos < len(e.previewL); i++ {
+		mix[2*i] += e.previewL[e.previewPos] / outScale // through the master, as it was made
+		mix[2*i+1] += e.previewR[e.previewPos] / outScale
+		e.previewPos++
+	}
+	if e.previewPos >= len(e.previewL) {
+		e.previewL, e.previewR = nil, nil
+	}
+}

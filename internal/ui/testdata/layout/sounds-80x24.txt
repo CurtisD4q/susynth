@@ -1,22 +1,22 @@
-  sounds  Glicol's nodes · Enter or i inserts the example · ←→ fold a group
+  sounds  Glicol's nodes · Enter plays the example · i inserts it
   ▾ Oscillators                                                               █
-    sin                  a sine wave; its number is the pitch in Hz…  i insert│
-    saw                  a sawtooth wave, bright and buzzy            i insert│
-    squ                  a square wave, hollow                        i insert│
-    tri                  a triangle wave, soft                        i insert│
-    noise                white noise; its number is the seed          i insert│
-    imp                  a click, this many times a second            i insert│
+    sin                  a sine wave; its number is the pitch in H…  ▶ preview│
+    saw                  a sawtooth wave, bright and buzzy           ▶ preview│
+    squ                  a square wave, hollow                       ▶ preview│
+    tri                  a triangle wave, soft                       ▶ preview│
+    noise                white noise; its number is the seed         ▶ preview│
+    imp                  a click, this many times a second           ▶ preview│
                                                                               │
   ▾ Sequences                                                                 │
-    seq                  one bar of steps: MIDI notes and _ rests; …  i insert│
-    choose               picks one of its notes each time a seq pla…  i insert│
-    speed                plays a seq faster: 2.0 is two bars in one   i insert│
-    sp                   plays a sample for each step of a seq: \na…  i insert│
+    seq                  one bar of steps: MIDI notes and _ rests;…  ▶ preview│
+    choose               picks one of its notes each time a seq pl…  ▶ preview│
+    speed                plays a seq faster: 2.0 is two bars in one  ▶ preview│
+    sp                   plays a sample for each step of a seq: \n…  ▶ preview│
+    psampler             samples at times in the bar: \name@0.5 is…  ▶ preview│
+    pattern              a number that changes at times in the bar…  ▶ preview│
+    arrange              plays chains in turn, so many bars each, …  ▶ preview│
                                                                               │
   ▾ Synths                                                                    │
-    sawsynth             a saw note for each step of a seq; attack …  i insert│
-    squsynth             a square note for each step of a seq         i insert│
-    trisynth             a triangle note for each step of a seq       i insert│
 
   the sound itself: a wave at a pitch in Hz
   Enter or ←→ opens and folds this group

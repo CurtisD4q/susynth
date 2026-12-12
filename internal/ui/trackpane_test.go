@@ -159,7 +159,7 @@ func TestKeyLinesFit80Columns(t *testing.T) {
 	for _, l := range helpLines {
 		help.WriteString(l.key + " " + l.text + "\n")
 	}
-	for _, k := range []string{"^E", "^G", "^P", "^R", "^S", "Alt+c", "Alt+m", "^Q", "n new", "d delete", "Enter or i insert",
+	for _, k := range []string{"^E", "^G", "^P", "^R", "^S", "Alt+c", "Alt+m", "^Q", "n new", "d delete", "Enter plays its example",
 		"←→ change", "u mute", "s solo", ", . filter", "0 back to 100%", "Tab the master", "MIDI learn", "Esc back",
 		"k silence", "Enter go to its chain", "Esc back to the editor", "q closes it", "Esc cancel"} {
 		if !strings.Contains(help.String(), k) {

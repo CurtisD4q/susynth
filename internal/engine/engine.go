@@ -243,6 +243,9 @@ type Engine struct {
 	gate, gateNext map[string]bool
 	gateAt         int64
 	gateSet        bool
+	// a Sounds page preview playing (chainfx.go)
+	previewL, previewR []float32
+	previewPos         int
 	// live input being recorded, and recordings whole (input.go)
 	recs      []*inputRec
 	recsDone  []Recording
@@ -673,6 +676,7 @@ func (e *Engine) renderInto(mix []float32) []float32 {
 	e.clock(n)
 	e.mixVoices(mix, n)
 	e.runUnits(mix, n)
+	e.addPreview(mix, n) // heard with the set stopped too
 	e.mixer.process(mix)
 	out := mix
 	for i, v := range mix {

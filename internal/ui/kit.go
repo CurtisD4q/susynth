@@ -407,7 +407,7 @@ func (a *App) hints(p page) string {
 	case pageRecs:
 		return "↑↓ select   ⏎ path   d delete   m pages   ^Q quit"
 	case pageSounds:
-		return "↑↓ select   ⏎ insert   ←→ fold   m pages   ^Q quit"
+		return "↑↓ select   ⏎ preview   i insert   ←→ fold   m pages   ^Q quit"
 	case pageTracks:
 		return "↑↓ choose  ←→ level  u mute  s solo  , . filter  k silence  ⏎ chain  m pages"
 	case pageRoll:

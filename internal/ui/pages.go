@@ -155,9 +155,8 @@ func (a *App) refreshRecs() {
 
 type soundItem struct {
 	name, group, desc, example string
-	plug                       string // a plug-in: Enter plays a note on it
-	word                       string // what Enter auditions ("" = nothing to preview)
-	params                     synth.Params
+	plug                       string // a plug-in instrument: Enter plays a note on it
+	missing                    string // why its example cannot play here ("": it can)
 }
 
 // glicolNodes is the Sounds page: Glicol's nodes, each with an example
@@ -189,6 +188,14 @@ var glicolNodes = []struct{ group, name, desc, example string }{
 	{"Mixing", "sig", "a steady number, as a chain", "left: sin 330 >> mul 0.2 >> pan ~p\n~p: sig -0.7"},
 	{"Mixing", "mix", "adds ~chains together", "both: mix ~a ~b >> mul 0.1\n~a: sin 220\n~b: sin 330"},
 	{"Sequences", "sp", "plays a sample for each step of a seq: \\name (the Samples group lists them)", "beat: seq 60 _ 60 60 >> sp \\bd_haus >> mul 0.8"},
+	{"Sequences", "psampler", "samples at times in the bar: \\name@0.5 is halfway through; the number after is the bars it takes", "pat: psampler \"\\bd_haus@0 \\drum_snare_hard@0.5 \\bd_haus@0.75\"(1) >> mul 0.6"},
+	{"Sequences", "pattern", "a number that changes at times in the bar, for any node that takes a number: \"220@0 330@0.5\"(1)", "steps: sin ~f >> mul 0.2\n~f: sig \"220@0 330@0.25 440@0.5 330@0.75\"(1)"},
+	{"Sequences", "arrange", "plays chains in turn, so many bars each, then from the top", "parts: arrange ~a 1 ~b 1 >> mul 0.2 >> pan ~p\n~p: sig 0\n~a: sin 220\n~b: sin 330"},
+	{"Effects", "onepole", "a gentle low-pass: near 1 is darker", "dark: noise 7 >> onepole 0.98 >> mul 0.4"},
+	{"Effects", "apfmsgain", "an all-pass filter: delay in milliseconds, then gain; smears and colours", "smear: seq 60 _ _ _ >> sawsynth 0.005 0.1 >> apfmsgain 23.0 0.7 >> mul 0.2 >> pan ~p\n~p: sig 0"},
+	{"Effects", "delayn", "delays a chain by a number of samples (48000 is a second)", "slap: mix ~d ~e >> mul 0.4\n~d: seq 60 _ _ _ >> sawsynth 0.005 0.1\n~e: ~d >> delayn 4800 >> mul 0.5"},
+	{"Effects", "adsr", "attack, decay, sustain level and release, held while its input is above 0", "swell: saw 220 >> lpf 1500.0 1.0 >> mul ~env >> mul 0.2\n~env: squ 0.5 >> adsr 0.2 0.2 0.5 0.3"},
+	{"Mixing", "balance", "two ~chains as left and right", "wide: balance ~l ~r >> mul 0.2\n~l: sin 220\n~r: sin 330"},
 	{"Built-in effects", "reverb", "a room around the sound: room size, damp, and mix", "// keys through reverb room 0.8 mix 0.5\nkeys: seq 60 _ 64 _ 67 _ _ _ >> trisynth 0.01 0.4 >> mul 0.3"},
 	{"Built-in effects", "echo", "repeats: phase (beats between them), decay, mix", "// lead through echo phase 0.375 decay 4 mix 0.4\nlead: seq 72 _ _ _ 79 _ _ _ >> squsynth 0.005 0.1 >> mul 0.15"},
 	{"Built-in effects", "ping_pong", "an echo that goes left and right: phase, feedback", "// pluck through ping_pong phase 0.25 feedback 0.6\npluck: seq 67 _ _ _ _ _ _ _ >> sawsynth 0.005 0.15 >> lpf 1500.0 1.0 >> mul 0.2"},
@@ -220,14 +227,16 @@ func (a *App) sounds() []soundItem {
 	}
 	for _, in := range instruments.Catalogue {
 		desc := in.Title + ": " + in.About
+		missing := ""
 		if _, ok := in.Path(); !ok {
 			desc += " · not installed: susynth-glicol instruments install " + in.Name + " (" + in.Size + ")"
+			missing = in.Name + " is not installed: susynth-glicol instruments install " + in.Name + " fetches it (" + in.Size + ")"
 		}
 		notes := "seq 48 _ 55 _ 60 _ 64 _ >> sawsynth 0.01 0.5"
 		if in.Name == "drums" { // General MIDI's keys: kick, hat, snare
 			notes = "seq 36 42 38 42 >> sawsynth 0.001 0.2"
 		}
-		out = append(out, soundItem{name: in.Name, group: "Instruments", desc: desc,
+		out = append(out, soundItem{name: in.Name, group: "Instruments", desc: desc, missing: missing,
 			example: "// " + sampleChain(in.Name) + " plays sfz " + in.Name + "\n" + sampleChain(in.Name) + ": " + notes + " >> mul 0.5"})
 	}
 	if a.plugs != nil {
@@ -286,7 +295,7 @@ var soundGroups = []struct{ name, blurb string }{
 	{"Sequences", "notes in time: a seq plays one bar of steps"},
 	{"Synths", "after a seq: a note for each step"},
 	{"Drums", "after a seq: a drum for each step"},
-	{"Effects", "after a sound: filters, reverb, echo, envelopes"},
+	{"Effects", "after a sound: filters, reverb, delays, envelopes (Glicol 0.13.5's reverb, expr, meta and psynth are left out: they fail or stay silent in it)"},
 	{"Mixing", "levels, stereo, and chains that move other chains"},
 	{"Built-in effects", "Sonic Pi's effects, on a chain by a comment: // CHAIN through EFFECT option value …"},
 	{"Buses and ducking", "effects chains share, and chains turned down as others play, by comments"},
@@ -539,7 +548,7 @@ var helpLines = []helpLine{
 	{head: true, text: "KEYS ON EACH PAGE"},
 	{key: "Sets", text: "↑↓ select · Enter load · a add to the set list · n new · d delete (asks first)"},
 	{key: "Recordings", text: "↑↓ select · Enter show the path · d delete (asks first)"},
-	{key: "Sounds", text: "↑↓ select · ←→ fold a group · Enter or i insert the example at the end of the set"},
+	{key: "Sounds", text: "↑↓ select · ←→ fold a group · Enter plays its example (Glicol makes it, beside the set) · i puts the example at the end of the set"},
 	{key: "Settings", text: "↑↓ select · ←→ change · Enter edit or reload where it says so"},
 	{key: "Perform", text: "Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder · d remove"},
 	{key: "Help", text: "↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the code, or opens a page in a window of its own"},
@@ -658,7 +667,7 @@ func (a *App) pageInfo() string {
 	case pageRecs:
 		return fmt.Sprintf("%d recorded · %s", len(a.ps.recs), paths.RecordingsDir())
 	case pageSounds:
-		return "Glicol's nodes · Enter or i inserts the example · ←→ fold a group"
+		return "Glicol's nodes · Enter plays the example · i inserts it · ←→ fold a group"
 	case pageSettings:
 		return "saved automatically"
 	case pagePerform:

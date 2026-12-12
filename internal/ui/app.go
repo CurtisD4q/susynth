@@ -733,6 +733,7 @@ func (a *App) ctrlKey(r rune) {
 	case 'e':
 		a.eval(false)
 	case 'g':
+		a.eng.StopPreview()
 		a.linkTransport(false)
 		a.seq.Stop(true)
 		a.marks = map[int]bool{}

@@ -310,7 +310,9 @@ For plug-in effects, see [effect plug-ins](#effect-plug-ins).
 Open the Sounds page (`Alt+m`, Sounds). Glicol's nodes are in groups (oscillators,
 sequences, synths, drums, effects, mixing, samples), then the sample banks, SFZ instruments
 and plug-ins. Groups fold open and shut with `←` / `→`. Each has a line on what it does;
-`Enter` or `i` puts its example at the end of your set. `Esc` returns to the editor.
+`Enter` plays its example: Glicol makes two bars of it on the side and plays them once,
+beside whatever your set is playing (`^G` cuts it short). `i` puts the example at the end of
+your set. `Esc` returns to the editor.
 
 ![The Sounds page: Glicol's nodes in groups, each with what it does and an example to put in your set](screenshots/sounds.png)
 

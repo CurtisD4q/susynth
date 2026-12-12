@@ -8,7 +8,6 @@ import (
 	txt "github.com/CurtisD4q/min-base/text"
 	mint "github.com/CurtisD4q/min-kit"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/paths"
 )
 
@@ -154,20 +153,11 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 				if it.group != g.name {
 					continue
 				}
-				hint := "▶ preview"
-				if it.word == "" && it.plug == "" {
-					hint = "i insert"
-				}
 				rows = append(rows, mint.Action(mint.ActionOpts{
-					ID:    "snd:" + it.group + "/" + it.name,
-					Label: pad(it.name, 20) + " " + it.desc,
-					Hint:  hint,
-					Does: func() string {
-						if it.word == "" && it.plug == "" {
-							return "i inserts an example"
-						}
-						return "plays a preview"
-					},
+					ID:         "snd:" + it.group + "/" + it.name,
+					Label:      pad(it.name, 20) + " " + it.desc,
+					Hint:       "▶ preview",
+					Does:       func() string { return "plays its example" },
 					OnActivate: func(c *mint.Ctx) { a.audition(it) },
 				}))
 			}
@@ -312,15 +302,9 @@ func (a *App) onRow(c *mint.Ctx, i int, k key) {
 
 // audition plays a sound from the Sounds page.
 func (a *App) audition(it soundItem) {
-	if it.plug != "" && a.plugs != nil {
+	if it.plug != "" && a.plugs != nil && !a.plugIsEffect(it.plug) {
 		a.auditionPlug(it.plug)
 		return
 	}
-	if it.word == "" {
-		a.say("effects change other sounds — i inserts an example to try", false)
-		return
-	}
-	if err := a.eng.Audition(it.word, it.params, engine.SampleRate/3); err != nil {
-		a.say(err.Error(), true)
-	}
+	a.previewSound(it) // Glicol plays its example
 }

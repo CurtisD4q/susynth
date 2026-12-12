@@ -333,7 +333,7 @@ func TestTheTrailAndThePageIcons(t *testing.T) {
 	}
 	body := all.String()
 	for _, want := range []string{"press Alt+m there", "the Sounds page", "the Settings page", "Alt+f  /  Alt+b",
-		"Enter show the path", "i insert the example", "←→ change", "bpm 140"} {
+		"Enter show the path", "i puts the example", "←→ change", "bpm 140"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("help text missing %q", want)
 		}
