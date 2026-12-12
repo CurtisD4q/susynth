@@ -383,3 +383,35 @@ func TestInputAndSend(t *testing.T) {
 		t.Errorf("with no input, ~input is silent: %v", x)
 	}
 }
+
+func TestPortablePan(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{"o: sin 440 >> mul 0.1", "o: sin 440 >> mul 0.1"},
+		{"o: sin 440 >> pan ~p\n~p: sig 0.5", "o: sin 440 >> pan ~p\n~p: sig 0.5"},
+		{"o: sin 440 >> pan 0.25 >> mul 0.1", "o: sin 440 >> pan ~zpan1 >> mul 0.1\n~zpan1: sig 0.25\n"},
+		{"o: sin 440 >> pan 0.25\nq: saw 55 >> pan 0.25\nr: tri 55 >> pan -1.0\n",
+			"o: sin 440 >> pan ~zpan1\nq: saw 55 >> pan ~zpan1\nr: tri 55 >> pan ~zpan2\n~zpan1: sig 0.25\n~zpan2: sig -1.0\n"},
+		{"// pan 0.5 is the middle\no: sin 440", "// pan 0.5 is the middle\no: sin 440"},
+		{"o: sin 440 >> pan 1 // right", "o: sin 440 >> pan ~zpan1 // right\n~zpan1: sig 1\n"},
+		{"o: sin 440 >> mul 0.1 >> pan ~zpan1\n~zpan1: sig 0.5\np: sin 2 >> pan 0.5", "o: sin 440 >> mul 0.1 >> pan ~zpan1\n~zpan1: sig 0.5\np: sin 2 >> pan ~zpan1x1\n~zpan1x1: sig 0.5\n"},
+	} {
+		if got := Portable(c.in); got != c.want {
+			t.Errorf("%q:\n got %q\nwant %q", c.in, got, c.want)
+		}
+	}
+}
+
+// Code that fails Glicol 0.13.5 outright, pan with a number, plays.
+func TestPanWithANumberPlays(t *testing.T) {
+	v := start(t)
+	if err := v.Update("o: sin 440 >> pan 0.5 >> mul 0.5"); err != nil {
+		t.Fatal(err)
+	}
+	out := make([]float32, 2*4800)
+	if err := v.Read(out); err != nil {
+		t.Fatal(err)
+	}
+	if p := peak(out); p < 0.1 {
+		t.Fatalf("peak %v: silent", p)
+	}
+}

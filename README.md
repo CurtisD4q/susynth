@@ -328,6 +328,9 @@ riff: seq 60 >> sp \guitar
 * **Glicol's own samples** come with the program, by the names glicol.org gives them, so
   code from there plays the same here: `\808bd`, `\808sd`, `\808ch`, `\clubkick`,
   `\guitar`, `\moog`, `\pad` and the rest (54 of them; the Sounds page lists them all).
+* **Aliases:** a few names that code asks for and Glicol's set lacks play the sample they
+  mean (`\808hh` plays `\808ch`). Any other name that is not in the set is refused, and a folder
+  of that name in the samples folder plays.
 * **Your own:** put `.wav`, `.flac`, `.aiff`, `.mp3` or `.ogg` files in the samples folder
   (shown on Settings; by default `~/.local/share/susynth-glicol/samples`). A folder `kit/`
   becomes `\kit` (its first file), `\kit_1`, `\kit_2`, … for the others.
@@ -377,8 +380,10 @@ or whole steps.
   reason is under the code in plain words, with a guess where a node name looks misspelt
   (`sawsinth`: did you mean `sawsynth`?).
 * **Code that would make Glicol itself fail** is refused the same way, because it is tried on
-  a second copy first. Glicol 0.13.5 fails on `pan` with a number, so use `pan ~p` with
-  `~p: sig 0.5`.
+  a second copy first. (Glicol 0.13.5 fails on `pan` with a number, but you do not meet that:
+  `pan 0.3` is given to Glicol as `pan ~zpan1`, with a `~zpan1: sig 0.3` chain added after your
+  last line, so every line and every heard chain stays as you wrote it.)
+* **Samples that are missing** are all named at once, each with its line.
 * **A note far out of range** makes Glicol give samples that are not numbers. They are played
   as silence, and the log counts them.
 * **A chain taken out of the code** stops at the next bar, as Glicol does it.
@@ -851,10 +856,15 @@ there, with these differences:
 * **Comments that mean something here**, all ignored by Glicol itself: `// bpm`, the plug-in
   and instrument lines (`plays`, `through`, `set`) and `// move`.
 * **Samples** are glicol.org's own set, by their names (`sp \808bd`), and your banks. Glicol
-  on the web can also load samples dropped on it; here they go in the samples folder.
+  on the web can also load samples dropped on it; here they go in the samples folder. A name
+  that code asks for and the set lacks plays the sample it means (`\808hh` plays `\808ch`);
+  `susynth-glicol samples` and the Sounds page list them.
+* **Tempo and `speed`:** glicol.org's tempo is always 120, and a `speed` is worked out for it. A
+  `// bpm 112` here changes the engine's tempo, and `speed` is relative to that, so leave the
+  `// bpm` line out when a `speed` is worked out for 120 (the log says when both are there).
 * **Refused rather than failing:** code that would make the engine fail is refused before it
-  is heard (`pan` with a number, in 0.13.5), and samples that are not numbers are played as
-  silence.
+  is heard, and samples that are not numbers are played as silence. (`pan` with a number, which
+  fails in 0.13.5, is not refused: it is given to Glicol as a chain.)
 * **0.13.5, not Glicol's newest code:** its `seq` plays every step, where the main branch at
   the time of writing plays only the first.
 
@@ -1002,7 +1012,9 @@ Verified in a sandbox, by tests that run Glicol's real engine:
 * SFZ instruments;
 * plug-ins, with the real helper and the repository's test CLAP plug-ins: a chain's notes
   through an instrument, a chain through an effect, and delay compensation to the sample;
-* rendered levels (no clipping) and the editor's pages and layouts at many sizes.
+* rendered levels (no clipping) and the editor's pages and layouts at many sizes;
+* a corpus of glicol.org-style programs (`internal/live/testdata/compat`): each of `ok/` plays
+  with no refusal and under full scale, each of `refused/` is refused for the reason it says.
 
 The screenshots were taken from the program running in a terminal, with free CLAP plug-ins
 from Ubuntu's packages (Dragonfly Reverb, LSP, DISTRHO's Nekobi and Kars) loaded and playing,

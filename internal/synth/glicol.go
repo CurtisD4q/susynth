@@ -12,6 +12,19 @@ import (
 // by number (\kicks_2 is the third). It is read from disk or decoded the
 // first time. It returns nil, nil when there is no such sound.
 func GlicolSample(name string) (*Sample, error) {
+	sm, err := glicolSample(name)
+	if sm != nil || err != nil {
+		return sm, err
+	}
+	// a name Glicol's set lacks but code asks for (sp \808hh) plays the sample it means
+	if to, ok := SampleAlias(name); ok {
+		return glicolSample(to)
+	}
+	return nil, nil
+}
+
+// glicolSample is GlicolSample without the glicol.org names.
+func glicolSample(name string) (*Sample, error) {
 	if _, ok := builtinInfo()[name]; ok {
 		key, err := builtinKey(name)
 		if err != nil {

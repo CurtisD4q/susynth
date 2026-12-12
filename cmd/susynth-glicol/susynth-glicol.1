@@ -82,7 +82,8 @@ each block took against the time it had, dropouts, how long Glicol took, and
 whether it failed.
 .TP
 .B samples
-List the sample banks found in the samples folder.
+List the sample banks found in the samples folder, and the aliases: names that
+code asks for and Glicol's samples lack, each playing the sample it means.
 .B "samples packs"
 lists free sample libraries, and
 .BI "samples install" " NAME"
@@ -271,18 +272,20 @@ without one plays at the tempo in Settings (120 to begin with).
 A sample for each step:
 .B sp
 plays one of Glicol's own samples (the ones glicol.org loads), which come
-with the program, or a bank from your samples folder.
+with the program, or a bank from your samples folder, which wins when it has
+the same name. A few names that code asks for and Glicol's set lacks play the
+sample they mean (\e808hh plays \e808ch).
 .PP
 The Sounds page lists every node and sample, with an example that plays as it is.
 Enter plays two bars of the example, made by Glicol on the side; i puts it in the set.
 .B pan
-takes a chain, as in
-.B "pan ~p"
-with
-.BR "~p: sig 0.5" ;
+takes a number or a chain, as in
+.B "pan 0.3"
+or
+.BR "pan ~p" .
 Glicol 0.13.5 fails on
 .B pan
-with a number, so that is refused.
+with a number, so the program gives it a chain of its own made from the number.
 .SH EFFECTS, BUSES, SONGS AND TAKES
 Effects Glicol has no node for are built in (times in beats, frequencies in
 Hz), and comments put chains through them and make buses:

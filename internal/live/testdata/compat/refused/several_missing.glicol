@@ -1,0 +1,7 @@
+// refused: there is no sample called \casio
+// refused: there is no sample called \nosuchsample
+// refused: there is no sample called \bass1
+a: seq 60 >> sp \casio >> mul 0.2
+b: seq 60 >> sp \808bd >> mul 0.2
+c: seq 60 >> sp \nosuchsample >> mul 0.2
+d: seq 60 >> sp \bass1 >> mul 0.2

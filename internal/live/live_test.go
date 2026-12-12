@@ -69,10 +69,17 @@ func TestRefusedCode(t *testing.T) {
 	}
 }
 
-func TestCodeThatMakesGlicolFailIsRefused(t *testing.T) {
-	_, notes, _ := render(t, "a: sin 440 >> pan 0.5", 0.1)
-	if len(notes) != 1 || notes[0].Kind != "err" || !strings.Contains(notes[0].Text, "pan ~p") {
-		t.Fatalf("%+v", notes)
+// Glicol 0.13.5 fails on pan with a number; the program gives it a chain
+// made from the number, so the code plays as glicol.org's does.
+func TestPanWithANumberPlays(t *testing.T) {
+	out, notes, _ := render(t, "a: sin 440 >> pan 0.5 >> mul 0.5", 0.1)
+	for _, n := range notes {
+		if n.Kind == "err" || n.Warn {
+			t.Fatalf("%+v", notes)
+		}
+	}
+	if p := peak(out); p < 0.1 {
+		t.Fatalf("peak %v: silent", p)
 	}
 }
 

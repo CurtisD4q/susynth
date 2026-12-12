@@ -1,0 +1,4 @@
+// pan with a number, as glicol.org's code writes it
+a: seq 36 _ 43 _ >> sawsynth 0.01 0.2 >> pan 0.3 >> mul 0.3
+b: seq 72 _ 75 79 >> trisynth 0.01 0.2 >> pan 0.7 >> mul 0.2
+c: sin 220.0 >> pan 0.5 // dead centre

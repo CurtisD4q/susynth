@@ -1,0 +1,13 @@
+// A song in the shape the spec asks for: ~ helpers summed into one out: bus,
+// glicol.org's sample names, gains from mul.
+// Tempo: glicol.org's bar is 2 s (4 beats at 120). A bar at 112 BPM is
+// 4 * 60 / 112 = 2.1429 s, so speed = 2 / 2.1429 = 0.9333 plays one pass of a
+// seq per bar. Live knobs: ~lf (filter motion) and the mul on each helper.
+~kick: speed 0.9333 >> seq 60 _ _ _ 60 _ _ _ >> sp \808bd >> mul 0.45
+~snare: speed 0.9333 >> seq _ _ 60 _ _ _ 60 _ >> sp \808sd >> mul 0.35
+~hats: speed 0.9333 >> seq 60 60 60 60 60 60 60 60 >> sp \808hh >> mul 0.12
+~bass: speed 0.9333 >> seq 36 _ _ 36 _ _ 43 _ >> sawsynth 0.01 0.3 >> lpf ~lf 1.0 >> mul 0.45
+~lf: sin 0.25 >> mul 300.0 >> add 500.0
+~lead: speed 0.9333 >> seq 72 _ 75 _ 79 _ 75 _ >> trisynth 0.01 0.2 >> mul 0.2
+~fx: noiz 1 >> hpf 6000.0 1.0 >> mul 0.02
+out: ~kick >> add ~snare >> add ~hats >> add ~bass >> add ~lead >> add ~fx

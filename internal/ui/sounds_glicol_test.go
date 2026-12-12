@@ -15,14 +15,20 @@ func TestEverySoundsExamplePlays(t *testing.T) {
 	}
 	cache := t.TempDir()
 	examples := glicolNodes
-	// and two of Sonic Pi's samples, as the Samples group writes them
+	// and two of Sonic Pi's samples, as the Samples group writes them, and
+	// every alias
+	aliases := 0
 	for _, it := range testApp().sounds() {
-		if it.group == "Samples" && (it.name == "guitar" || it.name == "808ch") {
+		if it.group == "Samples" && (it.name == "guitar" || it.name == "808ch") ||
+			it.group == "Aliases" {
 			examples = append(examples, struct{ group, name, desc, example string }{it.group, it.name, it.desc, it.example})
+			if it.group == "Aliases" {
+				aliases++
+			}
 		}
 	}
-	if len(examples) != len(glicolNodes)+2 {
-		t.Fatal("the Samples group lacks guitar or 808ch")
+	if aliases == 0 || len(examples) != len(glicolNodes)+2+aliases {
+		t.Fatal("the Samples group lacks guitar or 808ch, or there are no aliases")
 	}
 	for _, n := range examples {
 		var peak float32

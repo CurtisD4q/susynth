@@ -1,0 +1,11 @@
+// Glicol's own samples, as glicol.org names them, and the one alias (\808hh)
+a: speed 2.0 >> seq 60 _ 60 _ >> sp \808bd >> mul 0.2
+b: speed 2.0 >> seq _ 60 _ 60 >> sp \808sd >> mul 0.2
+c: speed 4.0 >> seq 60 60 60 60 >> sp \808ch >> mul 0.1
+d: speed 4.0 >> seq 60 60 60 60 >> sp \808hh >> mul 0.1
+e: speed 2.0 >> seq 60 _ _ 60 >> sp \blip >> mul 0.1
+f: speed 2.0 >> seq 60 _ _ 60 >> sp \cb >> mul 0.1
+g: speed 2.0 >> seq 60 _ _ 60 >> sp \808oh >> mul 0.1
+h: speed 2.0 >> seq 60 _ 60 _ >> sp \kick1 >> mul 0.2
+i: speed 2.0 >> seq _ 60 _ 60 >> sp \snare1 >> mul 0.2
+j: speed 4.0 >> seq 60 60 60 60 >> sp \closedhh >> mul 0.1

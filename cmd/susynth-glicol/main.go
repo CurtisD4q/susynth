@@ -42,7 +42,7 @@ usage:
                                             note and where it lights, chains, sections, the log
   susynth-glicol soak [flags] set.glicol    play a set live for a while and report how safely:
                                             render time against the time it had, dropouts
-  susynth-glicol samples                    list the sample banks found in the samples folder
+  susynth-glicol samples                    list the sample banks found in the samples folder, and the sample aliases
   susynth-glicol samples packs              list free sample libraries that can be downloaded
   susynth-glicol samples install NAME       download one into the samples folder (tr808, vcsl, vsco)
   susynth-glicol devices                    list detected audio outputs and MIDI devices
@@ -138,6 +138,10 @@ func main() {
 			}
 			for _, b := range banks {
 				fmt.Printf("  %-16s %d file(s), %.1fs\n", b.Name, len(b.Samples), b.Seconds())
+			}
+			fmt.Println("names that Glicol's samples lack, each playing the sample it means (a bank of the same name plays instead):")
+			for _, p := range synth.SampleAliases() {
+				fmt.Printf("  \\%-14s %s\n", p[0], p[1])
 			}
 			return
 		case "devices":
