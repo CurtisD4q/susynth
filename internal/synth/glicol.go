@@ -20,6 +20,13 @@ func GlicolSample(name string) (*Sample, error) {
 	if to, ok := SampleAlias(name); ok {
 		return glicolSample(to)
 	}
+	// glicol.org once numbered a sample's files from 0 (sp \808bd_0 in
+	// Glicol's own node examples); here each of its samples is one file
+	if base, ok := strings.CutSuffix(name, "_0"); ok {
+		if _, own := builtinInfo()[base]; own {
+			return glicolSample(base)
+		}
+	}
 	return nil, nil
 }
 

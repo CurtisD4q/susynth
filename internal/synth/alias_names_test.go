@@ -32,3 +32,17 @@ func TestAliasIsCaseBlind(t *testing.T) {
 		t.Errorf("808HH -> %q, %v", to, ok)
 	}
 }
+
+// \808bd_0, as Glicol's own sp example writes it, is \808bd's first file:
+// \808bd itself. Only _0, and only for Glicol's own samples.
+func TestFirstFileOfAGlicolSample(t *testing.T) {
+	sm, err := GlicolSample("808bd_0")
+	if err != nil || sm == nil || len(sm.Data) == 0 {
+		t.Fatalf("808bd_0: %v, %v", sm, err)
+	}
+	for _, n := range []string{"808bd_1", "nosuch_0"} {
+		if sm, err := GlicolSample(n); sm != nil || err != nil {
+			t.Errorf("%s: %v, %v", n, sm, err)
+		}
+	}
+}
