@@ -28,5 +28,5 @@
    mute · s solo · , . filter · 0 back to 100% · k silence ·            │
    Enter: its chain on Play                                             │
    Piano roll             the notes each chain's seq plays, as          │
-  help  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                                                no audio
+  help  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                               no audio
 

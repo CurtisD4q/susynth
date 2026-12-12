@@ -3,12 +3,15 @@ package synth
 import (
 	"math"
 	"sort"
+	"strings"
 )
 
-// Effects as Sonic Pi's compiled synthdefs make them. Each one takes the
-// stereo sound its unit gathered (already scaled by pre_mix) and gives back
-// its own sound; the unit around it does pre_amp, pre_mix, the equal-power
-// mix with the unprocessed sound, and amp, as Sonic Pi's def-fx wrapper does.
+// The built-in effects: what a chain or a bus goes through by a comment
+// (// keys through reverb room 0.8) where Glicol has no node for it. Their
+// DSP was ported from Sonic Pi's effects, which run on SuperCollider, so
+// each sounds as it was designed to. Each takes a stereo sound and gives
+// back its own; the engine (chainfx.go) does the equal-power mix with the
+// unprocessed sound, and amp.
 
 // FX is one effect. Time options reach it in seconds.
 type FX interface {
@@ -26,7 +29,7 @@ type fxMaker func(sr float64) FX
 
 var fxMakers = map[string]fxMaker{}
 
-// fxDefaultMix is the mix of effects that override Sonic Pi's default of 1.
+// fxDefaultMix is the mix of effects whose mix is not 1 unless code says.
 var fxDefaultMix = map[string]float64{"reverb": 0.4}
 
 // NewFX makes the effect name at sample rate sr, or nil.
@@ -51,6 +54,30 @@ func FXUnits() []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// FXHzOptions are the effects' options that are frequencies. Code gives
+// them in Hz, as Glicol's own filters take them; the effects take MIDI
+// notes (FXFromHz). The eq's bands are named for Hz too: low_freq for
+// its low_note.
+var FXHzOptions = []string{"cutoff", "cutoff_min", "cutoff_max", "centre", "freq",
+	"low_shelf_freq", "low_freq", "mid_freq", "high_freq", "high_shelf_freq"}
+
+// FXFromHz turns the frequencies among an effect's options (FXHzOptions)
+// from Hz into the MIDI notes the effects take, in place.
+func FXFromHz(o map[string]float64) {
+	for _, k := range FXHzOptions {
+		hz, ok := o[k]
+		if !ok {
+			continue
+		}
+		note := 69 + 12*math.Log2(math.Max(hz, 1)/440)
+		if band, ok := strings.CutSuffix(k, "_freq"); ok {
+			delete(o, k)
+			k = band + "_note"
+		}
+		o[k] = note
+	}
 }
 
 // FXDefaultMix is the mix an effect has unless the program says.

@@ -56,7 +56,7 @@ func seqEvent(ev []byte) (from seqAddr, m Message, about seqAddr, started, exite
 	case seqChanPress:
 		m = Message{Kind: "channel_pressure", Channel: ch, Values: []int{int(int32(binary.LittleEndian.Uint32(d[8:]))) & 0x7F}}
 	case seqPitchBend:
-		// the sequencer gives -8192..8191; Sonic Pi's cue is 0..16383
+		// the sequencer gives -8192..8191; a pitch bend is 0..16383
 		v := int(int32(binary.LittleEndian.Uint32(d[8:]))) + 8192
 		m = Message{Kind: "pitch_bend", Channel: ch, Values: []int{max(0, min(16383, v))}}
 	case seqPortStart:
@@ -67,9 +67,9 @@ func seqEvent(ev []byte) (from seqAddr, m Message, about seqAddr, started, exite
 	return
 }
 
-// seqPortName is the name a sequencer port's messages are cued under: the
-// device's name and the port's, lower case, with anything but letters and
-// digits as "_" ("arturia_keystep_32_midi_1"), much as Sonic Pi names them.
+// seqPortName is the name a sequencer port goes by: the device's name and
+// the port's, lower case, with anything but letters and digits as "_"
+// ("arturia_keystep_32_midi_1").
 func seqPortName(client, port string) string {
 	name := client
 	if p := strings.TrimSpace(port); p != "" && !strings.EqualFold(p, client) {

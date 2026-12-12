@@ -124,27 +124,8 @@ func TestLiveOutSendsNotesAndClock(t *testing.T) {
 	}
 }
 
-// A raw message from midi_note_on or midi_cc goes to the device as it is.
-func TestLiveOutSendsRawMessages(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "port")
-	os.WriteFile(path, nil, 0o644)
-	o, err := Open(path, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now()
-	o.Emit(engine.Event{Kind: engine.KindRaw, At: now.Add(5 * time.Millisecond), Data: []byte{0xB0, 7, 90}})
-	o.Emit(engine.Event{Kind: engine.KindRaw, At: now.Add(10 * time.Millisecond), Data: []byte{0xC0, 5}})
-	time.Sleep(100 * time.Millisecond)
-	o.Close()
-	got, _ := os.ReadFile(path)
-	if !bytes.HasPrefix(got, []byte{0xB0, 7, 90, 0xC0, 5}) {
-		t.Errorf("got % x", got)
-	}
-}
-
-// FromHits turns played hits into MIDI notes: one MIDI track per live_loop
-// or thread, in the order they first played. Hits with no MIDI meaning (user
+// FromHits turns played hits into MIDI notes: one MIDI track per track, in
+// the order they first played. Hits with no MIDI meaning (user
 // samples) are counted in skipped.
 func FromHits(hits []engine.Hit, bpm float64) (notes []Note, names map[int]string, skipped int) {
 	names = map[int]string{}

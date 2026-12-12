@@ -4,14 +4,13 @@ import (
 	"math"
 
 	"github.com/susynth/susynth-glicol/internal/plugin"
-	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
 // Third-party instruments (CLAP, and later VST3) play through a plugin.Host
 // the engine is given. A plug-in's notes are hits like any other, so they
 // land on their own sample; its sound joins the track that last played it,
-// and so obeys that track's level, filter, mute and solo, sits inside its
-// with_fx, and is in its stem.
+// and so obeys that track's level, filter, mute and solo, and is in its
+// stem.
 
 // PluginNote makes a hit a note for a plug-in. The hit still carries the
 // stand-in synth's sound, which plays when the plug-in will not load.
@@ -34,14 +33,12 @@ type plugOff struct {
 	key  int
 }
 
-// plugPart is where a plug-in's sound goes: the track and effect unit of
-// the note it last played, at that note's amp.
+// plugPart is where a plug-in's sound goes: the track of the note it last
+// played, at that note's amp.
 type plugPart struct {
 	name  string
 	track int
-	bus   int64
 	amp   float32
-	sends []synth.Send
 }
 
 // SetPlugins gives the engine the host its plug-ins play through (nil:
@@ -104,8 +101,7 @@ func (e *Engine) pluginNote(h Hit, t *track, off int) bool {
 	e.plugins.Note(name, true, key, h.Plugin.Velocity, off)
 	e.plugOffs = append(e.plugOffs, plugOff{at: h.At + int64(max(h.Gate, 1)), name: name, key: key})
 	p := e.plugPart(name)
-	p.track, p.bus, p.amp = t.id, h.Bus, float32(h.Params.Gain)
-	p.sends = h.Sends
+	p.track, p.amp = t.id, float32(h.Params.Gain)
 	return true
 }
 

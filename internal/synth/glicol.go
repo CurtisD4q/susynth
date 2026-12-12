@@ -7,7 +7,7 @@ import (
 )
 
 // GlicolSample finds the sound a Glicol sp node names (sp \name): one of
-// Sonic Pi's samples that susynth-glicol carries (\bd_haus, \loop_amen), the first
+// Glicol's own samples, which susynth-glicol carries (\808bd, \guitar), the first
 // file of a bank in the samples folder (\kicks), or another of its files
 // by number (\kicks_2 is the third). It is read from disk or decoded the
 // first time. It returns nil, nil when there is no such sound.

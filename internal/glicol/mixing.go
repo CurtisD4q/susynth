@@ -21,18 +21,35 @@ import (
 //	// pad through compressor sidechain kick threshold 0.05
 //	// pad through Sidechain Compressor Stereo sidechain kick
 //
-// A built-in effect is one of Sonic Pi's (FXNames), named in lower case,
-// with its options as words and numbers; a plug-in is named as the
-// Plug-ins page lists it. "sidechain CHAIN" has an effect listen to another
-// chain in place of its own input.
+// A built-in effect is one of susynth-glicol's own (FXNames), for what
+// Glicol has no node for, named in lower case with its options as words
+// and numbers; a plug-in is named as the Plug-ins page lists it.
+// "sidechain CHAIN" has an effect listen to another chain in place of its
+// own input. Times are in beats, frequencies (cutoff, centre, freq) in Hz
+// as Glicol's lpf takes them, and notes are MIDI notes as a seq's are.
+
+// glicolHas are effects Glicol has a node for: the node to use instead.
+var glicolHas = map[string]string{
+	"lpf": "lpf 1000.0 1.0", "rlpf": "lpf 1000.0 1.0", "nlpf": "lpf 1000.0 1.0", "nrlpf": "lpf 1000.0 1.0",
+	"hpf": "hpf 300.0 1.0", "rhpf": "hpf 300.0 1.0", "nhpf": "hpf 300.0 1.0", "nrhpf": "hpf 300.0 1.0",
+	"level": "mul 0.5", "pan": "pan ~p (with ~p: sig 0.5)", "mono": "mono_sum",
+}
+
+// notEffects are effects the engine has that a comment cannot name: a
+// node of Glicol's does it (glicolHas), it records or sends the sound
+// elsewhere, or another effect here does it in plain words.
+var notEffects = map[string]bool{
+	"record": true, "sound_out": true, "sound_out_stereo": true, "scope_out": true,
+	"nbpf": true, "rbpf": true, "nrbpf": true, // bpf, with res
+	"ixi_techno": true, // wobble
+}
 
 // FXNames are the built-in effects a comment can name.
 func FXNames() []string {
 	var out []string
 	for _, n := range synth.FXUnits() {
-		switch n {
-		case "record", "sound_out", "sound_out_stereo", "scope_out":
-			continue // not effects a chain or a bus can use here
+		if notEffects[n] || glicolHas[n] != "" {
+			continue
 		}
 		out = append(out, n)
 	}
@@ -192,6 +209,8 @@ func Mistakes(code string) []Mistake {
 		switch {
 		case heard[b.Name]:
 			out = append(out, Mistake{b.Line, "bus " + b.Name + ": a chain has that name already; give the bus another"})
+		case b.Bad != "" && b.FX == b.Bad && glicolHas[b.FX] != "":
+			out = append(out, Mistake{b.Line, "bus " + b.Name + ": " + b.FX + " is Glicol's own node, not an effect a bus can be: put >> " + glicolHas[b.FX] + " on the chains that send to it"})
 		case b.Bad != "" && b.FX == b.Bad:
 			out = append(out, Mistake{b.Line, "bus " + b.Name + ": there is no effect called " + b.Bad + nearFX(b.Bad) + " (for a plug-in: // bus " + b.Name + " through NAME)"})
 		case b.Bad != "":
@@ -219,6 +238,10 @@ func Mistakes(code string) []Mistake {
 		}
 	}
 	for _, u := range Plugs(code) {
+		if f := strings.Fields(u.Name); u.Effect && !u.Builtin && len(f) > 0 && glicolHas[f[0]] != "" {
+			out = append(out, Mistake{u.Line, f[0] + " is Glicol's own node: put >> " + glicolHas[f[0]] + " on the chain " + u.Chain})
+			continue
+		}
 		if !u.Effect || !u.Builtin {
 			if u.Effect && u.Key != "" && !heard[u.Key] {
 				out = append(out, Mistake{u.Line, u.Name + ": no chain called " + u.Key + " to listen to"})

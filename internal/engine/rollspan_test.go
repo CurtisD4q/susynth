@@ -24,7 +24,8 @@ func spanText(s RollSpan) string {
 // of view, drops a loop that has stopped, starts again when the set is run
 // as a whole, and goes with a loop that is renamed.
 func TestRollSpan(t *testing.T) {
-	e := New() // 60 bpm: one beat = 48000 frames
+	e := New()
+	e.SetBPM(60) //: one beat = 48000 frames
 	e.Play()
 	e.ThreadStarted("melody", true)
 	e.ThreadStarted("drums", true)

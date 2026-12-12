@@ -29,7 +29,7 @@ func (a *App) midiGot(port string, m midi.Message) {
 		return
 	}
 	if seq := a.seq; seq != nil {
-		seq.ExternalCue(m.Cue(port))
+		seq.MidiIn(m.Kind, m.Channel, m.Values)
 	}
 	if m.Kind == "control_change" && len(m.Values) == 2 {
 		select {
@@ -140,7 +140,7 @@ func targetName(target string) string {
 func (a *App) moveTarget(target string, v float64) {
 	switch kind, rest, _ := strings.Cut(target, ":"); kind {
 	case "master":
-		a.setMaster(engine.MixerSet{"amp": round2(v)}) // the master tops out at unity
+		a.setMaster(engine.MixerSet{"volume": round2(v)}) // the master tops out at unity
 	case "track":
 		for _, t := range a.eng.Snapshot().Tracks {
 			if t.Name == rest {
@@ -167,10 +167,7 @@ func round2(v float64) float64 { return float64(int(v*100+0.5)) / 100 }
 // Alt+w can write it as code.
 func (a *App) setMaster(set engine.MixerSet) {
 	a.eng.SetMixer(set)
-	if v, ok := set["drive"]; ok {
-		a.eng.NoteMove("master", "mixer", "pre_amp", num(engine.DriveToPreAmp(v)))
-	}
-	for _, k := range []string{"amp", "hpf", "lpf"} {
+	for _, k := range []string{"volume", "drive", "hpf", "lpf"} {
 		if v, ok := set[k]; ok {
 			a.eng.NoteMove("master", "mixer", k, num(v))
 		}

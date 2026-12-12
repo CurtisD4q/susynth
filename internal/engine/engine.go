@@ -37,30 +37,19 @@ const (
 	maxVoices = 128
 )
 
-// Hit is one note or sample to start at an exact sample.
+// Hit is something to happen at an exact sample: a sample an SFZ
+// instrument plays for a chain's note, a plug-in's note, or a move the
+// code makes (a track's controls, the mixer's, a plug-in's).
 type Hit struct {
 	At     int64 // absolute sample
 	Track  string
-	Word   string
+	Word   string // the sample (synth.New)
 	Params synth.Params
-	Gate   int // frames a tone is held before its release
-	Label  byte
-	Line   int // source line, for the editor
-	Run    int // the run that made the code, for the editor
+	Gate   int  // frames a note is held before its release
+	Label  byte // what its step in the Tracks pane shows
 
-	// Node is the node the sound belongs to (0: none). A hit with Ctl
-	// set starts nothing: it changes the playing sounds of that node.
-	Node     int64
-	Ctl      *synth.Control
-	Raw      []byte       // a raw MIDI message for the outputs; it makes no sound
-	Slides   *[5]float64  // note, amp, pan, cutoff, rate slide times (seconds)
-	Mix      MixerSet     // a change to the master mixer; it makes no sound
-	Bus      int64        // the effect unit the sound is written to (0: its track)
-	Sends    []synth.Send // shares of the sound that also go to buses
-	Layers   []Hit        // more hits that belong to this one (an SFZ note's other samples); the sequencer schedules them
-	Unit     *UnitOp      // a change to the effect units; it makes no sound
-	OSC      *OSCSend     // an OSC message for the outputs; it makes no sound
-	TrackCtl *TrackCtl    // a change to a track's level, filter or mute, from code
+	Mix      MixerSet  // a change to the master mixer; it makes no sound
+	TrackCtl *TrackCtl // a change to a track's level, filter or mute, from code
 	// Plugin makes the hit a note for a plug-in (plugins.go); PluginSet a
 	// change to a plug-in's parameters, which makes no sound.
 	Plugin    *PluginNote
@@ -69,14 +58,11 @@ type Hit struct {
 	// the note is on the roll and sent to the outputs already, as a chain's.
 	FromChain bool
 
-	// made ahead of time by Schedule, off the render thread (prepare.go)
-	voice   *Voice
-	proc    synth.FX
-	procBPM float64
+	voice *Voice // made ahead of time by Schedule, off the render thread (prepare.go)
 }
 
-// TrackCtl is a change code makes to a track's controls (track_level,
-// track_filter, track_mute), as the live keys do.
+// TrackCtl is a change code makes to a track's controls (// move BEAT
+// level|filter|mute CHAIN VALUE), as the live keys do.
 type TrackCtl struct {
 	Name  string // the track: a chain's name
 	Op    string // "level", "filter" or "mute"
@@ -113,8 +99,6 @@ type track struct {
 	gainSet    bool    // gain has been applied at least once
 	meter      meter   // its level, for the mixer page (meter.go)
 	mbuf       []float32
-	kbuf       []float32 // its sound for effects that listen to it (sidechain)
-	kbufAt     int64     // the block kbuf holds
 }
 
 // gainSlew is the most a track's gain moves per sample: a full 0 to 1 change
@@ -161,32 +145,25 @@ type Engine struct {
 	stat statState // what it measures about itself (stats.go)
 
 	// the block's work shared out over the cores (pool.go)
-	rtNow             bool        // the render is at real-time priority: so are its helpers
-	live              bool        // Run is rendering to a device
-	offline           atomic.Bool // RenderOffline is rendering: effects may take their time (fxOptions)
-	share             Share
-	renderN           int
-	vbufs             [][]float32 // each voice's sound for the block
-	vlen              []int
-	voiceJob, unitJob job
-	renderVoiceFn     func(int)
-	pluginBlockFn     func()
-	unitFn            func(int)
-	levelUnits        []*fxUnit // effects at one depth made on the cores
-	levelHere         []*fxUnit // and those made on the render's own thread
-	unitLate          bool      // delay compensation holds sound back this block
-	prep              prepSeeds // numbers the voices made ahead of time (prepare.go)
-	hushed            bool
-	underruns         int
-	dropCause         DropCause     // why the last dropout happened
-	tickWork          time.Duration // render time since Run last looked
+	rtNow         bool        // the render is at real-time priority: so are its helpers
+	live          bool        // Run is rendering to a device
+	offline       atomic.Bool // RenderOffline is rendering: effects may take their time (fxOptions)
+	share         Share
+	renderN       int
+	vbufs         [][]float32 // each voice's sound for the block
+	vlen          []int
+	voiceJob      job
+	renderVoiceFn func(int)
+	pluginBlockFn func()
+	prep          prepSeeds // numbers the voices made ahead of time (prepare.go)
+	hushed        bool
+	underruns     int
+	dropCause     DropCause     // why the last dropout happened
+	tickWork      time.Duration // render time since Run last looked
 
 	rec *WavWriter
 
-	// effects
-	units   []*fxUnit // with_fx effects, oldest first (fxunit.go)
-	unitIdx map[int64]*fxUnit
-	mixer   mixerState
+	mixer mixerState
 
 	// outputs
 	outputs        []Output
@@ -194,8 +171,6 @@ type Engine struct {
 	lowLatency     bool          // Run renders close to what is heard (SetLowLatency)
 	lowAheadBy     time.Duration // how close, with lowLatency (SetLowLatencyBuffer)
 	lowAheadSet    time.Duration // or this, set outright (SetLowLatencyAhead)
-	pdcIn          int           // how late the mix is, with effects that are late (pdc.go)
-	pdcMaster      pdcDelay      // on the sound that goes straight to the master
 	wallBegin      time.Time
 	samplesAtBegin int64
 	startPending   bool
@@ -261,9 +236,9 @@ type Engine struct {
 // Voice aliases synth.Voice so engine callers need one import.
 type Voice = synth.Voice
 
-// New returns a stopped engine at 60 BPM, Sonic Pi's default.
+// New returns a stopped engine at 120 BPM, Glicol's default.
 func New() *Engine {
-	return &Engine{bpm: 60, tracks: map[string]*track{}, internal: true,
+	return &Engine{bpm: 120, tracks: map[string]*track{}, internal: true,
 		mixer: newMixerState(), lastClock: -1}
 }
 
@@ -277,28 +252,9 @@ func (e *Engine) sampleAtBeat(b float64) int64 {
 	return e.anchorS + int64(math.Round((b-e.anchorBeat)*60/e.bpm*SampleRate))
 }
 
-// auditionTrack is the pseudo-track for one-shot previews from the Sounds page.
+// auditionTrack is the pseudo-track for sounds that belong to no track:
+// the metronome, and a plug-in's note on the Plug-ins page.
 const auditionTrack = -1
-
-// Audition plays one sound immediately, even while stopped.
-func (e *Engine) Audition(word string, p synth.Params, gate int) error {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.seedCtr++
-	if p.Gain == 0 {
-		p.Gain = 1
-	}
-	if gate <= 0 {
-		gate = SampleRate / 4
-	}
-	v, err := synth.New(word, SampleRate, 0, gate, p, e.seedCtr)
-	if err != nil {
-		return err
-	}
-	v.Track = auditionTrack
-	e.voices = append(e.voices, v)
-	return nil
-}
 
 // Now is the engine clock in seconds: everything before it has been rendered.
 func (e *Engine) Now() float64 {
@@ -376,7 +332,6 @@ func (e *Engine) stopLocked() {
 	e.roll = nil
 	e.lit = nil
 	e.fadeLen = 0
-	e.killUnits("")
 	for _, v := range e.voices {
 		v.Kill()
 	}
@@ -579,7 +534,6 @@ func (e *Engine) SilenceTrack(name string) bool {
 		}
 	}
 	e.queue = q
-	e.killUnits(name)
 	e.note(journalTrack(name), "stop")
 	if t.id > 0 {
 		for _, v := range e.voices {
@@ -675,7 +629,6 @@ func (e *Engine) renderInto(mix []float32) []float32 {
 	e.startClicks(n)
 	e.clock(n)
 	e.mixVoices(mix, n)
-	e.runUnits(mix, n)
 	e.addPreview(mix, n) // heard with the set stopped too
 	e.mixer.process(mix)
 	out := mix
@@ -722,18 +675,6 @@ func (e *Engine) startHits(n int) {
 	solo := e.anySolo()
 	for _, h := range due {
 		e.noteHit(h.At)
-		if h.Raw != nil {
-			if len(e.outputs) > 0 {
-				if at := e.wallAt(h.At); !at.IsZero() {
-					e.emit(Event{Kind: KindRaw, At: at, Data: h.Raw})
-				}
-			}
-			continue
-		}
-		if h.Unit != nil {
-			e.unitOp(h)
-			continue
-		}
 		if h.TrackCtl != nil {
 			e.trackCtl(*h.TrackCtl)
 			continue
@@ -742,25 +683,8 @@ func (e *Engine) startHits(n int) {
 			e.pluginSet(h)
 			continue
 		}
-		if h.OSC != nil {
-			if len(e.outputs) > 0 {
-				if at := e.wallAt(h.At); !at.IsZero() {
-					e.emit(Event{Kind: KindOSC, At: at, Data: h.OSC.Data, To: h.OSC.To})
-				}
-			}
-			continue
-		}
 		if h.Mix != nil {
 			e.mixer.set = e.mixer.set.Apply(h.Mix)
-			continue
-		}
-		if h.Ctl != nil {
-			off := int(h.At - e.samples)
-			for _, v := range e.voices {
-				if v.ID == h.Node && h.Node != 0 {
-					v.Control(*h.Ctl, off)
-				}
-			}
 			continue
 		}
 		t := e.track(h.Track)
@@ -781,9 +705,6 @@ func (e *Engine) startHits(n int) {
 		}
 		if !audible(t, solo) {
 			continue
-		}
-		if h.Line > 0 && !isOld(t.name) {
-			e.lit = append(e.lit, litHit{at: h.At, line: h.Line, run: h.Run})
 		}
 		off := h.At - e.samples
 		if off < 0 {
@@ -820,13 +741,6 @@ func (e *Engine) startHits(n int) {
 			}
 		}
 		v.Track = t.id
-		v.ID = h.Node
-		v.Bus = h.Bus
-		v.Sends = h.Sends
-		if h.Slides != nil {
-			sl := h.Slides
-			v.SetSlides(sl[0], sl[1], sl[2], sl[3], sl[4])
-		}
 		e.voices = append(e.voices, v)
 	}
 	if over := len(e.voices) - maxVoices; over > 0 {
@@ -893,7 +807,6 @@ func (e *Engine) renderVoice(i int) {
 }
 
 func (e *Engine) mixVoices(mix []float32, n int) {
-	in := e.inBlock[:2*n] // taken with the chains (renderInto)
 	chainNames, chainBufs := e.blockChains, e.blockBufs
 	solo := e.anySolo()
 	gains := map[int]gainRamp{auditionTrack: {1, 1, 0}}
@@ -927,14 +840,6 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		if t.filter.active(t.fstep) {
 			t.filter.bufs(n)
 			filtered[t.id] = t
-		}
-	}
-	// loops an effect listens to (sidechain:) are also kept as they play,
-	// before mute, solo and the stem being rendered: a muted kick still ducks
-	keyed := e.keyedTracks(n)
-	for _, v := range e.voices {
-		if v.WantsInput() {
-			v.SetInput(in)
 		}
 	}
 	// Each voice's sound is made on whichever core is free, into a buffer
@@ -976,26 +881,12 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		if t := filtered[v.Track]; t != nil {
 			dry = t.filter.buf
 		}
-		if u := e.unitFor(v.Bus); u != nil { // inside with_fx: the unit's bus
-			dry = u.buf(n)
-		}
 		mb := metered[v.Track]
-		sends := e.sendBufs(v.Sends, n)
-		kb := keyed[v.Track]
 		for i := 0; i < made; i++ {
 			g := gr.gain(i)
-			l, r := vb[i*2], vb[i*2+1]
-			if kb.buf != nil {
-				kb.buf[i*2] += l * kb.level
-				kb.buf[i*2+1] += r * kb.level
-			}
-			l, r = l*g*0.8, r*g*0.8
+			l, r := vb[i*2]*g*0.8, vb[i*2+1]*g*0.8
 			dry[i*2] += l
 			dry[i*2+1] += r
-			for _, s := range sends {
-				s.buf[i*2] += l * s.level
-				s.buf[i*2+1] += r * s.level
-			}
 			if mb != nil {
 				mb[i*2] += l
 				mb[i*2+1] += r
@@ -1026,24 +917,11 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		if t := filtered[p.track]; t != nil {
 			dry = t.filter.buf
 		}
-		if u := e.unitFor(p.bus); u != nil {
-			dry = u.buf(n)
-		}
-		sends := e.sendBufs(p.sends, n)
-		if kb := keyed[p.track]; kb.buf != nil {
-			for i := 0; i < 2*n; i++ {
-				kb.buf[i] += out[i] * p.amp * kb.level
-			}
-		}
 		for i := 0; i < n; i++ {
 			g := gr.gain(i)
 			g *= p.amp * 0.8
 			dry[i*2] += out[i*2] * g
 			dry[i*2+1] += out[i*2+1] * g
-			for _, s := range sends {
-				s.buf[i*2] += out[i*2] * g * s.level
-				s.buf[i*2+1] += out[i*2+1] * g * s.level
-			}
 			if mb != nil {
 				mb[i*2] += out[i*2] * g
 				mb[i*2+1] += out[i*2+1] * g
@@ -1065,11 +943,6 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		dry := mix
 		if filtered[t.id] != nil {
 			dry = t.filter.buf
-		}
-		if kb := keyed[t.id]; kb.buf != nil {
-			for i := 0; i < 2*n; i++ {
-				kb.buf[i] += out[i] * scale * kb.level
-			}
 		}
 		e.sendToBuses(t, e.chainPlugs[name].Sends, out, scale, n, solo)
 		for i := 0; i < n; i++ {
@@ -1172,7 +1045,7 @@ type TrackView struct {
 	Solo  bool
 	Level float64
 	Meter Meter    // what it is sending to the mix
-	FX    []string // the with_fx effects it plays through, outermost first
+	FX    []string // the effects it plays through, in order (// CHAIN through …)
 	// Plugin is the plug-in it plays, if any, and PluginStatus how that
 	// plug-in is (plugin.Ready, Pending while it loads or restarts, Failed
 	// when the stand-in synth plays for it).
@@ -1239,14 +1112,6 @@ func (e *Engine) Snapshot() View {
 	for _, t := range list {
 		tv := TrackView{ID: t.id, Name: t.name, Loop: t.loop, Src: t.src, Mute: t.mute, Solo: t.solo, Level: t.level,
 			Old: isOld(t.name), Fade: float64(e.deckGain(t, heard)), LPF: FilterHz(t.fstep), Meter: t.meter.view()}
-		for _, u := range e.units {
-			// a with_fx inside a loop makes its effect anew each pass, and
-			// the last pass's rings on: one name for them all
-			// a plug-in effect shows as the plug-in's name
-			if name := strings.TrimPrefix(u.name, plugUnitPrefix); u.track == t.name && !u.dead && !slices.Contains(tv.FX, name) {
-				tv.FX = append(tv.FX, name)
-			}
-		}
 		cp := e.chainPlugs[t.name]
 		names := cp.Effects
 		if len(cp.FX) > 0 {
@@ -1458,15 +1323,6 @@ func (e *Engine) SetPulledFrom(f func() (frames, short int64, at time.Time, ok b
 	e.mu.Unlock()
 }
 
-// KeepComputerClock has the next Run keep time by the computer's clock
-// even with an output the device pulls from (whose dropouts are still
-// counted): to compare the two.
-func (e *Engine) KeepComputerClock(on bool) {
-	e.mu.Lock()
-	e.byComputer = on
-	e.mu.Unlock()
-}
-
 // followMiss takes a new reading of how far the output's guess is out. A
 // reading close to the last one moves it an eighth of the way, so the
 // playhead does not shake with the server's answers; a jump (sound held up
@@ -1493,23 +1349,9 @@ var errFellBehind = errors.New("given back: the engine could not keep up for a s
 // noDenormals is fpu.NoDenormals: every loop that renders begins with it.
 var noDenormals = fpu.NoDenormals
 
-// heardNow is the sample leaving the speakers now: what is rendered, less
-// what the output still holds, less what the mix itself holds back: the
-// limiter's look-ahead, and delay compensation (every sound is that much
-// later while an effect in use is late).
-// HeardIn is how long after it is rendered a sound is heard now: the
-// look-ahead in front of the device, and the output's own delay as
-// measured (live input played through comes out this much later, and its
-// own delay more).
-func (e *Engine) HeardIn() time.Duration {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return time.Duration(e.lead+e.mixLate()) * time.Second / SampleRate
-}
-
 func (e *Engine) heardNow() int64 { return e.samples - e.lead - e.mixLate() }
 
-func (e *Engine) mixLate() int64 { return int64(Latency() + e.pdcIn + e.chainLate) }
+func (e *Engine) mixLate() int64 { return int64(Latency() + e.chainLate) }
 
 // Clicks plays a short click at each of the given engine times (seconds),
 // on no track, even while stopped: the output delay's tap test.
@@ -1529,7 +1371,7 @@ func (e *Engine) startClicks(n int) {
 		off := max(0, e.clicks[0]-e.samples)
 		e.clicks = e.clicks[1:]
 		e.seedCtr++
-		if v, err := synth.New("clave", SampleRate, int(off), SampleRate/20, synth.Params{Gain: 1}, e.seedCtr); err == nil {
+		if v, err := synth.New(synth.Click, SampleRate, int(off), SampleRate/20, synth.Params{Gain: 1}, e.seedCtr); err == nil {
 			v.Track = auditionTrack
 			e.voices = append(e.voices, v)
 		}
@@ -1568,15 +1410,6 @@ func (e *Engine) SetLowLatencyBuffer(buffer time.Duration) {
 	if buffer > 0 {
 		e.lowAheadBy = buffer + lowMargin(buffer)
 	}
-	e.mu.Unlock()
-}
-
-// SetLowLatencyAhead sets how far ahead the engine renders with low
-// latency outright, whatever the buffer (for measuring); 0 goes back to
-// the buffer's.
-func (e *Engine) SetLowLatencyAhead(d time.Duration) {
-	e.mu.Lock()
-	e.lowAheadSet = d
 	e.mu.Unlock()
 }
 
@@ -1672,7 +1505,7 @@ type RollNote struct {
 
 func rollNote(h Hit, t *track) RollNote {
 	n := RollNote{At: h.At, Track: t.id, Name: t.name, Muted: t.mute}
-	if h.Params.Note > 0 && h.Params.Wave != "" {
+	if h.Params.Note > 0 { // a note: an instrument's, or a plug-in's
 		n.Note = h.Params.Note
 		n.End = h.At + int64(h.Gate) + int64(math.Max(h.Params.Release, 0.03)*SampleRate)
 	} else {

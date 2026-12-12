@@ -13,7 +13,7 @@ import (
 //	// move 1 level drums 0.75
 //	// move 2.5 filter bass 1200 over 1
 //	// move 4 mute keys on
-//	// move 4 mixer amp 0.8 over 2
+//	// move 4 mixer volume 0.8 over 2
 //	// move 6 set "Surge XT" "Cutoff" 0.4 over 1
 //
 // "over" glides there in that many beats, from where the move before it

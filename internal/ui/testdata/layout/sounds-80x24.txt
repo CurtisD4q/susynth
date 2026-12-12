@@ -1,6 +1,6 @@
   sounds  Glicol's nodes · Enter plays the example · i inserts it
   ▾ Oscillators                                                               █
-    sin                  a sine wave; its number is the pitch in H…  ▶ preview│
+    sin                  a sine wave; its number is the pitch in H…  ▶ preview█
     saw                  a sawtooth wave, bright and buzzy           ▶ preview│
     squ                  a square wave, hollow                       ▶ preview│
     tri                  a triangle wave, soft                       ▶ preview│
@@ -20,5 +20,5 @@
 
   the sound itself: a wave at a pitch in Hz
   Enter or ←→ opens and folds this group
-  sounds  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                no audio
+  sounds  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off               no audio
 

@@ -12,7 +12,7 @@ func TestBench(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("SUSYNTH_GLICOL_CACHE", dir)
 	set := filepath.Join(dir, "b.glicol")
-	if err := os.WriteFile(set, []byte("// bpm 120\nkick: seq 60 _ 60 _ >> sp \\bd_haus >> mul 0.5\nlead: saw 220 >> mul 0.1"), 0o644); err != nil {
+	if err := os.WriteFile(set, []byte("// bpm 120\nkick: seq 60 _ 60 _ >> sp \\808bd >> mul 0.5\nlead: saw 220 >> mul 0.1"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if code := bench([]string{"-seconds", "2", set}); code != 0 {

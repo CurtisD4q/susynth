@@ -7,15 +7,15 @@ import (
 
 func TestBuiltinSamples(t *testing.T) {
 	names := BuiltinSamples()
-	if len(names) != 206 {
-		t.Errorf("%d built-in samples, want Sonic Pi's 206", len(names))
+	if len(names) != 54 {
+		t.Errorf("%d built-in samples, want Glicol's 54", len(names))
 	}
-	sec, ok := SampleSeconds("loop_amen")
-	if !ok || math.Abs(sec-1.7533) > 0.001 {
-		t.Errorf("loop_amen is %v s (%v), Sonic Pi says 1.7533", sec, ok)
+	sec, ok := SampleSeconds("guitar")
+	if !ok || math.Abs(sec-4.0) > 0.01 {
+		t.Errorf("guitar is %v s (%v), Glicol's file is 4.0", sec, ok)
 	}
-	w, err := builtinKey("loop_amen")
-	if err != nil || w != "@sp.loop_amen" {
+	w, err := builtinKey("guitar")
+	if err != nil || w != "@sp.guitar" {
 		t.Fatalf("%q %v", w, err)
 	}
 	v, err := New(w, 48000, 0, 0, Params{Gain: 1, Speed: 1}, 1)
@@ -23,11 +23,11 @@ func TestBuiltinSamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := 0
-	for !v.Done() && n < 48000*3 {
+	for !v.Done() && n < 48000*6 {
 		v.Next()
 		n++
 	}
-	if got := float64(n) / 48000; math.Abs(got-1.7533) > 0.01 {
+	if got := float64(n) / 48000; math.Abs(got-4.0) > 0.01 {
 		t.Errorf("played for %.3f s", got)
 	}
 }
@@ -36,7 +36,7 @@ func TestBuiltinSamples(t *testing.T) {
 // and its first non-silent frame.
 func playLen(t *testing.T, p Params) (int, float32) {
 	t.Helper()
-	v, err := New("@sp.loop_amen", 48000, 0, 0, p, 1)
+	v, err := New("@sp.guitar", 48000, 0, 0, p, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func playLen(t *testing.T, p Params) (int, float32) {
 }
 
 func TestSampleOptions(t *testing.T) {
-	if _, err := GlicolSample("loop_amen"); err != nil {
+	if _, err := GlicolSample("guitar"); err != nil {
 		t.Fatal(err)
 	}
 	full, fwd := playLen(t, Params{Gain: 1, Speed: 1})

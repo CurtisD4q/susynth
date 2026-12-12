@@ -13,7 +13,7 @@ import (
 )
 
 // A built-in player for SFZ instruments: the open text format that maps
-// sample files across the keyboard (use_synth :sfz, file: "piano.sfz").
+// sample files across the keyboard (// keys plays sfz piano).
 // It reads the part of SFZ that most free instruments are written in:
 // which sample plays for which keys and velocities, its tuning, level and
 // pan, round robins and random alternatives, loops, and the amplitude

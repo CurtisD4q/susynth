@@ -57,24 +57,19 @@ func monoWAV(t *testing.T, dir, name string) {
 }
 
 // Voices that play the same sound as before must give bit-identical output:
-// this pins the drums and a mono 48 kHz sample at normal speed, with the
-// per-voice effects. Tone waves left this check when their envelope was
-// replaced (envelope_test.go covers it); filters have filter_test.go.
+// this pins a mono 48 kHz sample at normal speed, plain and with gain and
+// pan.
 func TestVoicesUnchanged(t *testing.T) {
 	dir := t.TempDir()
 	monoWAV(t, dir, "goldmono")
 	if _, _, err := LoadSamples(dir); err != nil {
 		t.Fatal(err)
 	}
-	fx := Params{Gain: 0.8, Pan: -0.3} // filters have their own tests (filter_test.go)
+	fx := Params{Gain: 0.8, Pan: -0.3}
 	cases := []struct {
 		name, word string
 		p          Params
 	}{
-		{"bd", "bd", Params{Gain: 1}},
-		{"sn fx", "sn:2", fx},
-		{"hh", "hh", Params{Gain: 1, Pan: 0.5}},
-		{"cp", "cp", Params{Gain: 1}},
 		{"sample", "goldmono", Params{Gain: 1}},
 		{"sample fx", "goldmono", fx},
 	}
@@ -92,12 +87,8 @@ func TestVoicesUnchanged(t *testing.T) {
 }
 
 // goldenVoices were recorded from the voices before samples went stereo and
-// band-limited. The saw is left out: it changed on purpose (PolyBLEP).
+// band-limited.
 var goldenVoices = map[string]uint64{
-	"bd":        0x3adcf34407fd1475,
-	"sn fx":     0x5ea52e0c559a5862,
-	"hh":        0x9005c3893b3299e6,
-	"cp":        0xcc5880ffb8d3bded,
 	"sample":    0xe31db661996c3915,
 	"sample fx": 0x6dda2d099063571f,
 }

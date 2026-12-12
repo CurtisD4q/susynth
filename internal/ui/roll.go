@@ -36,14 +36,11 @@ func drumLabel(d string) string {
 	case len(d) > 0 && d[0] == '@':
 		d = d[1:]
 	}
-	// a sample's own name, without what most of them begin with: Sonic
-	// Pi's samples are "sp.drum_snare_hard", and "drum_" says nothing here
+	// a sample's own name, past the digits most of Glicol's drums begin
+	// with: "sp.808sd" is sd
 	d = strings.TrimPrefix(d, "sp.")
-	for _, p := range []string{"drum_", "elec_", "perc_", "loop_"} {
-		if rest, ok := strings.CutPrefix(d, p); ok && rest != "" {
-			d = rest
-			break
-		}
+	if rest := strings.TrimLeft(d, "0123456789"); rest != "" {
+		d = rest
 	}
 	if len(d) > 4 {
 		d = d[:4]

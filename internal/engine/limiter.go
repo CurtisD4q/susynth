@@ -2,7 +2,7 @@ package engine
 
 import "math"
 
-// The master limiter, as in Sonic Pi's mixer: a look-ahead brickwall
+// The master limiter: a look-ahead brickwall
 // limiter on both channels at once (ceiling 0.99, 1.5 ms of look-ahead,
 // 50 ms release). Instead of bending the waveform when the mix is loud, as
 // a clipper does, it turns the level down smoothly just before the loud

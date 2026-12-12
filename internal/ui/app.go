@@ -299,22 +299,20 @@ func (a *App) say(msg string, isErr bool) {
 	a.addLog(kind, msg, 0)
 }
 
-// addLog keeps one session line. Cues are recorded but do not replace the
-// message row, so a stream of cues cannot hide an error.
+// addLog keeps one session line, and shows an error or a message on the
+// message row.
 func (a *App) addLog(kind, text string, line int) {
 	a.log = append(a.log, logLine{At: time.Now(), Kind: kind, Text: text, Line: line})
 	if len(a.log) > 400 {
 		a.log = append([]logLine(nil), a.log[len(a.log)-400:]...)
 	}
-	if kind != "cue" {
-		a.status, a.statusErr, a.statusAt = text, kind == "err", time.Now()
-		if a.inMint && (kind == "info" || kind == "err") {
-			// Shown on the footer for a few seconds; the log keeps it (Alt+l).
-			if kind == "err" {
-				mint.ToastError(text)
-			} else {
-				mint.Toast(text)
-			}
+	a.status, a.statusErr, a.statusAt = text, kind == "err", time.Now()
+	if a.inMint && (kind == "info" || kind == "err") {
+		// Shown on the footer for a few seconds; the log keeps it (Alt+l).
+		if kind == "err" {
+			mint.ToastError(text)
+		} else {
+			mint.Toast(text)
 		}
 	}
 }
@@ -838,9 +836,7 @@ func (a *App) pollSeq() {
 			a.addLog("err", e.String(), n.Line)
 			sawErr = true
 		case "log":
-			a.addLog("puts", n.Text, 0)
-		case "cue":
-			a.addLog("cue", n.Text, 0)
+			a.addLog("log", n.Text, 0)
 		case "ran":
 			if n.First == 0 {
 				continue

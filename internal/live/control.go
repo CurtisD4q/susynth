@@ -2,7 +2,6 @@ package live
 
 import (
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
@@ -34,35 +33,15 @@ func (s *Seq) useControl(code string) {
 	}
 }
 
-// midiCue does what the code has a MIDI message do (// midi …): path is
-// as midi.Message.Cue makes it, "/midi:PORT:CHANNEL/KIND". ok is false for
-// a path that is not MIDI.
-func (s *Seq) midiCue(path string, args []string) bool {
-	rest, ok := strings.CutPrefix(path, "/midi:")
-	if !ok {
-		return false
-	}
-	slash := strings.IndexByte(rest, '/')
-	colon := strings.LastIndexByte(rest[:max(slash, 0)], ':')
-	if slash < 0 || colon < 0 {
-		return true
-	}
-	ch, _ := strconv.Atoi(rest[colon+1 : slash])
-	kind := rest[slash+1:]
-	var vals []int
-	for _, a := range args {
-		v, err := strconv.Atoi(strings.TrimPrefix(a, "i:"))
-		if err != nil {
-			return true
-		}
-		vals = append(vals, v)
-	}
+// MidiIn does what the code has a MIDI message do (// midi …): kind is
+// midi.Message's (note_on, control_change…), channel 1-16.
+func (s *Seq) MidiIn(kind string, ch int, vals []int) {
 	if len(vals) != 2 {
-		return true
+		return
 	}
 	cc := kind == "control_change"
 	if !cc && (kind != "note_on" || vals[1] == 0) {
-		return true // a note's end, and anything else, does nothing
+		return // a note's end, and anything else, does nothing
 	}
 	s.mu.Lock()
 	maps := s.midiMaps
@@ -89,5 +68,4 @@ func (s *Seq) midiCue(path string, args []string) bool {
 			}
 		}
 	}
-	return true
 }

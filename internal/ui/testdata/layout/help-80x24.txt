@@ -20,5 +20,5 @@
    Enter show the path · d delete (asks          │
    first)                                        │
    Sounds                 ↑↓ select · ←→         │
-  help  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                  no audio
+  help  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                 no audio
 

@@ -235,9 +235,13 @@ func busyDesk(a *App) {
 	for _, n := range []string{"hats", "keys", "lead", "pad"} {
 		e.ThreadStarted(n, true)
 	}
+	pad, err := synth.BuiltinWord("pad") // Glicol's: two seconds, held
+	if err != nil {
+		panic(err)
+	}
 	tone := func(track string, note, gain float64) engine.Hit {
-		return engine.Hit{At: 0, Track: track, Word: "a4", Gate: engine.SampleRate * 8,
-			Params: synth.Params{Wave: "saw", Note: note, Gain: gain, Attack: 0.01}}
+		return engine.Hit{At: 0, Track: track, Word: pad, Gate: engine.SampleRate * 8,
+			Params: synth.Params{Note: note, Gain: gain, Speed: math.Pow(2, (note-60)/12), Attack: 0.01}}
 	}
 	plug := func(track, name string) engine.Hit {
 		h := tone(track, 60, 1)

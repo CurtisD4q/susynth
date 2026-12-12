@@ -13,12 +13,12 @@ import (
 // The Mixer page is a mixing desk: a channel strip for every loop that is
 // playing (its fader, its level meter, mute, solo, filter, the effects it
 // plays through and what is making its sound), then the master strip and
-// Sonic Pi's master mixer: drive into the limiter, the volume fader after
-// it, high- and low-pass filters, mono and channel swap. The master's
-// controls are set_drive!, set_volume! and set_mixer_control! in code;
-// whichever changed last wins. A strip's are track_level, track_mute and
-// track_filter, and moves made here are kept for Alt+w like those made
-// with the Alt keys on the Play page.
+// the master mixer: drive into the limiter, the volume fader after it,
+// high- and low-pass filters in Hz, mono and channel swap. Code moves the
+// master with "// move BEAT mixer CONTROL VALUE" and a strip with "// move
+// BEAT level|filter|mute CHAIN VALUE"; whichever changed last wins. Moves
+// made here are kept for Alt+w like those made with the Alt keys on the
+// Play page.
 //
 // The strips stand side by side with their faders upright (the desk:
 // mixerdesk.go) wherever one fits, the full desk in 100 columns and 17
@@ -42,13 +42,13 @@ const (
 )
 
 var mixerRows = [numMixer]settingRow{
-	mixVolume:  {"Volume", "the fader after the limiter, 0–100%: changes how loud, not how it sounds (set_volume!)"},
-	mixDrive:   {"Drive", "pushes the mix into the limiter: 0 is a quarter, 50% is unity, 100% is four times (set_drive!)"},
-	mixHPF:     {"High-pass", "cuts the bass of the whole mix below this MIDI note; off = no filter (hpf:)"},
-	mixLPF:     {"Low-pass", "cuts the treble of the whole mix above this MIDI note; off = no filter (lpf:)"},
-	mixMono:    {"Mono", "mix left and right into the same signal (force_mono:)"},
-	mixSwap:    {"Swap channels", "left becomes right and right becomes left (invert_stereo:)"},
-	mixLimiter: {"Limiter", "on keeps the mix from clipping; off hard-clips (limiter_bypass:)"},
+	mixVolume:  {"Volume", "the fader after the limiter, 0–100%: changes how loud, not how it sounds (// move 0 mixer volume 0.8)"},
+	mixDrive:   {"Drive", "pushes the mix into the limiter: 0 is a quarter, 50% is unity, 100% is four times (mixer drive)"},
+	mixHPF:     {"High-pass", "cuts the bass of the whole mix below this many Hz, as Glicol's hpf; off = no filter (mixer hpf, 0 is off)"},
+	mixLPF:     {"Low-pass", "cuts the treble of the whole mix above this many Hz, as Glicol's lpf; off = no filter (mixer lpf, 0 is off)"},
+	mixMono:    {"Mono", "mix left and right into the same signal (mixer mono 1)"},
+	mixSwap:    {"Swap channels", "left becomes right and right becomes left (mixer swap 1)"},
+	mixLimiter: {"Limiter", "on keeps the mix from clipping; off hard-clips (mixer limiter 0)"},
 	mixReset:   {"Reset", "Enter returns every control to its start-up setting"},
 }
 
@@ -63,12 +63,12 @@ func (a *App) mixerValue(i int) string {
 		if m.HPF <= 0 {
 			return "off"
 		}
-		return fmt.Sprintf("note %.0f", m.HPF)
+		return hzText(m.HPF) + " Hz"
 	case mixLPF:
-		if m.LPF >= 135 {
+		if m.LPF <= 0 {
 			return "off"
 		}
-		return fmt.Sprintf("note %.0f", m.LPF)
+		return hzText(m.LPF) + " Hz"
 	case mixMono:
 		return onOff(m.ForceMono)
 	case mixSwap:
@@ -87,33 +87,33 @@ func (a *App) changeMixer(i, d int, enter bool) {
 	set := engine.MixerSet{}
 	switch i {
 	case mixVolume:
-		set["amp"] = math.Round((m.Amp+0.05*float64(d))*20) / 20
+		set["volume"] = math.Round((m.Amp+0.05*float64(d))*20) / 20
 	case mixDrive:
 		set["drive"] = math.Round((engine.PreAmpToDrive(m.PreAmp)+0.05*float64(d))*20) / 20
 	case mixHPF:
 		switch {
 		case m.HPF <= 0 && d > 0:
-			set["hpf"] = 30
-		case m.HPF <= 30 && d < 0:
-			set["hpf_bypass"] = 1
+			set["hpf"] = filterLow
+		case m.HPF <= filterLow*1.01 && d < 0:
+			set["hpf"] = 0
 		default:
-			set["hpf"] = m.HPF + 5*float64(d)
+			set["hpf"] = filterStep(m.HPF, d)
 		}
 	case mixLPF:
 		switch {
-		case m.LPF >= 135 && d < 0:
-			set["lpf"] = 120
-		case m.LPF >= 120 && d > 0:
-			set["lpf_bypass"] = 1
+		case m.LPF <= 0 && d < 0:
+			set["lpf"] = filterHigh
+		case m.LPF >= filterHigh*0.99 && d > 0:
+			set["lpf"] = 0
 		default:
-			set["lpf"] = m.LPF + 5*float64(d)
+			set["lpf"] = filterStep(m.LPF, d)
 		}
 	case mixMono:
-		set["force_mono"] = b2f(!m.ForceMono)
+		set["mono"] = b2f(!m.ForceMono)
 	case mixSwap:
-		set["invert_stereo"] = b2f(!m.InvertStereo)
+		set["swap"] = b2f(!m.InvertStereo)
 	case mixLimiter:
-		set["limiter_bypass"] = b2f(!m.LimiterBypass)
+		set["limiter"] = b2f(m.LimiterBypass)
 	case mixReset:
 		if !enter {
 			return
@@ -122,6 +122,25 @@ func (a *App) changeMixer(i, d int, enter bool) {
 		a.say("mixer reset", false)
 	}
 	a.setMaster(set)
+}
+
+// The master's filters step a third of an octave at a time, from
+// filterLow to filterHigh, in round numbers of Hz.
+const (
+	filterLow  = 30.0
+	filterHigh = 16000.0
+)
+
+func filterStep(hz float64, d int) float64 {
+	v := hz * math.Pow(2, float64(d)/3)
+	v = math.Max(filterLow, math.Min(filterHigh, v))
+	if v >= 1000 {
+		return math.Round(v/100) * 100
+	}
+	if v >= 100 {
+		return math.Round(v/10) * 10
+	}
+	return math.Round(v)
 }
 
 func b2f(b bool) float64 {
@@ -329,7 +348,7 @@ func (a *App) mixerKey(k key) {
 		case down:
 			a.changeMixer(mixVolume, -1, false)
 		case isRune('0'):
-			a.setMaster(engine.MixerSet{"amp": 1})
+			a.setMaster(engine.MixerSet{"volume": 1})
 		case isRune('l'):
 			a.learn("master")
 		case isRune('L'):

@@ -25,16 +25,16 @@ func TestMixerDefaultIsTransparent(t *testing.T) {
 }
 
 func TestMixerVolumeDriveMonoInvert(t *testing.T) {
-	if l, _ := runMixer(MixerSet{"amp": 0.5}, 0.4, 0); math.Abs(float64(l)-0.2) > 1e-3 {
+	if l, _ := runMixer(MixerSet{"volume": 0.5}, 0.4, 0); math.Abs(float64(l)-0.2) > 1e-3 {
 		t.Errorf("volume 0.5 of 0.4 = %v", l)
 	}
 	if l, _ := runMixer(MixerSet{"drive": 1}, 0.1, 0); math.Abs(float64(l)-0.4) > 1e-3 {
 		t.Errorf("drive 1 should quadruple 0.1, got %v", l)
 	}
-	if l, r := runMixer(MixerSet{"force_mono": 1}, 0.4, 0); math.Abs(float64(l)-0.2) > 1e-4 || l != r {
+	if l, r := runMixer(MixerSet{"mono": 1}, 0.4, 0); math.Abs(float64(l)-0.2) > 1e-4 || l != r {
 		t.Errorf("mono: %v %v", l, r)
 	}
-	if l, r := runMixer(MixerSet{"invert_stereo": 1}, 0.4, 0.1); l < 0.09 || l > 0.11 || r < 0.39 {
+	if l, r := runMixer(MixerSet{"swap": 1}, 0.4, 0.1); l < 0.09 || l > 0.11 || r < 0.39 {
 		t.Errorf("inverted: %v %v", l, r)
 	}
 }

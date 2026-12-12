@@ -4,11 +4,11 @@
     saw                  a sawtooth wave, bright and buzzy                                                                                           ▶ preview█
     squ                  a square wave, hollow                                                                                                       ▶ preview█
     tri                  a triangle wave, soft                                                                                                       ▶ preview█
-    noise                white noise; its number is the seed                                                                                         ▶ preview│
-    imp                  a click, this many times a second                                                                                           ▶ preview│
-                                                                                                                                                              │
-  ▾ Sequences                                                                                                                                                 │
-    seq                  one bar of steps: MIDI notes and _ rests; _60 shares a step between a rest and 60                                           ▶ preview│
+    noise                white noise; its number is the seed                                                                                         ▶ preview█
+    imp                  a click, this many times a second                                                                                           ▶ preview█
+                                                                                                                                                              █
+  ▾ Sequences                                                                                                                                                 █
+    seq                  one bar of steps: MIDI notes and _ rests; _60 shares a step between a rest and 60                                           ▶ preview█
     choose               picks one of its notes each time a seq plays ~a; a note twice is twice as likely                                            ▶ preview│
     speed                plays a seq faster: 2.0 is two bars in one                                                                                  ▶ preview│
     sp                   plays a sample for each step of a seq: \name (the Samples group lists them)                                                 ▶ preview│
@@ -41,5 +41,5 @@
 
   the sound itself: a wave at a pitch in Hz
   Enter or ←→ opens and folds this group
-  sounds  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                                                                                                no audio
+  sounds  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                                                                               no audio
 

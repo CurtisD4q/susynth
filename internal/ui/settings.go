@@ -82,7 +82,7 @@ var settingRows = [numSettings]settingRow{
 	setInternal:    {"Internal synth", "off = Glicol is not heard here: only the MIDI output and SuperDirt play its notes"},
 	setOSC:         {"OSC → SuperDirt", "send every note Glicol's seqs play to SuperDirt, as /dirt/play bundles over UDP"},
 	setOSCAddr:     {"OSC address", "Enter to edit host:port (SuperDirt default 127.0.0.1:57120)"},
-	setOSCIn:       {"OSC in", "take OSC messages from this computer: /glicol/amp 0.5 sets the first number of ~amp as it plays · Enter to set the port (Sonic Pi's is 4560)"},
+	setOSCIn:       {"OSC in", "take OSC messages from this computer: /glicol/amp 0.5 sets the first number of ~amp as it plays · Enter to set the port (8000 unless you change it)"},
 	setMidiDev:     {"MIDI output", "where the notes Glicol's seqs play, and MIDI clock, go: one channel per track, drums on 10 · ←→ cycle detected devices · Enter to type a device path, e.g. /dev/snd/midiC1D0"},
 	setMidiClock:   {"MIDI clock", "send clock, start and stop to the MIDI output, so external gear follows the tempo"},
 	setMidiIn:      {"MIDI input", "knobs for MIDI learn, and for // midi comments in the set · ←→ all devices, one, or off · Enter to type a path"},
@@ -444,7 +444,7 @@ func (a *App) stepAudio(d int) {
 
 // applyOutputs (re)creates the OSC and MIDI outputs from the config.
 func (a *App) applyOutputs() {
-	next := []engineOutput{a.oscSender()}
+	var next []engineOutput
 	var problems []string
 	if err := a.applyOSCIn(); err != nil {
 		problems = append(problems, "OSC in: "+err.Error())

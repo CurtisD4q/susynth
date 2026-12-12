@@ -26,5 +26,5 @@
                                   │
                                   │
                                   │
-  play  ▶ 60 bpm  bar 1 ○●○○  rec off             no audio
+  play  ▶ 120 bpm  bar 1 ○○○●  rec off            no audio
 

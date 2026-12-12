@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/live"
 )
 
@@ -16,12 +17,12 @@ func TestEverySoundsExamplePlays(t *testing.T) {
 	examples := glicolNodes
 	// and two of Sonic Pi's samples, as the Samples group writes them
 	for _, it := range testApp().sounds() {
-		if it.group == "Samples" && (it.name == "loop_amen" || it.name == "drum_cymbal_closed") {
+		if it.group == "Samples" && (it.name == "guitar" || it.name == "808ch") {
 			examples = append(examples, struct{ group, name, desc, example string }{it.group, it.name, it.desc, it.example})
 		}
 	}
 	if len(examples) != len(glicolNodes)+2 {
-		t.Fatal("the Samples group lacks loop_amen or drum_cymbal_closed")
+		t.Fatal("the Samples group lacks guitar or 808ch")
 	}
 	for _, n := range examples {
 		var peak float32
@@ -42,6 +43,21 @@ func TestEverySoundsExamplePlays(t *testing.T) {
 		}
 		if peak < 0.01 {
 			t.Errorf("%s makes no sound (peak %v):\n%s", n.name, peak, n.example)
+		}
+	}
+}
+
+// Every built-in effect a comment can name is on the Sounds page.
+func TestEveryEffectIsOnTheSoundsPage(t *testing.T) {
+	on := map[string]bool{}
+	for _, n := range glicolNodes {
+		if n.group == "Built-in effects" {
+			on[n.name] = true
+		}
+	}
+	for _, fx := range glicol.FXNames() {
+		if !on[fx] {
+			t.Errorf("%s is not on the Sounds page", fx)
 		}
 	}
 }

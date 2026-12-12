@@ -45,8 +45,8 @@ func TestBPM(t *testing.T) {
 }
 
 func TestSamples(t *testing.T) {
-	code := "kick: seq 60 >> sp \\bd_haus\n// sp \\not_this\nloop: seq 60 _ >> sp \\loop_amen >> mul 0.5\nk2: seq _ 60 >> sp \\bd_haus\n"
-	want := []SampleUse{{"bd_haus", 1}, {"loop_amen", 3}}
+	code := "kick: seq 60 >> sp \\808bd\n// sp \\not_this\nloop: seq 60 _ >> sp \\guitar >> mul 0.5\nk2: seq _ 60 >> sp \\808bd\n"
+	want := []SampleUse{{"808bd", 1}, {"guitar", 3}}
 	if got := Samples(code); !reflect.DeepEqual(got, want) {
 		t.Fatalf("%+v", got)
 	}

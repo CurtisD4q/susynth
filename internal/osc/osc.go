@@ -38,6 +38,14 @@ func Message(addr string, args ...any) []byte {
 		case float32:
 			tags += "f"
 			payload = binary.BigEndian.AppendUint32(payload, math.Float32bits(v))
+		case bool:
+			if v {
+				tags += "T"
+			} else {
+				tags += "F"
+			}
+		case nil:
+			tags += "N"
 		}
 	}
 	return append(str(b, tags), payload...)
@@ -62,15 +70,10 @@ func Bundle(at time.Time, msgs ...[]byte) []byte {
 	return b
 }
 
-// superSynth maps susynth-glicol tone voices to SuperDirt synth names.
-var superSynth = map[string]string{
-	"sine": "superhammond", "tri": "superhammond", "organ": "superhammond",
-	"saw": "supersaw", "supersaw": "supersaw", "square": "supersquare",
-	"pluck": "superpiano", "fm": "superpwm", "noise": "supernoise",
-	"dsaw": "supersaw", "prophet": "superpwm", "blade": "supersaw", "bell": "superfork",
-	"dullbell": "superfork", "piano": "superpiano", "rhodey": "superfm", "hollow": "supernoise",
-	"ambience": "supernoise", "gabber": "superkick",
-}
+// superSynth is the SuperDirt synth that plays a Glicol synth's notes.
+// Drums and samples go by their own names, which are SuperDirt's too
+// (bd, sn, hh, 808bd).
+var superSynth = map[string]string{"sawsynth": "supersaw", "squsynth": "supersquare", "trisynth": "superhammond"}
 
 // PlayMessage builds the /dirt/play message for a note event.
 func PlayMessage(ev engine.Event, cps float64) []byte {
@@ -87,11 +90,11 @@ func PlayMessage(ev engine.Event, cps float64) []byte {
 	args := []any{}
 	add := func(k string, v any) { args = append(args, k, v) }
 	if note, ok := synth.ParseNote(word); ok {
-		wave := ev.Params.Wave
-		if wave == "" {
-			wave = "saw"
+		s, ok := superSynth[ev.Params.Wave]
+		if !ok {
+			s = "supersaw"
 		}
-		add("s", superSynth[wave])
+		add("s", s)
 		add("note", float32(note-60))
 	} else {
 		add("s", strings.ToLower(word))
@@ -104,12 +107,6 @@ func PlayMessage(ev engine.Event, cps float64) []byte {
 	add("speed", float32(ev.Params.Speed))
 	add("sustain", float32(ev.Dur.Seconds()))
 	add("delta", float32(ev.Dur.Seconds()))
-	if ev.Params.LPF > 0 {
-		add("cutoff", float32(ev.Params.LPF))
-	}
-	if ev.Params.HPF > 0 {
-		add("hcutoff", float32(ev.Params.HPF))
-	}
 	return Message("/dirt/play", args...)
 }
 

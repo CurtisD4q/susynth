@@ -82,17 +82,13 @@ func TestLitRowsFollowEdits(t *testing.T) {
 	a := testApp()
 	a.ed = newEditor("// bpm 120\nbass: seq 36 _ 43 _ >> sawsynth 0.01 0.2\n  >> mul 0.3\n")
 	a.lineSnap = a.ed.Lines()
+	a.eng.SetChains(&oneNote{ChainNote: engine.ChainNote{Chain: "bass", Frame: 100, Note: 43, Voice: "sawsynth", Line: 2, From: 15, To: 17, Run: 7, Text: "43"}})
 	a.eng.Play()
-	a.eng.ThreadStarted("bass", true)
 	a.runStarted(7)
 	// two lines added above the chain after it ran
 	a.ed.row, a.ed.col = 0, 0
 	a.ed.InsertText("// a\n// b\n")
 	a.edited()
-	h := engine.Hit{At: 100, Track: "bass", Word: "60", Line: 2, Run: 7}
-	h.Params.Gain = 1
-	h.Params.Wave, h.Params.Note = "sine", 60
-	a.eng.Schedule(h)
 	a.eng.Render(engine.SampleRate / 50)
 	lit := a.litRows()
 	if len(lit[3]) != 1 || len(lit) != 1 {
@@ -116,4 +112,23 @@ func TestLitRowsFollowEdits(t *testing.T) {
 			t.Errorf("litSpan(%q) = %q, want %q", in, got, want)
 		}
 	}
+}
+
+// oneNote is a chain that plays one note, in its first block, as Glicol's
+// seq would.
+type oneNote struct {
+	engine.ChainNote
+	played bool
+}
+
+func (f *oneNote) Chains(at int64, n int) ([]string, [][]float32) {
+	return []string{f.Chain}, [][]float32{make([]float32, 2*n)}
+}
+
+func (f *oneNote) Notes() []engine.ChainNote {
+	if f.played {
+		return nil
+	}
+	f.played = true
+	return []engine.ChainNote{f.ChainNote}
 }

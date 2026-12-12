@@ -17,7 +17,7 @@ const (
 // logLine is one session entry. It stays until susynth-glicol quits.
 type logLine struct {
 	At   time.Time
-	Kind string // "err", "puts", "cue", "info"
+	Kind string // "err", "log", "info"
 	Text string
 	Line int // 1-based source line, 0 if none
 }

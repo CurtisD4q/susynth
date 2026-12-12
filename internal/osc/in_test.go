@@ -5,12 +5,10 @@ import (
 	"reflect"
 	"testing"
 	"time"
-
-	"github.com/susynth/susynth-glicol/internal/engine"
 )
 
 func TestParse(t *testing.T) {
-	m := Typed("/trigger/kick", []string{"i:3", "f:0.5", "s:hello", "T:", "F:", "N:"})
+	m := Message("/trigger/kick", int32(3), float32(0.5), "hello", true, false, nil)
 	got, err := Parse(m)
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +30,7 @@ func TestParse(t *testing.T) {
 }
 
 func TestParseDamaged(t *testing.T) {
-	good := Bundle(time.Now(), Typed("/a/b", []string{"i:1", "s:hello there", "f:2"}))
+	good := Bundle(time.Now(), Message("/a/b", int32(1), "hello there", float32(2)))
 	for n := 0; n < len(good); n++ {
 		Parse(good[:n]) // must not panic
 	}
@@ -48,39 +46,12 @@ func TestParseDamaged(t *testing.T) {
 	}
 }
 
-func TestCode(t *testing.T) {
-	for v, want := range map[any]string{int32(3): "i:3", float32(0.5): "f:0.5", "a\tb": "s:a b", true: "T:", nil: "N:"} {
-		if Code(v) != want {
-			t.Errorf("%v: %q", v, Code(v))
+func TestText(t *testing.T) {
+	for v, want := range map[any]string{int32(3): "3", float32(0.5): "0.5", 0.25: "0.25", "a\tword": "a word", true: "true", nil: ""} {
+		if Text(v) != want {
+			t.Errorf("%v: %q", v, Text(v))
 		}
 	}
-}
-
-func TestSenderSendsOnTime(t *testing.T) {
-	ln, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-	if err != nil {
-		t.Skip("no UDP here:", err)
-	}
-	defer ln.Close()
-	s := NewSender()
-	at := time.Now().Add(150 * time.Millisecond)
-	s.Emit(engine.Event{Kind: engine.KindNote, At: at}) // not OSC: ignored
-	s.Emit(engine.Event{Kind: engine.KindOSC, At: at, To: ln.LocalAddr().String(), Data: Message("/x", int32(5))})
-	ln.SetReadDeadline(time.Now().Add(2 * time.Second))
-	buf := make([]byte, 512)
-	n, _, err := ln.ReadFromUDP(buf)
-	arrived := time.Now()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if early := at.Sub(arrived); early > 5*time.Millisecond {
-		t.Errorf("sent %s early", early)
-	}
-	ms, err := Parse(buf[:n])
-	if err != nil || ms[0].Addr != "/x" || ms[0].Args[0] != int32(5) {
-		t.Fatal(ms, err)
-	}
-	s.Close()
 }
 
 func TestListen(t *testing.T) {

@@ -12,11 +12,11 @@ import (
 	"github.com/CurtisD4q/min-media/flac"
 )
 
-// Sonic Pi's own samples (CC0, see sonicpi_samples/README.md), so code that
-// uses :loop_amen or :ambi_choir plays the real sound. They are decoded the
-// first time they are played.
+// Glicol's own samples, the ones glicol.org loads (see
+// glicol_samples/README.md), so code that uses \808bd or \guitar plays the
+// sound it plays there. They are decoded the first time they are played.
 //
-//go:embed sonicpi_samples/*.flac
+//go:embed glicol_samples/*.flac
 var builtinFS embed.FS
 
 var builtin struct {
@@ -33,10 +33,10 @@ func builtinInfo() map[string]flac.Info {
 		return builtin.info
 	}
 	builtin.info = map[string]flac.Info{}
-	ents, _ := fs.ReadDir(builtinFS, "sonicpi_samples")
+	ents, _ := fs.ReadDir(builtinFS, "glicol_samples")
 	for _, e := range ents {
 		name := strings.TrimSuffix(e.Name(), ".flac")
-		b, err := builtinFS.ReadFile(path.Join("sonicpi_samples", e.Name()))
+		b, err := builtinFS.ReadFile(path.Join("glicol_samples", e.Name()))
 		if err != nil {
 			continue
 		}
@@ -47,7 +47,8 @@ func builtinInfo() map[string]flac.Info {
 	return builtin.info
 }
 
-// BuiltinSamples lists the Sonic Pi sample names susynth-glicol carries.
+// BuiltinSamples lists the names of Glicol's samples, which susynth-glicol
+// carries.
 func BuiltinSamples() []string {
 	in := builtinInfo()
 	out := make([]string, 0, len(in))
@@ -56,6 +57,16 @@ func BuiltinSamples() []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// BuiltinWord is the word New plays one of Glicol's samples by (\pad is
+// "@sp.pad"), decoding it the first time.
+func BuiltinWord(name string) (string, error) {
+	k, err := builtinKey(name)
+	if err == nil && k == "" {
+		err = fmt.Errorf("there is no sample called %s", name)
+	}
+	return k, err
 }
 
 // builtinKey decodes a built-in sample (once) and returns its registry key,
@@ -95,20 +106,20 @@ func builtinKey(name string) (string, error) {
 }
 
 func decodeBuiltin(name string) (*Sample, error) {
-	b, err := builtinFS.ReadFile(path.Join("sonicpi_samples", name+".flac"))
+	b, err := builtinFS.ReadFile(path.Join("glicol_samples", name+".flac"))
 	if err != nil {
 		return nil, err
 	}
 	s, err := sampleFromFLAC(b)
 	if err != nil {
-		return nil, fmt.Errorf("sample :%s: %w", name, err)
+		return nil, fmt.Errorf("sample \\%s: %w", name, err)
 	}
 	s.Name = name
 	return s, nil
 }
 
 // SampleSeconds is how long a sample name plays at rate 1, if it is known
-// without loading it: a built-in Sonic Pi sample or a loaded bank.
+// without loading it: one of Glicol's samples or a loaded bank.
 func SampleSeconds(name string) (float64, bool) {
 	if s := findSample(name, 0); s != nil && s.Seconds() > 0 {
 		return s.Seconds(), true

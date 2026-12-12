@@ -41,5 +41,5 @@
       0.0       0.0                                                                                                  │ 0.0 dB   │
       m s       m s                                                                                                  │ lim —    │
       lp open   lp open                                                                                              │          │
-  mixer  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                                                                                                 no audio
+  mixer  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                                                                                no audio
 

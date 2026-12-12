@@ -22,31 +22,6 @@ func energy(t *testing.T, word string, p Params, n int) float64 {
 	return math.Sqrt(e / float64(n))
 }
 
-func TestAllVoicesSound(t *testing.T) {
-	for _, w := range Waves {
-		if e := energy(t, "c3", Params{Wave: w, Gain: 1}, 9600); e < 0.01 {
-			t.Errorf("voice %s is silent (%.4f)", w, e)
-		}
-	}
-	for _, d := range Drums {
-		if e := energy(t, d, Params{Gain: 1}, 4800); e < 0.01 {
-			t.Errorf("drum %s is silent (%.4f)", d, e)
-		}
-	}
-}
-
-func TestFiltersChangeTheSound(t *testing.T) {
-	open := energy(t, "hh", Params{Gain: 1}, 4000)
-	lp := energy(t, "hh", Params{Gain: 1, LPF: 300}, 4000)
-	if lp > open*0.5 {
-		t.Errorf("lpf 300 should dull a hat: open=%.3f lp=%.3f", open, lp)
-	}
-	hp := energy(t, "bd", Params{Gain: 1, HPF: 4000}, 4000)
-	if hp > energy(t, "bd", Params{Gain: 1}, 4000)*0.4 {
-		t.Errorf("hpf 4000 should thin a kick, got %.3f", hp)
-	}
-}
-
 func wavBytes(rate, ch, bits int, frames int, fill func(i int) int32) []byte {
 	bps := bits / 8
 	data := make([]byte, frames*ch*bps)
@@ -117,21 +92,16 @@ func TestSamplesFolder(t *testing.T) {
 		t.Fatalf("banks=%d files=%d err=%v", banks, files, err)
 	}
 	defer LoadSamples(t.TempDir())
-	if Known("kick") != nil || Known("kick:1") != nil || Known("clap") != nil {
-		t.Fatal("loaded samples should be known sounds")
+	for _, w := range []string{"kick", "kick:1", "clap"} {
+		if _, err := New(w, 48000, 0, 0, Params{}, 1); err != nil {
+			t.Fatalf("%s: %v", w, err)
+		}
 	}
-	if Known("nothing") == nil {
+	if _, err := New("nothing", 48000, 0, 0, Params{}, 1); err == nil {
 		t.Fatal("unknown word accepted")
 	}
 	a, b := energy(t, "kick:0", Params{Gain: 1}, 2000), energy(t, "kick:1", Params{Gain: 1}, 2000)
 	if !(b > a*1.5) {
 		t.Errorf("variant 1 should be louder than 0: %.3f vs %.3f", a, b)
-	}
-	// samples override built-in drums of the same name
-	os.MkdirAll(filepath.Join(dir, "bd"), 0o755)
-	os.WriteFile(filepath.Join(dir, "bd", "x.wav"), wavBytes(48000, 1, 16, 100, func(int) int32 { return 20000 }), 0o644)
-	LoadSamples(dir)
-	if v, _ := New("bd", 48000, 0, 0, Params{}, 1); v.k != kSample {
-		t.Error("user bd sample should override the synth kick")
 	}
 }

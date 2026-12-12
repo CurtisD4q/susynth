@@ -41,21 +41,6 @@ func (e *Engine) SetDownbeat(t float64) {
 	e.anchorS, e.anchorBeat = int64(math.Round(t*SampleRate)), 0
 }
 
-// SetBPMAt changes the tempo from t seconds on, so a use_bpm that runs on a
-// beat moves the grid from that beat, not from whenever the code got there.
-func (e *Engine) SetBPMAt(b, t float64) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	b = math.Max(10, math.Min(600, b))
-	s := int64(math.Round(t * SampleRate))
-	if s < e.samples {
-		s = e.samples
-	}
-	beat := e.beatAt(s)
-	e.anchorS, e.anchorBeat = s, beat
-	e.bpm = b
-}
-
 // RenameTrack moves a track to a new name, keeping its number, level, mute
 // and history. A track already called to is replaced.
 func (e *Engine) RenameTrack(from, to string) {
@@ -134,16 +119,6 @@ func (e *Engine) FadeDone() bool {
 		return true
 	}
 	return false
-}
-
-// Fading reports how far through a fade of the old set it is (0..1), or -1.
-func (e *Engine) Fading() float64 {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.fadeLen <= 0 || e.fadeDone {
-		return -1
-	}
-	return math.Min(1, float64(e.samples-e.fadeFrom)/float64(e.fadeLen))
 }
 
 // deckGain is the old set's fade, 1 for every other track.

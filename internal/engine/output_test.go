@@ -13,8 +13,7 @@ import (
 // quietTone renders a held sine about 80 dB below full scale.
 func quietTone(e *Engine) []float64 {
 	e.Play()
-	e.Schedule(Hit{At: 0, Track: "s", Word: "a4", Gate: SampleRate * 3,
-		Params: synth.Params{Wave: "sine", Note: 81.3, Gain: 0.0003, Attack: 0.01}})
+	e.Schedule(Hit{At: 0, Track: "s", Word: "quiet", Params: synth.Params{Gain: 0.0003, Attack: 0.01}})
 	var out []float32
 	for i := 0; i < 200; i++ {
 		out = append(out, e.Render(480)...)

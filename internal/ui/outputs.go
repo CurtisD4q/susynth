@@ -29,12 +29,9 @@ func openOSC(addr string) (engine.Output, error) {
 	return o, nil
 }
 
-// oscSender is the output that sends what osc and osc_send in code make.
-func (a *App) oscSender() engine.Output { return osc.NewSender() }
-
 // applyOSCIn starts, moves or stops the OSC listener to match the
-// settings. It listens on this computer only. Each message becomes a cue
-// named as in Sonic Pi: "/osc:127.0.0.1:53000/trigger/kick".
+// settings. It listens on this computer only. Each message goes to the
+// set: /glicol sets numbers in the code (live.Seq.OSCIn).
 func (a *App) applyOSCIn() error {
 	want := a.cfg.OSCIn
 	if a.oscIn != nil && (!want || a.oscInPort != a.cfg.OSCInPort) {
@@ -54,9 +51,9 @@ func (a *App) applyOSCIn() error {
 		}
 		args := make([]string, len(m.Args))
 		for i, x := range m.Args {
-			args[i] = osc.Code(x)
+			args[i] = osc.Text(x)
 		}
-		seq.ExternalCue("/osc:"+from+m.Addr, args)
+		seq.OSCIn(m.Addr, args)
 	})
 	if err != nil {
 		return err
@@ -134,7 +131,7 @@ func (a *App) applyPlugins() {
 
 // applyLink joins or leaves the Link session to match the settings. While
 // joined, susynth-glicol's tempo and bar lines are the session's (see
-// live.Seq.SetLink), and code that says use_bpm :link plays in time with
+// live.Seq.SetLink), and a set that says // bpm link plays in time with
 // the other programs in it.
 func (a *App) applyLink() {
 	if a.lnk != nil && !a.cfg.Link {
@@ -220,8 +217,7 @@ func (a *App) setCaps() {
 }
 
 // applyMidiIn opens or closes the MIDI input to match the settings. Each
-// message becomes a cue named as in Sonic Pi:
-// "/midi:midic1d0:1/note_on" with the note and velocity.
+// message goes to the set (its // midi lines) and to what has been learnt.
 func (a *App) applyMidiIn() error {
 	want := paths.Expand(a.cfg.MidiIn)
 	if a.midiIn != nil && a.midiInPath != want {

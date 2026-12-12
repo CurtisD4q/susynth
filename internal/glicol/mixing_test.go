@@ -94,15 +94,15 @@ func TestSong(t *testing.T) {
 }
 
 func TestTakesAndFits(t *testing.T) {
-	code := "// record \\take 4 beats\n// fit \\loop_amen 2 beats\n// fit \\vox 8 beats tones\nb: seq 60 >> sp \\take // \\take here stays\nc: seq 60 >> sp \\loop_amen >> sp \\takeover"
+	code := "// record \\take 4 beats\n// fit \\guitar 2 beats\n// fit \\vox 8 beats tones\nb: seq 60 >> sp \\take // \\take here stays\nc: seq 60 >> sp \\guitar >> sp \\takeover"
 	if got := Takes(code); !reflect.DeepEqual(got, []Take{{"take", 4, 1}}) {
 		t.Errorf("%+v", got)
 	}
-	if got := Fits(code); !reflect.DeepEqual(got, []Fit{{"loop_amen", 2, false, 2}, {"vox", 8, true, 3}}) {
+	if got := Fits(code); !reflect.DeepEqual(got, []Fit{{"guitar", 2, false, 2}, {"vox", 8, true, 3}}) {
 		t.Errorf("%+v", got)
 	}
-	got := RenameSamples(code, map[string]string{"take": "take__r1", "loop_amen": "loop_amen__f2"})
-	want := "// record \\take 4 beats\n// fit \\loop_amen 2 beats\n// fit \\vox 8 beats tones\nb: seq 60 >> sp \\take__r1 // \\take here stays\nc: seq 60 >> sp \\loop_amen__f2 >> sp \\takeover"
+	got := RenameSamples(code, map[string]string{"take": "take__r1", "guitar": "guitar__f2"})
+	want := "// record \\take 4 beats\n// fit \\guitar 2 beats\n// fit \\vox 8 beats tones\nb: seq 60 >> sp \\take__r1 // \\take here stays\nc: seq 60 >> sp \\guitar__f2 >> sp \\takeover"
 	if got != want {
 		t.Errorf("got\n%s", got)
 	}
@@ -143,5 +143,19 @@ func TestLinkAndMidiComments(t *testing.T) {
 		if !strings.Contains(s, w) {
 			t.Errorf("no %q in\n%s", w, s)
 		}
+	}
+}
+
+// An effect Glicol has a node for is Glicol's: a comment that names it is
+// told which node.
+func TestGlicolsOwnEffectsAreNodes(t *testing.T) {
+	for _, n := range []string{"lpf", "hpf", "rlpf", "level", "pan", "mono", "ixi_techno", "record"} {
+		if IsFX(n) {
+			t.Errorf("%s is a built-in effect", n)
+		}
+	}
+	got := Mistakes("// keys through lpf cutoff 800\nkeys: saw 110 >> mul 0.1\n// bus wet hpf\n")
+	if len(got) != 2 || !strings.Contains(got[0].Text, ">> lpf 1000.0 1.0") || !strings.Contains(got[1].Text, ">> hpf") {
+		t.Errorf("mistakes: %v", got)
 	}
 }

@@ -7,7 +7,7 @@ One standalone Go binary: no cgo, no Rust, no browser and no external player pro
 It runs **Glicol's own engine** (Glicol 0.13.5, written in Rust), compiled to WebAssembly
 and kept in a sandbox, so a set sounds as it does on glicol.org. Around it is everything
 [susynth-sonicpi](https://github.com/CurtisD4q/susynth-sonicpi) has: a **mixing desk** with a
-track for every chain, a **piano roll** of every note, **Sonic Pi's samples**, **CLAP and VST3
+track for every chain, a **piano roll** of every note, **Glicol's own samples**, **CLAP and VST3
 plug-ins**, **SFZ instruments**, **MIDI and OSC**, live **audio input**, a **set list** for a
 show, and **Ableton Link** to keep time with others.
 
@@ -132,7 +132,7 @@ To **run** a prebuilt binary:
 | Operating system | Yes | Linux (x86-64 or ARM64): where susynth-glicol is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
-| Disk space | Yes | About 55 MB for the program (Sonic Pi's samples are built in), plus about 40 MB of cache, made when it is installed: Glicol's engine compiled for this computer. |
+| Disk space | Yes | About 22 MB for the program (Glicol's samples are built in), plus about 40 MB of cache, made when it is installed: Glicol's engine compiled for this computer. |
 | Rust, a browser, Glicol | No | Glicol's engine is built in. No other music software is needed. |
 | Your own samples | Optional | `.wav`, `.flac`, `.aiff`, `.mp3` or `.ogg` files in the samples folder. |
 | Plug-ins | Optional | CLAP plug-ins (Linux, macOS) and VST3 plug-ins (Linux). |
@@ -321,12 +321,13 @@ your set. `Esc` returns to the editor.
 `sp` plays a sample on each step of the `seq` before it:
 
 ```
-drums: seq 60 _ 60 _ >> sp \bd_haus >> mul 0.6
-break: seq 60 >> sp \loop_amen
+drums: seq 60 _ 60 _ >> sp \808bd >> mul 0.6
+riff: seq 60 >> sp \guitar
 ```
 
-* **Sonic Pi's samples** come with the program, by their Sonic Pi names: `\bd_haus`,
-  `\drum_snare_hard`, `\loop_amen` and the rest.
+* **Glicol's own samples** come with the program, by the names glicol.org gives them, so
+  code from there plays the same here: `\808bd`, `\808sd`, `\808ch`, `\clubkick`,
+  `\guitar`, `\moog`, `\pad` and the rest (54 of them; the Sounds page lists them all).
 * **Your own:** put `.wav`, `.flac`, `.aiff`, `.mp3` or `.ogg` files in the samples folder
   (shown on Settings; by default `~/.local/share/susynth-glicol/samples`). A folder `kit/`
   becomes `\kit` (its first file), `\kit_1`, `\kit_2`, … for the others.
@@ -338,9 +339,9 @@ break: seq 60 >> sp \loop_amen
 of beats, keeping its pitch:
 
 ```
-// fit \loop_amen 4 beats
+// fit \guitar 4 beats
 // fit \vocal 8 beats tones
-break: seq 60 >> sp \loop_amen
+riff: seq 60 >> sp \guitar
 ```
 
 It is cut at its hits and each hit's attack kept as recorded (good for drums), or with
@@ -471,8 +472,9 @@ effect plug-ins and what plays it.
   it ([MIDI learn](#midi-out-and-midi-learn)).
 * The **master** is last: its fader is Volume and its meter the output, and it says how many
   decibels the limiter is holding the mix down by. `Tab` moves to the master's controls:
-  Drive into the limiter, a high-pass and low-pass for the whole mix, mono, swapped channels
-  and the limiter switch.
+  Drive into the limiter, a high-pass and low-pass for the whole mix (in Hz, as Glicol's
+  `hpf` and `lpf`), mono, swapped channels and the limiter switch. A move writes them as
+  `// move BEAT mixer volume|drive|hpf|lpf|mono|swap|limiter VALUE` (hpf and lpf 0 is off).
 * On a smaller screen the desk slims, and below that each strip becomes a row.
 
 The limiter looks 1.5 ms ahead and turns the level down smoothly before a loud moment, so loud
@@ -503,8 +505,8 @@ they are ignored by Glicol on glicol.org.
 
 ### Built-in effects
 
-Sonic Pi's effects are built in, and a comment puts a chain through one, as it does a
-plug-in. Its options follow as words and numbers, with Sonic Pi's names:
+Effects that Glicol has no node for are built in, and a comment puts a chain through one,
+as it does a plug-in. Its options follow as words and numbers:
 
 ```
 // keys through reverb room 0.8 mix 0.5
@@ -516,10 +518,13 @@ keys: seq 60 _ 64 _ 67 _ _ _ >> trisynth 0.01 0.4 >> mul 0.3
 More lines, more effects, in the order of the lines, with plug-ins among them. The Sounds
 page lists them (reverb, echo, ping_pong, distortion, bitcrusher, flanger, wobble, slicer,
 tremolo, compressor, ring_mod, krush, octaver, pitch_shift and the rest) with an example
-each. Times are in beats, as in Sonic Pi: `phase 0.375` is three eighths of a beat at any
-tempo. An effect's own sound is joined to the chain's by `mix`, at each effect's usual
-amount unless the comment says. Glicol's own `lpf`, `plate` and `delayms` stay where they
-are, in the chain; these come after all of it.
+each. Times are in beats: `phase 0.375` is three eighths of a beat at any tempo.
+Frequencies are in Hz, as Glicol's own `lpf` takes them (`// bass through wobble cutoff_min
+200 cutoff_max 2000`), and a note is a MIDI note, as in a `seq`. An effect's own sound is
+joined to the chain's by `mix`, at each effect's usual amount unless the comment says.
+Glicol's own `lpf`, `hpf`, `plate`, `delayms`, `mul` and `pan` stay where they are, in the
+chain; these come after all of it, and a comment that names one of Glicol's (`// keys
+through lpf`) is told which node to use. The effects' sound was ported from Sonic Pi's.
 
 ### Send buses
 
@@ -712,7 +717,7 @@ a sound shaped by hand comes back.
 ```
 // drums through Dragonfly Hall Reverb
 // drums through Compressor Stereo          (more lines: more effects, in order)
-drums: seq 60 _ 60 _ >> sp \drum_snare_hard
+drums: seq 60 _ 60 _ >> sp \808sd
 ```
 
 The chain's sound, whatever plays it (Glicol, a plug-in or an SFZ instrument), goes through
@@ -823,8 +828,9 @@ the first take. Takes are kept while susynth-glicol runs, not with the set.
 
 ### OSC
 
-* With **OSC in** on (Settings), another program can set numbers in the code while it plays,
-  with Glicol's own kind of message:
+* With **OSC in** on (Settings), another program on this computer can set numbers in the
+  code while it plays, sending to port 8000 (Settings changes it), with Glicol's own kind of
+  message:
 
   ```
   /glicol/amp 0.2          the first number of ~amp (with ~amp: sig 0.5, the level it gives)
@@ -844,8 +850,8 @@ there, with these differences:
 * **Tempo** is a comment: `// bpm 140`. Glicol's own way of setting it is not used.
 * **Comments that mean something here**, all ignored by Glicol itself: `// bpm`, the plug-in
   and instrument lines (`plays`, `through`, `set`) and `// move`.
-* **Samples** are Sonic Pi's, by their names (`sp \bd_haus`), and your banks, not glicol.org's
-  own set.
+* **Samples** are glicol.org's own set, by their names (`sp \808bd`), and your banks. Glicol
+  on the web can also load samples dropped on it; here they go in the samples folder.
 * **Refused rather than failing:** code that would make the engine fail is refused before it
   is heard (`pan` with a number, in 0.13.5), and samples that are not numbers are played as
   silence.
@@ -1023,4 +1029,6 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 
 ## Licence
 
-MIT. Glicol is MIT; wazero is Apache-2.0.
+MIT. Glicol is MIT; wazero is Apache-2.0. Glicol's samples come from the Glicol repository
+(MIT), which took them from chaosprint's copy of the Dirt-Samples; that repository gives no
+licence of its own for the sounds (`internal/synth/glicol_samples/README.md`).

@@ -6,11 +6,8 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"strconv"
 	"strings"
-	"sync"
-	"time"
-
-	"github.com/susynth/susynth-glicol/internal/engine"
 )
 
 // Msg is one OSC message: an address and its arguments, each an int32,
@@ -165,123 +162,23 @@ func parse(b []byte, depth int) ([]Msg, error) {
 	return []Msg{m}, nil
 }
 
-// Typed encodes code's arguments ("i:3", "f:0.5", "s:text", "T:", "F:",
-// "N:") as an OSC message for addr.
-func Typed(addr string, args []string) []byte {
-	b := str(nil, addr)
-	tags := ","
-	var payload []byte
-	for _, a := range args {
-		t, v, _ := strings.Cut(a, ":")
-		switch t {
-		case "i":
-			var n int64
-			fmt.Sscan(v, &n)
-			tags += "i"
-			payload = binary.BigEndian.AppendUint32(payload, uint32(int32(n)))
-		case "f":
-			var f float64
-			fmt.Sscan(v, &f)
-			tags += "f"
-			payload = binary.BigEndian.AppendUint32(payload, math.Float32bits(float32(f)))
-		case "T", "F", "N":
-			tags += t
-		default:
-			tags += "s"
-			payload = str(payload, v)
-		}
-	}
-	return append(str(b, tags), payload...)
-}
-
-// Code is how an incoming argument is written for the sequencer: "i:3", "f:0.5", "s:text".
-func Code(a any) string {
+// Text is an incoming argument as plain text: 3, 0.5, a word.
+func Text(a any) string {
 	switch v := a.(type) {
-	case int32:
-		return fmt.Sprintf("i:%d", v)
-	case int64:
-		return fmt.Sprintf("i:%d", v)
+	case int32, int64:
+		return fmt.Sprintf("%d", v)
 	case float32:
-		return fmt.Sprintf("f:%g", v)
+		return strconv.FormatFloat(float64(v), 'g', -1, 32)
 	case float64:
-		return fmt.Sprintf("f:%g", v)
+		return strconv.FormatFloat(v, 'g', -1, 64)
 	case string:
-		return "s:" + strings.NewReplacer("\t", " ", "\n", " ").Replace(v)
+		return strings.NewReplacer("\t", " ", "\n", " ").Replace(v)
 	case bool:
-		if v {
-			return "T:"
-		}
-		return "F:"
-	case nil:
-		return "N:"
+		return strconv.FormatBool(v)
 	case []byte:
-		return fmt.Sprintf("s:(%d bytes)", len(v))
+		return fmt.Sprintf("(%d bytes)", len(v))
 	}
-	return "N:"
-}
-
-// Sender is the output that sends the OSC messages code makes, each at the
-// moment the music reaches it, to the host and port it names.
-type Sender struct {
-	mu    sync.Mutex
-	conns map[string]net.Conn
-	in    chan engine.Event
-	done  chan struct{}
-}
-
-// NewSender starts a sender.
-func NewSender() *Sender {
-	s := &Sender{conns: map[string]net.Conn{}, in: make(chan engine.Event, 4096), done: make(chan struct{})}
-	go s.loop()
-	return s
-}
-
-func (s *Sender) loop() {
-	defer close(s.done)
-	for ev := range s.in {
-		if d := time.Until(ev.At); d > 0 {
-			time.Sleep(d) // events arrive in time order, each a little ahead
-		}
-		s.send(ev.To, ev.Data)
-	}
-}
-
-func (s *Sender) send(to string, data []byte) {
-	s.mu.Lock()
-	c := s.conns[to]
-	if c == nil {
-		var err error
-		if c, err = net.Dial("udp", to); err != nil {
-			s.mu.Unlock()
-			return
-		}
-		s.conns[to] = c
-	}
-	s.mu.Unlock()
-	c.Write(data)
-}
-
-// Emit queues an OSC event without blocking; other events are ignored.
-func (s *Sender) Emit(ev engine.Event) {
-	if ev.Kind != engine.KindOSC {
-		return
-	}
-	select {
-	case s.in <- ev:
-	default:
-	}
-}
-
-// Close stops sending.
-func (s *Sender) Close() error {
-	close(s.in)
-	<-s.done
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, c := range s.conns {
-		c.Close()
-	}
-	return nil
+	return ""
 }
 
 // Server listens for OSC on UDP and hands each message on.
@@ -290,7 +187,7 @@ type Server struct {
 	done chan struct{}
 }
 
-// Listen starts listening on addr ("127.0.0.1:4560"). Each message comes
+// Listen starts listening on addr ("127.0.0.1:8000"). Each message comes
 // to got with the sender's address ("127.0.0.1:53000"), from another
 // goroutine.
 func Listen(addr string, got func(from string, m Msg)) (*Server, error) {

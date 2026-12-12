@@ -65,9 +65,9 @@ func TestBuses(t *testing.T) {
 // another chain plays, and a compressor listening to it does too.
 func TestChainEffectsAndDucking(t *testing.T) {
 	plain := rmsOf(t, kickAndPad, 2)
-	halved := rmsOf(t, kickAndPad+"// pad through level amp 0.5\n", 2)
+	halved := rmsOf(t, kickAndPad+"// pad through tremolo depth 0 amp 0.5\n", 2)
 	if r := halved["pad"] / plain["pad"]; r < 0.4 || r > 0.6 {
-		t.Errorf("through level amp 0.5: %v of the pad", r)
+		t.Errorf("through tremolo amp 0.5: %v of the pad", r)
 	}
 	ducked := rmsOf(t, kickAndPad+"// pad ducks under kick 0.9\n", 2)
 	if r := ducked["pad"] / plain["pad"]; r > 0.8 || r < 0.05 {

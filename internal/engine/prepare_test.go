@@ -9,22 +9,18 @@ import (
 
 // Scheduling makes the voice and the effect ahead of time, and the render
 // uses them: it asks for no voice or effect of its own.
-func TestScheduleMakesVoicesAndEffectsAhead(t *testing.T) {
+func TestScheduleMakesVoicesAhead(t *testing.T) {
 	e := New()
 	hs := e.prepare([]Hit{
 		{At: 100, Track: "a", Word: "bd"},
-		{At: 0, Track: "a", Unit: &UnitOp{Op: "open", ID: 7, Name: "echo", Opts: map[string]float64{"phase": 0.25}}},
-		{At: 200, Track: "a", Unit: &UnitOp{Op: "close", ID: 7}},
+		{At: 200, Track: "a", Mix: MixerSet{"volume": 0.5}},
 		{At: 300, Track: "a", Word: "no such sound"},
 	})
-	if hs[0].proc == nil || hs[0].procBPM != e.BPM() {
-		t.Errorf("the echo was not made ahead: %v at %v bpm", hs[0].proc, hs[0].procBPM)
+	if hs[0].voice == nil {
+		t.Error("the sample's voice was not made ahead")
 	}
-	if hs[1].voice == nil {
-		t.Error("the drum's voice was not made ahead")
-	}
-	if hs[2].proc != nil || hs[3].voice != nil {
-		t.Error("something was made for a close, or for a sound there is not")
+	if hs[1].voice != nil || hs[2].voice != nil {
+		t.Error("something was made for a move, or for a sound there is not")
 	}
 }
 
@@ -60,12 +56,7 @@ func TestMakingSoundsFromTwoThreads(t *testing.T) {
 					f.Process(out, in)
 				}
 			}
-			for i, s := range synth.SonicSynths {
-				if v, err := synth.New("c4", SampleRate, 0, 2000, synth.Params{Gain: 1, Wave: s.Wave}, uint32(i)); err == nil {
-					v.Next()
-				}
-			}
-			for _, w := range []string{"bd", "sn", "hh", "cp"} {
+			for _, w := range []string{"bd", "hh", "60", synth.Click} {
 				if v, err := synth.New(w, SampleRate, 0, 2000, synth.Params{Gain: 1}, 1); err == nil {
 					v.Next()
 				}

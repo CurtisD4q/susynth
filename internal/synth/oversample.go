@@ -2,26 +2,13 @@ package synth
 
 import (
 	"math"
-	"strconv"
 	"sync"
 )
 
-// Saturating stages (distortion, krush, tanh, and the drive in a few synths)
-// make harmonics far above the top of the audio band, which fold back down as
-// harsh, unrelated tones. An oversampler runs just that stage at a higher
-// rate, removes everything above the audio band, and comes back down.
-//
-// osStages is how many 2x stages it uses: 2 (4x) normally. It is a string so
-// a measurement build can set it with -ldflags -X (0: off, 4: 16x).
-var osStages = "2"
-
-func oversampleStages() int {
-	n, err := strconv.Atoi(osStages)
-	if err != nil || n < 0 {
-		return 71
-	}
-	return n
-}
+// Saturating stages (distortion, krush, tanh) make harmonics far above
+// the top of the audio band, which fold back down as harsh, unrelated
+// tones. An oversampler runs just that stage at a higher rate, removes
+// everything above the audio band, and comes back down.
 
 // halfband filters are the up- and down-sampling filters of one 2x stage:
 // Kaiser-windowed, linear phase, cutting at a quarter of their rate.
@@ -155,8 +142,6 @@ type oversampler struct {
 // samples at the base rate): after that many zeros every filter holds its
 // steady state, so skipping the work changes nothing.
 const quietAfter = 128
-
-func newOversampler() *oversampler { return newOversamplerN(oversampleStages()) }
 
 // newOversamplerN runs at 2^stages times the rate.
 func newOversamplerN(stages int) *oversampler {

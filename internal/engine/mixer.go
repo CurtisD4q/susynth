@@ -2,27 +2,29 @@ package engine
 
 import "math"
 
-// The master mixer is Sonic Pi's: everything is summed, pushed by the drive
-// (pre_amp) into a limiter, and then the volume (amp) fader sets how loud it
-// comes out. It can also high-pass and low-pass the whole mix, fold it to
-// mono or swap its channels, as set_mixer_control! does.
+// The master mixer: everything is summed, pushed by the drive into a
+// limiter, and then the volume fader sets how loud it comes out. It can
+// also high-pass and low-pass the whole mix, in Hz as Glicol's own hpf and
+// lpf are, fold it to mono or swap its channels. Code moves it with
+// "// move BEAT mixer CONTROL VALUE" (MixerSet names the controls).
 
 // Mixer is the master mixer's settings. The zero value is not the default:
 // use DefaultMixer.
 type Mixer struct {
-	PreAmp        float64 // drive into the limiter; 1 is unity (set_drive! 0.5)
-	Amp           float64 // the fader after the limiter, 0..1 (set_volume!)
-	HPF           float64 // high-pass cutoff as a MIDI note; 0 is off
-	LPF           float64 // low-pass cutoff as a MIDI note; 135.5 is off
+	PreAmp        float64 // drive into the limiter as a gain; 1 is unity (drive 0.5)
+	Amp           float64 // the volume fader after the limiter, 0..1
+	HPF           float64 // high-pass cutoff in Hz; 0 is off
+	LPF           float64 // low-pass cutoff in Hz; 0 is off
 	ForceMono     bool
 	InvertStereo  bool
 	LimiterBypass bool
 }
 
-// DefaultMixer is the mixer Sonic Pi starts with.
-var DefaultMixer = Mixer{PreAmp: 1, Amp: 1, LPF: 135.5}
+// DefaultMixer is the mixer at start-up.
+var DefaultMixer = Mixer{PreAmp: 1, Amp: 1}
 
-// DriveToPreAmp is Sonic Pi's drive mapping: 0 is a quarter, 0.5 unity, 1 four times.
+// DriveToPreAmp is the drive control's gain: 0 is a quarter, 0.5 unity, 1
+// four times.
 func DriveToPreAmp(drive float64) float64 {
 	return 0.25 * math.Pow(16, math.Max(0, math.Min(1, drive)))
 }
@@ -33,36 +35,38 @@ func PreAmpToDrive(pre float64) float64 {
 }
 
 // MixerSet is a change to the mixer: only the keys present are changed.
+// The keys are the controls as code names them: volume (0..1), drive
+// (0..1, 0.5 unity), hpf and lpf (Hz, 0 off), mono, swap and limiter (1
+// on, 0 off), and reset.
 type MixerSet map[string]float64
 
-// Apply returns m with the change made, clamped as Sonic Pi clamps.
+// MixerControls are the names MixerSet takes.
+var MixerControls = []string{"volume", "drive", "hpf", "lpf", "mono", "swap", "limiter", "reset"}
+
+// Apply returns m with the change made, each control kept in its range.
 func (m Mixer) Apply(s MixerSet) Mixer {
+	hz := func(v float64) float64 {
+		if v <= 0 {
+			return 0
+		}
+		return math.Max(10, math.Min(v, 20000))
+	}
 	for k, v := range s {
 		switch k {
+		case "volume", "amp":
+			m.Amp = math.Max(0, math.Min(v, 1))
 		case "drive":
 			m.PreAmp = DriveToPreAmp(v)
-		case "pre_amp":
-			m.PreAmp = math.Max(0, math.Min(v, 16))
-		case "amp", "volume":
-			m.Amp = math.Max(0, math.Min(v, 1))
 		case "hpf":
-			m.HPF = math.Max(0, math.Min(v, 135.5))
-		case "hpf_bypass":
-			if v != 0 {
-				m.HPF = 0
-			}
+			m.HPF = hz(v)
 		case "lpf":
-			m.LPF = math.Max(0, math.Min(v, 135.5))
-		case "lpf_bypass":
-			if v != 0 {
-				m.LPF = 135.5
-			}
-		case "force_mono":
+			m.LPF = hz(v)
+		case "mono":
 			m.ForceMono = v != 0
-		case "invert_stereo":
+		case "swap":
 			m.InvertStereo = v != 0
-		case "limiter_bypass":
-			m.LimiterBypass = v != 0
+		case "limiter":
+			m.LimiterBypass = v == 0
 		case "reset":
 			m = DefaultMixer
 		}
@@ -119,7 +123,7 @@ func (s *mixerState) process(mix []float32) {
 	}
 	if m.HPF > 0 && (!s.hpOn || s.hpAt != m.HPF) {
 		keep := s.hp
-		c := butter(midiHz(m.HPF), true)
+		c := butter(m.HPF, true)
 		s.hp = [2]mixBiquad{c, c}
 		if s.hpOn {
 			for i := range s.hp {
@@ -130,9 +134,9 @@ func (s *mixerState) process(mix []float32) {
 	} else if m.HPF == 0 {
 		s.hpOn = false
 	}
-	if m.LPF < 135 && (!s.lpOn || s.lpAt != m.LPF) {
+	if m.LPF > 0 && (!s.lpOn || s.lpAt != m.LPF) {
 		keep := s.lp
-		c := butter(midiHz(m.LPF), false)
+		c := butter(m.LPF, false)
 		s.lp = [2]mixBiquad{c, c}
 		if s.lpOn {
 			for i := range s.lp {
@@ -140,7 +144,7 @@ func (s *mixerState) process(mix []float32) {
 			}
 		}
 		s.lpOn, s.lpAt = true, m.LPF
-	} else if m.LPF >= 135 {
+	} else if m.LPF == 0 {
 		s.lpOn = false
 	}
 	const glide = 1 / (0.02 * SampleRate)
@@ -256,8 +260,6 @@ func clip1(v float32) float32 {
 	}
 	return v
 }
-
-func midiHz(n float64) float64 { return 440 * math.Pow(2, (n-69)/12) }
 
 // SetMixer changes the master mixer now.
 func (e *Engine) SetMixer(s MixerSet) {

@@ -144,7 +144,8 @@ func TestSilenceTrack(t *testing.T) {
 }
 
 func TestStepDisplayShowsTheCurrentBar(t *testing.T) {
-	e := New() // 60 bpm: a bar is 4 s = 192000 frames, a cell 12000
+	e := New()
+	e.SetBPM(60) //: a bar is 4 s = 192000 frames, a cell 12000
 	e.Play()
 	e.ThreadStarted("drums", true)
 	e.Schedule(hit(0, "drums", "bd"), hit(48000, "drums", "sn"), hit(96000, "drums", "bd"))
@@ -215,19 +216,6 @@ func TestBarCounterFollowsBPM(t *testing.T) {
 	}
 }
 
-func TestAuditionWorksWhileStopped(t *testing.T) {
-	e := New()
-	if err := e.Audition("bd", synth.Params{}, 0); err != nil {
-		t.Fatal(err)
-	}
-	if r := rms(e.Render(4800), 0, 4800); r < 100 {
-		t.Errorf("audition silent: %.1f", r)
-	}
-	if err := e.Audition("nope", synth.Params{}, 0); err == nil {
-		t.Error("unknown sound should error")
-	}
-}
-
 type recorder struct {
 	mu  sync.Mutex
 	evs []Event
@@ -294,7 +282,8 @@ func TestOutputsGetNotesClockAndStart(t *testing.T) {
 }
 
 func TestRollKeepsNotesWithPitchAndLength(t *testing.T) {
-	e := New() // 60 bpm: one beat = 48000 frames
+	e := New()
+	e.SetBPM(60) //: one beat = 48000 frames
 	e.Play()
 	e.ThreadStarted("melody", true)
 	e.ThreadStarted("drums", true)
@@ -319,32 +308,5 @@ func TestRollKeepsNotesWithPitchAndLength(t *testing.T) {
 	e.Hush()
 	if n := len(e.Roll(4, 4).Notes); n != 0 {
 		t.Errorf("hush should clear the roll, %d left", n)
-	}
-}
-
-// A raw MIDI message reaches the outputs on time and makes no sound.
-func TestRawMIDIReachesOutputs(t *testing.T) {
-	e := New()
-	e.SetBPM(120)
-	rec := &recorder{}
-	e.SetOutputs([]Output{rec})
-	e.mu.Lock()
-	e.wallBegin, e.samplesAtBegin = time.Now(), 0
-	e.mu.Unlock()
-	e.Play()
-	e.Schedule(Hit{At: 4800, Raw: []byte{0x90, 60, 100}})
-	for i := 0; i < 50; i++ {
-		e.Render(480)
-	}
-	if n := rec.kinds(KindRaw); n != 1 {
-		t.Fatalf("want 1 raw message, got %d", n)
-	}
-	for _, ev := range rec.evs {
-		if ev.Kind == KindRaw && (len(ev.Data) != 3 || ev.Data[0] != 0x90 || ev.Data[2] != 100) {
-			t.Errorf("data %v", ev.Data)
-		}
-	}
-	if n := rec.kinds(KindNote); n != 0 {
-		t.Errorf("a MIDI message was heard as %d notes", n)
 	}
 }

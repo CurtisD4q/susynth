@@ -9,6 +9,7 @@ import (
 
 func TestLiveMovesGoInTheJournal(t *testing.T) {
 	e := New()
+	e.SetBPM(60)
 	e.Play()
 	e.ThreadStarted("drums", true)
 	e.ThreadStarted("bass", true)

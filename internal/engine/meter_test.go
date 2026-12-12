@@ -72,8 +72,8 @@ func TestClipAndLimiterAreReported(t *testing.T) {
 	e.Play()
 	e.ThreadStarted("hot", true)
 	for i := 0; i < 5; i++ { // one voice is held under full scale; five together are not
-		e.Schedule(Hit{At: 0, Track: "hot", Word: "a4", Gate: SampleRate / 2,
-			Params: synth.Params{Wave: "sine", Note: 69, Gain: 60, Attack: 0.01, Release: 0.01}})
+		e.Schedule(Hit{At: 0, Track: "hot", Word: "a4",
+			Params: synth.Params{Gain: 60, Attack: 0.01, Held: 0.5, Release: 0.01}})
 	}
 	renderSecs(e, 0.4)
 	v := e.Snapshot()

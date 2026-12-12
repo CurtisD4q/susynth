@@ -30,7 +30,7 @@ func TestPlayheadAllowsForDelayCompensation(t *testing.T) {
 	e := New()
 	e.samples, e.lead = SampleRate, SampleRate/10
 	before := e.Heard()
-	e.pdcIn = SampleRate / 100
+	e.chainLate = SampleRate / 100
 	if d := before - e.Heard(); math.Abs(d-0.01) > 1e-9 {
 		t.Fatalf("the playhead moved %v s back, want 0.01", d)
 	}

@@ -56,7 +56,7 @@ func TestFitASample(t *testing.T) {
 	s := New(engine.New(), testCache)
 	defer s.Close()
 	<-s.Ready()
-	code := "// fit \\loop_amen 2 beats\nb: seq 60 >> sp \\loop_amen"
+	code := "// fit \\guitar 2 beats\nb: seq 60 >> sp \\guitar"
 	s.Eng.SetBPM(120)
 	gl, extra, notes := s.prepareSamples(code, false)
 	if len(notes) > 0 || len(extra) != 1 {

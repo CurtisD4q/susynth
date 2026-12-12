@@ -28,5 +28,5 @@
                                                 │
                                                 │
                                                 │
-  play  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                                                no audio
+  play  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                               no audio
 

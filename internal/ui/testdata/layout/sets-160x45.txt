@@ -41,5 +41,5 @@
                                                                                        │
                                                                                        │
                                                                                        │
-  sets  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                                                                                                  no audio
+  sets  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                                                                                 no audio
 

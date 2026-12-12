@@ -9,7 +9,7 @@ import (
 )
 
 // A chain's sound can go through effects in order (// lead through …):
-// effect plug-ins, the built-in effects (Sonic Pi's), and a duck that
+// effect plug-ins, the built-in effects (susynth-glicol's), and a duck that
 // turns it down as another chain plays. Some of its sound can also be sent
 // to a bus: an effect of its own, heard on a track of its own, that any
 // chain sends a share of its sound to.
@@ -119,6 +119,7 @@ func (e *Engine) builtinFX(st *fxState, name string, opts map[string]float64, on
 	if o == nil {
 		o = map[string]float64{}
 	}
+	synth.FXFromHz(o) // code says Hz, as Glicol's filters do
 	if _, ok := o["mix"]; !ok && onBus {
 		o["mix"] = 1
 	}
@@ -135,9 +136,9 @@ func (e *Engine) builtinFX(st *fxState, name string, opts map[string]float64, on
 	return st
 }
 
-// runBuiltin puts buf through a built-in effect, as Sonic Pi's with_fx
-// does it: the effect hears the sound at Sonic Pi's levels, and an
-// equal-power cross-fade (mix) joins the sound to what it makes. key is
+// runBuiltin puts buf through a built-in effect: the effect hears the
+// sound at the level its DSP was made for (fxLevel), and an equal-power
+// cross-fade (mix) joins the sound to what it makes. key is
 // the sound it listens to instead (sidechain), or nil.
 func runBuiltin(st *fxState, buf, key []float32) {
 	if st == nil || st.proc == nil {
@@ -148,14 +149,14 @@ func runBuiltin(st *fxState, buf, key []float32) {
 	}
 	dry, wet := st.dry[:len(buf)], st.wet[:len(buf)]
 	for i, x := range buf {
-		dry[i] = x * float32(spLevel)
+		dry[i] = x * float32(fxLevel)
 	}
 	if k, ok := st.proc.(synth.Keyed); ok {
 		k.SetKey(key)
 	}
 	st.proc.Process(wet, dry)
 	th := st.mix * math.Pi / 2
-	cd, cw, amp, up := float32(math.Cos(th)), float32(math.Sin(th)), float32(st.amp), float32(1/spLevel)
+	cd, cw, amp, up := float32(math.Cos(th)), float32(math.Sin(th)), float32(st.amp), float32(1/fxLevel)
 	for i := range buf {
 		buf[i] = (buf[i]*cd + wet[i]*up*cw) * amp
 	}
@@ -228,7 +229,7 @@ func (e *Engine) keepKey(name string, buf []float32) {
 		level = float32(t.level)
 	}
 	for i, x := range buf {
-		k[i] = x * level * float32(spLevel)
+		k[i] = x * level * float32(fxLevel)
 	}
 	e.chainKeys[name] = k
 	e.keysAt[name] = e.samples

@@ -170,7 +170,7 @@ func TestAChangeWaitsForTheBarAndStopStartsAgain(t *testing.T) {
 }
 
 func TestSonicPiSamplesPlayInGlicol(t *testing.T) {
-	out, notes, _ := render(t, `kick: seq 60 _ 60 _ >> sp \bd_haus >> mul 0.8`, 1.5)
+	out, notes, _ := render(t, `kick: seq 60 _ 60 _ >> sp \808bd >> mul 0.8`, 1.5)
 	for _, n := range notes {
 		if n.Kind == "err" {
 			t.Fatalf("%+v", n)

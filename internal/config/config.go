@@ -37,9 +37,9 @@ type Config struct {
 	Input       bool   `json:"audio_input"`    // live audio in, for sound_in and live_audio
 	OSC         bool   `json:"osc_enabled"`    // send notes to SuperDirt
 	OSCAddr     string `json:"osc_addr"`       // host:port
-	OSCIn       bool   `json:"osc_in"`         // take OSC messages in as cues (sync "/osc*/…")
+	OSCIn       bool   `json:"osc_in"`         // take OSC messages in: /glicol sets numbers in the code
 	PluginDirs  string `json:"plugin_dirs"`    // extra folders of CLAP plug-ins, as in a PATH
-	OSCInPort   int    `json:"osc_in_port"`    // the port they come in on (Sonic Pi's is 4560)
+	OSCInPort   int    `json:"osc_in_port"`    // the port they come in on
 	MidiDev     string `json:"midi_device"`    // raw MIDI device path, "" = off
 	MidiClock   bool   `json:"midi_clock"`     // send clock/start/stop to the MIDI device
 	Link        bool   `json:"link"`           // keep time with other Link programs on the network
@@ -62,7 +62,7 @@ type Config struct {
 // Default returns first-run settings.
 func Default() Config {
 	return Config{Theme: "default-dark", Sink: "auto", BPM: 120, AutoLoad: true, Hints: true, FrameHz: 60, ChangeOn: "bar",
-		Internal: true, OSCAddr: "127.0.0.1:57120", OSCInPort: 4560, MidiClock: true}
+		Internal: true, OSCAddr: "127.0.0.1:57120", OSCInPort: 8000, MidiClock: true}
 }
 
 func file() string { return filepath.Join(paths.ConfigDir(), "config.json") }

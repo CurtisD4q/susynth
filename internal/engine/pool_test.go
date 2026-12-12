@@ -39,19 +39,13 @@ func TestSharedRenderIsTheSame(t *testing.T) {
 		for _, tr := range []string{"a", "b", "c"} {
 			e.ThreadStarted(tr, true)
 		}
-		e.Schedule(
-			Hit{At: 0, Track: "a", Unit: &UnitOp{Op: "open", ID: 1, Name: "reverb", Opts: map[string]float64{"room": 0.8}}},
-			Hit{At: 0, Track: "a", Unit: &UnitOp{Op: "open", ID: 2, Parent: 1, Name: "echo", Opts: map[string]float64{"phase": 0.1}}},
-			Hit{At: 0, Track: "b", Unit: &UnitOp{Op: "open", ID: 3, Name: "distortion"}},
-			Hit{At: 0, Track: "b", Unit: &UnitOp{Op: "open", ID: 4, Name: "flanger"}},
-		)
 		for i := 0; i < 40; i++ {
 			at := int64(i) * 2400
 			e.Schedule(
-				Hit{At: at, Track: "a", Word: "60", Gate: 9600, Bus: 2, Params: synth.Params{Wave: "supersaw", Gain: 0.3, Release: 0.2}},
-				Hit{At: at + 100, Track: "a", Word: "67", Gate: 4800, Bus: 1, Params: synth.Params{Wave: "piano", Gain: 0.3}},
-				Hit{At: at, Track: "b", Word: "40", Gate: 2400, Bus: 3, Params: synth.Params{Wave: "tb303", Gain: 0.4}},
-				Hit{At: at + 50, Track: "b", Word: "72", Gate: 2400, Bus: 4, Params: synth.Params{Wave: "prophet", Gain: 0.3}},
+				Hit{At: at, Track: "a", Word: "60", Params: synth.Params{Gain: 0.3, Held: 0.2, Release: 0.2}},
+				Hit{At: at + 100, Track: "a", Word: "67", Params: synth.Params{Gain: 0.3, Speed: 1.5}},
+				Hit{At: at, Track: "b", Word: "40", Params: synth.Params{Gain: 0.4, Held: 0.05}},
+				Hit{At: at + 50, Track: "b", Word: "72", Params: synth.Params{Gain: 0.3, Pan: -0.5}},
 				Hit{At: at, Track: "c", Word: "bd", Params: synth.Params{Gain: 1}},
 			)
 		}

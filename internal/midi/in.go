@@ -4,12 +4,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 )
 
-// Message is one MIDI message from a device, as Sonic Pi names it:
+// Message is one MIDI message from a device:
 // note_on, note_off, control_change, program_change, pitch_bend,
 // channel_pressure or poly_pressure, with its channel (1-16) and values.
 type Message struct {
@@ -91,17 +90,7 @@ func message(status byte, d []byte) Message {
 	return m
 }
 
-// Cue is the cue Ruby gets for this message from port, as Sonic Pi names
-// it ("/midi:midic1d0:1/note_on"), and its values typed as OSC's are ("i:60").
-func (m Message) Cue(port string) (path string, args []string) {
-	args = make([]string, len(m.Values))
-	for i, v := range m.Values {
-		args[i] = "i:" + strconv.Itoa(v)
-	}
-	return "/midi:" + port + ":" + strconv.Itoa(m.Channel) + "/" + m.Kind, args
-}
-
-// PortName is the name a device's messages are cued under: its file name,
+// PortName is the name a device goes by: its file name,
 // lower case ("midic1d0").
 func PortName(path string) string {
 	return strings.ToLower(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))

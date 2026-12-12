@@ -2,7 +2,7 @@ package synth
 
 import "math"
 
-// More of Sonic Pi's effects: distortions, filters, levels, modulators.
+// More of the built-in effects: distortions, filters, levels, modulators.
 
 // simple makes an effect from its options (with defaults), a per-channel
 // state and the sound it makes.

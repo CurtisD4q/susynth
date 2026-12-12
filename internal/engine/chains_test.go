@@ -185,7 +185,7 @@ func TestChainNotesReachTheOutputs(t *testing.T) {
 	if len(notes) != 2 {
 		t.Fatalf("notes out: %+v", notes)
 	}
-	if n := notes[0]; n.Word != "60" || n.Params.Wave != "saw" || n.Dur != 250*time.Millisecond || n.Track == 0 {
+	if n := notes[0]; n.Word != "60" || n.Params.Wave != "sawsynth" || n.Dur != 250*time.Millisecond || n.Track == 0 {
 		t.Errorf("the lead's note: %+v", n)
 	}
 	if n := notes[1]; n.Word != "808cp" || n.Track == notes[0].Track {
@@ -409,7 +409,7 @@ func TestSFZChainsGoThroughTheirEffects(t *testing.T) {
 	}
 }
 
-// A chain's notes show in its Tracks steps as Sonic Pi's loops' do: a
+// A chain's notes show in its Tracks steps: a
 // drum's or sample's first letter, or the note's name, and the track says
 // what it last played.
 func TestChainStep(t *testing.T) {
@@ -420,7 +420,8 @@ func TestChainStep(t *testing.T) {
 	}{
 		{ChainNote{Voice: "bd", Note: 60}, 'b', "bd"},
 		{ChainNote{Voice: "hh", Note: 60}, 'h', "hh"},
-		{ChainNote{Voice: "sp:drum_snare_hard", Note: 60}, 'd', "@sp.drum_snare_hard"},
+		{ChainNote{Voice: "sp:808sd", Note: 60}, 's', "@sp.808sd"},
+		{ChainNote{Voice: "sp:guitar", Note: 60}, 'g', "@sp.guitar"},
 		{ChainNote{Voice: "sawsynth", Note: 36}, 'c', "36"},
 		{ChainNote{Voice: "squsynth", Note: 75}, 'e', "75"},
 		{ChainNote{Voice: "trisynth", Note: 64.02}, 'e', "64"},

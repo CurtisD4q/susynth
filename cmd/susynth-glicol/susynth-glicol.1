@@ -267,11 +267,11 @@ in Settings first.
 The tempo, in a comment on a line of its own: Glicol has no word for it. A set
 without one plays at the tempo in Settings (120 to begin with).
 .TP
-.B "beat: seq 60 _ 60 60 >> sp \\bd_haus"
+.B "beat: seq 60 _ 60 60 >> sp \e808bd"
 A sample for each step:
 .B sp
-plays one of Sonic Pi's samples, which come with the program, or a bank from your
-samples folder.
+plays one of Glicol's own samples (the ones glicol.org loads), which come
+with the program, or a bank from your samples folder.
 .PP
 The Sounds page lists every node and sample, with an example that plays as it is.
 Enter plays two bars of the example, made by Glicol on the side; i puts it in the set.
@@ -284,8 +284,8 @@ Glicol 0.13.5 fails on
 .B pan
 with a number, so that is refused.
 .SH EFFECTS, BUSES, SONGS AND TAKES
-Sonic Pi's effects are built in, and comments put chains through them and make
-buses:
+Effects Glicol has no node for are built in (times in beats, frequencies in
+Hz), and comments put chains through them and make buses:
 .TP
 .B "// keys through reverb room 0.8 mix 0.5"
 The chain's sound goes through a built-in effect, with its options as words and
@@ -333,7 +333,7 @@ with the beat;
 .B "sp \etake"
 plays it, and silence until it is whole.
 .TP
-.B "// fit \eloop_amen 4 beats"
+.B "// fit \eguitar 4 beats"
 The sample stretched to 4 beats at the tempo, keeping its pitch: cut at its
 hits, or with
 .B tones

@@ -4,7 +4,7 @@ import "math"
 
 // Meter is a level as a mixing desk shows it. 1 is full scale; a track's
 // level is what it sends to the mix (after its fader and mute, before its
-// filter and its with_fx effects).
+// filter and its effects).
 type Meter struct {
 	Peak float64 // the loudest sample lately, falling back at 20 dB a second
 	RMS  float64 // the average level over about a third of a second

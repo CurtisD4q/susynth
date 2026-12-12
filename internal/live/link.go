@@ -27,9 +27,8 @@ const linkTolerance = 0.0007
 //
 // Following means the engine's beat grid is the session's: its tempo, and
 // its beats less a whole number of bars (so susynth-glicol still counts its own
-// bars from 1). Code that keeps to the grid (use_bpm :link) is then in time
-// with every peer; code with a tempo of its own (use_bpm 120) is not, as in
-// Sonic Pi.
+// bars from 1). A set that keeps to the grid (// bpm link) is then in time
+// with every peer; one with a tempo of its own (// bpm 120) is not.
 func (s *Seq) SetLink(l Session, quantum float64) {
 	if quantum <= 0 {
 		quantum = engine.BeatsPerCycle

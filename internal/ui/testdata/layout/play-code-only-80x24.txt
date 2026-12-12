@@ -20,5 +20,5 @@
 
 
 
-  play  ▶ 60  1 ●○○○  rec off                              code only  no audio
+  play  ▶ 120  1 ●○○○  rec off                             code only  no audio
 

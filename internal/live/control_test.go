@@ -23,20 +23,20 @@ func TestMidiAndLinkComments(t *testing.T) {
 	if l := levels(s)["tone"]; l > 1e-3 {
 		t.Fatalf("tone before the knob: %v", l)
 	}
-	s.ExternalCue("/midi:dev:1/control_change", []string{"i:74", "i:127"})
+	s.MidiIn("control_change", 1, []int{74, 127})
 	play(s, 0.6)
 	if l := levels(s)["tone"]; l < 0.05 {
 		t.Errorf("the knob did not bring the tone up: %v", l)
 	}
-	s.ExternalCue("/midi:dev:3/note_on", []string{"i:37", "i:100"})
-	s.ExternalCue("/midi:dev:3/note_off", []string{"i:37", "i:0"})
+	s.MidiIn("note_on", 3, []int{37, 100})
+	s.MidiIn("note_off", 3, []int{37, 0})
 	play(s, 0.1)
 	for _, tr := range s.Eng.Snapshot().Tracks {
 		if tr.Name == "pad" && !tr.Mute {
 			t.Error("note 37 did not mute the pad")
 		}
 	}
-	s.ExternalCue("/midi:dev:3/note_on", []string{"i:37", "i:100"})
+	s.MidiIn("note_on", 3, []int{37, 100})
 	play(s, 0.1)
 	for _, tr := range s.Eng.Snapshot().Tracks {
 		if tr.Name == "pad" && tr.Mute {

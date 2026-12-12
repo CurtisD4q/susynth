@@ -193,30 +193,18 @@ func FromPlayed(played []engine.Played, bpm float64, order []string) (notes []No
 }
 
 // drumNote is the General MIDI drum a drum or sample name means: bd, sn
-// and hh, and samples named for a drum (bd_haus, drum_snare_hard,
-// drum_cymbal_closed, 808cp…).
+// and hh, and samples named for a drum (Glicol's 808bd, 808sd, kick1,
+// snare2, closedhh…).
 func drumNote(name string) (int, bool) {
 	name = strings.ToLower(name)
 	if n, ok := gmDrums[name]; ok {
 		return n, true
 	}
-	// whole words for the short names (808bd is 808 and bd), anywhere
-	// for the longer ones
+	// the words of a name, its digits left out: 808bd is bd, snare2 snare
 	words := strings.FieldsFunc(name, func(r rune) bool { return r < 'a' || r > 'z' })
 	for _, w := range words {
 		if n, ok := gmDrums[w]; ok {
 			return n, true
-		}
-	}
-	for _, d := range []struct {
-		part string
-		note int
-	}{
-		{"drum_bass", 36}, {"bass_hard", 36}, {"bass_soft", 36}, {"snare", 38},
-		{"cymbal_open", 46}, {"cymbal_closed", 42}, {"cymbal", 49}, {"tom", 45},
-	} {
-		if strings.Contains(name, d.part) {
-			return d.note, true
 		}
 	}
 	return 0, false

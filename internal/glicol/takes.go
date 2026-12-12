@@ -9,7 +9,7 @@ import (
 // Samples can come from the room and be fitted to the tempo, by comments:
 //
 //	// record \take 4 beats        4 beats of live input, from the next bar
-//	// fit \loop_amen 4 beats       the sample stretched to 4 beats, at the tempo
+//	// fit \guitar 4 beats          the sample stretched to 4 beats, at the tempo
 //	// fit \vocal 8 beats tones     stretched as a melody (not cut at its hits)
 //
 // A recording is made when the line is new or changed; until it is, the

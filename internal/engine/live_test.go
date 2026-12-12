@@ -97,27 +97,3 @@ func TestOldSetFadesAndNewTracksStartMuted(t *testing.T) {
 		t.Error("FadeDone should report once")
 	}
 }
-
-func TestLitLinesAreWhatIsSoundingNow(t *testing.T) {
-	e := New()
-	e.Play()
-	e.ThreadStarted("a", true)
-	e.ThreadStarted("old/b", true)
-	h := hit(SampleRate/20, "a", "bd")
-	h.Line, h.Run = 5, 2
-	o := hit(SampleRate/20, "old/b", "bd")
-	o.Line, o.Run = 9, 1
-	e.Schedule(h, o)
-	if l := e.LitLines(0.2); len(l) != 0 {
-		t.Fatalf("lit before it played: %+v", l)
-	}
-	render(e, 0.1)
-	l := e.LitLines(0.2)
-	if len(l) != 1 || l[0].Line != 5 || l[0].Run != 2 {
-		t.Fatalf("lit %+v", l)
-	}
-	render(e, 0.5)
-	if l := e.LitLines(0.2); len(l) != 0 {
-		t.Fatalf("still lit: %+v", l)
-	}
-}

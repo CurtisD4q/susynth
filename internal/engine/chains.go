@@ -198,23 +198,24 @@ func (e *Engine) playChainNotes(notes []ChainNote) {
 }
 
 // chainStep is what a chain's note shows in the Tracks pane: the letter in
-// its step (the drum's or sample's first letter, or the note's name) and
-// what the track last played (a note, a drum or a sample).
+// its step (the drum's or sample's first letter, past any digits: \808sd
+// is s, or the note's name) and what the track last played (a note, a drum
+// or a sample).
 func chainStep(cn ChainNote) (byte, string) {
 	if d := DrumOf(cn.Voice); d != "" {
 		src := d
 		if strings.HasPrefix(cn.Voice, "sp:") {
 			src = "@sp." + d
 		}
-		return d[0], src
+		l := d[0]
+		if i := strings.IndexFunc(d, func(r rune) bool { return r < '0' || r > '9' }); i >= 0 {
+			l = d[i]
+		}
+		return l, src
 	}
 	n := int(math.Round(cn.Note))
 	return "ccdeeffggabb"[((n%12)+12)%12], strconv.Itoa(n)
 }
-
-// chainWaves are the Sonic Pi waves Glicol's synths are nearest, for an
-// output that plays notes on synths of its own (SuperDirt).
-var chainWaves = map[string]string{"sawsynth": "saw", "squsynth": "square", "trisynth": "tri"}
 
 // emitChainNote sends a chain's note to the outputs. e.mu is held.
 func (e *Engine) emitChainNote(cn ChainNote, spb float64) {
@@ -240,7 +241,7 @@ func (e *Engine) emitChainNote(cn ChainNote, spb float64) {
 		}
 		ev.Word = strconv.Itoa(int(math.Round(cn.Note)))
 		ev.Params.Note = cn.Note
-		ev.Params.Wave = chainWaves[cn.Voice]
+		ev.Params.Wave = cn.Voice // the Glicol synth, for an output with synths of its own (SuperDirt)
 		if cn.Length > 0 {
 			length = min(cn.Length*SampleRate, 4*spb)
 		}

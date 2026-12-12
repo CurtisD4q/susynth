@@ -1,16 +1,16 @@
   code  Alt+Enter run · ^G stop     tracks  6 playing
    1 // bpm 120                   │ 1 drums   ███ MS
-   2 bass: saw 55                 │ •··· ··◆· ···· ····
-   3   >> lpf 300.0 1.0           │ 2 bass    █▊· MS
-   4                              │ •··· ··◆· ···· ····
+   2 bass: saw 55                 │ •··· ···· ···· ◆···
+   3   >> lpf 300.0 1.0           │ 2 bass    ██▎ MS
+   4                              │ •··· ···· ···· ◆···
    5   >> mul 0.3                 │ 3 hats    ··· MS
-   6 // the end                   │ •··· ··◆· ···· ····
+   6 // the end                   │ •··· ···· ···· ◆···
                                   │ 4 keys    ██▏ MS
-                                  │ •··· ··◆· ···· ····
+                                  │ •··· ···· ···· ◆···
                                   │ 5 lead    ··· MS
-                                  │ •··· ··◆· ···· ····
-                                  │ 6 pad     █▊· MS
-                                  │ •··· ··◆· ···· ····
+                                  │ •··· ···· ···· ◆···
+                                  │ 6 pad     ██▎ MS
+                                  │ •··· ···· ···· ◆···
                                   │
                                   │
                                   │
@@ -26,5 +26,5 @@
                                   │
                                   │
                                   │
-  play  ▶ 60 bpm  bar 1 ○●○○  rec off             no audio
+  play  ▶ 120 bpm  bar 1 ○○○●  rec off            no audio
 

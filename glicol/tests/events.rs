@@ -44,7 +44,7 @@ fn events_are_as_kept() {
 
 #[test]
 fn bench_runs() {
-    let b = glicol_host::tools::bench("// bpm 120\nkick: seq 60 _ 60 _ >> sp \\bd_haus\nlead: saw 220 >> lpf 800.0 1.0 >> mul 0.1", 2.0, 0.01).unwrap();
+    let b = glicol_host::tools::bench("// bpm 120\nkick: seq 60 _ 60 _ >> sp \\808bd\nlead: saw 220 >> lpf 800.0 1.0 >> mul 0.1", 2.0, 0.01).unwrap();
     assert!(b.steps.len() >= 190 && b.load() > 0.0, "{b:?}");
     assert!(glicol_host::tools::bench("a: nosuch 1", 2.0, 0.01).unwrap_err().contains("line 1"));
 }

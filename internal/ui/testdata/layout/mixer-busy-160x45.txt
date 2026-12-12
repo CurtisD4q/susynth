@@ -1,23 +1,23 @@
-  mixer  3 hats 100% · a4 · no fx · lp open · ←→ choose · ↑↓ level · Tab master
+  mixer  3 hats 100% · pad · no fx · lp open · ←→ choose · ↑↓ level · Tab master
       1 drums   2 bass   ▸3 hats    4 keys    5 lead    6 pad                                                        │ MASTER   │ Volume                   100%
-      a4        a4        a4        ◆ Dexed   ◌ Surge … ! Vital                                                      │ the outp…│ Drive                     50%
-      no fx     no fx     no fx     no fx     no fx     no fx                                                        │ 9 voices │ High-pass                 off
+      pad       pad       pad       ◆ Dexed   ◌ Surge … ! Vital                                                      │ the outp…│ Drive                     50%
+      no fx     no fx     no fx     no fx     no fx     no fx                                                        │ 8 voices │ High-pass                 off
        · ██      · ··      · ··      · ··      · ··      · ··                                                        │  · ··    │ Low-pass                  off
        · ██      · ··      · ··      ● ··      · ··      · ··                                                        │  · ··    │ Mono                      off
        · ██      · ··      · ··      ┃ ··      · ··      · ··                                                        │  · ··    │ Swap channels             off
-    0  ● ██      · ··      ● ··      ┃ ··      ● ··      ● ··                                                        │  ● ▆▆    │ Limiter                    on
+    0  ● ██      · ··      ● ··      ┃ ··      ● ··      ● ··                                                        │  ● ▅▅    │ Limiter                    on
        ┃ ██      · ··      ┃ ··      ┃ ··      ┃ ··      ┃ ··                                                        │  ┃ ██    │ Reset                   Enter
        ┃ ██      · ··      ┃ ··      ┃ ··      ┃ ··      ┃ ··                                                        │  ┃ ██    │
        ┃ ██      ● ··      ┃ ··      ┃ ··      ┃ ··      ┃ ··                                                        │  ┃ ██    │ Tab: these ⇄ the strips
    -6  ┃ ██      ┃ ··      ┃ ··      ┃ ··      ┃ ··      ┃ ··                                                        │  ┃ ██    │
        ┃ ██      ┃ ··      ┃ ··      ┃ ··      ┃ ··      ┃ ··                                                        │  ┃ ██    │
-       ┃ ██      ┃ ··      ┃ ··      ┃ ··      ┃ ··      ┃ ··                                                        │  ┃ ██    │
-       ┃ ██      ┃ ··      ┃ ··      ┃ ▃▃      ┃ ··      ┃ ··                                                        │  ┃ ██    │
-       ┃ ██      ┃ ··      ┃ ··      ┃ ██      ┃ ··      ┃ ··                                                        │  ┃ ██    │
-  -12  ┃ ██      ┃ ··      ┃ ··      ┃ ██      ┃ ··      ┃ ··                                                        │  ┃ ██    │
-       ┃ ██      ┃ ··      ┃ ··      ┃ ██      ┃ ··      ┃ ··                                                        │  ┃ ██    │
-       ┃ ██      ┃ ··      ┃ ··      ┃ ██      ┃ ··      ┃ ··                                                        │  ┃ ██    │
-       ┃ ██      ┃ ▅▅      ┃ ··      ┃ ██      ┃ ··      ┃ ▅▅                                                        │  ┃ ██    │
+       ┃ ██      ┃ ▄▄      ┃ ··      ┃ ··      ┃ ··      ┃ ▇▇                                                        │  ┃ ██    │
+       ┃ ██      ┃ ██      ┃ ··      ┃ ▃▃      ┃ ··      ┃ ██                                                        │  ┃ ██    │
+       ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██                                                        │  ┃ ██    │
+  -12  ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██                                                        │  ┃ ██    │
+       ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██                                                        │  ┃ ██    │
+       ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██                                                        │  ┃ ██    │
+       ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██                                                        │  ┃ ██    │
        ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██                                                        │  ┃ ██    │
        ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██                                                        │  ┃ ██    │
        ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██                                                        │  ┃ ██    │
@@ -39,7 +39,7 @@
        ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██                                                        │  ┃ ██    │
   off  ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██                                                        │  ┃ ██    │
       0.0 !     -3.7      0.0       +2.3      0.0       0.0                                                          │ 0.0 dB   │
-      m s       m s       M s       m s       m s       m s                                                          │ lim -8.0 │
+      m s       m s       M s       m s       m s       m s                                                          │ lim -8.5 │
       lp open   lp 4.8k   lp open   lp open   lp open   lp open                                                      │ peak 0   │
-  mixer  night-drive •  ▶ 60 bpm  bar 1 ○●○○  rec off                                                                                                 no audio
+  mixer  night-drive •  ▶ 120 bpm  bar 1 ○○○●  rec off                                                                                                no audio
 

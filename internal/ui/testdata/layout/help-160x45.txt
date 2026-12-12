@@ -41,5 +41,5 @@
    ^R                     start / stop recording a WAV                                                   │
    ^S  ^O                 save / load a set by name (sets are .glicol files)                             │
    Alt+u  n               mute / unmute track n — a digit alone does nothing                             │
-  help  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                                                                                                  no audio
+  help  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                                                                                 no audio
 

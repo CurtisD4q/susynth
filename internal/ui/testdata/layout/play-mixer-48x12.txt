@@ -1,12 +1,12 @@
   code  Alt+Enter run        mixer  Alt+c giv…
    1 // bpm 120            │▸1 drums ███ 0
-   2 bass: saw 55          │ 2 bass  ██· -4
+   2 bass: saw 55          │ 2 bass  ███ -4
    3   >> lpf 300.0 1.0    │ 3 hats  ··· 0   M
    4                       │ 4 keys  ███ +2
    5   >> mul 0.3          │ 5 lead  ··· 0
-   6 // the end            │ 6 pad   ██· 0
+   6 // the end            │ 6 pad   ███ 0
                            │
                            │
                            │ MASTER  ███ 0
-  play  ▶ 60  1 ○●○○  rec off         no audio
+  play  ▶ 120  1 ○○○●  rec off        no audio
 

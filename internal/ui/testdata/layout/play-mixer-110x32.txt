@@ -1,16 +1,16 @@
   code  Alt+Enter run · ^G stop · a change lands on the bar      tracks  6 playing · ↑↓ choose · Esc back
-   1 // bpm 120                                                │ 1 drums   ██████ 100% MS not in code a4
-   2 bass: saw 55                                              │ • · · ·  · · ◆ ·  · · · ·  · · · ·
-   3   >> lpf 300.0 1.0                                        │▸2 bass    ███▌··  65% MS lp 4.8 kHz a4
-   4                                                           │ • · · ·  · · ◆ ·  · · · ·  · · · ·
-   5   >> mul 0.3                                              │ 3 hats    ······ 100% MS not in code a4
-   6 // the end                                                │ • · · ·  · · ◆ ·  · · · ·  · · · ·
+   1 // bpm 120                                                │ 1 drums   ██████ 100% MS not in code pad
+   2 bass: saw 55                                              │ • · · ·  · · · ·  · · · ·  ◆ · · ·
+   3   >> lpf 300.0 1.0                                        │▸2 bass    ████▍·  65% MS lp 4.8 kHz pad
+   4                                                           │ • · · ·  · · · ·  · · · ·  ◆ · · ·
+   5   >> mul 0.3                                              │ 3 hats    ······ 100% MS not in code pad
+   6 // the end                                                │ • · · ·  · · · ·  · · · ·  ◆ · · ·
                                                                │ 4 keys    ████▎· 130% MS not in code ◆ Dexed
-                                                               │ • · · ·  · · ◆ ·  · · · ·  · · · ·
+                                                               │ • · · ·  · · · ·  · · · ·  ◆ · · ·
                                                                │ 5 lead    ······ 100% MS not in code ◌ Surg…
-                                                               │ • · · ·  · · ◆ ·  · · · ·  · · · ·
-                                                               │ 6 pad     ███▌·· 100% MS not in code ! Vital
-                                                               │ • · · ·  · · ◆ ·  · · · ·  · · · ·
+                                                               │ • · · ·  · · · ·  · · · ·  ◆ · · ·
+                                                               │ 6 pad     ████▌· 100% MS not in code ! Vital
+                                                               │ • · · ·  · · · ·  · · · ·  ◆ · · ·
                                                                │
                                                                │
                                                                │
@@ -28,5 +28,5 @@
                                                                │
                                                                │
                                                                │
-  play  night-drive •  ▶ 60 bpm  bar 1 ○●○○  rec off                                                no audio
+  play  night-drive •  ▶ 120 bpm  bar 1 ○○○●  rec off                                               no audio
 

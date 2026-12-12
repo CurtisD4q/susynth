@@ -12,8 +12,8 @@ import (
 	pmedia "github.com/CurtisD4q/min-media"
 )
 
-// sounds reads every sound file susynth-glicol loads: the sample folder, files
-// named in code and Sonic Pi's built-in samples. It is min-media's engine
+// sounds reads every sound file susynth-glicol loads: the sample folder, an
+// SFZ instrument's samples and Glicol's built-in samples. It is min-media's engine
 // (WAV and FLAC today), so a format added there with Use, such as mp3 or
 // ogg, becomes a sample format here with no other change.
 var sounds = pmedia.New()

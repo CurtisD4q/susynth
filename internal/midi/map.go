@@ -14,16 +14,17 @@ import (
 const DrumChannel = 9
 
 var gmDrums = map[string]int{
-	"bd": 36, "kick": 36, "sn": 38, "snare": 38, "cp": 39, "clap": 39,
-	"hh": 42, "hat": 42, "ch": 42, "oh": 46, "openhat": 46,
-	"rim": 37, "tom": 45, "cb": 56, "cowbell": 56,
+	"bd": 36, "kick": 36, "clubkick": 36, "sn": 38, "sd": 38, "snare": 38, "cp": 39, "clap": 39,
+	"hh": 42, "hat": 42, "ch": 42, "closedhh": 42, "oh": 46, "openhat": 46, "openhh": 46,
+	"rim": 37, "rm": 37, "tom": 45, "lt": 45, "ht": 50, "cb": 56, "cowbell": 56,
+	"crash": 49, "ride": 51,
 }
 
 // NoteFor converts a sound word to (note, channel). Drums go to channel 10 as
 // General MIDI percussion; pitched words use the track's own channel.
 // ok is false for sounds with no MIDI meaning (e.g. user samples).
 // NoteOf is NoteFor for a sound that may be a sampled instrument's note
-// (use_synth :sfz): its word names a sample, and its note is in Params.
+// (an SFZ instrument's): its word names a sample, and its note is in Params.
 func NoteOf(word string, p synth.Params, track int) (note, channel int, ok bool) {
 	if p.Wave == "sfz" && p.Note > 0 {
 		word = strconv.Itoa(int(math.Round(p.Note)))
@@ -49,7 +50,7 @@ func NoteFor(word string, track int) (note, channel int, ok bool) {
 		}
 		return n, ch, true
 	}
-	// a sample named for a drum (bd_haus, drum_snare_hard, 808cp)
+	// a sample named for a drum (808bd, snare1, closedhh)
 	if n, found := drumNote(name); found {
 		return n, DrumChannel, true
 	}

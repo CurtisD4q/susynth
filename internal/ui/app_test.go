@@ -102,17 +102,17 @@ func TestDeletedLoopIsMarkedNotInCode(t *testing.T) {
 	}
 }
 
-func TestLogPaneKeepsErrorsPutsAndCues(t *testing.T) {
+func TestLogPaneKeepsErrorsAndMessages(t *testing.T) {
 	a := testApp()
 	at := time.Date(2026, 1, 2, 15, 4, 5, 0, time.Local)
 	a.log = []logLine{
-		{At: at, Kind: "err", Text: "line 4: did not sleep"},
-		{At: at.Add(time.Second), Kind: "puts", Text: "hello"},
-		{At: at.Add(2 * time.Second), Kind: "cue", Text: "cue :drop"},
+		{At: at, Kind: "err", Text: "line 4: expected [EOI, reference]"},
+		{At: at.Add(time.Second), Kind: "log", Text: "hello"},
+		{At: at.Add(2 * time.Second), Kind: "info", Text: "saved night-swim"},
 	}
 	a.side = sideLog
 	got := frameText(a)
-	for _, want := range []string{"04:05 ! line 4: did not sleep", "hello", "› cue :drop"} {
+	for _, want := range []string{"04:05 ! line 4: expected [EOI, reference]", "hello", "saved night-swim"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("log pane missing %q", want)
 		}
@@ -130,7 +130,7 @@ func TestAltArrowsScrollOnlyTheLog(t *testing.T) {
 	if a.ed.row != 1 {
 		t.Fatalf("Alt+Up should move the cursor when the log is closed, row %d", a.ed.row)
 	}
-	a.log = []logLine{{At: time.Now(), Kind: "puts", Text: "one"}, {At: time.Now(), Kind: "puts", Text: "two"}}
+	a.log = []logLine{{At: time.Now(), Kind: "log", Text: "one"}, {At: time.Now(), Kind: "log", Text: "two"}}
 	a.side = sideLog
 	a.ed.row = 2
 	a.handleKey(key{kind: kUp, alt: true})
@@ -430,7 +430,7 @@ func TestMixerPage(t *testing.T) {
 		t.Fatalf("toggles: %+v", m)
 	}
 	a.changeMixer(mixHPF, 1, false)
-	if v := a.mixerValue(mixHPF); v != "note 30" {
+	if v := a.mixerValue(mixHPF); v != "30 Hz" {
 		t.Fatalf("high-pass %q", v)
 	}
 	a.changeMixer(mixHPF, -1, false)

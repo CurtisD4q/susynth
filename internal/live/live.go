@@ -33,7 +33,7 @@ const DefaultBPM = 120
 
 // Note is something for the screen: an error, a line of the log, or "ran".
 type Note struct {
-	Kind   string // "err", "log", "ran", "info", "cue"
+	Kind   string // "err", "log", "ran" or "info"
 	Line   int
 	Thread string
 	Text   string
@@ -375,9 +375,9 @@ func (s *Seq) flushPending() {
 	}
 }
 
-// ExternalCue takes a message from outside. Glicol has nothing to wait for
-// a cue, so the OSC messages it takes set numbers in the code as it plays,
-// at /glicol:
+// OSCIn takes an OSC message from outside: its address and its arguments
+// as text (osc.Text). The ones at /glicol set numbers in the code as it
+// plays:
 //
 //	/glicol CHAIN NODE PARAM VALUE
 //	/glicol/CHAIN/NODE/PARAM VALUE
@@ -385,13 +385,9 @@ func (s *Seq) flushPending() {
 //
 // NODE counts the chain's nodes from 0, PARAM the node's numbers from 0,
 // and CHAIN may leave out its ~. With `~amp: sig 0.5` in the code,
-// /glicol/amp 0.2 turns it down. Anything else, and MIDI (whose learnt
-// knobs move the faders), is not for Glicol and is let be.
-func (s *Seq) ExternalCue(path string, args []string) error {
-	if s.midiCue(path, args) {
-		return nil
-	}
-	snd, ok, err := glicolMessage(path, args)
+// /glicol/amp 0.2 turns it down. Any other address is let be.
+func (s *Seq) OSCIn(addr string, args []string) error {
+	snd, ok, err := glicolMessage(addr, args)
 	if err != nil {
 		s.note(Note{Kind: "log", Warn: true, Text: "OSC " + err.Error()})
 	}
@@ -402,23 +398,15 @@ func (s *Seq) ExternalCue(path string, args []string) error {
 	return nil
 }
 
-// glicolMessage reads an OSC message for Glicol, as ExternalCue takes it:
-// its path is /osc:FROM/ADDRESS. ok is false for one that is not.
-func glicolMessage(path string, args []string) (send, bool, error) {
-	rest, isOSC := strings.CutPrefix(path, "/osc:")
-	if !isOSC {
-		return send{}, false, nil
-	}
-	i := strings.IndexByte(rest, '/')
-	if i < 0 {
-		return send{}, false, nil
-	}
-	addr := rest[i:]
+// glicolMessage reads an OSC message for Glicol. ok is false for one
+// whose address is not /glicol's.
+func glicolMessage(addr string, args []string) (send, bool, error) {
 	if addr != "/glicol" && !strings.HasPrefix(addr, "/glicol/") {
 		return send{}, false, nil
 	}
+	args = slices.Clone(args)
 	for i, a := range args {
-		args[i] = strings.Trim(a, `"':`)
+		args[i] = strings.TrimSpace(a)
 	}
 	parts := strings.Split(strings.Trim(strings.TrimPrefix(addr, "/glicol"), "/"), "/")
 	if parts[0] == "" {

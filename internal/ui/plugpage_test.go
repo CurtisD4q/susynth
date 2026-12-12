@@ -256,8 +256,8 @@ func TestPlugCountAndLaneLabels(t *testing.T) {
 	if got := plugCount(found[:1]); got != "1 instrument" {
 		t.Errorf("plugCount with no effects: %q", got)
 	}
-	got := laneLabels([]string{"@sp.bd_haus", "@sp.drum_snare_hard", "@sp.drum_cymbal_closed", "@sp.drum_cymbal_open", "tom:4"})
-	if strings.Join(got, " ") != "bd_h snar cymb cym2 tom2" {
+	got := laneLabels([]string{"@sp.808bd", "@sp.808sd", "@sp.snare1", "@sp.snare2", "tom:4"})
+	if strings.Join(got, " ") != "bd sd snar sna2 tom2" {
 		t.Errorf("lane labels: %v", got)
 	}
 }

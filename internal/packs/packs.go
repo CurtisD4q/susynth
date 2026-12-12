@@ -1,6 +1,6 @@
 // Package packs downloads free sample libraries into the samples folder:
 // recordings released under CC0 that are too big to build into susynth-glicol.
-// Each library becomes a set of banks (sample :tr808_bd, 2).
+// Each library becomes a set of banks (sp \tr808_bd_2).
 package packs
 
 import (

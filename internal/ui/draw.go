@@ -242,7 +242,7 @@ func (a *App) paintLog(p *mint.Paint) {
 			row = 0
 		}
 		p.Text(0, row, "nothing yet", mint.RoleMuted)
-		p.Text(0, row+1, "errors, puts and cue stay here", mint.RoleMuted)
+		p.Text(0, row+1, "errors and messages stay here", mint.RoleMuted)
 		return
 	}
 	if a.logOff > len(a.log)-1 {
@@ -254,8 +254,6 @@ func (a *App) paintLog(p *mint.Paint) {
 		switch l.Kind {
 		case "err":
 			kind = mint.JournalError
-		case "cue":
-			kind = mint.JournalEvent
 		case "info":
 			kind = mint.JournalInfo
 		}

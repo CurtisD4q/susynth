@@ -2,7 +2,7 @@
    1 // bpm 120                   │   ▸drums  5›│ MASTER
    2 bass: saw 55                 │     · ██    │  · ··
    3   >> lpf 300.0 1.0           │     · ██    │  · ··
-   4                              │  0  ● ██    │  ● ▇▇
+   4                              │  0  ● ██    │  ● ▆▆
    5   >> mul 0.3                 │     ┃ ██    │  ┃ ██
    6 // the end                   │     ┃ ██    │  ┃ ██
                                   │ -6  ┃ ██    │  ┃ ██
@@ -25,6 +25,6 @@
                                   │     ┃ ██    │  ┃ ██
                                   │off  ┃ ██    │  ┃ ██
                                   │    0.0 !    │ 0.0 dB
-                                  │    m s      │ lim -8.0
-  play  ▶ 60 bpm  bar 1 ○●○○  rec off             no audio
+                                  │    m s      │ lim -8.5
+  play  ▶ 120 bpm  bar 1 ○○○●  rec off            no audio
 

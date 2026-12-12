@@ -43,7 +43,7 @@ func TestSendsDirtPlayBundle(t *testing.T) {
 	at := time.Now().Add(50 * time.Millisecond)
 	o.Emit(engine.Event{Kind: engine.KindClock, At: at}) // ignored
 	o.Emit(engine.Event{Kind: engine.KindNote, At: at, Word: "bd:3", BPM: 120, Dur: 250 * time.Millisecond,
-		Params: synth.Params{Gain: 0.8, Pan: 1, Speed: 1, LPF: 900}})
+		Params: synth.Params{Gain: 0.8, Pan: 1, Speed: 1}})
 	buf := make([]byte, 2048)
 	pc.SetReadDeadline(time.Now().Add(2 * time.Second))
 	n, _, err := pc.ReadFrom(buf)
@@ -62,7 +62,7 @@ func TestSendsDirtPlayBundle(t *testing.T) {
 	if !bytes.HasPrefix(msg, []byte("/dirt/play\x00")) {
 		t.Fatalf("wrong address %q", msg[:12])
 	}
-	for _, want := range []string{"cps", "orbit", "gain", "pan", "cutoff", "bd"} {
+	for _, want := range []string{"cps", "orbit", "gain", "pan", "bd"} {
 		if !bytes.Contains(msg, []byte(want)) {
 			t.Errorf("message lacks %q", want)
 		}

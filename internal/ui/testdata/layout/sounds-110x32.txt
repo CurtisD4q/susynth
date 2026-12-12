@@ -1,9 +1,9 @@
   sounds  Glicol's nodes · Enter plays the example · i inserts it · ←→ fold a group
   ▾ Oscillators                                                                                             █
     sin                  a sine wave; its number is the pitch in Hz, or a ~chain                   ▶ preview█
-    saw                  a sawtooth wave, bright and buzzy                                         ▶ preview│
-    squ                  a square wave, hollow                                                     ▶ preview│
-    tri                  a triangle wave, soft                                                     ▶ preview│
+    saw                  a sawtooth wave, bright and buzzy                                         ▶ preview█
+    squ                  a square wave, hollow                                                     ▶ preview█
+    tri                  a triangle wave, soft                                                     ▶ preview█
     noise                white noise; its number is the seed                                       ▶ preview│
     imp                  a click, this many times a second                                         ▶ preview│
                                                                                                             │
@@ -28,5 +28,5 @@
 
   the sound itself: a wave at a pitch in Hz
   Enter or ←→ opens and folds this group
-  sounds  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                                              no audio
+  sounds  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                             no audio
 

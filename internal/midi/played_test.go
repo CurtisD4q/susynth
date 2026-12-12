@@ -17,7 +17,7 @@ func TestFromPlayed(t *testing.T) {
 		// a short synth note sounds for its length
 		{Chain: "lead", At: beat, Note: 72.2, Voice: "squsynth", Length: 0.25},
 		{Chain: "perc", At: beat, Voice: "sp:808cp"},
-		{Chain: "perc", At: beat, Voice: "sp:ambi_choir"},
+		{Chain: "perc", At: beat, Voice: "sp:pad"},
 	}
 	notes, names, skipped := FromPlayed(played, 120, []string{"lead", "pad", "kick", "perc"})
 	if skipped != 1 {
@@ -50,14 +50,15 @@ func TestFromPlayed(t *testing.T) {
 
 func TestDrumNote(t *testing.T) {
 	for name, want := range map[string]int{
-		"bd": 36, "bd_haus": 36, "808bd": 36, "drum_bass_hard": 36, "sn_dub": 38, "drum_snare_hard": 38,
-		"drum_cymbal_closed": 42, "drum_cymbal_open": 46, "808oh": 46, "hh": 42, "drum_tom_mid_soft": 45,
+		"bd": 36, "808bd": 36, "kick1": 36, "clubkick": 36, "808sd": 38, "snare2": 38, "808clap": 39,
+		"808ch": 42, "closedhh": 42, "808oh": 46, "openhh": 46, "hh": 42, "808lt": 45, "808ht": 50,
+		"crash": 49, "ride": 51, "rm": 37, "cb": 56,
 	} {
 		if got, ok := drumNote(name); !ok || got != want {
 			t.Errorf("%s: got %d %v, want %d", name, got, ok, want)
 		}
 	}
-	for _, name := range []string{"ambi_choir", "guit_harmonics", "loop_amen"} {
+	for _, name := range []string{"pad", "guitar", "moog", "sax", "talk1"} {
 		if n, ok := drumNote(name); ok {
 			t.Errorf("%s is no drum, got %d", name, n)
 		}

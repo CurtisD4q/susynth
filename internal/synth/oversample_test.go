@@ -10,7 +10,7 @@ func TestOversampler(t *testing.T) {
 	const sr = 48000.0
 	id := func(x float64) float64 { return x }
 	for _, hz := range []float64{1000, 10000, 18000, 20000} {
-		o := newOversampler()
+		o := newOversamplerN(2)
 		d := o.latency()
 		n := 4800
 		var se, ss float64
