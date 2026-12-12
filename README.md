@@ -862,6 +862,10 @@ there, with these differences:
 * **Tempo and `speed`:** glicol.org's tempo is always 120, and a `speed` is worked out for it. A
   `// bpm 112` here changes the engine's tempo, and `speed` is relative to that, so leave the
   `// bpm` line out when a `speed` is worked out for 120.
+* **JavaScript in the code** (`##...#`): glicol.org runs it in the browser and puts its value in
+  its place. Here arithmetic is worked out the same way (numbers, `+ - * / % **`, brackets and
+  `Math`'s functions and constants, so `mul ##Math.pow(2, (60-69)/12) * 440#` plays); anything
+  else, such as a statement or a variable, is refused with its line, to be replaced by its value.
 * **Refused rather than failing:** code that would make the engine fail is refused before it
   is heard, and samples that are not numbers are played as silence. (`pan` with a number, which
   fails in 0.13.5, is not refused: it is given to Glicol as a chain.)
