@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/synth/sfztest"
+	"github.com/susynth/susynth-sonicpi/internal/synth/sfztest"
 )
 
 // A sample being read from disk does not hold up one that is already in

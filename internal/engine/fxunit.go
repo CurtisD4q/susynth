@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // Effect units are Sonic Pi's with_fx: an effect that reads a bus of its own

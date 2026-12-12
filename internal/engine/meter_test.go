@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // Each track's meter shows what that track sends to the mix, and nothing of

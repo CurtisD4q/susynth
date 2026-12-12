@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 func TestNoteFor(t *testing.T) {

@@ -10,7 +10,7 @@ import (
 )
 
 // viewerFor joins a's viewer socket as a viewer of page at w × h (with
-// no size, only the hello is sent: for a page susynth refuses, which
+// no size, only the hello is sent: for a page susynth-sonicpi refuses, which
 // closes the connection at once).
 func viewerFor(t *testing.T, a *App, page string, w, h int) *viewConn {
 	t.Helper()
@@ -85,7 +85,7 @@ func viewApp(t *testing.T) *App {
 }
 
 // A viewer is sent its page at its own size, and the page's keys pressed
-// in it act on the susynth being played.
+// in it act on the susynth-sonicpi being played.
 func TestViewerShowsTracksAndTakesTheirKeys(t *testing.T) {
 	a := viewApp(t)
 	c := viewerFor(t, a, "tracks", 70, 20)
@@ -99,7 +99,7 @@ func TestViewerShowsTracksAndTakesTheirKeys(t *testing.T) {
 	if m.Info != "6 playing" {
 		t.Errorf("info %q", m.Info)
 	}
-	// ↓ chooses the second track, u mutes it: here, in the main susynth
+	// ↓ chooses the second track, u mutes it: here, in the main susynth-sonicpi
 	for _, k := range []key{{kind: kDown}, rk('u')} {
 		c.send(viewMsg{Kind: "key", Key: toViewKey(k)})
 	}
@@ -159,20 +159,20 @@ func TestViewerMixerKeepsItsOwnLayout(t *testing.T) {
 	}
 }
 
-// When susynth stops, its socket goes; a viewer can't join a susynth
+// When susynth-sonicpi stops, its socket goes; a viewer can't join a susynth-sonicpi
 // that isn't there.
 func TestViewerSocketGoesWithSusynth(t *testing.T) {
 	a := viewApp(t)
 	a.views.stop()
 	if _, err := dialView(viewDir(), 0, ""); err == nil {
-		t.Error("joined a susynth that has stopped")
+		t.Error("joined a susynth-sonicpi that has stopped")
 	}
 }
 
-// The terminal a viewer opens in: the setting's, else the one susynth runs
+// The terminal a viewer opens in: the setting's, else the one susynth-sonicpi runs
 // in, else one installed; and the command each is given.
 func TestTermFor(t *testing.T) {
-	cmd := []string{"/usr/bin/susynth", "view", "roll", "-socket", "/run/u/susynth/7.sock"}
+	cmd := []string{"/usr/bin/susynth-sonicpi", "view", "roll", "-socket", "/run/u/susynth-sonicpi/7.sock"}
 	all := func(string) bool { return true }
 	none := func(string) bool { return false }
 	only := func(names ...string) func(string) bool {
@@ -202,42 +202,42 @@ func TestTermFor(t *testing.T) {
 		want               string // the command, joined; "" for none found
 	}{
 		{"in kitty", "", "linux", env("KITTY_WINDOW_ID", "1", "DISPLAY", ":0"), all,
-			"kitty --title T /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+			"kitty --title T /usr/bin/susynth-sonicpi view roll -socket /run/u/susynth-sonicpi/7.sock"},
 		{"in WezTerm", "", "linux", env("TERM_PROGRAM", "WezTerm"), all,
-			"wezterm start -- /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+			"wezterm start -- /usr/bin/susynth-sonicpi view roll -socket /run/u/susynth-sonicpi/7.sock"},
 		{"in GNOME Terminal", "", "linux", env("GNOME_TERMINAL_SCREEN", "x", "DISPLAY", ":0"), all,
-			"gnome-terminal --window -- /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+			"gnome-terminal --window -- /usr/bin/susynth-sonicpi view roll -socket /run/u/susynth-sonicpi/7.sock"},
 		{"in Konsole", "", "linux", env("KONSOLE_VERSION", "230000"), all,
-			"konsole -e /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+			"konsole -e /usr/bin/susynth-sonicpi view roll -socket /run/u/susynth-sonicpi/7.sock"},
 		{"kitty's variable but no kitty: the first installed", "", "linux", env("KITTY_WINDOW_ID", "1", "WAYLAND_DISPLAY", "w"), only("foot", "xterm"),
-			"foot --title T /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+			"foot --title T /usr/bin/susynth-sonicpi view roll -socket /run/u/susynth-sonicpi/7.sock"},
 		{"an unknown terminal on a desktop", "", "linux", env("DISPLAY", ":0"), only("xterm"),
-			"xterm -T T -e /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+			"xterm -T T -e /usr/bin/susynth-sonicpi view roll -socket /run/u/susynth-sonicpi/7.sock"},
 		{"no desktop (over ssh)", "", "linux", env("TERM", "xterm-256color"), all, ""},
 		{"nothing installed", "", "linux", env("DISPLAY", ":0"), none, ""},
 		{"Terminal on a Mac", "", "darwin", env("TERM_PROGRAM", "Apple_Terminal"), none,
-			`osascript -e tell application "Terminal" to do script "/usr/bin/susynth view roll -socket /run/u/susynth/7.sock" -e tell application "Terminal" to activate`},
+			`osascript -e tell application "Terminal" to do script "/usr/bin/susynth-sonicpi view roll -socket /run/u/susynth-sonicpi/7.sock" -e tell application "Terminal" to activate`},
 		{"iTerm", "", "darwin", env("TERM_PROGRAM", "iTerm.app"), none,
-			`osascript -e tell application "iTerm" to create window with default profile command "/usr/bin/susynth view roll -socket /run/u/susynth/7.sock"`},
+			`osascript -e tell application "iTerm" to create window with default profile command "/usr/bin/susynth-sonicpi view roll -socket /run/u/susynth-sonicpi/7.sock"`},
 		{"the setting, with {cmd}", "myterm --new -e {cmd}", "linux", env(), none,
-			"myterm --new -e /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+			"myterm --new -e /usr/bin/susynth-sonicpi view roll -socket /run/u/susynth-sonicpi/7.sock"},
 		{"the setting, with nothing to fill in", "myterm -e", "linux", env(), none,
-			"myterm -e /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+			"myterm -e /usr/bin/susynth-sonicpi view roll -socket /run/u/susynth-sonicpi/7.sock"},
 		{"the setting, as one shell line", "tmux new-window {cmdline}", "linux", env(), none,
-			"tmux new-window /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+			"tmux new-window /usr/bin/susynth-sonicpi view roll -socket /run/u/susynth-sonicpi/7.sock"},
 	} {
 		got, ok := termFor(c.custom, cmd, "T", c.goos, c.env, c.have)
 		if g := strings.Join(got.argv, " "); g != c.want || ok != (c.want != "") {
 			t.Errorf("%s:\n got %q (%v)\nwant %q", c.name, g, ok, c.want)
 		}
 	}
-	if l := shellLine([]string{"/my dir/susynth", "view", "it's"}); l != `'/my dir/susynth' view 'it'\''s'` {
+	if l := shellLine([]string{"/my dir/susynth-sonicpi", "view", "it's"}); l != `'/my dir/susynth-sonicpi' view 'it'\''s'` {
 		t.Errorf("shellLine: %s", l)
 	}
 }
 
 // Alt+v and a number open a window: the terminal is run with a viewer joined
-// to this susynth by its socket.
+// to this susynth-sonicpi by its socket.
 func TestOpenViewRunsTheTerminal(t *testing.T) {
 	a := viewApp(t)
 	dir := t.TempDir()
@@ -261,7 +261,7 @@ func TestOpenViewRunsTheTerminal(t *testing.T) {
 	}
 }
 
-// Where the terminal can split, a page opens in a pane beside susynth:
+// Where the terminal can split, a page opens in a pane beside susynth-sonicpi:
 // the same viewer command a window runs. With no window to open at all
 // (over ssh), that is what Alt+v's choice does without asking.
 func TestOpenViewBeside(t *testing.T) {
@@ -302,17 +302,17 @@ func TestOpenViewBeside(t *testing.T) {
 	}
 }
 
-// A viewer is told susynth's theme with each frame, so its window's
+// A viewer is told susynth-sonicpi's theme with each frame, so its window's
 // lines and title change with the main window's when the theme does.
 func TestViewerFollowsTheTheme(t *testing.T) {
 	a := viewApp(t)
 	c := viewerFor(t, a, "mixer", 70, 20)
 	if m := nextFrame(t, a, c); m.Theme != a.th.Name {
-		t.Fatalf("frame theme %q, susynth's %q", m.Theme, a.th.Name)
+		t.Fatalf("frame theme %q, susynth-sonicpi's %q", m.Theme, a.th.Name)
 	}
 	a.th = nextTheme(a.th)
 	if m := nextFrame(t, a, c); m.Theme != a.th.Name {
-		t.Errorf("after a change: frame theme %q, susynth's %q", m.Theme, a.th.Name)
+		t.Errorf("after a change: frame theme %q, susynth-sonicpi's %q", m.Theme, a.th.Name)
 	}
 }
 

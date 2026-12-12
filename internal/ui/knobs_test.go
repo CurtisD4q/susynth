@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
 )
 
 func TestNumberAt(t *testing.T) {

@@ -61,7 +61,7 @@ func finish(done, status *uint32, seq, how uint32) {
 	wordWake(done)
 }
 
-// await is susynth's side: it waits until the helper has finished block
+// await is susynth-sonicpi's side: it waits until the helper has finished block
 // seq, until the time is up, or until gone says the helper has died. It
 // reports whether the block is done, and how it went.
 func await(done, status *uint32, seq uint32, until time.Time, gone *atomic.Bool) (finished bool, how uint32) {

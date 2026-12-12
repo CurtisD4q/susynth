@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // presetDirs are where VST3 says a plug-in's .vstpreset files are kept:

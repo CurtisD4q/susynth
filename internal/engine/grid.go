@@ -7,7 +7,7 @@ import (
 
 // The engine keeps a beat grid: which beat falls at which sample, and the
 // tempo from there. Bars, the "next beat" a change waits for and MIDI clock
-// all come from it. Normally the code's own use_bpm moves it; when susynth
+// all come from it. Normally the code's own use_bpm moves it; when susynth-sonicpi
 // follows a Link session, the session does (live.Seq keeps it in step).
 
 // Grid is the beat grid: Beat falls at At seconds of engine time, and the

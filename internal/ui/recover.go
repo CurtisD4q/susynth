@@ -8,8 +8,8 @@ import (
 	mint "github.com/CurtisD4q/min-kit"
 )
 
-// codeKind is what susynth's recovery copies are called.
-const codeKind = "susynth.code"
+// codeKind is what susynth-sonicpi's recovery copies are called.
+const codeKind = "susynth-sonicpi.code"
 
 // keptCode is the editor's unsaved code in a recovery copy.
 type keptCode struct {
@@ -23,7 +23,7 @@ func (a *App) recovery(o Options) *mint.Recovery {
 	if o.NoRecovery {
 		return nil
 	}
-	store, err := recovery.Open("susynth", "")
+	store, err := recovery.Open("susynth-sonicpi", "")
 	if err != nil {
 		a.say("recovery copies are off: "+err.Error(), true)
 		return nil

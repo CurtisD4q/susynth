@@ -7,7 +7,7 @@ package vst3
 import (
 	"errors"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // Supported says whether VST3 plug-ins can be hosted on this system.

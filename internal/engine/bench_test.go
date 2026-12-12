@@ -3,7 +3,7 @@ package engine
 import (
 	"testing"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // Render makes each 10 ms block of sound on the audio thread: four loops

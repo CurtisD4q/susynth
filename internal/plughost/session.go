@@ -13,12 +13,12 @@ import (
 
 	"github.com/CurtisD4q/min-sys/shm"
 	"github.com/CurtisD4q/min-tools/helper"
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // SessionConfig says how a Session runs plug-ins.
 type SessionConfig struct {
-	// Path is the susynth-plughost program; Env its environment (nil:
+	// Path is the susynth-sonicpi-plughost program; Env its environment (nil:
 	// this program's).
 	Path string
 	Env  []string
@@ -391,7 +391,7 @@ func Resolve(found []plugin.Info, name string) (plugin.Info, error) {
 	case 1:
 		return part[0], nil
 	case 0:
-		return plugin.Info{}, fmt.Errorf("it is not installed (susynth plugins lists the ones that are)")
+		return plugin.Info{}, fmt.Errorf("it is not installed (susynth-sonicpi plugins lists the ones that are)")
 	}
 	var names []string
 	for _, i := range part {
@@ -1012,7 +1012,7 @@ func (p *plug) setup() error {
 	p.mem.Close()
 	p.mem = nil
 	if shm.Supported() && !s.cfg.NoShm {
-		m, err := shm.Create("susynth-plug", memSize(s.cfg.MaxFrames))
+		m, err := shm.Create("susynth-sonicpi-plug", memSize(s.cfg.MaxFrames))
 		if err == nil {
 			if _, err = p.ask(10*time.Second, "shm\t%s\t%d", m.Path, s.cfg.MaxFrames); err == nil {
 				m.Unlink() // both hold it now; nothing is left if we crash
@@ -1266,7 +1266,7 @@ func (s *Session) Set(name, param string, value float64, at int) {
 				like = append(like, strconv.Quote(x.Name))
 			}
 		}
-		hint := "susynth plugins " + strconv.Quote(p.info.Name) + " lists its controls"
+		hint := "susynth-sonicpi plugins " + strconv.Quote(p.info.Name) + " lists its controls"
 		if len(like) > 0 {
 			hint = "did you mean " + strings.Join(like, ", ") + "?"
 		}

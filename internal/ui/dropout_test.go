@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/audio"
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/audio"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
 )
 
 // A dropout shows in the bottom band with its cause, and is explained

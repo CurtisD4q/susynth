@@ -3,7 +3,7 @@ package rubyvm
 import (
 	"testing"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // What one note costs Ruby to make, by kind: each step makes 64 of them.
@@ -20,7 +20,7 @@ func BenchmarkNote(b *testing.B) {
 	} {
 		b.Run(c.name, func(b *testing.B) {
 			v := vm(b)
-			v.SetTables(synth.SynthNames(), synth.SampleTable()) // as susynth does
+			v.SetTables(synth.SynthNames(), synth.SampleTable()) // as susynth-sonicpi does
 			v.StopAll()
 			code := "live_loop :many do\n  64.times { " + c.note + " }\n  sleep 0.01\nend\n"
 			if _, err := v.Run(1, 0, 0, code); err != nil {

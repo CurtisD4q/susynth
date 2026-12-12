@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // Format is VST3 as a plugin.Format.
@@ -23,7 +23,7 @@ func (Format) Dirs() []string {
 	}
 	home, _ := os.UserHomeDir()
 	out := []string{filepath.Join(home, ".vst3"), "/usr/lib/vst3", "/usr/local/lib/vst3"}
-	if os.Getenv("SUSYNTH_PLUGIN_PATH_ONLY") != "" {
+	if os.Getenv("SUSYNTH_SONICPI_PLUGIN_PATH_ONLY") != "" {
 		out = nil // only the folders named in VST3_PATH
 	}
 	for _, d := range filepath.SplitList(os.Getenv("VST3_PATH")) {

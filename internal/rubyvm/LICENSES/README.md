@@ -3,7 +3,7 @@
 `ruby.wasm.gz` is CRuby 4.0.0 compiled to WebAssembly (WASI) by the
 [ruby.wasm](https://github.com/ruby/ruby.wasm) project, gzip-compressed and
 otherwise unchanged. It is the library build that ruby.wasm's npm packages
-carry (`dist/ruby.wasm`, without the bundled standard library): susynth starts
+carry (`dist/ruby.wasm`, without the bundled standard library): susynth-sonicpi starts
 it by calling its `ruby-init` and `rb-eval-string-protect` functions
 (`internal/rubyvm/reactor.go`), and stands in for the JavaScript bridge it
 imports with functions that are never called.

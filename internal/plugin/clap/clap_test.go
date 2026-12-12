@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // testSynth builds testdata/testsynth.c, a tiny CLAP instrument, with the
-// system's C compiler (only the test needs one; susynth does not).
+// system's C compiler (only the test needs one; susynth-sonicpi does not).
 func testSynth(t *testing.T) string { return buildPlugin(t, "testsynth") }
 
 // buildPlugin builds testdata/<name>.c into <name>.clap.

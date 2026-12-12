@@ -5,7 +5,7 @@
      set-20261119-2200.mid    midi      4 B                 │
                                                             │ WAV audio, 16-bit stereo at 48000 Hz
                                                             │
-                                                            │ /tmp/susynth-layout/data/recordings/set-202611…
+                                                            │ /tmp/susynth-sonicpi-layout/data/recordings/se…
                                                             │
                                                             │
                                                             │

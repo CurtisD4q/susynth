@@ -65,9 +65,9 @@ func openLowLatency() (Sink, error) { return openPulse(lowLatencyName, true) }
 func openPulseOut() (Sink, error) { return openPulse("pulseaudio", false) }
 
 func openPulse(name string, low bool) (Sink, error) {
-	c, err := pulse.NewClient(pulse.ClientApplicationName("susynth"), pulse.ClientTimeout(2*time.Second))
+	c, err := pulse.NewClient(pulse.ClientApplicationName("susynth-sonicpi"), pulse.ClientTimeout(2*time.Second))
 	if err != nil { // once more: a server can turn away one try and take the next
-		c, err = pulse.NewClient(pulse.ClientApplicationName("susynth"), pulse.ClientTimeout(2*time.Second))
+		c, err = pulse.NewClient(pulse.ClientApplicationName("susynth-sonicpi"), pulse.ClientTimeout(2*time.Second))
 	}
 	if err != nil {
 		return nil, err
@@ -81,7 +81,7 @@ func openPulse(name string, low bool) (Sink, error) {
 	}
 	s.lat = lat
 	play, err := c.NewPlayback(pulse.Float32Reader(s.read), pulse.PlaybackStereo, pulse.PlaybackSampleRate(48000),
-		pulse.PlaybackLatency(lat.Seconds()), pulse.PlaybackMediaName("susynth"))
+		pulse.PlaybackLatency(lat.Seconds()), pulse.PlaybackMediaName("susynth-sonicpi"))
 	if err != nil {
 		c.Close()
 		return nil, err

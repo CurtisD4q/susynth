@@ -11,10 +11,10 @@ import (
 
 	txt "github.com/CurtisD4q/min-base/text"
 
-	"github.com/susynth/susynth/internal/audio"
-	"github.com/susynth/susynth/internal/midi"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/audio"
+	"github.com/susynth/susynth-sonicpi/internal/midi"
+	"github.com/susynth/susynth-sonicpi/internal/paths"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 const (
@@ -54,28 +54,28 @@ type settingRow struct{ label, hint string }
 var settingRows = [numSettings]settingRow{
 	setTheme:       {"Theme", "default-dark, large (projector), contrast (washed-out projectors), or a shared theme: nord, gruvbox, catppuccin, tokyo-night…"},
 	setAudio:       {"Audio output", "auto = PulseAudio/PipeWire's server, which says what has been heard so the piano roll's line meets the sound; else built-in (native), then the ALSA player; none = silent (recording still works)"},
-	setOutDelay:    {"Output delay", "how late this output plays what susynth gives it: raise it if notes are heard after the piano roll's line, lower it if before · ←→ 5 ms · Enter: tap Space along to clicks and susynth works it out"},
+	setOutDelay:    {"Output delay", "how late this output plays what susynth-sonicpi gives it: raise it if notes are heard after the piano roll's line, lower it if before · ←→ 5 ms · Enter: tap Space along to clicks and susynth-sonicpi works it out"},
 	setLowBuffer:   {"Low-latency buffer", "for the lowlatency output: how much sound it keeps in hand · smaller is heard sooner (for playing live input through), larger drops out less · 40 ms was all but clean on the machines it was tried on; 10 ms dropped out every second"},
-	setRealtime:    {"Real-time priority", "whether the sound runs ahead of other programs, so the screen, Ruby or a browser cannot hold it up · Enter shows the one-line fix (Linux; then start susynth again)"},
+	setRealtime:    {"Real-time priority", "whether the sound runs ahead of other programs, so the screen, Ruby or a browser cannot hold it up · Enter shows the one-line fix (Linux; then start susynth-sonicpi again)"},
 	setInput:       {"Audio input", "live input for sound_in, live_audio and record_input, from the system's default input · it holds as little in hand as this machine allows"},
 	setTempo:       {"Tempo (BPM)", "bar counter and MIDI clock until your code calls use_bpm (Sonic Pi starts at 60)"},
 	setLink:        {"Link", "keep time with Ableton Live, Bitwig, Sonic Pi and other Link programs on your network; code keeps to it with use_bpm :link"},
 	setLinkStart:   {"Link start/stop", "start and stop with the other Link programs that share theirs (the first run still waits for the session's bar line)"},
 	setLinkQuantum: {"Link bar length", "beats in the bar you share with the others: your first run, and the link command, wait for a multiple of it (4 unless the others use another)"},
-	setLinkOffset:  {"Link offset", "milliseconds: raise it if you are heard late beside the others, lower it if early (it makes up for delay susynth cannot measure, such as wireless speakers)"},
+	setLinkOffset:  {"Link offset", "milliseconds: raise it if you are heard late beside the others, lower it if early (it makes up for delay susynth-sonicpi cannot measure, such as wireless speakers)"},
 	setChangeOn:    {"Changes heard", "next beat or next bar: a changed loop carries on from where it is; next pass: Sonic Pi's way"},
 	setInternal:    {"Internal synth", "off = only OSC/MIDI devices make sound (events still flow)"},
 	setOSC:         {"OSC → SuperDirt", "send every note to SuperDirt as /dirt/play bundles over UDP"},
 	setOSCAddr:     {"OSC address", "Enter to edit host:port (SuperDirt default 127.0.0.1:57120)"},
 	setOSCIn:       {"OSC in", "take OSC messages from this computer as cues: sync \"/osc*/trigger\" · Enter to set the port (Sonic Pi's is 4560)"},
 	setMidiDev:     {"MIDI output", "←→ cycle detected devices · Enter to type a device path, e.g. /dev/snd/midiC1D0"},
-	setMidiClock:   {"MIDI clock", "send clock, start and stop so external gear follows susynth's tempo"},
+	setMidiClock:   {"MIDI clock", "send clock, start and stop so external gear follows susynth-sonicpi's tempo"},
 	setMidiIn:      {"MIDI input", "keys and knobs as cues: sync \"/midi*/note_on\", get \"/midi*/control_change\" · ←→ all devices, one, or off · Enter to type a path"},
 	setMidiLearn:   {"MIDI learn", "knobs tied to faders and plug-in controls: press l on a Mixer strip or a plug-in's control, then move the knob · Enter forgets them all"},
 	setPlugins:     {"Plug-ins", "CLAP and VST3 instruments for use_plugin \"name\" (the Sounds page lists them) · Enter adds folders to look in, and looks again"},
-	setPluginScan:  {"Look for plug-ins", "Enter looks through the plug-in folders again, for ones installed since susynth started (the Plug-ins page: r)"},
+	setPluginScan:  {"Look for plug-ins", "Enter looks through the plug-in folders again, for ones installed since susynth-sonicpi started (the Plug-ins page: r)"},
 	setSamples:     {"Samples", "Enter reloads the samples folder (one sub-folder per bank of .wav files)"},
-	setAutoLoad:    {"Reopen last set", "load the set you were editing when susynth starts"},
+	setAutoLoad:    {"Reopen last set", "load the set you were editing when susynth-sonicpi starts"},
 	setRollMotion:  {"Piano roll motion", "smooth slides the roll by eighths of a character; steps moves it a whole character at a time, for a font that draws part blocks with gaps"},
 	setPlayPage:    {"Play page", "code and a tool beside it (Tracks, the piano roll, the Mixer, the log…), or the code alone with the whole width · Alt+r 0 and Alt+r 1-6 do the same from the editor"},
 	setRefresh:     {"Screen refresh", "how often the screen redraws: 60 Hz is smoothest; 30 or 15 Hz is lighter on slow terminals"},
@@ -214,7 +214,7 @@ func (a *App) settingValue(i int) string {
 		if a.cfg.ViewTerm != "" {
 			return a.cfg.ViewTerm
 		}
-		if t, ok := a.viewTerm([]string{"susynth"}, ""); ok {
+		if t, ok := a.viewTerm([]string{"susynth-sonicpi"}, ""); ok {
 			return "auto: " + t.name
 		}
 		return "auto: none found"
@@ -267,7 +267,7 @@ func (a *App) changeSetting(i, d int, enter bool) {
 			if on, _, _ := a.eng.Realtime(); on {
 				a.say("real-time priority is on: nothing to fix", false)
 			} else {
-				a.say("to allow it: "+realtimeFix()+" — then start susynth again", false)
+				a.say("to allow it: "+realtimeFix()+" — then start susynth-sonicpi again", false)
 			}
 		}
 		return
@@ -548,10 +548,10 @@ func (a *App) realtimeValue() string {
 	return "off"
 }
 
-// realtimeFix is the command that lets this susynth ask for real-time
+// realtimeFix is the command that lets this susynth-sonicpi ask for real-time
 // priority: the README's "Real-time priority".
 func realtimeFix() string {
-	path := `"$(command -v susynth)"`
+	path := `"$(command -v susynth-sonicpi)"`
 	if p, err := os.Executable(); err == nil {
 		if r, err := filepath.EvalSymlinks(p); err == nil {
 			p = r

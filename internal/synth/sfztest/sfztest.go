@@ -1,6 +1,6 @@
 // Package sfztest writes a small SFZ instrument for tests: a few sine
 // tones as WAV files and an SFZ file that maps them, using the parts of
-// the format susynth's player reads.
+// the format susynth-sonicpi's player reads.
 package sfztest
 
 import (
@@ -18,7 +18,7 @@ const (
 	Skipped = 3
 )
 
-const instrument = `// a small instrument for susynth's tests
+const instrument = `// a small instrument for susynth-sonicpi's tests
 <control> default_path=./
 #define $REL 0.25
 <global> ampeg_release=$REL

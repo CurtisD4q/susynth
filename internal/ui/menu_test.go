@@ -17,7 +17,7 @@ func TestMOpensThePagesExceptWhereItIsTyped(t *testing.T) {
 		a := testApp()
 		a.gotoPage(p)
 		if a.grab(nil, press()) {
-			t.Errorf("%s: susynth took m, so the pages do not open", pageNames[p])
+			t.Errorf("%s: susynth-sonicpi took m, so the pages do not open", pageNames[p])
 		}
 	}
 

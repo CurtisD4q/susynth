@@ -7,10 +7,10 @@ import (
 	"slices"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/rubyvm"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/paths"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // bench measures the Ruby side of a set, with no sound: how long Ruby takes
@@ -35,9 +35,9 @@ func bench(args []string) int {
 	}
 	cache := paths.CacheDir()
 	if *cold {
-		dir, err := os.MkdirTemp("", "susynth-bench")
+		dir, err := os.MkdirTemp("", "susynth-sonicpi-bench")
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 			return 1
 		}
 		defer os.RemoveAll(dir)
@@ -50,13 +50,13 @@ func bench(args []string) int {
 	<-vm.Ready()
 	start := time.Since(t0)
 	if err := vm.Err(); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		return 1
 	}
 	defer vm.Close()
 
 	fail := func(err error) int {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		return 1
 	}
 	if _, err := vm.StopAll(); err != nil {

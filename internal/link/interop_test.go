@@ -24,18 +24,18 @@ type hutLine struct {
 	beats float64
 }
 
-// With SUSYNTH_LINKHUT set to a LinkHutSilent built from Ableton's Link
-// (github.com/Ableton/link, examples), this checks susynth against the real
+// With SUSYNTH_SONICPI_LINKHUT set to a LinkHutSilent built from Ableton's Link
+// (github.com/Ableton/link, examples), this checks susynth-sonicpi against the real
 // thing over the real network: they find each other, agree on the beat,
 // and a tempo change by either reaches the other. It needs the script
 // command (LinkHut wants a terminal) and a network that can multicast.
 func TestWithAbletonsLinkHut(t *testing.T) {
-	hut := os.Getenv("SUSYNTH_LINKHUT")
+	hut := os.Getenv("SUSYNTH_SONICPI_LINKHUT")
 	if hut == "" {
-		t.Skip("set SUSYNTH_LINKHUT to a LinkHutSilent to test against Ableton's own Link")
+		t.Skip("set SUSYNTH_SONICPI_LINKHUT to a LinkHutSilent to test against Ableton's own Link")
 	}
 	cmd := exec.Command("script", "-qc", hut, "/dev/null")
-	if pre := os.Getenv("SUSYNTH_LINKHUT_NETNS"); pre != "" { // run it on the far side of a virtual network
+	if pre := os.Getenv("SUSYNTH_SONICPI_LINKHUT_NETNS"); pre != "" { // run it on the far side of a virtual network
 		cmd = exec.Command("ip", "netns", "exec", pre, "script", "-qc", hut, "/dev/null")
 	}
 	in, _ := cmd.StdinPipe()
@@ -87,9 +87,9 @@ func TestWithAbletonsLinkHut(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer l.Stop()
-	waitFor(t, "susynth and LinkHut to find each other", func() bool { return l.State().Peers == 1 && seen().peers == 1 })
+	waitFor(t, "susynth-sonicpi and LinkHut to find each other", func() bool { return l.State().Peers == 1 && seen().peers == 1 })
 	// LinkHut was there first, so its session, at its 120 bpm, is the one joined
-	waitFor(t, "susynth to take LinkHut's tempo", func() bool { return math.Abs(l.State().Tempo-120) < 0.01 })
+	waitFor(t, "susynth-sonicpi to take LinkHut's tempo", func() bool { return math.Abs(l.State().Tempo-120) < 0.01 })
 	// LinkHut prints its beat to two places and a line takes a moment to
 	// arrive, so this can only be coarse: within 0.05 beats (25 ms)
 	var worst float64
@@ -99,16 +99,16 @@ func TestWithAbletonsLinkHut(t *testing.T) {
 		worst = math.Max(worst, math.Abs(l.BeatAt(h.at)-h.beats))
 	}
 	if worst > 0.05 {
-		t.Errorf("susynth and LinkHut are up to %.3f beats apart", worst)
+		t.Errorf("susynth-sonicpi and LinkHut are up to %.3f beats apart", worst)
 	}
 	l.SetTempo(97, time.Now())
-	waitFor(t, "susynth's tempo to reach LinkHut", func() bool { return math.Abs(seen().tempo-97) < 0.01 })
+	waitFor(t, "susynth-sonicpi's tempo to reach LinkHut", func() bool { return math.Abs(seen().tempo-97) < 0.01 })
 	io.WriteString(in, "e") // LinkHut: tempo up by one
-	waitFor(t, "LinkHut's tempo to reach susynth", func() bool { return math.Abs(l.State().Tempo-98) < 0.01 })
+	waitFor(t, "LinkHut's tempo to reach susynth-sonicpi", func() bool { return math.Abs(l.State().Tempo-98) < 0.01 })
 	h := seen()
 	if d := math.Abs(l.BeatAt(h.at) - h.beats); d > 0.05 {
 		t.Errorf("after the tempo changes they are %.3f beats apart", d)
 	}
 	l.Stop()
-	waitFor(t, "LinkHut to see susynth leave", func() bool { return seen().peers == 0 })
+	waitFor(t, "LinkHut to see susynth-sonicpi leave", func() bool { return seen().peers == 0 })
 }

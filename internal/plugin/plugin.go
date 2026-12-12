@@ -10,8 +10,8 @@
 //   - Chain tries loaders in turn and, when none can load a plug-in, says
 //     which built-in synth stands in, so the music never goes quiet.
 //
-// Plug-ins will run in a separate helper program (cmd/susynth-plughost), so
-// one that crashes cannot take susynth down with it.
+// Plug-ins will run in a separate helper program (cmd/susynth-sonicpi-plughost), so
+// one that crashes cannot take susynth-sonicpi down with it.
 package plugin
 
 import (
@@ -103,7 +103,7 @@ type Format interface {
 	Load(info Info) (Instance, error)
 }
 
-// Registry holds the formats susynth knows.
+// Registry holds the formats susynth-sonicpi knows.
 type Registry struct {
 	mu      sync.RWMutex
 	formats []Format

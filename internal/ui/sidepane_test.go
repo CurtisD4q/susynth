@@ -155,7 +155,7 @@ func TestLayoutIsOnTheHelpPage(t *testing.T) {
 		t.Fatalf("the Layout pane has %d rows", len(rows))
 	}
 	if a.grab(nil, &mint.Key{Name: "\t"}) {
-		t.Error("susynth took Tab on Help, so the Layout rows cannot be reached")
+		t.Error("susynth-sonicpi took Tab on Help, so the Layout rows cannot be reached")
 	}
 	for _, n := range pageNames {
 		if n == "Layout" {

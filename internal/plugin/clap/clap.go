@@ -4,7 +4,7 @@
 // through purego: no C compiler, no cgo. It loads a .clap file, lists the
 // plug-ins in it, makes one, and runs it a block at a time with notes and
 // parameter changes, reading its audio back. It is a plugin.Format, so
-// susynth's plug-in host can offer CLAP next to other formats.
+// susynth-sonicpi's plug-in host can offer CLAP next to other formats.
 //
 // CLAP is plain C: the structs here mirror clap/clap.h (CLAP 1.x) byte for
 // byte on 64-bit systems. Memory a plug-in keeps a pointer to (the host,
@@ -31,12 +31,12 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 type clapVersion struct{ major, minor, revision uint32 }
 
-// hostVersion is the CLAP version susynth speaks.
+// hostVersion is the CLAP version susynth-sonicpi speaks.
 // Supported says whether CLAP plug-ins can be hosted on this system.
 const Supported = true
 
@@ -440,8 +440,8 @@ func (l *Lib) New(id string) (*Instance, error) {
 		return nil, fmt.Errorf("clap: no plug-in %q in %s", id, filepath.Base(l.Path))
 	}
 	in := &Instance{info: info, lib: l}
-	in.host = &cHost{ver: hostVersion, name: cbytes(&in.pin, "susynth"), vendor: cbytes(&in.pin, "susynth"),
-		url: cbytes(&in.pin, "https://github.com/CurtisD4q/susynth"), version: cbytes(&in.pin, "1"),
+	in.host = &cHost{ver: hostVersion, name: cbytes(&in.pin, "susynth-sonicpi"), vendor: cbytes(&in.pin, "susynth-sonicpi"),
+		url: cbytes(&in.pin, "https://github.com/CurtisD4q/susynth-sonicpi"), version: cbytes(&in.pin, "1"),
 		getExtension: cbHostExt, requestRestart: cbRestart, requestProcess: cbRequest, requestCB: cbCallback}
 	in.pin.Pin(in.host)
 	hostAddr := uintptr(unsafe.Pointer(in.host))

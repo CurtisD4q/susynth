@@ -29,7 +29,7 @@ const pulseQueue = 48000 / 2 * 2
 func systemInputName() string { return "pulseaudio" }
 
 func systemInputWorks() bool {
-	c, err := pulse.NewClient(pulse.ClientApplicationName("susynth"), pulse.ClientTimeout(500*time.Millisecond))
+	c, err := pulse.NewClient(pulse.ClientApplicationName("susynth-sonicpi"), pulse.ClientTimeout(500*time.Millisecond))
 	if err != nil {
 		return false
 	}
@@ -38,14 +38,14 @@ func systemInputWorks() bool {
 }
 
 func openSystemInput() (Source, error) {
-	c, err := pulse.NewClient(pulse.ClientApplicationName("susynth"), pulse.ClientTimeout(2*time.Second))
+	c, err := pulse.NewClient(pulse.ClientApplicationName("susynth-sonicpi"), pulse.ClientTimeout(2*time.Second))
 	if err != nil {
 		return nil, err
 	}
 	s := &pulseSource{c: c}
 	s.more = sync.NewCond(&s.mu)
 	rec, err := c.NewRecord(pulse.Float32Writer(s.write), pulse.RecordStereo, pulse.RecordSampleRate(48000),
-		pulse.RecordLatency(0.005), pulse.RecordMediaName("susynth live input"))
+		pulse.RecordLatency(0.005), pulse.RecordMediaName("susynth-sonicpi live input"))
 	if err != nil {
 		c.Close()
 		return nil, err

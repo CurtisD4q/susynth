@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
 )
 
 // The Tracks pane can take the keys (Alt+c), as the Mixer's strips do: ↑↓

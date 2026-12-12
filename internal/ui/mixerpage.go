@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	mint "github.com/CurtisD4q/min-kit"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // The Mixer page is a mixing desk: a channel strip for every loop that is

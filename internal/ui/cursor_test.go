@@ -9,7 +9,7 @@ import (
 )
 
 // Sounds, Settings and Perform are screens with one pane. These draw them
-// as Mint does and check that what susynth does follows the cursor.
+// as Mint does and check that what susynth-sonicpi does follows the cursor.
 
 // shownApp is page p drawn once, with the cursor down rows below the top.
 func shownApp(t *testing.T, p page, setlist ...string) (*App, func() string) {

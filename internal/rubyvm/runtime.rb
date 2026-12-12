@@ -1,4 +1,4 @@
-# susynth's Sonic Pi runtime. It runs inside the WebAssembly Ruby sandbox and
+# susynth-sonicpi's Sonic Pi runtime. It runs inside the WebAssembly Ruby sandbox and
 # talks to the Go side over stdin/stdout, one tab-separated line per message.
 #
 # Go -> Ruby                         Ruby -> Go
@@ -127,7 +127,7 @@ class SusynthStop < Exception; end
 # thread: but in WebAssembly an exception that passes over a catch on its
 # way out leaves that catch's 23 KB of memory behind for good, and every
 # loop a run of the code replaces is ended by one (__end_fiber). That was
-# 23 KB for each loop of every run, for as long as susynth ran.
+# 23 KB for each loop of every run, for as long as susynth-sonicpi ran.
 class SusynthNoSleep < Exception; end
 
 # One of each is made, and raised again each time: an exception kept after
@@ -542,7 +542,7 @@ end
 # stack, and Ruby (in WebAssembly) reads every live stack for what it still
 # holds, so a stack left behind can keep older loops alive in a chain: each
 # run of the code left more of them, Ruby's memory grew without end, and
-# susynth's collector took longer and longer, until notes came late.
+# susynth-sonicpi's collector took longer and longer, until notes came late.
 def __end_fiber(th)
   f = th.fiber
   return unless f&.alive? && !f.equal?(Fiber.current)
@@ -907,7 +907,7 @@ end
 # section starts, the loops it does not start again are stopped, and the
 # last section's loops stop when it ends (or the song goes round again with
 # repeat: true). Each section cues its name, so other code can sync on it.
-# This is susynth's own; Sonic Pi has no arrangement.
+# This is susynth-sonicpi's own; Sonic Pi has no arrangement.
 #
 #   song do
 #     section :intro, bars: 4 do
@@ -1069,8 +1069,8 @@ ensure
   c[:density] = old if c
 end
 
-# The grid is susynth's beat grid as Go keeps it: which beat falls at which
-# moment, and the tempo from there. When susynth follows a Link session the
+# The grid is susynth-sonicpi's beat grid as Go keeps it: which beat falls at which
+# moment, and the tempo from there. When susynth-sonicpi follows a Link session the
 # grid is the session's, so code that keeps to it (use_bpm :link) plays in
 # time with every other program in the session, tempo changes and all. Go
 # sends a new piece of grid whenever it changes ("grid" below): each piece
@@ -1132,7 +1132,7 @@ def __grid_move(th, beat)
 end
 
 def __link_on(c)
-  __warn_once("nolink", "Link is off in Settings, so use_bpm :link keeps to susynth's own tempo") unless __cap?(:link)
+  __warn_once("nolink", "Link is off in Settings, so use_bpm :link keeps to susynth-sonicpi's own tempo") unless __cap?(:link)
   c[:link] = true
   c[:bpm] = __grid_bpm($__cur ? $__cur.time : 0.0)
 end
@@ -1155,7 +1155,7 @@ end
 def link_sync(quantum = 4, phase = 0, **o) = link(quantum, phase, **o)
 
 # set_link_bpm! changes the tempo for everyone in the Link session (or, with
-# Link off, susynth's own tempo), from the time the code has reached.
+# Link off, susynth-sonicpi's own tempo), from the time the code has reached.
 def set_link_bpm!(bpm)
   raise ArgumentError, "set_link_bpm! needs a tempo, like set_link_bpm! 120" unless bpm.is_a?(Numeric) && bpm.positive?
   __send("lbpm", bpm.to_f, format("%.6f", $__cur ? $__cur.time : 0))
@@ -1700,12 +1700,12 @@ SOUND_IN = %w[sound_in sound_in_stereo].freeze
 SAMPLE_PLAYERS = %w[mono_player stereo_player basic_mono_player basic_stereo_player].freeze
 
 # __synth_name gives the synth to play: the name asked for, or :beep with a
-# warning when susynth hasn't got it, so the music carries on.
+# warning when susynth-sonicpi hasn't got it, so the music carries on.
 def __synth_name(s)
   n = s.to_s
   n = n.sub(/\A:/, "") if n.start_with?(":")
   return n.to_sym if $__synths.empty? || $__synthset.key?(n) || SOUND_IN.include?(n) || SAMPLE_PLAYERS.include?(n)
-  __warn_once("syn#{n}", "synth #{s.inspect} isn't in susynth; :beep plays instead")
+  __warn_once("syn#{n}", "synth #{s.inspect} isn't in susynth-sonicpi; :beep plays instead")
   :beep
 end
 
@@ -1733,7 +1733,7 @@ def with_fx(name, reps: 1, **opts, &blk)
   opts = opts.dup
   return __with_fx_unit(name, reps, opts, &blk) if $__fxunitset.key?(name.name)
   node = SusynthNode.new(:fx, name, nil, [], opts)
-  msg = FX_DRY.include?(name) ? "does nothing in susynth" : "isn't available in susynth"
+  msg = FX_DRY.include?(name) ? "does nothing in susynth-sonicpi" : "isn't available in susynth-sonicpi"
   __warn_once("fx#{name}", "with_fx #{name.inspect} #{msg}; the block plays without it")
   r = nil
   reps.to_i.times { r = blk.call(node) }
@@ -1775,7 +1775,7 @@ def __with_fx_unit(name, reps, opts, &blk)
   if name == :record || name == "record"
     b = __buffer_of(opts[:buffer])
     unless b
-      __warn_once("fxrecord", "with_fx :record does nothing in susynth without a buffer: (buffer(:name, seconds)); the block plays without it")
+      __warn_once("fxrecord", "with_fx :record does nothing in susynth-sonicpi without a buffer: (buffer(:name, seconds)); the block plays without it")
       r = nil
       reps.to_i.times { r = blk.call(SusynthNode.new(:fx, name, nil, [], opts)) }
       return r
@@ -1888,7 +1888,7 @@ def play(n = :__none, *rest, **opts, &_blk)
   o = c[:sdef].merge(opts)
   return nil if o.key?(:on) && !o[:on]
   sn = o.delete(:synth) || c[:synth]
-  __warn_once("outbus", "out_bus: / in_bus: aren't in susynth; the sound goes to the main mix") if o.key?(:out_bus) || o.key?(:in_bus)
+  __warn_once("outbus", "out_bus: / in_bus: aren't in susynth-sonicpi; the sound goes to the main mix") if o.key?(:out_bus) || o.key?(:in_bus)
   if (pl = c[:plugin]) && !opts.key?(:synth) && __cap?(:plugins)
     return __plugin_play(pl, none ? :__none : n, opts, c)
   end
@@ -2064,7 +2064,7 @@ def sample(name = nil, *rest, **opts, &_blk)
     if !$__sampleset.key?(n) && $__buffers.key?(n)
       n = $__buffers[n].sample_name # a recording by its name: sample :take
     elsif !$__samples.empty? && !$__sampleset.key?(n)
-      __warn_once("smp#{n}", "sample #{name.inspect} isn't in susynth yet; it is skipped")
+      __warn_once("smp#{n}", "sample #{name.inspect} isn't in susynth-sonicpi yet; it is skipped")
       return nil
     end
   when String
@@ -2083,7 +2083,7 @@ def sample(name = nil, *rest, **opts, &_blk)
     return nil
   else raise ArgumentError, "sample needs a name like :bd_haus or a path to a .wav file"
   end
-  __warn_once("outbus", "out_bus: / in_bus: aren't in susynth; the sound goes to the main mix") if o.key?(:out_bus) || o.key?(:in_bus)
+  __warn_once("outbus", "out_bus: / in_bus: aren't in susynth-sonicpi; the sound goes to the main mix") if o.key?(:out_bus) || o.key?(:in_bus)
   bpm = c[:bpm]
   st, fi = __sample_region(o)
   ev = { amp: (o[:amp] || 1).to_f * (o[:pre_amp] || 1).to_f, pan: (o[:pan] || 0).to_f, rate: __sample_rate(n, o, bpm) }
@@ -2100,7 +2100,7 @@ def sample(name = nil, *rest, **opts, &_blk)
   ev[:s] = o[:sustain].to_f * 60.0 / bpm if o.key?(:sustain)
   ev[:r] = o[:release].to_f * 60.0 / bpm if o.key?(:release)
   ev.delete(:s) if ev[:s] && ev[:s] < 0 # sustain: -1 is Sonic Pi's "to the end"
-  __warn_once("smpon", "sample onset: isn't in susynth; the whole sample plays") if o[:onset]
+  __warn_once("smpon", "sample onset: isn't in susynth-sonicpi; the whole sample plays") if o[:onset]
   ev[:bus] = __ctx[:bus] if __ctx[:bus]
   __sends(ev, __ctx)
   pitch = o[:pitch]
@@ -2320,7 +2320,7 @@ def midi_stop(**_o) = __midi(0, nil, 0xFC)
 
 # ---- OSC ------------------------------------------------------------------------
 # osc sends an OSC message on time, as Sonic Pi does. The sandbox has no
-# network: the message goes to susynth, which sends it at the moment the
+# network: the message goes to susynth-sonicpi, which sends it at the moment the
 # code reached. use_osc / with_osc say where to (Sonic Pi's default is
 # localhost:4560).
 
@@ -2374,7 +2374,7 @@ end
 
 def osc_send(host, port, path, *args) = __osc_send(host, port, path, args)
 
-# Incoming OSC and MIDI become cues, as in Sonic Pi: susynth hands each one
+# Incoming OSC and MIDI become cues, as in Sonic Pi: susynth-sonicpi hands each one
 # over with the time it should be heard, and it wakes the threads that sync
 # on its path, also by pattern (sync "/osc*/trigger/kick"). get reads the
 # last value of a path the same way.
@@ -2694,7 +2694,7 @@ end
 
 # track_level, track_filter and track_mute do in code what the live keys do
 # to a track (Alt+- and =, Alt+, and ., Alt+u), at the time the code reaches.
-# They are susynth's own (Sonic Pi has no track mixer); Alt+w writes the
+# They are susynth-sonicpi's own (Sonic Pi has no track mixer); Alt+w writes the
 # moves played live as code that uses them.
 def __track_ctl(name, op, v)
   n = name.to_s.sub(/\A:/, "")
@@ -2736,7 +2736,7 @@ end
 def track_mute(name, on = true) = __track_ctl(name, :mute, on ? 1 : 0)
 
 # Plug-ins: third-party instruments (CLAP) played from code. They are
-# susynth's own words; Sonic Pi does not host plug-ins.
+# susynth-sonicpi's own words; Sonic Pi does not host plug-ins.
 #
 #   use_plugin "Surge XT"        # play and synth-less notes now go to it
 #   play :e3, sustain: 2, vel: 0.9
@@ -2765,7 +2765,7 @@ def __plugin_key(k) = k.to_s.downcase.gsub(/[^a-z0-9]/, "")
 def __plugin_want(name, preset = nil)
   return unless name
   unless __cap?(:plugins)
-    __warn_once("noplug", "plug-ins can't run here (the susynth-plughost helper is missing, or this system isn't supported yet); the built-in synth plays instead")
+    __warn_once("noplug", "plug-ins can't run here (the susynth-sonicpi-plughost helper is missing, or this system isn't supported yet); the built-in synth plays instead")
     return
   end
   if preset
@@ -2800,7 +2800,7 @@ end
 # sending, and with a block the send lasts for the block. What is sent is
 # the note as its loop's fader leaves it (a muted loop sends nothing),
 # before any with_fx around it. Stop ends the buses; running the set makes
-# them again. bus and send are susynth's own.
+# them again. bus and send are susynth-sonicpi's own.
 $__buses = {}
 def bus(name, fx = nil, plugin: nil, preset: nil, sidechain: nil, **opts)
   key = name.to_s.sub(/\A:/, "")
@@ -2809,7 +2809,7 @@ def bus(name, fx = nil, plugin: nil, preset: nil, sidechain: nil, **opts)
   if plugin
     n = __plugin_name(plugin)
     unless __cap?(:plugins)
-      __warn_once("noplug", "plug-ins can't run here (the susynth-plughost helper is missing, or this system isn't supported yet); the built-in synth plays instead")
+      __warn_once("noplug", "plug-ins can't run here (the susynth-sonicpi-plughost helper is missing, or this system isn't supported yet); the built-in synth plays instead")
       # the bus is there, so send to it works; with no effect in it, what
       # is sent to it is not heard, as with a plug-in that is missing
       $__buses[key] ||= { id: __node_id, fx: "plugin:#{n}" }
@@ -2904,7 +2904,7 @@ def with_plugin_fx(name, preset: nil, **opts, &blk)
   n = __plugin_name(name)
   raise ArgumentError, "with_plugin_fx needs a plug-in's name, like with_plugin_fx \"Dragonfly Hall Reverb\" do ... end" unless n
   unless __cap?(:plugins)
-    __warn_once("noplug", "plug-ins can't run here (the susynth-plughost helper is missing, or this system isn't supported yet); the built-in synth plays instead")
+    __warn_once("noplug", "plug-ins can't run here (the susynth-sonicpi-plughost helper is missing, or this system isn't supported yet); the built-in synth plays instead")
     return blk.call(SusynthNode.new(:fx, n, nil, [], opts))
   end
   wanted = n
@@ -2936,7 +2936,7 @@ def __plugin_sfz(name, preset, sfz)
 end
 
 # use_plugin "Surge XT", preset: "Bright Pad" also loads a preset: one the
-# plug-in lists (susynth plugins "Surge XT" shows them; part of a name will
+# plug-in lists (susynth-sonicpi plugins "Surge XT" shows them; part of a name will
 # do) or a preset file (preset: "~/sounds/piano.vstpreset").
 # use_plugin sfz: "~/sounds/piano.sfz" plays an SFZ instrument with sfizz.
 # use_plugin "Dexed#2" is a second copy of Dexed, with a sound of its own.
@@ -2962,7 +2962,7 @@ def current_plugin = __ctx[:plugin]
 # plugin_set "Cutoff", 0.4 changes a control of the current plug-in at the
 # time the code has reached; plugin_set "Dexed", "Cutoff", 0.4 names the
 # plug-in; plugin_set "Dexed", cutoff: 0.4, resonance: 0.2 changes several.
-# Values are in the control's own range (susynth plugins "Dexed" lists
+# Values are in the control's own range (susynth-sonicpi plugins "Dexed" lists
 # them); one past the range is held at its edge.
 def plugin_set(*a, **kw)
   sets = {}
@@ -3037,7 +3037,7 @@ end
 # once those beats have passed, in time, because the recording starts as
 # late as the input arrives (the delay Settings shows for Audio input).
 # monitor: true lets the input be heard while it records, stereo: false
-# records the left input on both sides. It is susynth's own word; in Sonic
+# records the left input on both sides. It is susynth-sonicpi's own word; in Sonic
 # Pi the same is with_fx :record around a sound_in.
 def record_input(name, beats = 4, monitor: false, stereo: true)
   raise ArgumentError, "record_input needs a name for the recording, like record_input :take, 4" if name.nil? || name.to_s.empty?
@@ -3093,7 +3093,7 @@ end
 
 %i[run_file eval_file load_buffer load_example load_synthdef load_synthdefs].each do |m|
   define_method(m) do |*_a, **_o|
-    __warn_once("file#{m}", "#{m} can't read other files from inside susynth; it is skipped")
+    __warn_once("file#{m}", "#{m} can't read other files from inside susynth-sonicpi; it is skipped")
     nil
   end
 end
@@ -3147,7 +3147,7 @@ def midi_pc(program, **o) = midi_program_change(program, **o)
    track_control track_midi track_midi_all_notes_off track_midi_cc track_midi_note_off
    track_midi_note_on track_midi_pitch_bend].each do |m|
   define_method(m) do |*_a, **_o|
-    __warn_once("io#{m}", "#{m} needs Sonic Pi's app or a device; it does nothing in susynth")
+    __warn_once("io#{m}", "#{m} needs Sonic Pi's app or a device; it does nothing in susynth-sonicpi")
     nil
   end
 end
@@ -3164,17 +3164,17 @@ def invert_chord(notes, shift)
   Ring.new(a)
 end
 
-# Sample packs are folders Sonic Pi looks sample names up in. susynth looks in
+# Sample packs are folders Sonic Pi looks sample names up in. susynth-sonicpi looks in
 # the samples folder in Settings instead, so these carry on with a note.
 %i[use_sample_pack use_sample_pack_as].each do |m|
   define_method(m) do |*_a, **_o|
-    __warn_once("pack#{m}", "#{m} isn't in susynth; put the samples in the Settings samples folder")
+    __warn_once("pack#{m}", "#{m} isn't in susynth-sonicpi; put the samples in the Settings samples folder")
     nil
   end
 end
 %i[with_sample_pack with_sample_pack_as].each do |m|
   define_method(m) do |*_a, **_o, &blk|
-    __warn_once("pack#{m}", "#{m} isn't in susynth; put the samples in the Settings samples folder")
+    __warn_once("pack#{m}", "#{m} isn't in susynth-sonicpi; put the samples in the Settings samples folder")
     blk&.call
   end
 end

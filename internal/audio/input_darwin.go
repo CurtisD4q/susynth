@@ -18,8 +18,8 @@ import (
 // plug-in hosts are; no C is compiled.
 //
 // This was written from Apple's documentation and has not been run on a
-// Mac: susynth is developed on Linux. macOS asks the person to allow the
-// microphone the first time, for the terminal susynth runs in.
+// Mac: susynth-sonicpi is developed on Linux. macOS asks the person to allow the
+// microphone the first time, for the terminal susynth-sonicpi runs in.
 
 type asbd struct { // AudioStreamBasicDescription
 	sampleRate       float64

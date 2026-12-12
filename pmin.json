@@ -1,6 +1,6 @@
 {
-  "name": "susynth",
-  "module": "github.com/susynth/susynth",
+  "name": "susynth-sonicpi",
+  "module": "github.com/susynth/susynth-sonicpi",
   "tier": "example",
   "summary": "A live-coding music instrument for the terminal, built with min-kit",
   "audience": "user",

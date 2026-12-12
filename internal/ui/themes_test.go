@@ -8,7 +8,7 @@ import (
 	"github.com/CurtisD4q/min-kit/theme"
 )
 
-// susynth has its own three themes and every preset Mint has, each with
+// susynth-sonicpi has its own three themes and every preset Mint has, each with
 // the preset's exact colours.
 func TestSharedThemes(t *testing.T) {
 	for _, name := range []string{"default-dark", "large", "contrast", "nord", "gruvbox", "catppuccin", "tokyo-night", "solarized-light", "high-contrast"} {

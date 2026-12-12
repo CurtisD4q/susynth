@@ -12,13 +12,13 @@ import (
 	pmedia "github.com/CurtisD4q/min-media"
 )
 
-// sounds reads every sound file susynth loads: the sample folder, files
+// sounds reads every sound file susynth-sonicpi loads: the sample folder, files
 // named in code and Sonic Pi's built-in samples. It is min-media's engine
 // (WAV and FLAC today), so a format added there with Use, such as mp3 or
 // ogg, becomes a sample format here with no other change.
 var sounds = pmedia.New()
 
-// isSoundFile says whether a file name has an ending susynth can read.
+// isSoundFile says whether a file name has an ending susynth-sonicpi can read.
 func isSoundFile(name string) bool {
 	_, ok := sounds.For(name)
 	return ok

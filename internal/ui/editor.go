@@ -3,7 +3,7 @@ package ui
 import (
 	"strings"
 
-	"github.com/susynth/susynth/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
 )
 
 // Editor is a small multi-line text editor (runes) with a selection and undo.

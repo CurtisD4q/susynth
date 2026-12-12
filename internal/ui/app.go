@@ -1,7 +1,7 @@
 // Package ui is the terminal front end: editor, track panes, step display,
 // transport and toasts. It is a Mint program: min-kit runs the terminal,
 // the trail, the pages, the pane titles, the footer and the pop-ups, and
-// susynth draws what is inside its panes (the code, the piano roll, the
+// susynth-sonicpi draws what is inside its panes (the code, the piano roll, the
 // lists) and keeps its own keys. The small helpers (wording, clipping,
 // cleaning text, checking paths) come from min-base.
 package ui
@@ -24,16 +24,16 @@ import (
 
 	mint "github.com/CurtisD4q/min-kit"
 
-	"github.com/susynth/susynth/internal/audio"
-	"github.com/susynth/susynth/internal/config"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/journal"
-	"github.com/susynth/susynth/internal/link"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/midi"
-	"github.com/susynth/susynth/internal/osc"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/audio"
+	"github.com/susynth/susynth-sonicpi/internal/config"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/journal"
+	"github.com/susynth/susynth-sonicpi/internal/link"
+	"github.com/susynth/susynth-sonicpi/internal/live"
+	"github.com/susynth/susynth-sonicpi/internal/midi"
+	"github.com/susynth/susynth-sonicpi/internal/osc"
+	"github.com/susynth/susynth-sonicpi/internal/paths"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
 )
 
 // Options come from the command line.
@@ -46,7 +46,7 @@ type Options struct {
 	NoRecovery bool
 }
 
-const starter = `# susynth: Sonic Pi code, running in real Ruby.
+const starter = `# susynth-sonicpi: Sonic Pi code, running in real Ruby.
 # ^E runs the block under the cursor, Alt+Enter runs everything.
 # ^G stops all loops. ^Q quits.
 # Alt+m opens the pages. Help is one of them.
@@ -200,7 +200,7 @@ func Run(o Options) error {
 		cfg.Theme = o.Theme
 	}
 	if !mint.Interactive() {
-		return errors.New("susynth needs an interactive terminal (for headless use try: susynth render set.syn -o out.wav)")
+		return errors.New("susynth-sonicpi needs an interactive terminal (for headless use try: susynth-sonicpi render set.syn -o out.wav)")
 	}
 	a := newApp(cfg)
 	a.version = o.Version
@@ -388,7 +388,7 @@ func (a *App) stopAudio() {
 	// The sink is closed before the engine is waited for: the engine may
 	// be inside the sink's Write, waiting for a device that has stopped
 	// taking sound (a sound server gone, a card unplugged), and only Close
-	// wakes it. Waiting first froze susynth on Alt+a, a new output in
+	// wakes it. Waiting first froze susynth-sonicpi on Alt+a, a new output in
 	// Settings, or ^Q.
 	if a.sink != nil {
 		a.sink.Close()
@@ -587,7 +587,7 @@ func (a *App) editorKey(k key) {
 }
 
 // copySelection copies (or cuts) the selection, or the current line when
-// nothing is selected, to susynth's clipboard and the system clipboard.
+// nothing is selected, to susynth-sonicpi's clipboard and the system clipboard.
 func (a *App) copySelection(cut bool) {
 	ed := a.ed
 	text := ed.SelectedText()
@@ -950,7 +950,7 @@ func (a *App) finishPrompt(kind, name string) {
 		a.cfg.ViewTerm = strings.TrimSpace(name)
 		a.saveConfig()
 		if a.cfg.ViewTerm == "" {
-			a.say("viewer windows open in a terminal susynth finds", false)
+			a.say("viewer windows open in a terminal susynth-sonicpi finds", false)
 		}
 		return
 	case "oscaddr":

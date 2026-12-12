@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/rubyvm"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/paths"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 type page int
@@ -198,7 +198,7 @@ func (a *App) sounds() []soundItem {
 		out = append(out, it)
 	}
 	for _, sm := range synth.SonicSamples {
-		out = append(out, soundItem{name: sm.Name, group: "Samples", desc: "played by susynth's " + sm.Drum,
+		out = append(out, soundItem{name: sm.Name, group: "Samples", desc: "played by susynth-sonicpi's " + sm.Drum,
 			example: "sample :" + sm.Name, word: sm.Drum})
 	}
 	for _, fx := range fxItems {
@@ -230,9 +230,9 @@ func (a *App) sounds() []soundItem {
 
 // soundGroups orders the Sounds page's drop-downs.
 var soundGroups = []struct{ name, blurb string }{
-	{"Synths", "use_synth :name, then play notes; each plays the nearest susynth voice"},
+	{"Synths", "use_synth :name, then play notes; each plays the nearest susynth-sonicpi voice"},
 	{"Drum synths", "Sonic Pi's sc808 drums: synth :sc808_bassdrum"},
-	{"Samples", "Sonic Pi sample names played by susynth's own drums"},
+	{"Samples", "Sonic Pi sample names played by susynth-sonicpi's own drums"},
 	{"Effects", "with_fx :name do … end; other Sonic Pi effects are skipped with a note"},
 	{"Plug-ins", "CLAP and VST3 instruments on this computer: use_plugin \"name\", then play notes · the Plug-ins page has their controls"},
 	{"Sample banks", "your WAV folders: sample :bank, n — or sample :file for one file"},
@@ -568,13 +568,13 @@ var helpLines = []helpLine{
 	{key: "define :riff do |n|", text: "your own functions; or plain Ruby def, each, map, hashes…"},
 	{key: "puts x", text: "prints x to the log (Alt+l); cue :name does too"},
 	{text: ""},
-	{head: true, text: "PLUG-INS  (CLAP and VST3 instruments; susynth's own words)"},
+	{head: true, text: "PLUG-INS  (CLAP and VST3 instruments; susynth-sonicpi's own words)"},
 	{key: "use_plugin \"Surge XT\"", text: "notes now go to that plug-in; use_plugin nil goes back to the built-in synths"},
 	{key: "with_plugin \"Dexed\" do", text: "the same, for a block"},
 	{key: "play :e3, sustain: 1", text: "held for attack + decay + sustain + release (1 beat if none); vel: how hard, amp: how loud"},
 	{key: "plugin_set \"Cutoff\", 0.4", text: "set a control by its name; play 60, cutoff: 0.4 sets it as the note starts"},
 	{key: "preset: \"Bright Pad\"", text: "after use_plugin \"name\": load one of its presets by name, or a preset file"},
-	{key: "use_synth :sfz, file: \"piano\"", text: "play an SFZ instrument with the built-in player: a file, or one fetched with susynth instruments install"},
+	{key: "use_synth :sfz, file: \"piano\"", text: "play an SFZ instrument with the built-in player: a file, or one fetched with susynth-sonicpi instruments install"},
 	{key: "sidechain: :kick", text: "on with_fx :compressor (or a plug-in with a sidechain input): duck this sound when the loop :kick plays"},
 	{key: "bus :space, :reverb", text: "an effect that stays, for loops to share (plugin: \"name\" for a plug-in) · send :space, 0.3 sends 30% there"},
 	{key: "with_plugin_fx \"name\" do", text: "the block's sound goes through an effect plug-in · mix: as on with_fx · other options set its controls"},
@@ -594,8 +594,8 @@ var helpLines = []helpLine{
 	{text: ""},
 	{head: true, text: "HOW IT RUNS"},
 	{text: "Your code runs in real Ruby inside a sandbox with no network or file access."},
-	{text: "Sonic Pi's synths, samples and effects are played by susynth's own sounds, so"},
-	{text: "the names work but the timbre is susynth's. midi_* and osc calls in code go to the"},
+	{text: "Sonic Pi's synths, samples and effects are played by susynth-sonicpi's own sounds, so"},
+	{text: "the names work but the timbre is susynth-sonicpi's. midi_* and osc calls in code go to the"},
 	{text: "MIDI device and OSC address chosen on the Settings page."},
 	{text: ""},
 	{head: true, text: "WHEN SOMETHING GOES WRONG"},
@@ -614,7 +614,7 @@ func (a *App) pageInfo() string {
 	case pageRecs:
 		return fmt.Sprintf("%d recorded · %s", len(a.ps.recs), paths.RecordingsDir())
 	case pageSounds:
-		return "susynth's own sounds, by Sonic Pi's names · ←→ fold a group"
+		return "susynth-sonicpi's own sounds, by Sonic Pi's names · ←→ fold a group"
 	case pageSettings:
 		return "saved automatically"
 	case pagePerform:

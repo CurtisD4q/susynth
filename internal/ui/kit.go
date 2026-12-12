@@ -11,15 +11,15 @@ import (
 	mint "github.com/CurtisD4q/min-kit"
 	"github.com/CurtisD4q/min-kit/theme"
 
-	"github.com/susynth/susynth/internal/audio"
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/audio"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
 )
 
-// susynth as a Mint program.
+// susynth-sonicpi as a Mint program.
 //
 // Each page is a Mint screen. Mint draws the trail along the top, the
 // pages pop-up in the middle of the screen (m; there are no page icons down
-// the left: App.NoRail), each pane's title and rule, and the footer: the transport as badges, then the keys. susynth
+// the left: App.NoRail), each pane's title and rule, and the footer: the transport as badges, then the keys. susynth-sonicpi
 // draws inside the panes, and takes every key first (Screen.Grab), so
 // typing in the editor never reaches Mint's own keys; Alt+key is its way
 // to everything else. Off the editor, m is left to Mint, as
@@ -31,8 +31,8 @@ var pageIcons = []string{"▶", "≡", "●", "♪", "⚙", "?", "◈", "▮", "
 // app is the Mint program: one page per item, no launch menu.
 func (a *App) app() *mint.App {
 	app := &mint.App{
-		Title:   "◇ susynth",
-		Crumb:   "◇ susynth",
+		Title:   "◇ susynth-sonicpi",
+		Crumb:   "◇ susynth-sonicpi",
 		NoFlags: true,
 		NoHome:  true,
 		NoRail:  true, // the pages are the pop-up alone: every column is the page's
@@ -204,11 +204,11 @@ func (a *App) gotoPage(p page) {
 	a.setPage(p)
 }
 
-// grab takes every key while a susynth page is shown.
+// grab takes every key while a susynth-sonicpi page is shown.
 func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 	k, ok := keyFrom(mk)
 	if !ok {
-		return true // clicks do nothing: the focus stays where susynth has it
+		return true // clicks do nothing: the focus stays where susynth-sonicpi has it
 	}
 	// the Mixer moves its own cursor (its arrows are faders); m still opens
 	// the pages
@@ -218,7 +218,7 @@ func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 		own = true // → opens a plug-in's controls
 	}
 	if a.page == pagePlugins && a.ps.plug != "" && !a.ps.presets && !(k.kind == kRune && k.r == 'm' && !k.alt) {
-		own = true // a plug-in's controls are susynth's own drawing, as the Mixer is
+		own = true // a plug-in's controls are susynth-sonicpi's own drawing, as the Mixer is
 	}
 	if a.tap != nil {
 		own = true // the tap test takes every key: Space taps
@@ -437,7 +437,7 @@ func (a *App) hints(p page) string {
 	return transport
 }
 
-// paneDraw is a Mint pane drawn by one of susynth's drawing functions. The
+// paneDraw is a Mint pane drawn by one of susynth-sonicpi's drawing functions. The
 // function draws rows 1 to h of a frame w wide (row 0 is where its title
 // was) and returns where the cursor goes, or -1.
 func (a *App) paneDraw(draw func(f *frame, w, h int) (int, int)) func(*mint.Paint, bool) {
@@ -652,9 +652,9 @@ func (a *App) dropWhy(c engine.DropCause) string {
 		return "other programs ran first — Settings › Real-time priority"
 	case engine.DropWaited:
 		if low {
-			return "the system held susynth up — a larger Low-latency buffer helps"
+			return "the system held susynth-sonicpi up — a larger Low-latency buffer helps"
 		}
-		return "the system held susynth up"
+		return "the system held susynth-sonicpi up"
 	case engine.DropOutput:
 		if low {
 			return fmt.Sprintf("buffer too small (%d ms) — Settings › Low-latency buffer", audio.LowLatencyBuffer().Milliseconds())

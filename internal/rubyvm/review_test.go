@@ -73,10 +73,10 @@ func TestUnarmedRunCodeIsGuarded(t *testing.T) {
 }
 
 // Close waits for the snapshot the Ruby took to reach the disk: a command
-// that stops as soon as Ruby has started (susynth warm) leaves it behind.
+// that stops as soon as Ruby has started (susynth-sonicpi warm) leaves it behind.
 func TestCloseLeavesTheSnapshotOnDisk(t *testing.T) {
 	if !snapshotsOn() {
-		t.Skip("SUSYNTH_SNAPSHOT=off")
+		t.Skip("SUSYNTH_SONICPI_SNAPSHOT=off")
 	}
 	vm(t) // compiled
 	snapMu.Lock()

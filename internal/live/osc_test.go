@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/osc"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/osc"
 )
 
 type catch struct {

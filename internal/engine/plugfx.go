@@ -3,7 +3,7 @@ package engine
 import (
 	"strings"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // with_plugin_fx: an effect unit whose effect is a plug-in. The unit is

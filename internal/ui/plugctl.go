@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plughost"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // A plug-in's controls, as the Plug-ins page, the pane beside the code and

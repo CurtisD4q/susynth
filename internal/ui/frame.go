@@ -83,7 +83,7 @@ func (f *frame) tint(x, y int, s style) {
 // unshade takes the shading off each row shaded with bg and makes its
 // words bold. It returns those rows, each with its first shaded column.
 // The lists drawn in a frame shade the row the keys are on; nothing in
-// susynth is shaded now but the headings, so mark puts ▸ before each.
+// susynth-sonicpi is shaded now but the headings, so mark puts ▸ before each.
 func (f *frame) unshade(bg int32) map[int]int {
 	rows := map[int]int{}
 	if bg < 0 {

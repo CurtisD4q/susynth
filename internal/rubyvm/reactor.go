@@ -16,11 +16,11 @@ import (
 //
 //   - _initialize, which WASI runs on instantiation (WithStartFunctions);
 //   - ruby-init, given the arguments a ruby command line would have;
-//   - rb-eval-string-protect, given a line that evaluates susynth's runtime,
+//   - rb-eval-string-protect, given a line that evaluates susynth-sonicpi's runtime,
 //     which then reads commands on stdin until stdin closes.
 //
 // That build also carries ruby.wasm's bridge to JavaScript, whose functions
-// it imports. susynth never requires "js", so they are never called: each
+// it imports. susynth-sonicpi never requires "js", so they are never called: each
 // stands in as a function that stops Ruby with an error if it ever is. The
 // bridge's handles to Ruby values (canonical_abi resources) are the value
 // itself, since nothing outside Ruby keeps one.
@@ -66,7 +66,7 @@ func hostStubs(ctx context.Context, rt wazero.Runtime, mod wazero.CompiledModule
 		default:
 			what := module + "." + name
 			fn = func(context.Context, api.Module, []uint64) {
-				panic("Ruby called " + what + ", which susynth does not provide")
+				panic("Ruby called " + what + ", which susynth-sonicpi does not provide")
 			}
 		}
 		b.NewFunctionBuilder().WithGoModuleFunction(fn, f.ParamTypes(), f.ResultTypes()).Export(name)

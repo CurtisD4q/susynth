@@ -7,7 +7,7 @@ import (
 	"io"
 	"sort"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
 )
 
 // PPQ is ticks per quarter note; one cycle is four beats.
@@ -35,7 +35,7 @@ type msg struct {
 
 func ticks(beats float64) int64 { return int64(beats*PPQ + 0.5) }
 
-// WriteSMF writes a format-1 file: a tempo track plus one track per susynth
+// WriteSMF writes a format-1 file: a tempo track plus one track per susynth-sonicpi
 // track (names come from names, keyed by track number).
 func WriteSMF(w io.Writer, bpm float64, names map[int]string, notes []Note) error {
 	if bpm < 20 || bpm > 400 {

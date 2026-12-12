@@ -1,6 +1,6 @@
-// Package plughost is what runs inside susynth-plughost, the helper program
+// Package plughost is what runs inside susynth-sonicpi-plughost, the helper program
 // CLAP and VST3 plug-ins run in, so a plug-in that crashes ends that
-// program and not susynth.
+// program and not susynth-sonicpi.
 //
 // It speaks the min-tools helper protocol: it greets with its protocol and
 // version, then answers one tab-separated line with one or more lines, the
@@ -30,10 +30,10 @@
 //	presetpoll                               → loading, or done (err if it would not load), after any presets found
 //	latency <h>                              → latency<TAB>frames it delays sound by
 //	presets <h>                              → preset<TAB>name<TAB>file|internal<TAB>location<TAB>key …
-//	shm <path> <maxframes>                   map memory shared with susynth
+//	shm <path> <maxframes>                   map memory shared with susynth-sonicpi
 //	tick <h> <frames> [<events>] [k]         → audio<TAB>base64, without shm; k: a sidechain block follows the block in shm
 //
-// Plug-in windows are not opened: susynth is a terminal program, and every
+// Plug-in windows are not opened: susynth-sonicpi is a terminal program, and every
 // control is reached by name instead. The way is left open for them. A
 // plug-in already lives in a process of its own, which is where its window
 // would have to be made (a "gui <h> open|close" command here, calling
@@ -75,17 +75,17 @@ import (
 
 	"github.com/CurtisD4q/min-sys/shm"
 	"github.com/CurtisD4q/min-tools/helper"
-	"github.com/susynth/susynth/internal/fpu"
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/plugin/clap"
-	"github.com/susynth/susynth/internal/plugin/vst3"
-	"github.com/susynth/susynth/internal/rt"
+	"github.com/susynth/susynth-sonicpi/internal/fpu"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin/clap"
+	"github.com/susynth/susynth-sonicpi/internal/plugin/vst3"
+	"github.com/susynth/susynth-sonicpi/internal/rt"
 )
 
-// Protocol and Version are what the host speaks; susynth checks them
+// Protocol and Version are what the host speaks; susynth-sonicpi checks them
 // before sending anything.
 const (
-	Protocol = "susynth-plughost"
+	Protocol = "susynth-sonicpi-plughost"
 	Version  = 7 // 4: describe, text, value, values; 5: a block's answer by the shared words; 6: presetbg, presetpoll; 7: presetsbg
 )
 
@@ -101,7 +101,7 @@ type host struct {
 	insts map[int]plugin.Instance
 	next  int
 	w     *bufio.Writer
-	mem   *shm.Region // audio shared with susynth, once "shm" has said where
+	mem   *shm.Region // audio shared with susynth-sonicpi, once "shm" has said where
 	// the words a block's answer is given by, in mem (fast.go)
 	done, status, late *uint32
 	toldLate           int       // the delay last told
@@ -314,7 +314,7 @@ func (h *host) latency() int {
 	return n
 }
 
-// tellLatency writes the delay where susynth reads it each block, and
+// tellLatency writes the delay where susynth-sonicpi reads it each block, and
 // reports whether it has changed since it was last told.
 func (h *host) tellLatency() (changed bool) {
 	n := h.latency()

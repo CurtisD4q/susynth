@@ -1,4 +1,4 @@
-  sounds  susynth's own sounds, by Sonic Pi's names · ←→ fold a group
+  sounds  susynth-sonicpi's own sounds, by Sonic Pi's names · ←→ fold a group
   ▾ Synths                                                                                                  █
     beep                 pure sine (Sonic Pi's default)                                            ▶ preview█
     sine                 pure sine                                                                 ▶ preview█
@@ -26,7 +26,7 @@
     mod_pulse            square                                                                    ▶ preview│
     chipbass             chiptune triangle bass (Sonic Pi's design)                                ▶ preview│
 
-  use_synth :name, then play notes; each plays the nearest susynth voice
+  use_synth :name, then play notes; each plays the nearest susynth-sonicpi voice
   Enter or ←→ opens and folds this group
   sounds  night-drive •  ▶ 60 bpm  bar 1 ●○○○  rec off                                              no audio
 

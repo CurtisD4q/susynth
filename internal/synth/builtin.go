@@ -47,7 +47,7 @@ func builtinInfo() map[string]flac.Info {
 	return builtin.info
 }
 
-// BuiltinSamples lists the Sonic Pi sample names susynth carries.
+// BuiltinSamples lists the Sonic Pi sample names susynth-sonicpi carries.
 func BuiltinSamples() []string {
 	in := builtinInfo()
 	out := make([]string, 0, len(in))

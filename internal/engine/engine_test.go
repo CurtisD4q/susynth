@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // i16 is a float sample in 16-bit steps, so levels in these tests read as

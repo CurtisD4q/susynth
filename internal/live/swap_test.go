@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
 )
 
 // played is what Ruby sent, as "time track note" lines, plus errors and logs.

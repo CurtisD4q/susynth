@@ -1,4 +1,4 @@
-  sets  3 saved · /tmp/susynth-layout/data/sets                    ⏎ opens night-drive   details
+  sets  3 saved · /tmp/susynth-sonicpi-layout/data/sets            ⏎ opens night-drive   details
        Name                                               Tracks  Lines                │ night-drive
        ─────────────────────────────────────────────────  ──────  ─────                │ 13 lines · modified 2026-11-20 21:30
    ▸ ● night-drive                                             3     13                │ live loops: :bass :drums :hats

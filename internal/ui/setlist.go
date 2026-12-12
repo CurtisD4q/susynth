@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/midi"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/rubyvm"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/live"
+	"github.com/susynth/susynth-sonicpi/internal/midi"
+	"github.com/susynth/susynth-sonicpi/internal/paths"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 	"path/filepath"
 )
 

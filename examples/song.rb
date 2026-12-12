@@ -1,5 +1,5 @@
 # a song in sections: Alt+j and Alt+J move between them as it plays.
-# The Rhodes is a free instrument: susynth instruments install rhodes
+# The Rhodes is a free instrument: susynth-sonicpi instruments install rhodes
 use_bpm 124
 
 song repeat: true do

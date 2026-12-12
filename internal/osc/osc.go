@@ -1,4 +1,4 @@
-// Package osc sends susynth events to SuperDirt (or anything that speaks
+// Package osc sends susynth-sonicpi events to SuperDirt (or anything that speaks
 // Tidal's /dirt/play) as timestamped OSC bundles over UDP.
 package osc
 
@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 func pad4(b []byte) []byte {
@@ -62,7 +62,7 @@ func Bundle(at time.Time, msgs ...[]byte) []byte {
 	return b
 }
 
-// superSynth maps susynth tone voices to SuperDirt synth names.
+// superSynth maps susynth-sonicpi tone voices to SuperDirt synth names.
 var superSynth = map[string]string{
 	"sine": "superhammond", "tri": "superhammond", "organ": "superhammond",
 	"saw": "supersaw", "supersaw": "supersaw", "square": "supersquare",

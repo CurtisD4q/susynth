@@ -7,14 +7,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth/internal/audio"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/link"
-	"github.com/susynth/susynth/internal/midi"
-	"github.com/susynth/susynth/internal/osc"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/audio"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/link"
+	"github.com/susynth/susynth-sonicpi/internal/midi"
+	"github.com/susynth/susynth-sonicpi/internal/osc"
+	"github.com/susynth/susynth-sonicpi/internal/paths"
+	"github.com/susynth/susynth-sonicpi/internal/plughost"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
 )
 
 type engineOutput = engine.Output
@@ -131,7 +131,7 @@ func (a *App) applyPlugins() {
 }
 
 // applyLink joins or leaves the Link session to match the settings. While
-// joined, susynth's tempo and bar lines are the session's (see
+// joined, susynth-sonicpi's tempo and bar lines are the session's (see
 // live.Seq.SetLink), and code that says use_bpm :link plays in time with
 // the other programs in it.
 func (a *App) applyLink() {
@@ -173,7 +173,7 @@ func (a *App) applyLinkTiming() {
 	}
 }
 
-// linkTransport tells the Link session that susynth has started or
+// linkTransport tells the Link session that susynth-sonicpi has started or
 // stopped, when start and stop are shared.
 func (a *App) linkTransport(playing bool) {
 	if a.lnk == nil || !a.cfg.LinkStart || a.lnkPlaying == playing {

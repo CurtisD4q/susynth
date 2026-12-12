@@ -15,7 +15,7 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // Presets come two ways in CLAP. A plug-in file may have a preset-discovery
@@ -175,8 +175,8 @@ func (l *Lib) presets() []libPreset {
 		fac := (*cDiscoveryFactory)(cptr(f))
 		var pin runtime.Pinner
 		defer pin.Unpin()
-		ix := &cIndexer{ver: hostVersion, name: cbytes(&pin, "susynth"), vendor: cbytes(&pin, "susynth"),
-			url: cbytes(&pin, "https://github.com/CurtisD4q/susynth"), version: cbytes(&pin, "1"),
+		ix := &cIndexer{ver: hostVersion, name: cbytes(&pin, "susynth-sonicpi"), vendor: cbytes(&pin, "susynth-sonicpi"),
+			url: cbytes(&pin, "https://github.com/CurtisD4q/susynth-sonicpi"), version: cbytes(&pin, "1"),
 			declareFiletype: cbFiletype, declareLocation: cbLocation, declareSoundpack: cbTrue2, getExtension: cbNil2}
 		pin.Pin(ix)
 		recv := &cReceiver{onError: cbNop3, beginPreset: cbBegin, addPluginID: cbPluginID, setSoundpack: cbNil2,

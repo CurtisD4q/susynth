@@ -1,8 +1,8 @@
 0.00	thr+	main	run
 0.00	ran	1	1	42
 0.06	bpm	60.0	0.000000
-0.06	log	Link is off in Settings, so use_bpm :link keeps to susynth's own tempo	warn
-0.06	log	plug-ins can't run here (the susynth-plughost helper is missing, or this system isn't supported yet); the built-in synth plays instead	warn
+0.06	log	Link is off in Settings, so use_bpm :link keeps to susynth-sonicpi's own tempo	warn
+0.06	log	plug-ins can't run here (the susynth-sonicpi-plughost helper is missing, or this system isn't supported yet); the built-in synth plays instead	warn
 0.06	thr+	drums	loop
 0.06	thr+	keys	loop
 0.06	thr+	pad	loop

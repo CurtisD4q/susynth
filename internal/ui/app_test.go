@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 
 	mint "github.com/CurtisD4q/min-kit"
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
 )
 
 func testApp() *App {

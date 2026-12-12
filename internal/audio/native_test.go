@@ -10,8 +10,8 @@ import (
 // Plays a 2 s tone through the real sound device; listen for a smooth tone.
 // (Gap-freedom is checked without a device in TestNativeSinkNeverInsertsGaps.)
 func TestNativeTone(t *testing.T) {
-	if os.Getenv("SUSYNTH_AUDIO_TEST") == "" {
-		t.Skip("set SUSYNTH_AUDIO_TEST=1 to play a 2 s tone")
+	if os.Getenv("SUSYNTH_SONICPI_AUDIO_TEST") == "" {
+		t.Skip("set SUSYNTH_SONICPI_AUDIO_TEST=1 to play a 2 s tone")
 	}
 	s, err := Open("native")
 	if err != nil {

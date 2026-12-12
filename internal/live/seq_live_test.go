@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
 )
 
 // clock renders and steps Ruby in 10 ms blocks until seconds of audio exist.
@@ -109,7 +109,7 @@ func TestMixInKeepsTheOldSetAndMutesTheNew(t *testing.T) {
 // Running the code again and again does not leave the loops it replaced
 // behind: their fibers end, and Ruby's memory stops growing. Each run
 // used to keep every earlier version of each loop, a fiber and its stack
-// each; Ruby's memory grew by megabytes a run, susynth's collector took
+// each; Ruby's memory grew by megabytes a run, susynth-sonicpi's collector took
 // longer and longer over it, and notes came late.
 func TestRunAgainKeepsNothingBehind(t *testing.T) {
 	v := vm(t)

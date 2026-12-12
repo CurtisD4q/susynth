@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/min-contracts/media"
-	"github.com/susynth/susynth/internal/pcm"
+	"github.com/susynth/susynth-sonicpi/internal/pcm"
 )
 
 // Sink consumes interleaved stereo 48 kHz float32 frames, full scale ±1.

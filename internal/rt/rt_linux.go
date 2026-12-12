@@ -22,7 +22,7 @@ const (
 // to its goroutine) ahead of ordinary programs at priority, so the screen,
 // Ruby or another program cannot hold the sound up. restore puts the
 // thread back.
-// The system refuses unless susynth is allowed real-time priority (see
+// The system refuses unless susynth-sonicpi is allowed real-time priority (see
 // the README: "Real-time priority").
 func Realtime(priority int) (restore func(), err error) {
 	a := &unix.SchedAttr{Size: unix.SizeofSchedAttr, Policy: unix.SCHED_FIFO,

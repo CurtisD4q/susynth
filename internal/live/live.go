@@ -16,13 +16,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/instruments"
-	"github.com/susynth/susynth/internal/osc"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/rubyvm"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/instruments"
+	"github.com/susynth/susynth-sonicpi/internal/osc"
+	"github.com/susynth/susynth-sonicpi/internal/paths"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // ahead is how far Ruby runs ahead of the rendered audio. It is larger than
@@ -50,7 +50,7 @@ type Note struct {
 	Line   int
 	Thread string
 	Text   string
-	Warn   bool // log: susynth could not play something, as against a puts line
+	Warn   bool // log: susynth-sonicpi could not play something, as against a puts line
 	First  int  // ran: first and last line evaluated
 	Last   int
 	RunID  int
@@ -94,7 +94,7 @@ type Seq struct {
 	quantum   float64       // a bar's length in beats, for lining up with it
 	linkOff   float64       // the session's beat less the engine's: whole bars
 	gridSent  engine.Grid   // the grid Ruby was last told
-	linkShift time.Duration // susynth against the session (SetLinkOffset)
+	linkShift time.Duration // susynth-sonicpi against the session (SetLinkOffset)
 	startAt   float64       // when the first run starts, while it waits for the session's bar
 	runID     int
 	pending   *pendingRun

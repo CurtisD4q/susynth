@@ -1,7 +1,7 @@
-# Made from pmin/templates/program/Makefile, with susynth's own run and demo.
-NAME := susynth
+# Made from pmin/templates/program/Makefile, with susynth-sonicpi's own run and demo.
+NAME := susynth-sonicpi
 FILES :=
-HELPERS := susynth-plughost
+HELPERS := susynth-sonicpi-plughost
 TARGETS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64
 
 .PHONY: build test run demo install uninstall dist clean

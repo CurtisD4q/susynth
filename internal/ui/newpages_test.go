@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/link"
+	"github.com/susynth/susynth-sonicpi/internal/link"
 )
 
 // quietNet is a network with nobody on it, for a Link in a test.

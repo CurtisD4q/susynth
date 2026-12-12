@@ -7,7 +7,7 @@ import (
 	"math"
 	"os"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // Tape records what each plug-in played during one render, so the same set
@@ -79,7 +79,7 @@ func (r *recorder) Want(name string) {
 	if st != plugin.Ready {
 		return
 	}
-	f, err := os.CreateTemp("", "susynth-tape-*.f32")
+	f, err := os.CreateTemp("", "susynth-sonicpi-tape-*.f32")
 	if err != nil {
 		r.t.err = err
 		r.t.status[k] = plugin.Failed

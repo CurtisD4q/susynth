@@ -10,12 +10,12 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // testSynth builds testdata/testsynth.c, a tiny VST3 instrument, into a
 // bundle laid out as VST3 says, with the system's C compiler (only the test
-// needs one; susynth does not).
+// needs one; susynth-sonicpi does not).
 func testSynth(t testing.TB, root string) string {
 	t.Helper()
 	cc, err := exec.LookPath("cc")

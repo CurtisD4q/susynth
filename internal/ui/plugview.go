@@ -3,12 +3,12 @@ package ui
 import (
 	"strings"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // A plug-in's panel: its controls with sliders, favourites first, or its
 // presets (s). The pane beside the code shows it, and so does a plug-in's
-// own window (w on the Plug-ins page): `susynth view plugin:NAME`.
+// own window (w on the Plug-ins page): `susynth-sonicpi view plugin:NAME`.
 
 // plugViewPrefix starts the page name of a plug-in's window.
 const plugViewPrefix = "plugin:"

@@ -13,7 +13,7 @@ func TestFrameRateDefault(t *testing.T) {
 		t.Errorf("default frame rate %d, want 60", hz)
 	}
 	dir := t.TempDir()
-	t.Setenv("SUSYNTH_CONFIG", dir)
+	t.Setenv("SUSYNTH_SONICPI_CONFIG", dir)
 	for saved, want := range map[string]int{`{}`: 60, `{"frame_hz": 30}`: 30, `{"frame_hz": 45}`: 60} {
 		if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(saved), 0o644); err != nil {
 			t.Fatal(err)

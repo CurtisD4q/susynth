@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plughost"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // fakePlugs is the plug-ins for pictures and key tests: three in the set
@@ -52,7 +52,7 @@ func (f *fakePlugs) Plugs() []plughost.PlugView {
 		{Name: "Dexed", Info: plugin.Info{Name: "Dexed", Format: "clap"}, State: "ready", Blocks: 48211, Late: 0},
 		{Name: "sfizz", Info: plugin.Info{Name: "sfizz", Format: "vst3"}, State: "ready", Preset: "/home/me/sounds/piano.vstpreset", Blocks: 48211, Late: 3, Crashes: 1},
 		{Name: "Surge XT", State: "loading"},
-		{Name: "Vital", State: "stand-in", Why: "it is not installed (susynth plugins lists the ones that are)"},
+		{Name: "Vital", State: "stand-in", Why: "it is not installed (susynth-sonicpi plugins lists the ones that are)"},
 	}
 }
 func (f *fakePlugs) Found() []plugin.Info {
@@ -240,9 +240,9 @@ func TestPluginControls(t *testing.T) {
 
 func TestPluginsPageWithoutPlugins(t *testing.T) {
 	a := layoutApp(t, "default", pagePlugins)
-	a.plugWhy = "susynth-plughost is not installed beside susynth"
+	a.plugWhy = "susynth-sonicpi-plughost is not installed beside susynth-sonicpi"
 	text := strings.Join(a.drawText(110, 32), "\n")
-	if !strings.Contains(text, "Plug-ins cannot run here: susynth-plughost is not installed") || !strings.Contains(text, ":prophet") {
+	if !strings.Contains(text, "Plug-ins cannot run here: susynth-sonicpi-plughost is not installed") || !strings.Contains(text, ":prophet") {
 		t.Errorf("%s", text)
 	}
 	a.plugKey(rk('r')) // and no key does harm

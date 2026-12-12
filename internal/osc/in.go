@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
 )
 
 // Msg is one OSC message: an address and its arguments, each an int32,

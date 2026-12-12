@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
 )
 
 func TestParse(t *testing.T) {

@@ -1,5 +1,5 @@
-/susynth
+/susynth-sonicpi
 *.wav
 /dist
-/susynth-plughost
-/susynth-plughost.exe
+/susynth-sonicpi-plughost
+/susynth-sonicpi-plughost.exe

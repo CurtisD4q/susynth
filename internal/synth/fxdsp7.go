@@ -6,7 +6,7 @@ import "math"
 
 func init() {
 	// scope_out, sound_out and sound_out_stereo send a copy of the sound to a
-	// scope or an audio output susynth doesn't have; the sound itself goes on
+	// scope or an audio output susynth-sonicpi doesn't have; the sound itself goes on
 	// to the mix as it is.
 	for _, n := range []string{"scope_out", "sound_out", "sound_out_stereo"} {
 		defFX(n, 0, nil, nil, func(f *simpleFX, out, in []float32) { copy(out, in) })

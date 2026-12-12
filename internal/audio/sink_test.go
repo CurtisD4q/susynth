@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/pcm"
+	"github.com/susynth/susynth-sonicpi/internal/pcm"
 )
 
 // A simulated sound card pulls 30 ms at a time at real speed, while an

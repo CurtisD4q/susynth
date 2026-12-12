@@ -1,8 +1,8 @@
 #!/bin/sh
-# Installs susynth on this machine: downloads the latest release for it,
-# checks it against the release's SHA256SUMS, and runs `susynth install`,
-# which puts susynth in ~/.local/bin. Nothing is left behind but the
-# installed program; run `susynth uninstall` to remove it.
+# Installs susynth-sonicpi on this machine: downloads the latest release for it,
+# checks it against the release's SHA256SUMS, and runs `susynth-sonicpi install`,
+# which puts susynth-sonicpi in ~/.local/bin. Nothing is left behind but the
+# installed program; run `susynth-sonicpi uninstall` to remove it.
 #
 #   sh install.sh                 for you, in ~/.local/bin
 #   sh install.sh --system        for everyone, in /usr/local (asks for sudo)
@@ -20,8 +20,8 @@
 # the repository is private, and curl otherwise.
 set -eu
 
-name=susynth
-repo=CurtisD4q/susynth
+name=susynth-sonicpi
+repo=CurtisD4q/susynth-sonicpi
 
 say() { printf '%s\n' "$*" >&2; }
 die() { say "install: $*"; exit 1; }

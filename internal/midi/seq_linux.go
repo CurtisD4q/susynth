@@ -13,7 +13,7 @@ import (
 
 // The ALSA sequencer (/dev/snd/seq) is how Linux programs share MIDI
 // devices: every keyboard, controller and MIDI program is a client with
-// ports. susynth joins as a client with one input port and subscribes it
+// ports. susynth-sonicpi joins as a client with one input port and subscribes it
 // to every port that can be read, so all devices play in at once, and to
 // the system's announcements, so one plugged in later joins too. It is
 // spoken to with ioctls, as alsa-lib does; no C is needed.
@@ -91,7 +91,7 @@ func openSeq(got func(port string, m Message)) (*seqIn, error) {
 		return fail("joining", err)
 	}
 	ci := seqClientInfo{client: id, typ: 1}
-	copy(ci.name[:], "susynth")
+	copy(ci.name[:], "susynth-sonicpi")
 	if err := s.ioctl(seqIoc(iocWrite, 0x11, unsafe.Sizeof(ci)), unsafe.Pointer(&ci)); err != nil {
 		return fail("naming", err)
 	}

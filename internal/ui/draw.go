@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
 )
 
 // gutterDigitsMax is the most digits a line number is shown with.

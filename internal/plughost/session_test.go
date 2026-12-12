@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/plugin/clap"
-	"github.com/susynth/susynth/internal/plugin/vst3"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin/clap"
+	"github.com/susynth/susynth-sonicpi/internal/plugin/vst3"
 )
 
 func testSession(t *testing.T, cfg SessionConfig) (*Session, func() []string) {
@@ -24,7 +24,7 @@ func testSession(t *testing.T, cfg SessionConfig) (*Session, func() []string) {
 	var mu sync.Mutex
 	var said []string
 	cfg.Path = exe
-	cfg.Env = []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + filepath.Dir(synth), "HOME=" + t.TempDir()}
+	cfg.Env = []string{"PLUGHOST_TEST=1", "SUSYNTH_SONICPI_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + filepath.Dir(synth), "HOME=" + t.TempDir()}
 	cfg.Rate, cfg.MaxFrames = 48000, 480
 	cfg.Log = func(text string, warn bool) {
 		mu.Lock()
@@ -150,7 +150,7 @@ func TestSessionFailsSoftly(t *testing.T) {
 	s.Set("test", "cutoff", 1, 0)
 	s.Set("test", "gai", 1, 0)
 	all := strings.Join(said(), "\n")
-	if !strings.Contains(all, `has no control named "cutoff"; susynth plugins`) || !strings.Contains(all, `did you mean "Gain"?`) {
+	if !strings.Contains(all, `has no control named "cutoff"; susynth-sonicpi plugins`) || !strings.Contains(all, `did you mean "Gain"?`) {
 		t.Errorf("said %q", said())
 	}
 	if ps := s.Params("test"); len(ps) != 2 || ps[0].Name != "Gain" || ps[1].Group != "Out/Shape" || ps[1].Flags != plugin.FlagStepped {
@@ -190,12 +190,12 @@ func TestSessionFailsSoftly(t *testing.T) {
 }
 
 // A plug-in that prints to standard output, in the middle of a line, does
-// not break the helper's conversation with susynth: it loads and plays.
+// not break the helper's conversation with susynth-sonicpi: it loads and plays.
 func TestAChattyPluginDoesNoHarm(t *testing.T) {
 	synth := buildTestSynth(t)
 	exe, _ := os.Executable()
 	s := NewSession(SessionConfig{Path: exe, Rate: 48000, MaxFrames: 480, Wait: true,
-		Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "TESTSYNTH_CHATTY=1", "CLAP_PATH=" + filepath.Dir(synth), "HOME=" + t.TempDir()}})
+		Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_SONICPI_PLUGIN_PATH_ONLY=1", "TESTSYNTH_CHATTY=1", "CLAP_PATH=" + filepath.Dir(synth), "HOME=" + t.TempDir()}})
 	defer s.Close()
 	s.Want("test synth")
 	if s.Status("test synth") != plugin.Ready {
@@ -299,7 +299,7 @@ func BenchmarkTick(b *testing.B) {
 		b.Run(mode.name, func(b *testing.B) {
 			synth := buildTestSynth(b)
 			exe, _ := os.Executable()
-			s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + filepath.Dir(synth)}, Rate: 48000, MaxFrames: 480, Wait: true, NoShm: mode.noShm, SlowAnswers: mode.slow})
+			s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_SONICPI_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + filepath.Dir(synth)}, Rate: 48000, MaxFrames: 480, Wait: true, NoShm: mode.noShm, SlowAnswers: mode.slow})
 			defer s.Close()
 			s.Want("test synth")
 			if s.Status("test synth") != plugin.Ready {
@@ -342,7 +342,7 @@ func TestSessionPlaysVST3(t *testing.T) {
 	dir := t.TempDir()
 	buildTestVST3(t, dir)
 	exe, _ := os.Executable()
-	s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "VST3_PATH=" + dir, "HOME=" + t.TempDir()}, Rate: 48000, MaxFrames: 480})
+	s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_SONICPI_PLUGIN_PATH_ONLY=1", "VST3_PATH=" + dir, "HOME=" + t.TempDir()}, Rate: 48000, MaxFrames: 480})
 	defer s.Close()
 	found, err := s.Scan()
 	if err != nil || len(found) != 1 || found[0].Format != "vst3" || found[0].Name != "Test Synth 3" {
@@ -403,7 +403,7 @@ func TestSessionLoadsAPreset(t *testing.T) {
 	exe, _ := os.Executable()
 	var mu sync.Mutex
 	var said []string
-	s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "VST3_PATH=" + dir, "HOME=" + t.TempDir()}, Rate: 48000, MaxFrames: 480, Wait: true,
+	s := NewSession(SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_SONICPI_PLUGIN_PATH_ONLY=1", "VST3_PATH=" + dir, "HOME=" + t.TempDir()}, Rate: 48000, MaxFrames: 480, Wait: true,
 		Log: func(text string, warn bool) { mu.Lock(); said = append(said, text); mu.Unlock() }})
 	defer s.Close()
 	level := func() float64 {
@@ -629,7 +629,7 @@ func TestPresetLoadsBesideTheSound(t *testing.T) {
 	synth := buildTestSynth(t)
 	exe, _ := os.Executable()
 	s := NewSession(SessionConfig{Path: exe, Rate: 48000, MaxFrames: 480,
-		Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + filepath.Dir(synth), "HOME=" + t.TempDir(), "TESTSYNTH_SLOW_PRESET=400"},
+		Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_SONICPI_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + filepath.Dir(synth), "HOME=" + t.TempDir(), "TESTSYNTH_SLOW_PRESET=400"},
 		Log: func(string, bool) {}})
 	defer s.Close()
 	s.Want("Test Synth")

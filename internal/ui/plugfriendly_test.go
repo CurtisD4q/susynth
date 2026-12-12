@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plughost"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // plugNames is the controls a plug-in's panel lists, top to bottom.

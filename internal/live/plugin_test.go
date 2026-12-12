@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/rubyvm"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/plughost"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // Run with PLUGHOST_TEST set, the test binary is the plug-in host.
@@ -46,7 +46,7 @@ var (
 func sharedVM(t *testing.T) *rubyvm.VM {
 	t.Helper()
 	sharedOnce.Do(func() {
-		v := rubyvm.Start(filepath.Join(os.TempDir(), "susynth-test-wasm"))
+		v := rubyvm.Start(filepath.Join(os.TempDir(), "susynth-sonicpi-test-wasm"))
 		v.SetTables(synth.SynthNames(), synth.SampleNames())
 		select {
 		case <-v.Ready():
@@ -101,7 +101,7 @@ func pluginRender(t *testing.T, code string, secs float64, noShm bool) ([]float3
 	dir := testSynthDir(t)
 	exe, _ := os.Executable()
 	var said []string
-	s := plughost.NewSession(plughost.SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + dir, "VST3_PATH=" + dir, "HOME=" + dir},
+	s := plughost.NewSession(plughost.SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_SONICPI_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + dir, "VST3_PATH=" + dir, "HOME=" + dir},
 		Rate: engine.SampleRate, MaxFrames: 4096, Wait: true, NoShm: noShm,
 		Log: func(text string, warn bool) { said = append(said, text) }})
 	defer s.Close()
@@ -255,7 +255,7 @@ func TestPluginCodeRunsWithoutPlugins(t *testing.T) {
 func TestPluginPlaysLive(t *testing.T) {
 	dir := testSynthDir(t)
 	exe, _ := os.Executable()
-	ps := plughost.NewSession(plughost.SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + dir, "VST3_PATH=" + dir, "HOME=" + dir},
+	ps := plughost.NewSession(plughost.SessionConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_SONICPI_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + dir, "VST3_PATH=" + dir, "HOME=" + dir},
 		Rate: engine.SampleRate, MaxFrames: 4096})
 	defer ps.Close()
 	v := sharedVM(t)

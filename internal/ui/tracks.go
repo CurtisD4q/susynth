@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	mint "github.com/CurtisD4q/min-kit"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
 )
 
 // Tracks: the loops that are playing, each with its level and its steps.

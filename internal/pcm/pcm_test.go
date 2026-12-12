@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/susynth/susynth/internal/audiotest"
+	"github.com/susynth/susynth-sonicpi/internal/audiotest"
 )
 
 func decode16(b []byte) []float64 {

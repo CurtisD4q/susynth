@@ -1,5 +1,5 @@
 // Package rubyvm runs real Ruby (CRuby 4.0 compiled to WebAssembly) inside a
-// wazero sandbox, with susynth's Sonic Pi runtime loaded. Go talks to it over
+// wazero sandbox, with susynth-sonicpi's Sonic Pi runtime loaded. Go talks to it over
 // stdin/stdout with one tab-separated line per message (see runtime.rb).
 //
 // The sandbox has no network and no file system: live code can make sound and
@@ -15,7 +15,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 	"io"
 	"strconv"
 	"strings"
@@ -342,7 +342,7 @@ func (v *VM) start(rt wazero.Runtime, mod wazero.CompiledModule, s *snapshot) er
 		if m.Kind() == "pong" {
 			rubyVersion = m.Arg(0)
 			if p := m.Arg(1); p != strconv.Itoa(Protocol) {
-				return fmt.Errorf("Ruby's runtime speaks protocol %q; this susynth speaks %d", p, Protocol)
+				return fmt.Errorf("Ruby's runtime speaks protocol %q; this susynth-sonicpi speaks %d", p, Protocol)
 			}
 		}
 	}

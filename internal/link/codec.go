@@ -1,8 +1,8 @@
-// Package link keeps susynth in time with other music programs on the
+// Package link keeps susynth-sonicpi in time with other music programs on the
 // network: it speaks the Link protocol, the one Ableton Live, Bitwig, many
 // phone apps and Sonic Pi use to share a tempo and a beat.
 //
-// This is an independent implementation, written for susynth in Go from the
+// This is an independent implementation, written for susynth-sonicpi in Go from the
 // protocol as it appears on the wire; it contains no code from Ableton's
 // Link library. "Ableton" and "Link" are Ableton AG's trademarks.
 //

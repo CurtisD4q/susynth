@@ -31,7 +31,7 @@ func archive(t *testing.T, files map[string]string) []byte {
 // its own folder; its name then stands for its SFZ file. A second install
 // fetches nothing.
 func TestInstall(t *testing.T) {
-	t.Setenv("SUSYNTH_DATA", t.TempDir())
+	t.Setenv("SUSYNTH_SONICPI_DATA", t.TempDir())
 	inst := Instrument{Name: "toy", Title: "Toy Piano", Repo: "someone/toy", Commit: "0123456789abcdef0123", File: "Programs/toy.sfz", Size: "1 KB"}
 	Catalogue = append(Catalogue, inst)
 	defer func() { Catalogue = Catalogue[:len(Catalogue)-1] }()
@@ -53,7 +53,7 @@ func TestInstall(t *testing.T) {
 	Source = srv.URL
 	defer func() { Source = old }()
 
-	if _, err := Resolve("toy"); err == nil || !strings.Contains(err.Error(), "susynth instruments install toy") {
+	if _, err := Resolve("toy"); err == nil || !strings.Contains(err.Error(), "susynth-sonicpi instruments install toy") {
 		t.Errorf("before it is installed: %v", err)
 	}
 	var seen int64

@@ -21,7 +21,7 @@ import (
 	"github.com/tetratelabs/wazero/api"
 )
 
-// A snapshot is Ruby as it is once it has started, loaded susynth's runtime
+// A snapshot is Ruby as it is once it has started, loaded susynth-sonicpi's runtime
 // and taken the random streams, with nothing running: every byte of its
 // memory that is not zero. A Ruby started from one skips all of that (about
 // half a second here) and goes straight to reading commands.
@@ -36,7 +36,7 @@ import (
 // and on disk beside the compiled Ruby, under a key made from everything it
 // depends on, so the next launch starts from it too.
 //
-// SUSYNTH_SNAPSHOT=off starts every Ruby the long way, as before.
+// SUSYNTH_SONICPI_SNAPSHOT=off starts every Ruby the long way, as before.
 type snapshot struct {
 	size   uint32  // the memory's size, in bytes
 	chunks []chunk // what is not zero, in 64 KiB pieces
@@ -65,7 +65,7 @@ var (
 	snapSaving sync.WaitGroup // snapshots being written to disk
 )
 
-func snapshotsOn() bool { return os.Getenv("SUSYNTH_SNAPSHOT") != "off" }
+func snapshotsOn() bool { return os.Getenv("SUSYNTH_SONICPI_SNAPSHOT") != "off" }
 
 // takeSnapshot copies what is not zero of mem, which nothing may be running in.
 func takeSnapshot(mem api.Memory) *snapshot {
@@ -144,7 +144,7 @@ func snapshotKey() string {
 		return snapKeyed
 	}
 	h := sha256.New()
-	fmt.Fprintf(h, "susynth snapshot %d\nprotocol %d\n%s/%s\nwazero %s\nargs %s\n",
+	fmt.Fprintf(h, "susynth-sonicpi snapshot %d\nprotocol %d\n%s/%s\nwazero %s\nargs %s\n",
 		snapshotVersion, Protocol, runtime.GOOS, runtime.GOARCH, wazeroVersion(), strings.Join(rubyArgs(), " "))
 	h.Write(rubyGz)
 	io.WriteString(h, stdlibRB)
@@ -194,7 +194,7 @@ func currentSnapshot(cacheDir string) *snapshot {
 // keepSnapshot makes s the process's snapshot and writes it to the disk,
 // in the background: a Ruby that took it has gone on reading commands.
 // VM.Close waits for the write (waitSnapshotsSaved), so a command that
-// stops as soon as Ruby has started (susynth warm) still leaves it behind.
+// stops as soon as Ruby has started (susynth-sonicpi warm) still leaves it behind.
 func keepSnapshot(cacheDir string, s *snapshot) {
 	snapMu.Lock()
 	snap = s
@@ -216,7 +216,7 @@ func keepSnapshot(cacheDir string, s *snapshot) {
 				}
 				if strings.HasSuffix(p, ".tmp") {
 					if fi, err := os.Stat(p); err != nil || time.Since(fi.ModTime()) < time.Hour {
-						continue // perhaps another susynth's, being written
+						continue // perhaps another susynth-sonicpi's, being written
 					}
 				}
 				os.Remove(p)

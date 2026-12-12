@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/susynth/susynth/internal/audiotest"
+	"github.com/susynth/susynth-sonicpi/internal/audiotest"
 )
 
 // toneOf plays a note of wave and returns the mono sound from skip seconds

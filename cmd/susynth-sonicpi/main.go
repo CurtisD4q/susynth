@@ -1,4 +1,4 @@
-// susynth is a terminal instrument for live-coding music.
+// susynth-sonicpi is a terminal instrument for live-coding music.
 package main
 
 import (
@@ -13,51 +13,51 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/min-base/selfinstall"
-	"github.com/susynth/susynth/internal/audio"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/instruments"
-	"github.com/susynth/susynth/internal/link"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/midi"
-	"github.com/susynth/susynth/internal/packs"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/rubyvm"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/audio"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/instruments"
+	"github.com/susynth/susynth-sonicpi/internal/link"
+	"github.com/susynth/susynth-sonicpi/internal/live"
+	"github.com/susynth/susynth-sonicpi/internal/midi"
+	"github.com/susynth/susynth-sonicpi/internal/packs"
+	"github.com/susynth/susynth-sonicpi/internal/paths"
+	"github.com/susynth/susynth-sonicpi/internal/plughost"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
-const usage = `susynth — live-code music in your terminal, in Sonic Pi's language
+const usage = `susynth-sonicpi — live-code music in your terminal, in Sonic Pi's language
 
 usage:
-  susynth [flags] [set.rb]         open the live editor
-  susynth render [flags] set.rb    render a set to a WAV file, no sound device needed
-  susynth check set.rb             report syntax and runtime errors
-  susynth soak [flags] set.rb      play a set live for a while and report how safely:
+  susynth-sonicpi [flags] [set.rb]         open the live editor
+  susynth-sonicpi render [flags] set.rb    render a set to a WAV file, no sound device needed
+  susynth-sonicpi check set.rb             report syntax and runtime errors
+  susynth-sonicpi soak [flags] set.rb      play a set live for a while and report how safely:
                                    render time against the time it had, dropouts, late notes
-  susynth midi [flags] set.rb      export a set as a Standard MIDI File
-  susynth events [flags] set.rb    print every message Ruby sends while a set runs,
+  susynth-sonicpi midi [flags] set.rb      export a set as a Standard MIDI File
+  susynth-sonicpi events [flags] set.rb    print every message Ruby sends while a set runs,
                                    with no sound (for checking that Ruby's output is unchanged)
-  susynth bench [-cold] set.rb     time Ruby's side of a set, with no sound: starting,
+  susynth-sonicpi bench [-cold] set.rb     time Ruby's side of a set, with no sound: starting,
                                    the run, the first note, running it again, each step
-  susynth samples                  list the sample banks found in the samples folder
-  susynth samples packs            list free sample libraries that can be downloaded
-  susynth samples install NAME     download one into the samples folder (tr808, vcsl, vsco)
-  susynth devices                  list detected audio outputs and MIDI devices
-  susynth link [-bpm n]            watch the Link session on the network: peers, tempo, beat
-  susynth plugins [name]           list the CLAP and VST3 plug-ins found, or one's controls
-  susynth instruments              list free SFZ instruments that can be downloaded
-  susynth instruments install NAME download one (piano, rhodes, bass, bowed-bass, drums, or all)
-  susynth instruments remove NAME  delete one
-  susynth install [--system]       put susynth on your PATH (~/.local/bin, or /usr/local)
-  susynth uninstall                take it off again; your sets and samples are kept
-  susynth warm                     compile Ruby now, so the first launch starts quickly
+  susynth-sonicpi samples                  list the sample banks found in the samples folder
+  susynth-sonicpi samples packs            list free sample libraries that can be downloaded
+  susynth-sonicpi samples install NAME     download one into the samples folder (tr808, vcsl, vsco)
+  susynth-sonicpi devices                  list detected audio outputs and MIDI devices
+  susynth-sonicpi link [-bpm n]            watch the Link session on the network: peers, tempo, beat
+  susynth-sonicpi plugins [name]           list the CLAP and VST3 plug-ins found, or one's controls
+  susynth-sonicpi instruments              list free SFZ instruments that can be downloaded
+  susynth-sonicpi instruments install NAME download one (piano, rhodes, bass, bowed-bass, drums, or all)
+  susynth-sonicpi instruments remove NAME  delete one
+  susynth-sonicpi install [--system]       put susynth-sonicpi on your PATH (~/.local/bin, or /usr/local)
+  susynth-sonicpi uninstall                take it off again; your sets and samples are kept
+  susynth-sonicpi warm                     compile Ruby now, so the first launch starts quickly
                                    (install does this for you)
-  susynth view PAGE [-to PID]      show one page of a running susynth in this
+  susynth-sonicpi view PAGE [-to PID]      show one page of a running susynth-sonicpi in this
                                    window (tracks, roll, mixer, log, or
                                    plugin:NAME for a plug-in's controls): put it
                                    on another monitor. Alt+v opens one for you.
-  susynth version                  print which release this is
+  susynth-sonicpi version                  print which release this is
 
 flags (editor):
   -sink auto|native|pipewire|pulseaudio|alsa|none
@@ -100,14 +100,14 @@ flags (bench):
   -cold        start with no compiled Ruby on disk, as a first run does
 
 Code runs in real Ruby (4.0) inside a sandbox. The first run compiles Ruby,
-which takes a while (susynth install does it for you); later runs start in
+which takes a while (susynth-sonicpi install does it for you); later runs start in
 about half a second.
 `
 
 func main() {
-	// `susynth install` puts this program on the PATH; `susynth uninstall`
+	// `susynth-sonicpi install` puts this program on the PATH; `susynth-sonicpi uninstall`
 	// takes it off again.
-	if ok, code := selfinstall.Handle(selfinstall.Program{Name: "susynth", Helpers: []string{"susynth-plughost"}, Man: manPage}, os.Args[1:], os.Stdout, os.Stderr); ok {
+	if ok, code := selfinstall.Handle(selfinstall.Program{Name: "susynth-sonicpi", Helpers: []string{"susynth-sonicpi-plughost"}, Man: manPage}, os.Args[1:], os.Stdout, os.Stderr); ok {
 		if code == 0 {
 			warmAfterInstall(os.Args[1:])
 		}
@@ -158,21 +158,21 @@ func main() {
 		case "view":
 			os.Exit(view(args[1:]))
 		case "version", "-version", "--version":
-			fmt.Println("susynth", version())
+			fmt.Println("susynth-sonicpi", version())
 			return
 		case "help", "-h", "--help":
 			fmt.Print(usage)
 			return
 		}
 	}
-	fs := flag.NewFlagSet("susynth", flag.ExitOnError)
+	fs := flag.NewFlagSet("susynth-sonicpi", flag.ExitOnError)
 	sink := fs.String("sink", "", "audio output")
 	theme := fs.String("theme", "", "colour theme")
 	noRec := fs.Bool("no-recovery", false, "keep no copy of unsaved code to offer back after a crash")
 	fs.Usage = func() { fmt.Print(usage) }
 	fs.Parse(args)
 	if err := runEditor(fs.Arg(0), *sink, *theme, *noRec); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		os.Exit(1)
 	}
 }
@@ -196,7 +196,7 @@ func startRuby() (*rubyvm.VM, bool) {
 		<-vm.Ready()
 	}
 	if err := vm.Err(); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		return nil, false
 	}
 	return vm, true
@@ -206,7 +206,7 @@ func readSet(path string) (string, bool) {
 	loadSamples()
 	b, err := os.ReadFile(paths.Expand(path))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		return "", false
 	}
 	return string(b), true
@@ -223,7 +223,7 @@ func printNotes(path string, ns []live.Note) (errs int) {
 				fmt.Fprintf(os.Stderr, "%s: %s\n", path, n.Text)
 			}
 		case "log":
-			if n.Warn { // the render scripts count these: what susynth could not play
+			if n.Warn { // the render scripts count these: what susynth-sonicpi could not play
 				fmt.Fprintln(os.Stderr, "warning: "+n.Text)
 			} else {
 				fmt.Fprintln(os.Stderr, n.Text)
@@ -253,7 +253,7 @@ func check(args []string) int {
 	hits, _, notes, err := live.Collect(vm, code, 8)
 	if printNotes(args[0], notes) > 0 || err != nil {
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		}
 		return 1
 	}
@@ -282,13 +282,13 @@ func exportMIDI(args []string) int {
 	hits, tempo, ns, err := live.Collect(vm, code, *secs)
 	if printNotes(in, ns) > 0 || err != nil {
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		}
 		return 1
 	}
 	notes, names, skipped := midi.FromHits(hits, tempo)
 	if len(notes) == 0 {
-		fmt.Fprintln(os.Stderr, "susynth: nothing to export (no drum or note sounds)")
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi: nothing to export (no drum or note sounds)")
 		return 1
 	}
 	if *out == "" {
@@ -302,7 +302,7 @@ func exportMIDI(args []string) int {
 		}
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		return 1
 	}
 	fmt.Printf("wrote %s (%d notes, %.0fs, %.0f bpm)", *out, len(notes), *secs, tempo)
@@ -342,7 +342,7 @@ func render(args []string) int {
 	}
 	w, err := engine.NewWavWriter(paths.Expand(*out), engine.SampleRate)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		return 1
 	}
 	var tape *plughost.Tape
@@ -354,7 +354,7 @@ func render(args []string) int {
 	ns, err := live.Render(vm, e, code, *secs, w.Write)
 	closePlugins()
 	if tape != nil && tape.Err() != nil {
-		fmt.Fprintln(os.Stderr, "susynth: keeping the plug-ins' sound for the stems:", tape.Err())
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi: keeping the plug-ins' sound for the stems:", tape.Err())
 		return 1
 	}
 	errs := printNotes(in, ns)
@@ -362,7 +362,7 @@ func render(args []string) int {
 		err = cerr
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		return 1
 	}
 	fmt.Printf("wrote %s (%.1fs, %.0f bpm)\n", *out, float64(w.Frames())/engine.SampleRate, e.BPM())
@@ -389,7 +389,7 @@ func renderStems(vm *rubyvm.VM, code, out string, secs float64, tracks []string,
 		replay := e.ReplayLimiter(trace)
 		w, err := engine.NewWavWriter(paths.Expand(file), engine.SampleRate)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 			return 1
 		}
 		// the plug-ins are not played again: each stem hears what they
@@ -401,12 +401,12 @@ func renderStems(vm *rubyvm.VM, code, out string, secs float64, tracks []string,
 			err = cerr
 		}
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 			return 1
 		}
 		fmt.Printf("wrote %s (%s)\n", file, name)
 		if replay.Mismatched() {
-			fmt.Fprintf(os.Stderr, "susynth: %s did not line up with the full mix; it may not add up to it exactly\n", file)
+			fmt.Fprintf(os.Stderr, "susynth-sonicpi: %s did not line up with the full mix; it may not add up to it exactly\n", file)
 		}
 	}
 	return 0
@@ -445,16 +445,16 @@ func samplePacks(args []string) int {
 				fmt.Printf("         note: %s\n", p.Note)
 			}
 		}
-		fmt.Println("install one with: susynth samples install NAME")
+		fmt.Println("install one with: susynth-sonicpi samples install NAME")
 		return 0
 	case "install":
 		if len(args) < 2 {
-			fmt.Fprintln(os.Stderr, "usage: susynth samples install NAME   (see: susynth samples packs)")
+			fmt.Fprintln(os.Stderr, "usage: susynth-sonicpi samples install NAME   (see: susynth-sonicpi samples packs)")
 			return 2
 		}
 		p, ok := packs.Find(args[1])
 		if !ok {
-			fmt.Fprintf(os.Stderr, "no pack called %q (see: susynth samples packs)\n", args[1])
+			fmt.Fprintf(os.Stderr, "no pack called %q (see: susynth-sonicpi samples packs)\n", args[1])
 			return 2
 		}
 		fmt.Printf("%s: %s\nlicence: %s\n", p.Title, p.About, p.Licence)
@@ -473,15 +473,15 @@ func samplePacks(args []string) int {
 		if res.Skipped > 0 {
 			fmt.Printf(" (%d files over 32 MB skipped)", res.Skipped)
 		}
-		fmt.Printf("\nlicence and credits: %s\nsee the banks with: susynth samples\n", res.Licence)
+		fmt.Printf("\nlicence and credits: %s\nsee the banks with: susynth-sonicpi samples\n", res.Licence)
 		return 0
 	}
-	fmt.Fprintf(os.Stderr, "unknown samples command %q (try: susynth samples packs)\n", args[0])
+	fmt.Fprintf(os.Stderr, "unknown samples command %q (try: susynth-sonicpi samples packs)\n", args[0])
 	return 2
 }
 
 // openPlugins gives a render its plug-ins: e plays them and Ruby is told
-// they are there. Without them (no helper beside susynth, or a system they
+// they are there. Without them (no helper beside susynth-sonicpi, or a system they
 // do not run on yet) it does nothing, and a set's plug-in notes go to a
 // built-in synth. The caller closes what it returns.
 func openPlugins(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape, setFile string) func() {
@@ -495,7 +495,7 @@ func openPluginSession(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape, set
 	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: wait, SlowAnswers: slowAnswers,
 		Log: func(text string, warn bool) {
 			if warn {
-				fmt.Fprintln(os.Stderr, "susynth:", text)
+				fmt.Fprintln(os.Stderr, "susynth-sonicpi:", text)
 			}
 		}})
 	if err != nil {
@@ -506,7 +506,7 @@ func openPluginSession(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape, set
 	if setFile != "" { // the plug-in sounds saved with the set
 		saved, err := plughost.ReadSaved(setFile)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		}
 		s.Keep(saved)
 	}
@@ -525,16 +525,16 @@ func openPluginSession(vm *rubyvm.VM, e *engine.Engine, tape *plughost.Tape, set
 
 // listPlugins lists the plug-ins this machine has, or one plug-in's
 // controls. Plug-ins are looked at in the helper program, so one that
-// crashes cannot take susynth down.
+// crashes cannot take susynth-sonicpi down.
 func listPlugins(args []string) int {
 	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true,
 		Log: func(text string, warn bool) {
 			if warn {
-				fmt.Fprintln(os.Stderr, "susynth:", text)
+				fmt.Fprintln(os.Stderr, "susynth-sonicpi:", text)
 			}
 		}})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		return 1
 	}
 	defer s.Close()
@@ -572,7 +572,7 @@ func listPlugins(args []string) int {
 	}
 	found, err := s.Scan()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 	}
 	for _, i := range found {
 		fmt.Printf("  %-28s %-10s %-11s %s\n      %s  (%s)\n", i.Name, i.Format, i.Kind, i.Vendor, i.Path, i.ID)
@@ -589,7 +589,7 @@ func listPlugins(args []string) int {
 }
 
 // linkWatch joins the Link session on the network and prints what it sees,
-// to check that susynth and another Link program can find each other.
+// to check that susynth-sonicpi and another Link program can find each other.
 func linkWatch(args []string) int {
 	fs := flag.NewFlagSet("link", flag.ExitOnError)
 	bpm := fs.Float64("bpm", 0, "set the session's tempo once a peer is found")
@@ -599,7 +599,7 @@ func linkWatch(args []string) int {
 	fs.Parse(args)
 	l, err := link.Start(link.Config{Log: func(s string) { fmt.Println(s) }})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		return 1
 	}
 	defer l.Stop()
@@ -636,7 +636,7 @@ func instrumentsCmd(args []string) int {
 			fmt.Printf("              %s · %s · %s\n", i.Size, i.Licence, i.Credit)
 		}
 		fmt.Println()
-		fmt.Println("  susynth instruments install piano     fetch it (✓ marks those installed)")
+		fmt.Println("  susynth-sonicpi instruments install piano     fetch it (✓ marks those installed)")
 		fmt.Println("  use_synth :sfz, file: \"piano\"         play it from code, with the built-in player")
 		fmt.Println("  use_plugin sfz: \"piano\"              or with the sfizz plug-in, if you have it")
 		fmt.Println()
@@ -644,7 +644,7 @@ func instrumentsCmd(args []string) int {
 		return 0
 	}
 	if len(args) < 2 || (args[0] != "install" && args[0] != "remove") {
-		fmt.Fprintln(os.Stderr, "usage: susynth instruments [install NAME… | remove NAME…]")
+		fmt.Fprintln(os.Stderr, "usage: susynth-sonicpi instruments [install NAME… | remove NAME…]")
 		return 2
 	}
 	var list []instruments.Instrument
@@ -655,7 +655,7 @@ func instrumentsCmd(args []string) int {
 		}
 		i, ok := instruments.Find(name)
 		if !ok {
-			fmt.Fprintf(os.Stderr, "susynth: there is no instrument %q; susynth instruments lists them\n", name)
+			fmt.Fprintf(os.Stderr, "susynth-sonicpi: there is no instrument %q; susynth-sonicpi instruments lists them\n", name)
 			return 1
 		}
 		list = append(list, i)
@@ -664,7 +664,7 @@ func instrumentsCmd(args []string) int {
 	for _, i := range list {
 		if args[0] == "remove" {
 			if err := instruments.Remove(i); err != nil {
-				fmt.Fprintln(os.Stderr, "susynth:", err)
+				fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 				code = 1
 				continue
 			}
@@ -690,7 +690,7 @@ func instrumentsCmd(args []string) int {
 		})
 		fmt.Print("\r")
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "susynth: %s: %v\n", i.Name, err)
+			fmt.Fprintf(os.Stderr, "susynth-sonicpi: %s: %v\n", i.Name, err)
 			code = 1
 			continue
 		}
@@ -699,12 +699,12 @@ func instrumentsCmd(args []string) int {
 	return code
 }
 
-// view is `susynth view PAGE`: one page of a running susynth, in this
+// view is `susynth-sonicpi view PAGE`: one page of a running susynth-sonicpi, in this
 // terminal.
 func view(args []string) int {
 	fs := flag.NewFlagSet("view", flag.ExitOnError)
-	to := fs.Int("to", 0, "the process number of the susynth to join (default: the newest)")
-	socket := fs.String("socket", "", "the socket of the susynth to join (Alt+v gives it)")
+	to := fs.Int("to", 0, "the process number of the susynth-sonicpi to join (default: the newest)")
+	socket := fs.String("socket", "", "the socket of the susynth-sonicpi to join (Alt+v gives it)")
 	fs.Usage = func() { fmt.Print(usage) }
 	page := ""
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -715,11 +715,11 @@ func view(args []string) int {
 		page = fs.Arg(0)
 	}
 	if page == "" {
-		fmt.Fprintln(os.Stderr, "susynth view: which page? tracks, roll, mixer or log")
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi view: which page? tracks, roll, mixer or log")
 		return 2
 	}
 	if err := runView(page, *to, *socket); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth view:", err)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi view:", err)
 		return 1
 	}
 	return 0

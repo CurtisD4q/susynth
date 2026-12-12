@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/susynth/susynth/internal/config"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/midi"
+	"github.com/susynth/susynth-sonicpi/internal/config"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/midi"
 )
 
 // MIDI learn: a knob or fader on a controller is tied to something on

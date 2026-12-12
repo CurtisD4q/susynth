@@ -6,7 +6,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // optInScene is a busy set that uses no compressor, EQ or chorus: drums,

@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // Enter on an installed plug-in adds it to the music: it asks which

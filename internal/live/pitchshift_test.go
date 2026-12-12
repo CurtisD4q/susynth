@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/susynth/susynth/internal/audiotest"
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/audiotest"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
 )
 
 // A render shifts pitch at the high quality (quality: 1 unless the code

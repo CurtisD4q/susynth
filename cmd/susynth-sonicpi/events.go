@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
 )
 
 // events prints every message Ruby sends Go while a set plays, one line each,
@@ -45,7 +45,7 @@ func events(args []string) int {
 	if *out != "" {
 		var err error
 		if f, err = os.Create(*out); err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 			return 1
 		}
 		defer f.Close()
@@ -63,7 +63,7 @@ func events(args []string) int {
 	})
 	if err != nil {
 		w.Flush()
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		return 1
 	}
 	return 0

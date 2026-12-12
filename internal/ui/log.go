@@ -14,7 +14,7 @@ const (
 	sidePlugins
 )
 
-// logLine is one session entry. It stays until susynth quits.
+// logLine is one session entry. It stays until susynth-sonicpi quits.
 type logLine struct {
 	At   time.Time
 	Kind string // "err", "puts", "cue", "info"

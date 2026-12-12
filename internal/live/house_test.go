@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/audiotest"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/audiotest"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // houseLUFS is the loudness every synth plays at with `play` and amp: 1,

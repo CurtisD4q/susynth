@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/link"
-	"github.com/susynth/susynth/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/link"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
 )
 
 // fakeSession is a Link session in a test: a tempo and a beat pinned to a
@@ -130,7 +130,7 @@ func TestFollowsALinkSession(t *testing.T) {
 		t.Errorf("the engine's tempo is %v, want the session's 150", g.BPM)
 	}
 	if b := e.Grid().BeatAt(e.Now()); b < 0 || b > 40 {
-		t.Errorf("susynth should count its own bars from the start, but is at beat %v", b)
+		t.Errorf("susynth-sonicpi should count its own bars from the start, but is at beat %v", b)
 	}
 
 	// the session slows down; notes already on their way keep their time,
@@ -148,7 +148,7 @@ func TestFollowsALinkSession(t *testing.T) {
 	}
 
 	// the session's beat jumps by 8.37 beats, as when another session is
-	// joined: notes go back on the beat, and susynth keeps its own bar count
+	// joined: notes go back on the beat, and susynth-sonicpi keeps its own bar count
 	before := e.Grid().BeatAt(e.Now())
 	f.jump(8.37)
 	time.Sleep(700 * time.Millisecond)
@@ -159,7 +159,7 @@ func TestFollowsALinkSession(t *testing.T) {
 		}
 	}
 	if moved := e.Grid().BeatAt(e.Now()) - before; moved < 0 || moved > 16 {
-		t.Errorf("susynth's own beat count moved by %v beats over the jump", moved)
+		t.Errorf("susynth-sonicpi's own beat count moved by %v beats over the jump", moved)
 	}
 
 	// set_link_bpm! from code reaches the session

@@ -41,7 +41,7 @@ func TestRecoveryOnAndOff(t *testing.T) {
 		t.Fatal("on with -no-recovery")
 	}
 	r := a.recovery(Options{})
-	if r == nil || r.Store.Dir != filepath.Join(state, "susynth", "recovery") || r.Work == nil || r.Restore[codeKind] == nil {
+	if r == nil || r.Store.Dir != filepath.Join(state, "susynth-sonicpi", "recovery") || r.Work == nil || r.Restore[codeKind] == nil {
 		t.Fatalf("%+v", r)
 	}
 	// With recovery on Mint asks on quit, so the page does not ask too.

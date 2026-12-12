@@ -1,5 +1,5 @@
 # Ruby's own libraries that Sonic Pi code asks for with require (or reaches
-# through autoload, as Set). The Ruby inside susynth has none of them on
+# through autoload, as Set). The Ruby inside susynth-sonicpi has none of them on
 # disk, so they are written here, small, and loaded the first time one is
 # required. Anything else is still a LoadError, as on a machine without that
 # gem.

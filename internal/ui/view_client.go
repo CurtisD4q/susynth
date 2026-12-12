@@ -9,11 +9,11 @@ import (
 	"time"
 
 	mint "github.com/CurtisD4q/min-kit"
-	"github.com/susynth/susynth/internal/config"
+	"github.com/susynth/susynth-sonicpi/internal/config"
 )
 
-// View runs `susynth view PAGE`: page in a window of its own, from the
-// susynth with process number to (0: the newest running). It waits for
+// View runs `susynth-sonicpi view PAGE`: page in a window of its own, from the
+// susynth-sonicpi with process number to (0: the newest running). It waits for
 // one to start, and joins it again when it comes back after stopping.
 func View(page string, to int, socket string) error {
 	p, ok := viewPageNamed(page)
@@ -21,13 +21,13 @@ func View(page string, to int, socket string) error {
 		return fmt.Errorf("there is no page %q to view: try %s", page, viewPageNames())
 	}
 	if !mint.Interactive() {
-		return errors.New("susynth view needs an interactive terminal")
+		return errors.New("susynth-sonicpi view needs an interactive terminal")
 	}
 	cfg, _ := config.Load()
-	cl := &viewClient{theme: cfg.Theme, hz: max(cfg.FrameHz, 15), page: p, dir: viewDir(), to: to, socket: socket, status: "looking for susynth…"}
+	cl := &viewClient{theme: cfg.Theme, hz: max(cfg.FrameHz, 15), page: p, dir: viewDir(), to: to, socket: socket, status: "looking for susynth-sonicpi…"}
 	(&App{th: themeByName(cl.theme)}).usePalette() // the main window's colours
 	go cl.connect()
-	fmt.Fprintf(os.Stdout, "\x1b]2;susynth · %s\x07", p.title) // the window's title
+	fmt.Fprintf(os.Stdout, "\x1b]2;susynth-sonicpi · %s\x07", p.title) // the window's title
 	icon := pageIcons[pagePlay]
 	if p.name == "mixer" {
 		icon = pageIcons[pageMixer]
@@ -36,17 +36,17 @@ func View(page string, to int, socket string) error {
 		icon = pageIcons[pagePlugins]
 	}
 	app := &mint.App{
-		Title: "◇ susynth", Crumb: "◇ susynth",
+		Title: "◇ susynth-sonicpi", Crumb: "◇ susynth-sonicpi",
 		NoFlags: true, NoHome: true, NoThemeItem: true, Start: 1,
 		Items:    []mint.HomeItem{{Icon: icon, Label: p.title, Open: cl.screen}},
-		Context:  cl.info, // after the trail: "◇ susynth › ▶ Tracks · 4 playing"
-		HideKeys: true,    // as in susynth itself: the keys are on its Help page
+		Context:  cl.info, // after the trail: "◇ susynth-sonicpi › ▶ Tracks · 4 playing"
+		HideKeys: true,    // as in susynth-sonicpi itself: the keys are on its Help page
 		// A window shows one tool: it has no footer, so the tool runs to
 		// the last row, and it may be small, where the tool's tiny layout
 		// is what fits (sizes.go).
 		NoFooter: true, MinWidth: 20, MinHeight: 6,
 		NoRail: true, // one page: no icon down the left, the tool has every column
-		Banded: true, // its heading is a band on the first row, as in susynth itself
+		Banded: true, // its heading is a band on the first row, as in susynth-sonicpi itself
 	}
 	app.Run()
 	cl.close()
@@ -60,13 +60,13 @@ type viewClient struct {
 	page   viewPage
 	dir    string
 	to     int
-	socket string // the socket of the susynth to join, when it says (Alt+v)
+	socket string // the socket of the susynth-sonicpi to join, when it says (Alt+v)
 
 	mu     sync.Mutex
 	conn   *viewConn
 	frame  *viewMsg
-	status string // shown in place of the page: "waiting for susynth…"
-	sentW  int    // the size susynth was last told
+	status string // shown in place of the page: "waiting for susynth-sonicpi…"
+	sentW  int    // the size susynth-sonicpi was last told
 	sentH  int
 	done   bool
 	theme  string // the theme the window's frame is drawn in
@@ -92,7 +92,7 @@ func (cl *viewClient) screen() *mint.Screen {
 	return s
 }
 
-// followTheme takes susynth's theme when it changes, so the window's
+// followTheme takes susynth-sonicpi's theme when it changes, so the window's
 // lines, title and key line match the page drawn inside them.
 func (cl *viewClient) followTheme(name string) {
 	if name == "" || name == cl.theme {
@@ -102,7 +102,7 @@ func (cl *viewClient) followTheme(name string) {
 	(&App{th: themeByName(name)}).usePalette()
 }
 
-// info is the line beside the page's name: what susynth says of it.
+// info is the line beside the page's name: what susynth-sonicpi says of it.
 func (cl *viewClient) info() string {
 	cl.mu.Lock()
 	defer cl.mu.Unlock()
@@ -112,7 +112,7 @@ func (cl *viewClient) info() string {
 	return cl.frame.Info
 }
 
-// connect joins a susynth and reads its frames; when it goes, it waits
+// connect joins a susynth-sonicpi and reads its frames; when it goes, it waits
 // and joins again.
 func (cl *viewClient) connect() {
 	for {
@@ -124,7 +124,7 @@ func (cl *viewClient) connect() {
 		}
 		conn, err := dialView(cl.dir, cl.to, cl.socket)
 		if err != nil {
-			cl.setStatus("waiting for susynth… (this window joins it when it starts)")
+			cl.setStatus("waiting for susynth-sonicpi… (this window joins it when it starts)")
 			time.Sleep(time.Second)
 			continue
 		}
@@ -162,7 +162,7 @@ func (cl *viewClient) lost() {
 	}
 	cl.frame = nil
 	cl.mu.Unlock()
-	cl.setStatus("susynth has stopped: waiting for it to start again…")
+	cl.setStatus("susynth-sonicpi has stopped: waiting for it to start again…")
 	time.Sleep(time.Second)
 }
 
@@ -181,7 +181,7 @@ func (cl *viewClient) close() {
 	cl.mu.Unlock()
 }
 
-// draw paints the newest frame, and tells susynth when the pane's size
+// draw paints the newest frame, and tells susynth-sonicpi when the pane's size
 // has changed.
 func (cl *viewClient) draw(p *mint.Paint, _ bool) {
 	w, h := p.Size()
@@ -197,7 +197,7 @@ func (cl *viewClient) draw(p *mint.Paint, _ bool) {
 	}
 	if status != "" || fr == nil {
 		if status == "" {
-			status = "joining susynth…"
+			status = "joining susynth-sonicpi…"
 		}
 		p.Text(max(0, (w-len([]rune(status)))/2), h/2, status, mint.RoleMuted)
 		return
@@ -210,7 +210,7 @@ func (cl *viewClient) draw(p *mint.Paint, _ bool) {
 	}
 }
 
-// grab sends every key to susynth, but for q and ^C, which close this
+// grab sends every key to susynth-sonicpi, but for q and ^C, which close this
 // window.
 func (cl *viewClient) grab(c *mint.Ctx, mk *mint.Key) bool {
 	k, ok := keyFrom(mk)

@@ -11,8 +11,8 @@ import (
 // save that fails leaves the old set as it was.
 func TestSaveSetReplacesSafely(t *testing.T) {
 	data := t.TempDir()
-	t.Setenv("SUSYNTH_DATA", data)
-	t.Setenv("SUSYNTH_CONFIG", t.TempDir())
+	t.Setenv("SUSYNTH_SONICPI_DATA", data)
+	t.Setenv("SUSYNTH_SONICPI_CONFIG", t.TempDir())
 	a := testApp()
 	a.saveSet("groove")
 	p, err := setPath("groove")

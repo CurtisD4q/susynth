@@ -9,9 +9,9 @@ import (
 	"sync"
 )
 
-// Sonic Pi names mapped onto susynth's own voices. Everything is still
-// synthesised here, so a Sonic Pi synth plays the closest susynth voice: the
-// names work, the timbre is susynth's.
+// Sonic Pi names mapped onto susynth-sonicpi's own voices. Everything is still
+// synthesised here, so a Sonic Pi synth plays the closest susynth-sonicpi voice: the
+// names work, the timbre is susynth-sonicpi's.
 
 // SonicSynth is one Sonic Pi synth name: the tone voice it plays, or a drum
 // for the sc808 drum synths.
@@ -50,7 +50,7 @@ func EnvFor(name string, ec float64, has bool) (int, float64) {
 // Filter returns the synth's filter defaults.
 func (s SonicSynth) Filter() FilterDefaults { return filterDefaults[s.Name] }
 
-// SonicSynths lists the Sonic Pi synth names susynth accepts.
+// SonicSynths lists the Sonic Pi synth names susynth-sonicpi accepts.
 var SonicSynths = []SonicSynth{
 	{"beep", "sine", "", "pure sine (Sonic Pi's default)"},
 	{"sine", "sine", "", "pure sine"},
@@ -108,7 +108,7 @@ var SonicSynths = []SonicSynth{
 	{"sc808_tommid", "sc808_tommid", "", "808 tom (Sonic Pi's design)"},
 	{"sc808_tomhi", "sc808_tomhi", "", "808 tom (Sonic Pi's design)"},
 	{"sc808_cowbell", "sc808_cowbell", "", "808 cowbell (Sonic Pi's design)"},
-	// Stand-ins for Sonic Pi synths susynth has no voice of its own for yet,
+	// Stand-ins for Sonic Pi synths susynth-sonicpi has no voice of its own for yet,
 	// so code that uses them still plays.
 	{"rhodey", "rhodey", "", "Rhodes electric piano (Sonic Pi's design)"},
 	{"gabberkick", "gabberkick", "", "gabber kick (Sonic Pi's design)"},

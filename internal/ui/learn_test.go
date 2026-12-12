@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/midi"
+	"github.com/susynth/susynth-sonicpi/internal/midi"
 )
 
 type nopCloser struct{}

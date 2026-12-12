@@ -1,4 +1,4 @@
-// Package instruments fetches free SFZ instruments for susynth's built-in
+// Package instruments fetches free SFZ instruments for susynth-sonicpi's built-in
 // player (use_synth :sfz, file: "piano") and for sfizz. Each is a public
 // repository pinned at one commit, with a licence that lets anyone use and
 // share it; nothing is fetched until asked for.
@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth-sonicpi/internal/paths"
 )
 
 // Instrument is one that can be installed.
@@ -94,7 +94,7 @@ func Resolve(file string) (string, error) {
 	}
 	p, ok := i.Path()
 	if !ok {
-		return "", fmt.Errorf("the instrument %q is not installed: susynth instruments install %s fetches it (%s)", i.Name, i.Name, i.Size)
+		return "", fmt.Errorf("the instrument %q is not installed: susynth-sonicpi instruments install %s fetches it (%s)", i.Name, i.Name, i.Size)
 	}
 	return p, nil
 }

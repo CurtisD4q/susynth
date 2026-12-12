@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/susynth/susynth/internal/journal"
+	"github.com/susynth/susynth-sonicpi/internal/journal"
 )
 
 // MovesCode writes the live moves in j made after seq as code that makes

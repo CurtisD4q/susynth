@@ -3,7 +3,7 @@ package engine
 import (
 	"testing"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // constFeed is live input that is a steady level on each side.

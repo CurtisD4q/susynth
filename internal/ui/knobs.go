@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
 )
 
 // Live controls: nudging a number in the code, a filter on the loop under

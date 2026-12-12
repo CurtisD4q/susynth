@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/susynth/susynth/internal/audiotest"
+	"github.com/susynth/susynth-sonicpi/internal/audiotest"
 )
 
 // renderTone plays a held note and returns the mono signal after its attack.

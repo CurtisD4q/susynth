@@ -18,9 +18,9 @@ var shared *VM
 func vm(t testing.TB) *VM {
 	t.Helper()
 	if shared == nil {
-		dir := os.Getenv("SUSYNTH_TEST_CACHE")
+		dir := os.Getenv("SUSYNTH_SONICPI_TEST_CACHE")
 		if dir == "" {
-			dir = filepath.Join(os.TempDir(), "susynth-test-wasm")
+			dir = filepath.Join(os.TempDir(), "susynth-sonicpi-test-wasm")
 		}
 		shared = Start(dir)
 		shared.SetTables([]string{"beep", "saw", "prophet"}, []string{"bd_haus", "drum_snare_hard"})
@@ -134,7 +134,7 @@ func TestErrorsHaveLines(t *testing.T) {
 		t.Errorf("syntax error not reported: %v", ms)
 	}
 	_, other = run(t, v, "sample :loop_nope\n", 1)
-	if !strings.Contains(strings.Join(flat(other), " "), "isn't in susynth yet; it is skipped") {
+	if !strings.Contains(strings.Join(flat(other), " "), "isn't in susynth-sonicpi yet; it is skipped") {
 		t.Errorf("unknown sample not reported: %v", other)
 	}
 }
@@ -308,7 +308,7 @@ func TestBlockRunKeepsTopLevelTempo(t *testing.T) {
 	}
 }
 
-// Code written for Sonic Pi keeps playing: names susynth hasn't got fall
+// Code written for Sonic Pi keeps playing: names susynth-sonicpi hasn't got fall
 // back with a warning, and the rest of Sonic Pi's language runs.
 func TestSonicPiCompat(t *testing.T) {
 	v := vm(t)
@@ -349,7 +349,7 @@ end
 		t.Errorf("errors: %s", logs)
 	}
 	for _, want := range []string{"ring x", "72", "[60, 64, 67]", "[72, 76, 79]", "warp 2", " 2 ", "[60, 72]",
-		"[1, 2, 4]", "d0", "d1", ":rhodey_nope isn't in susynth", ":loop_nope_two isn't in susynth yet"} {
+		"[1, 2, 4]", "d0", "d1", ":rhodey_nope isn't in susynth-sonicpi", ":loop_nope_two isn't in susynth-sonicpi yet"} {
 		if !strings.Contains(logs, want) {
 			t.Errorf("missing %q in %s", want, logs)
 		}
@@ -464,7 +464,7 @@ end
 	if !strings.Contains(kv[7], "pitch=12.0") || !strings.Contains(kv[8], "bus=") || strings.Contains(kv[10], "x0k") || strings.Contains(kv[10], "bus=") {
 		t.Errorf("pitch_shift / record: %s %s", kv[7], kv[10])
 	}
-	if !strings.Contains(strings.Join(flat(other), " "), "with_fx :record does nothing in susynth") {
+	if !strings.Contains(strings.Join(flat(other), " "), "with_fx :record does nothing in susynth-sonicpi") {
 		t.Error("no note about :record")
 	}
 }
@@ -615,7 +615,7 @@ end
 		!strings.Contains(kv[3], "n=60.0") || !strings.Contains(kv[3], "bus=") {
 		t.Errorf("events: %v", kv)
 	}
-	if l := strings.Join(flat(other), " "); strings.Contains(l, "speed") || strings.Contains(l, "isn't in susynth") {
+	if l := strings.Join(flat(other), " "); strings.Contains(l, "speed") || strings.Contains(l, "isn't in susynth-sonicpi") {
 		t.Errorf("warned: %s", l)
 	}
 }

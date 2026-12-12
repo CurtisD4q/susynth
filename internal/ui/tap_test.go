@@ -14,7 +14,7 @@ func newTap() *tapTest {
 }
 
 // Steady taps 70 ms after the playhead's clicks: the output is 70 ms later
-// than susynth took it to be. Taps while finding the beat do not count.
+// than susynth-sonicpi took it to be. Taps while finding the beat do not count.
 func TestTapTestFindsHowLateTheOutputIs(t *testing.T) {
 	tp := newTap()
 	jitter := []float64{-0.012, 0.008, 0, 0.015, -0.006}

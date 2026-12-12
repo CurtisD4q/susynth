@@ -6,18 +6,18 @@
 #   scripts/golden.sh record  SETS GOLDEN   write GOLDEN/<set>.events for every .rb under SETS
 #   scripts/golden.sh compare SETS GOLDEN   run them again and report any that differ
 #
-# Each file is `susynth events` for 16 seconds of the set, ending with the
+# Each file is `susynth-sonicpi events` for 16 seconds of the set, ending with the
 # line "exit<TAB>N". compare leaves out the first column (when, in Go's
 # steps, Ruby said each line), so a change to how often Go asks still
 # passes when Ruby says the same things.
 #
-# SUSYNTH is the program to run (default ./susynth), GOLDEN_SECONDS how long
+# SUSYNTH_SONICPI is the program to run (default ./susynth-sonicpi), GOLDEN_SECONDS how long
 # (default 16), JOBS how many at once (default the number of processors).
 set -eu
 
 # internal: run one set (xargs calls the script again for each)
 if [ "${1:-}" = __one ]; then
-	"$SUSYNTH" events -seconds "$SECONDS_" "$2" >"$3" 2>/dev/null && rc=0 || rc=$?
+	"$SUSYNTH_SONICPI" events -seconds "$SECONDS_" "$2" >"$3" 2>/dev/null && rc=0 || rc=$?
 	printf 'exit\t%d\n' "$rc" >>"$3"
 	exit 0
 fi
@@ -29,11 +29,11 @@ if [ -z "$mode" ] || [ -z "$sets" ] || [ -z "$golden" ]; then
 	sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
 	exit 2
 fi
-SUSYNTH=${SUSYNTH:-./susynth}
+SUSYNTH_SONICPI=${SUSYNTH_SONICPI:-./susynth-sonicpi}
 SECONDS_=${GOLDEN_SECONDS:-16}
 JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
-case "$SUSYNTH" in /*) ;; *) SUSYNTH="$(pwd)/$SUSYNTH" ;; esac
-[ -x "$SUSYNTH" ] || { echo "golden: no program at $SUSYNTH (make build first)" >&2; exit 2; }
+case "$SUSYNTH_SONICPI" in /*) ;; *) SUSYNTH_SONICPI="$(pwd)/$SUSYNTH_SONICPI" ;; esac
+[ -x "$SUSYNTH_SONICPI" ] || { echo "golden: no program at $SUSYNTH_SONICPI (make build first)" >&2; exit 2; }
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -51,9 +51,9 @@ while read -r f; do
 	mkdir -p "$out/$(dirname "$f")"
 	printf '%s\0%s\0' "$sets/$f" "$out/${f%.rb}.events"
 done <"$work/list" >"$work/jobs"
-export SUSYNTH SECONDS_
+export SUSYNTH_SONICPI SECONDS_
 # compiled and snapshotted once, not by every job at the same time
-"$SUSYNTH" warm >/dev/null 2>&1 || true
+"$SUSYNTH_SONICPI" warm >/dev/null 2>&1 || true
 xargs -0 -P "$JOBS" -n 2 sh "$0" __one <"$work/jobs"
 
 if [ "$mode" = record ]; then

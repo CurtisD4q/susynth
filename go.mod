@@ -1,4 +1,4 @@
-module github.com/susynth/susynth
+module github.com/susynth/susynth-sonicpi
 
 go 1.25.0
 

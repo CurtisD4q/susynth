@@ -17,11 +17,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/susynth/susynth/internal/fpu"
-	"github.com/susynth/susynth/internal/journal"
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/rt"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/fpu"
+	"github.com/susynth/susynth-sonicpi/internal/journal"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/rt"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 const (

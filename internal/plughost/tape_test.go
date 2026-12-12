@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
 )
 
 // noisy is a plug-in host that never plays the same thing twice.

@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth/internal/audio"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth-sonicpi/internal/audio"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/live"
+	"github.com/susynth/susynth-sonicpi/internal/paths"
 )
 
 // soak plays a set live, as the editor does (Ruby kept ahead of the sound,
@@ -91,12 +91,12 @@ func soak(args []string) int {
 	seq := live.New(vm, e)
 	seq.Start(ctx)
 	if err := out.start(); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		return 1
 	}
 	defer func() {
 		if err := out.stop(5 * time.Second); err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 		}
 	}()
 	sinkLabel := out.sink.Name()
@@ -137,7 +137,7 @@ func soak(args []string) int {
 	if *prof != "" {
 		f, err := os.Create(*prof)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(os.Stderr, "susynth-sonicpi:", err)
 			return 1
 		}
 		defer f.Close()
@@ -186,7 +186,7 @@ wait:
 	for {
 		select {
 		case err := <-out.failed:
-			fmt.Fprintln(os.Stderr, "susynth: the output stopped:", err)
+			fmt.Fprintln(os.Stderr, "susynth-sonicpi: the output stopped:", err)
 			return 1
 		case <-tick:
 			st, t := e.Stats(), ch.trouble()
@@ -241,15 +241,15 @@ wait:
 	}
 	failures := ch.failures(measured)
 	for _, f := range failures {
-		fmt.Fprintln(os.Stderr, "susynth:", f)
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi:", f)
 	}
 	made := float64(st.Blocks) * st.Budget.Seconds() / playedFor
 	switch {
 	case st.Blocks == 0:
-		fmt.Fprintf(os.Stderr, "susynth: no sound was made: the %s output took none\n", sinkLabel)
+		fmt.Fprintf(os.Stderr, "susynth-sonicpi: no sound was made: the %s output took none\n", sinkLabel)
 		return 1
 	case made < 0.98:
-		fmt.Fprintln(os.Stderr, "susynth: the engine fell behind: it made less sound than the time that passed")
+		fmt.Fprintln(os.Stderr, "susynth-sonicpi: the engine fell behind: it made less sound than the time that passed")
 		return 1
 	case errs > 0 || underruns > 0 || lateHits > 0 || plugLate > 0 || len(failures) > 0:
 		return 1

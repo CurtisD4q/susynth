@@ -4,7 +4,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // Live-performance controls: timing changes to the beat grid, a low-pass

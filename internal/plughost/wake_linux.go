@@ -7,7 +7,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// A block's answer comes back as a word in the memory susynth and the
+// A block's answer comes back as a word in the memory susynth-sonicpi and the
 // helper share, and a wake-up on it (a futex): the kernel wakes the render
 // thread itself, at its real-time priority, the moment the helper is done.
 // As a line of text the answer went by way of a reader that is an ordinary

@@ -2,14 +2,14 @@ package live
 
 import (
 	"fmt"
-	"github.com/susynth/susynth/internal/midi"
+	"github.com/susynth/susynth-sonicpi/internal/midi"
 	"math"
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/journal"
-	"github.com/susynth/susynth/internal/synth/sfztest"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/journal"
+	"github.com/susynth/susynth-sonicpi/internal/synth/sfztest"
 )
 
 // Moves played live come back as code; run, that code makes the same moves
@@ -453,7 +453,7 @@ func TestSFZFromCode(t *testing.T) {
 	}
 }
 
-// Where code is run without playing it (susynth check, MIDI export), an
+// Where code is run without playing it (susynth-sonicpi check, MIDI export), an
 // SFZ instrument is still read, its notes keep their pitch for the MIDI
 // file, and a plug-in bus can be sent to though no plug-in is running.
 func TestCollectReadsSFZAndBuses(t *testing.T) {

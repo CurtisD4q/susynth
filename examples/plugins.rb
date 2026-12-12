@@ -1,6 +1,6 @@
 # plug-ins, an effect plug-in, a shared reverb and a sidechain.
 # Needs Dexed, Surge XT, sfizz and Dragonfly Reverb installed, and the piano:
-#   susynth instruments install piano
+#   susynth-sonicpi instruments install piano
 use_bpm :link
 bus :hall, plugin: "Dragonfly Hall Reverb", "Dry Level" => 0
 

@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 func rmsOf(x []float32) float64 {

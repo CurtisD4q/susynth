@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/midi"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/midi"
 )
 
 // A key pressed on a MIDI keyboard wakes a thread that syncs on it, which

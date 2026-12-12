@@ -15,11 +15,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/susynth/susynth/internal/audio"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/rt"
+	"github.com/susynth/susynth-sonicpi/internal/audio"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/live"
+	"github.com/susynth/susynth-sonicpi/internal/plughost"
+	"github.com/susynth/susynth-sonicpi/internal/rt"
 )
 
 // What a player does to a set while it plays, for soak to do at the same
@@ -149,7 +149,7 @@ type churn struct {
 
 	mu       sync.Mutex
 	excused  trouble       // in the moments after a switch or a crash, where it is expected
-	machines trouble       // in seconds when the machine kept susynth off the processor (probe)
+	machines trouble       // in seconds when the machine kept susynth-sonicpi off the processor (probe)
 	gaps     time.Duration // time with no output, while switching
 	problems []string
 	samples  []health
@@ -159,8 +159,8 @@ type churn struct {
 
 	// the probe: a thread above the render's priority that only sleeps a
 	// millisecond at a time. A long gap between two of its wakings is the
-	// machine keeping susynth off the processor (a hypervisor taking the
-	// time, the kernel throttling real-time threads): nothing susynth did.
+	// machine keeping susynth-sonicpi off the processor (a hypervisor taking the
+	// time, the kernel throttling real-time threads): nothing susynth-sonicpi did.
 	probeGap  atomic.Int64 // the longest gap since watch last looked, ns
 	probeRT   atomic.Bool  // it has real-time priority: its gaps are the machine's
 	stalls    int          // seconds with a gap over stallGap
@@ -190,7 +190,7 @@ type act struct {
 }
 
 // stallGap is how long off the processor counts as the machine's doing:
-// longer than a block of sound, and than any pause of susynth's own.
+// longer than a block of sound, and than any pause of susynth-sonicpi's own.
 const stallGap = 15 * time.Millisecond
 
 // probe measures how long the machine keeps a thread that asks for
@@ -216,7 +216,7 @@ func (c *churn) probe(ctx context.Context) {
 // collector were doing, and what had been done just before.
 type incident struct {
 	plugs   string        // which plug-ins' blocks were late, and why
-	machine time.Duration // the longest the machine kept susynth off the processor, then or the second before
+	machine time.Duration // the longest the machine kept susynth-sonicpi off the processor, then or the second before
 	steal   int64         // processor time a hypervisor took in that second, in ticks (-1: not known)
 	at      time.Duration
 	d       trouble
@@ -283,7 +283,7 @@ func (c *churn) excuse(settle time.Duration, fn func()) {
 func (c *churn) run(ctx context.Context) {
 	c.start = time.Now()
 	if c.o.record {
-		c.recPath = filepath.Join(os.TempDir(), fmt.Sprintf("susynth-soak-%d.wav", os.Getpid()))
+		c.recPath = filepath.Join(os.TempDir(), fmt.Sprintf("susynth-sonicpi-soak-%d.wav", os.Getpid()))
 		c.recFrom = c.e.Stats().Blocks
 		if err := c.e.StartRecording(c.recPath); err != nil {
 			c.problem("recording did not start: %v", err)
@@ -729,9 +729,9 @@ func (c *churn) watch(ctx context.Context) {
 				in.plugs = strings.Join(which, "; ")
 				prevLate = now
 			}
-			// trouble while the machine kept susynth off the processor is
+			// trouble while the machine kept susynth-sonicpi off the processor is
 			// the machine's (told apart only by a probe above the render:
-			// at ordinary priority its gaps could be susynth's own work)
+			// at ordinary priority its gaps could be susynth-sonicpi's own work)
 			if !in.excused && in.machine > stallGap && c.probeRT.Load() {
 				c.machines = c.machines.plus(d)
 			}
@@ -747,7 +747,7 @@ func (c *churn) watch(ctx context.Context) {
 			last, lastAt = b, time.Now()
 		} else if since := time.Since(lastAt); since > 3*time.Second && !dumped {
 			c.problem("the engine made no sound for %.0f s", since.Seconds())
-			fmt.Fprintln(os.Stderr, "susynth: the sound stopped; what every part of susynth was doing:")
+			fmt.Fprintln(os.Stderr, "susynth-sonicpi: the sound stopped; what every part of susynth-sonicpi was doing:")
 			pprof.Lookup("goroutine").WriteTo(os.Stderr, 1)
 			dumped = true
 		}
@@ -762,7 +762,7 @@ func (c *churn) watch(ctx context.Context) {
 
 // sampleHealth reads what the program holds. Memory is what the last
 // collection found still in use: the heap also holds what is no longer
-// used until the next collection, which susynth makes rare (for the
+// used until the next collection, which susynth-sonicpi makes rare (for the
 // sound's sake), so it would look like growth.
 func (c *churn) health() health {
 	h := sampleHealth()
@@ -872,15 +872,15 @@ func (c *churn) report() {
 			c.excused.dropouts, c.excused.late, c.excused.plugLate)
 	}
 	if c.machines != (trouble{}) {
-		fmt.Printf("  the machine's   %d dropouts, %d late notes, %d late plug-in blocks: in seconds when it kept susynth off the processor\n",
+		fmt.Printf("  the machine's   %d dropouts, %d late notes, %d late plug-in blocks: in seconds when it kept susynth-sonicpi off the processor\n",
 			c.machines.dropouts, c.machines.late, c.machines.plugLate)
 	}
 	if c.stalls > 0 {
 		how := "a thread above the render's priority that only sleeps"
 		if !c.probeRT.Load() {
-			how = "a thread that only sleeps, at ordinary priority (so it may have been susynth's own work)"
+			how = "a thread that only sleeps, at ordinary priority (so it may have been susynth-sonicpi's own work)"
 		}
-		fmt.Printf("  the machine     kept susynth off the processor for over %d ms in %d seconds, the longest %s (measured by %s)\n",
+		fmt.Printf("  the machine     kept susynth-sonicpi off the processor for over %d ms in %d seconds, the longest %s (measured by %s)\n",
 			stallGap.Milliseconds(), c.stalls, round(c.stallLong), how)
 	}
 	if c.ruby.Steps > 0 {
@@ -977,10 +977,10 @@ func (in incident) String() string {
 		s += " [expected]"
 	}
 	if in.machine <= stallGap && in.d.plugLate > 0 {
-		s += fmt.Sprintf(" · longest the machine kept susynth off the processor: %s", round(in.machine))
+		s += fmt.Sprintf(" · longest the machine kept susynth-sonicpi off the processor: %s", round(in.machine))
 	}
 	if in.machine > stallGap {
-		s += fmt.Sprintf(" · THE MACHINE kept susynth off the processor %s", round(in.machine))
+		s += fmt.Sprintf(" · THE MACHINE kept susynth-sonicpi off the processor %s", round(in.machine))
 		if in.steal > 0 {
 			s += fmt.Sprintf(" (a hypervisor took %d ms)", in.steal*10)
 		}
@@ -1019,7 +1019,7 @@ func stepWhy(t live.Timing) string {
 		w = append(w, fmt.Sprintf("%d of Ruby's collections, %d full", t.StepGCs, t.StepMajorGCs))
 	}
 	if t.StepCPU >= 0 {
-		w = append(w, fmt.Sprintf("%s of processor for all of susynth", round(t.StepCPU)))
+		w = append(w, fmt.Sprintf("%s of processor for all of susynth-sonicpi", round(t.StepCPU)))
 	}
 	if len(w) == 0 {
 		return ""

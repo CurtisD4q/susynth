@@ -37,8 +37,8 @@ type key struct {
 	text  string // kPaste only
 }
 
-// keyFrom turns a key as Mint reads it into susynth's own. ok is false
-// for what susynth has no use for (a click).
+// keyFrom turns a key as Mint reads it into susynth-sonicpi's own. ok is false
+// for what susynth-sonicpi has no use for (a click).
 func keyFrom(k *mint.Key) (key, bool) {
 	if k == nil || k.Mouse != nil {
 		return key{}, false

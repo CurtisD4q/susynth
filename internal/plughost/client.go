@@ -10,13 +10,13 @@ import (
 
 	"github.com/CurtisD4q/min-tools/action"
 	"github.com/CurtisD4q/min-tools/helper"
-	"github.com/susynth/susynth/internal/plugin/clap"
-	"github.com/susynth/susynth/internal/plugin/vst3"
+	"github.com/susynth/susynth-sonicpi/internal/plugin/clap"
+	"github.com/susynth/susynth-sonicpi/internal/plugin/vst3"
 )
 
-// HostConfig says how to run the plug-in host and what to tell susynth.
+// HostConfig says how to run the plug-in host and what to tell susynth-sonicpi.
 type HostConfig struct {
-	// Path is the susynth-plughost program; Env its environment (nil:
+	// Path is the susynth-sonicpi-plughost program; Env its environment (nil:
 	// a small clean one).
 	Path string
 	Env  []string
@@ -47,10 +47,10 @@ func StartHost(c HostConfig) (*helper.Helper, error) {
 	})
 }
 
-// Find is the susynth-plughost program: beside the running program (as
+// Find is the susynth-sonicpi-plughost program: beside the running program (as
 // install puts it, and as a release archive has it), else on the PATH.
 func Find() (string, error) {
-	name := "susynth-plughost"
+	name := "susynth-sonicpi-plughost"
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
@@ -62,7 +62,7 @@ func Find() (string, error) {
 	if p, err := exec.LookPath(name); err == nil {
 		return p, nil
 	}
-	return "", errors.New("susynth-plughost is not installed beside susynth (make build, or install a release)")
+	return "", errors.New("susynth-sonicpi-plughost is not installed beside susynth-sonicpi (make build, or install a release)")
 }
 
 func fileExists(p string) bool {

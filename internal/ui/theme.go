@@ -54,7 +54,7 @@ func st(fg, bg int32) style { return style{fg: fg, bg: bg} }
 
 var themes = allThemes()
 
-// allThemes are susynth's own three (default-dark, which is also Mint's
+// allThemes are susynth-sonicpi's own three (default-dark, which is also Mint's
 // default, then large and contrast), then the other themes every Mint app
 // has (default-light, nord, gruvbox, catppuccin and the rest), in Mint's
 // order.
@@ -88,7 +88,7 @@ func colourOf(n int32) mint.Colour {
 	return mint.Xterm(int(n))
 }
 
-// themeFromPreset is one of Mint's themes as susynth's: the same eight
+// themeFromPreset is one of Mint's themes as susynth-sonicpi's: the same eight
 // colours, given to the editor, the tracks and the meters by what they
 // mean. Like every Mint theme it leaves the background to the terminal.
 func themeFromPreset(name string, c map[string][3]int) *Theme {

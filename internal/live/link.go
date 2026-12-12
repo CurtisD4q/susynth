@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/link"
-	"github.com/susynth/susynth/internal/rubyvm"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/link"
+	"github.com/susynth/susynth-sonicpi/internal/rubyvm"
 )
 
 // Session is a Link session as the sequencer needs it (a *link.Link).
@@ -24,11 +24,11 @@ type Session interface {
 const linkTolerance = 0.0007
 
 // SetLink has the sequencer follow a Link session (nil: stop following).
-// quantum is a bar's length in beats: susynth's bar lines fall where the
+// quantum is a bar's length in beats: susynth-sonicpi's bar lines fall where the
 // session's do, and the first run starts on one.
 //
 // Following means the engine's beat grid is the session's: its tempo, and
-// its beats less a whole number of bars (so susynth still counts its own
+// its beats less a whole number of bars (so susynth-sonicpi still counts its own
 // bars from 1). Code that keeps to the grid (use_bpm :link) is then in time
 // with every peer; code with a tempo of its own (use_bpm 120) is not, as in
 // Sonic Pi.
@@ -41,8 +41,8 @@ func (s *Seq) SetLink(l Session, quantum float64) {
 	s.mu.Unlock()
 }
 
-// SetLinkOffset moves susynth against the Link session by d: positive when
-// susynth is heard late beside the other programs (its sound takes longer
+// SetLinkOffset moves susynth-sonicpi against the Link session by d: positive when
+// susynth-sonicpi is heard late beside the other programs (its sound takes longer
 // to reach the speakers than it knows), negative when it is early.
 func (s *Seq) SetLinkOffset(d time.Duration) {
 	s.mu.Lock()
@@ -81,7 +81,7 @@ func (s *Seq) session() (Session, float64) {
 
 // linkStart picks when a first run starts while following a session: on the
 // session's next bar line at or after notBefore, which becomes beat 0 of
-// susynth's grid. ok is false when no session is followed, or the engine is
+// susynth-sonicpi's grid. ok is false when no session is followed, or the engine is
 // not playing to a device.
 func (s *Seq) linkStart(notBefore float64) (at float64, ok bool) {
 	l, q := s.link, s.quantum // s.mu is held by the caller
@@ -131,7 +131,7 @@ func (s *Seq) follow() {
 	d := want - g.BeatAt(now)
 	if math.Abs(d) >= q/2 {
 		// the session's beat jumped (another session was joined): keep
-		// susynth's own bar count as near as it was, and the bar lines true
+		// susynth-sonicpi's own bar count as near as it was, and the bar lines true
 		off += math.Round(d/q) * q
 		want = l.BeatAt(wall) - off
 		d = want - g.BeatAt(now)
@@ -166,7 +166,7 @@ func (s *Seq) sendGrid(force bool) []rubyvm.Msg {
 }
 
 // linkTempo is set_link_bpm! from code: the session's tempo when one is
-// followed, susynth's own otherwise, from time t of the code.
+// followed, susynth-sonicpi's own otherwise, from time t of the code.
 func (s *Seq) linkTempo(m rubyvm.Msg) {
 	bpm, err := strconv.ParseFloat(m.Arg(0), 64)
 	if err != nil || bpm <= 0 {

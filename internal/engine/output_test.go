@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/susynth/susynth/internal/audiotest"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/audiotest"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // quietTone renders a held sine about 80 dB below full scale.

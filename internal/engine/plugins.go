@@ -3,8 +3,8 @@ package engine
 import (
 	"math"
 
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // Third-party instruments (CLAP, and later VST3) play through a plugin.Host

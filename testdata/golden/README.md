@@ -1,9 +1,9 @@
 # Golden files
 
-What Ruby says while each set runs (`susynth events`, 16 seconds), kept to check
+What Ruby says while each set runs (`susynth-sonicpi events`, 16 seconds), kept to check
 that a change to how Ruby is run leaves what plays alone.
 
-* `examples/`: susynth's own examples (`examples/*.rb`).
+* `examples/`: susynth-sonicpi's own examples (`examples/*.rb`).
 * `sonicpi/`: the 34 examples that ship with Sonic Pi, at the commit in
   `sonicpi/COMMIT` (Sonic Pi's `etc/examples`; the sets themselves are not kept here).
 

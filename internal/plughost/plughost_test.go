@@ -16,7 +16,7 @@ func TestServe(t *testing.T) {
 	if err := Serve(strings.NewReader("ping\n\nfly\tx\nload\t/x/none.vst9\tid\n"), &out); err != nil {
 		t.Fatal(err)
 	}
-	want := "hello susynth-plughost 7\npong\nok\nerr\tfly: not known to this plug-in host\nerr\tno plug-in format can load this\n"
+	want := "hello susynth-sonicpi-plughost 7\npong\nok\nerr\tfly: not known to this plug-in host\nerr\tno plug-in format can load this\n"
 	if out.String() != want {
 		t.Fatalf("%q", out.String())
 	}
@@ -52,7 +52,7 @@ func TestHostPlaysACLAPSynth(t *testing.T) {
 	exe, _ := os.Executable()
 	lines := make(chan string, 64)
 	restarted := make(chan bool, 2)
-	h, err := StartHost(HostConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + filepath.Dir(synth)},
+	h, err := StartHost(HostConfig{Path: exe, Env: []string{"PLUGHOST_TEST=1", "SUSYNTH_SONICPI_PLUGIN_PATH_ONLY=1", "CLAP_PATH=" + filepath.Dir(synth)},
 		OnLine: func(l string) { lines <- l }, OnRestart: func(int, string) { restarted <- true }})
 	if err != nil {
 		t.Fatal(err)

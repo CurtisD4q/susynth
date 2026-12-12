@@ -12,7 +12,7 @@ import (
 func TestManPageHasEveryCommandAndFlag(t *testing.T) {
 	// roff writes a hyphen as \-
 	man := strings.ReplaceAll(manPage, `\-`, "-")
-	for _, m := range regexp.MustCompile(`(?m)^  susynth ([a-z]+)`).FindAllStringSubmatch(usage, -1) {
+	for _, m := range regexp.MustCompile(`(?m)^  susynth-sonicpi ([a-z]+)`).FindAllStringSubmatch(usage, -1) {
 		if !regexp.MustCompile(`(?m)^\.(B|BI|BR) "?` + m[1] + `\b`).MatchString(man) {
 			t.Errorf("the man page has no command %q", m[1])
 		}
@@ -22,7 +22,7 @@ func TestManPageHasEveryCommandAndFlag(t *testing.T) {
 			t.Errorf("the man page has no flag %s", m[1])
 		}
 	}
-	for _, f := range []string{"--system", "--prefix", "SUSYNTH_SNAPSHOT", "SUSYNTH_CACHE"} {
+	for _, f := range []string{"--system", "--prefix", "SUSYNTH_SONICPI_SNAPSHOT", "SUSYNTH_SONICPI_CACHE"} {
 		if !strings.Contains(man, f) {
 			t.Errorf("the man page does not mention %s", f)
 		}

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/plugin"
+	"github.com/susynth/susynth-sonicpi/internal/synth"
 )
 
 // Layout snapshots: every page drawn as plain text at three sizes, kept in
@@ -28,14 +28,14 @@ func layoutApp(t *testing.T, theme string, p page) *App {
 	// Empty folders, so the snapshots do not depend on this machine. The
 	// folder's name is shown on some pages, so it is fixed rather than a
 	// random temporary one.
-	dir := "/tmp/susynth-layout"
+	dir := "/tmp/susynth-sonicpi-layout"
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	t.Setenv("SUSYNTH_DATA", filepath.Join(dir, "data"))
-	t.Setenv("SUSYNTH_CONFIG", filepath.Join(dir, "config"))
-	t.Setenv("SUSYNTH_CACHE", filepath.Join(dir, "cache"))
+	t.Setenv("SUSYNTH_SONICPI_DATA", filepath.Join(dir, "data"))
+	t.Setenv("SUSYNTH_SONICPI_CONFIG", filepath.Join(dir, "config"))
+	t.Setenv("SUSYNTH_SONICPI_CACHE", filepath.Join(dir, "cache"))
 	seedLayoutData(t, filepath.Join(dir, "data"))
 	a := testApp()
 	a.th = themeByName(theme)

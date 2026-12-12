@@ -1,5 +1,5 @@
 // Package packs downloads free sample libraries into the samples folder:
-// recordings released under CC0 that are too big to build into susynth.
+// recordings released under CC0 that are too big to build into susynth-sonicpi.
 // Each library becomes a set of banks (sample :tr808_bd, 2).
 package packs
 
@@ -20,7 +20,7 @@ import (
 
 // Pack is a sample library that can be installed.
 type Pack struct {
-	Name    string // what to type: susynth samples install tr808
+	Name    string // what to type: susynth-sonicpi samples install tr808
 	Repo    string // GitHub owner/repo it comes from
 	Title   string
 	About   string
@@ -28,7 +28,7 @@ type Pack struct {
 	Note    string // anything to know before using it
 }
 
-// Packs lists the libraries susynth can install.
+// Packs lists the libraries susynth-sonicpi can install.
 var Packs = []Pack{
 	{Name: "tr808", Repo: "tidalcycles/sounds-tr808-fischer", Title: "Roland TR-808",
 		About:   "the TR-808 drum machine, every drum at every setting (116 files, about 13 MB)",

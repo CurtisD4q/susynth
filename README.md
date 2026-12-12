@@ -1,4 +1,4 @@
-# susynth
+# susynth-sonicpi
 
 A terminal instrument for live-coding music in **Sonic Pi's language**. You write
 `live_loop`s in an editor pane, press `^E`, and hear the change on the loop's next
@@ -10,7 +10,7 @@ Sonic Pi play with nothing left out. Beyond Sonic Pi, it hosts **CLAP and VST3 p
 plays **SFZ instruments**, has a **mixing desk**, **send buses** and **sidechain**, arranges
 songs in **sections**, and keeps time with others over **Ableton Link**.
 
-**Install:** `curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh` (Linux; there are macOS builds too, which are not tested; [more ways below](#install)).
+**Install:** `curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth-sonicpi/main/install.sh | sh` (Linux; there are macOS builds too, which are not tested; [more ways below](#install)).
 
 ```ruby
 use_bpm 120
@@ -30,7 +30,7 @@ live_loop :bass do
 end
 ```
 
-![susynth playing the starter set: the code on the left lights up as each sound plays, and each loop's last bar runs along on the right](screenshots/play.png)
+![susynth-sonicpi playing the starter set: the code on the left lights up as each sound plays, and each loop's last bar runs along on the right](screenshots/play.png)
 
 ## Contents
 
@@ -81,11 +81,11 @@ The screenshots were taken in a terminal 120 columns wide, with audio off (so th
   `puts` back to the screen.
 * **The audio engine** (`internal/engine`) starts every note on its exact sample and mixes,
   records, and sends MIDI/OSC as before.
-* **Plug-ins** run in a helper program, `susynth-plughost`, one per plug-in, so one that
-  crashes cannot take susynth down (see [How plug-ins run](#how-plug-ins-run)).
+* **Plug-ins** run in a helper program, `susynth-sonicpi-plughost`, one per plug-in, so one that
+  crashes cannot take susynth-sonicpi down (see [How plug-ins run](#how-plug-ins-run)).
 
 Sonic Pi's synth, sample and effect **names** all work (see
-[Playing Sonic Pi code](#playing-sonic-pi-code)). The synths are susynth's own voices,
+[Playing Sonic Pi code](#playing-sonic-pi-code)). The synths are susynth-sonicpi's own voices,
 modelled on Sonic Pi's designs (no SuperCollider); the samples are Sonic Pi's own. The Sounds
 page lists every name. Put your own `.wav`, `.flac`, `.aiff`, `.mp3` or `.ogg` files in the samples folder to add
 samples (`sample :mybank, 2`, `sample :kick`, or `sample "~/path/to/file.wav"`); a file of
@@ -101,18 +101,18 @@ Sonic Pi's ADSR envelope (`attack:`, `decay:`, `sustain:`, `release:` and their 
 One command downloads the latest release, checks it against its checksum and installs it (Linux; the macOS builds are not tested):
 
 ```
-curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth-sonicpi/main/install.sh | sh
 ```
 
-That is the whole job: no Go, no source checkout and no access to any other repository is needed. `susynth` goes into `~/.local/bin`. If that folder is not on your PATH, the installer prints the line to add. Installing ends by compiling Ruby for this computer (10–15 s, once), so even the first launch starts at once. After that, run `susynth` from anywhere; `man susynth` has its manual. To install for everyone in `/usr/local` instead, add `-s -- --system` after `sh`; then each person's first launch compiles Ruby for them. On Windows, unpack the `windows-amd64` archive and put `susynth.exe` in a folder on your PATH.
+That is the whole job: no Go, no source checkout and no access to any other repository is needed. `susynth-sonicpi` goes into `~/.local/bin`. If that folder is not on your PATH, the installer prints the line to add. Installing ends by compiling Ruby for this computer (10–15 s, once), so even the first launch starts at once. After that, run `susynth-sonicpi` from anywhere; `man susynth-sonicpi` has its manual. To install for everyone in `/usr/local` instead, add `-s -- --system` after `sh`; then each person's first launch compiles Ruby for them. On Windows, unpack the `windows-amd64` archive and put `susynth-sonicpi.exe` in a folder on your PATH.
 
 The command makes two checks before it installs anything. The checksum shows the download arrived whole. The build attestation shows who built it: that the archive came out of this repository's release workflow. The second check needs the [GitHub CLI](https://cli.github.com), logged in; without it the script says so and goes by the checksum. Put `ATTEST=require` before `sh` to refuse the install unless both checks pass.
 
-Or by hand, which also works on a machine with no internet: download the archive for your machine and `SHA256SUMS` from Releases, carry them over, and run `sha256sum -c --ignore-missing SHA256SUMS`. Where the GitHub CLI is available, `gh attestation verify susynth-*.tar.gz --repo CurtisD4q/susynth --signer-repo CurtisD4q/pmin` checks who built it. Then unpack it and run `./susynth install`. The download can be deleted afterwards.
+Or by hand, which also works on a machine with no internet: download the archive for your machine and `SHA256SUMS` from Releases, carry them over, and run `sha256sum -c --ignore-missing SHA256SUMS`. Where the GitHub CLI is available, `gh attestation verify susynth-sonicpi-*.tar.gz --repo CurtisD4q/susynth-sonicpi --signer-repo CurtisD4q/pmin` checks who built it. Then unpack it and run `./susynth-sonicpi install`. The download can be deleted afterwards.
 
-`susynth version` says which release you have; the Help page shows it too.
+`susynth-sonicpi version` says which release you have; the Help page shows it too.
 
-To remove it: `susynth uninstall`, which takes away the program, its helper and its manual page. Your settings and data are kept.
+To remove it: `susynth-sonicpi uninstall`, which takes away the program, its helper and its manual page. Your settings and data are kept.
 
 ### Prerequisites
 
@@ -120,7 +120,7 @@ To **run** a prebuilt binary:
 
 | What | Needed? | Details |
 |---|---|---|
-| Operating system | Yes | Linux (x86-64 or ARM64): where susynth is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
+| Operating system | Yes | Linux (x86-64 or ARM64): where susynth-sonicpi is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, installed on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
 | Disk space | Yes | About 55 MB for the program, plus about 90 MB of cache, made when it is installed: Ruby compiled for this computer (75 MB) and a snapshot of it started (16 MB). |
@@ -144,56 +144,56 @@ To **build** from source:
 Needs Go 1.25 or newer. Every library is vendored, so nothing else is fetched:
 
 ```
-git clone https://github.com/CurtisD4q/susynth
-cd susynth
+git clone https://github.com/CurtisD4q/susynth-sonicpi
+cd susynth-sonicpi
 make install        # builds, then installs into ~/.local/bin
 ```
 
-After `make install` the cloned folder can be deleted. To clone over SSH instead, use `git@github.com:CurtisD4q/susynth.git`; when updating the vendored pmin libraries (`go get`, `go mod vendor`), tell git once to fetch them over SSH too: `git config --global url."git@github.com:".insteadOf "https://github.com/"`.
+After `make install` the cloned folder can be deleted. To clone over SSH instead, use `git@github.com:CurtisD4q/susynth-sonicpi.git`; when updating the vendored pmin libraries (`go get`, `go mod vendor`), tell git once to fetch them over SSH too: `git config --global url."git@github.com:".insteadOf "https://github.com/"`.
 
 ### Quick start
 
 Once installed:
 
 ```
-susynth                             # open the live editor
-susynth examples/first.rb
-susynth render -seconds 30 set.rb   # render a WAV, no sound device needed
-susynth midi -seconds 30 set.rb     # export a Standard MIDI File
-susynth check set.rb                # syntax check, then run 8 s silently to catch errors
-susynth samples                     # list loaded sample banks (and the built-in count)
-susynth samples install tr808       # download a free sample library (see: susynth samples packs)
-susynth instruments                 # free SFZ instruments to download (piano, Rhodes, bass, drums)
-susynth plugins                     # the CLAP and VST3 plug-ins found
-susynth devices                     # audio outputs and MIDI devices
-susynth warm                        # compile Ruby now (installing does it), so it starts at once
+susynth-sonicpi                             # open the live editor
+susynth-sonicpi examples/first.rb
+susynth-sonicpi render -seconds 30 set.rb   # render a WAV, no sound device needed
+susynth-sonicpi midi -seconds 30 set.rb     # export a Standard MIDI File
+susynth-sonicpi check set.rb                # syntax check, then run 8 s silently to catch errors
+susynth-sonicpi samples                     # list loaded sample banks (and the built-in count)
+susynth-sonicpi samples install tr808       # download a free sample library (see: susynth-sonicpi samples packs)
+susynth-sonicpi instruments                 # free SFZ instruments to download (piano, Rhodes, bass, drums)
+susynth-sonicpi plugins                     # the CLAP and VST3 plug-ins found
+susynth-sonicpi devices                     # audio outputs and MIDI devices
+susynth-sonicpi warm                        # compile Ruby now (installing does it), so it starts at once
 ```
 
 #### Starting Ruby
 
-susynth compiles Ruby to machine code for your computer once (10–15 s) and keeps it in
-`~/.cache/susynth/ruby` (about 75 MB), with a snapshot of Ruby started and Sonic Pi's runtime
+susynth-sonicpi compiles Ruby to machine code for your computer once (10–15 s) and keeps it in
+`~/.cache/susynth-sonicpi/ruby` (about 75 MB), with a snapshot of Ruby started and Sonic Pi's runtime
 loaded (16 MB). From the snapshot, Ruby is ready in about half a second at every launch,
-and at once after a restart. `susynth install` makes both, so the first launch is as quick as
-any other. `susynth warm` makes them on their own: for a copy that was not installed, or one
+and at once after a restart. `susynth-sonicpi install` makes both, so the first launch is as quick as
+any other. `susynth-sonicpi warm` makes them on their own: for a copy that was not installed, or one
 installed with `--system` or through `sudo`, which leave them to each person's first launch.
 A launch that still has to compile opens the editor at once and says so in the bottom band;
-code you run meanwhile plays as soon as Ruby is ready. `SUSYNTH_SNAPSHOT=off` starts Ruby without the
+code you run meanwhile plays as soon as Ruby is ready. `SUSYNTH_SONICPI_SNAPSHOT=off` starts Ruby without the
 snapshot, which takes about half a second longer.
 
 ![When Ruby still has to be compiled, the editor is ready at once and the bottom band says so](screenshots/coldstart.png)
 
 Audio is built in (PulseAudio/PipeWire, ALSA, CoreAudio, WASAPI via oto), with a fallback to
 `pw-cat`/`paplay`/`aplay`. With nothing, it runs silent and `^R` still records a WAV. On Linux
-with PulseAudio or PipeWire, susynth plays to the sound server directly and asks it what has
+with PulseAudio or PipeWire, susynth-sonicpi plays to the sound server directly and asks it what has
 been heard, so the piano roll's line meets the sound.
 
 ## Guide: play live
 
 ### 1. Start it
 
-Run `susynth`. The editor opens with a starter set already in it. If Ruby was not compiled
-when susynth was installed ([Starting Ruby](#starting-ruby)), the band at the bottom says
+Run `susynth-sonicpi`. The editor opens with a starter set already in it. If Ruby was not compiled
+when susynth-sonicpi was installed ([Starting Ruby](#starting-ruby)), the band at the bottom says
 *compiling Ruby (first run only)…* the first time; you can read and edit while it finishes,
 and anything you run in the meantime starts as soon as Ruby is ready.
 
@@ -264,7 +264,7 @@ that will run. `Alt+Enter` runs the whole file again.
 
 **Changes heard** in Settings says when a change reaches the music: on the **next beat** (the
 default), the **next bar**, or the loop's **next pass**, which is how Sonic Pi does it. With
-next beat or next bar, susynth quietly runs the new version from the start of the pass the
+next beat or next bar, susynth-sonicpi quietly runs the new version from the start of the pass the
 loop is in, then switches to it on the beat, so a change half-way through an 8-bar loop is
 heard in place, at the right point in the loop. A change lands at least half a second after
 you run it, on the first beat or bar from then: taking it in is Ruby's heaviest moment, and the
@@ -359,7 +359,7 @@ a synth or sample and press `Enter` to hear it, or `i` to insert an example into
 ### 9. Use your own samples
 
 Put sound files (`.wav`, `.flac`, `.aiff`, `.mp3` or `.ogg`) in the samples folder (shown on the Settings page; by default
-`~/.local/share/susynth/samples`):
+`~/.local/share/susynth-sonicpi/samples`):
 
 * a folder `samples/kit/` becomes `sample :kit, 0`, `sample :kit, 1`, …
 * a file anywhere in there, `kick.wav`, can also be played as `sample :kick`
@@ -375,17 +375,17 @@ On Settings, choose *Samples* and press `Enter` to reload after adding files.
 
 #### Free sample libraries
 
-susynth can download three free (CC0) libraries into the samples folder:
+susynth-sonicpi can download three free (CC0) libraries into the samples folder:
 
 ```
-susynth samples packs            # what there is
-susynth samples install tr808    # the Roland TR-808, every drum at every setting (13 MB)
-susynth samples install vcsl     # Versilian Community Sample Library: ~4,200 instrument recordings
-susynth samples install vsco     # VSCO 2 Community Edition: ~3,200 orchestral recordings
+susynth-sonicpi samples packs            # what there is
+susynth-sonicpi samples install tr808    # the Roland TR-808, every drum at every setting (13 MB)
+susynth-sonicpi samples install vcsl     # Versilian Community Sample Library: ~4,200 instrument recordings
+susynth-sonicpi samples install vsco     # VSCO 2 Community Edition: ~3,200 orchestral recordings
 ```
 
 Each folder of a library becomes a bank named after the pack and the folder,
-for example `sample :tr808_bd8, 3`; `susynth samples` lists them. The
+for example `sample :tr808_bd8, 3`; `susynth-sonicpi samples` lists them. The
 licence and credits go in `samples/licences/`. If a download is cut short, run
 the same command again: finished files are kept. VCSL and VSCO are large, so
 check your free disk space first. The TR-808 set was released as CC0 by the
@@ -421,7 +421,7 @@ Press `Alt+r` then `2` to swap the Tracks pane for a live piano roll. It scrolls
   Settings and it moves a whole character at a time
 * the line follows the sound itself through PulseAudio or PipeWire. With another output, if
   notes are heard before or after they reach the bright line, set **Output delay** in
-  Settings: press `Enter` on it and tap `Space` on each of the clicks it plays, and susynth
+  Settings: press `Enter` on it and tap `Space` on each of the clicks it plays, and susynth-sonicpi
   works out how late your output plays and moves the line to meet the sound (`←→` fine-tune it
   5 ms at a time). It's kept for each audio output
 
@@ -441,7 +441,7 @@ are doing. Press `Alt+r` then `1` for Tracks again. A wider terminal shows more 
   playing. Add a `sleep` and press `^E` again.
 * **A loop that keeps more and more:** Ruby has 1 GB. When it is full, that loop stops
   with `Ruby's memory is full`, and the others keep playing. What it kept stays until
-  susynth is started again.
+  susynth-sonicpi is started again.
 * **Ruby stuck in one long calculation** (a number with millions of digits, say), where
   the check for a loop with no `sleep` cannot step in: after 2 seconds Ruby is restarted and
   the new one is ready at once, but every loop stops, with `Ruby stopped responding and was
@@ -460,9 +460,9 @@ are doing. Press `Alt+r` then `1` for Tracks again. A wider terminal shows more 
 * `^R` starts and stops recording what you hear to a 24-bit WAV file; the Recordings page lists them.
 * `Alt+x` exports a MIDI file. It runs your code silently in a second sandbox, so the music
   keeps playing.
-* Without the editor: `susynth render -seconds 60 set.rb` writes a WAV and
-  `susynth midi -seconds 60 set.rb` writes a MIDI file.
-* Stems: `susynth render -stems -seconds 60 set.rb` also writes one WAV per `live_loop`
+* Without the editor: `susynth-sonicpi render -seconds 60 set.rb` writes a WAV and
+  `susynth-sonicpi midi -seconds 60 set.rb` writes a MIDI file.
+* Stems: `susynth-sonicpi render -stems -seconds 60 set.rb` also writes one WAV per `live_loop`
   or thread that played (`set.drums.wav`, `set.bass.wav`, …). They line up with the full
   mix and add up to it, the master limiter included, so they drop straight into a DAW.
 * A set that uses plug-ins keeps each plug-in's sound in a file beside it
@@ -577,7 +577,7 @@ In its full layout a loop in Tracks is two rows: its number and name in its colo
 
 The piano roll's notes are spans on Peppermint's timeline, which places each to an eighth of a cell; the drums follow the notes with no line between, and the last row names each loop in its colour as Tracks does (`■ 1 drums`).
 
-A line of the log is its time (minutes and seconds where the log is under 60 columns wide), a mark for its kind (`!` an error, `›` a cue, `·` something susynth did, nothing for what your code printed) and its words. It is drawn by Peppermint's journal, which any of its programs can use.
+A line of the log is its time (minutes and seconds where the log is under 60 columns wide), a mark for its kind (`!` an error, `›` a cue, `·` something susynth-sonicpi did, nothing for what your code printed) and its words. It is drawn by Peppermint's journal, which any of its programs can use.
 
 `Alt+c` gives the pane the keys, as it does for Tracks, and `Esc` gives them back to the editor:
 
@@ -661,7 +661,7 @@ glide to where it went, not as every step:
 
 `over:` is in beats and works on `track_level`, `track_filter` and `plugin_set` in your own
 code too, as does `amp_slide:` (and `hpf_slide:`, `lpf_slide:`) on `set_mixer_control!`. The
-loop controls are susynth's own (Sonic Pi has no track mixer): `track_level :drums, 0.7`,
+loop controls are susynth-sonicpi's own (Sonic Pi has no track mixer): `track_level :drums, 0.7`,
 `track_filter :bass, 1200` (Hz, 0 is open) and `track_mute :keys` (`track_mute :keys, false`
 to unmute).
 
@@ -689,7 +689,7 @@ around it. Saying `bus :space, room: 0.5` again changes its options; Stop ends t
 and running the set makes them again. A few effects pass their input on as well as their
 own sound (Sonic Pi's `:echo` does); a reverb plug-in usually wants its dry level at 0 on a
 bus. Where plug-ins cannot run, a plug-in bus is still there to send to, and what is sent
-to it is not heard. `bus` and `send` are susynth's own. (`send` is also Ruby's word for
+to it is not heard. `bus` and `send` are susynth-sonicpi's own. (`send` is also Ruby's word for
 calling a method by name; that still works, the bus meaning applies only to
 `send :name, level` for a bus that exists.)
 
@@ -722,7 +722,7 @@ silence when it is not playing. VST3 plug-ins are not given a sidechain yet.
 
 An effect that looks ahead or filters without smearing phase gives its sound out late, by an
 amount it reports (a look-ahead limiter a few milliseconds, a linear-phase equaliser a good
-deal more). susynth holds the rest of the mix back by the same amount, wherever sounds meet,
+deal more). susynth-sonicpi holds the rest of the mix back by the same amount, wherever sounds meet,
 so a loop through such an effect stays in time with the others. It applies to plug-in
 effects (CLAP and VST3 both report it) and to the built-in effects that oversample.
 Everything is then that much later, which is not heard when playing code but adds to the
@@ -756,7 +756,7 @@ for the next and previous section when this one ends; `Alt+}` and `Alt+{` go at 
 bar line instead; `Alt+g` asks for a section by name; `Alt+h` holds the section playing,
 round and round, until pressed again. From code it is `goto_section :chorus` (also
 `:next`, `:previous`, `:again`), with `at: :bar` to go at the next bar and `hold: true`
-to stay there. `song`, `section` and `goto_section` are susynth's own.
+to stay there. `song`, `section` and `goto_section` are susynth-sonicpi's own.
 
 ![A song in its verse after Alt+j: the bottom band says § verse → chorus. The keys play the free Rhodes, through the built-in SFZ player](screenshots/song.png)
 
@@ -764,7 +764,7 @@ This set is `examples/song.rb`.
 
 ## Use more than one monitor
 
-Any of four parts of susynth can have a window of its own, to put on another monitor: Tracks,
+Any of four parts of susynth-sonicpi can have a window of its own, to put on another monitor: Tracks,
 the piano roll, the Mixer and the log. Press `Alt+v`, then its number, and it opens in a new
 window of your terminal: `1` Tracks, `2` the piano roll, `3` the Mixer, `4` the log (`Esc`
 changes your mind). Drag that window to the other screen. The **Help** page (`Alt+m`)
@@ -775,7 +775,7 @@ column, and the window can be as small as 20 columns by 6 rows, where the tool's
 
 ![The editor on one screen and the piano roll in a window of its own on the other](screenshots/monitors.png)
 
-* **One susynth.** A window shows the susynth you're playing, as it plays: the same tracks,
+* **One susynth-sonicpi.** A window shows the susynth-sonicpi you're playing, as it plays: the same tracks,
   meters and notes as the main window, drawn at the window's own size.
 * **It takes that page's keys.** Click into a window and its keys act on the music: in Tracks
   `↑` `↓` choose a track, `u` mutes, `s` solos, `←` `→` set its level, `,` `.` its filter, `k`
@@ -785,7 +785,7 @@ column, and the window can be as small as 20 columns by 6 rows, where the tool's
 * **One window has the keyboard at a time.** That is how every desktop works. A MIDI controller
   doesn't care which window has it, so with [MIDI learn](#midi-in-and-midi-learn) you can mix on
   knobs while you type code.
-* **`q` closes a window.** If susynth stops, its windows wait, and join it again when it starts.
+* **`q` closes a window.** If susynth-sonicpi stops, its windows wait, and join it again when it starts.
 
 ![The Mixer in a window of its own](screenshots/viewer-mixer.png)
 
@@ -798,23 +798,23 @@ named a Viewer terminal in Settings, that is used and nothing is asked.
 
 ### Which terminal opens
 
-`Alt+v` opens the window in the terminal susynth is running in, if it knows how: kitty,
+`Alt+v` opens the window in the terminal susynth-sonicpi is running in, if it knows how: kitty,
 WezTerm, Ghostty, Alacritty, foot, Konsole and GNOME Terminal on Linux; Terminal and iTerm on
 a Mac. In any other terminal it uses the first of those that is installed, then xterm.
 
 To choose your own, set **Viewer terminal** in Settings to the command that opens a window,
 with `{cmd}` where the program goes: `xfce4-terminal -x {cmd}`, say. `{cmdline}` puts it in as
-one line for a shell, for a terminal that wants that. Leave it empty to let susynth find one.
+one line for a shell, for a terminal that wants that. Leave it empty to let susynth-sonicpi find one.
 
-Where no terminal can be opened (over ssh, say), susynth tells you the command to run in
+Where no terminal can be opened (over ssh, say), susynth-sonicpi tells you the command to run in
 another terminal yourself, and copies it if it can:
 
 ```
-susynth view tracks       # or roll, mixer, log
-susynth view mixer -to 4120   # the susynth with that process number, when several run
+susynth-sonicpi view tracks       # or roll, mixer, log
+susynth-sonicpi view mixer -to 4120   # the susynth-sonicpi with that process number, when several run
 ```
 
-A window joins susynth through a socket in your runtime folder that only you can open. It
+A window joins susynth-sonicpi through a socket in your runtime folder that only you can open. It
 works on Linux and macOS. On Windows the live editor doesn't run yet, so neither do these.
 
 ## Plug-ins and instruments
@@ -844,15 +844,15 @@ use_plugin "Dexed#2"                            # a second copy of Dexed, with i
 
 A note is held for its `attack + decay + sustain + release` (1 beat when none is given) and
 then let go; the fade after that is the plug-in's own. `synth :saw` still plays a built-in
-synth. `susynth plugins` lists the plug-ins found (CLAP in `~/.clap`, `/usr/lib/clap` and the
+synth. `susynth-sonicpi plugins` lists the plug-ins found (CLAP in `~/.clap`, `/usr/lib/clap` and the
 folders in `CLAP_PATH`; VST3 in `~/.vst3`, `/usr/lib/vst3` and `VST3_PATH`; and any folder
 you add under **Plug-ins** in Settings; a folder that is a link to another is followed), and
-`susynth plugins "Dexed"` lists a plug-in's controls with their ranges, then its presets.
+`susynth-sonicpi plugins "Dexed"` lists a plug-in's controls with their ranges, then its presets.
 Values are in each control's own range (a VST3 control always runs from 0 to 1), and part
 of a name is enough when it fits one plug-in (`use_plugin "surge"`). When a plug-in is
 installed as both, the CLAP one is used; `use_plugin "vst3:Surge XT"` asks for the other. A
 control set before a plug-in has finished loading (`plugin_set` at the top of a set) is made
-as soon as it is ready. With `SUSYNTH_PLUGIN_PATH_ONLY=1`, only the folders in `CLAP_PATH`
+as soon as it is ready. With `SUSYNTH_SONICPI_PLUGIN_PATH_ONLY=1`, only the folders in `CLAP_PATH`
 and `VST3_PATH` are searched.
 
 A name with `#` and a tag (`"Dexed#2"`, `"Surge XT#lead"`) is a separate copy of the
@@ -876,7 +876,7 @@ instrument and effect installed, with its maker; the line at the bottom says whe
 * **`w` opens a plug-in the set plays in a window of its own**, for another monitor: its
   controls and presets, the loops that play it with their meters, and the same keys as
   here; `Enter` types a value in the window itself. `q` closes it. The [Layout
-  pane on Help](#use-more-than-one-monitor) lists them too. From a terminal: `susynth view
+  pane on Help](#use-more-than-one-monitor) lists them too. From a terminal: `susynth-sonicpi view
   plugin:Dexed`.
 
 ![Dexed in a window of its own: the loop that plays it with its meter, then its controls, and a value being typed for Cutoff](screenshots/plugin-window.png)
@@ -886,12 +886,12 @@ instrument and effect installed, with its maker; the line at the bottom says whe
 ### A plug-in's controls
 
 `Enter` on a plug-in the set plays opens its controls. A plug-in can have three controls or
-three thousand, so susynth lays them out from what the plug-in says of itself, the same way for
+three thousand, so susynth-sonicpi lays them out from what the plug-in says of itself, the same way for
 every plug-in:
 
 * **The Play strip**, at the top: up to eight controls that matter most. They are the plug-in's
   own pages of controls where it has them (Surge XT does: `Tab` shows the next page); otherwise
-  your favourites, then the ones susynth picks for that kind of plug-in: threshold, ratio,
+  your favourites, then the ones susynth-sonicpi picks for that kind of plug-in: threshold, ratio,
   attack and release for a compressor; cutoff, resonance and the envelope for a synth.
 * **Groups**, under it, that fold: `Enter` (or `←` `→`) on a heading opens and closes it, `Tab`
   goes to the next heading, `z` folds them all and `Z` opens them. The groups are the plug-in's
@@ -919,7 +919,7 @@ There, too:
   `-6` where it shows dB; or a part of its range (`50%`).
 * `f` makes a control a **favourite**: it leads the Play strip, with a `★`, and is kept with the
   set. `h` puts a control in the Play strip, or takes it out, for every set.
-* `t` says what kind of plug-in it is, when susynth has it wrong (the header shows what it took
+* `t` says what kind of plug-in it is, when susynth-sonicpi has it wrong (the header shows what it took
   it for: `Dexed · FM synth`). The kind only chooses the Play strip.
 * `i` puts `plugin_set` for it in your set, and `l` ties a MIDI knob to it.
 * `/` searches the controls by name; `s` swaps to the plug-in's presets, where `p` loads one
@@ -928,7 +928,7 @@ There, too:
 
 A plug-in with few controls is simply a list of them. Controls that only change the plug-in's
 own picture (level meters, graphs) are kept apart, under **Screen only**. These choices are
-susynth's reading of the plug-in, and nothing in the plug-in is changed by them.
+susynth-sonicpi's reading of the plug-in, and nothing in the plug-in is changed by them.
 
 | | |
 |---|---|
@@ -939,7 +939,7 @@ susynth's reading of the plug-in, and nothing in the plug-in is changed by them.
 
 A plug-in's sound comes four ways:
 
-* **`preset:` by name.** `susynth plugins "Six Sines"` lists a plug-in's presets after its
+* **`preset:` by name.** `susynth-sonicpi plugins "Six Sines"` lists a plug-in's presets after its
   controls, and so does `s` on its page. Part of a name is enough when it fits one. A CLAP
   plug-in lists presets when it has CLAP's preset-load (Surge XT and Six Sines do; Dexed
   and Odin 2 do not); a VST3 plug-in lists the `.vstpreset` files in the usual folders
@@ -950,7 +950,7 @@ A plug-in's sound comes four ways:
   reads itself (an `.fxp` for Surge XT).
 * **`sfz:`**: `use_plugin sfz: "piano.sfz"` has the sfizz plug-in (VST3) play an SFZ
   instrument. Each file gets its own copy of sfizz, so several play at once. An instrument
-  installed with `susynth instruments` works by its name: `use_plugin sfz: "piano"`.
+  installed with `susynth-sonicpi instruments` works by its name: `use_plugin sfz: "piano"`.
 * **Saved with the set.** On a plug-in's page, `←` `→` move the control under the
   cursor now, and `p` on a preset loads it. When the set is saved, every plug-in's own
   state is written beside it (`song.rb` gets `song.plugins.json`), and given back when the
@@ -989,20 +989,20 @@ nearly, not exactly. Effect plug-ins can also be [send buses](#send-buses) and
 ### SFZ instruments without a plug-in
 
 `use_synth :sfz, file:` plays an SFZ instrument (the open format most free sampled
-instruments come in) with a player built into susynth:
+instruments come in) with a player built into susynth-sonicpi:
 
 ```ruby
-use_synth :sfz, file: "piano"                  # one installed with susynth instruments
+use_synth :sfz, file: "piano"                  # one installed with susynth-sonicpi instruments
 use_synth :sfz, file: "~/sounds/strings.sfz"   # or any SFZ file
 play :c4, sustain: 2, vel: 0.9                 # vel: picks the velocity layer, amp: the level
 ```
 
-`susynth instruments` lists free instruments that were tried with it, each with its licence,
-and `susynth instruments install piano` fetches one (`all` fetches every one). They are
+`susynth-sonicpi instruments` lists free instruments that were tried with it, each with its licence,
+and `susynth-sonicpi instruments install piano` fetches one (`all` fetches every one). They are
 fetched from their public repositories at a fixed commit, over HTTPS or with git, and kept
 in the data folder.
 
-![susynth instruments: five free instruments with their sizes and licences; the piano and Rhodes are installed](screenshots/instruments.png)
+![susynth-sonicpi instruments: five free instruments with their sizes and licences; the piano and Rhodes are installed](screenshots/instruments.png)
 
 The player reads what most instruments are written in: which sample plays for which keys
 and velocities, tuning, level and pan, round robins and random alternatives, loops,
@@ -1016,16 +1016,16 @@ the piano roll at their pitch, and export to MIDI as their notes.
 
 ### How plug-ins run
 
-Each plug-in runs in a helper program of its own (`susynth-plughost`), so one that crashes
-cannot stop susynth: it is started again with its settings and joins back in. Notes land on
-their exact sample, live and in `susynth render`, and a plug-in's sound belongs to the loop
+Each plug-in runs in a helper program of its own (`susynth-sonicpi-plughost`), so one that crashes
+cannot stop susynth-sonicpi: it is started again with its settings and joins back in. Notes land on
+their exact sample, live and in `susynth-sonicpi render`, and a plug-in's sound belongs to the loop
 that plays it: that loop's level, filter, mute, `with_fx` and stem. A render tells the
 plug-in it is not live, so a sampler loads every sample before it plays, and `-stems`
 reuses what each plug-in played in the full mix, so the stems add up to it. (Some
 plug-ins never play the same thing twice, Surge XT's drifting oscillators for one: two
 renders of the same set then differ, as they would in any host.) While a plug-in loads its
 notes are skipped; one that is not installed is played by `:prophet`, with a note saying so.
-These words are susynth's own: Sonic Pi does not host plug-ins.
+These words are susynth-sonicpi's own: Sonic Pi does not host plug-ins.
 
 The set in the screenshots above is `examples/plugins.rb`.
 
@@ -1035,7 +1035,7 @@ The set in the screenshots above is `examples/plugins.rb`.
 
 ### Link
 
-Turn on **Link** in Settings and susynth keeps time with Ableton Live, Bitwig,
+Turn on **Link** in Settings and susynth-sonicpi keeps time with Ableton Live, Bitwig,
 Sonic Pi, phone apps and anything else on your network that speaks Link: one tempo for
 everyone, and bar lines that fall together.
 
@@ -1057,11 +1057,11 @@ starts and stops your set with the other programs that share their transport. Th
 transport shows `Link` and how many others are there, and counts down while your first run
 waits for the bar. **Link bar length** is the bar you share (4 beats unless the others use
 another), and **Link offset** moves you a few milliseconds earlier or later if you are
-heard out of step with them (wireless speakers add delay susynth cannot measure).
-`susynth link` prints the peers, tempo and beat it sees, to check two machines can find
-each other. With Link off, `use_bpm :link` keeps to susynth's own tempo.
+heard out of step with them (wireless speakers add delay susynth-sonicpi cannot measure).
+`susynth-sonicpi link` prints the peers, tempo and beat it sees, to check two machines can find
+each other. With Link off, `use_bpm :link` keeps to susynth-sonicpi's own tempo.
 
-susynth's Link is its own implementation of the protocol, written in Go; it is not
+susynth-sonicpi's Link is its own implementation of the protocol, written in Go; it is not
 Ableton's library. It is tested against Ableton's (their LinkHut example): they find
 each other across networks, agree on the beat, and pass tempo changes both ways.
 
@@ -1134,7 +1134,7 @@ end
 
 * `osc "/path", args…`, `use_osc host, port`, `with_osc` and `osc_send` send OSC on time, as
   Sonic Pi does (to `localhost:4560` unless you say otherwise). The Ruby sandbox still has no
-  network: it hands the message to susynth, which sends it when the music reaches it.
+  network: it hands the message to susynth-sonicpi, which sends it when the music reaches it.
 * With **OSC in** on (Settings), OSC sent to this computer on port 4560 becomes cues, named as
   in Sonic Pi: `sync "/osc*/trigger/kick"` waits for one and gives its arguments, and
   `get "/osc*/trigger/kick"` reads the last. `sync` takes `*` and `?` patterns.
@@ -1142,9 +1142,9 @@ end
 
 ## Playing Sonic Pi code
 
-susynth aims to play a Sonic Pi song you copy off the internet as it is. It runs real Ruby
+susynth-sonicpi aims to play a Sonic Pi song you copy off the internet as it is. It runs real Ruby
 with Sonic Pi's language rebuilt on top, so most code runs unchanged. When a song uses
-something susynth hasn't got, that part is left out with a note and the rest plays on.
+something susynth-sonicpi hasn't got, that part is left out with a note and the rest plays on.
 
 ### How much plays
 
@@ -1159,9 +1159,9 @@ valid Ruby are left out).
 
 Most of what's left out is something that needs a device or the author's own files: OSC
 from other programs, Ableton Link, sound files on their computer. (These figures were measured
-before susynth could send and receive OSC, or follow a Link session.) Most of the errors would happen in Sonic Pi
+before susynth-sonicpi could send and receive OSC, or follow a Link session.) Most of the errors would happen in Sonic Pi
 too: code that loads Ruby gems, reads values from a controller, or has a typo or a missing
-helper. This is measured against susynth, not against Sonic Pi itself.
+helper. This is measured against susynth-sonicpi, not against Sonic Pi itself.
 
 ### The language
 
@@ -1184,7 +1184,7 @@ are there:
 * Ruby's own `Set`, and `require 'json'`, `'csv'`, `'stringio'`, `'securerandom'`,
   `'ostruct'`, `'forwardable'`, `'singleton'` and a few more, work with no files on disk. A
   gem that isn't part of Ruby is still a `LoadError`, as it would be on a machine without it.
-* A synth susynth hasn't got plays `:beep`, and a sample it hasn't got is skipped, each with
+* A synth susynth-sonicpi hasn't got plays `:beep`, and a sample it hasn't got is skipped, each with
   a one-time note, instead of stopping the loop.
 
 ### Real samples
@@ -1215,12 +1215,12 @@ attack exactly as recorded and stretches only the ring after it: for drums and l
 continues the last: for melodies, chords, voices and whole mixes. Both work out a stretched
 copy the first time (a fraction of a second for a loop) and keep it; samples up to 90
 seconds can be stretched this way, and `start:`, `finish:` and `slice:` then cut the
-stretched copy. It is susynth's own option.
+stretched copy. It is susynth-sonicpi's own option.
 
 Sample filters work too: `sample "bd_", 2` plays the third built-in whose name contains
 `bd_`. `pitch:` shifts a sample's pitch without changing its speed. Not there yet: `onset:`.
 
-For more sounds, `susynth samples install tr808` downloads a free sample library (see
+For more sounds, `susynth-sonicpi samples install tr808` downloads a free sample library (see
 [Free sample libraries](#free-sample-libraries)).
 
 ### Moving effects
@@ -1320,7 +1320,7 @@ Every synth and effect is held to one standard, checked by the tests on each cha
 - **Honest effects**: an effect does what its options say.
 - **Headroom**: mixes stay clear of the limiter at the levels above.
 
-This is our own standard, not a copy of Sonic Pi: where Sonic Pi's design misses it, susynth
+This is our own standard, not a copy of Sonic Pi: where Sonic Pi's design misses it, susynth-sonicpi
 departs on purpose. What changed, before and after:
 
 | | Before | After |
@@ -1372,8 +1372,8 @@ sample for sample scsynth's.
 speaking of, so it is the one live. `quality: 1` uses a phase vocoder: each peak of the spectrum,
 with the frequencies around it, moves to its new pitch keeping its shape and phases, and comes
 out within a cent, at its level, and clean, where the grains beat against each other on a
-steady tone. It is 85 ms late, which susynth makes up for by holding back what plays beside it,
-so it is in time but too late to play along to. `susynth render` uses it unless the code says
+steady tone. It is 85 ms late, which susynth-sonicpi makes up for by holding back what plays beside it,
+so it is in time but too late to play along to. `susynth-sonicpi render` uses it unless the code says
 `quality: 0`; `pitch_dis:` and `time_dis:` are the grains' own character, and keep the grains.
 
 Compatibility: reverb, echo, ping_pong, the filters, distortion, krush, tanh, level, pan, mono,
@@ -1433,11 +1433,11 @@ version playing; an error in a loop that was working stops that loop only. A loo
 sleeps stops with `did not sleep` and the others keep playing. A loop you delete from the text
 is marked **not in code** and keeps playing until `Alt+k` (that track) or `^G` (everything).
 
-The **Help** page has the keys and a reference to the language, with susynth's own words:
+The **Help** page has the keys and a reference to the language, with susynth-sonicpi's own words:
 
-![The Help page: keys, then Sonic Pi's language with susynth's additions](screenshots/help.png)
+![The Help page: keys, then Sonic Pi's language with susynth-sonicpi's additions](screenshots/help.png)
 
-**Themes.** Settings › Theme steps through susynth's own three (default-dark, large for a projector, contrast for a washed-out one) and the themes every pmin program has: default-light, nord, gruvbox, dracula, catppuccin, solarized, tokyo-night, rose-pine, everforest, one-dark, the two high-contrast themes, calm and amber. default-dark is the default; a saved `default` still means it.
+**Themes.** Settings › Theme steps through susynth-sonicpi's own three (default-dark, large for a projector, contrast for a washed-out one) and the themes every pmin program has: default-light, nord, gruvbox, dracula, catppuccin, solarized, tokyo-night, rose-pine, everforest, one-dark, the two high-contrast themes, calm and amber. default-dark is the default; a saved `default` still means it.
 
 The frame is banded. Nothing is above the page: its first row is its panes' headings, and each heading is a band, with the pane's name on blue and what is worth saying beside it in bold. Panes side by side have a line between them, and no line crosses a page: the words about the chosen row, at the foot of Sounds, Settings and Plug-ins, have a blank row over them. The row the cursor is on is marked with `▸`, not shaded. That holds everywhere: in the lists beside the code (Sounds, Plug-ins), in a plug-in's controls and in the code itself, the only shading is the headings'. A band short of room leaves whole things out, last first, before it cuts one short. The band at the bottom says where you are and what is going on: the page, the set (with `•` when it has changes not saved), then the tempo, the bar and its beats, and whether it is recording; at its right, what is happening now (dropouts, a change waiting for its bar, the song's section, Link, and where the sound goes). On a narrow terminal the band lets go of the set's name first, then says less (`▶ 120`), then drops the quietest words at the right. The last row is for messages. No keys are named: every key, for every page, pane and pop-up, is on the Help page.
 
@@ -1447,9 +1447,9 @@ The frame is banded. Nothing is above the page: its first row is its panes' head
 
 | What | Linux / macOS default | Change with |
 |---|---|---|
-| Sets, recordings, samples, instruments | `~/.local/share/susynth/` | `SUSYNTH_DATA` |
-| Settings, set list, learnt MIDI knobs | `~/.config/susynth/` (macOS: `~/Library/Application Support/susynth/`) | `SUSYNTH_CONFIG` |
-| Compiled Ruby and its snapshot | `~/.cache/susynth/ruby` (macOS: `~/Library/Caches/susynth/ruby`) | `SUSYNTH_CACHE` |
+| Sets, recordings, samples, instruments | `~/.local/share/susynth-sonicpi/` | `SUSYNTH_SONICPI_DATA` |
+| Settings, set list, learnt MIDI knobs | `~/.config/susynth-sonicpi/` (macOS: `~/Library/Application Support/susynth-sonicpi/`) | `SUSYNTH_SONICPI_CONFIG` |
+| Compiled Ruby and its snapshot | `~/.cache/susynth-sonicpi/ruby` (macOS: `~/Library/Caches/susynth-sonicpi/ruby`) | `SUSYNTH_SONICPI_CACHE` |
 | A set's plug-in sounds | beside the set: `song.rb` has `song.plugins.json` | |
 
 Deleting the cache is safe; Ruby is compiled again on the next launch, and the snapshot
@@ -1457,10 +1457,10 @@ taken again.
 
 ### Build
 
-Needs Go 1.25+. Dependencies are vendored, so it builds offline. `make build` builds `susynth`
-and `susynth-plughost`, the helper plug-ins run in; a release ships both, and `susynth install`
-puts both on the PATH, with the manual page (`cmd/susynth/susynth.1`, built into the program).
-A test keeps the page in step with `susynth help`: every command and flag there must be in it.
+Needs Go 1.25+. Dependencies are vendored, so it builds offline. `make build` builds `susynth-sonicpi`
+and `susynth-sonicpi-plughost`, the helper plug-ins run in; a release ships both, and `susynth-sonicpi install`
+puts both on the PATH, with the manual page (`cmd/susynth-sonicpi/susynth-sonicpi.1`, built into the program).
+A test keeps the page in step with `susynth-sonicpi help`: every command and flag there must be in it.
 
 ```
 make dist     # archives for linux amd64/arm64, macOS amd64/arm64, windows amd64, with SHA256SUMS -> dist/
@@ -1472,13 +1472,13 @@ provenance and licences in `internal/rubyvm/LICENSES`).
 
 **Checking a change to how Ruby runs.** A change to how Ruby starts, how it talks to Go or
 how the runtime writes a note must leave what Ruby says alone. `testdata/golden` holds what it
-says for susynth's examples and for the 34 that ship with Sonic Pi, and CI compares them on
+says for susynth-sonicpi's examples and for the 34 that ship with Sonic Pi, and CI compares them on
 every push ([how](testdata/golden/README.md)):
 
 ```
-susynth events -seconds 16 set.rb                            # every line Ruby sends Go, no sound
+susynth-sonicpi events -seconds 16 set.rb                            # every line Ruby sends Go, no sound
 scripts/golden.sh compare examples testdata/golden/examples  # the same as recorded?
-susynth bench set.rb                                         # Ruby's start, run, ^E and steps, timed
+susynth-sonicpi bench set.rb                                         # Ruby's start, run, ^E and steps, timed
 go test -run '^$' -bench . ./internal/rubyvm                 # a round trip, a note, each kind of note
 ```
 
@@ -1493,12 +1493,12 @@ go test -run '^$' -bench . ./internal/rubyvm                 # a round trip, a n
 * [oto](https://github.com/ebitengine/oto) v3.5.1 for audio output, with purego, jfreymuth/pulse
   and x/sys.
 * [min-kit](https://github.com/CurtisD4q/min-kit), pmin's terminal interface kit: it runs
-  the terminal and draws everything around susynth's panes (the heading bands, the bottom band, the
+  the terminal and draws everything around susynth-sonicpi's panes (the heading bands, the bottom band, the
   pages pop-up and the other pop-ups), the same way it does
-  for pmin's other programs. susynth draws inside its panes and keeps its own keys.
+  for pmin's other programs. susynth-sonicpi draws inside its panes and keeps its own keys.
 * [min-base](https://github.com/CurtisD4q/min-base), the first layer of the pmin foundation:
   wording (`text`), cleaning text before it reaches the terminal (`clean`) and keeping paths
-  inside a folder (`values`). susynth is one of the programs built with pmin (tier `example`
+  inside a folder (`values`). susynth-sonicpi is one of the programs built with pmin (tier `example`
   in `pmin.json`). min-kit and min-base are private repositories; they are vendored like
   the rest, so the build still works offline, and updating them needs
   `GOPRIVATE='github.com/CurtisD4q/*'`. min-kit needs a Unix terminal, so on Windows the
@@ -1511,18 +1511,18 @@ GitHub with checksum verification off; run `go mod verify` on a networked machin
 
 The thread that makes the sound asks Linux to run it ahead of ordinary programs, so the
 screen, Ruby or another program cannot hold it up. Linux allows that only to programs given
-the right. `susynth soak set.rb` says whether it was given (`priority: real-time` or
+the right. `susynth-sonicpi soak set.rb` says whether it was given (`priority: real-time` or
 `ordinary`), and so does Settings › **Real-time priority**, where Enter gives the command for
-this copy of susynth. To give it, either:
+this copy of susynth-sonicpi. To give it, either:
 
 ```sh
-sudo setcap cap_sys_nice+ep "$(command -v susynth)"    # this one program
+sudo setcap cap_sys_nice+ep "$(command -v susynth-sonicpi)"    # this one program
 ```
 
 or let your user ask for it (many audio setups already do, through the `audio` group): a
 file `/etc/security/limits.d/audio.conf` with the line `@audio - rtprio 95`, your user in
-the `audio` group, and a new login. Without it susynth plays as before, at ordinary priority.
-If a set is too heavy for the machine to play in real time, susynth gives the priority back
+the `audio` group, and a new login. Without it susynth-sonicpi plays as before, at ordinary priority.
+If a set is too heavy for the machine to play in real time, susynth-sonicpi gives the priority back
 after a second, so it can never lock the machine up.
 
 Voices and effects are made when a note is scheduled, a quarter of a second before it
@@ -1534,10 +1534,10 @@ of a block was the longest thing a block waited for (10 to 15 ms; now under 1 ms
 A sound card plays at its own rate, a little off the computer's clock, and the two drift
 apart for as long as a set plays: a hundred parts in a million is a third of a second in an
 hour. Where the output can say how much the device has taken (PulseAudio, PipeWire and the
-built-in native output), susynth keeps time by that: the engine keeps its look-ahead in
+built-in native output), susynth-sonicpi keeps time by that: the engine keeps its look-ahead in
 front of what the device has taken, however fast or slow it runs, and the playhead, MIDI
 clock and Link follow it. Sound is no longer thrown away or run short to make up the
-difference. `susynth soak` reports the clock in use and the device's measured drift, and
+difference. `susynth-sonicpi soak` reports the clock in use and the device's measured drift, and
 counts the sound server's own buffer running dry as a dropout (`-clock computer` keeps the
 computer's clock, to compare). The outputs that pipe into another program (`pipewire`,
 `alsa`) and `none` keep the computer's clock.
@@ -1545,7 +1545,7 @@ computer's clock, to compare). The outputs that pipe into another program (`pipe
 ### How plug-ins are driven
 
 Each plug-in runs in a helper program of its own, so one that crashes takes only its own
-sound with it. For every block susynth asks the helper for sound, which passes through
+sound with it. For every block susynth-sonicpi asks the helper for sound, which passes through
 memory the two share. On Linux the helper's answer is a wake-up on that memory: the kernel
 wakes the render thread itself the moment the block is done, where a line of text went by
 way of an ordinary reader thread (a block there and back: 70 µs, against 110). While it
@@ -1553,7 +1553,7 @@ waits for blocks the helper is a real-time thread a little under the render's; a
 else it is asked (loading, reading controls, saving) it does at ordinary priority.
 
 A plug-in may tell its host its delay only as it starts, so one that finds it out after
-playing a little asks to be restarted (CLAP's `request_restart`); susynth now restarts it,
+playing a little asks to be restarted (CLAP's `request_restart`); susynth-sonicpi now restarts it,
 reads the delay again and lines the other sound up with it. LSP's Limiter, whose sound came
 out 240 samples after everything else, is now on the sample. Plug-ins are also given the
 main-thread call they ask for (`request_callback`) and `clap.thread-check`. A VST3 plug-in
@@ -1570,7 +1570,7 @@ renders bit for bit the same on any number of cores (a test checks it). An offli
 always shares its work (a minute of a six-loop set: 47 s on two cores, against 59 on one).
 Playing live it shares on machines with four cores or more: Ruby, the plug-ins' helpers,
 the screen and the sound server need cores too, and on two the helpers only waited their
-turn (a live render there did no better, and in low-latency mode worse). `susynth soak`
+turn (a live render there did no better, and in low-latency mode worse). `susynth-sonicpi soak`
 reports the threads used, and `-share on` or `-share off` compares the two.
 
 ### Verification status
@@ -1581,13 +1581,13 @@ recovery from a loop that never sleeps), Ruby → engine → audio rendered offl
 for beats, live redefinition in real time, the editor through a pty including a first launch
 with an empty cache, rendered levels (no clipping), MIDI export, cross-compiles for five targets.
 Sonic Pi compatibility is measured on real Sonic Pi files (see
-[How much plays](#how-much-plays)), and what Ruby says for susynth's examples and Sonic Pi's
+[How much plays](#how-much-plays)), and what Ruby says for susynth-sonicpi's examples and Sonic Pi's
 is compared with golden files on every push; the FLAC decoder matches ffmpeg bit for bit on
 all of Sonic Pi's samples.
 Sound quality is measured by tests (`internal/audiotest`): aliasing, distortion, clicks on
 changes, dither, reverb decay and density, echo, filter and EQ responses, envelopes, compression.
 
-Whether the sound is safe while playing live is measured too: `susynth soak set.rb` plays a
+Whether the sound is safe while playing live is measured too: `susynth-sonicpi soak set.rb` plays a
 set as the editor does and reports the share of a processor core it took, how long each block
 took to render against the time it had, dropouts and their causes, how long after it is made
 a sound is heard (`heard-in`), the longest wait for the engine's lock,
@@ -1610,13 +1610,13 @@ A soak can also do what a player does to a set while it plays, and check that th
 
 Dropouts and late notes in the second after a switch or a crash are expected and reported
 apart, not held against the sound. A thorough soak lists each second that had trouble in it, with what Ruby was
-doing then (its longest step, its garbage collections, the processor time susynth had) and what
+doing then (its longest step, its garbage collections, the processor time susynth-sonicpi had) and what
 was done in the seconds before: the place to start when something is late. It also tells the machine's
-trouble from susynth's: a thread above the render's priority that only sleeps a millisecond at
-a time measures how long the machine keeps susynth off the processor (a hypervisor taking the
+trouble from susynth-sonicpi's: a thread above the render's priority that only sleeps a millisecond at
+a time measures how long the machine keeps susynth-sonicpi off the processor (a hypervisor taking the
 time, on a virtual machine), and trouble in a second when that was over 15 ms is counted
 apart, as the moments after a switch or a crash are. All through, the soak keeps watch: if the engine makes no
-sound for 3 s it says so and prints what every part of susynth was doing, and a soak of two
+sound for 3 s it says so and prints what every part of susynth-sonicpi was doing, and a soak of two
 minutes or more fails if the goroutines, open files, memory in use after a collection, Ruby's
 memory or plug-in helpers keep growing. Measuring starts once every plug-in has loaded. On the test
 machine, `soak-in-vm.sh --plugins --load 1` gives the soak real plug-ins and a busy processor
@@ -1630,7 +1630,7 @@ long and a set with it could not be rendered in real time.
 Plug-ins were tried with real ones: Dexed, Odin 2, Six Sines and Surge XT (CLAP), sfizz with
 the Salamander and Splendid grand pianos (VST3), Dragonfly Reverb (CLAP and VST3) and LSP's
 compressors, sidechain included. Link was tried against Ableton's LinkHut across virtual
-networks. The SFZ player was tried with the five instruments `susynth instruments` offers.
+networks. The SFZ player was tried with the five instruments `susynth-sonicpi instruments` offers.
 Live input was measured through PulseAudio with a virtual sound card.
 
 **Not verified:** a real sound card, macOS, Windows (including their audio inputs, which were

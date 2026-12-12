@@ -16,8 +16,8 @@ jobs:
   release:
     uses: CurtisD4q/pmin/.github/workflows/release.yml@v1
     with:
-      name: "susynth"
+      name: "susynth-sonicpi"
       files: ""
-      helpers: "susynth-plughost"
+      helpers: "susynth-sonicpi-plughost"
       targets: "linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64"
     secrets: inherit

@@ -7,11 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth-sonicpi/internal/engine"
 )
 
 // Devices lists raw MIDI device nodes found on this machine (Linux ALSA
-// rawmidi, OSS). Without cgo there is no sequencer API, so susynth writes MIDI
+// rawmidi, OSS). Without cgo there is no sequencer API, so susynth-sonicpi writes MIDI
 // bytes straight to the device file.
 func Devices() []string {
 	var out []string

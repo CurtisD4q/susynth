@@ -2,12 +2,13 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
 )
 
-// plugHelpers are the plug-in helper programs this susynth started.
+// plugHelpers are the plug-in helper programs this susynth-sonicpi started.
 func plugHelpers() []int {
 	me := os.Getpid()
 	dirs, _ := os.ReadDir("/proc")
@@ -28,8 +29,17 @@ func plugHelpers() []int {
 		if open < 0 || end < open {
 			continue
 		}
-		comm, rest := s[open+1:end], strings.Fields(s[end+1:])
-		if len(rest) < 2 || !strings.HasPrefix("susynth-plughost", comm) || len(comm) < 12 {
+		// the helper by its program's name: comm is cut to 15 characters,
+		// and susynth-sonicpi-plughost's 15 are this program's own name
+		rest := strings.Fields(s[end+1:])
+		if len(rest) < 2 {
+			continue
+		}
+		argv, err := os.ReadFile("/proc/" + d.Name() + "/cmdline")
+		if err != nil {
+			continue
+		}
+		if prog, _, _ := strings.Cut(string(argv), "\x00"); filepath.Base(prog) != "susynth-sonicpi-plughost" {
 			continue
 		}
 		if ppid, _ := strconv.Atoi(rest[1]); ppid == me {

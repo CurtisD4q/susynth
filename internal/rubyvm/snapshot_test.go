@@ -17,13 +17,13 @@ import (
 // snapshot kept in the process, and from the one written to disk.
 func TestSnapshotStartsTheSameRuby(t *testing.T) {
 	if !snapshotsOn() {
-		t.Skip("SUSYNTH_SNAPSHOT=off")
+		t.Skip("SUSYNTH_SONICPI_SNAPSHOT=off")
 	}
 	// the tests' own cache, so Ruby is not compiled again; a snapshot left
 	// there by an earlier run is not read (reset), and is written over
-	dir := os.Getenv("SUSYNTH_TEST_CACHE")
+	dir := os.Getenv("SUSYNTH_SONICPI_TEST_CACHE")
 	if dir == "" {
-		dir = filepath.Join(os.TempDir(), "susynth-test-wasm")
+		dir = filepath.Join(os.TempDir(), "susynth-sonicpi-test-wasm")
 	}
 	reset := func(disk bool) {
 		snapMu.Lock()
@@ -208,7 +208,7 @@ func TestMemoryHogStopsOnlyItself(t *testing.T) {
 		t.Skip("the race detector makes a step that keeps 50 MB slower than Ruby may take")
 	}
 	vm(t) // compiled, and the snapshot taken
-	v := Start(os.Getenv("SUSYNTH_TEST_CACHE"))
+	v := Start(os.Getenv("SUSYNTH_SONICPI_TEST_CACHE"))
 	defer v.Close()
 	<-v.Ready()
 	if err := v.Err(); err != nil {
