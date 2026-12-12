@@ -58,6 +58,8 @@ const (
 type Seq struct {
 	Eng *engine.Engine
 
+	inputNoted atomic.Bool // the log has said ~input plays nothing, since it last did
+
 	presetMu  sync.Mutex
 	presets   map[string]string  // by plug-in: the preset the code last loaded (usePlugs)
 	sets      map[string]float64 // by plug-in and control: what the code last set
@@ -545,6 +547,12 @@ func (s *Seq) run(id int, code string) {
 	s.running = true
 	s.mu.Unlock()
 	s.feed.setCodeRenaming(glCode, samples, rename, id)
+	// ~input with no input connected is silence: say so once, not each run
+	if silent := glicol.UsesInput(code) && !s.Eng.HasInput(); !silent {
+		s.inputNoted.Store(false)
+	} else if !s.inputNoted.Swap(true) {
+		s.note(Note{Kind: "log", Warn: true, RunID: id, Text: "~input plays the audio input, which is off, so it is silent: turn on Audio input in Settings"})
+	}
 	s.usePlugs(code)
 	s.useControl(code)
 	if !was {

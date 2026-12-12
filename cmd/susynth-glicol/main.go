@@ -35,7 +35,8 @@ const usage = `susynth-glicol — live-code music in your terminal, in Glicol
 usage:
   susynth-glicol [flags] [set.glicol]       open the live editor
   susynth-glicol render [flags] set.glicol  render a set to a WAV file, no sound device needed
-  susynth-glicol check set.glicol...        report what Glicol would refuse; with several sets
+  susynth-glicol check [-listen] set.glicol...
+                                            report what Glicol would refuse; with several sets
                                             or a folder, each one, then how many play
   susynth-glicol midi [flags] set.glicol    write the notes a set's seqs play to a MIDI file
   susynth-glicol bench [-cold] set.glicol   time Glicol's side of a set, with no sound: starting,
@@ -66,6 +67,9 @@ flags (editor):
   -sink auto|native|pipewire|pulseaudio|alsa|none
   -theme default|large|contrast
   -no-recovery  keep no copy of unsaved code to offer back after a crash
+
+flags (check):
+  -listen      also play each set for a few seconds, and count a silent one as not playing
 
 flags (bench):
   -seconds N   how long to run the set (default 16; more than 1)
@@ -227,6 +231,10 @@ func waitForGlicol(seq *live.Seq) bool {
 }
 
 func check(args []string) int {
+	fs := flag.NewFlagSet("check", flag.ExitOnError)
+	listen := fs.Bool("listen", false, "also play each set, and count a silent one as not playing")
+	fs.Parse(args)
+	args = fs.Args()
 	if len(args) == 0 {
 		fmt.Fprint(os.Stderr, usage)
 		return 2
@@ -258,6 +266,10 @@ func check(args []string) int {
 			continue
 		}
 		if printNotes(set, seq.Check(code)) > 0 {
+			continue
+		}
+		if *listen && silent(code) {
+			fmt.Fprintf(os.Stderr, "%s: Glicol takes it, but it is silent for %g seconds\n", set, listenSeconds)
 			continue
 		}
 		plays++
@@ -763,4 +775,19 @@ func instrumentsCmd(args []string) int {
 		fmt.Printf("installed %s: // keys plays sfz %s   (%s; %s)\n", i.Name, i.Name, i.Licence, i.Credit)
 	}
 	return code
+}
+
+// listenSeconds is how long check -listen plays each set.
+const listenSeconds = 4.0
+
+// silent plays code for listenSeconds and says whether nothing was heard.
+func silent(code string) bool {
+	var peak float32
+	_, err := live.Render(engine.New(), paths.CacheDir(), code, listenSeconds, func(b []float32) error {
+		for _, x := range b {
+			peak = max(peak, x, -x)
+		}
+		return nil
+	})
+	return err == nil && peak < 1e-3
 }

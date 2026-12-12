@@ -209,3 +209,23 @@ func TestAMissingSampleIsNamedOnItsLine(t *testing.T) {
 		t.Fatalf("%+v", notes)
 	}
 }
+
+// ~input with no audio input connected says why it is silent, once.
+func TestInputWithNoInputSaysSo(t *testing.T) {
+	_, notes, _ := render(t, "o: ~input >> mul 0.5\nb: sin 440 >> mul 0.1", 0.1)
+	said := 0
+	for _, n := range notes {
+		if n.Warn && strings.Contains(n.Text, "Audio input") {
+			said++
+		}
+	}
+	if said != 1 {
+		t.Fatalf("said %d times: %+v", said, notes)
+	}
+	_, notes, _ = render(t, "// ~input in a comment\nb: sin 440 >> mul 0.1", 0.1)
+	for _, n := range notes {
+		if n.Warn {
+			t.Fatalf("%+v", notes)
+		}
+	}
+}

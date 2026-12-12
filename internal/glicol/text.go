@@ -118,3 +118,16 @@ func Samples(code string) []SampleUse {
 	}
 	return out
 }
+
+var inputRef = regexp.MustCompile(`~input\b`)
+
+// UsesInput says whether code plays the audio input (~input), outside
+// comments.
+func UsesInput(code string) bool {
+	for _, line := range strings.Split(code, "\n") {
+		if inputRef.MatchString(stripComment(line)) {
+			return true
+		}
+	}
+	return false
+}

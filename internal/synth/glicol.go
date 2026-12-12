@@ -45,10 +45,15 @@ func glicolSample(name string) (*Sample, error) {
 	if i := strings.LastIndexByte(name, '_'); i > 0 {
 		if n, err := strconv.Atoi(name[i+1:]); err == nil && n >= 0 {
 			reg.RLock()
-			b := reg.banks[strings.ToLower(name[:i])]
+			bank := strings.ToLower(name[:i])
+			b := reg.banks[bank]
+			if b == nil {
+				bank = reg.under[bank]
+				b = reg.banks[bank]
+			}
 			reg.RUnlock()
 			if b != nil && n < len(b.Samples) {
-				return loaded1(name[:i], n)
+				return loaded1(bank, n)
 			}
 		}
 	}

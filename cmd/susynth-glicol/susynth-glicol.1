@@ -54,11 +54,14 @@ limiter, or with
 .B \-raw
 straight from Glicol's engine.
 .TP
-.BI check " set.glicol..."
+.BI check " [-listen] set.glicol..."
 Say what Glicol would refuse, and exit 1 if anything. Given several sets, or a
 folder (every
 .B .glicol
-file in it), it says so for each one and ends with how many play.
+file in it), it says so for each one and ends with how many play. With
+.BR -listen ,
+each set Glicol takes is also played for a few seconds, and one that is silent
+counts as not playing.
 .TP
 .BI midi " set.glicol"
 Write the notes the set's

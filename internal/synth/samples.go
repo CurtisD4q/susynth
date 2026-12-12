@@ -129,6 +129,9 @@ var (
 	reg struct {
 		sync.RWMutex
 		banks map[string]*Bank
+		// under: a bank with - in its name, by the name with _ for -, as
+		// glicol.org names a file dropped on it (kick-1.wav is \kick_1)
+		under map[string]string
 	}
 	bankName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,30}$`)
 )
@@ -177,7 +180,7 @@ func LoadSamples(dir string) (banks, files int, err error) {
 		note(rerr)
 	}
 	for _, e := range ents {
-		name := strings.ToLower(e.Name())
+		name := glicolFileName(e.Name())
 		full := filepath.Join(dir, e.Name())
 		switch {
 		case e.IsDir():
@@ -193,14 +196,22 @@ func LoadSamples(dir string) (banks, files int, err error) {
 				}
 			}
 		case isAudio(name):
-			bn := strings.TrimSuffix(strings.TrimSuffix(name, ".wav"), ".flac")
+			bn := strings.TrimSuffix(name, filepath.Ext(name))
 			if bankName.MatchString(bn) {
 				load(bn, full)
+			} else {
+				note(fmt.Errorf("%q: sample names use a-z 0-9 _ - only, up to 31 of them", e.Name()))
 			}
 		}
 	}
+	under := map[string]string{}
+	for n := range next {
+		if u := strings.ReplaceAll(n, "-", "_"); u != n && next[u] == nil {
+			under[u] = n
+		}
+	}
 	reg.Lock()
-	reg.banks = next
+	reg.banks, reg.under = next, under
 	reg.Unlock()
 	builtin.Lock()
 	builtin.loaded = nil
@@ -237,7 +248,11 @@ func lookupSample(name string, idx int) *Sample {
 func findSample(name string, idx int) *Sample {
 	reg.RLock()
 	defer reg.RUnlock()
-	b := reg.banks[strings.ToLower(name)]
+	name = strings.ToLower(name)
+	b := reg.banks[name]
+	if b == nil {
+		b = reg.banks[reg.under[name]]
+	}
 	if b == nil || len(b.Samples) == 0 {
 		return nil
 	}
@@ -245,6 +260,15 @@ func findSample(name string, idx int) *Sample {
 		idx = 0
 	}
 	return b.Samples[idx%len(b.Samples)]
+}
+
+// glicolFileName is the name glicol.org gives a sample file or folder
+// dropped on it: lower case, with _ for a space and _sharp_ for #, so code
+// written there names the same file here. The ending stays.
+func glicolFileName(name string) string {
+	name = strings.ToLower(name)
+	name = strings.ReplaceAll(name, " ", "_")
+	return strings.ReplaceAll(name, "#", "_sharp_")
 }
 
 // maxLoaded is how many float32 values the samples folder may hold in

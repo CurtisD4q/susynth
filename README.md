@@ -134,7 +134,7 @@ To **run** a prebuilt binary:
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
 | Disk space | Yes | About 22 MB for the program (Glicol's samples are built in), plus about 40 MB of cache, made when it is installed: Glicol's engine compiled for this computer. |
 | Rust, a browser, Glicol | No | Glicol's engine is built in. No other music software is needed. |
-| Your own samples | Optional | `.wav`, `.flac`, `.aiff`, `.mp3` or `.ogg` files in the samples folder. |
+| Your own samples | Optional | `.wav` or `.flac` files in the samples folder. |
 | Plug-ins | Optional | CLAP plug-ins (Linux, macOS) and VST3 plug-ins (Linux). |
 | MIDI devices | Optional | Linux: a controller in for MIDI learn; a raw device (for example `/dev/snd/midiC1D0`) for MIDI out. |
 | SuperDirt | Optional | Only if you want to send notes to SuperCollider over OSC. |
@@ -332,9 +332,11 @@ riff: seq 60 >> sp \guitar
 * **Aliases:** a few names that code asks for and Glicol's set lacks play the sample they
   mean (`\808hh` plays `\808ch`). Any other name that is not in the set is refused, and a folder
   of that name in the samples folder plays.
-* **Your own:** put `.wav`, `.flac`, `.aiff`, `.mp3` or `.ogg` files in the samples folder
-  (shown on Settings; by default `~/.local/share/susynth-glicol/samples`). A folder `kit/`
-  becomes `\kit` (its first file), `\kit_1`, `\kit_2`, … for the others.
+* **Your own:** put `.wav` or `.flac` files in the samples folder (shown on Settings; by
+  default `~/.local/share/susynth-glicol/samples`). A folder `kit/` becomes `\kit` (its first
+  file), `\kit_1`, `\kit_2`, … for the others. A file is named as glicol.org names one dropped
+  on it, so code written there finds it: `My Kick.wav` is `\my_kick`, and `kick-1.wav` is
+  `\kick-1` or `\kick_1`.
 * **Free libraries:** `susynth-glicol samples packs` lists three free (CC0) libraries, and
   `susynth-glicol samples install tr808` downloads one: the TR-808 (13 MB), the Versilian
   Community Sample Library or VSCO 2's orchestral recordings.
