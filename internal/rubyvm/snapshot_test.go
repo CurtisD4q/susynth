@@ -1,12 +1,15 @@
 package rubyvm
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/tetratelabs/wazero"
 )
 
 // A Ruby started from a snapshot says what a Ruby started the long way
@@ -241,5 +244,76 @@ func TestMemoryHogStopsOnlyItself(t *testing.T) {
 	}
 	if v.Memory() > memoryLimit {
 		t.Errorf("Ruby's memory is %d bytes, past the limit", v.Memory())
+	}
+}
+
+// A piece of memory that was zeros when the snapshot was taken is zeros
+// after a restore, even where a new instance starts with something there
+// (its data segments), and the snapshot's pieces are put back as they were.
+func TestRestoreClearsWhatTheSnapshotHadZeroed(t *testing.T) {
+	ctx := context.Background()
+	rt := wazero.NewRuntime(ctx)
+	defer rt.Close(ctx)
+	// a module with 3 pages of memory, exported, and nothing else
+	wasm := []byte{
+		0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+		0x05, 0x03, 0x01, 0x00, 0x03, // memory: min 3 pages
+		0x07, 0x0a, 0x01, 0x06, 'm', 'e', 'm', 'o', 'r', 'y', 0x02, 0x00,
+	}
+	m, err := rt.Instantiate(ctx, wasm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mem := m.Memory()
+	// what a new instance may start with: something in every page
+	for _, at := range []uint32{10, snapChunk + 20, 2*snapChunk + 30} {
+		mem.WriteByte(at, 0xee)
+	}
+	piece := make([]byte, snapChunk)
+	piece[5] = 7
+	s := &snapshot{size: 5 * wasmPage, chunks: []chunk{{at: snapChunk, b: piece}, {at: 4 * snapChunk, b: piece}}}
+	if err := s.restore(mem); err != nil {
+		t.Fatal(err)
+	}
+	if mem.Size() != 5*wasmPage {
+		t.Fatalf("memory is %d bytes; want %d", mem.Size(), 5*wasmPage)
+	}
+	b, _ := mem.Read(0, mem.Size())
+	for at := uint32(0); at < 5*snapChunk; at += snapChunk {
+		want := byte(0)
+		if at == snapChunk || at == 4*snapChunk {
+			want = 7
+		}
+		for i, x := range b[at : at+snapChunk] {
+			w := byte(0)
+			if i == 5 {
+				w = want
+			}
+			if x != w {
+				t.Fatalf("byte %d of the piece at %d KiB is %#x; want %#x", i, at>>10, x, w)
+			}
+		}
+	}
+}
+
+// A file whose pieces are out of order is not read.
+func TestSnapshotFileWithPiecesOutOfOrder(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "snapshot.bin")
+	key := strings.Repeat("k", 32)
+	piece := make([]byte, snapChunk)
+	piece[0] = 1
+	s := &snapshot{size: 3 * snapChunk, chunks: []chunk{{at: 2 * snapChunk, b: piece}, {at: snapChunk, b: piece}}}
+	if err := saveSnapshot(path, key, s); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadSnapshot(path, key); err == nil {
+		t.Fatal("a file with its pieces out of order was read")
+	}
+	s.chunks[0], s.chunks[1] = s.chunks[1], s.chunks[0]
+	if err := saveSnapshot(path, key, s); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadSnapshot(path, key); err != nil {
+		t.Fatalf("a good file was not read: %v", err)
 	}
 }

@@ -94,8 +94,31 @@ func allZero(b []byte) bool {
 }
 
 // restore puts s into mem, a new instance's that nothing has run in.
+//
+// A new instance's memory is not all zeros: the module's data segments are
+// written into it before anything runs. A 64 KiB piece that was all zeros
+// when the snapshot was taken is not in it, so any such piece that holds
+// something in the new instance is cleared first; else what Ruby had
+// zeroed since it started would come back. Only the memory the instance
+// started with can hold anything: what it grows by is zeros.
 func (s *snapshot) restore(mem api.Memory) error {
-	if have := mem.Size(); have < s.size {
+	have := mem.Size()
+	if b, ok := mem.Read(0, min(have, s.size)); ok {
+		next := 0 // the first of s.chunks not yet passed; they are in order
+		for at := uint32(0); at < uint32(len(b)); at += snapChunk {
+			for next < len(s.chunks) && s.chunks[next].at < at {
+				next++
+			}
+			if next < len(s.chunks) && s.chunks[next].at == at {
+				continue // written over below
+			}
+			end := min(at+snapChunk, uint32(len(b)))
+			if !allZero(b[at:end]) {
+				clear(b[at:end])
+			}
+		}
+	}
+	if have < s.size {
 		if _, ok := mem.Grow((s.size - have) / wasmPage); !ok {
 			return errors.New("Ruby's memory could not grow to the snapshot's size")
 		}
@@ -292,7 +315,8 @@ func loadSnapshot(path, key string) (*snapshot, error) {
 		}
 		off := binary.LittleEndian.Uint32(body[at:])
 		at += 4
-		if off >= s.size || off%snapChunk != 0 {
+		// in order, each once: restore walks them so
+		if off >= s.size || off%snapChunk != 0 || (len(s.chunks) > 0 && off <= s.chunks[len(s.chunks)-1].at) {
 			return nil, bad
 		}
 		l := int(min(snapChunk, s.size-off))
