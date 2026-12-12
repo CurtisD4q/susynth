@@ -73,6 +73,10 @@ type VM struct {
 	gen   uint32
 	taken uint32 // how many times new code has been taken in
 
+	// panMoved: where a message for a rewritten pan's number goes now
+	// (portable), for the code Glicol last took
+	panMoved map[panAt]string
+
 	out    [][]float32 // Chains' buffers, kept between calls
 	outFor []string
 
@@ -207,7 +211,14 @@ func (v *VM) put(b []byte) (ptr uint32, err error) {
 
 // Update gives Glicol new code. Code it cannot play is refused with an
 // *Error, and what was playing carries on.
-func (v *VM) Update(code string) error { return v.updateRaw(portable(code)) }
+func (v *VM) Update(code string) error {
+	code, moved := portable(code)
+	if err := v.updateRaw(code); err != nil {
+		return err
+	}
+	v.panMoved = moved
+	return nil
+}
 
 // updateRaw gives Glicol the code exactly as it is.
 func (v *VM) updateRaw(code string) error {
@@ -390,6 +401,10 @@ func (v *VM) writeInput() error {
 // chain while it plays, as Glicol's own messages do. The code is not
 // changed: the number lasts until the code sets that node again.
 func (v *VM) Send(chain string, node, param int, value float64) error {
+	// pan 0.5 is played as pan ~zpanN: its number is that chain's now
+	if to, ok := v.panMoved[panAt{chain, node}]; ok && param == 0 {
+		chain, node = to, 0
+	}
 	msg := fmt.Sprintf("%s,%d,%d,%g", chain, node, param, value)
 	ptr, err := v.put([]byte(msg))
 	if err != nil {

@@ -390,19 +390,63 @@ func TestPortablePan(t *testing.T) {
 		{"o: sin 440 >> mul 0.1", "o: sin 440 >> mul 0.1"},
 		{"o: sin 440 >> pan ~p\n~p: sig 0.5", "o: sin 440 >> pan ~p\n~p: sig 0.5"},
 		{"o: sin 440 >> pan 0.25 >> mul 0.1", "o: sin 440 >> pan ~zpan1 >> mul 0.1\n~zpan1: sig 0.25\n"},
+		// each pan has its own chain, so each can be moved on its own
 		{"o: sin 440 >> pan 0.25\nq: saw 55 >> pan 0.25\nr: tri 55 >> pan -1.0\n",
-			"o: sin 440 >> pan ~zpan1\nq: saw 55 >> pan ~zpan1\nr: tri 55 >> pan ~zpan2\n~zpan1: sig 0.25\n~zpan2: sig -1.0\n"},
+			"o: sin 440 >> pan ~zpan1\nq: saw 55 >> pan ~zpan2\nr: tri 55 >> pan ~zpan3\n~zpan1: sig 0.25\n~zpan2: sig 0.25\n~zpan3: sig -1.0\n"},
 		{"// pan 0.5 is the middle\no: sin 440", "// pan 0.5 is the middle\no: sin 440"},
 		{"o: sin 440 >> pan 1 // right", "o: sin 440 >> pan ~zpan1 // right\n~zpan1: sig 1\n"},
+		{"o: sin 440 >> mul 0.1 >> pan ~zpan1\n~zpan1: sig 0.5\np: sin 2 >> pan 0.5", "o: sin 440 >> mul 0.1 >> pan ~zpan1\n~zpan1: sig 0.5\np: sin 2 >> pan ~zpan1x1\n~zpan1x1: sig 0.5\n"},
 		{"o: sin 440 >> mul ~pan 0.5\n~pan: sig 0.5", "o: sin 440 >> mul ~pan 0.5\n~pan: sig 0.5"},
 		{"o: sin 440 >> pan 1e3", "o: sin 440 >> pan 1e3"},
 		{"o: sin 440 >> pan 0.5>> mul 0.1", "o: sin 440 >> pan ~zpan1>> mul 0.1\n~zpan1: sig 0.5\n"},
-		{"o: sin 440 >> pan 0.5 >> pan 0.5", "o: sin 440 >> pan ~zpan1 >> pan ~zpan1\n~zpan1: sig 0.5\n"},
-		{"o: sin 440 >> mul 0.1 >> pan ~zpan1\n~zpan1: sig 0.5\np: sin 2 >> pan 0.5", "o: sin 440 >> mul 0.1 >> pan ~zpan1\n~zpan1: sig 0.5\np: sin 2 >> pan ~zpan1x1\n~zpan1x1: sig 0.5\n"},
+		// between backticks is a script, not Glicol: left as it is, on one
+		// line or several, and so is a // inside it
+		{"o: meta `pan 0.5 // x` >> pan 0.5", "o: meta `pan 0.5 // x` >> pan ~zpan1\n~zpan1: sig 0.5\n"},
+		{"o: meta `\n  pan 0.5\n` >> pan 0.5", "o: meta `\n  pan 0.5\n` >> pan ~zpan1\n~zpan1: sig 0.5\n"},
 	} {
-		if got := portable(c.in); got != c.want {
+		if got, _ := portable(c.in); got != c.want {
 			t.Errorf("%q:\n got %q\nwant %q", c.in, got, c.want)
 		}
+	}
+}
+
+// Each rewritten pan says where its number is now: its chain and node.
+func TestPortableSaysWhereThePanWent(t *testing.T) {
+	_, moved := portable("a: sin 440 >> mul 0.1 >> pan 0.5\n~b: saw 55\n  >> lpf 800.0 1.0 >> pan -0.5\n")
+	want := map[panAt]string{{"a", 2}: "~zpan1", {"~b", 2}: "~zpan2"}
+	if len(moved) != len(want) {
+		t.Fatalf("%v", moved)
+	}
+	for k, v := range want {
+		if moved[k] != v {
+			t.Errorf("%v: %q, want %q (all: %v)", k, moved[k], v, moved)
+		}
+	}
+}
+
+// A message for a rewritten pan's number (OSC /glicol/o/1/0, a MIDI knob)
+// moves it, as it would a pan with a chain.
+func TestASendMovesARewrittenPan(t *testing.T) {
+	v := start(t)
+	if err := v.Update("o: sin 440 >> pan 0.5 >> mul 0.5"); err != nil {
+		t.Fatal(err)
+	}
+	out := make([]float32, 2*4800)
+	if err := v.Read(out); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Send("o", 1, 0, -1.0); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Read(out); err != nil {
+		t.Fatal(err)
+	}
+	var l, r float64
+	for i := 2 * 2400; i < len(out); i += 2 { // the second half: the move has been heard
+		l, r = math.Max(l, math.Abs(float64(out[i]))), math.Max(r, math.Abs(float64(out[i+1])))
+	}
+	if l < 0.3 || r > 0.01 {
+		t.Fatalf("after pan -1: left %v, right %v; want it all on the left", l, r)
 	}
 }
 
