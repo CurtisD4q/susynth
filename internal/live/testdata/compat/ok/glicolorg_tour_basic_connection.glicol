@@ -1,0 +1,10 @@
+// glicol.org/tour, "basic connection" (Glicol v0.13.4's site, MIT, Qichao Lan), as written
+// Listen to this sine tone
+t1: sin 440 >> mul 0.3
+
+// Then ucomment the line below to play another sine tone that is 1 Hz higher
+//t2: sin 441 >> mul 0.3
+
+// The phenomenon you hear is called "beats", and the beat frequency is the difference
+// between the two frequencies.
+// Try to change from 441 to 442 or 440.5. What do you hear?

@@ -25,15 +25,13 @@ type panAt struct {
 	node  int
 }
 
-// portable gives code as the engine is to have it. Each ##...# that is
-// arithmetic is its value (withJS), as glicol.org has it. Each pan with a number
+// portable gives code as the engine is to have it. Each pan with a number
 // becomes pan with a chain of its own (~zpan1: sig 0.5), put after the last
 // line, so every line stays where it was and so do the chains that are
 // heard. Comments and code between backticks (meta, psynth) are left as
 // they are. It also says which chain each rewritten pan's number is now in.
 // Code with no such pan comes back as it is.
 func portable(code string) (string, map[panAt]string) {
-	code = withJS(code)
 	if !strings.Contains(code, "pan") {
 		return code, nil
 	}

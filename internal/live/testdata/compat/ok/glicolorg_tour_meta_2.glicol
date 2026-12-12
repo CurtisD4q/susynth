@@ -1,0 +1,26 @@
+// glicol.org/tour, "meta 2 *" (Glicol v0.13.4's site, MIT, Qichao Lan), as written
+// a sawtooth osc chained with a onepole filter
+// the first meta is to write a saw manually
+out: meta `
+	f = 220.;
+	output.pad(128, 0.0);
+	for i in 0..128 {
+		output[i] = p * 2.0-1.0;
+		p += f / sr;
+		if p > 1.0 { p -= 1.0 };
+	};
+	output
+` >> meta `
+    r = 1./10000.;
+    output.pad(128, 0.0);
+    b = (-2.0 * PI() * r).exp();
+    a = 1.0 - b;
+    for i in 0..128 {
+        y = input[i] * a + b * z;
+        output[i] = y;
+        z = y;
+    };
+    output
+`
+// if the script has an input, you can use the "input" variable
+// the "input" is a 128-size array in web audio

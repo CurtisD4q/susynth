@@ -1,0 +1,18 @@
+// glicol.org/demo, "chaos" (Glicol v0.13.4's site, MIT, Qichao Lan), as written
+out: speed 16.0 >> seq ~a >> sp \sid
+>> lpf 1500.0 1.0
+>> plate 0.1
+
+~a: meta `
+    output.pad(128, 0.0);
+	r = 4.0; // try 1.0, 2.0, 3.0, 4.0, 5.0
+	if x1 == 0.0 {
+		x1 = 0.1;
+	}
+	output[0] = r * x1 * (1.0 - x1);
+    for i in 1..128 {
+        output[i] = r * output[i-1] * (1.0 - output[i-1]);
+    };
+	x1 = output[127];
+    output
+` >> mul 20 >> add 50

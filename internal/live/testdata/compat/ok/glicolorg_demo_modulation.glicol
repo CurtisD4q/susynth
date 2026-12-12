@@ -1,0 +1,10 @@
+// glicol.org/demo, "modulation" (Glicol v0.13.4's site, MIT, Qichao Lan), as written
+~tri: imp 32.0 >> envperc 0.001 0.005
+
+hi: sin ~fm >> mul ~tri >> plate 0.1
+
+~fm: sin ~more >> mul ~tt >> add 0.0
+
+~more: sin 0.1 >> mul 55.0 >> add 56.0
+
+~tt: saw 1.0 >> mul 1000 >> add 800

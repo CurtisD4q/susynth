@@ -493,6 +493,12 @@ func refusal(code string, err error) Note {
 }
 
 func (s *Seq) run(id int, code string) {
+	// ##...# JavaScript, as glicol.org runs it, before anything reads the code
+	code, jsNotes := WithJS(code)
+	for _, n := range jsNotes {
+		n.RunID = id
+		s.note(n)
+	}
 	// while a set is mixed in, the one going out plays on beside it
 	s.mu.Lock()
 	s.lastUserCode, s.lastRunID = code, id
@@ -673,18 +679,18 @@ func (s *Seq) Check(code string) []Note {
 	if err := s.Err(); err != nil {
 		return []Note{{Kind: "err", Text: err.Error()}}
 	}
+	code, out := WithJS(code)
 	glCode, extra, sNotes := s.prepareSamples(code, false)
 	if len(sNotes) > 0 {
-		return sNotes
+		return append(out, sNotes...)
 	}
 	samples, missing := s.samplesWith(glCode, extra)
 	if len(missing) > 0 {
-		return missing
+		return append(out, missing...)
 	}
 	if err := s.try(glCode, samples, true); err != nil {
-		return []Note{refusal(glCode, err)}
+		return append(out, refusal(glCode, err))
 	}
-	var out []Note
 	for _, m := range glicol.Mistakes(code) {
 		out = append(out, Note{Kind: "err", Line: m.Line, Text: m.Text})
 	}

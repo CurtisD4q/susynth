@@ -1,0 +1,11 @@
+// glicol.org/tour, "mix js 2*" (Glicol v0.13.4's site, MIT, Qichao Lan), as written
+##
+// generate 10 random sine wave oscillators
+var s = ""
+for (let i=0; i<10; i++) {
+    s += `track${i}: sin ${Math.random()*1000+200}
+    >> mul ${Math.random()/100};\n`
+}
+console.log(s)
+return s
+#

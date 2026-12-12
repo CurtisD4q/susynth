@@ -865,10 +865,17 @@ there, with these differences:
 * **Tempo and `speed`:** glicol.org's tempo is always 120, and a `speed` is worked out for it. A
   `// bpm 112` here changes the engine's tempo, and `speed` is relative to that, so leave the
   `// bpm` line out when a `speed` is worked out for 120.
-* **JavaScript in the code** (`##...#`): glicol.org runs it in the browser and puts its value in
-  its place. Here arithmetic is worked out the same way (numbers, `+ - * / % **`, brackets and
-  `Math`'s functions and constants, so `mul ##Math.pow(2, (60-69)/12) * 440#` plays); anything
-  else, such as a statement or a variable, is refused with its line, to be replaced by its value.
+* **JavaScript in the code** (`##...#`) runs as glicol.org runs it, in a JavaScript engine
+  inside the program ([goja](https://github.com/dop251/goja)), and its value goes in its place:
+  `mul ##Math.pow(2, (60-69)/12) * 440#`, a whole `for` loop that writes the chains, a
+  `##window.mix=0.1#` in a comment that `##mix#` reads further down. Every `##...#` runs, in
+  order, comments included; one with no value, or that fails, is left out (a failure is a
+  warning in the log, as it is in glicol.org's console). glicol.org's helpers are there:
+  `setBPM(66)` sets the tempo (it becomes a `// bpm 66` line; the last `// bpm` line counts),
+  `s()`, `s(42)`, `s(0, 20)` and `s("in")` pick a sample's name (from Glicol's samples in
+  alphabetical order, then your banks; glicol.org's order is the order they happen to load in),
+  and `r()` is `Math.random()`. The JavaScript can make code and nothing else: it has no
+  network or files, and a run that takes over two seconds is stopped.
 * **Refused rather than failing:** code that would make the engine fail is refused before it
   is heard, and samples that are not numbers are played as silence. (`pan` with a number, which
   fails in 0.13.5, is not refused: it is given to Glicol as a chain.)
@@ -985,6 +992,9 @@ halfway, as `Alt+Enter` would):
 
 * [Glicol](https://github.com/chaosprint/glicol) 0.13.5 (MIT): the language and its engine.
 * [wazero](https://github.com/tetratelabs/wazero) v1.11 (Apache-2.0): runs the engine.
+* [goja](https://github.com/dop251/goja) (MIT): runs the JavaScript in `##...#`, with
+  dlclark/regexp2 (MIT), go-sourcemap (BSD-2-Clause), google/pprof's profile (Apache-2.0) and
+  x/text (BSD-3-Clause).
 * [oto](https://github.com/ebitengine/oto) v3.5.1 for audio output, with purego,
   jfreymuth/pulse and x/sys.
 * pmin's libraries: [min-kit](https://github.com/CurtisD4q/min-kit) runs the terminal and
@@ -1048,6 +1058,6 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 
 ## Licence
 
-MIT. Glicol is MIT; wazero is Apache-2.0. Glicol's samples come from the Glicol repository
+MIT. Glicol is MIT; wazero is Apache-2.0; goja is MIT. Glicol's samples come from the Glicol repository
 (MIT), which took them from chaosprint's copy of the Dirt-Samples; that repository gives no
 licence of its own for the sounds (`internal/synth/glicol_samples/README.md`).

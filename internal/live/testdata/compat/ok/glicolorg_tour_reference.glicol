@@ -1,0 +1,8 @@
+// glicol.org/tour, "reference" (Glicol v0.13.4's site, MIT, Qichao Lan), as written
+// an amplitude modulation example
+o: sin 440 >> mul ~mod
+~mod: sin 1.2 >> mul 0.3 >> add 0.5
+
+// note that the reference chain contains a tilde ~
+// the chains with a ~ will not be played
+// also, only parameter ref begins with a ~ is valid

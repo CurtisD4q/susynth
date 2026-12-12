@@ -142,7 +142,7 @@ func hintFor(line string, col int) string {
 	case tok == "the end of the line":
 		return ""
 	case strings.HasPrefix(tok, "##"):
-		return "This is JavaScript, which glicol.org runs in the browser. susynth-glicol works out arithmetic in it (##Math.pow(2, 7/12) * 440#), but not this: put its value in its place"
+		return "This is JavaScript (##...#) with no closing #: glicol.org runs it from ## to the next #"
 	case strings.HasPrefix(tok, "#"):
 		return "Comments in Glicol start with //"
 	case strings.HasPrefix(tok, ":"):

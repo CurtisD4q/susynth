@@ -83,10 +83,11 @@ var bpmLine = regexp.MustCompile(`(?m)^\s*//\s*bpm:?\s*([0-9]+(?:\.[0-9]+)?)\s*$
 // BPM is the tempo the code asks for in a "// bpm 140" comment, if it
 // does.
 func BPM(code string) (bpm float64, ok bool) {
-	m := bpmLine.FindStringSubmatch(code)
-	if m == nil {
+	all := bpmLine.FindAllStringSubmatch(code, -1)
+	if all == nil {
 		return 0, false
 	}
+	m := all[len(all)-1] // the last one, as glicol.org's last setBPM is
 	bpm, err := strconv.ParseFloat(m[1], 64)
 	if err != nil || bpm < 20 || bpm > 999 {
 		return 0, false

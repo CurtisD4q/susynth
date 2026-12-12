@@ -1,0 +1,13 @@
+// glicol.org/tour, "envelope" (Glicol v0.13.4's site, MIT, Qichao Lan), as written
+// try to change these two values to feel the difference
+~tri: imp 1.0 >> envperc 0.001 0.1
+
+lead: noiz 42 >> mul ~tri
+
+// comment everything above
+// try to visualise an envelope with the code below
+// visual: imp 0.1 >> envperc 2.0 8.0
+
+// every 10 second, the impulse signal will trigger
+// the envelope takes 2 second as "attack"
+// and 8 second to "decay" back to 0.0

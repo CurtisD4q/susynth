@@ -190,7 +190,11 @@ func readSet(path string) (string, bool) {
 		fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 		return "", false
 	}
-	return string(b), true
+	// ##...# JavaScript runs here, as glicol.org runs it, so every command
+	// (and Glicol's own sound, with -raw) has the code glicol.org would play
+	code, notes := live.WithJS(string(b))
+	printNotes(path, notes)
+	return code, true
 }
 
 func printNotes(path string, ns []live.Note) (errs int) {

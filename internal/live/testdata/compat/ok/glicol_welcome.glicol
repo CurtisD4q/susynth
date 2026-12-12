@@ -1,4 +1,4 @@
-// glicol.org's welcome song, as pldb.io keeps it: ##...# JavaScript, a meta script, optional ;
+// glicol.org's welcome song, as pldb.io keeps it: JavaScript between double and single hashes, a meta script, optional ;
 ~gate: speed 2.0
 >> seq 60 _60 _~a 48;
 ~a: choose 48 48 48 72 0 0 0

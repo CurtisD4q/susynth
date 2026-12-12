@@ -1,0 +1,14 @@
+// glicol.org/tour, "samples" (Glicol v0.13.4's site, MIT, Qichao Lan), as written
+out: imp 1.0 >> sp \808bd
+
+// "imp" node means impulse signal
+// it can also be used as a trigger
+// the "sp" node response to any none-zero input
+
+// it triggers sampler playback based on the value
+// 1.0 will trigger playback at the normal speed
+// 2.0 will double the speed, causing octave higher
+
+// uncomment_me: seq 60 _ _ _60 >> sp 
+// try to drap and drop a sample here ^
+// remember to uncomment that line :)

@@ -1,0 +1,10 @@
+// glicol.org/demo, "kick drum synthesis" (Glicol v0.13.4's site, MIT, Qichao Lan), as written
+out: sin ~pitch >> mul ~envb >> mul 0.9
+
+~envb: ~triggerb >> envperc 0.01 0.4;
+
+~env_pitch: ~triggerb >> envperc 0.01 0.1;
+
+~pitch: ~env_pitch >> mul 50 >> add 60;
+
+~triggerb: speed 4.0 >> seq 60

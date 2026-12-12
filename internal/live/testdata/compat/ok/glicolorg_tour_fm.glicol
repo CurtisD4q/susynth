@@ -1,0 +1,12 @@
+// glicol.org/tour, "fm" (Glicol v0.13.4's site, MIT, Qichao Lan), as written
+hi: sin ~fm >> mul 0.1
+
+// the output range
+// (the largest number and the lowest number)
+// of sin is between -1 and 1
+~fm: sin 0.2 >> mul 450.0 >> add 550.0
+// the mul (*) and add (+)
+// alters the range output from "sin"
+// from 100.0 to 1000.0
+// try to change 0.2 to 200 or 2000
+// you get some typical fm sound
