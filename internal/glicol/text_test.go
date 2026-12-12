@@ -51,22 +51,3 @@ func TestSamples(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
-
-func TestTempoClash(t *testing.T) {
-	for _, c := range []struct {
-		code string
-		bpm  float64
-		want bool
-	}{
-		{"a: speed 2.0 >> seq 60", 112, true},
-		{"a: seq 60 >> mul 0.1\nb: sin 2 >> speed 2.0", 112, true},
-		{"a: speed 2.0 >> seq 60", 120, false},
-		{"a: seq 60 >> sp \\bd_haus", 112, false},
-		{"// speed 2.0 in a comment\na: seq 60", 112, false},
-		{"a: seq ~speedy", 112, false},
-	} {
-		if got := TempoClash(c.code, c.bpm); got != c.want {
-			t.Errorf("%q at %g: got %v", c.code, c.bpm, got)
-		}
-	}
-}

@@ -861,7 +861,7 @@ there, with these differences:
   `susynth-glicol samples` and the Sounds page list them.
 * **Tempo and `speed`:** glicol.org's tempo is always 120, and a `speed` is worked out for it. A
   `// bpm 112` here changes the engine's tempo, and `speed` is relative to that, so leave the
-  `// bpm` line out when a `speed` is worked out for 120 (the log says when both are there).
+  `// bpm` line out when a `speed` is worked out for 120.
 * **Refused rather than failing:** code that would make the engine fail is refused before it
   is heard, and samples that are not numbers are played as silence. (`pan` with a number, which
   fails in 0.13.5, is not refused: it is given to Glicol as a chain.)

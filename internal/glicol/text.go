@@ -118,20 +118,3 @@ func Samples(code string) []SampleUse {
 	}
 	return out
 }
-
-var speedNode = regexp.MustCompile(`(^|>>|:)\s*speed\s`)
-
-// TempoClash says that code sets a tempo other than glicol.org's 120 and
-// also has a speed node: a speed worked out for 120 would then be applied
-// twice over.
-func TempoClash(code string, bpm float64) bool {
-	if bpm == 120 {
-		return false
-	}
-	for _, line := range strings.Split(code, "\n") {
-		if speedNode.MatchString(stripComment(line)) {
-			return true
-		}
-	}
-	return false
-}
