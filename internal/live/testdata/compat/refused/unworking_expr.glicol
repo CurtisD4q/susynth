@@ -1,0 +1,2 @@
+// refused: Glicol 0.13.5 reads expr but cannot play it
+o: sin 440 >> expr `x*0.1`

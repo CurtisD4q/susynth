@@ -471,6 +471,9 @@ func (s *Seq) try(code string, samples []sample, play bool) error {
 	s.trial.Close()
 	s.trial, _ = s.newVM()
 	s.trialHas = nil
+	if node, line, instead := glicol.Unworking(code); node != "" {
+		return &glicolvm.Error{Line: line, Text: "Glicol 0.13.5 reads " + node + " but cannot play it (it fails on it): " + instead}
+	}
 	return &glicolvm.Error{Text: "Glicol cannot play this: it fails on it (" + firstLine(err.Error()) + ")"}
 }
 

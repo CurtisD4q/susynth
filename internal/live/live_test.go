@@ -74,7 +74,7 @@ func TestRefusedCode(t *testing.T) {
 // heard.
 func TestCodeThatMakesGlicolFailIsRefused(t *testing.T) {
 	out, notes, _ := render(t, "a: psynth `1`", 0.1)
-	if len(notes) != 1 || notes[0].Kind != "err" || !strings.Contains(notes[0].Text, "fails on it") {
+	if len(notes) != 1 || notes[0].Kind != "err" || !strings.Contains(notes[0].Text, "psynth but cannot play it") || notes[0].Line != 1 {
 		t.Fatalf("%+v", notes)
 	}
 	if len(out) != 0 {

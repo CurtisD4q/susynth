@@ -32,3 +32,23 @@ func TestExplain(t *testing.T) {
 		}
 	}
 }
+
+func TestUnworking(t *testing.T) {
+	for _, c := range []struct {
+		code, node string
+		line       int
+	}{
+		{"o: saw 220 >> reverb 0.5 0.5 0.1 0.9 0.5", "reverb", 1},
+		{"o: sin 440\n~x: sin 1 >> expr `x*0.1`", "expr", 2},
+		{"o: sin 440 >> mul 0.1 >> sendpass ~b", "sendpass", 1},
+		{"o: sin 440 // reverb 1 2 3 4 5", "", 0},            // in a comment
+		{"o: meta `\n  reverb 1\n` >> mul 0.1", "", 0},       // in a script
+		{"o: sin 440 >> mul ~reverb\n~reverb: sin 1", "", 0}, // a chain's name
+		{"// bus space reverb room 0.8\no: sin 440", "", 0},  // the built-in effect
+	} {
+		node, line, _ := Unworking(c.code)
+		if node != c.node || line != c.line {
+			t.Errorf("%q: %q on line %d, want %q on %d", c.code, node, line, c.node, c.line)
+		}
+	}
+}
