@@ -2,7 +2,7 @@ package synth
 
 import "testing"
 
-// Every alias plays a sample that is really carried, has a length, and is
+// Every alias plays a sample that is really carried, and is
 // not a name Glicol's own set already has.
 func TestAliasesPlay(t *testing.T) {
 	for _, p := range SampleAliases() {
@@ -12,9 +12,6 @@ func TestAliasesPlay(t *testing.T) {
 		sm, err := GlicolSample(p[0])
 		if err != nil || sm == nil || len(sm.Data) == 0 {
 			t.Errorf("\\%s -> %s: %v, %v", p[0], p[1], sm, err)
-		}
-		if _, ok := SampleSeconds(p[0]); !ok {
-			t.Errorf("\\%s has no length", p[0])
 		}
 	}
 }

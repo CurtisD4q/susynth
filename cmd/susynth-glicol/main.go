@@ -391,7 +391,7 @@ func renderRaw(in, code, out string, secs float64) int {
 	}
 	defer vm.Close()
 	if err := live.AddSamples(vm, code); err != nil {
-		fmt.Fprintf(os.Stderr, "%s: %v\n", in, err)
+		fmt.Fprintf(os.Stderr, "%s: %s\n", in, strings.ReplaceAll(err.Error(), "\n", "\n"+in+": "))
 		return 1
 	}
 	if err := vm.Update(code); err != nil {

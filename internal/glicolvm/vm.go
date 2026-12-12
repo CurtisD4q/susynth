@@ -207,7 +207,7 @@ func (v *VM) put(b []byte) (ptr uint32, err error) {
 
 // Update gives Glicol new code. Code it cannot play is refused with an
 // *Error, and what was playing carries on.
-func (v *VM) Update(code string) error { return v.updateRaw(Portable(code)) }
+func (v *VM) Update(code string) error { return v.updateRaw(portable(code)) }
 
 // updateRaw gives Glicol the code exactly as it is.
 func (v *VM) updateRaw(code string) error {

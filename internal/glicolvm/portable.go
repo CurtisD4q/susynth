@@ -9,13 +9,17 @@ import (
 // Glicol 0.13.5 fails outright on pan with a number (pan 0.5) and takes it
 // from a chain (pan ~p, with ~p: sig 0.5). The number is how code on
 // glicol.org writes it, so it is turned into the chain Glicol takes.
-var panNumber = regexp.MustCompile(`\bpan(\s+)([-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+))`)
+//
+// pan must be the node (at the start, or after a space, a colon or >>, so
+// not ~pan or \pan), and the number must be whole: followed by a space, >>
+// or the end, so pan 1e3 is left for Glicol to refuse as it is.
+var panNumber = regexp.MustCompile(`(^|[\s:>])pan(\s+)([-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+))(\s|>|$)`)
 
-// Portable gives code as the engine is to have it: pan with a number
+// portable gives code as the engine is to have it: pan with a number
 // becomes pan with a chain of its own, put after the last line, so every
 // line stays where it was and so do the chains that are heard. Code with no
 // such pan comes back as it is.
-func Portable(code string) string {
+func portable(code string) string {
 	if !strings.Contains(code, "pan") {
 		return code
 	}
@@ -29,13 +33,13 @@ func Portable(code string) string {
 		}
 		body = panNumber.ReplaceAllStringFunc(body, func(m string) string {
 			sub := panNumber.FindStringSubmatch(m)
-			name, ok := made[sub[2]]
+			name, ok := made[sub[3]]
 			if !ok {
 				name = freeName(code, len(refs)+1)
-				made[sub[2]] = name
-				refs = append(refs, sub[2])
+				made[sub[3]] = name
+				refs = append(refs, sub[3])
 			}
-			return "pan" + sub[1] + "~" + name
+			return sub[1] + "pan" + sub[2] + "~" + name + sub[4]
 		})
 		lines[i] = body + comment
 	}

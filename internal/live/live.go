@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -436,9 +435,6 @@ func glicolMessage(addr string, args []string) (send, bool, error) {
 	return s, true, nil
 }
 
-// panNumber is the one way known to make Glicol 0.13.5 fail outright.
-var panNumber = regexp.MustCompile(`\bpan\s+[-+]?[0-9.]`)
-
 // try gives the code, and the samples it names, to the trial Glicol and
 // plays a moment of it. The error is a *glicolvm.Error when Glicol refused
 // the code.
@@ -475,11 +471,7 @@ func (s *Seq) try(code string, samples []sample, play bool) error {
 	s.trial.Close()
 	s.trial, _ = s.newVM()
 	s.trialHas = nil
-	why := "Glicol cannot play this: it fails on it (" + firstLine(err.Error()) + ")"
-	if panNumber.MatchString(code) {
-		why = "Glicol 0.13.5 fails on pan with a number. Give it a chain instead: pan ~p, with ~p: sig 0.5 on a line of its own"
-	}
-	return &glicolvm.Error{Text: why}
+	return &glicolvm.Error{Text: "Glicol cannot play this: it fails on it (" + firstLine(err.Error()) + ")"}
 }
 
 // refusal is the note for code Glicol refused, in plain words.

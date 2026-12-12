@@ -69,6 +69,19 @@ func TestRefusedCode(t *testing.T) {
 	}
 }
 
+// Code that makes Glicol itself fail (psynth with a script, in 0.13.5) is
+// refused with that reason, tried on the second copy first, and nothing is
+// heard.
+func TestCodeThatMakesGlicolFailIsRefused(t *testing.T) {
+	out, notes, _ := render(t, "a: psynth `1`", 0.1)
+	if len(notes) != 1 || notes[0].Kind != "err" || !strings.Contains(notes[0].Text, "fails on it") {
+		t.Fatalf("%+v", notes)
+	}
+	if len(out) != 0 {
+		t.Fatal("code that made Glicol fail was rendered")
+	}
+}
+
 // Glicol 0.13.5 fails on pan with a number; the program gives it a chain
 // made from the number, so the code plays as glicol.org's does.
 func TestPanWithANumberPlays(t *testing.T) {

@@ -121,9 +121,6 @@ func decodeBuiltin(name string) (*Sample, error) {
 // SampleSeconds is how long a sample name plays at rate 1, if it is known
 // without loading it: one of Glicol's samples or a loaded bank.
 func SampleSeconds(name string) (float64, bool) {
-	if to, ok := SampleAlias(name); ok && findSample(name, 0) == nil {
-		name = to
-	}
 	if s := findSample(name, 0); s != nil && s.Seconds() > 0 {
 		return s.Seconds(), true
 	}

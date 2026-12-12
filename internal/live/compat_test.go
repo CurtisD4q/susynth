@@ -1,6 +1,7 @@
 package live
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -33,7 +34,7 @@ func TestCompatOK(t *testing.T) {
 			notes, err := Render(engine.New(), testCache, string(code), 4, func(b []float32) error {
 				for _, x := range b {
 					if x != x {
-						t.Fatal("not a number in the sound")
+						return errors.New("not a number in the sound")
 					}
 					peak = max(peak, x, -x)
 				}

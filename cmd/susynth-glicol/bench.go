@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
@@ -71,7 +72,8 @@ func bench(args []string) int {
 	defer vm.Close()
 	t1 := time.Now()
 	if err := live.AddSamples(vm, code); err != nil {
-		return fail(err)
+		fmt.Fprintf(os.Stderr, "%s: %s\n", in, strings.ReplaceAll(err.Error(), "\n", "\n"+in+": "))
+		return 1
 	}
 	samples := time.Since(t1)
 
