@@ -77,17 +77,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/sets" && cd "$RUNNER_TEMP/sets"
           printf '%s\n' '// bpm 118' '// bus space reverb room 0.8' '// keys sends 0.4 to space' '// bass ducks under drums 0.5' \
             '// keys through echo phase 0.375 mix 0.3' \
-            'drums: seq 60 _ 60 _ 60 _ 60 _ >> sp \bd_haus >> mul 0.7' \
+            'drums: seq 60 _ 60 _ 60 _ 60 _ >> sp \808bd >> mul 0.7' \
             'bass: seq 40 _ _40 _ 43 _ _45 _ >> sawsynth 0.01 0.2 >> lpf ~cut 1.0 >> mul 0.35' \
             '~cut: sin 0.2 >> mul 400 >> add 700' \
             'keys: seq 64 _ 67 _ 71 _ 69 _ >> trisynth 0.01 0.6 >> mul 0.2' \
             'lead: speed 2.0 >> seq ~m _ ~m _ >> squsynth 0.005 0.15 >> mul 0.1' '~m: choose 76 79 81' > mix.glicol
-          printf '%s\n' '// bpm 240' '// section a 1 bar: one' '// section b 1 bar: two' '// fit \loop_amen 2 beats' \
-            'one: seq 60 _ 60 _ >> sp \loop_amen >> mul 0.5' 'two: sin 660 >> mul 0.2' > song.glicol
+          printf '%s\n' '// bpm 240' '// section a 1 bar: one' '// section b 1 bar: two' '// fit \guitar 2 beats' \
+            'one: seq 60 _ 60 _ >> sp \guitar >> mul 0.5' 'two: sin 660 >> mul 0.2' > song.glicol
           printf '%s\n' '// bpm 110' '// bass plays Nekobi' '// pluck plays Kars' '// drums through Compressor Stereo' \
             '// bus hall through Dragonfly Hall Reverb' '// pluck sends 0.5 to hall' \
             '// pad through Sidechain Compressor Stereo sidechain drums' '// set "Sidechain Compressor Stereo" "Sidechain type" 1' \
-            'drums: seq 60 _ 60 _ >> sp \bd_haus >> mul 0.7' 'bass: seq 36 _ _36 _ 39 _ _43 _ >> sawsynth 0.01 0.2 >> mul 0.4' \
+            'drums: seq 60 _ 60 _ >> sp \808bd >> mul 0.7' 'bass: seq 36 _ _36 _ 39 _ _43 _ >> sawsynth 0.01 0.2 >> mul 0.4' \
             'pluck: seq 79 _ 76 _ 72 _ 74 _ >> trisynth 0.005 0.4 >> mul 0.2' 'pad: saw 110 >> lpf 800.0 1.0 >> mul 0.2' > plugins.glicol
           printf '%s\n' '// bus space revrb' '// ghost sends 0.3 to nowhere' 'o: sin 440 >> mul 0.1' > wrong.glicol
           printf '%s\n' 'o: sawsinth 440' > refused.glicol
@@ -111,7 +111,7 @@ jobs:
           ls -l plugins*.wav && test -s plugins.hall.wav
           susynth-glicol midi -seconds 4 mix.glicol && test -s mix.mid
           susynth-glicol events -seconds 3 -then song.glicol mix.glicol | tee events.txt | head -30
-          grep -q ' note drums 60.00 sp:bd_haus lights ' events.txt && grep -q ' section a' events.txt
+          grep -q ' note drums 60.00 sp:808bd lights ' events.txt && grep -q ' section a' events.txt
           susynth-glicol bench -seconds 4 mix.glicol
           susynth-glicol soak -seconds 4 mix.glicol
           susynth-glicol plugins | grep -E 'Nekobi|Dragonfly Hall'
