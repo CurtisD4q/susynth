@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -34,7 +35,8 @@ const usage = `susynth-glicol — live-code music in your terminal, in Glicol
 usage:
   susynth-glicol [flags] [set.glicol]       open the live editor
   susynth-glicol render [flags] set.glicol  render a set to a WAV file, no sound device needed
-  susynth-glicol check set.glicol           report what Glicol would refuse
+  susynth-glicol check set.glicol...        report what Glicol would refuse; with several sets
+                                            or a folder, each one, then how many play
   susynth-glicol midi [flags] set.glicol    write the notes a set's seqs play to a MIDI file
   susynth-glicol bench [-cold] set.glicol   time Glicol's side of a set, with no sound: starting,
                                             taking the code, and each block against real time
@@ -225,12 +227,23 @@ func waitForGlicol(seq *live.Seq) bool {
 }
 
 func check(args []string) int {
-	if len(args) != 1 {
+	if len(args) == 0 {
 		fmt.Fprint(os.Stderr, usage)
 		return 2
 	}
-	code, ok := readSet(args[0])
-	if !ok {
+	// sets, and every .glicol file in a folder named
+	var sets []string
+	for _, a := range args {
+		if st, err := os.Stat(a); err == nil && st.IsDir() {
+			found, _ := filepath.Glob(filepath.Join(a, "*.glicol"))
+			sort.Strings(found)
+			sets = append(sets, found...)
+			continue
+		}
+		sets = append(sets, a)
+	}
+	if len(sets) == 0 {
+		fmt.Fprintln(os.Stderr, "susynth-glicol check: no .glicol files in", strings.Join(args, " "))
 		return 1
 	}
 	seq := live.New(engine.New(), paths.CacheDir())
@@ -238,10 +251,28 @@ func check(args []string) int {
 	if !waitForGlicol(seq) {
 		return 1
 	}
-	if printNotes(args[0], seq.Check(code)) > 0 {
+	plays := 0
+	for _, set := range sets {
+		code, ok := readSet(set)
+		if !ok {
+			continue
+		}
+		if printNotes(set, seq.Check(code)) > 0 {
+			continue
+		}
+		plays++
+		if len(sets) == 1 {
+			fmt.Printf("ok: %d chain(s) heard\n", len(glicol.Heard(code)))
+		} else {
+			fmt.Printf("%s: ok, %d chain(s) heard\n", set, len(glicol.Heard(code)))
+		}
+	}
+	if len(sets) > 1 {
+		fmt.Printf("%d of %d sets play (%.0f%%)\n", plays, len(sets), 100*float64(plays)/float64(len(sets)))
+	}
+	if plays < len(sets) {
 		return 1
 	}
-	fmt.Printf("ok: %d chain(s) heard\n", len(glicol.Heard(code)))
 	return 0
 }
 

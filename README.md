@@ -169,6 +169,7 @@ susynth-glicol render -seconds 30 set.glicol    # render a WAV, no sound device 
 susynth-glicol render -stems set.glicol         # ... and a WAV for each chain, lined up
 susynth-glicol midi -seconds 30 set.glicol      # export a Standard MIDI File
 susynth-glicol check set.glicol                 # say what Glicol would refuse
+susynth-glicol check songs/                      # ... for every set in a folder, and how many play
 susynth-glicol samples                          # the sample banks in your samples folder
 susynth-glicol samples install tr808            # download a free sample library (samples packs lists them)
 susynth-glicol instruments                      # free SFZ instruments to download (piano, Rhodes, bass, drums)
