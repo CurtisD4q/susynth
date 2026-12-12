@@ -1,3 +1,3 @@
-// refused: Glicol 0.13.5 reads reverb but cannot play it
+// refused: Glicol 0.13.4 reads reverb but cannot play it
 // refused: plate 0.3 is Glicol's reverb
 o: saw 220 >> mul 0.2 >> reverb 0.5 0.5 0.1 0.9 0.5

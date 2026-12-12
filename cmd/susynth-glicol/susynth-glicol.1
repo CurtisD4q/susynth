@@ -27,7 +27,7 @@ next bar, with every
 .B seq
 still in step.
 .PP
-The code runs in Glicol's own engine (Glicol 0.13.5, written in Rust and compiled
+The code runs in Glicol's own engine (Glicol 0.13.4, the one glicol.org runs, written in Rust and compiled
 to WebAssembly) in a sandbox inside the program, with no network and no file
 system: it can only make sound.
 Each chain whose name does not start with
@@ -289,9 +289,6 @@ takes a number or a chain, as in
 .B "pan 0.3"
 or
 .BR "pan ~p" .
-Glicol 0.13.5 fails on
-.B pan
-with a number, so the program gives it a chain of its own made from the number.
 .SH EFFECTS, BUSES, SONGS AND TAKES
 Effects Glicol has no node for are built in (times in beats, frequencies in
 Hz), and comments put chains through them and make buses:

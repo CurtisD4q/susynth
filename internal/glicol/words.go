@@ -7,7 +7,7 @@ import (
 	"unicode"
 )
 
-// Nodes is every node name Glicol 0.13.5 knows, as its grammar has them.
+// Nodes is every node name Glicol 0.13.4 knows, as its grammar has them.
 var Nodes = map[string]bool{
 	"sin": true, "saw": true, "squ": true, "tri": true, "noise": true, "noiz": true, "imp": true,
 	"sig": true, "constsig": true, "points": true, "adc": true,
@@ -227,7 +227,7 @@ func distance(a, b string) int {
 	return prev[len(rb)]
 }
 
-// unworking are nodes Glicol 0.13.5's grammar takes but its engine panics
+// unworking are nodes Glicol 0.13.4's grammar takes but its engine panics
 // on (reverb and expr are "not implemented", sendpass panics in the parser,
 // psynth reading its script), with what to write instead.
 var unworking = []struct{ node, instead string }{
@@ -247,7 +247,7 @@ var unworkingNode = func() *regexp.Regexp {
 	return regexp.MustCompile(`(^|[\s:>])(` + strings.Join(names, "|") + `)(\s|$)`)
 }()
 
-// Unworking finds the first node in code that Glicol 0.13.5 cannot play
+// Unworking finds the first node in code that Glicol 0.13.4 cannot play
 // though it reads it, outside comments and scripts between backticks: its
 // name, its line (from 1) and what to write instead. It says why Glicol
 // failed on code in words the person can act on.

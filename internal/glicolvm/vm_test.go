@@ -261,16 +261,20 @@ func TestWaitForBarAndClear(t *testing.T) {
 	}
 }
 
+// A crash in Glicol (a panic, a WebAssembly trap) comes back as an error,
+// and does not take the program down. Glicol panics reading psynth's
+// script, so the code goes in as it is, past the copy that would refuse it.
 func TestACrashIsAnError(t *testing.T) {
 	v := start(t)
-	// Glicol 0.13.5's pan panics when its place is a number. Update would
-	// give it a chain instead (Portable), so the code goes in as it is.
-	if err := v.updateRaw("o: sin 440 >> pan 0.5"); err != nil {
-		t.Fatal("Glicol refused the code before it could crash:", err)
+	err := v.updateRaw("a: psynth `1`")
+	if err == nil {
+		err = v.Read(make([]float32, 512))
 	}
-	out := make([]float32, 512)
-	if err := v.Read(out); err == nil {
-		t.Fatal("Glicol played pan with a number: find another way to crash it, so a crash stays tested")
+	if err == nil {
+		t.Fatal("Glicol played psynth: find another way to crash it, so a crash stays tested")
+	}
+	if !strings.Contains(err.Error(), "unreachable") {
+		t.Fatalf("not a crash: %v", err)
 	}
 }
 
@@ -450,7 +454,7 @@ func TestASendMovesARewrittenPan(t *testing.T) {
 	}
 }
 
-// Code that fails Glicol 0.13.5 outright, pan with a number, plays.
+// pan with a number plays (it is given to Glicol as a chain).
 func TestPanWithANumberPlays(t *testing.T) {
 	v := start(t)
 	if err := v.Update("o: sin 440 >> pan 0.5 >> mul 0.5"); err != nil {
@@ -462,5 +466,26 @@ func TestPanWithANumberPlays(t *testing.T) {
 	}
 	if p := peak(out); p < 0.1 {
 		t.Fatalf("peak %v: silent", p)
+	}
+}
+
+// glicol.org's Glicol (0.13.4) scales both sides by an envelope; 0.13.5,
+// which this program ran before, left the right side silent.
+func TestAnEnvelopePlaysOnBothSides(t *testing.T) {
+	v := start(t)
+	if err := v.Update("o: noiz 42 >> mul ~e\n~e: imp 4.0 >> envperc 0.001 0.1"); err != nil {
+		t.Fatal(err)
+	}
+	out := make([]float32, 2*24000)
+	if err := v.Read(out); err != nil {
+		t.Fatal(err)
+	}
+	var l, r float64
+	for i := 0; i < len(out); i += 2 {
+		l += float64(out[i] * out[i])
+		r += float64(out[i+1] * out[i+1])
+	}
+	if l == 0 || r < 0.99*l || r > 1.01*l {
+		t.Fatalf("left %v, right %v: want the same on both sides", l, r)
 	}
 }

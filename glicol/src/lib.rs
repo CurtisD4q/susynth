@@ -606,6 +606,36 @@ mod tests {
         );
     }
 
+    /// The level of each channel.
+    fn channels(v: &[f32]) -> (f32, f32) {
+        let r = |c: usize| (v.iter().skip(c).step_by(2).map(|x| x * x).sum::<f32>() / (v.len() / 2) as f32).sqrt();
+        (r(0), r(1))
+    }
+
+    // glicol.org runs 0.13.4, where mul and add by a one-channel chain (an
+    // envelope) scale both sides; 0.13.5 leaves the right side silent.
+    #[test]
+    fn an_envelope_plays_on_both_sides() {
+        for code in [
+            "o: noiz 42 >> mul ~e\n~e: imp 2.0 >> envperc 0.001 0.1",
+            "o: sin 440 >> add ~e >> mul 0.5\n~e: imp 2.0 >> envperc 0.001 0.1",
+        ] {
+            gl_init(48000, 120.0, 42);
+            update(code).unwrap();
+            let (l, r) = channels(&render(48000 / BLOCK));
+            assert!(l > 0.01 && (l - r).abs() < 1e-4, "{code}: left {l}, right {r}");
+        }
+    }
+
+    // pan with a number plays in 0.13.4, as on glicol.org (0.13.5 panics).
+    #[test]
+    fn pan_with_a_number_plays() {
+        gl_init(48000, 120.0, 42);
+        update("o: sin 440 >> mul 0.5 >> pan 0.3").unwrap();
+        let (l, r) = channels(&render(40));
+        assert!(l > 0.05 && r > l, "left {l}, right {r}");
+    }
+
     #[test]
     fn a_seq_plays_every_step() {
         // One bar at 120 BPM is 2 s; four steps fall half a second apart.

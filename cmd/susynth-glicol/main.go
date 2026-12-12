@@ -95,7 +95,7 @@ flags (render):
   -raw         Glicol's own sound, straight from its engine: no mixer, and no limiter, so
                louder than full scale is clipped
 
-The code runs in Glicol's own engine (Glicol 0.13.5, compiled to WebAssembly)
+The code runs in Glicol's own engine (Glicol 0.13.4, compiled to WebAssembly)
 inside a sandbox: it can make sound and nothing else. A set's tempo is 120
 unless it says otherwise in a comment: // bpm 140
 `

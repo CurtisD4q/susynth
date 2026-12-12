@@ -6,9 +6,11 @@ import (
 	"strings"
 )
 
-// Glicol 0.13.5 fails outright on pan with a number (pan 0.5) and takes it
-// from a chain (pan ~p, with ~p: sig 0.5). The number is how code on
-// glicol.org writes it, so it is turned into the chain Glicol takes.
+// pan with a number (pan 0.5) is given to Glicol as a chain (pan ~p, with
+// ~p: sig 0.5), which sounds the same. Glicol 0.13.4, which glicol.org and
+// this program run, plays either; 0.13.5 fails outright on the number, so
+// the chain keeps code playing on a newer engine too, and a message for the
+// number (OSC, a MIDI knob) goes to the chain.
 //
 // pan must be the node (at the start, or after a space, a colon or >>, so
 // not ~pan or \pan), and the number must be whole: followed by a space, >>

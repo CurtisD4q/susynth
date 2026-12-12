@@ -69,7 +69,7 @@ func TestRefusedCode(t *testing.T) {
 	}
 }
 
-// Code that makes Glicol itself fail (psynth with a script, in 0.13.5) is
+// Code that makes Glicol itself fail (psynth with a script) is
 // refused with that reason, tried on the second copy first, and nothing is
 // heard.
 func TestCodeThatMakesGlicolFailIsRefused(t *testing.T) {
@@ -82,7 +82,7 @@ func TestCodeThatMakesGlicolFailIsRefused(t *testing.T) {
 	}
 }
 
-// Glicol 0.13.5 fails on pan with a number; the program gives it a chain
+// pan with a number is given to Glicol as a chain
 // made from the number, so the code plays as glicol.org's does.
 func TestPanWithANumberPlays(t *testing.T) {
 	out, notes, _ := render(t, "a: sin 440 >> pan 0.5 >> mul 0.5", 0.1)

@@ -10,10 +10,10 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-glicol = { version = "=0.13.5", features = ["use-samples", "use-meta"] }
+glicol = { version = "=0.13.4", features = ["use-samples", "use-meta"] }
 pest = "2"
-glicol_parser = "=0.13.5"
-glicol_synth = "=0.13.5"
+glicol_parser = "=0.13.4"
+glicol_synth = "=0.13.4"
 petgraph = "=0.6.5"
 
 [profile.release]

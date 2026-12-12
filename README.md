@@ -4,7 +4,7 @@ A terminal instrument for live-coding music in **[Glicol](https://glicol.org)**.
 chains of nodes in an editor pane, press `Alt+Enter`, and hear the change from the next bar.
 One standalone Go binary: no cgo, no Rust, no browser and no external player programs.
 
-It runs **Glicol's own engine** (Glicol 0.13.5, written in Rust), compiled to WebAssembly
+It runs **Glicol's own engine** (Glicol 0.13.4, the release glicol.org runs, written in Rust), compiled to WebAssembly
 and kept in a sandbox, so a set sounds as it does on glicol.org. Around it is everything
 [susynth-sonicpi](https://github.com/CurtisD4q/susynth-sonicpi) has: a **mixing desk** with a
 track for every chain, a **piano roll** of every note, **Glicol's own samples**, **CLAP and VST3
@@ -53,7 +53,7 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
         └──────────────── audio engine (Go) ──▶ sound card / WAV / MIDI / OSC
 ```
 
-* **Glicol's own engine.** A small Rust crate (`glicol/`) wraps Glicol 0.13.5 and is
+* **Glicol's own engine.** A small Rust crate (`glicol/`) wraps Glicol 0.13.4 and is
   compiled to WebAssembly, then run by [wazero](https://github.com/tetratelabs/wazero), a
   pure-Go runtime. Glicol makes every sample of sound; nothing is translated.
 * **Sandboxed.** The engine has no network and no file system. It can only make sound.
@@ -383,7 +383,8 @@ or whole steps.
   reason is under the code in plain words, with a guess where a node name looks misspelt
   (`sawsinth`: did you mean `sawsynth`?).
 * **Code that would make Glicol itself fail** is refused the same way, because it is tried on
-  a second copy first. (Glicol 0.13.5 fails on `pan` with a number, but you do not meet that:
+  a second copy first. (`pan` with a number, which Glicol 0.13.5 fails on, plays as it does on
+  glicol.org:
   `pan 0.3` is given to Glicol as `pan ~zpan1`, with a `~zpan1: sig 0.3` chain added after your
   last line, so every line and every heard chain stays as you wrote it.)
 * **Samples that are missing** are all named at once, each with its line.
@@ -852,10 +853,11 @@ the first take. Takes are kept while susynth-glicol runs, not with the set.
 
 ## Glicol here
 
-susynth-glicol runs Glicol 0.13.5's own engine, so code from glicol.org plays as it does
-there, with these differences:
+susynth-glicol runs Glicol 0.13.4's own engine, the release glicol.org itself runs, so code
+from glicol.org plays as it does there (every song on its tour and demo pages is measured
+against glicol.org's own sound: see *Verification status*), with these differences:
 
-* **Tempo** is a comment: `// bpm 140`. Glicol's own way of setting it is not used.
+* **Tempo** is a comment, `// bpm 140`, or glicol.org's `##setBPM(140)#`.
 * **Comments that mean something here**, all ignored by Glicol itself: `// bpm`, the plug-in
   and instrument lines (`plays`, `through`, `set`) and `// move`.
 * **Samples** are glicol.org's own set, by their names (`sp \808bd`), and your banks. Glicol
@@ -877,10 +879,14 @@ there, with these differences:
   and `r()` is `Math.random()`. The JavaScript can make code and nothing else: it has no
   network or files, and a run that takes over two seconds is stopped.
 * **Refused rather than failing:** code that would make the engine fail is refused before it
-  is heard, and samples that are not numbers are played as silence. (`pan` with a number, which
-  fails in 0.13.5, is not refused: it is given to Glicol as a chain.)
-* **0.13.5, not Glicol's newest code:** its `seq` plays every step, where the main branch at
-  the time of writing plays only the first.
+  is heard, and samples that are not numbers are played as silence.
+* **0.13.4, as glicol.org, not newer Glicol:** 0.13.5 leaves the right side silent when a sound
+  is scaled by an envelope (`mul ~env`) and fails on `pan` with a number, and the main branch
+  at the time of writing plays only the first step of a `seq`.
+* **Samples** are made 48 kHz once as they load, where glicol.org has Glicol step through them
+  at their own rate as they play: the same hits, at most a sample (0.02 ms) apart.
+* **Over full scale:** glicol.org plays a song that peaks over 1.0 as it is (it clips); here the
+  limiter holds it under (`render -raw` writes Glicol's own sound, clipped at 1.0 by the file).
 
 The Help page has the language in short: chains, `~references`, `seq` and its steps, `speed`,
 the oscillators, filters, effects and levels, with an example of each.
@@ -957,7 +963,7 @@ make dist     # archives for linux amd64/arm64, macOS amd64/arm64, windows amd64
 make test     # vet + tests
 ```
 
-**Glicol's engine** is the Rust crate in `glicol/`, around Glicol 0.13.5. The `glicol`
+**Glicol's engine** is the Rust crate in `glicol/`, around Glicol 0.13.4. The `glicol`
 workflow tests it, builds it for WebAssembly and commits the result as
 `internal/glicolvm/glicol.wasm.gz` (with `glicol.wasm.src`, which says what it was built from,
 so it is rebuilt only when its source changes). Building the program needs no Rust.
@@ -968,7 +974,13 @@ so it is rebuilt only when its source changes). Building the program needs no Ru
 cd glicol
 cargo run --release --example bench -- set.glicol        # Glicol's own speed
 cargo run --example events -- set.glicol 8 then.glicol   # every note and chain change the host is told
+cargo run --release --example render -- set.glicol 8 samples/ out.wav   # Glicol's own sound
 ```
+
+`render` writes Glicol's sound natively, with the samples from a folder of `.wav` files
+(Glicol's own are in its repository's `js/assets`), so a change of Glicol release can be heard
+or diffed sample for sample: from 0.13.5 to 0.13.4, the only change over 59 programs was the
+right side of `mul ~env` and `add ~env`.
 
 Beside `susynth-glicol bench`, which times the same in WebAssembly, the native `bench` says
 what the sandbox costs (about 2.4 times, on one set: 4.1% of real time against 9.9%). The
@@ -990,7 +1002,7 @@ halfway, as `Alt+Enter` would):
 
 ### Libraries
 
-* [Glicol](https://github.com/chaosprint/glicol) 0.13.5 (MIT): the language and its engine.
+* [Glicol](https://github.com/chaosprint/glicol) 0.13.4 (MIT): the language and its engine, the release glicol.org runs.
 * [wazero](https://github.com/tetratelabs/wazero) v1.11 (Apache-2.0): runs the engine.
 * [goja](https://github.com/dop251/goja) (MIT): runs the JavaScript in `##...#`, with
   dlclark/regexp2 (MIT), go-sourcemap (BSD-2-Clause), google/pprof's profile (Apache-2.0) and
@@ -1032,6 +1044,12 @@ Verified in a sandbox, by tests that run Glicol's real engine:
 * rendered levels (no clipping) and the editor's pages and layouts at many sizes;
 * a corpus of glicol.org-style programs (`internal/live/testdata/compat`): each of `ok/` plays
   with no refusal and under full scale, each of `refused/` is refused for the reason it says.
+  Among them are all 22 programs of glicol.org's tour and demo pages, as the site has them;
+* the sound of those 22 against glicol.org's own: each recorded from the site's engine in a
+  browser (taken off the speakers) and measured beside this program's render, for level,
+  loudness over time, spectrum and stereo. Level agrees within 0.1 dB and spectrum within
+  0.5 dB, apart from the two that pick their samples and pitches at random; that measure is
+  how 0.13.5's silent right side under `mul ~env` was found.
 
 The screenshots were taken from the program running in a terminal, with free CLAP plug-ins
 from Ubuntu's packages (Dragonfly Reverb, LSP, DISTRHO's Nekobi and Kars) loaded and playing,
