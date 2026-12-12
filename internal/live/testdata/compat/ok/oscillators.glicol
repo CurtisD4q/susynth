@@ -1,0 +1,7 @@
+a: sin 220.0 >> mul 0.1
+b: saw 110.0 >> lpf 800.0 1.0 >> mul 0.1
+c: squ 55.0 >> lpf 300.0 1.0 >> mul 0.1
+d: tri 330.0 >> mul 0.1
+e: noiz 1 >> hpf 5000.0 1.0 >> mul 0.02
+f: imp 2.0 >> envperc 0.01 0.2 >> mul 0.2
+g: sig 0.05

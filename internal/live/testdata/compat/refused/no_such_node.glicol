@@ -1,0 +1,2 @@
+// refused: There is no node called apf
+a: sin 440.0 >> apf 1000.0 1.0 >> mul 0.1

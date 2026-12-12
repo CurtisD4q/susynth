@@ -1,0 +1,2 @@
+// refused: there is no sample called \nosuchsample
+a: seq 60 >> sp \nosuchsample >> mul 0.2

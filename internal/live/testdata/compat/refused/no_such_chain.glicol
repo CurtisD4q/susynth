@@ -1,0 +1,2 @@
+// refused: there is no chain called ~missing
+a: sin ~missing >> mul 0.1

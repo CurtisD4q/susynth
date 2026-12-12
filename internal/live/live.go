@@ -59,6 +59,8 @@ const (
 type Seq struct {
 	Eng *engine.Engine
 
+	tempoNoted atomic.Uint64 // the tempo comment run() last warned about (as float bits)
+
 	presetMu  sync.Mutex
 	presets   map[string]string  // by plug-in: the preset the code last loaded (usePlugs)
 	sets      map[string]float64 // by plug-in and control: what the code last set
@@ -535,9 +537,11 @@ func (s *Seq) run(id int, code string) {
 		return
 	}
 	samples, missing := s.samplesWith(glCode, extra)
-	if missing != nil {
-		missing.RunID = id
-		s.note(*missing)
+	if len(missing) > 0 {
+		for _, m := range missing {
+			m.RunID = id
+			s.note(m)
+		}
 		return
 	}
 	if err := s.try(glCode, samples, true); err != nil {
@@ -547,6 +551,10 @@ func (s *Seq) run(id int, code string) {
 		return
 	}
 	if bpm, ok := glicol.BPM(code); ok {
+		if glicol.TempoClash(code, bpm) && s.tempoNoted.Swap(math.Float64bits(bpm)) != math.Float64bits(bpm) {
+			s.note(Note{Kind: "log", Warn: true, Text: fmt.Sprintf(
+				"// bpm %g sets this engine's tempo, and speed is relative to it; glicol.org's tempo is always 120, so a speed worked out for 120 runs at %g/120 of its pace here", bpm, bpm)})
+		}
 		if l, _ := s.session(); l == nil {
 			s.Eng.SetBPM(bpm)
 		}
@@ -685,8 +693,8 @@ func (s *Seq) Check(code string) []Note {
 		return sNotes
 	}
 	samples, missing := s.samplesWith(glCode, extra)
-	if missing != nil {
-		return []Note{*missing}
+	if len(missing) > 0 {
+		return missing
 	}
 	if err := s.try(glCode, samples, true); err != nil {
 		return []Note{refusal(glCode, err)}

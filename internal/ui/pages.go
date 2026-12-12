@@ -184,7 +184,7 @@ var glicolNodes = []struct{ group, name, desc, example string }{
 	{"Effects", "envperc", "a percussive envelope, attack and decay, started by each click", "pulse: sin 220 >> mul ~env\n~env: imp 2 >> envperc 0.01 0.3"},
 	{"Mixing", "mul", "multiplies: a level, or a ~chain to change it", "tremolo: sin 440 >> mul ~lfo\n~lfo: sin 4 >> mul 0.1 >> add 0.15"},
 	{"Mixing", "add", "adds a number: with mul, it moves a ~chain into a range", "vibrato: sin ~f >> mul 0.2\n~f: sin 5 >> mul 6 >> add 440"},
-	{"Mixing", "pan", "stereo place, -1 left to 1 right; give it a ~chain (pan with a number fails in Glicol 0.13.5)", "wide: sin 330 >> mul 0.2 >> pan ~p\n~p: sin 0.3"},
+	{"Mixing", "pan", "stereo place, -1 left to 1 right: a number (pan 0.3) or a ~chain that moves it", "wide: sin 330 >> mul 0.2 >> pan ~p\n~p: sin 0.3"},
 	{"Mixing", "sig", "a steady number, as a chain", "left: sin 330 >> mul 0.2 >> pan ~p\n~p: sig -0.7"},
 	{"Mixing", "mix", "adds ~chains together", "both: mix ~a ~b >> mul 0.1\n~a: sin 220\n~b: sin 330"},
 	{"Sequences", "sp", "plays a sample for each step of a seq: \\name (the Samples group lists them)", "beat: seq 60 _ 60 60 >> sp \\bd_haus >> mul 0.8"},
@@ -224,6 +224,10 @@ func (a *App) sounds() []soundItem {
 	for _, name := range synth.BuiltinSamples() {
 		out = append(out, soundItem{name: name, group: "Samples", desc: sampleDesc(name),
 			example: sampleChain(name) + ": seq 60 _ _ _ >> sp \\" + name + " >> mul 0.8"})
+	}
+	for _, p := range synth.GlicolOrgNames() {
+		out = append(out, soundItem{name: p[0], group: "glicol.org names", desc: "glicol.org's \\" + p[0] + ", played by Sonic Pi's " + p[1],
+			example: sampleChain("glicol_"+p[0]) + ": seq 60 _ _ _ >> sp \\" + p[0] + " >> mul 0.8"})
 	}
 	for _, in := range instruments.Catalogue {
 		desc := in.Title + ": " + in.About
@@ -300,6 +304,7 @@ var soundGroups = []struct{ name, blurb string }{
 	{"Built-in effects", "Sonic Pi's effects, on a chain by a comment: // CHAIN through EFFECT option value …"},
 	{"Buses and ducking", "effects chains share, and chains turned down as others play, by comments"},
 	{"Samples", "Sonic Pi's samples, played with sp \\name after a seq"},
+	{"glicol.org names", "sample names from glicol.org (sp \\808bd), each playing the nearest Sonic Pi sample here; a bank of the same name in your samples folder plays instead"},
 	{"Instruments", "free sampled instruments for the built-in player: // keys plays sfz NAME · susynth-glicol instruments install NAME fetches one"},
 	{"Plug-ins", "CLAP and VST3 plug-ins on this computer: // lead plays NAME, or // lead through NAME for an effect · the Plug-ins page has their controls"},
 	{"Sample banks", "your WAV folders in the samples folder: \\bank, or \\bank_2 for its third file"},
@@ -611,8 +616,8 @@ var helpLines = []helpLine{
 	{key: "noise 42  imp 4", text: "noise (with a seed) and clicks a second"},
 	{key: "lpf 800.0 1.0  hpf", text: "filters: cutoff in Hz (or a ~chain), then Q"},
 	{key: "plate 0.3", text: "reverb; delayms 375 delays a chain, for echoes mixed in with mix ~a ~b"},
-	{key: "seq 60 _ 60 >> sp \\bd_haus", text: "a sample for each step: Sonic Pi's samples, or \\bank (\\bank_2 its third file) from your samples folder"},
-	{key: "mul  add  sig  pan ~p", text: "levels and ranges; pan needs a ~chain (pan with a number fails in Glicol 0.13.5)"},
+	{key: "seq 60 _ 60 >> sp \\bd_haus", text: "a sample for each step: Sonic Pi's samples, glicol.org's names (\\808bd, \\blip), or \\bank (\\bank_2 its third file) from your samples folder"},
+	{key: "mul  add  sig  pan ~p", text: "levels and ranges; pan takes a number (pan 0.3) or a ~chain"},
 	{key: "// lead plays Surge XT", text: "the chain's notes play a plug-in instrument in place of Glicol's synth (whose attack and decay say how long each is held); Glicol's sound stands in while it loads"},
 	{key: "// move 2 level bass 0.5 over 1", text: "a move Alt+w wrote: at beat 2 of the run, the bass's fader glides to 50% in a beat (also filter, mute, mixer, set)"},
 	{key: "// set \"Surge XT\" \"Cutoff\" 0.4", text: "set a plug-in's control as the set runs (i on a control writes it); a knob turned since stays until the number changes"},

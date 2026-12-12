@@ -1,0 +1,8 @@
+// ~ chains feed others: modulation, chosen notes, a mix
+~cut: sin 0.2 >> mul 400.0 >> add 700.0
+~n: choose 60 63 67 70
+arp: speed 2.0 >> seq ~n ~n ~n _ >> trisynth 0.005 0.1 >> lpf ~cut 1.0 >> mul 0.2
+~l: sin 220.0 >> mul 0.1
+~r: sin 330.0 >> mul 0.1
+wide: balance ~l ~r >> mul 0.5
+mixed: mix ~l ~r >> mul 0.5
