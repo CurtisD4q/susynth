@@ -85,7 +85,82 @@ impl Host {
 struct SeqTap {
     node: petgraph::graph::NodeIndex,
     owners: Vec<u32>,
+    pitch: Pitch,
 }
+
+/// Where a note's pitch comes from.
+#[derive(Clone, Copy)]
+enum Pitch {
+    /// the tapped value is 2^((note-60)/12), as a seq writes it
+    Tap,
+    /// an oscillator at this frequency, switched on by the seq's envelope
+    Hz(f32),
+    /// an oscillator at the tapped value times this, in Hz (squ ~p, with
+    /// ~p: ~seq >> mul 261)
+    Times(f32),
+}
+
+impl Pitch {
+    fn note(self, v: f32) -> f32 {
+        let hz = |f: f32| 69.0 + 12.0 * (f / 440.0).log2();
+        match self {
+            Pitch::Tap => 60.0 + 12.0 * v.log2(),
+            Pitch::Hz(f) => hz(f),
+            Pitch::Times(k) => hz(v * k),
+        }
+    }
+}
+
+/// What a chain's signal is, as far as notes go: a seq's triggers (scaled
+/// by numbers), an envelope those triggers start, or something else.
+#[derive(Clone)]
+enum Kind {
+    Gate { key: String, at: usize, k: f32 },
+    Env { key: String, at: usize, len: f32 },
+    Other,
+}
+
+/// What chain `key` carries, following `~ref >> ...` (Glicol's get) back.
+fn kind(ast: &GlicolAst, key: &str, seen: &mut HashSet<String>) -> Kind {
+    let Some((names, paras)) = ast.get(key) else { return Kind::Other };
+    if !seen.insert(key.to_string()) {
+        return Kind::Other; // a loop
+    }
+    let mut k = Kind::Other;
+    for (i, name) in names.iter().enumerate() {
+        let num = |j: usize| match paras[i].get(j) {
+            Some(GlicolPara::Number(n)) => Some(*n),
+            _ => None,
+        };
+        k = match (name.as_str(), k) {
+            ("speed", Kind::Other) if i == 0 => Kind::Other,
+            ("seq", Kind::Other) if names[..i].iter().all(|n| n == "speed") => Kind::Gate { key: key.to_string(), at: i, k: 1.0 },
+            ("get", Kind::Other) if i == 0 => match paras[0].first() {
+                Some(GlicolPara::Reference(r)) => kind(ast, r, seen),
+                _ => Kind::Other,
+            },
+            ("mul", Kind::Gate { key, at, k }) => match num(0) {
+                Some(n) if n > 0.0 => Kind::Gate { key, at, k: k * n },
+                _ => Kind::Other,
+            },
+            ("mul", e @ Kind::Env { .. }) if num(0).is_some() => e,
+            ("envperc", Kind::Gate { key, at, .. }) => match (num(0), num(1)) {
+                (Some(a), Some(d)) => Kind::Env { key, at, len: a + d },
+                _ => Kind::Other,
+            },
+            _ => Kind::Other,
+        };
+        if matches!(k, Kind::Other) && !(name == "speed" && i == 0) {
+            return Kind::Other;
+        }
+    }
+    k
+}
+
+/// Sources a seq's envelope can switch on: `sin 48 >> mul ~kickenv` plays
+/// a note at 48 Hz each time ~kickenv's seq fires; noise is a hit.
+const OSCILLATORS: &[&str] = &["sin", "saw", "squ", "tri"];
+const NOISES: &[&str] = &["noiz", "noise"];
 
 /// Nodes that turn a seq's notes into sound. A seq followed by one (with
 /// only muls between) plays notes; followed by anything else, or by
@@ -178,9 +253,49 @@ fn find_seqs(ast: &GlicolAst, main: &Engine<BLOCK>, chains: &[String]) -> (Vec<S
                 }
             }
             // what reaches the voice: the notes as they are played
-            seqs.push(SeqTap { node: nodes[v - 1], owners });
+            seqs.push(SeqTap { node: nodes[v - 1], owners, pitch: Pitch::Tap });
             voices.push(voice);
         }
+    }
+    // A sound made from an oscillator or noise, switched on by a seq's
+    // envelope: ~e: ~gate >> envperc 0.001 0.1, then sin 48 >> mul ~e. Its
+    // notes are the seq's, at the oscillator's pitch.
+    let mut keys: Vec<&String> = ast.keys().collect();
+    keys.sort();
+    for key in keys {
+        let (names, paras) = &ast[key];
+        let Some(src) = names.first() else { continue };
+        let osc = OSCILLATORS.contains(&src.as_str());
+        if !osc && !NOISES.contains(&src.as_str()) {
+            continue;
+        }
+        // the first mul by an envelope a seq starts
+        let env = names.iter().enumerate().skip(1).find_map(|(j, n)| match (n.as_str(), paras[j].first()) {
+            ("mul", Some(GlicolPara::Reference(r))) => match kind(ast, r, &mut HashSet::new()) {
+                Kind::Env { key, at, len } => Some((key, at, len)),
+                _ => None,
+            },
+            _ => None,
+        });
+        let Some((gkey, at, len)) = env else { continue };
+        let owners: Vec<u32> = (0..chains.len() as u32).filter(|&c| reach[c as usize].contains(key.as_str())).collect();
+        if owners.is_empty() {
+            continue;
+        }
+        let pitch = match paras[0].first() {
+            _ if !osc => Pitch::Tap,
+            Some(GlicolPara::Number(f)) if *f > 0.0 => Pitch::Hz(*f),
+            // squ ~p, with ~p the same seq's triggers times a number
+            Some(GlicolPara::Reference(p)) => match kind(ast, p, &mut HashSet::new()) {
+                Kind::Gate { key: pk, at: pa, k } if pk == gkey && pa == at => Pitch::Times(k),
+                // a pitch that moves (a kick's sweep): a hit, at the seq's note
+                _ => Pitch::Tap,
+            },
+            _ => Pitch::Tap,
+        };
+        let Some(node) = main.index_info.get(&gkey).and_then(|n| n.get(at)) else { continue };
+        seqs.push(SeqTap { node: *node, owners, pitch });
+        voices.push(format!("{src}\t{len}"));
     }
     (seqs, voices.join("\n").into_bytes())
 }
@@ -393,7 +508,7 @@ pub extern "C" fn gl_process() -> *const f32 {
             let Some(buf) = data.buffers.first() else { continue };
             for (i, &v) in buf.iter().enumerate().take(BLOCK) {
                 if v > 0.0 && v.is_finite() {
-                    let note = 60.0 + 12.0 * v.log2();
+                    let note = seq.pitch.note(v);
                     for &c in &seq.owners {
                         h.notes.extend_from_slice(&[c as f32, i as f32, note, s as f32]);
                     }
@@ -839,6 +954,37 @@ mod tests {
         }
         // 1.5 is 7.02 semitones up; lfo's seq steers a filter, not notes
         assert_eq!(got, vec![(1, 67.02), (1, 79.02)], "{got:?}");
+    }
+
+    #[test]
+    fn a_seqs_envelope_plays_the_oscillator_it_switches_on() {
+        // gates, envelopes and oscillators, as code made of raw DSP has them
+        gl_init(48000, 120.0, 42);
+        update(concat!(
+            "~g: speed 2.0 >> seq 60 _ 60 _\n",
+            "~e: ~g >> envperc 0.001 0.2\n",
+            "~bass: sin 43.65 >> mul ~e >> mul 0.4\n",      // F1, 29
+            "~hat: noiz 7 >> mul ~e >> hpf 8000.0 1.0\n",    // a hit, at the seq's 60
+            "~s: speed 2.0 >> seq 40 _ 45 _\n",
+            "~p: ~s >> mul 261.63\n",
+            "~se: ~s >> envperc 0.01 0.1\n",
+            "~lead: squ ~p >> mul ~se\n",                     // 40, 45: the seq's notes
+            "~sw: ~e >> mul 50 >> add 60\n",
+            "~kick: sin ~sw >> mul ~e\n",                      // a pitch that sweeps: a hit at 60
+            "~lfo: sin 0.2 >> mul ~drone\n~drone: sin 2.0\n", // no seq: no notes
+            "out: mix ~bass ~hat ~lead ~kick ~lfo >> mul 0.5"
+        ))
+        .unwrap();
+        let mut got = Vec::new();
+        for _ in 0..(48000 / BLOCK) {
+            gl_process();
+            got.extend(notes().iter().map(|n| (n[2] * 100.0).round() / 100.0));
+        }
+        got.sort_by(f32::total_cmp);
+        got.dedup();
+        assert_eq!(got, vec![29.0, 40.0, 45.0, 60.0], "{got:?}");
+        // one a line, by chain: ~bass, ~hat, ~kick, ~lead
+        assert_eq!(voices(), "sin\t0.201\nnoise\t0.201\nsin\t0.201\nsqu\t0.11");
     }
 
     #[test]
