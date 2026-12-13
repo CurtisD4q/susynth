@@ -398,7 +398,12 @@ or whole steps.
 
 ### 12. Save, record and export
 
-* `^S` saves the set (a `.glicol` file); `^O` loads one. The Sets page lists them.
+* `^S` saves the set (a `.glicol` file); `^O` opens one. The Sets page lists them.
+* `^O` also opens a `.glicol` file anywhere on your computer: type its path instead of a name
+  (`~/songs/dark trap.glicol`, `/media/usb/set.glicol`, `./groove`; `.glicol` may be left
+  off), and Tab completes it, folder by folder. `^S` then offers that path, so the set is saved
+  back where it came from; a path typed at `^S` saves there. Only a set in the sets folder is
+  opened again by itself at the next start.
 * `^R` starts and stops recording what you hear to a 24-bit WAV; the Recordings page lists
   them.
 * `Alt+x` exports a MIDI file. The set plays silently in a second copy of Glicol, so the
@@ -900,7 +905,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+Enter` or `^E` | run the code: Glicol takes it all and changes the chains that differ |
 | `^G` | stop; the next run starts from the top of the bar |
 | `^P` | stop, or run the code again |
-| `^R` | record a WAV · `^S` / `^O` save / load a set (`.glicol`) |
+| `^R` | record a WAV · `^S` / `^O` save / open a set (`.glicol`): a name, or a path anywhere (Tab completes) |
 | `Shift` + arrows | select text (also with Home, End, PgUp, PgDn) · `^A` selects everything |
 | `^C` / `^X` / `^V` | copy / cut / paste the selection (with nothing selected: the whole line) |
 | `^Z` / `^Y` | undo / redo · `^K` deletes the current line |

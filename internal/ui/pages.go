@@ -582,7 +582,7 @@ var helpLines = []helpLine{
 	{key: "^G", text: "stop; the next run starts from the top of the bar"},
 	{key: "^P", text: "stop, or run the code again"},
 	{key: "^R", text: "start / stop recording a WAV"},
-	{key: "^S  ^O", text: "save / load a set by name (sets are .glicol files)"},
+	{key: "^S  ^O", text: "save / open a set: its name in the sets folder, or a path to a .glicol file anywhere (Tab completes)"},
 	{key: "Alt+u  n", text: "mute / unmute track n — a digit alone does nothing"},
 	{key: "Alt+k  n", text: "silence track n; take its chain out of the code to end it"},
 	{key: "Alt+s  n", text: "solo track n (0 clears)"},
