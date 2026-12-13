@@ -87,8 +87,9 @@ struct SeqTap {
     owners: Vec<u32>,
 }
 
-/// Nodes that turn a seq's notes into sound. A seq followed by anything
-/// else (or by nothing) is steering something, not playing notes.
+/// Nodes that turn a seq's notes into sound. A seq followed by one (with
+/// only muls between) plays notes; followed by anything else, or by
+/// nothing, it is steering something.
 const VOICES: &[&str] = &["sawsynth", "squsynth", "trisynth", "sp", "bd", "sn", "hh", "psampler"];
 
 /// The chains each chain uses (`~name` anywhere in its nodes).
@@ -125,8 +126,13 @@ fn find_seqs(ast: &GlicolAst, main: &Engine<BLOCK>, chains: &[String]) -> (Vec<S
             let mut todo = vec![c.as_str()];
             while let Some(x) = todo.pop() {
                 if seen.insert(x) {
-                    if let Some(r) = refs.get(x) {
-                        todo.extend(r.iter().map(|s| s.as_str()));
+                    for r in refs.get(x).into_iter().flatten() {
+                        // ~t.. is every chain whose name begins with ~t, as
+                        // Glicol's mix has it
+                        match r.strip_suffix("..") {
+                            Some(p) => todo.extend(ast.keys().map(|k| k.as_str()).filter(|k| k.starts_with(p))),
+                            None => todo.push(r.as_str()),
+                        }
                     }
                 }
             }
@@ -143,8 +149,14 @@ fn find_seqs(ast: &GlicolAst, main: &Engine<BLOCK>, chains: &[String]) -> (Vec<S
             continue; // laid out in a way this does not follow
         }
         for (i, name) in names.iter().enumerate() {
-            let Some(next) = names.get(i + 1) else { continue };
-            if name != "seq" || !VOICES.contains(&next.as_str()) {
+            if name != "seq" {
+                continue;
+            }
+            // the voice: right after the seq, or after muls that scale its
+            // notes (seq ~a >> mul 1.5 >> sp \guitar plays them a fifth up)
+            let Some(v) = (i + 1..names.len()).find(|&j| names[j] != "mul") else { continue };
+            let next = &names[v];
+            if !VOICES.contains(&next.as_str()) {
                 continue;
             }
             let owners: Vec<u32> = (0..chains.len() as u32)
@@ -155,17 +167,18 @@ fn find_seqs(ast: &GlicolAst, main: &Engine<BLOCK>, chains: &[String]) -> (Vec<S
             }
             let mut voice = next.clone();
             if next == "sp" {
-                if let Some(GlicolPara::SampleSymbol(s)) = paras[i + 1].first() {
+                if let Some(GlicolPara::SampleSymbol(s)) = paras[v].first() {
                     voice = format!("sp:{}", s.trim_start_matches('\\'));
                 }
             }
             // a synth's attack and decay: how long its notes last
-            if let [GlicolPara::Number(a), GlicolPara::Number(d), ..] = paras[i + 1].as_slice() {
+            if let [GlicolPara::Number(a), GlicolPara::Number(d), ..] = paras[v].as_slice() {
                 if next.ends_with("synth") {
                     voice = format!("{voice}\t{}", a + d);
                 }
             }
-            seqs.push(SeqTap { node: nodes[i], owners });
+            // what reaches the voice: the notes as they are played
+            seqs.push(SeqTap { node: nodes[v - 1], owners });
             voices.push(voice);
         }
     }
@@ -795,6 +808,37 @@ mod tests {
     fn voices() -> String {
         let v = unsafe { std::slice::from_raw_parts(gl_voices(), gl_voices_len() as usize) };
         String::from_utf8(v.to_vec()).unwrap()
+    }
+
+    #[test]
+    fn a_wildcard_mix_brings_its_chains_notes() {
+        // mix ~t.. is every ~t chain: their notes are out's (glicol.org's
+        // demos mix this way); ~x is not mixed, so its notes are no one's
+        gl_init(48000, 120.0, 42);
+        update("~t1: seq 60 _ 67 _ >> sawsynth 0.01 0.1\n~t2: seq _ 48 >> bd 0.2\n~x: seq 72 >> sawsynth 0.01 0.1\nout: mix ~t.. >> mul 0.5").unwrap();
+        let mut got = Vec::new();
+        for _ in 0..(96000 / BLOCK) {
+            gl_process();
+            got.extend(notes().iter().map(|n| (n[0] as u32, n[2].round())));
+        }
+        let mut pitches: Vec<f32> = got.iter().map(|n| n.1).collect();
+        pitches.sort_by(f32::total_cmp);
+        assert_eq!(pitches, vec![48.0, 60.0, 67.0], "{got:?}");
+        assert!(got.iter().all(|n| n.0 == 0), "{got:?}");
+    }
+
+    #[test]
+    fn notes_scaled_by_mul_are_notes_at_the_pitch_played() {
+        // glicol.org's "ambient house": seq ~a >> mul ~mod >> mul 1.5 >> sp
+        gl_init(48000, 120.0, 42);
+        update("t: seq 60 _ 72 _ >> mul 1.5 >> sawsynth 0.01 0.1\nlfo: seq 60 >> mul 2.0 >> lpf 1000.0 1.0").unwrap();
+        let mut got = Vec::new();
+        for _ in 0..(96000 / BLOCK) {
+            gl_process();
+            got.extend(notes().iter().map(|n| (n[0] as u32, (n[2] * 100.0).round() / 100.0)));
+        }
+        // 1.5 is 7.02 semitones up; lfo's seq steers a filter, not notes
+        assert_eq!(got, vec![(1, 67.02), (1, 79.02)], "{got:?}");
     }
 
     #[test]
