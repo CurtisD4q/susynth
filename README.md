@@ -914,6 +914,19 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   they can do once), so about four times as many synth chains and twice as many with `plate`
   play at once as on Glicol 0.13.4 unchanged. `susynth-glicol bench -chains` says how many
   that is on your computer.
+* **More than one core.** Glicol's engine runs on one core. A set with more chains than one
+  core plays easily is shared among several engines, each on a core of its own, and their
+  sound added up: about twice as many chains on two cores, and so on. Chains that use one
+  another (`mul ~amp`, `mix ~t..`) are kept in one engine, and nothing else passes between
+  chains in Glicol, so the set sounds exactly as it does in one engine (the tests render the
+  song library both ways and compare every sample). The engines start together and count
+  the same samples, so a `seq` in one is in step with a `seq` in another. A small set plays
+  in one engine as before; as you add chains while it plays, the new ones go to the next
+  engine and the ones playing stay where they are, and the log says when a set first plays
+  on more cores. **Glicol cores** in Settings says how many it may use (auto: as many as the
+  computer has, up to four), and `susynth-glicol bench -chains -cores 0` measures it. Code with two
+  chains on one line (`a: …; b: …`), or a script between backticks that runs over lines, is
+  not shared.
 * **`hpf` and `lpf`, as released or as fixed.** In every Glicol release up to 0.13.5, `hpf`
   lets the bass through, louder than it went in (a saw through `hpf 90.0 1.0` comes out
   thousands of times full scale; the limiter here holds it), and `lpf` is a little quiet.

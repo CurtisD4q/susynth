@@ -31,6 +31,7 @@ func bench(args []string) int {
 	cold := fs.Bool("cold", false, "start with no compiled engine on disk, as a first run does")
 	chains := fs.Bool("chains", false, "how many chains play at once: copies of one chain, more each time")
 	chain := fs.String("chain", "", "with -chains, the chain to play copies of, N in its name")
+	cores := fs.Int("cores", 1, "with -chains, how many cores Glicol plays them on (0: as a set is played here)")
 	fs.Parse(args)
 	if *chains || *chain != "" {
 		if fs.NArg() != 0 {
@@ -46,7 +47,7 @@ func bench(args []string) int {
 			fmt.Fprint(os.Stderr, usage)
 			return 2
 		}
-		return benchChainCount(*chain, secs)
+		return benchChainCount(*chain, *cores, secs)
 	}
 	// written so that NaN fails them too
 	if fs.NArg() != 1 || !(*secs > 1 && *secs <= 3600) || !(*step > 0 && *step <= 1) {

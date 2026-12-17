@@ -37,11 +37,15 @@ func TestBenchChains(t *testing.T) {
 	if got := copies("cN: sin 220", 3); got != "c1: sin 220\nc2: sin 220\nc3: sin 220\n" {
 		t.Errorf("copies: %q", got)
 	}
-	one, err := chainsLoad(dir, benchChains[0].code, 1, 1)
+	one, err := chainsLoad(dir, benchChains[0].code, 1, 1, 1)
 	if err != nil || one <= 0 {
 		t.Fatalf("one chain: load %v, %v", one, err)
 	}
-	if _, err := chainsLoad(dir, "cN: nosuch 1", 1, 1); err == nil {
+	// shared among engines: more chains than one engine is given
+	if shared, err := chainsLoad(dir, benchChains[0].code, 60, 3, 1); err != nil || shared <= 0 {
+		t.Fatalf("60 chains on 3 cores: load %v, %v", shared, err)
+	}
+	if _, err := chainsLoad(dir, "cN: nosuch 1", 1, 1, 1); err == nil {
 		t.Error("a chain Glicol refuses was measured")
 	}
 	if code := bench([]string{"-chain", "c: sin 220"}); code != 2 {

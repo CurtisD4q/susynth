@@ -199,6 +199,7 @@ func Run(o Options) error {
 	// Glicol starts in the background; the editor is usable straight away
 	a.seq = live.New(a.eng, paths.CacheDir())
 	a.seq.SetChangeOn(cfg.ChangeOn)
+	a.seq.SetCores(cfg.Cores)
 	sctx, scancel := context.WithCancel(context.Background())
 	a.seqCancel = scancel
 	a.seq.Start(sctx)

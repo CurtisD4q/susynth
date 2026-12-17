@@ -19,16 +19,18 @@ import (
 // what it should do with the next block.
 type feed struct {
 	mu sync.Mutex
-	vm *glicolvm.VM // nil until Glicol has started
+	// Glicol: one engine, and more beside it on other cores for a set
+	// with more chains than one can play. nil until Glicol has started.
+	vm *glicolvm.Pool
 
 	on      bool              // playing
 	startAt int64             // the sample Glicol's clock starts on (0: the next block)
 	clear   bool              // forget the code and start the clock again, before the next block
 	code    *string           // new code for the next block
+	parts   []string          // that code, as each engine is to have it (glicol.Split)
 	rename  map[string]string // chains renamed by that code: their sound until it is in
 	back    *glicoljs.Map     // where that code's places were written (its ##...# moved them)
 	samples []sample          // the samples it names
-	has     map[string]bool
 	order   []string
 	bpm     float64
 	sentBPM float64
@@ -72,16 +74,31 @@ type feed struct {
 	anchors   map[string]int64
 }
 
-func (f *feed) setVM(vm *glicolvm.VM) {
+func (f *feed) setVM(vm *glicolvm.Pool) {
 	f.mu.Lock()
 	if f.vm != nil {
 		f.vm.Close()
 	}
-	f.vm, f.sentAny, f.seen, f.err, f.has = vm, false, 0, nil, nil
+	f.vm, f.sentAny, f.seen, f.err = vm, false, 0, nil
 	if vm != nil {
 		vm.SetInput(f.takeBlock) // called inside Chains, with f.mu held
 	}
 	f.mu.Unlock()
+}
+
+// engines is how many engines there are, and how many have code to play.
+func (f *feed) engines() (have, busy int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.vm == nil {
+		return 0, 0
+	}
+	return f.vm.Size(), f.vm.Busy()
+}
+
+// namesSample reports whether code may play the sample: its name is in it.
+func namesSample(code, name string) bool {
+	return strings.Contains(code, name)
 }
 
 // maxInput is the most input kept waiting, in frames: more than that
@@ -161,13 +178,14 @@ func (f *feed) setWaitBar(wait bool) {
 // setCodeRenaming is setCode for code that renames chains that play now
 // (a set being mixed out): until it is taken in, from's sound is to's.
 // run is the run the code came from, for lighting it as it plays.
-func (f *feed) setCodeRenaming(code string, samples []sample, rename map[string]string, run int, back *glicoljs.Map) {
+// parts is the code as each engine is to have it (glicol.Split).
+func (f *feed) setCodeRenaming(code string, parts []string, samples []sample, rename map[string]string, run int, back *glicoljs.Map) {
 	order := glicol.Heard(code)
 	for i, n := range order {
 		order[i] = trackName(n)
 	}
 	f.mu.Lock()
-	f.code, f.order, f.samples, f.rename, f.codeRun, f.back = &code, order, samples, rename, run, back
+	f.code, f.parts, f.order, f.samples, f.rename, f.codeRun, f.back = &code, parts, order, samples, rename, run, back
 	f.mu.Unlock()
 }
 
@@ -406,23 +424,23 @@ func (f *feed) prepare() error {
 	}
 	f.sentAny = true
 	if f.code != nil {
-		code := *f.code
-		f.code = nil
-		if f.has == nil {
-			f.has = map[string]bool{}
-		}
-		for _, sm := range f.samples {
-			if !f.has[sm.name] {
-				if err := f.vm.AddSample(sm.name, sm.left, sm.right, sm.rate); err != nil {
-					return err
+		code, samples := *f.code, f.samples
+		f.code, f.samples = nil, nil
+		// each engine is given the samples its part of the code names
+		add := func(vm *glicolvm.VM, part string, has map[string]bool) error {
+			for _, sm := range samples {
+				if !has[sm.name] && namesSample(part, sm.name) {
+					if err := vm.AddSample(sm.name, sm.left, sm.right, sm.rate); err != nil {
+						return err
+					}
+					has[sm.name] = true
 				}
-				f.has[sm.name] = true
 			}
+			return nil
 		}
-		f.samples = nil
 		// The trial Glicol has already taken this code, so a refusal here
 		// is not expected; if there is one, what plays carries on.
-		if err := f.vm.Update(code); err != nil {
+		if err := f.vm.Update(f.parts, add); err != nil {
 			if _, refused := err.(*glicolvm.Error); !refused {
 				return err
 			}

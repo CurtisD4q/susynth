@@ -223,6 +223,13 @@ their time).
 With
 .BR \-chains ,
 the chain to copy, with N in its name: 'cN: sin 220 >> mul 0.01'.
+.TP
+.BI \-cores " N"
+With
+.BR \-chains ,
+how many cores Glicol plays the copies on (default 1; 0 is as a set is played
+on this computer: a set with more chains than one core plays easily is shared
+among several engines, each on a core of its own).
 .SS events
 .TP
 .BI \-seconds " N"

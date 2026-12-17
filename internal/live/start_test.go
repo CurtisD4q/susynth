@@ -14,7 +14,7 @@ import (
 // A feed told to start part-way through a block is silent to that very
 // sample, and Glicol's first sample is there.
 func TestTheFeedStartsOnItsSample(t *testing.T) {
-	vm, err := glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: 120, CacheDir: testCache})
+	vm, err := glicolvm.NewPool(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: 120, CacheDir: testCache}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,5 +114,5 @@ func TestTheFirstRunWaitsForTheSessionsBar(t *testing.T) {
 // setCode leaves code for the next block, with the samples it names. The
 // order its chains are written in is the order of the tracks.
 func (f *feed) setCode(code string, samples []sample) {
-	f.setCodeRenaming(code, samples, nil, 0, nil)
+	f.setCodeRenaming(code, []string{code}, samples, nil, 0, nil)
 }

@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -43,6 +44,7 @@ const (
 	setPluginScan
 	setSamples
 	setFetch
+	setCores
 	setAutoLoad
 	setRefresh
 	setRollMotion
@@ -96,6 +98,7 @@ var settingRows = [numSettings]settingRow{
 	setAutoLoad:    {"Reopen last set", "load the set you were editing when susynth-glicol starts"},
 	setRollMotion:  {"Piano roll motion", "smooth slides the roll by eighths of a character; steps moves it a whole character at a time, for a font that draws part blocks with gaps"},
 	setPlayPage:    {"Play page", "code and a tool beside it (Tracks, the piano roll, the Mixer, the log, Sounds or Plug-ins), or the code alone with the whole width · Alt+r 0 and Alt+r 1-6 do the same from the editor"},
+	setCores:       {"Glicol cores", "Glicol plays on one core; a set with more chains than one core plays easily is shared among this many, chains that use one another kept together · auto: as many as this computer has, up to four · used from the next time a set starts"},
 	setRefresh:     {"Screen refresh", "how often the screen redraws: 60 Hz is smoothest; 30 or 15 Hz is lighter on slow terminals"},
 	setViewTerm:    {"Viewer terminal", "what Alt+v opens a page's window in: auto finds yours (kitty, WezTerm, GNOME Terminal, Terminal…) · Enter to give your own, e.g. myterm -e {cmd}"},
 }
@@ -221,6 +224,18 @@ func (a *App) settingValue(i int) string {
 		return fmt.Sprintf("%d banks, %d files", len(synth.Banks()), n)
 	case setAutoLoad:
 		return onOff(a.cfg.AutoLoad)
+	case setCores:
+		busy, playing := 0, ""
+		if a.seq != nil {
+			_, busy = a.seq.Cores()
+		}
+		if busy > 1 {
+			playing = fmt.Sprintf(" · %d playing", busy)
+		}
+		if a.cfg.Cores <= 0 {
+			return fmt.Sprintf("auto: up to %d%s", live.Engines(0), playing)
+		}
+		return fmt.Sprintf("%d%s", a.cfg.Cores, playing)
 	case setRefresh:
 		return fmt.Sprintf("%d Hz", a.cfg.FrameHz)
 	case setRollMotion:
@@ -423,6 +438,13 @@ func (a *App) changeSetting(i, d int, enter bool) {
 	case setPlayPage:
 		a.cfg.CodeOnly = !a.cfg.CodeOnly
 		a.tp.focus = false
+	case setCores:
+		// auto, then 1 up to what this computer has
+		n := min(runtime.NumCPU(), live.MaxEngines) + 1
+		a.cfg.Cores = ((max(a.cfg.Cores, 0)+d)%n + n) % n
+		if a.seq != nil {
+			a.seq.SetCores(a.cfg.Cores)
+		}
 	case setRefresh:
 		opts := []int{15, 30, 60}
 		for k, o := range opts {

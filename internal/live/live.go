@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -112,6 +113,15 @@ type Seq struct {
 	changing  string
 	changeRun int
 
+	// Glicol runs on one core, so a set with more chains than one core
+	// can play is shared among several engines (glicolvm.Pool): cores is
+	// how many the person allows (0: Engines decides), home where each
+	// chain of the playing set is (glicol.Split), and busy how many
+	// engines the person was last told play it.
+	cores int
+	home  map[string]int
+	busy  int
+
 	feed *feed
 
 	mu       sync.Mutex
@@ -141,15 +151,112 @@ type pendingRun struct {
 // play. Call Start to keep it in step in real time.
 func New(eng *engine.Engine, cacheDir string) *Seq {
 	s := &Seq{Eng: eng, changeOn: OnBar, ready: make(chan struct{}), cacheDir: cacheDir, feed: &feed{bpm: DefaultBPM, waitBar: true}, version: glicol.DefaultVersion}
+	s.cores = startCores
 	eng.SetBPM(DefaultBPM)
 	eng.SetChains(s.feed)
 	go s.boot()
 	return s
 }
 
-// newVM starts the Glicol that plays.
+// newVM starts a Glicol as the one that plays.
 func (s *Seq) newVM() (*glicolvm.VM, error) {
 	return s.newVMOf(s.Version())
+}
+
+// startCores is the cores a new Seq is allowed (SetCores): 0, but for the
+// tests that say how many.
+var startCores = 0
+
+// MaxEngines is the most engines a set is shared among.
+const MaxEngines = 8
+
+// Engines is how many engines a setting of cores gives: itself, or for 0
+// one for each core of this computer up to four.
+func Engines(cores int) int {
+	if cores <= 0 {
+		cores = min(runtime.NumCPU(), 4)
+	}
+	return min(max(cores, 1), MaxEngines)
+}
+
+// SetCores says how many cores Glicol may play a set on (0: as many as
+// this computer has, up to four; 1: one, as Glicol itself plays). It is
+// used from the next time a set starts from the top.
+func (s *Seq) SetCores(n int) {
+	s.mu.Lock()
+	s.cores = n
+	s.mu.Unlock()
+}
+
+// Cores is how many engines there are for a set to be shared among, and
+// how many of them the playing set uses.
+func (s *Seq) Cores() (have, busy int) {
+	return s.feed.engines()
+}
+
+// newPool starts the engines that are heard.
+func (s *Seq) newPool(version string) (*glicolvm.Pool, error) {
+	s.mu.Lock()
+	n := Engines(s.cores)
+	s.mu.Unlock()
+	return glicolvm.NewPool(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: DefaultBPM, Seed: 42, CacheDir: s.cacheDir, Version: version}, n)
+}
+
+// sizePool has as many engines as the person allows, before a set starts
+// from the top: after the setting changed.
+func (s *Seq) sizePool() error {
+	s.mu.Lock()
+	want := Engines(s.cores)
+	s.mu.Unlock()
+	if have, _ := s.feed.engines(); have == want || have == 0 || s.Running() {
+		return nil
+	}
+	main, err := s.newPool(s.Version())
+	if err != nil {
+		return err
+	}
+	main.WaitForBar(s.ChangeOn() == OnBar)
+	s.feed.setVM(main)
+	return nil
+}
+
+// share cuts the code among the engines (glicol.Split), keeping each
+// chain that plays where it is. Each engine's part is tried first: should
+// Glicol refuse one that it takes with the rest, the set stays whole in
+// the first engine.
+func (s *Seq) share(id int, code string, samples []sample, playing bool) []string {
+	have, _ := s.feed.engines()
+	s.mu.Lock()
+	home := s.home
+	if !playing { // from the top: nothing has a place yet
+		home = nil
+	}
+	s.mu.Unlock()
+	parts, homes := glicol.Split(code, have, home)
+	busy := 0
+	for _, p := range parts {
+		if p != "" {
+			busy++
+		}
+	}
+	if busy > 1 {
+		for _, p := range parts {
+			if p != "" && s.try(p, samples, false) != nil {
+				parts, homes = glicol.Split(code, 1, nil)
+				parts, busy = append(parts, make([]string, have-1)...), 1
+				break
+			}
+		}
+	}
+	s.mu.Lock()
+	s.home = homes
+	told := s.busy
+	s.busy = max(s.busy, busy)
+	s.mu.Unlock()
+	if busy > max(told, 1) {
+		s.note(Note{Kind: "log", RunID: id, Text: fmt.Sprintf("this set has more chains than one core plays easily: Glicol plays it on %d cores", busy)})
+	}
+	return parts
 }
 
 func (s *Seq) newVMOf(version string) (*glicolvm.VM, error) {
@@ -168,7 +275,7 @@ func (s *Seq) Version() string {
 // and the trial one are both started afresh as it, and what was playing
 // stops (a set that asks for another Glicol is another set).
 func (s *Seq) useVersion(version string) error {
-	main, err := s.newVMOf(version)
+	main, err := s.newPool(version)
 	if err != nil {
 		return fmt.Errorf("Glicol %s did not start: %w", version, err)
 	}
@@ -241,7 +348,7 @@ func (s *Seq) versionFor(id int, code string) bool {
 
 func (s *Seq) boot() {
 	defer close(s.ready)
-	main, err := s.newVM()
+	main, err := s.newPool(s.Version())
 	if err == nil {
 		err = main.WaitForBar(true)
 	}
@@ -416,7 +523,7 @@ func (s *Seq) tick() {
 func (s *Seq) crashed(err error) {
 	s.note(Note{Kind: "err", Text: "Glicol itself failed and stopped (" + firstLine(err.Error()) + "). Run the code again to start it afresh."})
 	s.Stop(false)
-	if vm, verr := s.newVM(); verr == nil {
+	if vm, verr := s.newPool(s.Version()); verr == nil {
 		vm.WaitForBar(s.ChangeOn() == OnBar)
 		s.feed.setVM(vm)
 	} else {
@@ -663,6 +770,10 @@ func (s *Seq) run(id int, code string) {
 	if !s.versionFor(id, code) {
 		return
 	}
+	if err := s.sizePool(); err != nil {
+		s.noteAsIs(Note{Kind: "err", RunID: id, Text: "Glicol did not start: " + err.Error()})
+		return
+	}
 	// while a set is mixed in, the one going out plays on beside it
 	s.mu.Lock()
 	s.lastUserCode, s.lastRunID = code, id
@@ -716,7 +827,7 @@ func (s *Seq) run(id int, code string) {
 	}
 	s.running = true
 	s.mu.Unlock()
-	s.feed.setCodeRenaming(glCode, samples, rename, id, back)
+	s.feed.setCodeRenaming(glCode, s.share(id, glCode, samples, was), samples, rename, id, back)
 	// ~input with no input connected is silence: say so once, not each run
 	if silent := glicol.UsesInput(code) && !s.Eng.HasInput(); !silent {
 		s.inputNoted.Store(false)
@@ -810,6 +921,7 @@ func (s *Seq) Stop(hush bool) {
 	s.running = false
 	s.pending = nil
 	s.startAt = 0
+	s.home, s.busy = nil, 0
 	s.mu.Unlock()
 	s.feed.stop()
 	s.Eng.MuteNewTracks(false)

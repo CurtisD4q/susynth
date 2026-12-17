@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/glicolvm"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/paths"
@@ -49,17 +51,18 @@ func copies(chain string, n int) string {
 
 // chainsLoad plays n copies of chain for secs and gives how long its
 // 99th-slowest block in a hundred took, as a share of the block's time.
-func chainsLoad(cache, chain string, n int, secs float64) (float64, error) {
+// The copies are shared among cores engines as a set's chains are when it
+// plays (glicol.Split).
+func chainsLoad(cache, chain string, n, cores int, secs float64) (float64, error) {
 	code := copies(chain, n)
-	vm, err := glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: live.DefaultBPM, Seed: 42, CacheDir: cache})
+	vm, err := glicolvm.NewPool(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: live.DefaultBPM, Seed: 42, CacheDir: cache}, cores)
 	if err != nil {
 		return 0, err
 	}
 	defer vm.Close()
-	if err := live.AddSamples(vm, code); err != nil {
-		return 0, err
-	}
-	if err := vm.Update(code); err != nil {
+	parts, _ := glicol.Split(code, cores, nil)
+	add := func(vm *glicolvm.VM, part string, _ map[string]bool) error { return live.AddSamples(vm, part) }
+	if err := vm.Update(parts, add); err != nil {
 		return 0, err
 	}
 	const frames = engine.SampleRate / 100 // the engine's block
@@ -80,10 +83,10 @@ func chainsLoad(cache, chain string, n int, secs float64) (float64, error) {
 
 // mostChains is the most copies of chain whose load is within chainsLimit,
 // and the load at that many: found by doubling, then halving the gap.
-func mostChains(cache, chain string, secs float64) (int, float64, error) {
+func mostChains(cache, chain string, cores int, secs float64) (int, float64, error) {
 	lo, loLoad, hi := 0, 0.0, 0
 	for n := 1; n <= chainsMax; n *= 2 {
-		load, err := chainsLoad(cache, chain, n, secs)
+		load, err := chainsLoad(cache, chain, n, cores, secs)
 		if err != nil {
 			return 0, 0, err
 		}
@@ -98,7 +101,7 @@ func mostChains(cache, chain string, secs float64) (int, float64, error) {
 	}
 	for hi-lo > max(1, lo/32) { // to within about 3%
 		mid := (lo + hi) / 2
-		load, err := chainsLoad(cache, chain, mid, secs)
+		load, err := chainsLoad(cache, chain, mid, cores, secs)
 		if err != nil {
 			return 0, 0, err
 		}
@@ -111,7 +114,8 @@ func mostChains(cache, chain string, secs float64) (int, float64, error) {
 	return lo, loLoad, nil
 }
 
-func benchChainCount(chain string, secs float64) int {
+func benchChainCount(chain string, cores int, secs float64) int {
+	cores = live.Engines(cores)
 	loadSamples()
 	chains := benchChains
 	if chain != "" {
@@ -121,9 +125,13 @@ func benchChainCount(chain string, secs float64) int {
 		}
 		chains = []benchChain{{"-chain", chain}}
 	}
-	fmt.Printf("chains at once, Glicol alone on one core: its slowest blocks within %.0f%% of their time\n", chainsLimit*100)
+	on := "one core"
+	if cores > 1 {
+		on = fmt.Sprintf("%d cores (this computer has %d)", cores, runtime.NumCPU())
+	}
+	fmt.Printf("chains at once, Glicol alone on %s: its slowest blocks within %.0f%% of their time\n", on, chainsLimit*100)
 	for _, c := range chains {
-		n, load, err := mostChains(paths.CacheDir(), c.code, secs)
+		n, load, err := mostChains(paths.CacheDir(), c.code, cores, secs)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 			return 1

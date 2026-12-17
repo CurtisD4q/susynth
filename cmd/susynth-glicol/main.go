@@ -81,6 +81,7 @@ flags (bench):
   -chains      no set: play copies of one chain, more each time, and say how many play at
                once (each try plays -seconds of sound, default 4 here)
   -chain C     with -chains, the chain to copy, N in its name: 'cN: sin 220 >> mul 0.01'
+  -cores N     with -chains, how many cores Glicol plays them on (1; 0: as a set is played here)
 
 flags (events):
   -seconds N   how long to play the set (default 8)

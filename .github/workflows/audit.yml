@@ -114,6 +114,7 @@ jobs:
           grep -q ' note drums 60.00 sp:808bd lights ' events.txt && grep -q ' section a' events.txt
           susynth-glicol bench -seconds 4 mix.glicol
           susynth-glicol bench -chains -seconds 2
+          susynth-glicol bench -chains -seconds 2 -cores 0
           susynth-glicol check -listen "$GITHUB_WORKSPACE/internal/live/testdata/compat/ok"
           susynth-glicol soak -seconds 4 mix.glicol
           susynth-glicol plugins | grep -E 'Nekobi|Dragonfly Hall'
