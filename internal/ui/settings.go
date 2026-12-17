@@ -233,7 +233,7 @@ func (a *App) settingValue(i int) string {
 			playing = fmt.Sprintf(" · %d playing", busy)
 		}
 		if a.cfg.Cores <= 0 {
-			return fmt.Sprintf("auto: up to %d%s", live.Engines(0), playing)
+			return "auto" + playing // how many that is differs by computer: the hint says
 		}
 		return fmt.Sprintf("%d%s", a.cfg.Cores, playing)
 	case setRefresh:

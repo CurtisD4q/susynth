@@ -23,7 +23,7 @@
     Look for plug-ins                                                                                                                                ‹ Enter ›
     Samples                                                                                                                               ‹ 0 banks, 0 files ›
     Fetch samples from                                                                                                             ‹ nowhere yet: a set asks ›
-    Glicol cores                                                                                                                             ‹ auto: up to 2 ›
+    Glicol cores                                                                                                                                      ‹ auto ›
     Reopen last set                                                                                                                                    ‹ off ›
     Screen refresh                                                                                                                                    ‹ 0 Hz ›
     Piano roll motion                                                                                                                               ‹ smooth ›
