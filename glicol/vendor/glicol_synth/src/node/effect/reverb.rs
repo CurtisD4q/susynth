@@ -66,7 +66,10 @@ impl<const N: usize> Node<N> for Reverb {
         }
         let right = if bufs.len() > 1 { 1 } else { 0 }; // a mono sound is on both sides
         for i in 0..N {
-            let out = self.fv.tick((bufs[0][i] as f64, bufs[right][i] as f64));
+            // a sound far too small to hear goes in with it, so that what
+            // rings on after a sound has ended never falls to numbers a
+            // processor is slow with
+            let out = self.fv.tick((bufs[0][i] as f64 + 1e-18, bufs[right][i] as f64 + 1e-18));
             output[0][i] = out.0 as f32;
             if output.len() > 1 {
                 output[1][i] = out.1 as f32;

@@ -31,7 +31,7 @@ impl<const N: usize> Node<N> for OnePole {
                 for i in 0..N {
                     let y = main_input.buffers()[0][i] * self.a + self.b * self.y1;
                     output[0][i] = y;
-                    self.y1 = y;
+                    self.y1 = super::quiet(y); // susynth-glicol
                 }
             }
             2 => {
@@ -43,7 +43,7 @@ impl<const N: usize> Node<N> for OnePole {
                     self.a = 1. - self.b;
                     let y = ref_input.buffers()[0][i] * self.a + self.b * self.y1;
                     output[0][i] = y;
-                    self.y1 = y;
+                    self.y1 = super::quiet(y); // susynth-glicol
                 }
             }
             _ => return (),

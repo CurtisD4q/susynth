@@ -16,6 +16,10 @@ pub struct ResonantLowPassFilter {
     y2: f32,
     step: usize,
     input_order: Vec<usize>,
+    // susynth-glicol: the filter's five numbers, and the cutoff and Q they
+    // were worked out for (NaN at first: nothing equals it)
+    coef: [f32; 5],
+    coef_for: (f32, f32),
 }
 
 impl ResonantLowPassFilter {
@@ -35,6 +39,8 @@ impl ResonantLowPassFilter {
             y1: 0.,
             y2: 0.,
             input_order: vec![],
+            coef: [0.0; 5],
+            coef_for: (f32::NAN, f32::NAN),
         }
     }
 
@@ -83,26 +89,38 @@ impl<const N: usize> Node<N> for ResonantLowPassFilter {
                 //         self.cutoff = event.0
                 //     }
                 // }
+                // susynth-glicol: the same arithmetic, done when the cutoff
+                // or Q has changed and not for every sample (a sin and a cos
+                // each time), and the place in the pattern found once a sample
+                // (vendor/PATCHES.md, "Faster, and the same")
+                let pat_bar = bar_dur as usize;
+                let main_input = inputs.values_mut().next().unwrap();
                 for i in 0..N {
-                    for event in &self.pattern {
-                        if (self.step % (bar_dur as usize))
-                            == ((event.1 * cycle_dur * self.sr as f32) as usize)
-                        {
-                            self.cutoff = event.0
+                    if !self.pattern.is_empty() {
+                        let pos = self.step % pat_bar;
+                        for event in &self.pattern {
+                            if pos == ((event.1 * cycle_dur * self.sr as f32) as usize) {
+                                self.cutoff = event.0
+                            }
                         }
                     }
 
-                    let main_input = inputs.values_mut().next().unwrap();
-                    let theta_c = 2.0 * std::f32::consts::PI * self.cutoff / self.sr as f32;
-                    let d = 1.0 / self.q;
-                    let beta =
-                        0.5 * (1.0 - d * theta_c.sin() / 2.0) / (1.0 + d * theta_c.sin() / 2.0);
-                    let gama = (0.5 + beta) * theta_c.cos();
-                    let a0 = (0.5 + beta - gama) / 2.0;
-                    let a1 = 0.5 + beta - gama;
-                    let a2 = (0.5 + beta - gama) / 2.0;
-                    let b1 = -2.0 * gama;
-                    let b2 = 2.0 * beta;
+                    if self.coef_for != (self.cutoff, self.q) {
+                        let theta_c = 2.0 * std::f32::consts::PI * self.cutoff / self.sr as f32;
+                        let d = 1.0 / self.q;
+                        let beta =
+                            0.5 * (1.0 - d * theta_c.sin() / 2.0) / (1.0 + d * theta_c.sin() / 2.0);
+                        let gama = (0.5 + beta) * theta_c.cos();
+                        self.coef = [
+                            (0.5 + beta - gama) / 2.0,
+                            0.5 + beta - gama,
+                            (0.5 + beta - gama) / 2.0,
+                            -2.0 * gama,
+                            2.0 * beta,
+                        ];
+                        self.coef_for = (self.cutoff, self.q);
+                    }
+                    let [a0, a1, a2, b1, b2] = self.coef;
 
                     let x0 = main_input.buffers()[0][i];
                     // susynth-glicol: self.x0 is never set; the fix uses x0
@@ -114,7 +132,7 @@ impl<const N: usize> Node<N> for ResonantLowPassFilter {
                     self.x2 = self.x1;
                     self.x1 = x0;
                     self.y2 = self.y1;
-                    self.y1 = y;
+                    self.y1 = super::quiet(y); // susynth-glicol
                     self.step += 1;
                 }
             }
@@ -143,7 +161,7 @@ impl<const N: usize> Node<N> for ResonantLowPassFilter {
                     self.x2 = self.x1;
                     self.x1 = x0;
                     self.y2 = self.y1;
-                    self.y1 = y;
+                    self.y1 = super::quiet(y); // susynth-glicol
                     self.step += 1;
                 }
             }

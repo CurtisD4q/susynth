@@ -110,6 +110,44 @@ the same code is always refused for the same node.
 
 Files: `glicol/src/{error,lib,util}.rs`.
 
+## Sounds that die away
+
+A filter keeps its last output, and goes on halving a sound that has ended
+down into numbers (subnormals) that a processor is some hundred times slower
+with. A chain of `seq >> sawsynth >> lpf` then cost four times as much between
+its notes as while they sounded. `lpf`, `hpf`, `onepole` and `apfmsgain` (and so
+`plate`, which is made of them) now keep nothing under 1e-20, which is nothing:
+full scale is 1. `reverb` is given 1e-18 with its input for the same reason.
+Over the 53 programs of the library that have no JavaScript, one differs, by
+1.6e-19.
+
+Files: `glicol_synth/src/node/filter/{mod,rlpf,rhpf,onepole,apfmsgain}.rs`,
+`glicol_synth/src/node/effect/reverb.rs`.
+
+## Faster, and the same
+
+Three nodes did work for every sample that gives the same answer each time.
+They now do it once, and give the same numbers, bit for bit (the same 53
+programs, six seconds each, against the release):
+
+- `seq` found its place in the bar with a division for every event of every
+  sample; it now counts.
+- `lpf` worked out its five numbers (a sine and a cosine) for every sample; it
+  now does when its cutoff or Q changes.
+- `apfmsgain` (eight of them in each `plate`) looked its input up by name for
+  every sample, and divided to find the oldest sample it keeps.
+
+`seq` at a speed so high its bar is no samples long, and `apfmsgain` with a
+delay under one sample, stopped the engine; the one gives silence and the other
+is a delay of one sample.
+
+With the change above, twenty chains of `seq >> sawsynth >> lpf >> mul` take
+2.7% of one core natively, from 10.3%, and twenty of `saw >> plate` 14.6%, from
+21.1%.
+
+Files: `glicol_synth/src/node/sequencer/seq.rs`,
+`glicol_synth/src/node/filter/{rlpf,apfmsgain}.rs`.
+
 ## hpf and rlpf: Glicol's fix, behind a switch
 
 In every release up to 0.13.5, `hpf` (`rhpf`) and `lpf` (`rlpf`) work out each

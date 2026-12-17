@@ -1235,4 +1235,27 @@ mod tests {
         update("o: saw 110 >> lpf \"300@0 2000@0.5\"(1) 1.0 >> mul 0.1").unwrap();
         assert!(peak(&render(40)) > 0.01);
     }
+
+    // A filter's sound, once it has died away, is nothing at all: not the
+    // very small numbers a processor is slow with (vendor/PATCHES.md).
+    #[test]
+    fn a_sound_that_has_died_away_is_nothing() {
+        gl_init(48000, 30.0, 42); // a bar of eight seconds: one note, then quiet
+        update("o: seq 60 _ _ _ _ _ _ _ >> sawsynth 0.01 0.1 >> lpf 800.0 1.0 >> onepole 0.5 >> apfmsgain 10.0 0.5").unwrap();
+        let v = render(4 * 48000 / BLOCK);
+        assert!(peak(&v[..9600]) > 0.01, "the note is not heard");
+        let tail = &v[v.len() - 9600..];
+        assert!(tail.iter().all(|x| *x == 0.0), "the tail is not nothing: {:e}", peak(tail));
+    }
+
+    #[test]
+    fn what_divided_by_nothing_plays() {
+        gl_init(48000, 120.0, 42);
+        // a delay under a sample is one sample: an all-pass, as loud as it went in
+        update("o: sin 440 >> mul 0.5 >> apfmsgain 0.001 0.5").unwrap();
+        assert!((peak(&render(40)) - 0.5).abs() < 0.02);
+        // a bar of no samples: silence
+        update("o: speed 9999999.0 >> seq 60 >> sawsynth 0.01 0.1").unwrap();
+        render(40);
+    }
 }

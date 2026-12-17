@@ -29,3 +29,11 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# For finding what takes the time, natively:
+#   cargo build --profile profiling --example bench
+#   valgrind --tool=callgrind target/profiling/examples/bench set.glicol 2
+[profile.profiling]
+inherits = "release"
+debug = true
+strip = false

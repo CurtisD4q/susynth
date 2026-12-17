@@ -24,3 +24,17 @@ pub fn set_fixed_filters(on: bool) {
 pub(crate) fn fixed_filters() -> bool {
     FIXED_FILTERS.load(Ordering::Relaxed)
 }
+
+// susynth-glicol: see vendor/PATCHES.md, "Sounds that die away".
+/// `x`, or nothing where it is too small to be heard or measured. A filter
+/// that keeps its last output goes on halving a sound that has ended, down
+/// into numbers a processor is some hundred times slower with; left there,
+/// a chain that has gone quiet costs far more than one that plays.
+#[inline(always)]
+pub(crate) fn quiet(x: f32) -> f32 {
+    if x.abs() < 1e-20 {
+        0.0
+    } else {
+        x
+    }
+}

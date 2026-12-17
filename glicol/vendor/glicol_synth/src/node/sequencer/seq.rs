@@ -13,6 +13,7 @@ pub struct Sequencer {
     pub step: usize,
     input_order: Vec<usize>,
     // sidechain_lib: HashMap<String, usize>,
+    starts: Vec<usize>, // susynth-glicol: each event's sample in the bar, for this block
 }
 
 impl Sequencer {
@@ -25,6 +26,7 @@ impl Sequencer {
             bpm: 120.,
             sr: 44100,
             step: 0,
+            starts: Vec::new(),
         }
     }
     pub fn ref_order(self, ref_order: HashMap<String, usize>) -> Self {
@@ -46,12 +48,24 @@ impl<const N: usize> Node<N> for Sequencer {
         match inputs.len() {
             0 => {
                 let bar_length = 240.0 / self.bpm as f64 * self.sr as f64 / self.speed as f64;
+                // susynth-glicol: the same notes on the same samples, with the
+                // place in the bar and each event's sample worked out once a
+                // block, not once for every event of every sample
+                // (vendor/PATCHES.md, "Faster, and the same")
+                let bar = bar_length as usize;
+                if bar == 0 {
+                    output[0].iter_mut().for_each(|s| *s = 0.0);
+                    self.step += N;
+                    return;
+                }
+                self.starts.clear();
+                self.starts
+                    .extend(self.events.iter().map(|e| (e.0 as f64 * bar_length) as usize));
+                let mut pos = self.step % bar;
                 for i in 0..N {
                     output[0][i] = 0.0;
-                    for event in &self.events {
-                        if (self.step % (bar_length as usize))
-                            == ((event.0 as f64 * bar_length) as usize)
-                        {
+                    for (event, start) in self.events.iter().zip(&self.starts) {
+                        if pos == *start {
                             let midi = match event.1 {
                                 GlicolPara::Number(value) => value,
                                 _ => 0.0,
@@ -65,6 +79,10 @@ impl<const N: usize> Node<N> for Sequencer {
                         }
                     }
                     self.step += 1;
+                    pos += 1;
+                    if pos == bar {
+                        pos = 0;
+                    }
                 }
             }
             _ => {
@@ -76,13 +94,25 @@ impl<const N: usize> Node<N> for Sequencer {
                     self.speed = inputs[possible_speed].buffers()[0][0]
                 }
                 let bar_length = 240.0 / self.bpm as f64 * self.sr as f64 / self.speed as f64;
+                // susynth-glicol: the same notes on the same samples, with the
+                // place in the bar and each event's sample worked out once a
+                // block, not once for every event of every sample
+                // (vendor/PATCHES.md, "Faster, and the same")
+                let bar = bar_length as usize;
+                if bar == 0 {
+                    output[0].iter_mut().for_each(|s| *s = 0.0);
+                    self.step += N;
+                    return;
+                }
+                self.starts.clear();
+                self.starts
+                    .extend(self.events.iter().map(|e| (e.0 as f64 * bar_length) as usize));
+                let mut pos = self.step % bar;
                 for i in 0..N {
                     output[0][i] = 0.0;
 
-                    for event in &self.events {
-                        if (self.step % (bar_length as usize))
-                            == ((event.0 as f64 * bar_length) as usize)
-                        {
+                    for (event, start) in self.events.iter().zip(&self.starts) {
+                        if pos == *start {
                             let midi = match &event.1 {
                                 GlicolPara::Number(value) => *value,
                                 GlicolPara::Reference(s) => {
@@ -101,6 +131,10 @@ impl<const N: usize> Node<N> for Sequencer {
                         }
                     }
                     self.step += 1;
+                    pos += 1;
+                    if pos == bar {
+                        pos = 0;
+                    }
                 }
             }
         }

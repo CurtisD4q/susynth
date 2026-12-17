@@ -29,6 +29,9 @@ impl AllPassFilterGain {
         } else {
             size = (delay / 1000. * self.sr as f32) as usize
         };
+        // susynth-glicol: a delay under one sample is one sample (a buffer
+        // of none stopped the engine)
+        let size = size.max(1);
         Self {
             bufx: ring_buffer::Fixed::from(vec![0.0; size]),
             bufy: ring_buffer::Fixed::from(vec![0.0; size]),
@@ -52,14 +55,17 @@ impl<const N: usize> Node<N> for AllPassFilterGain {
         // println!("inputs[1] {:?}", inputs[1].buffers());
         match inputs.len() {
             1 => {
+                // susynth-glicol: the same sums in the same order, with the
+                // input found once a block and not once a sample, and the
+                // oldest of each buffer read without a division
+                // (vendor/PATCHES.md, "Faster, and the same")
+                let input = &inputs[&self.input_order[0]].buffers()[0];
                 for i in 0..N {
-                    // println!("{:?}", self.buf);
-                    let xn = inputs[&self.input_order[0]].buffers()[0][i];
-                    let yn = -self.gain * xn + self.bufx[0] + self.gain * self.bufy[0];
-
-                    // save new input to ring buffer
-                    self.bufx.push(xn);
-                    self.bufy.push(yn);
+                    let xn = input[i];
+                    let y_old = self.bufy.slices().0[0];
+                    let x_old = self.bufx.push(xn);
+                    let yn = -self.gain * xn + x_old + self.gain * y_old;
+                    self.bufy.push(super::quiet(yn));
                     output[0][i] = yn;
                 }
             }
@@ -84,7 +90,7 @@ impl<const N: usize> Node<N> for AllPassFilterGain {
                     let yn = -self.gain * xn + xdelay + self.gain * ydelay;
 
                     self.bufx.push(xn);
-                    self.bufy.push(yn);
+                    self.bufy.push(super::quiet(yn)); // susynth-glicol
                     output[0][i] = yn;
                 }
             }

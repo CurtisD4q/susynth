@@ -68,7 +68,7 @@ impl<const N: usize> Node<N> for ResonantHighPassFilter {
                     self.x2 = self.x1;
                     self.x1 = x0;
                     self.y2 = self.y1;
-                    self.y1 = y;
+                    self.y1 = super::quiet(y); // susynth-glicol
                 }
             }
             2 => {
@@ -96,7 +96,7 @@ impl<const N: usize> Node<N> for ResonantHighPassFilter {
                     self.x2 = self.x1;
                     self.x1 = x0;
                     self.y2 = self.y1;
-                    self.y1 = y;
+                    self.y1 = super::quiet(y); // susynth-glicol
                 }
             }
             _ => return (),
