@@ -583,7 +583,7 @@ pub fn makenode<const N: usize>(
 /// What is wrong with a node that cannot be made, before anything is: a
 /// script or a pattern that cannot be read, or a node Glicol reads but has
 /// nothing to play (makenode would stop the whole engine on these).
-pub fn check_node(name: &str, paras: &[GlicolPara]) -> Result<(), (String, String)> {
+pub fn check_node(name: &str, paras: &[GlicolPara], sr: usize) -> Result<(), (String, String)> {
     let script = || match paras.first() {
         Some(GlicolPara::Symbol(s)) => s.as_str(),
         _ => "",
@@ -598,6 +598,31 @@ pub fn check_node(name: &str, paras: &[GlicolPara]) -> Result<(), (String, Strin
             Ok(_) => Ok(()),
             Err(why) => bad("psynth", why),
         },
+        #[cfg(feature = "use-meta")]
+        "meta" => match Meta::<128>::check(script(), sr) {
+            Ok(()) => Ok(()),
+            Err(why) => bad(name, format!("its script cannot run: {}", why)),
+        },
+        // a pattern over no bars at all (it divided by nothing)
+        "lpf" | "constsig" | "psampler"
+            if matches!(paras.first(), Some(GlicolPara::Pattern(_, span)) if !(*span >= 0.001)) =>
+        {
+            bad(
+                match name {
+                    "constsig" => "sig",
+                    n => n,
+                },
+                "a pattern lasts some part of a bar: the number after it, as (1) or (0.5), is more than 0".to_owned(),
+            )
+        }
+        // "300@0 2000@0.5" with no (bars) after it is read, and nothing plays it
+        "lpf" | "constsig" | "psampler" if matches!(paras.first(), Some(GlicolPara::Event(_))) => bad(
+            match name {
+                "constsig" => "sig",
+                n => n,
+            },
+            "a pattern says how many bars it lasts, after it: \"300@0 2000@0.5\"(1)".to_owned(),
+        ),
         "sendpass" => bad(
             name,
             "no release of Glicol has made it (it is read, and nothing plays it)".to_owned(),

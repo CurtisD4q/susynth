@@ -11,10 +11,12 @@ None changes the sound of code that already played, unless it is asked for.
 Every change is marked `susynth-glicol` in the source, and `../src/lib.rs` has
 a test for each.
 
-To see exactly what differs, compare with the release:
+To see exactly what differs, compare with the release as cargo keeps it once
+it has been fetched (`cargo fetch` in a crate that depends on it):
 
-    cargo download glicol_synth==0.13.4   # or the crate from crates.io
-    diff -r glicol_synth-0.13.4/src vendor/glicol_synth/src
+    diff -r ~/.cargo/registry/src/*/glicol_synth-0.13.4/src vendor/glicol_synth/src
+
+or see this folder's history: its first commit is the release unchanged.
 
 ## Not changes to the source
 
@@ -67,6 +69,27 @@ engine), and its bar is four beats at the tempo, as a `seq`'s is (it was two
 seconds at any tempo, which is the same at 120).
 
 Files: `glicol_synth/src/node/synth/pattern_synth.rs`, `glicol/src/util.rs`.
+
+## meta
+
+A script that does not read as Rhai was taken and never ran, and one that
+failed as it ran (a name with no value, a place past the end of `output`)
+stopped the engine. Here a script is run once on a block of silence before it
+is taken, and refused with Rhai's own words if that fails; one that fails only
+later is silence for that block. A script may do 500,000 operations a block
+(the tour's do a few thousand), so a loop without end is refused and cannot
+hold the sound.
+
+Files: `glicol_synth/src/node/dynamic/meta.rs`, `glicol/src/util.rs`.
+
+## Patterns with no bars
+
+`lpf`, `sig` and `psampler` take a pattern, `"300@0 2000@0.5"(1)`: values at
+places in the bar, and how many bars it lasts. Without the `(1)` the grammar
+reads it as an "event", which nothing plays (on Glicol's main branch too), and
+with `(0)` it divided by nothing; both stopped the engine and are refused here.
+
+Files: `glicol/src/util.rs`.
 
 ## sendpass: refused, not failed
 

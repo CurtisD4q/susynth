@@ -427,6 +427,13 @@ pub extern "C" fn gl_clear() {
     })
 }
 
+/// Fails, as Glicol does when it meets something it was not written for,
+/// so the host can be tested on what it does then. Nothing else calls it.
+#[no_mangle]
+pub extern "C" fn gl_fail() {
+    panic!("gl_fail was called");
+}
+
 /// Says how `hpf` and `lpf` filter: as Glicol's fix of December 2026 has
 /// them (1), or as every release up to 0.13.5 does, where `hpf` lets the
 /// bass through and louder (0, and what `gl_init` leaves: code plays as it
@@ -1185,5 +1192,47 @@ mod tests {
         update("o: sin 100 >> mul 0.1 >> lpf 2000.0 1.0").unwrap();
         let low = level(&render(200));
         assert!(low < 0.06, "as released, 100 Hz through lpf 2000 is {low}: quieter than it went in");
+    }
+
+    #[test]
+    fn a_meta_script_that_cannot_run_is_refused() {
+        gl_init(48000, 120.0, 42);
+        let good = "o: meta `\n  output.pad(128, 0.0);\n  for i in 0..128 { output[i] = 0.25; };\n  output\n`";
+        update(good).unwrap();
+        assert!((peak(&render(20)) - 0.25).abs() < 0.001);
+        for (bad, why) in [
+            ("o: meta `1 +`", "its script cannot run"),
+            ("o: meta `output[999] = 1.0; output`", "its script cannot run"),
+            ("o: meta `nosuch(1.0); output`", "its script cannot run"),
+            ("o: meta `loop { }; output`", "its script cannot run"),
+        ] {
+            let e = update(bad).unwrap_err();
+            assert!(e.starts_with("1\t0\tmeta: ") && e.contains(why), "{bad}: {e}");
+        }
+        // what played carries on
+        assert!((peak(&render(20)) - 0.25).abs() < 0.001);
+        // a script that fails only as it plays is silence, not a failure
+        gl_init(48000, 120.0, 42);
+        update("o: meta `\n  output.pad(128, 0.0);\n  if phase > 0.5 { output[999] = 1.0; }\n  phase += 1.0;\n  output[0] = 0.25;\n  output\n`").unwrap();
+        let v = render(20);
+        assert!((peak(&v[..256]) - 0.25).abs() < 0.001 && peak(&v[256..]) == 0.0, "peaks {} {}", peak(&v[..256]), peak(&v[256..]));
+    }
+
+    #[test]
+    fn a_pattern_with_no_bars_is_refused() {
+        gl_init(48000, 120.0, 42);
+        for (bad, node) in [
+            ("o: saw 110 >> lpf \"300@0 2000@0.5\" 1.0", "lpf"),
+            ("o: sin ~f\n~f: sig \"220@0 330@0.5\"", "sig"),
+        ] {
+            let e = update(bad).unwrap_err();
+            assert!(e.contains(&format!("\t0\t{node}: a pattern says how many bars")), "{bad}: {e}");
+        }
+        for bad in ["o: saw 110 >> lpf \"300@0\"(0) 1.0", "o: sig \"1@0\"(0.0)"] {
+            let e = update(bad).unwrap_err();
+            assert!(e.contains("a pattern lasts some part of a bar"), "{bad}: {e}");
+        }
+        update("o: saw 110 >> lpf \"300@0 2000@0.5\"(1) 1.0 >> mul 0.1").unwrap();
+        assert!(peak(&render(40)) > 0.01);
     }
 }

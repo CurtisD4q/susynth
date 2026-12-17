@@ -193,7 +193,7 @@ impl<const N: usize> Engine<N> {
         for chain in names {
             let (nodes, paras) = &self.new_ast[chain];
             for (node, p) in nodes.iter().zip(paras) {
-                if let Err((node, why)) = util::check_node(node, p) {
+                if let Err((node, why)) = util::check_node(node, p, self.sr) {
                     return Err(EngineError::BadNode(chain.clone(), node, why));
                 }
             }

@@ -2,6 +2,12 @@ use crate::{BoxedNodeSend, Buffer, Input, Message, Node, NodeData};
 use hashbrown::HashMap;
 use rhai::{Array, Dynamic, Engine, OptimizationLevel, Scope, AST};
 
+/// susynth-glicol: the most a script may do in one block before it is
+/// stopped: a loop without end would otherwise hold the sound for good.
+/// A script that fills its 128 samples with a few sums each does about
+/// two thousand.
+const MAX_OPERATIONS: u64 = 500_000;
+
 pub struct Meta<const N: usize> {
     sr: usize,
     // phase: usize,
@@ -65,6 +71,7 @@ impl<const N: usize> Meta<N> {
 
         let mut engine = Engine::new();
         engine.set_optimization_level(OptimizationLevel::Full);
+        engine.set_max_operations(MAX_OPERATIONS); // susynth-glicol
         let ast = engine.compile("").unwrap();
 
         Self {
@@ -91,6 +98,27 @@ impl<const N: usize> Meta<N> {
         Self { code, ..self }
     }
 
+    // susynth-glicol: see vendor/PATCHES.md, "meta".
+    /// What is wrong with a script, if it cannot run: it does not read as
+    /// Rhai, or it fails on a block of silence (a name nothing gave a
+    /// value, a place past the end of output). It used to stop the engine.
+    pub fn check(code: &str, sr: usize) -> Result<(), String> {
+        let mut m = Meta::<N>::new();
+        m.scope.push("sr", sr as f32);
+        let ast = m.engine.compile(code).map_err(|e| e.to_string())?;
+        let mut input = Array::new();
+        for _ in 0..N {
+            input.push(Dynamic::from_float(0.0));
+        }
+        m.scope.set_or_push("input", input);
+        // a script that never ends is stopped, here and as it plays
+        m.engine.set_max_operations(MAX_OPERATIONS);
+        match m.engine.eval_ast_with_scope::<Array>(&mut m.scope, &ast) {
+            Ok(_) => Ok(()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
     pub fn to_boxed_nodedata(mut self, channels: usize) -> NodeData<BoxedNodeSend<N>, N> {
         self.scope.push("sr", self.sr as f32);
         NodeData::multi_chan_node(channels, BoxedNodeSend::<N>::new(self))
@@ -109,16 +137,22 @@ impl<const N: usize> Node<N> for Meta<N> {
             self.scope.set_or_push("input", arr);
             // self.engine.optimize_ast();
         }
-        let result = self
+        // susynth-glicol: a script that fails as it plays is silence for
+        // that block (it stopped the engine), and so is what it leaves out
+        output[0].iter_mut().for_each(|s| *s = 0.0);
+        let result = match self
             .engine
             .eval_ast_with_scope::<Array>(&mut self.scope, &self.ast)
-            .unwrap();
-
-        for i in 0..N {
-            output[0][i] = match result[i].as_float() {
-                Ok(v) => v,
-                _ => return (),
-            };
+        {
+            Ok(r) => r,
+            Err(_) => return,
+        };
+        for (i, v) in result.iter().take(N).enumerate() {
+            if let Ok(v) = v.as_float() {
+                if v.is_finite() {
+                    output[0][i] = v;
+                }
+            }
         }
         // self.phase += N;
     }
