@@ -896,6 +896,11 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   then the note). What made 0.13.4 fail is refused with the line and the reason instead: a
   `meta`, `expr` or `eval` script that cannot run, a pattern with no `(bars)` after it, and
   `sendpass`, which no release of Glicol has made. Nothing else sounds different.
+* **Quicker.** The same patched engine does less work for the same sound (a filter no longer
+  grinds on a sound that has ended; `seq`, `lpf` and `plate` no longer redo each sample what
+  they can do once), so about four times as many synth chains and twice as many with `plate`
+  play at once as on Glicol 0.13.4 unchanged. `susynth-glicol bench -chains` says how many
+  that is on your computer.
 * **`hpf` and `lpf`, as released or as fixed.** In every Glicol release up to 0.13.5, `hpf`
   lets the bass through, louder than it went in (a saw through `hpf 90.0 1.0` comes out
   thousands of times full scale; the limiter here holds it), and `lpf` is a little quiet.

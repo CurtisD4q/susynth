@@ -91,6 +91,9 @@ type VM struct {
 	// The notes of the last block (frame in it, chain, note, seq), what
 	// plays each seq, and the notes the last Chains call took.
 	blockNotes []blockNote
+	notesRaw   []float32 // the engine's notes of a block, as it gives them
+	mixAt      uint32    // where the last block's whole sound is, in the engine
+	mixRead    bool      // mix has it
 	voices     []voice
 	notesOut   []Note
 
@@ -314,16 +317,32 @@ func (v *VM) floats(dst []float32, ptr uint32) error {
 	if !ok {
 		return errors.New("glicol engine gave no sound")
 	}
-	for i := range dst {
-		x := math.Float32frombits(uint32(raw[4*i]) | uint32(raw[4*i+1])<<8 | uint32(raw[4*i+2])<<16 | uint32(raw[4*i+3])<<24)
-		if x != x || x > math.MaxFloat32 || x < -math.MaxFloat32 {
-			x = 0
+	if len(dst) == 0 {
+		return nil
+	}
+	if littleEndian && uintptr(unsafe.Pointer(&raw[0]))%4 == 0 {
+		// the engine's memory holds them as this computer does: one copy
+		copy(dst, unsafe.Slice((*float32)(unsafe.Pointer(&raw[0])), len(dst)))
+	} else {
+		for i := range dst {
+			dst[i] = math.Float32frombits(uint32(raw[4*i]) | uint32(raw[4*i+1])<<8 | uint32(raw[4*i+2])<<16 | uint32(raw[4*i+3])<<24)
+		}
+	}
+	for i, x := range dst {
+		if x-x != 0 { // not a number, or without end
+			dst[i] = 0
 			v.notNumbers++
 		}
-		dst[i] = x
 	}
 	return nil
 }
+
+// littleEndian reports that this computer keeps a number's low byte first,
+// as WebAssembly's memory does.
+var littleEndian = func() bool {
+	x := uint16(1)
+	return *(*byte)(unsafe.Pointer(&x)) == 1
+}()
 
 // next renders one block: the mix, and each heard chain's own sound.
 func (v *VM) next() error {
@@ -336,12 +355,8 @@ func (v *VM) next() error {
 	if err != nil {
 		return err
 	}
-	if v.mix == nil {
-		v.mix = make([]float32, 2*v.block)
-	}
-	if err := v.floats(v.mix, uint32(r[0])); err != nil {
-		return err
-	}
+	// the whole sound is read when Read wants it: Chains has each chain's
+	v.mixAt, v.mixRead = uint32(r[0]), false
 	g, err := v.generation.Call(v.ctx)
 	if err != nil {
 		return err
@@ -453,7 +468,10 @@ func (v *VM) readNotes() error {
 	if err != nil {
 		return err
 	}
-	raw := make([]float32, 4*n)
+	if cap(v.notesRaw) < 4*n {
+		v.notesRaw = make([]float32, 4*n)
+	}
+	raw := v.notesRaw[:4*n]
 	if err := v.floats(raw, uint32(p[0])); err != nil {
 		return err
 	}
@@ -515,6 +533,15 @@ func (v *VM) Read(dst []float32) error {
 			if err := v.next(); err != nil {
 				return err
 			}
+		}
+		if !v.mixRead {
+			if v.mix == nil {
+				v.mix = make([]float32, 2*v.block)
+			}
+			if err := v.floats(v.mix, v.mixAt); err != nil {
+				return err
+			}
+			v.mixRead = true
 		}
 		n := copy(dst, v.mix[2*v.pos:])
 		dst, v.pos = dst[n:], v.pos+n/2
