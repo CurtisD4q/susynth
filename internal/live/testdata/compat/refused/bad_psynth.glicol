@@ -1,0 +1,2 @@
+// refused: psynth: "x" is not a note
+o: psynth `0.0 60, x` >> mul 0.5

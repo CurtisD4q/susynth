@@ -1,0 +1,4 @@
+// Glicol's own example for squ (js/src/glicol-api.json, MIT, Qichao Lan), as written
+o: squ 440
+// fm_example: squ ~freq
+// ~freq: sin 20 >> mul 100 >> add 300

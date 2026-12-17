@@ -1,0 +1,4 @@
+// Glicol's own example for saw (js/src/glicol-api.json, MIT, Qichao Lan), as written
+o: saw 440
+// fm_example: saw ~freq
+// ~freq: sin 20 >> mul 100 >> add 300

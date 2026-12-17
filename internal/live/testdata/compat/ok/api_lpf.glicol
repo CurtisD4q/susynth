@@ -1,0 +1,2 @@
+// Glicol's own example for lpf (js/src/glicol-api.json, MIT, Qichao Lan), as written
+o: saw 440.0 >> lpf 100.0 1.0

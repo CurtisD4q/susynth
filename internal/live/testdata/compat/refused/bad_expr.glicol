@@ -1,0 +1,5 @@
+// refused: expr: "x * q" cannot be worked out
+// refused: a script has in, phase, sr, x, y, z, PI, E
+o: sin 440 >> mul 0.1
+p: sin 220
+  >> expr `x * q`

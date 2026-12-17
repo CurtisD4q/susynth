@@ -1,0 +1,2 @@
+// Glicol's own example for sp (js/src/glicol-api.json, MIT, Qichao Lan), as written
+load_samples_first_in_console: speed 1.0 >> seq 72 _60 _ _55_60 >> sp \808bd_0

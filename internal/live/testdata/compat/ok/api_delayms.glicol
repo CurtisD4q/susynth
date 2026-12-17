@@ -1,0 +1,4 @@
+// Glicol's own example for delayms (js/src/glicol-api.json, MIT, Qichao Lan), as written
+a: imp 1
+b: imp 1 >> delayms ~mod >> mul 0.6
+~mod: sin 0.2 >> mul 100 >> add 150

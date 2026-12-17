@@ -1,0 +1,2 @@
+// Glicol's own example for sn (js/src/glicol-api.json, MIT, Qichao Lan), as written
+a: seq 60 _ 60 _ >> bd 0.1; b: seq _ 60 _ 60 >> sn 0.1 >> mul 0.5

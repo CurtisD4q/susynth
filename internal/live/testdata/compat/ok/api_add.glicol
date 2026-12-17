@@ -1,0 +1,3 @@
+// Glicol's own example for add (js/src/glicol-api.json, MIT, Qichao Lan), as written
+o: sin 440.0 >> mul ~mod
+~mod: sin 0.1 >> mul 0.3 >> add 0.5

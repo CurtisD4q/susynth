@@ -1,0 +1,3 @@
+// reverb: dampening, room size, width, wet, dry. Glicol 0.13.4 reads it and
+// has the node unbuilt; it is built here (glicol/vendor/PATCHES.md)
+o: seq 60 _ 67 _ >> sawsynth 0.01 0.1 >> mul 0.3 >> reverb 0.5 0.8 1.0 0.3 0.7

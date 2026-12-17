@@ -262,19 +262,73 @@ func TestWaitForBarAndClear(t *testing.T) {
 }
 
 // A crash in Glicol (a panic, a WebAssembly trap) comes back as an error,
-// and does not take the program down. Glicol panics reading psynth's
-// script, so the code goes in as it is, past the copy that would refuse it.
+// and does not take the program down. No code is known to crash the Glicol
+// kept here, so the engine has gl_fail, which does it on purpose.
 func TestACrashIsAnError(t *testing.T) {
 	v := start(t)
-	err := v.updateRaw("a: psynth `1`")
+	_, err := v.mod.ExportedFunction("gl_fail").Call(v.ctx)
 	if err == nil {
-		err = v.Read(make([]float32, 512))
-	}
-	if err == nil {
-		t.Fatal("Glicol played psynth: find another way to crash it, so a crash stays tested")
+		t.Fatal("gl_fail did not fail")
 	}
 	if !strings.Contains(err.Error(), "unreachable") {
 		t.Fatalf("not a crash: %v", err)
+	}
+}
+
+// Code that crashed Glicol 0.13.4 is refused, each with its reason and its
+// line, and what plays carries on.
+func TestWhatCrashedIsRefused(t *testing.T) {
+	v := start(t)
+	if err := v.Update("o: sin 440 >> mul 0.5"); err != nil {
+		t.Fatal(err)
+	}
+	for code, why := range map[string]string{
+		"o: sin 440\n  >> expr `q * 2`":        "expr: ",
+		"o: psynth `0.0 60, x`":                "psynth: ",
+		"o: meta `output[999] = 1.0; output`":  "meta: its script cannot run",
+		"o: sin 440 >> sendpass ~b\n~b: sin 2": "sendpass: no release of Glicol has made it",
+		"o: saw 110 >> lpf \"300@0\" 1.0":      "lpf: a pattern says how many bars",
+		"o: sin ~f\n~f: sig \"220@0\"(0)":      "sig: a pattern lasts some part of a bar",
+	} {
+		err := v.Update(code)
+		var refused *Error
+		if !errors.As(err, &refused) || !strings.Contains(refused.Text, why) || refused.Line == 0 {
+			t.Errorf("%q: %v", code, err)
+		}
+	}
+	buf := make([]float32, 960)
+	if err := v.Read(buf); err != nil {
+		t.Fatal(err)
+	}
+	if p := peak(buf); p < 0.45 || p > 0.55 {
+		t.Errorf("what played does not carry on: peak %v", p)
+	}
+}
+
+// "// glicol: fixed" has hpf filter as Glicol fixed it; without, as every
+// release does, where the bass comes through louder than it went in.
+func TestFixedFilters(t *testing.T) {
+	level := func(code string) float64 {
+		v := start(t)
+		if err := v.Update(code); err != nil {
+			t.Fatal(err)
+		}
+		buf := make([]float32, 2*48000)
+		if err := v.Read(buf); err != nil {
+			t.Fatal(err)
+		}
+		var sum float64
+		for _, x := range buf[len(buf)/2:] {
+			sum += float64(x) * float64(x)
+		}
+		return math.Sqrt(sum / float64(len(buf)/2))
+	}
+	const code = "o: sin 50 >> mul 0.1 >> hpf 2000.0 1.0"
+	if l := level(code); l < 0.07 {
+		t.Errorf("as released, 50 Hz through hpf 2000 is %v: it was louder than it went in", l)
+	}
+	if l := level("// glicol: fixed\n" + code); l > 0.001 {
+		t.Errorf("fixed, 50 Hz through hpf 2000 is %v", l)
 	}
 }
 

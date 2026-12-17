@@ -1,0 +1,3 @@
+// Glicol's own example for delayn (js/src/glicol-api.json, MIT, Qichao Lan), as written
+a: imp 1
+b: imp 1 >> delayn 4000 >> mul 0.6

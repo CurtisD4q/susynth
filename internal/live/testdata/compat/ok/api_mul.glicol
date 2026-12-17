@@ -1,0 +1,2 @@
+// Glicol's own example for mul (js/src/glicol-api.json, MIT, Qichao Lan), as written
+o: sin 440.0 >> mul 0.1

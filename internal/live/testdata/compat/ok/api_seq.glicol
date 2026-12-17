@@ -1,0 +1,3 @@
+// Glicol's own example for seq (js/src/glicol-api.json, MIT, Qichao Lan), as written
+o: speed 1.0 >> seq 72 _72 _48 60__60 >> sawsynth 0.001 0.05 
+>> lpf 300.0 1.0

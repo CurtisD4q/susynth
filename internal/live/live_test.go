@@ -1,6 +1,8 @@
 package live
 
 import (
+	"context"
+	"github.com/susynth/susynth-glicol/internal/glicolvm"
 	"math"
 	"os"
 	"strings"
@@ -69,16 +71,23 @@ func TestRefusedCode(t *testing.T) {
 	}
 }
 
-// Code that makes Glicol itself fail (psynth with a script) is
-// refused with that reason, tried on the second copy first, and nothing is
-// heard.
-func TestCodeThatMakesGlicolFailIsRefused(t *testing.T) {
-	out, notes, _ := render(t, "a: psynth `1`", 0.1)
-	if len(notes) != 1 || notes[0].Kind != "err" || !strings.Contains(notes[0].Text, "psynth but cannot play it") || notes[0].Line != 1 {
-		t.Fatalf("%+v", notes)
-	}
-	if len(out) != 0 {
-		t.Fatal("code that made Glicol fail was rendered")
+// Code that used to make Glicol itself fail (a psynth pattern, an expr or
+// meta script it cannot read, sendpass) is refused with the line and the
+// reason, and nothing is heard.
+func TestCodeGlicolCannotMakeIsRefused(t *testing.T) {
+	for code, why := range map[string]string{
+		"b: sin 220 >> mul 0.1\na: psynth `1`":                      "psynth: \"1\" is not a note",
+		"b: sin 220 >> mul 0.1\na: sin 1 >> expr `q`":               "expr: \"q\" cannot be worked out",
+		"b: sin 220 >> mul 0.1\na: meta `1 +`":                      "meta: its script cannot run",
+		"b: sin 220 >> mul 0.1\na: sin 1 >> sendpass ~b\n~b: sin 2": "Instead: use the ~chain itself",
+	} {
+		out, notes, _ := render(t, code, 0.1)
+		if len(notes) != 1 || notes[0].Kind != "err" || !strings.Contains(notes[0].Text, why) || notes[0].Line != 2 {
+			t.Errorf("%q: %+v", code, notes)
+		}
+		if len(out) != 0 {
+			t.Errorf("%q was rendered", code)
+		}
 	}
 }
 
@@ -227,5 +236,47 @@ func TestInputWithNoInputSaysSo(t *testing.T) {
 		if n.Warn {
 			t.Fatalf("%+v", notes)
 		}
+	}
+}
+
+// hpf as every Glicol release has it lets the bass through thousands of
+// times louder than it went in (Glicol's issue 195: a saw through hpf 90).
+// The limiter holds what is heard under full scale, and the fix, asked for
+// with "// glicol: fixed", makes it an ordinary sound.
+func TestTheLimiterHoldsAFilterThatBlowsUp(t *testing.T) {
+	const blast = "o: saw 55 >> hpf 90.0 1.0"
+	vm, err := glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: 120, Seed: 42, CacheDir: testCache})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer vm.Close()
+	if err := vm.Update(blast); err != nil {
+		t.Fatal(err)
+	}
+	raw := make([]float32, 2*engine.SampleRate)
+	if err := vm.Read(raw); err != nil {
+		t.Fatal(err)
+	}
+	if p := peak(raw); p < 100 {
+		t.Fatalf("Glicol's own sound peaks at %v: the filter no longer blows up, so this tests nothing", p)
+	}
+	out, notes, _ := render(t, blast, 2)
+	for _, n := range notes {
+		if n.Kind == "err" {
+			t.Fatal(n.Text)
+		}
+	}
+	if p := peak(out); !(p < 1) || p < 0.5 {
+		t.Errorf("heard, it peaks at %v: want it held just under full scale", p)
+	}
+	if err := vm.Update("// glicol: fixed\n" + blast); err != nil {
+		t.Fatal(err)
+	}
+	vm.Read(raw) // the blast dies away
+	if err := vm.Read(raw); err != nil {
+		t.Fatal(err)
+	}
+	if p := peak(raw); p > 3 || p < 0.5 {
+		t.Errorf("fixed, Glicol's own sound peaks at %v: want about a saw's", p)
 	}
 }

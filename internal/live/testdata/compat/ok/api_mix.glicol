@@ -1,0 +1,5 @@
+// Glicol's own example for mix (js/src/glicol-api.json, MIT, Qichao Lan), as written
+~t1: sin 440;
+~t2: sin 330;
+~d1: sin 550;
+out: mix ~t.. ~d.. >> mul 0.3

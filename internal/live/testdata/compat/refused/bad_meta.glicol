@@ -1,0 +1,6 @@
+// refused: meta: its script cannot run
+o: meta `
+    output.pad(128, 0.0);
+    output[128] = 1.0;
+    output
+` >> mul 0.2

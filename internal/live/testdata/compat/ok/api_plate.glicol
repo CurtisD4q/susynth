@@ -1,0 +1,2 @@
+// Glicol's own example for plate (js/src/glicol-api.json, MIT, Qichao Lan), as written
+out: seq 60 _60 _60 _60 >> sp \sid >> plate 0.1

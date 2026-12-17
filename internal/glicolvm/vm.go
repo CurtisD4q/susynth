@@ -20,6 +20,7 @@ import (
 	"strings"
 	"unsafe"
 
+	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
@@ -52,6 +53,8 @@ type VM struct {
 
 	alloc, free, update, errPtr, process, setBPM, addSample    api.Function
 	clear, waitBar, generation, chainCount, namesPtr, namesLen api.Function
+	fixedFilters                                               api.Function
+	fixed                                                      bool // hpf and lpf as fixed (Update)
 	tapsPtr, noteCount, notesPtr, voicesPtr, voicesLen         api.Function
 	inputPtr, send                                             api.Function
 
@@ -166,7 +169,7 @@ func New(ctx context.Context, o Options) (*VM, error) {
 		"gl_chain_count": &v.chainCount, "gl_chain_names": &v.namesPtr, "gl_chain_names_len": &v.namesLen,
 		"gl_taps": &v.tapsPtr, "gl_note_count": &v.noteCount, "gl_notes": &v.notesPtr,
 		"gl_voices": &v.voicesPtr, "gl_voices_len": &v.voicesLen,
-		"gl_input": &v.inputPtr, "gl_send": &v.send,
+		"gl_input": &v.inputPtr, "gl_send": &v.send, "gl_fixed_filters": &v.fixedFilters,
 	} {
 		if *f = mod.ExportedFunction(name); *f == nil {
 			rt.Close(ctx)
@@ -212,11 +215,23 @@ func (v *VM) put(b []byte) (ptr uint32, err error) {
 // Update gives Glicol new code. Code it cannot play is refused with an
 // *Error, and what was playing carries on.
 func (v *VM) Update(code string) error {
+	fixed := glicol.FixedFilters(code)
 	code, moved := portable(code)
 	if err := v.updateRaw(code); err != nil {
 		return err
 	}
 	v.panMoved = moved
+	// "// glicol: fixed": hpf and lpf as Glicol has fixed them
+	if fixed != v.fixed {
+		var on uint64
+		if fixed {
+			on = 1
+		}
+		if _, err := v.fixedFilters.Call(v.ctx, on); err != nil {
+			return err
+		}
+		v.fixed = fixed
+	}
 	return nil
 }
 

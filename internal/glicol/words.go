@@ -227,49 +227,17 @@ func distance(a, b string) int {
 	return prev[len(rb)]
 }
 
-// unworking are nodes Glicol 0.13.4's grammar takes but its engine panics
-// on (reverb and expr are "not implemented", sendpass panics in the parser,
-// psynth reading its script), with what to write instead.
-var unworking = []struct{ node, instead string }{
-	{"reverb", "plate 0.3 is Glicol's reverb, or // CHAIN through reverb room 0.8 puts a built-in one on it"},
-	{"expr", "meta, with the same script"},
-	{"sendpass", "use the ~chain itself where it is wanted, or mix ~a ~b"},
-	{"psynth", "a seq and a synth after it: seq 60 _ 64 _ >> sawsynth 0.01 0.2"},
-	{"p_synth", "a seq and a synth after it: seq 60 _ 64 _ >> sawsynth 0.01 0.2"},
-	{"pattern_synth", "a seq and a synth after it: seq 60 _ 64 _ >> sawsynth 0.01 0.2"},
+// advice is what to write in place of a node Glicol's engine refuses,
+// said after its own reason.
+var advice = map[string]string{
+	"sendpass": "use the ~chain itself where it is wanted, or mix ~a ~b",
 }
 
-var unworkingNode = func() *regexp.Regexp {
-	var names []string
-	for _, u := range unworking {
-		names = append(names, u.node)
+// Advise adds, to the engine's refusal of a node ("sendpass: why"), what
+// to write instead, where there is something.
+func Advise(msg string) string {
+	if node, _, ok := strings.Cut(msg, ": "); ok && advice[node] != "" {
+		return msg + ". Instead: " + advice[node]
 	}
-	return regexp.MustCompile(`(^|[\s:>])(` + strings.Join(names, "|") + `)(\s|$)`)
-}()
-
-// Unworking finds the first node in code that Glicol 0.13.4 cannot play
-// though it reads it, outside comments and scripts between backticks: its
-// name, its line (from 1) and what to write instead. It says why Glicol
-// failed on code in words the person can act on.
-func Unworking(code string) (node string, line int, instead string) {
-	inTick := false
-	for i, l := range strings.Split(code, "\n") {
-		var outside strings.Builder
-		for _, part := range strings.SplitAfter(l, "`") {
-			if !inTick {
-				outside.WriteString(strings.TrimSuffix(part, "`"))
-			}
-			if strings.HasSuffix(part, "`") {
-				inTick = !inTick
-			}
-		}
-		if m := unworkingNode.FindStringSubmatch(stripComment(outside.String())); m != nil {
-			for _, u := range unworking {
-				if u.node == m[2] {
-					return u.node, i + 1, u.instead
-				}
-			}
-		}
-	}
-	return "", 0, ""
+	return msg
 }

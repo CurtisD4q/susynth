@@ -1,0 +1,4 @@
+// refused: sendpass: no release of Glicol has made it
+// refused: Instead: use the ~chain itself where it is wanted, or mix ~a ~b
+o: sin 440 >> mul 0.1 >> sendpass ~b
+~b: sin 2

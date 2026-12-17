@@ -1,0 +1,2 @@
+// Glicol's own example for squsynth (js/src/glicol-api.json, MIT, Qichao Lan), as written
+out: seq 33 _33 _33 _33 >> squsynth 0.01 0.1

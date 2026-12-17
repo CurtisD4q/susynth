@@ -1,3 +1,0 @@
-// refused: Glicol 0.13.4 reads sendpass but cannot play it
-o: sin 440 >> mul 0.1 >> sendpass ~b
-~b: sin 2

@@ -1,0 +1,2 @@
+// refused: lpf: a pattern says how many bars it lasts, after it: "300@0 2000@0.5"(1)
+o: saw 110 >> lpf "300@0 2000@0.5" 1.0 >> mul 0.1

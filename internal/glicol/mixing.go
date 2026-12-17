@@ -201,7 +201,7 @@ type Mistake struct {
 // sent to that the set does not make, a chain that is not heard, an
 // effect that is not one, an option without its number.
 func Mistakes(code string) []Mistake {
-	var out []Mistake
+	out := engineMistakes(code)
 	heard := HeardSet(code)
 	buses := map[string]bool{}
 	for _, b := range Buses(code) {

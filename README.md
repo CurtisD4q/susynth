@@ -888,6 +888,20 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   JavaScript's values moved the code about.
 * **Refused rather than failing:** code that would make the engine fail is refused before it
   is heard, and samples that are not numbers are played as silence.
+* **A patched Glicol.** The engine is built from Glicol 0.13.4's source, kept in
+  `glicol/vendor` with a few changes (`glicol/vendor/PATCHES.md` lists each and why). Three
+  nodes that 0.13.4 reads and fails on play here: `reverb` (Freeverb: `reverb 0.5 0.8 1.0 0.3
+  0.7` is dampening, room size, width, wet and dry), `expr` (arithmetic on each sample: ``expr
+  `in * 0.5` ``) and `psynth` with any tempo (``psynth `0.0 60, 0.5 67` ``: where in the bar,
+  then the note). What made 0.13.4 fail is refused with the line and the reason instead: a
+  `meta`, `expr` or `eval` script that cannot run, a pattern with no `(bars)` after it, and
+  `sendpass`, which no release of Glicol has made. Nothing else sounds different.
+* **`hpf` and `lpf`, as released or as fixed.** In every Glicol release up to 0.13.5, `hpf`
+  lets the bass through, louder than it went in (a saw through `hpf 90.0 1.0` comes out
+  thousands of times full scale; the limiter here holds it), and `lpf` is a little quiet.
+  Glicol fixed both in December 2026. Code written before then was heard with the fault, so
+  it plays that way here unless the set has a line `// glicol: fixed`, which turns the fix on
+  for that set.
 * **0.13.4, as glicol.org, not newer Glicol:** 0.13.5 leaves the right side silent when a sound
   is scaled by an envelope (`mul ~env`) and fails on `pan` with a number, and the main branch
   at the time of writing plays only the first step of a `seq`.
@@ -971,7 +985,9 @@ make dist     # archives for linux amd64/arm64, macOS amd64/arm64, windows amd64
 make test     # vet + tests
 ```
 
-**Glicol's engine** is the Rust crate in `glicol/`, around Glicol 0.13.4. The `glicol`
+**Glicol's engine** is the Rust crate in `glicol/`, around Glicol 0.13.4, whose source is in
+`glicol/vendor` with the changes `glicol/vendor/PATCHES.md` lists (each has a test in
+`glicol/src/lib.rs`). The `glicol`
 workflow tests it, builds it for WebAssembly and commits the result as
 `internal/glicolvm/glicol.wasm.gz` (with `glicol.wasm.src`, which says what it was built from,
 so it is rebuilt only when its source changes). Building the program needs no Rust.

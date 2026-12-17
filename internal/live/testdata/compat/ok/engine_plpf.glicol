@@ -1,0 +1,2 @@
+// Glicol's own example plpf.rs (rs/main/examples, MIT, Qichao Lan): a filter that steps through a pattern
+o: saw 400 >> lpf "100@0.0 200@0.5"(1) 1.0 >> mul 0.2

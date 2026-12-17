@@ -19,6 +19,7 @@
   ▾ Synths                                                                                                                                                    │
     sawsynth             a saw note for each step of a seq; attack and decay in seconds                                                              ▶ preview│
     squsynth             a square note for each step of a seq                                                                                        ▶ preview│
+    psynth               a saw note at places in the bar, with no seq: each is where (0 up to 1) and the MIDI note, with commas between              ▶ preview│
     trisynth             a triangle note for each step of a seq                                                                                      ▶ preview│
                                                                                                                                                               │
   ▾ Drums                                                                                                                                                     │
@@ -30,14 +31,13 @@
     lpf                  low-pass filter: cutoff in Hz (or a ~chain), then Q                                                                         ▶ preview│
     hpf                  high-pass filter: cutoff in Hz, then Q                                                                                      ▶ preview│
     meta                 a node you write, as a Rhai script between backticks: fill output (128 samples a block); input is what comes in, phase, s…  ▶ preview│
+    reverb               Freeverb: dampening, room size, width, wet and dry, each 0 to 1                                                             ▶ preview│
+    expr                 arithmetic on each sample, between backticks: in is the input; sin(), max(), min(), abs() and the like work                 ▶ preview│
+    eval                 as expr, with lines that keep a value (name := arithmetic;) before the last, which is the sound; phase counts samples, sr…  ▶ preview│
     plate                plate reverb; its number is how much                                                                                        ▶ preview│
     delayms              delays a chain by milliseconds; mix it with the chain for an echo                                                           ▶ preview│
     envperc              a percussive envelope, attack and decay, started by each click                                                              ▶ preview│
     onepole              a gentle low-pass: near 1 is darker                                                                                         ▶ preview│
-    apfmsgain            an all-pass filter: delay in milliseconds, then gain; smears and colours                                                    ▶ preview│
-    delayn               delays a chain by a number of samples (48000 is a second)                                                                   ▶ preview│
-    adsr                 attack, decay, sustain level and release, held while its input is above 0                                                   ▶ preview│
-                                                                                                                                                              │
 
   the sound itself: a wave at a pitch in Hz
   Enter or ←→ opens and folds this group

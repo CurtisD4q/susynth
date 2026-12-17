@@ -1,0 +1,4 @@
+// glicol: fixed
+// hpf and lpf as Glicol fixed them in December 2026: the bass is filtered out
+thin: saw 110 >> hpf 3000.0 1.0 >> mul 0.3
+warm: saw 110 >> lpf 400.0 1.0 >> mul 0.2

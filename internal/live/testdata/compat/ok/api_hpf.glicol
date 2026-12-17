@@ -1,0 +1,2 @@
+// Glicol's own example for hpf (js/src/glicol-api.json, MIT, Qichao Lan), as written
+o: saw 440.0 >> hpf 1000.0 1.0

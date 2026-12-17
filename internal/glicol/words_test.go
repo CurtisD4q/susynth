@@ -1,6 +1,9 @@
 package glicol
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestExplain(t *testing.T) {
 	for _, c := range []struct {
@@ -33,22 +36,24 @@ func TestExplain(t *testing.T) {
 	}
 }
 
-func TestUnworking(t *testing.T) {
-	for _, c := range []struct {
-		code, node string
-		line       int
-	}{
-		{"o: saw 220 >> reverb 0.5 0.5 0.1 0.9 0.5", "reverb", 1},
-		{"o: sin 440\n~x: sin 1 >> expr `x*0.1`", "expr", 2},
-		{"o: sin 440 >> mul 0.1 >> sendpass ~b", "sendpass", 1},
-		{"o: sin 440 // reverb 1 2 3 4 5", "", 0},            // in a comment
-		{"o: meta `\n  reverb 1\n` >> mul 0.1", "", 0},       // in a script
-		{"o: sin 440 >> mul ~reverb\n~reverb: sin 1", "", 0}, // a chain's name
-		{"// bus space reverb room 0.8\no: sin 440", "", 0},  // the built-in effect
-	} {
-		node, line, _ := Unworking(c.code)
-		if node != c.node || line != c.line {
-			t.Errorf("%q: %q on line %d, want %q on %d", c.code, node, line, c.node, c.line)
-		}
+func TestAdvise(t *testing.T) {
+	if got := Advise("sendpass: no release of Glicol has made it"); !strings.HasSuffix(got, "Instead: use the ~chain itself where it is wanted, or mix ~a ~b") {
+		t.Error(got)
+	}
+	if got := Advise("expr: \"q\" cannot be worked out"); got != "expr: \"q\" cannot be worked out" {
+		t.Error(got)
+	}
+}
+
+func TestFixedFilters(t *testing.T) {
+	if !FixedFilters("// bpm 120\n  // glicol: fixed\no: sin 440") || !FixedFilters("//glicol:Fixed") {
+		t.Error("// glicol: fixed is not read")
+	}
+	if FixedFilters("o: sin 440 // glicol: fixed") || FixedFilters("// glicol fixed") || FixedFilters("o: sin 440") {
+		t.Error("fixed filters with no // glicol: fixed line")
+	}
+	m := Mistakes("// glicol: 0.14\no: sin 440")
+	if len(m) != 1 || m[0].Line != 1 || !strings.Contains(m[0].Text, "0.14 is not known") {
+		t.Errorf("%v", m)
 	}
 }

@@ -1,0 +1,2 @@
+// Glicol's own example for hh (js/src/glicol-api.json, MIT, Qichao Lan), as written
+c: speed 8.0 >> seq 60 >> hh 0.03

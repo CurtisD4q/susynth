@@ -1,0 +1,5 @@
+// expr and eval: arithmetic on each sample. in is the input, phase counts
+// samples, and a name := value; line keeps a value for the lines after it
+half: sin 440 >> expr `in * 0.2`
+tone: eval `w := 2 * pi() * 330 / sr; sin(w * phase) * 0.1`
+clip: saw 110 >> expr `max(-0.2, min(0.2, in * 4))`

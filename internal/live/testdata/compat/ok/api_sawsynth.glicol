@@ -1,0 +1,2 @@
+// Glicol's own example for sawsynth (js/src/glicol-api.json, MIT, Qichao Lan), as written
+out: seq 33 _33 _33 _33 >> sawsynth 0.01 0.1

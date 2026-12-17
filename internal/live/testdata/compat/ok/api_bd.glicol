@@ -1,0 +1,2 @@
+// Glicol's own example for bd (js/src/glicol-api.json, MIT, Qichao Lan), as written
+out: seq 60 60 60 60 >> bd 0.3

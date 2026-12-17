@@ -1,0 +1,2 @@
+// Glicol's own example for noiz (js/src/glicol-api.json, MIT, Qichao Lan), as written
+o: noiz 42 >> mul 0.1
