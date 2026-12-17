@@ -177,3 +177,20 @@ func TestOnlyASavedSetIsReopened(t *testing.T) {
 		t.Fatal("a saved set is")
 	}
 }
+
+// Names that differ in an accented letter complete to what they share,
+// never to half of the letter.
+func TestTabKeepsLettersWhole(t *testing.T) {
+	home := isolate(t)
+	write(t, filepath.Join(home, "é.glicol"), "a: sin 220\n")
+	write(t, filepath.Join(home, "è.glicol"), "a: sin 220\n")
+	got, fits := complete("~/")
+	if got != "~/" || len(fits) != 2 {
+		t.Errorf("~/ completes to %q, %v", got, fits)
+	}
+	write(t, filepath.Join(home, "café-a.glicol"), "")
+	write(t, filepath.Join(home, "café-b.glicol"), "")
+	if got, _ := complete("~/ca"); got != "~/café-" {
+		t.Errorf("~/ca completes to %q", got)
+	}
+}

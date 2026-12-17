@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"regexp"
+	"runtime/metrics"
 	"sort"
 	"strconv"
 	"strings"
@@ -33,6 +34,48 @@ var piece = regexp.MustCompile(`(?s)##.*?#`)
 
 // Limit is how long one run's JavaScript may take, all pieces together.
 const Limit = 2 * time.Second
+
+// MemoryLimit is how much more memory one run's JavaScript may take, all
+// pieces together: a set from anywhere must not be able to take the
+// computer's.
+const MemoryLimit = 256 << 20
+
+// maxDepth is how deep its functions may call one another.
+const maxDepth = 10000
+
+// maxValue is the longest text a piece may put in the code.
+const maxValue = 64 << 10
+
+// watch stops the JavaScript when it has run for Limit, or taken
+// MemoryLimit more memory than when it began; the function it gives stops
+// the watching.
+func (r *runner) watch() func() {
+	heap := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}}
+	metrics.Read(heap)
+	start := heap[0].Value.Uint64()
+	done := make(chan struct{})
+	go func() {
+		tick := time.NewTicker(20 * time.Millisecond)
+		defer tick.Stop()
+		end := time.After(Limit)
+		for {
+			select {
+			case <-done:
+				return
+			case <-end:
+				r.vm.Interrupt("it ran longer than " + Limit.String())
+				return
+			case <-tick.C:
+				metrics.Read(heap)
+				if now := heap[0].Value.Uint64(); now > start && now-start > MemoryLimit {
+					r.vm.Interrupt(fmt.Sprintf("it took more than %d MB of memory", MemoryLimit>>20))
+					return
+				}
+			}
+		}
+	}()
+	return func() { close(done) }
+}
 
 // Note is something the JavaScript said: a warning (it threw, or a helper
 // was given the wrong thing) or what it logged. Line counts from 1 in the
@@ -52,6 +95,8 @@ type Result struct {
 	BPM float64
 	// Amp is the last trackAmp; 0 when it was not called
 	Amp float64
+	// Map takes places in Code to where they were written
+	Map *Map
 }
 
 // Has says whether code has any JavaScript for Run to do.
@@ -65,17 +110,23 @@ func Run(code string, samples []string) Result {
 		return Result{Code: code}
 	}
 	r := &runner{vm: goja.New(), samples: samples}
+	r.vm.SetMaxCallStackSize(maxDepth)
 	r.setup()
-	timer := time.AfterFunc(Limit, func() { r.vm.Interrupt("it ran longer than " + Limit.String()) })
-	defer timer.Stop()
+	defer r.watch()()
 
 	var b strings.Builder
+	where := &Map{lines: strings.Split(code, "\n")}
 	last := 0
+	in, at := Pos{1, 0}, Pos{1, 0} // where code[last] is, and b's end
 	for _, m := range piece.FindAllStringIndex(code, -1) {
 		b.WriteString(code[last:m[0]])
-		r.line = 1 + strings.Count(code[:m[0]], "\n")
-		b.WriteString(r.piece(code[m[0]:m[1]]))
-		last = m[1]
+		in, at = in.after(code[last:m[0]]), at.after(code[last:m[0]])
+		r.line = in.Line
+		v := r.piece(code[m[0]:m[1]])
+		b.WriteString(v)
+		e := edit{out0: at, out1: at.after(v), in0: in, in1: in.after(code[m[0]:m[1]])}
+		where.edits = append(where.edits, e)
+		in, at, last = e.in1, e.out1, m[1]
 	}
 	b.WriteString(code[last:])
 	out := b.String()
@@ -87,7 +138,7 @@ func Run(code string, samples []string) Result {
 		}
 		out += "// bpm " + strconv.FormatFloat(r.bpm, 'f', -1, 64) + "\n"
 	}
-	return Result{Code: out, Notes: r.notes, BPM: r.bpm, Amp: r.amp}
+	return Result{Code: out, Notes: r.notes, BPM: r.bpm, Amp: r.amp, Map: where}
 }
 
 type runner struct {
@@ -126,7 +177,11 @@ func (r *runner) piece(p string) string {
 	if v == nil || goja.IsUndefined(v) {
 		return ""
 	}
-	return v.String()
+	if out := v.String(); len(out) <= maxValue {
+		return out
+	}
+	r.say(true, fmt.Sprintf("JavaScript gave more than %d KB of code, so it is left out", maxValue>>10))
+	return ""
 }
 
 func (r *runner) setup() {

@@ -132,7 +132,7 @@ To **run** a prebuilt binary:
 | Operating system | Yes | Linux (x86-64 or ARM64): where susynth-glicol is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
-| Disk space | Yes | About 22 MB for the program (Glicol's samples are built in), plus about 40 MB of cache, made when it is installed: Glicol's engine compiled for this computer. |
+| Disk space | Yes | About 24 MB for the program (Glicol's samples are built in), plus about 40 MB of cache, made when it is installed: Glicol's engine compiled for this computer. |
 | Rust, a browser, Glicol | No | Glicol's engine is built in. No other music software is needed. |
 | Your own samples | Optional | `.wav` or `.flac` files in the samples folder. |
 | Plug-ins | Optional | CLAP plug-ins (Linux, macOS) and VST3 plug-ins (Linux). |
@@ -882,7 +882,9 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   `s()`, `s(42)`, `s(0, 20)` and `s("in")` pick a sample's name (from Glicol's samples in
   alphabetical order, then your banks; glicol.org's order is the order they happen to load in),
   and `r()` is `Math.random()`. The JavaScript can make code and nothing else: it has no
-  network or files, and a run that takes over two seconds is stopped.
+  network or files, and a run that takes over two seconds or 256 MB of memory is stopped.
+  What lights up as it plays, and the line an error names, is where you wrote it, though the
+  JavaScript's values moved the code about.
 * **Refused rather than failing:** code that would make the engine fail is refused before it
   is heard, and samples that are not numbers are played as silence.
 * **0.13.4, as glicol.org, not newer Glicol:** 0.13.5 leaves the right side silent when a sound

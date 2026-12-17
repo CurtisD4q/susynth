@@ -153,8 +153,9 @@ func extend(typed, prefix string, names []string, isDir map[string]bool) (string
 	sort.Strings(names)
 	common := names[0]
 	for _, n := range names[1:] {
-		for !strings.HasPrefix(n, common) {
-			common = common[:len(common)-1]
+		for !strings.HasPrefix(n, common) { // a letter at a time, never half of one
+			_, size := utf8.DecodeLastRuneInString(common)
+			common = common[:len(common)-size]
 		}
 	}
 	out := prefix + common

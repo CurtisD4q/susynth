@@ -9,6 +9,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/glicoljs"
 	"github.com/susynth/susynth-glicol/internal/glicolvm"
 )
 
@@ -25,6 +26,7 @@ type feed struct {
 	clear   bool              // forget the code and start the clock again, before the next block
 	code    *string           // new code for the next block
 	rename  map[string]string // chains renamed by that code: their sound until it is in
+	back    *glicoljs.Map     // where that code's places were written (its ##...# moved them)
 	samples []sample          // the samples it names
 	has     map[string]bool
 	order   []string
@@ -159,13 +161,13 @@ func (f *feed) setWaitBar(wait bool) {
 // setCodeRenaming is setCode for code that renames chains that play now
 // (a set being mixed out): until it is taken in, from's sound is to's.
 // run is the run the code came from, for lighting it as it plays.
-func (f *feed) setCodeRenaming(code string, samples []sample, rename map[string]string, run int) {
+func (f *feed) setCodeRenaming(code string, samples []sample, rename map[string]string, run int, back *glicoljs.Map) {
 	order := glicol.Heard(code)
 	for i, n := range order {
 		order[i] = trackName(n)
 	}
 	f.mu.Lock()
-	f.code, f.order, f.samples, f.rename, f.codeRun = &code, order, samples, rename, run
+	f.code, f.order, f.samples, f.rename, f.codeRun, f.back = &code, order, samples, rename, run, back
 	f.mu.Unlock()
 }
 
@@ -428,7 +430,7 @@ func (f *feed) prepare() error {
 			if f.rename != nil {
 				f.vm.RenameUntilTaken(f.rename)
 			}
-			f.nextSteps, f.nextRun, f.nextAt = glicol.SeqSteps(code), f.codeRun, f.takenAt()
+			f.nextSteps, f.nextRun, f.nextAt = stepsBack(glicol.SeqSteps(code), f.back), f.codeRun, f.takenAt()
 		}
 		f.rename = nil
 	}
@@ -446,4 +448,26 @@ func (f *feed) prepare() error {
 	}
 	f.sends = f.sends[:0]
 	return nil
+}
+
+// stepsBack is steps with each place where it was written, before its
+// ##...# JavaScript ran (back), so the step that lights is the one the
+// person reads.
+func stepsBack(steps map[string]glicol.Steps, back *glicoljs.Map) map[string]glicol.Steps {
+	if back == nil {
+		return steps
+	}
+	span := func(s glicol.Span) glicol.Span {
+		s.Line, s.From, s.To, s.Text = back.Span(s.Line, s.From, s.To, s.Text)
+		return s
+	}
+	for name, st := range steps {
+		st.Name = span(st.Name)
+		st.Steps = append([]glicol.Step(nil), st.Steps...)
+		for i := range st.Steps {
+			st.Steps[i].Span = span(st.Steps[i].Span)
+		}
+		steps[name] = st
+	}
+	return steps
 }

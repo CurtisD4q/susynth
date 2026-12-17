@@ -117,3 +117,60 @@ func TestNoWayOut(t *testing.T) {
 		}
 	}
 }
+
+// What lights up, and the line an error names, is where it was written.
+func TestMapTakesPlacesBack(t *testing.T) {
+	code := "// bpm 120\n##\nwindow.n = 60;\nreturn \"\"\n#\nkick: seq ##n# _ ##n# _ >> sp \\808bd\nbass: speed ##400/120# >> seq 36\n"
+	res := Run(code, nil)
+	out := strings.Split(res.Code, "\n")
+	if out[2] != "kick: seq 60 _ 60 _ >> sp \\808bd" {
+		t.Fatalf("code: %q", res.Code)
+	}
+	m := res.Map
+	if m.Line(1) != 1 || m.Line(3) != 6 || m.Line(4) != 7 {
+		t.Errorf("lines: 1→%d 3→%d 4→%d, want 1 6 7", m.Line(1), m.Line(3), m.Line(4))
+	}
+	// the first 60 is ##n# at 10-14; the second at 17-21; sp after them moved
+	for _, c := range []struct {
+		from, to   int
+		text       string
+		wl, wf, wt int
+		wtext      string
+	}{
+		{10, 12, "60", 6, 10, 14, "##n#"},
+		{15, 17, "60", 6, 17, 21, "##n#"},
+		{0, 4, "kick", 6, 0, 4, "kick"},
+		{18, 19, "_", 6, 22, 23, "_"},
+	} {
+		l, f, to, text := m.Span(3, c.from, c.to, c.text)
+		if l != c.wl || f != c.wf || to != c.wt || text != c.wtext {
+			t.Errorf("%d-%d %q: %d:%d-%d %q, want %d:%d-%d %q", c.from, c.to, c.text, l, f, to, text, c.wl, c.wf, c.wt, c.wtext)
+		}
+	}
+	// after a longer value on the same line, a step is still where it was written
+	line := out[3]
+	at := strings.Index(line, "36")
+	l, f, to, _ := m.Span(4, at, at+2, "36")
+	if l != 7 || code[strings.Index(code, "bass"):][f:to] != "36" {
+		t.Errorf("36 is at %d:%d-%d", l, f, to)
+	}
+	var none *Map
+	if none.Line(5) != 5 {
+		t.Error("a nil Map moves lines")
+	}
+}
+
+// JavaScript that would take the computer's memory, or call itself without
+// end, is stopped, and the code plays without it.
+func TestJavaScriptCannotTakeTheComputer(t *testing.T) {
+	for _, js := range []string{
+		`##let a = []; for (;;) { a.push("x".repeat(1 << 20)) }#`,
+		`##function f() { return f() }; return f()#`,
+		`##return "x".repeat(1 << 20)#`,
+	} {
+		res := Run("o: sin 220 >> mul 0.1\n// "+js+"\n", nil)
+		if !strings.HasPrefix(res.Code, "o: sin 220") || len(res.Code) > 100 || len(res.Notes) == 0 {
+			t.Errorf("%s: %d bytes, %v", js, len(res.Code), res.Notes)
+		}
+	}
+}

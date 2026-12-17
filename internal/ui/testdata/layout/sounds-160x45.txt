@@ -29,6 +29,7 @@
   ▾ Effects                                                                                                                                                   │
     lpf                  low-pass filter: cutoff in Hz (or a ~chain), then Q                                                                         ▶ preview│
     hpf                  high-pass filter: cutoff in Hz, then Q                                                                                      ▶ preview│
+    meta                 a node you write, as a Rhai script between backticks: fill output (128 samples a block); input is what comes in, phase, s…  ▶ preview│
     plate                plate reverb; its number is how much                                                                                        ▶ preview│
     delayms              delays a chain by milliseconds; mix it with the chain for an echo                                                           ▶ preview│
     envperc              a percussive envelope, attack and decay, started by each click                                                              ▶ preview│
@@ -37,7 +38,6 @@
     delayn               delays a chain by a number of samples (48000 is a second)                                                                   ▶ preview│
     adsr                 attack, decay, sustain level and release, held while its input is above 0                                                   ▶ preview│
                                                                                                                                                               │
-  ▾ Mixing                                                                                                                                                    │
 
   the sound itself: a wave at a pitch in Hz
   Enter or ←→ opens and folds this group

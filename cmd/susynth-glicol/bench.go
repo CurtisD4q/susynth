@@ -39,6 +39,7 @@ func bench(args []string) int {
 	if !ok {
 		return 1
 	}
+	code = withJS(in, code)
 	cache := paths.CacheDir()
 	if *cold {
 		dir, err := os.MkdirTemp("", "susynth-glicol-bench")

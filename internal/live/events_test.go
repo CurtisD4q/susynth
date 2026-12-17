@@ -24,3 +24,23 @@ func TestEvents(t *testing.T) {
 		}
 	}
 }
+
+// A set's ##...# JavaScript moves its code about as it runs; what lights
+// up, and the line a refusal names, is still where it is written.
+func TestJavaScriptKeepsPlaces(t *testing.T) {
+	code := "##\nwindow.n = 60;\nreturn \"\"\n#\nkick: seq ##n# _ ##n# _ >> sp \\808bd >> mul 0.5\n"
+	lines, err := Events(engine.New(), testCache, code, 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := strings.Join(lines, "\n")
+	if !strings.Contains(all, "lights 5:10-14 ##n#") || !strings.Contains(all, "lights 5:17-21 ##n#") {
+		t.Errorf("the steps light elsewhere:\n%s", all)
+	}
+	s := New(engine.New(), testCache)
+	defer s.Close()
+	ns := s.Check("##\nwindow.n = 1;\nreturn \"\"\n#\na: sin ##n*220# >> nosuch 3\n")
+	if len(ns) == 0 || ns[0].Line != 5 {
+		t.Errorf("the refusal names line %v, want 5", ns)
+	}
+}

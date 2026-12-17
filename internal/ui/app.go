@@ -1057,7 +1057,7 @@ func (a *App) loadSet(name string) {
 	if !inSetsFolder(p) {
 		from = " from " + shortPath(filepath.Dir(p))
 	}
-	a.say("loaded "+a.setName+from+" — ^E runs a block, Alt+Enter runs everything", false)
+	a.say("loaded "+a.setName+from+" — Alt+Enter (or ^E) runs it", false)
 }
 
 func (a *App) listSets() string {

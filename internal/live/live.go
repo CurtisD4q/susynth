@@ -19,6 +19,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/glicoljs"
 	"github.com/susynth/susynth-glicol/internal/glicolvm"
 	"github.com/susynth/susynth-glicol/internal/instruments"
 	"github.com/susynth/susynth-glicol/internal/paths"
@@ -59,6 +60,8 @@ type Seq struct {
 	Eng *engine.Engine
 
 	inputNoted atomic.Bool // the log has said ~input plays nothing, since it last did
+
+	back *glicoljs.Map // where the running code's places were written (WithJS), under mu
 
 	presetMu  sync.Mutex
 	presets   map[string]string  // by plug-in: the preset the code last loaded (usePlugs)
@@ -235,6 +238,7 @@ func (s *Seq) Start(ctx context.Context) {
 
 func (s *Seq) note(n Note) {
 	s.mu.Lock()
+	n.Line = s.back.Line(n.Line)
 	s.notes = append(s.notes, n)
 	if len(s.notes) > 200 {
 		s.notes = s.notes[len(s.notes)-200:]
@@ -494,7 +498,10 @@ func refusal(code string, err error) Note {
 
 func (s *Seq) run(id int, code string) {
 	// ##...# JavaScript, as glicol.org runs it, before anything reads the code
-	code, jsNotes := WithJS(code)
+	code, jsNotes, back := WithJS(code)
+	s.mu.Lock()
+	s.back = back // what is said of this code is said where it was written (note)
+	s.mu.Unlock()
 	for _, n := range jsNotes {
 		n.RunID = id
 		s.note(n)
@@ -552,7 +559,7 @@ func (s *Seq) run(id int, code string) {
 	}
 	s.running = true
 	s.mu.Unlock()
-	s.feed.setCodeRenaming(glCode, samples, rename, id)
+	s.feed.setCodeRenaming(glCode, samples, rename, id, back)
 	// ~input with no input connected is silence: say so once, not each run
 	if silent := glicol.UsesInput(code) && !s.Eng.HasInput(); !silent {
 		s.inputNoted.Store(false)
@@ -607,7 +614,7 @@ func (s *Seq) run(id int, code string) {
 		}
 	}
 	if !quiet {
-		s.note(Note{Kind: "ran", First: 1, Last: last, RunID: id, When: waits})
+		s.note(Note{Kind: "ran", First: 1, Last: back.Line(last), RunID: id, When: waits})
 	}
 }
 
@@ -674,12 +681,17 @@ func (s *Seq) StopOne(name string) error {
 }
 
 // Check reports what Glicol would refuse, without playing anything.
-func (s *Seq) Check(code string) []Note {
+func (s *Seq) Check(code string) (notes []Note) {
 	<-s.ready
 	if err := s.Err(); err != nil {
 		return []Note{{Kind: "err", Text: err.Error()}}
 	}
-	code, out := WithJS(code)
+	code, out, back := WithJS(code)
+	defer func() {
+		for i := range notes {
+			notes[i].Line = back.Line(notes[i].Line)
+		}
+	}()
 	glCode, extra, sNotes := s.prepareSamples(code, false)
 	if len(sNotes) > 0 {
 		return append(out, sNotes...)

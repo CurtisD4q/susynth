@@ -183,6 +183,9 @@ func loadSamples() {
 	}
 }
 
+// readSet reads a set as it is written. Its ##...# JavaScript runs where
+// it plays (live.Seq), so what is said of it names the lines it is written
+// on; Glicol on its own (-raw, bench) is given it by withJS.
 func readSet(path string) (string, bool) {
 	loadSamples()
 	b, err := os.ReadFile(paths.Expand(path))
@@ -190,11 +193,15 @@ func readSet(path string) (string, bool) {
 		fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 		return "", false
 	}
-	// ##...# JavaScript runs here, as glicol.org runs it, so every command
-	// (and Glicol's own sound, with -raw) has the code glicol.org would play
-	code, notes := live.WithJS(string(b))
+	return string(b), true
+}
+
+// withJS is a set's code with its ##...# JavaScript run, as glicol.org runs
+// it, for Glicol on its own: what it says goes to the terminal.
+func withJS(path, code string) string {
+	code, notes, _ := live.WithJS(code)
 	printNotes(path, notes)
-	return code, true
+	return code
 }
 
 func printNotes(path string, ns []live.Note) (errs int) {
@@ -312,7 +319,7 @@ func render(args []string) int {
 		*out = in[:len(in)-len(filepath.Ext(in))] + ".wav"
 	}
 	if *raw {
-		return renderRaw(in, code, *out, *secs)
+		return renderRaw(in, withJS(in, code), *out, *secs)
 	}
 	e := engine.New()
 	var trace *engine.LimiterTrace

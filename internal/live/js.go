@@ -9,11 +9,13 @@ import (
 
 // WithJS runs the JavaScript that code written for glicol.org carries
 // between ## and # as glicol.org runs it (package glicoljs), and gives the
-// code with each one's value in its place, and what it said. setBPM becomes
-// a // bpm line at the end, which is the tempo the program reads.
-func WithJS(code string) (string, []Note) {
+// code with each one's value in its place, what it said, and where the
+// places in the code it gives were written (nil when there was no
+// JavaScript). setBPM becomes a // bpm line at the end, which is the tempo
+// the program reads.
+func WithJS(code string) (string, []Note, *glicoljs.Map) {
 	if !glicoljs.Has(code) {
-		return code, nil
+		return code, nil, nil
 	}
 	res := glicoljs.Run(code, sampleNames())
 	var notes []Note
@@ -27,7 +29,7 @@ func WithJS(code string) (string, []Note) {
 	if res.Amp > 0 {
 		notes = append(notes, Note{Kind: "log", Warn: true, Text: "trackAmp is not used here: each track's level is its fader in the Mixer"})
 	}
-	return res.Code, notes
+	return res.Code, notes, res.Map
 }
 
 // sampleNames are the samples s() picks from: Glicol's, then your banks.
