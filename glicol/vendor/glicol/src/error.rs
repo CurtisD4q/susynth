@@ -7,6 +7,10 @@ pub enum EngineError {
     ParsingError(pest::error::Error<glicol_parser::Rule>),
     NonExistReference(String),
     NonExsitSample(String),
+    /// susynth-glicol: a node the code has that cannot be made: the chain
+    /// it is in, the node as the code names it, and what is wrong with it.
+    /// These used to stop the whole engine (vendor/PATCHES.md).
+    BadNode(String, String, String),
 }
 
 impl std::convert::From<Error<Rule>> for EngineError {

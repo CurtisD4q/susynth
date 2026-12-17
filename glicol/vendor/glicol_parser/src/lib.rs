@@ -234,6 +234,18 @@ pub fn get_ast(code: &str) -> Result<GlicolAst, Error<Rule>> {
                                         chain_node_names.push("mix");
                                         chain_paras.push(paras);
                                     }
+                                    // susynth-glicol: the grammar reads sendpass, and
+                                    // nothing here took it (the engine stopped); it is
+                                    // passed on, to be refused in words (glicol's
+                                    // check_node)
+                                    Rule::sendpass => {
+                                        let paras: Vec<_> = node
+                                            .into_inner()
+                                            .map(|x| GlicolPara::Reference(x.as_str().to_owned()))
+                                            .collect();
+                                        chain_node_names.push("sendpass");
+                                        chain_paras.push(paras);
+                                    }
                                     Rule::sp => {
                                         // println!("node {:?}", node.as_str());
                                         let paras = node.into_inner().next().unwrap();

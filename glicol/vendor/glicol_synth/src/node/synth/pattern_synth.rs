@@ -17,6 +17,33 @@ pub struct PatternSynth {
 }
 
 impl PatternSynth {
+    // susynth-glicol: see vendor/PATCHES.md, "psynth".
+    /// The notes a pattern gives, each as where in the bar (0 up to 1) and
+    /// its MIDI note: "0.0 60, 0.5 67". What is wrong with it, otherwise
+    /// (it used to stop the whole engine).
+    pub fn parse_events(pattern: &str) -> Result<Vec<(f32, f32)>, String> {
+        let mut events = vec![];
+        for event in pattern.replace('`', "").split(',') {
+            let words: Vec<&str> = event.split_whitespace().collect();
+            if words.len() != 2 {
+                return Err(format!("\"{}\" is not a note: each is where in the bar, then the MIDI note, as 0.5 67, with commas between", event.trim()));
+            }
+            let at = words[0].parse::<f32>();
+            let midi = words[1].parse::<f32>();
+            match (at, midi) {
+                (Ok(at), Ok(midi)) if at.is_finite() && midi.is_finite() && at >= 0.0 => events.push((at, midi)),
+                _ => return Err(format!("\"{}\" is not a note: each is two numbers, where in the bar and the MIDI note", event.trim())),
+            }
+        }
+        Ok(events)
+    }
+
+    /// The tempo: its bar is four beats, as a seq's.
+    pub fn bpm(self, bpm: f32) -> Self {
+        let cycle_dur = if bpm > 0.0 { 240.0 / bpm } else { self.cycle_dur };
+        Self { cycle_dur, ..self }
+    }
+
     pub fn new(events: Vec<(f32, f32)>) -> Self {
         Self {
             synth_list: vec![],
@@ -129,24 +156,19 @@ impl<const N: usize> Node<N> for PatternSynth {
     }
     fn send_msg(&mut self, info: Message) {
         match info {
-            // Message::SetBPM(bpm) => {
-            //     self.bpm = bpm
-            // },
+            // susynth-glicol: it keeps the tempo, as a seq does
+            Message::SetBPM(bpm) => {
+                if bpm > 0.0 {
+                    self.cycle_dur = 240.0 / bpm
+                }
+            }
             Message::SetToSymbol(pos, s) => {
                 // panic!();
                 match pos {
                     0 => {
-                        self.events.clear();
-                        let pattern = s.replace("`", "");
-                        for event in pattern.split(",") {
-                            // println!("event {:?}", event);
-                            let result: Vec<f32> = event
-                                .split(" ")
-                                .filter(|x| !x.is_empty())
-                                .map(|x| x.replace(" ", "").parse::<f32>().unwrap())
-                                .collect();
-                            // println!("result {:?}", result);
-                            self.events.push((result[0], result[1]));
+                        // a pattern that cannot be read leaves the last one playing
+                        if let Ok(events) = PatternSynth::parse_events(&s) {
+                            self.events = events;
                         }
                     }
                     _ => {}

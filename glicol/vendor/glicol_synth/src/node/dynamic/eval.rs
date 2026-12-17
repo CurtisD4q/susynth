@@ -20,6 +20,66 @@ pub struct Eval<const N: usize> {
     input_order: Vec<usize>,
 }
 
+/// A script made ready to run: one piece for each `name := arithmetic;`,
+/// and the last, whose value is the sound.
+struct Program {
+    var: Vec<String>,
+    slab: Vec<fasteval::Slab>,
+    compiled: Vec<fasteval::Instruction>,
+}
+
+impl Program {
+    fn compile(
+        parser: &fasteval::Parser,
+        code: &str,
+        known: &BTreeMap<String, f64>,
+    ) -> Result<Program, String> {
+        let mut p = Program {
+            var: vec![],
+            slab: vec![],
+            compiled: vec![],
+        };
+        let mut map = known.clone(); // run once, to find a name with no value
+        let lines: Vec<&str> = code.split(';').collect();
+        for (i, line) in lines.iter().enumerate() {
+            let last = i == lines.len() - 1;
+            let (name, body) = match line.split_once(":=") {
+                Some((n, b)) => (Some(n.split_whitespace().collect::<String>()), b),
+                None => (None, *line),
+            };
+            if !last && name.is_none() {
+                return Err(format!("\"{}\" gives its value to nothing: write name := {}", line.trim(), line.trim()));
+            }
+            if last && name.is_some() {
+                return Err("its last part is the sound, so it is arithmetic alone, with no :=".to_string());
+            }
+            if body.trim().is_empty() {
+                return Err(if last {
+                    "it ends with nothing for the sound: the last part, after the last ;, is the sound".to_string()
+                } else {
+                    "a := has nothing after it".to_string()
+                });
+            }
+            let mut slab = fasteval::Slab::new();
+            let compiled = parser
+                .parse(body, &mut slab.ps)
+                .map_err(|e| format!("\"{}\" does not read as arithmetic ({})", body.trim(), e))?
+                .from(&slab.ps)
+                .compile(&slab.ps, &mut slab.cs);
+            let v = compiled
+                .eval(&slab, &mut map)
+                .map_err(|e| format!("\"{}\" cannot be worked out ({}); a script has in, phase, sr, x, y, z, PI, E and the names it gives with :=", body.trim(), e))?;
+            if let Some(name) = name {
+                map.insert(name.clone(), v);
+                p.var.push(name);
+            }
+            p.slab.push(slab);
+            p.compiled.push(compiled);
+        }
+        Ok(p)
+    }
+}
+
 impl<const N: usize> Eval<N> {
     pub fn new() -> Self {
         let parser = fasteval::Parser::new();
@@ -30,6 +90,12 @@ impl<const N: usize> Eval<N> {
         map.insert("y".to_string(), 0.0);
         map.insert("z".to_string(), 0.0);
         map.insert("sr".to_string(), 44100.);
+        // susynth-glicol: what a script may read from the start: the input
+        // (0 with none), the sample count, and the constants expr had
+        map.insert("in".to_string(), 0.0);
+        map.insert("phase".to_string(), 0.0);
+        map.insert("PI".to_string(), std::f64::consts::PI);
+        map.insert("E".to_string(), std::f64::consts::E);
 
         // let compiled = parser.parse("0.0", &mut slab.ps).unwrap().from(&slab.ps).compile(&slab.ps, &mut slab.cs);
 
@@ -56,32 +122,22 @@ impl<const N: usize> Eval<N> {
         Self { bpm, ..self }
     }
 
+    // susynth-glicol: a script that cannot run is not taken (it used to stop
+    // the whole engine); see vendor/PATCHES.md, "eval and expr".
     pub fn code(mut self, code: String) -> Self {
-        let lines = code.split(";");
-        for line in lines {
-            let mut slab = fasteval::Slab::new();
-            let mut assign = line.split(":=");
-            if line.contains(":=") {
-                self.var.push(
-                    assign
-                        .next()
-                        .unwrap()
-                        .to_string()
-                        .replace(" ", "")
-                        .replace("\t", "")
-                        .replace("\n", ""),
-                );
-            }
-            let compiled = self
-                .parser
-                .parse(assign.next().unwrap(), &mut slab.ps)
-                .unwrap()
-                .from(&slab.ps)
-                .compile(&slab.ps, &mut slab.cs);
-            self.slab.push(slab);
-            self.compiled.push(compiled);
+        if let Ok(p) = Program::compile(&self.parser, &code, &self.map) {
+            self.var = p.var;
+            self.slab = p.slab;
+            self.compiled = p.compiled;
         }
-        Self { ..self }
+        self
+    }
+
+    /// What is wrong with a script, if it cannot run: it does not read as
+    /// arithmetic, or it uses a name nothing has given a value.
+    pub fn check(code: &str) -> Result<(), String> {
+        let e = Eval::<N>::new();
+        Program::compile(&e.parser, code, &e.map).map(|_| ())
     }
 
     pub fn to_boxed_nodedata(self, channels: usize) -> NodeData<BoxedNodeSend<N>, N> {
@@ -105,12 +161,14 @@ impl<const N: usize> Node<N> for Eval<N> {
 
             for (j, ins) in self.compiled.iter().enumerate() {
                 // println!("i is {}", j);
+                // susynth-glicol: what cannot be worked out is silence
+                let v = ins.eval(&self.slab[j], &mut self.map).unwrap_or(0.0);
                 if j < self.compiled.len() - 1 {
-                    let v = ins.eval(&self.slab[j], &mut self.map).unwrap();
-                    self.map.insert(self.var[j].clone(), v);
+                    if let Some(name) = self.var.get(j) {
+                        self.map.insert(name.clone(), v);
+                    }
                 } else {
-                    let v = ins.eval(&self.slab[j], &mut self.map).unwrap();
-                    output[0][i] = v as f32;
+                    output[0][i] = if v.is_finite() { v as f32 } else { 0.0 };
                 }
             }
             self.phase += 1;
@@ -122,39 +180,12 @@ impl<const N: usize> Node<N> for Eval<N> {
             Message::SetToSymbol(pos, s) => {
                 match pos {
                     0 => {
-                        let code = s;
-                        let lines = code.split(";");
-                        self.slab.clear();
-                        self.var.clear();
-                        self.compiled.clear();
-                        for line in lines {
-                            let mut slab = fasteval::Slab::new();
-                            let mut assign = line.split(":=");
-                            if line.contains(":=") {
-                                self.var.push(
-                                    assign
-                                        .next()
-                                        .unwrap()
-                                        .to_string()
-                                        .replace(" ", "")
-                                        .replace("\t", "")
-                                        .replace("\n", ""),
-                                );
-                            }
-                            let compiled = self
-                                .parser
-                                .parse(assign.next().unwrap(), &mut slab.ps)
-                                .unwrap()
-                                .from(&slab.ps)
-                                .compile(&slab.ps, &mut slab.cs);
-                            self.slab.push(slab);
-                            self.compiled.push(compiled);
+                        // a script that cannot run leaves the last one playing
+                        if let Ok(p) = Program::compile(&self.parser, &s, &self.map) {
+                            self.var = p.var;
+                            self.slab = p.slab;
+                            self.compiled = p.compiled;
                         }
-                        // self.code(s);
-                        // self.compiled = self.parser.parse(&s, &mut self.slab.ps).unwrap().from(&self.slab.ps)
-                        // .compile(&self.slab.ps, &mut self.slab.cs);
-                        // self.code = s
-                        // self.precompiled = build_operator_tree(&s).unwrap()
                     }
                     _ => {}
                 }

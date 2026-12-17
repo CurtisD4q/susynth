@@ -52,6 +52,10 @@ default-features = false
 [dependencies.fasteval]
 version = "0.2.4"
 
+# susynth-glicol: what node/effect/reverb.rs was written for
+[dependencies.freeverb]
+version = "=0.1.0"
+
 [dependencies.hashbrown]
 version = "0.13.1"
 

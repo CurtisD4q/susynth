@@ -5,5 +5,6 @@ pub use balance::*;
 mod pan;
 pub use pan::*;
 
-// mod reverb; pub use reverb::*;
-// pub mod reverb; pub use reverb::*;
+// susynth-glicol: built here (vendor/PATCHES.md, "reverb")
+mod reverb;
+pub use reverb::*;

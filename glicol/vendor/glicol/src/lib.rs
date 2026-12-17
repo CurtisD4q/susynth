@@ -186,6 +186,18 @@ impl<const N: usize> Engine<N> {
     // sidechain info, when handling the graph, check if all the sidechain exists
     pub fn parse(&mut self) -> Result<(), EngineError> {
         self.new_ast = get_ast(&self.code)?;
+        // susynth-glicol: what cannot be made is refused here, in the order
+        // the chains are named, so the same code is refused the same way
+        let mut names: Vec<&String> = self.new_ast.keys().collect();
+        names.sort();
+        for chain in names {
+            let (nodes, paras) = &self.new_ast[chain];
+            for (node, p) in nodes.iter().zip(paras) {
+                if let Err((node, why)) = util::check_node(node, p) {
+                    return Err(EngineError::BadNode(chain.clone(), node, why));
+                }
+            }
+        }
         self.node_add_list.clear();
         self.node_update_list.clear();
         self.node_remove_list.clear();
@@ -614,6 +626,7 @@ impl<const N: usize> Engine<N> {
                         EngineError::ParsingError(_) => 1,
                         EngineError::NonExsitSample(_) => 2,
                         EngineError::NonExistReference(_) => 3,
+                        EngineError::BadNode(..) => 4, // susynth-glicol
                     };
                     let error = match e {
                         EngineError::ParsingError(v) => {
@@ -673,6 +686,9 @@ impl<const N: usize> Engine<N> {
                         }
                         EngineError::NonExistReference(v) => {
                             format!("cannot use this non-exist reference {}", v)
+                        }
+                        EngineError::BadNode(chain, node, why) => {
+                            format!("cannot make {} in {}: {}", node, chain, why)
                         }
                     };
                     let s = error.as_bytes();

@@ -71,6 +71,7 @@ impl ResonantLowPassFilter {
 
 impl<const N: usize> Node<N> for ResonantLowPassFilter {
     fn process(&mut self, inputs: &mut HashMap<usize, Input<N>>, output: &mut [Buffer<N>]) {
+        let fixed = super::fixed_filters();
         // println!("inputs {:?} self.input_order {:?}", inputs, self.input_order);
         match inputs.len() {
             1 => {
@@ -104,8 +105,10 @@ impl<const N: usize> Node<N> for ResonantLowPassFilter {
                     let b2 = 2.0 * beta;
 
                     let x0 = main_input.buffers()[0][i];
+                    // susynth-glicol: self.x0 is never set; the fix uses x0
+                    let newest = if fixed { x0 } else { self.x0 };
                     let y =
-                        a0 * self.x0 + a1 * self.x1 + a2 * self.x2 - b1 * self.y1 - b2 * self.y2;
+                        a0 * newest + a1 * self.x1 + a2 * self.x2 - b1 * self.y1 - b2 * self.y2;
 
                     output[0][i] = y;
                     self.x2 = self.x1;
@@ -132,8 +135,10 @@ impl<const N: usize> Node<N> for ResonantLowPassFilter {
 
                 for i in 0..N {
                     let x0 = main_input.buffers()[0][i];
+                    // susynth-glicol: self.x0 is never set; the fix uses x0
+                    let newest = if fixed { x0 } else { self.x0 };
                     let y =
-                        a0 * self.x0 + a1 * self.x1 + a2 * self.x2 - b1 * self.y1 - b2 * self.y2;
+                        a0 * newest + a1 * self.x1 + a2 * self.x2 - b1 * self.y1 - b2 * self.y2;
                     output[0][i] = y;
                     self.x2 = self.x1;
                     self.x1 = x0;

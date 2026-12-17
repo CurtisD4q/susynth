@@ -310,7 +310,7 @@ fn with<R>(f: impl FnOnce(&mut Host) -> R) -> R {
 
 /// The message for an error, as `line<TAB>column<TAB>words`. Line and column
 /// count from 1; both are 0 when the error has no place in the code.
-fn describe(e: EngineError) -> String {
+fn describe(e: EngineError, code: &str) -> String {
     match e {
         EngineError::ParsingError(v) => {
             let (line, col) = match v.line_col {
@@ -340,7 +340,35 @@ fn describe(e: EngineError) -> String {
         EngineError::NonExsitSample(name) => {
             format!("0\t0\tthere is no sample called {name}")
         }
+        EngineError::BadNode(chain, node, why) => {
+            let line = node_line(code, &chain, &node);
+            format!("{line}\t0\t{node}: {why}")
+        }
     }
+}
+
+/// The line (from 1) of a node in a chain: the first line that has the
+/// node's word, from the line that names the chain. 0 when it is not found.
+fn node_line(code: &str, chain: &str, node: &str) -> usize {
+    let is_word = |l: &str, w: &str| {
+        l.match_indices(w).any(|(i, _)| {
+            let before = l[..i].chars().next_back();
+            let after = l[i + w.len()..].chars().next();
+            !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '~')
+                && !after.is_some_and(|c| c.is_alphanumeric() || c == '_')
+        })
+    };
+    let mut inside = false;
+    for (i, l) in code.lines().enumerate() {
+        let l = l.split("//").next().unwrap_or("");
+        if !inside {
+            inside = l.trim_start().strip_prefix(chain).is_some_and(|r| r.trim_start().starts_with(':'));
+        }
+        if inside && is_word(l, node) {
+            return i + 1;
+        }
+    }
+    0
 }
 
 /// Room for `len` bytes inside the engine's memory, for the host to write
@@ -366,6 +394,7 @@ pub unsafe extern "C" fn gl_free(ptr: *mut u8, len: usize) {
 /// tempo and random seed.
 #[no_mangle]
 pub extern "C" fn gl_init(sample_rate: u32, bpm: f32, seed: u32) {
+    glicol_synth::filter::set_fixed_filters(false);
     with(|h| {
         *h = Host::new();
         (h.sr, h.bpm, h.seed) = (sample_rate, bpm, seed);
@@ -396,6 +425,15 @@ pub extern "C" fn gl_clear() {
         // The chains are gone: the host must read their names again.
         h.generation = h.generation.wrapping_add(0x10000);
     })
+}
+
+/// Says how `hpf` and `lpf` filter: as Glicol's fix of December 2026 has
+/// them (1), or as every release up to 0.13.5 does, where `hpf` lets the
+/// bass through and louder (0, and what `gl_init` leaves: code plays as it
+/// did where it was written). It takes effect with the next block.
+#[no_mangle]
+pub extern "C" fn gl_fixed_filters(on: u32) {
+    glicol_synth::filter::set_fixed_filters(on != 0);
 }
 
 /// Says when new code is taken in while other code plays: at the next bar
@@ -442,7 +480,7 @@ pub unsafe extern "C" fn gl_update(ptr: *const u8, len: usize) -> u32 {
         };
         h.scratch.update_with_code(code);
         if let Err(e) = h.scratch.update() {
-            h.err.extend_from_slice(describe(e).as_bytes());
+            h.err.extend_from_slice(describe(e, code).as_bytes());
             return h.err.len() as u32;
         }
         h.main.update_with_code(code);
@@ -1041,5 +1079,111 @@ mod tests {
         assert!(send("~amp,3,0,1").unwrap_err().contains("no node 3"));
         assert!(send("~amp,0,0,loud").unwrap_err().contains("not a number"));
         assert!(send("~amp,0,0").is_err());
+    }
+
+    // Nodes Glicol 0.13.4 reads and cannot make are made here, or refused in
+    // words: none stops the engine (vendor/PATCHES.md).
+    #[test]
+    fn expr_is_arithmetic_on_the_input() {
+        gl_init(48000, 120.0, 42);
+        update("o: sin 440 >> expr `in * 0.25`").unwrap();
+        let v = render(40);
+        assert!((peak(&v) - 0.25).abs() < 0.01, "peak {}", peak(&v));
+        gl_init(48000, 120.0, 42);
+        update("o: eval `y := sin(2 * pi() * 440 * phase / sr); y * 0.5`").unwrap();
+        let v = render(40);
+        assert!((peak(&v) - 0.5).abs() < 0.01, "peak {}", peak(&v));
+    }
+
+    #[test]
+    fn a_script_that_cannot_run_is_refused() {
+        gl_init(48000, 120.0, 42);
+        update("a: sin 220 >> mul 0.1\n// expr here\nb: sin 440\n  >> expr `q * 0.1`").unwrap_err();
+        let e = update("a: sin 220 >> mul 0.1\n// expr here\nb: sin 440\n  >> expr `q * 0.1`").unwrap_err();
+        assert!(e.starts_with("4\t0\texpr: "), "{e}");
+        assert!(e.contains("q * 0.1") && e.contains("in, phase, sr"), "{e}");
+        for bad in ["o: sin 440 >> eval `in *`", "o: sin 440 >> eval `q * 2`", "o: sin 440 >> expr `in * 2;`", "o: expr `1; 2`"] {
+            let e = update(bad).unwrap_err();
+            assert!(e.starts_with("1\t0\teval: ") || e.starts_with("1\t0\texpr: "), "{bad}: {e}");
+        }
+        // and what plays carries on, with a script changed for one that cannot run
+        update("o: sin 440 >> expr `in * 0.25`").unwrap();
+        render(8);
+        update("o: sin 440 >> expr `nope`").unwrap_err();
+        assert!((peak(&render(40)) - 0.25).abs() < 0.01);
+    }
+
+    #[test]
+    fn psynth_plays_its_pattern_in_time() {
+        // two notes a bar: at 240 bpm a bar is one second
+        gl_init(48000, 240.0, 42);
+        update("o: psynth `0.0 60, 0.5 72`").unwrap();
+        let v = render(48000 / BLOCK);
+        let left: Vec<f32> = v.iter().step_by(2).copied().collect();
+        let loud = |from: usize| peak(&left[from..from + 2400]);
+        assert!(loud(0) > 0.05 && loud(24000) > 0.05, "notes at {} and {}", loud(0), loud(24000));
+        assert!(loud(12000) < 0.001 && loud(36000) < 0.001, "sound between the notes");
+        for bad in ["o: psynth `0.0 60, x`", "o: psynth `0.0`", "o: psynth `0.0 60 1`", "o: psynth ``"] {
+            let e = update(bad).unwrap_err();
+            assert!(e.starts_with("1\t0\tpsynth: "), "{bad}: {e}");
+        }
+    }
+
+    #[test]
+    fn reverb_rings_on_both_sides() {
+        gl_init(48000, 120.0, 42);
+        // one click, then what the reverb makes of it
+        update("o: imp 0.5 >> reverb 0.5 0.9 1.0 1.0 0.0").unwrap();
+        let v = render(48000 / BLOCK);
+        let tail = &v[2 * 12000..];
+        let (l, r) = channels(tail);
+        assert!(l > 1e-4 && r > 1e-4, "tail {l} {r}");
+        assert!((l - r).abs() > 1e-6, "the two sides are the same: no width");
+        assert!(peak(&v) < 1.0, "peak {}", peak(&v));
+        // numbers out of range are kept in it: it does not grow
+        gl_init(48000, 120.0, 42);
+        update("o: imp 0.5 >> reverb 0.5 9.0 1.0 1.0 0.0").unwrap();
+        let v = render(4 * 48000 / BLOCK);
+        assert!(peak(&v).is_finite() && peak(&v) < 2.0, "peak {}", peak(&v));
+    }
+
+    #[test]
+    fn what_glicol_never_made_is_refused_in_words() {
+        gl_init(48000, 120.0, 42);
+        let e = update("o: sin 440 >> mul 0.1 >> sendpass ~b\n~b: sin 2").unwrap_err();
+        assert!(e.starts_with("1\t0\tsendpass: no release of Glicol"), "{e}");
+        // and the engine still plays
+        update("o: sin 440 >> mul 0.5").unwrap();
+        assert!((peak(&render(40)) - 0.5).abs() < 0.01);
+    }
+
+    // hpf as every release has it lets the bass through, and louder; the
+    // fix of December 2026 is here behind a switch, off unless asked for.
+    #[test]
+    fn hpf_is_as_released_unless_the_fix_is_asked_for() {
+        let level = |v: &[f32]| channels(&v[v.len() / 2..]).0;
+        gl_init(48000, 120.0, 42);
+        update("o: sin 50 >> mul 0.1 >> hpf 2000.0 1.0").unwrap();
+        let old = level(&render(200));
+        assert!(old > 0.07, "as released, 50 Hz through hpf 2000 is {old}: louder than it went in");
+        gl_fixed_filters(1);
+        let fixed = level(&render(200));
+        assert!(fixed < 0.001, "fixed, 50 Hz through hpf 2000 is {fixed}");
+        // what is above the cutoff passes
+        gl_init(48000, 120.0, 42);
+        gl_fixed_filters(1);
+        update("o: sin 8000 >> mul 0.1 >> hpf 2000.0 1.0").unwrap();
+        let high = level(&render(200));
+        assert!((high - 0.0707).abs() < 0.01, "fixed, 8 kHz through hpf 2000 is {high}");
+        // lpf: fixed, the passband is as loud as it went in
+        update("o: sin 100 >> mul 0.1 >> lpf 2000.0 1.0").unwrap();
+        render(8);
+        let low = level(&render(200));
+        assert!((low - 0.0707).abs() < 0.005, "fixed, 100 Hz through lpf 2000 is {low}");
+        // and a new engine is as released again
+        gl_init(48000, 120.0, 42);
+        update("o: sin 100 >> mul 0.1 >> lpf 2000.0 1.0").unwrap();
+        let low = level(&render(200));
+        assert!(low < 0.06, "as released, 100 Hz through lpf 2000 is {low}: quieter than it went in");
     }
 }

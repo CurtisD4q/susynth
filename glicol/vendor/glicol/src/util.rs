@@ -1,7 +1,7 @@
 use glicol_synth::{
     compound::{Bd, Hh, SawSynth, Sn, SquSynth, TriSynth},
     delay::{DelayMs, DelayN},
-    effect::{Balance, Pan, Plate},
+    effect::{Balance, Pan, Plate, Reverb},
     envelope::{Adsr, EnvPerc},
     filter::{AllPassFilterGain, OnePole, ResonantHighPassFilter, ResonantLowPassFilter},
     operator::{Add, Mul},
@@ -108,29 +108,18 @@ pub fn makenode<const N: usize>(
                 .to_boxed_nodedata(1),
             vec![],
         ),
-        "pattern_synth" => {
-            match &paras[0] {
-                GlicolPara::Symbol(s) => {
-                    let pattern = s.replace("`", "");
-                    let mut events = vec![];
-                    for event in pattern.split(",") {
-                        // println!("event {:?}", event);
-                        let result: Vec<f32> = event
-                            .split(" ")
-                            .filter(|x| !x.is_empty())
-                            .map(|x| x.replace(" ", "").parse::<f32>().unwrap())
-                            .collect();
-                        // println!("result {:?}", result);
-                        events.push((result[0], result[1]));
-                    }
-                    (
-                        PatternSynth::new(events).sr(sr).to_boxed_nodedata(1),
-                        vec![],
-                    )
-                }
-                _ => unimplemented!(),
-            }
-        }
+        // susynth-glicol: a pattern that cannot be read is refused (check_nodes),
+        // and it keeps the tempo
+        "pattern_synth" => match &paras[0] {
+            GlicolPara::Symbol(s) => (
+                PatternSynth::new(PatternSynth::parse_events(s).unwrap_or_default())
+                    .sr(sr)
+                    .bpm(bpm)
+                    .to_boxed_nodedata(1),
+                vec![],
+            ),
+            _ => unimplemented!(),
+        },
 
         #[cfg(feature = "bela")]
         "adc" => {
@@ -166,15 +155,9 @@ pub fn makenode<const N: usize>(
             ),
             _ => unimplemented!(),
         },
-        // "expr" => {
-        //     match &paras[0] {
-        //         GlicolPara::Symbol(s) => {
-        //             (Expr::new().sr(sr).code(s.to_owned()).to_boxed_nodedata(1), vec![])
-        //         },
-        //         _ => unimplemented!()
-        //     }
-        // },
-        "eval" => match &paras[0] {
+        // susynth-glicol: expr is arithmetic alone, which eval runs
+        // (vendor/PATCHES.md, "eval and expr")
+        "expr" | "eval" => match &paras[0] {
             GlicolPara::Symbol(s) => (
                 Eval::new().sr(sr).code(s.to_owned()).to_boxed_nodedata(1),
                 vec![],
@@ -278,11 +261,18 @@ pub fn makenode<const N: usize>(
             };
             (data, reflist)
         }
-        // "reverb" => {
-        //     let data = Reverb::new().sr(sr).to_boxed_nodedata(2);
-        //     let reflist = vec![];
-        //     (data, reflist)
-        // },
+        // susynth-glicol: built here (vendor/PATCHES.md, "reverb")
+        "reverb" => {
+            let n = |i: usize| match paras.get(i) {
+                Some(GlicolPara::Number(v)) => *v,
+                _ => 0.5,
+            };
+            let data = Reverb::new()
+                .sr(sr)
+                .paras(n(0), n(1), n(2), n(3), n(4))
+                .to_boxed_nodedata(2);
+            (data, vec![])
+        }
         "envperc" => {
             let data = EnvPerc::new()
                 .sr(sr)
@@ -587,4 +577,31 @@ pub fn makenode<const N: usize>(
         _ => unimplemented!(),
     };
     return Ok((nodedata, reflist));
+}
+
+// susynth-glicol: see vendor/PATCHES.md, "refused, not failed".
+/// What is wrong with a node that cannot be made, before anything is: a
+/// script or a pattern that cannot be read, or a node Glicol reads but has
+/// nothing to play (makenode would stop the whole engine on these).
+pub fn check_node(name: &str, paras: &[GlicolPara]) -> Result<(), (String, String)> {
+    let script = || match paras.first() {
+        Some(GlicolPara::Symbol(s)) => s.as_str(),
+        _ => "",
+    };
+    let bad = |name: &str, why: String| Err((name.to_owned(), why));
+    match name {
+        "expr" | "eval" => match Eval::<128>::check(script()) {
+            Ok(()) => Ok(()),
+            Err(why) => bad(name, why),
+        },
+        "pattern_synth" => match PatternSynth::parse_events(script()) {
+            Ok(_) => Ok(()),
+            Err(why) => bad("psynth", why),
+        },
+        "sendpass" => bad(
+            name,
+            "no release of Glicol has made it (it is read, and nothing plays it)".to_owned(),
+        ),
+        _ => Ok(()),
+    }
 }

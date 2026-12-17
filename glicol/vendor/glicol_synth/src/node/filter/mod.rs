@@ -6,3 +6,21 @@ mod apfmsgain;
 pub use apfmsgain::*;
 mod rhpf;
 pub use rhpf::*;
+
+// susynth-glicol: see vendor/PATCHES.md, "hpf and rlpf".
+use core::sync::atomic::{AtomicBool, Ordering};
+
+static FIXED_FILTERS: AtomicBool = AtomicBool::new(false);
+
+/// Whether `hpf` and `lpf` filter as their arithmetic means them to
+/// (Glicol's fix of December 2026, commit 816e901), or as every release up
+/// to 0.13.5 does: with the newest input sample left out, so `hpf` lets the
+/// bass through, and louder. Off unless set, so that code plays as it did
+/// where it was written.
+pub fn set_fixed_filters(on: bool) {
+    FIXED_FILTERS.store(on, Ordering::Relaxed);
+}
+
+pub(crate) fn fixed_filters() -> bool {
+    FIXED_FILTERS.load(Ordering::Relaxed)
+}
