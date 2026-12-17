@@ -1,0 +1,4 @@
+# The engine is built for WebAssembly with its SIMD (128-bit) instructions,
+# which wazero runs. `susynth-glicol bench -chains` says what it is worth.
+[target.wasm32-wasip1]
+rustflags = ["-C", "target-feature=+simd128"]
