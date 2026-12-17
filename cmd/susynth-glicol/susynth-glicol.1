@@ -202,6 +202,16 @@ Seconds of sound a step makes (default 0.01).
 .TP
 .B \-cold
 Start with no compiled engine on disk, as a first run does.
+.TP
+.B \-chains
+With no set: play copies of one chain together, more each time, and say how
+many Glicol plays at once on this computer (its slowest blocks within half
+their time).
+.TP
+.BI \-chain " C"
+With
+.BR \-chains ,
+the chain to copy, with N in its name: 'cN: sin 220 >> mul 0.01'.
 .SS events
 .TP
 .BI \-seconds " N"

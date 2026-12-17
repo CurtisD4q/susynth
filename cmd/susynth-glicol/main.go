@@ -41,6 +41,7 @@ usage:
   susynth-glicol midi [flags] set.glicol    write the notes a set's seqs play to a MIDI file
   susynth-glicol bench [-cold] set.glicol   time Glicol's side of a set, with no sound: starting,
                                             taking the code, and each block against real time
+  susynth-glicol bench -chains              how many chains Glicol plays at once on this computer
   susynth-glicol events [flags] set.glicol  print what a set does as it plays, with no sound: each
                                             note and where it lights, chains, sections, the log
   susynth-glicol soak [flags] set.glicol    play a set live for a while and report how safely:
@@ -75,6 +76,9 @@ flags (bench):
   -seconds N   how long to run the set (default 16; more than 1)
   -step S      seconds of sound a step makes (default 0.01, as the engine's blocks)
   -cold        start with no compiled engine on disk, as a first run does
+  -chains      no set: play copies of one chain, more each time, and say how many play at
+               once (each try plays -seconds of sound, default 4 here)
+  -chain C     with -chains, the chain to copy, N in its name: 'cN: sin 220 >> mul 0.01'
 
 flags (events):
   -seconds N   how long to play the set (default 8)

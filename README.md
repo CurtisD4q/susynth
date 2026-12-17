@@ -176,6 +176,7 @@ susynth-glicol instruments                      # free SFZ instruments to downlo
 susynth-glicol plugins                          # the CLAP and VST3 plug-ins found
 susynth-glicol devices                          # audio outputs and MIDI devices
 susynth-glicol bench set.glicol                 # time Glicol's side of a set
+susynth-glicol bench -chains                    # how many chains play at once on this computer
 susynth-glicol events set.glicol                # print each note, chain and section as it plays
 susynth-glicol warm                             # compile the engine now (installing does it)
 ```

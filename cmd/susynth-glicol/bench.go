@@ -25,10 +25,29 @@ import (
 // running Glicol faster is measured by.
 func bench(args []string) int {
 	fs := flag.NewFlagSet("bench", flag.ExitOnError)
-	secs := fs.Float64("seconds", 16, "seconds of the set to run")
+	secsFlag := fs.Float64("seconds", 16, "seconds of the set to run")
+	secs := secsFlag
 	step := fs.Float64("step", 0.01, "seconds of sound a step makes (the engine's blocks are 0.01)")
 	cold := fs.Bool("cold", false, "start with no compiled engine on disk, as a first run does")
+	chains := fs.Bool("chains", false, "how many chains play at once: copies of one chain, more each time")
+	chain := fs.String("chain", "", "with -chains, the chain to play copies of, N in its name")
 	fs.Parse(args)
+	if *chains || *chain != "" {
+		if fs.NArg() != 0 {
+			fmt.Fprint(os.Stderr, usage)
+			return 2
+		}
+		secs, given := 4.0, false // each try is short: there are many
+		fs.Visit(func(f *flag.Flag) { given = given || f.Name == "seconds" })
+		if given {
+			secs = *secsFlag
+		}
+		if !(secs >= 1 && secs <= 60) {
+			fmt.Fprint(os.Stderr, usage)
+			return 2
+		}
+		return benchChainCount(*chain, secs)
+	}
 	// written so that NaN fails them too
 	if fs.NArg() != 1 || !(*secs > 1 && *secs <= 3600) || !(*step > 0 && *step <= 1) {
 		fmt.Fprint(os.Stderr, usage)

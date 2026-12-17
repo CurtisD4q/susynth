@@ -28,3 +28,26 @@ func TestBench(t *testing.T) {
 		t.Errorf("refused code: %d", code)
 	}
 }
+
+// bench -chains plays copies of a chain, each with its own name, and
+// measures them; a chain with no N in it, or a set beside it, is refused.
+func TestBenchChains(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("SUSYNTH_GLICOL_CACHE", dir)
+	if got := copies("cN: sin 220", 3); got != "c1: sin 220\nc2: sin 220\nc3: sin 220\n" {
+		t.Errorf("copies: %q", got)
+	}
+	one, err := chainsLoad(dir, benchChains[0].code, 1, 1)
+	if err != nil || one <= 0 {
+		t.Fatalf("one chain: load %v, %v", one, err)
+	}
+	if _, err := chainsLoad(dir, "cN: nosuch 1", 1, 1); err == nil {
+		t.Error("a chain Glicol refuses was measured")
+	}
+	if code := bench([]string{"-chain", "c: sin 220"}); code != 2 {
+		t.Errorf("a chain with no N: %d", code)
+	}
+	if code := bench([]string{"-chains", "set.glicol"}); code != 2 {
+		t.Errorf("-chains with a set: %d", code)
+	}
+}
