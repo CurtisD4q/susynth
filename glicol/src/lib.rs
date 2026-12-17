@@ -95,9 +95,6 @@ enum Pitch {
     Tap,
     /// an oscillator at this frequency, switched on by the seq's envelope
     Hz(f32),
-    /// an oscillator at the tapped value times this, in Hz (squ ~p, with
-    /// ~p: ~seq >> mul 261)
-    Times(f32),
 }
 
 impl Pitch {
@@ -106,7 +103,6 @@ impl Pitch {
         match self {
             Pitch::Tap => 60.0 + 12.0 * v.log2(),
             Pitch::Hz(f) => hz(f),
-            Pitch::Times(k) => hz(v * k),
         }
     }
 }
@@ -144,6 +140,10 @@ fn kind(ast: &GlicolAst, key: &str, seen: &mut HashSet<String>) -> Kind {
                 _ => Kind::Other,
             },
             ("mul", e @ Kind::Env { .. }) if num(0).is_some() => e,
+            // an envelope with another added (the start-up twin a song
+            // takes away: envperc fires once when the song starts) is
+            // still the envelope its seq starts
+            ("add", e @ Kind::Env { .. }) => e,
             ("envperc", Kind::Gate { key, at, .. }) => match (num(0), num(1)) {
                 (Some(a), Some(d)) => Kind::Env { key, at, len: a + d },
                 _ => Kind::Other,
@@ -282,15 +282,11 @@ fn find_seqs(ast: &GlicolAst, main: &Engine<BLOCK>, chains: &[String]) -> (Vec<S
         if owners.is_empty() {
             continue;
         }
+        // a fixed frequency is the note; anything else (noise, a kick's
+        // sweep, a seq's triggers, which hold no pitch between notes) is a
+        // hit, at the seq's note
         let pitch = match paras[0].first() {
-            _ if !osc => Pitch::Tap,
-            Some(GlicolPara::Number(f)) if *f > 0.0 => Pitch::Hz(*f),
-            // squ ~p, with ~p the same seq's triggers times a number
-            Some(GlicolPara::Reference(p)) => match kind(ast, p, &mut HashSet::new()) {
-                Kind::Gate { key: pk, at: pa, k } if pk == gkey && pa == at => Pitch::Times(k),
-                // a pitch that moves (a kick's sweep): a hit, at the seq's note
-                _ => Pitch::Tap,
-            },
+            Some(GlicolPara::Number(f)) if osc && *f > 0.0 => Pitch::Hz(*f),
             _ => Pitch::Tap,
         };
         let Some(node) = main.index_info.get(&gkey).and_then(|n| n.get(at)) else { continue };
@@ -1013,11 +1009,13 @@ mod tests {
             "~s: speed 2.0 >> seq 40 _ 45 _\n",
             "~p: ~s >> mul 261.63\n",
             "~se: ~s >> envperc 0.01 0.1\n",
-            "~lead: squ ~p >> mul ~se\n",                     // 40, 45: the seq's notes
+            "~lead: squ ~p >> mul ~se\n",                     // hits at the seq's notes, 40 and 45 (no held pitch)
+            "~te: ~g >> envperc 0.01 0.1 >> add ~tx\n~tx: sig 0.0 >> envperc 0.01 0.1 >> mul -1.0\n",
+            "~chord: sin 329.63 >> mul ~te\n",                 // E4, 64: through the twin's add
             "~sw: ~e >> mul 50 >> add 60\n",
             "~kick: sin ~sw >> mul ~e\n",                      // a pitch that sweeps: a hit at 60
             "~lfo: sin 0.2 >> mul ~drone\n~drone: sin 2.0\n", // no seq: no notes
-            "out: mix ~bass ~hat ~lead ~kick ~lfo >> mul 0.5"
+            "out: mix ~bass ~chord ~hat ~lead ~kick ~lfo >> mul 0.5"
         ))
         .unwrap();
         let mut got = Vec::new();
@@ -1027,9 +1025,9 @@ mod tests {
         }
         got.sort_by(f32::total_cmp);
         got.dedup();
-        assert_eq!(got, vec![29.0, 40.0, 45.0, 60.0], "{got:?}");
-        // one a line, by chain: ~bass, ~hat, ~kick, ~lead
-        assert_eq!(voices(), "sin\t0.201\nnoise\t0.201\nsin\t0.201\nsqu\t0.11");
+        assert_eq!(got, vec![29.0, 40.0, 45.0, 60.0, 64.0], "{got:?}");
+        // one a line, by chain: ~bass, ~chord, ~hat, ~kick, ~lead
+        assert_eq!(voices(), "sin\t0.201\nsin\t0.11\nnoise\t0.201\nsin\t0.201\nsqu\t0.11");
     }
 
     #[test]
