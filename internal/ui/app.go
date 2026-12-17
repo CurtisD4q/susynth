@@ -82,11 +82,12 @@ type App struct {
 
 	cfg config.Config
 
-	// a set's asking to fetch samples from the web (live/fetch.go)
+	// a set's asking to fetch samples from the web (live/fetch.go), and
+	// running again what waited for them, or for another Glicol
 	askHost     string // the site the question on screen is about
 	lastRunText string // the code last given to Glicol
 	lastRunID   int    // and that run
-	fetchedFor  string // the code last run again when its samples came in
+	agains      int    // times it was run again by itself since you ran it
 	eng         *engine.Engine
 	ed          *Editor
 	th          *Theme
@@ -806,6 +807,7 @@ func (a *App) eval(all bool) {
 	if all { // the piano roll fits itself to the set afresh
 		a.eng.ResetRollSpans()
 	}
+	a.agains = 0
 	a.lastRunText = a.ed.Text()
 	a.lastRunID = a.seq.Run(a.lastRunText, cursor)
 	a.runStarted(a.lastRunID)
@@ -863,14 +865,16 @@ func (a *App) pollSeq() {
 				a.askHost = n.Host
 				a.startPrompt("fetch", "let sets fetch samples from "+n.Host+"? (y/n): ", "")
 			}
-		case "fetched":
-			// the samples that run asked for are in: run it again, if the
-			// code is still what was run
-			// (once for the same code: a sample that is fetched and
-			// still not there is not fetched round and round)
-			if n.RunID == a.lastRunID && a.ed.Text() == a.lastRunText && a.fetchedFor != a.lastRunText {
-				a.fetchedFor = a.lastRunText
+		case "again":
+			// what that run waited for is here (the samples it asked
+			// for, the Glicol it asked for): run it again, if the code is
+			// still what was run. A few times at most for one run of
+			// yours: a sample that is fetched and still not there is not
+			// fetched round and round.
+			if n.RunID == a.lastRunID && a.ed.Text() == a.lastRunText && a.agains < 3 {
+				again := a.agains + 1
 				a.eval(true)
+				a.agains = again
 			}
 		case "ran":
 			if n.First == 0 {

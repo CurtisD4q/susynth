@@ -1,0 +1,8 @@
+// A set that asks for Glicol 0.13.5: that release's own engine plays it.
+// (There a sound scaled by an envelope is on the left side alone.)
+// glicol: 0.13.5
+// bpm 110
+lead: seq 60 _ 67 72 >> sawsynth 0.01 0.2 >> lpf 1200 1 >> mul 0.3
+kick: sin 55 >> mul ~kenv >> mul 0.6
+~kenv: imp 2 >> envperc 0.005 0.2
+side: sin 330 >> pan 0.8 >> mul 0.05

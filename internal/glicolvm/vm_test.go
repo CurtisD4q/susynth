@@ -6,6 +6,8 @@ import (
 	"math"
 	"strings"
 	"testing"
+
+	"github.com/susynth/susynth-glicol/internal/glicol"
 )
 
 func start(t *testing.T) *VM {
@@ -542,4 +544,47 @@ func TestAnEnvelopePlaysOnBothSides(t *testing.T) {
 	if l == 0 || r < 0.99*l || r > 1.01*l {
 		t.Fatalf("left %v, right %v: want the same on both sides", l, r)
 	}
+}
+
+// Each Glicol a set can ask for is carried, and is the Glicol it says: a
+// sound scaled by an envelope plays on both sides in 0.13.4 and on the
+// left alone in 0.13.5.
+func TestEveryVersionIsItsOwnGlicol(t *testing.T) {
+	for _, ver := range glicol.Versions {
+		vm, err := New(context.Background(), Options{SampleRate: 48000, BPM: 120, Seed: 42, Version: ver})
+		if err != nil {
+			t.Fatalf("Glicol %s: %v", ver, err)
+		}
+		if vm.Version() != ver {
+			t.Errorf("Glicol %s says it is %s", ver, vm.Version())
+		}
+		if err := vm.Update("o: sin 440 >> mul ~e >> pan 0.5\n~e: imp 4 >> envperc 0.01 0.2\np: sin 220 >> pan 0.5 >> mul 0.0"); err != nil {
+			t.Fatalf("Glicol %s: %v", ver, err)
+		}
+		if err := vm.Update("o: sin 440 >> mul ~e\n~e: imp 4 >> envperc 0.01 0.2"); err != nil {
+			t.Fatalf("Glicol %s: %v", ver, err)
+		}
+		out := make([]float32, 2*24000)
+		if err := vm.Read(out); err != nil {
+			t.Fatalf("Glicol %s: %v", ver, err)
+		}
+		var l, r float32
+		for i := 0; i < len(out); i += 2 {
+			l, r = max(l, abs32(out[i])), max(r, abs32(out[i+1]))
+		}
+		if l < 0.5 || (ver == "0.13.4") != (r > 0.5) || (ver == "0.13.5") != (r == 0) {
+			t.Errorf("Glicol %s: left %v, right %v", ver, l, r)
+		}
+		vm.Close()
+	}
+	if _, err := New(context.Background(), Options{SampleRate: 48000, BPM: 120, Version: "0.14.0"}); err == nil || !strings.Contains(err.Error(), "no Glicol 0.14.0") {
+		t.Errorf("a Glicol that is not carried: %v", err)
+	}
+}
+
+func abs32(x float32) float32 {
+	if x < 0 {
+		return -x
+	}
+	return x
 }

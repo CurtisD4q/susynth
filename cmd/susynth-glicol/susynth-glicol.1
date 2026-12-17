@@ -304,6 +304,15 @@ filter as Glicol fixed them in December 2026. Without it they filter as every
 release up to 0.13.5 does (hpf lets the bass through, and louder), so code
 written before then sounds as it did.
 .TP
+.B "// glicol: 0.13.5"
+Has Glicol 0.13.5's own engine play the set, so it sounds as it does on that
+release (a sound scaled by an envelope is on the left side alone). Without
+it a set is played by Glicol 0.13.4, the release glicol.org runs. 0.13.5 is
+carried as it was released: what it fails on
+.RB ( reverb ,
+.BR expr )
+is refused, and plays with the line left out.
+.TP
 .B "beat: seq 60 _ 60 60 >> sp \e808bd"
 A sample for each step:
 .B sp

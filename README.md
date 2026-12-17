@@ -920,9 +920,16 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   Glicol fixed both in December 2026. Code written before then was heard with the fault, so
   it plays that way here unless the set has a line `// glicol: fixed`, which turns the fix on
   for that set.
-* **0.13.4, as glicol.org, not newer Glicol:** 0.13.5 leaves the right side silent when a sound
-  is scaled by an envelope (`mul ~env`) and fails on `pan` with a number, and the main branch
-  at the time of writing plays only the first step of a `seq`.
+* **0.13.4, as glicol.org, unless the set asks for another Glicol.** A set is played by Glicol
+  0.13.4, the release glicol.org runs. A line `// glicol: 0.13.5` has that release's own engine
+  play the set instead, so it sounds as it does on 0.13.5: there a sound scaled by an envelope
+  (`mul ~env`) is on the left side alone. 0.13.5 is carried as it was released, without the
+  changes 0.13.4 has here, so what it fails on (`reverb`, `expr`, a `meta` script that cannot
+  run) is refused, with the way out: leave the line out. The first time a set asks for it, the
+  engine is compiled (a moment), and the set starts from the top. Glicol's unreleased code
+  (0.14.0-dev) is not carried yet: at the time of writing it plays only the first step of a
+  `seq`. The engine is built and tested on it all the same (`glicol/next`), so it can be
+  carried when it is released.
 * **Samples** are made 48 kHz once as they load, where glicol.org has Glicol step through them
   at their own rate as they play: the same hits, at most a sample (0.02 ms) apart.
 * **Over full scale:** glicol.org plays a song that peaks over 1.0 as it is (it clips); here the
@@ -1009,6 +1016,19 @@ make test     # vet + tests
 workflow tests it, builds it for WebAssembly and commits the result as
 `internal/glicolvm/glicol.wasm.gz` (with `glicol.wasm.src`, which says what it was built from,
 so it is rebuilt only when its source changes). Building the program needs no Rust.
+
+**More than one Glicol.** The same source is built on each Glicol a set can ask for, and
+`glicol/src/ver.rs` holds what differs between them, so the program runs each the same way:
+
+| Crate | Glicol | Carried as |
+|---|---|---|
+| `glicol/` | 0.13.4, from `glicol/vendor`, with its changes | `glicol.wasm.gz`: plays every set that names none |
+| `glicol/v0135/` | 0.13.5, as crates.io has it | `glicol-0.13.5.wasm.gz`: for `// glicol: 0.13.5` |
+| `glicol/next/` | Glicol's repository at the commit its `Cargo.toml` names (0.14.0-dev) | not carried: tested only |
+
+`glicol/tests/any.rs` is what every one of them must do. To carry another release: a crate
+like `glicol/v0135` for it, its build in the `glicol` workflow, and its name in
+`glicol.Versions` (`internal/glicol/engine.go`) and `engines` (`internal/glicolvm/vm.go`).
 
 **Checking a change to the engine.** Two tools run the crate natively:
 

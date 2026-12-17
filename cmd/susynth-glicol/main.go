@@ -103,7 +103,8 @@ flags (render):
   -fetch       let the set fetch the samples it asks for from the web (addSampleFiles);
                without it, only from the sites you have allowed in the editor
 
-The code runs in Glicol's own engine (Glicol 0.13.4, compiled to WebAssembly)
+The code runs in Glicol's own engine (Glicol 0.13.4, compiled to WebAssembly;
+a set with the line // glicol: 0.13.5 is played by that release's instead)
 inside a sandbox: it can make sound and nothing else. A set can ask for a
 sample from the web; the program fetches it only from a site you allowed.
 A set's tempo is 120 unless it says otherwise in a comment: // bpm 140
@@ -457,7 +458,7 @@ func renderRaw(in, code, out string, secs float64) int {
 	if !ok {
 		bpm = live.DefaultBPM
 	}
-	vm, err := glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: bpm, Seed: 42, CacheDir: paths.CacheDir()})
+	vm, err := glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: bpm, Seed: 42, CacheDir: paths.CacheDir(), Version: glicol.Version(code)})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth-glicol: starting Glicol:", err)
 		return 1

@@ -34,7 +34,8 @@ const DefaultBPM = 120
 // Note is something for the screen: an error, a line of the log, or "ran".
 type Note struct {
 	// "err", "log", "ran" or "info"; "ask": may this set fetch from Host;
-	// "fetched": the samples run RunID asked for are in, so run it again
+	// "again": what run RunID waited for is here (the samples it asked for,
+	// the Glicol it asked for), so run the code again
 	Kind   string
 	Host   string
 	Line   int
@@ -103,6 +104,14 @@ type Seq struct {
 	trial    *glicolvm.VM
 	trialHas map[string]bool // the samples the trial Glicol has
 
+	// version is the Glicol that plays (glicol.Versions): a set can ask
+	// for another (// glicol: 0.13.5), and it is started then. changing is
+	// the one being started beside the playing, and changeRun the last run
+	// that waits for it.
+	version   string
+	changing  string
+	changeRun int
+
 	feed *feed
 
 	mu       sync.Mutex
@@ -131,15 +140,103 @@ type pendingRun struct {
 // second the first time, then kept in cacheDir), and Ready says when it can
 // play. Call Start to keep it in step in real time.
 func New(eng *engine.Engine, cacheDir string) *Seq {
-	s := &Seq{Eng: eng, changeOn: OnBar, ready: make(chan struct{}), cacheDir: cacheDir, feed: &feed{bpm: DefaultBPM, waitBar: true}}
+	s := &Seq{Eng: eng, changeOn: OnBar, ready: make(chan struct{}), cacheDir: cacheDir, feed: &feed{bpm: DefaultBPM, waitBar: true}, version: glicol.DefaultVersion}
 	eng.SetBPM(DefaultBPM)
 	eng.SetChains(s.feed)
 	go s.boot()
 	return s
 }
 
+// newVM starts the Glicol that plays.
 func (s *Seq) newVM() (*glicolvm.VM, error) {
-	return glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: DefaultBPM, Seed: 42, CacheDir: s.cacheDir})
+	return s.newVMOf(s.Version())
+}
+
+func (s *Seq) newVMOf(version string) (*glicolvm.VM, error) {
+	return glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: DefaultBPM, Seed: 42, CacheDir: s.cacheDir, Version: version})
+}
+
+// Version is the Glicol that plays: glicol.DefaultVersion until a set asks
+// for another.
+func (s *Seq) Version() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.version
+}
+
+// useVersion has another Glicol play from here on: the one that is heard
+// and the trial one are both started afresh as it, and what was playing
+// stops (a set that asks for another Glicol is another set).
+func (s *Seq) useVersion(version string) error {
+	main, err := s.newVMOf(version)
+	if err != nil {
+		return fmt.Errorf("Glicol %s did not start: %w", version, err)
+	}
+	trial, err := s.newVMOf(version)
+	if err != nil {
+		main.Close()
+		return fmt.Errorf("Glicol %s did not start: %w", version, err)
+	}
+	if s.Running() {
+		s.Stop(false)
+	}
+	main.WaitForBar(s.ChangeOn() == OnBar)
+	s.trialMu.Lock()
+	if s.trial != nil {
+		s.trial.Close()
+	}
+	s.trial, s.trialHas = trial, nil
+	s.trialMu.Unlock()
+	s.feed.setVM(main)
+	s.mu.Lock()
+	s.version = version
+	s.mu.Unlock()
+	return nil
+}
+
+// versionFor sees that the Glicol the code asks for is the one that plays.
+// It reports whether the run goes on now: when another Glicol has to be
+// started beside the playing, the run ends here and an "again" note says
+// when to run the code again.
+func (s *Seq) versionFor(id int, code string) bool {
+	want := glicol.Version(code)
+	s.mu.Lock()
+	if s.changing != "" {
+		// one is being started: this run waits for it too
+		s.changeRun = id
+		s.mu.Unlock()
+		return false
+	}
+	if want == s.version {
+		s.mu.Unlock()
+		return true
+	}
+	if !s.fetchWaits {
+		s.changing, s.changeRun = want, id
+	}
+	s.mu.Unlock()
+	if s.fetchWaits {
+		if err := s.useVersion(want); err != nil {
+			s.noteAsIs(Note{Kind: "err", RunID: id, Text: err.Error()})
+			return false
+		}
+		return true
+	}
+	s.noteAsIs(Note{Kind: "log", RunID: id, Text: "starting Glicol " + want + " for this set (the first time compiles it, which takes a moment)…"})
+	go func() {
+		err := s.useVersion(want)
+		s.mu.Lock()
+		run := s.changeRun
+		s.changing = ""
+		s.mu.Unlock()
+		if err != nil {
+			s.noteAsIs(Note{Kind: "err", RunID: run, Text: err.Error()})
+			return
+		}
+		s.noteAsIs(Note{Kind: "log", RunID: run, Text: "Glicol " + want + " plays this set"})
+		s.noteAsIs(Note{Kind: "again", RunID: run})
+	}()
+	return false
 }
 
 func (s *Seq) boot() {
@@ -491,6 +588,10 @@ func (s *Seq) try(code string, samples []sample, play bool) error {
 	s.trial.Close()
 	s.trial, _ = s.newVM()
 	s.trialHas = nil
+	if v := s.Version(); v != glicol.DefaultVersion {
+		// a release as it was published: the fixes are in the default one
+		return &glicolvm.Error{Text: "Glicol " + v + " cannot play this: it fails on it (" + firstLine(err.Error()) + "). Without the // glicol: " + v + " line, Glicol " + glicol.DefaultVersion + " plays the set, and it has fixes for what the releases fail on (reverb, expr, meta scripts, patterns)"}
+	}
 	return &glicolvm.Error{Text: "Glicol cannot play this: it fails on it (" + firstLine(err.Error()) + ")"}
 }
 
@@ -546,17 +647,21 @@ func (s *Seq) run(id int, code string) {
 			s.mu.Unlock()
 		} else {
 			// as it plays, the fetching is not waited for here: the code
-			// is run again when the samples are in (a "fetched" note)
+			// is run again when the samples are in (an "again" note)
 			s.note(Note{Kind: "log", RunID: id, Text: fmt.Sprintf("fetching %d sample(s) this set asks for…", len(need))})
 			go func() {
 				ns, ok := fetchAll(need)
 				say(ns)
 				if ok {
-					s.noteAsIs(Note{Kind: "fetched", RunID: id})
+					s.noteAsIs(Note{Kind: "again", RunID: id})
 				}
 			}()
 			return
 		}
+	}
+	// the Glicol it asks for
+	if !s.versionFor(id, code) {
+		return
 	}
 	// while a set is mixed in, the one going out plays on beside it
 	s.mu.Lock()
@@ -758,6 +863,11 @@ func (s *Seq) Check(code string) (notes []Note) {
 		}
 		notes = append(first, notes...)
 	}()
+	if want := glicol.Version(code); want != s.Version() {
+		if err := s.useVersion(want); err != nil {
+			return append(out, Note{Kind: "err", Text: err.Error()})
+		}
+	}
 	glCode, extra, sNotes := s.prepareSamples(code, false)
 	if len(sNotes) > 0 {
 		return append(out, sNotes...)

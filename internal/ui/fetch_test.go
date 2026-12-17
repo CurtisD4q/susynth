@@ -18,6 +18,9 @@ import (
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
+// engineCache keeps the compiled engines for the tests that start Glicol.
+var engineCache = filepath.Join(os.TempDir(), "susynth-glicol-ui-test-cache")
+
 // squareWAV is a short, loud square wave as a WAV file.
 func squareWAV() []byte {
 	const n = 4410
@@ -57,7 +60,7 @@ func TestTheEditorAsksBeforeASetFetches(t *testing.T) {
 
 	a := testApp()
 	a.cfg = config.Default()
-	a.seq = live.New(a.eng, "")
+	a.seq = live.New(a.eng, engineCache)
 	defer a.seq.Close()
 	<-a.seq.Ready()
 	a.ed = newEditor("// ##addSampleFiles(\"kick\", \"" + site.URL + "/kick.wav\")#\no: seq 60 >> sp \\kick\n")
@@ -104,5 +107,30 @@ func TestTheEditorAsksBeforeASetFetches(t *testing.T) {
 	a.changeSetting(int(setFetch), 0, true)
 	if len(a.cfg.FetchHosts) != 0 || live.HostAllowed(u.Host) {
 		t.Error("Settings did not forget the site")
+	}
+}
+
+// A set that asks for another Glicol: it is started beside the editor, and
+// the code is run again by itself when it is there.
+func TestTheEditorRunsAgainWhenTheGlicolAskedForIsThere(t *testing.T) {
+	a := testApp()
+	a.cfg = config.Default()
+	a.seq = live.New(a.eng, engineCache)
+	defer a.seq.Close()
+	<-a.seq.Ready()
+	a.ed = newEditor("// glicol: 0.13.5\no: sin 440 >> mul 0.1\n")
+	a.eval(true)
+	if a.seq.Running() {
+		t.Fatal("it played before its Glicol was there")
+	}
+	for range 4000 { // compiling it the first time takes a while
+		a.pollSeq()
+		if a.seq.Running() {
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	if !a.seq.Running() || a.seq.Version() != "0.13.5" || a.agains != 1 {
+		t.Fatalf("running %v on Glicol %s, run again %d time(s)", a.seq.Running(), a.seq.Version(), a.agains)
 	}
 }

@@ -45,6 +45,39 @@ func TestAdvise(t *testing.T) {
 	}
 }
 
+func TestVersion(t *testing.T) {
+	for code, want := range map[string]string{
+		"o: sin 440":                             "0.13.4",
+		"// glicol: 0.13.5\no: sin 440":          "0.13.5",
+		"//glicol: v0.13.5":                      "0.13.5",
+		"// glicol: 0.13.4 fixed":                "0.13.4",
+		"// glicol: fixed\n// glicol: 0.13.5":    "0.13.5",
+		"// glicol: 0.14.0":                      "0.13.4",
+		"o: sin 440 // glicol: 0.13.5":           "0.13.4",
+		"// glicol: 0.13.5\n// glicol: 0.13.4\n": "0.13.4",
+	} {
+		if got := Version(code); got != want {
+			t.Errorf("%q: %s, want %s", code, got, want)
+		}
+	}
+	if !FixedFilters("// glicol: 0.13.4, fixed") {
+		t.Error("fixed beside a version is not read")
+	}
+	for code, why := range map[string]string{
+		"// glicol: 0.14.0\no: sin 440":       "carries Glicol 0.13.4 and 0.13.5",
+		"// glicol: next\no: sin 440":         "carries Glicol",
+		"// glicol: loud\no: sin 440":         "is not known",
+		"// glicol: 0.13.5 fixed\no: sin 440": "fixed is for Glicol 0.13.4",
+		"// glicol: 0.13.5\no: sin 440":       "",
+		"// glicol: 0.13.4 fixed\no: sin 440": "",
+	} {
+		ms := engineMistakes(code)
+		if why == "" && len(ms) != 0 || why != "" && (len(ms) != 1 || ms[0].Line != 1 || !strings.Contains(ms[0].Text, why)) {
+			t.Errorf("%q: %+v, want %q", code, ms, why)
+		}
+	}
+}
+
 func TestFixedFilters(t *testing.T) {
 	if !FixedFilters("// bpm 120\n  // glicol: fixed\no: sin 440") || !FixedFilters("//glicol:Fixed") {
 		t.Error("// glicol: fixed is not read")
@@ -53,7 +86,7 @@ func TestFixedFilters(t *testing.T) {
 		t.Error("fixed filters with no // glicol: fixed line")
 	}
 	m := Mistakes("// glicol: 0.14\no: sin 440")
-	if len(m) != 1 || m[0].Line != 1 || !strings.Contains(m[0].Text, "0.14 is not known") {
+	if len(m) != 1 || m[0].Line != 1 || !strings.Contains(m[0].Text, "0.14: this program carries Glicol 0.13.4 and 0.13.5") {
 		t.Errorf("%v", m)
 	}
 }

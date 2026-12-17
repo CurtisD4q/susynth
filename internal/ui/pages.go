@@ -651,6 +651,7 @@ var helpLines = []helpLine{
 	{key: "// section verse 8 bars: drums bass", text: "a song: its sections play in turn, each with the chains it names (all: every one), the rest silent; // song repeat goes round again"},
 	{key: "// bpm 140", text: "the tempo, in a comment of its own (Glicol has no word for it); 120 if none"},
 	{key: "// glicol: fixed", text: "hpf and lpf filter as Glicol fixed them in December 2026; without it, as every release does (hpf lets the bass through, and louder), so older code sounds as it did"},
+	{key: "// glicol: 0.13.5", text: "Glicol 0.13.5's own engine plays the set, as that release sounds (an enveloped sound is on the left alone), where 0.13.4, the release glicol.org runs, plays every other set"},
 	{key: "// anything", text: "a comment"},
 	{text: "Every node is on the Sounds page, with an example: Enter puts it at the end of the set."},
 	{text: "The tempo, the output and when changes are heard are on the Settings page."},

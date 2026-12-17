@@ -84,7 +84,7 @@ func bench(args []string) int {
 	}
 
 	t0 := time.Now()
-	vm, err := glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: bpm, Seed: 42, CacheDir: cache})
+	vm, err := glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: bpm, Seed: 42, CacheDir: cache, Version: glicol.Version(code)})
 	start := time.Since(t0)
 	if err != nil {
 		return fail(err)

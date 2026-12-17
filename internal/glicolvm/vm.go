@@ -26,10 +26,20 @@ import (
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
-// The glicol workflow builds this file from glicol/ and commits it.
+// The glicol workflow builds these files from glicol/ and commits them:
+// the same engine on each Glicol a set can ask for (glicol.Versions).
 //
 //go:embed glicol.wasm.gz
 var glicolGz []byte
+
+//go:embed glicol-0.13.5.wasm.gz
+var glicol0135Gz []byte
+
+// engines are the engines carried, by the Glicol each is.
+var engines = map[string][]byte{
+	glicol.DefaultVersion: glicolGz,
+	"0.13.5":              glicol0135Gz,
+}
 
 // Error is code Glicol refused. What was playing carries on.
 type Error struct {
@@ -64,7 +74,8 @@ type VM struct {
 	inBuf  []float32
 	planar []byte
 
-	block int // frames in one of Glicol's blocks
+	block   int    // frames in one of Glicol's blocks
+	version string // the Glicol it is
 
 	// The last block made, and how much of it has been taken: mix is the
 	// whole sound, taps each heard chain's own, in the order of names.
@@ -134,11 +145,21 @@ type Options struct {
 	// CacheDir, when set, keeps the compiled engine so later starts are
 	// quick.
 	CacheDir string
+	// Version is the Glicol to run, one of glicol.Versions ("" is
+	// glicol.DefaultVersion).
+	Version string
 }
 
 // New starts an engine with no code and no samples.
 func New(ctx context.Context, o Options) (*VM, error) {
-	zr, err := gzip.NewReader(bytes.NewReader(glicolGz))
+	if o.Version == "" {
+		o.Version = glicol.DefaultVersion
+	}
+	gz, ok := engines[o.Version]
+	if !ok {
+		return nil, fmt.Errorf("there is no Glicol %s here", o.Version)
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(gz))
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +185,7 @@ func New(ctx context.Context, o Options) (*VM, error) {
 		rt.Close(ctx)
 		return nil, err
 	}
-	v := &VM{ctx: ctx, rt: rt, mod: mod}
+	v := &VM{ctx: ctx, rt: rt, mod: mod, version: o.Version}
 	for name, f := range map[string]*api.Function{
 		"gl_alloc": &v.alloc, "gl_free": &v.free, "gl_update": &v.update, "gl_error": &v.errPtr,
 		"gl_process": &v.process, "gl_set_bpm": &v.setBPM, "gl_add_sample": &v.addSample,
@@ -189,8 +210,37 @@ func New(ctx context.Context, o Options) (*VM, error) {
 		return nil, errors.Join(errors.New("glicol engine gave no block size"), err)
 	}
 	v.block = int(r[0])
+	// the engine says which Glicol it was built on: the one asked for
+	if is, err := v.engineVersion(); err != nil || is != o.Version {
+		rt.Close(ctx)
+		return nil, errors.Join(fmt.Errorf("the engine for Glicol %s says it is %q", o.Version, is), err)
+	}
 	return v, nil
 }
+
+// engineVersion is the Glicol the engine says it was built on.
+func (v *VM) engineVersion() (string, error) {
+	ptr, size := v.mod.ExportedFunction("gl_version"), v.mod.ExportedFunction("gl_version_len")
+	if ptr == nil || size == nil {
+		return "", errors.New("glicol engine has no gl_version")
+	}
+	p, err := ptr.Call(v.ctx)
+	if err != nil {
+		return "", err
+	}
+	n, err := size.Call(v.ctx)
+	if err != nil {
+		return "", err
+	}
+	b, ok := v.mod.Memory().Read(uint32(p[0]), uint32(n[0]))
+	if !ok {
+		return "", errors.New("glicol engine's version is not in its memory")
+	}
+	return string(b), nil
+}
+
+// Version is the Glicol this engine is (one of glicol.Versions).
+func (v *VM) Version() string { return v.version }
 
 // Memory is how many bytes of memory the engine has.
 func (v *VM) Memory() uint64 { return uint64(v.mod.Memory().Size()) }

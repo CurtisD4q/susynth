@@ -197,7 +197,7 @@ func TestWhatIsNotFetched(t *testing.T) {
 	}
 }
 
-// Live, the fetching is not waited for: the run ends, and a "fetched" note
+// Live, the fetching is not waited for: the run ends, and a "again" note
 // says when to run the code again.
 func TestLiveFetchingIsBesideThePlaying(t *testing.T) {
 	ownFolders(t)
@@ -211,15 +211,15 @@ func TestLiveFetchingIsBesideThePlaying(t *testing.T) {
 	var got []Note
 	for range 400 {
 		got = append(got, s.Notes()...)
-		if len(got) > 0 && got[len(got)-1].Kind == "fetched" {
+		if len(got) > 0 && got[len(got)-1].Kind == "again" {
 			break
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	if len(got) == 0 || got[len(got)-1].Kind != "fetched" || got[len(got)-1].RunID != id {
-		t.Fatalf("no fetched note:\n%s", kinds(got))
+	if len(got) == 0 || got[len(got)-1].Kind != "again" || got[len(got)-1].RunID != id {
+		t.Fatalf("no again note:\n%s", kinds(got))
 	}
 	if sm, _ := synth.GlicolSample("kick"); sm == nil {
-		t.Error("the sample is not there after the fetched note")
+		t.Error("the sample is not there after the again note")
 	}
 }
