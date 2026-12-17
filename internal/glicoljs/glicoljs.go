@@ -11,8 +11,8 @@
 // window.mix in a comment line and reads ##mix# further down.
 //
 // The helpers a song can call are glicol.org's own (js/src/utils.js):
-// setBPM, s (a sample's name), r (Math.random), trackAmp, log, warn and
-// console.log. The JavaScript here can do nothing else: it has no network,
+// setBPM, s (a sample's name), r (Math.random), trackAmp, log, warn,
+// console.log, and those that list and add samples (helpers). The JavaScript here can do nothing else: it has no network,
 // files or clock beyond Date, and a piece that runs too long is stopped.
 package glicoljs
 
@@ -21,7 +21,7 @@ import (
 	"math/rand/v2"
 	"regexp"
 	"runtime/metrics"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -93,8 +93,8 @@ type Result struct {
 	Notes []Note
 	// BPM is the last tempo setBPM was given; 0 when it was not called
 	BPM float64
-	// Amp is the last trackAmp; 0 when it was not called
-	Amp float64
+	// Wants are the samples it asked for from the web (addSampleFiles)
+	Wants []Want
 	// Map takes places in Code to where they were written
 	Map *Map
 }
@@ -138,7 +138,7 @@ func Run(code string, samples []string) Result {
 		}
 		out += "// bpm " + strconv.FormatFloat(r.bpm, 'f', -1, 64) + "\n"
 	}
-	return Result{Code: out, Notes: r.notes, BPM: r.bpm, Amp: r.amp, Map: where}
+	return Result{Code: out, Notes: r.notes, BPM: r.bpm, Wants: r.wants, Map: where}
 }
 
 type runner struct {
@@ -147,7 +147,7 @@ type runner struct {
 	line    int
 	notes   []Note
 	bpm     float64
-	amp     float64
+	wants   []Want
 }
 
 func (r *runner) say(warn bool, text string) {
@@ -236,22 +236,136 @@ func (r *runner) setup() {
 		case a > 1:
 			r.say(true, "Amplitude should not exceed 1.0.")
 		default:
-			r.amp = a
+			// glicol.org says this and gives the number to its engine,
+			// which keeps it and never uses it (Glicol 0.13.4): the sound
+			// is the same there with it and without
+			r.say(false, fmt.Sprintf("The amplitude of each track is set to: %g", a))
 		}
 		return goja.Undefined()
 	})
+	r.helpers()
 	math := g.Get("Math").ToObject(vm)
 	g.Set("r", math.Get("random"))
 	g.Set("s", r.pickSample)
 	g.Set("getRandSample", r.pickSample)
 }
 
+// helpers are the rest of what glicol.org gives a song's JavaScript
+// (js/src/utils.js): the samples and nodes there are, and adding samples.
+// What draws on the page there (help, the visualizer) says nothing here,
+// so a song that calls it still plays.
+func (r *runner) helpers() {
+	vm, g := r.vm, r.vm.GlobalObject()
+	const more = "👇" // what glicol.org's own return, to be read in its console
+	names := func() []string {
+		out := append([]string(nil), r.samples...)
+		for _, w := range r.wants {
+			if !slices.Contains(out, w.Name) {
+				out = append(out, w.Name)
+			}
+		}
+		return out
+	}
+	g.Set("allSamples", func() []string { return names() })
+	g.Set("showAllSamples", func() string {
+		r.say(false, strings.Join(names(), " "))
+		return more
+	})
+	sayNodes := func() {
+		for _, k := range nodeKinds {
+			r.say(false, k.kind+": "+strings.Join(k.nodes, " "))
+		}
+	}
+	g.Set("allNodes", func() goja.Value {
+		o := vm.NewObject()
+		for _, k := range nodeKinds {
+			o.Set(k.kind, k.nodes)
+		}
+		return o
+	})
+	g.Set("showAllNodes", func() string {
+		sayNodes()
+		return more
+	})
+	g.Set("d", func() string {
+		sayNodes()
+		r.say(false, strings.Join(names(), " "))
+		return more
+	})
+	// window.sampleBuffers: a song may count or list its names
+	bufs := vm.NewObject()
+	for _, n := range r.samples {
+		bufs.Set(n, true)
+	}
+	g.Set("sampleBuffers", bufs)
+	g.Set("rnds", r.pickSample)
+
+	// the samples glicol.org loads are here already
+	g.Set("loadSamples", func() {})
+	g.Set("addSampleFiles", func(c goja.FunctionCall) goja.Value {
+		name, isName := c.Argument(0).Export().(string)
+		url, isURL := c.Argument(1).Export().(string)
+		switch {
+		case !isName && !isURL:
+			r.say(true, "addSampleFiles() opens a file picker on glicol.org: here, put the files in your samples folder, and each is a sample by its name")
+		case !isName || !isURL:
+			r.say(true, `addSampleFiles takes a name and where it is: addSampleFiles("kick", "https://example.com/kick.wav")`)
+		case !sampleName.MatchString(name):
+			r.say(true, fmt.Sprintf("addSampleFiles(%q, ...): a sample's name is lower-case letters, digits and _", name))
+		default:
+			r.wants = append(r.wants, Want{Name: name, URL: url, Line: r.line})
+			bufs.Set(name, true)
+		}
+		return goja.Undefined()
+	})
+	g.Set("addSampleFolder", func() {
+		r.say(true, "addSampleFolder() opens a folder picker on glicol.org: here, put the folder in your samples folder, and it is a bank by its name")
+	})
+
+	// the page's own: nothing to do here
+	quiet := func(goja.FunctionCall) goja.Value { return goja.Undefined() }
+	for _, n := range []string{"help", "h", "v", "table", "clearConsole", "displayInfo", "visualizeTimeDomainData", "visualizeFrequencyData"} {
+		g.Set(n, quiet)
+	}
+	g.Set("stop", func() { r.say(true, "stop() stops the sound on glicol.org: here, ^G does") })
+	g.Set("emoj", more)
+}
+
+// sampleName is a name a sample may be added under.
+var sampleName = regexp.MustCompile(`^[a-z0-9][a-z0-9_]{0,30}$`)
+
+// nodeKinds are Glicol's nodes by kind, as glicol.org's allNodes() gives
+// them (js/src/utils.js), in its order.
+var nodeKinds = []struct {
+	kind  string
+	nodes []string
+}{
+	{"oscillator", []string{"sin", "squ", "saw", "tri"}},
+	{"sequencing", []string{"seq", "choose"}},
+	{"sampling", []string{"sp", "buf(wip)"}},
+	{"signal", []string{"constsig", "imp", "noise"}},
+	{"operator", []string{"mul", "add"}},
+	{"envelope", []string{"envperc", "shape(wip)"}},
+	{"filter", []string{"lpf", "hpf", "onepole", "apfgain"}},
+	{"effect", []string{"pan(wip)", "balance"}},
+	{"dynamic", []string{"meta"}},
+	{"extension", []string{"plate", "bd", "sn", "hh", "sawsynth", "squsynth", "trisynth"}},
+}
+
+// Want is a sample the JavaScript asked for from the web, with
+// addSampleFiles(name, url): its name, where it is, and the line that asked.
+type Want struct {
+	Name, URL string
+	Line      int
+}
+
 // pickSample is glicol.org's s(): s() any sample, s(n) the nth (wrapping),
 // s(a, b) one from a to b, s("word") one whose name has it, s("a", "b") one
 // whose name has both.
 func (r *runner) pickSample(c goja.FunctionCall) goja.Value {
+	// in the order given: Glicol's own first, as glicol.org has them, so
+	// s(42) is the sample it is there
 	names := append([]string(nil), r.samples...)
-	sort.Strings(names)
 	first, second := c.Argument(0).Export(), c.Argument(1).Export()
 	f1, n1 := toFloat(first)
 	f2, n2 := toFloat(second)

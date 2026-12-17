@@ -59,6 +59,12 @@ func BuiltinSamples() []string {
 	return out
 }
 
+// IsBuiltinSample reports whether name is one of Glicol's own samples.
+func IsBuiltinSample(name string) bool {
+	_, ok := builtinInfo()[name]
+	return ok
+}
+
 // BuiltinWord is the word New plays one of Glicol's samples by (\pad is
 // "@sp.pad"), decoding it the first time.
 func BuiltinWord(name string) (string, error) {

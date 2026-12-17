@@ -12,6 +12,7 @@ import (
 	txt "github.com/CurtisD4q/min-base/text"
 
 	"github.com/susynth/susynth-glicol/internal/audio"
+	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/midi"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/synth"
@@ -41,6 +42,7 @@ const (
 	setPlugins
 	setPluginScan
 	setSamples
+	setFetch
 	setAutoLoad
 	setRefresh
 	setRollMotion
@@ -90,6 +92,7 @@ var settingRows = [numSettings]settingRow{
 	setPlugins:     {"Plug-ins", "CLAP and VST3 plug-ins, for a chain's notes (// lead plays NAME) or its sound (// lead through NAME) · Enter adds folders to look in, and looks again"},
 	setPluginScan:  {"Look for plug-ins", "Enter looks through the plug-in folders again, for ones installed since susynth-glicol started (the Plug-ins page: r)"},
 	setSamples:     {"Samples", "Enter reloads the samples folder (one sub-folder per bank of .wav files)"},
+	setFetch:       {"Fetch samples from", "the sites a set may fetch samples from (a set for glicol.org can ask: addSampleFiles); you are asked the first time for each · Enter forgets them all"},
 	setAutoLoad:    {"Reopen last set", "load the set you were editing when susynth-glicol starts"},
 	setRollMotion:  {"Piano roll motion", "smooth slides the roll by eighths of a character; steps moves it a whole character at a time, for a font that draws part blocks with gaps"},
 	setPlayPage:    {"Play page", "code and a tool beside it (Tracks, the piano roll, the Mixer, the log, Sounds or Plug-ins), or the code alone with the whole width · Alt+r 0 and Alt+r 1-6 do the same from the editor"},
@@ -205,6 +208,11 @@ func (a *App) settingValue(i int) string {
 			return "off: " + a.plugWhy
 		}
 		return plugCount(a.plugs.Found()) + " found"
+	case setFetch:
+		if len(a.cfg.FetchHosts) == 0 {
+			return "nowhere yet: a set asks"
+		}
+		return strings.Join(a.cfg.FetchHosts, ", ")
 	case setSamples:
 		n := 0
 		for _, b := range synth.Banks() {
@@ -399,6 +407,15 @@ func (a *App) changeSetting(i, d int, enter bool) {
 			a.reloadSamples(true)
 		}
 		return
+	case setFetch:
+		if enter && len(a.cfg.FetchHosts) > 0 {
+			a.cfg.FetchHosts = nil
+			live.AllowHosts(nil)
+			a.say("sets may fetch samples from nowhere, until you say so again", false)
+		} else {
+			a.say("a set that asks for a sample from the web asks you first, once for each site", false)
+			return
+		}
 	case setAutoLoad:
 		a.cfg.AutoLoad = !a.cfg.AutoLoad
 	case setRollMotion:

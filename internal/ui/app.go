@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -80,9 +81,15 @@ type App struct {
 	inMint bool         // running under Mint: questions are its pop-ups
 
 	cfg config.Config
-	eng *engine.Engine
-	ed  *Editor
-	th  *Theme
+
+	// a set's asking to fetch samples from the web (live/fetch.go)
+	askHost     string // the site the question on screen is about
+	lastRunText string // the code last given to Glicol
+	lastRunID   int    // and that run
+	fetchedFor  string // the code last run again when its samples came in
+	eng         *engine.Engine
+	ed          *Editor
+	th          *Theme
 
 	sink      audio.Sink
 	cancel    context.CancelFunc
@@ -799,7 +806,9 @@ func (a *App) eval(all bool) {
 	if all { // the piano roll fits itself to the set afresh
 		a.eng.ResetRollSpans()
 	}
-	a.runStarted(a.seq.Run(a.ed.Text(), cursor))
+	a.lastRunText = a.ed.Text()
+	a.lastRunID = a.seq.Run(a.lastRunText, cursor)
+	a.runStarted(a.lastRunID)
 	if !a.seq.IsReady() {
 		if err := a.seq.Err(); err != nil {
 			return
@@ -847,6 +856,22 @@ func (a *App) pollSeq() {
 			sawErr = true
 		case "log":
 			a.addLog("log", n.Text, 0)
+		case "ask":
+			// the set asks to fetch a sample from a site not yet allowed
+			a.addLog("log", n.Text, n.Line)
+			if a.prompt == nil {
+				a.askHost = n.Host
+				a.startPrompt("fetch", "let sets fetch samples from "+n.Host+"? (y/n): ", "")
+			}
+		case "fetched":
+			// the samples that run asked for are in: run it again, if the
+			// code is still what was run
+			// (once for the same code: a sample that is fetched and
+			// still not there is not fetched round and round)
+			if n.RunID == a.lastRunID && a.ed.Text() == a.lastRunText && a.fetchedFor != a.lastRunText {
+				a.fetchedFor = a.lastRunText
+				a.eval(true)
+			}
 		case "ran":
 			if n.First == 0 {
 				continue
@@ -926,6 +951,26 @@ func (a *App) promptKey(k key) {
 // finishPrompt acts on what was typed for a question of this kind.
 func (a *App) finishPrompt(kind, name string) {
 	switch kind {
+	case "fetch":
+		host := a.askHost
+		a.askHost = ""
+		if yes := strings.ToLower(strings.TrimSpace(name)); yes != "y" && yes != "yes" {
+			name = ""
+		}
+		if name == "" || host == "" {
+			a.say("nothing is fetched from "+host+"; the set plays once its samples are in your samples folder", false)
+			return
+		}
+		if !slices.Contains(a.cfg.FetchHosts, host) {
+			a.cfg.FetchHosts = append(a.cfg.FetchHosts, host)
+			a.saveConfig()
+		}
+		live.AllowHost(host)
+		a.say("sets may fetch samples from "+host+" (Settings forgets it)", false)
+		if a.ed.Text() == a.lastRunText {
+			a.eval(true)
+		}
+		return
 	case "plugval":
 		a.typedControl(name)
 		return

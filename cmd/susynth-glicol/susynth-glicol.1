@@ -54,14 +54,16 @@ limiter, or with
 .B \-raw
 straight from Glicol's engine.
 .TP
-.BI check " [-listen] set.glicol..."
+.BI check " [-listen] [-fetch] set.glicol..."
 Say what Glicol would refuse, and exit 1 if anything. Given several sets, or a
 folder (every
 .B .glicol
 file in it), it says so for each one and ends with how many play. With
 .BR -listen ,
 each set Glicol takes is also played for a few seconds, and one that is silent
-counts as not playing.
+counts as not playing. With
+.BR -fetch ,
+the sets may fetch the samples they ask for from the web.
 .TP
 .BI midi " set.glicol"
 Write the notes the set's
@@ -184,6 +186,15 @@ lined up with the full mix and under its limiter, so they add up to it.
 .B \-raw
 Glicol's own sound, straight from its engine: no mixer and no limiter, so louder
 than full scale is clipped.
+.TP
+.B \-fetch
+Let the set fetch the samples it asks for from the web
+.RB ( addSampleFiles
+in its JavaScript). Without it a sample is fetched only from a site allowed in
+the editor, which asks the first time a set names each site; one from any other
+site is an error. A fetched sample is kept in the samples folder, with a
+.B .url
+file beside it saying where it came from.
 .SS midi
 .TP
 .BI \-o " FILE"

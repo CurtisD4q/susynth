@@ -33,20 +33,24 @@ type Config struct {
 	// RollSteps moves the piano roll a whole cell at a time, not by eighths.
 	RollSteps bool `json:"roll_steps"`
 
-	Internal    bool   `json:"internal_synth"` // play through the built-in synth
-	Input       bool   `json:"audio_input"`    // live audio in, for sound_in and live_audio
-	OSC         bool   `json:"osc_enabled"`    // send notes to SuperDirt
-	OSCAddr     string `json:"osc_addr"`       // host:port
-	OSCIn       bool   `json:"osc_in"`         // take OSC messages in: /glicol sets numbers in the code
-	PluginDirs  string `json:"plugin_dirs"`    // extra folders of CLAP plug-ins, as in a PATH
-	OSCInPort   int    `json:"osc_in_port"`    // the port they come in on
-	MidiDev     string `json:"midi_device"`    // raw MIDI device path, "" = off
-	MidiClock   bool   `json:"midi_clock"`     // send clock/start/stop to the MIDI device
-	Link        bool   `json:"link"`           // keep time with other Link programs on the network
-	LinkStart   bool   `json:"link_start"`     // start and stop with them too
-	LinkQuantum int    `json:"link_quantum"`   // beats in a bar shared with them (0: 4)
-	LinkOffset  int    `json:"link_offset_ms"` // milliseconds susynth-glicol is moved against them
-	MidiIn      string `json:"midi_input"`     // "all" for every MIDI device, or one raw device's path; "" = off
+	Internal   bool   `json:"internal_synth"` // play through the built-in synth
+	Input      bool   `json:"audio_input"`    // live audio in, for sound_in and live_audio
+	OSC        bool   `json:"osc_enabled"`    // send notes to SuperDirt
+	OSCAddr    string `json:"osc_addr"`       // host:port
+	OSCIn      bool   `json:"osc_in"`         // take OSC messages in: /glicol sets numbers in the code
+	PluginDirs string `json:"plugin_dirs"`    // extra folders of CLAP plug-ins, as in a PATH
+	OSCInPort  int    `json:"osc_in_port"`    // the port they come in on
+	// FetchHosts are the sites sets may fetch samples from: a set written
+	// for glicol.org can ask for one (addSampleFiles), and is asked about
+	// the first time for each site.
+	FetchHosts  []string `json:"fetch_hosts,omitempty"`
+	MidiDev     string   `json:"midi_device"`    // raw MIDI device path, "" = off
+	MidiClock   bool     `json:"midi_clock"`     // send clock/start/stop to the MIDI device
+	Link        bool     `json:"link"`           // keep time with other Link programs on the network
+	LinkStart   bool     `json:"link_start"`     // start and stop with them too
+	LinkQuantum int      `json:"link_quantum"`   // beats in a bar shared with them (0: 4)
+	LinkOffset  int      `json:"link_offset_ms"` // milliseconds susynth-glicol is moved against them
+	MidiIn      string   `json:"midi_input"`     // "all" for every MIDI device, or one raw device's path; "" = off
 	// MidiMap is what MIDI learn has tied: a controller's knob to a fader
 	// or a plug-in's control.
 	MidiMap    []MidiBinding `json:"midi_map,omitempty"`

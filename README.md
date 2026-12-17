@@ -338,6 +338,13 @@ riff: seq 60 >> sp \guitar
   file), `\kit_1`, `\kit_2`, … for the others. A file is named as glicol.org names one dropped
   on it, so code written there finds it: `My Kick.wav` is `\my_kick`, and `kick-1.wav` is
   `\kick-1` or `\kick_1`.
+* **From the web:** a set written for glicol.org can name a sample on the web,
+  `##addSampleFiles("kick", "https://example.com/kick.wav")#`. The first time a set asks for one
+  from a site, you are asked whether sets may fetch from that site; nothing is fetched until
+  you say yes. It is then fetched once, checked to be a sound (WAV or FLAC, up to 32 MB) and
+  kept in the samples folder as `kick.wav`, with `kick.url` beside it saying where it came
+  from. **Fetch samples from** in Settings shows the sites you have allowed, and forgets them.
+  `render -fetch` and `check -fetch` allow it for the one command.
 * **Free libraries:** `susynth-glicol samples packs` lists three free (CC0) libraries, and
   `susynth-glicol samples install tr808` downloads one: the TR-808 (13 MB), the Versilian
   Community Sample Library or VSCO 2's orchestral recordings.
@@ -881,9 +888,15 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   warning in the log, as it is in glicol.org's console). glicol.org's helpers are there:
   `setBPM(66)` sets the tempo (it becomes a `// bpm 66` line; the last `// bpm` line counts),
   `s()`, `s(42)`, `s(0, 20)` and `s("in")` pick a sample's name (from Glicol's samples in
-  alphabetical order, then your banks; glicol.org's order is the order they happen to load in),
-  and `r()` is `Math.random()`. The JavaScript can make code and nothing else: it has no
-  network or files, and a run that takes over two seconds or 256 MB of memory is stopped.
+  glicol.org's own order, which is alphabetical, then your banks), `r()` is `Math.random()`,
+  `allSamples()`, `showAllSamples()`, `allNodes()`, `showAllNodes()`, `sampleBuffers` and
+  `d()` answer as they do there, and `help()`, `table()`, `trackAmp()` and the rest of its
+  console helpers are taken quietly (`trackAmp` sets nothing on glicol.org either).
+  `addSampleFiles(name, url)` asks for a sample from the web, which you are asked about first
+  (see *Play samples*); with no name it opens a file picker on glicol.org, and here says to
+  put the files in the samples folder. The JavaScript itself can make code and nothing else:
+  it has no network or files (a sample it asks for is fetched by the program, from a site you
+  allowed), and a run that takes over two seconds or 256 MB of memory is stopped.
   What lights up as it plays, and the line an error names, is where you wrote it, though the
   JavaScript's values moved the code about.
 * **Refused rather than failing:** code that would make the engine fail is refused before it

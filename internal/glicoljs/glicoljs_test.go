@@ -174,3 +174,43 @@ func TestJavaScriptCannotTakeTheComputer(t *testing.T) {
 		}
 	}
 }
+
+// The rest of glicol.org's helpers: the samples and nodes there are, adding
+// a sample from the web (it is asked for, not fetched here), and the page's
+// own, which do nothing and stop nothing.
+func TestHelpers(t *testing.T) {
+	samples := []string{"808bd", "808ch", "zebra", "aardvark"} // Glicol's, then a bank: not sorted together
+	res := Run(strings.Join([]string{
+		`// ##addSampleFiles("kick", "https://example.com/k.wav")#`,
+		`a: seq 60 >> sp \##allSamples().length + "_" + Object.keys(sampleBuffers).length#`,
+		`b: seq 60 >> sp \##s(2)# // ##allNodes().filter.join("-")#`,
+		`// ##help(); h(); v(); table([1]); clearConsole(); loadSamples(); trackAmp(0.5)#`,
+		`// ##showAllSamples()# ##d()#`,
+	}, "\n"), samples)
+	lines := strings.Split(res.Code, "\n")
+	if lines[1] != `a: seq 60 >> sp \5_5` {
+		t.Errorf("the samples, with the one asked for: %q", lines[1])
+	}
+	if lines[2] != `b: seq 60 >> sp \zebra // lpf-hpf-onepole-apfgain` {
+		t.Errorf("s(2) and allNodes: %q", lines[2])
+	}
+	if len(res.Wants) != 1 || res.Wants[0] != (Want{Name: "kick", URL: "https://example.com/k.wav", Line: 1}) {
+		t.Errorf("wants: %+v", res.Wants)
+	}
+	for _, n := range res.Notes {
+		if n.Warn {
+			t.Errorf("a warning: %+v", n)
+		}
+	}
+	for js, why := range map[string]string{
+		`addSampleFiles()`:                                 "put the files in your samples folder",
+		`addSampleFiles("kick")`:                           "takes a name and where it is",
+		`addSampleFiles("my kick", "https://e.com/k.wav")`: "lower-case letters, digits and _",
+		`addSampleFolder()`:                                "put the folder in your samples folder",
+	} {
+		res := Run("// ##"+js+"#\no: sin 440", nil)
+		if len(res.Notes) != 1 || !res.Notes[0].Warn || !strings.Contains(res.Notes[0].Text, why) || len(res.Wants) != 0 {
+			t.Errorf("%s: %+v %+v", js, res.Notes, res.Wants)
+		}
+	}
+}

@@ -33,7 +33,10 @@ const DefaultBPM = 120
 
 // Note is something for the screen: an error, a line of the log, or "ran".
 type Note struct {
-	Kind   string // "err", "log", "ran" or "info"
+	// "err", "log", "ran" or "info"; "ask": may this set fetch from Host;
+	// "fetched": the samples run RunID asked for are in, so run it again
+	Kind   string
+	Host   string
 	Line   int
 	Thread string
 	Text   string
@@ -62,6 +65,10 @@ type Seq struct {
 	inputNoted atomic.Bool // the log has said ~input plays nothing, since it last did
 
 	back *glicoljs.Map // where the running code's places were written (WithJS), under mu
+
+	// fetchWaits has a run wait for the samples its code asks for from the
+	// web (a render, a check): live, they are fetched beside the playing
+	fetchWaits bool
 
 	presetMu  sync.Mutex
 	presets   map[string]string  // by plug-in: the preset the code last loaded (usePlugs)
@@ -239,6 +246,13 @@ func (s *Seq) Start(ctx context.Context) {
 func (s *Seq) note(n Note) {
 	s.mu.Lock()
 	n.Line = s.back.Line(n.Line)
+	s.mu.Unlock()
+	s.noteAsIs(n)
+}
+
+// noteAsIs is note for what names a line of the code as it is written.
+func (s *Seq) noteAsIs(n Note) {
+	s.mu.Lock()
 	s.notes = append(s.notes, n)
 	if len(s.notes) > 200 {
 		s.notes = s.notes[len(s.notes)-200:]
@@ -496,13 +510,53 @@ func refusal(code string, err error) Note {
 
 func (s *Seq) run(id int, code string) {
 	// ##...# JavaScript, as glicol.org runs it, before anything reads the code
-	code, jsNotes, back := WithJS(code)
+	asWritten := code
+	code, jsNotes, back, wants := withJS(code)
 	s.mu.Lock()
 	s.back = back // what is said of this code is said where it was written (note)
 	s.mu.Unlock()
 	for _, n := range jsNotes {
 		n.RunID = id
 		s.note(n)
+	}
+	// samples it asks for from the web (addSampleFiles): asked about, or
+	// fetched, before anything plays
+	need, fNotes, stop := wanted(wants)
+	say := func(ns []Note) {
+		for _, n := range ns {
+			n.RunID = id
+			s.noteAsIs(n)
+		}
+	}
+	say(fNotes)
+	if stop {
+		return
+	}
+	if len(need) > 0 {
+		if s.fetchWaits {
+			ns, ok := fetchAll(need)
+			say(ns)
+			if !ok {
+				return
+			}
+			// its s() and allSamples() now have them too
+			code, _, back, _ = withJS(asWritten)
+			s.mu.Lock()
+			s.back = back
+			s.mu.Unlock()
+		} else {
+			// as it plays, the fetching is not waited for here: the code
+			// is run again when the samples are in (a "fetched" note)
+			s.note(Note{Kind: "log", RunID: id, Text: fmt.Sprintf("fetching %d sample(s) this set asks for…", len(need))})
+			go func() {
+				ns, ok := fetchAll(need)
+				say(ns)
+				if ok {
+					s.noteAsIs(Note{Kind: "fetched", RunID: id})
+				}
+			}()
+			return
+		}
 	}
 	// while a set is mixed in, the one going out plays on beside it
 	s.mu.Lock()
@@ -684,11 +738,25 @@ func (s *Seq) Check(code string) (notes []Note) {
 	if err := s.Err(); err != nil {
 		return []Note{{Kind: "err", Text: err.Error()}}
 	}
-	code, out, back := WithJS(code)
+	asWritten := code
+	code, out, back, wants := withJS(code)
+	// the samples it asks for from the web are fetched first, if they may be
+	need, first, stop := wanted(wants)
+	if !stop && len(need) > 0 {
+		ns, ok := fetchAll(need)
+		first, stop = append(first, ns...), !ok
+		code, out, back, _ = withJS(asWritten)
+	}
+	if stop {
+		return append(out, first...)
+	}
 	defer func() {
+		// what is said from here on names lines of the code the JavaScript
+		// gave; what was said of the fetching names them as written
 		for i := range notes {
 			notes[i].Line = back.Line(notes[i].Line)
 		}
+		notes = append(first, notes...)
 	}()
 	glCode, extra, sNotes := s.prepareSamples(code, false)
 	if len(sNotes) > 0 {
@@ -731,6 +799,7 @@ func Collect(eng *engine.Engine, cacheDir, code string, seconds float64) ([]engi
 func renderSet(eng *engine.Engine, cacheDir, code string, seconds float64, write func([]float32) error, record func(int64, []engine.ChainNote)) ([]Note, error) {
 	s := New(eng, cacheDir)
 	defer s.Close()
+	s.fetchWaits = true
 	s.feed.record = record
 	eng.SetSFZWait(true) // a render waits for an SFZ instrument's samples
 	defer eng.SetSFZWait(false)
@@ -740,7 +809,7 @@ func renderSet(eng *engine.Engine, cacheDir, code string, seconds float64, write
 	}
 	s.Run(code, 0)
 	notes := s.Notes()
-	if slices.ContainsFunc(notes, func(n Note) bool { return n.Kind == "err" }) {
+	if slices.ContainsFunc(notes, func(n Note) bool { return n.Kind == "err" || n.Kind == "ask" }) {
 		return notes, nil
 	}
 	err := eng.RenderOffline(seconds, func(float64) error {

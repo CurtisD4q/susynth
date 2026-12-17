@@ -142,3 +142,24 @@ func sampleFromFLAC(b []byte) (*Sample, error) {
 	}
 	return prepareLoaded(s)
 }
+
+// SoundKind is the ending of the kind of sound file b is, by how it
+// begins (".wav", ".flac"), and whether it is one that can be loaded and
+// reads as sound: what comes from elsewhere is checked before it is kept.
+func SoundKind(b []byte) (ext string, err error) {
+	switch {
+	case len(b) >= 12 && string(b[:4]) == "RIFF" && string(b[8:12]) == "WAVE":
+		ext = ".wav"
+	case len(b) >= 4 && string(b[:4]) == "fLaC":
+		ext = ".flac"
+	default:
+		return "", fmt.Errorf("it is not a sound file that can be loaded (%s)", soundEndings())
+	}
+	if _, err := decodeSound("x"+ext, bytes.NewReader(b)); err != nil {
+		return "", err
+	}
+	return ext, nil
+}
+
+// MaxSampleFile is the most bytes a sample's file may be.
+const MaxSampleFile = maxSampleFile

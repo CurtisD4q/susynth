@@ -14,8 +14,14 @@ import (
 // JavaScript). setBPM becomes a // bpm line at the end, which is the tempo
 // the program reads.
 func WithJS(code string) (string, []Note, *glicoljs.Map) {
+	code, notes, back, _ := withJS(code)
+	return code, notes, back
+}
+
+// withJS is WithJS, and the samples the JavaScript asked for from the web.
+func withJS(code string) (string, []Note, *glicoljs.Map, []glicoljs.Want) {
 	if !glicoljs.Has(code) {
-		return code, nil, nil
+		return code, nil, nil, nil
 	}
 	res := glicoljs.Run(code, sampleNames())
 	var notes []Note
@@ -26,10 +32,7 @@ func WithJS(code string) (string, []Note, *glicoljs.Map) {
 		}
 		notes = append(notes, Note{Kind: "log", Warn: n.Warn, Text: text})
 	}
-	if res.Amp > 0 {
-		notes = append(notes, Note{Kind: "log", Warn: true, Text: "trackAmp is not used here: each track's level is its fader in the Mixer"})
-	}
-	return res.Code, notes, res.Map
+	return res.Code, notes, res.Map, res.Wants
 }
 
 // sampleNames are the samples s() picks from: Glicol's, then your banks.

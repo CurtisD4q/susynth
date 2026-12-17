@@ -16,6 +16,7 @@ import (
 
 	"github.com/CurtisD4q/min-base/selfinstall"
 	"github.com/susynth/susynth-glicol/internal/audio"
+	"github.com/susynth/susynth-glicol/internal/config"
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/glicolvm"
@@ -71,6 +72,7 @@ flags (editor):
 
 flags (check):
   -listen      also play each set for a few seconds, and count a silent one as not playing
+  -fetch       let the sets fetch the samples they ask for from the web (addSampleFiles)
 
 flags (bench):
   -seconds N   how long to run the set (default 16; more than 1)
@@ -98,10 +100,13 @@ flags (render):
   -stems       also write one WAV per chain (set-name.CHAIN.wav), lined up with the full mix
   -raw         Glicol's own sound, straight from its engine: no mixer, and no limiter, so
                louder than full scale is clipped
+  -fetch       let the set fetch the samples it asks for from the web (addSampleFiles);
+               without it, only from the sites you have allowed in the editor
 
 The code runs in Glicol's own engine (Glicol 0.13.4, compiled to WebAssembly)
-inside a sandbox: it can make sound and nothing else. A set's tempo is 120
-unless it says otherwise in a comment: // bpm 140
+inside a sandbox: it can make sound and nothing else. A set can ask for a
+sample from the web; the program fetches it only from a site you allowed.
+A set's tempo is 120 unless it says otherwise in a comment: // bpm 140
 `
 
 func main() {
@@ -114,6 +119,9 @@ func main() {
 		os.Exit(code)
 	}
 	args := os.Args[1:]
+	// the sites the person has said sets may fetch samples from
+	cfg, _ := config.Load()
+	live.AllowHosts(cfg.FetchHosts)
 	if len(args) > 0 {
 		switch args[0] {
 		case "link":
@@ -218,6 +226,9 @@ func printNotes(path string, ns []live.Note) (errs int) {
 			} else {
 				fmt.Fprintf(os.Stderr, "%s: %s\n", path, n.Text)
 			}
+		case "ask": // the set asks to fetch a sample from a site not yet allowed
+			errs++
+			fmt.Fprintf(os.Stderr, "%s:%d: %s: -fetch lets this command, or say yes when the editor asks\n", path, n.Line, n.Text)
 		case "log":
 			if n.Warn { // the render scripts count these: what susynth-glicol could not play
 				fmt.Fprintln(os.Stderr, "warning: "+n.Text)
@@ -248,7 +259,9 @@ func waitForGlicol(seq *live.Seq) bool {
 func check(args []string) int {
 	fs := flag.NewFlagSet("check", flag.ExitOnError)
 	listen := fs.Bool("listen", false, "also play each set, and count a silent one as not playing")
+	fetch := fs.Bool("fetch", false, "let the sets fetch the samples they ask for from the web")
 	fs.Parse(args)
+	live.AllowAnyHost(*fetch)
 	args = fs.Args()
 	if len(args) == 0 {
 		fmt.Fprint(os.Stderr, usage)
@@ -308,8 +321,10 @@ func render(args []string) int {
 	out := fs.String("o", "", "output wav")
 	secs := fs.Float64("seconds", 30, "seconds to render")
 	stems := fs.Bool("stems", false, "also write one WAV per chain")
+	fetch := fs.Bool("fetch", false, "let the set fetch the samples it asks for from the web")
 	raw := fs.Bool("raw", false, "Glicol's own sound, with no mixer")
 	fs.Parse(args)
+	live.AllowAnyHost(*fetch)
 	if fs.NArg() != 1 || *secs <= 0 || *secs > 3600 || (*raw && *stems) {
 		fmt.Fprint(os.Stderr, usage)
 		return 2

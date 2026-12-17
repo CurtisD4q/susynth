@@ -10,7 +10,7 @@
     Link start/stop                                                    ‹ off ›█
     Link bar length                                                ‹ 4 beats ›█
     Link offset                                                      ‹ +0 ms ›█
-    Changes heard                                                 ‹ next bar ›█
+    Changes heard                                                 ‹ next bar ›│
     Internal synth                                                     ‹ off ›│
     OSC → SuperDirt                                                    ‹ off ›│
     OSC address                                                          ‹ — ›│
