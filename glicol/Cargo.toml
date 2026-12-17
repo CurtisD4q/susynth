@@ -9,6 +9,17 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+# This is Glicol 0.13.4, as kept in vendor/. The same source is built on two
+# other Glicols by the crates in v0135/ and next/ (src/ver.rs says what each
+# is); each has its own Cargo.lock, since cargo keeps one 0.13 to a build.
+[features]
+default = ["v0134"]
+# which Glicol this crate builds the source on; the others' names are known
+# so the source can ask
+v0134 = []
+v0135 = []
+next = []
+
 [dependencies]
 glicol = { version = "=0.13.4", features = ["use-samples", "use-meta"] }
 pest = "2"
@@ -16,8 +27,9 @@ glicol_parser = "=0.13.4"
 glicol_synth = "=0.13.4"
 petgraph = "=0.6.5"
 
-# Glicol's own source is kept beside this crate (vendor/), with the changes
-# vendor/PATCHES.md lists, and built from there.
+# Glicol 0.13.4's own source is kept beside this crate (vendor/), with the
+# changes vendor/PATCHES.md lists, and built from there. The other two are
+# built as they are published.
 [patch.crates-io]
 glicol = { path = "vendor/glicol" }
 glicol_synth = { path = "vendor/glicol_synth" }

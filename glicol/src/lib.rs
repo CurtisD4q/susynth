@@ -11,14 +11,13 @@
 //!
 //! All calls come from one thread.
 
-use glicol::{Engine, EngineError};
-use glicol_parser::{get_ast, GlicolAst};
-use glicol_synth::GlicolPara;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod tools;
+pub mod ver;
+use ver::{Chains, Engine, EngineError};
 
 /// Frames in one block. Glicol renders whole blocks only.
 pub const BLOCK: usize = 128;
@@ -34,7 +33,10 @@ struct Host {
     names: Vec<u8>,
     taps: Vec<f32>,
     // The code `main` will take with the next change, read for its notes.
-    next_ast: Option<GlicolAst>,
+    next_ast: Option<Chains>,
+    // Code `main` has yet to be given: a Glicol that takes code in the
+    // moment it is given is given it with the block it is to land on.
+    held: Option<String>,
     // Every seq whose notes are played, and the notes of the last block.
     seqs: Vec<SeqTap>,
     voices: Vec<u8>,
@@ -61,6 +63,7 @@ impl Host {
             names: Vec::new(),
             taps: Vec::new(),
             next_ast: None,
+            held: None,
             seqs: Vec::new(),
             voices: Vec::new(),
             notes: Vec::new(),
@@ -117,34 +120,31 @@ enum Kind {
 }
 
 /// What chain `key` carries, following `~ref >> ...` (Glicol's get) back.
-fn kind(ast: &GlicolAst, key: &str, seen: &mut HashSet<String>) -> Kind {
-    let Some((names, paras)) = ast.get(key) else { return Kind::Other };
+fn kind(ast: &Chains, key: &str, seen: &mut HashSet<String>) -> Kind {
+    let Some(nodes) = ast.get(key) else { return Kind::Other };
     if !seen.insert(key.to_string()) {
         return Kind::Other; // a loop
     }
     let mut k = Kind::Other;
-    for (i, name) in names.iter().enumerate() {
-        let num = |j: usize| match paras[i].get(j) {
-            Some(GlicolPara::Number(n)) => Some(*n),
-            _ => None,
-        };
-        k = match (name.as_str(), k) {
+    for (i, n) in nodes.iter().enumerate() {
+        let name = n.name.as_str();
+        k = match (name, k) {
             ("speed", Kind::Other) if i == 0 => Kind::Other,
-            ("seq", Kind::Other) if names[..i].iter().all(|n| n == "speed") => Kind::Gate { key: key.to_string(), at: i, k: 1.0 },
-            ("get", Kind::Other) if i == 0 => match paras[0].first() {
-                Some(GlicolPara::Reference(r)) => kind(ast, r, seen),
+            ("seq", Kind::Other) if nodes[..i].iter().all(|n| n.name == "speed") => Kind::Gate { key: key.to_string(), at: i, k: 1.0 },
+            ("get", Kind::Other) if i == 0 => match &n.first_ref {
+                Some(r) => kind(ast, r, seen),
                 _ => Kind::Other,
             },
-            ("mul", Kind::Gate { key, at, k }) => match num(0) {
-                Some(n) if n > 0.0 => Kind::Gate { key, at, k: k * n },
+            ("mul", Kind::Gate { key, at, k }) => match n.num(0) {
+                Some(x) if x > 0.0 => Kind::Gate { key, at, k: k * x },
                 _ => Kind::Other,
             },
-            ("mul", e @ Kind::Env { .. }) if num(0).is_some() => e,
+            ("mul", e @ Kind::Env { .. }) if n.num(0).is_some() => e,
             // an envelope with another added (the start-up twin a song
             // takes away: envperc fires once when the song starts) is
             // still the envelope its seq starts
             ("add", e @ Kind::Env { .. }) => e,
-            ("envperc", Kind::Gate { key, at, .. }) => match (num(0), num(1)) {
+            ("envperc", Kind::Gate { key, at, .. }) => match (n.num(0), n.num(1)) {
                 (Some(a), Some(d)) => Kind::Env { key, at, len: a + d },
                 _ => Kind::Other,
             },
@@ -167,32 +167,12 @@ const NOISES: &[&str] = &["noiz", "noise"];
 /// nothing, it is steering something.
 const VOICES: &[&str] = &["sawsynth", "squsynth", "trisynth", "sp", "bd", "sn", "hh", "psampler"];
 
-/// The chains each chain uses (`~name` anywhere in its nodes).
-fn uses(paras: &[Vec<GlicolPara>]) -> Vec<String> {
-    fn walk(p: &GlicolPara, out: &mut Vec<String>) {
-        match p {
-            GlicolPara::Reference(r) => out.push(r.clone()),
-            GlicolPara::Sequence(v) => v.iter().for_each(|(_, p)| walk(p, out)),
-            GlicolPara::Pattern(v, _) | GlicolPara::Event(v) => v.iter().for_each(|(p, _)| walk(p, out)),
-            GlicolPara::Points(v) => v.iter().for_each(|(a, b)| {
-                walk(a, out);
-                walk(b, out)
-            }),
-            GlicolPara::Time(v) => v.iter().for_each(|p| walk(p, out)),
-            _ => {}
-        }
-    }
-    let mut out = Vec::new();
-    paras.iter().flatten().for_each(|p| walk(p, &mut out));
-    out
-}
-
 /// Finds the seqs that play notes in `ast`, as `main` has laid it out, and
 /// the heard chains (`chains`, in order) each one is heard in. Also returns
 /// each seq's voice, one a line: the node that plays it, and for `sp` the
 /// sample (`sp:808bd`).
-fn find_seqs(ast: &GlicolAst, main: &Engine<BLOCK>, chains: &[String]) -> (Vec<SeqTap>, Vec<u8>) {
-    let refs: HashMap<&str, Vec<String>> = ast.iter().map(|(k, (_, p))| (k.as_str(), uses(p))).collect();
+fn find_seqs(ast: &Chains, main: &Engine<BLOCK>, chains: &[String]) -> (Vec<SeqTap>, Vec<u8>) {
+    let refs: HashMap<&str, Vec<&String>> = ast.iter().map(|(k, nodes)| (k.as_str(), nodes.iter().flat_map(|n| &n.refs).collect())).collect();
     // every chain each heard chain reaches
     let reach: Vec<HashSet<&str>> = chains
         .iter()
@@ -218,19 +198,20 @@ fn find_seqs(ast: &GlicolAst, main: &Engine<BLOCK>, chains: &[String]) -> (Vec<S
     keys.sort();
     let (mut seqs, mut voices) = (Vec::new(), Vec::<String>::new());
     for key in keys {
-        let (names, paras) = &ast[key];
+        let code = &ast[key];
+        let names: Vec<&String> = code.iter().map(|n| &n.name).collect();
         let Some(nodes) = main.index_info.get(key) else { continue };
         if nodes.len() != names.len() {
             continue; // laid out in a way this does not follow
         }
         for (i, name) in names.iter().enumerate() {
-            if name != "seq" {
+            if *name != "seq" {
                 continue;
             }
             // the voice: right after the seq, or after muls that scale its
             // notes (seq ~a >> mul 1.5 >> sp \guitar plays them a fifth up)
             let Some(v) = (i + 1..names.len()).find(|&j| names[j] != "mul") else { continue };
-            let next = &names[v];
+            let next = names[v];
             if !VOICES.contains(&next.as_str()) {
                 continue;
             }
@@ -242,12 +223,12 @@ fn find_seqs(ast: &GlicolAst, main: &Engine<BLOCK>, chains: &[String]) -> (Vec<S
             }
             let mut voice = next.clone();
             if next == "sp" {
-                if let Some(GlicolPara::SampleSymbol(s)) = paras[v].first() {
+                if let Some(s) = &code[v].sample {
                     voice = format!("sp:{}", s.trim_start_matches('\\'));
                 }
             }
             // a synth's attack and decay: how long its notes last
-            if let [GlicolPara::Number(a), GlicolPara::Number(d), ..] = paras[v].as_slice() {
+            if let (Some(a), Some(d)) = (code[v].num(0), code[v].num(1)) {
                 if next.ends_with("synth") {
                     voice = format!("{voice}\t{}", a + d);
                 }
@@ -263,15 +244,15 @@ fn find_seqs(ast: &GlicolAst, main: &Engine<BLOCK>, chains: &[String]) -> (Vec<S
     let mut keys: Vec<&String> = ast.keys().collect();
     keys.sort();
     for key in keys {
-        let (names, paras) = &ast[key];
-        let Some(src) = names.first() else { continue };
+        let code = &ast[key];
+        let Some(src) = code.first().map(|n| &n.name) else { continue };
         let osc = OSCILLATORS.contains(&src.as_str());
         if !osc && !NOISES.contains(&src.as_str()) {
             continue;
         }
         // the first mul by an envelope a seq starts
-        let env = names.iter().enumerate().skip(1).find_map(|(j, n)| match (n.as_str(), paras[j].first()) {
-            ("mul", Some(GlicolPara::Reference(r))) => match kind(ast, r, &mut HashSet::new()) {
+        let env = code.iter().skip(1).find_map(|n| match (n.name.as_str(), &n.first_ref) {
+            ("mul", Some(r)) => match kind(ast, r, &mut HashSet::new()) {
                 Kind::Env { key, at, len } => Some((key, at, len)),
                 _ => None,
             },
@@ -285,8 +266,8 @@ fn find_seqs(ast: &GlicolAst, main: &Engine<BLOCK>, chains: &[String]) -> (Vec<S
         // a fixed frequency is the note; anything else (noise, a kick's
         // sweep, a seq's triggers, which hold no pitch between notes) is a
         // hit, at the seq's note
-        let pitch = match paras[0].first() {
-            Some(GlicolPara::Number(f)) if osc && *f > 0.0 => Pitch::Hz(*f),
+        let pitch = match code[0].num(0) {
+            Some(f) if osc && f > 0.0 => Pitch::Hz(f),
             _ => Pitch::Tap,
         };
         let Some(node) = main.index_info.get(&gkey).and_then(|n| n.get(at)) else { continue };
@@ -306,6 +287,7 @@ fn with<R>(f: impl FnOnce(&mut Host) -> R) -> R {
 
 /// The message for an error, as `line<TAB>column<TAB>words`. Line and column
 /// count from 1; both are 0 when the error has no place in the code.
+#[cfg_attr(not(feature = "v0134"), allow(unused_variables))]
 fn describe(e: EngineError, code: &str) -> String {
     match e {
         EngineError::ParsingError(v) => {
@@ -333,9 +315,15 @@ fn describe(e: EngineError, code: &str) -> String {
         EngineError::NonExistReference(name) => {
             format!("0\t0\tthere is no chain called {name}")
         }
+        #[cfg(not(feature = "next"))]
         EngineError::NonExsitSample(name) => {
             format!("0\t0\tthere is no sample called {name}")
         }
+        #[cfg(feature = "next")]
+        EngineError::NonExistSample(name) => {
+            format!("0\t0\tthere is no sample called {name}")
+        }
+        #[cfg(feature = "v0134")]
         EngineError::BadNode(chain, node, why) => {
             let line = node_line(code, &chain, &node);
             format!("{line}\t0\t{node}: {why}")
@@ -345,6 +333,7 @@ fn describe(e: EngineError, code: &str) -> String {
 
 /// The line (from 1) of a node in a chain: the first line that has the
 /// node's word, from the line that names the chain. 0 when it is not found.
+#[cfg(feature = "v0134")]
 fn node_line(code: &str, chain: &str, node: &str) -> usize {
     let is_word = |l: &str, w: &str| {
         l.match_indices(w).any(|(i, _)| {
@@ -390,7 +379,7 @@ pub unsafe extern "C" fn gl_free(ptr: *mut u8, len: usize) {
 /// tempo and random seed.
 #[no_mangle]
 pub extern "C" fn gl_init(sample_rate: u32, bpm: f32, seed: u32) {
-    glicol_synth::filter::set_fixed_filters(false);
+    fixed_filters(false);
     with(|h| {
         *h = Host::new();
         (h.sr, h.bpm, h.seed) = (sample_rate, bpm, seed);
@@ -430,13 +419,35 @@ pub extern "C" fn gl_fail() {
     panic!("gl_fail was called");
 }
 
+/// Only the Glicol kept here (0.13.4) has both ways of filtering: 0.13.5
+/// is before the fix, and Glicol's repository has it always.
+fn fixed_filters(on: bool) {
+    #[cfg(feature = "v0134")]
+    ver::glicol_synth::filter::set_fixed_filters(on);
+    #[cfg(not(feature = "v0134"))]
+    let _ = on;
+}
+
+/// The Glicol this was built on (`0.13.4`), for the host to check it has
+/// the engine it asked for: where the words are, and how many bytes.
+#[no_mangle]
+pub extern "C" fn gl_version() -> *const u8 {
+    ver::VERSION.as_ptr()
+}
+
+/// The length of `gl_version` in bytes.
+#[no_mangle]
+pub extern "C" fn gl_version_len() -> u32 {
+    ver::VERSION.len() as u32
+}
+
 /// Says how `hpf` and `lpf` filter: as Glicol's fix of December 2026 has
 /// them (1), or as every release up to 0.13.5 does, where `hpf` lets the
 /// bass through and louder (0, and what `gl_init` leaves: code plays as it
 /// did where it was written). It takes effect with the next block.
 #[no_mangle]
 pub extern "C" fn gl_fixed_filters(on: u32) {
-    glicol_synth::filter::set_fixed_filters(on != 0);
+    fixed_filters(on != 0);
 }
 
 /// Says when new code is taken in while other code plays: at the next bar
@@ -481,13 +492,16 @@ pub unsafe extern "C" fn gl_update(ptr: *const u8, len: usize) -> u32 {
                 return h.err.len() as u32;
             }
         };
-        h.scratch.update_with_code(code);
-        if let Err(e) = h.scratch.update() {
+        if let Err(e) = ver::try_code(&mut h.scratch, code) {
             h.err.extend_from_slice(describe(e, code).as_bytes());
             return h.err.len() as u32;
         }
-        h.main.update_with_code(code);
-        h.next_ast = get_ast(code).ok();
+        if ver::TAKES_ITSELF {
+            ver::give(&mut h.main, code);
+        } else {
+            h.held = Some(code.to_string());
+        }
+        h.next_ast = ver::chains(code);
         h.changed = true;
         0
     })
@@ -516,8 +530,13 @@ pub extern "C" fn gl_process() -> *const f32 {
         let bar = ((240.0 / h.bpm * h.sr as f32) as usize).max(1);
         let takes = h.changed && (!h.main.livecoding || (h.clock + BLOCK) % bar <= BLOCK);
         h.clock += BLOCK;
+        if takes {
+            if let Some(code) = h.held.take() {
+                ver::give(&mut h.main, &code);
+            }
+        }
         let (l, r) = h.input.split_at(BLOCK);
-        let (bufs, _) = h.main.next_block(vec![l, r]);
+        let bufs = ver::block(&mut h.main, l, r);
         let (l, r) = (&bufs[0], &bufs[1]);
         for i in 0..BLOCK {
             h.out[2 * i] = l[i];
@@ -729,7 +748,9 @@ pub unsafe extern "C" fn gl_add_sample(
     0
 }
 
-#[cfg(test)]
+// These are of the Glicol kept here, with its changes; tests/any.rs is of
+// what every Glicol this is built on must do.
+#[cfg(all(test, feature = "v0134"))]
 mod tests {
     use super::*;
 

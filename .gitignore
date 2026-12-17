@@ -4,3 +4,4 @@
 /susynth-glicol-plughost
 /susynth-glicol-plughost.exe
 /glicol/target
+/glicol/*/target

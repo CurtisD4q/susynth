@@ -5,6 +5,12 @@ name: glicol
 # internal/glicolvm/glicol.wasm.gz, the file the Go program embeds. So the
 # embedded engine is always built here from the source beside it, and anyone
 # can check it: the run prints its SHA-256.
+#
+# The same source is built on more than one Glicol (glicol/src/ver.rs):
+# glicol.wasm.gz is 0.13.4 as kept in glicol/vendor, and glicol-0.13.5.wasm.gz
+# is 0.13.5 as crates.io has it, for a set that asks for it (// glicol:
+# 0.13.5). Glicol's own repository (glicol/next) is tested here and not yet
+# carried.
 on:
   push:
     # branches only: a tag points at code that was already built, and a
@@ -29,17 +35,25 @@ jobs:
       - run: rustup toolchain install "$RUST" --profile minimal --target wasm32-wasip1 && rustup default "$RUST"
       - run: cargo test --locked -- --test-threads=1
         working-directory: glicol
+      - run: cargo test --locked -- --test-threads=1
+        working-directory: glicol/v0135
+      - run: cargo test --locked -- --test-threads=1
+        working-directory: glicol/next
       - run: cargo build --locked --release --target wasm32-wasip1
         working-directory: glicol
+      - run: cargo build --locked --release --target wasm32-wasip1
+        working-directory: glicol/v0135
       - run: |
           gzip -9n < glicol/target/wasm32-wasip1/release/glicol_host.wasm > glicol.wasm.gz
-          sha256sum glicol.wasm.gz | tee glicol.wasm.gz.sha256
-          ls -l glicol/target/wasm32-wasip1/release/glicol_host.wasm glicol.wasm.gz
+          gzip -9n < glicol/v0135/target/wasm32-wasip1/release/glicol_host.wasm > glicol-0.13.5.wasm.gz
+          sha256sum glicol.wasm.gz glicol-0.13.5.wasm.gz | tee glicol.wasm.gz.sha256
+          ls -l glicol/target/wasm32-wasip1/release/glicol_host.wasm glicol/v0135/target/wasm32-wasip1/release/glicol_host.wasm glicol*.wasm.gz
       - uses: actions/upload-artifact@v4
         with:
           name: glicol-wasm
           path: |
             glicol.wasm.gz
+            glicol-0.13.5.wasm.gz
             glicol.wasm.gz.sha256
       # The wasm build is not byte-for-byte repeatable, so whether to commit
       # is decided by the source, not the bytes: glicol.wasm.src records the
@@ -51,13 +65,13 @@ jobs:
       - if: github.event_name == 'push'
         run: |
           src=$({ echo "rust $RUST"; git ls-files -s -- glicol; } | sha256sum | cut -d' ' -f1)
-          if [ "$src" = "$(cat internal/glicolvm/glicol.wasm.src 2>/dev/null)" ]; then
-            echo "glicol.wasm.gz is already built from this source ($src)"; exit 0
+          if [ "$src" = "$(cat internal/glicolvm/glicol.wasm.src 2>/dev/null)" ] && [ -f internal/glicolvm/glicol-0.13.5.wasm.gz ]; then
+            echo "the engines are already built from this source ($src)"; exit 0
           fi
           mkdir -p internal/glicolvm
-          cp glicol.wasm.gz internal/glicolvm/glicol.wasm.gz
+          cp glicol.wasm.gz glicol-0.13.5.wasm.gz internal/glicolvm/
           echo "$src" > internal/glicolvm/glicol.wasm.src
-          git add internal/glicolvm/glicol.wasm.gz internal/glicolvm/glicol.wasm.src
+          git add internal/glicolvm/glicol.wasm.gz internal/glicolvm/glicol-0.13.5.wasm.gz internal/glicolvm/glicol.wasm.src
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "glicol.wasm.gz built from ${GITHUB_SHA::7}"
           git push

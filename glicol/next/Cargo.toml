@@ -1,0 +1,40 @@
+# The engine of ../ (the same source), built on Glicol's own repository at the commit named below (0.14.0-dev), unchanged.
+[package]
+name = "glicol-host-next"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Glicol's engine behind a plain C interface, for susynth-glicol to run in WebAssembly: on Glicol's own repository at the commit named below (0.14.0-dev), unchanged"
+publish = false
+
+[lib]
+name = "glicol_host"
+path = "../src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[[test]]
+name = "any"
+path = "../tests/any.rs"
+
+[features]
+default = ["next"]
+# which Glicol this crate builds the source on; the others' names are known
+# so the source can ask
+v0134 = []
+v0135 = []
+next = []
+
+[dependencies]
+glicol = { git = "https://github.com/chaosprint/glicol", rev = "36873c2bd4493b3a74bec4daece991c7e2376e9f", features = ["use-samples", "use-meta"] }
+glicol_parser = { git = "https://github.com/chaosprint/glicol", rev = "36873c2bd4493b3a74bec4daece991c7e2376e9f" }
+glicol_synth = { git = "https://github.com/chaosprint/glicol", rev = "36873c2bd4493b3a74bec4daece991c7e2376e9f" }
+pest = "2"
+petgraph = "=0.6.5"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
