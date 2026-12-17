@@ -255,8 +255,6 @@ dependencies = [
 [[package]]
 name = "glicol"
 version = "0.13.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f16e534842c3f7f95f217d7de809ddcf5a0e36decd46f4bbe6ca46f0b4c22a6"
 dependencies = [
  "glicol_macros",
  "glicol_parser",
@@ -292,8 +290,6 @@ dependencies = [
 [[package]]
 name = "glicol_parser"
 version = "0.13.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f63e9b504e7e36346432dba25fb7ff78e6c33fbc1b80981d8b4c4cebe45b7fcd"
 dependencies = [
  "fasteval",
  "glicol_macros",
@@ -306,8 +302,6 @@ dependencies = [
 [[package]]
 name = "glicol_synth"
 version = "0.13.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "408da86dff2130bc6de7df9eb54c946607c5a6cc134c336de3df11b32f697d20"
 dependencies = [
  "arrayvec",
  "dasp_interpolate",
