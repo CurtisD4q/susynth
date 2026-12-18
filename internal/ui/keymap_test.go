@@ -113,7 +113,7 @@ func TestAPlannedKeyDoesNothingYet(t *testing.T) {
 			}
 		}
 	}
-	if n != 7 {
-		t.Errorf("%d keys are kept for what is planned, and 7 commands are", n)
+	if n != 6 {
+		t.Errorf("%d keys are kept for what is planned, and 6 commands are", n)
 	}
 }

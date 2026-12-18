@@ -788,6 +788,8 @@ func (a *App) altKey(k key) {
 		a.transpose(1)
 	case k.r == 'D':
 		a.transpose(-1)
+	case k.r == 'P':
+		a.askPack()
 	}
 }
 
@@ -1100,6 +1102,8 @@ func (a *App) finishPrompt(kind, name string) {
 		a.saveSet(name)
 	case "chord":
 		a.writeChord(name)
+	case "pack":
+		a.packSong(name)
 	case "stateask":
 		if yes := strings.ToLower(name); yes == "y" || yes == "yes" {
 			a.startPrompt("statefile", "state file, or the folder it is in: ", "")
@@ -1159,6 +1163,10 @@ func (a *App) loadSet(name string) { a.loadSetAs(name, opened) }
 // loadSetAs opens the set called name (or at that path) and the state
 // beside it.
 func (a *App) loadSetAs(name string, how opening) {
+	if isPack(name) {
+		a.openPack(name)
+		return
+	}
 	p, err := setTarget(name, true)
 	var text string
 	if err == nil {

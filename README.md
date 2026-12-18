@@ -461,6 +461,17 @@ or whole steps.
   changed since. `susynth-glicol render` uses the saved mix. Performing from the set list
   takes a set's track mix and plug-in sounds, and leaves the master mixer and settings as
   the performer has them. Nothing is asked when the last set is reopened at start-up.
+* **Pack a song.** `Alt+P` puts the song and what it needs into one file to send or keep,
+  `mytrack.glicolpack`: the set as the editor has it, its state, and the sample files it
+  plays from your samples folder (every file of a bank it names, and the address a fetched
+  sample came from, so it is not fetched again). `^O` with the pack's path unpacks it: the
+  set and its state into the sets folder, the sample files into the samples folder, and
+  the set is opened. Nothing that is there is written over: a set whose name is taken gets
+  a number after its name, and a sample file of yours with the same name and another sound
+  is kept, and named. A pack cannot hold plug-ins, SFZ instruments or what a set records
+  as it plays (`// record`), and Glicol's own samples need no carrying; what it leaves out
+  is listed when it is made and again when it is opened. A pack is a zip file with a list
+  of its files (`pack.json`); one that holds anything else, or is damaged, is not opened.
 * **Template sets.** The sets folder starts with five whole songs to play, read and change,
   each with comments that say what its lines do: `template-house`, `template-techno` (an acid
   line whose filter moves by itself), `template-ambient` (no drums: drones, bells and
@@ -1046,6 +1057,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+l` | the session log in the right-hand pane; `Alt+↑` / `Alt+↓` scroll |
 | `Alt+y` | write a chord, chords or a scale by name (`Cm7`, `Am F C G`, `D dorian`) |
 | `Alt+U` / `Alt+D` | transpose up / down a semitone: the cursor's chain, or the selected lines' chains |
+| `Alt+P` | pack the song, its state and its sample files into one file (`.glicolpack`); `^O` opens one |
 | `Alt+x` | export a MIDI file (the music keeps playing) |
 | `Alt+w` | write the live moves at the end of the set, as `// move` comments |
 | `Alt+j` / `Alt+J` | a song's next / previous section when this one ends (`Alt+}` / `Alt+{`: at the next bar) |

@@ -601,6 +601,7 @@ var helpLines = []helpLine{
 	{key: "Alt+v  0", text: "the code in a new window too: lit as it plays, scrolled on its own (↑↓ PgUp PgDn Home End)"},
 	{key: "Alt+y", text: "write a chord, chords or a scale by name (Cm7 · Am F C G · D dorian): among a seq's notes, its notes one after another; elsewhere, chains of its own at the end of the set"},
 	{key: "Alt+U / Alt+D", text: "transpose up / down a semitone: the notes of the cursor's chain, or of the chains of the selected lines (drums stay)"},
+	{key: "Alt+P", text: "pack the song into one file to send or keep (NAME.glicolpack): the set, its state and the sample files it plays from your samples folder; ^O with the pack's path unpacks and opens it"},
 	{key: "Alt+x", text: "export the set as a MIDI file (it plays silently in a second Glicol)"},
 	{key: "Alt+w", text: "write the live moves (faders, filters, mutes, master, plug-in controls) into the set as // move comments; a sweep becomes a glide"},
 	{key: "Alt+n / p", text: "perform: next / previous set in the set list"},

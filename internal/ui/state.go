@@ -71,6 +71,7 @@ func (a *App) stateNow(setPath string) *songstate.State {
 	if favs := a.favList(); len(favs) > 0 {
 		st.Favourites = favs
 	}
+	st.Uses = a.outsideOf(set).uses()
 	for _, s := range a.ed.undo {
 		st.Undo = append(st.Undo, songstate.Edit{Text: s.text, Row: s.row, Col: s.col})
 	}

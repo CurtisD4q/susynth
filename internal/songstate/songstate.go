@@ -55,9 +55,21 @@ type State struct {
 	// favourite controls, by the plug-in's name.
 	Plugins    map[string]plughost.Saved `json:"plugins,omitempty"`
 	Favourites map[string][]string       `json:"favourites,omitempty"`
+	// Uses is what the song plays that is not in the set or the program:
+	// for whoever has the files to know what else to have.
+	Uses *Uses `json:"uses,omitempty"`
 	// Undo and Redo are the editor's history, the oldest step first.
 	Undo []Edit `json:"undo,omitempty"`
 	Redo []Edit `json:"redo,omitempty"`
+}
+
+// Uses lists what a song plays from outside itself: the samples it names
+// that are files in the samples folder, its plug-ins and its SFZ
+// instruments, each by the name the set gives it.
+type Uses struct {
+	Samples []string `json:"samples,omitempty"`
+	Plugins []string `json:"plugins,omitempty"`
+	SFZ     []string `json:"sfz,omitempty"`
 }
 
 // Mix is the master mixer and where each track begins.
@@ -143,13 +155,22 @@ func Read(path string) (*State, error) {
 
 // Write writes the state to path, whole or not at all.
 func (s *State) Write(path string) error {
+	b, err := s.Bytes()
+	if err != nil {
+		return err
+	}
+	return safefile.Write(path, b, 0o644)
+}
+
+// Bytes is the state as its file has it.
+func (s *State) Bytes() ([]byte, error) {
 	s.Version = Version
 	s.Undo, s.Redo = TrimHistory(s.Undo, s.Redo, MaxUndoBytes)
 	b, err := json.MarshalIndent(s, "", " ")
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return safefile.Write(path, append(b, '\n'), 0o644)
+	return append(b, '\n'), nil
 }
 
 // TrimHistory keeps the newest steps of an editor's history whose text
