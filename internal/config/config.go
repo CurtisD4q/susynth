@@ -44,6 +44,9 @@ type Config struct {
 	// chains than one core plays is shared among them. 0 is as many as the
 	// computer has, up to four; 1 is one, as Glicol itself plays.
 	Cores int `json:"cores,omitempty"`
+	// Templates is the templates.Version whose sets the sets folder has
+	// been given: they are added once, so one deleted stays deleted.
+	Templates int `json:"templates,omitempty"`
 	// FetchHosts are the sites sets may fetch samples from: a set written
 	// for glicol.org can ask for one (addSampleFiles), and is asked about
 	// the first time for each site.

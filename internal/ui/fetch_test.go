@@ -134,3 +134,24 @@ func TestTheEditorRunsAgainWhenTheGlicolAskedForIsThere(t *testing.T) {
 		t.Fatalf("running %v on Glicol %s, run again %d time(s)", a.seq.Running(), a.seq.Version(), a.agains)
 	}
 }
+
+// The sets folder is given the template sets once: deleted, they stay away.
+func TestTheSetsFolderIsGivenTheTemplatesOnce(t *testing.T) {
+	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
+	t.Setenv("SUSYNTH_GLICOL_CONFIG", t.TempDir())
+	a := testApp()
+	a.cfg = config.Default()
+	a.addTemplates()
+	sets, _ := filepath.Glob(filepath.Join(paths.SetsDir(), "template-*.glicol"))
+	if len(sets) != 5 || a.cfg.Templates != 1 {
+		t.Fatalf("%d templates, config says %d", len(sets), a.cfg.Templates)
+	}
+	if c, _ := config.Load(); c.Templates != 1 {
+		t.Error("that they were given is not saved")
+	}
+	os.Remove(sets[0])
+	a.addTemplates()
+	if again, _ := filepath.Glob(filepath.Join(paths.SetsDir(), "template-*.glicol")); len(again) != 4 {
+		t.Errorf("a deleted template came back: %d", len(again))
+	}
+}

@@ -1,0 +1,23 @@
+// Template: drum and bass. A fast two-step beat, a deep sub and a stab.
+// bpm 172
+
+// --- the beat: 16 steps to the bar. Kick on 1 and the "and" of 3,
+// snare on 2 and 4 ---
+kick: seq 60 _ _ _ _ _ _ _ _ _ 60 _ _ _ _ _ >> sp \kick2 >> mul 1.7
+snare: seq _ _ _ _ 60 _ _ _ _ _ _ _ 60 _ _ _ >> sp \snare1 >> mul 1.6
+ghost: seq _ _ _ _ _ _ _ 60 _ 60 _ _ _ _ _ 60 >> sp \snare2 >> mul 0.5
+hat: seq 60 _ 60 60 60 _ 60 _ 60 _ 60 60 60 _ 60 ~h~h >> sp \closedhh >> mul 0.8
+~h: choose 60
+
+// --- the sub: long low notes. speed 0.5 makes the line last two bars ---
+sub: speed 0.5 >> seq 29 _ _ _ _ _ 29 _ _ _ 32 _ _ _ _ _ 27 _ _ _ _ _ 27 _ _ _ 24 _ _ 26 _ _ >> trisynth 0.01 0.7 >> lpf 140.0 1.0 >> mul 1.5
+
+// --- a growl over the sub: a saw and a square on the same notes,
+// through a filter that ~growl opens and closes ---
+~r1: speed 0.5 >> seq 41 _ _ _ _ _ _ _ _ _ 44 _ _ _ _ _ 39 _ _ _ _ _ _ _ _ _ 36 _ _ _ _ _ >> sawsynth 0.02 0.6
+~r2: speed 0.5 >> seq 41 _ _ _ _ _ _ _ _ _ 44 _ _ _ _ _ 39 _ _ _ _ _ _ _ _ _ 36 _ _ _ _ _ >> squsynth 0.02 0.6
+growl: mix ~r1 ~r2 >> lpf ~growl 2.0 >> mul 0.5
+~growl: sin 0.2 >> mul 300 >> add 600
+
+// --- a stab with an echo, once every two bars ---
+stab: speed 0.5 >> seq _ _ _ _ _ _ _ _ _ _ _ _ _ _ 60 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ >> sp \stab >> mul 0.6 >> plate 0.2

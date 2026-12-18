@@ -2,6 +2,7 @@ package live
 
 import (
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -9,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/templates"
 )
 
 // Code written for glicol.org plays here, as it does there: every program in
@@ -94,5 +97,43 @@ func TestCompatRefused(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The template sets a new sets folder starts with all play, on both sides,
+// with nothing to say against them, and are not so loud the limiter has to
+// hold them all the time.
+func TestTheTemplateSetsPlay(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts Glicol for each set")
+	}
+	names := templates.Names()
+	if len(names) != 5 {
+		t.Fatalf("%d templates: %v", len(names), names)
+	}
+	for _, name := range names {
+		code, err := templates.Read(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, notes, _ := render(t, code, 8)
+		for _, n := range notes {
+			if n.Kind == "err" || n.Warn {
+				t.Errorf("%s line %d: %s", name, n.Line, n.Text)
+			}
+		}
+		var l, r, over float64
+		for i := 0; i+1 < len(out); i += 2 {
+			l, r = max(l, math.Abs(float64(out[i]))), max(r, math.Abs(float64(out[i+1])))
+			if math.Abs(float64(out[i])) > 0.98 {
+				over++
+			}
+		}
+		if l < 0.3 || r < 0.3 || over > float64(len(out))/2000 {
+			t.Errorf("%s: left %.2f right %.2f, %v samples at full scale", name, l, r, over)
+		}
+		if _, ok := glicol.BPM(code); !ok {
+			t.Errorf("%s names no tempo", name)
+		}
 	}
 }

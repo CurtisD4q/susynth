@@ -1,0 +1,21 @@
+// Template: ambient. No drums: slow sines that drift against one another,
+// a few bell notes, and long reverbs. Nothing here is in a hurry.
+// bpm 60
+
+// --- the drone: three sines a little out of tune, each swelling at its
+// own pace. Change 110 to move the whole piece up or down ---
+~d1: sin 110 >> mul ~s1
+~d2: sin 165.3 >> mul ~s2
+~d3: sin 220.7 >> mul ~s3
+~s1: sin 0.07 >> mul 0.05 >> add 0.07
+~s2: sin 0.05 >> mul 0.04 >> add 0.05
+~s3: sin 0.03 >> mul 0.03 >> add 0.04
+drone: mix ~d1 ~d2 ~d3 >> mul 1.6 >> reverb 0.5 0.9 1.0 0.5 0.6
+
+// --- bells: one soft note in a while, with a long tail. speed 0.25 makes
+// the seq last four bars, so the notes are far apart ---
+bells: speed 0.25 >> seq 81 _ _ 76 _ _ _ 84 _ 79 _ _ 72 _ _ _ >> trisynth 0.01 1.8 >> lpf 2500.0 1.0 >> mul 0.13 >> plate 0.5
+
+// --- air: filtered noise, moving from side to side ---
+air: noiz 7 >> lpf 900.0 1.0 >> mul 0.25 >> pan ~side
+~side: sin 0.04 >> mul 0.4 >> add 0.5

@@ -407,6 +407,12 @@ or whole steps.
 ### 12. Save, record and export
 
 * `^S` saves the set (a `.glicol` file); `^O` opens one. The Sets page lists them.
+* **Template sets.** The sets folder starts with five whole songs to play, read and change,
+  each with comments that say what its lines do: `template-house`, `template-techno` (an acid
+  line whose filter moves by itself), `template-ambient` (no drums: drones, bells and
+  reverb), `template-dnb` and `template-lofi`. Open one with `^O` and run it with Alt+Enter;
+  save it under a name of your own to keep your changes apart. They are added once: one you
+  delete or change stays as you left it.
 * `^O` also opens a `.glicol` file anywhere on your computer: type its path instead of a name
   (`~/songs/dark trap.glicol`, `/media/usb/set.glicol`, `./groove`; `.glicol` may be left
   off), and Tab completes it, folder by folder. `^S` then offers that path, so the set is saved

@@ -34,6 +34,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/midi"
 	"github.com/susynth/susynth-glicol/internal/osc"
 	"github.com/susynth/susynth-glicol/internal/paths"
+	"github.com/susynth/susynth-glicol/internal/templates"
 )
 
 // Options come from the command line.
@@ -205,6 +206,7 @@ func Run(o Options) error {
 	a.seq.Start(sctx)
 	a.applyPlugins()
 	a.applyLink()
+	a.addTemplates()
 	a.loadInitial(o, first)
 	a.loadSetlist()
 	a.applyLowBuffer()
@@ -232,6 +234,25 @@ func newApp(cfg config.Config) *App {
 	a.ps.closed = map[string]bool{"Samples": true, "Drum synths": true}
 	a.usePalette()
 	return a
+}
+
+// addTemplates gives the sets folder the template sets, once: a song of
+// each of a few kinds to play, read and change. Ones deleted or changed
+// later stay as they were left.
+func (a *App) addTemplates() {
+	if a.cfg.Templates >= templates.Version {
+		return
+	}
+	added, err := templates.Install(paths.SetsDir())
+	if err != nil {
+		a.say("the template sets were not added: "+err.Error(), true)
+		return
+	}
+	a.cfg.Templates = templates.Version
+	_ = a.cfg.Save()
+	if len(added) > 0 {
+		a.say(fmt.Sprintf("%d template sets are in your sets folder: ^O opens one (template-house, …), and the Sets page lists them", len(added)), false)
+	}
 }
 
 func (a *App) loadInitial(o Options, first bool) {

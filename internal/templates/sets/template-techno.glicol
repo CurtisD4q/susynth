@@ -1,0 +1,20 @@
+// Template: acid techno. A 303-style line whose filter opens and closes by
+// itself, over a hard kick. Try other numbers in ~sweep, or other notes.
+// bpm 132
+
+kick: seq 60 60 60 60 >> sp \kick1 >> mul 1.5
+hat: seq _60 _60 _60 _60 >> sp \closedhh >> mul 0.9
+ride: seq 60 60 60 60 60 60 60 60 >> sp \808ch >> mul 0.2
+clap: seq _ 60 _ 60 >> sp \808sd >> mul 0.45
+
+// --- the acid line: a saw through a filter that ~sweep moves.
+// ~sweep is a slow sine: mul is how far it moves, add where its middle is ---
+acid: seq 33 33 45 33 _ 36 33 48 33 _ 45 33 31 _ 33 43 >> sawsynth 0.002 0.14 >> lpf ~sweep 6.0 >> mul 0.26
+~sweep: sin 0.11 >> mul 700 >> add 1100
+
+// --- a low drone under it, an octave below the line ---
+sub: seq 33 _ _ _ 33 _ _ _ 33 _ _ _ 33 _ 31 _ >> trisynth 0.005 0.25 >> lpf 180.0 1.0 >> mul 1.2
+
+// --- a noise wash that comes and goes ---
+wash: noiz 42 >> hpf 6000.0 1.0 >> mul ~tide
+~tide: sin 0.05 >> mul 0.01 >> add 0.012
