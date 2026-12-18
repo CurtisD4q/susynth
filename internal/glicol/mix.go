@@ -59,7 +59,7 @@ func MixOut(code, beside string) string {
 	var out []string
 	for _, line := range strings.Split(code, "\n") {
 		switch {
-		case bpmLine.MatchString(line), moveLine.MatchString(line), sectionLine.MatchString(line), songLine.MatchString(line), masterLine.MatchString(line):
+		case bpmLine.MatchString(line), moveLine.MatchString(line), sectionLine.MatchString(line), songLine.MatchString(line), masterLine.MatchString(line), secTempoLine.MatchString(line), secKeyLine.MatchString(line):
 			continue // the new set's tempo and song are the ones
 		case swingLine.MatchString(line), humaniseLine.MatchString(line):
 			continue // the old set's groove is in its seqs already (Grooved), as it is given

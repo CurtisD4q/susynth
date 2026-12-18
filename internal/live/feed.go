@@ -23,8 +23,15 @@ type feed struct {
 	// with more chains than one can play. nil until Glicol has started.
 	vm *glicolvm.Pool
 
-	on      bool              // playing
-	startAt int64             // the sample Glicol's clock starts on (0: the next block)
+	on      bool  // playing
+	startAt int64 // the sample Glicol's clock starts on (0: the next block)
+	// again, when set, has Glicol begin afresh on a sample: a song's
+	// section with a tempo of its own (restartOn)
+	again *restart
+	// barOnce: the code waiting is to be taken in on Glicol's bar line,
+	// whatever waitBar says (a section in another key begins on the bar)
+	barOnce bool
+	joined  [][]float32       // the chains of a block Glicol begins afresh in
 	clear   bool              // forget the code and start the clock again, before the next block
 	code    *string           // new code for the next block
 	parts   []string          // that code, as each engine is to have it (glicol.Split)
@@ -198,6 +205,39 @@ func trackName(chain string) string {
 	return chain
 }
 
+// restart is Glicol beginning afresh on a sample of the engine's clock:
+// its clock at zero, at a tempo, with code.
+type restart struct {
+	at      int64
+	bpm     float64
+	code    string
+	parts   []string
+	samples []sample
+	run     int
+	back    *glicoljs.Map
+}
+
+// restartOn has Glicol begin afresh on sample r.at, to the frame: what it
+// plays until then is as it was, and from there it plays r.code at r.bpm
+// from the top of its clock, so that sample is a bar line of the new tempo
+// (Glicol counts its bars from the top of its clock, at the tempo it has,
+// and a tempo changed as it plays leaves its seqs part-way through a bar).
+// nil takes back one not yet made.
+func (f *feed) restartOn(r *restart) {
+	f.mu.Lock()
+	f.again = r
+	f.mu.Unlock()
+}
+
+// setCodeAtBar is setCode for code Glicol is to take in on its next bar
+// line whatever waitBar says.
+func (f *feed) setCodeAtBar(code string, parts []string, samples []sample, run int, back *glicoljs.Map) {
+	f.setCodeRenaming(code, parts, samples, nil, run, back)
+	f.mu.Lock()
+	f.barOnce = true
+	f.mu.Unlock()
+}
+
 // start begins playing with the next block, from the top of Glicol's
 // clock. It is also what engine.PlayThen calls, with the engine locked (as
 // Chains is called), so the two clocks start on the same sample.
@@ -259,6 +299,27 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 	}
 	f.startAt = 0
 	began := time.Now()
+	// Glicol begins afresh part-way through this block: the frames before
+	// are made first, and kept
+	var before map[string][]float32
+	if r := f.again; r != nil && lead == 0 && r.at < at+int64(n) {
+		f.again = nil
+		if k := int(r.at - at); k > 0 {
+			if f.prepare() == nil {
+				if names, bufs, err := f.vm.Chains(k); err == nil {
+					before = make(map[string][]float32, len(names))
+					for i, name := range names {
+						before[name] = slices.Clone(bufs[i])
+					}
+					f.takeNotes(0)
+					f.clock += int64(k)
+				}
+			}
+			lead = k
+		}
+		f.clear, f.bpm, f.barOnce = true, r.bpm, false
+		f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = &r.code, r.parts, r.samples, nil, r.run, r.back
+	}
 	err := f.prepare()
 	took := time.Since(began)
 	f.timing.TakeMax = max(f.timing.TakeMax, took)
@@ -267,7 +328,9 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 	if err == nil {
 		names, bufs, err = f.vm.Chains(n - lead)
 	}
-	if err == nil && lead > 0 {
+	if err == nil && before != nil {
+		bufs = f.join(names, bufs, before, lead, n)
+	} else if err == nil && lead > 0 {
 		bufs = f.padFront(bufs, lead, n)
 	}
 	if err != nil {
@@ -283,11 +346,7 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 		f.silenced += nn - f.seen
 		f.seen = nn
 	}
-	for _, nt := range f.vm.Notes() {
-		cn := engine.ChainNote{Chain: trackName(nt.Chain), Frame: lead + nt.Frame, Note: nt.Note, Voice: nt.Voice, Length: nt.Length}
-		f.light(&cn, nt.Chain, f.clock+int64(nt.Frame))
-		f.notes = append(f.notes, cn)
-	}
+	f.takeNotes(lead)
 	f.clock += int64(n - lead)
 	if f.record != nil && len(f.notes) > 0 {
 		f.record(at, f.notes)
@@ -310,6 +369,38 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 	return f.names, f.bufs
 }
 
+// takeNotes adds the notes of the frames Glicol has just made to the
+// block's, those frames beginning lead frames into it.
+func (f *feed) takeNotes(lead int) {
+	for _, nt := range f.vm.Notes() {
+		cn := engine.ChainNote{Chain: trackName(nt.Chain), Frame: lead + nt.Frame, Note: nt.Note, Voice: nt.Voice, Length: nt.Length}
+		f.light(&cn, nt.Chain, f.clock+int64(nt.Frame))
+		f.notes = append(f.notes, cn)
+	}
+}
+
+// join is the chains of a block of n frames that Glicol began afresh in,
+// lead frames in: each chain's frames from before, then those it has now.
+func (f *feed) join(names []string, bufs [][]float32, before map[string][]float32, lead, n int) [][]float32 {
+	for len(f.joined) < len(bufs) {
+		f.joined = append(f.joined, nil)
+	}
+	for c, b := range bufs {
+		p := f.joined[c]
+		if cap(p) < 2*n {
+			p = make([]float32, 2*n)
+		}
+		p = p[:2*n]
+		clear(p[:2*lead])
+		if c < len(names) {
+			copy(p[:2*lead], before[names[c]])
+		}
+		copy(p[2*lead:], b)
+		f.joined[c] = p
+	}
+	return f.joined[:len(bufs)]
+}
+
 // Notes is engine.NoteFeed: the notes that start in the frames the last
 // Chains call gave. The engine calls it straight after Chains.
 func (f *feed) Notes() []engine.ChainNote {
@@ -323,7 +414,7 @@ func (f *feed) Notes() []engine.ChainNote {
 // when changes wait for the bar.
 func (f *feed) takenAt() int64 {
 	at := f.clock + int64(f.vm.Pending())
-	if f.waitBar && f.sentBPM > 0 && at > 0 {
+	if f.sentBar && f.sentBPM > 0 && at > 0 {
 		if bar := int64(240 / f.sentBPM * engine.SampleRate); bar > 0 {
 			at = (at + bar - 1) / bar * bar
 		}
@@ -418,11 +509,15 @@ func (f *feed) prepare() error {
 		}
 		f.clock, f.steps, f.nextSteps, f.anchors = 0, nil, nil, nil
 	}
-	if !f.sentAny || f.waitBar != f.sentBar {
-		if err := f.vm.WaitForBar(f.waitBar); err != nil {
+	// code to be taken in on the bar is waited for until it is in
+	if f.barOnce && f.code == nil && f.nextSteps == nil {
+		f.barOnce = false
+	}
+	if wait := f.waitBar || f.barOnce; !f.sentAny || wait != f.sentBar {
+		if err := f.vm.WaitForBar(wait); err != nil {
 			return err
 		}
-		f.sentBar = f.waitBar
+		f.sentBar = wait
 	}
 	if !f.sentAny || f.bpm != f.sentBPM {
 		if err := f.vm.SetBPM(f.bpm); err != nil {

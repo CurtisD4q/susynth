@@ -41,11 +41,7 @@ func (a *App) exportSeconds() int {
 	if bpm == 0 {
 		bpm = a.eng.BPM()
 	}
-	bars := 0
-	for _, s := range set.Song.Sections {
-		bars += s.Bars
-	}
-	return max(1, min(maxExportSeconds, int(math.Ceil(float64(bars)*4*60/bpm))+2))
+	return max(1, min(maxExportSeconds, int(math.Ceil(set.Song.Seconds(bpm)))+2))
 }
 
 // exportTo takes the file typed for the sound, and asks how long.

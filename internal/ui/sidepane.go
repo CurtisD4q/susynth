@@ -30,6 +30,8 @@ var sideTools = []sideTool{
 	{sideLog, "Log", false},
 	{sideSounds, "Sounds", true},
 	{sidePlugins, "Plug-ins", true},
+	{sideArrange, "Arrangement", true},
+	{sideAutomation, "Automation", true},
 }
 
 func toolOf(s sidePane) (int, sideTool) {
@@ -99,14 +101,14 @@ func (a *App) sideKey(k key) {
 func (a *App) setCodeOnly(on bool) {
 	if a.cfg.CodeOnly == on {
 		if on {
-			a.say("code only · Alt+r 1-6 brings a tool back", false)
+			a.say("code only · Alt+r 1-8 brings a tool back", false)
 		}
 		return
 	}
 	a.cfg.CodeOnly, a.tp.focus = on, false
 	a.saveConfig()
 	if on {
-		a.say("code only · Alt+r 1-6 brings a tool back", false)
+		a.say("code only · Alt+r 1-8 brings a tool back", false)
 	}
 }
 
@@ -141,6 +143,14 @@ func (a *App) focusSide() {
 // sideToolKey is a key while the Mixer, Sounds or Plug-ins in the pane
 // have the keys.
 func (a *App) sideToolKey(k key) {
+	switch a.side { // these read and write the code, and keep their own place
+	case sideArrange:
+		a.arrangeKey(k)
+		return
+	case sideAutomation:
+		a.autoKey(k)
+		return
+	}
 	switch {
 	case k.kind == kEsc:
 		a.tp.focus = false
@@ -165,6 +175,10 @@ func (a *App) sideToolKey(k key) {
 // sideHints is the key line while the pane has the keys.
 func (a *App) sideHints() string {
 	switch a.side {
+	case sideArrange:
+		return arrangeHints
+	case sideAutomation:
+		return autoHints
 	case sideMixer:
 		return "arrows move  u mute  s solo  , . filter  0 unity  Tab master  Esc back"
 	case sideSounds:

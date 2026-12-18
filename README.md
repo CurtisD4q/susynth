@@ -642,6 +642,8 @@ Press `Alt+r`, then:
 | `4` | the log |
 | `5` | Sounds |
 | `6` | Plug-ins |
+| `7` | the arrangement (`Alt+A` shows it and gives it the keys) |
+| `8` | automation (`Alt+W`) |
 | `0` | nothing: the code alone, the whole width |
 
 `Alt+r` then `+` or `-` steps through them. The choice is kept between runs (it is also the
@@ -685,6 +687,15 @@ keys, the Mixer or a learnt MIDI knob. A control that was swept is written as on
 // move 4 mute keys on
 // move 6 set "Surge XT" "Cutoff" 0.4 over 1
 ```
+
+**Edit them as points.** `Alt+W` shows one control's moves beside the code, as a curve
+over the beats and a list of its points, and gives it the keys: `↑` `↓` choose a point,
+`←` `→` change its value (a level by 0.05, a filter by a quarter of an octave, a mute on
+or off), `[` `]` move it a beat earlier or later (`{` `}` by a quarter), `o` and `O` make
+its glide a beat longer or shorter, `Enter` types its beat, value and glide, `n` adds a
+point four beats on, `x` deletes one. `Tab` goes to the next control, and `a` adds one
+that has no moves yet: `level drums`, `filter bass`, `mute keys`, `mixer volume`, or
+`set "Plug-in" "Control"`. Each key writes the move's own line.
 
 The number after `move` is the beat, counted from the bar the set starts on; `over` is a
 glide in beats. The moves play when the set first starts, or when they are new or changed:
@@ -794,6 +805,62 @@ wrong: a chain that is not there, two sections of one name, a section of no bars
 chains.
 
 ![A song in its verse: the bottom band says § verse, the comments at the top make the sections, a bus and a duck](screenshots/song.png)
+
+**A section's own tempo and key.** Two lines under a section's give it a tempo or a key of
+its own:
+
+```
+// section chorus 8 bars: all
+// chorus tempo 132
+// chorus key +3
+```
+
+* The **tempo** begins on the section's bar line, to the sample, and the section after it
+  is back at the set's tempo (`// bpm`), unless it has its own. From 20 to 400 bpm.
+  Glicol counts its bars from when it started, so it is started afresh on that bar line:
+  everything is in step, but a slow `sin` that sweeps a filter begins its sweep again, and
+  an echo or `plate` inside a chain is cut there. The built-in effects (`// keys through
+  reverb`) and the buses are not Glicol's, and ring on across the change. While a Link
+  session has the tempo, sections' tempos are left out.
+* The **key** moves every note of a `seq` or a `choose` by that many semitones while the
+  section plays, from -24 to +24: a last chorus a tone up is `// chorus2 key +2`. Glicol's
+  drums and the chains that play samples stay as they are. The code is not changed: Glicol
+  is given the notes moved, on the bar line. `check` says when a note would leave 0 to 127.
+
+Export and `render` play the sections as you hear them, and a song's length is worked out
+with each section's tempo. On glicol.org these are comments, as the sections are.
+
+**The arrangement.** `Alt+A` shows the song as a grid beside the code and gives it the
+keys: a column for each section, with its bars, tempo and key, and a row for each chain,
+marked where it plays. The section playing has a `▶`.
+
+```
+ARRANGEMENT · 3 sections · 20 bars · 0:39
+       intro  verse  chorus
+bars       4      8       8
+tempo    120    120     132
+key        ·      ·      +3
+drums      ■      ■       ■
+pad        ■      ■       ■
+bass       ·      ■       ■
+```
+
+| Key | |
+|---|---|
+| arrows | move; `Home` and `End` go to the first and last section |
+| `Space` | on a chain's row: put the chain in the section, or take it out |
+| `+` `-` | on bars, tempo or key: one more or less; `0` puts a tempo or key back to the set's |
+| `Enter` | on bars, tempo or key: type it |
+| `n` | a new section after this one, with the same chains and bars (in a set with no sections: the first, of every chain) |
+| `x` | take the section out (asked twice) |
+| `<` `>` | play the section earlier or later |
+| `r` | rename it |
+| `g` / `G` | while playing: go to this section when the one playing ends / at the next bar |
+| `l` | the song goes round again after its last section, or stops |
+| `Esc` | keys back to the editor |
+
+Every key writes the `// section` lines, and nothing else: the grid is the code read
+another way. While the set plays, a change is run as you make it, and `^Z` takes one back.
 
 ### Delay compensation
 
@@ -1148,7 +1215,9 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+-` / `Alt+=` | level of the chain the cursor is in |
 | `Alt+,` / `Alt+.` | close / open a filter on the chain the cursor is in (`Alt+<` / `Alt+>`: big steps) |
 | `Ctrl+↑` / `Ctrl+↓` | nudge the number under the cursor (`Shift` for 10×). Or `Alt+↑` / `Alt+↓` |
-| `Alt+r` `0`–`6` | the right-hand pane: Tracks, piano roll, Mixer, log, Sounds, Plug-ins, or none |
+| `Alt+r` `0`–`8` | the right-hand pane: Tracks, piano roll, Mixer, log, Sounds, Plug-ins, the arrangement, automation, or none |
+| `Alt+A` | the arrangement: the song's sections as a grid, to change with the arrow keys |
+| `Alt+W` | automation: a control's moves as a curve and its points |
 | `Alt+v` `1`–`4` | Tracks, the piano roll, the Mixer or the log in a new window |
 | `Alt+v` `0` | the code in a new window too, scrolled on its own |
 | `Alt+l` | the session log in the right-hand pane; `Alt+↑` / `Alt+↓` scroll |
@@ -1365,6 +1434,8 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
   give no sound: write a rest between them (`60_60_`), as the swing does for you.
 * **The SFZ player** leaves out filters, LFOs, pitch envelopes, release and pedal samples and
   key switches. Live, a sample's first note may be missed while its file is read.
+* **Moves and a section's tempo:** written moves are timed at the tempo the set starts at,
+  so after a section with a tempo of its own they are no longer on its beats.
 * **Link** shares tempo, beat and the first bar; IPv4 networks only.
 
 ## Licence

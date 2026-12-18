@@ -14,6 +14,7 @@ func FuzzReadingAnyText(f *testing.F) {
 		"// bpm 12o\n// Section a 4 bars: x\n// bus b reverb room\n// x sends 1 to\n// move 1 set \"a\" \"b\" c\n",
 		"a: seq 60_ _~a~ 6_0 >> sp \\k\r\n~a: choose\r\n  >> \n: :\n~: x\n",
 		"// swing 62 16\n// humanise 9 level 30\n// a swing 75\n// a vel 1 - 127\n// a len 0.5 - 64\na: speed 2 >> seq 60 _61 ~b_ 6_0_62 >> sawsynth 0.01 0.1\n~b: choose 60 0\n",
+		"// section a 2 bars: x y\n// a tempo 90\n// a key -3\n// section b 1 bar: all\n// b key +30\n// c tempo 1\n// song repeat\nx: seq 60 2 >> sawsynth 0.1 0.1\ny: seq 60 >> bd 0.1\n// move 2 level x 0.5 over 1\n// move 0 mute y on\n// move 1 set \"a b\" \"c\" 1\n",
 		"// swing 50.5 8\n// ~n humanise 50\n// x vel\n// a len 0 .\na: ~n >> bd 0.1\nb: ~n >> sn 0.1\n~n: seq 60 60 60 60 60 60 60\n",
 		"a: sin 440; b: sin 2\n`\na: x\n", "é: seq ☃ 60\n// é sends 0.5 to é\n", "", "\n\n", "//", "a:", "a: seq", "a: seq ",
 	} {
@@ -30,6 +31,58 @@ func FuzzReadingAnyText(f *testing.F) {
 		_ = SeqStepsAt(code, 0)
 		_ = SeqStepsAt(code, 999)
 		_, _ = Lift(code, "a")
+		for _, k := range []int{-24, 1, 24} {
+			if keyed, _ := Keyed(code, k); strings.Count(keyed, "\n") != strings.Count(strings.ReplaceAll(code, "\r", ""), "\n") && keyed != code {
+				t.Fatalf("a key changed the number of lines of %q", code)
+			}
+		}
+		_ = s.Song.Seconds(120)
+		for i := range s.Song.Sections {
+			for _, c := range s.Heard {
+				if r, err := s.ToggleInSection(i, c); err == nil {
+					_ = r.Text()
+				}
+			}
+			for _, try := range []func() (*Rewrite, error){
+				func() (*Rewrite, error) { return s.SetSectionBars(i, 3) },
+				func() (*Rewrite, error) { return s.SetSectionTempo(i, 99) },
+				func() (*Rewrite, error) { return s.SetSectionTempo(i, 0) },
+				func() (*Rewrite, error) { return s.SetSectionKey(i, 2) },
+				func() (*Rewrite, error) { return s.SetSectionKey(i, 0) },
+				func() (*Rewrite, error) { return s.DeleteSection(i) },
+				func() (*Rewrite, error) { return s.MoveSection(i, 1) },
+				func() (*Rewrite, error) { return s.RenameSection(i, "zz") },
+				func() (*Rewrite, error) { r, _, err := s.AddSection(i); return r, err },
+			} {
+				if r, err := try(); err == nil {
+					_ = Parse(r.Text()).Song
+				}
+			}
+		}
+		if r, _, err := s.AddSection(0); err == nil {
+			_ = r.Text()
+		}
+		for _, target := range s.Targets() {
+			on := s.MovesOn(target)
+			_, _ = ValueAt(on, 3)
+			if m, err := ReadTarget(target); err != nil || m.Target() != target {
+				t.Fatalf("the control %q is not read as it is written: %q %v", target, m.Target(), err)
+			}
+		}
+		for _, m := range s.Moves {
+			if again := Parse(m.Text()).Moves; len(again) != 1 || again[0].Text() != m.Text() {
+				t.Fatalf("the move %+v is written %q, which is read %+v", m, m.Text(), again)
+			}
+			if r, err := s.SetMove(m); err == nil {
+				_ = r.Text()
+			}
+			if r, err := s.AddMove(m); err == nil {
+				_ = r.Text()
+			}
+			if r, err := s.DeleteMove(m.Line); err == nil {
+				_ = r.Text()
+			}
+		}
 		_ = FitIn(code, code)
 		g := Grooved(code, 120)
 		if strings.Count(g, "\n") != strings.Count(code, "\n") {

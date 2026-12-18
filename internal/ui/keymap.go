@@ -44,14 +44,13 @@ var altKeys = []altBinding{
 	{keys: "X", does: "export the sound as FLAC, MP3 or WAV"},
 	{keys: "q", does: "the set's swing and humanise"},
 	{keys: "d", does: "the level and length of the note under the cursor"},
+	{keys: "A", does: "the arrangement: the song's sections as a grid"},
+	{keys: "W", does: "the automation of a control: its moves as points"},
 	{keys: "z", does: "browse sounds and presets"},
 	{keys: "Z", does: "save the cursor's chain as a preset"},
 	{keys: "m", does: "the pages pop-up", elsewhere: true},
 	{keys: "fF]", does: "the next page", elsewhere: true},
 	{keys: "bB[M", does: "the page before", elsewhere: true},
-
-	{keys: "A", does: "the arrangement", planned: true},
-	{keys: "W", does: "the automation of a control", planned: true},
 }
 
 // altBinding is what Alt and any one of keys does.

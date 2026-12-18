@@ -37,6 +37,8 @@ const (
 	KindHumanise   Kind = "humanise"    // groove.go
 	KindVel        Kind = "vel"         // groove.go
 	KindLen        Kind = "len"         // groove.go
+	KindSecTempo   Kind = "sectempo"    // song.go
+	KindSecKey     Kind = "seckey"      // song.go
 )
 
 // Comment is one whole-line comment.
@@ -71,6 +73,8 @@ var commentKinds = []struct {
 	{KindHumanise, humaniseLine},
 	{KindVel, velLine},
 	{KindLen, lenLine},
+	{KindSecTempo, secTempoLine},
+	{KindSecKey, secKeyLine},
 }
 
 // readComments reads every whole-line comment of lines: said are those
@@ -143,6 +147,10 @@ func (s *Set) understood(text string) bool {
 			if s.has(c.m[1]) {
 				return true
 			}
+		case KindSecTempo, KindSecKey:
+			if s.Song.Index(c.m[1]) >= 0 {
+				return true
+			}
 		case KindEngine:
 			// every word one that such a line can have
 			f := strings.Fields(strings.ToLower(c.m[1]))
@@ -162,7 +170,7 @@ func (s *Set) understood(text string) bool {
 // come after a chain's name in one.
 var (
 	firstWords  = []string{"bpm", "bpm:", "link", "glicol:", "section", "song", "bus", "move", "set", "record", "fit", "midi", "master", "swing", "humanise", "humanize"}
-	secondWords = []string{"sends", "ducks", "plays", "through", "swing", "humanise", "humanize", "vel", "len"}
+	secondWords = []string{"sends", "ducks", "plays", "through", "swing", "humanise", "humanize", "vel", "len", "tempo", "key"}
 )
 
 // How each kind of comment is written, for one that begins as it and does

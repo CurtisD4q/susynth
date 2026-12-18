@@ -6,6 +6,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/glicoljs"
 )
 
 // A song (glicol.SongOf): its sections play one after another, each
@@ -30,6 +31,103 @@ type songState struct {
 	hold      bool
 	startBeat float64 // a song not yet started starts on this beat
 	started   bool    // its first section is playing (not only planned)
+	// base is the tempo of the sections that have none of their own: the
+	// set's, as it was when no section's tempo was in force
+	base float64
+	// own: the tempo in force is a section's own
+	own bool
+}
+
+// given is what the last run gave Glicol, kept so that a section in
+// another key, or at another tempo, can be given in its turn.
+type given struct {
+	code    string // as Glicol takes it, before a key or the groove is put on it
+	samples []sample
+	back    *glicoljs.Map
+	id      int
+	// key is the key the code Glicol was last given is in
+	key int
+}
+
+func because(why string) string {
+	if why == "" {
+		return ""
+	}
+	return ": " + why
+}
+
+// variant is the code a section in key, at bpm, has Glicol play: its
+// notes moved, then the set's swing and humanise at that tempo.
+func (g *given) variant(key int, bpm float64) string {
+	code, _ := glicol.Keyed(g.code, key)
+	return glicol.Grooved(code, bpm)
+}
+
+// sectionNow is the key and the tempo of the section that code's song has
+// playing as it runs: the one playing now, by its name, or the first when
+// none plays yet. tempo is 0 for a section, or a set, with none of its own.
+func (s *Seq) sectionNow(code string) (key int, tempo float64) {
+	song := glicol.Parse(code).Song
+	if len(song.Sections) == 0 {
+		return 0, 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := 0
+	if st := s.song; st != nil && st.cur >= 0 && st.cur < len(st.song.Sections) {
+		if j := song.Index(st.song.Sections[st.cur].Name); j >= 0 {
+			i = j
+		}
+	}
+	return song.Sections[i].Key, song.Sections[i].Tempo
+}
+
+// giveSection has Glicol play section next from beat end, when that
+// section's key or tempo is not the one playing: in another key, the code
+// with its notes moved is taken in on the bar line; at another tempo,
+// Glicol begins afresh on the sample the section does (feed.restartOn),
+// and the engine counts its beats at the new tempo from there. Planned
+// again for another section, it takes back what it asked for before.
+func (s *Seq) giveSection(next int, end float64) {
+	s.mu.Lock()
+	st, g := s.song, s.given
+	if st == nil || g == nil || next < 0 || next >= len(st.song.Sections) || st.cur < 0 || st.cur >= len(st.song.Sections) {
+		s.mu.Unlock()
+		return
+	}
+	linked := s.link != nil
+	tempoOf := func(sec glicol.Section) float64 {
+		if sec.Tempo > 0 && !linked {
+			return sec.Tempo
+		}
+		return st.base
+	}
+	cur, to := st.song.Sections[st.cur], st.song.Sections[next]
+	bpm, was := tempoOf(to), tempoOf(cur)
+	key, sent, id := to.Key, g.key, g.id
+	g.key = key
+	st.own = to.Tempo > 0 && !linked
+	have, home := 1, s.home
+	s.mu.Unlock()
+	if n, _ := s.feed.engines(); n > 0 {
+		have = n
+	}
+	if bpm == was || bpm <= 0 {
+		// the tempo stays: a change asked for before is taken back
+		s.feed.restartOn(nil)
+		s.Eng.SetBPMAt(0, 0)
+		if key != sent {
+			code := g.variant(key, bpm)
+			parts, _ := glicol.Split(code, have, home)
+			s.feed.setCodeAtBar(g.code, parts, g.samples, id, g.back)
+		}
+		return
+	}
+	code := g.variant(key, bpm)
+	parts, _ := glicol.Split(code, have, home)
+	at := s.Eng.SampleAtBeat(end)
+	s.feed.restartOn(&restart{at: at, bpm: bpm, code: g.code, parts: parts, samples: g.samples, run: id, back: g.back})
+	s.Eng.SetBPMAt(at, bpm)
 }
 
 // SongView is the song that is playing: its sections in order, the one
@@ -81,7 +179,7 @@ func (s *Seq) Song() SongView {
 // to what plays starts there, on a bar line; one playing keeps its section
 // (with that section's chains as the code now says, from there), or starts
 // again from the top if its section is gone.
-func (s *Seq) useSong(code string, at float64) {
+func (s *Seq) useSong(code string, at, base float64, own bool) {
 	song := glicol.SongOf(code)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -102,6 +200,7 @@ func (s *Seq) useSong(code string, at float64) {
 		name = st.song.Sections[st.cur].Name
 	}
 	st.song, st.code = song, code
+	st.base, st.own = base, own
 	if i := song.Index(name); i >= 0 {
 		st.cur = i
 		s.Eng.SilenceFrom(s.Eng.SampleAtBeat(at), song.Silenced(i, code))
@@ -134,6 +233,7 @@ func (s *Seq) stepSong() {
 	}
 	now := s.Eng.BeatAt(s.Eng.Rendered())
 	stop := false
+	give, giveAt := -1, 0.0
 	s.mu.Lock()
 	switch {
 	case st.cur < 0:
@@ -170,6 +270,7 @@ func (s *Seq) stepSong() {
 				}
 			}
 			st.planned, st.planIdx, st.planBeat = true, next, end
+			give, giveAt = next, end
 			silent := map[string]bool{}
 			if next == -2 {
 				for _, c := range glicol.Heard(st.code) {
@@ -182,6 +283,9 @@ func (s *Seq) stepSong() {
 		}
 	}
 	s.mu.Unlock()
+	if give >= 0 {
+		s.giveSection(give, giveAt)
+	}
 	if stop {
 		s.note(Note{Kind: "log", Text: "the song has ended"})
 		s.Stop(false)

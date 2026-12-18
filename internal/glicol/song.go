@@ -18,6 +18,14 @@ import (
 // Glicol plays every chain all along; a section silences the chains it
 // does not name, so nothing restarts and every seq stays in step. After
 // the last section the song stops, or goes round again with "song repeat".
+//
+// A section can have a tempo and a key of its own, each a line about it:
+//
+//	// chorus tempo 132
+//	// chorus key +3
+//
+// The key is how many semitones every note of a seq or a choose is moved
+// while the section plays (Keyed); drums and samples stay as they are.
 
 // Section is one section of a song.
 type Section struct {
@@ -26,7 +34,20 @@ type Section struct {
 	Chains []string // the chains that play in it
 	All    bool     // every chain plays
 	Line   int
+	// Tempo is the section's own tempo in bpm (0: the set's), and Key how
+	// many semitones its notes are moved; TempoLine and KeyLine are the
+	// lines that say so (0: none).
+	Tempo              float64
+	Key                int
+	TempoLine, KeyLine int
 }
+
+// The most a section's key moves the notes, and the tempos it can have.
+const (
+	MaxKey      = 24
+	MinSecTempo = 20
+	MaxSecTempo = 400
+)
 
 // Song is the sections of a set, in order; none for a set that is not a
 // song.
@@ -38,6 +59,9 @@ type Song struct {
 var (
 	sectionLine = regexp.MustCompile(`^\s*//\s*section\s+([a-z][a-z0-9_]*)\s+([0-9]+)\s+bars?\s*:\s*(.*?)\s*$`)
 	songLine    = regexp.MustCompile(`^\s*//\s*song\s+repeat\s*$`)
+	// what is said of a section: its own tempo, and its key
+	secTempoLine = regexp.MustCompile(`^\s*//\s*([a-z][a-z0-9_]*)\s+tempo\s+([0-9]*\.?[0-9]+)\s*$`)
+	secKeyLine   = regexp.MustCompile(`^\s*//\s*([a-z][a-z0-9_]*)\s+key\s+([+-]?[0-9]+)\s*$`)
 )
 
 // SongOf reads the song code makes.
@@ -62,6 +86,81 @@ func (s *Set) readSong() {
 		}
 		song.Sections = append(song.Sections, sec)
 	}
+	// the first line about a section is the one (a second is a mistake)
+	for _, c := range s.Said(KindSecTempo) {
+		if i := song.Index(c.m[1]); i >= 0 && song.Sections[i].TempoLine == 0 {
+			if bpm, err := strconv.ParseFloat(c.m[2], 64); err == nil && bpm >= MinSecTempo && bpm <= MaxSecTempo {
+				song.Sections[i].Tempo, song.Sections[i].TempoLine = bpm, c.Line
+			}
+		}
+	}
+	for _, c := range s.Said(KindSecKey) {
+		if i := song.Index(c.m[1]); i >= 0 && song.Sections[i].KeyLine == 0 {
+			if k, err := strconv.Atoi(c.m[2]); err == nil && k >= -MaxKey && k <= MaxKey {
+				song.Sections[i].Key, song.Sections[i].KeyLine = k, c.Line
+			}
+		}
+	}
+}
+
+// Bars is how many bars the song's sections have together.
+func (s Song) Bars() int {
+	n := 0
+	for _, sec := range s.Sections {
+		n += sec.Bars
+	}
+	return n
+}
+
+// Seconds is how long the song's sections take, once through, with base
+// the tempo of the sections that have none of their own.
+func (s Song) Seconds(base float64) float64 {
+	t := 0.0
+	for _, sec := range s.Sections {
+		bpm := sec.Tempo
+		if bpm == 0 {
+			bpm = base
+		}
+		if bpm > 0 {
+			t += float64(sec.Bars) * 4 * 60 / bpm
+		}
+	}
+	return t
+}
+
+// Keyed is code with every note of a seq or a choose moved by semitones,
+// as a section in another key plays it: each line keeps its number and its
+// length in lines. Glicol's drums and the chains that play samples are left
+// as they are. It is not ok, and code is given back as it is, when a note
+// would leave 0 to 127; why says which.
+func Keyed(code string, semitones int) (keyed string, why string) {
+	if semitones == 0 {
+		return code, ""
+	}
+	r, why := Parse(code).keyed(semitones)
+	if why != "" || !r.Changed() {
+		return code, why
+	}
+	return r.Text(), ""
+}
+
+// keyed is Keyed's change to the set, or why there cannot be one.
+func (s *Set) keyed(semitones int) (*Rewrite, string) {
+	r := s.Rewrite()
+	for _, c := range s.Chains {
+		notes, drum, sample := s.chainNotes(c)
+		if drum || sample {
+			continue
+		}
+		for _, w := range notes {
+			to := w.Note + semitones
+			if to < 0 || to > 127 {
+				return nil, c.Name + ": " + strconv.Itoa(w.Note) + " cannot go to " + strconv.Itoa(to) + " (a note is from 0 to 127)"
+			}
+			r.SetSpan(w.Span.Line, w.Span.From, w.Span.To, strconv.Itoa(to))
+		}
+	}
+	return r, ""
 }
 
 // Index is the position of the section called name, or -1.
@@ -109,6 +208,38 @@ func (s *Set) songMistakes() []Mistake {
 			if !s.Hears(c) {
 				out = append(out, Mistake{sec.Line, "section " + sec.Name + ": " + chainMissing(c)})
 			}
+		}
+		if sec.Key != 0 {
+			if _, why := s.keyed(sec.Key); why != "" {
+				out = append(out, Mistake{sec.KeyLine, "section " + sec.Name + " cannot be in that key: " + why})
+			}
+		}
+	}
+	if len(s.Song.Sections) == 0 {
+		return out // "x tempo 3" in a set that is no song is someone's own words
+	}
+	for _, c := range s.Said(KindSecTempo) {
+		i := s.Song.Index(c.m[1])
+		bpm, _ := strconv.ParseFloat(c.m[2], 64)
+		switch {
+		case i < 0:
+			out = append(out, Mistake{c.Line, "// " + c.Text + ": the song has no section called " + c.m[1]})
+		case bpm < MinSecTempo || bpm > MaxSecTempo:
+			out = append(out, Mistake{c.Line, "// " + c.Text + ": a section's tempo is from " + strconv.Itoa(MinSecTempo) + " to " + strconv.Itoa(MaxSecTempo) + " bpm"})
+		case s.Song.Sections[i].TempoLine != c.Line:
+			out = append(out, Mistake{c.Line, "// " + c.Text + ": section " + c.m[1] + " has its tempo already, on line " + strconv.Itoa(s.Song.Sections[i].TempoLine)})
+		}
+	}
+	for _, c := range s.Said(KindSecKey) {
+		i := s.Song.Index(c.m[1])
+		k, _ := strconv.Atoi(c.m[2])
+		switch {
+		case i < 0:
+			out = append(out, Mistake{c.Line, "// " + c.Text + ": the song has no section called " + c.m[1]})
+		case k < -MaxKey || k > MaxKey:
+			out = append(out, Mistake{c.Line, "// " + c.Text + ": a section's key is from -" + strconv.Itoa(MaxKey) + " to +" + strconv.Itoa(MaxKey) + " semitones"})
+		case s.Song.Sections[i].KeyLine != c.Line:
+			out = append(out, Mistake{c.Line, "// " + c.Text + ": section " + c.m[1] + " has its key already, on line " + strconv.Itoa(s.Song.Sections[i].KeyLine)})
 		}
 	}
 	return out

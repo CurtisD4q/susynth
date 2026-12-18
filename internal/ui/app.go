@@ -95,6 +95,10 @@ type App struct {
 	songFavs  map[string][]string
 
 	presetChain string // the chain Alt+Z is to save as a preset
+	arr         arrangePane
+	arrSection  string // the section a prompt of the arrangement is about
+	auto        autoPane
+	autoLine    int    // the line of the point a prompt of the automation editor is about
 	exportFile  string // the file Alt+X is to write the sound to
 	noteChain   string // the note Alt+d was pressed on: its chain,
 	noteIndex   int    // and which of the chain's notes it is
@@ -503,7 +507,7 @@ func (a *App) handleKey(k key) {
 			case sideTracks:
 				a.tracksKey(k)
 				return
-			case sideMixer, sideSounds, sidePlugins:
+			case sideMixer, sideSounds, sidePlugins, sideArrange, sideAutomation:
 				a.sideToolKey(k)
 				return
 			}
@@ -793,6 +797,10 @@ func (a *App) altKey(k key) {
 		a.transpose(1)
 	case k.r == 'D':
 		a.transpose(-1)
+	case k.r == 'A':
+		a.showArrange()
+	case k.r == 'W':
+		a.showAutomation()
 	case k.r == 'z':
 		a.browsePresets()
 	case k.r == 'Z':
@@ -1124,6 +1132,10 @@ func (a *App) finishPrompt(kind, name string) {
 		a.packSong(name)
 	case "preset":
 		a.savePreset(name)
+	case "arrbars", "arrtempo", "arrkey", "arrname":
+		a.arrangeTyped(kind, name)
+	case "autoadd", "autopoint":
+		a.autoTyped(kind, name)
 	case "groove":
 		a.writeGroove(name)
 	case "note":

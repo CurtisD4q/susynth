@@ -12,6 +12,8 @@ const (
 	sideMixer
 	sideSounds
 	sidePlugins
+	sideArrange
+	sideAutomation
 )
 
 // logLine is one session entry. It stays until susynth-glicol quits.

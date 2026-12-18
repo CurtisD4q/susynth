@@ -1,0 +1,13 @@
+// A song whose sections have a key and a tempo of their own.
+// bpm 126
+// section verse 1 bar: drums lead
+// section lift 1 bar: all
+// lift key +5
+// section rush 2 bars: all
+// rush tempo 168
+// rush key -2
+// song repeat
+
+drums: seq 60 60 60 60 >> bd 0.2 >> mul 0.6
+lead: seq 60 _ 63 67 70 _ 67 63 >> sawsynth 0.01 0.2 >> lpf 1800.0 1.0 >> mul 0.2
+bass: seq 36 _ 36 48 >> sawsynth 0.01 0.3 >> lpf 300.0 1.0 >> mul 0.4

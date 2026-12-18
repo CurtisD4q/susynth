@@ -6,19 +6,19 @@
    In the editor on Play, m types the            │     Log            Alt+r 4
    letter: press Alt+m there.                    │     Sounds         Alt+r 5
    Alt+f  /  Alt+b        next / previous        │     Plug-ins       Alt+r 6
-   page                                          │     Code only      Alt+r 0
-   Esc                    from any page,         │
-   back to Play                                  │   A NEW WINDOW
-   Shortcuts are Alt+key: hold Alt and           │     Tracks         Alt+v 1
-   press the key (on a Mac, set Option to        │     Piano roll     Alt+v 2
-   act as Meta).                                 │     Mixer          Alt+v 3
-   KEYS ON EACH PAGE                             │     Log            Alt+v 4
-   Sets                   ↑↓ select ·            │     Code           Alt+v 0
-   Enter load · a add to the set list · n        │   a window takes its
-   new · d delete (asks first) · o open a        │   page's keys; q
-   state file, and the set of its name           │   closes it
-   beside it · s ask, or not, for a state        │
-   file when a set has none                      │
+   page                                          │     Arrangement    Alt+r 7
+   Esc                    from any page,         │     Automation     Alt+r 8
+   back to Play                                  │     Code only      Alt+r 0
+   Shortcuts are Alt+key: hold Alt and           │
+   press the key (on a Mac, set Option to        │   A NEW WINDOW
+   act as Meta).                                 │     Tracks         Alt+v 1
+   KEYS ON EACH PAGE                             │     Piano roll     Alt+v 2
+   Sets                   ↑↓ select ·            │     Mixer          Alt+v 3
+   Enter load · a add to the set list · n        │     Log            Alt+v 4
+   new · d delete (asks first) · o open a        │     Code           Alt+v 0
+   state file, and the set of its name           │   a window takes its
+   beside it · s ask, or not, for a state        │   page's keys; q
+   file when a set has none                      │   closes it
    Recordings             ↑↓ select ·            │
   help  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                 no audio
 

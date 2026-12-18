@@ -68,6 +68,8 @@ type Seq struct {
 
 	back *glicoljs.Map // where the running code's places were written (WithJS), under mu
 
+	given *given // what the last run gave Glicol (song.go), under mu
+
 	// fetchWaits has a run wait for the samples its code asks for from the
 	// web (a render, a check): live, they are fetched beside the playing
 	fetchWaits bool
@@ -220,15 +222,8 @@ func (s *Seq) sizePool() error {
 	return nil
 }
 
-// tempoFor is the tempo code will play at: the one it names, unless a
-// Link session has the tempo, or else the engine's.
-func (s *Seq) tempoFor(code string) float64 {
-	l, _ := s.session()
-	return s.tempoWith(code, l != nil)
-}
-
-// tempoWith is tempoFor for one who knows whether a session has the
-// tempo: run asks while it holds the lock that session takes.
+// tempoWith is the tempo code will play at: the one it names, unless a
+// Link session has the tempo (linked), or else the engine's.
 func (s *Seq) tempoWith(code string, linked bool) float64 {
 	if bpm, ok := glicol.BPM(code); ok && !linked {
 		return bpm
@@ -833,19 +828,48 @@ func (s *Seq) run(id int, code string) {
 	}
 	// the set's swing and humanise: Glicol is given its seqs with the
 	// notes where they are to be played
-	played := glicol.Grooved(glCode, s.tempoFor(code))
-	if played != glCode {
+	// and, in a song, the key and the tempo of the section playing
+	key, secBPM := s.sectionNow(code)
+	link, _ := s.session()
+	s.mu.Lock()
+	base, own := s.Eng.BPM(), false
+	if st := s.song; st != nil && st.own && st.base > 0 {
+		base, own = st.base, true // the tempo in force is a section's: the set's is kept
+	}
+	s.mu.Unlock()
+	stated, says := glicol.BPM(code)
+	if says && link == nil {
+		base = stated
+	}
+	bpmNow := base
+	if secBPM > 0 && link == nil {
+		bpmNow = secBPM
+	}
+	keyed := glCode
+	if key != 0 {
+		if k, why := glicol.Keyed(glCode, key); why == "" && s.try(k, samples, true) == nil {
+			keyed = k
+		} else {
+			key = 0
+			s.note(Note{Kind: "log", Warn: true, RunID: id, Text: "the section's key could not be given to Glicol, so it plays as written" + because(why)})
+		}
+	}
+	played := glicol.Grooved(keyed, bpmNow)
+	if played != keyed {
 		if err := s.try(played, samples, true); err != nil {
 			s.note(Note{Kind: "log", Warn: true, RunID: id, Text: "the swing and humanise could not be given to Glicol, so the set plays straight: " + firstLine(err.Error())})
-			played = glCode
+			played = keyed
 		}
 	}
-	if bpm, ok := glicol.BPM(code); ok {
-		if l, _ := s.session(); l == nil {
-			s.Eng.SetBPM(bpm)
-		}
+	if link == nil && (says || secBPM > 0 || own) && bpmNow != s.Eng.BPM() {
+		s.Eng.SetBPM(bpmNow)
 	}
+	s.feed.restartOn(nil) // a section's fresh start asked for with the code before
+	s.Eng.SetBPMAt(0, 0)
 	s.feed.setBPM(s.Eng.BPM())
+	s.mu.Lock()
+	s.given = &given{code: glCode, samples: samples, back: back, id: id, key: key}
+	s.mu.Unlock()
 	s.mu.Lock()
 	was, waits := s.running, ""
 	if was && s.changeOn == OnBar {
@@ -886,7 +910,7 @@ func (s *Seq) run(id int, code string) {
 		songAt += startAhead
 	}
 	startBeat := s.Eng.BeatAt(int64(math.Round(songAt * engine.SampleRate)))
-	s.useSong(code, startBeat)
+	s.useSong(code, startBeat, base, secBPM > 0 && link == nil)
 	// recordings asked for start on the bar
 	s.startTakes(math.Ceil(startBeat/engine.BeatsPerCycle-0.05) * engine.BeatsPerCycle)
 	if moves != "" && newMoves {
@@ -956,8 +980,17 @@ func (s *Seq) Stop(hush bool) {
 	s.mu.Unlock()
 	s.Eng.SetBuses(nil) // running the set makes them again
 	s.mu.Lock()
-	s.song = nil
+	back := 0.0
+	if st := s.song; st != nil && st.own && s.link == nil {
+		back = st.base // a section's own tempo was in force: the set's is the tempo again
+	}
+	s.song, s.given = nil, nil
 	s.mu.Unlock()
+	s.feed.restartOn(nil)
+	s.Eng.SetBPMAt(0, 0)
+	if back > 0 {
+		s.Eng.SetBPM(back)
+	}
 	s.Eng.SilenceFrom(0, nil)
 	if hush {
 		s.Eng.Hush()

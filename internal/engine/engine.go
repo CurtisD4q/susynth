@@ -223,6 +223,10 @@ type Engine struct {
 	gate, gateNext map[string]bool
 	gateAt         int64
 	gateSet        bool
+	// a tempo that begins on a sample not yet made (SetBPMAt)
+	bpmNext float64
+	bpmAt   int64
+	bpmSet  bool
 	// a Sounds page preview playing (chainfx.go)
 	previewL, previewR []float32
 	previewPos         int
@@ -365,6 +369,33 @@ func (e *Engine) SetBPM(b float64) {
 	beat := e.beatAt(e.samples)
 	e.anchorS, e.anchorBeat = e.samples, beat
 	e.bpm = b
+}
+
+// SetBPMAt changes the tempo from sample at of the engine's clock, a
+// sample not yet made (one already made: from now): the beat counted up
+// to there is kept, and beats are counted at bpm from there, so a bar line
+// at that sample stays a bar line. A song's section with a tempo of its
+// own begins so. bpm 0 takes back a change not yet made.
+func (e *Engine) SetBPMAt(at int64, bpm float64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if bpm <= 0 {
+		e.bpmSet = false
+		return
+	}
+	e.bpmNext, e.bpmAt, e.bpmSet = math.Max(10, math.Min(600, bpm)), at, true
+	e.tempoFor(0)
+}
+
+// tempoFor makes the tempo change that falls before the end of the block
+// of n frames about to be made. e.mu is held.
+func (e *Engine) tempoFor(n int) {
+	if !e.bpmSet || e.bpmAt >= e.samples+int64(n) && e.bpmAt > e.samples {
+		return
+	}
+	at := max(e.bpmAt, e.samples)
+	e.anchorBeat, e.anchorS = e.beatAt(at), at
+	e.bpm, e.bpmSet = e.bpmNext, false
 }
 
 // BPM returns the display tempo.
@@ -639,6 +670,7 @@ func (e *Engine) renderInto(mix []float32) []float32 {
 	// SFZ instrument) start with this block's hits
 	in := e.takeInput(n)
 	e.recordInput(in, n)
+	e.tempoFor(n)
 	e.blockChains, e.blockBufs = e.takeChains(n, in)
 	e.startHits(n)
 	if d := time.Since(began); d > e.stat.setupMax {
