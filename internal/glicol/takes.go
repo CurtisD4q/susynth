@@ -2,6 +2,7 @@ package glicol
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -36,28 +37,21 @@ var (
 )
 
 // Takes are the recordings code asks for.
-func Takes(code string) []Take {
-	var out []Take
-	for i, line := range strings.Split(code, "\n") {
-		if m := recordLine.FindStringSubmatch(line); m != nil {
-			b, _ := strconv.ParseFloat(m[2], 64)
-			out = append(out, Take{Name: m[1], Beats: b, Line: i + 1})
-		}
+func Takes(code string) []Take { return slices.Clone(Parse(code).Takes) }
+
+func (s *Set) readTakes() {
+	for _, c := range s.Said(KindRecord) {
+		b, _ := strconv.ParseFloat(c.m[2], 64)
+		s.Takes = append(s.Takes, Take{Name: c.m[1], Beats: b, Line: c.Line})
 	}
-	return out
+	for _, c := range s.Said(KindFit) {
+		b, _ := strconv.ParseFloat(c.m[2], 64)
+		s.Fits = append(s.Fits, Fit{Name: c.m[1], Beats: b, Tones: strings.TrimSpace(c.m[3]) == "tones", Line: c.Line})
+	}
 }
 
 // Fits are the samples code fits to the tempo.
-func Fits(code string) []Fit {
-	var out []Fit
-	for i, line := range strings.Split(code, "\n") {
-		if m := fitLine.FindStringSubmatch(line); m != nil {
-			b, _ := strconv.ParseFloat(m[2], 64)
-			out = append(out, Fit{Name: m[1], Beats: b, Tones: strings.TrimSpace(m[3]) == "tones", Line: i + 1})
-		}
-	}
-	return out
-}
+func Fits(code string) []Fit { return slices.Clone(Parse(code).Fits) }
 
 // RenameSamples gives code with each sample of names (\take) called as
 // names says (\take__r2), for Glicol: a sample changed under the same
@@ -83,14 +77,14 @@ func RenameSamples(code string, names map[string]string) string {
 	return strings.Join(lines, "\n")
 }
 
-func takeMistakes(code string) []Mistake {
+func (s *Set) takeMistakes() []Mistake {
 	var out []Mistake
-	for _, t := range Takes(code) {
+	for _, t := range s.Takes {
 		if t.Beats <= 0 || t.Beats > 64 {
 			out = append(out, Mistake{t.Line, "record \\" + t.Name + ": from a beat to 64 beats"})
 		}
 	}
-	for _, f := range Fits(code) {
+	for _, f := range s.Fits {
 		if f.Beats <= 0 || f.Beats > 64 {
 			out = append(out, Mistake{f.Line, "fit \\" + f.Name + ": from a beat to 64 beats"})
 		}

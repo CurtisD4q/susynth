@@ -71,7 +71,7 @@ func TestVersion(t *testing.T) {
 		"// glicol: 0.13.5\no: sin 440":       "",
 		"// glicol: 0.13.4 fixed\no: sin 440": "",
 	} {
-		ms := engineMistakes(code)
+		ms := Parse(code).engineMistakes()
 		if why == "" && len(ms) != 0 || why != "" && (len(ms) != 1 || ms[0].Line != 1 || !strings.Contains(ms[0].Text, why)) {
 			t.Errorf("%q: %+v, want %q", code, ms, why)
 		}

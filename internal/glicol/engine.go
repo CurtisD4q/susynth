@@ -21,7 +21,7 @@ import (
 // one it is DefaultVersion, the release glicol.org runs.
 //
 // One line may say both: // glicol: 0.13.4 fixed
-var engineLine = regexp.MustCompile(`(?m)^[ \t]*//[ \t]*glicol:[ \t]*(.*?)[ \t]*$`)
+var engineLine = regexp.MustCompile(`^[ \t]*//[ \t]*glicol:[ \t]*(.*?)[ \t]*$`)
 
 // DefaultVersion is the Glicol that plays a set that names none: the
 // release glicol.org runs, with the changes glicol/vendor/PATCHES.md lists.
@@ -33,35 +33,32 @@ var Versions = []string{DefaultVersion, "0.13.5"}
 
 // engineWords are the words of every "// glicol: ..." line, in order, each
 // with its line (from 1).
-func engineWords(code string) (words []string, lines []int) {
-	for i, l := range strings.Split(code, "\n") {
-		if m := engineLine.FindStringSubmatch(l); m != nil {
-			for _, w := range strings.FieldsFunc(m[1], func(r rune) bool { return r == ' ' || r == '\t' || r == ',' }) {
-				words = append(words, strings.ToLower(strings.TrimPrefix(strings.ToLower(w), "v")))
-				lines = append(lines, i+1)
-			}
+func (s *Set) engineWords() (words []string, lines []int) {
+	for _, c := range s.Said(KindEngine) {
+		for _, w := range strings.FieldsFunc(c.m[1], func(r rune) bool { return r == ' ' || r == '\t' || r == ',' }) {
+			words = append(words, strings.ToLower(strings.TrimPrefix(strings.ToLower(w), "v")))
+			lines = append(lines, c.Line)
 		}
 	}
 	return
 }
 
 // FixedFilters reports whether the code asks for Glicol's fixed filters.
-func FixedFilters(code string) bool {
-	words, _ := engineWords(code)
-	return slices.Contains(words, "fixed")
-}
+func FixedFilters(code string) bool { return Parse(code).Fixed }
 
 // Version is the Glicol release the code asks to be played by: the last
 // it names of Versions, or DefaultVersion.
-func Version(code string) string {
-	v := DefaultVersion
-	words, _ := engineWords(code)
+func Version(code string) string { return Parse(code).Version }
+
+func (s *Set) readEngine() {
+	s.Version = DefaultVersion
+	words, _ := s.engineWords()
 	for _, w := range words {
 		if slices.Contains(Versions, w) {
-			v = w
+			s.Version = w
 		}
 	}
-	return v
+	s.Fixed = slices.Contains(words, "fixed")
 }
 
 // looksLikeVersion: a word that is a release's number (0.14.0, 0.13.5-dev).
@@ -69,9 +66,9 @@ var looksLikeVersion = regexp.MustCompile(`^[0-9]+(\.[0-9]+)+([-+.][0-9a-z]+)*$`
 
 // engineMistakes are the "// glicol: ..." lines that ask for what there
 // is not.
-func engineMistakes(code string) []Mistake {
+func (s *Set) engineMistakes() []Mistake {
 	var out []Mistake
-	words, lines := engineWords(code)
+	words, lines := s.engineWords()
 	have := strings.Join(Versions, " and ")
 	fixedAt := 0
 	for i, w := range words {
@@ -85,7 +82,7 @@ func engineMistakes(code string) []Mistake {
 			out = append(out, Mistake{lines[i], "// glicol: " + w + " is not known: // glicol: fixed has hpf and lpf filter as Glicol has fixed them, and // glicol: 0.13.5 has that release play the set"})
 		}
 	}
-	if v := Version(code); fixedAt > 0 && v != DefaultVersion {
+	if v := s.Version; fixedAt > 0 && v != DefaultVersion {
 		out = append(out, Mistake{fixedAt, "// glicol: fixed is for Glicol " + DefaultVersion + ": " + v + " is played as it was released, before the filters were fixed"})
 	}
 	return out

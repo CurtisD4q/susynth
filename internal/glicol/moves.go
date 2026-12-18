@@ -2,6 +2,7 @@ package glicol
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -36,61 +37,65 @@ var setArgs = regexp.MustCompile(`^"([^"]+)"\s+"([^"]+)"\s+(\S+)(.*)$`)
 
 // Moves are the moves the code writes, in the order of their lines. A
 // comment that does not read as one is left out.
-func Moves(code string) []Move {
-	var out []Move
-	for i, line := range strings.Split(code, "\n") {
-		m := moveLine.FindStringSubmatch(line)
-		if m == nil {
-			continue
+func Moves(code string) []Move { return slices.Clone(Parse(code).Moves) }
+
+func (s *Set) readMoves() {
+	for _, c := range s.Said(KindMove) {
+		if mv, ok := readMove(c); ok {
+			s.Moves = append(s.Moves, mv)
 		}
-		mv := Move{Kind: m[2], Line: i + 1}
-		mv.Beat, _ = strconv.ParseFloat(m[1], 64)
-		var value, rest string
-		if mv.Kind == "set" {
-			a := setArgs.FindStringSubmatch(m[3])
-			if a == nil {
-				continue
-			}
-			mv.Name, mv.Control, value, rest = a[1], a[2], a[3], a[4]
-		} else {
-			f := strings.Fields(m[3])
-			if len(f) < 2 {
-				continue
-			}
-			mv.Name, value, rest = f[0], f[1], strings.Join(f[2:], " ")
-		}
-		switch {
-		case mv.Kind == "mute" && (value == "on" || value == "off"):
-			if value == "on" {
-				mv.Value = 1
-			}
-		case mv.Kind == "mute":
-			continue
-		default:
-			v, err := strconv.ParseFloat(value, 64)
-			if err != nil {
-				continue
-			}
-			mv.Value = v
-		}
-		if f := strings.Fields(rest); len(f) == 2 && f[0] == "over" && mv.Kind != "mute" {
-			mv.Over, _ = strconv.ParseFloat(f[1], 64)
-		} else if len(f) > 0 {
-			continue
-		}
-		out = append(out, mv)
 	}
-	return out
+}
+
+// readMove reads a move's comment; not ok for one that begins as a move
+// and does not go on as one.
+func readMove(c Comment) (mv Move, ok bool) {
+	m := c.m
+	mv = Move{Kind: m[2], Line: c.Line}
+	mv.Beat, _ = strconv.ParseFloat(m[1], 64)
+	var value, rest string
+	if mv.Kind == "set" {
+		a := setArgs.FindStringSubmatch(m[3])
+		if a == nil {
+			return mv, false
+		}
+		mv.Name, mv.Control, value, rest = a[1], a[2], a[3], a[4]
+	} else {
+		f := strings.Fields(m[3])
+		if len(f) < 2 {
+			return mv, false
+		}
+		mv.Name, value, rest = f[0], f[1], strings.Join(f[2:], " ")
+	}
+	switch {
+	case mv.Kind == "mute" && (value == "on" || value == "off"):
+		if value == "on" {
+			mv.Value = 1
+		}
+	case mv.Kind == "mute":
+		return mv, false
+	default:
+		v, err := strconv.ParseFloat(value, 64)
+		if err != nil {
+			return mv, false
+		}
+		mv.Value = v
+	}
+	if f := strings.Fields(rest); len(f) == 2 && f[0] == "over" && mv.Kind != "mute" {
+		mv.Over, _ = strconv.ParseFloat(f[1], 64)
+	} else if len(f) > 0 {
+		return mv, false
+	}
+	return mv, true
 }
 
 // MovesText is the code's move comments alone, to tell when they change.
 func MovesText(code string) string {
 	var b strings.Builder
-	for _, line := range strings.Split(code, "\n") {
-		if moveLine.MatchString(line) {
-			b.WriteString(strings.TrimSpace(line))
-			b.WriteByte('\n')
-		}
+	s := Parse(code)
+	for _, c := range s.Said(KindMove) {
+		b.WriteString(strings.TrimSpace(s.Lines[c.Line-1]))
+		b.WriteByte('\n')
 	}
 	return b.String()
 }

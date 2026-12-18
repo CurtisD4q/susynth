@@ -1,0 +1,269 @@
+package glicol
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// Glicol's language has no words for a tempo, a plug-in, a bus or a song,
+// so a set says them in comments, each on a line of its own. This file is
+// the one place that reads them: a new kind of comment is a new Kind and
+// its line in commentKinds, and every reader of it asks Set.Said.
+
+// Kind is what a comment says.
+type Kind string
+
+// The kinds of comment, each with the file that says how it is written.
+const (
+	KindBPM        Kind = "bpm"         // text.go
+	KindBPMLink    Kind = "bpm link"    // control.go
+	KindLinkBPM    Kind = "link bpm"    // control.go
+	KindEngine     Kind = "glicol"      // engine.go
+	KindSection    Kind = "section"     // song.go
+	KindSongRepeat Kind = "song repeat" // song.go
+	KindBus        Kind = "bus"         // mixing.go
+	KindSend       Kind = "sends"       // mixing.go
+	KindDuck       Kind = "ducks"       // mixing.go
+	KindPlug       Kind = "plug-in"     // plugs.go: plays, through
+	KindPlugSet    Kind = "set"         // plugs.go
+	KindMove       Kind = "move"        // moves.go
+	KindRecord     Kind = "record"      // takes.go
+	KindFit        Kind = "fit"         // takes.go
+	KindMidi       Kind = "midi"        // control.go
+)
+
+// Comment is one whole-line comment.
+type Comment struct {
+	Line int    // from 1
+	Kind Kind   // "" for one that says nothing to the program
+	Text string // the comment, after its //
+	m    []string
+}
+
+var commentKinds = []struct {
+	kind Kind
+	re   *regexp.Regexp
+}{
+	{KindBPM, bpmLine},
+	{KindBPMLink, bpmLinkLine},
+	{KindLinkBPM, linkBPMLine},
+	{KindEngine, engineLine},
+	{KindSection, sectionLine},
+	{KindSongRepeat, songLine},
+	{KindBus, busLine},
+	{KindSend, sendLine},
+	{KindDuck, duckLine},
+	{KindPlug, plugLine},
+	{KindPlugSet, plugSetLine},
+	{KindMove, moveLine},
+	{KindRecord, recordLine},
+	{KindFit, fitLine},
+	{KindMidi, midiLine},
+}
+
+// readComments reads every whole-line comment of lines: said are those
+// that say something, one for each kind a line reads as (a chain called
+// bus makes "// bus sends 0.3 to hall" both a send and a bus); words are
+// the rest.
+func readComments(lines []string) (said, words []Comment) {
+	for i, line := range lines {
+		t := strings.TrimSpace(line)
+		if !strings.HasPrefix(t, "//") {
+			continue
+		}
+		text := strings.TrimSpace(strings.TrimPrefix(t, "//"))
+		is := false
+		for _, k := range commentKinds {
+			if m := k.re.FindStringSubmatch(line); m != nil {
+				said = append(said, Comment{Line: i + 1, Kind: k.kind, Text: text, m: m})
+				is = true
+			}
+		}
+		if !is {
+			words = append(words, Comment{Line: i + 1, Text: text})
+		}
+	}
+	return said, words
+}
+
+// kindsOf are the kinds text, a comment without its //, reads as.
+func kindsOf(text string) []Comment {
+	said, _ := readComments([]string{"// " + text})
+	return said
+}
+
+// understood reports whether text, a comment without its //, says
+// something this set can take up: it reads as one of the kinds, and as more
+// than the loosest of them would let pass (any "x plays y" reads as a
+// plug-in's line, so x has to be a chain).
+func (s *Set) understood(text string) bool {
+	for _, c := range kindsOf(text) {
+		switch c.Kind {
+		case KindBPM, KindLinkBPM:
+			if _, ok := tempo(c.m[1]); ok {
+				return true
+			}
+		case KindBus:
+			if f := strings.Fields(c.m[2]); f[0] == "through" || IsFX(f[0]) {
+				return true
+			}
+		case KindSend, KindDuck, KindPlug:
+			if s.has(c.m[1]) {
+				return true
+			}
+		case KindMove:
+			if _, ok := readMove(c); ok {
+				return true
+			}
+		case KindEngine:
+			// every word one that such a line can have
+			f := strings.Fields(strings.ToLower(c.m[1]))
+			if len(f) > 0 && !slices.ContainsFunc(f, func(w string) bool {
+				return w != "fixed" && !looksLikeVersion.MatchString(strings.TrimPrefix(w, "v"))
+			}) {
+				return true
+			}
+		default:
+			return true
+		}
+	}
+	return false
+}
+
+// The words a comment that says something begins with, and the words that
+// come after a chain's name in one.
+var (
+	firstWords  = []string{"bpm", "bpm:", "link", "glicol:", "section", "song", "bus", "move", "set", "record", "fit", "midi"}
+	secondWords = []string{"sends", "ducks", "plays", "through"}
+)
+
+// How each kind of comment is written, for one that begins as it and does
+// not go on as it.
+var (
+	nearBPM     = regexp.MustCompile(`^bpm:?\s*[-+.0-9]\S*$`)
+	nearLink    = regexp.MustCompile(`^link\s+bpm\b`)
+	nearSection = regexp.MustCompile(`^section\s+\S+\s+\S*[0-9]`)
+	nearMove    = regexp.MustCompile(`^move\s+[-+.0-9]`)
+	nearSet     = regexp.MustCompile(`^set\s+"`)
+	nearTake    = regexp.MustCompile(`^(record|fit)\s+\\`)
+	nearMidi    = regexp.MustCompile(`^midi\s+(?:(?:cc|note)\b|\S+\s+[0-9])`)
+	nearEngine  = regexp.MustCompile(`^glicol\s+(?:fixed|v?[0-9]+(?:\.[0-9]+)+)\b`)
+)
+
+const (
+	howBPM     = "a tempo is a number from 20 to 999: // bpm 120 (or // bpm link)"
+	howSection = "a section reads // section NAME 8 bars: CHAINS (or all), its name in small letters"
+	howMove    = "a move reads // move BEAT level|filter|mute|mixer NAME VALUE, then over BEATS if it glides (mute: on or off)"
+	howSet     = "a control is set by // set \"PLUG-IN\" \"CONTROL\" NUMBER"
+	howTake    = "// record \\NAME 4 beats, and // fit \\NAME 4 beats (tones, for a melody)"
+	howMidi    = "// midi cc NUMBER or // midi note NUMBER (then channel 1 to 16, if only one), then sets ~chain FROM TO, next section, previous section, section NAME, hold, or toggles CHAIN"
+)
+
+// nearlySaid are the comments that begin as one that says something and
+// do not read as one, so say nothing: a word misspelt, in capitals, or
+// what follows it not as it should be. A comment that is only words is
+// left alone.
+func (s *Set) nearlySaid() []Mistake {
+	var out []Mistake
+	said := func(line int, format string, a ...any) {
+		out = append(out, Mistake{line, fmt.Sprintf(format, a...)})
+	}
+	// those that read as their kind, with a number no set can have
+	for _, c := range s.Comments {
+		switch c.Kind {
+		case KindBPM, KindLinkBPM:
+			if _, ok := tempo(c.m[1]); !ok {
+				said(c.Line, "// %s: %s", c.Text, howBPM)
+			}
+		case KindMove:
+			if _, ok := readMove(c); !ok {
+				said(c.Line, "// %s is not read: %s", c.Text, howMove)
+			}
+		}
+	}
+	for _, c := range s.words {
+		f := strings.Fields(c.Text)
+		if len(f) < 2 {
+			continue
+		}
+		low := strings.ToLower(f[0])
+		switch {
+		case nearBPM.MatchString(c.Text):
+			said(c.Line, "// %s: %s", c.Text, howBPM)
+			continue
+		case nearLink.MatchString(c.Text):
+			said(c.Line, "// %s: // link bpm 128 gives the Link session a tempo, from 20 to 999", c.Text)
+			continue
+		case len(f) == 2 && f[0] == "bpm" && f[1] != "link" && distance(strings.ToLower(f[1]), "link") <= 1:
+			said(c.Line, "// %s is not read: did you mean // bpm link?", c.Text)
+			continue
+		case len(f) == 2 && f[0] == "song" && f[1] != "repeat" && distance(strings.ToLower(f[1]), "repeat") <= 2:
+			said(c.Line, "// %s is not read: did you mean // song repeat?", c.Text)
+			continue
+		case nearSection.MatchString(c.Text):
+			said(c.Line, "// %s is not read: %s", c.Text, howSection)
+			continue
+		case nearMove.MatchString(c.Text):
+			said(c.Line, "// %s is not read: %s", c.Text, howMove)
+			continue
+		case nearSet.MatchString(c.Text):
+			said(c.Line, "// %s is not read: %s", c.Text, howSet)
+			continue
+		case nearTake.MatchString(c.Text):
+			said(c.Line, "// %s is not read: %s", c.Text, howTake)
+			continue
+		case nearMidi.MatchString(c.Text):
+			said(c.Line, "// %s is not read: %s", c.Text, howMidi)
+			continue
+		case nearEngine.MatchString(c.Text):
+			said(c.Line, "// %s is not read: put a colon after glicol, // glicol: %s", c.Text, strings.Join(f[1:], " "))
+			continue
+		case s.has(f[0]) && f[1] == "sends":
+			said(c.Line, "// %s is not read: a send reads // %s sends 0.3 to BUS", c.Text, f[0])
+			continue
+		case s.has(f[0]) && f[1] == "ducks":
+			said(c.Line, "// %s is not read: a duck reads // %s ducks under CHAIN 0.7 (and release 0.3)", c.Text, f[0])
+			continue
+		}
+		// a first word in capitals or a letter out, that would say
+		// something were it right
+		if w, ok := s.meant(low, f[0], firstWords, func(w string) string {
+			return w + " " + strings.Join(f[1:], " ")
+		}); ok {
+			said(c.Line, "// %s is not read: did you mean // %s?", c.Text, w)
+			continue
+		}
+		// and the word after a chain's name
+		if s.has(f[0]) {
+			if w, ok := s.meant(strings.ToLower(f[1]), f[1], secondWords, func(w string) string {
+				return f[0] + " " + w + " " + strings.Join(f[2:], " ")
+			}); ok {
+				said(c.Line, "// %s is not read: did you mean // %s?", c.Text, strings.TrimSpace(w))
+			}
+		}
+	}
+	return out
+}
+
+// meant finds what a word of a comment was meant to be: low (the word in
+// small letters), or one of words a letter away from it, whichever makes
+// the comment (as with gives it, the word put right) one that is understood.
+func (s *Set) meant(low, was string, words []string, with func(string) string) (string, bool) {
+	try := func(w string) (string, bool) {
+		text := strings.TrimSpace(with(w))
+		return text, w != was && s.understood(text)
+	}
+	if text, ok := try(low); ok {
+		return text, true
+	}
+	for _, w := range words {
+		if d := distance(low, w); d == 1 || (d == 2 && len(w) >= 6) {
+			if text, ok := try(w); ok {
+				return text, true
+			}
+		}
+	}
+	return "", false
+}

@@ -2,6 +2,7 @@ package glicol
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -41,18 +42,17 @@ var (
 
 // SongOf reads the song code makes.
 func SongOf(code string) Song {
-	var s Song
-	for i, line := range strings.Split(code, "\n") {
-		if songLine.MatchString(line) {
-			s.Repeat = true
-			continue
-		}
-		m := sectionLine.FindStringSubmatch(line)
-		if m == nil {
-			continue
-		}
+	s := Parse(code).Song
+	return Song{Sections: slices.Clone(s.Sections), Repeat: s.Repeat}
+}
+
+func (set *Set) readSong() {
+	s := &set.Song
+	s.Repeat = len(set.Said(KindSongRepeat)) > 0
+	for _, c := range set.Said(KindSection) {
+		m := c.m
 		bars, _ := strconv.Atoi(m[2])
-		sec := Section{Name: m[1], Bars: bars, Line: i + 1}
+		sec := Section{Name: m[1], Bars: bars, Line: c.Line}
 		for _, c := range strings.Fields(strings.ReplaceAll(m[3], ",", " ")) {
 			if c == "all" {
 				sec.All = true
@@ -62,7 +62,6 @@ func SongOf(code string) Song {
 		}
 		s.Sections = append(s.Sections, sec)
 	}
-	return s
 }
 
 // Index is the position of the section called name, or -1.
@@ -93,11 +92,10 @@ func (s Song) Silenced(i int, code string) map[string]bool {
 	return out
 }
 
-func songMistakes(code string) []Mistake {
+func (s *Set) songMistakes() []Mistake {
 	var out []Mistake
-	heard := HeardSet(code)
 	seen := map[string]bool{}
-	for _, sec := range SongOf(code).Sections {
+	for _, sec := range s.Song.Sections {
 		switch {
 		case seen[sec.Name]:
 			out = append(out, Mistake{sec.Line, "section " + sec.Name + " is there already: give this one another name"})
@@ -108,7 +106,7 @@ func songMistakes(code string) []Mistake {
 		}
 		seen[sec.Name] = true
 		for _, c := range sec.Chains {
-			if !heard[c] {
+			if !s.Hears(c) {
 				out = append(out, Mistake{sec.Line, "section " + sec.Name + ": " + chainMissing(c)})
 			}
 		}

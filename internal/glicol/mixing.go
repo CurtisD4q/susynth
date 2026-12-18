@@ -113,14 +113,13 @@ var busLine = regexp.MustCompile(`^\s*//\s*bus\s+([a-z][a-z0-9_]*)\s+(.+?)\s*$`)
 
 // Buses are the buses the code makes, in the order of their lines. A name
 // made twice is the later line's.
-func Buses(code string) []Bus {
+func Buses(code string) []Bus { return slices.Clone(Parse(code).Buses) }
+
+func (s *Set) readMixing() {
 	var out []Bus
-	for i, line := range strings.Split(code, "\n") {
-		m := busLine.FindStringSubmatch(line)
-		if m == nil {
-			continue
-		}
-		b := Bus{Name: m[1], Line: i + 1}
+	for _, c := range s.Said(KindBus) {
+		m := c.m
+		b := Bus{Name: m[1], Line: c.Line}
 		if p, ok := strings.CutPrefix(m[2], "through "); ok {
 			b.Plugin, b.Key = splitKey(strings.TrimSpace(p))
 		} else {
@@ -134,7 +133,23 @@ func Buses(code string) []Bus {
 		out = slices.DeleteFunc(out, func(o Bus) bool { return o.Name == b.Name })
 		out = append(out, b)
 	}
-	return out
+	s.Buses = out
+	for _, c := range s.Said(KindSend) {
+		v, _ := strconv.ParseFloat(c.m[2], 64)
+		s.Sends = append(s.Sends, Send{Chain: c.m[1], Bus: c.m[3], Level: v, Line: c.Line})
+	}
+	for _, c := range s.Said(KindDuck) {
+		m := c.m
+		d := Duck{Chain: m[1], Key: m[2], Amount: 0.7, Release: 0.25, Line: c.Line}
+		if m[3] != "" {
+			d.Amount, _ = strconv.ParseFloat(m[3], 64)
+		}
+		if m[4] != "" {
+			d.Release, _ = strconv.ParseFloat(m[4], 64)
+		}
+		d.Amount = math.Min(1, d.Amount)
+		s.Ducks = append(s.Ducks, d)
+	}
 }
 
 // Send is a share of a chain's sound that goes to a bus.
@@ -147,18 +162,7 @@ type Send struct {
 var sendLine = regexp.MustCompile(`^\s*//\s*(~?[a-z][a-z0-9_]*)\s+sends\s+([0-9]*\.?[0-9]+)\s+to\s+([a-z][a-z0-9_]*)\s*$`)
 
 // Sends are the sends the code makes, in the order of their lines.
-func Sends(code string) []Send {
-	var out []Send
-	for i, line := range strings.Split(code, "\n") {
-		m := sendLine.FindStringSubmatch(line)
-		if m == nil {
-			continue
-		}
-		v, _ := strconv.ParseFloat(m[2], 64)
-		out = append(out, Send{Chain: m[1], Bus: m[3], Level: v, Line: i + 1})
-	}
-	return out
-}
+func Sends(code string) []Send { return slices.Clone(Parse(code).Sends) }
 
 // Duck is a chain turned down as another plays: by Amount (0 to 1) at
 // the other's loudest, coming back up over Release seconds.
@@ -171,25 +175,7 @@ type Duck struct {
 var duckLine = regexp.MustCompile(`^\s*//\s*(~?[a-z][a-z0-9_]*)\s+ducks\s+under\s+([a-z][a-z0-9_]*)(?:\s+([0-9]*\.?[0-9]+))?(?:\s+release\s+([0-9]*\.?[0-9]+))?\s*$`)
 
 // Ducks are the ducks the code makes, in the order of their lines.
-func Ducks(code string) []Duck {
-	var out []Duck
-	for i, line := range strings.Split(code, "\n") {
-		m := duckLine.FindStringSubmatch(line)
-		if m == nil {
-			continue
-		}
-		d := Duck{Chain: m[1], Key: m[2], Amount: 0.7, Release: 0.25, Line: i + 1}
-		if m[3] != "" {
-			d.Amount, _ = strconv.ParseFloat(m[3], 64)
-		}
-		if m[4] != "" {
-			d.Release, _ = strconv.ParseFloat(m[4], 64)
-		}
-		d.Amount = math.Min(1, d.Amount)
-		out = append(out, d)
-	}
-	return out
-}
+func Ducks(code string) []Duck { return slices.Clone(Parse(code).Ducks) }
 
 // Mistake is a comment that says something the set cannot do, and why.
 type Mistake struct {
@@ -200,11 +186,16 @@ type Mistake struct {
 // Mistakes are the comments of code that name what is not there: a bus
 // sent to that the set does not make, a chain that is not heard, an
 // effect that is not one, an option without its number.
-func Mistakes(code string) []Mistake {
-	out := engineMistakes(code)
-	heard := HeardSet(code)
+func Mistakes(code string) []Mistake { return slices.Clone(Parse(code).Mistakes) }
+
+func (s *Set) mistakes() []Mistake {
+	out := s.engineMistakes()
+	heard := map[string]bool{}
+	for _, n := range s.Heard {
+		heard[n] = true
+	}
 	buses := map[string]bool{}
-	for _, b := range Buses(code) {
+	for _, b := range s.Buses {
 		buses[b.Name] = true
 		switch {
 		case heard[b.Name]:
@@ -219,15 +210,15 @@ func Mistakes(code string) []Mistake {
 			out = append(out, Mistake{b.Line, "bus " + b.Name + ": no chain called " + b.Key + " to listen to"})
 		}
 	}
-	for _, s := range Sends(code) {
+	for _, sd := range s.Sends {
 		switch {
-		case !heard[s.Chain]:
-			out = append(out, Mistake{s.Line, chainMissing(s.Chain)})
-		case !buses[s.Bus]:
-			out = append(out, Mistake{s.Line, s.Chain + " sends to " + s.Bus + ", but no bus is called that: // bus " + s.Bus + " reverb makes one"})
+		case !heard[sd.Chain]:
+			out = append(out, Mistake{sd.Line, chainMissing(sd.Chain)})
+		case !buses[sd.Bus]:
+			out = append(out, Mistake{sd.Line, sd.Chain + " sends to " + sd.Bus + ", but no bus is called that: // bus " + sd.Bus + " reverb makes one"})
 		}
 	}
-	for _, d := range Ducks(code) {
+	for _, d := range s.Ducks {
 		switch {
 		case !heard[d.Chain]:
 			out = append(out, Mistake{d.Line, chainMissing(d.Chain)})
@@ -237,7 +228,7 @@ func Mistakes(code string) []Mistake {
 			out = append(out, Mistake{d.Line, d.Chain + " cannot duck under itself"})
 		}
 	}
-	for _, u := range Plugs(code) {
+	for _, u := range s.Plugs {
 		if f := strings.Fields(u.Name); u.Effect && !u.Builtin && len(f) > 0 && glicolHas[f[0]] != "" {
 			out = append(out, Mistake{u.Line, f[0] + " is Glicol's own node: put >> " + glicolHas[f[0]] + " on the chain " + u.Chain})
 			continue
@@ -255,9 +246,10 @@ func Mistakes(code string) []Mistake {
 			out = append(out, Mistake{u.Line, u.Name + ": no chain called " + u.Key + " to listen to"})
 		}
 	}
-	out = append(out, songMistakes(code)...)
-	out = append(out, takeMistakes(code)...)
-	out = append(out, controlMistakes(code)...)
+	out = append(out, s.songMistakes()...)
+	out = append(out, s.takeMistakes()...)
+	out = append(out, s.controlMistakes()...)
+	out = append(out, s.nearlySaid()...)
 	slices.SortStableFunc(out, func(a, b Mistake) int { return a.Line - b.Line })
 	return out
 }
@@ -307,12 +299,13 @@ func editDistance(a, b string) int {
 // UsesPlugins reports whether code names a plug-in (or an SFZ instrument):
 // as an instrument, an effect on a chain, or a bus's effect.
 func UsesPlugins(code string) bool {
-	for _, u := range Plugs(code) {
+	s := Parse(code)
+	for _, u := range s.Plugs {
 		if !u.Builtin {
 			return true
 		}
 	}
-	for _, b := range Buses(code) {
+	for _, b := range s.Buses {
 		if b.Plugin != "" {
 			return true
 		}

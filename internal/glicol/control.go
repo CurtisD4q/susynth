@@ -2,6 +2,7 @@ package glicol
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -24,26 +25,12 @@ var (
 
 // FollowsLink reports whether code says // bpm link: its tempo is the Link
 // session's, and it sets none of its own.
-func FollowsLink(code string) bool {
-	for _, line := range strings.Split(code, "\n") {
-		if bpmLinkLine.MatchString(line) {
-			return true
-		}
-	}
-	return false
-}
+func FollowsLink(code string) bool { return Parse(code).FollowsLink }
 
 // LinkBPM is the tempo code sets for a Link session (// link bpm 128).
 func LinkBPM(code string) (float64, bool) {
-	for _, line := range strings.Split(code, "\n") {
-		if m := linkBPMLine.FindStringSubmatch(line); m != nil {
-			v, err := strconv.ParseFloat(m[1], 64)
-			if err == nil && v >= 20 && v <= 999 {
-				return v, true
-			}
-		}
-	}
-	return 0, false
+	s := Parse(code)
+	return s.LinkTempo, s.LinkTempo != 0
 }
 
 // MidiMap is what one MIDI control change or note does.
@@ -62,14 +49,12 @@ type MidiMap struct {
 }
 
 // MidiMaps are what code has MIDI do.
-func MidiMaps(code string) []MidiMap {
-	var out []MidiMap
-	for i, line := range strings.Split(code, "\n") {
-		m := midiLine.FindStringSubmatch(line)
-		if m == nil {
-			continue
-		}
-		mm := MidiMap{CC: m[1] == "cc", Line: i + 1}
+func MidiMaps(code string) []MidiMap { return slices.Clone(Parse(code).MidiMaps) }
+
+func (s *Set) readMidi() {
+	for _, c := range s.Said(KindMidi) {
+		m := c.m
+		mm := MidiMap{CC: m[1] == "cc", Line: c.Line}
 		mm.Number, _ = strconv.Atoi(m[2])
 		if m[3] != "" {
 			mm.Channel, _ = strconv.Atoi(m[3])
@@ -116,28 +101,21 @@ func MidiMaps(code string) []MidiMap {
 		if mm.Number > 127 {
 			mm.Bad = "a MIDI note or control is 0 to 127"
 		}
-		out = append(out, mm)
+		s.MidiMaps = append(s.MidiMaps, mm)
 	}
-	return out
 }
 
-func controlMistakes(code string) []Mistake {
+func (s *Set) controlMistakes() []Mistake {
 	var out []Mistake
-	chains := map[string]bool{}
-	for _, c := range Chains(code) {
-		chains[c.Name] = true
-	}
-	heard := HeardSet(code)
-	song := SongOf(code)
-	for _, m := range MidiMaps(code) {
+	for _, m := range s.MidiMaps {
 		switch {
 		case m.Bad != "":
 			out = append(out, Mistake{m.Line, "midi: " + m.Bad})
-		case m.Do == "sets" && !chains[m.Chain] && !chains["~"+m.Chain]:
+		case m.Do == "sets" && !s.has(m.Chain) && !s.has("~"+m.Chain):
 			out = append(out, Mistake{m.Line, "midi: no chain called " + m.Chain + " to set"})
-		case m.Do == "toggles" && !heard[m.Chain]:
+		case m.Do == "toggles" && !s.Hears(m.Chain):
 			out = append(out, Mistake{m.Line, "midi: " + chainMissing(m.Chain)})
-		case m.Do == "section" && song.Index(m.Section) < 0:
+		case m.Do == "section" && s.Song.Index(m.Section) < 0:
 			out = append(out, Mistake{m.Line, "midi: the song has no section called " + m.Section})
 		}
 	}

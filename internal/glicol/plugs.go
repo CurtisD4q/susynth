@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -43,14 +44,14 @@ type PlugUse struct {
 }
 
 // Plugs are the plug-ins the code names, in the order of their lines.
-func Plugs(code string) []PlugUse {
-	var out []PlugUse
-	for i, line := range strings.Split(code, "\n") {
-		m := plugLine.FindStringSubmatch(line)
-		if m == nil {
-			continue
-		}
-		u := PlugUse{Chain: m[1], Effect: m[2] == "through", Name: m[3], Line: i + 1}
+func Plugs(code string) []PlugUse { return slices.Clone(Parse(code).Plugs) }
+
+func (s *Set) readPlugs() {
+	out := s.Plugs
+	defer func() { s.Plugs = out }()
+	for _, c := range s.Said(KindPlug) {
+		m := c.m
+		u := PlugUse{Chain: m[1], Effect: m[2] == "through", Name: m[3], Line: c.Line}
 		if f := strings.Fields(u.Name); u.Effect && IsFX(f[0]) {
 			u.Builtin, u.Name = true, f[0]
 			u.Opts, u.Key, u.Bad = FXOpts(strings.Join(f[1:], " "))
@@ -67,7 +68,13 @@ func Plugs(code string) []PlugUse {
 		}
 		out = append(out, u)
 	}
-	return out
+	for _, c := range s.Said(KindPlugSet) {
+		v, err := strconv.ParseFloat(c.m[3], 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			continue
+		}
+		s.PlugSets = append(s.PlugSets, PlugSet{Plug: c.m[1], Control: c.m[2], Value: v, Line: c.Line})
+	}
 }
 
 // PlugLine is the comment that says chain plays (or goes through) a
@@ -99,21 +106,7 @@ type PlugSet struct {
 }
 
 // PlugSets are the controls the code sets, in the order of their lines.
-func PlugSets(code string) []PlugSet {
-	var out []PlugSet
-	for i, line := range strings.Split(code, "\n") {
-		m := plugSetLine.FindStringSubmatch(line)
-		if m == nil {
-			continue
-		}
-		v, err := strconv.ParseFloat(m[3], 64)
-		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
-			continue
-		}
-		out = append(out, PlugSet{Plug: m[1], Control: m[2], Value: v, Line: i + 1})
-	}
-	return out
-}
+func PlugSets(code string) []PlugSet { return slices.Clone(Parse(code).PlugSets) }
 
 // PlugSetLine is the comment that sets plug's control to v.
 func PlugSetLine(plug, control string, v float64) string {
