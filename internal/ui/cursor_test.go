@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	mint "github.com/CurtisD4q/min-kit"
+	"github.com/susynth/susynth-glicol/internal/presets"
 )
 
 // Sounds, Settings and Perform are screens with one pane. These draw them
@@ -34,9 +35,40 @@ func down(a *App, draw func() string, n int) {
 	draw()
 }
 
-func TestSoundsDescriptionFollowsTheCursor(t *testing.T) {
+// downTo moves the cursor down to the sound called name, past the presets
+// and the groups above it.
+func downTo(t *testing.T, a *App, draw func() string, name string) {
+	t.Helper()
+	for range 400 {
+		if it, ok := a.selectedSound(a.scr); ok && it.name == name {
+			return
+		}
+		down(a, draw, 1)
+	}
+	t.Fatalf("the cursor does not reach %s", name)
+}
+
+// The presets are the first rows of the Sounds page, and what is said
+// under the list is about the one under the cursor.
+func TestSoundsBeginWithThePresets(t *testing.T) {
 	a, draw := shownApp(t, pageSounds)
 	down(a, draw, 2)
+	it, ok := a.selectedSound(a.scr)
+	if !ok || !it.preset || it.group != groupPresets {
+		t.Fatalf("selected %+v, %v", it, ok)
+	}
+	if got := draw(); !strings.Contains(got, it.desc+" · ") || !strings.Contains(got, "i puts it at the end of your set") {
+		t.Fatalf("the preset is not described:\n%s", got)
+	}
+	a.grab(nil, &mint.Key{Name: "i"})
+	if !strings.Contains(a.ed.Text(), "// "+it.desc+"\n") {
+		t.Fatalf("i did not insert the preset:\n%s", a.ed.Text())
+	}
+}
+
+func TestSoundsDescriptionFollowsTheCursor(t *testing.T) {
+	a, draw := shownApp(t, pageSounds)
+	downTo(t, a, draw, "saw")
 	it, ok := a.selectedSound(a.scr)
 	if !ok || it.name != "saw" {
 		t.Fatalf("selected %q, %v", it.name, ok)
@@ -54,7 +86,8 @@ func TestSoundsGroupHeadingIsDescribed(t *testing.T) {
 			synths++
 		}
 	}
-	down(a, draw, synths+1) // past its heading and its sounds
+	downTo(t, a, draw, "sin")
+	down(a, draw, synths) // past the group's sounds, onto the next heading
 	if got := draw(); !strings.Contains(got, blurbOf("Sequences")) {
 		t.Fatalf("the Sequences heading is not described:\n%s", got)
 	}
@@ -62,7 +95,7 @@ func TestSoundsGroupHeadingIsDescribed(t *testing.T) {
 
 func TestSoundsInsertUsesTheRowUnderTheCursor(t *testing.T) {
 	a, draw := shownApp(t, pageSounds)
-	down(a, draw, 2)
+	downTo(t, a, draw, "saw")
 	a.grab(nil, &mint.Key{Name: "i"})
 	if !strings.Contains(a.ed.Text(), "buzz: saw 110") {
 		t.Fatalf("i did not insert the saw example:\n%s", a.ed.Text())
@@ -126,5 +159,32 @@ func TestPluginsKeysFollowTheCursor(t *testing.T) {
 	a.grab(nil, &mint.Key{Name: "right", Special: true})
 	if a.ps.plug != "sfizz" {
 		t.Fatalf("→ opened %q, want sfizz's controls", a.ps.plug)
+	}
+}
+
+// x on a preset of one's own deletes it, asked first; one that comes with
+// the program stays.
+func TestSoundsXDeletesAPresetOfOnesOwn(t *testing.T) {
+	dir := t.TempDir()
+	old := presetsDir
+	presetsDir = func() string { return dir }
+	t.Cleanup(func() { presetsDir = old })
+	if _, err := presets.Save(dir, presets.Preset{Name: "mine", Code: "mine: sin 440 >> mul 0.1"}, false); err != nil {
+		t.Fatal(err)
+	}
+	a, draw := shownApp(t, pageSounds)
+	down(a, draw, 2)
+	a.grab(nil, &mint.Key{Name: "x"})
+	if !said(a, "comes with the program and stays") {
+		t.Fatalf("x on a built-in preset: %q", lastSaid(a))
+	}
+	downTo(t, a, draw, "mine")
+	a.grab(nil, &mint.Key{Name: "x"})
+	if len(presets.Own(dir)) != 1 || !said(a, "x again deletes your preset mine") {
+		t.Fatalf("deleted at once: %q", lastSaid(a))
+	}
+	a.grab(nil, &mint.Key{Name: "x"})
+	if len(presets.Own(dir)) != 0 || !said(a, "deleted your preset mine") {
+		t.Fatalf("not deleted: %q", lastSaid(a))
 	}
 }

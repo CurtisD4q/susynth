@@ -1,0 +1,140 @@
+package ui
+
+import (
+	"errors"
+	"strings"
+
+	txt "github.com/CurtisD4q/min-base/text"
+	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/presets"
+)
+
+// The Sounds page's two groups of presets: those that come with the
+// program, and the person's own.
+const (
+	groupPresets    = "Presets"
+	groupOwnPresets = "Your presets"
+)
+
+// presetsDir is where the person's presets are; a test gives its own.
+var presetsDir = presets.Dir
+
+// presetItems are the presets as sounds of the Sounds page.
+func presetItems() []soundItem {
+	var out []soundItem
+	for _, p := range presets.Builtin() {
+		out = append(out, soundItem{name: p.Name, group: groupPresets, desc: p.About, example: p.Text(), preset: true})
+	}
+	for _, p := range presets.Own(presetsDir()) {
+		desc := p.About
+		if desc == "" {
+			desc = firstChain(p.Code)
+		}
+		out = append(out, soundItem{name: p.Name, group: groupOwnPresets, desc: desc, example: p.Text(), preset: true, own: true})
+	}
+	return out
+}
+
+// firstChain is a preset's first line of code, to say what it is when it
+// does not say so itself.
+func firstChain(code string) string {
+	for _, l := range strings.Split(code, "\n") {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "//") {
+			return l
+		}
+	}
+	return ""
+}
+
+// browsePresets (Alt+z) opens the Sounds page, whose first groups are the
+// presets.
+func (a *App) browsePresets() {
+	a.gotoPage(pageSounds)
+	if a.ctx == nil {
+		a.ps.sel = 0
+	}
+	a.say("presets are at the top: Enter plays one · i puts it in your set · Alt+Z in the code saves the cursor's chain as one", false)
+}
+
+// askPreset (Alt+Z) asks what to call the cursor's chain as a preset.
+func (a *App) askPreset() {
+	set := glicol.Parse(a.ed.Text())
+	c, ok := set.ChainAt(a.ed.row + 1)
+	if !ok {
+		a.say("put the cursor on a chain: it is saved, with the chains it uses, as a preset", true)
+		return
+	}
+	a.presetChain = c.Name
+	a.startPrompt("preset", "save "+c.Name+" as a preset called: ", strings.ReplaceAll(strings.TrimPrefix(c.Name, "~"), "_", "-"))
+}
+
+// savePreset writes the chain Alt+Z was pressed on, and the chains it
+// uses, into the presets folder. A name with ! after it writes over the
+// preset of that name.
+func (a *App) savePreset(typed string) {
+	name, replace := strings.CutSuffix(strings.TrimSpace(typed), "!")
+	name = strings.TrimSpace(name)
+	if name == "" {
+		a.say("cancelled", false)
+		return
+	}
+	code, ok := glicol.Lift(a.ed.Text(), a.presetChain)
+	if !ok {
+		a.say("the code has no chain called "+a.presetChain+" now", true)
+		return
+	}
+	for _, p := range presets.Builtin() {
+		if p.Name == name {
+			a.say(name+" is one of the presets that come with the program: give yours another name", true)
+			return
+		}
+	}
+	file, err := presets.Save(presetsDir(), presets.Preset{Name: name, Code: code}, replace)
+	switch {
+	case errors.Is(err, presets.ErrExists):
+		a.say("you have a preset called "+name+" already: Alt+Z and "+name+"! writes over it", true)
+	case err != nil:
+		a.say("preset: "+err.Error(), true)
+	default:
+		with := ""
+		if n := len(glicol.Parse(a.ed.Text()).Uses(a.presetChain)); n > 0 {
+			with = " with the " + txt.Count(n, "chain") + " it uses"
+		}
+		a.say("saved "+a.presetChain+with+" as the preset "+name+" · Alt+z lists your presets · "+shortPath(file), false)
+	}
+}
+
+// deletePreset takes one of the person's presets away (x on the Sounds
+// page), asked first.
+func (a *App) deletePreset(it soundItem, armed string) {
+	if !it.own {
+		if it.preset {
+			a.say(it.name+" comes with the program and stays; x deletes a preset of yours", true)
+		}
+		return
+	}
+	if !a.sure(armed, "preset:"+it.name, "Delete your preset "+it.name+"?", "x again deletes your preset "+it.name) {
+		return
+	}
+	if err := presets.Delete(presetsDir(), it.name); err != nil {
+		a.say("preset: "+err.Error(), true)
+		return
+	}
+	a.say("deleted your preset "+it.name, false)
+}
+
+// insertSound puts a preset at the end of the set, its chains given free
+// names where the set has those names already.
+func (a *App) insertSound(it soundItem) {
+	text := a.ed.Text()
+	code := glicol.FitIn(it.example, text)
+	r := a.rewriting()
+	r.Append(true, code)
+	a.rewrite("", r)
+	said := it.name + " is at the end of the set — Alt+Enter plays it"
+	if code != it.example {
+		said = it.name + " is at the end of the set, its chains renamed beside yours — Alt+Enter plays it"
+	}
+	a.say(said, false)
+	a.gotoPage(pagePlay)
+}

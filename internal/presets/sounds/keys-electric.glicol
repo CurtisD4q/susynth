@@ -1,0 +1,6 @@
+// Electric-piano chords: four soft voices, the level wobbling a little.
+~epiano_a: speed 0.5 >> seq 62 _ _ 62 _ _ 62 _ 62 _ _ 62 _ _ 59 _ >> trisynth 0.01 0.5
+~epiano_b: speed 0.5 >> seq 65 _ _ 65 _ _ 65 _ 65 _ _ 65 _ _ 65 _ >> trisynth 0.01 0.5
+~epiano_c: speed 0.5 >> seq 69 _ _ 69 _ _ 69 _ 67 _ _ 67 _ _ 67 _ >> trisynth 0.01 0.5
+epiano: mix ~epiano_a ~epiano_b ~epiano_c >> lpf 1400.0 1.0 >> mul ~epiano_wobble >> plate 0.15
+~epiano_wobble: sin 0.6 >> mul 0.02 >> add 0.14

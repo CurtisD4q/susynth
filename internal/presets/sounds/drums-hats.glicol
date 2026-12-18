@@ -1,0 +1,2 @@
+// Off-beat hats, with a quick pair at the end of the bar.
+ticks: seq _60 _60 _60 _60_60 >> hh 0.03 >> hpf 6000.0 1.0 >> mul 0.8

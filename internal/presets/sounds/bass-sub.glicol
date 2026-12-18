@@ -1,0 +1,2 @@
+// A deep, round sub bass: a triangle under a low filter.
+subbass: seq 36 _ _ 36 _ _ 39 _ >> trisynth 0.005 0.3 >> lpf 180.0 1.0 >> mul 1.1

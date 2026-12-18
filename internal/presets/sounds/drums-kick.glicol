@@ -1,0 +1,2 @@
+// A four-to-the-floor kick, from Glicol's own drum synth.
+thump: seq 60 60 60 60 >> bd 0.25 >> mul 0.7

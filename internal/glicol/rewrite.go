@@ -190,3 +190,64 @@ func (r *Rewrite) Where(n int) int {
 // Added reports whether the change adds anything at the end of the set:
 // its last line is then the last of what was added.
 func (r *Rewrite) Added() bool { return len(r.end) > 0 }
+
+// Delete takes line n out.
+func (r *Rewrite) Delete(n int) {
+	if r.has(n) {
+		r.gone[n-1] = true
+	}
+}
+
+// Comment writes what a set says of its groove (KindSwing, KindHumanise,
+// KindVel or KindLen) about the chain called chain, or about every chain
+// for "": text, a comment without its //, in place of the last the set has
+// of that kind about that chain, or else above the chain, or for every
+// chain under the comments the set opens with. With text empty, the set's
+// comments of that kind about that chain are taken out.
+func (r *Rewrite) Comment(kind Kind, chain, text string) {
+	var have []Comment
+	for _, c := range r.set.Said(kind) {
+		if c.m[1] == chain {
+			have = append(have, c)
+		}
+	}
+	switch {
+	case text == "":
+		for _, c := range have {
+			r.Delete(c.Line)
+		}
+	case len(have) > 0:
+		r.SetLine(have[len(have)-1].Line, "// "+text)
+	case chain != "":
+		r.AboveChain(chain, "// "+text)
+	default:
+		n := 1
+		for n <= len(r.line) && strings.HasPrefix(strings.TrimSpace(r.set.Lines[n-1]), "//") {
+			n++
+		}
+		if n > len(r.line) {
+			r.Append(false, "// "+text)
+		} else {
+			r.Above(n, "// "+text)
+		}
+	}
+}
+
+// NoteAt is the note of a heard chain written at column col (in runes,
+// from 0) of line: the chains that play it, and which of each chain's
+// notes it is, from 0. A seq in a ~chain may be played by several.
+func (s *Set) NoteAt(line, col int) (chains []string, index int, note Step, ok bool) {
+	steps := s.steps(0)
+	for _, name := range s.Heard {
+		for i, st := range steps[name].Steps {
+			if st.Span.Line == line && col >= st.Span.From && col <= st.Span.To {
+				chains, index, note, ok = append(chains, name), i, st, true
+			}
+		}
+	}
+	return chains, index, note, ok
+}
+
+// NoteCount is how many notes the heard chain called name plays in one
+// time round its seq.
+func (s *Set) NoteCount(name string) int { return len(s.steps(0)[name].Steps) }

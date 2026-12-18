@@ -216,6 +216,8 @@ func (a *App) drawSideSounds(f *frame, w, h int) {
 
 // soundsKey is a key on the Sounds list: the page's, and the pane's.
 func (a *App) soundsKey(k key) {
+	armed := a.ps.armed
+	a.ps.armed = ""
 	isRune := func(r rune) bool { return k.kind == kRune && !k.alt && k.r == r }
 	rows := a.soundRows()
 	if len(rows) == 0 {
@@ -245,6 +247,8 @@ func (a *App) soundsKey(k key) {
 		}
 	case k.kind == kEnter || isRune(' ') || isRune('i'):
 		a.insertExample(row.item)
+	case isRune('x'):
+		a.deletePreset(row.item, armed)
 	}
 }
 

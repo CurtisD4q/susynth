@@ -39,6 +39,10 @@ type ChainNote struct {
 	Voice  string
 	Length float64
 	Level  float64
+	// Gate is how long the set says the note is held, in seconds: after
+	// it the chain's own sound is faded out until its next note (0: the
+	// set does not say, and the note rings as its synth has it).
+	Gate float64
 	// Where in the code the note is written, to light it as it plays: the
 	// line (from 1, 0: nowhere known), its characters and what they say,
 	// and the run that gave the code.
@@ -142,7 +146,9 @@ func (e *Engine) takeChains(n int, in []float32) (names []string, bufs [][]float
 		}
 	}
 	if nf, ok := e.chains.(NoteFeed); ok && len(names) > 0 {
-		e.playChainNotes(nf.Notes())
+		notes := nf.Notes()
+		e.playChainNotes(notes)
+		e.noteLevels(names, bufs, notes, n)
 	}
 	return names, bufs
 }

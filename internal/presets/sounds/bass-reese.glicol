@@ -1,0 +1,5 @@
+// A reese: a saw and a square together, with a filter that moves slowly.
+~reese_a: seq 33 _ _ _ 36 _ _ 31 >> sawsynth 0.02 0.45
+~reese_b: seq 33 _ _ _ 36 _ _ 31 >> squsynth 0.02 0.45
+reese: mix ~reese_a ~reese_b >> lpf ~reese_cut 2.0 >> mul 1.2
+~reese_cut: sin 0.2 >> mul 300 >> add 600

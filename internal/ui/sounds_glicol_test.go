@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/susynth/susynth-glicol/internal/presets"
 	"testing"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
@@ -27,7 +28,10 @@ func TestEverySoundsExamplePlays(t *testing.T) {
 			}
 		}
 	}
-	if aliases == 0 || len(examples) != len(glicolNodes)+2+aliases {
+	for _, p := range presets.Builtin() { // every preset that comes with the program
+		examples = append(examples, struct{ group, name, desc, example string }{groupPresets, p.Name, p.About, p.Text()})
+	}
+	if aliases == 0 || len(examples) != len(glicolNodes)+2+aliases+len(presets.Builtin()) {
 		t.Fatal("the Samples group lacks guitar or 808ch, or there are no aliases")
 	}
 	for _, n := range examples {

@@ -100,6 +100,7 @@ type track struct {
 	gainSet    bool    // gain has been applied at least once
 	meter      meter   // its level, for the mixer page (meter.go)
 	mbuf       []float32
+	noteGain   noteGain // its level by its notes, where the set says (notelevel.go)
 }
 
 // gainSlew is the most a track's gain moves per sample: a full 0 to 1 change

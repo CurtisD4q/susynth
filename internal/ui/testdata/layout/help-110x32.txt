@@ -16,7 +16,8 @@
    delete (asks first)                                                  │     Code                  Alt+v 0
    Sounds                 ↑↓ select · ←→ fold a group · Enter           │   a window takes its page's
    plays its example (Glicol makes it, beside the set) · i puts         │   keys; q closes it
-   the example at the end of the set                                    │
+   the example at the end of the set · the presets are whole            │
+   sounds, and x deletes one of yours                                   │
    Settings               ↑↓ select · ←→ change · Enter edit or         │
    reload where it says so                                              │
    Perform                Enter go live · i mix in · Alt+n /            │
@@ -27,6 +28,5 @@
    Mixer                  ←→ strip · ↑↓ its fader · u mute · s          │
    solo · , . filter · 0 back to 100% · Tab the master's controls       │
    Tracks                 ↑↓ choose a track · ←→ its level · u          │
-   mute · s solo · , . filter · 0 back to 100% · k silence ·            │
   help  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                               no audio
 

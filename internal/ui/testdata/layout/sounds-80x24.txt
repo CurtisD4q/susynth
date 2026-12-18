@@ -1,24 +1,24 @@
-  sounds  Glicol's nodes · Enter plays the example · i inserts it
-  ▾ Oscillators                                                               █
-    sin                  a sine wave; its number is the pitch in H…  ▶ preview█
-    saw                  a sawtooth wave, bright and buzzy           ▶ preview│
-    squ                  a square wave, hollow                       ▶ preview│
-    tri                  a triangle wave, soft                       ▶ preview│
-    noise                white noise; its number is the seed         ▶ preview│
-    imp                  a click, this many times a second           ▶ preview│
-                                                                              │
-  ▾ Sequences                                                                 │
-    seq                  one bar of steps: MIDI notes and _ rests;…  ▶ preview│
-    choose               picks one of its notes each time a seq pl…  ▶ preview│
-    speed                plays a seq faster: 2.0 is two bars in one  ▶ preview│
-    sp                   plays a sample for each step of a seq: \n…  ▶ preview│
-    psampler             samples at times in the bar: \name@0.5 is…  ▶ preview│
-    pattern              a number that changes at times in the bar…  ▶ preview│
-    arrange              plays chains in turn, so many bars each, …  ▶ preview│
-                                                                              │
-  ▾ Synths                                                                    │
+  sounds  presets and Glicol's nodes · Enter plays one · i inserts it
+  ▾ Presets                                                                   █
+    arp-pluck            A plucked arpeggio, sixteen to the bar.     ▶ preview█
+    bass-acid            An acid line: a saw through a ringing fil…  ▶ preview│
+    bass-pluck           A short, plucked bass for busy lines.       ▶ preview│
+    bass-reese           A reese: a saw and a square together, wit…  ▶ preview│
+    bass-sub             A deep, round sub bass: a triangle under …  ▶ preview│
+    bell-glass           Slow glass bells in a long reverb.          ▶ preview│
+    drums-808            An 808 beat from Glicol's samples: kick, …  ▶ preview│
+    drums-hats           Off-beat hats, with a quick pair at the e…  ▶ preview│
+    drums-kick           A four-to-the-floor kick, from Glicol's o…  ▶ preview│
+    drums-snare          A snare on two and four.                    ▶ preview│
+    fx-wash              A wash of high noise that rises and falls…  ▶ preview│
+    keys-electric        Electric-piano chords: four soft voices, …  ▶ preview│
+    keys-stab            Chord stabs on the off-beats, as house ha…  ▶ preview│
+    lead-saw             A bright saw lead, a little reverb round …  ▶ preview│
+    lead-soft            A soft, flute-like lead: a triangle with …  ▶ preview│
+    lead-square          A hollow square lead with an echo behind …  ▶ preview│
 
-  the sound itself: a wave at a pitch in Hz
+  whole sounds ready to play: basses, leads, pads, keys and drums, each a
+  few lines of Glicol to put in your set and change
   Enter or ←→ opens and folds this group
   sounds  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off               no audio
 

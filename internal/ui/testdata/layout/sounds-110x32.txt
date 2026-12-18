@@ -1,32 +1,32 @@
-  sounds  Glicol's nodes · Enter plays the example · i inserts it · ←→ fold a group
-  ▾ Oscillators                                                                                             █
-    sin                  a sine wave; its number is the pitch in Hz, or a ~chain                   ▶ preview█
-    saw                  a sawtooth wave, bright and buzzy                                         ▶ preview█
-    squ                  a square wave, hollow                                                     ▶ preview█
-    tri                  a triangle wave, soft                                                     ▶ preview│
-    noise                white noise; its number is the seed                                       ▶ preview│
-    imp                  a click, this many times a second                                         ▶ preview│
+  sounds  presets and Glicol's nodes · Enter plays one · i inserts it · ←→ fold a group
+  ▾ Presets                                                                                                 █
+    arp-pluck            A plucked arpeggio, sixteen to the bar.                                   ▶ preview█
+    bass-acid            An acid line: a saw through a ringing filter that opens and closes by i…  ▶ preview█
+    bass-pluck           A short, plucked bass for busy lines.                                     ▶ preview█
+    bass-reese           A reese: a saw and a square together, with a filter that moves slowly.    ▶ preview│
+    bass-sub             A deep, round sub bass: a triangle under a low filter.                    ▶ preview│
+    bell-glass           Slow glass bells in a long reverb.                                        ▶ preview│
+    drums-808            An 808 beat from Glicol's samples: kick, snare and hats.                  ▶ preview│
+    drums-hats           Off-beat hats, with a quick pair at the end of the bar.                   ▶ preview│
+    drums-kick           A four-to-the-floor kick, from Glicol's own drum synth.                   ▶ preview│
+    drums-snare          A snare on two and four.                                                  ▶ preview│
+    fx-wash              A wash of high noise that rises and falls like a tide.                    ▶ preview│
+    keys-electric        Electric-piano chords: four soft voices, the level wobbling a little.     ▶ preview│
+    keys-stab            Chord stabs on the off-beats, as house has them.                          ▶ preview│
+    lead-saw             A bright saw lead, a little reverb round it.                              ▶ preview│
+    lead-soft            A soft, flute-like lead: a triangle with a slow start.                    ▶ preview│
+    lead-square          A hollow square lead with an echo behind it.                              ▶ preview│
+    pad-drone            A drone: three sines a little out of tune, each breathing at its own ra…  ▶ preview│
+    pad-warm             A warm pad: three voices that swell, a bar each chord.                    ▶ preview│
                                                                                                             │
-  ▾ Sequences                                                                                               │
-    seq                  one bar of steps: MIDI notes and _ rests; _60 shares a step between a r…  ▶ preview│
-    choose               picks one of its notes each time a seq plays ~a; a note twice is twice …  ▶ preview│
-    speed                plays a seq faster: 2.0 is two bars in one                                ▶ preview│
-    sp                   plays a sample for each step of a seq: \name (the Samples group lists t…  ▶ preview│
-    psampler             samples at times in the bar: \name@0.5 is halfway through; the number a…  ▶ preview│
-    pattern              a number that changes at times in the bar, for any node that takes a nu…  ▶ preview│
-    arrange              plays chains in turn, so many bars each, then from the top                ▶ preview│
+  ▾ Your presets                                                                                            │
+  none yet — Alt+Z in the code saves the cursor's chain as one                                              │
                                                                                                             │
-  ▾ Synths                                                                                                  │
-    sawsynth             a saw note for each step of a seq; attack and decay in seconds            ▶ preview│
-    squsynth             a square note for each step of a seq                                      ▶ preview│
-    psynth               a saw note at places in the bar, with no seq: each is where (0 up to 1)…  ▶ preview│
-    trisynth             a triangle note for each step of a seq                                    ▶ preview│
-                                                                                                            │
-  ▾ Drums                                                                                                   │
-    bd                   a kick drum for each step of a seq; its number is the decay in seconds    ▶ preview│
-    sn                   a snare for each step of a seq                                            ▶ preview│
+  ▾ Oscillators                                                                                             │
+    sin                  a sine wave; its number is the pitch in Hz, or a ~chain                   ▶ preview│
 
-  the sound itself: a wave at a pitch in Hz
+  whole sounds ready to play: basses, leads, pads, keys and drums, each a few lines of Glicol to put in
+  your set and change
   Enter or ←→ opens and folds this group
   sounds  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                             no audio
 

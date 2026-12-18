@@ -220,6 +220,22 @@ func (s *Seq) sizePool() error {
 	return nil
 }
 
+// tempoFor is the tempo code will play at: the one it names, unless a
+// Link session has the tempo, or else the engine's.
+func (s *Seq) tempoFor(code string) float64 {
+	l, _ := s.session()
+	return s.tempoWith(code, l != nil)
+}
+
+// tempoWith is tempoFor for one who knows whether a session has the
+// tempo: run asks while it holds the lock that session takes.
+func (s *Seq) tempoWith(code string, linked bool) float64 {
+	if bpm, ok := glicol.BPM(code); ok && !linked {
+		return bpm
+	}
+	return s.Eng.BPM()
+}
+
 // share cuts the code among the engines (glicol.Split), keeping each
 // chain that plays where it is. Each engine's part is tried first: should
 // Glicol refuse one that it takes with the rest, the set stays whole in
@@ -788,7 +804,8 @@ func (s *Seq) run(id int, code string) {
 				rename[n] = glicol.OldPrefix + n
 			}
 		}
-		code = code + "\n\n" + glicol.MixOut(s.mixOld, code)
+		// the old set keeps its own swing: it is in its seqs before the two are one code
+		code = code + "\n\n" + glicol.MixOut(glicol.Grooved(s.mixOld, s.tempoWith(s.mixOld, s.link != nil)), code)
 	}
 	s.mu.Unlock()
 	// recordings and fitted samples, under the names of their versions
@@ -814,6 +831,15 @@ func (s *Seq) run(id int, code string) {
 		s.note(n)
 		return
 	}
+	// the set's swing and humanise: Glicol is given its seqs with the
+	// notes where they are to be played
+	played := glicol.Grooved(glCode, s.tempoFor(code))
+	if played != glCode {
+		if err := s.try(played, samples, true); err != nil {
+			s.note(Note{Kind: "log", Warn: true, RunID: id, Text: "the swing and humanise could not be given to Glicol, so the set plays straight: " + firstLine(err.Error())})
+			played = glCode
+		}
+	}
 	if bpm, ok := glicol.BPM(code); ok {
 		if l, _ := s.session(); l == nil {
 			s.Eng.SetBPM(bpm)
@@ -827,7 +853,7 @@ func (s *Seq) run(id int, code string) {
 	}
 	s.running = true
 	s.mu.Unlock()
-	s.feed.setCodeRenaming(glCode, s.share(id, glCode, samples, was), samples, rename, id, back)
+	s.feed.setCodeRenaming(glCode, s.share(id, played, samples, was), samples, rename, id, back)
 	// ~input with no input connected is silence: say so once, not each run
 	if silent := glicol.UsesInput(code) && !s.Eng.HasInput(); !silent {
 		s.inputNoted.Store(false)

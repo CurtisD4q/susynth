@@ -1,0 +1,2 @@
+// A soft, flute-like lead: a triangle with a slow start.
+softlead: seq 72 _ _ 76 _ _ 79 _ >> trisynth 0.06 0.5 >> lpf 2600.0 1.0 >> mul 0.15

@@ -33,6 +33,10 @@ const (
 	KindFit        Kind = "fit"         // takes.go
 	KindMidi       Kind = "midi"        // control.go
 	KindMaster     Kind = "master"      // master.go
+	KindSwing      Kind = "swing"       // groove.go
+	KindHumanise   Kind = "humanise"    // groove.go
+	KindVel        Kind = "vel"         // groove.go
+	KindLen        Kind = "len"         // groove.go
 )
 
 // Comment is one whole-line comment.
@@ -63,6 +67,10 @@ var commentKinds = []struct {
 	{KindFit, fitLine},
 	{KindMidi, midiLine},
 	{KindMaster, masterLine},
+	{KindSwing, swingLine},
+	{KindHumanise, humaniseLine},
+	{KindVel, velLine},
+	{KindLen, lenLine},
 }
 
 // readComments reads every whole-line comment of lines: said are those
@@ -123,6 +131,18 @@ func (s *Set) understood(text string) bool {
 			if _, why := readMaster(c); why == "" {
 				return true
 			}
+		case KindSwing:
+			if _, _, ok := readSwing(c); ok && (c.m[1] == "" || s.has(c.m[1])) {
+				return true
+			}
+		case KindHumanise:
+			if _, _, ok := readHumanise(c); ok && (c.m[1] == "" || s.has(c.m[1])) {
+				return true
+			}
+		case KindVel, KindLen:
+			if s.has(c.m[1]) {
+				return true
+			}
 		case KindEngine:
 			// every word one that such a line can have
 			f := strings.Fields(strings.ToLower(c.m[1]))
@@ -141,22 +161,24 @@ func (s *Set) understood(text string) bool {
 // The words a comment that says something begins with, and the words that
 // come after a chain's name in one.
 var (
-	firstWords  = []string{"bpm", "bpm:", "link", "glicol:", "section", "song", "bus", "move", "set", "record", "fit", "midi", "master"}
-	secondWords = []string{"sends", "ducks", "plays", "through"}
+	firstWords  = []string{"bpm", "bpm:", "link", "glicol:", "section", "song", "bus", "move", "set", "record", "fit", "midi", "master", "swing", "humanise", "humanize"}
+	secondWords = []string{"sends", "ducks", "plays", "through", "swing", "humanise", "humanize", "vel", "len"}
 )
 
 // How each kind of comment is written, for one that begins as it and does
 // not go on as it.
 var (
-	nearBPM     = regexp.MustCompile(`^bpm:?\s*[-+.0-9]\S*$`)
-	nearLink    = regexp.MustCompile(`^link\s+bpm\b`)
-	nearSection = regexp.MustCompile(`^section\s+\S+\s+\S*[0-9]`)
-	nearMove    = regexp.MustCompile(`^move\s+[-+.0-9]`)
-	nearSet     = regexp.MustCompile(`^set\s+"`)
-	nearTake    = regexp.MustCompile(`^(record|fit)\s+\\`)
-	nearMidi    = regexp.MustCompile(`^midi\s+(?:(?:cc|note)\b|\S+\s+[0-9])`)
-	nearMaster  = regexp.MustCompile(`^master\s+[-+.0-9]`)
-	nearEngine  = regexp.MustCompile(`^glicol\s+(?:fixed|v?[0-9]+(?:\.[0-9]+)+)\b`)
+	nearBPM      = regexp.MustCompile(`^bpm:?\s*[-+.0-9]\S*$`)
+	nearLink     = regexp.MustCompile(`^link\s+bpm\b`)
+	nearSection  = regexp.MustCompile(`^section\s+\S+\s+\S*[0-9]`)
+	nearMove     = regexp.MustCompile(`^move\s+[-+.0-9]`)
+	nearSet      = regexp.MustCompile(`^set\s+"`)
+	nearTake     = regexp.MustCompile(`^(record|fit)\s+\\`)
+	nearMidi     = regexp.MustCompile(`^midi\s+(?:(?:cc|note)\b|\S+\s+[0-9])`)
+	nearSwing    = regexp.MustCompile(`^swing\s+[-+.0-9]`)
+	nearHumanise = regexp.MustCompile(`^humani[sz]e\s+[-+.0-9]`)
+	nearMaster   = regexp.MustCompile(`^master\s+[-+.0-9]`)
+	nearEngine   = regexp.MustCompile(`^glicol\s+(?:fixed|v?[0-9]+(?:\.[0-9]+)+)\b`)
 )
 
 const (
@@ -224,6 +246,24 @@ func (s *Set) nearlySaid() []Mistake {
 		case nearMidi.MatchString(c.Text):
 			said(c.Line, "// %s is not read: %s", c.Text, howMidi)
 			continue
+		case nearSwing.MatchString(c.Text):
+			said(c.Line, "// %s is not read: %s", c.Text, howSwing)
+			continue
+		case nearHumanise.MatchString(c.Text):
+			said(c.Line, "// %s is not read: %s", c.Text, howHumanise)
+			continue
+		case s.has(f[0]) && f[1] == "swing" && numbered(f):
+			said(c.Line, "// %s is not read: %s", c.Text, howSwing)
+			continue
+		case s.has(f[0]) && (f[1] == "humanise" || f[1] == "humanize") && numbered(f):
+			said(c.Line, "// %s is not read: %s", c.Text, howHumanise)
+			continue
+		case s.has(f[0]) && f[1] == "vel" && numbered(f):
+			said(c.Line, "// %s is not read: %s", c.Text, howVel)
+			continue
+		case s.has(f[0]) && f[1] == "len" && numbered(f):
+			said(c.Line, "// %s is not read: %s", c.Text, howLen)
+			continue
 		case nearMaster.MatchString(c.Text):
 			said(c.Line, "// %s is not read: %s", c.Text, howMaster)
 			continue
@@ -276,4 +316,10 @@ func (s *Set) meant(low, was string, words []string, with func(string) string) (
 		}
 	}
 	return "", false
+}
+
+// numbered reports whether the third word of a comment begins as a number
+// does: "pad swing 5x" was meant to say something, "pad swing gently" not.
+func numbered(f []string) bool {
+	return len(f) > 2 && strings.ContainsAny(f[2][:1], "-+.0123456789")
 }

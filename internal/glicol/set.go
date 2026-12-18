@@ -36,12 +36,17 @@ type Set struct {
 	Fits     []Fit
 	MidiMaps []MidiMap
 	Master   *Mastering // // master -14 lufs; nil: the set names no loudness
-	Samples  []SampleUse
-	Input    bool // it plays the audio input (~input)
+	// Vels and Lens are how hard each note of a chain is played (above 0,
+	// up to 1) and how long it is held (beats), in turn, by the chain's
+	// name: // lead vel 127 80, // lead len 0.5 1. A 0 leaves a note as it is.
+	Vels, Lens map[string][]float64
+	Samples    []SampleUse
+	Input      bool // it plays the audio input (~input)
 
 	Mistakes []Mistake // the comments that cannot be done, or nearly say something
 
-	words []Comment // the whole-line comments that say nothing
+	words   []Comment         // the whole-line comments that say nothing
+	grooves map[string]Groove // swing and humanise: "" for every chain, and by a chain's name (groove.go)
 }
 
 // parsed are the sets read last, the newest first: the editor asks about
@@ -91,6 +96,7 @@ func read(code string) *Set {
 	s.readTakes()
 	s.readMidi()
 	s.readMaster()
+	s.readGroove()
 	s.readSamples()
 	s.Mistakes = s.mistakes()
 	return s

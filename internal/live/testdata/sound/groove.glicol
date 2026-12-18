@@ -1,0 +1,14 @@
+// The groove: swing, humanise, and each note's level and length.
+// bpm 118
+// swing 60
+// humanise 6 level 15
+// hat swing 66 16
+
+kick: seq 60 60 60 60 >> bd 0.2 >> mul 0.6
+
+// hat vel 110 60 90 60
+hat: seq 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 >> hh 0.03 >> mul 0.3
+
+// lead vel 100 - 70 120
+// lead len 0.5 - 2 1
+lead: seq 60 _ 63 67 70 _ 67 63 >> sawsynth 0.01 0.2 >> lpf 1800.0 1.0 >> mul 0.2

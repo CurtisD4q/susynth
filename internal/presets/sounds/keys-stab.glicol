@@ -1,0 +1,5 @@
+// Chord stabs on the off-beats, as house has them.
+~stab_a: seq _ 60 _ _60 _ 60 _ _60 >> squsynth 0.003 0.2
+~stab_b: seq _ 63 _ _63 _ 63 _ _63 >> squsynth 0.003 0.2
+~stab_c: seq _ 67 _ _67 _ 67 _ _67 >> squsynth 0.003 0.2
+stabs: mix ~stab_a ~stab_b ~stab_c >> lpf 1800.0 1.0 >> mul 0.13 >> plate 0.3

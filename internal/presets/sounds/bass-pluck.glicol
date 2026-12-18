@@ -1,0 +1,2 @@
+// A short, plucked bass for busy lines.
+pluckbass: seq 36 _36 39 _ 36 _ 43 41 >> sawsynth 0.002 0.12 >> lpf 700.0 1.5 >> mul 1.2

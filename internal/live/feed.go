@@ -383,6 +383,7 @@ func (f *feed) light(cn *engine.ChainNote, chain string, at int64) {
 				}
 				if step.Beats > 0 {
 					cn.Length = step.Beats * 60 / f.sentBPM
+					cn.Gate = cn.Length
 				}
 			}
 		}
@@ -455,7 +456,7 @@ func (f *feed) prepare() error {
 			if f.rename != nil {
 				f.vm.RenameUntilTaken(f.rename)
 			}
-			f.nextSteps, f.nextRun, f.nextAt = stepsBack(glicol.SeqSteps(code), f.back), f.codeRun, f.takenAt()
+			f.nextSteps, f.nextRun, f.nextAt = stepsBack(glicol.SeqStepsAt(code, f.bpm), f.back), f.codeRun, f.takenAt()
 		}
 		f.rename = nil
 	}

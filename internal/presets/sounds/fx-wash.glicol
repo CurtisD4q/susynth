@@ -1,0 +1,3 @@
+// A wash of high noise that rises and falls like a tide.
+wash: noiz 42 >> hpf 6000.0 1.0 >> mul ~wash_tide
+~wash_tide: sin 0.05 >> mul 0.02 >> add 0.025

@@ -323,6 +323,50 @@ or of every chain with a selected line. Glicol's drums (`bd`, `sn`, `hh`) stay a
 a chain that plays a sample is moved only when it is the one chain asked for. While the set
 plays, each press runs the code again, and one `^Z` takes back a run of presses.
 
+**Swing and a human feel.** A set written on the grid plays on the grid. Two comments
+loosen it, and `Alt+q` writes them for you:
+
+```glicol
+// swing 58
+// humanise 8 level 20
+// hat swing 66
+```
+
+* `// swing 58` plays every second eighth note late. `50` is straight, `58` a light swing,
+  `66` a triplet shuffle, and `75` the most there is. `// swing 58 16` swings the sixteenths
+  instead of the eighths. A line with a chain's name before it (`// hat swing 66`) is that
+  chain's own, so the hats can shuffle while the kick stays straight.
+* `// humanise 8` plays each note up to 8 ms early or late (50 at most), and
+  `level 20` after it plays notes up to 20 % quieter. The offsets are worked out from the
+  chain and the note, not rolled anew, so a song is the same each time it is played and
+  each time it is exported. `// humanize` is read too.
+* `Alt+q` asks for both in one line, with what the set has now as the answer to change:
+  `58 8 20` is swing 58, 8 ms, 20 %; `58/16` swings the sixteenths; `hat 66` is the chain
+  hat's own; `50 0` takes the comments out again.
+
+Your code keeps its straight steps: the swing is in what Glicol is given to play, and the
+steps light as you wrote them.
+
+**How hard and how long each note is.** With the cursor on a note of a `seq`, `Alt+d` asks
+how hard it is played (1 to 127) and how many steps it is held, and writes them above the
+chain, one number for each note in order:
+
+```glicol
+// lead vel 100 - 60 -
+// lead len 0.5 - 2 -
+lead: seq 60 _ 62 64 67 >> sawsynth 0.01 0.1
+```
+
+`-` leaves a note as it is, and a line shorter than the seq goes round again (so
+`// hat vel 100 60` accents every other hat). A length of `0.5` cuts a note to half a
+step; `2` lets it ring over the next. A plug-in or a sampled instrument is given the level
+as the note's velocity and the length as how long the key is held; Glicol's own synths
+are turned to the level, and faded at the note's end.
+
+These four comments are heard here and not on glicol.org, where they are only comments:
+there the set plays straight, every note as Glicol has it. A set with none of them sounds
+exactly as it did before they were added.
+
 ### 7. Add effects
 
 Effects are nodes after the sound: `lpf` and `hpf` (cutoff in Hz, then Q), `plate` (a
@@ -345,6 +389,21 @@ and plug-ins. Groups fold open and shut with `←` / `→`. Each has a line on w
 `Enter` plays its example: Glicol makes two bars of it on the side and plays them once,
 beside whatever your set is playing (`^G` cuts it short). `i` puts the example at the end of
 your set. `Esc` returns to the editor.
+
+The first two groups are **presets**: whole sounds, a few lines of Glicol each, to start
+from and change. Eighteen come with the program (sub, acid, reese and plucked basses;
+square, saw and soft leads; a warm pad and a drone; electric-piano chords and stabs;
+bells; an arpeggio; kick, snare, hats and an 808 beat; a noise wash). `Alt+z` in the
+editor opens the page at them. `i` puts one at the end of your set; where your set has a
+chain of the same name already, the preset's chains are given names of their own
+(`acid_2`), so it plays beside what is there.
+
+`Alt+Z` saves a sound of your own: with the cursor on a chain, it asks for a name and
+writes the chain, the chains it uses (its `~lfo`, the voices it mixes) and the comments
+about it into your presets folder. It is then under **Your presets** for every set. `x`
+there deletes one (asked twice); saving under a name you have used is refused unless you
+end the name with `!`. A preset is a plain `.glicol` file, so presets can be copied
+between computers or sent to someone.
 
 ![The Sounds page: Glicol's nodes in groups, each with what it does and an example to put in your set](screenshots/sounds.png)
 
@@ -1095,6 +1154,10 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+l` | the session log in the right-hand pane; `Alt+↑` / `Alt+↓` scroll |
 | `Alt+y` | write a chord, chords or a scale by name (`Cm7`, `Am F C G`, `D dorian`) |
 | `Alt+U` / `Alt+D` | transpose up / down a semitone: the cursor's chain, or the selected lines' chains |
+| `Alt+q` | the swing and humanise of the set, or of one chain (`58 8` · `58/16` · `hat 66` · `50 0` is straight) |
+| `Alt+d` | on a note of a `seq`: how hard it is played and how long it is held |
+| `Alt+z` | the Sounds page, at the presets |
+| `Alt+Z` | save the cursor's chain, with the chains it uses, as a preset of your own |
 | `Alt+P` | pack the song, its state and its sample files into one file (`.glicolpack`); `^O` opens one |
 | `Alt+X` | export the sound as FLAC, MP3 or WAV (the music keeps playing) |
 | `Alt+x` | export a MIDI file (the music keeps playing) |
@@ -1125,7 +1188,7 @@ keys along the bottom. Every key, for every page, pane and pop-up, is on the Hel
 
 | What | Linux / macOS default | Change with |
 |---|---|---|
-| Sets, recordings, samples, instruments | `~/.local/share/susynth-glicol/` | `SUSYNTH_GLICOL_DATA` |
+| Sets, recordings, samples, instruments, your presets | `~/.local/share/susynth-glicol/` | `SUSYNTH_GLICOL_DATA` |
 | Settings, set list, learnt MIDI knobs | `~/.config/susynth-glicol/` (macOS: `~/Library/Application Support/susynth-glicol/`) | `SUSYNTH_GLICOL_CONFIG` |
 | Glicol's engine, compiled | `~/.cache/susynth-glicol/` (macOS: `~/Library/Caches/susynth-glicol/`) | `SUSYNTH_GLICOL_CACHE` |
 | A song's state: its mix, plug-in sounds, settings, view and undo history | beside the set: `song.glicol` has `song.state` | |
@@ -1290,14 +1353,16 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 
 ### Known gaps
 
-* **From susynth-sonicpi, not here:** running one chain under the cursor (Glicol always
-  takes the whole code) and Ruby's helpers (`chord`, `scale`, `define`, `in_thread`).
+* **From susynth-sonicpi, not here:** Ruby's helpers (`define`, `in_thread`); chords and
+  scales are written by `Alt+y`, and `Alt+e` runs the cursor's chain alone.
   Send buses, sidechain, sections, recording and fitting samples are here as comments.
 * **MIDI in** moves numbers, sections and mutes, as comments and MIDI learn say; it does not
   play notes into Glicol, which has no way to take them.
 * **Plug-ins:** CLAP on Linux and macOS, VST3 on Linux, and no plug-in windows: a plug-in is
   driven from comments and its page. An instrument is held for its synth's attack and decay,
-  with no velocity from Glicol (notes play at 0.8).
+  and plays at 0.8 of its loudest, unless `// CHAIN len` and `// CHAIN vel` say otherwise.
+* **Two notes in one step with nothing between them** (`6060`) make Glicol 0.13.4's synths
+  give no sound: write a rest between them (`60_60_`), as the swing does for you.
 * **The SFZ player** leaves out filters, LFOs, pitch envelopes, release and pedal samples and
   key switches. Live, a sample's first note may be missed while its file is read.
 * **Link** shares tempo, beat and the first bar; IPv4 networks only.

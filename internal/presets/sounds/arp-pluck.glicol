@@ -1,0 +1,2 @@
+// A plucked arpeggio, sixteen to the bar.
+arp: seq 60 64 67 72 64 67 72 76 67 72 76 79 76 72 67 64 >> sawsynth 0.002 0.1 >> lpf 2400.0 1.5 >> mul 0.16 >> plate 0.2

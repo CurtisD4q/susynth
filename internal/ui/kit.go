@@ -239,6 +239,17 @@ func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 			}
 			return true
 		}
+		if a.page == pageSounds && k.kind == kRune && k.r == 'x' && !k.alt {
+			if it, ok := a.selectedSound(a.scr); ok && it.preset {
+				armed := a.ps.armed
+				a.ps.armed = ""
+				a.deletePreset(it, armed)
+				if _, still := a.selectedSound(a.scr); !still && c != nil {
+					c.Page(int(pageSounds)) // the list is one shorter
+				}
+			}
+			return true
+		}
 	}
 	before := a.ps.sel
 	a.handleKey(k)

@@ -1,0 +1,5 @@
+// A warm pad: three voices that swell, a bar each chord.
+~warmpad_a: speed 0.5 >> seq 57 53 >> sawsynth 0.6 1.6
+~warmpad_b: speed 0.5 >> seq 60 57 >> sawsynth 0.6 1.6
+~warmpad_c: speed 0.5 >> seq 64 60 >> sawsynth 0.6 1.6
+warmpad: mix ~warmpad_a ~warmpad_b ~warmpad_c >> lpf 900.0 1.0 >> mul 0.16 >> plate 0.4

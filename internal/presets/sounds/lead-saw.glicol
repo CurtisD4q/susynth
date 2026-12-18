@@ -1,0 +1,2 @@
+// A bright saw lead, a little reverb round it.
+sawlead: seq 76 _ 74 72 _ 69 _ 72 >> sawsynth 0.01 0.3 >> lpf 3200.0 1.2 >> mul 0.13 >> plate 0.15

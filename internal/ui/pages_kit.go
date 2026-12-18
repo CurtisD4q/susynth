@@ -7,6 +7,7 @@ import (
 
 	txt "github.com/CurtisD4q/min-base/text"
 	mint "github.com/CurtisD4q/min-kit"
+	"github.com/susynth/susynth-glicol/internal/glicol"
 
 	"github.com/susynth/susynth-glicol/internal/paths"
 )
@@ -161,7 +162,9 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 					OnActivate: func(c *mint.Ctx) { a.audition(it) },
 				}))
 			}
-			if len(rows) == 0 {
+			if len(rows) == 0 && g.name == groupOwnPresets {
+				rows = append(rows, mint.Note("none yet — Alt+Z in the code saves the cursor's chain as one"))
+			} else if len(rows) == 0 {
 				rows = append(rows, mint.Note("none loaded — put .wav files in "+paths.SamplesDir()))
 			}
 			sections = append(sections, mint.CollapsibleSection(g.name, a.ps.closed[g.name], rows...))
@@ -171,6 +174,12 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 			line, how := blurbOf(soundGroups[0].name), "Enter or ←→ opens and folds this group"
 			if it, ok := a.selectedSound(s); ok {
 				line, how = "try it: "+strings.ReplaceAll(it.example, "\n", " ⏎ "), "Enter plays a preview · i inserts this line into your set"
+				if it.preset {
+					line, how = it.desc+" · "+txt.Count(len(glicol.Parse(it.example).Chains), "chain"), "Enter plays a preview · i puts it at the end of your set"
+					if it.own {
+						how += " · x deletes it"
+					}
+				}
 			} else if sel, ok := s.Selected(); ok {
 				if b := blurbOf(strings.TrimSpace(strings.TrimLeft(sel.Label, "▾▸ "))); b != "" {
 					line = b

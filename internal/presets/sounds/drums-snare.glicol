@@ -1,0 +1,2 @@
+// A snare on two and four.
+crack: seq _ 60 _ 60 >> sn 0.12 >> mul 0.5

@@ -1,6 +1,7 @@
 package glicol
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -34,13 +35,26 @@ type Steps struct {
 	Steps []Step // nil when the chain has no seq, or more than one could play
 }
 
-// SeqSteps reads, for each heard chain of code, the seq that plays its
+// SeqStepsAt reads, for each heard chain of code, the seq that plays its
 // notes: one in the chain itself, or else the one ~chain with a seq that it
 // takes its sound from. A seq's steps are timed as Glicol times them: the
 // bar is shared out among its words, and a word of several notes (_60,
 // 60_62) among those.
-func SeqSteps(code string) map[string]Steps {
-	lines := strings.Split(code, "\n")
+//
+// The steps are where the set's swing and humanise have them played, and
+// each has the level and the length the set's vel and len comments give
+// it. The code is played at bpm: humanised notes are off by milliseconds,
+// which are more of a bar the faster it goes.
+func SeqStepsAt(code string, bpm float64) map[string]Steps { return Parse(code).steps(bpm) }
+
+func (s *Set) steps(bpm float64) map[string]Steps {
+	lines := s.Lines
+	placed := map[[2]int][]float64{} // each seq's steps as they are played, by its line and place
+	for _, q := range s.seqs() {
+		if _, at, moved := s.played(q, bpm); moved {
+			placed[[2]int{q.line, q.from}] = at
+		}
+	}
 	type body struct {
 		seq   []Step
 		seqs  int
@@ -50,7 +64,7 @@ func SeqSteps(code string) map[string]Steps {
 	}
 	bodies := map[string]*body{}
 	var order []string
-	for _, c := range Chains(code) {
+	for _, c := range s.Chains {
 		b := &body{speed: 1}
 		bodies[c.Name] = b
 		order = append(order, c.Name)
@@ -72,6 +86,13 @@ func SeqSteps(code string) map[string]Steps {
 				case "seq":
 					b.seqs++
 					b.seq = seqSteps(line, ln, words[1:])
+					if len(words) > 1 {
+						if at, ok := placed[[2]int{ln, words[1].from}]; ok && len(at) == len(b.seq) {
+							for i := range b.seq {
+								b.seq[i].At = at[i]
+							}
+						}
+					}
 				case "speed":
 					if len(words) > 1 {
 						if v, err := strconv.ParseFloat(words[1].text, 64); err == nil && v > 0 {
@@ -121,6 +142,26 @@ func SeqSteps(code string) map[string]Steps {
 			walk(b.refs)
 			if n == 1 {
 				st.Steps, st.Speed = found.seq, found.speed
+			}
+		}
+		// what the set says of each of the chain's notes, in turn
+		vel, length, g := s.Vels[name], s.Lens[name], s.GrooveOf(name)
+		if len(st.Steps) > 0 && (len(vel) > 0 || len(length) > 0 || g.HumanLevel > 0) {
+			st.Steps = slices.Clone(st.Steps) // another chain may play the same seq
+			for i := range st.Steps {
+				p := &st.Steps[i]
+				if len(vel) > 0 {
+					p.Level = vel[i%len(vel)]
+				}
+				if g.HumanLevel > 0 {
+					if p.Level == 0 {
+						p.Level = 1
+					}
+					p.Level *= 1 - g.HumanLevel/100*chance(name, i, "level")
+				}
+				if len(length) > 0 {
+					p.Beats = length[i%len(length)]
+				}
 			}
 		}
 		out[name] = st

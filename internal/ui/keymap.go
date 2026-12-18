@@ -42,13 +42,14 @@ var altKeys = []altBinding{
 	{keys: "D", does: "transpose down a semitone"},
 	{keys: "P", does: "pack the song and what it needs into one file"},
 	{keys: "X", does: "export the sound as FLAC, MP3 or WAV"},
+	{keys: "q", does: "the set's swing and humanise"},
+	{keys: "d", does: "the level and length of the note under the cursor"},
+	{keys: "z", does: "browse sounds and presets"},
+	{keys: "Z", does: "save the cursor's chain as a preset"},
 	{keys: "m", does: "the pages pop-up", elsewhere: true},
 	{keys: "fF]", does: "the next page", elsewhere: true},
 	{keys: "bB[M", does: "the page before", elsewhere: true},
 
-	{keys: "q", does: "swing and humanise", planned: true},
-	{keys: "d", does: "a note's level and length", planned: true},
-	{keys: "z", does: "browse sounds and presets", planned: true},
 	{keys: "A", does: "the arrangement", planned: true},
 	{keys: "W", does: "the automation of a control", planned: true},
 }

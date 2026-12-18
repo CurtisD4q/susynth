@@ -1,0 +1,8 @@
+// A drone: three sines a little out of tune, each breathing at its own rate.
+~drone_a: sin 110 >> mul ~drone_x
+~drone_b: sin 165.3 >> mul ~drone_y
+~drone_c: sin 220.7 >> mul ~drone_z
+~drone_x: sin 0.07 >> mul 0.05 >> add 0.07
+~drone_y: sin 0.05 >> mul 0.04 >> add 0.05
+~drone_z: sin 0.03 >> mul 0.03 >> add 0.04
+drone: mix ~drone_a ~drone_b ~drone_c >> mul 1.6 >> plate 0.5

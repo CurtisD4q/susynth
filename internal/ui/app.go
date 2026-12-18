@@ -94,7 +94,10 @@ type App struct {
 	songPlugs map[string]plughost.Saved
 	songFavs  map[string][]string
 
-	exportFile string // the file Alt+X is to write the sound to
+	presetChain string // the chain Alt+Z is to save as a preset
+	exportFile  string // the file Alt+X is to write the sound to
+	noteChain   string // the note Alt+d was pressed on: its chain,
+	noteIndex   int    // and which of the chain's notes it is
 
 	lastRunText string // the code last given to Glicol
 	lastRunID   int    // and that run
@@ -790,10 +793,18 @@ func (a *App) altKey(k key) {
 		a.transpose(1)
 	case k.r == 'D':
 		a.transpose(-1)
+	case k.r == 'z':
+		a.browsePresets()
+	case k.r == 'Z':
+		a.askPreset()
 	case k.r == 'P':
 		a.askPack()
 	case k.r == 'X':
 		a.askExport()
+	case k.r == 'q':
+		a.askGroove()
+	case k.r == 'd':
+		a.askNote()
 	}
 }
 
@@ -1111,6 +1122,12 @@ func (a *App) finishPrompt(kind, name string) {
 		a.writeChord(name)
 	case "pack":
 		a.packSong(name)
+	case "preset":
+		a.savePreset(name)
+	case "groove":
+		a.writeGroove(name)
+	case "note":
+		a.writeNote(name)
 	case "sound":
 		a.exportTo(name)
 	case "soundsecs":

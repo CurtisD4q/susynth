@@ -1,0 +1,4 @@
+// A hollow square lead with an echo behind it.
+~squarelead_dry: seq 72 _ 74 _ 76 _ _ 79 >> squsynth 0.005 0.25 >> lpf 2200.0 1.0 >> mul 0.12
+~squarelead_echo: ~squarelead_dry >> delayms 375 >> mul 0.4
+squarelead: mix ~squarelead_dry ~squarelead_echo

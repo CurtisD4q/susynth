@@ -187,6 +187,8 @@ func (a *App) refreshRecs() {
 type soundItem struct {
 	name, group, desc, example string
 	plug                       string // a plug-in instrument: Enter plays a note on it
+	preset                     bool   // a whole sound, a few chains: its example is its code
+	own                        bool   // a preset of the person's, which x deletes
 	missing                    string // why its example cannot play here ("": it can)
 }
 
@@ -263,7 +265,7 @@ var glicolNodes = []struct{ group, name, desc, example string }{
 
 // sounds lists everything on the Sounds page, in group order.
 func (a *App) sounds() []soundItem {
-	var out []soundItem
+	out := presetItems()
 	for _, n := range glicolNodes {
 		out = append(out, soundItem{name: n.name, group: n.group, desc: n.desc, example: n.example})
 	}
@@ -341,6 +343,8 @@ func sampleChain(name string) string {
 
 // soundGroups orders the Sounds page's drop-downs.
 var soundGroups = []struct{ name, blurb string }{
+	{groupPresets, "whole sounds ready to play: basses, leads, pads, keys and drums, each a few lines of Glicol to put in your set and change"},
+	{groupOwnPresets, "sounds you saved: Alt+Z in the code saves the cursor's chain, with the chains it uses · x deletes one"},
 	{"Oscillators", "the sound itself: a wave at a pitch in Hz"},
 	{"Sequences", "notes in time: a seq plays one bar of steps"},
 	{"Synths", "after a seq: a note for each step"},
@@ -434,6 +438,10 @@ func moveSel(sel, n int, k key) int {
 // insertExample adds a sound's example to the end of the set and goes to
 // the Play page to run it.
 func (a *App) insertExample(it soundItem) {
+	if it.preset {
+		a.insertSound(it)
+		return
+	}
 	r := a.rewriting()
 	r.Append(true, it.example)
 	a.rewrite("", r)
@@ -596,7 +604,7 @@ var helpLines = []helpLine{
 	{head: true, text: "KEYS ON EACH PAGE"},
 	{key: "Sets", text: "↑↓ select · Enter load · a add to the set list · n new · d delete (asks first) · o open a state file, and the set of its name beside it · s ask, or not, for a state file when a set has none"},
 	{key: "Recordings", text: "↑↓ select · Enter show the path · d delete (asks first)"},
-	{key: "Sounds", text: "↑↓ select · ←→ fold a group · Enter plays its example (Glicol makes it, beside the set) · i puts the example at the end of the set"},
+	{key: "Sounds", text: "↑↓ select · ←→ fold a group · Enter plays its example (Glicol makes it, beside the set) · i puts the example at the end of the set · the presets are whole sounds, and x deletes one of yours"},
 	{key: "Settings", text: "↑↓ select · ←→ change · Enter edit or reload where it says so"},
 	{key: "Perform", text: "Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder · d remove"},
 	{key: "Help", text: "↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the code, or opens a page in a window of its own"},
@@ -632,6 +640,10 @@ var helpLines = []helpLine{
 	{key: "Alt+v  0", text: "the code in a new window too: lit as it plays, scrolled on its own (↑↓ PgUp PgDn Home End)"},
 	{key: "Alt+y", text: "write a chord, chords or a scale by name (Cm7 · Am F C G · D dorian): among a seq's notes, its notes one after another; elsewhere, chains of its own at the end of the set"},
 	{key: "Alt+U / Alt+D", text: "transpose up / down a semitone: the notes of the cursor's chain, or of the chains of the selected lines (drums stay)"},
+	{key: "Alt+z", text: "the Sounds page, with the presets at its top: whole sounds (bass, lead, pad, keys, drums) to hear with Enter and put in your set with i"},
+	{key: "Alt+Z", text: "save the cursor's chain, with the chains it uses and the comments about it, as a preset of your own: it is then on the Sounds page for every set (x there deletes it)"},
+	{key: "Alt+q", text: "the set's swing and humanise, or one chain's: 58 is a light swing of the off-beat eighths, 58/16 of the sixteenths, 66 a triplet shuffle; then how many ms notes are early or late, and how many % quieter at most (58 8 20 · hat 66 · 50 0 is straight)"},
+	{key: "Alt+d", text: "on a note of a seq: how hard it is played (1-127) and how many steps it is held (0.5 is half a step), written above the chain as // lead vel … and // lead len …; - leaves either as it is"},
 	{key: "Alt+P", text: "pack the song into one file to send or keep (NAME.glicolpack): the set, its state and the sample files it plays from your samples folder; ^O with the pack's path unpacks and opens it"},
 	{key: "Alt+X", text: "export the sound to a file, in the format its name ends with: .flac (every bit, half the room), .mp3 (192 kbit/s, by ffmpeg or lame) or .wav; then how many seconds. It plays silently in a second Glicol, with the mix as it is"},
 	{key: "Alt+x", text: "export the set as a MIDI file (it plays silently in a second Glicol)"},
@@ -683,6 +695,10 @@ var helpLines = []helpLine{
 	{key: "// midi cc 74 sets ~cut 200 4000", text: "a knob on the MIDI input moves a number in the code (also: // midi note 36 next section · toggles CHAIN · hold)"},
 	{key: "// link bpm 128", text: "the Link session's tempo for everyone, when the set runs; // bpm link: the set plays at the session's tempo"},
 	{key: "// section verse 8 bars: drums bass", text: "a song: its sections play in turn, each with the chains it names (all: every one), the rest silent; // song repeat goes round again"},
+	{key: "// swing 58", text: "every second eighth note is played late: 50 is straight, 66 a triplet shuffle, 75 the most. // swing 58 16 swings the sixteenths; // hat swing 66 is one chain's own. The code keeps its straight steps, and Glicol is given the swung ones"},
+	{key: "// humanise 8", text: "each note is up to 8 ms early or late, the same every time round, so a take is the same twice; // humanise 8 level 20 also plays notes up to 20 % quieter; // hat humanise 5 is one chain's own"},
+	{key: "// lead vel 100 - 60", text: "how hard each note of the chain's seq is played, one number a note in order (1-127, - is as it is), round again when the notes are more"},
+	{key: "// lead len 0.5 - 2", text: "how long each note is held, in steps of the seq: 0.5 is cut to half a step, 2 rings over the next. A plug-in or sampled instrument is given it as the key held; Glicol's own synths are faded at its end"},
 	{key: "// master -14 lufs", text: "the loudness the song is exported at (Alt+X, render): -14 is what music is streamed at, -9 a loud master, -23 television; peak -1 after it is the highest the sound may go. Live, the Mixer shows the last three seconds' loudness"},
 	{key: "// bpm 140", text: "the tempo, in a comment of its own (Glicol has no word for it); 120 if none"},
 	{key: "// glicol: fixed", text: "hpf and lpf filter as Glicol fixed them in December 2026; without it, as every release does (hpf lets the bass through, and louder), so older code sounds as it did"},
@@ -728,7 +744,7 @@ func (a *App) pageInfo() string {
 	case pageRecs:
 		return fmt.Sprintf("%d recorded · %s", len(a.ps.recs), paths.RecordingsDir())
 	case pageSounds:
-		return "Glicol's nodes · Enter plays the example · i inserts it · ←→ fold a group"
+		return "presets and Glicol's nodes · Enter plays one · i inserts it · ←→ fold a group"
 	case pageSettings:
 		return "saved automatically"
 	case pagePerform:

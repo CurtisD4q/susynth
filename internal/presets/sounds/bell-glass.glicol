@@ -1,0 +1,2 @@
+// Slow glass bells in a long reverb.
+bells: speed 0.25 >> seq 81 _ _ 76 _ _ _ 84 _ 79 _ _ 72 _ _ _ >> trisynth 0.01 1.8 >> lpf 2500.0 1.0 >> mul 0.13 >> plate 0.5
