@@ -33,6 +33,9 @@ func Events(eng *engine.Engine, cacheDir, code string, seconds float64, then str
 			if n.Length > 0 {
 				line += fmt.Sprintf(" %.3fs", n.Length)
 			}
+			if n.Level > 0 {
+				line += fmt.Sprintf(" level %.2f", n.Level)
+			}
 			if n.Line > 0 {
 				line += fmt.Sprintf(" lights %d:%d-%d %s", n.Line, n.From, n.To, n.Text)
 			}

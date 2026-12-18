@@ -18,6 +18,7 @@ type fakeHost struct {
 	held   map[string]int
 	out    map[string][]float32
 	quiet  int
+	vels   []float64 // how hard each note was begun
 }
 
 type fakeEv struct {
@@ -38,6 +39,7 @@ func (f *fakeHost) Note(name string, on bool, key int, vel float64, at int) {
 	d, w := -1, "off"
 	if on {
 		d, w = 1, "on"
+		f.vels = append(f.vels, vel)
 	}
 	f.log = append(f.log, fmt.Sprintf("%s %s %d @%d", name, w, key, f.pos+int64(at)))
 	f.evs[name] = append(f.evs[name], fakeEv{at, d})

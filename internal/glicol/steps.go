@@ -19,6 +19,10 @@ type Step struct {
 	At   float64
 	Note int
 	Span Span
+	// Level is how hard the set says the note is played, above 0 and up
+	// to 1, and Beats how long it says it is held. 0: the set does not
+	// say, and the note is as its chain makes it.
+	Level, Beats float64
 }
 
 // Steps is what lights up when a heard chain's notes play: the steps of

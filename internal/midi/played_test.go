@@ -64,3 +64,29 @@ func TestDrumNote(t *testing.T) {
 		}
 	}
 }
+
+// A note's level is its MIDI velocity; one with none is 100, as all were.
+func TestANotesLevelIsItsVelocity(t *testing.T) {
+	notes, _, _ := FromPlayed([]engine.Played{
+		{Chain: "lead", At: 0, Note: 60, Voice: "sawsynth"},
+		{Chain: "lead", At: 100, Note: 62, Voice: "sawsynth", Level: 0.5},
+		{Chain: "lead", At: 200, Note: 64, Voice: "sawsynth", Level: 1},
+		{Chain: "lead", At: 300, Note: 65, Voice: "sawsynth", Level: 0.001},
+		{Chain: "lead", At: 400, Note: 67, Voice: "sawsynth", Level: 9},
+		{Chain: "kick", At: 0, Voice: "bd", Level: 0.25},
+		{Chain: "kick", At: 500, Voice: "bd"},
+	}, 120, []string{"lead", "kick"})
+	var got []int
+	for _, n := range notes {
+		got = append(got, n.Vel)
+	}
+	want := []int{100, 64, 127, 1, 127, 32, 100}
+	if len(got) != len(want) {
+		t.Fatalf("velocities %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("velocities %v, want %v", got, want)
+		}
+	}
+}

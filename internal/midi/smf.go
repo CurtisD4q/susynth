@@ -161,7 +161,7 @@ func FromPlayed(played []engine.Played, bpm float64, order []string) (notes []No
 				skipped++
 				continue
 			}
-			notes = append(notes, Note{Track: id, Channel: DrumChannel, Note: n, Vel: 100, Start: start, Dur: 0.25})
+			notes = append(notes, Note{Track: id, Channel: DrumChannel, Note: n, Vel: velOf(p.Level), Start: start, Dur: 0.25})
 			continue
 		}
 		ch := (id - 1) % 16
@@ -187,7 +187,7 @@ func FromPlayed(played []engine.Played, bpm float64, order []string) (notes []No
 			skipped++
 			continue
 		}
-		notes = append(notes, Note{Track: id, Channel: ch, Note: n, Vel: 100, Start: start, Dur: max(dur, 1.0/32)})
+		notes = append(notes, Note{Track: id, Channel: ch, Note: n, Vel: velOf(p.Level), Start: start, Dur: max(dur, 1.0/32)})
 	}
 	return notes, names, skipped
 }
@@ -208,4 +208,14 @@ func drumNote(name string) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// velOf is the MIDI velocity of a note played at level (above 0, up to 1):
+// 100, as every note was before a set could say, for one whose set does
+// not (0).
+func velOf(level float64) int {
+	if level <= 0 {
+		return 100
+	}
+	return max(1, min(127, int(level*127+0.5)))
 }

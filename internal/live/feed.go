@@ -377,6 +377,13 @@ func (f *feed) light(cn *engine.ChainNote, chain string, at int64) {
 			}
 			if step, ok := st.Find(float64(pos)/float64(bar), int(math.Round(cn.Note)), lightTol/float64(bar)); ok {
 				span = step.Span
+				// what the set says of this one note
+				if step.Level > 0 {
+					cn.Level = step.Level
+				}
+				if step.Beats > 0 {
+					cn.Length = step.Beats * 60 / f.sentBPM
+				}
 			}
 		}
 	}

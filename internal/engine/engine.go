@@ -1499,6 +1499,9 @@ type RollNote struct {
 	// marked: the roll draws it in a second shade, so that notes played
 	// end to end show as separate notes.
 	Alt bool
+	// Level is how hard the note is played, above 0 and up to 1, where
+	// the set says (0: it does not).
+	Level float64
 
 	voice string // what played a chain's note: its next note ends it
 }

@@ -29,14 +29,16 @@ type ChainFeed interface {
 
 // ChainNote is a note a chain played, as Glicol's seq gave it: the frame of
 // the block it starts on, the MIDI note, what plays it (the node after the
-// seq: sawsynth, bd, sp:NAME…) and how long it sounds in seconds (0: not
-// known).
+// seq: sawsynth, bd, sp:NAME…), how long it sounds in seconds (0: not
+// known) and how hard it is played, above 0 and up to 1 (0: the set does
+// not say).
 type ChainNote struct {
 	Chain  string
 	Frame  int
 	Note   float64
 	Voice  string
 	Length float64
+	Level  float64
 	// Where in the code the note is written, to light it as it plays: the
 	// line (from 1, 0: nowhere known), its characters and what they say,
 	// and the run that gave the code.
@@ -46,14 +48,15 @@ type ChainNote struct {
 
 // Played is a note a chain played: the chain, the sample it starts on (on
 // the engine's clock), the MIDI note, what plays it (the node after its
-// seq, or sp:NAME) and how long its synth sounds in seconds (0: not
-// known).
+// seq, or sp:NAME), how long its synth sounds in seconds (0: not known)
+// and how hard it is played, above 0 and up to 1 (0: the set does not say).
 type Played struct {
 	Chain  string
 	At     int64
 	Note   float64
 	Voice  string
 	Length float64
+	Level  float64
 }
 
 // NoteFeed is a ChainFeed that also says which notes start in the frames
@@ -159,7 +162,7 @@ func (e *Engine) playChainNotes(notes []ChainNote) {
 	for _, cn := range notes {
 		t := e.track(cn.Chain)
 		e.number(t)
-		rn := RollNote{At: e.samples + int64(cn.Frame), Track: t.id, Name: t.name, Muted: t.mute, voice: cn.Voice}
+		rn := RollNote{At: e.samples + int64(cn.Frame), Track: t.id, Name: t.name, Muted: t.mute, Level: cn.Level, voice: cn.Voice}
 		if d := DrumOf(cn.Voice); d != "" {
 			rn.Drum, rn.End = d, rn.At+SampleRate/20
 		} else {
@@ -232,6 +235,9 @@ func (e *Engine) emitChainNote(cn ChainNote, spb float64) {
 		return
 	}
 	ev := Event{Kind: KindNote, At: at, Track: t.id, BPM: e.bpm, Params: synth.Params{Gain: 1, Speed: 1}}
+	if cn.Level > 0 {
+		ev.Params.Gain = min(cn.Level, 1)
+	}
 	length := spb / 4
 	if d := DrumOf(cn.Voice); d != "" {
 		ev.Word = d
@@ -318,6 +324,9 @@ func (e *Engine) chainPluginNote(cn ChainNote, spb float64) {
 	vel := e.chainPlugs[cn.Chain].Velocity
 	if vel <= 0 {
 		vel = 0.8
+	}
+	if cn.Level > 0 {
+		vel = min(cn.Level, 1) // the note's own, where the set says it
 	}
 	h := Hit{At: e.samples + int64(cn.Frame), Track: cn.Chain, Gate: int(gate),
 		Params: synth.Params{Note: cn.Note, Gain: 1}, Plugin: &PluginNote{Name: name, Velocity: vel}}
@@ -484,8 +493,12 @@ func (e *Engine) chainSFZNote(cn ChainNote, spb float64) {
 	}
 	t := e.track(cn.Chain)
 	e.number(t)
+	level := 1.0
+	if cn.Level > 0 {
+		level = min(cn.Level, 1)
+	}
 	for i, l := range layers {
-		p := synth.Params{Gain: l.Gain, Pan: max(-1, min(1, l.Pan)), Speed: l.Speed, Start: l.Start, Finish: l.Finish,
+		p := synth.Params{Gain: l.Gain * level, Pan: max(-1, min(1, l.Pan)), Speed: l.Speed, Start: l.Start, Finish: l.Finish,
 			LoopA: l.LoopA, LoopB: l.LoopB, Attack: l.Attack, Release: l.Release}
 		if !l.OneShot {
 			p.Held = held

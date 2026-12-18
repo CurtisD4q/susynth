@@ -139,7 +139,11 @@ func soundOf(t *testing.T, code string) sound {
 		return nil
 	}, func(at int64, ns []engine.ChainNote) {
 		for _, c := range ns {
-			fmt.Fprintf(played, "%d %s %g %s %g\n", at+int64(c.Frame), c.Chain, c.Note, c.Voice, c.Length)
+			fmt.Fprintf(played, "%d %s %g %s %g", at+int64(c.Frame), c.Chain, c.Note, c.Voice, c.Length)
+			if c.Level > 0 { // a set that says no levels is written down as before there were any
+				fmt.Fprintf(played, " %g", c.Level)
+			}
+			fmt.Fprintln(played)
 		}
 	})
 	if err != nil {

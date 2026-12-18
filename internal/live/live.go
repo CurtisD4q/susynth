@@ -1012,7 +1012,7 @@ func Collect(eng *engine.Engine, cacheDir, code string, seconds float64) ([]engi
 	var played []engine.Played
 	notes, err := renderSet(eng, cacheDir, code, seconds, func([]float32) error { return nil }, func(at int64, ns []engine.ChainNote) {
 		for _, n := range ns {
-			played = append(played, engine.Played{Chain: n.Chain, At: at + int64(n.Frame), Note: n.Note, Voice: n.Voice, Length: n.Length})
+			played = append(played, engine.Played{Chain: n.Chain, At: at + int64(n.Frame), Note: n.Note, Voice: n.Voice, Length: n.Length, Level: n.Level})
 		}
 	})
 	return played, glicol.Heard(code), notes, err

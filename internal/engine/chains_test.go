@@ -101,7 +101,7 @@ func (f *noteFeed) Notes() []ChainNote {
 	f.out = f.out[:0]
 	for _, p := range f.plays {
 		if p.At >= f.at && p.At < f.at+int64(f.n) {
-			f.out = append(f.out, ChainNote{Chain: p.Chain, Frame: int(p.At - f.at), Note: p.Note, Voice: p.Voice, Length: p.Length})
+			f.out = append(f.out, ChainNote{Chain: p.Chain, Frame: int(p.At - f.at), Note: p.Note, Voice: p.Voice, Length: p.Length, Level: p.Level})
 		}
 	}
 	return f.out
@@ -447,5 +447,37 @@ func TestChainNotesLight(t *testing.T) {
 	l := e.LitLines(1)
 	if len(l) != 1 || l[0].Line != 2 || l[0].From != 14 || l[0].To != 16 || l[0].Text != "43" || l[0].Run != 3 {
 		t.Fatalf("lit %+v", l)
+	}
+}
+
+// A note the set gives a level is played that hard by the chain's
+// instrument, and the roll knows it; one it gives none is played as hard
+// as the chain says, as every note was.
+func TestANotesLevelReachesItsInstrumentAndTheRoll(t *testing.T) {
+	host := newFakeHost()
+	host.status["Synth"] = plugin.Ready
+	e := New()
+	e.SetBPM(120)
+	e.SetPlugins(host)
+	f := &noteFeed{toneFeed: toneFeed{names: []string{"lead"}, level: 0.1}, plays: []Played{
+		{Chain: "lead", At: 1000, Note: 60, Voice: "sawsynth", Length: 0.1},
+		{Chain: "lead", At: 9000, Note: 62, Voice: "sawsynth", Length: 0.1, Level: 0.4},
+		{Chain: "lead", At: 17000, Note: 64, Voice: "sawsynth", Length: 0.1, Level: 3},
+	}}
+	e.SetChains(f)
+	e.SetChainPlugs(map[string]ChainPlug{"lead": {Instrument: "Synth"}})
+	e.Play()
+	for range 60 {
+		e.Render(480)
+	}
+	if fmt.Sprint(host.vels) != "[0.8 0.4 1]" {
+		t.Errorf("the notes were begun at %v, want [0.8 0.4 1]", host.vels)
+	}
+	var got []float64
+	for _, n := range e.Roll(10, 1).Notes {
+		got = append(got, n.Level)
+	}
+	if fmt.Sprint(got) != "[0 0.4 3]" {
+		t.Errorf("the roll has levels %v", got)
 	}
 }
