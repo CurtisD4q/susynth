@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"github.com/susynth/susynth-glicol/internal/loudness"
 	"math"
 	"os"
 	"path/filepath"
@@ -110,4 +111,34 @@ func TestARecordingThatFailsSaysWhy(t *testing.T) {
 	if _, err := e.StopRecording(); err != nil {
 		t.Errorf("stopping what has stopped: %v", err)
 	}
+}
+
+// The engine says how loud its output has been, as a master is measured:
+// a 1 kHz tone at a tenth of full scale on both sides is -20 LUFS.
+func TestTheEngineSaysHowLoudItIs(t *testing.T) {
+	e := New()
+	if got := e.Snapshot().Loudness; got != loudness.Silence {
+		t.Fatalf("before any sound: %v", got)
+	}
+	e.SetChains(&sineFeed{})
+	e.Play()
+	for range 400 {
+		e.Render(480)
+	}
+	if got := e.Snapshot().Loudness; math.Abs(got+20) > 0.5 {
+		t.Errorf("%.2f LUFS, want about -20", got)
+	}
+}
+
+// sineFeed is one chain that plays a 1 kHz tone at a tenth of full scale.
+type sineFeed struct{ at int }
+
+func (f *sineFeed) Chains(_ int64, n int) ([]string, [][]float32) {
+	b := make([]float32, 2*n)
+	for i := 0; i < n; i++ {
+		v := float32(0.1 * math.Sin(2*math.Pi*1000*float64(f.at)/SampleRate))
+		b[2*i], b[2*i+1] = v, v
+		f.at++
+	}
+	return []string{"tone"}, [][]float32{b}
 }

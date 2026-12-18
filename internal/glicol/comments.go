@@ -32,6 +32,7 @@ const (
 	KindRecord     Kind = "record"      // takes.go
 	KindFit        Kind = "fit"         // takes.go
 	KindMidi       Kind = "midi"        // control.go
+	KindMaster     Kind = "master"      // master.go
 )
 
 // Comment is one whole-line comment.
@@ -61,6 +62,7 @@ var commentKinds = []struct {
 	{KindRecord, recordLine},
 	{KindFit, fitLine},
 	{KindMidi, midiLine},
+	{KindMaster, masterLine},
 }
 
 // readComments reads every whole-line comment of lines: said are those
@@ -117,6 +119,10 @@ func (s *Set) understood(text string) bool {
 			if _, ok := readMove(c); ok {
 				return true
 			}
+		case KindMaster:
+			if _, why := readMaster(c); why == "" {
+				return true
+			}
 		case KindEngine:
 			// every word one that such a line can have
 			f := strings.Fields(strings.ToLower(c.m[1]))
@@ -135,7 +141,7 @@ func (s *Set) understood(text string) bool {
 // The words a comment that says something begins with, and the words that
 // come after a chain's name in one.
 var (
-	firstWords  = []string{"bpm", "bpm:", "link", "glicol:", "section", "song", "bus", "move", "set", "record", "fit", "midi"}
+	firstWords  = []string{"bpm", "bpm:", "link", "glicol:", "section", "song", "bus", "move", "set", "record", "fit", "midi", "master"}
 	secondWords = []string{"sends", "ducks", "plays", "through"}
 )
 
@@ -149,6 +155,7 @@ var (
 	nearSet     = regexp.MustCompile(`^set\s+"`)
 	nearTake    = regexp.MustCompile(`^(record|fit)\s+\\`)
 	nearMidi    = regexp.MustCompile(`^midi\s+(?:(?:cc|note)\b|\S+\s+[0-9])`)
+	nearMaster  = regexp.MustCompile(`^master\s+[-+.0-9]`)
 	nearEngine  = regexp.MustCompile(`^glicol\s+(?:fixed|v?[0-9]+(?:\.[0-9]+)+)\b`)
 )
 
@@ -216,6 +223,9 @@ func (s *Set) nearlySaid() []Mistake {
 			continue
 		case nearMidi.MatchString(c.Text):
 			said(c.Line, "// %s is not read: %s", c.Text, howMidi)
+			continue
+		case nearMaster.MatchString(c.Text):
+			said(c.Line, "// %s is not read: %s", c.Text, howMaster)
 			continue
 		case nearEngine.MatchString(c.Text):
 			said(c.Line, "// %s is not read: put a colon after glicol, // glicol: %s", c.Text, strings.Join(f[1:], " "))

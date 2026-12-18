@@ -249,6 +249,7 @@ func (s *Set) mistakes() []Mistake {
 	out = append(out, s.songMistakes()...)
 	out = append(out, s.takeMistakes()...)
 	out = append(out, s.controlMistakes()...)
+	out = append(out, s.masterMistakes()...)
 	out = append(out, s.nearlySaid()...)
 	slices.SortStableFunc(out, func(a, b Mistake) int { return a.Line - b.Line })
 	return out

@@ -8,6 +8,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"github.com/susynth/susynth-glicol/internal/loudness"
 	"maps"
 	"math"
 	"slices"
@@ -163,7 +164,8 @@ type Engine struct {
 	tickWork      time.Duration // render time since Run last looked
 
 	rec    *WavWriter
-	recErr error // why the recording stopped by itself
+	recErr error           // why the recording stopped by itself
+	loud   *loudness.Meter // how loud the output is, as it goes
 
 	mixer mixerState
 
@@ -241,7 +243,7 @@ type Voice = synth.Voice
 // New returns a stopped engine at 120 BPM, Glicol's default.
 func New() *Engine {
 	return &Engine{bpm: 120, tracks: map[string]*track{}, internal: true,
-		mixer: newMixerState(), lastClock: -1}
+		mixer: newMixerState(), lastClock: -1, loud: loudness.New(false)}
 }
 
 // beatAt is the number of beats since play started at sample s.
@@ -651,6 +653,7 @@ func (e *Engine) renderInto(mix []float32) []float32 {
 		out[i] = v * outScale
 	}
 	e.samples += int64(n)
+	e.loud.Write(out)
 	if e.rec != nil {
 		if err := e.rec.Write(out); err != nil {
 			e.rec.Close()
@@ -1084,13 +1087,16 @@ type View struct {
 	Beat        int   // 1..4
 	Phase       float64
 	Tracks      []TrackView
-	Recording   bool
-	RecTime     time.Duration
-	Hushed      bool
-	Pending     int
-	Voices      int
-	Underruns   int
-	DropCause   DropCause // why the last of them happened
+	// Loudness is how loud the last three seconds of the output were, in
+	// LUFS (loudness.Silence for none): what a song is mastered by.
+	Loudness  float64
+	Recording bool
+	RecTime   time.Duration
+	Hushed    bool
+	Pending   int
+	Voices    int
+	Underruns int
+	DropCause DropCause // why the last of them happened
 }
 
 // Snapshot captures the display state, offset by the output latency so the
@@ -1103,6 +1109,7 @@ func (e *Engine) Snapshot() View {
 	if v.LimiterGain == 0 { // nothing has been mixed yet
 		v.LimiterGain = 1
 	}
+	v.Loudness = e.loud.ShortTerm()
 	if e.rec != nil {
 		v.Recording = true
 		v.RecTime = time.Duration(e.rec.Frames()) * time.Second / SampleRate

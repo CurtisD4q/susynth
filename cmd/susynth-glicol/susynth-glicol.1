@@ -193,6 +193,21 @@ one of which must be installed.
 .BI \-seconds " N"
 How long to render (default 30).
 .TP
+.BI \-master " L"
+Master the file to a loudness of
+.I L
+LUFS, as streaming services measure it (they play music at about \-14), or
+.B off
+for none. Without the flag, a set with a
+.B // master \-14 lufs
+comment is mastered to what that says, and any other is written as it
+plays. The sound is turned up or down to the loudness, with its peaks
+held under \-1 dB (or the comment's
+.BR peak )
+by the master's limiter, by 8 dB at most; a song whose peaks stand too far
+above the rest for that is left quieter, and it says so. What was written
+is always reported: its loudness and its true peak.
+.TP
 .B \-stems
 Also write one WAV for each chain heard
 .RI ( set.CHAIN.wav ),

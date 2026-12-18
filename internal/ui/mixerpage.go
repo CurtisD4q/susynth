@@ -7,6 +7,7 @@ import (
 
 	mint "github.com/CurtisD4q/min-kit"
 	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth-glicol/internal/loudness"
 	"github.com/susynth/susynth-glicol/internal/plugin"
 )
 
@@ -517,6 +518,11 @@ func (a *App) drawMixerRows(f *frame, w, h int, v engine.View) {
 			f.text(nameW+faderW+3, y, dbText(m.Amp), th.Text, 8)
 			bar(nameW+faderW+12, y, v.Master)
 			x := nameW + faderW + meterW + 18
+			if v.Loudness > loudness.Silence { // the last three seconds, as a master is measured
+				lufs := fmt.Sprintf("%.1f LUFS", v.Loudness)
+				f.text(x, y, lufs, th.Muted, w-x-1)
+				x += len([]rune(lufs)) + 2
+			}
 			switch {
 			case m.LimiterBypass:
 				f.text(x, y, "limiter off", th.Pending, w-x-1)

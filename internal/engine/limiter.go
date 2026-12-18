@@ -118,3 +118,22 @@ func (l *lookahead) next(x, y float32) (float32, float32) {
 	l.pos = (l.pos + 1) % l.d
 	return float32(g * float64(dx)), float32(g * float64(dy))
 }
+
+// Limiter is the master's look-ahead limiter by itself, for sound that is
+// already made (a song being mastered): it holds stereo sound under a
+// ceiling by turning it down just before each peak. What it gives is
+// Latency frames late.
+type Limiter struct{ l *lookahead }
+
+// NewLimiter makes a limiter that holds sound under ceiling, where 1 is
+// full scale.
+func NewLimiter(ceiling float64) *Limiter {
+	return &Limiter{newLookahead(SampleRate, ceiling)}
+}
+
+// Process limits interleaved stereo sound where it is.
+func (m *Limiter) Process(samples []float32) {
+	for i := 0; i+1 < len(samples); i += 2 {
+		samples[i], samples[i+1] = m.l.next(samples[i], samples[i+1])
+	}
+}

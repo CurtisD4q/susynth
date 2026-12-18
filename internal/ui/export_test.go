@@ -13,6 +13,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/export"
 	"github.com/susynth/susynth-glicol/internal/live"
+	"github.com/susynth/susynth-glicol/internal/loudness"
 	"github.com/susynth/susynth-glicol/internal/paths"
 )
 
@@ -51,7 +52,8 @@ func TestAltXExportsTheSound(t *testing.T) {
 	}
 	select {
 	case m := <-a.laterMsgs:
-		if m.isErr || !strings.Contains(m.text, "sound → ") || !strings.Contains(m.text, "(FLAC, 2s, 120 bpm, ") {
+		if m.isErr || !strings.Contains(m.text, "sound → ") || !strings.Contains(m.text, "(FLAC, 2s, 120 bpm, ") ||
+			!strings.Contains(m.text, "LUFS, true peak") || !strings.Contains(m.text, "// master -14 lufs in the set masters it") {
 			t.Fatalf("when done it says %q", m.text)
 		}
 	case <-time.After(60 * time.Second):
@@ -71,6 +73,33 @@ func TestAltXExportsTheSound(t *testing.T) {
 	}
 	if math.Abs(peak-0.2) > 0.01 {
 		t.Errorf("the sound peaks at %.3f, want 0.2: the tone at 0.4 with the master at half", peak)
+	}
+
+	// a set that says how loud it is to be is brought there
+	a.ed.SetText("// bpm 120\n// master -20 lufs peak -3\ntone: sin 440 >> mul 0.4\n")
+	a.handleKey(altX)
+	a.prompt.buf = []rune(out)
+	a.handleKey(key{kind: kEnter})
+	a.prompt.buf = []rune("3")
+	a.handleKey(key{kind: kEnter})
+	select {
+	case m := <-a.laterMsgs:
+		if m.isErr || !strings.Contains(m.text, "-20.0 LUFS, true peak") || !strings.Contains(m.text, "mastered: turned ") {
+			t.Fatalf("mastered, it says %q", m.text)
+		}
+	case <-time.After(60 * time.Second):
+		t.Fatal("the mastered export did not end")
+	}
+	b, _ = os.ReadFile(out)
+	if st, err = flac.Decode(b); err != nil || len(st.Samples[0]) != 3*engine.SampleRate {
+		t.Fatalf("the mastered file: %v", err)
+	}
+	meter := loudness.New(true)
+	for i := range st.Samples[0] {
+		meter.Write([]float32{float32(st.Samples[0][i]) / (1 << 23), float32(st.Samples[1][i]) / (1 << 23)})
+	}
+	if got := meter.Integrated(); math.Abs(got+20) > 0.2 {
+		t.Errorf("the mastered file is at %.2f LUFS, asked for -20", got)
 	}
 
 	// what cannot be exported says why, and asks no more

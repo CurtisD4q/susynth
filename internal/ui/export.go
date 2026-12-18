@@ -103,10 +103,6 @@ func (a *App) exportSound(typed string) {
 			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 				return "export failed: " + err.Error(), true
 			}
-			w, err := export.Create(file)
-			if err != nil {
-				return "export failed: " + err.Error(), true
-			}
 			e := engine.New()
 			state.Mix.Apply(e)
 			var warned []string
@@ -117,7 +113,16 @@ func (a *App) exportSound(typed string) {
 				}
 				defer done()
 			}
-			ns, err := live.Render(e, paths.CacheDir(), code, float64(seconds), w.Write)
+			var target *export.Target // the loudness the set asks to be exported at
+			if m := glicol.MasterOf(code); m != nil {
+				target = &export.Target{LUFS: m.LUFS, PeakDB: m.Peak}
+			}
+			var ns []live.Note
+			rep, err := export.Write(file, target, func(write func([]float32) error) error {
+				var rerr error
+				ns, rerr = live.Render(e, paths.CacheDir(), code, float64(seconds), write)
+				return rerr
+			})
 			stopped := ""
 			for _, n := range ns {
 				switch n.Kind {
@@ -127,12 +132,8 @@ func (a *App) exportSound(typed string) {
 					stopped = "the set asks to fetch a sample: run it once (Alt+Enter) and answer, then export"
 				}
 			}
-			if cerr := w.Close(); err == nil {
-				err = cerr
-			}
 			switch {
-			case err != nil:
-				os.Remove(file)
+			case stopped == "" && err != nil:
 				return "export failed: " + err.Error(), true
 			case stopped != "":
 				os.Remove(file)
@@ -142,11 +143,14 @@ func (a *App) exportSound(typed string) {
 			if st, err := os.Stat(file); err == nil {
 				msg += ", " + size(st.Size())
 			}
-			msg += ")"
+			msg += ") · " + rep.String()
+			if target == nil {
+				msg += " · // master -14 lufs in the set masters it to a loudness"
+			}
 			if len(warned) > 0 {
 				msg += " · " + warned[0]
 			}
-			return msg, len(warned) > 0
+			return msg, len(warned) > 0 || (rep.Mastered && !rep.Reached)
 		}()
 		a.later(msg, isErr)
 	}()

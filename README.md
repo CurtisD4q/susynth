@@ -479,6 +479,26 @@ or whole steps.
   work. `susynth-glicol render -o song.flac` (or `.mp3`) does the same from a shell, with
   `-stems` giving a file of that format for each chain. `^R` still records what you play
   live, as a WAV.
+* **Master it to a loudness.** A set says how loud its export is to be in a comment:
+
+  ```
+  // master -14 lufs
+  ```
+
+  The number is the loudness of the whole song in LUFS, as streaming services and
+  broadcasters measure it (ITU-R BS.1770): about `-14` is what music is streamed at, `-9` is
+  a loud master, `-23` is television. With that line, `Alt+X` and `susynth-glicol render`
+  measure the song once it has all been played, turn it up or down to the loudness, and
+  hold its peaks under -1 dB with the master's limiter (`// master -14 lufs peak -2` asks
+  for another ceiling; it is the true peak, between the samples, that is held). The limiter
+  is pushed by 8 dB at most: a song whose peaks stand further above the rest than that is
+  left quieter than asked, and is told so, with what to do (turn the quiet parts up, or the
+  loud hits down). Without the line a song is exported as it plays. Either way the export
+  says how loud the file is and how high it goes: `-14.0 LUFS, true peak -1.0 dBTP`.
+  `render -master -16` masters to another loudness, and `-master off` to none; with
+  `-stems` nothing is mastered, so the stems add up to the mix. While you play, the Mixer's
+  MASTER row shows the loudness of the last three seconds, to mix by. The comment changes
+  nothing of the sound as it plays live: on glicol.org it is only a comment.
 * **Pack a song.** `Alt+P` puts the song and what it needs into one file to send or keep,
   `mytrack.glicolpack`: the set as the editor has it, its state, and the sample files it
   plays from your samples folder (every file of a bank it names, and the address a fetched

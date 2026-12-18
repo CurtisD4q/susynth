@@ -8,7 +8,7 @@
    Shortcuts are Alt+key: hold Alt and press the key (on a Mac, set Option to act as Meta).            █ │     Plug-ins                               Alt+r 6
    KEYS ON EACH PAGE                                                                                   █ │     Code only                              Alt+r 0
    Sets                   ↑↓ select · Enter load · a add to the set list · n new · d delete (asks      █ │
-   first) · o open a state file, and the set of its name beside it · s ask, or not, for a state        █ │   A NEW WINDOW
+   first) · o open a state file, and the set of its name beside it · s ask, or not, for a state          │   A NEW WINDOW
    file when a set has none                                                                              │     Tracks                                 Alt+v 1
    Recordings             ↑↓ select · Enter show the path · d delete (asks first)                        │     Piano roll                             Alt+v 2
    Sounds                 ↑↓ select · ←→ fold a group · Enter plays its example (Glicol makes it,        │     Mixer                                  Alt+v 3

@@ -35,6 +35,7 @@ type Set struct {
 	Takes    []Take
 	Fits     []Fit
 	MidiMaps []MidiMap
+	Master   *Mastering // // master -14 lufs; nil: the set names no loudness
 	Samples  []SampleUse
 	Input    bool // it plays the audio input (~input)
 
@@ -89,6 +90,7 @@ func read(code string) *Set {
 	s.readMoves()
 	s.readTakes()
 	s.readMidi()
+	s.readMaster()
 	s.readSamples()
 	s.Mistakes = s.mistakes()
 	return s

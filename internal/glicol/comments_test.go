@@ -187,3 +187,45 @@ func TestACommentThatEndsInSpacesIsRead(t *testing.T) {
 		}
 	}
 }
+
+// A set says how loud it is to be exported, and what it cannot ask for is
+// a mistake.
+func TestASetSaysHowLoudItIsExported(t *testing.T) {
+	for line, want := range map[string]Mastering{
+		"// master -14 lufs":           {LUFS: -14, Peak: -1, Line: 1},
+		"// master -9.5":               {LUFS: -9.5, Peak: -1, Line: 1},
+		"// master -16 lufs peak -2":   {LUFS: -16, Peak: -2, Line: 1},
+		"// master -23lufs peak 0":     {LUFS: -23, Peak: 0, Line: 1},
+		"// master -30\n// master -12": {LUFS: -12, Peak: -1, Line: 2},
+	} {
+		s := Parse(line + twoChains)
+		if s.Master == nil || *s.Master != want || len(s.Mistakes) != 0 {
+			t.Errorf("%q: %+v, mistakes %+v", line, s.Master, s.Mistakes)
+		}
+		if m := MasterOf(line + twoChains); m == nil || *m != want {
+			t.Errorf("%q: MasterOf gives %+v", line, m)
+		}
+	}
+	for line, why := range map[string]string{
+		"// master 14 lufs":         "a loudness is from -40 to -5 LUFS",
+		"// master -3":              "a loudness is from -40 to -5 LUFS",
+		"// master -14 lufs peak 3": "a peak is from -9 to 0",
+		"// master -14 db":          "a loudness to export at reads // master -14 lufs",
+		"// master -14 lufs peak":   "a loudness to export at reads",
+		"// Master -14 lufs":        "did you mean // master -14 lufs?",
+		"// mastr -14":              "did you mean // master -14?",
+	} {
+		s := Parse(line + twoChains)
+		if s.Master != nil || len(s.Mistakes) != 1 || !strings.Contains(s.Mistakes[0].Text, why) {
+			t.Errorf("%q: %+v, mistakes %+v, want %q", line, s.Master, s.Mistakes, why)
+		}
+	}
+	for _, line := range []string{"// master of puppets", "// master", "// the master is loud", "// masters of the art"} {
+		if s := Parse(line + twoChains); s.Master != nil || len(s.Mistakes) != 0 {
+			t.Errorf("%q: %+v %+v", line, s.Master, s.Mistakes)
+		}
+	}
+	if MasterOf("a: sin 440") != nil {
+		t.Error("a set that says nothing has a loudness")
+	}
+}

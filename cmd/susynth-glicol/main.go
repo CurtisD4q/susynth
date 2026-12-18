@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -101,6 +102,8 @@ flags (render):
   -o FILE      output file (default: set name + .wav); one named .flac or .mp3 is written as
                that (an MP3 by ffmpeg or lame, which must be installed)
   -seconds N   how long to render (default 30)
+  -master L    master to a loudness of L LUFS (-14 is what music is streamed at), or off;
+               without it, to what the set's // master comment says, if it has one
   -stems       also write one WAV per chain (set-name.CHAIN.wav), lined up with the full mix
   -raw         Glicol's own sound, straight from its engine: no mixer, and no limiter, so
                louder than full scale is clipped
@@ -328,6 +331,7 @@ func render(args []string) int {
 	stems := fs.Bool("stems", false, "also write one WAV per chain")
 	fetch := fs.Bool("fetch", false, "let the set fetch the samples it asks for from the web")
 	raw := fs.Bool("raw", false, "Glicol's own sound, with no mixer")
+	master := fs.String("master", "", "the loudness to master to, in LUFS, or off (default: as the set's // master says)")
 	fs.Parse(args)
 	live.AllowAnyHost(*fetch)
 	if fs.NArg() != 1 || *secs <= 0 || *secs > 3600 || (*raw && *stems) {
@@ -345,18 +349,28 @@ func render(args []string) int {
 	if *raw {
 		return renderRaw(in, withJS(in, code), *out, *secs)
 	}
+	target, err := masterTarget(*master, code)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
+		return 2
+	}
+	if target != nil && *stems {
+		fmt.Fprintln(os.Stderr, "susynth-glicol: with -stems nothing is mastered, so the stems add up to the mix")
+		target = nil
+	}
 	e := engine.New()
 	var trace *engine.LimiterTrace
 	if *stems {
 		trace = e.TraceLimiter()
 	}
-	if errs, err := renderTo(e, in, code, *out, *secs); err != nil || errs > 0 {
+	rep, errs, err := renderTo(e, in, code, *out, *secs, target)
+	if err != nil || errs > 0 {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 		}
 		return 1
 	}
-	fmt.Printf("wrote %s (%.1fs, %.0f bpm)\n", *out, *secs, e.BPM())
+	fmt.Printf("wrote %s (%.1fs, %.0f bpm) · %s\n", *out, *secs, e.BPM(), rep)
 	if !*stems {
 		return 0
 	}
@@ -369,7 +383,7 @@ func render(args []string) int {
 		se := engine.New()
 		se.OnlyTrack(name)
 		replay := se.ReplayLimiter(trace)
-		if errs, err := renderTo(se, in, code, file, *secs); err != nil || errs > 0 {
+		if _, errs, err := renderTo(se, in, code, file, *secs, nil); err != nil || errs > 0 {
 			if err != nil {
 				fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 			}
@@ -435,13 +449,35 @@ func exportMIDI(args []string) int {
 	return 0
 }
 
-// renderTo renders code through an engine into a WAV file. errs is how
-// many things Glicol refused.
-func renderTo(e *engine.Engine, in, code, out string, secs float64) (errs int, err error) {
-	w, err := export.Create(paths.Expand(out)) // WAV, FLAC or MP3, as its ending says
-	if err != nil {
-		return 0, err
+// masterTarget is the loudness a render is mastered to: what -master says
+// ("off" for none, or a number of LUFS), or else what the set's // master
+// comment says, if it has one.
+func masterTarget(flag, code string) (*export.Target, error) {
+	set := glicol.MasterOf(code)
+	switch flag {
+	case "off":
+		return nil, nil
+	case "":
+		if set == nil {
+			return nil, nil
+		}
+		return &export.Target{LUFS: set.LUFS, PeakDB: set.Peak}, nil
 	}
+	lufs, err := strconv.ParseFloat(flag, 64)
+	if err != nil || lufs < glicol.MinLUFS || lufs > glicol.MaxLUFS {
+		return nil, fmt.Errorf("-master takes a loudness from %d to %d LUFS, or off", glicol.MinLUFS, glicol.MaxLUFS)
+	}
+	t := &export.Target{LUFS: lufs, PeakDB: glicol.DefaultPeakDB}
+	if set != nil {
+		t.PeakDB = set.Peak
+	}
+	return t, nil
+}
+
+// renderTo renders code through an engine into a file, in the format its
+// ending asks for, mastered to target when there is one. errs is how many
+// things Glicol refused.
+func renderTo(e *engine.Engine, in, code, out string, secs float64, target *export.Target) (rep export.Report, errs int, err error) {
 	closePlugins := openPlugins(e, paths.Expand(in), glicol.UsesPlugins(code))
 	// the mix saved with the set (song.state): its master mixer, and where
 	// each track's fader, mute and filter are
@@ -450,16 +486,17 @@ func renderTo(e *engine.Engine, in, code, out string, secs float64) (errs int, e
 	} else if mix != nil {
 		mix.Apply(e)
 	}
-	ns, err := live.Render(e, paths.CacheDir(), code, secs, w.Write)
+	var ns []live.Note
+	rep, err = export.Write(paths.Expand(out), target, func(write func([]float32) error) error {
+		var rerr error
+		ns, rerr = live.Render(e, paths.CacheDir(), code, secs, write)
+		return rerr
+	})
 	closePlugins()
-	errs = printNotes(in, ns)
-	if cerr := w.Close(); err == nil {
-		err = cerr
-	}
-	if errs > 0 || err != nil {
+	if errs = printNotes(in, ns); errs > 0 {
 		os.Remove(paths.Expand(out))
 	}
-	return errs, err
+	return rep, errs, err
 }
 
 // renderRaw writes Glicol's sound straight from its engine, with nothing of
