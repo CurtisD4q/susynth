@@ -85,7 +85,7 @@ func (a *App) goLive(i int) {
 		return
 	}
 	name := a.setlist[i]
-	a.loadSet(name)
+	a.loadSetAs(name, performed)
 	if a.statusErr {
 		return
 	}

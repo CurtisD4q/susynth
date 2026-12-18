@@ -170,6 +170,11 @@ The colour theme:
 .B \-no\-recovery
 Keep no copy of unsaved code to offer back after a crash.
 .SS render
+The set is rendered at the mix saved with it, if it has a state file
+beside it
+.RI ( set.state ,
+written when the editor saves the set): the master mixer, and each
+track's fader, mute and filter.
 .TP
 .BI \-o " FILE"
 The WAV file to write (default: the set's name with

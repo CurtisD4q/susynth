@@ -119,10 +119,8 @@ func (a *App) applyPlugins() {
 	}
 	a.plugs, a.plugWhy = s, ""
 	a.eng.SetPlugins(s)
-	if a.setFile != "" {
-		a.keepPlugSounds(a.setFile) // the sounds saved with the set that is open
-	}
-	go s.Scan() // the Sounds page and Settings show what it finds
+	a.keepPlugSounds() // the sounds saved with the set that is open
+	go s.Scan()        // the Sounds page and Settings show what it finds
 	a.setCaps()
 	if a.seq != nil {
 		a.seq.Replug() // what the chains playing ask for, from the new host

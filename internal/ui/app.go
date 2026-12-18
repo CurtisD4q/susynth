@@ -34,6 +34,8 @@ import (
 	"github.com/susynth/susynth-glicol/internal/midi"
 	"github.com/susynth/susynth-glicol/internal/osc"
 	"github.com/susynth/susynth-glicol/internal/paths"
+	"github.com/susynth/susynth-glicol/internal/plughost"
+	"github.com/susynth/susynth-glicol/internal/songstate"
 	"github.com/susynth/susynth-glicol/internal/templates"
 )
 
@@ -85,7 +87,13 @@ type App struct {
 
 	// a set's asking to fetch samples from the web (live/fetch.go), and
 	// running again what waited for them, or for another Glicol
-	askHost     string // the site the question on screen is about
+	askHost string // the site the question on screen is about
+	// The song's state, as it was opened or last saved (state.go): where
+	// its tracks begin in the mix, and its plug-ins' sounds and favourites.
+	startMix  map[string]engine.TrackMix
+	songPlugs map[string]plughost.Saved
+	songFavs  map[string][]string
+
 	lastRunText string // the code last given to Glicol
 	lastRunID   int    // and that run
 	agains      int    // times it was run again by itself since you ran it
@@ -282,6 +290,18 @@ func (a *App) loadInitial(o Options, first bool) {
 		if t := strings.TrimSpace(a.ed.Line(i)); t != "" && !strings.HasPrefix(t, "#") {
 			a.ed.row = i
 			break
+		}
+	}
+	if a.setFile != "" { // the state beside the set: nothing is asked at start-up
+		if st, err := songstate.Read(songstate.Path(a.setFile)); err == nil {
+			if left := a.useState(st, opened); left > 0 {
+				a.say(a.setName+"'s state is open"+leftOut(left), false)
+			}
+		} else {
+			if !errors.Is(err, os.ErrNotExist) {
+				a.say("the state of "+a.setName+" was not opened: "+err.Error(), true)
+			}
+			a.noState(a.setFile)
 		}
 	}
 }
@@ -1080,6 +1100,14 @@ func (a *App) finishPrompt(kind, name string) {
 		a.saveSet(name)
 	case "chord":
 		a.writeChord(name)
+	case "stateask":
+		if yes := strings.ToLower(name); yes == "y" || yes == "yes" {
+			a.startPrompt("statefile", "state file, or the folder it is in: ", "")
+		}
+	case "statefile":
+		a.takeStateFile(name)
+	case "openstate":
+		a.openStateFile(name)
 	case "midi":
 		var n int
 		if _, err := fmt.Sscanf(name, "%d", &n); err != nil || n < 1 || n > 600 {
@@ -1121,11 +1149,16 @@ func (a *App) saveSet(name string) {
 	}
 	a.setName, a.dirty = strings.TrimSuffix(filepath.Base(p), ".glicol"), false
 	a.setFile = p
-	a.savePlugSounds(p)
-	a.say("saved "+shortPath(p), false)
+	if a.saveState(p) {
+		a.say("saved "+shortPath(p)+" and its state ("+filepath.Base(songstate.Path(p))+")", false)
+	}
 }
 
-func (a *App) loadSet(name string) {
+func (a *App) loadSet(name string) { a.loadSetAs(name, opened) }
+
+// loadSetAs opens the set called name (or at that path) and the state
+// beside it.
+func (a *App) loadSetAs(name string, how opening) {
 	p, err := setTarget(name, true)
 	var text string
 	if err == nil {
@@ -1135,18 +1168,23 @@ func (a *App) loadSet(name string) {
 		a.say("load failed: "+err.Error(), true)
 		return
 	}
+	a.putSet(p, text)
+	from := ""
+	if !inSetsFolder(p) {
+		from = " from " + shortPath(filepath.Dir(p))
+	}
+	a.openState(p, "loaded "+a.setName+from, how)
+}
+
+// putSet puts the set at p, whose text is text, in the editor.
+func (a *App) putSet(p, text string) {
 	a.ed.SetText(text)
+	a.ed.undo, a.ed.redo = nil, nil // the history of the set before is not this one's
 	a.lineSnap = a.ed.Lines()
 	a.lineEdits, a.runEpoch = nil, nil // lines from the old code no longer apply
 	a.setName, a.dirty = strings.TrimSuffix(filepath.Base(p), ".glicol"), false
 	a.errs, a.marks = nil, map[int]bool{}
 	a.setFile = p
-	a.keepPlugSounds(p)
-	from := ""
-	if !inSetsFolder(p) {
-		from = " from " + shortPath(filepath.Dir(p))
-	}
-	a.say("loaded "+a.setName+from+" — Alt+Enter (or ^E) runs it", false)
 }
 
 func (a *App) listSets() string {

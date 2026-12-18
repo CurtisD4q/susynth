@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/plughost"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/songstate"
 )
 
 // plugNames is the controls a plug-in's panel lists, top to bottom.
@@ -98,7 +98,7 @@ func TestFavouriteControls(t *testing.T) {
 		t.Errorf("starred:\n%s", text)
 	}
 	a.saveSet("favs")
-	if favs, err := plughost.ReadFavourites(a.setFile); err != nil || strings.Join(favs["Dexed"], ",") != "Lfo Rate" {
+	if _, favs, err := songstate.Plugins(a.setFile); err != nil || strings.Join(favs["Dexed"], ",") != "Lfo Rate" {
 		t.Errorf("kept with the set: %v %v", favs, err)
 	}
 	// Esc, as pressed, goes back to the lists, not to Play

@@ -9,13 +9,15 @@
    set Option to act as Meta).                                          │     Code only             Alt+r 0
    KEYS ON EACH PAGE                                                    │
    Sets                   ↑↓ select · Enter load · a add to the         │   A NEW WINDOW
-   set list · n new · d delete (asks first)                             │     Tracks                Alt+v 1
-   Recordings             ↑↓ select · Enter show the path · d           │     Piano roll            Alt+v 2
-   delete (asks first)                                                  │     Mixer                 Alt+v 3
-   Sounds                 ↑↓ select · ←→ fold a group · Enter           │     Log                   Alt+v 4
-   plays its example (Glicol makes it, beside the set) · i puts         │     Code                  Alt+v 0
-   the example at the end of the set                                    │   a window takes its page's
-   Settings               ↑↓ select · ←→ change · Enter edit or         │   keys; q closes it
+   set list · n new · d delete (asks first) · o open a state            │     Tracks                Alt+v 1
+   file, and the set of its name beside it · s ask, or not, for a       │     Piano roll            Alt+v 2
+   state file when a set has none                                       │     Mixer                 Alt+v 3
+   Recordings             ↑↓ select · Enter show the path · d           │     Log                   Alt+v 4
+   delete (asks first)                                                  │     Code                  Alt+v 0
+   Sounds                 ↑↓ select · ←→ fold a group · Enter           │   a window takes its page's
+   plays its example (Glicol makes it, beside the set) · i puts         │   keys; q closes it
+   the example at the end of the set                                    │
+   Settings               ↑↓ select · ←→ change · Enter edit or         │
    reload where it says so                                              │
    Perform                Enter go live · i mix in · Alt+n /            │
    Alt+p next / previous · [ ] reorder · d remove                       │
@@ -26,7 +28,5 @@
    solo · , . filter · 0 back to 100% · Tab the master's controls       │
    Tracks                 ↑↓ choose a track · ←→ its level · u          │
    mute · s solo · , . filter · 0 back to 100% · k silence ·            │
-   Enter: its chain on Play                                             │
-   Piano roll             the notes each chain's seq plays, as          │
   help  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                               no audio
 

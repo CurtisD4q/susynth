@@ -124,7 +124,8 @@ type Engine struct {
 	anchorBeat float64 // beats since play at anchorS
 	queue      []Hit
 	tracks     map[string]*track
-	roll       []RollNote // recent notes for the piano roll
+	startMix   map[string]TrackMix // where a song's tracks begin in the mix (startmix.go)
+	roll       []RollNote          // recent notes for the piano roll
 	voices     []*Voice
 	seedCtr    uint32
 
@@ -401,6 +402,9 @@ func (e *Engine) track(name string) *track {
 	t, ok := e.tracks[name]
 	if !ok {
 		t = &track{name: name, level: 1, lastHit: -1, ended: -1}
+		if m, ok := e.startMix[name]; ok { // where the song's mix has it
+			t.level, t.mute, t.fstep = m.Level, m.Mute, m.Filter
+		}
 		e.tracks[name] = t
 	}
 	return t

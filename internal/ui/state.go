@@ -1,0 +1,333 @@
+package ui
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	mint "github.com/CurtisD4q/min-kit"
+
+	txt "github.com/CurtisD4q/min-base/text"
+	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/paths"
+	"github.com/susynth/susynth-glicol/internal/plughost"
+	"github.com/susynth/susynth-glicol/internal/songstate"
+)
+
+// A song's state (songstate) is saved beside its set by ^S and opened with
+// it by ^O: song.glicol has song.state. This file is where the editor
+// gathers it and takes it up again.
+
+// How a set comes to be in the editor: opened by its author (its whole
+// state is taken up), or brought in while performing (the master mixer,
+// the settings and the view stay as the performer has them).
+type opening int
+
+const (
+	opened opening = iota
+	performed
+)
+
+// sideNames are the panes beside the code, as a state file names them.
+var sideNames = map[sidePane]string{sideTracks: "tracks", sideRoll: "roll", sideLog: "log", sideMixer: "mixer", sideSounds: "sounds", sidePlugins: "plugins"}
+
+// stateNow gathers the state of the song in the editor, to keep beside
+// the set at setPath.
+func (a *App) stateNow(setPath string) *songstate.State {
+	text := a.ed.Text()
+	st := &songstate.State{Set: filepath.Base(setPath), TextHash: songstate.Hash(text), Saved: time.Now().UTC().Truncate(time.Second)}
+
+	// the mix: where the song's tracks begin, and where those playing are now
+	set := glicol.Parse(text)
+	tracks := map[string]engine.TrackMix{}
+	maps.Copy(tracks, a.startMix)
+	maps.Copy(tracks, a.eng.TrackMixes())
+	for name := range tracks {
+		if !inSet(set, name) {
+			delete(tracks, name)
+		}
+	}
+	st.Mix = &songstate.Mix{Master: a.eng.Mixer().Controls(), Tracks: tracks}
+	st.Settings = &songstate.Settings{BPM: a.cfg.BPM, ChangeOn: a.changeOn()}
+	st.View = &songstate.View{Row: a.ed.row, Col: a.ed.col, Top: a.ed.top, Left: a.ed.left, Side: sideNames[a.side], CodeOnly: a.cfg.CodeOnly}
+
+	// the plug-ins' sounds: as they are now; with none playing and none
+	// touched, those the song came with, rather than lose them because the
+	// set was saved before its plug-ins had loaded
+	st.Plugins = a.songPlugs
+	if a.plugs != nil {
+		if saved := a.plugs.Save(); len(saved) > 0 || a.plugTouched {
+			st.Plugins = saved
+		}
+	}
+	if len(st.Plugins) == 0 {
+		st.Plugins = nil
+	}
+	if favs := a.favList(); len(favs) > 0 {
+		st.Favourites = favs
+	}
+	for _, s := range a.ed.undo {
+		st.Undo = append(st.Undo, songstate.Edit{Text: s.text, Row: s.row, Col: s.col})
+	}
+	for _, s := range a.ed.redo {
+		st.Redo = append(st.Redo, songstate.Edit{Text: s.text, Row: s.row, Col: s.col})
+	}
+	return st
+}
+
+// inSet reports whether name is a track of the set: a chain that is
+// heard, or a bus.
+func inSet(set *glicol.Set, name string) bool {
+	if set.Hears(name) {
+		return true
+	}
+	for _, b := range set.Buses {
+		if b.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// saveState keeps the song's state beside the set at setPath. The file
+// earlier versions kept the plug-ins' sounds in is then done with.
+func (a *App) saveState(setPath string) bool {
+	st := a.stateNow(setPath)
+	if err := st.Write(songstate.Path(setPath)); err != nil {
+		a.say("the set is saved, but its state (mix, plug-in sounds, settings) is not: "+err.Error(), true)
+		return false
+	}
+	os.Remove(plughost.SavedPath(setPath))
+	a.startMix, a.songPlugs, a.songFavs = st.Mix.Tracks, st.Plugins, st.Favourites
+	a.eng.SetStartMix(a.startMix)
+	a.plugTouched = false
+	return true
+}
+
+// noState is a set opened that has no state: its tracks begin as tracks
+// always did, and its plug-ins' sounds are those an earlier version kept
+// beside it, if it did.
+func (a *App) noState(setPath string) {
+	a.startMix = nil
+	a.eng.SetStartMix(nil)
+	saved, favs, err := songstate.Plugins(setPath)
+	if err != nil {
+		a.say("the plug-ins' saved sounds could not be read: "+err.Error(), true)
+	}
+	a.songPlugs, a.songFavs = saved, favs
+	a.keepPlugSounds()
+}
+
+// useState takes up a state for the set in the editor, and tells how many
+// things in it did not fit this set and were left out: a track the set
+// has no chain for, and the cursor and undo history of a text that is not
+// this one.
+func (a *App) useState(st *songstate.State, how opening) (left int) {
+	text := a.ed.Text()
+	set := glicol.Parse(text)
+	a.startMix = nil
+	if st.Mix != nil {
+		for name, m := range st.Mix.Tracks {
+			if !inSet(set, name) {
+				left++
+				continue
+			}
+			if a.startMix == nil {
+				a.startMix = map[string]engine.TrackMix{}
+			}
+			a.startMix[name] = m
+		}
+		if how == opened && len(st.Mix.Master) > 0 {
+			a.eng.SetMixer(st.Mix.Master)
+		}
+	}
+	a.eng.SetStartMix(a.startMix)
+	if s := st.Settings; s != nil && how == opened {
+		if s.BPM >= 20 && s.BPM <= 400 && a.lnk == nil { // with Link on, the tempo is the session's
+			a.cfg.BPM = s.BPM
+			a.eng.SetBPM(s.BPM)
+		}
+		if s.ChangeOn == "bar" || s.ChangeOn == "now" {
+			a.cfg.ChangeOn, a.cfg.StartOnBar = s.ChangeOn, s.ChangeOn == "bar"
+			if a.seq != nil {
+				a.seq.SetChangeOn(s.ChangeOn)
+			}
+		}
+	}
+	same := st.TextHash == songstate.Hash(text)
+	if v := st.View; v != nil && how == opened {
+		for side, name := range sideNames {
+			if name == v.Side {
+				a.side = side
+			}
+		}
+		a.cfg.CodeOnly = v.CodeOnly
+		if same {
+			a.ed.row = max(0, min(v.Row, len(a.ed.lines)-1))
+			a.ed.col = max(0, v.Col)
+			a.ed.clamp()
+			a.ed.want, a.ed.top, a.ed.left = a.ed.col, max(0, v.Top), max(0, v.Left)
+		}
+	}
+	switch {
+	case same:
+		a.ed.undo, a.ed.redo = nil, nil
+		for _, e := range st.Undo {
+			a.ed.undo = append(a.ed.undo, snapshot{e.Text, e.Row, e.Col})
+		}
+		for _, e := range st.Redo {
+			a.ed.redo = append(a.ed.redo, snapshot{e.Text, e.Row, e.Col})
+		}
+	case len(st.Undo)+len(st.Redo) > 0:
+		left++ // the history of another text
+	}
+	a.songPlugs, a.songFavs = st.Plugins, st.Favourites
+	a.keepPlugSounds()
+	return left
+}
+
+// openState is a set just put in the editor from setPath taking up the
+// state beside it, and saying what came of it after msg. A set with none
+// is asked about, when the Sets page says to ask and its author opened it.
+func (a *App) openState(setPath, msg string, how opening) {
+	st, err := songstate.Read(songstate.Path(setPath))
+	switch {
+	case err == nil:
+		left := a.useState(st, how)
+		a.say(msg+" with its state"+leftOut(left)+" — Alt+Enter (or ^E) runs it", false)
+	case errors.Is(err, os.ErrNotExist):
+		a.noState(setPath)
+		a.say(msg+" — Alt+Enter (or ^E) runs it · it has no state file: the mixer and settings are as they were", false)
+		if how == opened && a.cfg.AskState {
+			a.askForState()
+		}
+	default:
+		a.noState(setPath)
+		a.say(msg+", but not its state: "+err.Error(), true)
+	}
+}
+
+func leftOut(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return " (" + txt.Count(n, "thing") + " in it did not fit this set and " + map[bool]string{true: "was", false: "were"}[n == 1] + " left out)"
+}
+
+// askForState asks whether to load a state file for the set just opened,
+// which has none, and where it is: under Mint a pop-up and then a box to
+// type in, otherwise the question on the message row.
+func (a *App) askForState() {
+	const about = "A state file holds a song's mix, plug-in sounds, settings and undo history. On the Sets page, s turns this question off."
+	if a.inMint {
+		if !mint.Confirm("No state file for "+a.setName+". Load one?", about) {
+			return
+		}
+		if path, ok := mint.Prompt("State file, or the folder it is in", "", ""); ok {
+			a.takeStateFile(strings.TrimSpace(path))
+		}
+		return
+	}
+	a.startPrompt("stateask", "no state file for "+a.setName+". Load one? (y/n): ", "")
+}
+
+// statePathTyped is the state file a path typed stands for: the file, or
+// in a folder the one with the set's name.
+func (a *App) statePathTyped(typed string) (string, error) {
+	p, err := filepath.Abs(paths.Expand(typed))
+	if err != nil {
+		return "", err
+	}
+	if st, err := os.Stat(p); err == nil && st.IsDir() {
+		if a.setName == "" {
+			return "", fmt.Errorf("%s is a folder: name the state file in it", shortPath(p))
+		}
+		return filepath.Join(p, a.setName+songstate.Ext), nil
+	}
+	if filepath.Ext(p) == "" {
+		p += songstate.Ext
+	}
+	return p, nil
+}
+
+// takeStateFile takes up a state file from anywhere for the set in the
+// editor. The file is read and left where it is: ^S keeps the set's own
+// copy beside it.
+func (a *App) takeStateFile(typed string) {
+	if typed == "" {
+		return
+	}
+	p, err := a.statePathTyped(typed)
+	var st *songstate.State
+	if err == nil {
+		st, err = songstate.Read(p)
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		a.say("there is no state file "+shortPath(p), true)
+		return
+	}
+	if err != nil {
+		a.say(err.Error(), true)
+		return
+	}
+	left := a.useState(st, opened)
+	a.say(a.setName+" has the state of "+shortPath(p)+leftOut(left)+" — ^S keeps a copy beside the set", false)
+}
+
+// openStateFile (the Sets page's o) opens a state file and the set it
+// belongs to: the .glicol file of the same name beside it. A state file
+// holds no music, so without its set nothing is opened.
+func (a *App) openStateFile(typed string) {
+	if typed == "" {
+		return
+	}
+	p, err := filepath.Abs(paths.Expand(typed))
+	if err == nil && filepath.Ext(p) == "" {
+		p += songstate.Ext
+	}
+	var st *songstate.State
+	if err == nil {
+		st, err = songstate.Read(p)
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		a.say("there is no state file "+shortPath(p), true)
+		return
+	}
+	if err != nil {
+		a.say(err.Error(), true)
+		return
+	}
+	setFile := songstate.SetPath(p)
+	text, err := readSetFile(setFile)
+	if err != nil {
+		a.say(shortPath(p)+" is there, but its set "+filepath.Base(setFile)+" is not beside it ("+err.Error()+"). A state file holds no music, so nothing was opened", true)
+		return
+	}
+	a.putSet(setFile, text)
+	left := a.useState(st, opened)
+	a.say("opened "+a.setName+" and its state"+leftOut(left)+" — Alt+Enter (or ^E) runs it", false)
+	a.gotoPage(pagePlay)
+}
+
+// toggleAskState (the Sets page's s) turns the question about a set with
+// no state file on and off.
+func (a *App) toggleAskState() {
+	a.cfg.AskState = !a.cfg.AskState
+	a.saveConfig()
+	if a.cfg.AskState {
+		a.say("a set opened with no state file is asked about", false)
+	} else {
+		a.say("a set opened with no state file is not asked about", false)
+	}
+}
+
+// forgetState removes what is kept beside the set at setPath, with it.
+func forgetState(setPath string) {
+	os.Remove(songstate.Path(setPath))
+	os.Remove(plughost.SavedPath(setPath))
+}

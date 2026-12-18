@@ -8,6 +8,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/plughost"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/songstate"
 )
 
 // fakePlugs is the plug-ins for pictures and key tests: three in the set
@@ -219,7 +220,7 @@ func TestPluginControls(t *testing.T) {
 	}
 	// saving the set keeps the plug-ins' sounds beside it; opening it gives them back
 	a.saveSet("kept")
-	if saved, err := plughost.ReadSaved(a.setFile); err != nil || string(saved["Dexed"].State) != "its sound" {
+	if saved, _, err := songstate.Plugins(a.setFile); err != nil || string(saved["Dexed"].State) != "its sound" {
 		t.Errorf("saved beside %s: %v %v", a.setFile, saved, err)
 	}
 	f.kept = nil

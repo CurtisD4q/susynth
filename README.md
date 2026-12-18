@@ -439,6 +439,28 @@ or whole steps.
 ### 12. Save, record and export
 
 * `^S` saves the set (a `.glicol` file); `^O` opens one. The Sets page lists them.
+* **The song's state.** `^S` also saves what belongs to the song and is not its code, in a
+  file beside the set: `mytrack.glicol` has `mytrack.state`. `^O` opens it with the set. The
+  set itself is never changed by this, so it still plays anywhere Glicol does.
+
+  | In the state file | What comes back when the set is opened |
+  |---|---|
+  | The mix | the master mixer, and each track's fader, mute and filter: a track begins there every time it starts |
+  | Plug-in sounds | each plug-in's own saved sound, and your favourite controls |
+  | Settings | the tempo (for a set with no `// bpm`) and whether changes are heard on the bar or at once |
+  | The view | the cursor, the scroll and the pane beside the code |
+  | Undo history | `^Z` goes back through what you did before you saved (the newest megabyte of it) |
+
+  A set with no state file opens with the mixer and settings as they are, and you are asked
+  whether to load a state file from somewhere else: say yes and type its path, or the
+  folder it is in. That file is read and left where it is; the next `^S` keeps the set's own
+  copy. On the Sets page, `s` turns the question off and `o` opens a state file together
+  with the `.glicol` file of the same name beside it (a state file holds no music, so
+  without its set nothing is opened). What does not fit the set is left out and counted: a
+  track the set has no chain for, and the cursor and undo history when the set's text has
+  changed since. `susynth-glicol render` uses the saved mix. Performing from the set list
+  takes a set's track mix and plug-in sounds, and leaves the master mixer and settings as
+  the performer has them. Nothing is asked when the last set is reopened at start-up.
 * **Template sets.** The sets folder starts with five whole songs to play, read and change,
   each with comments that say what its lines do: `template-house`, `template-techno` (an acid
   line whose filter moves by itself), `template-ambient` (no drums: drones, bells and
@@ -773,9 +795,11 @@ operators). A slider shows its value in the plug-in's own words (`2.1 kHz`, `-12
 | ![An 8-band equaliser: its bands as a grid, a column a band](screenshots/plugin-eq.png) **An equaliser:** the bands are a grid. | ![Nekobi, a small synth: its eight controls in a list, the waveform as a choice](screenshots/plugin-synth.png) **A small synth:** a few controls need no groups. |
 | ![Dragonfly Hall Reverb: its eighteen controls as sliders, each value in its own units](screenshots/plugin-reverb.png) **A reverb:** every control a slider, in the plug-in's order. | |
 
-**Saved with the set.** When the set is saved, every plug-in's own state is written beside it
-(`song.glicol` gets `song.plugins.json`) and given back when the set is opened or rendered, so
-a sound shaped by hand comes back.
+**Saved with the set.** When the set is saved, every plug-in's own state is written into the
+song's state file beside it (`song.glicol` has `song.state`) and given back when the set is
+opened or rendered, so a sound shaped by hand comes back. A set saved by an earlier version
+has them in `song.plugins.json`: it is still read, and the next `^S` moves them into the
+state file.
 
 ### Effect plug-ins
 
@@ -1053,7 +1077,7 @@ keys along the bottom. Every key, for every page, pane and pop-up, is on the Hel
 | Sets, recordings, samples, instruments | `~/.local/share/susynth-glicol/` | `SUSYNTH_GLICOL_DATA` |
 | Settings, set list, learnt MIDI knobs | `~/.config/susynth-glicol/` (macOS: `~/Library/Application Support/susynth-glicol/`) | `SUSYNTH_GLICOL_CONFIG` |
 | Glicol's engine, compiled | `~/.cache/susynth-glicol/` (macOS: `~/Library/Caches/susynth-glicol/`) | `SUSYNTH_GLICOL_CACHE` |
-| A set's plug-in sounds | beside the set: `song.glicol` has `song.plugins.json` | |
+| A song's state: its mix, plug-in sounds, settings, view and undo history | beside the set: `song.glicol` has `song.state` | |
 
 Deleting the cache is safe: the engine is compiled again on the next launch.
 `SUSYNTH_GLICOL_PLUGIN_PATH_ONLY=1` looks for plug-ins only in `CLAP_PATH` and `VST3_PATH`.

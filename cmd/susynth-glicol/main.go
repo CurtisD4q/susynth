@@ -28,6 +28,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plughost"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/songstate"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -440,6 +441,13 @@ func renderTo(e *engine.Engine, in, code, out string, secs float64) (errs int, e
 		return 0, err
 	}
 	closePlugins := openPlugins(e, paths.Expand(in), glicol.UsesPlugins(code))
+	// the mix saved with the set (song.state): its master mixer, and where
+	// each track's fader, mute and filter are
+	if mix, err := songstate.StartMix(paths.Expand(in)); err != nil {
+		fmt.Fprintln(os.Stderr, "susynth-glicol: the set's state was not read, so its mix is not used:", err)
+	} else if mix != nil {
+		mix.Apply(e)
+	}
 	ns, err := live.Render(e, paths.CacheDir(), code, secs, w.Write)
 	closePlugins()
 	errs = printNotes(in, ns)
@@ -649,7 +657,7 @@ func openPlugins(e *engine.Engine, setFile string, wanted bool) func() {
 		return func() {}
 	}
 	if setFile != "" { // the plug-in sounds saved with the set
-		saved, err := plughost.ReadSaved(setFile)
+		saved, _, err := songstate.Plugins(setFile)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 		}

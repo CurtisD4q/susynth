@@ -8,13 +8,14 @@
    Shortcuts are Alt+key: hold Alt and press the key (on a Mac, set Option to act as Meta).            █ │     Plug-ins                               Alt+r 6
    KEYS ON EACH PAGE                                                                                   █ │     Code only                              Alt+r 0
    Sets                   ↑↓ select · Enter load · a add to the set list · n new · d delete (asks      █ │
-   first)                                                                                              █ │   A NEW WINDOW
-   Recordings             ↑↓ select · Enter show the path · d delete (asks first)                        │     Tracks                                 Alt+v 1
-   Sounds                 ↑↓ select · ←→ fold a group · Enter plays its example (Glicol makes it,        │     Piano roll                             Alt+v 2
-   beside the set) · i puts the example at the end of the set                                            │     Mixer                                  Alt+v 3
-   Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │     Log                                    Alt+v 4
-   Perform                Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder ·       │     Code                                   Alt+v 0
-   d remove                                                                                              │   a window takes its page's keys; q closes it
+   first) · o open a state file, and the set of its name beside it · s ask, or not, for a state        █ │   A NEW WINDOW
+   file when a set has none                                                                              │     Tracks                                 Alt+v 1
+   Recordings             ↑↓ select · Enter show the path · d delete (asks first)                        │     Piano roll                             Alt+v 2
+   Sounds                 ↑↓ select · ←→ fold a group · Enter plays its example (Glicol makes it,        │     Mixer                                  Alt+v 3
+   beside the set) · i puts the example at the end of the set                                            │     Log                                    Alt+v 4
+   Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │     Code                                   Alt+v 0
+   Perform                Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder ·       │   a window takes its page's keys; q closes it
+   d remove                                                                                              │
    Help                   ↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the       │
    code, or opens a page in a window of its own                                                          │
    Mixer                  ←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100%        │
@@ -40,6 +41,5 @@
    the others as they were last run; from silence, it is all that plays                                  │
    ^G                     stop; the next run starts from the top of the bar                              │
    ^P                     stop, or run the code again                                                    │
-   ^R                     start / stop recording a WAV                                                   │
   help  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                                                                                 no audio
 

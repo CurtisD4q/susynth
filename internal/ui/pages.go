@@ -451,11 +451,16 @@ func (a *App) pageKey(k key) {
 			}
 		case isRune('a') && a.ps.sel < len(a.ps.sets):
 			a.addToSetlist(a.ps.sets[a.ps.sel].name)
+		case isRune('o'):
+			a.startPrompt("openstate", "open a state file (its path): ", "")
+		case isRune('s'):
+			a.toggleAskState()
 		case isRune('n'):
-			a.ed.SetText(starter)
-			a.lineSnap = a.ed.Lines()
-			a.setName, a.dirty = "", false
-			a.errs, a.marks = nil, map[int]bool{}
+			a.putSet("", starter)
+			a.setName = ""
+			a.startMix, a.songPlugs, a.songFavs = nil, nil, nil
+			a.eng.SetStartMix(nil)
+			a.keepPlugSounds()
 			a.say("new set — starter text loaded", false)
 			a.gotoPage(pagePlay)
 		case isRune('d') && a.ps.sel < len(a.ps.sets):
@@ -464,7 +469,8 @@ func (a *App) pageKey(k key) {
 				return
 			}
 			if p, err := setPath(name); err == nil && os.Remove(p) == nil {
-				a.say("deleted set "+name, false)
+				forgetState(p)
+				a.say("deleted set "+name+" and its state", false)
 				if a.setName == name {
 					a.dirty = true
 				}
@@ -557,7 +563,7 @@ var helpLines = []helpLine{
 	{key: "Esc", text: "from any page, back to Play"},
 	{text: "Shortcuts are Alt+key: hold Alt and press the key (on a Mac, set Option to act as Meta)."},
 	{head: true, text: "KEYS ON EACH PAGE"},
-	{key: "Sets", text: "↑↓ select · Enter load · a add to the set list · n new · d delete (asks first)"},
+	{key: "Sets", text: "↑↓ select · Enter load · a add to the set list · n new · d delete (asks first) · o open a state file, and the set of its name beside it · s ask, or not, for a state file when a set has none"},
 	{key: "Recordings", text: "↑↓ select · Enter show the path · d delete (asks first)"},
 	{key: "Sounds", text: "↑↓ select · ←→ fold a group · Enter plays its example (Glicol makes it, beside the set) · i puts the example at the end of the set"},
 	{key: "Settings", text: "↑↓ select · ←→ change · Enter edit or reload where it says so"},
@@ -579,7 +585,7 @@ var helpLines = []helpLine{
 	{key: "^G", text: "stop; the next run starts from the top of the bar"},
 	{key: "^P", text: "stop, or run the code again"},
 	{key: "^R", text: "start / stop recording a WAV"},
-	{key: "^S  ^O", text: "save / open a set: its name in the sets folder, or a path to a .glicol file anywhere (Tab completes)"},
+	{key: "^S  ^O", text: "save / open a set: its name in the sets folder, or a path to a .glicol file anywhere (Tab completes). Its state (the mix, plug-in sounds, settings, cursor and undo history) is saved beside it as NAME.state, and opened with it"},
 	{key: "Alt+u  n", text: "mute / unmute track n — a digit alone does nothing"},
 	{key: "Alt+k  n", text: "silence track n; take its chain out of the code to end it"},
 	{key: "Alt+s  n", text: "solo track n (0 clears)"},
@@ -680,7 +686,11 @@ var helpLines = []helpLine{
 func (a *App) pageInfo() string {
 	switch a.page {
 	case pageSets:
-		return fmt.Sprintf("%d saved · %s", len(a.ps.sets), paths.SetsDir())
+		ask := "off"
+		if a.cfg.AskState {
+			ask = "on"
+		}
+		return fmt.Sprintf("%d saved · %s · ask for a state file: %s", len(a.ps.sets), paths.SetsDir(), ask)
 	case pageRecs:
 		return fmt.Sprintf("%d recorded · %s", len(a.ps.recs), paths.RecordingsDir())
 	case pageSounds:

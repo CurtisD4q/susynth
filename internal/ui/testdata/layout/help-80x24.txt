@@ -15,10 +15,10 @@
    KEYS ON EACH PAGE                             │     Log            Alt+v 4
    Sets                   ↑↓ select ·            │     Code           Alt+v 0
    Enter load · a add to the set list · n        │   a window takes its
-   new · d delete (asks first)                   │   page's keys; q
-   Recordings             ↑↓ select ·            │   closes it
-   Enter show the path · d delete (asks          │
-   first)                                        │
-   Sounds                 ↑↓ select · ←→         │
+   new · d delete (asks first) · o open a        │   page's keys; q
+   state file, and the set of its name           │   closes it
+   beside it · s ask, or not, for a state        │
+   file when a set has none                      │
+   Recordings             ↑↓ select ·            │
   help  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                 no audio
 

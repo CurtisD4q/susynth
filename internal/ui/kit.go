@@ -403,7 +403,7 @@ func (a *App) hints(p page) string {
 	}
 	switch p {
 	case pageSets:
-		return "↑↓ select   ⏎ load   a set list   n new   d delete   m pages   ^Q quit"
+		return "↑↓ select  ⏎ load  a set list  n new  d delete  o state file  s ask  m pages"
 	case pageRecs:
 		return "↑↓ select   ⏎ path   d delete   m pages   ^Q quit"
 	case pageSounds:

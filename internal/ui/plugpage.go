@@ -383,34 +383,14 @@ func (a *App) plugChainName(name string) string {
 	return out
 }
 
-// savePlugSounds keeps the plug-ins' sounds beside the set at path.
-func (a *App) savePlugSounds(path string) {
+// keepPlugSounds gives the plug-ins the song's saved sounds and favourite
+// controls (those of its state, as it was opened or last saved).
+func (a *App) keepPlugSounds() {
 	if a.plugs == nil {
 		return
 	}
-	saved := a.plugs.Save()
-	if len(saved) == 0 && !a.plugTouched {
-		// nothing is playing: what was kept before stays, rather than be
-		// lost because the set was saved before its plug-ins had loaded
-		return
-	}
-	if err := plughost.WriteSet(path, saved, a.favList()); err != nil {
-		a.say("the plug-ins' sounds were not saved: "+err.Error(), true)
-	}
-}
-
-// keepPlugSounds gives the plug-ins the sounds kept beside the set at path.
-func (a *App) keepPlugSounds(path string) {
-	if a.plugs == nil {
-		return
-	}
-	saved, err := plughost.ReadSaved(path)
-	if err != nil {
-		a.say("the plug-ins' saved sounds could not be read: "+err.Error(), true)
-	}
-	favs, _ := plughost.ReadFavourites(path)
-	a.setFavs(favs)
-	a.plugs.Keep(saved)
+	a.setFavs(a.songFavs)
+	a.plugs.Keep(a.songPlugs)
 	a.plugTouched = false
 }
 

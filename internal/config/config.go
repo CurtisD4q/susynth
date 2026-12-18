@@ -44,6 +44,9 @@ type Config struct {
 	// chains than one core plays is shared among them. 0 is as many as the
 	// computer has, up to four; 1 is one, as Glicol itself plays.
 	Cores int `json:"cores,omitempty"`
+	// AskState asks, when a set is opened that has no state file beside
+	// it (song.state), whether to load one from elsewhere.
+	AskState bool `json:"ask_for_state"`
 	// Templates is the templates.Version whose sets the sets folder has
 	// been given: they are added once, so one deleted stays deleted.
 	Templates int `json:"templates,omitempty"`
@@ -73,7 +76,7 @@ type Config struct {
 // Default returns first-run settings.
 func Default() Config {
 	return Config{Theme: "default-dark", Sink: "auto", BPM: 120, AutoLoad: true, Hints: true, FrameHz: 60, ChangeOn: "bar",
-		Internal: true, OSCAddr: "127.0.0.1:57120", OSCInPort: 8000, MidiClock: true}
+		Internal: true, OSCAddr: "127.0.0.1:57120", OSCInPort: 8000, MidiClock: true, AskState: true}
 }
 
 func file() string { return filepath.Join(paths.ConfigDir(), "config.json") }
