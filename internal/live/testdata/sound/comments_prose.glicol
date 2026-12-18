@@ -1,0 +1,9 @@
+// Comments that are only words, and say nothing to the program:
+// the kick moves the air, the bass sets the mood
+// this section is quiet; a bus would be too much
+// fit for a small room. record it one day
+kick: seq 60 _ 60 _ >> bd 0.3 >> mul 0.6 // four to the floor, almost
+// bpm: 100
+// it goes through a filter, then it plays quietly
+bass: seq 36 _ _36 _ >> sawsynth 0.01 0.2
+  >> lpf 700.0 1.0 >> mul 0.3 // sends nothing anywhere

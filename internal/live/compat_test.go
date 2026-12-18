@@ -1,7 +1,6 @@
 package live
 
 import (
-	"errors"
 	"math"
 	"os"
 	"path/filepath"
@@ -33,20 +32,9 @@ func TestCompatOK(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var peak float32
-			notes, err := Render(engine.New(), testCache, string(code), 4, func(b []float32) error {
-				for _, x := range b {
-					if x != x {
-						return errors.New("not a number in the sound")
-					}
-					peak = max(peak, x, -x)
-				}
-				return nil
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, n := range notes {
+			got := soundOf(t, string(code))
+			peak := got.peak
+			for _, n := range got.said {
 				if n.Kind == "err" || n.Warn {
 					t.Errorf("line %d: %s", n.Line, n.Text)
 				}

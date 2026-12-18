@@ -1,0 +1,16 @@
+// Every mixing comment at once: buses, sends, ducks and built-in effects.
+// bpm 126
+// bus space reverb room 0.8 mix 1
+// bus tape echo phase 0.375 decay 3
+// keys sends 0.4 to space
+// beat sends 0.15 to space
+// keys sends 0.25 to tape
+// pad ducks under beat 0.8 release 0.2
+// bass through distortion distort 0.4
+// bass through compressor sidechain beat threshold 0.05 slope_above 0.3
+// pad through tremolo phase 0.5 depth 0.6
+
+beat: seq 60 60 60 60 >> bd 0.2 >> mul 0.6
+keys: seq 60 _ 67 _ _64 _ 72 _ >> trisynth 0.01 0.3 >> mul 0.25
+bass: seq 36 _ _36 _ 39 _ _34 _ >> sawsynth 0.01 0.2 >> lpf 600.0 1.0 >> mul 0.3
+pad: saw 110 >> lpf 900.0 1.0 >> mul 0.15

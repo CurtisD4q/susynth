@@ -1,0 +1,18 @@
+// A song of sections, with moves and the fixed filters.
+// bpm 150
+// glicol: fixed
+// section intro 1 bars: hat pad
+// section verse 1 bars: kick hat bass
+// section chorus 1 bars: all
+// song repeat
+// move 0 level pad 0.4
+// move 2 level pad 1 over 2
+// move 4 filter bass 500 over 1
+// move 6 mute hat on
+// move 7 mute hat off
+// move 8 mixer volume 0.7 over 2
+
+kick: seq 60 60 60 60 >> bd 0.3 >> mul 0.6
+hat: seq _60 _60 _60 _60 >> hh 0.03 >> hpf 6000.0 1.0 >> mul 0.3
+bass: seq 36 _ _36 _ 39 _ _34 _ >> sawsynth 0.01 0.2 >> lpf 600.0 1.0 >> mul 0.3
+pad: saw 220 >> lpf 1200.0 1.0 >> mul 0.1
