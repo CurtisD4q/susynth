@@ -1,8 +1,11 @@
 package ui
 
 import (
+	"encoding/binary"
 	txt "github.com/CurtisD4q/min-base/text"
 	mint "github.com/CurtisD4q/min-kit"
+	"github.com/CurtisD4q/min-media/flac"
+	"io"
 	"slices"
 
 	"fmt"
@@ -131,11 +134,41 @@ func (a *App) refreshSets() {
 	sort.Slice(a.ps.sets, func(i, j int) bool { return a.ps.sets[i].mod.After(a.ps.sets[j].mod) })
 }
 
+// soundLength is how long the sound in a recording is, by its header: a
+// WAV's bytes a second (the program's own are 24-bit, six bytes a frame),
+// a FLAC's count of frames. 0 for what does not say (an MP3, a MIDI file).
+func soundLength(path string, size int64) time.Duration {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+	head := make([]byte, 4096)
+	n, _ := io.ReadFull(f, head)
+	head = head[:n]
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".wav":
+		if size <= 44 || n < 44 {
+			return 0
+		}
+		rate := int64(6 * engine.SampleRate)
+		if r := int64(binary.LittleEndian.Uint32(head[28:])); string(head[:4]) == "RIFF" && r > 0 {
+			rate = r
+		}
+		return time.Duration(float64(size-44) / float64(rate) * float64(time.Second))
+	case ".flac":
+		if in, err := flac.ReadInfo(head); err == nil && in.Rate > 0 {
+			return time.Duration(float64(in.Frames) / float64(in.Rate) * float64(time.Second))
+		}
+	}
+	return 0
+}
+
 func (a *App) refreshRecs() {
 	a.ps.recs = nil
 	ents, _ := os.ReadDir(paths.RecordingsDir())
 	for _, e := range ents {
-		if !strings.HasSuffix(e.Name(), ".wav") && !strings.HasSuffix(e.Name(), ".mid") {
+		if !slices.Contains([]string{".wav", ".flac", ".mp3", ".mid"}, strings.ToLower(filepath.Ext(e.Name()))) {
 			continue
 		}
 		info, err := e.Info()
@@ -143,9 +176,7 @@ func (a *App) refreshRecs() {
 			continue
 		}
 		r := recInfo{name: e.Name(), path: filepath.Join(paths.RecordingsDir(), e.Name()), mod: info.ModTime(), size: info.Size()}
-		if r.size > 44 && strings.HasSuffix(r.name, ".wav") {
-			r.dur = time.Duration(r.size-44) * time.Second / (engine.SampleRate * 4)
-		}
+		r.dur = soundLength(r.path, r.size)
 		a.ps.recs = append(a.ps.recs, r)
 	}
 	sort.Slice(a.ps.recs, func(i, j int) bool { return a.ps.recs[i].mod.After(a.ps.recs[j].mod) })
@@ -602,6 +633,7 @@ var helpLines = []helpLine{
 	{key: "Alt+y", text: "write a chord, chords or a scale by name (Cm7 · Am F C G · D dorian): among a seq's notes, its notes one after another; elsewhere, chains of its own at the end of the set"},
 	{key: "Alt+U / Alt+D", text: "transpose up / down a semitone: the notes of the cursor's chain, or of the chains of the selected lines (drums stay)"},
 	{key: "Alt+P", text: "pack the song into one file to send or keep (NAME.glicolpack): the set, its state and the sample files it plays from your samples folder; ^O with the pack's path unpacks and opens it"},
+	{key: "Alt+X", text: "export the sound to a file, in the format its name ends with: .flac (every bit, half the room), .mp3 (192 kbit/s, by ffmpeg or lame) or .wav; then how many seconds. It plays silently in a second Glicol, with the mix as it is"},
 	{key: "Alt+x", text: "export the set as a MIDI file (it plays silently in a second Glicol)"},
 	{key: "Alt+w", text: "write the live moves (faders, filters, mutes, master, plug-in controls) into the set as // move comments; a sweep becomes a glide"},
 	{key: "Alt+n / p", text: "perform: next / previous set in the set list"},

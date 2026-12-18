@@ -18,6 +18,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/audio"
 	"github.com/susynth/susynth-glicol/internal/config"
 	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth-glicol/internal/export"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/glicolvm"
 	"github.com/susynth/susynth-glicol/internal/instruments"
@@ -97,7 +98,8 @@ flags (soak):
   -edit D      run the code again this often, as a player does (e.g. 4s)
 
 flags (render):
-  -o FILE      output file (default: set name + .wav)
+  -o FILE      output file (default: set name + .wav); one named .flac or .mp3 is written as
+               that (an MP3 by ffmpeg or lame, which must be installed)
   -seconds N   how long to render (default 30)
   -stems       also write one WAV per chain (set-name.CHAIN.wav), lined up with the full mix
   -raw         Glicol's own sound, straight from its engine: no mixer, and no limiter, so
@@ -321,7 +323,7 @@ func check(args []string) int {
 
 func render(args []string) int {
 	fs := flag.NewFlagSet("render", flag.ExitOnError)
-	out := fs.String("o", "", "output wav")
+	out := fs.String("o", "", "output file: .wav, .flac or .mp3")
 	secs := fs.Float64("seconds", 30, "seconds to render")
 	stems := fs.Bool("stems", false, "also write one WAV per chain")
 	fetch := fs.Bool("fetch", false, "let the set fetch the samples it asks for from the web")
@@ -363,7 +365,7 @@ func render(args []string) int {
 	base := strings.TrimSuffix(*out, filepath.Ext(*out))
 	used := map[string]bool{}
 	for _, name := range e.Played() {
-		file := base + "." + stemName(name, used) + ".wav"
+		file := base + "." + stemName(name, used) + filepath.Ext(*out)
 		se := engine.New()
 		se.OnlyTrack(name)
 		replay := se.ReplayLimiter(trace)
@@ -436,7 +438,7 @@ func exportMIDI(args []string) int {
 // renderTo renders code through an engine into a WAV file. errs is how
 // many things Glicol refused.
 func renderTo(e *engine.Engine, in, code, out string, secs float64) (errs int, err error) {
-	w, err := engine.NewWavWriter(paths.Expand(out), engine.SampleRate)
+	w, err := export.Create(paths.Expand(out)) // WAV, FLAC or MP3, as its ending says
 	if err != nil {
 		return 0, err
 	}
@@ -486,13 +488,15 @@ func renderRaw(in, code, out string, secs float64) int {
 		}
 		return 1
 	}
-	w, err := engine.NewWavWriter(paths.Expand(out), engine.SampleRate)
+	w, err := export.Create(paths.Expand(out))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 		return 1
 	}
 	block := make([]float32, 2*engine.SampleRate/100)
+	frames := 0
 	for left := int(secs * engine.SampleRate); left > 0 && err == nil; {
+		frames += min(left, len(block)/2)
 		n := min(left, len(block)/2)
 		if err = vm.Read(block[:2*n]); err == nil {
 			err = w.Write(block[:2*n])
@@ -506,7 +510,7 @@ func renderRaw(in, code, out string, secs float64) int {
 		fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 		return 1
 	}
-	fmt.Printf("wrote %s (%.1fs, %.0f bpm, raw)\n", out, float64(w.Frames())/engine.SampleRate, bpm)
+	fmt.Printf("wrote %s (%.1fs, %.0f bpm, raw)\n", out, float64(frames)/engine.SampleRate, bpm)
 	return 0
 }
 
@@ -646,28 +650,18 @@ func openPlugins(e *engine.Engine, setFile string, wanted bool) func() {
 	if !wanted {
 		return func() {}
 	}
-	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true,
-		Log: func(text string, warn bool) {
-			if warn {
-				fmt.Fprintln(os.Stderr, "susynth-glicol:", text)
-			}
-		}})
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth-glicol: plug-ins cannot run here, so Glicol's own sound plays:", err)
-		return func() {}
-	}
+	var saved map[string]plughost.Saved
 	if setFile != "" { // the plug-in sounds saved with the set
-		saved, _, err := songstate.Plugins(setFile)
-		if err != nil {
+		var err error
+		if saved, _, err = songstate.Plugins(setFile); err != nil {
 			fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 		}
-		s.Keep(saved)
 	}
-	e.SetPlugins(s)
-	return func() {
-		e.SetPlugins(nil)
-		s.Close()
+	done, err := export.Plugins(e, saved, func(text string) { fmt.Fprintln(os.Stderr, "susynth-glicol:", text) })
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "susynth-glicol: plug-ins cannot run here, so Glicol's own sound plays:", err)
 	}
+	return done
 }
 
 // listPlugins lists the plug-ins this machine has, or one plug-in's

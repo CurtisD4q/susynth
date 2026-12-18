@@ -461,6 +461,24 @@ or whole steps.
   changed since. `susynth-glicol render` uses the saved mix. Performing from the set list
   takes a set's track mix and plug-in sounds, and leaves the master mixer and settings as
   the performer has them. Nothing is asked when the last set is reopened at start-up.
+* **Export the sound.** `Alt+X` writes the song's sound to a file, from its first bar, for
+  as many seconds as you say (a song of sections that ends is offered at its own length).
+  The file's name says the format:
+
+  | Ending | What is written | Needs |
+  |---|---|---|
+  | `.flac` | every bit of the sound, in a quarter to a half of the room a WAV takes (24-bit, 48 kHz) | nothing |
+  | `.wav` | every bit of the sound (24-bit, 48 kHz) | nothing |
+  | `.mp3` | 192 kbit/s, small enough to send | `ffmpeg` or `lame` installed |
+
+  A FLAC decodes to the very samples the WAV has. The export plays silently in a second
+  Glicol while the music goes on, with the mix as it is now (the master mixer, and each
+  track's fader, mute and filter) and the plug-ins' sounds as they are, and says where the
+  file is when it is done; the Recordings page lists it. An MP3 is made by `ffmpeg` (or `lame`) from that sound; on a
+  computer with neither, it is refused before anything is rendered, and FLAC and WAV still
+  work. `susynth-glicol render -o song.flac` (or `.mp3`) does the same from a shell, with
+  `-stems` giving a file of that format for each chain. `^R` still records what you play
+  live, as a WAV.
 * **Pack a song.** `Alt+P` puts the song and what it needs into one file to send or keep,
   `mytrack.glicolpack`: the set as the editor has it, its state, and the sample files it
   plays from your samples folder (every file of a bank it names, and the address a fetched
@@ -1058,6 +1076,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+y` | write a chord, chords or a scale by name (`Cm7`, `Am F C G`, `D dorian`) |
 | `Alt+U` / `Alt+D` | transpose up / down a semitone: the cursor's chain, or the selected lines' chains |
 | `Alt+P` | pack the song, its state and its sample files into one file (`.glicolpack`); `^O` opens one |
+| `Alt+X` | export the sound as FLAC, MP3 or WAV (the music keeps playing) |
 | `Alt+x` | export a MIDI file (the music keeps playing) |
 | `Alt+w` | write the live moves at the end of the set, as `// move` comments |
 | `Alt+j` / `Alt+J` | a song's next / previous section when this one ends (`Alt+}` / `Alt+{`: at the next bar) |

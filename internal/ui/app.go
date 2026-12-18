@@ -94,6 +94,8 @@ type App struct {
 	songPlugs map[string]plughost.Saved
 	songFavs  map[string][]string
 
+	exportFile string // the file Alt+X is to write the sound to
+
 	lastRunText string // the code last given to Glicol
 	lastRunID   int    // and that run
 	agains      int    // times it was run again by itself since you ran it
@@ -790,6 +792,8 @@ func (a *App) altKey(k key) {
 		a.transpose(-1)
 	case k.r == 'P':
 		a.askPack()
+	case k.r == 'X':
+		a.askExport()
 	}
 }
 
@@ -1107,6 +1111,10 @@ func (a *App) finishPrompt(kind, name string) {
 		a.writeChord(name)
 	case "pack":
 		a.packSong(name)
+	case "sound":
+		a.exportTo(name)
+	case "soundsecs":
+		a.exportSound(name)
 	case "stateask":
 		if yes := strings.ToLower(name); yes == "y" || yes == "yes" {
 			a.startPrompt("statefile", "state file, or the folder it is in: ", "")

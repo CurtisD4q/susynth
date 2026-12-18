@@ -1,0 +1,153 @@
+package ui
+
+import (
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth-glicol/internal/export"
+	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/live"
+	"github.com/susynth/susynth-glicol/internal/paths"
+)
+
+// maxExportSeconds is the longest sound exported at once: an hour.
+const maxExportSeconds = 3600
+
+// askExport (Alt+X) asks what file to write the song's sound to; its
+// ending is its format.
+func (a *App) askExport() {
+	name := a.setName
+	if name == "" {
+		name = "set-" + time.Now().Format("20060102-150405")
+	}
+	a.startPrompt("sound", "export the sound as (.flac, .mp3 or .wav): ", shortPath(filepath.Join(paths.RecordingsDir(), name+export.Formats[0])))
+}
+
+// exportSeconds is how long the song in the editor is, to offer: a song
+// of sections that does not go round is as long as its sections, and a
+// little more for what rings on; anything else is half a minute.
+func (a *App) exportSeconds() int {
+	set := glicol.Parse(a.ed.Text())
+	if len(set.Song.Sections) == 0 || set.Song.Repeat {
+		return 30
+	}
+	bpm := set.Tempo
+	if bpm == 0 {
+		bpm = a.eng.BPM()
+	}
+	bars := 0
+	for _, s := range set.Song.Sections {
+		bars += s.Bars
+	}
+	return max(1, min(maxExportSeconds, int(math.Ceil(float64(bars)*4*60/bpm))+2))
+}
+
+// exportTo takes the file typed for the sound, and asks how long.
+func (a *App) exportTo(typed string) {
+	file, err := filepath.Abs(paths.Expand(typed))
+	if err == nil {
+		if st, serr := os.Stat(file); serr == nil && st.IsDir() {
+			err = fmt.Errorf("%s is a folder: name a file in it, ending .flac, .mp3 or .wav", shortPath(file))
+		}
+	}
+	if err == nil {
+		_, err = export.FormatOf(file)
+	}
+	if err == nil && strings.EqualFold(filepath.Ext(file), ".mp3") {
+		if _, _, ok := export.MP3Tool(); !ok {
+			err = export.ErrNoMP3
+		}
+	}
+	if err != nil {
+		a.say("export: "+err.Error(), true)
+		return
+	}
+	a.exportFile = file
+	a.startPrompt("soundsecs", fmt.Sprintf("seconds of sound to export (1-%d): ", maxExportSeconds), strconv.Itoa(a.exportSeconds()))
+}
+
+// exportSound renders the song in the editor to a.exportFile, in the
+// format its ending asks for, as it would play from its first bar: the
+// mix as it is now, and the plug-ins with the sounds they have now. It
+// plays silently in a second Glicol, while the music goes on.
+func (a *App) exportSound(typed string) {
+	seconds, err := strconv.Atoi(strings.TrimSpace(typed))
+	if err != nil || seconds < 1 || seconds > maxExportSeconds {
+		a.say(fmt.Sprintf("seconds must be a number from 1 to %d", maxExportSeconds), true)
+		return
+	}
+	file := a.exportFile
+	if file == "" {
+		return
+	}
+	code := a.ed.Text()
+	if ns := a.seq.Check(code); len(ns) > 0 {
+		a.errs = nil
+		for _, n := range ns {
+			a.errs = append(a.errs, codeErr{Line: n.Line - 1, Text: n.Text})
+		}
+		a.say("cannot export: Glicol refuses the code (see the line marked)", true)
+		return
+	}
+	state := a.stateNow(file) // the mix and the plug-ins' sounds, as they are now
+	format := strings.TrimPrefix(strings.ToLower(filepath.Ext(file)), ".")
+	a.say(fmt.Sprintf("exporting %d seconds of sound as %s…", seconds, strings.ToUpper(format)), false)
+	go func() {
+		msg, isErr := func() (string, bool) {
+			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+				return "export failed: " + err.Error(), true
+			}
+			w, err := export.Create(file)
+			if err != nil {
+				return "export failed: " + err.Error(), true
+			}
+			e := engine.New()
+			state.Mix.Apply(e)
+			var warned []string
+			if glicol.UsesPlugins(code) {
+				done, err := export.Plugins(e, state.Plugins, func(text string) { warned = append(warned, text) })
+				if err != nil {
+					warned = append(warned, "plug-ins cannot run for an export here, so Glicol's own sound plays for them: "+err.Error())
+				}
+				defer done()
+			}
+			ns, err := live.Render(e, paths.CacheDir(), code, float64(seconds), w.Write)
+			stopped := ""
+			for _, n := range ns {
+				switch n.Kind {
+				case "err":
+					stopped = n.Text
+				case "ask":
+					stopped = "the set asks to fetch a sample: run it once (Alt+Enter) and answer, then export"
+				}
+			}
+			if cerr := w.Close(); err == nil {
+				err = cerr
+			}
+			switch {
+			case err != nil:
+				os.Remove(file)
+				return "export failed: " + err.Error(), true
+			case stopped != "":
+				os.Remove(file)
+				return "export stopped: " + stopped, true
+			}
+			msg := fmt.Sprintf("sound → %s (%s, %ds, %.0f bpm", shortPath(file), strings.ToUpper(format), seconds, e.BPM())
+			if st, err := os.Stat(file); err == nil {
+				msg += ", " + size(st.Size())
+			}
+			msg += ")"
+			if len(warned) > 0 {
+				msg += " · " + warned[0]
+			}
+			return msg, len(warned) > 0
+		}()
+		a.later(msg, isErr)
+	}()
+}

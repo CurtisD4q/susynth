@@ -177,8 +177,18 @@ written when the editor saves the set): the master mixer, and each
 track's fader, mute and filter.
 .TP
 .BI \-o " FILE"
-The WAV file to write (default: the set's name with
+The file to write (default: the set's name with
 .BR .wav ).
+A name that ends in
+.B .flac
+or
+.B .mp3
+is written in that format: FLAC holds the same samples as the WAV in
+about half the room; an MP3 (192 kbit/s) is made by
+.BR ffmpeg (1)
+or
+.BR lame (1),
+one of which must be installed.
 .TP
 .BI \-seconds " N"
 How long to render (default 30).
