@@ -1,0 +1,71 @@
+package ui
+
+import (
+	"strings"
+
+	"github.com/susynth/susynth-glicol/internal/glicol"
+)
+
+// evalAlone (Alt+e) runs the chain the cursor is in alone: it, and the
+// chains it uses, as the editor has them now, while every other chain
+// plays on as it was last run (glicol.Alone). With nothing playing, it is
+// all that plays.
+func (a *App) evalAlone() {
+	now := a.ed.Text()
+	c, ok := glicol.Parse(now).ChainAt(min(a.ed.row, len(a.ed.lines)-1) + 1)
+	if !ok {
+		a.say("put the cursor in a chain to run it alone (Alt+Enter runs them all)", true)
+		return
+	}
+	before := ""
+	if a.seq.Running() {
+		before = a.lastRunText
+	}
+	code, with, ok := glicol.Alone(now, before, c.Name)
+	if !ok {
+		a.say(c.Name+" cannot be run alone: with a ; between chains, or a ` that runs over lines, one chain's lines cannot be told from the next's — Alt+Enter runs them all", true)
+		return
+	}
+	a.give(code, a.ed.row+1, false)
+	msg := c.Name
+	if len(with) > 0 {
+		msg += " (with " + strings.Join(with, ", ") + ")"
+	}
+	if before == "" {
+		msg += " runs alone — Alt+Enter runs every chain"
+	} else {
+		msg += " runs as it is now; the other chains play on as they were — Alt+Enter runs every chain"
+	}
+	a.say(msg, false)
+}
+
+// soloCursor (Alt+S) solos the chain the cursor is in, alone; again, it
+// clears the solo.
+func (a *App) soloCursor() {
+	id, name, ok := a.trackOnCursor()
+	if name == "" {
+		a.say("put the cursor in a chain to solo it", true)
+		return
+	}
+	if !ok {
+		a.say(":"+name+" is not playing — ^E runs it", true)
+		return
+	}
+	only := false // it is soloed, and nothing else is
+	for _, t := range a.eng.Snapshot().Tracks {
+		if t.Solo && t.ID != id {
+			only = false
+			break
+		}
+		if t.Solo {
+			only = true
+		}
+	}
+	a.eng.SetSolo(0)
+	if only {
+		a.say("solo cleared", false)
+		return
+	}
+	a.eng.SetSolo(id)
+	a.say(":"+name+" solo — Alt+S again clears it", false)
+}

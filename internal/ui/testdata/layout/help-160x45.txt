@@ -9,7 +9,7 @@
    KEYS ON EACH PAGE                                                                                   █ │     Code only                              Alt+r 0
    Sets                   ↑↓ select · Enter load · a add to the set list · n new · d delete (asks      █ │
    first)                                                                                              █ │   A NEW WINDOW
-   Recordings             ↑↓ select · Enter show the path · d delete (asks first)                      █ │     Tracks                                 Alt+v 1
+   Recordings             ↑↓ select · Enter show the path · d delete (asks first)                        │     Tracks                                 Alt+v 1
    Sounds                 ↑↓ select · ←→ fold a group · Enter plays its example (Glicol makes it,        │     Piano roll                             Alt+v 2
    beside the set) · i puts the example at the end of the set                                            │     Mixer                                  Alt+v 3
    Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │     Log                                    Alt+v 4
@@ -36,10 +36,10 @@
    differ                                                                                                │
    A change is heard from the next bar, so a new seq starts in step (Settings › Changes heard: at        │
    once).                                                                                                │
+   Alt+e                  run the cursor's chain alone: it (and the ~chains it uses) as it is now,       │
+   the others as they were last run; from silence, it is all that plays                                  │
    ^G                     stop; the next run starts from the top of the bar                              │
    ^P                     stop, or run the code again                                                    │
    ^R                     start / stop recording a WAV                                                   │
-   ^S  ^O                 save / open a set: its name in the sets folder, or a path to a .glicol         │
-   file anywhere (Tab completes)                                                                         │
   help  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                                                                                 no audio
 

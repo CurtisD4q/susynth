@@ -758,6 +758,10 @@ func (a *App) altKey(k key) {
 		a.say("theme: "+a.th.Name, false)
 	case k.r == 'a':
 		a.cycleAudio()
+	case k.r == 'e':
+		a.evalAlone()
+	case k.r == 'S':
+		a.soloCursor()
 	}
 }
 
@@ -822,6 +826,12 @@ func (a *App) eval(all bool) {
 	if all {
 		cursor = 0
 	}
+	a.give(a.ed.Text(), cursor, all)
+}
+
+// give gives Glicol code to run: the editor's, or what glicol.Alone makes
+// of it, which has the editor's lines on the editor's line numbers.
+func (a *App) give(code string, cursor int, all bool) {
 	a.errs = nil
 	if !a.seq.Running() {
 		a.linkTransport(true)
@@ -830,7 +840,7 @@ func (a *App) eval(all bool) {
 		a.eng.ResetRollSpans()
 	}
 	a.agains = 0
-	a.lastRunText = a.ed.Text()
+	a.lastRunText = code
 	a.lastRunID = a.seq.Run(a.lastRunText, cursor)
 	a.runStarted(a.lastRunID)
 	if !a.seq.IsReady() {

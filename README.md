@@ -249,6 +249,15 @@ and `60_62` is 60, a rest and 62, a third of a step each. **Changes heard** in S
 music: on the **next bar** (Glicol's own way, and the default, so a new `seq` is in step with
 the others) or **at once**, within a few milliseconds.
 
+**One chain alone:** `Alt+e` runs only the chain the cursor is in. It, and the `~chains` it
+uses, are taken as you have them now; every other chain plays on as it was last run, even
+if you have edited it since, and a chain you have just written does not start. So you can
+change three chains and bring them in one at a time. With nothing playing, `Alt+e` plays
+that chain by itself, to hear it before the rest. `Alt+Enter` runs every chain again.
+`Alt+S` solos the cursor's chain without running anything: the others go silent and keep
+their place, and `Alt+S` again brings them back. (Where chains share a line with `;`, or a
+`` ` `` runs over lines, one chain cannot be told from the next, and `Alt+e` says so.)
+
 **Live knobs:** put the cursor on a number and press `Ctrl+↑` / `Ctrl+↓` to nudge it
 (`Shift` for ten steps). While music plays, each nudge runs the code again. One `^Z` takes
 back a run of nudges. Where `Ctrl+↑` / `Ctrl+↓` are taken (macOS uses them for Mission
@@ -971,6 +980,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | key | action |
 |---|---|
 | `Alt+Enter` or `^E` | run the code: Glicol takes it all and changes the chains that differ |
+| `Alt+e` | run the cursor's chain alone: the other chains play on as they were last run |
 | `^G` | stop; the next run starts from the top of the bar |
 | `^P` | stop, or run the code again |
 | `^R` | record a WAV · `^S` / `^O` save / open a set (`.glicol`): a name, or a path anywhere (Tab completes) |
@@ -980,6 +990,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+u` then a number | mute / unmute that track |
 | `Alt+k` then a number | silence that track |
 | `Alt+s` then a number | solo that track (`0` clears solo) |
+| `Alt+S` | solo the chain the cursor is in, alone; again clears it |
 | `Alt+c` | the right-hand pane takes the keys; `Esc` gives them back |
 | `Alt+-` / `Alt+=` | level of the chain the cursor is in |
 | `Alt+,` / `Alt+.` | close / open a filter on the chain the cursor is in (`Alt+<` / `Alt+>`: big steps) |
