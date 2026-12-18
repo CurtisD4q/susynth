@@ -239,7 +239,7 @@ func TestAControlsMovesAreItsPoints(t *testing.T) {
 	if got := apply(t, r, err); strings.Contains(got, "filter") {
 		t.Error("not deleted")
 	}
-	for _, bad := range []Move{{Line: 1, Kind: "level", Name: "a"}, {Line: 2, Kind: "level", Name: "a", Value: 3}, {Line: 2, Kind: "filter", Name: "a", Value: 5}, {Line: 2, Kind: "level", Name: "a", Beat: -1}} {
+	for _, bad := range []Move{{Line: 1, Kind: "level", Name: "a"}, {Line: 2, Kind: "level", Name: "a", Value: 1.6}, {Line: 2, Kind: "filter", Name: "a", Value: 5}, {Line: 2, Kind: "level", Name: "a", Beat: -1}} {
 		if _, err := s.SetMove(bad); err == nil {
 			t.Errorf("set %+v", bad)
 		}

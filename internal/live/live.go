@@ -93,10 +93,12 @@ type Seq struct {
 	lastRunID    int
 	quiet        bool // running again for a recording: no "ran" note
 	midiMaps     []glicol.MidiMap
-	linkBPMSet   float64 // the tempo "// link bpm" last gave the session
-	mixCode      string  // while a set is mixed in: its code, without the old set's
-	mixOld       string  // while a set is mixed in: the code of the one going out
-	mixFresh     bool    // MixIn's run is still to come: the old set's chains are renamed in it
+	midiPlays    []string // the chains that play the notes that come in (// midi notes play)
+	liveBeats    float64  // how long a note played by hand is held (SetLiveLength)
+	linkBPMSet   float64  // the tempo "// link bpm" last gave the session
+	mixCode      string   // while a set is mixed in: its code, without the old set's
+	mixOld       string   // while a set is mixed in: the code of the one going out
+	mixFresh     bool     // MixIn's run is still to come: the old set's chains are renamed in it
 
 	stopped chan struct{} // closed when Start's loop has returned (see Wait)
 

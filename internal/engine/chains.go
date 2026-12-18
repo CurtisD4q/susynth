@@ -150,7 +150,54 @@ func (e *Engine) takeChains(n int, in []float32) (names []string, bufs [][]float
 		e.playChainNotes(notes)
 		e.noteLevels(names, bufs, notes, n)
 	}
+	// notes played by hand: on the chains that are heard, from this block
+	if len(e.byHand) > 0 {
+		var live []ChainNote
+		for _, cn := range e.byHand {
+			if slices.Contains(names, cn.Chain) {
+				live = append(live, cn)
+			}
+		}
+		e.byHand = e.byHand[:0]
+		e.playChainNotes(live)
+	}
 	return names, bufs
+}
+
+// LiveVoice is the voice of a note played by hand (LiveNote), on the piano
+// roll and to the outputs.
+const LiveVoice = "midi"
+
+// Instrument says what plays a heard chain's notes: "plugin" or "sfz" for
+// a chain that plays one, "glicol" for a chain of Glicol's own, and "" for
+// a chain that is not heard now.
+func (e *Engine) Instrument(chain string) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	switch {
+	case !slices.Contains(e.chainNames, chain):
+		return ""
+	case e.chainPlugs[chain].SFZ != nil:
+		return "sfz"
+	case e.chainInstrument(chain) != "":
+		return "plugin"
+	}
+	return "glicol"
+}
+
+// LiveNote plays a note by hand on a heard chain, from the next block: on
+// its plug-in or SFZ instrument, as hard as level (above 0, up to 1) and
+// held for seconds; on the piano roll; and to the outputs. It reports
+// whether the chain is heard. A chain of Glicol's own synths shows the
+// note and sends it out, and makes no sound of it here.
+func (e *Engine) LiveNote(chain string, note, level, seconds float64) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !slices.Contains(e.chainNames, chain) || note <= 0 || note > 127 || len(e.byHand) >= 64 {
+		return false
+	}
+	e.byHand = append(e.byHand, ChainNote{Chain: chain, Note: note, Voice: LiveVoice, Length: max(seconds, 0.02), Level: max(0.01, min(level, 1))})
+	return true
 }
 
 // playChainNotes puts the chains' notes on the piano roll, and sends them

@@ -97,7 +97,7 @@ var settingRows = [numSettings]settingRow{
 	setFetch:       {"Fetch samples from", "the sites a set may fetch samples from (a set for glicol.org can ask: addSampleFiles); you are asked the first time for each · Enter forgets them all"},
 	setAutoLoad:    {"Reopen last set", "load the set you were editing when susynth-glicol starts"},
 	setRollMotion:  {"Piano roll motion", "smooth slides the roll by eighths of a character; steps moves it a whole character at a time, for a font that draws part blocks with gaps"},
-	setPlayPage:    {"Play page", "code and a tool beside it (Tracks, the piano roll, the Mixer, the log, Sounds, Plug-ins, the arrangement or automation), or the code alone with the whole width · Alt+r 0 and Alt+r 1-8 do the same from the editor"},
+	setPlayPage:    {"Play page", "code and a tool beside it (Tracks, the piano roll, the Mixer, the log, Sounds, Plug-ins, the arrangement, automation or the MIDI device), or the code alone with the whole width · Alt+r 0 and Alt+r 1-9 do the same from the editor"},
 	setCores:       {"Glicol cores", "Glicol plays on one core; a set with more chains than one core plays easily is shared among this many, chains that use one another kept together · auto: as many as this computer has, up to four · used from the next time a set starts"},
 	setRefresh:     {"Screen refresh", "how often the screen redraws: 60 Hz is smoothest; 30 or 15 Hz is lighter on slow terminals"},
 	setViewTerm:    {"Viewer terminal", "what Alt+v opens a page's window in: auto finds yours (kitty, WezTerm, GNOME Terminal, Terminal…) · Enter to give your own, e.g. myterm -e {cmd}"},

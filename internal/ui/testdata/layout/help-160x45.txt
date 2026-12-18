@@ -8,16 +8,16 @@
    Shortcuts are Alt+key: hold Alt and press the key (on a Mac, set Option to act as Meta).            █ │     Plug-ins                               Alt+r 6
    KEYS ON EACH PAGE                                                                                   █ │     Arrangement                            Alt+r 7
    Sets                   ↑↓ select · Enter load · a add to the set list · n new · d delete (asks        │     Automation                             Alt+r 8
-   first) · o open a state file, and the set of its name beside it · s ask, or not, for a state          │     Code only                              Alt+r 0
-   file when a set has none                                                                              │
-   Recordings             ↑↓ select · Enter show the path · d delete (asks first)                        │   A NEW WINDOW
-   Sounds                 ↑↓ select · ←→ fold a group · Enter plays its example (Glicol makes it,        │     Tracks                                 Alt+v 1
-   beside the set) · i puts the example at the end of the set · the presets are whole sounds, and        │     Piano roll                             Alt+v 2
-   x deletes one of yours                                                                                │     Mixer                                  Alt+v 3
-   Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │     Log                                    Alt+v 4
-   Perform                Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder ·       │     Code                                   Alt+v 0
-   d remove                                                                                              │   a window takes its page's keys; q closes it
-   Help                   ↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the       │
+   first) · o open a state file, and the set of its name beside it · s ask, or not, for a state          │     MIDI device                            Alt+r 9
+   file when a set has none                                                                              │     Code only                              Alt+r 0
+   Recordings             ↑↓ select · Enter show the path · d delete (asks first)                        │
+   Sounds                 ↑↓ select · ←→ fold a group · Enter plays its example (Glicol makes it,        │   A NEW WINDOW
+   beside the set) · i puts the example at the end of the set · the presets are whole sounds, and        │     Tracks                                 Alt+v 1
+   x deletes one of yours                                                                                │     Piano roll                             Alt+v 2
+   Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │     Mixer                                  Alt+v 3
+   Perform                Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder ·       │     Log                                    Alt+v 4
+   d remove                                                                                              │     Code                                   Alt+v 0
+   Help                   ↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the       │   a window takes its page's keys; q closes it
    code, or opens a page in a window of its own                                                          │
    Mixer                  ←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100%        │
    · Tab the master's controls                                                                           │

@@ -1,6 +1,7 @@
 package glicol
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -16,11 +17,15 @@ import (
 //	// midi cc 1 channel 2 sets ~f 1 0 0 1 node 1, its number 0, from 0 to 1
 //	// midi note 36 next section           a pad moves the song on
 //	// midi note 37 toggles pad            a pad mutes and unmutes a chain
+//	// midi cc 20 level drums              a fader is a chain's level (100: as it is)
+//	// midi cc 21 filter bass              a fader opens and closes a chain's filter
+//	// midi notes play lead                the notes played are the chain's
 
 var (
-	bpmLinkLine = regexp.MustCompile(`^\s*//\s*bpm\s+link\s*$`)
-	linkBPMLine = regexp.MustCompile(`^\s*//\s*link\s+bpm\s+([0-9]*\.?[0-9]+)\s*$`)
-	midiLine    = regexp.MustCompile(`^\s*//\s*midi\s+(cc|note)\s+([0-9]+)(?:\s+channel\s+([0-9]+))?\s+(\S.*?)\s*$`)
+	bpmLinkLine  = regexp.MustCompile(`^\s*//\s*bpm\s+link\s*$`)
+	linkBPMLine  = regexp.MustCompile(`^\s*//\s*link\s+bpm\s+([0-9]*\.?[0-9]+)\s*$`)
+	midiPlayLine = regexp.MustCompile(`^\s*//\s*midi\s+notes\s+play\s+([a-z][a-z0-9_]*)\s*$`)
+	midiLine     = regexp.MustCompile(`^\s*//\s*midi\s+(cc|note)\s+([0-9]+)(?:\s+channel\s+([0-9]+))?\s+(\S.*?)\s*$`)
 )
 
 // FollowsLink reports whether code says // bpm link: its tempo is the Link
@@ -38,7 +43,8 @@ type MidiMap struct {
 	CC      bool // a control change; else a note
 	Number  int
 	Channel int // 1 to 16; 0: any
-	// Do is "sets", "next", "previous", "section", "hold" or "toggles".
+	// Do is "sets", "level", "filter", "next", "previous", "section",
+	// "hold" or "toggles".
 	Do          string
 	Chain       string // sets, toggles
 	Node, Param int    // sets
@@ -51,7 +57,39 @@ type MidiMap struct {
 // MidiMaps are what code has MIDI do.
 func MidiMaps(code string) []MidiMap { return slices.Clone(Parse(code).MidiMaps) }
 
+// MidiPlay is a chain that plays the notes that come in by MIDI.
+type MidiPlay struct {
+	Chain string
+	Line  int
+}
+
+// Text is what the map does, as its line says it after the note or cc.
+func (m MidiMap) Text() string {
+	num := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+	switch m.Do {
+	case "sets":
+		at := ""
+		if m.Node != 0 || m.Param != 0 {
+			at = " " + strconv.Itoa(m.Node)
+			if m.Param != 0 {
+				at += " " + strconv.Itoa(m.Param)
+			}
+		}
+		return "sets " + m.Chain + at + " " + num(m.From) + " " + num(m.To)
+	case "level", "filter", "toggles":
+		return m.Do + " " + m.Chain
+	case "next", "previous":
+		return m.Do + " section"
+	case "section":
+		return "section " + m.Section
+	}
+	return m.Do
+}
+
 func (s *Set) readMidi() {
+	for _, c := range s.Said(KindMidiPlay) {
+		s.MidiPlays = append(s.MidiPlays, MidiPlay{Chain: c.m[1], Line: c.Line})
+	}
 	for _, c := range s.Said(KindMidi) {
 		m := c.m
 		mm := MidiMap{CC: m[1] == "cc", Line: c.Line}
@@ -92,8 +130,13 @@ func (s *Set) readMidi() {
 			mm.Do = "hold"
 		case len(f) == 2 && f[0] == "toggles":
 			mm.Do, mm.Chain = "toggles", f[1]
+		case len(f) == 2 && (f[0] == "level" || f[0] == "filter"):
+			mm.Do, mm.Chain = f[0], f[1]
+			if !mm.CC {
+				mm.Bad = "a " + f[0] + " is moved by a cc (a fader or a knob), not by a note"
+			}
 		default:
-			mm.Bad = "after the note or cc: sets ~chain FROM TO, next section, previous section, section NAME, hold, or toggles CHAIN"
+			mm.Bad = "after the note or cc: sets ~chain FROM TO, level CHAIN, filter CHAIN, next section, previous section, section NAME, hold, or toggles CHAIN"
 		}
 		if mm.Channel < 0 || mm.Channel > 16 {
 			mm.Bad = "a MIDI channel is 1 to 16"
@@ -113,11 +156,85 @@ func (s *Set) controlMistakes() []Mistake {
 			out = append(out, Mistake{m.Line, "midi: " + m.Bad})
 		case m.Do == "sets" && !s.has(m.Chain) && !s.has("~"+m.Chain):
 			out = append(out, Mistake{m.Line, "midi: no chain called " + m.Chain + " to set"})
-		case m.Do == "toggles" && !s.Hears(m.Chain):
+		case (m.Do == "toggles" || m.Do == "level" || m.Do == "filter") && !s.Hears(m.Chain):
 			out = append(out, Mistake{m.Line, "midi: " + chainMissing(m.Chain)})
 		case m.Do == "section" && s.Song.Index(m.Section) < 0:
 			out = append(out, Mistake{m.Line, "midi: the song has no section called " + m.Section})
 		}
 	}
+	for _, p := range s.MidiPlays {
+		if !s.Hears(p.Chain) {
+			out = append(out, Mistake{p.Line, "midi: " + chainMissing(p.Chain)})
+		}
+	}
 	return out
+}
+
+// SetMidi has a MIDI note or control do something, in a line of its own:
+// "level drums", "next section", "sets ~cut 200 4000" and so on, as a
+// // midi line has it. The line that says what it did before is written
+// over; a new one goes under the set's last midi line, or at its end.
+// what "" takes the line out.
+func (s *Set) SetMidi(cc bool, number int, what string) (*Rewrite, error) {
+	kind := "note"
+	if cc {
+		kind = "cc"
+	}
+	line := "// midi " + kind + " " + strconv.Itoa(number) + " " + strings.TrimSpace(what)
+	r := s.Rewrite()
+	at, last := 0, 0
+	for _, m := range s.MidiMaps {
+		last = max(last, m.Line)
+		if m.CC == cc && m.Number == number && m.Channel == 0 && at == 0 {
+			at = m.Line
+		}
+	}
+	if strings.TrimSpace(what) == "" {
+		if at > 0 {
+			r.Delete(at)
+		}
+		return r, nil
+	}
+	got := Parse(line + "\n" + strings.Join(s.Lines, "\n"))
+	if len(got.MidiMaps) == 0 {
+		return nil, fmt.Errorf("%s", howMidi)
+	}
+	for _, ms := range got.controlMistakes() {
+		if ms.Line == 1 {
+			return nil, fmt.Errorf("%s", ms.Text)
+		}
+	}
+	for _, p := range s.MidiPlays {
+		last = max(last, p.Line)
+	}
+	switch {
+	case at > 0:
+		r.SetLine(at, line)
+	case last > 0:
+		r.after(last, line)
+	default:
+		r.Append(true, line)
+	}
+	return r, nil
+}
+
+// SetMidiPlay has the chain called name play the notes that come in by
+// MIDI, in a line above it; on false it takes that line out.
+func (s *Set) SetMidiPlay(name string, on bool) (*Rewrite, error) {
+	if !s.Hears(name) {
+		return nil, fmt.Errorf("%s", chainMissing(name))
+	}
+	r := s.Rewrite()
+	for _, p := range s.MidiPlays {
+		if p.Chain == name {
+			if !on {
+				r.Delete(p.Line)
+			}
+			return r, nil
+		}
+	}
+	if on {
+		r.AboveChain(name, "// midi notes play "+name)
+	}
+	return r, nil
 }

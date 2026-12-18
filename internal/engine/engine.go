@@ -223,6 +223,7 @@ type Engine struct {
 	gate, gateNext map[string]bool
 	gateAt         int64
 	gateSet        bool
+	byHand         []ChainNote // notes played by hand, for the next block (LiveNote)
 	// a tempo that begins on a sample not yet made (SetBPMAt)
 	bpmNext float64
 	bpmAt   int64

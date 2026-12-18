@@ -38,6 +38,7 @@ const (
 	KindVel        Kind = "vel"         // groove.go
 	KindLen        Kind = "len"         // groove.go
 	KindSecTempo   Kind = "sectempo"    // song.go
+	KindMidiPlay   Kind = "midiplay"    // control.go
 	KindSecKey     Kind = "seckey"      // song.go
 )
 
@@ -74,6 +75,7 @@ var commentKinds = []struct {
 	{KindVel, velLine},
 	{KindLen, lenLine},
 	{KindSecTempo, secTempoLine},
+	{KindMidiPlay, midiPlayLine},
 	{KindSecKey, secKeyLine},
 }
 
@@ -147,6 +149,10 @@ func (s *Set) understood(text string) bool {
 			if s.has(c.m[1]) {
 				return true
 			}
+		case KindMidiPlay:
+			if s.Hears(c.m[1]) {
+				return true
+			}
 		case KindSecTempo, KindSecKey:
 			if s.Song.Index(c.m[1]) >= 0 {
 				return true
@@ -195,7 +201,7 @@ const (
 	howMove    = "a move reads // move BEAT level|filter|mute|mixer NAME VALUE, then over BEATS if it glides (mute: on or off)"
 	howSet     = "a control is set by // set \"PLUG-IN\" \"CONTROL\" NUMBER"
 	howTake    = "// record \\NAME 4 beats, and // fit \\NAME 4 beats (tones, for a melody)"
-	howMidi    = "// midi cc NUMBER or // midi note NUMBER (then channel 1 to 16, if only one), then sets ~chain FROM TO, next section, previous section, section NAME, hold, or toggles CHAIN"
+	howMidi    = "// midi cc NUMBER or // midi note NUMBER (then channel 1 to 16, if only one), then sets ~chain FROM TO, level CHAIN, filter CHAIN, next section, previous section, section NAME, hold, or toggles CHAIN · // midi notes play CHAIN"
 )
 
 // nearlySaid are the comments that begin as one that says something and

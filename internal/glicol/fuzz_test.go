@@ -62,6 +62,19 @@ func FuzzReadingAnyText(f *testing.F) {
 		if r, _, err := s.AddSection(0); err == nil {
 			_ = r.Text()
 		}
+		for _, what := range []string{"level a", "next section", "sets ~a 0 1", ""} {
+			if r, err := s.SetMidi(true, 20, what); err == nil {
+				_ = r.Text()
+			}
+		}
+		for _, m := range s.MidiMaps {
+			_ = m.Text()
+		}
+		for _, c := range s.Heard {
+			if r, err := s.SetMidiPlay(c, len(c)%2 == 0); err == nil {
+				_ = r.Text()
+			}
+		}
 		for _, target := range s.Targets() {
 			on := s.MovesOn(target)
 			_, _ = ValueAt(on, 3)

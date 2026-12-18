@@ -35,7 +35,9 @@ type Set struct {
 	Takes    []Take
 	Fits     []Fit
 	MidiMaps []MidiMap
-	Master   *Mastering // // master -14 lufs; nil: the set names no loudness
+	// MidiPlays are the chains that play the notes that come in by MIDI.
+	MidiPlays []MidiPlay
+	Master    *Mastering // // master -14 lufs; nil: the set names no loudness
 	// Vels and Lens are how hard each note of a chain is played (above 0,
 	// up to 1) and how long it is held (beats), in turn, by the chain's
 	// name: // lead vel 127 80, // lead len 0.5 1. A 0 leaves a note as it is.

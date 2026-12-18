@@ -16,6 +16,8 @@ func paneText(a *App, w, h int) string {
 		a.drawArrange(f, w, h)
 	case sideAutomation:
 		a.drawAutomation(f, w, h)
+	case sideDevice:
+		a.drawDevice(f, w, h)
 	}
 	var b strings.Builder
 	for y := 0; y < h; y++ {

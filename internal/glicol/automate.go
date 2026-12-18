@@ -95,8 +95,8 @@ func checkMove(m Move) error {
 		return fmt.Errorf("a move's beat is 0 or more")
 	case m.Over < 0 || m.Over > 1e5:
 		return fmt.Errorf("a glide is 0 beats or more")
-	case m.Kind == "level" && (m.Value < 0 || m.Value > 2):
-		return fmt.Errorf("a level is from 0 to 2 (1 is as the chain is)")
+	case m.Kind == "level" && (m.Value < 0 || m.Value > 1.5):
+		return fmt.Errorf("a level is from 0 to 1.5 (1 is as the chain is)")
 	case m.Kind == "filter" && (m.Value < 20 || m.Value > 20000):
 		return fmt.Errorf("a filter is from 20 to 20000 Hz")
 	}

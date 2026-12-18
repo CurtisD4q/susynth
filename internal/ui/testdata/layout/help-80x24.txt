@@ -8,17 +8,17 @@
    Alt+f  /  Alt+b        next / previous        │     Plug-ins       Alt+r 6
    page                                          │     Arrangement    Alt+r 7
    Esc                    from any page,         │     Automation     Alt+r 8
-   back to Play                                  │     Code only      Alt+r 0
-   Shortcuts are Alt+key: hold Alt and           │
-   press the key (on a Mac, set Option to        │   A NEW WINDOW
-   act as Meta).                                 │     Tracks         Alt+v 1
-   KEYS ON EACH PAGE                             │     Piano roll     Alt+v 2
-   Sets                   ↑↓ select ·            │     Mixer          Alt+v 3
-   Enter load · a add to the set list · n        │     Log            Alt+v 4
-   new · d delete (asks first) · o open a        │     Code           Alt+v 0
-   state file, and the set of its name           │   a window takes its
-   beside it · s ask, or not, for a state        │   page's keys; q
-   file when a set has none                      │   closes it
-   Recordings             ↑↓ select ·            │
+   back to Play                                  │     MIDI device    Alt+r 9
+   Shortcuts are Alt+key: hold Alt and           │     Code only      Alt+r 0
+   press the key (on a Mac, set Option to        │
+   act as Meta).                                 │   A NEW WINDOW
+   KEYS ON EACH PAGE                             │     Tracks         Alt+v 1
+   Sets                   ↑↓ select ·            │     Piano roll     Alt+v 2
+   Enter load · a add to the set list · n        │     Mixer          Alt+v 3
+   new · d delete (asks first) · o open a        │     Log            Alt+v 4
+   state file, and the set of its name           │     Code           Alt+v 0
+   beside it · s ask, or not, for a state        │   a window takes its
+   file when a set has none                      │   page's keys; q
+   Recordings             ↑↓ select ·            │   closes it
   help  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                 no audio
 

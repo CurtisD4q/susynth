@@ -397,7 +397,7 @@ func (a *App) badges() []mint.Badge {
 	}
 	if a.page == pagePlay && a.cfg.CodeOnly {
 		// the editor alone: how to bring a tool back
-		out = append(out, mint.Badge{Text: "code only · Alt+r 1-8 a tool", Short: "code only", Kind: mint.BadgeIdle})
+		out = append(out, mint.Badge{Text: "code only · Alt+r 1-9 a tool", Short: "code only", Kind: mint.BadgeIdle})
 	}
 	// the quietest, and the first to go: where the sound goes
 	out = append(out, mint.Badge{Text: a.sinkName(), Kind: mint.BadgeIdle})
@@ -543,6 +543,8 @@ func (a *App) drawSidePane(f *frame, w, h int) (int, int) {
 		a.drawArrange(f, w, h)
 	case sideAutomation:
 		a.drawAutomation(f, w, h)
+	case sideDevice:
+		a.drawDevice(f, w, h)
 	default:
 		a.drawTracks(f, 0, 0, w, h, v, a.sidePlace())
 	}

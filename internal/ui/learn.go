@@ -81,17 +81,13 @@ func (a *App) bind(channel, control int, target string) {
 // learn waits for the next control that moves, to tie it to target; asked
 // again for the same thing, it stops waiting.
 func (a *App) learn(target string) {
-	if a.midiIn == nil {
-		a.say("MIDI input is off: turn it on in Settings (all devices), then l learns a knob", true)
-		return
-	}
 	if a.learning == target {
 		a.learning = ""
 		a.say("not learning", false)
 		return
 	}
 	a.learning = target
-	a.say("move a knob or fader on your controller to tie it to "+targetName(target)+" · l again cancels", false)
+	a.say("move a fader of the MIDI device (Alt+K), or a knob on a controller, to tie it to "+targetName(target)+" · l again cancels", false)
 }
 
 // forget drops what was learnt for a target.

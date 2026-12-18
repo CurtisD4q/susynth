@@ -97,6 +97,7 @@ type App struct {
 	presetChain string // the chain Alt+Z is to save as a preset
 	arr         arrangePane
 	arrSection  string // the section a prompt of the arrangement is about
+	vd          vdevice
 	auto        autoPane
 	autoLine    int    // the line of the point a prompt of the automation editor is about
 	exportFile  string // the file Alt+X is to write the sound to
@@ -507,7 +508,7 @@ func (a *App) handleKey(k key) {
 			case sideTracks:
 				a.tracksKey(k)
 				return
-			case sideMixer, sideSounds, sidePlugins, sideArrange, sideAutomation:
+			case sideMixer, sideSounds, sidePlugins, sideArrange, sideAutomation, sideDevice:
 				a.sideToolKey(k)
 				return
 			}
@@ -797,6 +798,8 @@ func (a *App) altKey(k key) {
 		a.transpose(1)
 	case k.r == 'D':
 		a.transpose(-1)
+	case k.r == 'K':
+		a.showDevice()
 	case k.r == 'A':
 		a.showArrange()
 	case k.r == 'W':
@@ -1136,6 +1139,8 @@ func (a *App) finishPrompt(kind, name string) {
 		a.arrangeTyped(kind, name)
 	case "autoadd", "autopoint":
 		a.autoTyped(kind, name)
+	case "vdmap", "vdplay":
+		a.deviceTyped(kind, name)
 	case "groove":
 		a.writeGroove(name)
 	case "note":

@@ -17,11 +17,13 @@ func (nopCloser) Close() error { return nil }
 func TestMidiLearn(t *testing.T) {
 	a, f := plugApp(t)
 	a.midiCC = make(chan midi.Message, 16)
-	// with MIDI input off there is nothing to learn from
+	// with no controller plugged in it learns all the same: the MIDI
+	// device (Alt+K) has faders to learn from
 	a.learn("master")
-	if a.learning != "" {
-		t.Fatal("learning without MIDI input")
+	if a.learning != "master" {
+		t.Fatal("not learning without a controller")
 	}
+	a.learn("master") // asked again, it stops waiting
 	var in io.Closer = nopCloser{}
 	a.midiIn = in
 

@@ -32,6 +32,7 @@ var sideTools = []sideTool{
 	{sidePlugins, "Plug-ins", true},
 	{sideArrange, "Arrangement", true},
 	{sideAutomation, "Automation", true},
+	{sideDevice, "MIDI device", true},
 }
 
 func toolOf(s sidePane) (int, sideTool) {
@@ -101,14 +102,14 @@ func (a *App) sideKey(k key) {
 func (a *App) setCodeOnly(on bool) {
 	if a.cfg.CodeOnly == on {
 		if on {
-			a.say("code only · Alt+r 1-8 brings a tool back", false)
+			a.say("code only · Alt+r 1-9 brings a tool back", false)
 		}
 		return
 	}
 	a.cfg.CodeOnly, a.tp.focus = on, false
 	a.saveConfig()
 	if on {
-		a.say("code only · Alt+r 1-8 brings a tool back", false)
+		a.say("code only · Alt+r 1-9 brings a tool back", false)
 	}
 }
 
@@ -150,6 +151,9 @@ func (a *App) sideToolKey(k key) {
 	case sideAutomation:
 		a.autoKey(k)
 		return
+	case sideDevice:
+		a.deviceKey(k)
+		return
 	}
 	switch {
 	case k.kind == kEsc:
@@ -179,6 +183,8 @@ func (a *App) sideHints() string {
 		return arrangeHints
 	case sideAutomation:
 		return autoHints
+	case sideDevice:
+		return vdHints
 	case sideMixer:
 		return "arrows move  u mute  s solo  , . filter  0 unity  Tab master  Esc back"
 	case sideSounds:

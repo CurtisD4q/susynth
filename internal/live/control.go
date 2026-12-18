@@ -1,8 +1,11 @@
 package live
 
 import (
+	"math"
 	"strconv"
 	"time"
+
+	"github.com/susynth/susynth-glicol/internal/engine"
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
 )
@@ -11,9 +14,13 @@ import (
 // and of MIDI (// midi …) as it runs.
 func (s *Seq) useControl(code string) {
 	maps := glicol.MidiMaps(code)
+	var plays []string
+	for _, p := range glicol.Parse(code).MidiPlays {
+		plays = append(plays, p.Chain)
+	}
 	l, _ := s.session()
 	s.mu.Lock()
-	s.midiMaps = maps
+	s.midiMaps, s.midiPlays = maps, plays
 	last := s.linkBPMSet
 	s.mu.Unlock()
 	if glicol.FollowsLink(code) && l == nil {
@@ -44,8 +51,18 @@ func (s *Seq) MidiIn(kind string, ch int, vals []int) {
 		return // a note's end, and anything else, does nothing
 	}
 	s.mu.Lock()
-	maps := s.midiMaps
+	maps, plays, beats := s.midiMaps, s.midiPlays, s.liveBeats
 	s.mu.Unlock()
+	// a note plays the chains that play what comes in (// midi notes play
+	// CHAIN), but for the drum channel's, which are pads
+	if !cc && ch != DrumChannel {
+		if beats <= 0 {
+			beats = 0.5
+		}
+		for _, chain := range plays {
+			s.Eng.LiveNote(chain, float64(vals[0]), float64(vals[1])/127, beats*60/s.Eng.BPM())
+		}
+	}
 	for _, m := range maps {
 		if m.Bad != "" || m.CC != cc || m.Number != vals[0] || (m.Channel != 0 && m.Channel != ch) {
 			continue
@@ -54,6 +71,14 @@ func (s *Seq) MidiIn(kind string, ch int, vals []int) {
 		case "sets":
 			v := m.From + (m.To-m.From)*float64(vals[1])/127
 			s.feed.send(send{chain: m.Chain, node: m.Node, param: m.Param, value: v})
+		case "level": // 100 is the chain as it is
+			s.Eng.Schedule(engine.Hit{At: s.Eng.Rendered(), TrackCtl: &engine.TrackCtl{Name: m.Chain, Op: "level", Value: float64(vals[1]) / 100}})
+		case "filter": // 127 is open; below it, from 20 kHz down to 100 Hz
+			hz := 0.0
+			if vals[1] < 127 {
+				hz = 100 * math.Pow(200, float64(vals[1])/126)
+			}
+			s.Eng.Schedule(engine.Hit{At: s.Eng.Rendered(), TrackCtl: &engine.TrackCtl{Name: m.Chain, Op: "filter", Value: hz}})
 		case "next", "previous":
 			s.midiSaid(m, s.GotoSection(m.Do, false))
 		case "section":
@@ -68,6 +93,18 @@ func (s *Seq) MidiIn(kind string, ch int, vals []int) {
 			}
 		}
 	}
+}
+
+// DrumChannel is the MIDI channel of pads and drums: its notes do what
+// the set's // midi note lines say, and are not played as notes.
+const DrumChannel = 10
+
+// SetLiveLength says how long a note played by hand is held, in beats: a
+// terminal's keys say when they go down and not when they come up.
+func (s *Seq) SetLiveLength(beats float64) {
+	s.mu.Lock()
+	s.liveBeats = beats
+	s.mu.Unlock()
 }
 
 // midiSaid says why what a MIDI note or control asked of the song was not

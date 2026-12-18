@@ -1,0 +1,401 @@
+package ui
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/live"
+	"github.com/susynth/susynth-glicol/internal/midi"
+)
+
+// The virtual MIDI device is a controller in the pane beside the code: a
+// keyboard on the letter keys, eight pads and eight faders. It needs
+// nothing outside the program. What it sends are MIDI messages, taken in
+// where a real controller's are (midiGot), so the set's // midi lines say
+// what its pads and faders do, MIDI learn ties a fader to a strip or a
+// plug-in's control, and // midi notes play CHAIN says what its keys play.
+
+// The device's MIDI numbers: its keys play on channel 1, its pads are
+// notes 36 to 43 on the drum channel, and its faders are controls 20 to 27.
+const (
+	vdPads, vdFaders = 8, 8
+	vdPadNote        = 36
+	vdFaderCC        = 20
+	vdKeyChannel     = 1
+)
+
+// vdKeys are the letter keys as a piano: the home row is the white keys
+// from C, the row above the black ones.
+const vdKeys = "awsedftgyhujkolp;"
+
+// vdLengths are the lengths a note played can have, in beats: a terminal
+// says when a key goes down and not when it comes up.
+var vdLengths = []float64{0.25, 0.5, 1, 2, 4}
+
+// vdevice is the virtual device as it stands.
+type vdevice struct {
+	octave   int // of the key a: 4 is middle C
+	velocity int
+	length   int // into vdLengths
+	sel      int // the pad (0-7) or fader (8-15) under the cursor
+	faders   [vdFaders]int
+	last     string // the last note played, to show
+	lastKey  rune
+	started  bool
+}
+
+const vdHints = "letters play  z x octave  c v velocity  b n length  1-8 pads  ←→ choose  ↑↓ move  ⏎ what it does  m keys play…  Esc back"
+
+func (a *App) vdInit() {
+	if a.vd.started {
+		return
+	}
+	a.vd = vdevice{octave: 4, velocity: 100, length: 1, sel: vdPads, started: true}
+	for i := range a.vd.faders {
+		a.vd.faders[i] = 100
+	}
+}
+
+// showDevice (Alt+K) puts the virtual MIDI device in the pane and gives it
+// the keys.
+func (a *App) showDevice() {
+	if a.page != pagePlay {
+		a.gotoPage(pagePlay)
+	}
+	a.vdInit()
+	a.setCodeOnly(false)
+	a.side, a.tp.focus = sideDevice, true
+	set := glicol.Parse(a.ed.Text())
+	switch {
+	case len(set.MidiPlays) == 0:
+		a.say("the MIDI device has the keys: the letters are a piano · m says which chain they play · Esc gives the keys back", false)
+	default:
+		a.say("the MIDI device has the keys: the letters play "+a.vdPlays(set)+" · Esc gives them back", false)
+	}
+}
+
+// vdPlays names the chains the keys play.
+func (a *App) vdPlays(set *glicol.Set) string {
+	var names []string
+	for _, p := range set.MidiPlays {
+		names = append(names, p.Chain)
+	}
+	return strings.Join(names, " and ")
+}
+
+// vdSend is the device sending a MIDI message: it is taken in as one from
+// a controller is.
+func (a *App) vdSend(kind string, channel int, values ...int) {
+	a.midiGot("susynth-glicol", midi.Message{Kind: kind, Channel: channel, Values: values})
+}
+
+var noteNames = []string{"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}
+
+func noteName(n int) string { return noteNames[n%12] + strconv.Itoa(n/12-1) }
+
+// vdNote plays the note of a letter key.
+func (a *App) vdNote(r rune) {
+	i := strings.IndexRune(vdKeys, r)
+	note := 12*(a.vd.octave+1) + i
+	if note < 0 || note > 127 {
+		a.say(fmt.Sprintf("octave %d has no such key: a MIDI note is from 0 to 127", a.vd.octave), true)
+		return
+	}
+	a.vd.last, a.vd.lastKey = noteName(note), r
+	set := glicol.Parse(a.ed.Text())
+	if len(set.MidiPlays) == 0 {
+		a.say(noteName(note)+" plays nothing yet: m says which chain the keys play (// midi notes play CHAIN)", false)
+		return
+	}
+	if a.seq == nil || !a.seq.Running() {
+		a.say(noteName(note)+": the set is not playing — Alt+Enter runs it, and the keys play "+a.vdPlays(set), false)
+		return
+	}
+	a.seq.SetLiveLength(vdLengths[a.vd.length])
+	a.vdSend("note_on", vdKeyChannel, note, a.vd.velocity)
+	// what is not heard, and why
+	var silent []string
+	for _, p := range set.MidiPlays {
+		switch a.eng.Instrument(p.Chain) {
+		case "":
+			silent = append(silent, p.Chain+" is not playing (run the set again)")
+		case "glicol":
+			silent = append(silent, p.Chain+" is one of Glicol's own synths, which the keys do not sound yet: a chain that plays a plug-in or an sfz instrument does")
+		}
+	}
+	if len(silent) > 0 {
+		a.say(noteName(note)+" · "+strings.Join(silent, " · "), false)
+		return
+	}
+	a.say(fmt.Sprintf("%s · velocity %d", noteName(note), a.vd.velocity), false)
+}
+
+// vdMapOf is what the set has a pad or fader of the device do, and whether
+// it says.
+func vdMapOf(set *glicol.Set, sel int) (glicol.MidiMap, bool) {
+	cc, number := sel >= vdPads, vdPadNote+sel
+	if cc {
+		number = vdFaderCC + sel - vdPads
+	}
+	for _, m := range set.MidiMaps {
+		if m.CC == cc && m.Number == number && m.Bad == "" && (m.Channel == 0 || cc && m.Channel == vdKeyChannel || !cc && m.Channel == live.DrumChannel) {
+			return m, true
+		}
+	}
+	return glicol.MidiMap{}, false
+}
+
+// vdLearnt is what MIDI learn has tied a fader to, "" for nothing.
+func (a *App) vdLearnt(fader int) string {
+	for _, b := range a.cfg.MidiMap {
+		if b.Channel == vdKeyChannel && b.Control == vdFaderCC+fader {
+			return targetName(b.Target)
+		}
+	}
+	return ""
+}
+
+func (a *App) drawDevice(f *frame, w, h int) {
+	a.vdInit()
+	th := a.th
+	v := &a.vd
+	head := style{fg: th.Pane.fg, bg: th.Base.bg, bold: true}
+	set := glicol.Parse(a.ed.Text())
+	plays := "nothing yet (m)"
+	if len(set.MidiPlays) > 0 {
+		plays = a.vdPlays(set)
+	}
+	f.text(0, 0, "MIDI DEVICE · keys play "+plays, head, w)
+	length := strconv.FormatFloat(vdLengths[v.length], 'f', -1, 64)
+	f.text(0, 1, fmt.Sprintf("octave %d · velocity %d · held %s beats", v.octave, v.velocity, length), th.Muted, w)
+	// the keyboard: black keys above, white below, each with its letter
+	black := []rune("  w e   t y u   o p")
+	white := []rune("a s d f g h j k l ;")
+	for i, row := range [][]rune{black, white} {
+		y := 3 + i
+		if y >= h {
+			break
+		}
+		for x, r := range row {
+			if r == ' ' || 1+2*x >= w {
+				continue
+			}
+			st := style{fg: th.Text.fg, bg: th.Base.bg}
+			if i == 0 {
+				st.fg = th.Muted.fg
+			}
+			if r == v.lastKey {
+				st = th.CursorRow
+			}
+			f.text(1+2*x, y, "["+string(r)+"]", st, 3)
+		}
+	}
+	if 5 < h {
+		from, to := 12*(v.octave+1), 12*(v.octave+1)+len(vdKeys)-1
+		line := fmt.Sprintf(" %s to %s", noteName(max(from, 0)), noteName(min(to, 127)))
+		if v.last != "" {
+			line += " · last " + v.last
+		}
+		f.text(0, 5, line, th.Muted, w)
+	}
+	row := func(y, sel int, label, does string, bar int) {
+		if y >= h {
+			return
+		}
+		st := style{fg: th.Text.fg, bg: th.Base.bg}
+		if sel == v.sel && a.tp.focus {
+			st = th.CursorRow
+			f.fill(0, y, w, 1, st)
+		}
+		x := f.text(1, y, label, st, w-1)
+		if bar >= 0 {
+			const cells = 10
+			full := (bar*cells + 63) / 127
+			x = f.text(x+1, y, strings.Repeat("█", full)+strings.Repeat("░", cells-full)+fmt.Sprintf(" %3d", bar), style{fg: th.Pane.fg, bg: st.bg}, w-x-1)
+		}
+		ds := style{fg: th.Muted.fg, bg: st.bg}
+		if does != "" && does != "—" {
+			ds.fg = st.fg
+		}
+		f.text(x+2, y, does, ds, w-x-2)
+	}
+	if 7 < h {
+		f.text(0, 7, "PADS", head, w)
+	}
+	for i := 0; i < vdPads; i++ {
+		does := "—"
+		if m, ok := vdMapOf(set, i); ok {
+			does = m.Text()
+		}
+		row(8+i, i, fmt.Sprintf("%d", i+1), does, -1)
+	}
+	if 17 < h {
+		f.text(0, 17, "FADERS", head, w)
+	}
+	for i := 0; i < vdFaders; i++ {
+		does := "—"
+		if m, ok := vdMapOf(set, vdPads+i); ok {
+			does = m.Text()
+		} else if t := a.vdLearnt(i); t != "" {
+			does = t + " (learnt)"
+		}
+		row(18+i, vdPads+i, fmt.Sprintf("%d", i+1), does, v.faders[i])
+	}
+}
+
+// deviceKey is a key while the virtual MIDI device has the keys.
+func (a *App) deviceKey(k key) {
+	a.vdInit()
+	switch {
+	case k.kind == kEsc:
+		a.tp.focus = false
+		a.say("keys back to the editor", false)
+		return
+	case k.kind == kCtrl:
+		a.ctrlKey(k.r)
+		return
+	}
+	v := &a.vd
+	isRune := func(rs string) bool { return k.kind == kRune && !k.alt && strings.ContainsRune(rs, k.r) }
+	fader := v.sel - vdPads
+	moveFader := func(d int) {
+		if fader < 0 {
+			return
+		}
+		v.faders[fader] = max(0, min(127, v.faders[fader]+d))
+		a.vdSend("control_change", vdKeyChannel, vdFaderCC+fader, v.faders[fader])
+		a.pollMidi() // what was learnt moves now, not with the next frame
+		does := "moves nothing yet: Enter says what, or l on the Mixer learns it"
+		if m, ok := vdMapOf(glicol.Parse(a.ed.Text()), v.sel); ok {
+			does = m.Text()
+		} else if t := a.vdLearnt(fader); t != "" {
+			does = t
+		}
+		a.say(fmt.Sprintf("fader %d at %d · %s", fader+1, v.faders[fader], does), false)
+	}
+	hitPad := func(i int) {
+		v.sel = i
+		m, ok := vdMapOf(glicol.Parse(a.ed.Text()), i)
+		if !ok {
+			a.say(fmt.Sprintf("pad %d does nothing yet: Enter says what (next section · section NAME · hold · toggles CHAIN)", i+1), false)
+			return
+		}
+		if a.seq == nil || !a.seq.Running() {
+			a.say(fmt.Sprintf("pad %d (%s): the set is not playing — Alt+Enter runs it", i+1, m.Text()), false)
+			return
+		}
+		a.vdSend("note_on", live.DrumChannel, vdPadNote+i, 127)
+		a.say(fmt.Sprintf("pad %d · %s", i+1, m.Text()), false)
+	}
+	switch {
+	case k.kind == kRune && !k.alt && strings.ContainsRune(vdKeys, k.r):
+		a.vdNote(k.r)
+	case isRune("zx"):
+		v.octave = max(-1, min(8, v.octave+map[rune]int{'z': -1, 'x': 1}[k.r]))
+		a.say(fmt.Sprintf("octave %d: a is %s", v.octave, noteName(12*(v.octave+1))), false)
+	case isRune("cv"):
+		v.velocity = max(1, min(127, v.velocity+map[rune]int{'c': -10, 'v': 10}[k.r]))
+		a.say(fmt.Sprintf("velocity %d", v.velocity), false)
+	case isRune("bn"):
+		v.length = max(0, min(len(vdLengths)-1, v.length+map[rune]int{'b': -1, 'n': 1}[k.r]))
+		a.say("a note is held "+strconv.FormatFloat(vdLengths[v.length], 'f', -1, 64)+" beats", false)
+	case k.kind == kRune && !k.alt && k.r >= '1' && k.r <= '8':
+		hitPad(int(k.r - '1'))
+	case k.kind == kLeft:
+		v.sel = max(v.sel-1, 0)
+	case k.kind == kRight:
+		v.sel = min(v.sel+1, vdPads+vdFaders-1)
+	case k.kind == kUp && fader >= 0:
+		moveFader(4)
+	case k.kind == kDown && fader >= 0:
+		moveFader(-4)
+	case k.kind == kPgUp:
+		moveFader(16)
+	case k.kind == kPgDn:
+		moveFader(-16)
+	case k.kind == kUp || k.kind == kDown:
+		hitPad(v.sel)
+	case k.kind == kEnter:
+		set := glicol.Parse(a.ed.Text())
+		was := ""
+		if m, ok := vdMapOf(set, v.sel); ok {
+			was = m.Text()
+		}
+		if fader >= 0 {
+			a.startPrompt("vdmap", fmt.Sprintf("fader %d moves (level CHAIN · filter CHAIN · sets ~chain FROM TO · nothing): ", fader+1), was)
+		} else {
+			a.startPrompt("vdmap", fmt.Sprintf("pad %d does (next section · section NAME · hold · toggles CHAIN · nothing): ", v.sel+1), was)
+		}
+	case isRune("m"):
+		set := glicol.Parse(a.ed.Text())
+		was := ""
+		if len(set.MidiPlays) > 0 {
+			was = set.MidiPlays[0].Chain
+		} else if c, ok := set.ChainAt(a.ed.row + 1); ok && set.Hears(c.Name) {
+			was = c.Name
+		}
+		a.startPrompt("vdplay", "the keys play the chain (nothing: none): ", was)
+	}
+}
+
+// deviceTyped takes what was typed for a pad or fader, or for the chain
+// the keys play, and writes it into the set as its // midi line.
+func (a *App) deviceTyped(kind, typed string) {
+	set := glicol.Parse(a.ed.Text())
+	typed = strings.TrimSpace(typed)
+	written := func(r *glicol.Rewrite, err error, said string) {
+		if err != nil {
+			a.say(err.Error(), true)
+			return
+		}
+		if !r.Changed() {
+			a.say(said, false)
+			return
+		}
+		a.rewrite("", r)
+		if a.seq != nil && a.seq.Running() {
+			a.eval(false)
+			said += " · " + a.heardWhen()
+		} else {
+			said += " · it does so once the set runs (Alt+Enter)"
+		}
+		a.say(said, false)
+	}
+	switch kind {
+	case "vdmap":
+		sel := a.vd.sel
+		cc, number, what := sel >= vdPads, vdPadNote+sel, fmt.Sprintf("pad %d", sel+1)
+		if cc {
+			number, what = vdFaderCC+sel-vdPads, fmt.Sprintf("fader %d", sel-vdPads+1)
+		}
+		if typed == "nothing" {
+			typed = ""
+		}
+		r, err := set.SetMidi(cc, number, typed)
+		said := what + ": " + typed
+		if typed == "" {
+			said = what + " does nothing"
+		}
+		written(r, err, said)
+	case "vdplay":
+		if typed == "" || typed == "nothing" {
+			r := set.Rewrite()
+			for _, p := range set.MidiPlays {
+				r.Delete(p.Line)
+			}
+			written(r, nil, "the keys play no chain")
+			return
+		}
+		r, err := set.SetMidiPlay(typed, true)
+		if err == nil {
+			for _, p := range set.MidiPlays { // one chain at a time from here: the others' lines go
+				if p.Chain != typed {
+					r.Delete(p.Line)
+				}
+			}
+		}
+		written(r, err, "the keys play "+typed)
+	}
+}

@@ -8,17 +8,17 @@
    Shortcuts are Alt+key: hold Alt and press the key (on a Mac,         │     Plug-ins              Alt+r 6
    set Option to act as Meta).                                          │     Arrangement           Alt+r 7
    KEYS ON EACH PAGE                                                    │     Automation            Alt+r 8
-   Sets                   ↑↓ select · Enter load · a add to the         │     Code only             Alt+r 0
-   set list · n new · d delete (asks first) · o open a state            │
-   file, and the set of its name beside it · s ask, or not, for a       │   A NEW WINDOW
-   state file when a set has none                                       │     Tracks                Alt+v 1
-   Recordings             ↑↓ select · Enter show the path · d           │     Piano roll            Alt+v 2
-   delete (asks first)                                                  │     Mixer                 Alt+v 3
-   Sounds                 ↑↓ select · ←→ fold a group · Enter           │     Log                   Alt+v 4
-   plays its example (Glicol makes it, beside the set) · i puts         │     Code                  Alt+v 0
-   the example at the end of the set · the presets are whole            │   a window takes its page's
-   sounds, and x deletes one of yours                                   │   keys; q closes it
-   Settings               ↑↓ select · ←→ change · Enter edit or         │
+   Sets                   ↑↓ select · Enter load · a add to the         │     MIDI device           Alt+r 9
+   set list · n new · d delete (asks first) · o open a state            │     Code only             Alt+r 0
+   file, and the set of its name beside it · s ask, or not, for a       │
+   state file when a set has none                                       │   A NEW WINDOW
+   Recordings             ↑↓ select · Enter show the path · d           │     Tracks                Alt+v 1
+   delete (asks first)                                                  │     Piano roll            Alt+v 2
+   Sounds                 ↑↓ select · ←→ fold a group · Enter           │     Mixer                 Alt+v 3
+   plays its example (Glicol makes it, beside the set) · i puts         │     Log                   Alt+v 4
+   the example at the end of the set · the presets are whole            │     Code                  Alt+v 0
+   sounds, and x deletes one of yours                                   │   a window takes its page's
+   Settings               ↑↓ select · ←→ change · Enter edit or         │   keys; q closes it
    reload where it says so                                              │
    Perform                Enter go live · i mix in · Alt+n /            │
    Alt+p next / previous · [ ] reorder · d remove                       │

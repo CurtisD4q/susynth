@@ -170,7 +170,7 @@ func nudge(m glicol.Move, d int) float64 {
 	case "filter": // a quarter of an octave
 		return math.Max(20, math.Min(20000, math.Round(m.Value*math.Pow(2, float64(d)/4))))
 	case "level":
-		return math.Max(0, math.Min(2, math.Round((m.Value+0.05*float64(d))*100)/100))
+		return math.Max(0, math.Min(1.5, math.Round((m.Value+0.05*float64(d))*100)/100))
 	}
 	return math.Round((m.Value+0.05*float64(d))*100) / 100
 }

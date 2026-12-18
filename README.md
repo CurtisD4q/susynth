@@ -644,6 +644,7 @@ Press `Alt+r`, then:
 | `6` | Plug-ins |
 | `7` | the arrangement (`Alt+A` shows it and gives it the keys) |
 | `8` | automation (`Alt+W`) |
+| `9` | the MIDI device (`Alt+K`) |
 | `0` | nothing: the code alone, the whole width |
 
 `Alt+r` then `+` or `-` steps through them. The choice is kept between runs (it is also the
@@ -1039,6 +1040,59 @@ against Ableton's (their LinkHut example).
 
 ![Settings: the sound, the tempo and Link, when a change is heard, OSC and MIDI, plug-ins and samples, each changed with the arrows](screenshots/settings.png)
 
+### A MIDI device with nothing plugged in
+
+`Alt+K` puts a MIDI controller in the pane beside the code and gives it the keys: a
+keyboard, eight pads and eight faders. It needs no hardware and nothing outside the
+program. What it sends is MIDI, taken in where a real controller's would be, so
+everything below about `// midi` lines and MIDI learn works with it.
+
+```
+MIDI DEVICE · keys play keys
+octave 4 · velocity 100 · held 0.5 beats
+     [w] [e]     [t] [y] [u]     [o] [p]
+ [a] [s] [d] [f] [g] [h] [j] [k] [l] [;]
+ C4 to E5
+PADS
+ 1  next section
+ 2  toggles drums
+FADERS
+ 1 ████████░░ 100  level drums
+ 2 ██████████ 127  filter bass
+```
+
+| Key | |
+|---|---|
+| `a s d f g h j k l ;` | a piano's white keys, from C; `w e t y u o p` are the black keys |
+| `z` `x` | an octave down or up |
+| `c` `v` | play softer or harder (the velocity) |
+| `b` `n` | hold each note for less or longer: a terminal is told when a key goes down, and not when it comes up, so a note has a length (a quarter of a beat to four) |
+| `m` | say which chain the keys play; it writes `// midi notes play CHAIN` above the chain |
+| `1`–`8` | hit a pad |
+| `←` `→` | choose a pad or a fader; `↑` `↓` move a fader (`PgUp` `PgDn` further) |
+| `Enter` | say what the pad or fader does; it writes the `// midi` line |
+| `Esc` | keys back to the editor |
+
+**What the keys play.** `// midi notes play keys` above a chain makes the notes played
+that chain's, while the set runs. They are heard on a chain that plays a plug-in or an
+SFZ instrument (`// keys plays sfz piano`), as hard as you play them, and are on the
+piano roll and sent to the MIDI output. A chain of Glicol's own synths does not sound
+them yet: Glicol has no way in for a note from outside, and that is the next thing to
+be built.
+
+**What the pads and faders do** is what the set says, in lines `Enter` writes for you:
+
+```
+// midi note 36 next section        pad 1 (the pads are notes 36 to 43)
+// midi note 37 toggles drums       pad 2 mutes and unmutes a chain
+// midi cc 20 level drums           fader 1 (the faders are controls 20 to 27)
+// midi cc 21 filter bass           fader 2 closes and opens a chain's filter
+// midi cc 22 sets ~cut 200 4000    fader 3 moves a number in the code
+```
+
+A fader with no line can be tied to a Mixer strip, the master or a plug-in's control
+with MIDI learn: `l` on the strip or control, then move the fader.
+
 ### MIDI out and MIDI learn
 
 * **MIDI out:** every note Glicol's `seq`s play goes to the MIDI device chosen in Settings
@@ -1215,7 +1269,8 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+-` / `Alt+=` | level of the chain the cursor is in |
 | `Alt+,` / `Alt+.` | close / open a filter on the chain the cursor is in (`Alt+<` / `Alt+>`: big steps) |
 | `Ctrl+↑` / `Ctrl+↓` | nudge the number under the cursor (`Shift` for 10×). Or `Alt+↑` / `Alt+↓` |
-| `Alt+r` `0`–`8` | the right-hand pane: Tracks, piano roll, Mixer, log, Sounds, Plug-ins, the arrangement, automation, or none |
+| `Alt+r` `0`–`9` | the right-hand pane: Tracks, piano roll, Mixer, log, Sounds, Plug-ins, the arrangement, automation, the MIDI device, or none |
+| `Alt+K` | the virtual MIDI device: a keyboard, pads and faders, with nothing plugged in |
 | `Alt+A` | the arrangement: the song's sections as a grid, to change with the arrow keys |
 | `Alt+W` | automation: a control's moves as a curve and its points |
 | `Alt+v` `1`–`4` | Tracks, the piano roll, the Mixer or the log in a new window |
