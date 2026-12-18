@@ -1200,7 +1200,9 @@ Every Alt key, those made and those kept for what is planned, is in
 programs, the template sets, the examples and three sets that use every kind of comment), a
 hash of the samples, a hash of the notes and the level of each side in each half second.
 `TestTheSoundOfEverySetIsAsItWas` fails when any of them changes. After a change that is
-meant to change the sound, on amd64:
+meant to change the sound, on amd64 (and after the `glicol` workflow has built the engine
+anew with a newer Rust, which can move a sum's last bit: the test then says the samples
+differ and the levels do not):
 
 ```
 go test ./internal/live/corpus -run TestTheSoundOfEverySetIsAsItWas -update
