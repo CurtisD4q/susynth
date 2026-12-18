@@ -44,6 +44,12 @@ struct Host {
     // What `~input` plays in the next block: the left channel's frames,
     // then the right's. Silence until the host writes it.
     input: Vec<f32>,
+    // Notes played by hand, for the next block: LIVE buses of BLOCK frames
+    // each for where a note starts (2^((note-60)/12) on its frame, as a seq
+    // marks one), then LIVE more for how loud each bus's notes are. The
+    // nodes are `main`'s `~midi_note1`… and `~midi_level1`…
+    live: Vec<f32>,
+    live_nodes: Vec<petgraph::graph::NodeIndex>,
     changed: bool,
     generation: u32,
     sr: u32,
@@ -68,6 +74,8 @@ impl Host {
             voices: Vec::new(),
             notes: Vec::new(),
             input: vec![0.0; BLOCK * 2],
+            live: vec![0.0; LIVE * 2 * BLOCK],
+            live_nodes: Vec::new(),
             changed: false,
             generation: 0,
             sr: 44100,
@@ -79,8 +87,30 @@ impl Host {
         // next bar is turned off.
         h.main.livecoding = false;
         h.scratch.livecoding = false;
+        h.live_nodes = add_live(&mut h.main);
+        add_live(&mut h.scratch);
         h
     }
+}
+
+/// How many notes played by hand can sound at once: each has a bus for
+/// where it starts and one for how loud it is.
+pub const LIVE: usize = 4;
+
+/// Gives an engine the buses that notes played by hand come in on, as
+/// Glicol gives itself `~input`: chains it can name (`~midi_note1 >>
+/// sawsynth 0.01 0.2 >> mul ~midi_level1`) whose sound the host writes.
+/// They are not chains of the code, so no change of code takes them away.
+fn add_live(e: &mut Engine<BLOCK>) -> Vec<petgraph::graph::NodeIndex> {
+    let mut nodes = Vec::new();
+    for kind in ["note", "level"] {
+        for k in 1..=LIVE {
+            let node = e.context.add_stereo_node(ver::glicol_synth::Pass {});
+            e.index_info.insert(format!("~midi_{kind}{k}"), vec![node]);
+            nodes.push(node);
+        }
+    }
+    nodes
 }
 
 /// A `seq` that plays something: where it is in the graph, what plays its
@@ -535,6 +565,16 @@ pub extern "C" fn gl_process() -> *const f32 {
                 ver::give(&mut h.main, &code);
             }
         }
+        for (k, node) in h.live_nodes.iter().enumerate() {
+            let from = &h.live[k * BLOCK..(k + 1) * BLOCK];
+            if let Some(data) = h.main.context.graph.node_weight_mut(*node) {
+                for buf in data.buffers.iter_mut() {
+                    buf.copy_from_slice(from);
+                }
+            }
+        }
+        // a note starts once: its bus is silent again for the block after
+        h.live[..LIVE * BLOCK].fill(0.0);
         let (l, r) = h.input.split_at(BLOCK);
         let bufs = ver::block(&mut h.main, l, r);
         let (l, r) = (&bufs[0], &bufs[1]);
@@ -600,6 +640,23 @@ pub extern "C" fn gl_process() -> *const f32 {
 #[no_mangle]
 pub extern "C" fn gl_input() -> *mut f32 {
     with(|h| h.input.as_mut_ptr())
+}
+
+/// Where the notes played by hand in the next block are written: `LIVE`
+/// buses of `gl_block()` frames for where each starts, a frame of
+/// 2^((note-60)/12) as a seq marks a note, then `LIVE` buses for how loud
+/// each bus's notes are. The code plays them as `~midi_note1` to
+/// `~midi_note4` and `~midi_level1` to `~midi_level4`. The starts are
+/// cleared once a block has played them; the levels stay as written.
+#[no_mangle]
+pub extern "C" fn gl_live() -> *mut f32 {
+    with(|h| h.live.as_mut_ptr())
+}
+
+/// How many buses of each kind `gl_live` has.
+#[no_mangle]
+pub extern "C" fn gl_live_count() -> u32 {
+    LIVE as u32
 }
 
 /// Sets a node's number while it plays, as Glicol's own messages do:
@@ -1082,6 +1139,47 @@ mod tests {
         gl_process();
         let out = unsafe { std::slice::from_raw_parts(gl_process(), BLOCK * 2) };
         assert!((out[0] - 0.25).abs() < 1e-6 && (out[1] + 0.125).abs() < 1e-6, "{} {}", out[0], out[1]);
+    }
+
+    #[test]
+    fn a_note_played_by_hand_sounds_a_synth() {
+        gl_init(44100, 120.0, 42);
+        update("o: ~midi_note2 >> sawsynth 0.001 0.2 >> mul ~midi_level2\nseqd: seq 60 _ >> sawsynth 0.001 0.01 >> mul 0.0").unwrap();
+        gl_process();
+        assert!(peak(&render(8)) < 1e-6, "it sounds before a note is played");
+        let live = unsafe { std::slice::from_raw_parts_mut(gl_live(), LIVE * 2 * BLOCK) };
+        live[(LIVE + 1) * BLOCK..(LIVE + 2) * BLOCK].fill(0.5); // bus 2 at half
+        live[BLOCK + 3] = 1.0; // note 60, on frame 3 of the next block
+        let half = peak(&render(8));
+        assert!(half > 0.05, "the note is not heard: {half}");
+        assert!(live[BLOCK + 3] == 0.0, "the note's start is still written");
+        // it is played once: with nothing more written, it dies away
+        assert!(peak(&render(200)[190 * BLOCK * 2..]) < 1e-3, "the note plays again");
+        // as loud again at twice the level, and an octave up at twice the mark
+        live[(LIVE + 1) * BLOCK..(LIVE + 2) * BLOCK].fill(1.0);
+        live[BLOCK] = 1.0;
+        let full = peak(&render(8));
+        assert!((full / half - 2.0).abs() < 0.3, "{half} then {full}");
+        let _ = render(200);
+        live[BLOCK] = 2.0; // an octave up
+        let up = render(8);
+        let crossings = |v: &[f32]| v.chunks(2).map(|f| f[0]).collect::<Vec<_>>().windows(2).filter(|w| (w[0] < 0.0) != (w[1] < 0.0)).count();
+        live[BLOCK] = 1.0;
+        let _ = render(200);
+        live[BLOCK] = 1.0;
+        let same = render(8);
+        let (hi, lo) = (crossings(&up) as f32, crossings(&same) as f32);
+        assert!((hi / lo - 2.0).abs() < 0.4, "{lo} crossings, then {hi} an octave up");
+        // code that changes keeps the buses, and code that names one it has
+        // not is refused as any chain that is not there
+        update("o: ~midi_note1 >> squsynth 0.001 0.2 >> mul ~midi_level1").unwrap();
+        gl_process();
+        live[LIVE * BLOCK..(LIVE + 1) * BLOCK].fill(1.0);
+        live[0] = 1.0;
+        assert!(peak(&render(8)) > 0.05, "after a change of code the note is not heard");
+        assert!(update("o: ~midi_note9 >> sawsynth 0.001 0.2").is_err());
+        gl_clear();
+        update("o: ~midi_note4 >> sawsynth 0.001 0.2 >> mul ~midi_level4").unwrap();
     }
 
     fn send(msg: &str) -> Result<(), String> {
