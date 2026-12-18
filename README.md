@@ -398,6 +398,8 @@ or whole steps.
 * **Samples that are missing** are all named at once, each with its line.
 * **A note far out of range** makes Glicol give samples that are not numbers. They are played
   as silence, and the log counts them.
+* **A comment that nearly says something** (`// bmp 120`, `// secton intro 4 bars: all`) is
+  named in the log with its line and what it was probably meant to be; the rest plays.
 * **A chain taken out of the code** stops at the next bar, as Glicol does it.
 * `Alt+l` opens the session log in the right-hand pane: errors, what Glicol refused and what
   susynth-glicol did, with the time.
@@ -599,6 +601,11 @@ silence when it is not playing. VST3 plug-ins are not given a sidechain.
 not make, a chain that is not there, an effect that is not one (`revrb`: did you mean
 `reverb`?), an option without its number. Live, the same is said in the log, and the rest
 plays.
+
+It also says when a comment nearly says something and so does nothing: a word misspelt or
+in capitals (`// bmp 120`, `// Section intro 4 bars: all`, `// pad send 0.3 to hall`: did
+you mean `sends`?), a tempo outside 20 to 999, a section or a move that does not go on as
+one. A comment that is only words is left alone.
 
 ### Songs in sections
 
@@ -1111,6 +1118,24 @@ or put your user in a group allowed it (many audio setups use `audio`, with
 at ordinary priority. `susynth-glicol soak set.glicol` plays a set as the editor does and
 reports how safely: render time against the time it had, and dropouts with their causes.
 
+**How a set is read.** `glicol.Parse` (`internal/glicol/set.go`) reads a set once into a
+`Set`: its chains, tempo, song, buses, plug-ins, moves and mistakes. Every comment that says
+something is read in `internal/glicol/comments.go`, where a new kind of comment is one line.
+A command that writes into the set makes a `glicol.Rewrite` and gives it to `App.rewrite`
+(`internal/ui/rewrite.go`), so each is one edit to undo and the cursor stays on its line.
+Every Alt key, those made and those kept for what is planned, is in
+`internal/ui/keymap.go`, and a test holds the code to it.
+
+**The sound written down.** `internal/live/testdata/sound.txt` has, for 73 sets (the compat
+programs, the template sets, the examples and three sets that use every kind of comment), a
+hash of the samples, a hash of the notes and the level of each side in each half second.
+`TestTheSoundOfEverySetIsAsItWas` fails when any of them changes. After a change that is
+meant to change the sound, on amd64:
+
+```
+go test ./internal/live -run TestTheSoundOfEverySetIsAsItWas -update
+```
+
 ### Verification status
 
 Verified in a sandbox, by tests that run Glicol's real engine:
@@ -1123,6 +1148,8 @@ Verified in a sandbox, by tests that run Glicol's real engine:
 * plug-ins, with the real helper and the repository's test CLAP plug-ins: a chain's notes
   through an instrument, a chain through an effect, and delay compensation to the sample;
 * rendered levels (no clipping) and the editor's pages and layouts at many sizes;
+* the sound of 73 sets, to the sample, against what is written down
+  (`internal/live/testdata/sound.txt`);
 * a corpus of glicol.org-style programs (`internal/live/testdata/compat`): each of `ok/` plays
   with no refusal and under full scale, each of `refused/` is refused for the reason it says.
   Among them are all 22 programs of glicol.org's tour and demo pages, as the site has them;
