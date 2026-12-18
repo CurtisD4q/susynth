@@ -249,14 +249,16 @@ func TestTheSoundOfEverySetIsAsItWas(t *testing.T) {
 			t.Errorf("%s: %d windows, %d written down", n, len(got.shape)/2, len(w.shape)/2)
 			continue
 		}
+		moved := false
 		for i, v := range got.shape {
 			if math.Abs(v-w.shape[i]) > shapeSlack {
+				moved = true
 				t.Errorf("%s: it sounds other than it did: at %.1fs the %s side is at %.5f, and was at %.5f%s",
 					n, float64(i/2)/2, [2]string{"left", "right"}[i%2], v, w.shape[i], again)
 				break
 			}
 		}
-		if runtime.GOARCH == exactArch && got.exact != w.exact && !t.Failed() {
+		if runtime.GOARCH == exactArch && got.exact != w.exact && !moved { // each set that differs is named
 			t.Errorf("%s: its samples are not the ones it gave before (the levels are)%s", n, again)
 		}
 	}
