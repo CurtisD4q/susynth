@@ -77,7 +77,7 @@ func (o *Out) loop() {
 		copy(queue[i+1:], queue[i:])
 		queue[i] = timed{at, data}
 	}
-	panic := func() {
+	allOff := func() {
 		queue = queue[:0]
 		for c := byte(0); c < 16; c++ {
 			o.f.Write([]byte{0xB0 | c, 123, 0}) // all notes off
@@ -115,7 +115,7 @@ func (o *Out) loop() {
 		timer.Reset(wait)
 		select {
 		case <-o.quit:
-			panic()
+			allOff()
 			o.f.Close()
 			return
 		case <-timer.C:
@@ -147,7 +147,7 @@ func (o *Out) loop() {
 					o.f.Write([]byte{0xFC})
 				}
 			case engine.KindPanic:
-				panic()
+				allOff()
 			}
 		}
 	}

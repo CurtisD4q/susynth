@@ -905,6 +905,9 @@ func (a *App) pollSeq() {
 	if a.waitToast && a.seq.IsReady() && !a.seq.Waiting() {
 		a.waitToast = false
 	}
+	if err := a.eng.RecordingFailed(); err != nil {
+		a.say("the recording stopped: "+err.Error()+" — what was recorded until then is in "+a.recFile, true)
+	}
 	sawErr := false
 	for _, n := range a.seq.Notes() {
 		switch n.Kind {

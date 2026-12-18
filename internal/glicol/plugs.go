@@ -23,7 +23,7 @@ import (
 // lists it; a preset is the plug-in's own name for one, or a file. "sfz"
 // before the name plays an SFZ instrument on the built-in player: one
 // installed by name (susynth-glicol instruments), or an .sfz file.
-var plugLine = regexp.MustCompile(`^\s*//\s*(~?[A-Za-z][A-Za-z0-9_]*)\s+(plays|through)\s+(.+?)\s*$`)
+var plugLine = regexp.MustCompile(`^\s*//\s*(~?[A-Za-z][A-Za-z0-9_]*)\s+(plays|through)\s+(\S.*?)\s*$`)
 
 // PlugUse is one plug-in a set names in such a comment.
 type PlugUse struct {

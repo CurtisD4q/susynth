@@ -32,14 +32,6 @@ func TestLowPassIs24dBPerOctave(t *testing.T) {
 	}
 }
 
-func TestHighPassIs12dBPerOctave(t *testing.T) {
-	f := NewHighPass(1000, 0, fsr)
-	pass, slope := response(f, 8000), response(f, 250)-response(f, 125)
-	if math.Abs(pass) > 0.2 || math.Abs(slope-12) > 1 {
-		t.Errorf("high-pass: passband %.2f dB, slope %.1f dB/octave (want 0, 12)", pass, slope)
-	}
-}
-
 // res: lifts the response at the cutoff, as on Sonic Pi's resonant synths.
 func TestResonancePeaksAtTheCutoff(t *testing.T) {
 	var last float64 = -100

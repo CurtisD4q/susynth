@@ -61,7 +61,7 @@ func TestListen(t *testing.T) {
 		t.Skip("no UDP here:", err)
 	}
 	defer srv.Close()
-	c, err := net.Dial("udp", srv.Addr())
+	c, err := net.Dial("udp", srv.conn.LocalAddr().String())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,4 +75,24 @@ func TestListen(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("nothing arrived")
 	}
+}
+
+// A message from the network, whatever its bytes, is read or refused
+// without a panic.
+func FuzzParse(f *testing.F) {
+	f.Add([]byte("/glicol/amp\x00,f\x00\x00\x3e\x4c\xcc\xcd"))
+	f.Add([]byte("#bundle\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x10/a\x00\x00,s\x00\x00hi\x00\x00"))
+	f.Add([]byte("/a\x00\x00,ifsbTFNIhd\x00\x00"))
+	f.Add([]byte{})
+	f.Fuzz(func(t *testing.T, b []byte) {
+		ms, err := Parse(b)
+		if err != nil {
+			return
+		}
+		for _, m := range ms {
+			for _, a := range m.Args {
+				_ = Text(a)
+			}
+		}
+	})
 }

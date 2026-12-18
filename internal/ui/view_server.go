@@ -71,7 +71,11 @@ func (a *App) startViews() error {
 	if err != nil {
 		return err
 	}
-	os.Chmod(path, 0o600)
+	if err := os.Chmod(path, 0o600); err != nil {
+		ln.Close()
+		os.Remove(path)
+		return err
+	}
 	s := &viewServer{ln: ln, path: path, keys: make(chan viewKeyFrom, 64)}
 	a.views = s
 	go s.accept()

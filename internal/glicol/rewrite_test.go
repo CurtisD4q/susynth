@@ -15,17 +15,16 @@ func TestARewriteCountsLinesAsTheSetHasThem(t *testing.T) {
 	}
 	r.Above(2, "// kick through reverb")
 	r.SetLine(1, "// bpm 140")
-	r.Delete(4)
 	r.Above(5, "// bass plays Surge XT")
 	r.Above(5, "// bass through distortion")
 	if !r.SetSpan(5, 10, 12, "38") || !r.SetSpan(5, 15, 17, "41") || !r.SetSpan(6, 9, 12, "0.25") {
 		t.Fatal("a part of a line could not be put anew")
 	}
-	want := "// bpm 140\n// kick through reverb\nkick: seq 60 60 >> bd 0.3\n\n// bass plays Surge XT\n// bass through distortion\nbass: seq 38 _ 41 _ >> sawsynth 0.01 0.2\n  >> mul 0.25\n"
+	want := "// bpm 140\n// kick through reverb\nkick: seq 60 60 >> bd 0.3\n\n// the bass\n// bass plays Surge XT\n// bass through distortion\nbass: seq 38 _ 41 _ >> sawsynth 0.01 0.2\n  >> mul 0.25\n"
 	if got := r.Text(); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
-	for n, w := range map[int]int{1: 1, 2: 3, 3: 4, 4: 0, 5: 7, 6: 8, 7: 9, 8: 0, 0: 0} {
+	for n, w := range map[int]int{1: 1, 2: 3, 3: 4, 4: 5, 5: 8, 6: 9, 7: 10, 8: 0, 0: 0} {
 		if got := r.Where(n); got != w {
 			t.Errorf("line %d is now on %d, want %d", n, got, w)
 		}
@@ -87,25 +86,5 @@ func TestACommentAboutAChainGoesUnderItsOthers(t *testing.T) {
 	}
 	if !strings.Contains(r.Text(), "// the bass\n// bass through reverb\nbass: seq") {
 		t.Errorf("%s", r.Text())
-	}
-}
-
-func TestSayPutsACommentWhereItsKindGoes(t *testing.T) {
-	for code, want := range map[string]string{
-		threeLines:                          strings.Replace(threeLines, "bpm 120", "bpm 90", 1),
-		"// bpm 100\n// bpm 120\na: sin 1":  "// bpm 100\n// bpm 90\na: sin 1",
-		"// A song.\n// By me.\n\na: sin 1": "// A song.\n// By me.\n// bpm 90\n\na: sin 1",
-		"a: sin 1":                          "// bpm 90\na: sin 1",
-		"// only words":                     "// only words\n// bpm 90",
-		"":                                  "// bpm 90",
-	} {
-		r := Parse(code).Rewrite()
-		r.Say(KindBPM, "bpm 90")
-		if got := r.Text(); got != want {
-			t.Errorf("%q: got %q, want %q", code, got, want)
-		}
-		if bpm, _ := BPM(r.Text()); bpm != 90 {
-			t.Errorf("%q: the tempo is then %v", code, bpm)
-		}
 	}
 }

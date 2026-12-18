@@ -2,6 +2,7 @@ package plughost
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"math"
 	"os"
 	"os/exec"
@@ -518,7 +519,9 @@ func TestSoundKeptWithTheSet(t *testing.T) {
 	a.Want("Test Synth#two")
 	a.Set("test synth", "Gain", 0.3, 0)
 	a.Tick(480)
-	if err := WriteSet(set, a.Save(), nil); err != nil {
+	// as an earlier version kept them beside the set
+	kept, _ := json.Marshal(savedFile{Version: 1, Plugins: a.Save()})
+	if err := os.WriteFile(SavedPath(set), kept, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	saved, err := ReadSaved(set)
@@ -541,13 +544,6 @@ func TestSoundKeptWithTheSet(t *testing.T) {
 	b.Keep(saved)
 	if p := peakPlaying(b, "test synth#two"); p < 0.29 || p > 0.31 {
 		t.Errorf("peak %v after the saved sound was given to a playing plug-in", p)
-	}
-	// nothing saved: the file goes
-	if err := WriteSet(set, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := ReadSaved(set); got != nil || err != nil {
-		t.Errorf("after saving nothing: %v %v", got, err)
 	}
 }
 

@@ -75,13 +75,6 @@ func (r *Rewrite) SetSpan(n, from, to int, text string) bool {
 	return true
 }
 
-// Delete takes line n out.
-func (r *Rewrite) Delete(n int) {
-	if r.has(n) {
-		r.gone[n-1] = true
-	}
-}
-
 // Above puts lines above line n, under any put there before.
 func (r *Rewrite) Above(n int, lines ...string) {
 	if r.has(n) {
@@ -125,26 +118,6 @@ func (s *Set) ChainComments(name string) []int {
 		out = append(out, n)
 	}
 	return out
-}
-
-// Say writes a comment of a kind a set has one of ("bpm 140", for
-// KindBPM): in place of the last the set has of that kind, or else under
-// the comments the set opens with. text is the comment without its //.
-func (r *Rewrite) Say(kind Kind, text string) {
-	line := "// " + text
-	if said := r.set.Said(kind); len(said) > 0 {
-		r.SetLine(said[len(said)-1].Line, line)
-		return
-	}
-	n := 1
-	for n <= len(r.line) && strings.HasPrefix(strings.TrimSpace(r.set.Lines[n-1]), "//") {
-		n++
-	}
-	if n > len(r.line) || strings.TrimSpace(r.set.Code) == "" {
-		r.Append(false, line)
-		return
-	}
-	r.Above(n, line)
 }
 
 // now is line n as it will be, its parts put anew.

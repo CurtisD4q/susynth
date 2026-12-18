@@ -24,7 +24,7 @@ fn main() {
         .filter_map(|l| l.trim().strip_prefix("//"))
         .filter_map(|l| l.trim().strip_prefix("bpm"))
         .filter_map(|l| l.trim_start_matches(':').trim().parse::<f32>().ok())
-        .last()
+        .next_back()
         .unwrap_or(120.0);
     gl_init(48000, bpm, 42);
     let mut names: Vec<_> = std::fs::read_dir(&a[2]).expect("samples dir").flatten().map(|e| e.path()).collect();

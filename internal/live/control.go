@@ -55,11 +55,11 @@ func (s *Seq) MidiIn(kind string, ch int, vals []int) {
 			v := m.From + (m.To-m.From)*float64(vals[1])/127
 			s.feed.send(send{chain: m.Chain, node: m.Node, param: m.Param, value: v})
 		case "next", "previous":
-			s.GotoSection(m.Do, false)
+			s.midiSaid(m, s.GotoSection(m.Do, false))
 		case "section":
-			s.GotoSection(m.Section, false)
+			s.midiSaid(m, s.GotoSection(m.Section, false))
 		case "hold":
-			s.HoldSection()
+			s.midiSaid(m, s.HoldSection())
 		case "toggles":
 			for _, t := range s.Eng.Snapshot().Tracks {
 				if t.Name == m.Chain {
@@ -67,5 +67,13 @@ func (s *Seq) MidiIn(kind string, ch int, vals []int) {
 				}
 			}
 		}
+	}
+}
+
+// midiSaid says why what a MIDI note or control asked of the song was not
+// done.
+func (s *Seq) midiSaid(m glicol.MidiMap, err error) {
+	if err != nil {
+		s.note(Note{Kind: "log", Warn: true, Line: m.Line, Text: "midi: " + err.Error()})
 	}
 }

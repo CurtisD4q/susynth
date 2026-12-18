@@ -19,7 +19,7 @@ import (
 //
 // "over" glides there in that many beats, from where the move before it
 // on the same control left it.
-var moveLine = regexp.MustCompile(`^\s*//\s*move\s+([0-9]*\.?[0-9]+)\s+(level|filter|mute|mixer|set)\s+(.+?)\s*$`)
+var moveLine = regexp.MustCompile(`^\s*//\s*move\s+([0-9]*\.?[0-9]+)\s+(level|filter|mute|mixer|set)\s+(\S.*?)\s*$`)
 
 // Move is one such comment.
 type Move struct {

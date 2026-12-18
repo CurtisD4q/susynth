@@ -18,7 +18,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 )
@@ -147,22 +146,6 @@ func (r *Registry) For(path string) (Format, bool) {
 		}
 	}
 	return nil, false
-}
-
-// Scan asks every format for its plug-ins in its usual places, and lists
-// them by name. A format that fails is reported and the rest still are.
-func (r *Registry) Scan() ([]Info, error) {
-	var out []Info
-	var errs []error
-	for _, f := range r.Formats() {
-		got, err := f.Scan(f.Dirs())
-		if err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", f.Name(), err))
-		}
-		out = append(out, got...)
-	}
-	sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
-	return out, errors.Join(errs...)
 }
 
 // ErrNoFormat means no registered format reads a plug-in.

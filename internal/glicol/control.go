@@ -20,7 +20,7 @@ import (
 var (
 	bpmLinkLine = regexp.MustCompile(`^\s*//\s*bpm\s+link\s*$`)
 	linkBPMLine = regexp.MustCompile(`^\s*//\s*link\s+bpm\s+([0-9]*\.?[0-9]+)\s*$`)
-	midiLine    = regexp.MustCompile(`^\s*//\s*midi\s+(cc|note)\s+([0-9]+)(?:\s+channel\s+([0-9]+))?\s+(.+?)\s*$`)
+	midiLine    = regexp.MustCompile(`^\s*//\s*midi\s+(cc|note)\s+([0-9]+)(?:\s+channel\s+([0-9]+))?\s+(\S.*?)\s*$`)
 )
 
 // FollowsLink reports whether code says // bpm link: its tempo is the Link

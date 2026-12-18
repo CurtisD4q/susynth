@@ -162,7 +162,8 @@ type Engine struct {
 	dropCause     DropCause     // why the last dropout happened
 	tickWork      time.Duration // render time since Run last looked
 
-	rec *WavWriter
+	rec    *WavWriter
+	recErr error // why the recording stopped by itself
 
 	mixer mixerState
 
@@ -574,8 +575,18 @@ func (e *Engine) StartRecording(path string) error {
 	if e.rec != nil {
 		e.rec.Close()
 	}
-	e.rec = w
+	e.rec, e.recErr = w, nil
 	return nil
+}
+
+// RecordingFailed is why a recording stopped by itself (the disk filled,
+// the file went), once: nil when none has since it was last asked.
+func (e *Engine) RecordingFailed() error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	err := e.recErr
+	e.recErr = nil
+	return err
 }
 
 // StopRecording finalises the WAV and returns the recorded duration.
@@ -643,7 +654,7 @@ func (e *Engine) renderInto(mix []float32) []float32 {
 	if e.rec != nil {
 		if err := e.rec.Write(out); err != nil {
 			e.rec.Close()
-			e.rec = nil
+			e.rec, e.recErr = nil, err // RecordingFailed tells it
 		}
 	}
 	e.prune()

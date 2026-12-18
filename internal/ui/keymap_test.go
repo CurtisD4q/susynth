@@ -117,3 +117,15 @@ func TestAPlannedKeyDoesNothingYet(t *testing.T) {
 		t.Errorf("%d keys are kept for what is planned, and 6 commands are", n)
 	}
 }
+
+// altKeyFor is the binding of Alt and r, if there is one.
+func altKeyFor(r rune) (altBinding, bool) {
+	for _, b := range altKeys {
+		for _, k := range b.keys {
+			if k == r {
+				return b, true
+			}
+		}
+	}
+	return altBinding{}, false
+}

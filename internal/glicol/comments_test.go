@@ -176,3 +176,14 @@ func TestOneReadingOfASet(t *testing.T) {
 		t.Error("every code ever read is kept")
 	}
 }
+
+// A comment being typed, that so far ends in spaces, is read without a
+// panic: "// bus hall" and two spaces once stopped the program.
+func TestACommentThatEndsInSpacesIsRead(t *testing.T) {
+	for _, line := range []string{"// bus hall  ", "// kick through   ", "// kick plays  ", "// midi cc 74   ", "// move 1 level   ", "// bus hall \t "} {
+		s := Parse(line + twoChains)
+		if len(s.Buses)+len(s.Plugs)+len(s.Moves)+len(s.MidiMaps) != 0 {
+			t.Errorf("%q says something: %+v %+v %+v %+v", line, s.Buses, s.Plugs, s.Moves, s.MidiMaps)
+		}
+	}
+}

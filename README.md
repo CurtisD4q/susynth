@@ -1206,6 +1206,15 @@ meant to change the sound, on amd64:
 go test ./internal/live/corpus -run TestTheSoundOfEverySetIsAsItWas -update
 ```
 
+**Static checks.** Beyond `go vet`, staticcheck and the CI's lint: `deadcode ./...` (what
+the program itself never reaches; what is left is kept for tests on purpose:
+`audiotest`, `sfztest`, `vst3.WritePreset`, `synth.ParseWAV`, `synth.BuiltinWord`, and the
+input queue that only macOS and Windows use), `errcheck`, and `cargo clippy` on the three
+Glicol crates. The readers of text and of data from outside have fuzz tests, whose seeds
+run with the ordinary tests: `go test ./internal/glicol -fuzz FuzzReadingAnyText` (and
+`FuzzExplain`), `./internal/music -fuzz FuzzWhatIsTyped`, `./internal/osc -fuzz FuzzParse`,
+`./internal/link -fuzz FuzzDecode`, `./internal/plugin/vst3 -fuzz FuzzParsePreset`.
+
 ### Verification status
 
 Verified in a sandbox, by tests that run Glicol's real engine:

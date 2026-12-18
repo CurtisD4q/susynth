@@ -62,15 +62,3 @@ type altBinding struct {
 	// elsewhere: handled before altKey (handleKey, pageStep).
 	elsewhere bool
 }
-
-// altKeyFor is the binding of Alt and r, if there is one.
-func altKeyFor(r rune) (altBinding, bool) {
-	for _, b := range altKeys {
-		for _, k := range b.keys {
-			if k == r {
-				return b, true
-			}
-		}
-	}
-	return altBinding{}, false
-}

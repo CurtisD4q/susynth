@@ -80,8 +80,9 @@ func TestASongPackedIsTheSongUnpacked(t *testing.T) {
 		t.Error("the files unpacked are not the files packed")
 	}
 
-	// again: the same set is not a second set
-	if u, err = p.Unpack(sets, samples); err != nil || u.Set != "my song" || u.Renamed || len(u.Added) != 0 {
+	// again: the same set is not a second set, and the state saved since stays
+	write(t, filepath.Join(sets, "my song.state"), "saved since")
+	if u, err = p.Unpack(sets, samples); err != nil || u.Set != "my song" || u.Renamed || u.State || len(u.Added) != 0 || read(t, filepath.Join(sets, "my song.state")) != "saved since" {
 		t.Errorf("unpacked twice: %+v %v", u, err)
 	}
 	// a set of that name that is another: it and its state stay, and the pack's has a number

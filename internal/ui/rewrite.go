@@ -33,6 +33,6 @@ func (a *App) rewrite(kind string, r *glicol.Rewrite) {
 		row = at - 1
 	}
 	ed.Checkpoint(kind)
-	ed.Replace(strings.Join(lines, "\n"), row, col)
+	ed.Replace(r.Text(), row, col)
 	a.edited()
 }

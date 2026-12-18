@@ -90,3 +90,32 @@ func TestWhatALineNames(t *testing.T) {
 		t.Error("names")
 	}
 }
+
+// Whatever is typed at the question, it is read without a panic, and what
+// is read is notes a MIDI note can be.
+func FuzzWhatIsTyped(f *testing.F) {
+	for _, seed := range []string{"Cm7", "Am F C G", "D dorian", "F# blues @2", "", "/", "C/", "♭", "c♯m/♭", "@", "C @-1", "B#13 @8", "H x @"} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		w, err := Parse(text)
+		if err != nil {
+			return
+		}
+		notes := []int{}
+		if w.Scale != nil {
+			notes = append(notes, w.Scale.Notes...)
+		}
+		for _, c := range w.Chords {
+			notes = append(notes, c.Notes...)
+		}
+		if len(notes) == 0 {
+			t.Fatalf("%q names nothing, and no error", text)
+		}
+		for _, n := range notes {
+			if n < 0 || n > 127 {
+				t.Fatalf("%q has the note %d", text, n)
+			}
+		}
+	})
+}

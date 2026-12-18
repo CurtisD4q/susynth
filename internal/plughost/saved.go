@@ -6,14 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/CurtisD4q/min-base/safefile"
 )
 
-// A set's plug-in sounds are kept in a file beside it: song.glicol has
-// song.plugins.json. It holds each plug-in's own saved state, so a sound
-// shaped by hand (or one a plug-in has no preset for) comes back with the
-// set.
+// A set's plug-in sounds were once kept in a file of their own beside it:
+// song.glicol had song.plugins.json, with each plug-in's own saved state.
+// They are now part of the song's state (package songstate); this file is
+// still read, for the sets saved before.
 
 // SavedPath is where the plug-in sounds of the set at setPath are kept.
 func SavedPath(setPath string) string {
@@ -53,26 +51,4 @@ func readSavedFile(setPath string) (savedFile, error) {
 		return savedFile{}, errors.New(SavedPath(setPath) + ": " + err.Error())
 	}
 	return f, nil
-}
-
-// WriteSet keeps sounds and favourite controls with a set. With neither,
-// the file is removed.
-func WriteSet(setPath string, saved map[string]Saved, favs map[string][]string) error {
-	for k, v := range favs {
-		if len(v) == 0 {
-			delete(favs, k)
-		}
-	}
-	if len(saved) == 0 && len(favs) == 0 {
-		err := os.Remove(SavedPath(setPath))
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return err
-	}
-	b, err := json.MarshalIndent(savedFile{Version: 1, Plugins: saved, Favourites: favs}, "", " ")
-	if err != nil {
-		return err
-	}
-	return safefile.WriteString(SavedPath(setPath), string(b)+"\n", 0o644)
 }

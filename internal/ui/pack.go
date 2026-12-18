@@ -127,7 +127,7 @@ func (a *App) packSong(typed string) {
 	if a.dirty {
 		msg += ", as the editor has it (not yet saved)"
 	}
-	a.say(msg+needsSaid(m.Needs, "not in it, for whoever opens it to have"), !m.Needs.Empty() && len(m.Needs.Missing) > 0)
+	a.say(msg+needsSaid(m.Needs, "not in it, for whoever opens it to have"), len(m.Needs.Missing) > 0)
 }
 
 // size says a number of bytes in words.
@@ -198,12 +198,9 @@ func (a *App) openPack(typed string) {
 		return
 	}
 	if len(u.Added) > 0 {
-		synth.LoadSamples(a.samplesDir())
+		a.reloadSamples(false) // so the set finds them
 	}
-	ask := a.cfg.AskState
-	a.cfg.AskState = false // a pack without a state has none to ask for
-	a.loadSet(u.Set)
-	a.cfg.AskState = ask
+	a.loadSetAs(u.Set, unpacked)
 	if a.statusErr {
 		return
 	}

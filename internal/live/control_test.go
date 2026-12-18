@@ -44,3 +44,25 @@ func TestMidiAndLinkComments(t *testing.T) {
 		}
 	}
 }
+
+// A MIDI pad that asks of the song what cannot be done says why, where
+// before it did nothing and said nothing.
+func TestAMidiPadThatCannotActSaysWhy(t *testing.T) {
+	s := New(engine.New(), testCache)
+	defer s.Close()
+	<-s.Ready()
+	s.Run("// midi note 40 next section\n// midi note 41 hold\ntone: sin 440 >> mul 0.1", 1)
+	play(s, 0.2)
+	s.Notes()
+	s.MidiIn("note_on", 1, []int{40, 100})
+	s.MidiIn("note_on", 1, []int{41, 100})
+	var said []Note
+	for _, n := range s.Notes() {
+		if n.Warn {
+			said = append(said, n)
+		}
+	}
+	if len(said) != 2 || said[0].Line != 1 || said[1].Line != 2 || said[0].Text != "midi: no song is playing" {
+		t.Errorf("%+v", said)
+	}
+}

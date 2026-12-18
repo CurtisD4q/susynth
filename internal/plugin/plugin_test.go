@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"errors"
-	"strings"
 	"testing"
 )
 
@@ -37,17 +36,6 @@ func TestRegistry(t *testing.T) {
 	if _, ok := r.For("song.wav"); ok {
 		t.Fatal("wav taken")
 	}
-	got, err := r.Scan()
-	if err == nil || !strings.Contains(err.Error(), "vst3: folder unreadable") {
-		t.Fatal(err)
-	}
-	var names []string
-	for _, i := range got {
-		names = append(names, i.Name)
-	}
-	if strings.Join(names, ",") != "airwindows,Diva,Zebra" {
-		t.Fatal(names)
-	}
 }
 
 func TestLifecycle(t *testing.T) {
@@ -75,32 +63,5 @@ func TestLifecycle(t *testing.T) {
 	}
 	if !Playing.Sounding() || Crashed.Sounding() || Recovering.Sounding() {
 		t.Error("Sounding")
-	}
-}
-
-type loader struct {
-	name string
-	in   Instance
-	err  error
-}
-
-func (l loader) Name() string                { return l.name }
-func (l loader) Load(Info) (Instance, error) { return l.in, l.err }
-
-type inst struct{ Instance }
-
-func TestChain(t *testing.T) {
-	synth := Info{Name: "Diva", Kind: Instrument}
-	got := Chain{loader{"helper", nil, errors.New("crashed while loading")}, loader{"other", inst{}, nil}}.Load(synth)
-	if got.Instance == nil || got.Err != nil {
-		t.Fatal(got)
-	}
-	got = Chain{loader{"helper", nil, errors.New("crashed while loading")}, loader{"empty", nil, nil}}.Load(synth)
-	if got.Instance != nil || got.StandIn != "prophet" || !strings.Contains(got.Err.Error(), "helper: crashed") || !strings.Contains(got.Err.Error(), "empty: gave nothing") {
-		t.Fatal(got)
-	}
-	got = Chain{}.Load(Info{Name: "Valhalla", Kind: Effect})
-	if got.StandIn != "" || !errors.Is(got.Err, ErrNoFormat) {
-		t.Fatal(got)
 	}
 }

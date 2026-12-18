@@ -109,7 +109,7 @@ type Bus struct {
 	Line   int
 }
 
-var busLine = regexp.MustCompile(`^\s*//\s*bus\s+([a-z][a-z0-9_]*)\s+(.+?)\s*$`)
+var busLine = regexp.MustCompile(`^\s*//\s*bus\s+([a-z][a-z0-9_]*)\s+(\S.*?)\s*$`)
 
 // Buses are the buses the code makes, in the order of their lines. A name
 // made twice is the later line's.

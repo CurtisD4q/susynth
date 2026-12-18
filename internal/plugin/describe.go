@@ -133,17 +133,6 @@ type Pager interface {
 	Pages() []Page
 }
 
-// Describe reads what in says of itself. It asks for many values' words,
-// so it is for the helper's main thread, not the audio.
-func Describe(in Instance) Desc {
-	params := in.Params()
-	d := DescribeHead(in)
-	for from := 0; from < len(params); {
-		from = DescribeShapes(in, params, from, 0, d.Shapes)
-	}
-	return d
-}
-
 // DescribeHead is what a plug-in says of itself as a whole: its features
 // and its pages. Shapes are left for DescribeShapes.
 func DescribeHead(in Instance) Desc {

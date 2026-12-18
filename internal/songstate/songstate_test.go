@@ -1,6 +1,7 @@
 package songstate
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -89,8 +90,8 @@ func TestPluginSoundsComeFromTheStateOrTheFileBeforeIt(t *testing.T) {
 	if saved, favs, err := Plugins(set); saved != nil || favs != nil || err != nil {
 		t.Fatalf("neither file: %v %v %v", saved, favs, err)
 	}
-	old := map[string]plughost.Saved{"Dexed": {State: []byte("old")}}
-	if err := plughost.WriteSet(set, old, map[string][]string{"Dexed": {"Cutoff"}}); err != nil {
+	old, _ := json.Marshal(map[string]any{"version": 1, "plugins": map[string]plughost.Saved{"Dexed": {State: []byte("old")}}, "favourites": map[string][]string{"Dexed": {"Cutoff"}}})
+	if err := os.WriteFile(plughost.SavedPath(set), old, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	saved, favs, err := Plugins(set)

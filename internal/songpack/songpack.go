@@ -277,7 +277,7 @@ func Open(file string) (*Pack, error) {
 type Unpacked struct {
 	Set     string   // the name the set has in the sets folder
 	SetPath string   // and its file
-	State   bool     // its state came with it
+	State   bool     // its state came with it, and was put beside it
 	Renamed bool     // another set had its name, and was left as it was
 	Added   []string // the sample files put in the samples folder
 	Had     []string // those that were there already, the same
@@ -344,10 +344,13 @@ func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 	}
 	if hasState {
 		statePath := strings.TrimSuffix(u.SetPath, ".glicol") + ".state"
-		if _, err := os.Stat(statePath); errors.Is(err, os.ErrNotExist) || !u.Renamed {
+		// a state that is there is the person's own, saved since: it stays
+		if _, err := os.Stat(statePath); errors.Is(err, os.ErrNotExist) {
 			if err := safefile.Write(statePath, state, 0o644); err != nil {
 				return u, err
 			}
+		} else {
+			u.State = false
 		}
 	}
 	return u, nil

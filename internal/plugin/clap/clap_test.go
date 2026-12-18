@@ -85,7 +85,10 @@ func TestHostsACLAPSynth(t *testing.T) {
 	if _, ok := in.ValueText(7, 0.5); ok {
 		t.Error("Gain has no words")
 	}
-	d := plugin.Describe(in)
+	d := plugin.DescribeHead(in)
+	for params, from := in.Params(), 0; from < len(params); {
+		from = plugin.DescribeShapes(in, params, from, 0, d.Shapes)
+	}
 	if sh := d.Shapes[8]; sh.Kind != plugin.Options || len(sh.Options) != 3 || sh.Options[2].Label != "Off" || len(d.Shapes) != 1 {
 		t.Errorf("shapes %+v", d.Shapes)
 	}

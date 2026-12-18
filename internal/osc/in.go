@@ -220,9 +220,6 @@ func Listen(addr string, got func(from string, m Msg)) (*Server, error) {
 	return s, nil
 }
 
-// Addr is where the server listens.
-func (s *Server) Addr() string { return s.conn.LocalAddr().String() }
-
 // Close stops listening.
 func (s *Server) Close() error {
 	err := s.conn.Close()

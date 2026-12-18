@@ -46,10 +46,10 @@ func SongOf(code string) Song {
 	return Song{Sections: slices.Clone(s.Sections), Repeat: s.Repeat}
 }
 
-func (set *Set) readSong() {
-	s := &set.Song
-	s.Repeat = len(set.Said(KindSongRepeat)) > 0
-	for _, c := range set.Said(KindSection) {
+func (s *Set) readSong() {
+	song := &s.Song
+	song.Repeat = len(s.Said(KindSongRepeat)) > 0
+	for _, c := range s.Said(KindSection) {
 		m := c.m
 		bars, _ := strconv.Atoi(m[2])
 		sec := Section{Name: m[1], Bars: bars, Line: c.Line}
@@ -60,7 +60,7 @@ func (set *Set) readSong() {
 			}
 			sec.Chains = append(sec.Chains, c)
 		}
-		s.Sections = append(s.Sections, sec)
+		song.Sections = append(song.Sections, sec)
 	}
 }
 

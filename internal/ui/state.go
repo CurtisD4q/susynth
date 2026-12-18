@@ -24,12 +24,15 @@ import (
 // gathers it and takes it up again.
 
 // How a set comes to be in the editor: opened by its author (its whole
-// state is taken up), or brought in while performing (the master mixer,
-// the settings and the view stay as the performer has them).
+// state is taken up, and one with none is asked about), unpacked from a
+// pack (the same, but a pack without a state has none to ask for), or
+// brought in while performing (the master mixer, the settings and the
+// view stay as the performer has them).
 type opening int
 
 const (
 	opened opening = iota
+	unpacked
 	performed
 )
 
@@ -143,12 +146,12 @@ func (a *App) useState(st *songstate.State, how opening) (left int) {
 			}
 			a.startMix[name] = m
 		}
-		if how == opened && len(st.Mix.Master) > 0 {
+		if how != performed && len(st.Mix.Master) > 0 {
 			a.eng.SetMixer(st.Mix.Master)
 		}
 	}
 	a.eng.SetStartMix(a.startMix)
-	if s := st.Settings; s != nil && how == opened {
+	if s := st.Settings; s != nil && how != performed {
 		if s.BPM >= 20 && s.BPM <= 400 && a.lnk == nil { // with Link on, the tempo is the session's
 			a.cfg.BPM = s.BPM
 			a.eng.SetBPM(s.BPM)
@@ -161,7 +164,7 @@ func (a *App) useState(st *songstate.State, how opening) (left int) {
 		}
 	}
 	same := st.TextHash == songstate.Hash(text)
-	if v := st.View; v != nil && how == opened {
+	if v := st.View; v != nil && how != performed {
 		for side, name := range sideNames {
 			if name == v.Side {
 				a.side = side
