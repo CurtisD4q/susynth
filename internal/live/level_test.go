@@ -40,7 +40,7 @@ func TestWhatTheSetSaysOfANoteGoesWithIt(t *testing.T) {
 }
 
 // Nothing says a note's level yet, so no set's notes have one: the notes
-// written down in testdata/sound.txt are told as they were.
+// written down in testdata/sound.txt (the corpus tests) are told as they were.
 func TestNoSetGivesItsNotesALevelYet(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts Glicol")

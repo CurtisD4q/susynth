@@ -1,4 +1,4 @@
-package live
+package corpus
 
 import (
 	"math"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/templates"
 )
 
@@ -22,7 +23,7 @@ func TestCompatOK(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts Glicol for each program")
 	}
-	files, _ := filepath.Glob("testdata/compat/ok/*.glicol")
+	files, _ := filepath.Glob("../testdata/compat/ok/*.glicol")
 	if len(files) == 0 {
 		t.Fatal("no programs in testdata/compat/ok")
 	}
@@ -55,7 +56,7 @@ func TestCompatRefused(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts Glicol for each program")
 	}
-	files, _ := filepath.Glob("testdata/compat/refused/*.glicol")
+	files, _ := filepath.Glob("../testdata/compat/refused/*.glicol")
 	if len(files) == 0 {
 		t.Fatal("no programs in testdata/compat/refused")
 	}
@@ -69,7 +70,7 @@ func TestCompatRefused(t *testing.T) {
 			if len(why) == 0 {
 				t.Fatal(`no "// refused: why" line`)
 			}
-			notes, err := Render(engine.New(), testCache, string(code), 1, func([]float32) error { return nil })
+			notes, err := live.Render(engine.New(), testCache, string(code), 1, func([]float32) error { return nil })
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -104,7 +105,14 @@ func TestTheTemplateSetsPlay(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, notes, _ := render(t, code, 8)
+		var out []float32
+		notes, err := live.Render(engine.New(), testCache, code, 8, func(b []float32) error {
+			out = append(out, b...)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 		for _, n := range notes {
 			if n.Kind == "err" || n.Warn {
 				t.Errorf("%s line %d: %s", name, n.Line, n.Text)

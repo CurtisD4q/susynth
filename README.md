@@ -1133,7 +1133,7 @@ hash of the samples, a hash of the notes and the level of each side in each half
 meant to change the sound, on amd64:
 
 ```
-go test ./internal/live -run TestTheSoundOfEverySetIsAsItWas -update
+go test ./internal/live/corpus -run TestTheSoundOfEverySetIsAsItWas -update
 ```
 
 ### Verification status

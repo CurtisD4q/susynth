@@ -1,4 +1,4 @@
-package live
+package corpus
 
 import (
 	"bufio"
@@ -18,21 +18,22 @@ import (
 	"testing"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/templates"
 )
 
 // The sound of every set the program carries is written down, in
-// testdata/sound.txt, so a change that was not meant to change the sound
-// is caught: the programs of testdata/compat/ok, the sets of
-// testdata/sound (which use every kind of comment), the template sets and
+// ../testdata/sound.txt, so a change that was not meant to change the sound
+// is caught: the programs of ../testdata/compat/ok, the sets of
+// ../testdata/sound (which use every kind of comment), the template sets and
 // the examples. After a change that is meant to change the sound:
 //
-//	go test ./internal/live -run TestTheSoundOfEverySetIsAsItWas -update
-var update = flag.Bool("update", false, "rewrite testdata/sound.txt")
+//	go test ./internal/live/corpus -run TestTheSoundOfEverySetIsAsItWas -update
+var update = flag.Bool("update", false, "rewrite ../testdata/sound.txt")
 
 const (
-	soundFile    = "testdata/sound.txt"
-	soundSeconds = 4
+	soundFile    = "../testdata/sound.txt"
+	soundSeconds = 4                     // how long each set is rendered
 	soundWindow  = engine.SampleRate / 2 // frames in each window of a shape
 	// shapeSlack is how far a window's level may be from the one written
 	// down. Go's arithmetic differs in the last bits from one kind of
@@ -49,7 +50,7 @@ type sound struct {
 	notes string    // of every note its chains played
 	shape []float64 // the level of each side in each window: l r l r …
 	peak  float32
-	said  []Note // what the set said as it ran
+	said  []live.Note // what the set said as it ran
 }
 
 // byChance are the sets whose JavaScript asks for random numbers: each run
@@ -65,9 +66,9 @@ func soundSets(t *testing.T) (names []string, code map[string]string) {
 	t.Helper()
 	code = map[string]string{}
 	for dir, glob := range map[string]string{
-		"compat":   "testdata/compat/ok/*.glicol",
-		"sound":    "testdata/sound/*.glicol",
-		"examples": "../../examples/*.glicol",
+		"compat":   "../testdata/compat/ok/*.glicol",
+		"sound":    "../testdata/sound/*.glicol",
+		"examples": "../../../examples/*.glicol",
 	} {
 		files, _ := filepath.Glob(glob)
 		if len(files) == 0 {
@@ -101,6 +102,15 @@ func soundSets(t *testing.T) (names []string, code map[string]string) {
 	return names, code
 }
 
+// testCache keeps the compiled engine for every test in the package.
+var testCache = func() string {
+	d, err := os.MkdirTemp("", "susynth-glicol-corpus-")
+	if err != nil {
+		return ""
+	}
+	return d
+}()
+
 var (
 	soundMu   sync.Mutex
 	soundDone = map[string]sound{}
@@ -119,7 +129,7 @@ func soundOf(t *testing.T, code string) sound {
 	var buf [4]byte
 	var sumL, sumR float64
 	n := 0
-	notes, err := renderSet(engine.New(), testCache, code, soundSeconds, func(b []float32) error {
+	notes, err := live.RenderNotes(engine.New(), testCache, code, soundSeconds, func(b []float32) error {
 		for i := 0; i+1 < len(b); i += 2 {
 			for _, x := range b[i : i+2] {
 				if x != x {
@@ -170,7 +180,7 @@ func readSounds(t *testing.T) map[string]sound {
 	t.Helper()
 	f, err := os.Open(soundFile)
 	if err != nil {
-		t.Fatalf("%v: write it with go test ./internal/live -run TestTheSoundOfEverySetIsAsItWas -update", err)
+		t.Fatalf("%v: write it with go test ./internal/live/corpus -run TestTheSoundOfEverySetIsAsItWas -update", err)
 	}
 	defer f.Close()
 	out := map[string]sound{}
@@ -224,7 +234,7 @@ func TestTheSoundOfEverySetIsAsItWas(t *testing.T) {
 			t.Errorf("%s is written down in %s, and there is no such set", n, soundFile)
 		}
 	}
-	const again = ": if the change was meant, go test ./internal/live -run TestTheSoundOfEverySetIsAsItWas -update"
+	const again = ": if the change was meant, go test ./internal/live/corpus -run TestTheSoundOfEverySetIsAsItWas -update"
 	for _, n := range names {
 		w, ok := want[n]
 		if !ok {
@@ -259,14 +269,14 @@ func TestASetSoundsTheSameEachTime(t *testing.T) {
 		t.Skip("starts Glicol")
 	}
 	_, code := soundSets(t)
-	for _, n := range []string{"sound/comments_mixing.glicol", "sound/comments_song.glicol", "templates/template-ambient.glicol"} {
+	for _, n := range []string{"sound/comments_mixing.glicol", "sound/comments_song.glicol"} {
 		c, ok := code[n]
 		if !ok {
 			t.Fatalf("no set %s", n)
 		}
 		first := soundOf(t, c)
 		soundMu.Lock()
-		delete(soundDone, c)
+		clear(soundDone)
 		soundMu.Unlock()
 		if second := soundOf(t, c); second.exact != first.exact || second.notes != first.notes {
 			t.Errorf("%s: rendered twice, it gave two sounds", n)

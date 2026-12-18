@@ -1001,7 +1001,7 @@ func (s *Seq) Check(code string) (notes []Note) {
 // it, written a block at a time. The notes are what Glicol refused.
 // cacheDir keeps the compiled engine between renders ("": none).
 func Render(eng *engine.Engine, cacheDir, code string, seconds float64, write func([]float32) error) ([]Note, error) {
-	return renderSet(eng, cacheDir, code, seconds, write, nil)
+	return RenderNotes(eng, cacheDir, code, seconds, write, nil)
 }
 
 // Collect renders code offline for seconds, with no sound kept, and
@@ -1010,7 +1010,7 @@ func Render(eng *engine.Engine, cacheDir, code string, seconds float64, write fu
 // refused, as Render gives them.
 func Collect(eng *engine.Engine, cacheDir, code string, seconds float64) ([]engine.Played, []string, []Note, error) {
 	var played []engine.Played
-	notes, err := renderSet(eng, cacheDir, code, seconds, func([]float32) error { return nil }, func(at int64, ns []engine.ChainNote) {
+	notes, err := RenderNotes(eng, cacheDir, code, seconds, func([]float32) error { return nil }, func(at int64, ns []engine.ChainNote) {
 		for _, n := range ns {
 			played = append(played, engine.Played{Chain: n.Chain, At: at + int64(n.Frame), Note: n.Note, Voice: n.Voice, Length: n.Length, Level: n.Level})
 		}
@@ -1018,7 +1018,10 @@ func Collect(eng *engine.Engine, cacheDir, code string, seconds float64) ([]engi
 	return played, glicol.Heard(code), notes, err
 }
 
-func renderSet(eng *engine.Engine, cacheDir, code string, seconds float64, write func([]float32) error, record func(int64, []engine.ChainNote)) ([]Note, error) {
+// RenderNotes is Render that also gives record every note the chains
+// play, block by block: the sample its block starts on (on the engine's
+// clock) and the notes, each with its frame in the block.
+func RenderNotes(eng *engine.Engine, cacheDir, code string, seconds float64, write func([]float32) error, record func(int64, []engine.ChainNote)) ([]Note, error) {
 	s := New(eng, cacheDir)
 	defer s.Close()
 	s.fetchWaits = true
