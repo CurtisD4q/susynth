@@ -1,0 +1,38 @@
+package ui
+
+import (
+	"strings"
+
+	"github.com/susynth/susynth-glicol/internal/glicol"
+)
+
+// rewriting begins a change to the set as the editor has it. Every command
+// that writes into the set makes its change this way and gives it to
+// rewrite.
+func (a *App) rewriting() *glicol.Rewrite {
+	return glicol.Parse(strings.Join(a.ed.Lines(), "\n")).Rewrite()
+}
+
+// rewrite makes r's change to the set, as one edit ^Z takes back. The
+// cursor stays on the line it was on, wherever that line now is; when
+// the change adds to the end of the set, it goes to the end of what was
+// added. Changes of the same kind in a row are undone together, as typing
+// is; "" keeps each apart.
+func (a *App) rewrite(kind string, r *glicol.Rewrite) {
+	if !r.Changed() {
+		return
+	}
+	ed := a.ed
+	lines := r.Lines()
+	row, col := ed.row, ed.col
+	switch at := r.Where(ed.row + 1); {
+	case r.Added():
+		row = len(lines) - 1
+		col = len([]rune(lines[row]))
+	case at > 0:
+		row = at - 1
+	}
+	ed.Checkpoint(kind)
+	ed.Replace(strings.Join(lines, "\n"), row, col)
+	a.edited()
+}

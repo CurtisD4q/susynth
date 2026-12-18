@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
@@ -44,7 +45,6 @@ func (a *App) addToLoop(p plugin.Info) {
 			return
 		}
 	}
-	a.ed.Checkpoint("plugin")
 	var chain string
 	if got == newLoopChoice {
 		chain = a.newPlugLoop(p, "")
@@ -55,7 +55,6 @@ func (a *App) addToLoop(p plugin.Info) {
 			return
 		}
 	}
-	a.edited()
 	a.gotoLoop(chain)
 	a.say(fmt.Sprintf("%s is on %s — ^E runs it", p.Name, chain), false)
 	a.gotoPage(pagePlay)
@@ -66,47 +65,33 @@ func (a *App) addToLoop(p plugin.Info) {
 // the place of the one the chain played before; an effect's is added
 // after the chain's others, unless it is there already.
 func (a *App) putInLoop(chain string, p plugin.Info, preset string) bool {
-	lines := a.ed.Lines()
-	head := -1
-	for i, l := range lines {
-		if m := loopRe.FindStringSubmatch(l); m != nil && m[1] == chain {
-			head = i
-			break
-		}
-	}
-	if head < 0 {
+	r := a.rewriting()
+	set := r.Set()
+	if !set.Hears(chain) {
 		return false
 	}
 	effect := p.Kind == plugin.Effect
 	line := glicol.PlugLine(chain, p.Name, effect, preset)
-	// the comments already above the chain
-	top := head
-	for top > 0 && strings.HasPrefix(strings.TrimSpace(lines[top-1]), "//") {
-		top--
-	}
-	at := head // where the new line goes
-	for i := top; i < head; i++ {
-		u := glicol.Plugs(lines[i])
-		if len(u) == 0 || u[0].Chain != chain {
+	above := set.ChainComments(chain)
+	for _, u := range set.Plugs {
+		if u.Chain != chain || !slices.Contains(above, u.Line) {
 			continue
 		}
 		switch {
-		case !effect && !u[0].Effect: // the instrument before
-			lines[i] = line
-			a.ed.SetText(strings.Join(lines, "\n"))
+		case !effect && !u.Effect: // the instrument before
+			r.SetLine(u.Line, line)
+			a.rewrite("plugin", r)
 			return true
-		case effect && u[0].Effect && strings.EqualFold(u[0].Name, p.Name):
+		case effect && u.Effect && strings.EqualFold(u.Name, p.Name):
 			if preset != "" {
-				lines[i] = line
-				a.ed.SetText(strings.Join(lines, "\n"))
+				r.SetLine(u.Line, line)
+				a.rewrite("plugin", r)
 			}
 			return true
 		}
 	}
-	out := append([]string{}, lines[:at]...)
-	out = append(out, line)
-	out = append(out, lines[at:]...)
-	a.ed.SetText(strings.Join(out, "\n"))
+	r.AboveChain(chain, line)
+	a.rewrite("plugin", r)
 	return true
 }
 
@@ -114,11 +99,9 @@ func (a *App) putInLoop(chain string, p plugin.Info, preset string) bool {
 // and is its name: notes for an instrument, a drum for an effect to hear.
 func (a *App) newPlugLoop(p plugin.Info, preset string) string {
 	name := a.plugChainName(p.Name)
-	text := strings.TrimRight(a.ed.Text(), "\n")
-	if strings.TrimSpace(text) != "" {
-		text += "\n\n"
-	}
-	a.ed.SetText(text + plugExample(name, p.Kind == plugin.Effect, p.Name, preset))
+	r := a.rewriting()
+	r.Append(true, plugExample(name, p.Kind == plugin.Effect, p.Name, preset))
+	a.rewrite("plugin", r)
 	return name
 }
 

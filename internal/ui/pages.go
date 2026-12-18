@@ -403,18 +403,9 @@ func moveSel(sel, n int, k key) int {
 // insertExample adds a sound's example to the end of the set and goes to
 // the Play page to run it.
 func (a *App) insertExample(it soundItem) {
-	a.ed.row = len(a.ed.lines) - 1
-	a.ed.End()
-	a.ed.Newline()
-	a.ed.Newline()
-	for _, r := range it.example {
-		if r == '\n' {
-			a.ed.Newline()
-			continue
-		}
-		a.ed.Insert(r)
-	}
-	a.edited()
+	r := a.rewriting()
+	r.Append(true, it.example)
+	a.rewrite("", r)
 	a.say("inserted at the end of the set — Alt+Enter plays it", false)
 	a.gotoPage(pagePlay)
 }

@@ -101,16 +101,15 @@ func (a *App) nudge(dir int, big bool) {
 		return
 	}
 	atEnd := ed.col >= e
-	ed.Unmark()
-	ed.Checkpoint("nudge")
-	ed.SetLine(ed.row, string(line[:s])+next+string(line[e:]))
+	r := a.rewriting()
+	r.SetSpan(ed.row+1, s, e, next)
+	a.rewrite("nudge", r)
 	if atEnd {
 		ed.col = s + len([]rune(next))
 	} else {
 		ed.col = min(ed.col, s+len([]rune(next))-1)
 	}
 	ed.want = ed.col
-	a.edited()
 	msg := old + " → " + next
 	if a.seq != nil && a.seq.Running() {
 		a.eval(false)
@@ -298,17 +297,8 @@ func (a *App) writeMoves() {
 		return
 	}
 	a.movesUpTo = last
-	a.ed.Checkpoint("")
-	a.ed.row = len(a.ed.lines) - 1
-	a.ed.End()
-	a.ed.Newline()
-	for _, r := range strings.TrimRight(code, "\n") {
-		if r == '\n' {
-			a.ed.Newline()
-			continue
-		}
-		a.ed.Insert(r)
-	}
-	a.edited()
+	r := a.rewriting()
+	r.Append(false, code)
+	a.rewrite("", r)
 	a.say("live moves written at the end of the set — they play again from the bar the set runs on", false)
 }

@@ -175,17 +175,6 @@ func (e *Editor) scroll(w, h int) {
 	}
 }
 
-// SetLine replaces one line's text and keeps the cursor on it.
-func (e *Editor) SetLine(i int, text string) {
-	if i < 0 || i >= len(e.lines) {
-		return
-	}
-	e.lines[i] = []rune(text)
-	if e.row == i {
-		e.clamp()
-	}
-}
-
 // ---- selection --------------------------------------------------------------
 
 // pos is a place in the text: row and column (in runes).
@@ -324,6 +313,13 @@ func (e *Editor) Checkpoint(kind string) {
 		e.undo = e.undo[len(e.undo)-300:]
 	}
 	e.redo = nil
+}
+
+// Replace gives the buffer another text and keeps the view where it is,
+// with the cursor at row and col (as near as the text has them).
+func (e *Editor) Replace(text string, row, col int) {
+	e.restore(snapshot{text, row, col})
+	e.selecting = false
 }
 
 // BreakRun ends a run of same-kind edits (the cursor moved, say).
