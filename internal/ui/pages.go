@@ -593,6 +593,8 @@ var helpLines = []helpLine{
 	{key: "Alt+c", text: "the right-hand pane takes the keys (Tracks: ↑↓ choose a track, then u s ←→ , . k); Esc gives them back"},
 	{key: "Alt+v  1-4", text: "a new window, for another monitor: 1 Tracks · 2 the piano roll · 3 the Mixer · 4 the log"},
 	{key: "Alt+v  0", text: "the code in a new window too: lit as it plays, scrolled on its own (↑↓ PgUp PgDn Home End)"},
+	{key: "Alt+y", text: "write a chord, chords or a scale by name (Cm7 · Am F C G · D dorian): among a seq's notes, its notes one after another; elsewhere, chains of its own at the end of the set"},
+	{key: "Alt+U / Alt+D", text: "transpose up / down a semitone: the notes of the cursor's chain, or of the chains of the selected lines (drums stay)"},
 	{key: "Alt+x", text: "export the set as a MIDI file (it plays silently in a second Glicol)"},
 	{key: "Alt+w", text: "write the live moves (faders, filters, mutes, master, plug-in controls) into the set as // move comments; a sweep becomes a glide"},
 	{key: "Alt+n / p", text: "perform: next / previous set in the set list"},

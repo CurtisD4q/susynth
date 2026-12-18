@@ -762,6 +762,12 @@ func (a *App) altKey(k key) {
 		a.evalAlone()
 	case k.r == 'S':
 		a.soloCursor()
+	case k.r == 'y':
+		a.askChord()
+	case k.r == 'U':
+		a.transpose(1)
+	case k.r == 'D':
+		a.transpose(-1)
 	}
 }
 
@@ -1072,6 +1078,8 @@ func (a *App) finishPrompt(kind, name string) {
 		}
 	case "save":
 		a.saveSet(name)
+	case "chord":
+		a.writeChord(name)
 	case "midi":
 		var n int
 		if _, err := fmt.Sscanf(name, "%d", &n); err != nil || n < 1 || n > 600 {

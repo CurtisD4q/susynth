@@ -302,6 +302,27 @@ arp: speed 2.0 >> seq ~n ~n ~n _ >> squsynth 0.005 0.1 >> mul 0.1
 
 A chain can go on over several lines: start the next one with `>>`.
 
+**Chords, scales and transposing.** `Alt+y` asks for a chord, several chords or a scale by
+name and writes it as plain Glicol, so the set still plays anywhere Glicol does:
+
+| You type | What is written |
+|---|---|
+| `Cm7` | at the end of the set: a `~chain` for each note of the chord and a chain that mixes them (Glicol's `seq` plays one note at a time) |
+| `Am F C G` | the same, with the chords a bar each, one after another |
+| `D dorian` | a chain that runs up the scale, with the notes' names in a comment |
+| any of them, with the cursor among a `seq`'s notes | its notes typed there, one after another: an arpeggio, or a run |
+
+A chord is a root and a kind: `C`, `Cm`, `C7`, `Cmaj7`, `Cm7`, `Cdim`, `Caug`, `Csus4`,
+`C6`, `C9`, `Cadd9`, `Cm7b5`, and `C/E` for a bass note. The scales are major, minor, the
+modes, harmonic and melodic minor, the pentatonics, blues, whole tone and chromatic. A
+chord's root is in octave 3 and a scale begins in octave 4 (middle C begins octave 4);
+`@2` at the end puts it elsewhere: `Cm7 @2`.
+
+`Alt+U` and `Alt+D` move notes up and down a semitone: those of the chain the cursor is in,
+or of every chain with a selected line. Glicol's drums (`bd`, `sn`, `hh`) stay as they are;
+a chain that plays a sample is moved only when it is the one chain asked for. While the set
+plays, each press runs the code again, and one `^Z` takes back a run of presses.
+
 ### 7. Add effects
 
 Effects are nodes after the sound: `lpf` and `hpf` (cutoff in Hz, then Q), `plate` (a
@@ -999,6 +1020,8 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+v` `1`–`4` | Tracks, the piano roll, the Mixer or the log in a new window |
 | `Alt+v` `0` | the code in a new window too, scrolled on its own |
 | `Alt+l` | the session log in the right-hand pane; `Alt+↑` / `Alt+↓` scroll |
+| `Alt+y` | write a chord, chords or a scale by name (`Cm7`, `Am F C G`, `D dorian`) |
+| `Alt+U` / `Alt+D` | transpose up / down a semitone: the cursor's chain, or the selected lines' chains |
 | `Alt+x` | export a MIDI file (the music keeps playing) |
 | `Alt+w` | write the live moves at the end of the set, as `// move` comments |
 | `Alt+j` / `Alt+J` | a song's next / previous section when this one ends (`Alt+}` / `Alt+{`: at the next bar) |
