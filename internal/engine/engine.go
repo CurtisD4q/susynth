@@ -889,20 +889,37 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 				to = send
 			}
 		}
-		if !t.gainSet {
-			t.gain, t.gainSet = to, true
-		}
+		// A song's section change is heard to the frame: a chain it leaves out
+		// is silent by that frame, and one it brings back is at its level by
+		// then, the glide done in the frames before, so a note on the bar
+		// line (a kick) is neither let through nor softened.
 		at := 0
-		if gated[t.name] {
+		needDown := int(math.Ceil(float64(max(t.gain, t.sendGain) / gainSlew)))
+		needUp := int(math.Ceil(float64(max(to, send) / gainSlew)))
+		pending := e.gateSet && e.gateAt-e.samples < int64(n)+int64(max(needDown, needUp))
+		switch {
+		case gated[t.name] && pending && !e.gateNext[t.name]:
+			// back in at the next section: up by its first frame
+			at = int(max(0, e.gateAt-int64(needUp)-e.samples))
+		case gated[t.name]:
 			// not in the song's section playing: neither its sound nor
 			// what it sends to a bus is heard
 			to, send = 0, 0
+			if !wasGated[t.name] { // left out in this block: the glide as early as the block allows
+				at = max(0, gateFrom-needDown)
+			}
+		case wasGated[t.name]:
+			at = max(0, gateFrom-needUp) // back in, in this block
+		case pending && e.gateNext[t.name]:
+			// the next section leaves it out: silent by its first frame
+			to, send = 0, 0
+			at = int(max(0, e.gateAt-int64(needDown)-e.samples))
+		}
+		if !t.gainSet { // first heard now: from where it should be, not gliding there
+			t.gain, t.gainSet = to, true
 		}
 		if !t.sendGainSet {
 			t.sendGain, t.sendGainSet = send, true
-		}
-		if gated[t.name] != wasGated[t.name] {
-			at = gateFrom // the section changes here, to the frame
 		}
 		gains[t.id] = gainRamp{t.gain, to, at}
 		t.gain = gains[t.id].gain(n - 1)

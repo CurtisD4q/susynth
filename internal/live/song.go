@@ -212,6 +212,9 @@ func (s *Seq) useSong(code string, at, base float64, own bool) {
 	} else {
 		st.cur, st.planned, st.started = -1, false, false
 		st.startBeat = math.Ceil(at/engine.BeatsPerCycle-0.05) * engine.BeatsPerCycle // a hair past a bar line is that bar
+		// its first section's chains alone from the start, from the first
+		// frame of the first block, before the song is stepped
+		s.Eng.SilenceFrom(s.Eng.SampleAtBeat(st.startBeat), song.Silenced(0, code))
 	}
 	if st.planned { // what comes next follows the new code
 		st.planned = false

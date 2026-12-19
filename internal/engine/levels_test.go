@@ -31,3 +31,34 @@ func TestLevelsKeepEachTrackBySection(t *testing.T) {
 		t.Errorf("the tone is %.0f dB while it plays and %.0f dB once left out", in, out)
 	}
 }
+
+// A section change is heard to the frame: a track the next section leaves
+// out is silent from its first frame, and one it brings back is at its
+// level by then, so a note on the bar line is neither let through nor
+// softened.
+func TestASectionChangeIsHeardToTheFrame(t *testing.T) {
+	e := New()
+	e.SetChains(&toneFeed{names: []string{"lead"}, level: 0.1})
+	e.Play()
+	out := map[string]bool{"lead": true}
+	e.SilenceFrom(SampleRate/2+123, out) // out from a frame inside a block
+	var mix []float32
+	for range 40 {
+		mix = append(mix, e.Render(SampleRate/50)...)
+	}
+	e.SilenceFrom(SampleRate+77, nil) // back in, said ahead as a song says it
+	for range 60 {
+		mix = append(mix, e.Render(SampleRate/50)...)
+	}
+	late := int(Latency()) // the limiter's look-ahead delays what comes out
+	at := func(frame int) float32 { f := frame + late; return max(mix[2*f], -mix[2*f]) }
+	if v := at(SampleRate/2 + 123); v > 1e-4 {
+		t.Errorf("left out at frame %d, it is still at %v there", SampleRate/2+123, v)
+	}
+	if v := at(SampleRate/2 + 600); v > 1e-4 {
+		t.Errorf("left out, it is at %v after", v)
+	}
+	if a, b := at(SampleRate+77), at(SampleRate+5000); b > 0 && a < 0.9*b {
+		t.Errorf("back in at frame %d, it is at %v there and %v later", SampleRate+77, a, b)
+	}
+}

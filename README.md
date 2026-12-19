@@ -856,7 +856,9 @@ chains it names. The others are silent while it plays.
 ```
 
 Glicol plays every chain all along and the sections silence the ones they leave out, to the
-frame, on the bar line, so nothing restarts and every `seq` stays in step. A chain left out
+frame, on the bar line, so nothing restarts and every `seq` stays in step: a chain left out is
+silent from the bar line's first frame, and one brought back is at its level by then, so a
+kick on the line is neither let through nor softened. A chain left out
 plays no notes on its plug-in or SFZ instrument and sends none out by MIDI or OSC, and
 the notes its instrument holds end on the bar line, so nothing rings on into the next
 section; what it sends to a bus stops there too. After the last
