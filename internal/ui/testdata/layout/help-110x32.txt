@@ -16,10 +16,10 @@
    delete (asks first)                                                  │     Piano roll            Alt+v 2
    Sounds                 ↑↓ select · ←→ fold a group · Enter           │     Mixer                 Alt+v 3
    plays its example (Glicol makes it, beside the set) · i puts         │     Log                   Alt+v 4
-   the example at the end of the set · the presets are whole            │     Code                  Alt+v 0
-   sounds, and x deletes one of yours                                   │   a window takes its page's
-   Settings               ↑↓ select · ←→ change · Enter edit or         │   keys; q closes it
-   reload where it says so                                              │
+   the example at the end of the set · the presets are whole            │     MIDI device           Alt+v 5
+   sounds, and x deletes one of yours                                   │     Code                  Alt+v 0
+   Settings               ↑↓ select · ←→ change · Enter edit or         │   a window takes its page's
+   reload where it says so                                              │   keys; q closes it
    Perform                Enter go live · i mix in · Alt+n /            │
    Alt+p next / previous · [ ] reorder · d remove                       │
    Help                   ↑↓ PgUp PgDn scroll · Tab the Layout          │

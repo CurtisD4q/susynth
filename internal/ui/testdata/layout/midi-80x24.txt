@@ -1,0 +1,24 @@
+  midi device  keys play nothing yet (m)                 midi settings  Tab c…
+ octave 4 · velocity 100 · held 0.5 beats              │     Keys play     ‹…
+                                                       │     MIDI output   ‹…
+      [w] [e]     [t] [y] [u]     [o] [p]              │     MIDI clock    ‹…
+  [a] [s] [d] [f] [g] [h] [j] [k] [l] [;]              │     MIDI input    ‹…
+  C4 to E5                                             │     MIDI learn    ‹…
+                                                       │
+ PADS                                                  │   ←→ change ·
+  1  —                                                 │   Enter edits
+  2  —                                                 │   Tab: back to
+  3  —                                                 │   the device
+  4  —                                                 │   The rest are
+  5  —                                                 │   on Settings.
+  6  —                                                 │
+  7  —                                                 │
+  8  —                                                 │
+                                                       │
+ FADERS                                                │
+ ▸1 ━━━━━━━━── 100  —                                  │
+  2 ━━━━━━━━── 100  —                                  │
+  3 ━━━━━━━━── 100  —                                  │
+                                                       │
+  midi  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                 no audio
+

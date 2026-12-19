@@ -76,6 +76,21 @@ func (s *Screen) paneAt(index int) *Pane {
 	return nil
 }
 
+// Focused says which part of the screen has the keys: 0 for the top (its
+// own rows, or its Draw), 1 and up for the panes in Panes, in order, and
+// -1 for anything else (the dock, a floating pane). A screen whose Grab
+// takes the keys of its own drawing asks this to leave a pane of rows its
+// keys while the pane has them.
+func (s *Screen) Focused() int {
+	if s == nil {
+		return 0
+	}
+	if s.focus < s.paneCount() {
+		return s.focus
+	}
+	return -1
+}
+
 // SetPanes replaces the stacked panes. A pane that keeps the same title
 // and position keeps its cursor and scroll.
 func (s *Screen) SetPanes(next []*Pane) {

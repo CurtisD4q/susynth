@@ -16,9 +16,9 @@
    x deletes one of yours                                                                                │     Piano roll                             Alt+v 2
    Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │     Mixer                                  Alt+v 3
    Perform                Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder ·       │     Log                                    Alt+v 4
-   d remove                                                                                              │     Code                                   Alt+v 0
-   Help                   ↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the       │   a window takes its page's keys; q closes it
-   code, or opens a page in a window of its own                                                          │
+   d remove                                                                                              │     MIDI device                            Alt+v 5
+   Help                   ↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the       │     Code                                   Alt+v 0
+   code, or opens a page in a window of its own                                                          │   a window takes its page's keys; q closes it
    Mixer                  ←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100%        │
    · Tab the master's controls                                                                           │
    Tracks                 ↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · 0 back       │

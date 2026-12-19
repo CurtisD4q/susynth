@@ -29,6 +29,7 @@ var viewPages = []viewPage{
 	{"roll", "Piano roll"},
 	{"mixer", "Mixer"},
 	{"log", "Log"},
+	{"midi", "MIDI device"},
 }
 
 type viewPage struct{ name, title string }

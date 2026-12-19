@@ -37,10 +37,11 @@ const (
 	pageTracks
 	pageRoll
 	pagePlugins
+	pageMidi
 	numPages // the pages there are
 )
 
-var pageNames = [numPages]string{"Play", "Sets", "Recordings", "Sounds", "Settings", "Help", "Perform", "Mixer", "Tracks", "Piano roll", "Plug-ins"}
+var pageNames = [numPages]string{"Play", "Sets", "Recordings", "Sounds", "Settings", "Help", "Perform", "Mixer", "Tracks", "Piano roll", "Plug-ins", "MIDI"}
 
 // pageStep reports +1 or -1 for a next/previous page key, otherwise 0.
 // Alt+f / Alt+b (and Alt+f / Alt+b) are the pair to use: f and b are
@@ -553,6 +554,8 @@ func (a *App) pageKey(k key) {
 		}
 	case pageMixer:
 		a.mixerKey(k)
+	case pageMidi:
+		a.deviceKey(k)
 	case pageTracks:
 		a.tracksKeyOn(k, true)
 	case pageHelp:
@@ -761,6 +764,8 @@ func (a *App) pageInfo() string {
 		return "set list · " + txt.Count(len(a.setlist), "set")
 	case pageMixer:
 		return "mixing desk"
+	case pageMidi:
+		return "the keyboard, pads and faders, and the MIDI settings"
 	case pageHelp:
 		return "every key, and the Layout rows"
 	}

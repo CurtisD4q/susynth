@@ -235,6 +235,10 @@ func (a *App) drawView(v *viewer, w, h int) viewMsg {
 		})
 	case "log":
 		a.drawLog(f, 0, 0, w, h)
+	case "midi":
+		// the keyboard, the pads and the faders, with the keys
+		a.withDeviceKeys(func() { a.drawDeviceFull(f, w, h) })
+		m.Info = a.deviceLine()
 	case "code":
 		a.drawCodeView(f, v, w, h)
 		m.Info = fmt.Sprintf("line %d of %d · ↑↓ PgUp PgDn scroll", v.codeRow+1, len(a.ed.lines))
@@ -293,6 +297,10 @@ func (a *App) viewKeyPressed(v *viewer, k key) {
 		}
 	case "mixer":
 		a.withState(&v.ps, func() { a.mixerKey(k) })
+	case "midi":
+		focus := a.tp.focus
+		a.deviceKey(k)
+		a.tp.focus = focus // the keys stay where they were in the main window
 	case "log":
 		v.mu.Lock()
 		h := v.h

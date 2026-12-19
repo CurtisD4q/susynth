@@ -179,7 +179,7 @@ func (a *App) drawKeyboard(f *frame, w, h int) {
 		" z x  octave down, up",
 		" c v  softer, louder",
 		" b n  shorter, longer notes",
-		" m    what the keys play",
+		map[bool]string{false: " m    what the keys play", true: " Tab  the settings: what the keys play"}[a.page == pageMidi],
 		" r    record a take · Space stops",
 		" , .  the take before, after",
 	} {

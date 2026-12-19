@@ -26,7 +26,7 @@ import (
 // in any other Mint program; in the editor, where m is typed, it is Alt+m.
 
 // pageIcons are the pages' icons, in page order.
-var pageIcons = [numPages]string{"▶", "≡", "●", "♪", "⚙", "?", "◈", "▮", "▤", "▦", "◆"}
+var pageIcons = [numPages]string{"▶", "≡", "●", "♪", "⚙", "?", "◈", "▮", "▤", "▦", "◆", "♫"}
 
 // app is the Mint program: one page per item, no launch menu.
 func (a *App) app() *mint.App {
@@ -126,6 +126,8 @@ func (a *App) screen(p page) *mint.Screen {
 		}
 	case pageMixer:
 		a.mixerScreen(s)
+	case pageMidi:
+		a.midiScreen(s)
 	case pagePlugins:
 		a.plugScreen(s)
 	case pageTracks:
@@ -184,6 +186,9 @@ func (a *App) setPage(p page) {
 	}
 	a.page = p
 	a.ps = pageState{closed: a.ps.closed}
+	if p == pageMidi {
+		a.vdInit()
+	}
 	switch p {
 	case pageSets:
 		a.refreshSets()
@@ -238,6 +243,12 @@ func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 	}
 	if a.page == pagePlugins && a.ps.plug != "" && !a.ps.presets && !(k.kind == kRune && k.r == 'm' && !k.alt) {
 		own = true // a plug-in's controls are susynth-glicol's own drawing, as the Mixer is
+	}
+	if a.page == pageMidi {
+		if k.kind == kTab && a.prompt == nil && a.awaiting == "" {
+			return false // Mint moves between the device and the settings
+		}
+		own = a.midiPageOwn(k) // the device's keys: its arrows move pads and faders
 	}
 	if a.tap != nil {
 		own = true // the tap test takes every key: Space taps
@@ -448,6 +459,8 @@ func (a *App) hints(p page) string {
 		return "↑↓ select   ←→ change   ⏎ edit   m pages   ^Q quit"
 	case pageMixer:
 		return "arrows  u mute  s solo  , . filter  0 unity  l learn  k g mixes  Tab master"
+	case pageMidi:
+		return "letters play  z x octave  r rec  1-8 pads  ↑↓ fader  Tab settings  m pages"
 	case pageHelp:
 		return "↑↓ PgUp PgDn scroll   Tab Layout   ⏎ show or open   m pages   ^Q quit"
 	case pagePerform:

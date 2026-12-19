@@ -436,3 +436,64 @@ func TestMuteListsTheTracks(t *testing.T) {
 		}
 	}
 }
+
+// The MIDI page has the three devices side by side and the MIDI settings
+// beside them; its keys are the device's, but m (the pages) and Tab.
+func TestTheMidiPage(t *testing.T) {
+	a := mouseApp(t, "// midi notes play lead\nlead: seq 60 >> sawsynth 0.01 0.1\n")
+	a.gotoPage(pageMidi)
+	grid := strings.Join(a.drawText(160, 45), "\n")
+	for _, want := range []string{"└──┴", " 3 ", "●", "midi settings", "Keys play", "MIDI output", "MIDI input", "MIDI clock"} {
+		if !strings.Contains(grid, want) {
+			t.Errorf("the page lacks %q:\n%s", want, grid)
+		}
+	}
+	a.handleKey(rk('d'))
+	if a.vd.lastKey != 'd' {
+		t.Fatalf("d on the page played %q", a.vd.lastKey)
+	}
+	if !a.midiPageOwn(key{kind: kDown}) || a.midiPageOwn(rk('m')) {
+		t.Error("↓ is the device's on its page, and m is the pages'")
+	}
+	// narrow: the small device, all of it
+	small := strings.Join(a.drawText(80, 24), "\n")
+	if !strings.Contains(small, "PADS") || !strings.Contains(small, "[a]") {
+		t.Errorf("at 80 columns:\n%s", small)
+	}
+	// a click on the piano plays, on the page as beside the code
+	a.vd.lastKey = 0
+	row, col := 0, 0
+	for r, line := range a.drawText(160, 45) {
+		if i := strings.Index(line, "└──┴"); i >= 0 { // the piano's foot
+			row, col = r+1, len([]rune(line[:i]))+1
+			break
+		}
+	}
+	mpress(a, 0, row-1, col+2)
+	if a.vd.lastKey != 'a' {
+		t.Fatalf("a click on the first white key played %q", a.vd.lastKey)
+	}
+}
+
+// Alt+v offers the MIDI device a window of its own, where its keys play.
+func TestTheMidiDeviceHasAWindow(t *testing.T) {
+	p, ok := viewPageNamed("midi")
+	if !ok || p.title != "MIDI device" || viewPages[4] != p {
+		t.Fatalf("the midi view: %+v %v", p, ok)
+	}
+	a := mouseApp(t, "lead: saw 55\n")
+	v := &viewer{page: p}
+	m := a.drawView(v, 150, 40)
+	var b strings.Builder
+	for _, c := range m.Cells {
+		b.WriteRune(c.R)
+	}
+	if text := b.String(); !strings.Contains(text, "└──") || !strings.Contains(text, " 3 ") {
+		t.Fatal("the window does not draw the devices")
+	}
+	a.tp.focus = false
+	a.viewKeyPressed(v, rk('d'))
+	if a.vd.lastKey != 'd' || a.tp.focus {
+		t.Fatalf("d in the window: played %q, main focus %v", a.vd.lastKey, a.tp.focus)
+	}
+}

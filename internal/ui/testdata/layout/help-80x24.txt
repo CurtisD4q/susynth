@@ -1,24 +1,24 @@
   keys  ↑↓ PgUp PgDn scroll · Tab: Layout          layout  ● Tracks is shown
-   PAGES                                       █ │   BESIDE THE CODE
-   m                      the pages              │     Tracks        ● Alt+r…
-   pop-up, in the middle of the screen: ↑↓       │     Piano roll     Alt+r 2
-   choose, Enter open, m or Esc close            │     Mixer          Alt+r 3
-   In the editor on Play, m types the            │     Log            Alt+r 4
-   letter: press Alt+m there.                    │     Sounds         Alt+r 5
-   Alt+f  /  Alt+b        next / previous        │     Plug-ins       Alt+r 6
-   page                                          │     Arrangement    Alt+r 7
-   Esc                    from any page,         │     Automation     Alt+r 8
-   back to Play                                  │     MIDI device    Alt+r 9
-   Shortcuts are Alt+key: hold Alt and           │     Code only      Alt+r 0
-   press the key (on a Mac, set Option to        │
-   act as Meta).                                 │   A NEW WINDOW
-   KEYS ON EACH PAGE                             │     Tracks         Alt+v 1
-   Sets                   ↑↓ select ·            │     Piano roll     Alt+v 2
-   Enter load · a add to the set list · n        │     Mixer          Alt+v 3
-   new · d delete (asks first) · o open a        │     Log            Alt+v 4
-   state file, and the set of its name           │     Code           Alt+v 0
-   beside it · s ask, or not, for a state        │   a window takes its
-   file when a set has none                      │   page's keys; q
-   Recordings             ↑↓ select ·            │   closes it
+   PAGES                                       █ │   BESIDE THE CODE         █
+   m                      the pages              │     Tracks        ● Alt+r…█
+   pop-up, in the middle of the screen: ↑↓       │     Piano roll     Alt+r 2█
+   choose, Enter open, m or Esc close            │     Mixer          Alt+r 3█
+   In the editor on Play, m types the            │     Log            Alt+r 4█
+   letter: press Alt+m there.                    │     Sounds         Alt+r 5█
+   Alt+f  /  Alt+b        next / previous        │     Plug-ins       Alt+r 6█
+   page                                          │     Arrangement    Alt+r 7█
+   Esc                    from any page,         │     Automation     Alt+r 8█
+   back to Play                                  │     MIDI device    Alt+r 9█
+   Shortcuts are Alt+key: hold Alt and           │     Code only      Alt+r 0█
+   press the key (on a Mac, set Option to        │                           █
+   act as Meta).                                 │   A NEW WINDOW            █
+   KEYS ON EACH PAGE                             │     Tracks         Alt+v 1█
+   Sets                   ↑↓ select ·            │     Piano roll     Alt+v 2█
+   Enter load · a add to the set list · n        │     Mixer          Alt+v 3█
+   new · d delete (asks first) · o open a        │     Log            Alt+v 4█
+   state file, and the set of its name           │     MIDI device    Alt+v 5█
+   beside it · s ask, or not, for a state        │     Code           Alt+v 0█
+   file when a set has none                      │   a window takes its      █
+   Recordings             ↑↓ select ·            │   page's keys; q
   help  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                 no audio
 

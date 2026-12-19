@@ -945,6 +945,16 @@ play, `1`–`8` hit the pads, `↑↓` move the chosen fader), and each takes th
 
 ![Alt+K's menu, and the keyboard, pads and faders each in its own window](screenshots/devices.png)
 
+**A page and a window of its own.** `Alt+m` then **MIDI** is the device with a page to itself:
+the keyboard, the pads and the faders side by side (in a narrow terminal, the small device),
+and beside them the MIDI settings: which chain the keys play, the MIDI output, clock, the MIDI
+input and what is learnt. `Tab` goes to the settings and back; there `←→` change one and Enter
+edits it. Every key of the device works on the page but `m`, which opens the pages as it does
+on every page. `Alt+v` then `5` opens the same three in a new window of your terminal, for
+another monitor: its keys play there too.
+
+![The MIDI page: keyboard, pads and faders side by side, the MIDI settings beside them](screenshots/midi-page.png)
+
 It is a MIDI controller with nothing plugged in. What it sends is MIDI, taken in where a real
 controller's would be, so the set's `// midi` lines and MIDI learn work with it as they
 would with one (and a controller that is plugged in does the same as the device).
@@ -1055,8 +1065,8 @@ With **OSC in** on (Settings), every key of the device can be pressed by a scrip
 ## Use more than one monitor
 
 Tracks, the piano roll, the Mixer and the log can each have a window of their own, to put on
-another monitor. Press `Alt+v`, then `1` Tracks, `2` the piano roll, `3` the Mixer or `4` the
-log, and it opens in a new window of your terminal. `Alt+v` then `0` opens the code in a
+another monitor. Press `Alt+v`, then `1` Tracks, `2` the piano roll, `3` the Mixer, `4` the
+log or `5` the MIDI device, and it opens in a new window of your terminal. `Alt+v` then `0` opens the code in a
 window of its own: the set as the editor has it, lit as it plays, scrolled on its own with
 `↑` `↓` `PgUp` `PgDn` `Home` `End`, to watch one part of a long set while you edit another
 (or the whole set on a projector). With the tools in windows, `Alt+r` then `0` leaves just
@@ -1438,7 +1448,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+K` `1`–`4` | the MIDI devices, with nothing plugged in: a keyboard, pads, faders, or all together (`Alt+K` twice: the last one) |
 | `Alt+A` | the arrangement: the song's sections as a grid, to change with the arrow keys |
 | `Alt+W` | automation: a control's moves as a curve and its points |
-| `Alt+v` `1`–`4` | Tracks, the piano roll, the Mixer or the log in a new window |
+| `Alt+v` `1`–`5` | Tracks, the piano roll, the Mixer, the log or the MIDI device in a new window |
 | `Alt+v` `0` | the code in a new window too, scrolled on its own |
 | `Alt+l` | the session log in the right-hand pane; `Alt+↑` / `Alt+↓` scroll |
 | `Alt+y` | write a chord, chords or a scale by name (`Cm7`, `Am F C G`, `D dorian`) |

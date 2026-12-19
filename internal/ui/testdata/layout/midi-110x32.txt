@@ -1,0 +1,32 @@
+  midi device  keys play nothing yet (m) · Tab: settings                           midi settings  Tab comes…
+ octave 4 · velocity 100 · held 0.5 beats                                        │     Keys play     ‹ not…
+                                                                                 │     MIDI output   ‹ off…
+      [w] [e]     [t] [y] [u]     [o] [p]                                        │     MIDI clock    ‹ off…
+  [a] [s] [d] [f] [g] [h] [j] [k] [l] [;]                                        │     MIDI input    ‹ off…
+  C4 to E5                                                                       │     MIDI learn    ‹ not…
+                                                                                 │
+ PADS                                                                            │   ←→ change · Enter
+  1  —                                                                           │   edits
+  2  —                                                                           │   Tab: back to the
+  3  —                                                                           │   device
+  4  —                                                                           │   The rest are on
+  5  —                                                                           │   Settings.
+  6  —                                                                           │
+  7  —                                                                           │
+  8  —                                                                           │
+                                                                                 │
+ FADERS                                                                          │
+ ▸1 ━━━━━━━━── 100  —                                                            │
+  2 ━━━━━━━━── 100  —                                                            │
+  3 ━━━━━━━━── 100  —                                                            │
+  4 ━━━━━━━━── 100  —                                                            │
+  5 ━━━━━━━━── 100  —                                                            │
+  6 ━━━━━━━━── 100  —                                                            │
+  7 ━━━━━━━━── 100  —                                                            │
+  8 ━━━━━━━━── 100  —                                                            │
+                                                                                 │
+                                                                                 │
+                                                                                 │
+                                                                                 │
+  midi  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                               no audio
+
