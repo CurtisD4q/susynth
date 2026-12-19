@@ -31,6 +31,9 @@ func (m Move) Text() string {
 			value = "on"
 		}
 	}
+	if m.Kind == "snapshot" {
+		return "// move " + num(m.Beat) + " snapshot " + m.Name
+	}
 	line := "// move " + num(m.Beat) + " " + m.Target() + " " + value
 	if m.Over > 0 && m.Kind != "mute" {
 		line += " over " + num(m.Over)
@@ -44,6 +47,9 @@ func (s *Set) Targets() []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, m := range s.Moves {
+		if m.Kind == "snapshot" {
+			continue // a whole mix, with no value to edit as a point
+		}
 		if t := m.Target(); !seen[t] {
 			seen[t] = true
 			out = append(out, t)

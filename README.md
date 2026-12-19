@@ -558,6 +558,15 @@ or whole steps.
   `-stems` nothing is mastered, so the stems add up to the mix. While you play, the Mixer's
   MASTER row shows the loudness of the last three seconds, to mix by. The comment changes
   nothing of the sound as it plays live: on glicol.org it is only a comment.
+* **Say what the file is.** A set's title, artist and album are three comments, and an
+  exported FLAC or MP3 carries them as its tags (a WAV has nowhere players agree to look):
+
+  ```
+  // title Night Drive
+  // artist Curtis
+  // album Demos
+  ```
+
 * **Pack a song.** `Alt+P` puts the song and what it needs into one file to send or keep,
   `mytrack.glicolpack`: the set as the editor has it, its state, and the sample files it
   plays from your samples folder (every file of a bank it names, and the address a fetched
@@ -674,6 +683,22 @@ The limiter looks 1.5 ms ahead and turns the level down smoothly before a loud m
 mixes do not distort.
 
 ![The Mixer: a strip for each chain, with what it last played, its effects and sends (bass ducks under the drums, keys and melody send to space), then the space bus's strip, the master and its controls](screenshots/mixer.png)
+
+### Keep a mix, and go back to it
+
+On the Mixer, `k` keeps the mix as it stands under a name (the master's controls, and each
+track's fader, mute and filter), and `g` goes back to one: a quiet verse and a loud chorus,
+or two mixes to compare. `g` then `-name` forgets one. They are saved with the song's
+state, by `^S`. A line of the set goes to one at a beat, all at once, and a glide after it
+goes on from there; a script goes to one with `susynth-glicol send /mixer/snapshot chorus`:
+
+```
+// move 16 snapshot chorus
+// move 32 snapshot verse
+```
+
+The mixes are in the song's `.state` file, not in the set: a set played without its state
+says that the mix is not kept, and plays on.
 
 ### Write your moves as code
 
@@ -1195,6 +1220,21 @@ lined up with the beat (the input's lateness is allowed for). Until it is whole,
 plays silence; then the set runs again by itself with the take in it, heard as a change is.
 It records again when the line changes (another number of beats, say); another name keeps
 the first take. Takes are kept while susynth-glicol runs, not with the set.
+
+**Bounce a chain.** With `from` and a chain's name, the same line records that chain's own
+sound, with no input: a riff, a drum fill or a whole pad turned into one sample, to chop,
+pitch or play back with `sp` while the chain itself is changed or taken out of the mix:
+
+```
+// record \riff 8 beats from lead
+chop: seq 60 _ 72 _ 60 60 _ 67 >> sp \riff >> mul 0.8
+```
+
+What is recorded is the chain as Glicol makes it: its nodes, with Glicol's own effects
+(`lpf`, `plate`), before its fader, its mute and anything the set puts it `through`. A
+chain that plays a plug-in or an SFZ instrument is recorded as its Glicol synth, not as
+the instrument. The bounce is made again each time the set is started, from its first
+bar, and an export or `render` makes it as it goes, so the file has it too.
 
 ### OSC
 

@@ -17,6 +17,35 @@ import (
 // go between its samples, in dB under full scale: -1 when it is not said.
 // It says nothing of the sound as it plays live: a song's loudness is
 // known only when all of it has been played.
+// What a set is called and whose it is, for the files it is exported to:
+//
+//	// title Night Drive
+//	// artist Curtis
+//	// album Demos
+var tagLine = regexp.MustCompile(`^\s*//\s*(title|artist|album)\s*:?\s+(\S.*?)\s*$`)
+
+// TagsOf are the set's title, artist and album, "" for each it does not
+// say. The first line of each is the one.
+func TagsOf(code string) (title, artist, album string) {
+	for _, c := range Parse(code).Said(KindTag) {
+		switch c.m[1] {
+		case "title":
+			if title == "" {
+				title = c.m[2]
+			}
+		case "artist":
+			if artist == "" {
+				artist = c.m[2]
+			}
+		case "album":
+			if album == "" {
+				album = c.m[2]
+			}
+		}
+	}
+	return title, artist, album
+}
+
 var masterLine = regexp.MustCompile(`^\s*//\s*master\s+(-?[0-9]+(?:\.[0-9]+)?)(?:\s*lufs)?(?:\s+peak\s+(-?[0-9]+(?:\.[0-9]+)?))?\s*$`)
 
 // Mastering is how loud a set asks to be.

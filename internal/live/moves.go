@@ -32,9 +32,28 @@ func (s *Seq) playMoves(code string, at float64) {
 		}
 		return h
 	}
+	snaps := s.Eng.Snapshots()
 	last := map[string]float64{} // by control: where the last move left it
 	var hits []engine.Hit
 	for _, mv := range moves {
+		if mv.Kind == "snapshot" {
+			snap, ok := snaps[mv.Name]
+			if !ok {
+				s.note(Note{Kind: "log", Warn: true, Line: mv.Line, Text: "move: no mix is kept as " + mv.Name + " with this song (the Mixer's k keeps one, and ^S saves it)"})
+				continue
+			}
+			at := int64(math.Round(start + mv.Beat*spb))
+			hits = append(hits, snap.Hits(at)...)
+			// a glide after it goes on from where the snapshot put things
+			for name, t := range snap.Tracks {
+				last["level\x00"+name+"\x00"] = t.Level
+				last["filter\x00"+name+"\x00"] = engine.FilterHz(t.Filter)
+			}
+			for name, v := range snap.Master {
+				last["mixer\x00"+name+"\x00"] = v
+			}
+			continue
+		}
 		key := mv.Kind + "\x00" + mv.Name + "\x00" + mv.Control
 		from, known := last[key]
 		last[key] = mv.Value

@@ -1,6 +1,9 @@
 package engine
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // TrackMix is a track's place in the mix: its fader (1 is as the chain
 // plays, up to 1.5), whether it is muted, and how far its filter is closed
@@ -9,6 +12,55 @@ type TrackMix struct {
 	Level  float64 `json:"level"`
 	Mute   bool    `json:"mute,omitempty"`
 	Filter int     `json:"filter,omitempty"`
+}
+
+// MixSnapshot is a mix kept to go back to: the master mixer's controls and
+// where each track was, by name.
+type MixSnapshot struct {
+	Master MixerSet            `json:"master,omitempty"`
+	Tracks map[string]TrackMix `json:"tracks,omitempty"`
+}
+
+// Hits are the changes that put the mix as the snapshot has it, on sample
+// at: the master's controls, and each of its tracks' fader, mute and
+// filter. A track the snapshot has that is not playing then is let be.
+func (m MixSnapshot) Hits(at int64) []Hit {
+	var out []Hit
+	if len(m.Master) > 0 {
+		out = append(out, Hit{At: at, Mix: m.Master})
+	}
+	names := make([]string, 0, len(m.Tracks))
+	for name := range m.Tracks {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		t := m.Tracks[name]
+		mute := 0.0
+		if t.Mute {
+			mute = 1
+		}
+		out = append(out,
+			Hit{At: at, TrackCtl: &TrackCtl{Name: name, Op: "level", Value: t.Level}},
+			Hit{At: at, TrackCtl: &TrackCtl{Name: name, Op: "mute", Value: mute}},
+			Hit{At: at, TrackCtl: &TrackCtl{Name: name, Op: "filter", Value: FilterHz(t.Filter)}})
+	}
+	return out
+}
+
+// SetSnapshots gives the engine the mixes kept by name with the song that
+// plays: what a set's // move BEAT snapshot NAME lines go to.
+func (e *Engine) SetSnapshots(m map[string]MixSnapshot) {
+	e.mu.Lock()
+	e.snapshots = m
+	e.mu.Unlock()
+}
+
+// Snapshots are the mixes kept by name with the song that plays.
+func (e *Engine) Snapshots() map[string]MixSnapshot {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.snapshots
 }
 
 // SetStartMix gives the mix a song's tracks start from, by name: a track

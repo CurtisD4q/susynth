@@ -48,9 +48,11 @@ type State struct {
 	TextHash string    `json:"text_sha256"`
 	Saved    time.Time `json:"saved"`
 
-	Mix      *Mix      `json:"mix,omitempty"`
-	Settings *Settings `json:"settings,omitempty"`
-	View     *View     `json:"view,omitempty"`
+	Mix *Mix `json:"mix,omitempty"`
+	// Snapshots are mixes kept by name to go back to (the Mixer's k and g).
+	Snapshots map[string]engine.MixSnapshot `json:"snapshots,omitempty"`
+	Settings  *Settings                     `json:"settings,omitempty"`
+	View      *View                         `json:"view,omitempty"`
 	// Plugins are each plug-in's own saved state, and Favourites each one's
 	// favourite controls, by the plug-in's name.
 	Plugins    map[string]plughost.Saved `json:"plugins,omitempty"`
@@ -222,6 +224,16 @@ func StartMix(setPath string) (*Mix, error) {
 		return nil, err
 	}
 	return s.Mix, nil
+}
+
+// Snapshots are the mixes kept by name in the state beside the set at
+// setPath, nil when it has no state or none are kept.
+func Snapshots(setPath string) map[string]engine.MixSnapshot {
+	s, err := Read(Path(setPath))
+	if err != nil {
+		return nil
+	}
+	return s.Snapshots
 }
 
 // Apply gives the engine the mix: the master mixer now, and where each

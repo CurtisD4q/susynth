@@ -1,5 +1,7 @@
 package engine
 
+import "slices"
+
 // InputFeed gives the engine live input one block at a time: interleaved
 // stereo at SampleRate, silence where there is none. audio.Feed is one.
 type InputFeed interface {
@@ -33,6 +35,7 @@ func (e *Engine) takeInput(n int) []float32 {
 // inputRec is live input being recorded: from sample at of the engine's
 // clock, frames of it.
 type inputRec struct {
+	chain       string // a chain whose own sound is recorded; "": live input
 	id          int
 	at          int64
 	left, right []float32
@@ -47,6 +50,17 @@ func (e *Engine) RecordInput(id int, at int64, frames int) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.recs = append(e.recs, &inputRec{id: id, at: at, left: make([]float32, frames), right: make([]float32, frames)})
+}
+
+// RecordChain records frames of a chain's own sound, as Glicol makes it
+// (its nodes, with Glicol's own effects; before its fader, its mute and
+// what the set puts it through), from sample at of the engine's clock on:
+// a bounce. While the chain is not playing it records silence.
+// TakeRecordings gives it once it is whole.
+func (e *Engine) RecordChain(id int, at int64, frames int, chain string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.recs = append(e.recs, &inputRec{id: id, at: at, chain: chain, left: make([]float32, frames), right: make([]float32, frames)})
 }
 
 // Recording is a whole recording of live input.
@@ -79,11 +93,20 @@ func (e *Engine) recordInput(in []float32, n int) {
 	}
 	kept := e.recs[:0]
 	for _, r := range e.recs {
+		src := in
+		if r.chain != "" { // a chain's own sound for this block, or silence
+			src = nil
+			if c := slices.Index(e.blockChains, r.chain); c >= 0 && c < len(e.blockBufs) {
+				src = e.blockBufs[c]
+			}
+		}
 		for i := 0; i < n && r.pos < len(r.left); i++ {
 			if e.samples+int64(i) < r.at {
 				continue
 			}
-			r.left[r.pos], r.right[r.pos] = in[2*i], in[2*i+1]
+			if 2*i+1 < len(src) {
+				r.left[r.pos], r.right[r.pos] = src[2*i], src[2*i+1]
+			}
 			r.pos++
 		}
 		if r.pos >= len(r.left) {

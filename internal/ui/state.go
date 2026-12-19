@@ -56,6 +56,7 @@ func (a *App) stateNow(setPath string) *songstate.State {
 		}
 	}
 	st.Mix = &songstate.Mix{Master: a.eng.Mixer().Controls(), Tracks: tracks}
+	st.Snapshots = a.snapshots
 	st.Settings = &songstate.Settings{BPM: a.cfg.BPM, ChangeOn: a.changeOn()}
 	st.View = &songstate.View{Row: a.ed.row, Col: a.ed.col, Top: a.ed.top, Left: a.ed.left, Side: sideNames[a.side], CodeOnly: a.cfg.CodeOnly}
 
@@ -118,6 +119,7 @@ func (a *App) saveState(setPath string) bool {
 // beside it, if it did.
 func (a *App) noState(setPath string) {
 	a.startMix = nil
+	a.setSnapshots(nil)
 	a.eng.SetStartMix(nil)
 	saved, favs, err := songstate.Plugins(setPath)
 	if err != nil {
@@ -135,6 +137,7 @@ func (a *App) useState(st *songstate.State, how opening) (left int) {
 	text := a.ed.Text()
 	set := glicol.Parse(text)
 	a.startMix = nil
+	a.setSnapshots(st.Snapshots)
 	if st.Mix != nil {
 		for name, m := range st.Mix.Tracks {
 			if !inSet(set, name) {

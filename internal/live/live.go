@@ -1123,7 +1123,8 @@ func RenderNotes(eng *engine.Engine, cacheDir, code string, seconds float64, wri
 		return notes, nil
 	}
 	err := eng.RenderOffline(seconds, func(float64) error {
-		s.stepSong() // a song's sections, as they come
+		s.stepSong()       // a song's sections, as they come
+		s.takeRecordings() // a bounce that is whole plays from here
 		if err := s.feed.takeErr(); err != nil {
 			return fmt.Errorf("Glicol itself failed: %s", firstLine(err.Error()))
 		}

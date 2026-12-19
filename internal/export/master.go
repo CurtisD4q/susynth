@@ -58,9 +58,10 @@ const MaxLimitDB = 8.0
 // only when all of it has been heard, so the render is kept in a file
 // beside path until it is, then turned up or down to the target's
 // loudness with its peaks held under the target's by the master's
-// limiter, and written.
-func Write(path string, target *Target, render func(write func([]float32) error) error) (Report, error) {
-	w, err := Create(path)
+// limiter, and written. The file says what it is (tags), where its format
+// can.
+func WriteTagged(path string, target *Target, tags Tags, render func(write func([]float32) error) error) (Report, error) {
+	w, err := CreateTagged(path, tags)
 	if err != nil {
 		return Report{}, err
 	}
@@ -189,7 +190,7 @@ func Write(path string, target *Target, render func(write func([]float32) error)
 	if err == nil && rep.TruePeak > target.PeakDB+peakSlack {
 		// still over, after all that: the peak is what must hold
 		w.Close()
-		if w, err = Create(path); err == nil {
+		if w, err = CreateTagged(path, tags); err == nil {
 			ceiling *= loudness.Gain(target.PeakDB - rep.TruePeak - peakSlack)
 			rep, err = pass(gainDB, ceiling, w.Write)
 		}

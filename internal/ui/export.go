@@ -101,6 +101,7 @@ func (a *App) exportSound(typed string) {
 			}
 			e := engine.New()
 			state.Mix.Apply(e)
+			e.SetSnapshots(state.Snapshots) // for the set's // move … snapshot lines
 			var warned []string
 			if glicol.UsesPlugins(code) {
 				done, err := export.Plugins(e, state.Plugins, func(text string) { warned = append(warned, text) })
@@ -114,7 +115,9 @@ func (a *App) exportSound(typed string) {
 				target = &export.Target{LUFS: m.LUFS, PeakDB: m.Peak}
 			}
 			var ns []live.Note
-			rep, err := export.Write(file, target, func(write func([]float32) error) error {
+			var tags export.Tags // what the set says it is
+			tags.Title, tags.Artist, tags.Album = glicol.TagsOf(code)
+			rep, err := export.WriteTagged(file, target, tags, func(write func([]float32) error) error {
 				var rerr error
 				ns, rerr = live.Render(e, paths.CacheDir(), code, float64(seconds), write)
 				return rerr

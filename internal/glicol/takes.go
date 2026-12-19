@@ -10,6 +10,7 @@ import (
 // Samples can come from the room and be fitted to the tempo, by comments:
 //
 //	// record \take 4 beats        4 beats of live input, from the next bar
+//	// record \riff 8 beats from lead    8 beats of the chain lead's own sound (a bounce)
 //	// fit \guitar 4 beats          the sample stretched to 4 beats, at the tempo
 //	// fit \vocal 8 beats tones     stretched as a melody (not cut at its hits)
 //
@@ -20,7 +21,10 @@ import (
 type Take struct {
 	Name  string
 	Beats float64
-	Line  int
+	// From is the chain whose own sound is recorded: a bounce. "" records
+	// live input.
+	From string
+	Line int
 }
 
 // Fit is a sample a set fits to a number of beats.
@@ -32,7 +36,7 @@ type Fit struct {
 }
 
 var (
-	recordLine = regexp.MustCompile(`^\s*//\s*record\s+\\([A-Za-z0-9_-]+)\s+([0-9]*\.?[0-9]+)\s+beats?\s*$`)
+	recordLine = regexp.MustCompile(`^\s*//\s*record\s+\\([A-Za-z0-9_-]+)\s+([0-9]*\.?[0-9]+)\s+beats?(?:\s+from\s+([a-z][a-z0-9_]*))?\s*$`)
 	fitLine    = regexp.MustCompile(`^\s*//\s*fit\s+\\([A-Za-z0-9_-]+)\s+([0-9]*\.?[0-9]+)\s+beats?(\s+tones|\s+beats)?\s*$`)
 )
 
@@ -42,7 +46,7 @@ func Takes(code string) []Take { return slices.Clone(Parse(code).Takes) }
 func (s *Set) readTakes() {
 	for _, c := range s.Said(KindRecord) {
 		b, _ := strconv.ParseFloat(c.m[2], 64)
-		s.Takes = append(s.Takes, Take{Name: c.m[1], Beats: b, Line: c.Line})
+		s.Takes = append(s.Takes, Take{Name: c.m[1], Beats: b, From: c.m[3], Line: c.Line})
 	}
 	for _, c := range s.Said(KindFit) {
 		b, _ := strconv.ParseFloat(c.m[2], 64)
@@ -82,6 +86,9 @@ func (s *Set) takeMistakes() []Mistake {
 	for _, t := range s.Takes {
 		if t.Beats <= 0 || t.Beats > 64 {
 			out = append(out, Mistake{t.Line, "record \\" + t.Name + ": from a beat to 64 beats"})
+		}
+		if t.From != "" && !s.Hears(t.From) {
+			out = append(out, Mistake{t.Line, "record \\" + t.Name + ": " + chainMissing(t.From)})
 		}
 	}
 	for _, f := range s.Fits {

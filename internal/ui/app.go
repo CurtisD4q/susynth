@@ -98,7 +98,8 @@ type App struct {
 	arr         arrangePane
 	arrSection  string // the section a prompt of the arrangement is about
 	vd          vdevice
-	vdBeat      func() float64 // the beat heard now, in a test
+	snapshots   map[string]engine.MixSnapshot // mixes kept by name, saved with the song's state
+	vdBeat      func() float64                // the beat heard now, in a test
 	auto        autoPane
 	autoLine    int    // the line of the point a prompt of the automation editor is about
 	exportFile  string // the file Alt+X is to write the sound to
@@ -1144,6 +1145,10 @@ func (a *App) finishPrompt(kind, name string) {
 		a.autoTyped(kind, name)
 	case "vdmap", "vdplay":
 		a.deviceTyped(kind, name)
+	case "mixkeep":
+		a.keepMix(name)
+	case "mixgo":
+		a.goMixTyped(name)
 	case "groove":
 		a.writeGroove(name)
 	case "note":

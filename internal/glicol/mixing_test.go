@@ -95,7 +95,7 @@ func TestSong(t *testing.T) {
 
 func TestTakesAndFits(t *testing.T) {
 	code := "// record \\take 4 beats\n// fit \\guitar 2 beats\n// fit \\vox 8 beats tones\nb: seq 60 >> sp \\take // \\take here stays\nc: seq 60 >> sp \\guitar >> sp \\takeover"
-	if got := Takes(code); !reflect.DeepEqual(got, []Take{{"take", 4, 1}}) {
+	if got := Takes(code); !reflect.DeepEqual(got, []Take{{Name: "take", Beats: 4, Line: 1}}) {
 		t.Errorf("%+v", got)
 	}
 	if got := Fits(code); !reflect.DeepEqual(got, []Fit{{"guitar", 2, false, 2}, {"vox", 8, true, 3}}) {

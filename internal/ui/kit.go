@@ -426,7 +426,7 @@ func (a *App) hints(p page) string {
 	case pageSettings:
 		return "↑↓ select   ←→ change   ⏎ edit   m pages   ^Q quit"
 	case pageMixer:
-		return "arrows move  u mute  s solo  , . filter  0 unity  l learn  Tab master"
+		return "arrows  u mute  s solo  , . filter  0 unity  l learn  k g mixes  Tab master"
 	case pageHelp:
 		return "↑↓ PgUp PgDn scroll   Tab Layout   ⏎ show or open   m pages   ^Q quit"
 	case pagePerform:

@@ -16,10 +16,11 @@ import (
 //	// move 4 mute keys on
 //	// move 4 mixer volume 0.8 over 2
 //	// move 6 set "Surge XT" "Cutoff" 0.4 over 1
+//	// move 16 snapshot chorus          a mix kept by name (the Mixer's k), all at once
 //
 // "over" glides there in that many beats, from where the move before it
 // on the same control left it.
-var moveLine = regexp.MustCompile(`^\s*//\s*move\s+([0-9]*\.?[0-9]+)\s+(level|filter|mute|mixer|set)\s+(\S.*?)\s*$`)
+var moveLine = regexp.MustCompile(`^\s*//\s*move\s+([0-9]*\.?[0-9]+)\s+(level|filter|mute|mixer|set|snapshot)\s+(\S.*?)\s*$`)
 
 // Move is one such comment.
 type Move struct {
@@ -54,6 +55,14 @@ func readMove(c Comment) (mv Move, ok bool) {
 	mv = Move{Kind: m[2], Line: c.Line}
 	mv.Beat, _ = strconv.ParseFloat(m[1], 64)
 	var value, rest string
+	if mv.Kind == "snapshot" { // a mix kept by name: nothing more is said
+		f := strings.Fields(m[3])
+		if len(f) != 1 {
+			return mv, false
+		}
+		mv.Name = f[0]
+		return mv, true
+	}
 	if mv.Kind == "set" {
 		a := setArgs.FindStringSubmatch(m[3])
 		if a == nil {

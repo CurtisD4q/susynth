@@ -35,15 +35,18 @@ type Encoder struct {
 	raw                []byte
 	bw                 bitWriter
 	err                error
+	comments           []string // NAME=value, for the stream's VORBIS_COMMENT block
 }
 
-// New begins a FLAC stream of sound at rate frames a second, with
+// NewTagged begins a FLAC stream of sound at rate frames a second, with
 // channels (1 to 8) and bits a sample (8 to 24).
-func New(w io.WriteSeeker, rate, channels, bitsPerSample int) (*Encoder, error) {
+// comments are its tags, each NAME=value (TITLE=…, ARTIST=…, ALBUM=…),
+// as players read them; nil for none.
+func NewTagged(w io.WriteSeeker, rate, channels, bitsPerSample int, comments []string) (*Encoder, error) {
 	if channels < 1 || channels > 8 || bitsPerSample < 8 || bitsPerSample > 24 || rate < 1 || rate > 655350 {
 		return nil, fmt.Errorf("flac: cannot write %d channels of %d bits at %d Hz", channels, bitsPerSample, rate)
 	}
-	e := &Encoder{w: w, channels: channels, bps: bitsPerSample, rate: rate, pend: make([][]int32, channels), sum: md5.New()}
+	e := &Encoder{w: w, channels: channels, bps: bitsPerSample, rate: rate, pend: make([][]int32, channels), sum: md5.New(), comments: comments}
 	if _, err := w.Write(e.header()); err != nil {
 		return nil, err
 	}
@@ -54,7 +57,11 @@ func New(w io.WriteSeeker, rate, channels, bitsPerSample int) (*Encoder, error) 
 func (e *Encoder) header() []byte {
 	h := make([]byte, 0, 42)
 	h = append(h, "fLaC"...)
-	h = append(h, 0x80, 0, 0, 34) // the last metadata block, STREAMINFO, 34 bytes
+	last := byte(0x80) // STREAMINFO, 34 bytes: the last metadata block, unless there are tags
+	if len(e.comments) > 0 {
+		last = 0
+	}
+	h = append(h, last, 0, 0, 34)
 	h = binary.BigEndian.AppendUint16(h, blockSize)
 	h = binary.BigEndian.AppendUint16(h, blockSize)
 	h = append(h, byte(e.minFrame>>16), byte(e.minFrame>>8), byte(e.minFrame))
@@ -62,7 +69,22 @@ func (e *Encoder) header() []byte {
 	// 20 bits of rate, 3 of channels-1, 5 of bits-1, 36 of how many frames
 	v := uint64(e.rate)<<44 | uint64(e.channels-1)<<41 | uint64(e.bps-1)<<36 | e.samples&(1<<36-1)
 	h = binary.BigEndian.AppendUint64(h, v)
-	return e.sum.Sum(h)
+	h = e.sum.Sum(h)
+	if len(e.comments) == 0 {
+		return h
+	}
+	// VORBIS_COMMENT (block 4, the last): who made the stream, then each
+	// tag, every length 32 bits with the low byte first
+	const vendor = "susynth-glicol"
+	c := binary.LittleEndian.AppendUint32(nil, uint32(len(vendor)))
+	c = append(c, vendor...)
+	c = binary.LittleEndian.AppendUint32(c, uint32(len(e.comments)))
+	for _, s := range e.comments {
+		c = binary.LittleEndian.AppendUint32(c, uint32(len(s)))
+		c = append(c, s...)
+	}
+	h = append(h, 0x84, byte(len(c)>>16), byte(len(c)>>8), byte(len(c)))
+	return append(h, c...)
 }
 
 // Write takes sound as frames of interleaved samples: frame 0's left,

@@ -491,9 +491,12 @@ func renderTo(e *engine.Engine, in, code, out string, secs float64, target *expo
 		fmt.Fprintln(os.Stderr, "susynth-glicol: the set's state was not read, so its mix is not used:", err)
 	} else if mix != nil {
 		mix.Apply(e)
+		e.SetSnapshots(songstate.Snapshots(paths.Expand(in))) // for the set's // move … snapshot lines
 	}
 	var ns []live.Note
-	rep, err = export.Write(paths.Expand(out), target, func(write func([]float32) error) error {
+	var tags export.Tags // what the set says it is
+	tags.Title, tags.Artist, tags.Album = glicol.TagsOf(code)
+	rep, err = export.WriteTagged(paths.Expand(out), target, tags, func(write func([]float32) error) error {
 		var rerr error
 		ns, rerr = live.Render(e, paths.CacheDir(), code, secs, write)
 		return rerr

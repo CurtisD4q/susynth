@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth-glicol/internal/glicol"
 )
 
 type toneIn struct{ n int }
@@ -78,5 +79,69 @@ func TestFitASample(t *testing.T) {
 	}
 	if n := s.Check("// fit \\nosuch 2 beats\nb: seq 60 >> sp \\nosuch"); len(n) == 0 || !strings.Contains(n[0].Text, "no sample") {
 		t.Errorf("check of a sample not there: %+v", n)
+	}
+}
+
+// A bounce records a chain's own sound, with no input: once it is whole
+// the sample plays it, and the chain it came from can be muted or gone.
+func TestBounceAChainToASample(t *testing.T) {
+	if ms := glicol.Mistakes("// record \\riff 2 beats from nothing\na: sin 440\n"); len(ms) != 1 || !strings.Contains(ms[0].Text, "no chain called nothing") {
+		t.Errorf("a bounce of a chain that is not there: %+v", ms)
+	}
+	e := engine.New() // no input is connected
+	s := New(e, testCache)
+	defer s.Close()
+	<-s.Ready()
+	s.SetChangeOn(OnNow)
+	code := "// bpm 120\n// record \\riff 2 beats from lead\nlead: seq 60 64 67 72 >> sawsynth 0.01 0.2 >> mul 0.3\nplay: seq 60 _ _ _ >> sp \\riff >> mul 1\n"
+	if tk := glicol.Takes(code); len(tk) != 1 || tk[0].From != "lead" || tk[0].Beats != 2 {
+		t.Fatalf("read: %+v", tk)
+	}
+	s.Run(code, 1)
+	play(s, 0.8)
+	if l := levels(s)["play"]; l > 1e-3 {
+		t.Errorf("the bounce plays %v before it is recorded", l)
+	}
+	play(s, 1.6)
+	for _, n := range s.Notes() {
+		if n.Kind == "err" || n.Warn {
+			t.Fatalf("said: %+v", n) // and nothing of Audio input being off
+		}
+	}
+	// the chain it came from is taken out: the sample plays its sound on
+	s.Run("// bpm 120\n// record \\riff 2 beats from lead\nlead: seq 60 64 67 72 >> sawsynth 0.01 0.2 >> mul 0.0\nplay: seq 60 _ _ _ >> sp \\riff >> mul 1\n", 2)
+	play(s, 2.2)
+	if l := levels(s)["play"]; l < 0.01 {
+		t.Errorf("the bounce plays at %v", l)
+	}
+}
+
+// An export has the bounce too: a render records it as it goes, and the
+// sample plays what the chain played two bars before.
+func TestARenderBouncesAsItGoes(t *testing.T) {
+	code := "// bpm 120\n// record \\riff 2 beats from lead\n" +
+		"lead: speed 0.25 >> seq 60 67 _ _ _ _ _ _ _ _ _ _ _ _ _ _ >> sawsynth 0.01 0.3 >> mul 0.3\n" +
+		"play: speed 0.25 >> seq _ _ _ _ _ _ _ _ 60 _ _ _ _ _ _ _ >> sp \\riff >> mul 1\n"
+	out, notes, _ := render(t, code, 6)
+	for _, n := range notes {
+		if n.Kind == "err" || n.Warn {
+			t.Fatalf("%+v", n)
+		}
+	}
+	peak := func(from, to float64) float64 {
+		m := 0.0
+		for i := int(from * 48000); i < int(to*48000) && 2*i < len(out); i++ {
+			m = max(m, float64(max(out[2*i], -out[2*i])))
+		}
+		return m
+	}
+	if p := peak(0, 1); p < 0.05 {
+		t.Fatalf("the lead is not heard in its first beats: %v", p)
+	}
+	if p := peak(2.5, 3.9); p > 0.01 {
+		t.Errorf("something is heard between the lead and the bounce: %v", p)
+	}
+	if p := peak(4, 5); p < 0.05 { // beat 8: the sample plays the lead's two notes
+		t.Errorf("the bounce is not heard in the render: %v", p)
 	}
 }

@@ -129,3 +129,64 @@ func TestAnMP3IsMadeWhereThereIsAToolForIt(t *testing.T) {
 		}
 	}
 }
+
+// A FLAC and an MP3 say what they are: the tags are read back by ffprobe,
+// where there is one, and the tagged FLAC holds the same samples as before.
+func TestAFileSaysWhatItIs(t *testing.T) {
+	dir := t.TempDir()
+	tags := Tags{Title: "Night  Drive\n(take 2)", Artist: "Curtis = D", Album: " "}
+	writeTagged := func(path string) {
+		t.Helper()
+		w, err := CreateTagged(path, tags)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := w.Write(sound()); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tagged, plain := filepath.Join(dir, "t.flac"), filepath.Join(dir, "p.flac")
+	writeTagged(tagged)
+	write(t, plain)
+	a, _ := os.ReadFile(tagged)
+	b, _ := os.ReadFile(plain)
+	sa, err := flac.Decode(a)
+	if err != nil {
+		t.Fatalf("the tagged FLAC is not read: %v", err)
+	}
+	sb, _ := flac.Decode(b)
+	if len(sa.Samples[0]) != len(sb.Samples[0]) || len(a) <= len(b) {
+		t.Fatalf("%d frames tagged, %d plain; %d and %d bytes", len(sa.Samples[0]), len(sb.Samples[0]), len(a), len(b))
+	}
+	for c := range sa.Samples {
+		for i := range sa.Samples[c] {
+			if sa.Samples[c][i] != sb.Samples[c][i] {
+				t.Fatalf("channel %d, frame %d: the tags changed the sound", c, i)
+			}
+		}
+	}
+	if !bytes.Contains(a[:400], []byte("TITLE=Night Drive (take 2)")) || !bytes.Contains(a[:400], []byte("ARTIST=Curtis = D")) || bytes.Contains(a[:400], []byte("ALBUM")) {
+		t.Errorf("the FLAC's tags: %q", a[42:200])
+	}
+	ffprobe, err := exec.LookPath("ffprobe")
+	if err != nil {
+		t.Log("ffprobe is not installed: the tags are not read back by another program")
+		return
+	}
+	files := []string{tagged}
+	if _, _, ok := MP3Tool(); ok {
+		mp3 := filepath.Join(dir, "t.mp3")
+		writeTagged(mp3)
+		files = append(files, mp3)
+	}
+	for _, f := range files {
+		out, err := exec.Command(ffprobe, "-v", "error", "-show_entries", "format_tags=title,artist,album", "-of", "default=nw=1", f).CombinedOutput()
+		got := strings.ToLower(string(out))
+		if err != nil || !strings.Contains(got, "title=night drive (take 2)") || !strings.Contains(got, "artist=curtis = d") || strings.Contains(got, "album=") {
+			t.Errorf("%s: ffprobe says %q (%v)", filepath.Base(f), out, err)
+		}
+	}
+}

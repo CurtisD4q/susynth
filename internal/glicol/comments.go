@@ -39,6 +39,7 @@ const (
 	KindLen        Kind = "len"         // groove.go
 	KindSecTempo   Kind = "sectempo"    // song.go
 	KindMidiPlay   Kind = "midiplay"    // control.go
+	KindTag        Kind = "tag"         // master.go
 	KindSecKey     Kind = "seckey"      // song.go
 )
 
@@ -76,6 +77,7 @@ var commentKinds = []struct {
 	{KindLen, lenLine},
 	{KindSecTempo, secTempoLine},
 	{KindMidiPlay, midiPlayLine},
+	{KindTag, tagLine},
 	{KindSecKey, secKeyLine},
 }
 
@@ -198,9 +200,9 @@ var (
 const (
 	howBPM     = "a tempo is a number from 20 to 999: // bpm 120 (or // bpm link)"
 	howSection = "a section reads // section NAME 8 bars: CHAINS (or all), its name in small letters"
-	howMove    = "a move reads // move BEAT level|filter|mute|mixer NAME VALUE, then over BEATS if it glides (mute: on or off)"
+	howMove    = "a move reads // move BEAT level|filter|mute|mixer NAME VALUE, then over BEATS if it glides (mute: on or off), or // move BEAT snapshot NAME"
 	howSet     = "a control is set by // set \"PLUG-IN\" \"CONTROL\" NUMBER"
-	howTake    = "// record \\NAME 4 beats, and // fit \\NAME 4 beats (tones, for a melody)"
+	howTake    = "// record \\NAME 4 beats (from CHAIN, for a chain's own sound), and // fit \\NAME 4 beats (tones, for a melody)"
 	howMidi    = "// midi cc NUMBER or // midi note NUMBER (then channel 1 to 16, if only one), then sets ~chain FROM TO, level CHAIN, filter CHAIN, next section, previous section, section NAME, hold, or toggles CHAIN · // midi notes play CHAIN"
 )
 

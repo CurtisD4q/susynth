@@ -21,8 +21,9 @@ type takeState struct {
 	beats   float64 // as the line asked
 	ver     int     // the version playing (0: none yet, silence)
 	data    *sample
-	waiting bool // a recording is asked for, not yet started
-	recID   int  // the recording being made (0: none)
+	from    string // the chain whose own sound it records; "": live input
+	waiting bool   // a recording is asked for, not yet started
+	recID   int    // the recording being made (0: none)
 }
 
 type fitState struct {
@@ -65,8 +66,8 @@ func (s *Seq) prepareSamples(code string, asking bool) (string, []sample, []Note
 			st = &takeState{}
 			s.takes[t.Name] = st
 		}
-		if asking && (st.beats != t.Beats || (st.ver == 0 && st.recID == 0 && !st.waiting)) {
-			st.beats, st.waiting = t.Beats, true
+		if asking && (st.beats != t.Beats || st.from != t.From || (st.ver == 0 && st.recID == 0 && !st.waiting)) {
+			st.beats, st.from, st.waiting = t.Beats, t.From, true
 		}
 		name := t.Name + "__r" + strconv.Itoa(st.ver)
 		names[t.Name] = name
@@ -115,7 +116,7 @@ func (s *Seq) prepareSamples(code string, asking bool) (string, []sample, []Note
 func (s *Seq) startTakes(beat float64) {
 	s.mu.Lock()
 	late := int64(s.inputLate.Seconds() * engine.SampleRate)
-	var asked []string
+	var asked []string // those of live input
 	for name, st := range s.takes {
 		if !st.waiting {
 			continue
@@ -128,6 +129,10 @@ func (s *Seq) startTakes(beat float64) {
 		}
 		s.recFor[st.recID] = name
 		frames := int(math.Round(st.beats * 60 / s.Eng.BPM() * engine.SampleRate))
+		if st.from != "" { // a chain's own sound: it is there on the beat
+			s.Eng.RecordChain(st.recID, s.Eng.SampleAtBeat(beat), frames, st.from)
+			continue
+		}
 		s.Eng.RecordInput(st.recID, s.Eng.SampleAtBeat(beat)+late, frames)
 		asked = append(asked, name)
 	}

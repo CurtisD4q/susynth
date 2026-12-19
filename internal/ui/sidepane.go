@@ -186,7 +186,7 @@ func (a *App) sideHints() string {
 	case sideDevice:
 		return vdHints
 	case sideMixer:
-		return "arrows move  u mute  s solo  , . filter  0 unity  Tab master  Esc back"
+		return "arrows  u mute  s solo  , . filter  0 unity  k g mixes  Tab master  Esc back"
 	case sideSounds:
 		return "↑↓ select  ⏎ preview  ←→ fold  i insert  Esc back"
 	case sidePlugins:

@@ -17,6 +17,7 @@ import (
 //	/midi/fader 2 80         a fader of the device, 1 to 8, to 0-127
 //	/midi/record start       a take begins; stop ends it and writes it
 //	/midi/take next          the chain plays the next take; previous, or a number
+//	/mixer/snapshot chorus   the mix goes to one kept by name
 //
 // A message comes in on the listener's own thread. What is to sound is
 // taken in at once, as a controller's is (midiGot); what changes the
@@ -45,6 +46,15 @@ func (a *App) pollDo() {
 // deviceOSC takes an OSC message for the MIDI device, and reports whether
 // it was one.
 func (a *App) deviceOSC(addr string, args []string) bool {
+	if addr == "/mixer/snapshot" { // a mix kept by name (snapshots.go)
+		if len(args) != 1 || strings.TrimSpace(args[0]) == "" {
+			a.later("OSC /mixer/snapshot takes the name of a mix that is kept", true)
+			return true
+		}
+		name := strings.TrimSpace(args[0])
+		a.do(func() { a.goMix(name) })
+		return true
+	}
 	what, ok := strings.CutPrefix(addr, "/midi/")
 	if !ok {
 		return false

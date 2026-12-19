@@ -42,7 +42,7 @@ func (f *file) Seek(off int64, whence int) (int64, error) {
 func encode(t *testing.T, rate, channels, bps int, sound []int32, chunk int) []byte {
 	t.Helper()
 	f := &file{}
-	e, err := New(f, rate, channels, bps)
+	e, err := NewTagged(f, rate, channels, bps, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,11 +148,11 @@ func TestTheHeaderHasTheSoundsMD5(t *testing.T) {
 
 func TestWhatCannotBeWritten(t *testing.T) {
 	for _, c := range [][3]int{{48000, 0, 16}, {48000, 9, 16}, {48000, 2, 32}, {48000, 2, 4}, {0, 2, 16}} {
-		if _, err := New(&file{}, c[0], c[1], c[2]); err == nil {
+		if _, err := NewTagged(&file{}, c[0], c[1], c[2], nil); err == nil {
 			t.Errorf("%v was begun", c)
 		}
 	}
-	e, _ := New(&file{}, 48000, 2, 16)
+	e, _ := NewTagged(&file{}, 48000, 2, 16, nil)
 	if e.Write([]int32{1, 2, 3}) == nil {
 		t.Error("half a frame was written")
 	}

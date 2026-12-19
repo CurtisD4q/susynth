@@ -49,16 +49,51 @@ type Writer interface {
 // Create begins the file at path, in the format its ending asks for. A
 // file that is there is written over. An MP3 needs ffmpeg or lame, and is
 // refused here, before anything is rendered, when the computer has neither.
-func Create(path string) (Writer, error) {
+func Create(path string) (Writer, error) { return CreateTagged(path, Tags{}) }
+
+// Tags say what a file of sound is: its title, who made it, and what it
+// is part of. A FLAC and an MP3 carry them; a WAV has nowhere players
+// agree to look, and is written without.
+type Tags struct {
+	Title, Artist, Album string
+}
+
+// clean is a tag as a file can carry it: one line, of a length a player
+// shows.
+func clean(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < ' ' || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, s)
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > 200 {
+		s = string(r[:200])
+	}
+	return s
+}
+
+// each gives the tags that are said, by the names FLAC has for them.
+func (t Tags) each(fn func(name, value string)) {
+	for _, kv := range [][2]string{{"TITLE", t.Title}, {"ARTIST", t.Artist}, {"ALBUM", t.Album}} {
+		if v := clean(kv[1]); v != "" {
+			fn(kv[0], v)
+		}
+	}
+}
+
+// CreateTagged is Create for a file that says what it is.
+func CreateTagged(path string, tags Tags) (Writer, error) {
 	format, err := FormatOf(path)
 	if err != nil {
 		return nil, err
 	}
 	switch format {
 	case ".flac":
-		return newFLAC(path)
+		return newFLAC(path, tags)
 	case ".mp3":
-		return newMP3(path)
+		return newMP3(path, tags)
 	}
 	return engine.NewWavWriter(path, engine.SampleRate)
 }
@@ -88,13 +123,15 @@ func (s seeker) Seek(off int64, whence int) (int64, error) {
 	return s.f.Seek(off, whence)
 }
 
-func newFLAC(path string) (Writer, error) {
+func newFLAC(path string, tags Tags) (Writer, error) {
+	var comments []string
+	tags.each(func(name, value string) { comments = append(comments, name+"="+value) })
 	f, err := os.Create(path)
 	if err != nil {
 		return nil, err
 	}
 	w := &flacWriter{f: f, w: bufio.NewWriterSize(f, 1<<16), pcm: pcm.NewEncoder(pcm.Int24)}
-	if w.enc, err = flacenc.New(seeker{f, w.w}, engine.SampleRate, 2, 24); err != nil {
+	if w.enc, err = flacenc.NewTagged(seeker{f, w.w}, engine.SampleRate, 2, 24, comments); err != nil {
 		f.Close()
 		os.Remove(path)
 		return nil, err
@@ -125,15 +162,20 @@ func (w *flacWriter) Close() error {
 // MP3Tool is the program that makes MP3s on this computer, and how it is
 // run to make out from the WAV file in: ffmpeg, or else lame. Not ok when
 // neither is installed.
-func MP3Tool() (name string, args func(in, out string) []string, ok bool) {
+func MP3Tool() (name string, args func(in, out string, tags Tags) []string, ok bool) {
 	if p, err := exec.LookPath("ffmpeg"); err == nil {
-		return p, func(in, out string) []string {
-			return []string{"-v", "error", "-nostdin", "-y", "-i", in, "-vn", "-f", "mp3", "-b:a", fmt.Sprintf("%dk", MP3Kbps), out}
+		return p, func(in, out string, tags Tags) []string {
+			a := []string{"-v", "error", "-nostdin", "-y", "-i", in, "-vn", "-f", "mp3", "-b:a", fmt.Sprintf("%dk", MP3Kbps)}
+			tags.each(func(name, value string) { a = append(a, "-metadata", strings.ToLower(name)+"="+value) })
+			return append(a, out)
 		}, true
 	}
 	if p, err := exec.LookPath("lame"); err == nil {
-		return p, func(in, out string) []string {
-			return []string{"--quiet", "-b", fmt.Sprint(MP3Kbps), in, out}
+		return p, func(in, out string, tags Tags) []string {
+			a := []string{"--quiet", "-b", fmt.Sprint(MP3Kbps)}
+			flag := map[string]string{"TITLE": "--tt", "ARTIST": "--ta", "ALBUM": "--tl"}
+			tags.each(func(name, value string) { a = append(a, flag[name], value) })
+			return append(a, in, out)
 		}, true
 	}
 	return "", nil, false
@@ -152,7 +194,7 @@ type mp3Writer struct {
 	args     []string
 }
 
-func newMP3(path string) (Writer, error) {
+func newMP3(path string, tags Tags) (Writer, error) {
 	tool, args, ok := MP3Tool()
 	if !ok {
 		return nil, ErrNoMP3
@@ -172,7 +214,7 @@ func newMP3(path string) (Writer, error) {
 		os.Remove(tmp)
 		return nil, err
 	}
-	return &mp3Writer{wav: wav, tmp: tmp, out: out, tool: tool, args: args(tmp, out)}, nil
+	return &mp3Writer{wav: wav, tmp: tmp, out: out, tool: tool, args: args(tmp, out, tags)}, nil
 }
 
 func (w *mp3Writer) Write(s []float32) error { return w.wav.Write(s) }
