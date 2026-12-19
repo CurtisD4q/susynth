@@ -68,7 +68,7 @@ func (a *App) stripHits(i, n, id, x, w, h, top, rows int) {
 	a.onHit(x-1, 0, w, h, func(e mouseEv) bool {
 		if d := e.wheel(); d != 0 {
 			choose()
-			a.mixerKey(runeKey(map[bool]rune{true: '+', false: '-'}[d > 0]))
+			a.mixerKey(runeKey(upDown(d, '+', '-')))
 			return true
 		}
 		if e.btn != mLeft && e.btn != mRight {
@@ -121,7 +121,7 @@ func (a *App) mixLineHit(x, y, w, i, n int) {
 		if i <= n {
 			a.ps.strip, a.ps.master = i, false
 			if d != 0 {
-				a.mixerKey(runeKey(map[bool]rune{true: '+', false: '-'}[d > 0]))
+				a.mixerKey(runeKey(upDown(d, '+', '-')))
 			}
 			return true
 		}
@@ -147,15 +147,16 @@ func (a *App) arrCellHit(x, y, w, col, row int) {
 		if d == 0 && e.btn != mLeft && e.btn != mRight {
 			return false
 		}
+		if d != 0 && (row < 0 || row >= arrChains) {
+			return false // the wheel over a name or a chain's cells moves nothing, and chooses nothing
+		}
 		a.arr.col = col
 		if row >= 0 {
 			a.arr.row = row
 		}
 		switch {
-		case d != 0 && row >= 0 && row < arrChains:
-			a.arrangeKey(runeKey(map[bool]rune{true: '+', false: '-'}[d > 0]))
 		case d != 0:
-			return false // the wheel over a chain's cells moves nothing
+			a.arrangeKey(runeKey(upDown(d, '+', '-')))
 		case e.btn == mLeft && e.clicks == 2 && row < 0:
 			a.arrangeKey(runeKey('g'))
 		case e.btn == mLeft && e.clicks == 2:
@@ -243,7 +244,7 @@ func (a *App) vdFaderHit(y, w, i, x, cells int) {
 	a.onHit(0, y, w, 1, func(e mouseEv) bool {
 		a.vd.sel = vdPads + i
 		if d := e.wheel(); d != 0 {
-			a.deviceKey(kk(map[bool]keyKind{true: kUp, false: kDown}[d > 0]))
+			a.deviceKey(kk(upDown(d, kUp, kDown)))
 			return true
 		}
 		if e.btn != mLeft {

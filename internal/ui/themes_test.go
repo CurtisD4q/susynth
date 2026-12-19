@@ -36,8 +36,8 @@ func TestSharedThemes(t *testing.T) {
 	if th.Keyword.fg != rgb(spec["accent"]) || th.CursorRow.bg != rgb(spec["selbg"]) || th.GutterErr.fg != rgb(spec["err"]) || th.Base.bg != -1 {
 		t.Fatalf("%+v", th)
 	}
-	if hexOf(rgb([3]int{203, 166, 247})) != "#cba6f7" || hexOf(110) != "#87afd7" {
-		t.Fatalf("%s %s", hexOf(rgb([3]int{203, 166, 247})), hexOf(110))
+	if rgbOf(rgb([3]int{203, 166, 247})) != [3]int{203, 166, 247} || rgbOf(110) != [3]int{135, 175, 215} {
+		t.Fatalf("%v %v", rgbOf(rgb([3]int{203, 166, 247})), rgbOf(110))
 	}
 	if colourOf(-1) != 0 || colourOf(5) == colourOf(rgb([3]int{0, 0, 5})) {
 		t.Fatal("none, an xterm colour and an exact one are three things")

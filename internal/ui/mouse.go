@@ -114,9 +114,10 @@ type mouseState struct {
 		row, col, n int
 		at          time.Time
 	}
-	drag   func(x, y int, down bool) // a drag being followed (Poll)
-	dragAt spot                      // the hit it started on: where its drawing is
-	at     spot                      // the hit a report is being given to
+	drag     func(x, y int, down bool) // a drag being followed (Poll)
+	dragAt   spot                      // the hit it started on: where its drawing is
+	dragPage page                      // and the page it was on
+	at       spot                      // the hit a report is being given to
 
 	choose func(title string, items []string) (string, bool) // a menu (tests set it)
 }
@@ -228,13 +229,21 @@ func (a *App) mouse(m *mint.Mouse) bool {
 // given the pointer in the cells of the hit's drawing, then down false
 // when the button goes up.
 func (a *App) startDrag(fn func(x, y int, down bool)) {
-	a.ms.drag, a.ms.dragAt = fn, a.ms.at
+	a.ms.drag, a.ms.dragAt, a.ms.dragPage = fn, a.ms.at, a.page
 }
+
+// dropDrag stops following a drag: a key was pressed, or the page it
+// began on is no longer the one shown. What it had done stays.
+func (a *App) dropDrag() { a.ms.drag = nil }
 
 // pollDrag moves a drag on to where the pointer is now.
 func (a *App) pollDrag() {
 	ms := &a.ms
 	if ms.drag == nil {
+		return
+	}
+	if a.page != ms.dragPage || a.prompt != nil || a.tap != nil || a.awaiting != "" {
+		a.dropDrag() // what was dragged is not what is shown
 		return
 	}
 	row, col, down, known := mint.Pointer()
@@ -280,10 +289,7 @@ func (a *App) areaWheel(name string, e mouseEv) {
 	if d == 0 {
 		return
 	}
-	k := key{kind: kDown}
-	if d > 0 {
-		k.kind = kUp
-	}
+	k := kk(upDown(d, kUp, kDown))
 	switch name {
 	case "code":
 		a.scrollCode(-3 * d)
@@ -366,6 +372,15 @@ func (a *App) rightMenu(name string) {
 	}
 }
 
+// upDown is the + or - key (or what plus and minus are given as) for a
+// turn of the wheel: up is more.
+func upDown[T any](d int, plus, minus T) T {
+	if d > 0 {
+		return plus
+	}
+	return minus
+}
+
 func runeKey(r rune) key            { return key{kind: kRune, r: r} }
 func altOf(r rune) key              { return key{kind: kRune, r: r, alt: true} }
 func ctrlOf(r rune) key             { return key{kind: kCtrl, r: r} }
@@ -409,6 +424,9 @@ func (a *App) toolMenu(s sidePane) []menuItem {
 	back := item("Keys back to the editor  Esc", kk(kEsc))
 	switch s {
 	case sideTracks:
+		if len(a.eng.Snapshot().Tracks) == 0 {
+			return nil // nothing playing: nothing to mute or solo
+		}
 		return append(tracksMenu(), back)
 	case sideMixer:
 		return append(mixerMenu(), back)
@@ -456,6 +474,9 @@ func mixerMenu() []menuItem {
 func (a *App) pageMenu() []menuItem {
 	switch a.page {
 	case pageTracks:
+		if len(a.eng.Snapshot().Tracks) == 0 {
+			return nil
+		}
 		return tracksMenu()
 	case pageMixer:
 		return mixerMenu()
@@ -471,7 +492,7 @@ func (a *App) pageMenu() []menuItem {
 // own select and copy work, and keeps the choice.
 func (a *App) setMouse(on bool, say bool) {
 	mint.SetMouse(on)
-	a.ms.drag = nil
+	a.dropDrag()
 	if a.cfg.MouseOff != !on {
 		a.cfg.MouseOff = !on
 		a.saveConfig()

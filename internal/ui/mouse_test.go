@@ -7,6 +7,7 @@ import (
 
 	mint "github.com/CurtisD4q/min-kit"
 	"github.com/CurtisD4q/min-kit/term"
+	"github.com/susynth/susynth-glicol/internal/engine"
 )
 
 const mouseW, mouseH = 120, 34
@@ -262,5 +263,68 @@ func TestTracksTakeClicksAndListsAreMints(t *testing.T) {
 	a.drawText(mouseW, mouseH)
 	if mpress(a, 0, 5, 20) {
 		t.Error("susynth-glicol took a click on the Sets page's list, which is Mint's")
+	}
+}
+
+// A drag from a double click keeps the word: past its end it grows from
+// its start, before its start from its end, and back inside it is the
+// word again. A plain drag back to where it began selects nothing.
+func TestADragFromAWordKeepsTheWord(t *testing.T) {
+	a := mouseApp(t, "bass: saw 55 >> mul 0.3\n")
+	row, col := screenAt(t, a, "saw 55")
+	mpress(a, 0, row, col+1)
+	mpress(a, 0, row, col+1) // "saw"
+	moveTo(a, row, col+6)
+	if got := a.ed.SelectedText(); got != "saw 55" {
+		t.Fatalf("dragged right: %q", got)
+	}
+	moveTo(a, row, col-3)
+	if got := a.ed.SelectedText(); got != "s: saw" {
+		t.Fatalf("dragged left of the word: %q", got)
+	}
+	moveTo(a, row, col+2)
+	if got := a.ed.SelectedText(); got != "saw" {
+		t.Fatalf("back inside the word: %q", got)
+	}
+	release(a, row, col+2)
+
+	a.ms.last.n = 0
+	mpress(a, 0, row, col)
+	moveTo(a, row, col+4)
+	moveTo(a, row, col)
+	if got := a.ed.SelectedText(); got != "" {
+		t.Fatalf("a drag back to its start still selects %q", got)
+	}
+	release(a, row, col)
+}
+
+// A key ends a drag, and so does leaving the page it began on: the
+// pointer moving afterwards changes nothing.
+func TestAKeyOrAnotherPageEndsADrag(t *testing.T) {
+	a := mouseApp(t, "bass: saw 55 >> mul 0.3\n")
+	row, col := screenAt(t, a, "saw 55")
+	mpress(a, 0, row, col)
+	moveTo(a, row, col+3)
+	a.dropDrag() // what Mint's Grab does on a key
+	moveTo(a, row, col+6)
+	if got := a.ed.SelectedText(); got != "saw" {
+		t.Fatalf("after a key the drag went on: %q", got)
+	}
+	release(a, row, col+6)
+	a.ms.last.n = 0
+	mpress(a, 0, row, col)
+	a.gotoPage(pageTracks)
+	moveTo(a, row, col+6)
+	if a.ms.drag != nil || a.ed.SelectedText() != "" {
+		t.Fatalf("the drag went on over another page: %q", a.ed.SelectedText())
+	}
+}
+
+// With nothing playing, the Tracks have no menu to offer.
+func TestNoMenuForTracksWithNothingPlaying(t *testing.T) {
+	a := mouseApp(t, "bass: saw 55\n")
+	a.eng = engine.New()
+	if m := a.toolMenu(sideTracks); m != nil {
+		t.Fatalf("offered %d items", len(m))
 	}
 }

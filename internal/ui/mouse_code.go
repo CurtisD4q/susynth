@@ -1,5 +1,7 @@
 package ui
 
+import "time"
+
 // The mouse in the code: a click puts the cursor there, a double click
 // selects a word and a triple click the line, and the left button held
 // down selects as it moves. A click on a line's number selects the line.
@@ -63,30 +65,47 @@ func (a *App) codeHits(x, y, gw, w, h int) {
 		}
 		lines := gutter || e.clicks == 3
 		word := e.clicks == 2
-		start := pos{row, col}
+		// what the press selected: start to end (the same place for a
+		// plain click). A drag grows it from whichever end is farther.
+		start, end := pos{row, col}, pos{ed.row, ed.col}
 		if ed.selecting {
 			start = ed.anchor
 		}
+		if end.before(start) {
+			start, end = end, start
+		}
+		if !word {
+			end = start
+		}
+		var scrolled time.Time
 		a.startDrag(func(dx, dy int, down bool) {
-			// past the top or the bottom the code scrolls toward it
-			if dy < y+1 {
-				ed.top = max(0, ed.top-1)
-			} else if dy > y+h {
-				ed.top = min(max(0, len(ed.lines)-h), ed.top+1)
+			// past the top or the bottom the code scrolls toward it, a
+			// line at a time and no faster than a hand can follow
+			if (dy < y+1 || dy > y+h) && time.Since(scrolled) >= 40*time.Millisecond {
+				scrolled = time.Now()
+				if dy < y+1 {
+					ed.top = max(0, ed.top-1)
+				} else {
+					ed.top = min(max(0, len(ed.lines)-h), ed.top+1)
+				}
 			}
 			r, c, _ := at(dx, dy)
+			p := pos{r, c}
 			switch {
 			case lines:
 				ed.MoveTo(r, 0)
 				ed.SelectLines(first)
-			case word:
-				if r == start.row && c >= start.col && c <= ed.col {
-					return // still in the word
-				}
+			case p.before(start): // back past where it began: from its far end
+				ed.anchor, ed.selecting = end, true
+				ed.MoveTo(r, c)
+			case end.before(p):
 				ed.anchor, ed.selecting = start, true
 				ed.MoveTo(r, c)
-			case r != start.row || c != start.col:
+			case word: // inside the word again: the word
 				ed.anchor, ed.selecting = start, true
+				ed.MoveTo(end.row, end.col)
+			default: // back where a plain press began: nothing selected
+				ed.Unmark()
 				ed.MoveTo(r, c)
 			}
 			ed.free = false

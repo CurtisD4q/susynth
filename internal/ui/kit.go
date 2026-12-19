@@ -219,6 +219,7 @@ func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 	if !ok {
 		return true
 	}
+	a.dropDrag() // a key ends a drag: what it does may move what was dragged
 	if a.ed != nil {
 		a.ed.free = false // a key brings the view back to the cursor
 	}
@@ -608,12 +609,6 @@ func paletteColours(th *Theme) map[string][3]int {
 		c["page"] = c["bg"]
 	}
 	return c
-}
-
-// hexOf is xterm colour n as #rrggbb.
-func hexOf(n int32) string {
-	c := rgbOf(n)
-	return fmt.Sprintf("#%02x%02x%02x", c[0], c[1], c[2])
 }
 
 // rgbOf is xterm colour n (or an rgb one) as red, green and blue; the

@@ -390,7 +390,9 @@ func MouseKey(params string, press bool) *Key {
 		}
 		return Swallowed
 	}
-	if n == 0 && hooks.PointerPress != nil {
+	// The left button, with Shift, Alt or Ctrl held or not: a drag that
+	// starts with one of them held is followed too.
+	if n&^(4|8|16) == 0 && hooks.PointerPress != nil {
 		hooks.PointerPress(row, col)
 	}
 	return &Key{Mouse: &Mouse{Btn: n, Col: col, Row: row,

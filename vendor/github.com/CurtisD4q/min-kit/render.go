@@ -140,22 +140,38 @@ func (c *canvas) put(r, col int, s string) {
 	c.b.WriteString(s)
 }
 
-// resets are the SGR sequences that put the background back to the
-// terminal's: a reset (0, or nothing), alone or with more after it, and 49.
-var resets = regexp.MustCompile(`\x1b\[(?:0?|0;[0-9;:]*|49)m`)
+// resets are the SGR sequences that bring back the terminal's own
+// colours: a reset (0, or nothing), alone or with more after it, and the
+// default foreground (39) and background (49).
+var resets = regexp.MustCompile(`\x1b\[(?:0?|0;[0-9;:]*|39|49)m`)
 
-// onPage keeps s on the page bg: after anything in it that would bring
-// back the terminal's own background, bg again. A reset that sets a
-// background of its own keeps it.
-func onPage(s, bg string) string {
-	return bg + resets.ReplaceAllStringFunc(s, func(seq string) string {
+// onPage keeps s on the page (a theme's Page: its background, then its
+// text colour): after anything in s that would bring back the terminal's
+// own colours, the page's again. A reset that sets a background of its
+// own keeps it; the default background alone becomes the page's
+// background, and the default foreground its text colour, so a colour
+// set beside either is not lost.
+func onPage(s, page string) string {
+	if !strings.Contains(s, term.Esc) {
+		return page + s
+	}
+	bg, fg := page, ""
+	if i := strings.Index(page[1:], term.Esc); i >= 0 {
+		bg, fg = page[:i+1], page[i+1:]
+	}
+	return page + resets.ReplaceAllStringFunc(s, func(seq string) string {
 		switch {
 		case seq == term.Esc+"49m":
 			return bg
+		case seq == term.Esc+"39m":
+			if fg == "" {
+				return seq
+			}
+			return fg
 		case strings.Contains(seq, ";48;") || strings.Contains(seq, ";48:"):
 			return seq
 		}
-		return seq + bg
+		return seq + page
 	})
 }
 
