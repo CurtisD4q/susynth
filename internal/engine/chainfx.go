@@ -280,21 +280,23 @@ func (e *Engine) runChainFX(name string, cp ChainPlug, buf []float32, fx plugin.
 }
 
 // sendToBuses adds a chain's sound (out, scaled by scale) to the buses it
-// sends to, as its fader leaves it: a muted chain sends nothing, a stem of
+// sends to, as gr leaves it: its fader, gliding as the fader does; nothing
+// from a chain muted, or one a song's section leaves out; and a stem of
 // another track still hears what it sends.
-func (e *Engine) sendToBuses(t *track, sends []ChainSend, out []float32, scale float32, n int, solo bool) {
-	if len(sends) == 0 || !audible(t, solo) {
+func (e *Engine) sendToBuses(sends []ChainSend, out []float32, scale float32, n int, gr gainRamp) {
+	if len(sends) == 0 || (gr.from == 0 && gr.to == 0) {
 		return
 	}
-	g := float32(t.level) * scale
 	for _, s := range sends {
 		b := e.buses[s.Bus]
 		if b == nil {
 			continue
 		}
-		lv := g * float32(s.Level)
-		for i := 0; i < 2*n; i++ {
-			b.in[i] += out[i] * lv
+		lv := scale * float32(s.Level)
+		for i := 0; i < n; i++ {
+			g := gr.gain(i) * lv
+			b.in[2*i] += out[2*i] * g
+			b.in[2*i+1] += out[2*i+1] * g
 		}
 	}
 }

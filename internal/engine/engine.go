@@ -98,9 +98,14 @@ type track struct {
 	filter     trackFilter
 	gain       float32 // gain applied at the end of the last block
 	gainSet    bool    // gain has been applied at least once
-	meter      meter   // its level, for the mixer page (meter.go)
-	mbuf       []float32
-	noteGain   noteGain // its level by its notes, where the set says (notelevel.go)
+	// sendGain is what reaches the buses the track's chain sends to, at
+	// the end of the last block: its fader, mute and section, as gain is,
+	// but whichever stem is being made (a bus's stem hears its sends)
+	sendGain    float32
+	sendGainSet bool
+	meter       meter // its level, for the mixer page (meter.go)
+	mbuf        []float32
+	noteGain    noteGain // its level by its notes, where the set says (notelevel.go)
 }
 
 // gainSlew is the most a track's gain moves per sample: a full 0 to 1 change
@@ -864,6 +869,7 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 	chainNames, chainBufs := e.blockChains, e.blockBufs
 	solo := e.anySolo()
 	gains := map[int]gainRamp{auditionTrack: {1, 1, 0}}
+	sends := map[int]gainRamp{}    // what each chain sends to its buses
 	metered := map[int][]float32{} // each track's own sound, to measure
 	filtered := map[int]*track{}
 	end := e.samples + int64(n)
@@ -874,22 +880,32 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		}
 		// A muted track keeps playing at zero gain, so it rejoins mid-note;
 		// the gain glides to its target instead of jumping, so it never clicks.
-		var to float32
-		if audible(t, solo) && (e.only == "" || t.name == e.only) {
-			to = float32(t.level) * e.deckGain(t, end)
+		var to, send float32
+		if audible(t, solo) {
+			send = float32(t.level) * e.deckGain(t, end)
+			if e.only == "" || t.name == e.only {
+				to = send
+			}
 		}
 		if !t.gainSet {
 			t.gain, t.gainSet = to, true
 		}
 		at := 0
 		if gated[t.name] {
-			to = 0 // not in the song's section playing
+			// not in the song's section playing: neither its sound nor
+			// what it sends to a bus is heard
+			to, send = 0, 0
+		}
+		if !t.sendGainSet {
+			t.sendGain, t.sendGainSet = send, true
 		}
 		if gated[t.name] != wasGated[t.name] {
 			at = gateFrom // the section changes here, to the frame
 		}
 		gains[t.id] = gainRamp{t.gain, to, at}
 		t.gain = gains[t.id].gain(n - 1)
+		sends[t.id] = gainRamp{t.sendGain, send, at}
+		t.sendGain = sends[t.id].gain(n - 1)
 		metered[t.id] = t.meterBuf(n)
 		if t.filter.active(t.fstep) {
 			t.filter.bufs(n)
@@ -998,7 +1014,7 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		if filtered[t.id] != nil {
 			dry = t.filter.buf
 		}
-		e.sendToBuses(t, e.chainPlugs[name].Sends, out, scale, n, solo)
+		e.sendToBuses(e.chainPlugs[name].Sends, out, scale, n, sends[t.id])
 		for i := 0; i < n; i++ {
 			g := gr.gain(i)
 			g *= scale

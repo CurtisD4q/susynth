@@ -81,3 +81,21 @@ func TestChainEffectsAndDucking(t *testing.T) {
 		t.Errorf("a compressor listening to the kick left the pad at %v", r)
 	}
 }
+
+// A chain a song's section leaves out sends nothing to its buses: a bus
+// played the pad's reverb all through a section the pad was not in. A
+// muted chain sends nothing either.
+func TestAChainOutOfItsSectionSendsNothing(t *testing.T) {
+	bus := kickAndPad + "// bus space reverb room 0.8\n// pad sends 0.5 to space\n"
+	in := rmsOf(t, bus+"// section a 8 bars: kick pad\n", 2)
+	out := rmsOf(t, bus+"// section a 8 bars: kick\n", 2)
+	if in["space"] < 0.01 || in["pad"] < 0.01 {
+		t.Fatalf("with the pad in the section, the pad and the bus should play: %v", in)
+	}
+	if out["pad"] > 0.05*in["pad"] {
+		t.Fatalf("the section should leave the pad out: %v", out)
+	}
+	if out["space"] > 0.05*in["space"] {
+		t.Errorf("the pad is out of the section, and the bus it sends to plays %v (%v with the pad in)", out["space"], in["space"])
+	}
+}
