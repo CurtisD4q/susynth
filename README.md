@@ -658,8 +658,13 @@ click one):
 
 ![Alt+r: the tools that can be beside the code, in a pop-up](screenshots/menu.png)
 
-`Alt+v` (a new window) and `Alt+K` (the MIDI devices) list their choices the same way. The
-keys are the ones they always took; only where the list is shown has changed.
+Everything that asks you to choose one of several things lists them this way, in the same
+style as the rest of the frame: `Alt+v` (a new window), `Alt+K` (the MIDI devices), `Alt+u`
+`Alt+s` `Alt+k` (the tracks, by number), `Alt+g` (the sections), `g` on the Mixer (the kept
+mixes), and on the MIDI device `m` (the chain the keys play) and Enter (what a pad or fader
+does). The keys are the ones they always took; a list whose answer can also be typed ends in
+`t`, which asks along the bottom row as before. Nothing waits while a menu is open: the set
+plays on. Names, numbers and paths are still typed along the bottom row.
 
 
 | | |

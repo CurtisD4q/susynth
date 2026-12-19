@@ -65,7 +65,7 @@ func (a *App) chooseDevice() {
 	plain := "MIDI device:"
 	shown := a.side == sideDevice && !a.cfg.CodeOnly && a.page == pagePlay
 	for i, d := range vdViews {
-		items = append(items, keyChoice{key: rune('1' + i), label: d.title + " · " + d.does, now: shown && a.vd.view == d.view})
+		items = append(items, keyChoice{key: fmt.Sprint(i + 1), label: d.title + " · " + d.does, now: shown && a.vd.view == d.view})
 		plain += fmt.Sprintf(" %d %s ·", i+1, d.title)
 	}
 	a.openKeyMenu("MIDI devices", "its number shows it · K the last one · Esc cancels", items, plain+" Esc cancels")
@@ -77,7 +77,16 @@ func (a *App) deviceMenuKey(k key) {
 	a.closeKeyMenu()
 	switch {
 	case k.kind == kRune && k.r >= '1' && int(k.r-'1') < len(vdViews):
+		a.vdInit()
 		a.vd.view = vdViews[k.r-'1'].view
+		// the cursor goes to what the window shows: a pad on the pads, a
+		// fader on the faders
+		switch v := &a.vd; {
+		case v.view == vdPadGrid && v.sel >= vdPads:
+			v.sel -= vdPads
+		case v.view == vdFaderBank && v.sel < vdPads:
+			v.sel += vdPads
+		}
 		a.showDevice()
 	case k.kind == kRune && (k.r == 'K' || k.r == 'k'):
 		a.showDevice()

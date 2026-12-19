@@ -21,6 +21,9 @@ func (a *App) trackCommand(k key) {
 	case "device":
 		a.deviceMenuKey(k)
 		return
+	case "pick":
+		a.pickKey(k)
+		return
 	}
 	switch {
 	case k.kind == kEsc:

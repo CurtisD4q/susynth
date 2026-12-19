@@ -74,7 +74,14 @@ func (a *App) askGoMix() {
 		a.say("no mix is kept yet: k keeps this one, under a name", false)
 		return
 	}
-	a.startPrompt("mixgo", "go to the mix ("+strings.Join(names, ", ")+"; -name forgets one): ", names[0])
+	typed := func() {
+		a.startPrompt("mixgo", "go to the mix ("+strings.Join(names, ", ")+"; -name forgets one): ", names[0])
+	}
+	items := make([]keyChoice, 0, len(names)+1)
+	for _, n := range names {
+		items = append(items, keyChoice{label: n, do: func() { a.goMixTyped(n) }})
+	}
+	a.openPick("Go to a kept mix", "its number goes to it · Esc cancels", append(items, typeIt(typed)), typed)
 }
 
 // goMixTyped goes to the mix typed, or forgets it (-name).

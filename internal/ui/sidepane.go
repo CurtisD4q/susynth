@@ -66,9 +66,9 @@ func (a *App) chooseSide() {
 	a.awaiting, a.awaitBuf = "side", ""
 	items := make([]keyChoice, 0, len(sideTools)+1)
 	for i, t := range sideTools {
-		items = append(items, keyChoice{key: rune('1' + i), label: t.title, now: a.side == t.side && !a.cfg.CodeOnly})
+		items = append(items, keyChoice{key: fmt.Sprint(i + 1), label: t.title, now: a.side == t.side && !a.cfg.CodeOnly})
 	}
-	items = append(items, keyChoice{key: '0', label: "Code only", now: a.cfg.CodeOnly})
+	items = append(items, keyChoice{key: "0", label: "Code only", now: a.cfg.CodeOnly})
 	a.openKeyMenu("Beside the code", "its number shows it · + - next, previous · Esc cancels", items,
 		"right-hand pane: "+sideChoices()+" · + - next / previous · Esc cancels")
 }

@@ -375,3 +375,64 @@ func TestChoicesAreAPopUp(t *testing.T) {
 		t.Fatal("Esc left the pop-up open")
 	}
 }
+
+// The questions with known answers are menus: a number chooses, anything
+// else lets the question go, and "type it" asks along the bottom row.
+func TestKnownAnswersAreMenus(t *testing.T) {
+	a := mouseApp(t, "// section intro 4 bars: lead\n// section verse 4 bars: lead\n// midi notes play lead\nlead: seq 60 >> sawsynth 0.01 0.1\nbass: seq 40 >> sawsynth 0.01 0.1\n")
+	a.drawText(mouseW, mouseH) // a screen is up
+	a.vdInit()
+	set := glicol.Parse(a.ed.Text())
+
+	a.askPlays(set, "lead")
+	if a.awaiting != "pick" || !a.menu.on || a.scr.Floating() == nil {
+		t.Fatalf("no menu: awaiting %q", a.awaiting)
+	}
+	var labels []string
+	for _, it := range a.menu.items {
+		labels = append(labels, it.key+" "+it.label)
+	}
+	if got := strings.Join(labels, "|"); !strings.Contains(got, "1 lead") || !strings.Contains(got, "2 bass") || !strings.Contains(got, "0 nothing") || !strings.Contains(got, "t type it") {
+		t.Fatalf("the menu offers %q", got)
+	}
+	a.handleKey(rk('2'))
+	if a.menu.on || a.awaiting != "" || !strings.Contains(a.ed.Text(), "// midi notes play bass") {
+		t.Fatalf("2 chose: menu %v\n%s", a.menu.on, a.ed.Text())
+	}
+
+	a.vd.sel = 0 // pad 1
+	a.askMap(glicol.Parse(a.ed.Text()), -1, "")
+	a.handleKey(rk('t'))
+	if a.prompt == nil || a.prompt.kind != "vdmap" || a.menu.on {
+		t.Fatalf("t did not ask along the row: %+v", a.prompt)
+	}
+	a.handleKey(key{kind: kEsc})
+
+	a.askMap(glicol.Parse(a.ed.Text()), -1, "")
+	a.handleKey(rk('x')) // not a key of it: the question goes
+	if a.menu.on || a.awaiting != "" || a.prompt != nil {
+		t.Fatal("a stray key left the menu up")
+	}
+}
+
+// Alt+u lists the tracks playing; a track's number still mutes it.
+func TestMuteListsTheTracks(t *testing.T) {
+	a := testApp()
+	busyDesk(a)
+	a.drawText(mouseW, mouseH)
+	a.handleKey(key{kind: kRune, r: 'u', alt: true})
+	if !a.menu.on || len(a.menu.items) != len(a.eng.Snapshot().Tracks) {
+		t.Fatalf("Alt+u lists %d of %d tracks", len(a.menu.items), len(a.eng.Snapshot().Tracks))
+	}
+	tr := a.eng.Snapshot().Tracks[0]
+	a.chooseItem(a.menu.items[0]) // Enter or a click on its row
+	a.pollKeyMenu()
+	if a.menu.on || a.awaiting != "" {
+		t.Fatalf("after choosing: menu %v awaiting %q", a.menu.on, a.awaiting)
+	}
+	for _, now := range a.eng.Snapshot().Tracks {
+		if now.ID == tr.ID && now.Mute == tr.Mute {
+			t.Fatalf("track %d was not muted", tr.ID)
+		}
+	}
+}

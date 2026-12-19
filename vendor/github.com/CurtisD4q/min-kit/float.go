@@ -253,6 +253,12 @@ func (s *Screen) paintOneFloat(cv *canvas, f *floatState, onTop bool, top, botto
 	edge := boxStyle(focused)
 	l, r, t, b := f.left, f.left+f.w-1, f.top, f.top+f.h-1
 	innerW, innerH := f.w-4, f.h-2
+	if banded {
+		// In the banded frame a float is a small page, as a dialog is: a
+		// band for its title, a thin line down each side, its keys in a
+		// band across the bottom, and no shadow.
+		edge = bandRule()
+	}
 	blank := term.Reset + strings.Repeat(" ", max(0, f.w-2))
 	for row := t + 1; row < b; row++ {
 		cv.put(row, l, edge+look.Side+blank+edge+look.Side+term.Reset)
@@ -261,7 +267,6 @@ func (s *Screen) paintOneFloat(cv *canvas, f *floatState, onTop bool, top, botto
 	if p.Info != nil {
 		protect(func() { label.info = CleanLine(p.Info()) })
 	}
-	paintBoxEdge(cv, t, l, r, label, focused, true)
 	keys := ""
 	switch {
 	case focused && f.drawer:
@@ -269,9 +274,15 @@ func (s *Screen) paintOneFloat(cv *canvas, f *floatState, onTop bool, top, botto
 	case focused:
 		keys = "Esc close   Alt+arrows move"
 	}
-	paintFloatBottom(cv, b, l, r, keys, focused)
-	if !f.drawer {
-		paintShadow(cv, bottom, right, t, b, l, r)
+	if banded {
+		paintBand(cv, t, l, r, label, focused)
+		paintKeysBand(cv, b, l, r, keys)
+	} else {
+		paintBoxEdge(cv, t, l, r, label, focused, true)
+		paintFloatBottom(cv, b, l, r, keys, focused)
+		if !f.drawer {
+			paintShadow(cv, bottom, right, t, b, l, r)
+		}
 	}
 	if innerW < 1 || innerH < 1 {
 		return

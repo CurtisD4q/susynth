@@ -219,7 +219,7 @@ func (a *App) autoKey(k key) {
 	set, targets, pts := a.autoNow()
 	p := &a.auto
 	if isRune("a") {
-		a.startPrompt("autoadd", "a control to automate (level CHAIN · filter CHAIN · mute CHAIN · mixer volume): ", "level ")
+		a.askAutoAdd(set)
 		return
 	}
 	if len(targets) == 0 {

@@ -180,8 +180,9 @@ type App struct {
 	ms mouseState
 	// menu is the pop-up of keys that is open, if one is (keymenu.go)
 	menu struct {
-		on  bool
-		scr *mint.Screen // the screen it floats over
+		on    bool
+		scr   *mint.Screen // the screen it floats over
+		items []keyChoice
 	}
 
 	version string // the release, for the Help page ("" in tests)
@@ -716,13 +717,13 @@ func (a *App) altKey(k key) {
 		a.say("tracks: Alt+u then a number mutes, Alt+k then a number stops, Alt+s solos", false)
 	case k.r == 'u':
 		a.awaiting, a.awaitBuf = "mute", ""
-		a.say("mute: track number (Enter confirms)", false)
+		a.trackMenu("Mute", "its number mutes it, or brings it back", "mute: track number (Enter confirms)")
 	case k.r == 'k':
 		a.awaiting, a.awaitBuf = "stop", ""
-		a.say("stop: track number, or Enter for the chain under the cursor", false)
+		a.trackMenu("Stop", "its number stops it · Enter: the cursor's chain", "stop: track number, or Enter for the chain under the cursor")
 	case k.r == 's':
-		a.awaiting = "solo"
-		a.say("solo: press a track number (0 clears)", false)
+		a.awaiting, a.awaitBuf = "solo", ""
+		a.trackMenu("Solo", "its number solos it · 0 clears", "solo: press a track number (0 clears)")
 	case k.r == '-' || k.r == '=' || k.r == '+' || k.r == '_':
 		id, name, ok := a.trackOnCursor()
 		if name == "" {
@@ -781,7 +782,7 @@ func (a *App) altKey(k key) {
 		a.gotoSection(name, k.r == '}' || k.r == '{')
 	case k.r == 'g':
 		if a.songPlaying() {
-			a.startPrompt("section", "go to section ("+strings.Join(a.seq.Song().Sections, ", ")+"): ", "")
+			a.askSection()
 		}
 	case k.r == 'h':
 		if a.songPlaying() {
@@ -966,7 +967,7 @@ func (a *App) pollSeq() {
 			a.addLog("log", n.Text, n.Line)
 			if a.prompt == nil {
 				a.askHost = n.Host
-				a.startPrompt("fetch", "let sets fetch samples from "+n.Host+"? (y/n): ", "")
+				a.askFetch(n.Host)
 			}
 		case "again":
 			// what that run waited for is here (the samples it asked

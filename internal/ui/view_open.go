@@ -182,9 +182,9 @@ func (a *App) chooseView() {
 	a.awaiting, a.awaitBuf = "view", ""
 	items := make([]keyChoice, 0, len(viewPages)+1)
 	for i, p := range viewPages {
-		items = append(items, keyChoice{key: rune('1' + i), label: p.title})
+		items = append(items, keyChoice{key: fmt.Sprint(i + 1), label: p.title})
 	}
-	items = append(items, keyChoice{key: '0', label: "The code"})
+	items = append(items, keyChoice{key: "0", label: "The code"})
 	a.openKeyMenu("New window", "its number opens it · Esc cancels", items,
 		"new window: "+viewChoices()+" · 0 the code · Esc cancels")
 }

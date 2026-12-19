@@ -556,11 +556,7 @@ func (a *App) deviceKey(k key) {
 		if m, ok := vdMapOf(set, v.sel); ok {
 			was = m.Text()
 		}
-		if fader >= 0 {
-			a.startPrompt("vdmap", fmt.Sprintf("fader %d moves (level CHAIN · filter CHAIN · sets ~chain FROM TO · nothing): ", fader+1), was)
-		} else {
-			a.startPrompt("vdmap", fmt.Sprintf("pad %d does (next section · section NAME · hold · toggles CHAIN · nothing): ", v.sel+1), was)
-		}
+		a.askMap(set, fader, was)
 	case isRune("r"):
 		a.recStart()
 	case isRune(" "):
@@ -579,7 +575,7 @@ func (a *App) deviceKey(k key) {
 		} else if c, ok := set.ChainAt(a.ed.row + 1); ok && set.Hears(c.Name) {
 			was = c.Name
 		}
-		a.startPrompt("vdplay", "the keys play the chain (nothing: none): ", was)
+		a.askPlays(set, was)
 	}
 }
 
