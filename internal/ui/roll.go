@@ -13,7 +13,8 @@ import (
 )
 
 // The piano roll: a live, read-only view of what every loop plays. Time runs
-// left to right with "now" near the right edge; pitched notes sit on a
+// left to right with "now" a quarter in from the right, the notes to come
+// beyond it (forecast from the seqs); pitched notes sit on a
 // grid of whole octaves laid out from what the loops have played (see
 // engine.RollSpan), so it stays put as notes come and go, and drums and
 // samples get lanes of their own underneath. Each loop has its own colour.
@@ -170,10 +171,16 @@ func (a *App) paintRoll(p *mint.Paint, v engine.View) {
 	if cols < 28 {
 		cpb = 2
 	}
-	future := 1.0
+	// now is a quarter of the way in from the right: the notes to come are
+	// seen coming, and there are at least two beats of them
+	future := float64(max(2, int(math.Round(float64(cols)/4/float64(cpb)))))
+	if cols < 4*cpb {
+		future = 1
+	}
 	nowCol := cols - int(future)*cpb - 1
 	past := float64(nowCol) / float64(cpb)
 	rv := a.eng.Roll(past+1, future+1)
+	rv.Notes = append(rv.Notes, a.forecastNotes(rv, future+1)...)
 
 	lay := rollLayoutFor(rv.Span, rv.Notes, rows, size == mint.SizeShort)
 	if (!lay.pitched && len(lay.lanes) == 0) || (byLoop && len(v.Tracks) == 0) {
@@ -354,6 +361,54 @@ func (a *App) paintRoll(p *mint.Paint, v engine.View) {
 	if legend > 0 {
 		a.drawRollLegend(f, x, y+h, w, v, size == mint.SizeFull)
 	}
+}
+
+// forecastNotes are the notes the seqs are to play after the last one
+// made, up to future beats past now: they come from the code (see
+// live.Seq.Forecast), and are drawn as notes still to come are. A chain's
+// notes are drawn where its notes so far have been: a drum on its lane,
+// a pitch on its row; a chain with none yet shows none coming.
+func (a *App) forecastNotes(rv engine.RollView, future float64) []engine.RollNote {
+	if a.seq == nil || !rv.Playing || rv.SamplesPerBeat <= 0 {
+		return nil
+	}
+	from := a.eng.Rendered() + 1 // the notes made so far are in rv already
+	to := rv.Now + int64(future*rv.SamplesPerBeat)
+	fc := a.seq.Forecast(from, to)
+	if len(fc) == 0 {
+		return nil
+	}
+	last := map[string]engine.RollNote{} // each chain's latest note as played
+	for _, n := range rv.Notes {
+		if p, ok := last[n.Name]; !ok || n.At >= p.At {
+			last[n.Name] = n
+		}
+	}
+	out := make([]engine.RollNote, 0, len(fc))
+	for _, n := range fc {
+		p, ok := last[n.Chain]
+		if !ok {
+			continue
+		}
+		rn := engine.RollNote{At: n.At, Track: p.Track, Name: p.Name, Muted: p.Muted, Level: n.Level}
+		switch {
+		case p.Drum != "":
+			rn.Drum, rn.End = p.Drum, n.At+engine.SampleRate/20
+		case n.Note <= 0:
+			continue // a note a ~chain names: not known until it plays
+		default:
+			rn.Note = n.Note
+			held := n.Until - n.At
+			if n.Beats > 0 {
+				held = int64(n.Beats * rv.SamplesPerBeat)
+			} else if d := p.End - p.At; d > 0 {
+				held = min(held, d) // as long as its notes have sounded
+			}
+			rn.End = n.At + max(held, engine.SampleRate/50)
+		}
+		out = append(out, rn)
+	}
+	return out
 }
 
 // drawRollLegend shows each loop in its colour, so the roll can be read.

@@ -82,6 +82,9 @@ type feed struct {
 	nextAt    int64 // the frame of Glicol's clock the next code is taken in on
 	codeRun   int   // the run of the code left for the next block
 	anchors   map[string]int64
+	// clockAt is the engine's sample that Glicol's clock is at clock: the
+	// end of the last block made (0: none yet), for the forecast
+	clockAt int64
 }
 
 func (f *feed) setVM(vm *glicolvm.Pool) {
@@ -384,6 +387,7 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 	}
 	f.takeNotes(lead)
 	f.clock += int64(n - lead)
+	f.clockAt = at + int64(n)
 	if f.record != nil && len(f.notes) > 0 {
 		f.record(at, f.notes)
 	}

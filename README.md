@@ -470,7 +470,9 @@ names that cannot be found is said, with its line, before anything is heard.
 
 Press `Alt+r` then `2` to swap Tracks for a live piano roll:
 
-* time runs left to right, and the bright line near the right edge is *now*
+* time runs left to right, and the bright line a quarter of the way in from the right is
+  *now*: what has played is to its left, and to its right, in a darker shade, the notes each
+  chain's `seq` is still to play, about two bars of them, so you see them coming
 * pitched notes sit on a grid of octaves, with each row named down the left; drums and
   samples get their own lanes underneath
 * each chain has its own colour (key along the bottom), and muted chains turn grey
@@ -478,12 +480,16 @@ Press `Alt+r` then `2` to swap Tracks for a live piano roll:
 * a note lasts as long as its synth sounds (the `sawsynth`'s attack and decay), up to the
   next note from the same chain
 
-It shows what Glicol actually plays, so it is a quick way to see what `choose` is doing. A
+Left of the line it shows what Glicol actually played, so it is a quick way to see what `choose`
+is doing. Right of it is a forecast from the code: a change of code or section, or a mute,
+changes what comes, and a chain's notes show coming once it has played one. A
 `seq` that only steers something (a sequence of cutoffs, say) is not shown as notes. The
 roll is also a page of its own, and the **Piano roll motion** setting chooses smooth scrolling
 or whole steps.
 
 ![The piano roll beside the code: the melody, keys and bass on a pitch grid, the hats, kick and snare in lanes of their own](screenshots/pianoroll.png)
+
+![The piano roll page: what has played left of the line, and the next two bars of each chain's seq to its right, darker](screenshots/roll-ahead.png)
 
 ### 11. When something goes wrong
 

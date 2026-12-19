@@ -221,7 +221,9 @@ func TestRollBarAndNoteMoveTogether(t *testing.T) {
 					}
 				}
 			}
-			if bar <= 8 || note < 0 || (note > 49*8 && note < 52*8) {
+			// the "now" line is at column 42 of the roll's 55: three beats
+			// of four columns in from the right
+			if bar <= 8 || note < 0 || (note > 41*8 && note < 44*8) {
 				last = -1
 				continue // not yet in view, leaving it, or under the "now" line
 			}
