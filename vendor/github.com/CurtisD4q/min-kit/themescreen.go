@@ -42,6 +42,7 @@ var themeDescs = map[string]string{
 	"peach":               "a very light orange page",
 	"meadow":              "a very light green page",
 	"lavender":            "a very light purple page",
+	"ice":                 "a very light blue page, paler than sky",
 	"plum":                "a lighter dark purple page",
 	"denim":               "a lighter dark blue page",
 	"moss":                "a lighter dark green page",

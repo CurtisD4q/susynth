@@ -40,6 +40,6 @@
 
 
   default-dark, large (projector), contrast (washed-out projectors), pages painted on any terminal (light: silver, sand, cream, peach, meadow, lavender,
-  sky; dark: plum, denim, moss), or another shared theme: nord, gruvbox…
+  ice, sky; dark: plum, denim, moss), or another shared theme: nord, gruvbox…
   settings  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                                                                             no audio
 

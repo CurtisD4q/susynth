@@ -1441,17 +1441,19 @@ Left Option key → Esc+). They work over SSH and inside tmux.
 
 **Themes:** Settings › Theme steps through susynth-glicol's own three (default-dark, large
 for a projector, contrast for a washed-out one) and the themes every pmin program has.
-Ten of the shared themes paint their own page, so they look the same in any terminal. Seven
+Eleven of the shared themes paint their own page, so they look the same in any terminal. Eight
 are light: **silver** (pale grey), **sand** (golden sand), **cream** (paler than sand),
-**peach** (very light orange), **meadow** (very light green), **lavender** (very light purple)
-and **sky** (light blue). Three are darks lighter than the usual near-black: **plum** (purple),
+**peach** (very light orange), **meadow** (very light green), **lavender** (very light purple),
+**ice** (very light blue) and **sky** (light blue). Three are darks lighter than the usual near-black: **plum** (purple),
 **denim** (blue) and **moss** (green).
 Everything takes the theme you choose: the code, the tools, the bands, and the pop-ups and
 menus too (contrast's are on its black, as the code is).
 
 ![silver, sand and sky in a dark terminal: the code with the Mixer and a menu, and the Settings page](screenshots/light-themes.png)
 
-![cream, peach, meadow and lavender, then plum, denim and moss, each with the Mixer and a menu, in a dark terminal](screenshots/more-themes.png)
+![cream, peach, meadow and lavender, then ice beside sky, each with the Mixer and a menu, in a dark terminal](screenshots/more-themes.png)
+
+![plum, denim and moss](screenshots/dark-themes.png)
 
 ### The mouse
 
