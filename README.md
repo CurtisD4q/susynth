@@ -1491,6 +1491,8 @@ are light: **silver** (pale grey), **sand** (golden sand), **cream** (paler than
 While one of them is on, the terminal's own background is set to the page's too, so the strip
 round the window's edge that no character cell covers is not another colour, and it is put
 back when you quit (`MIN_PAGE=0` turns this off; after a `kill -9`, `reset` puts it back).
+The screen itself runs from the terminal's first column to its last: there is no blank column
+at either side.
 Everything takes the theme you choose: the code, the tools, the bands, and the pop-ups and
 menus too (contrast's are on its black, as the code is).
 

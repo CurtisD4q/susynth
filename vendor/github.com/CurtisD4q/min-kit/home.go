@@ -133,6 +133,11 @@ type App struct {
 	// for messages. See band.go.
 	Banded bool
 
+	// Margins keeps a blank column between every screen and each side of
+	// the terminal. Without it the screens run from the terminal's first
+	// column to its last.
+	Margins bool
+
 	// NoFooter leaves the footer off every screen: no rule, no badges, no
 	// messages and no keys, and the page runs to the last row. For a small
 	// window that shows one thing. Toasts and the filter being typed are
@@ -487,6 +492,13 @@ func (a *App) homeItems() []HomeItem {
 // may come before any of them and uses that theme for this run only. --help prints
 // usage. --man opens the Manual screen, which is the full manual viewer.
 func (a *App) Run() {
+	// The screens run to the terminal's edges: the blank column each
+	// keeps at its sides is outside the terminal (see term.Bleed).
+	old := term.Bleed
+	if term.Bleed = 1; a.Margins {
+		term.Bleed = 0
+	}
+	defer func() { term.Bleed = old }()
 	title := a.Title
 	if title == "" {
 		title = "◈ App"

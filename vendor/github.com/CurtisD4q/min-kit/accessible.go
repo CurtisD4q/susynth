@@ -44,7 +44,7 @@ func noteSelected(cv *canvas, r int) {
 // accessible mode, shown on the selected row.
 func frameTail() string {
 	if accessible() && accCursor.row > 0 {
-		return term.MoveTo(accCursor.row, accCursor.col) + term.Esc + "?25h"
+		return moveTo(accCursor.row, accCursor.col) + term.Esc + "?25h"
 	}
 	return term.Esc + "H"
 }

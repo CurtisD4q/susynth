@@ -330,8 +330,8 @@ func paintSpinner(frame int, msg string) {
 		return
 	}
 	var b strings.Builder
-	b.WriteString(term.MoveTo(h, 2) + C.Dim + strings.Repeat(" ", w-2) + term.Reset)
-	b.WriteString(term.MoveTo(h, 3) + C.Accent + spinnerFrames[frame%len(spinnerFrames)] + term.Reset +
+	b.WriteString(moveTo(h, 2) + C.Dim + strings.Repeat(" ", w-2) + term.Reset)
+	b.WriteString(moveTo(h, 3) + C.Accent + spinnerFrames[frame%len(spinnerFrames)] + term.Reset +
 		" " + C.Muted + Truncate(msg, max(1, w-6)) + term.Reset)
 	term.Out(b.String() + term.Esc + "H") // park the cursor, as paint does
 }

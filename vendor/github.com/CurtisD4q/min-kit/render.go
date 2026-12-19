@@ -129,7 +129,19 @@ func (c *canvas) put(r, col int, s string) {
 	if !utf8.ValidString(s) {
 		s = strings.ToValidUTF8(s, "\uFFFD")
 	}
-	s = clipCells(s, c.w-col+1)
+	room := c.w - col + 1
+	if b := term.Bleed; b > 0 && c.parent == nil {
+		// the columns at each side that are outside the terminal (see
+		// term.Bleed): what is in them is not written
+		col, room = col-b, room-b
+		if col < 1 {
+			s, room, col = skipCells(s, 1-col), room-(1-col), 1
+		}
+	}
+	s = clipCells(s, room)
+	if s == "" {
+		return
+	}
 	if c.bg != "" {
 		s = onPage(s, c.bg)
 	}
@@ -139,6 +151,60 @@ func (c *canvas) put(r, col int, s string) {
 	}
 	c.b.WriteString(term.MoveTo(r, col))
 	c.b.WriteString(s)
+}
+
+// moveTo is the sequence that puts the cursor on row r, column col of the
+// screen as it is laid out.
+func moveTo(r, col int) string { return term.MoveTo(r, max(1, col-term.Bleed)) }
+
+// skipCells is s without its first n visible cells, keeping the escape
+// sequences among them, so what is left is in the colours it had. A
+// character two cells wide that is half cut leaves a space.
+func skipCells(s string, n int) string {
+	if n <= 0 {
+		return s
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		if s[i] == 0x1b && i+1 < len(s) {
+			j := i + 2
+			switch s[i+1] {
+			case '[': // CSI: parameters, then a final byte 0x40-0x7e
+				for j < len(s) && (s[j] < 0x40 || s[j] > 0x7e) {
+					j++
+				}
+				if j < len(s) {
+					j++
+				}
+			case ']': // OSC: up to BEL or ESC \
+				for j < len(s) && s[j] != 0x07 && !(s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\') {
+					j++
+				}
+				if j < len(s) && s[j] == 0x07 {
+					j++
+				} else if j+1 < len(s) {
+					j += 2
+				}
+			}
+			b.WriteString(s[i:min(j, len(s))])
+			i = min(j, len(s))
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(s[i:])
+		w := util.RuneWidth(r)
+		if n <= 0 && w > 0 {
+			b.WriteString(s[i:])
+			return b.String()
+		}
+		if n > 0 && w > n {
+			b.WriteString(strings.Repeat(" ", w-n))
+		}
+		if n > 0 {
+			n -= w
+		}
+		i += size
+	}
+	return b.String()
 }
 
 // resets are the SGR sequences that bring back the terminal's own

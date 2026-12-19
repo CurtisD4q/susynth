@@ -148,8 +148,9 @@ func render(grid [][]diffCell) []string {
 
 // ShowDiff writes frame, an h × w screen, sending only the rows that
 // differ from the last frame sent this way. tail goes after it (the
-// cursor).
+// cursor). w is the width TermSize gives.
 func ShowDiff(frame string, h, w int, tail string) {
+	w = max(1, w-2*Bleed) // w is the width laid out; the frame is written on the terminal's own
 	lastFrame.Lock()
 	lastFrame.s = frame + Esc + "H"
 	lastFrame.Unlock()
