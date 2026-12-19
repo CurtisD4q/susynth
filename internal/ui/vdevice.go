@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	txt "github.com/CurtisD4q/min-base/text"
 	"github.com/susynth/susynth-glicol/internal/audio"
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
@@ -49,13 +50,18 @@ type vdevice struct {
 	last     string // the last note played, to show
 	lastKey  rune
 	started  bool
+	// rec: a take is being recorded, from the bar that began on beat
+	// recFrom, of the notes recNotes
+	rec      bool
+	recFrom  float64
+	recNotes []glicol.HandNote
 	// auto: the device chose the quick output's buffer, and takes it up
 	// when the sound drops out; drops are the dropouts of the last seconds
 	auto  bool
 	drops []time.Time
 }
 
-const vdHints = "letters play  z x octave  c v velocity  b n length  1-8 pads  ←→ choose  ↑↓ move  ⏎ what it does  m keys play…  q quicker  / how late  Esc back"
+const vdHints = "letters play  z x octave  c v velocity  b n length  r record  ␣ stop  , . takes  1-8 pads  ←→ ↑↓ ⏎ pads and faders  m keys play…  q quicker  / how late  Esc back"
 
 func (a *App) vdInit() {
 	if a.vd.started {
@@ -220,6 +226,131 @@ var noteNames = []string{"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "
 
 func noteName(n int) string { return noteNames[n%12] + strconv.Itoa(n/12-1) }
 
+// heardBeat is the beat that is heard now: what a player plays to. A test
+// gives its own.
+func (a *App) heardBeat() float64 {
+	if a.vdBeat != nil {
+		return a.vdBeat()
+	}
+	return a.eng.BeatAt(int64(a.eng.Heard() * engine.SampleRate))
+}
+
+// recStart (r) begins a take: what is played from here is kept, counted
+// from the bar that is playing.
+func (a *App) recStart() {
+	set := glicol.Parse(a.ed.Text())
+	switch {
+	case a.vd.rec:
+		a.recStop()
+		return
+	case len(set.MidiPlays) == 0:
+		a.say("nothing to record on: m says which chain the keys play", true)
+		return
+	case a.seq == nil || !a.seq.Running():
+		a.say("a take is played to the set: Alt+Enter runs it, then r records", true)
+		return
+	}
+	now := a.heardBeat()
+	a.vd.rec, a.vd.recFrom, a.vd.recNotes = true, math.Floor(now/4)*4, nil
+	a.say(fmt.Sprintf("recording on %s, from this bar · play · Space stops and writes the take (%d bars at most)", set.MidiPlays[0].Chain, glicol.MaxTakeBars), false)
+}
+
+// recNote keeps a note played while a take is recorded, and ends the take
+// when it is as long as a take can be.
+func (a *App) recNote(note, velocity int) {
+	if !a.vd.rec {
+		return
+	}
+	beat := a.heardBeat() - a.vd.recFrom
+	if beat >= float64(4*glicol.MaxTakeBars)-0.125 {
+		a.recStop()
+		return
+	}
+	a.vd.recNotes = append(a.vd.recNotes, glicol.HandNote{Beat: beat, Note: note, Velocity: velocity})
+}
+
+// recStop (Space, or r again) ends the take and writes it into the set as
+// a chain of its own, which the chain it was played on plays from then on.
+func (a *App) recStop() {
+	if !a.vd.rec {
+		a.say("nothing is being recorded: r starts a take", false)
+		return
+	}
+	notes, from := a.vd.recNotes, a.vd.recFrom
+	a.vd.rec, a.vd.recNotes = false, nil
+	if len(notes) == 0 {
+		a.say("the take has no notes: nothing is written", false)
+		return
+	}
+	set := glicol.Parse(a.ed.Text())
+	if len(set.MidiPlays) == 0 {
+		a.say("the set no longer says which chain the keys play: the take is not written", true)
+		return
+	}
+	chain := set.MidiPlays[0].Chain
+	bars := glicol.TakeBars(max(a.heardBeat()-from, notes[len(notes)-1].Beat+0.25))
+	seq, vel, lost := glicol.TakeSeq(notes, bars)
+	lenSteps := 0.0
+	if kind := a.eng.Instrument(chain); kind == "plugin" || kind == "sfz" { // an instrument holds its notes
+		lenSteps = vdLengths[a.vd.length] * glicol.TakeSteps / 4
+	}
+	r, take, err := set.AddTake(chain, seq, vel, lenSteps)
+	if err != nil {
+		a.say("the take is not written: "+err.Error(), true)
+		return
+	}
+	a.rewrite("", r)
+	said := fmt.Sprintf("take %d: %s, %s on sixteenths, is what %s plays", take, txt.Count(bars, "bar"), txt.Count(len(vel), "note"), chain)
+	if lost > 0 {
+		said += fmt.Sprintf(" · %s fell on a step another had (a seq plays one note at a time)", txt.Count(lost, "note"))
+	}
+	if a.seq != nil && a.seq.Running() {
+		a.eval(false)
+		said += " · " + a.heardWhen()
+	}
+	a.say(said+" · , and . go between the takes · ^Z takes it back", false)
+}
+
+// stepTake (, and .) has the chain the keys play go to the take before or
+// after the one it plays.
+func (a *App) stepTake(d int) {
+	set := glicol.Parse(a.ed.Text())
+	if len(set.MidiPlays) == 0 {
+		a.say("m says which chain the keys play: its takes are gone between here", false)
+		return
+	}
+	chain := set.MidiPlays[0].Chain
+	takes, now := set.PlayedTakes(chain)
+	if len(takes) == 0 {
+		a.say(chain+" has no takes yet: r records one", false)
+		return
+	}
+	at := slices.IndexFunc(takes, func(t glicol.KeptTake) bool { return t.N == now })
+	if at < 0 { // its notes are none of the takes: the first, or the last
+		at = 0
+		if d < 0 {
+			at = len(takes) - 1
+		}
+	} else {
+		at = ((at+d)%len(takes) + len(takes)) % len(takes)
+	}
+	r, err := set.UseTake(chain, takes[at].N)
+	if err != nil {
+		a.say(err.Error(), true)
+		return
+	}
+	a.rewrite("", r)
+	said := fmt.Sprintf("%s plays take %d (%d of %d)", chain, takes[at].N, at+1, len(takes))
+	if takes[at].N == 0 {
+		said = fmt.Sprintf("%s plays the notes it had before the takes (%d of %d)", chain, at+1, len(takes))
+	}
+	if a.seq != nil && a.seq.Running() {
+		a.eval(false)
+		said += " · " + a.heardWhen()
+	}
+	a.say(said, false)
+}
+
 // vdNote plays the note of a letter key.
 func (a *App) vdNote(r rune) {
 	i := strings.IndexRune(vdKeys, r)
@@ -240,6 +371,7 @@ func (a *App) vdNote(r rune) {
 	}
 	a.seq.SetLiveLength(vdLengths[a.vd.length])
 	a.vdSend("note_on", vdKeyChannel, note, a.vd.velocity)
+	a.recNote(note, a.vd.velocity)
 	// what is not heard, and why
 	var silent []string
 	for _, p := range set.MidiPlays {
@@ -294,7 +426,11 @@ func (a *App) drawDevice(f *frame, w, h int) {
 	if len(set.MidiPlays) > 0 {
 		plays = a.vdPlays(set)
 	}
-	f.text(0, 0, "MIDI DEVICE · keys play "+plays, head, w)
+	title := "MIDI DEVICE · keys play " + plays
+	if v.rec {
+		title = fmt.Sprintf("● REC bar %d · %s · keys play %s", int((a.heardBeat()-v.recFrom)/4)+1, txt.Count(len(v.recNotes), "note"), plays)
+	}
+	f.text(0, 0, title, head, w)
 	length := strconv.FormatFloat(vdLengths[v.length], 'f', -1, 64)
 	f.text(0, 1, fmt.Sprintf("octave %d · velocity %d · held %s beats", v.octave, v.velocity, length), th.Muted, w)
 	// the keyboard: black keys above, white below, each with its letter
@@ -455,6 +591,12 @@ func (a *App) deviceKey(k key) {
 		} else {
 			a.startPrompt("vdmap", fmt.Sprintf("pad %d does (next section · section NAME · hold · toggles CHAIN · nothing): ", v.sel+1), was)
 		}
+	case isRune("r"):
+		a.recStart()
+	case isRune(" "):
+		a.recStop()
+	case isRune(",."):
+		a.stepTake(map[rune]int{',': -1, '.': 1}[k.r])
 	case isRune("q"):
 		a.say(a.goQuick(true), false)
 	case isRune("/"):

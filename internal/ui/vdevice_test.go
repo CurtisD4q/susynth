@@ -193,3 +193,90 @@ func TestTheDeviceKeepsTheDelayLeast(t *testing.T) {
 		t.Errorf("a buffer the person set was changed to %d", a.cfg.LowBuffer)
 	}
 }
+
+// What is played while r records is written, at Space, as a take the
+// chain plays; a second take is kept beside the first; , and . go between
+// them and the notes the chain had.
+func TestTheDeviceRecordsWhatIsPlayedAsATake(t *testing.T) {
+	a := testApp()
+	a.ed = newEditor("// bpm 120\n// midi notes play lead\nlead: seq 60 _ 62 _ >> sawsynth 0.01 0.2 >> mul 0.3\n")
+	a.lineSnap = a.ed.Lines()
+	a.handleKey(key{kind: kRune, r: 'K', alt: true})
+	beat := 0.0
+	a.vdBeat = func() float64 { return beat }
+	hit(a, 'r')
+	if a.vd.rec || !said(a, "Alt+Enter runs it, then r records") {
+		t.Fatalf("recording with nothing playing: %q", lastSaid(a))
+	}
+	hit(a, ' ')
+	if !said(a, "nothing is being recorded") {
+		t.Errorf("Space with no take: %q", lastSaid(a))
+	}
+	// a take from the bar that began on beat 8: four notes over a bar and a half
+	a.vd.rec, a.vd.recFrom = true, 8
+	for _, n := range []struct {
+		beat float64
+		note int
+	}{{8.02, 60}, {9.01, 64}, {10.49, 67}, {12.98, 72}} {
+		beat = n.beat
+		a.recNote(n.note, 90)
+	}
+	if !strings.Contains(paneText(a, 70, 6), "● REC bar 2 · 4 notes · keys play lead") {
+		t.Errorf("the pane while recording:\n%s", paneText(a, 70, 6))
+	}
+	beat = 13.9
+	hit(a, ' ')
+	text := a.ed.Text()
+	notes := "speed 0.5 >> seq 60 _ _ _ 64 _ _ _ _ _ 67 _ _ _ _ _ _ _ _ _ 72 _ _ _ _ _ _ _ _ _ _ _"
+	want := "// lead take 0: seq 60 _ 62 _\n// lead take 1: " + notes + "\n// lead take 1 vel 90 90 90 90\n// lead vel 90 90 90 90\nlead: " + notes + " >> sawsynth 0.01 0.2 >> mul 0.3\n"
+	if a.vd.rec || !strings.Contains(text, want) || !said(a, "take 1: 2 bars, 4 notes on sixteenths, is what lead plays") {
+		t.Fatalf("the take:\n%s\n(said %q)", text, lastSaid(a))
+	}
+	if ms := glicol.Mistakes(text); len(ms) != 0 {
+		t.Errorf("mistakes: %+v", ms)
+	}
+	// a second: one bar, two notes on one step
+	a.vd.rec, a.vd.recFrom, beat = true, 16, 16.1
+	a.recNote(48, 100)
+	a.recNote(50, 110)
+	beat = 17
+	hit(a, 'r') // r again stops, as Space does
+	if !strings.Contains(a.ed.Text(), "// lead take 2 vel 110\n") || !strings.Contains(a.ed.Text(), "// lead vel 110\n") || !strings.Contains(a.ed.Text(), "\nlead: seq 50 _ _ _") || !said(a, "1 note fell on a step another had") {
+		t.Fatalf("the second take:\n%s\n(said %q)", a.ed.Text(), lastSaid(a))
+	}
+	// between the takes
+	hit(a, ',')
+	if !strings.Contains(a.ed.Text(), "\nlead: "+notes+" >> sawsynth") || !strings.Contains(a.ed.Text(), "// lead vel 90 90 90 90\n") || !said(a, "lead plays take 1 (2 of 3)") {
+		t.Errorf(",: %q", lastSaid(a))
+	}
+	hit(a, ',')
+	if !strings.Contains(a.ed.Text(), "\nlead: seq 60 _ 62 _ >> sawsynth") || strings.Contains(a.ed.Text(), "// lead vel") || !said(a, "the notes it had before the takes (1 of 3)") {
+		t.Errorf(", again: %q", lastSaid(a))
+	}
+	hit(a, ',')
+	if !strings.Contains(a.ed.Text(), "\nlead: seq 50 _ _ _") {
+		t.Errorf("round to the last:\n%s", a.ed.Text())
+	}
+	hit(a, '.')
+	if !strings.Contains(a.ed.Text(), "\nlead: seq 60 _ 62 _ >> sawsynth") {
+		t.Errorf(". round to the first:\n%s", a.ed.Text())
+	}
+	// a take with no notes writes nothing; one that runs to eight bars ends itself
+	before := a.ed.Text()
+	a.vd.rec, a.vd.recFrom, beat = true, 32, 33
+	hit(a, ' ')
+	if a.ed.Text() != before || !said(a, "the take has no notes") {
+		t.Errorf("an empty take: %q", lastSaid(a))
+	}
+	a.vd.rec, a.vd.recFrom, beat = true, 32, 33
+	a.recNote(60, 100)
+	beat = 32 + 32
+	a.recNote(62, 100)
+	if a.vd.rec || !strings.Contains(a.ed.Text(), "// lead take 3: speed 0.125 >> seq") {
+		t.Errorf("a take of eight bars did not end itself:\n%s", a.ed.Text())
+	}
+	a.ed.Undo()
+	if strings.Contains(a.ed.Text(), "take 3") {
+		t.Error("one undo does not take the take back")
+	}
+}

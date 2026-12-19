@@ -70,3 +70,21 @@ func TestNotesThatComeInPlayGlicolsOwnSynth(t *testing.T) {
 		}
 	}
 }
+
+// A take in the set is played by the chain that names it: its notes, on
+// its sixteenths, at its levels, with the voices for more notes beside it.
+func TestATakeIsPlayedByItsChain(t *testing.T) {
+	code := "// bpm 120\n// midi notes play lead\n// lead take 0: seq 60 _ 62 _\n// lead take 1: speed 0.5 >> seq 67 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 72 _ _ _ _ _ _ _ _ _ _ _\n// lead take 1 vel 127 64\n// lead vel 127 64\nlead: speed 0.5 >> seq 67 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 72 _ _ _ _ _ _ _ _ _ _ _ >> sawsynth 0.01 0.1 >> mul 0.3\n"
+	played := collect(t, code, 3.9)
+	if len(played) != 2 {
+		t.Fatalf("%d notes: %s", len(played), playedText(played))
+	}
+	for i, want := range []struct {
+		at, note, level float64
+	}{{0, 67, 1}, {2.5, 72, 64.0 / 127}} {
+		n := played[i]
+		if n.Chain != "lead" || n.Note != want.note || n.Level != want.level || float64(n.At)/engine.SampleRate < want.at-0.001 || float64(n.At)/engine.SampleRate > want.at+0.001 {
+			t.Errorf("note %d: %+v, want %+v", i, n, want)
+		}
+	}
+}

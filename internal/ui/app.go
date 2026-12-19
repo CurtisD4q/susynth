@@ -98,6 +98,7 @@ type App struct {
 	arr         arrangePane
 	arrSection  string // the section a prompt of the arrangement is about
 	vd          vdevice
+	vdBeat      func() float64 // the beat heard now, in a test
 	auto        autoPane
 	autoLine    int    // the line of the point a prompt of the automation editor is about
 	exportFile  string // the file Alt+X is to write the sound to

@@ -74,7 +74,7 @@ func ReadTarget(typed string) (Move, error) {
 	rest = strings.TrimSpace(rest)
 	switch kind {
 	case "level", "filter", "mute", "mixer":
-		if rest == "" || strings.ContainsAny(rest, " \t\"") {
+		if rest == "" || strings.ContainsAny(rest, " \t") {
 			return Move{}, how
 		}
 		return Move{Kind: kind, Name: rest}, nil

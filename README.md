@@ -1068,6 +1068,8 @@ FADERS
 | `c` `v` | play softer or harder (the velocity) |
 | `b` `n` | hold each note for less or longer: a terminal is told when a key goes down, and not when it comes up, so a note has a length (a quarter of a beat to four) |
 | `m` | say which chain the keys play; it writes `// midi notes play CHAIN` above the chain |
+| `r` | record a take; `Space`, or `r` again, ends it and writes it into the set |
+| `,` `.` | have the chain play the take before, or the next |
 | `q` | go to the output with the least delay; again, a smaller buffer |
 | `/` | play a click, and say how late a key is heard |
 | `1`–`8` | hit a pad |
@@ -1086,6 +1088,26 @@ They are on the piano roll and are sent to the MIDI output.
   decay): Glicol's synths have no key to hold. With `// glicol: 0.13.5` it works the same.
 * A chain that plays a plug-in or an SFZ instrument (`// keys plays sfz piano`) is played
   on that instrument, held for the length chosen with `b` and `n`.
+
+**Record what you play.** While the set runs, `r` on the device starts a take, from the
+bar that is playing, and `Space` (or `r` again) ends it. What you played is written into
+the set as notes, each on its nearest sixteenth, and the chain plays them from then on:
+
+```
+// lead take 0: seq 60 _ 62 _
+// lead take 1: speed 0.5 >> seq 60 _ _ _ 64 _ _ _ _ _ 67 _ _ _ _ _ _ _ _ _ 72 _ …
+// lead take 1 vel 90 100 70 127
+// lead vel 90 100 70 127
+lead: speed 0.5 >> seq 60 _ _ _ 64 _ _ _ _ _ 67 _ _ _ _ _ _ _ _ _ 72 _ … >> sawsynth 0.01 0.2
+```
+
+A take is one, two, four or eight bars, the least that holds what you played (it ends
+itself at eight). How hard you played each note is its `vel` line; on a chain that plays
+a plug-in or an SFZ instrument, the length chosen with `b` and `n` is its `len` line.
+Every take is kept in a comment above the chain, with the notes the chain had before
+the first (take 0), and `,` and `.` go from one to the next: the chain is given that
+take's notes. `^Z` takes a take back. A `seq` plays one note at a time, so of two notes
+played on the same sixteenth the later is kept, and the device says how many went.
 
 **How soon a key is heard.** Glicol takes the note with its next block of sound, under
 3 ms. What you hear is later than that by how far ahead of the speakers the program
