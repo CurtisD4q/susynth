@@ -240,7 +240,9 @@ func (w *mp3Writer) Close() error {
 // as a render can. The caller calls what it returns when the render is
 // done. Without plug-ins (no helper beside the program, or a system they
 // do not run on) it is an error, and Glicol's own sound plays.
-func Plugins(e *engine.Engine, saved map[string]plughost.Saved, warn func(string)) (done func(), err error) {
+//
+// What it returns says, as it closes them, what each plug-in did (PluginReport).
+func Plugins(e *engine.Engine, saved map[string]plughost.Saved, warn func(string)) (done func() []PlugReport, err error) {
 	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true,
 		Log: func(text string, isWarn bool) {
 			if isWarn && warn != nil {
@@ -248,12 +250,69 @@ func Plugins(e *engine.Engine, saved map[string]plughost.Saved, warn func(string
 			}
 		}})
 	if err != nil {
-		return func() {}, err
+		return func() []PlugReport { return nil }, err
 	}
 	s.Keep(saved)
 	e.SetPlugins(s)
-	return func() {
+	return func() []PlugReport {
+		r := PluginReport(s.Plugs(), e.PluginUsers())
 		e.SetPlugins(nil)
 		s.Close()
+		return r
 	}, nil
+}
+
+// PlugReport is a line on what a plug-in did in a render. Warn is set
+// when it did not do all it was asked: it would not load, crashed, or was
+// late, so the render is not all it should be.
+type PlugReport struct {
+	Text string
+	Warn bool
+}
+
+// PluginReport says what each plug-in did: "Nekobi (bass): played 412 notes".
+// users are the chains and buses each is on, by name.
+func PluginReport(views []plughost.PlugView, users map[string][]string) []PlugReport {
+	var out []PlugReport
+	for _, v := range views {
+		r := PlugReport{Text: v.Name}
+		if u := users[v.Name]; len(u) > 0 {
+			r.Text += " (" + strings.Join(u, ", ") + ")"
+		}
+		instead := "Glicol's own synth played in its place"
+		if v.Effect {
+			instead = "the sound went through it unchanged"
+		}
+		switch v.State {
+		case "stand-in":
+			why := ""
+			if v.Why != "" {
+				why = ": " + v.Why
+			}
+			r.Text += ": did not load" + why + "; " + instead
+			r.Warn = true
+		case "loading":
+			r.Text += ": never finished loading; " + instead
+			r.Warn = true
+		default:
+			switch {
+			case v.Effect:
+				r.Text += fmt.Sprintf(": ran %d blocks", v.Blocks)
+			case v.Notes == 0:
+				r.Text += ": loaded, but was given no notes"
+			default:
+				r.Text += fmt.Sprintf(": played %d notes", v.Notes)
+			}
+			if v.Late > 0 {
+				r.Text += fmt.Sprintf(", %d blocks too late to be heard", v.Late)
+				r.Warn = true
+			}
+			if v.Crashes > 0 {
+				r.Text += fmt.Sprintf(", crashed %d time(s) and was started again", v.Crashes)
+				r.Warn = true
+			}
+		}
+		out = append(out, r)
+	}
+	return out
 }

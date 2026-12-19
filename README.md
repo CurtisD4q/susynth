@@ -614,7 +614,10 @@ or whole steps.
 * Without the editor: `susynth-glicol render -seconds 60 set.glicol` writes a WAV, `-stems`
   also writes one for each chain (`set.bass.wav`, …), lined up with the mix and adding up to
   it, and `susynth-glicol midi -seconds 60 set.glicol` writes a MIDI file: one track a chain,
-  drums on channel 10. `render -raw` gives Glicol's own sound, before the mixer.
+  drums on channel 10. `render -raw` gives Glicol's own sound, before the mixer (and
+  without plug-ins). After a render, a line for each plug-in says what it did: `Nekobi (bass):
+  played 412 notes`, `ZamDelay (pluck): ran 2790 blocks`; one that would not load, crashed or
+  was late is a warning.
 
 ### 13. Perform a set list
 
@@ -744,6 +747,8 @@ keys, the Mixer or a learnt MIDI knob. A control that was swept is written as on
 // move 6 set "Surge XT" "Cutoff" 0.4 over 1
 ```
 
+A level is a fader's, from 0 to 1.5 (150%); one past 1.5 plays at 1.5, and `check` says so.
+
 **Edit them as points.** `Alt+W` shows one control's moves beside the code, as a curve
 over the beats and a list of its points, and gives it the keys: `↑` `↓` choose a point,
 `←` `→` change its value (a level by 0.05, a filter by a quarter of an octave, a mute on
@@ -801,7 +806,8 @@ share of its sound:
 A bus plays only its effect's sound (`mix 1`, unless the comment says); the chain's own
 sound is as it was. What is sent is the chain's sound after its own effects, as its fader
 leaves it: a muted chain sends nothing, and the chain's stem is without the bus. A plug-in
-is one of itself, so a plug-in on a bus is not also on a chain. The Mixer's strip for a
+is one of itself, so a plug-in on a bus is not also on a chain (the line that names it
+first has it). The Mixer's strip for a
 chain lists its sends (`→ space`), and the bus's strip says what it is (`bus · reverb`).
 
 ### Sidechain and ducking
@@ -1120,7 +1126,15 @@ lead: seq 60 _ 64 67 >> sawsynth 0.01 0.4 >> mul 0.3
 The plug-in plays the chain's notes in place of Glicol's synth, and the synth after the
 `seq` still says how long each note is held: its attack and decay (`0.01 0.4` here). Until the
 plug-in has loaded, or if it will not load, Glicol's own sound plays. The chain's level,
-filter, mute and stem are the plug-in's sound's.
+filter, mute and stem are the plug-in's sound's. What follows the synth in the chain (`mul 0.3`
+here, or an `lpf`) shapes only Glicol's own sound: the plug-in's level is the chain's fader,
+which goes up to 1.5 (150%), and the plug-in's own controls, such as its volume.
+`susynth-glicol check` and the log say so.
+
+A set has one of each plug-in. The first line that names one has it, on a chain or a bus; a
+later line that names it again is left out, and `check` and the log say which line has it:
+a second chain that `plays` it plays Glicol's own sound, and one that goes `through` it goes
+by unchanged. To give several chains one effect, put it on a [bus](#send-buses) and send to it.
 
 A preset or a control is set when the code first names it or changes its value: running the
 code again keeps what you turned by hand since.

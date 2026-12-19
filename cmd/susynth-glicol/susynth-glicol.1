@@ -52,7 +52,9 @@ opens the live editor, with the set named, the last set, or a starter set.
 Render a set to a WAV file, with no sound device: through the mixer and its
 limiter, or with
 .B \-raw
-straight from Glicol's engine.
+straight from Glicol's engine. A line for each plug-in then says what it did
+(the notes it played, or the blocks it ran); one that would not load, crashed
+or was late is a warning.
 .TP
 .BI check " [-listen] [-fetch] set.glicol..."
 Say what Glicol would refuse, and exit 1 if anything. Given several sets, or a
@@ -672,14 +674,23 @@ The chain
 .BR lead 's
 notes play the instrument in place of Glicol's synth. The synth after the
 .B seq
-still says how long each note is held (its attack and decay). Until the
-plug-in has loaded, or if it will not, Glicol's own sound plays.
+still says how long each note is held (its attack and decay); what follows it
+.RB ( mul ,
+.BR lpf )
+is only Glicol's own sound's, which plays until the plug-in has loaded, or if it
+will not. The plug-in's level is the chain's fader (0 to 1.5) and its own
+controls.
 .TP
 .B "// lead through Valhalla Room"
 The chain's sound goes through the effect. More lines add more effects, in order.
 .TP
 .B "// lead plays Surge XT preset Warm Pad"
 Loads one of its presets (part of a name will do), or a preset file.
+.PP
+A set has one of each plug-in: the first line that names one, on a chain or a
+bus, has it, and a later line that names it again is left out, as
+.B check
+and the log say. To give several chains one effect, put it on a bus.
 .TP
 .B "// keys plays sfz piano"
 The chain's notes play an SFZ instrument on the built-in player, in place of

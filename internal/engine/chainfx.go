@@ -73,6 +73,12 @@ func (e *Engine) SetBuses(defs []BusDef) {
 	keep := map[string]*bus{}
 	var order []string
 	for _, d := range defs {
+		if d.Plugin != "" { // for PluginUsers, after the set's buses are gone
+			if e.busPlugs == nil {
+				e.busPlugs = map[string]string{}
+			}
+			e.busPlugs[d.Plugin] = d.Name
+		}
 		b := e.buses[d.Name]
 		if b == nil || b.def.FX != d.FX || b.def.Plugin != d.Plugin {
 			started := b != nil && b.started

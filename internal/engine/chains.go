@@ -350,6 +350,29 @@ func (e *Engine) SetChainPlugs(m map[string]ChainPlug) {
 	e.chainPlugs = m
 }
 
+// PluginUsers are the chains and buses each plug-in is used on, by its
+// name as the set gives it, each list in order.
+func (e *Engine) PluginUsers() map[string][]string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := map[string][]string{}
+	for name, cp := range e.chainPlugs {
+		if cp.Instrument != "" {
+			out[cp.Instrument] = append(out[cp.Instrument], name)
+		}
+		for _, f := range cp.Effects {
+			out[f] = append(out[f], name)
+		}
+	}
+	for plug, bus := range e.busPlugs {
+		out[plug] = append(out[plug], "bus "+bus)
+	}
+	for _, users := range out {
+		slices.Sort(users)
+	}
+	return out
+}
+
 // chainInstrument is the instrument chain plays, when it is ready to.
 // e.mu is held.
 func (e *Engine) chainInstrument(chain string) string {

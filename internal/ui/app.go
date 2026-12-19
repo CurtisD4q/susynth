@@ -963,6 +963,8 @@ func (a *App) pollSeq() {
 			sawErr = true
 		case "log":
 			a.addLog("log", n.Text, 0)
+		case "hint": // the code does something not as it may seem
+			a.addLog("log", n.Text, n.Line)
 		case "ask":
 			// the set asks to fetch a sample from a site not yet allowed
 			a.addLog("log", n.Text, n.Line)

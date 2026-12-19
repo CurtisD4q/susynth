@@ -220,6 +220,7 @@ type Engine struct {
 	// chains some effect listens to (chainfx.go)
 	chainFX   map[string][]*fxState
 	buses     map[string]*bus
+	busPlugs  map[string]string // the bus each effect plug-in was last on (PluginUsers)
 	busOrder  []string
 	chainKeys map[string][]float32
 	keysAt    map[string]int64

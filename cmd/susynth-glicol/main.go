@@ -310,6 +310,10 @@ func check(args []string) int {
 		if printNotes(set, seq.Check(code)) > 0 {
 			continue
 		}
+		// what plays, but not as it may seem: said, and the set still plays
+		for _, h := range glicol.Hints(code) {
+			fmt.Fprintf(os.Stderr, "%s:%d: note: %s\n", set, h.Line, h.Text)
+		}
 		if *listen && silent(code) {
 			fmt.Fprintf(os.Stderr, "%s: Glicol takes it, but it is silent for %g seconds\n", set, listenSeconds)
 			continue
@@ -369,7 +373,7 @@ func render(args []string) int {
 	if *stems {
 		trace = e.TraceLimiter()
 	}
-	rep, errs, err := renderTo(e, in, code, *out, *secs, target)
+	rep, plugs, errs, err := renderTo(e, in, code, *out, *secs, target)
 	if err != nil || errs > 0 {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
@@ -377,6 +381,13 @@ func render(args []string) int {
 		return 1
 	}
 	fmt.Printf("wrote %s (%.1fs, %.0f bpm) · %s\n", *out, *secs, e.BPM(), rep)
+	for _, p := range plugs { // what each plug-in did
+		if p.Warn {
+			fmt.Fprintln(os.Stderr, "warning: plug-in "+p.Text)
+		} else {
+			fmt.Println("  plug-in " + p.Text)
+		}
+	}
 	if !*stems {
 		return 0
 	}
@@ -389,7 +400,7 @@ func render(args []string) int {
 		se := engine.New()
 		se.OnlyTrack(name)
 		replay := se.ReplayLimiter(trace)
-		if _, errs, err := renderTo(se, in, code, file, *secs, nil); err != nil || errs > 0 {
+		if _, _, errs, err := renderTo(se, in, code, file, *secs, nil); err != nil || errs > 0 {
 			if err != nil {
 				fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 			}
@@ -483,7 +494,7 @@ func masterTarget(flag, code string) (*export.Target, error) {
 // renderTo renders code through an engine into a file, in the format its
 // ending asks for, mastered to target when there is one. errs is how many
 // things Glicol refused.
-func renderTo(e *engine.Engine, in, code, out string, secs float64, target *export.Target) (rep export.Report, errs int, err error) {
+func renderTo(e *engine.Engine, in, code, out string, secs float64, target *export.Target) (rep export.Report, plugs []export.PlugReport, errs int, err error) {
 	closePlugins := openPlugins(e, paths.Expand(in), glicol.UsesPlugins(code))
 	// the mix saved with the set (song.state): its master mixer, and where
 	// each track's fader, mute and filter are
@@ -501,11 +512,11 @@ func renderTo(e *engine.Engine, in, code, out string, secs float64, target *expo
 		ns, rerr = live.Render(e, paths.CacheDir(), code, secs, write)
 		return rerr
 	})
-	closePlugins()
+	plugs = closePlugins()
 	if errs = printNotes(in, ns); errs > 0 {
 		os.Remove(paths.Expand(out))
 	}
-	return rep, errs, err
+	return rep, plugs, errs, err
 }
 
 // renderRaw writes Glicol's sound straight from its engine, with nothing of
@@ -691,10 +702,11 @@ func view(args []string) int {
 // openPlugins gives a render the plug-ins its chains play (// lead plays
 // NAME), waiting for each block of theirs as a render can. Without them
 // (no helper beside susynth-glicol, or a system they do not run on yet)
-// Glicol's own sound plays. The caller closes what it returns.
-func openPlugins(e *engine.Engine, setFile string, wanted bool) func() {
+// Glicol's own sound plays. The caller closes what it returns, which says
+// what each plug-in did.
+func openPlugins(e *engine.Engine, setFile string, wanted bool) func() []export.PlugReport {
 	if !wanted {
-		return func() {}
+		return func() []export.PlugReport { return nil }
 	}
 	var saved map[string]plughost.Saved
 	if setFile != "" { // the plug-in sounds saved with the set

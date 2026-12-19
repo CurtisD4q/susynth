@@ -34,7 +34,8 @@ const DefaultBPM = 120
 
 // Note is something for the screen: an error, a line of the log, or "ran".
 type Note struct {
-	// "err", "log", "ran" or "info"; "ask": may this set fetch from Host;
+	// "err", "log", "ran" or "info"; "hint": the code does something not
+	// as it may seem (glicol.Hints), for the log; "ask": may this set fetch from Host;
 	// "again": what run RunID waited for is here (the samples it asked for,
 	// the Glicol it asked for), so run the code again
 	Kind   string
@@ -75,6 +76,7 @@ type Seq struct {
 	fetchWaits bool
 
 	presetMu  sync.Mutex
+	hinted    map[string]bool    // what hint has said (presetMu)
 	presets   map[string]string  // by plug-in: the preset the code last loaded (usePlugs)
 	sets      map[string]float64 // by plug-in and control: what the code last set
 	plugCode  string             // the code usePlugs last read
@@ -1082,6 +1084,45 @@ func (s *Seq) Check(code string) (notes []Note) {
 	return out
 }
 
+// hint says in the log what the code does that may not be what it seems
+// (glicol.Hints), each once: the same code run again says nothing more.
+// One about a plug-in this computer does not have is not said: that is
+// said already, and Glicol's sound is all there is.
+func (s *Seq) hint(code string, host plugin.Host) {
+	var found []plugin.Info
+	if f, ok := host.(interface{ Found() []plugin.Info }); ok {
+		found = f.Found()
+	}
+	missing := func(text string) bool {
+		name, _, ok := strings.Cut(text, ": ")
+		_, plug, plays := strings.Cut(name, " plays ")
+		if !ok || !plays {
+			return false
+		}
+		for _, i := range found {
+			if strings.EqualFold(i.Name, plug) {
+				return false
+			}
+		}
+		return true
+	}
+	for _, h := range glicol.Hints(code) {
+		if missing(h.Text) {
+			continue
+		}
+		s.presetMu.Lock()
+		said := s.hinted[h.Text]
+		if s.hinted == nil {
+			s.hinted = map[string]bool{}
+		}
+		s.hinted[h.Text] = true
+		s.presetMu.Unlock()
+		if !said {
+			s.note(Note{Kind: "hint", Line: h.Line, Text: h.Text})
+		}
+	}
+}
+
 // Render plays code through the engine without a sound device: seconds of
 // it, written a block at a time. The notes are what Glicol refused.
 // cacheDir keeps the compiled engine between renders ("": none).
@@ -1150,6 +1191,8 @@ func (s *Seq) usePlugs(code string) {
 	for _, m := range glicol.Mistakes(code) {
 		s.note(Note{Kind: "log", Warn: true, Line: m.Line, Text: m.Text})
 	}
+	s.hint(code, host)
+	repeats := glicol.RepeatedPlugs(code)
 	s.useBuses(code, host)
 	ducks, sends := glicol.Ducks(code), glicol.Sends(code)
 	if len(uses) == 0 && len(ducks) == 0 && len(sends) == 0 {
@@ -1165,6 +1208,9 @@ func (s *Seq) usePlugs(code string) {
 	}
 	m := map[string]engine.ChainPlug{}
 	for _, u := range uses {
+		if _, rep := repeats[u.Line]; rep {
+			continue // the plug-in is another line's: said with the mistakes
+		}
 		if !heard[u.Chain] {
 			if installed[strings.ToLower(u.Name)] || u.SFZ {
 				why := "the code has no chain called " + u.Chain
@@ -1234,8 +1280,14 @@ func (s *Seq) usePlugs(code string) {
 		slices.SortStableFunc(cp.FX, func(a, b engine.ChainFX) int { return a.Line - b.Line })
 		m[name] = cp
 	}
+	silent := map[string]bool{} // buses whose plug-in is another line's
+	for _, r := range repeats {
+		if r.Bus != "" {
+			silent[r.Bus] = true
+		}
+	}
 	for _, sd := range sends {
-		if !heard[sd.Chain] {
+		if !heard[sd.Chain] || silent[sd.Bus] {
 			continue
 		}
 		cp := m[trackName(sd.Chain)]
@@ -1249,10 +1301,18 @@ func (s *Seq) usePlugs(code string) {
 // effect plug-ins they are on.
 func (s *Seq) useBuses(code string, host plugin.Host) {
 	heard := glicol.HeardSet(code)
+	repeats := glicol.RepeatedPlugs(code)
 	var defs []engine.BusDef
 	for _, b := range glicol.Buses(code) {
 		if heard[b.Name] || b.Bad != "" {
 			continue // a mistake, said already
+		}
+		if _, rep := repeats[b.Line]; rep {
+			// its plug-in is another line's: the bus is kept, silent (no
+			// chain's sound is sent to it), so what sends to it is not a
+			// mistake as well
+			defs = append(defs, engine.BusDef{Name: b.Name})
+			continue
 		}
 		if b.Plugin != "" {
 			fx, ok := host.(plugin.FXHost)

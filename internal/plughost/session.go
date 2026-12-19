@@ -122,6 +122,7 @@ type plug struct {
 	loaded     string             // the one it has
 
 	blocks, late, crashes atomic.Int64
+	notes                 atomic.Int64 // notes it was given to play
 	// why blocks were late: the plug-in was being asked something else
 	// (lateBusy), was still making an earlier block (lateOwed), or did not
 	// answer in time (lateSlow)
@@ -1220,6 +1221,7 @@ func (s *Session) Note(name string, on bool, k int, velocity float64, at int) {
 	p.evmu.Lock()
 	p.evs = append(p.evs, event{note: true, on: on, id: uint32(k), value: velocity, at: at})
 	if on {
+		p.notes.Add(1)
 		p.keys[k] = true
 	} else {
 		delete(p.keys, k)
@@ -1676,6 +1678,8 @@ type PlugView struct {
 	BusyWith                     string        // what it was being asked, the last time
 	BusyFor                      time.Duration // and how long ago it had been asked, when the block gave up
 	Crashes                      int64
+	Effect                       bool  // an effect, not an instrument
+	Notes                        int64 // notes it was given to play
 }
 
 // Plugs lists the plug-ins wanted so far, in the order they were asked for.
@@ -1685,7 +1689,7 @@ func (s *Session) Plugs() []PlugView {
 	s.mu.Unlock()
 	out := make([]PlugView, 0, len(ps))
 	for _, p := range ps {
-		v := PlugView{Name: p.name, Blocks: p.blocks.Load(), Late: p.late.Load(), Crashes: p.crashes.Load(),
+		v := PlugView{Name: p.name, Blocks: p.blocks.Load(), Late: p.late.Load(), Crashes: p.crashes.Load(), Effect: p.fx, Notes: p.notes.Load(),
 			LateBusy: p.lateBusy.Load(), LateOwed: p.lateOwed.Load(), LateSlow: p.lateSlow.Load()}
 		if w := p.busyWith.Load(); w != nil {
 			v.BusyWith = *w
