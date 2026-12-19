@@ -22,7 +22,7 @@ func TestAltKTheMidiDeviceWritesTheMidiLines(t *testing.T) {
 		t.Fatalf("the pane: %v %v", a.side, a.tp.focus)
 	}
 	got := paneText(a, 60, 27)
-	for _, want := range []string{"MIDI DEVICE · keys play nothing yet (m)", "octave 4 · velocity 100 · held 0.5 beats", "[a] [s] [d] [f] [g] [h] [j] [k] [l] [;]", "[w] [e]", " C4 to E5", "PADS", "FADERS", " 1 ████████░░ 100  —"} {
+	for _, want := range []string{"MIDI DEVICE · keys play nothing yet (m)", "octave 4 · velocity 100 · held 0.5 beats", "[a] [s] [d] [f] [g] [h] [j] [k] [l] [;]", "[w] [e]", " C4 to E5", "PADS", "FADERS", " 1 ━━━━━━━━── 100  —"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("no %q in\n%s", want, got)
 		}

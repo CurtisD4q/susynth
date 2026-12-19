@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	txt "github.com/CurtisD4q/min-base/text"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 )
 
@@ -57,26 +58,34 @@ func clockText(seconds float64) string {
 	return fmt.Sprintf("%d:%02d", s/60, s%60)
 }
 
+// arrangeLine is what the pane's title bar says beside "Arrangement": the
+// song's sections, bars and length.
+func (a *App) arrangeLine() string {
+	set := glicol.Parse(a.ed.Text())
+	secs := set.Song.Sections
+	if len(secs) == 0 {
+		return "no sections yet · n makes the first"
+	}
+	line := fmt.Sprintf("%s · %d bars · %s", txt.Count(len(secs), "section"), set.Song.Bars(), clockText(set.Song.Seconds(a.baseTempo(set))))
+	if set.Song.Repeat {
+		line += " · goes round"
+	}
+	return line
+}
+
 func (a *App) drawArrange(f *frame, w, h int) {
 	th := a.th
 	set := glicol.Parse(a.ed.Text())
 	secs := set.Song.Sections
 	head := style{fg: th.Pane.fg, bg: th.Base.bg, bold: true}
+	// the first row is under the pane's title bar, which says the same
+	f.text(0, 0, "ARRANGEMENT · "+a.arrangeLine(), head, w)
 	if len(secs) == 0 {
-		f.text(0, 0, "ARRANGEMENT", head, w)
 		f.text(0, 2, "This set has no sections: every chain plays all along.", th.Muted, w)
 		f.text(0, 3, "Alt+A, then n, makes the first section.", th.Muted, w)
 		return
 	}
 	base := a.baseTempo(set)
-	title := fmt.Sprintf("ARRANGEMENT · %d sections · %d bars · %s", len(secs), set.Song.Bars(), clockText(set.Song.Seconds(base)))
-	if len(secs) == 1 {
-		title = strings.Replace(title, "sections", "section", 1)
-	}
-	if set.Song.Repeat {
-		title += " · goes round"
-	}
-	f.text(0, 0, title, head, w)
 	p := &a.arr
 	rows := arrChains + len(set.Heard)
 	p.col = max(0, min(p.col, len(secs)-1))
@@ -108,8 +117,8 @@ func (a *App) drawArrange(f *frame, w, h int) {
 		playing = a.seq.Song().Current
 	}
 	cell := func(x, y, cw int, text string, st style, sel bool) {
-		if sel && a.tp.focus {
-			st = th.CursorRow
+		if sel && a.tp.focus { // one cell lit: reversed, which the pages do not take for the cursor's row
+			st = style{fg: th.Pane.fg, bg: th.Base.bg, bold: true, rev: true}
 			f.fill(x, y, cw, 1, st)
 		}
 		pad := max(cw-1-len([]rune(text)), 0)

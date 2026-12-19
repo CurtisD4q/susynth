@@ -11,6 +11,14 @@ track for every chain, a **piano roll** of every note, **Glicol's own samples**,
 plug-ins**, **SFZ instruments**, **MIDI and OSC**, live **audio input**, a **set list** for a
 show, and **Ableton Link** to keep time with others.
 
+For making a track, not only playing one: a **MIDI device** in the terminal to play and
+**record takes as code**, an **arrangement** grid of the song's sections, **automation** you
+edit as points, a section's own **tempo and key**, **swing and humanise**, each note's
+**velocity and length**, **chords and scales** by name, **presets**, **mixer snapshots**, a
+**bounce** of a chain to a sample, and export to **FLAC, MP3 or WAV** at a set loudness,
+with tags. All of it is written into the set as plain Glicol and comments, so the code is
+still the song, and it still plays on glicol.org.
+
 **Install:** `curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth-glicol/main/install.sh | sh` (Linux; there are macOS builds too, which are not tested; [more ways below](#install)).
 
 ```
@@ -34,11 +42,12 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 
 * [How it works](#how-it-works)
 * [Install](#install): [prerequisites](#prerequisites), [build from source](#build-from-source), [quick start](#quick-start)
-* [Guide: play live](#guide-play-live): from your first chain to performing a set list
-* [Mix](#mix): choosing tracks, the Mixer, live moves as code, built-in effects, send buses, sidechain and ducking, songs in sections, delay compensation
+* [Guide: play live](#guide-play-live): from your first chain to performing a set list, with chords, swing, each note's level, presets, export and packing a song
+* [Mix](#mix): choosing tracks, the Mixer, keeping mixes, live moves and automation as code, built-in effects, send buses, sidechain and ducking, songs in sections, the arrangement, delay compensation
+* [Play by hand](#play-by-hand): the MIDI device, what its keys play, recording takes, how soon a key is heard, pads and faders, scripts
 * [Use more than one monitor](#use-more-than-one-monitor): Tracks, the piano roll, the Mixer or the log in windows of their own
 * [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments
-* [Play with others](#play-with-others): Link, MIDI out and MIDI learn, live audio input, OSC
+* [Play with others](#play-with-others): Link, MIDI out and MIDI learn, live audio input and bounces, OSC and scripts
 * [Glicol here](#glicol-here): the language, what differs from glicol.org, samples
 * [Keys](#keys)
 * [Reference](#reference): where things are kept, build, tools, libraries, verification status, known gaps
@@ -405,7 +414,7 @@ there deletes one (asked twice); saving under a name you have used is refused un
 end the name with `!`. A preset is a plain `.glicol` file, so presets can be copied
 between computers or sent to someone.
 
-![The Sounds page: Glicol's nodes in groups, each with what it does and an example to put in your set](screenshots/sounds.png)
+![The Sounds page: the presets first, each a whole sound with what it is, then your own presets and Glicol's nodes in groups; under the list, what the preset under the cursor is and how many chains it has](screenshots/sounds.png)
 
 ### 9. Play samples
 
@@ -723,6 +732,8 @@ point four beats on, `x` deletes one. `Tab` goes to the next control, and `a` ad
 that has no moves yet: `level drums`, `filter bass`, `mute keys`, `mixer volume`, or
 `set "Plug-in" "Control"`. Each key writes the move's own line.
 
+![The automation editor on the pad's level: a curve over nine bars, quiet at first, rising over eight beats from bar 3 and falling to 0.7 at bar 7, with its three points listed; the point at beat 8 has just been turned down to 0.95, which line 20 now says](screenshots/automation.png)
+
 The number after `move` is the beat, counted from the bar the set starts on; `over` is a
 glide in beats. The moves play when the set first starts, or when they are new or changed:
 running the code again for another reason leaves your faders where they are. Being comments,
@@ -888,12 +899,129 @@ bass       ·      ■       ■
 Every key writes the `// section` lines, and nothing else: the grid is the code read
 another way. While the set plays, a change is run as you make it, and `^Z` takes one back.
 
+![The arrangement beside a song of four sections: the verse is playing, the lift is up two semitones, the chorus is at 124 bpm, and Space has just put the bass into the intro, which line 5 now says](screenshots/arrangement.png)
+
 ### Delay compensation
 
 An effect plug-in that looks ahead or filters without smearing phase gives its sound out
 late, by an amount it reports. susynth-glicol holds the other chains back by the same amount,
 so a chain through such an effect stays in time with the rest, and the piano roll, the bar
 counter and MIDI and OSC out move with it. Nothing is held back while no effect is late.
+
+## Play by hand
+
+Everything here happens on the one computer: nothing needs to be plugged in, and nothing
+outside susynth-glicol is used.
+
+### The MIDI device
+
+`Alt+K` puts a MIDI controller in the pane beside the code and gives it the keys: a
+keyboard, eight pads and eight faders. What it sends is MIDI, taken in where a real
+controller's would be, so the set's `// midi` lines and MIDI learn work with it as they
+would with one (and a controller that is plugged in does the same as the device).
+
+![The MIDI device beside a song, recording: the pane's band says REC bar 2 and 8 notes, the last key played is lit, the pads go to the next section, mute the drums and go to the chorus, and three faders move the drums' level, the bass's filter and a number in the code](screenshots/device.png)
+
+| Key | |
+|---|---|
+| `a s d f g h j k l ;` | a piano's white keys, from C; `w e t y u o p` are the black keys |
+| `z` `x` | an octave down or up |
+| `c` `v` | play softer or harder (the velocity) |
+| `b` `n` | hold each note for less or longer: a terminal is told when a key goes down, and not when it comes up, so a note has a length (a quarter of a beat to four) |
+| `m` | say which chain the keys play; it writes `// midi notes play CHAIN` above the chain |
+| `r` | record a take; `Space`, or `r` again, ends it and writes it into the set |
+| `,` `.` | have the chain play the take before, or the next |
+| `q` | go to the output with the least delay; again, a smaller buffer |
+| `/` | play a click, and say how late a key is heard |
+| `1`–`8` | hit a pad |
+| `←` `→` | choose a pad or a fader; `↑` `↓` move a fader (`PgUp` `PgDn` further) |
+| `Enter` | say what the pad or fader does; it writes the `// midi` line |
+| `Esc` | keys back to the editor |
+
+### What the keys play
+
+`// midi notes play lead` above a chain makes the notes played
+that chain's, while the set runs, as hard as you play them. Up to four sound together.
+They are on the piano roll and are sent to the MIDI output.
+
+* A chain of Glicol's own (`seq … >> sawsynth 0.01 0.2 >> lpf …`, a drum, or `sp`) is
+  given four more voices of its synth in the code Glicol takes, through the chain's own
+  effects, beside the notes its `seq` plays. Your file keeps its one comment and is still
+  the Glicol you wrote. A note sounds for as long as its synth does (its attack and
+  decay): Glicol's synths have no key to hold. With `// glicol: 0.13.5` it works the same.
+* A chain that plays a plug-in or an SFZ instrument (`// keys plays sfz piano`) is played
+  on that instrument, held for the length chosen with `b` and `n`.
+
+### Record what you play
+
+While the set runs, `r` on the device starts a take, from the
+bar that is playing, and `Space` (or `r` again) ends it. What you played is written into
+the set as notes, each on its nearest sixteenth, and the chain plays them from then on:
+
+```
+// lead take 0: seq 60 _ 62 _
+// lead take 1: speed 0.5 >> seq 60 _ _ _ 64 _ _ _ _ _ 67 _ _ _ _ _ _ _ _ _ 72 _ …
+// lead take 1 vel 90 100 70 127
+// lead vel 90 100 70 127
+lead: speed 0.5 >> seq 60 _ _ _ 64 _ _ _ _ _ 67 _ _ _ _ _ _ _ _ _ 72 _ … >> sawsynth 0.01 0.2
+```
+
+A take is one, two, four or eight bars, the least that holds what you played (it ends
+itself at eight). How hard you played each note is its `vel` line; on a chain that plays
+a plug-in or an SFZ instrument, the length chosen with `b` and `n` is its `len` line.
+Every take is kept in a comment above the chain, with the notes the chain had before
+the first (take 0), and `,` and `.` go from one to the next: the chain is given that
+take's notes. `^Z` takes a take back. A `seq` plays one note at a time, so of two notes
+played on the same sixteenth the later is kept, and the device says how many went.
+
+![A take written into the set: take 0 is the notes the lead had, take 1 the eight notes played on the device, on eighths over two bars, with how hard each was played, and the lead plays take 1](screenshots/take.png)
+
+### How soon a key is heard
+
+Glicol takes the note with its next block of sound, under
+3 ms. What you hear is later than that by how far ahead of the speakers the program
+makes its sound, and by the sound server's own chunk after that. The device keeps both
+as small as it can:
+
+* **The quick output.** `Alt+K` goes to the `lowlatency` output (Linux, with PipeWire or
+  PulseAudio) by itself when nothing is playing, and `q` goes to it while the set plays
+  (the sound stops for a moment as the output opens). By the usual outputs a key is
+  heard about a tenth of a second on.
+* **A small buffer, kept whole.** On the quick output the device asks for a buffer of
+  10 ms, which is heard about 15 ms on. `q` again takes it down a step, to 5 and 3 ms.
+  When the sound drops out twice in ten seconds the device takes the buffer up a step
+  by itself and says so, so what plays stays whole. A buffer you set yourself, with
+  **Low-latency buffer** in Settings, is left as you set it. The smallest buffers want
+  **Real-time priority** (Settings) on.
+* **The sound server's chunk.** PipeWire works in chunks of its own, often 21 ms, and
+  nothing is heard sooner than a chunk. `/` on the device says what the chunk is and
+  the command that makes it 3 ms (`pw-metadata -n settings 0 clock.force-quantum 128`),
+  which is yours to run: it changes the sound server for every program.
+* **`/` says what is known**, and plays a click to hear it by: how far ahead of the
+  output the engine is, how long the last note waited for the engine, and the chunk.
+  How long a key takes to come through the terminal cannot be known from inside it.
+
+### What the pads and faders do
+
+What the set says, in lines that `Enter` on a pad or fader writes for you:
+
+```
+// midi note 36 next section        pad 1 (the pads are notes 36 to 43)
+// midi note 37 toggles drums       pad 2 mutes and unmutes a chain
+// midi cc 20 level drums           fader 1 (the faders are controls 20 to 27)
+// midi cc 21 filter bass           fader 2 closes and opens a chain's filter
+// midi cc 22 sets ~cut 200 4000    fader 3 moves a number in the code
+```
+
+A fader with no line can be tied to a Mixer strip, the master or a plug-in's control
+with MIDI learn: `l` on the strip or control, then move the fader.
+
+### From a script
+
+With **OSC in** on (Settings), every key of the device can be pressed by a script, and
+`susynth-glicol send` sends one message from a shell: `susynth-glicol send /midi/note 64 100`,
+`/midi/pad 3`, `/midi/fader 2 80`, `/midi/record start` and `stop`, `/midi/take next`.
+[OSC](#osc) has the whole list.
 
 ## Use more than one monitor
 
@@ -1065,111 +1193,6 @@ against Ableton's (their LinkHut example).
 
 ![Settings: the sound, the tempo and Link, when a change is heard, OSC and MIDI, plug-ins and samples, each changed with the arrows](screenshots/settings.png)
 
-### A MIDI device with nothing plugged in
-
-`Alt+K` puts a MIDI controller in the pane beside the code and gives it the keys: a
-keyboard, eight pads and eight faders. It needs no hardware and nothing outside the
-program. What it sends is MIDI, taken in where a real controller's would be, so
-everything below about `// midi` lines and MIDI learn works with it.
-
-```
-MIDI DEVICE · keys play keys
-octave 4 · velocity 100 · held 0.5 beats
-     [w] [e]     [t] [y] [u]     [o] [p]
- [a] [s] [d] [f] [g] [h] [j] [k] [l] [;]
- C4 to E5
-PADS
- 1  next section
- 2  toggles drums
-FADERS
- 1 ████████░░ 100  level drums
- 2 ██████████ 127  filter bass
-```
-
-| Key | |
-|---|---|
-| `a s d f g h j k l ;` | a piano's white keys, from C; `w e t y u o p` are the black keys |
-| `z` `x` | an octave down or up |
-| `c` `v` | play softer or harder (the velocity) |
-| `b` `n` | hold each note for less or longer: a terminal is told when a key goes down, and not when it comes up, so a note has a length (a quarter of a beat to four) |
-| `m` | say which chain the keys play; it writes `// midi notes play CHAIN` above the chain |
-| `r` | record a take; `Space`, or `r` again, ends it and writes it into the set |
-| `,` `.` | have the chain play the take before, or the next |
-| `q` | go to the output with the least delay; again, a smaller buffer |
-| `/` | play a click, and say how late a key is heard |
-| `1`–`8` | hit a pad |
-| `←` `→` | choose a pad or a fader; `↑` `↓` move a fader (`PgUp` `PgDn` further) |
-| `Enter` | say what the pad or fader does; it writes the `// midi` line |
-| `Esc` | keys back to the editor |
-
-**What the keys play.** `// midi notes play lead` above a chain makes the notes played
-that chain's, while the set runs, as hard as you play them. Up to four sound together.
-They are on the piano roll and are sent to the MIDI output.
-
-* A chain of Glicol's own (`seq … >> sawsynth 0.01 0.2 >> lpf …`, a drum, or `sp`) is
-  given four more voices of its synth in the code Glicol takes, through the chain's own
-  effects, beside the notes its `seq` plays. Your file keeps its one comment and is still
-  the Glicol you wrote. A note sounds for as long as its synth does (its attack and
-  decay): Glicol's synths have no key to hold. With `// glicol: 0.13.5` it works the same.
-* A chain that plays a plug-in or an SFZ instrument (`// keys plays sfz piano`) is played
-  on that instrument, held for the length chosen with `b` and `n`.
-
-**Record what you play.** While the set runs, `r` on the device starts a take, from the
-bar that is playing, and `Space` (or `r` again) ends it. What you played is written into
-the set as notes, each on its nearest sixteenth, and the chain plays them from then on:
-
-```
-// lead take 0: seq 60 _ 62 _
-// lead take 1: speed 0.5 >> seq 60 _ _ _ 64 _ _ _ _ _ 67 _ _ _ _ _ _ _ _ _ 72 _ …
-// lead take 1 vel 90 100 70 127
-// lead vel 90 100 70 127
-lead: speed 0.5 >> seq 60 _ _ _ 64 _ _ _ _ _ 67 _ _ _ _ _ _ _ _ _ 72 _ … >> sawsynth 0.01 0.2
-```
-
-A take is one, two, four or eight bars, the least that holds what you played (it ends
-itself at eight). How hard you played each note is its `vel` line; on a chain that plays
-a plug-in or an SFZ instrument, the length chosen with `b` and `n` is its `len` line.
-Every take is kept in a comment above the chain, with the notes the chain had before
-the first (take 0), and `,` and `.` go from one to the next: the chain is given that
-take's notes. `^Z` takes a take back. A `seq` plays one note at a time, so of two notes
-played on the same sixteenth the later is kept, and the device says how many went.
-
-**How soon a key is heard.** Glicol takes the note with its next block of sound, under
-3 ms. What you hear is later than that by how far ahead of the speakers the program
-makes its sound, and by the sound server's own chunk after that. The device keeps both
-as small as it can:
-
-* **The quick output.** `Alt+K` goes to the `lowlatency` output (Linux, with PipeWire or
-  PulseAudio) by itself when nothing is playing, and `q` goes to it while the set plays
-  (the sound stops for a moment as the output opens). By the usual outputs a key is
-  heard about a tenth of a second on.
-* **A small buffer, kept whole.** On the quick output the device asks for a buffer of
-  10 ms, which is heard about 15 ms on. `q` again takes it down a step, to 5 and 3 ms.
-  When the sound drops out twice in ten seconds the device takes the buffer up a step
-  by itself and says so, so what plays stays whole. A buffer you set yourself, with
-  **Low-latency buffer** in Settings, is left as you set it. The smallest buffers want
-  **Real-time priority** (Settings) on.
-* **The sound server's chunk.** PipeWire works in chunks of its own, often 21 ms, and
-  nothing is heard sooner than a chunk. `/` on the device says what the chunk is and
-  the command that makes it 3 ms (`pw-metadata -n settings 0 clock.force-quantum 128`),
-  which is yours to run: it changes the sound server for every program.
-* **`/` says what is known**, and plays a click to hear it by: how far ahead of the
-  output the engine is, how long the last note waited for the engine, and the chunk.
-  How long a key takes to come through the terminal cannot be known from inside it.
-
-**What the pads and faders do** is what the set says, in lines `Enter` writes for you:
-
-```
-// midi note 36 next section        pad 1 (the pads are notes 36 to 43)
-// midi note 37 toggles drums       pad 2 mutes and unmutes a chain
-// midi cc 20 level drums           fader 1 (the faders are controls 20 to 27)
-// midi cc 21 filter bass           fader 2 closes and opens a chain's filter
-// midi cc 22 sets ~cut 200 4000    fader 3 moves a number in the code
-```
-
-A fader with no line can be tied to a Mixer strip, the master or a plug-in's control
-with MIDI learn: `l` on the strip or control, then move the fader.
-
 ### MIDI out and MIDI learn
 
 * **MIDI out:** every note Glicol's `seq`s play goes to the MIDI device chosen in Settings
@@ -1177,16 +1200,20 @@ with MIDI learn: `l` on the strip or control, then move the fader.
   can play along. **MIDI clock** sends clock, start and stop. Turn the **Internal synth** off
   for the MIDI output (and SuperDirt) alone.
 * **MIDI learn:** point at a strip on the Mixer (or the master), or at a plug-in's control,
-  press `l` and move a knob on your controller. From then on that knob moves it. `L` forgets
+  press `l` and move a knob on your controller, or a fader of the [MIDI device](#the-midi-device).
+  From then on that knob moves it. `L` forgets
   one, and **MIDI learn** in Settings forgets them all.
-* **MIDI in the code:** with a **MIDI input** chosen in Settings, comments say what the
-  controller does to the set:
+* **MIDI in the code:** comments say what a controller does to the set, the MIDI device's
+  or one chosen as **MIDI input** in Settings:
 
   ```
   // midi cc 74 sets ~cut 200 4000        a knob moves ~cut's number from 200 to 4000
   // midi cc 1 channel 2 sets lead 2 0 0 1  node 2 of lead, its first number (channel 2 only)
   // midi note 36 next section            a pad moves the song on (previous section, section NAME, hold)
   // midi note 37 toggles drums           a pad mutes and unmutes a chain
+  // midi cc 20 level drums               a fader is a chain's level (100 is as it is)
+  // midi cc 21 filter bass               a fader closes and opens a chain's filter (127: open)
+  // midi notes play lead                 the notes played are the chain's (Play by hand)
   ```
 
   `sets` moves a number as the OSC messages do: the chain, then the node and the number's
@@ -1260,6 +1287,7 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
   /midi/fader 2 80         a fader of the device, 1 to 8, to 0-127
   /midi/record start       a take begins; /midi/record stop ends it and writes it into the set
   /midi/take next          the chain plays the next take; previous, or a take's number
+  /mixer/snapshot chorus   the mix goes to one kept by name (the Mixer's k)
   ```
 
   `susynth-glicol send` sends one message to the susynth-glicol that is running, from a shell
@@ -1530,8 +1558,9 @@ A command that writes into the set makes a `glicol.Rewrite` and gives it to `App
 Every Alt key, those made and those kept for what is planned, is in
 `internal/ui/keymap.go`, and a test holds the code to it.
 
-**The sound written down.** `internal/live/testdata/sound.txt` has, for 73 sets (the compat
-programs, the template sets, the examples and three sets that use every kind of comment), a
+**The sound written down.** `internal/live/testdata/sound.txt` has, for 75 sets (the compat
+programs, the template sets, the examples, and sets that use every kind of comment, the
+groove, and sections with their own tempo and key), a
 hash of the samples, a hash of the notes and the level of each side in each half second.
 `TestTheSoundOfEverySetIsAsItWas` fails when any of them changes. After a change that is
 meant to change the sound, on amd64 (and after the `glicol` workflow has built the engine
@@ -1560,10 +1589,12 @@ Verified in a sandbox, by tests that run Glicol's real engine:
 * mixing a set in with chains of the same name;
 * live moves written and played back;
 * SFZ instruments;
+* notes played by hand on Glicol's synths and on instruments, takes recorded and played,
+  a section's tempo and key to the sample, swing, levels and lengths, bounces;
 * plug-ins, with the real helper and the repository's test CLAP plug-ins: a chain's notes
   through an instrument, a chain through an effect, and delay compensation to the sample;
 * rendered levels (no clipping) and the editor's pages and layouts at many sizes;
-* the sound of 73 sets, to the sample, against what is written down
+* the sound of 75 sets, to the sample, against what is written down
   (`internal/live/testdata/sound.txt`);
 * a corpus of glicol.org-style programs (`internal/live/testdata/compat`): each of `ok/` plays
   with no refusal and under full scale, each of `refused/` is refused for the reason it says.
@@ -1580,7 +1611,11 @@ the piano and Rhodes downloaded with `susynth-glicol instruments install`, and v
 and a tmux pane joined to it. The sound went nowhere (`-sink none`), so they show what was
 played, not what was heard.
 
-**Not verified:** a real sound card, macOS and Windows, real MIDI devices, SuperDirt,
+The MIDI device, the arrangement and automation were driven the same way, by keys typed
+into a terminal (a take was recorded so).
+
+**Not verified:** how late a key is heard through a real sound card (the device's figures
+are what the program knows: how far ahead it works, and the sound server's chunk), a real sound card, macOS and Windows, real MIDI devices, SuperDirt,
 VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 
 ### Known gaps
@@ -1588,8 +1623,11 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 * **From susynth-sonicpi, not here:** Ruby's helpers (`define`, `in_thread`); chords and
   scales are written by `Alt+y`, and `Alt+e` runs the cursor's chain alone.
   Send buses, sidechain, sections, recording and fitting samples are here as comments.
-* **MIDI in** moves numbers, sections and mutes, as comments and MIDI learn say; it does not
-  play notes into Glicol, which has no way to take them.
+* **Notes played by hand** on Glicol's own synths last as long as the synth's attack and
+  decay: Glicol has no key to hold. Four sound at once. A take is written one note to a
+  sixteenth, so a chord played into a take keeps its last note.
+* **A bounce** of a chain that plays a plug-in or an SFZ instrument records its Glicol synth,
+  not the instrument; and it is made again each time the set starts.
 * **Plug-ins:** CLAP on Linux and macOS, VST3 on Linux, and no plug-in windows: a plug-in is
   driven from comments and its page. An instrument is held for its synth's attack and decay,
   and plays at 0.8 of its loudest, unless `// CHAIN len` and `// CHAIN vel` say otherwise.

@@ -78,25 +78,35 @@ func moveValue(m glicol.Move) string {
 
 var sparks = []rune("▁▂▃▄▅▆▇█")
 
+// autoTitle is what the pane's title bar says beside "Automation": the
+// control shown, and which of how many.
+func (a *App) autoTitle() string {
+	_, targets, _ := a.autoNow()
+	if len(targets) == 0 {
+		return "no moves yet · a adds a control"
+	}
+	at := 1
+	for i, t := range targets {
+		if t == a.auto.target {
+			at = i + 1
+		}
+	}
+	return fmt.Sprintf("%s · %d of %d", a.auto.target, at, len(targets))
+}
+
 func (a *App) drawAutomation(f *frame, w, h int) {
 	th := a.th
 	head := style{fg: th.Pane.fg, bg: th.Base.bg, bold: true}
+	// the first row is under the pane's title bar, which says the same
+	f.text(0, 0, "AUTOMATION · "+a.autoTitle(), head, w)
 	_, targets, pts := a.autoNow()
 	if len(targets) == 0 {
-		f.text(0, 0, "AUTOMATION", head, w)
 		f.text(0, 2, "This set has no moves.", th.Muted, w)
 		f.text(0, 3, "Alt+W, then a, adds a control: level drums, filter bass,", th.Muted, w)
 		f.text(0, 4, "mute keys, mixer volume. Alt+w writes moves made by hand.", th.Muted, w)
 		return
 	}
 	p := &a.auto
-	at := 1
-	for i, t := range targets {
-		if t == p.target {
-			at = i + 1
-		}
-	}
-	f.text(0, 0, fmt.Sprintf("AUTOMATION · %s · %d of %d", p.target, at, len(targets)), head, w)
 	// the curve: the control's value from the first beat to past the last move
 	last := 4.0
 	lo, hi := math.Inf(1), math.Inf(-1)
@@ -105,27 +115,42 @@ func (a *App) drawAutomation(f *frame, w, h int) {
 		lo, hi = math.Min(lo, m.Value), math.Max(hi, m.Value)
 	}
 	last = math.Ceil(last/4)*4 + 4
-	if h > 2 && w > 4 {
+	// as tall as the pane has room for, up to four rows, each in eighths
+	tall := max(1, min(4, (h-8)/3))
+	top := 2 // the curve's first row; below it the beats, then the list
+	if h > top+tall && w > 4 {
+		eighths := tall * 8
 		for x := 0; x < w; x++ {
 			beat := last * float64(x) / float64(w)
 			v, ok := glicol.ValueAt(pts, beat)
 			if !ok {
-				f.put(x, 2, '·', th.Muted)
+				f.put(x, top+tall-1, '·', th.Muted)
 				continue
 			}
-			level := len(sparks) / 2
+			n := eighths / 2
 			if hi > lo {
-				level = int(math.Round((v - lo) / (hi - lo) * float64(len(sparks)-1)))
+				n = 1 + int(math.Round((v-lo)/(hi-lo)*float64(eighths-1)))
 			}
-			f.put(x, 2, sparks[max(0, min(level, len(sparks)-1))], style{fg: th.Pane.fg, bg: th.Base.bg})
+			for r := 0; r < tall; r++ { // from the bottom row up
+				in := min(8, n-8*r)
+				if in <= 0 {
+					break
+				}
+				g := '█'
+				if in < 8 {
+					g = sparks[in-1]
+				}
+				f.put(x, top+tall-1-r, g, style{fg: th.Pane.fg, bg: th.Base.bg})
+			}
 		}
-		f.text(0, 3, fmt.Sprintf("beat 0 … %v (bar %v)", last, last/4+1), th.Muted, w)
+		f.text(0, top+tall, fmt.Sprintf("beat 0 … %v (bar %v)", last, last/4+1), th.Muted, w)
 	}
-	f.text(0, 5, "  beat      value          glide", th.Muted, w)
-	vis := h - 6
-	top := trackWindow(0, p.sel, len(pts), vis)
-	for r := 0; r < vis && top+r < len(pts); r++ {
-		i, y := top+r, 6+r
+	list := top + tall + 2 // the list's heading
+	f.text(0, list, "  beat      value          glide", th.Muted, w)
+	vis := h - list - 1
+	first := trackWindow(0, p.sel, len(pts), vis)
+	for r := 0; r < vis && first+r < len(pts); r++ {
+		i, y := first+r, list+1+r
 		m := pts[i]
 		st := style{fg: th.Text.fg, bg: th.Base.bg}
 		if i == p.sel && a.tp.focus {

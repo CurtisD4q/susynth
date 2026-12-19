@@ -441,21 +441,29 @@ func (a *App) vdLearnt(fader int) string {
 	return ""
 }
 
+// deviceLine is what the pane's title bar says beside "MIDI device": the
+// chain the keys play, and the take being recorded.
+func (a *App) deviceLine() string {
+	a.vdInit()
+	set := glicol.Parse(a.ed.Text())
+	plays := "nothing yet (m)"
+	if len(set.MidiPlays) > 0 {
+		plays = a.vdPlays(set)
+	}
+	if v := &a.vd; v.rec {
+		return fmt.Sprintf("● REC bar %d · %s · keys play %s", int((a.heardBeat()-v.recFrom)/4)+1, txt.Count(len(v.recNotes), "note"), plays)
+	}
+	return "keys play " + plays
+}
+
 func (a *App) drawDevice(f *frame, w, h int) {
 	a.vdInit()
 	th := a.th
 	v := &a.vd
 	head := style{fg: th.Pane.fg, bg: th.Base.bg, bold: true}
 	set := glicol.Parse(a.ed.Text())
-	plays := "nothing yet (m)"
-	if len(set.MidiPlays) > 0 {
-		plays = a.vdPlays(set)
-	}
-	title := "MIDI DEVICE · keys play " + plays
-	if v.rec {
-		title = fmt.Sprintf("● REC bar %d · %s · keys play %s", int((a.heardBeat()-v.recFrom)/4)+1, txt.Count(len(v.recNotes), "note"), plays)
-	}
-	f.text(0, 0, title, head, w)
+	// the first row is under the pane's title bar, which says the same
+	f.text(0, 0, "MIDI DEVICE · "+a.deviceLine(), head, w)
 	length := strconv.FormatFloat(vdLengths[v.length], 'f', -1, 64)
 	f.text(0, 1, fmt.Sprintf("octave %d · velocity %d · held %s beats", v.octave, v.velocity, length), th.Muted, w)
 	// the keyboard: black keys above, white below, each with its letter
@@ -474,8 +482,8 @@ func (a *App) drawDevice(f *frame, w, h int) {
 			if i == 0 {
 				st.fg = th.Muted.fg
 			}
-			if r == v.lastKey {
-				st = th.CursorRow
+			if r == v.lastKey { // one cell lit: reversed, which the pages do not take for the cursor's row
+				st = style{fg: th.Pane.fg, bg: th.Base.bg, bold: true, rev: true}
 			}
 			f.text(1+2*x, y, "["+string(r)+"]", st, 3)
 		}
@@ -501,7 +509,10 @@ func (a *App) drawDevice(f *frame, w, h int) {
 		if bar >= 0 {
 			const cells = 10
 			full := (bar*cells + 63) / 127
-			x = f.text(x+1, y, strings.Repeat("█", full)+strings.Repeat("░", cells-full)+fmt.Sprintf(" %3d", bar), style{fg: th.Pane.fg, bg: st.bg}, w-x-1)
+			// a slider: the filled part bold in the pane's colour, the rest a muted line
+			x = f.text(x+1, y, strings.Repeat("━", full), style{fg: th.Pane.fg, bg: st.bg, bold: true}, w-x-1)
+			x = f.text(x, y, strings.Repeat("─", cells-full), style{fg: th.Muted.fg, bg: st.bg}, w-x)
+			x = f.text(x, y, fmt.Sprintf(" %3d", bar), style{fg: th.Pane.fg, bg: st.bg}, w-x)
 		}
 		ds := style{fg: th.Muted.fg, bg: st.bg}
 		if does != "" && does != "—" {

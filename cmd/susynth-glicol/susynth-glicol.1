@@ -424,11 +424,72 @@ to one by name, and
 .B Alt+h
 holds the section playing.
 .TP
+.B "// chorus tempo 132"
+A section's own tempo, beginning on its bar line to the sample; the section
+after it is back at the set's. Glicol is started afresh on that bar line, so a
+slow
+.B sin
+begins its sweep again and an echo inside a chain is cut there.
+.TP
+.B "// chorus key +3"
+Every note of a
+.B seq
+or a
+.B choose
+moved so many semitones while the section plays (\-24 to +24); drums and
+samples stay as they are.
+.TP
+.B "// swing 58"
+Every second eighth note played late: 50 is straight, 66 a triplet shuffle, 75
+the most.
+.B "// swing 58 16"
+swings the sixteenths, and
+.B "// hat swing 66"
+is one chain's own. The code keeps its straight steps.
+.TP
+.B "// humanise 8 level 20"
+Each note up to 8 ms early or late, and up to 20% quieter, the same each time
+the set plays.
+.TP
+.B "// lead vel 100 \- 60"
+How hard each note of the chain's
+.B seq
+is played, 1 to 127, in order
+.RB ( \-
+leaves one as it is), round again when the notes are more.
+.TP
+.B "// lead len 0.5 \- 2"
+How long each note is held, in steps of the seq.
+.TP
+.B "// move 16 level pad 0.5 over 4"
+A move made again at a beat, counted from the bar the set starts on:
+.BR level ", " filter ", " mute ,
+.B mixer
+(the master's controls) or
+.B set
+(a plug-in's control), gliding over so many beats.
+.B "// move 32 snapshot chorus"
+goes to a mix kept by name.
+.TP
+.B "// master \-14 lufs peak \-1"
+The loudness the song is exported at, and the highest its true peak may go.
+.TP
+.B "// title Night Drive"
+With
+.B "// artist"
+and
+.BR "// album" :
+the tags of an exported FLAC or MP3.
+.TP
 .B "// record \etake 4 beats"
 Records 4 beats of live input from the next bar (Audio input on), lined up
 with the beat;
 .B "sp \etake"
 plays it, and silence until it is whole.
+.TP
+.B "// record \eriff 8 beats from lead"
+A bounce: the chain's own sound, as Glicol makes it, recorded into a sample,
+with no input. A render makes it as it goes.
 .TP
 .B "// fit \eguitar 4 beats"
 The sample stretched to 4 beats at the tempo, keeping its pitch: cut at its
@@ -442,7 +503,17 @@ and the number's place first, if not 0).
 .B "// midi note 36 next section"
 (or previous section, section NAME, hold) steers a song;
 .B "// midi note 37 toggles drums"
-mutes and unmutes a chain.
+mutes and unmutes a chain;
+.B "// midi cc 20 level drums"
+and
+.B "// midi cc 21 filter bass"
+are a chain's fader and filter.
+.TP
+.B "// midi notes play lead"
+The notes that come in, from the MIDI device or a controller, are the chain's:
+on Glicol's own synth, four at once, through the chain's effects (the voices are
+added to the code Glicol takes, not to the set), or on the plug-in or SFZ
+instrument the chain plays.
 .TP
 .B "// link bpm 128"
 Sets the Link session's tempo for everyone when the set runs;
@@ -451,6 +522,115 @@ plays at the session's tempo.
 .PP
 .B check
 says what these comments get wrong; live, the log says it and the rest plays.
+.SH MAKING A TRACK
+Each of these writes into the set, as Glicol and comments, so the code is still
+the song and still plays on glicol.org (where the comments are only comments).
+.TP
+.B Alt+y
+A chord, chords or a scale by name
+.RB ( Cm7 ", " "Am F C G" ", " "D dorian" ):
+among a
+.BR seq 's
+notes, its notes one after another; elsewhere, chains of their own.
+.B Alt+U
+and
+.B Alt+D
+transpose the cursor's chain, or the selected chains, a semitone.
+.TP
+.B Alt+q
+The swing and humanise of the set or of one chain.
+.B Alt+d
+on a note: how hard it is played and how long it is held.
+.TP
+.B Alt+z
+The Sounds page, which begins with presets: whole sounds to hear with Enter and
+put in the set with i.
+.B Alt+Z
+saves the cursor's chain, with the chains it uses, as a preset of your own.
+.TP
+.B Alt+A
+The arrangement: the song's sections as a grid beside the code, a column a
+section, a row a chain. Space puts a chain in or out of a section; + and \-
+change the bars, the tempo or the key under the cursor, Enter types one; n adds
+a section, x takes one out, < and > change the order, r renames, l has the song
+go round. Every key writes the
+.B // section
+lines.
+.TP
+.B Alt+W
+Automation: a control's
+.B // move
+lines as a curve and its points. \(<- and \(-> change a point's value, [ and ]
+its beat, o and O its glide; n adds a point, x deletes one, Tab goes to the next
+control, a adds a control.
+.TP
+.BR k " and " g " on the Mixer"
+Keep the mix as it stands under a name, and go back to one: the master's
+controls and each track's fader, mute and filter. They are saved with the song.
+.TP
+.BR Alt+e " and " Alt+S
+Run the cursor's chain alone, and solo it.
+.TP
+.B Alt+X
+Export the sound to FLAC, MP3 (by ffmpeg or lame) or WAV, mastered to the set's
+.B // master
+loudness when it names one.
+.B Alt+P
+packs the song, its state and the samples it plays into one
+.I .glicolpack
+file.
+.SH THE MIDI DEVICE
+.B Alt+K
+puts a MIDI controller beside the code, with nothing plugged in: a keyboard,
+eight pads and eight faders. What it sends is MIDI, taken in as a controller's
+is, so the set's
+.B // midi
+lines and MIDI learn work with it.
+.TP
+.B "a s d f g h j k l ;"
+A piano's white keys from C;
+.B "w e t y u o p"
+are the black keys.
+.BR z / x
+the octave,
+.BR c / v
+how hard,
+.BR b / n
+how long a note is held (a terminal says when a key goes down, not when it comes
+up).
+.TP
+.B m
+Which chain the keys play: it writes
+.BR "// midi notes play CHAIN" .
+.TP
+.B r
+Record a take; Space, or r again, ends it. The notes are written on sixteenths
+as the chain's
+.BR seq ,
+over one, two, four or eight bars, with how hard each was played as its
+.B vel
+line. Every take is kept in a comment above the chain
+.RB ( "// lead take 1: ..." ),
+with the notes the chain had before as take 0;
+.B ,
+and
+.B .
+go between them.
+.TP
+.B "1 to 8, the arrows, Enter"
+Hit a pad; choose a pad or fader and move it; say what it does, which writes its
+.B // midi
+line. The pads are notes 36 to 43 on channel 10, the faders controls 20 to 27.
+.TP
+.B q
+Go to the output with the least delay (the lowlatency output, on Linux), and
+again take its buffer down a step, to 3 ms. Two dropouts in ten seconds take it
+up a step again, while the device chose it.
+.TP
+.B /
+Play a click and say how late a key is heard: how far ahead of the output the
+engine works, how long the last note waited for it, and the sound server's
+chunk, with the command that makes that smaller.
 .SH PLUG-INS
 CLAP and VST3 plug-ins are named in comments, as the tempo is:
 .TP
@@ -513,6 +693,24 @@ sets number 0 of node 1 of
 (both counted from 0);
 .B "/glicol ~f 1 0 900"
 is the same. The number lasts until the code sets that node again.
+.PP
+The MIDI device answers to OSC too, so a script can play it:
+.B "/midi/note 64 100"
+(a key, and how hard),
+.BR "/midi/pad 3" ,
+.BR "/midi/fader 2 80" ,
+.B "/midi/cc 20 96"
+(a control, as a controller's),
+.B "/midi/record start"
+and
+.BR stop ,
+.B "/midi/take next"
+.RB ( previous ,
+or a take's number), and
+.B "/mixer/snapshot chorus"
+goes to a mix kept by name.
+.B "susynth\-glicol send"
+sends one of these from a shell.
 .SH PLAYING WITH OTHERS
 With Link on (Settings), susynth\-glicol keeps the tempo of Ableton Live, Bitwig,
 Sonic Pi and other Link programs on the network, and the first run waits for the
@@ -540,9 +738,23 @@ there.
 .BR "Alt+u, Alt+s, Alt+k" " then a number"
 Mute, solo or silence that track.
 .TP
-.BR "Alt+r" " then 0 to 6"
-What is beside the code: Tracks, the piano roll, the Mixer, the log, Sounds, Plug-ins,
-or nothing.
+.BR "Alt+r" " then 0 to 9"
+What is beside the code: Tracks, the piano roll, the Mixer, the log, Sounds,
+Plug-ins, the arrangement, automation, the MIDI device, or nothing.
+.TP
+.BR Alt+K ", " Alt+A ", " Alt+W
+The MIDI device, the arrangement, automation (see above), each beside the code
+with the keys; Esc gives them back to the editor.
+.TP
+.BR Alt+y ", " Alt+U ", " Alt+D ", " Alt+q ", " Alt+d ", " Alt+z ", " Alt+Z
+Chords and scales, transposing, the groove, a note's level and length,
+presets (see MAKING A TRACK).
+.TP
+.BR Alt+e ", " Alt+S
+Run the cursor's chain alone; solo it.
+.TP
+.BR Alt+X ", " Alt+P
+Export the sound as FLAC, MP3 or WAV; pack the song into one file.
 .TP
 .BR "Alt+v" " then 1 to 4, or 0"
 Open Tracks, the piano roll, the Mixer or the log in a new window, for another
@@ -578,6 +790,17 @@ Sets (as
 files), recordings, and the samples folder: one sub\-folder of
 .I .wav
 files for each bank.
+.TP
+.I song.state
+Beside the set
+.IR song.glicol :
+its mix and kept mixes, plug-in sounds, settings, where you were in it, and the
+editor's undo history. Saved by ^S with the set, never asked.
+.TP
+.I ~/.local/share/susynth\-glicol/presets/
+Your presets, each a
+.I .glicol
+file.
 .TP
 .I ~/.config/susynth\-glicol/
 Settings and learnt MIDI knobs (macOS:
@@ -639,6 +862,27 @@ susynth\-glicol check set.glicol
 susynth\-glicol soak \-seconds 600 \-edit 4s set.glicol
 .fi
 .RE
+.PP
+Export a song as FLAC at the loudness its
+.B // master
+line names, or at another:
+.PP
+.RS
+.nf
+susynth\-glicol render \-seconds 90 \-o song.flac song.glicol
+susynth\-glicol render \-master \-16 \-o song.mp3 song.glicol
+.fi
+.RE
+.PP
+Play the running set's MIDI device from a shell (OSC in on):
+.PP
+.RS
+.nf
+susynth\-glicol send /midi/record start
+susynth\-glicol send /midi/note 64 100
+susynth\-glicol send /midi/record stop
+.fi
+.RE
 .SH SEE ALSO
-.BR susynth-glicol (1),
-the Glicol language: https://glicol.org
+The README, for a guide from a first chain to a finished song; the Help page in
+the program, for every key; the Glicol language: https://glicol.org
