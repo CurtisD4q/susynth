@@ -893,6 +893,12 @@ is not set.
 .BR CLAP_PATH ", " VST3_PATH
 More folders to look for plug-ins in.
 .TP
+.B MIN_PAGE
+0 leaves the terminal's own background alone. Otherwise a theme that paints
+its page (silver, sand, sky, contrast and the like) sets it to the page's
+colour while susynth-glicol runs, so the edge of the window no cell covers
+matches, and puts it back on leaving.
+.TP
 .B MIN_HOVER
 0 stops the terminal reporting the pointer as it moves (for a slow link): the
 mouse then clicks and scrolls, but does not drag or show a row under it.

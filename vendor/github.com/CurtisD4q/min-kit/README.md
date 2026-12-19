@@ -171,6 +171,8 @@ A screen that draws itself (`Screen.Draw`, `Pane.Draw`) can take the mouse in it
 
 `SetMouse(false)` gives the mouse back to the terminal, so its own select and copy work, and `SetMouse(true)` takes it again; `MouseOn` says which. Many terminals also select with Shift held while a program has the mouse.
 
+A theme that paints its own page (silver, sand, sky, cream…; `Palette.Page`) also asks the terminal to make its own background the page's while the program runs (OSC 11), and to put it back on leaving (OSC 111). A terminal's window is seldom a whole number of cells, and most add padding: without this, that strip round the edge frames the page in the terminal's colour. A terminal that does not know the request ignores it. `MIN_PAGE=0` turns it off. A program killed outright (`kill -9`) cannot put the colour back: `reset`, or a new tab, does.
+
 ## Work that carries on in the background
 
 `StartTask(title, run)` runs work on its own goroutine while the person does something else. `run` reports how far it has got with `t.Progress(done, total)` and `t.Note`, and returns when `t.Context()` is done. While a task runs, every screen's footer shows it with its percentage (or how many are running); when it ends the footer says how, and if the terminal's window is not in front the terminal is asked to notify the person (its bell, and a desktop notification where it has them). `TasksPane()` lists the tasks, newest first; Enter on a running one asks, then stops it. Put it on a screen or float it with `Ctx.Float`.

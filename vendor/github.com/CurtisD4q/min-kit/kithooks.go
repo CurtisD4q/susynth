@@ -7,6 +7,7 @@ func init() {
 	term.SetHooks(term.Hooks{
 		Enter: func() {
 			C = term.QuantizePalette(basePalette)
+			syncPage() // before the terminal is taken over: it is asked as it is
 			if paletteWarn != "" {
 				ToastWarn(paletteWarn)
 				paletteWarn = ""

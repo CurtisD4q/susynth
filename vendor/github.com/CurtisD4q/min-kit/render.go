@@ -75,6 +75,7 @@ func SetPalette(p theme.Palette) bool {
 		// The terminal is not known yet; ScreenEnter fits it.
 		C = p
 	}
+	syncPage()
 	return true
 }
 

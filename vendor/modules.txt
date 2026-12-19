@@ -10,7 +10,7 @@ github.com/CurtisD4q/min-base/values
 # github.com/CurtisD4q/min-contracts v0.0.0-20261205003154-370539c5ad12
 ## explicit; go 1.21
 github.com/CurtisD4q/min-contracts/media
-# github.com/CurtisD4q/min-kit v0.0.0-20261219132210-b77580c4c604
+# github.com/CurtisD4q/min-kit v0.0.0-20261219141009-9fa8d4966d47
 ## explicit; go 1.21
 github.com/CurtisD4q/min-kit
 github.com/CurtisD4q/min-kit/palettetest
