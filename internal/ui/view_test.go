@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -396,5 +397,92 @@ func TestAltVThen0OpensACodeWindow(t *testing.T) {
 	}
 	if !strings.Contains(m.Info, "line 41 of 41") || !strings.Contains(text, "o: sin 440") || a.ed.row != 0 {
 		t.Errorf("End: info %q, main row %d\n%s", m.Info, a.ed.row, text)
+	}
+}
+
+// A viewer that says it takes rows is sent its first frame whole, and
+// after it only the rows that have changed; put on the frame it has, they
+// make the page as it is now.
+func TestViewerIsSentOnlyTheRowsThatChange(t *testing.T) {
+	a := viewApp(t)
+	c, err := dialView(viewDir(), 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.c.Close() })
+	c.send(viewMsg{Kind: "hello", Page: "tracks", Parts: true})
+	c.send(viewMsg{Kind: "size", W: 70, H: 20})
+	first := nextFrame(t, a, c)
+	if len(first.Cells) != 70*20 {
+		t.Fatalf("the first frame should come whole: %d cells", len(first.Cells))
+	}
+	c.send(viewMsg{Kind: "key", Key: toViewKey(key{kind: kDown})}) // ↓ chooses the second track
+	got := make(chan viewMsg, 1)
+	go func() {
+		for {
+			m, err := c.recv()
+			if err != nil {
+				close(got)
+				return
+			}
+			if m.Kind == "rows" || m.Kind == "frame" {
+				got <- m
+				return
+			}
+		}
+	}()
+	var m viewMsg
+	for deadline := time.Now().Add(5 * time.Second); m.Kind == "" && time.Now().Before(deadline); {
+		a.pollViews()
+		select {
+		case m = <-got:
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+	if m.Kind != "rows" || len(m.Rows) == 0 || len(m.Rows) > 4 || len(m.Cells) != len(m.Rows)*70 {
+		t.Fatalf("moving down a row should send the rows it changes, not the page: %q, rows %v, %d cells", m.Kind, m.Rows, len(m.Cells))
+	}
+	now := m.onto(&first)
+	if now == nil {
+		t.Fatal("the rows should fit the frame before them")
+	}
+	want := a.drawView(&viewer{page: viewPages[0]}, 70, 20)
+	if !slices.Equal(now.Cells, want.Cells) {
+		t.Errorf("the frame with its rows changed should be the page as it is:\n%s\nwant\n%s", viewText(*now), viewText(want))
+	}
+}
+
+// Rows are of one frame only: not of one of another size, and not of none.
+func TestRowsFitOnlyTheirFrame(t *testing.T) {
+	cells := func(w, h int, r rune) []vCell {
+		c := make([]vCell, w*h)
+		for i := range c {
+			c[i].R = r
+		}
+		return c
+	}
+	a := viewMsg{Kind: "frame", W: 4, H: 3, Cells: cells(4, 3, 'a')}
+	b := viewMsg{Kind: "frame", W: 4, H: 3, Cells: cells(4, 3, 'a')}
+	b.Cells[5].R = 'b'
+	part, ok := b.rowsFrom(&a)
+	if !ok || !slices.Equal(part.Rows, []int{1}) || len(part.Cells) != 4 {
+		t.Fatalf("one row differs: ok %v, rows %v, %d cells", ok, part.Rows, len(part.Cells))
+	}
+	if got := part.onto(&a); got == nil || !slices.Equal(got.Cells, b.Cells) {
+		t.Error("the row put on the frame before should make the frame")
+	}
+	if _, ok := b.rowsFrom(nil); ok {
+		t.Error("a first frame goes whole")
+	}
+	wide := viewMsg{Kind: "frame", W: 6, H: 2, Cells: cells(6, 2, 'a')}
+	if _, ok := b.rowsFrom(&wide); ok {
+		t.Error("a frame of another size goes whole")
+	}
+	if part.onto(&wide) != nil || part.onto(nil) != nil {
+		t.Error("rows should not be put on a frame they are not of")
+	}
+	part.Rows = []int{7}
+	if part.onto(&a) != nil {
+		t.Error("a row past the frame's last should be refused")
 	}
 }

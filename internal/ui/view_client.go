@@ -131,7 +131,7 @@ func (cl *viewClient) connect() {
 		cl.mu.Lock()
 		cl.conn, cl.sentW, cl.sentH = conn, 0, 0
 		cl.mu.Unlock()
-		if conn.send(viewMsg{Kind: "hello", Page: cl.page.name}) != nil {
+		if conn.send(viewMsg{Kind: "hello", Page: cl.page.name, Parts: true}) != nil {
 			cl.lost()
 			continue
 		}
@@ -145,6 +145,12 @@ func (cl *viewClient) connect() {
 			case "frame":
 				cl.mu.Lock()
 				cl.frame = &m
+				cl.mu.Unlock()
+			case "rows": // the frame before, with these rows changed
+				cl.mu.Lock()
+				if f := m.onto(cl.frame); f != nil {
+					cl.frame = f
+				}
 				cl.mu.Unlock()
 			case "bye":
 				cl.setStatus(m.Text)

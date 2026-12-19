@@ -1,10 +1,12 @@
 package live
 
 import (
+	"maps"
 	"math"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
@@ -85,6 +87,42 @@ type feed struct {
 	// clockAt is the engine's sample that Glicol's clock is at clock: the
 	// end of the last block made (0: none yet), for the forecast
 	clockAt int64
+	// what the forecast reads, without f.mu (which a block's making
+	// holds): the steps and where each chain's count began, remade when
+	// they change, and beside them the tempo, how far the engine's clock
+	// is ahead of Glicol's, and whether there is anything to forecast
+	plan      atomic.Pointer[plan]
+	planBPM   atomic.Uint64 // a float64's bits
+	planAhead atomic.Int64
+	planReady atomic.Bool
+}
+
+// plan is the seqs Glicol plays now: each chain's steps, and the frame of
+// Glicol's clock its count began on. It is not changed once made.
+type plan struct {
+	steps   map[string]glicol.Steps
+	anchors map[string]int64
+}
+
+// publish gives the forecast the feed as it is now. f.mu is held.
+func (f *feed) publish() {
+	f.planBPM.Store(math.Float64bits(f.sentBPM))
+	f.planAhead.Store(f.clockAt - f.clock)
+	f.planReady.Store(f.on && f.clockAt != 0 && f.sentBPM > 0 && len(f.steps) > 0)
+}
+
+// publishPlan gives the forecast the steps, when they have changed. f.mu
+// is held.
+func (f *feed) publishPlan() {
+	if len(f.steps) == 0 {
+		f.plan.Store(nil)
+		return
+	}
+	p := &plan{steps: maps.Clone(f.steps), anchors: make(map[string]int64, len(f.steps))}
+	for name := range p.steps {
+		p.anchors[name] = f.anchors[name]
+	}
+	f.plan.Store(p)
 }
 
 func (f *feed) setVM(vm *glicolvm.Pool) {
@@ -173,6 +211,7 @@ func (f *feed) close() {
 		f.vm = nil
 	}
 	f.on = false
+	f.publish()
 	f.mu.Unlock()
 }
 
@@ -293,6 +332,7 @@ func (f *feed) startOn(at int64) {
 func (f *feed) stop() {
 	f.mu.Lock()
 	f.on, f.code = false, nil
+	f.publish()
 	f.byHand = f.byHand[:0] // a note played while it stops is not kept for the next start
 	f.again = nil
 	f.mu.Unlock()
@@ -327,6 +367,7 @@ func (f *feed) takeTiming() Timing {
 func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	defer f.publish()
 	f.notes = f.notes[:0]
 	if f.vm == nil || !f.on || f.startAt >= at+int64(n) {
 		return nil, nil
@@ -482,6 +523,7 @@ func (f *feed) takeSteps(at int64) {
 		}
 	}
 	f.steps, f.run, f.nextSteps = f.nextSteps, f.nextRun, nil
+	f.publishPlan()
 }
 
 // lightTol is how far from its step, in frames, a note may fall and still
@@ -548,6 +590,7 @@ func (f *feed) prepare() error {
 			return err
 		}
 		f.clock, f.steps, f.nextSteps, f.anchors = 0, nil, nil, nil
+		f.publishPlan()
 	}
 	if len(f.byHand) > 0 {
 		f.handWait = time.Since(f.handAt)

@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 )
 
 // Forecast is a note a heard chain's seq is to play: when (a sample of
@@ -35,18 +34,14 @@ func (s *Seq) Forecast(from, to int64) []Forecast {
 }
 
 func (f *feed) forecast(from, to int64) []Forecast {
-	f.mu.Lock()
-	if !f.on || f.clockAt == 0 || f.sentBPM <= 0 || len(f.steps) == 0 {
-		f.mu.Unlock()
+	// from what the feed last published: a block being made holds f.mu,
+	// and what draws the forecast is not to wait for it
+	p := f.plan.Load()
+	bpm := math.Float64frombits(f.planBPM.Load())
+	if p == nil || !f.planReady.Load() || bpm <= 0 {
 		return nil
 	}
-	clock, clockAt, bpm := f.clock, f.clockAt, f.sentBPM
-	steps := make(map[string]glicol.Steps, len(f.steps))
-	anchors := make(map[string]int64, len(f.steps))
-	for name, st := range f.steps {
-		steps[name], anchors[name] = st, f.anchors[name] // Steps are not changed once made
-	}
-	f.mu.Unlock()
+	ahead, steps, anchors := f.planAhead.Load(), p.steps, p.anchors
 	var out []Forecast
 	for name, st := range steps {
 		if len(st.Steps) == 0 || st.Speed <= 0 {
@@ -58,7 +53,7 @@ func (f *feed) forecast(from, to int64) []Forecast {
 		}
 		// the engine's sample the chain's bar began on, the last time
 		// before from
-		start := float64(clockAt) + float64(anchors[name]-clock)
+		start := float64(anchors[name] + ahead)
 		k := math.Floor((float64(from) - start) / bar)
 		var mine []Forecast
 		for ; ; k++ {

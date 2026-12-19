@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -68,17 +69,58 @@ func viewPageNames() string {
 // viewMsg is everything sent either way: the viewer's hello, size and
 // keys; susynth-glicol's frames and goodbye. Unused fields are left empty.
 type viewMsg struct {
-	Kind string // "hello", "size", "key" (viewer); "frame", "bye" (susynth-glicol)
+	Kind string // "hello", "size", "key" (viewer); "frame", "rows", "bye" (susynth-glicol)
 
 	Page string // hello
-	W, H int    // hello, size, frame
+	// Parts, in a hello, says the viewer takes "rows": a frame as only the
+	// rows that differ from the frame before it. One that does not say so
+	// is sent every frame whole.
+	Parts bool
+	W, H  int // hello, size, frame
 
 	Key viewKey // key
 
 	Title, Info string  // frame: the pane's title and the line beside it
 	Theme       string  // frame: the theme susynth-glicol is drawn in
-	Cells       []vCell // frame: H rows of W cells
+	Cells       []vCell // frame: H rows of W cells; rows: the rows in Rows, W cells each
+	Rows        []int   // rows: which rows of the frame before are replaced
 	Text        string  // bye: why
+}
+
+// rowsFrom is frame m as the rows that differ from last, the frame its
+// viewer has: a page that scrolls a line or moves a meter is a few rows
+// of a few hundred cells, not the whole of it. ok is false when m must go
+// whole (it is another size, or there is no frame before it).
+func (m viewMsg) rowsFrom(last *viewMsg) (part viewMsg, ok bool) {
+	if last == nil || m.Kind != "frame" || last.W != m.W || last.H != m.H || len(m.Cells) != m.W*m.H || len(last.Cells) != len(m.Cells) {
+		return m, false
+	}
+	part = viewMsg{Kind: "rows", W: m.W, H: m.H, Title: m.Title, Info: m.Info, Theme: m.Theme, Rows: []int{}}
+	for y := 0; y < m.H; y++ {
+		row := m.Cells[y*m.W : (y+1)*m.W]
+		if !slices.Equal(row, last.Cells[y*m.W:(y+1)*m.W]) {
+			part.Rows = append(part.Rows, y)
+			part.Cells = append(part.Cells, row...)
+		}
+	}
+	return part, true
+}
+
+// onto is the frame a "rows" message makes of last, the frame before it,
+// or nil if it is not of that frame (which cannot be, as each viewer is
+// sent its rows in order, but a picture half another is not to be shown).
+func (m viewMsg) onto(last *viewMsg) *viewMsg {
+	if last == nil || last.W != m.W || last.H != m.H || len(m.Cells) != len(m.Rows)*m.W || len(last.Cells) != m.W*m.H {
+		return nil
+	}
+	out := viewMsg{Kind: "frame", W: m.W, H: m.H, Title: m.Title, Info: m.Info, Theme: m.Theme, Cells: slices.Clone(last.Cells)}
+	for i, y := range m.Rows {
+		if y < 0 || y >= m.H {
+			return nil
+		}
+		copy(out.Cells[y*m.W:(y+1)*m.W], m.Cells[i*m.W:(i+1)*m.W])
+	}
+	return &out
 }
 
 // viewKey is a key as it goes over the socket.

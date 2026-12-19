@@ -171,13 +171,7 @@ func (a *App) paintRoll(p *mint.Paint, v engine.View) {
 	if cols < 28 {
 		cpb = 2
 	}
-	// now is a quarter of the way in from the right: the notes to come are
-	// seen coming, and there are at least two beats of them
-	future := float64(max(2, int(math.Round(float64(cols)/4/float64(cpb)))))
-	if cols < 4*cpb {
-		future = 1
-	}
-	nowCol := cols - int(future)*cpb - 1
+	nowCol, future := rollNow(cols, cpb)
 	past := float64(nowCol) / float64(cpb)
 	rv := a.eng.Roll(past+1, future+1)
 	rv.Notes = append(rv.Notes, a.forecastNotes(rv, future+1)...)
@@ -232,7 +226,10 @@ func (a *App) paintRoll(p *mint.Paint, v engine.View) {
 	// and the "now" line. They are in the cell their beat falls in, by the
 	// scale the notes are on, so a note on a bar begins in its line's cell. On a C row the empty cells are a thin rule along the row's
 	// top edge, so each octave's C stands out from the rows around it.
-	barSt, beatSt, ruleSt := style{fg: 250, bg: -1, bold: true}, st(240, -1), st(238, -1)
+	// in the theme's colours: a bar in the text's, a beat in the muted
+	// words', and an octave's rule fainter still
+	grey := th.Muted.fg
+	barSt, beatSt, ruleSt := style{fg: tone(th.Text.fg, 0.9, th.LightPage), bg: -1, bold: true}, st(tone(grey, 0.8, th.LightPage), -1), st(tone(grey, 0.6, th.LightPage), -1)
 	firstBeat := int(math.Floor(sc.beat-float64(nowCol)/float64(cpb))) - 1
 	lastBeat := int(math.Ceil(sc.beat+float64(cols-nowCol)/float64(cpb))) + 1
 	grid := func(yy int, top bool) {
@@ -283,7 +280,7 @@ func (a *App) paintRoll(p *mint.Paint, v engine.View) {
 		for i, t := range v.Tracks[:len(lanes)] {
 			col := a.th.loopColour(t.ID)
 			if t.Mute {
-				col = 240
+				col = grey
 			}
 			label := cutRunes(fmt.Sprintf("%d%s", t.ID, strings.TrimPrefix(t.Name, engine.OldPrefix)), labelW-1)
 			f.text(x, laneTop+i, label, st(col, -1), labelW-1)
@@ -333,7 +330,7 @@ func (a *App) paintRoll(p *mint.Paint, v engine.View) {
 		}
 		col := a.th.loopColour(n.Track)
 		if n.Muted {
-			col = 240
+			col = grey
 		}
 		if n.Alt {
 			col = tone(col, 0.7, th.LightPage)
@@ -418,7 +415,7 @@ func (a *App) drawRollLegend(f onPaint, x, y, w int, v engine.View, names bool) 
 	for _, t := range v.Tracks {
 		col := a.th.loopColour(t.ID)
 		if t.Mute {
-			col = 240
+			col = a.th.Muted.fg
 		}
 		label := fmt.Sprintf("%d %s", t.ID, t.Name) // as Tracks names it
 		if !names {
@@ -456,6 +453,18 @@ func floorDiv(a, b int) int {
 		q--
 	}
 	return q
+}
+
+// rollNow is where the "now" line stands in a roll cols wide at cpb
+// columns a beat, and how many beats to come are right of it. It is a
+// quarter of the way in from the right: the notes to come are seen
+// coming, and there are at least two beats of them.
+func rollNow(cols, cpb int) (col int, future float64) {
+	future = float64(max(2, int(math.Round(float64(cols)/4/float64(cpb)))))
+	if cols < 4*cpb {
+		future = 1
+	}
+	return cols - int(future)*cpb - 1, future
 }
 
 // rollClock is the engine's clock made steady for the eye. The engine's

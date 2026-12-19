@@ -51,8 +51,11 @@ type viewer struct {
 	last   viewMsg // the frame last sent, to send only a changed one
 	closed atomic.Bool
 
-	out  atomic.Pointer[viewMsg] // the newest frame to send
-	wake chan struct{}
+	out atomic.Pointer[viewMsg] // the newest frame to send
+	// parts is set for a viewer that takes a frame as the rows that
+	// differ from the one before
+	parts bool
+	wake  chan struct{}
 }
 
 // startViews opens the socket viewers join. Without one (no folder for it,
@@ -105,7 +108,7 @@ func (s *viewServer) join(conn *viewConn) {
 		conn.c.Close()
 		return
 	}
-	v := &viewer{page: p, conn: conn, w: m.W, h: m.H, wake: make(chan struct{}, 1)}
+	v := &viewer{page: p, conn: conn, w: m.W, h: m.H, parts: m.Parts, wake: make(chan struct{}, 1)}
 	if name, ok := strings.CutPrefix(p.name, plugViewPrefix); ok {
 		v.plug = &plugViewState{ps: pageState{plug: name}}
 	}
@@ -136,11 +139,19 @@ func (s *viewServer) join(conn *viewConn) {
 // write sends the newest frame whenever there is one: a slow viewer gets
 // fewer frames, never old ones, and never holds up the drawing.
 func (v *viewer) write() {
+	var last *viewMsg // the frame the viewer has
 	for range v.wake {
 		if m := v.out.Swap(nil); m != nil {
-			if v.conn.send(*m) != nil {
+			out := *m
+			if v.parts {
+				out, _ = m.rowsFrom(last) // only the rows that differ from it
+			}
+			if v.conn.send(out) != nil {
 				v.close()
 				return
+			}
+			if m.Kind == "frame" {
+				last = m
 			}
 		}
 	}
