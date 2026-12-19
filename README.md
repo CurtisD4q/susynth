@@ -619,8 +619,7 @@ or whole steps.
   played 412 notes`, `ZamDelay (pluck): ran 2790 blocks`; one that would not load, crashed or
   was late is a warning. `render -levels` adds a table of how loud each track was in each
   section (as its fader leaves it, before the master), to balance a set from one render, and
-  warns of a track that keeps getting louder though nothing turns it up; `-levels-to
-  levels.csv` writes the table to a file.
+  warns of a track that keeps getting louder though nothing turns it up.
 
 ### 13. Perform a set list
 

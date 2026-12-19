@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/csv"
 	"fmt"
 	"math"
 	"os"
@@ -170,36 +169,4 @@ func printLevels(spans []levelSpan, rows []levelRow) {
 			fmt.Fprintf(os.Stderr, "warning: %s gets %.0f dB louder, section by section, though nothing in the set turns it up: an instrument whose notes ring on and pile up does this (a plug-in's sustain)\n", r.track, r.rise)
 		}
 	}
-}
-
-// writeLevels writes the table to a CSV file: a row a track, a column a
-// section, empty where the track is not playing.
-func writeLevels(file string, spans []levelSpan, rows []levelRow) error {
-	f, err := os.Create(file)
-	if err != nil {
-		return err
-	}
-	w := csv.NewWriter(f)
-	head := []string{"track"}
-	for _, sp := range spans {
-		head = append(head, sp.name)
-	}
-	w.Write(head)
-	for _, r := range rows {
-		rec := []string{r.track}
-		for _, v := range r.db {
-			if math.IsNaN(v) {
-				rec = append(rec, "")
-			} else {
-				rec = append(rec, strconv.FormatFloat(v, 'f', 1, 64))
-			}
-		}
-		w.Write(rec)
-	}
-	w.Flush()
-	if err := w.Error(); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
 }
