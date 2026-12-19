@@ -115,6 +115,10 @@ func (s *Seq) SetLiveLength(beats float64) {
 	s.mu.Unlock()
 }
 
+// LiveWait is how long the last note played by hand on Glicol's own
+// synths waited for the engine to take it.
+func (s *Seq) LiveWait() time.Duration { return s.feed.liveWait() }
+
 // Voiced reports whether the chain was given voices for the notes played
 // by hand when the code last ran: Glicol's own synth sounds them.
 func (s *Seq) Voiced(chain string) bool {

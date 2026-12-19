@@ -30,21 +30,23 @@ type feed struct {
 	again *restart
 	// barOnce: the code waiting is to be taken in on Glicol's bar line,
 	// whatever waitBar says (a section in another key begins on the bar)
-	barOnce bool
-	joined  [][]float32       // the chains of a block Glicol begins afresh in
-	byHand  [][2]float64      // notes played by hand, and how loud, for the next block
-	clear   bool              // forget the code and start the clock again, before the next block
-	code    *string           // new code for the next block
-	parts   []string          // that code, as each engine is to have it (glicol.Split)
-	rename  map[string]string // chains renamed by that code: their sound until it is in
-	back    *glicoljs.Map     // where that code's places were written (its ##...# moved them)
-	samples []sample          // the samples it names
-	order   []string
-	bpm     float64
-	sentBPM float64
-	waitBar bool
-	sentBar bool
-	sentAny bool
+	barOnce  bool
+	joined   [][]float32       // the chains of a block Glicol begins afresh in
+	byHand   [][2]float64      // notes played by hand, and how loud, for the next block
+	handAt   time.Time         // when the first of them was played
+	handWait time.Duration     // how long the last of them waited for its block
+	clear    bool              // forget the code and start the clock again, before the next block
+	code     *string           // new code for the next block
+	parts    []string          // that code, as each engine is to have it (glicol.Split)
+	rename   map[string]string // chains renamed by that code: their sound until it is in
+	back     *glicoljs.Map     // where that code's places were written (its ##...# moved them)
+	samples  []sample          // the samples it names
+	order    []string
+	bpm      float64
+	sentBPM  float64
+	waitBar  bool
+	sentBar  bool
+	sentAny  bool
 
 	err      error // Glicol itself failed
 	silenced int64 // samples that were not numbers, not yet reported
@@ -235,9 +237,20 @@ func (f *feed) restartOn(r *restart) {
 func (f *feed) liveNote(note, level float64) {
 	f.mu.Lock()
 	if len(f.byHand) < 32 {
+		if len(f.byHand) == 0 {
+			f.handAt = time.Now()
+		}
 		f.byHand = append(f.byHand, [2]float64{note, level})
 	}
 	f.mu.Unlock()
+}
+
+// liveWait is how long the last note played by hand waited for the block
+// that took it.
+func (f *feed) liveWait() time.Duration {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.handWait
 }
 
 // liveBuses is how many notes played by hand Glicol can sound at once.
@@ -529,6 +542,9 @@ func (f *feed) prepare() error {
 			return err
 		}
 		f.clock, f.steps, f.nextSteps, f.anchors = 0, nil, nil, nil
+	}
+	if len(f.byHand) > 0 {
+		f.handWait = time.Since(f.handAt)
 	}
 	for _, n := range f.byHand {
 		f.vm.LiveNote(n[0], n[1])

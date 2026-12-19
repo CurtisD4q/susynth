@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/susynth/susynth-glicol/internal/audio"
+	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/midi"
 )
@@ -132,20 +134,62 @@ func TestAFaderOfTheDeviceIsLearnt(t *testing.T) {
 	}
 }
 
-// The device goes to the output with the least delay by itself when
-// nothing plays, says how late a key is heard, and where there is no such
-// output says that.
-func TestTheDeviceSaysHowLateAKeyIsHeard(t *testing.T) {
+type quickSink struct{ audio.Sink }
+
+func (quickSink) Name() string { return "lowlatency" }
+
+// The device says how late a key is heard; goes to the output with the
+// least delay, with a small buffer of its choosing; takes the buffer up
+// when the sound drops out twice; and / says what it knows of the delay.
+func TestTheDeviceKeepsTheDelayLeast(t *testing.T) {
+	oldQ, oldS, oldB := quickest, serverQuantum, audio.LowLatencyBuffer()
+	t.Cleanup(func() { quickest, serverQuantum = oldQ, oldS; audio.SetLowLatencyBuffer(oldB) })
+	serverQuantum = func() (audio.Quantum, bool) { return audio.Quantum{Frames: 1024, Rate: 48000}, true }
+	quickest = func() (string, bool) { return "lowlatency", false }
 	a := testApp()
 	a.handleKey(key{kind: kRune, r: 'K', alt: true})
-	if !said(a, "about a tenth of a second on: this computer has no quicker output") {
+	if !said(a, "a key is heard about 100 ms on, and the sound server's chunk of 21 ms after that: this computer has no quicker output") {
 		t.Errorf("with no quick output: %q", lastSaid(a))
 	}
-	old := quickest
-	quickest = func() (string, bool) { return "none", true } // an output that opens here, and is not the quick one
-	t.Cleanup(func() { quickest = old })
+	hit(a, '/')
+	if !said(a, "the click is heard about 100 ms after the key") || !said(a, "pw-metadata -n settings 0 clock.force-quantum 128 makes them 3 ms") || !said(a, "q goes to the quick output") {
+		t.Errorf("/: %q", lastSaid(a))
+	}
+	// q: an output that opens here, and is not the quick one
+	quickest = func() (string, bool) { return "none", true }
 	hit(a, 'q')
-	if a.cfg.Sink != "none" || !said(a, "the quick output would not open") {
-		t.Errorf("q: output %q, %q", a.cfg.Sink, lastSaid(a))
+	if a.cfg.Sink != "none" || a.cfg.LowBuffer != vdFirstBuffer || !a.vd.auto || !said(a, "the quick output would not open") {
+		t.Errorf("q: output %q, buffer %d, auto %v, %q", a.cfg.Sink, a.cfg.LowBuffer, a.vd.auto, lastSaid(a))
+	}
+	// on the quick output: one dropout is let be, a second takes the buffer up
+	a.sink = quickSink{a.sink}
+	a.eng.SetLowLatency(true)
+	a.deviceDropped(engine.DropOutput)
+	if a.cfg.LowBuffer != 10 {
+		t.Fatalf("one dropout changed the buffer to %d", a.cfg.LowBuffer)
+	}
+	a.deviceDropped(engine.DropBusy) // too much to play: a buffer does not mend that
+	a.deviceDropped(engine.DropOutput)
+	if a.cfg.LowBuffer != 15 || !said(a, "dropped out with a buffer of 10 ms: it is 15 ms now") {
+		t.Fatalf("two dropouts: buffer %d, %q", a.cfg.LowBuffer, lastSaid(a))
+	}
+	// q on the quick output takes it down a step, to the smallest and no further
+	for _, want := range []int{10, 5, 3, 3} {
+		a.sink = quickSink{a.sink}
+		hit(a, 'q')
+		if a.cfg.LowBuffer != want {
+			t.Fatalf("q: buffer %d, want %d (%q)", a.cfg.LowBuffer, want, lastSaid(a))
+		}
+	}
+	if !said(a, "the buffer is the smallest there is") {
+		t.Errorf("at the smallest: %q", lastSaid(a))
+	}
+	// a buffer set in Settings is the person's: dropouts leave it
+	a.vd.auto = false
+	a.sink = quickSink{a.sink}
+	a.deviceDropped(engine.DropOutput)
+	a.deviceDropped(engine.DropOutput)
+	if a.cfg.LowBuffer != 3 {
+		t.Errorf("a buffer the person set was changed to %d", a.cfg.LowBuffer)
 	}
 }

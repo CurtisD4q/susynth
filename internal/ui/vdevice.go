@@ -2,10 +2,14 @@ package ui
 
 import (
 	"fmt"
+	"math"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/susynth/susynth-glicol/internal/audio"
+	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/midi"
@@ -45,15 +49,19 @@ type vdevice struct {
 	last     string // the last note played, to show
 	lastKey  rune
 	started  bool
+	// auto: the device chose the quick output's buffer, and takes it up
+	// when the sound drops out; drops are the dropouts of the last seconds
+	auto  bool
+	drops []time.Time
 }
 
-const vdHints = "letters play  z x octave  c v velocity  b n length  1-8 pads  ←→ choose  ↑↓ move  ⏎ what it does  m keys play…  q quick output  Esc back"
+const vdHints = "letters play  z x octave  c v velocity  b n length  1-8 pads  ←→ choose  ↑↓ move  ⏎ what it does  m keys play…  q quicker  / how late  Esc back"
 
 func (a *App) vdInit() {
 	if a.vd.started {
 		return
 	}
-	a.vd = vdevice{octave: 4, velocity: 100, length: 1, sel: vdPads, started: true}
+	a.vd = vdevice{octave: 4, velocity: 100, length: 1, sel: vdPads, started: true, auto: a.vd.auto}
 	for i := range a.vd.faders {
 		a.vd.faders[i] = 100
 	}
@@ -63,27 +71,115 @@ func (a *App) vdInit() {
 // test gives its own.
 var quickest = audio.Quickest
 
-// goQuick has the sound go out by the output with the least delay, so a
-// key is heard as soon as can be. The output is opened anew, which stops
-// the sound for a moment: asked says the person asked for that; unasked,
-// it is done only while nothing plays. It says how late a key is heard.
+// serverQuantum is the sound server's chunk; a test gives its own.
+var serverQuantum = audio.ServerQuantum
+
+// vdFirstBuffer is the buffer the device first asks the quick output for,
+// in ms, when the person has chosen none: from there it goes up by itself
+// if the sound drops out (deviceDropped), and q takes it down a step.
+const vdFirstBuffer = 10
+
+// heardIn says how late a key is heard, as far as the program can know.
+func (a *App) heardIn() string {
+	ahead := a.eng.Ahead()
+	said := fmt.Sprintf("a key is heard about %d ms on", ahead.Milliseconds())
+	if q, ok := serverQuantum(); ok && q.Duration() > 5*time.Millisecond {
+		said += fmt.Sprintf(", and the sound server's chunk of %d ms after that", q.Duration().Milliseconds())
+	}
+	return said
+}
+
+// goQuick has the sound go out by the output with the least delay, and
+// its buffer be small, so a key is heard as soon as can be. The output is
+// opened anew, which stops the sound for a moment: asked says the person
+// asked for that (q); unasked, it is done only while nothing plays. Asked
+// again on the quick output, it takes the buffer down a step. It says how
+// late a key is heard.
 func (a *App) goQuick(asked bool) string {
 	name, ok := quickest()
+	playing := a.seq != nil && a.seq.Running()
 	switch {
+	case !ok && !audio.LowLatency(a.sink):
+		return a.heardIn() + ": this computer has no quicker output"
+	case audio.LowLatency(a.sink) && !asked:
+		return a.heardIn() + " · q tries a smaller buffer"
 	case audio.LowLatency(a.sink):
-		return fmt.Sprintf("a key is heard about %d ms on (Settings › Low-latency buffer makes it less)", audio.LowLatencyBuffer().Milliseconds()+20)
-	case !ok:
-		return "a key is heard about a tenth of a second on: this computer has no quicker output"
-	case !asked && a.seq != nil && a.seq.Running():
-		return "a key is heard about a tenth of a second on · q goes to the quick output (the sound stops for a moment)"
+		at := slices.Index(lowBuffers, int(audio.LowLatencyBuffer().Milliseconds()))
+		if at <= 0 {
+			return a.heardIn() + ": the buffer is the smallest there is"
+		}
+		a.vd.auto, a.vd.drops = true, nil
+		a.stepLowBuffer(-1)
+		return fmt.Sprintf("a buffer of %d ms: %s · it goes up again by itself if the sound drops out", audio.LowLatencyBuffer().Milliseconds(), a.heardIn())
+	case !asked && playing:
+		return a.heardIn() + " · q goes to the quick output (the sound stops for a moment)"
+	}
+	if a.cfg.LowBuffer == 0 { // none chosen: the device chooses, and watches it
+		a.cfg.LowBuffer = vdFirstBuffer
+		a.applyLowBuffer()
+		a.vd.auto, a.vd.drops = true, nil
 	}
 	a.cfg.Sink = name
 	a.saveConfig()
 	a.startAudio(name)
 	if !audio.LowLatency(a.sink) {
-		return "the quick output would not open: a key is heard about a tenth of a second on"
+		return "the quick output would not open: " + a.heardIn()
 	}
-	return fmt.Sprintf("the sound goes out by the quick output now: a key is heard about %d ms on", audio.LowLatencyBuffer().Milliseconds()+20)
+	return "the sound goes out by the quick output now: " + a.heardIn()
+}
+
+// deviceDropped is told of each dropout: while the device is choosing the
+// buffer, two within ten seconds take it up a step, so that what plays
+// stays whole. A buffer the person set in Settings is left as they set it.
+func (a *App) deviceDropped(cause engine.DropCause) {
+	if !a.vd.auto || !audio.LowLatency(a.sink) || (cause != engine.DropOutput && cause != engine.DropWaited && cause != engine.DropWaitedNoRT) {
+		return
+	}
+	now := time.Now()
+	a.vd.drops = append(a.vd.drops, now)
+	for len(a.vd.drops) > 0 && now.Sub(a.vd.drops[0]) > 10*time.Second {
+		a.vd.drops = a.vd.drops[1:]
+	}
+	if len(a.vd.drops) < 2 {
+		return
+	}
+	a.vd.drops = nil
+	was := audio.LowLatencyBuffer().Milliseconds()
+	if int(was) >= lowBuffers[len(lowBuffers)-1] {
+		return
+	}
+	a.stepLowBuffer(1)
+	a.say(fmt.Sprintf("the sound dropped out with a buffer of %d ms: it is %d ms now · %s", was, audio.LowLatencyBuffer().Milliseconds(), a.heardIn()), false)
+}
+
+// timeKey (/ on the device) plays a click and says what is known of how
+// late a key is heard: how long the last note waited for the engine, how
+// far ahead of the output the engine works, and the sound server's chunk,
+// with the command that makes that smaller.
+func (a *App) timeKey() {
+	const n = engine.SampleRate / 200 // 5 ms
+	click := make([]float32, n)
+	for i := range click {
+		click[i] = float32(0.5 * math.Sin(2*math.Pi*1000*float64(i)/engine.SampleRate) * float64(n-i) / n)
+	}
+	a.eng.PlayPreview(click, click)
+	parts := []string{fmt.Sprintf("the click is heard about %d ms after the key", a.eng.Ahead().Milliseconds())}
+	if a.seq != nil {
+		if w := a.seq.LiveWait(); w > 0 {
+			parts = append(parts, fmt.Sprintf("the last note waited %.1f ms for the engine", float64(w.Microseconds())/1000))
+		}
+	}
+	if q, ok := serverQuantum(); ok {
+		chunk := fmt.Sprintf("the sound server works in chunks of %d ms", q.Duration().Milliseconds())
+		if q.Duration() > 5*time.Millisecond {
+			chunk += ": " + audio.LowerQuantum(128) + " makes them 3 ms"
+		}
+		parts = append(parts, chunk)
+	}
+	if !audio.LowLatency(a.sink) {
+		parts = append(parts, "q goes to the quick output")
+	}
+	a.say(strings.Join(parts, " · "), false)
 }
 
 // showDevice (Alt+K) puts the virtual MIDI device in the pane and gives it
@@ -361,6 +457,8 @@ func (a *App) deviceKey(k key) {
 		}
 	case isRune("q"):
 		a.say(a.goQuick(true), false)
+	case isRune("/"):
+		a.timeKey()
 	case isRune("m"):
 		set := glicol.Parse(a.ed.Text())
 		was := ""

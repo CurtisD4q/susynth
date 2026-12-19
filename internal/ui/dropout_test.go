@@ -60,10 +60,10 @@ func TestLowLatencyBufferSteps(t *testing.T) {
 	for range 10 {
 		a.stepLowBuffer(-1)
 	}
-	if a.cfg.LowBuffer != 10 {
+	if a.cfg.LowBuffer != 3 {
 		t.Fatalf("at the bottom: %d", a.cfg.LowBuffer)
 	}
-	for range 4 { // 15, 20, 30, 40
+	for range 6 { // 5, 10, 15, 20, 30, 40
 		a.stepLowBuffer(1)
 	}
 	if a.cfg.LowBuffer != 0 || !strings.Contains(a.settingValue(setLowBuffer), "40 ms (default)") {

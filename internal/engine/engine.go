@@ -1469,6 +1469,17 @@ func (e *Engine) SetLowLatencyBuffer(buffer time.Duration) {
 	e.mu.Unlock()
 }
 
+// Ahead is how far ahead of what is heard the engine makes its sound:
+// what is asked of it now is heard that much later.
+func (e *Engine) Ahead() time.Duration {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.lowLatency {
+		return e.lowAheadLocked()
+	}
+	return lookAhead
+}
+
 func (e *Engine) lowAheadLocked() time.Duration {
 	if e.lowAheadSet > 0 {
 		return e.lowAheadSet

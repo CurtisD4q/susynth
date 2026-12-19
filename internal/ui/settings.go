@@ -74,7 +74,7 @@ var settingRows = [numSettings]settingRow{
 	setTheme:       {"Theme", "default-dark, large (projector), contrast (washed-out projectors), or a shared theme: nord, gruvbox, catppuccin, tokyo-night…"},
 	setAudio:       {"Audio output", "auto = PulseAudio/PipeWire's server, which says what has been heard so the bar counter meets the sound; else built-in (native), then the ALSA player; none = silent (recording still works)"},
 	setOutDelay:    {"Output delay", "how late this output plays what susynth-glicol gives it: raise it if the beat is heard after the bar counter moves, lower it if before · ←→ 5 ms · Enter: tap Space along to clicks and it is worked out"},
-	setLowBuffer:   {"Low-latency buffer", "for the lowlatency output: how much sound it keeps in hand · smaller is heard sooner (for playing live input through), larger drops out less · 40 ms was all but clean on the machines it was tried on; 10 ms dropped out every second"},
+	setLowBuffer:   {"Low-latency buffer", "for the lowlatency output: how much sound it keeps in hand · smaller is heard sooner (for playing live input through), larger drops out less · 40 ms was all but clean on the machines it was tried on; 10 ms dropped out every second, and 3 and 5 ms want Real-time priority and a sound server working in small chunks (the MIDI device, Alt+K, says its chunk)"},
 	setRealtime:    {"Real-time priority", "whether the sound runs ahead of other programs, so the screen or a browser cannot hold it up · Enter shows the one-line fix (Linux; then start susynth-glicol again)"},
 	setInput:       {"Audio input", "live input from the system's default input, for ~input in the code (o: ~input >> lpf 800.0 1.0) · it holds as little in hand as this machine allows"},
 	setTempo:       {"Tempo (BPM)", "the tempo of a set that does not say one in a // bpm comment; Glicol's bars, the bar counter and MIDI clock follow it"},
@@ -551,7 +551,7 @@ func (a *App) reloadSamples(report bool) {
 }
 
 // lowBuffers are the lowlatency output's buffers to choose from (ms).
-var lowBuffers = []int{10, 15, 20, 30, 40, 60, 80}
+var lowBuffers = []int{3, 5, 10, 15, 20, 30, 40, 60, 80}
 
 // stepLowBuffer moves the lowlatency output's buffer d steps, and opens
 // that output again if it is the one playing.

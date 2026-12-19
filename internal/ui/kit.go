@@ -638,6 +638,7 @@ func (a *App) noteDropouts(v engine.View) {
 		return
 	}
 	a.dropSeen, a.dropAt = v.Underruns, time.Now()
+	a.deviceDropped(v.DropCause)
 	if v.DropCause == a.dropSaid && time.Since(a.dropSaidAt) < time.Minute {
 		return
 	}

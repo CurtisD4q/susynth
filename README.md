@@ -1068,7 +1068,8 @@ FADERS
 | `c` `v` | play softer or harder (the velocity) |
 | `b` `n` | hold each note for less or longer: a terminal is told when a key goes down, and not when it comes up, so a note has a length (a quarter of a beat to four) |
 | `m` | say which chain the keys play; it writes `// midi notes play CHAIN` above the chain |
-| `q` | go to the output with the least delay |
+| `q` | go to the output with the least delay; again, a smaller buffer |
+| `/` | play a click, and say how late a key is heard |
 | `1`–`8` | hit a pad |
 | `←` `→` | choose a pad or a fader; `↑` `↓` move a fader (`PgUp` `PgDn` further) |
 | `Enter` | say what the pad or fader does; it writes the `// midi` line |
@@ -1088,11 +1089,26 @@ They are on the piano roll and are sent to the MIDI output.
 
 **How soon a key is heard.** Glicol takes the note with its next block of sound, under
 3 ms. What you hear is later than that by how far ahead of the speakers the program
-makes its sound: about a tenth of a second by the usual outputs, and about 60 ms by the
-`lowlatency` output (Linux, with PipeWire or PulseAudio). `Alt+K` goes to that output
-by itself when nothing is playing, and `q` on the device goes to it while the set
-plays (the sound stops for a moment as the output opens). **Low-latency buffer** in
-Settings takes it lower, down to 10 ms, as far as your computer keeps up.
+makes its sound, and by the sound server's own chunk after that. The device keeps both
+as small as it can:
+
+* **The quick output.** `Alt+K` goes to the `lowlatency` output (Linux, with PipeWire or
+  PulseAudio) by itself when nothing is playing, and `q` goes to it while the set plays
+  (the sound stops for a moment as the output opens). By the usual outputs a key is
+  heard about a tenth of a second on.
+* **A small buffer, kept whole.** On the quick output the device asks for a buffer of
+  10 ms, which is heard about 15 ms on. `q` again takes it down a step, to 5 and 3 ms.
+  When the sound drops out twice in ten seconds the device takes the buffer up a step
+  by itself and says so, so what plays stays whole. A buffer you set yourself, with
+  **Low-latency buffer** in Settings, is left as you set it. The smallest buffers want
+  **Real-time priority** (Settings) on.
+* **The sound server's chunk.** PipeWire works in chunks of its own, often 21 ms, and
+  nothing is heard sooner than a chunk. `/` on the device says what the chunk is and
+  the command that makes it 3 ms (`pw-metadata -n settings 0 clock.force-quantum 128`),
+  which is yours to run: it changes the sound server for every program.
+* **`/` says what is known**, and plays a click to hear it by: how far ahead of the
+  output the engine is, how long the last note waited for the engine, and the chunk.
+  How long a key takes to come through the terminal cannot be known from inside it.
 
 **What the pads and faders do** is what the set says, in lines `Enter` writes for you:
 
