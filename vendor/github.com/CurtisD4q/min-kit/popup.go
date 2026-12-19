@@ -95,11 +95,11 @@ func popup(bd *backdrop, h, w, bh, bw int, title, keys string) (root, box *canva
 	if hideKeys {
 		keys = ""
 	}
-	root = &canvas{w: w}
+	root = &canvas{w: w, bg: C.Page}
 	if bg := bd.at(h, w); bg != "" {
 		root.b.WriteString(bg)
 	} else {
-		root.b.WriteString(term.Esc + "2J")
+		root.b.WriteString(term.Reset + C.Page + term.Esc + "2J")
 	}
 	top := (h-bh)/2 + 1
 	left := (w-bw)/2 + 1

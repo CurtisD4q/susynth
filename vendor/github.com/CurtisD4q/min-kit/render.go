@@ -109,8 +109,10 @@ type canvas struct {
 }
 
 func begin(h, w int) *canvas {
-	c := &canvas{w: w}
-	c.b.WriteString(term.Esc + "2J")
+	// On a theme that paints its own page, the screen is cleared to it
+	// and all that is drawn is on it.
+	c := &canvas{w: w, bg: C.Page}
+	c.b.WriteString(term.Reset + C.Page + term.Esc + "2J")
 	accCursor.row = 0
 	return c
 }
@@ -128,7 +130,7 @@ func (c *canvas) put(r, col int, s string) {
 	}
 	s = clipCells(s, c.w-col+1)
 	if c.bg != "" {
-		s = c.bg + strings.ReplaceAll(strings.ReplaceAll(s, term.Reset, term.Reset+c.bg), term.Esc+"49m", c.bg)
+		s = onPage(s, c.bg)
 	}
 	if c.parent != nil {
 		c.parent.put(r+c.dy, col+c.dx, s)
@@ -136,6 +138,25 @@ func (c *canvas) put(r, col int, s string) {
 	}
 	c.b.WriteString(term.MoveTo(r, col))
 	c.b.WriteString(s)
+}
+
+// resets are the SGR sequences that put the background back to the
+// terminal's: a reset (0, or nothing), alone or with more after it, and 49.
+var resets = regexp.MustCompile(`\x1b\[(?:0?|0;[0-9;:]*|49)m`)
+
+// onPage keeps s on the page bg: after anything in it that would bring
+// back the terminal's own background, bg again. A reset that sets a
+// background of its own keeps it.
+func onPage(s, bg string) string {
+	return bg + resets.ReplaceAllStringFunc(s, func(seq string) string {
+		switch {
+		case seq == term.Esc+"49m":
+			return bg
+		case strings.Contains(seq, ";48;") || strings.Contains(seq, ";48:"):
+			return seq
+		}
+		return seq + bg
+	})
 }
 
 // paint writes the frame and parks the (hidden) cursor at the top left.

@@ -26,7 +26,7 @@
     Glicol cores                                                                                    ‹ auto ›│
     Reopen last set                                                                                  ‹ off ›│
 
-  default-dark, large (projector), contrast (washed-out projectors), or a shared theme: nord, gruvbox,
-  catppuccin, tokyo-night…
+  default-dark, large (projector), contrast (washed-out projectors), light pages painted on any
+  terminal (silver, sand, sky), or another shared theme: nord, gruvbox, catppuccin…
   settings  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                           no audio
 

@@ -71,9 +71,11 @@ func frameRows(frame string, h, w int) []string {
 					r, cc, _ := strings.Cut(params, ";")
 					row, col = atoiOr(r, 1)-1, atoiOr(cc, 1)-1
 				case 'J':
+					// a clear fills the screen with the background of the
+					// moment, as terminals do: a theme's page
 					for y := range grid {
 						for x := range grid[y] {
-							grid[y][x] = diffCell{r: ' '}
+							grid[y][x] = diffCell{r: ' ', sgr: sgr}
 						}
 					}
 				}

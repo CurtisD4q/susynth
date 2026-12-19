@@ -72,7 +72,7 @@ func shownSettings() []int {
 }
 
 var settingRows = [numSettings]settingRow{
-	setTheme:       {"Theme", "default-dark, large (projector), contrast (washed-out projectors), or a shared theme: nord, gruvbox, catppuccin, tokyo-night…"},
+	setTheme:       {"Theme", "default-dark, large (projector), contrast (washed-out projectors), light pages painted on any terminal (silver, sand, sky), or another shared theme: nord, gruvbox, catppuccin…"},
 	setAudio:       {"Audio output", "auto = PulseAudio/PipeWire's server, which says what has been heard so the bar counter meets the sound; else built-in (native), then the ALSA player; none = silent (recording still works)"},
 	setOutDelay:    {"Output delay", "how late this output plays what susynth-glicol gives it: raise it if the beat is heard after the bar counter moves, lower it if before · ←→ 5 ms · Enter: tap Space along to clicks and it is worked out"},
 	setLowBuffer:   {"Low-latency buffer", "for the lowlatency output: how much sound it keeps in hand · smaller is heard sooner (for playing live input through), larger drops out less · 40 ms was all but clean on the machines it was tried on; 10 ms dropped out every second, and 3 and 5 ms want Real-time priority and a sound server working in small chunks (the MIDI device, Alt+K, says its chunk)"},

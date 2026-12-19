@@ -74,7 +74,7 @@ usage:
 
 flags (editor):
   -sink auto|native|pipewire|pulseaudio|alsa|none
-  -theme default|large|contrast
+  -theme default|large|contrast|silver|sand|sky|… (any theme in Settings)
   -no-recovery  keep no copy of unsaved code to offer back after a crash
 
 flags (check):

@@ -50,11 +50,11 @@ type Palette struct {
 	Band, BandKey, BandInk string
 
 	// Page is the background of a theme that paints its own instead of
-	// leaving the terminal's (a background SGR): a high-contrast theme
-	// that must be black on any terminal, say. Pop-ups paint it inside
-	// their box, so a menu is on the same ground as the screen behind it.
-	// Optional: without it the terminal's own background shows, as
-	// everywhere else.
+	// leaving the terminal's, with the text colour that goes on it (SGR):
+	// a high-contrast theme that must be black on any terminal, or a
+	// light page that must be light on a dark one. Every screen and pop-up
+	// is painted on it, so nothing shows the terminal's own colours.
+	// Optional: without it the terminal's own background shows.
 	Page string
 }
 
@@ -190,7 +190,19 @@ func fromRGB(s rgbSpec) Palette {
 		Band:     rgbBg(mix(s["text"], bg, 0.13)),
 		BandKey:  rgbBg(mix(s["accent"], bg, 0.62)),
 		BandInk:  rgbFg(bg),
+		Page:     pageOf(s),
 	}
+}
+
+// pageOf is the background a theme paints itself ("page"), or none. It
+// comes with the theme's text colour: what is written with no colour of
+// its own would otherwise be in the terminal's, which may not show on
+// this page (a dark terminal's light grey on a light page).
+func pageOf(s rgbSpec) string {
+	if page, ok := s["page"]; ok {
+		return rgbBg(page) + rgbFg(s["text"])
+	}
+	return ""
 }
 
 // FromColours is a whole palette from a theme's colours by role, as RGB
@@ -201,11 +213,7 @@ func fromRGB(s rgbSpec) Palette {
 // parts (bands, footer, pop-ups) look like the rest of its screen. With
 // "page" too the theme paints that background itself (Palette.Page).
 func FromColours(c map[string][3]int) Palette {
-	p := fromRGB(rgbSpec(c))
-	if page, ok := c["page"]; ok {
-		p.Page = rgbBg(page)
-	}
-	return p
+	return fromRGB(rgbSpec(c))
 }
 
 // mix is a of the way from b to c: 0 is b, 1 is c.
@@ -382,6 +390,45 @@ var presets = map[string]rgbSpec{
 		"selbg":  {0, 70, 120},
 		"err":    {255, 110, 110},
 	},
+	// Three light pages that are painted, not left to the terminal, so they
+	// are the same on a dark one: a pale grey, a golden sand and a light
+	// blue.
+	"silver": {
+		"bg":     {232, 232, 228},
+		"page":   {232, 232, 228},
+		"accent": {44, 82, 136},
+		"bright": {28, 64, 118},
+		"text":   {34, 36, 40},
+		"muted":  {96, 98, 104},
+		"on":     {24, 102, 44},
+		"amber":  {138, 78, 0},
+		"selbg":  {208, 212, 220},
+		"err":    {172, 28, 34},
+	},
+	"sand": {
+		"bg":     {242, 228, 192},
+		"page":   {242, 228, 192},
+		"accent": {122, 66, 12},
+		"bright": {92, 50, 8},
+		"text":   {56, 44, 26},
+		"muted":  {112, 96, 70},
+		"on":     {58, 98, 16},
+		"amber":  {132, 72, 0},
+		"selbg":  {226, 206, 158},
+		"err":    {164, 34, 26},
+	},
+	"sky": {
+		"bg":     {206, 226, 245},
+		"page":   {206, 226, 245},
+		"accent": {18, 74, 140},
+		"bright": {10, 56, 112},
+		"text":   {20, 34, 54},
+		"muted":  {70, 90, 116},
+		"on":     {18, 94, 46},
+		"amber":  {126, 68, 0},
+		"selbg":  {172, 202, 234},
+		"err":    {160, 22, 36},
+	},
 	"high-contrast-light": {
 		"bg":     {255, 255, 255},
 		"accent": {0, 0, 170},
@@ -478,7 +525,7 @@ func sudoUserConfigPath() string {
 // Names lists the selectable themes.
 var Names = []string{"default-dark", "default-light", "terminal", "nord", "gruvbox", "dracula", "catppuccin",
 	"solarized-dark", "solarized-light", "tokyo-night", "rose-pine", "everforest", "one-dark",
-	"high-contrast", "high-contrast-light", "calm", "amber", "custom"}
+	"high-contrast", "high-contrast-light", "silver", "sand", "sky", "calm", "amber", "custom"}
 
 const sp = `[ \t\n\v\f\r]`
 
