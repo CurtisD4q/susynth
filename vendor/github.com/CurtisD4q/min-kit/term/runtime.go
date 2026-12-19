@@ -756,14 +756,7 @@ func (l2 *level2Runtime) enterSeq() string {
 		b.WriteString(Esc + "?1049h")
 	}
 	b.WriteString(Esc + "?25l")
-	if l2.profile.SGRMouse {
-		b.WriteString(Esc + "?1000h")
-		if HoverWanted() {
-			// Every motion, button held or not: hover and pressed looks.
-			b.WriteString(Esc + "?1003h")
-		}
-		b.WriteString(Esc + "?1006h")
-	}
+	b.WriteString(mouseOnSeq())
 	if l2.profile.BracketedPaste {
 		b.WriteString(Esc + "?2004h")
 	}
@@ -903,5 +896,44 @@ func HoverWanted() bool {
 	if v := util.Getenv("MIN_ACCESSIBLE"); v != "" && v != "0" {
 		return false
 	}
-	return rt.profile.SGRMouse && util.Getenv("MIN_HOVER") != "0"
+	return rt.profile.SGRMouse && !mouseOff.Load() && util.Getenv("MIN_HOVER") != "0"
 }
+
+// mouseOff is set while the program has given the mouse back to the
+// terminal (SetMouse).
+var mouseOff atomic.Bool
+
+// mouseOnSeq asks the terminal for mouse reports, as the profile allows
+// and SetMouse has it: "" when they are off.
+func mouseOnSeq() string {
+	if !rt.profile.SGRMouse || mouseOff.Load() {
+		return ""
+	}
+	s := Esc + "?1000h"
+	if HoverWanted() {
+		// Every motion, button held or not: hover and pressed looks.
+		s += Esc + "?1003h"
+	}
+	return s + Esc + "?1006h"
+}
+
+// SetMouse takes the mouse (on), or gives it back to the terminal (off),
+// so the terminal's own select and copy work again. It acts at once on a
+// screen already taken over, and on every one taken over after. Clicks,
+// the wheel and hover all stop while it is off. Mouse is on to start.
+func SetMouse(on bool) {
+	if mouseOff.Load() == !on {
+		return
+	}
+	if !on && screenActive && rt.profile.SGRMouse {
+		Out(Esc + "?1006l" + Esc + "?1003l" + Esc + "?1000l")
+	}
+	mouseOff.Store(!on)
+	if on && screenActive {
+		Out(mouseOnSeq())
+	}
+}
+
+// MouseOn reports whether the program has the mouse: the terminal can
+// report it (the profile) and SetMouse has not given it back.
+func MouseOn() bool { return rt.profile.SGRMouse && !mouseOff.Load() }

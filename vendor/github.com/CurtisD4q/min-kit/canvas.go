@@ -26,6 +26,8 @@ type Paint struct {
 
 	cx, cy int // where the terminal's cursor goes, when cursor is set
 	cursor bool
+
+	top, left int // the screen row and column of cell 0, 0 (from 1); 0: not on screen
 }
 
 // Colour is a colour for Ink: an xterm 256-colour number, made with Xterm,
@@ -227,6 +229,14 @@ func NewPaint(w, h int) *Paint {
 
 // Size is the grid's width and height in cells.
 func (p *Paint) Size() (w, h int) { return p.w, p.h }
+
+// Origin is the screen row and column, counted from 1 as mouse reports
+// are, that cell 0, 0 of a pane's drawing is shown at: a screen that draws
+// itself (Screen.Draw, Pane.Draw) can tell from it what a click landed on.
+// ok is false for a Paint not drawn onto the screen (NewPaint).
+func (p *Paint) Origin() (row, col int, ok bool) {
+	return p.top, p.left, p.top > 0
+}
 
 func (p *Paint) in(x, y int) bool { return x >= 0 && y >= 0 && x < p.w && y < p.h }
 

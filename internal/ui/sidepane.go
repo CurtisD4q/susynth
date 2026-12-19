@@ -211,6 +211,7 @@ func (a *App) drawSideSounds(f *frame, w, h int) {
 	a.ps.top = trackWindow(a.ps.top, a.ps.sel, len(rows), vis)
 	for r := 0; r < vis && a.ps.top+r < len(rows); r++ {
 		i, y := a.ps.top+r, 1+r
+		a.listHit(0, y, w, i, func(i int) { a.ps.sel = i }, a.soundsKey)
 		row := rows[i]
 		sel := i == a.ps.sel && a.tp.focus
 		bg := th.Base.bg
@@ -296,6 +297,7 @@ func (a *App) drawSidePlugins(f *frame, w, h int) {
 		a.ps.top = trackWindow(a.ps.top, a.ps.sel, n, vis)
 		for r := 0; r < vis && a.ps.top+r < n; r++ {
 			i, y := a.ps.top+r, 2+r
+			a.listHit(0, y, w, i, func(i int) { a.ps.sel = i }, a.sidePlugKey)
 			bg := th.Base.bg
 			if i == a.ps.sel && a.tp.focus {
 				bg = th.CursorRow.bg

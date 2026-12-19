@@ -777,11 +777,55 @@ one).
 Mix in the next set beside the one playing, its chains muted until brought in; fade
 the old set out over two bars, then stop it.
 .TP
+.B Alt+O
+Give the mouse back to the terminal, for its own select and copy; again takes
+it back (see THE MOUSE). Settings: Mouse does the same, and the choice is kept.
+.TP
 .B Alt+m
 The pages. The Help page has every key.
 .TP
 .B ^Q
 Quit, asking first if there are unsaved changes.
+.SH THE MOUSE
+The mouse is on unless Alt+O or Settings: Mouse turns it off. Everything it
+does has a key too.
+.TP
+.B In the code
+A click puts the cursor there, and gives the editor the keys. A double click
+selects a word, a triple click or a click on a line's number selects the line,
+and the left button held down selects as it moves, scrolling at the top and
+bottom. The wheel scrolls, leaving the cursor; the next key brings the view
+back to it.
+.B Alt
+and the wheel over a number turn it up or down and run it while the set plays,
+as Alt+Up and Alt+Down do (with Shift, ten steps).
+.TP
+.B Beside the code, and on the Tracks and Mixer pages
+A click gives the tool the keys, as Alt+c does, and chooses the row, strip,
+cell or point under it; a double click is Enter. On the Mixer, m and s under a
+strip mute and solo it, and a click on a fader sets it there and follows the
+pointer while the button is held; the wheel moves the level of the strip under
+it. On the arrangement, the wheel changes bars, tempo or key. On automation, a
+click on the curve chooses the nearest point and the wheel changes a point's
+value. On the MIDI device a key plays its note, a pad is hit, and a fader is
+set where its bar is clicked, or moved with the wheel. Over the log, the wheel
+scrolls.
+.TP
+.B The right button
+Opens a menu of the keys of what is under it: run, cut, copy and paste in the
+code, mute, solo and level on a strip or a track, and so on. Choosing one
+presses its key.
+.TP
+.B Elsewhere
+The bands, the line between the panes (drag it to resize them), the page rail
+and the pages of lists work as in every pmin program: a click chooses a row, a
+double click opens it, and the right button opens a menu of its keys.
+.PP
+While the mouse is susynth-glicol's, most terminals still select with Shift
+held. Dragging needs a terminal that reports the pointer moving; with
+.B MIN_HOVER=0
+clicks and the wheel still work. In tmux, turn its mouse on
+.RB ( "set -g mouse on" ).
 .SH FILES
 .TP
 .I ~/.local/share/susynth\-glicol/
@@ -831,6 +875,10 @@ is not set.
 .TP
 .BR CLAP_PATH ", " VST3_PATH
 More folders to look for plug-ins in.
+.TP
+.B MIN_HOVER
+0 stops the terminal reporting the pointer as it moves (for a slow link): the
+mouse then clicks and scrolls, but does not drag or show a row under it.
 .SH EXIT STATUS
 0 when the command did what was asked, 1 when it could not or found errors
 .RB ( check ,

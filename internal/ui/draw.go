@@ -65,6 +65,7 @@ func (a *App) drawEditor(f *frame, x, y, w, h int) (int, int) {
 	gutterW := digits + 2
 	textW := w - gutterW - 1
 	a.ed.scroll(textW, textH)
+	a.codeHits(x, y, gutterW, textW, textH)
 
 	bad := map[int]bool{}
 	for _, e := range a.errs {
@@ -121,6 +122,9 @@ func (a *App) drawEditor(f *frame, x, y, w, h int) (int, int) {
 			es.fg = th.ErrRow.bg
 		}
 		f.text(x+1, yy, "✗ "+e.String(), es, w-2)
+	}
+	if a.ed.row < a.ed.top || a.ed.row >= a.ed.top+textH {
+		return -1, -1 // the wheel took the view away from the cursor
 	}
 	return x + gutterW + a.ed.col - a.ed.left, y + 1 + a.ed.row - a.ed.top
 }
@@ -228,7 +232,7 @@ var chainHead = regexp.MustCompile(`^\s*(~?[a-z][a-z0-9_]*)\s*:`)
 // with the time they happened. It does not expire and it is not a dialog.
 func (a *App) drawLog(f *frame, x, y, w, h int) {
 	p := mint.NewPaint(w, h)
-	a.paintLog(p)
+	a.shifted(x, y+1, func() { a.paintLog(p) })
 	a.copyPaint(f, p, x, y+1)
 }
 

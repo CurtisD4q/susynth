@@ -151,6 +151,7 @@ func (a *App) drawArrange(f *frame, w, h int) {
 		}
 		if 1 < h {
 			cell(x, 1, cw, name, st, false)
+			a.arrCellHit(x, 1, cw, i, -1)
 		}
 		for r := 0; r < rows && 2+r < h; r++ {
 			text, st := "", style{fg: th.Text.fg, bg: th.Base.bg}
@@ -175,6 +176,7 @@ func (a *App) drawArrange(f *frame, w, h int) {
 				}
 			}
 			cell(x, 2+r, cw, text, st, i == p.col && r == p.row)
+			a.arrCellHit(x, 2+r, cw, i, r)
 		}
 		x += cw
 	}

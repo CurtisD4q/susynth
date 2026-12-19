@@ -112,6 +112,7 @@ func (a *App) paintTracks(p *mint.Paint, v engine.View, pl *place) {
 			break
 		}
 		y := row * block
+		a.trackHit(i, t.ID, y, w, block, pl == &a.tp.page)
 		quiet := t.Mute || (anySolo && !t.Solo)
 		col := style{fg: a.th.loopColour(t.ID), bg: -1, bold: true} // the loop's colour, as on the piano roll
 		if quiet {
@@ -224,6 +225,6 @@ func (a *App) paintTracks(p *mint.Paint, v engine.View, pl *place) {
 // window's cells).
 func (a *App) drawTracks(f *frame, x, y, w, h int, v engine.View, pl *place) {
 	p := mint.NewPaint(w, h)
-	a.paintTracks(p, v, pl)
+	a.shifted(x, y+1, func() { a.paintTracks(p, v, pl) })
 	a.copyPaint(f, p, x, y+1)
 }

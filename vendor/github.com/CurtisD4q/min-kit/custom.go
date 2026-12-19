@@ -43,6 +43,7 @@ func (s *Screen) paintCustom(cv *canvas, f func(*Paint, bool), top, rows, width 
 		return
 	}
 	p := NewPaint(width, rows)
+	p.top, p.left = cv.absRow(top), cv.absCol(1)
 	protect(func() { f(p, focused) })
 	for y := 0; y < rows; y++ {
 		cv.put(top+y, 1, p.row(y))

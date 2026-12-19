@@ -105,6 +105,7 @@ func (a *App) paintDesk(p *mint.Paint, lay mixLay, v engine.View) {
 			}
 			text(x, 2, stripW-1, fx, th.Muted)
 		}
+		a.stripHits(i, n, t.ID, x+1, stripW, h, top, rows)
 		p.FaderUp(x+1, top, rows, fader(t.Level), sel)
 		p.MeterUp(x+3, top, 2, rows, meterFrac(t.Meter), meterLevels)
 		db := strings.TrimSuffix(dbText(t.Level), " dB")
@@ -167,6 +168,7 @@ func (a *App) paintDesk(p *mint.Paint, lay mixLay, v engine.View) {
 		text(mx, 1, mw, "the output", th.Muted)
 		text(mx, 2, mw, txtVoices(v.Voices), th.Muted)
 	}
+	a.stripHits(n, n, 0, mx+1, masterW, h, top, rows)
 	p.FaderUp(mx+1, top, rows, fader(m.Amp), sel)
 	p.MeterUp(mx+3, top, 2, rows, meterFrac(v.Master), meterLevels)
 	db, ds := dbText(m.Amp), th.Text
@@ -194,6 +196,7 @@ func (a *App) paintDesk(p *mint.Paint, lay mixLay, v engine.View) {
 			p.SetInk(px-1, i, '▸', inkOf(th.Title))
 		}
 		text(px, i, 16, mixerRows[i].label, rs)
+		a.mixLineHit(px-1, i, w-px+1, n+1+i, n)
 		val := a.mixerValue(i)
 		vs := th.Muted
 		if a.ps.master && i == a.ps.sel {

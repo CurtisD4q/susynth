@@ -486,6 +486,7 @@ func (a *App) drawDevice(f *frame, w, h int) {
 				st = style{fg: th.Pane.fg, bg: th.Base.bg, bold: true, rev: true}
 			}
 			f.text(1+2*x, y, "["+string(r)+"]", st, 3)
+			a.vdKeyHit(1+2*x, y, r)
 		}
 	}
 	if 5 < h {
@@ -506,6 +507,12 @@ func (a *App) drawDevice(f *frame, w, h int) {
 			f.fill(0, y, w, 1, st)
 		}
 		x := f.text(1, y, label, st, w-1)
+		if bar >= 0 {
+			const cells = 10
+			a.vdFaderHit(y, w, sel-vdPads, x+1, cells)
+		} else {
+			a.vdPadHit(y, w, sel)
+		}
 		if bar >= 0 {
 			const cells = 10
 			full := (bar*cells + 63) / 127
@@ -544,6 +551,23 @@ func (a *App) drawDevice(f *frame, w, h int) {
 	}
 }
 
+// vdFader moves fader i to value (0-127) and sends it, as a fader of a
+// MIDI device does.
+func (a *App) vdFader(i, value int) {
+	v := &a.vd
+	value = max(0, min(127, value))
+	v.faders[i] = value
+	a.vdSend("control_change", vdKeyChannel, vdFaderCC+i, value)
+	a.pollMidi() // what was learnt moves now, not with the next frame
+	does := "moves nothing yet: Enter says what, or l on the Mixer learns it"
+	if m, ok := vdMapOf(glicol.Parse(a.ed.Text()), vdPads+i); ok {
+		does = m.Text()
+	} else if t := a.vdLearnt(i); t != "" {
+		does = t
+	}
+	a.say(fmt.Sprintf("fader %d at %d · %s", i+1, value, does), false)
+}
+
 // deviceKey is a key while the virtual MIDI device has the keys.
 func (a *App) deviceKey(k key) {
 	a.vdInit()
@@ -560,19 +584,9 @@ func (a *App) deviceKey(k key) {
 	isRune := func(rs string) bool { return k.kind == kRune && !k.alt && strings.ContainsRune(rs, k.r) }
 	fader := v.sel - vdPads
 	moveFader := func(d int) {
-		if fader < 0 {
-			return
+		if fader >= 0 {
+			a.vdFader(fader, v.faders[fader]+d)
 		}
-		v.faders[fader] = max(0, min(127, v.faders[fader]+d))
-		a.vdSend("control_change", vdKeyChannel, vdFaderCC+fader, v.faders[fader])
-		a.pollMidi() // what was learnt moves now, not with the next frame
-		does := "moves nothing yet: Enter says what, or l on the Mixer learns it"
-		if m, ok := vdMapOf(glicol.Parse(a.ed.Text()), v.sel); ok {
-			does = m.Text()
-		} else if t := a.vdLearnt(fader); t != "" {
-			does = t
-		}
-		a.say(fmt.Sprintf("fader %d at %d · %s", fader+1, v.faders[fader], does), false)
 	}
 	hitPad := func(i int) {
 		v.sel = i

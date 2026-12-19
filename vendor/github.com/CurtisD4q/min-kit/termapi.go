@@ -28,6 +28,13 @@ func ScreenEnter() { term.ScreenEnter() }
 // ScreenLeave gives the screen back as it was.
 func ScreenLeave() { term.ScreenLeave() }
 
+// SetMouse takes the mouse, or gives it back to the terminal for its own
+// select and copy (see term.SetMouse).
+func SetMouse(on bool) { term.SetMouse(on) }
+
+// MouseOn reports whether the program has the mouse (see term.MouseOn).
+func MouseOn() bool { return term.MouseOn() }
+
 // TermSize is the terminal's size in rows and columns.
 func TermSize() (rows, cols int) { return term.TermSize() }
 

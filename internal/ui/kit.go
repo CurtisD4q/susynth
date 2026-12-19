@@ -86,12 +86,12 @@ func (a *App) screen(p page) *mint.Screen {
 		if a.th.CellW > 2 { // projector themes: give the step display more room
 			s.TopWidth = 0.45
 		}
-		s.Draw = a.paneDraw(a.drawEditorPane)
+		s.Draw = a.clickable("code", a.paneDraw(a.drawEditorPane))
 		// The tools have layouts for little room (sizes.go), so the pane
 		// stays beside the code on a narrow terminal, down to 18 columns.
 		s.TopMinWidth = 26
 		sideDraw, sideList := a.paneDraw(a.drawSidePane), a.paneDrawIn(2, a.drawSidePane)
-		side := &mint.Pane{Beside: true, Width: 1 - s.TopWidth, MinWidth: 18, Draw: func(p *mint.Paint, focused bool) {
+		side := &mint.Pane{Beside: true, Width: 1 - s.TopWidth, MinWidth: 18, Draw: a.clickable("side", func(p *mint.Paint, focused bool) {
 			// the tools that draw straight onto Mint's canvas
 			switch {
 			case a.cfg.CodeOnly:
@@ -109,7 +109,7 @@ func (a *App) screen(p page) *mint.Screen {
 				return
 			}
 			sideDraw(p, focused)
-		}}
+		})}
 		side.Info = func() string { _, info := a.sideLabel(a.eng.Snapshot()); return info }
 		panes := []*mint.Pane{side}
 		s.Panes = panes
@@ -137,11 +137,11 @@ func (a *App) screen(p page) *mint.Screen {
 			}
 			return fmt.Sprintf("%d playing · ↑↓ choose · ←→ level · u s , . k · Enter: its code", n)
 		}
-		s.Draw = func(p *mint.Paint, _ bool) { a.paintTracks(p, a.eng.Snapshot(), a.pagePlace()) }
+		s.Draw = a.clickable("page", func(p *mint.Paint, _ bool) { a.paintTracks(p, a.eng.Snapshot(), a.pagePlace()) })
 	case pageRoll:
 		s.TopTitle = pageNames[p]
 		s.TopInfo = func() string { return "the past to the left, now at the line" }
-		s.Draw = func(p *mint.Paint, _ bool) { a.paintRoll(p, a.eng.Snapshot()) }
+		s.Draw = a.clickable("page", func(p *mint.Paint, _ bool) { a.paintRoll(p, a.eng.Snapshot()) })
 	default:
 		a.listScreen(s, p)
 	}
@@ -152,6 +152,7 @@ func (a *App) screen(p page) *mint.Screen {
 	// is named anew each frame, so they are set as the screen refreshes.
 	refresh := s.Refresh
 	s.Refresh = func(s *mint.Screen) {
+		a.ms.frame++ // a new frame: only what it draws can be clicked
 		if refresh != nil {
 			refresh(s)
 		}
@@ -206,9 +207,20 @@ func (a *App) gotoPage(p page) {
 
 // grab takes every key while a susynth-glicol page is shown.
 func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
+	if mk != nil && mk.Mouse != nil {
+		a.ctx = c
+		defer func() { a.ctx = nil }()
+		if a.tap != nil || a.prompt != nil || a.awaiting != "" {
+			return true // a question is being answered: the keys answer it
+		}
+		return a.mouse(mk.Mouse)
+	}
 	k, ok := keyFrom(mk)
 	if !ok {
-		return true // clicks do nothing: the focus stays where susynth-glicol has it
+		return true
+	}
+	if a.ed != nil {
+		a.ed.free = false // a key brings the view back to the cursor
 	}
 	// the Mixer moves its own cursor (its arrows are faders); m still opens
 	// the pages
@@ -295,6 +307,7 @@ func (a *App) poll(*mint.Screen) bool {
 		a.startAudio("none")
 	default:
 	}
+	a.pollDrag()
 	a.pollSeq()
 	a.pollViews()
 	a.pollTap()
@@ -458,7 +471,8 @@ func (a *App) paneDrawIn(in int, draw func(f *frame, w, h int) (int, int)) func(
 		if in > 0 {
 			inner = newFrame(w-in, h+1, a.th.Base)
 		}
-		cx, cy := draw(inner, w-in, h)
+		var cx, cy int
+		a.shifted(in, -1, func() { cx, cy = draw(inner, w-in, h) }) // the frame's row 1 is the Paint's row 0
 		rows := inner.unshade(a.th.CursorRow.bg)
 		if in > 0 {
 			f.blit(inner, in)

@@ -167,6 +167,10 @@ Clicks choose and open rows, the wheel scrolls, and rows show a hover and a pres
 
 The right button opens a menu for the row under it, with what Enter, `y`, the screen's own keys, `z` and `?` do, by name. Everything the mouse does has a key, so nothing needs it.
 
+A screen that draws itself (`Screen.Draw`, `Pane.Draw`) can take the mouse in its `Grab` too. `Paint.Origin` says which screen row and column its cell 0, 0 is shown at, so a click (counted from 1, as `Mouse.Row` and `Mouse.Col` are) can be found in what it drew; `Pointer` says where the pointer is and whether the left button is held, for following a drag from `Poll`. A click the `Grab` does not use (it returns false) goes on to Mint, which still moves the focus, resizes panes and opens the rail.
+
+`SetMouse(false)` gives the mouse back to the terminal, so its own select and copy work, and `SetMouse(true)` takes it again; `MouseOn` says which. Many terminals also select with Shift held while a program has the mouse.
+
 ## Work that carries on in the background
 
 `StartTask(title, run)` runs work on its own goroutine while the person does something else. `run` reports how far it has got with `t.Progress(done, total)` and `t.Note`, and returns when `t.Context()` is done. While a task runs, every screen's footer shows it with its percentage (or how many are running); when it ends the footer says how, and if the terminal's window is not in front the terminal is asked to notify the person (its bell, and a desktop notification where it has them). `TasksPane()` lists the tasks, newest first; Enter on a running one asks, then stops it. Put it on a screen or float it with `Ctx.Float`.

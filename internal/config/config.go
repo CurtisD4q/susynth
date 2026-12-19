@@ -68,6 +68,9 @@ type Config struct {
 	// CodeOnly leaves the tool beside the code off the Play page: the
 	// editor has the whole width (Alt+r 0; Alt+r 1-6 brings a tool back).
 	CodeOnly bool `json:"play_code_only,omitempty"`
+	// MouseOff leaves the mouse to the terminal, for its own select and
+	// copy: susynth-glicol takes no clicks or wheel (Alt+O, Settings).
+	MouseOff bool `json:"mouse_off,omitempty"`
 	// ViewTerm opens viewer windows (Alt+v): a command with {cmd} where the
 	// viewer goes, or {cmdline} for it as one shell line; "" finds one.
 	ViewTerm string `json:"viewer_terminal"`

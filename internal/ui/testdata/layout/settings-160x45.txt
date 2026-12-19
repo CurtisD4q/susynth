@@ -28,8 +28,8 @@
     Screen refresh                                                                                                                                    ‹ 0 Hz ›
     Piano roll motion                                                                                                                               ‹ smooth ›
     Play page                                                                                                                              ‹ code and a tool ›
+    Mouse                                                                                                                                               ‹ on ›
     Viewer terminal                                                                                                                       ‹ auto: none found ›
-
 
 
 

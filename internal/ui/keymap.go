@@ -49,6 +49,7 @@ var altKeys = []altBinding{
 	{keys: "W", does: "the automation of a control: its moves as points"},
 	{keys: "z", does: "browse sounds and presets"},
 	{keys: "Z", does: "save the cursor's chain as a preset"},
+	{keys: "O", does: "the mouse: give it back to the terminal for copying, or take it"},
 	{keys: "m", does: "the pages pop-up", elsewhere: true},
 	{keys: "fF]", does: "the next page", elsewhere: true},
 	{keys: "bB[M", does: "the page before", elsewhere: true},

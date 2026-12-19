@@ -49,7 +49,7 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 * [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments
 * [Play with others](#play-with-others): Link, MIDI out and MIDI learn, live audio input and bounces, OSC and scripts
 * [Glicol here](#glicol-here): the language, what differs from glicol.org, samples
-* [Keys](#keys)
+* [Keys](#keys), and [the mouse](#the-mouse): click, drag to select, the wheel, right-click menus
 * [Reference](#reference): where things are kept, build, tools, libraries, verification status, known gaps
 
 ## How it works
@@ -284,6 +284,9 @@ Control), press `Alt+↑` / `Alt+↓` instead.
   `Ctrl+Shift+V` on most Linux terminals, `Cmd+V` on macOS.
 * What you copy also goes to the system clipboard in terminals that support it (kitty,
   WezTerm, iTerm2, Alacritty, foot, Windows Terminal and others).
+* With the mouse: click to put the cursor, double-click a word, triple-click a line, or hold
+  the left button and drag to select. The right button opens a menu with Cut, Copy and Paste.
+  See [the mouse](#the-mouse).
 
 ![The bass chain and its ~cut selected with Shift and the arrows, while the set plays](screenshots/select.png)
 
@@ -1427,6 +1430,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+i` / `Alt+o` | mix in the next set (it starts muted) / fade out the old set |
 | `Alt+n` / `Alt+p` | next / previous set in the set list |
 | `Alt+t` / `Alt+a` | next theme / next audio output |
+| `Alt+O` | give the mouse back to the terminal, for its own select and copy; again takes it back |
 | `Alt+m` | the pages pop-up (`m` away from the editor) |
 | `Alt+f` / `Alt+b` | next / previous page · `Esc` alone goes back to Play |
 | `^Q` | quit (asks first if there are unsaved changes) |
@@ -1437,6 +1441,39 @@ Left Option key → Esc+). They work over SSH and inside tmux.
 
 **Themes:** Settings › Theme steps through susynth-glicol's own three (default-dark, large
 for a projector, contrast for a washed-out one) and the themes every pmin program has.
+
+### The mouse
+
+The mouse is on unless you turn it off. Everything it does also has a key, so you never need it.
+
+| where | left click | double click | drag | wheel | right click |
+|---|---|---|---|---|---|
+| the code | puts the cursor there (on a line's number: selects the line) | selects the word; a triple click selects the line | selects as it goes, and scrolls at the top and bottom | scrolls, leaving the cursor where it is | a menu: run, cut, copy, paste, undo, and the cursor's chain (alone, solo, level, preset) |
+| a number in the code | as above | | | `Alt`+wheel turns it up or down, and runs it while the set plays (`Shift` for 10×), as `Alt+↑↓` do | |
+| Tracks | chooses the track | opens its code | | moves through the tracks | a menu: mute, solo, level, filter, stop |
+| the Mixer | chooses the strip; `m` and `s` under it mute and solo; on the fader, sets it there | | the fader follows the pointer | turns the strip's level up or down | a menu: mute, solo, unity, filter, learn, kept mixes |
+| the master's controls (Mixer) | chooses one | Enter | | changes it | |
+| Sounds, Plug-ins | chooses the row | Enter: previews, or opens the controls | | moves through the list | a menu of the list's keys |
+| the arrangement | chooses the cell | on a chain: in or out of the section; on bars, tempo or key: type it; on a section's name: go there | | changes bars, tempo or key | a menu: new, delete, order, rename, go, loop |
+| automation | on the curve: the nearest point; on the list: that point | types it | | changes the point's value | a menu: value, beat, glide, new, delete |
+| the MIDI device | a key plays its note; a pad hits; on a fader's bar, sets it there | | the fader follows the pointer | moves the fader | a menu: record, takes, octave, velocity, length |
+| the log | | | | scrolls | |
+
+![Part of the bass line selected by dragging, and the right button's menu over it: run, cut, copy, the chain's level and more](screenshots/mouse-menu.png)
+
+![The Mixer beside the code after three clicks and the wheel: bass muted (M), lead soloed (S), pad turned down to -8 dB](screenshots/mouse-mixer.png)
+
+A click on the code gives the editor the keys; a click on the tool beside it gives the tool the
+keys, as `Alt+c` does. The bands, the line between the panes (drag it to resize them), the page
+rail and the pages of lists (Sets, Sounds, Help, Settings…) work as in every pmin program:
+click a row to choose it, double-click to open it, and right-click for a menu of its keys.
+
+While susynth-glicol has the mouse, your terminal's own select and copy wait. Most terminals
+still select while you hold `Shift` (on macOS, `Fn` in Terminal or `Option` in iTerm2). Or press
+`Alt+O`, or set Settings › Mouse to off, to give the mouse back to the terminal until you take
+it again; the choice is kept. Dragging needs a terminal that reports the pointer moving, as
+most do; with `MIN_HOVER=0` (for a slow SSH link) clicks and the wheel still work, but not
+dragging. In tmux, turn its mouse on (`set -g mouse on`) for clicks to reach susynth-glicol.
 
 The frame is banded: each pane's heading is a band with its name on blue, the row the cursor
 is on is marked with `▸` rather than shaded, and pop-ups are small banded pages with their
@@ -1594,6 +1631,11 @@ Verified in a sandbox, by tests that run Glicol's real engine:
 * plug-ins, with the real helper and the repository's test CLAP plug-ins: a chain's notes
   through an instrument, a chain through an effect, and delay compensation to the sample;
 * rendered levels (no clipping) and the editor's pages and layouts at many sizes;
+* the mouse, by clicks, drags and the wheel sent at the cells where the screen drew the code,
+  a Mixer strip's `m`, `s` and fader, a track, and the MIDI device's keys and faders; and in a
+  terminal (tmux), by the reports a terminal sends written to the program's input: a drag
+  selecting code, the right button's menu, Copy chosen in it, and the Mixer's `m`, `s` and
+  wheel (the mouse screenshots were taken so);
 * the sound of 75 sets, to the sample, against what is written down
   (`internal/live/testdata/sound.txt`);
 * a corpus of glicol.org-style programs (`internal/live/testdata/compat`): each of `ok/` plays
@@ -1614,7 +1656,8 @@ played, not what was heard.
 The MIDI device, the arrangement and automation were driven the same way, by keys typed
 into a terminal (a take was recorded so).
 
-**Not verified:** how late a key is heard through a real sound card (the device's figures
+**Not verified:** a physical mouse in each terminal program (kitty, GNOME Terminal, iTerm2…:
+they send the reports the tests send, SGR, but were not each tried), how late a key is heard through a real sound card (the device's figures
 are what the program knows: how far ahead it works, and the sound server's chunk), a real sound card, macOS and Windows, real MIDI devices, SuperDirt,
 VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 

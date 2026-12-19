@@ -15,6 +15,8 @@ type Editor struct {
 	anchor    pos // the other end of the selection
 	selecting bool
 
+	free bool // the wheel moved the view: the cursor may be out of it, until a key
+
 	undo, redo []snapshot
 	lastEdit   string
 }
@@ -159,12 +161,15 @@ func (e *Editor) Vert(d int) {
 func (e *Editor) Home() { e.col, e.want = 0, 0 }
 func (e *Editor) End()  { e.col = len(e.lines[e.row]); e.want = e.col }
 
-// scroll keeps the cursor inside a w x h text viewport.
+// scroll keeps the cursor inside a w x h text viewport, unless the wheel
+// moved the view (free): then the view stays where it was put.
 func (e *Editor) scroll(w, h int) {
-	if e.row < e.top {
+	if e.free {
+		e.top = max(0, min(e.top, len(e.lines)-1))
+	} else if e.row < e.top {
 		e.top = e.row
 	}
-	if e.row >= e.top+h {
+	if !e.free && e.row >= e.top+h {
 		e.top = e.row - h + 1
 	}
 	if e.col < e.left {
@@ -187,6 +192,52 @@ func (e *Editor) Mark() {
 	if !e.selecting {
 		e.anchor, e.selecting = pos{e.row, e.col}, true
 	}
+}
+
+// MoveTo puts the cursor at row, col, kept inside the text.
+func (e *Editor) MoveTo(row, col int) {
+	e.row = max(0, min(row, len(e.lines)-1))
+	e.col = max(0, min(col, len(e.lines[e.row])))
+	e.want = e.col
+}
+
+// SelectWord selects the word (a name or a number) the cursor is in, or
+// the one character there.
+func (e *Editor) SelectWord() {
+	line := e.lines[e.row]
+	s, t := e.col, e.col
+	for s > 0 && isIdent(line[s-1]) {
+		s--
+	}
+	for t < len(line) && isIdent(line[t]) {
+		t++
+	}
+	if s == t && t < len(line) {
+		t++
+	}
+	e.anchor, e.selecting = pos{e.row, s}, true
+	e.col, e.want = t, t
+}
+
+// SelectLines selects whole lines from row from to the cursor's, the line
+// breaks too.
+func (e *Editor) SelectLines(from int) {
+	from = max(0, min(from, len(e.lines)-1))
+	if e.row >= from {
+		e.anchor, e.selecting = pos{from, 0}, true
+		if e.row+1 < len(e.lines) {
+			e.row, e.col = e.row+1, 0
+		} else {
+			e.col = len(e.lines[e.row])
+		}
+	} else {
+		e.anchor, e.selecting = pos{from, len(e.lines[from])}, true
+		if from+1 < len(e.lines) {
+			e.anchor = pos{from + 1, 0}
+		}
+		e.col = 0
+	}
+	e.want = e.col
 }
 
 // Unmark drops the selection (the text stays).

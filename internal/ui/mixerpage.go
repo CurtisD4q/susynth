@@ -415,7 +415,7 @@ func (a *App) drawMixer(f *frame, w, h int) (int, int) {
 	}
 	// the desk, drawn on Mint's canvas
 	p := mint.NewPaint(w, h)
-	a.paintDesk(p, lay, v)
+	a.shifted(0, 1, func() { a.paintDesk(p, lay, v) })
 	a.copyPaint(f, p, 0, 1)
 	return -1, -1
 }
@@ -487,6 +487,9 @@ func (a *App) drawMixerRows(f *frame, w, h int, v engine.View) {
 	a.ps.top = max(0, min(a.ps.top, max(0, total-h)))
 	for line := a.ps.top; line < total && line-a.ps.top < h; line++ {
 		y := 1 + line - a.ps.top
+		if line != n { // a strip, the master, or one of its controls
+			a.mixLineHit(0, y, w, max(line-1, min(line, n)), n)
+		}
 		switch {
 		case line < n:
 			t := v.Tracks[line]
@@ -594,6 +597,7 @@ func (a *App) drawMixerTiny(f *frame, w, h int, v engine.View) {
 	a.ps.top = max(0, min(a.ps.top, max(0, n-rows)))
 	for r := 0; r < rows && a.ps.top+r < n; r++ {
 		i, y := a.ps.top+r, 1+r
+		a.mixLineHit(0, y, w, i, n)
 		t := v.Tracks[i]
 		rs := th.Text
 		if i == a.ps.strip && !onMaster {
@@ -621,12 +625,14 @@ func (a *App) drawMixerTiny(f *frame, w, h int, v engine.View) {
 	if onMaster {
 		// one of the master's controls, with its value
 		i := min(a.ps.sel, int(numMixer)-1)
+		a.mixLineHit(0, y, w, n+1+i, n)
 		f.put(0, y, '▸', th.Title)
 		val := a.mixerValue(i)
 		f.text(1, y, mixerRows[i].label, style{fg: th.Text.fg, bg: -1, bold: true}, max(1, w-2-len([]rune(val))))
 		f.text(w-len([]rune(val)), y, val, th.Text, 0)
 		return
 	}
+	a.mixLineHit(0, y, w, n, n)
 	f.text(1, y, "MASTER", th.Pane, nameW)
 	meter(nameW+2, y, v.Master)
 	f.text(nameW+meterW+3, y, short(m.Amp), th.Text, 3)
@@ -668,5 +674,5 @@ func (a *App) mixerHint() string {
 func (a *App) mixerScreen(s *mint.Screen) {
 	s.TopTitle = pageNames[pageMixer]
 	s.TopInfo = a.mixerHint // the strip the keys are on, then the keys
-	s.Draw = a.paneDraw(a.drawMixer)
+	s.Draw = a.clickable("page", a.paneDraw(a.drawMixer))
 }

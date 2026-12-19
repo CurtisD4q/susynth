@@ -49,6 +49,7 @@ const (
 	setRefresh
 	setRollMotion
 	setPlayPage
+	setMouse
 	setViewTerm
 	numSettings
 )
@@ -98,6 +99,7 @@ var settingRows = [numSettings]settingRow{
 	setAutoLoad:    {"Reopen last set", "load the set you were editing when susynth-glicol starts"},
 	setRollMotion:  {"Piano roll motion", "smooth slides the roll by eighths of a character; steps moves it a whole character at a time, for a font that draws part blocks with gaps"},
 	setPlayPage:    {"Play page", "code and a tool beside it (Tracks, the piano roll, the Mixer, the log, Sounds, Plug-ins, the arrangement, automation or the MIDI device), or the code alone with the whole width · Alt+r 0 and Alt+r 1-9 do the same from the editor"},
+	setMouse:       {"Mouse", "on: click to put the cursor or choose, drag to select code, the wheel scrolls (Alt+wheel turns a number), the right button opens a menu of keys · off: the terminal's own select and copy (or hold Shift while it is on) · Alt+O switches it"},
 	setCores:       {"Glicol cores", "Glicol plays on one core; a set with more chains than one core plays easily is shared among this many, chains that use one another kept together · auto: as many as this computer has, up to four · used from the next time a set starts"},
 	setRefresh:     {"Screen refresh", "how often the screen redraws: 60 Hz is smoothest; 30 or 15 Hz is lighter on slow terminals"},
 	setViewTerm:    {"Viewer terminal", "what Alt+v opens a page's window in: auto finds yours (kitty, WezTerm, GNOME Terminal, Terminal…) · Enter to give your own, e.g. myterm -e {cmd}"},
@@ -248,6 +250,11 @@ func (a *App) settingValue(i int) string {
 			return "code only"
 		}
 		return "code and a tool"
+	case setMouse:
+		if a.cfg.MouseOff {
+			return "off (the terminal's)"
+		}
+		return "on"
 	case setViewTerm:
 		if a.cfg.ViewTerm != "" {
 			return a.cfg.ViewTerm
@@ -438,6 +445,8 @@ func (a *App) changeSetting(i, d int, enter bool) {
 	case setPlayPage:
 		a.cfg.CodeOnly = !a.cfg.CodeOnly
 		a.tp.focus = false
+	case setMouse:
+		a.setMouse(a.cfg.MouseOff, false)
 	case setCores:
 		// auto, then 1 up to what this computer has
 		n := min(runtime.NumCPU(), live.MaxEngines) + 1

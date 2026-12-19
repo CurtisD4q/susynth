@@ -86,6 +86,14 @@ func forgetPointer() {
 	}
 }
 
+// Pointer is where the mouse pointer is, in screen rows and columns
+// counted from 1, and whether the left button is held: what a screen that
+// draws itself needs to follow a drag. known is false until the terminal
+// has reported the pointer, and after it leaves the window. Motion is
+// reported only where the terminal sends it (not with MIN_HOVER=0); a
+// screen learns of it at its next Poll.
+func Pointer() (row, col int, down, known bool) { return pointerNow() }
+
 // hoverRow is the screen row under the pointer.
 func hoverRow() (int, bool) {
 	ptr.mu.Lock()

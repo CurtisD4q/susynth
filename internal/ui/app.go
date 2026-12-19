@@ -176,6 +176,8 @@ type App struct {
 	// sideps is the place of the Mixer, Sounds and Plug-ins in the pane
 	// beside the code: their own, apart from their pages'
 	sideps pageState
+	// ms is what the mouse is doing, and what can be clicked (mouse.go)
+	ms mouseState
 
 	version string // the release, for the Help page ("" in tests)
 
@@ -243,6 +245,7 @@ func Run(o Options) error {
 	a.rec = a.recovery(o)
 	a.inMint = true
 	mint.ToastDuration = 4 * time.Second
+	mint.SetMouse(!a.cfg.MouseOff) // as it was left (Alt+O, Settings)
 	a.app().Run()
 	return nil
 }
@@ -811,6 +814,8 @@ func (a *App) altKey(k key) {
 		a.browsePresets()
 	case k.r == 'Z':
 		a.askPreset()
+	case k.r == 'O':
+		a.setMouse(a.cfg.MouseOff, true)
 	case k.r == 'P':
 		a.askPack()
 	case k.r == 'X':

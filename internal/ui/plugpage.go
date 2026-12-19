@@ -220,14 +220,14 @@ func (a *App) plugControlsScreen(s *mint.Screen) {
 	}
 	name := a.ps.plug
 	a.wantPlug(name) // its controls can only be read once it is loaded
-	s.Draw = a.paneDrawIn(1, func(f *frame, w, h int) (int, int) {
+	s.Draw = a.clickable("page", a.paneDrawIn(1, func(f *frame, w, h int) (int, int) {
 		// the panel, then two lines on the control under the cursor and the keys
 		a.drawPlugPanel(f, 1, w, h-3, true)
 		for i, l := range wrapWords(a.plugHelp(name), w-1, 2) {
 			f.text(0, h-1+i, l, a.th.Muted, w-1)
 		}
 		return -1, -1
-	})
+	}))
 }
 
 // plugHelp is the lines under a plug-in's controls: the control under the

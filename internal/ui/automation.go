@@ -119,6 +119,7 @@ func (a *App) drawAutomation(f *frame, w, h int) {
 	tall := max(1, min(4, (h-8)/3))
 	top := 2 // the curve's first row; below it the beats, then the list
 	if h > top+tall && w > 4 {
+		a.autoCurveHit(top, w, tall, last, pts)
 		eighths := tall * 8
 		for x := 0; x < w; x++ {
 			beat := last * float64(x) / float64(w)
@@ -151,6 +152,7 @@ func (a *App) drawAutomation(f *frame, w, h int) {
 	first := trackWindow(0, p.sel, len(pts), vis)
 	for r := 0; r < vis && first+r < len(pts); r++ {
 		i, y := first+r, list+1+r
+		a.autoRowHit(y, w, i)
 		m := pts[i]
 		st := style{fg: th.Text.fg, bg: th.Base.bg}
 		if i == p.sel && a.tp.focus {
