@@ -19,14 +19,14 @@
     MIDI clock                                                                                       ‹ off ›█
     MIDI input                                                                                       ‹ off ›█
     MIDI learn                                                                            ‹ nothing learnt ›█
-    Plug-ins                                                                                         ‹ off ›█
-    Look for plug-ins                                                                              ‹ Enter ›█
+    Plug-ins                                                                                         ‹ off ›│
+    Look for plug-ins                                                                              ‹ Enter ›│
     Samples                                                                             ‹ 0 banks, 0 files ›│
     Fetch samples from                                                           ‹ nowhere yet: a set asks ›│
     Glicol cores                                                                                    ‹ auto ›│
-    Reopen last set                                                                                  ‹ off ›│
 
-  default-dark, large (projector), contrast (washed-out projectors), light pages painted on any
-  terminal (silver, sand, sky), or another shared theme: nord, gruvbox, catppuccin…
+  default-dark, large (projector), contrast (washed-out projectors), pages painted on any terminal
+  (light: silver, sand, cream, peach, meadow, lavender, sky; dark: plum, denim, moss), or another
+  shared theme: nord, gruvbox…
   settings  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                           no audio
 
