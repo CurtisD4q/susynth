@@ -53,6 +53,9 @@ func (a *App) applyOSCIn() error {
 		for i, x := range m.Args {
 			args[i] = osc.Text(x)
 		}
+		if a.deviceOSC(m.Addr, args) {
+			return // for the MIDI device
+		}
 		seq.OSCIn(m.Addr, args)
 	})
 	if err != nil {

@@ -1210,6 +1210,22 @@ the first take. Takes are kept while susynth-glicol runs, not with the set.
 
   The number lasts until the code sets that node again. A message for a chain or node that is
   not there is said in the log.
+* **The MIDI device by script.** Everything the device (`Alt+K`) does by a key can be asked
+  for by OSC, so a script can play it, with nothing held or clicked:
+
+  ```
+  /midi/note 64            a key, as hard as 100 (/midi/note 64 127: harder)
+  /midi/cc 20 96           a control, as a controller's: what // midi cc lines and MIDI learn say
+  /midi/pad 3              a pad of the device, 1 to 8
+  /midi/fader 2 80         a fader of the device, 1 to 8, to 0-127
+  /midi/record start       a take begins; /midi/record stop ends it and writes it into the set
+  /midi/take next          the chain plays the next take; previous, or a take's number
+  ```
+
+  `susynth-glicol send` sends one message to the susynth-glicol that is running, from a shell
+  or a script, with no other program: `susynth-glicol send /midi/note 64 100`, or
+  `susynth-glicol send /glicol/amp 0.2` for a number in the code. So each control answers to
+  a key in the device, a line of the set at a beat (`// move`, `// midi`), and a message.
 * **OSC → SuperDirt** in Settings sends every note to SuperCollider's SuperDirt as well.
 
 ## Glicol here

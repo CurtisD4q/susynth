@@ -54,6 +54,10 @@ usage:
   susynth-glicol samples packs              list free sample libraries that can be downloaded
   susynth-glicol samples install NAME       download one into the samples folder (tr808, vcsl, vsco)
   susynth-glicol devices                    list detected audio outputs and MIDI devices
+  susynth-glicol send /midi/note 64 100     send an OSC message to the susynth-glicol that is running
+                                            (OSC in on, in Settings): its MIDI device's keys, pads and
+                                            faders (/midi/note, pad, fader, cc, record, take), and
+                                            numbers in the code (/glicol/amp 0.2); -port N for another port
   susynth-glicol plugins [name]             list the CLAP and VST3 plug-ins found, or one's controls
   susynth-glicol instruments                list free SFZ instruments that can be downloaded
   susynth-glicol instruments install NAME   download one (piano, rhodes, bass, bowed-bass, drums, or all)
@@ -132,6 +136,8 @@ func main() {
 	live.AllowHosts(cfg.FetchHosts)
 	if len(args) > 0 {
 		switch args[0] {
+		case "send":
+			os.Exit(sendOSC(args[1:], cfg.OSCInPort))
 		case "link":
 			os.Exit(linkWatch(args[1:]))
 		case "render":

@@ -149,6 +149,7 @@ type App struct {
 	clipboard   string // what ^C or ^X copied last
 	side        sidePane
 	laterMsgs   chan laterMsg
+	uiDo        chan func() // what another thread asks of the pages, done between frames (vdevice_osc.go)
 	marks       map[int]bool
 	plugs       plugSession                // plug-ins, when they can run here
 	plugWhy     string                     // why they cannot, otherwise
@@ -247,7 +248,7 @@ func Run(o Options) error {
 
 func newApp(cfg config.Config) *App {
 	a := &App{cfg: cfg, eng: engine.New(), th: themeByName(cfg.Theme),
-		marks: map[int]bool{}, audioFail: make(chan error, 1), live: -1, laterMsgs: make(chan laterMsg, 8)}
+		marks: map[int]bool{}, audioFail: make(chan error, 1), live: -1, laterMsgs: make(chan laterMsg, 8), uiDo: make(chan func(), 64)}
 	a.eng.SetBPM(cfg.BPM)
 	a.eng.SetJournal(journal.New())
 	a.ps.closed = map[string]bool{"Samples": true, "Drum synths": true}
@@ -922,6 +923,7 @@ func (a *App) later(text string, isErr bool) {
 
 // pollSeq shows what Glicol reported since the last frame.
 func (a *App) pollSeq() {
+	a.pollDo()
 	a.pollMidi()
 	a.pollInput()
 	for len(a.laterMsgs) > 0 {

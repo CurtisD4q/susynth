@@ -257,11 +257,14 @@ func (a *App) recStart() {
 
 // recNote keeps a note played while a take is recorded, and ends the take
 // when it is as long as a take can be.
-func (a *App) recNote(note, velocity int) {
+func (a *App) recNote(note, velocity int) { a.recNoteAt(a.heardBeat(), note, velocity) }
+
+// recNoteAt is recNote for a note played when beat at was heard.
+func (a *App) recNoteAt(at float64, note, velocity int) {
 	if !a.vd.rec {
 		return
 	}
-	beat := a.heardBeat() - a.vd.recFrom
+	beat := at - a.vd.recFrom
 	if beat >= float64(4*glicol.MaxTakeBars)-0.125 {
 		a.recStop()
 		return
@@ -344,6 +347,28 @@ func (a *App) stepTake(d int) {
 	if takes[at].N == 0 {
 		said = fmt.Sprintf("%s plays the notes it had before the takes (%d of %d)", chain, at+1, len(takes))
 	}
+	if a.seq != nil && a.seq.Running() {
+		a.eval(false)
+		said += " · " + a.heardWhen()
+	}
+	a.say(said, false)
+}
+
+// useTake has the chain the keys play play take n.
+func (a *App) useTake(n int) {
+	set := glicol.Parse(a.ed.Text())
+	if len(set.MidiPlays) == 0 {
+		a.say("the set does not say which chain the keys play, so it has no takes", true)
+		return
+	}
+	chain := set.MidiPlays[0].Chain
+	r, err := set.UseTake(chain, n)
+	if err != nil {
+		a.say(err.Error(), true)
+		return
+	}
+	a.rewrite("", r)
+	said := fmt.Sprintf("%s plays take %d", chain, n)
 	if a.seq != nil && a.seq.Running() {
 		a.eval(false)
 		said += " · " + a.heardWhen()
