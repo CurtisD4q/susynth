@@ -50,7 +50,7 @@ const (
 // would need more is left quieter than was asked, and Report says so.
 const MaxLimitDB = 8.0
 
-// Write renders sound into the file at path, in the format its ending
+// WriteTagged renders sound into the file at path, in the format its ending
 // asks for. render is called once, and gives its sound to the function it
 // is handed, block by block.
 //

@@ -145,3 +145,31 @@ func TestARenderBouncesAsItGoes(t *testing.T) {
 		t.Errorf("the bounce is not heard in the render: %v", p)
 	}
 }
+
+// A bounce is the chain's sound to the sample: played back on a bar line,
+// its first note starts as far into that bar as the chain's did.
+func TestABounceIsOnTheBeat(t *testing.T) {
+	code := "// bpm 120\n// record \\riff 2 beats from lead\n" +
+		"lead: speed 0.25 >> seq _ 60 _ _ _ _ _ _ _ _ _ _ _ _ _ _ >> sawsynth 0.001 0.2 >> mul 0.3\n" +
+		"play: speed 0.25 >> seq _ _ _ _ _ _ _ _ 60 _ _ _ _ _ _ _ >> sp \\riff >> mul 1\n"
+	out, notes, _ := render(t, code, 5)
+	for _, n := range notes {
+		if n.Kind == "err" || n.Warn {
+			t.Fatalf("%+v", n)
+		}
+	}
+	onset := func(from float64) int {
+		start := int(from * 48000)
+		for i := start; 2*i < len(out); i++ {
+			if max(out[2*i], -out[2*i]) > 0.02 {
+				return i - start
+			}
+		}
+		return -1
+	}
+	// the lead's note is half a beat (0.25 s) into its bar; the bounce plays from beat 8 (4 s)
+	lead, back := onset(0), onset(4)
+	if lead < 0 || back < 0 || back-lead > 2 || lead-back > 2 {
+		t.Errorf("the lead starts %d frames into its bar, the bounce %d into its", lead, back)
+	}
+}

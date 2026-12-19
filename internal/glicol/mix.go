@@ -12,6 +12,11 @@ const OldPrefix = "mixedout_"
 
 var refName = regexp.MustCompile(`~([a-z][a-z0-9_]*)`)
 
+// isOld reports whether a chain is one of a set going out (MixOut).
+func isOld(name string) bool {
+	return strings.HasPrefix(strings.TrimPrefix(name, "~"), OldPrefix)
+}
+
 // MixOut is code as it plays beside a set being mixed in, the code
 // beside: each chain's name, and each ~reference to one, starts with
 // OldPrefix, and the comments that name a plug-in say the new names. Its

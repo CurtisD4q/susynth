@@ -402,7 +402,7 @@ func (e *Engine) BeatAt(sample int64) float64 {
 	return e.beatAt(sample)
 }
 
-// SampleAtBeat: see BeatAt.
+// SampleAtBeat is BeatAt the other way round: the sample a beat is heard at.
 func (e *Engine) SampleAtBeat(beat float64) int64 {
 	e.mu.Lock()
 	defer e.mu.Unlock()

@@ -36,10 +36,10 @@ import (
 
 type clapVersion struct{ major, minor, revision uint32 }
 
-// hostVersion is the CLAP version susynth-glicol speaks.
 // Supported says whether CLAP plug-ins can be hosted on this system.
 const Supported = true
 
+// hostVersion is the CLAP version susynth-glicol speaks.
 var hostVersion = clapVersion{1, 2, 0}
 
 type cEntry struct {
@@ -638,8 +638,6 @@ type cRender struct {
 	set                        uintptr // bool (*)(const clap_plugin_t *, clap_plugin_render_mode)
 }
 
-// SetOffline is plugin.Offliner's: a plug-in that can be told so is told
-// it renders to a file (or, with false, plays live again).
 // SetKey gives the plug-in's second input (its sidechain, where it has
 // one) the sound for the next block.
 func (in *Instance) SetKey(key []float32) { in.key = key }
@@ -685,6 +683,8 @@ func (in *Instance) Latency() int {
 	return int(min(bind[func(uintptr) uint32](in.latent.get)(in.pp), 1<<20))
 }
 
+// SetOffline is plugin.Offliner's: a plug-in that can be told so is told
+// it renders to a file (or, with false, plays live again).
 func (in *Instance) SetOffline(offline bool) {
 	if in.render == nil || in.render.set == 0 {
 		return

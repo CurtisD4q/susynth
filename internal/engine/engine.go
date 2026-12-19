@@ -671,9 +671,10 @@ func (e *Engine) renderInto(mix []float32) []float32 {
 	// the chains first: the notes they play on the built-in player (an
 	// SFZ instrument) start with this block's hits
 	in := e.takeInput(n)
-	e.recordInput(in, n)
 	e.tempoFor(n)
 	e.blockChains, e.blockBufs = e.takeChains(n, in)
+	// after the chains: a bounce records this block's sound of its chain
+	e.recordInput(in, n)
 	e.startHits(n)
 	if d := time.Since(began); d > e.stat.setupMax {
 		e.stat.setupMax = d
@@ -823,7 +824,6 @@ func (e *Engine) clock(n int) {
 	}
 }
 
-// mixVoices mixes every voice into mix (or the unit bus it plays into).
 // ShareWork says whether renders share their work over the processor
 // cores (pool.go): ShareAuto decides by the render and the machine.
 func (e *Engine) ShareWork(s Share) {
@@ -859,6 +859,7 @@ func (e *Engine) renderVoice(i int) {
 	e.vlen[i] = k
 }
 
+// mixVoices mixes every voice into mix (or the unit bus it plays into).
 func (e *Engine) mixVoices(mix []float32, n int) {
 	chainNames, chainBufs := e.blockChains, e.blockBufs
 	solo := e.anySolo()

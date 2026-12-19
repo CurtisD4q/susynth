@@ -142,6 +142,9 @@ func readPattern(text string, lo, hi float64) ([]float64, bool) {
 // GrooveOf is how the notes of the chain called name are moved: what the
 // set says for every chain, but for what it says of this one.
 func (s *Set) GrooveOf(name string) Groove {
+	if isOld(name) { // a set going out: its own groove is in its seqs already (MixOut)
+		return Groove{Swing: MinSwing, Unit: 8}
+	}
 	g, ok := s.grooves[""]
 	if !ok {
 		g = Groove{Swing: MinSwing, Unit: 8}

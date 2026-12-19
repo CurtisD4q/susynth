@@ -290,6 +290,8 @@ func (f *feed) startOn(at int64) {
 func (f *feed) stop() {
 	f.mu.Lock()
 	f.on, f.code = false, nil
+	f.byHand = f.byHand[:0] // a note played while it stops is not kept for the next start
+	f.again = nil
 	f.mu.Unlock()
 }
 

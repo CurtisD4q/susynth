@@ -237,3 +237,31 @@ func TestEachNoteHasItsLevelAndLength(t *testing.T) {
 		t.Error("every note is quieter by the same")
 	}
 }
+
+// A set going out keeps the groove and the key it had: the new set's
+// swing and a section's key are not put on its seqs again.
+func TestASetGoingOutKeepsItsGrooveAndKey(t *testing.T) {
+	old := "// swing 60\nlead: seq 60 62 64 65 67 69 71 72 >> sawsynth 0.01 0.1\n"
+	now := "// swing 66\nbass: seq 36 36 36 36 36 36 36 36 >> sawsynth 0.01 0.1\n"
+	both := now + "\n" + MixOut(Grooved(old, 120), now)
+	oldLine := func(code string) string {
+		for _, l := range strings.Split(code, "\n") {
+			if strings.HasPrefix(l, OldPrefix+"lead:") {
+				return l
+			}
+		}
+		return ""
+	}
+	before := oldLine(both)
+	g := Grooved(both, 120)
+	if oldLine(g) != before {
+		t.Errorf("the old set was swung again:\n%s\n%s", before, oldLine(g))
+	}
+	if g == both {
+		t.Error("the new set was not swung")
+	}
+	k, why := Keyed(both, 3)
+	if why != "" || oldLine(k) != before || !strings.Contains(k, "bass: seq 39") {
+		t.Errorf("keyed: %s\n%s", why, k)
+	}
+}

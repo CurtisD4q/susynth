@@ -149,7 +149,7 @@ func (s *Set) keyed(semitones int) (*Rewrite, string) {
 	r := s.Rewrite()
 	for _, c := range s.Chains {
 		notes, drum, sample := s.chainNotes(c)
-		if drum || sample {
+		if drum || sample || isOld(c.Name) { // a set going out is in its own key
 			continue
 		}
 		for _, w := range notes {
