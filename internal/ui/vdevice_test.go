@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -495,5 +496,73 @@ func TestTheMidiDeviceHasAWindow(t *testing.T) {
 	a.viewKeyPressed(v, rk('d'))
 	if a.vd.lastKey != 'd' || a.tp.focus {
 		t.Fatalf("d in the window: played %q, main focus %v", a.vd.lastKey, a.tp.focus)
+	}
+}
+
+// A set asking to fetch from a host is never answered yes by one key: y
+// lets the question go, Enter is No, and only choosing the Yes row allows
+// the host. While another question is open it is asked along the row.
+func TestFetchIsNotAllowedByAStrayKey(t *testing.T) {
+	a := mouseApp(t, "lead: saw 55\n")
+	a.drawText(mouseW, mouseH)
+	host := "samples.example"
+	allowed := func() bool { return slices.Contains(a.cfg.FetchHosts, host) }
+	for _, k := range []key{rk('y'), rk('1'), rk('2'), {kind: kEsc}} {
+		a.askHost = host
+		a.askFetch(host)
+		if !a.menu.on || a.awaiting != "pick" {
+			t.Fatal("the question is not a menu")
+		}
+		a.handleKey(k)
+		if allowed() || a.menu.on {
+			t.Fatalf("key %+v: allowed %v, menu still up %v", k, allowed(), a.menu.on)
+		}
+	}
+	a.askHost = host
+	a.askFetch(host)
+	if !a.menuMoves(key{kind: kEnter}) {
+		t.Fatal("Enter is not Mint's on this menu")
+	}
+	a.chooseItem(a.menu.items[0]) // Enter where it opens: No
+	if allowed() {
+		t.Fatal("Enter on the first row allowed the host")
+	}
+	a.askHost = host
+	a.askFetch(host)
+	a.chooseItem(a.menu.items[1]) // ↓ Enter, or a click on Yes
+	if !allowed() {
+		t.Fatal("choosing Yes did not allow the host")
+	}
+	// another question is open: asked along the row, and that question stays
+	a.cfg.FetchHosts = nil
+	a.handleKey(key{kind: kRune, r: 'r', alt: true})
+	a.askHost = host
+	a.askFetch(host)
+	if a.prompt == nil || a.prompt.kind != "fetch" {
+		t.Fatalf("with a menu open it was not asked along the row: %+v", a.prompt)
+	}
+}
+
+// Enter keeps what it meant for the track keys until the arrows move:
+// Alt+k Enter stops the cursor's chain, and Enter ends a typed number.
+func TestEnterOnATrackMenuMeansWhatItDid(t *testing.T) {
+	a := testApp()
+	busyDesk(a)
+	a.drawText(mouseW, mouseH)
+	enter := key{kind: kEnter}
+	a.handleKey(key{kind: kRune, r: 'k', alt: true})
+	if !a.menu.on || a.menuMoves(enter) {
+		t.Fatal("Alt+k Enter is taken for the first row, not the cursor's chain")
+	}
+	if !a.menuMoves(key{kind: kDown}) || !a.menuMoves(enter) {
+		t.Fatal("after ↓, Enter does not take the row")
+	}
+	a.handleKey(key{kind: kEsc})
+	a.pollKeyMenu()
+	a.handleKey(key{kind: kRune, r: 'u', alt: true})
+	a.awaitBuf = "1" // a number being typed
+	a.menuMoves(key{kind: kDown})
+	if a.menuMoves(enter) {
+		t.Fatal("Enter after a typed number is taken for a row")
 	}
 }

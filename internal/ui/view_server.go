@@ -298,6 +298,11 @@ func (a *App) viewKeyPressed(v *viewer, k key) {
 	case "mixer":
 		a.withState(&v.ps, func() { a.mixerKey(k) })
 	case "midi":
+		if k.kind == kEnter || (k.kind == kRune && k.r == 'm' && !k.alt) {
+			// these ask a question, which the main window asks and answers
+			a.say("what a pad or fader does, and the chain the keys play, are set in the main window (Alt+m, MIDI)", false)
+			return
+		}
 		focus := a.tp.focus
 		a.deviceKey(k)
 		a.tp.focus = focus // the keys stay where they were in the main window

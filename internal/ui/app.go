@@ -183,6 +183,7 @@ type App struct {
 		on    bool
 		scr   *mint.Screen // the screen it floats over
 		items []keyChoice
+		moved bool // the arrows have moved its cursor: Enter takes that row
 	}
 
 	version string // the release, for the Help page ("" in tests)

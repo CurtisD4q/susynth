@@ -20,6 +20,7 @@ func (a *App) trackMenu(title, foot, plain string) {
 		a.say(plain, false) // nothing to list: the row says what the key waits for
 		return
 	}
+	mode := a.awaiting
 	items := make([]keyChoice, 0, len(tracks))
 	for _, t := range tracks {
 		label := t.Name
@@ -29,7 +30,8 @@ func (a *App) trackMenu(title, foot, plain string) {
 		case t.Solo:
 			label += " · solo"
 		}
-		items = append(items, keyChoice{key: fmt.Sprint(t.ID), label: label})
+		// its row does it outright; its number is typed as it always was
+		items = append(items, keyChoice{key: fmt.Sprint(t.ID), label: label, do: func() { a.finishTrack(mode, t.ID) }})
 	}
 	a.openKeyMenu(title, foot+" · Esc cancels", items, plain)
 }
@@ -59,11 +61,21 @@ func (a *App) askSection() {
 }
 
 // askFetch asks whether sets may fetch samples from host: a set asked to.
+// The question comes up by itself, perhaps while code is being typed, so
+// no one key says yes: No is the row Enter is on, and Yes is reached with
+// ↓ and Enter, or a click. Any other key lets the question go unanswered
+// (it is asked again when a set next wants that host). While something
+// else is being asked it waits its turn along the bottom row, where yes
+// is y and Enter.
 func (a *App) askFetch(host string) {
 	typed := func() { a.startPrompt("fetch", "let sets fetch samples from "+host+"? (y/n): ", "") }
-	a.openPick("Fetch samples from "+host+"?", "a set asks to download from it · Esc: not now", []keyChoice{
-		{key: "y", label: "Yes: sets may fetch from " + host, do: func() { a.finishPrompt("fetch", "y") }},
-		{key: "n", label: "No", do: func() { a.finishPrompt("fetch", "n") }},
+	if a.awaiting != "" || a.menu.on {
+		typed()
+		return
+	}
+	a.openPick("Fetch samples from "+host+"?", "a set asks to download from it · ↓ Enter: yes · Esc: not now", []keyChoice{
+		{label: "No: fetch nothing from it", bare: true, do: func() { a.finishPrompt("fetch", "n") }},
+		{label: "Yes: sets may fetch samples from " + host, bare: true, do: func() { a.finishPrompt("fetch", "y") }},
 	}, typed)
 }
 

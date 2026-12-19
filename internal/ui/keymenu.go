@@ -27,6 +27,7 @@ type keyChoice struct {
 	label string
 	now   bool
 	do    func()
+	bare  bool // never given a key: only ↑↓ and Enter, or a click, choose it
 }
 
 // menuKinds are what a.awaiting says while a menu is open.
@@ -70,7 +71,7 @@ func (a *App) openKeyMenu(title, foot string, items []keyChoice, plain string) {
 	wide = min(max(wide, len([]rune(foot))+len([]rune(title))+8), 76) // not wider than a small terminal
 	pane := &mint.Pane{Title: title, Info: func() string { return foot }, Sections: []mint.Section{{Rows: rows}}}
 	a.scr.OpenFloat(pane, wide, len(items)+3)
-	a.menu.on, a.menu.scr, a.menu.items = true, a.scr, items
+	a.menu.on, a.menu.scr, a.menu.items, a.menu.moved = true, a.scr, items, false
 	a.say("", false)
 }
 
@@ -80,11 +81,8 @@ func (a *App) chooseItem(it keyChoice) {
 		return
 	}
 	if it.do == nil {
-		for _, r := range it.key { // each key of it, as if pressed
+		for _, r := range it.key { // its key, as if pressed
 			a.trackCommand(runeKey(r))
-		}
-		if a.awaiting == "mute" || a.awaiting == "solo" || a.awaiting == "stop" {
-			a.trackCommand(kk(kEnter)) // a number that begins another's: Enter says it is whole
 		}
 		return
 	}
@@ -103,7 +101,7 @@ func (a *App) openPick(title, foot string, items []keyChoice, typed func()) {
 	}
 	n := 0
 	for i := range items {
-		if items[i].key == "" && n < 9 {
+		if items[i].key == "" && !items[i].bare && n < 9 {
 			n++
 			items[i].key = fmt.Sprint(n)
 		}
@@ -122,7 +120,7 @@ func (a *App) pickKey(k key) {
 		return
 	}
 	for _, it := range items {
-		if it.key == string(k.r) && it.do != nil {
+		if it.key == string(k.r) && it.do != nil && !it.bare {
 			it.do()
 			return
 		}
@@ -149,10 +147,16 @@ func (a *App) closeKeyMenu() {
 // pollKeyMenu closes a menu whose question is no longer being asked
 // (something else took the keys, or the page changed).
 func (a *App) pollKeyMenu() {
-	if a.menu.on && (!menuKinds[a.awaiting] || a.menu.scr != a.scr) {
-		if a.menu.scr != a.scr && menuKinds[a.awaiting] {
-			a.awaiting, a.awaitBuf = "", "" // its page is gone, and the question with it
-		}
+	if !a.menu.on {
+		return
+	}
+	// its page is gone, or a click took the keys from it to something
+	// under it: the question goes with it
+	gone := a.menu.scr != a.scr || a.menu.scr.Floating() == nil || a.menu.scr.Focused() != -1
+	if gone && menuKinds[a.awaiting] {
+		a.awaiting, a.awaitBuf = "", ""
+	}
+	if gone || !menuKinds[a.awaiting] {
 		a.closeKeyMenu()
 	}
 }
@@ -164,7 +168,18 @@ func (a *App) menuMoves(k key) bool {
 		return false
 	}
 	switch k.kind {
-	case kUp, kDown, kEnter, kHome, kEnd, kPgUp, kPgDn:
+	case kUp, kDown, kHome, kEnd, kPgUp, kPgDn:
+		a.menu.moved = true
+		return true
+	case kEnter:
+		// Enter takes the row the arrows are on. Where it meant something
+		// before there were menus it still does, until the arrows move: a
+		// number being typed is whole (Alt+u 1 Enter), and Alt+k Enter
+		// stops the cursor's chain.
+		switch a.awaiting {
+		case "mute", "solo", "stop":
+			return a.menu.moved && a.awaitBuf == ""
+		}
 		return true
 	}
 	return false
