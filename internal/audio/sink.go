@@ -176,6 +176,11 @@ func LowLatencyBuffer() time.Duration {
 	return DefaultLowLatencyBuffer
 }
 
+// Quickest is the output with the least delay between the engine and the
+// ear, and whether this computer has it: the lowlatency output, where the
+// sound server is one it can talk to.
+func Quickest() (string, bool) { return lowLatencyName, lowLatencyWorks() }
+
 // LowLatency says whether a sink is the quick one, which the engine can
 // render close behind.
 func LowLatency(s Sink) bool { return s != nil && s.Name() == lowLatencyName }

@@ -1068,6 +1068,7 @@ FADERS
 | `c` `v` | play softer or harder (the velocity) |
 | `b` `n` | hold each note for less or longer: a terminal is told when a key goes down, and not when it comes up, so a note has a length (a quarter of a beat to four) |
 | `m` | say which chain the keys play; it writes `// midi notes play CHAIN` above the chain |
+| `q` | go to the output with the least delay |
 | `1`–`8` | hit a pad |
 | `←` `→` | choose a pad or a fader; `↑` `↓` move a fader (`PgUp` `PgDn` further) |
 | `Enter` | say what the pad or fader does; it writes the `// midi` line |
@@ -1085,10 +1086,13 @@ They are on the piano roll and are sent to the MIDI output.
 * A chain that plays a plug-in or an SFZ instrument (`// keys plays sfz piano`) is played
   on that instrument, held for the length chosen with `b` and `n`.
 
-How soon a key is heard: Glicol takes the note with its next block of sound, under 3 ms.
-The program itself makes sound about a tenth of a second ahead of the speakers, so
-that is the delay you hear; with the low-latency output (in use while **Audio input**
-is on, and set by **Low-latency buffer** in Settings) it is about 40 to 60 ms.
+**How soon a key is heard.** Glicol takes the note with its next block of sound, under
+3 ms. What you hear is later than that by how far ahead of the speakers the program
+makes its sound: about a tenth of a second by the usual outputs, and about 60 ms by the
+`lowlatency` output (Linux, with PipeWire or PulseAudio). `Alt+K` goes to that output
+by itself when nothing is playing, and `q` on the device goes to it while the set
+plays (the sound stops for a moment as the output opens). **Low-latency buffer** in
+Settings takes it lower, down to 10 ms, as far as your computer keeps up.
 
 **What the pads and faders do** is what the set says, in lines `Enter` writes for you:
 

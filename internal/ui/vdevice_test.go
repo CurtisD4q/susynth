@@ -131,3 +131,21 @@ func TestAFaderOfTheDeviceIsLearnt(t *testing.T) {
 		t.Errorf("the fader does not say what it learnt:\n%s", paneText(a, 60, 27))
 	}
 }
+
+// The device goes to the output with the least delay by itself when
+// nothing plays, says how late a key is heard, and where there is no such
+// output says that.
+func TestTheDeviceSaysHowLateAKeyIsHeard(t *testing.T) {
+	a := testApp()
+	a.handleKey(key{kind: kRune, r: 'K', alt: true})
+	if !said(a, "about a tenth of a second on: this computer has no quicker output") {
+		t.Errorf("with no quick output: %q", lastSaid(a))
+	}
+	old := quickest
+	quickest = func() (string, bool) { return "none", true } // an output that opens here, and is not the quick one
+	t.Cleanup(func() { quickest = old })
+	hit(a, 'q')
+	if a.cfg.Sink != "none" || !said(a, "the quick output would not open") {
+		t.Errorf("q: output %q, %q", a.cfg.Sink, lastSaid(a))
+	}
+}

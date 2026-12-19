@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/susynth/susynth-glicol/internal/audio"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/midi"
@@ -46,7 +47,7 @@ type vdevice struct {
 	started  bool
 }
 
-const vdHints = "letters play  z x octave  c v velocity  b n length  1-8 pads  ←→ choose  ↑↓ move  ⏎ what it does  m keys play…  Esc back"
+const vdHints = "letters play  z x octave  c v velocity  b n length  1-8 pads  ←→ choose  ↑↓ move  ⏎ what it does  m keys play…  q quick output  Esc back"
 
 func (a *App) vdInit() {
 	if a.vd.started {
@@ -56,6 +57,33 @@ func (a *App) vdInit() {
 	for i := range a.vd.faders {
 		a.vd.faders[i] = 100
 	}
+}
+
+// quickest is the output with the least delay, and whether it is here; a
+// test gives its own.
+var quickest = audio.Quickest
+
+// goQuick has the sound go out by the output with the least delay, so a
+// key is heard as soon as can be. The output is opened anew, which stops
+// the sound for a moment: asked says the person asked for that; unasked,
+// it is done only while nothing plays. It says how late a key is heard.
+func (a *App) goQuick(asked bool) string {
+	name, ok := quickest()
+	switch {
+	case audio.LowLatency(a.sink):
+		return fmt.Sprintf("a key is heard about %d ms on (Settings › Low-latency buffer makes it less)", audio.LowLatencyBuffer().Milliseconds()+20)
+	case !ok:
+		return "a key is heard about a tenth of a second on: this computer has no quicker output"
+	case !asked && a.seq != nil && a.seq.Running():
+		return "a key is heard about a tenth of a second on · q goes to the quick output (the sound stops for a moment)"
+	}
+	a.cfg.Sink = name
+	a.saveConfig()
+	a.startAudio(name)
+	if !audio.LowLatency(a.sink) {
+		return "the quick output would not open: a key is heard about a tenth of a second on"
+	}
+	return fmt.Sprintf("the sound goes out by the quick output now: a key is heard about %d ms on", audio.LowLatencyBuffer().Milliseconds()+20)
 }
 
 // showDevice (Alt+K) puts the virtual MIDI device in the pane and gives it
@@ -68,11 +96,12 @@ func (a *App) showDevice() {
 	a.setCodeOnly(false)
 	a.side, a.tp.focus = sideDevice, true
 	set := glicol.Parse(a.ed.Text())
+	delay := a.goQuick(false)
 	switch {
 	case len(set.MidiPlays) == 0:
-		a.say("the MIDI device has the keys: the letters are a piano · m says which chain they play · Esc gives the keys back", false)
+		a.say("the MIDI device has the keys: the letters are a piano · m says which chain they play · "+delay, false)
 	default:
-		a.say("the MIDI device has the keys: the letters play "+a.vdPlays(set)+" · Esc gives them back", false)
+		a.say("the MIDI device has the keys: the letters play "+a.vdPlays(set)+" · "+delay, false)
 	}
 }
 
@@ -330,6 +359,8 @@ func (a *App) deviceKey(k key) {
 		} else {
 			a.startPrompt("vdmap", fmt.Sprintf("pad %d does (next section · section NAME · hold · toggles CHAIN · nothing): ", v.sel+1), was)
 		}
+	case isRune("q"):
+		a.say(a.goQuick(true), false)
 	case isRune("m"):
 		set := glicol.Parse(a.ed.Text())
 		was := ""
