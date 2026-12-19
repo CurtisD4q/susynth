@@ -391,15 +391,50 @@ func (e *Engine) SilenceFrom(at int64, names map[string]bool) {
 }
 
 // gateFor is the tracks silenced in the block of n frames about to be
-// made, those silenced before it, and the frame the change is on. e.mu is
-// held.
+// made, those silenced before it, and the frame the change is on. A chain
+// the change leaves out has the notes its instrument holds ended there.
+// e.mu is held.
 func (e *Engine) gateFor(n int) (now, before map[string]bool, at int) {
 	before = e.gate
 	if e.gateSet && e.gateAt < e.samples+int64(n) {
 		e.gate, e.gateNext, e.gateSet = e.gateNext, nil, false
 		at = max(0, int(e.gateAt-e.samples))
+		for name := range e.gate {
+			if !before[name] {
+				e.endInstrumentNotes(name, at)
+			}
+		}
 	}
 	return e.gate, before, at
+}
+
+// gatedAt says whether a song's section leaves chain out at sample at of
+// the engine's clock: a note there is not played, as the chain is not
+// heard, so nothing it starts rings on into the section after. e.mu is
+// held.
+func (e *Engine) gatedAt(chain string, at int64) bool {
+	if e.gateSet && at >= e.gateAt {
+		return e.gateNext[chain]
+	}
+	return e.gate[chain]
+}
+
+// endInstrumentNotes ends the notes chain's instrument plug-in holds, at
+// frame off of the block. e.mu is held.
+func (e *Engine) endInstrumentNotes(chain string, off int) {
+	inst := e.chainPlugs[chain].Instrument
+	if inst == "" || e.plugins == nil {
+		return
+	}
+	kept := e.plugOffs[:0]
+	for _, o := range e.plugOffs {
+		if o.name == inst {
+			e.plugins.Note(o.name, false, o.key, 0, off)
+			continue
+		}
+		kept = append(kept, o)
+	}
+	e.plugOffs = kept
 }
 
 // BeatAt is the beat of the engine's grid at a sample of its clock, and

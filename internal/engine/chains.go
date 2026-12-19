@@ -208,6 +208,9 @@ func (e *Engine) LiveNote(chain string, note, level, seconds float64) bool {
 func (e *Engine) playChainNotes(notes []ChainNote) {
 	spb := 60 / e.bpm * SampleRate
 	for _, cn := range notes {
+		if e.gatedAt(cn.Chain, e.samples+int64(cn.Frame)) {
+			continue // a song's section leaves its chain out: not played, inside or out
+		}
 		e.emitChainNote(cn, spb)
 		e.chainPluginNote(cn, spb)
 		e.chainSFZNote(cn, spb)

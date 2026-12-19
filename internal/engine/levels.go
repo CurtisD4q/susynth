@@ -1,0 +1,76 @@
+package engine
+
+import "slices"
+
+// Levels kept for a render (render -levels): each track's sound, as its
+// meter takes it, added up in tenths of a second, and where each section
+// of a song began, so what plays can be said section by section.
+
+// LevelBin is the samples each of Levels' sums covers.
+const LevelBin = SampleRate / 10
+
+// LevelMark is a section of a song beginning, at sample At; Name "" is the
+// song ending.
+type LevelMark struct {
+	At   int64
+	Name string
+}
+
+type levelLog struct {
+	sums  map[string][]float64 // by track: the sum of squares of each bin's samples, both sides
+	marks []LevelMark
+}
+
+// KeepLevels has the engine keep each track's level from now on.
+func (e *Engine) KeepLevels() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.levels = &levelLog{sums: map[string][]float64{}}
+}
+
+// MarkSection says a song's section name begins at sample at ("" the song
+// ends there), for the levels kept. Without KeepLevels it does nothing.
+func (e *Engine) MarkSection(at int64, name string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.levels == nil {
+		return
+	}
+	e.levels.marks = append(e.levels.marks, LevelMark{At: at, Name: name})
+}
+
+// Levels are the levels kept: by track, the mean square of each bin of
+// LevelBin samples (both sides), and the sections' marks in order.
+func (e *Engine) Levels() (tracks map[string][]float64, marks []LevelMark) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.levels == nil {
+		return nil, nil
+	}
+	tracks = map[string][]float64{}
+	for name, sums := range e.levels.sums {
+		ms := make([]float64, len(sums))
+		for i, s := range sums {
+			ms[i] = s / (2 * LevelBin)
+		}
+		tracks[name] = ms
+	}
+	marks = slices.Clone(e.levels.marks)
+	slices.SortStableFunc(marks, func(a, b LevelMark) int { return int(a.At - b.At) })
+	return tracks, marks
+}
+
+// keepLevel adds a track's block (n frames, from sample at) to its sums.
+// e.mu is held.
+func (l *levelLog) keep(name string, at int64, buf []float32, n int) {
+	sums := l.sums[name]
+	for i := 0; i < n && 2*i+1 < len(buf); i++ {
+		bin := int((at + int64(i)) / LevelBin)
+		for len(sums) <= bin {
+			sums = append(sums, 0)
+		}
+		l, r := float64(buf[2*i]), float64(buf[2*i+1])
+		sums[bin] += l*l + r*r
+	}
+	l.sums[name] = sums
+}

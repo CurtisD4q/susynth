@@ -221,6 +221,7 @@ type Engine struct {
 	chainFX   map[string][]*fxState
 	buses     map[string]*bus
 	busPlugs  map[string]string // the bus each effect plug-in was last on (PluginUsers)
+	levels    *levelLog         // each track's level, kept for a render (levels.go)
 	busOrder  []string
 	chainKeys map[string][]float32
 	keysAt    map[string]int64
@@ -1032,6 +1033,9 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 	for _, t := range e.tracks {
 		if mb := metered[t.id]; mb != nil {
 			t.meter.block(mb, n)
+			if e.levels != nil && !isOld(t.name) {
+				e.levels.keep(t.name, e.samples, mb, n)
+			}
 		}
 	}
 	for _, t := range filtered {

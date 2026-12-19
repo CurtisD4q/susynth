@@ -40,11 +40,11 @@ c: seq 60 _ _ _ >> sawsynth 0.01 0.2
 func TestHints(t *testing.T) {
 	code := `// a plays Nekobi
 // move 0 level a 3
-a: seq 45 _ _ _ >> sawsynth 0.01 0.2 >> mul 0.4
+a: seq 45 _ _ _ >> sawsynth 0.01 0.2 >> lpf 800.0 1.0 >> mul 0.4
 b: seq 60 _ _ _ >> sawsynth 0.01 0.2 >> mul 0.4
 `
 	h := Hints(code)
-	if len(h) != 2 || h[0].Line != 1 || !strings.Contains(h[0].Text, "mul 0.4") || h[1].Line != 2 || !strings.Contains(h[1].Text, "plays at 1.5") {
+	if len(h) != 2 || h[0].Line != 1 || !strings.Contains(h[0].Text, "lpf 800.0 1.0 >> mul 0.4") || h[1].Line != 2 || !strings.Contains(h[1].Text, "plays at 1.5") {
 		t.Fatalf("hints %+v", h)
 	}
 	if len(Mistakes(code)) != 0 {
@@ -52,5 +52,8 @@ b: seq 60 _ _ _ >> sawsynth 0.01 0.2 >> mul 0.4
 	}
 	if len(Hints("// a plays Nekobi\na: seq 45 _ _ _ >> sawsynth 0.01 0.2\n")) != 0 {
 		t.Error("nothing after the synth: nothing to say")
+	}
+	if len(Hints("// a plays Nekobi\na: seq 45 _ _ _ >> sawsynth 0.01 0.2 >> mul 0.5\n")) != 0 {
+		t.Error("only the usual mul after the synth: nothing to say")
 	}
 }

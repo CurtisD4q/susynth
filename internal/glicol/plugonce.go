@@ -112,6 +112,10 @@ func Hints(code string) []Mistake { return Parse(code).hints() }
 // maxLevel is the top of a track's fader (the engine's too).
 const maxLevel = 1.5
 
+// loneMul is what follows a synth that is only a level (mul 0.5): what
+// most chains end with, and which the README says is the stand-in's.
+var loneMul = regexp.MustCompile(`^mul\s+[-0-9.]+$`)
+
 var synthNode = regexp.MustCompile(`^(sawsynth|squsynth|trisynth|psynth)\b`)
 
 func (s *Set) hints() []Mistake {
@@ -132,8 +136,8 @@ func (s *Set) hints() []Mistake {
 			continue
 		}
 		synth, after := s.afterSynth(u.Chain)
-		if synth == "" || after == "" {
-			continue
+		if synth == "" || after == "" || loneMul.MatchString(after) {
+			continue // nothing after the synth, or only the usual mul: nothing to say
 		}
 		out = append(out, Mistake{u.Line, fmt.Sprintf("%s plays %s: %s still says how long each note is held, but what follows it (%s) is Glicol's own sound's, heard only while %s loads; %s's level is its fader (up to %g) and the plug-in's own controls", u.Chain, u.Name, synth, after, u.Name, u.Name, maxLevel)})
 	}

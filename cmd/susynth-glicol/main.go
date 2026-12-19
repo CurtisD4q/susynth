@@ -109,6 +109,9 @@ flags (render):
   -master L    master to a loudness of L LUFS (-14 is what music is streamed at), or off;
                without it, to what the set's // master comment says, if it has one
   -stems       also write one WAV per chain (set-name.CHAIN.wav), lined up with the full mix
+  -levels      say how loud each track was in each section of the song, and which keeps
+               getting louder though nothing turns it up
+  -levels-to F write those levels to F, a CSV file: a row a track, a column a section
   -raw         Glicol's own sound, straight from its engine: no mixer, and no limiter, so
                louder than full scale is clipped
   -fetch       let the set fetch the samples it asks for from the web (addSampleFiles);
@@ -342,9 +345,11 @@ func render(args []string) int {
 	fetch := fs.Bool("fetch", false, "let the set fetch the samples it asks for from the web")
 	raw := fs.Bool("raw", false, "Glicol's own sound, with no mixer")
 	master := fs.String("master", "", "the loudness to master to, in LUFS, or off (default: as the set's // master says)")
+	levels := fs.Bool("levels", false, "say how loud each track was in each section")
+	levelsTo := fs.String("levels-to", "", "write the levels to this CSV file")
 	fs.Parse(args)
 	live.AllowAnyHost(*fetch)
-	if fs.NArg() != 1 || *secs <= 0 || *secs > 3600 || (*raw && *stems) {
+	if fs.NArg() != 1 || *secs <= 0 || *secs > 3600 || (*raw && (*stems || *levels || *levelsTo != "")) {
 		fmt.Fprint(os.Stderr, usage)
 		return 2
 	}
@@ -369,6 +374,9 @@ func render(args []string) int {
 		target = nil
 	}
 	e := engine.New()
+	if *levels || *levelsTo != "" {
+		e.KeepLevels()
+	}
 	var trace *engine.LimiterTrace
 	if *stems {
 		trace = e.TraceLimiter()
@@ -386,6 +394,18 @@ func render(args []string) int {
 			fmt.Fprintln(os.Stderr, "warning: plug-in "+p.Text)
 		} else {
 			fmt.Println("  plug-in " + p.Text)
+		}
+	}
+	if *levels || *levelsTo != "" {
+		spans, rows := levelTable(e, code, int64(*secs*engine.SampleRate))
+		if *levels {
+			printLevels(spans, rows)
+		}
+		if *levelsTo != "" {
+			if err := writeLevels(*levelsTo, spans, rows); err != nil {
+				fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
+				return 1
+			}
 		}
 	}
 	if !*stems {

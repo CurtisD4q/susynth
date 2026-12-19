@@ -245,6 +245,7 @@ func (s *Seq) stepSong() {
 		if st.startBeat-now <= songLook {
 			st.cur, st.start, st.planned, st.started = 0, st.startBeat, false, false
 			s.Eng.SilenceFrom(s.Eng.SampleAtBeat(st.start), st.song.Silenced(0, st.code))
+			s.Eng.MarkSection(s.Eng.SampleAtBeat(st.start), st.song.Sections[0].Name)
 		}
 	case !st.started && now >= st.start:
 		st.started = true // the first section is heard from here
@@ -285,6 +286,11 @@ func (s *Seq) stepSong() {
 				silent = st.song.Silenced(next, st.code)
 			}
 			s.Eng.SilenceFrom(s.Eng.SampleAtBeat(end), silent)
+			mark := "" // the song ends
+			if next >= 0 {
+				mark = st.song.Sections[next].Name
+			}
+			s.Eng.MarkSection(s.Eng.SampleAtBeat(end), mark)
 		}
 	}
 	s.mu.Unlock()

@@ -617,7 +617,10 @@ or whole steps.
   drums on channel 10. `render -raw` gives Glicol's own sound, before the mixer (and
   without plug-ins). After a render, a line for each plug-in says what it did: `Nekobi (bass):
   played 412 notes`, `ZamDelay (pluck): ran 2790 blocks`; one that would not load, crashed or
-  was late is a warning.
+  was late is a warning. `render -levels` adds a table of how loud each track was in each
+  section (as its fader leaves it, before the master), to balance a set from one render, and
+  warns of a track that keeps getting louder though nothing turns it up; `-levels-to
+  levels.csv` writes the table to a file.
 
 ### 13. Perform a set list
 
@@ -855,7 +858,10 @@ chains it names. The others are silent while it plays.
 ```
 
 Glicol plays every chain all along and the sections silence the ones they leave out, to the
-frame, on the bar line, so nothing restarts and every `seq` stays in step. After the last
+frame, on the bar line, so nothing restarts and every `seq` stays in step. A chain left out
+plays no notes on its plug-in or SFZ instrument and sends none out by MIDI or OSC, and
+the notes its instrument holds end on the bar line, so nothing rings on into the next
+section; what it sends to a bus stops there too. After the last
 section the song stops, or with `// song repeat` goes round again. A song starts with the
 set, or on the next bar when its lines are added while the set plays; changing a section's
 chains while it plays is heard on the next bar (or at once, as **Changes heard** says).
@@ -1129,7 +1135,7 @@ plug-in has loaded, or if it will not load, Glicol's own sound plays. The chain'
 filter, mute and stem are the plug-in's sound's. What follows the synth in the chain (`mul 0.3`
 here, or an `lpf`) shapes only Glicol's own sound: the plug-in's level is the chain's fader,
 which goes up to 1.5 (150%), and the plug-in's own controls, such as its volume.
-`susynth-glicol check` and the log say so.
+`susynth-glicol check` and the log say so when anything more than a `mul` follows it.
 
 A set has one of each plug-in. The first line that names one has it, on a chain or a bus; a
 later line that names it again is left out, and `check` and the log say which line has it:

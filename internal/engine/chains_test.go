@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -479,5 +480,40 @@ func TestANotesLevelReachesItsInstrumentAndTheRoll(t *testing.T) {
 	}
 	if fmt.Sprint(got) != "[0 0.4 3]" {
 		t.Errorf("the roll has levels %v", got)
+	}
+}
+
+// A chain a song's section leaves out plays no notes on its instrument,
+// and a note it holds when the section leaves it out ends there: nothing
+// it plays rings on into the next section.
+func TestAChainOutOfItsSectionPlaysNoNotes(t *testing.T) {
+	run := func(plays []Played, gate func(e *Engine)) *fakeHost {
+		host := newFakeHost()
+		host.status["Synth"] = plugin.Ready
+		e := New()
+		e.SetBPM(120)
+		e.SetPlugins(host)
+		e.SetChains(&noteFeed{toneFeed: toneFeed{names: []string{"lead"}, level: 0.1}, plays: plays})
+		e.SetChainPlugs(map[string]ChainPlug{"lead": {Instrument: "Synth"}})
+		e.Play()
+		gate(e)
+		for range 40 {
+			e.Render(480)
+		}
+		return host
+	}
+	h := run([]Played{{Chain: "lead", At: 1000, Note: 60, Voice: "sawsynth", Length: 0.1}, {Chain: "lead", At: 9000, Note: 62, Voice: "sawsynth", Length: 0.1}},
+		func(e *Engine) {
+			e.SilenceFrom(0, map[string]bool{"lead": true})
+			e.Render(480)
+			e.SilenceFrom(8000, nil)
+		})
+	if len(h.vels) != 1 {
+		t.Errorf("only the note after the section lets lead in should play: %v", h.log)
+	}
+	h = run([]Played{{Chain: "lead", At: 1000, Note: 60, Voice: "sawsynth", Length: 1}},
+		func(e *Engine) { e.SilenceFrom(5000, map[string]bool{"lead": true}) })
+	if !slices.Contains(h.log, "Synth off 60 @5000") {
+		t.Errorf("the held note should end where the section leaves lead out: %v", h.log)
 	}
 }

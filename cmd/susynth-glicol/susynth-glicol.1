@@ -229,6 +229,21 @@ one of which must be installed.
 .BI \-seconds " N"
 How long to render (default 30).
 .TP
+.B \-levels
+After the render, say how loud each track was in each section of the song
+(over the whole render, for a set that is not one), in dB, as its fader
+leaves it and before the master: a row a track, a column a section, and
+.B \(md
+where a track is not playing. A track that grows more than 6 dB from section
+to section though nothing in the set turns it up (an instrument whose notes
+ring on and pile up) is a warning.
+.TP
+.BI \-levels\-to " FILE"
+Write those levels to
+.IR FILE ,
+a CSV file: a row a track, a column a section, empty where a track is not
+playing.
+.TP
 .BI \-master " L"
 Master the file to a loudness of
 .I L
