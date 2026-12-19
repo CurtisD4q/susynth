@@ -618,8 +618,7 @@ or whole steps.
   without plug-ins). After a render, a line for each plug-in says what it did: `Nekobi (bass):
   played 412 notes`, `ZamDelay (pluck): ran 2790 blocks`; one that would not load, crashed or
   was late is a warning. `render -levels` adds a table of how loud each track was in each
-  section (as its fader leaves it, before the master), to balance a set from one render, and
-  warns of a track that keeps getting louder though nothing turns it up.
+  section (as its fader leaves it, before the master), to balance a set from one render.
 
 ### 13. Perform a set list
 

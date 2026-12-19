@@ -109,8 +109,7 @@ flags (render):
   -master L    master to a loudness of L LUFS (-14 is what music is streamed at), or off;
                without it, to what the set's // master comment says, if it has one
   -stems       also write one WAV per chain (set-name.CHAIN.wav), lined up with the full mix
-  -levels      say how loud each track was in each section of the song, and which keeps
-               getting louder though nothing turns it up
+  -levels      say how loud each track was in each section of the song
   -raw         Glicol's own sound, straight from its engine: no mixer, and no limiter, so
                louder than full scale is clipped
   -fetch       let the set fetch the samples it asks for from the web (addSampleFiles);
@@ -395,7 +394,7 @@ func render(args []string) int {
 		}
 	}
 	if *levels {
-		printLevels(levelTable(e, code, int64(*secs*engine.SampleRate)))
+		printLevels(levelTable(e, int64(*secs*engine.SampleRate)))
 	}
 	if !*stems {
 		return 0

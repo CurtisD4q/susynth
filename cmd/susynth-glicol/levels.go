@@ -3,25 +3,20 @@ package main
 import (
 	"fmt"
 	"math"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 )
 
 // render -levels: how loud each track was in each section of the song (or
 // over the whole render, for a set that is not a song), as its fader left
 // it and before the master mixer and mastering, so a set can be balanced
-// from one render. A track that keeps getting louder, section after
-// section, though nothing in the set turns it up, is said: an instrument
-// whose notes ring on and pile up does that.
+// from one render.
 
 const (
 	levelSilent = -70.0 // dB: below this a track is not playing there
-	levelRise   = 6.0   // dB a track may grow, first section to last, before it is said
 	// what of each section is measured: not its first moments, which hold
 	// what rings on from the section before, nor its last
 	levelSkipStart, levelSkipEnd = 0.3, 0.05 // seconds
@@ -35,12 +30,11 @@ type levelSpan struct {
 type levelRow struct {
 	track string
 	db    []float64 // by span; NaN where it is not playing
-	rise  float64   // dB it grew, when it is said to (0: not)
 }
 
-// levelTable makes the table of what e kept (engine.KeepLevels), for code,
-// over a render of total samples.
-func levelTable(e *engine.Engine, code string, total int64) (spans []levelSpan, rows []levelRow) {
+// levelTable makes the table of what e kept (engine.KeepLevels), over a
+// render of total samples.
+func levelTable(e *engine.Engine, total int64) (spans []levelSpan, rows []levelRow) {
 	tracks, marks := e.Levels()
 	if len(tracks) == 0 {
 		return nil, nil
@@ -63,18 +57,6 @@ func levelTable(e *engine.Engine, code string, total int64) (spans []levelSpan, 
 	}
 	if len(spans) == 0 {
 		spans = []levelSpan{{"whole", 0, total}}
-	}
-	// a track whose level the set moves as it plays may rise as it likes
-	// (one set once, at the start, is only where its fader stands)
-	moved := map[string]bool{}
-	for _, m := range glicol.Parse(code).Moves {
-		if m.Kind == "level" && (m.Beat > 0 || m.Over > 0) {
-			moved[m.Name] = true
-		}
-	}
-	buses := map[string]bool{}
-	for _, b := range glicol.Buses(code) {
-		buses[b.Name] = true
 	}
 	names := make([]string, 0, len(tracks))
 	for name := range tracks {
@@ -100,39 +82,12 @@ func levelTable(e *engine.Engine, code string, total int64) (spans []levelSpan, 
 			}
 			r.db = append(r.db, db)
 		}
-		if !moved[name] && !buses[name] {
-			r.rise = rising(r.db)
-		}
 		rows = append(rows, r)
 	}
 	return spans, rows
 }
 
-// rising is how far a track grew from the first section it plays in to
-// the last, when it grew all the way (never dropping by more than a dB)
-// and by more than levelRise; else 0.
-func rising(db []float64) float64 {
-	var heard []float64
-	for _, v := range db {
-		if !math.IsNaN(v) {
-			heard = append(heard, v)
-		}
-	}
-	if len(heard) < 3 {
-		return 0
-	}
-	for i := 1; i < len(heard); i++ {
-		if heard[i] < heard[i-1]-1 {
-			return 0
-		}
-	}
-	if d := heard[len(heard)-1] - heard[0]; d > levelRise {
-		return d
-	}
-	return 0
-}
-
-// printLevels writes the table, and says each track that rose.
+// printLevels writes the table.
 func printLevels(spans []levelSpan, rows []levelRow) {
 	if len(rows) == 0 {
 		return
@@ -158,15 +113,7 @@ func printLevels(spans []levelSpan, rows []levelRow) {
 			}
 			fmt.Fprintf(&b, "  %*s", widths[i], cell)
 		}
-		if r.rise > 0 {
-			fmt.Fprintf(&b, "  ← rises %.0f dB", r.rise)
-		}
 		b.WriteByte('\n')
 	}
 	fmt.Print(b.String())
-	for _, r := range rows {
-		if r.rise > 0 {
-			fmt.Fprintf(os.Stderr, "warning: %s gets %.0f dB louder, section by section, though nothing in the set turns it up: an instrument whose notes ring on and pile up does this (a plug-in's sustain)\n", r.track, r.rise)
-		}
-	}
 }
