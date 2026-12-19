@@ -129,3 +129,26 @@ func contrastOf(a, b int32) float64 {
 	}
 	return (x + 0.05) / (y + 0.05)
 }
+
+// susynth-glicol's own themes are handed to Mint whole, so its bands and
+// pop-ups look like the screen they are over: default-dark as Mint's own,
+// and contrast on its black page.
+func TestOwnThemesGiveMintTheirColours(t *testing.T) {
+	dark := theme.FromColours(paletteColours(themeByName("default-dark")))
+	if want := theme.Load("default-dark"); dark.Accent != want.Accent || dark.Band != want.Band || dark.BandKey != want.BandKey || dark.Page != "" {
+		t.Errorf("default-dark: %q %q %q, page %q", dark.Accent, dark.Band, dark.BandKey, dark.Page)
+	}
+	for _, name := range []string{"large", "contrast"} {
+		p := theme.FromColours(paletteColours(themeByName(name)))
+		if !p.Complete() || p.Band == "" || p.BandKey == "" || p.Shadow == "" {
+			t.Errorf("%s: not a whole palette: %+v", name, p)
+		}
+		if (p.Page != "") != (name == "contrast") {
+			t.Errorf("%s: page %q", name, p.Page)
+		}
+	}
+	c := paletteColours(themeByName("contrast"))
+	if c["amber"] != rgbOf(11) || c["page"] != rgbOf(0) {
+		t.Errorf("contrast: amber %v, page %v", c["amber"], c["page"])
+	}
+}

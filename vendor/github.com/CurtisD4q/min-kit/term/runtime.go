@@ -720,6 +720,7 @@ func (l1 *level1Runtime) quantizePalette(p theme.Palette) theme.Palette {
 		Bold:   p.Bold,
 		Dim:    p.Dim,
 		Err:    quant(p.Err, false),
+		Page:   quant(p.Page, true),
 	}
 }
 

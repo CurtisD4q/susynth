@@ -107,16 +107,16 @@ func popup(bd *backdrop, h, w, bh, bw int, title, keys string) (root, box *canva
 	bottom := top + bh - 1
 	if banded {
 		side := bandRule() + look.Side + term.Reset
-		blank := term.Reset + strings.Repeat(" ", max(0, bw-2))
+		blank := term.Reset + C.Page + strings.Repeat(" ", max(0, bw-2)) + term.Reset
 		for r := top + 1; r < bottom; r++ {
 			root.put(r, left, side+blank+side)
 		}
 		paintBand(root, top, left, right, boxLabel{title: title}, true)
 		paintKeysBand(root, bottom, left, right, keys)
-		return root, root.area(top, left, bw)
+		return root, pageArea(root, top, left, bw)
 	}
 	side := C.Accent + look.Side + term.Reset
-	blank := term.Reset + strings.Repeat(" ", max(0, bw-2))
+	blank := term.Reset + C.Page + strings.Repeat(" ", max(0, bw-2)) + term.Reset
 	for r := top + 1; r < bottom; r++ {
 		root.put(r, left, side+blank+side)
 	}
@@ -125,7 +125,15 @@ func popup(bd *backdrop, h, w, bh, bw int, title, keys string) (root, box *canva
 	// Not over the footer or the rule above it (h-2 for a two-row footer):
 	// what they say stays readable.
 	paintShadow(root, h-3, w, top, bottom, left, right)
-	return root, root.area(top, left, bw)
+	return root, pageArea(root, top, left, bw)
+}
+
+// pageArea is the inside of a box: on a theme that paints its own page,
+// everything put there is on it (Palette.Page).
+func pageArea(root *canvas, top, left, bw int) *canvas {
+	box := root.area(top, left, bw)
+	box.bg = C.Page
+	return box
 }
 
 // paintShadow is the shadow a box casts on the page behind it: a cell to

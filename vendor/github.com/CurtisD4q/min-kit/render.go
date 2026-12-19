@@ -101,6 +101,11 @@ type canvas struct {
 	// (see view and area).
 	parent *canvas
 	dx, dy int
+
+	// bg is a background painted under all that is put here, even where
+	// what is put resets the colours: a pop-up's on a theme that paints
+	// its own page (Palette.Page).
+	bg string
 }
 
 func begin(h, w int) *canvas {
@@ -122,6 +127,9 @@ func (c *canvas) put(r, col int, s string) {
 		s = strings.ToValidUTF8(s, "\uFFFD")
 	}
 	s = clipCells(s, c.w-col+1)
+	if c.bg != "" {
+		s = c.bg + strings.ReplaceAll(strings.ReplaceAll(s, term.Reset, term.Reset+c.bg), term.Esc+"49m", c.bg)
+	}
 	if c.parent != nil {
 		c.parent.put(r+c.dy, col+c.dx, s)
 		return

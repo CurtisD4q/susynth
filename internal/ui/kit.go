@@ -572,27 +572,53 @@ func (a *App) usePalette() {
 	if os.Getenv("MIN_PALETTE") != "" || os.Getenv("MINT_PALETTE") != "" {
 		return
 	}
-	if _, preset := theme.RGB(a.th.Name); preset {
+	if _, preset := theme.RGB(a.th.Name); preset && a.th.Name != "default-dark" {
 		// One of the shared themes, chosen in Settings: Mint's own parts
-		// (the trail, the footer, pop-ups) take it too.
+		// (the bands, the footer, pop-ups) take it too.
 		mint.SetPalette(theme.Load(a.th.Name))
 		return
 	}
-	if cur := theme.Current(); cur != "default-dark" {
-		mint.SetPalette(theme.Load(cur)) // the theme chosen for every Mint app
-		return
+	// One of susynth-glicol's own (default-dark, large, contrast): Mint's
+	// parts are made from its colours, bands and pop-ups and all, so a
+	// menu looks like the screen it is over.
+	mint.SetPalette(theme.FromColours(paletteColours(a.th)))
+}
+
+// paletteColours are a theme's colours by the roles Mint's palettes have.
+// A theme that paints its own background (contrast) gives it as "page",
+// so pop-ups are on it too.
+func paletteColours(th *Theme) map[string][3]int {
+	ink := func(s style) int32 { // the colour a style writes in, for a role
+		if (s.fg == 0 || s.fg == 16) && s.bg > 0 { // black on a colour: the colour is the point
+			return s.bg
+		}
+		return s.fg
 	}
-	th := a.th
-	spec := fmt.Sprintf("accent=%s,bright=%s,text=%s,muted=%s,on=%s,amber=%s,selbg=%s,err=%s",
-		hexOf(th.Pane.fg), hexOf(th.StepOn.fg), hexOf(th.Text.fg), hexOf(th.Muted.fg),
-		hexOf(114), hexOf(th.Pending.fg), hexOf(th.CursorRow.bg), hexOf(th.ToastErr.fg))
-	if p, err := theme.FromSpec(theme.Load("default-dark"), spec); err == nil {
-		mint.SetPalette(p)
+	c := map[string][3]int{
+		"accent": rgbOf(th.Pane.fg), "bright": rgbOf(th.StepOn.fg), "text": rgbOf(th.Text.fg),
+		"muted": rgbOf(th.Muted.fg), "on": rgbOf(th.GutterOK.fg), "amber": rgbOf(ink(th.Pending)),
+		"selbg": rgbOf(th.CursorRow.bg), "err": rgbOf(th.GutterErr.fg),
 	}
+	c["bg"] = [3]int{20, 22, 26} // what the themes made from default-dark are for
+	if spec, ok := theme.RGB("default-dark"); ok {
+		c["bg"] = spec["bg"]
+	}
+	if th.Base.bg >= 0 {
+		c["bg"] = rgbOf(th.Base.bg)
+		c["page"] = c["bg"]
+	}
+	return c
 }
 
 // hexOf is xterm colour n as #rrggbb.
 func hexOf(n int32) string {
+	c := rgbOf(n)
+	return fmt.Sprintf("#%02x%02x%02x", c[0], c[1], c[2])
+}
+
+// rgbOf is xterm colour n (or an rgb one) as red, green and blue; the
+// terminal's own colour (-1) as a light grey.
+func rgbOf(n int32) [3]int {
 	var r, g, b int
 	switch {
 	case n >= rgbBit:
@@ -611,7 +637,7 @@ func hexOf(n int32) string {
 		r = 8 + (int(n)-232)*10
 		g, b = r, r
 	}
-	return fmt.Sprintf("#%02x%02x%02x", r, g, b)
+	return [3]int{r, g, b}
 }
 
 // copyToSystem puts text on the system clipboard with OSC 52, which many

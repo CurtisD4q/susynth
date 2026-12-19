@@ -48,6 +48,14 @@ type Palette struct {
 	// the keyword's own colour. All optional: without Band the band is on
 	// SelBg, and without BandKey the keyword is the accent, reversed.
 	Band, BandKey, BandInk string
+
+	// Page is the background of a theme that paints its own instead of
+	// leaving the terminal's (a background SGR): a high-contrast theme
+	// that must be black on any terminal, say. Pop-ups paint it inside
+	// their box, so a menu is on the same ground as the screen behind it.
+	// Optional: without it the terminal's own background shows, as
+	// everywhere else.
+	Page string
 }
 
 // Complete reports whether every required role is set (Err is optional).
@@ -183,6 +191,21 @@ func fromRGB(s rgbSpec) Palette {
 		BandKey:  rgbBg(mix(s["accent"], bg, 0.62)),
 		BandInk:  rgbFg(bg),
 	}
+}
+
+// FromColours is a whole palette from a theme's colours by role, as RGB
+// gives them ("accent", "bright", "text", "muted", "on", "amber", "selbg",
+// "err" and "bg", the background it is made for): the chips, stripe,
+// shadow and bands are worked out from them as for Mint's own themes. A
+// program with themes of its own hands them to Mint this way, so Mint's
+// parts (bands, footer, pop-ups) look like the rest of its screen. With
+// "page" too the theme paints that background itself (Palette.Page).
+func FromColours(c map[string][3]int) Palette {
+	p := fromRGB(rgbSpec(c))
+	if page, ok := c["page"]; ok {
+		p.Page = rgbBg(page)
+	}
+	return p
 }
 
 // mix is a of the way from b to c: 0 is b, 1 is c.
@@ -726,7 +749,8 @@ func write(themeName, lookName, badges string) error {
 // FromSpec overrides roles of base from a spec such as
 // "accent=#af87ff,text=253,selbg=#3a3a3a". Each value is a #rrggbb colour
 // (24-bit) or a 256-colour index. Roles: accent, bright, text, muted, on,
-// amber, selbg, err. Unknown roles and bad values are reported, and base
+// amber, selbg, err, and page (the background a theme paints itself,
+// Palette.Page). Unknown roles and bad values are reported, and base
 // is returned unchanged.
 func FromSpec(base Palette, spec string) (Palette, error) {
 	p := base
@@ -761,6 +785,8 @@ func FromSpec(base Palette, spec string) (Palette, error) {
 			p.Err = fg
 		case "selbg":
 			p.SelBg = bg
+		case "page":
+			p.Page = bg
 		default:
 			return base, fmt.Errorf("theme: unknown role %q", role)
 		}
