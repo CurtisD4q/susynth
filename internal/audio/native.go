@@ -26,6 +26,10 @@ const (
 	bytesPerSec = 48000 * frameBytes
 )
 
+// nativeStuck is how long Write waits for a device that takes nothing
+// before it says the device has stopped.
+var nativeStuck = 2 * time.Second
+
 var (
 	ctxOnce sync.Once
 	ctx     *oto.Context
@@ -33,8 +37,14 @@ var (
 )
 
 // oto allows one context per process, so it is created once and shared.
+//
+// oto opens the device after NewContext has returned, and says that it
+// could not only through Err once ready is closed: without that check a
+// card that is not there was taken for one that is, nothing ever took the
+// sound, and playing stopped on its first beat.
 func nativeContext() (*oto.Context, error) {
 	ctxOnce.Do(func() {
+		quietALSA() // before oto loads libasound: its errors are not to print over the screen
 		c, ready, err := oto.NewContext(&oto.NewContextOptions{
 			SampleRate:   48000,
 			ChannelCount: 2,
@@ -47,6 +57,15 @@ func nativeContext() (*oto.Context, error) {
 		}
 		select {
 		case <-ready:
+			if err := c.Err(); err != nil {
+				// the reason first: a message row shows the start of it
+				why := "no sound device answered"
+				if said := alsaSaid(); said != "" {
+					why += " (ALSA: " + said + ")"
+				}
+				ctxErr = fmt.Errorf("%s — %w", why, err)
+				return
+			}
 			ctx = c
 		case <-time.After(3 * time.Second):
 			ctxErr = fmt.Errorf("audio device did not become ready")
@@ -145,8 +164,30 @@ func (s *nativeSink) Write(frames []float32) error {
 	max := int(nativeAhead.Seconds() * bytesPerSec)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for len(s.q) > max && !s.closed {
-		s.cond.Wait()
+	if len(s.q) > max && !s.closed {
+		// The queue is full only when the device has stopped taking sound
+		// for a while. It is waited for, but not for ever: a device that has
+		// gone (unplugged, or taken by another program) would stop the
+		// playing with it, where an error lets the screen switch to silent.
+		stuck := false
+		t := time.AfterFunc(nativeStuck, func() {
+			s.mu.Lock()
+			stuck = true
+			s.cond.Broadcast()
+			s.mu.Unlock()
+		})
+		for len(s.q) > max && !s.closed && !stuck {
+			s.cond.Wait()
+		}
+		t.Stop()
+		if stuck && !s.closed {
+			if s.player != nil {
+				if err := s.player.Err(); err != nil {
+					return err
+				}
+			}
+			return fmt.Errorf("the sound device has taken no sound for %v", nativeStuck)
+		}
 	}
 	if s.closed {
 		return fmt.Errorf("audio sink closed")
