@@ -103,6 +103,21 @@ and its third file with
 .B devices
 List the audio outputs and MIDI devices found.
 .TP
+.BI send " /address " [ arguments ]
+Send one OSC message to the susynth\-glicol that is running on this computer,
+with OSC in on in its Settings: its MIDI device's keys, pads and faders
+.RB ( "/midi/note 64 100" ,
+.BR "/midi/pad 3" ,
+.BR "/midi/fader 2 80" ,
+.BR "/midi/cc 20 96" ,
+.BR "/midi/record start" ,
+.BR "/midi/take next" ),
+and numbers in the code
+.RB ( "/glicol/amp 0.2" ).
+.B \-port
+.I N
+sends to another port than the one in the settings.
+.TP
 .BR plugins " [\fIname\fR]"
 List the CLAP and VST3 plug-ins found, or one plug-in's controls and presets.
 .TP
