@@ -210,6 +210,9 @@ func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 	if mk != nil && mk.Mouse != nil {
 		a.ctx = c
 		defer func() { a.ctx = nil }()
+		if a.menu.on {
+			return false // a menu is open: Mint takes a click on its rows
+		}
 		if a.tap != nil || a.prompt != nil || a.awaiting != "" {
 			return true // a question is being answered: the keys answer it
 		}
@@ -218,6 +221,9 @@ func (a *App) grab(c *mint.Ctx, mk *mint.Key) bool {
 	k, ok := keyFrom(mk)
 	if !ok {
 		return true
+	}
+	if a.menuMoves(k) {
+		return false // ↑↓ and Enter on an open menu are Mint's
 	}
 	a.dropDrag() // a key ends a drag: what it does may move what was dragged
 	if a.ed != nil {
@@ -309,6 +315,7 @@ func (a *App) poll(*mint.Screen) bool {
 	default:
 	}
 	a.pollDrag()
+	a.pollKeyMenu()
 	a.pollSeq()
 	a.pollViews()
 	a.pollTap()

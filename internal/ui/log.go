@@ -81,6 +81,8 @@ func (a *App) pendingLabel() string {
 		return "window…"
 	case "side":
 		return "pane…"
+	case "device":
+		return "MIDI device…"
 	case "stop":
 		if a.awaitBuf != "" {
 			return "stop " + a.awaitBuf + "…"

@@ -64,12 +64,19 @@ func (a *App) chooseSide() {
 		a.gotoPage(pagePlay)
 	}
 	a.awaiting, a.awaitBuf = "side", ""
-	a.say("right-hand pane: "+sideChoices()+" · + - next / previous · Esc cancels", false)
+	items := make([]keyChoice, 0, len(sideTools)+1)
+	for i, t := range sideTools {
+		items = append(items, keyChoice{key: rune('1' + i), label: t.title, now: a.side == t.side && !a.cfg.CodeOnly})
+	}
+	items = append(items, keyChoice{key: '0', label: "Code only", now: a.cfg.CodeOnly})
+	a.openKeyMenu("Beside the code", "its number shows it · + - next, previous · Esc cancels", items,
+		"right-hand pane: "+sideChoices()+" · + - next / previous · Esc cancels")
 }
 
 // sideKey is the key after Alt+r: a tool's number, or + or - to step.
 func (a *App) sideKey(k key) {
 	a.awaiting, a.awaitBuf = "", ""
+	a.closeKeyMenu()
 	// + and - step through the tools and then the code alone
 	i, _ := toolOf(a.side)
 	n := len(sideTools)

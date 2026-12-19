@@ -180,7 +180,13 @@ func (a *App) viewTerm(cmd []string, title string) (openTerm, bool) {
 // or 0 for the code.
 func (a *App) chooseView() {
 	a.awaiting, a.awaitBuf = "view", ""
-	a.say("new window: "+viewChoices()+" · 0 the code · Esc cancels", false)
+	items := make([]keyChoice, 0, len(viewPages)+1)
+	for i, p := range viewPages {
+		items = append(items, keyChoice{key: rune('1' + i), label: p.title})
+	}
+	items = append(items, keyChoice{key: '0', label: "The code"})
+	a.openKeyMenu("New window", "its number opens it · Esc cancels", items,
+		"new window: "+viewChoices()+" · 0 the code · Esc cancels")
 }
 
 // viewChoices is "1 Tracks · 2 Piano roll · …", the numbers Alt+v takes.
@@ -199,6 +205,7 @@ func viewChoices() string {
 // window (Alt held or not); anything else lets it go.
 func (a *App) viewKey(k key) {
 	a.awaiting, a.awaitBuf = "", ""
+	a.closeKeyMenu()
 	if k.kind == kRune && k.r == '0' {
 		a.openView(codePage) // the code again, in a window of its own
 		return

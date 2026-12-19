@@ -211,9 +211,9 @@ func (a *App) autoRowHit(y, w, i int) {
 
 // ---- the MIDI device ----------------------------------------------------------
 
-// vdKeyHit makes a key of the on-screen keyboard play its note.
-func (a *App) vdKeyHit(x, y int, r rune) {
-	a.onHit(x, y, 2, 1, func(e mouseEv) bool {
+// vdKeyArea makes the cells of a key of the keyboard play its note.
+func (a *App) vdKeyArea(x, y, w, h int, r rune) {
+	a.onHit(x, y, w, h, func(e mouseEv) bool {
 		if e.btn != mLeft {
 			return false
 		}
@@ -222,9 +222,9 @@ func (a *App) vdKeyHit(x, y int, r rune) {
 	})
 }
 
-// vdPadHit makes pad i's row hit it.
-func (a *App) vdPadHit(y, w, i int) {
-	a.onHit(0, y, w, 1, func(e mouseEv) bool {
+// vdPadArea makes the cells of pad i hit it; the right button chooses it.
+func (a *App) vdPadArea(x, y, w, h, i int) {
+	a.onHit(x, y, w, h, func(e mouseEv) bool {
 		switch e.btn {
 		case mLeft:
 			a.deviceKey(runeKey(rune('1' + i)))
@@ -233,6 +233,49 @@ func (a *App) vdPadHit(y, w, i int) {
 		default:
 			return false
 		}
+		return true
+	})
+}
+
+// vdFaderPick makes fader i's line of the list under the faders choose
+// it; the wheel moves it.
+func (a *App) vdFaderPick(y, w, i int) {
+	a.onHit(0, y, w, 1, func(e mouseEv) bool {
+		d := e.wheel()
+		if d == 0 && e.btn != mLeft && e.btn != mRight {
+			return false
+		}
+		a.vd.sel = vdPads + i
+		if d != 0 {
+			a.deviceKey(kk(upDown(d, kUp, kDown)))
+		}
+		return true
+	})
+}
+
+// vdFaderColumn makes a standing fader follow the mouse: its strip is fw
+// wide from x0, its column x, rows tall from top. A click on it sets it
+// there (the top is 127) and it follows the pointer; the wheel moves it.
+func (a *App) vdFaderColumn(i, x0, fw, x, top, rows int) {
+	a.onHit(x0, top, fw, rows+2, func(e mouseEv) bool {
+		d := e.wheel()
+		if d == 0 && e.btn != mLeft && e.btn != mRight {
+			return false
+		}
+		a.vd.sel = vdPads + i
+		switch {
+		case d != 0:
+			a.deviceKey(kk(upDown(d, kUp, kDown)))
+			return true
+		case e.btn == mRight || e.x < x-1 || e.x > x+1 || e.y >= top+rows:
+			return true // beside the fader, or on its number: chosen, not moved
+		}
+		set := func(y int) {
+			r := max(0, min(rows-1, y-top))
+			a.vdFader(i, ((rows-1-r)*127+(rows-1)/2)/(rows-1))
+		}
+		set(e.y)
+		a.startDrag(func(_, y int, _ bool) { set(y) })
 		return true
 	})
 }

@@ -18,6 +18,7 @@ func TestAltKTheMidiDeviceWritesTheMidiLines(t *testing.T) {
 	a.lineSnap = a.ed.Lines()
 	a.ed.row = 3
 	a.handleKey(key{kind: kRune, r: 'K', alt: true})
+	a.handleKey(rk('4')) // all together: the small device
 	if a.side != sideDevice || !a.tp.focus {
 		t.Fatalf("the pane: %v %v", a.side, a.tp.focus)
 	}
@@ -124,6 +125,7 @@ func TestAFaderOfTheDeviceIsLearnt(t *testing.T) {
 		t.Fatalf("not learning with no controller plugged in: %q", lastSaid(a))
 	}
 	a.handleKey(key{kind: kRune, r: 'K', alt: true})
+	a.handleKey(rk('4')) // all together: the small device
 	a.midiCC = make(chan midi.Message, 8)
 	hit(a, kRight, kRight, kUp)
 	if a.learning != "" || a.vdLearnt(a.vd.sel-vdPads) != "drums' level" && a.vdLearnt(a.vd.sel-vdPads) == "" {
@@ -148,6 +150,7 @@ func TestTheDeviceKeepsTheDelayLeast(t *testing.T) {
 	quickest = func() (string, bool) { return "lowlatency", false }
 	a := testApp()
 	a.handleKey(key{kind: kRune, r: 'K', alt: true})
+	a.handleKey(rk('4')) // all together: the small device
 	if !said(a, "a key is heard about 100 ms on, and the sound server's chunk of 21 ms after that: this computer has no quicker output") {
 		t.Errorf("with no quick output: %q", lastSaid(a))
 	}
@@ -202,6 +205,7 @@ func TestTheDeviceRecordsWhatIsPlayedAsATake(t *testing.T) {
 	a.ed = newEditor("// bpm 120\n// midi notes play lead\nlead: seq 60 _ 62 _ >> sawsynth 0.01 0.2 >> mul 0.3\n")
 	a.lineSnap = a.ed.Lines()
 	a.handleKey(key{kind: kRune, r: 'K', alt: true})
+	a.handleKey(rk('4')) // all together: the small device
 	beat := 0.0
 	a.vdBeat = func() float64 { return beat }
 	hit(a, 'r')
@@ -278,5 +282,96 @@ func TestTheDeviceRecordsWhatIsPlayedAsATake(t *testing.T) {
 	a.ed.Undo()
 	if strings.Contains(a.ed.Text(), "take 3") {
 		t.Error("one undo does not take the take back")
+	}
+}
+
+// Alt+K lists the MIDI devices; a number shows that one's window, and K
+// again the one last shown. Whichever is shown, every key still plays.
+func TestAltKChoosesAMidiDevice(t *testing.T) {
+	a := testApp()
+	a.ed = newEditor("// midi notes play lead\nlead: seq 60 >> sawsynth 0.01 0.1\n")
+	altK := key{kind: kRune, r: 'K', alt: true}
+	for i, want := range []vdView{vdKeyboard, vdPadGrid, vdFaderBank, vdAll} {
+		a.handleKey(altK)
+		if a.awaiting != "device" {
+			t.Fatalf("Alt+K asks %q", a.awaiting)
+		}
+		a.handleKey(rk(rune('1' + i)))
+		if a.vd.view != want || a.side != sideDevice || !a.tp.focus || a.awaiting != "" {
+			t.Fatalf("%d: view %d, side %d, focus %v, awaiting %q", i+1, a.vd.view, a.side, a.tp.focus, a.awaiting)
+		}
+		grid := strings.Join(a.drawText(120, 34), "\n")
+		if name := map[bool]string{true: "midi device", false: strings.ToLower(vdViews[i].title)}[want == vdAll]; !strings.Contains(strings.ToLower(grid), name) {
+			t.Errorf("%s is not named on its window:\n%s", vdViews[i].title, grid)
+		}
+		a.handleKey(rk('d')) // a letter plays in every window
+		if a.vd.lastKey != 'd' {
+			t.Errorf("%s: d played %q", vdViews[i].title, a.vd.lastKey)
+		}
+	}
+	a.vd.view = vdPadGrid
+	a.side = sideTracks
+	a.handleKey(altK)
+	a.handleKey(altK) // again: the one last shown
+	if a.side != sideDevice || a.vd.view != vdPadGrid {
+		t.Fatalf("Alt+K twice: side %d view %d", a.side, a.vd.view)
+	}
+	a.handleKey(altK)
+	a.handleKey(key{kind: kEsc})
+	if a.awaiting != "" {
+		t.Fatal("Esc left the question open")
+	}
+}
+
+// Each device's window takes the mouse: a piano key plays, a pad in the
+// grid is hit, a standing fader is set where it is clicked.
+func TestTheDeviceWindowsTakeClicks(t *testing.T) {
+	a := mouseApp(t, "lead: saw 55 >> mul 0.3\n")
+	a.vd.view = vdKeyboard
+	a.showDevice()
+	row, col := screenAt(t, a, "└──") // the piano's foot: its keys are above
+	mpress(a, 0, row-1, col+2)
+	if a.vd.lastKey != 'a' {
+		t.Fatalf("a click on the first white key played %q", a.vd.lastKey)
+	}
+	a.vd.view = vdPadGrid
+	row, col = screenAt(t, a, " 3 ")
+	a.vd.sel = 0
+	mpress(a, 0, row, col)
+	if a.vd.sel != 2 {
+		t.Fatalf("a click on pad 3 chose %d", a.vd.sel+1)
+	}
+	a.vd.view = vdFaderBank
+	row, col = screenAt(t, a, "●") // fader 1's knob, at 100
+	mpress(a, 0, row+3, col)
+	release(a, row+3, col)
+	if got := a.vd.faders[0]; got >= 100 || got < 40 {
+		t.Fatalf("a click three rows under the knob set fader 1 to %d", got)
+	}
+}
+
+// Alt+v and Alt+r take the same keys as before; with a screen up they list
+// their choices in a pop-up, and not along the bottom row.
+func TestChoicesAreAPopUp(t *testing.T) {
+	a := mouseApp(t, "lead: saw 55\n")
+	a.drawText(mouseW, mouseH) // a screen is up
+	a.handleKey(key{kind: kRune, r: 'r', alt: true})
+	if !a.menu.on || a.scr.Floating() == nil {
+		t.Fatal("Alt+r opened no pop-up")
+	}
+	if !a.menuMoves(key{kind: kDown}) || a.menuMoves(rk('3')) {
+		t.Error("↓ is Mint's on an open menu, and 3 is not")
+	}
+	a.handleKey(rk('3'))
+	if a.side != sideTools[2].side || a.menu.on || a.scr.Floating() != nil {
+		t.Fatalf("3 after Alt+r: side %d, menu %v", a.side, a.menu.on)
+	}
+	a.handleKey(key{kind: kRune, r: 'v', alt: true})
+	if !a.menu.on {
+		t.Fatal("Alt+v opened no pop-up")
+	}
+	a.handleKey(key{kind: kEsc})
+	if a.menu.on || a.awaiting != "" {
+		t.Fatal("Esc left the pop-up open")
 	}
 }

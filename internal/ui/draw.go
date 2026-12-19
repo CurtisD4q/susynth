@@ -296,11 +296,15 @@ func (a *App) sideLabelFor(side sidePane, v engine.View) (string, string) {
 		return "Log", "Alt+↑↓ scroll · Alt+l tracks"
 	case sideArrange, sideAutomation, sideDevice:
 		_, t := toolOf(side)
+		title := t.title
+		if side == sideDevice {
+			title = a.vdHeading() // the device shown: Keyboard, Pads, Faders
+		}
 		line := map[sidePane]func() string{sideArrange: a.arrangeLine, sideAutomation: a.autoTitle, sideDevice: a.deviceLine}[side]()
 		if a.tp.focus {
-			return t.title, line + " · Esc back"
+			return title, line + " · Esc back"
 		}
-		return t.title, line + " · Alt+c gives it the keys"
+		return title, line + " · Alt+c gives it the keys"
 	case sideMixer, sideSounds:
 		_, t := toolOf(side)
 		if a.tp.focus && side == sideMixer {

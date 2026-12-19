@@ -598,8 +598,18 @@ packs the song, its state and the samples it plays into one
 file.
 .SH THE MIDI DEVICE
 .B Alt+K
-puts a MIDI controller beside the code, with nothing plugged in: a keyboard,
-eight pads and eight faders. What it sends is MIDI, taken in as a controller's
+lists the MIDI devices in a pop-up, and a number puts that one beside the
+code with the keys:
+.B 1
+a keyboard (the letters as a piano),
+.B 2
+eight pads in a grid,
+.B 3
+eight faders standing up, or
+.B 4
+all three together as one small device. Alt+K twice shows the one last shown.
+They are one device shown four ways: in any of them every key works, and each
+takes the mouse. It is a MIDI controller with nothing plugged in. What it sends is MIDI, taken in as a controller's
 is, so the set's
 .B // midi
 lines and MIDI learn work with it.
@@ -760,8 +770,10 @@ What is beside the code: Tracks, the piano roll, the Mixer, the log, Sounds,
 Plug-ins, the arrangement, automation, the MIDI device, or nothing.
 .TP
 .BR Alt+K ", " Alt+A ", " Alt+W
-The MIDI device, the arrangement, automation (see above), each beside the code
-with the keys; Esc gives them back to the editor.
+The MIDI devices (then 1 to 4), the arrangement, automation (see above), each
+beside the code with the keys; Esc gives them back to the editor. Alt+K, Alt+r
+and Alt+v list their choices in a pop-up: the number chooses as it always
+did, and so do the arrows with Enter, or a click.
 .TP
 .BR Alt+y ", " Alt+U ", " Alt+D ", " Alt+q ", " Alt+d ", " Alt+z ", " Alt+Z
 Chords and scales, transposing, the groove, a note's level and length,

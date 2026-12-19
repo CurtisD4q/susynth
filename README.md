@@ -653,7 +653,14 @@ silences it and `Enter` puts the editor's cursor on its chain. `Esc` gives the k
 
 ### Change what the right-hand pane shows
 
-Press `Alt+r`, then:
+Press `Alt+r`: a pop-up lists the tools. Press a number (or move with `↑↓` and press Enter, or
+click one):
+
+![Alt+r: the tools that can be beside the code, in a pop-up](screenshots/menu.png)
+
+`Alt+v` (a new window) and `Alt+K` (the MIDI devices) list their choices the same way. The
+keys are the ones they always took; only where the list is shown has changed.
+
 
 | | |
 |---|---|
@@ -918,8 +925,22 @@ outside susynth-glicol is used.
 
 ### The MIDI device
 
-`Alt+K` puts a MIDI controller in the pane beside the code and gives it the keys: a
-keyboard, eight pads and eight faders. What it sends is MIDI, taken in where a real
+`Alt+K` lists the MIDI devices in a pop-up; a number shows that one beside the code and gives
+it the keys (`Alt+K` twice shows the one last shown):
+
+| key | device | its window |
+|---|---|---|
+| `1` | Keyboard | the letters as a piano, the key last played lit |
+| `2` | Pads | eight pads in a grid, each saying what it does |
+| `3` | Faders | eight faders standing up, and under them what each moves |
+| `4` | All together | keys, pads and faders in one small device |
+
+They are one device shown four ways: whichever window is up, every key still works (the letters
+play, `1`–`8` hit the pads, `↑↓` move the chosen fader), and each takes the mouse.
+
+![Alt+K's menu, and the keyboard, pads and faders each in its own window](screenshots/devices.png)
+
+It is a MIDI controller with nothing plugged in. What it sends is MIDI, taken in where a real
 controller's would be, so the set's `// midi` lines and MIDI learn work with it as they
 would with one (and a controller that is plugged in does the same as the device).
 
@@ -1409,7 +1430,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+,` / `Alt+.` | close / open a filter on the chain the cursor is in (`Alt+<` / `Alt+>`: big steps) |
 | `Ctrl+↑` / `Ctrl+↓` | nudge the number under the cursor (`Shift` for 10×). Or `Alt+↑` / `Alt+↓` |
 | `Alt+r` `0`–`9` | the right-hand pane: Tracks, piano roll, Mixer, log, Sounds, Plug-ins, the arrangement, automation, the MIDI device, or none |
-| `Alt+K` | the virtual MIDI device: a keyboard, pads and faders, with nothing plugged in |
+| `Alt+K` `1`–`4` | the MIDI devices, with nothing plugged in: a keyboard, pads, faders, or all together (`Alt+K` twice: the last one) |
 | `Alt+A` | the arrangement: the song's sections as a grid, to change with the arrow keys |
 | `Alt+W` | automation: a control's moves as a curve and its points |
 | `Alt+v` `1`–`4` | Tracks, the piano roll, the Mixer or the log in a new window |

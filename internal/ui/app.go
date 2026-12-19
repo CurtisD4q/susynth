@@ -178,6 +178,11 @@ type App struct {
 	sideps pageState
 	// ms is what the mouse is doing, and what can be clicked (mouse.go)
 	ms mouseState
+	// menu is the pop-up of keys that is open, if one is (keymenu.go)
+	menu struct {
+		on  bool
+		scr *mint.Screen // the screen it floats over
+	}
 
 	version string // the release, for the Help page ("" in tests)
 
@@ -805,7 +810,7 @@ func (a *App) altKey(k key) {
 	case k.r == 'D':
 		a.transpose(-1)
 	case k.r == 'K':
-		a.showDevice()
+		a.chooseDevice()
 	case k.r == 'A':
 		a.showArrange()
 	case k.r == 'W':

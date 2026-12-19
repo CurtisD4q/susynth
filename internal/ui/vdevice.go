@@ -44,8 +44,9 @@ var vdLengths = []float64{0.25, 0.5, 1, 2, 4}
 type vdevice struct {
 	octave   int // of the key a: 4 is middle C
 	velocity int
-	length   int // into vdLengths
-	sel      int // the pad (0-7) or fader (8-15) under the cursor
+	length   int    // into vdLengths
+	view     vdView // which device's window is shown (vdviews.go)
+	sel      int    // the pad (0-7) or fader (8-15) under the cursor
 	faders   [vdFaders]int
 	last     string // the last note played, to show
 	lastKey  rune
@@ -67,7 +68,7 @@ func (a *App) vdInit() {
 	if a.vd.started {
 		return
 	}
-	a.vd = vdevice{octave: 4, velocity: 100, length: 1, sel: vdPads, started: true, auto: a.vd.auto}
+	a.vd = vdevice{octave: 4, velocity: 100, length: 1, sel: vdPads, started: true, auto: a.vd.auto, view: a.vd.view}
 	for i := range a.vd.faders {
 		a.vd.faders[i] = 100
 	}
@@ -458,96 +459,15 @@ func (a *App) deviceLine() string {
 
 func (a *App) drawDevice(f *frame, w, h int) {
 	a.vdInit()
-	th := a.th
-	v := &a.vd
-	head := style{fg: th.Pane.fg, bg: th.Base.bg, bold: true}
-	set := glicol.Parse(a.ed.Text())
-	// the first row is under the pane's title bar, which says the same
-	f.text(0, 0, "MIDI DEVICE · "+a.deviceLine(), head, w)
-	length := strconv.FormatFloat(vdLengths[v.length], 'f', -1, 64)
-	f.text(0, 1, fmt.Sprintf("octave %d · velocity %d · held %s beats", v.octave, v.velocity, length), th.Muted, w)
-	// the keyboard: black keys above, white below, each with its letter
-	black := []rune("  w e   t y u   o p")
-	white := []rune("a s d f g h j k l ;")
-	for i, row := range [][]rune{black, white} {
-		y := 3 + i
-		if y >= h {
-			break
-		}
-		for x, r := range row {
-			if r == ' ' || 1+2*x >= w {
-				continue
-			}
-			st := style{fg: th.Text.fg, bg: th.Base.bg}
-			if i == 0 {
-				st.fg = th.Muted.fg
-			}
-			if r == v.lastKey { // one cell lit: reversed, which the pages do not take for the cursor's row
-				st = style{fg: th.Pane.fg, bg: th.Base.bg, bold: true, rev: true}
-			}
-			f.text(1+2*x, y, "["+string(r)+"]", st, 3)
-			a.vdKeyHit(1+2*x, y, r)
-		}
-	}
-	if 5 < h {
-		from, to := 12*(v.octave+1), 12*(v.octave+1)+len(vdKeys)-1
-		line := fmt.Sprintf(" %s to %s", noteName(max(from, 0)), noteName(min(to, 127)))
-		if v.last != "" {
-			line += " · last " + v.last
-		}
-		f.text(0, 5, line, th.Muted, w)
-	}
-	row := func(y, sel int, label, does string, bar int) {
-		if y >= h {
-			return
-		}
-		st := style{fg: th.Text.fg, bg: th.Base.bg}
-		if sel == v.sel && a.tp.focus {
-			st = th.CursorRow
-			f.fill(0, y, w, 1, st)
-		}
-		x := f.text(1, y, label, st, w-1)
-		if bar >= 0 {
-			const cells = 10
-			a.vdFaderHit(y, w, sel-vdPads, x+1, cells)
-		} else {
-			a.vdPadHit(y, w, sel)
-		}
-		if bar >= 0 {
-			const cells = 10
-			full := (bar*cells + 63) / 127
-			// a slider: the filled part bold in the pane's colour, the rest a muted line
-			x = f.text(x+1, y, strings.Repeat("━", full), style{fg: th.Pane.fg, bg: st.bg, bold: true}, w-x-1)
-			x = f.text(x, y, strings.Repeat("─", cells-full), style{fg: th.Muted.fg, bg: st.bg}, w-x)
-			x = f.text(x, y, fmt.Sprintf(" %3d", bar), style{fg: th.Pane.fg, bg: st.bg}, w-x)
-		}
-		ds := style{fg: th.Muted.fg, bg: st.bg}
-		if does != "" && does != "—" {
-			ds.fg = st.fg
-		}
-		f.text(x+2, y, does, ds, w-x-2)
-	}
-	if 7 < h {
-		f.text(0, 7, "PADS", head, w)
-	}
-	for i := 0; i < vdPads; i++ {
-		does := "—"
-		if m, ok := vdMapOf(set, i); ok {
-			does = m.Text()
-		}
-		row(8+i, i, fmt.Sprintf("%d", i+1), does, -1)
-	}
-	if 17 < h {
-		f.text(0, 17, "FADERS", head, w)
-	}
-	for i := 0; i < vdFaders; i++ {
-		does := "—"
-		if m, ok := vdMapOf(set, vdPads+i); ok {
-			does = m.Text()
-		} else if t := a.vdLearnt(i); t != "" {
-			does = t + " (learnt)"
-		}
-		row(18+i, vdPads+i, fmt.Sprintf("%d", i+1), does, v.faders[i])
+	switch a.vd.view {
+	case vdKeyboard:
+		a.drawKeyboard(f, w, h)
+	case vdPadGrid:
+		a.drawPadGrid(f, w, h)
+	case vdFaderBank:
+		a.drawFaderBank(f, w, h)
+	default:
+		a.drawDeviceAll(f, w, h)
 	}
 }
 
