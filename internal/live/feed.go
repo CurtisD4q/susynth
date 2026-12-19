@@ -32,6 +32,7 @@ type feed struct {
 	// whatever waitBar says (a section in another key begins on the bar)
 	barOnce bool
 	joined  [][]float32       // the chains of a block Glicol begins afresh in
+	byHand  [][2]float64      // notes played by hand, and how loud, for the next block
 	clear   bool              // forget the code and start the clock again, before the next block
 	code    *string           // new code for the next block
 	parts   []string          // that code, as each engine is to have it (glicol.Split)
@@ -227,6 +228,26 @@ func (f *feed) restartOn(r *restart) {
 	f.mu.Lock()
 	f.again = r
 	f.mu.Unlock()
+}
+
+// liveNote plays a MIDI note by hand on the chains the code has voices
+// for (glicol.Voiced), from the next block.
+func (f *feed) liveNote(note, level float64) {
+	f.mu.Lock()
+	if len(f.byHand) < 32 {
+		f.byHand = append(f.byHand, [2]float64{note, level})
+	}
+	f.mu.Unlock()
+}
+
+// liveBuses is how many notes played by hand Glicol can sound at once.
+func (f *feed) liveBuses() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.vm == nil {
+		return 0
+	}
+	return f.vm.LiveBuses()
 }
 
 // setCodeAtBar is setCode for code Glicol is to take in on its next bar
@@ -509,6 +530,10 @@ func (f *feed) prepare() error {
 		}
 		f.clock, f.steps, f.nextSteps, f.anchors = 0, nil, nil, nil
 	}
+	for _, n := range f.byHand {
+		f.vm.LiveNote(n[0], n[1])
+	}
+	f.byHand = f.byHand[:0]
 	// code to be taken in on the bar is waited for until it is in
 	if f.barOnce && f.code == nil && f.nextSteps == nil {
 		f.barOnce = false

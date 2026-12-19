@@ -2,6 +2,7 @@ package live
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
@@ -62,6 +63,13 @@ func (s *Seq) MidiIn(kind string, ch int, vals []int) {
 		for _, chain := range plays {
 			s.Eng.LiveNote(chain, float64(vals[0]), float64(vals[1])/127, beats*60/s.Eng.BPM())
 		}
+		// and on Glicol's own synths, the voices the code was given
+		s.mu.Lock()
+		voiced := s.given != nil && len(s.given.voices) > 0
+		s.mu.Unlock()
+		if voiced {
+			s.feed.liveNote(float64(vals[0]), float64(vals[1])/127)
+		}
 	}
 	for _, m := range maps {
 		if m.Bad != "" || m.CC != cc || m.Number != vals[0] || (m.Channel != 0 && m.Channel != ch) {
@@ -105,6 +113,14 @@ func (s *Seq) SetLiveLength(beats float64) {
 	s.mu.Lock()
 	s.liveBeats = beats
 	s.mu.Unlock()
+}
+
+// Voiced reports whether the chain was given voices for the notes played
+// by hand when the code last ran: Glicol's own synth sounds them.
+func (s *Seq) Voiced(chain string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.given != nil && slices.Contains(s.given.voices, chain)
 }
 
 // midiSaid says why what a MIDI note or control asked of the song was not

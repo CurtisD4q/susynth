@@ -698,7 +698,7 @@ var helpLines = []helpLine{
 	{key: "// midi cc 74 sets ~cut 200 4000", text: "a knob on the MIDI input moves a number in the code (also: // midi note 36 next section · toggles CHAIN · hold)"},
 	{key: "// link bpm 128", text: "the Link session's tempo for everyone, when the set runs; // bpm link: the set plays at the session's tempo"},
 	{key: "// section verse 8 bars: drums bass", text: "a song: its sections play in turn, each with the chains it names (all: every one), the rest silent; // song repeat goes round again"},
-	{key: "// midi notes play keys", text: "the notes played on the MIDI device (Alt+K), or a controller, are the chain's: heard on a chain that plays a plug-in or an sfz instrument"},
+	{key: "// midi notes play keys", text: "the notes played on the MIDI device (Alt+K), or a controller, are the chain's, up to four at once: on Glicol's own synth, drum or sp, through the chain's effects, or on the plug-in or sfz instrument the chain plays"},
 	{key: "// midi cc 20 level drums", text: "a fader is a chain's level (100 is the chain as it is), or with filter in place of level its filter (127 is open); the device's faders are cc 20 to 27, its pads notes 36 to 43"},
 	{key: "// chorus tempo 132", text: "a section's own tempo, under its // section line: it begins on the section's bar line, to the sample, and the next section is back at the set's (or its own). Glicol begins its bar afresh there, so a slow sin starts again and an echo inside a chain is cut; the built-in effects and buses ring on"},
 	{key: "// chorus key +3", text: "a section's own key: every note of a seq or a choose is moved that many semitones while it plays (-24 to +24); drums and samples stay as they are"},

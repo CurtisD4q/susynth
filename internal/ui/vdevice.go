@@ -122,7 +122,9 @@ func (a *App) vdNote(r rune) {
 		case "":
 			silent = append(silent, p.Chain+" is not playing (run the set again)")
 		case "glicol":
-			silent = append(silent, p.Chain+" is one of Glicol's own synths, which the keys do not sound yet: a chain that plays a plug-in or an sfz instrument does")
+			if !a.seq.Voiced(p.Chain) {
+				silent = append(silent, p.Chain+" does not sound the keys (the log says why): a seq into a synth, a drum or sp does, and so does a chain that plays a plug-in or an sfz instrument")
+			}
 		}
 	}
 	if len(silent) > 0 {

@@ -1073,12 +1073,22 @@ FADERS
 | `Enter` | say what the pad or fader does; it writes the `// midi` line |
 | `Esc` | keys back to the editor |
 
-**What the keys play.** `// midi notes play keys` above a chain makes the notes played
-that chain's, while the set runs. They are heard on a chain that plays a plug-in or an
-SFZ instrument (`// keys plays sfz piano`), as hard as you play them, and are on the
-piano roll and sent to the MIDI output. A chain of Glicol's own synths does not sound
-them yet: Glicol has no way in for a note from outside, and that is the next thing to
-be built.
+**What the keys play.** `// midi notes play lead` above a chain makes the notes played
+that chain's, while the set runs, as hard as you play them. Up to four sound together.
+They are on the piano roll and are sent to the MIDI output.
+
+* A chain of Glicol's own (`seq … >> sawsynth 0.01 0.2 >> lpf …`, a drum, or `sp`) is
+  given four more voices of its synth in the code Glicol takes, through the chain's own
+  effects, beside the notes its `seq` plays. Your file keeps its one comment and is still
+  the Glicol you wrote. A note sounds for as long as its synth does (its attack and
+  decay): Glicol's synths have no key to hold. With `// glicol: 0.13.5` it works the same.
+* A chain that plays a plug-in or an SFZ instrument (`// keys plays sfz piano`) is played
+  on that instrument, held for the length chosen with `b` and `n`.
+
+How soon a key is heard: Glicol takes the note with its next block of sound, under 3 ms.
+The program itself makes sound about a tenth of a second ahead of the speakers, so
+that is the delay you hear; with the low-latency output (in use while **Audio input**
+is on, and set by **Low-latency buffer** in Settings) it is about 40 to 60 ms.
 
 **What the pads and faders do** is what the set says, in lines `Enter` writes for you:
 

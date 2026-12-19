@@ -47,6 +47,10 @@ type given struct {
 	id      int
 	// key is the key the code Glicol was last given is in
 	key int
+	// voices are the chains given voices for notes played by hand
+	// (glicol.Voiced), buses to each
+	voices []string
+	buses  int
 }
 
 func because(why string) string {
@@ -60,7 +64,8 @@ func because(why string) string {
 // notes moved, then the set's swing and humanise at that tempo.
 func (g *given) variant(key int, bpm float64) string {
 	code, _ := glicol.Keyed(g.code, key)
-	return glicol.Grooved(code, bpm)
+	code, _ = glicol.Voiced(glicol.Grooved(code, bpm), g.voices, g.buses)
+	return code
 }
 
 // sectionNow is the key and the tempo of the section that code's song has

@@ -67,6 +67,13 @@ type VM struct {
 	fixed                                                      bool // hpf and lpf as fixed (Update)
 	tapsPtr, noteCount, notesPtr, voicesPtr, voicesLen         api.Function
 	inputPtr, send                                             api.Function
+	// notes played by hand: where they are written (nil in an engine
+	// built before it had the buses), how many buses, those waiting for
+	// the next block, and the bus the next note takes
+	livePtr  api.Function
+	liveN    int
+	liveWait []liveNote
+	liveNext int
 
 	// input, when set, gives each block's input (interleaved stereo, one
 	// block of frames) for ~input; planar is the block as Glicol takes it
@@ -198,6 +205,13 @@ func New(ctx context.Context, o Options) (*VM, error) {
 		if *f = mod.ExportedFunction(name); *f == nil {
 			rt.Close(ctx)
 			return nil, fmt.Errorf("glicol engine has no %s", name)
+		}
+	}
+	if v.livePtr = mod.ExportedFunction("gl_live"); v.livePtr != nil {
+		if n := mod.ExportedFunction("gl_live_count"); n != nil {
+			if r, err := n.Call(ctx); err == nil {
+				v.liveN = int(r[0])
+			}
 		}
 	}
 	if _, err := mod.ExportedFunction("gl_init").Call(ctx, uint64(o.SampleRate), api.EncodeF32(float32(o.BPM)), uint64(o.Seed)); err != nil {
@@ -401,6 +415,11 @@ func (v *VM) next() error {
 			return err
 		}
 	}
+	if len(v.liveWait) > 0 {
+		if err := v.writeLive(); err != nil {
+			return err
+		}
+	}
 	r, err := v.process.Call(v.ctx)
 	if err != nil {
 		return err
@@ -474,6 +493,56 @@ func (v *VM) writeInput() error {
 	if !v.mod.Memory().Write(uint32(p[0]), v.planar) {
 		return errors.New("glicol engine took no input")
 	}
+	return nil
+}
+
+// liveNote is a note played by hand, waiting for the next block.
+type liveNote struct {
+	note, level float64
+}
+
+// LiveBuses is how many notes played by hand can sound at once: 0 in an
+// engine that takes none. Code plays bus k (from 1) as ~midi_noteK, at the
+// level ~midi_levelK.
+func (v *VM) LiveBuses() int { return v.liveN }
+
+// LiveNote plays a MIDI note by hand, from the next block Glicol makes, as
+// loud as level (0 to 1): on the next of the buses in turn, so that as
+// many notes as there are buses sound together. It reports whether the
+// engine takes such notes.
+func (v *VM) LiveNote(note, level float64) bool {
+	if v.liveN == 0 {
+		return false
+	}
+	if len(v.liveWait) < 4*v.liveN {
+		v.liveWait = append(v.liveWait, liveNote{note, level})
+	}
+	return true
+}
+
+// writeLive puts the notes waiting where Glicol reads them: each on its
+// bus's first frame, the bus's level written through the block.
+func (v *VM) writeLive() error {
+	p, err := v.livePtr.Call(v.ctx)
+	if err != nil {
+		return err
+	}
+	base := uint32(p[0])
+	mem := v.mod.Memory()
+	level := make([]byte, 4*v.block)
+	for _, n := range v.liveWait {
+		bus := v.liveNext
+		v.liveNext = (v.liveNext + 1) % v.liveN
+		lv := math.Float32bits(float32(max(0, min(n.level, 1))))
+		for i := 0; i < v.block; i++ {
+			level[4*i], level[4*i+1], level[4*i+2], level[4*i+3] = byte(lv), byte(lv>>8), byte(lv>>16), byte(lv>>24)
+		}
+		mark := float32(math.Pow(2, (n.note-60)/12))
+		if !mem.WriteFloat32Le(base+uint32(4*bus*v.block), mark) || !mem.Write(base+uint32(4*(v.liveN+bus)*v.block), level) {
+			return errors.New("glicol engine took no note")
+		}
+	}
+	v.liveWait = v.liveWait[:0]
 	return nil
 }
 

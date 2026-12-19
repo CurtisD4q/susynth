@@ -863,6 +863,30 @@ func (s *Seq) run(id int, code string) {
 			played = keyed
 		}
 	}
+	// the chains that play the notes that come in by MIDI, on Glicol's own
+	// synths, are given voices for them
+	var voices []string
+	buses := s.feed.liveBuses()
+	if mine := glicol.PlayedByGlicol(code); len(mine) > 0 && buses > 0 {
+		v, skipped := glicol.Voiced(played, mine, buses)
+		for _, name := range mine {
+			if why, no := skipped[name]; no {
+				s.note(Note{Kind: "log", RunID: id, Text: "midi: the notes played are not heard on " + name + ": " + why})
+			} else {
+				voices = append(voices, name)
+			}
+		}
+		if v != played {
+			if err := s.try(v, samples, true); err != nil {
+				s.note(Note{Kind: "log", Warn: true, RunID: id, Text: "midi: Glicol would not take the voices for the notes played, so they are not heard: " + firstLine(err.Error())})
+				voices = nil
+			} else {
+				played = v
+			}
+		}
+	} else if len(mine) > 0 {
+		s.note(Note{Kind: "log", RunID: id, Text: "midi: this Glicol takes no notes played by hand, so they are heard only on chains that play a plug-in or an sfz instrument"})
+	}
 	if link == nil && (says || secBPM > 0 || own) && bpmNow != s.Eng.BPM() {
 		s.Eng.SetBPM(bpmNow)
 	}
@@ -870,7 +894,7 @@ func (s *Seq) run(id int, code string) {
 	s.Eng.SetBPMAt(0, 0)
 	s.feed.setBPM(s.Eng.BPM())
 	s.mu.Lock()
-	s.given = &given{code: glCode, samples: samples, back: back, id: id, key: key}
+	s.given = &given{code: glCode, samples: samples, back: back, id: id, key: key, voices: voices, buses: buses}
 	s.mu.Unlock()
 	s.mu.Lock()
 	was, waits := s.running, ""

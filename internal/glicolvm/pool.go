@@ -121,6 +121,19 @@ func (p *Pool) SetBPM(bpm float64) error {
 
 // SetInput gives the first engine the audio input: the chains that play
 // it are its (glicol.Split).
+// LiveNote is VM.LiveNote for every engine: the chain that plays the notes
+// is in one of them.
+func (p *Pool) LiveNote(note, level float64) bool {
+	took := false
+	for _, vm := range p.vms {
+		took = vm.LiveNote(note, level) || took
+	}
+	return took
+}
+
+// LiveBuses is VM.LiveBuses: the same for every engine.
+func (p *Pool) LiveBuses() int { return p.vms[0].LiveBuses() }
+
 func (p *Pool) SetInput(in func(dst []float32)) { p.vms[0].SetInput(in) }
 
 // Update gives each engine its part of the code (glicol.Split: one part an
