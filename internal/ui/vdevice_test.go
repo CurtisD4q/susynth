@@ -247,7 +247,9 @@ func TestTheDeviceRecordsWhatIsPlayedAsATake(t *testing.T) {
 	a.recNote(50, 110)
 	beat = 17
 	hit(a, 'r') // r again stops, as Space does
-	if !strings.Contains(a.ed.Text(), "// lead take 2 vel 110\n") || !strings.Contains(a.ed.Text(), "// lead vel 110\n") || !strings.Contains(a.ed.Text(), "\nlead: seq 50 _ _ _") || !said(a, "1 note fell on a step another had") {
+	if text := a.ed.Text(); !strings.Contains(text, "// lead take 2 vel 100\n") || !strings.Contains(text, "// lead vel 100\n") ||
+		!strings.Contains(text, "\nlead: seq 48 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ >> sawsynth 0.01 0.2 >> add ~leadv2 >> mul 0.3\n~leadv2: seq 50 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ >> sawsynth 0.01 0.2\n") ||
+		!said(a, "take 2: 1 bar, 2 notes on sixteenths") || !said(a, "its chords are in 1 ~chain") || len(glicol.Mistakes(text)) != 0 {
 		t.Fatalf("the second take:\n%s\n(said %q)", a.ed.Text(), lastSaid(a))
 	}
 	// between the takes
@@ -256,12 +258,12 @@ func TestTheDeviceRecordsWhatIsPlayedAsATake(t *testing.T) {
 		t.Errorf(",: %q", lastSaid(a))
 	}
 	hit(a, ',')
-	if !strings.Contains(a.ed.Text(), "\nlead: seq 60 _ 62 _ >> sawsynth") || strings.Contains(a.ed.Text(), "// lead vel") || !said(a, "the notes it had before the takes (1 of 3)") {
+	if !strings.Contains(a.ed.Text(), "\nlead: seq 60 _ 62 _ >> sawsynth 0.01 0.2 >> mul 0.3\n") || strings.Contains(a.ed.Text(), "// lead vel") || strings.Contains(a.ed.Text(), "~leadv") || !said(a, "the notes it had before the takes (1 of 3)") {
 		t.Errorf(", again: %q", lastSaid(a))
 	}
 	hit(a, ',')
-	if !strings.Contains(a.ed.Text(), "\nlead: seq 50 _ _ _") {
-		t.Errorf("round to the last:\n%s", a.ed.Text())
+	if !strings.Contains(a.ed.Text(), "\nlead: seq 48 _ _ _") || !strings.Contains(a.ed.Text(), ">> add ~leadv2 >> mul 0.3\n~leadv2: seq 50 _ ") {
+		t.Errorf("round to the last, and its chord:\n%s", a.ed.Text())
 	}
 	hit(a, '.')
 	if !strings.Contains(a.ed.Text(), "\nlead: seq 60 _ 62 _ >> sawsynth") {

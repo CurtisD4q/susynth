@@ -122,8 +122,8 @@ func TestTheSongsWiringGoesInItsSoundFile(t *testing.T) {
 	a.recNote(67, 90)
 	beat = 11.9
 	hit(a, ' ')
-	has("a take", "take lead 1 · 1 note over 1 bar · MIDI device · 2026-12-20 14:02 · in use")
-	if !strings.Contains(a.ed.Text(), "lead: seq 67") {
+	has("a take", "take lead 1 · 2 notes over 1 bar · MIDI device · 2026-12-20 14:02 · in use")
+	if !strings.Contains(a.ed.Text(), "lead: seq 64") || !strings.Contains(a.ed.Text(), "~leadv2: seq 67") {
 		t.Errorf("the take's notes are the set's:\n%s", a.ed.Text())
 	}
 	a.stepTake(-1) // back to the notes it had before
@@ -131,7 +131,7 @@ func TestTheSongsWiringGoesInItsSoundFile(t *testing.T) {
 		t.Errorf("no logged take is in use now:\n%s", sound())
 	}
 	a.stepTake(1)
-	has("the take again", "take lead 1 · 1 note over 1 bar · MIDI device · 2026-12-20 14:02 · in use")
+	has("the take again", "take lead 1 · 2 notes over 1 bar · MIDI device · 2026-12-20 14:02 · in use")
 	if probs, _ := a.sound.Check(); len(probs) != 0 || len(a.sound.Takes) != 1 {
 		t.Errorf("the file written should read back clean: %v %+v", probs, a.sound.Takes)
 	}

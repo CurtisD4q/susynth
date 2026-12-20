@@ -23,6 +23,21 @@ import (
 // The notes stay in the chain itself, before its synth: Glicol says which
 // notes a chain plays, for the piano roll and each note's level, only of a
 // seq with its synth after it.
+//
+// A seq plays one note at a time, so a chord (notes played on one step)
+// is written as the chord helper writes one: the chain keeps the first
+// note of each step, and each further note is in a ~chain of its own with
+// the chain's synth, added to the chain after its synth:
+//
+//	// lead take 2: seq 60 _ 62 _ | seq 64 _ _ _ | seq 67 _ _ _
+//	lead: seq 60 _ 62 _ >> sawsynth 0.01 0.2 >> add ~leadv2 >> add ~leadv3 >> mul 0.3
+//	~leadv2: seq 64 _ _ _ >> sawsynth 0.01 0.2
+//	~leadv3: seq 67 _ _ _ >> sawsynth 0.01 0.2
+//
+// The take's comment has its voices with | between them. What is said of
+// levels and lengths (vel, len) is said of the chain's own notes, the
+// first of each step: Glicol turns up and down what is heard, and a
+// ~chain is not heard by itself.
 
 var (
 	keptTake = regexp.MustCompile(`^\s*//\s*([a-z][a-z0-9_]*)\s+take\s+([0-9]+)\s*:\s*(\S.*?)\s*$`)
@@ -52,13 +67,25 @@ func TakeBars(beats float64) int {
 	return bars
 }
 
+// TakeVoices is the most notes of one step a take keeps: a chord of four.
+const TakeVoices = 4
+
+// voiceSep parts a take's voices where its notes are written on one line.
+const voiceSep = " | "
+
 // TakeSeq writes notes played over so many bars as a seq, each note on
-// the nearest sixteenth: the code after a chain's name, and each note's
-// velocity in the seq's order. Glicol's seq plays one note at a time: of
-// two on one step the later is kept, and lost says how many went.
+// the nearest sixteenth: the code after a chain's name, and the velocity
+// of each note of that seq in its order. Glicol's seq plays one note at a
+// time, so notes that fall on one step are a chord: the first played is
+// the seq's, and each further one goes in a seq of its own, written after
+// the first with | between (AddTake makes a ~chain of each). A take with
+// no two notes on a step is one seq, as it always was. lost says how many
+// notes went: a note played twice on a step, and those past a chord of
+// TakeVoices.
 func TakeSeq(notes []HandNote, bars int) (code string, vel []int, lost int) {
 	steps := TakeSteps * bars
-	at := make([]*HandNote, steps)
+	at := make([][]*HandNote, steps)
+	voices := 1
 	for i := range notes {
 		n := &notes[i]
 		if n.Note < 0 || n.Note > 127 {
@@ -68,24 +95,43 @@ func TakeSeq(notes []HandNote, bars int) (code string, vel []int, lost int) {
 		if k < 0 {
 			k += steps
 		}
-		if at[k] != nil {
+		if len(at[k]) >= TakeVoices || slices.ContainsFunc(at[k], func(o *HandNote) bool { return o.Note == n.Note }) {
 			lost++
+			continue
 		}
-		at[k] = n
+		at[k] = append(at[k], n)
+		voices = max(voices, len(at[k]))
 	}
-	words := make([]string, steps)
-	for k, n := range at {
-		words[k] = "_"
-		if n != nil {
-			words[k] = strconv.Itoa(n.Note)
-			vel = append(vel, max(1, min(n.Velocity, 127)))
-		}
-	}
-	code = "seq " + strings.Join(words, " ")
+	speed := ""
 	if bars > 1 {
-		code = "speed " + strconv.FormatFloat(1/float64(bars), 'f', -1, 64) + " >> " + code
+		speed = "speed " + strconv.FormatFloat(1/float64(bars), 'f', -1, 64) + " >> "
 	}
-	return code, vel, lost
+	var out []string
+	for v := 0; v < voices; v++ {
+		words := make([]string, steps)
+		for k, ns := range at {
+			words[k] = "_"
+			if v < len(ns) {
+				words[k] = strconv.Itoa(ns[v].Note)
+				if v == 0 {
+					vel = append(vel, max(1, min(ns[v].Velocity, 127)))
+				}
+			}
+		}
+		out = append(out, speed+"seq "+strings.Join(words, " "))
+	}
+	return strings.Join(out, voiceSep), vel, lost
+}
+
+// TakeNotes is how many notes a take's code (TakeSeq's) plays in all.
+func TakeNotes(code string) int {
+	n := 0
+	for _, w := range strings.Fields(code) {
+		if _, err := strconv.Atoi(w); err == nil {
+			n++
+		}
+	}
+	return n
 }
 
 // played is a chain as takes see it: the nodes that give it notes, the
@@ -95,6 +141,27 @@ type playedChain struct {
 	source []string // the nodes before the synth
 	rest   string   // the first line from its synth on, with its comment
 	whole  bool     // the source is all on the first line
+	synth  string   // its synth, as written
+	after  []string // the nodes after the synth, but for the chord voices added there
+	tail   string   // the first line's comment, with the space before it
+	voices []string // the chord voices added after the synth (~leadv2 …), in order
+}
+
+// voiceName is the ~chain of voice v (from 2) of a chord in the chain
+// called name.
+func voiceName(name string, v int) string { return "~" + name + "v" + strconv.Itoa(v) }
+
+// voiceAdd is the chain a node adds, if the node is a chord voice of the
+// chain called name being added (add ~leadv2).
+func voiceAdd(name, node string) (string, bool) {
+	f := strings.Fields(node)
+	if len(f) != 2 || f[0] != "add" || !strings.HasPrefix(f[1], "~"+name+"v") {
+		return "", false
+	}
+	if _, err := strconv.Atoi(f[1][len(name)+2:]); err != nil {
+		return "", false
+	}
+	return f[1], true
 }
 
 func (s *Set) playedChain(name string) (playedChain, error) {
@@ -118,6 +185,17 @@ func (s *Set) playedChain(name string) (playedChain, error) {
 			}
 			p.rest = strings.TrimLeft(strings.Join(parts[i:], ">>"), " \t") + first[len(body):]
 			p.whole = true
+			p.synth, p.tail = strings.TrimSpace(n), first[len(body):]
+			if t := strings.TrimRight(body, " \t"); len(t) < len(body) {
+				p.tail = body[len(t):] + p.tail
+			}
+			for _, o := range parts[i+1:] {
+				if v, is := voiceAdd(name, o); is {
+					p.voices = append(p.voices, v)
+				} else if strings.TrimSpace(o) != "" {
+					p.after = append(p.after, strings.TrimSpace(o))
+				}
+			}
 			return p, nil
 		}
 		p.source = append(p.source, strings.TrimSpace(n))
@@ -163,7 +241,7 @@ func (s *Set) PlayedTakes(name string) (takes []KeptTake, now int) {
 	now = -1
 	has := ""
 	if p, err := s.playedChain(name); err == nil {
-		has = strings.Join(p.source, " >> ")
+		has = s.notesNow(p)
 	}
 	for _, n := range order {
 		takes = append(takes, *byN[n])
@@ -172,6 +250,30 @@ func (s *Set) PlayedTakes(name string) (takes []KeptTake, now int) {
 		}
 	}
 	return takes, now
+}
+
+// notesNow is the notes the chain has, as a take keeps them: what is
+// before its synth, and after it, with | between, what is before the
+// synth of each chord voice added to it.
+func (s *Set) notesNow(p playedChain) string {
+	out := []string{strings.Join(p.source, " >> ")}
+	for _, v := range p.voices {
+		c, ok := s.Chain(v)
+		if !ok {
+			continue
+		}
+		body := stripComment(s.Lines[c.First-1])
+		nodes := strings.Split(body[strings.Index(body, ":")+1:], ">>")
+		var src []string
+		for _, n := range nodes {
+			if f := strings.Fields(n); len(f) > 0 && playable[f[0]] {
+				break
+			}
+			src = append(src, strings.TrimSpace(n))
+		}
+		out = append(out, strings.Join(src, " >> "))
+	}
+	return strings.Join(out, voiceSep)
 }
 
 // said is what the set says of the levels (KindVel) or lengths (KindLen)
@@ -189,7 +291,50 @@ func (s *Set) said(kind Kind, name string) string {
 // giveNotes has the chain play notes, with what is said of their levels
 // and lengths ("" for nothing).
 func (r *Rewrite) giveNotes(p playedChain, name, notes, vel, length string) {
-	r.SetLine(p.c.First, name+": "+notes+" >> "+p.rest)
+	voices := strings.Split(notes, voiceSep)
+	if len(voices) == 1 && len(p.voices) == 0 {
+		r.SetLine(p.c.First, name+": "+notes+" >> "+p.rest) // no chord, before or now: the line as it was but for its notes
+	} else {
+		// the chain keeps the first voice; each other is a ~chain with the
+		// chain's synth, added to it after its synth, so what follows the
+		// synth shapes the whole chord
+		line := name + ": " + strings.TrimSpace(voices[0]) + " >> " + p.synth
+		var chains []string
+		for i, v := range voices[1:] {
+			vn := voiceName(name, i+2)
+			line += " >> add " + vn
+			chains = append(chains, vn+": "+strings.TrimSpace(v)+" >> "+p.synth)
+		}
+		for _, a := range p.after {
+			line += " >> " + a
+		}
+		r.SetLine(p.c.First, line+p.tail)
+		// the voices' own chains: those there are written over or taken
+		// out, the rest go under the chain
+		var add []string
+		for i, text := range chains {
+			if c, ok := r.set.Chain(voiceName(name, i+2)); ok {
+				r.SetLine(c.First, text)
+				for n := c.First + 1; n <= c.Last; n++ {
+					r.Delete(n)
+				}
+			} else {
+				add = append(add, text)
+			}
+		}
+		for i := len(chains) + 2; ; i++ {
+			c, ok := r.set.Chain(voiceName(name, i))
+			if !ok {
+				break
+			}
+			for n := c.First; n <= c.Last; n++ {
+				r.Delete(n)
+			}
+		}
+		if len(add) > 0 {
+			r.after(p.c.Last, add...)
+		}
+	}
 	for _, say := range []struct {
 		kind Kind
 		text string
@@ -226,7 +371,7 @@ func (s *Set) AddTake(name, seq string, vel []int, lenSteps float64) (*Rewrite, 
 	}
 	n := 1
 	if len(takes) == 0 {
-		keep(0, strings.Join(p.source, " >> "), s.said(KindVel, name), s.said(KindLen, name))
+		keep(0, s.notesNow(p), s.said(KindVel, name), s.said(KindLen, name))
 	} else {
 		n = takes[len(takes)-1].N + 1
 	}

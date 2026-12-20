@@ -1104,8 +1104,31 @@ itself at eight). How hard you played each note is its `vel` line; on a chain th
 a plug-in or an SFZ instrument, the length chosen with `b` and `n` is its `len` line.
 Every take is kept in a comment above the chain, with the notes the chain had before
 the first (take 0), and `,` and `.` go from one to the next: the chain is given that
-take's notes. `^Z` takes a take back. A `seq` plays one note at a time, so of two notes
-played on the same sixteenth the later is kept, and the device says how many went.
+take's notes. `^Z` takes a take back.
+
+**A chord keeps all its notes.** A `seq` plays one note at a time, so notes played on the
+same sixteenth are written as the chord helper (`Alt+y`) writes a chord: the chain keeps the
+first note of each step, and each further note is in a `~chain` of its own with the chain's
+synth, added to the chain after its synth, so what follows the synth (a filter, the level)
+shapes the whole chord:
+
+```
+// lead take 2: seq 60 _ 62 _ … | seq 64 _ _ _ … | seq 67 _ _ _ …
+// lead take 2 vel 100 70
+// lead vel 100 70
+lead: seq 60 _ 62 _ … >> sawsynth 0.01 0.2 >> add ~leadv2 >> add ~leadv3 >> mul 0.3
+~leadv2: seq 64 _ _ _ … >> sawsynth 0.01 0.2
+~leadv3: seq 67 _ _ _ … >> sawsynth 0.01 0.2
+```
+
+The take's comment has its voices with `|` between them, and `,` and `.` put the `~chains`
+in and take them out as they go between takes. A plug-in or SFZ instrument the chain plays
+is given every note of the chord. A take with no two notes on a step is written as one
+`seq`, as before. A chord is up to four notes; a note played twice on a step, or a fifth
+note of a chord, is left out, and the device says how many went. The `vel` and `len` lines
+are of the chain's own notes, the first of each step: the chord's other notes are as loud
+and as long as the chain's synth makes them, since Glicol turns up and down only what is
+heard and a `~chain` is not heard by itself.
 
 ![A take written into the set: take 0 is the notes the lead had, take 1 the eight notes played on the device, on eighths over two bars, with how hard each was played, and the lead plays take 1](screenshots/take.png)
 
@@ -2078,8 +2101,8 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
   scales are written by `Alt+y`, and `Alt+e` runs the cursor's chain alone.
   Send buses, sidechain, sections, recording and fitting samples are here as comments.
 * **Notes played by hand** on Glicol's own synths last as long as the synth's attack and
-  decay: Glicol has no key to hold. Four sound at once. A take is written one note to a
-  sixteenth, so a chord played into a take keeps its last note.
+  decay: Glicol has no key to hold. Four sound at once. In a take, a chord's notes past
+  its first have no level or length of their own (`vel` and `len` are the first note's).
 * **A bounce** is made again each time the set starts.
 * **Plug-ins:** CLAP on Linux and macOS, VST3 on Linux. A plug-in's own window (its GUI) is
   not opened: it is driven from comments and its page, whose curves are sketches from its

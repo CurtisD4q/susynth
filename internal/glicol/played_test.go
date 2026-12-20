@@ -8,13 +8,26 @@ import (
 func TestWhatIsPlayedIsWrittenAsATake(t *testing.T) {
 	// each note on its nearest sixteenth; one played just before the end is the first step
 	notes := []HandNote{{0.02, 60, 100}, {0.98, 64, 80}, {1.6, 67, 127}, {3.95, 72, 50}, {1.01, 65, 90}}
+	// two notes on a step are a chord: the first played is the seq's, the other a voice after a |
 	seq, vel, lost := TakeSeq(notes, 1)
-	if seq != "seq 72 _ _ _ 65 _ 67 _ _ _ _ _ _ _ _ _" || lost != 2 || len(vel) != 3 || vel[0] != 50 || vel[1] != 90 || vel[2] != 127 {
+	if seq != "seq 60 _ _ _ 64 _ 67 _ _ _ _ _ _ _ _ _ | seq 72 _ _ _ 65 _ _ _ _ _ _ _ _ _ _ _" || lost != 0 || len(vel) != 3 || vel[0] != 100 || vel[1] != 80 || vel[2] != 127 || TakeNotes(seq) != 5 {
 		t.Errorf("one bar: %q %v, %d lost", seq, vel, lost)
 	}
 	seq, vel, lost = TakeSeq(notes, 2)
-	if !strings.HasPrefix(seq, "speed 0.5 >> seq 60 _ _ _ 65 _ 67 _ _ _ _ _ _ _ _ _ 72 _ ") || strings.Count(seq, " ") != 3+32 || lost != 1 || len(vel) != 4 {
+	if !strings.HasPrefix(seq, "speed 0.5 >> seq 60 _ _ _ 64 _ 67 _ _ _ _ _ _ _ _ _ 72 _ ") || !strings.Contains(seq, " | speed 0.5 >> seq _ _ _ _ 65 _ ") || strings.Count(seq, " ") != 2*(3+32)+2 || lost != 0 || len(vel) != 4 {
 		t.Errorf("two bars: %q %v, %d lost", seq, vel, lost)
+	}
+	// no two notes on a step: one seq, as a take always was
+	if seq, vel, lost = TakeSeq(notes[:4], 2); strings.Contains(seq, "|") || !strings.HasPrefix(seq, "speed 0.5 >> seq 60 _ _ _ 64 _ 67 _ ") || len(vel) != 4 || lost != 0 {
+		t.Errorf("no chord: %q %v, %d lost", seq, vel, lost)
+	}
+	// a note twice on a step, and a sixth note of a chord, are lost
+	var many []HandNote
+	for _, n := range []int{60, 64, 67, 71, 74, 60} {
+		many = append(many, HandNote{0, n, 90})
+	}
+	if seq, _, lost = TakeSeq(many, 1); strings.Count(seq, "|") != TakeVoices-1 || lost != 2 || TakeNotes(seq) != 4 {
+		t.Errorf("a chord of six: %q, %d lost", seq, lost)
 	}
 	for beats, want := range map[float64]int{0.5: 1, 4: 1, 4.1: 1, 4.5: 2, 8: 2, 9: 4, 17: 8, 100: 8} {
 		if got := TakeBars(beats); got != want {
@@ -74,5 +87,57 @@ func TestWhatIsPlayedIsWrittenAsATake(t *testing.T) {
 		if _, _, err := Parse(bad+"\n").AddTake(name, "seq 60", nil, 0); err == nil {
 			t.Errorf("a take was written for %q", bad)
 		}
+	}
+}
+
+// A chord played into a take keeps all its notes: the chain has the first
+// of each step, and each further note a ~chain with the chain's synth,
+// added to the chain after its synth. Going between takes puts the
+// voices in and takes them out, and a take with no chord leaves the line
+// as it was but for its notes.
+func TestAChordInATakeKeepsItsNotes(t *testing.T) {
+	code := "// bpm 120\nlead: seq 60 _ 62 _ >> sawsynth 0.01 0.2 >> lpf 900.0 1.0 >> mul 0.3 // mine\n\nkick: seq 60 60 >> bd 0.2\n"
+	chord, vel, _ := TakeSeq([]HandNote{{0, 60, 100}, {0.01, 64, 90}, {0.02, 67, 80}, {2, 62, 70}}, 1)
+	r, n, err := Parse(code).AddTake("lead", chord, vel, 0)
+	got := apply(t, r, err)
+	want := "// bpm 120\n// lead take 0: seq 60 _ 62 _\n" +
+		"// lead take 1: seq 60 _ _ _ _ _ _ _ 62 _ _ _ _ _ _ _ | seq 64 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ | seq 67 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n// lead take 1 vel 100 70\n// lead vel 100 70\n" +
+		"lead: seq 60 _ _ _ _ _ _ _ 62 _ _ _ _ _ _ _ >> sawsynth 0.01 0.2 >> add ~leadv2 >> add ~leadv3 >> lpf 900.0 1.0 >> mul 0.3 // mine\n" +
+		"~leadv2: seq 64 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ >> sawsynth 0.01 0.2\n~leadv3: seq 67 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ >> sawsynth 0.01 0.2\n\nkick: seq 60 60 >> bd 0.2\n"
+	if n != 1 || got != want {
+		t.Fatalf("a chord take (%d):\n%s\nwant:\n%s", n, got, want)
+	}
+	if ms := Mistakes(got); len(ms) != 0 {
+		t.Errorf("mistakes: %+v", ms)
+	}
+	s := Parse(got)
+	if takes, now := s.PlayedTakes("lead"); len(takes) != 2 || now != 1 {
+		t.Errorf("the chain plays take 1 of two: %+v, now %d", takes, now)
+	}
+	// a second take, of two voices: the third voice's chain goes
+	two, vel, _ := TakeSeq([]HandNote{{0, 48, 100}, {0, 55, 100}}, 1)
+	r, n, err = s.AddTake("lead", two, vel, 0)
+	got2 := apply(t, r, err)
+	if n != 2 || strings.Contains(got2, "leadv3") || !strings.Contains(got2, ">> sawsynth 0.01 0.2 >> add ~leadv2 >> lpf 900.0 1.0 >> mul 0.3 // mine\n~leadv2: seq 55 _ ") || len(Mistakes(got2)) != 0 {
+		t.Errorf("a take of two voices (%d):\n%s\n%v", n, got2, Mistakes(got2))
+	}
+	// back to the notes it had: the line as it was, and no voices
+	s = Parse(got2)
+	r, err = s.UseTake("lead", 0)
+	back := apply(t, r, err)
+	if !strings.Contains(back, "\nlead: seq 60 _ 62 _ >> sawsynth 0.01 0.2 >> lpf 900.0 1.0 >> mul 0.3 // mine\n\nkick:") || strings.Contains(back, "~leadv") {
+		t.Errorf("take 0 again:\n%s", back)
+	}
+	if _, now := Parse(back).PlayedTakes("lead"); now != 0 {
+		t.Errorf("the chain plays take 0: %d", now)
+	}
+	// and to the chord of three again
+	r, err = Parse(back).UseTake("lead", 1)
+	again := apply(t, r, err)
+	if !strings.Contains(again, ">> add ~leadv2 >> add ~leadv3 >> lpf 900.0 1.0 >> mul 0.3 // mine\n~leadv2: seq 64 ") || !strings.Contains(again, "\n~leadv3: seq 67 ") || len(Mistakes(again)) != 0 {
+		t.Errorf("take 1 again:\n%s\n%v", again, Mistakes(again))
+	}
+	if _, now := Parse(again).PlayedTakes("lead"); now != 1 {
+		t.Errorf("the chain plays take 1: %d", now)
 	}
 }

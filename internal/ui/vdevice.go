@@ -310,10 +310,14 @@ func (a *App) recStop() {
 		return
 	}
 	a.rewrite("", r)
-	a.logTake(chain, take, len(vel), bars)
-	said := fmt.Sprintf("take %d: %s, %s on sixteenths, is what %s plays", take, txt.Count(bars, "bar"), txt.Count(len(vel), "note"), chain)
+	count := glicol.TakeNotes(seq)
+	a.logTake(chain, take, count, bars)
+	said := fmt.Sprintf("take %d: %s, %s on sixteenths, is what %s plays", take, txt.Count(bars, "bar"), txt.Count(count, "note"), chain)
+	if v := strings.Count(seq, " | "); v > 0 { // a chord: a ~chain for each note past the first
+		said += fmt.Sprintf(" · its chords are in %s", txt.Count(v, "~chain"))
+	}
 	if lost > 0 {
-		said += fmt.Sprintf(" · %s fell on a step another had (a seq plays one note at a time)", txt.Count(lost, "note"))
+		said += fmt.Sprintf(" · %s went (a note twice on a step, or past a chord of %d)", txt.Count(lost, "note"), glicol.TakeVoices)
 	}
 	if a.seq != nil && a.seq.Running() {
 		a.eval(false)
