@@ -200,6 +200,13 @@ func (e *Engine) LiveNote(chain string, note, level, seconds float64) bool {
 	return true
 }
 
+// noteEarly is how early a note may come before the section that brings
+// its chain in and still be that section's: Glicol places a step on a
+// whole frame, a few frames off a bar line that is not one (88 bpm), and
+// humanise plays a note up to 50 ms early. Without it the first note of a
+// section, on its first beat, was not played on its plug-in.
+const noteEarly = SampleRate / 20
+
 // playChainNotes puts the chains' notes on the piano roll, and sends them
 // to the outputs (MIDI, OSC) as notes. On the roll a note lasts as long as
 // its synth sounds, up to a bar, and ends where the next note from the same
@@ -208,7 +215,7 @@ func (e *Engine) LiveNote(chain string, note, level, seconds float64) bool {
 func (e *Engine) playChainNotes(notes []ChainNote) {
 	spb := 60 / e.bpm * SampleRate
 	for _, cn := range notes {
-		if e.gatedAt(cn.Chain, e.samples+int64(cn.Frame)) {
+		if at := e.samples + int64(cn.Frame); e.gatedAt(cn.Chain, at) && e.gatedAt(cn.Chain, at+noteEarly) {
 			continue // a song's section leaves its chain out: not played, inside or out
 		}
 		e.emitChainNote(cn, spb)

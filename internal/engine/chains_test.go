@@ -517,3 +517,33 @@ func TestAChainOutOfItsSectionPlaysNoNotes(t *testing.T) {
 		t.Errorf("the held note should end where the section leaves lead out: %v", h.log)
 	}
 }
+
+// A note a little before the section that brings its chain in is that
+// section's, and plays: Glicol puts a bar line's step a few frames off it
+// when a bar is not a whole number of frames, and humanise plays notes
+// early. One well before it is still the section's before, and does not.
+func TestANoteJustBeforeItsSectionPlays(t *testing.T) {
+	run := func(at int64) int {
+		host := newFakeHost()
+		host.status["Synth"] = plugin.Ready
+		e := New()
+		e.SetBPM(120)
+		e.SetPlugins(host)
+		e.SetChains(&noteFeed{toneFeed: toneFeed{names: []string{"lead"}, level: 0.1}, plays: []Played{{Chain: "lead", At: at, Note: 60, Voice: "sawsynth", Length: 0.1}}})
+		e.SetChainPlugs(map[string]ChainPlug{"lead": {Instrument: "Synth"}})
+		e.Play()
+		e.SilenceFrom(0, map[string]bool{"lead": true})
+		e.Render(480)
+		e.SilenceFrom(20000, nil) // lead comes in at frame 20000
+		for range 60 {
+			e.Render(480)
+		}
+		return len(host.vels)
+	}
+	if n := run(20000 - 4); n != 1 {
+		t.Errorf("a note 4 frames before its section: %d played, want 1", n)
+	}
+	if n := run(20000 - SampleRate/10); n != 0 {
+		t.Errorf("a note a tenth of a second before its section: %d played, want 0", n)
+	}
+}
