@@ -32,6 +32,7 @@ func (a *App) midiGot(port string, m midi.Message) {
 		seq.MidiIn(m.Kind, m.Channel, m.Values)
 	}
 	if m.Kind == "control_change" && len(m.Values) == 2 {
+		a.ccPorts.Store(m.Channel<<8|m.Values[0], port)
 		select {
 		case a.midiCC <- m:
 		default: // the pages are not keeping up: drop it, the next move says the same
@@ -57,11 +58,25 @@ func (a *App) midiControl(channel, control, value int) {
 		a.learning = ""
 		return
 	}
+	// the song's own line for this control wins over what is learnt for
+	// every song: a knob moves one thing
+	if a.seq != nil && a.seq.MidiBinds(true, control, channel) {
+		return
+	}
 	for _, b := range a.cfg.MidiMap {
 		if b.Channel == channel && b.Control == control {
 			a.moveTarget(b.Target, float64(value)/127)
 		}
 	}
+}
+
+// ccFrom says where a control last came from, as a line's tag has it
+// ("fader 2, MIDI device"), "" if it has not moved since the start.
+func (a *App) ccFrom(channel, control int) string {
+	if port, ok := a.ccPorts.Load(channel<<8 | control); ok {
+		return midi.Tag(port.(string), true, control)
+	}
+	return ""
 }
 
 // bind ties a control to a target. A control moves one thing, and a thing
@@ -75,7 +90,11 @@ func (a *App) bind(channel, control int, target string) {
 	}
 	a.cfg.MidiMap = append(kept, config.MidiBinding{Channel: channel, Control: control, Target: target})
 	a.saveConfig()
-	a.say(fmt.Sprintf("control %d on channel %d now moves %s", control, channel, targetName(target)), false)
+	from := ""
+	if tag := a.ccFrom(channel, control); tag != "" {
+		from = " (" + tag + ")"
+	}
+	a.say(fmt.Sprintf("control %d on channel %d%s now moves %s", control, channel, from, targetName(target)), false)
 }
 
 // learn waits for the next control that moves, to tie it to target; asked

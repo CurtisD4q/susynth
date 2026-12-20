@@ -66,3 +66,20 @@ func TestAMidiPadThatCannotActSaysWhy(t *testing.T) {
 		t.Errorf("%+v", said)
 	}
 }
+
+// A fader is the master volume when the code says so, and the code's own
+// line for a control is known of, for what is learnt to leave it alone.
+func TestMidiMovesTheMaster(t *testing.T) {
+	s := New(engine.New(), testCache)
+	defer s.Close()
+	<-s.Ready()
+	s.Run("// midi cc 7 master\n// midi cc 9 channel 2 level tone\ntone: sin 440 >> mul 0.1", 1)
+	play(s, 0.2)
+	s.MidiIn("control_change", 1, []int{7, 64})
+	if amp := s.Eng.Mixer().Amp; amp != 0.5 {
+		t.Errorf("the fader half way put the master at %v, want 0.5", amp)
+	}
+	if !s.MidiBinds(true, 7, 5) || !s.MidiBinds(true, 9, 2) || s.MidiBinds(true, 9, 3) || s.MidiBinds(false, 7, 1) || s.MidiBinds(true, 8, 1) {
+		t.Error("which controls the code has lines for")
+	}
+}

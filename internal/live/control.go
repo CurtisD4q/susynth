@@ -9,6 +9,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/engine"
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/plugin"
 )
 
 // useControl takes in what code says of Link (// bpm link, // link bpm)
@@ -87,6 +88,19 @@ func (s *Seq) MidiIn(kind string, ch int, vals []int) {
 				hz = 100 * math.Pow(200, float64(vals[1])/126)
 			}
 			s.Eng.Schedule(engine.Hit{At: s.Eng.Rendered(), TrackCtl: &engine.TrackCtl{Name: m.Chain, Op: "filter", Value: hz}})
+		case "master": // 127 is full: the master tops out at unity
+			s.Eng.SetMixer(engine.MixerSet{"volume": math.Round(float64(vals[1])/127*100) / 100})
+		case "plugin": // from one end of the control to the other
+			host := s.Eng.Plugins()
+			ranged, ok := host.(interface{ Params(string) []plugin.Param })
+			if !ok {
+				continue
+			}
+			for _, p := range ranged.Params(m.Plug) {
+				if p.Name == m.Control {
+					host.Set(m.Plug, m.Control, p.Min+float64(vals[1])/127*(p.Max-p.Min), 0)
+				}
+			}
 		case "next", "previous":
 			s.midiSaid(m, s.GotoSection(m.Do, false))
 		case "section":
@@ -101,6 +115,20 @@ func (s *Seq) MidiIn(kind string, ch int, vals []int) {
 			}
 		}
 	}
+}
+
+// MidiBinds reports whether the code that runs has a line for this MIDI
+// control (cc) or note on channel ch: what is learnt for every song then
+// leaves it alone, since the song's own line wins.
+func (s *Seq) MidiBinds(cc bool, number, ch int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.midiMaps {
+		if m.Bad == "" && m.CC == cc && m.Number == number && (m.Channel == 0 || m.Channel == ch) {
+			return true
+		}
+	}
+	return false
 }
 
 // DrumChannel is the MIDI channel of pads and drums: its notes do what

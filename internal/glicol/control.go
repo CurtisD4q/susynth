@@ -19,12 +19,15 @@ import (
 //	// midi note 37 toggles pad            a pad mutes and unmutes a chain
 //	// midi cc 20 level drums              a fader is a chain's level (100: as it is)
 //	// midi cc 21 filter bass              a fader opens and closes a chain's filter
+//	// midi cc 7 master                    a fader is the master volume (127: full)
+//	// midi cc 74 plugin "Surge XT" "Cutoff"  a knob moves a plug-in's control, end to end
 //	// midi notes play lead                the notes played are the chain's
 
 var (
 	bpmLinkLine  = regexp.MustCompile(`^\s*//\s*bpm\s+link\s*$`)
 	linkBPMLine  = regexp.MustCompile(`^\s*//\s*link\s+bpm\s+([0-9]*\.?[0-9]+)\s*$`)
 	midiPlayLine = regexp.MustCompile(`^\s*//\s*midi\s+notes\s+play\s+([a-z][a-z0-9_]*)\s*$`)
+	midiPlugin   = regexp.MustCompile(`^plugin\s+"([^"]+)"\s+"([^"]+)"$`)
 	midiLine     = regexp.MustCompile(`^\s*//\s*midi\s+(cc|note)\s+([0-9]+)(?:\s+channel\s+([0-9]+))?\s+(\S.*?)\s*$`)
 )
 
@@ -44,10 +47,12 @@ type MidiMap struct {
 	Number  int
 	Channel int // 1 to 16; 0: any
 	// Do is "sets", "level", "filter", "next", "previous", "section",
-	// "hold" or "toggles".
+	// "hold", "toggles", "master" or "plugin".
 	Do          string
 	Chain       string // sets, toggles
-	Node, Param int    // sets
+	Plug        string // plugin: the plug-in's name, and its control
+	Control     string
+	Node, Param int // sets
 	From, To    float64
 	Section     string
 	Bad         string // what is wrong with the line
@@ -80,6 +85,8 @@ func (m MidiMap) Text() string {
 		return m.Do + " " + m.Chain
 	case "next", "previous":
 		return m.Do + " section"
+	case "plugin":
+		return `plugin "` + m.Plug + `" "` + m.Control + `"`
 	case "section":
 		return "section " + m.Section
 	}
@@ -135,8 +142,19 @@ func (s *Set) readMidi() {
 			if !mm.CC {
 				mm.Bad = "a " + f[0] + " is moved by a cc (a fader or a knob), not by a note"
 			}
+		case len(f) == 1 && f[0] == "master":
+			mm.Do = "master"
+			if !mm.CC {
+				mm.Bad = "the master volume is moved by a cc (a fader or a knob), not by a note"
+			}
+		case f[0] == "plugin":
+			if pm := midiPlugin.FindStringSubmatch(m[4]); pm == nil {
+				mm.Bad = `a plug-in's control is named in quotes: plugin "PLUG-IN" "CONTROL"`
+			} else if mm.Do, mm.Plug, mm.Control = "plugin", pm[1], pm[2]; !mm.CC {
+				mm.Bad = "a plug-in's control is moved by a cc (a fader or a knob), not by a note"
+			}
 		default:
-			mm.Bad = "after the note or cc: sets ~chain FROM TO, level CHAIN, filter CHAIN, next section, previous section, section NAME, hold, or toggles CHAIN"
+			mm.Bad = "after the note or cc: sets ~chain FROM TO, level CHAIN, filter CHAIN, master, plugin \"PLUG-IN\" \"CONTROL\", next section, previous section, section NAME, hold, or toggles CHAIN"
 		}
 		if mm.Channel < 0 || mm.Channel > 16 {
 			mm.Bad = "a MIDI channel is 1 to 16"

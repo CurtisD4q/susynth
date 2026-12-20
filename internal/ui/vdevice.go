@@ -26,10 +26,10 @@ import (
 // The device's MIDI numbers: its keys play on channel 1, its pads are
 // notes 36 to 43 on the drum channel, and its faders are controls 20 to 27.
 const (
-	vdPads, vdFaders = 8, 8
-	vdPadNote        = 36
-	vdFaderCC        = 20
-	vdKeyChannel     = 1
+	vdPads, vdFaders = midi.DevicePads, midi.DeviceFaders
+	vdPadNote        = midi.DevicePadNote
+	vdFaderCC        = midi.DeviceFaderCC
+	vdKeyChannel     = midi.DeviceChannel
 )
 
 // vdKeys are the letter keys as a piano: the home row is the white keys
@@ -198,7 +198,7 @@ func (a *App) showDevice() {
 	a.vdInit()
 	a.setCodeOnly(false)
 	a.side, a.tp.focus = sideDevice, true
-	set := glicol.Parse(a.ed.Text())
+	set := a.heardSet()
 	delay := a.goQuick(false)
 	switch {
 	case len(set.MidiPlays) == 0:
@@ -220,7 +220,7 @@ func (a *App) vdPlays(set *glicol.Set) string {
 // vdSend is the device sending a MIDI message: it is taken in as one from
 // a controller is.
 func (a *App) vdSend(kind string, channel int, values ...int) {
-	a.midiGot("susynth-glicol", midi.Message{Kind: kind, Channel: channel, Values: values})
+	a.midiGot(midi.DevicePort, midi.Message{Kind: kind, Channel: channel, Values: values})
 }
 
 var noteNames = []string{"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}
@@ -239,7 +239,7 @@ func (a *App) heardBeat() float64 {
 // recStart (r) begins a take: what is played from here is kept, counted
 // from the bar that is playing.
 func (a *App) recStart() {
-	set := glicol.Parse(a.ed.Text())
+	set := a.heardSet()
 	switch {
 	case a.vd.rec:
 		a.recStop()
@@ -287,11 +287,12 @@ func (a *App) recStop() {
 		return
 	}
 	set := glicol.Parse(a.ed.Text())
-	if len(set.MidiPlays) == 0 {
+	plays := a.heardSet().MidiPlays // the set's, or its sound file's
+	if len(plays) == 0 {
 		a.say("the set no longer says which chain the keys play: the take is not written", true)
 		return
 	}
-	chain := set.MidiPlays[0].Chain
+	chain := plays[0].Chain
 	bars := glicol.TakeBars(max(a.heardBeat()-from, notes[len(notes)-1].Beat+0.25))
 	seq, vel, lost := glicol.TakeSeq(notes, bars)
 	lenSteps := 0.0
@@ -319,11 +320,12 @@ func (a *App) recStop() {
 // after the one it plays.
 func (a *App) stepTake(d int) {
 	set := glicol.Parse(a.ed.Text())
-	if len(set.MidiPlays) == 0 {
+	plays := a.heardSet().MidiPlays // the set's, or its sound file's
+	if len(plays) == 0 {
 		a.say("m says which chain the keys play: its takes are gone between here", false)
 		return
 	}
-	chain := set.MidiPlays[0].Chain
+	chain := plays[0].Chain
 	takes, now := set.PlayedTakes(chain)
 	if len(takes) == 0 {
 		a.say(chain+" has no takes yet: r records one", false)
@@ -358,11 +360,12 @@ func (a *App) stepTake(d int) {
 // useTake has the chain the keys play play take n.
 func (a *App) useTake(n int) {
 	set := glicol.Parse(a.ed.Text())
-	if len(set.MidiPlays) == 0 {
+	plays := a.heardSet().MidiPlays // the set's, or its sound file's
+	if len(plays) == 0 {
 		a.say("the set does not say which chain the keys play, so it has no takes", true)
 		return
 	}
-	chain := set.MidiPlays[0].Chain
+	chain := plays[0].Chain
 	r, err := set.UseTake(chain, n)
 	if err != nil {
 		a.say(err.Error(), true)
@@ -386,7 +389,7 @@ func (a *App) vdNote(r rune) {
 		return
 	}
 	a.vd.last, a.vd.lastKey = noteName(note), r
-	set := glicol.Parse(a.ed.Text())
+	set := a.heardSet()
 	if len(set.MidiPlays) == 0 {
 		a.say(noteName(note)+" plays nothing yet: m says which chain the keys play (// midi notes play CHAIN)", false)
 		return
@@ -446,7 +449,7 @@ func (a *App) vdLearnt(fader int) string {
 // chain the keys play, and the take being recorded.
 func (a *App) deviceLine() string {
 	a.vdInit()
-	set := glicol.Parse(a.ed.Text())
+	set := a.heardSet()
 	plays := "nothing yet (m)"
 	if len(set.MidiPlays) > 0 {
 		plays = a.vdPlays(set)
@@ -480,7 +483,7 @@ func (a *App) vdFader(i, value int) {
 	a.vdSend("control_change", vdKeyChannel, vdFaderCC+i, value)
 	a.pollMidi() // what was learnt moves now, not with the next frame
 	does := "moves nothing yet: Enter says what, or l on the Mixer learns it"
-	if m, ok := vdMapOf(glicol.Parse(a.ed.Text()), vdPads+i); ok {
+	if m, ok := vdMapOf(a.heardSet(), vdPads+i); ok {
 		does = m.Text()
 	} else if t := a.vdLearnt(i); t != "" {
 		does = t
@@ -510,7 +513,7 @@ func (a *App) deviceKey(k key) {
 	}
 	hitPad := func(i int) {
 		v.sel = i
-		m, ok := vdMapOf(glicol.Parse(a.ed.Text()), i)
+		m, ok := vdMapOf(a.heardSet(), i)
 		if !ok {
 			a.say(fmt.Sprintf("pad %d does nothing yet: Enter says what (next section · section NAME · hold · toggles CHAIN)", i+1), false)
 			return
@@ -553,7 +556,7 @@ func (a *App) deviceKey(k key) {
 	case k.kind == kEnter:
 		set := glicol.Parse(a.ed.Text())
 		was := ""
-		if m, ok := vdMapOf(set, v.sel); ok {
+		if m, ok := vdMapOf(a.heardSet(), v.sel); ok {
 			was = m.Text()
 		}
 		a.askMap(set, fader, was)
@@ -570,8 +573,8 @@ func (a *App) deviceKey(k key) {
 	case isRune("m"):
 		set := glicol.Parse(a.ed.Text())
 		was := ""
-		if len(set.MidiPlays) > 0 {
-			was = set.MidiPlays[0].Chain
+		if plays := a.heardSet().MidiPlays; len(plays) > 0 {
+			was = plays[0].Chain
 		} else if c, ok := set.ChainAt(a.ed.row + 1); ok && set.Hears(c.Name) {
 			was = c.Name
 		}

@@ -133,6 +133,14 @@ func TestLinkAndMidiComments(t *testing.T) {
 	if m := Mistakes(code); len(m) != 0 {
 		t.Errorf("%+v", m)
 	}
+	// the master, and a plug-in's control
+	wired := MidiMaps("// midi cc 7 master\n// midi cc 74 channel 3 plugin \"Surge XT\" \"A Filter 1 Cutoff\"\n// midi note 40 master\n// midi cc 75 plugin Dexed Cutoff\nf: sin 220")
+	if len(wired) != 4 || wired[0].Do != "master" || wired[0].Bad != "" || wired[0].Text() != "master" ||
+		wired[1].Do != "plugin" || wired[1].Plug != "Surge XT" || wired[1].Control != "A Filter 1 Cutoff" || wired[1].Channel != 3 ||
+		wired[1].Text() != `plugin "Surge XT" "A Filter 1 Cutoff"` ||
+		!strings.Contains(wired[2].Bad, "not by a note") || !strings.Contains(wired[3].Bad, "in quotes") {
+		t.Errorf("master and plugin lines: %+v", wired)
+	}
 	bad := "// midi cc 74 sets ~nope 0 1\n// midi note 36 toggles ghost\n// midi note 36 dance\n// midi cc 200 sets f 0 1\n// midi note 1 section verse\nf: sin 220"
 	var all []string
 	for _, m := range Mistakes(bad) {

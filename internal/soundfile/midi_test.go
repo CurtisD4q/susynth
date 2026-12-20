@@ -1,0 +1,93 @@
+package soundfile
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/susynth/susynth-glicol/internal/glicol"
+)
+
+// A sound file's midi lines are the song's wiring: the set's own line for
+// a control wins, a knob moves one thing, a tag is only read, and what
+// Glicol says of a line is placed at the sound file's own line.
+func TestMidiLinesOfASoundFile(t *testing.T) {
+	sf, err := Parse(strings.NewReader(`# wiring
+midi cc 20 level drums        # fader 1, MIDI device
+midi cc 21 level bass         # knob 1, Launchkey Mini
+midi cc 22 master
+midi cc 22 filter drums
+midi cc 23 channel 2 plugin "Surge XT" "A Filter 1 Cutoff"
+midi note 36 next section     # pad 1, MIDI device
+midi notes play bass
+`))
+	if err != nil || len(sf.Problems) > 0 {
+		t.Fatal(err, sf.Problems)
+	}
+	set := "// midi cc 21 filter bass\n// midi notes play lead\nlead: seq 60 >> sawsynth 0.01 0.1\nbass: seq 40 >> sawsynth 0.01 0.1\ndrums: seq 60 >> bd 0.1\n"
+	got := sf.Merge(set, "//")
+	for _, want := range []string{"// midi cc 20 level drums\n", "// midi cc 22 master\n", `// midi cc 23 channel 2 plugin "Surge XT" "A Filter 1 Cutoff"` + "\n", "// midi note 36 next section\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q should be given to Glicol:\n%s", want, got)
+		}
+	}
+	for _, not := range []string{"level bass", "cc 22 filter", "play bass", "#", "Launchkey"} {
+		if strings.Contains(got, not) {
+			t.Errorf("%q should not be given to Glicol:\n%s", not, got)
+		}
+	}
+	// what Glicol's reader makes of it: each control once, the keys the set's
+	parsed := glicol.Parse(got)
+	seen := map[int]string{}
+	for _, m := range parsed.MidiMaps {
+		if m.Bad != "" {
+			t.Errorf("line %d: %s", m.Line, m.Bad)
+		}
+		if m.CC {
+			if was, twice := seen[m.Number]; twice {
+				t.Errorf("cc %d does two things: %s and %s", m.Number, was, m.Text())
+			}
+			seen[m.Number] = m.Text()
+		}
+	}
+	if seen[21] != "filter bass" || seen[22] != "master" || seen[23] != `plugin "Surge XT" "A Filter 1 Cutoff"` {
+		t.Errorf("what the controls do: %v", seen)
+	}
+	if len(parsed.MidiPlays) != 1 || parsed.MidiPlays[0].Chain != "lead" {
+		t.Errorf("the keys play %+v, want the set's lead", parsed.MidiPlays)
+	}
+	// what is hidden, and why, at the sound file's lines
+	hidden := sf.Hidden(set, "//")
+	if len(hidden) != 3 || hidden[0].Line != 3 || !strings.Contains(hidden[0].Text, "the set says cc 21 itself (line 1)") ||
+		hidden[1].Line != 5 || !strings.Contains(hidden[1].Text, "line 4 has cc 22 already") ||
+		hidden[2].Line != 8 || !strings.Contains(hidden[2].Text, "which chain the keys play itself (line 2)") {
+		t.Errorf("hidden: %v", hidden)
+	}
+	// where a merged line came from
+	lines := strings.Split(got, "\n")
+	for i, l := range lines {
+		w := sf.Where(set, "//", i+1)
+		switch {
+		case i < 5 && w != 0:
+			t.Errorf("line %d is the set's, not the sound file's line %d", i+1, w)
+		case strings.Contains(l, "cc 20") && w != 2, strings.Contains(l, "cc 22") && w != 4, strings.Contains(l, "note 36") && w != 7:
+			t.Errorf("%q is said to be the sound file's line %d", l, w)
+		}
+	}
+	// tags, by control
+	if sf.Tag(true, 20, 1) != "fader 1, MIDI device" || sf.Tag(false, 36, 10) != "pad 1, MIDI device" || sf.Tag(true, 22, 0) != "" || sf.Tag(true, 99, 0) != "" {
+		t.Errorf("tags: %q %q %q", sf.Tag(true, 20, 1), sf.Tag(false, 36, 10), sf.Tag(true, 22, 0))
+	}
+	// one channel's line does not hide another's
+	two, _ := Parse(strings.NewReader("midi cc 1 channel 2 level bass\nmidi cc 1 channel 3 level drums\nmidi cc 1 level lead\n"))
+	if h := two.Hidden("", "//"); len(h) != 1 || h[0].Line != 3 {
+		t.Errorf("channels 2 and 3 are two knobs, and a line for any channel meets both: %v", h)
+	}
+	// a set with no midi lines hides nothing; no sound file is no trouble
+	if h := sf.Hidden("lead: seq 60", "//"); len(h) != 1 || h[0].Line != 5 {
+		t.Errorf("with a bare set only the second cc 22 is hidden: %v", h)
+	}
+	var none *File
+	if none.Hidden(set, "//") != nil || none.Where(set, "//", 9) != 0 || none.Tag(true, 1, 0) != "" {
+		t.Error("a set with no sound file")
+	}
+}

@@ -115,9 +115,12 @@ type File struct {
 	// LineNos where each is in the file.
 	Lines   []string
 	LineNos []int
-	Master  engine.MixerSet
-	Tracks  map[string]engine.TrackMix
-	States  []StateRef
+	// Tags are what a midi line says after a #, by line ("" for none):
+	// where its control is on a controller (midi.go).
+	Tags   []string
+	Master engine.MixerSet
+	Tracks map[string]engine.TrackMix
+	States []StateRef
 	// Presets are the presets it gives plug-ins, by the plug-in's name
 	// lowered: a name the plug-in lists, or lib: and a library file.
 	Presets map[string]string
@@ -211,8 +214,10 @@ func Parse(r io.Reader) (*File, error) {
 				sf.Problems = append(sf.Problems, Problem{n, bad.Error()})
 				continue
 			}
+			line, tag := cutTag(line)
 			sf.Lines = append(sf.Lines, line)
 			sf.LineNos = append(sf.LineNos, n)
+			sf.Tags = append(sf.Tags, tag)
 		}
 	}
 	return sf, sc.Err()
@@ -335,6 +340,18 @@ func keys(line string) []string {
 // same control set, the same chain's plays, through, level…) is left out:
 // the set wins. lib: names become the library's files.
 func (sf *File) Merge(code, mark string) string {
+	out, _ := sf.merge(code, mark)
+	return out
+}
+
+// merged are the sound file's line numbers of the lines Merge adds to
+// code, in the order it adds them.
+func (sf *File) merged(code, mark string) []int {
+	_, nos := sf.merge(code, mark)
+	return nos
+}
+
+func (sf *File) merge(code, mark string) (string, []int) {
 	own := map[string]bool{}
 	for _, l := range strings.Split(code, "\n") {
 		if c, ok := strings.CutPrefix(strings.TrimSpace(l), mark); ok {
@@ -344,8 +361,10 @@ func (sf *File) Merge(code, mark string) string {
 		}
 	}
 	if sf == nil || len(sf.Lines)+len(sf.Presets) == 0 {
-		return code
+		return code, nil
 	}
+	hidden := sf.hides(code, mark) // midi lines for what is said already (midi.go)
+	var nos []int
 	// a preset the file gives a plug-in goes on the line that plays it,
 	// the set's or the file's, unless that line names one itself
 	preset := func(line string) string {
@@ -378,9 +397,9 @@ func (sf *File) Merge(code, mark string) string {
 	var b strings.Builder
 	b.WriteString(strings.TrimRight(code, "\n"))
 	b.WriteString("\n")
-	for _, l := range sf.Lines {
+	for i, l := range sf.Lines {
 		l = preset(l)
-		skip := false
+		skip := hidden[i]
 		for _, k := range keys(l) {
 			skip = skip || own[k]
 		}
@@ -389,8 +408,9 @@ func (sf *File) Merge(code, mark string) string {
 		}
 		l = libRe.ReplaceAllStringFunc(l, func(m string) string { return libPath(strings.TrimSpace(m[4:])) })
 		b.WriteString(mark + " " + l + "\n")
+		nos = append(nos, sf.LineNos[i])
 	}
-	return b.String()
+	return b.String(), nos
 }
 
 // Mix is the mix the sound file gives over base (a state file's, or nil):

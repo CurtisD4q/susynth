@@ -237,7 +237,7 @@ func (a *App) vdDoes(set *glicol.Set, sel int) string {
 func (a *App) drawPadGrid(f *frame, w, h int) {
 	th, v := a.th, &a.vd
 	a.vdHeader(f, w)
-	set := glicol.Parse(a.ed.Text())
+	set := a.heardSet()
 	const cols, top, ph = 4, 3, 4
 	pw := (w - 1) / cols
 	if pw < 8 || h < top+2*ph+1 {
@@ -313,7 +313,7 @@ func (a *App) drawPadRows(f *frame, w, h int, set *glicol.Set, y0 int) {
 func (a *App) drawFaderBank(f *frame, w, h int) {
 	th, v := a.th, &a.vd
 	a.vdHeader(f, w)
-	set := glicol.Parse(a.ed.Text())
+	set := a.heardSet()
 	const top = 3
 	fw := (w - 1) / vdFaders
 	rows := min(12, h-top-vdFaders-4) // the faders' height: the list under them comes first
@@ -401,7 +401,7 @@ func (a *App) drawDeviceAll(f *frame, w, h int) {
 	th := a.th
 	head := style{fg: th.Pane.fg, bg: th.Base.bg, bold: true}
 	a.vdHeader(f, w)
-	set := glicol.Parse(a.ed.Text())
+	set := a.heardSet()
 	a.drawKeyRows(f, w, h, 3)
 	if 5 < h {
 		f.text(0, 5, a.vdRange(), th.Muted, w)

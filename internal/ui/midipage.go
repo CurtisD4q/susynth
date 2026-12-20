@@ -73,7 +73,7 @@ func (a *App) midiScreen(s *mint.Screen) {
 		ID:    "midi:plays",
 		Label: "Keys play",
 		Get: func() string {
-			if set := glicol.Parse(a.ed.Text()); len(set.MidiPlays) > 0 {
+			if set := a.heardSet(); len(set.MidiPlays) > 0 {
 				return a.vdPlays(set)
 			}
 			return "nothing yet"
@@ -81,8 +81,8 @@ func (a *App) midiScreen(s *mint.Screen) {
 		Step: func(int) { // Enter, or ←→: which chain
 			set := glicol.Parse(a.ed.Text())
 			was := ""
-			if len(set.MidiPlays) > 0 {
-				was = set.MidiPlays[0].Chain
+			if plays := a.heardSet().MidiPlays; len(plays) > 0 {
+				was = plays[0].Chain
 			}
 			a.askPlays(set, was)
 		},

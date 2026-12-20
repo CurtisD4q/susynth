@@ -310,6 +310,12 @@ The MIDI file to write (default: the set's name with
 .TP
 .BI \-seconds " N"
 How long to export (default 30).
+.TP
+.B \-json
+Export nothing: print as JSON the controllers heard, the built-in MIDI device's numbers, and
+(given a set) every binding of the set, its sound file and MIDI learn, with where each is
+said, its tag, and why it is hidden if another has its control. The set's own line for a
+control wins over its sound file's, and either over what MIDI learn tied it to.
 .SS bench
 .TP
 .BI \-seconds " N"

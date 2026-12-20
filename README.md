@@ -1375,7 +1375,7 @@ file presets/Deep Sub.fxp 9f2c41d07ab3e655
 ```
 
 * A line that is not `mix`, `state` or `file` is any comment line a set can have (`plays`,
-  `through`, `set`, `level`, `sends`, `ducks`, `move`…), written without the `//`. The file
+  `through`, `set`, `level`, `sends`, `ducks`, `move`, `midi`…), written without the `//`. The file
   belongs to no language. A line in the set itself wins over the sound file's line for the
   same thing, and the same music can be given another sound by swapping the file.
 * `mix` is the master mixer's controls and each chain's fader, mute and filter. It goes over
@@ -1497,12 +1497,39 @@ against Ableton's (their LinkHut example).
   // midi note 37 toggles drums           a pad mutes and unmutes a chain
   // midi cc 20 level drums               a fader is a chain's level (100 is as it is)
   // midi cc 21 filter bass               a fader closes and opens a chain's filter (127: open)
+  // midi cc 7 master                     a fader is the master volume (127: full)
+  // midi cc 74 plugin "Surge XT" "A Filter 1 Cutoff"   a knob moves a plug-in's control, end to end
   // midi notes play lead                 the notes played are the chain's (Play by hand)
   ```
 
   `sets` moves a number as the OSC messages do: the chain, then the node and the number's
   place if not the first (counted from 0), then the range the knob's 0 to 127 covers. The
   number lasts until the code sets that node again.
+* **MIDI in the sound file:** the same lines, without the `//`, can be kept in the set's
+  [sound file](#the-sound-file) and not in the set: the song's wiring beside its music.
+
+  ```
+  midi notes play lead
+  midi cc 21 filter bass        # knob 1, Launchkey Mini
+  midi note 36 next section     # pad 1, MIDI device
+  ```
+
+  What follows a `#` is a tag: where the control is on the controller it came from. It is
+  for reading, and the numbers are what act. The MIDI device reads these lines as it does
+  the set's (which chain the keys play, what a pad or fader does); a take it records is
+  still written into the set, where the music is.
+* **A knob moves one thing.** The set's own line for a control or note wins over the sound
+  file's, the first of two lines in the sound file wins, and either wins over what MIDI
+  learn has tied the control to for every song, which leaves it alone while the song plays.
+  `susynth-glicol check` says each line that is hidden and why, and what it says of a line
+  of the sound file is said at that file's own line (`song.sound: line 3: …`).
+* `susynth-glicol midi -json [set.glicol]` prints, for a script, the controllers heard, the
+  MIDI device's own numbers (pad 1 is note 36, fader 1 is control 20), and every binding of
+  the set, its sound file and MIDI learn: what each does, where it is said, its tag, and why
+  it is hidden if it is.
+
+Not yet: MIDI learn and the MIDI device still write where they did (the settings, and the
+set); a later step has them write the sound file.
 
 ### Live audio input
 

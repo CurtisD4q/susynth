@@ -101,6 +101,22 @@ func (a *App) withSound(code string) string {
 	return a.sound.Merge(code, glicol.CommentMark)
 }
 
+// heardSet is the set as it is heard: the editor's code with the sound
+// file's lines, for reading what the song says (which chain the keys
+// play, what a pad does). What is written is written to the editor's own
+// set (glicol.Parse(a.ed.Text())): its lines are numbered as the editor's.
+func (a *App) heardSet() *glicol.Set { return glicol.Parse(a.withSound(a.ed.Text())) }
+
+// placed puts what Glicol said of a line of the code it was given where
+// that line is: a line the sound file added is the sound file's, by its
+// own number, and is no line of the editor's (0).
+func (a *App) placed(line int, text string) (int, string) {
+	if w := a.sound.Where(a.lastRunText, glicol.CommentMark, line); w > 0 {
+		return 0, fmt.Sprintf("%s: line %d: %s", filepath.Base(a.sound.Path), w, text)
+	}
+	return line, text
+}
+
 // pollSound takes up a sound file that has changed on disk (a script
 // wrote it, or an editor): if the set is playing, it is run again, so the
 // change is heard on the next bar.

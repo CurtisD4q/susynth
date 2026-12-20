@@ -45,6 +45,7 @@ usage:
                                             report what Glicol would refuse; with several sets
                                             or a folder, each one, then how many play
   susynth-glicol midi [flags] set.glicol    write the notes a set's seqs play to a MIDI file
+  susynth-glicol midi -json [set.glicol]    the controllers, and what MIDI does in the set, as JSON
   susynth-glicol bench [-cold] set.glicol   time Glicol's side of a set, with no sound: starting,
                                             taking the code, and each block against real time
   susynth-glicol bench -chains              how many chains Glicol plays at once on this computer
@@ -377,6 +378,21 @@ func check(args []string) int {
 			continue
 		}
 		sound, serr := soundfile.For(paths.Expand(set))
+		setCode := code
+		// place puts what is said of a line of the sound file at the sound
+		// file's own line: Glicol is given its lines after the set's
+		place := func(line int, text string) (int, string) {
+			if w := sound.Where(setCode, glicol.CommentMark, line); w > 0 {
+				return 0, fmt.Sprintf("%s: line %d: %s", filepath.Base(sound.Path), w, text)
+			}
+			return line, text
+		}
+		at := func(line int) string {
+			if line > 0 {
+				return fmt.Sprintf("%s:%d", set, line)
+			}
+			return set
+		}
 		var soundProbs []checkProblem // what is wrong with the set's sound file
 		if serr != nil {
 			soundProbs = append(soundProbs, checkProblem{0, "error", "its sound file was not read: " + serr.Error()})
@@ -389,9 +405,19 @@ func check(args []string) int {
 				}
 				soundProbs = append(soundProbs, checkProblem{0, kind, filepath.Base(sound.Path) + ": " + p.String()})
 			}
+			for _, p := range sound.Hidden(setCode, glicol.CommentMark) {
+				soundProbs = append(soundProbs, checkProblem{0, "note", filepath.Base(sound.Path) + ": " + p.String()})
+			}
 			code = sound.Merge(code, glicol.CommentMark)
 		}
 		notes := seq.Check(code)
+		for i := range notes {
+			notes[i].Line, notes[i].Text = place(notes[i].Line, notes[i].Text)
+		}
+		// what is learnt for every song, and this song has a line for
+		for _, text := range learntHidden(code) {
+			soundProbs = append(soundProbs, checkProblem{0, "note", text})
+		}
 		if *asJSON {
 			c := checkedSet{File: set, Problems: append([]checkProblem{}, soundProbs...)}
 			for _, n := range notes {
@@ -402,18 +428,22 @@ func check(args []string) int {
 					c.Problems = append(c.Problems, checkProblem{n.Line, "warning", n.Text})
 				}
 			}
+			add := func(line int, kind, text string) {
+				line, text = place(line, text)
+				c.Problems = append(c.Problems, checkProblem{line, kind, text})
+			}
 			for _, h := range glicol.Hints(code) {
-				c.Problems = append(c.Problems, checkProblem{h.Line, "note", h.Text})
+				add(h.Line, "note", h.Text)
 			}
 			for _, h := range verdictNotes(code) {
-				c.Problems = append(c.Problems, checkProblem{h.Line, "warning", h.Text})
+				add(h.Line, "warning", h.Text)
 			}
 			for _, h := range lfos.notes(code) {
 				c.Problems = append(c.Problems, checkProblem{h.Line, "warning", h.Text})
 			}
 			for _, u := range glicol.Plugs(code) {
 				if _, err := instruments.Resolve(u.Name); u.SFZ && err != nil && strings.Contains(err.Error(), "not installed") {
-					c.Problems = append(c.Problems, checkProblem{u.Line, "note", err.Error() + "; until then Glicol's own sound plays"})
+					add(u.Line, "note", err.Error()+"; until then Glicol's own sound plays")
 				}
 			}
 			c.OK = !slices.ContainsFunc(c.Problems, func(p checkProblem) bool { return p.Kind == "error" })
@@ -438,10 +468,12 @@ func check(args []string) int {
 		}
 		// what plays, but not as it may seem: said, and the set still plays
 		for _, h := range glicol.Hints(code) {
-			fmt.Fprintf(os.Stderr, "%s:%d: note: %s\n", set, h.Line, h.Text)
+			line, text := place(h.Line, h.Text)
+			fmt.Fprintf(os.Stderr, "%s: note: %s\n", at(line), text)
 		}
 		for _, h := range verdictNotes(code) {
-			fmt.Fprintf(os.Stderr, "%s:%d: warning: %s\n", set, h.Line, h.Text)
+			line, text := place(h.Line, h.Text)
+			fmt.Fprintf(os.Stderr, "%s: warning: %s\n", at(line), text)
 		}
 		for _, h := range lfos.notes(code) {
 			fmt.Fprintf(os.Stderr, "%s:%d: warning: %s\n", set, h.Line, h.Text)
@@ -451,7 +483,8 @@ func check(args []string) int {
 				continue
 			}
 			if _, err := instruments.Resolve(u.Name); err != nil && strings.Contains(err.Error(), "not installed") {
-				fmt.Fprintf(os.Stderr, "%s:%d: note: %v; until then Glicol's own sound plays\n", set, u.Line, err)
+				line, text := place(u.Line, err.Error())
+				fmt.Fprintf(os.Stderr, "%s: note: %s; until then Glicol's own sound plays\n", at(line), text)
 			}
 		}
 		if *listen && silent(code) {
@@ -599,7 +632,11 @@ func exportMIDI(args []string) int {
 	fs := flag.NewFlagSet("midi", flag.ExitOnError)
 	out := fs.String("o", "", "output .mid")
 	secs := fs.Float64("seconds", 30, "seconds to export")
+	asJSON := fs.Bool("json", false, "print the controllers and what MIDI does (in SET, if one is given) as JSON, and export nothing")
 	fs.Parse(args)
+	if *asJSON {
+		return midiJSON(fs.Args())
+	}
 	if fs.NArg() != 1 || *secs <= 0 || *secs > 3600 {
 		fmt.Fprint(os.Stderr, usage)
 		return 2

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/susynth/susynth-glicol/internal/soundfile"
 	"slices"
 	"strings"
 	"testing"
@@ -564,5 +565,38 @@ func TestEnterOnATrackMenuMeansWhatItDid(t *testing.T) {
 	a.menuMoves(key{kind: kDown})
 	if a.menuMoves(enter) {
 		t.Fatal("Enter after a typed number is taken for a row")
+	}
+}
+
+// The device reads the song's wiring from the sound file as well as the
+// set: which chain the keys play, and what a pad or fader does. A take
+// is still written into the set, which is where the music is.
+func TestTheDeviceReadsTheSoundFile(t *testing.T) {
+	a := testApp()
+	a.ed = newEditor("// bpm 120\nlead: seq 60 _ 62 _ >> sawsynth 0.01 0.2 >> mul 0.3\ndrums: seq 60 >> bd 0.1\n")
+	a.lineSnap = a.ed.Lines()
+	sf, err := soundfile.Parse(strings.NewReader("midi notes play lead\nmidi note 36 toggles drums  # pad 1, MIDI device\nmidi cc 20 level drums\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.sound = sf
+	a.handleKey(key{kind: kRune, r: 'K', alt: true})
+	a.handleKey(rk('4')) // all together: the small device
+	if !strings.Contains(a.deviceLine(), "keys play lead") {
+		t.Errorf("the device should say the keys play lead: %q", a.deviceLine())
+	}
+	pane := paneText(a, 70, 27)
+	if !strings.Contains(pane, "toggles drums") || !strings.Contains(pane, "level drums") {
+		t.Errorf("the pads and faders should say what the sound file has them do:\n%s", pane)
+	}
+	// a take is recorded on the sound file's chain, and written into the set
+	beat := 8.0
+	a.vdBeat = func() float64 { return beat }
+	a.vd.rec, a.vd.recFrom = true, 8
+	a.recNote(64, 90)
+	beat = 11.9
+	hit(a, ' ')
+	if text := a.ed.Text(); !strings.Contains(text, "lead: seq 64") || strings.Contains(text, "midi notes play") {
+		t.Errorf("the take should be lead's notes in the set, and the sound file's line stay there: %q\n%s", lastSaid(a), text)
 	}
 }

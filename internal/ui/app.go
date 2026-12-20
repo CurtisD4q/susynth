@@ -21,6 +21,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	mint "github.com/CurtisD4q/min-kit"
@@ -150,6 +151,7 @@ type App struct {
 	midiIn      io.Closer         // MIDI input, when on (outputs.go)
 	midiPorts   func() []string   // the devices it is listening to
 	midiCC      chan midi.Message // control changes waiting for the next frame
+	ccPorts     sync.Map          // channel<<8|control: the port a control last came from (ccFrom)
 	learning    string            // MIDI learn: the target waiting for a knob to move
 	movesUpTo   uint64            // the last live move Alt+w has written
 	midiInPath  string
@@ -965,6 +967,7 @@ func (a *App) pollSeq() {
 	for _, n := range a.seq.Notes() {
 		switch n.Kind {
 		case "err":
+			n.Line, n.Text = a.placed(n.Line, n.Text)
 			e := codeErr{Line: n.Line - 1, Text: n.Text}
 			a.errs = append(a.errs, e)
 			if len(a.errs) > 20 {
@@ -975,6 +978,7 @@ func (a *App) pollSeq() {
 		case "log":
 			a.addLog("log", n.Text, 0)
 		case "hint": // the code does something not as it may seem
+			n.Line, n.Text = a.placed(n.Line, n.Text)
 			a.addLog("log", n.Text, n.Line)
 		case "ask":
 			// the set asks to fetch a sample from a site not yet allowed

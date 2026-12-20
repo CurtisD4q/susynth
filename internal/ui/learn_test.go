@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"github.com/susynth/susynth-glicol/internal/config"
+	"github.com/susynth/susynth-glicol/internal/live"
 	"io"
 	"strings"
 	"testing"
@@ -74,5 +76,44 @@ func TestMidiLearn(t *testing.T) {
 	a.forget("master")
 	if len(a.cfg.MidiMap) != 0 {
 		t.Errorf("forgotten: %+v", a.cfg.MidiMap)
+	}
+}
+
+// What is learnt for every song leaves a control alone while the song
+// that runs has a line of its own for it: a knob moves one thing.
+func TestTheSongsLineWinsOverWhatIsLearnt(t *testing.T) {
+	a := testApp()
+	a.midiCC = make(chan midi.Message, 16)
+	a.cfg.MidiMap = []config.MidiBinding{{Channel: 1, Control: 7, Target: "master"}}
+	a.ed = newEditor("// midi cc 7 level tone\ntone: sin 440 >> mul 0.1\n")
+	a.midiGot(midi.DevicePort, midi.Message{Kind: "control_change", Channel: 1, Values: []int{7, 64}})
+	a.pollMidi()
+	if amp := a.eng.Mixer().Amp; amp != 0.5 {
+		t.Fatalf("with the set not run, what is learnt moves the master: %v", amp)
+	}
+	if got := a.ccFrom(1, 7); got != "MIDI device" {
+		t.Errorf("where control 7 came from: %q", got)
+	}
+	if got := a.ccFrom(1, 20); got != "" {
+		t.Errorf("a control that has not moved came from %q", got)
+	}
+	a.midiGot(midi.DevicePort, midi.Message{Kind: "control_change", Channel: 1, Values: []int{21, 1}})
+	if got := a.ccFrom(1, 21); got != "fader 2, MIDI device" {
+		t.Errorf("where control 21 came from: %q", got)
+	}
+	if testing.Short() {
+		return // the rest starts Glicol
+	}
+	a.seq = live.New(a.eng, engineCache)
+	defer a.seq.Close()
+	<-a.seq.Ready()
+	a.eval(true)
+	if !a.seq.MidiBinds(true, 7, 1) {
+		t.Fatalf("the set did not run: %q", lastSaid(a))
+	}
+	a.midiGot(midi.DevicePort, midi.Message{Kind: "control_change", Channel: 1, Values: []int{7, 127}})
+	a.pollMidi()
+	if amp := a.eng.Mixer().Amp; amp != 0.5 {
+		t.Errorf("the song has cc 7 for tone's level: the master should stay at 0.5, and is at %v", amp)
 	}
 }

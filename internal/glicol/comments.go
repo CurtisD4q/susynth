@@ -325,7 +325,7 @@ const (
 	howMove    = "a move reads // move BEAT level|filter|mute|mixer NAME VALUE, then over BEATS if it glides (mute: on or off), or // move BEAT snapshot NAME"
 	howSet     = "a control is set by // set \"PLUG-IN\" \"CONTROL\" NUMBER"
 	howTake    = "// record \\NAME 4 beats (from CHAIN, for a chain's own sound), and // fit \\NAME 4 beats (tones, for a melody)"
-	howMidi    = "// midi cc NUMBER or // midi note NUMBER (then channel 1 to 16, if only one), then sets ~chain FROM TO, level CHAIN, filter CHAIN, next section, previous section, section NAME, hold, or toggles CHAIN · // midi notes play CHAIN"
+	howMidi    = "// midi cc NUMBER or // midi note NUMBER (then channel 1 to 16, if only one), then sets ~chain FROM TO, level CHAIN, filter CHAIN, master, plugin \"PLUG-IN\" \"CONTROL\", next section, previous section, section NAME, hold, or toggles CHAIN · // midi notes play CHAIN"
 )
 
 // nearlySaid are the comments that begin as one that says something and
