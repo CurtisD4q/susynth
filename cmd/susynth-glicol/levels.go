@@ -70,9 +70,8 @@ func levelTable(e *engine.Engine, total int64) (spans []levelSpan, rows []levelR
 			a := sp.from + int64(levelSkipStart*engine.SampleRate)
 			b := sp.to - int64(levelSkipEnd*engine.SampleRate)
 			sum, n := 0.0, 0
-			// the bins wholly inside the section: one across its edge holds
-			// some of the section beside it
-			for i := int((a + engine.LevelBin - 1) / engine.LevelBin); i < len(bins) && int64(i+1)*engine.LevelBin <= b; i++ {
+			from, to := binsInside(a, b, len(bins))
+			for i := from; i < to; i++ {
 				sum += bins[i]
 				n++
 			}
@@ -87,6 +86,16 @@ func levelTable(e *engine.Engine, total int64) (spans []levelSpan, rows []levelR
 		rows = append(rows, r)
 	}
 	return spans, rows
+}
+
+// binsInside are the bins (of engine.LevelBin samples, n of them) wholly
+// inside samples a to b, from the first to the one after the last: a bin
+// across a section's edge holds some of the section beside it, as a kick
+// that starts the next section, and is left out.
+func binsInside(a, b int64, n int) (from, to int) {
+	from = int((max(a, 0) + engine.LevelBin - 1) / engine.LevelBin)
+	to = min(n, int(b/engine.LevelBin))
+	return from, max(from, to)
 }
 
 // printLevels writes the table.
