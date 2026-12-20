@@ -1,6 +1,7 @@
 package live
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -101,7 +102,7 @@ func Events(eng *engine.Engine, cacheDir, code string, seconds float64, then str
 		var x, y int64
 		fmt.Sscan(a, &x)
 		fmt.Sscan(b, &y)
-		return int(x - y)
+		return cmp.Compare(x, y) // not x - y, which overflows an int far apart
 	})
 	return out, err
 }
