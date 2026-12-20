@@ -454,8 +454,8 @@ func check(args []string) int {
 			for _, h := range verdictNotes(code) {
 				add(h.Line, "warning", h.Text)
 			}
-			for _, h := range lfos.notes(code) {
-				c.Problems = append(c.Problems, checkProblem{h.Line, "warning", h.Text})
+			for _, h := range append(glicol.MidiAimless(code), lfos.notes(code)...) {
+				add(h.Line, "warning", h.Text)
 			}
 			for _, u := range glicol.Plugs(code) {
 				if _, err := instruments.Resolve(u.Name); u.SFZ && err != nil && strings.Contains(err.Error(), "not installed") {
@@ -491,8 +491,9 @@ func check(args []string) int {
 			line, text := place(h.Line, h.Text)
 			fmt.Fprintf(os.Stderr, "%s: warning: %s\n", at(line), text)
 		}
-		for _, h := range lfos.notes(code) {
-			fmt.Fprintf(os.Stderr, "%s:%d: warning: %s\n", set, h.Line, h.Text)
+		for _, h := range append(glicol.MidiAimless(code), lfos.notes(code)...) {
+			line, text := place(h.Line, h.Text)
+			fmt.Fprintf(os.Stderr, "%s: warning: %s\n", at(line), text)
 		}
 		for _, u := range glicol.Plugs(code) { // an instrument to install: the set plays, but not as written
 			if !u.SFZ {

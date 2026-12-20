@@ -1,6 +1,7 @@
 package glicol
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -165,5 +166,28 @@ func TestGlicolsOwnEffectsAreNodes(t *testing.T) {
 	got := Mistakes("// keys through lpf cutoff 800\nkeys: saw 110 >> mul 0.1\n// bus wet hpf\n")
 	if len(got) != 2 || !strings.Contains(got[0].Text, ">> lpf 1000.0 1.0") || !strings.Contains(got[1].Text, ">> hpf") {
 		t.Errorf("mistakes: %v", got)
+	}
+}
+
+// A midi line that is read and aimed at nothing the set has is for a
+// warning: a plug-in no line plays, a move between sections in a set
+// with none. What the set does have is not told of.
+func TestMidiLinesAimedAtNothing(t *testing.T) {
+	code := "// midi cc 75 plugin \"Surge XT\" \"Cutoff\"\n// midi cc 76 plugin \"kars\" \"Release\"\n// midi cc 77 plugin \"Dragonfly Hall Reverb\" \"Decay\"\n" +
+		"// midi note 36 next section\n// midi note 37 previous section\n// midi note 38 hold\n// midi cc 20 level lead\n// midi note 39 dance\n" +
+		"// lead plays Kars\n// bus hall through Dragonfly Hall Reverb\n// lead sends 0.3 to hall\nlead: seq 60 >> sawsynth 0.01 0.1\n"
+	var got []string
+	for _, m := range MidiAimless(code) {
+		got = append(got, fmt.Sprintf("%d %s", m.Line, m.Text))
+	}
+	all := strings.Join(got, "\n")
+	if len(got) != 4 || !strings.HasPrefix(got[0], `1 midi: no line in the set plays or goes through a plug-in called "Surge XT", so this cc 75 moves nothing`) ||
+		!strings.Contains(got[0], "Kars") || !strings.Contains(got[1], "4 midi: the set has no sections") || !strings.Contains(got[1], "note 36 (next section)") ||
+		!strings.HasPrefix(got[2], "5 ") || !strings.Contains(got[3], "note 38 (hold)") {
+		t.Errorf("aimless:\n%s", all)
+	}
+	with := "// section a 4 bars: all\n" + code
+	if ms := MidiAimless(with); len(ms) != 1 || ms[0].Line != 2 {
+		t.Errorf("with a section, only the plug-in no line plays: %v", ms)
 	}
 }

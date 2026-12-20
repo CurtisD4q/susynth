@@ -188,6 +188,56 @@ func (s *Set) controlMistakes() []Mistake {
 	return out
 }
 
+// MidiAimless are the midi lines that are read, and aimed at nothing the
+// set has: a plug-in no line of the set plays or goes through, and a move
+// between sections in a set with none. The set plays all the same, so
+// these are for a warning. (A chain or a named section the set lacks is a
+// mistake, said with the others; a control its plug-in lacks is for
+// whoever can ask the plug-in.)
+func MidiAimless(code string) []Mistake { return Parse(code).midiAimless() }
+
+func (s *Set) midiAimless() []Mistake {
+	named := map[string]bool{}
+	var names []string
+	for _, u := range s.Plugs {
+		if k := strings.ToLower(strings.TrimSpace(u.Name)); !u.Builtin && !u.SFZ && !named[k] {
+			named[k] = true
+			names = append(names, u.Name)
+		}
+	}
+	for _, b := range s.Buses {
+		if k := strings.ToLower(strings.TrimSpace(b.Plugin)); b.Plugin != "" && !named[k] {
+			named[k] = true
+			names = append(names, b.Plugin)
+		}
+	}
+	var out []Mistake
+	for _, m := range s.MidiMaps {
+		switch {
+		case m.Bad != "":
+		case m.Do == "plugin" && !named[strings.ToLower(strings.TrimSpace(m.Plug))]:
+			text := fmt.Sprintf("midi: no line in the set plays or goes through a plug-in called %q, so this %s moves nothing", m.Plug, m.what())
+			if near := nearestName(m.Plug, names); near != "" {
+				text += fmt.Sprintf("; did you mean %q?", near)
+			} else if len(names) > 0 {
+				text += "; the set's plug-ins are " + strings.Join(names, ", ")
+			}
+			out = append(out, Mistake{m.Line, text})
+		case (m.Do == "next" || m.Do == "previous" || m.Do == "hold") && len(s.Song.Sections) == 0:
+			out = append(out, Mistake{m.Line, fmt.Sprintf("midi: the set has no sections (// section NAME 4 bars: CHAINS), so this %s (%s) does nothing", m.what(), m.Text())})
+		}
+	}
+	return out
+}
+
+// what is the control or note a map is for: "cc 21", "note 36".
+func (m MidiMap) what() string {
+	if m.CC {
+		return "cc " + strconv.Itoa(m.Number)
+	}
+	return "note " + strconv.Itoa(m.Number)
+}
+
 // SetMidi has a MIDI note or control do something, in a line of its own:
 // "level drums", "next section", "sets ~cut 200 4000" and so on, as a
 // // midi line has it. The line that says what it did before is written

@@ -56,7 +56,8 @@ type midiBinding struct {
 	Line    int    `json:"line,omitempty"`    // in the set or the sound file
 	Tag     string `json:"tag,omitempty"`     // where the control is on its controller
 	Hidden  string `json:"hidden,omitempty"`  // why it does nothing here: something else has the control
-	Problem string `json:"problem,omitempty"` // what is wrong with the line
+	Problem string `json:"problem,omitempty"` // what is wrong with the line: check refuses the set for it
+	Aimless string `json:"aimless,omitempty"` // what it is aimed at that the set, or its plug-in, does not have: check warns of it
 }
 
 type midiKeys struct {
@@ -139,9 +140,23 @@ func midiJSON(sets []string) int {
 		f, line := from(p.Line)
 		rep.KeysPlay = append(rep.KeysPlay, midiKeys{p.Chain, f, line})
 	}
+	// what check says of each line, by the line it is on as Glicol has it
+	said := func(ms []glicol.Mistake) map[int]string {
+		out := map[int]string{}
+		for _, m := range ms {
+			if text, is := strings.CutPrefix(m.Text, "midi: "); is && out[m.Line] == "" {
+				out[m.Line] = text
+			}
+		}
+		return out
+	}
+	var controls lfoChecker // asks the plug-ins, when a line names one's control
+	defer controls.close()
+	wrong := said(glicol.Mistakes(merged))
+	aimless := said(append(glicol.MidiAimless(merged), controls.notes(merged)...))
 	for _, m := range set.MidiMaps {
 		f, line := from(m.Line)
-		b := midiBinding{Kind: kindOf(m.CC), Number: m.Number, Channel: m.Channel, Does: m.Text(), From: f, Line: line, Problem: m.Bad}
+		b := midiBinding{Kind: kindOf(m.CC), Number: m.Number, Channel: m.Channel, Does: m.Text(), From: f, Line: line, Problem: wrong[m.Line], Aimless: aimless[m.Line]}
 		if f == "sound" {
 			b.Tag = sound.Tag(m.CC, m.Number, m.Channel)
 		}

@@ -1,9 +1,11 @@
 package live
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth-glicol/internal/plugin"
 )
 
 // MIDI moves numbers in the code and mutes chains, as the code says; a
@@ -81,5 +83,22 @@ func TestMidiMovesTheMaster(t *testing.T) {
 	}
 	if !s.MidiBinds(true, 7, 5) || !s.MidiBinds(true, 9, 2) || s.MidiBinds(true, 9, 3) || s.MidiBinds(false, 7, 1) || s.MidiBinds(true, 8, 1) {
 		t.Error("which controls the code has lines for")
+	}
+}
+
+// What is said of a control its plug-in does not have is one thing, for
+// an lfo line and a midi line alike: each begins with its own kind.
+func TestAControlThePlugInLacks(t *testing.T) {
+	ps := []plugin.Param{{Name: "A Filter 1 Cutoff", Min: 0, Max: 1}, {Name: "Fixed", Min: 1, Max: 1}}
+	if p, why := PlugControl("midi", "Surge XT", "a filter 1 cutoff", ps); why != "" || p.Name != "A Filter 1 Cutoff" {
+		t.Errorf("a control it has: %+v %q", p, why)
+	}
+	_, midi := PlugControl("midi", "Surge XT", "Cutoff", ps)
+	_, lfo := LFOControl("Surge XT", "Cutoff", ps)
+	if !strings.HasPrefix(midi, `midi: plug-in Surge XT has no control named "Cutoff", so nothing moves; did you mean "A Filter 1 Cutoff"?`) || lfo != "lfo"+strings.TrimPrefix(midi, "midi") {
+		t.Errorf("a control it lacks:\n%s\n%s", midi, lfo)
+	}
+	if _, why := PlugControl("midi", "Surge XT", "Fixed", ps); !strings.Contains(why, "midi: Surge XT's \"Fixed\" has no range") {
+		t.Errorf("a control that cannot move: %q", why)
 	}
 }

@@ -239,6 +239,14 @@ func findLFO(l lfo, host plugin.Host) (lfo, string) {
 // controls the plug-in lists; why says, for the person, that the plug-in
 // has no such control (with the names near it) or that it cannot move.
 func LFOControl(plug, control string, ps []plugin.Param) (p plugin.Param, why string) {
+	return PlugControl("lfo", plug, control, ps)
+}
+
+// PlugControl is the control of plug that a line of kind (lfo, midi)
+// names, among the controls the plug-in lists; why says, for the person
+// and beginning with the kind, that the plug-in has no such control (with
+// the names near it) or that it cannot move.
+func PlugControl(kind, plug, control string, ps []plugin.Param) (p plugin.Param, why string) {
 	want := plugin.ParamKey(control)
 	var like []string
 	for _, p := range ps {
@@ -252,13 +260,13 @@ func LFOControl(plug, control string, ps []plugin.Param) (p plugin.Param, why st
 		if p.Max > p.Min {
 			return p, ""
 		}
-		return p, fmt.Sprintf("lfo: %s's %q has no range to move over", plug, p.Name)
+		return p, fmt.Sprintf("%s: %s's %q has no range to move over", kind, plug, p.Name)
 	}
 	hint := "susynth-glicol plugins " + strconv.Quote(plug) + " lists its controls"
 	if len(like) > 0 {
 		hint = "did you mean " + strings.Join(like, ", ") + "?"
 	}
-	return p, fmt.Sprintf("lfo: plug-in %s has no control named %q, so nothing moves; %s", plug, control, hint)
+	return p, fmt.Sprintf("%s: plug-in %s has no control named %q, so nothing moves; %s", kind, plug, control, hint)
 }
 
 // lfoWave is a shape's height, -1 to 1, at beat: every shape but random

@@ -10,10 +10,11 @@ import (
 	"github.com/susynth/susynth-glicol/internal/plugin"
 )
 
-// lfoChecker says, for check, the lfo lines that name a control their
-// plug-in does not have. Only the plug-in can say what controls it has, so
-// the plug-ins such lines name are loaded: once, the first time a set
-// checked has an lfo line, and not at all for sets with none.
+// lfoChecker says, for check, the lfo lines and the midi lines (midi cc N
+// plugin "PLUG-IN" "CONTROL") that name a control their plug-in does not
+// have. Only the plug-in can say what controls it has, so the plug-ins
+// such lines name are loaded: once, the first time a set checked has such
+// a line, and not at all for sets with none.
 type lfoChecker struct {
 	s      *plughost.Session
 	opened bool
@@ -25,12 +26,18 @@ func (c *lfoChecker) close() {
 	}
 }
 
-// notes are the lfo lines of code whose control is not one of its
-// plug-in's. A plug-in that is not installed or does not load is passed
-// over: the set's other notes say so.
+// notes are the lfo and midi lines of code whose control is not one of
+// its plug-in's. A plug-in that is not installed or does not load is
+// passed over: the set's other notes say so.
 func (c *lfoChecker) notes(code string) []glicol.Mistake {
 	lfos := glicol.LFOs(code)
-	if len(lfos) == 0 {
+	var wired []glicol.MidiMap // the midi lines that move a plug-in's control
+	for _, m := range glicol.MidiMaps(code) {
+		if m.Bad == "" && m.Do == "plugin" {
+			wired = append(wired, m)
+		}
+	}
+	if len(lfos)+len(wired) == 0 {
 		return nil
 	}
 	if !c.opened {
@@ -56,11 +63,11 @@ func (c *lfoChecker) notes(code string) []glicol.Mistake {
 		}
 	}
 	var out []glicol.Mistake
-	for _, l := range lfos {
-		k := strings.ToLower(strings.TrimSpace(l.Plug))
+	look := func(kind, plug, control string, line int) {
+		k := strings.ToLower(strings.TrimSpace(plug))
 		name, ok := named[k]
 		if !ok {
-			continue // no line plays it: said with the set's hints
+			return // no line plays it: said with the set's hints (an lfo) or its aimless midi lines
 		}
 		if effect[k] {
 			c.s.WantFX(name)
@@ -68,11 +75,17 @@ func (c *lfoChecker) notes(code string) []glicol.Mistake {
 			c.s.Want(name)
 		}
 		if c.s.Status(name) != plugin.Ready {
-			continue
+			return
 		}
-		if _, why := live.LFOControl(l.Plug, l.Control, c.s.Params(name)); why != "" {
-			out = append(out, glicol.Mistake{Line: l.Line, Text: why})
+		if _, why := live.PlugControl(kind, plug, control, c.s.Params(name)); why != "" {
+			out = append(out, glicol.Mistake{Line: line, Text: why})
 		}
+	}
+	for _, l := range lfos {
+		look("lfo", l.Plug, l.Control, l.Line)
+	}
+	for _, m := range wired {
+		look("midi", m.Plug, m.Control, m.Line)
 	}
 	return out
 }

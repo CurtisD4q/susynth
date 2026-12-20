@@ -1584,10 +1584,17 @@ against Ableton's (their LinkHut example).
   learn has tied the control to for every song, which leaves it alone while the song plays.
   `susynth-glicol check` says each line that is hidden and why, and what it says of a line
   of the sound file is said at that file's own line (`song.sound: line 3: …`).
+* **A line aimed at nothing.** `check` refuses a set whose midi line names a chain or a
+  section the set does not have. It warns, and the set still plays, of a line that names a
+  plug-in no line of the set plays or goes through, a control its plug-in does not have
+  (the plug-in is loaded to ask it, as for an `lfo` line), or a move between sections
+  (`next section`, `previous section`, `hold`) in a set with none. Each is said at the
+  line's own place, in the set or its sound file.
 * `susynth-glicol midi -json [set.glicol]` prints, for a script, the controllers heard, the
   MIDI device's own numbers (pad 1 is note 36, fader 1 is control 20), and every binding of
-  the set, its sound file and MIDI learn: what each does, where it is said, its tag, and why
-  it is hidden if it is.
+  the set, its sound file and MIDI learn: what each does, where it is said, its tag, why
+  it is hidden if it is, and what check says of it (`problem` for what it refuses, `aimless`
+  for what it warns of).
 
 * **What writes them.** For a set that is saved, the song's wiring is written to its sound
   file, each line with its tag:
