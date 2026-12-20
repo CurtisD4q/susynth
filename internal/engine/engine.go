@@ -131,6 +131,7 @@ type Engine struct {
 	anchorBeat float64 // beats since play at anchorS
 	queue      []Hit
 	tracks     map[string]*track
+	trims      map[string]float32  // each track's // CHAIN gain, as a factor (SetTrims)
 	startMix   map[string]TrackMix // where a song's tracks begin in the mix (startmix.go)
 	roll       []RollNote          // recent notes for the piano roll
 	voices     []*Voice
@@ -920,7 +921,7 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		// the gain glides to its target instead of jumping, so it never clicks.
 		var to, send float32
 		if audible(t, solo) {
-			send = float32(t.level) * e.deckGain(t, end)
+			send = float32(t.level) * e.trimOf(t) * e.deckGain(t, end)
 			if e.only == "" || t.name == e.only {
 				to = send
 			}

@@ -140,3 +140,11 @@ func TestUnusedLibraryFiles(t *testing.T) {
 		t.Error("a sound file that cannot be read leaves nothing unused")
 	}
 }
+
+func TestSetGainWinsOverSoundFile(t *testing.T) {
+	sf, _ := Parse(strings.NewReader("lead gain +6\npad gain -3\n"))
+	got := sf.Merge("// lead gain 2\nlead: sin 1", "//")
+	if strings.Contains(got, "lead gain +6") || !strings.Contains(got, "// pad gain -3") {
+		t.Errorf("the set's gain line wins:\n%s", got)
+	}
+}

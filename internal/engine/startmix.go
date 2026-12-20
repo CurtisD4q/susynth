@@ -110,3 +110,30 @@ func (m Mixer) Controls() MixerSet {
 	return MixerSet{"volume": m.Amp, "drive": PreAmpToDrive(m.PreAmp), "hpf": m.HPF, "lpf": m.LPF,
 		"mono": on(m.ForceMono), "swap": on(m.InvertStereo), "limiter": on(!m.LimiterBypass)}
 }
+
+// SetTrims gives tracks a gain of their own, by name, in dB, on top of
+// their faders (a set's // CHAIN gain lines): what reaches the mix and the
+// buses is the chain's sound times its fader times its trim. A track not
+// named has none.
+func (e *Engine) SetTrims(db map[string]float64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.trims = nil
+	for name, d := range db {
+		if math.IsNaN(d) || d == 0 {
+			continue
+		}
+		if e.trims == nil {
+			e.trims = map[string]float32{}
+		}
+		e.trims[name] = float32(math.Pow(10, math.Max(-24, math.Min(24, d))/20))
+	}
+}
+
+// trimOf is track t's trim, 1 for none.
+func (e *Engine) trimOf(t *track) float32 {
+	if g, ok := e.trims[t.name]; ok {
+		return g
+	}
+	return 1
+}

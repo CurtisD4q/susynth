@@ -48,6 +48,7 @@ const (
 	KindSecKey     Kind = "seckey"      // song.go
 	KindLevel      Kind = "level"       // moves.go
 	KindLFO        Kind = "lfo"         // lfo.go
+	KindGain       Kind = "gain"        // gain.go
 )
 
 // Comment is one whole-line comment.
@@ -88,6 +89,7 @@ var commentKinds = []struct {
 	{KindSecKey, secKeyLine},
 	{KindLevel, levelLine},
 	{KindLFO, lfoLine},
+	{KindGain, gainLine},
 }
 
 // readComments reads every whole-line comment of lines: said are those
@@ -131,7 +133,7 @@ func readComments(lines []string, names map[string]bool) (said, words []Comment)
 
 // groupLine is a comment that names several chains before what it says of
 // each: a chord's chains, which would else each need the line.
-var groupLine = regexp.MustCompile(`^\s*//\s*((?:~?[a-z][a-z0-9_]*\s+){2,}?)(sends|ducks|plays|through|vel|len|level|swing|humani[sz]e)\b(.*)$`)
+var groupLine = regexp.MustCompile(`^\s*//\s*((?:~?[a-z][a-z0-9_]*\s+){2,}?)(sends|ducks|plays|through|vel|len|level|gain|swing|humani[sz]e)\b(.*)$`)
 
 // groupNames are the names a comment gives before what it says of each,
 // and the rest of it; none for a line that is not written so.
@@ -300,7 +302,7 @@ func (s *Set) understood(text string) bool {
 // come after a chain's name in one.
 var (
 	firstWords  = []string{"bpm", "bpm:", "link", "glicol:", "section", "song", "bus", "move", "set", "record", "fit", "midi", "master", "swing", "humanise", "humanize"}
-	secondWords = []string{"sends", "ducks", "plays", "through", "swing", "humanise", "humanize", "vel", "len", "tempo", "key", "level"}
+	secondWords = []string{"sends", "ducks", "plays", "through", "swing", "humanise", "humanize", "vel", "len", "tempo", "key", "level", "gain"}
 )
 
 // How each kind of comment is written, for one that begins as it and does
@@ -395,6 +397,9 @@ func (s *Set) nearlySaid() []Mistake {
 			continue
 		case s.has(f[0]) && (f[1] == "humanise" || f[1] == "humanize") && numbered(f):
 			said(c.Line, "// %s is not read: %s", c.Text, howHumanise)
+			continue
+		case s.has(f[0]) && f[1] == "gain":
+			said(c.Line, "// %s is not read: %s", c.Text, howGain)
 			continue
 		case s.has(f[0]) && f[1] == "vel" && numbered(f):
 			said(c.Line, "// %s is not read: %s", c.Text, howVel)

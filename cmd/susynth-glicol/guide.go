@@ -63,11 +63,11 @@ LEVELS
 
 WHAT TRIPS PEOPLE UP
   - A mul at the end of a chain does nothing to an instrument plug-in's level: use
-    // NAME level, or the plug-in's own volume control.
+    // NAME gain +6 dB (from -24 to +24), // NAME level, or the plug-in's own volume.
   - Nekobi starts at Volume 75: // set "Nekobi" "Volume" 100 is 3 dB more, and with
     its fader at 1.5 it sits with a bass.
-  - A fader stops at 1.5. If a part is still too quiet, balance brings the others
-    down to it, and // master brings the song back up.
+  - A fader stops at 1.5. If a part is still too quiet, // NAME gain lifts it by up
+    to 24 dB, on top of its fader.
   - Each name is one copy of a plug-in: a second chain that names Kars plays
     Glicol's synth. Name another copy Kars#2 (its own sound and controls), or name
     several chains on one line (// c1 c2 c3 plays Kars), which gives each its own copy;

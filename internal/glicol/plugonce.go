@@ -162,13 +162,13 @@ func (s *Set) hints() []Mistake {
 		if synth == "" || after == "" || loneMul.MatchString(after) {
 			continue // nothing after the synth, or only the usual mul: nothing to say
 		}
-		out = append(out, Mistake{u.Line, fmt.Sprintf("%s plays %s: %s still says how long each note is held, but what follows it (%s) is Glicol's own sound's, heard only while %s loads; %s's level is its fader (up to %g) and the plug-in's own controls", u.Chain, u.Name, synth, after, u.Name, u.Name, maxLevel)})
+		out = append(out, Mistake{u.Line, fmt.Sprintf("%s plays %s: %s still says how long each note is held, but what follows it (%s) is Glicol's own sound's, heard only while %s loads; %s's level is its fader (up to %g), a // %s gain line in dB, and the plug-in's own controls", u.Chain, u.Name, synth, after, u.Name, u.Name, maxLevel, u.Chain)})
 	}
 	out = append(out, s.unmatchedSets()...)
 	out = append(out, s.varyHints()...)
 	for _, m := range s.Moves {
 		if m.Kind == "level" && m.Value > maxLevel {
-			out = append(out, Mistake{m.Line, fmt.Sprintf("level %s %g: a fader goes up to %g, so it plays at %g", m.Name, m.Value, maxLevel, maxLevel)})
+			out = append(out, Mistake{m.Line, fmt.Sprintf("level %s %g: a fader goes up to %g, so it plays at %g; for more, // %s gain +6 dB", m.Name, m.Value, maxLevel, maxLevel, m.Name)})
 		}
 	}
 	sortMistakes(out)

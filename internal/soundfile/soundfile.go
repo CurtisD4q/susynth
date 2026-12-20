@@ -246,7 +246,7 @@ var (
 
 // verbs are the second words of lines that say something of a chain: one
 // in the set for the same chain replaces the sound file's.
-var verbs = map[string]bool{"plays": true, "through": true, "level": true, "sends": true, "ducks": true, "vel": true, "len": true}
+var verbs = map[string]bool{"plays": true, "through": true, "level": true, "sends": true, "ducks": true, "vel": true, "len": true, "gain": true}
 
 // mix reads "master volume 0.8 lpf 9000" or "lead level 0.7 mute filter 3".
 func (sf *File) mix(rest string) error {

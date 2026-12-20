@@ -804,6 +804,14 @@ keys, the Mixer or a learnt MIDI knob. A control that was swept is written as on
 A level is a fader's, from 0 to 1.5 (150%); one past 1.5 plays at 1.5, and `check` says so.
 `// drums level 0.75` is a chain's level for the whole song, the same as a move at beat 0.
 
+**A chain's gain.** `// lead gain +6 dB` makes all of a chain's sound louder or quieter, from
+-24 to +24 dB, on top of its fader (which stays 0 to 1.5, for hands and moves). It is how a
+plug-in or SFZ instrument is lifted or lowered: a `mul` on such a chain scales only the
+Glicol synth it stands in for, which is not heard. On a chain of Glicol's own it is the same
+as a `mul` at its end. It reaches the buses the chain sends to, group lines take it (`// c1
+c2 c3 gain -3`), a sound file can say it (`lead gain +6`), and `check` says a gain past 24 dB
+or for a chain the set does not have.
+
 **Edit them as points.** `Alt+W` shows one control's moves beside the code, as a curve
 over the beats and a list of its points, and gives it the keys: `↑` `↓` choose a point,
 `←` `→` change its value (a level by 0.05, a filter by a quarter of an octave, a mute on

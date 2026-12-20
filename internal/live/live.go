@@ -1204,6 +1204,11 @@ func (s *Seq) usePlugs(code string) {
 		s.note(Note{Kind: "log", Warn: true, Line: m.Line, Text: m.Text})
 	}
 	s.hint(code, host)
+	trims := map[string]float64{} // each chain's // CHAIN gain
+	for _, g := range glicol.Gains(code) {
+		trims[trackName(g.Chain)] = g.DB
+	}
+	s.Eng.SetTrims(trims)
 	repeats := glicol.RepeatedPlugs(code)
 	s.useBuses(code, host)
 	ducks, sends := glicol.Ducks(code), glicol.Sends(code)
