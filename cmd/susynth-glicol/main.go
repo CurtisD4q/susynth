@@ -109,8 +109,8 @@ flags (render):
   -master L    master to a loudness of L LUFS (-14 is what music is streamed at), or off;
                without it, to what the set's // master comment says, if it has one
   -stems       also write one WAV per chain (set-name.CHAIN.wav), lined up with the full mix
-  -levels      say how loud each track was in each section of the song, and its crest
-               (its peaks above its level)
+  -levels      say how loud each track was in each section of the song, with its peak
+               and its crest (its peaks above its level)
   -raw         Glicol's own sound, straight from its engine: no mixer, and no limiter, so
                louder than full scale is clipped
   -fetch       let the set fetch the samples it asks for from the web (addSampleFiles);

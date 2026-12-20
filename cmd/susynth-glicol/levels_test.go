@@ -37,10 +37,10 @@ func TestCrest(t *testing.T) {
 	if math.Abs(sine-3.01) > 0.01 || click < 30 {
 		t.Errorf("crest of a sine %.2f dB (want 3.01), of a click %.1f dB (want over 30)", sine, click)
 	}
-	if a, b := crestBar(6), crestBar(21); a != "██" || len(b) <= len(a) {
-		t.Errorf("bars %q and %q: a block each 3 dB, longer for the spikier", a, b)
+	if a, b := peakBar(-30), peakBar(-3); a != "██" || len(b) <= len(a) {
+		t.Errorf("bars %q and %q: a block each 3 dB above -36, longer for the higher peak", a, b)
 	}
-	if crestBar(math.NaN()) != "" {
-		t.Error("a track that does not play has no bar")
+	if peakBar(math.NaN()) != "" || peakBar(-50) != "" {
+		t.Error("a track that does not play, or peaks under -36 dB, has no bar")
 	}
 }

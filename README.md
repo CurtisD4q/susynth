@@ -619,9 +619,10 @@ or whole steps.
   played 412 notes`, `ZamDelay (pluck): ran 2790 blocks`; one that would not load, crashed or
   was late is a warning. `render -levels` adds a table of how loud each track was in each
   section (as its fader leaves it, before the master), to balance a set from one render. Its
-  last column is each track's crest, how far its peaks stand above its level in dB, as a
-  number and a bar: the spiky tracks (a hat's is over 20, a pad's about 6) are what the
-  limiter holds down, and so what keep a mix from being made louder.
+  last columns are each track's peak (its highest sample, in dB, with a bar) and its crest
+  (how far its peaks stand above its level: a hat's is over 20, a pad's about 6). The
+  limiter holds down the highest peaks, so the track with the highest peak is what keeps a
+  mix from being made louder.
 
 ### 13. Perform a set list
 
