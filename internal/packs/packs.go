@@ -59,6 +59,11 @@ var BaseURL = "https://codeload.github.com/"
 const (
 	maxDownload = 8 << 30  // bytes
 	maxFile     = 32 << 20 // the samples folder skips bigger files anyway
+	// maxUnpacked and maxEntries hold what an archive unpacks to: a small
+	// download whose files each claim to be small can still be millions of
+	// them, or unpack to far more than the disc holds.
+	maxUnpacked = 2 * maxDownload
+	maxEntries  = 200_000
 )
 
 // client gives up on a server that does not answer; a download that has
@@ -122,6 +127,10 @@ func Install(ctx context.Context, p Pack, samplesDir string, progress func(strin
 		return res, fmt.Errorf("the download isn't a zip archive: %w", err)
 	}
 	defer zr.Close()
+	if len(zr.File) > maxEntries {
+		return res, fmt.Errorf("the download holds %d files: more than a pack should", len(zr.File))
+	}
+	var unpacked int64
 	names := newNamer(p.Name)
 	banks := map[string]bool{}
 	var licence []byte
@@ -144,6 +153,9 @@ func Install(ctx context.Context, p Pack, samplesDir string, progress func(strin
 		if f.UncompressedSize64 > maxFile {
 			res.Skipped++
 			continue
+		}
+		if unpacked += int64(f.UncompressedSize64); unpacked > maxUnpacked {
+			return res, errors.New("the download unpacks to far more than a pack should; stopped")
 		}
 		bank, file := names.place(rel)
 		dir := filepath.Join(samplesDir, bank)
