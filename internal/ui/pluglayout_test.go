@@ -399,3 +399,52 @@ func TestSmallPlugInWithAPageAndShiftTab(t *testing.T) {
 		t.Error("Tab still indents")
 	}
 }
+
+// Plug-ins tuned by hand: their Play strips, and their values in words
+// where they give none, on the scales found on the plug-ins themselves.
+func TestTunedByHand(t *testing.T) {
+	words := func(m *plugModel, name string, v float64) string {
+		for _, p := range m.params {
+			if p.Name == name {
+				w, _ := m.tune.words("", p, v)
+				return w
+			}
+		}
+		return "no such control"
+	}
+	unit := func(names ...string) []plugin.Param {
+		ps := params(names...)
+		for i := range ps {
+			ps[i].Min, ps[i].Max = 0, 1
+		}
+		return ps
+	}
+	lsp := unit("Attack threshold", "Attack time", "Release time", "Ratio", "Low-pass filter frequency", "Makeup gain")
+	lsp[0].Min, lsp[0].Max = -60, 0
+	m := buildModelBy("Compressor Mono", "LSP CLAP in.lsp-plug.compressor_mono", false, lsp, plugin.Desc{Features: []string{"compressor"}}, noFav, plugOverride{})
+	if m.tune == nil || !strings.Contains(m.header("Compressor Mono"), "tuned by hand") {
+		t.Fatal("LSP's compressor is tuned by hand, and says so")
+	}
+	for _, c := range []struct {
+		name string
+		v    float64
+		want string
+	}{{"Attack time", 0.72607, "20 ms"}, {"Release time", 0.779328, "100 ms"}, {"Ratio", 0.30103, "4:1"},
+		{"Low-pass filter frequency", 0.06039, "16 Hz"}, {"Attack threshold", -12, "-12.0 dB"}} {
+		if got := words(m, c.name, c.v); got != c.want {
+			t.Errorf("LSP %s at %v: %q, want %q", c.name, c.v, got, c.want)
+		}
+	}
+	if buildModel("Compressor Mono", false, lsp, plugin.Desc{}, noFav, plugOverride{}).tune != nil {
+		t.Error("another maker's Compressor Mono is not LSP's")
+	}
+
+	zam := params("Invert", "Time", "Sync BPM", "LPF", "Divisor", "Output Gain", "Dry/Wet", "Feedback")
+	m = buildModel("ZamDelay", false, zam, plugin.Desc{Features: []string{"delay"}}, noFav, plugOverride{})
+	if got := m.params[m.pages[0].ctls[0]].Name; got != "Time" {
+		t.Errorf("ZamDelay's strip starts with its time: %s", got)
+	}
+	if words(m, "Divisor", 4) != "1/8" || words(m, "Time", 160) != "160 ms" || words(m, "LPF", 6000) != "6 kHz" {
+		t.Errorf("ZamDelay: %q %q %q", words(m, "Divisor", 4), words(m, "Time", 160), words(m, "LPF", 6000))
+	}
+}

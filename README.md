@@ -1277,6 +1277,13 @@ full scale turns to the warning colour. Under an instrument's face is a **keyboa
 with the keys it is holding lit. The meters give way on a narrow panel, and all of it is
 hidden with the face.
 
+**Tuned by hand.** Some plug-ins say little of themselves, so their panels are tuned by hand
+(the header says so): the **LSP** plug-ins give no words for their values, so their times,
+frequencies, ratios and decibels are worked out here (`20 ms`, `1 kHz`, `4:1`) and their
+filter and oscillator get strips of their own; the **Zam** plug-ins get their units
+(milliseconds, decibels, hertz), Play strips in the order they are used, ZamDelay's note
+when it follows the tempo (`1/8`), and ZamGEQ31's bands as a graphic EQ, each band a handle.
+
 **Taking hold of a curve.** `c` puts the cursor on a curve's first handle (the envelope's
 attack, the filter's cutoff, an EQ band, a compressor's threshold): `←` `→` and `↑` `↓` turn
 the controls behind it, `Tab` goes to the next handle, `c` or `Esc` lets go. With the mouse,

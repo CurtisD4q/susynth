@@ -331,6 +331,28 @@ func bandKey(name string) (key, shape string, ok bool) {
 	return "", "", false
 }
 
+// graphic is a graphic EQ: controls named for their frequencies ("32Hz",
+// "1.2 kHz"), each the gain of its band, joined into one line. Every band
+// is a handle that moves its gain.
+func (c faceCtx) graphic() (sketch, bool) {
+	const span = 18.0
+	var pts [][2]float64
+	var hs []handle
+	for i, p := range c.m.params {
+		f, u, ok := quantity(strings.ToLower(strings.TrimSpace(p.Name)))
+		if !ok || u != "hz" || f < 10 {
+			continue
+		}
+		y := math.Max(0, math.Min(1, (c.db(i, -span, span)+span)/(2*span)))
+		pts = append(pts, [2]float64{hzX(f), y})
+		hs = append(hs, handle{name: hzWords(f), x: hzX(f), y: y, cx: -1, cy: i})
+	}
+	if len(pts) < 5 {
+		return sketch{}, false
+	}
+	return sketch{title: fmt.Sprintf("graphic EQ · %d bands · ±%gdB", len(pts), span), pts: pts, ref: 0.5, handles: hs}, true
+}
+
 // ---- a delay in time with the tempo -------------------------------------
 
 var noteRe = regexp.MustCompile(`^\s*(\d+)\s*/\s*(\d+)\s*(t|d|\.|trip\w*|dot\w*)?`)

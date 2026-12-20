@@ -543,7 +543,7 @@ func (c faceCtx) eq() (sketch, bool) {
 		}
 	}
 	if used == 0 {
-		return sketch{}, false
+		return c.graphic()
 	}
 	pts := make([][2]float64, len(sum))
 	for k, db := range sum {
@@ -563,18 +563,9 @@ func (c faceCtx) dynamics() (sketch, bool) {
 	if it < 0 {
 		return sketch{}, false
 	}
-	thr := c.in(it, "db", linGuess(-60, 0))
-	ratio := 4.0
+	thr := c.db(it, -60, 0)
 	ir := c.role(nil, "ratio")
-	if ir >= 0 {
-		ratio = c.in(ir, "ratio", linGuess(1, 20))
-		if t, ok := c.text(ir, c.val(ir)); ok {
-			if v, u, ok := quantity(t); ok && u == "" && v >= 1 && v <= 100 {
-				ratio = v
-			}
-		}
-	}
-	ratio = math.Max(1, ratio)
+	ratio := math.Max(1, c.ratio(ir, 20))
 	knee := 0.0
 	if ik := c.role(nil, "knee"); ik >= 0 {
 		knee = math.Max(0, c.in(ik, "db", linGuess(0, 24)))
@@ -815,6 +806,11 @@ func (a *App) faceOf(name string, m *plugModel, val func(i int) (float64, bool))
 		val: func(i int) float64 { v, _ := val(i); return v },
 		text: func(i int, v float64) (string, bool) {
 			p := m.params[i]
+			if m.tune != nil && m.tune.words != nil {
+				if t, ok := m.tune.words(name, p, v); ok {
+					return t, true
+				}
+			}
 			if sh := m.shapes[p.ID]; len(sh.Options) > 0 {
 				return sh.Options[sh.Nearest(v)].Label, true
 			}

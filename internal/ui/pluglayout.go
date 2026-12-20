@@ -166,7 +166,8 @@ type plugModel struct {
 	shapes map[uint32]plugin.Shape
 	pages  []plugPage
 	groups []plugGroup
-	flat   bool // few controls: no groups, one list
+	flat   bool    // few controls: no groups, one list
+	tune   *tuning // what is known of it by hand, or nil
 }
 
 // plugOverride is what the person has changed of a plug-in's layout.
@@ -183,13 +184,22 @@ var screenRe = regexp.MustCompile(`(?i)\b(visibility|graph|analysis|inspect\w*|z
 
 // buildModel lays out a plug-in's controls.
 func buildModel(name string, instrument bool, params []plugin.Param, desc plugin.Desc, fav func(string) bool, over plugOverride) *plugModel {
-	m := &plugModel{shapes: desc.Shapes}
+	return buildModelBy(name, "", instrument, params, desc, fav, over)
+}
+
+// buildModelBy lays out the controls of a plug-in by maker (its vendor
+// and identifier, which tell whose it is when its name does not).
+func buildModelBy(name, maker string, instrument bool, params []plugin.Param, desc plugin.Desc, fav func(string) bool, over plugOverride) *plugModel {
+	m := &plugModel{shapes: desc.Shapes, tune: tuningOf(name, maker)}
 	for _, p := range params {
 		if p.Flags&(plugin.FlagHidden|plugin.FlagReadOnly) == 0 {
 			m.params = append(m.params, p)
 		}
 	}
 	m.kind = classify(name, instrument, desc.Features, m.params)
+	if m.tune != nil && m.tune.kind != "" {
+		m.kind = m.tune.kind
+	}
 	if over.Kind != "" {
 		m.kind = archetypeNamed(over.Kind).name
 	}
@@ -231,6 +241,15 @@ func buildModel(name string, instrument bool, params []plugin.Param, desc plugin
 	}
 	if len(desc.Pages) == 0 {
 		a := archetypeNamed(m.kind)
+		if m.tune != nil { // a strip tuned by hand comes before the kind's
+			for _, n := range m.tune.play {
+				for _, i := range rest {
+					if strings.ToLower(m.params[i].Name) == n && !out[m.params[i].Name] {
+						add(i)
+					}
+				}
+			}
+		}
 		if a.name == "utility" || len(rest) <= 8 {
 			for _, i := range rest {
 				if !out[m.params[i].Name] {
@@ -303,6 +322,9 @@ func (m *plugModel) header(name string) string {
 	s := name + " · " + m.kind
 	if m.src != "" {
 		s += " · " + m.src
+	}
+	if m.tune != nil {
+		s += " · tuned by hand"
 	}
 	return fmt.Sprintf("%s · %d controls", s, len(m.params))
 }

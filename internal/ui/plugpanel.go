@@ -47,7 +47,11 @@ func (a *App) plugModel(name string) *plugModel {
 	}
 	base := plughost.BaseName(name)
 	instrument := !a.plugIsEffect(name)
-	m := buildModel(base, instrument, params, desc, func(c string) bool { return a.isFav(name, c) }, a.plugOverrides()[base])
+	maker := ""
+	if info, err := plughost.Resolve(a.plugs.Found(), base); err == nil {
+		maker = info.Vendor + " " + info.ID
+	}
+	m := buildModelBy(base, maker, instrument, params, desc, func(c string) bool { return a.isFav(name, c) }, a.plugOverrides()[base])
 	if a.plugModels == nil {
 		a.plugModels = map[string]*plugModelEntry{}
 	}
@@ -346,10 +350,15 @@ func prettyText(s string) string {
 // valueWords is a control's value as the plug-in says it, or as a number
 // until it has.
 func (a *App) valueWords(name string, m *plugModel, p plugin.Param, v float64) string {
+	if m.tune != nil && m.tune.words != nil { // words found out by hand, where the plug-in has none
+		if t, ok := m.tune.words(name, p, v); ok {
+			return t
+		}
+	}
 	if sh := m.shapes[p.ID]; len(sh.Options) > 0 {
 		return sh.Options[sh.Nearest(v)].Label
 	}
-	if t, ok := a.plugs.Text(name, p.ID, v); ok {
+	if t, ok := a.plugs.Text(name, p.ID, v); ok && strings.TrimSpace(t) != "" {
 		return prettyText(t)
 	}
 	return num(v)
