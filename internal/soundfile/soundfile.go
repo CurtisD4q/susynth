@@ -20,6 +20,34 @@
 //
 // lib: names a file in the shared library (Library), where presets and
 // plug-in states are kept once for every song that uses them.
+//
+// # What another language would have to provide
+//
+// Glicol is the one language today. All this package is given of it is
+// its comment mark (glicol.CommentMark, to Merge); seam_test.go merges
+// a made-up set under #, -- and ;; as well. A module for another
+// language would have to bring three things:
+//
+//   - Its comment mark, given to Merge wherever glicol.CommentMark is
+//     now: ui.App.withSound, and check and render in cmd/susynth-glicol.
+//     It must start a comment that runs to the line's end. Parse still
+//     knows two marks itself: # is the sound file's own comment, and a
+//     pasted line's // is taken off. A line pasted under another mark
+//     is kept with it and does nothing; a language whose mark is #
+//     cannot paste its comment lines in at all.
+//   - Its chain names. nameRe is Glicol's (a lower-case letter, then
+//     lower-case letters, digits and _, with ~ before a hidden chain):
+//     keys knows a chain by it, so a set's line wins only for such a
+//     name, and a mix line takes no other.
+//   - Its notes, and a reader of the comments. Merge only writes
+//     comments: internal/glicol reads them (plays, through, set, sends,
+//     move…) and makes each chain's notes for a plug-in to play. The
+//     other language needs the same reading of the same words under its
+//     own mark, and its own way from a chain's code to notes.
+//
+// Outside this package the lines a set holds are still Glicol's:
+// glicol.PlugSetLine writes // itself, and the editor finds a set's own
+// set lines with glicol.PlugSets before a control is kept here.
 package soundfile
 
 import (
