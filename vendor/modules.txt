@@ -1,5 +1,5 @@
-# github.com/CurtisD4q/min-base v0.0.0-20261204184524-f123127ca96a
-## explicit; go 1.21
+# github.com/CurtisD4q/min-base v0.0.0-20261220023859-3be6186620ce
+## explicit; go 1.25.5
 github.com/CurtisD4q/min-base/clean
 github.com/CurtisD4q/min-base/recovery
 github.com/CurtisD4q/min-base/safefile
@@ -7,24 +7,24 @@ github.com/CurtisD4q/min-base/selfinstall
 github.com/CurtisD4q/min-base/text
 github.com/CurtisD4q/min-base/util
 github.com/CurtisD4q/min-base/values
-# github.com/CurtisD4q/min-contracts v0.0.0-20261205003154-370539c5ad12
-## explicit; go 1.21
+# github.com/CurtisD4q/min-contracts v0.0.0-20261220023907-c2fc7902a318
+## explicit; go 1.25.5
 github.com/CurtisD4q/min-contracts/media
-# github.com/CurtisD4q/min-kit v0.0.0-20261219190934-4a21ac257632
-## explicit; go 1.21
+# github.com/CurtisD4q/min-kit v0.0.0-20261220023903-d2beb20aa2be
+## explicit; go 1.25.5
 github.com/CurtisD4q/min-kit
 github.com/CurtisD4q/min-kit/palettetest
 github.com/CurtisD4q/min-kit/term
 github.com/CurtisD4q/min-kit/theme
-# github.com/CurtisD4q/min-media v0.0.0-20261204191802-ddb52ed0158b
-## explicit; go 1.21
+# github.com/CurtisD4q/min-media v0.0.0-20261220023909-ca5a8ef5b7d3
+## explicit; go 1.25.5
 github.com/CurtisD4q/min-media
 github.com/CurtisD4q/min-media/flac
-# github.com/CurtisD4q/min-sys v0.0.0-20261204185653-208e2b03d251
-## explicit; go 1.21
+# github.com/CurtisD4q/min-sys v0.0.0-20261220023901-5ee73b0ff36d
+## explicit; go 1.25.5
 github.com/CurtisD4q/min-sys/shm
-# github.com/CurtisD4q/min-tools v0.0.0-20261204215913-df1dfa739941
-## explicit; go 1.21
+# github.com/CurtisD4q/min-tools v0.0.0-20261220023905-ebbfc69fd79c
+## explicit; go 1.25.5
 github.com/CurtisD4q/min-tools/action
 github.com/CurtisD4q/min-tools/helper
 github.com/CurtisD4q/min-tools/run
