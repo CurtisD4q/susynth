@@ -633,6 +633,9 @@ func (d *plugDraw) control(x, y, w, i int, on bool) {
 	if mv := a.moveMark(d.name, p, v); mv != "" {
 		mark += " " + mv // and moves it later: by how much, at which beat
 	}
+	if lm := a.lfoMark(d.name, p.Name); lm != "" {
+		mark += " " + lm // it moves by itself
+	}
 	if mw := len([]rune(mark)); mark != "" && mw < nw-4 {
 		lx := f.text(x, y, label, ls, nw-mw)
 		f.text(lx, y, mark, style{fg: th.Comment.fg, bg: bg}, mw)
@@ -907,6 +910,8 @@ func (a *App) plugPanelKey(k key) {
 			if sh := m.shapes[c.ID]; len(sh.Options) > 0 {
 				a.nudgeCtl(name, m, c, 1, false)
 			}
+		case isRune('m'), isRune(','), isRune('.'), isRune('<'), isRune('>'):
+			a.lfoKey(name, c, k.r)
 		case isRune('f'):
 			a.toggleFav(name, c)
 			a.plugGoto(c.Name)

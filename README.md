@@ -1297,6 +1297,13 @@ same. The version you are not hearing is not in the code. `b` bypasses an effect
 sound file, whichever has the line, so a render leaves it out too. A built-in effect's line
 takes `off` the same way.
 
+**Making a control move by itself.** `m` on a control gives it an `lfo` line (a sine, a
+cycle every 4 beats, over 0.2 of its range); `m` again goes through the shapes (triangle,
+saw, square, random) and then takes the line away. `,` and `.` halve and double its cycle,
+`<` and `>` change how far it swings. The control shows it beside its name (`~sine 4b
+0.2`). The line goes in the set's sound file, or in the set itself when the set has the
+line already or has not been saved.
+
 **What the code does later.** A control a `// move` line changes shows it beside its name:
 `Cutoff +0.3@16 +1` is up 0.3 from where it is now at beat 16, and one more move after.
 The moves are edited on the automation page.

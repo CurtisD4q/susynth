@@ -676,3 +676,23 @@ func LibName(name string) string {
 	}
 	return out
 }
+
+// PutLFO is text with the lfo line for plug's control replaced by line
+// (an lfo line without its comment mark), or taken out when line is "".
+func PutLFO(text, plug, control, line string) string {
+	key := "lfo\x00" + strings.ToLower(plug) + "\x00" + strings.ToLower(control)
+	is := func(l string) bool { k := keys(l); return len(k) == 1 && k[0] == key }
+	if line != "" {
+		return put(text, line, is)
+	}
+	var keep []string
+	for _, l := range strings.Split(strings.TrimRight(text, "\n"), "\n") {
+		if !is(strings.TrimSpace(l)) {
+			keep = append(keep, l)
+		}
+	}
+	if len(keep) == 0 || len(keep) == 1 && keep[0] == "" {
+		return ""
+	}
+	return strings.Join(keep, "\n") + "\n"
+}

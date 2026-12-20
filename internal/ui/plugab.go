@@ -179,13 +179,14 @@ type movesCache struct {
 	sound *soundfile.File
 	moves []glicol.Move
 	plugs []glicol.PlugUse
+	lfos  []glicol.LFO
 }
 
 func (a *App) merged() *movesCache {
 	text := a.ed.Text()
 	if a.moves == nil || a.moves.text != text || a.moves.sound != a.sound {
 		set := glicol.Parse(a.withSound(text))
-		a.moves = &movesCache{text: text, sound: a.sound, moves: set.Moves, plugs: set.Plugs}
+		a.moves = &movesCache{text: text, sound: a.sound, moves: set.Moves, plugs: set.Plugs, lfos: set.LFOs}
 	}
 	return a.moves
 }
