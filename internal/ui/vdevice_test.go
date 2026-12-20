@@ -9,7 +9,6 @@ import (
 	"github.com/susynth/susynth-glicol/internal/audio"
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
-	"github.com/susynth/susynth-glicol/internal/midi"
 )
 
 // Alt+K shows the virtual MIDI device, and its keys write the set's
@@ -128,10 +127,13 @@ func TestAFaderOfTheDeviceIsLearnt(t *testing.T) {
 	}
 	a.handleKey(key{kind: kRune, r: 'K', alt: true})
 	a.handleKey(rk('4')) // all together: the small device
-	a.midiCC = make(chan midi.Message, 8)
+	// no MIDI input is open, as when the program starts: the device's own fader is learnt all the same
 	hit(a, kRight, kRight, kUp)
 	if a.learning != "" || a.vdLearnt(a.vd.sel-vdPads) != "drums' level" && a.vdLearnt(a.vd.sel-vdPads) == "" {
 		t.Fatalf("not learnt: %q, %q", a.learning, lastSaid(a))
+	}
+	if !said(a, "(fader 3, MIDI device) now moves drums's fader") {
+		t.Errorf("learning should say what the fader was tied to, not where the fader is: %q", lastSaid(a))
 	}
 	if !strings.Contains(paneText(a, 60, 27), "(learnt)") {
 		t.Errorf("the fader does not say what it learnt:\n%s", paneText(a, 60, 27))

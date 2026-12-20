@@ -225,6 +225,12 @@ func (a *App) vdPlays(set *glicol.Set) string {
 // vdSend is the device sending a MIDI message: it is taken in as one from
 // a controller is.
 func (a *App) vdSend(kind string, channel int, values ...int) {
+	// its faders are learnt from and move what is learnt with no MIDI
+	// input open (the setting is off until a controller is plugged in):
+	// the queue the input makes is made here too
+	if a.midiCC == nil {
+		a.midiCC = make(chan midi.Message, 256)
+	}
 	a.midiGot(midi.DevicePort, midi.Message{Kind: kind, Channel: channel, Values: values})
 }
 
@@ -493,8 +499,12 @@ func (a *App) vdFader(i, value int) {
 	v := &a.vd
 	value = max(0, min(127, value))
 	v.faders[i], v.shown[i] = value, float64(value) // moved here: it does not glide
+	learning := a.learning != ""
 	a.vdSend("control_change", vdKeyChannel, vdFaderCC+i, value)
 	a.pollMidi() // what was learnt moves now, not with the next frame
+	if learning && a.learning == "" {
+		return // this move was learnt from: what it was tied to has just been said
+	}
 	does := "moves nothing yet: Enter says what, or l on the Mixer learns it"
 	if m, ok := vdMapOf(a.heardSet(), vdPads+i); ok {
 		does = m.Text()
