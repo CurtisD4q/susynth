@@ -12,7 +12,7 @@ import (
 func TestWhatACommandWritesIsOneEditToUndo(t *testing.T) {
 	for name, write := range map[string]func(a *App){
 		"an example":  func(a *App) { a.insertExample(soundItem{example: "lead: sin 440\n  >> mul 0.1"}) },
-		"a plug-in":   func(a *App) { a.putInLoop("bass", plugin.Info{Name: "Odin2", Kind: plugin.Instrument}, "") },
+		"a plug-in":   func(a *App) { a.putInLoop("bass", plugin.Info{Name: "Odin2", Kind: plugin.Instrument}) },
 		"a new chain": func(a *App) { a.newPlugLoop(plugin.Info{Name: "Odin2", Kind: plugin.Instrument}, "") },
 		"a nudge":     func(a *App) { a.ed.row, a.ed.col = 2, 9; a.nudge(1, false) },
 	} {
@@ -45,7 +45,7 @@ func TestWhatACommandWritesIsOneEditToUndo(t *testing.T) {
 func TestTheCursorFollowsItsLine(t *testing.T) {
 	a := testApp()
 	a.ed.row, a.ed.col = 4, 5 // in "  >> mul 0.3"
-	a.putInLoop("bass", plugin.Info{Name: "Some Reverb", Kind: plugin.Effect}, "")
+	a.putInLoop("bass", plugin.Info{Name: "Some Reverb", Kind: plugin.Effect})
 	if got := a.ed.Line(1); got != "// bass through Some Reverb" {
 		t.Fatalf("line 2 is %q", got)
 	}

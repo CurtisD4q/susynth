@@ -144,7 +144,7 @@ func fetchSample(ctx context.Context, dir string, w glicoljs.Want) error {
 		if errors.As(err, &ue) {
 			err = ue.Err
 		}
-		return fmt.Errorf("\\%s could not be fetched from %s: %v", w.Name, req.URL.Host, err)
+		return fmt.Errorf("\\%s could not be fetched from %s: %w", w.Name, req.URL.Host, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -152,14 +152,14 @@ func fetchSample(ctx context.Context, dir string, w glicoljs.Want) error {
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, synth.MaxSampleFile+1))
 	if err != nil {
-		return fmt.Errorf("\\%s could not be fetched from %s: %v", w.Name, req.URL.Host, err)
+		return fmt.Errorf("\\%s could not be fetched from %s: %w", w.Name, req.URL.Host, err)
 	}
 	if len(b) > synth.MaxSampleFile {
 		return fmt.Errorf("\\%s at %s is over %d MB: too big to be a sample", w.Name, req.URL.Host, synth.MaxSampleFile>>20)
 	}
 	ext, err := synth.SoundKind(b)
 	if err != nil {
-		return fmt.Errorf("\\%s from %s is not kept: %v", w.Name, req.URL.Host, err)
+		return fmt.Errorf("\\%s from %s is not kept: %w", w.Name, req.URL.Host, err)
 	}
 	if _, err := paths.Ensure(dir); err != nil {
 		return err

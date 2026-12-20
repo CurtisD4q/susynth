@@ -136,16 +136,16 @@ func TestAddPluginToAChain(t *testing.T) {
 		return
 	}
 	found := a.plugs.Found()
-	if !a.putInLoop("bass", found[info("Odin2")], "") || !a.putInLoop("drums", found[info("Some Reverb")], "") {
+	if !a.putInLoop("bass", found[info("Odin2")]) || !a.putInLoop("drums", found[info("Some Reverb")]) {
 		t.Fatal("the chains should be found")
 	}
 	// the same effect again changes nothing
-	a.putInLoop("drums", found[info("Some Reverb")], "")
+	a.putInLoop("drums", found[info("Some Reverb")])
 	want := "// bpm 120\n// drums through Some Reverb\ndrums: seq 60 _ 60 _ >> bd 0.2\n\n// bass plays Odin2\nbass: seq 40 _ 43 _ >> sawsynth 0.01 0.3\n  >> mul 0.3\n"
 	if a.ed.Text() != want {
 		t.Errorf("got:\n%s\nwant:\n%s", a.ed.Text(), want)
 	}
-	if a.putInLoop("nope", found[info("Odin2")], "") {
+	if a.putInLoop("nope", found[info("Odin2")]) {
 		t.Error("a chain that is not there")
 	}
 	// with no question to ask (nothing on screen), a chain of its own

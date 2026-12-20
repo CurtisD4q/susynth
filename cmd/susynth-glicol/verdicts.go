@@ -94,7 +94,11 @@ func verdictNotes(code string) []glicol.Mistake {
 		like := func(verdict string) []string {
 			var alt []string
 			for _, w := range vs {
-				if w.Verdict == verdict && w.Kind == v.Kind && w.Name != v.Name && (plugJob(w.Name) == plugJob(v.Name) || plugJob(v.Name) == "" && v.Kind == "instrument") {
+				same := plugJob(v.Name) != "" && plugJob(w.Name) == plugJob(v.Name) // an effect: one with the same job
+				if v.Kind == "instrument" {
+					same = true // any instrument that works can play the part
+				}
+				if w.Verdict == verdict && w.Kind == v.Kind && w.Name != v.Name && same {
 					alt = append(alt, w.Name)
 				}
 			}

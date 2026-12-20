@@ -144,7 +144,7 @@ func Read(path string) (*State, error) {
 	}
 	var s State
 	if err := json.Unmarshal(b, &s); err != nil {
-		return nil, fmt.Errorf("%s is not a state file: %v", path, err)
+		return nil, fmt.Errorf("%s is not a state file: %w", path, err)
 	}
 	switch {
 	case s.Version < 1:

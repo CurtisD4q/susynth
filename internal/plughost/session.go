@@ -184,13 +184,13 @@ func (s *Session) log(warn bool, format string, a ...any) {
 }
 
 // once says a thing only the first time.
-func (s *Session) once(key string, warn bool, format string, a ...any) {
+func (s *Session) once(key string, format string, a ...any) {
 	s.mu.Lock()
 	seen := s.said[key]
 	s.said[key] = true
 	s.mu.Unlock()
 	if !seen {
-		s.log(warn, format, a...)
+		s.log(true, format, a...)
 	}
 }
 
@@ -1268,7 +1268,7 @@ func (s *Session) Set(name, param string, value float64, at int) {
 		if len(like) > 0 {
 			hint = "did you mean " + strings.Join(like, ", ") + "?"
 		}
-		s.once("param:"+key(name)+":"+k, true, "plug-in %s has no control named %q; %s", p.info.Name, param, hint)
+		s.once("param:"+key(name)+":"+k, "plug-in %s has no control named %q; %s", p.info.Name, param, hint)
 		return
 	}
 	if pm.Max > pm.Min {
@@ -1277,7 +1277,7 @@ func (s *Session) Set(name, param string, value float64, at int) {
 			if p.info.Format == "vst3" && pm.Min == 0 && pm.Max == 1 {
 				why = " (a VST3 plug-in's controls run from 0 to 1; its CLAP build, where there is one, takes its own units)"
 			}
-			s.once("range:"+key(name)+":"+plugin.ParamKey(param), true, "plug-in %s: %q runs from %g to %g, so %g was held at %g%s", p.info.Name, pm.Name, pm.Min, pm.Max, value, held, why)
+			s.once("range:"+key(name)+":"+plugin.ParamKey(param), "plug-in %s: %q runs from %g to %g, so %g was held at %g%s", p.info.Name, pm.Name, pm.Min, pm.Max, value, held, why)
 			value = held
 		}
 	}
@@ -1403,7 +1403,7 @@ func (s *Session) Tick(frames int) {
 				}
 			}
 		} else if errors.Is(err, errRefused) {
-			s.once("tick:"+key(p.name), true, "plug-in %s: %v", p.info.Name, err)
+			s.once("tick:"+key(p.name), "plug-in %s: %v", p.info.Name, err)
 		}
 		<-p.lock
 		p.made()
@@ -1531,7 +1531,7 @@ func (s *Session) Process(name string, buf, side []float32) bool {
 		p.made()
 	}()
 	if p.mem == nil { // sound reaches an effect through shared memory only
-		s.once("fxmem:"+key(p.name), true, "plug-in %s: effects need shared memory, which this system did not give; the sound goes by unchanged", p.info.Name)
+		s.once("fxmem:"+key(p.name), "plug-in %s: effects need shared memory, which this system did not give; the sound goes by unchanged", p.info.Name)
 		return false
 	}
 	if p.owed > 0 || p.fastOwed {
@@ -1566,7 +1566,7 @@ func (s *Session) Process(name string, buf, side []float32) bool {
 		p.late.Add(1)
 		p.lateSlow.Add(1)
 		if errors.Is(err, errRefused) {
-			s.once("tick:"+key(p.name), true, "plug-in %s: %v", p.info.Name, err)
+			s.once("tick:"+key(p.name), "plug-in %s: %v", p.info.Name, err)
 		}
 		return false
 	}

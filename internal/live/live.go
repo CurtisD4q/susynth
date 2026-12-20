@@ -1386,7 +1386,7 @@ func (s *Seq) loadSFZ(name string) (*synth.SFZ, error) {
 	had := synth.SFZByID(id)
 	z, err := synth.LoadSFZ(id, path)
 	if err != nil {
-		return nil, fmt.Errorf("sfz %s: %v", name, err)
+		return nil, fmt.Errorf("sfz %s: %w", name, err)
 	}
 	z.SetTrim(instruments.TrimOf(name))
 	if z != had {

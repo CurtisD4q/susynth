@@ -30,7 +30,7 @@ func OpenInput(name string) (Source, error) {
 	case "auto", systemInputName():
 		s, err := openSystemInput()
 		if err != nil {
-			return nil, fmt.Errorf("%w: %v", ErrNoInput, err)
+			return nil, fmt.Errorf("%w: %w", ErrNoInput, err)
 		}
 		return s, nil
 	}

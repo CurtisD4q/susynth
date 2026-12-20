@@ -26,3 +26,10 @@ func TestWithLevels(t *testing.T) {
 		t.Error("the guide does not name balance")
 	}
 }
+
+func TestWithLevelsReplacesMoveLines(t *testing.T) {
+	got := withLevels("// bpm 120\nkick: sin 60\n// move 0 level kick 0.3\n", []string{"// kick level 0.8"})
+	if strings.Contains(got, "move 0 level kick") || !strings.Contains(got, "// kick level 0.8") {
+		t.Errorf("got\n%s", got)
+	}
+}

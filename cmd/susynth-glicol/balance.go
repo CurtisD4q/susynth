@@ -189,12 +189,14 @@ func balance(args []string) int {
 }
 
 var (
-	levelOf    = regexp.MustCompile(`^\s*//\s*(~?[a-z][a-z0-9_]*)\s+level\s+[0-9.]+\s*$`)
-	firstChain = regexp.MustCompile(`^\s*~?[a-z][a-z0-9_]*\s*:`)
+	levelOf     = regexp.MustCompile(`^\s*//\s*(~?[a-z][a-z0-9_]*)\s+level\s+[0-9.]+\s*$`)
+	moveLevelOf = regexp.MustCompile(`^\s*//\s*move\s+0\s+level\s+(~?[a-z][a-z0-9_]*)\s+[0-9.]+\s*$`)
+	firstChain  = regexp.MustCompile(`^\s*~?[a-z][a-z0-9_]*\s*:`)
 )
 
 // withLevels is code with lines as its level lines: the ones it had for
-// the same chains are taken out, and the new ones stand together above
+// the same chains (// NAME level, or // move 0 level NAME, which a later
+// line would undo) are taken out, and the new ones stand together above
 // its first chain.
 func withLevels(code string, lines []string) string {
 	named := map[string]bool{}
@@ -207,6 +209,9 @@ func withLevels(code string, lines []string) string {
 	put := false
 	for _, l := range strings.Split(code, "\n") {
 		if m := levelOf.FindStringSubmatch(l); m != nil && named[m[1]] {
+			continue
+		}
+		if m := moveLevelOf.FindStringSubmatch(l); m != nil && named[m[1]] {
 			continue
 		}
 		if !put && firstChain.MatchString(l) {

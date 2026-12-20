@@ -50,7 +50,7 @@ func (a *App) addToLoop(p plugin.Info) {
 		chain = a.newPlugLoop(p, "")
 	} else {
 		chain = got
-		if !a.putInLoop(chain, p, "") {
+		if !a.putInLoop(chain, p) {
 			a.say("could not find the chain "+chain+" in the code", true)
 			return
 		}
@@ -60,18 +60,18 @@ func (a *App) addToLoop(p plugin.Info) {
 	a.gotoPage(pagePlay)
 }
 
-// putInLoop writes the comment that has chain play plug-in p (with a
-// preset, when given) above the chain's first line. An instrument's takes
+// putInLoop writes the comment that has chain play plug-in p above the
+// chain's first line. An instrument's takes
 // the place of the one the chain played before; an effect's is added
 // after the chain's others, unless it is there already.
-func (a *App) putInLoop(chain string, p plugin.Info, preset string) bool {
+func (a *App) putInLoop(chain string, p plugin.Info) bool {
 	r := a.rewriting()
 	set := r.Set()
 	if !set.Hears(chain) {
 		return false
 	}
 	effect := p.Kind == plugin.Effect
-	line := glicol.PlugLine(chain, p.Name, effect, preset)
+	line := glicol.PlugLine(chain, p.Name, effect, "")
 	above := set.ChainComments(chain)
 	for _, u := range set.Plugs {
 		if u.Chain != chain || !slices.Contains(above, u.Line) {
@@ -82,11 +82,7 @@ func (a *App) putInLoop(chain string, p plugin.Info, preset string) bool {
 			r.SetLine(u.Line, line)
 			a.rewrite("plugin", r)
 			return true
-		case effect && u.Effect && strings.EqualFold(u.Name, p.Name):
-			if preset != "" {
-				r.SetLine(u.Line, line)
-				a.rewrite("plugin", r)
-			}
+		case effect && u.Effect && strings.EqualFold(u.Name, p.Name): // there already
 			return true
 		}
 	}

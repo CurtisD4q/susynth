@@ -108,7 +108,7 @@ type App struct {
 
 	lastRunText string // the code last given to Glicol
 	lastRunID   int    // and that run
-	agains      int    // times it was run again by itself since you ran it
+	runsAgain   int    // times it was run again by itself since you ran it
 	eng         *engine.Engine
 	ed          *Editor
 	th          *Theme
@@ -908,7 +908,7 @@ func (a *App) give(code string, cursor int, all bool) {
 	if all { // the piano roll fits itself to the set afresh
 		a.eng.ResetRollSpans()
 	}
-	a.agains = 0
+	a.runsAgain = 0
 	a.lastRunText = code
 	a.lastRunID = a.seq.Run(a.lastRunText, cursor)
 	a.runStarted(a.lastRunID)
@@ -978,10 +978,10 @@ func (a *App) pollSeq() {
 			// still what was run. A few times at most for one run of
 			// yours: a sample that is fetched and still not there is not
 			// fetched round and round.
-			if n.RunID == a.lastRunID && a.ed.Text() == a.lastRunText && a.agains < 3 {
-				again := a.agains + 1
+			if n.RunID == a.lastRunID && a.ed.Text() == a.lastRunText && a.runsAgain < 3 {
+				again := a.runsAgain + 1
 				a.eval(true)
-				a.agains = again
+				a.runsAgain = again
 			}
 		case "ran":
 			if n.First == 0 {

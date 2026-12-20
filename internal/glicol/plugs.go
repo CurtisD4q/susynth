@@ -80,7 +80,7 @@ func (s *Set) readPlugs() {
 			out = append(out, u)
 			continue
 		}
-		if prose(u.Name) { // a sentence about the song, not a line for a plug-in
+		if named, _, _ := strings.Cut(u.Name, " preset "); prose(named) { // a sentence about the song, not a line for a plug-in
 			s.prose = append(s.prose, c.Line)
 			continue
 		}

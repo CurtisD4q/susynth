@@ -110,7 +110,7 @@ func Open(name string) (Sink, error) {
 		return &pipeSink{name: b.name, cmd: cmd, in: in, latency: b.latency, enc: pcm.NewEncoder(b.format)}, nil
 	}
 	if name == "auto" {
-		return nil, fmt.Errorf("no audio output: native: %v; no pw-cat/paplay/aplay found either", nativeErr)
+		return nil, fmt.Errorf("no audio output: native: %w; no pw-cat/paplay/aplay found either", nativeErr)
 	}
 	return nil, fmt.Errorf("audio backend %q not available", name)
 }

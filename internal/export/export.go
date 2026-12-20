@@ -230,7 +230,7 @@ func (w *mp3Writer) Close() error {
 		if i := strings.IndexByte(why, '\n'); i >= 0 {
 			why = why[:i]
 		}
-		return fmt.Errorf("%s did not make the MP3: %v %s", filepath.Base(w.tool), err, why)
+		return fmt.Errorf("%s did not make the MP3: %w %s", filepath.Base(w.tool), err, why)
 	}
 	return nil
 }

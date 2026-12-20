@@ -147,7 +147,7 @@ func Install(ctx context.Context, i Instrument, progress func(done, total int64)
 		// some networks let git through and not the archive
 		os.RemoveAll(tmp)
 		if gerr := fetchGit(ctx, i, tmp); gerr != nil {
-			return fmt.Errorf("%w (and with git: %v)", err, gerr)
+			return fmt.Errorf("%w (and with git: %w)", err, gerr)
 		}
 		err = nil
 	}
@@ -283,7 +283,7 @@ func fetchGit(ctx context.Context, i Instrument, into string) error {
 		cmd := exec.CommandContext(ctx, git, args...)
 		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("git %s: %v: %s", args[0], err, strings.TrimSpace(string(out)))
+			return fmt.Errorf("git %s: %w: %s", args[0], err, strings.TrimSpace(string(out)))
 		}
 		return nil
 	}

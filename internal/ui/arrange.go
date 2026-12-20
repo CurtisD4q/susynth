@@ -126,7 +126,7 @@ func (a *App) drawArrange(f *frame, w, h int) {
 	}
 	labels := []string{"bars", "tempo", "key"}
 	for r := 0; r < rows && 2+r < h; r++ {
-		name := ""
+		var name string
 		if r < arrChains {
 			name = labels[r]
 		} else {
@@ -154,7 +154,8 @@ func (a *App) drawArrange(f *frame, w, h int) {
 			a.arrCellHit(x, 1, cw, i, -1)
 		}
 		for r := 0; r < rows && 2+r < h; r++ {
-			text, st := "", style{fg: th.Text.fg, bg: th.Base.bg}
+			var text string
+			st := style{fg: th.Text.fg, bg: th.Base.bg}
 			switch r {
 			case arrBars:
 				text = strconv.Itoa(s.Bars)

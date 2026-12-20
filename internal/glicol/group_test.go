@@ -103,3 +103,10 @@ func TestGroupLinesMakeCopies(t *testing.T) {
 		t.Errorf("repeat message %v", r.Mistakes)
 	}
 }
+
+func TestPresetWithACommaIsNotProse(t *testing.T) {
+	s := Parse("// a plays Surge XT preset Lead, Saw\na: sin 1\n")
+	if len(s.Plugs) != 1 || len(s.Mistakes) != 0 {
+		t.Errorf("plugs %v, mistakes %v", s.Plugs, s.Mistakes)
+	}
+}

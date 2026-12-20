@@ -23,3 +23,14 @@ func TestVerdictNotes(t *testing.T) {
 		t.Error("plugJob")
 	}
 }
+
+func TestNoStandInForAnEffectOfNoJob(t *testing.T) {
+	t.Setenv("SUSYNTH_GLICOL_CACHE", t.TempDir())
+	saveVerdicts(map[string]plugVerdict{
+		"glbars":    {Name: "glBars", Verdict: "does nothing", Kind: "effect"},
+		"zamgrains": {Name: "ZamGrains", Verdict: "works", Kind: "effect"},
+	})
+	if n := verdictNotes("// a through glBars\na: sin 1\n"); len(n) != 1 || strings.Contains(n[0].Text, "ZamGrains") {
+		t.Errorf("notes %v: glBars has no job, so nothing stands in for it", n)
+	}
+}

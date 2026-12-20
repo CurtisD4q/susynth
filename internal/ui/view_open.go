@@ -127,7 +127,7 @@ func appleQuote(s string) string {
 func (a *App) viewCommand(p viewPage) ([]string, error) {
 	if a.views == nil {
 		if a.viewsErr != nil {
-			return nil, fmt.Errorf("viewer windows can't join this susynth-glicol: %v", a.viewsErr)
+			return nil, fmt.Errorf("viewer windows can't join this susynth-glicol: %w", a.viewsErr)
 		}
 		return nil, errors.New("viewer windows can't join this susynth-glicol")
 	}

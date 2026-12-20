@@ -199,7 +199,7 @@ func Open(file string) (*Pack, error) {
 	}
 	z, err := zip.OpenReader(file)
 	if err != nil {
-		return nil, fmt.Errorf("%s is not a pack: %v", file, err)
+		return nil, fmt.Errorf("%s is not a pack: %w", file, err)
 	}
 	defer z.Close()
 	if len(z.File) > maxFiles+1 {
@@ -225,12 +225,12 @@ func Open(file string) (*Pack, error) {
 		}
 		r, err := f.Open()
 		if err != nil {
-			return nil, fmt.Errorf("%s: %s: %v", file, name, err)
+			return nil, fmt.Errorf("%s: %s: %w", file, name, err)
 		}
 		data, err := io.ReadAll(io.LimitReader(r, limit+1))
 		r.Close()
 		if err != nil {
-			return nil, fmt.Errorf("%s: %s: %v", file, name, err)
+			return nil, fmt.Errorf("%s: %s: %w", file, name, err)
 		}
 		if total += int64(len(data)); int64(len(data)) > limit || total > maxTotal {
 			return nil, fmt.Errorf("%s: %s is too big for a pack", file, name)
@@ -242,7 +242,7 @@ func Open(file string) (*Pack, error) {
 		return nil, fmt.Errorf("%s is not a pack: it has no %s", file, listName)
 	}
 	if err := json.Unmarshal(list, &p.Manifest); err != nil {
-		return nil, fmt.Errorf("%s is not a pack: its %s does not read: %v", file, listName, err)
+		return nil, fmt.Errorf("%s is not a pack: its %s does not read: %w", file, listName, err)
 	}
 	m := p.Manifest
 	switch {

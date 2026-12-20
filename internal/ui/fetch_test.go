@@ -130,8 +130,8 @@ func TestTheEditorRunsAgainWhenTheGlicolAskedForIsThere(t *testing.T) {
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	if !a.seq.Running() || a.seq.Version() != "0.13.5" || a.agains != 1 {
-		t.Fatalf("running %v on Glicol %s, run again %d time(s)", a.seq.Running(), a.seq.Version(), a.agains)
+	if !a.seq.Running() || a.seq.Version() != "0.13.5" || a.runsAgain != 1 {
+		t.Fatalf("running %v on Glicol %s, run again %d time(s)", a.seq.Running(), a.seq.Version(), a.runsAgain)
 	}
 }
 
