@@ -98,6 +98,21 @@ func (u *UDP) gatewayFor(from netip.Addr) netip.Addr {
 	return netip.Addr{}
 }
 
+// onSocket runs set on conn's socket. A socket that cannot be reached is
+// an error as much as a setting that fails, so a network is never kept as
+// joined when it was not.
+func onSocket(conn *net.UDPConn, set func(fd uintptr) error) error {
+	rc, err := conn.SyscallConn()
+	if err != nil {
+		return err
+	}
+	var serr error
+	if err := rc.Control(func(fd uintptr) { serr = set(fd) }); err != nil {
+		return err
+	}
+	return serr
+}
+
 // localNets lists this machine's IPv4 networks that can multicast.
 func localNets() (map[netip.Addr]netip.Prefix, map[netip.Addr]string) {
 	nets, names := map[netip.Addr]netip.Prefix{}, map[netip.Addr]string{}
@@ -144,14 +159,11 @@ func (u *UDP) Gateways() []Gateway {
 		if err != nil {
 			continue
 		}
-		rc, _ := conn.SyscallConn()
-		var serr error
-		rc.Control(func(fd uintptr) { serr = sendOn(fd, a) })
-		if serr == nil {
-			gc, _ := u.group.SyscallConn()
-			gc.Control(func(fd uintptr) { serr = joinGroup(fd, groupAddr, a) })
+		if err := onSocket(conn, func(fd uintptr) error { return sendOn(fd, a) }); err != nil {
+			conn.Close()
+			continue
 		}
-		if serr != nil {
+		if err := onSocket(u.group, func(fd uintptr) error { return joinGroup(fd, groupAddr, a) }); err != nil {
 			conn.Close()
 			continue
 		}
