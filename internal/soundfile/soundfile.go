@@ -90,6 +90,9 @@ type File struct {
 	Master  engine.MixerSet
 	Tracks  map[string]engine.TrackMix
 	States  []StateRef
+	// Presets are the presets it gives plug-ins, by the plug-in's name
+	// lowered: a name the plug-in lists, or lib: and a library file.
+	Presets map[string]string
 	// Prints are the fingerprints the file records of library files.
 	Prints   map[string]string
 	Problems []Problem
@@ -131,7 +134,7 @@ func For(setPath string) (*File, error) {
 
 // Parse reads a sound file's text.
 func Parse(r io.Reader) (*File, error) {
-	sf := &File{Master: engine.MixerSet{}, Tracks: map[string]engine.TrackMix{}, Prints: map[string]string{}}
+	sf := &File{Master: engine.MixerSet{}, Tracks: map[string]engine.TrackMix{}, Prints: map[string]string{}, Presets: map[string]string{}}
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	for n := 1; sc.Scan(); n++ {
@@ -156,6 +159,15 @@ func Parse(r io.Reader) (*File, error) {
 				bad(err.Error())
 			} else {
 				sf.States = append(sf.States, StateRef{Plug: m[1], Name: m[2], Line: n})
+			}
+		case "preset":
+			m := stateLine.FindStringSubmatch(rest)
+			if m == nil {
+				bad(`a preset line is: preset "Plug-in" NAME, or preset "Plug-in" lib:presets/FILE`)
+			} else if err := badLib(m[2]); err != nil {
+				bad(err.Error())
+			} else {
+				sf.Presets[strings.ToLower(m[1])] = strings.TrimSpace(m[2])
 			}
 		case "file":
 			i := strings.LastIndex(rest, " ")
@@ -182,6 +194,7 @@ var (
 	stateLine = regexp.MustCompile(`^"([^"]+)"\s+(\S.*)$`)
 	hexRe     = regexp.MustCompile(`^[0-9a-fA-F]{8,64}$`)
 	libRe     = regexp.MustCompile(`\blib:(\S.*)$`)
+	playsLine = regexp.MustCompile(`^(.*\bplays\s+)(.+?)\s*$`)
 	setLine   = regexp.MustCompile(`^set\s+"([^"]*)"\s+"([^"]*)"`)
 	nameRe    = regexp.MustCompile(`^~?[a-z][a-z0-9_]*$`)
 )
@@ -293,9 +306,6 @@ func keys(line string) []string {
 // same control set, the same chain's plays, through, level…) is left out:
 // the set wins. lib: names become the library's files.
 func (sf *File) Merge(code, mark string) string {
-	if sf == nil || len(sf.Lines) == 0 {
-		return code
-	}
 	own := map[string]bool{}
 	for _, l := range strings.Split(code, "\n") {
 		if c, ok := strings.CutPrefix(strings.TrimSpace(l), mark); ok {
@@ -304,10 +314,43 @@ func (sf *File) Merge(code, mark string) string {
 			}
 		}
 	}
+	if sf == nil || len(sf.Lines)+len(sf.Presets) == 0 {
+		return code
+	}
+	// a preset the file gives a plug-in goes on the line that plays it,
+	// the set's or the file's, unless that line names one itself
+	preset := func(line string) string {
+		m := playsLine.FindStringSubmatch(line)
+		if m == nil || strings.Contains(m[2], " preset ") || strings.HasPrefix(m[2], "sfz ") {
+			return line
+		}
+		name := strings.ToLower(strings.TrimSpace(m[2]))
+		ref, ok := sf.Presets[name]
+		if !ok {
+			ref, ok = sf.Presets[strings.ToLower(plughost.BaseName(name))]
+		}
+		if !ok {
+			return line
+		}
+		if lib, is := strings.CutPrefix(ref, "lib:"); is {
+			ref = libPath(strings.TrimSpace(lib))
+		}
+		return strings.TrimRight(line, " \t") + " preset " + ref
+	}
+	if len(sf.Presets) > 0 {
+		lines := strings.Split(code, "\n")
+		for i, l := range lines {
+			if c, ok := strings.CutPrefix(strings.TrimSpace(l), mark); ok && strings.Contains(c, " plays ") {
+				lines[i] = preset(l)
+			}
+		}
+		code = strings.Join(lines, "\n")
+	}
 	var b strings.Builder
 	b.WriteString(strings.TrimRight(code, "\n"))
 	b.WriteString("\n")
 	for _, l := range sf.Lines {
+		l = preset(l)
 		skip := false
 		for _, k := range keys(l) {
 			skip = skip || own[k]
@@ -411,6 +454,11 @@ func (sf *File) Uses() []string {
 			seen[strings.TrimSpace(m[1])] = true
 		}
 	}
+	for _, ref := range sf.Presets {
+		if lib, ok := strings.CutPrefix(ref, "lib:"); ok {
+			seen[strings.TrimSpace(lib)] = true
+		}
+	}
 	for _, s := range sf.States {
 		seen[s.Name] = true
 	}
@@ -466,4 +514,136 @@ func Keep(name string, b []byte) (string, error) {
 		return "", err
 	}
 	return Fingerprint(b), nil
+}
+
+// Carried are the library files the sound file names that are there, by
+// name: what a pack of the song carries.
+func (sf *File) Carried() map[string][]byte {
+	out := map[string][]byte{}
+	for _, name := range sf.Uses() {
+		if b, err := readLib(name); err == nil {
+			out[name] = b
+		}
+	}
+	return out
+}
+
+// ---- writing ------------------------------------------------------------
+
+// put replaces the last line of a sound file's text that is of the same
+// thing as line (is says which), or adds line at the end. Its other lines
+// and its comments stay as they are.
+func put(text, line string, is func(l string) bool) string {
+	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
+	if len(lines) == 1 && lines[0] == "" {
+		lines = nil
+	}
+	for i := len(lines) - 1; i >= 0; i-- {
+		if is(strings.TrimSpace(lines[i])) {
+			lines[i] = line
+			return strings.Join(lines, "\n") + "\n"
+		}
+	}
+	return strings.Join(append(lines, line), "\n") + "\n"
+}
+
+// quoted says whether l is verb "name" …, whatever the name's case.
+func quoted(l, verb, name string) bool {
+	rest, ok := strings.CutPrefix(l, verb+" ")
+	if !ok {
+		return false
+	}
+	m := stateLine.FindStringSubmatch(strings.TrimSpace(rest))
+	return m != nil && strings.EqualFold(m[1], name)
+}
+
+// PutSet is text with plug's control set to v.
+func PutSet(text, plug, control string, v float64) string {
+	line := fmt.Sprintf("set %q %q %s", plug, control, strconv.FormatFloat(v, 'g', 5, 64))
+	key := keys(line)[0]
+	return put(text, line, func(l string) bool { k := keys(l); return len(k) == 1 && k[0] == key })
+}
+
+// PutPreset is text with plug given a preset: a name, or lib: and a file.
+func PutPreset(text, plug, ref string) string {
+	return put(text, fmt.Sprintf("preset %q %s", plug, ref), func(l string) bool { return quoted(l, "preset", plug) })
+}
+
+// PutFile is text with the fingerprint of a library file recorded.
+func PutFile(text, name, print string) string {
+	return put(text, "file "+name+" "+print, func(l string) bool {
+		rest, ok := strings.CutPrefix(l, "file ")
+		return ok && strings.HasPrefix(rest, name+" ")
+	})
+}
+
+// PutMix is text with its mix lines replaced by this mix.
+func PutMix(text string, master engine.MixerSet, tracks map[string]engine.TrackMix) string {
+	var keep []string
+	for _, l := range strings.Split(strings.TrimRight(text, "\n"), "\n") {
+		if t := strings.TrimSpace(l); t != "mix" && !strings.HasPrefix(t, "mix ") && (l != "" || len(keep) > 0) {
+			keep = append(keep, l)
+		}
+	}
+	out := strings.Join(keep, "\n")
+	if out != "" {
+		out += "\n"
+	}
+	return out + MixLines(master, tracks)
+}
+
+// MixLines are a mix as a sound file's lines: the master's controls that
+// are not as the mixer starts, and each chain.
+func MixLines(master engine.MixerSet, tracks map[string]engine.TrackMix) string {
+	var b strings.Builder
+	num := func(v float64) string { return strconv.FormatFloat(v, 'g', 6, 64) }
+	def := engine.DefaultMixer.Controls()
+	var ms []string
+	for _, c := range engine.MixerControls {
+		if v, ok := master[c]; ok && c != "reset" && num(v) != num(def[c]) {
+			ms = append(ms, c+" "+num(v))
+		}
+	}
+	if len(ms) > 0 {
+		b.WriteString("mix master " + strings.Join(ms, " ") + "\n")
+	}
+	names := make([]string, 0, len(tracks))
+	for n := range tracks {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		t := tracks[n]
+		l := "mix " + n + " level " + num(t.Level)
+		if t.Mute {
+			l += " mute"
+		}
+		if t.Filter != 0 {
+			l += " filter " + strconv.Itoa(t.Filter)
+		}
+		b.WriteString(l + "\n")
+	}
+	return b.String()
+}
+
+// LibName is a file's name as the library and a pack take it: its letters,
+// digits and . _ # ( ) + - and spaces, anything else a dash.
+func LibName(name string) string {
+	var b strings.Builder
+	for _, r := range name {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', strings.ContainsRune(" ._#()+-", r):
+			b.WriteRune(r)
+		default:
+			b.WriteByte('-')
+		}
+	}
+	out := strings.Trim(strings.ReplaceAll(b.String(), "..", "-"), " .-")
+	if len(out) > 80 {
+		out = strings.Trim(out[len(out)-80:], " .-") // its ending says what it is
+	}
+	if out == "" {
+		return "file"
+	}
+	return out
 }

@@ -15,20 +15,21 @@ import (
 // (ready, loading, missing) and a handful installed.
 type fakePlugs struct {
 	deskHost
-	wanted    []string
-	restarted []string
-	reloaded  []string
-	scans     int
-	sets      []string
-	presets   []string
-	kept      map[string]plughost.Saved
-	feats     []string
-	shapes    map[uint32]plugin.Shape
-	pages     []plugin.Page
-	text      func(id uint32, v float64) (string, bool)
-	valueOf   func(id uint32, words string) (float64, bool)
-	now       map[uint32]float64
-	params    map[string][]plugin.Param // more plug-ins' controls, by name
+	wanted     []string
+	restarted  []string
+	reloaded   []string
+	scans      int
+	sets       []string
+	presets    []string
+	kept       map[string]plughost.Saved
+	feats      []string
+	shapes     map[uint32]plugin.Shape
+	pages      []plugin.Page
+	text       func(id uint32, v float64) (string, bool)
+	valueOf    func(id uint32, words string) (float64, bool)
+	now        map[uint32]float64
+	params     map[string][]plugin.Param // more plug-ins' controls, by name
+	presetFile string                    // where E.Piano 1's file is, for a test that reads it
 }
 
 func (f *fakePlugs) Set(name, param string, v float64, at int) {
@@ -40,7 +41,11 @@ func (f *fakePlugs) Presets(name string) ([]plugin.Preset, bool) {
 	if name != "Dexed" {
 		return nil, true
 	}
-	return []plugin.Preset{{Name: "Bright Pad", Internal: true}, {Name: "E.Piano 1", Location: "/home/me/presets/Keys/E.Piano 1.syx"}}, true
+	loc := "/home/me/presets/Keys/E.Piano 1.syx"
+	if f.presetFile != "" {
+		loc = f.presetFile
+	}
+	return []plugin.Preset{{Name: "Bright Pad", Internal: true}, {Name: "E.Piano 1", Location: loc}}, true
 }
 func (f *fakePlugs) Save() map[string]plughost.Saved {
 	return map[string]plughost.Saved{"Dexed": {ID: "dexed", Format: "clap", State: []byte("its sound")}}

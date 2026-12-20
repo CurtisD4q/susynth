@@ -13,6 +13,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/songpack"
 	"github.com/susynth/susynth-glicol/internal/songstate"
+	"github.com/susynth/susynth-glicol/internal/soundfile"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -114,7 +115,15 @@ func (a *App) packSong(typed string) {
 		a.say("pack: "+err.Error(), true)
 		return
 	}
-	m, err := songpack.Write(file, songpack.Song{Name: a.setName, Text: text, State: state, SamplesDir: a.samplesDir(), Samples: out.files, Needs: out.needs})
+	song := songpack.Song{Name: a.setName, Text: text, State: state, SamplesDir: a.samplesDir(), Samples: out.files, Needs: out.needs}
+	// its sound file as it is on disk, and the library files that names
+	if b, err := os.ReadFile(soundfile.Path(setFile)); err == nil {
+		song.Sound = b
+		if sf, err := soundfile.Read(soundfile.Path(setFile)); err == nil {
+			song.Library = sf.Carried()
+		}
+	}
+	m, err := songpack.Write(file, song)
 	if err != nil {
 		a.say("the song was not packed: "+err.Error(), true)
 		return
@@ -192,6 +201,12 @@ func (a *App) openPack(typed string) {
 		a.say("the pack was not opened: "+err.Error(), true)
 		return
 	}
+	// the library's files first: the set's sound file names them
+	libAdded, libKept, err := p.UnpackLibrary(soundfile.Library())
+	if err != nil {
+		a.say("the pack was not all unpacked: "+err.Error(), true)
+		return
+	}
 	u, err := p.Unpack(paths.SetsDir(), a.samplesDir())
 	if err != nil {
 		a.say("the pack was not all unpacked: "+err.Error(), true)
@@ -210,6 +225,15 @@ func (a *App) openPack(typed string) {
 	}
 	if u.State {
 		msg += ", its state"
+	}
+	if u.Sound {
+		msg += ", its sound file"
+	}
+	if n := len(libAdded); n > 0 {
+		msg += ", " + txt.Count(n, "library file")
+	}
+	if n := len(libKept); n > 0 {
+		msg += fmt.Sprintf(" (%s in your library with another sound %s kept: %s)", txt.Count(n, "file"), plural(n, "was", "were"), strings.Join(libKept, ", "))
 	}
 	msg += " and " + txt.Count(len(u.Added), "new sample file")
 	if n := len(u.Had); n > 0 {

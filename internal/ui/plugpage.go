@@ -239,7 +239,7 @@ func (a *App) plugHelp(name string) string {
 	case st == plugin.Failed:
 		return name + " would not load, so its controls cannot be read: " + fmt.Sprint(a.plugs.Err(name)) + " · Esc goes back"
 	}
-	keys := "←→ change (Shift: more) · Enter type a value · Tab next group · f favourite · h Play strip · t kind · i into your set · s presets · v face · w window · / search · Esc back"
+	keys := "←→ change (Shift: more) · Enter type a value · Tab next group · f favourite · h Play strip · t kind · i into your set · k keep in the sound file · s presets · v face · w window · / search · Esc back"
 	m, i, ok := a.plugCurrent()
 	if !ok {
 		return "Enter or ←→ folds and opens the group · z folds them all, Z opens them · " + keys
@@ -333,7 +333,7 @@ func (a *App) plugPresetsScreen(s *mint.Screen) {
 	s.Refresh = func(s *mint.Screen) {
 		a.syncSel(s)
 		list, ok := a.plugPresets()
-		line := "p loads it and plays a note · Enter or i puts it in your set · s shows the controls · / searches · ← goes back"
+		line := "p loads it and plays a note · Enter or i puts it in your set · k keeps it in the sound file · s shows the controls · / searches · ← goes back"
 		switch st := a.plugs.Status(name); {
 		case st == plugin.Pending:
 			line = name + " is loading: its presets appear when it is ready · ← goes back"
@@ -518,6 +518,8 @@ func (a *App) plugKey(k key) {
 				a.plugTouched, a.dirty = true, true
 				a.auditionPlug(a.ps.plug)
 			}
+		case a.ps.presets && isRune('k'):
+			a.keepPreset(a.ps.plug)
 		case a.ps.presets:
 		case isRune('p'):
 			a.auditionPlug(a.ps.plug)

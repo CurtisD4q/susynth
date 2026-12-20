@@ -1300,6 +1300,8 @@ file presets/Deep Sub.fxp 9f2c41d07ab3e655
   same thing, and the same music can be given another sound by swapping the file.
 * `mix` is the master mixer's controls and each chain's fader, mute and filter. It goes over
   the mix in the state file.
+* `preset "Plug-in" NAME` gives a plug-in a preset by the name it lists, or `lib:` and a
+  preset file in the library.
 * `lib:` names a file in the **library** (`~/.local/share/susynth-glicol/library`), where
   preset files and plug-in states are kept once for every song. `state` gives a plug-in a
   state kept there; `file` records a library file's fingerprint, and `check` says when the
@@ -1313,8 +1315,22 @@ file presets/Deep Sub.fxp 9f2c41d07ab3e655
   the set did not name as its first line. The state file is left as it is.
 * `susynth-glicol plugins -json NAME` gives a plug-in's controls and presets for a script.
 
-Not yet: packing a song (`Alt+P`) does not carry its sound file or library files, and the
-Plug-ins page still keeps a hand-turned control with the state file, not the sound file.
+**Keeping what your hands change.** A control you turn, a preset you try and a fader you
+move are heard at once, and go into the sound file when you keep them:
+
+* `k` on a plug-in's controls keeps the controls turned since as `set` lines. The header
+  says how many turns are not kept yet. A control your set's own code sets is not among
+  them: turning it rewrites its line in the set.
+* `k` on a plug-in's presets keeps the preset under the cursor as `preset "Plug-in" …`. One
+  that is a file is copied into the library and named from there (`lib:presets/…`) with its
+  fingerprint, so the song has it wherever it goes; one inside the plug-in is named. The
+  preset goes on whichever line plays the plug-in, in the set or the sound file.
+* `K` on the Mixer keeps the mix as `mix` lines (`k` still keeps it under a name to go back
+  to).
+
+**Packs carry it.** `Alt+P` packs the sound file and the library files it names with the
+set; opening a pack puts them back, and a library file of yours with the same name and
+other contents is left as it is and listed.
 
 ### Effect plug-ins
 

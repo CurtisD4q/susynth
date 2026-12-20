@@ -282,6 +282,9 @@ func (a *App) mixerKey(k key) {
 	case isRune('g'):
 		a.askGoMix()
 		return
+	case isRune('K'):
+		a.keepMixInSound()
+		return
 	}
 	if isRune('\t') || (k.kind == kTab && !k.shift) {
 		a.ps.master = !a.ps.master

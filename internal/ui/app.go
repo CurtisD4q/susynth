@@ -85,10 +85,11 @@ type App struct {
 	sound     *soundfile.File
 	soundAt   soundStamp
 	soundSeen time.Time
-	tap       *tapTest     // the output delay's tap test, while it runs (tap.go)
-	ctx       *mint.Ctx    // while a key is being handled: to change page
-	scr       *mint.Screen // the page shown
-	inMint    bool         // running under Mint: questions are its pop-ups
+	unkept    map[string]float64 // plug-in controls turned by hand and not kept (unkeptKey)
+	tap       *tapTest           // the output delay's tap test, while it runs (tap.go)
+	ctx       *mint.Ctx          // while a key is being handled: to change page
+	scr       *mint.Screen       // the page shown
+	inMint    bool               // running under Mint: questions are its pop-ups
 
 	cfg config.Config
 

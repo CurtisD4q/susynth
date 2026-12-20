@@ -45,3 +45,56 @@ func TestSoundFileIsTakenUp(t *testing.T) {
 		t.Error("a sound file taken away is no longer used")
 	}
 }
+
+// k keeps what the hands turned in the sound file; K keeps the mix; k on a
+// preset keeps it, its file copied into the library.
+func TestKeepWritesTheSoundFile(t *testing.T) {
+	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
+	a, f := plugApp(t)
+	a.ed.SetText("// dexed plays Dexed\n// set \"Dexed\" \"Cutoff\" 0.4\ndexed: seq 60")
+	a.openPlug(nil, "Dexed")
+	onControl(t, a, "Resonance")
+	a.plugKey(rk('+'))
+	a.plugKey(rk('k'))
+	if !strings.Contains(a.status, "save the set first") {
+		t.Fatalf("a set with no file has nowhere to keep a sound: %q", a.status)
+	}
+	a.saveSet("kept-sound")
+	a.gotoPage(pagePlugins)
+	a.openPlug(nil, "Dexed")
+	if text := strings.Join(a.drawText(140, 40), "\n"); !strings.Contains(text, "1 turn not kept (k keeps)") {
+		t.Errorf("a turn not kept should be told of\n%s", text)
+	}
+	onControl(t, a, "Cutoff") // the code sets it: turning it rewrites the code, and is nothing to keep
+	a.plugKey(rk('+'))
+	a.plugKey(rk('k'))
+	sound := func() string {
+		b, _ := os.ReadFile(soundfile.Path(a.setFile))
+		return string(b)
+	}
+	if got := sound(); got != "set \"Dexed\" \"Resonance\" 0.02\n" || a.unkeptOf("Dexed") != 0 {
+		t.Errorf("the sound file after k: %q, %d not kept", got, a.unkeptOf("Dexed"))
+	}
+	// a preset that is a file goes into the library
+	preset := t.TempDir() + "/E.Piano 1.syx"
+	if err := os.WriteFile(preset, []byte("sysex"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.plugKey(rk('s'))
+	a.ps.sel = 1
+	f.presetFile = preset
+	a.plugKey(rk('k'))
+	got := sound()
+	if !strings.Contains(got, "preset \"Dexed\" lib:presets/Dexed/E.Piano 1.syx\n") || !strings.Contains(got, "file presets/Dexed/E.Piano 1.syx ") {
+		t.Errorf("the sound file after keeping a preset:\n%s\n%q", got, a.status)
+	}
+	if code := a.withSound(a.ed.Text()); !strings.Contains(code, "// dexed plays Dexed preset "+soundfile.Library()+"/presets/Dexed/E.Piano 1.syx\n") {
+		t.Errorf("the preset should go on the set's plays line:\n%s", code)
+	}
+	// the mix
+	a.gotoPage(pageMixer)
+	a.mixerKey(rk('K'))
+	if !strings.Contains(sound(), "mix ") || !strings.Contains(a.status, "the mix is kept") {
+		t.Errorf("K should keep the mix:\n%s\n%q", sound(), a.status)
+	}
+}

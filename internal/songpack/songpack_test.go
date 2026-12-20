@@ -182,3 +182,31 @@ func TestAPackThatIsNotOneIsNotOpened(t *testing.T) {
 		t.Errorf("a pack with two sets: %v", err)
 	}
 }
+
+// A pack carries the song's sound file and the library files it names,
+// and puts them back without writing over what is there.
+func TestPackCarriesTheSound(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "s"+Ext)
+	_, err := Write(file, Song{Name: "s", Text: "a: sin 440", Sound: []byte("state \"Dexed\" states/bell.state\n"),
+		Library: map[string][]byte{"states/bell.state": []byte("{}"), "presets/Surge XT/Deep Sub.fxp": []byte("fxp")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Write(filepath.Join(t.TempDir(), "x"+Ext), Song{Name: "x", Text: "a: sin 440", Library: map[string][]byte{"../x": nil}}); err == nil {
+		t.Error("a library name outside presets/ and states/ should not be packed")
+	}
+	p, err := Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sets, lib := t.TempDir(), t.TempDir()
+	write(t, filepath.Join(lib, "states", "bell.state"), "mine")
+	added, kept, err := p.UnpackLibrary(lib)
+	if err != nil || len(added) != 1 || added[0] != "presets/Surge XT/Deep Sub.fxp" || len(kept) != 1 || read(t, filepath.Join(lib, "states", "bell.state")) != "mine" {
+		t.Errorf("the library: added %v kept %v %v", added, kept, err)
+	}
+	u, err := p.Unpack(sets, t.TempDir())
+	if err != nil || !u.Sound || !strings.HasPrefix(read(t, filepath.Join(sets, "s.sound")), "state ") {
+		t.Errorf("the sound file: %+v %v", u, err)
+	}
+}

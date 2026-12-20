@@ -381,7 +381,11 @@ func (a *App) setControl(plug string, c plugin.Param, v float64) {
 		a.say(fmt.Sprintf("%s: %s %s — its // set line says so now", plug, c.Name, words), false)
 		return
 	}
-	a.say(fmt.Sprintf("%s: %s %s — save the set to keep it", plug, c.Name, words), false)
+	if a.unkept == nil {
+		a.unkept = map[string]float64{}
+	}
+	a.unkept[unkeptKey(plug, c.Name)] = v
+	a.say(fmt.Sprintf("%s: %s %s — k keeps it in the sound file", plug, c.Name, words), false)
 }
 
 // nudgeCtl moves a control a step: dir is +1 or -1, big a larger step.
@@ -470,6 +474,9 @@ func (a *App) drawPlugPanel(f *frame, y0, w, h int, focus bool) {
 	}
 	if a.ps.find != "" {
 		head += " · with “" + a.ps.find + "”"
+	}
+	if n := a.unkeptOf(name); n > 0 {
+		head += " · " + countOf(n, "turn") + " not kept (k keeps)"
 	}
 	line(0, head, th.Muted)
 	if len(m.params) == 0 {
@@ -763,6 +770,8 @@ func (a *App) plugPanelKey(k key) {
 			}
 		case isRune('i'), k.kind == kEnter:
 			a.insertPreset()
+		case isRune('k'):
+			a.keepPreset(name)
 		}
 		return
 	}
@@ -801,6 +810,8 @@ func (a *App) plugPanelKey(k key) {
 		step(1, len(lines))
 	case isRune('p'):
 		a.auditionPlug(name)
+	case isRune('k'):
+		a.keepPlugControls(name)
 	case isRune('t'):
 		a.choosePlugKind(name, m)
 	case isRune('z'), isRune('Z'):
@@ -1007,7 +1018,7 @@ func (a *App) togglePlay(name string, m *plugModel, i int) {
 // plugPanelHints is the key line of a plug-in's panel.
 func plugPanelHints(presets bool, back string) string {
 	if presets {
-		return "↑↓ select  p play  ⏎ insert  s controls  " + back
+		return "↑↓ select  p play  ⏎ insert  k keep  s controls  " + back
 	}
-	return "←→ change  ⏎ type  Tab group  f fav  s presets  v face  " + back
+	return "←→ change  ⏎ type  Tab group  f fav  k keep  s presets  v face  " + back
 }

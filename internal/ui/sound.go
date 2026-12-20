@@ -1,13 +1,18 @@
 package ui
 
 import (
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
+
+	"github.com/CurtisD4q/min-base/safefile"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/plughost"
 	"github.com/susynth/susynth-glicol/internal/soundfile"
 )
 
@@ -113,5 +118,149 @@ func (a *App) pollSound(now time.Time) {
 	if a.lastRunText != "" && a.seq.Running() {
 		a.give(a.lastRunText, 0, false)
 		a.say("the sound file changed: it is heard on the next bar", false)
+	}
+}
+
+// ---- keeping ------------------------------------------------------------
+
+// What the hands change is heard at once and kept in the sound file when
+// asked: k on a plug-in's controls keeps its turned controls as set lines,
+// k on its presets keeps the preset under the cursor (its file goes in the
+// library), and K on the Mixer keeps the mix.
+
+// editSound rewrites the set's sound file through fn and takes it up. It
+// says why not when the set has no file to be beside.
+func (a *App) editSound(fn func(text string) (string, error)) bool {
+	if a.setFile == "" {
+		a.say("save the set first (^S): its sound file is kept beside it", true)
+		return false
+	}
+	path := soundfile.Path(a.setFile)
+	old, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		a.say("the sound file was not read: "+err.Error(), true)
+		return false
+	}
+	text, err := fn(string(old))
+	if err == nil {
+		err = safefile.WriteString(path, text, 0o644)
+	}
+	if err != nil {
+		a.say("not kept: "+err.Error(), true)
+		return false
+	}
+	a.loadSound(true)
+	return true
+}
+
+// unkeptKey is a turned control not yet kept.
+func unkeptKey(plug, control string) string {
+	return strings.ToLower(plug) + "\x00" + control
+}
+
+// unkeptOf is how many of plug's controls were turned and not kept.
+func (a *App) unkeptOf(plug string) int {
+	n := 0
+	for k := range a.unkept {
+		if strings.HasPrefix(k, strings.ToLower(plug)+"\x00") {
+			n++
+		}
+	}
+	return n
+}
+
+// keepPlugControls keeps the controls of plug turned by hand, each as a
+// set line in the sound file. Those the set's own code sets are there
+// already (turning one rewrites its line).
+func (a *App) keepPlugControls(plug string) {
+	m := a.plugModel(plug)
+	coded := a.codedSets(plug)
+	type turn struct {
+		name string
+		v    float64
+	}
+	var turns []turn
+	for _, p := range m.params {
+		v, ok := a.unkept[unkeptKey(plug, p.Name)]
+		if _, inCode := coded[strings.ToLower(p.Name)]; ok && !inCode {
+			turns = append(turns, turn{p.Name, v})
+		}
+	}
+	if len(turns) == 0 {
+		a.say(plug+": nothing turned since it was last kept", false)
+		return
+	}
+	if !a.editSound(func(text string) (string, error) {
+		for _, t := range turns {
+			text = soundfile.PutSet(text, plug, t.name, t.v)
+		}
+		return text, nil
+	}) {
+		return
+	}
+	for _, t := range turns {
+		delete(a.unkept, unkeptKey(plug, t.name))
+	}
+	a.say(fmt.Sprintf("%s: %s kept in %s", plug, countOf(len(turns), "control"), filepath.Base(soundfile.Path(a.setFile))), false)
+}
+
+func countOf(n int, what string) string {
+	if n == 1 {
+		return "1 " + what
+	}
+	return fmt.Sprintf("%d %ss", n, what)
+}
+
+// keepPreset keeps the preset under the cursor as plug's sound: a preset
+// that is a file is copied into the library and named from there, so the
+// song has it wherever it goes; one inside the plug-in is named.
+func (a *App) keepPreset(plug string) {
+	p, ok := a.selectedPreset()
+	if !ok {
+		return
+	}
+	ref, lib, print := p.Name, "", ""
+	if !p.Internal && p.Location != "" && p.Key == "" {
+		if b, err := os.ReadFile(p.Location); err == nil {
+			lib = "presets/" + soundfile.LibName(plughost.BaseName(plug)) + "/" + soundfile.LibName(filepath.Base(p.Location))
+			if print, err = soundfile.Keep(lib, b); err != nil {
+				a.say("not kept: "+err.Error(), true)
+				return
+			}
+			ref = "lib:" + lib
+		}
+	}
+	if !a.editSound(func(text string) (string, error) {
+		text = soundfile.PutPreset(text, plug, ref)
+		if lib != "" {
+			text = soundfile.PutFile(text, lib, print)
+		}
+		return text, nil
+	}) {
+		return
+	}
+	a.plugs.Preset(plug, p.Name)
+	a.plugTouched, a.dirty = true, true
+	where := "by its name"
+	if lib != "" {
+		where = "its file is in the library"
+	}
+	a.say(fmt.Sprintf("%s: preset %s kept in %s (%s)", plug, p.Name, filepath.Base(soundfile.Path(a.setFile)), where), false)
+	if a.lastRunText != "" && a.seq.Running() {
+		a.give(a.lastRunText, 0, false)
+	}
+}
+
+// keepMixInSound keeps the mix as it stands in the sound file: the master's
+// controls and every chain's fader, mute and filter.
+func (a *App) keepMixInSound() {
+	tracks := map[string]engine.TrackMix{}
+	if a.sound != nil {
+		maps.Copy(tracks, a.sound.Tracks) // chains not playing now stay as the file has them
+	}
+	maps.Copy(tracks, a.eng.TrackMixes())
+	master := a.eng.Mixer().Controls()
+	if a.editSound(func(text string) (string, error) { return soundfile.PutMix(text, master, tracks), nil }) {
+		a.say("the mix is kept in "+filepath.Base(soundfile.Path(a.setFile))+" · k keeps it under a name to go back to", false)
 	}
 }

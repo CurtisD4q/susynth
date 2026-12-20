@@ -44,6 +44,7 @@ const (
 const (
 	listName   = "pack.json"
 	samplesDir = "samples/"
+	libraryDir = "library/"
 )
 
 // Manifest is the list a pack carries.
@@ -82,6 +83,10 @@ type Song struct {
 	Name  string // the set's name, without .glicol
 	Text  string // the set
 	State []byte // its state file, nil for none
+	// Sound is its sound file (song.sound), nil for none, and Library the
+	// library files that names, by their names in the library.
+	Sound   []byte
+	Library map[string][]byte
 	// SamplesDir is the samples folder, and Samples the files in it to
 	// carry, by their paths; each is kept under the name it has there.
 	SamplesDir string
@@ -123,6 +128,24 @@ func Write(file string, s Song) (Manifest, error) {
 	}
 	if s.State != nil {
 		if err := add(s.Name+".state", s.State); err != nil {
+			return m, err
+		}
+	}
+	if s.Sound != nil {
+		if err := add(s.Name+".sound", s.Sound); err != nil {
+			return m, err
+		}
+	}
+	libs := make([]string, 0, len(s.Library))
+	for name := range s.Library {
+		libs = append(libs, name)
+	}
+	slices.Sort(libs)
+	for _, name := range libs {
+		if _, ok := libraryRel(libraryDir + name); !ok {
+			return m, fmt.Errorf("%s is not a name a pack can carry a library file under (presets/NAME or states/NAME)", name)
+		}
+		if err := add(libraryDir+name, s.Library[name]); err != nil {
 			return m, err
 		}
 	}
@@ -186,6 +209,28 @@ func sampleRel(name string) (string, bool) {
 	return filepath.Join(parts...), true
 }
 
+var libraryPart = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._#()+-]{0,80}$`)
+
+// libraryRel checks the name a library file has in a pack, and gives its
+// path under a library folder: a file under presets/ or states/, at most
+// one folder down.
+func libraryRel(name string) (string, bool) {
+	rel, ok := strings.CutPrefix(name, libraryDir)
+	if !ok {
+		return "", false
+	}
+	parts := strings.Split(rel, "/")
+	if len(parts) < 2 || len(parts) > 3 || (parts[0] != "presets" && parts[0] != "states") {
+		return "", false
+	}
+	for _, part := range parts[1:] {
+		if !libraryPart.MatchString(part) || strings.Contains(part, "..") {
+			return "", false
+		}
+	}
+	return filepath.Join(parts...), true
+}
+
 // Open reads a pack and checks it: every file is one a pack holds (a set,
 // its state, the list, sample files under samples/), none is too big, and
 // each is what the list says it is.
@@ -211,11 +256,12 @@ func Open(file string) (*Pack, error) {
 		name := f.Name
 		limit := int64(maxFile)
 		_, isSample := sampleRel(name)
+		_, isLib := libraryRel(name)
 		switch {
 		case name != path.Clean(name) || strings.Contains(name, `\`) || f.FileInfo().IsDir() || !f.Mode().IsRegular():
 			return nil, fmt.Errorf("%s is not a pack: %q is not a plain file's name", file, name)
-		case isSample:
-		case name == listName, !strings.Contains(name, "/") && (strings.HasSuffix(name, ".glicol") || strings.HasSuffix(name, ".state")):
+		case isSample, isLib:
+		case name == listName, !strings.Contains(name, "/") && (strings.HasSuffix(name, ".glicol") || strings.HasSuffix(name, ".state") || strings.HasSuffix(name, ".sound")):
 			limit = maxText
 		default:
 			return nil, fmt.Errorf("%s holds %q, which is nothing a song's pack holds", file, name)
@@ -266,7 +312,7 @@ func Open(file string) (*Pack, error) {
 		listed[f.Name] = true
 	}
 	for name := range p.files {
-		if !listed[name] || (name != listName && !strings.HasPrefix(name, samplesDir) && name != m.Set+".glicol" && name != m.Set+".state") {
+		if !listed[name] || (name != listName && !strings.HasPrefix(name, samplesDir) && !strings.HasPrefix(name, libraryDir) && name != m.Set+".glicol" && name != m.Set+".state" && name != m.Set+".sound") {
 			return nil, fmt.Errorf("%s holds %q, which its list does not name", file, name)
 		}
 	}
@@ -282,6 +328,7 @@ type Unpacked struct {
 	Added   []string // the sample files put in the samples folder
 	Had     []string // those that were there already, the same
 	Kept    []string // those there already and not the same: yours were kept
+	Sound   bool     // its sound file came with it, and was put beside it
 }
 
 // Unpack puts a pack's set and state in setsDir and its sample files in
@@ -353,5 +400,47 @@ func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 			u.State = false
 		}
 	}
+	if sound, ok := p.files[m.Set+".sound"]; ok {
+		soundPath := strings.TrimSuffix(u.SetPath, ".glicol") + ".sound"
+		if _, err := os.Stat(soundPath); errors.Is(err, os.ErrNotExist) { // one that is there stays
+			if err := safefile.Write(soundPath, sound, 0o644); err != nil {
+				return u, err
+			}
+			u.Sound = true
+		}
+	}
 	return u, nil
+}
+
+// UnpackLibrary puts the pack's library files (presets, plug-in states)
+// in the library folder dir. One that is there already and differs is
+// left as it is, and listed in kept.
+func (p *Pack) UnpackLibrary(dir string) (added, kept []string, err error) {
+	for name, data := range p.files {
+		rel, ok := libraryRel(name)
+		if !ok {
+			continue
+		}
+		dst := filepath.Join(dir, rel)
+		have, rerr := os.ReadFile(dst)
+		switch {
+		case rerr == nil && bytes.Equal(have, data):
+			continue
+		case rerr == nil:
+			kept = append(kept, filepath.ToSlash(rel))
+			continue
+		case !errors.Is(rerr, os.ErrNotExist):
+			return added, kept, rerr
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return added, kept, err
+		}
+		if err := safefile.Write(dst, data, 0o644); err != nil {
+			return added, kept, err
+		}
+		added = append(added, filepath.ToSlash(rel))
+	}
+	slices.Sort(added)
+	slices.Sort(kept)
+	return added, kept, nil
 }
