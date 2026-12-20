@@ -87,7 +87,7 @@ func (a *App) midiControl(channel, control, value int) {
 // ("fader 2, MIDI device"), "" if it has not moved since the start.
 func (a *App) ccFrom(channel, control int) string {
 	if port, ok := a.ccPorts.Load(channel<<8 | control); ok {
-		return midi.Tag(port.(string), true, control)
+		return midi.Tag(port.(string), true, control, channel)
 	}
 	return ""
 }

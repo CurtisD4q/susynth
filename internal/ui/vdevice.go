@@ -649,7 +649,7 @@ func (a *App) deviceTyped(kind, typed string) {
 		// line of its own for the pad or fader, that line is the one changed
 		if _, own := vdMapOf(set, sel); err == nil && !own && a.setFile != "" {
 			if a.editSound(func(text string) (string, error) {
-				return soundfile.PutMidi(text, cc, number, 0, typed, midi.Tag(midi.DevicePort, cc, number)), nil
+				return soundfile.PutMidi(text, cc, number, 0, typed, midi.Tag(midi.DevicePort, cc, number, 0)), nil
 			}) {
 				a.wired(said)
 			}

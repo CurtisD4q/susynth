@@ -1594,7 +1594,7 @@ against Ableton's (their LinkHut example).
 
   ```
   midi notes play lead
-  midi cc 21 filter bass        # knob 1, Launchkey Mini
+  midi cc 21 filter bass        # knob 1, Novation Launchkey Mini MK3
   midi note 36 next section     # pad 1, MIDI device
   ```
 
@@ -1602,6 +1602,24 @@ against Ableton's (their LinkHut example).
   for reading, and the numbers are what act. The MIDI device reads these lines as it does
   the set's (which chain the keys play, what a pad or fader does); a take it records is
   still written into the set, where the music is.
+* **Which knob is which.** A tag names the control where the controller is known: the MIDI
+  device, and as they leave the factory the Korg nanoKONTROL2 (CC mode), Arturia MiniLab 3,
+  Novation Launchkey Mini MK3, Launch Control XL (MK1/MK2, first user template; top knobs
+  and faders), Launch Control XL 3 (Default Mode), Akai MPK mini MK3 (first program; knobs)
+  and Behringer X-TOUCH MINI (standard mode, layer A). Any other controller is tagged with
+  its port's name. A controller that has been given other numbers, or one not here, can be
+  named in a `.txt` file in the library's `controllers` folder, which wins over the table
+  built in:
+
+  ```
+  controller My Pads
+  port my pads               # any part of the port's name, in any case
+  cc 16-23 knob 1-8
+  note 36-43 channel 10 pad 1-8
+  cc 41 play
+  ```
+
+  `susynth-glicol midi -json` lists the controllers known, and any such file it cannot read.
 * **A knob moves one thing.** The set's own line for a control or note wins over the sound
   file's, the first of two lines in the sound file wins, and either wins over what MIDI
   learn has tied the control to for every song, which leaves it alone while the song plays.

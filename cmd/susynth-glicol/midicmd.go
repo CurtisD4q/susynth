@@ -82,6 +82,10 @@ type midiReport struct {
 	Outputs     []string `json:"outputs"`
 	// Device is the built-in MIDI device: what its pads and faders send.
 	Device   []midiControl `json:"device"`
+	// Controllers are those whose controls tags name, and ControllerErrors
+	// the files in the library's controllers folder that were not read.
+	Controllers      []string `json:"controllers"`
+	ControllerErrors []string `json:"controller_errors,omitempty"`
 	KeysPlay []midiKeys    `json:"keys_play"`
 	Bindings []midiBinding `json:"bindings"`
 }
@@ -103,10 +107,17 @@ func midiJSON(sets []string) int {
 	}
 	rep.Outputs = append(rep.Outputs, midi.Devices()...)
 	for i := range midi.DevicePads {
-		rep.Device = append(rep.Device, midiControl{midi.ControlName(midi.DevicePort, false, midi.DevicePadNote+i), "note", midi.DevicePadNote + i, live.DrumChannel})
+		rep.Device = append(rep.Device, midiControl{midi.ControlName(midi.DevicePort, false, midi.DevicePadNote+i, 0), "note", midi.DevicePadNote + i, live.DrumChannel})
 	}
 	for i := range midi.DeviceFaders {
-		rep.Device = append(rep.Device, midiControl{midi.ControlName(midi.DevicePort, true, midi.DeviceFaderCC+i), "cc", midi.DeviceFaderCC + i, midi.DeviceChannel})
+		rep.Device = append(rep.Device, midiControl{midi.ControlName(midi.DevicePort, true, midi.DeviceFaderCC+i, 0), "cc", midi.DeviceFaderCC + i, midi.DeviceChannel})
+	}
+	cs, probs := midi.Controllers()
+	for _, c := range cs {
+		rep.Controllers = append(rep.Controllers, c.Name)
+	}
+	for _, e := range probs {
+		rep.ControllerErrors = append(rep.ControllerErrors, e.Error())
 	}
 	code := ""
 	var sound *soundfile.File

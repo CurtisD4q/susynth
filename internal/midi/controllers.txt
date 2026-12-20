@@ -1,0 +1,119 @@
+# The controls of MIDI controllers, by the numbers they send as they leave
+# the factory: what a line that binds one says it is (# knob 1, MIDI device).
+#
+# A controller is named, then the ports it is known by (any part of the
+# name the system gives its port, in any case: the longest that matches
+# wins), then a line a control or a run of them:
+#
+#   cc 16-23 knob 1-8          controls 16 to 23 are knob 1 to knob 8
+#   cc 41 play                 control 41 is play
+#   note 36-43 channel 10 pad 1-8   on channel 10 only
+#
+# A line with no channel is for any. Most controllers can be given other
+# numbers by their maker's editor: a file of this kind in the library's
+# controllers folder (~/.local/share/susynth-glicol/library/controllers)
+# names a controller as it is set up, in place of what is here. Each
+# controller here says where its numbers come from.
+
+# Korg nanoKONTROL2, CC mode. No one page of Korg's lists the defaults (its
+# Parameter Guide gives the ranges); these three agree: the Unify manual's
+# nanoKONTROL2 example ("default CC assignments": knobs 16-23, S 32-39, M
+# 48-55, R 64-71), a Bitwig script's CC table posted on KVR (sliders 0-7,
+# transport 41-46, track 58-59, marker 60-62), and Korg's own forum
+# (track buttons 58 and 59).
+controller Korg nanoKONTROL2
+port nanokontrol2
+cc 0-7 slider 1-8
+cc 16-23 knob 1-8
+cc 32-39 S 1-8
+cc 48-55 M 1-8
+cc 64-71 R 1-8
+cc 41 play
+cc 42 stop
+cc 43 rewind
+cc 44 fast forward
+cc 45 record
+cc 46 cycle
+cc 58 track <
+cc 59 track >
+cc 60 marker set
+cc 61 marker <
+cc 62 marker >
+
+# Arturia MiniLab 3, the Arturia program: Arturia's "MiniLab 3 General
+# Questions" (support.arturia.com, article 6189475866396) for the encoders,
+# faders and main encoder; "MiniLab 37 General Questions" (article
+# 27901132748316, "uses the same MIDI Controller map as MiniLab 3") for the
+# pads' notes.
+controller Arturia MiniLab 3
+port minilab3
+port minilab 3
+port minilab37
+cc 74 encoder 1
+cc 71 encoder 2
+cc 76 encoder 3
+cc 77 encoder 4
+cc 93 encoder 5
+cc 18 encoder 6
+cc 19 encoder 7
+cc 16 encoder 8
+cc 82 fader 1
+cc 83 fader 2
+cc 85 fader 3
+cc 17 fader 4
+cc 114 main encoder
+cc 112 shift + main encoder
+cc 115 main encoder click
+cc 113 shift + main encoder click
+note 36-43 pad 1-8
+note 44-51 pad B1-B8
+
+# Novation Launchkey Mini MK3: pots in their Custom mode as it leaves the
+# factory, 21-28 (Spectrasonics' Omnisphere hardware guide for it gives
+# knob 1 to 7 as CC 21 to 27), and the drum pads, notes 36-51 on channel 10
+# (Novation's user guide: "C1 to D#2 ... on MIDI channel 10").
+controller Novation Launchkey Mini MK3
+port launchkey mini mk3
+cc 21-28 knob 1-8
+note 36-51 channel 10 pad 1-16
+
+# Novation Launch Control XL (MK1 and MK2), its first User template as it
+# leaves the factory: Spectrasonics' Omnisphere hardware guide gives the
+# top row of knobs as CC 13 to 20 and the sliders as CC 77 to 84. The
+# middle and bottom rows are not given there, so they are not named here.
+controller Novation Launch Control XL
+port launch control xl
+cc 13-20 knob 1-8
+cc 77-84 fader 1-8
+
+# Novation Launch Control XL 3, its Default Mode (16), which cannot be
+# edited: Novation's user guide, "Launch Control XL 3 appendix": encoders
+# CC 13-36, faders 5-12, buttons 37-52, on channel 16.
+controller Novation Launch Control XL 3
+port launch control xl 3
+port lcxl3
+cc 13-36 channel 16 encoder 1-24
+cc 5-12 channel 16 fader 1-8
+cc 37-52 channel 16 button 1-16
+
+# Akai MPK mini MK3, its first program (PGM: MPC): knobs CC 70 to 77
+# (Spectrasonics' Omnisphere hardware guide gives knob 1 to 6 as CC 70 to
+# 75 in that program; knobs 7 and 8 as 76 and 77 are from users' notes).
+controller Akai MPK mini MK3
+port mpk mini 3
+port mpk mini mk3
+cc 70-77 knob 1-8
+
+# Behringer X-TOUCH MINI, standard mode, layer A: encoders CC 1-8, their
+# pushes notes 0-7, the 16 buttons notes 8-23, the fader CC 9. Behringer
+# gives its map only as a picture in its quick start guide, so these come
+# from projects that map the unit as it leaves the factory, which agree on
+# the numbers but not on the channel (Behringer's guide says channel 11 for
+# layers A and B), so no channel is given.
+controller Behringer X-TOUCH MINI
+port x-touch mini
+cc 1-8 encoder 1-8
+note 0-7 encoder push 1-8
+note 8-15 button 1-8
+note 16-23 button 9-16
+cc 9 fader
