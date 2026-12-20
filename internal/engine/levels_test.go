@@ -50,7 +50,7 @@ func TestASectionChangeIsHeardToTheFrame(t *testing.T) {
 	for range 60 {
 		mix = append(mix, e.Render(SampleRate/50)...)
 	}
-	late := int(Latency()) // the limiter's look-ahead delays what comes out
+	late := Latency() // the limiter's look-ahead delays what comes out
 	at := func(frame int) float32 { f := frame + late; return max(mix[2*f], -mix[2*f]) }
 	if v := at(SampleRate/2 + 123); v > 1e-4 {
 		t.Errorf("left out at frame %d, it is still at %v there", SampleRate/2+123, v)
