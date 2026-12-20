@@ -22,7 +22,7 @@ c: seq 60 _ _ _ >> sawsynth 0.01 0.2
 	}
 	var said []int
 	for _, m := range Mistakes(code) {
-		if strings.Contains(m.Text, "one of each plug-in") {
+		if strings.Contains(m.Text, "for a copy of its own") {
 			said = append(said, m.Line)
 		}
 	}

@@ -45,6 +45,7 @@ FINDING NAMES
   susynth-glicol plugins                  the CLAP and VST3 plug-ins found
   susynth-glicol plugins "Nekobi"         one plug-in's controls, their ranges, and its presets
   susynth-glicol plugins check            which plug-ins work as they come, and which do not
+  susynth-glicol plugins suggest          free synths and effects that play here, and how to install them
   susynth-glicol chords -plays "sfz piano" -name keys "Am F C G"
                                           chains for chords, ready to paste
 
@@ -66,9 +67,12 @@ WHAT TRIPS PEOPLE UP
     its fader at 1.5 it sits with a bass.
   - A fader stops at 1.5. If a part is still too quiet, balance brings the others
     down to it, and // master brings the song back up.
-  - A set has one of each plug-in. The first line that names it has it; a second
-    chain that names it plays Glicol's synth. Share an effect by putting it on a bus.
-    A sampled instrument (sfz) plays as many chains as name it.
+  - Each name is one copy of a plug-in: a second chain that names Kars plays
+    Glicol's synth. Name another copy Kars#2 (its own sound and controls), or name
+    several chains on one line (// c1 c2 c3 plays Kars), which gives each its own copy;
+    // set "Kars" then sets them all. Copies are cheap: 8 of Kars render in about the
+    time of one. Share an effect by putting it on a bus. A sampled instrument (sfz)
+    plays as many chains as name it.
   - Glicol's seq plays one note at a time: a chord is a chain for each note
     (susynth-glicol chords writes them).
   - A seq's steps fill one bar. A phrase of 4 bars is speed 0.25 >> seq with 4 bars
@@ -79,6 +83,8 @@ WHAT TRIPS PEOPLE UP
   - A reverb on a bus should have its dry level at 0, or the part is heard twice.
   - Many effects change nothing until a control is set (compressors, EQs, some
     delays): plugins check says which.
+  - Run plugins check once: from then on check and render warn about a plug-in it
+    found broken, silent or doing nothing here, and name ones that work.
   - plugins check marks some effects "does nothing": the sound goes through them
     unchanged whatever their controls say. ZamVerb and ZamHeadX2 are two: they load
     their impulse responses for 44.1 kHz, and susynth-glicol runs at 48 kHz.

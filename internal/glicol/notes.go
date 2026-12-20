@@ -186,8 +186,8 @@ func ChordsCode(name, label string, chords [][]int) string {
 // preset ...): each voice is a chain that is heard, since an instrument
 // plays the chains that name it, and one comment gives them all to it.
 // hits is the rhythm of a bar, x where the chord is struck and _ where
-// not ("x _ _ x _ _ x _"; "" is once a bar). A plug-in plays one chain, so
-// plays is for an SFZ instrument, or for the first voice alone.
+// not ("x _ _ x _ _ x _"; "" is once a bar). One line names every voice,
+// so each voice of a plug-in gets its own copy of it (Kars, Kars#2, ...).
 func ChordsFor(name, label, plays, hits string, chords [][]int) string {
 	voices := 0
 	for _, c := range chords {

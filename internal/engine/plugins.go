@@ -25,6 +25,8 @@ type PluginNote struct {
 type PluginSet struct {
 	Name string
 	Sets map[string]float64
+	// Also are copies of it that are set as it is (a group line's)
+	Also []string
 }
 
 type plugOff struct {
@@ -106,13 +108,18 @@ func (e *Engine) pluginNote(h Hit, t *track, off int) bool {
 }
 
 func (e *Engine) pluginSet(h Hit) {
-	// a plug-in still loading keeps the change for when it is ready
-	if e.plugins == nil || e.plugins.Status(h.PluginSet.Name) == plugin.Failed {
+	if e.plugins == nil {
 		return
 	}
 	off := int(max(h.At-e.samples, 0))
-	for k, v := range h.PluginSet.Sets {
-		e.plugins.Set(h.PluginSet.Name, k, v, off)
+	for _, name := range append([]string{h.PluginSet.Name}, h.PluginSet.Also...) {
+		// a plug-in still loading keeps the change for when it is ready
+		if e.plugins.Status(name) == plugin.Failed {
+			continue
+		}
+		for k, v := range h.PluginSet.Sets {
+			e.plugins.Set(name, k, v, off)
+		}
 	}
 }
 

@@ -107,6 +107,9 @@ Print chains that play chords, a bar each: a chain for each note, since a seq pl
 .B vary \fR[\fB\-w\fR] \fIset.glicol\fR
 Write each line such as // bass every 4: 36 _ 48 _ into its chain: a seq of that many bars at speed 1/N, the chain's own bar first and the line's bar last. Without \-w it says the chains as they would become.
 .TP
+.B plugins suggest
+List free plug-ins that play in susynth-glicol, those tried with it and those not yet, which are installed, and the pacman or apt command that installs the rest. It installs nothing itself.
+.TP
 .B plugins check \fR[\fIname\fR...]
 Try each plug-in on a short phrase as it comes, and say which work, which change nothing until a control is set, and which are silent or broken.
 .TP
@@ -719,10 +722,13 @@ The chain's sound goes through the effect. More lines add more effects, in order
 .B "// lead plays Surge XT preset Warm Pad"
 Loads one of its presets (part of a name will do), or a preset file.
 .PP
-A set has one of each plug-in: the first line that names one, on a chain or a
-bus, has it, and a later line that names it again is left out, as
+Each name is one copy of a plug-in: the first line that names one, on a chain
+or a bus, has it, and a later line that names it again is left out, as
 .B check
-and the log say. To give several chains one effect, put it on a bus.
+and the log say. Another copy is named with # (Kars#2), with its own sound and
+controls; a line that names several chains gives each its own copy, and a set
+line that names the plug-in sets them all. To give several chains one effect,
+put it on a bus.
 .TP
 .B "// keys plays sfz piano"
 The chain's notes play an SFZ instrument on the built-in player, in place of

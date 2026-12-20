@@ -3,6 +3,7 @@ package glicol
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -83,6 +84,20 @@ func (s *Set) repeats() map[RepeatKey]Repeat {
 	return out
 }
 
+// freeCopy is a name for another copy of plug-in that no line of the set
+// uses yet: plug-in#2, or the next number free.
+func (s *Set) freeCopy(plugin string) string {
+	used := map[string]bool{}
+	for _, u := range s.Plugs {
+		used[strings.ToLower(u.Name)] = true
+	}
+	for k := 2; ; k++ {
+		if n := plugin + "#" + strconv.Itoa(k); !used[strings.ToLower(n)] {
+			return n
+		}
+	}
+}
+
 // repeatMistakes say each repeated line, and what is heard in its place.
 func (s *Set) repeatMistakes() []Mistake {
 	var out []Mistake
@@ -98,7 +113,8 @@ func (s *Set) repeatMistakes() []Mistake {
 		if bus, ok := strings.CutPrefix(r.Owner, "bus "); ok {
 			share = "to hear it here, send to " + strings.Fields(bus)[0]
 		}
-		out = append(out, Mistake{r.Line, fmt.Sprintf("%s: line %d has it already (%s), and a set has one of each plug-in, so this line is left out and %s; %s", r.Plugin, r.First, r.Owner, instead, share)})
+		copyName := s.freeCopy(r.Plugin)
+		out = append(out, Mistake{r.Line, fmt.Sprintf("%s: line %d has it already (%s), so this line is left out and %s; name it %s for a copy of its own, with its own controls (or %s)", r.Plugin, r.First, r.Owner, instead, copyName, share)})
 	}
 	sortMistakes(out)
 	return out

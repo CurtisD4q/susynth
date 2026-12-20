@@ -60,6 +60,8 @@ usage:
                                             faders (/midi/note, pad, fader, cc, record, take), and
                                             numbers in the code (/glicol/amp 0.2); -port N for another port
   susynth-glicol plugins [name]             list the CLAP and VST3 plug-ins found, or one's controls
+  susynth-glicol plugins suggest            free plug-ins that play here, which are installed, and the
+                                            command that installs the rest (it installs nothing)
   susynth-glicol plugins check [name...]    try each plug-in on a short phrase and say which work, which
                                             change nothing as they come, which are silent or broken
   susynth-glicol balance [-w] set.glicol    set each chain's level for its job (kick, bass, pad...), from
@@ -166,6 +168,9 @@ func main() {
 		case "plugins":
 			if len(args) > 1 && args[1] == "check" {
 				os.Exit(checkPlugins(args[2:]))
+			}
+			if len(args) > 1 && args[1] == "suggest" {
+				os.Exit(suggestPlugins())
 			}
 			os.Exit(listPlugins(args[1:]))
 		case "balance":
@@ -377,6 +382,9 @@ func check(args []string) int {
 			for _, h := range glicol.Hints(code) {
 				c.Problems = append(c.Problems, checkProblem{h.Line, "note", h.Text})
 			}
+			for _, h := range verdictNotes(code) {
+				c.Problems = append(c.Problems, checkProblem{h.Line, "warning", h.Text})
+			}
 			for _, u := range glicol.Plugs(code) {
 				if _, err := instruments.Resolve(u.Name); u.SFZ && err != nil && strings.Contains(err.Error(), "not installed") {
 					c.Problems = append(c.Problems, checkProblem{u.Line, "note", err.Error() + "; until then Glicol's own sound plays"})
@@ -400,6 +408,9 @@ func check(args []string) int {
 		// what plays, but not as it may seem: said, and the set still plays
 		for _, h := range glicol.Hints(code) {
 			fmt.Fprintf(os.Stderr, "%s:%d: note: %s\n", set, h.Line, h.Text)
+		}
+		for _, h := range verdictNotes(code) {
+			fmt.Fprintf(os.Stderr, "%s:%d: warning: %s\n", set, h.Line, h.Text)
 		}
 		for _, u := range glicol.Plugs(code) { // an instrument to install: the set plays, but not as written
 			if !u.SFZ {
@@ -474,6 +485,9 @@ func render(args []string) int {
 	}
 	if *raw {
 		return renderRaw(in, withJS(in, code), *out, *secs)
+	}
+	for _, h := range verdictNotes(code) { // a plug-in found not to work here, said before the wait
+		fmt.Fprintf(os.Stderr, "warning: %s:%d: %s\n", in, h.Line, h.Text)
 	}
 	target, err := masterTarget(*master, code)
 	if err != nil {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -151,8 +152,37 @@ func ungroup(line string, names map[string]bool) []string {
 		}
 	}
 	out := make([]string, 0, len(group))
-	for _, n := range group {
-		out = append(out, "// "+n+" "+rest)
+	for i, n := range group {
+		out = append(out, "// "+n+" "+copyOf(rest, i+1))
+	}
+	return out
+}
+
+// copyOf is what follows a group line's names for its kth chain: a plug-in
+// they play or go through is a copy of its own for each chain after the
+// first (Kars, Kars#2, Kars#3), as a chord's notes each want one; an SFZ
+// instrument and a built-in effect are as written, as every chain has its
+// own already.
+func copyOf(rest string, k int) string {
+	verb, arg, _ := strings.Cut(rest, " ")
+	arg = strings.TrimSpace(arg)
+	if k < 2 || (verb != "plays" && verb != "through") || arg == "" || strings.HasPrefix(arg, "sfz ") {
+		return rest
+	}
+	if f := strings.Fields(arg); verb == "through" && IsFX(f[0]) {
+		return rest
+	}
+	name, key := arg, ""
+	if verb == "through" {
+		name, key = splitKey(arg)
+	}
+	name, preset, hasPreset := strings.Cut(name, " preset ")
+	out := verb + " " + strings.TrimSpace(name) + "#" + strconv.Itoa(k)
+	if hasPreset {
+		out += " preset " + strings.TrimSpace(preset)
+	}
+	if key != "" {
+		out += " sidechain " + key
 	}
 	return out
 }

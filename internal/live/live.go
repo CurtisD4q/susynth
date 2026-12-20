@@ -1344,11 +1344,15 @@ func (s *Seq) setControls(code string, host plugin.Host) {
 	if host != nil {
 		// a control the code sets is set when the code first says so, or
 		// says another value: running it again keeps a knob turned since
+		copies := glicol.PlugCopies(code)
 		for _, ps := range glicol.PlugSets(code) {
 			k := strings.ToLower(ps.Plug) + "\x00" + ps.Control
 			s.presetMu.Lock()
 			if v, ok := s.sets[k]; !ok || v != ps.Value {
 				host.Set(ps.Plug, ps.Control, ps.Value, 0)
+				for _, c := range copies[strings.ToLower(ps.Plug)] { // a group line's copies are set as it is
+					host.Set(c, ps.Control, ps.Value, 0)
+				}
 				if s.sets == nil {
 					s.sets = map[string]float64{}
 				}

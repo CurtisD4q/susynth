@@ -395,11 +395,18 @@ work that used to need a script:
   4 bars at `speed 0.25`, its own bar three times and that one last. It is written into the set
   as plain Glicol, so what plays is what the code says; run again, it changes nothing. `check`
   notes an every line whose chain does not play it yet.
+* `susynth-glicol plugins suggest` lists free plug-ins that play here: Surge XT, Dexed, Odin 2,
+  OB-Xf, JC303 and more, with reverbs and other effects. It marks the ones installed and the ones
+  tried with susynth-glicol, and prints the `pacman` or `apt` command for the rest (Arch packages
+  them all; Ubuntu only the effects, so there the synths come from their own downloads). It
+  installs nothing itself.
 * `susynth-glicol plugins check` tries every plug-in on a short phrase as it comes and says which
   work, which change nothing until a control is set, and which are silent or broken. An effect
   that changes nothing is tried again with every control at the bottom and at the top of its
   range; one that still changes nothing is marked "does nothing" (a meter, or a plug-in that does
-  not work here: ZamVerb and ZamHeadX2 load their impulse responses for 44.1 kHz).
+  not work here: ZamVerb and ZamHeadX2 load their impulse responses for 44.1 kHz). What it finds
+  is kept: from then on `check` and `render` warn when a set names a plug-in found broken, silent
+  or doing nothing, and name ones of the same kind that work.
 
 `render` with no `-seconds` renders a song's sections once through and 4 seconds more, and
 `render -json` says what it wrote (loudness, each plug-in, each track's level) as JSON.
@@ -413,8 +420,9 @@ as a plug-in, and `check` shows it.
 **One line for several chains.** A chord is a chain for each note, and a line can name them
 all: `// c1 c2 c3 plays sfz piano`, `// c1 c2 c3 sends 0.3 to hall`, `// c1 c2 c3 level 0.8`
 (also `through`, `ducks`, `vel`, `len`). Every name has to be a chain of the set, or the line
-is left as words and `check` says which name it lacks. A plug-in still has one place in a set;
-a sampled instrument (`sfz`) plays as many chains as name it.
+is left as words and `check` says which name it lacks. Each chain gets its own copy of a
+plug-in the line names (Kars, Kars#2, Kars#3); a sampled instrument (`sfz`) plays as many
+chains as name it.
 
 These four comments are heard here and not on glicol.org, where they are only comments:
 there the set plays straight, every note as Glicol has it. A set with none of them sounds
@@ -1183,10 +1191,14 @@ here, or an `lpf`) shapes only Glicol's own sound: the plug-in's level is the ch
 which goes up to 1.5 (150%), and the plug-in's own controls, such as its volume.
 `susynth-glicol check` and the log say so when anything more than a `mul` follows it.
 
-A set has one of each plug-in. The first line that names one has it, on a chain or a bus; a
+Each name is one copy of a plug-in. The first line that names it has it, on a chain or a bus; a
 later line that names it again is left out, and `check` and the log say which line has it:
 a second chain that `plays` it plays Glicol's own sound, and one that goes `through` it goes
-by unchanged. To give several chains one effect, put it on a [bus](#send-buses) and send to it.
+by unchanged. For another copy, with its own sound and controls, add `#` and a name or number:
+`// pad plays Kars#2`. To give several chains one effect, put it on a [bus](#send-buses) and send
+to it. A line that names several chains (`// c1 c2 c3 plays Kars`) gives each its own copy
+(Kars, Kars#2, Kars#3), as a chord's notes each want one, and a `// set "Kars"` line or move
+sets all of them.
 
 A preset or a control is set when the code first names it or changes its value: running the
 code again keeps what you turned by hand since.

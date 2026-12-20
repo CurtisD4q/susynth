@@ -2,6 +2,7 @@ package live
 
 import (
 	"math"
+	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
@@ -18,6 +19,7 @@ func (s *Seq) playMoves(code string, at float64) {
 	if len(moves) == 0 {
 		return
 	}
+	copies := glicol.PlugCopies(code)
 	spb := 60 / s.Eng.BPM() * engine.SampleRate
 	start := at * engine.SampleRate
 	hit := func(mv glicol.Move, beat, v float64) engine.Hit {
@@ -28,7 +30,7 @@ func (s *Seq) playMoves(code string, at float64) {
 		case "mixer":
 			h.Mix = engine.MixerSet{mv.Name: v}
 		case "set":
-			h.PluginSet = &engine.PluginSet{Name: mv.Name, Sets: map[string]float64{mv.Control: v}}
+			h.PluginSet = &engine.PluginSet{Name: mv.Name, Sets: map[string]float64{mv.Control: v}, Also: copies[strings.ToLower(mv.Name)]}
 		}
 		return h
 	}

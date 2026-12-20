@@ -81,3 +81,25 @@ func TestVary(t *testing.T) {
 		t.Errorf("a bar of 2 steps against 4: %v", bad)
 	}
 }
+
+func TestGroupLinesMakeCopies(t *testing.T) {
+	s := Parse("// c1 c2 c3 plays Kars\n// set \"Kars\" \"Release\" 2\n// p1 p2 plays sfz piano\n// c1 c2 c3 through reverb room 0.8\n// x1 x2 through ZamDelay sidechain c1\nc1: sin 1\nc2: sin 2\nc3: sin 3\np1: sin 4\np2: sin 5\nx1: sin 6\nx2: sin 7\n")
+	var names []string
+	for _, u := range s.Plugs {
+		names = append(names, u.Chain+"="+u.Name+"/"+u.Key)
+	}
+	want := "[c1=Kars/ c2=Kars#2/ c3=Kars#3/ p1=piano/ p2=piano/ c1=reverb/ c2=reverb/ c3=reverb/ x1=ZamDelay/c1 x2=ZamDelay#2/c1]"
+	if fmt.Sprint(names) != want {
+		t.Errorf("got  %v\nwant %s", names, want)
+	}
+	if c := s.copies["kars"]; fmt.Sprint(c) != "[Kars#2 Kars#3]" {
+		t.Errorf("copies %v", c)
+	}
+	if len(s.Mistakes) != 0 || len(s.hints()) != 0 {
+		t.Errorf("mistakes %v, hints %v", s.Mistakes, s.hints())
+	}
+	r := Parse("// a plays Kars\n// b plays Kars\na: sin 1\nb: sin 2\n")
+	if len(r.Mistakes) != 1 || !strings.Contains(r.Mistakes[0].Text, "name it Kars#2") {
+		t.Errorf("repeat message %v", r.Mistakes)
+	}
+}

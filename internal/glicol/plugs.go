@@ -94,6 +94,32 @@ func (s *Set) readPlugs() {
 		}
 		out = append(out, u)
 	}
+	// the copies a group line made (Kars#2, Kars#3 beside Kars), by the
+	// plug-in's name lowered: a set line or move that names the plug-in
+	// sets them all
+	byLine := map[int]map[string]string{}
+	for _, u := range out {
+		if byLine[u.Line] == nil {
+			byLine[u.Line] = map[string]string{}
+		}
+		byLine[u.Line][strings.ToLower(u.Name)] = u.Name
+	}
+	for _, u := range out {
+		i := strings.LastIndex(u.Name, "#")
+		if i <= 0 {
+			continue
+		}
+		if _, err := strconv.Atoi(u.Name[i+1:]); err != nil {
+			continue
+		}
+		base := strings.ToLower(u.Name[:i])
+		if _, ok := byLine[u.Line][base]; ok {
+			if s.copies == nil {
+				s.copies = map[string][]string{}
+			}
+			s.copies[base] = append(s.copies[base], u.Name)
+		}
+	}
 	for _, c := range s.Said(KindPlugSet) {
 		v, err := strconv.ParseFloat(c.m[3], 64)
 		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
@@ -130,6 +156,11 @@ type PlugSet struct {
 	Value         float64
 	Line          int // from 1
 }
+
+// PlugCopies are the copies of a plug-in that group lines make, by the
+// plug-in's name lowered: // c1 c2 c3 plays Kars has Kars#2 and Kars#3
+// beside Kars, and a line that sets Kars sets them too.
+func PlugCopies(code string) map[string][]string { return Parse(code).copies }
 
 // PlugSets are the controls the code sets, in the order of their lines.
 func PlugSets(code string) []PlugSet { return slices.Clone(Parse(code).PlugSets) }

@@ -97,6 +97,7 @@ func checkPlugins(names []string) int {
 	dry, dryPeak, _, _, _, _ := try("")
 	fmt.Printf("%d plug-ins, each on a 4 second phrase as it comes (an effect against the phrase with no effect: %.0f dB, peak %.0f)\n", len(list), dry, dryPeak)
 	counts := map[string]int{}
+	verdicts := loadVerdicts() // what an earlier check found is kept, and this one's added
 	for _, f := range list {
 		verb := "plays"
 		if f.Kind == plugin.Effect {
@@ -147,6 +148,10 @@ func checkPlugins(names []string) int {
 			lv = fmt.Sprintf("%5.0f", level)
 		}
 		fmt.Printf("  %-12s %-34s %-10s %s dB  %s\n", verdict, f.Name, kind, lv, more)
+		verdicts[strings.ToLower(f.Name)] = plugVerdict{Name: f.Name, Verdict: verdict, Kind: kind, More: more}
+	}
+	if err := saveVerdicts(verdicts); err != nil {
+		fmt.Fprintln(os.Stderr, "susynth-glicol: what was found was not kept:", err)
 	}
 	fmt.Printf("%d work, %d change nothing until a control is set, %d do nothing, %d silent, %d broken, %d do not load\n",
 		counts["works"], counts["no change"], counts["does nothing"], counts["silent"], counts["BROKEN"], counts["does not load"])
