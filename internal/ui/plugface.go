@@ -566,7 +566,20 @@ func (c faceCtx) eq() (sketch, bool) {
 		}
 	}
 	if used == 0 {
-		return c.graphic()
+		if s, ok := c.graphic(); ok {
+			return s, true
+		}
+		// bands, and every one switched off: a flat line, not some other curve
+		n := 0
+		for _, key := range order {
+			if bands[key].f >= 0 {
+				n++
+			}
+		}
+		if n < 2 {
+			return sketch{}, false
+		}
+		return sketch{title: fmt.Sprintf("EQ · %d bands, all off", n), pts: [][2]float64{{0, 0.5}, {1, 0.5}}, ref: 0.5, spectrum: true}, true
 	}
 	pts := make([][2]float64, len(sum))
 	for k, db := range sum {
@@ -755,8 +768,13 @@ func (a *App) drawFace(f *frame, y, w int, m *plugModel, c faceCtx, cur int, cod
 	if kn > 0 {
 		curveW = w - kn*kw - 2
 	}
-	// as many curves as fit at 24 cells or more each; knobs give way first
-	for kn > 0 && len(sk) > 0 && curveW < 24 {
+	// a curve at 24 cells or more, and on a wide panel two of them when
+	// there are two to draw: knobs give way first (the list has them all)
+	room := 24
+	if len(sk) > 1 && w >= 100 {
+		room = 2*26 + 2
+	}
+	for kn > 0 && len(sk) > 0 && curveW < room {
 		kn--
 		curveW = w - kn*kw - 2
 		if kn == 0 {
@@ -848,13 +866,47 @@ func (a *App) faceOf(name string, m *plugModel, val func(i int) (float64, bool))
 // when the first make it too long ("Amp Attack" is "Attack"), cut short
 // when one word still is.
 func knobName(name string, n int) string {
-	w := strings.Fields(name)
-	for len(w) > 1 && len([]rune(strings.Join(w, " "))) > n {
+	fits := func(w []string) bool { return len([]rune(strings.Join(w, " "))) <= n }
+	all := strings.Fields(name)
+	if len(all) == 0 || fits(all) {
+		return strings.Join(all, " ")
+	}
+	// a number at its end says which of several it is: it stays
+	if last := all[len(all)-1]; len(all) > 1 && strings.Trim(last, "0123456789") == "" && len(last)+2 <= n {
+		return knobName(strings.Join(all[:len(all)-1], " "), n-len(last)-1) + " " + last
+	}
+	w := append([]string(nil), all...)
+	for i, word := range w { // In gain and Out gain, not gain twice
+		switch strings.ToLower(word) {
+		case "input":
+			w[i] = "In"
+		case "output":
+			w[i] = "Out"
+		}
+	}
+	if fits(w) {
+		return strings.Join(w, " ")
+	}
+	short := append([]string(nil), w...)
+	for i := range short[:len(short)-1] { // Att time and Rel time, not time twice
+		if r := []rune(short[i]); len(r) > 3 {
+			short[i] = string(r[:3])
+		}
+	}
+	if fits(short) {
+		return strings.Join(short, " ")
+	}
+	// a last word that says little by itself keeps the one before it, and
+	// is cut: Dry Leve and Lat Leve, not Level twice
+	if r, head := []rune(strings.Join(short, " ")), len([]rune(strings.Join(short[:len(short)-1], " "))); plainWord[strings.ToLower(short[len(short)-1])] && n-head-1 >= 4 {
+		return string(r[:n])
+	}
+	for len(w) > 1 && !fits(w) {
 		w = w[1:]
 	}
 	// what is left should start with what it is, not a number or "EG" cut
 	// off from the words before ("A Filter 1 Cutoff" is "Cutoff")
-	for len(w) < len(strings.Fields(name)) && len(w) > 1 && (w[0] == "EG" || strings.Trim(w[0], "0123456789") == "") {
+	for len(w) > 1 && (w[0] == "EG" || strings.Trim(w[0], "0123456789") == "") {
 		w = w[1:]
 	}
 	r := []rune(strings.Join(w, " "))
@@ -1062,3 +1114,7 @@ func solve(at func(frac float64) float64, want float64) (frac float64, ok bool) 
 	}
 	return best, true
 }
+
+// plainWord are the words many of a plug-in's controls end in.
+var plainWord = map[string]bool{"level": true, "gain": true, "time": true, "mix": true, "type": true, "mode": true, "rate": true,
+	"depth": true, "amount": true, "frequency": true, "threshold": true, "send": true, "cut": true, "cross": true, "mult": true}

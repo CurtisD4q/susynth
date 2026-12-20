@@ -44,7 +44,7 @@ func TestBypassABAndMoveMarks(t *testing.T) {
 	a.plugKey(rk('+'))
 	f.now[8] = 0.02 // the plug-in now has what was set
 	a.plugKey(rk('a'))
-	if lastSet(f) != "Synthy Volume=0" || !strings.Contains(a.status, "now on A (1 control differ") {
+	if lastSet(f) != "Synthy Volume=0" || !strings.Contains(a.status, "now on A (1 control differs") {
 		t.Errorf("a should go back to A: %v %q", f.sets, a.status)
 	}
 	f.now[8] = 0

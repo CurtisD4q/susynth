@@ -249,7 +249,7 @@ func dexedCurves(c faceCtx) []sketch {
 		}
 		hold := 0.2 * all
 		all += hold
-		env := sketch{title: "operator 1's envelope · 4 rates, 4 levels", ref: -1}
+		env := sketch{title: "operator 1 envelope", ref: -1}
 		x, y := 0.0, c.frac(level[3])
 		env.pts = append(env.pts, [2]float64{0, y})
 		for k := range 4 {

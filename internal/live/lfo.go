@@ -35,6 +35,7 @@ type lfo struct {
 	// plug-in was first asked.
 	centre float64
 	coded  bool
+	asked  int    // times its plug-in was asked where the control stands
 	seed   uint64 // random's, from the plug-in's and the control's names
 }
 
@@ -131,7 +132,16 @@ type (
 	lfoValues interface {
 		Values(name string) map[uint32]float64
 	}
+	// lfoNow says where a plug-in's controls stand: nil until it has been
+	// asked and has answered.
+	lfoNow interface {
+		Now(name string) map[uint32]float64
+	}
 )
+
+// lfoNowTries is how many times an lfo waits for its plug-in to say where
+// its control stands before it takes the control's default.
+const lfoNowTries = 200
 
 // findLFOs asks the plug-ins that are ready by now for the controls the
 // waiting lfo lines name: each control's range, and where it stands. A
@@ -152,6 +162,12 @@ func (s *Seq) findLFOs() {
 		}
 		got, why := findLFO(l, cur.host)
 		if got.state == lfoWaits {
+			if got.asked != l.asked { // it asked where its control stands: the count is kept
+				if next == nil {
+					next = &lfoSet{host: cur.host, list: append([]lfo(nil), cur.list...)}
+				}
+				next.list[i] = got
+			}
 			continue
 		}
 		if why != "" {
@@ -193,9 +209,23 @@ func findLFO(l lfo, host plugin.Host) (lfo, string) {
 	}
 	l.lo, l.hi = p.Min, p.Max
 	if !l.coded {
+		// where the control stands: what the set gave it, else what the
+		// plug-in has it at (a preset's value, or its patch's), and its
+		// default only if the plug-in does not say
 		l.centre = p.Default
+		found := false
 		if vh, ok := host.(lfoValues); ok {
 			if v, set := vh.Values(l.Plug)[p.ID]; set {
+				l.centre, found = v, true
+			}
+		}
+		if nh, ok := host.(lfoNow); ok && !found {
+			now := nh.Now(l.Plug)
+			if now == nil && l.asked < lfoNowTries {
+				l.asked++
+				return l, "" // not answered yet: asked again
+			}
+			if v, has := now[p.ID]; has {
 				l.centre = v
 			}
 		}

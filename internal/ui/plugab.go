@@ -132,7 +132,11 @@ func (a *App) flipAB(plug string, m *plugModel) {
 	}
 	st.other, st.onB = now, !st.onB
 	a.plugTouched, a.dirty = true, true
-	a.say(fmt.Sprintf("%s: now on %s (%s differ) · a flips back", plug, abName(st.onB), countOf(changed, "control")), false)
+	differ := countOf(changed, "control") + " differ"
+	if changed == 1 {
+		differ = "1 control differs"
+	}
+	a.say(fmt.Sprintf("%s: now on %s (%s) · a flips back", plug, abName(st.onB), differ), false)
 }
 
 func abName(onB bool) string {

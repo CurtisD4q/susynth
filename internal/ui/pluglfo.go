@@ -11,9 +11,9 @@ import (
 	"github.com/susynth/susynth-glicol/internal/soundfile"
 )
 
-// A control can be made to move by itself from where it is shown: m on a
+// A control can be made to move by itself from where it is shown: o on a
 // control gives it an lfo line (// lfo "Plug" "Control" sine 4 beats depth
-// 0.2), m again goes through the shapes and then takes the line away, ,
+// 0.2), o again goes through the shapes and then takes the line away, ,
 // and . halve and double its cycle, and < and > change how far it swings.
 // The line is written where the control's sound is kept: in the set when
 // the set has the line already, else in the sound file, and in the set
@@ -48,18 +48,18 @@ func (a *App) lfoMark(plug, control string) string {
 	return ""
 }
 
-// lfoKey is m , . < or > on plug's control c: what is the key for.
+// lfoKey is o , . < or > on plug's control c: what is the key for.
 func (a *App) lfoKey(plug string, c plugin.Param, r rune) {
 	l, inSet, had := a.lfoOf(plug, c.Name)
 	remove := false
 	switch {
-	case !had && r != 'm':
-		a.say(c.Name+" does not move by itself yet: m gives it an lfo", false)
+	case !had && r != 'o':
+		a.say(c.Name+" does not move by itself yet: o gives it an lfo", false)
 		return
 	case !had:
 		l = glicol.LFO{Plug: plug, Control: c.Name, Shape: glicol.LFOShapes[0], Beats: 4, Depth: 0.2}
 		inSet = a.setFile == "" // no file: no sound file to write beside it
-	case r == 'm':
+	case r == 'o':
 		i := slices.Index(glicol.LFOShapes, l.Shape) + 1
 		if remove = i >= len(glicol.LFOShapes); !remove {
 			l.Shape = glicol.LFOShapes[i]
@@ -108,6 +108,6 @@ func (a *App) lfoKey(plug string, c plugin.Param, r rune) {
 		a.say(fmt.Sprintf("%s: %s no longer moves by itself (its lfo line is gone from %s)", plug, c.Name, where), false)
 		return
 	}
-	a.say(fmt.Sprintf("%s: %s moves by itself: %s, a cycle every %s beats, over %s of its range · in %s · m shape, , . cycle, < > depth",
+	a.say(fmt.Sprintf("%s: %s moves by itself: %s, a cycle every %s beats, over %s of its range · in %s · o shape, , . cycle, < > depth",
 		plug, c.Name, l.Shape, num(l.Beats), num(l.Depth), where), false)
 }

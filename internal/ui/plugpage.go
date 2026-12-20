@@ -223,10 +223,10 @@ func (a *App) plugControlsScreen(s *mint.Screen) {
 	name := a.ps.plug
 	a.wantPlug(name) // its controls can only be read once it is loaded
 	s.Draw = a.clickable("page", a.paneDrawIn(1, func(f *frame, w, h int) (int, int) {
-		// the panel, then two lines on the control under the cursor and the keys
-		a.drawPlugPanel(f, 1, w, h-3, true)
-		for i, l := range wrapWords(a.plugHelp(name), w-1, 2) {
-			f.text(0, h-1+i, l, a.th.Muted, w-1)
+		// the panel, then three lines on the control under the cursor and the keys
+		a.drawPlugPanel(f, 1, w, h-4, true)
+		for i, l := range wrapWords(a.plugHelp(name), w-1, 3) {
+			f.text(0, h-2+i, l, a.th.Muted, w-1)
 		}
 		return -1, -1
 	}))
@@ -241,7 +241,7 @@ func (a *App) plugHelp(name string) string {
 	case st == plugin.Failed:
 		return name + " would not load, so its controls cannot be read: " + fmt.Sprint(a.plugs.Err(name)) + " · Esc goes back"
 	}
-	keys := "←→ change (Shift: more) · Enter type a value · Tab next group · f favourite · h Play strip · t kind · i into your set · k keep turns, K its whole sound · m make it move (lfo) · a A/B · b bypass · c take hold of a curve · s presets · v face · w window · / search · Esc back"
+	keys := "←→ change (Shift: more) · Enter type a value · Tab next group · f favourite · h Play strip · t kind · i into your set · k keep turns (K its whole sound) · o make it move · a A/B · b bypass · c take hold of a curve · s presets · v face · w window · / search · Esc back"
 	m, i, ok := a.plugCurrent()
 	if !ok {
 		return "Enter or ←→ folds and opens the group · z folds them all, Z opens them · " + keys

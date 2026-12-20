@@ -60,3 +60,15 @@ func TestSolveAndSpectrum(t *testing.T) {
 		t.Error("silence has no spectrum")
 	}
 }
+
+func TestKnobNames(t *testing.T) {
+	for name, want := range map[string]string{
+		"Cutoff": "Cutoff", "A Filter 1 Cutoff": "Cutoff", "A Amp EG Decay": "Decay", "Frequency 0": "Freque 0", "Filter type 0": "type 0",
+		"Input gain": "In gain", "Output gain": "Out gain", "Attack time": "Att time", "Release time": "Rel time", "Attack threshold": "Att thre", "Dry Level": "Dry Leve", "A Filter 1 Resonance": "Resonanc",
+		"Lfo Pm Depth": "Pm Depth", "A Volume": "A Volume",
+	} {
+		if got := knobName(name, 8); got != want {
+			t.Errorf("%q is %q, want %q", name, got, want)
+		}
+	}
+}

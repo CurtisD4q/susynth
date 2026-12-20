@@ -389,6 +389,10 @@ func (a *App) setControl(plug string, c plugin.Param, v float64) {
 	if a.unkept == nil {
 		a.unkept = map[string]float64{}
 	}
+	if v == was { // at the end of its range: nothing was turned
+		a.say(fmt.Sprintf("%s: %s %s, the end of its range", plug, c.Name, words), false)
+		return
+	}
 	a.unkept[unkeptKey(plug, c.Name)] = v
 	a.say(fmt.Sprintf("%s: %s %s — k keeps it in the sound file", plug, c.Name, words), false)
 }
@@ -622,17 +626,29 @@ func (d *plugDraw) control(x, y, w, i int, on bool) {
 	if cc := a.learnt("plugin:" + d.name + "\x1f" + p.Name); cc != "" {
 		label += " (" + cc + ")"
 	}
-	mark := ""
+	// what the code says of it: it sets it (k rewrites that line with a
+	// turn), moves it later (by how much, at which beat), has it move by
+	// itself. As much of that as there is room for, the last first to go.
+	var marks []string
 	if d.coded != nil && d.coded(i) {
-		mark = " //" // the code sets it: k rewrites that line with a turn
-	}
-	if mv := a.moveMark(d.name, p, v); mv != "" {
-		mark += " " + mv // and moves it later: by how much, at which beat
+		marks = append(marks, "//")
 	}
 	if lm := a.lfoMark(d.name, p.Name); lm != "" {
-		mark += " " + lm // it moves by itself
+		marks = append(marks, lm)
 	}
-	if mw := len([]rune(mark)); mark != "" && mw < nw-4 {
+	if mv := a.moveMark(d.name, p, v); mv != "" {
+		marks = append(marks, mv)
+	}
+	mark := ""
+	for n := len(marks); n > 0 && mark == ""; n-- {
+		if m := " " + strings.Join(marks[:n], " "); len([]rune(label))+len([]rune(m)) <= nw {
+			mark = m
+		}
+	}
+	if mark == "" && len(marks) > 0 && nw > 6 {
+		mark = " " + strings.Fields(marks[0])[0] // its sign at least: // or ~sine
+	}
+	if mw := len([]rune(mark)); mark != "" {
 		lx := f.text(x, y, label, ls, nw-mw)
 		f.text(lx, y, mark, style{fg: th.Comment.fg, bg: bg}, mw)
 	} else {
@@ -908,7 +924,7 @@ func (a *App) plugPanelKey(k key) {
 			if sh := m.shapes[c.ID]; len(sh.Options) > 0 {
 				a.nudgeCtl(name, m, c, 1, false)
 			}
-		case isRune('m'), isRune(','), isRune('.'), isRune('<'), isRune('>'):
+		case isRune('o'), isRune(','), isRune('.'), isRune('<'), isRune('>'):
 			a.lfoKey(name, c, k.r)
 		case isRune('f'):
 			a.toggleFav(name, c)

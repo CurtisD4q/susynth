@@ -1260,7 +1260,7 @@ effect installed.
 
 ![The Plug-ins page: the plug-ins the set uses, the chains on each and how each is doing, then everything installed with its type and maker](screenshots/plugins.png)
 
-![Nekobi in a window of its own: the chain that plays it with its meter, then its controls](screenshots/plugin-window.png)
+![Nekobi in a window of its own: the chain that plays it with its meter, then its face (its filter, its waveform, its knobs) and its controls](screenshots/plugin-window.png)
 
 ### A plug-in's controls
 
@@ -1333,8 +1333,8 @@ same. The version you are not hearing is not in the code. `b` bypasses an effect
 sound file, whichever has the line, so a render leaves it out too. A built-in effect's line
 takes `off` the same way.
 
-**Making a control move by itself.** `m` on a control gives it an `lfo` line (a sine, a
-cycle every 4 beats, over 0.2 of its range); `m` again goes through the shapes (triangle,
+**Making a control move by itself.** `o` on a control gives it an `lfo` line (a sine, a
+cycle every 4 beats, over 0.2 of its range); `o` again goes through the shapes (triangle,
 saw, square, random) and then takes the line away. `,` and `.` halve and double its cycle,
 `<` and `>` change how far it swings. The control shows it beside its name (`~sine 4b
 0.2`). The line goes in the set's sound file, or in the set itself when the set has the
@@ -1349,12 +1349,14 @@ its knob is drawn in the code's comment colour. A turn of it is heard at once, a
 rewrites that line, so the code says what you hear. The other way round, running the set
 sets the controls its lines name, and the page shows them.
 
-![A compressor's controls: threshold, ratio, attack, release, make-up gain and knee in the Play strip, the rest in groups made from their names](screenshots/plugin-controls.png)
+![Surge XT with a curve held: its amp envelope with a handle on each point (the decay's is taken), its filter beside it, six knobs, the keys it holds, and its Play strip, where the cutoff moves by itself (~sine) and the resonance is set by the code (//)](screenshots/plugin-surge.png)
+
+![A compressor: level in, level out and gain reduction, its curve bending at the threshold, its knobs, and its Play strip, the rest in groups made from their names](screenshots/plugin-controls.png)
 
 | | |
 |---|---|
-| ![An 8-band equaliser: its bands as a grid, a column a band](screenshots/plugin-eq.png) **An equaliser:** the bands are a grid. | ![Nekobi, a small synth: its eight controls in a list, the waveform as a choice](screenshots/plugin-synth.png) **A small synth:** a few controls need no groups. |
-| ![Dragonfly Hall Reverb: its eighteen controls as sliders, each value in its own units](screenshots/plugin-reverb.png) **A reverb:** every control a slider, in the plug-in's order. | |
+| ![An 8-band equaliser: three bells summed into one curve, and its bands as a grid, a column a band](screenshots/plugin-eq.png) **An equaliser:** the bands are one curve and a grid. | ![Nekobi, a small synth: its filter and its square wave drawn, its eight controls in a list](screenshots/plugin-synth.png) **A small synth:** a few controls need no groups. |
+| ![Dragonfly Hall Reverb: its tail falling away over 1.2 seconds, its knobs, its eighteen controls as sliders](screenshots/plugin-reverb.png) **A reverb:** its tail, and every control a slider. | ![Dexed: its six operators' levels as bars, the first operator's envelope, and its Play strip](screenshots/plugin-dexed.png) **An FM synth:** operators as bars, an envelope of four points. |
 
 **Saved with the set.** When the set is saved, every plug-in's own state is written into the
 song's state file beside it (`song.glicol` has `song.state`) and given back when the set is
