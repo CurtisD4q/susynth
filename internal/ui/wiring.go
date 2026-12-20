@@ -80,18 +80,7 @@ func (a *App) markTake(chain string, n int) {
 
 // targetLine is what a MIDI learn target is in a midi line: master,
 // level CHAIN, or plugin "PLUG-IN" "CONTROL".
-func targetLine(target string) string {
-	switch kind, rest, _ := strings.Cut(target, ":"); kind {
-	case "master":
-		return "master"
-	case "track":
-		return "level " + rest
-	case "plugin":
-		name, control, _ := strings.Cut(rest, "\x1f")
-		return fmt.Sprintf("plugin %q %q", name, control)
-	}
-	return ""
-}
+func targetLine(target string) string { return config.TargetLine(target) }
 
 // lineTarget is the MIDI learn target a midi line's map moves, "" for one
 // that is not something MIDI learn ties.

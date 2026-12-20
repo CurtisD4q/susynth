@@ -64,7 +64,8 @@ usage:
   susynth-glicol plugins [name]             list the CLAP and VST3 plug-ins found, or one's controls
   susynth-glicol plugins -json [NAME]       the plug-ins found, or one's controls and presets, as JSON
   susynth-glicol convert set.glicol         write the set's sound file (set.sound: its mix and plug-in
-                                            sounds as plain lines) from its state file
+                                            sounds as plain lines) from its state file, with the
+                                            song's wiring (its // midi lines, and MIDI learn's knobs)
   susynth-glicol plugins suggest            free plug-ins that play here, which are installed, and the
                                             command that installs the rest (it installs nothing)
   susynth-glicol plugins check [name...]    try each plug-in on a short phrase and say which work, which

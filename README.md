@@ -1405,7 +1405,12 @@ file presets/Deep Sub.fxp 9f2c41d07ab3e655
   a second and heard on the next bar.
 * `susynth-glicol convert song.glicol` writes the sound file from an older set's state file:
   its mix as `mix` lines, each plug-in's saved sound as a state in the library, and a tempo
-  the set did not name as its first line. The state file is left as it is.
+  the set did not name as its first line. The state file is left as it is. It copies the
+  song's wiring too: the set's own `// midi` lines, and the knobs MIDI learn tied for every
+  song to things this song has (the master, a chain it hears, a plug-in it plays). The set's
+  lines are left where they are, and win while they are there: take them out of the set to
+  leave the wiring to the sound file. A sound file that is there already is not written
+  over; it gains only the wiring it has no line for.
 * `susynth-glicol plugins -json NAME` gives a plug-in's controls and presets for a script.
 
 **Keeping what your hands change.** A control you turn, a preset you try and a fader you

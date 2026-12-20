@@ -3,6 +3,7 @@ package soundfile
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -80,26 +81,36 @@ func cutTag(line string) (rest, tag string) {
 
 // setBinds are the binds of the code's own // midi lines, and the line
 // each is on (from 1).
-func setBinds(code, mark string) (binds []bind, lines []int) {
+func setBinds(code, mark string) (binds []bind, lines []int, texts []string) {
 	for i, l := range strings.Split(code, "\n") {
 		if c, ok := strings.CutPrefix(strings.TrimSpace(l), mark); ok {
-			if b, ok := bindOf(strings.TrimSpace(c)); ok {
-				binds, lines = append(binds, b), append(lines, i+1)
+			c = strings.Join(strings.Fields(c), " ")
+			if b, ok := bindOf(c + " "); ok {
+				binds, lines, texts = append(binds, b), append(lines, i+1), append(texts, c)
 			}
 		}
 	}
-	return binds, lines
+	return binds, lines, texts
 }
 
 // Hidden are the sound file's midi lines that do nothing beside code,
 // each with why: the set has a line for the same control or note, or an
-// earlier line of the sound file has. Line is the sound file's.
+// earlier line of the sound file has. Line is the sound file's. A line
+// the set says word for word is not among them: it is left out as the
+// others are, but nothing is lost by it (convert copies a set's lines so).
 func (sf *File) Hidden(code, mark string) []Problem {
+	out, same := sf.hidden(code, mark)
+	return slices.DeleteFunc(out, func(p Problem) bool { return same[p.Line] })
+}
+
+// hidden is Hidden with the lines the set says word for word, and which
+// those are, by line.
+func (sf *File) hidden(code, mark string) (out []Problem, same map[int]bool) {
 	if sf == nil {
-		return nil
+		return nil, nil
 	}
-	var out []Problem
-	own, at := setBinds(code, mark)
+	same = map[int]bool{}
+	own, at, said := setBinds(code, mark)
 	var kept []bind
 	var keptAt []int
 	for i, l := range sf.Lines {
@@ -111,6 +122,9 @@ func (sf *File) Hidden(code, mark string) []Problem {
 		for j, o := range own {
 			if b.meets(o) {
 				why = fmt.Sprintf("the set says %s itself (line %d), and the set wins", b, at[j])
+				if said[j] == strings.Join(strings.Fields(l), " ") {
+					same[sf.LineNos[i]] = true
+				}
 				break
 			}
 		}
@@ -128,7 +142,7 @@ func (sf *File) Hidden(code, mark string) []Problem {
 		}
 		kept, keptAt = append(kept, b), append(keptAt, sf.LineNos[i])
 	}
-	return out
+	return out, same
 }
 
 // hides says which of the sound file's lines Hidden names, by index.
@@ -138,7 +152,8 @@ func (sf *File) hides(code, mark string) map[int]bool {
 		lineAt[n] = i
 	}
 	out := map[int]bool{}
-	for _, p := range sf.Hidden(code, mark) {
+	all, _ := sf.hidden(code, mark)
+	for _, p := range all {
 		out[lineAt[p.Line]] = true
 	}
 	return out
@@ -350,4 +365,35 @@ func DropMidiDoing(text, what string) string {
 		loc := midiBind.FindStringIndex(l)
 		return loc != nil && strings.TrimSpace(l[loc[1]:]) == what
 	})
+}
+
+// AddWiring is text with each of lines (midi lines, as a sound file has
+// them) added at its end, but for those whose control or note, or whose
+// say of which chain the keys play, text has a line for already. added is
+// how many went in.
+func AddWiring(text string, lines []string) (out string, added int) {
+	var have []bind
+	for _, l := range strings.Split(text, "\n") {
+		if b, ok := bindOf(lineOf(l) + " "); ok {
+			have = append(have, b)
+		}
+	}
+	out = strings.TrimRight(text, "\n")
+	for _, l := range lines {
+		rest, _ := cutTag(strings.TrimSpace(l))
+		b, ok := bindOf(rest + " ")
+		if !ok || slices.ContainsFunc(have, b.meets) {
+			continue
+		}
+		if out != "" {
+			out += "\n"
+		}
+		out += strings.TrimSpace(l)
+		have = append(have, b)
+		added++
+	}
+	if out != "" {
+		out += "\n"
+	}
+	return out, added
 }

@@ -3,8 +3,10 @@ package config
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/CurtisD4q/min-base/safefile"
 
@@ -121,4 +123,20 @@ type MidiBinding struct {
 	Channel int    `json:"channel"` // 1 to 16
 	Control int    `json:"control"` // the controller number, 0 to 127
 	Target  string `json:"target"`
+}
+
+// TargetLine is what a MIDI learn target (master, track:CHAIN,
+// plugin:NAME\x1fCONTROL) is after the control in a midi line: master,
+// level CHAIN, or plugin "NAME" "CONTROL". "" for none of these.
+func TargetLine(target string) string {
+	switch kind, rest, _ := strings.Cut(target, ":"); kind {
+	case "master":
+		return "master"
+	case "track":
+		return "level " + rest
+	case "plugin":
+		name, control, _ := strings.Cut(rest, "\x1f")
+		return fmt.Sprintf("plugin %q %q", name, control)
+	}
+	return ""
 }
