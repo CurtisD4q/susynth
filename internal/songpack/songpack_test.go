@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-func write(t *testing.T, path, text string) string {
+func write(t testing.TB, path, text string) string {
 	t.Helper()
 	os.MkdirAll(filepath.Dir(path), 0o755)
 	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
@@ -21,7 +21,7 @@ func write(t *testing.T, path, text string) string {
 	return path
 }
 
-func song(t *testing.T) (Song, string) {
+func song(t testing.TB) (Song, string) {
 	t.Helper()
 	samples := t.TempDir()
 	return Song{

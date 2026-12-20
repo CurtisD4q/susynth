@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	cm "github.com/CurtisD4q/min-contracts/media"
+	pmedia "github.com/CurtisD4q/min-media"
 )
 
 func TestSoundEndings(t *testing.T) {
@@ -44,6 +45,11 @@ func (fakeTone) Decode(io.ReadSeeker) (cm.Clip, error) {
 // A format added to min-media's engine is a sample format with no other
 // change: the folder lists it, it loads, and its length is known.
 func TestAddedFormatLoads(t *testing.T) {
+	// on an engine of its own: the format is the test's, and the package's
+	// own engine, which other tests read, is as it was after
+	was := sounds
+	sounds = pmedia.New()
+	t.Cleanup(func() { sounds = was })
 	if s := sounds.Use(fakeTone{}); len(s) != 0 {
 		t.Fatal(s)
 	}
