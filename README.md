@@ -1160,7 +1160,9 @@ desktop's own choice through `xdg-terminal-exec`, or the first of those installe
 Console too, and Ptyxis installed as a Flatpak). On Wayland, xterm is passed over unless
 XWayland is there to show it. If no window has joined ten seconds after one was asked for (a
 terminal that takes its command another way, say), susynth-glicol says so and gives the
-command to run by hand. Where none can be opened (over ssh, say), it tells you the command to run:
+command to run by hand. Another terminal installed as a Flatpak is not found by itself, since
+most run what they are given inside their sandbox, where susynth-glicol is not: name yours
+in **Viewer terminal** if it runs commands on your computer (`flatpak run APP -e {cmd}`). Where none can be opened (over ssh, say), it tells you the command to run:
 
 
 ```
@@ -1293,8 +1295,14 @@ dragged right lowers its rate.
 **Taking hold of a curve.** `c` puts the cursor on a curve's first handle (the envelope's
 attack, the filter's cutoff, an EQ band, a compressor's threshold): `←` `→` and `↑` `↓` turn
 the controls behind it, `Tab` goes to the next handle, `c` or `Esc` lets go. With the mouse,
-press on a curve and drag: the nearest handle is taken, and its controls move a share of
-their range as far as the pointer moves across the drawing.
+press on a curve and drag: the nearest handle is taken and follows the pointer, its controls
+set to whatever puts it there (a control the handle's place does not follow moves a share of
+its range instead).
+
+**The sound under the curve.** Under a filter's or an equaliser's curve, faintly, is the
+spectrum of what the plug-in is giving out now, across the same 20 Hz to 20 kHz. A **pitch
+shifter**'s face is its shift, above or below the sound as it came, in semitones; a
+**panner**'s is the sound going from left to right and back, as wide as its width.
 
 **Two versions, and bypass.** `a` flips a plug-in between two versions of its controls, A
 and B, to hear which is better: the first press keeps what you have as A and starts B the

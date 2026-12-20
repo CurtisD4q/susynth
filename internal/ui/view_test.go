@@ -514,3 +514,24 @@ func TestRowsFitOnlyTheirFrame(t *testing.T) {
 		t.Error("a row past the frame's last should be refused")
 	}
 }
+
+// With no desktop and no terminal that splits (over ssh, on a console), w
+// on a plug-in cannot open a window: it gives the command to run.
+func TestPlugWindowWithNoDesktop(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("a Mac always has Terminal")
+	}
+	for _, k := range []string{"DISPLAY", "WAYLAND_DISPLAY", "KITTY_WINDOW_ID", "TERM_PROGRAM", "ALACRITTY_WINDOW_ID", "KONSOLE_VERSION", "GNOME_TERMINAL_SCREEN", "PTYXIS_VERSION"} {
+		t.Setenv(k, "")
+	}
+	t.Setenv("TERM", "xterm-256color")
+	was := besideHow
+	besideHow = func() string { return "" }
+	t.Cleanup(func() { besideHow = was })
+	a := viewApp(t)
+	a.cfg.ViewTerm = ""
+	a.openPlugView("Dexed")
+	if !strings.Contains(a.status, "no terminal found: run susynth-glicol view plugin:Dexed") || a.viewWatch != nil {
+		t.Errorf("it should give the command to run: %q", a.status)
+	}
+}

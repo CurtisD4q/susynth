@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/susynth/susynth-glicol/internal/engine"
 )
 
 // More of what a plug-in's face sketches: the transfer curves of a gate,
@@ -350,7 +352,7 @@ func (c faceCtx) graphic() (sketch, bool) {
 	if len(pts) < 5 {
 		return sketch{}, false
 	}
-	return sketch{title: fmt.Sprintf("graphic EQ · %d bands · ±%gdB", len(pts), span), pts: pts, ref: 0.5, handles: hs}, true
+	return sketch{title: fmt.Sprintf("graphic EQ · %d bands · ±%gdB", len(pts), span), pts: pts, ref: 0.5, handles: hs, spectrum: true}, true
 }
 
 // ---- a delay in time with the tempo -------------------------------------
@@ -401,4 +403,120 @@ func (c faceCtx) synced() (ctl int, beats float64, named, on bool) {
 		}
 	}
 	return ctl, beats, named, true
+}
+
+// ---- pitch, and left to right -------------------------------------------
+
+// pitch is a pitch shifter's shift: a line as far above or below the
+// middle (the sound as it came) as the pitch goes, two octaves either
+// way. Its control is a ratio (2 is an octave up) or a number of semitones.
+func (c faceCtx) pitch() (sketch, bool) {
+	i := c.role(nil, "ratio", "semitones", "semi", "pitch", "shift", "transpose")
+	if i < 0 {
+		return sketch{}, false
+	}
+	p := c.m.params[i]
+	semis := c.val(i)
+	if l := strings.ToLower(p.Name); strings.Contains(l, "ratio") || (p.Min > 0 && p.Max <= 16) {
+		semis = 12 * math.Log2(math.Max(c.val(i), 1e-6))
+	} else if p.Max-p.Min <= 1.001 { // a place from 0 to 1: an octave either way
+		semis = 24*c.frac(i) - 12
+	}
+	y := math.Max(0, math.Min(1, 0.5+semis/48))
+	pts := [][2]float64{{0, 0.5}, {0.3, 0.5}, {0.5, y}, {1, y}}
+	return sketch{title: fmt.Sprintf("pitch · %+.1f semitones · ×%.3g", semis, math.Pow(2, semis/12)), pts: pts, ref: 0.5,
+		handles: []handle{{name: "the shift", x: 0.75, y: y, cx: -1, cy: i}}}, true
+}
+
+// pan is where the sound goes between left (the bottom) and right (the
+// top) as time passes: as wide as its width, as quick as its rate.
+func (c faceCtx) pan() (sketch, bool) {
+	iw, ir := c.role(nil, "width", "depth", "amount"), c.role(nil, "frequency", "rate", "speed")
+	if iw < 0 && ir < 0 {
+		return sketch{}, false
+	}
+	width, cycles := 1.0, 2.0
+	if iw >= 0 {
+		width = c.frac(iw)
+	}
+	if ir >= 0 {
+		cycles = 1 + 4*c.frac(ir)
+	}
+	var pts [][2]float64
+	for k := 0; k <= 80; k++ {
+		x := float64(k) / 80
+		pts = append(pts, [2]float64{x, 0.5 + 0.48*width*math.Sin(2*math.Pi*cycles*x)})
+	}
+	return sketch{title: fmt.Sprintf("left ↕ right · width %d%%", int(math.Round(width*100))), pts: pts, ref: 0.5,
+		handles: []handle{{name: "rate and width", x: 0.25 / cycles, y: 0.5 + 0.48*width, cx: ir, cy: iw, invX: true}}}, true
+}
+
+// ---- the sound's own spectrum -------------------------------------------
+
+// spectrumOf is the spectrum of what plug-in name last gave out, as n
+// heights from 0 to 1 across 20 Hz to 20 kHz (0 is 72 dB down), or nil
+// when it gives out nothing.
+func (a *App) spectrumOf(name string, n int) []float64 {
+	w := a.plugs.Wave(name)
+	if len(w) < 64 || n <= 0 {
+		return nil
+	}
+	size := 1
+	for size*2 <= len(w) {
+		size *= 2
+	}
+	re, im := make([]float64, size), make([]float64, size)
+	loud := false
+	for i := range re {
+		v := float64(w[len(w)-size+i])
+		loud = loud || v > 1e-4 || v < -1e-4
+		re[i] = v * (0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/float64(size-1))) // a Hann window
+	}
+	if !loud {
+		return nil
+	}
+	fft(re, im)
+	const rate = float64(engine.SampleRate)
+	out := make([]float64, n)
+	for x := range out {
+		// the loudest bin between this column's frequency and the next's
+		lo, hi := xHz(float64(x)/float64(n)), xHz(float64(x+1)/float64(n))
+		b0, b1 := int(lo*float64(size)/rate), int(hi*float64(size)/rate)
+		peak := 0.0
+		for b := max(1, b0); b <= min(size/2-1, max(b0, b1)); b++ {
+			peak = math.Max(peak, math.Hypot(re[b], im[b]))
+		}
+		db := 20 * math.Log10(math.Max(peak/float64(size/4), 1e-9))
+		out[x] = math.Max(0, math.Min(1, (db+72)/72))
+	}
+	return out
+}
+
+// fft is the Fourier transform of re and im in place: their length is a
+// power of two.
+func fft(re, im []float64) {
+	n := len(re)
+	for i, j := 1, 0; i < n; i++ {
+		bit := n >> 1
+		for ; j&bit != 0; bit >>= 1 {
+			j ^= bit
+		}
+		j ^= bit
+		if i < j {
+			re[i], re[j] = re[j], re[i]
+			im[i], im[j] = im[j], im[i]
+		}
+	}
+	for size := 2; size <= n; size <<= 1 {
+		ang := -2 * math.Pi / float64(size)
+		for start := 0; start < n; start += size {
+			for k := 0; k < size/2; k++ {
+				wr, wi := math.Cos(ang*float64(k)), math.Sin(ang*float64(k))
+				a, b := start+k, start+k+size/2
+				tr, ti := re[b]*wr-im[b]*wi, re[b]*wi+im[b]*wr
+				re[b], im[b] = re[a]-tr, im[a]-ti
+				re[a], im[a] = re[a]+tr, im[a]+ti
+			}
+		}
+	}
 }

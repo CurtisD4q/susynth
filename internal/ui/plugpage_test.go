@@ -30,6 +30,7 @@ type fakePlugs struct {
 	valueOf    func(id uint32, words string) (float64, bool)
 	now        map[uint32]float64
 	params     map[string][]plugin.Param // more plug-ins' controls, by name
+	wave       []float32                 // what a plug-in last gave out
 	presetFile string                    // where E.Piano 1's file is, for a test that reads it
 }
 
@@ -114,6 +115,7 @@ func (f *fakePlugs) Live(name string) (plughost.Live, bool) {
 	}
 	return *f.live, true
 }
+func (f *fakePlugs) Wave(name string) []float32 { return f.wave }
 func (f *fakePlugs) ValueOf(name string, id uint32, words string) (float64, bool) {
 	if f.valueOf != nil {
 		return f.valueOf(id, words)

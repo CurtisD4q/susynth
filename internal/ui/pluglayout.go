@@ -60,6 +60,10 @@ var archetypes = []archetype{
 		[][]string{{"rate"}, {"depth"}, {"feedback"}, {"mix", "wet"}}},
 	{"filter", []string{"filter"}, []string{"filter"},
 		[][]string{{"cutoff", "frequency"}, {"resonance", "q"}, {"type", "mode"}, {"mix"}}},
+	{"pitch shifter", []string{"pitch-shifter", "pitch shifter", "pitch-correction"}, []string{"pitch"},
+		[][]string{{"ratio", "pitch", "semitones", "shift"}, {"window", "grain"}, {"blur"}, {"mix", "xfade"}}},
+	{"stereo", []string{"panner", "auto-pan", "stereo-imager"}, []string{" pan", "panner", "imager", "widener"},
+		[][]string{{"width"}, {"frequency", "rate", "speed"}, {"pan", "balance"}, {"mix"}}},
 	{"utility", []string{"utility", "mixing", "tools"}, nil, nil},
 	{"plug-in", nil, nil, nil}, // nothing fits: favourites, then the first controls
 }

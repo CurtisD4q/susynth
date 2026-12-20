@@ -129,7 +129,12 @@ type plug struct {
 	// the loudest sample of the last block that went in (an effect) and
 	// came out, as math.Float64bits, and when that was (Live)
 	liveIn, liveOut atomic.Uint64
-	liveAt          atomic.Int64
+	// tap is the newest of what it gave out, both sides as one, for a
+	// spectrum to be drawn from; tapMu is only ever tried on the audio side
+	tapMu  sync.Mutex
+	tap    [tapLen]float32
+	tapAt  int
+	liveAt atomic.Int64
 	// why blocks were late: the plug-in was being asked something else
 	// (lateBusy), was still making an earlier block (lateOwed), or did not
 	// answer in time (lateSlow)
@@ -1447,6 +1452,32 @@ func (p *plug) clean(buf []float32) {
 	}
 	p.liveOut.Store(math.Float64bits(float64(peak)))
 	p.liveAt.Store(time.Now().UnixNano())
+	if p.tapMu.TryLock() { // never waited for: a block not taken is a block the picture skips
+		for i := 0; i+1 < len(buf); i += 2 {
+			p.tap[p.tapAt] = (buf[i] + buf[i+1]) / 2
+			p.tapAt = (p.tapAt + 1) % tapLen
+		}
+		p.tapMu.Unlock()
+	}
+}
+
+// tapLen is how many frames of a plug-in's sound are kept for its
+// spectrum: a power of two.
+const tapLen = 1024
+
+// Wave is the newest tapLen frames plug-in name gave out, oldest first,
+// or nil for one not wanted.
+func (s *Session) Wave(name string) []float32 {
+	p := s.plug(name)
+	if p == nil {
+		return nil
+	}
+	out := make([]float32, tapLen)
+	p.tapMu.Lock()
+	n := copy(out, p.tap[p.tapAt:])
+	copy(out[n:], p.tap[:p.tapAt])
+	p.tapMu.Unlock()
+	return out
 }
 
 // Live is a plug-in as it sounds now, for a page to show: the loudest

@@ -75,6 +75,11 @@ func (d *dots) plot(s sketch) {
 			d.set(x, y, false)
 		}
 	}
+	for x, h := range s.under { // the sound itself, faint, under the curve
+		if h > 0 {
+			d.set(x, int(math.Round(H-math.Min(1, h)*H)), false)
+		}
+	}
 	for i, p := range s.pts {
 		x, y := at(p)
 		if s.bars {
@@ -245,6 +250,10 @@ type sketch struct {
 	bars    bool    // each point a bar from the bottom
 	ref     float64 // a dotted line at this height, or -1
 	handles []handle
+	// spectrum says the curve is drawn across 20 Hz to 20 kHz: the sound's
+	// own spectrum can be drawn under it
+	spectrum bool
+	under    []float64 // heights from 0 to 1, a dot column each
 }
 
 // handle is a point of a sketch that can be taken hold of: moving it
@@ -310,6 +319,10 @@ func (c faceCtx) sketches() []sketch {
 		add(c.distortion())
 	case "modulation effect":
 		add(c.modulation())
+	case "pitch shifter":
+		add(c.pitch())
+	case "stereo":
+		add(c.pan())
 	default:
 		add(c.envelope())
 		add(c.wave())
@@ -431,7 +444,7 @@ func (c faceCtx) filter() (sketch, bool) {
 	if kind == "band-pass" {
 		hy = -bottom / (top - bottom)
 	}
-	return sketch{title: fmt.Sprintf("%s · %s · Q %.1f", kind, hzWords(fc), q), pts: pts, ref: -bottom / (top - bottom),
+	return sketch{title: fmt.Sprintf("%s · %s · Q %.1f", kind, hzWords(fc), q), pts: pts, ref: -bottom / (top - bottom), spectrum: true,
 		handles: []handle{{name: "cutoff and resonance", x: hx, y: hy, cx: ic, cy: ir}}}, true
 }
 
@@ -563,7 +576,7 @@ func (c faceCtx) eq() (sketch, bool) {
 	if len(others) > 0 && len(others) <= 2 {
 		title = fmt.Sprintf("EQ · %d bands · %s · ±%gdB", used, strings.Join(others, ", "), span)
 	}
-	return sketch{title: title, pts: pts, ref: 0.5, handles: hs}, true
+	return sketch{title: title, pts: pts, ref: 0.5, handles: hs, spectrum: true}, true
 }
 
 // dynamics is a compressor's transfer: level in, from -60 dB to 0, to
@@ -759,6 +772,9 @@ func (a *App) drawFace(f *frame, y, w int, m *plugModel, c faceCtx, cur int, cod
 		cw := min(40, (curveW-(nc-1)*2)/nc)
 		for k := 0; k < nc; k++ {
 			d := newDots(cw, 4)
+			if sk[k].spectrum {
+				sk[k].under = a.spectrumOf(a.ps.plug, 2*cw)
+			}
 			d.plot(sk[k])
 			d.draw(f, x, y, lit, dim)
 			title := sk[k].title
@@ -972,18 +988,77 @@ func (a *App) curveHit(x, y, cw int, m *plugModel, c faceCtx, sk []sketch, k int
 				a.setControl(name, p, v)
 			}
 		}
+		// where the handle would be with control i at frac, the other
+		// controls as they are now: across (0) or up (1)
+		where := func(i int, frac float64, axis int) float64 {
+			now := func(j int) (float64, bool) { return a.controlValue(name, m.params[j]), true }
+			over := a.faceOf(name, m, func(j int) (float64, bool) {
+				if j == i {
+					return m.params[i].Min + frac*(m.params[i].Max-m.params[i].Min), true
+				}
+				return now(j)
+			})
+			if s := over.sketches(); k < len(s) && best < len(s[k].handles) {
+				hh := s[k].handles[best]
+				return [2]float64{hh.x, hh.y}[axis]
+			}
+			return math.NaN()
+		}
 		a.startDrag(func(px, py int, _ bool) {
-			dx := float64(px-x0) / float64(cw)
-			if h.invX {
-				dx = -dx
+			// the handle follows the pointer where its place can be worked
+			// out from its control; else it moves as far as the pointer has
+			tx := float64(px-x) / float64(max(1, cw-1))
+			if f, ok := solve(func(f float64) float64 { return where(h.cx, f, 0) }, tx); h.cx >= 0 && ok {
+				set(h.cx, f)
+			} else {
+				dx := float64(px-x0) / float64(cw)
+				if h.invX {
+					dx = -dx
+				}
+				set(h.cx, fx+dx)
 			}
-			set(h.cx, fx+dx)
-			dy := float64(y0-py) / 4
-			if h.inv {
-				dy = -dy
+			ty := float64(y+3-py) / 3
+			if f, ok := solve(func(f float64) float64 { return where(h.cy, f, 1) }, ty); h.cy >= 0 && ok {
+				set(h.cy, f)
+			} else {
+				dy := float64(y0-py) / 4
+				if h.inv {
+					dy = -dy
+				}
+				set(h.cy, fy+dy)
 			}
-			set(h.cy, fy+dy)
 		})
 		return true
 	})
+}
+
+// solve finds the place from 0 to 1 at which at is nearest to want: 33
+// places tried, then the best one's neighbourhood again. ok is false when
+// at does not move with its place (the handle does not follow that
+// control), or is not a number.
+func solve(at func(frac float64) float64, want float64) (frac float64, ok bool) {
+	lo, hi := math.Inf(1), math.Inf(-1)
+	best, far := 0.0, math.Inf(1)
+	try := func(f float64) {
+		v := at(f)
+		if v != v {
+			return
+		}
+		lo, hi = math.Min(lo, v), math.Max(hi, v)
+		if d := math.Abs(v - want); d < far {
+			best, far = f, d
+		}
+	}
+	for k := 0; k <= 32; k++ {
+		try(float64(k) / 32)
+	}
+	if !(hi-lo > 0.02) {
+		return 0, false
+	}
+	for k, mid := -8, best; k <= 8; k++ {
+		if f := mid + float64(k)/(32*8); f >= 0 && f <= 1 {
+			try(f)
+		}
+	}
+	return best, true
 }
