@@ -39,6 +39,7 @@ type plugSession interface {
 	Text(name string, id uint32, v float64) (string, bool)
 	ValueOf(name string, id uint32, words string) (float64, bool)
 	Now(name string) map[uint32]float64
+	Live(name string) (plughost.Live, bool)
 	Save() map[string]plughost.Saved
 	Keep(saved map[string]plughost.Saved)
 	Close()

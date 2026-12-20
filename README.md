@@ -1268,6 +1268,15 @@ bell or a notch is drawn as one. A delay that **follows the tempo** says so, wit
 length and its time at the set's tempo when its control names a note (`1/8`), and its handle
 then moves that control.
 
+**The sound as it plays.** At the left of the face are meters, measured on the sound itself:
+the level coming **out** of the plug-in, for an effect the level going **in** as well, and for
+a compressor, gate, expander or limiter a **gr** bar that hangs down as far as the sound is
+being turned down (level in less level out, with the makeup gain taken off; a plug-in's own
+meter can't be read, so one that makes the sound louder than it came shows none). A meter at
+full scale turns to the warning colour. Under an instrument's face is a **keyboard strip**
+with the keys it is holding lit. The meters give way on a narrow panel, and all of it is
+hidden with the face.
+
 **Taking hold of a curve.** `c` puts the cursor on a curve's first handle (the envelope's
 attack, the filter's cutoff, an EQ band, a compressor's threshold): `←` `→` and `↑` `↓` turn
 the controls behind it, `Tab` goes to the next handle, `c` or `Esc` lets go. With the mouse,

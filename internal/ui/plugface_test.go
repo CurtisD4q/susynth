@@ -5,8 +5,10 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/CurtisD4q/min-kit/term"
+	"github.com/susynth/susynth-glicol/internal/plughost"
 	"github.com/susynth/susynth-glicol/internal/plugin"
 )
 
@@ -192,5 +194,48 @@ func TestSyncedDelaySketch(t *testing.T) {
 	c.val = func(i int) float64 { return 0 } // the switch off
 	if s, _ := c.delay(); s.title != "echoes · every 300ms · feedback 50%" || s.handles[0].cx != 0 {
 		t.Errorf("free: %q %+v", s.title, s.handles)
+	}
+}
+
+// The face shows the sound as it plays: an effect's level in and out, a
+// compressor's gain reduction, and an instrument's held keys lit.
+func TestLiveDisplays(t *testing.T) {
+	was := term.TestProfile().ASCIIOnly
+	term.TestProfile().ASCIIOnly = false
+	t.Cleanup(func() { term.TestProfile().ASCIIOnly = was })
+	a, f := synthy(t)
+	f.live = &plughost.Live{Out: 0.5, Keys: []int{60, 64}}
+	a.openPlug(nil, "Synthy")
+	rows := a.drawText(140, 40)
+	text := strings.Join(rows, "\n")
+	if !strings.Contains(text, "out env ·") || strings.Contains(text, "in  out") || strings.Count(text, "█") < 2 {
+		t.Errorf("an instrument shows its level out and its held keys\n%s", text)
+	}
+	if !strings.Contains(text, "env · A10ms") {
+		t.Errorf("the curves stay beside the meters\n%s", text)
+	}
+	f.live.Keys = nil
+	if text := strings.Join(a.drawText(140, 40), "\n"); strings.Contains(text, "█") && !strings.Contains(text, "▇") {
+		t.Errorf("no key is lit when none is held\n%s", text)
+	}
+	if text := strings.Join(a.drawText(140, 16), "\n"); strings.Contains(text, "▇▃▇") {
+		t.Error("a short panel has no face, so no keys")
+	}
+
+	// a compressor turning the sound down 12 dB
+	m := &plugModel{kind: "dynamics", params: params("Threshold", "Makeup")}
+	l := plughost.Live{Effect: true, In: 1, Out: 0.5}
+	if metersW(l, m.kind) != 10 || metersW(l, "reverb") != 7 || metersW(plughost.Live{}, "synth") != 4 {
+		t.Error("in, out and gr for dynamics; in and out for other effects; out for an instrument")
+	}
+	now := time.Unix(100, 0)
+	a.ps.meters = liveMeters{}
+	got := a.meters("Comp", l, 6, now) // 6 dB quieter out, and 6 dB of makeup: 12 dB down
+	if math.Abs(got.gr-12.02) > 0.05 || got.in != 0 {
+		t.Errorf("gain reduction is level in less level out, the makeup taken off: %+v", got)
+	}
+	l.In, l.Out = 0, 0
+	if got := a.meters("Comp", l, 6, now.Add(100*time.Millisecond)); got.in > -3 || got.in < -4 || got.gr > 9 {
+		t.Errorf("a meter falls back, not all at once: %+v", got)
 	}
 }

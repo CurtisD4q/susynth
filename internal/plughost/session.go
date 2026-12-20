@@ -126,6 +126,10 @@ type plug struct {
 	notes                 atomic.Int64  // notes it was given to play
 	bad                   atomic.Int64  // samples that were not sound, made silent (clean)
 	badPeak               atomic.Uint64 // the loudest sample of its sound, as math.Float64bits
+	// the loudest sample of the last block that went in (an effect) and
+	// came out, as math.Float64bits, and when that was (Live)
+	liveIn, liveOut atomic.Uint64
+	liveAt          atomic.Int64
 	// why blocks were late: the plug-in was being asked something else
 	// (lateBusy), was still making an earlier block (lateOwed), or did not
 	// answer in time (lateSlow)
@@ -1441,6 +1445,38 @@ func (p *plug) clean(buf []float32) {
 	if old := math.Float64frombits(p.badPeak.Load()); float64(peak) > old {
 		p.badPeak.Store(math.Float64bits(float64(peak)))
 	}
+	p.liveOut.Store(math.Float64bits(float64(peak)))
+	p.liveAt.Store(time.Now().UnixNano())
+}
+
+// Live is a plug-in as it sounds now, for a page to show: the loudest
+// sample of the last block that went into it (an effect) and came out of
+// it (1 is full scale), how long ago that block was, and the notes held.
+type Live struct {
+	Effect  bool
+	In, Out float64
+	Age     time.Duration
+	Keys    []int
+}
+
+// Live is how the plug-in sounds now; ok is false for one not wanted.
+func (s *Session) Live(name string) (Live, bool) {
+	p := s.plug(name)
+	if p == nil {
+		return Live{}, false
+	}
+	l := Live{Effect: p.fx, In: math.Float64frombits(p.liveIn.Load()), Out: math.Float64frombits(p.liveOut.Load()),
+		Age: time.Hour}
+	if at := p.liveAt.Load(); at != 0 {
+		l.Age = time.Duration(time.Now().UnixNano() - at)
+	}
+	p.evmu.Lock()
+	for k := range p.keys {
+		l.Keys = append(l.Keys, k)
+	}
+	p.evmu.Unlock()
+	sort.Ints(l.Keys)
+	return l, true
 }
 
 // take takes the helper for a block of sound, by until at the latest. A
@@ -1545,6 +1581,16 @@ func (s *Session) Process(name string, buf, side []float32) bool {
 	}
 	mem := shm.Float32s(p.mem.Data)
 	copy(mem[:2*frames], buf)
+	var in float32 // what goes in, for Live
+	for _, v := range buf {
+		if v < 0 {
+			v = -v
+		}
+		if v > in {
+			in = v
+		}
+	}
+	p.liveIn.Store(math.Float64bits(float64(in)))
 	line := p.tickLine(frames)
 	if len(side) >= 2*frames && len(mem) >= 2*s.cfg.MaxFrames+2*frames {
 		copy(mem[2*s.cfg.MaxFrames:], side[:2*frames])

@@ -25,6 +25,7 @@ type fakePlugs struct {
 	feats      []string
 	shapes     map[uint32]plugin.Shape
 	pages      []plugin.Page
+	live       *plughost.Live
 	text       func(id uint32, v float64) (string, bool)
 	valueOf    func(id uint32, words string) (float64, bool)
 	now        map[uint32]float64
@@ -107,6 +108,12 @@ func (f *fakePlugs) Describe(name string) (plugin.Desc, bool) {
 	return plugin.Desc{Features: f.feats, Shapes: f.shapes, Pages: f.pages}, true
 }
 func (f *fakePlugs) Now(name string) map[uint32]float64 { return f.now }
+func (f *fakePlugs) Live(name string) (plughost.Live, bool) {
+	if f.live == nil {
+		return plughost.Live{}, false
+	}
+	return *f.live, true
+}
 func (f *fakePlugs) ValueOf(name string, id uint32, words string) (float64, bool) {
 	if f.valueOf != nil {
 		return f.valueOf(id, words)

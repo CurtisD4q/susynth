@@ -725,6 +725,18 @@ func (a *App) drawFace(f *frame, y, w int, m *plugModel, c faceCtx, cur int, cod
 	const kw = 9 // a knob's column, its gap included
 	sk := c.sketches()
 	kn := min(len(knobs), 8)
+	// the sound as it plays: its meters at the left, where there is room
+	// for them beside a curve, and an instrument's keys under the face
+	x0 := 0
+	if live, ok := a.plugs.Live(a.ps.plug); ok {
+		if mw := metersW(live, m.kind); w-mw >= 50 {
+			x0 = a.drawMeters(f, 0, y, a.ps.plug, c, live)
+		}
+		if !live.Effect {
+			a.drawKeys(f, 0, y+faceH-1, w, live.Keys)
+		}
+	}
+	w -= x0
 	curveW := w
 	if kn > 0 {
 		curveW = w - kn*kw - 2
@@ -741,7 +753,7 @@ func (a *App) drawFace(f *frame, y, w int, m *plugModel, c faceCtx, cur int, cod
 	if len(sk) > 0 {
 		nc = max(1, min(len(sk), curveW/26))
 	}
-	x := 0
+	x := x0
 	if nc > 0 {
 		cw := min(40, (curveW-(nc-1)*2)/nc)
 		for k := 0; k < nc; k++ {
@@ -769,9 +781,9 @@ func (a *App) drawFace(f *frame, y, w int, m *plugModel, c faceCtx, cur int, cod
 		return
 	}
 	if nc == 0 {
-		x = 0
+		x = x0
 	} else {
-		x = max(x, w-kn*kw)
+		x = max(x, x0+w-kn*kw)
 	}
 	for k := 0; k < kn; k++ {
 		i := knobs[k]
