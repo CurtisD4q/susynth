@@ -339,9 +339,6 @@ func hzWords(f float64) string {
 	return fmt.Sprintf("%.3gk", f/1000)
 }
 
-// logX is where frequency f falls across 20 Hz to 20 kHz.
-func logX(f float64) float64 { return math.Log(f/20) / math.Log(1000) }
-
 // xHz is the frequency at x across 20 Hz to 20 kHz.
 func xHz(x float64) float64 { return 20 * math.Pow(1000, x) }
 
