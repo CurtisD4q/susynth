@@ -45,10 +45,13 @@ var vdLengths = []float64{0.25, 0.5, 1, 2, 4}
 type vdevice struct {
 	octave   int // of the key a: 4 is middle C
 	velocity int
-	length   int    // into vdLengths
-	view     vdView // which device's window is shown (vdviews.go)
-	recBy    string // what played the take being recorded (the log's)
-	sel      int    // the pad (0-7) or fader (8-15) under the cursor
+	length   int               // into vdLengths
+	view     vdView            // which device's window is shown (vdviews.go)
+	recBy    string            // what played the take being recorded (the log's)
+	help     bool              // ? shows the keys in full, in place of the device
+	shared   bool              // drawn side by side with the others, with one foot between them
+	shown    [vdFaders]float64 // where each fader is drawn (vdShown)
+	sel      int               // the pad (0-7) or fader (8-15) under the cursor
 	faders   [vdFaders]int
 	last     string // the last note played, to show
 	lastKey  rune
@@ -72,7 +75,7 @@ func (a *App) vdInit() {
 	}
 	a.vd = vdevice{octave: 4, velocity: 100, length: 1, sel: vdPads, started: true, auto: a.vd.auto, view: a.vd.view}
 	for i := range a.vd.faders {
-		a.vd.faders[i] = 100
+		a.vd.faders[i], a.vd.shown[i] = 100, 100
 	}
 }
 
@@ -485,7 +488,7 @@ func (a *App) drawDevice(f *frame, w, h int) {
 func (a *App) vdFader(i, value int) {
 	v := &a.vd
 	value = max(0, min(127, value))
-	v.faders[i] = value
+	v.faders[i], v.shown[i] = value, float64(value) // moved here: it does not glide
 	a.vdSend("control_change", vdKeyChannel, vdFaderCC+i, value)
 	a.pollMidi() // what was learnt moves now, not with the next frame
 	does := "moves nothing yet: Enter says what, or l on the Mixer learns it"
@@ -566,6 +569,8 @@ func (a *App) deviceKey(k key) {
 			was = m.Text()
 		}
 		a.askMap(set, fader, was)
+	case isRune("?"):
+		v.help = !v.help
 	case isRune("r"):
 		a.recStart()
 	case isRune(" "):

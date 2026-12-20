@@ -1,24 +1,24 @@
   midi device  keys play nothing yet (m)                 midi settings  Tab c…
- octave 4 · velocity 100 · held 0.5 beats              │     Keys play     ‹…
-                                                       │     MIDI output   ‹…
-      [w] [e]     [t] [y] [u]     [o] [p]              │     MIDI clock    ‹…
-  [a] [s] [d] [f] [g] [h] [j] [k] [l] [;]              │     MIDI input    ‹…
-  C4 to E5                                             │     MIDI learn    ‹…
-                                                       │     Keep global   ‹…
- PADS                                                  │
-  1  —                                                 │   ←→ change ·
-  2  —                                                 │   Enter edits
-  3  —                                                 │   Tab: back to
-  4  —                                                 │   the device
-  5  —                                                 │   The rest are
-  6  —                                                 │   on Settings.
-  7  —                                                 │
-  8  —                                                 │
-                                                       │
- FADERS                                                │
- ▸1 ━━━━━━━━── 100  —                                  │
-  2 ━━━━━━━━── 100  —                                  │
-  3 ━━━━━━━━── 100  —                                  │
+ oct 4 · vel 100 · len 0.5                             │     Keys play     ‹…
+ ┄ ○ keys ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│     MIDI output   ‹…
+    w  e   ▏ t  y  u   ▏ o  p   ▏           ▏          │     MIDI clock    ‹…
+     ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏    │     MIDI input    ‹…
+   a ▏s ▏d ▏f ▏g ▏h ▏j ▏k ▏l ▏; ▏  ▏  ▏  ▏  ▏  ▏  ▏    │     MIDI learn    ‹…
+  C4▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀C5▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀C6▀▀▀▀▀▀▀  │     Keep global   ‹…
+ ┄ PADS ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│
+   1            2            3            4            │   ←→ change ·
+   —            —            —            —            │   Enter edits
+                                                       │   Tab: back to
+   5            6            7            8            │   the device
+   —            —            —            —            │   The rest are
+ ┄ FADERS ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│   on Settings.
+ ▸1 ━━━━━━━━━█── 100  —                                │
+  2 ━━━━━━━━━█── 100  —                                │
+  3 ━━━━━━━━━█── 100  —                                │
+  4 ━━━━━━━━━█── 100  —                                │
+  5 ━━━━━━━━━█── 100  —                                │
+  6 ━━━━━━━━━█── 100  —                                │
+  7 ━━━━━━━━━█── 100  —                                │
                                                        │
   midi  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                 no audio
 

@@ -1007,9 +1007,9 @@ it the keys (`Alt+K` twice shows the one last shown):
 
 | key | device | its window |
 |---|---|---|
-| `1` | Keyboard | the letters as a piano, the key last played lit |
-| `2` | Pads | eight pads in a grid, each saying what it does |
-| `3` | Faders | eight faders standing up, and under them what each moves |
+| `1` | Keyboard | a piano of two octaves and more, the letters on the keys they play |
+| `2` | Pads | eight pads as tiles, each saying what it does and what it is doing |
+| `3` | Faders | eight faders standing up, each cap with its value, and under them what each moves |
 | `4` | All together | keys, pads and faders in one small device |
 
 They are one device shown four ways: whichever window is up, every key still works (the letters
@@ -1031,7 +1031,28 @@ It is a MIDI controller with nothing plugged in. What it sends is MIDI, taken in
 controller's would be, so the set's `// midi` lines and MIDI learn work with it as they
 would with one (and a controller that is plugged in does the same as the device).
 
-![The MIDI device beside a song, recording: the pane's band says REC bar 2 and 8 notes, the last key played is lit, the pads go to the next section, mute the drums and go to the chorus, and three faders move the drums' level, the bass's filter and a number in the code](screenshots/device.png)
+![The MIDI device beside a song, recording: the pane's band says REC bar 3 and 8 notes and a red line runs along the rule under it, two keys are lit, the pads go to the next section, mute the drums, go to the chorus and hold, and three faders move the drums' level, the bass's filter and a number in the code](screenshots/device.png)
+
+**What it shows.** It is drawn as the hardware it stands for, in the theme's colours:
+
+* **The keyboard** has white and black keys side by side, each `C` named under it. A key
+  lights when its note comes in (from the letters, a controller or a script), brighter the
+  harder it was played, and fades over the note's length. The notes the chain plays of
+  itself show in a second colour, to play along to.
+* **A pad** flashes when it is hit. One that mutes a chain says whether the chain is on
+  (`●`) or off (`○`), and the pad of the section that is playing is lit (`▶`).
+* **A fader** that sets a number in the code says the number it is at (`sets ~cut 300
+  3000 · 2426`). A controller's fader on the same control moves the one shown, gliding.
+* **Where a line is said** is marked on each pad and fader: `set` (the set's own `// midi`
+  line), `snd` (its sound file) or `all` (MIDI learn, for every song), with the tag of
+  another controller's knob beside it. A `!` in the warning colour says another line for
+  the same control does nothing; `susynth-glicol check` says which.
+* **The header** has the octave, velocity and note length as gauges, a lamp for the device's
+  own keys and for each controller plugged in, lit while it sends, and, while a take is
+  recorded, a line that runs along as the take's eight bars fill.
+* **The takes** of the chain the keys play are listed by number, the one in use lit, with
+  what the sound file's log says of it (its notes, bars, what played it and when).
+* `?` shows every key in place of the device, and `?` again the device.
 
 | Key | |
 |---|---|
@@ -1047,6 +1068,7 @@ would with one (and a controller that is plugged in does the same as the device)
 | `1`–`8` | hit a pad |
 | `←` `→` | choose a pad or a fader; `↑` `↓` move a fader (`PgUp` `PgDn` further) |
 | `Enter` | say what the pad or fader does; it writes the `midi` line in the set's sound file (in a set not saved, as a `//` line in the set) |
+| `?` | every key, in place of the device; again, the device |
 | `Esc` | keys back to the editor |
 
 ### What the keys play

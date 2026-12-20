@@ -100,20 +100,33 @@ func lineTarget(m glicol.MidiMap) string {
 
 // heardWiring is what heardMaps read, and from what.
 type heardWiring struct {
-	text  string
-	sound *soundfile.File
-	maps  []glicol.MidiMap
+	text   string
+	sound  *soundfile.File
+	set    *glicol.Set // the set and its sound file's lines, as heard
+	maps   []glicol.MidiMap
+	hidden []soundfile.Problem // the sound file's midi lines that do nothing, and why
+	first  int                 // the first line of set that is the sound file's (0: none)
 }
 
 // heardMaps are the MIDI maps of the song as it is heard: the set's and
 // its sound file's. They are read again only when either has changed.
-func (a *App) heardMaps() []glicol.MidiMap {
+func (a *App) heardMaps() []glicol.MidiMap { return a.heard().maps }
+
+// heard is the song's wiring as it is heard, read again only when the
+// set or its sound file has changed.
+func (a *App) heard() *heardWiring {
 	text := a.ed.Text()
-	if a.mapsOf.sound != a.sound || a.mapsOf.text != text || a.mapsOf.maps == nil {
-		a.mapsOf.text, a.mapsOf.sound = text, a.sound
-		a.mapsOf.maps = append([]glicol.MidiMap{}, a.heardSet().MidiMaps...)
+	if hw := &a.mapsOf; hw.sound != a.sound || hw.text != text || hw.set == nil {
+		hw.text, hw.sound = text, a.sound
+		hw.set = a.heardSet()
+		hw.maps = append([]glicol.MidiMap{}, hw.set.MidiMaps...)
+		hw.hidden = a.sound.Hidden(text, glicol.CommentMark)
+		hw.first = 0
+		if a.sound != nil && len(a.sound.Lines) > 0 {
+			hw.first = strings.Count(strings.TrimRight(text, "\n"), "\n") + 2
+		}
 	}
-	return a.mapsOf.maps
+	return &a.mapsOf
 }
 
 // songMoves does what the song's lines have a control do while the set is

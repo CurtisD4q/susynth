@@ -26,6 +26,27 @@ func screenAt(t *testing.T, a *App, text string) (row, col int) {
 	return 0, 0
 }
 
+// pianoKey is where the letter r is on the piano drawn at w by h: on the
+// row over the piano's foot, which names its first C.
+func pianoKey(t *testing.T, a *App, w, h int, r rune) (row, col int) {
+	t.Helper()
+	grid := a.drawText(w, h)
+	for y, line := range grid {
+		if y == 0 || !strings.Contains(line, "▀▀") || !strings.Contains(line, "C4") {
+			continue
+		}
+		foot := []rune(line)
+		from := strings.Index(line, "C4")
+		for x, c := range []rune(grid[y-1]) {
+			if c == r && x >= len([]rune(line[:from])) && x < len(foot) && (foot[x] == '▀' || x < len([]rune(line[:from]))+3) {
+				return y, x + 1
+			}
+		}
+	}
+	t.Fatalf("no key %q on a piano:\n%s", r, strings.Join(grid, "\n"))
+	return 0, 0
+}
+
 // mpress sends a button (0 left, 2 right, 64 and 65 the wheel, plus 8 for
 // Alt) at row, col, and says whether susynth-glicol took it.
 func mpress(a *App, btn, row, col int) bool {
@@ -207,13 +228,13 @@ func TestTheMixerTakesClicks(t *testing.T) {
 func TestTheMIDIDeviceTakesClicks(t *testing.T) {
 	a := mouseApp(t, "lead: saw 55 >> mul 0.3\n")
 	a.showSide(sideDevice)
-	row, col := screenAt(t, a, "[d]")
-	mpress(a, 0, row, col+1)
+	row, col := pianoKey(t, a, mouseW, mouseH, 'd')
+	mpress(a, 0, row, col)
 	if a.vd.lastKey != 'd' {
-		t.Fatalf("a click on [d] played %q", a.vd.lastKey)
+		t.Fatalf("a click on the key d played %q", a.vd.lastKey)
 	}
 	row, col = screenAt(t, a, "1 ━━")
-	mpress(a, 0, row, col+11) // the bar's last cell
+	mpress(a, 0, row, col+13) // the track's last cell
 	if got := a.vd.faders[0]; got != 127 {
 		t.Fatalf("a click on fader 1's last cell set it to %d", got)
 	}

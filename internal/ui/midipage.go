@@ -35,20 +35,32 @@ func (a *App) drawDeviceFull(f *frame, w, h int) {
 		a.drawDeviceAll(f, w, h)
 		return
 	}
+	if a.vd.help {
+		a.vd.view = vdAll
+		a.vdHeader(f, w)
+		a.drawHelp(f, w, h, vdTop)
+		return
+	}
 	cw := w / 3
+	a.vd.shared = true
 	for i, d := range []struct {
 		view vdView
 		draw func(*frame, int, int)
 	}{{vdKeyboard, a.drawKeyboard}, {vdPadGrid, a.drawPadGrid}, {vdFaderBank, a.drawFaderBank}} {
 		a.vd.view = d.view
 		sub := newFrame(cw, f.h, a.th.Base)
-		a.shifted(i*cw, 0, func() { d.draw(sub, cw-2, h) })
+		a.shifted(i*cw, 0, func() { d.draw(sub, cw-2, h-3) })
 		f.blit(sub, i*cw)
 	}
-	// what is true of all three is said once, across them
+	a.vd.shared = false
+	// what is true of all three is said once, across them: the header
+	// above, the takes and the keys below
 	a.vd.view = vdAll
-	f.fill(0, 1, w, 1, a.th.Base)
+	f.fill(0, 0, w, vdTop, a.th.Base)
 	a.vdHeader(f, w)
+	a.vdRule(f, h-3, w, "")
+	a.drawTakes(f, h-2, w, a.heard().set)
+	f.text(0, h-1, " ? keys · z x octave · c v velocity · b n length · m plays · r record · , . takes · Enter what it does", style{fg: a.th.Muted.fg, bg: a.th.Base.bg, dim: true}, w)
 }
 
 // withDeviceKeys draws with the device's cursor shown: a page or a window

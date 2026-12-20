@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/susynth/susynth-glicol/internal/config"
 	"github.com/susynth/susynth-glicol/internal/engine"
@@ -28,6 +29,11 @@ func (a *App) midiGot(port string, m midi.Message) {
 	if m.Kind == "" {
 		return
 	}
+	hold := time.Duration(a.holdNs.Load()) // how long a played key stays lit: its length, at the tempo
+	if hold <= 0 {
+		hold = 500 * time.Millisecond
+	}
+	a.seen.saw(port, m, hold)
 	if seq := a.seq; seq != nil {
 		seq.MidiIn(m.Kind, m.Channel, m.Values)
 	}
@@ -53,6 +59,10 @@ func (a *App) pollMidi() {
 }
 
 func (a *App) midiControl(channel, control, value int) {
+	// a controller's fader on the device's own numbers moves the fader shown
+	if i := control - vdFaderCC; channel == vdKeyChannel && i >= 0 && i < vdFaders && a.vd.started {
+		a.vd.faders[i] = value
+	}
 	if a.learning != "" {
 		a.bind(channel, control, a.learning)
 		a.learning = ""

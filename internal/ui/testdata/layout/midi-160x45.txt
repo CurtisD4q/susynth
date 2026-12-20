@@ -1,20 +1,21 @@
   midi device  keys play nothing yet (m) · Tab: settings                                                                midi settings     ←→ changes Keys play
- octave 4 · velocity 100 · held 0.5 beats                                                                             │     Keys play         ‹ nothing yet ›
-                                                                                                                      │     MIDI output               ‹ off ›
-  │        │           │        │        ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐     │   │   │   │   │   │   │   │        │     MIDI clock                ‹ off ›
-  │        │           │        │        │ 1    │ │ 2    │ │ 3    │ │ 4    │     │   │   │   │   │   │   │   │        │     MIDI input                ‹ off ›
-  │  w  e  │  t  y  u  │  o  p  │        │ —    │ │ —    │ │ —    │ │ —    │     ●   ●   ●   ●   ●   ●   ●   ●        │     MIDI learn     ‹ nothing learnt ›
-  │  │  │  │  │  │  │  │  │  │  │        └──────┘ └──────┘ └──────┘ └──────┘     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │     Keep global              ‹ none ›
-  │a │s │d │f │g │h │j │k │l │; │        ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │
-  └──┴──┴──┴──┴──┴──┴──┴──┴──┴──┘        │ 5    │ │ 6    │ │ 7    │ │ 8    │     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │   ←→ change · Enter edits
-  C4 to E5                               │ —    │ │ —    │ │ —    │ │ —    │     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │   Tab: back to the device
-                                         └──────┘ └──────┘ └──────┘ └──────┘     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │   The rest are on Settings.
-  z x  octave down, up                                                           ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │
-  c v  softer, louder                    1-8    hit a pad                        ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │
-  b n  shorter, longer notes             ←→     choose one                       ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │
-  Tab  the settings: what the keys pl…   Enter  say what it does:                ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │
-  r    record a take · Space stops              next section · section NAME     100 100 100 100 100 100 100 100       │
-  , .  the take before, after                   hold · toggles CHAIN             1   2   3   4   5   6   7   8        │
+ OCT 4 ▮▮▮▮▮▮▮▮▮▮  VEL 100 ▮▮▮▮▮▮▮▮▮▮  LEN 0.5 ▮▮▮▮▮                                                                  │     Keys play         ‹ nothing yet ›
+ ┄ ○ keys ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│     MIDI output               ‹ off ›
+           ▏           ▏        ▏         1        2        3        4            ┼   ┼   ┼   ┼   ┼   ┼   ┼   ┼       │     MIDI clock                ‹ off ›
+           ▏           ▏        ▏         —        —        —        —            │   │   │   │   │   │   │   │       │     MIDI input                ‹ off ›
+           ▏           ▏        ▏                                                100 100 100 100 100 100 100 100      │     MIDI learn     ‹ nothing learnt ›
+    w  e   ▏ t  y  u   ▏ o  p   ▏                                                 ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃       │     Keep global              ‹ none ›
+     ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏                                                 ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃       │
+     ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏  ▏         5        6        7        8            ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃       │   ←→ change · Enter edits
+   a ▏s ▏d ▏f ▏g ▏h ▏j ▏k ▏l ▏; ▏         —        —        —        —            ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃       │   Tab: back to the device
+  C4▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀C5▀▀▀▀▀▀▀▀▀▀                                               ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃       │   The rest are on Settings.
+  C4 to E5                                                                        ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃       │
+                                                                                  ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃       │
+                                                                                  ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃       │
+                                                                                  ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃       │
+                                                                                  1   2   3   4   5   6   7   8       │
+                                                                                 ·   ·   ·   ·   ·   ·   ·   ·        │
+                                                                                                                      │
                                                                                                                       │
                                                                              ▸  1  —                                  │
                                                                                 2  —                                  │
@@ -25,7 +26,6 @@
                                                                                 7  —                                  │
                                                                                 8  —                                  │
                                                                                                                       │
-                                                                                ←→ choose · ↑↓ move · Enter what it…  │
                                                                                                                       │
                                                                                                                       │
                                                                                                                       │
@@ -37,9 +37,9 @@
                                                                                                                       │
                                                                                                                       │
                                                                                                                       │
-                                                                                                                      │
-                                                                                                                      │
-                                                                                                                      │
+ ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│
+  takes m says which chain the keys play                                                                              │
+  ? keys · z x octave · c v velocity · b n length · m plays · r record · , . takes · Enter what it does               │
                                                                                                                       │
   midi  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                                                                                 no audio
 

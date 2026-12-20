@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	mint "github.com/CurtisD4q/min-kit"
@@ -152,6 +153,8 @@ type App struct {
 	midiPorts   func() []string   // the devices it is listening to
 	midiCC      chan midi.Message // control changes waiting for the next frame
 	mapsOf      heardWiring       // heardMaps, and what it was read from
+	holdNs      atomic.Int64      // how long a note played by hand is held, for the lights (vdHeader keeps it)
+	seen        vdSeen            // what came in by MIDI lately, for the device's lights (vdlook.go)
 	ccPorts     sync.Map          // channel<<8|control: the port a control last came from (ccFrom)
 	learning    string            // MIDI learn: the target waiting for a knob to move
 	movesUpTo   uint64            // the last live move Alt+w has written

@@ -1,32 +1,32 @@
   midi device  keys play nothing yet (m) · Tab: settings                           midi settings  Tab comes…
- octave 4 · velocity 100 · held 0.5 beats                                        │     Keys play     ‹ not…
-                                                                                 │     MIDI output   ‹ off…
-      [w] [e]     [t] [y] [u]     [o] [p]                                        │     MIDI clock    ‹ off…
-  [a] [s] [d] [f] [g] [h] [j] [k] [l] [;]                                        │     MIDI input    ‹ off…
-  C4 to E5                                                                       │     MIDI learn    ‹ not…
-                                                                                 │     Keep global   ‹ non…
- PADS                                                                            │
-  1  —                                                                           │   ←→ change · Enter
-  2  —                                                                           │   edits
-  3  —                                                                           │   Tab: back to the
-  4  —                                                                           │   device
-  5  —                                                                           │   The rest are on
-  6  —                                                                           │   Settings.
-  7  —                                                                           │
-  8  —                                                                           │
+ OCT 4 ▮▮▮▮▮▮▮▮▮▮  VEL 100 ▮▮▮▮▮▮▮▮▮▮  LEN 0.5 ▮▮▮▮▮                             │     Keys play     ‹ not…
+ ┄ ○ keys ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│     MIDI output   ‹ off…
+              ▏               ▏           ▏               ▏           ▏          │     MIDI clock    ‹ off…
+     w   e    ▏  t   y   u    ▏  o   p    ▏               ▏           ▏          │     MIDI input    ‹ off…
+      ▏   ▏   ▏   ▏   ▏   ▏   ▏   ▏   ▏   ▏   ▏   ▏   ▏   ▏   ▏   ▏   ▏   ▏      │     MIDI learn    ‹ not…
+    a ▏ s ▏ d ▏ f ▏ g ▏ h ▏ j ▏ k ▏ l ▏ ; ▏   ▏   ▏   ▏   ▏   ▏   ▏   ▏   ▏      │     Keep global   ‹ non…
+  C4▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀C5▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀C6▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀   │
+ ┄ PADS ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│   ←→ change · Enter
+   1                  2                  3                  4                    │   edits
+   —                  —                  —                  —                    │   Tab: back to the
+                                                                                 │   device
+                                                                                 │   The rest are on
+   5                  6                  7                  8                    │   Settings.
+   —                  —                  —                  —                    │
                                                                                  │
- FADERS                                                                          │
- ▸1 ━━━━━━━━── 100  —                                                            │
-  2 ━━━━━━━━── 100  —                                                            │
-  3 ━━━━━━━━── 100  —                                                            │
-  4 ━━━━━━━━── 100  —                                                            │
-  5 ━━━━━━━━── 100  —                                                            │
-  6 ━━━━━━━━── 100  —                                                            │
-  7 ━━━━━━━━── 100  —                                                            │
-  8 ━━━━━━━━── 100  —                                                            │
+ ┄ FADERS ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│
+ ▸1 ━━━━━━━━━█── 100  —                                                          │
+  2 ━━━━━━━━━█── 100  —                                                          │
+  3 ━━━━━━━━━█── 100  —                                                          │
+  4 ━━━━━━━━━█── 100  —                                                          │
+  5 ━━━━━━━━━█── 100  —                                                          │
+  6 ━━━━━━━━━█── 100  —                                                          │
+  7 ━━━━━━━━━█── 100  —                                                          │
+  8 ━━━━━━━━━█── 100  —                                                          │
                                                                                  │
+  takes m says which chain the keys play                                         │
                                                                                  │
-                                                                                 │
+  ? keys · m plays · r rec · , . takes · Enter does                              │
                                                                                  │
   midi  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                               no audio
 

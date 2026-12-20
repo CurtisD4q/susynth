@@ -25,7 +25,7 @@ func TestAltKTheMidiDeviceWritesTheMidiLines(t *testing.T) {
 		t.Fatalf("the pane: %v %v", a.side, a.tp.focus)
 	}
 	got := paneText(a, 60, 27)
-	for _, want := range []string{"MIDI DEVICE · keys play nothing yet (m)", "octave 4 · velocity 100 · held 0.5 beats", "[a] [s] [d] [f] [g] [h] [j] [k] [l] [;]", "[w] [e]", " C4 to E5", "PADS", "FADERS", " 1 ━━━━━━━━── 100  —"} {
+	for _, want := range []string{"MIDI DEVICE · keys play nothing yet (m)", "OCT 4 ", "VEL 100 ", "LEN 0.5 ", "○ keys", "a ▏s ▏d ▏f ▏g ▏h ▏j ▏k ▏l ▏;", "w  e", "▀▀", "C4", "C5", "PADS", "FADERS", " 1 ━━━━━━━━━█── 100  —", "takes m says which chain the keys play", "? keys"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("no %q in\n%s", want, got)
 		}
@@ -81,7 +81,7 @@ func TestAltKTheMidiDeviceWritesTheMidiLines(t *testing.T) {
 	hit(a, kEnter)
 	typeIn(a, "section b")
 	has("a pad", "// midi note 37 section b")
-	if !strings.Contains(paneText(a, 60, 27), " 2  section b") {
+	if pane := paneText(a, 60, 27); !strings.Contains(pane, "section b") || !strings.Contains(pane, "set") {
 		t.Errorf("the pad does not say what it does:\n%s", paneText(a, 60, 27))
 	}
 	hit(a, kEnter)
@@ -331,8 +331,8 @@ func TestTheDeviceWindowsTakeClicks(t *testing.T) {
 	a := mouseApp(t, "lead: saw 55 >> mul 0.3\n")
 	a.vd.view = vdKeyboard
 	a.showDevice()
-	row, col := screenAt(t, a, "└──") // the piano's foot: its keys are above
-	mpress(a, 0, row-1, col+2)
+	row, col := pianoKey(t, a, mouseW, mouseH, 'a')
+	mpress(a, 0, row, col)
 	if a.vd.lastKey != 'a' {
 		t.Fatalf("a click on the first white key played %q", a.vd.lastKey)
 	}
@@ -344,7 +344,16 @@ func TestTheDeviceWindowsTakeClicks(t *testing.T) {
 		t.Fatalf("a click on pad 3 chose %d", a.vd.sel+1)
 	}
 	a.vd.view = vdFaderBank
-	row, col = screenAt(t, a, "●") // fader 1's knob, at 100
+	row, col = 0, 0
+	for r, line := range a.drawText(mouseW, mouseH) { // the caps, each with its value: fader 1's is the first, at 100
+		if strings.Count(line, "100") >= 3 && r > 3 {
+			row, col = r+1, len([]rune(line[:strings.Index(line, "100")]))+2
+			break
+		}
+	}
+	if row == 0 {
+		t.Fatalf("no faders standing:\n%s", strings.Join(a.drawText(mouseW, mouseH), "\n"))
+	}
 	mpress(a, 0, row+3, col)
 	release(a, row+3, col)
 	if got := a.vd.faders[0]; got >= 100 || got < 40 {
@@ -445,7 +454,7 @@ func TestTheMidiPage(t *testing.T) {
 	a := mouseApp(t, "// midi notes play lead\nlead: seq 60 >> sawsynth 0.01 0.1\n")
 	a.gotoPage(pageMidi)
 	grid := strings.Join(a.drawText(160, 45), "\n")
-	for _, want := range []string{"└──┴", " 3 ", "●", "midi settings", "Keys play", "MIDI output", "MIDI input", "MIDI clock"} {
+	for _, want := range []string{"▀▀", "C4", " 3 ", "OCT", "VEL", "LEN", "takes ", "midi settings", "Keys play", "MIDI output", "MIDI input", "MIDI clock"} {
 		if !strings.Contains(grid, want) {
 			t.Errorf("the page lacks %q:\n%s", want, grid)
 		}
@@ -459,19 +468,13 @@ func TestTheMidiPage(t *testing.T) {
 	}
 	// narrow: the small device, all of it
 	small := strings.Join(a.drawText(80, 24), "\n")
-	if !strings.Contains(small, "PADS") || !strings.Contains(small, "[a]") {
+	if !strings.Contains(small, "PADS") || !strings.Contains(small, "C4") {
 		t.Errorf("at 80 columns:\n%s", small)
 	}
 	// a click on the piano plays, on the page as beside the code
 	a.vd.lastKey = 0
-	row, col := 0, 0
-	for r, line := range a.drawText(160, 45) {
-		if i := strings.Index(line, "└──┴"); i >= 0 { // the piano's foot
-			row, col = r+1, len([]rune(line[:i]))+1
-			break
-		}
-	}
-	mpress(a, 0, row-1, col+2)
+	row, col := pianoKey(t, a, 160, 45, 'a')
+	mpress(a, 0, row, col)
 	if a.vd.lastKey != 'a' {
 		t.Fatalf("a click on the first white key played %q", a.vd.lastKey)
 	}
@@ -490,7 +493,7 @@ func TestTheMidiDeviceHasAWindow(t *testing.T) {
 	for _, c := range m.Cells {
 		b.WriteRune(c.R)
 	}
-	if text := b.String(); !strings.Contains(text, "└──") || !strings.Contains(text, " 3 ") {
+	if text := b.String(); !strings.Contains(text, "▀▀") || !strings.Contains(text, " 3 ") {
 		t.Fatal("the window does not draw the devices")
 	}
 	a.tp.focus = false
