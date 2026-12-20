@@ -108,7 +108,8 @@ func (s *viewServer) join(conn *viewConn) {
 		conn.c.Close()
 		return
 	}
-	v := &viewer{page: p, conn: conn, w: m.W, h: m.H, parts: m.Parts, wake: make(chan struct{}, 1)}
+	w, h := viewSize(m.W, m.H)
+	v := &viewer{page: p, conn: conn, w: w, h: h, parts: m.Parts, wake: make(chan struct{}, 1)}
 	if name, ok := strings.CutPrefix(p.name, plugViewPrefix); ok {
 		v.plug = &plugViewState{ps: pageState{plug: name}}
 	}
@@ -125,7 +126,7 @@ func (s *viewServer) join(conn *viewConn) {
 		switch m.Kind {
 		case "size":
 			v.mu.Lock()
-			v.w, v.h = m.W, m.H
+			v.w, v.h = viewSize(m.W, m.H)
 			v.mu.Unlock()
 		case "key":
 			select {
@@ -134,6 +135,17 @@ func (s *viewServer) join(conn *viewConn) {
 			}
 		}
 	}
+}
+
+// viewMaxW and viewMaxH are the largest window a viewer is drawn at. A
+// viewer that says it is bigger (a damaged or hostile one) is drawn at
+// this size, so it cannot make the instrument draw, or run out of memory
+// on, a frame of millions of cells while it plays.
+const viewMaxW, viewMaxH = 1000, 500
+
+// viewSize is a viewer's own size, held to what a window can be.
+func viewSize(w, h int) (int, int) {
+	return min(max(w, 0), viewMaxW), min(max(h, 0), viewMaxH)
 }
 
 // write sends the newest frame whenever there is one: a slow viewer gets
