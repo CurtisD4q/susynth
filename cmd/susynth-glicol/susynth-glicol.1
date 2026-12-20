@@ -91,6 +91,18 @@ Play a set live for a while, as the editor would, and report how safely: how lon
 each block took against the time it had, dropouts, how long Glicol took, and
 whether it failed.
 .TP
+.B guide
+Print how to make a song from a shell: the steps, the lines a set can have, the level each part sits at, and what trips people up.
+.TP
+.B balance \fR[\fB\-w\fR] \fIset.glicol\fR
+Render the set, read each chain's job from its name (kick, bass, keys, pad...) and say the // NAME level line that brings it to that job's level; \-w writes the lines into the set.
+.TP
+.B chords \fR[\fB\-plays\fR \fIinstrument\fR] [\fB\-name\fR \fIname\fR] [\fB\-hits\fR \fI"x _ _ x"\fR] \fIchords\fR
+Print chains that play chords, a bar each: a chain for each note, since a seq plays one at a time.
+.TP
+.B plugins check \fR[\fIname\fR...]
+Try each plug-in on a short phrase as it comes, and say which work, which change nothing until a control is set, and which are silent or broken.
+.TP
 .B samples
 List Glicol's own samples by name, the sample banks found in the samples folder, and the aliases: names that
 code asks for and Glicol's samples lack, each playing the sample it means.
@@ -227,7 +239,10 @@ or
 one of which must be installed.
 .TP
 .BI \-seconds " N"
-How long to render (default 30).
+How long to render. Without it, a song with sections is rendered once through and 4 seconds more; a set with none, for 30 seconds.
+.TP
+.B \-json
+Say what was written as JSON, for a program to read: the file, its loudness, what each plug-in did and, with \-levels, each track's level in each section.
 .TP
 .B \-levels
 After the render, say how loud each track was in each section of the song

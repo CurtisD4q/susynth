@@ -1,0 +1,95 @@
+package main
+
+// guideText is what susynth-glicol guide prints: how to make a song from a
+// shell, start to finish. It is the notes that everyone who made songs
+// this way ended up writing for themselves, kept here so they are written
+// once and stay true to the program.
+const guideText = `susynth-glicol guide — making a song from a shell
+
+THE STEPS
+  1. Write the set: comments at the top say the song, chains below make the sound.
+  2. susynth-glicol check song.glicol          every mistake, with its line
+  3. susynth-glicol balance -w song.glicol     each chain to the level of its job
+  4. susynth-glicol render -levels song.glicol how loud each track is in each section
+  5. susynth-glicol render -o song.wav song.glicol
+     A song with sections is rendered whole, with 4 seconds more for what rings on.
+     Read the plug-in lines it prints: each says the notes it played or the blocks it ran.
+
+A SET
+  // title Night Bus
+  // bpm 116
+  // master -14 lufs                      the loudness a render is brought to
+  // section intro 4 bars: kick hat       who plays in each part of the song
+  // section main 8 bars: all
+  // bass plays Nekobi                    an instrument plug-in plays the chain's notes
+  // set "Nekobi" "Cutoff" 30             one of its controls
+  // keys1 keys2 keys3 plays sfz piano    a sampled instrument; one line can name several chains
+  // lead plays Surge XT preset Brass     a plug-in's own preset, by part of its name
+  // lead through ZamDelay                an effect plug-in, or a built-in one (reverb, echo...)
+  // bus hall through Dragonfly Hall Reverb
+  // keys1 keys2 keys3 sends 0.3 to hall
+  // bass ducks under kick 0.5
+  // bass level 0.8                       a chain's fader, 0 to 1.5
+  // move 16 filter bass 1200 over 4      a change at a beat, over some beats
+  // lead vel 100 60 80                   each note's level; lead len 2 its length, in steps
+  kick: seq 60 60 60 60 >> sp \808bd >> mul 0.8
+  bass: seq 33 _ 45 33 >> sawsynth 0.005 0.15 >> mul 0.4
+
+  The synth after seq is what a chain sounds like with no instrument, and its
+  attack and decay are how long a note is held on an instrument.
+
+FINDING NAMES
+  susynth-glicol samples                  Glicol's own samples (sp \NAME) and your banks
+  susynth-glicol instruments              sampled instruments to install (piano, rhodes, bass...)
+  susynth-glicol plugins                  the CLAP and VST3 plug-ins found
+  susynth-glicol plugins "Nekobi"         one plug-in's controls, their ranges, and its presets
+  susynth-glicol plugins check            which plug-ins work as they come, and which do not
+  susynth-glicol chords -plays "sfz piano" -name keys "Am F C G"
+                                          chains for chords, ready to paste
+
+LEVELS
+  balance reads a chain's job from its name and sets its level to where that job
+  sits in a mix (dB, where the part plays, before the master):
+    kick -17   snare -24   clap -25   hat -31   open -34   ride -33   perc -33   crash -32
+    bass -21   sub -22     acid -21   drums or kit (a whole kit on one chain) -21
+    lead -23   melody -23  pluck -24  piano -24 keys -25   chords -25 arp -26    stab -28
+    pad -28    organ -28   strings -27  bell -32  drone -30  riser -38  air, wash, noise -40
+  A name that ends in a number (keys2, pad_3) is one voice of several and sits 6 dB
+  lower; a name such as bass_verse or deep_bass has the job of the word in it.
+  A chain with any other name is left as it is.
+
+WHAT TRIPS PEOPLE UP
+  - A mul at the end of a chain does nothing to an instrument plug-in's level: use
+    // NAME level, or the plug-in's own volume control.
+  - A fader stops at 1.5. If a part is still too quiet, balance brings the others
+    down to it, and // master brings the song back up.
+  - A set has one of each plug-in. The first line that names it has it; a second
+    chain that names it plays Glicol's synth. Share an effect by putting it on a bus.
+    A sampled instrument (sfz) plays as many chains as name it.
+  - Glicol's seq plays one note at a time: a chord is a chain for each note
+    (susynth-glicol chords writes them).
+  - A seq's steps fill one bar. A phrase of 4 bars is speed 0.25 >> seq with 4 bars
+    of steps; keep step counts to 4, 8, 16, 32 a bar so parts stay together.
+  - A reverb on a bus should have its dry level at 0, or the part is heard twice.
+  - Many effects change nothing until a control is set (compressors, EQs, some
+    delays): plugins check says which.
+  - A plug-in that makes samples that are not sound is made silent and named in the
+    render's warnings; pick another.
+  - Nekobi is a 303: a note that begins before the last has ended slides to it and
+    is not struck again. Keep its notes shorter than the gap to the next.
+  - Kars with Sustain on lets notes pile up and grow louder: leave it off.
+  - A comment that begins with a chain's name and then plays or through is an
+    instruction. Write a description so that it does not (check flags one that ends
+    like a sentence).
+  - Drums with high peaks keep a song from reaching its loudness: the limiter holds
+    8 dB at most. render -levels shows each track's peak and crest; turn the
+    spikiest down.
+
+THE EDITOR FROM A SCRIPT
+  susynth-glicol -no-recovery -sink none song.glicol     in tmux; no sound device needed
+  susynth-glicol send /midi/note 64 100                   play the on-screen MIDI device
+  susynth-glicol send /midi/record start | stop           record what is played as a take
+  (OSC in has to be on in the settings.)
+
+More: the README, and man susynth-glicol.
+`

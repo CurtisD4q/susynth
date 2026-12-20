@@ -151,8 +151,12 @@ func printLevels(spans []levelSpan, rows []levelRow) {
 	fmt.Fprintf(&b, "levels (dB, each track as its fader leaves it, before the master; peak: its highest sample; crest: its peaks above its level):\n  %-*s", nameW, "")
 	widths := make([]int, len(spans))
 	for i, sp := range spans {
-		widths[i] = max(5, len(sp.name))
-		fmt.Fprintf(&b, "  %*s", widths[i], sp.name)
+		name := sp.name
+		if name == "peak" || name == "crest" { // a section named as a column is
+			name = "[" + name + "]"
+		}
+		widths[i] = max(5, len(name))
+		fmt.Fprintf(&b, "  %*s", widths[i], name)
 	}
 	b.WriteString("   peak  crest\n")
 	for _, r := range rows {

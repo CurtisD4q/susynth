@@ -13,9 +13,9 @@ func TestPluginReport(t *testing.T) {
 		{Name: "Kars", State: "stand-in", Why: "it is not installed"},
 	}, map[string][]string{"Nekobi": {"bass"}, "ZamDelay": {"pluck"}})
 	want := []PlugReport{
-		{"Nekobi (bass): played 412 notes", false},
-		{"ZamDelay (pluck): ran 2790 blocks, 3 blocks too late to be heard", true},
-		{"Kars: did not load: it is not installed; Glicol's own synth played in its place", true},
+		{Text: "Nekobi (bass): played 412 notes"},
+		{Text: "ZamDelay (pluck): ran 2790 blocks, 3 blocks too late to be heard", Warn: true},
+		{Text: "Kars: did not load: it is not installed; Glicol's own synth played in its place", Warn: true, NotLoaded: true},
 	}
 	for i := range want {
 		if i >= len(r) || r[i] != want[i] {

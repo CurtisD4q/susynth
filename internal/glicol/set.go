@@ -48,6 +48,7 @@ type Set struct {
 	Mistakes []Mistake // the comments that cannot be done, or nearly say something
 
 	words   []Comment         // the whole-line comments that say nothing
+	prose   []int             // lines that read as plays or through but end as a sentence does
 	grooves map[string]Groove // swing and humanise: "" for every chain, and by a chain's name (groove.go)
 }
 

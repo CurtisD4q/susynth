@@ -268,6 +268,9 @@ func Plugins(e *engine.Engine, saved map[string]plughost.Saved, warn func(string
 type PlugReport struct {
 	Text string
 	Warn bool
+	// what the words say, for a program: it did not load, it made samples
+	// that were not sound, or (an instrument) it made no sound at all
+	NotLoaded, Broken, Silent bool
 }
 
 // PluginReport says what each plug-in did: "Nekobi (bass): played 412 notes".
@@ -290,10 +293,10 @@ func PluginReport(views []plughost.PlugView, users map[string][]string) []PlugRe
 				why = ": " + v.Why
 			}
 			r.Text += ": did not load" + why + "; " + instead
-			r.Warn = true
+			r.Warn, r.NotLoaded = true, true
 		case "loading":
 			r.Text += ": never finished loading; " + instead
-			r.Warn = true
+			r.Warn, r.NotLoaded = true, true
 		default:
 			switch {
 			case v.Effect:
@@ -306,6 +309,13 @@ func PluginReport(views []plughost.PlugView, users map[string][]string) []PlugRe
 			if v.Late > 0 {
 				r.Text += fmt.Sprintf(", %d blocks too late to be heard", v.Late)
 				r.Warn = true
+			}
+			if v.Bad > 0 {
+				r.Text += fmt.Sprintf(", made %d samples that were not sound (not numbers, or far past full scale), which were made silent: its output cannot be trusted, so use another plug-in", v.Bad)
+				r.Warn, r.Broken = true, true
+			} else if v.Silent {
+				r.Text += ", but it made no sound: check its controls (its volume, or a sample it needs)"
+				r.Warn, r.Silent = true, true
 			}
 			if v.Crashes > 0 {
 				r.Text += fmt.Sprintf(", crashed %d time(s) and was started again", v.Crashes)

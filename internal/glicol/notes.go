@@ -182,6 +182,58 @@ func ChordsCode(name, label string, chords [][]int) string {
 	return b.String()
 }
 
+// ChordsFor is ChordsCode for an instrument (plays: "sfz piano", "Kars"
+// preset ...): each voice is a chain that is heard, since an instrument
+// plays the chains that name it, and one comment gives them all to it.
+// hits is the rhythm of a bar, x where the chord is struck and _ where
+// not ("x _ _ x _ _ x _"; "" is once a bar). A plug-in plays one chain, so
+// plays is for an SFZ instrument, or for the first voice alone.
+func ChordsFor(name, label, plays, hits string, chords [][]int) string {
+	voices := 0
+	for _, c := range chords {
+		voices = max(voices, len(c))
+	}
+	if voices == 0 {
+		return ""
+	}
+	steps := strings.Fields(hits)
+	if len(steps) == 0 {
+		steps = []string{"x"}
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "// %s\n", label)
+	speed := ""
+	if len(chords) > 1 {
+		speed = "speed " + strconv.FormatFloat(1/float64(len(chords)), 'f', 4, 64) + " >> "
+	}
+	var names []string
+	var lines []string
+	for v := 0; v < voices; v++ {
+		var notes []string
+		for _, c := range chords {
+			n := 0
+			if len(c) > 0 {
+				n = c[v%len(c)] + 12*(v/len(c))
+			}
+			for _, st := range steps {
+				if st == "x" {
+					notes = append(notes, strconv.Itoa(min(n, 127)))
+				} else {
+					notes = append(notes, "_")
+				}
+			}
+		}
+		voice := name + strconv.Itoa(v+1)
+		names = append(names, voice)
+		lines = append(lines, fmt.Sprintf("%s: %sseq %s >> sawsynth 0.02 1.2 >> mul %s", voice, speed, strings.Join(notes, " "), strconv.FormatFloat(0.5/float64(voices+1), 'f', 2, 64)))
+	}
+	if plays != "" {
+		fmt.Fprintf(&b, "// %s plays %s\n", strings.Join(names, " "), plays)
+	}
+	b.WriteString(strings.Join(lines, "\n"))
+	return b.String()
+}
+
 // ScaleCode is Glicol code that plays notes one after another in a bar,
 // in a chain called name, with label in a comment above.
 func ScaleCode(name, label string, notes []int) string {

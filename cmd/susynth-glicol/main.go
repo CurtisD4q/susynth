@@ -58,6 +58,14 @@ usage:
                                             faders (/midi/note, pad, fader, cc, record, take), and
                                             numbers in the code (/glicol/amp 0.2); -port N for another port
   susynth-glicol plugins [name]             list the CLAP and VST3 plug-ins found, or one's controls
+  susynth-glicol plugins check [name...]    try each plug-in on a short phrase and say which work, which
+                                            change nothing as they come, which are silent or broken
+  susynth-glicol balance [-w] set.glicol    set each chain's level for its job (kick, bass, pad...), from
+                                            its name; -w writes the // NAME level lines into the set
+  susynth-glicol chords [flags] "Am F C G"  print chains that play chords, a bar each (-plays "sfz piano",
+                                            -name keys, -hits "x _ _ x _ _ x _")
+  susynth-glicol guide                      how to make a song from a shell: the steps, the lines a set
+                                            can have, the level each part sits at, and what trips people up
   susynth-glicol instruments                list free SFZ instruments that can be downloaded
   susynth-glicol instruments install NAME   download one (piano, rhodes, bass, bowed-bass, drums, or all)
   susynth-glicol instruments remove NAME    delete one
@@ -104,12 +112,14 @@ flags (soak):
 flags (render):
   -o FILE      output file (default: set name + .wav); one named .flac or .mp3 is written as
                that (an MP3 by ffmpeg or lame, which must be installed)
-  -seconds N   how long to render (default 30)
+  -seconds N   how long to render (default: a song's sections once through and 4 s more; 30 for a set with none)
   -master L    master to a loudness of L LUFS (-14 is what music is streamed at), or off;
                without it, to what the set's // master comment says, if it has one
   -stems       also write one WAV per chain (set-name.CHAIN.wav), lined up with the full mix
   -levels      say how loud each track was in each section of the song, with its peak
                and its crest (its peaks above its level)
+  -json        say what was written as JSON, for a program: the file, its loudness, what each
+               plug-in did and, with -levels, each track's level in each section
   -raw         Glicol's own sound, straight from its engine: no mixer, and no limiter, so
                louder than full scale is clipped
   -fetch       let the set fetch the samples it asks for from the web (addSampleFiles);
@@ -150,7 +160,17 @@ func main() {
 		case "events":
 			os.Exit(events(args[1:]))
 		case "plugins":
+			if len(args) > 1 && args[1] == "check" {
+				os.Exit(checkPlugins(args[2:]))
+			}
 			os.Exit(listPlugins(args[1:]))
+		case "balance":
+			os.Exit(balance(args[1:]))
+		case "chords":
+			os.Exit(chordsCmd(args[1:]))
+		case "guide":
+			fmt.Print(guideText)
+			os.Exit(0)
 		case "instruments":
 			os.Exit(instrumentsCmd(args[1:]))
 		case "soak":
@@ -353,9 +373,10 @@ func render(args []string) int {
 	raw := fs.Bool("raw", false, "Glicol's own sound, with no mixer")
 	master := fs.String("master", "", "the loudness to master to, in LUFS, or off (default: as the set's // master says)")
 	levels := fs.Bool("levels", false, "say how loud each track was in each section")
+	asJSON := fs.Bool("json", false, "say what was written as JSON, for a program to read")
 	fs.Parse(args)
 	live.AllowAnyHost(*fetch)
-	if fs.NArg() != 1 || *secs <= 0 || *secs > 3600 || (*raw && (*stems || *levels)) {
+	if fs.NArg() != 1 || *secs <= 0 || *secs > 3600 || (*raw && (*stems || *levels || *asJSON)) || (*asJSON && *stems) {
 		fmt.Fprint(os.Stderr, usage)
 		return 2
 	}
@@ -366,6 +387,17 @@ func render(args []string) int {
 	}
 	if *out == "" {
 		*out = in[:len(in)-len(filepath.Ext(in))] + ".wav"
+	}
+	given := false
+	fs.Visit(func(f *flag.Flag) { given = given || f.Name == "seconds" })
+	if !given && !*raw { // a song is rendered whole, with room for what rings on
+		bpm, ok := glicol.BPM(code)
+		if !ok {
+			bpm = 120
+		}
+		if song := glicol.Parse(code).Song.Seconds(bpm); song > 0 {
+			*secs = min(math.Ceil(song)+4, 3600)
+		}
 	}
 	if *raw {
 		return renderRaw(in, withJS(in, code), *out, *secs)
@@ -393,6 +425,15 @@ func render(args []string) int {
 			fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 		}
 		return 1
+	}
+	if *asJSON {
+		var spans []levelSpan
+		var rows []levelRow
+		if *levels {
+			spans, rows = levelTable(e, int64(*secs*engine.SampleRate))
+		}
+		printRenderJSON(*out, *secs, e.BPM(), rep, plugs, spans, rows)
+		return 0
 	}
 	fmt.Printf("wrote %s (%.1fs, %.0f bpm) · %s\n", *out, *secs, e.BPM(), rep)
 	for _, p := range plugs { // what each plug-in did

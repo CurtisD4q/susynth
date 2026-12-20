@@ -43,6 +43,28 @@ type PlugUse struct {
 	Key string
 }
 
+// prose says whether what follows plays or through reads as a sentence
+// and not as a plug-in's name: it has a clause (", " or "; ") or ends as a
+// sentence does. A set's description (// melody through MaGigaverb; a
+// choir-like pad.) is then not taken for a plug-in, which would fail to
+// load, or take the plug-in from the line that means it.
+func prose(name string) bool {
+	if strings.Contains(name, "; ") || strings.Contains(name, ", ") {
+		return true
+	}
+	return strings.HasSuffix(name, ".") || strings.HasSuffix(name, "!") || strings.HasSuffix(name, "?") || strings.HasSuffix(name, ";") || strings.HasSuffix(name, ":")
+}
+
+// proseMistakes say the lines left out as prose, so that check shows them:
+// the line may have been meant.
+func (s *Set) proseMistakes() []Mistake {
+	var out []Mistake
+	for _, l := range s.prose {
+		out = append(out, Mistake{l, "this line reads as an instruction (plays or through) but ends like a sentence, so no plug-in is loaded for it; give the plug-in's name alone, or reword a description so it does not start with a chain's name"})
+	}
+	return out
+}
+
 // Plugs are the plug-ins the code names, in the order of their lines.
 func Plugs(code string) []PlugUse { return slices.Clone(Parse(code).Plugs) }
 
@@ -56,6 +78,10 @@ func (s *Set) readPlugs() {
 			u.Builtin, u.Name = true, f[0]
 			u.Opts, u.Key, u.Bad = FXOpts(strings.Join(f[1:], " "))
 			out = append(out, u)
+			continue
+		}
+		if prose(u.Name) { // a sentence about the song, not a line for a plug-in
+			s.prose = append(s.prose, c.Line)
 			continue
 		}
 		if u.Effect {

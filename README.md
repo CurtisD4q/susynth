@@ -180,6 +180,10 @@ susynth-glicol midi -seconds 30 set.glicol      # export a Standard MIDI File
 susynth-glicol check set.glicol                 # say what Glicol would refuse
 susynth-glicol check songs/                      # ... for every set in a folder, and how many play
 susynth-glicol samples                          # the sample banks in your samples folder
+susynth-glicol guide                            # how to make a song from a shell, start to finish
+susynth-glicol balance -w set.glicol            # each chain to the level of its job (kick, bass, pad...)
+susynth-glicol chords -plays "sfz piano" "Am F C G"   # chains that play chords, ready to paste
+susynth-glicol plugins check                    # which plug-ins work as they come, and which do not
 susynth-glicol samples install tr808            # download a free sample library (samples packs lists them)
 susynth-glicol instruments                      # free SFZ instruments to download (piano, Rhodes, bass, drums)
 susynth-glicol plugins                          # the CLAP and VST3 plug-ins found
@@ -375,6 +379,28 @@ step; `2` lets it ring over the next. A plug-in or a sampled instrument is given
 as the note's velocity and the length as how long the key is held; Glicol's own synths
 are turned to the level, and faded at the note's end. A key is held for as long as its
 length says, up to 64 beats, so a long piano note rings on.
+
+**From a shell.** `susynth-glicol guide` prints the whole way of making a song without the
+editor: the steps, the lines a set can have, and what trips people up. Three commands do the
+work that used to need a script:
+
+* `susynth-glicol balance -w set.glicol` renders the set, reads each chain's job from its name
+  (`kick`, `hat`, `bass`, `keys`, `pad`, `lead`...; `keys2` is one voice of several) and writes a
+  `// NAME level` line that brings it to where that job sits in a mix. A fader stops at 1.5, so
+  when one part cannot come up the others come down to it.
+* `susynth-glicol chords -plays "sfz piano" -name keys -hits "x _ _ x _ _ x _" "Am F C G"` prints
+  a chain for each note of the chords, a bar each, with the line that gives them to the instrument.
+* `susynth-glicol plugins check` tries every plug-in on a short phrase as it comes and says which
+  work, which change nothing until a control is set, and which are silent or broken.
+
+`render` with no `-seconds` renders a song's sections once through and 4 seconds more, and
+`render -json` says what it wrote (loudness, each plug-in, each track's level) as JSON.
+
+**A plug-in that goes wrong.** A plug-in whose output is not sound (samples that are not numbers,
+or far past full scale) used to silence the whole mix. Those samples are now made silent for
+that plug-in alone, and the render names it in a warning. A `plays` or `through` line that ends
+like a sentence (`// lead through MaGigaverb; a choir-like pad.`) is taken as a description, not
+as a plug-in, and `check` shows it.
 
 **One line for several chains.** A chord is a chain for each note, and a line can name them
 all: `// c1 c2 c3 plays sfz piano`, `// c1 c2 c3 sends 0.3 to hall`, `// c1 c2 c3 level 0.8`

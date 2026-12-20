@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -122,7 +123,9 @@ type plug struct {
 	loaded     string             // the one it has
 
 	blocks, late, crashes atomic.Int64
-	notes                 atomic.Int64 // notes it was given to play
+	notes                 atomic.Int64  // notes it was given to play
+	bad                   atomic.Int64  // samples that were not sound, made silent (clean)
+	badPeak               atomic.Uint64 // the loudest sample of its sound, as math.Float64bits
 	// why blocks were late: the plug-in was being asked something else
 	// (lateBusy), was still making an earlier block (lateOwed), or did not
 	// answer in time (lateSlow)
@@ -1379,12 +1382,14 @@ func (s *Session) Tick(frames int) {
 				// copied while the lock is held: the memory goes away if
 				// the helper is restarted
 				p.buf = append(p.buf[:0], shm.Float32s(p.mem.Data)[:2*frames]...)
+				p.clean(p.buf)
 				p.out, p.has = p.buf, true
 			} else {
 				for _, l := range got {
 					if f := strings.SplitN(l, "\t", 2); f[0] == "audio" && len(f) == 2 {
 						if a, derr := DecodeAudio(f[1]); derr == nil && len(a) >= 2*frames {
 							p.buf = append(p.buf[:0], a[:2*frames]...)
+							p.clean(p.buf)
 							p.out, p.has = p.buf, true
 						}
 					}
@@ -1395,6 +1400,39 @@ func (s *Session) Tick(frames int) {
 		}
 		<-p.lock
 		p.made()
+	}
+}
+
+// tooLoud is a sample no sound has: 60 dB over full scale. A plug-in that
+// makes one has gone wrong, and what follows it (a filter, the limiter)
+// would carry the fault to every track.
+const tooLoud = 1000
+
+// clean makes silent the samples of a plug-in's block that are not sound:
+// not numbers, endless, or tooLoud. One such sample used to silence the
+// whole mix; now it costs the plug-in that sample, and the count says so
+// (PlugView.Bad).
+func (p *plug) clean(buf []float32) {
+	bad := 0
+	var peak float32
+	for i, v := range buf {
+		if v != v || v > tooLoud || v < -tooLoud { // v != v: not a number
+			buf[i] = 0
+			bad++
+			continue
+		}
+		if v < 0 {
+			v = -v
+		}
+		if v > peak {
+			peak = v
+		}
+	}
+	if bad > 0 {
+		p.bad.Add(int64(bad))
+	}
+	if old := math.Float64frombits(p.badPeak.Load()); float64(peak) > old {
+		p.badPeak.Store(math.Float64bits(float64(peak)))
 	}
 }
 
@@ -1526,6 +1564,7 @@ func (s *Session) Process(name string, buf, side []float32) bool {
 		return false
 	}
 	copy(buf, mem[:2*frames])
+	p.clean(buf)
 	return true
 }
 
@@ -1680,6 +1719,13 @@ type PlugView struct {
 	Crashes                      int64
 	Effect                       bool  // an effect, not an instrument
 	Notes                        int64 // notes it was given to play
+	// Bad counts the samples it made that were not sound (not numbers, or
+	// far past full scale) and were made silent; Peak is the loudest sample
+	// of the rest (1 is full scale).
+	Bad  int64
+	Peak float64
+	// Silent is an instrument that was given notes and made no sound at all.
+	Silent bool
 }
 
 // Plugs lists the plug-ins wanted so far, in the order they were asked for.
@@ -1690,11 +1736,13 @@ func (s *Session) Plugs() []PlugView {
 	out := make([]PlugView, 0, len(ps))
 	for _, p := range ps {
 		v := PlugView{Name: p.name, Blocks: p.blocks.Load(), Late: p.late.Load(), Crashes: p.crashes.Load(), Effect: p.fx, Notes: p.notes.Load(),
-			LateBusy: p.lateBusy.Load(), LateOwed: p.lateOwed.Load(), LateSlow: p.lateSlow.Load()}
+			LateBusy: p.lateBusy.Load(), LateOwed: p.lateOwed.Load(), LateSlow: p.lateSlow.Load(),
+			Bad: p.bad.Load(), Peak: math.Float64frombits(p.badPeak.Load())}
 		if w := p.busyWith.Load(); w != nil {
 			v.BusyWith = *w
 			v.BusyFor = time.Duration(p.busyFor.Load())
 		}
+		v.Silent = !p.fx && v.Notes > 0 && v.Blocks > v.Late && v.Peak == 0
 		p.evmu.Lock()
 		v.Preset = p.preset
 		if p.failed != nil {
