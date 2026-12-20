@@ -186,9 +186,6 @@ func (a *App) vdBoundOf(hw *heardWiring, sel int) vdBound {
 	return b
 }
 
-// vdDoes is what pad or fader sel does, or "—".
-func (a *App) vdDoes(sel int) string { return a.vdBoundOf(a.heard(), sel).does }
-
 // real is the number a fader at value (0-127) puts in the code, for a
 // fader that sets one: "" for any other.
 func (b vdBound) real(value int) string {
