@@ -165,7 +165,7 @@ func (a *App) setTyped(plug string, c plugin.Param, s string) {
 func parseControl(s string, c plugin.Param) (float64, bool) {
 	s = strings.TrimSpace(s)
 	if p, ok := strings.CutSuffix(s, "%"); ok {
-		f, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		f, err := glicol.Number(strings.TrimSpace(p))
 		if err != nil {
 			return 0, false
 		}

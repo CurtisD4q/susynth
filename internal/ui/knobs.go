@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/live"
 )
 
@@ -58,7 +59,7 @@ func numberAt(line []rune, col int) (start, end int, ok bool) {
 // nudged is text (a number) moved by dir steps of its last decimal place, or
 // ten of them when big.
 func nudged(text string, dir int, big bool) (string, bool) {
-	v, err := strconv.ParseFloat(text, 64)
+	v, err := glicol.Number(text)
 	if err != nil {
 		return "", false
 	}

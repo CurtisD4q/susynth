@@ -130,7 +130,7 @@ func readPattern(text string, lo, hi float64) ([]float64, bool) {
 			out = append(out, 0)
 			continue
 		}
-		v, err := strconv.ParseFloat(w, 64)
+		v, err := Number(w)
 		if err != nil || v < lo || v > hi {
 			return nil, false
 		}
@@ -276,7 +276,7 @@ func (s *Set) seqs() []seqNode {
 				case "speed":
 					speed = 0
 					if len(words) > 1 {
-						if v, err := strconv.ParseFloat(words[1].text, 64); err == nil && v > 0 {
+						if v, err := Number(words[1].text); err == nil && v > 0 {
 							speed = v
 						}
 					}

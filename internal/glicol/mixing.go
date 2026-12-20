@@ -74,8 +74,8 @@ func FXOpts(s string) (opts map[string]float64, key, bad string) {
 			i++
 			continue
 		}
-		v, err := strconv.ParseFloat(f[i+1], 64)
-		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		v, err := Number(f[i+1])
+		if err != nil {
 			return opts, key, w
 		}
 		if opts == nil {

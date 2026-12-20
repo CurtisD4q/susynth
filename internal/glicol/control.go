@@ -103,7 +103,7 @@ func (s *Set) readMidi() {
 			mm.Do, mm.Chain = "sets", f[1]
 			var nums []float64
 			for _, w := range f[2:] {
-				v, err := strconv.ParseFloat(w, 64)
+				v, err := Number(w)
 				if err != nil {
 					mm.Bad = w + " is not a number"
 					break

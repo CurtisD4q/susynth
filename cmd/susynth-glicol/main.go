@@ -11,7 +11,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -498,7 +497,7 @@ func masterTarget(flag, code string) (*export.Target, error) {
 		}
 		return &export.Target{LUFS: set.LUFS, PeakDB: set.Peak}, nil
 	}
-	lufs, err := strconv.ParseFloat(flag, 64)
+	lufs, err := glicol.Number(flag)
 	if err != nil || lufs < glicol.MinLUFS || lufs > glicol.MaxLUFS {
 		return nil, fmt.Errorf("-master takes a loudness from %d to %d LUFS, or off", glicol.MinLUFS, glicol.MaxLUFS)
 	}

@@ -356,7 +356,7 @@ func (a *App) arrangeTyped(kind, typed string) {
 	case "arrtempo":
 		bpm := 0.0
 		if typed != "" {
-			v, err := strconv.ParseFloat(typed, 64)
+			v, err := glicol.Number(typed)
 			if err != nil {
 				a.say("a tempo is a number of beats a minute: 132", true)
 				return

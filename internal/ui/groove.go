@@ -44,20 +44,20 @@ func (a *App) writeGroove(typed string) {
 		return
 	}
 	sw, unit, _ := strings.Cut(f[0], "/")
-	swing, err := strconv.ParseFloat(sw, 64)
+	swing, err := glicol.Number(sw)
 	if err != nil || swing < glicol.MinSwing || swing > glicol.MaxSwing || (unit != "" && unit != "8" && unit != "16") {
 		a.say(fmt.Sprintf("swing is from %d (straight) to %d, as 58, or 58/16 for sixteenths", glicol.MinSwing, glicol.MaxSwing), true)
 		return
 	}
 	human, level := 0.0, 0.0
 	if len(f) > 1 {
-		if human, err = strconv.ParseFloat(f[1], 64); err != nil || human < 0 || human > glicol.MaxHumanise {
+		if human, err = glicol.Number(f[1]); err != nil || human < 0 || human > glicol.MaxHumanise {
 			a.say(fmt.Sprintf("humanise is from 0 to %d ms", glicol.MaxHumanise), true)
 			return
 		}
 	}
 	if len(f) > 2 {
-		if level, err = strconv.ParseFloat(f[2], 64); err != nil || level < 0 || level > glicol.MaxHumaniseLevel {
+		if level, err = glicol.Number(f[2]); err != nil || level < 0 || level > glicol.MaxHumaniseLevel {
 			a.say(fmt.Sprintf("a humanised note is up to 0 to %d%% quieter", glicol.MaxHumaniseLevel), true)
 			return
 		}
@@ -146,7 +146,7 @@ func (a *App) writeNote(typed string) {
 		v := 0.0
 		if word != "-" {
 			var err error
-			if v, err = strconv.ParseFloat(word, 64); err != nil || v < lo || v > hi {
+			if v, err = glicol.Number(word); err != nil || v < lo || v > hi {
 				a.say(what, true)
 				return "", false
 			}

@@ -220,7 +220,7 @@ func (r *runner) setup() {
 			r.say(true, "BPM should be a number.")
 			return goja.Undefined()
 		}
-		if bpm < 20 || bpm > 999 {
+		if !(bpm >= 20 && bpm <= 999) { // NaN (0/0) is no tempo either
 			r.say(true, fmt.Sprintf("setBPM(%g): the tempo is from 20 to 999", bpm))
 			return goja.Undefined()
 		}
@@ -233,7 +233,7 @@ func (r *runner) setup() {
 		switch {
 		case !ok:
 			r.say(true, "Amplitude should be a number.")
-		case a > 1:
+		case !(a <= 1): // NaN too
 			r.say(true, "Amplitude should not exceed 1.0.")
 		default:
 			// glicol.org says this and gives the number to its engine,

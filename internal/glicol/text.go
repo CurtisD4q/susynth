@@ -6,7 +6,6 @@ package glicol
 import (
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -101,7 +100,7 @@ func (s *Set) readTempo() {
 
 // tempo reads a tempo a set may ask for.
 func tempo(w string) (float64, bool) {
-	v, err := strconv.ParseFloat(w, 64)
+	v, err := Number(w)
 	return v, err == nil && v >= minBPM && v <= maxBPM
 }
 

@@ -58,6 +58,10 @@ func TestSetBPM(t *testing.T) {
 	if r := Run("##setBPM('fast')#\no: sin 440", samples); r.BPM != 0 || len(r.Notes) == 0 || !r.Notes[0].Warn {
 		t.Fatalf("%+v", r)
 	}
+	// 0/0 is not a number, so no tempo: it was taken, and // bpm NaN written
+	if r := Run("##setBPM(0/0)#\no: sin 440", samples); r.BPM != 0 || strings.Contains(r.Code, "NaN") || len(r.Notes) == 0 || !r.Notes[0].Warn {
+		t.Fatalf("%+v", r)
+	}
 	if r := Run("##setBPM(90)#\n##setBPM(100)#", samples); r.BPM != 100 {
 		t.Fatalf("%v", r.BPM)
 	}

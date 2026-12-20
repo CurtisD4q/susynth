@@ -94,14 +94,18 @@ func readMove(c Comment) (mv Move, ok bool) {
 	case mv.Kind == "mute":
 		return mv, false
 	default:
-		v, err := strconv.ParseFloat(value, 64)
+		v, err := Number(value)
 		if err != nil {
 			return mv, false
 		}
 		mv.Value = v
 	}
 	if f := strings.Fields(rest); len(f) == 2 && f[0] == "over" && mv.Kind != "mute" {
-		mv.Over, _ = strconv.ParseFloat(f[1], 64)
+		over, err := Number(f[1])
+		if err != nil || over < 0 {
+			return mv, false
+		}
+		mv.Over = over
 	} else if len(f) > 0 {
 		return mv, false
 	}

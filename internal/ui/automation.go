@@ -351,7 +351,7 @@ func (a *App) autoTyped(kind, typed string) {
 			a.say("a point is its beat and its value, and beats to glide if it glides: 8 0.5 2", true)
 			return
 		}
-		beat, err := strconv.ParseFloat(f[0], 64)
+		beat, err := glicol.Number(f[0])
 		if err != nil {
 			a.say("a beat is a number: 8, 2.5", true)
 			return
@@ -367,7 +367,7 @@ func (a *App) autoTyped(kind, typed string) {
 			a.say("a mute is on or off", true)
 			return
 		default:
-			v, err := strconv.ParseFloat(f[1], 64)
+			v, err := glicol.Number(f[1])
 			if err != nil {
 				a.say("a value is a number: 0.5", true)
 				return
@@ -375,7 +375,7 @@ func (a *App) autoTyped(kind, typed string) {
 			m.Value = v
 		}
 		if len(f) == 3 && m.Kind != "mute" {
-			if m.Over, err = strconv.ParseFloat(f[2], 64); err != nil {
+			if m.Over, err = glicol.Number(f[2]); err != nil {
 				a.say("a glide is a number of beats: 2", true)
 				return
 			}

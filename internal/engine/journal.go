@@ -56,6 +56,9 @@ func num(f float64) string { return strconv.FormatFloat(f, 'f', -1, 64) }
 // noted in the journal: the journal keeps what the performer did. e.mu is
 // held.
 func (e *Engine) trackCtl(c TrackCtl) {
+	if math.IsNaN(c.Value) || math.IsInf(c.Value, 0) {
+		return // no level, mute or cutoff: one NaN in a fader silenced the mix
+	}
 	t := e.track(c.Name)
 	switch c.Op {
 	case "level":

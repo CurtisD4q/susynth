@@ -2,9 +2,9 @@ package ui
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
+	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/live"
 )
 
@@ -65,7 +65,7 @@ func (a *App) deviceOSC(addr string, args []string) bool {
 	}
 	nums := make([]int, len(args))
 	for i, s := range args {
-		f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+		f, err := glicol.Number(strings.TrimSpace(s))
 		if err != nil {
 			nums[i] = -1
 			continue

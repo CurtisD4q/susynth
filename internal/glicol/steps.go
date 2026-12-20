@@ -95,7 +95,7 @@ func (s *Set) steps(bpm float64) map[string]Steps {
 					}
 				case "speed":
 					if len(words) > 1 {
-						if v, err := strconv.ParseFloat(words[1].text, 64); err == nil && v > 0 {
+						if v, err := Number(words[1].text); err == nil && v > 0 {
 							b.speed = v
 						}
 					}
