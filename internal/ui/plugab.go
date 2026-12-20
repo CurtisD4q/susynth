@@ -125,12 +125,10 @@ func (a *App) flipAB(plug string, m *plugModel) {
 		}
 		changed++
 		a.setPlug(plug, p.Name, v)
-		if !a.codeFollows(plug, p.Name, v) { // heard, so it is a turn to keep like any other
-			if a.unkept == nil {
-				a.unkept = map[string]float64{}
-			}
-			a.unkept[unkeptKey(plug, p.Name)] = v
+		if a.unkept == nil { // heard, so it is a turn to keep like any other
+			a.unkept = map[string]float64{}
 		}
+		a.unkept[unkeptKey(plug, p.Name)] = v
 	}
 	st.other, st.onB = now, !st.onB
 	a.plugTouched, a.dirty = true, true

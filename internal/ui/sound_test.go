@@ -98,3 +98,32 @@ func TestKeepWritesTheSoundFile(t *testing.T) {
 		t.Errorf("K should keep the mix:\n%s\n%q", sound(), a.status)
 	}
 }
+
+// K on a plug-in's controls keeps its whole sound as a state in the
+// library, named in the sound file; a sound file taken away takes its mix
+// with it.
+func TestKeepAWholeSoundAndLoseASoundFile(t *testing.T) {
+	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
+	a, _ := plugApp(t)
+	a.ed.SetText("// dexed plays Dexed\ndexed: seq 60")
+	a.saveSet("whole")
+	a.gotoPage(pagePlugins)
+	a.openPlug(nil, "Dexed")
+	a.plugKey(rk('K'))
+	b, _ := os.ReadFile(soundfile.Path(a.setFile))
+	if !strings.HasPrefix(string(b), "state \"Dexed\" states/whole-Dexed-") || !strings.Contains(string(b), "\nfile states/whole-Dexed-") {
+		t.Fatalf("the sound file after K: %q %q", b, a.status)
+	}
+	if probs, missing := a.sound.Check(); missing || len(probs) != 0 || string(a.songPlugs["Dexed"].State) != "its sound" {
+		t.Errorf("the state should be in the library and taken up: %v %v", probs, a.songPlugs)
+	}
+	if err := os.WriteFile(soundfile.Path(a.setFile), []byte("mix dexed level 0.3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.pollSound(time.Now().Add(2 * soundEvery))
+	os.Remove(soundfile.Path(a.setFile))
+	a.pollSound(time.Now().Add(4 * soundEvery))
+	if _, still := a.startMix["dexed"]; still || !strings.Contains(a.status, "the sound file is gone") {
+		t.Errorf("its mix should go with it: %v %q", a.startMix, a.status)
+	}
+}

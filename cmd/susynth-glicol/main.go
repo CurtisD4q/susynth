@@ -410,6 +410,11 @@ func check(args []string) int {
 			}
 			code = sound.Merge(code, glicol.CommentMark)
 		}
+		if serr == nil { // what is heard that neither the set nor its sound file names
+			for _, text := range unnamed(paths.Expand(set), sound) {
+				soundProbs = append(soundProbs, checkProblem{0, "note", text})
+			}
+		}
 		notes := seq.Check(code)
 		for i := range notes {
 			notes[i].Line, notes[i].Text = place(notes[i].Line, notes[i].Text)

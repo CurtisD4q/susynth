@@ -386,10 +386,6 @@ func (a *App) setControl(plug string, c plugin.Param, v float64) {
 	} else if worded {
 		words = "changed" // its own words for the new value are on their way: not 0.16129 for "5"
 	}
-	if a.codeFollows(plug, c.Name, v) {
-		a.say(fmt.Sprintf("%s: %s %s — its // set line says so now", plug, c.Name, words), false)
-		return
-	}
 	if a.unkept == nil {
 		a.unkept = map[string]float64{}
 	}
@@ -628,7 +624,7 @@ func (d *plugDraw) control(x, y, w, i int, on bool) {
 	}
 	mark := ""
 	if d.coded != nil && d.coded(i) {
-		mark = " //" // the code sets it: turning it rewrites that line
+		mark = " //" // the code sets it: k rewrites that line with a turn
 	}
 	if mv := a.moveMark(d.name, p, v); mv != "" {
 		mark += " " + mv // and moves it later: by how much, at which beat
@@ -859,6 +855,8 @@ func (a *App) plugPanelKey(k key) {
 		a.auditionPlug(name)
 	case isRune('k'):
 		a.keepPlugControls(name)
+	case isRune('K'):
+		a.keepPlugState(name)
 	case isRune('t'):
 		a.choosePlugKind(name, m)
 	case isRune('z'), isRune('Z'):

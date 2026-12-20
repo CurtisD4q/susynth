@@ -103,8 +103,8 @@ func TestCompressorSketch(t *testing.T) {
 	}
 }
 
-// A control a // set line sets is marked, and turning it rewrites the
-// line, so the code says what is heard.
+// A control a // set line sets is marked, and keeping a turn of it
+// rewrites the line, so the code says what is heard.
 func TestControlsFollowTheCode(t *testing.T) {
 	a, f := synthy(t)
 	a.ed.SetText("// lead plays Synthy\n// set \"Synthy\" \"Resonance\" 0.2\nlead: seq 60")
@@ -115,13 +115,18 @@ func TestControlsFollowTheCode(t *testing.T) {
 	}
 	onControl(t, a, "Resonance")
 	a.plugKey(rk('+'))
-	if !strings.Contains(a.ed.Text(), `// set "Synthy" "Resonance" 0.22`) || lastSet(f) != "Synthy Resonance=0.22" {
-		t.Errorf("turning it should rewrite its line: %v\n%s", f.sets, a.ed.Text())
+	if strings.Contains(a.ed.Text(), "0.22") || lastSet(f) != "Synthy Resonance=0.22" {
+		t.Errorf("a turn is heard at once and written when kept: %v\n%s", f.sets, a.ed.Text())
+	}
+	a.plugKey(rk('k'))
+	if !strings.Contains(a.ed.Text(), `// set "Synthy" "Resonance" 0.22`) || a.unkeptOf("Synthy") != 0 {
+		t.Errorf("k should rewrite its line in the set: %q\n%s", a.status, a.ed.Text())
 	}
 	onControl(t, a, "Glide")
 	a.plugKey(rk('+'))
-	if strings.Contains(a.ed.Text(), "Glide") {
-		t.Errorf("a control with no line is not written into the code:\n%s", a.ed.Text())
+	a.plugKey(rk('k')) // the set has no file: no sound file to keep it in
+	if strings.Contains(a.ed.Text(), "Glide") || !strings.Contains(a.status, "save the set first") {
+		t.Errorf("a control with no line is not written into the code: %q\n%s", a.status, a.ed.Text())
 	}
 }
 

@@ -788,7 +788,7 @@ they do not give themselves. A control the set sets with a
 .B // set
 line is marked
 .BR // ,
-and turning it rewrites that line.
+and keeping a turn of it rewrites that line.
 .B c
 takes hold of a curve (the arrows and the mouse move its handles),
 .B a
@@ -798,7 +798,11 @@ bypasses an effect by putting
 .B off
 on the end of its through line, and
 .B k
-keeps turned controls in the set's sound file. CLAP plug-ins are looked for
+keeps turned controls in the set's sound file
+.RB ( K
+its whole sound, as a state in the library).
+.B check
+notes what is heard only because the state file says so. CLAP plug-ins are looked for
 in
 .I ~/.clap
 and

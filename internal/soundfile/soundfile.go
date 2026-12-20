@@ -728,3 +728,8 @@ func PutLFO(text, plug, control, line string) string {
 	}
 	return strings.Join(keep, "\n") + "\n"
 }
+
+// PutState is text with plug given a state kept in the library.
+func PutState(text, plug, lib string) string {
+	return put(text, fmt.Sprintf("state %q %s", plug, lib), func(l string) bool { return quoted(l, "state", plug) })
+}

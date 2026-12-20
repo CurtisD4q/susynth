@@ -1315,10 +1315,9 @@ line already or has not been saved.
 The moves are edited on the automation page.
 
 **In step with the code.** A control your set sets with a `// set` line is marked `//`, and
-its knob is drawn in the code's comment colour. Turning it there rewrites that line, so the
-code says what you hear (`^Z` takes the turns back together); a control with no line is kept
-with the set's sound as before. The other way round, running the set sets the controls its
-lines name, and the page shows them.
+its knob is drawn in the code's comment colour. A turn of it is heard at once, and `k`
+rewrites that line, so the code says what you hear. The other way round, running the set
+sets the controls its lines name, and the page shows them.
 
 ![A compressor's controls: threshold, ratio, attack, release, make-up gain and knee in the Play strip, the rest in groups made from their names](screenshots/plugin-controls.png)
 
@@ -1404,15 +1403,25 @@ file presets/Deep Sub.fxp 9f2c41d07ab3e655
 **Keeping what your hands change.** A control you turn, a preset you try and a fader you
 move are heard at once, and go into the sound file when you keep them:
 
-* `k` on a plug-in's controls keeps the controls turned since as `set` lines. The header
-  says how many turns are not kept yet. A control your set's own code sets is not among
-  them: turning it rewrites its line in the set.
+* `k` on a plug-in's controls keeps the controls turned since. The header says how many
+  turns are not kept yet. A control your set's own code sets has its `// set` line in the
+  set rewritten; the others become `set` lines in the sound file.
+* `K` there keeps the plug-in's whole sound as it is now, what its controls do not hold
+  with the rest (a patch built inside it): a state in the library, named in the sound file
+  with its fingerprint. Each keeping is a file of its own.
 * `k` on a plug-in's presets keeps the preset under the cursor as `preset "Plug-in" …`. One
   that is a file is copied into the library and named from there (`lib:presets/…`) with its
   fingerprint, so the song has it wherever it goes; one inside the plug-in is named. The
   preset goes on whichever line plays the plug-in, in the set or the sound file.
 * `K` on the Mixer keeps the mix as `mix` lines (`k` still keeps it under a name to go back
   to).
+
+**What the code does not name.** Saving a set (`^S`) still writes its state file, with the
+mix as it stands and the sound of any plug-in touched by hand, so nothing is lost between
+sessions. `check` says, as a note, what is heard only because the state file says so: a mix
+there that the sound file does not have, and a plug-in's sound with no `state` line. A
+plug-in never touched by hand has nothing saved: it is what the code makes it. A sound file
+taken away while its set is open takes its mix with it.
 
 **Packs carry it.** `Alt+P` packs the sound file and the library files it names with the
 set; opening a pack puts them back, and a library file of yours with the same name and

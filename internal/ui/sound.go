@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plughost"
+	"github.com/susynth/susynth-glicol/internal/songstate"
 	"github.com/susynth/susynth-glicol/internal/soundfile"
 )
 
@@ -129,8 +131,12 @@ func (a *App) pollSound(now time.Time) {
 	if stamp == a.soundAt && ok == (a.sound != nil || a.soundAt != soundStamp{}) {
 		return
 	}
+	had := a.sound
 	a.loadSound(true)
 	a.soundSeen = now
+	if had != nil && a.sound == nil && !ok { // taken away: its mix goes with it
+		a.unmixSound(had)
+	}
 	if a.lastRunText != "" && a.playing() {
 		a.give(a.lastRunText, 0, false)
 		a.say("the sound file changed: it is heard on the next bar", false)
@@ -185,9 +191,9 @@ func (a *App) unkeptOf(plug string) int {
 	return n
 }
 
-// keepPlugControls keeps the controls of plug turned by hand, each as a
-// set line in the sound file. Those the set's own code sets are there
-// already (turning one rewrites its line).
+// keepPlugControls keeps the controls of plug turned by hand: one the
+// set's own code sets has its line in the set rewritten, and the others
+// become set lines in the sound file.
 func (a *App) keepPlugControls(plug string) {
 	m := a.plugModel(plug)
 	coded := a.codedSets(plug)
@@ -195,29 +201,80 @@ func (a *App) keepPlugControls(plug string) {
 		name string
 		v    float64
 	}
-	var turns []turn
+	var inSet, inSound []turn
 	for _, p := range m.params {
 		v, ok := a.unkept[unkeptKey(plug, p.Name)]
-		if _, inCode := coded[strings.ToLower(p.Name)]; ok && !inCode {
-			turns = append(turns, turn{p.Name, v})
+		if !ok {
+			continue
+		}
+		if _, is := coded[strings.ToLower(p.Name)]; is {
+			inSet = append(inSet, turn{p.Name, v})
+		} else {
+			inSound = append(inSound, turn{p.Name, v})
 		}
 	}
-	if len(turns) == 0 {
+	if len(inSet)+len(inSound) == 0 {
 		a.say(plug+": nothing turned since it was last kept", false)
 		return
 	}
-	if !a.editSound(func(text string) (string, error) {
-		for _, t := range turns {
+	if len(inSound) > 0 && !a.editSound(func(text string) (string, error) {
+		for _, t := range inSound {
 			text = soundfile.PutSet(text, plug, t.name, t.v)
 		}
 		return text, nil
 	}) {
 		return
 	}
-	for _, t := range turns {
+	for _, t := range inSet {
+		a.codeFollows(plug, t.name, t.v)
+	}
+	for _, t := range append(inSet, inSound...) {
 		delete(a.unkept, unkeptKey(plug, t.name))
 	}
-	a.say(fmt.Sprintf("%s: %s kept in %s", plug, countOf(len(turns), "control"), filepath.Base(soundfile.Path(a.setFile))), false)
+	var where []string
+	if len(inSet) > 0 {
+		where = append(where, countOf(len(inSet), "line")+" of the set")
+	}
+	if len(inSound) > 0 {
+		where = append(where, filepath.Base(soundfile.Path(a.setFile)))
+	}
+	a.say(fmt.Sprintf("%s: %s kept in %s", plug, countOf(len(inSet)+len(inSound), "control"), strings.Join(where, " and ")), false)
+}
+
+// keepPlugState keeps the whole of plug's sound as it is now, what its
+// controls do not hold with the rest (a patch built inside it), as a
+// state in the library that the sound file names. Each keeping is a file
+// of its own, named with its fingerprint.
+func (a *App) keepPlugState(plug string) {
+	if a.setFile == "" {
+		a.say("save the set first (^S): its sound file is kept beside it", true)
+		return
+	}
+	var saved plughost.Saved
+	found := false
+	for name, s := range a.plugs.Save() {
+		if strings.EqualFold(name, plug) {
+			saved, found = s, true
+		}
+	}
+	js, err := json.Marshal(saved)
+	if !found || len(saved.State) == 0 || err != nil {
+		a.say(plug+" gave no state to keep", true)
+		return
+	}
+	base := strings.TrimSuffix(filepath.Base(a.setFile), filepath.Ext(a.setFile))
+	lib := "states/" + soundfile.LibName(base+"-"+plughost.BaseName(plug)+"-"+soundfile.Fingerprint(js)[:6]) + ".state"
+	print, err := soundfile.Keep(lib, js)
+	if err != nil {
+		a.say("not kept: "+err.Error(), true)
+		return
+	}
+	if !a.editSound(func(text string) (string, error) {
+		return soundfile.PutFile(soundfile.PutState(text, plug, lib), lib, print), nil
+	}) {
+		return
+	}
+	a.say(fmt.Sprintf("%s: its whole sound is kept in the library as %s, and named in %s", plug, lib, filepath.Base(soundfile.Path(a.setFile))), false)
 }
 
 func countOf(n int, what string) string {
@@ -283,3 +340,39 @@ func (a *App) keepMixInSound() {
 
 // playing says whether a set is running.
 func (a *App) playing() bool { return a.seq != nil && a.seq.Running() }
+
+// unmixSound takes a sound file's mix away again: the chains and master
+// controls it set go back to where the set's state file has them, or to
+// where a track starts.
+func (a *App) unmixSound(had *soundfile.File) {
+	if len(had.Master)+len(had.Tracks) == 0 {
+		return
+	}
+	var base songstate.Mix
+	if m, err := songstate.StartMix(a.setFile); err == nil && m != nil {
+		base = *m
+	}
+	back := engine.MixSnapshot{Master: engine.MixerSet{}, Tracks: map[string]engine.TrackMix{}}
+	def := engine.DefaultMixer.Controls()
+	for k := range had.Master {
+		if v, ok := base.Master[k]; ok {
+			back.Master[k] = v
+		} else {
+			back.Master[k] = def[k]
+		}
+	}
+	start := maps.Clone(a.startMix)
+	for name := range had.Tracks {
+		if t, ok := base.Tracks[name]; ok {
+			back.Tracks[name] = t
+			start[name] = t
+		} else {
+			back.Tracks[name] = engine.TrackMix{Level: 1}
+			delete(start, name)
+		}
+	}
+	a.startMix = start
+	a.eng.SetStartMix(start)
+	a.eng.Schedule(back.Hits(a.eng.Rendered())...)
+	a.say("the sound file is gone: the mix is as the set's state has it", false)
+}

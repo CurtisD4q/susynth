@@ -65,7 +65,8 @@ func (a *App) stateNow(setPath string) *songstate.State {
 	// set was saved before its plug-ins had loaded
 	st.Plugins = a.songPlugs
 	if a.plugs != nil {
-		if saved := a.plugs.Save(); len(saved) > 0 || a.plugTouched {
+		// one never touched by hand is what the code makes it: nothing to keep
+		if saved := a.plugs.Save(); a.plugTouched {
 			st.Plugins = saved
 		}
 	}
