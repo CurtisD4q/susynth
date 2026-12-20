@@ -1258,6 +1258,16 @@ distortion's curve, a chorus's LFO. A plug-in can't hand over its own drawings, 
 a sketch: a standard shape put through the values its controls show (`24 ms`, `523 Hz`,
 `4:1`). The curves are drawn in braille in the theme's colours; `v` hides the face.
 
+A gate, an expander and a limiter are kinds of their own, each with its own curve: a gate's
+step down under its threshold by its range, an expander's slope under (or, upward, over) its
+threshold, and a limiter's flat top at its ceiling. A synth's or an oscillator's **waveform**
+is drawn where a control names it (saw, square with its width, triangle, sine, noise). An
+equaliser's **shelves and cuts** are drawn as what they are, from a band's type (`Hi-shelf`,
+`Lo-pass`, `Notch`) or its name (`Frequency L`, `Low Cut`), and a filter set to a shelf, a
+bell or a notch is drawn as one. A delay that **follows the tempo** says so, with the note's
+length and its time at the set's tempo when its control names a note (`1/8`), and its handle
+then moves that control.
+
 **Taking hold of a curve.** `c` puts the cursor on a curve's first handle (the envelope's
 attack, the filter's cutoff, an EQ band, a compressor's threshold): `←` `→` and `↑` `↓` turn
 the controls behind it, `Tab` goes to the next handle, `c` or `Esc` lets go. With the mouse,

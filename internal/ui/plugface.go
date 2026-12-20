@@ -165,6 +165,7 @@ type faceCtx struct {
 	m    *plugModel
 	val  func(i int) float64
 	text func(i int, v float64) (string, bool) // the plug-in's words for a value
+	bpm  float64                               // the tempo, for times that follow it (0: not known)
 }
 
 // role is the control whose name has one of words, in the order given,
@@ -278,12 +279,23 @@ func (c faceCtx) sketches() []sketch {
 	case "synth", "sampler", "FM synth", "drum machine":
 		add(c.envelope())
 		add(c.filter())
+		add(c.wave())
 	case "filter":
 		add(c.filter())
 	case "EQ":
-		add(c.eq())
+		if s, ok := c.eq(); ok {
+			out = append(out, s)
+		} else {
+			add(c.filter()) // one band, with no number to its name
+		}
 	case "dynamics":
 		add(c.dynamics())
+	case "gate":
+		add(c.gate())
+	case "expander":
+		add(c.expander())
+	case "limiter":
+		add(c.limiter())
 	case "reverb":
 		add(c.reverb())
 	case "delay":
@@ -294,6 +306,7 @@ func (c faceCtx) sketches() []sketch {
 		add(c.modulation())
 	default:
 		add(c.envelope())
+		add(c.wave())
 	}
 	return out
 }
@@ -375,8 +388,12 @@ func (c faceCtx) filter() (sketch, bool) {
 	if it := c.role([]string{"filter", "vcf"}, "type", "mode"); it >= 0 {
 		if sh := c.m.shapes[c.m.params[it].ID]; len(sh.Options) > 0 {
 			l := strings.ToLower(sh.Options[sh.Nearest(c.val(it))].Label)
+			// a shelf, a bell or a notch: drawn as an EQ's band is
+			if shape, ok := bandShape(l); ok && (shape == bandLowShelf || shape == bandHighShelf || shape == bandBell || shape == bandNotch) {
+				return c.shelf(shape, ic, ir, fc), true
+			}
 			switch {
-			case strings.Contains(l, "high") || strings.Contains(l, "hp"):
+			case strings.Contains(l, "high") || strings.Contains(l, "hp") || strings.Contains(l, "hi-pass"):
 				kind = "high-pass"
 			case strings.Contains(l, "band") || strings.Contains(l, "bp"):
 				kind = "band-pass"
@@ -408,53 +425,121 @@ func (c faceCtx) filter() (sketch, bool) {
 		handles: []handle{{name: "cutoff and resonance", x: hx, y: hy, cx: ic, cy: ir}}}, true
 }
 
-// eq is the sum of an EQ's bands, each a bell at its frequency, gain and
-// width: the controls whose names share a band's number.
+// shelf is a filter that is a shelf, a bell or a notch at fc: its gain is
+// the control named gain, and its handle moves both.
+func (c faceCtx) shelf(shape string, ic, ir int, fc float64) sketch {
+	const span = 18.0
+	ig := c.role([]string{"filter"}, "gain", "boost")
+	g := 0.0
+	if ig >= 0 && shape != bandNotch {
+		g = math.Max(-2*span, math.Min(2*span, c.db(ig, -span, span)))
+	}
+	q := 1.0
+	if ir >= 0 {
+		q = 0.4 + 4*c.frac(ir)
+	}
+	var pts [][2]float64
+	for k := 0; k <= 60; k++ {
+		x := float64(k) / 60
+		pts = append(pts, [2]float64{x, (bandGain(shape, xHz(x), fc, g, q) + span) / (2 * span)})
+	}
+	h := handle{name: "frequency and gain", x: hzX(fc), y: (g + span) / (2 * span), cx: ic, cy: ig}
+	title := fmt.Sprintf("%s · %s · %+.3gdB", shape, hzWords(fc), g)
+	if shape == bandNotch {
+		h = handle{name: "frequency and width", x: hzX(fc), y: 0.5, cx: ic, cy: ir}
+		title = fmt.Sprintf("%s · %s", shape, hzWords(fc))
+	}
+	return sketch{title: title, pts: pts, ref: 0.5, handles: []handle{h}}
+}
+
+// hzX is where a frequency falls across 20 Hz to 20 kHz.
+func hzX(f float64) float64 {
+	return math.Max(0, math.Min(1, math.Log(math.Max(f, 20)/20)/math.Log(1000)))
+}
+
+// eq is the sum of an EQ's bands: the controls whose names share a
+// band's number, each band a bell at its frequency, gain and width, or
+// the shelf, cut or notch its type or its name says it is.
 func (c faceCtx) eq() (sketch, bool) {
-	type band struct{ f, g, q int }
-	bands := map[int]*band{}
-	var order []int
+	type band struct {
+		f, g, q, t int
+		shape      string
+	}
+	bands := map[string]*band{}
+	var order []string
 	for i, p := range c.m.params {
 		n := strings.ToLower(p.Name)
-		_, num, _, ok := splitNum(n)
+		key, shape, ok := bandKey(n)
 		if !ok {
 			continue
 		}
-		b := bands[num]
+		b := bands[key]
 		if b == nil {
-			b = &band{-1, -1, -1}
-			bands[num] = b
-			order = append(order, num)
+			b = &band{f: -1, g: -1, q: -1, t: -1, shape: shape}
+			bands[key] = b
+			order = append(order, key)
 		}
 		switch {
+		case hasWord(n, "type"):
+			b.t = i
 		case strings.Contains(n, "freq"):
 			b.f = i
 		case strings.Contains(n, "gain") || strings.Contains(n, "boost"):
 			b.g = i
-		case hasWord(n, "q") || strings.Contains(n, "width") || strings.Contains(n, "bandwidth"):
+		case hasWord(n, "q") || strings.Contains(n, "width") || strings.Contains(n, "bandwidth") || strings.Contains(n, "quality"):
 			b.q = i
+		case (shape == bandLowCut || shape == bandHighCut) && b.f < 0:
+			b.f = i // "Low Cut" alone is its frequency
 		}
 	}
 	const span = 18.0
 	sum := make([]float64, 61)
 	used := 0
 	var hs []handle
-	for _, num := range order {
-		b := bands[num]
-		if b.f < 0 || b.g < 0 {
+	var others []string
+	for _, key := range order {
+		b := bands[key]
+		shape := b.shape
+		if shape == "" {
+			shape = bandBell
+		}
+		if b.t >= 0 {
+			if t, ok := c.text(b.t, c.val(b.t)); ok {
+				if s, ok := bandShape(t); ok {
+					shape = s
+				}
+			}
+		}
+		cut := shape == bandLowCut || shape == bandHighCut || shape == bandNotch || shape == bandPass
+		if shape == bandOff || b.f < 0 || (b.g < 0 && !cut) {
 			continue
 		}
 		used++
-		f0, g := c.in(b.f, "hz", expGuess(20, 20000)), c.in(b.g, "db", linGuess(-span, span))
+		f0 := c.in(b.f, "hz", expGuess(20, 20000))
+		if p := c.m.params[b.f]; p.Min >= 10 && p.Max > 1000 {
+			if _, ok := c.text(b.f, c.val(b.f)); !ok {
+				f0 = c.val(b.f) // its own number is the frequency
+			}
+		}
+		g := 0.0
+		if b.g >= 0 {
+			g = c.db(b.g, -span, span)
+		}
 		q := 1.0
 		if b.q >= 0 {
 			q = 0.4 + 4*c.frac(b.q)
 		}
-		hs = append(hs, handle{name: fmt.Sprintf("band %d", num), x: math.Max(0, math.Min(1, math.Log(math.Max(f0, 20)/20)/math.Log(1000))),
-			y: (g + span) / (2 * span), cx: b.f, cy: b.g})
+		h := handle{name: "band " + key, x: hzX(f0), y: math.Max(0, math.Min(1, (g+span)/(2*span))), cx: b.f, cy: b.g}
+		if shape != bandBell {
+			h.name = shape
+			others = append(others, shape)
+		}
+		if cut {
+			h.y, h.cy = 0.5, b.q
+		}
+		hs = append(hs, h)
 		for k := range sum {
-			o := math.Log2(xHz(float64(k)/60) / f0)
-			sum[k] += g * math.Exp(-o*o*q*q*1.5)
+			sum[k] += bandGain(shape, xHz(float64(k)/60), f0, g, q)
 		}
 	}
 	if used == 0 {
@@ -464,7 +549,11 @@ func (c faceCtx) eq() (sketch, bool) {
 	for k, db := range sum {
 		pts[k] = [2]float64{float64(k) / 60, (db + span) / (2 * span)}
 	}
-	return sketch{title: fmt.Sprintf("EQ · %d bands · ±%gdB", used, span), pts: pts, ref: 0.5, handles: hs}, true
+	title := fmt.Sprintf("EQ · %d bands · ±%gdB", used, span)
+	if len(others) > 0 && len(others) <= 2 {
+		title = fmt.Sprintf("EQ · %d bands · %s · ±%gdB", used, strings.Join(others, ", "), span)
+	}
+	return sketch{title: title, pts: pts, ref: 0.5, handles: hs}, true
 }
 
 // dynamics is a compressor's transfer: level in, from -60 dB to 0, to
@@ -542,6 +631,23 @@ func (c faceCtx) delay() (sketch, bool) {
 		return sketch{}, false
 	}
 	t := math.Max(0.01, c.in(it, "s", linGuess(0.05, 1.5)))
+	// in time with the tempo: its time is a note's length, and the handle
+	// moves the control that says which
+	every := "every " + secsWords(t)
+	if ctl, beats, named, on := c.synced(); on {
+		every = "in time with the tempo"
+		if named && c.bpm > 0 {
+			t = beats * 60 / c.bpm
+			w, _ := c.text(ctl, c.val(ctl))
+			every = fmt.Sprintf("%s · %s at %.0f bpm", strings.TrimSpace(w), secsWords(t), c.bpm)
+		} else if named {
+			w, _ := c.text(ctl, c.val(ctl))
+			every = strings.TrimSpace(w) + " of the tempo"
+		}
+		if ctl >= 0 {
+			it = ctl
+		}
+	}
 	fb := 0.4
 	ifb := c.role(nil, "feedback", "fb", "repeats")
 	if ifb >= 0 {
@@ -552,7 +658,7 @@ func (c faceCtx) delay() (sketch, bool) {
 	for k := 1; k <= n; k++ {
 		pts = append(pts, [2]float64{float64(k) / float64(n+1), 0.85 * math.Pow(fb, float64(k-1))})
 	}
-	return sketch{title: fmt.Sprintf("echoes · every %s · feedback %d%%", secsWords(t), int(math.Round(fb*100))), pts: pts, bars: true, ref: -1,
+	return sketch{title: fmt.Sprintf("echoes · %s · feedback %d%%", every, int(math.Round(fb*100))), pts: pts, bars: true, ref: -1,
 		handles: []handle{{name: "time and feedback", x: 2 / float64(n+1), y: 0.85 * fb, cx: it, cy: ifb}}}, true
 }
 
@@ -693,7 +799,7 @@ func (a *App) drawFace(f *frame, y, w int, m *plugModel, c faceCtx, cur int, cod
 
 // faceOf is what a face reads a plug-in's controls through.
 func (a *App) faceOf(name string, m *plugModel, val func(i int) (float64, bool)) faceCtx {
-	return faceCtx{m: m,
+	return faceCtx{m: m, bpm: a.eng.BPM(),
 		val: func(i int) float64 { v, _ := val(i); return v },
 		text: func(i int, v float64) (string, bool) {
 			p := m.params[i]

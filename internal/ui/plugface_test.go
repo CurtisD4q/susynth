@@ -122,3 +122,75 @@ func TestControlsFollowTheCode(t *testing.T) {
 		t.Errorf("a control with no line is not written into the code:\n%s", a.ed.Text())
 	}
 }
+
+// sketchOf is a face over controls whose values are said in words.
+func sketchOf(kind string, names []string, words ...string) faceCtx {
+	m := &plugModel{kind: kind, params: params(names...)}
+	return faceCtx{m: m, bpm: 120, val: func(int) float64 { return 1 },
+		text: func(i int, _ float64) (string, bool) { return words[i], words[i] != "" }}
+}
+
+// A gate, an expander and a limiter each have their own transfer curve.
+func TestGateExpanderLimiterSketches(t *testing.T) {
+	out := func(s sketch, in float64) float64 { return s.pts[int((in+60)*2)][1]*60 - 60 }
+	g, ok := sketchOf("gate", []string{"Threshold", "Range"}, "-20 dB", "-30 dB").gate()
+	if !ok || math.Abs(out(g, -10)+10) > 1e-9 || math.Abs(out(g, -25)+55) > 1e-9 {
+		t.Errorf("a gate passes over its threshold and turns down under it: %v %v", out(g, -10), out(g, -25))
+	}
+	e, ok := sketchOf("expander", []string{"Threshold", "Ratio"}, "-20 dB", "2:1").expander()
+	if !ok || math.Abs(out(e, -10)+10) > 1e-9 || math.Abs(out(e, -30)+40) > 1e-9 {
+		t.Errorf("an expander doubles the fall under its threshold: %v %v", out(e, -10), out(e, -30))
+	}
+	l, ok := sketchOf("limiter", []string{"Threshold", "Output Ceiling"}, "-12 dB", "-1 dB").limiter()
+	if !ok || math.Abs(out(l, 0)+1) > 1e-9 || math.Abs(out(l, -20)+9) > 1e-9 {
+		t.Errorf("a limiter stops at its ceiling: %v %v", out(l, 0), out(l, -20))
+	}
+	for _, s := range []sketch{g, e, l} {
+		if len(s.handles) == 0 {
+			t.Errorf("%s has nothing to take hold of", s.title)
+		}
+	}
+}
+
+// An oscillator's waveform is drawn from the name its control gives it.
+func TestWaveSketch(t *testing.T) {
+	s, ok := sketchOf("synth", []string{"LFO Wave", "Osc Waveform", "Pulse Width"}, "Sine", "Square", "").wave()
+	if !ok || s.title != "wave · square · 95% up" || s.handles[0].cx != 1 || s.handles[0].cy != 2 {
+		t.Errorf("the oscillator's wave, not the LFO's: %q %+v", s.title, s.handles)
+	}
+	if _, ok := sketchOf("synth", []string{"Wave"}, "Wavetable 7").wave(); ok {
+		t.Error("a wave with no name it knows is not drawn")
+	}
+}
+
+// An EQ's shelves and cuts are told from a band's type or its name.
+func TestShelvesAndCuts(t *testing.T) {
+	c := sketchOf("EQ", []string{"Frequency 1", "Gain 1", "Filter type 1", "Frequency L", "Boost/Cut L", "Low Cut"},
+		"1000 Hz", "6 dB", "Hi-shelf", "100 Hz", "-6 dB", "40 Hz")
+	s, ok := c.eq()
+	if !ok || s.title != "EQ · 3 bands · ±18dB" || len(s.handles) != 3 {
+		t.Fatalf("three bands: %q %+v", s.title, s.handles)
+	}
+	db := func(k int) float64 { return s.pts[k][1]*36 - 18 }
+	if db(60) < 5.5 || db(10) > -4 || db(0) > -12 { // 20 kHz on the high shelf; 63 Hz on the low one; 20 Hz cut as well
+		t.Errorf("shelves and a cut: %v %v %v", db(60), db(10), db(0))
+	}
+	if h := s.handles[2]; h.name != "low cut" || h.cx != 5 || h.cy != -1 {
+		t.Errorf("a cut's handle moves its frequency: %+v", h)
+	}
+}
+
+// A delay that follows the tempo says the note it keeps and how long that
+// is, and its handle moves the note.
+func TestSyncedDelaySketch(t *testing.T) {
+	c := sketchOf("delay", []string{"Time", "Feedback", "Sync", "Division"}, "300 ms", "50 %", "", "1/8")
+	c.m.params[2].Max = 1
+	s, ok := c.delay()
+	if !ok || s.title != "echoes · 1/8 · 250ms at 120 bpm · feedback 50%" || s.handles[0].cx != 3 {
+		t.Errorf("in time: %q %+v", s.title, s.handles)
+	}
+	c.val = func(i int) float64 { return 0 } // the switch off
+	if s, _ := c.delay(); s.title != "echoes · every 300ms · feedback 50%" || s.handles[0].cx != 0 {
+		t.Errorf("free: %q %+v", s.title, s.handles)
+	}
+}

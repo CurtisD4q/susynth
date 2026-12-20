@@ -58,7 +58,9 @@ func TestClassify(t *testing.T) {
 		{"A Sampler", true, []string{"Instrument", "Sampler"}, nil, "sampler"},
 		{"Dragonfly Hall Reverb", false, []string{"audio-effect", "reverb", "stereo"}, nil, "reverb"},
 		{"Compressor Stereo", false, []string{"audio-effect", "compressor"}, nil, "dynamics"},
-		{"Gate Stereo", false, []string{"audio-effect", "stereo"}, nil, "dynamics"},         // by its name
+		{"Gate Stereo", false, []string{"audio-effect", "stereo"}, nil, "gate"},             // by its name
+		{"Expander Mono", false, []string{"audio-effect", "mono"}, nil, "expander"},         // by its name
+		{"ZaMaximX2", false, []string{"audio-effect", "limiter", "stereo"}, nil, "limiter"}, // by what it says
 		{"Clipper Stereo", false, []string{"audio-effect", "mastering"}, nil, "distortion"}, // by its name
 		{"Parametric Equalizer x8", false, []string{"audio-effect", "equalizer"}, nil, "EQ"},
 		{"A VST3 EQ", false, []string{"Fx", "EQ"}, nil, "EQ"},
