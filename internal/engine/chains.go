@@ -503,6 +503,9 @@ func (e *Engine) chainsThroughPlugins(names []string, bufs [][]float32, sfz map[
 				buf[i] = bufs[c][i] * chainScale
 			}
 		}
+		if e.playsInstrument(name) {
+			e.recordInstrument(name, buf, n) // a bounce of it: before its effects, as Glicol's is
+		}
 		if keys[name] {
 			e.keepKey(name, buf)
 		}

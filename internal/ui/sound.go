@@ -376,3 +376,50 @@ func (a *App) unmixSound(had *soundfile.File) {
 	a.eng.Schedule(back.Hits(a.eng.Rendered())...)
 	a.say("the sound file is gone: the mix is as the set's state has it", false)
 }
+
+// mixUnkept says whether the mix as it stands is not the sound file's: a
+// fader, a mute, a filter or a master control moved and not kept.
+func (a *App) mixUnkept() bool {
+	var master engine.MixerSet
+	var tracks map[string]engine.TrackMix
+	if a.sound != nil {
+		master, tracks = a.sound.Master, a.sound.Tracks
+	}
+	def := engine.DefaultMixer.Controls()
+	for c, v := range a.eng.Mixer().Controls() {
+		want := def[c]
+		if hv, ok := master[c]; ok {
+			want = hv
+		}
+		if num(v) != num(want) {
+			return true
+		}
+	}
+	for name, t := range a.eng.TrackMixes() {
+		want := engine.TrackMix{Level: 1}
+		if ht, ok := tracks[name]; ok {
+			want = ht
+		}
+		if num(t.Level) != num(want.Level) || t.Mute != want.Mute || t.Filter != want.Filter {
+			return true
+		}
+	}
+	return false
+}
+
+// unkeptSaid is what a save says of what is heard and not kept in the
+// code: the state file has it, so nothing is lost, but the set and its
+// sound file do not say it. "" when all is kept.
+func (a *App) unkeptSaid() string {
+	var what []string
+	if n := len(a.unkept); n > 0 {
+		what = append(what, countOf(n, "turned control")+" (k on the plug-in keeps them)")
+	}
+	if a.mixUnkept() {
+		what = append(what, "the mix (K on the Mixer keeps it)")
+	}
+	if len(what) == 0 {
+		return ""
+	}
+	return " · only in the state file, not in the code: " + strings.Join(what, ", and ")
+}

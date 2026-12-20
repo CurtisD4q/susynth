@@ -127,3 +127,31 @@ func TestKeepAWholeSoundAndLoseASoundFile(t *testing.T) {
 		t.Errorf("its mix should go with it: %v %q", a.startMix, a.status)
 	}
 }
+
+// Saving says what is heard and not kept in the code.
+func TestSaveSaysWhatIsNotKept(t *testing.T) {
+	a, _ := plugApp(t)
+	a.ed.SetText("// dexed plays Dexed\ndexed: seq 60")
+	a.saveSet("notkept") // the desk's faders have been moved: the mix is not kept
+	if strings.Contains(a.status, "turned control") || !strings.Contains(a.status, "the mix (K on the Mixer keeps it)") {
+		t.Errorf("nothing was turned, and the mix was moved: %q", a.status)
+	}
+	a.keepMixInSound()
+	a.saveSet("notkept")
+	if strings.Contains(a.status, "only in the state file") {
+		t.Errorf("the mix is kept: %q", a.status)
+	}
+	a.gotoPage(pagePlugins)
+	a.openPlug(nil, "Dexed")
+	onControl(t, a, "Resonance")
+	a.plugKey(rk('+'))
+	a.saveSet("notkept")
+	if !strings.Contains(a.status, "1 turned control (k on the plug-in keeps them)") {
+		t.Errorf("a turn not kept should be said on saving: %q", a.status)
+	}
+	a.plugKey(rk('k'))
+	a.saveSet("notkept")
+	if strings.Contains(a.status, "only in the state file") {
+		t.Errorf("kept: %q", a.status)
+	}
+}

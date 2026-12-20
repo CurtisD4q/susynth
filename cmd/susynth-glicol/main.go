@@ -41,7 +41,7 @@ const usage = `susynth-glicol — live-code music in your terminal, in Glicol
 usage:
   susynth-glicol [flags] [set.glicol]       open the live editor
   susynth-glicol render [flags] set.glicol  render a set to a WAV file, no sound device needed
-  susynth-glicol check [-listen] [-json] set.glicol...
+  susynth-glicol check [-listen] [-json] [-strict] set.glicol...
                                             report what Glicol would refuse; with several sets
                                             or a folder, each one, then how many play
   susynth-glicol midi [flags] set.glicol    write the notes a set's seqs play to a MIDI file
@@ -341,6 +341,7 @@ func check(args []string) int {
 	listen := fs.Bool("listen", false, "also play each set, and count a silent one as not playing")
 	fetch := fs.Bool("fetch", false, "let the sets fetch the samples they ask for from the web")
 	asJSON := fs.Bool("json", false, "say what was found as JSON, for a program to read")
+	strict := fs.Bool("strict", false, "a set fails when something heard is named by neither the set nor its sound file (it is only in the state file)")
 	fs.Parse(args)
 	live.AllowAnyHost(*fetch)
 	args = fs.Args()
@@ -412,8 +413,12 @@ func check(args []string) int {
 			code = sound.Merge(code, glicol.CommentMark)
 		}
 		if serr == nil { // what is heard that neither the set nor its sound file names
+			kind := "note"
+			if *strict {
+				kind = "error"
+			}
 			for _, text := range unnamed(paths.Expand(set), sound) {
-				soundProbs = append(soundProbs, checkProblem{0, "note", text})
+				soundProbs = append(soundProbs, checkProblem{0, kind, text})
 			}
 		}
 		notes := seq.Check(code)
@@ -531,6 +536,7 @@ func render(args []string) int {
 	master := fs.String("master", "", "the loudness to master to, in LUFS, or off (default: as the set's // master says)")
 	levels := fs.Bool("levels", false, "say how loud each track was in each section")
 	asJSON := fs.Bool("json", false, "say what was written as JSON, for a program to read")
+	strict := fs.Bool("strict", false, "render nothing if something heard is named by neither the set nor its sound file (it is only in the state file)")
 	fs.Parse(args)
 	live.AllowAnyHost(*fetch)
 	if fs.NArg() != 1 || *secs <= 0 || *secs > 3600 || (*raw && (*stems || *levels || *asJSON)) || (*asJSON && *stems) {
@@ -541,6 +547,20 @@ func render(args []string) int {
 	code, ok := readSet(in)
 	if !ok {
 		return 1
+	}
+	if *strict { // a script's render: only what the code names may be heard
+		sound, err := soundfile.For(paths.Expand(in))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "susynth-glicol: the set's sound file was not read:", err)
+			return 1
+		}
+		if not := unnamed(paths.Expand(in), sound); len(not) > 0 {
+			for _, text := range not {
+				fmt.Fprintf(os.Stderr, "%s: %s\n", in, text)
+			}
+			fmt.Fprintln(os.Stderr, "susynth-glicol: nothing was rendered (-strict)")
+			return 1
+		}
 	}
 	if *out == "" {
 		*out = in[:len(in)-len(filepath.Ext(in))] + ".wav"

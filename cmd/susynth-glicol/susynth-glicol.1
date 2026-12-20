@@ -802,7 +802,10 @@ keeps turned controls in the set's sound file
 .RB ( K
 its whole sound, as a state in the library).
 .B check
-notes what is heard only because the state file says so. CLAP plug-ins are looked for
+notes what is heard only because the state file says so.
+With
+.B \-strict
+check fails such a set, and render renders nothing of it. CLAP plug-ins are looked for
 in
 .I ~/.clap
 and

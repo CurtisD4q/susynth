@@ -1458,7 +1458,9 @@ mix as it stands and the sound of any plug-in touched by hand, so nothing is los
 sessions. `check` says, as a note, what is heard only because the state file says so: a mix
 there that the sound file does not have, and a plug-in's sound with no `state` line. A
 plug-in never touched by hand has nothing saved: it is what the code makes it. A sound file
-taken away while its set is open takes its mix with it.
+taken away while its set is open takes its mix with it. Saving says so too, when turned
+controls or the mix are not kept. For a script, `check -strict` fails such a set and
+`render -strict` renders nothing of it: only what the set and its sound file name is heard.
 
 **Packs carry it.** `Alt+P` packs the sound file and the library files it names with the
 set; opening a pack puts them back, and a library file of yours with the same name and
@@ -1638,10 +1640,9 @@ pitch or play back with `sp` while the chain itself is changed or taken out of t
 chop: seq 60 _ 72 _ 60 60 _ 67 >> sp \riff >> mul 0.8
 ```
 
-What is recorded is the chain as Glicol makes it: its nodes, with Glicol's own effects
-(`lpf`, `plate`), before its fader, its mute and anything the set puts it `through`. A
-chain that plays a plug-in or an SFZ instrument is recorded as its Glicol synth, not as
-the instrument. The bounce is made again each time the set is started, from its first
+What is recorded is the chain's own sound: its nodes, with Glicol's own effects (`lpf`,
+`plate`), before its fader, its mute and anything the set puts it `through`. A chain that
+plays a plug-in or an SFZ instrument is recorded as that instrument, as you hear it. The bounce is made again each time the set is started, from its first
 bar, and an export or `render` makes it as it goes, so the file has it too.
 
 ### OSC
@@ -2065,8 +2066,7 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 * **Notes played by hand** on Glicol's own synths last as long as the synth's attack and
   decay: Glicol has no key to hold. Four sound at once. A take is written one note to a
   sixteenth, so a chord played into a take keeps its last note.
-* **A bounce** of a chain that plays a plug-in or an SFZ instrument records its Glicol synth,
-  not the instrument; and it is made again each time the set starts.
+* **A bounce** is made again each time the set starts.
 * **Plug-ins:** CLAP on Linux and macOS, VST3 on Linux. A plug-in's own window (its GUI) is
   not opened: it is driven from comments and its page, whose curves are sketches from its
   controls, not the plug-in's own drawings. An instrument is held for its synth's attack and decay,
