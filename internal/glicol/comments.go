@@ -41,6 +41,7 @@ const (
 	KindMidiPlay   Kind = "midiplay"    // control.go
 	KindTag        Kind = "tag"         // master.go
 	KindSecKey     Kind = "seckey"      // song.go
+	KindLevel      Kind = "level"       // moves.go
 )
 
 // Comment is one whole-line comment.
@@ -79,13 +80,18 @@ var commentKinds = []struct {
 	{KindMidiPlay, midiPlayLine},
 	{KindTag, tagLine},
 	{KindSecKey, secKeyLine},
+	{KindLevel, levelLine},
 }
 
 // readComments reads every whole-line comment of lines: said are those
 // that say something, one for each kind a line reads as (a chain called
 // bus makes "// bus sends 0.3 to hall" both a send and a bus); words are
 // the rest.
-func readComments(lines []string) (said, words []Comment) {
+//
+// A line that says nothing as it is, and names several chains before what
+// it says (// c1 c2 c3 sends 0.3 to hall), is read as a line for each of
+// them (ungroup): names are the chains and buses it may name.
+func readComments(lines []string, names map[string]bool) (said, words []Comment) {
 	for i, line := range lines {
 		t := strings.TrimSpace(line)
 		if !strings.HasPrefix(t, "//") {
@@ -100,15 +106,95 @@ func readComments(lines []string) (said, words []Comment) {
 			}
 		}
 		if !is {
+			for _, one := range ungroup(line, names) {
+				for _, k := range commentKinds {
+					if m := k.re.FindStringSubmatch(one); m != nil {
+						said = append(said, Comment{Line: i + 1, Kind: k.kind, Text: strings.TrimSpace(strings.TrimPrefix(one, "//")), m: m})
+						is = true
+					}
+				}
+			}
+		}
+		if !is {
 			words = append(words, Comment{Line: i + 1, Text: text})
 		}
 	}
 	return said, words
 }
 
+// groupLine is a comment that names several chains before what it says of
+// each: a chord's chains, which would else each need the line.
+var groupLine = regexp.MustCompile(`^\s*//\s*((?:~?[a-z][a-z0-9_]*\s+){2,}?)(sends|ducks|plays|through|vel|len|level|swing|humani[sz]e)\b(.*)$`)
+
+// groupNames are the names a comment gives before what it says of each,
+// and the rest of it; none for a line that is not written so.
+func groupNames(line string) (group []string, rest string) {
+	m := groupLine.FindStringSubmatch(line)
+	if m == nil {
+		return nil, ""
+	}
+	return strings.Fields(m[1]), m[2] + m[3]
+}
+
+// ungroup is a comment that names several chains as a comment for each
+// (// c1 c2 sends 0.3 to hall: // c1 sends 0.3 to hall, // c2 sends 0.3
+// to hall), or nil for one that is not such a line. Every name has to be
+// one of names: a line of words (// the bass plays loud) is left as it is.
+func ungroup(line string, names map[string]bool) []string {
+	group, rest := groupNames(line)
+	if len(group) < 2 {
+		return nil
+	}
+	for _, n := range group {
+		if !names[n] {
+			return nil
+		}
+	}
+	out := make([]string, 0, len(group))
+	for _, n := range group {
+		out = append(out, "// "+n+" "+rest)
+	}
+	return out
+}
+
+// groupMistakes say a line that names several chains, all but one of
+// which the code has: the one it has not is most likely misspelt, and the
+// line says nothing as it is.
+func (s *Set) groupMistakes() []Mistake {
+	names := s.names()
+	var out []Mistake
+	for _, c := range s.words {
+		group, _ := groupNames("// " + c.Text)
+		var missing []string
+		for _, n := range group {
+			if !names[n] {
+				missing = append(missing, n)
+			}
+		}
+		if len(group) >= 3 && len(missing) == 1 || len(group) == 2 && len(missing) == 1 && names[group[0]] && strings.ContainsAny(missing[0], "0123456789_") {
+			out = append(out, Mistake{c.Line, "// " + c.Text + " is not read: the code has no chain called " + missing[0]})
+		}
+	}
+	return out
+}
+
+// names are the chains and buses a comment may name.
+func (s *Set) names() map[string]bool {
+	names := map[string]bool{}
+	for _, c := range s.Chains {
+		names[c.Name] = true
+	}
+	for _, line := range s.Lines {
+		if m := busLine.FindStringSubmatch(line); m != nil {
+			names[m[1]] = true
+		}
+	}
+	return names
+}
+
 // kindsOf are the kinds text, a comment without its //, reads as.
 func kindsOf(text string) []Comment {
-	said, _ := readComments([]string{"// " + text})
+	said, _ := readComments([]string{"// " + text}, nil)
 	return said
 }
 
@@ -178,7 +264,7 @@ func (s *Set) understood(text string) bool {
 // come after a chain's name in one.
 var (
 	firstWords  = []string{"bpm", "bpm:", "link", "glicol:", "section", "song", "bus", "move", "set", "record", "fit", "midi", "master", "swing", "humanise", "humanize"}
-	secondWords = []string{"sends", "ducks", "plays", "through", "swing", "humanise", "humanize", "vel", "len", "tempo", "key"}
+	secondWords = []string{"sends", "ducks", "plays", "through", "swing", "humanise", "humanize", "vel", "len", "tempo", "key", "level"}
 )
 
 // How each kind of comment is written, for one that begins as it and does

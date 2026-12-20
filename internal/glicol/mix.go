@@ -61,13 +61,23 @@ func MixOut(code, beside string) string {
 		letters[n] = name // all 26 taken: it keeps its name
 		return name
 	}
-	var out []string
+	var out, lines []string
+	all := Parse(code).names()
 	for _, line := range strings.Split(code, "\n") {
+		if each := ungroup(line, all); each != nil {
+			lines = append(lines, each...) // a line for each chain it names
+			continue
+		}
+		lines = append(lines, line)
+	}
+	for _, line := range lines {
 		switch {
 		case bpmLine.MatchString(line), moveLine.MatchString(line), sectionLine.MatchString(line), songLine.MatchString(line), masterLine.MatchString(line), secTempoLine.MatchString(line), secKeyLine.MatchString(line):
 			continue // the new set's tempo and song are the ones
 		case swingLine.MatchString(line), humaniseLine.MatchString(line):
 			continue // the old set's groove is in its seqs already (Grooved), as it is given
+		case levelLine.MatchString(line):
+			continue // the old set's faders are where they stand, as its moves are left out
 		case velLine.MatchString(line), lenLine.MatchString(line):
 			re := velLine
 			if lenLine.MatchString(line) {

@@ -200,6 +200,11 @@ func (e *Engine) LiveNote(chain string, note, level, seconds float64) bool {
 	return true
 }
 
+// heldBeats is the longest a chain's note is held on its instrument, in
+// beats: sixteen bars. It was a bar, so a closing chord told to ring for
+// two (// keys len 8) was let go after one.
+const heldBeats = 64
+
 // noteEarly is how early a note may come before the section that brings
 // its chain in and still be that section's: Glicol places a step on a
 // whole frame, a few frames off a bar line that is not one (88 bpm), and
@@ -405,7 +410,7 @@ func (e *Engine) chainPluginNote(cn ChainNote, spb float64) {
 	e.number(t)
 	gate := spb / 4
 	if cn.Length > 0 {
-		gate = min(cn.Length*SampleRate, 4*spb)
+		gate = min(cn.Length*SampleRate, heldBeats*spb)
 	}
 	vel := e.chainPlugs[cn.Chain].Velocity
 	if vel <= 0 {
@@ -575,7 +580,7 @@ func (e *Engine) chainSFZNote(cn ChainNote, spb float64) {
 	}
 	held := spb / 4 / SampleRate
 	if cn.Length > 0 {
-		held = min(cn.Length, 4*spb/SampleRate)
+		held = min(cn.Length, heldBeats*spb/SampleRate)
 	}
 	t := e.track(cn.Chain)
 	e.number(t)

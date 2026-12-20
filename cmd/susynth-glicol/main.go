@@ -173,6 +173,15 @@ func main() {
 			for _, b := range banks {
 				fmt.Printf("  %-16s %d file(s), %.1fs\n", b.Name, len(b.Samples), b.Seconds())
 			}
+			own := synth.BuiltinSamples()
+			fmt.Printf("Glicol's own samples, played with no folder (%d): sp \\NAME\n", len(own))
+			for i := 0; i < len(own); i += 6 {
+				fmt.Print(" ")
+				for _, n := range own[i:min(i+6, len(own))] {
+					fmt.Printf(" %-12s", n)
+				}
+				fmt.Println()
+			}
 			fmt.Println("names that Glicol's samples lack, each playing the sample it means (a bank of the same name plays instead):")
 			for _, p := range synth.SampleAliases() {
 				fmt.Printf("  \\%-14s %s\n", p[0], p[1])

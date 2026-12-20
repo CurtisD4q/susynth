@@ -87,8 +87,8 @@ func read(code string) *Set {
 	for i, l := range s.Lines {
 		s.Lines[i] = strings.TrimSuffix(l, "\r")
 	}
-	s.Comments, s.words = readComments(s.Lines)
 	s.readChains()
+	s.Comments, s.words = readComments(s.Lines, s.names())
 	s.readTempo()
 	s.readEngine()
 	s.readSong()

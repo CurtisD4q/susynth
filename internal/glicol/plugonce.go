@@ -26,9 +26,16 @@ type Repeat struct {
 
 // RepeatedPlugs are the lines that name a plug-in an earlier line has,
 // by line.
-func RepeatedPlugs(code string) map[int]Repeat { return Parse(code).repeats() }
+func RepeatedPlugs(code string) map[RepeatKey]Repeat { return Parse(code).repeats() }
 
-func (s *Set) repeats() map[int]Repeat {
+// RepeatKey is a line and the chain or bus it is read for: a line that
+// names several chains (// c1 c2 plays Kars) is read once for each.
+type RepeatKey struct {
+	Line int
+	Name string
+}
+
+func (s *Set) repeats() map[RepeatKey]Repeat {
 	heard := map[string]bool{}
 	for _, n := range s.Heard {
 		heard[n] = true
@@ -64,11 +71,11 @@ func (s *Set) repeats() map[int]Repeat {
 		}
 	}
 	first := map[string]claim{}
-	out := map[int]Repeat{}
+	out := map[RepeatKey]Repeat{}
 	for _, c := range claims {
 		k := strings.ToLower(strings.TrimSpace(c.plugin))
 		if f, had := first[k]; had {
-			out[c.line] = Repeat{Line: c.line, Plugin: c.plugin, First: f.line, Owner: f.owner, Chain: c.chain, Bus: c.bus, Effect: c.effect}
+			out[RepeatKey{c.line, c.chain + c.bus}] = Repeat{Line: c.line, Plugin: c.plugin, First: f.line, Owner: f.owner, Chain: c.chain, Bus: c.bus, Effect: c.effect}
 			continue
 		}
 		first[k] = c
@@ -132,7 +139,7 @@ func (s *Set) hints() []Mistake {
 		if u.Effect || u.Builtin || u.SFZ || !heard[u.Chain] {
 			continue
 		}
-		if _, rep := repeats[u.Line]; rep {
+		if _, rep := repeats[RepeatKey{u.Line, u.Chain}]; rep {
 			continue
 		}
 		synth, after := s.afterSynth(u.Chain)

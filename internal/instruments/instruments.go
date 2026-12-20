@@ -31,6 +31,19 @@ type Instrument struct {
 	Licence string
 	Credit  string
 	Size    string // roughly, on disk
+	// Trim turns the instrument up or down, in dB, to sit with the others
+	// and Glicol's own synths: its samples as recorded, played as its file
+	// says, are that much off them.
+	Trim float64
+}
+
+// TrimOf is the trim of the instrument file names, when it names one of
+// the catalogue; a path's is 0, as the file is somebody's own.
+func TrimOf(file string) float64 {
+	if i, ok := Find(file); ok {
+		return i.Trim
+	}
+	return 0
 }
 
 // Catalogue is what can be installed. Each was read and played with the
@@ -42,7 +55,9 @@ var Catalogue = []Instrument{
 		Licence: "public domain", Credit: "samples released by AKAI", Size: "150 MB"},
 	{Name: "rhodes", Title: "jRhodes3d", About: "a 1977 Rhodes Mark I electric piano",
 		Repo: "sfzinstruments/jlearman.jRhodes3d", Commit: "4508215a0ec6613a2af19d6f4dc7b329e0e7bba0", File: "jRhodes3d-mono.sfz",
-		Licence: "CC BY 4.0 (samples), CC0 (the rest)", Credit: "sampled by Jeff Learman", Size: "190 MB"},
+		Licence: "CC BY 4.0 (samples), CC0 (the rest)", Credit: "sampled by Jeff Learman", Size: "190 MB",
+		// measured: 15 dB over the piano and peaking past full scale (+4 dB)
+		Trim: -14},
 	{Name: "bass", Title: "Meatbass (plucked)", About: "a double bass, plucked",
 		Repo: "sfzinstruments/karoryfer.meatbass", Commit: "ac9e859564bda286ab5ec672d00ff1aa2fef2895", File: "Programs/04_pizz.sfz",
 		Licence: "CC0", Credit: "Karoryfer Samples", Size: "530 MB"},

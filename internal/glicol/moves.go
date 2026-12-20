@@ -41,12 +41,22 @@ var setArgs = regexp.MustCompile(`^"([^"]+)"\s+"([^"]+)"\s+(\S+)(.*)$`)
 func Moves(code string) []Move { return slices.Clone(Parse(code).Moves) }
 
 func (s *Set) readMoves() {
-	for _, c := range s.Said(KindMove) {
-		if mv, ok := readMove(c); ok {
-			s.Moves = append(s.Moves, mv)
+	for _, c := range s.Comments {
+		switch c.Kind {
+		case KindMove:
+			if mv, ok := readMove(c); ok {
+				s.Moves = append(s.Moves, mv)
+			}
+		case KindLevel: // where a track's fader stands: a move at the start
+			v, _ := strconv.ParseFloat(c.m[2], 64)
+			s.Moves = append(s.Moves, Move{Kind: "level", Name: c.m[1], Value: v, Line: c.Line})
 		}
 	}
 }
+
+// levelLine is where a track's fader stands, said plainly: // bass level
+// 0.8 is // move 0 level bass 0.8.
+var levelLine = regexp.MustCompile(`^\s*//\s*(~?[a-z][a-z0-9_]*)\s+level\s+([0-9]*\.?[0-9]+)\s*$`)
 
 // readMove reads a move's comment; not ok for one that begins as a move
 // and does not go on as one.
@@ -102,7 +112,10 @@ func readMove(c Comment) (mv Move, ok bool) {
 func MovesText(code string) string {
 	var b strings.Builder
 	s := Parse(code)
-	for _, c := range s.Said(KindMove) {
+	for _, c := range s.Comments {
+		if c.Kind != KindMove && c.Kind != KindLevel {
+			continue
+		}
 		b.WriteString(strings.TrimSpace(s.Lines[c.Line-1]))
 		b.WriteByte('\n')
 	}

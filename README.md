@@ -373,7 +373,14 @@ lead: seq 60 _ 62 64 67 >> sawsynth 0.01 0.1
 `// hat vel 100 60` accents every other hat). A length of `0.5` cuts a note to half a
 step; `2` lets it ring over the next. A plug-in or a sampled instrument is given the level
 as the note's velocity and the length as how long the key is held; Glicol's own synths
-are turned to the level, and faded at the note's end.
+are turned to the level, and faded at the note's end. A key is held for as long as its
+length says, up to 64 beats, so a long piano note rings on.
+
+**One line for several chains.** A chord is a chain for each note, and a line can name them
+all: `// c1 c2 c3 plays sfz piano`, `// c1 c2 c3 sends 0.3 to hall`, `// c1 c2 c3 level 0.8`
+(also `through`, `ducks`, `vel`, `len`). Every name has to be a chain of the set, or the line
+is left as words and `check` says which name it lacks. A plug-in still has one place in a set;
+a sampled instrument (`sfz`) plays as many chains as name it.
 
 These four comments are heard here and not on glicol.org, where they are only comments:
 there the set plays straight, every note as Glicol has it. A set with none of them sounds
@@ -753,6 +760,7 @@ keys, the Mixer or a learnt MIDI knob. A control that was swept is written as on
 ```
 
 A level is a fader's, from 0 to 1.5 (150%); one past 1.5 plays at 1.5, and `check` says so.
+`// drums level 0.75` is a chain's level for the whole song, the same as a move at beat 0.
 
 **Edit them as points.** `Alt+W` shows one control's moves beside the code, as a curve
 over the beats and a list of its points, and gives it the keys: `↑` `↓` choose a point,
@@ -1223,7 +1231,8 @@ keys: seq 48 _ 55 _ 60 _ 64 _ >> sawsynth 0.01 0.5 >> mul 0.5
 A player built into susynth-glicol plays the chain's notes on the instrument's samples.
 `susynth-glicol instruments` lists free instruments that were tried with it (a grand piano, a
 Rhodes, a double bass plucked and bowed, a drum kit), each with its licence, and
-`susynth-glicol instruments install piano` fetches one (`all` fetches every one).
+`susynth-glicol instruments install piano` fetches one (`all` fetches every one). The Rhodes
+is recorded 14 dB hotter than the others, and is turned down by that much to sit beside them.
 
 ![susynth-glicol instruments: five free instruments with their sizes and licences; the piano and Rhodes are installed](screenshots/instruments.png)
 
@@ -1377,7 +1386,7 @@ against glicol.org's own sound: see *Verification status*), with these differenc
 * **Samples** are glicol.org's own set, by their names (`sp \808bd`), and your banks. Glicol
   on the web can also load samples dropped on it; here they go in the samples folder. A name
   that code asks for and the set lacks plays the sample it means (`\808hh` plays `\808ch`);
-  `susynth-glicol samples` and the Sounds page list them.
+  `susynth-glicol samples` and the Sounds page list them, Glicol's own 54 names first.
 * **Tempo and `speed`:** glicol.org's tempo is always 120, and a `speed` is worked out for it. A
   `// bpm 112` here changes the engine's tempo, and `speed` is relative to that, so leave the
   `// bpm` line out when a `speed` is worked out for 120.

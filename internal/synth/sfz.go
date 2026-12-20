@@ -55,6 +55,16 @@ type SFZ struct {
 
 	mu  sync.Mutex
 	seq map[[5]int]int // round-robin counters
+	// trim scales every note (0: as the file has it): what brings an
+	// instrument recorded far louder than the others to their level
+	trim float64
+}
+
+// SetTrim turns the whole instrument up or down by db decibels.
+func (z *SFZ) SetTrim(db float64) {
+	z.mu.Lock()
+	z.trim = math.Pow(10, db/20)
+	z.mu.Unlock()
 }
 
 // SFZNote is one sample to play for a note: the word of the sample and
@@ -416,6 +426,9 @@ func (z *SFZ) Play(key, velocity, chance float64) []SFZNote {
 		}
 		v := float64(vel) / 127
 		gain := math.Pow(10, r.volume/20) * (1 - r.veltrack + r.veltrack*v*v)
+		if z.trim > 0 {
+			gain *= z.trim
+		}
 		semis := (key-float64(r.center))*r.keytrack/100 + r.tune/100
 		n := SFZNote{Word: fmt.Sprintf("%s:%d", z.bank, r.index), Speed: math.Pow(2, semis/12), Gain: gain, Pan: r.pan,
 			Attack: r.attack, Release: r.release, OneShot: r.oneShot, Finish: 1}

@@ -1208,7 +1208,7 @@ func (s *Seq) usePlugs(code string) {
 	}
 	m := map[string]engine.ChainPlug{}
 	for _, u := range uses {
-		if _, rep := repeats[u.Line]; rep {
+		if _, rep := repeats[glicol.RepeatKey{Line: u.Line, Name: u.Chain}]; rep {
 			continue // the plug-in is another line's: said with the mistakes
 		}
 		if !heard[u.Chain] {
@@ -1307,7 +1307,7 @@ func (s *Seq) useBuses(code string, host plugin.Host) {
 		if heard[b.Name] || b.Bad != "" {
 			continue // a mistake, said already
 		}
-		if _, rep := repeats[b.Line]; rep {
+		if _, rep := repeats[glicol.RepeatKey{Line: b.Line, Name: b.Name}]; rep {
 			// its plug-in is another line's: the bus is kept, silent (no
 			// chain's sound is sent to it), so what sends to it is not a
 			// mistake as well
@@ -1384,6 +1384,7 @@ func (s *Seq) loadSFZ(name string) (*synth.SFZ, error) {
 	if err != nil {
 		return nil, fmt.Errorf("sfz %s: %v", name, err)
 	}
+	z.SetTrim(instruments.TrimOf(name))
 	if z != had {
 		n, skipped := z.Regions()
 		said := fmt.Sprintf("SFZ %s: %d samples mapped", filepath.Base(path), n)
