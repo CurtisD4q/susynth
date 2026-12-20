@@ -81,13 +81,13 @@ type midiReport struct {
 	InputsError string   `json:"inputs_error,omitempty"`
 	Outputs     []string `json:"outputs"`
 	// Device is the built-in MIDI device: what its pads and faders send.
-	Device   []midiControl `json:"device"`
+	Device []midiControl `json:"device"`
 	// Controllers are those whose controls tags name, and ControllerErrors
 	// the files in the library's controllers folder that were not read.
-	Controllers      []string `json:"controllers"`
-	ControllerErrors []string `json:"controller_errors,omitempty"`
-	KeysPlay []midiKeys    `json:"keys_play"`
-	Bindings []midiBinding `json:"bindings"`
+	Controllers      []string      `json:"controllers"`
+	ControllerErrors []string      `json:"controller_errors,omitempty"`
+	KeysPlay         []midiKeys    `json:"keys_play"`
+	Bindings         []midiBinding `json:"bindings"`
 }
 
 // midiJSON prints what MIDI does, for a script: the controllers, the
