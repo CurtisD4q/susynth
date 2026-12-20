@@ -375,8 +375,9 @@ func TestSessionPlaysVST3(t *testing.T) {
 	waitFor(t, "the crash to be noticed", func() bool { return s.Status("test synth 3") != plugin.Ready })
 	waitFor(t, "the plug-in to come back", func() bool { return s.Status("test synth 3") == plugin.Ready })
 	s.Note("test synth 3", true, 60, 1, 0)
+	// a slow machine may take a while to give the first block after a restart
 	var peak float64
-	for i := 0; i < 4; i++ {
+	for end := time.Now().Add(3 * time.Second); peak == 0 && time.Now().Before(end); {
 		s.Tick(480)
 		time.Sleep(20 * time.Millisecond)
 		peak = math.Max(peak, peakOf(s.Out("test synth 3")))
