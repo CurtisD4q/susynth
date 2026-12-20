@@ -500,6 +500,7 @@ func (a *App) pageKey(k key) {
 			a.putSet("", starter)
 			a.setName = ""
 			a.startMix, a.songPlugs, a.songFavs = nil, nil, nil
+			a.sound, a.soundAt = nil, soundStamp{}
 			a.eng.SetStartMix(nil)
 			a.keepPlugSounds()
 			a.say("new set — starter text loaded", false)

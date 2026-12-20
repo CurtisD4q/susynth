@@ -329,6 +329,7 @@ func (a *App) poll(*mint.Screen) bool {
 	a.pollKeyMenu()
 	a.pollSeq()
 	a.pollViews()
+	a.pollSound(time.Now())
 	a.pollTap()
 	if a.eng.FadeDone() {
 		a.seq.StopOld()

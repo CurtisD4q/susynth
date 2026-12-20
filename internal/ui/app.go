@@ -36,6 +36,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plughost"
 	"github.com/susynth/susynth-glicol/internal/songstate"
+	"github.com/susynth/susynth-glicol/internal/soundfile"
 	"github.com/susynth/susynth-glicol/internal/templates"
 )
 
@@ -78,8 +79,12 @@ type prompt struct {
 
 // App is the whole UI state.
 type App struct {
-	setLines  *setsCache   // the set's // set lines, for plug-in windows
-	viewWatch *viewWatch   // a window asked for, until it joins
+	setLines  *setsCache // the set's // set lines, for plug-in windows
+	viewWatch *viewWatch // a window asked for, until it joins
+	// the set's sound file, as last read, and when it was last looked at
+	sound     *soundfile.File
+	soundAt   soundStamp
+	soundSeen time.Time
 	tap       *tapTest     // the output delay's tap test, while it runs (tap.go)
 	ctx       *mint.Ctx    // while a key is being handled: to change page
 	scr       *mint.Screen // the page shown
@@ -328,6 +333,7 @@ func (a *App) loadInitial(o Options, first bool) {
 			}
 			a.noState(a.setFile)
 		}
+		a.loadSound(false)
 	}
 }
 
@@ -912,7 +918,7 @@ func (a *App) give(code string, cursor int, all bool) {
 	}
 	a.runsAgain = 0
 	a.lastRunText = code
-	a.lastRunID = a.seq.Run(a.lastRunText, cursor)
+	a.lastRunID = a.seq.Run(a.withSound(code), cursor)
 	a.runStarted(a.lastRunID)
 	if !a.seq.IsReady() {
 		if err := a.seq.Err(); err != nil {
@@ -1251,6 +1257,7 @@ func (a *App) loadSetAs(name string, how opening) {
 		from = " from " + shortPath(filepath.Dir(p))
 	}
 	a.openState(p, "loaded "+a.setName+from, how)
+	a.loadSound(false)
 }
 
 // putSet puts the set at p, whose text is text, in the editor.

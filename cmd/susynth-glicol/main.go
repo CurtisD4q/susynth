@@ -32,6 +32,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/plughost"
 	"github.com/susynth/susynth-glicol/internal/plugin"
 	"github.com/susynth/susynth-glicol/internal/songstate"
+	"github.com/susynth/susynth-glicol/internal/soundfile"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -60,6 +61,9 @@ usage:
                                             faders (/midi/note, pad, fader, cc, record, take), and
                                             numbers in the code (/glicol/amp 0.2); -port N for another port
   susynth-glicol plugins [name]             list the CLAP and VST3 plug-ins found, or one's controls
+  susynth-glicol plugins -json [NAME]       the plug-ins found, or one's controls and presets, as JSON
+  susynth-glicol convert set.glicol         write the set's sound file (set.sound: its mix and plug-in
+                                            sounds as plain lines) from its state file
   susynth-glicol plugins suggest            free plug-ins that play here, which are installed, and the
                                             command that installs the rest (it installs nothing)
   susynth-glicol plugins check [name...]    try each plug-in on a short phrase and say which work, which
@@ -175,6 +179,8 @@ func main() {
 			os.Exit(listPlugins(args[1:]))
 		case "balance":
 			os.Exit(balance(args[1:]))
+		case "convert":
+			os.Exit(convert(args[1:]))
 		case "chords":
 			os.Exit(chordsCmd(args[1:]))
 		case "vary":
@@ -368,9 +374,24 @@ func check(args []string) int {
 			found = append(found, checkedSet{File: set, Problems: []checkProblem{{Kind: "error", Text: "the file could not be read"}}})
 			continue
 		}
+		sound, serr := soundfile.For(paths.Expand(set))
+		var soundProbs []checkProblem // what is wrong with the set's sound file
+		if serr != nil {
+			soundProbs = append(soundProbs, checkProblem{0, "error", "its sound file was not read: " + serr.Error()})
+		} else if sound != nil {
+			probs, missing := sound.Check()
+			for _, p := range probs {
+				kind := "warning"
+				if missing {
+					kind = "error"
+				}
+				soundProbs = append(soundProbs, checkProblem{0, kind, filepath.Base(sound.Path) + ": " + p.String()})
+			}
+			code = sound.Merge(code, glicol.CommentMark)
+		}
 		notes := seq.Check(code)
 		if *asJSON {
-			c := checkedSet{File: set, Problems: []checkProblem{}}
+			c := checkedSet{File: set, Problems: append([]checkProblem{}, soundProbs...)}
 			for _, n := range notes {
 				switch {
 				case n.Kind == "err" || n.Kind == "ask":
@@ -402,7 +423,12 @@ func check(args []string) int {
 			found = append(found, c)
 			continue
 		}
-		if printNotes(set, notes) > 0 {
+		soundBad := false
+		for _, sp := range soundProbs {
+			fmt.Fprintf(os.Stderr, "%s: %s: %s\n", set, sp.Kind, sp.Text)
+			soundBad = soundBad || sp.Kind == "error"
+		}
+		if printNotes(set, notes) > 0 || soundBad {
 			continue
 		}
 		// what plays, but not as it may seem: said, and the set still plays
@@ -640,14 +666,41 @@ func masterTarget(flag, code string) (*export.Target, error) {
 // ending asks for, mastered to target when there is one. errs is how many
 // things Glicol refused.
 func renderTo(e *engine.Engine, in, code, out string, secs float64, target *export.Target) (rep export.Report, plugs []export.PlugReport, errs int, err error) {
-	closePlugins := openPlugins(e, paths.Expand(in), glicol.UsesPlugins(code))
+	// the set's sound file (song.sound): its lines join the code, and its
+	// mix and plug-in states go over the state file's. A file it names
+	// that the library lacks stops the render: it would not sound as written.
+	sound, serr := soundfile.For(paths.Expand(in))
+	if serr != nil {
+		return rep, nil, 0, fmt.Errorf("the set's sound file was not read: %w", serr)
+	}
+	if probs, missing := sound.Check(); len(probs) > 0 {
+		for _, p := range probs {
+			fmt.Fprintln(os.Stderr, "susynth-glicol: "+filepath.Base(sound.Path)+":", p)
+		}
+		if missing {
+			return rep, nil, 0, errors.New("the sound file names what the library does not have")
+		}
+	}
+	code = sound.Merge(code, glicol.CommentMark)
+	closePlugins := openPlugins(e, paths.Expand(in), glicol.UsesPlugins(code), sound)
 	// the mix saved with the set (song.state): its master mixer, and where
 	// each track's fader, mute and filter are
-	if mix, err := songstate.StartMix(paths.Expand(in)); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth-glicol: the set's state was not read, so its mix is not used:", err)
-	} else if mix != nil {
-		mix.Apply(e)
+	mix, merr := songstate.StartMix(paths.Expand(in))
+	if merr != nil {
+		fmt.Fprintln(os.Stderr, "susynth-glicol: the set's state was not read, so its mix is not used:", merr)
+		mix = nil
+	}
+	if mix != nil {
 		e.SetSnapshots(songstate.Snapshots(paths.Expand(in))) // for the set's // move … snapshot lines
+	}
+	if sound != nil {
+		if mix == nil {
+			mix = &songstate.Mix{}
+		}
+		mix.Master, mix.Tracks = sound.Mix(mix.Master, mix.Tracks)
+	}
+	if mix != nil && len(mix.Master)+len(mix.Tracks) > 0 {
+		mix.Apply(e)
 	}
 	var ns []live.Note
 	var tags export.Tags // what the set says it is
@@ -849,7 +902,7 @@ func view(args []string) int {
 // (no helper beside susynth-glicol, or a system they do not run on yet)
 // Glicol's own sound plays. The caller closes what it returns, which says
 // what each plug-in did.
-func openPlugins(e *engine.Engine, setFile string, wanted bool) func() []export.PlugReport {
+func openPlugins(e *engine.Engine, setFile string, wanted bool, sound *soundfile.File) func() []export.PlugReport {
 	if !wanted {
 		return func() []export.PlugReport { return nil }
 	}
@@ -860,6 +913,7 @@ func openPlugins(e *engine.Engine, setFile string, wanted bool) func() []export.
 			fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 		}
 	}
+	saved, _ = sound.Saved(saved) // Check has told of any that were not read
 	done, err := export.Plugins(e, saved, func(text string) { fmt.Fprintln(os.Stderr, "susynth-glicol:", text) })
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth-glicol: plug-ins cannot run here, so Glicol's own sound plays:", err)
@@ -882,6 +936,10 @@ func listPlugins(args []string) int {
 		return 1
 	}
 	defer s.Close()
+	asJSON := len(args) > 0 && args[0] == "-json"
+	if asJSON {
+		args = args[1:]
+	}
 	if len(args) > 0 {
 		name := strings.Join(args, " ")
 		effect := false
@@ -899,6 +957,19 @@ func listPlugins(args []string) int {
 		}
 		info, _ := s.Info(name)
 		ps := s.Params(name)
+		if asJSON { // for a script: its controls and its presets
+			presets, _ := s.Presets(name)
+			b, _ := json.MarshalIndent(struct {
+				Name     string          `json:"name"`
+				Vendor   string          `json:"vendor"`
+				Format   string          `json:"format"`
+				Effect   bool            `json:"effect"`
+				Controls []plugin.Param  `json:"controls"`
+				Presets  []plugin.Preset `json:"presets"`
+			}{info.Name, info.Vendor, info.Format, info.Kind == plugin.Effect, ps, presets}, "", "  ")
+			fmt.Println(string(b))
+			return 0
+		}
 		fmt.Printf("%s (%s, %s) has %d controls; the Plug-ins page sets them, and a learnt MIDI knob\n", info.Name, info.Vendor, info.Format, len(ps))
 		if info.Kind == plugin.Effect {
 			fmt.Printf("It is an effect: a comment such as // lead through %s puts a chain's sound through it\n", info.Name)
@@ -922,6 +993,11 @@ func listPlugins(args []string) int {
 	found, err := s.Scan()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
+	}
+	if asJSON {
+		b, _ := json.MarshalIndent(found, "", "  ")
+		fmt.Println(string(b))
+		return 0
 	}
 	for _, i := range found {
 		fmt.Printf("  %-28s %-10s %-11s %s\n      %s  (%s)\n", i.Name, i.Format, i.Kind, i.Vendor, i.Path, i.ID)

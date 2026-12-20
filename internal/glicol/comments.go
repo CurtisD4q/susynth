@@ -8,6 +8,10 @@ import (
 	"strings"
 )
 
+// CommentMark starts a comment in Glicol: what a set's sound file lines
+// are given to be read as the set's own comments.
+const CommentMark = "//"
+
 // Glicol's language has no words for a tempo, a plug-in, a bus or a song,
 // so a set says them in comments, each on a line of its own. This file is
 // the one place that reads them: a new kind of comment is a new Kind and

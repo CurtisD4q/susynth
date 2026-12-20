@@ -1277,6 +1277,45 @@ opened or rendered, so a sound shaped by hand comes back. A set saved by an earl
 has them in `song.plugins.json`: it is still read, and the next `^S` moves them into the
 state file.
 
+### The sound file
+
+A set is the music: its notes, chains and sections. Its **sound file** is its timbre and mix,
+as plain lines beside it (`song.glicol` has `song.sound`), for you or a script to write:
+
+```
+# the lead
+lead plays Surge XT preset lib:presets/Deep Sub.fxp
+set "Surge XT" "A Filter 1 Cutoff" 0.4
+drums through Dragonfly Hall Reverb
+state "Dexed" states/bell.state
+mix master volume 0.8 lpf 9000
+mix lead level 0.7 filter 3
+mix hats level 0.5 mute
+file presets/Deep Sub.fxp 9f2c41d07ab3e655
+```
+
+* A line that is not `mix`, `state` or `file` is any comment line a set can have (`plays`,
+  `through`, `set`, `level`, `sends`, `ducks`, `move`…), written without the `//`. The file
+  belongs to no language. A line in the set itself wins over the sound file's line for the
+  same thing, and the same music can be given another sound by swapping the file.
+* `mix` is the master mixer's controls and each chain's fader, mute and filter. It goes over
+  the mix in the state file.
+* `lib:` names a file in the **library** (`~/.local/share/susynth-glicol/library`), where
+  preset files and plug-in states are kept once for every song. `state` gives a plug-in a
+  state kept there; `file` records a library file's fingerprint, and `check` says when the
+  file has changed since.
+* `render` and `check` read it. A library file it names that is missing stops a render:
+  the song would not sound as written.
+* While the set is open, a sound file changed on disk (by a script, say) is taken up within
+  a second and heard on the next bar.
+* `susynth-glicol convert song.glicol` writes the sound file from an older set's state file:
+  its mix as `mix` lines, each plug-in's saved sound as a state in the library, and a tempo
+  the set did not name as its first line. The state file is left as it is.
+* `susynth-glicol plugins -json NAME` gives a plug-in's controls and presets for a script.
+
+Not yet: packing a song (`Alt+P`) does not carry its sound file or library files, and the
+Plug-ins page still keeps a hand-turned control with the state file, not the sound file.
+
 ### Effect plug-ins
 
 ```
