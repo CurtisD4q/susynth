@@ -27,6 +27,9 @@ func TestLevelsKeepEachTrackBySection(t *testing.T) {
 		t.Fatalf("%d bins for two seconds", len(bins))
 	}
 	db := func(ms float64) float64 { return 10 * math.Log10(ms+1e-20) }
+	if pk := e.LevelPeaks()["lead"]; len(pk) != len(bins) || pk[5] < 0.05 || pk[5] > 0.2 || pk[15] > 1e-4 {
+		t.Errorf("the tone's peaks: %v while it plays, %v once left out", pk[5], pk[15])
+	}
 	if in, out := db(bins[5]), db(bins[15]); in < -40 || out > -90 {
 		t.Errorf("the tone is %.0f dB while it plays and %.0f dB once left out", in, out)
 	}

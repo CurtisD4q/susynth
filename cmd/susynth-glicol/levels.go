@@ -30,6 +30,11 @@ type levelSpan struct {
 type levelRow struct {
 	track string
 	db    []float64 // by span; NaN where it is not playing
+	// crest is how far its peaks stand above its level, in dB: the most of
+	// the sections it plays in (NaN: it plays in none). A pad is about 6,
+	// a kick about 15, a hat over 20: the spiky ones are what a limiter
+	// has to hold down, and so what keep a mix from being made louder.
+	crest float64
 }
 
 // levelTable makes the table of what e kept (engine.KeepLevels), over a
@@ -39,6 +44,7 @@ func levelTable(e *engine.Engine, total int64) (spans []levelSpan, rows []levelR
 	if len(tracks) == 0 {
 		return nil, nil
 	}
+	peaks := e.LevelPeaks()
 	// the sections, each from its mark to the next ("" ends the song)
 	seen := map[string]int{}
 	for i, m := range marks {
@@ -64,21 +70,27 @@ func levelTable(e *engine.Engine, total int64) (spans []levelSpan, rows []levelR
 	}
 	slices.Sort(names)
 	for _, name := range names {
-		bins := tracks[name]
-		r := levelRow{track: name}
+		bins, pk := tracks[name], peaks[name]
+		r := levelRow{track: name, crest: math.NaN()}
 		for _, sp := range spans {
 			a := sp.from + int64(levelSkipStart*engine.SampleRate)
 			b := sp.to - int64(levelSkipEnd*engine.SampleRate)
-			sum, n := 0.0, 0
+			sum, n, peak := 0.0, 0, 0.0
 			from, to := binsInside(a, b, len(bins))
 			for i := from; i < to; i++ {
 				sum += bins[i]
 				n++
+				if i < len(pk) {
+					peak = max(peak, pk[i])
+				}
 			}
 			db := math.NaN()
 			if n > 0 && sum > 0 {
 				if v := 10 * math.Log10(sum/float64(n)); v > levelSilent {
 					db = v
+					if c := crestDB(peak, sum/float64(n)); math.IsNaN(r.crest) || c > r.crest {
+						r.crest = c
+					}
 				}
 			}
 			r.db = append(r.db, db)
@@ -86,6 +98,24 @@ func levelTable(e *engine.Engine, total int64) (spans []levelSpan, rows []levelR
 		rows = append(rows, r)
 	}
 	return spans, rows
+}
+
+// crestDB is how far a peak (a sample, from 0 up) stands above a level
+// (a mean square), in dB.
+func crestDB(peak, meanSquare float64) float64 {
+	if peak <= 0 || meanSquare <= 0 {
+		return 0
+	}
+	return 20*math.Log10(peak) - 10*math.Log10(meanSquare)
+}
+
+// crestBar is a crest drawn: a block for each 3 dB, so the spiky tracks
+// stand out down the column.
+func crestBar(crest float64) string {
+	if math.IsNaN(crest) || crest <= 0 {
+		return ""
+	}
+	return strings.Repeat("█", min(12, int(math.Round(crest/3))))
 }
 
 // binsInside are the bins (of engine.LevelBin samples, n of them) wholly
@@ -108,13 +138,13 @@ func printLevels(spans []levelSpan, rows []levelRow) {
 		nameW = max(nameW, len(r.track))
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "levels (dB, each track as its fader leaves it, before the master):\n  %-*s", nameW, "")
+	fmt.Fprintf(&b, "levels (dB, each track as its fader leaves it, before the master; crest: its peaks above its level):\n  %-*s", nameW, "")
 	widths := make([]int, len(spans))
 	for i, sp := range spans {
 		widths[i] = max(5, len(sp.name))
 		fmt.Fprintf(&b, "  %*s", widths[i], sp.name)
 	}
-	b.WriteByte('\n')
+	b.WriteString("  crest\n")
 	for _, r := range rows {
 		fmt.Fprintf(&b, "  %-*s", nameW, r.track)
 		for i, v := range r.db {
@@ -124,7 +154,11 @@ func printLevels(spans []levelSpan, rows []levelRow) {
 			}
 			fmt.Fprintf(&b, "  %*s", widths[i], cell)
 		}
-		b.WriteByte('\n')
+		if math.IsNaN(r.crest) {
+			b.WriteString("      ·\n")
+			continue
+		}
+		fmt.Fprintf(&b, "  %5.0f  %s\n", r.crest, crestBar(r.crest))
 	}
 	fmt.Print(b.String())
 }

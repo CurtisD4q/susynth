@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"testing"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
@@ -25,5 +26,21 @@ func TestBinsInside(t *testing.T) {
 		if from, to := binsInside(c.a, c.b, c.n); from != c.from || to != c.to {
 			t.Errorf("binsInside(%d, %d, %d) = %d, %d; want %d, %d", c.a, c.b, c.n, from, to, c.from, c.to)
 		}
+	}
+}
+
+// A track's crest is its peak above its level: a steady tone's is small
+// (a sine's is 3 dB), a click's large, and the bar is longer for it.
+func TestCrest(t *testing.T) {
+	sine := crestDB(1, 0.5)         // a full sine: mean square a half
+	click := crestDB(1, 1.0/4800.0) // one full sample in a tenth of a second
+	if math.Abs(sine-3.01) > 0.01 || click < 30 {
+		t.Errorf("crest of a sine %.2f dB (want 3.01), of a click %.1f dB (want over 30)", sine, click)
+	}
+	if a, b := crestBar(6), crestBar(21); a != "██" || len(b) <= len(a) {
+		t.Errorf("bars %q and %q: a block each 3 dB, longer for the spikier", a, b)
+	}
+	if crestBar(math.NaN()) != "" {
+		t.Error("a track that does not play has no bar")
 	}
 }

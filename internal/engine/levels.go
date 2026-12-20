@@ -18,6 +18,7 @@ type LevelMark struct {
 
 type levelLog struct {
 	sums  map[string][]float64 // by track: the sum of squares of each bin's samples, both sides
+	peaks map[string][]float64 // by track: the largest sample of each bin, either side
 	marks []LevelMark
 }
 
@@ -25,7 +26,7 @@ type levelLog struct {
 func (e *Engine) KeepLevels() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.levels = &levelLog{sums: map[string][]float64{}}
+	e.levels = &levelLog{sums: map[string][]float64{}, peaks: map[string][]float64{}}
 }
 
 // MarkSection says a song's section name begins at sample at ("" the song
@@ -60,17 +61,34 @@ func (e *Engine) Levels() (tracks map[string][]float64, marks []LevelMark) {
 	return tracks, marks
 }
 
+// LevelPeaks are, by track, the largest sample (either side, from 0 up)
+// of each bin of LevelBin samples: beside Levels, how far a track's peaks
+// stand above its level.
+func (e *Engine) LevelPeaks() map[string][]float64 {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.levels == nil {
+		return nil
+	}
+	out := map[string][]float64{}
+	for name, p := range e.levels.peaks {
+		out[name] = slices.Clone(p)
+	}
+	return out
+}
+
 // keepLevel adds a track's block (n frames, from sample at) to its sums.
 // e.mu is held.
 func (l *levelLog) keep(name string, at int64, buf []float32, n int) {
-	sums := l.sums[name]
+	sums, peaks := l.sums[name], l.peaks[name]
 	for i := 0; i < n && 2*i+1 < len(buf); i++ {
 		bin := int((at + int64(i)) / LevelBin)
 		for len(sums) <= bin {
-			sums = append(sums, 0)
+			sums, peaks = append(sums, 0), append(peaks, 0)
 		}
 		l, r := float64(buf[2*i]), float64(buf[2*i+1])
 		sums[bin] += l*l + r*r
+		peaks[bin] = max(peaks[bin], l, -l, r, -r)
 	}
-	l.sums[name] = sums
+	l.sums[name], l.peaks[name] = sums, peaks
 }
