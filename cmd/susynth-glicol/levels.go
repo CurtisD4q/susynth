@@ -70,7 +70,9 @@ func levelTable(e *engine.Engine, total int64) (spans []levelSpan, rows []levelR
 			a := sp.from + int64(levelSkipStart*engine.SampleRate)
 			b := sp.to - int64(levelSkipEnd*engine.SampleRate)
 			sum, n := 0.0, 0
-			for i := int(a / engine.LevelBin); i < len(bins) && int64(i)*engine.LevelBin < b; i++ {
+			// the bins wholly inside the section: one across its edge holds
+			// some of the section beside it
+			for i := int((a + engine.LevelBin - 1) / engine.LevelBin); i < len(bins) && int64(i+1)*engine.LevelBin <= b; i++ {
 				sum += bins[i]
 				n++
 			}
