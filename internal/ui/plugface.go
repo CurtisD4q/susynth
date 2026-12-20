@@ -1,0 +1,676 @@
+package ui
+
+import (
+	"fmt"
+	"math"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/CurtisD4q/min-kit/term"
+)
+
+// A plug-in's face: over its list of controls, the Play strip as knobs and
+// a curve or two drawn from its controls (an envelope, a filter, an EQ, a
+// compressor's transfer, a reverb's tail, a delay's echoes), in braille in
+// the theme's colours. A plug-in can't hand over its own drawings, so the
+// curves are sketches: standard shapes put through the values its controls
+// show. v hides the face, and shows it again.
+
+// faceH is the rows a face takes, a blank row under it included.
+const faceH = 6
+
+// faceRoom says whether a panel w wide and h tall has room for a face and
+// still shows a useful list under it, on a terminal that draws braille.
+func faceRoom(w, h int) bool { return w >= 40 && h >= 20 && !term.Profile().ASCIIOnly } // braille needs Unicode
+
+// ---- dots ---------------------------------------------------------------
+
+// dots is a braille drawing w cells wide and h tall: 2w by 4h dots, in two
+// layers, lit (drawn in the accent) and dim (drawn where nothing is lit).
+type dots struct {
+	w, h     int
+	lit, dim []uint8 // a cell's braille bits
+}
+
+func newDots(w, h int) *dots {
+	return &dots{w: w, h: h, lit: make([]uint8, w*h), dim: make([]uint8, w*h)}
+}
+
+// brailleBit is the bit of dot (dx, dy) in a cell: dx 0-1, dy 0-3.
+var brailleBit = [4][2]uint8{{0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}}
+
+// set puts dot (x, y) on, y down from the top; off the drawing it is not.
+func (d *dots) set(x, y int, lit bool) {
+	if x < 0 || y < 0 || x >= 2*d.w || y >= 4*d.h {
+		return
+	}
+	c := y/4*d.w + x/2
+	if lit {
+		d.lit[c] |= brailleBit[y%4][x%2]
+	} else {
+		d.dim[c] |= brailleBit[y%4][x%2]
+	}
+}
+
+// line draws from (x0, y0) to (x1, y1) in dots.
+func (d *dots) line(x0, y0, x1, y1 float64, lit bool) {
+	n := int(math.Max(math.Abs(x1-x0), math.Abs(y1-y0))) + 1
+	for k := 0; k <= n; k++ {
+		t := float64(k) / float64(n)
+		d.set(int(math.Round(x0+(x1-x0)*t)), int(math.Round(y0+(y1-y0)*t)), lit)
+	}
+}
+
+// plot draws a sketch: points from 0 to 1 across and up, joined, or as
+// bars from the bottom.
+func (d *dots) plot(s sketch) {
+	W, H := float64(2*d.w-1), float64(4*d.h-1)
+	at := func(p [2]float64) (float64, float64) {
+		return p[0] * W, H - math.Max(0, math.Min(1, p[1]))*H
+	}
+	if s.ref >= 0 { // a dotted line for 0 dB and the like
+		y := int(math.Round(H - s.ref*H))
+		for x := 0; x < 2*d.w; x += 2 {
+			d.set(x, y, false)
+		}
+	}
+	for i, p := range s.pts {
+		x, y := at(p)
+		if s.bars {
+			d.line(x, H, x, y, true)
+			continue
+		}
+		if i > 0 {
+			x0, y0 := at(s.pts[i-1])
+			d.line(x0, y0, x, y, true)
+		}
+	}
+}
+
+// draw puts the drawing in f at (x, y).
+func (d *dots) draw(f *frame, x, y int, lit, dim style) {
+	for r := 0; r < d.h; r++ {
+		for c := 0; c < d.w; c++ {
+			i := r*d.w + c
+			switch {
+			case d.lit[i] != 0:
+				f.put(x+c, y+r, rune(0x2800+int(d.lit[i])), lit)
+			case d.dim[i] != 0:
+				f.put(x+c, y+r, rune(0x2800+int(d.dim[i])), dim)
+			}
+		}
+	}
+}
+
+// knob is a dial 4 cells wide and 2 tall, turned frac of the way (0 to 1)
+// from bottom left, over the top, to bottom right.
+func knob(frac float64) *dots {
+	d := newDots(4, 2)
+	frac = math.Max(0, math.Min(1, frac))
+	const cx, cy, r = 3.5, 3.5, 3.4
+	at := func(deg, rr float64) (float64, float64) {
+		a := deg * math.Pi / 180
+		return cx + rr*math.Cos(a), cy - rr*math.Sin(a)
+	}
+	turn := 225 - 270*frac
+	for deg := 225.0; deg >= -45; deg -= 5 {
+		x, y := at(deg, r)
+		d.set(int(math.Round(x)), int(math.Round(y)), deg >= turn)
+	}
+	x, y := at(turn, r)
+	d.line(cx, cy, x, y, true)
+	return d
+}
+
+// ---- reading controls ---------------------------------------------------
+
+var quantityRe = regexp.MustCompile(`^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*(?:(ms|msec|seconds?|sec|s|hz|khz|db|x)\b|(%|:\s*1))?`)
+
+// quantity reads a control's value as the plug-in words it ("12.5 ms",
+// "2.1 kHz", "-6 dB", "4:1", "35 %") into seconds, hertz, decibels, a
+// ratio or a fraction, with that unit: "s", "hz", "db", "ratio", "frac",
+// or "" for a bare number.
+func quantity(text string) (v float64, unit string, ok bool) {
+	t := strings.ToLower(strings.TrimSpace(text))
+	m := quantityRe.FindStringSubmatch(t)
+	if m == nil {
+		return 0, "", false
+	}
+	v, err := strconv.ParseFloat(m[1], 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0, "", false
+	}
+	switch u := strings.ReplaceAll(m[2]+m[3], " ", ""); u {
+	case "ms", "msec":
+		return v / 1000, "s", true
+	case "s", "sec", "second", "seconds":
+		return v, "s", true
+	case "hz":
+		return v, "hz", true
+	case "khz":
+		return v * 1000, "hz", true
+	case "db":
+		return v, "db", true
+	case "%":
+		return v / 100, "frac", true
+	case ":1", "x":
+		return v, "ratio", true
+	}
+	return v, "", true
+}
+
+// faceCtx reads a plug-in's controls for its face.
+type faceCtx struct {
+	m    *plugModel
+	val  func(i int) float64
+	text func(i int, v float64) (string, bool) // the plug-in's words for a value
+}
+
+// role is the control whose name has one of words, in the order given,
+// preferring one whose name also has a word of prefer; -1 for none.
+func (c faceCtx) role(prefer []string, words ...string) int {
+	for _, w := range words {
+		best := -1
+		for i, p := range c.m.params {
+			n := strings.ToLower(p.Name)
+			if !hasWord(n, w) {
+				continue
+			}
+			if best < 0 {
+				best = i
+			}
+			for _, pw := range prefer {
+				if hasWord(n, pw) {
+					return i
+				}
+			}
+		}
+		if best >= 0 {
+			return best
+		}
+	}
+	return -1
+}
+
+// frac is how far along its range control i is, 0 to 1.
+func (c faceCtx) frac(i int) float64 {
+	p := c.m.params[i]
+	if p.Max <= p.Min {
+		return 0
+	}
+	return math.Max(0, math.Min(1, (c.val(i)-p.Min)/(p.Max-p.Min)))
+}
+
+// in is control i in unit (as quantity names them), or else from its place
+// in its range through guess.
+func (c faceCtx) in(i int, unit string, guess func(frac float64) float64) float64 {
+	if i < 0 {
+		return guess(0.5)
+	}
+	if t, ok := c.text(i, c.val(i)); ok {
+		if v, u, ok := quantity(t); ok && u == unit {
+			return v
+		}
+	}
+	return guess(c.frac(i))
+}
+
+// level is control i as a level from 0 to 1: decibels, a percentage, or a
+// place in its range.
+func (c faceCtx) level(i int) float64 {
+	if i < 0 {
+		return 0.7
+	}
+	if t, ok := c.text(i, c.val(i)); ok {
+		if v, u, ok := quantity(t); ok {
+			switch u {
+			case "db":
+				return math.Min(1, math.Pow(10, v/20))
+			case "frac":
+				return math.Max(0, math.Min(1, v))
+			}
+		}
+	}
+	return c.frac(i)
+}
+
+// ---- sketches -----------------------------------------------------------
+
+// sketch is a curve to draw: points from 0 to 1 across and up.
+type sketch struct {
+	title string
+	pts   [][2]float64
+	bars  bool    // each point a bar from the bottom
+	ref   float64 // a dotted line at this height, or -1
+}
+
+// expGuess maps a place in a range to lo..hi on a log scale.
+func expGuess(lo, hi float64) func(float64) float64 {
+	return func(f float64) float64 { return lo * math.Pow(hi/lo, f) }
+}
+
+// linGuess maps a place in a range to lo..hi.
+func linGuess(lo, hi float64) func(float64) float64 {
+	return func(f float64) float64 { return lo + (hi-lo)*f }
+}
+
+// sketches are the curves a plug-in's face draws, most telling first.
+func (c faceCtx) sketches() []sketch {
+	var out []sketch
+	add := func(s sketch, ok bool) {
+		if ok {
+			out = append(out, s)
+		}
+	}
+	switch c.m.kind {
+	case "synth", "sampler", "FM synth", "drum machine":
+		add(c.envelope())
+		add(c.filter())
+	case "filter":
+		add(c.filter())
+	case "EQ":
+		add(c.eq())
+	case "dynamics":
+		add(c.dynamics())
+	case "reverb":
+		add(c.reverb())
+	case "delay":
+		add(c.delay())
+	case "distortion":
+		add(c.distortion())
+	case "modulation effect":
+		add(c.modulation())
+	default:
+		add(c.envelope())
+	}
+	return out
+}
+
+var ampWords = []string{"amp", "amplitude", "vca", "volume", "env1", "eg1"}
+
+// envelope is attack, decay, sustain and release, on a scale that keeps
+// a short attack in sight.
+func (c faceCtx) envelope() (sketch, bool) {
+	ia, id, is, ir := c.role(ampWords, "attack"), c.role(ampWords, "decay"), c.role(ampWords, "sustain"), c.role(ampWords, "release")
+	if ia < 0 || ir < 0 {
+		return sketch{}, false
+	}
+	secs := expGuess(0.001, 5)
+	a, r := c.in(ia, "s", secs), c.in(ir, "s", secs)
+	d, s := 0.0, 1.0
+	if id >= 0 {
+		d = c.in(id, "s", secs)
+	}
+	if is >= 0 {
+		s = c.level(is)
+	}
+	wa, wd, wr := 0.04+math.Sqrt(a), 0.04+math.Sqrt(d), 0.04+math.Sqrt(r)
+	hold := 0.35 * (wa + wd + wr)
+	all := wa + wd + hold + wr
+	var pts [][2]float64
+	pts = append(pts, [2]float64{0, 0}, [2]float64{wa / all, 1})
+	for k := 1; k <= 12; k++ { // decay to the sustain
+		u := float64(k) / 12
+		pts = append(pts, [2]float64{(wa + wd*u) / all, s + (1-s)*math.Exp(-5*u)*(1-u)})
+	}
+	pts = append(pts, [2]float64{(wa + wd + hold) / all, s})
+	for k := 1; k <= 12; k++ { // and on to silence
+		u := float64(k) / 12
+		pts = append(pts, [2]float64{(wa + wd + hold + wr*u) / all, s * math.Exp(-5*u) * (1 - u)})
+	}
+	return sketch{title: fmt.Sprintf("env · A%s D%s S%d%% R%s", secsWords(a), secsWords(d), int(math.Round(s*100)), secsWords(r)),
+		pts: pts, ref: -1}, true
+}
+
+// secsWords is a time in a few characters: 12ms, 1.2s.
+func secsWords(s float64) string {
+	if s < 1 {
+		return fmt.Sprintf("%.0fms", s*1000)
+	}
+	return fmt.Sprintf("%.3gs", s)
+}
+
+// hzWords is a frequency in a few characters: 440Hz, 2.1k.
+func hzWords(f float64) string {
+	if f < 1000 {
+		return fmt.Sprintf("%.0fHz", f)
+	}
+	return fmt.Sprintf("%.3gk", f/1000)
+}
+
+// logX is where frequency f falls across 20 Hz to 20 kHz.
+func logX(f float64) float64 { return math.Log(f/20) / math.Log(1000) }
+
+// xHz is the frequency at x across 20 Hz to 20 kHz.
+func xHz(x float64) float64 { return 20 * math.Pow(1000, x) }
+
+// filter is a two-pole filter's response at its cutoff and resonance,
+// low-pass unless its type says high or band.
+func (c faceCtx) filter() (sketch, bool) {
+	ic := c.role([]string{"filter", "vcf", "filter1", "f1"}, "cutoff", "frequency", "freq")
+	if ic < 0 {
+		return sketch{}, false
+	}
+	fc := c.in(ic, "hz", expGuess(20, 20000))
+	q := 0.707
+	if ir := c.role([]string{"filter", "vcf"}, "resonance", "reso", "res", "q", "emphasis"); ir >= 0 {
+		q = 0.707 + 8*c.frac(ir)
+	}
+	kind := "low-pass"
+	if it := c.role([]string{"filter", "vcf"}, "type", "mode"); it >= 0 {
+		if sh := c.m.shapes[c.m.params[it].ID]; len(sh.Options) > 0 {
+			l := strings.ToLower(sh.Options[sh.Nearest(c.val(it))].Label)
+			switch {
+			case strings.Contains(l, "high") || strings.Contains(l, "hp"):
+				kind = "high-pass"
+			case strings.Contains(l, "band") || strings.Contains(l, "bp"):
+				kind = "band-pass"
+			}
+		}
+	}
+	const top, bottom = 24.0, -36.0
+	var pts [][2]float64
+	for k := 0; k <= 60; k++ {
+		x := float64(k) / 60
+		r := xHz(x) / fc
+		den := math.Sqrt((1-r*r)*(1-r*r) + (r/q)*(r/q))
+		mag := 1 / den
+		switch kind {
+		case "high-pass":
+			mag = r * r / den
+		case "band-pass":
+			mag = (r / q) / den
+		}
+		db := 20 * math.Log10(math.Max(mag, 1e-6))
+		pts = append(pts, [2]float64{x, (db - bottom) / (top - bottom)})
+	}
+	return sketch{title: fmt.Sprintf("%s · %s · Q %.1f", kind, hzWords(fc), q), pts: pts, ref: -bottom / (top - bottom)}, true
+}
+
+// eq is the sum of an EQ's bands, each a bell at its frequency, gain and
+// width: the controls whose names share a band's number.
+func (c faceCtx) eq() (sketch, bool) {
+	type band struct{ f, g, q int }
+	bands := map[int]*band{}
+	var order []int
+	for i, p := range c.m.params {
+		n := strings.ToLower(p.Name)
+		_, num, _, ok := splitNum(n)
+		if !ok {
+			continue
+		}
+		b := bands[num]
+		if b == nil {
+			b = &band{-1, -1, -1}
+			bands[num] = b
+			order = append(order, num)
+		}
+		switch {
+		case strings.Contains(n, "freq"):
+			b.f = i
+		case strings.Contains(n, "gain") || strings.Contains(n, "boost"):
+			b.g = i
+		case hasWord(n, "q") || strings.Contains(n, "width") || strings.Contains(n, "bandwidth"):
+			b.q = i
+		}
+	}
+	const span = 18.0
+	sum := make([]float64, 61)
+	used := 0
+	for _, num := range order {
+		b := bands[num]
+		if b.f < 0 || b.g < 0 {
+			continue
+		}
+		used++
+		f0, g := c.in(b.f, "hz", expGuess(20, 20000)), c.in(b.g, "db", linGuess(-span, span))
+		q := 1.0
+		if b.q >= 0 {
+			q = 0.4 + 4*c.frac(b.q)
+		}
+		for k := range sum {
+			o := math.Log2(xHz(float64(k)/60) / f0)
+			sum[k] += g * math.Exp(-o*o*q*q*1.5)
+		}
+	}
+	if used == 0 {
+		return sketch{}, false
+	}
+	pts := make([][2]float64, len(sum))
+	for k, db := range sum {
+		pts[k] = [2]float64{float64(k) / 60, (db + span) / (2 * span)}
+	}
+	return sketch{title: fmt.Sprintf("EQ · %d bands · ±%gdB", used, span), pts: pts, ref: 0.5}, true
+}
+
+// dynamics is a compressor's transfer: level in, from -60 dB to 0, to
+// level out.
+func (c faceCtx) dynamics() (sketch, bool) {
+	it := c.role(nil, "threshold", "thresh")
+	if it < 0 {
+		return sketch{}, false
+	}
+	thr := c.in(it, "db", linGuess(-60, 0))
+	ratio := 4.0
+	if ir := c.role(nil, "ratio"); ir >= 0 {
+		ratio = c.in(ir, "ratio", linGuess(1, 20))
+		if t, ok := c.text(ir, c.val(ir)); ok {
+			if v, u, ok := quantity(t); ok && u == "" && v >= 1 && v <= 100 {
+				ratio = v
+			}
+		}
+	}
+	ratio = math.Max(1, ratio)
+	knee := 0.0
+	if ik := c.role(nil, "knee"); ik >= 0 {
+		knee = math.Max(0, c.in(ik, "db", linGuess(0, 24)))
+	}
+	var pts [][2]float64
+	for k := 0; k <= 60; k++ {
+		in := -60 + float64(k)
+		out := in
+		switch over := in - thr; {
+		case knee > 0 && math.Abs(over) <= knee/2:
+			out = in + (1/ratio-1)*(over+knee/2)*(over+knee/2)/(2*knee)
+		case over > 0:
+			out = thr + over/ratio
+		}
+		pts = append(pts, [2]float64{float64(k) / 60, (out + 60) / 60})
+	}
+	return sketch{title: fmt.Sprintf("compressor · %gdB · %.3g:1", math.Round(thr*10)/10, ratio), pts: pts, ref: -1}, true
+}
+
+// reverb is its tail: silence for the pre-delay, then a fall over the
+// decay time.
+func (c faceCtx) reverb() (sketch, bool) {
+	id := c.role(nil, "decay", "time", "size", "length", "rt60")
+	if id < 0 {
+		return sketch{}, false
+	}
+	t := c.in(id, "s", linGuess(0.3, 8))
+	pre := 0.0
+	if ip := c.role(nil, "predelay", "pre-delay", "pre"); ip >= 0 {
+		pre = c.in(ip, "s", linGuess(0, 0.25))
+	}
+	all := pre + 1.2*t
+	var pts [][2]float64
+	for k := 0; k <= 40; k++ {
+		x := float64(k) / 40
+		at := x * all
+		y := 0.0
+		if at >= pre {
+			y = math.Exp(-6.9 * (at - pre) / t)
+		}
+		pts = append(pts, [2]float64{x, y})
+	}
+	return sketch{title: fmt.Sprintf("reverb tail · %s · pre %s", secsWords(t), secsWords(pre)), pts: pts, bars: true, ref: -1}, true
+}
+
+// delay is its echoes: one a delay time apart, each quieter by the
+// feedback.
+func (c faceCtx) delay() (sketch, bool) {
+	it := c.role(nil, "time", "delay", "length")
+	if it < 0 {
+		return sketch{}, false
+	}
+	t := math.Max(0.01, c.in(it, "s", linGuess(0.05, 1.5)))
+	fb := 0.4
+	if ifb := c.role(nil, "feedback", "fb", "repeats"); ifb >= 0 {
+		fb = math.Min(0.98, c.level(ifb))
+	}
+	n := 8
+	pts := [][2]float64{{0, 1}}
+	for k := 1; k <= n; k++ {
+		pts = append(pts, [2]float64{float64(k) / float64(n+1), 0.85 * math.Pow(fb, float64(k-1))})
+	}
+	return sketch{title: fmt.Sprintf("echoes · every %s · feedback %d%%", secsWords(t), int(math.Round(fb*100))), pts: pts, bars: true, ref: -1}, true
+}
+
+// distortion is its curve: level in to level out, through a tanh as hard
+// as its drive.
+func (c faceCtx) distortion() (sketch, bool) {
+	id := c.role(nil, "drive", "gain", "amount", "threshold")
+	if id < 0 {
+		return sketch{}, false
+	}
+	g := 1 + 19*c.frac(id)
+	var pts [][2]float64
+	for k := 0; k <= 40; k++ {
+		x := -1 + 2*float64(k)/40
+		pts = append(pts, [2]float64{float64(k) / 40, 0.5 + 0.5*math.Tanh(g*x)/math.Tanh(g)})
+	}
+	return sketch{title: fmt.Sprintf("drive curve · ×%.1f", g), pts: pts, ref: 0.5}, true
+}
+
+// modulation is its LFO: a sine as deep as its depth, as quick as its rate.
+func (c faceCtx) modulation() (sketch, bool) {
+	ir, id := c.role(nil, "rate", "speed", "frequency"), c.role(nil, "depth", "amount", "intensity")
+	if ir < 0 && id < 0 {
+		return sketch{}, false
+	}
+	cycles, depth := 2.0, 0.7
+	if ir >= 0 {
+		cycles = 1 + 3*c.frac(ir)
+	}
+	if id >= 0 {
+		depth = c.level(id)
+	}
+	var pts [][2]float64
+	for k := 0; k <= 60; k++ {
+		x := float64(k) / 60
+		pts = append(pts, [2]float64{x, 0.5 + 0.48*depth*math.Sin(2*math.Pi*cycles*x)})
+	}
+	return sketch{title: fmt.Sprintf("LFO · depth %d%%", int(math.Round(depth*100))), pts: pts, ref: 0.5}, true
+}
+
+// ---- drawing ------------------------------------------------------------
+
+// faceKnobs is the controls the face shows as knobs: the Play strip's page.
+func (a *App) faceKnobs(m *plugModel) []int {
+	if len(m.pages) == 0 {
+		return nil
+	}
+	pg := m.pages[max(0, min(a.ps.spage, len(m.pages)-1))]
+	return pg.ctls
+}
+
+// drawFace draws a plug-in's face in rows y to y+faceH-2 of f, w wide:
+// its curves on the left, its Play strip's knobs on the right. cur is the
+// control the cursor is on, or -1; coded says which controls a set line
+// sets.
+func (a *App) drawFace(f *frame, y, w int, m *plugModel, c faceCtx, cur int, coded func(i int) bool) {
+	th := a.th
+	bg := th.Base.bg
+	lit := style{fg: th.Pane.fg, bg: bg}
+	dim := style{fg: th.Muted.fg, bg: bg}
+	knobs := a.faceKnobs(m)
+	const kw = 9 // a knob's column, its gap included
+	sk := c.sketches()
+	kn := min(len(knobs), 8)
+	curveW := w
+	if kn > 0 {
+		curveW = w - kn*kw - 2
+	}
+	// as many curves as fit at 24 cells or more each; knobs give way first
+	for kn > 0 && len(sk) > 0 && curveW < 24 {
+		kn--
+		curveW = w - kn*kw - 2
+		if kn == 0 {
+			curveW = w
+		}
+	}
+	nc := 0
+	if len(sk) > 0 {
+		nc = max(1, min(len(sk), curveW/26))
+	}
+	x := 0
+	if nc > 0 {
+		cw := min(40, (curveW-(nc-1)*2)/nc)
+		for k := 0; k < nc; k++ {
+			d := newDots(cw, 4)
+			d.plot(sk[k])
+			d.draw(f, x, y, lit, dim)
+			f.text(x, y+4, sk[k].title, dim, cw)
+			x += cw + 2
+		}
+	}
+	if kn == 0 {
+		return
+	}
+	if nc == 0 {
+		x = 0
+	} else {
+		x = max(x, w-kn*kw)
+	}
+	for k := 0; k < kn; k++ {
+		i := knobs[k]
+		p := m.params[i]
+		kx := x + k*kw
+		kl := lit
+		if coded(i) {
+			kl = style{fg: th.Comment.fg, bg: bg} // a set line sets it: in the code's colour
+		}
+		knob(c.frac(i)).draw(f, kx+2, y, kl, dim)
+		ns := style{fg: th.Text.fg, bg: bg}
+		if i == cur {
+			ns = style{fg: th.Pane.fg, bg: bg, bold: true} // not the cursor row's colours: the row would be taken for the cursor's
+		}
+		label := []rune(knobName(p.Name, kw-1))
+		lx := kx + (kw-1-len(label))/2
+		f.text(lx, y+2, string(label), ns, kw-1)
+		vw := []rune(a.valueWords(a.ps.plug, m, p, c.val(i)))
+		if len(vw) > kw-1 {
+			vw = vw[:kw-1]
+		}
+		f.text(kx+(kw-1-len(vw))/2, y+3, string(vw), dim, kw-1)
+	}
+}
+
+// faceOf is what a face reads a plug-in's controls through.
+func (a *App) faceOf(name string, m *plugModel, val func(i int) (float64, bool)) faceCtx {
+	return faceCtx{m: m,
+		val: func(i int) float64 { v, _ := val(i); return v },
+		text: func(i int, v float64) (string, bool) {
+			p := m.params[i]
+			if sh := m.shapes[p.ID]; len(sh.Options) > 0 {
+				return sh.Options[sh.Nearest(v)].Label, true
+			}
+			return a.plugs.Text(name, p.ID, v)
+		}}
+}
+
+// knobName is a control's name in n cells, under its knob: its last words
+// when the first make it too long ("Amp Attack" is "Attack"), cut short
+// when one word still is.
+func knobName(name string, n int) string {
+	w := strings.Fields(name)
+	for len(w) > 1 && len([]rune(strings.Join(w, " "))) > n {
+		w = w[1:]
+	}
+	r := []rune(strings.Join(w, " "))
+	if len(r) > n {
+		r = r[:n]
+	}
+	return string(r)
+}

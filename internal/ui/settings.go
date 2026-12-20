@@ -102,7 +102,7 @@ var settingRows = [numSettings]settingRow{
 	setMouse:       {"Mouse", "on: click to put the cursor or choose, drag to select code, the wheel scrolls (Alt+wheel turns a number), the right button opens a menu of keys · off: the terminal's own select and copy (or hold Shift while it is on) · Alt+O switches it"},
 	setCores:       {"Glicol cores", "Glicol plays on one core; a set with more chains than one core plays easily is shared among this many, chains that use one another kept together · auto: as many as this computer has, up to four · used from the next time a set starts"},
 	setRefresh:     {"Screen refresh", "how often the screen redraws: 60 Hz is smoothest; 30 or 15 Hz is lighter on slow terminals"},
-	setViewTerm:    {"Viewer terminal", "what Alt+v opens a page's window in: auto finds yours (kitty, WezTerm, GNOME Terminal, Terminal…) · Enter to give your own, e.g. myterm -e {cmd}"},
+	setViewTerm:    {"Viewer terminal", "what Alt+v opens a page's window in: auto finds yours (kitty, WezTerm, foot, Ptyxis, GNOME Terminal, Terminal…) · Enter to give your own, e.g. myterm -e {cmd}"},
 }
 
 func (a *App) samplesDir() string {

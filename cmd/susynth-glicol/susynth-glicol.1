@@ -742,7 +742,16 @@ The Plug-ins page lists them, sets their controls, and writes these lines for yo
 (Enter on one installed). They run in a helper program,
 .BR susynth-glicol\-plughost ,
 installed beside susynth\-glicol, so one that crashes cannot stop the music. A
-plug-in's sound is kept with the set when it is saved. CLAP plug-ins are looked for
+plug-in's sound is kept with the set when it is saved. Over a plug-in's controls, its Play
+strip is drawn as knobs beside a curve sketched from what its controls say (an
+envelope, a filter, an equaliser, a compressor, a reverb's tail, a delay's
+echoes);
+.B v
+hides them. A control the set sets with a
+.B // set
+line is marked
+.BR // ,
+and turning it rewrites that line. CLAP plug-ins are looked for
 in
 .I ~/.clap
 and

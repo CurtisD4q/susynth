@@ -1,0 +1,124 @@
+package ui
+
+import (
+	"fmt"
+	"math"
+	"strings"
+	"testing"
+
+	"github.com/CurtisD4q/min-kit/term"
+	"github.com/susynth/susynth-glicol/internal/plugin"
+)
+
+func TestQuantity(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		v    float64
+		unit string
+	}{
+		{"12.5 ms", 0.0125, "s"}, {"1.20 s", 1.2, "s"}, {"2.1 kHz", 2100, "hz"}, {"440Hz", 440, "hz"},
+		{"-6.0 dB", -6, "db"}, {"4.0:1", 4, "ratio"}, {"35 %", 0.35, "frac"}, {"0.7", 0.7, ""},
+		{"12 semitones", 12, ""}, // not seconds
+	} {
+		v, u, ok := quantity(c.in)
+		if !ok || u != c.unit || math.Abs(v-c.v) > 1e-9 {
+			t.Errorf("%q: %v %q %v, want %v %q", c.in, v, u, ok, c.v, c.unit)
+		}
+	}
+	if _, _, ok := quantity("-inf dB"); ok {
+		t.Error("-inf dB is no number to draw")
+	}
+}
+
+// synthy is a synth whose controls say their values in units.
+func synthy(t *testing.T) (*App, *fakePlugs) {
+	a, f := plugApp(t)
+	ps := params("Amp Attack", "Amp Decay", "Amp Sustain", "Amp Release", "Cutoff", "Resonance", "Glide", "Volume")
+	ps[4].Min, ps[4].Max = 20, 20000
+	f.params = map[string][]plugin.Param{"Synthy": ps}
+	f.feats = []string{"instrument", "synthesizer"}
+	f.now = map[uint32]float64{1: 0.01, 2: 0.3, 3: 0.5, 4: 1, 5: 1000, 6: 0.2}
+	f.text = func(id uint32, v float64) (string, bool) {
+		switch id {
+		case 1, 2, 4:
+			return fmt.Sprintf("%g s", v), true
+		case 3:
+			return fmt.Sprintf("%g %%", v*100), true
+		case 5:
+			return fmt.Sprintf("%g Hz", v), true
+		}
+		return "", false
+	}
+	return a, f
+}
+
+// A synth's face is its envelope and filter, drawn from the values its
+// controls show, and its Play strip as knobs; v hides it.
+func TestPluginFace(t *testing.T) {
+	was := term.TestProfile().ASCIIOnly
+	term.TestProfile().ASCIIOnly = false // braille needs a terminal with Unicode
+	t.Cleanup(func() { term.TestProfile().ASCIIOnly = was })
+	a, _ := synthy(t)
+	a.openPlug(nil, "Synthy")
+	text := strings.Join(a.drawText(140, 40), "\n")
+	for _, want := range []string{"env · A10ms D300ms S50% R1s", "low-pass · 1k", " Attack "} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the face should show %q\n%s", want, text)
+		}
+	}
+	if !strings.ContainsAny(text, "⣀⣤⣶⣿⡇⢸") {
+		t.Errorf("the face should be drawn in braille\n%s", text)
+	}
+	a.plugKey(rk('v'))
+	if text := strings.Join(a.drawText(140, 40), "\n"); strings.Contains(text, "env ·") {
+		t.Errorf("v should hide the face\n%s", text)
+	}
+	if text := strings.Join(a.drawText(140, 16), "\n"); strings.Contains(text, "env ·") {
+		t.Error("a short panel has no room for a face")
+	}
+	a.plugKey(rk('v'))
+	term.TestProfile().ASCIIOnly = true
+	if text := strings.Join(a.drawText(140, 40), "\n"); strings.Contains(text, "env ·") {
+		t.Error("a terminal without Unicode has no braille to draw a face in")
+	}
+}
+
+// A compressor's curve bends at its threshold by its ratio.
+func TestCompressorSketch(t *testing.T) {
+	ps := params("Threshold", "Ratio")
+	m := &plugModel{kind: "dynamics", params: ps}
+	c := faceCtx{m: m, val: func(int) float64 { return 0 },
+		text: func(i int, _ float64) (string, bool) { return []string{"-20 dB", "4:1"}[i], true }}
+	s, ok := c.dynamics()
+	if !ok || len(s.pts) != 61 {
+		t.Fatal("no transfer curve")
+	}
+	if top := s.pts[60][1]; math.Abs(top-45.0/60) > 1e-9 { // 0 dB in: -20 + 20/4 = -15 out
+		t.Errorf("0 dB in should come out at -15 dB: %v", top*60-60)
+	}
+	if mid := s.pts[30][1]; math.Abs(mid-0.5) > 1e-9 { // under the threshold it passes
+		t.Errorf("-30 dB in should pass: %v", mid*60-60)
+	}
+}
+
+// A control a // set line sets is marked, and turning it rewrites the
+// line, so the code says what is heard.
+func TestControlsFollowTheCode(t *testing.T) {
+	a, f := synthy(t)
+	a.ed.SetText("// lead plays Synthy\n// set \"Synthy\" \"Resonance\" 0.2\nlead: seq 60")
+	a.openPlug(nil, "Synthy")
+	text := strings.Join(a.drawText(140, 40), "\n")
+	if !strings.Contains(text, "Resonance //") {
+		t.Errorf("a control the code sets should say so\n%s", text)
+	}
+	onControl(t, a, "Resonance")
+	a.plugKey(rk('+'))
+	if !strings.Contains(a.ed.Text(), `// set "Synthy" "Resonance" 0.22`) || lastSet(f) != "Synthy Resonance=0.22" {
+		t.Errorf("turning it should rewrite its line: %v\n%s", f.sets, a.ed.Text())
+	}
+	onControl(t, a, "Glide")
+	a.plugKey(rk('+'))
+	if strings.Contains(a.ed.Text(), "Glide") {
+		t.Errorf("a control with no line is not written into the code:\n%s", a.ed.Text())
+	}
+}

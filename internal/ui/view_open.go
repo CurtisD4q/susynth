@@ -38,9 +38,13 @@ func termFor(custom string, cmd []string, title, goos string, getenv func(string
 		"foot":           append([]string{"foot", "--title", title}, cmd...),
 		"ghostty":        append([]string{"ghostty", "--title=" + title, "-e"}, cmd...),
 		"gnome-terminal": append([]string{"gnome-terminal", "--window", "--"}, cmd...),
-		"konsole":        append([]string{"konsole", "-e"}, cmd...),
-		"xfce4-terminal": {"xfce4-terminal", "--title", title, "-x", "sh", "-c", line},
-		"xterm":          append([]string{"xterm", "-T", title, "-e"}, cmd...),
+		"ptyxis":         {"ptyxis", "--new-window", "--title=" + title, "-x", line}, // GNOME's terminal on Ubuntu 25.10 and Fedora
+		"kgx":            append([]string{"kgx", "-T", title, "--"}, cmd...),         // GNOME Console
+		// the desktop's own choice of terminal, where it has one
+		"xdg-terminal-exec": append([]string{"xdg-terminal-exec"}, cmd...),
+		"konsole":           append([]string{"konsole", "-e"}, cmd...),
+		"xfce4-terminal":    {"xfce4-terminal", "--title", title, "-x", "sh", "-c", line},
+		"xterm":             append([]string{"xterm", "-T", title, "-e"}, cmd...),
 		"Terminal": {"osascript",
 			"-e", `tell application "Terminal" to do script "` + appleQuote(line) + `"`,
 			"-e", `tell application "Terminal" to activate`},
@@ -64,16 +68,22 @@ func termFor(custom string, cmd []string, title, goos string, getenv func(string
 		return use("konsole")
 	case getenv("GNOME_TERMINAL_SCREEN") != "" && have("gnome-terminal"):
 		return use("gnome-terminal")
+	case getenv("PTYXIS_VERSION") != "" && have("ptyxis"):
+		return use("ptyxis")
 	case goos == "darwin" && getenv("TERM_PROGRAM") == "iTerm.app":
 		return use("iTerm")
 	case goos == "darwin":
 		return use("Terminal") // it comes with every Mac
 	}
-	// else the first one installed, on a desktop
-	if getenv("DISPLAY") == "" && getenv("WAYLAND_DISPLAY") == "" {
+	// else the desktop's choice, or the first one installed, on a desktop
+	x, wayland := getenv("DISPLAY") != "", getenv("WAYLAND_DISPLAY") != ""
+	if !x && !wayland {
 		return openTerm{}, false
 	}
-	for _, name := range []string{"kitty", "wezterm", "ghostty", "alacritty", "foot", "gnome-terminal", "konsole", "xfce4-terminal", "xterm"} {
+	for _, name := range []string{"xdg-terminal-exec", "kitty", "wezterm", "ghostty", "alacritty", "foot", "ptyxis", "gnome-terminal", "kgx", "konsole", "xfce4-terminal", "xterm"} {
+		if name == "xterm" && !x {
+			continue // X only: a Wayland desktop without XWayland can't show it
+		}
 		if have(name) {
 			return use(name)
 		}

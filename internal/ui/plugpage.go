@@ -239,7 +239,7 @@ func (a *App) plugHelp(name string) string {
 	case st == plugin.Failed:
 		return name + " would not load, so its controls cannot be read: " + fmt.Sprint(a.plugs.Err(name)) + " · Esc goes back"
 	}
-	keys := "←→ change (Shift: more) · Enter type a value · Tab next group · f favourite · h Play strip · t kind · i into your set · s presets · w window · / search · Esc back"
+	keys := "←→ change (Shift: more) · Enter type a value · Tab next group · f favourite · h Play strip · t kind · i into your set · s presets · v face · w window · / search · Esc back"
 	m, i, ok := a.plugCurrent()
 	if !ok {
 		return "Enter or ←→ folds and opens the group · z folds them all, Z opens them · " + keys

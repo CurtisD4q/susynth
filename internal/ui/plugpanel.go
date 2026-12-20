@@ -377,6 +377,10 @@ func (a *App) setControl(plug string, c plugin.Param, v float64) {
 	} else if worded {
 		words = "changed" // its own words for the new value are on their way: not 0.16129 for "5"
 	}
+	if a.codeFollows(plug, c.Name, v) {
+		a.say(fmt.Sprintf("%s: %s %s — its // set line says so now", plug, c.Name, words), false)
+		return
+	}
 	a.say(fmt.Sprintf("%s: %s %s — save the set to keep it", plug, c.Name, words), false)
 }
 
@@ -473,6 +477,11 @@ func (a *App) drawPlugPanel(f *frame, y0, w, h int, focus bool) {
 		return
 	}
 	y0, h = y0+1, h-1
+	faceY := -1
+	if !a.ps.noFace && a.ps.find == "" && faceRoom(w, h) {
+		faceY = y0
+		y0, h = y0+faceH, h-faceH
+	}
 	if a.ps.ph != 0 && (a.ps.pw != w || a.ps.ph != h) {
 		// a new size lays the lines out afresh: the cursor stays on its control
 		if _, i, ok := a.plugCurrent(); ok {
@@ -509,7 +518,19 @@ func (a *App) drawPlugPanel(f *frame, y0, w, h int, focus bool) {
 		}
 		return m.params[i].Default, false
 	}
-	d := &plugDraw{a: a, f: f, m: m, name: name, val: val}
+	coded := a.codedSets(name)
+	isCoded := func(i int) bool { _, ok := coded[strings.ToLower(m.params[i].Name)]; return ok }
+	d := &plugDraw{a: a, f: f, m: m, name: name, val: val, coded: isCoded}
+	if faceY >= 0 {
+		cur := -1
+		if sel >= 0 && lines[sel].kind != lnGroup && len(lines[sel].ctls) > 0 {
+			cur = lines[sel].ctls[max(0, min(a.ps.col, len(lines[sel].ctls)-1))]
+		}
+		if !focus {
+			cur = -1
+		}
+		a.drawFace(f, faceY, w, m, a.faceOf(name, m, val), cur, isCoded)
+	}
 	for r := 0; r < h && a.ps.top+r < len(lines); r++ {
 		li, y := a.ps.top+r, y0+r
 		l := lines[li]
@@ -553,11 +574,12 @@ func (a *App) drawPlugPanel(f *frame, y0, w, h int, focus bool) {
 
 // plugDraw draws a panel's rows.
 type plugDraw struct {
-	a    *App
-	f    *frame
-	m    *plugModel
-	name string
-	val  func(i int) (float64, bool)
+	a     *App
+	f     *frame
+	m     *plugModel
+	name  string
+	val   func(i int) (float64, bool)
+	coded func(i int) bool // a // set line in the set sets it
 }
 
 // control draws one control in w cells at x: its name, what it is, its
@@ -582,7 +604,12 @@ func (d *plugDraw) control(x, y, w, i int, on bool) {
 	if cc := a.learnt("plugin:" + d.name + "\x1f" + p.Name); cc != "" {
 		label += " (" + cc + ")"
 	}
-	f.text(x, y, label, ls, nw)
+	if d.coded != nil && d.coded(i) {
+		lx := f.text(x, y, label, ls, nw-3)
+		f.text(lx, y, " //", style{fg: th.Comment.fg, bg: bg}, 3) // the code sets it: turning it rewrites that line
+	} else {
+		f.text(x, y, label, ls, nw)
+	}
 	ws := style{fg: th.Muted.fg, bg: bg}
 	if set {
 		ws = style{fg: th.Pane.fg, bg: bg} // the set has changed this one
@@ -717,6 +744,10 @@ func (a *App) plugPanelKey(k key) {
 	name := a.ps.plug
 	if isRune('s') {
 		a.ps.presets, a.ps.sel, a.ps.top = !a.ps.presets, 0, 0
+		return
+	}
+	if isRune('v') {
+		a.ps.noFace = !a.ps.noFace
 		return
 	}
 	if a.ps.presets {
@@ -978,5 +1009,5 @@ func plugPanelHints(presets bool, back string) string {
 	if presets {
 		return "↑↓ select  p play  ⏎ insert  s controls  " + back
 	}
-	return "←→ change  ⏎ type  Tab group  f fav  s presets  " + back
+	return "←→ change  ⏎ type  Tab group  f fav  s presets  v face  " + back
 }

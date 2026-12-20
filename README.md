@@ -1155,8 +1155,9 @@ join it again when it starts.
 Inside tmux, or kitty or WezTerm with their remote control on, the window can open **beside
 this one** instead, in a new pane. **Viewer terminal** in Settings chooses the terminal: left
 empty, susynth-glicol uses the one it runs in if it knows how (kitty, WezTerm, Ghostty,
-Alacritty, foot, Konsole, GNOME Terminal; Terminal and iTerm on a Mac), or the first of those
-installed. Where none can be opened (over ssh, say), it tells you the command to run:
+Alacritty, foot, Konsole, GNOME Terminal, Ptyxis; Terminal and iTerm on a Mac), or else your
+desktop's own choice through `xdg-terminal-exec`, or the first of those installed (GNOME
+Console too). On Wayland, xterm is passed over unless XWayland is there to show it. Where none can be opened (over ssh, say), it tells you the command to run:
 
 
 ```
@@ -1245,6 +1246,20 @@ operators). A slider shows its value in the plug-in's own words (`2.1 kHz`, `-12
 * `f` makes it a favourite (kept with the set), `h` puts it in the Play strip for every set.
 * `i` puts its `// set` line in your set, and `l` ties a MIDI knob to it.
 * `/` searches the controls; `s` swaps to the presets, where `p` loads one and plays a note.
+
+**Its face.** Over the controls, on a page or window 20 rows tall or more, the plug-in is
+drawn: its Play strip as **knobs**, and beside them a **curve** from what its controls say: a
+synth's envelope (attack, decay, sustain, release) and its filter, an equaliser's bands
+summed, a compressor's level in against level out, a reverb's tail, a delay's echoes, a
+distortion's curve, a chorus's LFO. A plug-in can't hand over its own drawings, so a curve is
+a sketch: a standard shape put through the values its controls show (`24 ms`, `523 Hz`,
+`4:1`). The curves are drawn in braille in the theme's colours; `v` hides the face.
+
+**In step with the code.** A control your set sets with a `// set` line is marked `//`, and
+its knob is drawn in the code's comment colour. Turning it there rewrites that line, so the
+code says what you hear (`^Z` takes the turns back together); a control with no line is kept
+with the set's sound as before. The other way round, running the set sets the controls its
+lines name, and the page shows them.
 
 ![A compressor's controls: threshold, ratio, attack, release, make-up gain and knee in the Play strip, the rest in groups made from their names](screenshots/plugin-controls.png)
 
@@ -1817,8 +1832,9 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
   sixteenth, so a chord played into a take keeps its last note.
 * **A bounce** of a chain that plays a plug-in or an SFZ instrument records its Glicol synth,
   not the instrument; and it is made again each time the set starts.
-* **Plug-ins:** CLAP on Linux and macOS, VST3 on Linux, and no plug-in windows: a plug-in is
-  driven from comments and its page. An instrument is held for its synth's attack and decay,
+* **Plug-ins:** CLAP on Linux and macOS, VST3 on Linux. A plug-in's own window (its GUI) is
+  not opened: it is driven from comments and its page, whose curves are sketches from its
+  controls, not the plug-in's own drawings. An instrument is held for its synth's attack and decay,
   and plays at 0.8 of its loudest, unless `// CHAIN len` and `// CHAIN vel` say otherwise.
 * **Two notes in one step with nothing between them** (`6060`) make Glicol 0.13.4's synths
   give no sound: write a rest between them (`60_60_`), as the swing does for you.
