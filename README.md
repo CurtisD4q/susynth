@@ -1157,7 +1157,10 @@ this one** instead, in a new pane. **Viewer terminal** in Settings chooses the t
 empty, susynth-glicol uses the one it runs in if it knows how (kitty, WezTerm, Ghostty,
 Alacritty, foot, Konsole, GNOME Terminal, Ptyxis; Terminal and iTerm on a Mac), or else your
 desktop's own choice through `xdg-terminal-exec`, or the first of those installed (GNOME
-Console too). On Wayland, xterm is passed over unless XWayland is there to show it. Where none can be opened (over ssh, say), it tells you the command to run:
+Console too, and Ptyxis installed as a Flatpak). On Wayland, xterm is passed over unless
+XWayland is there to show it. If no window has joined ten seconds after one was asked for (a
+terminal that takes its command another way, say), susynth-glicol says so and gives the
+command to run by hand. Where none can be opened (over ssh, say), it tells you the command to run:
 
 
 ```

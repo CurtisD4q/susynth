@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
+	"time"
 
 	mint "github.com/CurtisD4q/min-kit"
 )
@@ -39,7 +41,9 @@ func termFor(custom string, cmd []string, title, goos string, getenv func(string
 		"ghostty":        append([]string{"ghostty", "--title=" + title, "-e"}, cmd...),
 		"gnome-terminal": append([]string{"gnome-terminal", "--window", "--"}, cmd...),
 		"ptyxis":         {"ptyxis", "--new-window", "--title=" + title, "-x", line}, // GNOME's terminal on Ubuntu 25.10 and Fedora
-		"kgx":            append([]string{"kgx", "-T", title, "--"}, cmd...),         // GNOME Console
+		// Ptyxis as a Flatpak (it runs commands on the computer, not in its sandbox)
+		"ptyxis-flatpak": {"flatpak", "run", ptyxisApp, "--new-window", "--title=" + title, "-x", line},
+		"kgx":            append([]string{"kgx", "-T", title, "--"}, cmd...), // GNOME Console
 		// the desktop's own choice of terminal, where it has one
 		"xdg-terminal-exec": append([]string{"xdg-terminal-exec"}, cmd...),
 		"konsole":           append([]string{"konsole", "-e"}, cmd...),
@@ -51,7 +55,13 @@ func termFor(custom string, cmd []string, title, goos string, getenv func(string
 		"iTerm": {"osascript",
 			"-e", `tell application "iTerm" to create window with default profile command "` + appleQuote(line) + `"`},
 	}
-	use := func(name string) (openTerm, bool) { return openTerm{name, known[name]}, true }
+	use := func(name string) (openTerm, bool) {
+		if name == "ptyxis-flatpak" {
+			return openTerm{"Ptyxis", known[name]}, true
+		}
+		return openTerm{name, known[name]}, true
+	}
+	flatPtyxis := func() bool { return have("flatpak") && have(flatpakPrefix+ptyxisApp) }
 	// the terminal susynth-glicol is running in, by what it tells its programs
 	switch {
 	case getenv("KITTY_WINDOW_ID") != "" && have("kitty"):
@@ -70,6 +80,8 @@ func termFor(custom string, cmd []string, title, goos string, getenv func(string
 		return use("gnome-terminal")
 	case getenv("PTYXIS_VERSION") != "" && have("ptyxis"):
 		return use("ptyxis")
+	case getenv("PTYXIS_VERSION") != "" && flatPtyxis():
+		return use("ptyxis-flatpak")
 	case goos == "darwin" && getenv("TERM_PROGRAM") == "iTerm.app":
 		return use("iTerm")
 	case goos == "darwin":
@@ -84,11 +96,36 @@ func termFor(custom string, cmd []string, title, goos string, getenv func(string
 		if name == "xterm" && !x {
 			continue // X only: a Wayland desktop without XWayland can't show it
 		}
+		if name == "ptyxis" && !have(name) && flatPtyxis() {
+			return use("ptyxis-flatpak")
+		}
 		if have(name) {
 			return use(name)
 		}
 	}
 	return openTerm{}, false
+}
+
+// ptyxisApp is Ptyxis's Flatpak; have(flatpakPrefix+app) says whether a
+// Flatpak is installed.
+const (
+	ptyxisApp     = "app.devsuite.Ptyxis"
+	flatpakPrefix = "flatpak:"
+)
+
+// flatpakInstalled says whether Flatpak app id is installed, for this
+// person or for everyone, by its folder: no flatpak command is run.
+func flatpakInstalled(id string) bool {
+	dirs := []string{"/var/lib/flatpak/app"}
+	if home, err := os.UserHomeDir(); err == nil {
+		dirs = append(dirs, filepath.Join(home, ".local/share/flatpak/app"))
+	}
+	for _, d := range dirs {
+		if st, err := os.Stat(filepath.Join(d, id)); err == nil && st.IsDir() {
+			return true
+		}
+	}
+	return false
 }
 
 // customTerm is the Viewer terminal setting with the viewer's command put
@@ -174,12 +211,16 @@ func (a *App) openView(p viewPage) {
 		return
 	}
 	go c.Wait() // a terminal that hands the window to one already running ends at once
+	a.watchView(p, t.name, line)
 	a.say(p.title+" opens in a new "+t.name+" window: drag it to the other monitor · q there closes it", false)
 }
 
 // viewTerm is termFor on this system, with the Viewer terminal setting.
 func (a *App) viewTerm(cmd []string, title string) (openTerm, bool) {
 	return termFor(a.cfg.ViewTerm, cmd, title, runtime.GOOS, os.Getenv, func(name string) bool {
+		if id, ok := strings.CutPrefix(name, flatpakPrefix); ok {
+			return flatpakInstalled(id)
+		}
 		_, err := exec.LookPath(name)
 		return err == nil
 	})
@@ -358,4 +399,39 @@ func (a *App) copyLine(line string) string {
 		return " (copied)"
 	}
 	return ""
+}
+
+// viewWatch is a window asked for and not yet joined: if none has joined
+// by the deadline, the terminal didn't open it (an old one that takes its
+// command another way, a Viewer terminal setting with a mistake), and the
+// person is told how to open it by hand.
+type viewWatch struct {
+	term, line string
+	joins      int64 // the windows joined before this one was asked for
+	by         time.Time
+}
+
+// viewJoinWait is how long a terminal has to open a window: a Flatpak's
+// first start can take some seconds.
+const viewJoinWait = 10 * time.Second
+
+func (a *App) watchView(p viewPage, term, line string) {
+	if a.views == nil {
+		return
+	}
+	a.viewWatch = &viewWatch{term: term, line: line, joins: a.views.joins.Load(), by: time.Now().Add(viewJoinWait)}
+}
+
+// checkViewWatch tells, once, of a window that never joined.
+func (a *App) checkViewWatch(now time.Time) {
+	w := a.viewWatch
+	switch {
+	case w == nil || a.views == nil:
+	case a.views.joins.Load() > w.joins:
+		a.viewWatch = nil
+	case now.After(w.by):
+		a.viewWatch = nil
+		a.say(fmt.Sprintf("no window came from %s: run %s in another terminal%s · or name yours in Settings (Viewer terminal)",
+			w.term, w.line, a.copyLine(w.line)), true)
+	}
 }

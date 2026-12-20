@@ -216,6 +216,10 @@ func TestTermFor(t *testing.T) {
 			"xdg-terminal-exec /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
 		{"Wayland with GNOME Console only", "", "linux", env("WAYLAND_DISPLAY", "wayland-0"), only("kgx"),
 			"kgx -T T -- /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+		{"in Ptyxis as a Flatpak", "", "linux", env("PTYXIS_VERSION", "49.3", "WAYLAND_DISPLAY", "wayland-0"), only("flatpak", "flatpak:app.devsuite.Ptyxis"),
+			"flatpak run app.devsuite.Ptyxis --new-window --title=T -x /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
+		{"Flatpak Ptyxis on a desktop", "", "linux", env("DISPLAY", ":0"), only("flatpak", "flatpak:app.devsuite.Ptyxis", "xterm"),
+			"flatpak run app.devsuite.Ptyxis --new-window --title=T -x /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
 		{"Wayland with no XWayland: not xterm", "", "linux", env("WAYLAND_DISPLAY", "wayland-0"), only("xterm"), ""},
 		{"kitty's variable but no kitty: the first installed", "", "linux", env("KITTY_WINDOW_ID", "1", "WAYLAND_DISPLAY", "w"), only("foot", "xterm"),
 			"foot --title T /usr/bin/susynth view roll -socket /run/u/susynth/7.sock"},
@@ -266,6 +270,23 @@ func TestOpenViewRunsTheTerminal(t *testing.T) {
 	args := strings.Split(strings.TrimSpace(string(out)), "\n")
 	if len(args) != 6 || args[0] != "-e" || args[2] != "view" || args[3] != "mixer" || args[4] != "-socket" || args[5] != a.views.path {
 		t.Errorf("the terminal was given %q", args)
+	}
+	// that terminal never opened a window: after a while, the person is told
+	a.checkViewWatch(time.Now())
+	if strings.Contains(a.status, "no window came") {
+		t.Error("it is too soon to say no window came")
+	}
+	a.checkViewWatch(time.Now().Add(viewJoinWait + time.Second))
+	if !strings.Contains(a.status, "no window came from terminal: run susynth-glicol view mixer") || !a.statusErr {
+		t.Errorf("a window that never joined should be told of: %q", a.status)
+	}
+	// one that joins is not
+	a.watchView(viewPages[2], "kitty", "susynth-glicol view mixer")
+	a.views.joins.Add(1)
+	a.status = ""
+	a.checkViewWatch(time.Now().Add(viewJoinWait + time.Second))
+	if a.status != "" || a.viewWatch != nil {
+		t.Errorf("a window that joined is not news: %q", a.status)
 	}
 }
 

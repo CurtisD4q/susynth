@@ -78,11 +78,12 @@ type prompt struct {
 
 // App is the whole UI state.
 type App struct {
-	setLines *setsCache   // the set's // set lines, for plug-in windows
-	tap      *tapTest     // the output delay's tap test, while it runs (tap.go)
-	ctx      *mint.Ctx    // while a key is being handled: to change page
-	scr      *mint.Screen // the page shown
-	inMint   bool         // running under Mint: questions are its pop-ups
+	setLines  *setsCache   // the set's // set lines, for plug-in windows
+	viewWatch *viewWatch   // a window asked for, until it joins
+	tap       *tapTest     // the output delay's tap test, while it runs (tap.go)
+	ctx       *mint.Ctx    // while a key is being handled: to change page
+	scr       *mint.Screen // the page shown
+	inMint    bool         // running under Mint: questions are its pop-ups
 
 	cfg config.Config
 

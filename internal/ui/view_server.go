@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"syscall"
+	"time"
 )
 
 // The susynth-glicol side of viewer windows: a socket for viewers to join, and
@@ -22,7 +23,8 @@ type viewServer struct {
 	mu      sync.Mutex
 	viewers []*viewer
 
-	keys chan viewKeyFrom // keys from viewers, for poll to act on
+	keys  chan viewKeyFrom // keys from viewers, for poll to act on
+	joins atomic.Int64     // windows that have joined, ever
 }
 
 type viewKeyFrom struct {
@@ -108,6 +110,7 @@ func (s *viewServer) join(conn *viewConn) {
 		conn.c.Close()
 		return
 	}
+	s.joins.Add(1)
 	w, h := viewSize(m.W, m.H)
 	v := &viewer{page: p, conn: conn, w: w, h: h, parts: m.Parts, wake: make(chan struct{}, 1)}
 	if name, ok := strings.CutPrefix(p.name, plugViewPrefix); ok {
@@ -205,6 +208,7 @@ func (a *App) pollViews() {
 	if s == nil {
 		return
 	}
+	a.checkViewWatch(time.Now())
 	for {
 		select {
 		case kv := <-s.keys:
