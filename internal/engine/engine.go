@@ -162,12 +162,18 @@ type Engine struct {
 	vlen          []int
 	voiceJob      job
 	renderVoiceFn func(int)
-	pluginBlockFn func()
-	prep          prepSeeds // numbers the voices made ahead of time (prepare.go)
-	hushed        bool
-	underruns     int
-	dropCause     DropCause     // why the last dropout happened
-	tickWork      time.Duration // render time since Run last looked
+	// mixVoices' maps, kept from block to block and emptied each time: made
+	// afresh, past eight tracks they were made on the heap every block, on
+	// the audio thread
+	mixGains, mixSends map[int]gainRamp
+	mixMetered         map[int][]float32
+	mixFiltered        map[int]*track
+	pluginBlockFn      func()
+	prep               prepSeeds // numbers the voices made ahead of time (prepare.go)
+	hushed             bool
+	underruns          int
+	dropCause          DropCause     // why the last dropout happened
+	tickWork           time.Duration // render time since Run last looked
 
 	rec    *WavWriter
 	recErr error           // why the recording stopped by itself
@@ -369,12 +375,31 @@ func (e *Engine) Hush() {
 	e.hushed = true
 }
 
+// MinBPM and MaxBPM are the tempos the engine plays at. A set may say 20
+// to 999 (glicol's own limits) and a Link session holds the same, so the
+// engine plays every tempo they can give as it is: it once stopped at 600,
+// and a set at 800 played at 600 with nothing said.
+const MinBPM, MaxBPM = 10, 999
+
+// clampBPM is bpm within MinBPM and MaxBPM, and whether it is a tempo at
+// all: not a number (0/0 in a set's JavaScript), nothing or less, or
+// endless is not.
+func clampBPM(bpm float64) (float64, bool) {
+	if math.IsNaN(bpm) || math.IsInf(bpm, 0) || bpm <= 0 {
+		return 0, false
+	}
+	return math.Max(MinBPM, math.Min(MaxBPM, bpm)), true
+}
+
 // SetBPM changes the display tempo (bars, MIDI clock), keeping the bar
 // counter continuous. Note timing comes from the code, not from this.
 func (e *Engine) SetBPM(b float64) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	b = math.Max(10, math.Min(600, b))
+	b, ok := clampBPM(b)
+	if !ok {
+		return // not a tempo: the one playing stays
+	}
 	beat := e.beatAt(e.samples)
 	e.anchorS, e.anchorBeat = e.samples, beat
 	e.bpm = b
@@ -388,11 +413,12 @@ func (e *Engine) SetBPM(b float64) {
 func (e *Engine) SetBPMAt(at int64, bpm float64) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if bpm <= 0 {
+	bpm, ok := clampBPM(bpm)
+	if !ok {
 		e.bpmSet = false
 		return
 	}
-	e.bpmNext, e.bpmAt, e.bpmSet = math.Max(10, math.Min(600, bpm)), at, true
+	e.bpmNext, e.bpmAt, e.bpmSet = bpm, at, true
 	e.tempoFor(0)
 }
 
@@ -870,10 +896,16 @@ func (e *Engine) renderVoice(i int) {
 func (e *Engine) mixVoices(mix []float32, n int) {
 	chainNames, chainBufs := e.blockChains, e.blockBufs
 	solo := e.anySolo()
-	gains := map[int]gainRamp{auditionTrack: {1, 1, 0}}
-	sends := map[int]gainRamp{}    // what each chain sends to its buses
-	metered := map[int][]float32{} // each track's own sound, to measure
-	filtered := map[int]*track{}
+	if e.mixGains == nil {
+		e.mixGains, e.mixSends = map[int]gainRamp{}, map[int]gainRamp{}
+		e.mixMetered, e.mixFiltered = map[int][]float32{}, map[int]*track{}
+	}
+	gains, sends, metered, filtered := e.mixGains, e.mixSends, e.mixMetered, e.mixFiltered
+	clear(gains)
+	clear(sends)   // what each chain sends to its buses
+	clear(metered) // each track's own sound, to measure
+	clear(filtered)
+	gains[auditionTrack] = gainRamp{1, 1, 0}
 	end := e.samples + int64(n)
 	gated, wasGated, gateFrom := e.gateFor(n)
 	for _, t := range e.tracks {

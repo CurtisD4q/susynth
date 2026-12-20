@@ -29,8 +29,12 @@ func (e *Engine) Grid() Grid {
 func (e *Engine) SetGrid(g Grid) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	bpm, ok := clampBPM(g.BPM)
+	if !ok || math.IsNaN(g.At) || math.IsInf(g.At, 0) || math.IsNaN(g.Beat) || math.IsInf(g.Beat, 0) {
+		return // not a grid: the one there is stays
+	}
 	e.anchorS, e.anchorBeat = int64(math.Round(g.At*SampleRate)), g.Beat
-	e.bpm = math.Max(10, math.Min(1000, g.BPM))
+	e.bpm = bpm
 }
 
 // BeatAt is the grid's beat at t seconds of engine time.

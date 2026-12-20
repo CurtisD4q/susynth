@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/susynth/susynth-glicol/internal/synth"
@@ -72,6 +73,40 @@ func BenchmarkRenderInto(b *testing.B) {
 	buf := make([]float32, 960)
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
+		e.renderInto(buf)
+	}
+}
+
+// What the audio loop does each block with twelve tracks: past eight,
+// a map made afresh each block was made on the heap.
+func BenchmarkRenderTwelve(b *testing.B) {
+	e := New()
+	e.Play()
+	var names []string
+	for i := 0; i < 12; i++ {
+		names = append(names, fmt.Sprint("t", i))
+		e.ThreadStarted(names[i], true)
+	}
+	at := int64(0)
+	keep := func() {
+		for e.clockSamples()+48000 > at {
+			for i, n := range names {
+				e.Schedule(Hit{At: at, Track: n, Word: "60", Gate: 9600, Params: synth.Params{Gain: 0.1, Wave: "saw", Note: 48 + float64(i)}})
+			}
+			at += 4800
+		}
+	}
+	keep()
+	buf := make([]float32, 960)
+	e.renderInto(buf)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if i%100 == 0 {
+			b.StopTimer()
+			keep()
+			b.StartTimer()
+		}
 		e.renderInto(buf)
 	}
 }
