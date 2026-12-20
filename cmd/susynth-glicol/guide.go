@@ -61,6 +61,8 @@ LEVELS
 WHAT TRIPS PEOPLE UP
   - A mul at the end of a chain does nothing to an instrument plug-in's level: use
     // NAME level, or the plug-in's own volume control.
+  - Nekobi starts at Volume 75: // set "Nekobi" "Volume" 100 is 3 dB more, and with
+    its fader at 1.5 it sits with a bass.
   - A fader stops at 1.5. If a part is still too quiet, balance brings the others
     down to it, and // master brings the song back up.
   - A set has one of each plug-in. The first line that names it has it; a second

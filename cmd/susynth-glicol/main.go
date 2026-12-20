@@ -344,6 +344,14 @@ func check(args []string) int {
 		for _, h := range glicol.Hints(code) {
 			fmt.Fprintf(os.Stderr, "%s:%d: note: %s\n", set, h.Line, h.Text)
 		}
+		for _, u := range glicol.Plugs(code) { // an instrument to install: the set plays, but not as written
+			if !u.SFZ {
+				continue
+			}
+			if _, err := instruments.Resolve(u.Name); err != nil && strings.Contains(err.Error(), "not installed") {
+				fmt.Fprintf(os.Stderr, "%s:%d: note: %v; until then Glicol's own sound plays\n", set, u.Line, err)
+			}
+		}
 		if *listen && silent(code) {
 			fmt.Fprintf(os.Stderr, "%s: Glicol takes it, but it is silent for %g seconds\n", set, listenSeconds)
 			continue

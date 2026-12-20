@@ -1258,7 +1258,8 @@ A player built into susynth-glicol plays the chain's notes on the instrument's s
 `susynth-glicol instruments` lists free instruments that were tried with it (a grand piano, a
 Rhodes, a double bass plucked and bowed, a drum kit), each with its licence, and
 `susynth-glicol instruments install piano` fetches one (`all` fetches every one). The Rhodes
-is recorded 14 dB hotter than the others, and is turned down by that much to sit beside them.
+is recorded 14 dB hotter than the others, and is turned down by that much to sit beside them;
+the plucked bass is turned up 4 dB and the drum kit 6 dB, for the same reason.
 
 ![susynth-glicol instruments: five free instruments with their sizes and licences; the piano and Rhodes are installed](screenshots/instruments.png)
 

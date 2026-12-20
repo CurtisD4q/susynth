@@ -60,13 +60,18 @@ var Catalogue = []Instrument{
 		Trim: -14},
 	{Name: "bass", Title: "Meatbass (plucked)", About: "a double bass, plucked",
 		Repo: "sfzinstruments/karoryfer.meatbass", Commit: "ac9e859564bda286ab5ec672d00ff1aa2fef2895", File: "Programs/04_pizz.sfz",
-		Licence: "CC0", Credit: "Karoryfer Samples", Size: "530 MB"},
+		Licence: "CC0", Credit: "Karoryfer Samples", Size: "530 MB",
+		// measured: 4 to 9 dB under the piano on the same notes
+		Trim: 4},
 	{Name: "bowed-bass", Title: "Meatbass (bowed)", About: "the same double bass, bowed (it shares the bass's files)",
 		Repo: "sfzinstruments/karoryfer.meatbass", Commit: "ac9e859564bda286ab5ec672d00ff1aa2fef2895", File: "Programs/arco_basic.sfz",
 		Licence: "CC0", Credit: "Karoryfer Samples", Size: "530 MB"},
 	{Name: "drums", Title: "Swirly Drums (basic kit)", About: "an acoustic drum kit on the General MIDI keys (36 kick, 38 snare, 42 and 46 hats, 49 crash)",
 		Repo: "sfzinstruments/karoryfer.swirly-drums", Commit: "c40dafe0011cb2e54c0c220ff0fa308a11fc60f5", File: "Programs/Basic_kit.sfz",
-		Licence: "CC0", Credit: "Karoryfer Samples", Size: "2.6 GB"},
+		Licence: "CC0", Credit: "Karoryfer Samples", Size: "2.6 GB",
+		// measured: kick and snare 7 dB under Glicol's 808 kick and snare,
+		// and their peaks 6 to 9 dB lower
+		Trim: 6},
 }
 
 // Find is the instrument of that name.
