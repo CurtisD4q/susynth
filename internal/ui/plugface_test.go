@@ -239,3 +239,42 @@ func TestLiveDisplays(t *testing.T) {
 		t.Errorf("a meter falls back, not all at once: %+v", got)
 	}
 }
+
+// Surge XT and Dexed have panels tuned by hand: Surge XT's strip is scene
+// A's sound, not its unnamed macros, with both envelopes drawn; Dexed's
+// operators are bars and its first operator's envelope has four points.
+func TestSurgeAndDexedPanels(t *testing.T) {
+	surge := params("M1: -", "A Filter 1 Cutoff", "A Filter 1 Resonance", "A Amp EG Attack", "A Amp EG Decay", "A Amp EG Sustain", "A Amp EG Release",
+		"A Filter EG Attack", "A Filter EG Decay", "A Filter EG Sustain", "A Filter EG Release", "A Osc 1 Type", "A Volume")
+	m := buildModel("Surge XT", true, surge, plugin.Desc{Pages: []plugin.Page{{Name: "Macros", Params: []uint32{1}}}}, noFav, plugOverride{})
+	if m.tune == nil || m.pages[0].name != "Play" || m.params[m.pages[0].ctls[0]].Name != "A Filter 1 Cutoff" || len(m.pages) != 2 {
+		t.Fatalf("Surge XT's strip: %+v", m.pages)
+	}
+	c := faceCtx{m: m, val: func(int) float64 { return 0.5 }, text: func(int, float64) (string, bool) { return "", false }}
+	var titles []string
+	for _, s := range c.sketches() {
+		titles = append(titles, strings.SplitN(s.title, " · ", 2)[0])
+	}
+	if got := strings.Join(titles, ","); got != "amp,low-pass,filter env" {
+		t.Errorf("Surge XT's curves: %s", got)
+	}
+
+	var names []string
+	for op := 1; op <= 6; op++ {
+		for k := 1; k <= 4; k++ {
+			names = append(names, fmt.Sprintf("OP%d Eg Rate%d", op, k), fmt.Sprintf("OP%d Eg Level%d", op, k))
+		}
+		names = append(names, fmt.Sprintf("Op%d switch", op), fmt.Sprintf("OP%d Output Level", op))
+	}
+	names = append(names, "Algorithm", "Cutoff", "Resonance")
+	d := buildModel("Dexed", true, params(names...), plugin.Desc{}, noFav, plugOverride{})
+	vals := map[string]float64{"OP1 Eg Rate1": 1, "OP1 Eg Level1": 1, "OP2 Output Level": 0.8, "Op2 switch": 1, "Op3 switch": 0, "OP3 Output Level": 0.9}
+	c = faceCtx{m: d, val: func(i int) float64 { return vals[d.params[i].Name] }, text: func(int, float64) (string, bool) { return "", false }}
+	sk := c.sketches()
+	if len(sk) != 3 || sk[0].title != "operators 1–6 · 1 on" || len(sk[0].handles) != 6 || sk[0].pts[1][1] != 0.8 || sk[0].pts[2][1] != 0 {
+		t.Fatalf("Dexed's operators: %+v", sk)
+	}
+	if env := sk[1]; len(env.handles) != 4 || !env.handles[0].invX || env.handles[0].y != 1 || env.handles[0].x >= env.handles[1].x {
+		t.Errorf("Dexed's envelope: %+v", sk[1].handles)
+	}
+}

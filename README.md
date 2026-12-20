@@ -1282,7 +1282,13 @@ hidden with the face.
 frequencies, ratios and decibels are worked out here (`20 ms`, `1 kHz`, `4:1`) and their
 filter and oscillator get strips of their own; the **Zam** plug-ins get their units
 (milliseconds, decibels, hertz), Play strips in the order they are used, ZamDelay's note
-when it follows the tempo (`1/8`), and ZamGEQ31's bands as a graphic EQ, each band a handle.
+when it follows the tempo (`1/8`), and ZamGEQ31's bands as a graphic EQ, each band a handle. **Surge
+XT**'s own pages begin with eight macros most patches leave unnamed, so its Play strip is
+scene A's filter, amp envelope, first oscillator and volume, and its face has the amp
+envelope, the filter and the filter's envelope. **Dexed**, a DX7, has its six operators'
+levels as bars (one switched off stands at nothing) and the first operator's envelope with
+its four rates and levels as four handles: a higher rate is a shorter time, so a handle
+dragged right lowers its rate.
 
 **Taking hold of a curve.** `c` puts the cursor on a curve's first handle (the envelope's
 attack, the filter's cutoff, an EQ band, a compressor's threshold): `←` `→` and `↑` `↓` turn

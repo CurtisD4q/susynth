@@ -94,7 +94,8 @@ func TestGroupsFromThePlugIn(t *testing.T) {
 		names = append(names, fmt.Sprintf("Op%d switch|Op%d", op, op))
 	}
 	m := buildModel("Dexed", true, params(names...), plugin.Desc{Features: []string{"instrument", "FM"}}, noFav, plugOverride{})
-	want := `play Play: Algorithm, Feedback, Cutoff, Output
+	// Dexed's strip is tuned by hand: its LFO's rate is on it
+	want := `play Play: Algorithm, Feedback, Cutoff, Lfo Rate, Output
 list Lfo: Lfo Rate, Lfo Delay, Lfo Waveform
 grid Pitch Eg 1–2: 1 2 × Rate, Level
 grid Op 1–3: Op1 Op2 Op3 × Eg Rate1, Eg Level1, Output Level, Detune, Mode, Frequency Coarse, Frequency Fine, switch

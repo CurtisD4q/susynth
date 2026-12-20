@@ -254,7 +254,8 @@ type handle struct {
 	name   string
 	x, y   float64
 	cx, cy int
-	inv    bool
+	inv    bool // down raises cy
+	invX   bool // left raises cx (a rate: the higher, the shorter)
 }
 
 // expGuess maps a place in a range to lo..hi on a log scale.
@@ -269,6 +270,11 @@ func linGuess(lo, hi float64) func(float64) float64 {
 
 // sketches are the curves a plug-in's face draws, most telling first.
 func (c faceCtx) sketches() []sketch {
+	if t := c.m.tune; t != nil && t.curves != nil { // curves chosen by hand for this plug-in
+		if out := t.curves(c); len(out) > 0 {
+			return out
+		}
+	}
 	var out []sketch
 	add := func(s sketch, ok bool) {
 		if ok {
@@ -315,8 +321,12 @@ var ampWords = []string{"amp", "amplitude", "vca", "volume", "env1", "eg1"}
 
 // envelope is attack, decay, sustain and release, on a scale that keeps
 // a short attack in sight.
-func (c faceCtx) envelope() (sketch, bool) {
-	ia, id, is, ir := c.role(ampWords, "attack"), c.role(ampWords, "decay"), c.role(ampWords, "sustain"), c.role(ampWords, "release")
+func (c faceCtx) envelope() (sketch, bool) { return c.envelopeOf(ampWords, "env") }
+
+// envelopeOf is the envelope whose controls' names have a word of prefer,
+// titled label.
+func (c faceCtx) envelopeOf(prefer []string, label string) (sketch, bool) {
+	ia, id, is, ir := c.role(prefer, "attack"), c.role(prefer, "decay"), c.role(prefer, "sustain"), c.role(prefer, "release")
 	if ia < 0 || ir < 0 {
 		return sketch{}, false
 	}
@@ -348,7 +358,7 @@ func (c faceCtx) envelope() (sketch, bool) {
 		hs = append(hs, handle{name: "decay and sustain", x: (wa + wd) / all, y: s, cx: id, cy: is})
 	}
 	hs = append(hs, handle{name: "release", x: (wa + wd + hold + wr*0.4) / all, y: s * 0.15, cx: ir, cy: -1})
-	return sketch{title: fmt.Sprintf("env · A%s D%s S%d%% R%s", secsWords(a), secsWords(d), int(math.Round(s*100)), secsWords(r)),
+	return sketch{title: fmt.Sprintf("%s · A%s D%s S%d%% R%s", label, secsWords(a), secsWords(d), int(math.Round(s*100)), secsWords(r)),
 		pts: pts, ref: -1, handles: hs}, true
 }
 
@@ -826,6 +836,11 @@ func knobName(name string, n int) string {
 	for len(w) > 1 && len([]rune(strings.Join(w, " "))) > n {
 		w = w[1:]
 	}
+	// what is left should start with what it is, not a number or "EG" cut
+	// off from the words before ("A Filter 1 Cutoff" is "Cutoff")
+	for len(w) < len(strings.Fields(name)) && len(w) > 1 && (w[0] == "EG" || strings.Trim(w[0], "0123456789") == "") {
+		w = w[1:]
+	}
 	r := []rune(strings.Join(w, " "))
 	if len(r) > n {
 		r = r[:n]
@@ -893,9 +908,12 @@ func (a *App) curveKey(name string, m *plugModel, k key) bool {
 			a.nudgeCtl(name, m, m.params[i], dir, k.shift)
 		}
 	}
-	up := 1
+	up, across := 1, 1
 	if h.inv {
 		up = -1
+	}
+	if h.invX {
+		across = -1
 	}
 	switch {
 	case k.kind == kTab && k.shift:
@@ -903,9 +921,9 @@ func (a *App) curveKey(name string, m *plugModel, k key) bool {
 	case k.kind == kTab:
 		a.ps.handle = (a.ps.handle + 1) % n
 	case k.kind == kLeft:
-		turn(h.cx, -1)
+		turn(h.cx, -across)
 	case k.kind == kRight:
-		turn(h.cx, 1)
+		turn(h.cx, across)
 	case k.kind == kUp:
 		turn(h.cy, up)
 	case k.kind == kDown:
@@ -955,7 +973,11 @@ func (a *App) curveHit(x, y, cw int, m *plugModel, c faceCtx, sk []sketch, k int
 			}
 		}
 		a.startDrag(func(px, py int, _ bool) {
-			set(h.cx, fx+float64(px-x0)/float64(cw))
+			dx := float64(px-x0) / float64(cw)
+			if h.invX {
+				dx = -dx
+			}
+			set(h.cx, fx+dx)
 			dy := float64(y0-py) / 4
 			if h.inv {
 				dy = -dy

@@ -239,17 +239,17 @@ func buildModelBy(name, maker string, instrument bool, params []plugin.Param, de
 	for _, n := range over.Unplay {
 		out[n] = true
 	}
-	if len(desc.Pages) == 0 {
-		a := archetypeNamed(m.kind)
-		if m.tune != nil { // a strip tuned by hand comes before the kind's
-			for _, n := range m.tune.play {
-				for _, i := range rest {
-					if strings.ToLower(m.params[i].Name) == n && !out[m.params[i].Name] {
-						add(i)
-					}
+	if m.tune != nil { // a strip tuned by hand comes before the kind's, and before the plug-in's own pages
+		for _, n := range m.tune.play {
+			for _, i := range rest {
+				if strings.ToLower(m.params[i].Name) == n && !out[m.params[i].Name] {
+					add(i)
 				}
 			}
 		}
+	}
+	if len(desc.Pages) == 0 {
+		a := archetypeNamed(m.kind)
 		if a.name == "utility" || len(rest) <= 8 {
 			for _, i := range rest {
 				if !out[m.params[i].Name] {
