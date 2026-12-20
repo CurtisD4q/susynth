@@ -104,6 +104,9 @@ Render the set, read each chain's job from its name (kick, bass, keys, pad...) a
 .B chords \fR[\fB\-plays\fR \fIinstrument\fR] [\fB\-name\fR \fIname\fR] [\fB\-hits\fR \fI"x _ _ x"\fR] \fIchords\fR
 Print chains that play chords, a bar each: a chain for each note, since a seq plays one at a time.
 .TP
+.B vary \fR[\fB\-w\fR] \fIset.glicol\fR
+Write each line such as // bass every 4: 36 _ 48 _ into its chain: a seq of that many bars at speed 1/N, the chain's own bar first and the line's bar last. Without \-w it says the chains as they would become.
+.TP
 .B plugins check \fR[\fIname\fR...]
 Try each plug-in on a short phrase as it comes, and say which work, which change nothing until a control is set, and which are silent or broken.
 .TP

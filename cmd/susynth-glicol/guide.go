@@ -25,6 +25,7 @@ A SET
   // set "Nekobi" "Cutoff" 30             one of its controls
   // keys1 keys2 keys3 plays sfz piano    a sampled instrument; one line can name several chains
   // lead plays Surge XT preset Brass     a plug-in's own preset, by part of its name
+  // keys plays vst3:Dexed preset E.PIANO  a VST3 synth's own sounds are presets too
   // lead through ZamDelay                an effect plug-in, or a built-in one (reverb, echo...)
   // bus hall through Dragonfly Hall Reverb
   // keys1 keys2 keys3 sends 0.3 to hall
@@ -72,9 +73,18 @@ WHAT TRIPS PEOPLE UP
     (susynth-glicol chords writes them).
   - A seq's steps fill one bar. A phrase of 4 bars is speed 0.25 >> seq with 4 bars
     of steps; keep step counts to 4, 8, 16, 32 a bar so parts stay together.
+  - A part that plays the same bar again and again can play another on every Nth
+    bar: // bass every 4: 36 _ 48 _ (as many steps as its own bar), then
+    susynth-glicol vary -w song.glicol writes it into the chain as plain Glicol.
   - A reverb on a bus should have its dry level at 0, or the part is heard twice.
   - Many effects change nothing until a control is set (compressors, EQs, some
     delays): plugins check says which.
+  - plugins check marks some effects "does nothing": the sound goes through them
+    unchanged whatever their controls say. ZamVerb and ZamHeadX2 are two: they load
+    their impulse responses for 44.1 kHz, and susynth-glicol runs at 48 kHz.
+  - A set line names the plug-in as its plays or through line does (ZamComp, not
+    clap:ZamComp); check notes one that names no plug-in of the set. A value past a
+    control's range is held at its edge, and the render says so.
   - A plug-in that makes samples that are not sound is made silent and named in the
     render's warnings; pick another.
   - Nekobi is a 303: a note that begins before the last has ended slides to it and

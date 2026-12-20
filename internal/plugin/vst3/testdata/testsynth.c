@@ -1,7 +1,9 @@
 // testsynth: a tiny VST3 instrument for susynth's tests, in plain C. It
-// plays a sine for each held note, has one parameter (Gain, id 7) and saves
-// its state (the gain). It is one object answering to three interfaces
-// (IComponent, IAudioProcessor, IEditController), each a table of functions
+// plays a sine for each held note, has a parameter (Gain, id 7) and saves
+// its state (the gain). It also keeps three programs of its own (Soft,
+// Medium, Loud: a gain of 0.25, 0.5 or 1), listed by IUnitInfo and picked by
+// a program-change parameter (id 8). It is one object answering to four
+// interfaces (IComponent, IAudioProcessor, IEditController, IUnitInfo), each a table of functions
 // in the order the VST 3 headers declare them; only what it uses of the
 // format is declared here.
 #include <math.h>
@@ -25,6 +27,8 @@ typedef struct { int16_t channel, pitch; float tuning, velocity; int32_t length,
 typedef struct { int16_t channel, pitch; float velocity; int32_t noteId; float tuning; } NoteOffEvent;
 typedef struct { int32_t busIndex, sampleOffset; double ppqPosition; uint16_t flags, type; union { NoteOnEvent noteOn; NoteOffEvent noteOff; void *align[3]; } u; } Event; // the real union holds pointers, so it starts on an 8-byte line: 48 bytes in all
 typedef struct { uint32_t id; String128 title, shortTitle, units; int32_t stepCount; double defaultNormalizedValue; int32_t unitId, flags; } ParameterInfo;
+typedef struct { int32_t id, parentUnitId; String128 name; int32_t programListId; } UnitInfo;
+typedef struct { int32_t id; String128 name; int32_t programCount; } ProgramListInfo;
 
 _Static_assert(sizeof(Event) == 48 && sizeof(ProcessData) == 80 && sizeof(ParameterInfo) == 792 && sizeof(BusInfo) == 276 && sizeof(PClassInfo2) == 440, "layout");
 
@@ -40,27 +44,33 @@ static const TUID iidPluginBase = {0x22, (char)0x88, (char)0x8d, (char)0xdb, 0x1
 static const TUID iidComponent = {(char)0xe8, 0x31, (char)0xff, 0x31, (char)0xf2, (char)0xd5, 0x43, 0x01, (char)0x92, (char)0x8e, (char)0xbb, (char)0xee, 0x25, 0x69, 0x78, 0x02};
 static const TUID iidProcessor = {0x42, 0x04, 0x3f, (char)0x99, (char)0xb7, (char)0xda, 0x45, 0x3c, (char)0xa5, 0x69, (char)0xe7, (char)0x9d, (char)0x9a, (char)0xae, (char)0xc3, 0x3d};
 static const TUID iidController = {(char)0xdc, (char)0xd7, (char)0xbb, (char)0xe3, 0x77, 0x42, 0x44, (char)0x8d, (char)0xa8, 0x74, (char)0xaa, (char)0xcc, (char)0x97, (char)0x9c, 0x75, (char)0x9e};
+static const TUID iidUnitInfo = {0x3d, 0x4b, (char)0xd6, (char)0xb5, (char)0x91, 0x3a, 0x4f, (char)0xd2, (char)0xa8, (char)0x86, (char)0xe7, 0x68, (char)0xa5, (char)0xeb, (char)0x92, (char)0xc1};
 static const TUID classID = {'s', 'u', 's', 'y', 'n', 't', 'h', ' ', 't', 'e', 's', 't', 's', 'y', 'n', '1'};
 
 #define VOICES 16
 typedef struct {
-  void **comp, **proc, **ctrl; // the three interfaces: a pointer to any of these is the object, seen one way
+  void **comp, **proc, **ctrl, **unit; // the four interfaces: a pointer to any of these is the object, seen one way
   int refs;
   double rate, gain; // gain is what the sound uses; it changes on the frame a block says
   double shown;      // what the controller shows: set at once
+  double program;    // the program parameter's value, 0 to 1
   int key[VOICES];
   double phase[VOICES], vel[VOICES];
 } synth_t;
 
-static void *vtComp[14], *vtProc[11], *vtCtrl[18];
+static void *vtComp[14], *vtProc[11], *vtCtrl[18], *vtUnit[15];
 #define FROM_COMP(p) ((synth_t *)(p))
 #define FROM_PROC(p) ((synth_t *)((char *)(p) - sizeof(void *)))
 #define FROM_CTRL(p) ((synth_t *)((char *)(p) - 2 * sizeof(void *)))
+#define FROM_UNIT(p) ((synth_t *)((char *)(p) - 3 * sizeof(void *)))
+static const char *programs[3] = {"Soft", "Medium", "Loud"};
+static const double programGain[3] = {0.25, 0.5, 1};
 
 static tresult query(synth_t *s, const TUID id, void **out) {
   if (!memcmp(id, iidFUnknown, 16) || !memcmp(id, iidPluginBase, 16) || !memcmp(id, iidComponent, 16)) *out = &s->comp;
   else if (!memcmp(id, iidProcessor, 16)) *out = &s->proc;
   else if (!memcmp(id, iidController, 16)) *out = &s->ctrl;
+  else if (!memcmp(id, iidUnitInfo, 16)) *out = &s->unit;
   else { *out = NULL; return kNoInterface; }
   s->refs++;
   return kOk;
@@ -131,11 +141,14 @@ static tresult p_process(void *p, ProcessData *d) {
     int32_t count = ((int32_t (*)(void *))VT(pc)[3])(pc);
     for (int32_t i = 0; i < count; i++) {
       void *q = ((void *(*)(void *, int32_t))VT(pc)[4])(pc, i);
-      if (!q || ((uint32_t (*)(void *))VT(q)[3])(q) != 7) continue;
+      uint32_t pid = q ? ((uint32_t (*)(void *))VT(q)[3])(q) : 0;
+      if (pid != 7 && pid != 8) continue;
       int32_t points = ((int32_t (*)(void *))VT(q)[4])(q);
       for (int32_t k = 0; k < points && n < 256; k++) {
         int32_t off; double v;
-        if (((tresult (*)(void *, int32_t, int32_t *, double *))VT(q)[5])(q, k, &off, &v) == kOk) ch[n++] = (change_t){off, 2, 0, v};
+        if (((tresult (*)(void *, int32_t, int32_t *, double *))VT(q)[5])(q, k, &off, &v) != kOk) continue;
+        if (pid == 8) v = programGain[(int)lround(v * 2) % 3]; // a program is its gain
+        ch[n++] = (change_t){off, 2, 0, v};
       }
     }
   }
@@ -162,19 +175,55 @@ static tresult p_process(void *p, ProcessData *d) {
 }
 
 // IEditController
-static int32_t e_paramCount(void *p) { return 1; }
+static int32_t e_paramCount(void *p) { return 2; }
 static tresult e_paramInfo(void *p, int32_t i, ParameterInfo *info) {
-  if (i != 0) return kFalse;
+  if (i != 0 && i != 1) return kFalse;
   memset(info, 0, sizeof *info);
-  info->id = 7; info->defaultNormalizedValue = 0.5; info->flags = 1;
   const char *t = "Gain";
+  info->id = 7; info->defaultNormalizedValue = 0.5; info->flags = 1;
+  if (i == 1) { // the program change: kCanAutomate | kIsProgramChange, three steps
+    t = "Program"; info->id = 8; info->defaultNormalizedValue = 0.5; info->flags = 1 | 1 << 15; info->stepCount = 2;
+  }
   for (int k = 0; t[k]; k++) info->title[k] = info->shortTitle[k] = t[k];
   return kOk;
 }
 static tresult e_no3(void *p, uint32_t id, void *a, void *b) { return kFalse; }
 static double e_same(void *p, uint32_t id, double v) { return v; }
-static double e_get(void *p, uint32_t id) { return id == 7 ? FROM_CTRL(p)->shown : 0; }
-static tresult e_set(void *p, uint32_t id, double v) { if (id != 7) return kFalse; FROM_CTRL(p)->shown = v; return kOk; }
+static double e_get(void *p, uint32_t id) { return id == 7 ? FROM_CTRL(p)->shown : id == 8 ? FROM_CTRL(p)->program : 0; }
+static tresult e_set(void *p, uint32_t id, double v) {
+  if (id == 8) { FROM_CTRL(p)->program = v; return kOk; }
+  if (id != 7) return kFalse;
+  FROM_CTRL(p)->shown = v;
+  return kOk;
+}
+
+// IUnitInfo: one unit, with one list of programs
+static tresult u_query(void *p, const TUID id, void **out) { return query(FROM_UNIT(p), id, out); }
+static uint32_t u_addref(void *p) { return ++FROM_UNIT(p)->refs; }
+static uint32_t u_release(void *p) { return unref(FROM_UNIT(p)); }
+static int32_t u_one(void *p) { return 1; }
+static tresult u_unitInfo(void *p, int32_t i, UnitInfo *u) {
+  if (i != 0) return kFalse;
+  memset(u, 0, sizeof *u);
+  u->id = 0; u->parentUnitId = -1; u->programListId = 1;
+  return kOk;
+}
+static tresult u_listInfo(void *p, int32_t i, ProgramListInfo *l) {
+  if (i != 0) return kFalse;
+  memset(l, 0, sizeof *l);
+  l->id = 1; l->programCount = 3;
+  const char *t = "Factory";
+  for (int k = 0; t[k]; k++) l->name[k] = t[k];
+  return kOk;
+}
+static tresult u_programName(void *p, int32_t list, int32_t i, String128 name) {
+  if (list != 1 || i < 0 || i > 2) return kFalse;
+  memset(name, 0, sizeof(String128));
+  for (int k = 0; programs[i][k]; k++) name[k] = programs[i][k];
+  return kOk;
+}
+static tresult u_no(void *p) { return kFalse; }
+static int32_t u_zero(void *p) { return 0; }
 static void *e_view(void *p, const char *name) { return NULL; }
 
 // the factory: one object, never freed
@@ -206,7 +255,7 @@ static tresult f_create(void *p, const TUID cid, const TUID iid, void **out) {
   *out = NULL;
   if (memcmp(cid, classID, 16)) return kFalse;
   synth_t *s = calloc(1, sizeof *s);
-  s->comp = vtComp; s->proc = vtProc; s->ctrl = vtCtrl;
+  s->comp = vtComp; s->proc = vtProc; s->ctrl = vtCtrl; s->unit = vtUnit;
   s->rate = 48000; s->gain = s->shown = 0.5;
   for (int v = 0; v < VOICES; v++) s->key[v] = -1;
   tresult r = query(s, iid, out); // takes the first reference
@@ -224,6 +273,9 @@ __attribute__((visibility("default"))) void *GetPluginFactory(void) {
     memcpy(vtProc, pr, sizeof pr);
     void *e[] = {e_query, e_addref, e_release, ok2, ok1, ok2, ok2, ok2, e_paramCount, e_paramInfo, e_no3, e_no3, e_same, e_same, e_get, e_set, ok2, e_view};
     memcpy(vtCtrl, e, sizeof e);
+    // getUnitCount, getUnitInfo, getProgramListCount, getProgramListInfo, getProgramName, then what it does not do
+    void *u[] = {u_query, u_addref, u_release, u_one, u_unitInfo, u_one, u_listInfo, u_programName, u_no, u_no, u_no, u_zero, u_no, u_no, u_no};
+    memcpy(vtUnit, u, sizeof u);
     factory[0] = vtFactory;
   }
   return factory;

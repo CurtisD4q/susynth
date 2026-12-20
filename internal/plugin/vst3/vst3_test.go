@@ -149,3 +149,48 @@ func TestScan(t *testing.T) {
 		t.Error("a file that is not a plug-in should not open")
 	}
 }
+
+// A synth's own programs, which its IUnitInfo lists and a program-change
+// control picks, are presets by name; picking one plays its sound.
+func TestPicksItsOwnPrograms(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	lib, err := Open(testSynth(t, t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := lib.New(lib.Plugins()[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	ps := in.Presets()
+	if len(ps) != 3 || ps[0].Name != "Soft" || ps[2].Name != "Loud" || ps[2].Location != "program:2" {
+		t.Fatalf("presets %+v, want Soft, Medium, Loud", ps)
+	}
+	if err := in.Activate(48000, 480); err != nil {
+		t.Fatal(err)
+	}
+	level := func(name string) float64 {
+		p, err := plugin.FindPreset(ps, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := in.LoadPreset(p); err != nil {
+			t.Fatal(err)
+		}
+		in.Note(true, 69, 1, 0)
+		buf := make([]float32, 960)
+		in.Process(buf, 480)
+		in.Process(buf, 480)
+		in.Note(false, 69, 0, 0)
+		in.Process(make([]float32, 960), 480)
+		return peak(buf)
+	}
+	if soft, loud := level("soft"), level("lou"); math.Abs(soft-0.25) > 0.01 || math.Abs(loud-1) > 0.01 {
+		t.Errorf("Soft peaks at %v and Loud at %v, want 0.25 and 1", soft, loud)
+	}
+	if err := in.LoadPreset(plugin.Preset{Location: "program:9"}); err == nil {
+		t.Error("program 9 of 3 loaded")
+	}
+}

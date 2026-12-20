@@ -390,8 +390,16 @@ work that used to need a script:
   when one part cannot come up the others come down to it.
 * `susynth-glicol chords -plays "sfz piano" -name keys -hits "x _ _ x _ _ x _" "Am F C G"` prints
   a chain for each note of the chords, a bar each, with the line that gives them to the instrument.
+* `susynth-glicol vary -w set.glicol` gives a part that plays one bar over and over another bar
+  on every Nth: with `// bass every 4: 36 _ 48 _ 46 _ 43 _` above it, the chain becomes a seq of
+  4 bars at `speed 0.25`, its own bar three times and that one last. It is written into the set
+  as plain Glicol, so what plays is what the code says; run again, it changes nothing. `check`
+  notes an every line whose chain does not play it yet.
 * `susynth-glicol plugins check` tries every plug-in on a short phrase as it comes and says which
-  work, which change nothing until a control is set, and which are silent or broken.
+  work, which change nothing until a control is set, and which are silent or broken. An effect
+  that changes nothing is tried again with every control at the bottom and at the top of its
+  range; one that still changes nothing is marked "does nothing" (a meter, or a plug-in that does
+  not work here: ZamVerb and ZamHeadX2 load their impulse responses for 44.1 kHz).
 
 `render` with no `-seconds` renders a song's sections once through and 4 seconds more, and
 `render -json` says what it wrote (loudness, each plug-in, each track's level) as JSON.
@@ -1182,6 +1190,12 @@ by unchanged. To give several chains one effect, put it on a [bus](#send-buses) 
 
 A preset or a control is set when the code first names it or changes its value: running the
 code again keeps what you turned by hand since.
+
+A VST3 synth's presets include the sounds it keeps inside itself, such as Dexed's cartridge:
+`susynth-glicol plugins Dexed` lists them, and `// keys plays vst3:Dexed preset E.PIANO 1`
+picks one. When a plug-in comes as both CLAP and VST3 and its CLAP build lists none, name the
+VST3 build with `vst3:` as here. A `// set` line names the plug-in the same way its `plays`
+or `through` line does.
 
 ![A set played through plug-ins: ◆ beside bass and pluck names the plug-in each plays (Nekobi, Kars), the piano plays an SFZ piano, and the comments at the top put the piano, drums and snare through an equaliser, a compressor and a hall reverb](screenshots/play-plugins.png)
 

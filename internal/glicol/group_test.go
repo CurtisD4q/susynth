@@ -1,6 +1,10 @@
 package glicol
 
-import "testing"
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
 
 func TestGroupLines(t *testing.T) {
 	code := "// c1 c2 sends 0.3 to hall\n// c1 c2 level 0.8\n// the c1 plays loud\n// c1 c2 c9 plays sfz piano\n// bus hall reverb\nc1: sin 440\nc2: sin 660\n"
@@ -44,5 +48,36 @@ func TestChordsFor(t *testing.T) {
 	s := Parse(code)
 	if len(s.Mistakes) != 0 || len(s.Heard) != 3 || len(s.Plugs) != 3 {
 		t.Errorf("mistakes %v, %d heard, %d plug lines; want none, 3, 3\n%s", s.Mistakes, len(s.Heard), len(s.Plugs), code)
+	}
+}
+
+func TestUnmatchedSetLines(t *testing.T) {
+	s := Parse("// a through ZamComp\n// set \"ZamComp\" \"Ratio\" 4\n// set \"ZamCmp\" \"Knee\" 2\n// set \"clap:ZamComp\" \"Knee\" 2\n// move 4 set \"Nobody\" \"Gain\" 1\na: sin 440\n")
+	var lines []int
+	for _, h := range s.hints() {
+		if strings.Contains(h.Text, "changes nothing") {
+			lines = append(lines, h.Line)
+		}
+	}
+	if fmt.Sprint(lines) != "[3 4 5]" {
+		t.Errorf("flagged lines %v, want [3 4 5]", lines)
+	}
+}
+
+func TestVary(t *testing.T) {
+	code := "// bass every 4: 36 _ 48 _\nbass: seq 33 _ 45 _ >> sawsynth 0.01 0.2 >> mul 0.3\n"
+	got, bad := Vary(code)
+	want := "// bass every 4: 36 _ 48 _\nbass: speed 0.25 >> seq 33 _ 45 _ 33 _ 45 _ 33 _ 45 _ 36 _ 48 _ >> sawsynth 0.01 0.2 >> mul 0.3\n"
+	if got != want || len(bad) != 0 {
+		t.Errorf("got\n%s\nwant\n%s\n%v", got, want, bad)
+	}
+	if again, _ := Vary(got); again != got {
+		t.Errorf("run again it changed:\n%s", again)
+	}
+	if len(Parse(code).hints()) == 0 || len(Parse(got).hints()) != 0 {
+		t.Error("check should note a chain not yet varied, and nothing once it is")
+	}
+	if _, bad := Vary("// bass every 4: 36 _\nbass: seq 33 _ 45 _\n"); len(bad) != 1 {
+		t.Errorf("a bar of 2 steps against 4: %v", bad)
 	}
 }

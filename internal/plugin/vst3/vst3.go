@@ -433,6 +433,12 @@ type Instance struct {
 	setPar  func(uintptr, uint32, float64) int32
 	getPar  func(uintptr, uint32) float64
 	parText func(uintptr, uint32, float64, *[128]uint16) int32
+	// prog is the control that picks one of the plug-in's own programs
+	// (kIsProgramChange), and progSteps its steps (programs less one);
+	// hasProg is false for a plug-in with none
+	prog      uint32
+	progSteps int
+	hasProg   bool
 }
 
 // busBuffers is one bus's channels: the samples and the table of pointers
@@ -517,7 +523,13 @@ func (in *Instance) readParams() {
 		if call(in.ctrl, fnParamInfo, uintptr(i), uintptr(unsafe.Pointer(&pi))) != resultOK {
 			continue
 		}
-		const hidden, readOnly = 1 << 4, 1 << 1
+		const hidden, readOnly, programChange = 1 << 4, 1 << 1, 1 << 15
+		if pi.flags&programChange != 0 { // picked by name, as a preset (Presets)
+			if !in.hasProg {
+				in.prog, in.progSteps, in.hasProg = pi.id, int(pi.stepCount), true
+			}
+			continue
+		}
 		if pi.flags&(hidden|readOnly) != 0 {
 			continue
 		}

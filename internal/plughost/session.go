@@ -1272,7 +1272,14 @@ func (s *Session) Set(name, param string, value float64, at int) {
 		return
 	}
 	if pm.Max > pm.Min {
-		value = max(pm.Min, min(pm.Max, value))
+		if held := max(pm.Min, min(pm.Max, value)); held != value {
+			why := ""
+			if p.info.Format == "vst3" && pm.Min == 0 && pm.Max == 1 {
+				why = " (a VST3 plug-in's controls run from 0 to 1; its CLAP build, where there is one, takes its own units)"
+			}
+			s.once("range:"+key(name)+":"+plugin.ParamKey(param), true, "plug-in %s: %q runs from %g to %g, so %g was held at %g%s", p.info.Name, pm.Name, pm.Min, pm.Max, value, held, why)
+			value = held
+		}
 	}
 	p.evmu.Lock()
 	p.sets[pm.ID] = value

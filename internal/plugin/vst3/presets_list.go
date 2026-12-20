@@ -8,7 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"unsafe"
 
 	"github.com/susynth/susynth-glicol/internal/plugin"
 )
@@ -33,9 +35,64 @@ func presetDirs(info plugin.Info) []string {
 	return out
 }
 
-// Presets lists the plug-in's .vstpreset files in the usual folders.
+// cProgramListInfo is Steinberg::Vst::ProgramListInfo.
+type cProgramListInfo struct {
+	id    int32
+	name  [128]uint16
+	count int32
+}
+
+// programPrefix begins the location of one of a plug-in's own programs.
+const programPrefix = "program:"
+
+// programs are the sounds a plug-in keeps inside itself (a synth's banks,
+// such as Dexed's cartridge), as its IUnitInfo lists them, when it has a
+// control that picks one: each is a preset at program:INDEX. The list is
+// the one with as many programs as that control has steps.
+func (in *Instance) programs() []plugin.Preset {
+	if !in.hasProg || in.ctrl == 0 {
+		return nil
+	}
+	u := query(in.ctrl, &iidUnitInfo)
+	if u == 0 {
+		return nil
+	}
+	defer release(u)
+	const fnListCount, fnListInfo, fnProgramName = 5, 6, 7
+	lists := int(call(u, fnListCount))
+	for i := 0; i < lists && i < 64; i++ {
+		var li cProgramListInfo
+		if call(u, fnListInfo, uintptr(i), uintptr(unsafe.Pointer(&li))) != resultOK || li.count <= 0 || li.count > 1<<16 {
+			continue
+		}
+		if in.progSteps > 0 && int(li.count) != in.progSteps+1 {
+			continue
+		}
+		out := make([]plugin.Preset, 0, li.count)
+		for j := int32(0); j < li.count; j++ {
+			var name [128]uint16
+			n := ""
+			if call(u, fnProgramName, uintptr(uint32(li.id)), uintptr(j), uintptr(unsafe.Pointer(&name))) == resultOK {
+				n = strings.TrimSpace(str16(name[:]))
+			}
+			if n == "" {
+				n = fmt.Sprintf("Program %d", j+1)
+			}
+			out = append(out, plugin.Preset{Name: n, Location: fmt.Sprintf("%s%d", programPrefix, j)})
+		}
+		if in.progSteps == 0 {
+			in.progSteps = len(out) - 1
+		}
+		return out
+	}
+	return nil
+}
+
+// Presets lists the plug-in's own programs, then its .vstpreset files in
+// the usual folders.
 func (in *Instance) Presets() []plugin.Preset {
-	var out []plugin.Preset
+	progs := in.programs()
+	out := progs
 	for _, d := range presetDirs(in.info) {
 		filepath.WalkDir(d, func(p string, e fs.DirEntry, err error) error {
 			if err == nil && !e.IsDir() && strings.EqualFold(filepath.Ext(p), ".vstpreset") && len(out) < 20000 {
@@ -44,12 +101,26 @@ func (in *Instance) Presets() []plugin.Preset {
 			return nil
 		})
 	}
-	sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+	files := out[len(progs):]
+	sort.SliceStable(files, func(i, j int) bool { return strings.ToLower(files[i].Name) < strings.ToLower(files[j].Name) })
 	return out
 }
 
-// LoadPreset gives the plug-in the sound saved in a .vstpreset file.
+// LoadPreset gives the plug-in the sound saved in a .vstpreset file, or
+// picks one of its own programs.
 func (in *Instance) LoadPreset(p plugin.Preset) error {
+	if n, ok := strings.CutPrefix(p.Location, programPrefix); ok {
+		i, err := strconv.Atoi(n)
+		if err != nil || !in.hasProg || i < 0 || (in.progSteps > 0 && i > in.progSteps) {
+			return fmt.Errorf("%s has no program %s", in.info.Name, n)
+		}
+		v := 0.0
+		if in.progSteps > 0 {
+			v = float64(i) / float64(in.progSteps)
+		}
+		in.SetParam(in.prog, v, 0)
+		return nil
+	}
 	if !strings.EqualFold(filepath.Ext(p.Location), ".vstpreset") {
 		return fmt.Errorf("a VST3 plug-in loads .vstpreset files (%s is not one)", filepath.Base(p.Location))
 	}

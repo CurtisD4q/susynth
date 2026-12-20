@@ -1,0 +1,64 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/susynth/susynth-glicol/internal/glicol"
+)
+
+// varyCmd writes each // NAME every N: line of a set into its chain (see
+// glicol.Vary): it says the chains as they become, and -w writes them in.
+func varyCmd(args []string) int {
+	fs := flag.NewFlagSet("vary", flag.ExitOnError)
+	write := fs.Bool("w", false, "write the chains into the set")
+	fs.Parse(args)
+	if fs.NArg() != 1 {
+		fmt.Fprint(os.Stderr, usage)
+		return 2
+	}
+	in := fs.Arg(0)
+	code, ok := readSet(in)
+	if !ok {
+		return 1
+	}
+	if len(glicol.Everys(code)) == 0 {
+		fmt.Println("the set has no every lines (// bass every 4: 36 _ 48 _ ... gives bass that bar on every 4th)")
+		return 0
+	}
+	varied, bad := glicol.Vary(code)
+	for _, m := range bad {
+		fmt.Fprintf(os.Stderr, "%s:%d: %s\n", in, m.Line, m.Text)
+	}
+	was, now := strings.Split(code, "\n"), strings.Split(varied, "\n")
+	changed := 0
+	for i := range now {
+		if was[i] != now[i] {
+			changed++
+			fmt.Printf("%s:%d: %s\n", in, i+1, now[i])
+		}
+	}
+	if changed == 0 {
+		fmt.Println("every chain already plays as its every line says")
+		return boolExit(len(bad) > 0)
+	}
+	if !*write {
+		fmt.Println("-w writes these into the set")
+		return boolExit(len(bad) > 0)
+	}
+	if err := os.WriteFile(in, []byte(varied), 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
+		return 1
+	}
+	fmt.Printf("wrote %d chain(s) into %s\n", changed, in)
+	return boolExit(len(bad) > 0)
+}
+
+func boolExit(failed bool) int {
+	if failed {
+		return 1
+	}
+	return 0
+}

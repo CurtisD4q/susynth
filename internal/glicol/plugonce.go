@@ -148,6 +148,8 @@ func (s *Set) hints() []Mistake {
 		}
 		out = append(out, Mistake{u.Line, fmt.Sprintf("%s plays %s: %s still says how long each note is held, but what follows it (%s) is Glicol's own sound's, heard only while %s loads; %s's level is its fader (up to %g) and the plug-in's own controls", u.Chain, u.Name, synth, after, u.Name, u.Name, maxLevel)})
 	}
+	out = append(out, s.unmatchedSets()...)
+	out = append(out, s.varyHints()...)
 	for _, m := range s.Moves {
 		if m.Kind == "level" && m.Value > maxLevel {
 			out = append(out, Mistake{m.Line, fmt.Sprintf("level %s %g: a fader goes up to %g, so it plays at %g", m.Name, m.Value, maxLevel, maxLevel)})
@@ -155,6 +157,69 @@ func (s *Set) hints() []Mistake {
 	}
 	sortMistakes(out)
 	return out
+}
+
+// unmatchedSets say the set and move-set lines whose plug-in is not one the
+// set plays or goes through, by the name a line gives it: such a line
+// reaches no plug-in, and nothing else says so. The name has to be the
+// one the plays or through line gives (Surge XT, not clap:Surge XT).
+func (s *Set) unmatchedSets() []Mistake {
+	named := map[string]string{} // as written, by the name lowered
+	var names []string
+	for _, u := range s.Plugs {
+		if u.Builtin || u.SFZ {
+			continue
+		}
+		k := strings.ToLower(strings.TrimSpace(u.Name))
+		if _, ok := named[k]; !ok {
+			named[k] = u.Name
+			names = append(names, u.Name)
+		}
+	}
+	say := func(line int, plug string) Mistake {
+		text := fmt.Sprintf("set %q: no line in the set plays or goes through a plug-in of that name, so this line changes nothing", plug)
+		if near := nearestName(plug, names); near != "" {
+			text += fmt.Sprintf("; did you mean %q?", near)
+		} else if len(names) > 0 {
+			text += "; the set's plug-ins are " + strings.Join(names, ", ")
+		}
+		return Mistake{line, text}
+	}
+	var out []Mistake
+	for _, ps := range s.PlugSets {
+		if _, ok := named[strings.ToLower(strings.TrimSpace(ps.Plug))]; !ok {
+			out = append(out, say(ps.Line, ps.Plug))
+		}
+	}
+	for _, m := range s.Moves {
+		if m.Kind == "set" {
+			if _, ok := named[strings.ToLower(strings.TrimSpace(m.Name))]; !ok {
+				out = append(out, say(m.Line, m.Name))
+			}
+		}
+	}
+	return out
+}
+
+// nearestName is the one of names that plug most likely means: the same
+// once a format (clap:, vst3:) is taken off, or one that contains the
+// other, or one a letter or two away; "" for none.
+func nearestName(plug string, names []string) string {
+	p := strings.ToLower(plug)
+	if _, rest, ok := strings.Cut(p, ":"); ok {
+		p = strings.TrimSpace(rest)
+	}
+	best, bestD := "", 3
+	for _, n := range names {
+		l := strings.ToLower(n)
+		if l == p || strings.Contains(l, p) || strings.Contains(p, l) {
+			return n
+		}
+		if d := editDistance(l, p); d < bestD {
+			best, bestD = n, d
+		}
+	}
+	return best
 }
 
 // afterSynth is chain's synth node and what follows it, as written, or ""

@@ -66,6 +66,8 @@ usage:
                                             its name; -w writes the // NAME level lines into the set
   susynth-glicol chords [flags] "Am F C G"  print chains that play chords, a bar each (-plays "sfz piano",
                                             -name keys, -hits "x _ _ x _ _ x _")
+  susynth-glicol vary [-w] set.glicol       write each // NAME every N: line into its chain: a seq of N
+                                            bars, that bar last; -w writes it into the set
   susynth-glicol guide                      how to make a song from a shell: the steps, the lines a set
                                             can have, the level each part sits at, and what trips people up
   susynth-glicol instruments                list free SFZ instruments that can be downloaded
@@ -170,6 +172,8 @@ func main() {
 			os.Exit(balance(args[1:]))
 		case "chords":
 			os.Exit(chordsCmd(args[1:]))
+		case "vary":
+			os.Exit(varyCmd(args[1:]))
 		case "guide":
 			fmt.Print(guideText)
 			os.Exit(0)

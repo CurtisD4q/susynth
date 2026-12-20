@@ -71,6 +71,29 @@ func checkPlugins(names []string) int {
 		}
 		return
 	}
+	// ends are set lines for each of an effect's controls at the bottom of
+	// its range, and at the top (its bypass left alone): for one that
+	// changed nothing as it came, whether its controls change anything
+	ends := func(name string) (bottom, top string) {
+		hs, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true, Log: func(string, bool) {}})
+		if err != nil {
+			return "", ""
+		}
+		defer hs.Close()
+		hs.WantFX(name)
+		if hs.Status(name) != plugin.Ready {
+			return "", ""
+		}
+		var lo, hi strings.Builder
+		for _, p := range hs.Params(name) {
+			if p.Flags&plugin.FlagBypass != 0 || p.Max <= p.Min || strings.ContainsAny(p.Name, "\"") {
+				continue
+			}
+			fmt.Fprintf(&lo, "// set %q %q %g\n", name, p.Name, p.Min)
+			fmt.Fprintf(&hi, "// set %q %q %g\n", name, p.Name, p.Max)
+		}
+		return lo.String(), hi.String()
+	}
 	dry, dryPeak, _, _, _, _ := try("")
 	fmt.Printf("%d plug-ins, each on a 4 second phrase as it comes (an effect against the phrase with no effect: %.0f dB, peak %.0f)\n", len(list), dry, dryPeak)
 	counts := map[string]int{}
@@ -98,6 +121,15 @@ func checkPlugins(names []string) int {
 			}
 		case f.Kind == plugin.Effect && math.Abs(level-dry) < 0.5 && math.Abs(peak-dryPeak) < 0.5:
 			verdict, more = "no change", "as it comes it leaves the sound as it was: set its controls (susynth-glicol plugins \""+f.Name+"\")"
+			if lo, hi := ends(f.Name); hi != "" {
+				same := func(sets string) bool {
+					l, pk, _, _, _, _ := try("// a " + verb + " " + f.Name + "\n" + sets)
+					return math.Abs(l-dry) < 0.5 && math.Abs(pk-dryPeak) < 0.5
+				}
+				if same(lo) && same(hi) {
+					verdict, more = "does nothing", "the sound goes through unchanged with every control at the bottom and at the top: a meter or display, or a plug-in that does not work at 48 kHz; use another"
+				}
+			}
 		default:
 			verdict = "works"
 			ref := dry
@@ -114,9 +146,9 @@ func checkPlugins(names []string) int {
 		if !math.IsNaN(level) {
 			lv = fmt.Sprintf("%5.0f", level)
 		}
-		fmt.Printf("  %-10s %-34s %-10s %s dB  %s\n", verdict, f.Name, kind, lv, more)
+		fmt.Printf("  %-12s %-34s %-10s %s dB  %s\n", verdict, f.Name, kind, lv, more)
 	}
-	fmt.Printf("%d work, %d change nothing as they come, %d silent, %d broken, %d do not load\n",
-		counts["works"], counts["no change"], counts["silent"], counts["BROKEN"], counts["does not load"])
+	fmt.Printf("%d work, %d change nothing until a control is set, %d do nothing, %d silent, %d broken, %d do not load\n",
+		counts["works"], counts["no change"], counts["does nothing"], counts["silent"], counts["BROKEN"], counts["does not load"])
 	return 0
 }
