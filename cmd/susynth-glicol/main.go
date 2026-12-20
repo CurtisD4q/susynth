@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -38,7 +40,7 @@ const usage = `susynth-glicol — live-code music in your terminal, in Glicol
 usage:
   susynth-glicol [flags] [set.glicol]       open the live editor
   susynth-glicol render [flags] set.glicol  render a set to a WAV file, no sound device needed
-  susynth-glicol check [-listen] set.glicol...
+  susynth-glicol check [-listen] [-json] set.glicol...
                                             report what Glicol would refuse; with several sets
                                             or a folder, each one, then how many play
   susynth-glicol midi [flags] set.glicol    write the notes a set's seqs play to a MIDI file
@@ -284,6 +286,23 @@ func printNotes(path string, ns []live.Note) (errs int) {
 	return
 }
 
+// checkedSet is what check -json says of a set: whether it plays, the
+// chains heard, and each problem with its line (0: the whole set). Kind is
+// error (it does not play), warning or note (it plays, but not as it may
+// seem).
+type checkedSet struct {
+	File     string         `json:"file"`
+	OK       bool           `json:"ok"`
+	Chains   []string       `json:"chains"`
+	Problems []checkProblem `json:"problems"`
+}
+
+type checkProblem struct {
+	Line int    `json:"line"`
+	Kind string `json:"kind"`
+	Text string `json:"text"`
+}
+
 // waitForGlicol waits for Glicol's engine, telling the person when the
 // first start takes a while.
 func waitForGlicol(seq *live.Seq) bool {
@@ -304,9 +323,11 @@ func check(args []string) int {
 	fs := flag.NewFlagSet("check", flag.ExitOnError)
 	listen := fs.Bool("listen", false, "also play each set, and count a silent one as not playing")
 	fetch := fs.Bool("fetch", false, "let the sets fetch the samples they ask for from the web")
+	asJSON := fs.Bool("json", false, "say what was found as JSON, for a program to read")
 	fs.Parse(args)
 	live.AllowAnyHost(*fetch)
 	args = fs.Args()
+	var found []checkedSet // for -json
 	if len(args) == 0 {
 		fmt.Fprint(os.Stderr, usage)
 		return 2
@@ -335,9 +356,41 @@ func check(args []string) int {
 	for _, set := range sets {
 		code, ok := readSet(set)
 		if !ok {
+			found = append(found, checkedSet{File: set, Problems: []checkProblem{{Kind: "error", Text: "the file could not be read"}}})
 			continue
 		}
-		if printNotes(set, seq.Check(code)) > 0 {
+		notes := seq.Check(code)
+		if *asJSON {
+			c := checkedSet{File: set, Problems: []checkProblem{}}
+			for _, n := range notes {
+				switch {
+				case n.Kind == "err" || n.Kind == "ask":
+					c.Problems = append(c.Problems, checkProblem{n.Line, "error", n.Text})
+				case n.Kind == "log" && n.Warn:
+					c.Problems = append(c.Problems, checkProblem{n.Line, "warning", n.Text})
+				}
+			}
+			for _, h := range glicol.Hints(code) {
+				c.Problems = append(c.Problems, checkProblem{h.Line, "note", h.Text})
+			}
+			for _, u := range glicol.Plugs(code) {
+				if _, err := instruments.Resolve(u.Name); u.SFZ && err != nil && strings.Contains(err.Error(), "not installed") {
+					c.Problems = append(c.Problems, checkProblem{u.Line, "note", err.Error() + "; until then Glicol's own sound plays"})
+				}
+			}
+			c.OK = !slices.ContainsFunc(c.Problems, func(p checkProblem) bool { return p.Kind == "error" })
+			if c.OK && *listen && silent(code) {
+				c.OK = false
+				c.Problems = append(c.Problems, checkProblem{0, "error", fmt.Sprintf("Glicol takes it, but it is silent for %g seconds", listenSeconds)})
+			}
+			if c.OK {
+				c.Chains = glicol.Heard(code)
+				plays++
+			}
+			found = append(found, c)
+			continue
+		}
+		if printNotes(set, notes) > 0 {
 			continue
 		}
 		// what plays, but not as it may seem: said, and the set still plays
@@ -362,6 +415,14 @@ func check(args []string) int {
 		} else {
 			fmt.Printf("%s: ok, %d chain(s) heard\n", set, len(glicol.Heard(code)))
 		}
+	}
+	if *asJSON {
+		b, _ := json.MarshalIndent(found, "", "  ")
+		fmt.Println(string(b))
+		if plays < len(sets) {
+			return 1
+		}
+		return 0
 	}
 	if len(sets) > 1 {
 		fmt.Printf("%d of %d sets play (%.0f%%)\n", plays, len(sets), 100*float64(plays)/float64(len(sets)))

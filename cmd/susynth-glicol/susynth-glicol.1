@@ -56,7 +56,7 @@ straight from Glicol's engine. A line for each plug-in then says what it did
 (the notes it played, or the blocks it ran); one that would not load, crashed
 or was late is a warning.
 .TP
-.BI check " [-listen] [-fetch] set.glicol..."
+.BI check " [-listen] [-fetch] [-json] set.glicol..."
 Say what Glicol would refuse, and exit 1 if anything. Given several sets, or a
 folder (every
 .B .glicol
@@ -65,7 +65,11 @@ file in it), it says so for each one and ends with how many play. With
 each set Glicol takes is also played for a few seconds, and one that is silent
 counts as not playing. With
 .BR -fetch ,
-the sets may fetch the samples they ask for from the web.
+the sets may fetch the samples they ask for from the web. With
+.BR -json ,
+what it found is said as JSON: one object for each set, with its file, whether it
+plays, the chains heard, and each problem with its line and kind (error, warning
+or note).
 .TP
 .BI midi " set.glicol"
 Write the notes the set's
