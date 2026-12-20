@@ -51,6 +51,9 @@ func TestSharedAmongEnginesASetSoundsTheSame(t *testing.T) {
 			continue // one group: nothing to share
 		}
 		shared++
+		if raceOn && shared%3 != 1 {
+			continue // a third of them: the race detector makes each many times slower
+		}
 		one, _ := onCores(t, 1, glicol.SplitBudget, code, 3)
 		four, notes := onCores(t, 4, 1, code, 3)
 		if !strings.Contains(kinds(notes), "Glicol plays it on") {
