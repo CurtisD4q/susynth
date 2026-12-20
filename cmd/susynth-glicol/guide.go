@@ -23,6 +23,7 @@ A SET
   // section main 8 bars: all
   // bass plays Nekobi                    an instrument plug-in plays the chain's notes
   // set "Nekobi" "Cutoff" 30             one of its controls
+  // lfo "Nekobi" "Cutoff" sine 4 beats depth 0.4   and it swings, a cycle in 4 beats, over 0.4 of its range
   // keys1 keys2 keys3 plays sfz piano    a sampled instrument; one line can name several chains
   // lead plays Surge XT preset Brass     a plug-in's own preset, by part of its name
   // keys plays vst3:Dexed preset E.PIANO  a VST3 synth's own sounds are presets too

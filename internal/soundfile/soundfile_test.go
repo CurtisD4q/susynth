@@ -47,6 +47,20 @@ func TestParseAndMerge(t *testing.T) {
 	}
 }
 
+// An lfo line works from the sound file as it is written in a set; the
+// set's own lfo line for the same control wins, and a set line for that
+// control does not take the file's lfo line away.
+func TestLFOLinesMerge(t *testing.T) {
+	sf, err := Parse(strings.NewReader("lfo \"Kars\" \"Release\" sine 4 beats depth 0.3\nlfo \"Kars\" \"Volume\" saw 1 beats depth 0.1\n"))
+	if err != nil || len(sf.Problems) > 0 {
+		t.Fatal(err, sf.Problems)
+	}
+	code := "// set \"Kars\" \"Release\" 0.5\n// lfo \"kars\" \"volume\" square 2 beats depth 1\nlead: seq 60\n"
+	if got, want := sf.Merge(code, "//"), code+"// lfo \"Kars\" \"Release\" sine 4 beats depth 0.3\n"; got != want {
+		t.Errorf("merged:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 func TestBadLinesAreProblems(t *testing.T) {
 	sf, _ := Parse(strings.NewReader("mix master warp 9\nmix lead level x\nstate \"Dexed\" ../../etc/passwd\nlead plays Dexed preset lib:/etc/passwd\nfile a nothex\nmix 9lead level 1\n"))
 	if len(sf.Problems) != 6 || len(sf.Lines) != 0 || len(sf.States) != 0 {

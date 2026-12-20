@@ -1294,6 +1294,36 @@ opened or rendered, so a sound shaped by hand comes back. A set saved by an earl
 has them in `song.plugins.json`: it is still read, and the next `^S` moves them into the
 state file.
 
+### Controls that move by themselves
+
+An `lfo` line has a plug-in's control swing back and forth in time with the set:
+
+```
+// lead plays Surge XT
+// set "Surge XT" "A Filter 1 Cutoff" 0.5
+// lfo "Surge XT" "A Filter 1 Cutoff" sine 4 beats depth 0.3
+```
+
+* The shape is `sine`, `triangle`, `saw`, `square` or `random` (a new height each cycle,
+  the same every time the set plays).
+* `4 beats` is one cycle. It keeps the set's time: a section with a tempo of its own
+  slows or quickens it, and a cycle starts on the beat the set starts on.
+* `depth` is how far the control swings in all, as a part of its range, from 0 to 1:
+  `depth 0.3` swings over three tenths of the range, half above and half below the
+  value the control's `set` line gives it. With no `set` line it swings about where the
+  plug-in starts the control. It stops at the ends of the range.
+* A line that names several chains gives each a copy of the plug-in (`Kars#2`), and the
+  copies move with the first, as `set` sets them all. One control has one lfo: of two
+  lines for it, the later is the one.
+* The control is set once for each block of sound (a hundred times a second in a
+  render), from when its plug-in has loaded. A `move … set` line on the same control is overruled
+  while the lfo runs. Taking the line out puts the control back where it swung about.
+* It works from the sound file too, written without the `//`; the set's own `lfo` line
+  for a control wins over the file's.
+* `render` plays it, and makes the same sound each time. `check` says a line that is not
+  written so, and loads the plug-in to say a control it does not have, with the names
+  near it. There is no page or window for it yet: it is a line you write.
+
 ### The sound file
 
 A set is the music: its notes, chains and sections. Its **sound file** is its timbre and mix,

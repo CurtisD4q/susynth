@@ -169,7 +169,8 @@ type Engine struct {
 	mixMetered         map[int][]float32
 	mixFiltered        map[int]*track
 	pluginBlockFn      func()
-	prep               prepSeeds // numbers the voices made ahead of time (prepare.go)
+	modulate           func(beat float64) // SetModulator
+	prep               prepSeeds          // numbers the voices made ahead of time (prepare.go)
 	hushed             bool
 	underruns          int
 	dropCause          DropCause     // why the last dropout happened
@@ -709,6 +710,9 @@ func (e *Engine) renderInto(mix []float32) []float32 {
 	// after the chains: a bounce records this block's sound of its chain
 	e.recordInput(in, n)
 	e.startHits(n)
+	if e.modulate != nil && e.playing {
+		e.modulate(e.beatAt(e.samples))
+	}
 	if d := time.Since(began); d > e.stat.setupMax {
 		e.stat.setupMax = d
 	}

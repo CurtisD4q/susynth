@@ -75,6 +75,8 @@ type Seq struct {
 	// web (a render, a check): live, they are fetched beside the playing
 	fetchWaits bool
 
+	lfos atomic.Pointer[lfoSet] // the controls that move by themselves (lfo.go)
+
 	presetMu  sync.Mutex
 	hinted    map[string]bool    // what hint has said (presetMu)
 	presets   map[string]string  // by plug-in: the preset the code last loaded (usePlugs)
@@ -420,6 +422,9 @@ func (s *Seq) Status() string {
 func (s *Seq) Close() {
 	<-s.ready
 	s.Eng.SetChains(nil)
+	s.presetMu.Lock()
+	s.storeLFOs(&lfoSet{}) // nothing moves a control once this is closed
+	s.presetMu.Unlock()
 	s.feed.close()
 	s.trialMu.Lock()
 	if s.trial != nil {
@@ -513,6 +518,9 @@ func (s *Seq) Waiting() bool {
 func (s *Seq) tick() {
 	s.follow()
 	s.stepSong()
+	if s.lfosWait() {
+		s.findLFOs()
+	}
 	s.takeRecordings()
 	s.feed.setBPM(s.Eng.BPM())
 	if err := s.feed.takeErr(); err != nil {
@@ -1164,7 +1172,10 @@ func RenderNotes(eng *engine.Engine, cacheDir, code string, seconds float64, wri
 		return notes, nil
 	}
 	err := eng.RenderOffline(seconds, func(float64) error {
-		s.stepSong()       // a song's sections, as they come
+		s.stepSong() // a song's sections, as they come
+		if s.lfosWait() {
+			s.findLFOs()
+		}
 		s.takeRecordings() // a bounce that is whole plays from here
 		if err := s.feed.takeErr(); err != nil {
 			return fmt.Errorf("Glicol itself failed: %s", firstLine(err.Error()))
@@ -1187,6 +1198,7 @@ func (s *Seq) usePlugs(code string) {
 	s.presetMu.Unlock()
 	uses := glicol.Plugs(code)
 	host := s.Eng.Plugins()
+	defer s.setLFOs(code, host)     // after the controls are set: an lfo swings about what a set line gives
 	defer s.setControls(code, host) // once the plug-ins are asked for
 	for _, m := range glicol.Mistakes(code) {
 		s.note(Note{Kind: "log", Warn: true, Line: m.Line, Text: m.Text})

@@ -31,6 +31,7 @@ type Set struct {
 	Ducks    []Duck
 	Plugs    []PlugUse
 	PlugSets []PlugSet
+	LFOs     []LFO // controls that move by themselves (lfo.go)
 	Moves    []Move
 	Takes    []Take
 	Fits     []Fit
@@ -96,6 +97,7 @@ func read(code string) *Set {
 	s.readSong()
 	s.readMixing()
 	s.readPlugs()
+	s.readLFOs()
 	s.readMoves()
 	s.readTakes()
 	s.readMidi()

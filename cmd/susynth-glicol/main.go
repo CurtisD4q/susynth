@@ -368,6 +368,8 @@ func check(args []string) int {
 		return 1
 	}
 	plays := 0
+	var lfos lfoChecker // loads plug-ins only for a set with lfo lines
+	defer lfos.close()
 	for _, set := range sets {
 		code, ok := readSet(set)
 		if !ok {
@@ -406,6 +408,9 @@ func check(args []string) int {
 			for _, h := range verdictNotes(code) {
 				c.Problems = append(c.Problems, checkProblem{h.Line, "warning", h.Text})
 			}
+			for _, h := range lfos.notes(code) {
+				c.Problems = append(c.Problems, checkProblem{h.Line, "warning", h.Text})
+			}
 			for _, u := range glicol.Plugs(code) {
 				if _, err := instruments.Resolve(u.Name); u.SFZ && err != nil && strings.Contains(err.Error(), "not installed") {
 					c.Problems = append(c.Problems, checkProblem{u.Line, "note", err.Error() + "; until then Glicol's own sound plays"})
@@ -436,6 +441,9 @@ func check(args []string) int {
 			fmt.Fprintf(os.Stderr, "%s:%d: note: %s\n", set, h.Line, h.Text)
 		}
 		for _, h := range verdictNotes(code) {
+			fmt.Fprintf(os.Stderr, "%s:%d: warning: %s\n", set, h.Line, h.Text)
+		}
+		for _, h := range lfos.notes(code) {
 			fmt.Fprintf(os.Stderr, "%s:%d: warning: %s\n", set, h.Line, h.Text)
 		}
 		for _, u := range glicol.Plugs(code) { // an instrument to install: the set plays, but not as written

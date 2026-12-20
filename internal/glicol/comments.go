@@ -47,6 +47,7 @@ const (
 	KindTag        Kind = "tag"         // master.go
 	KindSecKey     Kind = "seckey"      // song.go
 	KindLevel      Kind = "level"       // moves.go
+	KindLFO        Kind = "lfo"         // lfo.go
 )
 
 // Comment is one whole-line comment.
@@ -86,6 +87,7 @@ var commentKinds = []struct {
 	{KindTag, tagLine},
 	{KindSecKey, secKeyLine},
 	{KindLevel, levelLine},
+	{KindLFO, lfoLine},
 }
 
 // readComments reads every whole-line comment of lines: said are those

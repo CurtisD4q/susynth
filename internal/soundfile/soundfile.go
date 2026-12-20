@@ -223,7 +223,7 @@ var (
 	hexRe     = regexp.MustCompile(`^[0-9a-fA-F]{8,64}$`)
 	libRe     = regexp.MustCompile(`\blib:(\S.*)$`)
 	playsLine = regexp.MustCompile(`^(.*\bplays\s+)(.+?)\s*$`)
-	setLine   = regexp.MustCompile(`^set\s+"([^"]*)"\s+"([^"]*)"`)
+	setLine   = regexp.MustCompile(`^(set|lfo)\s+"([^"]*)"\s+"([^"]*)"`)
 	nameRe    = regexp.MustCompile(`^~?[a-z][a-z0-9_]*$`)
 )
 
@@ -306,11 +306,12 @@ func badLib(line string) error {
 // libPath is the file a library name stands for.
 func libPath(name string) string { return filepath.Join(Library(), filepath.FromSlash(name)) }
 
-// keys are what a line speaks of: `set "Plug" "Control"`, or a chain and a
-// verb for each chain a line names (lead plays, drums through).
+// keys are what a line speaks of: `set "Plug" "Control"` (and `lfo "Plug"
+// "Control"`, apart from it: a control can be set and moved), or a chain
+// and a verb for each chain a line names (lead plays, drums through).
 func keys(line string) []string {
 	if m := setLine.FindStringSubmatch(line); m != nil {
-		return []string{"set\x00" + strings.ToLower(m[1]) + "\x00" + strings.ToLower(m[2])}
+		return []string{m[1] + "\x00" + strings.ToLower(m[2]) + "\x00" + strings.ToLower(m[3])}
 	}
 	w := strings.Fields(line)
 	for i, word := range w {

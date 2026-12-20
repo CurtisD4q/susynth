@@ -736,6 +736,25 @@ controls; a line that names several chains gives each its own copy, and a set
 line that names the plug-in sets them all. To give several chains one effect,
 put it on a bus.
 .TP
+.B "// lfo ""Surge XT"" ""Cutoff"" sine 4 beats depth 0.3"
+The control moves by itself, in time with the set: the shape is
+.BR sine ,
+.BR triangle ,
+.BR saw ,
+.B square
+or
+.BR random ;
+.I N
+.B beats
+is one cycle, at the set's tempo or a section's own; depth, from 0 to 1, is the
+part of the control's range it swings over in all, half above and half below
+the value its
+.B // set
+line gives it (where the plug-in starts it, with none). A group line's copies
+move with the first. Written without the // it works from the set's sound file.
+.B check
+says a line not written so, and a control the plug-in does not have.
+.TP
 .B "// keys plays sfz piano"
 The chain's notes play an SFZ instrument on the built-in player, in place of
 Glicol's synth: one installed with

@@ -51,6 +51,18 @@ func (e *Engine) SetPlugins(h plugin.Host) {
 	e.mu.Unlock()
 }
 
+// SetModulator gives the engine what moves plug-ins' controls by
+// themselves (a set's lfo lines): while the engine plays, f is called
+// before each block is made, after the block's own hits, with the beat the
+// block starts on, counted as the engine counts it (a tempo change is
+// followed). f runs on the audio thread with the engine held: it may set
+// controls on the host, and must not call the engine or wait. nil: none.
+func (e *Engine) SetModulator(f func(beat float64)) {
+	e.mu.Lock()
+	e.modulate = f
+	e.mu.Unlock()
+}
+
 // Plugins is the host set with SetPlugins.
 func (e *Engine) Plugins() plugin.Host {
 	e.mu.Lock()

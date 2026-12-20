@@ -214,6 +214,13 @@ func (s *Set) unmatchedSets() []Mistake {
 			}
 		}
 	}
+	for _, l := range s.LFOs {
+		if _, ok := named[strings.ToLower(strings.TrimSpace(l.Plug))]; !ok {
+			m := say(l.Line, l.Plug)
+			m.Text = "lfo" + strings.TrimPrefix(m.Text, "set")
+			out = append(out, m)
+		}
+	}
 	return out
 }
 
