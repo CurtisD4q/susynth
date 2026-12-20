@@ -475,6 +475,12 @@ func (a *App) drawPlugPanel(f *frame, y0, w, h int, focus bool) {
 	if a.ps.find != "" {
 		head += " · with “" + a.ps.find + "”"
 	}
+	if _, off := a.bypassed(name); off {
+		head += " · bypassed (b)"
+	}
+	if st := a.ab[strings.ToLower(name)]; st != nil {
+		head += " · on " + abName(st.onB) + " (a flips)"
+	}
 	if n := a.unkeptOf(name); n > 0 {
 		head += " · " + countOf(n, "turn") + " not kept (k keeps)"
 	}
@@ -611,9 +617,16 @@ func (d *plugDraw) control(x, y, w, i int, on bool) {
 	if cc := a.learnt("plugin:" + d.name + "\x1f" + p.Name); cc != "" {
 		label += " (" + cc + ")"
 	}
+	mark := ""
 	if d.coded != nil && d.coded(i) {
-		lx := f.text(x, y, label, ls, nw-3)
-		f.text(lx, y, " //", style{fg: th.Comment.fg, bg: bg}, 3) // the code sets it: turning it rewrites that line
+		mark = " //" // the code sets it: turning it rewrites that line
+	}
+	if mv := a.moveMark(d.name, p, v); mv != "" {
+		mark += " " + mv // and moves it later: by how much, at which beat
+	}
+	if mw := len([]rune(mark)); mark != "" && mw < nw-4 {
+		lx := f.text(x, y, label, ls, nw-mw)
+		f.text(lx, y, mark, style{fg: th.Comment.fg, bg: bg}, mw)
 	} else {
 		f.text(x, y, label, ls, nw)
 	}
@@ -779,6 +792,28 @@ func (a *App) plugPanelKey(k key) {
 		return
 	}
 	m := a.plugModel(name)
+	if a.ps.curve && a.curveKey(name, m, k) {
+		return
+	}
+	switch {
+	case isRune('c'):
+		if a.ps.noFace || !faceRoom(a.ps.pw, a.ps.ph+faceH) {
+			a.say("no curve is drawn here to take hold of (v shows the face, on a panel 20 rows tall or more)", false)
+		} else {
+			a.ps.curve, a.ps.handle = true, 0
+			a.curveKey(name, m, key{}) // lets go again if this plug-in has no curve
+			if !a.ps.curve {
+				a.say(name+" has no curve to take hold of", false)
+			}
+		}
+		return
+	case isRune('b'):
+		a.toggleBypass(name)
+		return
+	case isRune('a'):
+		a.flipAB(name, m)
+		return
+	}
 	lines := a.plugLinesNow(name, m)
 	sel := a.plugSel(lines)
 	if sel < 0 {
@@ -1020,5 +1055,5 @@ func plugPanelHints(presets bool, back string) string {
 	if presets {
 		return "↑↓ select  p play  ⏎ insert  k keep  s controls  " + back
 	}
-	return "←→ change  ⏎ type  Tab group  f fav  k keep  s presets  v face  " + back
+	return "←→ change  ⏎ type  Tab group  f fav  k keep  a A/B  b bypass  c curve  s presets  " + back
 }

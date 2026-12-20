@@ -96,6 +96,8 @@ type pageState struct {
 	find    string
 	presets bool // the plug-in's presets are shown, not its controls
 	noFace  bool // a plug-in's knobs and curves are hidden (v)
+	curve   bool // a plug-in's curve is held: the arrows move its handle
+	handle  int  // and which handle
 	plugAt  int  // in the pane: the plug-in whose controls are open, to go back to
 	col     int  // a plug-in's controls: the column the cursor is in, in a grid or a row of two
 	gcol    int  // the first column shown of a grid too wide to show whole

@@ -29,6 +29,7 @@ var plugLine = regexp.MustCompile(`^\s*//\s*(~?[A-Za-z][A-Za-z0-9_]*)\s+(plays|t
 type PlugUse struct {
 	Chain  string
 	Effect bool   // through: an effect; plays: an instrument
+	Off    bool   // a through line that ends in off: the effect is bypassed
 	SFZ    bool   // plays sfz NAME: an SFZ instrument, on the built-in player
 	Name   string // the plug-in, or the built-in effect
 	Preset string
@@ -65,6 +66,16 @@ func (s *Set) proseMistakes() []Mistake {
 	return out
 }
 
+// cutOff takes the word off from the end of a through line's effect: it
+// is there, and bypassed.
+func cutOff(name string) (string, bool) {
+	f := strings.Fields(name)
+	if len(f) < 2 || f[len(f)-1] != "off" {
+		return name, false
+	}
+	return strings.TrimSpace(name[:strings.LastIndex(name, "off")]), true
+}
+
 // Plugs are the plug-ins the code names, in the order of their lines.
 func Plugs(code string) []PlugUse { return slices.Clone(Parse(code).Plugs) }
 
@@ -74,6 +85,9 @@ func (s *Set) readPlugs() {
 	for _, c := range s.Said(KindPlug) {
 		m := c.m
 		u := PlugUse{Chain: m[1], Effect: m[2] == "through", Name: m[3], Line: c.Line}
+		if name, ok := cutOff(u.Name); ok && u.Effect { // bypassed: the sound goes by it
+			u.Name, u.Off = name, true
+		}
 		if f := strings.Fields(u.Name); u.Effect && IsFX(f[0]) {
 			u.Builtin, u.Name = true, f[0]
 			u.Opts, u.Key, u.Bad = FXOpts(strings.Join(f[1:], " "))

@@ -1258,6 +1258,23 @@ distortion's curve, a chorus's LFO. A plug-in can't hand over its own drawings, 
 a sketch: a standard shape put through the values its controls show (`24 ms`, `523 Hz`,
 `4:1`). The curves are drawn in braille in the theme's colours; `v` hides the face.
 
+**Taking hold of a curve.** `c` puts the cursor on a curve's first handle (the envelope's
+attack, the filter's cutoff, an EQ band, a compressor's threshold): `←` `→` and `↑` `↓` turn
+the controls behind it, `Tab` goes to the next handle, `c` or `Esc` lets go. With the mouse,
+press on a curve and drag: the nearest handle is taken, and its controls move a share of
+their range as far as the pointer moves across the drawing.
+
+**Two versions, and bypass.** `a` flips a plug-in between two versions of its controls, A
+and B, to hear which is better: the first press keeps what you have as A and starts B the
+same. The version you are not hearing is not in the code. `b` bypasses an effect: its
+`through` line gains `off` (`// drums through Dragonfly Hall Reverb off`), in the set or the
+sound file, whichever has the line, so a render leaves it out too. A built-in effect's line
+takes `off` the same way.
+
+**What the code does later.** A control a `// move` line changes shows it beside its name:
+`Cutoff +0.3@16 +1` is up 0.3 from where it is now at beat 16, and one more move after.
+The moves are edited on the automation page.
+
 **In step with the code.** A control your set sets with a `// set` line is marked `//`, and
 its knob is drawn in the code's comment colour. Turning it there rewrites that line, so the
 code says what you hear (`^Z` takes the turns back together); a control with no line is kept

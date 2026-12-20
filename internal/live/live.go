@@ -1222,7 +1222,7 @@ func (s *Seq) usePlugs(code string) {
 			continue
 		}
 		if u.Builtin {
-			if u.Bad == "" {
+			if u.Bad == "" && !u.Off {
 				cp := m[trackName(u.Chain)]
 				cp.FX = append(cp.FX, engine.ChainFX{FX: u.Name, Opts: u.Opts, Key: trackName(u.Key), Line: u.Line})
 				m[trackName(u.Chain)] = cp
@@ -1247,7 +1247,10 @@ func (s *Seq) usePlugs(code string) {
 		cp := m[trackName(u.Chain)]
 		if u.Effect {
 			if fx, ok := host.(plugin.FXHost); ok {
-				fx.WantFX(u.Name)
+				fx.WantFX(u.Name) // loaded even when bypassed, to come back at once
+			}
+			if u.Off {
+				continue
 			}
 			cp.Effects = append(cp.Effects, u.Name)
 			cp.FX = append(cp.FX, engine.ChainFX{Plugin: u.Name, Key: trackName(u.Key), Line: u.Line})

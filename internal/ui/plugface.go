@@ -239,10 +239,21 @@ func (c faceCtx) level(i int) float64 {
 
 // sketch is a curve to draw: points from 0 to 1 across and up.
 type sketch struct {
-	title string
-	pts   [][2]float64
-	bars  bool    // each point a bar from the bottom
-	ref   float64 // a dotted line at this height, or -1
+	title   string
+	pts     [][2]float64
+	bars    bool    // each point a bar from the bottom
+	ref     float64 // a dotted line at this height, or -1
+	handles []handle
+}
+
+// handle is a point of a sketch that can be taken hold of: moving it
+// across turns control cx, and up and down control cy (-1: none; down
+// raises it when inv). x and y are where it is drawn, 0 to 1.
+type handle struct {
+	name   string
+	x, y   float64
+	cx, cy int
+	inv    bool
 }
 
 // expGuess maps a place in a range to lo..hi on a log scale.
@@ -319,8 +330,13 @@ func (c faceCtx) envelope() (sketch, bool) {
 		u := float64(k) / 12
 		pts = append(pts, [2]float64{(wa + wd + hold + wr*u) / all, s * math.Exp(-5*u) * (1 - u)})
 	}
+	hs := []handle{{name: "attack", x: wa / all, y: 1, cx: ia, cy: -1}}
+	if id >= 0 || is >= 0 {
+		hs = append(hs, handle{name: "decay and sustain", x: (wa + wd) / all, y: s, cx: id, cy: is})
+	}
+	hs = append(hs, handle{name: "release", x: (wa + wd + hold + wr*0.4) / all, y: s * 0.15, cx: ir, cy: -1})
 	return sketch{title: fmt.Sprintf("env · A%s D%s S%d%% R%s", secsWords(a), secsWords(d), int(math.Round(s*100)), secsWords(r)),
-		pts: pts, ref: -1}, true
+		pts: pts, ref: -1, handles: hs}, true
 }
 
 // secsWords is a time in a few characters: 12ms, 1.2s.
@@ -351,7 +367,8 @@ func (c faceCtx) filter() (sketch, bool) {
 	}
 	fc := c.in(ic, "hz", expGuess(20, 20000))
 	q := 0.707
-	if ir := c.role([]string{"filter", "vcf"}, "resonance", "reso", "res", "q", "emphasis"); ir >= 0 {
+	ir := c.role([]string{"filter", "vcf"}, "resonance", "reso", "res", "q", "emphasis")
+	if ir >= 0 {
 		q = 0.707 + 8*c.frac(ir)
 	}
 	kind := "low-pass"
@@ -382,7 +399,13 @@ func (c faceCtx) filter() (sketch, bool) {
 		db := 20 * math.Log10(math.Max(mag, 1e-6))
 		pts = append(pts, [2]float64{x, (db - bottom) / (top - bottom)})
 	}
-	return sketch{title: fmt.Sprintf("%s · %s · Q %.1f", kind, hzWords(fc), q), pts: pts, ref: -bottom / (top - bottom)}, true
+	hx := math.Max(0, math.Min(1, math.Log(math.Max(fc, 20)/20)/math.Log(1000)))
+	hy := (20*math.Log10(q) - bottom) / (top - bottom)
+	if kind == "band-pass" {
+		hy = -bottom / (top - bottom)
+	}
+	return sketch{title: fmt.Sprintf("%s · %s · Q %.1f", kind, hzWords(fc), q), pts: pts, ref: -bottom / (top - bottom),
+		handles: []handle{{name: "cutoff and resonance", x: hx, y: hy, cx: ic, cy: ir}}}, true
 }
 
 // eq is the sum of an EQ's bands, each a bell at its frequency, gain and
@@ -415,6 +438,7 @@ func (c faceCtx) eq() (sketch, bool) {
 	const span = 18.0
 	sum := make([]float64, 61)
 	used := 0
+	var hs []handle
 	for _, num := range order {
 		b := bands[num]
 		if b.f < 0 || b.g < 0 {
@@ -426,6 +450,8 @@ func (c faceCtx) eq() (sketch, bool) {
 		if b.q >= 0 {
 			q = 0.4 + 4*c.frac(b.q)
 		}
+		hs = append(hs, handle{name: fmt.Sprintf("band %d", num), x: math.Max(0, math.Min(1, math.Log(math.Max(f0, 20)/20)/math.Log(1000))),
+			y: (g + span) / (2 * span), cx: b.f, cy: b.g})
 		for k := range sum {
 			o := math.Log2(xHz(float64(k)/60) / f0)
 			sum[k] += g * math.Exp(-o*o*q*q*1.5)
@@ -438,7 +464,7 @@ func (c faceCtx) eq() (sketch, bool) {
 	for k, db := range sum {
 		pts[k] = [2]float64{float64(k) / 60, (db + span) / (2 * span)}
 	}
-	return sketch{title: fmt.Sprintf("EQ · %d bands · ±%gdB", used, span), pts: pts, ref: 0.5}, true
+	return sketch{title: fmt.Sprintf("EQ · %d bands · ±%gdB", used, span), pts: pts, ref: 0.5, handles: hs}, true
 }
 
 // dynamics is a compressor's transfer: level in, from -60 dB to 0, to
@@ -450,7 +476,8 @@ func (c faceCtx) dynamics() (sketch, bool) {
 	}
 	thr := c.in(it, "db", linGuess(-60, 0))
 	ratio := 4.0
-	if ir := c.role(nil, "ratio"); ir >= 0 {
+	ir := c.role(nil, "ratio")
+	if ir >= 0 {
 		ratio = c.in(ir, "ratio", linGuess(1, 20))
 		if t, ok := c.text(ir, c.val(ir)); ok {
 			if v, u, ok := quantity(t); ok && u == "" && v >= 1 && v <= 100 {
@@ -475,7 +502,9 @@ func (c faceCtx) dynamics() (sketch, bool) {
 		}
 		pts = append(pts, [2]float64{float64(k) / 60, (out + 60) / 60})
 	}
-	return sketch{title: fmt.Sprintf("compressor · %gdB · %.3g:1", math.Round(thr*10)/10, ratio), pts: pts, ref: -1}, true
+	ht := math.Max(0, math.Min(1, (thr+60)/60))
+	return sketch{title: fmt.Sprintf("compressor · %gdB · %.3g:1", math.Round(thr*10)/10, ratio), pts: pts, ref: -1,
+		handles: []handle{{name: "threshold and ratio", x: ht, y: ht, cx: it, cy: ir, inv: true}}}, true
 }
 
 // reverb is its tail: silence for the pre-delay, then a fall over the
@@ -501,7 +530,8 @@ func (c faceCtx) reverb() (sketch, bool) {
 		}
 		pts = append(pts, [2]float64{x, y})
 	}
-	return sketch{title: fmt.Sprintf("reverb tail · %s · pre %s", secsWords(t), secsWords(pre)), pts: pts, bars: true, ref: -1}, true
+	return sketch{title: fmt.Sprintf("reverb tail · %s · pre %s", secsWords(t), secsWords(pre)), pts: pts, bars: true, ref: -1,
+		handles: []handle{{name: "decay", x: (pre + 0.5*t) / all, y: 0.4, cx: id, cy: -1}}}, true
 }
 
 // delay is its echoes: one a delay time apart, each quieter by the
@@ -513,7 +543,8 @@ func (c faceCtx) delay() (sketch, bool) {
 	}
 	t := math.Max(0.01, c.in(it, "s", linGuess(0.05, 1.5)))
 	fb := 0.4
-	if ifb := c.role(nil, "feedback", "fb", "repeats"); ifb >= 0 {
+	ifb := c.role(nil, "feedback", "fb", "repeats")
+	if ifb >= 0 {
 		fb = math.Min(0.98, c.level(ifb))
 	}
 	n := 8
@@ -521,7 +552,8 @@ func (c faceCtx) delay() (sketch, bool) {
 	for k := 1; k <= n; k++ {
 		pts = append(pts, [2]float64{float64(k) / float64(n+1), 0.85 * math.Pow(fb, float64(k-1))})
 	}
-	return sketch{title: fmt.Sprintf("echoes · every %s · feedback %d%%", secsWords(t), int(math.Round(fb*100))), pts: pts, bars: true, ref: -1}, true
+	return sketch{title: fmt.Sprintf("echoes · every %s · feedback %d%%", secsWords(t), int(math.Round(fb*100))), pts: pts, bars: true, ref: -1,
+		handles: []handle{{name: "time and feedback", x: 2 / float64(n+1), y: 0.85 * fb, cx: it, cy: ifb}}}, true
 }
 
 // distortion is its curve: level in to level out, through a tanh as hard
@@ -537,7 +569,8 @@ func (c faceCtx) distortion() (sketch, bool) {
 		x := -1 + 2*float64(k)/40
 		pts = append(pts, [2]float64{float64(k) / 40, 0.5 + 0.5*math.Tanh(g*x)/math.Tanh(g)})
 	}
-	return sketch{title: fmt.Sprintf("drive curve · ×%.1f", g), pts: pts, ref: 0.5}, true
+	return sketch{title: fmt.Sprintf("drive curve · ×%.1f", g), pts: pts, ref: 0.5,
+		handles: []handle{{name: "drive", x: 0.75, y: 0.5 + 0.5*math.Tanh(g*0.5)/math.Tanh(g), cx: -1, cy: id}}}, true
 }
 
 // modulation is its LFO: a sine as deep as its depth, as quick as its rate.
@@ -558,7 +591,8 @@ func (c faceCtx) modulation() (sketch, bool) {
 		x := float64(k) / 60
 		pts = append(pts, [2]float64{x, 0.5 + 0.48*depth*math.Sin(2*math.Pi*cycles*x)})
 	}
-	return sketch{title: fmt.Sprintf("LFO · depth %d%%", int(math.Round(depth*100))), pts: pts, ref: 0.5}, true
+	return sketch{title: fmt.Sprintf("LFO · depth %d%%", int(math.Round(depth*100))), pts: pts, ref: 0.5,
+		handles: []handle{{name: "rate and depth", x: 0.25 / cycles, y: 0.5 + 0.48*depth, cx: ir, cy: id}}}, true
 }
 
 // ---- drawing ------------------------------------------------------------
@@ -608,7 +642,20 @@ func (a *App) drawFace(f *frame, y, w int, m *plugModel, c faceCtx, cur int, cod
 			d := newDots(cw, 4)
 			d.plot(sk[k])
 			d.draw(f, x, y, lit, dim)
-			f.text(x, y+4, sk[k].title, dim, cw)
+			title := sk[k].title
+			for hi, h := range sk[k].handles {
+				hx, hy := x+handleCell(h.x, cw), y+3-handleCell(h.y, 4)
+				n := a.handleNo(sk, k, hi)
+				switch {
+				case a.ps.curve && n == a.ps.handle:
+					f.put(hx, hy, '◆', style{fg: th.Toast.fg, bg: bg, bold: true})
+					title = "◆ " + h.name + " · ←→ ↑↓ move it · Tab the next · c done"
+				case a.ps.curve:
+					f.put(hx, hy, '◇', lit)
+				}
+			}
+			f.text(x, y+4, title, dim, cw)
+			a.curveHit(x, y, cw, m, c, sk, k)
 			x += cw + 2
 		}
 	}
@@ -670,4 +717,137 @@ func knobName(name string, n int) string {
 		r = r[:n]
 	}
 	return string(r)
+}
+
+// ---- taking hold of a curve ---------------------------------------------
+
+// A curve can be changed where it is drawn: c puts the cursor on its
+// first handle (Tab the next), the arrows move the controls behind it,
+// and the mouse drags a handle. A handle moves the controls a share of
+// their range, as far as the pointer moves across the drawing; the curve
+// then follows the controls, so the handle and the pointer need not stay
+// together.
+
+// handleCell is the cell, of n, that a place from 0 to 1 falls in.
+func handleCell(v float64, n int) int {
+	return max(0, min(n-1, int(math.Round(v*float64(n-1)))))
+}
+
+// handleNo is the place of sketch k's handle hi among all the handles
+// shown, and handleAt the other way round.
+func (a *App) handleNo(sk []sketch, k, hi int) int {
+	n := 0
+	for i := 0; i < k; i++ {
+		n += len(sk[i].handles)
+	}
+	return n + hi
+}
+
+func handleAt(sk []sketch, n int) (handle, bool) {
+	for _, s := range sk {
+		if n < len(s.handles) {
+			return s.handles[n], true
+		}
+		n -= len(s.handles)
+	}
+	return handle{}, false
+}
+
+func handleCount(sk []sketch) int {
+	n := 0
+	for _, s := range sk {
+		n += len(s.handles)
+	}
+	return n
+}
+
+// curveKey is a key while a curve is held (a.ps.curve). It reports
+// whether the key was the curve's.
+func (a *App) curveKey(name string, m *plugModel, k key) bool {
+	c := a.faceOf(name, m, func(i int) (float64, bool) { return a.controlValue(name, m.params[i]), true })
+	sk := c.sketches()
+	n := handleCount(sk)
+	isRune := func(r rune) bool { return k.kind == kRune && !k.alt && k.r == r }
+	if n == 0 || isRune('c') || k.kind == kEsc {
+		a.ps.curve = false
+		return true
+	}
+	a.ps.handle = max(0, min(n-1, a.ps.handle))
+	h, _ := handleAt(sk, a.ps.handle)
+	turn := func(i, dir int) {
+		if i >= 0 {
+			a.nudgeCtl(name, m, m.params[i], dir, k.shift)
+		}
+	}
+	up := 1
+	if h.inv {
+		up = -1
+	}
+	switch {
+	case k.kind == kTab && k.shift:
+		a.ps.handle = (a.ps.handle + n - 1) % n
+	case k.kind == kTab:
+		a.ps.handle = (a.ps.handle + 1) % n
+	case k.kind == kLeft:
+		turn(h.cx, -1)
+	case k.kind == kRight:
+		turn(h.cx, 1)
+	case k.kind == kUp:
+		turn(h.cy, up)
+	case k.kind == kDown:
+		turn(h.cy, -up)
+	default:
+		return false
+	}
+	return true
+}
+
+// curveHit makes sketch k, drawn cw cells wide at x, y, take the mouse: a
+// press takes hold of its nearest handle, and a drag moves it.
+func (a *App) curveHit(x, y, cw int, m *plugModel, c faceCtx, sk []sketch, k int) {
+	hs := sk[k].handles
+	if len(hs) == 0 {
+		return
+	}
+	name := a.ps.plug
+	first := a.handleNo(sk, k, 0)
+	a.onHit(x, y, cw, 4, func(e mouseEv) bool {
+		if e.btn != mLeft {
+			return false
+		}
+		best, far := 0, math.MaxFloat64
+		for hi, h := range hs {
+			dx, dy := float64(e.x-(x+handleCell(h.x, cw))), float64(e.y-(y+3-handleCell(h.y, 4)))*2
+			if d := dx*dx + dy*dy; d < far {
+				best, far = hi, d
+			}
+		}
+		h := hs[best]
+		a.ps.curve, a.ps.handle = true, first+best
+		start := func(i int) float64 {
+			if i < 0 {
+				return 0
+			}
+			return c.frac(i)
+		}
+		fx, fy, x0, y0 := start(h.cx), start(h.cy), e.x, e.y
+		set := func(i int, frac float64) {
+			if i < 0 {
+				return
+			}
+			p := m.params[i]
+			if v := p.Min + math.Max(0, math.Min(1, frac))*(p.Max-p.Min); v != a.controlValue(name, p) {
+				a.setControl(name, p, v)
+			}
+		}
+		a.startDrag(func(px, py int, _ bool) {
+			set(h.cx, fx+float64(px-x0)/float64(cw))
+			dy := float64(y0-py) / 4
+			if h.inv {
+				dy = -dy
+			}
+			set(h.cy, fy+dy)
+		})
+		return true
+	})
 }

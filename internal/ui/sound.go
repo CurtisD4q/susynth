@@ -115,7 +115,7 @@ func (a *App) pollSound(now time.Time) {
 	}
 	a.loadSound(true)
 	a.soundSeen = now
-	if a.lastRunText != "" && a.seq.Running() {
+	if a.lastRunText != "" && a.playing() {
 		a.give(a.lastRunText, 0, false)
 		a.say("the sound file changed: it is heard on the next bar", false)
 	}
@@ -246,7 +246,7 @@ func (a *App) keepPreset(plug string) {
 		where = "its file is in the library"
 	}
 	a.say(fmt.Sprintf("%s: preset %s kept in %s (%s)", plug, p.Name, filepath.Base(soundfile.Path(a.setFile)), where), false)
-	if a.lastRunText != "" && a.seq.Running() {
+	if a.lastRunText != "" && a.playing() {
 		a.give(a.lastRunText, 0, false)
 	}
 }
@@ -264,3 +264,6 @@ func (a *App) keepMixInSound() {
 		a.say("the mix is kept in "+filepath.Base(soundfile.Path(a.setFile))+" · k keeps it under a name to go back to", false)
 	}
 }
+
+// playing says whether a set is running.
+func (a *App) playing() bool { return a.seq != nil && a.seq.Running() }

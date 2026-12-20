@@ -239,7 +239,7 @@ func (a *App) plugHelp(name string) string {
 	case st == plugin.Failed:
 		return name + " would not load, so its controls cannot be read: " + fmt.Sprint(a.plugs.Err(name)) + " · Esc goes back"
 	}
-	keys := "←→ change (Shift: more) · Enter type a value · Tab next group · f favourite · h Play strip · t kind · i into your set · k keep in the sound file · s presets · v face · w window · / search · Esc back"
+	keys := "←→ change (Shift: more) · Enter type a value · Tab next group · f favourite · h Play strip · t kind · i into your set · k keep in the sound file · a A/B · b bypass · c take hold of a curve · s presets · v face · w window · / search · Esc back"
 	m, i, ok := a.plugCurrent()
 	if !ok {
 		return "Enter or ←→ folds and opens the group · z folds them all, Z opens them · " + keys
@@ -497,6 +497,10 @@ func (a *App) plugKey(k key) {
 		return
 	}
 	if a.ps.plug != "" { // one plug-in's controls, or its presets
+		if a.ps.curve && k.kind == kEsc && !a.ps.presets { // lets go of a curve, and stays
+			a.ps.curve = false
+			return
+		}
 		switch {
 		case k.kind == kEsc, k.kind == kBackspace, a.ps.presets && k.kind == kLeft:
 			if a.ps.presets {
