@@ -397,3 +397,18 @@ func AddWiring(text string, lines []string) (out string, added int) {
 	}
 	return out, added
 }
+
+// KeepTakes is text with the log's lines for takes that has says the set
+// does not have taken out (a take recorded and then taken back, or never
+// saved), and the rest as they were. dropped is how many went.
+func KeepTakes(text string, has func(chain string, n int) bool) (out string, dropped int) {
+	out = edit(text, "", func(l string) bool {
+		t, ok := takeOf(l)
+		if ok && !has(t.Chain, t.N) {
+			dropped++
+			return true
+		}
+		return false
+	})
+	return out, dropped
+}

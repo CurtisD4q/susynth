@@ -135,3 +135,18 @@ func TestWritingMidiLinesAndTakes(t *testing.T) {
 		t.Errorf("the notes before the takes are no logged take:\n%s", got)
 	}
 }
+
+// The log keeps only the takes the set has.
+func TestKeepTakes(t *testing.T) {
+	text := "# mine\nmidi notes play lead\n" +
+		"take lead 1 · 3 notes over 1 bar · MIDI device · 2026-12-20 14:02\n" +
+		"take lead 2 · 1 note over 1 bar · MIDI device · 2026-12-20 14:05 · in use\n" +
+		"take bass 1 · 2 notes over 2 bars · a script (OSC) · 2026-12-20 14:06 · in use\n"
+	out, n := KeepTakes(text, func(chain string, k int) bool { return chain == "lead" && k == 1 })
+	if n != 2 || out != "# mine\nmidi notes play lead\ntake lead 1 · 3 notes over 1 bar · MIDI device · 2026-12-20 14:02\n" {
+		t.Errorf("%d dropped:\n%s", n, out)
+	}
+	if out, n := KeepTakes(text, func(string, int) bool { return true }); n != 0 || out != text {
+		t.Errorf("all kept: %d\n%s", n, out)
+	}
+}

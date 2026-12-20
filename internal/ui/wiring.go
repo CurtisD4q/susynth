@@ -71,6 +71,41 @@ func (a *App) logTake(chain string, n, notes, bars int) {
 	})
 }
 
+// keepTakesLogged takes out of the sound file's log the takes the set, as
+// it is saved, does not have (a take taken back with ^Z, or recorded and
+// never saved), and marks in use the take each chain plays. The log is
+// written as a take is played, before the set is saved; this is where the
+// two are made to agree.
+func (a *App) keepTakesLogged() {
+	if a.sound == nil || len(a.sound.Takes) == 0 {
+		return
+	}
+	set := glicol.Parse(a.ed.Text())
+	kept := map[string]map[int]bool{}
+	has := func(chain string, n int) bool {
+		if kept[chain] == nil {
+			kept[chain] = map[int]bool{}
+			takes, _ := set.PlayedTakes(chain)
+			for _, t := range takes {
+				kept[chain][t.N] = true
+			}
+		}
+		return kept[chain][n]
+	}
+	a.noteSound(func(text string) string {
+		out, _ := soundfile.KeepTakes(text, has)
+		chains := map[string]bool{}
+		for _, t := range a.sound.Takes {
+			chains[t.Chain] = true
+		}
+		for chain := range chains {
+			_, now := set.PlayedTakes(chain)
+			out = soundfile.UseTake(out, chain, now)
+		}
+		return out
+	})
+}
+
 // markTake marks take n of chain as the one in use in the log.
 func (a *App) markTake(chain string, n int) {
 	a.noteSound(func(text string) string { return soundfile.UseTake(text, chain, n) })
@@ -161,6 +196,13 @@ func (a *App) bindSong(channel, control int, target string) bool {
 		}
 	}
 	tag := a.ccFrom(channel, control)
+	// what the control did in this song before: a knob moves one thing, so that goes
+	before := ""
+	for _, m := range a.heardMaps() {
+		if m.Bad == "" && m.CC && m.Number == control && (m.Channel == 0 || m.Channel == channel) && lineTarget(m) != target {
+			before = m.Text()
+		}
+	}
 	if !a.editSound(func(text string) (string, error) {
 		text = soundfile.DropMidiDoing(text, what)
 		return soundfile.PutMidi(text, true, control, channel, what, tag), nil
@@ -171,7 +213,11 @@ func (a *App) bindSong(channel, control int, target string) bool {
 	if tag != "" {
 		from = " (" + tag + ")"
 	}
-	a.wired(fmt.Sprintf("control %d on channel %d%s now moves %s in this song", control, channel, from, targetName(target)))
+	said := fmt.Sprintf("control %d on channel %d%s now moves %s in this song", control, channel, from, targetName(target))
+	if before != "" {
+		said += " (in place of " + before + ")"
+	}
+	a.wired(said)
 	return true
 }
 

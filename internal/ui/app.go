@@ -1239,6 +1239,7 @@ func (a *App) saveSet(name string) {
 	}
 	a.setName, a.dirty = strings.TrimSuffix(filepath.Base(p), ".glicol"), false
 	a.setFile = p
+	a.keepTakesLogged()
 	if a.saveState(p) {
 		a.say("saved "+shortPath(p)+" and its state ("+filepath.Base(songstate.Path(p))+")"+a.unkeptSaid(), false)
 	}

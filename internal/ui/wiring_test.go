@@ -135,6 +135,27 @@ func TestTheSongsWiringGoesInItsSoundFile(t *testing.T) {
 	if probs, _ := a.sound.Check(); len(probs) != 0 || len(a.sound.Takes) != 1 {
 		t.Errorf("the file written should read back clean: %v %+v", probs, a.sound.Takes)
 	}
+	// a second take, taken back with ^Z: saving takes it out of the log
+	beat = 16
+	a.vd.rec, a.vd.recFrom = true, 16
+	a.recNote(60, 90)
+	beat = 19.9
+	hit(a, ' ')
+	has("a second take", "take lead 2 · 1 note over 1 bar · MIDI device · 2026-12-20 14:02 · in use")
+	a.ed.Undo()
+	a.saveSet("wired")
+	if got := sound(); strings.Contains(got, "take lead 2") || !strings.Contains(got, "take lead 1 · 2 notes over 1 bar · MIDI device · 2026-12-20 14:02 · in use\n") {
+		t.Errorf("saved without take 2, the log should lose it and keep take 1:\n%s", got)
+	}
+	// a fader with a job in the song: learning it for another says what it did
+	a.vd.sel = vdPads + 2
+	a.deviceTyped("vdmap", "filter drums")
+	a.learn("track:lead")
+	a.midiGot(midi.DevicePort, midi.Message{Kind: "control_change", Channel: 1, Values: []int{22, 64}})
+	a.pollMidi()
+	if !said(a, "lead's fader in this song (in place of filter drums)") || strings.Contains(sound(), "filter drums") {
+		t.Errorf("learning over a job: %q\n%s", lastSaid(a), sound())
+	}
 }
 
 // A set that is not saved has no sound file: the device writes into the

@@ -16,8 +16,18 @@ import (
 // such lines name are loaded: once, the first time a set checked has such
 // a line, and not at all for sets with none.
 type lfoChecker struct {
-	s      *plughost.Session
+	s      controlHost
 	opened bool
+}
+
+// controlHost is what the checker asks of the plug-ins: a plughost
+// Session, or a test's stand-in.
+type controlHost interface {
+	Want(name string)
+	WantFX(name string)
+	Status(name string) plugin.Status
+	Params(name string) []plugin.Param
+	Close()
 }
 
 func (c *lfoChecker) close() {
@@ -43,7 +53,9 @@ func (c *lfoChecker) notes(code string) []glicol.Mistake {
 	if !c.opened {
 		c.opened = true
 		// no plug-ins here: nothing can be said of their controls
-		c.s, _ = plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true, Log: func(string, bool) {}})
+		if s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true, Log: func(string, bool) {}}); err == nil && s != nil {
+			c.s = s
+		}
 	}
 	if c.s == nil {
 		return nil
