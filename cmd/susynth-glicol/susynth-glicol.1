@@ -78,6 +78,13 @@ nodes play to a Standard MIDI File: one track for each chain heard. Drums
 .RB ( bd ", " sn ", " hh ,
 and samples named for a drum) go to the drum channel, as General MIDI has them.
 .TP
+.BR "midi \-json" " [\fIset.glicol\fR]"
+Print, as JSON for a program to read: the controllers heard and the names known for their controls (the factory table, and any file in the library's controllers folder, with any that could not be read); the MIDI device's own numbers (pad 1 is note 36, fader 1 is control 20); and every binding of the set, its sound file and MIDI learn: what each does, where it is said, its tag, why it is hidden if it is, and what check says of it
+.RB ( problem
+for what it refuses,
+.B aimless
+for what it warns of).
+.TP
 .BI bench " set.glicol"
 Time Glicol's side of a set, with no sound: starting its engine
 .RB ( \-cold :
