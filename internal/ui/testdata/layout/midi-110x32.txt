@@ -4,14 +4,14 @@
       [w] [e]     [t] [y] [u]     [o] [p]                                        │     MIDI clock    ‹ off…
   [a] [s] [d] [f] [g] [h] [j] [k] [l] [;]                                        │     MIDI input    ‹ off…
   C4 to E5                                                                       │     MIDI learn    ‹ not…
-                                                                                 │
- PADS                                                                            │   ←→ change · Enter
-  1  —                                                                           │   edits
-  2  —                                                                           │   Tab: back to the
-  3  —                                                                           │   device
-  4  —                                                                           │   The rest are on
-  5  —                                                                           │   Settings.
-  6  —                                                                           │
+                                                                                 │     Keep global   ‹ non…
+ PADS                                                                            │
+  1  —                                                                           │   ←→ change · Enter
+  2  —                                                                           │   edits
+  3  —                                                                           │   Tab: back to the
+  4  —                                                                           │   device
+  5  —                                                                           │   The rest are on
+  6  —                                                                           │   Settings.
   7  —                                                                           │
   8  —                                                                           │
                                                                                  │

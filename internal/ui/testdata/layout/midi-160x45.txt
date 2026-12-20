@@ -4,11 +4,11 @@
   │        │           │        │        ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐     │   │   │   │   │   │   │   │        │     MIDI clock                ‹ off ›
   │        │           │        │        │ 1    │ │ 2    │ │ 3    │ │ 4    │     │   │   │   │   │   │   │   │        │     MIDI input                ‹ off ›
   │  w  e  │  t  y  u  │  o  p  │        │ —    │ │ —    │ │ —    │ │ —    │     ●   ●   ●   ●   ●   ●   ●   ●        │     MIDI learn     ‹ nothing learnt ›
-  │  │  │  │  │  │  │  │  │  │  │        └──────┘ └──────┘ └──────┘ └──────┘     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │
-  │a │s │d │f │g │h │j │k │l │; │        ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │   ←→ change · Enter edits
-  └──┴──┴──┴──┴──┴──┴──┴──┴──┴──┘        │ 5    │ │ 6    │ │ 7    │ │ 8    │     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │   Tab: back to the device
-  C4 to E5                               │ —    │ │ —    │ │ —    │ │ —    │     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │   The rest are on Settings.
-                                         └──────┘ └──────┘ └──────┘ └──────┘     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │
+  │  │  │  │  │  │  │  │  │  │  │        └──────┘ └──────┘ └──────┘ └──────┘     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │     Keep global              ‹ none ›
+  │a │s │d │f │g │h │j │k │l │; │        ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │
+  └──┴──┴──┴──┴──┴──┴──┴──┴──┴──┘        │ 5    │ │ 6    │ │ 7    │ │ 8    │     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │   ←→ change · Enter edits
+  C4 to E5                               │ —    │ │ —    │ │ —    │ │ —    │     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │   Tab: back to the device
+                                         └──────┘ └──────┘ └──────┘ └──────┘     ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │   The rest are on Settings.
   z x  octave down, up                                                           ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │
   c v  softer, louder                    1-8    hit a pad                        ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │
   b n  shorter, longer notes             ←→     choose one                       ┃   ┃   ┃   ┃   ┃   ┃   ┃   ┃        │

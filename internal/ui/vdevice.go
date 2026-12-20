@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"github.com/susynth/susynth-glicol/internal/soundfile"
 	"math"
 	"slices"
 	"strconv"
@@ -46,6 +47,7 @@ type vdevice struct {
 	velocity int
 	length   int    // into vdLengths
 	view     vdView // which device's window is shown (vdviews.go)
+	recBy    string // what played the take being recorded (the log's)
 	sel      int    // the pad (0-7) or fader (8-15) under the cursor
 	faders   [vdFaders]int
 	last     string // the last note played, to show
@@ -305,6 +307,7 @@ func (a *App) recStop() {
 		return
 	}
 	a.rewrite("", r)
+	a.logTake(chain, take, len(vel), bars)
 	said := fmt.Sprintf("take %d: %s, %s on sixteenths, is what %s plays", take, txt.Count(bars, "bar"), txt.Count(len(vel), "note"), chain)
 	if lost > 0 {
 		said += fmt.Sprintf(" · %s fell on a step another had (a seq plays one note at a time)", txt.Count(lost, "note"))
@@ -346,6 +349,7 @@ func (a *App) stepTake(d int) {
 		return
 	}
 	a.rewrite("", r)
+	a.markTake(chain, takes[at].N)
 	said := fmt.Sprintf("%s plays take %d (%d of %d)", chain, takes[at].N, at+1, len(takes))
 	if takes[at].N == 0 {
 		said = fmt.Sprintf("%s plays the notes it had before the takes (%d of %d)", chain, at+1, len(takes))
@@ -372,6 +376,7 @@ func (a *App) useTake(n int) {
 		return
 	}
 	a.rewrite("", r)
+	a.markTake(chain, n)
 	said := fmt.Sprintf("%s plays take %d", chain, n)
 	if a.seq != nil && a.seq.Running() {
 		a.eval(false)
@@ -400,6 +405,7 @@ func (a *App) vdNote(r rune) {
 	}
 	a.seq.SetLiveLength(vdLengths[a.vd.length])
 	a.vdSend("note_on", vdKeyChannel, note, a.vd.velocity)
+	a.vd.recBy = "MIDI device"
 	a.recNote(note, a.vd.velocity)
 	// what is not heard, and why
 	var silent []string
@@ -620,8 +626,32 @@ func (a *App) deviceTyped(kind, typed string) {
 		if typed == "" {
 			said = what + " does nothing"
 		}
+		// the song's wiring goes in its sound file; where the set has a
+		// line of its own for the pad or fader, that line is the one changed
+		if _, own := vdMapOf(set, sel); err == nil && !own && a.setFile != "" {
+			if a.editSound(func(text string) (string, error) {
+				return soundfile.PutMidi(text, cc, number, 0, typed, midi.Tag(midi.DevicePort, cc, number)), nil
+			}) {
+				a.wired(said)
+			}
+			return
+		}
 		written(r, err, said)
 	case "vdplay":
+		if len(set.MidiPlays) == 0 && a.setFile != "" { // not the set's to say: the sound file's
+			chain, said := typed, "the keys play "+typed
+			if typed == "" || typed == "nothing" {
+				chain, said = "", "the keys play no chain"
+			} else if !set.Hears(typed) {
+				_, err := set.SetMidiPlay(typed, true)
+				a.say(err.Error(), true)
+				return
+			}
+			if a.editSound(func(text string) (string, error) { return soundfile.PutMidiPlay(text, chain), nil }) {
+				a.wired(said)
+			}
+			return
+		}
 		if typed == "" || typed == "nothing" {
 			r := set.Rewrite()
 			for _, p := range set.MidiPlays {

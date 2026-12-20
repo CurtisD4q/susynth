@@ -1039,14 +1039,14 @@ would with one (and a controller that is plugged in does the same as the device)
 | `z` `x` | an octave down or up |
 | `c` `v` | play softer or harder (the velocity) |
 | `b` `n` | hold each note for less or longer: a terminal is told when a key goes down, and not when it comes up, so a note has a length (a quarter of a beat to four) |
-| `m` | say which chain the keys play; it writes `// midi notes play CHAIN` above the chain |
+| `m` | say which chain the keys play; it writes `midi notes play CHAIN` in the set's sound file (in a set not saved, as a `//` line above the chain) |
 | `r` | record a take; `Space`, or `r` again, ends it and writes it into the set |
 | `,` `.` | have the chain play the take before, or the next |
 | `q` | go to the output with the least delay; again, a smaller buffer |
 | `/` | play a click, and say how late a key is heard |
 | `1`–`8` | hit a pad |
 | `←` `→` | choose a pad or a fader; `↑` `↓` move a fader (`PgUp` `PgDn` further) |
-| `Enter` | say what the pad or fader does; it writes the `// midi` line |
+| `Enter` | say what the pad or fader does; it writes the `midi` line in the set's sound file (in a set not saved, as a `//` line in the set) |
 | `Esc` | keys back to the editor |
 
 ### What the keys play
@@ -1534,8 +1534,26 @@ against Ableton's (their LinkHut example).
   the set, its sound file and MIDI learn: what each does, where it is said, its tag, and why
   it is hidden if it is.
 
-Not yet: MIDI learn and the MIDI device still write where they did (the settings, and the
-set); a later step has them write the sound file.
+* **What writes them.** For a set that is saved, the song's wiring is written to its sound
+  file, each line with its tag:
+  * Enter on a pad or fader of the MIDI device (what it does), and `m` (which chain the
+    keys play).
+  * MIDI learn (`l` on the Mixer or a plug-in's control): the knob is tied in this song, as
+    a `master`, `level CHAIN` or `plugin` line, and moves its thing whether or not the set is
+    running. `L` forgets it. **Keep global** on the MIDI page copies this song's knobs to
+    the settings, where they hold for every song that has no line of its own for them.
+  * A take: its notes go into the set as before, and the sound file logs it:
+
+    ```
+    take lead 3 · 8 notes over 2 bars · MIDI device · 2026-12-20 14:02 · in use
+    ```
+
+    `,` and `.` move `in use` to the take the chain plays. A take that `^Z` takes back out
+    of the set stays in the log.
+
+  Where the set has its own `// midi` line for a pad, a fader or the keys, that line is the
+  one changed, since it would win. A set that is not saved has no sound file: the device
+  then writes `// midi` lines into the set, and MIDI learn keeps the knob in the settings.
 
 ### Live audio input
 

@@ -151,6 +151,7 @@ type App struct {
 	midiIn      io.Closer         // MIDI input, when on (outputs.go)
 	midiPorts   func() []string   // the devices it is listening to
 	midiCC      chan midi.Message // control changes waiting for the next frame
+	mapsOf      heardWiring       // heardMaps, and what it was read from
 	ccPorts     sync.Map          // channel<<8|control: the port a control last came from (ccFrom)
 	learning    string            // MIDI learn: the target waiting for a knob to move
 	movesUpTo   uint64            // the last live move Alt+w has written

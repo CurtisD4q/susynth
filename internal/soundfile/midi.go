@@ -179,3 +179,175 @@ func (sf *File) Tag(cc bool, number, channel int) string {
 	}
 	return ""
 }
+
+// ---- writing ------------------------------------------------------------
+
+// lineOf is a line of a sound file's text as Parse reads it: trimmed, a
+// pasted // taken off, its tag cut.
+func lineOf(l string) string {
+	l = strings.TrimSpace(l)
+	l = strings.TrimSpace(strings.TrimPrefix(l, "//"))
+	l, _ = cutTag(l)
+	return l
+}
+
+// edit is text with the lines drop names taken out, and add (if any) put
+// where the first of them was, or at the end.
+func edit(text, add string, drop func(l string) bool) string {
+	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
+	if len(lines) == 1 && lines[0] == "" {
+		lines = nil
+	}
+	out := make([]string, 0, len(lines)+1)
+	placed := add == ""
+	for _, l := range lines {
+		if t := strings.TrimSpace(l); t != "" && !strings.HasPrefix(t, "#") && drop(lineOf(l)) {
+			if !placed {
+				out, placed = append(out, add), true
+			}
+			continue
+		}
+		out = append(out, l)
+	}
+	if !placed {
+		out = append(out, add)
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return strings.Join(out, "\n") + "\n"
+}
+
+// MidiLine is a midi line as a sound file has it: the control (cc) or
+// note, its channel (0: any), what it does (level drums, next section…,
+// as a set's // midi line says it) and its tag ("" for none).
+func MidiLine(cc bool, number, channel int, what, tag string) string {
+	kind := "note"
+	if cc {
+		kind = "cc"
+	}
+	line := "midi " + kind + " " + strconv.Itoa(number)
+	if channel != 0 {
+		line += " channel " + strconv.Itoa(channel)
+	}
+	line += " " + strings.TrimSpace(what)
+	if tag = strings.TrimSpace(strings.ReplaceAll(tag, "\n", " ")); tag != "" {
+		line += "  # " + tag
+	}
+	return line
+}
+
+// PutMidi is text with a control (cc) or note doing what: its line is
+// written over every line that could be for the same message, so the
+// control does one thing. what "" takes its lines out.
+func PutMidi(text string, cc bool, number, channel int, what, tag string) string {
+	want := bind{kind: "note", number: number, channel: channel}
+	if cc {
+		want.kind = "cc"
+	}
+	add := ""
+	if strings.TrimSpace(what) != "" {
+		add = MidiLine(cc, number, channel, what, tag)
+	}
+	return edit(text, add, func(l string) bool {
+		b, ok := bindOf(l)
+		return ok && b.kind != "play" && b.meets(want)
+	})
+}
+
+// PutMidiPlay is text with the keys playing chain, and no other: chain ""
+// has the file say nothing of what the keys play.
+func PutMidiPlay(text, chain string) string {
+	add := ""
+	if chain != "" {
+		add = "midi notes play " + chain
+	}
+	return edit(text, add, func(l string) bool { return midiPlay.MatchString(l) })
+}
+
+// ---- the log of takes ---------------------------------------------------
+
+// Take is a take as the sound file logs it. The take's notes are music,
+// and are in the set (a comment above the chain keeps each); the log says
+// what the set does not: who played it, and when.
+//
+//	take lead 3 · 8 notes over 2 bars · MIDI device · 2026-12-20 14:02 · in use
+type Take struct {
+	Chain  string
+	N      int
+	Notes  int
+	Bars   int
+	Device string // what it was played on
+	When   string // the day and minute, as written
+	InUse  bool   // the chain plays this take
+	Line   int
+}
+
+var takeLine = regexp.MustCompile(`^take\s+([a-z][a-z0-9_]*)\s+([0-9]+)\s+·\s+([0-9]+) notes? over ([0-9]+) bars?\s+·\s+(.*?)\s+·\s+([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2})(\s+·\s+in use)?$`)
+
+func takeOf(line string) (Take, bool) {
+	m := takeLine.FindStringSubmatch(line)
+	if m == nil {
+		return Take{}, false
+	}
+	t := Take{Chain: m[1], Device: m[5], When: m[6], InUse: m[7] != ""}
+	t.N, _ = strconv.Atoi(m[2])
+	t.Notes, _ = strconv.Atoi(m[3])
+	t.Bars, _ = strconv.Atoi(m[4])
+	return t, true
+}
+
+// String is the take as its line.
+func (t Take) String() string {
+	plural := func(n int, what string) string {
+		if n == 1 {
+			return "1 " + what
+		}
+		return strconv.Itoa(n) + " " + what + "s"
+	}
+	device := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(t.Device, "·", "-"), "\n", " "))
+	if device == "" {
+		device = "by hand"
+	}
+	s := fmt.Sprintf("take %s %d · %s over %s · %s · %s", t.Chain, t.N, plural(t.Notes, "note"), plural(t.Bars, "bar"), device, t.When)
+	if t.InUse {
+		s += " · in use"
+	}
+	return s
+}
+
+// PutTake is text with take logged, in place of a line for the same
+// chain's take of that number. If it is in use, no other of the chain is.
+func PutTake(text string, take Take) string {
+	if take.InUse {
+		text = UseTake(text, take.Chain, -1)
+	}
+	return edit(text, take.String(), func(l string) bool {
+		t, ok := takeOf(l)
+		return ok && t.Chain == take.Chain && t.N == take.N
+	})
+}
+
+// UseTake is text with take n of chain marked as the one in use, and the
+// chain's others not: n that is no logged take (0, the notes the chain
+// had before its takes, or -1) leaves none marked.
+func UseTake(text, chain string, n int) string {
+	lines := strings.Split(text, "\n")
+	for i, l := range lines {
+		if t, ok := takeOf(lineOf(l)); ok && t.Chain == chain && t.InUse != (t.N == n) {
+			t.InUse = t.N == n
+			lines[i] = t.String()
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// DropMidiDoing is text without its midi lines that do what (level drums,
+// master…): a thing is moved by one control.
+func DropMidiDoing(text, what string) string {
+	what = strings.TrimSpace(what)
+	return edit(text, "", func(l string) bool {
+		loc := midiBind.FindStringIndex(l)
+		return loc != nil && strings.TrimSpace(l[loc[1]:]) == what
+	})
+}

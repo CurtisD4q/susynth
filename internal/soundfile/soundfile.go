@@ -115,6 +115,8 @@ type File struct {
 	// LineNos where each is in the file.
 	Lines   []string
 	LineNos []int
+	// Takes are the takes it logs (midi.go).
+	Takes []Take
 	// Tags are what a midi line says after a #, by line ("" for none):
 	// where its control is on a controller (midi.go).
 	Tags   []string
@@ -177,6 +179,9 @@ func Parse(r io.Reader) (*File, error) {
 		bad := func(text string) { sf.Problems = append(sf.Problems, Problem{n, text}) }
 		verb, rest, _ := strings.Cut(line, " ")
 		rest = strings.TrimSpace(rest)
+		if verb == "take" && len(keys(line)) > 0 {
+			verb = "" // a chain called take: take plays…, take through…
+		}
 		switch verb {
 		case "mix":
 			if err := sf.mix(rest); err != nil {
@@ -199,6 +204,13 @@ func Parse(r io.Reader) (*File, error) {
 				bad(err.Error())
 			} else {
 				sf.Presets[strings.ToLower(m[1])] = strings.TrimSpace(m[2])
+			}
+		case "take":
+			if t, ok := takeOf(line); ok {
+				t.Line = n
+				sf.Takes = append(sf.Takes, t)
+			} else {
+				bad("a take line is: take CHAIN NUMBER · N notes over N bars · WHAT PLAYED IT · YYYY-MM-DD HH:MM, and · in use for the one the chain plays")
 			}
 		case "file":
 			i := strings.LastIndex(rest, " ")

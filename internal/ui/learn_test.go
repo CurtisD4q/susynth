@@ -88,8 +88,8 @@ func TestTheSongsLineWinsOverWhatIsLearnt(t *testing.T) {
 	a.ed = newEditor("// midi cc 7 level tone\ntone: sin 440 >> mul 0.1\n")
 	a.midiGot(midi.DevicePort, midi.Message{Kind: "control_change", Channel: 1, Values: []int{7, 64}})
 	a.pollMidi()
-	if amp := a.eng.Mixer().Amp; amp != 0.5 {
-		t.Fatalf("with the set not run, what is learnt moves the master: %v", amp)
+	if amp := a.eng.Mixer().Amp; amp != 1 {
+		t.Fatalf("the song has cc 7 for tone's level, run or not: the master should stay at 1, and is at %v", amp)
 	}
 	if got := a.ccFrom(1, 7); got != "MIDI device" {
 		t.Errorf("where control 7 came from: %q", got)
@@ -113,7 +113,15 @@ func TestTheSongsLineWinsOverWhatIsLearnt(t *testing.T) {
 	}
 	a.midiGot(midi.DevicePort, midi.Message{Kind: "control_change", Channel: 1, Values: []int{7, 127}})
 	a.pollMidi()
+	if amp := a.eng.Mixer().Amp; amp != 1 {
+		t.Errorf("the song has cc 7 for tone's level: the master should stay at 1, and is at %v", amp)
+	}
+	// a song with no line for the control leaves it to what is learnt
+	a.ed = newEditor("tone: sin 440 >> mul 0.1\n")
+	a.eval(true)
+	a.midiGot(midi.DevicePort, midi.Message{Kind: "control_change", Channel: 1, Values: []int{7, 64}})
+	a.pollMidi()
 	if amp := a.eng.Mixer().Amp; amp != 0.5 {
-		t.Errorf("the song has cc 7 for tone's level: the master should stay at 0.5, and is at %v", amp)
+		t.Errorf("with no line of the song's, what is learnt moves the master: %v", amp)
 	}
 }

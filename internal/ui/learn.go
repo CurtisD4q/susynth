@@ -63,6 +63,9 @@ func (a *App) midiControl(channel, control, value int) {
 	if a.seq != nil && a.seq.MidiBinds(true, control, channel) {
 		return
 	}
+	if a.songMoves(channel, control, value) { // the song's line, with the set not running
+		return
+	}
 	for _, b := range a.cfg.MidiMap {
 		if b.Channel == channel && b.Control == control {
 			a.moveTarget(b.Target, float64(value)/127)
@@ -82,6 +85,9 @@ func (a *App) ccFrom(channel, control int) string {
 // bind ties a control to a target. A control moves one thing, and a thing
 // is moved by one control: earlier ties of either are dropped.
 func (a *App) bind(channel, control int, target string) {
+	if a.bindSong(channel, control, target) { // the song's own wiring, in its sound file
+		return
+	}
 	kept := a.cfg.MidiMap[:0:0]
 	for _, b := range a.cfg.MidiMap {
 		if b.Target != target && !(b.Channel == channel && b.Control == control) {
@@ -94,7 +100,7 @@ func (a *App) bind(channel, control int, target string) {
 	if tag := a.ccFrom(channel, control); tag != "" {
 		from = " (" + tag + ")"
 	}
-	a.say(fmt.Sprintf("control %d on channel %d%s now moves %s", control, channel, from, targetName(target)), false)
+	a.say(fmt.Sprintf("control %d on channel %d%s now moves %s, in every song (a set that is saved keeps its knobs with the song)", control, channel, from, targetName(target)), false)
 }
 
 // learn waits for the next control that moves, to tie it to target; asked
@@ -111,6 +117,10 @@ func (a *App) learn(target string) {
 
 // forget drops what was learnt for a target.
 func (a *App) forget(target string) {
+	if a.forgetSong(target) {
+		a.wired("the knob for " + targetName(target) + " is forgotten in this song")
+		return
+	}
 	kept := a.cfg.MidiMap[:0:0]
 	for _, b := range a.cfg.MidiMap {
 		if b.Target != target {
@@ -128,6 +138,11 @@ func (a *App) forget(target string) {
 
 // learnt is the control tied to a target, as a short mark ("cc21").
 func (a *App) learnt(target string) string {
+	for _, m := range a.heardMaps() { // the song's own line first: it wins
+		if lineTarget(m) == target {
+			return fmt.Sprintf("cc%d", m.Number)
+		}
+	}
 	for _, b := range a.cfg.MidiMap {
 		if b.Target == target {
 			return fmt.Sprintf("cc%d", b.Control)

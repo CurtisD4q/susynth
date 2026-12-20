@@ -91,3 +91,47 @@ midi notes play bass
 		t.Error("a set with no sound file")
 	}
 }
+
+// The song's wiring is written into a sound file's text: a control does
+// one thing, the keys play one chain, and takes are logged with one in use.
+func TestWritingMidiLinesAndTakes(t *testing.T) {
+	text := "# my song\nmix lead level 0.7\nmidi cc 21 level bass  # knob 1, Launchkey Mini\n"
+	text = PutMidi(text, true, 20, 0, "level drums", "fader 1, MIDI device")
+	text = PutMidi(text, true, 21, 1, "filter bass", "fader 2, MIDI device") // over the line for any channel
+	text = PutMidi(text, false, 36, 0, "next section", "")
+	text = PutMidiPlay(text, "lead")
+	text = PutMidiPlay(text, "bass")
+	want := "# my song\nmix lead level 0.7\nmidi cc 21 channel 1 filter bass  # fader 2, MIDI device\nmidi cc 20 level drums  # fader 1, MIDI device\nmidi note 36 next section\nmidi notes play bass\n"
+	if text != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", text, want)
+	}
+	text = PutMidi(text, true, 20, 0, "", "")
+	text = DropMidiDoing(text, "filter bass")
+	text = PutMidiPlay(text, "")
+	if want := "# my song\nmix lead level 0.7\nmidi note 36 next section\n"; text != want {
+		t.Fatalf("after taking lines out:\n%s", text)
+	}
+	// takes
+	text = PutTake(text, Take{Chain: "lead", N: 1, Notes: 8, Bars: 2, Device: "MIDI device", When: "2026-12-20 14:02", InUse: true})
+	text = PutTake(text, Take{Chain: "lead", N: 2, Notes: 1, Bars: 1, Device: "a script (OSC)", When: "2026-12-20 14:05", InUse: true})
+	text = PutTake(text, Take{Chain: "bass", N: 1, Notes: 3, Bars: 4, Device: "", When: "2026-12-20 14:06", InUse: true})
+	if !strings.Contains(text, "take lead 1 · 8 notes over 2 bars · MIDI device · 2026-12-20 14:02\n") ||
+		!strings.Contains(text, "take lead 2 · 1 note over 1 bar · a script (OSC) · 2026-12-20 14:05 · in use\n") ||
+		!strings.Contains(text, "take bass 1 · 3 notes over 4 bars · by hand · 2026-12-20 14:06 · in use\n") {
+		t.Fatalf("the log:\n%s", text)
+	}
+	text = UseTake(text, "lead", 1)
+	sf, err := Parse(strings.NewReader(text + "take lead soon\ntake plays Dexed\n"))
+	if err != nil || len(sf.Takes) != 3 || !sf.Takes[0].InUse || sf.Takes[1].InUse || !sf.Takes[2].InUse || sf.Takes[1].Device != "a script (OSC)" || sf.Takes[1].Notes != 1 {
+		t.Errorf("takes read back: %+v %v", sf.Takes, err)
+	}
+	if len(sf.Problems) != 1 || !strings.Contains(sf.Problems[0].Text, "a take line is") {
+		t.Errorf("a take line that is not one should be told of, and a chain called take left be: %v", sf.Problems)
+	}
+	if got := sf.Merge("x: sin 1", "//"); strings.Contains(got, "take lead") || !strings.Contains(got, "// take plays Dexed") {
+		t.Errorf("the log is not Glicol's to read, and a chain called take is:\n%s", got)
+	}
+	if got := UseTake(text, "lead", 0); strings.Contains(got, "14:02 · in use") || !strings.Contains(got, "14:06 · in use") {
+		t.Errorf("the notes before the takes are no logged take:\n%s", got)
+	}
+}

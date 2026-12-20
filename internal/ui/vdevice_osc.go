@@ -87,6 +87,7 @@ func (a *App) deviceOSC(addr string, args []string) bool {
 		a.do(func() {
 			a.vdInit()
 			a.vd.last, a.vd.lastKey = noteName(note), 0
+			a.vd.recBy = "a script (OSC)"
 			a.recNoteAt(beat, note, vel)
 		})
 	case "cc":

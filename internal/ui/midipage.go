@@ -1,6 +1,7 @@
 package ui
 
 import (
+	txt "github.com/CurtisD4q/min-base/text"
 	"strconv"
 
 	mint "github.com/CurtisD4q/min-kit"
@@ -102,7 +103,23 @@ func (a *App) midiScreen(s *mint.Screen) {
 			},
 		}))
 	}
-	rows = append(rows, mint.Spacer(),
+	rows = append(rows, mint.Picker(mint.PickerOpts{
+		ID:    "midi:keep",
+		Label: "Keep global",
+		Get: func() string {
+			n := 0
+			for _, m := range a.heardMaps() {
+				if lineTarget(m) != "" {
+					n++
+				}
+			}
+			if n == 0 {
+				return "none"
+			}
+			return txt.Count(n, "knob")
+		},
+		Step: func(int) { a.keepLearnt() },
+	}), mint.Spacer(),
 		mint.Note("←→ change · Enter edits"),
 		mint.Note("Tab: back to the device"),
 		mint.Note("The rest are on Settings."))

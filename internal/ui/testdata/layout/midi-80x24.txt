@@ -4,14 +4,14 @@
       [w] [e]     [t] [y] [u]     [o] [p]              │     MIDI clock    ‹…
   [a] [s] [d] [f] [g] [h] [j] [k] [l] [;]              │     MIDI input    ‹…
   C4 to E5                                             │     MIDI learn    ‹…
-                                                       │
- PADS                                                  │   ←→ change ·
-  1  —                                                 │   Enter edits
-  2  —                                                 │   Tab: back to
-  3  —                                                 │   the device
-  4  —                                                 │   The rest are
-  5  —                                                 │   on Settings.
-  6  —                                                 │
+                                                       │     Keep global   ‹…
+ PADS                                                  │
+  1  —                                                 │   ←→ change ·
+  2  —                                                 │   Enter edits
+  3  —                                                 │   Tab: back to
+  4  —                                                 │   the device
+  5  —                                                 │   The rest are
+  6  —                                                 │   on Settings.
   7  —                                                 │
   8  —                                                 │
                                                        │
