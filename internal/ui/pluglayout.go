@@ -186,11 +186,6 @@ const flatMax = 20
 
 var screenRe = regexp.MustCompile(`(?i)\b(visibility|graph|analysis|inspect\w*|zoom|fft|meter\w*)\b`)
 
-// buildModel lays out a plug-in's controls.
-func buildModel(name string, instrument bool, params []plugin.Param, desc plugin.Desc, fav func(string) bool, over plugOverride) *plugModel {
-	return buildModelBy(name, "", instrument, params, desc, fav, over)
-}
-
 // buildModelBy lays out the controls of a plug-in by maker (its vendor
 // and identifier, which tell whose it is when its name does not).
 func buildModelBy(name, maker string, instrument bool, params []plugin.Param, desc plugin.Desc, fav func(string) bool, over plugOverride) *plugModel {

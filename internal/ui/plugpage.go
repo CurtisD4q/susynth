@@ -346,7 +346,7 @@ func (a *App) plugPresetsScreen(s *mint.Screen) {
 		case len(list) == 0 && a.ps.find != "":
 			line = "no preset of " + name + " has “" + a.ps.find + "” in its name · / searches again (empty shows them all)"
 		case len(list) == 0:
-			line = name + " lists no presets: shape its sound on the controls (s) and save the set to keep it · ← goes back"
+			line = name + " lists no presets: shape its sound on the controls (s), then k keeps your turns and K its whole sound · ← goes back"
 		}
 		s.Dock = []mint.Section{{Rows: []mint.Row{mint.Note(line)}}}
 	}

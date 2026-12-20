@@ -1453,6 +1453,13 @@ move are heard at once, and go into the sound file when you keep them:
 * `K` on the Mixer keeps the mix as `mix` lines (`k` still keeps it under a name to go back
   to).
 
+**Tidying the library.** Each `K` keeps a new state, so the library grows.
+`susynth-glicol library unused` lists the files no sound file names, looking at every sound
+file in the sets folder and in any folders you give it (a song kept elsewhere may still
+name one). `-w` sets them aside in the library's `.unused` folder, by date: nothing is
+deleted, and a file moved back is used again. A sound file it cannot read stops it, since
+what that file names is not known.
+
 **What the code does not name.** Saving a set (`^S`) still writes its state file, with the
 mix as it stands and the sound of any plug-in touched by hand, so nothing is lost between
 sessions. `check` says, as a note, what is heard only because the state file says so: a mix
@@ -2069,8 +2076,9 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 * **A bounce** is made again each time the set starts.
 * **Plug-ins:** CLAP on Linux and macOS, VST3 on Linux. A plug-in's own window (its GUI) is
   not opened: it is driven from comments and its page, whose curves are sketches from its
-  controls, not the plug-in's own drawings. An instrument is held for its synth's attack and decay,
-  and plays at 0.8 of its loudest, unless `// CHAIN len` and `// CHAIN vel` say otherwise.
+  controls, not the plug-in's own drawings. An instrument is held for its synth's attack and
+  decay, and plays at 0.8 of its loudest, unless `// CHAIN len` and `// CHAIN vel` say
+  otherwise.
 * **Two notes in one step with nothing between them** (`6060`) make Glicol 0.13.4's synths
   give no sound: write a rest between them (`60_60_`), as the swing does for you.
 * **The SFZ player** leaves out filters, LFOs, pitch envelopes, release and pedal samples and

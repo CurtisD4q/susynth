@@ -110,6 +110,9 @@ Write each line such as // bass every 4: 36 _ 48 _ into its chain: a seq of that
 .B convert \fIset.glicol\fR
 Write the set's sound file (set.sound) from its state file: the mix as lines, each plug-in's saved sound as a state in the library. The song's wiring is copied too: the set's own // midi lines (left in the set, where they win until taken out) and the knobs MIDI learn tied to things the song has. A sound file that is there already is not written over, and gains only the wiring it lacks. A set's sound file holds its timbre and mix as plain lines (plays, through, set, mix, state), goes over the state file, and is read by render and check and taken up live when it changes on disk.
 .TP
+.BR library " [\fBunused\fR [\fB\-w\fR] [\fIfolder\fR...]]"
+List the library's preset files and plug-in states, or those that no sound file in the sets folder (or the folders given) names. With \-w they are moved into the library's .unused folder; nothing is deleted.
+.TP
 .BR plugins " \-json [\fIname\fR]"
 The plug-ins found, or one plug-in's controls and presets, as JSON for a program to read.
 .TP

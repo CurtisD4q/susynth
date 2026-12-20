@@ -18,7 +18,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/plugin"
 )
 
-// A plug-in's panel: its controls as laid out by buildModel, or its
+// A plug-in's panel: its controls as laid out by buildModelBy, or its
 // presets (s). The Plug-ins page shows it, and so do the pane beside the
 // code and a plug-in's own window (`susynth-glicol view plugin:NAME`). Each
 // control is drawn as what it is: a slider, [x] for on and off, ‹ Saw ›

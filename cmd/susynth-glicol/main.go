@@ -66,6 +66,9 @@ usage:
   susynth-glicol convert set.glicol         write the set's sound file (set.sound: its mix and plug-in
                                             sounds as plain lines) from its state file, with the
                                             song's wiring (its // midi lines, and MIDI learn's knobs)
+  susynth-glicol library [unused [-w] [FOLDER...]]
+                                            the library's presets and plug-in states, or those no sound
+                                            file in the sets folder (or FOLDER) names; -w sets them aside
   susynth-glicol plugins suggest            free plug-ins that play here, which are installed, and the
                                             command that installs the rest (it installs nothing)
   susynth-glicol plugins check [name...]    try each plug-in on a short phrase and say which work, which
@@ -183,6 +186,8 @@ func main() {
 			os.Exit(balance(args[1:]))
 		case "convert":
 			os.Exit(convert(args[1:]))
+		case "library":
+			os.Exit(libraryCmd(args[1:]))
 		case "chords":
 			os.Exit(chordsCmd(args[1:]))
 		case "vary":

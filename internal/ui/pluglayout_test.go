@@ -449,3 +449,8 @@ func TestTunedByHand(t *testing.T) {
 		t.Errorf("ZamDelay: %q %q %q", words(m, "Divisor", 4), words(m, "Time", 160), words(m, "LPF", 6000))
 	}
 }
+
+// buildModel lays out a plug-in's controls, its maker unknown.
+func buildModel(name string, instrument bool, params []plugin.Param, desc plugin.Desc, fav func(string) bool, over plugOverride) *plugModel {
+	return buildModelBy(name, "", instrument, params, desc, fav, over)
+}

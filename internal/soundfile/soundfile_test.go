@@ -2,6 +2,8 @@ package soundfile
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -93,5 +95,48 @@ func TestLibrary(t *testing.T) {
 	sf.Prints["states/bell.state"] = "ffffffffffffffff"
 	if probs, _ := sf.Check(); len(probs) != 2 {
 		t.Errorf("a changed file should be told of: %v", probs)
+	}
+}
+
+// The library's files no sound file names are set aside, not deleted.
+func TestUnusedLibraryFiles(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv("SUSYNTH_GLICOL_DATA", data)
+	for _, n := range []string{"states/a.state", "states/b.state", "presets/X/p.fxp"} {
+		if _, err := Keep(n, []byte(n)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sets := filepath.Join(data, "sets", "deep")
+	if err := os.MkdirAll(sets, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sets, "s"+Ext), []byte("state \"A\" states/a.state\nlead plays X preset lib:presets/X/p.fxp\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sounds := SoundFiles(filepath.Join(data, "sets"))
+	un, err := Unused(sounds)
+	if err != nil || len(un) != 1 || un[0] != "states/b.state" {
+		t.Fatalf("unused: %v %v (sound files %v)", un, err, sounds)
+	}
+	dest, err := SetAside(un, "2026-12-20")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dest, "states", "b.state")); err != nil {
+		t.Errorf("it should be set aside, not deleted: %v", err)
+	}
+	if left, _ := LibraryFiles(); len(left) != 2 {
+		t.Errorf("the library after: %v", left)
+	}
+	if un, _ := Unused(sounds); len(un) != 0 {
+		t.Errorf("set aside is not in the library: %v", un)
+	}
+	bad := filepath.Join(sets, "bad"+Ext)
+	if err := os.Mkdir(bad, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Unused(append(sounds, bad)); err == nil {
+		t.Error("a sound file that cannot be read leaves nothing unused")
 	}
 }

@@ -733,3 +733,106 @@ func PutLFO(text, plug, control, line string) string {
 func PutState(text, plug, lib string) string {
 	return put(text, fmt.Sprintf("state %q %s", plug, lib), func(l string) bool { return quoted(l, "state", plug) })
 }
+
+// ---- the library's unused files -----------------------------------------
+
+// unusedDir is the folder of the library that files no sound file names
+// are moved into: never read, and the person's to empty.
+const unusedDir = ".unused"
+
+// LibraryFiles are the files in the library, by name, the moved-out ones
+// left out.
+func LibraryFiles() ([]string, error) {
+	root := Library()
+	var out []string
+	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			if p == root && errors.Is(err, os.ErrNotExist) {
+				return filepath.SkipAll
+			}
+			return err
+		}
+		if d.IsDir() && d.Name() == unusedDir {
+			return filepath.SkipDir
+		}
+		if d.Type().IsRegular() {
+			rel, _ := filepath.Rel(root, p)
+			out = append(out, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	sort.Strings(out)
+	return out, err
+}
+
+// SoundFiles are the sound files in the folders given and those inside
+// them.
+func SoundFiles(folders ...string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, dir := range folders {
+		_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+			if err == nil && d.Type().IsRegular() && strings.HasSuffix(p, Ext) && !seen[p] {
+				seen[p] = true
+				out = append(out, p)
+			}
+			return nil
+		})
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Unused are the library files that none of the sound files names. A
+// sound file that cannot be read is an error: what it names is not known,
+// so nothing may be taken for unused.
+func Unused(soundFiles []string) ([]string, error) {
+	named := map[string]bool{}
+	for _, p := range soundFiles {
+		sf, err := Read(p)
+		if err != nil {
+			return nil, fmt.Errorf("%s was not read, so what it names is not known: %w", p, err)
+		}
+		for _, n := range sf.Uses() {
+			named[n] = true
+		}
+		for n := range sf.Prints {
+			named[n] = true
+		}
+	}
+	all, err := LibraryFiles()
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, n := range all {
+		if !named[n] {
+			out = append(out, n)
+		}
+	}
+	return out, nil
+}
+
+// SetAside moves library files out of the way, into the library's
+// .unused folder under day (such as 2026-12-20), keeping their names:
+// nothing is deleted, and one can be moved back by hand. It returns
+// where they went.
+func SetAside(names []string, day string) (string, error) {
+	dest := filepath.Join(Library(), unusedDir, day)
+	for _, n := range names {
+		if err := safeRel(n); err != nil {
+			return dest, err
+		}
+		to := filepath.Join(dest, filepath.FromSlash(n))
+		if _, err := os.Stat(to); err == nil {
+			return dest, fmt.Errorf("%s is set aside already today", n)
+		}
+		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+			return dest, err
+		}
+		if err := os.Rename(libPath(n), to); err != nil {
+			return dest, err
+		}
+	}
+	return dest, nil
+}
