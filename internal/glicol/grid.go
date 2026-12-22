@@ -174,3 +174,81 @@ func (g Grid) Halved() ([]string, bool) {
 
 // CellAt is where cell i is written: its line, and its first column.
 func (g Grid) CellAt(i int) (line, col int) { return g.Cells[i].line, g.Cells[i].from }
+
+// NoteMoved keeps what the set says of each of a chain's notes with its
+// note when one is put in or taken out as note k (from 0) of the n the
+// chain had: its vel and len lines, where they have a word for each note,
+// and the notes its slide line names. A vel or len of fewer words is a
+// pattern that goes round, and is left.
+func (r *Rewrite) NoteMoved(chain string, k, n int, added bool) {
+	s := r.set
+	for _, kind := range []Kind{KindVel, KindLen} {
+		for _, c := range s.Said(kind) {
+			words := strings.Fields(c.m[2])
+			if c.m[1] != chain || len(words) != n || k > len(words) {
+				continue
+			}
+			if added {
+				words = slices.Insert(words, k, "-")
+			} else if k < len(words) {
+				words = slices.Delete(words, k, k+1)
+			}
+			said := false
+			for _, w := range words {
+				said = said || w != "-"
+			}
+			if !said {
+				r.Delete(c.Line)
+				continue
+			}
+			r.SetLine(c.Line, "// "+chain+" "+string(kind)+" "+strings.Join(words, " "))
+		}
+	}
+	for _, x := range s.Score.Rules {
+		if x.Kind != score.KindSlide || x.Err != "" || len(x.Notes) == 0 || !slices.Equal(x.Names, []string{chain}) {
+			continue
+		}
+		var notes []string
+		for _, note := range x.Notes { // counted from 1
+			switch {
+			case added && note > k:
+				note++
+			case !added && note == k+1:
+				continue
+			case !added && note > k+1:
+				note--
+			}
+			notes = append(notes, strconv.Itoa(note))
+		}
+		head, _, _ := strings.Cut(x.Text, " notes ")
+		if len(notes) == 0 {
+			r.Delete(x.Line)
+			continue
+		}
+		rest := ""
+		if _, after, ok := strings.Cut(x.Text, " bars "); ok {
+			rest = " bars " + after
+		} else if _, after, ok := strings.Cut(x.Text, " in "); ok {
+			rest = " in " + after
+		}
+		r.SetLine(x.Line, "// "+head+" notes "+strings.Join(notes, " ")+rest)
+	}
+}
+
+// NotesBefore is how many of the chain's notes come before cell i, and
+// how many it has in all.
+func (g Grid) NotesBefore(i int) (before, all int) {
+	for j, c := range g.Cells {
+		n := 0
+		for _, p := range splitCompound(c.Text) {
+			if p.text != "_" {
+				n++
+			}
+		}
+		if j < i {
+			before += n
+		}
+		all += n
+	}
+	return before, all
+}

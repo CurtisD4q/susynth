@@ -58,6 +58,17 @@ func TestStepsInTracks(t *testing.T) {
 			t.Errorf("no %q in\n%s\nsaid %q", w, text, lastSaid(a))
 		}
 	}
+	// a note put on the rest before the others: their lines go with them
+	press(a, right, rk(' '), key{kind: kHome})
+	for _, w := range []string{"// bass vel 108 - - -\n", "// bass len 0.5 - - -\n", "bass: seq 49 49 _ _60_62"} {
+		if !strings.Contains(a.ed.Text(), w) {
+			t.Errorf("after a note is put in: no %q in\n%s", w, a.ed.Text())
+		}
+	}
+	press(a, right, rk('x'), key{kind: kHome})
+	if !strings.Contains(a.ed.Text(), "// bass vel 108 - -\n") {
+		t.Errorf("after it is taken out:\n%s", a.ed.Text())
+	}
 	// twice the steps, and back; copied to another track
 	press(a, rk('}'))
 	if !strings.Contains(a.ed.Text(), "bass: seq 49 _ _ _ _ _ _60_62 _ >>") {

@@ -3,6 +3,8 @@ package ui
 import (
 	"encoding/json"
 	"errors"
+	"path/filepath"
+	"strings"
 
 	"github.com/CurtisD4q/min-base/recovery"
 	mint "github.com/CurtisD4q/min-kit"
@@ -55,6 +57,12 @@ func (a *App) restoreCode(c recovery.Copy) (*mint.Screen, error) {
 	a.lineSnap = a.ed.Lines()
 	a.lineEdits, a.runEpoch = nil, nil
 	a.setName, a.dirty = k.Set, true
+	// the copy is of the set it names: a file opened beside it (one named
+	// when the program was started) is not its file
+	if a.setFile != "" && strings.TrimSuffix(filepath.Base(a.setFile), ".glicol") != k.Set {
+		a.setFile = ""
+		a.loadSound(false)
+	}
 	a.errs, a.marks = nil, map[int]bool{}
 	a.say("recovered code that was not saved — ^S saves it", false)
 	return nil, nil

@@ -43,3 +43,29 @@ func TestGrid(t *testing.T) {
 		t.Error(w)
 	}
 }
+
+// A note put in or taken out keeps each note's level, length and slide
+// with its note.
+func TestNoteMoved(t *testing.T) {
+	code := "// bass vel 100 - 64\n// bass len 0.5 - -\n// bass slide 0.1 notes 2 3\n// kick vel 100 64\nbass: seq 36 39 _ 43 >> sawsynth 0.01 0.3\nkick: seq 60 60 60 >> bd 0.1"
+	r := Parse(code).Rewrite()
+	r.NoteMoved("bass", 2, 3, true) // a note on the rest: the third of four
+	got := r.Text()
+	for _, w := range []string{"// bass vel 100 - - 64\n", "// bass len 0.5 - - -\n", "// bass slide 0.1 notes 2 4\n", "// kick vel 100 64\n"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("added: no %q in\n%s", w, got)
+		}
+	}
+	r = Parse(code).Rewrite()
+	r.NoteMoved("bass", 0, 3, false) // the first note goes
+	r.NoteMoved("kick", 0, 3, false) // a pattern that goes round is left
+	got = r.Text()
+	for _, w := range []string{"// bass vel - 64\n", "// bass slide 0.1 notes 1 2\n", "// kick vel 100 64\n"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("taken out: no %q in\n%s", w, got)
+		}
+	}
+	if strings.Contains(got, "bass len") {
+		t.Errorf("a len line that says nothing stays:\n%s", got)
+	}
+}

@@ -902,9 +902,10 @@ lists the keys. In Tracks' own window (`Alt+v` then `1`) the steps work the same
 What the steps cannot say is shown and locked, with the reason: a step written as several notes
 (`_60_62`, shown as `≡`), and a chain whose notes come from a pattern, the drummer, an arpeggio
 or the chords, or from another chain's `seq`. A chord shows as one step: its notes are side by
-side chains, each with steps of its own. Levels, lengths and slides are counted by note, so
-after a note is added or taken out before them, look them over. A track shows here once it is
-playing.
+side chains, each with steps of its own. Levels, lengths and slides are counted by note: when a
+step's note is put in or taken out, the chain's `vel`, `len` and `slide` lines are moved along
+with it, so each stays with its note (a `vel` or `len` of fewer words than the chain has notes
+is a pattern that goes round, and is left). A track shows here once it is playing.
 
 ![The Tracks pane with the bass chosen and turned down to 85%, and the snare muted: each track with its meter, M and S, what it last played and the bar's steps](screenshots/tracks.png)
 
@@ -2454,6 +2455,16 @@ are what the program knows: how far ahead it works, and the sound server's chunk
 VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 
 ### Known gaps
+
+* **The panels and the steps** (`Alt+C`, `Alt+N`, `Alt+E`, and `Enter` in Tracks) are checked by
+  tests that press their keys and read the set, and by runs in a real terminal with the set
+  playing. The mouse on them (clicks, the wheel, right-click menus) is checked by no run, only
+  by being made the same way as the other tools'. Each panel has one cursor, which its own
+  window shares with the pane beside the code. The chain panel shows the set's own lines, not
+  those of its sound file. The sample panel has no picture of a sample the set records, and
+  does not play one; slices are heard at the engine's rate only.
+* **Slides, hits moved to the beat and the stem separator** are measured (pitch by time, where
+  hits land, stems against the true parts of one song), not judged by ear.
 
 * **From susynth-sonicpi, not here:** Ruby's helpers (`define`, `in_thread`); chords and
   scales are written by `Alt+y`, and `Alt+e` runs the cursor's chain alone.

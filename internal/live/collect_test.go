@@ -10,7 +10,7 @@ import (
 // the chains in the order the code has them.
 func TestCollect(t *testing.T) {
 	code := "// bpm 120\nlead: seq 60 _ 64 _ >> sawsynth 0.01 0.1 >> mul 0.3\nkick: seq 60 60 60 60 >> bd 0.2"
-	played, order, notes, err := Collect(engine.New(), t.TempDir(), code, 4)
+	played, order, notes, err := Collect(engine.New(), testCache, code, 4)
 	if err != nil {
 		t.Fatal(err)
 	}

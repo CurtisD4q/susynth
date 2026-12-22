@@ -13,7 +13,11 @@ func TestChordsAndScalesPlay(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts Glicol")
 	}
-	for _, text := range []string{"Cm7", "Am F C G", "C13 Dm/A G5", "D dorian", "F# blues @2"} {
+	texts := []string{"Cm7", "Am F C G", "C13 Dm/A G5", "D dorian", "F# blues @2"}
+	if raceOn {
+		texts = []string{"Am F C G", "D dorian"} // chords and a scale: the rest run without the race detector
+	}
+	for _, text := range texts {
 		what, err := music.Parse(text)
 		if err != nil {
 			t.Fatal(err)

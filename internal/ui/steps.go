@@ -203,6 +203,11 @@ func (a *App) stepKey(k key, t engine.TrackView) {
 	write := func(text, said string) {
 		r := a.rewriting()
 		if r.SetCell(g, i, text) {
+			// a note put in or taken out: each note's level, length and
+			// slide stay with their notes
+			if before, count := g.NotesBefore(i); (text == "_") != (c.Note == 0) {
+				r.NoteMoved(name, before, count, c.Note == 0)
+			}
 			a.steppedTo(r, fmt.Sprintf("%s step %d: %s", name, i+1, said))
 		}
 	}
