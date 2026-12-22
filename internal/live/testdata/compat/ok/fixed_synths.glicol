@@ -1,0 +1,5 @@
+// glicol: fixed
+// Glicol's three synths in tune: as released they are 147 cents sharp at 48 kHz
+a: seq 57 _ 64 _ >> sawsynth 0.01 0.3 >> mul 0.2
+b: seq _ 60 _ 67 >> squsynth 0.01 0.3 >> mul 0.15
+c: seq 45 >> trisynth 0.05 1.0 >> mul 0.3

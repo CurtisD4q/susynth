@@ -79,7 +79,7 @@ func Web(code string) (string, []Mistake) {
 			continue
 		case KindEngine:
 			gone[c.Line] = true
-			say(c.Line, "// %s is taken out: glicol.org plays the release as it is", c.Text)
+			say(c.Line, "// %s is taken out: glicol.org plays the release as it is, with hpf letting the bass through and its synths sharp at 48 kHz", c.Text)
 			continue
 		case KindPlug, KindGain, KindLevel, KindVel:
 			if len(c.m) > 1 && voiced[c.m[1]] && (c.Kind != KindPlug || c.m[2] == "plays") {

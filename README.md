@@ -1846,6 +1846,13 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   Glicol fixed both in December 2026. Code written before then was heard with the fault, so
   it plays that way here unless the set has a line `// glicol: fixed`, which turns the fix on
   for that set.
+* **`sawsynth`, `squsynth` and `trisynth`, sharp as released or in tune.** Glicol's three
+  synths count 44,100 samples to a second at any rate, so at 48 kHz (as here, and on glicol.org
+  where the browser runs at 48 kHz) they play about a semitone and a half sharp (147 cents),
+  with attack and decay 8% short. Beside anything in tune, such as a plug-in, an SFZ
+  instrument, the built-in singer or a `saw` at a frequency in Hz, they clash. The same line,
+  `// glicol: fixed`, puts them in tune; a set without it plays as it always did. This fix is
+  susynth-glicol's own, and is for 0.13.4.
 * **0.13.4, as glicol.org, unless the set asks for another Glicol.** A set is played by Glicol
   0.13.4, the release glicol.org runs. A line `// glicol: 0.13.5` has that release's own engine
   play the set instead, so it sounds as it does on 0.13.5: there a sound scaled by an envelope

@@ -14,7 +14,8 @@ import (
 // "fixed" has hpf and lpf filter as Glicol's fix of December 2026 has them.
 // Without it they filter as every release up to 0.13.5 does (hpf lets the
 // bass through, and louder), which is how code written before then was
-// heard.
+// heard. It also has sawsynth, squsynth and trisynth in tune: as released
+// they play 147 cents sharp at 48 kHz.
 //
 // A number is the Glicol release that plays the set (Versions): each is
 // that release's own engine, so the set sounds as it does there. Without
@@ -79,7 +80,7 @@ func (s *Set) engineMistakes() []Mistake {
 		case w == "next" || w == "main" || w == "dev" || looksLikeVersion.MatchString(w):
 			out = append(out, Mistake{lines[i], "// glicol: " + w + ": this program carries Glicol " + have + " (" + DefaultVersion + " plays a set that names none)"})
 		default:
-			out = append(out, Mistake{lines[i], "// glicol: " + w + " is not known: // glicol: fixed has hpf and lpf filter as Glicol has fixed them, and // glicol: 0.13.5 has that release play the set"})
+			out = append(out, Mistake{lines[i], "// glicol: " + w + " is not known: // glicol: fixed has hpf and lpf filter as Glicol has fixed them and its synths in tune, and // glicol: 0.13.5 has that release play the set"})
 		}
 	}
 	if v := s.Version; fixedAt > 0 && v != DefaultVersion {
