@@ -162,3 +162,18 @@ is asked for: `glicol_synth::filter::set_fixed_filters(true)` (the host's
 fix does. Off, the arithmetic is the release's.
 
 Files: `glicol_synth/src/node/filter/{mod,rhpf,rlpf}.rs`.
+
+## The synths' tuning, behind the same switch
+
+`sawsynth`, `squsynth` and `trisynth` are each a small graph of their own,
+made with no sample rate, so its oscillator and envelope count 44100 samples to
+a second whatever the engine runs at. At 48 kHz, as here, a note is 147 cents
+sharp (48000/44100) and its attack and decay are 8% short. No Glicol release or
+fix has this right yet.
+
+With `set_fixed_filters(true)` the graph is made at the engine's rate, so a note
+is the note written. Off, it is the release's, to the sample. `bd`, `sn` and `hh`
+are made the same way and are left as released.
+
+Files: `glicol_synth/src/node/compound/{saw,squ,tri}synth.rs`,
+`glicol/src/util.rs`.

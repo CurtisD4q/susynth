@@ -457,6 +457,7 @@ pub fn makenode<const N: usize>(
                     _ => unimplemented!(),
                 },
             )
+            .sr(sr)
             .to_boxed_nodedata(2);
             (data, vec![])
         }
@@ -471,6 +472,7 @@ pub fn makenode<const N: usize>(
                     _ => unimplemented!(),
                 },
             )
+            .sr(sr)
             .to_boxed_nodedata(2);
             (data, vec![])
         }
@@ -485,6 +487,7 @@ pub fn makenode<const N: usize>(
                     _ => unimplemented!(),
                 },
             )
+            .sr(sr)
             .to_boxed_nodedata(2);
             (data, vec![])
         }

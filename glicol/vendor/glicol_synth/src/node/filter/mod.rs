@@ -16,7 +16,8 @@ static FIXED_FILTERS: AtomicBool = AtomicBool::new(false);
 /// (Glicol's fix of December 2026, commit 816e901), or as every release up
 /// to 0.13.5 does: with the newest input sample left out, so `hpf` lets the
 /// bass through, and louder. Off unless set, so that code plays as it did
-/// where it was written.
+/// where it was written. It also has sawsynth, squsynth and trisynth in
+/// tune at any rate (vendor/PATCHES.md, "The synths' tuning").
 pub fn set_fixed_filters(on: bool) {
     FIXED_FILTERS.store(on, Ordering::Relaxed);
 }

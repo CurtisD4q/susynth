@@ -12,19 +12,33 @@ pub struct TriSynth<const N: usize> {
     input: NodeIndex,
     context: AudioContext<N>,
     input_order: Vec<usize>,
+    // susynth-glicol: vendor/PATCHES.md, "The synths' tuning"
+    env: (f32, f32),
+    sr: usize,
+    tuned: bool,
 }
 
 impl<const N: usize> TriSynth<N> {
     pub fn new(attack: f32, decay: f32) -> Self {
+        Self::made(attack, decay, 44100)
+    }
+
+    /// susynth-glicol: the rate the synth is played at, for when it is
+    /// asked to be in tune there (filter::set_fixed_filters).
+    pub fn sr(self, sr: usize) -> Self {
+        Self { sr, ..self }
+    }
+
+    fn made(attack: f32, decay: f32, sr: usize) -> Self {
         let mut context = crate::AudioContextBuilder::<N>::new().channels(2).build();
         let input = context.add_mono_node(Pass {});
 
-        let source = context.add_mono_node(TriOsc::new());
+        let source = context.add_mono_node(TriOsc::new().sr(sr));
         let amp = context.add_stereo_node(Mul::new(0.));
 
         context.chain(vec![source, amp, context.destination]);
 
-        let env_amp = context.add_mono_node(EnvPerc::new().attack(attack).decay(decay));
+        let env_amp = context.add_mono_node(EnvPerc::new().sr(sr).attack(attack).decay(decay));
         context.tags.insert("d", env_amp);
         context.chain(vec![input, env_amp, amp]);
 
@@ -35,6 +49,9 @@ impl<const N: usize> TriSynth<N> {
             context,
             input,
             input_order: vec![],
+            env: (attack, decay),
+            sr,
+            tuned: false,
         }
     }
 
@@ -47,6 +64,14 @@ impl<const N: usize> Node<N> for TriSynth<N> {
     fn process(&mut self, inputs: &mut HashMap<usize, Input<N>>, output: &mut [Buffer<N>]) {
         match inputs.len() {
             1 => {
+                let tuned = crate::filter::fixed_filters();
+                if tuned != self.tuned {
+                    let rate = if tuned { self.sr } else { 44100 };
+                    let new = Self::made(self.env.0, self.env.1, rate);
+                    self.context = new.context;
+                    self.input = new.input;
+                    self.tuned = tuned;
+                }
                 let main_input = inputs[&self.input_order[0]].buffers();
                 self.context.graph[self.input].buffers[0] = main_input[0].clone();
                 // self.context.graph[self.input].buffers[1] = main_input[1].clone();
@@ -62,12 +87,18 @@ impl<const N: usize> Node<N> for TriSynth<N> {
     fn send_msg(&mut self, info: Message) {
         match info {
             Message::SetToNumber(pos, value) => match pos {
-                0 => self.context.graph[self.context.tags["d"]]
-                    .node
-                    .send_msg(Message::SetToNumber(0, value)),
-                1 => self.context.graph[self.context.tags["d"]]
-                    .node
-                    .send_msg(Message::SetToNumber(1, value)),
+                0 => {
+                    self.env.0 = value;
+                    self.context.graph[self.context.tags["d"]]
+                        .node
+                        .send_msg(Message::SetToNumber(0, value))
+                }
+                1 => {
+                    self.env.1 = value;
+                    self.context.graph[self.context.tags["d"]]
+                        .node
+                        .send_msg(Message::SetToNumber(1, value))
+                }
                 _ => {}
             },
             Message::Index(i) => self.input_order.push(i),

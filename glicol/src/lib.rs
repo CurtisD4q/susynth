@@ -1311,6 +1311,33 @@ mod tests {
         assert!(low < 0.06, "as released, 100 Hz through lpf 2000 is {low}: quieter than it went in");
     }
 
+    // the synths count 44100 samples to a second as released, so at 48 kHz
+    // they are 147 cents sharp; with the fix they are in tune.
+    #[test]
+    #[cfg(feature = "v0134")]
+    fn synths_are_in_tune_only_when_the_fix_is_asked_for() {
+        // rising edges through zero, over a second of one held note
+        let hz = |v: &[f32]| {
+            let l: Vec<f32> = v.iter().step_by(2).copied().collect();
+            let up = l.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
+            up as f32 * 48000.0 / l.len() as f32
+        };
+        for synth in ["sawsynth", "squsynth", "trisynth"] {
+            gl_init(48000, 120.0, 42);
+            update(&format!("o: speed 0.1 >> seq 69 >> {synth} 0.01 15.0")).unwrap();
+            render(40);
+            let old = hz(&render(375));
+            assert!((old - 478.9).abs() < 2.0, "as released, {synth} plays 69 at {old} Hz");
+            gl_init(48000, 120.0, 42);
+            gl_fixed_filters(1);
+            update(&format!("o: speed 0.1 >> seq 69 >> {synth} 0.01 15.0")).unwrap();
+            render(40);
+            let fixed = hz(&render(375));
+            assert!((fixed - 440.0).abs() < 2.0, "fixed, {synth} plays 69 at {fixed} Hz");
+        }
+        gl_fixed_filters(0);
+    }
+
     #[test]
     fn a_meta_script_that_cannot_run_is_refused() {
         gl_init(48000, 120.0, 42);
