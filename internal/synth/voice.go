@@ -144,7 +144,12 @@ func VoiceSFZ(words string) (*SFZ, VoiceSpec, error) {
 	if spec.Choir {
 		layers = len(choirLayers)
 	}
-	z := &SFZ{Path: "voice " + words, bank: bank, rrAll: true, seq: map[[5]int]int{}}
+	z := &SFZ{Path: "voice " + words, bank: bank, rrAll: true, seq: map[[5]int]int{}, turnOf: map[int]int{}}
+	for i, v := range spec.Vowels {
+		if z.turnOf[v] == 0 {
+			z.turnOf[v] = i + 1
+		}
+	}
 	type sung struct{ vowel, kind, note, layer int }
 	var plan []sung
 	for l := range layers {
@@ -329,7 +334,7 @@ func singVoice(p voicePlan, vowel, kind int, seed uint64) []float32 {
 func (z *SFZ) Own() *SFZ {
 	z.mu.Lock()
 	defer z.mu.Unlock()
-	return &SFZ{Path: z.Path, bank: z.bank, regions: z.regions, skipped: z.skipped, trim: z.trim, rrAll: z.rrAll, seq: map[[5]int]int{}}
+	return &SFZ{Path: z.Path, bank: z.bank, regions: z.regions, skipped: z.skipped, trim: z.trim, rrAll: z.rrAll, turnOf: z.turnOf, seq: map[[5]int]int{}}
 }
 
 // Warm sings ahead every vowel the instrument has at the MIDI notes given
@@ -416,3 +421,59 @@ func ChoirCents() []float64 {
 
 // VowelName says a vowel's number in a word.
 func VowelName(v int) string { return vowelSaid[v] }
+
+// IsVowel reports whether w is a vowel the voice sings, and Vowel is its
+// number.
+func IsVowel(w string) bool { _, ok := voiceVowels[strings.ToLower(w)]; return ok }
+
+// Vowel is the number of the vowel w (0, ah, for no vowel).
+func Vowel(w string) int { return voiceVowels[strings.ToLower(w)] }
+
+// VoiceWords is a voice line's words with vowels in place of those it has:
+// what it needs to sing them.
+func VoiceWords(words string, vowels []string) string {
+	var out []string
+	for _, w := range strings.Fields(words) {
+		if !IsVowel(w) {
+			out = append(out, w)
+		}
+	}
+	seen := map[int]bool{}
+	for _, v := range vowels {
+		if n := Vowel(v); !seen[n] {
+			seen[n] = true
+			out = append(out, vowelSaid[n])
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// PlayWord is Play for a note that sings word: the vowel asked for, where
+// the instrument is a voice that has it, whatever its turn. Its turn is
+// then not taken.
+func (z *SFZ) PlayWord(key, velocity, chance float64, word string) []SFZNote {
+	z.mu.Lock()
+	turn, ok := -1, false
+	if word != "" {
+		turn, ok = z.turnOf[Vowel(word)], z.turnOf[Vowel(word)] > 0
+	}
+	if !ok {
+		z.mu.Unlock()
+		return z.Play(key, velocity, chance)
+	}
+	id := [5]int{}
+	var was int
+	for i := range z.regions {
+		if n := z.regions[i].seqLen; n > 1 {
+			id = [5]int{0, 0, 0, 0, n}
+		}
+	}
+	was = z.seq[id]
+	z.seq[id] = turn - 1
+	z.mu.Unlock()
+	out := z.Play(key, velocity, chance)
+	z.mu.Lock()
+	z.seq[id] = was
+	z.mu.Unlock()
+	return out
+}

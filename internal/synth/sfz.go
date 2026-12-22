@@ -61,6 +61,8 @@ type SFZ struct {
 	// rrAll: one round robin for all its notes, not one for each key's
 	// regions (a voice's vowels go in turn whatever the note)
 	rrAll bool
+	// turnOf is each vowel's turn in a voice, from 1 (PlayWord)
+	turnOf map[int]int
 }
 
 // SetTrim turns the whole instrument up or down by db decibels.

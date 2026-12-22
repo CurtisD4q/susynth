@@ -1,0 +1,65 @@
+package live
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"testing"
+
+	"github.com/susynth/susynth-glicol/internal/engine"
+)
+
+// A song's chords, patterns and arpeggio play from each section's bar, on
+// the sample, whatever the length of the sections before.
+func TestScoreInSections(t *testing.T) {
+	const set = `// bpm 240
+// section a 1 bars: all
+// section b 3 bars: all
+// section c 2 bars: all
+// chords C F
+// b chords Gm7
+// pad follows chords
+// pad vel 127 64
+// bass follows roots
+// c key +2
+// c tempo 120
+// pattern hook: 60 _ 67 _
+// lead in b: hook, up 12
+pad: seq 60 60 >> sawsynth 0.01 0.1
+bass: seq 36 >> sawsynth 0.01 0.1
+lead: seq 72 >> sawsynth 0.01 0.1`
+	played, _, notes, err := Collect(engine.New(), "", set, 7.9)
+	if err != nil {
+		t.Fatal(notes, err)
+	}
+	at := map[string][]string{}
+	for _, p := range played {
+		at[p.Chain] = append(at[p.Chain], fmt.Sprintf("%g:%d", float64(p.At)/engine.SampleRate, int(math.Round(p.Note))))
+		if p.Chain == "pad" {
+			bar := 1.0
+			if p.At >= 4*engine.SampleRate {
+				bar = 2
+			}
+			want := 1.0
+			if x := math.Mod(float64(p.At)/engine.SampleRate, bar); x > bar/4 {
+				want = 64.0 / 127
+			}
+			if p.Level != want {
+				t.Errorf("pad at %d plays at %g, want %g", p.At, p.Level, want)
+			}
+		}
+	}
+	want := map[string][]string{
+		"bass": {"0:36", "1:31", "2:31", "3:31", "4:38", "6:43"},
+		"lead": {"0:72", "1:72", "1.5:79", "2:72", "2.5:79", "3:72", "3.5:79", "4:74", "6:74"},
+	}
+	for name, w := range want {
+		if !slices.Equal(at[name], w) {
+			t.Errorf("%s: %v, want %v", name, at[name], w)
+		}
+	}
+	// two chords a bar: three notes in a and c, four in b
+	if n := len(at["pad"]); n != 2*3+6*4+4*3 {
+		t.Errorf("pad: %d notes: %v", n, at["pad"])
+	}
+}

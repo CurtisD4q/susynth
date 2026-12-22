@@ -257,6 +257,7 @@ func (s *Set) mistakes() []Mistake {
 	out = append(out, s.proseMistakes()...)
 	out = append(out, s.lfoMistakes()...)
 	out = append(out, s.gainMistakes()...)
+	out = append(out, s.scoreMistakes()...)
 	for _, u := range s.Plugs { // a voice's words: vowels and voices only
 		if f := strings.Fields(u.Name); u.Voice && len(f) > 0 {
 			if _, err := synth.ParseVoice(strings.Join(f[1:], " ")); err != nil {

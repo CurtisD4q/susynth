@@ -3,11 +3,11 @@ package glicol
 import (
 	"fmt"
 	"math"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/susynth/susynth-glicol/internal/score"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -36,12 +36,21 @@ import (
 // middleC is note 60 in Hz: a seq gives each note as a ratio to it.
 const middleC = 261.626
 
-// webStep is a note, a rest or a ~reference in a seq's step.
-var webStep = regexp.MustCompile(`~[a-z]|[-+]?[0-9]+|_`)
-
 // Web is the set with its tempo and its voice chains in Glicol's own
 // words, and what of it glicol.org will not play, by line of code.
 func Web(code string) (string, []Mistake) {
+	asWritten := code
+	song := len(Parse(code).Song.Sections) > 0
+	bpm, ok := BPM(code)
+	if !ok {
+		bpm = 120
+	}
+	// what the score says, as its notes (sections are not heard there, so
+	// a song's are those of its first)
+	first := Parse(code).sectionNames()[0]
+	if len(Parse(code).ShapedChains()) > 0 {
+		code = strings.ReplaceAll(ScoreFor(code, first, bpm, 0, nil, 0).Code, "speed 1.0 >> seq ", "seq ")
+	}
 	s := Parse(code)
 	var notes []Mistake
 	say := func(line int, format string, args ...any) {
@@ -58,7 +67,7 @@ func Web(code string) (string, []Mistake) {
 		if !ok {
 			continue
 		}
-		text, why := s.webVoice(u, c)
+		text, why := s.webVoice(u, c, Sings(asWritten, u.Chain))
 		if why != "" {
 			say(u.Line, "%s is not written in Glicol's nodes: %s", u.Chain, why)
 			continue
@@ -98,6 +107,9 @@ func Web(code string) (string, []Mistake) {
 			delete(gone, l)
 		}
 	}
+	for _, c := range Parse(asWritten).Said(KindScore) {
+		gone[c.Line] = true // its notes are in the chains now
+	}
 	var out []string
 	for i, line := range s.Lines {
 		if t, ok := put[i+1]; ok {
@@ -106,117 +118,76 @@ func Web(code string) (string, []Mistake) {
 			out = append(out, line)
 		}
 	}
+	if song && len(Parse(asWritten).ShapedChains()) > 0 {
+		say(0, "sections are not heard on glicol.org: chords and patterns are written as they are in %s", first)
+	}
 	sortMistakes(notes)
 	return strings.Join(out, "\n"), notes
 }
 
 // webVoice is chain c, which plays the voice u names, in Glicol's nodes,
-// or why it cannot be.
-func (s *Set) webVoice(u PlugUse, c Chain) (text, why string) {
+// or why it cannot be. words are what the set gives it to sing, one a note.
+func (s *Set) webVoice(u PlugUse, c Chain, words []string) (text, why string) {
 	f := strings.Fields(u.Name)
 	spec, err := synth.ParseVoice(strings.Join(f[1:], " "))
 	if err != nil {
 		return "", err.Error()
 	}
-	var body []string
-	for _, l := range s.Lines[c.First-1 : c.Last] {
-		body = append(body, stripComment(l))
+	w, err := s.part(c.Name)
+	if err != nil {
+		return "", err.Error()
 	}
-	_, nodes, _ := strings.Cut(strings.Join(body, " "), ":")
-	speed, steps, env := "", []string(nil), ""
-	for _, n := range strings.Split(nodes, ">>") {
-		w := strings.Fields(strings.NewReplacer("|", " ", ";", " ").Replace(n))
-		switch {
-		case len(w) == 2 && w[0] == "speed" && steps == nil:
-			speed = w[1]
-		case len(w) > 1 && w[0] == "seq" && steps == nil:
-			steps = w[1:]
-		case len(w) == 3 && steps != nil && env == "" && synthNode.MatchString(w[0]):
-			env = w[1] + " " + w[2]
-		case steps == nil || env == "":
-			return "", fmt.Sprintf("its line should start seq … >> sawsynth A D, with speed before it or not (%q is neither)", strings.TrimSpace(n))
-		}
-	}
-	if steps == nil || env == "" {
+	env := strings.Join(strings.Fields(w.synth)[1:], " ")
+	if !synthNode.MatchString(w.synth) || len(strings.Fields(env)) != 2 {
 		return "", "its line should start seq … >> sawsynth A D, with speed before it or not"
 	}
-	// vowels go in turn, one a note, so a seq whose notes do not fill the
-	// turns is written as many times over as it takes, that much slower
-	n := 0
-	var known []int
-	for _, st := range steps {
-		for _, t := range webStep.FindAllString(st, -1) {
-			if t != "_" {
-				n++
-			}
-			if v, err := strconv.Atoi(t); err == nil {
-				known = append(known, v)
-			}
+	if len(w.part.Notes) == 0 {
+		return "", "its seq has no notes"
+	}
+	vowels := spec.Vowels
+	if len(words) > 0 {
+		vowels = nil
+		for _, w := range words {
+			vowels = append(vowels, synth.Vowel(w))
 		}
 	}
-	if n == 0 {
-		return "", "its seq has no notes"
+	// vowels go in turn, one a note, so notes that do not fill the turns
+	// are written as many times over as it takes, that much slower
+	times := 1
+	for len(w.part.Notes)*times%len(vowels) != 0 {
+		times++
+	}
+	all := w.part.Over(w.part.Beats * float64(times))
+	var known []int
+	for _, n := range all.Notes {
+		if n.Ref == "" {
+			known = append(known, n.Pitch)
+		}
 	}
 	middle := 60
 	if len(known) > 0 {
 		slices.Sort(known)
 		middle = known[len(known)/2]
 	}
-	times := 1
-	for n*times%len(spec.Vowels) != 0 {
-		times++
-	}
-	if times > 1 {
-		by := 1.0
-		if speed != "" {
-			if by, err = strconv.ParseFloat(speed, 64); err != nil {
-				return "", fmt.Sprintf("its %d notes do not fill %d vowels' turns, and its speed (%s) is not a number to slow down", n, len(spec.Vowels), speed)
-			}
-		}
-		speed = strconv.FormatFloat(by/float64(times), 'f', -1, 64)
-	}
 	// each vowel's notes; one voice sings them all, the one whose range the
 	// middle note is in, so the chains stay few enough to work on by hand
 	var parts []int
-	seqs := map[int][]string{}
+	seqs := map[int]*score.Part{}
 	sung := map[int][]int{}
-	turn, at := 0, 0
-	for range times {
-		for _, st := range steps {
-			is := webStep.FindAllString(st, -1)
-			mine := map[int][]string{} // by vowel: the step with its notes in their places
-			for i, t := range is {
-				if t == "_" {
-					continue
-				}
-				note, err := strconv.Atoi(t)
-				if err != nil {
-					note = middle
-				}
-				p := spec.Vowels[turn%len(spec.Vowels)]
-				turn++
-				if seqs[p] == nil {
-					parts = append(parts, p)
-					seqs[p] = slices.Repeat([]string{"_"}, times*len(steps))
-				}
-				if mine[p] == nil {
-					mine[p] = slices.Repeat([]string{"_"}, len(is))
-				}
-				mine[p][i] = t
-				sung[p] = append(sung[p], note)
-			}
-			for p, t := range mine {
-				seqs[p][at] = strings.Join(t, "")
-			}
-			at++
+	for i, n := range all.Notes {
+		v := vowels[i%len(vowels)]
+		if seqs[v] == nil {
+			parts = append(parts, v)
+			seqs[v] = &score.Part{Beats: all.Beats}
 		}
+		seqs[v].Notes = append(seqs[v].Notes, n)
+		if n.Ref != "" {
+			n.Pitch = middle
+		}
+		sung[v] = append(sung[v], n.Pitch)
 	}
 	kind := synth.VoiceKind(spec.Kind, middle)
 	level := s.webLevel(u.Chain)
-	head := ""
-	if speed != "" {
-		head = "speed " + webNum(speed) + " >> "
-	}
 	base := "~" + strings.TrimPrefix(u.Chain, "~")
 	name := func(vowel int) string {
 		nm := base + "_" + synth.VowelName(vowel)
@@ -230,7 +201,7 @@ func (s *Set) webVoice(u PlugUse, c Chain) (text, why string) {
 	var sum []string
 	for _, p := range parts {
 		nm := name(p)
-		fmt.Fprintf(&b, "%s_t: %sseq %s\n%s_e: %s_t >> envperc %s\n", nm, head, strings.Join(seqs[p], " "), nm, nm, env)
+		fmt.Fprintf(&b, "%s_t: %s\n%s_e: %s_t >> envperc %s\n", nm, writeSeq(*seqs[p]), nm, nm, env)
 		if spec.Choir {
 			var four []string
 			for i, cents := range synth.ChoirCents() {
@@ -248,14 +219,6 @@ func (s *Set) webVoice(u PlugUse, c Chain) (text, why string) {
 	}
 	fmt.Fprintf(&b, "%s: %s >> mul %.3f", u.Chain, strings.Join(sum, " >> add "), level)
 	return b.String(), ""
-}
-
-// webNum is a number as Glicol reads one for speed: with a point.
-func webNum(n string) string {
-	if _, err := strconv.Atoi(n); err == nil {
-		return n + ".0"
-	}
-	return n
 }
 
 // webLevel is how loud chain is by its gain, level and first vel lines.

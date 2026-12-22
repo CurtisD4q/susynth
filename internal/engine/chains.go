@@ -43,6 +43,9 @@ type ChainNote struct {
 	// it the chain's own sound is faded out until its next note (0: the
 	// set does not say, and the note rings as its synth has it).
 	Gate float64
+	// Word is what the note sings, for an instrument that has words (the
+	// built-in voice's vowels); "" leaves it to the instrument.
+	Word string
 	// Where in the code the note is written, to light it as it plays: the
 	// line (from 1, 0: nowhere known), its characters and what they say,
 	// and the run that gave the code.
@@ -563,7 +566,7 @@ func (e *Engine) chainSFZNote(cn ChainNote, spb float64) {
 	}
 	e.sfzRand = e.sfzRand*6364136223846793005 + 1442695040888963407
 	chance := float64(e.sfzRand>>11) / (1 << 53)
-	layers := cp.SFZ.Play(cn.Note, vel, chance)
+	layers := cp.SFZ.PlayWord(cn.Note, vel, chance, cn.Word)
 	if len(layers) == 0 {
 		return // nothing is mapped there: silent, as the instrument is
 	}

@@ -1,0 +1,371 @@
+package score
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"sort"
+)
+
+// Score is a set's lines for the score.
+type Score struct{ Rules []Rule }
+
+// About are the rules that shape the part called name (its follows, arp,
+// strum, in and sings lines), whatever the section.
+func (s Score) About(name string) []Rule {
+	var out []Rule
+	for _, r := range s.Rules {
+		if r.Kind != KindPattern && r.Kind != KindChords && r.Err == "" && slices.Contains(r.Names, name) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// last is the rule of kind about part that holds in section: one that
+// names the section before one for everywhere, and of two such the later.
+func (s Score) last(kind Kind, part, section string) *Rule {
+	var all, here *Rule
+	for i := range s.Rules {
+		r := &s.Rules[i]
+		if r.Kind != kind || r.Err != "" || (kind != KindChords && !slices.Contains(r.Names, part)) {
+			continue
+		}
+		switch {
+		case len(r.Sections) == 0:
+			all = r
+		case section != "" && slices.Contains(r.Sections, section):
+			here = r
+		}
+	}
+	if here != nil {
+		return here
+	}
+	return all
+}
+
+// Pattern is the pattern called name.
+func (s Score) Pattern(name string) (Part, bool) {
+	for i := len(s.Rules) - 1; i >= 0; i-- {
+		if r := s.Rules[i]; r.Kind == KindPattern && r.Err == "" && r.Names[0] == name {
+			p, err := Steps(r.Steps, float64(r.Bars)*BeatsPerBar)
+			return p, err == nil
+		}
+	}
+	return Part{}, false
+}
+
+// Play is what the part called name, written as own, plays in section (""
+// for a set with none) at bpm.
+func (s Score) Play(name string, own Part, section string, bpm float64) (Part, error) {
+	p := own
+	if in := s.last(KindIn, name, section); in != nil {
+		if in.Use != "" {
+			var ok bool
+			if p, ok = s.Pattern(in.Use); !ok {
+				return own, fmt.Errorf("there is no pattern called %s", in.Use)
+			}
+		} else if in.Steps != nil {
+			p, _ = Steps(in.Steps, BeatsPerBar)
+		}
+		p = p.Faster(in.Speed)
+		var err error
+		if p, err = p.Moved(in.Up); err != nil {
+			return own, err
+		}
+	}
+	follow, arp, strum := s.last(KindFollow, name, section), s.last(KindArp, name, section), s.last(KindStrum, name, section)
+	if follow != nil || arp != nil || strum != nil {
+		line := s.last(KindChords, "", section)
+		if line == nil {
+			return own, fmt.Errorf("there are no chords to follow: a chords line names them (%s)", HowChords)
+		}
+		how := "chords"
+		if follow != nil {
+			how = follow.How
+		}
+		var err error
+		switch {
+		case arp != nil:
+			p, err = arpeggio(p, line.Chords, *arp)
+		case how == "chords":
+			p, err = whole(p, line.Chords)
+		default:
+			p, err = nearest(p, line.Chords, how == "roots")
+		}
+		if err != nil {
+			return own, err
+		}
+		if strum != nil {
+			p = strummed(p, *strum, bpm)
+		}
+	}
+	if w := s.last(KindSings, name, section); w != nil {
+		words := Sung(w.Words)
+		for i := range p.Notes {
+			p.Notes[i].Word = words[p.Notes[i].Hit%len(words)]
+		}
+	}
+	return p, nil
+}
+
+// Sung is words with each - given the word before it, which it holds.
+func Sung(words []string) []string {
+	out := slices.Clone(words)
+	for i, w := range out {
+		if w == "-" && i > 0 {
+			out[i] = out[i-1]
+		}
+	}
+	return out
+}
+
+func length(chords []Change) float64 {
+	t := 0.0
+	for _, c := range chords {
+		t += c.Beats
+	}
+	return t
+}
+
+// changeAt is which of chords sounds at beat at, and when it began.
+func changeAt(chords []Change, at float64) (i int, began float64) {
+	whole := length(chords)
+	round := math.Floor(at/whole+1e-9) * whole
+	at -= round
+	t := 0.0
+	for i, c := range chords {
+		if at < t+c.Beats-1e-9 {
+			return i, round + t
+		}
+		t += c.Beats
+	}
+	return len(chords) - 1, round + t
+}
+
+// overChords is p gone round until it and the chords begin together.
+func overChords(p Part, chords []Change) (Part, error) {
+	for _, n := range p.Notes {
+		if n.Ref != "" {
+			return p, fmt.Errorf("its notes are picked as it plays (%s), so they cannot follow the chords: write a note's number", n.Ref)
+		}
+	}
+	beats, err := together(p.Beats, length(chords))
+	if err != nil {
+		return p, err
+	}
+	return p.Over(beats), nil
+}
+
+// near is the note of pitch class pc nearest to pitch, the lower of two as
+// near, from 1 to 127.
+func near(pitch, pc int) int {
+	d := ((pc-pitch)%12 + 12) % 12
+	if d > 5 {
+		d -= 12
+	}
+	n := pitch + d
+	for n < 1 {
+		n += 12
+	}
+	for n > 127 {
+		n -= 12
+	}
+	return n
+}
+
+// nearest is p with each note on the nearest root (or, not roots, the
+// nearest of any of the chord's notes): its rhythm, and its octaves.
+func nearest(p Part, chords []Change, roots bool) (Part, error) {
+	p, err := overChords(p, chords)
+	if err != nil {
+		return p, err
+	}
+	for i := range p.Notes {
+		n := &p.Notes[i]
+		k, _ := changeAt(chords, n.At)
+		notes := chords[k].Chord.Notes
+		if roots {
+			n.Pitch = near(n.Pitch, notes[0]) // the note under a slash is the bass
+			continue
+		}
+		best := near(n.Pitch, notes[0])
+		for _, c := range notes[1:] {
+			if to := near(n.Pitch, c); abs(to-n.Pitch) < abs(best-n.Pitch) {
+				best = to
+			}
+		}
+		n.Pitch = best
+	}
+	return p, nil
+}
+
+func abs(n int) int { return max(n, -n) }
+
+// voicing is chord c in close position about the note centre, in whichever
+// inversion moves least from the chord before it (last; none at first).
+func voicing(c Change, centre int, last []int) []int {
+	notes := c.Chord.Notes
+	if slashed(c) {
+		notes = notes[1:] // the bass note is the bass's
+	}
+	var pcs []int
+	for _, n := range notes {
+		if pc := n % 12; !slices.Contains(pcs, pc) {
+			pcs = append(pcs, pc)
+		}
+	}
+	sort.Ints(pcs)
+	var best []int
+	score := math.Inf(1)
+	for inv := range pcs {
+		for _, oct := range []int{-12, 0, 12} {
+			v := make([]int, 0, len(pcs))
+			at := near(centre, pcs[inv]) + oct
+			for k := range pcs {
+				pc := pcs[(inv+k)%len(pcs)]
+				if k > 0 {
+					at += ((pc-at)%12 + 12) % 12
+				}
+				v = append(v, at)
+			}
+			if v[0] < 1 || v[len(v)-1] > 127 {
+				continue
+			}
+			mean := 0.0
+			for _, n := range v {
+				mean += float64(n)
+			}
+			mean /= float64(len(v))
+			// near the note written, and near the chord before
+			far := math.Abs(mean - float64(centre))
+			if len(last) > 0 {
+				for _, n := range v {
+					d := 99
+					for _, l := range last {
+						d = min(d, abs(n-l))
+					}
+					far += float64(d)
+				}
+			}
+			if far < score-1e-9 {
+				best, score = v, far
+			}
+		}
+	}
+	return best
+}
+
+func slashed(c Change) bool {
+	for _, r := range c.Chord.Name {
+		if r == '/' {
+			return true
+		}
+	}
+	return false
+}
+
+// whole is p with the whole chord where each of its notes was.
+func whole(p Part, chords []Change) (Part, error) {
+	p, err := overChords(p, chords)
+	if err != nil {
+		return p, err
+	}
+	out := Part{Beats: p.Beats}
+	var last []int
+	was, centre := -1, 0
+	for _, n := range p.Notes {
+		k, _ := changeAt(chords, n.At)
+		if k != was || n.Pitch != centre {
+			if n.Pitch != centre {
+				last = nil // it is written elsewhere now: the chord goes there
+			}
+			last = voicing(chords[k], n.Pitch, last)
+			was, centre = k, n.Pitch
+		}
+		for v, pitch := range last {
+			m := n
+			m.Pitch, m.Voice = pitch, v
+			out.Notes = append(out.Notes, m)
+		}
+	}
+	return out, nil
+}
+
+// arpeggio plays the chords a note at a time: in the part's own rhythm, or
+// evenly, about the note the part begins with. It begins again with each
+// chord.
+func arpeggio(p Part, chords []Change, r Rule) (Part, error) {
+	if len(p.Notes) == 0 {
+		return p, fmt.Errorf("it has no note to say how high the arpeggio is")
+	}
+	centre := p.Notes[0].Pitch
+	if r.Step > 0 {
+		even := Part{Beats: length(chords)}
+		n := int(math.Round(even.Beats / r.Step))
+		for i := range n {
+			even.Notes = append(even.Notes, Note{At: float64(i) * even.Beats / float64(n), Len: r.Step, Pitch: centre, Hit: i})
+		}
+		p = even
+	}
+	p, err := overChords(p, chords)
+	if err != nil {
+		return p, err
+	}
+	var last, order []int
+	was, began := -1, -1.0
+	i := 0
+	for j := range p.Notes {
+		n := &p.Notes[j]
+		k, from := changeAt(chords, n.At)
+		if k != was || from != began {
+			last = voicing(chords[k], centre, last)
+			order, i = climb(last, r), 0
+			was, began = k, from
+		}
+		n.Pitch = order[i%len(order)]
+		i++
+	}
+	return p, nil
+}
+
+// climb is the order an arpeggio takes a chord's notes in.
+func climb(chord []int, r Rule) []int {
+	var up []int
+	for o := range r.Octaves {
+		for _, n := range chord {
+			if n+12*o <= 127 {
+				up = append(up, n+12*o)
+			}
+		}
+	}
+	switch r.How {
+	case "down":
+		slices.Reverse(up)
+	case "updown":
+		for k := len(up) - 2; k > 0; k-- {
+			up = append(up, up[k])
+		}
+	}
+	return up
+}
+
+// strummed starts each chord's notes one after another: up from the lowest,
+// down from the highest, or each in turn.
+func strummed(p Part, r Rule, bpm float64) Part {
+	gap := r.Millis / 1000 * bpm / 60
+	size := map[int]int{}
+	for _, n := range p.Notes {
+		size[n.Hit] = max(size[n.Hit], n.Voice+1)
+	}
+	out := Part{Beats: p.Beats, Notes: slices.Clone(p.Notes)}
+	for i := range out.Notes {
+		n := &out.Notes[i]
+		k := n.Voice
+		if r.How == "down" || r.How == "alternate" && n.Hit%2 == 1 {
+			k = size[n.Hit] - 1 - n.Voice
+		}
+		n.At = math.Mod(n.At+float64(k)*gap, p.Beats)
+	}
+	return out
+}

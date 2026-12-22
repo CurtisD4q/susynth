@@ -1,11 +1,11 @@
 package glicol
 
 import (
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/susynth/susynth-glicol/internal/score"
 )
 
 // Set is a set's code read once: its lines, its chains and everything its
@@ -27,6 +27,7 @@ type Set struct {
 	Version     string  // the Glicol that plays it
 	Fixed       bool    // // glicol: fixed
 
+	Score    score.Score // its chords, patterns and what follows them (scored.go)
 	Song     Song
 	Buses    []Bus
 	Sends    []Send
@@ -93,7 +94,8 @@ func read(code string) *Set {
 		s.Lines[i] = strings.TrimSuffix(l, "\r")
 	}
 	s.readChains()
-	s.Comments, s.words = readComments(s.Lines, s.names())
+	s.Comments, s.words = readComments(s.Lines, CommentMark, s.names())
+	s.Score = score.Score{Rules: score.Read(score.Comments(s.Lines, CommentMark))}
 	s.readTempo()
 	s.readEngine()
 	s.readSong()
@@ -150,26 +152,19 @@ func (s *Set) has(name string) bool {
 	return ok
 }
 
-var seqNotes = regexp.MustCompile(`\bseq\s+([^>]*)`)
-
-// SeqNotes are the MIDI notes the seq nodes of chain name are written
-// with (not those a ~reference or choose picks), each once.
+// SeqNotes are the MIDI notes the seqs of chain name are written with
+// (not those a ~reference picks), each once.
 func SeqNotes(code, name string) []int {
 	s := Parse(code)
 	c, ok := s.Chain(name)
 	if !ok {
 		return nil
 	}
-	seen := map[int]bool{}
+	notes, _, _ := s.chainNotes(c)
 	var out []int
-	for _, line := range s.Lines[c.First-1 : c.Last] {
-		for _, m := range seqNotes.FindAllStringSubmatch(stripComment(line), -1) {
-			for _, w := range strings.Fields(m[1]) {
-				if n, err := strconv.Atoi(w); err == nil && n > 0 && n < 128 && !seen[n] {
-					seen[n] = true
-					out = append(out, n)
-				}
-			}
+	for _, n := range notes {
+		if n.Note > 0 && n.Note < 128 && !slices.Contains(out, n.Note) {
+			out = append(out, n.Note)
 		}
 	}
 	return out

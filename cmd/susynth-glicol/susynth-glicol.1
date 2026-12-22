@@ -788,6 +788,23 @@ or the path of any
 .I .sfz
 file. No plug-in is needed.
 .TP
+.B "// chords Gm Eb Cm D"
+The set's chords, a bar each: [Gm F] shares a bar and Gm*2 lasts two. With a section's name
+first they are that section's. A chain follows them:
+.B "// bass follows roots"
+(or chords, or tones),
+.BR "// keys arp up 16ths 2 octaves" ,
+.BR "// pad strum 20ms" .
+The chain gives the rhythm, the height and the sound.
+.TP
+.B "// lead in chorus: hook, up 12, double speed"
+What a chain plays in a section, or in all: a pattern
+.RB ( "// pattern hook 2 bars: 67 _ 70 _" ),
+notes, or its own, moved up or down, and faster or slower.
+.TP
+.B "// hook sings ah ee \- oh"
+A vowel for each note of a chain that plays the built\-in voice; \- holds the one before.
+.TP
 .B "// hook plays voice ah oh ee"
 The built-in singer sings the chain's notes: the vowels named, one a note in turn
 .RB ( "ah eh ee oh oo" ,

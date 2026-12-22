@@ -38,7 +38,7 @@ type feed struct {
 	handAt   time.Time         // when the first of them was played
 	handWait time.Duration     // how long the last of them waited for its block
 	clear    bool              // forget the code and start the clock again, before the next block
-	code     *string           // new code for the next block
+	code     *glicol.Scored    // new code for the next block
 	parts    []string          // that code, as each engine is to have it (glicol.Split)
 	rename   map[string]string // chains renamed by that code: their sound until it is in
 	back     *glicoljs.Map     // where that code's places were written (its ##...# moved them)
@@ -231,13 +231,13 @@ func (f *feed) setWaitBar(wait bool) {
 // (a set being mixed out): until it is taken in, from's sound is to's.
 // run is the run the code came from, for lighting it as it plays.
 // parts is the code as each engine is to have it (glicol.Split).
-func (f *feed) setCodeRenaming(code string, parts []string, samples []sample, rename map[string]string, run int, back *glicoljs.Map) {
-	order := glicol.Heard(code)
+func (f *feed) setCodeRenaming(code *glicol.Scored, parts []string, samples []sample, rename map[string]string, run int, back *glicoljs.Map) {
+	order := glicol.Heard(code.Code)
 	for i, n := range order {
 		order[i] = trackName(n)
 	}
 	f.mu.Lock()
-	f.code, f.parts, f.order, f.samples, f.rename, f.codeRun, f.back = &code, parts, order, samples, rename, run, back
+	f.code, f.parts, f.order, f.samples, f.rename, f.codeRun, f.back = code, parts, order, samples, rename, run, back
 	f.mu.Unlock()
 }
 
@@ -255,7 +255,7 @@ func trackName(chain string) string {
 type restart struct {
 	at      int64
 	bpm     float64
-	code    string
+	code    *glicol.Scored
 	parts   []string
 	samples []sample
 	run     int
@@ -307,10 +307,15 @@ func (f *feed) liveBuses() int {
 
 // setCodeAtBar is setCode for code Glicol is to take in on its next bar
 // line whatever waitBar says.
-func (f *feed) setCodeAtBar(code string, parts []string, samples []sample, run int, back *glicoljs.Map) {
+func (f *feed) setCodeAtBar(code *glicol.Scored, parts []string, samples []sample, run int, back *glicoljs.Map) {
 	f.setCodeRenaming(code, parts, samples, nil, run, back)
+	f.atBar()
+}
+
+// atBar has the code just set taken in on Glicol's next bar line.
+func (f *feed) atBar() {
 	f.mu.Lock()
-	f.barOnce = true
+	f.barOnce = f.code != nil
 	f.mu.Unlock()
 }
 
@@ -398,7 +403,7 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 			lead = k
 		}
 		f.clear, f.bpm, f.barOnce = true, r.bpm, false
-		f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = &r.code, r.parts, r.samples, nil, r.run, r.back
+		f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = r.code, r.parts, r.samples, nil, r.run, r.back
 	}
 	err := f.prepare()
 	took := time.Since(began)
@@ -513,7 +518,7 @@ func (f *feed) takeSteps(at int64) {
 		f.anchors = map[string]int64{}
 	}
 	for name := range f.nextSteps {
-		if _, had := f.steps[name]; !had {
+		if was, had := f.steps[name]; !had || was.Fresh != f.nextSteps[name].Fresh {
 			f.anchors[name] = f.nextAt
 		}
 	}
@@ -554,6 +559,7 @@ func (f *feed) light(cn *engine.ChainNote, chain string, at int64) {
 				if step.Level > 0 {
 					cn.Level = step.Level
 				}
+				cn.Word = step.Word
 				if step.Beats > 0 {
 					cn.Length = step.Beats * 60 / f.sentBPM
 					cn.Gate = cn.Length
@@ -617,7 +623,7 @@ func (f *feed) prepare() error {
 	}
 	f.sentAny = true
 	if f.code != nil {
-		code, samples := *f.code, f.samples
+		code, samples := f.code, f.samples
 		f.code, f.samples = nil, nil
 		// each engine is given the samples its part of the code names
 		add := func(vm *glicolvm.VM, part string, has map[string]bool) error {
@@ -641,7 +647,7 @@ func (f *feed) prepare() error {
 			if f.rename != nil {
 				f.vm.RenameUntilTaken(f.rename)
 			}
-			f.nextSteps, f.nextRun, f.nextAt = stepsBack(glicol.SeqStepsAt(code, f.bpm), f.back), f.codeRun, f.takenAt()
+			f.nextSteps, f.nextRun, f.nextAt = stepsBack(code.Steps(f.bpm), f.back), f.codeRun, f.takenAt()
 		}
 		f.rename = nil
 	}

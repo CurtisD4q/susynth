@@ -428,6 +428,52 @@ These four comments are heard here and not on glicol.org, where they are only co
 there the set plays straight, every note as Glicol has it. A set with none of them sounds
 exactly as it did before they were added.
 
+**Chords, patterns and arpeggios.** These lines say what the parts play, and the chain says
+only its rhythm, its height and its sound. Change one chord and every part follows:
+
+```
+// chords Gm Eb Cm D
+// chorus chords Bb F [Gm F] D
+// bass follows roots
+// pad follows chords
+// pad strum 20ms
+// keys arp up 16ths 2 octaves
+// pattern hook 2 bars: 67 _ 70 _ 72 _ _ _ 70 _ 67 _ _ _ _ _
+// lead in chorus: hook, up 12, double speed
+bass: seq 36 _ _ 36 _ 48 _ _ >> sawsynth 0.01 0.2 >> lpf 700.0 1.0 >> mul 0.4
+pad: seq 60 >> sawsynth 0.1 1.5 >> mul 0.2
+keys: seq 67 >> trisynth 0.01 0.15 >> mul 0.2
+lead: seq 74 _ _ _ >> squsynth 0.01 0.2 >> mul 0.1
+```
+
+| Line | What it does |
+|---|---|
+| `// chords Gm Eb Cm D` | the set's chords, a bar each, round and round; `[Gm F]` shares a bar, `Gm*2` lasts two, `C/E` has its own bass note. With a section's name first (`// chorus chords …`) they are that section's |
+| `// bass follows roots` | the chain's own rhythm, each note on the nearest root (so 36 and 48 stay an octave apart) |
+| `// pad follows chords` | the whole chord wherever the chain has a note, about the height it is written at, in the inversion that moves least from the chord before |
+| `// lead follows tones` | each note goes to the nearest note of the chord |
+| `// keys arp up 16ths 2 octaves` | the chord a note at a time: `up`, `down` or `updown`; `4ths`, `8ths`, `16ths`, `32nds` or `triplets`, or with none of these the chain's own rhythm |
+| `// pad strum 20ms` | the chord's notes one after another: `up` from the lowest, `down`, or `alternate` |
+| `// pattern hook 2 bars: 67 _ …` | notes with a name, to play where they are asked for |
+| `// lead in chorus: hook, up 12, double speed` | what a chain plays in a section (several, or `all`): a pattern or notes, or its own; `up` and `down` in semitones; `double speed`, `half speed` or `speed 1.5` |
+| `// hook sings ah ee - oh` | a vowel for each note of a chain that plays the built-in voice; `-` holds the one before |
+
+* A line can name several chains (`// c1 c2 follows chords`). A section's line wins over one
+  for the whole set, and each section's chords and patterns begin on its first bar.
+* The chain has to start `seq … >> sawsynth …` (or another synth, a drum or `sp`), with
+  `speed` before it or not. A chord counts as one note to `vel` and `len`.
+* It works on Glicol's synths, plug-ins, SFZ instruments and the voice alike, and the piano
+  roll, MIDI export and renders have the notes as they are played. The code keeps the lines:
+  only Glicol is given the notes. `susynth-glicol web` writes them out for glicol.org.
+* Changed as it plays, a part keeps its place. One that gets more or fewer voices than it had
+  begins them on the next bar line. A chain the lines shape plays no chords by hand on Glicol's
+  own synths where it has several voices (a plug-in, an SFZ instrument or the voice does).
+* `check` says a line it cannot follow, and why.
+
+None of this is Glicol's: the lines are read and worked out in `internal/score`, which is
+given a language's comment mark and its notes and nothing more, so a set in another language
+could have them too.
+
 ### 7. Add effects
 
 Effects are nodes after the sound: `lpf` and `hpf` (cutoff in Hz, then Q), `plate` (a

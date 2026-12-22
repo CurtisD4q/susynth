@@ -24,6 +24,11 @@ A SET
   // bass plays Nekobi                    an instrument plug-in plays the chain's notes
   // set "Nekobi" "Cutoff" 30             one of its controls
   // lfo "Nekobi" "Cutoff" sine 4 beats depth 0.4   and it swings, a cycle in 4 beats, over 0.4 of its range
+  // chords Gm Eb Cm D                   the song's chords, a bar each; // chorus chords Bb F is a section's
+  // bass follows roots                  its rhythm on the roots; pad follows chords, lead follows tones
+  // keys arp up 16ths                   the chord a note at a time; // pad strum 20ms spreads it
+  // pattern hook: 67 _ 70 _             notes with a name
+  // lead in chorus: hook, up 12, double speed   what a chain plays in a section
   // keys1 keys2 keys3 plays sfz piano    a sampled instrument; one line can name several chains
   // hook plays voice ah oh ee           the built-in singer: a vowel a note, in turn
   // pad plays voice choir oo             four singers; soprano alto tenor bass, or by pitch

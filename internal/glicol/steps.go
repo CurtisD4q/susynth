@@ -24,6 +24,7 @@ type Step struct {
 	// to 1, and Beats how long it says it is held. 0: the set does not
 	// say, and the note is as its chain makes it.
 	Level, Beats float64
+	Word         string // what it sings (// lead sings ah oo)
 }
 
 // Steps is what lights up when a heard chain's notes play: the steps of
@@ -33,6 +34,10 @@ type Steps struct {
 	Name  Span
 	Speed float64
 	Steps []Step // nil when the chain has no seq, or more than one could play
+	// Fresh numbers the chains that play these notes, where the score
+	// makes them (scored.go): another number is other chains, whose seqs
+	// begin when they are taken in.
+	Fresh int
 }
 
 // SeqStepsAt reads, for each heard chain of code, the seq that plays its

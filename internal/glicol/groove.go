@@ -149,7 +149,7 @@ func (s *Set) GrooveOf(name string) Groove {
 	if !ok {
 		g = Groove{Swing: MinSwing, Unit: 8}
 	}
-	if c, ok := s.grooves[name]; ok && name != "" {
+	if c, ok := s.grooves[scoredFor(name)]; ok && name != "" {
 		if c.Swing >= 0 {
 			g.Swing, g.Unit = c.Swing, c.Unit
 		}

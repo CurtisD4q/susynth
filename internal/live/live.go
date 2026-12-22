@@ -84,6 +84,7 @@ type Seq struct {
 	plugCode  string                // the code usePlugs last read
 	sfzIDs    map[string]int        // by file: the id its SFZ instrument is loaded under
 	sfzSaid   bool                  // it has said that SFZ samples are read as their notes first play
+	mixOut    *mixedOut             // the set going out as it is given to Glicol
 	voiceSaid map[string]bool       // the voice lines it has said how it sings
 	voiceOwn  map[string]*synth.SFZ // by chain and words: its voice, with its own turn of the vowels
 	lastMoves string                // the move comments of the code last run
@@ -814,7 +815,7 @@ func (s *Seq) run(id int, code string) {
 			}
 		}
 		// the old set keeps its own swing: it is in its seqs before the two are one code
-		code = code + "\n\n" + glicol.MixOut(glicol.Grooved(s.mixOld, s.tempoWith(s.mixOld, s.link != nil)), code)
+		code = code + "\n\n" + glicol.MixOut(glicol.Grooved(s.mixedOut(), s.tempoWith(s.mixOld, s.link != nil)), code)
 	}
 	s.mu.Unlock()
 	// recordings and fitted samples, under the names of their versions
@@ -843,7 +844,7 @@ func (s *Seq) run(id int, code string) {
 	// the set's swing and humanise: Glicol is given its seqs with the
 	// notes where they are to be played
 	// and, in a song, the key and the tempo of the section playing
-	key, secBPM := s.sectionNow(code)
+	section, key, secBPM := s.sectionNow(code)
 	link, _ := s.session()
 	s.mu.Lock()
 	base, own := s.Eng.BPM(), false
@@ -859,15 +860,41 @@ func (s *Seq) run(id int, code string) {
 	if secBPM > 0 && link == nil {
 		bpmNow = secBPM
 	}
-	keyed := glCode
+	// its chords, patterns and what follows them, as the section has them
+	s.mu.Lock()
+	var before *glicol.Scored
+	if s.given != nil && s.running {
+		before = s.given.scored
+	}
+	s.mu.Unlock()
+	// a chain with other voices than it has begins on the next bar, and so
+	// does a song new to what plays; the first run begins where the music
+	// does (Begun, once that is known)
+	at, nextBar := 0.0, 0.0
+	if before != nil {
+		nextBar = s.clearOfBar()
+		at = nextBar
+		if before.Section == section {
+			at = before.At
+		}
+	}
+	scored := glicol.ScoreFor(glCode, section, bpmNow, at, before, nextBar)
+	if scored.Code != glCode {
+		if err := s.try(scored.Code, samples, true); err != nil {
+			s.note(Note{Kind: "log", Warn: true, RunID: id, Text: "the chords and patterns could not be given to Glicol, so the set plays as it is written: " + firstLine(err.Error())})
+			scored = &glicol.Scored{Code: glCode}
+		}
+	}
+	keyed := scored.Code
 	if key != 0 {
-		if k, why := glicol.Keyed(glCode, key); why == "" && s.try(k, samples, true) == nil {
+		if k, why := glicol.Keyed(keyed, key); why == "" && s.try(k, samples, true) == nil {
 			keyed = k
 		} else {
 			key = 0
 			s.note(Note{Kind: "log", Warn: true, RunID: id, Text: "the section's key could not be given to Glicol, so it plays as written" + because(why)})
 		}
 	}
+	scored.Key = key
 	played := glicol.Grooved(keyed, bpmNow)
 	if played != keyed {
 		if err := s.try(played, samples, true); err != nil {
@@ -906,7 +933,7 @@ func (s *Seq) run(id int, code string) {
 	s.Eng.SetBPMAt(0, 0)
 	s.feed.setBPM(s.Eng.BPM())
 	s.mu.Lock()
-	s.given = &given{code: glCode, samples: samples, back: back, id: id, key: key, voices: voices, buses: buses}
+	s.given = &given{code: glCode, scored: scored, samples: samples, back: back, id: id, key: key, voices: voices, buses: buses}
 	s.mu.Unlock()
 	s.mu.Lock()
 	was, waits := s.running, ""
@@ -915,12 +942,15 @@ func (s *Seq) run(id int, code string) {
 	}
 	s.running = true
 	s.mu.Unlock()
-	s.feed.setCodeRenaming(glCode, s.share(id, played, samples, was), samples, rename, id, back)
+	s.feed.setCodeRenaming(scored, s.share(id, played, samples, was), samples, rename, id, back)
 	// ~input with no input connected is silence: say so once, not each run
 	if silent := glicol.UsesInput(code) && !s.Eng.HasInput(); !silent {
 		s.inputNoted.Store(false)
 	} else if !s.inputNoted.Swap(true) {
 		s.note(Note{Kind: "log", Warn: true, RunID: id, Text: "~input plays the audio input, which is off, so it is silent: turn on Audio input in Settings"})
+	}
+	if before != nil && scored.Fresh(before) {
+		s.feed.atBar()
 	}
 	s.usePlugs(code)
 	s.useControl(code)
@@ -949,6 +979,13 @@ func (s *Seq) run(id int, code string) {
 	}
 	startBeat := s.Eng.BeatAt(int64(math.Round(songAt * engine.SampleRate)))
 	s.useSong(code, startBeat, base, secBPM > 0 && link == nil)
+	if before == nil { // Glicol's seqs began with the first bar: the beat that is
+		s.mu.Lock()
+		if s.given != nil && s.given.scored == scored {
+			s.given.scored = scored.Begun(math.Ceil(startBeat/engine.BeatsPerCycle-0.05) * engine.BeatsPerCycle)
+		}
+		s.mu.Unlock()
+	}
 	// recordings asked for start on the bar
 	s.startTakes(math.Ceil(startBeat/engine.BeatsPerCycle-0.05) * engine.BeatsPerCycle)
 	if moves != "" && newMoves {
@@ -972,6 +1009,39 @@ func (s *Seq) run(id int, code string) {
 	if !quiet {
 		s.note(Note{Kind: "ran", First: 1, Last: back.Line(last), RunID: id, When: waits})
 	}
+}
+
+// mixedOut is the set going out, with its chords and patterns as its notes.
+// s.mu is held.
+func (s *Seq) mixedOut() string {
+	if s.mixOut == nil || s.mixOut.of != s.mixOld {
+		section, at, was := "", 0.0, (*glicol.Scored)(nil)
+		if s.given != nil && s.given.scored != nil && s.given.code == s.mixOld {
+			section, at, was = s.given.scored.Section, s.given.scored.At, s.given.scored
+		} else if song := glicol.SongOf(s.mixOld); len(song.Sections) > 0 {
+			section = song.Sections[0].Name
+		}
+		s.mixOut = &mixedOut{s.mixOld, glicol.ScoreFor(s.mixOld, section, s.Eng.BPM(), at, was, at).Code}
+	}
+	return s.mixOut.code
+}
+
+type mixedOut struct{ of, code string }
+
+// clearOfBar is the beat of the next bar line, once it is not so near that
+// Glicol might be given code on either side of it.
+func (s *Seq) clearOfBar() float64 {
+	const near = 0.08 // seconds
+	for range 4 {
+		beat := s.Eng.BeatAt(s.Eng.Rendered())
+		bar := math.Ceil(beat/engine.BeatsPerCycle+1e-6) * engine.BeatsPerCycle
+		left := (bar - beat) * 60 / s.Eng.BPM()
+		if left > near {
+			return bar
+		}
+		time.Sleep(time.Duration((left + 0.01) * float64(time.Second)))
+	}
+	return math.Ceil(s.Eng.BeatAt(s.Eng.Rendered())/engine.BeatsPerCycle+1e-6) * engine.BeatsPerCycle
 }
 
 // startAhead is how far ahead of the audio a first run waiting for a Link
@@ -1252,16 +1322,20 @@ func (s *Seq) usePlugs(code string) {
 			continue
 		}
 		if u.SFZ {
-			z, err := s.loadSFZ(u.Name)
+			name := u.Name
+			if words := glicol.Sings(code, u.Chain); u.Voice && len(words) > 0 {
+				name = synth.VoiceWords(name, words)
+			}
+			z, err := s.loadSFZ(name)
 			if u.Voice && err == nil {
-				z = s.ownVoice(u.Chain, u.Name, z)
+				z = s.ownVoice(u.Chain, name, z)
 			}
 			if err != nil {
 				s.note(Note{Kind: "log", Warn: true, Line: u.Line, Text: err.Error() + "; Glicol's own sound plays"})
 				continue
 			}
 			if u.Voice { // sing now the notes its seq names, so their first playing is heard
-				go z.Warm(glicol.SeqNotes(code, u.Chain))
+				go z.Warm(glicol.Pitches(code, u.Chain))
 			}
 			cp := m[trackName(u.Chain)]
 			cp.SFZ, cp.Instrument = z, ""

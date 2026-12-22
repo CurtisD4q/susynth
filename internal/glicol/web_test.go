@@ -12,8 +12,8 @@ func TestWeb(t *testing.T) {
 	for _, want := range []string{
 		"##setBPM(90)#",
 		// three notes and two vowels: the seq twice over, at half its speed
-		"~lead_ah_t: speed 0.25 >> seq 57 _ __62 _ _ 60__\n",
-		"~lead_ee_t: speed 0.25 >> seq _ _ 60__ 57 _ __62\n",
+		"~lead_ah_t: speed 0.25 >> seq 57 _ _ _ _ _ _ _ 62 _ _ _ _ _ _ 60 _ _\n",
+		"~lead_ee_t: speed 0.25 >> seq _ _ _ _ _ _ 60 _ _ 57 _ _ _ _ _ _ _ 62\n",
 		"~lead_ah: saw ~lead_ah_p >> mul ~lead_ah_e\n",
 		"\nlead: ~lead_ah_1 >> add ",
 		"// bass plays Nekobi\n",

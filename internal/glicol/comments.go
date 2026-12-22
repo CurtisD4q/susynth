@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/susynth/susynth-glicol/internal/score"
 )
 
 // CommentMark starts a comment in Glicol: what a set's sound file lines
@@ -49,6 +51,7 @@ const (
 	KindLevel      Kind = "level"       // moves.go
 	KindLFO        Kind = "lfo"         // lfo.go
 	KindGain       Kind = "gain"        // gain.go
+	KindScore      Kind = "score"       // scored.go: chords, follows, arp, strum, pattern, in, sings
 )
 
 // Comment is one whole-line comment.
@@ -100,13 +103,18 @@ var commentKinds = []struct {
 // A line that says nothing as it is, and names several chains before what
 // it says (// c1 c2 c3 sends 0.3 to hall), is read as a line for each of
 // them (ungroup): names are the chains and buses it may name.
-func readComments(lines []string, names map[string]bool) (said, words []Comment) {
-	for i, line := range lines {
-		t := strings.TrimSpace(line)
-		if !strings.HasPrefix(t, "//") {
+//
+// mark is what the lines' comments start with. Everything past this point
+// reads a comment as "// " and its text, whatever the mark was, so another
+// language's comments are read here by giving its own.
+func readComments(lines []string, mark string, names map[string]bool) (said, words []Comment) {
+	for _, l := range score.Comments(lines, mark) {
+		i, text := l.No-1, l.Text
+		line := CommentMark + " " + text
+		if r, ok := score.ReadLine(l); ok && r.Err == "" {
+			said = append(said, Comment{Line: l.No, Kind: KindScore, Text: text})
 			continue
 		}
-		text := strings.TrimSpace(strings.TrimPrefix(t, "//"))
 		is := false
 		for _, k := range commentKinds {
 			if m := k.re.FindStringSubmatch(line); m != nil {
@@ -232,7 +240,7 @@ func (s *Set) names() map[string]bool {
 
 // kindsOf are the kinds text, a comment without its //, reads as.
 func kindsOf(text string) []Comment {
-	said, _ := readComments([]string{"// " + text}, nil)
+	said, _ := readComments([]string{CommentMark + " " + text}, CommentMark, nil)
 	return said
 }
 
@@ -302,7 +310,7 @@ func (s *Set) understood(text string) bool {
 // come after a chain's name in one.
 var (
 	firstWords  = []string{"bpm", "bpm:", "link", "glicol:", "section", "song", "bus", "move", "set", "record", "fit", "midi", "master", "swing", "humanise", "humanize"}
-	secondWords = []string{"sends", "ducks", "plays", "through", "swing", "humanise", "humanize", "vel", "len", "tempo", "key", "level", "gain"}
+	secondWords = []string{"sends", "ducks", "plays", "through", "swing", "humanise", "humanize", "vel", "len", "tempo", "key", "level", "gain", "follows", "arp", "strum"}
 )
 
 // How each kind of comment is written, for one that begins as it and does

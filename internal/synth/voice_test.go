@@ -108,3 +108,24 @@ func TestChoirCents(t *testing.T) {
 		}
 	}
 }
+
+// A note that names its word sings it, and the turns of the others go on
+// as if it had not been.
+func TestPlayWord(t *testing.T) {
+	z, _, err := VoiceSFZ("ah ee oh tenor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	z = z.Own()
+	word := func(w string) string { return z.PlayWord(52, 0.8, 0.5, w)[0].Word }
+	ah, oh := word("ah"), word("oh")
+	if ah == oh || word("ah") != ah || word("O") != oh {
+		t.Error("each word should be its own vowel")
+	}
+	if word("") != ah || word("") == ah {
+		t.Error("the turns should begin at the first vowel, untouched by the words")
+	}
+	if got := VoiceWords("voice ah choir", []string{"oo", "ee", "oo"}); got != "voice choir oo ee" {
+		t.Error(got)
+	}
+}

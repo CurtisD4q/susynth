@@ -39,11 +39,13 @@
 //     lower-case letters, digits and _, with ~ before a hidden chain):
 //     keys knows a chain by it, so a set's line wins only for such a
 //     name, and a mix line takes no other.
-//   - Its notes, and a reader of the comments. Merge only writes
-//     comments: internal/glicol reads them (plays, through, set, sends,
-//     move…) and makes each chain's notes for a plug-in to play. The
-//     other language needs the same reading of the same words under its
-//     own mark, and its own way from a chain's code to notes.
+//   - Its notes. The lines about the music (chords, follows, arp,
+//     pattern…) are read and worked out by package score, for any
+//     language: what it needs of one is a chain's notes as a score.Part,
+//     and a Part written as code. internal/glicol/scored.go is both for
+//     Glicol. The other comments (plays, through, set, sends, move…) are
+//     read by internal/glicol, under whatever mark it is given
+//     (readComments).
 //
 // Outside this package the lines a set holds are still Glicol's:
 // glicol.PlugSetLine writes // itself, and the editor finds a set's own

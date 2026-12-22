@@ -51,6 +51,9 @@ type given struct {
 	// (glicol.Voiced), buses to each
 	voices []string
 	buses  int
+	// scored is the code as it was last given, with what its score lines
+	// have each chain play in the section it was given for
+	scored *glicol.Scored
 }
 
 func because(why string) string {
@@ -63,18 +66,18 @@ func because(why string) string {
 // variant is the code a section in key, at bpm, has Glicol play: its
 // notes moved, then the set's swing and humanise at that tempo.
 func (g *given) variant(key int, bpm float64) string {
-	code, _ := glicol.Keyed(g.code, key)
+	code, _ := glicol.Keyed(g.scored.Code, key)
 	code, _ = glicol.Voiced(glicol.Grooved(code, bpm), g.voices, g.buses)
 	return code
 }
 
-// sectionNow is the key and the tempo of the section that code's song has
+// sectionNow is the name, the key and the tempo of the section that code's song has
 // playing as it runs: the one playing now, by its name, or the first when
 // none plays yet. tempo is 0 for a section, or a set, with none of its own.
-func (s *Seq) sectionNow(code string) (key int, tempo float64) {
+func (s *Seq) sectionNow(code string) (name string, key int, tempo float64) {
 	song := glicol.Parse(code).Song
 	if len(song.Sections) == 0 {
-		return 0, 0
+		return "", 0, 0
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -84,7 +87,7 @@ func (s *Seq) sectionNow(code string) (key int, tempo float64) {
 			i = j
 		}
 	}
-	return song.Sections[i].Key, song.Sections[i].Tempo
+	return song.Sections[i].Name, song.Sections[i].Key, song.Sections[i].Tempo
 }
 
 // giveSection has Glicol play section next from beat end, when that
@@ -108,30 +111,40 @@ func (s *Seq) giveSection(next int, end float64) {
 		return st.base
 	}
 	cur, to := st.song.Sections[st.cur], st.song.Sections[next]
-	bpm, was := tempoOf(to), tempoOf(cur)
+	bpm, wasBPM := tempoOf(to), tempoOf(cur)
 	key, sent, id := to.Key, g.key, g.id
 	g.key = key
+	// what the section has the chains play, if that is another thing: a
+	// chain that plays something else begins it on the section's bar
+	was := g.scored
+	from := was
+	if bpm != wasBPM && bpm > 0 {
+		from = nil // Glicol begins afresh there, and every seq with it
+	}
+	g.scored = glicol.ScoreFor(g.code, to.Name, bpm, end, from, end)
+	g.scored.Key = key
+	rescored := g.scored.Code != was.Code
 	st.own = to.Tempo > 0 && !linked
 	have, home := 1, s.home
 	s.mu.Unlock()
 	if n, _ := s.feed.engines(); n > 0 {
 		have = n
 	}
-	if bpm == was || bpm <= 0 {
+	if bpm == wasBPM || bpm <= 0 {
 		// the tempo stays: a change asked for before is taken back
 		s.feed.restartOn(nil)
 		s.Eng.SetBPMAt(0, 0)
-		if key != sent {
+		if key != sent || rescored {
 			code := g.variant(key, bpm)
 			parts, _ := glicol.Split(code, have, home)
-			s.feed.setCodeAtBar(g.code, parts, g.samples, id, g.back)
+			s.feed.setCodeAtBar(g.scored, parts, g.samples, id, g.back)
 		}
 		return
 	}
 	code := g.variant(key, bpm)
 	parts, _ := glicol.Split(code, have, home)
 	at := s.Eng.SampleAtBeat(end)
-	s.feed.restartOn(&restart{at: at, bpm: bpm, code: g.code, parts: parts, samples: g.samples, run: id, back: g.back})
+	s.feed.restartOn(&restart{at: at, bpm: bpm, code: g.scored, parts: parts, samples: g.samples, run: id, back: g.back})
 	s.Eng.SetBPMAt(at, bpm)
 }
 
