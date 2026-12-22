@@ -713,6 +713,8 @@ var helpLines = []helpLine{
 	{key: "// move 16 snapshot chorus", text: "go to a mix kept by name, at a beat: on the Mixer k keeps the mix as it stands under a name, and g goes back to one (g then -name forgets it); saved with the song by ^S"},
 	{key: "// record \\take 4 beats", text: "record 4 beats of live input from the next bar (Audio input on); sp \\take plays it, silence until it is whole"},
 	{key: "// fit \\guitar 4 beats", text: "the sample stretched to 4 beats at the tempo, keeping its pitch (add tones for a melody); made again when the tempo changes"},
+	{key: "// fit \\take to 16ths", text: "each hit of a recording moved to the nearest 16th (4ths, 8ths, 32nds, triplets), or part of the way with at 60%; for another sample, say its beats too: 4 beats to 16ths"},
+	{key: "// chop plays slices of \\take", text: "the chain's notes play the sample's slices, one for each hit, from 60 up, in any order; 8 slices of cuts it in equal parts"},
 	{key: "// midi cc 74 sets ~cut 200 4000", text: "a knob on the MIDI input moves a number in the code (also: // midi note 36 next section · toggles CHAIN · hold)"},
 	{key: "// link bpm 128", text: "the Link session's tempo for everyone, when the set runs; // bpm link: the set plays at the session's tempo"},
 	{key: "// section verse 8 bars: drums bass", text: "a song: its sections play in turn, each with the chains it names (all: every one), the rest silent; // song repeat goes round again"},

@@ -173,3 +173,57 @@ func TestABounceIsOnTheBeat(t *testing.T) {
 		t.Errorf("the lead starts %d frames into its bar, the bounce %d into its", lead, back)
 	}
 }
+
+// A recording is moved to the grid and cut in slices once it is made, and
+// a chain plays them as notes.
+func TestRetimeAndSliceABounce(t *testing.T) {
+	for line, want := range map[string]string{
+		"// fit \\guitar to 16ths":               "say how many beats",
+		"// fit \\guitar 4 beats to 5ths":        "a fit line is",
+		"// a plays 99 slices of \\guitar":       "up to 64 slices",
+		"// fit \\guitar 2 beats to 8ths at 50%": "",
+		"// a plays slices of \\guitar":          "",
+	} {
+		ms := glicol.Mistakes(line + "\na: seq 60 >> sp \\guitar")
+		if (want == "") != (len(ms) == 0) || want != "" && !strings.Contains(ms[0].Text, want) {
+			t.Errorf("%s: %+v", line, ms)
+		}
+	}
+	e := engine.New()
+	s := New(e, testCache)
+	defer s.Close()
+	<-s.Ready()
+	s.SetChangeOn(OnNow)
+	s.Run("// bpm 120\n// record \\hit 2 beats from lead\n// fit \\hit to 8ths\n// chop plays slices of \\hit\nlead: seq 60 _ 67 72 >> sawsynth 0.001 0.08 >> mul 0.3\nchop: seq 60 61 >> sp \\808bd >> mul 1\n", 1)
+	play(s, 2.2)
+	said := ""
+	for _, n := range s.Notes() {
+		if n.Kind == "err" || n.Warn {
+			t.Fatalf("%+v", n)
+		}
+		if strings.Contains(n.Text, "slices") {
+			said = n.Text
+		}
+	}
+	if !strings.Contains(said, "\\hit in ") || !strings.Contains(said, "begin at beats 0") {
+		t.Errorf("said %q", said)
+	}
+	if n := s.Check("// a plays slices of \\nosuch\na: seq 60 >> sp \\808bd"); len(n) == 0 || !strings.Contains(n[0].Text, "no sample") {
+		t.Errorf("slices of a sample not there: %+v", n)
+	}
+}
+
+// A take that is whole just as a section ends: the section after it still
+// silences the chains it leaves out, though the code runs again.
+func TestATakeDoneAsASectionEnds(t *testing.T) {
+	e := engine.New()
+	s := New(e, testCache)
+	defer s.Close()
+	<-s.Ready()
+	code := "// bpm 120\n// section a 1 bar: lead\n// section b 3 bars: loop\n// record \\r 4 beats from lead\nlead: seq 60 60 >> sawsynth 0.01 0.1 >> mul 0.3\nloop: seq 60 >> sp \\r >> mul 0.1\n"
+	s.Run(code, 1)
+	play(s, 3.8)
+	if l := levels(s)["lead"]; l > 1e-3 {
+		t.Errorf("lead plays on in the section without it, at %v", l)
+	}
+}

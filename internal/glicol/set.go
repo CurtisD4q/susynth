@@ -39,6 +39,7 @@ type Set struct {
 	Moves    []Move
 	Takes    []Take
 	Fits     []Fit
+	badFits  []int // lines that begin as a fit and are not one
 	MidiMaps []MidiMap
 	// MidiPlays are the chains that play the notes that come in by MIDI.
 	MidiPlays []MidiPlay

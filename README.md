@@ -639,6 +639,31 @@ It is cut at its hits and each hit's attack kept as recorded (good for drums), o
 `tones` stretched as a melody (voices, chords, whole mixes). It is made again when the
 tempo changes. `render -raw` and `bench` play samples as they are, unfitted.
 
+**Put its hits on the beat.** Add where they are to go, and each hit is moved to the nearest
+such place, its attack as it was: `4ths`, `8ths`, `16ths`, `32nds` or `triplets`. A percentage
+moves them only that much of the way, to keep some of the playing's feel:
+
+```
+// fit \guitar 4 beats to 16ths
+// fit \vocal 8 beats tones to 8ths at 60%
+// fit \take to 16ths                     a recording the set makes: its beats are known
+```
+
+**Play it in slices.** A loop or a recording can be cut up, for a `seq` to play the pieces in
+any order. Each note is a slice: 60 is the first, 61 the second, and past the last they come
+round again:
+
+```
+// chop plays slices of \guitar           a slice for each of its hits
+// chop plays 8 slices of \guitar         or so many equal ones
+chop: seq 60 62 61 _67 >> sp \guitar
+```
+
+The log says how many slices there are, and on which beats they lie in the sample. A sample
+that a `fit` line stretches, or a `record` line records, is cut as it then is, so its slices
+keep the tempo. Slices are notes like any others: patterns, `X in SECTION` lines, swing and MIDI
+export work on them.
+
 Files at any sample rate are converted to 48 kHz once, when they load. A sample the code
 names that cannot be found is said, with its line, before anything is heard.
 

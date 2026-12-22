@@ -79,21 +79,23 @@ type Seq struct {
 	lfos atomic.Pointer[lfoSet] // the controls that move by themselves (lfo.go)
 
 	presetMu  sync.Mutex
-	hinted    map[string]bool       // what hint has said (presetMu)
-	presets   map[string]string     // by plug-in: the preset the code last loaded (usePlugs)
-	sets      map[string]float64    // by plug-in and control: what the code last set
-	plugCode  string                // the code usePlugs last read
-	sfzIDs    map[string]int        // by file: the id its SFZ instrument is loaded under
-	sfzSaid   bool                  // it has said that SFZ samples are read as their notes first play
-	mixOut    *mixedOut             // the set going out as it is given to Glicol
-	voiceSaid map[string]bool       // the voice lines it has said how it sings
-	voiceOwn  map[string]*synth.SFZ // by chain and words: its voice, with its own turn of the vowels
-	lastMoves string                // the move comments of the code last run
-	lastCode  string                // the code last run, as it was given
-	song      *songState            // the song playing (song.go); s.mu guards it
+	hinted    map[string]bool        // what hint has said (presetMu)
+	presets   map[string]string      // by plug-in: the preset the code last loaded (usePlugs)
+	sets      map[string]float64     // by plug-in and control: what the code last set
+	plugCode  string                 // the code usePlugs last read
+	sfzIDs    map[string]int         // by file: the id its SFZ instrument is loaded under
+	sfzSaid   bool                   // it has said that SFZ samples are read as their notes first play
+	mixOut    *mixedOut              // the set going out as it is given to Glicol
+	voiceSaid map[string]bool        // the voice lines it has said how it sings
+	cuts      map[string]slicedState // by chain: the slices it plays
+	voiceOwn  map[string]*synth.SFZ  // by chain and words: its voice, with its own turn of the vowels
+	lastMoves string                 // the move comments of the code last run
+	lastCode  string                 // the code last run, as it was given
+	song      *songState             // the song playing (song.go); s.mu guards it
 	// recordings and fitted samples (takes.go); s.mu guards them
 	takes        map[string]*takeState
 	fits         map[string]fitState
+	made         map[string]*sample // what each sample of the last code prepared is now
 	fitN, recN   int
 	recFor       map[int]string
 	inputLate    time.Duration
@@ -1178,6 +1180,13 @@ func (s *Seq) Check(code string) (notes []Note) {
 	if err := s.try(glCode, samples, true); err != nil {
 		return append(out, refusal(glCode, err))
 	}
+	for _, u := range glicol.Plugs(code) {
+		if u.Slices != nil {
+			if _, _, err := s.sliced(u.Slices.Of); err != nil {
+				out = append(out, Note{Kind: "err", Line: u.Line, Text: err.Error()})
+			}
+		}
+	}
 	for _, m := range glicol.Mistakes(code) {
 		out = append(out, Note{Kind: "err", Line: m.Line, Text: m.Text})
 	}
@@ -1387,7 +1396,13 @@ func (s *Seq) usePlugs(code string) {
 			if words := glicol.Sings(code, u.Chain); u.Voice && len(words) > 0 {
 				name = synth.VoiceWords(name, words)
 			}
-			z, err := s.loadSFZ(name)
+			var z *synth.SFZ
+			var err error
+			if u.Slices != nil {
+				z, err = s.slices(u)
+			} else {
+				z, err = s.loadSFZ(name)
+			}
 			if u.Voice && err == nil {
 				z = s.ownVoice(u.Chain, name, z)
 			}

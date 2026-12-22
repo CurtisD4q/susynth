@@ -238,11 +238,10 @@ type Engine struct {
 	keysAt    map[string]int64
 	// the tracks a song's section leaves out, and the change to it due at
 	// gateAt (chainfx.go)
-	gate, gateNext map[string]bool
-	gateAt         int64
-	gateSet        bool
-	byHand         []ChainNote            // notes played by hand, for the next block (LiveNote)
-	snapshots      map[string]MixSnapshot // mixes kept by name with the song (SetSnapshots)
+	gate      map[string]bool
+	gates     []gateChange           // to come, in order
+	byHand    []ChainNote            // notes played by hand, for the next block (LiveNote)
+	snapshots map[string]MixSnapshot // mixes kept by name with the song (SetSnapshots)
 	// a tempo that begins on a sample not yet made (SetBPMAt)
 	bpmNext float64
 	bpmAt   int64
@@ -936,11 +935,15 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		at := 0
 		needDown := int(math.Ceil(float64(max(t.gain, t.sendGain) / gainSlew)))
 		needUp := int(math.Ceil(float64(max(to, send) / gainSlew)))
-		pending := e.gateSet && e.gateAt-e.samples < int64(n)+int64(max(needDown, needUp))
+		var next gateChange
+		if len(e.gates) > 0 {
+			next = e.gates[0]
+		}
+		pending := len(e.gates) > 0 && next.at-e.samples < int64(n)+int64(max(needDown, needUp))
 		switch {
-		case gated[t.name] && pending && !e.gateNext[t.name]:
+		case gated[t.name] && pending && !next.silent[t.name]:
 			// back in at the next section: up by its first frame
-			at = int(max(0, e.gateAt-int64(needUp)-e.samples))
+			at = int(max(0, next.at-int64(needUp)-e.samples))
 		case gated[t.name]:
 			// not in the song's section playing: neither its sound nor
 			// what it sends to a bus is heard
@@ -950,10 +953,10 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 			}
 		case wasGated[t.name]:
 			at = max(0, gateFrom-needUp) // back in, in this block
-		case pending && e.gateNext[t.name]:
+		case pending && next.silent[t.name]:
 			// the next section leaves it out: silent by its first frame
 			to, send = 0, 0
-			at = int(max(0, e.gateAt-int64(needDown)-e.samples))
+			at = int(max(0, next.at-int64(needDown)-e.samples))
 		}
 		if !t.gainSet { // first heard now: from where it should be, not gliding there
 			t.gain, t.gainSet = to, true

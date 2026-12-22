@@ -180,3 +180,24 @@ func TestSlide(t *testing.T) {
 		t.Error("someone's own words")
 	}
 }
+
+func TestReadFitAndSlices(t *testing.T) {
+	for words, want := range map[string]Fit{
+		`fit \a 4 beats`:               {Name: "a", Beats: 4, Pull: 1},
+		`fit \a 8 beats tones to 8ths`: {Name: "a", Beats: 8, Tones: true, Grid: 0.5, Pull: 1},
+		`fit \a to 16ths at 60%`:       {Name: "a", Grid: 0.25, Pull: 0.6},
+		`fit \a 1.5 beats to triplets`: {Name: "a", Beats: 1.5, Grid: 1.0 / 3, Pull: 1},
+	} {
+		if got, ok := ReadFit(words); !ok || got != want {
+			t.Errorf("%s: %+v %v", words, got, ok)
+		}
+	}
+	for _, words := range []string{`fit \a`, `fit \a 4 beats to nowhere`, `fit in well`} {
+		if got, ok := ReadFit(words); ok {
+			t.Errorf("%s: %+v", words, got)
+		}
+	}
+	if s, ok := ReadSlices(`8 slices of \break`); !ok || s != (Slices{"break", 8}) {
+		t.Error(s, ok)
+	}
+}

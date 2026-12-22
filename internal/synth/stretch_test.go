@@ -24,7 +24,7 @@ func TestStretchTonesKeepsPitch(t *testing.T) {
 		src[i] = float32(0.5 * math.Sin(2*math.Pi*440*float64(i)/sr))
 	}
 	for _, secs := range []float64{0.5, 0.8, 1.5, 2.5} {
-		out := wsola([][]float32{src}, int(secs*sr), sr/25)[0]
+		out := wsola([][]float32{src}, int(secs*sr), sr/25, nil)[0]
 		if len(out) != int(secs*sr) {
 			t.Fatalf("%v s: %d frames", secs, len(out))
 		}
@@ -75,7 +75,10 @@ func TestStretchBeatsKeepsAttacks(t *testing.T) {
 		}
 	}
 	for _, secs := range []float64{0.6, 2} {
-		out := stretchBeats([][]float32{src, src}, int(secs*sr), sr)
+		out := func() [][]float32 {
+			cuts, outs := moves(onsets(src, sr), len(src), int(secs*sr), 0, 0)
+			return stretchBeats([][]float32{src, src}, cuts, outs, sr)
+		}()
 		if len(out) != 2 || len(out[0]) != int(secs*sr) {
 			t.Fatalf("%v s: shape", secs)
 		}
@@ -106,7 +109,7 @@ func TestStretchTo(t *testing.T) {
 	loop := drumLoop(PlayRate)
 	src := &Sample{Name: "loop", Rate: PlayRate, Data: append([]float32(nil), loop...), Right: append([]float32(nil), loop...)}
 	for _, beats := range []bool{true, false} {
-		s, err := StretchTo(src, 2*PlayRate, beats)
+		s, err := StretchTo(src, Retime{Frames: 2 * PlayRate, Tones: !beats})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -117,7 +120,89 @@ func TestStretchTo(t *testing.T) {
 	if src.Data[100] != loop[100] || len(src.Data) != len(loop) {
 		t.Error("the sample itself changed")
 	}
-	if _, err := StretchTo(&Sample{Rate: PlayRate}, 10, true); err == nil {
+	if _, err := StretchTo(&Sample{Rate: PlayRate}, Retime{Frames: 10}); err == nil {
 		t.Error("an empty sample was stretched")
+	}
+}
+
+// clicks is a sound a second long with a hit (a decaying ring of its own
+// pitch) at each of the times.
+func clicks(times ...float64) *Sample {
+	s := &Sample{Name: "clicks", Rate: PlayRate, Data: make([]float32, PlayRate)}
+	for k, at := range times {
+		from := int(at * PlayRate)
+		for i := from; i < len(s.Data); i++ {
+			t := float64(i-from) / PlayRate
+			s.Data[i] += float32(0.6 * math.Exp(-t*40) * math.Sin(2*math.Pi*float64(300+100*k)*t))
+		}
+	}
+	return s
+}
+
+// Hits played early and late are moved to the grid, or part of the way.
+func TestHitsGoToTheGrid(t *testing.T) {
+	src := clicks(0.02, 0.27, 0.47, 0.79)
+	for _, c := range []struct {
+		tones bool
+		pull  float64
+		want  []float64
+	}{
+		{false, 1, []float64{0, 0.25, 0.5, 0.75}},
+		{false, 0.5, []float64{0.01, 0.26, 0.485, 0.77}},
+		{true, 1, []float64{0, 0.25, 0.5, 0.75}},
+	} {
+		out, err := StretchTo(src, Retime{Frames: PlayRate, Tones: c.tones, Grid: PlayRate / 8, Pull: c.pull})
+		if err != nil {
+			t.Fatal(err)
+		}
+		at := hits(out.Data, PlayRate)
+		if len(at) != len(c.want) {
+			t.Errorf("%+v: hits at %v", c, at)
+			continue
+		}
+		for i, a := range at {
+			if got := float64(a) / PlayRate; math.Abs(got-c.want[i]) > 0.012 {
+				t.Errorf("%+v: hit %d at %.3f", c, i, got)
+			}
+		}
+	}
+}
+
+// A sample's slices, played one after another, are the sample again; a
+// note past the last comes round to the first.
+func TestSlices(t *testing.T) {
+	src := clicks(0.02, 0.27, 0.47, 0.79)
+	z, at := SliceSFZ(src, 0, 60)
+	defer DropSlices(z)
+	if len(at) != 4 || math.Abs(at[1]-0.27) > 0.006 {
+		t.Fatalf("hits at %v", at)
+	}
+	if a, b := z.Play(61, 1, 0)[0], z.Play(65, 1, 0)[0]; a.Word != b.Word || !a.OneShot || a.Speed != 1 {
+		t.Errorf("%+v and %+v", a, b)
+	}
+	eq, at := SliceSFZ(src, 8, 60)
+	defer DropSlices(eq)
+	if len(at) != 8 || at[3] != 0.375 {
+		t.Fatalf("equal: %v", at)
+	}
+	var again []float32
+	for i := range 8 {
+		n := eq.Play(float64(60+i), 1, 0)[0]
+		PreloadSample(n.Word)
+		v, err := New(n.Word, PlayRate, 0, 0, Params{Gain: 1, Speed: n.Speed, Start: n.Start, Finish: n.Finish}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range PlayRate / 8 {
+			l, _ := v.Next()
+			again = append(again, l)
+		}
+	}
+	scale := again[1500] / src.Data[1500]
+	for i := 0; i < PlayRate; i += 7 { // away from the seams, which fade
+		k := i % (PlayRate / 8)
+		if k > 100 && k < PlayRate/8-200 && math.Abs(float64(again[i]-scale*src.Data[i])) > 1e-3 {
+			t.Fatalf("frame %d: %v, want %v", i, again[i], scale*src.Data[i])
+		}
 	}
 }

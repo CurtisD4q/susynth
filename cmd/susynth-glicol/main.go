@@ -470,7 +470,7 @@ func check(args []string) int {
 				add(h.Line, "warning", h.Text)
 			}
 			for _, u := range glicol.Plugs(code) {
-				if u.Voice {
+				if u.Voice || u.Slices != nil {
 					continue // built in: its words are checked with the set's mistakes
 				}
 				if _, err := instruments.Resolve(u.Name); u.SFZ && err != nil && strings.Contains(err.Error(), "not installed") {
@@ -511,7 +511,7 @@ func check(args []string) int {
 			fmt.Fprintf(os.Stderr, "%s: warning: %s\n", at(line), text)
 		}
 		for _, u := range glicol.Plugs(code) { // an instrument to install: the set plays, but not as written
-			if !u.SFZ {
+			if !u.SFZ || u.Slices != nil {
 				continue
 			}
 			if _, err := instruments.Resolve(u.Name); err != nil && strings.Contains(err.Error(), "not installed") {

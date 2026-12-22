@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/susynth/susynth-glicol/internal/score"
 )
 
 // Glicol's language has no word for a plug-in, so a set says it in a
@@ -28,11 +30,12 @@ var plugLine = regexp.MustCompile(`^\s*//\s*(~?[A-Za-z][A-Za-z0-9_]*)\s+(plays|t
 // PlugUse is one plug-in a set names in such a comment.
 type PlugUse struct {
 	Chain  string
-	Effect bool   // through: an effect; plays: an instrument
-	Off    bool   // a through line that ends in off: the effect is bypassed
-	SFZ    bool   // plays sfz NAME: an SFZ instrument, on the built-in player
-	Voice  bool   // plays voice VOWELS…: the built-in singer (an SFZ too, made, not read)
-	Name   string // the plug-in, or the built-in effect
+	Effect bool          // through: an effect; plays: an instrument
+	Off    bool          // a through line that ends in off: the effect is bypassed
+	SFZ    bool          // plays sfz NAME: an SFZ instrument, on the built-in player
+	Voice  bool          // plays voice VOWELS…: the built-in singer (an SFZ too, made, not read)
+	Slices *score.Slices // plays slices of \NAME (an SFZ too, made, not read)
+	Name   string        // the plug-in, or the built-in effect
 	Preset string
 	Line   int // from 1
 	// Builtin is through one of the built-in effects (IsFX), with its
@@ -104,6 +107,8 @@ func (s *Set) readPlugs() {
 		}
 		if f := strings.Fields(u.Name); !u.Effect && len(f) > 0 && strings.EqualFold(f[0], "voice") {
 			u.SFZ, u.Voice = true, true // its name is its words: voice ah oo ee
+		} else if cut, ok := score.ReadSlices(u.Name); ok && !u.Effect {
+			u.SFZ, u.Slices = true, &cut
 		} else if rest, ok := strings.CutPrefix(u.Name, "sfz "); ok && !u.Effect {
 			u.SFZ, u.Name = true, strings.TrimSpace(rest)
 		} else if name, preset, ok := strings.Cut(u.Name, " preset "); ok {

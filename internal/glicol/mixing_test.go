@@ -99,7 +99,7 @@ func TestTakesAndFits(t *testing.T) {
 	if got := Takes(code); !reflect.DeepEqual(got, []Take{{Name: "take", Beats: 4, Line: 1}}) {
 		t.Errorf("%+v", got)
 	}
-	if got := Fits(code); !reflect.DeepEqual(got, []Fit{{"guitar", 2, false, 2}, {"vox", 8, true, 3}}) {
+	if got := Fits(code); !reflect.DeepEqual(got, []Fit{{Name: "guitar", Beats: 2, Pull: 1, Line: 2}, {Name: "vox", Beats: 8, Tones: true, Pull: 1, Line: 3}}) {
 		t.Errorf("%+v", got)
 	}
 	got := RenameSamples(code, map[string]string{"take": "take__r1", "guitar": "guitar__f2"})

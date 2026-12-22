@@ -3,6 +3,7 @@ package engine
 import (
 	"maps"
 	"math"
+	"slices"
 
 	"github.com/susynth/susynth-glicol/internal/plugin"
 	"github.com/susynth/susynth-glicol/internal/synth"
@@ -379,15 +380,23 @@ func (gr gainRamp) gain(i int) float32 {
 
 // SilenceFrom has the tracks named silent (nil: none silent) from sample
 // at of the engine's clock on, to the frame: the chains not in a song's
-// section. A later call before then takes its place.
+// section. A later call before then takes its place; one that is due, and
+// waits only for the next block, is kept.
 func (e *Engine) SilenceFrom(at int64, names map[string]bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if at <= e.samples {
-		e.gate, e.gateNext = names, nil
+		e.gate, e.gates = names, nil
 		return
 	}
-	e.gateNext, e.gateAt, e.gateSet = names, at, true
+	e.gates = slices.DeleteFunc(e.gates, func(g gateChange) bool { return g.at > e.samples })
+	e.gates = append(e.gates, gateChange{at, names})
+}
+
+// gateChange is the tracks silent from a sample on.
+type gateChange struct {
+	at     int64
+	silent map[string]bool
 }
 
 // gateFor is the tracks silenced in the block of n frames about to be
@@ -396,9 +405,9 @@ func (e *Engine) SilenceFrom(at int64, names map[string]bool) {
 // e.mu is held.
 func (e *Engine) gateFor(n int) (now, before map[string]bool, at int) {
 	before = e.gate
-	if e.gateSet && e.gateAt < e.samples+int64(n) {
-		e.gate, e.gateNext, e.gateSet = e.gateNext, nil, false
-		at = max(0, int(e.gateAt-e.samples))
+	if len(e.gates) > 0 && e.gates[0].at < e.samples+int64(n) {
+		at = max(0, int(e.gates[0].at-e.samples))
+		e.gate, e.gates = e.gates[0].silent, e.gates[1:]
 		for name := range e.gate {
 			if !before[name] {
 				e.endInstrumentNotes(name, at)
@@ -413,8 +422,10 @@ func (e *Engine) gateFor(n int) (now, before map[string]bool, at int) {
 // heard, so nothing it starts rings on into the section after. e.mu is
 // held.
 func (e *Engine) gatedAt(chain string, at int64) bool {
-	if e.gateSet && at >= e.gateAt {
-		return e.gateNext[chain]
+	for i := len(e.gates) - 1; i >= 0; i-- {
+		if at >= e.gates[i].at {
+			return e.gates[i].silent[chain]
+		}
 	}
 	return e.gate[chain]
 }

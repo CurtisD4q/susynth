@@ -1,6 +1,7 @@
 package live
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/score"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -79,19 +81,35 @@ func (s *Seq) prepareSamples(code string, asking bool) (string, []sample, []Note
 	}
 	bpm := s.Eng.BPM()
 	for _, f := range fits {
-		if _, rec := names[f.Name]; rec || f.Beats <= 0 || f.Beats > 64 {
+		take := s.takes[f.Name]
+		if _, rec := names[f.Name]; !rec {
+			take = nil
+		}
+		if take != nil && f.Beats == 0 {
+			f.Beats = take.beats
+		}
+		if f.Beats <= 0 || f.Beats > 64 || take != nil && take.data == nil {
 			continue
 		}
-		key := fmt.Sprintf("%g|%v|%.4f", f.Beats, f.Tones, bpm)
+		key := fmt.Sprintf("%g|%v|%g|%g|%.4f", f.Beats, f.Tones, f.Grid, f.Pull, bpm)
+		if take != nil {
+			key += "|" + take.data.name
+		}
 		fs, ok := s.fits[f.Name]
 		if !ok || fs.key != key {
-			src, err := synth.GlicolSample(f.Name)
+			var src *synth.Sample
+			var err error
+			if take != nil {
+				src = take.data.asSample()
+			} else {
+				src, err = synth.GlicolSample(f.Name)
+			}
 			if err != nil || src == nil || len(src.Data) == 0 {
 				notes = append(notes, Note{Kind: "err", Line: f.Line, Text: fmt.Sprintf("fit: there is no sample called \\%s", f.Name)})
 				continue
 			}
-			frames := int(math.Round(f.Beats * 60 / bpm * float64(src.Rate)))
-			st, err := synth.StretchTo(src, frames, !f.Tones)
+			beat := 60 / bpm * float64(src.Rate)
+			st, err := synth.StretchTo(src, synth.Retime{Frames: int(math.Round(f.Beats * beat)), Tones: f.Tones, Grid: f.Grid * beat, Pull: f.Pull})
 			if err != nil {
 				notes = append(notes, Note{Kind: "err", Line: f.Line, Text: "fit \\" + f.Name + ": " + err.Error()})
 				continue
@@ -106,6 +124,14 @@ func (s *Seq) prepareSamples(code string, asking bool) (string, []sample, []Note
 		}
 		names[f.Name] = fs.sm.name
 		extra = append(extra, fs.sm)
+	}
+	s.made = map[string]*sample{}
+	for name, as := range names {
+		for i := range extra {
+			if extra[i].name == as {
+				s.made[name] = &extra[i]
+			}
+		}
 	}
 	s.mu.Unlock()
 	return glicol.RenameSamples(code, names), extra, notes
@@ -172,4 +198,83 @@ func (s *Seq) takeRecordings() {
 	s.mu.Lock()
 	s.quiet = false
 	s.mu.Unlock()
+}
+
+// asSample is sm for the synth package to work on.
+func (sm *sample) asSample() *synth.Sample {
+	out := &synth.Sample{Name: sm.name, Rate: sm.rate, Data: sm.left, Right: sm.right}
+	if out.Right != nil && &out.Right[0] == &out.Data[0] {
+		out.Right = nil
+	}
+	return out
+}
+
+// slicedState is a chain's slices: of which version of which sample.
+type slicedState struct {
+	key string
+	z   *synth.SFZ
+}
+
+// sliced is the sample called name as the set has it now: recorded or
+// fitted, else as it is found; version tells one from another. A
+// recording not made yet is nil.
+func (s *Seq) sliced(name string) (src *synth.Sample, version string, err error) {
+	s.mu.Lock()
+	made := s.made[name]
+	s.mu.Unlock()
+	if made != nil {
+		if &made.left[0] == &silenceSample[0] {
+			return nil, made.name, nil
+		}
+		return made.asSample(), made.name, nil
+	}
+	src, err = synth.GlicolSample(name)
+	if err == nil && (src == nil || len(src.Data) == 0) {
+		err = errors.New(noSample(name))
+	}
+	return src, name, err
+}
+
+// slices is the instrument a chain that plays slices of a sample has. It
+// is made again when the sample is another, and says how many there are.
+func (s *Seq) slices(u glicol.PlugUse) (*synth.SFZ, error) {
+	src, version, err := s.sliced(u.Slices.Of)
+	if err != nil {
+		return nil, err
+	}
+	if src == nil || u.Slices.N > score.MaxSlices {
+		return &synth.SFZ{}, nil // silence, until it is recorded
+	}
+	key := fmt.Sprint(version, "|", u.Slices.N)
+	s.presetMu.Lock()
+	was, ok := s.cuts[u.Chain]
+	s.presetMu.Unlock()
+	if ok && was.key == key {
+		return was.z, nil
+	}
+	z, at := synth.SliceSFZ(src, u.Slices.N, score.SliceBase)
+	s.presetMu.Lock()
+	if s.cuts == nil {
+		s.cuts = map[string]slicedState{}
+	}
+	s.cuts[u.Chain] = slicedState{key, z}
+	s.presetMu.Unlock()
+	if ok {
+		synth.DropSlices(was.z)
+	}
+	last := score.SliceBase + len(at) - 1
+	said := fmt.Sprintf("%s: \\%s in %d slices, notes %d to %d", u.Chain, u.Slices.Of, len(at), score.SliceBase, last)
+	if u.Slices.N == 0 {
+		beats := float64(len(src.Data)) / float64(src.Rate) * s.Eng.BPM() / 60
+		said += "; as it is, they begin at beats"
+		for i, a := range at {
+			if i == 16 {
+				said += " …"
+				break
+			}
+			said += " " + strconv.FormatFloat(math.Round(a*beats*100)/100, 'f', -1, 64)
+		}
+	}
+	s.note(Note{Kind: "log", Line: u.Line, Text: said})
+	return z, nil
 }
