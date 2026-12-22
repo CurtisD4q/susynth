@@ -63,3 +63,17 @@ lead: seq 72 >> sawsynth 0.01 0.1`
 		t.Errorf("pad: %d notes: %v", n, at["pad"])
 	}
 }
+
+// What a set says of a chain's notes (vel) holds in a section in another
+// key, on a chain no line of the score shapes.
+func TestLevelsInAnotherKey(t *testing.T) {
+	played, _, _, err := Collect(engine.New(), "", "// bpm 240\n// section a 1 bars: all\n// section b 1 bars: all\n// b key +2\n// pad vel 127 64\npad: seq 99 60 >> sawsynth 0.01 0.1", 1.9)
+	if err != nil || len(played) != 4 {
+		t.Fatal(played, err)
+	}
+	for i, p := range played {
+		if want := []float64{1, 64.0 / 127}[i%2]; p.Level != want {
+			t.Errorf("note %d (%g) plays at %g, want %g", i, p.Note, p.Level, want)
+		}
+	}
+}

@@ -319,6 +319,23 @@ func (c *Scored) Fresh(was *Scored) bool {
 func (c *Scored) Steps(bpm float64) map[string]Steps {
 	s := Parse(c.Code)
 	all := s.steps(bpm)
+	if c.Key != 0 {
+		// the notes as the section's key has them, where they are written
+		if keyed, why := Keyed(c.Code, c.Key); why == "" {
+			moved := Parse(keyed).steps(bpm)
+			for name, st := range all {
+				to := moved[name].Steps
+				if len(to) != len(st.Steps) {
+					continue
+				}
+				st.Steps = slices.Clone(st.Steps)
+				for i := range to {
+					st.Steps[i].Note = to[i].Note
+				}
+				all[name] = st
+			}
+		}
+	}
 	if len(c.chains) == 0 {
 		return all
 	}
