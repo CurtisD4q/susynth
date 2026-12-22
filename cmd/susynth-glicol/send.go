@@ -39,7 +39,7 @@ func sendOSC(args []string, port int) int {
 		port, args = p, args[2:]
 	}
 	if len(args) == 0 || !strings.HasPrefix(args[0], "/") {
-		fmt.Fprintln(os.Stderr, "usage: susynth-glicol send [-port N] /address [arguments]\n  susynth-glicol send /midi/note 64 100\n  susynth-glicol send /midi/fader 2 80\n  susynth-glicol send /glicol/amp 0.2")
+		fmt.Fprintln(os.Stderr, "usage: susynth-glicol send [-port N] /address [arguments]\n  susynth-glicol send /midi/note 64 100\n  susynth-glicol send /midi/fader 2 80\n  susynth-glicol send /glicol/amp 0.2\n  susynth-glicol send /chain/bass/gain 4\n  susynth-glicol send /song/bpm 122")
 		return 2
 	}
 	conn, err := net.Dial("udp", fmt.Sprintf("127.0.0.1:%d", port))

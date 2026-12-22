@@ -2029,6 +2029,32 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
   /mixer/snapshot chorus   the mix goes to one kept by name (the Mixer's k)
   ```
 
+  And what the panels do, which writes the same line of the set the panel's key writes, as
+  one edit that `^Z` takes back, heard as any change is:
+
+  ```
+  /chain/bass/gain 4                    its gain, in dB (0 takes the line out)
+  /chain/bass/plays sfz piano           what plays its notes (own: Glicol's own sound)
+  /chain/bass/through reverb mix 0.2    an effect, after its others
+  /chain/bass/bypass reverb             that effect goes by, or comes back
+  /chain/bass/send hall 0.3             how much of it goes to a bus (0: none)
+  /chain/bass/duck kick 0.5             it makes room for a chain (off: no longer)
+  /chain/bass/arp up 16ths              its arpeggio (off)
+  /chain/bass/strum 20                  milliseconds between a chord's notes (0: off)
+  /chain/bass/follows roots             roots, chords or tones of the chords (off)
+  /chain/bass/slide 0.1                 beats each note glides (0: off)
+  /chain/bass/step 3 43                 its third step plays note 43 (0: a rest)
+  /song/bpm 122
+  /song/time 3/4
+  /song/chords Gm Eb Cm D               everywhere; /song/chords/chorus Cm D in a section
+  /song/drummer trap, busy 0.7          everywhere; /song/drummer/verse … in a section (off)
+  /sample/guitar/fit 8 beats to 16ths   as a fit line reads after the name (off)
+  /sample/guitar/slices chop            the chain chop plays its slices
+  ```
+
+  A message that cannot be done (no such chain, a gain past 24 dB) changes nothing and is said
+  on the message row.
+
   `susynth-glicol send` sends one message to the susynth-glicol that is running, from a shell
   or a script, with no other program: `susynth-glicol send /midi/note 64 100`, or
   `susynth-glicol send /glicol/amp 0.2` for a number in the code. So each control answers to
