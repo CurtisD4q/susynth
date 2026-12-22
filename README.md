@@ -109,6 +109,11 @@ once, so the first launch starts at once. After that, run `susynth-glicol` from 
 
 * **For everyone:** add `-s -- --system` after `sh` to install in `/usr/local`.
 * **A given release:** put `VERSION=1.0.0` before `sh`.
+* **The stem separator** is an optional add-on, in
+  [its own repository](https://github.com/CurtisD4q/susynth-stems). At a terminal, the
+  installer asks once whether you want it (y or n); `susynth-glicol stems install` adds it at any
+  time, with [uv](https://docs.astral.sh/uv/) or `pipx`. It is about 1 GB, or up to 6 GB with the
+  parts for an NVIDIA card.
 * **On Windows:** unpack the `windows-amd64` archive and put `susynth-glicol.exe` in a folder
   on your PATH. Only `render`, `check` and `midi` work there.
 
@@ -625,6 +630,11 @@ riff: seq 60 >> sp \guitar
 * **Free libraries:** `susynth-glicol samples packs` lists three free (CC0) libraries, and
   `susynth-glicol samples install tr808` downloads one: the TR-808 (13 MB), the Versilian
   Community Sample Library or VSCO 2's orchestral recordings.
+
+**Split a song.** With the stem separator added (see [Install](#install)),
+`susynth-glicol stems song.mp3` splits a song into drums, bass, vocals and the rest, on this
+computer, and puts them in the samples folder as `\song_drums`, `\song_bass`, `\song_vocals` and
+`\song_other`. `--only vocals` makes that stem and everything but it (`\song_no_vocals`).
 
 **Fit a sample to the tempo.** A loop recorded at another tempo can be stretched to a number
 of beats, keeping its pitch:

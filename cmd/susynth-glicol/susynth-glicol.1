@@ -120,6 +120,10 @@ Make a set of a MIDI file or a score file: what repeats becomes patterns and sec
 .BR export " \fB\-o\fR \fIout\fR \fIset.glicol\fR"
 Write a set, or a score file, as a MIDI file (\fIout\fR ends in .mid) or a score file (.score): the song through once, or 16 bars of a set with no sections.
 .TP
+.BR stems " [\fB\-\-only\fR \fIstem\fR] \fIsong\fR | \fBinstall\fR"
+Split a song into drums, bass, vocals and the rest, as WAV files in the samples folder. The
+separator is an add-on: \fBstems install\fR fetches it.
+.TP
 .BR web " [\fB\-o\fR \fIfile\fR] \fIset.glicol\fR"
 Print the set as glicol.org can play it: each chain that plays the built\-in voice written in Glicol's own nodes (a saw for each vowel through three low\-passes), and the tempo as ##setBPM. What is heard only in susynth\-glicol (plug\-ins, sections, buses) is named, line by line. The set is left as it is.
 .TP

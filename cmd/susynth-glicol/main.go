@@ -67,6 +67,8 @@ usage:
                                             may end in .glicol or .score
   susynth-glicol export -o OUT set.glicol   a set or a score file as OUT.mid, or as OUT.score: a song as
                                             plain lines that belong to no language
+  susynth-glicol stems [--only STEM] SONG   split a song into drums, bass, vocals and the rest, in the
+                                            samples folder (an add-on: stems install fetches it)
   susynth-glicol web [-o FILE] set.glicol   the set as glicol.org plays it: its tempo and its voices
                                             in Glicol's own words, and what is heard only here
   susynth-glicol convert set.glicol         write the set's sound file (set.sound: its mix and plug-in
@@ -159,6 +161,7 @@ func main() {
 	if ok, code := selfinstall.Handle(selfinstall.Program{Name: "susynth-glicol", Helpers: []string{"susynth-glicol-plughost"}, Man: manPage}, os.Args[1:], os.Stdout, os.Stderr); ok {
 		if code == 0 {
 			warmAfterInstall(os.Args[1:])
+			askForStems(os.Args[1:])
 		}
 		os.Exit(code)
 	}
@@ -194,6 +197,8 @@ func main() {
 			os.Exit(importCmd(args[1:]))
 		case "export":
 			os.Exit(exportCmd(args[1:]))
+		case "stems":
+			os.Exit(stemsCmd(args[1:]))
 		case "web":
 			os.Exit(webCmd(args[1:]))
 		case "convert":
