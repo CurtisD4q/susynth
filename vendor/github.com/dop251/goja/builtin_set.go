@@ -55,6 +55,9 @@ func (so *setObject) exportType() reflect.Type {
 }
 
 func (so *setObject) export(ctx *objectExportCtx) interface{} {
+	if v, exists := ctx.get(so.val); exists {
+		return v
+	}
 	a := make([]interface{}, so.m.size)
 	ctx.put(so.val, a)
 	iter := so.m.newIter()
@@ -503,13 +506,13 @@ func (r *Runtime) getSetRecord(value Value) *setRecord {
 	rawSize := nilSafe(o.self.getStr("size", nil))
 	// 3. Let numberSize be ? ToNumber(rawSize).
 	// 4. NOTE: If rawSize is undefined, then numberSize will be NaN.
-	numberSize := rawSize.ToNumber()
+	numberSize := toNumberValue(rawSize)
 	// 5. If numberSize is NaN, throw a TypeError exception.
 	if IsNaN(numberSize) {
 		panic(r.NewTypeError("size is NaN"))
 	}
 	// 6. Let intSize be ! ToIntegerOrInfinity(numberSize).
-	intSize := toInt(numberSize)
+	intSize := valueToIntClamp(numberSize)
 	// 7. If intSize < 0, throw a RangeError exception.
 	if intSize < 0 {
 		panic(r.newErrorf(r.getRangeError(), "Invalid size: %d", intSize))
@@ -565,7 +568,6 @@ func (r *Runtime) createSetProto(val *Object) objectImpl {
 	o.setOwnStr("size", &valueProperty{
 		getterFunc:   r.newNativeFunc(r.setProto_getSize, "get size", 0),
 		accessor:     true,
-		writable:     true,
 		configurable: true,
 	}, true)
 

@@ -168,14 +168,14 @@ To **build** from source:
 
 | What | Needed? | Details |
 |---|---|---|
-| Go | Yes | 1.25 or newer. Dependencies are vendored, so no internet is needed. |
+| Go | Yes | 1.26 or newer. Dependencies are vendored, so no internet is needed. |
 | Rust | No | The engine is built by CI and committed (`internal/glicolvm/glicol.wasm.gz`). Only to change the crate in `glicol/`. |
 | C compiler | No | The build uses `CGO_ENABLED=0`. |
 | make | Optional | For `make build`, `make dist` and `make test`; plain `go build` works too. |
 
 ### Build from source
 
-Needs Go 1.25 or newer. Every library is vendored, so nothing else is fetched:
+Needs Go 1.26 or newer. Every library is vendored, so nothing else is fetched:
 
 ```
 git clone https://github.com/CurtisD4q/susynth-glicol
@@ -2308,7 +2308,7 @@ Deleting the cache is safe: the engine is compiled again on the next launch.
 
 ### Build
 
-Needs Go 1.25+. Dependencies are vendored, so it builds offline. `make build` builds
+Needs Go 1.26+. Dependencies are vendored, so it builds offline. `make build` builds
 `susynth-glicol` and `susynth-glicol-plughost`; a release ships both, and `susynth-glicol
 install` puts both on the PATH, with the manual page (`cmd/susynth-glicol/susynth-glicol.1`,
 built into the program). A test keeps the page in step with the program's usage.

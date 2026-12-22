@@ -3,13 +3,11 @@ package goja
 import (
 	"hash/maphash"
 	"io"
-	"math"
 	"reflect"
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/dop251/goja/parser"
 	"github.com/dop251/goja/unistring"
 )
 
@@ -39,7 +37,7 @@ func (i *importedString) ensureScanned() {
 func (i *importedString) ToInteger() int64 {
 	i.ensureScanned()
 	if i.u != nil {
-		return 0
+		return i.u.ToInteger()
 	}
 	return asciiString(i.s).ToInteger()
 }
@@ -67,7 +65,7 @@ func (i *importedString) String() string {
 func (i *importedString) ToFloat() float64 {
 	i.ensureScanned()
 	if i.u != nil {
-		return math.NaN()
+		return i.u.ToFloat()
 	}
 	return asciiString(i.s).ToFloat()
 }
@@ -117,6 +115,8 @@ func (i *importedString) StrictEquals(other Value) bool {
 		}
 	case *importedString:
 		return i.s == otherStr.s
+	case *concatString:
+		return i.StrictEquals(otherStr.flatten())
 	}
 	return false
 }
@@ -130,11 +130,7 @@ func (i *importedString) ExportType() reflect.Type {
 }
 
 func (i *importedString) baseObject(r *Runtime) *Object {
-	i.ensureScanned()
-	if i.u != nil {
-		return i.u.baseObject(r)
-	}
-	return asciiString(i.s).baseObject(r)
+	return r.baseObjectNonObject(i)
 }
 
 func (i *importedString) hash(hasher *maphash.Hash) uint64 {
@@ -289,7 +285,10 @@ func (i *importedString) lastIndex(v String, pos int) int {
 func (i *importedString) toLower() String {
 	i.ensureScanned()
 	if i.u != nil {
-		return toLower(i.s)
+		var b StringBuilder
+		b.Grow(len(i.s))
+		toLower(i.s, &b)
+		return b.String()
 	}
 	return asciiString(i.s).toLower()
 }
@@ -297,11 +296,14 @@ func (i *importedString) toLower() String {
 func (i *importedString) toUpper() String {
 	i.ensureScanned()
 	if i.u != nil {
-		return toUpper(i.s)
+		var b StringBuilder
+		b.Grow(len(i.s))
+		toUpper(i.s, &b)
+		return b.String()
 	}
 	return asciiString(i.s).toUpper()
 }
 
 func (i *importedString) toTrimmedUTF8() string {
-	return strings.Trim(i.s, parser.WhitespaceChars)
+	return strings.Trim(i.s, WhitespaceChars)
 }

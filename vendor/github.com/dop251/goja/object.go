@@ -165,6 +165,14 @@ type objectImpl interface {
 	getOwnPropIdx(valueInt) Value
 	getOwnPropSym(*Symbol) Value
 
+	// hasAndGetStr combines HasProperty and Get for a string property. It returns (value, true)
+	// if the property exists and (nil, false) otherwise, the same as
+	//   hasPropertyStr(name) && getStr(name, receiver)
+	// but may fuse the two into a single lookup when doing so cannot cause observable effects.
+	// The receiver has the same meaning as in getStr: if nil, the property accessor (if any) is
+	// called with the object where the property is found.
+	hasAndGetStr(name unistring.String, receiver Value) (Value, bool)
+
 	setOwnStr(p unistring.String, v Value, throw bool) bool
 	setOwnIdx(p valueInt, v Value, throw bool) bool
 	setOwnSym(p *Symbol, v Value, throw bool) bool
@@ -218,19 +226,22 @@ type objectImpl interface {
 }
 
 type baseObject struct {
-	class      string
-	val        *Object
-	prototype  *Object
-	extensible bool
+	val       *Object
+	prototype *Object
 
-	values    map[unistring.String]Value
-	propNames []unistring.String
-
-	lastSortedPropLen, idxPropCount int
+	values map[unistring.String]Value
 
 	symValues *orderedMap
 
 	privateElements map[*privateEnvType]*privateElements
+
+	propNames []unistring.String
+
+	class string
+
+	lastSortedPropLen, idxPropCount int
+
+	extensible bool
 }
 
 type guardedObject struct {
@@ -251,6 +262,12 @@ func (o *primitiveValueObject) exportType() reflect.Type {
 	return o.pValue.ExportType()
 }
 
+// FunctionCall represents a call to a JavaScript function.
+//
+// This is never nil: when there is no receiver it is set to undefined.
+// Arguments never contain nil values; values obtained from property reads or
+// supplied by the caller are normalised to undefined. The same applies to
+// ConstructorCall.
 type FunctionCall struct {
 	This      Value
 	Arguments []Value
@@ -277,7 +294,6 @@ func (f ConstructorCall) Argument(idx int) Value {
 }
 
 func (o *baseObject) init() {
-	o.values = make(map[unistring.String]Value)
 }
 
 func (o *baseObject) className() string {
@@ -369,6 +385,61 @@ func (o *baseObject) getStr(name unistring.String, receiver Value) Value {
 		return prop.get(receiver)
 	}
 	return prop
+}
+
+func (o *baseObject) hasAndGetStr(name unistring.String, receiver Value) (Value, bool) {
+	prop := o.values[name]
+	if prop != nil {
+		if vp, ok := prop.(*valueProperty); ok {
+			if vp.getterFunc == nil {
+				// own data property: reading it is not observable and implies HasProperty.
+				return nilSafe(vp.value), true
+			}
+			// accessor: Get may run user code, with the same receiver semantics as getStr
+			if receiver == nil {
+				receiver = o.val
+			}
+			return vp.get(receiver), true
+		}
+		return prop, true
+	}
+	// own property is absent: walk the prototype chain, fusing has+get per level.
+	// The recursion must go through o.prototype.self so that overrides in embedding types
+	// (e.g. lazily materialising objects) are correctly dispatched. Note, the receiver is
+	// substituted at the first hop, mirroring getStr's prototype walk.
+	if o.prototype != nil {
+		if receiver == nil {
+			receiver = o.val
+		}
+		return o.prototype.self.hasAndGetStr(name, receiver)
+	}
+	return nil, false
+}
+
+// hasAndGetOwnStr implements the hasAndGetStr fast path for objects whose own property lookup must
+// go through their getOwnPropStr override (e.g. properties served from Go structures, recomputed
+// properties such as array 'length', or lazily materialised properties).
+// own must be the result of o.getOwnPropStr(name).
+func (o *baseObject) hasAndGetOwnStr(name unistring.String, own Value, receiver Value) (Value, bool) {
+	if own != nil {
+		if vp, ok := own.(*valueProperty); ok {
+			if vp.getterFunc == nil {
+				return nilSafe(vp.value), true
+			}
+			if receiver == nil {
+				receiver = o.val
+			}
+			return vp.get(receiver), true
+		}
+		return own, true
+	}
+	if o.prototype != nil {
+		if receiver == nil {
+			receiver = o.val
+		}
+		return o.prototype.self.hasAndGetStr(name, receiver)
+	}
+	return nil, false
 }
 
 func (o *baseObject) getOwnPropIdx(idx valueInt) Value {
@@ -498,6 +569,7 @@ func (o *baseObject) setOwnStr(name unistring.String, val Value, throw bool) boo
 			o.val.runtime.typeErrorResult(throw, "Cannot add property %s, object is not extensible", name)
 			return false
 		} else {
+			o._prepareValues()
 			o.values[name] = val
 			names := copyNamesIfNeeded(o.propNames, 1)
 			o.propNames = append(names, name)
@@ -512,6 +584,7 @@ func (o *baseObject) setOwnStr(name unistring.String, val Value, throw bool) boo
 			prop.set(o.val, val)
 		}
 	} else {
+		o._prepareValues()
 		o.values[name] = val
 	}
 	return true
@@ -636,7 +709,7 @@ func (o *baseObject) setForeignSym(name *Symbol, val, receiver Value, throw bool
 		}
 	} else {
 		if proto := o.prototype; proto != nil {
-			if receiver != o.val {
+			if receiver != proto {
 				return proto.self.setForeignSym(name, val, receiver, throw)
 			}
 			return proto.self.setOwnSym(name, val, throw), true
@@ -755,19 +828,35 @@ func (o *baseObject) _defineOwnProperty(name unistring.String, getName func() un
 	}
 
 	if descr.Value != nil || descr.Writable != FLAG_NOT_SET {
+		if existing.accessor {
+			// Replace an accessor property with a data property. Missing [[Value]]
+			// and [[Writable]] fields default to undefined and false respectively.
+			existing.getterFunc = nil
+			existing.setterFunc = nil
+			if descr.Value == nil {
+				existing.value = nil
+			}
+			existing.writable = descr.Writable.Bool()
+		}
 		existing.accessor = false
 	}
 
-	if descr.Getter != nil {
-		existing.getterFunc = propGetter(o.val, descr.Getter, o.val.runtime)
+	if descr.Getter != nil || descr.Setter != nil {
+		if !existing.accessor {
+			// Replace a data property with an accessor property. Missing [[Get]]
+			// and [[Set]] fields default to undefined.
+			existing.getterFunc = nil
+			existing.setterFunc = nil
+		}
+		if descr.Getter != nil {
+			existing.getterFunc = propGetter(o.val, descr.Getter, o.val.runtime)
+		}
+		if descr.Setter != nil {
+			existing.setterFunc = propSetter(o.val, descr.Setter, o.val.runtime)
+		}
 		existing.value = nil
 		existing.accessor = true
-	}
-
-	if descr.Setter != nil {
-		existing.setterFunc = propSetter(o.val, descr.Setter, o.val.runtime)
-		existing.value = nil
-		existing.accessor = true
+		existing.writable = false
 	}
 
 	if !existing.accessor && existing.value == nil {
@@ -780,6 +869,7 @@ func (o *baseObject) _defineOwnProperty(name unistring.String, getName func() un
 func (o *baseObject) defineOwnPropertyStr(name unistring.String, descr PropertyDescriptor, throw bool) bool {
 	existingVal := o.values[name]
 	if v, ok := o._defineOwnProperty(name, nil, existingVal, descr, throw); ok {
+		o._prepareValues()
 		o.values[name] = v
 		if existingVal == nil {
 			names := copyNamesIfNeeded(o.propNames, 1)
@@ -809,12 +899,19 @@ func (o *baseObject) defineOwnPropertySym(s *Symbol, descr PropertyDescriptor, t
 	return false
 }
 
+func (o *baseObject) _prepareValues() {
+	if o.values == nil {
+		o.values = make(map[unistring.String]Value)
+	}
+}
+
 func (o *baseObject) _put(name unistring.String, v Value) {
 	if _, exists := o.values[name]; !exists {
 		names := copyNamesIfNeeded(o.propNames, 1)
 		o.propNames = append(names, name)
 	}
 
+	o._prepareValues()
 	o.values[name] = v
 }
 
@@ -1194,6 +1291,14 @@ func (i *recursivePropIter) next() (propIterItem, iterNextFunc) {
 		name := item.name.string()
 		if _, exists := i.seen[name]; !exists {
 			i.seen[name] = struct{}{}
+			if item.enumerable == _ENUM_UNKNOWN && item.value == nil {
+				// Resolve the property on the object the key came from (which may be
+				// a prototype), not on the object being enumerated.
+				item.value = i.o.getOwnPropStr(name)
+				if item.value == nil {
+					continue
+				}
+			}
 			return item, i.next
 		}
 	}
@@ -1304,15 +1409,17 @@ func (i *objectSymbolIter) next() (propIterItem, iterNextFunc) {
 	return propIterItem{}, nil
 }
 
+func (o *baseObject) _iterStop() (propIterItem, iterNextFunc) {
+	return propIterItem{}, nil
+}
+
 func (o *baseObject) iterateSymbols() iterNextFunc {
 	if o.symValues != nil {
 		return (&objectSymbolIter{
 			iter: o.symValues.newIter(),
 		}).next
 	}
-	return func() (propIterItem, iterNextFunc) {
-		return propIterItem{}, nil
-	}
+	return o._iterStop
 }
 
 type objectAllPropIter struct {
