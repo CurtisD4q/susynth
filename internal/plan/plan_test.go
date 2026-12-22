@@ -256,7 +256,7 @@ func TestTheLongestPlanIsQuick(t *testing.T) {
 	}
 	at := time.Now()
 	Read(b.String())
-	if d := time.Since(at); d > 3*time.Second {
+	if d := time.Since(at); d > 30*time.Second { // half a second here; many times that under the race detector
 		t.Errorf("it took %v", d)
 	}
 	t.Log(time.Since(at))
