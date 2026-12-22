@@ -190,6 +190,7 @@ type App struct {
 	status    string    // the message row; it does not expire
 	statusErr bool
 	statusAt  time.Time
+	editN     int // how many times the code has been changed: what poll draws for
 
 	prompt   *prompt
 	awaiting string // "mute", "solo" or "stop" while a track number is expected; "view" while a page's number is (Alt+v)
@@ -702,6 +703,7 @@ func (a *App) copySelection(cut bool) {
 }
 
 func (a *App) edited() {
+	a.editN++
 	a.dirty = true
 	lines := a.ed.Lines()
 	if a.lineSnap != nil && len(lines) != len(a.lineSnap) {

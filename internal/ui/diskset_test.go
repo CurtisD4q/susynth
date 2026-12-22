@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/susynth/susynth-glicol/internal/live"
 	"os"
 	"path/filepath"
 	"strings"
@@ -70,5 +71,47 @@ func TestASetChangedOnDiskIsTakenIn(t *testing.T) {
 	poll()
 	if asked() || strings.Contains(lastSaid(a), "taken in") {
 		t.Errorf("its own save was taken for a change: %q", lastSaid(a))
+	}
+}
+
+// While nothing on the screen moves by itself it is drawn a few times a
+// second, not at the frame rate; a message, or a change to the code, is
+// drawn at once.
+func TestAnIdleScreenIsDrawnSeldom(t *testing.T) {
+	a := testApp()
+	a.eng.Stop() // the test app starts playing
+	a.audioFail = make(chan error, 1)
+	a.seq = live.New(a.eng, engineCache)
+	defer a.seq.Close()
+	<-a.seq.Ready()
+	s := a.screen(pagePlay)
+	if a.poll(s) || s.Every != idleEvery {
+		t.Errorf("idle: drawn every %v", s.Every)
+	}
+	a.say("hello", false)
+	if a.poll(s) {
+		t.Error("a message said before the poll is drawn by its key, not again")
+	}
+	a.laterMsgs = make(chan laterMsg, 2)
+	a.later("done", false)
+	if !a.poll(s) {
+		t.Error("a message from a background job is not drawn")
+	}
+	a.learning = "track:bass"
+	if !a.poll(s) || s.Every != a.frameEvery() {
+		t.Errorf("waiting for a knob: drawn every %v", s.Every)
+	}
+}
+
+// A set that plays is drawn at the frame rate.
+func TestAPlayingScreenIsDrawnAtTheFrameRate(t *testing.T) {
+	a := testApp()
+	a.audioFail = make(chan error, 1)
+	a.seq = live.New(a.eng, engineCache)
+	defer a.seq.Close()
+	<-a.seq.Ready()
+	s := a.screen(pagePlay)
+	if !a.poll(s) || s.Every != a.frameEvery() {
+		t.Errorf("playing: drawn every %v", s.Every)
 	}
 }

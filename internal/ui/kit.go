@@ -64,13 +64,9 @@ func (a *App) app() *mint.App {
 // screen is page p as a Mint screen. Opening it makes it the page shown.
 func (a *App) screen(p page) *mint.Screen {
 	a.setPage(p)
-	hz := a.cfg.FrameHz
-	if hz <= 0 {
-		hz = 30
-	}
 	s := &mint.Screen{
 		Boxed: true,
-		Every: time.Second / time.Duration(hz),
+		Every: a.frameEvery(),
 		Grab:  a.grab,
 		Poll:  a.poll,
 		Hints: a.hints(p),
@@ -318,7 +314,23 @@ func mintMoves(k key) bool {
 
 // poll runs before each frame: what Glicol said, a failed audio output, and
 // the viewer windows.
-func (a *App) poll(*mint.Screen) bool {
+func (a *App) poll(s *mint.Screen) bool {
+	said, edits := a.statusAt, a.editN
+	defer func() {
+		// while nothing on the screen moves by itself it is drawn a few
+		// times a second, not at the frame rate: about a quarter less of
+		// the processor for an idle editor (the rest is the engine's and
+		// the output's clocks, which go on)
+		if s != nil {
+			s.Every = idleEvery
+			if a.moving() {
+				s.Every = a.frameEvery()
+			}
+		}
+	}()
+	changed := func() bool { // something was said, or the set was changed for the person
+		return !a.statusAt.Equal(said) || a.editN != edits
+	}
 	select {
 	case err := <-a.audioFail:
 		a.say("audio output stopped ("+err.Error()+") — switched to silent; Alt+a picks another", true)
@@ -336,7 +348,44 @@ func (a *App) poll(*mint.Screen) bool {
 		a.seq.StopOld()
 		a.say("the old set has faded out and stopped", false)
 	}
-	return true
+	return a.moving() || changed()
+}
+
+// idleEvery is how often the screen is drawn while nothing on it moves by
+// itself: often enough for a message to clear and a plug-in's state to
+// show, seldom enough to cost little.
+const idleEvery = 250 * time.Millisecond
+
+// frameEvery is how often the screen is drawn while it moves.
+func (a *App) frameEvery() time.Duration {
+	hz := a.cfg.FrameHz
+	if hz <= 0 {
+		hz = 30
+	}
+	return time.Second / time.Duration(hz)
+}
+
+// quietPeak is the level under which a meter is at rest.
+const quietPeak = 1e-4
+
+// moving reports whether something on the screen moves by itself, and so
+// is drawn at the frame rate: the set playing, a sound still ringing (a
+// meter falling, a preview), a recording's clock, Glicol or a plug-in
+// still starting, a tap test, a drag, or a knob being learnt.
+func (a *App) moving() bool {
+	if a.tap != nil || a.ms.drag != nil || a.learning != "" || (a.seq != nil && a.seq.Waiting()) {
+		return true
+	}
+	v := a.eng.Snapshot()
+	if v.Playing || v.Recording || v.Voices > 0 || v.Pending > 0 || v.Master.Peak > quietPeak {
+		return true
+	}
+	for _, t := range v.Tracks {
+		if t.Meter.Peak > quietPeak || (t.Old && t.Fade < 1) {
+			return true
+		}
+	}
+	return false
 }
 
 // context is the set being worked on, after the page's name in the
