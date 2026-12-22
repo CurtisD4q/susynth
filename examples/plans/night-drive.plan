@@ -1,0 +1,42 @@
+# The plan of a song, as an agent would write it from one sentence.
+# Read it with: susynth-glicol plan examples/plans/night-drive.plan
+
+title: Night Drive
+idea: a late-night drive, sad but hopeful, 92 bpm, with a deep bass, soft sad keys, and a glassy lead that comes in for the chorus. no hi-hats
+tempo: 92
+key: F minor                        (guess: "sad but hopeful")
+swing: 54%                          (guess: "late-night")
+order: verse chorus verse chorus    (guess: not given)
+avoid: hat
+
+section verse 8 bars                (guess: not given)
+  parts: bass keys
+  chords: Fm9 Dbmaj7 Abadd9 Eb      (guess: "sad but hopeful")
+  level: -6 dB                      (guess: "comes in for the chorus")
+  out: keys for the last beat       (guess: "comes in for the chorus")
+
+section chorus 8 bars               (guess: not given)
+  parts: bass keys lead
+  chords: Dbmaj7 Eb Fm7 Ab          (guess: "hopeful")
+  bass rhythm: R _ R _ R _ 5 _      (guess: "drive")
+  keys sound: triangle, mellow, attack 5 ms, decay 900 ms, reverb 25%   (guess: "hopeful")
+
+part bass
+  sound: sine, deep, drive 15%      (guess: "deep")
+  range: C1 to C2                   (guess: "deep")
+  rhythm: R _ _ _ _ R _ 5           (guess: "late-night")
+  length: 80%                       (guess: "deep")
+  slide: 0.1 beats                  (guess: "late-night drive")
+
+part keys
+  sound: triangle, warm, attack 5 ms, decay 900 ms, reverb 25%          (guess: "soft sad keys")
+  range: C3 to C5                   (guess: "soft sad keys")
+  rhythm: x _ _ _ _ _ x _           (guess: "late-night")
+  notes: chords                     (guess: "soft sad keys")
+
+part lead
+  sound: bell, glassy, echo 20%, echo time 3/4 beats                    (guess: "glassy")
+  range: C5 to C6                   (guess: "glassy")
+  notes: motif headlights           (guess: "hopeful")
+
+motif headlights: _ _ C5 _ Eb5 _ F5 - | - _ Eb5 _ _ _ _ _ | _ _ C5 _ Eb5 _ Ab5 - | - _ G5 _ F5 _ _ _   (guess: "hopeful")

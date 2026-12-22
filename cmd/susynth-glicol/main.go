@@ -87,6 +87,10 @@ usage:
                                             -name keys, -hits "x _ _ x _ _ x _")
   susynth-glicol vary [-w] set.glicol       write each // NAME every N: line into its chain: a seq of N
                                             bars, that bar last; -w writes it into the set
+  susynth-glicol plan [-json] song.plan     read the plan of a song: what is wrong or missing in it, each with
+                                            its fix, and what in it was guessed
+  susynth-glicol plan format                how to write one
+  susynth-glicol plan words [-json] [WORD]  what each word for a sound, a mood or a style means, exactly
   susynth-glicol guide                      how to make a song from a shell: the steps, the lines a set
                                             can have, the level each part sits at, and what trips people up
   susynth-glicol instruments                list free SFZ instruments that can be downloaded
@@ -210,6 +214,8 @@ func main() {
 			os.Exit(chordsCmd(args[1:]))
 		case "vary":
 			os.Exit(varyCmd(args[1:]))
+		case "plan":
+			os.Exit(planCmd(args[1:]))
 		case "guide":
 			fmt.Print(guideText)
 			os.Exit(0)

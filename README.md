@@ -458,6 +458,39 @@ work that used to need a script:
 `render` with no `-seconds` renders a song's sections once through and 4 seconds more, and
 `render -json` says what it wrote (loudness, each plug-in, each track's level) as JSON.
 
+**From an idea: a plan.** Before a set there can be a plan: what was asked for, written so that
+nothing in it can be read two ways, by you or by an AI agent. `susynth-glicol plan song.plan`
+reads one, and says every mistake and everything missing with its line and its fix; it makes no
+set yet.
+
+```
+tempo: 92
+key: F minor                          (guess: "sad but hopeful")
+
+section verse 8 bars
+  parts: bass
+  chords: Fm9 Dbmaj7 Abadd9 Eb
+
+part bass
+  sound: sine, deep, drive 15%
+  range: C1 to C2
+  rhythm: R _ _ _ _ R _ 5
+  length: 80%
+```
+
+* **Nothing is made up by the program.** What a plan does not say is not in the song, and a part
+  that cannot play without something is refused with what it lacks. Whoever writes the plan
+  fills in what was only vaguely said, and marks each such line with the words it was guessed
+  from; the marks are listed, so what was asked for and what was not can be told apart.
+* **Each word has one meaning, in numbers.** `warm` is a high cut at 1200 Hz; `glassy` is an
+  attack of 2 ms, a decay of 1.2 s, a low cut at 500 Hz and 30% of it sent to a large reverb.
+  `susynth-glicol plan words` lists them all; a number said beside a word wins over it, and two
+  words that disagree are a mistake.
+* **What can be checked is checked:** a range without a note its chords ask for, a tune outside
+  its part's range, a part the plan said to avoid.
+* `susynth-glicol plan format` says how a plan is written, `-json` gives all of it to a program,
+  and `examples/plans` has two whole ones.
+
 **A plug-in that goes wrong.** A plug-in whose output is not sound (samples that are not numbers,
 or far past full scale) used to silence the whole mix. Those samples are now made silent for
 that plug-in alone, and the render names it in a warning. A `plays` or `through` line that ends
@@ -2430,7 +2463,8 @@ run with the ordinary tests: `go test ./internal/glicol -fuzz FuzzReadingAnyText
 `FuzzExplain`), `./internal/music -fuzz FuzzWhatIsTyped`, `./internal/osc -fuzz FuzzParse`,
 `./internal/link -fuzz FuzzDecode`, `./internal/plugin/vst3 -fuzz FuzzParsePreset`,
 `./internal/midi -fuzz FuzzReadSMF`, `./internal/score -fuzz FuzzReadDoc`,
-`./internal/synth -fuzz FuzzSoundFiles`, `./internal/songpack -fuzz FuzzOpen`. Every kind of line a
+`./internal/synth -fuzz FuzzSoundFiles`, `./internal/songpack -fuzz FuzzOpen`,
+`./internal/plan -fuzz FuzzRead`. Every kind of line a
 set can have says where in the editor it is changed without typing it, or why it is typed
 (`internal/ui/controls.go`), and a test fails for one that does not.
 

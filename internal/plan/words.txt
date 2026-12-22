@@ -1,0 +1,85 @@
+# What each word in a plan means. One meaning each: a sound is what makes the
+# note, a word is settings for it. Moods and styles are never read by compose:
+# they are what an agent goes by when it has to guess, and marks as a guess.
+
+sound sine = synth sine | a pure tone, no edge at all; sub bass, soft tones
+sound triangle = synth triangle | soft and hollow; mellow bass, simple keys
+sound square = synth square | hollow and reedy; chip leads, organ-like chords
+sound saw = synth saw | full and buzzy; bass, leads and pads once its highs are cut
+sound bell = synth bell | a struck metal tone (FM), bright at first and pure after
+sound noise = synth noise | hiss with no pitch; risers, wind, shakers
+sound voice = voice | one singer, on a vowel
+sound choir = voice choir | four singers a little apart
+sound 808 kick = sample 808bd | deep and round, rings on
+sound club kick = sample clubkick | hard and short
+sound 808 snare = sample 808sd | thin and snappy
+sound snare = sample snare1 | a fuller snare
+sound clap = sample 808clap | an electronic clap
+sound closed hat = sample 808ch | a short tick
+sound open hat = sample 808oh | a long tsss
+sound ride = sample ride | a cymbal that keeps time
+sound crash = sample crash | a cymbal that marks a new section
+sound low tom = sample 808lt | a low electronic tom
+sound high tom = sample 808ht | a high electronic tom
+sound cowbell = sample cb | an electronic cowbell
+
+# how it begins and ends
+word plucked = attack 2 ms, decay 250 ms | begins at once, gone quickly
+word punchy = attack 1 ms, decay 150 ms | begins at once, very short
+word short = decay 120 ms | gone almost at once
+word ringing = decay 1.5 s | rings on after it is struck
+word swelling = attack 1 s, decay 4 s | fades in over a second
+word soft = attack 40 ms, high cut 2000 Hz | no edge where it begins, no bite
+
+# how bright it is
+word dark = high cut 600 Hz | only its lows and low middle
+word warm = high cut 1200 Hz | round, no fizz
+word mellow = high cut 2500 Hz | clear, not sharp
+word bright = low cut 150 Hz, high cut 9000 Hz | highs left in, no rumble
+word muffled = high cut 300 Hz | as if from another room
+word deep = low cut 25 Hz, high cut 200 Hz | nothing but the bottom
+word thin = low cut 500 Hz | no body, sits over the rest
+word airy = low cut 1000 Hz, reverb 35% | mostly breath and space
+
+# its edge
+word clean = drive 0% | no distortion
+word gritty = drive 30% | some distortion
+word dirty = drive 60% | a lot of distortion
+word squelchy = high cut 700 Hz, resonance 60% | the filter rings, as an acid bass does
+
+# its width and space
+word dry = reverb 0%, echo 0% | no space round it
+word close = reverb 8% | a small room
+word roomy = reverb 20%, room 50% | a medium room
+word distant = high cut 1800 Hz, reverb 60%, room 90% | far off in a hall
+word dreamy = attack 60 ms, reverb 45%, room 85%, echo 20%, echo time 3/4 beats | soft, with a long tail
+word dubby = echo 40%, echo time 3/4 beats, reverb 15% | repeats that fall behind the beat
+word wide = detune 12 cents | two copies a little out of tune, left and right
+word lush = detune 9 cents, reverb 30%, room 70% | wide, with a hall behind
+word glassy = attack 2 ms, decay 1.2 s, low cut 500 Hz, reverb 30%, room 70% | thin, clear, rings on
+
+mood sad = tempo 60 to 92, a minor key | falling melodies, long notes, few parts, dark or warm sounds
+mood hopeful = tempo 80 to 125, a major key, or a minor one that leans on its major chords | rising melodies, a part added in each section
+mood dark = tempo 65 to 145, minor or phrygian | low ranges, dark sounds, space between notes
+mood angry = tempo 130 to 175, minor or phrygian | dirty sounds, short notes, busy drums
+mood happy = tempo 100 to 130, a major key | bright sounds, bouncing rhythms
+mood calm = tempo 60 to 85, major or dorian | swelling sounds, no kick or a soft one, few changes
+mood tense = tempo 90 to 140, minor or harmonic minor | one note held or repeated, clashing chords, no rest
+mood nostalgic = tempo 70 to 100, maj7 and m7 chords | mellow or muffled sounds, a slow swing
+mood epic = tempo 80 to 140, a minor key | wide sounds, big jumps in level between sections
+mood dreamy = tempo 65 to 110, maj7 and add9 chords | dreamy or lush sounds, slow changes
+
+style afrobeats = tempo 98 to 112, parts kick snare hat perc bass keys | drummer afrobeats; the bass answers the kick
+style boombap = tempo 82 to 96, parts kick snare hat bass keys | drummer boombap; swing 56 to 62
+style dnb = tempo 170 to 178, parts kick snare hat bass pad | drummer dnb; the bass plays at half the drums' speed
+style drill = tempo 138 to 146, parts kick snare hat bass keys | drummer drill; the bass slides between notes
+style funk = tempo 96 to 118, parts kick snare hat bass keys | drummer funk; short notes between the beats
+style garage = tempo 128 to 136, parts kick snare hat bass keys | drummer garage; swing 58 to 66
+style halftime = tempo 130 to 172, parts kick snare hat bass | drummer halftime; one snare a bar
+style house = tempo 118 to 128, parts kick clap openhat bass keys | drummer house; a kick on every beat
+style lofi = tempo 68 to 90, parts kick snare hat bass keys | drummer lofi; swing 55 to 62; mellow or muffled sounds
+style reggaeton = tempo 88 to 100, parts kick snare hat bass keys | drummer reggaeton
+style rock = tempo 105 to 150, parts kick snare hat bass lead | drummer rock; dirty leads
+style techno = tempo 126 to 140, parts kick clap hat bass stab | drummer techno; few notes, slow changes
+style trap = tempo 130 to 160, parts kick snare hat bass keys | drummer trap; the bass is long and deep
+style ambient = tempo 60 to 90, parts pad bell | no drums; swelling sounds, a chord for two bars or more

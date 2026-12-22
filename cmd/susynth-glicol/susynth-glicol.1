@@ -109,6 +109,18 @@ Play a set live for a while, as the editor would, and report how safely: how lon
 each block took against the time it had, dropouts, how long Glicol took, and
 whether it failed.
 .TP
+.BI "plan [\-json] " song.plan
+Read the plan of a song: its tempo, key, sections, parts and tunes, in words that have one
+meaning each. Every mistake and everything missing is said with its line and its fix, and then
+what in the plan was guessed and not asked for. It makes no set. The exit status is 1 for a plan
+that cannot be made.
+.TP
+.B plan format
+Print how a plan is written.
+.TP
+.BI "plan words [\-json] " [WORD]
+Print what each word for a sound means, in numbers, and what moods and styles mostly ask for.
+.TP
 .B guide
 Print how to make a song from a shell: the steps, the lines a set can have, the level each part sits at, and what trips people up.
 .TP

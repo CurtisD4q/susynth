@@ -1,0 +1,57 @@
+A PLAN is a song in words that have one meaning each. You (or an agent) write it
+from an idea; susynth-glicol reads it, and says what is wrong or missing.
+
+THE RULES
+  1. Only what is said is in the song. Never mentioned: leave it out.
+  2. Said exactly: write it as it was said, with no mark.
+  3. Said vaguely ("a glassy lead"): work out what was most likely meant from
+     everything else that was said, write that, and mark the line with the words it
+     came from: (guess: "glassy"). A style asks for its own parts: (guess: "drill").
+  4. A song needs a tempo, a key, a section and a part. One that was not given is
+     chosen by you and marked (guess: not given).
+  5. Told a guess is wrong, change guesses first, never what was said. Told one is
+     right, take its mark off.
+
+THE SONG                                  one line each, before any section
+  title: Night Drive
+  idea: the person's own words            kept, never acted on
+  tempo: 92
+  key: F minor
+  time: 4/4                               4/4 if it does not say
+  swing: 56%                              50% is straight, 75% the most; of 16ths
+  loudness: -14 LUFS
+  drummer: boombap, busy 40%, fill every 8     plays every drum part with no rhythm
+  order: intro verse chorus verse chorus  as they are written, if it does not say
+  avoid: hat, saw, more than 5 parts, notes above C6
+
+SECTIONS
+  section verse 8 bars
+    parts: bass keys kick
+    chords: Fm9 Dbmaj7 [Abadd9 Eb] Eb     a bar each; [A B] share one, A*2 lasts two
+    level: -6 dB                          against a section that does not say
+    enter: keys bar 5                     in from there; the rest from bar 1
+    out: kick keys for the last 2 beats   a rest before what comes next
+    bass rhythm: R _ R _ 5 _ R _          any line of a part, for this section only
+  section chorus 8 bars like verse        the same, but for what it says
+
+PARTS
+  part bass                               its name says its job, or: job: bass
+    sound: sine, high cut 400 Hz, drive 20%    one sound, then words and settings
+    range: C1 to C2                       C4 is middle C
+    rhythm: R _ _ _ | R _ _ 5             a bar in equal steps, | between bars
+    length: 80%                           of the time to the next note, or 1/2 beats
+    slide: 0.1 beats                      each note glides from the one before
+    level: -2 dB                          against where its job sits in a mix
+  Steps:  x a hit, X a hard one, o a soft one, _ a rest, - holds the note before,
+          or R 3 5 7 8 for that note of the chord.
+  notes:  where the notes of a rhythm of x come from: roots, chords, tones,
+          arp up, arp down, arp updown; or motif NAME, which has its own rhythm.
+  A drum (kick, snare, hat...) needs a sound and a rhythm, or a drummer.
+  A part with notes needs a sound, a range, its notes, and how long they last.
+  Installed sounds: plugin "Surge XT" preset "Brass", sample 808bd, instrument piano
+
+MOTIFS
+  motif hook: C5 _ Eb5 F5 | _ _ Eb5 -     a tune: notes, _ rests, - holds
+
+Lines that begin with # are for people. Every word for a sound, with its exact
+meaning, and what moods and styles mostly ask for: susynth-glicol plan words

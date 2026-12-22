@@ -6,6 +6,12 @@ package main
 // once and stay true to the program.
 const guideText = `susynth-glicol guide — making a song from a shell
 
+FROM AN IDEA
+  Write what was asked for as a plan first, in words that have one meaning each:
+  susynth-glicol plan format              how a plan is written, and what may be guessed
+  susynth-glicol plan words               every word for a sound, and exactly what it sets
+  susynth-glicol plan song.plan           what is wrong, missing or guessed in one
+
 THE STEPS
   1. Write the set: comments at the top say the song, chains below make the sound.
   2. susynth-glicol check song.glicol          every mistake, with its line

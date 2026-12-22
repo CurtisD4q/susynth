@@ -1,0 +1,36 @@
+# A song as unlike Night Drive as could be: hard, fast, few notes.
+
+title: Warehouse
+idea: angry techno at 138. distorted kick on every beat, one acid line that never changes notes much, claps only after the drop. no chords, no reverb on the kick
+tempo: 138
+key: A phrygian                     (guess: "angry")
+loudness: -9 LUFS                   (guess: "angry techno")
+order: build drop drop              (guess: "after the drop")
+
+section build 16 bars               (guess: "techno")
+  parts: kick acid
+  enter: acid bar 9                 (guess: "techno")
+  out: kick for the last 4 beats    (guess: "the drop")
+
+section drop 16 bars like build     (guess: "techno")
+  parts: kick acid clap
+  out: kick clap for the last beat  (guess: "techno")
+
+part kick
+  sound: club kick, dirty, dry      (guess: "distorted")
+  rhythm: X _ X _ X _ X _
+
+part acid
+  job: bass                         (guess: "acid line")
+  sound: saw, squelchy, drive 45%   (guess: "acid")
+  range: A1 to A2                   (guess: "acid")
+  notes: motif acid
+  length: 60%                       (guess: "acid")
+  slide: 0.05 beats                 (guess: "acid")
+
+part clap
+  sound: clap, close                (guess: not given)
+  rhythm: _ _ X _ _ _ X _           (guess: "techno")
+
+# no chords: the line has its own notes, and only three of them
+motif acid: A1 A1 _ A1 A2 _ A1 _ A1 _ A1 A1 _ Bb1 A1 _   (guess: "never changes notes much")
