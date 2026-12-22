@@ -42,12 +42,14 @@ func TestAltRChoosesThePanesTool(t *testing.T) {
 		{[]key{altKey('r'), rk('8')}, sideAutomation},
 		{[]key{altKey('r'), rk('9')}, sideDevice},
 		{[]key{altKey('r'), rk('c')}, sideChain},
-		{[]key{altKey('r'), rk('=')}, sideChain},  // after the last tool: the code alone
+		{[]key{altKey('r'), rk('s')}, sideSong},
+		{[]key{altKey('r'), rk('w')}, sideSample},
+		{[]key{altKey('r'), rk('=')}, sideSample}, // after the last tool: the code alone
 		{[]key{altKey('r'), rk('=')}, sideTracks}, // and round the end
 		{[]key{altKey('r'), rk('-')}, sideTracks}, // back to the code alone
-		{[]key{altKey('r'), rk('-')}, sideChain},
-		{[]key{altKey('r'), rk('x')}, sideChain},
-		{[]key{altKey('r'), escKey}, sideChain},
+		{[]key{altKey('r'), rk('-')}, sideSample},
+		{[]key{altKey('r'), rk('x')}, sideSample},
+		{[]key{altKey('r'), escKey}, sideSample},
 		{[]key{altKey('r'), rk('4')}, sideLog},
 		{[]key{altKey('r'), rk('2')}, sideRoll},
 		{[]key{altKey('r'), rk('1')}, sideTracks},

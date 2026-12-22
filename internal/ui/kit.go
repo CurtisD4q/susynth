@@ -584,6 +584,10 @@ func (a *App) drawSidePane(f *frame, w, h int) (int, int) {
 		a.drawDevice(f, w, h)
 	case sideChain:
 		a.drawChain(f, w, h, v)
+	case sideSong:
+		a.drawSong(f, w, h)
+	case sideSample:
+		a.drawSamples(f, w, h)
 	default:
 		a.drawTracks(f, 0, 0, w, h, v, a.sidePlace())
 	}

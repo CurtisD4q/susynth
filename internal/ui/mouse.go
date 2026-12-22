@@ -434,6 +434,15 @@ func (a *App) toolMenu(s sidePane) []menuItem {
 		return []menuItem{item("Preview  ⏎", kk(kEnter)), item("Insert into the code  i", runeKey('i')), item("Fold  ←", kk(kLeft)), item("Open  →", kk(kRight)), back}
 	case sidePlugins:
 		return []menuItem{item("Its controls  ⏎", kk(kEnter)), item("In a window  w", runeKey('w')), item("Play it  p", runeKey('p')), back}
+	case sideSample:
+		return []menuItem{
+			item("Hear it  ⏎", kk(kEnter)), item("Fit it to the tempo  f", runeKey('f')), item("A beat longer  +", runeKey('+')), item("A beat shorter  -", runeKey('-')),
+			item("Its hits to the beat  g", runeKey('g')), item("As a melody  t", runeKey('t')), item("Slice it for a chain  s", runeKey('s')),
+			item("Record a new one  r", runeKey('r')), item("Not fitted  x", runeKey('x')), back}
+	case sideSong:
+		return []menuItem{
+			item("Choose or type  ⏎", kk(kEnter)), item("More  →", kk(kRight)), item("Less  ←", kk(kLeft)),
+			item("Take out  x", runeKey('x')), back}
 	case sideChain:
 		return []menuItem{
 			item("Choose or type  ⏎", kk(kEnter)), item("More  →", kk(kRight)), item("Less  ←", kk(kLeft)),

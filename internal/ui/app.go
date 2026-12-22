@@ -112,7 +112,10 @@ type App struct {
 	presetChain string // the chain Alt+Z is to save as a preset
 	arr         arrangePane
 	cp          chainPane
-	arrSection  string // the section a prompt of the arrangement is about
+	sp          songPane
+	smp         samplePane
+	reloadLater atomic.Bool // a tool put samples in the folder: they are read on the next frame
+	arrSection  string      // the section a prompt of the arrangement is about
 	vd          vdevice
 	snapshots   map[string]engine.MixSnapshot // mixes kept by name, saved with the song's state
 	vdBeat      func() float64                // the beat heard now, in a test
@@ -543,7 +546,7 @@ func (a *App) handleKey(k key) {
 			case sideTracks:
 				a.tracksKey(k)
 				return
-			case sideMixer, sideSounds, sidePlugins, sideArrange, sideAutomation, sideDevice, sideChain:
+			case sideMixer, sideSounds, sidePlugins, sideArrange, sideAutomation, sideDevice, sideChain, sideSong, sideSample:
 				a.sideToolKey(k)
 				return
 			}
@@ -829,6 +832,12 @@ func (a *App) altKey(k key) {
 		a.soloCursor()
 	case k.r == 'C':
 		a.showChain()
+	case k.r == 'N':
+		a.showSong()
+	case k.r == 'E':
+		a.showSamples()
+	case k.r == 'T':
+		a.chooseTool()
 	case k.r == 'G':
 		a.slideNotes()
 	case k.r == 'y':
@@ -968,6 +977,9 @@ func (a *App) pollSeq() {
 	for len(a.laterMsgs) > 0 {
 		m := <-a.laterMsgs
 		a.say(m.text, m.isErr)
+	}
+	if a.reloadLater.Swap(false) {
+		a.reloadSamples(false)
 	}
 	a.pollLink()
 	if a.waitToast && a.seq.IsReady() && !a.seq.Waiting() {

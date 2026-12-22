@@ -10,21 +10,21 @@
    Sets                   ↑↓ select · Enter load · a add to the set list · n new · d delete (asks        │     Automation                             Alt+r 8
    first) · o open a state file, and the set of its name beside it · s ask, or not, for a state          │     MIDI device                            Alt+r 9
    file when a set has none                                                                              │     Chain                                  Alt+r c
-   Recordings             ↑↓ select · Enter show the path · d delete (asks first)                        │     Code only                              Alt+r 0
-   Sounds                 ↑↓ select · ←→ fold a group · Enter plays its example (Glicol makes it,        │
-   beside the set) · i puts the example at the end of the set · the presets are whole sounds, and        │   A NEW WINDOW
-   x deletes one of yours                                                                                │     Tracks                                 Alt+v 1
-   Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │     Piano roll                             Alt+v 2
-   Perform                Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder ·       │     Mixer                                  Alt+v 3
-   d remove                                                                                              │     Log                                    Alt+v 4
-   Help                   ↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the       │     MIDI device                            Alt+v 5
-   code, or opens a page in a window of its own                                                          │     Chain                                  Alt+v 6
-   Mixer                  ←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100%        │     Code                                   Alt+v 0
-   · Tab the master's controls                                                                           │   a window takes its page's keys; q closes it
-   Tracks                 ↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · 0 back       │
-   to 100% · k silence · e: its chain on Play · p: its panel · Enter: its steps                          │
-   Piano roll             the notes each chain's seq plays, as they play; nothing to press but ^P        │
-   ^G ^R                                                                                                 │
+   Recordings             ↑↓ select · Enter show the path · d delete (asks first)                        │     Song                                   Alt+r s
+   Sounds                 ↑↓ select · ←→ fold a group · Enter plays its example (Glicol makes it,        │     Samples                                Alt+r w
+   beside the set) · i puts the example at the end of the set · the presets are whole sounds, and        │     Code only                              Alt+r 0
+   x deletes one of yours                                                                                │
+   Settings               ↑↓ select · ←→ change · Enter edit or reload where it says so                  │   A NEW WINDOW
+   Perform                Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder ·       │     Tracks                                 Alt+v 1
+   d remove                                                                                              │     Piano roll                             Alt+v 2
+   Help                   ↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the       │     Mixer                                  Alt+v 3
+   code, or opens a page in a window of its own                                                          │     Log                                    Alt+v 4
+   Mixer                  ←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100%        │     MIDI device                            Alt+v 5
+   · Tab the master's controls                                                                           │     Chain                                  Alt+v 6
+   Tracks                 ↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · 0 back       │     Song                                   Alt+v 7
+   to 100% · k silence · e: its chain on Play · p: its panel · Enter: its steps                          │     Samples                                Alt+v 8
+   Piano roll             the notes each chain's seq plays, as they play; nothing to press but ^P        │     Code                                   Alt+v 0
+   ^G ^R                                                                                                 │   a window takes its page's keys; q closes it
    every page but Play    m the pages · ^Q quit                                                          │
    Tracks pane (Alt+c)    ↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · k            │
    silence · e go to its chain · p its panel · Esc back to the editor                                    │
@@ -32,7 +32,7 @@
    semitone (Shift an octave) · + - level · , . length · g slide · x clear · c v copy, paste · { }       │
    half, twice the steps · Esc the tracks. Each change rewrites the chain's seq, or its vel, len         │
    or slide line                                                                                         │
-   a window (Alt+v 0-6)   that page's keys, as above · q closes it                                       │
+   a window (Alt+v 0-8)   that page's keys, as above · q closes it                                       │
    MIDI learn             on a Mixer strip: l, then move a knob on your controller · L forgets it        │
    a pop-up               ↑↓ move in a list, type to filter it · ←→ choose between answers · y n         │
    yes or no · Enter confirm · Esc cancel                                                                │

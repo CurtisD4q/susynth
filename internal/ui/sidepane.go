@@ -34,15 +34,18 @@ var sideTools = []sideTool{
 	{sideAutomation, "Automation", true},
 	{sideDevice, "MIDI device", true},
 	{sideChain, "Chain", true},
+	{sideSong, "Song", true},
+	{sideSample, "Samples", true},
 }
 
-// toolKey is the key after Alt+r that shows tool i: its number, and c
-// for the chain panel, which comes after the ninth.
+// toolKey is the key after Alt+r that shows tool i: its number, and a
+// letter for those after the ninth (c the chain panel, s the song's, w
+// the samples' waves).
 func toolKey(i int) string {
 	if i < 9 {
 		return fmt.Sprint(i + 1)
 	}
-	return "c"
+	return map[sidePane]string{sideChain: "c", sideSong: "s", sideSample: "w"}[sideTools[i].side]
 }
 
 func toolOf(s sidePane) (int, sideTool) {
@@ -105,8 +108,8 @@ func (a *App) sideKey(k key) {
 		a.setCodeOnly(true)
 	case k.kind == kRune && k.r >= '1' && int(k.r-'1') < min(n, 9):
 		a.showSide(sideTools[k.r-'1'].side)
-	case k.kind == kRune && k.r == 'c':
-		a.showSide(sideChain)
+	case k.kind == kRune && (k.r == 'c' || k.r == 's' || k.r == 'w'):
+		a.showSide(map[rune]sidePane{'c': sideChain, 's': sideSong, 'w': sideSample}[k.r])
 	case k.kind == kRune && (k.r == '+' || k.r == '='):
 		step((i + 1) % (n + 1))
 	case k.kind == kRune && (k.r == '-' || k.r == '_'):
@@ -176,6 +179,12 @@ func (a *App) sideToolKey(k key) {
 	case sideChain:
 		a.chainKey(k)
 		return
+	case sideSong:
+		a.songKey(k)
+		return
+	case sideSample:
+		a.sampleKey(k)
+		return
 	}
 	switch {
 	case k.kind == kEsc:
@@ -205,6 +214,10 @@ func (a *App) sideHints() string {
 		return arrangeHints
 	case sideChain:
 		return chainHints
+	case sideSong:
+		return songHints
+	case sideSample:
+		return sampleHints
 	case sideAutomation:
 		return autoHints
 	case sideDevice:

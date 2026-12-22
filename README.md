@@ -936,6 +936,8 @@ plays on. Names, numbers and paths are still typed along the bottom row.
 | `8` | automation (`Alt+W`) |
 | `9` | the MIDI device (`Alt+K`) |
 | `c` | the chain panel (`Alt+C` shows it and gives it the keys) |
+| `s` | the song panel (`Alt+N`) |
+| `w` | the sample panel (`Alt+E`) |
 | `0` | nothing: the code alone, the whole width |
 
 `Alt+r` then `+` or `-` steps through them. The choice is kept between runs (it is also the
@@ -1183,6 +1185,39 @@ right-click lists the keys. `Alt+v` then `6` opens the panel in a window of its 
 same keys work and `Enter` steps to the next choice in place of a menu. A chain's lines in the
 set's sound file are not shown here.
 
+**The song panel.** `Alt+N` shows what the set says of the whole song, with the keys: its tempo,
+its time signature, its chords everywhere and in each section, and its drummer (style, how
+busy, a fill every so many bars), everywhere and in each section. `↑` `↓` choose a row, `←` `→`
+change it (`Shift` for 10 bpm), `Enter` types it or opens a menu of the styles, and `x` takes
+its line out. Each row is a line of the set: `// bpm 96`, `// time 3/4`, `// chords Gm Eb Cm D`,
+`// chorus chords Cm D`, `// drummer trap, busy 0.7, fill every 4`.
+
+**The sample panel.** `Alt+E` lists every sample the set plays, records, fits or slices, with
+the picture of the one chosen and a mark under each of its hits.
+
+| Key | Does |
+|---|---|
+| `↑` `↓` | another sample |
+| `Enter` | hear it, beside the set |
+| `1`–`9` | hear that slice |
+| `f` | fit it to the tempo, at its own length to the nearest beat; again, not fitted |
+| `+` `-` | a beat longer or shorter |
+| `g` | its hits moved to the nearest 4th, 8th or 16th, or left as played |
+| `t` | stretched as a melody, or cut at its hits |
+| `s` | choose a chain to play its slices |
+| `r` | record a new one: `take 4`, or `riff 8 from lead` for a chain's own sound |
+| `x` | not fitted |
+
+These write the set's `// fit`, `// record` and `// CHAIN plays slices of` lines. A sample the
+set records has no picture here, and is not heard from here.
+
+**The tools menu.** `Alt+T` lists what is otherwise a command in a shell, and runs it beside
+the music: a set made from a MIDI file (it goes in your sets folder), a song split into stems
+(with the add-on; they go in your samples folder and are read at once), the set written for
+glicol.org (beside your recordings, as `NAME.web.glicol`), and the chains' levels balanced (in
+the saved set's file, from where the change is taken in). It also lists the panels and their
+keys. Both panels, like the chain panel, open in a window of their own from `Alt+v`.
+
 **The arrangement.** `Alt+A` shows the song as a grid beside the code and gives it the
 keys: a column for each section, with its bars, tempo and key, and a row for each chain,
 marked where it plays. The section playing has a `▶`.
@@ -1412,7 +1447,7 @@ With **OSC in** on (Settings), every key of the device can be pressed by a scrip
 
 Tracks, the piano roll, the Mixer and the log can each have a window of their own, to put on
 another monitor. Press `Alt+v`, then `1` Tracks, `2` the piano roll, `3` the Mixer, `4` the
-log, `5` the MIDI device or `6` the chain panel, and it opens in a new window of your terminal. `Alt+v` then `0` opens the code in a
+log, `5` the MIDI device, `6` the chain panel, `7` the song panel or `8` the sample panel, and it opens in a new window of your terminal. `Alt+v` then `0` opens the code in a
 window of its own: the set as the editor has it, lit as it plays, scrolled on its own with
 `↑` `↓` `PgUp` `PgDn` `Home` `End`, to watch one part of a long set while you edit another
 (or the whole set on a projector). With the tools in windows, `Alt+r` then `0` leaves just
@@ -2119,9 +2154,12 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+r` `0`–`9` | the right-hand pane: Tracks, piano roll, Mixer, log, Sounds, Plug-ins, the arrangement, automation, the MIDI device, or none |
 | `Alt+K` `1`–`4` | the MIDI devices, with nothing plugged in: a keyboard, pads, faders, or all together (`Alt+K` twice: the last one) |
 | `Alt+C` | the chain panel: the cursor's chain, its sound, level, effects, sends and notes, to change with the arrow keys |
+| `Alt+N` | the song panel: tempo, time signature, chords and the drummer |
+| `Alt+E` | the sample panel: hear, fit, slice and record the set's samples |
+| `Alt+T` | the tools menu: MIDI import, stems, glicol.org, balance, and the panels |
 | `Alt+A` | the arrangement: the song's sections as a grid, to change with the arrow keys |
 | `Alt+W` | automation: a control's moves as a curve and its points |
-| `Alt+v` `1`–`6` | Tracks, the piano roll, the Mixer, the log, the MIDI device or the chain panel in a new window |
+| `Alt+v` `1`–`8` | Tracks, the piano roll, the Mixer, the log, the MIDI device, or the chain, song or sample panel in a new window |
 | `Alt+v` `0` | the code in a new window too, scrolled on its own |
 | `Alt+l` | the session log in the right-hand pane; `Alt+↑` / `Alt+↓` scroll |
 | `Alt+G` | the notes selected, or the one under the cursor, slide from the ones before them, or stop (away from a note, the whole chain) |

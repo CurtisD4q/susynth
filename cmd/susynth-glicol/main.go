@@ -98,7 +98,8 @@ usage:
   susynth-glicol warm                       compile Glicol's engine now, so the first launch starts
                                             quickly (install does this for you)
   susynth-glicol view PAGE [-to PID]        show one page of a running susynth-glicol in this
-                                            window (code, tracks, roll, mixer, log, midi, chain): on another
+                                            window (code, tracks, roll, mixer, log, midi, chain, song,
+                                            samples): on another
                                             monitor. Alt+v opens one for you.
   susynth-glicol version                    print which release this is
 
@@ -985,7 +986,7 @@ func view(args []string) int {
 		page = fs.Arg(0)
 	}
 	if page == "" {
-		fmt.Fprintln(os.Stderr, "susynth-glicol view: which page? tracks, roll, mixer, log, midi or chain")
+		fmt.Fprintln(os.Stderr, "susynth-glicol view: which page? tracks, roll, mixer, log, midi, chain, song or samples")
 		return 2
 	}
 	if err := runView(page, *to, *socket); err != nil {

@@ -10,15 +10,15 @@
    Esc                    from any page,         │     Automation     Alt+r 8█
    back to Play                                  │     MIDI device    Alt+r 9█
    Shortcuts are Alt+key: hold Alt and           │     Chain          Alt+r c█
-   press the key (on a Mac, set Option to        │     Code only      Alt+r 0█
-   act as Meta).                                 │                           █
-   KEYS ON EACH PAGE                             │   A NEW WINDOW            █
-   Sets                   ↑↓ select ·            │     Tracks         Alt+v 1█
-   Enter load · a add to the set list · n        │     Piano roll     Alt+v 2█
-   new · d delete (asks first) · o open a        │     Mixer          Alt+v 3█
-   state file, and the set of its name           │     Log            Alt+v 4█
-   beside it · s ask, or not, for a state        │     MIDI device    Alt+v 5
-   file when a set has none                      │     Chain          Alt+v 6
-   Recordings             ↑↓ select ·            │     Code           Alt+v 0
+   press the key (on a Mac, set Option to        │     Song           Alt+r s█
+   act as Meta).                                 │     Samples        Alt+r w█
+   KEYS ON EACH PAGE                             │     Code only      Alt+r 0█
+   Sets                   ↑↓ select ·            │                           █
+   Enter load · a add to the set list · n        │   A NEW WINDOW            █
+   new · d delete (asks first) · o open a        │     Tracks         Alt+v 1
+   state file, and the set of its name           │     Piano roll     Alt+v 2
+   beside it · s ask, or not, for a state        │     Mixer          Alt+v 3
+   file when a set has none                      │     Log            Alt+v 4
+   Recordings             ↑↓ select ·            │     MIDI device    Alt+v 5
   help  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                 no audio
 

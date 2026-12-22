@@ -78,3 +78,20 @@ func DropSlices(z *SFZ) {
 	delete(reg.banks, z.bank)
 	reg.Unlock()
 }
+
+// Hits are where the hits of a sample begin, as fractions of it, the
+// first at 0 when it begins with one: where SliceSFZ cuts it.
+func Hits(src *Sample) []float64 {
+	if src == nil || len(src.Data) == 0 {
+		return nil
+	}
+	ch := [][]float32{src.Data}
+	if src.Right != nil {
+		ch = append(ch, src.Right)
+	}
+	var out []float64
+	for _, h := range hits(mixed(ch), src.Rate) {
+		out = append(out, float64(h)/float64(len(src.Data)))
+	}
+	return out
+}

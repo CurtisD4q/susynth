@@ -269,6 +269,12 @@ func (a *App) drawView(v *viewer, w, h int) viewMsg {
 	case "chain":
 		a.withDeviceKeys(func() { a.drawChain(f, w, h, snap) })
 		m.Info = a.chainLine()
+	case "song":
+		a.withDeviceKeys(func() { a.drawSong(f, w, h) })
+		m.Info = a.songLine()
+	case "samples":
+		a.withDeviceKeys(func() { a.drawSamples(f, w, h) })
+		m.Info = a.sampleLine()
 	case "code":
 		a.drawCodeView(f, v, w, h)
 		m.Info = fmt.Sprintf("line %d of %d · ↑↓ PgUp PgDn scroll", v.codeRow+1, len(a.ed.lines))
@@ -334,11 +340,20 @@ func (a *App) viewKeyPressed(v *viewer, k key) {
 		focus := a.tp.focus
 		a.deviceKey(k)
 		a.tp.focus = focus // the keys stay where they were in the main window
-	case "chain":
+	case "chain", "song", "samples":
 		// its keys work here; what is asked for is asked in the main window
 		focus, side := a.tp.focus, a.side
 		a.tp.focus, a.side, a.cp.window = true, sideChain, true
-		a.chainKey(k)
+		switch v.page.name {
+		case "song":
+			a.side = sideSong
+			a.songKey(k)
+		case "samples":
+			a.side = sideSample
+			a.sampleKey(k)
+		default:
+			a.chainKey(k)
+		}
 		a.cp.window = false
 		if k.kind != kEsc {
 			a.tp.focus = focus

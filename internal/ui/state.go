@@ -37,7 +37,7 @@ const (
 )
 
 // sideNames are the panes beside the code, as a state file names them.
-var sideNames = map[sidePane]string{sideTracks: "tracks", sideRoll: "roll", sideLog: "log", sideMixer: "mixer", sideSounds: "sounds", sidePlugins: "plugins", sideArrange: "arrangement", sideAutomation: "automation", sideDevice: "device", sideChain: "chain"}
+var sideNames = map[sidePane]string{sideTracks: "tracks", sideRoll: "roll", sideLog: "log", sideMixer: "mixer", sideSounds: "sounds", sidePlugins: "plugins", sideArrange: "arrangement", sideAutomation: "automation", sideDevice: "device", sideChain: "chain", sideSong: "song", sideSample: "samples"}
 
 // stateNow gathers the state of the song in the editor, to keep beside
 // the set at setPath.

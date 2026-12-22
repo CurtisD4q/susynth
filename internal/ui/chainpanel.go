@@ -434,7 +434,8 @@ func cycle[T comparable](all []T, now T, d int) T {
 }
 
 func stepped(v, by, lo, hi float64) float64 {
-	return math.Max(lo, math.Min(hi, math.Round((v+by)/math.Abs(by))*math.Abs(by)))
+	to := math.Round((v+by)/math.Abs(by)) * math.Abs(by)
+	return math.Max(lo, math.Min(hi, math.Round(to*1000)/1000))
 }
 
 // cpChange is ←→ on a row: d is -1 or 1, big with Shift.
