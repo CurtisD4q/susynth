@@ -51,7 +51,7 @@ const (
 	KindLevel      Kind = "level"       // moves.go
 	KindLFO        Kind = "lfo"         // lfo.go
 	KindGain       Kind = "gain"        // gain.go
-	KindScore      Kind = "score"       // scored.go: chords, follows, arp, strum, pattern, in, sings
+	KindScore      Kind = "score"       // scored.go: chords, follows, arp, strum, pattern, in, sings, drummer
 )
 
 // Comment is one whole-line comment.

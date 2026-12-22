@@ -37,7 +37,9 @@ import (
 // when the set is run again with other voices: those are new to Glicol,
 // and a seq new to it begins where it is taken in.
 
-// played by a chain: its notes, the synth they start, and what is after it.
+// written is a chain's notes, the synth they start, and what is after it.
+// A ~chain that is a seq alone, for others to be struck by (~kt: seq 60 _),
+// has no synth: a lower note of it strikes them softer.
 type written struct {
 	part  score.Part
 	synth string
@@ -81,7 +83,7 @@ func (s *Set) part(name string) (written, error) {
 			return w, fmt.Errorf("%s (%q is neither)", how, n)
 		}
 	}
-	if w.synth == "" {
+	if w.synth == "" && (steps == nil || !strings.HasPrefix(name, "~")) {
 		return w, fmt.Errorf("%s", how)
 	}
 	p, err := score.Steps(steps, score.BeatsPerBar/speed)
@@ -169,11 +171,80 @@ func (s *Set) ShapedChains() []string {
 		return nil
 	}
 	for _, c := range s.Chains {
-		if len(s.Score.About(c.Name)) > 0 {
+		if about := s.Score.About(c.Name); len(about) > 0 && !s.standsAside(c.Name, about) {
 			out = append(out, c.Name)
 		}
 	}
 	return out
+}
+
+// standsAside reports whether the chain called name is only a drummer's by
+// its name, and is not one he can play: its sound is made some other way
+// (~kick is mixed from others), or it is called drums and is no kit.
+func (s *Set) standsAside(name string, about []score.Rule) bool {
+	kit := false
+	for _, r := range about {
+		role, said := r.Drum(name)
+		if role == "" || said {
+			return false
+		}
+		kit = role == "kit"
+	}
+	if _, err := s.part(name); err != nil {
+		return true
+	}
+	return kit && !slices.ContainsFunc(s.Plugs, func(u PlugUse) bool { return u.Chain == name && !u.Effect && !u.Voice })
+}
+
+// struck is p for a chain with no synth: how hard each note is played is
+// how high it is, an octave for half.
+func struck(p score.Part) score.Part {
+	out := score.Part{Beats: p.Beats}
+	for _, n := range p.Notes {
+		if n.Level > 0 && n.Ref == "" {
+			n.Pitch = max(1, n.Pitch+int(math.Round(12*math.Log2(n.Level))))
+		}
+		out.Notes = append(out.Notes, n)
+	}
+	return out
+}
+
+// playIn is what the chain called name, written as w, plays in section.
+func (s *Set) playIn(name string, w written, section string, bpm float64) (score.Part, error) {
+	p, err := s.Score.Play(name, w.part, section, bpm)
+	if err != nil {
+		return w.part, err
+	}
+	if w.synth == "" {
+		if p.Voices() > 1 {
+			return w.part, fmt.Errorf("it has no synth of its own, so it plays one note at a time")
+		}
+		p = struck(p)
+	}
+	// drums stay as they are in a section's key: moved back by what Keyed
+	// will move them, where it will
+	if i := s.Song.Index(section); i >= 0 && s.Song.Sections[i].Key != 0 && s.drummers(name, section) {
+		if !keyless(w.synth) {
+			if back, err := p.Moved(-s.Song.Sections[i].Key); err == nil {
+				p = back
+			}
+		}
+	}
+	return p, nil
+}
+
+// keyless reports whether a section's key leaves what synth plays as it is.
+func keyless(synth string) bool {
+	node, _, _ := strings.Cut(synth, " ")
+	return node == "bd" || node == "sn" || node == "hh" || node == "sp"
+}
+
+// drummers reports whether a drummer plays the chain called name in section.
+func (s *Set) drummers(name, section string) bool {
+	return slices.ContainsFunc(s.Score.About(name), func(r score.Rule) bool {
+		role, _ := r.Drum(name)
+		return role != "" && (len(r.Sections) == 0 || slices.Contains(r.Sections, section))
+	})
 }
 
 // Scored is a set as Glicol plays it in a section.
@@ -192,6 +263,7 @@ type scoredChain struct {
 	fresh int      // the number its voices are named with
 	born  float64  // the beat its seqs began on
 	names []string // the chain each voice is on, in order
+	still bool     // what plays it has no key: a drum of Glicol's, or a sample
 	part  score.Part
 }
 
@@ -216,17 +288,14 @@ func ScoreFor(code, section string, bpm, at float64, was *Scored, now float64) *
 			continue // said by scoreMistakes; it plays as it is written
 		}
 		play := func(sec string) score.Part {
-			p, err := s.Score.Play(name, w.part, sec, bpm)
-			if err != nil {
-				return w.part
-			}
+			p, _ := s.playIn(name, w, sec, bpm)
 			return p
 		}
 		p, n := play(section), 1
 		for _, sec := range s.sectionNames() {
 			n = max(n, play(sec).Voices())
 		}
-		sc := scoredChain{born: at}
+		sc := scoredChain{born: at, still: keyless(w.synth)}
 		stem := "~" + strings.TrimPrefix(name, "~") + "__s"
 		nameThem := func() {
 			sc.names = nil
@@ -255,7 +324,10 @@ func ScoreFor(code, section string, bpm, at float64, was *Scored, now float64) *
 		sc.part = p.Turned(at - sc.born)
 		line := name + ": "
 		if n == 1 {
-			line += writeSped(sc.part.Voice(0)) + " >> " + w.synth
+			line += writeSped(sc.part.Voice(0))
+			if w.synth != "" {
+				line += " >> " + w.synth
+			}
 		} else {
 			for v, nm := range sc.names {
 				added = append(added, nm+": "+writeSped(sc.part.Voice(v))+" >> "+w.synth)
@@ -343,13 +415,16 @@ func (c *Scored) Steps(bpm float64) map[string]Steps {
 	for _, q := range s.seqs() {
 		seqs[q.chain] = q
 	}
-	note := func(n score.Note) int {
-		if n.Pitch == 0 {
-			return 0 // picked as it plays: any
+	note := func(n score.Note, still bool) int {
+		if n.Pitch == 0 || still {
+			return n.Pitch // 0: picked as it plays
 		}
 		return n.Pitch + c.Key
 	}
 	for name, sc := range c.chains {
+		if strings.HasPrefix(name, "~") {
+			continue // not heard by itself: what it strikes has its steps
+		}
 		st := Steps{Name: all[name].Name, Speed: score.BeatsPerBar / sc.part.Beats, Fresh: sc.fresh + 1}
 		vel, length, g := s.Vels[name], s.Lens[name], s.GrooveOf(name)
 		for v, on := range sc.names {
@@ -360,7 +435,7 @@ func (c *Scored) Steps(bpm float64) map[string]Steps {
 			}
 			_, at, _ := s.played(q, bpm)
 			for i, n := range notes {
-				x := Step{At: at[i], Note: note(n), Span: st.Name, Beats: n.Len, Word: n.Word}
+				x := Step{At: at[i], Note: note(n, sc.still), Span: st.Name, Beats: n.Len, Level: n.Level, Word: n.Word}
 				if len(vel) > 0 {
 					x.Level = vel[n.Hit%len(vel)]
 				}
@@ -392,10 +467,7 @@ func Pitches(code, name string) []int {
 	}
 	var out []int
 	for _, sec := range s.sectionNames() {
-		p, err := s.Score.Play(name, w.part, sec, 120)
-		if err != nil {
-			p = w.part
-		}
+		p, _ := s.playIn(name, w, sec, 120)
 		for _, n := range p.Notes {
 			if n.Pitch > 0 && !slices.Contains(out, n.Pitch) {
 				out = append(out, n.Pitch)
@@ -444,11 +516,11 @@ func (s *Set) scoreMistakes() []Mistake {
 				known++
 			}
 		}
-		about := r.Kind == score.KindPattern || r.Kind == score.KindChords || known > 0
+		about := r.Kind == score.KindPattern || r.Kind == score.KindChords || r.Kind == score.KindDrummer || known > 0
 		if !about || r.Kind == score.KindSings && !s.sings(r.Names[0]) {
 			continue
 		}
-		if r.Kind == score.KindChords && len(r.Sections) > 0 && r.Err != "" && s.Song.Index(r.Sections[0]) < 0 {
+		if (r.Kind == score.KindChords || r.Kind == score.KindDrummer) && len(r.Sections) > 0 && r.Err != "" && s.Song.Index(r.Sections[0]) < 0 {
 			continue // // the chords come in late
 		}
 		if r.Err != "" {
@@ -468,6 +540,22 @@ func (s *Set) scoreMistakes() []Mistake {
 				say(r.Line, "// %s: the song has no section called %s", r.Text, sec)
 			}
 		}
+		if r.Kind == score.KindDrummer {
+			none := true
+			for _, name := range s.ShapedChains() {
+				if role, _ := r.Drum(name); role != "" {
+					none = false
+				}
+			}
+			for name := range r.Drums {
+				if !s.has(name) {
+					say(r.Line, "// %s: there is no chain called %s", r.Text, name)
+				}
+			}
+			if none {
+				say(r.Line, "// %s: the drummer finds no drums: a chain is one by its name (kick, snare, clap, hat, openhat, perc, or drums for a kit an instrument plays) and starts seq … >> a synth, a drum or sp; or name its seq, as in kick ~kt", r.Text)
+			}
+		}
 		if r.Kind == score.KindSings {
 			for _, w := range r.Words {
 				if w != "-" && !synth.IsVowel(w) {
@@ -480,6 +568,9 @@ func (s *Set) scoreMistakes() []Mistake {
 		return out
 	}
 	for _, name := range s.ShapedChains() {
+		if len(s.Score.About(name)) == 0 {
+			continue
+		}
 		line := s.Score.About(name)[0].Line
 		w, err := s.part(name)
 		if err != nil {
@@ -488,7 +579,7 @@ func (s *Set) scoreMistakes() []Mistake {
 		}
 		said := map[string]bool{}
 		for _, sec := range s.sectionNames() {
-			if _, err := s.Score.Play(name, w.part, sec, 120); err != nil && !said[err.Error()] {
+			if _, err := s.playIn(name, w, sec, 120); err != nil && !said[err.Error()] {
 				said[err.Error()] = true
 				in := ""
 				if sec != "" {

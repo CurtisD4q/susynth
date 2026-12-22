@@ -115,3 +115,37 @@ func TestCommentsUnderAnotherMark(t *testing.T) {
 		}
 	}
 }
+
+func TestDrummerInGlicol(t *testing.T) {
+	code := `// section a 4 bars: all
+// a key +2
+// drummer rock, busy 0, kick ~kt
+~kt: speed 1 >> seq 60 _
+~snare: noiz 1 >> mul 0.1
+snare: seq 60 >> sn 0.1
+clap: seq 65 >> sawsynth 0.01 0.1
+drums: seq 60 60 >> bd 0.1
+out: ~kt >> add ~snare`
+	sc := ScoreFor(code, "a", 120, 0, nil, 0)
+	for _, want := range []string{
+		"~snare: noiz 1 >> mul 0.1\n",                    // mixed some other way: left alone
+		"drums: seq 60 60 >> bd 0.1\n",                   // no kit
+		"snare: speed 0.25 >> seq _ 60 _ 60",             // Glicol's drum: no key moves it
+		"clap: speed 0.25 >> seq _ 63 _ 63",              // moved back by the key that moves it
+		"~kt: speed 0.25 >> seq 58 58 58 58 58 58 58 58", // a seq alone
+	} {
+		if !strings.Contains(sc.Code, want) {
+			t.Errorf("no %q in\n%s", want, sc.Code)
+		}
+	}
+	sc.Key = 2
+	if st := sc.Steps(120)["snare"]; len(st.Steps) != 8 || st.Steps[0].Note != 60 || st.Steps[0].Level != 1 {
+		t.Errorf("snare: %+v", st.Steps)
+	}
+	if m := Mistakes(code); len(m) != 0 {
+		t.Error(m)
+	}
+	if m := Mistakes("// drummer rock\nlead: seq 60 >> sawsynth 0.1 0.1"); len(m) != 1 || !strings.Contains(m[0].Text, "finds no drums") {
+		t.Error(m)
+	}
+}

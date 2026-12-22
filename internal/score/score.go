@@ -15,6 +15,7 @@
 //	lead in chorus: riff, up 12, double speed
 //	lead in all: down 12
 //	hook sings ah ee - oh        a word a note
+//	drummer drill, fill every 8  a part for every drum
 //
 // # What a language brings
 //
@@ -67,6 +68,7 @@ type Note struct {
 	// Hit is which of the part's notes in turn this is, from 0: the notes
 	// of a chord are one hit. Voice is which note of the chord.
 	Hit, Voice int
+	Level      float64 // how hard it is played, above 0 and up to 1; 0: it is not said
 	Word       string  // what it sings, for an instrument that has words
 	Bend       float64 // semitones it slides to; nothing plays it yet
 }

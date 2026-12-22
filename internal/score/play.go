@@ -11,12 +11,15 @@ import (
 type Score struct{ Rules []Rule }
 
 // About are the rules that shape the part called name (its follows, arp,
-// strum, in and sings lines), whatever the section.
+// strum, in and sings lines, and a drummer's for a drum), whatever the
+// section.
 func (s Score) About(name string) []Rule {
 	var out []Rule
 	for _, r := range s.Rules {
-		if r.Kind != KindPattern && r.Kind != KindChords && r.Err == "" && slices.Contains(r.Names, name) {
-			out = append(out, r)
+		if r.Kind != KindPattern && r.Kind != KindChords && r.Err == "" {
+			if role, _ := r.Drum(name); slices.Contains(r.Names, name) || role != "" {
+				out = append(out, r)
+			}
 		}
 	}
 	return out
@@ -28,7 +31,7 @@ func (s Score) last(kind Kind, part, section string) *Rule {
 	var all, here *Rule
 	for i := range s.Rules {
 		r := &s.Rules[i]
-		if r.Kind != kind || r.Err != "" || (kind != KindChords && !slices.Contains(r.Names, part)) {
+		if r.Kind != kind || r.Err != "" || (kind != KindChords && kind != KindDrummer && !slices.Contains(r.Names, part)) {
 			continue
 		}
 		switch {
@@ -59,6 +62,14 @@ func (s Score) Pattern(name string) (Part, bool) {
 // for a set with none) at bpm.
 func (s Score) Play(name string, own Part, section string, bpm float64) (Part, error) {
 	p := own
+	if d := s.last(KindDrummer, "", section); d != nil {
+		if role, _ := d.Drum(name); role != "" {
+			var err error
+			if p, err = d.drummed(own, role); err != nil {
+				return own, err
+			}
+		}
+	}
 	if in := s.last(KindIn, name, section); in != nil {
 		if in.Use != "" {
 			var ok bool

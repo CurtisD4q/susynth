@@ -21,6 +21,7 @@ const (
 	KindPattern Kind = "pattern"
 	KindIn      Kind = "in"
 	KindSings   Kind = "sings"
+	KindDrummer Kind = "drummer"
 )
 
 // Rule is one such line. Err is why it cannot be done, for one that reads
@@ -35,17 +36,20 @@ type Rule struct {
 	Sections []string
 	Err      string
 
-	Chords  []Change // chords
-	How     string   // follows: roots, chords or tones; arp and strum: up, down, updown, alternate
-	Step    float64  // arp: beats between its notes; 0: the part's own rhythm
-	Octaves int      // arp
-	Millis  float64  // strum: between one note and the next
-	Bars    int      // pattern
-	Steps   []string // pattern and in: the notes, as they are written
-	Use     string   // in: the pattern played
-	Up      int      // in: semitones
-	Speed   float64  // in: times as fast
-	Words   []string // sings
+	Chords  []Change          // chords
+	How     string            // follows: roots, chords or tones; arp and strum: up, down, updown, alternate
+	Step    float64           // arp: beats between its notes; 0: the part's own rhythm
+	Octaves int               // arp
+	Millis  float64           // strum: between one note and the next
+	Bars    int               // pattern
+	Steps   []string          // pattern and in: the notes, as they are written
+	Use     string            // in: the pattern played
+	Up      int               // in: semitones
+	Speed   float64           // in: times as fast
+	Words   []string          // sings
+	Busy    float64           // drummer: from 0 to 1
+	Fill    int               // drummer: a fill every so many bars; 0: none
+	Drums   map[string]string // drummer: which drum each part it names is
 }
 
 // Change is a chord and how long it lasts.
@@ -109,6 +113,9 @@ func ReadLine(l Line) (Rule, bool) {
 			return fail("%v: %s", err, HowPattern)
 		}
 		return r, true
+	}
+	if m := drummerLine.FindStringSubmatch(t); m != nil {
+		return readDrummer(r, m)
 	}
 	if m := inLine.FindStringSubmatch(t); m != nil {
 		return readIn(r, m)

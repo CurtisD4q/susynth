@@ -456,7 +456,30 @@ lead: seq 74 _ _ _ >> squsynth 0.01 0.2 >> mul 0.1
 | `// pad strum 20ms` | the chord's notes one after another: `up` from the lowest, `down`, or `alternate` |
 | `// pattern hook 2 bars: 67 _ …` | notes with a name, to play where they are asked for |
 | `// lead in chorus: hook, up 12, double speed` | what a chain plays in a section (several, or `all`): a pattern or notes, or its own; `up` and `down` in semitones; `double speed`, `half speed` or `speed 1.5` |
+| `// drummer drill, busy 0.6, fill every 8` | a part for every drum of the set: see below |
 | `// hook sings ah ee - oh` | a vowel for each note of a chain that plays the built-in voice; `-` holds the one before |
+
+**The drummer.** `// drummer STYLE` writes the drums: `afrobeats`, `boombap`, `dnb`, `drill`,
+`funk`, `garage`, `halftime`, `house`, `lofi`, `reggaeton`, `rock`, `techno` or `trap`.
+`busy` is how much is added to the beat, from 0 (the beat alone) to 1 (0.5 if it does not
+say), and `fill every 8` rolls into every 8th bar. What is added differs from bar to bar and
+is the same each time the set plays. A section can have its own (`// chorus drummer trap,
+busy 0.9`).
+
+```
+// drummer drill, busy 0.6, fill every 8
+kick: seq 60 >> bd 0.2 >> mul 0.6
+snare: seq 60 >> sn 0.15 >> mul 0.4
+hat: seq 60 >> hh 0.03 >> mul 0.2
+```
+
+A chain is a drum by its name: kick (`bd`), snare (`clap`, `rim`, `sn`), hat (`hh`, `ride`,
+`shaker`), `openhat` and `perc` (`tom`, `conga`, `cowbell`), and `drums` or `kit` is all of them
+where it plays an instrument with a kit on it (`// drums plays sfz drums`). Each keeps its own
+sound and pitch, whatever the section's key. A drum built another way is named by the seq that
+strikes it, where a lower note is a softer hit: `// drummer drill, kick ~kt, snare ~st, hat
+~ht`. A chain's `in` line goes over the drummer: notes or a pattern in place
+of his part, or his part faster or slower.
 
 * A line can name several chains (`// c1 c2 follows chords`). A section's line wins over one
   for the whole set, and each section's chords and patterns begin on its first bar.

@@ -81,3 +81,64 @@ func TestTurned(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// Every beat is written in whole bars, and a drummer's part is the same
+// each time it is asked for, busier when he is.
+func TestDrummer(t *testing.T) {
+	for name, st := range styles {
+		for _, rows := range []map[string]string{st.beat, st.more} {
+			for role, row := range rows {
+				for _, bar := range strings.Fields(row) {
+					if len(bar) != 16 || strings.Trim(bar, "Xxor.123456789") != "" {
+						t.Errorf("%s %s: %q", name, role, bar)
+					}
+				}
+			}
+		}
+		if _, ok := st.beat["kick"]; !ok {
+			t.Errorf("%s has no kick", name)
+		}
+	}
+	own, _ := Steps([]string{"62"}, 4)
+	play := func(line, name string) Part {
+		p, err := rulesOf("--", line).Play(name, own, "", 120)
+		if err != nil {
+			t.Fatal(line, err)
+		}
+		return p
+	}
+	if got := said(play("drummer house, busy 0", "kick")); !strings.HasPrefix(got, "0:62 1:62 2:62 3:62 4:62") {
+		t.Error(got)
+	}
+	few, many := play("drummer trap, busy 0.2", "hat"), play("drummer trap, busy 1", "hat")
+	if len(few.Notes) >= len(many.Notes) || said(many) != said(play("drummer trap, busy 1", "hat")) {
+		t.Errorf("%d and %d hats", len(few.Notes), len(many.Notes))
+	}
+	// a fill: the snare in the second half of every 4th bar
+	n := 0
+	for _, x := range play("drummer rock, busy 0, fill every 4", "snare").Notes {
+		if x.At >= 14 && x.At < 16 {
+			n++
+		}
+	}
+	if n < 5 {
+		t.Errorf("a fill of %d", n)
+	}
+	if p := play("drummer rock", "drums"); p.Voices() < 2 || p.Notes[0].Pitch != 36 {
+		t.Errorf("a kit: %+v", p.Notes[:3])
+	}
+	r, _ := ReadLine(Line{1, "drummer rock, kick ~kt"})
+	for name, want := range map[string]string{"~kt": "kick", "kick": "", "snare2": "snare", "open_hat": "open", "bass": "", "~snare": "", "beat": "", "HH": "hat"} {
+		if got, _ := r.Drum(name); got != want {
+			t.Errorf("%s is %q, want %q", name, got, want)
+		}
+	}
+	for _, l := range []string{"drummer polka", "drummer rock, louder", "drummer rock, busy 2"} {
+		if r, ok := ReadLine(Line{1, l}); !ok || r.Err == "" {
+			t.Errorf("%q: %+v", l, r)
+		}
+	}
+	if _, ok := ReadLine(Line{1, "the drummer is on the left"}); ok {
+		t.Error("someone's own words")
+	}
+}

@@ -718,6 +718,7 @@ var helpLines = []helpLine{
 	{key: "// chords Gm Eb Cm D", text: "the set's chords, a bar each ([Gm F] shares one, Gm*2 lasts two), for the parts that follow them; // chorus chords Bb F is a section's own"},
 	{key: "// bass follows roots", text: "the chain's rhythm on each chord's root; follows chords plays the whole chord, follows tones the nearest of its notes"},
 	{key: "// keys arp up 16ths 2 octaves", text: "the chords a note at a time: up, down or updown, in 4ths, 8ths, 16ths, 32nds or triplets, or the chain's own rhythm"},
+	{key: "// drummer drill, busy 0.6, fill every 8", text: "a part for every chain named as a drum (kick, snare, clap, hat, openhat, perc; drums for a kit an instrument plays): afrobeats, boombap, dnb, drill, funk, garage, halftime, house, lofi, reggaeton, rock, techno or trap; // chorus drummer trap is a section's own"},
 	{key: "// pad strum 20ms", text: "a chord's notes one after another: up, down or alternate"},
 	{key: "// lead in chorus: hook, up 12, double speed", text: "what a chain plays in a section (or in all): a pattern (// pattern hook 2 bars: 67 _ 70 _), notes, or its own, moved up or down and faster or slower"},
 	{key: "// midi notes play keys", text: "the notes played on the MIDI device (Alt+K), or a controller, are the chain's, up to four at once: on Glicol's own synth, drum or sp, through the chain's effects, or on the plug-in or sfz instrument the chain plays"},
