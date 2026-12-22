@@ -365,6 +365,7 @@ func (e *Engine) stopLocked() {
 	}
 	e.pluginQuiet()
 	e.plugLast = nil
+	e.bends = nil
 	if len(e.outputs) > 0 {
 		e.emit(Event{Kind: KindStop, At: time.Now()})
 		e.emit(Event{Kind: KindPanic, At: time.Now()})

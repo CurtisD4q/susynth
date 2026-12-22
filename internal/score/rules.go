@@ -154,9 +154,10 @@ func ReadLine(l Line) (Rule, bool) {
 		}
 		ch, err := readChords(m[2])
 		if err != nil {
-			if first := strings.Fields(strings.TrimLeft(m[2], "["))[0]; m[1] == "" {
-				// "chords are in Am" is someone's own words
-				if _, bad := music.ParseChord(strings.TrimRight(first, "]*0123456789"), music.ChordOctave); bad != nil {
+			// "chords are in Am" is someone's own words; "chords [" is a line
+			// still being typed
+			if first := strings.Fields(strings.TrimLeft(m[2], "[ \t")); m[1] == "" && len(first) > 0 {
+				if _, bad := music.ParseChord(strings.TrimRight(first[0], "]*0123456789"), music.ChordOctave); bad != nil {
 					return r, false
 				}
 			}

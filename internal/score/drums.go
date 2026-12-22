@@ -320,7 +320,7 @@ func (r Rule) fill(role string, bar, k int, hit func(at, level float64), at floa
 
 // drummed is what the drummer has the part called name play, whose own
 // notes say what pitch it is played at.
-func (r Rule) drummed(own Part, role string, sc Score) (Part, error) {
+func (r Rule) drummed(own Part, role string, sc Score) Part {
 	if role == kitRole {
 		out := Part{}
 		for _, x := range Roles {
@@ -339,7 +339,7 @@ func (r Rule) drummed(own Part, role string, sc Score) (Part, error) {
 			}
 			out.Notes[i].Hit, out.Notes[i].Voice = h, v
 		}
-		return out, nil
+		return out
 	}
 	pitch := 60
 	if i := slices.IndexFunc(own.Notes, func(n Note) bool { return n.Ref == "" }); i >= 0 {
@@ -348,5 +348,5 @@ func (r Rule) drummed(own Part, role string, sc Score) (Part, error) {
 			pitch = max(pitch, n.Pitch)
 		}
 	}
-	return r.drumPart(role, pitch, sc), nil
+	return r.drumPart(role, pitch, sc)
 }

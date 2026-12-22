@@ -211,7 +211,7 @@ func (a *App) openView(p viewPage) {
 		return
 	}
 	go c.Wait() // a terminal that hands the window to one already running ends at once
-	a.watchView(p, t.name, line)
+	a.watchView(t.name, line)
 	a.say(p.title+" opens in a new "+t.name+" window: drag it to the other monitor · q there closes it", false)
 }
 
@@ -415,7 +415,7 @@ type viewWatch struct {
 // first start can take some seconds.
 const viewJoinWait = 10 * time.Second
 
-func (a *App) watchView(p viewPage, term, line string) {
+func (a *App) watchView(term, line string) {
 	if a.views == nil {
 		return
 	}

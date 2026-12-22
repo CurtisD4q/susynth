@@ -1,0 +1,4 @@
+go test fuzz v1
+string("a:0>>bd")
+int(103)
+int(0)

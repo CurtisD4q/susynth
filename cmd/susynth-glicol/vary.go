@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/CurtisD4q/min-base/safefile"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 )
 
@@ -48,7 +49,7 @@ func varyCmd(args []string) int {
 		fmt.Println("-w writes these into the set")
 		return boolExit(len(bad) > 0)
 	}
-	if err := os.WriteFile(in, []byte(varied), 0o644); err != nil {
+	if err := safefile.Write(in, []byte(varied), 0o644); err != nil {
 		fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 		return 1
 	}

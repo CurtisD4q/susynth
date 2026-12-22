@@ -9,8 +9,8 @@ import (
 
 func TestControllerTags(t *testing.T) {
 	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
-	Reload()
-	defer Reload()
+	reloadControllers()
+	defer reloadControllers()
 	cs, probs := Controllers()
 	if len(probs) > 0 || len(cs) < 7 {
 		t.Fatalf("controllers %d, problems %v", len(cs), probs)
@@ -47,8 +47,8 @@ func TestControllerTags(t *testing.T) {
 func TestControllerFile(t *testing.T) {
 	data := t.TempDir()
 	t.Setenv("SUSYNTH_GLICOL_DATA", data)
-	Reload()
-	defer Reload()
+	reloadControllers()
+	defer reloadControllers()
 	dir := ControllersDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -62,4 +62,11 @@ func TestControllerFile(t *testing.T) {
 	if len(probs) != 1 || !strings.Contains(probs[0].Error(), "bad.txt line 2") {
 		t.Errorf("problems %v", probs)
 	}
+}
+
+// reloadControllers has Controllers read the library's files again.
+func reloadControllers() {
+	ctlMu.Lock()
+	ctlLoaded = nil
+	ctlMu.Unlock()
 }

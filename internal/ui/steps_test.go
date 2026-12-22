@@ -71,7 +71,7 @@ func TestStepsInTracks(t *testing.T) {
 	}
 	// twice the steps, and back; copied to another track
 	press(a, rk('}'))
-	if !strings.Contains(a.ed.Text(), "bass: seq 49 _ _ _ _ _ _60_62 _ >>") {
+	if !strings.Contains(a.ed.Text(), "bass: seq 49 _ _ _ _ _ __60_ __62_ >>") {
 		t.Errorf("doubled:\n%s", a.ed.Text())
 	}
 	press(a, rk('{'), rk('c'), escKey, down, key{kind: kEnter}, rk('v'))

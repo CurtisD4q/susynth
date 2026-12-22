@@ -2,8 +2,10 @@ package ui
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/score"
@@ -43,6 +45,12 @@ func (a *App) panelOSC(addr string, args []string) bool {
 		return false
 	}
 	text := strings.TrimSpace(strings.Join(args, " "))
+	// what comes in becomes part of a line of the set: it may not begin
+	// another line, nor hold JavaScript (##…#), which a set runs
+	if whole := addr + text; strings.ContainsFunc(whole, unicode.IsControl) || strings.Contains(whole, "##") {
+		a.later("OSC: a message for the panels has a line break or ## in it, and is not taken", true)
+		return true
+	}
 	a.do(func() {
 		if why := a.panelDo(parts, args, text); why != "" {
 			a.say("OSC "+addr+": "+why, true)
@@ -61,7 +69,7 @@ func (a *App) panelDo(parts, args []string, text string) (why string) {
 			return 0, false
 		}
 		v, err := strconv.ParseFloat(args[i], 64)
-		return v, err == nil
+		return v, err == nil && !math.IsNaN(v) && !math.IsInf(v, 0)
 	}
 	// a line of the score, as the set would read it
 	rule := func(line string, kind score.Kind) bool {
@@ -70,7 +78,6 @@ func (a *App) panelDo(parts, args []string, text string) (why string) {
 	}
 	switch parts[0] {
 	case "song":
-		l := set.SongLook()
 		where := ""
 		if len(parts) == 3 {
 			if where = parts[2]; set.Song.Index(where) < 0 {
@@ -83,26 +90,25 @@ func (a *App) panelDo(parts, args []string, text string) (why string) {
 			if !ok || v < 20 || v > 400 {
 				return "a tempo is from 20 to 400"
 			}
-			a.spSetTempo(l, v)
+			a.spSetTempo(v)
 		case parts[1] == "time" && len(parts) == 2:
-			a.spSetTime(l, text)
+			a.spSetTime(text)
 		case parts[1] == "chords":
 			if isOff(text) {
 				text = ""
 			} else if !rule("chords "+text, score.KindChords) {
 				return score.HowChords
 			}
-			a.spSetChords(l, where, text)
+			a.spSetChords(where, text)
 		case parts[1] == "drummer":
 			if isOff(text) {
-				a.spSetDrummer(l, where, "", 0, 0)
+				a.spSetDrummer(where, "", 0, 0)
 				return ""
 			}
-			r, ok := score.ReadLine(score.Line{Text: "drummer " + text})
-			if !ok || r.Err != "" || r.Kind != score.KindDrummer {
+			if !rule("drummer "+text, score.KindDrummer) {
 				return score.HowDrummer()
 			}
-			a.spSetDrummer(l, where, r.How, r.Busy, r.Fill)
+			a.spTyped(where, text)
 		default:
 			return "the song takes bpm, time, chords and drummer"
 		}
@@ -136,14 +142,7 @@ func (a *App) panelDo(parts, args []string, text string) (why string) {
 			if !set.Hears(text) {
 				return "there is no chain called " + text
 			}
-			rw := a.rewriting()
-			l := rw.Set().Look(text)
-			have := 0
-			if l.Plays != nil {
-				have = l.Plays.Line
-			}
-			rw.PutLine(have, text, text+" plays slices of \\"+name)
-			a.arranged(rw, nil, text+" plays the slices of \\"+name)
+			a.sliceFor(text, name)
 		default:
 			return "a sample takes fit and slices"
 		}
@@ -177,9 +176,7 @@ func (a *App) panelDo(parts, args []string, text string) (why string) {
 	case "bypass":
 		for _, u := range l.FX {
 			if strings.EqualFold(u.Name, text) {
-				rw := a.rewriting()
-				rw.BypassFX(u)
-				a.arranged(rw, nil, name+": "+u.Name+map[bool]string{true: " is back", false: " is bypassed"}[u.Off])
+				a.cpBypass(l, u)
 				return ""
 			}
 		}
@@ -250,11 +247,9 @@ func (a *App) panelDo(parts, args []string, text string) (why string) {
 		if note > 0 {
 			word = strconv.Itoa(int(note))
 		}
-		rw := a.rewriting()
-		if !rw.SetCell(g, int(n)-1, word) {
+		if !a.putStep(g, int(n)-1, word, word) {
 			return fmt.Sprintf("step %d of %s is several notes: change it in the code", int(n), name)
 		}
-		a.arranged(rw, nil, fmt.Sprintf("%s step %d: %s", name, int(n), word))
 	default:
 		return "a chain takes gain, plays, through, bypass, send, duck, arp, strum, follows, slide and step"
 	}

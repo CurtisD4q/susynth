@@ -520,7 +520,7 @@ func (c *Scored) Fresh(was *Scored) bool {
 	return false
 }
 
-// Steps are the steps of the set's chains as SeqStepsAt gives them, and
+// Steps are the steps of the set's chains as Set.steps gives them, and
 // for a chain the score shapes the notes of all its voices, each with what
 // the set says of its hit: the notes of a chord are one note to vel and
 // len. They light the chain's name, as no one place is where they are

@@ -1,6 +1,7 @@
 package live
 
 import (
+	"errors"
 	"maps"
 	"math"
 	"slices"
@@ -662,7 +663,8 @@ func (f *feed) prepare() error {
 		// The trial Glicol has already taken this code, so a refusal here
 		// is not expected; if there is one, what plays carries on.
 		if err := f.vm.Update(f.parts, add); err != nil {
-			if _, refused := err.(*glicolvm.Error); !refused {
+			var refused *glicolvm.Error
+			if !errors.As(err, &refused) {
 				return err
 			}
 		} else {

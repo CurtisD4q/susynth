@@ -144,30 +144,65 @@ func (g Grid) Words() []string {
 }
 
 // Doubled is the grid with twice the steps, each note where it was: a
-// rest after every step. Halved is its undoing, where every second step
-// is a rest.
+// rest after every step, and a word of several notes made two.
 func (g Grid) Doubled() []string {
 	var out []string
 	for _, c := range g.Cells {
-		out = append(out, c.Text, "_")
+		var long []string // its parts, a rest after each
+		parts := splitCompound(c.Text)
+		for _, p := range parts {
+			long = append(long, p.text, "_")
+		}
+		out = append(out, strings.Join(long[:len(parts)], ""), strings.Join(long[len(parts):], ""))
 	}
 	return out
 }
 
-// Halved is the grid with half the steps; false where a note would go.
+// Halved is the grid with half the steps, each note where it was: Doubled
+// undone. false where two steps cannot be one: a note would go, or two
+// would stand side by side in a word, which Glicol plays as one.
 func (g Grid) Halved() ([]string, bool) {
 	if len(g.Cells) < 2 || len(g.Cells)%2 != 0 {
 		return nil, false
 	}
+	rest := func(ps []word) bool {
+		return !slices.ContainsFunc(ps, func(p word) bool { return p.text != "_" })
+	}
 	var out []string
-	for i, c := range g.Cells {
-		if i%2 == 1 {
-			if c.Text != "_" {
+	for i := 0; i < len(g.Cells); i += 2 {
+		a, b := splitCompound(g.Cells[i].Text), splitCompound(g.Cells[i+1].Text)
+		if len(b) == 1 && rest(b) {
+			b = slices.Repeat(b, len(a)) // as long as the first, in parts of its length
+		}
+		if len(a) == 1 && rest(a) {
+			a = slices.Repeat(a, len(b))
+		}
+		if len(a) != len(b) {
+			return nil, false
+		}
+		both := append(slices.Clone(a), b...)
+		for len(both)%2 == 0 { // the fewest parts that say it
+			var odd, even []word
+			for k, p := range both {
+				if k%2 == 0 {
+					even = append(even, p)
+				} else {
+					odd = append(odd, p)
+				}
+			}
+			if !rest(odd) {
+				break
+			}
+			both = even
+		}
+		text := ""
+		for k, p := range both {
+			if k > 0 && p.text != "_" && both[k-1].text != "_" {
 				return nil, false
 			}
-			continue
+			text += p.text
 		}
-		out = append(out, c.Text)
+		out = append(out, text)
 	}
 	return out, true
 }

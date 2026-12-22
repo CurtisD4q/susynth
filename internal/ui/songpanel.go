@@ -211,6 +211,9 @@ func songHint(r spRow) string {
 	return ""
 }
 
+// songNow is what the set says of its song as it stands now (see look).
+func (a *App) songNow() glicol.SongLook { return glicol.Parse(a.ed.Text()).SongLook() }
+
 // spPut writes a line about the whole song and says so.
 func (a *App) spPut(have int, text, said string) {
 	r := a.rewriting()
@@ -218,25 +221,30 @@ func (a *App) spPut(have int, text, said string) {
 	a.arranged(r, nil, said)
 }
 
-func (a *App) spSetTempo(l glicol.SongLook, bpm float64) {
+func (a *App) spSetTempo(bpm float64) {
+	l := a.songNow()
 	bpm = math.Max(20, math.Min(400, bpm))
 	a.spPut(l.TempoLine, "bpm "+num(bpm), num(bpm)+" bpm")
 }
 
-func (a *App) spSetTime(l glicol.SongLook, sig string) {
-	var n, d int
-	if _, err := fmt.Sscanf(strings.TrimSpace(sig), "%d/%d", &n, &d); err != nil || score.GoodTime(n, d) != nil {
+func (a *App) spSetTime(sig string) {
+	l := a.songNow()
+	num, den, _ := strings.Cut(strings.TrimSpace(sig), "/")
+	n, err1 := strconv.Atoi(num)
+	d, err2 := strconv.Atoi(den)
+	if err1 != nil || err2 != nil || score.GoodTime(n, d) != nil {
 		a.say("a time signature is like 3/4 or 6/8", true)
 		return
 	}
-	text := "time " + strings.TrimSpace(sig)
+	text := fmt.Sprintf("time %d/%d", n, d)
 	if n == 4 && d == 4 {
 		text = ""
 	}
 	a.spPut(l.TimeLine, text, fmt.Sprintf("%d/%d", n, d))
 }
 
-func (a *App) spSetChords(l glicol.SongLook, where, chords string) {
+func (a *App) spSetChords(where, chords string) {
+	l := a.songNow()
 	chords = strings.TrimSpace(chords)
 	text, said := "", "no chords"
 	if chords != "" {
@@ -249,11 +257,17 @@ func (a *App) spSetChords(l glicol.SongLook, where, chords string) {
 }
 
 // spSetDrummer writes the drummer's line for where: style "" takes it out.
-func (a *App) spSetDrummer(l glicol.SongLook, where, style string, busy float64, fill int) {
-	was := l.Drummer[where]
+// The drums the line names by other names stay.
+func (a *App) spSetDrummer(where, style string, busy float64, fill int) {
+	a.spPutDrummer(where, style, busy, fill, a.songNow().Drummer[where])
+}
+
+// spPutDrummer is spSetDrummer with the drums that named names.
+func (a *App) spPutDrummer(where, style string, busy float64, fill int, named *score.Rule) {
+	was := a.songNow().Drummer[where]
 	text, said := "", "no drummer"
 	if style != "" {
-		text = glicol.DrummerText(where, style, busy, fill, was)
+		text = glicol.DrummerText(where, style, busy, fill, named)
 		said = strings.TrimPrefix(text, where+" ")
 	}
 	if where != "" {
@@ -263,14 +277,18 @@ func (a *App) spSetDrummer(l glicol.SongLook, where, style string, busy float64,
 }
 
 // spTyped reads a drummer typed for a section: trap, busy 0.8, fill every 4.
-func (a *App) spTyped(l glicol.SongLook, where, typed string) {
+func (a *App) spTyped(where, typed string) {
 	typed = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(typed), "drummer "))
 	r, ok := score.ReadLine(score.Line{Text: "drummer " + typed})
 	if !ok || r.Err != "" || r.Kind != score.KindDrummer {
 		a.say(score.HowDrummer(), true)
 		return
 	}
-	a.spSetDrummer(l, where, r.How, r.Busy, r.Fill)
+	named := &r
+	if len(r.Drums) == 0 {
+		named = a.songNow().Drummer[where]
+	}
+	a.spPutDrummer(where, r.How, r.Busy, r.Fill, named)
 }
 
 func (a *App) spChange(set *glicol.Set, l glicol.SongLook, r spRow, d int, big bool) {
@@ -281,9 +299,9 @@ func (a *App) spChange(set *glicol.Set, l glicol.SongLook, r spRow, d int, big b
 		if big {
 			by *= 10
 		}
-		a.spSetTempo(l, math.Round(a.baseTempo(set))+by)
+		a.spSetTempo(math.Round(a.baseTempo(set)) + by)
 	case spTime:
-		a.spSetTime(l, cycle(songTimes, fmt.Sprintf("%d/%d", l.Num, l.Den), d))
+		a.spSetTime(cycle(songTimes, fmt.Sprintf("%d/%d", l.Num, l.Den), d))
 	case spStyle, spDrummer:
 		now, busy, fill := "", 0.5, 0
 		if dr := l.Drummer[r.where]; dr != nil {
@@ -291,11 +309,11 @@ func (a *App) spChange(set *glicol.Set, l glicol.SongLook, r spRow, d int, big b
 		} else if every != nil {
 			busy, fill = every.Busy, every.Fill
 		}
-		a.spSetDrummer(l, r.where, cycle(append([]string{""}, score.Styles()...), now, d), busy, fill)
+		a.spSetDrummer(r.where, cycle(append([]string{""}, score.Styles()...), now, d), busy, fill)
 	case spBusy:
-		a.spSetDrummer(l, "", every.How, stepped(every.Busy, 0.1*float64(d), 0, 1), every.Fill)
+		a.spSetDrummer("", every.How, stepped(every.Busy, 0.1*float64(d), 0, 1), every.Fill)
 	case spFill:
-		a.spSetDrummer(l, "", every.How, every.Busy, cycle(songFills, every.Fill, d))
+		a.spSetDrummer("", every.How, every.Busy, cycle(songFills, every.Fill, d))
 	default:
 		a.say(songHint(r), false)
 	}
@@ -305,25 +323,25 @@ func (a *App) spEnter(set *glicol.Set, l glicol.SongLook, r spRow) {
 	switch r.kind {
 	case spTempo:
 		a.cpAsk("the tempo, in bpm: ", num(a.baseTempo(set)), func(s string) {
-			if v, err := strconv.ParseFloat(strings.TrimSpace(s), 64); err == nil && v > 0 {
-				a.spSetTempo(l, v)
+			if v, err := strconv.ParseFloat(strings.TrimSpace(s), 64); err == nil && v > 0 && !math.IsInf(v, 0) {
+				a.spSetTempo(v)
 			} else {
 				a.say("a tempo is a number, like 120", true)
 			}
 		})
 	case spTime:
-		a.cpAsk("the time signature: ", fmt.Sprintf("%d/%d", l.Num, l.Den), func(s string) { a.spSetTime(l, s) })
+		a.cpAsk("the time signature: ", fmt.Sprintf("%d/%d", l.Num, l.Den), func(s string) { a.spSetTime(s) })
 	case spChords:
 		label := "the chords, one a bar: "
 		if r.where != "" {
 			label = "the chords in " + r.where + ", one a bar: "
 		}
 		a.cpAsk(label, glicol.ChordsOf(l.Chords[r.where]), func(s string) {
-			if _, ok := score.ReadLine(score.Line{Text: "chords " + s}); !ok {
+			if c, ok := score.ReadLine(score.Line{Text: "chords " + s}); !ok || c.Err != "" {
 				a.say(score.HowChords, true)
 				return
 			}
-			a.spSetChords(l, r.where, s)
+			a.spSetChords(r.where, s)
 		})
 	case spStyle:
 		now, busy, fill := "", 0.5, 0
@@ -336,29 +354,29 @@ func (a *App) spEnter(set *glicol.Set, l glicol.SongLook, r spRow) {
 			}
 			return c
 		}, func(c string) {
-			a.spSetDrummer(glicol.Parse(a.ed.Text()).SongLook(), "", strings.TrimSpace(c), busy, fill)
+			a.spSetDrummer("", strings.TrimSpace(c), busy, fill)
 		})
 	case spDrummer:
 		now := ""
 		if d := l.Drummer[r.where]; d != nil {
 			now = drummerSaid(d)
 		}
-		a.cpAsk("the drummer in "+r.where+": ", now, func(s string) { a.spTyped(l, r.where, s) })
+		a.cpAsk("the drummer in "+r.where+": ", now, func(s string) { a.spTyped(r.where, s) })
 	default:
 		a.spChange(set, l, r, 1, false)
 	}
 }
 
-func (a *App) spClear(l glicol.SongLook, r spRow) {
+func (a *App) spClear(r spRow) {
 	switch r.kind {
 	case spTime:
-		a.spSetTime(l, "4/4")
+		a.spSetTime("4/4")
 	case spChords:
-		a.spSetChords(l, r.where, "")
+		a.spSetChords(r.where, "")
 	case spStyle, spBusy, spFill:
-		a.spSetDrummer(l, "", "", 0, 0)
+		a.spSetDrummer("", "", 0, 0)
 	case spDrummer:
-		a.spSetDrummer(l, r.where, "", 0, 0)
+		a.spSetDrummer(r.where, "", 0, 0)
 	}
 }
 
@@ -399,7 +417,7 @@ func (a *App) songKey(k key) {
 	case k.kind == kEnter:
 		a.spEnter(set, l, r)
 	case k.kind == kRune && !k.alt && k.r == 'x':
-		a.spClear(l, r)
+		a.spClear(r)
 	}
 	// a row may have gone with its line: stay on a row
 	if rows = songRows(glicol.Parse(a.ed.Text()).SongLook()); p.row >= len(rows) || rows[min(p.row, len(rows)-1)].kind == spHead {

@@ -30,7 +30,7 @@ import (
 //
 // On glicol.org these are only comments: the set plays straight, every
 // note at one level. Here the timing is given to Glicol in the seq itself
-// (Grooved), and the levels and lengths go with each note (SeqStepsAt).
+// (Grooved), and the levels and lengths go with each note (steps).
 var (
 	swingLine    = regexp.MustCompile(`^\s*//\s*(?:(~?[a-z][a-z0-9_]*)\s+)?swing\s+([0-9]+(?:\.[0-9]+)?)%?(?:\s+(8|16)(?:ths?)?)?\s*$`)
 	humaniseLine = regexp.MustCompile(`^\s*//\s*(?:(~?[a-z][a-z0-9_]*)\s+)?humani[sz]e\s+([0-9]+(?:\.[0-9]+)?)(?:\s*ms)?(?:\s+level\s+([0-9]+(?:\.[0-9]+)?)%?)?\s*$`)

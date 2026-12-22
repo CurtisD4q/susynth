@@ -1717,6 +1717,7 @@ file presets/Deep Sub.fxp 9f2c41d07ab3e655
   a second and heard on the next bar. So is the set itself: a script that rewrites the open
   `.glicol` file is taken in as one edit (`^Z` takes it back) and, if the set is playing, run.
   With edits of your own unsaved, you are asked first, and No is the answer `Enter` gives.
+  Saving over a file that was changed since asks too.
 * `susynth-glicol convert song.glicol` writes the sound file from an older set's state file:
   its mix as `mix` lines, each plug-in's saved sound as a state in the library, and a tempo
   the set did not name as its first line. The state file is left as it is. It copies the
@@ -2054,7 +2055,8 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
   ```
 
   A message that cannot be done (no such chain, a gain past 24 dB) changes nothing and is said
-  on the message row.
+  on the message row. One with a line break or `##` in it is refused: a message changes a line,
+  and cannot write code of its own.
 
   `susynth-glicol send` sends one message to the susynth-glicol that is running, from a shell
   or a script, with no other program: `susynth-glicol send /midi/note 64 100`, or

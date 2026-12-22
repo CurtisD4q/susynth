@@ -88,6 +88,8 @@ type App struct {
 	soundAt   soundStamp
 	soundSeen time.Time
 	setAt     soundStamp // the set's file as the editor last had it
+	setNext   soundStamp // and as it was last seen, while it changes
+	setHeld   string     // the text it held
 	setSeen   time.Time
 	diskText  string              // the file's text, while it is asked about
 	unkept    map[string]float64  // plug-in controls turned by hand and not kept (unkeptKey)
@@ -340,7 +342,7 @@ func (a *App) loadInitial(o Options, first bool) {
 		}
 	}
 	if a.setFile != "" { // the state beside the set: nothing is asked at start-up
-		a.markSetOnDisk()
+		a.markSetOnDisk(text)
 		if st, err := songstate.Read(songstate.Path(a.setFile)); err == nil {
 			if left := a.useState(st, opened); left > 0 {
 				a.say(a.setName+"'s state is open"+leftOut(left), false)
@@ -1269,6 +1271,9 @@ func (a *App) saveSet(name string) {
 			err = fmt.Errorf("there is no folder %s", shortPath(filepath.Dir(p)))
 		}
 	}
+	if err == nil && a.changedUnseen(p) {
+		return // asked first; ^S after it saves
+	}
 	if err == nil {
 		err = safefile.WriteString(p, a.ed.Text(), 0o644)
 	}
@@ -1278,7 +1283,7 @@ func (a *App) saveSet(name string) {
 	}
 	a.setName, a.dirty = strings.TrimSuffix(filepath.Base(p), ".glicol"), false
 	a.setFile = p
-	a.markSetOnDisk()
+	a.markSetOnDisk(a.ed.Text())
 	a.keepTakesLogged()
 	if a.saveState(p) {
 		a.say("saved "+shortPath(p)+" and its state ("+filepath.Base(songstate.Path(p))+")"+a.unkeptSaid(), false)
@@ -1321,7 +1326,7 @@ func (a *App) putSet(p, text string) {
 	a.setName, a.dirty = strings.TrimSuffix(filepath.Base(p), ".glicol"), false
 	a.errs, a.marks = nil, map[int]bool{}
 	a.setFile = p
-	a.markSetOnDisk()
+	a.markSetOnDisk(text)
 }
 
 func (a *App) listSets() string {

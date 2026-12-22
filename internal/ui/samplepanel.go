@@ -23,6 +23,38 @@ import (
 type samplePane struct {
 	row  int
 	name string // the sample chosen
+	wave smpWave
+}
+
+// smpWave is a sample's picture: worked out once for a sample at a width,
+// and not each frame (a whole song's stem is millions of samples).
+type smpWave struct {
+	of    *synth.Sample
+	n, w  int
+	cols  []rune
+	hits  []float64
+	hitsN int // the length the hits were found at
+}
+
+// picture is snd's picture, w cells wide, and where its hits are.
+func (p *smpWave) picture(snd *synth.Sample, w int) ([]rune, []float64) {
+	n := len(snd.Data)
+	if p.of != snd || p.hitsN != n {
+		p.hits, p.hitsN, p.cols = synth.Hits(snd), n, nil
+	}
+	if p.of != snd || p.n != n || p.w != w || p.cols == nil {
+		p.cols = make([]rune, w)
+		for c := range p.cols {
+			from, to := c*n/w, max((c+1)*n/w, c*n/w+1)
+			var peak float32
+			for _, v := range snd.Data[from:min(to, n)] {
+				peak = max(peak, v, -v)
+			}
+			p.cols[c] = waveBlocks[int(math.Round(math.Sqrt(float64(min(peak, 1)))*8))]
+		}
+	}
+	p.of, p.n, p.w = snd, n, w
+	return p.cols, p.hits
 }
 
 // smpRow is one sample the set has to do with.
@@ -168,21 +200,10 @@ func (a *App) drawSamples(f *frame, w, h int) {
 	}
 	// its picture, and a mark under each hit with the slice's number
 	if snd != nil && w > 8 && h > 6 {
-		n := len(snd.Data)
-		for c := 0; c < w; c++ {
-			from, to := c*n/w, max((c+1)*n/w, c*n/w+1)
-			var peak float32
-			for _, v := range snd.Data[from:min(to, n)] {
-				if v < 0 {
-					v = -v
-				}
-				peak = max(peak, v)
-			}
-			lvl := int(math.Round(math.Sqrt(float64(min(peak, 1))) * 8))
-			f.text(c, 2, string(waveBlocks[lvl]), style{fg: th.Pane.fg, bg: th.Base.bg}, 1)
-		}
+		cols, hits := p.wave.picture(snd, w)
+		f.text(0, 2, string(cols), style{fg: th.Pane.fg, bg: th.Base.bg}, w)
 		last := -3
-		for i, at := range synth.Hits(snd) {
+		for i, at := range hits {
 			c := int(at * float64(w))
 			if c >= w || c < last+2 {
 				continue
@@ -237,8 +258,10 @@ func (a *App) drawSamples(f *frame, w, h int) {
 // smpFit writes a sample's fit line: nil takes it out.
 func (a *App) smpFit(r smpRow, f *glicol.Fit, said string) {
 	have, text := 0, ""
-	if r.fit != nil {
-		have = r.fit.Line
+	for _, now := range glicol.Parse(a.ed.Text()).Fits { // its line as the set stands now
+		if now.Name == r.name {
+			have = now.Line
+		}
 	}
 	if f != nil {
 		text = fitText(*f)
@@ -347,6 +370,9 @@ func (a *App) sampleKey(k key) {
 		}
 		a.smpFit(r, &fit, said)
 	case isRune("t"):
+		if fit.Beats == 0 && fit.Grid == 0 && r.take != nil {
+			fit.Beats = r.take.Beats // a line has to say what it is fitted to
+		}
 		fit.Tones = !fit.Tones
 		a.smpFit(r, &fit, map[bool]string{true: "stretched as a melody", false: "cut at its hits"}[fit.Tones])
 	case isRune("x"):
@@ -366,19 +392,20 @@ func (a *App) sampleKey(k key) {
 		}
 		a.cpPick("Which chain plays the slices of \\"+r.name, "its notes play them: 60 the first, 61 the next · Esc cancels", chains, "", func(c string) string { return c },
 			func(c string) {
-				if c = strings.TrimSpace(c); !set.Hears(c) {
+				if c = strings.TrimSpace(c); !glicol.Parse(a.ed.Text()).Hears(c) {
+					a.say("there is no chain called "+c, true)
 					return
 				}
-				rw := a.rewriting()
-				l := rw.Set().Look(c)
-				have := 0
-				if l.Plays != nil {
-					have = l.Plays.Line
-				}
-				rw.PutLine(have, c, c+" plays slices of \\"+r.name)
-				a.arranged(rw, nil, fmt.Sprintf("%s plays the slices of \\%s: note %d is the first", c, r.name, score.SliceBase))
+				a.sliceFor(c, r.name)
 			})
 	}
+}
+
+// sliceFor has a chain play a sample's slices, in place of what it plays.
+func (a *App) sliceFor(chain, name string) {
+	l := a.look(chain)
+	have := lineOf(l.Plays, func(u *glicol.PlugUse) int { return u.Line })
+	a.cpPut(l, have, chain+" plays slices of \\"+name, fmt.Sprintf("plays the slices of \\%s: note %d is the first", name, score.SliceBase))
 }
 
 // hearSample plays a sample, or one of its slices (from 0), beside the set.
@@ -389,7 +416,7 @@ func (a *App) hearSample(r smpRow, snd *synth.Sample, slice int) {
 	}
 	from, to := 0, len(snd.Data)
 	if slice >= 0 {
-		hits := synth.Hits(snd)
+		_, hits := a.smp.wave.picture(snd, max(1, a.smp.wave.w))
 		if slice >= len(hits) {
 			a.say(fmt.Sprintf("\\%s has %d slices", r.name, len(hits)), false)
 			return

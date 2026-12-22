@@ -84,7 +84,16 @@ func FuzzReadingAnyText(f *testing.F) {
 			}
 			seq, vel, _ := TakeSeq([]HandNote{{Beat: float64(line), Note: col % 128, Velocity: col}, {Beat: -1, Note: 60, Velocity: 300}}, TakeBars(float64(col), 4), 4)
 			if r, _, err := s.AddTake(c, seq, vel, float64(col%3)); err == nil {
-				if again := Parse(r.Text()); len(again.Chains) != len(s.Chains) {
+				// a chord's notes past the first are chains of their own (~av2)
+				extra := func(set *Set) (n int) {
+					for _, x := range set.Chains {
+						if !strings.HasPrefix(x.Name, "~"+strings.TrimPrefix(c, "~")+"v") {
+							n++
+						}
+					}
+					return n
+				}
+				if again := Parse(r.Text()); extra(again) != extra(s) {
 					t.Fatalf("a take changed the chains of %q:\n%s", code, r.Text())
 				}
 			}

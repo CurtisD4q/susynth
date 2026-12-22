@@ -111,7 +111,8 @@ func (s *Set) repeatMistakes() []Mistake {
 		}
 		share := "to share one effect, put it on a bus and send to it"
 		if bus, ok := strings.CutPrefix(r.Owner, "bus "); ok {
-			share = "to hear it here, send to " + strings.Fields(bus)[0]
+			first, _, _ := strings.Cut(strings.TrimSpace(bus), " ")
+			share = "to hear it here, send to " + first
 		}
 		copyName := s.freeCopy(r.Plugin)
 		out = append(out, Mistake{r.Line, fmt.Sprintf("%s: line %d has it already (%s), so this line is left out and %s; name it %s for a copy of its own, with its own controls (or %s)", r.Plugin, r.First, r.Owner, instead, copyName, share)})

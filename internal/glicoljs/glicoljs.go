@@ -17,6 +17,7 @@
 package glicoljs
 
 import (
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"regexp"
@@ -166,7 +167,8 @@ func (r *runner) piece(p string) string {
 	}
 	v, err := r.vm.RunString(src)
 	if err != nil {
-		if ie, ok := err.(*goja.InterruptedError); ok {
+		var ie *goja.InterruptedError
+		if errors.As(err, &ie) {
 			r.say(true, fmt.Sprintf("JavaScript stopped: %v", ie.Value()))
 			// the runtime stays interrupted: nothing after this runs
 			return ""

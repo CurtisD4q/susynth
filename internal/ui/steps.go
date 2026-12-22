@@ -149,13 +149,24 @@ func (a *App) stepHit(x, y, i int, page bool) {
 	})
 }
 
-// stepped writes a change to the steps and, while the set plays, runs it.
-func (a *App) steppedTo(r *glicol.Rewrite, said string) {
-	a.arranged(r, nil, said)
+// putStep writes text on step i (from 0) of a chain: a note, or _ for a
+// rest. When a note is put in or taken out, the levels, lengths and slides
+// of the others stay with their notes. false: the step is not one to change.
+func (a *App) putStep(g glicol.Grid, i int, text, said string) bool {
+	r := a.rewriting()
+	if !r.SetCell(g, i, text) {
+		return false
+	}
+	if was := g.Cells[i].Note == 0; (text == "_") != was {
+		before, count := g.NotesBefore(i)
+		r.NoteMoved(g.Chain, before, count, was)
+	}
+	a.arranged(r, nil, fmt.Sprintf("%s step %d: %s", g.Chain, i+1, said))
+	return true
 }
 
 // stepKey is a key while a track's steps have the keys.
-func (a *App) stepKey(k key, t engine.TrackView) {
+func (a *App) stepKey(k key, t engine.TrackView, page bool) {
 	name := chainOf(t)
 	isRune := func(rs string) bool { return k.kind == kRune && !k.alt && strings.ContainsRune(rs, k.r) }
 	if k.kind == kEsc || k.kind == kTab {
@@ -165,7 +176,7 @@ func (a *App) stepKey(k key, t engine.TrackView) {
 	}
 	if isRune("e") {
 		a.tp.steps = false
-		a.tracksCode(t, false)
+		a.tracksCode(t, page)
 		return
 	}
 	set := glicol.Parse(a.ed.Text())
@@ -200,21 +211,11 @@ func (a *App) stepKey(k key, t engine.TrackView) {
 		a.say(name+" is locked: "+g.Why, true)
 		return
 	}
-	write := func(text, said string) {
-		r := a.rewriting()
-		if r.SetCell(g, i, text) {
-			// a note put in or taken out: each note's level, length and
-			// slide stay with their notes
-			if before, count := g.NotesBefore(i); (text == "_") != (c.Note == 0) {
-				r.NoteMoved(name, before, count, c.Note == 0)
-			}
-			a.steppedTo(r, fmt.Sprintf("%s step %d: %s", name, i+1, said))
-		}
-	}
+	write := func(text, said string) { a.putStep(g, i, text, said) }
 	whole := func(words []string, said string) {
 		r := a.rewriting()
 		if r.SetCells(g, words) {
-			a.steppedTo(r, name+": "+said)
+			a.arranged(r, nil, name+": "+said)
 		}
 	}
 	// its level and length are by which of the chain's notes it is
@@ -288,7 +289,7 @@ func (a *App) stepKey(k key, t engine.TrackView) {
 			a.say(said, true)
 			return
 		}
-		a.steppedTo(r, said)
+		a.arranged(r, nil, said)
 	case isRune("v"):
 		if len(a.tp.clip) == 0 {
 			a.say("nothing is copied: c on a track's steps copies them", false)

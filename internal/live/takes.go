@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
@@ -254,6 +255,7 @@ func (s *Seq) slices(u glicol.PlugUse) (*synth.SFZ, error) {
 	}
 	z, at := synth.SliceSFZ(src, u.Slices.N, score.SliceBase)
 	s.presetMu.Lock()
+	was, ok = s.cuts[u.Chain] // another run of the code may have made them meanwhile
 	if s.cuts == nil {
 		s.cuts = map[string]slicedState{}
 	}
@@ -277,4 +279,16 @@ func (s *Seq) slices(u glicol.PlugUse) (*synth.SFZ, error) {
 	}
 	s.note(Note{Kind: "log", Line: u.Line, Text: said})
 	return z, nil
+}
+
+// dropSlices lets go of the slices of chains that play none any more.
+func (s *Seq) dropSlices(uses []glicol.PlugUse) {
+	s.presetMu.Lock()
+	defer s.presetMu.Unlock()
+	for chain, c := range s.cuts {
+		if !slices.ContainsFunc(uses, func(u glicol.PlugUse) bool { return u.Chain == chain && u.Slices != nil }) {
+			synth.DropSlices(c.z)
+			delete(s.cuts, chain)
+		}
+	}
 }

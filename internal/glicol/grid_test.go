@@ -1,6 +1,7 @@
 package glicol
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -67,5 +68,32 @@ func TestNoteMoved(t *testing.T) {
 	}
 	if strings.Contains(got, "bass len") {
 		t.Errorf("a len line that says nothing stays:\n%s", got)
+	}
+}
+
+// Twice the steps, and half again, leave every note where it was, those
+// inside a word too; what would lose a note is refused.
+func TestTwiceAndHalfTheSteps(t *testing.T) {
+	at := func(words string) (out []float64) {
+		for _, s := range SeqStepsAt("a: seq "+words+" >> sawsynth 0.1 0.1", 120)["a"].Steps {
+			out = append(out, s.At)
+		}
+		return out
+	}
+	grid := func(words string) Grid { return Parse("a: seq " + words + " >> sawsynth 0.1 0.1").Grid("a") }
+	for _, words := range []string{"60 _ 62", "60 _62_64", "_60 62_ _", "60_62_64 _ 65", "~x 60"} {
+		twice := strings.Join(grid(words).Doubled(), " ")
+		if len(grid(twice).Cells) != 2*len(grid(words).Cells) || !slices.Equal(at(twice), at(words)) {
+			t.Errorf("%q twice is %q: %v, was %v", words, twice, at(twice), at(words))
+		}
+		half, ok := grid(twice).Halved()
+		if !ok || !slices.Equal(at(strings.Join(half, " ")), at(words)) {
+			t.Errorf("%q halved is %q (%v)", twice, half, ok)
+		}
+	}
+	for _, words := range []string{"60 62", "60 _ 62", "60_62 60_62_64"} {
+		if half, ok := grid(words).Halved(); ok {
+			t.Errorf("%q halved is %q", words, half)
+		}
 	}
 }

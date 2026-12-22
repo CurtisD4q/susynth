@@ -1342,6 +1342,7 @@ func (s *Seq) usePlugs(code string) {
 	s.plugCode = code
 	s.presetMu.Unlock()
 	uses := glicol.Plugs(code)
+	s.dropSlices(uses)
 	host := s.Eng.Plugins()
 	defer s.setLFOs(code, host)     // after the controls are set: an lfo swings about what a set line gives
 	defer s.setControls(code, host) // once the plug-ins are asked for

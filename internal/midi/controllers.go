@@ -169,13 +169,6 @@ func Controllers() ([]Controller, []error) {
 	return ctlLoaded, ctlProbs
 }
 
-// Reload has Controllers read the library's files again.
-func Reload() {
-	ctlMu.Lock()
-	ctlLoaded = nil
-	ctlMu.Unlock()
-}
-
 func loadControllers(dir string) (out []Controller, probs []error) {
 	files, _ := filepath.Glob(filepath.Join(dir, "*.txt"))
 	sort.Strings(files)

@@ -70,7 +70,7 @@ func (a *App) chooseTracks() {
 		a.tp.id = id
 	}
 	a.chosen(v)
-	a.tp.focus = true
+	a.tp.focus, a.tp.steps = true, false
 	a.say("tracks: ↑↓ choose, the Mixer's keys change it, Esc goes back to the editor", false)
 }
 
@@ -132,7 +132,7 @@ func (a *App) tracksKeyOn(k key, page bool) {
 		return
 	}
 	if a.tp.steps {
-		a.stepKey(k, v.Tracks[i])
+		a.stepKey(k, v.Tracks[i], page)
 		return
 	}
 	move := func(to int) {

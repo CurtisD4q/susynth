@@ -281,7 +281,7 @@ func TestOpenViewRunsTheTerminal(t *testing.T) {
 		t.Errorf("a window that never joined should be told of: %q", a.status)
 	}
 	// one that joins is not
-	a.watchView(viewPages[2], "kitty", "susynth-glicol view mixer")
+	a.watchView("kitty", "susynth-glicol view mixer")
 	a.views.joins.Add(1)
 	a.status = ""
 	a.checkViewWatch(time.Now().Add(viewJoinWait + time.Second))

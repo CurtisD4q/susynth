@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/CurtisD4q/min-base/safefile"
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 )
@@ -180,7 +181,7 @@ func balance(args []string) int {
 		fmt.Println("-w writes these lines into the set")
 		return 0
 	}
-	if err := os.WriteFile(in, []byte(withLevels(code, lines)), 0o644); err != nil {
+	if err := safefile.Write(in, []byte(withLevels(code, lines)), 0o644); err != nil {
 		fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 		return 1
 	}

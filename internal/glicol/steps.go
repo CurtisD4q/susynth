@@ -42,7 +42,7 @@ type Steps struct {
 	Fresh int
 }
 
-// SeqStepsAt reads, for each heard chain of code, the seq that plays its
+// steps reads, for each heard chain of the set, the seq that plays its
 // notes: one in the chain itself, or else the one ~chain with a seq that it
 // takes its sound from. A seq's steps are timed as Glicol times them: the
 // bar is shared out among its words, and a word of several notes (_60,
@@ -52,8 +52,6 @@ type Steps struct {
 // each has the level and the length the set's vel and len comments give
 // it. The code is played at bpm: humanised notes are off by milliseconds,
 // which are more of a bar the faster it goes.
-func SeqStepsAt(code string, bpm float64) map[string]Steps { return Parse(code).steps(bpm) }
-
 func (s *Set) steps(bpm float64) map[string]Steps {
 	lines := s.Lines
 	placed := map[[2]int][]float64{} // each seq's steps as they are played, by its line and place

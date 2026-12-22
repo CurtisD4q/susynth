@@ -24,6 +24,7 @@ import (
 // chainPane is the panel's place: the chain it shows, and the row.
 type chainPane struct {
 	chain string
+	under string // the chain the editor's cursor was last seen in
 	row   int
 	ask   func(string) // what a typed answer is for
 	// window is set while a key comes from the panel's own window, where
@@ -73,7 +74,7 @@ func (a *App) showChain() {
 		a.gotoPage(pagePlay)
 	}
 	a.setCodeOnly(false)
-	a.side, a.tp.focus = sideChain, false
+	a.side, a.tp.focus, a.cp.under = sideChain, false, ""
 	set := glicol.Parse(a.ed.Text())
 	name := a.cpChain(set) // the cursor's, before the panel has the keys
 	a.tp.focus = true
@@ -84,13 +85,15 @@ func (a *App) showChain() {
 	a.say("the chain panel has the keys: "+name+" · [ ] another chain · Esc gives them back", false)
 }
 
-// cpChain is the chain the panel shows: the one the cursor is in, until
-// the panel has the keys; then the one it was given.
+// cpChain is the chain the panel shows: the one the cursor went into
+// last, until the panel has the keys or is given another.
 func (a *App) cpChain(set *glicol.Set) string {
 	p := &a.cp
 	if !a.tp.focus || a.side != sideChain {
-		if c, ok := set.ChainAt(a.ed.row + 1); ok && set.Hears(c.Name) {
-			p.chain = c.Name
+		// it follows the cursor from chain to chain, and is otherwise left
+		// where [ and ] put it, from the panel's own window too
+		if c, ok := set.ChainAt(a.ed.row + 1); ok && set.Hears(c.Name) && c.Name != p.under {
+			p.chain, p.under = c.Name, c.Name
 		}
 	}
 	if !set.Hears(p.chain) {
@@ -361,6 +364,11 @@ func (a *App) cpPut(l glicol.ChainLook, have int, text, said string) {
 	a.arranged(r, nil, l.Name+": "+said)
 }
 
+// look is what the set says of a chain as it stands now: a question may
+// have been open while something else changed the set, and the lines
+// counted before it are then not the lines they were.
+func (a *App) look(name string) glicol.ChainLook { return glicol.Parse(a.ed.Text()).Look(name) }
+
 func lineOf[T any](p *T, line func(*T) int) int {
 	if p == nil {
 		return 0
@@ -408,6 +416,7 @@ func playsText(l glicol.ChainLook) string {
 }
 
 func (a *App) cpSetSound(l glicol.ChainLook, what string) {
+	l = a.look(l.Name)
 	text, said := "", "Glicol's own sound"
 	if what != "" {
 		text, said = l.Name+" plays "+what, "plays "+what
@@ -511,6 +520,7 @@ func (a *App) cpChange(l glicol.ChainLook, r cpRow, d int, big bool) {
 }
 
 func (a *App) cpSetLevel(l glicol.ChainLook, db float64) {
+	l = a.look(l.Name)
 	text := ""
 	if db != 0 {
 		text = fmt.Sprintf("%s gain %+g dB", l.Name, db)
@@ -519,6 +529,7 @@ func (a *App) cpSetLevel(l glicol.ChainLook, db float64) {
 }
 
 func (a *App) cpSetSend(l glicol.ChainLook, bus string, level float64) {
+	l = a.look(l.Name)
 	text, said := "", "nothing to "+bus
 	if level > 0 {
 		text, said = fmt.Sprintf("%s sends %s to %s", l.Name, num(level), bus), num(level)+" of it to "+bus
@@ -531,6 +542,7 @@ func (a *App) cpSetSend(l glicol.ChainLook, bus string, level float64) {
 }
 
 func (a *App) cpSetDuck(l glicol.ChainLook, key string, amount float64) {
+	l = a.look(l.Name)
 	text, said := "", "ducks under nothing"
 	if key != "" {
 		text = fmt.Sprintf("%s ducks under %s %s", l.Name, key, num(amount))
@@ -543,6 +555,7 @@ func (a *App) cpSetDuck(l glicol.ChainLook, key string, amount float64) {
 }
 
 func (a *App) cpSetArp(l glicol.ChainLook, how string, beats float64) {
+	l = a.look(l.Name)
 	text, said := "", "no arpeggio"
 	if how != "" {
 		text = l.Name + " arp " + how
@@ -558,6 +571,7 @@ func (a *App) cpSetArp(l glicol.ChainLook, how string, beats float64) {
 }
 
 func (a *App) cpSetStrum(l glicol.ChainLook, ms float64, how string) {
+	l = a.look(l.Name)
 	text, said := "", "no strum"
 	if ms > 0 {
 		text = fmt.Sprintf("%s strum %gms", l.Name, ms)
@@ -570,6 +584,7 @@ func (a *App) cpSetStrum(l glicol.ChainLook, ms float64, how string) {
 }
 
 func (a *App) cpSetSlide(l glicol.ChainLook, beats float64) {
+	l = a.look(l.Name)
 	text, said := "", "no slide"
 	if beats > 0 {
 		text = l.Name + " slide " + num(beats)
@@ -624,7 +639,7 @@ func (a *App) cpEnter(set *glicol.Set, l glicol.ChainLook, r cpRow) {
 				return "Glicol's own sound: " + l.Own
 			}
 			return c
-		}, func(c string) { a.cpSetSound(set.Look(l.Name), c) })
+		}, func(c string) { a.cpSetSound(l, c) })
 	case cpLevel:
 		db := 0.0
 		if l.Gain != nil {
@@ -637,8 +652,13 @@ func (a *App) cpEnter(set *glicol.Set, l glicol.ChainLook, r cpRow) {
 		u := l.FX[r.i]
 		_, opts, _ := strings.Cut(strings.TrimSpace(set.Lines[u.Line-1]), " through ")
 		a.cpAsk(l.Name+" through: ", opts, func(s string) {
-			if s = strings.TrimSpace(s); s != "" {
-				a.cpPut(l, u.Line, l.Name+" through "+s, "through "+s)
+			now := a.look(l.Name)
+			switch s = strings.TrimSpace(s); {
+			case s == "":
+			case r.i >= len(now.FX) || now.FX[r.i].Name != u.Name:
+				a.say("that effect is no longer there", true)
+			default:
+				a.cpPut(now, now.FX[r.i].Line, l.Name+" through "+s, "through "+s)
 			}
 		})
 	case cpAddFX:
@@ -672,7 +692,7 @@ func (a *App) cpEnter(set *glicol.Set, l glicol.ChainLook, r cpRow) {
 				return "nothing"
 			}
 			return c
-		}, func(c string) { a.cpSetDuck(set.Look(l.Name), strings.TrimSpace(c), amount) })
+		}, func(c string) { a.cpSetDuck(l, strings.TrimSpace(c), amount) })
 	case cpStrum:
 		ms, how := 20.0, "up"
 		if l.Strum != nil {
@@ -688,6 +708,17 @@ func (a *App) cpEnter(set *glicol.Set, l glicol.ChainLook, r cpRow) {
 	default:
 		a.cpChange(l, r, 1, false)
 	}
+}
+
+// cpBypass has an effect go by, or come back.
+func (a *App) cpBypass(l glicol.ChainLook, u glicol.PlugUse) {
+	if l.Shared[u.Line] {
+		a.cpPut(l, u.Line, "", "") // says why not
+		return
+	}
+	rw := a.rewriting()
+	rw.BypassFX(u)
+	a.arranged(rw, nil, l.Name+": "+u.Name+map[bool]string{true: " is back", false: " is bypassed"}[u.Off])
 }
 
 // cpClear is x on a row: its line is taken out.
@@ -764,18 +795,17 @@ func (a *App) chainKey(k key) {
 	case isRune("x"):
 		a.cpClear(l, r)
 	case isRune(" ") && r.kind == cpFX:
-		u := l.FX[r.i]
-		if l.Shared[u.Line] {
-			a.cpPut(l, u.Line, "", "")
-			return
-		}
-		rw := a.rewriting()
-		rw.BypassFX(u)
-		a.arranged(rw, nil, name+": "+u.Name+map[bool]string{true: " is back", false: " is bypassed"}[u.Off])
+		a.cpBypass(l, l.FX[r.i])
 	case isRune("<>") && r.kind == cpFX:
 		j := r.i + upDown(int(k.r)-'=', 1, -1)
 		if j < 0 || j >= len(l.FX) {
 			return
+		}
+		for _, line := range []int{l.FX[r.i].Line, l.FX[j].Line} {
+			if l.Shared[line] { // moved, it would move for the other chains too
+				a.cpPut(l, line, "", "")
+				return
+			}
 		}
 		rw := a.rewriting()
 		rw.SwapLines(l.FX[r.i].Line, l.FX[j].Line)

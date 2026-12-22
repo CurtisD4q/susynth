@@ -90,10 +90,7 @@ func (s Score) Play(name string, own Part, section string, bpm float64) (Part, e
 	p := own
 	if d := s.last(KindDrummer, "", section); d != nil {
 		if role, _ := d.Drum(name); role != "" {
-			var err error
-			if p, err = d.drummed(own, role, s); err != nil {
-				return own, err
-			}
+			p = d.drummed(own, role, s)
 		}
 	}
 	if in := s.last(KindIn, name, section); in != nil {

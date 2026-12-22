@@ -40,7 +40,11 @@ func (e *Engine) runBends(n int) {
 	if len(e.bends) == 0 {
 		return
 	}
-	to := e.plugins.(plugin.Bender)
+	to, ok := e.plugins.(plugin.Bender)
+	if !ok { // the host was taken away while a note was sliding
+		e.bends = nil
+		return
+	}
 	kept := e.bends[:0]
 	for _, b := range e.bends {
 		done := false

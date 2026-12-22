@@ -78,7 +78,9 @@ func port(what string, args, from, to []string) int {
 		body = b.Bytes()
 	}
 	if *out == "" {
-		os.Stdout.Write(body)
+		if _, err := os.Stdout.Write(body); err != nil {
+			return fail(err)
+		}
 		return 0
 	}
 	path := paths.Expand(*out)

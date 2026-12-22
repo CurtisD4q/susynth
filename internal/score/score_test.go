@@ -201,3 +201,22 @@ func TestReadFitAndSlices(t *testing.T) {
 		t.Error(s, ok)
 	}
 }
+
+// Lines still being typed are read, or not, and never a crash.
+func TestHalfTypedLines(t *testing.T) {
+	whole := []string{
+		"chords [Gm F] Cm*2 D", "chorus chords [Gm F]", "bass follows roots", "pad arp up 16ths 2 octaves", "pad strum 20ms down",
+		"pattern p 2 bars: 60+64 _ 60_62", "pattern p vel 100 64", "bass in verse chorus: p, up 3, double speed", "bass slide 0.1 notes 2 5 bars 3 to 4 in verse",
+		"lead sings ah oh", "verse drummer trap, busy 0.7, fill every 4, kick ~kt",
+	}
+	for _, l := range whole {
+		for i := range len(l) + 1 {
+			for _, tail := range []string{"", " ", "[", "[ ", "]", ",", ":", "*", "+", "_"} {
+				_, _ = ReadLine(Line{1, l[:i] + tail})
+			}
+		}
+	}
+	if r, ok := ReadLine(Line{1, "chords ["}); !ok || r.Err == "" {
+		t.Errorf("%+v %v", r, ok)
+	}
+}

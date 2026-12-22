@@ -318,7 +318,7 @@ func (a *App) viewKeyPressed(v *viewer, k key) {
 		a.plugViewKey(v.plug, k)
 		return
 	}
-	if k.kind == kEsc || k.kind == kPaste {
+	if k.kind == kPaste || (k.kind == kEsc && (v.page.name != "tracks" || !a.tp.steps)) {
 		return
 	}
 	switch v.page.name {
@@ -355,10 +355,7 @@ func (a *App) viewKeyPressed(v *viewer, k key) {
 			a.chainKey(k)
 		}
 		a.cp.window = false
-		if k.kind != kEsc {
-			a.tp.focus = focus
-		}
-		a.side = side
+		a.tp.focus, a.side = focus, side
 	case "log":
 		v.mu.Lock()
 		h := v.h

@@ -26,7 +26,12 @@ func TestASetChangedOnDiskIsTakenIn(t *testing.T) {
 	a.loadSet(p)
 	text := func() string { return strings.TrimRight(a.ed.Text(), "\n") }
 	tick := 0
-	poll := func() { tick += 2; a.pollSet(time.Now().Add(time.Duration(tick) * soundEvery)) }
+	poll := func() { // twice: a file is taken in once it has stopped changing
+		for range 2 {
+			tick += 2
+			a.pollSet(time.Now().Add(time.Duration(tick) * soundEvery))
+		}
+	}
 	poll()
 	if text() != "a: sin 440" || a.dirty {
 		t.Fatalf("%q", text())
@@ -113,5 +118,48 @@ func TestAPlayingScreenIsDrawnAtTheFrameRate(t *testing.T) {
 	s := a.screen(pagePlay)
 	if !a.poll(s) || s.Every != a.frameEvery() {
 		t.Errorf("playing: drawn every %v", s.Every)
+	}
+}
+
+// Saving over a file a script has just written asks first; a file whose
+// time alone changed is not asked about; and one still being written is
+// left until it is whole.
+func TestSavingOverAChangedFileAsks(t *testing.T) {
+	a := testApp()
+	p := filepath.Join(t.TempDir(), "song.glicol")
+	n := 0
+	write := func(text string) {
+		n++
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.Chtimes(p, time.Now().Add(time.Duration(n)*time.Minute), time.Now().Add(time.Duration(n)*time.Minute))
+	}
+	disk := func() string { b, _ := os.ReadFile(p); return string(b) }
+	write("a: sin 440\n")
+	a.loadSet(p)
+	a.handleKey(key{kind: kRune, r: 'x'})
+	write("a: sin 440\n") // touched
+	a.saveSet(p)
+	if a.prompt != nil || !strings.HasPrefix(disk(), "xa:") {
+		t.Fatalf("a touched file: asked %v, holds %q", a.prompt != nil, disk())
+	}
+	a.handleKey(key{kind: kRune, r: 'y'})
+	write("a: sin 220\n")
+	a.saveSet(p)
+	if a.prompt == nil || a.prompt.kind != "diskset" || disk() != "a: sin 220\n" {
+		t.Fatalf("a script's change was saved over: %q", disk())
+	}
+	a.prompt = nil
+	a.finishPrompt("diskset", "n")
+	a.saveSet(p)
+	if !strings.HasPrefix(disk(), "xya:") {
+		t.Errorf("after keeping mine: %q", disk())
+	}
+	// seen once, it is not taken in: it may be half written
+	write("a: ")
+	a.pollSet(time.Now().Add(time.Hour))
+	if !strings.HasPrefix(a.ed.Text(), "xya:") {
+		t.Errorf("half a file was taken in: %q", a.ed.Text())
 	}
 }
