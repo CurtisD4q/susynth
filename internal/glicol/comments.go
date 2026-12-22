@@ -312,7 +312,7 @@ func (s *Set) understood(text string) bool {
 // come after a chain's name in one.
 var (
 	firstWords  = []string{"bpm", "bpm:", "time", "link", "glicol:", "section", "song", "bus", "move", "set", "record", "fit", "midi", "master", "swing", "humanise", "humanize"}
-	secondWords = []string{"sends", "ducks", "plays", "through", "swing", "humanise", "humanize", "vel", "len", "tempo", "key", "level", "gain", "follows", "arp", "strum"}
+	secondWords = []string{"sends", "ducks", "plays", "through", "swing", "humanise", "humanize", "vel", "len", "tempo", "key", "level", "gain", "follows", "arp", "strum", "slide"}
 )
 
 // How each kind of comment is written, for one that begins as it and does

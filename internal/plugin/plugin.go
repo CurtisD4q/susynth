@@ -82,6 +82,12 @@ type Instance interface {
 	Close() error
 }
 
+// NoteBender is an Instance that can bend a note that sounds: Bend has it be
+// so many semitones off its pitch from frame at of the next Process call.
+type NoteBender interface {
+	Bend(key int, semitones float64, at int)
+}
+
 // Offliner is an Instance that can be told it is rendering to a file, not
 // playing live: it may then take as long as it needs over each block (wait
 // for samples to load from disk, say) rather than play what it has in

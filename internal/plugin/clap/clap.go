@@ -101,6 +101,27 @@ type cEventParam struct {
 	value              float64
 }
 
+type cEventExpr struct { // clap_event_note_expression_t
+	h                  cEventHeader
+	id, noteID         int32
+	port, channel, key int16
+	value              float64
+}
+
+type cEventMIDI struct { // clap_event_midi_t
+	h    cEventHeader
+	port uint16
+	data [3]byte
+}
+
+type cNotePorts struct{ count, get uintptr }
+
+type cNotePortInfo struct { // clap_note_port_info_t
+	_                    uint32
+	supported, preferred uint32
+	_                    [256]byte
+}
+
 type cInputEvents struct{ ctx, size, get uintptr }
 type cOutputEvents struct{ ctx, tryPush uintptr }
 
@@ -141,7 +162,13 @@ const maxEvents = 1024
 const (
 	eventNoteOn  = 0
 	eventNoteOff = 1
+	eventExpr    = 4 // a note expression
 	eventParam   = 5
+	eventMIDI    = 10
+
+	exprTuning = 2 // semitones off the note's pitch
+
+	dialectCLAP = 1 // what a note port takes: CLAP's own events
 )
 
 // bind makes a Go function that calls the C function at fn. It is not
@@ -400,6 +427,11 @@ type Instance struct {
 	// the next block's events: slots in pinned pools, used in turn
 	notes   *[maxEvents]cEventNote
 	pvals   *[maxEvents]cEventParam
+	exprs   *[maxEvents]cEventExpr
+	midi    *[maxEvents]cEventMIDI
+	nExprs  int
+	nMIDI   int
+	wheel   bool // its notes would rather be MIDI (bendsByWheel)
 	nNotes  int
 	nParams int
 	events  []uintptr
@@ -471,6 +503,15 @@ func (l *Lib) New(id string) (*Instance, error) {
 	if e := ext(pp, cbytes(&in.pin, "clap.audio-ports")); e != 0 {
 		in.ports = (*cAudioPorts)(cptr(e))
 	}
+	if e := ext(pp, cbytes(&in.pin, "clap.note-ports")); e != 0 {
+		np := (*cNotePorts)(cptr(e))
+		if np.count != 0 && np.get != 0 && bind[func(uintptr, bool) uint32](np.count)(pp, true) > 0 {
+			var info cNotePortInfo
+			if bind[func(uintptr, uint32, bool, *cNotePortInfo) bool](np.get)(pp, 0, true, &info) {
+				in.wheel = info.supported&dialectCLAP == 0 || info.preferred > dialectCLAP
+			}
+		}
+	}
 	if e := ext(pp, cbytes(&in.pin, "clap.render")); e != 0 {
 		in.render = (*cRender)(cptr(e))
 	}
@@ -493,8 +534,11 @@ func (l *Lib) New(id string) (*Instance, error) {
 	live[in.id] = in
 	liveMu.Unlock()
 	in.notes, in.pvals = new([maxEvents]cEventNote), new([maxEvents]cEventParam)
+	in.exprs, in.midi = new([maxEvents]cEventExpr), new([maxEvents]cEventMIDI)
 	in.pin.Pin(in.notes)
 	in.pin.Pin(in.pvals)
+	in.pin.Pin(in.exprs)
+	in.pin.Pin(in.midi)
 	in.fProcess = bind[func(uintptr, uintptr) int32](in.p.process)
 	if in.params != nil {
 		in.fParamVal = bind[func(uintptr, uint32, *float64) bool](in.params.getValue)
@@ -769,6 +813,41 @@ func (in *Instance) Note(on bool, key int, velocity float64, at int) {
 	in.push(uintptr(unsafe.Pointer(ev)), at)
 }
 
+// Bend is plugin.NoteBender's: a note expression for a plug-in whose notes are
+// CLAP's own, and MIDI's pitch wheel for one that would rather have MIDI
+// (one wrapped from another format), which goes two semitones either way
+// and bends every note that sounds.
+func (in *Instance) Bend(key int, semitones float64, at int) {
+	h := cEventHeader{time: uint32(max(at, 0))}
+	if in.bendsByWheel() {
+		if in.nMIDI >= maxEvents {
+			return
+		}
+		ev := &in.midi[in.nMIDI]
+		in.nMIDI++
+		v := max(0, min(16383, int(math.Round(8192+semitones/wheelRange*8192))))
+		h.size, h.kind = uint32(unsafe.Sizeof(cEventMIDI{})), eventMIDI
+		*ev = cEventMIDI{h: h, data: [3]byte{0xE0, byte(v & 0x7F), byte(v >> 7)}}
+		in.push(uintptr(unsafe.Pointer(ev)), at)
+		return
+	}
+	if in.nExprs >= maxEvents {
+		return
+	}
+	ev := &in.exprs[in.nExprs]
+	in.nExprs++
+	h.size, h.kind = uint32(unsafe.Sizeof(cEventExpr{})), eventExpr
+	*ev = cEventExpr{h: h, id: exprTuning, noteID: -1, key: int16(max(0, min(127, key))), value: max(-120, min(120, semitones))}
+	in.push(uintptr(unsafe.Pointer(ev)), at)
+}
+
+// bendsByWheel reports whether the plug-in is bent by MIDI's pitch wheel.
+func (in *Instance) bendsByWheel() bool { return in.wheel }
+
+// wheelRange is how many semitones a pitch wheel goes: what synths start
+// with.
+const wheelRange = 2
+
 // SetParam changes a parameter at frame offset at of the next Process.
 func (in *Instance) SetParam(id uint32, value float64, at int) {
 	if in.nParams >= maxEvents {
@@ -917,7 +996,7 @@ func (in *Instance) Process(buf []float32, frames int) error {
 
 // clearEvents empties the event list for the next block.
 func (in *Instance) clearEvents() {
-	in.events, in.order, in.nNotes, in.nParams = in.events[:0], in.order[:0], 0, 0
+	in.events, in.order, in.nNotes, in.nParams, in.nExprs, in.nMIDI = in.events[:0], in.order[:0], 0, 0, 0, 0
 }
 
 // SaveState returns the plug-in's own settings.

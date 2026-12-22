@@ -43,6 +43,9 @@ type ChainNote struct {
 	// it the chain's own sound is faded out until its next note (0: the
 	// set does not say, and the note rings as its synth has it).
 	Gate float64
+	// SlideFrom is the note it slides from, in Glide seconds (0: it does not).
+	// Glicol's own sound of it slides in Glicol.
+	SlideFrom, Glide float64
 	// Word is what the note sings, for an instrument that has words (the
 	// built-in voice's vowels); "" leaves it to the instrument.
 	Word string
@@ -424,7 +427,9 @@ func (e *Engine) chainPluginNote(cn ChainNote, spb float64) {
 	}
 	h := Hit{At: e.samples + int64(cn.Frame), Track: cn.Chain, Gate: int(gate),
 		Params: synth.Params{Note: cn.Note, Gain: 1}, Plugin: &PluginNote{Name: name, Velocity: vel}}
-	e.pluginNote(h, t, cn.Frame)
+	if e.pluginNote(h, t, cn.Frame) && cn.SlideFrom > 0 && cn.Glide > 0 {
+		e.slide(name, int(math.Round(cn.Note)), cn.SlideFrom-cn.Note, cn.Glide, cn.Frame)
+	}
 }
 
 // chainsThroughPlugins makes this block's sound for each chain that plays
@@ -597,6 +602,9 @@ func (e *Engine) chainSFZNote(cn ChainNote, spb float64) {
 	for i, l := range layers {
 		p := synth.Params{Gain: l.Gain * level, Pan: max(-1, min(1, l.Pan)), Speed: l.Speed, Start: l.Start, Finish: l.Finish,
 			LoopA: l.LoopA, LoopB: l.LoopB, Attack: l.Attack, Release: l.Release}
+		if cn.SlideFrom > 0 && cn.Glide > 0 {
+			p.Bend, p.Glide = cn.SlideFrom-cn.Note, cn.Glide
+		}
 		if !l.OneShot {
 			p.Held = held
 		}

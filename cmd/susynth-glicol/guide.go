@@ -28,6 +28,7 @@ A SET
   // chords Gm Eb Cm D                   the song's chords, a bar each; // chorus chords Bb F is a section's
   // bass follows roots                  its rhythm on the roots; pad follows chords, lead follows tones
   // keys arp up 16ths                   the chord a note at a time; // pad strum 20ms spreads it
+  // bass slide 0.1                     notes glide from the one before; notes 2 5, bars 3 to 4, in chorus
   // drummer drill, busy 0.6, fill every 8   a part for each chain named kick, snare, hat...
   // pattern hook: 67 _ 70 _             notes with a name
   // lead in chorus: hook, up 12, double speed   what a chain plays in a section

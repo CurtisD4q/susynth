@@ -848,6 +848,11 @@ func applyEvents(in plugin.Instance, evs string, frames int) error {
 		case v[0] == "n" && len(v) == 5:
 			key, _ := strconv.Atoi(v[2])
 			in.Note(v[1] == "1", key, num(v[3]), at)
+		case v[0] == "b" && len(v) == 4:
+			key, _ := strconv.Atoi(v[1])
+			if b, ok := in.(plugin.NoteBender); ok {
+				b.Bend(key, num(v[2]), at)
+			}
 		case v[0] == "p" && len(v) == 4:
 			id, _ := strconv.ParseUint(v[1], 10, 32)
 			in.SetParam(uint32(id), num(v[2]), at)

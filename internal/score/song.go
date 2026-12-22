@@ -222,7 +222,9 @@ func (d Doc) Song() (Song, error) {
 	}
 	bar := BarBeats(d.Num, d.Den)
 	total := 0
+	sc.Bars = map[string]int{}
 	for _, s := range secs {
+		sc.Bars[s.Name] = s.Bars
 		total += s.Bars
 	}
 	if total > MostBars {

@@ -73,6 +73,9 @@ type Params struct {
 	// Attack and Release are the sample's fade in and out (seconds), and
 	// Held how long it plays before its release; 0 plays to the end.
 	Attack, Release, Held float64
+	// Bend is how many semitones off its pitch a sample begins, and Glide
+	// the seconds it takes to be on it.
+	Bend, Glide float64
 }
 
 type kind int
@@ -106,6 +109,8 @@ type Voice struct {
 	end       int // one past its last frame
 	loopA     int // a sample's loop, in its frames (loopB 0: none)
 	loopB     int
+	bend      float64 // how far off its speed it begins,
+	glide     float64 // and the frames that takes to go
 	sAtk      float64 // the envelope (frames): attack, release, held length (0: to the end)
 	sRel      float64
 	sGate     float64
@@ -182,6 +187,9 @@ func New(word string, sr, delay, gate int, p Params, seed uint32) (*Voice, error
 		}
 	}
 	v.sAtk, v.sRel, v.sGate = p.Attack*v.sr, p.Release*v.sr, p.Held*v.sr
+	if p.Bend != 0 && p.Glide > 0 {
+		v.bend, v.glide = math.Pow(2, p.Bend/12)-1, p.Glide*v.sr
+	}
 	return v, nil
 }
 
@@ -251,7 +259,8 @@ func (v *Voice) sample() float32 {
 		return 0
 	}
 	var l, r float32
-	if v.step == 1 { // a loaded sample at normal speed: no interpolation
+	bent := v.bend != 0 && float64(v.t) < v.glide
+	if v.step == 1 && v.pos == float64(i) { // a loaded sample at normal speed: no interpolation
 		l = v.chL[i]
 		if v.stereo {
 			r = v.chR[i]
@@ -263,7 +272,11 @@ func (v *Voice) sample() float32 {
 			r = interpolate(v.chR, i, f)
 		}
 	}
-	v.pos += v.step
+	if bent {
+		v.pos += v.step * (1 + v.bend*(1-float64(v.t)/v.glide))
+	} else {
+		v.pos += v.step
+	}
 	if v.loopB > 0 && v.pos >= float64(v.loopB) { // a held note goes round its loop
 		v.pos -= float64(v.loopB - v.loopA)
 	}

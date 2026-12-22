@@ -24,7 +24,9 @@ type Step struct {
 	// to 1, and Beats how long it says it is held. 0: the set does not
 	// say, and the note is as its chain makes it.
 	Level, Beats float64
-	Word         string // what it sings (// lead sings ah oo)
+	Word         string  // what it sings (// lead sings ah oo)
+	From         int     // the note it slides from; 0: it does not
+	Glide        float64 // the beats that takes
 }
 
 // Steps is what lights up when a heard chain's notes play: the steps of

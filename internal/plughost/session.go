@@ -152,6 +152,7 @@ type plug struct {
 type event struct {
 	note   bool
 	on     bool
+	bend   bool   // the note id is value semitones off its pitch
 	id     uint32 // key or parameter
 	value  float64
 	at     int
@@ -1241,6 +1242,17 @@ func (s *Session) Note(name string, on bool, k int, velocity float64, at int) {
 	p.evmu.Unlock()
 }
 
+// Bend is plugin.Bender's.
+func (s *Session) Bend(name string, k int, semitones float64, at int) {
+	p := s.plug(name)
+	if p == nil || !p.life.State().Sounding() {
+		return
+	}
+	p.evmu.Lock()
+	p.evs = append(p.evs, event{bend: true, id: uint32(max(0, min(127, k))), value: semitones, at: at})
+	p.evmu.Unlock()
+}
+
 // Set is plugin.Host's. A value past the parameter's range is held at its
 // edge.
 func (s *Session) Set(name, param string, value float64, at int) {
@@ -1737,7 +1749,9 @@ func (p *plug) tickLine(frames int) string {
 			at = 0 // it was for a block that was skipped: as soon as possible
 		}
 		at = max(0, min(frames-1, at))
-		if e.note {
+		if e.bend {
+			fmt.Fprintf(&b, "b,%d,%g,%d;", e.id, e.value, at)
+		} else if e.note {
 			on := 0
 			if e.on {
 				on = 1

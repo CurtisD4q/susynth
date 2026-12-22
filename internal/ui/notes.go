@@ -103,3 +103,29 @@ func (a *App) transpose(by int) {
 	}
 	a.say(msg, false)
 }
+
+// slideNotes (Alt+G) has the notes selected, or the one under the cursor,
+// slide from the ones before them, or stops them; away from a note, the
+// whole chain.
+func (a *App) slideNotes() {
+	row, from, to := a.ed.row, a.ed.col, a.ed.col
+	if p, q, ok := a.ed.Selection(); ok {
+		if p.row != q.row {
+			a.say("select notes on one line for them to slide", true)
+			return
+		}
+		row, from, to = p.row, p.col, q.col
+	}
+	r := a.rewriting()
+	said, ok := r.SlideNotes(row+1, from, to)
+	if !ok {
+		a.say(said, true)
+		return
+	}
+	a.rewrite("", r)
+	if a.seq != nil && a.seq.Running() {
+		a.eval(false)
+		said += " · " + a.heardWhen()
+	}
+	a.say(said, false)
+}

@@ -484,11 +484,30 @@ lead: seq 74 _ _ _ >> squsynth 0.01 0.2 >> mul 0.1
 | `// pad follows chords` | the whole chord wherever the chain has a note, about the height it is written at, in the inversion that moves least from the chord before |
 | `// lead follows tones` | each note goes to the nearest note of the chord |
 | `// keys arp up 16ths 2 octaves` | the chord a note at a time: `up`, `down` or `updown`; `4ths`, `8ths`, `16ths`, `32nds` or `triplets`, or with none of these the chain's own rhythm |
+| `// bass slide 0.1` | each note glides from the one before, in a tenth of a beat: see below |
 | `// pad strum 20ms` | the chord's notes one after another: `up` from the lowest, `down`, or `alternate` |
 | `// pattern hook 2 bars: 67 _ …` | notes with a name, to play where they are asked for |
 | `// lead in chorus: hook, up 12, double speed` | what a chain plays in a section (several, or `all`): a pattern or notes, or its own; `up` and `down` in semitones; `double speed`, `half speed` or `speed 1.5` |
 | `// drummer drill, busy 0.6, fill every 8` | a part for every drum of the set: see below |
 | `// hook sings ah ee - oh` | a vowel for each note of a chain that plays the built-in voice; `-` holds the one before |
+
+**Slides.** `// bass slide 0.1` has every note of the bass glide from the one before it, over
+so many beats (0.1 if it does not say, 4 at most). A line can be about some notes only:
+
+```
+// bass slide 0.1 notes 2 5             the 2nd and 5th of its notes, each time round
+// bass slide 0.25 bars 3 to 4          a region, counted from the section's first bar
+// bass slide 0.5 in chorus             a section, or several; with notes or bars or not
+```
+
+In the editor, select notes in a `seq` and press `Alt+G`, and the line is written for them;
+again, and they stop. With the cursor on one note it is that note, and away from any, the whole
+chain. A note that is the same as the one before has nowhere to slide from, and a chord slides
+note by note. Glicol's synths cannot bend a note, so a chain of theirs that slides is given to
+Glicol as an oscillator bent beside its notes, which `web` writes for glicol.org too. Sampled
+instruments, the voice and Surge XT slide the whole way; a plug-in that takes MIDI's pitch wheel
+(Dexed) goes two semitones at most, and some (Kars, Nekobi, and VST3 plug-ins) do not bend at
+all. On Glicol's synths one section slides at one speed.
 
 **Time signature.** `// time 3/4` puts the whole set in three: a bar is three beats, so
 `seq 60 _ 60` is one beat a step, sections are bars of three, and chords, patterns, the
@@ -2008,6 +2027,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+v` `1`–`5` | Tracks, the piano roll, the Mixer, the log or the MIDI device in a new window |
 | `Alt+v` `0` | the code in a new window too, scrolled on its own |
 | `Alt+l` | the session log in the right-hand pane; `Alt+↑` / `Alt+↓` scroll |
+| `Alt+G` | the notes selected, or the one under the cursor, slide from the ones before them, or stop (away from a note, the whole chain) |
 | `Alt+y` | write a chord, chords or a scale by name (`Cm7`, `Am F C G`, `D dorian`) |
 | `Alt+U` / `Alt+D` | transpose up / down a semitone: the cursor's chain, or the selected lines' chains |
 | `Alt+q` | the swing and humanise of the set, or of one chain (`58 8` · `58/16` · `hat 66` · `50 0` is straight) |

@@ -152,7 +152,12 @@ func writeSped(p score.Part, bar float64) string {
 	return writeSeq(p, bar)
 }
 
-var scoredName = regexp.MustCompile(`^~([a-z][a-z0-9_]*?)__s[0-9]+v[0-9]+$`)
+var (
+	scoredName = regexp.MustCompile(`^~([a-z][a-z0-9_]*?)__s[0-9]+v[0-9]+[a-z]?$`)
+	// slidName is a chain slidVoice makes: its seqs move together or not
+	// at all.
+	slidName = regexp.MustCompile(`__s[0-9]+v[0-9]+[a-z]$`)
+)
 
 // scoredFor is the chain that name plays a voice of, where the score made
 // it, or name.
@@ -176,6 +181,12 @@ func (s *Set) ShapedChains() []string {
 		}
 	}
 	return out
+}
+
+// playsInstrument reports whether a plug-in, a sampled instrument or the
+// voice plays the chain's notes.
+func (s *Set) playsInstrument(name string) bool {
+	return slices.ContainsFunc(s.Plugs, func(u PlugUse) bool { return u.Chain == name && !u.Effect })
 }
 
 // standsAside reports whether the chain called name is only a drummer's by
@@ -207,6 +218,102 @@ func struck(p score.Part) score.Part {
 		out.Notes = append(out.Notes, n)
 	}
 	return out
+}
+
+// slidVoice is one voice of a chain whose notes slide, in nodes of its own.
+// Glicol's synths cannot bend a note, so the voice is what a synth is made
+// of, an oscillator and an envelope, with its pitch worked out beside it:
+//
+//	~xn: seq …                        the notes
+//	~xe: ~xn >> envperc A D           how loud
+//	~xu, ~xd: seq … >> envperc 0.001 G   how far above and below the note
+//	                                  a slide begins, falling to nothing
+//	~xh: seq … >> mul 261.63          the note, said again as it slides
+//	~xp: ~xh >> mul ~xr               and bent; ~xr is 1 + ~xu - ~xd
+//	~x: saw ~xp >> mul ~xe
+//
+// An oscillator keeps the last pitch it was given, so a note that slides is
+// first said a moment after it begins: until then it has the one before.
+func (s *Set) slidVoice(nm string, p score.Part, synth, section string) []string {
+	bar := s.Bar()
+	f := strings.Fields(synth)
+	attack, decay := 0.01, 0.1
+	if len(f) == 3 {
+		attack, _ = Number(f[1])
+		decay, _ = Number(f[2])
+	}
+	base := middleC
+	if !s.Fixed { // as sharp, and as short, as Glicol's synths are
+		base *= sharp
+		attack, decay = attack/sharp, decay/sharp
+	}
+	key := 0
+	if i := s.Song.Index(section); i >= 0 {
+		key = s.Song.Sections[i].Key
+	}
+	const every = 1.0 / 48 // beats between one saying of the pitch and the next
+	glide := 0.1
+	up, down, held := score.Part{Beats: p.Beats}, score.Part{Beats: p.Beats}, score.Part{Beats: p.Beats}
+	for i, n := range p.Notes {
+		if n.From == 0 || n.Glide <= 0 {
+			held.Notes = append(held.Notes, score.Note{At: n.At, Pitch: n.Pitch})
+			continue
+		}
+		next := n.At + p.Beats
+		if i+1 < len(p.Notes) {
+			next = p.Notes[i+1].At
+		} else if len(p.Notes) > 0 {
+			next = p.Notes[0].At + p.Beats
+		}
+		glide = n.Glide
+		// the ratio the slide begins at is a height an envelope starts
+		// from: the seq's note nearest it, near enough to a few cents
+		r := math.Pow(2, float64(n.From-n.Pitch)/12) - 1
+		at := score.Note{At: n.At, Pitch: max(1, min(127, 60+int(math.Round(12*math.Log2(math.Abs(r))))-key))}
+		if r > 0 {
+			up.Notes = append(up.Notes, at)
+		} else {
+			down.Notes = append(down.Notes, at)
+		}
+		for t := n.At + every; ; t += every {
+			end := t >= n.At+n.Glide+every
+			if t >= next-every/2 {
+				break
+			}
+			held.Notes = append(held.Notes, score.Note{At: math.Mod(t, p.Beats), Pitch: n.Pitch})
+			if end {
+				break
+			}
+		}
+	}
+	sort.SliceStable(held.Notes, func(i, j int) bool { return held.Notes[i].At < held.Notes[j].At })
+	num := func(v float64) string { return strconv.FormatFloat(v, 'f', 5, 64) }
+	sec := num(glide * 60 / max(1, s.slideBPM(section)))
+	return []string{
+		nm + "n: " + writeSped(p, bar),
+		nm + "e: " + nm + "n >> envperc " + num(attack) + " " + num(decay),
+		nm + "u: " + writeSped(up, bar) + " >> envperc 0.001 " + sec,
+		nm + "d: " + writeSped(down, bar) + " >> envperc 0.001 " + sec + " >> mul -1.0",
+		nm + "r: " + nm + "u >> add " + nm + "d >> add 1.0",
+		nm + "h: " + writeSped(held, bar) + " >> mul " + num(base),
+		nm + "p: " + nm + "h >> mul " + nm + "r",
+		nm + ": " + map[string]string{"sawsynth": "saw", "squsynth": "squ", "trisynth": "tri"}[f[0]] + " " + nm + "p >> mul " + nm + "e",
+	}
+}
+
+// sharp is how much sharp Glicol's synths play at the engine's rate: they
+// count 44100 samples to a second (// glicol: fixed puts them right).
+const sharp = 48000.0 / 44100
+
+// slideBPM is the tempo slides are timed at in a section.
+func (s *Set) slideBPM(section string) float64 {
+	if i := s.Song.Index(section); i >= 0 && s.Song.Sections[i].Tempo > 0 {
+		return s.Song.Sections[i].Tempo
+	}
+	if s.Tempo > 0 {
+		return s.Tempo
+	}
+	return 120
 }
 
 // playIn is what the chain called name, written as w, plays in section.
@@ -278,6 +385,7 @@ type scoredChain struct {
 	fresh int      // the number its voices are named with
 	born  float64  // the beat its seqs began on
 	names []string // the chain each voice is on, in order
+	seqs  []string // the chain whose seq has each voice's notes
 	still bool     // what plays it has no key: a drum of Glicol's, or a sample
 	part  score.Part
 }
@@ -306,6 +414,7 @@ func ScoreFor(code, section string, bpm, at float64, was *Scored, now float64) *
 			p, _ := s.playIn(name, w, sec, bpm)
 			return p
 		}
+		slid := s.Score.Slid(name) && synthNode.MatchString(w.synth) && !strings.HasPrefix(w.synth, "psynth")
 		p, n := play(section), 1
 		for _, sec := range s.sectionNames() {
 			n = max(n, play(sec).Voices())
@@ -317,8 +426,15 @@ func ScoreFor(code, section string, bpm, at float64, was *Scored, now float64) *
 			for v := range n {
 				sc.names = append(sc.names, stem+strconv.Itoa(sc.fresh)+"v"+strconv.Itoa(v))
 			}
-			if n == 1 {
+			if n == 1 && !slid {
 				sc.names = []string{name} // the chain itself
+			}
+			sc.seqs = sc.names
+			if slid {
+				sc.seqs = nil
+				for _, nm := range sc.names {
+					sc.seqs = append(sc.seqs, nm+"n")
+				}
 			}
 		}
 		if was != nil {
@@ -338,21 +454,27 @@ func ScoreFor(code, section string, bpm, at float64, was *Scored, now float64) *
 		nameThem()
 		sc.part = p.Turned(at - sc.born)
 		line := name + ": "
-		if n == 1 {
+		if n == 1 && !slid {
 			line += writeSped(sc.part.Voice(0), s.Bar())
 			if w.synth != "" {
 				line += " >> " + w.synth
 			}
 		} else {
 			for v, nm := range sc.names {
-				added = append(added, nm+": "+writeSped(sc.part.Voice(v), s.Bar())+" >> "+w.synth)
+				if slid {
+					added = append(added, s.slidVoice(nm, sc.part.Voice(v), w.synth, section)...)
+				} else {
+					added = append(added, nm+": "+writeSped(sc.part.Voice(v), s.Bar())+" >> "+w.synth)
+				}
 				if v > 0 {
 					line += " >> add "
 				}
 				line += nm
 			}
 			// a chord as loud as a note
-			line += " >> mul " + strconv.FormatFloat(1/math.Sqrt(float64(max(1, p.Voices()))), 'f', 3, 64)
+			if n > 1 {
+				line += " >> mul " + strconv.FormatFloat(1/math.Sqrt(float64(max(1, p.Voices()))), 'f', 3, 64)
+			}
 		}
 		for _, a := range w.after {
 			line += " >> " + a
@@ -442,7 +564,7 @@ func (c *Scored) Steps(bpm float64) map[string]Steps {
 		}
 		st := Steps{Name: all[name].Name, Speed: s.Bar() / sc.part.Beats, Fresh: sc.fresh + 1}
 		vel, length, g := s.Vels[name], s.Lens[name], s.GrooveOf(name)
-		for v, on := range sc.names {
+		for v, on := range sc.seqs {
 			q, ok := seqs[on]
 			notes := sc.part.Voice(v).Notes
 			if !ok || len(q.steps) != len(notes) {
@@ -450,7 +572,10 @@ func (c *Scored) Steps(bpm float64) map[string]Steps {
 			}
 			_, at, _ := s.played(q, bpm)
 			for i, n := range notes {
-				x := Step{At: at[i], Note: note(n, sc.still), Span: st.Name, Beats: n.Len, Level: n.Level, Word: n.Word}
+				x := Step{At: at[i], Note: note(n, sc.still), Span: st.Name, Beats: n.Len, Level: n.Level, Word: n.Word, Glide: n.Glide}
+				if n.From > 0 {
+					x.From = n.From + x.Note - n.Pitch
+				}
 				if len(vel) > 0 {
 					x.Level = vel[n.Hit%len(vel)]
 				}
@@ -524,6 +649,15 @@ func (s *Set) scoreMistakes() []Mistake {
 		out = append(out, Mistake{line, fmt.Sprintf(format, a...)})
 	}
 	used := false
+	for _, name := range s.ShapedChains() {
+		if w, err := s.part(name); err == nil && s.Score.Slid(name) && !synthNode.MatchString(w.synth) && !s.playsInstrument(name) {
+			for _, r := range s.Score.About(name) {
+				if r.Kind == score.KindSlide {
+					say(r.Line, "// %s: %s has no pitch to slide (a synth has, a plug-in, a sampled instrument or the voice; not a drum or sp)", r.Text, name)
+				}
+			}
+		}
+	}
 	for _, r := range s.Score.Rules {
 		known := 0
 		for _, n := range r.Names {
@@ -616,4 +750,69 @@ func (s *Set) scoreMistakes() []Mistake {
 // sings reports whether chain plays the built-in voice.
 func (s *Set) sings(chain string) bool {
 	return slices.ContainsFunc(s.Plugs, func(u PlugUse) bool { return u.Voice && u.Chain == chain })
+}
+
+// SlideNotes has the notes written on line from column from to column to
+// (in runes, from 0) slide, or, where they all do already, not: it writes
+// the chain's slide line that names them (// bass slide 0.1 notes 2 3). With
+// no note there, it is the whole chain that slides, or not. said is what
+// it did.
+func (r *Rewrite) SlideNotes(line, from, to int) (said string, ok bool) {
+	s := r.set
+	c, in := s.ChainAt(line)
+	if !in {
+		return "put the cursor on a chain, or select notes in it, for them to slide", false
+	}
+	var picked []int
+	for i, st := range s.steps(0)[c.Name].Steps {
+		if st.Span.Line == line && st.Span.From <= to && st.Span.To >= from && (from == to || st.Span.From < to && st.Span.To > from) {
+			picked = append(picked, i+1)
+		}
+	}
+	// the slide line this writes: one about this chain alone, everywhere,
+	// that names notes as asked for, or none
+	var line0 *score.Rule
+	for i, x := range s.Score.Rules {
+		if x.Kind == score.KindSlide && x.Err == "" && slices.Equal(x.Names, []string{c.Name}) && len(x.Sections) == 0 && x.ToBar == 0 && (len(x.Notes) > 0) == (len(picked) > 0) {
+			line0 = &s.Score.Rules[i]
+		}
+	}
+	glide, notes := 0.1, picked
+	if line0 != nil {
+		glide = line0.Glide
+		had := 0
+		for _, n := range picked {
+			if slices.Contains(line0.Notes, n) {
+				had++
+			}
+		}
+		notes = slices.Clone(line0.Notes)
+		if had == len(picked) { // they slide already: no longer
+			notes = slices.DeleteFunc(notes, func(n int) bool { return slices.Contains(picked, n) })
+			if len(notes) == 0 {
+				r.Delete(line0.Line)
+				return c.Name + ": no slide", true
+			}
+		} else {
+			notes = append(notes, picked...)
+			slices.Sort(notes)
+			notes = slices.Compact(notes)
+		}
+	}
+	text := "// " + c.Name + " slide " + strconv.FormatFloat(glide, 'f', -1, 64)
+	if len(notes) > 0 {
+		text += " notes"
+		for _, n := range notes {
+			text += " " + strconv.Itoa(n)
+		}
+	}
+	if line0 != nil {
+		r.SetLine(line0.Line, text)
+	} else {
+		r.AboveChain(c.Name, text)
+	}
+	if len(notes) == 0 {
+		return c.Name + ": every note slides from the one before", true
+	}
+	return c.Name + ": " + strings.TrimPrefix(text[strings.Index(text, " notes"):], " ") + " slide from the one before", true
 }

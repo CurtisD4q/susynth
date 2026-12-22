@@ -140,3 +140,20 @@ func TestAltUAndAltDTranspose(t *testing.T) {
 		t.Errorf("a comment: %q", lastSaid(a))
 	}
 }
+
+// Alt+G has the notes selected slide, and one ^Z takes the line back.
+func TestAltGSlidesTheNotes(t *testing.T) {
+	a := notesApp()
+	was := a.ed.Text()
+	altG := key{kind: kRune, r: 'G', alt: true}
+	a.ed.row, a.ed.col = 2, len("bass: seq 36 _ ")
+	a.ed.anchor, a.ed.selecting = pos{2, a.ed.col}, true
+	a.ed.col += len("39")
+	a.handleKey(altG)
+	if !strings.Contains(a.ed.Text(), "// bass slide 0.1 notes 2\nbass: seq") {
+		t.Errorf("no slide line:\n%s\n%s", a.ed.Text(), lastSaid(a))
+	}
+	if !a.ed.Undo() || a.ed.Text() != was {
+		t.Error("one undo does not take it back")
+	}
+}

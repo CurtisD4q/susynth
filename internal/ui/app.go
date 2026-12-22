@@ -822,6 +822,8 @@ func (a *App) altKey(k key) {
 		a.evalAlone()
 	case k.r == 'S':
 		a.soloCursor()
+	case k.r == 'G':
+		a.slideNotes()
 	case k.r == 'y':
 		a.askChord()
 	case k.r == 'U':

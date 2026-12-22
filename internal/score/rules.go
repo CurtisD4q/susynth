@@ -22,6 +22,7 @@ const (
 	KindIn      Kind = "in"
 	KindSings   Kind = "sings"
 	KindDrummer Kind = "drummer"
+	KindSlide   Kind = "slide"
 	KindAbout   Kind = "about" // pattern NAME vel …, len …
 )
 
@@ -37,10 +38,14 @@ type Rule struct {
 	Sections []string
 	Err      string
 
-	Chords  []Change          // chords
-	How     string            // follows: roots, chords or tones; arp and strum: up, down, updown, alternate
-	Step    float64           // arp: beats between its notes; 0: the part's own rhythm
-	Octaves int               // arp
+	Chords  []Change // chords
+	How     string   // follows: roots, chords or tones; arp and strum: up, down, updown, alternate
+	Step    float64  // arp: beats between its notes; 0: the part's own rhythm
+	Octaves int      // arp
+	Glide   float64  // slide: beats a slide takes
+	Notes   []int    // slide: which of the part's notes, from 1; none is all
+	FromBar int      // slide: the bars it holds in, from 1; 0 is all
+	ToBar   int
 	Millis  float64           // strum: between one note and the next
 	Bars    int               // pattern
 	Steps   []string          // pattern and in: the notes, as they are written
@@ -71,6 +76,7 @@ var (
 	aboutLine   = regexp.MustCompile(`^pattern\s+([A-Za-z][A-Za-z0-9_]*)\s+(vel|len)\s+([-0-9.]+(?:\s+[-0-9.]+)*)$`)
 	patternLine = regexp.MustCompile(`^pattern\s+([A-Za-z][A-Za-z0-9_]*)(?:\s+([0-9]+)\s+bars?)?\s*:\s*(\S.*)$`)
 	inLine      = regexp.MustCompile(`^((?:` + name + `\s+)+?)in\s+(` + name + `(?:\s+` + name + `)*)\s*:\s*(\S.*)$`)
+	slideLine   = regexp.MustCompile(`^((?:` + name + `\s+)+?)slide(?:\s+(\S.*))?$`)
 	singsLine   = regexp.MustCompile(`^(` + name + `)\s+sings\s+([a-zA-Z-]+(?:\s+[a-zA-Z-]+)*)$`)
 	oneName     = regexp.MustCompile(`^` + name + `$`)
 	hasDigit    = regexp.MustCompile(`^[0-9_~]`)
@@ -82,6 +88,7 @@ const (
 	HowFollow  = "a part follows roots (its notes on each chord's root), chords (the whole chord) or tones (the nearest of its notes)"
 	HowArp     = "an arpeggio reads NAME arp up, down or updown, then 4ths, 8ths, 16ths, 32nds or triplets, and 2 octaves (all but arp may be left out)"
 	HowStrum   = "a strum reads NAME strum 20ms, then up, down or alternate"
+	HowSlide   = "a slide reads NAME slide 0.1 (beats, up to 4), then notes 2 5, or bars 3 to 4, and in SECTION; all but NAME slide may be left out"
 	HowPattern = "a pattern reads pattern NAME 2 bars: 60 _ 63 _ (one bar if it does not say)"
 	HowIn      = "it reads PART in SECTION (or all): then a pattern's name or notes, up 12, down 5, double speed, half speed or speed 1.5, with commas between"
 )
@@ -188,6 +195,9 @@ func ReadLine(l Line) (Rule, bool) {
 		}
 		return r, true
 	}
+	if m := slideLine.FindStringSubmatch(t); m != nil {
+		return readSlide(r, m)
+	}
 	if m := singsLine.FindStringSubmatch(t); m != nil {
 		r.Kind, r.Names, r.Words = KindSings, []string{m[1]}, strings.Fields(m[2])
 		return r, true
@@ -258,6 +268,50 @@ func readArp(r Rule, m []string) (Rule, bool) {
 			return r, false // the keys arp over two bars: someone's own words
 		default:
 			r.Err = HowArp
+			return r, true
+		}
+	}
+	return r, true
+}
+
+func readSlide(r Rule, m []string) (Rule, bool) {
+	r.Kind, r.Names, r.Glide = KindSlide, strings.Fields(m[1]), 0.1
+	f := strings.Fields(strings.ReplaceAll(m[2], ",", " "))
+	for i := 0; i < len(f); {
+		v, err := strconv.ParseFloat(f[i], 64)
+		num := func(k int) int {
+			if k >= len(f) {
+				return 0
+			}
+			n, _ := strconv.Atoi(f[k])
+			return n
+		}
+		switch {
+		case i == 0 && err == nil && v > 0 && v <= 4:
+			r.Glide = v
+			i++
+		case (f[i] == "notes" || f[i] == "note") && num(i+1) > 0:
+			for i++; num(i) > 0; i++ {
+				r.Notes = append(r.Notes, num(i))
+			}
+		case (f[i] == "bars" || f[i] == "bar") && num(i+1) > 0:
+			r.FromBar, r.ToBar = num(i+1), num(i+1)
+			i += 2
+			if i < len(f) && f[i] == "to" {
+				r.ToBar = num(i + 1)
+				i += 2
+			}
+			if r.ToBar < r.FromBar || r.ToBar > MaxBars {
+				r.Err = HowSlide
+				return r, true
+			}
+		case f[i] == "in" && i+1 < len(f):
+			r.Sections = f[i+1:]
+			i = len(f)
+		case i == 0 && err != nil:
+			return r, false // the guitars slide into the verse: someone's own words
+		default:
+			r.Err = HowSlide
 			return r, true
 		}
 	}

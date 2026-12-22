@@ -545,6 +545,15 @@ func (f *feed) takeSteps(at int64) {
 // be that step's: Glicol finds a step by whole frames.
 const lightTol = 3
 
+// realBPM is the set's tempo: Glicol's own makes its bar of four beats as
+// long as the set's.
+func (f *feed) realBPM() float64 {
+	if f.bar <= 0 {
+		return f.sentBPM
+	}
+	return f.sentBPM * f.bar / 4
+}
+
 // light says where a chain's note is written: the seq step that played
 // it, or else the chain's name. A note no step of the code can have played
 // (its seq restarted out of step with the clock, or the tempo changed)
@@ -570,12 +579,11 @@ func (f *feed) light(cn *engine.ChainNote, chain string, at int64) {
 					cn.Level = step.Level
 				}
 				cn.Word = step.Word
+				if step.From > 0 && step.Glide > 0 {
+					cn.SlideFrom, cn.Glide = float64(step.From), step.Glide*60/f.realBPM()
+				}
 				if step.Beats > 0 {
-					bar := f.bar
-					if bar <= 0 {
-						bar = engine.BeatsPerCycle
-					}
-					cn.Length = step.Beats * 60 / (f.sentBPM * bar / 4)
+					cn.Length = step.Beats * 60 / f.realBPM()
 					cn.Gate = cn.Length
 				}
 			}

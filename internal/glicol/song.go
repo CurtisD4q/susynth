@@ -87,6 +87,10 @@ func (s *Set) readSong() {
 		}
 		song.Sections = append(song.Sections, sec)
 	}
+	s.Score.Bars = map[string]int{}
+	for _, sec := range song.Sections {
+		s.Score.Bars[sec.Name] = sec.Bars
+	}
 	// the first line about a section is the one (a second is a mistake)
 	for _, c := range s.Said(KindSecTempo) {
 		if i := song.Index(c.m[1]); i >= 0 && song.Sections[i].TempoLine == 0 {

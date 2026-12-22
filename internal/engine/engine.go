@@ -133,6 +133,7 @@ type Engine struct {
 	queue      []Hit
 	tracks     map[string]*track
 	num, den   int                 // the time signature; 0: 4/4 (SetTime)
+	bends      []bend              // the slides under way on plug-ins (slide.go)
 	trims      map[string]float32  // each track's // CHAIN gain, as a factor (SetTrims)
 	startMix   map[string]TrackMix // where a song's tracks begin in the mix (startmix.go)
 	roll       []RollNote          // recent notes for the piano roll

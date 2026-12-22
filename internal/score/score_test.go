@@ -142,3 +142,41 @@ func TestDrummer(t *testing.T) {
 		t.Error("someone's own words")
 	}
 }
+
+func TestSlide(t *testing.T) {
+	own, _ := Steps(strings.Fields("36 36 48 43"), 4)
+	slid := func(line, section string) string {
+		sc := rulesOf("#", strings.Split(line, "|")...)
+		sc.Bars = map[string]int{"a": 4}
+		p, err := sc.Play("bass", own, section, 120)
+		if err != nil {
+			t.Fatal(line, err)
+		}
+		var out []string
+		for _, n := range p.Notes {
+			if n.From > 0 {
+				out = append(out, fmt.Sprintf("%g:%d>%d in %g", n.At, n.From, n.Pitch, n.Glide))
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	for _, c := range []struct{ line, section, want string }{
+		{"bass slide", "", "0:43>36 in 0.1 2:36>48 in 0.1 3:48>43 in 0.1"}, // the same note again does not
+		{"bass slide 0.5 notes 3", "", "2:36>48 in 0.5"},
+		{"bass slide 0.2 bars 2 to 3 in a", "a", "4:43>36 in 0.2 6:36>48 in 0.2 7:48>43 in 0.2 8:43>36 in 0.2 10:36>48 in 0.2 11:48>43 in 0.2"},
+		{"bass slide 0.2 bars 2 to 3 in a", "b", ""},
+		{"bass slide notes 4|bass in all: up 2, double speed", "", "1.5:50>45 in 0.1"},
+	} {
+		if got := slid(c.line, c.section); got != c.want {
+			t.Errorf("%s in %q: %s, want %s", c.line, c.section, got, c.want)
+		}
+	}
+	for _, l := range []string{"a slide 9", "a slide 0.1 bars 4 to 2", "a slide 0.1 loudly"} {
+		if r, ok := ReadLine(Line{1, l}); !ok || r.Err == "" {
+			t.Errorf("%q: %+v %v", l, r, ok)
+		}
+	}
+	if _, ok := ReadLine(Line{1, "guitars slide into the verse"}); ok {
+		t.Error("someone's own words")
+	}
+}

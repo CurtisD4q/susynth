@@ -42,6 +42,13 @@ type Host interface {
 	Out(name string) []float32
 }
 
+// Bender is a Host whose plug-ins can bend a note that sounds.
+type Bender interface {
+	// Bend has the note key be so many semitones off its pitch, from frame
+	// at of the next Tick.
+	Bend(name string, key int, semitones float64, at int)
+}
+
 // FXHost is a Host that also runs effect plug-ins: sound goes in and comes
 // out changed, a block at a time.
 type FXHost interface {

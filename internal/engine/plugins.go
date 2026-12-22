@@ -151,6 +151,7 @@ func (e *Engine) pluginBlock(n int) {
 		kept = append(kept, o)
 	}
 	e.plugOffs = kept
+	e.runBends(n)
 	e.plugins.Tick(n)
 }
 

@@ -129,3 +129,35 @@ func TestPlayWord(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// A sample begins off its pitch by Bend, and is on it after Glide.
+func TestSampleBends(t *testing.T) {
+	z, _, err := VoiceSFZ("ah tenor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := z.Play(58, 0.8, 0.5)[0]
+	PreloadSample(n.Word)
+	read := func(bend float64) (early, late float64) {
+		v, err := New(n.Word, PlayRate, 0, 0, Params{Gain: 1, Speed: n.Speed, LoopA: n.LoopA, LoopB: n.LoopB, Held: 2, Bend: bend, Glide: 0.5}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at := func(k int) float64 {
+			from := v.pos
+			for range k {
+				v.sample()
+				v.t++
+			}
+			return v.pos - from
+		}
+		early = at(2400)
+		at(24000)
+		return early, at(1000)
+	}
+	e0, l0 := read(0)
+	e, l := read(-12)
+	if e/e0 < 0.5 || e/e0 > 0.56 || math.Abs(l/l0-1) > 1e-6 {
+		t.Errorf("at first %g of its speed (half, rising), then %g", e/e0, l/l0)
+	}
+}

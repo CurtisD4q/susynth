@@ -15,6 +15,8 @@
 //	lead in chorus: riff, up 12, double speed
 //	lead in all: down 12
 //	hook sings ah ee - oh        a word a note
+//	bass slide 0.1               each note glides from the one before
+//	bass slide 0.1 bars 3 to 4 in chorus, bass slide 0.2 notes 2 5
 //	drummer drill, fill every 8  a part for every drum
 //
 // # What a language brings
@@ -70,7 +72,8 @@ type Note struct {
 	Hit, Voice int
 	Level      float64 // how hard it is played, above 0 and up to 1; 0: it is not said
 	Word       string  // what it sings, for an instrument that has words
-	Bend       float64 // semitones it slides to; nothing plays it yet
+	From       int     // the pitch it slides from; 0: it does not
+	Glide      float64 // beats the slide takes
 }
 
 // Part is notes that go round every so many beats.
@@ -170,7 +173,7 @@ func (p Part) Turned(beats float64) Part {
 func (p Part) Faster(by float64) Part {
 	out := Part{Beats: p.Beats / by}
 	for _, n := range p.Notes {
-		n.At, n.Len = n.At/by, n.Len/by
+		n.At, n.Len, n.Glide = n.At/by, n.Len/by, n.Glide/by
 		out.Notes = append(out.Notes, n)
 	}
 	return out
@@ -185,6 +188,9 @@ func (p Part) Moved(semitones int) (Part, error) {
 		}
 		if n.Ref == "" {
 			n.Pitch += semitones
+			if n.From > 0 {
+				n.From = max(1, min(127, n.From+semitones))
+			}
 			if n.Pitch < 1 || n.Pitch > 127 {
 				return p, fmt.Errorf("%d cannot go to %d (a note is from 1 to 127)", n.Pitch-semitones, n.Pitch)
 			}

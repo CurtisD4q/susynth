@@ -190,3 +190,57 @@ func TestFromDoc(t *testing.T) {
 		t.Error(sc.Code)
 	}
 }
+
+func TestSlideNotes(t *testing.T) {
+	set := "// x\nbass: seq 36 _ 39 43 >> sawsynth 0.01 0.3"
+	press := func(from, to int) {
+		r := Parse(set).Rewrite()
+		line := strings.Count(set, "\n") + 1
+		if said, ok := r.SlideNotes(line, from, to); !ok {
+			t.Fatal(said)
+		}
+		set = r.Text()
+	}
+	for _, c := range []struct {
+		from, to int
+		want     string
+	}{
+		{15, 20, "// bass slide 0.1 notes 2 3"},   // "39 43" selected
+		{10, 10, "// bass slide 0.1 notes 1 2 3"}, // the cursor on 36
+		{15, 17, "// bass slide 0.1 notes 1 3"},   // 39 again: no longer
+		{10, 20, "// bass slide 0.1 notes 1 2 3"},
+		{10, 20, ""},
+		{0, 0, "// bass slide 0.1"},
+		{0, 0, ""},
+	} {
+		press(c.from, c.to)
+		got := ""
+		for _, l := range strings.Split(set, "\n") {
+			if strings.Contains(l, "slide") {
+				got += l
+			}
+		}
+		if got != c.want {
+			t.Errorf("%d to %d: %q, want %q in\n%s", c.from, c.to, got, c.want, set)
+		}
+	}
+}
+
+// A chain that slides is an oscillator bent beside its notes; one that a
+// plug-in plays keeps its synth, and its steps say where each slides from.
+func TestSlidInGlicol(t *testing.T) {
+	code := "// bass slide 0.5\nbass: seq 48 60 >> squsynth 0.01 0.3 >> lpf 900 1"
+	sc := ScoreFor(code, "", 120, 0, nil, 0)
+	for _, want := range []string{"bass: ~bass__s0v0 >> lpf 900 1", "~bass__s0v0: squ ~bass__s0v0p >> mul ~bass__s0v0e", ">> envperc 0.001 0.25000", "u: speed 1.0 >> seq 60 >>", "d: speed 1.0 >> seq _ 48 >>"} {
+		if !strings.Contains(sc.Code, want) {
+			t.Errorf("no %q in\n%s", want, sc.Code)
+		}
+	}
+	st := sc.Steps(120)["bass"].Steps
+	if len(st) != 2 || st[1].From != 48 || st[1].Note != 60 || st[1].Glide != 0.5 {
+		t.Errorf("%+v", st)
+	}
+	if m := Mistakes("// k slide\nk: seq 60 >> bd 0.1"); len(m) != 1 || !strings.Contains(m[0].Text, "no pitch") {
+		t.Error(m)
+	}
+}

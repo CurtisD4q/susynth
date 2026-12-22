@@ -12,6 +12,8 @@ type Score struct {
 	Rules []Rule
 	// Num and Den are the time signature; 0: 4/4.
 	Num, Den int
+	// Bars is how many bars each section has, for a line that counts them.
+	Bars map[string]int
 }
 
 // bar is a bar's beats.
@@ -138,6 +140,10 @@ func (s Score) Play(name string, own Part, section string, bpm float64) (Part, e
 		if strum != nil {
 			p = strummed(p, *strum, bpm)
 		}
+	}
+	var err error
+	if p, err = s.slides(p, name, section); err != nil {
+		return own, err
 	}
 	if w := s.last(KindSings, name, section); w != nil {
 		words := Sung(w.Words)
@@ -407,4 +413,70 @@ func strummed(p Part, r Rule, bpm float64) Part {
 		n.At = math.Mod(n.At+float64(k)*gap, p.Beats)
 	}
 	return out
+}
+
+// Slid are the slide lines about the part called name.
+func (s Score) Slid(name string) bool {
+	return slices.ContainsFunc(s.About(name), func(r Rule) bool { return r.Kind == KindSlide })
+}
+
+// slides has p's notes glide from the ones before them, where its slide
+// lines say: every line that holds in section, the later over the earlier.
+// A note of a chord glides from the note of the chord before in its voice.
+func (s Score) slides(p Part, name, section string) (Part, error) {
+	var rules []Rule
+	for _, r := range s.About(name) {
+		if r.Kind == KindSlide && (len(r.Sections) == 0 || section != "" && slices.Contains(r.Sections, section)) {
+			rules = append(rules, r)
+		}
+	}
+	if len(rules) == 0 || len(p.Notes) == 0 {
+		return p, nil
+	}
+	hits := p.hits()
+	// bars are counted through the section: the part is played out to it
+	most := 0
+	for _, r := range rules {
+		most = max(most, r.ToBar)
+	}
+	if long := float64(most) * s.bar(); most > 0 {
+		if n := s.Bars[section]; n > 0 {
+			long = float64(n) * s.bar()
+		}
+		if long > p.Beats {
+			whole := p.Beats
+			for whole < long-1e-9 {
+				whole += p.Beats
+			}
+			if whole > MaxBars*s.bar() {
+				return p, fmt.Errorf("bars %d is past the %d bars a part is played out to", most, MaxBars)
+			}
+			p = p.Over(whole)
+		}
+	}
+	p.Notes = slices.Clone(p.Notes)
+	before := map[int]int{} // by voice, the pitch before
+	order := make([]int, len(p.Notes))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(i, j int) bool { return p.Notes[order[i]].At < p.Notes[order[j]].At })
+	for _, i := range order { // the part goes round: its first comes after its last
+		before[p.Notes[i].Voice] = p.Notes[i].Pitch
+	}
+	for _, i := range order {
+		n := &p.Notes[i]
+		from := before[n.Voice]
+		before[n.Voice] = n.Pitch
+		for _, r := range rules {
+			bar := int(n.At/s.bar()+1e-6) + 1
+			if len(r.Notes) > 0 && !slices.Contains(r.Notes, n.Hit%hits+1) || r.ToBar > 0 && (bar < r.FromBar || bar > r.ToBar) {
+				continue
+			}
+			if n.Ref == "" && from > 0 && from != n.Pitch {
+				n.From, n.Glide = from, r.Glide
+			}
+		}
+	}
+	return p, nil
 }
