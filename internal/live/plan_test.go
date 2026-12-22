@@ -18,7 +18,7 @@ import (
 
 // heardAsPlanned plays the set made of a plan in the real engine, and holds
 // every note heard to the plan's own: the pitch, the moment and how hard.
-func heardAsPlanned(t *testing.T, text string) {
+func heardAsPlanned(t *testing.T, text string, grown bool) {
 	t.Helper()
 	p, problems := songplan.Read(text)
 	if songplan.Failed(problems) {
@@ -34,6 +34,30 @@ func heardAsPlanned(t *testing.T, text string) {
 	again, _, _ := glicol.FromPlan(p)
 	if again != code {
 		t.Fatal("the same plan made two sets")
+	}
+	if grown { // the same song, a part at a time and in another order
+		code = ""
+		for i := len(p.Parts) - 1; i >= 0; i-- {
+			var one map[string]*songplan.Part
+			if code, one, err = glicol.AddPart(code, p, p.Parts[i].Name, false); err != nil {
+				t.Fatalf("%s: %v\n%s", p.Parts[i].Name, err, code)
+			}
+			for n := range one {
+				if parts[n] == nil {
+					t.Fatalf("a chain %s, which the whole set has not", n)
+				}
+			}
+		}
+		// one of them written again, over itself
+		if _, _, err := glicol.AddPart(code, p, p.Parts[0].Name, false); err == nil {
+			t.Fatal("a part is written over unasked")
+		}
+		if code, _, err = glicol.AddPart(code, p, p.Parts[0].Name, true); err != nil {
+			t.Fatal(err)
+		}
+		if ms := glicol.Mistakes(code); len(ms) > 0 {
+			t.Fatalf("%v\n%s", ms, code)
+		}
 	}
 	got, _, notes, err := Collect(engine.New(), testCache, code, p.Seconds()-0.01)
 	if err != nil || len(notes) > 0 {
@@ -115,7 +139,7 @@ func TestTheExamplePlansAreHeardAsPlanned(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		heardAsPlanned(t, strings.Replace(string(b), "swing:", "# swing:", 1)) // on the grid, to compare
+		heardAsPlanned(t, strings.Replace(string(b), "swing:", "# swing:", 1), false) // on the grid, to compare
 	}
 }
 
@@ -125,7 +149,7 @@ func TestAnyPlanIsHeardAsPlanned(t *testing.T) {
 		n = 3
 	}
 	for i := range n {
-		heardAsPlanned(t, randomPlan(rand.New(rand.NewPCG(uint64(i), 7))))
+		heardAsPlanned(t, randomPlan(rand.New(rand.NewPCG(uint64(i), 7))), i%2 == 1)
 	}
 }
 

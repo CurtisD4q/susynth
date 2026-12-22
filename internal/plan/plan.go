@@ -53,6 +53,10 @@ type Plan struct {
 	Parts    []*Part           `json:"parts"`
 	Motifs   map[string]*Motif `json:"motifs,omitempty"`
 	Guesses  []Guess           `json:"guesses,omitempty"`
+	Rolled   []Guess           `json:"rolled,omitempty"` // the lines roll made
+	Style    string            `json:"style,omitempty"`  // one of the dictionary's, or a person's own word for it
+	Song     int               `json:"song,omitempty"`   // the number it was rolled with
+	Rolls    int               `json:"rolls,omitempty"`  // how many lines that made
 	scale    map[int]bool      // the key's notes, 0 to 11
 }
 
@@ -130,6 +134,7 @@ type Problem struct {
 	Kind string `json:"kind"` // error: it cannot be made; note: it can, but look at this
 	What string `json:"what"`
 	Fix  string `json:"fix,omitempty"`
+	Part string `json:"part,omitempty"` // the part it is about, and no other
 }
 
 func bad(fix, what string, a ...any) *Problem {
@@ -157,6 +162,8 @@ const (
 const id = `[a-z][a-z0-9_]*`
 
 var (
+	rolledMark  = regexp.MustCompile(`\s*\(rolled(?:\s*:\s*(.*?))?\s*\)$`)
+	songNumber  = regexp.MustCompile(`^([0-9]{1,9})\s*,\s*([0-9]{1,2})\s+rolled$`)
 	guessMark   = regexp.MustCompile(`\s*\(guess(?:\s*:\s*(.*?))?\s*\)$`)
 	sectionHead = regexp.MustCompile(`^section\s+(` + id + `)\s+([0-9]{1,4})\s+bars?(?:\s+like\s+(` + id + `))?$`)
 	partHead    = regexp.MustCompile(`^part\s+(` + id + `)$`)
@@ -171,7 +178,7 @@ var (
 )
 
 var (
-	songKeys    = []string{"title", "idea", "tempo", "swing", "time", "key", "loudness", "drummer", "order", "avoid"}
+	songKeys    = []string{"title", "idea", "tempo", "swing", "time", "key", "loudness", "drummer", "order", "avoid", "style", "song"}
 	sectionKeys = []string{"chords", "parts", "level", "drummer", "enter", "out"}
 	partKeys    = []string{"job", "sound", "range", "rhythm", "notes", "length", "slide", "level"}
 )
@@ -200,7 +207,7 @@ func (r *reader) say(line int, p *Problem) {
 }
 
 func (r *reader) note(line int, fix, what string, a ...any) {
-	r.problems = append(r.problems, Problem{line, "note", fmt.Sprintf(what, a...), fix})
+	r.problems = append(r.problems, Problem{Line: line, Kind: "note", What: fmt.Sprintf(what, a...), Fix: fix})
 }
 
 // Read reads a plan and says everything wrong with it at once, in the order
@@ -219,7 +226,10 @@ func Read(text string) (*Plan, []Problem) {
 		if l == "" || l[0] == '#' {
 			continue
 		}
-		if m := guessMark.FindStringSubmatch(l); m != nil {
+		if m := rolledMark.FindStringSubmatch(l); m != nil {
+			l = strings.TrimSpace(l[:len(l)-len(m[0])])
+			r.p.Rolled = append(r.p.Rolled, Guess{no, l, m[1]})
+		} else if m := guessMark.FindStringSubmatch(l); m != nil {
 			l = strings.TrimSpace(l[:len(l)-len(m[0])])
 			if m[1] == "" {
 				r.say(no, bad(`(guess: "glassy"), with the words it was guessed from, or (guess: not given)`, "the guess does not say what it was guessed from"))
@@ -272,6 +282,17 @@ func Failed(problems []Problem) bool {
 	return slices.ContainsFunc(problems, func(p Problem) bool { return p.Kind == "error" })
 }
 
+// FailedFor says whether any problem keeps one part from being made: one of
+// its own, or of the song. The other parts may be unfinished.
+func FailedFor(problems []Problem, part string) bool {
+	return Failed(ProblemsOf(problems, part))
+}
+
+// ProblemsOf are the problems but those of other parts than part.
+func ProblemsOf(problems []Problem, part string) []Problem {
+	return slices.DeleteFunc(slices.Clone(problems), func(p Problem) bool { return p.Part != "" && p.Part != part })
+}
+
 // once says whether what is said for the first time; a second is a mistake.
 func (r *reader) once(no int, what string) bool {
 	if first, ok := r.seen[what]; ok {
@@ -308,6 +329,16 @@ func (r *reader) songLine(no int, key, val string) {
 		p.Title = val
 	case "idea":
 		p.Idea = val
+	case "style":
+		p.Style = strings.ToLower(val)
+	case "song":
+		m := songNumber.FindStringSubmatch(val)
+		if m == nil {
+			r.say(no, bad("leave it as susynth-glicol roll wrote it: song: 4821, 3 rolled", "%q is not a song's number and how much was rolled", val))
+			return
+		}
+		fmt.Sscan(m[1], &p.Song)
+		fmt.Sscan(m[2], &p.Rolls)
 	case "tempo":
 		v, ok := number(strings.TrimSpace(strings.TrimSuffix(strings.ToLower(val), "bpm")))
 		if !ok || v < 20 || v > 999 {

@@ -91,11 +91,20 @@ usage:
                                             its fix, and what in it was guessed
   susynth-glicol plan format                how to write one
   susynth-glicol plan words [-json] [WORD]  what each word for a sound, a mood or a style means, exactly
+  susynth-glicol roll [-w] [-song N] song.plan  let chance choose some of what the plan leaves open: its chords,
+                                            its structure, a surprise. From nothing up to half of it, to suit
+                                            its style; what was asked for is never touched. The same number
+                                            rolls the same again, and -w writes it into the plan
   susynth-glicol compose [-o OUT] song.plan  make the set a plan says, balance its parts and write it to
                                             OUT.glicol (song.glicol if not said); -over keeps the one there
-                                            as song.1.glicol, and -json says what was made
+                                            as song.1.glicol, and -json says what was made; -part NAME writes
+                                            one part into the set and leaves all else in it alone
+  susynth-glicol hear [-json] set.glicol    listen to a set for whoever cannot: how full each section is and
+                                            where its sound sits, notes that clash, parts that hide each other,
+                                            what never changes, and what is new since it was last heard
   susynth-glicol guide                      how to make a song from a shell: the steps, the lines a set
                                             can have, the level each part sits at, and what trips people up
+  susynth-glicol guide agents               what an AI agent needs to know before it makes a song: read first
   susynth-glicol instruments                list free SFZ instruments that can be downloaded
   susynth-glicol instruments install NAME   download one (piano, rhodes, bass, bowed-bass, drums, or all)
   susynth-glicol instruments remove NAME    delete one
@@ -219,9 +228,17 @@ func main() {
 			os.Exit(varyCmd(args[1:]))
 		case "plan":
 			os.Exit(planCmd(args[1:]))
+		case "hear":
+			os.Exit(hearCmd(args[1:]))
+		case "roll":
+			os.Exit(rollCmd(args[1:]))
 		case "compose":
 			os.Exit(composeCmd(args[1:]))
 		case "guide":
+			if len(args) > 1 && args[1] == "agents" {
+				fmt.Print(agentsText)
+				os.Exit(0)
+			}
 			fmt.Print(guideText)
 			os.Exit(0)
 		case "instruments":
@@ -776,6 +793,12 @@ func masterTarget(flag, code string) (*export.Target, error) {
 // ending asks for, mastered to target when there is one. errs is how many
 // things Glicol refused.
 func renderTo(e *engine.Engine, in, code, out string, secs float64, target *export.Target) (rep export.Report, plugs []export.PlugReport, errs int, err error) {
+	return renderNoting(e, in, code, out, secs, target, nil)
+}
+
+// renderNoting is renderTo that also gives note every note the chains play,
+// with the sample its block starts on.
+func renderNoting(e *engine.Engine, in, code, out string, secs float64, target *export.Target, note func(int64, []engine.ChainNote)) (rep export.Report, plugs []export.PlugReport, errs int, err error) {
 	// the set's sound file (song.sound): its lines join the code, and its
 	// mix and plug-in states go over the state file's. A file it names
 	// that the library lacks stops the render: it would not sound as written.
@@ -817,7 +840,7 @@ func renderTo(e *engine.Engine, in, code, out string, secs float64, target *expo
 	tags.Title, tags.Artist, tags.Album = glicol.TagsOf(code)
 	rep, err = export.WriteTagged(paths.Expand(out), target, tags, func(write func([]float32) error) error {
 		var rerr error
-		ns, rerr = live.Render(e, paths.CacheDir(), code, secs, write)
+		ns, rerr = live.RenderNotes(e, paths.CacheDir(), code, secs, write, note)
 		return rerr
 	})
 	plugs = closePlugins()

@@ -56,6 +56,7 @@ type Rule struct {
 	Words   []string          // sings
 	Busy    float64           // drummer: from 0 to 1
 	Fill    int               // drummer: a fill every so many bars; 0: none
+	Take    int               // drummer: which way he plays what he adds; 0: the first
 	Drums   map[string]string // drummer: which drum each part it names is
 	Each    []float64         // about: a number for each note in turn; 0 leaves it
 }

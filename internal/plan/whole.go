@@ -18,6 +18,14 @@ var (
 
 const sources = "roots (each chord's root), chords (the whole chord), tones (the nearest note of it), arp up, arp down, arp updown, or motif NAME"
 
+// taken is a drummer playing it a song's own way.
+func taken(drummer string, song int) string {
+	if drummer == "" || strings.Contains(drummer, "take ") {
+		return drummer
+	}
+	return fmt.Sprintf("%s, take %d", drummer, song)
+}
+
 // For is a part as it is in a section: its own lines, with what the section
 // changes in their place.
 func (p *Plan) For(s *Section, name string) (*Part, []Problem) {
@@ -51,7 +59,7 @@ func (p *Plan) For(s *Section, name string) (*Part, []Problem) {
 	out := &Part{Name: name, Line: base.Line, said: said}
 	var problems []Problem
 	say := func(k string, pr *Problem) {
-		pr.Line = said[k].line
+		pr.Line, pr.Part = said[k].line, name
 		problems = append(problems, *pr)
 	}
 	for _, k := range partKeys { // in their order, so what is said is too
@@ -198,6 +206,16 @@ func (r *reader) finish() {
 		r.problems = append(r.problems, problems...)
 		if full.Job == "" {
 			r.say(o.Line, bad("job: lead, or a name that says it (lead, lead2, soft_lead)", "part %s does not say what its job is", o.Name))
+			r.problems[len(r.problems)-1].Part = o.Name
+		}
+	}
+	if len(p.Rolled) < p.Rolls {
+		r.say(r.seen["song"], bad("put back what roll wrote: susynth-glicol roll -song "+fmt.Sprint(p.Song)+" says it again for the plan as it was", "%d lines were rolled for this song and %d are here: what is rolled is played", p.Rolls, len(p.Rolled)))
+	}
+	if p.Song > 0 { // the same beat, with other small things added to it in every song
+		p.Drummer = taken(p.Drummer, p.Song)
+		for _, s := range p.Sections {
+			s.Drummer = taken(s.Drummer, p.Song)
 		}
 	}
 	r.order()
@@ -334,6 +352,21 @@ func (r *reader) oneSection(s *Section, used, missing map[string]bool) {
 // onePart says what a part cannot play without, once for each part.
 func (r *reader) onePart(s *Section, o *Part, drummer string, missing map[string]bool) {
 	p := r.p
+	from := len(r.problems)
+	defer func() {
+		for i := from; i < len(r.problems); i++ {
+			if r.problems[i].Line != s.Line {
+				r.problems[i].Part = o.Name
+			}
+		}
+	}()
+	if len(o.said) == 0 && len(s.Change[o.Name]) == 0 && !o.Drum() {
+		if k := o.Name + " all"; !missing[k] {
+			missing[k] = true
+			r.say(o.Line, bad("give it a sound, a range, a rhythm and notes (or a motif), and how long they last", "part %s is only a name yet", o.Name))
+		}
+		return
+	}
 	lacks := func(what, fix string) {
 		if k := o.Name + " " + what; !missing[k] {
 			missing[k] = true
@@ -341,7 +374,11 @@ func (r *reader) onePart(s *Section, o *Part, drummer string, missing map[string
 		}
 	}
 	if o.Sound.Source == "" {
-		lacks("what it sounds like", "sound: saw, warm")
+		fix := "sound: saw, warm"
+		if o.Drum() {
+			fix = "sound: 808 kick (or clap, closed hat, ride...)"
+		}
+		lacks("what it sounds like", fix)
 	}
 	degrees, plain := false, false
 	for _, bar := range o.Rhythm {
@@ -491,6 +528,9 @@ func (r *reader) reach(s *Section, o *Part) {
 }
 
 func noteName(n int) string { return fmt.Sprintf("%s%d", music.Name(n, false), n/12-1) }
+
+// ChordBars is how many bars the section's chords last, once through.
+func (s *Section) ChordBars() int { return chordBars(s.Chords) }
 
 // chordBars is how many bars a line of chords lasts.
 func chordBars(words []string) int {

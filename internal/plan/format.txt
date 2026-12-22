@@ -12,11 +12,16 @@ THE RULES
   5. Told a guess is wrong, change guesses first, never what was said. Told one is
      right, take its mark off.
 
+  6. (rolled) marks a line that susynth-glicol roll chose. It is played as it is: write
+     the rest of the song to suit it. song: 4821, 3 rolled is roll's own line.
+
 THE SONG                                  one line each, before any section
   title: Night Drive
   idea: the person's own words            kept, never acted on
   tempo: 92
   key: F minor
+  style: drill                            what roll goes by; one of the words of plan words,
+                                          or your own
   time: 4/4                               4/4 if it does not say
   swing: 56%                              50% is straight, 75% the most; of 16ths
   loudness: -14 LUFS

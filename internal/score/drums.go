@@ -119,7 +119,7 @@ func Styles() []string {
 
 // HowDrummer says how a drummer's line reads.
 func HowDrummer() string {
-	return "a drummer reads drummer STYLE, then busy 0 to 1, fill every 8, and kick NAME for a drum of another name, with commas between; the styles are " + strings.Join(Styles(), ", ")
+	return "a drummer reads drummer STYLE, then busy 0 to 1, fill every 8, take 2 (what he adds, played another way), and kick NAME for a drum of another name, with commas between; the styles are " + strings.Join(Styles(), ", ")
 }
 
 var drummerLine = regexp.MustCompile(`^(?:(` + name + `)\s+)?drummer\s+([a-z]\S*)\s*(?:,\s*(.*))?$`)
@@ -156,6 +156,8 @@ func readDrummer(r Rule, m []string) (Rule, bool) {
 			r.Busy = num(1)
 		case (len(f) == 3 || len(f) == 4 && strings.HasPrefix(f[3], "bar")) && f[0] == "fill" && f[1] == "every" && num(2) >= 2 && num(2) <= 32 && num(2) == math.Trunc(num(2)):
 			r.Fill = int(num(2))
+		case len(f) == 2 && f[0] == "take" && wholeNumber(f[1], 999999999) > 0:
+			r.Take = wholeNumber(f[1], 999999999)
 		case role != "" && oneName.MatchString(f[1]):
 			r.Drums[f[1]] = role
 		default:
@@ -225,6 +227,15 @@ func chance(words ...any) float64 {
 }
 
 // drumPart is what the drummer has role play, at pitch.
+
+// chance is chance for this drummer's take: the first is as it always was.
+func (r Rule) chance(words ...any) float64 {
+	if r.Take > 1 {
+		words = append(words, "take", r.Take)
+	}
+	return chance(words...)
+}
+
 func (r Rule) drumPart(role string, pitch int, sc Score) Part {
 	st := styles[r.How].in(sc)
 	steps := int(math.Round(sc.bar() * 4))
@@ -271,13 +282,13 @@ func (r Rule) drumPart(role string, pitch int, sc Score) Part {
 				hit(at, 0.55)
 			case x == 'x':
 				hit(at, 0.6)
-			case x == 'r' && r.Busy >= 0.6 && chance(r.How, role, i, b) < r.Busy:
+			case x == 'r' && r.Busy >= 0.6 && r.chance(r.How, role, i, b) < r.Busy:
 				hit(at, 0.6)
 				hit(at+0.125, 0.45)
 			case x >= '1' && x <= '9':
 				need := float64(x-'0') / 10
-				if r.Busy >= need && chance(r.How, role, i, b) < 0.5+(r.Busy-need) {
-					hit(at, 0.4+0.25*chance(role, b, i, "hard"))
+				if r.Busy >= need && r.chance(r.How, role, i, b) < 0.5+(r.Busy-need) {
+					hit(at, 0.4+0.25*r.chance(role, b, i, "hard"))
 				}
 			}
 		}
@@ -297,7 +308,7 @@ func (r Rule) fill(role string, bar, k int, hit func(at, level float64), at floa
 	switch role {
 	case "snare":
 		switch {
-		case k%2 == 0 || k >= 4 || chance("fill", bar, k+8) < r.Busy:
+		case k%2 == 0 || k >= 4 || r.chance("fill", bar, k+8) < r.Busy:
 			hit(at, rise)
 			if k >= 6 && r.Busy >= 0.7 {
 				hit(at+0.125, rise*0.8)
@@ -308,7 +319,7 @@ func (r Rule) fill(role string, bar, k int, hit func(at, level float64), at floa
 			hit(at, 0.9)
 		}
 	case "perc":
-		if k%2 == 1 && chance("fill perc", bar, k+8) < r.Busy {
+		if k%2 == 1 && r.chance("fill perc", bar, k+8) < r.Busy {
 			hit(at, rise*0.8)
 		}
 	case "open":

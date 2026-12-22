@@ -45,9 +45,10 @@ func composeCmd(args []string) int {
 	out := fl.String("o", "", "the set to write (default: the plan's name, .glicol)")
 	over := fl.Bool("over", false, "write it though one is there, which is kept beside it as NAME.1.glicol")
 	asJSON := fl.Bool("json", false, "say what was made as JSON, for a program to read")
+	part := fl.String("part", "", "write this part alone into the set, and leave every other line of it as it is (-over: though the part is there)")
 	fl.Parse(args)
 	if fl.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: susynth-glicol compose [-o OUT.glicol] [-over] [-json] song.plan")
+		fmt.Fprintln(os.Stderr, "usage: susynth-glicol compose [-part NAME] [-o OUT.glicol] [-over] [-json] song.plan")
 		return 2
 	}
 	in := fl.Arg(0)
@@ -69,7 +70,7 @@ func composeCmd(args []string) int {
 	path := paths.Expand(*out)
 	_, err := os.Stat(path)
 	there := err == nil
-	if there && !*over {
+	if there && !*over && *part == "" {
 		return fail(fmt.Errorf("%s is there already, and is not written over: name another with -o, or say -over and it is kept beside the new one", *out))
 	}
 	text, err := os.ReadFile(paths.Expand(in))
@@ -77,6 +78,9 @@ func composeCmd(args []string) int {
 		return fail(err)
 	}
 	p, problems := plan.Read(string(text))
+	if *part != "" {
+		problems = plan.ProblemsOf(problems, *part) // the rest may be unfinished
+	}
 	rep.Problems, rep.Bars, rep.Seconds = append(rep.Problems, problems...), p.Bars(), p.Seconds()
 	if !*asJSON {
 		sayProblems(in, problems)
@@ -84,11 +88,29 @@ func composeCmd(args []string) int {
 	if plan.Failed(problems) {
 		return fail(errors.New("the plan cannot be made as it is"))
 	}
-	code, parts, err := glicol.FromPlan(p)
+	var code string
+	var parts map[string]*plan.Part
+	if *part == "" {
+		code, parts, err = glicol.FromPlan(p)
+	} else {
+		was := ""
+		if there {
+			var ok bool
+			if was, ok = readSet(path); !ok {
+				return fail(fmt.Errorf("%s was not read", *out))
+			}
+		}
+		if code, parts, err = glicol.AddPart(was, p, *part, *over); err != nil && !*over && strings.Contains(err.Error(), "already") {
+			err = fmt.Errorf("%w (-over)", err)
+		}
+	}
 	if err != nil {
 		return fail(err)
 	}
-	for _, m := range glicol.Mistakes(code) { // a set this wrote has none
+	for _, m := range glicol.Mistakes(code) {
+		if *part != "" { // it may have been there
+			return fail(fmt.Errorf("the set would have a mistake on its line %d: %s", m.Line, m.Text))
+		}
 		return fail(fmt.Errorf("line %d of the set is wrong, which is a fault here and not the plan's: %s", m.Line, m.Text))
 	}
 	levels, err := planLevels(path, code, p, parts)
@@ -107,12 +129,19 @@ func composeCmd(args []string) int {
 		lines = append(lines, fmt.Sprintf("// %s level %s", l.name, strconv.FormatFloat(lv, 'f', -1, 64)))
 		rep.Chains = append(rep.Chains, composedPart{l.name, parts[l.name].Name, lv, math.Round(db*10) / 10})
 	}
-	if there {
+	lines = append(lines, gains...)
+	if *part == "" {
+		code = withLevels(code, lines)
+	} else { // under the rest of what is said of the part
+		at := strings.LastIndex(code, "\n"+levels[0].name+": ")
+		code = code[:at+1] + strings.Join(lines, "\n") + code[at:]
+	}
+	if there && (*part == "" || *over) {
 		if rep.Kept, err = keepBeside(path); err != nil {
 			return fail(err)
 		}
 	}
-	if err := safefile.Write(path, []byte(withLevels(code, append(lines, gains...))), 0o644); err != nil {
+	if err := safefile.Write(path, []byte(code), 0o644); err != nil {
 		return fail(err)
 	}
 	rep.Set = *out
@@ -123,11 +152,15 @@ func composeCmd(args []string) int {
 		fmt.Println("the set that was there is", rep.Kept)
 	}
 	sec := int(p.Seconds() + 0.5)
-	fmt.Printf("wrote %s: %d bars, %d:%02d\n", *out, p.Bars(), sec/60, sec%60)
+	if *part != "" {
+		fmt.Printf("wrote %s into %s\n", *part, *out)
+	} else {
+		fmt.Printf("wrote %s: %d bars, %d:%02d\n", *out, p.Bars(), sec/60, sec%60)
+	}
 	for _, c := range rep.Chains {
 		fmt.Printf("  %-14s %5.1f dB\n", c.Chain, c.DB)
 	}
-	fmt.Printf("hear it: susynth-glicol render -o %s.wav %s\n", strings.TrimSuffix(filepath.Base(*out), ".glicol"), *out)
+	fmt.Printf("listen: susynth-glicol hear %s\n", *out)
 	return 0
 }
 

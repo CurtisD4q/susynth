@@ -493,8 +493,30 @@ part bass
   its job sits at in a mix (as `balance` does), and it is then a set like any other, to play and
   change. It does not write over a set that is there; `-over` does, and keeps the old one beside
   it as `song.1.glicol`. A part that sounds different in one section has a chain of its own there.
+* **A plan and a set can grow together.** `compose -part bass song.plan` writes one part into the
+  set that is there, with the sections it plays in, and leaves every other line as it is, whoever
+  wrote it; the other parts of the plan may be unfinished.
 * `susynth-glicol plan format` says how a plan is written, `-json` gives all of it to a program,
   and `examples/plans` has two whole ones.
+
+**Ears: what is there.** `susynth-glicol hear song.glicol` plays a set and says in facts what it
+sounds like, for an agent, which has no ears, or for you: a row for each section (its level, its
+notes a bar, where its sound sits), then what is worth knowing, with its line: notes that rub, two
+parts in the same lows, a part hidden under another, sections that are alike, what goes round and
+never changes. It remembers the last time, and says what is new. `-section chorus` hears one
+section, which is quicker. A clash can be the point: it says that it is there, not that it is wrong.
+
+**Dice: what nobody asked for.** Songs made from a few words come out alike, as each thing the
+words leave open gets its likeliest answer. `susynth-glicol roll -w song.plan` has chance choose
+some of them: a section's chords (a walk through the key, not a known progression), one chord from
+outside it, the order and length of sections, a bar where everything stops, a late entrance, a last
+bar on one instrument. How many is chance too, from none to half of the ten; which, and how, suits
+the plan's `style`. What was asked for is never touched. The same number rolls the same song, and
+gives the drummer his own way of playing it.
+
+**For AI agents.** `susynth-glicol guide agents` is what one should read before it makes a song:
+the tools, how to build the song and its code together a part at a time, what trips agents up, and
+what tends to work in each style. `AGENTS.md` sends them to it.
 
 **A plug-in that goes wrong.** A plug-in whose output is not sound (samples that are not numbers,
 or far past full scale) used to silence the whole mix. Those samples are now made silent for

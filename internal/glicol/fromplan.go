@@ -64,28 +64,7 @@ func plainly(s string) string {
 }
 
 func (w *planWriter) set() (string, error) {
-	p := w.p
-	if p.Title != "" {
-		w.say("title %s", plainly(p.Title))
-	}
-	if p.Idea != "" {
-		w.say("idea: %s", plainly(p.Idea))
-	}
-	w.say("glicol: fixed")
-	w.say("bpm %s", num(p.BPM))
-	if p.Num != 4 || p.Den != 4 {
-		w.say("time %d/%d", p.Num, p.Den)
-	}
-	if p.Swing > 50 {
-		if p.SwingOf == 16 {
-			w.say("swing %s 16", num(p.Swing))
-		} else {
-			w.say("swing %s", num(p.Swing))
-		}
-	}
-	if p.Loudness != 0 {
-		w.say("master %s lufs", num(p.Loudness))
-	}
+	w.head()
 	song := w.playings()
 	w.split(song)
 	w.lines = append(w.lines, "")
@@ -105,9 +84,6 @@ func (w *planWriter) set() (string, error) {
 		if len(s.Chords) > 0 {
 			w.say("%s chords %s", s.as, strings.Join(s.Chords, " "))
 		}
-	}
-	if p.Drummer != "" {
-		w.say("drummer %s", p.Drummer)
 	}
 	for _, s := range song {
 		if s.Drummer != "" {
@@ -365,12 +341,15 @@ func same(a, b plan.Sound) bool {
 	return true
 }
 
+// roomName is what a reverb of that size (%) is called.
+func roomName(size float64) string { return "room" + strings.ReplaceAll(num(size), ".", "_") }
+
 // room is the bus with a reverb of that size (%), made the first time.
 func (w *planWriter) room(size float64) string {
 	if n := w.rooms[size]; n != "" {
 		return n
 	}
-	n := "room" + strings.ReplaceAll(num(size), ".", "_")
+	n := roomName(size)
 	for slices.ContainsFunc(w.p.Parts, func(o *plan.Part) bool { return o.Name == n }) {
 		n += "r"
 	}

@@ -1,5 +1,12 @@
 package main
 
+import _ "embed"
+
+// agentsText is what susynth-glicol guide agents prints.
+//
+//go:embed agents.txt
+var agentsText string
+
 // guideText is what susynth-glicol guide prints: how to make a song from a
 // shell, start to finish. It is the notes that everyone who made songs
 // this way ended up writing for themselves, kept here so they are written
@@ -12,6 +19,10 @@ FROM AN IDEA
   susynth-glicol plan words               every word for a sound, and exactly what it sets
   susynth-glicol plan song.plan           what is wrong, missing or guessed in one
   susynth-glicol compose song.plan        the set it says, balanced: song.glicol
+  susynth-glicol compose -part bass song.plan   one part of it, written into the set that is there
+  susynth-glicol roll -w song.plan        chance chooses some of what the plan leaves open
+  susynth-glicol hear song.glicol         what it sounds like, in facts: clashes, crowding, loops
+  susynth-glicol guide agents             all of this for an AI agent, turn by turn
 
 THE STEPS
   1. Write the set: comments at the top say the song, chains below make the sound.
