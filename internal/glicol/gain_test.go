@@ -26,3 +26,19 @@ func TestGainLines(t *testing.T) {
 		t.Errorf("a gain line not read should say how one reads: %v", m)
 	}
 }
+
+func TestSeqNotes(t *testing.T) {
+	code := "// lead plays voice ah\nlead: speed 0.5 >> seq 62 _ 65 _ 62 ~a\n  >> sawsynth 0.05 0.6\npad: seq 40"
+	if got := SeqNotes(code, "lead"); len(got) != 2 || got[0] != 62 || got[1] != 65 {
+		t.Errorf("%v", got)
+	}
+	if u := Plugs(code)[0]; !u.Voice || !u.SFZ || u.Name != "voice ah" {
+		t.Errorf("a voice line: %+v", u)
+	}
+}
+
+func TestVoiceWords(t *testing.T) {
+	if m := Mistakes("// lead plays voice ah ohh\nlead: seq 60 >> sawsynth 0.01 0.5"); len(m) != 1 || !strings.Contains(m[0].Text, `"ohh"`) {
+		t.Errorf("a word that is not a vowel or a voice should be said: %v", m)
+	}
+}

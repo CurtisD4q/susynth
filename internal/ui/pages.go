@@ -258,7 +258,7 @@ var glicolNodes = []struct{ group, name, desc, example string }{
 	{"Built-in effects", "eq", "five bands: low_shelf, low, mid, high, high_shelf (-1 to 1), each at its _freq in Hz", "// mix through eq low 0.4 mid -0.3 mid_freq 1000\nmix: saw 110 >> mul 0.12"},
 	{"Built-in effects", "panslicer", "chops the sound from side to side in time: phase", "// keys through panslicer phase 0.25\nkeys: saw 220 >> lpf 1500.0 1.0 >> mul 0.12"},
 	{"Built-in effects", "tanh", "soft, warm clipping: krunch", "// bass through tanh krunch 8\nbass: seq 36 _ 36 _ >> sawsynth 0.01 0.3 >> mul 0.3"},
-	{"Built-in effects", "vowel", "a voice's formants: vowel_sound 1 to 5 (a e i o u), voice", "// pad through vowel vowel_sound 3\npad: saw 110 >> mul 0.2"},
+	{"Built-in effects", "vowel", "a voice's formants on any sound: vowel_sound 1 to 5 (a e i o u), voice 0 to 4 (soprano, alto, counter-tenor, tenor, bass)", "// pad through vowel vowel_sound 3\npad: saw 110 >> mul 0.2"},
 	{"Built-in effects", "whammy", "a rough, quick pitch shifter: transpose in semitones", "// lead through whammy transpose 12\nlead: seq 60 _ 64 _ >> squsynth 0.01 0.2 >> mul 0.15"},
 	{"Built-in effects", "autotuner", "pulls the pitch to note (a MIDI note, as in a seq)", "// voice through autotuner note 60\nvoice: saw 255 >> lpf 1500.0 1.0 >> mul 0.15"},
 	{"Built-in effects", "normaliser", "brings the sound to level (0 to 1)", "// quiet through normaliser level 0.5\nquiet: sin 330 >> mul 0.05"},
@@ -296,6 +296,11 @@ func (a *App) sounds() []soundItem {
 		out = append(out, soundItem{name: in.Name, group: "Instruments", desc: desc, missing: missing,
 			example: "// " + sampleChain(in.Name) + " plays sfz " + in.Name + "\n" + sampleChain(in.Name) + ": " + notes + " >> mul 0.5"})
 	}
+	out = append(out,
+		soundItem{name: "voice", group: "Instruments", desc: "the built-in singer: vowels in turn, one a note (ah eh ee oh oo); soprano, alto, countertenor, tenor or bass, or each note's own",
+			example: "// lead plays voice ah oh ee\nlead: seq 62 _ 65 _ 67 _ _ _ >> sawsynth 0.05 0.5 >> mul 0.5"},
+		soundItem{name: "voice choir", group: "Instruments", desc: "four built-in singers a little apart, left to right: oohs and aahs",
+			example: "// pad plays voice choir oo\npad: speed 0.25 >> seq 50 46 48 45 >> sawsynth 0.3 2.6 >> mul 0.5"})
 	if a.plugs != nil {
 		for _, pl := range a.plugs.Found() {
 			desc := strings.ToUpper(pl.Format) + " · " + pl.Vendor
@@ -360,7 +365,7 @@ var soundGroups = []struct{ name, blurb string }{
 	{"Buses and ducking", "effects chains share, and chains turned down as others play, by comments"},
 	{"Samples", "Glicol's own samples, the ones glicol.org loads, played with sp \\name after a seq"},
 	{"Aliases", "names that code asks for and Glicol's set lacks, each playing the sample it means (\\808hh plays \\808ch); a bank of the same name in your samples folder plays instead"},
-	{"Instruments", "free sampled instruments for the built-in player: // keys plays sfz NAME · susynth-glicol instruments install NAME fetches one"},
+	{"Instruments", "free sampled instruments for the built-in player: // keys plays sfz NAME · susynth-glicol instruments install NAME fetches one · and the built-in singer: // lead plays voice ah oo"},
 	{"Plug-ins", "CLAP and VST3 plug-ins on this computer: // lead plays NAME, or // lead through NAME for an effect · the Plug-ins page has their controls"},
 	{"Sample banks", "your WAV folders in the samples folder: \\bank, or \\bank_2 for its third file"},
 }

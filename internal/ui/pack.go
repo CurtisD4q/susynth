@@ -62,7 +62,7 @@ func (a *App) outsideOf(set *glicol.Set) outside {
 	}
 	for _, u := range set.Plugs {
 		switch {
-		case u.Builtin:
+		case u.Builtin, u.Voice: // built in: nothing to carry
 		case u.SFZ:
 			add(&o.needs.SFZ, u.Name)
 		default:

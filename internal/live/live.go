@@ -84,6 +84,7 @@ type Seq struct {
 	plugCode  string             // the code usePlugs last read
 	sfzIDs    map[string]int     // by file: the id its SFZ instrument is loaded under
 	sfzSaid   bool               // it has said that SFZ samples are read as their notes first play
+	voiceSaid map[string]bool    // the voice lines it has said how it sings
 	lastMoves string             // the move comments of the code last run
 	lastCode  string             // the code last run, as it was given
 	song      *songState         // the song playing (song.go); s.mu guards it
@@ -1252,6 +1253,9 @@ func (s *Seq) usePlugs(code string) {
 				s.note(Note{Kind: "log", Warn: true, Line: u.Line, Text: err.Error() + "; Glicol's own sound plays"})
 				continue
 			}
+			if u.Voice { // sing now the notes its seq names, so their first playing is heard
+				go z.Warm(glicol.SeqNotes(code, u.Chain))
+			}
 			cp := m[trackName(u.Chain)]
 			cp.SFZ, cp.Instrument = z, ""
 			m[trackName(u.Chain)] = cp
@@ -1388,6 +1392,23 @@ func (s *Seq) setControls(code string, host plugin.Host) {
 // before is read again only when it has changed. The first time, it says
 // how many samples it mapped.
 func (s *Seq) loadSFZ(name string) (*synth.SFZ, error) {
+	if f := strings.Fields(name); len(f) > 0 && strings.EqualFold(f[0], "voice") {
+		z, spec, err := synth.VoiceSFZ(strings.Join(f[1:], " "))
+		if err != nil {
+			return nil, err
+		}
+		s.presetMu.Lock()
+		said := s.voiceSaid[name]
+		if s.voiceSaid == nil {
+			s.voiceSaid = map[string]bool{}
+		}
+		s.voiceSaid[name] = true
+		s.presetMu.Unlock()
+		if !said {
+			s.note(Note{Kind: "log", Text: "voice: sings " + spec.String()})
+		}
+		return z, nil
+	}
 	path, err := instruments.Resolve(name)
 	if err != nil {
 		return nil, err

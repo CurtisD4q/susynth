@@ -1541,6 +1541,33 @@ samples or key switches: loading an instrument says how many of its samples are 
 how many left out. Each sample file is read the first time its note plays; live, that note's
 first playing may be missed while the file is read (a render waits).
 
+### The built-in singer
+
+```
+// hook plays voice ah oh ee             a vowel a note, in turn: ah, oh, ee, ah, oh, …
+// pad plays voice choir oo              four singers a little apart, left to right
+// bass plays voice bass oh              one voice for every note
+hook: seq 62 _ 65 _ 67 _ _ _ >> sawsynth 0.05 0.6 >> mul 0.5
+```
+
+`voice` in a plays line sings the chain's notes, with no plug-in and nothing to install. The
+words after it are the vowels it sings in turn, one a note, whatever the note: `ah eh ee oh
+oo` (or `a e i o u`); none is `ah`. A note is sung by a soprano, alto, counter-tenor, tenor or
+bass, the one whose range it is in, unless the line names one. `choir` sings each note with
+four voices, each a few cents out and with its own vibrato, spread left to right.
+
+It plays as an SFZ instrument does: its level, `vel`, `len`, `gain`, sections, buses, bounces
+and the MIDI device all work on it, and Glicol's synth sets how long each note is held. Each
+note scoops up into its pitch and its vibrato grows as it is held. A vowel is sung at a pitch
+the first time a note asks for it (in about a hundredth of a second); when a set runs, the
+notes its `seq` names are sung ahead, so live only a note from elsewhere (a `choose`, the MIDI
+device) may be missed the first time. It sings vowels, not words.
+
+The `vowel` effect puts the same formants on any sound: `// pad through vowel vowel_sound 3
+voice 4` (vowel 1 to 5 for a e i o u; voice 0 to 4 for soprano, alto, counter-tenor, tenor,
+bass). Surge XT's presets have more vocal sounds: choirs (`// pad plays Surge XT preset OAH
+Choir`), vocal leads and talking synths.
+
 ### How plug-ins run
 
 Each plug-in runs in a helper program of its own (`susynth-glicol-plughost`), so one that

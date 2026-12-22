@@ -35,6 +35,11 @@ type Sample struct {
 	fileRate int
 	loadErr  error
 	used     int64 // when it was last loaded or played, for freeing memory
+
+	// gen makes a sample that is not read from a file (a voice's sung
+	// note) the first time it is played, as a file's is read; let go
+	// when memory is short, it is made again
+	gen func() *Sample
 }
 
 // Seconds is the sample's length at normal speed.
@@ -289,7 +294,7 @@ func (s *Sample) ensure() error {
 	loaded.Lock()
 	loaded.clock++
 	s.used = loaded.clock
-	if s.path == "" || s.Data != nil {
+	if (s.path == "" && s.gen == nil) || s.Data != nil {
 		loaded.Unlock()
 		return nil
 	}
@@ -302,7 +307,13 @@ func (s *Sample) ensure() error {
 	// read without the lock: a file can take a while to read and decode,
 	// and every sample that starts playing meanwhile takes the lock too,
 	// the audio thread's among them
-	d, err := readSample(path)
+	var d *Sample
+	var err error
+	if s.gen != nil {
+		d = s.gen()
+	} else {
+		d, err = readSample(path)
+	}
 	loaded.Lock()
 	defer loaded.Unlock()
 	if s.Data != nil { // read by another meanwhile: theirs is kept

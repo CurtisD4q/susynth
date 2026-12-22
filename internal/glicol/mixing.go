@@ -257,6 +257,13 @@ func (s *Set) mistakes() []Mistake {
 	out = append(out, s.proseMistakes()...)
 	out = append(out, s.lfoMistakes()...)
 	out = append(out, s.gainMistakes()...)
+	for _, u := range s.Plugs { // a voice's words: vowels and voices only
+		if f := strings.Fields(u.Name); u.Voice && len(f) > 0 {
+			if _, err := synth.ParseVoice(strings.Join(f[1:], " ")); err != nil {
+				out = append(out, Mistake{u.Line, err.Error()})
+			}
+		}
+	}
 	slices.SortStableFunc(out, func(a, b Mistake) int { return a.Line - b.Line })
 	return out
 }

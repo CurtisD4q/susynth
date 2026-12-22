@@ -1,0 +1,80 @@
+package synth
+
+import (
+	"math"
+	"testing"
+)
+
+func TestParseVoice(t *testing.T) {
+	v, err := ParseVoice("ah oo E alto choir")
+	if err != nil || len(v.Vowels) != 3 || v.Vowels[2] != 1 || v.Kind != 1 || !v.Choir {
+		t.Fatalf("%+v %v", v, err)
+	}
+	if v, _ := ParseVoice(""); len(v.Vowels) != 1 || v.Kind != -1 {
+		t.Errorf("no words is ah, by pitch: %+v", v)
+	}
+	if _, err := ParseVoice("ah wibble"); err == nil {
+		t.Error("an unknown word should be refused")
+	}
+}
+
+// A held note goes round its turn with no seam, at the note asked for,
+// and its vowels take turns across notes.
+func TestVoiceSings(t *testing.T) {
+	z, _, err := VoiceSFZ("ah ee tenor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	notes := []SFZNote{z.Play(58, 0.8, 0.5)[0], z.Play(58, 0.8, 0.5)[0], z.Play(58, 0.8, 0.5)[0]}
+	if notes[0].Word == notes[1].Word || notes[0].Word != notes[2].Word {
+		t.Errorf("vowels should take turns, one a note: %v", notes)
+	}
+	name, idx := split(notes[0].Word)
+	s := lookupSample(name, idx)
+	if s == nil || len(s.Data) == 0 {
+		t.Fatal("nothing sung")
+	}
+	n := notes[0]
+	a, b := int(n.LoopA*float64(len(s.Data))+0.5), int(n.LoopB*float64(len(s.Data))+0.5)
+	// the seam: the frames either side of b, followed round to a
+	var jump, step float64
+	for i := 1; i < 64; i++ {
+		jump = math.Max(jump, math.Abs(float64(s.Data[a+i]-s.Data[b+i])))
+		step = math.Max(step, math.Abs(float64(s.Data[a+i]-s.Data[a+i-1])))
+	}
+	if jump > step/20 {
+		t.Errorf("the turn has a seam: %g against steps of %g", jump, step)
+	}
+	// its pitch: the turn's length over its cycles, with the speed it plays at
+	p := planVoice(440*math.Pow(2, float64(58-69)/12), 5.4)
+	got := p.f0 * n.Speed
+	if want := 440 * math.Pow(2, float64(58-69)/12); math.Abs(1200*math.Log2(got/want)) > 0.5 {
+		t.Errorf("sings %g Hz for %g", got, want)
+	}
+}
+
+// The vowel effect's voice picks the voice's own formants: the bass's ah
+// (first formant 600 Hz) and not, as it did, the soprano's oo (325 Hz).
+func TestVowelEffectVoice(t *testing.T) {
+	level := func(o map[string]float64, hz float64) float64 {
+		f := NewFX("vowel", 48000, o)
+		in := make([]float32, 2*48000)
+		for i := 0; i < len(in); i += 2 { // a 100 Hz saw, both sides
+			x := float32(2*math.Mod(float64(i/2)*100/48000, 1) - 1)
+			in[i], in[i+1] = x, x
+		}
+		out := make([]float32, len(in))
+		f.Process(out, in)
+		var re, im float64
+		for i := 24000; i < 48000; i++ {
+			w := 2 * math.Pi * hz * float64(i) / 48000
+			re += float64(out[2*i]) * math.Cos(w)
+			im += float64(out[2*i]) * math.Sin(w)
+		}
+		return math.Hypot(re, im)
+	}
+	bass := map[string]float64{"voice": 4, "vowel_sound": 1}
+	if a, b := level(bass, 600), level(bass, 300); a < b {
+		t.Errorf("bass ah: 600 Hz %g should be over 300 Hz %g", a, b)
+	}
+}

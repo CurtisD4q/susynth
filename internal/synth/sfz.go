@@ -58,6 +58,9 @@ type SFZ struct {
 	// trim scales every note (0: as the file has it): what brings an
 	// instrument recorded far louder than the others to their level
 	trim float64
+	// rrAll: one round robin for all its notes, not one for each key's
+	// regions (a voice's vowels go in turn whatever the note)
+	rrAll bool
 }
 
 // SetTrim turns the whole instrument up or down by db decibels.
@@ -418,6 +421,9 @@ func (z *SFZ) Play(key, velocity, chance float64) []SFZNote {
 		}
 		if r.seqLen > 1 { // round robin: each note takes the next in turn
 			id := [5]int{r.lokey, r.hikey, r.lovel, r.hivel, r.seqLen}
+			if z.rrAll {
+				id = [5]int{0, 0, 0, 0, r.seqLen}
+			}
 			if (z.seq[id]%r.seqLen)+1 != r.seqPos {
 				turns[id] = true
 				continue
@@ -468,7 +474,7 @@ func SampleLoaded(word string) bool {
 	}
 	loaded.Lock()
 	defer loaded.Unlock()
-	return s.path == "" || s.Data != nil || s.loadErr != nil
+	return (s.path == "" && s.gen == nil) || s.Data != nil || s.loadErr != nil
 }
 
 var preloading sync.Map // words being read

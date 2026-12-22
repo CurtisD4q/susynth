@@ -31,6 +31,7 @@ type PlugUse struct {
 	Effect bool   // through: an effect; plays: an instrument
 	Off    bool   // a through line that ends in off: the effect is bypassed
 	SFZ    bool   // plays sfz NAME: an SFZ instrument, on the built-in player
+	Voice  bool   // plays voice VOWELS…: the built-in singer (an SFZ too, made, not read)
 	Name   string // the plug-in, or the built-in effect
 	Preset string
 	Line   int // from 1
@@ -101,7 +102,9 @@ func (s *Set) readPlugs() {
 		if u.Effect {
 			u.Name, u.Key = splitKey(u.Name)
 		}
-		if rest, ok := strings.CutPrefix(u.Name, "sfz "); ok && !u.Effect {
+		if f := strings.Fields(u.Name); !u.Effect && len(f) > 0 && strings.EqualFold(f[0], "voice") {
+			u.SFZ, u.Voice = true, true // its name is its words: voice ah oo ee
+		} else if rest, ok := strings.CutPrefix(u.Name, "sfz "); ok && !u.Effect {
 			u.SFZ, u.Name = true, strings.TrimSpace(rest)
 		} else if name, preset, ok := strings.Cut(u.Name, " preset "); ok {
 			u.Name, u.Preset = strings.TrimSpace(name), strings.TrimSpace(preset)

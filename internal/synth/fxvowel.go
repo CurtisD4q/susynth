@@ -16,7 +16,8 @@ func init() {
 		func(float64) any { return &vowel{} },
 		func(f *simpleFX, out, in []float32) {
 			s := f.st.(*vowel)
-			base := 5*int(f.g("voice")) + 5*int(f.g("vowel_sound")) - 5
+			// 25 numbers to a voice, 5 to a vowel (vowel_sound counts from 1)
+			base := 25*int(f.g("voice")) + 5*(int(f.g("vowel_sound"))-1)
 			if base < 0 || base+5 > len(vowelFreqs) {
 				base = 0
 			}

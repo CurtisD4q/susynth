@@ -25,6 +25,8 @@ A SET
   // set "Nekobi" "Cutoff" 30             one of its controls
   // lfo "Nekobi" "Cutoff" sine 4 beats depth 0.4   and it swings, a cycle in 4 beats, over 0.4 of its range
   // keys1 keys2 keys3 plays sfz piano    a sampled instrument; one line can name several chains
+  // hook plays voice ah oh ee           the built-in singer: a vowel a note, in turn
+  // pad plays voice choir oo             four singers; soprano alto tenor bass, or by pitch
   // lead plays Surge XT preset Brass     a plug-in's own preset, by part of its name
   // keys plays vst3:Dexed preset E.PIANO  a VST3 synth's own sounds are presets too
   // lead through ZamDelay                an effect plug-in, or a built-in one (reverb, echo...)

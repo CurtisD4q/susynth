@@ -1,7 +1,9 @@
 package glicol
 
 import (
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -146,4 +148,29 @@ func (s *Set) Hears(name string) bool { return slices.Contains(s.Heard, name) }
 func (s *Set) has(name string) bool {
 	_, ok := s.Chain(name)
 	return ok
+}
+
+var seqNotes = regexp.MustCompile(`\bseq\s+([^>]*)`)
+
+// SeqNotes are the MIDI notes the seq nodes of chain name are written
+// with (not those a ~reference or choose picks), each once.
+func SeqNotes(code, name string) []int {
+	s := Parse(code)
+	c, ok := s.Chain(name)
+	if !ok {
+		return nil
+	}
+	seen := map[int]bool{}
+	var out []int
+	for _, line := range s.Lines[c.First-1 : c.Last] {
+		for _, m := range seqNotes.FindAllStringSubmatch(stripComment(line), -1) {
+			for _, w := range strings.Fields(m[1]) {
+				if n, err := strconv.Atoi(w); err == nil && n > 0 && n < 128 && !seen[n] {
+					seen[n] = true
+					out = append(out, n)
+				}
+			}
+		}
+	}
+	return out
 }

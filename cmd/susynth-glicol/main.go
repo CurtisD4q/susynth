@@ -458,6 +458,9 @@ func check(args []string) int {
 				add(h.Line, "warning", h.Text)
 			}
 			for _, u := range glicol.Plugs(code) {
+				if u.Voice {
+					continue // built in: its words are checked with the set's mistakes
+				}
 				if _, err := instruments.Resolve(u.Name); u.SFZ && err != nil && strings.Contains(err.Error(), "not installed") {
 					add(u.Line, "note", err.Error()+"; until then Glicol's own sound plays")
 				}
