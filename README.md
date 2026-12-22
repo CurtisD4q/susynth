@@ -1563,6 +1563,15 @@ the first time a note asks for it (in about a hundredth of a second); when a set
 notes its `seq` names are sung ahead, so live only a note from elsewhere (a `choose`, the MIDI
 device) may be missed the first time. It sings vowels, not words.
 
+**On glicol.org** a voice line is only a comment. `susynth-glicol web song.glicol` prints the
+set with each voice written in Glicol's own nodes, to paste there (`-o FILE` writes it to a
+file; the set is left as it is): a saw for each vowel's notes, through three low-passes, one
+a formant, at the level the voice has here with its `gain`, `level` and first `vel`. Its
+frequencies are plain numbers to change by hand. It has no breath, vibrato or scoop, a choir
+is not spread left and right, and one voice sings all of a chain's notes. The tempo becomes
+`##setBPM(…)#`, and each line heard only here (plug-ins, sections, buses) is named. The chain
+has to start `seq … >> sawsynth A D`, with `speed` before it or not.
+
 The `vowel` effect puts the same formants on any sound: `// pad through vowel vowel_sound 3
 voice 4` (vowel 1 to 5 for a e i o u; voice 0 to 4 for soprano, alto, counter-tenor, tenor,
 bass). Surge XT's presets have more vocal sounds: choirs (`// pad plays Surge XT preset OAH

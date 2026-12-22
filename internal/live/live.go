@@ -78,16 +78,17 @@ type Seq struct {
 	lfos atomic.Pointer[lfoSet] // the controls that move by themselves (lfo.go)
 
 	presetMu  sync.Mutex
-	hinted    map[string]bool    // what hint has said (presetMu)
-	presets   map[string]string  // by plug-in: the preset the code last loaded (usePlugs)
-	sets      map[string]float64 // by plug-in and control: what the code last set
-	plugCode  string             // the code usePlugs last read
-	sfzIDs    map[string]int     // by file: the id its SFZ instrument is loaded under
-	sfzSaid   bool               // it has said that SFZ samples are read as their notes first play
-	voiceSaid map[string]bool    // the voice lines it has said how it sings
-	lastMoves string             // the move comments of the code last run
-	lastCode  string             // the code last run, as it was given
-	song      *songState         // the song playing (song.go); s.mu guards it
+	hinted    map[string]bool       // what hint has said (presetMu)
+	presets   map[string]string     // by plug-in: the preset the code last loaded (usePlugs)
+	sets      map[string]float64    // by plug-in and control: what the code last set
+	plugCode  string                // the code usePlugs last read
+	sfzIDs    map[string]int        // by file: the id its SFZ instrument is loaded under
+	sfzSaid   bool                  // it has said that SFZ samples are read as their notes first play
+	voiceSaid map[string]bool       // the voice lines it has said how it sings
+	voiceOwn  map[string]*synth.SFZ // by chain and words: its voice, with its own turn of the vowels
+	lastMoves string                // the move comments of the code last run
+	lastCode  string                // the code last run, as it was given
+	song      *songState            // the song playing (song.go); s.mu guards it
 	// recordings and fitted samples (takes.go); s.mu guards them
 	takes        map[string]*takeState
 	fits         map[string]fitState
@@ -1010,6 +1011,9 @@ func (s *Seq) Stop(hush bool) {
 	s.startAt = 0
 	s.home, s.busy = nil, 0
 	s.mu.Unlock()
+	s.presetMu.Lock()
+	s.voiceOwn = nil // the next playing starts from the first vowel
+	s.presetMu.Unlock()
 	s.feed.stop()
 	s.Eng.MuteNewTracks(false)
 	s.mu.Lock()
@@ -1249,6 +1253,9 @@ func (s *Seq) usePlugs(code string) {
 		}
 		if u.SFZ {
 			z, err := s.loadSFZ(u.Name)
+			if u.Voice && err == nil {
+				z = s.ownVoice(u.Chain, u.Name, z)
+			}
 			if err != nil {
 				s.note(Note{Kind: "log", Warn: true, Line: u.Line, Text: err.Error() + "; Glicol's own sound plays"})
 				continue
@@ -1439,6 +1446,23 @@ func (s *Seq) loadSFZ(name string) (*synth.SFZ, error) {
 		s.note(Note{Kind: "log", Text: said})
 	}
 	return z, nil
+}
+
+// ownVoice is chain's own copy of the voice z, so that its vowels go in
+// turn by its own notes, from the first when playing starts, and go on
+// from where they are when the set is run again as it plays.
+func (s *Seq) ownVoice(chain, words string, z *synth.SFZ) *synth.SFZ {
+	s.presetMu.Lock()
+	defer s.presetMu.Unlock()
+	key := chain + "\x00" + words
+	if own := s.voiceOwn[key]; own != nil {
+		return own
+	}
+	if s.voiceOwn == nil {
+		s.voiceOwn = map[string]*synth.SFZ{}
+	}
+	s.voiceOwn[key] = z.Own()
+	return s.voiceOwn[key]
 }
 
 // sfzNextID numbers SFZ instruments across every Seq, as the player keeps

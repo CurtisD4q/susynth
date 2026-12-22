@@ -3,6 +3,7 @@ package synth
 import (
 	"fmt"
 	"math"
+	"math/cmplx"
 	"strings"
 	"sync"
 )
@@ -104,6 +105,8 @@ func kindFor(n int) int {
 // The notes a voice is sung at: one every voiceStep semitones, the notes
 // between played a little faster or slower.
 const (
+	voiceRMS = 0.2 // how loud a held note is
+
 	voiceLow, voiceHigh, voiceStep = 28, 100, 2
 	voiceZones                     = (voiceHigh-voiceLow)/voiceStep + 1
 )
@@ -183,7 +186,7 @@ func VoiceSFZ(words string) (*SFZ, VoiceSpec, error) {
 		v := planVoice(f0, vib)
 		r := &z.regions[i]
 		r.frames, r.loopA, r.loopB = int64(v.frames), int64(v.a), int64(v.b)
-		r.tune = 1200*math.Log2(f0/v.f0) + cents
+		r.tune = 1200 * math.Log2(f0/v.f0) // f0 has the singer's cents in it
 		seed := uint64(i)*0x9E3779B97F4A7C15 + 1
 		vowel, kind := p.vowel, p.kind
 		s := &Sample{Name: fmt.Sprintf("%s:%d", bank, i), frames: int64(v.frames), fileRate: PlayRate}
@@ -313,12 +316,20 @@ func singVoice(p voicePlan, vowel, kind int, seed uint64) []float32 {
 	}
 	// every vowel at every pitch as loud as the others while held
 	if rms := math.Sqrt(sum / float64(p.period)); rms > 0 {
-		g := 0.2 / rms
+		g := voiceRMS / rms
 		for i := range out {
 			out[i] *= float32(g)
 		}
 	}
 	return out
+}
+
+// Own is the same instrument, on the same samples, with a round robin of
+// its own, at its start.
+func (z *SFZ) Own() *SFZ {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	return &SFZ{Path: z.Path, bank: z.bank, regions: z.regions, skipped: z.skipped, trim: z.trim, rrAll: z.rrAll, seq: map[[5]int]int{}}
 }
 
 // Warm sings ahead every vowel the instrument has at the MIDI notes given
@@ -335,3 +346,73 @@ func (z *SFZ) Warm(notes []int) {
 		}
 	}
 }
+
+// Formant is one resonance of a vowel, for a low-pass filter to make: its
+// frequency, its Q, and how much of the filter's sound to mix in.
+type Formant struct{ Hz, Q, Mul float64 }
+
+// VoiceFormants are the first three formants of vowel (0 to 4: ah eh ee oh
+// oo) as the voice of kind sings it, for three resonant low-passes side by
+// side on a saw: their Muls make a saw under an envperc, which is louder
+// for a higher note, as loud at the notes given, taken together, as the
+// voice is while held.
+func VoiceFormants(vowel, kind int, notes []int) []Formant {
+	base := 25*kind + 5*vowel
+	// res is a two-pole resonance at f, q, heard at hz
+	res := func(f, q, hz float64) complex128 {
+		x := hz / f
+		return 1 / complex(1-x*x, x/q)
+	}
+	var f, q [5]float64
+	for k := range f {
+		f[k] = vowelFreqs[base+k]
+		q[k] = f[k] / math.Max(1/vowelBWs[base+k], 60)
+	}
+	out := make([]Formant, 3)
+	for k := range out {
+		// what the voice's five in a row give at this one's peak
+		at := 1.0
+		for j := range f {
+			at *= cmplx.Abs(res(f[j], q[j], f[k]))
+		}
+		wide := math.Min(q[k], 14) // narrower rings on a note that is not on it
+		out[k] = Formant{Hz: f[k], Q: wide, Mul: at / wide}
+	}
+	var sum float64
+	for _, note := range notes {
+		f0 := 440 * math.Pow(2, float64(note-69)/12)
+		for h := 1; float64(h)*f0 < 7000; h++ {
+			var z complex128
+			for _, o := range out {
+				z += complex(o.Mul, 0) * res(o.Hz, o.Q, float64(h)*f0)
+			}
+			a := cmplx.Abs(z) * 2 / math.Pi / float64(h) * math.Pow(2, float64(note-60)/12)
+			sum += a * a / 2
+		}
+	}
+	for k := range out {
+		out[k].Mul *= voiceRMS / math.Sqrt(sum/float64(max(1, len(notes))))
+	}
+	return out
+}
+
+// VoiceKind is the voice that sings note for a line that names kind (below
+// 0: none, so the one whose range the note is in).
+func VoiceKind(kind, note int) int {
+	if kind < 0 {
+		return kindFor(note)
+	}
+	return kind
+}
+
+// ChoirCents are how far out each singer of a choir is.
+func ChoirCents() []float64 {
+	var out []float64
+	for _, l := range choirLayers {
+		out = append(out, l.cents)
+	}
+	return out
+}
+
+// VowelName says a vowel's number in a word.
+func VowelName(v int) string { return vowelSaid[v] }

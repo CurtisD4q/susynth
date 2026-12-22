@@ -78,3 +78,33 @@ func TestVowelEffectVoice(t *testing.T) {
 		t.Errorf("bass ah: 600 Hz %g should be over 300 Hz %g", a, b)
 	}
 }
+
+// Two chains with the same words each start from the first vowel.
+func TestVoiceOwnTurn(t *testing.T) {
+	z, _, err := VoiceSFZ("ah ee oh alto")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := z.Own(), z.Own()
+	first := a.Play(64, 0.8, 0.5)[0].Word
+	a.Play(64, 0.8, 0.5)
+	if got := b.Play(64, 0.8, 0.5)[0].Word; got != first {
+		t.Errorf("the second chain starts at %s, not %s", got, first)
+	}
+}
+
+// Each singer of a choir is as far out as its cents say, once.
+func TestChoirCents(t *testing.T) {
+	z, _, err := VoiceSFZ("ah choir")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := 440 * math.Pow(2, (60.0-69)/12)
+	for i, n := range z.Play(60, 0.8, 0.5) {
+		l := choirLayers[i]
+		sung := planVoice(f*math.Pow(2, l.cents/1200), l.vib).f0 * n.Speed
+		if got := 1200 * math.Log2(sung/f); math.Abs(got-l.cents) > 0.01 {
+			t.Errorf("singer %d is %.2f cents out, not %g", i, got, l.cents)
+		}
+	}
+}

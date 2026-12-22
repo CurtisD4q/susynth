@@ -114,6 +114,9 @@ Print chains that play chords, a bar each: a chain for each note, since a seq pl
 .B vary \fR[\fB\-w\fR] \fIset.glicol\fR
 Write each line such as // bass every 4: 36 _ 48 _ into its chain: a seq of that many bars at speed 1/N, the chain's own bar first and the line's bar last. Without \-w it says the chains as they would become.
 .TP
+.BR web " [\fB\-o\fR \fIfile\fR] \fIset.glicol\fR"
+Print the set as glicol.org can play it: each chain that plays the built\-in voice written in Glicol's own nodes (a saw for each vowel through three low\-passes), and the tempo as ##setBPM. What is heard only in susynth\-glicol (plug\-ins, sections, buses) is named, line by line. The set is left as it is.
+.TP
 .B convert \fIset.glicol\fR
 Write the set's sound file (set.sound) from its state file: the mix as lines, each plug-in's saved sound as a state in the library. The song's wiring is copied too: the set's own // midi lines (left in the set, where they win until taken out) and the knobs MIDI learn tied to things the song has. A sound file that is there already is not written over, and gains only the wiring it lacks. A set's sound file holds its timbre and mix as plain lines (plays, through, set, mix, state), goes over the state file, and is read by render and check and taken up live when it changes on disk.
 .TP

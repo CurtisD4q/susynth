@@ -63,6 +63,8 @@ usage:
                                             numbers in the code (/glicol/amp 0.2); -port N for another port
   susynth-glicol plugins [name]             list the CLAP and VST3 plug-ins found, or one's controls
   susynth-glicol plugins -json [NAME]       the plug-ins found, or one's controls and presets, as JSON
+  susynth-glicol web [-o FILE] set.glicol   the set as glicol.org plays it: its tempo and its voices
+                                            in Glicol's own words, and what is heard only here
   susynth-glicol convert set.glicol         write the set's sound file (set.sound: its mix and plug-in
                                             sounds as plain lines) from its state file, with the
                                             song's wiring (its // midi lines, and MIDI learn's knobs)
@@ -184,6 +186,8 @@ func main() {
 			os.Exit(listPlugins(args[1:]))
 		case "balance":
 			os.Exit(balance(args[1:]))
+		case "web":
+			os.Exit(webCmd(args[1:]))
 		case "convert":
 			os.Exit(convert(args[1:]))
 		case "library":
