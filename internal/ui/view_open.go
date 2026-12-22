@@ -284,9 +284,9 @@ func (a *App) layoutSection() mint.Section {
 			// the value, not a hint: it changes as the pane does
 			Get: func() string {
 				if a.side == t.side && !a.cfg.CodeOnly {
-					return fmt.Sprintf("● Alt+r %d", i+1) // ● the one shown
+					return "● Alt+r " + toolKey(i) // ● the one shown
 				}
-				return fmt.Sprintf("Alt+r %d", i+1)
+				return "Alt+r " + toolKey(i)
 			},
 			Does: func() string { return "shows " + t.title + " beside the code" },
 			OnActivate: func(c *mint.Ctx) {

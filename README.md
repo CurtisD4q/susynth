@@ -903,6 +903,7 @@ plays on. Names, numbers and paths are still typed along the bottom row.
 | `7` | the arrangement (`Alt+A` shows it and gives it the keys) |
 | `8` | automation (`Alt+W`) |
 | `9` | the MIDI device (`Alt+K`) |
+| `c` | the chain panel (`Alt+C` shows it and gives it the keys) |
 | `0` | nothing: the code alone, the whole width |
 
 `Alt+r` then `+` or `-` steps through them. The choice is kept between runs (it is also the
@@ -1123,6 +1124,32 @@ its own:
 
 Export and `render` play the sections as you hear them, and a song's length is worked out
 with each section's tempo. On glicol.org these are comments, as the sections are.
+
+**The chain panel.** `Alt+C` shows everything about the chain the cursor is in, beside the
+code, and gives it the keys: what plays it, its level, its effects in order, what it sends to
+each bus, what it ducks under, and its arpeggio, strum, chord-following and slide, with its
+meter as it plays.
+
+| Key | On a row |
+|---|---|
+| `↑` `↓` | another row |
+| `←` `→` | change it: a dB of level (`Shift` for 6), a step of a send, the next sound or way |
+| `Enter` | choose from a menu (the sound, an effect to add, the chain to duck under), or type the number |
+| `Space` | bypass the effect, or bring it back |
+| `<` `>` | the effect earlier or later |
+| `x` | take the row's line out |
+| `[` `]` | the chain before, the next; the code's cursor goes with it |
+| `u` `s` | mute or solo the chain as it plays |
+
+The panel keeps nothing of its own. Each row is a line of the set (`// bass gain +4 dB`,
+`// bass through reverb mix 0.2`, `// bass slide 0.1`), read from the code as it stands, and a
+change rewrites that one line as one edit that `^Z` takes back; while the set plays, it is run
+and heard as any change is. Typing the line does the same, and the panel shows it. A line that
+is about several chains at once (`// bass pad slide 0.2`) is left for you to change where it is
+written. Click a row to choose it, double-click for `Enter`, and turn the wheel to change it;
+right-click lists the keys. `Alt+v` then `6` opens the panel in a window of its own, where the
+same keys work and `Enter` steps to the next choice in place of a menu. A chain's lines in the
+set's sound file are not shown here.
 
 **The arrangement.** `Alt+A` shows the song as a grid beside the code and gives it the
 keys: a column for each section, with its bars, tempo and key, and a row for each chain,
@@ -1353,7 +1380,7 @@ With **OSC in** on (Settings), every key of the device can be pressed by a scrip
 
 Tracks, the piano roll, the Mixer and the log can each have a window of their own, to put on
 another monitor. Press `Alt+v`, then `1` Tracks, `2` the piano roll, `3` the Mixer, `4` the
-log or `5` the MIDI device, and it opens in a new window of your terminal. `Alt+v` then `0` opens the code in a
+log, `5` the MIDI device or `6` the chain panel, and it opens in a new window of your terminal. `Alt+v` then `0` opens the code in a
 window of its own: the set as the editor has it, lit as it plays, scrolled on its own with
 `↑` `↓` `PgUp` `PgDn` `Home` `End`, to watch one part of a long set while you edit another
 (or the whole set on a projector). With the tools in windows, `Alt+r` then `0` leaves just
@@ -1619,7 +1646,9 @@ file presets/Deep Sub.fxp 9f2c41d07ab3e655
 * `render` and `check` read it. A library file it names that is missing stops a render:
   the song would not sound as written.
 * While the set is open, a sound file changed on disk (by a script, say) is taken up within
-  a second and heard on the next bar.
+  a second and heard on the next bar. So is the set itself: a script that rewrites the open
+  `.glicol` file is taken in as one edit (`^Z` takes it back) and, if the set is playing, run.
+  With edits of your own unsaved, you are asked first, and No is the answer `Enter` gives.
 * `susynth-glicol convert song.glicol` writes the sound file from an older set's state file:
   its mix as `mix` lines, each plug-in's saved sound as a state in the library, and a tempo
   the set did not name as its first line. The state file is left as it is. It copies the
@@ -2057,9 +2086,10 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Ctrl+↑` / `Ctrl+↓` | nudge the number under the cursor (`Shift` for 10×). Or `Alt+↑` / `Alt+↓` |
 | `Alt+r` `0`–`9` | the right-hand pane: Tracks, piano roll, Mixer, log, Sounds, Plug-ins, the arrangement, automation, the MIDI device, or none |
 | `Alt+K` `1`–`4` | the MIDI devices, with nothing plugged in: a keyboard, pads, faders, or all together (`Alt+K` twice: the last one) |
+| `Alt+C` | the chain panel: the cursor's chain, its sound, level, effects, sends and notes, to change with the arrow keys |
 | `Alt+A` | the arrangement: the song's sections as a grid, to change with the arrow keys |
 | `Alt+W` | automation: a control's moves as a curve and its points |
-| `Alt+v` `1`–`5` | Tracks, the piano roll, the Mixer, the log or the MIDI device in a new window |
+| `Alt+v` `1`–`6` | Tracks, the piano roll, the Mixer, the log, the MIDI device or the chain panel in a new window |
 | `Alt+v` `0` | the code in a new window too, scrolled on its own |
 | `Alt+l` | the session log in the right-hand pane; `Alt+↑` / `Alt+↓` scroll |
 | `Alt+G` | the notes selected, or the one under the cursor, slide from the ones before them, or stop (away from a note, the whole chain) |

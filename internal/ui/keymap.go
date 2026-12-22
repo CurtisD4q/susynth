@@ -19,6 +19,7 @@ var altKeys = []altBinding{
 	{keys: "=+", does: "the cursor's chain: its level up"},
 	{keys: ",<", does: "the cursor's chain: close its filter"},
 	{keys: ".>", does: "the cursor's chain: open its filter"},
+	{keys: "C", does: "the chain panel: the cursor's chain, its sound, effects and notes"},
 	{keys: "G", does: "the notes selected slide, or stop sliding"},
 	{keys: "i", does: "mix in the next set"},
 	{keys: "o", does: "fade out the old set"},

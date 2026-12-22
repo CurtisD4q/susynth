@@ -33,6 +33,16 @@ var sideTools = []sideTool{
 	{sideArrange, "Arrangement", true},
 	{sideAutomation, "Automation", true},
 	{sideDevice, "MIDI device", true},
+	{sideChain, "Chain", true},
+}
+
+// toolKey is the key after Alt+r that shows tool i: its number, and c
+// for the chain panel, which comes after the ninth.
+func toolKey(i int) string {
+	if i < 9 {
+		return fmt.Sprint(i + 1)
+	}
+	return "c"
 }
 
 func toolOf(s sidePane) (int, sideTool) {
@@ -53,7 +63,7 @@ func sideChoices() string {
 		if i > 0 {
 			b.WriteString(" · ")
 		}
-		fmt.Fprintf(&b, "%d %s", i+1, t.title)
+		fmt.Fprintf(&b, "%s %s", toolKey(i), t.title)
 	}
 	return b.String()
 }
@@ -66,7 +76,7 @@ func (a *App) chooseSide() {
 	a.awaiting, a.awaitBuf = "side", ""
 	items := make([]keyChoice, 0, len(sideTools)+1)
 	for i, t := range sideTools {
-		items = append(items, keyChoice{key: fmt.Sprint(i + 1), label: t.title, now: a.side == t.side && !a.cfg.CodeOnly})
+		items = append(items, keyChoice{key: toolKey(i), label: t.title, now: a.side == t.side && !a.cfg.CodeOnly})
 	}
 	items = append(items, keyChoice{key: "0", label: "Code only", now: a.cfg.CodeOnly})
 	a.openKeyMenu("Beside the code", "its number shows it · + - next, previous · Esc cancels", items,
@@ -93,8 +103,10 @@ func (a *App) sideKey(k key) {
 	switch {
 	case k.kind == kRune && k.r == '0':
 		a.setCodeOnly(true)
-	case k.kind == kRune && k.r >= '1' && int(k.r-'1') < n:
+	case k.kind == kRune && k.r >= '1' && int(k.r-'1') < min(n, 9):
 		a.showSide(sideTools[k.r-'1'].side)
+	case k.kind == kRune && k.r == 'c':
+		a.showSide(sideChain)
 	case k.kind == kRune && (k.r == '+' || k.r == '='):
 		step((i + 1) % (n + 1))
 	case k.kind == kRune && (k.r == '-' || k.r == '_'):
@@ -135,7 +147,7 @@ func (a *App) showSide(s sidePane) {
 	case s == sideLog:
 		how = " — Alt+↑↓ scrolls"
 	}
-	a.say(fmt.Sprintf("%d %s%s · Alt+r + - steps on", i+1, t.title, how), false)
+	a.say(fmt.Sprintf("%s %s%s · Alt+r + - steps on", toolKey(i), t.title, how), false)
 }
 
 // withSide runs fn with the pane's own page state in place of the page's.
@@ -160,6 +172,9 @@ func (a *App) sideToolKey(k key) {
 		return
 	case sideDevice:
 		a.deviceKey(k)
+		return
+	case sideChain:
+		a.chainKey(k)
 		return
 	}
 	switch {
@@ -188,6 +203,8 @@ func (a *App) sideHints() string {
 	switch a.side {
 	case sideArrange:
 		return arrangeHints
+	case sideChain:
+		return chainHints
 	case sideAutomation:
 		return autoHints
 	case sideDevice:

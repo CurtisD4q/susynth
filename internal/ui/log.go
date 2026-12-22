@@ -15,6 +15,7 @@ const (
 	sideArrange
 	sideAutomation
 	sideDevice
+	sideChain
 )
 
 // logLine is one session entry. It stays until susynth-glicol quits.

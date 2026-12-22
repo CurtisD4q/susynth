@@ -266,6 +266,9 @@ func (a *App) drawView(v *viewer, w, h int) viewMsg {
 		// the keyboard, the pads and the faders, with the keys
 		a.withDeviceKeys(func() { a.drawDeviceFull(f, w, h) })
 		m.Info = a.deviceLine()
+	case "chain":
+		a.withDeviceKeys(func() { a.drawChain(f, w, h, snap) })
+		m.Info = a.chainLine()
 	case "code":
 		a.drawCodeView(f, v, w, h)
 		m.Info = fmt.Sprintf("line %d of %d · ↑↓ PgUp PgDn scroll", v.codeRow+1, len(a.ed.lines))
@@ -333,6 +336,16 @@ func (a *App) viewKeyPressed(v *viewer, k key) {
 		focus := a.tp.focus
 		a.deviceKey(k)
 		a.tp.focus = focus // the keys stay where they were in the main window
+	case "chain":
+		// its keys work here; what is asked for is asked in the main window
+		focus, side := a.tp.focus, a.side
+		a.tp.focus, a.side, a.cp.window = true, sideChain, true
+		a.chainKey(k)
+		a.cp.window = false
+		if k.kind != kEsc {
+			a.tp.focus = focus
+		}
+		a.side = side
 	case "log":
 		v.mu.Lock()
 		h := v.h

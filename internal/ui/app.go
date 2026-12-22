@@ -87,6 +87,9 @@ type App struct {
 	sound     *soundfile.File
 	soundAt   soundStamp
 	soundSeen time.Time
+	setAt     soundStamp // the set's file as the editor last had it
+	setSeen   time.Time
+	diskText  string              // the file's text, while it is asked about
 	unkept    map[string]float64  // plug-in controls turned by hand and not kept (unkeptKey)
 	ab        map[string]*abState // each plug-in's other version (a flips), by its name lowered
 	moves     *movesCache         // the code's moves, for the marks on plug-ins' controls
@@ -108,6 +111,7 @@ type App struct {
 
 	presetChain string // the chain Alt+Z is to save as a preset
 	arr         arrangePane
+	cp          chainPane
 	arrSection  string // the section a prompt of the arrangement is about
 	vd          vdevice
 	snapshots   map[string]engine.MixSnapshot // mixes kept by name, saved with the song's state
@@ -538,7 +542,7 @@ func (a *App) handleKey(k key) {
 			case sideTracks:
 				a.tracksKey(k)
 				return
-			case sideMixer, sideSounds, sidePlugins, sideArrange, sideAutomation, sideDevice:
+			case sideMixer, sideSounds, sidePlugins, sideArrange, sideAutomation, sideDevice, sideChain:
 				a.sideToolKey(k)
 				return
 			}
@@ -822,6 +826,8 @@ func (a *App) altKey(k key) {
 		a.evalAlone()
 	case k.r == 'S':
 		a.soloCursor()
+	case k.r == 'C':
+		a.showChain()
 	case k.r == 'G':
 		a.slideNotes()
 	case k.r == 'y':
@@ -1083,6 +1089,22 @@ func (a *App) promptKey(k key) {
 // finishPrompt acts on what was typed for a question of this kind.
 func (a *App) finishPrompt(kind, name string) {
 	switch kind {
+	case "chainpanel":
+		then := a.cp.ask
+		a.cp.ask = nil
+		if then != nil && strings.TrimSpace(name) != "" {
+			then(name)
+		}
+		return
+	case "diskset":
+		text := a.diskText
+		a.diskText = ""
+		if yes := strings.ToLower(strings.TrimSpace(name)); yes == "y" || yes == "yes" {
+			a.takeSetFromDisk(text)
+		} else {
+			a.say("kept what is here: ^S writes it over the file", false)
+		}
+		return
 	case "fetch":
 		host := a.askHost
 		a.askHost = ""
@@ -1241,6 +1263,7 @@ func (a *App) saveSet(name string) {
 	}
 	a.setName, a.dirty = strings.TrimSuffix(filepath.Base(p), ".glicol"), false
 	a.setFile = p
+	a.markSetOnDisk()
 	a.keepTakesLogged()
 	if a.saveState(p) {
 		a.say("saved "+shortPath(p)+" and its state ("+filepath.Base(songstate.Path(p))+")"+a.unkeptSaid(), false)
@@ -1283,6 +1306,7 @@ func (a *App) putSet(p, text string) {
 	a.setName, a.dirty = strings.TrimSuffix(filepath.Base(p), ".glicol"), false
 	a.errs, a.marks = nil, map[int]bool{}
 	a.setFile = p
+	a.markSetOnDisk()
 }
 
 func (a *App) listSets() string {

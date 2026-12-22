@@ -330,6 +330,7 @@ func (a *App) poll(*mint.Screen) bool {
 	a.pollSeq()
 	a.pollViews()
 	a.pollSound(time.Now())
+	a.pollSet(time.Now())
 	a.pollTap()
 	if a.eng.FadeDone() {
 		a.seq.StopOld()
@@ -581,6 +582,8 @@ func (a *App) drawSidePane(f *frame, w, h int) (int, int) {
 		a.drawAutomation(f, w, h)
 	case sideDevice:
 		a.drawDevice(f, w, h)
+	case sideChain:
+		a.drawChain(f, w, h, v)
 	default:
 		a.drawTracks(f, 0, 0, w, h, v, a.sidePlace())
 	}

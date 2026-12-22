@@ -434,6 +434,12 @@ func (a *App) toolMenu(s sidePane) []menuItem {
 		return []menuItem{item("Preview  ⏎", kk(kEnter)), item("Insert into the code  i", runeKey('i')), item("Fold  ←", kk(kLeft)), item("Open  →", kk(kRight)), back}
 	case sidePlugins:
 		return []menuItem{item("Its controls  ⏎", kk(kEnter)), item("In a window  w", runeKey('w')), item("Play it  p", runeKey('p')), back}
+	case sideChain:
+		return []menuItem{
+			item("Choose or type  ⏎", kk(kEnter)), item("More  →", kk(kRight)), item("Less  ←", kk(kLeft)),
+			item("Bypass the effect  ␣", runeKey(' ')), item("Effect earlier  <", runeKey('<')), item("Effect later  >", runeKey('>')),
+			item("Take out  x", runeKey('x')), item("Next chain  ]", runeKey(']')), item("Chain before  [", runeKey('[')),
+			item("Mute  u", runeKey('u')), item("Solo  s", runeKey('s')), back}
 	case sideArrange:
 		return []menuItem{
 			item("In or out of the section  ␣", runeKey(' ')), item("More  +", runeKey('+')), item("Less  -", runeKey('-')),

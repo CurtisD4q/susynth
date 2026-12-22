@@ -41,12 +41,13 @@ func TestAltRChoosesThePanesTool(t *testing.T) {
 		{[]key{altKey('r'), rk('=')}, sideArrange},
 		{[]key{altKey('r'), rk('8')}, sideAutomation},
 		{[]key{altKey('r'), rk('9')}, sideDevice},
-		{[]key{altKey('r'), rk('=')}, sideDevice}, // after the last tool: the code alone
+		{[]key{altKey('r'), rk('c')}, sideChain},
+		{[]key{altKey('r'), rk('=')}, sideChain},  // after the last tool: the code alone
 		{[]key{altKey('r'), rk('=')}, sideTracks}, // and round the end
 		{[]key{altKey('r'), rk('-')}, sideTracks}, // back to the code alone
-		{[]key{altKey('r'), rk('-')}, sideDevice},
-		{[]key{altKey('r'), rk('x')}, sideDevice},
-		{[]key{altKey('r'), escKey}, sideDevice},
+		{[]key{altKey('r'), rk('-')}, sideChain},
+		{[]key{altKey('r'), rk('x')}, sideChain},
+		{[]key{altKey('r'), escKey}, sideChain},
 		{[]key{altKey('r'), rk('4')}, sideLog},
 		{[]key{altKey('r'), rk('2')}, sideRoll},
 		{[]key{altKey('r'), rk('1')}, sideTracks},

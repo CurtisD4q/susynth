@@ -9,16 +9,16 @@
    page                                          │     Arrangement    Alt+r 7█
    Esc                    from any page,         │     Automation     Alt+r 8█
    back to Play                                  │     MIDI device    Alt+r 9█
-   Shortcuts are Alt+key: hold Alt and           │     Code only      Alt+r 0█
-   press the key (on a Mac, set Option to        │                           █
-   act as Meta).                                 │   A NEW WINDOW            █
-   KEYS ON EACH PAGE                             │     Tracks         Alt+v 1█
-   Sets                   ↑↓ select ·            │     Piano roll     Alt+v 2█
-   Enter load · a add to the set list · n        │     Mixer          Alt+v 3█
-   new · d delete (asks first) · o open a        │     Log            Alt+v 4█
-   state file, and the set of its name           │     MIDI device    Alt+v 5█
-   beside it · s ask, or not, for a state        │     Code           Alt+v 0█
-   file when a set has none                      │   a window takes its      █
-   Recordings             ↑↓ select ·            │   page's keys; q
+   Shortcuts are Alt+key: hold Alt and           │     Chain          Alt+r c█
+   press the key (on a Mac, set Option to        │     Code only      Alt+r 0█
+   act as Meta).                                 │                           █
+   KEYS ON EACH PAGE                             │   A NEW WINDOW            █
+   Sets                   ↑↓ select ·            │     Tracks         Alt+v 1█
+   Enter load · a add to the set list · n        │     Piano roll     Alt+v 2█
+   new · d delete (asks first) · o open a        │     Mixer          Alt+v 3█
+   state file, and the set of its name           │     Log            Alt+v 4█
+   beside it · s ask, or not, for a state        │     MIDI device    Alt+v 5
+   file when a set has none                      │     Chain          Alt+v 6
+   Recordings             ↑↓ select ·            │     Code           Alt+v 0
   help  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                 no audio
 
