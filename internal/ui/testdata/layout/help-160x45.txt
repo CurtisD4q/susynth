@@ -22,12 +22,16 @@
    Mixer                  ←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100%        │     Code                                   Alt+v 0
    · Tab the master's controls                                                                           │   a window takes its page's keys; q closes it
    Tracks                 ↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · 0 back       │
-   to 100% · k silence · Enter: its chain on Play                                                        │
+   to 100% · k silence · e: its chain on Play · p: its panel · Enter: its steps                          │
    Piano roll             the notes each chain's seq plays, as they play; nothing to press but ^P        │
    ^G ^R                                                                                                 │
    every page but Play    m the pages · ^Q quit                                                          │
    Tracks pane (Alt+c)    ↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · k            │
-   silence · Enter go to its chain · Esc back to the editor                                              │
+   silence · e go to its chain · p its panel · Esc back to the editor                                    │
+   a track's steps (Ente… its seq as steps, to edit: ←→ a step · Space a note on or off · ↑↓ a           │
+   semitone (Shift an octave) · + - level · , . length · g slide · x clear · c v copy, paste · { }       │
+   half, twice the steps · Esc the tracks. Each change rewrites the chain's seq, or its vel, len         │
+   or slide line                                                                                         │
    a window (Alt+v 0-6)   that page's keys, as above · q closes it                                       │
    MIDI learn             on a Mixer strip: l, then move a knob on your controller · L forgets it        │
    a pop-up               ↑↓ move in a list, type to filter it · ←→ choose between answers · y n         │
@@ -37,9 +41,5 @@
    Alt+Enter  or  ^E      run the code: Glicol takes it all, and changes only the chains that            │
    differ                                                                                                │
    A change is heard from the next bar, so a new seq starts in step (Settings › Changes heard: at        │
-   once).                                                                                                │
-   Alt+e                  run the cursor's chain alone: it (and the ~chains it uses) as it is now,       │
-   the others as they were last run; from silence, it is all that plays                                  │
-   ^G                     stop; the next run starts from the top of the bar                              │
   help  night-drive •  ▶ 120 bpm  bar 1 ●○○○  rec off                                                                                                 no audio
 

@@ -67,6 +67,10 @@ func (a *App) paintTracks(p *mint.Paint, v engine.View, pl *place) {
 			names[b.Name] = true // a bus is in the code too
 		}
 	}
+	stepsOn := pl.keys && a.tp.steps && h >= stepRows+2 && w >= 24
+	if stepsOn {
+		h -= stepRows // the chosen track's steps, at the foot
+	}
 	size := p.Fit(tracksNarrowW, tracksShortH)
 	slim := size.Narrow()
 	two := !size.Short() // the steps have a row of their own
@@ -218,6 +222,9 @@ func (a *App) paintTracks(p *mint.Paint, v engine.View, pl *place) {
 		if two {
 			steps(1, y+1)
 		}
+	}
+	if stepsOn && sel >= 0 {
+		a.paintSteps(p, h, w, v, v.Tracks[sel], pl == &a.tp.page)
 	}
 }
 

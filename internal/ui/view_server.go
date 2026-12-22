@@ -317,14 +317,12 @@ func (a *App) viewKeyPressed(v *viewer, k key) {
 	}
 	switch v.page.name {
 	case "tracks":
-		if !tracksViewKey(k) {
+		if !tracksViewKey(k) || (k.kind == kEsc && !a.tp.steps) {
 			return
 		}
 		focus := a.tp.focus
 		a.tracksKey(k)
-		if k.kind != kEnter {
-			a.tp.focus = focus // the keys stay where they were in the main window
-		}
+		a.tp.focus = focus // the keys stay where they were in the main window
 	case "mixer":
 		a.withState(&v.ps, func() { a.mixerKey(k) })
 	case "midi":
@@ -395,10 +393,10 @@ func codeViewMove(row int, k key, page, n int) int {
 // tracksViewKey reports whether k is one of the Tracks pane's keys.
 func tracksViewKey(k key) bool {
 	switch k.kind {
-	case kUp, kDown, kLeft, kRight, kHome, kEnd, kEnter:
+	case kUp, kDown, kLeft, kRight, kHome, kEnd, kEnter, kTab, kEsc:
 		return !k.alt
 	case kRune:
-		return !k.alt && strings.ContainsRune("usk0,.<>=+-_lL", k.r)
+		return !k.alt && strings.ContainsRune("usk0,.<>=+-_lL gcvx{}", k.r)
 	}
 	return false
 }

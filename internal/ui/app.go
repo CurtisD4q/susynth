@@ -336,6 +336,7 @@ func (a *App) loadInitial(o Options, first bool) {
 		}
 	}
 	if a.setFile != "" { // the state beside the set: nothing is asked at start-up
+		a.markSetOnDisk()
 		if st, err := songstate.Read(songstate.Path(a.setFile)); err == nil {
 			if left := a.useState(st, opened); left > 0 {
 				a.say(a.setName+"'s state is open"+leftOut(left), false)

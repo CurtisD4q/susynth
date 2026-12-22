@@ -871,8 +871,40 @@ From the editor, without leaving the code:
 
 Press `Alt+c` and the Tracks pane takes the keys. `↑` `↓` choose a track, `←` `→` move its
 level, `0` puts it back at 100%, `u` mutes, `s` solos, `,` `.` close and open its filter, `k`
-silences it and `Enter` puts the editor's cursor on its chain. `Esc` gives the keys back.
-`^G`, `^P` and `^R` still work.
+silences it, `e` puts the editor's cursor on its chain and `p` opens the chain panel for it.
+`Esc` gives the keys back. `^G`, `^P` and `^R` still work.
+
+### Edit a track's notes as steps
+
+With a track chosen, `Enter` (or `Tab`) goes into its steps: a cell for each word of the
+chain's `seq`, shown at the foot of Tracks by note name, with the step that is playing lit.
+
+| Key | In the steps |
+|---|---|
+| `←` `→` | another step (`Home`, `End` the first and last) |
+| `Space` | put a note on the step (the note before it, to start from), or take it off |
+| `↑` `↓` | the note up or down a semitone; with `Shift`, an octave |
+| `+` `-` | louder or quieter |
+| `,` `.` | half as long, twice as long |
+| `g` | slide into this note, or stop |
+| `x` | clear the step |
+| `c` `v` | copy the track's steps; paste them onto the track chosen |
+| `{` `}` | half the steps (where every second one is a rest), twice the steps, each note where it was |
+| `e` | the chain in the code |
+| `Esc` | back to the tracks |
+
+Every change rewrites the chain's `seq` in the code, or its `// bass vel`, `// bass len` or
+`// bass slide` line, as one edit that `^Z` takes back; while the set plays, it is run and
+heard as any change is. Typing the notes does the same, and the steps show it. Click a step to
+go to it, click it again for `Space`, and turn the wheel over it to move its note; right-click
+lists the keys. In Tracks' own window (`Alt+v` then `1`) the steps work the same.
+
+What the steps cannot say is shown and locked, with the reason: a step written as several notes
+(`_60_62`, shown as `≡`), and a chain whose notes come from a pattern, the drummer, an arpeggio
+or the chords, or from another chain's `seq`. A chord shows as one step: its notes are side by
+side chains, each with steps of its own. Levels, lengths and slides are counted by note, so
+after a note is added or taken out before them, look them over. A track shows here once it is
+playing.
 
 ![The Tracks pane with the bass chosen and turned down to 85%, and the snare muted: each track with its meter, M and S, what it last played and the bar's steps](screenshots/tracks.png)
 

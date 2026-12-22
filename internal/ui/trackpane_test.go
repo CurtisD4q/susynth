@@ -90,7 +90,7 @@ func TestTracksPaneAltCToggles(t *testing.T) {
 }
 
 // The choice follows the track, not the row, and moves on when its track
-// stops; Enter puts the editor on the chosen loop.
+// stops; e puts the editor on the chosen loop.
 func TestTracksPaneChoiceFollowsTrack(t *testing.T) {
 	a := chooseApp(t)
 	a.ed.SetText("drums: seq 60 60\n  >> bd 0.3\n  >> mul 0.5\n\npad: saw 110\n  >> lpf 400.0 1.0\n  >> mul 0.1\n")
@@ -99,9 +99,9 @@ func TestTracksPaneChoiceFollowsTrack(t *testing.T) {
 	if got := v.Tracks[a.chosen(v)].Name; got != "pad" {
 		t.Fatalf("End chose %q", got)
 	}
-	press(a, key{kind: kEnter})
+	press(a, rk('e'))
 	if a.tp.focus || a.ed.row != 4 {
-		t.Errorf("Enter: focus %v, editor row %d, want the editor on line 5", a.tp.focus, a.ed.row)
+		t.Errorf("e: focus %v, editor row %d, want the editor on line 5", a.tp.focus, a.ed.row)
 	}
 	// from inside a loop, Esc c starts on that loop
 	a.ed.row = 1
@@ -161,7 +161,7 @@ func TestKeyLinesFit80Columns(t *testing.T) {
 	}
 	for _, k := range []string{"^E", "^G", "^P", "^R", "^S", "Alt+c", "Alt+m", "^Q", "n new", "d delete", "Enter plays its example",
 		"←→ change", "u mute", "s solo", ", . filter", "0 back to 100%", "Tab the master", "MIDI learn", "Esc back",
-		"k silence", "Enter go to its chain", "Esc back to the editor", "q closes it", "Esc cancel"} {
+		"k silence", "e go to its chain", "Space a note on or off", "Esc back to the editor", "q closes it", "Esc cancel"} {
 		if !strings.Contains(help.String(), k) {
 			t.Errorf("the Help page lacks %q", k)
 		}

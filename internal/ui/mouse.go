@@ -427,7 +427,7 @@ func (a *App) toolMenu(s sidePane) []menuItem {
 		if len(a.eng.Snapshot().Tracks) == 0 {
 			return nil // nothing playing: nothing to mute or solo
 		}
-		return append(tracksMenu(), back)
+		return append(a.tracksMenu(), back)
 	case sideMixer:
 		return append(mixerMenu(), back)
 	case sideSounds:
@@ -461,9 +461,16 @@ func (a *App) toolMenu(s sidePane) []menuItem {
 	return nil
 }
 
-func tracksMenu() []menuItem {
+func (a *App) tracksMenu() []menuItem {
+	if a.tp.steps {
+		return []menuItem{
+			item("Note on or off  ␣", runeKey(' ')), item("Up a semitone  ↑", kk(kUp)), item("Down a semitone  ↓", kk(kDown)),
+			item("Louder  +", runeKey('+')), item("Quieter  -", runeKey('-')), item("Longer  .", runeKey('.')), item("Shorter  ,", runeKey(',')),
+			item("Slide into it  g", runeKey('g')), item("Copy the steps  c", runeKey('c')), item("Paste steps  v", runeKey('v')),
+			item("Twice the steps  }", runeKey('}')), item("Half the steps  {", runeKey('{')), item("Back to the tracks  Esc", kk(kEsc))}
+	}
 	return []menuItem{
-		item("Its code  ⏎", kk(kEnter)), item("Mute  u", runeKey('u')), item("Solo  s", runeKey('s')),
+		item("Its steps  ⏎", kk(kEnter)), item("Its code  e", runeKey('e')), item("Its panel  p", runeKey('p')), item("Mute  u", runeKey('u')), item("Solo  s", runeKey('s')),
 		item("Level up  →", kk(kRight)), item("Level down  ←", kk(kLeft)),
 		item("Filter closer  ,", runeKey(',')), item("Filter open  .", runeKey('.')), item("Stop it  k", runeKey('k'))}
 }
@@ -483,7 +490,7 @@ func (a *App) pageMenu() []menuItem {
 		if len(a.eng.Snapshot().Tracks) == 0 {
 			return nil
 		}
-		return tracksMenu()
+		return a.tracksMenu()
 	case pageMixer:
 		return mixerMenu()
 	case pageRoll:

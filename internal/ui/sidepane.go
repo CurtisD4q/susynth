@@ -219,6 +219,9 @@ func (a *App) sideHints() string {
 		}
 		return "↑↓ select  ⏎ controls  w window  p play  Esc back"
 	}
+	if a.tp.steps {
+		return stepHints
+	}
 	return tracksHints
 }
 

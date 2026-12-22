@@ -18,6 +18,11 @@ type trackPane struct {
 	id    int   // the chosen track's number
 	idx   int   // and its place, for when that number stops
 	at    place // the pane beside the code: its scroll
+	// steps: the chosen track's steps have the keys (steps.go); step is
+	// the one the cursor is on, and clip the steps last copied
+	steps bool
+	step  int
+	clip  []string
 	page  place // and the Tracks page's
 }
 
@@ -33,7 +38,7 @@ func (a *App) pagePlace() *place {
 	return &a.tp.page
 }
 
-const tracksHints = "↑↓ choose  ←→ level  u mute  s solo  , . filter  k stop  ⏎ code  Esc back"
+const tracksHints = "↑↓ choose  ⏎ steps  ←→ level  u mute  s solo  , . filter  e code  p panel"
 
 // chooseTracks (Alt+c) gives the keys to the pane beside the code, or back
 // to the editor. The piano roll and the log take none: Tracks comes back.
@@ -105,6 +110,10 @@ func (a *App) tracksKeyOn(k key, page bool) {
 		return false
 	}
 	switch {
+	case k.kind == kEsc && a.tp.steps:
+		a.tp.steps = false
+		a.say("tracks: ↑↓ choose · Enter its steps", false)
+		return
 	case k.kind == kEsc && !page:
 		a.tp.focus = false
 		a.say("keys back to the editor", false)
@@ -120,6 +129,10 @@ func (a *App) tracksKeyOn(k key, page bool) {
 		}
 		a.tp.focus = false
 		a.say("nothing playing: keys back to the editor", false)
+		return
+	}
+	if a.tp.steps {
+		a.stepKey(k, v.Tracks[i])
 		return
 	}
 	move := func(to int) {
@@ -169,16 +182,19 @@ func (a *App) tracksKeyOn(k key, page bool) {
 		a.learn("track:" + t.Name)
 	case isRune('L'):
 		a.forget("track:" + t.Name)
-	case k.kind == kEnter:
-		if a.gotoLoop(t.Name) {
-			a.tp.focus = false
-			if page {
-				a.gotoPage(pagePlay)
-			}
-			a.say(":"+name+" in the code", false)
-		} else {
-			a.say(":"+name+" is not in the code", true)
+	case k.kind == kEnter || k.kind == kTab:
+		a.tp.steps, a.tp.step = true, 0
+		a.say(name+": its steps have the keys · "+stepHints, false)
+	case isRune('e'):
+		a.tracksCode(t, page)
+	case isRune('p'):
+		a.cp.chain, a.cp.row = name, 0
+		if page {
+			a.gotoPage(pagePlay)
 		}
+		a.setCodeOnly(false)
+		a.side, a.tp.focus = sideChain, true
+		a.say("the chain panel has the keys: "+name+" · Esc gives them back", false)
 	default:
 		if !page {
 			a.say("tracks have the keys: Esc goes back to the editor", false)
