@@ -413,7 +413,7 @@ func (s Song) Tidy() (d Doc, said []string, err error) {
 			if len(p.Notes) == 0 {
 				continue
 			}
-			p = shortest(p, bar)
+			p = shortest(p, bar, same)
 			k := slices.IndexFunc(pats[i], func(o pat) bool { return same(o.part, p) })
 			if k < 0 {
 				k = len(pats[i])
@@ -566,7 +566,7 @@ func chunk(notes []Note, from, long float64) Part {
 }
 
 // shortest is p cut to the fewest bars that go round to make it.
-func shortest(p Part, bar float64) Part {
+func shortest(p Part, bar float64, same func(a, b Part) bool) Part {
 	n := int(math.Round(p.Beats / bar))
 	for k := 1; k < n; k++ {
 		if n%k != 0 {
@@ -666,6 +666,28 @@ func written(name string, p Part, bar float64, q int) []string {
 	each("vel", vel, 127)
 	each("len", long, 1)
 	return out
+}
+
+// Written is p as a pattern called name: its lines, cut to the fewest bars
+// that go round to make exactly it.
+func Written(name string, p Part, bar float64) ([]string, error) {
+	p = chunk(p.Notes, 0, p.Beats)
+	p = shortest(p, bar, func(a, b Part) bool {
+		return math.Abs(a.Beats-b.Beats) < 1e-6 && slices.EqualFunc(a.Notes, b.Notes, func(x, y Note) bool {
+			return x.Pitch == y.Pitch && math.Abs(x.At-y.At) < 1e-4 && math.Abs(x.Level-y.Level) < 1e-3 && math.Abs(x.Len-y.Len) < 1e-3
+		})
+	})
+	if n := p.Beats / bar; n > MaxBars {
+		return nil, fmt.Errorf("it goes %g bars without repeating, and a pattern has %d at most", n, MaxBars)
+	}
+	// the fewest steps a beat that every note is on
+	for q := 1; q <= 960; q++ {
+		on := func(v float64) bool { return math.Abs(v*float64(q)-math.Round(v*float64(q))) < 1e-3 }
+		if on(p.Beats) && on(bar) && !slices.ContainsFunc(p.Notes, func(n Note) bool { return !on(n.At) }) {
+			return written(name, p, bar, q), nil
+		}
+	}
+	return nil, fmt.Errorf("its notes are on no grid of 960 steps a beat")
 }
 
 func gcd(a, b int) int {

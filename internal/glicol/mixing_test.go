@@ -158,7 +158,7 @@ func TestLinkAndMidiComments(t *testing.T) {
 // An effect Glicol has a node for is Glicol's: a comment that names it is
 // told which node.
 func TestGlicolsOwnEffectsAreNodes(t *testing.T) {
-	for _, n := range []string{"lpf", "hpf", "rlpf", "level", "pan", "mono", "ixi_techno", "record"} {
+	for _, n := range []string{"lpf", "hpf", "rlpf", "level", "mono", "ixi_techno", "record"} {
 		if IsFX(n) {
 			t.Errorf("%s is a built-in effect", n)
 		}

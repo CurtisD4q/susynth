@@ -1284,7 +1284,7 @@ func heardIn(code string) func(chain string, at int64) bool {
 		if len(in) == 0 {
 			return true
 		}
-		x := float64(at) + 2 // a bar line is its new section's, to the sample
+		x := float64(at) + engine.OnTheLine // a note on the bar line is the new section's
 		if song.Repeat {
 			x = math.Mod(x, end)
 		}
@@ -1411,7 +1411,7 @@ func (s *Seq) usePlugs(code string) {
 				s.note(Note{Kind: "log", Warn: true, Line: u.Line, Text: err.Error() + "; Glicol's own sound plays"})
 				continue
 			}
-			if u.Voice { // sing now the notes its seq names, so their first playing is heard
+			if u.Voice || u.Tone { // sing now the notes its seq names, so their first playing is heard
 				go z.Warm(glicol.Pitches(code, u.Chain))
 			}
 			cp := m[trackName(u.Chain)]
@@ -1566,6 +1566,9 @@ func (s *Seq) loadSFZ(name string) (*synth.SFZ, error) {
 			s.note(Note{Kind: "log", Text: "voice: sings " + spec.String()})
 		}
 		return z, nil
+	}
+	if f := strings.Fields(name); len(f) > 1 && strings.EqualFold(f[0], "tone") {
+		return synth.ToneSFZ(strings.Join(f[1:], " "))
 	}
 	path, err := instruments.Resolve(name)
 	if err != nil {

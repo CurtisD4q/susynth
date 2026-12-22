@@ -115,6 +115,13 @@ meaning each. Every mistake and everything missing is said with its line and its
 what in the plan was guessed and not asked for. It makes no set. The exit status is 1 for a plan
 that cannot be made.
 .TP
+.BI "compose [\-o OUT.glicol] [\-over] [\-json] " song.plan
+Make the set a plan says: every note as patterns, every sound as a line, and each part at the
+level its job sits at in a mix. The same plan makes the same set. A set that is there is not
+written over, unless
+.B \-over
+says so, and then it is kept beside the new one as song.1.glicol.
+.TP
 .B plan format
 Print how a plan is written.
 .TP
@@ -547,6 +554,9 @@ slow
 .B sin
 begins its sweep again and an echo inside a chain is cut there.
 .TP
+.B "// chorus level +2 dB"
+Every chain in the section that much louder or quieter while it plays (\-40 to +12 dB).
+.TP
 .B "// chorus key +3"
 Every note of a
 .B seq
@@ -688,7 +698,7 @@ the levels balanced, and the panels.
 .B Alt+A
 The arrangement: the song's sections as a grid beside the code, a column a
 section, a row a chain. Space puts a chain in or out of a section; + and \-
-change the bars, the tempo or the key under the cursor, Enter types one; n adds
+change the bars, tempo, key or level under the cursor, Enter types one; n adds
 a section, x takes one out, < and > change the order, r renames, l has the song
 go round. Every key writes the
 .B // section
@@ -851,7 +861,7 @@ first they are that section's. A chain follows them:
 .BR "// pad strum 20ms" .
 The chain gives the rhythm, the height and the sound.
 .TP
-.B "// lead in chorus: hook, up 12, double speed"
+.B "// lead in chorus: hook, up 12, double speed, from bar 5, stop 2 beats early"
 What a chain plays in a section, or in all: a pattern
 .RB ( "// pattern hook 2 bars: 67 _ 70 _" ),
 notes, or its own, moved up or down, and faster or slower.
@@ -1100,7 +1110,7 @@ A click gives the tool the keys, as Alt+c does, and chooses the row, strip,
 cell or point under it; a double click is Enter. On the Mixer, m and s under a
 strip mute and solo it, and a click on a fader sets it there and follows the
 pointer while the button is held; the wheel moves the level of the strip under
-it. On the arrangement, the wheel changes bars, tempo or key. On automation, a
+it. On the arrangement, the wheel changes bars, tempo, key or level. On automation, a
 click on the curve chooses the nearest point and the wheel changes a point's
 value. On the MIDI device a key plays its note, a pad is hit, and a fader is
 set where its bar is clicked, or moved with the wheel. Over the log, the wheel

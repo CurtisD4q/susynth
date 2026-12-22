@@ -57,7 +57,7 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 * [Mix](#mix): choosing tracks, [a track's notes as steps](#edit-a-tracks-notes-as-steps), the Mixer, keeping mixes, live moves and automation as code, built-in effects, send buses, sidechain and ducking, songs in sections, [the panels](#the-panels), the arrangement, delay compensation
 * [Play by hand](#play-by-hand): the MIDI device, what its keys play, recording takes, how soon a key is heard, pads and faders, scripts
 * [Use more than one monitor](#use-more-than-one-monitor): Tracks, the piano roll, the Mixer, the log, the MIDI device or a panel in windows of their own
-* [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments, the built-in singer
+* [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments, the built-in singer and tone
 * [Play with others](#play-with-others): Link, MIDI out and MIDI learn, live audio input and bounces, OSC and scripts
 * [Glicol here](#glicol-here): the language, what differs from glicol.org, samples
 * [Keys](#keys), and [the mouse](#the-mouse): click, drag to select, the wheel, right-click menus
@@ -460,8 +460,8 @@ work that used to need a script:
 
 **From an idea: a plan.** Before a set there can be a plan: what was asked for, written so that
 nothing in it can be read two ways, by you or by an AI agent. `susynth-glicol plan song.plan`
-reads one, and says every mistake and everything missing with its line and its fix; it makes no
-set yet.
+reads one, and says every mistake and everything missing with its line and its fix, and
+`susynth-glicol compose song.plan` makes the set.
 
 ```
 tempo: 92
@@ -488,6 +488,11 @@ part bass
   words that disagree are a mistake.
 * **What can be checked is checked:** a range without a note its chords ask for, a tune outside
   its part's range, a part the plan said to avoid.
+* **`compose` does just what the plan says,** and the same plan always makes the same set. Every
+  note is written into it as patterns, every sound as a line, each part is brought to the level
+  its job sits at in a mix (as `balance` does), and it is then a set like any other, to play and
+  change. It does not write over a set that is there; `-over` does, and keeps the old one beside
+  it as `song.1.glicol`. A part that sounds different in one section has a chain of its own there.
 * `susynth-glicol plan format` says how a plan is written, `-json` gives all of it to a program,
   and `examples/plans` has two whole ones.
 
@@ -536,7 +541,7 @@ lead: seq 74 _ _ _ >> squsynth 0.01 0.2 >> mul 0.1
 | `// bass slide 0.1` | each note glides from the one before, in a tenth of a beat: see below |
 | `// pad strum 20ms` | the chord's notes one after another: `up` from the lowest, `down`, or `alternate` |
 | `// pattern hook 2 bars: 67 _ …` | notes with a name, to play where they are asked for |
-| `// lead in chorus: hook, up 12, double speed` | what a chain plays in a section (several, or `all`): a pattern or notes, or its own; `up` and `down` in semitones; `double speed`, `half speed` or `speed 1.5` |
+| `// lead in chorus: hook, up 12, double speed` | what a chain plays in a section (several, or `all`): a pattern or notes, or its own; `up` and `down` in semitones; `double speed`, `half speed` or `speed 1.5`; `from bar 5` has it come in there, and `stop 2 beats early` rests it before the section ends |
 | `// drummer drill, busy 0.6, fill every 8` | a part for every drum of the set: see below |
 | `// hook sings ah ee - oh` | a vowel for each note of a chain that plays the built-in voice; `-` holds the one before |
 
@@ -1084,8 +1089,9 @@ as it does a plug-in. Its options follow as words and numbers:
 keys: seq 60 _ 64 _ 67 _ _ _ >> trisynth 0.01 0.4 >> mul 0.3
 ```
 
-More lines, more effects, in the order of the lines, with plug-ins among them. The Sounds
-page lists them (reverb, echo, ping_pong, distortion, bitcrusher, flanger, wobble, slicer,
+More lines, more effects, in the order of the lines, with plug-ins among them. `filter low_cut 40
+high_cut 400 res 0.3` and `pan pan -0.4` do for any chain, whatever plays it, what Glicol's own
+nodes do for its synths. The Sounds page lists them all (reverb, echo, ping_pong, distortion, bitcrusher, flanger, wobble, slicer,
 tremolo, compressor, ring_mod, krush, octaver, pitch_shift and the rest) with an example
 each. Times are in beats: `phase 0.375` is three eighths of a beat at any tempo.
 Frequencies are in Hz, as Glicol's own `lpf` takes them (`// bass through wobble cutoff_min
@@ -1180,13 +1186,14 @@ chains.
 
 ![A song in its verse: the bottom band says § verse, the comments at the top make the sections, a bus and a duck](screenshots/song.png)
 
-**A section's own tempo and key.** Two lines under a section's give it a tempo or a key of
-its own:
+**A section's own tempo, key and level.** Lines under a section's give it a tempo, a key or a
+level of its own:
 
 ```
 // section chorus 8 bars: all
 // chorus tempo 132
 // chorus key +3
+// chorus level +2 dB
 ```
 
 * The **tempo** begins on the section's bar line, to the sample, and the section after it
@@ -1200,6 +1207,9 @@ its own:
   section plays, from -24 to +24: a last chorus a tone up is `// chorus2 key +2`. Glicol's
   drums and the chains that play samples stay as they are. The code is not changed: Glicol
   is given the notes moved, on the bar line. `check` says when a note would leave 0 to 127.
+
+* The **level** turns every chain in the section up or down together, from -40 to +12 dB, from
+  its bar line on. It is said in dB, which tells it from a chain's own (`// bass level 0.8`).
 
 Export and `render` play the sections as you hear them, and a song's length is worked out
 with each section's tempo. On glicol.org these are comments, as the sections are.
@@ -1271,7 +1281,7 @@ keys. Each of the three panels opens in a window of its own from `Alt+v`.
 #### The arrangement
 
 **The arrangement.** `Alt+A` shows the song as a grid beside the code and gives it the
-keys: a column for each section, with its bars, tempo and key, and a row for each chain,
+keys: a column for each section, with its bars, tempo, key and level, and a row for each chain,
 marked where it plays. The section playing has a `▶`.
 
 ```
@@ -1289,8 +1299,8 @@ bass       ·      ■       ■
 |---|---|
 | arrows | move; `Home` and `End` go to the first and last section |
 | `Space` | on a chain's row: put the chain in the section, or take it out |
-| `+` `-` | on bars, tempo or key: one more or less; `0` puts a tempo or key back to the set's |
-| `Enter` | on bars, tempo or key: type it |
+| `+` `-` | on bars, tempo, key or level: one more or less; `0` puts a tempo, key or level back to the set's |
+| `Enter` | on bars, tempo, key or level: type it |
 | `n` | a new section after this one, with the same chains and bars (in a set with no sections: the first, of every chain) |
 | `x` | take the section out (asked twice) |
 | `<` `>` | play the section earlier or later |
@@ -1888,6 +1898,22 @@ voice 4` (vowel 1 to 5 for a e i o u; voice 0 to 4 for soprano, alto, counter-te
 bass). Surge XT's presets have more vocal sounds: choirs (`// pad plays Surge XT preset OAH
 Choir`), vocal leads and talking synths.
 
+### The built-in tone
+
+```
+// bass plays tone sine
+// lead plays tone bell attack 2 decay 1200
+// pad plays tone saw attack 400 detune 12
+bass: seq 36 _ 43 _ >> trisynth 0.01 0.4 >> mul 0.5
+```
+
+`tone` in a plays line is a plain synth for what Glicol has none for: `sine`, `bell` (a struck
+one, bright at first and pure after) and `noise`, and `triangle`, `square` and `saw` that hold a
+note as long as it is held, where Glicol's own are all attack and decay. `attack` and `decay` are
+in milliseconds; with no `decay` a note lasts as long as its length says. `detune` is two copies
+so many cents apart, left and right. It plays as an SFZ instrument does, in tune with everything,
+and there is nothing to install. On glicol.org the chain's own synth plays in its place.
+
 ### How plug-ins run
 
 Each plug-in runs in a helper program of its own (`susynth-glicol-plughost`), so one that
@@ -2300,7 +2326,7 @@ The mouse is on unless you turn it off. Everything it does also has a key, so yo
 | the Mixer | chooses the strip; `m` and `s` under it mute and solo; on the fader, sets it there | | the fader follows the pointer | turns the strip's level up or down | a menu: mute, solo, unity, filter, learn, kept mixes |
 | the master's controls (Mixer) | chooses one | Enter | | changes it | |
 | Sounds, Plug-ins | chooses the row | Enter: previews, or opens the controls | | moves through the list | a menu of the list's keys |
-| the arrangement | chooses the cell | on a chain: in or out of the section; on bars, tempo or key: type it; on a section's name: go there | | changes bars, tempo or key | a menu: new, delete, order, rename, go, loop |
+| the arrangement | chooses the cell | on a chain: in or out of the section; on bars, tempo, key or level: type it; on a section's name: go there | | changes bars, tempo, key or level | a menu: new, delete, order, rename, go, loop |
 | automation | on the curve: the nearest point; on the list: that point | types it | | changes the point's value | a menu: value, beat, glide, new, delete |
 | the MIDI device | a key plays its note; a pad hits; on a fader's bar, sets it there | | the fader follows the pointer | moves the fader | a menu: record, takes, octave, velocity, length |
 | the log | | | | scrolls | |
@@ -2443,7 +2469,7 @@ Every Alt key, those made and those kept for what is planned, is in
 
 **The sound written down.** `internal/live/testdata/sound.txt` has, for 75 sets (the compat
 programs, the template sets, the examples, and sets that use every kind of comment, the
-groove, and sections with their own tempo and key), a
+groove, and sections with their own tempo, key and level), a
 hash of the samples, a hash of the notes and the level of each side in each half second.
 `TestTheSoundOfEverySetIsAsItWas` fails when any of them changes. After a change that is
 meant to change the sound, on amd64 (and after the `glicol` workflow has built the engine

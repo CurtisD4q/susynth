@@ -11,6 +11,7 @@ FROM AN IDEA
   susynth-glicol plan format              how a plan is written, and what may be guessed
   susynth-glicol plan words               every word for a sound, and exactly what it sets
   susynth-glicol plan song.plan           what is wrong, missing or guessed in one
+  susynth-glicol compose song.plan        the set it says, balanced: song.glicol
 
 THE STEPS
   1. Write the set: comments at the top say the song, chains below make the sound.
@@ -27,6 +28,7 @@ A SET
   // master -14 lufs                      the loudness a render is brought to
   // section intro 4 bars: kick hat       who plays in each part of the song
   // section main 8 bars: all
+  // intro level -6 dB                    a section's level, against the rest
   // bass plays Nekobi                    an instrument plug-in plays the chain's notes
   // set "Nekobi" "Cutoff" 30             one of its controls
   // lfo "Nekobi" "Cutoff" sine 4 beats depth 0.4   and it swings, a cycle in 4 beats, over 0.4 of its range
@@ -40,8 +42,11 @@ A SET
   // drummer drill, busy 0.6, fill every 8   a part for each chain named kick, snare, hat...
   // pattern hook: 67 _ 70 _             notes with a name
   // lead in chorus: hook, up 12, double speed   what a chain plays in a section
+  // hat in chorus: from bar 5, stop 2 beats early   when it comes in there, and stops
   // keys1 keys2 keys3 plays sfz piano    a sampled instrument; one line can name several chains
   // hook plays voice ah oh ee           the built-in singer: a vowel a note, in turn
+  // sub plays tone sine                  a sine, a bell (tone bell decay 1200), noise...
+  // bass through filter high_cut 400     a cut after everything else, on any chain
   // pad plays voice choir oo             four singers; soprano alto tenor bass, or by pitch
                                           (susynth-glicol web set.glicol writes voices for glicol.org)
   // lead plays Surge XT preset Brass     a plug-in's own preset, by part of its name

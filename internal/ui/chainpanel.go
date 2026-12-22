@@ -147,7 +147,7 @@ func soundSaid(l glicol.ChainLook) string {
 		return "Glicol's own"
 	}
 	said := l.Plays.Name
-	if l.Plays.SFZ && !l.Plays.Voice && l.Plays.Slices == nil {
+	if l.Plays.SFZ && !l.Plays.Voice && !l.Plays.Tone && l.Plays.Slices == nil {
 		said = "sfz " + said
 	}
 	if l.Plays.Preset != "" {
@@ -381,7 +381,7 @@ func ruleLine(r *score.Rule) int { return lineOf(r, func(r *score.Rule) int { re
 // soundChoices are what can play a chain here: Glicol's own sound (""),
 // the voice, the instruments installed and the plug-ins found.
 func (a *App) soundChoices(l glicol.ChainLook) []string {
-	out := []string{"", "voice ah", "voice choir oo ah"}
+	out := []string{"", "voice ah", "voice choir oo ah", "tone sine", "tone bell decay 1200", "tone saw detune 12"}
 	for _, i := range instruments.Catalogue {
 		if _, ok := i.Path(); ok {
 			out = append(out, "sfz "+i.Name)
@@ -406,7 +406,7 @@ func playsText(l glicol.ChainLook) string {
 		return ""
 	}
 	text := l.Plays.Name
-	if l.Plays.SFZ && !l.Plays.Voice && l.Plays.Slices == nil {
+	if l.Plays.SFZ && !l.Plays.Voice && !l.Plays.Tone && l.Plays.Slices == nil {
 		text = "sfz " + text
 	}
 	if l.Plays.Preset != "" {

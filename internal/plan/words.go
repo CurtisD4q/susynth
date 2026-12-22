@@ -30,16 +30,16 @@ type Setting struct {
 // Settings are every setting a sound has. Its unit is always written: an
 // attack of 5 could be milliseconds or seconds.
 var Settings = []Setting{
-	{"attack", "ms", 0.1, 8000, "how long a note takes to begin (ms or s)"},
+	{"attack", "ms", 0.1, 8000, "how long a note takes to begin (ms or s); 5 ms if it does not say"},
 	{"decay", "ms", 10, 20000, "how long it takes to die away (ms or s)"},
 	{"low cut", "Hz", 20, 8000, "takes away what is below"},
 	{"high cut", "Hz", 40, 20000, "takes away what is above"},
 	{"resonance", "%", 0, 100, "how much the high cut rings"},
 	{"drive", "%", 0, 100, "distortion"},
 	{"detune", "cents", 0, 50, "two copies this far apart, left and right"},
-	{"reverb", "%", 0, 100, "how much of it is sent to the reverb"},
+	{"reverb", "%", 0, 100, "how much of it is sent to the reverb; it needs a room"},
 	{"room", "%", 0, 100, "how big the reverb's room is"},
-	{"echo", "%", 0, 100, "how loud its repeats are"},
+	{"echo", "%", 0, 100, "how loud its repeats are; it needs an echo time"},
 	{"echo time", "beats", 0.125, 4, "the time between repeats (3/4 beats)"},
 	{"pan", "%", -100, 100, "left (-100) to right (100)"},
 }
@@ -149,6 +149,12 @@ func readSound(text string) (Sound, *Problem) {
 	}
 	if lo, hi := s.Set["low cut"], s.Set["high cut"]; hi > 0 && lo >= hi {
 		return s, bad("put the high cut above the low cut", "the low cut (%s) is not under the high cut (%s), so nothing would be left", said("low cut", lo), said("high cut", hi))
+	}
+	if s.Set["reverb"] > 0 && s.Set["room"] == 0 {
+		return s, bad("room 20% (small), 50% or 90% (a hall)", "it has reverb, and does not say how big the room is")
+	}
+	if s.Set["echo"] > 0 && s.Set["echo time"] == 0 {
+		return s, bad("echo time 3/4 beats", "it has an echo, and does not say how long after the note")
 	}
 	if s.Source == "" {
 		return s, bad("begin with one of: "+names("sound"), "the sound says how it is, not what makes it")

@@ -245,6 +245,8 @@ var glicolNodes = []struct{ group, name, desc, example string }{
 	{"Built-in effects", "distortion", "grit: distort, 0 to 1", "// bass through distortion distort 0.8\nbass: seq 36 _ 36 _ 39 _ 34 _ >> sawsynth 0.01 0.2 >> mul 0.25"},
 	{"Built-in effects", "bitcrusher", "fewer bits and a lower sample rate: bits, sample_rate", "// beat through bitcrusher bits 6 sample_rate 8000\nbeat: seq 60 _ 60 60 >> sp \\808bd >> mul 0.6"},
 	{"Built-in effects", "flanger", "a sweeping comb: phase, depth, feedback", "// pad through flanger phase 4 depth 5\npad: saw 110 >> lpf 1200.0 1.0 >> mul 0.12"},
+	{"Built-in effects", "filter", "a low cut and a high cut for any sound, after its other effects too: low_cut and high_cut in Hz, res from 0 to 1", "// bass through filter low_cut 40 high_cut 400 res 0.3\nbass: saw 55 >> mul 0.2"},
+	{"Built-in effects", "pan", "where a chain sits, whatever plays it: pan from -1 (left) to 1 (right)", "// keys through pan pan -0.4\nkeys: seq 60 _ 67 _ >> trisynth 0.01 0.3 >> mul 0.3"},
 	{"Built-in effects", "wobble", "a filter that opens and closes in time: phase, cutoff_min and cutoff_max in Hz", "// bass through wobble phase 0.5 cutoff_min 200 cutoff_max 2000\nbass: saw 55 >> mul 0.2"},
 	{"Built-in effects", "slicer", "chops the sound on and off in time: phase, wave", "// pad through slicer phase 0.25\npad: saw 220 >> lpf 1500.0 1.0 >> mul 0.12"},
 	{"Built-in effects", "tremolo", "the level rising and falling: phase, depth", "// organ through tremolo phase 0.5 depth 0.8\norgan: sin 330 >> mul 0.25"},
@@ -301,6 +303,11 @@ func (a *App) sounds() []soundItem {
 			example: "// lead plays voice ah oh ee\nlead: seq 62 _ 65 _ 67 _ _ _ >> sawsynth 0.05 0.5 >> mul 0.5"},
 		soundItem{name: "voice choir", group: "Instruments", desc: "four built-in singers a little apart, left to right: oohs and aahs",
 			example: "// pad plays voice choir oo\npad: speed 0.25 >> seq 50 46 48 45 >> sawsynth 0.3 2.6 >> mul 0.5"})
+	out = append(out,
+		soundItem{name: "tone", group: "Instruments", desc: "a plain synth that holds its notes: sine, triangle, square, saw or noise; attack and decay in ms, detune in cents",
+			example: "// bass plays tone sine attack 5\n// bass len 0.9\nbass: seq 36 _ 36 43 >> sawsynth 0.01 0.3 >> mul 0.5"},
+		soundItem{name: "tone bell", group: "Instruments", desc: "a struck bell, bright at first and pure after: decay in ms",
+			example: "// lead plays tone bell decay 1200\nlead: seq 72 _ 75 _ 79 _ _ _ >> sawsynth 0.01 0.5 >> mul 0.5"})
 	if a.plugs != nil {
 		for _, pl := range a.plugs.Found() {
 			desc := strings.ToUpper(pl.Format) + " · " + pl.Vendor
@@ -730,11 +737,12 @@ var helpLines = []helpLine{
 	{key: "// drummer drill, busy 0.6, fill every 8", text: "a part for every chain named as a drum (kick, snare, clap, hat, openhat, perc; drums for a kit an instrument plays): afrobeats, boombap, dnb, drill, funk, garage, halftime, house, lofi, reggaeton, rock, techno or trap; // chorus drummer trap is a section's own"},
 	{key: "// bass slide 0.1", text: "each note glides from the one before, in a tenth of a beat; notes 2 5 names some, bars 3 to 4 a region, in chorus a section (Alt+G writes it for the notes selected)"},
 	{key: "// pad strum 20ms", text: "a chord's notes one after another: up, down or alternate"},
-	{key: "// lead in chorus: hook, up 12, double speed", text: "what a chain plays in a section (or in all): a pattern (// pattern hook 2 bars: 67 _ 70 _), notes, or its own, moved up or down and faster or slower"},
+	{key: "// lead in chorus: hook, up 12, double speed", text: "what a chain plays in a section (or in all): a pattern (// pattern hook 2 bars: 67 _ 70 _), notes, or its own, moved up or down and faster or slower; from bar 5 has it come in there, and stop 2 beats early rests it before the section ends"},
 	{key: "// midi notes play keys", text: "the notes played on the MIDI device (Alt+K), or a controller, are the chain's, up to four at once: on Glicol's own synth, drum or sp, through the chain's effects, or on the plug-in or sfz instrument the chain plays"},
 	{key: "// midi cc 20 level drums", text: "a fader is a chain's level (100 is the chain as it is), or with filter in place of level its filter (127 is open); the device's faders are cc 20 to 27, its pads notes 36 to 43"},
 	{key: "// chorus tempo 132", text: "a section's own tempo, under its // section line: it begins on the section's bar line, to the sample, and the next section is back at the set's (or its own). Glicol begins its bar afresh there, so a slow sin starts again and an echo inside a chain is cut; the built-in effects and buses ring on"},
 	{key: "// chorus key +3", text: "a section's own key: every note of a seq or a choose is moved that many semitones while it plays (-24 to +24); drums and samples stay as they are"},
+	{key: "// verse level -6 dB", text: "a section's own level: every chain in it is that much quieter or louder while it plays (-40 to +12 dB), from its bar line on; a chain's own level is a number with no dB, // bass level 0.8"},
 	{key: "// swing 58", text: "every second eighth note is played late: 50 is straight, 66 a triplet shuffle, 75 the most. // swing 58 16 swings the sixteenths; // hat swing 66 is one chain's own. The code keeps its straight steps, and Glicol is given the swung ones"},
 	{key: "// humanise 8", text: "each note is up to 8 ms early or late, the same every time round, so a take is the same twice; // humanise 8 level 20 also plays notes up to 20 % quieter; // hat humanise 5 is one chain's own"},
 	{key: "// lead vel 100 - 60", text: "how hard each note of the chain's seq is played, one number a note in order (1-127, - is as it is), round again when the notes are more"},

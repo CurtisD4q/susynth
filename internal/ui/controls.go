@@ -16,6 +16,7 @@ var lineControls = map[string]string{
 	"song repeat": "the arrangement (Alt+A): l",
 	"sectempo":    "the arrangement (Alt+A): tempo",
 	"seckey":      "the arrangement (Alt+A): key",
+	"seclevel":    "the arrangement (Alt+A): level",
 	"bus":         "typed: a bus is made once, in the code; the chain panel sends to it",
 	"sends":       "the chain panel (Alt+C): Send",
 	"ducks":       "the chain panel (Alt+C): Ducks under",

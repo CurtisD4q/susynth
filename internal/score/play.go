@@ -148,6 +148,12 @@ func (s Score) Play(name string, own Part, section string, bpm float64) (Part, e
 			p.Notes[i].Word = words[p.Notes[i].Hit%len(words)]
 		}
 	}
+	if in := s.last(KindIn, name, section); in != nil && (in.FromBar > 1 || in.Early > 0) && s.Bars[section] > 0 {
+		if n := s.Bars[section]; n > MaxBars {
+			return own, fmt.Errorf("section %s is %d bars, and a part comes in or stops partway in %d at most", section, n, MaxBars)
+		}
+		p = p.Over(float64(s.Bars[section])*s.bar()).Within(float64(max(0, in.FromBar-1))*s.bar(), in.Early)
+	}
 	return p, nil
 }
 
@@ -390,6 +396,28 @@ func climb(chord []int, r Rule) []int {
 		}
 	}
 	return up
+}
+
+// ringsFor is how many beats before a part stops a note is taken to be still
+// ringing, where nothing says how long it is.
+const ringsFor = 16
+
+// Within is p from beat from on, and stopped early beats before its end:
+// the notes outside are not played, and none that would go on past the stop
+// does.
+func (p Part) Within(from, early float64) Part {
+	to := p.Beats - early
+	out := Part{Beats: p.Beats}
+	for _, n := range p.Notes {
+		if n.At < from-1e-6 || n.At >= to-1e-6 {
+			continue
+		}
+		if early > 0 && (n.Len == 0 && n.At+ringsFor > to || n.At+n.Len > to) {
+			n.Len = to - n.At
+		}
+		out.Notes = append(out.Notes, n)
+	}
+	return out
 }
 
 // strummed starts each chord's notes one after another: up from the lowest,

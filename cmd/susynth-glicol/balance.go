@@ -72,8 +72,8 @@ func balance(args []string) int {
 	if !ok {
 		return 1
 	}
-	set := glicol.Parse(code)
 	if *secs == 0 {
+		set := glicol.Parse(code)
 		bpm, ok := glicol.BPM(code)
 		if !ok {
 			bpm = 120
@@ -83,86 +83,16 @@ func balance(args []string) int {
 		}
 		*secs = min(*secs, 3600)
 	}
-	tmp, err := os.CreateTemp("", "susynth-glicol-balance-*.wav")
+	out, none, err := standing(in, code, *secs, roleOf)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
 		return 1
-	}
-	tmp.Close()
-	defer os.Remove(tmp.Name())
-	e := engine.New()
-	e.KeepLevels()
-	_, plugs, errs, err := renderTo(e, in, code, tmp.Name(), *secs, nil)
-	if err != nil || errs > 0 {
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
-		}
-		return 1
-	}
-	for _, p := range plugs {
-		if p.Warn {
-			fmt.Fprintln(os.Stderr, "warning: plug-in "+p.Text)
-		}
-	}
-	_, rows := levelTable(e, int64(*secs*engine.SampleRate))
-	now := map[string]float64{} // where each fader stands
-	for _, m := range set.Moves {
-		if m.Kind == "level" && m.Beat == 0 {
-			now[m.Name] = m.Value
-		}
-	}
-	buses := map[string]bool{}
-	for _, b := range set.Buses {
-		buses[b.Name] = true
-	}
-	type row struct {
-		name       string
-		at, target float64
-		level      float64
-	}
-	var out []row
-	var none []string
-	most := 0.0
-	for _, r := range rows {
-		if buses[r.track] {
-			continue
-		}
-		at := math.NaN()
-		for _, v := range r.db {
-			if !math.IsNaN(v) && (math.IsNaN(at) || v > at) {
-				at = v
-			}
-		}
-		if math.IsNaN(at) {
-			continue // it never played
-		}
-		target, ok := roleOf(r.track)
-		if !ok {
-			none = append(none, r.track)
-			continue
-		}
-		cur, ok := now[r.track]
-		if !ok {
-			cur = 1
-		}
-		if cur <= 0 {
-			continue // turned right down: left so
-		}
-		lv := cur * math.Pow(10, (target-at)/20)
-		most = max(most, lv)
-		out = append(out, row{r.track, at, target, lv})
 	}
 	if len(out) == 0 {
 		fmt.Println("no chain has a name that says its job (kick, bass, keys, pad, lead...), so there is nothing to set; susynth-glicol guide lists the names")
 		return 0
 	}
-	down := 0.0
-	if most > 1.5 { // a fader goes to 1.5: the rest come down to keep the balance
-		down = 20 * math.Log10(most/1.5)
-		for i := range out {
-			out[i].level *= 1.5 / most
-		}
-	}
+	down := keepUnder(out)
 	fmt.Printf("%-12s %8s %8s   %s\n", "chain", "is at", "job at", "line")
 	var lines []string
 	for _, r := range out {
@@ -187,6 +117,96 @@ func balance(args []string) int {
 	}
 	fmt.Printf("wrote %d level lines into %s\n", len(lines), in)
 	return 0
+}
+
+// stand is where a chain is, and where its fader has to be to be where
+// its job is.
+type stand struct {
+	name       string
+	at, target float64 // dB
+	level      float64
+}
+
+// keepUnder brings every fader down until none is past what a fader has,
+// which keeps them in balance, and says by how many dB.
+func keepUnder(out []stand) float64 {
+	most := 0.0
+	for _, r := range out {
+		most = max(most, r.level)
+	}
+	if most <= 1.5 {
+		return 0
+	}
+	for i := range out {
+		out[i].level *= 1.5 / most
+	}
+	return 20 * math.Log10(most/1.5)
+}
+
+// standing plays the set of code and finds the level of each of its chains
+// that has a target; none are those that have not.
+func standing(in, code string, secs float64, target func(chain string) (float64, bool)) (out []stand, none []string, err error) {
+	set := glicol.Parse(code)
+	tmp, err := os.CreateTemp("", "susynth-glicol-balance-*.wav")
+	if err != nil {
+		return nil, nil, err
+	}
+	tmp.Close()
+	defer os.Remove(tmp.Name())
+	e := engine.New()
+	e.KeepLevels()
+	_, plugs, errs, err := renderTo(e, in, code, tmp.Name(), secs, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	if errs > 0 {
+		return nil, nil, fmt.Errorf("it does not play, so it cannot be balanced")
+	}
+	for _, p := range plugs {
+		if p.Warn {
+			fmt.Fprintln(os.Stderr, "warning: plug-in "+p.Text)
+		}
+	}
+	_, rows := levelTable(e, int64(secs*engine.SampleRate))
+	now := map[string]float64{} // where each fader stands
+	for _, m := range set.Moves {
+		if m.Kind == "level" && m.Beat == 0 {
+			now[m.Name] = m.Value
+		}
+	}
+	buses := map[string]bool{}
+	for _, b := range set.Buses {
+		buses[b.Name] = true
+	}
+	for _, r := range rows {
+		if buses[r.track] {
+			continue
+		}
+		at := math.NaN()
+		for _, v := range r.db {
+			if !math.IsNaN(v) && (math.IsNaN(at) || v > at) {
+				at = v
+			}
+		}
+		if math.IsNaN(at) {
+			continue // it never played
+		}
+		want, ok := target(r.track)
+		if !ok {
+			none = append(none, r.track)
+			continue
+		}
+		cur, ok := now[r.track]
+		if !ok {
+			cur = 1
+		}
+		if cur <= 0 {
+			continue // turned right down: left so
+		}
+		lv := cur * math.Pow(10, (want-at)/20)
+		out = append(out, stand{r.track, at, want, lv})
+	}
+	return out, none, nil
 }
 
 var (

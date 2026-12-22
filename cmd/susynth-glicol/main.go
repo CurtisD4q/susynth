@@ -91,6 +91,9 @@ usage:
                                             its fix, and what in it was guessed
   susynth-glicol plan format                how to write one
   susynth-glicol plan words [-json] [WORD]  what each word for a sound, a mood or a style means, exactly
+  susynth-glicol compose [-o OUT] song.plan  make the set a plan says, balance its parts and write it to
+                                            OUT.glicol (song.glicol if not said); -over keeps the one there
+                                            as song.1.glicol, and -json says what was made
   susynth-glicol guide                      how to make a song from a shell: the steps, the lines a set
                                             can have, the level each part sits at, and what trips people up
   susynth-glicol instruments                list free SFZ instruments that can be downloaded
@@ -216,6 +219,8 @@ func main() {
 			os.Exit(varyCmd(args[1:]))
 		case "plan":
 			os.Exit(planCmd(args[1:]))
+		case "compose":
+			os.Exit(composeCmd(args[1:]))
 		case "guide":
 			fmt.Print(guideText)
 			os.Exit(0)

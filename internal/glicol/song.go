@@ -1,6 +1,7 @@
 package glicol
 
 import (
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -23,6 +24,7 @@ import (
 //
 //	// chorus tempo 132
 //	// chorus key +3
+//	// verse level -6 dB
 //
 // The key is how many semitones every note of a seq or a choose is moved
 // while the section plays (Keyed); drums and samples stay as they are.
@@ -40,6 +42,10 @@ type Section struct {
 	Tempo              float64
 	Key                int
 	TempoLine, KeyLine int
+	// Level is how many dB its chains are turned up (down, below 0) while
+	// it plays, and LevelLine the line that says so.
+	Level     float64
+	LevelLine int
 }
 
 // The most a section's key moves the notes, and the tempos it can have.
@@ -47,6 +53,8 @@ const (
 	MaxKey      = 24
 	MinSecTempo = 20
 	MaxSecTempo = 400
+	MinSecLevel = -40.0 // and how far its level goes, in dB
+	MaxSecLevel = 12.0
 )
 
 // Song is the sections of a set, in order; none for a set that is not a
@@ -63,6 +71,8 @@ var (
 	// what is said of a section: its own tempo, and its key
 	secTempoLine = regexp.MustCompile(`^\s*//\s*([a-z][a-z0-9_]*)\s+tempo\s+([0-9]*\.?[0-9]+)\s*$`)
 	secKeyLine   = regexp.MustCompile(`^\s*//\s*([a-z][a-z0-9_]*)\s+key\s+([+-]?[0-9]+)\s*$`)
+	// its level is in dB, which a chain's (// bass level 0.8) never is
+	secLevelLine = regexp.MustCompile(`^\s*//\s*([a-z][a-z0-9_]*)\s+level\s+([+-]?[0-9]*\.?[0-9]+)\s*(?i:dB)\s*$`)
 )
 
 // SongOf reads the song code makes.
@@ -96,6 +106,13 @@ func (s *Set) readSong() {
 		if i := song.Index(c.m[1]); i >= 0 && song.Sections[i].TempoLine == 0 {
 			if bpm, err := strconv.ParseFloat(c.m[2], 64); err == nil && bpm >= MinSecTempo && bpm <= MaxSecTempo {
 				song.Sections[i].Tempo, song.Sections[i].TempoLine = bpm, c.Line
+			}
+		}
+	}
+	for _, c := range s.Said(KindSecLevel) {
+		if i := song.Index(c.m[1]); i >= 0 && song.Sections[i].LevelLine == 0 {
+			if v, err := strconv.ParseFloat(c.m[2], 64); err == nil && v >= MinSecLevel && v <= MaxSecLevel {
+				song.Sections[i].Level, song.Sections[i].LevelLine = v, c.Line
 			}
 		}
 	}
@@ -186,6 +203,14 @@ func (s Song) Index(name string) int {
 	return -1
 }
 
+// Gain is what section i's level multiplies its chains by.
+func (s Song) Gain(i int) float64 {
+	if i < 0 || i >= len(s.Sections) {
+		return 1
+	}
+	return math.Pow(10, s.Sections[i].Level/20)
+}
+
 // Silenced is the heard chains of code that section i leaves out.
 func (s Song) Silenced(i int, code string) map[string]bool {
 	out := map[string]bool{}
@@ -241,6 +266,18 @@ func (s *Set) songMistakes() []Mistake {
 			out = append(out, Mistake{c.Line, "// " + c.Text + ": a section's tempo is from " + strconv.Itoa(MinSecTempo) + " to " + strconv.Itoa(MaxSecTempo) + " bpm"})
 		case s.Song.Sections[i].TempoLine != c.Line:
 			out = append(out, Mistake{c.Line, "// " + c.Text + ": section " + c.m[1] + " has its tempo already, on line " + strconv.Itoa(s.Song.Sections[i].TempoLine)})
+		}
+	}
+	for _, c := range s.Said(KindSecLevel) {
+		i := s.Song.Index(c.m[1])
+		v, _ := strconv.ParseFloat(c.m[2], 64)
+		switch {
+		case i < 0:
+			out = append(out, Mistake{c.Line, "// " + c.Text + ": the song has no section called " + c.m[1] + " (a chain's level is a number from 0 to 1.5, with no dB)"})
+		case v < MinSecLevel || v > MaxSecLevel:
+			out = append(out, Mistake{c.Line, "// " + c.Text + ": a section's level is from -40 to +12 dB"})
+		case s.Song.Sections[i].LevelLine != c.Line:
+			out = append(out, Mistake{c.Line, "// " + c.Text + ": section " + c.m[1] + " has its level already, on line " + strconv.Itoa(s.Song.Sections[i].LevelLine)})
 		}
 	}
 	for _, c := range s.Said(KindSecKey) {

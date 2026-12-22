@@ -2,6 +2,7 @@ package glicol
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -113,6 +114,34 @@ func (s *Set) SetSectionTempo(i int, bpm float64) (*Rewrite, error) {
 	return r, nil
 }
 
+// SetSectionLevel turns section i's chains up or down by so many dB, in a
+// line under its own; 0 takes the line out.
+func (s *Set) SetSectionLevel(i int, db float64) (*Rewrite, error) {
+	sec, err := s.section(i)
+	if err != nil {
+		return nil, err
+	}
+	if math.IsNaN(db) || db < MinSecLevel || db > MaxSecLevel {
+		return nil, fmt.Errorf("a section's level is from %g to +%g dB", MinSecLevel, MaxSecLevel)
+	}
+	r := s.Rewrite()
+	line := fmt.Sprintf("// %s level %+g dB", sec.Name, math.Round(db*10)/10)
+	switch {
+	case db == 0 && sec.LevelLine > 0:
+		r.Delete(sec.LevelLine)
+	case db == 0:
+	case sec.LevelLine > 0:
+		r.SetLine(sec.LevelLine, line)
+	default:
+		at := sec.Line
+		for at+1 == sec.TempoLine || at+1 == sec.KeyLine {
+			at++ // under what is said of it already
+		}
+		r.after(at, line)
+	}
+	return r, nil
+}
+
 // SetSectionKey moves section i's notes by so many semitones, in a line
 // under its own; 0 takes the line out.
 func (s *Set) SetSectionKey(i, key int) (*Rewrite, error) {
@@ -199,9 +228,9 @@ func (s *Set) AddSection(i int) (*Rewrite, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	under := max(sec.Line, sec.TempoLine, sec.KeyLine)
-	if under > sec.Line+2 {
-		under = sec.Line // its tempo or key is written elsewhere: the new one goes under the section
+	under := max(sec.Line, sec.TempoLine, sec.KeyLine, sec.LevelLine)
+	if under > sec.Line+3 {
+		under = sec.Line // its tempo, key or level is written elsewhere: the new one goes under the section
 	}
 	sec.Name = s.freeSection(sec.Name)
 	r.after(under, sec.text())
@@ -215,7 +244,7 @@ func (s *Set) DeleteSection(i int) (*Rewrite, error) {
 		return nil, err
 	}
 	r := s.Rewrite()
-	for _, n := range []int{sec.Line, sec.TempoLine, sec.KeyLine} {
+	for _, n := range []int{sec.Line, sec.TempoLine, sec.KeyLine, sec.LevelLine} {
 		if n > 0 {
 			r.Delete(n)
 		}
@@ -257,7 +286,7 @@ func (s *Set) RenameSection(i int, name string) (*Rewrite, error) {
 	old := sec.Name
 	sec.Name = name
 	r.SetLine(sec.Line, sec.text())
-	for _, n := range []int{sec.TempoLine, sec.KeyLine} {
+	for _, n := range []int{sec.TempoLine, sec.KeyLine, sec.LevelLine} {
 		if n > 0 {
 			line := s.Lines[n-1]
 			if j := strings.Index(line, old); j >= 0 {
@@ -278,7 +307,7 @@ func (s *Set) SetSongRepeat(on bool) (*Rewrite, error) {
 	switch {
 	case on && len(said) == 0:
 		last := s.Song.Sections[len(s.Song.Sections)-1]
-		r.after(max(last.Line, last.TempoLine, last.KeyLine), "// song repeat")
+		r.after(max(last.Line, last.TempoLine, last.KeyLine, last.LevelLine), "// song repeat")
 	case !on:
 		for _, c := range said {
 			r.Delete(c.Line)

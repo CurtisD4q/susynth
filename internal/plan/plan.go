@@ -17,7 +17,7 @@
 //
 // # Who decides
 //
-// The reader decides nothing. What a plan does not say is not in the song,
+// The reader decides nothing, nor does what makes a set of a plan. What a plan does not say is not in the song,
 // and what a part cannot play without is a Problem that names what is
 // missing. Whoever writes the plan from someone's words (an agent, mostly)
 // fills in what was vague, and marks each such line with a guess, so that
@@ -546,7 +546,7 @@ func (r *reader) sectionLine(no int, s *Section, key, val string) {
 			if m != nil {
 				fmt.Sscan(m[2], &bar)
 			}
-			if bar < 2 || bar > s.Bars {
+			if bar < 2 || bar > s.Bars || s.Bars > score.MaxBars {
 				r.say(no, bad(fmt.Sprintf("enter: hat bar 5 (from 2 to %d here; a part is there from bar 1 if it does not say)", s.Bars), "%q does not say which part comes in at which bar", it))
 				continue
 			}

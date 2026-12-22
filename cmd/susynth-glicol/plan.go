@@ -57,13 +57,7 @@ func planCmd(args []string) int {
 		}
 		return printJSON(planned{args[0], !failed, p.Bars(), p.Seconds(), problems, p}, code)
 	}
-	for _, pr := range problems {
-		at := args[0]
-		if pr.Line > 0 {
-			at = fmt.Sprintf("%s:%d", at, pr.Line)
-		}
-		fmt.Printf("%s: %s: %s\n", at, pr.Kind, pr)
-	}
+	sayProblems(args[0], problems)
 	if failed {
 		return code
 	}
@@ -76,6 +70,16 @@ func planCmd(args []string) int {
 		fmt.Printf("  line %-4d %s   (from: %s)\n", g.Line, g.Said, g.Why)
 	}
 	return code
+}
+
+func sayProblems(file string, problems []plan.Problem) {
+	for _, pr := range problems {
+		at := file
+		if pr.Line > 0 {
+			at = fmt.Sprintf("%s:%d", at, pr.Line)
+		}
+		fmt.Printf("%s: %s: %s\n", at, pr.Kind, pr)
+	}
 }
 
 func count(n int, what string) string {

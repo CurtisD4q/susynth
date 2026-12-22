@@ -44,7 +44,7 @@ type Rule struct {
 	Octaves int      // arp
 	Glide   float64  // slide: beats a slide takes
 	Notes   []int    // slide: which of the part's notes, from 1; none is all
-	FromBar int      // slide: the bars it holds in, from 1; 0 is all
+	FromBar int      // slide: the bars it holds in, from 1; 0 is all. in: the bar the part comes in at
 	ToBar   int
 	Millis  float64           // strum: between one note and the next
 	Bars    int               // pattern
@@ -52,6 +52,7 @@ type Rule struct {
 	Use     string            // in: the pattern played
 	Up      int               // in: semitones
 	Speed   float64           // in: times as fast
+	Early   float64           // in: beats before the section's end that the part stops
 	Words   []string          // sings
 	Busy    float64           // drummer: from 0 to 1
 	Fill    int               // drummer: a fill every so many bars; 0: none
@@ -90,7 +91,7 @@ const (
 	HowStrum   = "a strum reads NAME strum 20ms, then up, down or alternate"
 	HowSlide   = "a slide reads NAME slide 0.1 (beats, up to 4), then notes 2 5, or bars 3 to 4, and in SECTION; all but NAME slide may be left out"
 	HowPattern = "a pattern reads pattern NAME 2 bars: 60 _ 63 _ (one bar if it does not say)"
-	HowIn      = "it reads PART in SECTION (or all): then a pattern's name or notes, up 12, down 5, double speed, half speed or speed 1.5, with commas between"
+	HowIn      = "it reads PART in SECTION (or all): then a pattern's name or notes, up 12, down 5, double speed, half speed or speed 1.5, from bar 5 (it comes in there), stop 2 beats early (before the section ends), with commas between"
 )
 
 // Read reads the lines that are for the score; the rest are left alone.
@@ -206,6 +207,22 @@ func ReadLine(l Line) (Rule, bool) {
 	return r, false
 }
 
+// wholeNumber is a whole number from 1 to most, or 0.
+func wholeNumber(w string, most int) int {
+	if n, err := strconv.Atoi(w); err == nil && n > 0 && n <= most {
+		return n
+	}
+	return 0
+}
+
+// early is a number of beats, up to 64, or 0.
+func early(w string) float64 {
+	if v, err := strconv.ParseFloat(w, 64); err == nil && v > 0 && v <= 64 {
+		return v
+	}
+	return 0
+}
+
 func readIn(r Rule, m []string) (Rule, bool) {
 	r.Kind, r.Names, r.Sections, r.Speed = KindIn, strings.Fields(m[1]), strings.Fields(m[2]), 1
 	if len(r.Sections) == 1 && r.Sections[0] == "all" {
@@ -228,6 +245,10 @@ func readIn(r Rule, m []string) (Rule, bool) {
 			r.Speed /= 2
 		case f[0] == "speed" && num(1) >= 0.125 && num(1) <= 8:
 			r.Speed *= num(1)
+		case len(f) == 3 && f[0] == "from" && f[1] == "bar" && wholeNumber(f[2], MaxBars) > 0:
+			r.FromBar = wholeNumber(f[2], MaxBars)
+		case len(f) == 4 && f[0] == "stop" && strings.HasPrefix(f[2], "beat") && f[3] == "early" && early(f[1]) > 0:
+			r.Early = early(f[1])
 		case f[0] == "up" && num(1) > 0 && num(1) <= 48 && num(1) == float64(int(num(1))):
 			r.Up += int(num(1))
 		case f[0] == "down" && num(1) > 0 && num(1) <= 48 && num(1) == float64(int(num(1))):

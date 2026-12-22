@@ -382,21 +382,26 @@ func (gr gainRamp) gain(i int) float32 {
 // at of the engine's clock on, to the frame: the chains not in a song's
 // section. A later call before then takes its place; one that is due, and
 // waits only for the next block, is kept.
-func (e *Engine) SilenceFrom(at int64, names map[string]bool) {
+func (e *Engine) SilenceFrom(at int64, names map[string]bool) { e.SectionFrom(at, names, 1) }
+
+// SectionFrom is SilenceFrom that also has every chain at level times its
+// own from then on (1: as it is), as a song's section can.
+func (e *Engine) SectionFrom(at int64, names map[string]bool, level float64) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if at <= e.samples {
-		e.gate, e.gates = names, nil
+		e.gate, e.gates, e.gateLevel = names, nil, float32(level)
 		return
 	}
 	e.gates = slices.DeleteFunc(e.gates, func(g gateChange) bool { return g.at > e.samples })
-	e.gates = append(e.gates, gateChange{at, names})
+	e.gates = append(e.gates, gateChange{at, names, float32(level)})
 }
 
 // gateChange is the tracks silent from a sample on.
 type gateChange struct {
 	at     int64
 	silent map[string]bool
+	level  float32 // what every chain's level is multiplied by
 }
 
 // gateFor is the tracks silenced in the block of n frames about to be
@@ -407,7 +412,7 @@ func (e *Engine) gateFor(n int) (now, before map[string]bool, at int) {
 	before = e.gate
 	if len(e.gates) > 0 && e.gates[0].at < e.samples+int64(n) {
 		at = max(0, int(e.gates[0].at-e.samples))
-		e.gate, e.gates = e.gates[0].silent, e.gates[1:]
+		e.gate, e.gateLevel, e.gates = e.gates[0].silent, e.gates[0].level, e.gates[1:]
 		for name := range e.gate {
 			if !before[name] {
 				e.endInstrumentNotes(name, at)

@@ -216,12 +216,21 @@ func LoadSamples(dir string) (banks, files int, err error) {
 		}
 	}
 	reg.Lock()
+	// the banks that are no folder's (an instrument's, the voice's, a tone's,
+	// a recording's slices: their names begin with @) are still played by
+	// what was given them, and would be silent without
+	banks = len(next)
+	for n, b := range reg.banks {
+		if strings.HasPrefix(n, "@") && !strings.HasPrefix(n, "@sp.") && next[n] == nil {
+			next[n] = b
+		}
+	}
 	reg.banks, reg.under = next, under
 	reg.Unlock()
 	builtin.Lock()
 	builtin.loaded = nil
 	builtin.Unlock()
-	return len(next), files, firstErr
+	return banks, files, firstErr
 }
 
 // Banks lists loaded sample banks, sorted by name.

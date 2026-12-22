@@ -7,7 +7,7 @@
     bass-sub             A deep, round sub bass: a triangle under a low filter.                                                                      ▶ preview█
     bell-glass           Slow glass bells in a long reverb.                                                                                          ▶ preview█
     drums-808            An 808 beat from Glicol's samples: kick, snare and hats.                                                                    ▶ preview█
-    drums-hats           Off-beat hats, with a quick pair at the end of the bar.                                                                     ▶ preview█
+    drums-hats           Off-beat hats, with a quick pair at the end of the bar.                                                                     ▶ preview│
     drums-kick           A four-to-the-floor kick, from Glicol's own drum synth.                                                                     ▶ preview│
     drums-snare          A snare on two and four.                                                                                                    ▶ preview│
     fx-wash              A wash of high noise that rises and falls like a tide.                                                                      ▶ preview│

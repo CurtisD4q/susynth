@@ -350,9 +350,18 @@ func (r *reader) onePart(s *Section, o *Part, drummer string, missing map[string
 			plain = plain || hits[c]
 		}
 	}
+	r.unheard(o)
 	if o.Drum() {
 		if o.Rhythm == nil && drummer == "" {
 			lacks("when it plays", "rhythm: x _ _ _ x _ _ _, or a drummer for the song or the section")
+		}
+		if o.Rhythm == nil && drummer != "" {
+			if _, err := p.drummed(s, o.Name); err != nil {
+				r.say(o.Line, bad("rhythm: x _ _ _ x _ _ _, or another name", "%v", err))
+			}
+		}
+		if o.Sound.Source == "synth" && o.Sound.Name != "noise" || o.Sound.Source == "voice" {
+			r.say(o.said["sound"].line, bad("a sample (808 kick, clap, closed hat...) or noise", "part %s is a %s, which has no pitch, and a %s needs one", o.Name, o.Job, strings.TrimSpace(o.Sound.Source+" "+o.Sound.Name)))
 		}
 		if degrees || o.Notes != "" {
 			r.say(o.Line, bad("rhythm: x _ X _, and no notes line", "part %s is a %s, which has no notes to choose", o.Name, o.Job))
@@ -399,6 +408,23 @@ func (r *reader) onePart(s *Section, o *Part, drummer string, missing map[string
 		return
 	}
 	r.reach(s, o)
+	if !Failed(r.problems) && o.Notes == "chords" {
+		if _, err := p.picker(s, o, score.BarBeats(p.Num, p.Den)); err != nil {
+			r.say(o.said["range"].line, bad("an octave and a half holds any chord of four notes, two octaves any of five", "%v", err))
+		}
+	}
+}
+
+// unheard says which of a sound's settings what makes it cannot take.
+func (r *reader) unheard(o *Part) {
+	if o.Sound.Source == "synth" || o.Sound.Source == "" {
+		return
+	}
+	for _, set := range []string{"attack", "detune"} {
+		if v := o.Sound.Set[set]; v > 5 {
+			r.note(o.said["sound"].line, "leave it out, or use a synth's sound (sine, saw, bell...)", "part %s asks for a %s of %s, and its %s has its own", o.Name, set, said(set, v), o.Sound.Source)
+		}
+	}
 }
 
 // reach checks that a part's range has the notes the chords ask of it.
@@ -452,8 +478,12 @@ func (r *reader) reach(s *Section, o *Part) {
 				r.say(o.said["rhythm"].line, bad("use a note the chord has, or a chord that has it", "part %s asks for the %s of %s, which has none", o.Name, what, name))
 				return
 			}
-			if first := o.Low + ((pc-o.Low)%12+12)%12; first > o.High {
-				r.say(o.said["range"].line, bad("widen the range: an octave has every note", "part %s has no %s between %s and %s, which %s (section %s) asks for", o.Name, music.Name(pc, strings.Contains(name, "b")), noteName(o.Low), noteName(o.High), name, s.Name))
+			top := o.High
+			if what == "root" && slices.ContainsFunc(o.Rhythm, func(b []string) bool { return slices.Contains(b, "8") }) {
+				top -= 12 // the octave above it is played too
+			}
+			if first := o.Low + ((pc-o.Low)%12+12)%12; first > top {
+				r.say(o.said["range"].line, bad("widen the range: an octave has every note, and two have them with the 8 above", "part %s has no %s between %s and %s, which %s (section %s) asks for", o.Name, music.Name(pc, strings.Contains(name, "b")), noteName(o.Low), noteName(top), name, s.Name))
 				return
 			}
 		}

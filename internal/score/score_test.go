@@ -220,3 +220,37 @@ func TestHalfTypedLines(t *testing.T) {
 		t.Errorf("%+v %v", r, ok)
 	}
 }
+
+// A part can come in partway through a section, and stop before its end;
+// what would ring past the stop ends there. A drummer's part can as well.
+func TestComingInAndStopping(t *testing.T) {
+	own := Part{Beats: 4, Notes: []Note{{At: 0, Pitch: 60}, {At: 2, Pitch: 62, Len: 1, Hit: 1}}}
+	play := func(lines string) []Note {
+		t.Helper()
+		sc := Score{Rules: Read(Comments(strings.Split(lines, "\n"), "//")), Bars: map[string]int{"a": 4}}
+		for _, r := range sc.Rules {
+			if r.Err != "" {
+				t.Fatal(r.Err)
+			}
+		}
+		p, err := sc.Play("kick", own, "a", 120)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.Notes
+	}
+	n := play("// kick in a: from bar 3, stop 1.5 beats early")
+	if len(n) != 4 || n[0].At != 8 || n[3].At != 14 || n[3].Len != 0.5 || n[2].Len != 2.5 {
+		t.Errorf("%+v", n)
+	}
+	for _, x := range play("// drummer rock\n// kick in a: from bar 4") {
+		if x.At < 12 {
+			t.Errorf("the drummer's kick is in at %v", x.At)
+		}
+	}
+	for _, bad := range []string{"// kick in a: from bar 0", "// kick in a: from bar x", "// kick in a: stop now early", "// kick in a: stop 0 beats early", "// kick in a: stop 900 beats early"} {
+		if r, ok := ReadLine(Line{Text: strings.TrimPrefix(bad, "// ")}); !ok || r.Err == "" {
+			t.Errorf("%s is read: %+v", bad, r)
+		}
+	}
+}

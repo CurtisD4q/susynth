@@ -178,6 +178,8 @@ func (s *Set) steps(bpm float64) map[string]Steps {
 // bar) is, if one is there: within tol of the bar and naming that note
 // (or a ~reference, whose note cannot be known here).
 func (s Steps) Find(phase float64, note int, tol float64) (Step, bool) {
+	var best Step
+	near, found := tol, false
 	for _, st := range s.Steps {
 		d := phase - st.At
 		if d > 0.5 {
@@ -188,11 +190,11 @@ func (s Steps) Find(phase float64, note int, tol float64) (Step, bool) {
 		if d < 0 {
 			d = -d
 		}
-		if d <= tol && (st.Note == 0 || st.Note == note) {
-			return st, true
+		if d <= near && (st.Note == 0 || st.Note == note) && (!found || d < near) {
+			best, near, found = st, d, true
 		}
 	}
-	return Step{}, false
+	return best, found
 }
 
 type word struct {

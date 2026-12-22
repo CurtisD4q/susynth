@@ -10,14 +10,14 @@ import (
 )
 
 // The arrangement is the song as a grid in the pane beside the code: a
-// column for each section, with its bars, tempo and key, and a row for
+// column for each section, with its bars, tempo, key and level, and a row for
 // each chain, marked where it plays. Every change is written into the
 // set's section lines (glicol/arrange.go), so the grid is the code read
 // another way, and the code is still the song.
 
 // arrangePane is the cursor in the arrangement.
 type arrangePane struct {
-	col, row int // the section; 0 bars, 1 tempo, 2 key, then the chains
+	col, row int // the section; 0 bars, 1 tempo, 2 key, 3 level, then the chains
 	left     int // the first section shown
 }
 
@@ -25,6 +25,7 @@ const (
 	arrBars = iota
 	arrTempo
 	arrKey
+	arrLevel
 	arrChains // the first chain's row
 )
 
@@ -124,7 +125,7 @@ func (a *App) drawArrange(f *frame, w, h int) {
 		pad := max(cw-1-len([]rune(text)), 0)
 		f.text(x+pad, y, text, st, cw-pad)
 	}
-	labels := []string{"bars", "tempo", "key"}
+	labels := []string{"bars", "tempo", "key", "level"}
 	for r := 0; r < rows && 2+r < h; r++ {
 		var name string
 		if r < arrChains {
@@ -169,6 +170,11 @@ func (a *App) drawArrange(f *frame, w, h int) {
 				text, st.fg = "·", th.Muted.fg
 				if s.Key != 0 {
 					text, st.fg = fmt.Sprintf("%+d", s.Key), th.Text.fg
+				}
+			case arrLevel:
+				text, st.fg = "·", th.Muted.fg
+				if s.Level != 0 {
+					text, st.fg = fmt.Sprintf("%+g", s.Level), th.Text.fg
 				}
 			default:
 				text, st.fg = "·", th.Muted.fg
@@ -249,6 +255,9 @@ func (a *App) arrangeKey(k key) {
 		case arrKey:
 			r, err := set.SetSectionKey(p.col, sec.Key+d)
 			a.arranged(r, err, fmt.Sprintf("%s: its notes %+d semitones", sec.Name, sec.Key+d))
+		case arrLevel:
+			r, err := set.SetSectionLevel(p.col, sec.Level+float64(d))
+			a.arranged(r, err, fmt.Sprintf("%s: %+g dB", sec.Name, sec.Level+float64(d)))
 		}
 	}
 	switch {
@@ -285,6 +294,8 @@ func (a *App) arrangeKey(k key) {
 			a.startPrompt("arrtempo", sec.Name+", tempo in bpm (nothing: the set's): ", was)
 		case arrKey:
 			a.startPrompt("arrkey", sec.Name+", semitones up or down (0: as written): ", fmt.Sprintf("%+d", sec.Key))
+		case arrLevel:
+			a.startPrompt("arrlevel", sec.Name+", dB up or down (0: as it is): ", fmt.Sprintf("%+g", sec.Level))
 		}
 	case isRune("+="):
 		step(1)
@@ -293,6 +304,9 @@ func (a *App) arrangeKey(k key) {
 	case isRune("0") && p.row == arrTempo:
 		r, err := set.SetSectionTempo(p.col, 0)
 		a.arranged(r, err, sec.Name+": the set's tempo")
+	case isRune("0") && p.row == arrLevel:
+		r, err := set.SetSectionLevel(p.col, 0)
+		a.arranged(r, err, sec.Name+": its level as it is")
 	case isRune("0") && p.row == arrKey:
 		r, err := set.SetSectionKey(p.col, 0)
 		a.arranged(r, err, sec.Name+": as written")
@@ -370,6 +384,14 @@ func (a *App) arrangeTyped(kind, typed string) {
 			said = name + ": the set's tempo"
 		}
 		a.arranged(r, err, said)
+	case "arrlevel":
+		v, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimSuffix(strings.ToLower(strings.TrimPrefix(typed, "+")), "db")), 64)
+		if err != nil {
+			a.say("a section's level is a number of dB: -6, +2, 0", true)
+			return
+		}
+		r, err := set.SetSectionLevel(i, v)
+		a.arranged(r, err, fmt.Sprintf("%s: %+g dB", name, v))
 	case "arrkey":
 		n, err := strconv.Atoi(strings.TrimPrefix(typed, "+"))
 		if err != nil {

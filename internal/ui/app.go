@@ -1213,7 +1213,7 @@ func (a *App) finishPrompt(kind, name string) {
 		a.packSong(name)
 	case "preset":
 		a.savePreset(name)
-	case "arrbars", "arrtempo", "arrkey", "arrname":
+	case "arrbars", "arrtempo", "arrkey", "arrlevel", "arrname":
 		a.arrangeTyped(kind, name)
 	case "autoadd", "autopoint":
 		a.autoTyped(kind, name)

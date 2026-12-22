@@ -2,7 +2,7 @@
   ▾ Presets                                                                                                 █
     arp-pluck            A plucked arpeggio, sixteen to the bar.                                   ▶ preview█
     bass-acid            An acid line: a saw through a ringing filter that opens and closes by i…  ▶ preview█
-    bass-pluck           A short, plucked bass for busy lines.                                     ▶ preview█
+    bass-pluck           A short, plucked bass for busy lines.                                     ▶ preview│
     bass-reese           A reese: a saw and a square together, with a filter that moves slowly.    ▶ preview│
     bass-sub             A deep, round sub bass: a triangle under a low filter.                    ▶ preview│
     bell-glass           Slow glass bells in a long reverb.                                        ▶ preview│

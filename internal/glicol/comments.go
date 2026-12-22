@@ -49,6 +49,7 @@ const (
 	KindMidiPlay   Kind = "midiplay"    // control.go
 	KindTag        Kind = "tag"         // master.go
 	KindSecKey     Kind = "seckey"      // song.go
+	KindSecLevel   Kind = "seclevel"    // song.go
 	KindLevel      Kind = "level"       // moves.go
 	KindLFO        Kind = "lfo"         // lfo.go
 	KindGain       Kind = "gain"        // gain.go
@@ -92,6 +93,7 @@ var commentKinds = []struct {
 	{KindMidiPlay, midiPlayLine},
 	{KindTag, tagLine},
 	{KindSecKey, secKeyLine},
+	{KindSecLevel, secLevelLine},
 	{KindLevel, levelLine},
 	{KindLFO, lfoLine},
 	{KindGain, gainLine},
@@ -289,7 +291,7 @@ func (s *Set) understood(text string) bool {
 			if s.Hears(c.m[1]) {
 				return true
 			}
-		case KindSecTempo, KindSecKey:
+		case KindSecTempo, KindSecKey, KindSecLevel:
 			if s.Song.Index(c.m[1]) >= 0 {
 				return true
 			}

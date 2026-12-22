@@ -543,8 +543,11 @@ func (f *feed) takeSteps(at int64) {
 }
 
 // lightTol is how far from its step, in frames, a note may fall and still
-// be that step's: Glicol finds a step by whole frames.
-const lightTol = 3
+// be that step's: Glicol finds a step by whole frames, and falls behind one
+// that is no whole frame by some thirty of them over a song. A note that is
+// no step's is played with no level or length of its own, so one missed is
+// heard: too loud. It is a millisecond, a fifth of the closest two steps are.
+const lightTol = engine.SampleRate / 1000
 
 // realBPM is the set's tempo: Glicol's own makes its bar of four beats as
 // long as the set's.
@@ -560,7 +563,7 @@ func (f *feed) realBPM() float64 {
 // (its seq restarted out of step with the clock, or the tempo changed)
 // lights the name.
 func (f *feed) light(cn *engine.ChainNote, chain string, at int64) {
-	f.takeSteps(at)
+	f.takeSteps(at + lightTol) // a note a hair before new code is taken in is the new code's
 	st, ok := f.steps[chain]
 	if !ok || f.sentBPM <= 0 {
 		return

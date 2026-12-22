@@ -218,6 +218,12 @@ const heldBeats = 64
 // section, on its first beat, was not played on its plug-in.
 const noteEarly = SampleRate / 20
 
+// OnTheLine is how close before a bar line a note is on it, in samples:
+// Glicol's steps fall behind a bar line that is no whole frame by some
+// thirty of them over a song (2 ms is said). Such a note is the section's
+// that begins there: neither the last of the one before nor lost.
+const OnTheLine = SampleRate / 500
+
 // playChainNotes puts the chains' notes on the piano roll, and sends them
 // to the outputs (MIDI, OSC) as notes. On the roll a note lasts as long as
 // its synth sounds, up to a bar, and ends where the next note from the same
@@ -226,7 +232,7 @@ const noteEarly = SampleRate / 20
 func (e *Engine) playChainNotes(notes []ChainNote) {
 	spb := 60 / e.bpm * SampleRate
 	for _, cn := range notes {
-		if at := e.samples + int64(cn.Frame); e.gatedAt(cn.Chain, at) && e.gatedAt(cn.Chain, at+noteEarly) {
+		if at := e.samples + int64(cn.Frame); e.gatedAt(cn.Chain, at+OnTheLine) && e.gatedAt(cn.Chain, at+noteEarly) {
 			continue // a song's section leaves its chain out: not played, inside or out
 		}
 		e.emitChainNote(cn, spb)

@@ -113,6 +113,14 @@ type track struct {
 // (mute, unmute, solo) takes 10 ms, so it never clicks.
 const gainSlew = float32(1) / (SampleRate / 100)
 
+// orOne is a level, or 1 where none was said.
+func orOne(v float32) float32 {
+	if v == 0 {
+		return 1
+	}
+	return v
+}
+
 // ramp is the gain i+1 samples after cur, moving toward target at gainSlew.
 func ramp(cur, target float32, i int) float32 {
 	d := float32(i+1) * gainSlew
@@ -239,6 +247,7 @@ type Engine struct {
 	// the tracks a song's section leaves out, and the change to it due at
 	// gateAt (chainfx.go)
 	gate      map[string]bool
+	gateLevel float32                // the section's level, 0 for none yet: 1
 	gates     []gateChange           // to come, in order
 	byHand    []ChainNote            // notes played by hand, for the next block (LiveNote)
 	snapshots map[string]MixSnapshot // mixes kept by name with the song (SetSnapshots)
@@ -915,7 +924,9 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 	clear(filtered)
 	gains[auditionTrack] = gainRamp{1, 1, 0}
 	end := e.samples + int64(n)
+	wasLevel := orOne(e.gateLevel)
 	gated, wasGated, gateFrom := e.gateFor(n)
+	secLevel := orOne(e.gateLevel)
 	for _, t := range e.tracks {
 		if t.id <= 0 {
 			continue
@@ -934,12 +945,24 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 		// then, the glide done in the frames before, so a note on the bar
 		// line (a kick) is neither let through nor softened.
 		at := 0
-		needDown := int(math.Ceil(float64(max(t.gain, t.sendGain) / gainSlew)))
-		needUp := int(math.Ceil(float64(max(to, send) / gainSlew)))
 		var next gateChange
 		if len(e.gates) > 0 {
 			next = e.gates[0]
 		}
+		// the section's level, and the one after's once its glide has to
+		// begin; a bus is sent what the chains are, so it has none itself
+		level, change := secLevel, wasLevel != secLevel
+		if e.buses[t.name] != nil {
+			level = 1
+		} else if need := int(math.Ceil(float64(max(to, send) * max(level, next.level) / gainSlew))); len(e.gates) > 0 && next.level != level && next.at-e.samples < int64(n)+int64(need) {
+			at = int(max(0, next.at-int64(need)-e.samples))
+			level = next.level
+		} else if change {
+			at = max(0, gateFrom-need)
+		}
+		to, send = to*level, send*level
+		needDown := int(math.Ceil(float64(max(t.gain, t.sendGain) / gainSlew)))
+		needUp := int(math.Ceil(float64(max(to, send) / gainSlew)))
 		pending := len(e.gates) > 0 && next.at-e.samples < int64(n)+int64(max(needDown, needUp))
 		switch {
 		case gated[t.name] && pending && !next.silent[t.name]:

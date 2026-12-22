@@ -19,7 +19,7 @@ section chorus 8 bars               (guess: not given)
   parts: bass keys lead
   chords: Dbmaj7 Eb Fm7 Ab          (guess: "hopeful")
   bass rhythm: R _ R _ R _ 5 _      (guess: "drive")
-  keys sound: triangle, mellow, attack 5 ms, decay 900 ms, reverb 25%   (guess: "hopeful")
+  keys sound: triangle, mellow, attack 5 ms, decay 900 ms, reverb 25%, room 50%   (guess: "hopeful")
 
 part bass
   sound: sine, deep, drive 15%      (guess: "deep")
@@ -29,7 +29,7 @@ part bass
   slide: 0.1 beats                  (guess: "late-night drive")
 
 part keys
-  sound: triangle, warm, attack 5 ms, decay 900 ms, reverb 25%          (guess: "soft sad keys")
+  sound: triangle, warm, attack 5 ms, decay 900 ms, reverb 25%, room 50%          (guess: "soft sad keys")
   range: C3 to C5                   (guess: "soft sad keys")
   rhythm: x _ _ _ _ _ x _           (guess: "late-night")
   notes: chords                     (guess: "soft sad keys")

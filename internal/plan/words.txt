@@ -39,7 +39,7 @@ word bright = low cut 150 Hz, high cut 9000 Hz | highs left in, no rumble
 word muffled = high cut 300 Hz | as if from another room
 word deep = low cut 25 Hz, high cut 200 Hz | nothing but the bottom
 word thin = low cut 500 Hz | no body, sits over the rest
-word airy = low cut 1000 Hz, reverb 35% | mostly breath and space
+word airy = low cut 1000 Hz, reverb 35%, room 70% | mostly breath and space
 
 # its edge
 word clean = drive 0% | no distortion
@@ -49,11 +49,11 @@ word squelchy = high cut 700 Hz, resonance 60% | the filter rings, as an acid ba
 
 # its width and space
 word dry = reverb 0%, echo 0% | no space round it
-word close = reverb 8% | a small room
+word close = reverb 8%, room 20% | a small room
 word roomy = reverb 20%, room 50% | a medium room
 word distant = high cut 1800 Hz, reverb 60%, room 90% | far off in a hall
 word dreamy = attack 60 ms, reverb 45%, room 85%, echo 20%, echo time 3/4 beats | soft, with a long tail
-word dubby = echo 40%, echo time 3/4 beats, reverb 15% | repeats that fall behind the beat
+word dubby = echo 40%, echo time 3/4 beats, reverb 15%, room 50% | repeats that fall behind the beat
 word wide = detune 12 cents | two copies a little out of tune, left and right
 word lush = detune 9 cents, reverb 30%, room 70% | wide, with a hall behind
 word glassy = attack 2 ms, decay 1.2 s, low cut 500 Hz, reverb 30%, room 70% | thin, clear, rings on

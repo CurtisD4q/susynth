@@ -32,7 +32,7 @@ import (
 var glicolHas = map[string]string{
 	"lpf": "lpf 1000.0 1.0", "rlpf": "lpf 1000.0 1.0", "nlpf": "lpf 1000.0 1.0", "nrlpf": "lpf 1000.0 1.0",
 	"hpf": "hpf 300.0 1.0", "rhpf": "hpf 300.0 1.0", "nhpf": "hpf 300.0 1.0", "nrhpf": "hpf 300.0 1.0",
-	"level": "mul 0.5", "pan": "pan ~p (with ~p: sig 0.5)", "mono": "mono_sum",
+	"level": "mul 0.5", "mono": "mono_sum",
 }
 
 // notEffects are effects the engine has that a comment cannot name: a
@@ -259,7 +259,12 @@ func (s *Set) mistakes() []Mistake {
 	out = append(out, s.gainMistakes()...)
 	out = append(out, s.scoreMistakes()...)
 	out = append(out, s.timeMistakes()...)
-	for _, u := range s.Plugs { // a voice's words: vowels and voices only
+	for _, u := range s.Plugs { // a tone's words, then a voice's: vowels and voices only
+		if f := strings.Fields(u.Name); u.Tone {
+			if _, err := synth.ParseTone(strings.Join(f[1:], " ")); err != nil {
+				out = append(out, Mistake{u.Line, err.Error()})
+			}
+		}
 		if f := strings.Fields(u.Name); u.Voice && len(f) > 0 {
 			if _, err := synth.ParseVoice(strings.Join(f[1:], " ")); err != nil {
 				out = append(out, Mistake{u.Line, err.Error()})

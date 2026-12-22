@@ -42,11 +42,13 @@ PARTS
     length: 80%                           of the time to the next note, or 1/2 beats
     slide: 0.1 beats                      each note glides from the one before
     level: -2 dB                          against where its job sits in a mix
+  A reverb says its room, and an echo its echo time.
   Steps:  x a hit, X a hard one, o a soft one, _ a rest, - holds the note before,
           or R 3 5 7 8 for that note of the chord.
   notes:  where the notes of a rhythm of x come from: roots, chords, tones,
           arp up, arp down, arp updown; or motif NAME, which has its own rhythm.
-  A drum (kick, snare, hat...) needs a sound and a rhythm, or a drummer.
+  A drum (kick, snare, hat...) needs a sound (a sample, or noise) and a rhythm, or
+  a drummer.
   A part with notes needs a sound, a range, its notes, and how long they last.
   Installed sounds: plugin "Surge XT" preset "Brass", sample 808bd, instrument piano
 

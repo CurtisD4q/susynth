@@ -59,12 +59,13 @@ func TestAltATheArrangementWritesTheSectionLines(t *testing.T) {
 	if a.side != sideArrange || !a.tp.focus {
 		t.Fatalf("the pane: %v %v", a.side, a.tp.focus)
 	}
-	got := paneText(a, 46, 9)
+	got := paneText(a, 46, 10)
 	want := "ARRANGEMENT · 3 sections · 20 bars · 0:39\n" +
 		"       intro  verse  chorus\n" +
 		"bars       4      8       8\n" +
 		"tempo    120    120     132\n" +
 		"key        ·      ·       ·\n" +
+		"level      ·      ·       ·\n" +
 		"drums      ■      ■       ■\n" +
 		"pad        ■      ■       ■\n" +
 		"bass       ·      ■       ■\n\n"
@@ -78,12 +79,12 @@ func TestAltATheArrangementWritesTheSectionLines(t *testing.T) {
 		}
 	}
 	// the bass into the intro: down to its row, Space
-	hit(a, kDown, kDown, kDown, kDown, kDown, ' ')
+	hit(a, kDown, kDown, kDown, kDown, kDown, kDown, ' ')
 	has("a chain in: now every chain", "// section intro 4 bars: all")
 	hit(a, ' ')
 	has("and out again", "// section intro 4 bars: drums pad")
 	// bars, tempo and key, stepped and typed
-	hit(a, kHome, kUp, kUp, kUp, kUp, kUp, '+', '+')
+	hit(a, kHome, kUp, kUp, kUp, kUp, kUp, kUp, '+', '+')
 	has("bars up", "// section intro 6 bars: drums pad")
 	hit(a, kEnter)
 	typeIn(a, "16")
@@ -102,6 +103,11 @@ func TestAltATheArrangementWritesTheSectionLines(t *testing.T) {
 	hit(a, kEnter)
 	typeIn(a, "-2")
 	has("key typed", "// intro key -2")
+	hit(a, kDown, '-', '-')
+	has("level down two", "// intro level -2 dB")
+	hit(a, kEnter)
+	typeIn(a, "+1.5 dB")
+	has("level typed", "// intro level +1.5 dB")
 	if ms := glicol.Mistakes(a.ed.Text()); len(ms) != 0 {
 		t.Fatalf("mistakes: %+v", ms)
 	}
@@ -141,7 +147,7 @@ func TestAltATheArrangementWritesTheSectionLines(t *testing.T) {
 	}
 	// what cannot be: said, and nothing written
 	before := a.ed.Text()
-	hit(a, kHome, kUp, kUp, kUp, kUp, kEnter)
+	hit(a, kHome, kUp, kUp, kUp, kUp, kUp, kEnter)
 	typeIn(a, "0")
 	hit(a, kDown, kEnter)
 	typeIn(a, "9")
