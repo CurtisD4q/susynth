@@ -43,6 +43,13 @@ As the set plays, the code lights up: each
 .B seq
 step turns amber as its note starts (the chain's name, where the step cannot be
 known).
+.PP
+What a set says in comments (its chords, drummer, effects, sends, slides, samples) can be
+changed in panels beside the code or in windows of their own, and a track's notes as steps:
+see
+.B Alt+C
+and the keys after it. A panel keeps nothing: each change is a line of the set, which Ctrl+Z
+takes back.
 .SH COMMANDS
 With no command,
 .B susynth\-glicol
@@ -998,9 +1005,22 @@ change rewrites the seq in the code. e puts the cursor on the chain, and p opens
 .BR "Alt+u, Alt+s, Alt+k" " then a number"
 Mute, solo or silence that track.
 .TP
-.BR "Alt+r" " then 0 to 9"
+.BR "Alt+r" " then 0 to 9, c, s or w"
 What is beside the code: Tracks, the piano roll, the Mixer, the log, Sounds,
-Plug-ins, the arrangement, automation, the MIDI device, or nothing.
+Plug-ins, the arrangement, automation, the MIDI device, or (0) nothing; c the chain
+panel, s the song panel, w the sample panel.
+.TP
+.BR Alt+c ", " Alt+l
+Give what is beside the code the keys (Esc gives them back); show the log there.
+.TP
+.BR Alt+C ", " Alt+N ", " Alt+E ", " Alt+T
+The chain panel, the song panel, the sample panel, and the tools menu (see MAKING A TRACK).
+.TP
+.BR Alt+\- ", " Alt+= ", " Alt+, ", " Alt+.
+The cursor's chain: its level down or up, its filter closed or opened (Alt+< and Alt+> further).
+.TP
+.BR Alt+t ", " Alt+a
+The next colour theme; the next audio output.
 .TP
 .BR Alt+K ", " Alt+A ", " Alt+W
 The MIDI devices (then 1 to 4), the arrangement, automation (see above), each
@@ -1018,9 +1038,10 @@ Run the cursor's chain alone; solo it.
 .BR Alt+X ", " Alt+P
 Export the sound as FLAC, MP3 or WAV; pack the song into one file.
 .TP
-.BR "Alt+v" " then 1 to 4, or 0"
-Open Tracks, the piano roll, the Mixer or the log in a new window, for another
-monitor; 0 opens the code in one, scrolled on its own.
+.BR "Alt+v" " then 1 to 8, or 0"
+Open Tracks, the piano roll, the Mixer, the log, the MIDI device, or the chain, song or
+sample panel in a new window, for another monitor; 0 opens the code in one, scrolled on
+its own.
 .TP
 .B Alt+w
 Write the live moves made since (faders, filters, mutes, the master, plug-in
@@ -1043,8 +1064,8 @@ the old set out over two bars, then stop it.
 Give the mouse back to the terminal, for its own select and copy; again takes
 it back (see THE MOUSE). Settings: Mouse does the same, and the choice is kept.
 .TP
-.B Alt+m
-The pages. The Help page has every key.
+.BR Alt+m ", " Alt+f ", " Alt+b
+The pages; the next page, the page before. The Help page has every key.
 .TP
 .B ^Q
 Quit, asking first if there are unsaved changes.
@@ -1102,6 +1123,12 @@ Beside the set
 .IR song.glicol :
 its mix and kept mixes, plug-in sounds, settings, where you were in it, and the
 editor's undo history. Saved by ^S with the set, never asked.
+.TP
+.I song.sound
+Beside the set too: its mix and plug-in sounds as plain lines, made by
+.B susynth\-glicol convert
+or by keeping a sound. Changed on disk, it and the set itself are taken in while the set is
+open: at once, or after asking when there are edits not saved.
 .TP
 .I ~/.local/share/susynth\-glicol/presets/
 Your presets, each a
@@ -1197,6 +1224,24 @@ Play the running set's MIDI device from a shell (OSC in on):
 susynth\-glicol send /midi/record start
 susynth\-glicol send /midi/note 64 100
 susynth\-glicol send /midi/record stop
+.fi
+.RE
+.PP
+Change the running set as its panels do:
+.PP
+.RS
+.nf
+susynth\-glicol send /chain/bass/gain 4
+susynth\-glicol send /song/chords/chorus Cm D
+.fi
+.RE
+.PP
+Make a set of a MIDI file, and a MIDI file of a set:
+.PP
+.RS
+.nf
+susynth\-glicol import \-o song.glicol song.mid
+susynth\-glicol export \-o song.mid song.glicol
 .fi
 .RE
 .SH SEE ALSO

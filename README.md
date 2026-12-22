@@ -19,6 +19,17 @@ edit as points, a section's own **tempo and key**, **swing and humanise**, each 
 with tags. All of it is written into the set as plain Glicol and comments, so the code is
 still the song, and it still plays on glicol.org.
 
+**Lines that write music:** a set can say its **chords**, and have parts follow them, arpeggiate
+or strum; name **patterns** for its sections; have a **drummer** play in one of thirteen styles;
+**slide** between notes; keep another **time signature**; and give a tune to a **built-in
+singer**. A loop or a take is fitted to the tempo, its hits put on the beat, and **sliced** for
+a chain to play. MIDI files come in and go out.
+
+**Panels for all of it:** a track's notes as **steps** to edit, and a panel each for a **chain**,
+the **song** and its **samples**, with menus, beside the code or in a window of their own. They
+keep nothing of their own: every change is a line of the set, one `^Z` takes it back, and a
+script can make the same change by a message.
+
 **Install:** `curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth-glicol/main/install.sh | sh` (Linux; there are macOS builds too, which are not tested; [more ways below](#install)).
 
 ```
@@ -42,11 +53,11 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 
 * [How it works](#how-it-works)
 * [Install](#install): [prerequisites](#prerequisites), [build from source](#build-from-source), [quick start](#quick-start)
-* [Guide: play live](#guide-play-live): from your first chain to performing a set list, with chords, swing, each note's level, presets, export and packing a song
-* [Mix](#mix): choosing tracks, the Mixer, keeping mixes, live moves and automation as code, built-in effects, send buses, sidechain and ducking, songs in sections, the arrangement, delay compensation
+* [Guide: play live](#guide-play-live): from your first chain to performing a set list, with chords, patterns, slides, the drummer, swing, each note's level, MIDI files, samples and slices, presets, export and packing a song
+* [Mix](#mix): choosing tracks, [a track's notes as steps](#edit-a-tracks-notes-as-steps), the Mixer, keeping mixes, live moves and automation as code, built-in effects, send buses, sidechain and ducking, songs in sections, [the panels](#the-panels), the arrangement, delay compensation
 * [Play by hand](#play-by-hand): the MIDI device, what its keys play, recording takes, how soon a key is heard, pads and faders, scripts
-* [Use more than one monitor](#use-more-than-one-monitor): Tracks, the piano roll, the Mixer or the log in windows of their own
-* [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments
+* [Use more than one monitor](#use-more-than-one-monitor): Tracks, the piano roll, the Mixer, the log, the MIDI device or a panel in windows of their own
+* [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments, the built-in singer
 * [Play with others](#play-with-others): Link, MIDI out and MIDI learn, live audio input and bounces, OSC and scripts
 * [Glicol here](#glicol-here): the language, what differs from glicol.org, samples
 * [Keys](#keys), and [the mouse](#the-mouse): click, drag to select, the wheel, right-click menus
@@ -1160,6 +1171,11 @@ its own:
 Export and `render` play the sections as you hear them, and a song's length is worked out
 with each section's tempo. On glicol.org these are comments, as the sections are.
 
+#### The panels
+
+What the lines of a set say can also be seen and changed in panels beside the code: a chain's,
+the song's and the samples'. `Alt+T` lists them, with the tools.
+
 **The chain panel.** `Alt+C` shows everything about the chain the cursor is in, beside the
 code, and gives it the keys: what plays it, its level, its effects in order, what it sends to
 each bus, what it ducks under, and its arpeggio, strum, chord-following and slide, with its
@@ -1217,7 +1233,9 @@ the music: a set made from a MIDI file (it goes in your sets folder), a song spl
 (with the add-on; they go in your samples folder and are read at once), the set written for
 glicol.org (beside your recordings, as `NAME.web.glicol`), and the chains' levels balanced (in
 the saved set's file, from where the change is taken in). It also lists the panels and their
-keys. Both panels, like the chain panel, open in a window of their own from `Alt+v`.
+keys. Each of the three panels opens in a window of its own from `Alt+v`.
+
+#### The arrangement
 
 **The arrangement.** `Alt+A` shows the song as a grid beside the code and gives it the
 keys: a column for each section, with its bars, tempo and key, and a row for each chain,
@@ -1446,10 +1464,10 @@ With **OSC in** on (Settings), every key of the device can be pressed by a scrip
 
 ## Use more than one monitor
 
-Tracks, the piano roll, the Mixer and the log can each have a window of their own, to put on
-another monitor. Press `Alt+v`, then `1` Tracks, `2` the piano roll, `3` the Mixer, `4` the
-log, `5` the MIDI device, `6` the chain panel, `7` the song panel or `8` the sample panel, and it opens in a new window of your terminal. `Alt+v` then `0` opens the code in a
-window of its own: the set as the editor has it, lit as it plays, scrolled on its own with
+Tracks, the piano roll, the Mixer, the log, the MIDI device and the three panels can each have a
+window of their own, to put on another monitor. Press `Alt+v`, then `1` Tracks, `2` the piano roll, `3` the Mixer, `4` the
+log, `5` the MIDI device, `6` the chain panel, `7` the song panel or `8` the sample panel, and it opens in a new window of your
+terminal. `Alt+v` then `0` opens the code in a window of its own: the set as the editor has it, lit as it plays, scrolled on its own with
 `↑` `↓` `PgUp` `PgDn` `Home` `End`, to watch one part of a long set while you edit another
 (or the whole set on a projector). With the tools in windows, `Alt+r` then `0` leaves just
 the code in the main window, the whole width. Each window shows the susynth-glicol you
@@ -1476,7 +1494,7 @@ in **Viewer terminal** if it runs commands on your computer (`flatpak run APP -e
 
 
 ```
-susynth-glicol view mixer        # or code, tracks, roll, log
+susynth-glicol view mixer        # or code, tracks, roll, log, midi, chain, song, samples
 susynth-glicol view mixer -to 4120   # the susynth-glicol with that process number
 ```
 
@@ -2355,7 +2373,7 @@ halfway, as `Alt+Enter` would):
 ### Libraries
 
 * [Glicol](https://github.com/chaosprint/glicol) 0.13.4 (MIT): the language and its engine, the release glicol.org runs.
-* [wazero](https://github.com/tetratelabs/wazero) v1.11 (Apache-2.0): runs the engine.
+* [wazero](https://github.com/tetratelabs/wazero) v1.12 (Apache-2.0): runs the engine.
 * [goja](https://github.com/dop251/goja) (MIT): runs the JavaScript in `##...#`, with
   dlclark/regexp2 (MIT), go-sourcemap (BSD-2-Clause), google/pprof's profile (Apache-2.0) and
   x/text (BSD-3-Clause).
@@ -2410,7 +2428,11 @@ input queue that only macOS and Windows use), `errcheck`, and `cargo clippy` on 
 Glicol crates. The readers of text and of data from outside have fuzz tests, whose seeds
 run with the ordinary tests: `go test ./internal/glicol -fuzz FuzzReadingAnyText` (and
 `FuzzExplain`), `./internal/music -fuzz FuzzWhatIsTyped`, `./internal/osc -fuzz FuzzParse`,
-`./internal/link -fuzz FuzzDecode`, `./internal/plugin/vst3 -fuzz FuzzParsePreset`.
+`./internal/link -fuzz FuzzDecode`, `./internal/plugin/vst3 -fuzz FuzzParsePreset`,
+`./internal/midi -fuzz FuzzReadSMF`, `./internal/score -fuzz FuzzReadDoc`,
+`./internal/synth -fuzz FuzzSoundFiles`, `./internal/songpack -fuzz FuzzOpen`. Every kind of line a
+set can have says where in the editor it is changed without typing it, or why it is typed
+(`internal/ui/controls.go`), and a test fails for one that does not.
 
 ### Verification status
 
@@ -2420,6 +2442,10 @@ Verified in a sandbox, by tests that run Glicol's real engine:
 * live input through `~input`, and OSC messages setting numbers;
 * mixing a set in with chains of the same name;
 * live moves written and played back;
+* the panels and the steps: each key pressed, and the line it writes read back; the messages
+  that do the same; a set or its sound file changed on disk while it is open;
+* MIDI files in and out, chords, patterns, the drummer, slides, time signatures, slices and
+  hits moved to the beat, by the notes and the sound that come of them;
 * SFZ instruments;
 * notes played by hand on Glicol's synths and on instruments, takes recorded and played,
   a section's tempo and key to the sample, swing, levels and lengths, bounces;
@@ -2467,7 +2493,6 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
   does not play one; slices are heard at the engine's rate only.
 * **Slides, hits moved to the beat and the stem separator** are measured (pitch by time, where
   hits land, stems against the true parts of one song), not judged by ear.
-
 * **From susynth-sonicpi, not here:** Ruby's helpers (`define`, `in_thread`); chords and
   scales are written by `Alt+y`, and `Alt+e` runs the cursor's chain alone.
   Send buses, sidechain, sections, recording and fitting samples are here as comments.
