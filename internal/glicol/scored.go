@@ -86,7 +86,7 @@ func (s *Set) part(name string) (written, error) {
 	if w.synth == "" && (steps == nil || !strings.HasPrefix(name, "~")) {
 		return w, fmt.Errorf("%s", how)
 	}
-	p, err := score.Steps(steps, score.BeatsPerBar/speed)
+	p, err := score.Steps(steps, s.Bar()/speed)
 	if err != nil {
 		return w, err
 	}
@@ -100,11 +100,11 @@ const seqTidy = 32
 
 // writeSeq is p as the nodes that play it: speed, if it is not a bar long,
 // and a seq. It is the one way notes become Glicol. A seq plays one note
-// at a time, so p is one voice.
-func writeSeq(p score.Part) string {
+// at a time, so p is one voice. bar is a bar's beats.
+func writeSeq(p score.Part, bar float64) string {
 	head := ""
-	if p.Beats != score.BeatsPerBar {
-		sp := strconv.FormatFloat(score.BeatsPerBar/p.Beats, 'f', -1, 64)
+	if p.Beats != bar {
+		sp := strconv.FormatFloat(bar/p.Beats, 'f', -1, 64)
 		if !strings.Contains(sp, ".") {
 			sp += ".0"
 		}
@@ -113,7 +113,7 @@ func writeSeq(p score.Part) string {
 	if len(p.Notes) == 0 {
 		return head + "seq _"
 	}
-	bars := p.Beats / score.BeatsPerBar
+	bars := p.Beats / bar
 	steps, at := make([]Step, len(p.Notes)), make([]float64, len(p.Notes))
 	for i, n := range p.Notes {
 		text := n.Ref
@@ -125,7 +125,7 @@ func writeSeq(p score.Part) string {
 	}
 	// the fewest words that have every note at the start of its own, or
 	// sixteenths with the notes placed in them
-	words := max(1, int(math.Round(16*bars)))
+	words := max(1, int(math.Round(4*p.Beats)))
 	for n := 1; n <= int(seqTidy*max(1, bars)); n++ {
 		used := map[int]bool{}
 		if !slices.ContainsFunc(at, func(a float64) bool {
@@ -145,11 +145,11 @@ func writeSeq(p score.Part) string {
 
 // writeSped is writeSeq with its speed said even when it is 1: a seq that
 // had another keeps it in Glicol when the speed node before it goes.
-func writeSped(p score.Part) string {
-	if p.Beats == score.BeatsPerBar {
-		return "speed 1.0 >> " + writeSeq(p)
+func writeSped(p score.Part, bar float64) string {
+	if p.Beats == bar {
+		return "speed 1.0 >> " + writeSeq(p, bar)
 	}
-	return writeSeq(p)
+	return writeSeq(p, bar)
 }
 
 var scoredName = regexp.MustCompile(`^~([a-z][a-z0-9_]*?)__s[0-9]+v[0-9]+$`)
@@ -215,11 +215,26 @@ func (s *Set) playIn(name string, w written, section string, bpm float64) (score
 	if err != nil {
 		return w.part, err
 	}
+	for _, n := range p.Notes {
+		if n.Voice > 0 && n.Ref != "" {
+			return w.part, fmt.Errorf("a chord's notes are numbers")
+		}
+	}
 	if w.synth == "" {
 		if p.Voices() > 1 {
 			return w.part, fmt.Errorf("it has no synth of its own, so it plays one note at a time")
 		}
 		p = struck(p)
+	}
+	// Glicol's own drums have no pitch, and a low note strikes them softly:
+	// they are struck by the note the chain is written with
+	if node, _, _ := strings.Cut(w.synth, " "); node == "bd" || node == "sn" || node == "hh" {
+		p.Notes = slices.Clone(p.Notes)
+		for i := range p.Notes {
+			if len(w.part.Notes) > 0 && w.part.Notes[0].Ref == "" {
+				p.Notes[i].Pitch = w.part.Notes[0].Pitch
+			}
+		}
 	}
 	// drums stay as they are in a section's key: moved back by what Keyed
 	// will move them, where it will
@@ -324,13 +339,13 @@ func ScoreFor(code, section string, bpm, at float64, was *Scored, now float64) *
 		sc.part = p.Turned(at - sc.born)
 		line := name + ": "
 		if n == 1 {
-			line += writeSped(sc.part.Voice(0))
+			line += writeSped(sc.part.Voice(0), s.Bar())
 			if w.synth != "" {
 				line += " >> " + w.synth
 			}
 		} else {
 			for v, nm := range sc.names {
-				added = append(added, nm+": "+writeSped(sc.part.Voice(v))+" >> "+w.synth)
+				added = append(added, nm+": "+writeSped(sc.part.Voice(v), s.Bar())+" >> "+w.synth)
 				if v > 0 {
 					line += " >> add "
 				}
@@ -425,7 +440,7 @@ func (c *Scored) Steps(bpm float64) map[string]Steps {
 		if strings.HasPrefix(name, "~") {
 			continue // not heard by itself: what it strikes has its steps
 		}
-		st := Steps{Name: all[name].Name, Speed: score.BeatsPerBar / sc.part.Beats, Fresh: sc.fresh + 1}
+		st := Steps{Name: all[name].Name, Speed: s.Bar() / sc.part.Beats, Fresh: sc.fresh + 1}
 		vel, length, g := s.Vels[name], s.Lens[name], s.GrooveOf(name)
 		for v, on := range sc.names {
 			q, ok := seqs[on]
@@ -516,7 +531,7 @@ func (s *Set) scoreMistakes() []Mistake {
 				known++
 			}
 		}
-		about := r.Kind == score.KindPattern || r.Kind == score.KindChords || r.Kind == score.KindDrummer || known > 0
+		about := r.Kind == score.KindPattern || r.Kind == score.KindAbout || r.Kind == score.KindChords || r.Kind == score.KindDrummer || known > 0
 		if !about || r.Kind == score.KindSings && !s.sings(r.Names[0]) {
 			continue
 		}
@@ -525,6 +540,12 @@ func (s *Set) scoreMistakes() []Mistake {
 		}
 		if r.Err != "" {
 			say(r.Line, "// %s is not read: %s", r.Text, r.Err)
+			continue
+		}
+		if r.Kind == score.KindAbout {
+			if _, ok := s.Score.Pattern(r.Names[0]); !ok {
+				say(r.Line, "// %s: there is no pattern called %s", r.Text, r.Names[0])
+			}
 			continue
 		}
 		if r.Kind != score.KindPattern && r.Kind != score.KindChords {

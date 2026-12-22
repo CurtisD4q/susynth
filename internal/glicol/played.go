@@ -51,17 +51,17 @@ type HandNote struct {
 	Note, Velocity int
 }
 
-// TakeSteps is how many steps a bar of a take has: sixteenths.
+// TakeSteps is how many steps a bar of a take has in 4/4: sixteenths.
 const TakeSteps = 16
 
 // MaxTakeBars is the most bars a take has.
 const MaxTakeBars = 8
 
-// TakeBars is how many bars a take of so many beats is written as: 1, 2,
+// TakeBars is how many bars, of bar beats, a take of so many beats is written as: 1, 2,
 // 4 or 8, the least that holds it.
-func TakeBars(beats float64) int {
+func TakeBars(beats, bar float64) int {
 	bars := 1
-	for bars < MaxTakeBars && float64(bars*4) < beats-0.125 {
+	for bars < MaxTakeBars && float64(bars)*bar < beats-0.125 {
 		bars *= 2
 	}
 	return bars
@@ -82,8 +82,8 @@ const voiceSep = " | "
 // no two notes on a step is one seq, as it always was. lost says how many
 // notes went: a note played twice on a step, and those past a chord of
 // TakeVoices.
-func TakeSeq(notes []HandNote, bars int) (code string, vel []int, lost int) {
-	steps := TakeSteps * bars
+func TakeSeq(notes []HandNote, bars int, bar float64) (code string, vel []int, lost int) {
+	steps := int(math.Round(4*bar)) * bars
 	at := make([][]*HandNote, steps)
 	voices := 1
 	for i := range notes {

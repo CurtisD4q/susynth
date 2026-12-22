@@ -715,6 +715,7 @@ var helpLines = []helpLine{
 	{key: "// midi cc 74 sets ~cut 200 4000", text: "a knob on the MIDI input moves a number in the code (also: // midi note 36 next section · toggles CHAIN · hold)"},
 	{key: "// link bpm 128", text: "the Link session's tempo for everyone, when the set runs; // bpm link: the set plays at the session's tempo"},
 	{key: "// section verse 8 bars: drums bass", text: "a song: its sections play in turn, each with the chains it names (all: every one), the rest silent; // song repeat goes round again"},
+	{key: "// time 3/4", text: "the set's time signature (4/4 if none): a seq, a section and the chords go by bars of that many beats"},
 	{key: "// chords Gm Eb Cm D", text: "the set's chords, a bar each ([Gm F] shares one, Gm*2 lasts two), for the parts that follow them; // chorus chords Bb F is a section's own"},
 	{key: "// bass follows roots", text: "the chain's rhythm on each chord's root; follows chords plays the whole chord, follows tones the nearest of its notes"},
 	{key: "// keys arp up 16ths 2 octaves", text: "the chords a note at a time: up, down or updown, in 4ths, 8ths, 16ths, 32nds or triplets, or the chain's own rhythm"},

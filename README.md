@@ -380,6 +380,37 @@ as the note's velocity and the length as how long the key is held; Glicol's own 
 are turned to the level, and faded at the note's end. A key is held for as long as its
 length says, up to 64 beats, so a long piano note rings on.
 
+**From and to other music software.** `susynth-glicol import song.mid -o song.glicol` makes a
+set of a MIDI file, from FL Studio, GarageBand or anything else that writes one. It is written
+to be worked on: notes are put on a grid, what a part repeats becomes a `// pattern`, bars that
+go the same way are a `// section`, and the chords are named. Drums become chains of their own
+(kick, snare, hat…), and each part gets a sound for its instrument: a sampled one if it is
+installed, or Glicol's. `susynth-glicol export set.glicol -o song.mid` goes the other way.
+
+Between the two is a **score file** (`-o song.score`, for either command): the song in plain
+lines that belong to no language, for any program to read or write.
+
+```
+score 1
+bpm 96
+time 4/4
+part keys: instrument 1
+part kick: drum 36
+section a 8 bars: keys kick
+a chords Am F C G
+pattern keys_1 4 bars: 57+60+64 53+57+60 55+60+64 55+59+62
+pattern keys_1 vel 74
+pattern keys_1 len 3.75
+keys in all: keys_1
+kick in a: 36 _ _ 36 _ _ 36 _
+```
+
+`instrument` and `drum` are General MIDI's numbers. The lines from `section` on are those a set
+has as comments, and a set can have them all: `60+64+67` is a chord, `pattern NAME vel` how hard
+each note is played in turn (1 to 127) and `len` how many beats it is held. Steps share a
+pattern's bars out evenly. `import` says how far it moved the notes to put them on the grid; a
+change of time signature within a song is not kept. Neither command writes over a file.
+
 **From a shell.** `susynth-glicol guide` prints the whole way of making a song without the
 editor: the steps, the lines a set can have, and what trips people up. Three commands do the
 work that used to need a script:
@@ -458,6 +489,14 @@ lead: seq 74 _ _ _ >> squsynth 0.01 0.2 >> mul 0.1
 | `// lead in chorus: hook, up 12, double speed` | what a chain plays in a section (several, or `all`): a pattern or notes, or its own; `up` and `down` in semitones; `double speed`, `half speed` or `speed 1.5` |
 | `// drummer drill, busy 0.6, fill every 8` | a part for every drum of the set: see below |
 | `// hook sings ah ee - oh` | a vowel for each note of a chain that plays the built-in voice; `-` holds the one before |
+
+**Time signature.** `// time 3/4` puts the whole set in three: a bar is three beats, so
+`seq 60 _ 60` is one beat a step, sections are bars of three, and chords, patterns, the
+drummer, the bar counter, takes and MIDI export follow. Any time from 1 to 16 over 2, 4, 8 or
+16 will do, up to 8 beats a bar (`6/8`, `5/4`, `7/8`). The tempo counts quarter notes. Glicol
+itself knows bars of four beats alone, so it is given a tempo that makes its bar as long as
+yours: a node that counts in milliseconds or Hz is as you wrote it. Changed as it plays, the set
+begins afresh on the next bar line. Sharing time over Link, set **Link bar length** to match.
 
 **The drummer.** `// drummer STYLE` writes the drums: `afrobeats`, `boombap`, `dnb`, `drill`,
 `funk`, `garage`, `halftime`, `house`, `lofi`, `reggaeton`, `rock`, `techno` or `trap`.

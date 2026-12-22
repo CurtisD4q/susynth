@@ -211,7 +211,7 @@ func (s *Set) grooveMistakes() []Mistake {
 	}
 	// a swing a seq cannot be given: its bar does not come round on the beat swung
 	for _, q := range s.seqs() {
-		if g := s.GrooveOf(q.chain); g.Swing > MinSwing && !q.swings(g) {
+		if g := s.GrooveOf(q.chain); g.Swing > MinSwing && !q.swings(g, s.Bar()) {
 			line := q.line
 			for _, c := range s.Said(KindSwing) {
 				if c.m[1] == q.chain {
@@ -238,11 +238,11 @@ type seqNode struct {
 
 // swings reports whether the seq can be swung by g: it goes round in a
 // whole number of the pairs of notes swung.
-func (q seqNode) swings(g Groove) bool {
+func (q seqNode) swings(g Groove, bar float64) bool {
 	if q.speed <= 0 || !q.whole || len(q.words) == 0 {
 		return false
 	}
-	pairs := float64(g.Unit) / 2 / q.speed // in one time round
+	pairs := float64(g.Unit) / 2 * bar / 4 / q.speed // in one time round
 	return pairs >= 1-1e-9 && math.Abs(pairs-math.Round(pairs)) < 1e-9
 }
 
@@ -316,11 +316,11 @@ func chance(chain string, note int, purpose string) float64 {
 func (s *Set) moved(q seqNode, bpm float64) []float64 {
 	g := s.GrooveOf(q.chain)
 	out := make([]float64, len(q.steps))
-	swing := g.Swing > MinSwing && q.swings(g)
+	swing := g.Swing > MinSwing && q.swings(g, s.Bar())
 	for i, st := range q.steps {
 		t := st.At
 		if swing {
-			pair := 2 / float64(g.Unit) * q.speed // of the time round
+			pair := 2 / float64(g.Unit) * 4 / s.Bar() * q.speed // of the time round
 			x := t / pair
 			n := math.Floor(x)
 			f, share := x-n, g.Swing/100

@@ -92,6 +92,21 @@ var styles = map[string]style{
 	},
 }
 
+// in is the beat in the time of sc. The styles are in 4/4: in three it is
+// a kick on the one and the snare on the rest, and in six two beats of
+// three; in any other time the style's own bar is cut or goes round.
+func (st style) in(sc Score) style {
+	if sc.bar() != 3 {
+		return st
+	}
+	beat := map[string]string{"kick": "X...........", "snare": "....x...x...", "hat": "x.x.x.x.x.x."}
+	if sc.Den == 8 {
+		beat = map[string]string{"kick": "X...........", "snare": "......X.....", "hat": "x.x.x.x.x.x."}
+	}
+	more := map[string]string{"kick": ".......6..5.", "snare": ".........7.6", "hat": ".6.7.6.7.6.6", "open": "..........6.", "perc": "...5....6..."}
+	return style{beat, more}
+}
+
 // Styles are the beats a drummer knows, in the order of the alphabet.
 func Styles() []string {
 	var out []string
@@ -210,8 +225,9 @@ func chance(words ...any) float64 {
 }
 
 // drumPart is what the drummer has role play, at pitch.
-func (r Rule) drumPart(role string, pitch int) Part {
-	st := styles[r.How]
+func (r Rule) drumPart(role string, pitch int, sc Score) Part {
+	st := styles[r.How].in(sc)
+	steps := int(math.Round(sc.bar() * 4))
 	bars := 4
 	if r.Fill > 0 {
 		bars = r.Fill
@@ -219,7 +235,7 @@ func (r Rule) drumPart(role string, pitch int) Part {
 			bars *= 2
 		}
 	}
-	p := Part{Beats: float64(bars) * BeatsPerBar}
+	p := Part{Beats: float64(bars) * sc.bar()}
 	hit := func(at, level float64) {
 		p.Notes = append(p.Notes, Note{At: at, Pitch: pitch, Level: math.Round(level*100) / 100, Hit: len(p.Notes)})
 	}
@@ -233,18 +249,18 @@ func (r Rule) drumPart(role string, pitch int) Part {
 		if len(more) > 0 {
 			extra = more[b%len(more)]
 		}
-		for i := range 16 {
-			at := float64(b*16+i) / 4
-			if fill && i >= 8 {
-				r.fill(role, b, i, hit, at)
+		for i := range steps {
+			at := float64(b*steps+i) / 4
+			if fill && i >= steps-8 {
+				r.fill(role, b, i-(steps-8), hit, at)
 				continue
 			}
 			var c, x byte = '.', '.'
 			if row != "" {
-				c = row[i]
+				c = row[i%len(row)]
 			}
 			if extra != "" {
-				x = extra[i]
+				x = extra[i%len(extra)]
 			}
 			switch {
 			case c == 'X':
@@ -271,13 +287,17 @@ func (r Rule) drumPart(role string, pitch int) Part {
 
 // fill is the second half of a bar with a fill in it: the snare rises to
 // the next bar, the hats make room, and the kick holds the beat.
-func (r Rule) fill(role string, bar, i int, hit func(at, level float64), at float64) {
-	k := i - 8 // from 0 to 7
+func (r Rule) fill(role string, bar, k int, hit func(at, level float64), at float64) {
+	// k is which of the bar's last eight sixteenths, from 0; a bar shorter
+	// than that has the last of them
+	if k < 0 {
+		return
+	}
 	rise := 0.5 + 0.5*float64(k)/7
 	switch role {
 	case "snare":
 		switch {
-		case k%2 == 0 || k >= 4 || chance("fill", bar, i) < r.Busy:
+		case k%2 == 0 || k >= 4 || chance("fill", bar, k+8) < r.Busy:
 			hit(at, rise)
 			if k >= 6 && r.Busy >= 0.7 {
 				hit(at+0.125, rise*0.8)
@@ -288,7 +308,7 @@ func (r Rule) fill(role string, bar, i int, hit func(at, level float64), at floa
 			hit(at, 0.9)
 		}
 	case "perc":
-		if k%2 == 1 && chance("fill perc", bar, i) < r.Busy {
+		if k%2 == 1 && chance("fill perc", bar, k+8) < r.Busy {
 			hit(at, rise*0.8)
 		}
 	case "open":
@@ -300,11 +320,11 @@ func (r Rule) fill(role string, bar, i int, hit func(at, level float64), at floa
 
 // drummed is what the drummer has the part called name play, whose own
 // notes say what pitch it is played at.
-func (r Rule) drummed(own Part, role string) (Part, error) {
+func (r Rule) drummed(own Part, role string, sc Score) (Part, error) {
 	if role == kitRole {
 		out := Part{}
 		for _, x := range Roles {
-			p := r.drumPart(x.Name, x.GM)
+			p := r.drumPart(x.Name, x.GM, sc)
 			out.Beats = p.Beats
 			out.Notes = append(out.Notes, p.Notes...)
 		}
@@ -328,5 +348,5 @@ func (r Rule) drummed(own Part, role string) (Part, error) {
 			pitch = max(pitch, n.Pitch)
 		}
 	}
-	return r.drumPart(role, pitch), nil
+	return r.drumPart(role, pitch, sc), nil
 }

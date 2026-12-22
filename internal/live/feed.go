@@ -45,6 +45,7 @@ type feed struct {
 	samples  []sample          // the samples it names
 	order    []string
 	bpm      float64
+	bar      float64 // a bar's beats: bpm is Glicol's, which makes its bar of four that long
 	sentBPM  float64
 	waitBar  bool
 	sentBar  bool
@@ -215,9 +216,9 @@ func (f *feed) close() {
 	f.mu.Unlock()
 }
 
-func (f *feed) setBPM(bpm float64) {
+func (f *feed) setBPM(bpm, bar float64) {
 	f.mu.Lock()
-	f.bpm = bpm
+	f.bpm, f.bar = bpm*4/bar, bar
 	f.mu.Unlock()
 }
 
@@ -232,12 +233,20 @@ func (f *feed) setWaitBar(wait bool) {
 // run is the run the code came from, for lighting it as it plays.
 // parts is the code as each engine is to have it (glicol.Split).
 func (f *feed) setCodeRenaming(code *glicol.Scored, parts []string, samples []sample, rename map[string]string, run int, back *glicoljs.Map) {
-	order := glicol.Heard(code.Code)
+	f.setOrder(code.Code)
+	f.mu.Lock()
+	f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = code, parts, samples, rename, run, back
+	f.mu.Unlock()
+}
+
+// setOrder has the tracks in the order code has its chains.
+func (f *feed) setOrder(code string) {
+	order := glicol.Heard(code)
 	for i, n := range order {
 		order[i] = trackName(n)
 	}
 	f.mu.Lock()
-	f.code, f.parts, f.order, f.samples, f.rename, f.codeRun, f.back = code, parts, order, samples, rename, run, back
+	f.order = order
 	f.mu.Unlock()
 }
 
@@ -255,6 +264,7 @@ func trackName(chain string) string {
 type restart struct {
 	at      int64
 	bpm     float64
+	bar     float64 // a bar's beats
 	code    *glicol.Scored
 	parts   []string
 	samples []sample
@@ -402,7 +412,7 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 			}
 			lead = k
 		}
-		f.clear, f.bpm, f.barOnce = true, r.bpm, false
+		f.clear, f.bpm, f.bar, f.barOnce = true, r.bpm*4/r.bar, r.bar, false
 		f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = r.code, r.parts, r.samples, nil, r.run, r.back
 	}
 	err := f.prepare()
@@ -561,7 +571,11 @@ func (f *feed) light(cn *engine.ChainNote, chain string, at int64) {
 				}
 				cn.Word = step.Word
 				if step.Beats > 0 {
-					cn.Length = step.Beats * 60 / f.sentBPM
+					bar := f.bar
+					if bar <= 0 {
+						bar = engine.BeatsPerCycle
+					}
+					cn.Length = step.Beats * 60 / (f.sentBPM * bar / 4)
 					cn.Gate = cn.Length
 				}
 			}

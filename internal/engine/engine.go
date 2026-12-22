@@ -28,7 +28,8 @@ import (
 const (
 	// SampleRate is fixed so recordings and offline renders are reproducible.
 	SampleRate = 48000
-	// BeatsPerCycle is the bar length used by the display and MIDI clock.
+	// BeatsPerCycle is a bar's beats in 4/4, which a set is in unless it
+	// says another time (SetTime).
 	BeatsPerCycle = 4
 	// StepCells is the width of the step display (one bar).
 	StepCells = 16
@@ -131,6 +132,7 @@ type Engine struct {
 	anchorBeat float64 // beats since play at anchorS
 	queue      []Hit
 	tracks     map[string]*track
+	num, den   int                 // the time signature; 0: 4/4 (SetTime)
 	trims      map[string]float32  // each track's // CHAIN gain, as a factor (SetTrims)
 	startMix   map[string]TrackMix // where a song's tracks begin in the mix (startmix.go)
 	roll       []RollNote          // recent notes for the piano roll
@@ -303,7 +305,7 @@ func (e *Engine) NextBar(minAhead float64) float64 {
 		minAhead = 0
 	}
 	beat := e.beatAt(e.samples)
-	bar := float64(BeatsPerCycle)
+	bar := e.bar()
 	n := math.Floor(beat/bar) + 1
 	for step := 0; step < 8; step++ {
 		t := float64(e.sampleAtBeat((n+float64(step))*bar)) / SampleRate
@@ -854,7 +856,7 @@ func (e *Engine) clock(n int) {
 		}
 		e.lastClock = k
 		abs := e.sampleAtBeat(float64(k) / 24)
-		if e.startPending && k%(24*BeatsPerCycle) == 0 {
+		if e.startPending && k%int64(24*e.bar()) == 0 {
 			e.startPending = false
 			e.emit(Event{Kind: KindStart, At: e.wallAt(abs)})
 		}
@@ -1099,7 +1101,7 @@ func (e *Engine) mixVoices(mix []float32, n int) {
 
 // barSamples is one bar at the current tempo.
 func (e *Engine) barSamples() int64 {
-	return int64(float64(BeatsPerCycle) * 60 / e.bpm * SampleRate)
+	return int64(e.bar() * 60 / e.bpm * SampleRate)
 }
 
 // prune drops old step history and finished tracks that have gone quiet.
@@ -1196,6 +1198,7 @@ type View struct {
 	BPM         float64
 	Cycle       int64 // bar number from 0
 	Beat        int   // 1..4
+	Beats       int   // how many of them a bar has
 	Phase       float64
 	Tracks      []TrackView
 	// Loudness is how loud the last three seconds of the output were, in
@@ -1230,10 +1233,12 @@ func (e *Engine) Snapshot() View {
 	if !e.playing || beat < 0 {
 		beat = 0
 	}
-	v.Cycle = int64(beat / BeatsPerCycle)
-	v.Phase = beat/BeatsPerCycle - float64(v.Cycle)
-	v.Beat = int(v.Phase*BeatsPerCycle) + 1
-	barStart := float64(v.Cycle) * BeatsPerCycle
+	bar := e.bar()
+	v.Beats = e.counts()
+	v.Cycle = int64(beat / bar)
+	v.Phase = beat/bar - float64(v.Cycle)
+	v.Beat = int(v.Phase*float64(v.Beats)) + 1
+	barStart := float64(v.Cycle) * bar
 	var list []*track
 	for _, t := range e.tracks {
 		recent := t.lastHit >= 0 && heard-t.lastHit < e.barSamples()
@@ -1282,7 +1287,7 @@ func (e *Engine) Snapshot() View {
 		for _, s := range t.hist {
 			// a hit a sample or two before its step (Glicol's steps are
 			// whole samples, the tempo's beat is not) is in that step
-			cell := int((e.beatAt(s.at)-barStart)/BeatsPerCycle*StepCells + 0.02)
+			cell := int((e.beatAt(s.at)-barStart)/bar*StepCells + 0.02)
 			if cell >= 0 && cell < StepCells {
 				tv.Steps[cell] = StepCell{On: true, Label: s.label}
 			}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/midi"
 	"github.com/susynth/susynth-glicol/internal/paths"
@@ -174,7 +175,8 @@ func (a *App) exportMIDI(seconds int) {
 			path := filepath.Join(paths.RecordingsDir(), "set-"+time.Now().Format("20060102-150405")+".mid")
 			f, err := os.Create(path)
 			if err == nil {
-				err = midi.WriteSMF(f, bpm, names, notes)
+				num, den := glicol.TimeOf(code)
+				err = midi.WriteSMF(f, bpm, num, den, names, notes)
 				if cerr := f.Close(); err == nil {
 					err = cerr
 				}

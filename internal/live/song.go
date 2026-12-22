@@ -4,7 +4,6 @@ import (
 	"errors"
 	"math"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/glicoljs"
 )
@@ -67,7 +66,7 @@ func because(why string) string {
 // notes moved, then the set's swing and humanise at that tempo.
 func (g *given) variant(key int, bpm float64) string {
 	code, _ := glicol.Keyed(g.scored.Code, key)
-	code, _ = glicol.Voiced(glicol.Grooved(code, bpm), g.voices, g.buses)
+	code, _ = glicol.Voiced(glicol.Grooved(code, glicol.GlicolBPM(g.code, bpm)), g.voices, g.buses)
 	return code
 }
 
@@ -144,7 +143,7 @@ func (s *Seq) giveSection(next int, end float64) {
 	code := g.variant(key, bpm)
 	parts, _ := glicol.Split(code, have, home)
 	at := s.Eng.SampleAtBeat(end)
-	s.feed.restartOn(&restart{at: at, bpm: bpm, code: g.scored, parts: parts, samples: g.samples, run: id, back: g.back})
+	s.feed.restartOn(&restart{at: at, bpm: bpm, bar: s.Eng.Bar(), code: g.scored, parts: parts, samples: g.samples, run: id, back: g.back})
 	s.Eng.SetBPMAt(at, bpm)
 }
 
@@ -224,7 +223,7 @@ func (s *Seq) useSong(code string, at, base float64, own bool) {
 		s.Eng.SilenceFrom(s.Eng.SampleAtBeat(at), song.Silenced(i, code))
 	} else {
 		st.cur, st.planned, st.started = -1, false, false
-		st.startBeat = math.Ceil(at/engine.BeatsPerCycle-0.05) * engine.BeatsPerCycle // a hair past a bar line is that bar
+		st.startBeat = math.Ceil(at/s.Eng.Bar()-0.05) * s.Eng.Bar() // a hair past a bar line is that bar
 		// its first section's chains alone from the start, from the first
 		// frame of the first block, before the song is stepped
 		s.Eng.SilenceFrom(s.Eng.SampleAtBeat(st.startBeat), song.Silenced(0, code))
@@ -272,9 +271,9 @@ func (s *Seq) stepSong() {
 			st.cur, st.start, st.planned = st.planIdx, st.planBeat, false
 		}
 	case !st.planned:
-		end := st.start + float64(st.song.Sections[st.cur].Bars*engine.BeatsPerCycle)
+		end := st.start + float64(st.song.Sections[st.cur].Bars)*s.Eng.Bar()
 		if st.ask >= 0 && st.askAtBar {
-			end = math.Ceil((now+0.05)/engine.BeatsPerCycle) * engine.BeatsPerCycle
+			end = math.Ceil((now+0.05)/s.Eng.Bar()) * s.Eng.Bar()
 		}
 		if end-now <= songLook {
 			next := st.cur + 1

@@ -6,7 +6,10 @@ package glicol
 import (
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+
+	"github.com/susynth/susynth-glicol/internal/score"
 )
 
 // A chain begins on a line that opens with its name and a colon:
@@ -70,6 +73,47 @@ func stripComment(line string) string {
 
 // Glicol's language has no word for the tempo, so a set says it in a
 // comment: "// bpm 140".
+// timeLine is the time signature of the whole set: // time 3/4.
+var timeLine = regexp.MustCompile(`^\s*//\s*time\s+([0-9]+)/([0-9]+)\s*$`)
+
+func (s *Set) readTime() {
+	s.Num, s.Den = 4, 4
+	for _, c := range s.Said(KindTime) {
+		num, _ := strconv.Atoi(c.m[1])
+		den, _ := strconv.Atoi(c.m[2])
+		if score.GoodTime(num, den) == nil {
+			s.Num, s.Den = num, den
+		}
+	}
+	s.Score.Num, s.Score.Den = s.Num, s.Den
+	s.Song.Bar = s.Bar()
+}
+
+// Bar is how many beats (quarter notes) a bar of the set has.
+func (s *Set) Bar() float64 { return score.BarBeats(s.Num, s.Den) }
+
+// TimeOf is the time signature of code.
+func TimeOf(code string) (num, den int) { s := Parse(code); return s.Num, s.Den }
+
+// GlicolBPM is the tempo Glicol is given for code to play at bpm. Glicol
+// knows bars of four beats alone, and times all it plays by them; in 3/4 it
+// is given a tempo that makes its bar three beats long.
+func GlicolBPM(code string, bpm float64) float64 { return bpm * 4 / Parse(code).Bar() }
+
+func (s *Set) timeMistakes() []Mistake {
+	var out []Mistake
+	for i, c := range s.Said(KindTime) {
+		num, _ := strconv.Atoi(c.m[1])
+		den, _ := strconv.Atoi(c.m[2])
+		if err := score.GoodTime(num, den); err != nil {
+			out = append(out, Mistake{c.Line, "// " + c.Text + ": " + err.Error()})
+		} else if i > 0 {
+			out = append(out, Mistake{c.Line, "// " + c.Text + ": the set has its time signature already; the last is the one"})
+		}
+	}
+	return out
+}
+
 var bpmLine = regexp.MustCompile(`^\s*//\s*bpm:?\s*([0-9]+(?:\.[0-9]+)?)\s*$`)
 
 // The tempos a set can ask for.

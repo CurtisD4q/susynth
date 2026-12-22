@@ -55,7 +55,7 @@ func TestSMFIsWellFormed(t *testing.T) {
 		t.Errorf("second drum hit should be on beat 1, got %v", notes[1].Start)
 	}
 	var buf bytes.Buffer
-	if err := WriteSMF(&buf, 90, names, notes); err != nil {
+	if err := WriteSMF(&buf, 90, 4, 4, names, notes); err != nil {
 		t.Fatal(err)
 	}
 	b := buf.Bytes()

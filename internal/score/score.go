@@ -79,7 +79,7 @@ type Part struct {
 	Notes []Note
 }
 
-// BeatsPerBar is a bar's beats, and MaxBars the longest a part goes before
+// BeatsPerBar is a bar's beats in 4/4, and MaxBars the longest a part goes before
 // it comes round.
 const (
 	BeatsPerBar = 4
@@ -196,9 +196,10 @@ func (p Part) Moved(semitones int) (Part, error) {
 
 // Steps reads notes written as steps, as a pattern's are: words that share
 // beats out between them, each a note's number, _ for a rest, or several
-// with no space (60_62, _60) that share the word's time.
+// with no space (60_62, _60) that share the word's time; 60+64+67 is a chord.
 func Steps(words []string, beats float64) (Part, error) {
 	p := Part{Beats: beats}
+	hit := 0
 	for i, w := range words {
 		cells, err := cells(w)
 		if err != nil {
@@ -208,13 +209,16 @@ func Steps(words []string, beats float64) (Part, error) {
 			if c == "_" {
 				continue
 			}
-			n := Note{At: (float64(i) + float64(j)/float64(len(cells))) / float64(len(words)) * beats, Hit: len(p.Notes)}
-			if strings.HasPrefix(c, "~") {
-				n.Ref = c
-			} else if _, err := fmt.Sscanf(c, "%d", &n.Pitch); err != nil || n.Pitch < 1 || n.Pitch > 127 {
-				return p, fmt.Errorf("%s is not a note (a number from 1 to 127)", c)
+			for v, one := range strings.Split(c, "+") { // 60+64+67: a chord
+				n := Note{At: (float64(i) + float64(j)/float64(len(cells))) / float64(len(words)) * beats, Hit: hit, Voice: v}
+				if strings.HasPrefix(one, "~") {
+					n.Ref = one
+				} else if _, err := fmt.Sscanf(one, "%d", &n.Pitch); err != nil || n.Pitch < 1 || n.Pitch > 127 {
+					return p, fmt.Errorf("%s is not a note (a number from 1 to 127)", one)
+				}
+				p.Notes = append(p.Notes, n)
 			}
-			p.Notes = append(p.Notes, n)
+			hit++
 		}
 	}
 	return p, nil
@@ -229,14 +233,36 @@ func cells(w string) ([]string, error) {
 		case w[i] == '~' && j < len(w) && w[j] >= 'a' && w[j] <= 'z':
 			j++
 		case w[i] >= '0' && w[i] <= '9':
-			for j < len(w) && w[j] >= '0' && w[j] <= '9' {
+			for j < len(w) && (w[j] >= '0' && w[j] <= '9' || w[j] == '+' && j+1 < len(w) && w[j+1] >= '0' && w[j+1] <= '9') {
 				j++
 			}
 		default:
-			return nil, fmt.Errorf("%s is not a step (a note's number, _ for a rest, or 60_62 for two in one step)", w)
+			return nil, fmt.Errorf("%s is not a step (a note's number, _ for a rest, 60_62 for two in one step, or 60+64+67 for a chord)", w)
 		}
 		out = append(out, w[i:j])
 		i = j
 	}
 	return out, nil
+}
+
+// spread is p with a voice for each note that sounds while others do: a
+// note struck while one before it is held does not cut it short. Only
+// notes said to be held (Len) hold a voice.
+func (p Part) spread() Part {
+	const most = 8
+	var free []float64 // when each voice is free
+	notes := p.Notes
+	sort.SliceStable(notes, func(i, j int) bool { return notes[i].At < notes[j].At })
+	for i := range notes {
+		n := &notes[i]
+		v := 0
+		for v < len(free) && free[v] > n.At+1e-6 && v < most-1 {
+			v++
+		}
+		if v == len(free) {
+			free = append(free, 0)
+		}
+		n.Voice, free[v] = v, n.At+max(n.Len, 1e-3)
+	}
+	return p
 }

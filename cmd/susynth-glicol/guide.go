@@ -24,6 +24,7 @@ A SET
   // bass plays Nekobi                    an instrument plug-in plays the chain's notes
   // set "Nekobi" "Cutoff" 30             one of its controls
   // lfo "Nekobi" "Cutoff" sine 4 beats depth 0.4   and it swings, a cycle in 4 beats, over 0.4 of its range
+  // time 3/4                            bars of three beats; 4/4 if it does not say
   // chords Gm Eb Cm D                   the song's chords, a bar each; // chorus chords Bb F is a section's
   // bass follows roots                  its rhythm on the roots; pad follows chords, lead follows tones
   // keys arp up 16ths                   the chord a note at a time; // pad strum 20ms spreads it

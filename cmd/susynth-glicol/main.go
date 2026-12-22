@@ -63,6 +63,10 @@ usage:
                                             numbers in the code (/glicol/amp 0.2); -port N for another port
   susynth-glicol plugins [name]             list the CLAP and VST3 plug-ins found, or one's controls
   susynth-glicol plugins -json [NAME]       the plug-ins found, or one's controls and presets, as JSON
+  susynth-glicol import [-o OUT] song.mid   a set from a MIDI file or a score file (song.score); OUT
+                                            may end in .glicol or .score
+  susynth-glicol export -o OUT set.glicol   a set or a score file as OUT.mid, or as OUT.score: a song as
+                                            plain lines that belong to no language
   susynth-glicol web [-o FILE] set.glicol   the set as glicol.org plays it: its tempo and its voices
                                             in Glicol's own words, and what is heard only here
   susynth-glicol convert set.glicol         write the set's sound file (set.sound: its mix and plug-in
@@ -186,6 +190,10 @@ func main() {
 			os.Exit(listPlugins(args[1:]))
 		case "balance":
 			os.Exit(balance(args[1:]))
+		case "import":
+			os.Exit(importCmd(args[1:]))
+		case "export":
+			os.Exit(exportCmd(args[1:]))
 		case "web":
 			os.Exit(webCmd(args[1:]))
 		case "convert":
@@ -704,7 +712,8 @@ func exportMIDI(args []string) int {
 	}
 	f, err := os.Create(paths.Expand(*out))
 	if err == nil {
-		err = midi.WriteSMF(f, bpm, names, notes)
+		num, den := glicol.TimeOf(code)
+		err = midi.WriteSMF(f, bpm, num, den, names, notes)
 		if cerr := f.Close(); err == nil {
 			err = cerr
 		}

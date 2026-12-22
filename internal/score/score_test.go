@@ -14,7 +14,7 @@ func rulesOf(mark string, lines ...string) Score {
 	for _, l := range lines {
 		set = append(set, "  "+mark+" "+l, `d1 $ sound "bd*4"`)
 	}
-	return Score{Read(Comments(set, mark))}
+	return Score{Rules: Read(Comments(set, mark))}
 }
 
 func said(p Part) string {

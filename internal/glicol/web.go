@@ -41,8 +41,8 @@ const middleC = 261.626
 func Web(code string) (string, []Mistake) {
 	asWritten := code
 	song := len(Parse(code).Song.Sections) > 0
-	bpm, ok := BPM(code)
-	if !ok {
+	bpm, hasBPM := BPM(code)
+	if !hasBPM {
 		bpm = 120
 	}
 	// what the score says, as its notes (sections are not heard there, so
@@ -84,7 +84,14 @@ func Web(code string) (string, []Mistake) {
 		case "", KindTag, KindMidi, KindMidiPlay, KindMaster, KindBPMLink, KindLinkBPM, KindSecKey:
 			continue // not the set's sound, or not much of it
 		case KindBPM:
-			put[c.Line] = "##setBPM(" + c.m[1] + ")#"
+			put[c.Line] = "##setBPM(" + strconv.FormatFloat(GlicolBPM(asWritten, bpm), 'f', -1, 64) + ")#"
+			continue
+		case KindTime:
+			gone[c.Line] = true
+			if !hasBPM {
+				put[c.Line] = "##setBPM(" + strconv.FormatFloat(GlicolBPM(asWritten, bpm), 'f', -1, 64) + ")#"
+			}
+			say(c.Line, "// %s is said by the tempo: Glicol's bars have four beats, so it is given one that makes them this long", c.Text)
 			continue
 		case KindEngine:
 			gone[c.Line] = true
@@ -201,7 +208,7 @@ func (s *Set) webVoice(u PlugUse, c Chain, words []string) (text, why string) {
 	var sum []string
 	for _, p := range parts {
 		nm := name(p)
-		fmt.Fprintf(&b, "%s_t: %s\n%s_e: %s_t >> envperc %s\n", nm, writeSeq(*seqs[p]), nm, nm, env)
+		fmt.Fprintf(&b, "%s_t: %s\n%s_e: %s_t >> envperc %s\n", nm, writeSeq(*seqs[p], s.Bar()), nm, nm, env)
 		if spec.Choir {
 			var four []string
 			for i, cents := range synth.ChoirCents() {

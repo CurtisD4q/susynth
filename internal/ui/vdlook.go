@@ -288,7 +288,7 @@ func (a *App) vdHeader(f *frame, w int) {
 	// the lamps, on a rule; a take being recorded runs along it
 	a.vdRule(f, 2, w, "")
 	if v.rec {
-		done := (a.heardBeat() - v.recFrom) / float64(4*glicol.MaxTakeBars)
+		done := (a.heardBeat() - v.recFrom) / (a.eng.Bar() * glicol.MaxTakeBars)
 		f.text(0, 2, strings.Repeat("━", max(0, min(w, int(done*float64(w)+0.5)))), style{fg: p.warn, bg: p.bg, bold: true}, w)
 	}
 	x := 1

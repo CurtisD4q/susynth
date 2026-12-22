@@ -27,6 +27,7 @@ const (
 	KindBPM        Kind = "bpm"         // text.go
 	KindBPMLink    Kind = "bpm link"    // control.go
 	KindLinkBPM    Kind = "link bpm"    // control.go
+	KindTime       Kind = "time"        // text.go
 	KindEngine     Kind = "glicol"      // engine.go
 	KindSection    Kind = "section"     // song.go
 	KindSongRepeat Kind = "song repeat" // song.go
@@ -69,6 +70,7 @@ var commentKinds = []struct {
 	{KindBPM, bpmLine},
 	{KindBPMLink, bpmLinkLine},
 	{KindLinkBPM, linkBPMLine},
+	{KindTime, timeLine},
 	{KindEngine, engineLine},
 	{KindSection, sectionLine},
 	{KindSongRepeat, songLine},
@@ -309,7 +311,7 @@ func (s *Set) understood(text string) bool {
 // The words a comment that says something begins with, and the words that
 // come after a chain's name in one.
 var (
-	firstWords  = []string{"bpm", "bpm:", "link", "glicol:", "section", "song", "bus", "move", "set", "record", "fit", "midi", "master", "swing", "humanise", "humanize"}
+	firstWords  = []string{"bpm", "bpm:", "time", "link", "glicol:", "section", "song", "bus", "move", "set", "record", "fit", "midi", "master", "swing", "humanise", "humanize"}
 	secondWords = []string{"sends", "ducks", "plays", "through", "swing", "humanise", "humanize", "vel", "len", "tempo", "key", "level", "gain", "follows", "arp", "strum"}
 )
 

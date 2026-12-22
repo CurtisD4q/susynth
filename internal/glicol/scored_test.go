@@ -3,6 +3,8 @@ package glicol
 import (
 	"strings"
 	"testing"
+
+	"github.com/susynth/susynth-glicol/internal/score"
 )
 
 const scoredSet = `// section a 1 bars: all
@@ -78,13 +80,13 @@ func TestWriteSeqReadsBack(t *testing.T) {
 		if err != nil {
 			t.Fatal(src, err)
 		}
-		again, err := Parse("a: " + writeSeq(w.part) + " >> sawsynth 0.1 1").part("a")
+		again, err := Parse("a: " + writeSeq(w.part, 4) + " >> sawsynth 0.1 1").part("a")
 		if err != nil || again.part.Beats != w.part.Beats || len(again.part.Notes) != len(w.part.Notes) {
-			t.Fatalf("%s became %s (%v)", src, writeSeq(w.part), err)
+			t.Fatalf("%s became %s (%v)", src, writeSeq(w.part, 4), err)
 		}
 		for i, n := range w.part.Notes {
 			if m := again.part.Notes[i]; m.Pitch != n.Pitch || m.Ref != n.Ref || m.At-n.At > 1e-6 || n.At-m.At > 1e-6 {
-				t.Errorf("%s became %s", src, writeSeq(w.part))
+				t.Errorf("%s became %s", src, writeSeq(w.part, 4))
 			}
 		}
 	}
@@ -147,5 +149,44 @@ out: ~kt >> add ~snare`
 	}
 	if m := Mistakes("// drummer rock\nlead: seq 60 >> sawsynth 0.1 0.1"); len(m) != 1 || !strings.Contains(m[0].Text, "finds no drums") {
 		t.Error(m)
+	}
+}
+
+func TestTime(t *testing.T) {
+	code := "// bpm 90\n// time 6/8\n// chords C\n// a follows roots\na: seq 60 60 >> sawsynth 0.1 0.1"
+	if num, den := TimeOf(code); num != 6 || den != 8 || GlicolBPM(code, 90) != 120 {
+		t.Errorf("%d/%d, %g", num, den, GlicolBPM(code, 90))
+	}
+	if web, _ := Web(code); !strings.Contains(web, "##setBPM(120)#") || strings.Contains(web, "time") {
+		t.Error(web)
+	}
+	if m := Mistakes("// time 5/3\na: sin 1"); len(m) != 1 {
+		t.Error(m)
+	}
+	if m := Mistakes("// time 7/8\n// swing 60\na: seq 60 60 60 60 60 60 60 >> sawsynth 0.1 0.1"); len(m) != 1 || !strings.Contains(m[0].Text, "whole number of pairs") {
+		t.Error(m)
+	}
+}
+
+// A song from a file is a set Glicol can play as it is.
+func TestFromDoc(t *testing.T) {
+	d, err := score.ReadDoc("score 1\nbpm 90\ntime 3/4\npart piano: instrument 1\npart hat: drum 42\nsection a 2 bars: piano hat\npattern p: 60+64 _ 67\npattern p len 3\npiano in all: p\nhat in all: 42 42 42")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := FromDoc(d, "Waltz", func(string) bool { return false })
+	for _, want := range []string{"// time 3/4\n", "// title Waltz\n", "\npiano: seq 64 >> trisynth", "\nhat: seq 60 >> hh"} {
+		if !strings.Contains(set, want) {
+			t.Errorf("no %q in\n%s", want, set)
+		}
+	}
+	if m := Mistakes(set); len(m) != 0 {
+		t.Error(m)
+	}
+	// 67 begins while the chord is held: a voice of its own; and Glicol's
+	// drum is struck by its own note
+	sc := ScoreFor(set, "a", 90, 0, nil, 0)
+	if !strings.Contains(sc.Code, "~piano__s0v2: speed 1.0 >> seq _ _ 67") || !strings.Contains(sc.Code, "hat: speed 1.0 >> seq 60 60 60 >> hh") {
+		t.Error(sc.Code)
 	}
 }

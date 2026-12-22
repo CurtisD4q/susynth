@@ -54,6 +54,7 @@ const (
 type Song struct {
 	Sections []Section
 	Repeat   bool
+	Bar      float64 // a bar's beats; 0: 4
 }
 
 var (
@@ -67,7 +68,7 @@ var (
 // SongOf reads the song code makes.
 func SongOf(code string) Song {
 	s := Parse(code).Song
-	return Song{Sections: slices.Clone(s.Sections), Repeat: s.Repeat}
+	return Song{Sections: slices.Clone(s.Sections), Repeat: s.Repeat, Bar: s.Bar}
 }
 
 func (s *Set) readSong() {
@@ -103,6 +104,14 @@ func (s *Set) readSong() {
 	}
 }
 
+// BarBeats is a bar's beats.
+func (s Song) BarBeats() float64 {
+	if s.Bar <= 0 {
+		return 4
+	}
+	return s.Bar
+}
+
 // Bars is how many bars the song's sections have together.
 func (s Song) Bars() int {
 	n := 0
@@ -122,7 +131,7 @@ func (s Song) Seconds(base float64) float64 {
 			bpm = base
 		}
 		if bpm > 0 {
-			t += float64(sec.Bars) * 4 * 60 / bpm
+			t += float64(sec.Bars) * s.BarBeats() * 60 / bpm
 		}
 	}
 	return t

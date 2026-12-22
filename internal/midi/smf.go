@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth-glicol/internal/score"
 )
 
 // PPQ is ticks per quarter note; one cycle is four beats.
@@ -38,7 +39,48 @@ func ticks(beats float64) int64 { return int64(beats*PPQ + 0.5) }
 
 // WriteSMF writes a format-1 file: a tempo track plus one track per susynth-glicol
 // track (names come from names, keyed by track number).
-func WriteSMF(w io.Writer, bpm float64, names map[int]string, notes []Note) error {
+func WriteSMF(w io.Writer, bpm float64, num, den int, names map[int]string, notes []Note) error {
+	return writeSMF(w, []score.Tempo{{BPM: bpm}}, num, den, names, nil, notes)
+}
+
+// WriteSong writes a song as a MIDI file: a track for each part, its drums
+// on the drum channel, with its tempos and time signature.
+func WriteSong(w io.Writer, s score.Song) error {
+	names, programs := map[int]string{}, map[int]int{}
+	var notes []Note
+	for i, p := range s.Parts {
+		id := i + 1
+		names[id] = p.Name
+		ch := i % 15
+		if ch >= DrumChannel {
+			ch++
+		}
+		if p.Drum != "" {
+			ch = DrumChannel
+		} else if p.Program >= 0 {
+			programs[id] = p.Program
+		}
+		for _, n := range p.Notes {
+			long := n.Len
+			if long <= 0 {
+				long = 0.25
+			}
+			notes = append(notes, Note{Track: id, Channel: ch, Note: n.Pitch, Vel: velOf(n.Level), Start: n.At, Dur: long})
+		}
+	}
+	tempos := []score.Tempo{{BPM: s.BPM}}
+	for _, t := range s.Tempos {
+		if last := &tempos[len(tempos)-1]; t.At <= last.At {
+			last.BPM = t.BPM
+		} else if t.BPM != last.BPM {
+			tempos = append(tempos, t)
+		}
+	}
+	return writeSMF(w, tempos, s.Num, s.Den, names, programs, notes)
+}
+
+func writeSMF(w io.Writer, tempos []score.Tempo, num, den int, names map[int]string, programs map[int]int, notes []Note) error {
+	bpm := tempos[0].BPM
 	if bpm < 20 || bpm > 400 {
 		return errors.New("bpm out of range")
 	}
@@ -70,11 +112,21 @@ func WriteSMF(w io.Writer, bpm float64, names map[int]string, notes []Note) erro
 
 	// tempo track
 	var t0 bytes.Buffer
-	us := uint32(60e6/bpm + 0.5)
-	t0.Write([]byte{0})
-	t0.Write(meta(0x51, []byte{byte(us >> 16), byte(us >> 8), byte(us)}))
-	t0.Write([]byte{0})
-	t0.Write(meta(0x58, []byte{4, 2, 24, 8})) // 4/4
+	power := byte(0)
+	for d := den; d > 1; d /= 2 {
+		power++
+	}
+	at := int64(0)
+	for i, t := range tempos {
+		us := uint32(60e6/t.BPM + 0.5)
+		t0.Write(vlq(uint32(ticks(t.At) - at)))
+		t0.Write(meta(0x51, []byte{byte(us >> 16), byte(us >> 8), byte(us)}))
+		at = ticks(t.At)
+		if i == 0 {
+			t0.Write([]byte{0})
+			t0.Write(meta(0x58, []byte{byte(num), power, 24, 8}))
+		}
+	}
 	t0.Write([]byte{0})
 	t0.Write(meta(0x2F, nil))
 	chunk(t0.Bytes())
@@ -105,6 +157,9 @@ func WriteSMF(w io.Writer, bpm float64, names map[int]string, notes []Note) erro
 		}
 		tb.Write([]byte{0})
 		tb.Write(meta(0x03, []byte(name)))
+		if g, ok := programs[id]; ok {
+			tb.Write([]byte{0, 0xC0 | byte(byTrack[id][0].Channel&15), byte(g)})
+		}
 		var last int64
 		for _, m := range msgs {
 			tb.Write(vlq(uint32(m.tick - last)))
@@ -190,6 +245,15 @@ func FromPlayed(played []engine.Played, bpm float64, order []string) (notes []No
 		notes = append(notes, Note{Track: id, Channel: ch, Note: n, Vel: velOf(p.Level), Start: start, Dur: max(dur, 1.0/32)})
 	}
 	return notes, names, skipped
+}
+
+// DrumNote is the General MIDI drum that voice (Glicol's bd, or a sample
+// that is one by its name) plays.
+func DrumNote(voice string) (int, bool) {
+	if d := engine.DrumOf(voice); d != "" {
+		return drumNote(d)
+	}
+	return 0, false
 }
 
 // drumNote is the General MIDI drum a drum or sample name means: bd, sn

@@ -263,7 +263,7 @@ func (a *App) recStart() {
 		return
 	}
 	now := a.heardBeat()
-	a.vd.rec, a.vd.recFrom, a.vd.recNotes = true, math.Floor(now/4)*4, nil
+	a.vd.rec, a.vd.recFrom, a.vd.recNotes = true, math.Floor(now/a.eng.Bar())*a.eng.Bar(), nil
 	a.say(fmt.Sprintf("recording on %s, from this bar · play · Space stops and writes the take (%d bars at most)", set.MidiPlays[0].Chain, glicol.MaxTakeBars), false)
 }
 
@@ -277,7 +277,7 @@ func (a *App) recNoteAt(at float64, note, velocity int) {
 		return
 	}
 	beat := at - a.vd.recFrom
-	if beat >= float64(4*glicol.MaxTakeBars)-0.125 {
+	if beat >= a.eng.Bar()*glicol.MaxTakeBars-0.125 {
 		a.recStop()
 		return
 	}
@@ -304,8 +304,8 @@ func (a *App) recStop() {
 		return
 	}
 	chain := plays[0].Chain
-	bars := glicol.TakeBars(max(a.heardBeat()-from, notes[len(notes)-1].Beat+0.25))
-	seq, vel, lost := glicol.TakeSeq(notes, bars)
+	bars := glicol.TakeBars(max(a.heardBeat()-from, notes[len(notes)-1].Beat+0.25), a.eng.Bar())
+	seq, vel, lost := glicol.TakeSeq(notes, bars, a.eng.Bar())
 	lenSteps := 0.0
 	if kind := a.eng.Instrument(chain); kind == "plugin" || kind == "sfz" { // an instrument holds its notes
 		lenSteps = vdLengths[a.vd.length] * glicol.TakeSteps / 4

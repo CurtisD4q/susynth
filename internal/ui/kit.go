@@ -363,7 +363,7 @@ func (a *App) badges() []mint.Badge {
 		tempo = mint.Badge{Text: fmt.Sprintf("▶ %.0f bpm", v.BPM), Short: fmt.Sprintf("▶ %.0f", v.BPM), Kind: mint.BadgeOK, Lead: true}
 	}
 	beats := ""
-	for b := 1; b <= engine.BeatsPerCycle; b++ {
+	for b := 1; b <= v.Beats; b++ {
 		if v.Playing && b == v.Beat {
 			beats += "●"
 		} else {

@@ -77,3 +77,42 @@ func TestLevelsInAnotherKey(t *testing.T) {
 		}
 	}
 }
+
+// In 3/4 every bar has three beats: sections, chords, seqs, the drummer and
+// what is held, at any tempo.
+func TestThreeFour(t *testing.T) {
+	const set = `// bpm 240
+// time 3/4
+// section a 2 bars: all
+// section b 1 bars: all
+// b tempo 120
+// chords Am F
+// bass follows roots
+// drummer rock, busy 0
+// bass len 1
+bass: seq 36 _ 36 >> sawsynth 0.01 0.1
+snare: seq 60 >> sn 0.1`
+	eng := engine.New()
+	played, _, _, err := Collect(eng, "", set, 2.9)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := map[string][]string{}
+	for _, p := range played {
+		at[p.Chain] = append(at[p.Chain], fmt.Sprintf("%g:%d", math.Round(float64(p.At)/engine.SampleRate*1000)/1000, int(math.Round(p.Note))))
+		if want := 0.25; p.Chain == "bass" && p.At < 72000 && math.Abs(p.Length-want) > 1e-9 {
+			t.Errorf("a beat is held %g s, want %g", p.Length, want)
+		}
+	}
+	for name, want := range map[string][]string{
+		"bass":  {"0:33", "0.5:33", "0.75:41", "1.25:41", "1.5:33", "2.5:33"},
+		"snare": {"0.25:60", "0.5:60", "1:60", "1.25:60", "2:60", "2.5:60"},
+	} {
+		if !slices.Equal(at[name], want) {
+			t.Errorf("%s: %v, want %v", name, at[name], want)
+		}
+	}
+	if v := eng.Snapshot(); v.Beats != 3 {
+		t.Errorf("a bar is counted in %d", v.Beats)
+	}
+}

@@ -22,6 +22,7 @@ const (
 	KindIn      Kind = "in"
 	KindSings   Kind = "sings"
 	KindDrummer Kind = "drummer"
+	KindAbout   Kind = "about" // pattern NAME vel …, len …
 )
 
 // Rule is one such line. Err is why it cannot be done, for one that reads
@@ -50,9 +51,11 @@ type Rule struct {
 	Busy    float64           // drummer: from 0 to 1
 	Fill    int               // drummer: a fill every so many bars; 0: none
 	Drums   map[string]string // drummer: which drum each part it names is
+	Each    []float64         // about: a number for each note in turn; 0 leaves it
 }
 
-// Change is a chord and how long it lasts.
+// Change is a chord and how long it lasts: in bars, as it is read, and in
+// beats once a time signature is known.
 type Change struct {
 	Beats float64
 	Chord music.Chord
@@ -65,6 +68,7 @@ var (
 	followLine  = regexp.MustCompile(`^((?:` + name + `\s+)+?)follows\s+(\S.*)$`)
 	arpLine     = regexp.MustCompile(`^((?:` + name + `\s+)+?)arp(?:\s+(\S.*))?$`)
 	strumLine   = regexp.MustCompile(`^((?:` + name + `\s+)+?)strum(?:\s+(\S.*))?$`)
+	aboutLine   = regexp.MustCompile(`^pattern\s+([A-Za-z][A-Za-z0-9_]*)\s+(vel|len)\s+([-0-9.]+(?:\s+[-0-9.]+)*)$`)
 	patternLine = regexp.MustCompile(`^pattern\s+([A-Za-z][A-Za-z0-9_]*)(?:\s+([0-9]+)\s+bars?)?\s*:\s*(\S.*)$`)
 	inLine      = regexp.MustCompile(`^((?:` + name + `\s+)+?)in\s+(` + name + `(?:\s+` + name + `)*)\s*:\s*(\S.*)$`)
 	singsLine   = regexp.MustCompile(`^(` + name + `)\s+sings\s+([a-zA-Z-]+(?:\s+[a-zA-Z-]+)*)$`)
@@ -101,6 +105,22 @@ func ReadLine(l Line) (Rule, bool) {
 		return r, true
 	}
 	t := l.Text
+	if m := aboutLine.FindStringSubmatch(t); m != nil {
+		r.Kind, r.Names, r.How = KindAbout, []string{m[1]}, m[2]
+		for _, w := range strings.Fields(m[3]) {
+			v, err := strconv.ParseFloat(w, 64)
+			switch {
+			case w == "-":
+				v = 0
+			case err != nil || v <= 0 || r.How == "vel" && v > 127 || v > MaxBars*BeatsPerBar:
+				return fail("%s: a pattern's vel is 1 to 127 for each of its notes in turn, and its len beats", w)
+			case r.How == "vel":
+				v /= 127
+			}
+			r.Each = append(r.Each, v)
+		}
+		return r, true
+	}
 	if m := patternLine.FindStringSubmatch(t); m != nil {
 		r.Kind, r.Names, r.Bars, r.Steps = KindPattern, []string{m[1]}, 1, strings.Fields(m[3])
 		if m[2] != "" {
@@ -263,7 +283,7 @@ func readChords(text string) ([]Change, error) {
 				return nil, fmt.Errorf("a ] with no chords before it")
 			}
 			for i := from; i < len(out); i++ {
-				out[i].Beats = BeatsPerBar / float64(len(out)-from)
+				out[i].Beats = 1 / float64(len(out)-from)
 			}
 			in = false
 			continue
@@ -280,7 +300,7 @@ func readChords(text string) ([]Change, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s is not a chord (a root and a kind: C, Cm, C7, Cmaj7, Cm7, Csus4, C/E)", w)
 		}
-		out = append(out, Change{Beats: float64(bars) * BeatsPerBar, Chord: c})
+		out = append(out, Change{Beats: float64(bars), Chord: c})
 	}
 	if in {
 		return nil, fmt.Errorf("a [ with no ] after it")
@@ -288,7 +308,7 @@ func readChords(text string) ([]Change, error) {
 	for _, c := range out {
 		beats += c.Beats
 	}
-	if len(out) == 0 || beats > MaxBars*BeatsPerBar {
+	if len(out) == 0 || beats > MaxBars {
 		return nil, fmt.Errorf("chords go round in 1 to %d bars", MaxBars)
 	}
 	return out, nil

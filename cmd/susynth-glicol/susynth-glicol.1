@@ -114,6 +114,12 @@ Print chains that play chords, a bar each: a chain for each note, since a seq pl
 .B vary \fR[\fB\-w\fR] \fIset.glicol\fR
 Write each line such as // bass every 4: 36 _ 48 _ into its chain: a seq of that many bars at speed 1/N, the chain's own bar first and the line's bar last. Without \-w it says the chains as they would become.
 .TP
+.BR import " [\fB\-o\fR \fIout\fR] \fIsong.mid\fR"
+Make a set of a MIDI file or a score file: what repeats becomes patterns and sections, the chords are named, and each part has a sound. \fIout\fR ends in .glicol, or in .score for the song in plain lines that belong to no language. Without \-o the set is printed. A file that is there is not written over.
+.TP
+.BR export " \fB\-o\fR \fIout\fR \fIset.glicol\fR"
+Write a set, or a score file, as a MIDI file (\fIout\fR ends in .mid) or a score file (.score): the song through once, or 16 bars of a set with no sections.
+.TP
 .BR web " [\fB\-o\fR \fIfile\fR] \fIset.glicol\fR"
 Print the set as glicol.org can play it: each chain that plays the built\-in voice written in Glicol's own nodes (a saw for each vowel through three low\-passes), and the tempo as ##setBPM. What is heard only in susynth\-glicol (plug\-ins, sections, buses) is named, line by line. The set is left as it is.
 .TP
@@ -787,6 +793,10 @@ Glicol's synth: one installed with
 or the path of any
 .I .sfz
 file. No plug-in is needed.
+.TP
+.B "// time 3/4"
+The time signature of the whole set: a seq, a section and the chords go by bars of that many
+beats. A set without one is in 4/4.
 .TP
 .B "// chords Gm Eb Cm D"
 The set's chords, a bar each: [Gm F] shares a bar and Gm*2 lasts two. With a section's name

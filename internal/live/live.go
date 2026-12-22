@@ -25,6 +25,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/instruments"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/score"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -525,7 +526,7 @@ func (s *Seq) tick() {
 		s.findLFOs()
 	}
 	s.takeRecordings()
-	s.feed.setBPM(s.Eng.BPM())
+	s.feed.setBPM(s.Eng.BPM(), s.Eng.Bar())
 	if err := s.feed.takeErr(); err != nil {
 		s.crashed(err)
 	}
@@ -870,8 +871,15 @@ func (s *Seq) run(id int, code string) {
 	// a chain with other voices than it has begins on the next bar, and so
 	// does a song new to what plays; the first run begins where the music
 	// does (Begun, once that is known)
+	num, den := glicol.TimeOf(code)
+	retimed := score.BarBeats(num, den) != s.Eng.Bar()
+	s.Eng.SetTime(num, den)
+	retimed = retimed && before != nil
 	at, nextBar := 0.0, 0.0
-	if before != nil {
+	if retimed {
+		at = s.clearOfBar()
+		before, nextBar = nil, at
+	} else if before != nil {
 		nextBar = s.clearOfBar()
 		at = nextBar
 		if before.Section == section {
@@ -895,7 +903,7 @@ func (s *Seq) run(id int, code string) {
 		}
 	}
 	scored.Key = key
-	played := glicol.Grooved(keyed, bpmNow)
+	played := glicol.Grooved(keyed, glicol.GlicolBPM(code, bpmNow))
 	if played != keyed {
 		if err := s.try(played, samples, true); err != nil {
 			s.note(Note{Kind: "log", Warn: true, RunID: id, Text: "the swing and humanise could not be given to Glicol, so the set plays straight: " + firstLine(err.Error())})
@@ -931,7 +939,9 @@ func (s *Seq) run(id int, code string) {
 	}
 	s.feed.restartOn(nil) // a section's fresh start asked for with the code before
 	s.Eng.SetBPMAt(0, 0)
-	s.feed.setBPM(s.Eng.BPM())
+	if !retimed { // else Glicol begins afresh at the new time (below)
+		s.feed.setBPM(s.Eng.BPM(), s.Eng.Bar())
+	}
 	s.mu.Lock()
 	s.given = &given{code: glCode, scored: scored, samples: samples, back: back, id: id, key: key, voices: voices, buses: buses}
 	s.mu.Unlock()
@@ -942,7 +952,14 @@ func (s *Seq) run(id int, code string) {
 	}
 	s.running = true
 	s.mu.Unlock()
-	s.feed.setCodeRenaming(scored, s.share(id, played, samples, was), samples, rename, id, back)
+	parts := s.share(id, played, samples, was)
+	if !retimed {
+		s.feed.setCodeRenaming(scored, parts, samples, rename, id, back)
+	} else { // another time: Glicol begins afresh on a bar line of it
+		s.feed.setOrder(scored.Code)
+		at := s.Eng.SampleAtBeat(nextBar)
+		s.feed.restartOn(&restart{at: at, bpm: s.Eng.BPM(), bar: s.Eng.Bar(), code: scored, parts: parts, samples: samples, run: id, back: back})
+	}
 	// ~input with no input connected is silence: say so once, not each run
 	if silent := glicol.UsesInput(code) && !s.Eng.HasInput(); !silent {
 		s.inputNoted.Store(false)
@@ -979,15 +996,15 @@ func (s *Seq) run(id int, code string) {
 	}
 	startBeat := s.Eng.BeatAt(int64(math.Round(songAt * engine.SampleRate)))
 	s.useSong(code, startBeat, base, secBPM > 0 && link == nil)
-	if before == nil { // Glicol's seqs began with the first bar: the beat that is
+	if before == nil && !retimed { // Glicol's seqs began with the first bar: the beat that is
 		s.mu.Lock()
 		if s.given != nil && s.given.scored == scored {
-			s.given.scored = scored.Begun(math.Ceil(startBeat/engine.BeatsPerCycle-0.05) * engine.BeatsPerCycle)
+			s.given.scored = scored.Begun(math.Ceil(startBeat/s.Eng.Bar()-0.05) * s.Eng.Bar())
 		}
 		s.mu.Unlock()
 	}
 	// recordings asked for start on the bar
-	s.startTakes(math.Ceil(startBeat/engine.BeatsPerCycle-0.05) * engine.BeatsPerCycle)
+	s.startTakes(math.Ceil(startBeat/s.Eng.Bar()-0.05) * s.Eng.Bar())
 	if moves != "" && newMoves {
 		at := s.Eng.Now() + startAhead
 		switch {
@@ -1034,14 +1051,14 @@ func (s *Seq) clearOfBar() float64 {
 	const near = 0.08 // seconds
 	for range 4 {
 		beat := s.Eng.BeatAt(s.Eng.Rendered())
-		bar := math.Ceil(beat/engine.BeatsPerCycle+1e-6) * engine.BeatsPerCycle
+		bar := math.Ceil(beat/s.Eng.Bar()+1e-6) * s.Eng.Bar()
 		left := (bar - beat) * 60 / s.Eng.BPM()
 		if left > near {
 			return bar
 		}
 		time.Sleep(time.Duration((left + 0.01) * float64(time.Second)))
 	}
-	return math.Ceil(s.Eng.BeatAt(s.Eng.Rendered())/engine.BeatsPerCycle+1e-6) * engine.BeatsPerCycle
+	return math.Ceil(s.Eng.BeatAt(s.Eng.Rendered())/s.Eng.Bar()+1e-6) * s.Eng.Bar()
 }
 
 // startAhead is how far ahead of the audio a first run waiting for a Link
@@ -1215,16 +1232,60 @@ func Render(eng *engine.Engine, cacheDir, code string, seconds float64, write fu
 
 // Collect renders code offline for seconds, with no sound kept, and
 // returns every note its chains played, in the order they started, and the
-// heard chains in the order the code has them. Notes are what Glicol
-// refused, as Render gives them.
+// heard chains in the order the code has them. In a song, a chain's notes
+// in the sections that leave it out are not among them. Notes are what
+// Glicol refused, as Render gives them.
 func Collect(eng *engine.Engine, cacheDir, code string, seconds float64) ([]engine.Played, []string, []Note, error) {
 	var played []engine.Played
+	heard := heardIn(code)
 	notes, err := RenderNotes(eng, cacheDir, code, seconds, func([]float32) error { return nil }, func(at int64, ns []engine.ChainNote) {
 		for _, n := range ns {
+			if !heard(n.Chain, at+int64(n.Frame)) {
+				continue
+			}
 			played = append(played, engine.Played{Chain: n.Chain, At: at + int64(n.Frame), Note: n.Note, Voice: n.Voice, Length: n.Length, Level: n.Level})
 		}
 	})
 	return played, glicol.Heard(code), notes, err
+}
+
+// heardIn says whether the song of code has a chain play on a sample of
+// it, played once from the start: true for a set with no sections.
+func heardIn(code string) func(chain string, at int64) bool {
+	song := glicol.SongOf(code)
+	bpm, ok := glicol.BPM(code)
+	if !ok {
+		bpm = DefaultBPM
+	}
+	type stretch struct {
+		end    float64
+		silent map[string]bool
+	}
+	var in []stretch
+	end := 0.0
+	for i, sec := range song.Sections {
+		t := sec.Tempo
+		if t == 0 {
+			t = bpm
+		}
+		end += float64(sec.Bars) * song.BarBeats() * 60 / t * engine.SampleRate
+		in = append(in, stretch{end, song.Silenced(i, code)})
+	}
+	return func(chain string, at int64) bool {
+		if len(in) == 0 {
+			return true
+		}
+		x := float64(at) + 2 // a bar line is its new section's, to the sample
+		if song.Repeat {
+			x = math.Mod(x, end)
+		}
+		for _, s := range in {
+			if x < s.end {
+				return !s.silent[chain]
+			}
+		}
+		return false // the song is over
+	}
 }
 
 // RenderNotes is Render that also gives record every note the chains

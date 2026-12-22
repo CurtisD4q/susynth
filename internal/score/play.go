@@ -8,7 +8,19 @@ import (
 )
 
 // Score is a set's lines for the score.
-type Score struct{ Rules []Rule }
+type Score struct {
+	Rules []Rule
+	// Num and Den are the time signature; 0: 4/4.
+	Num, Den int
+}
+
+// bar is a bar's beats.
+func (s Score) bar() float64 {
+	if s.Num <= 0 || s.Den <= 0 {
+		return BeatsPerBar
+	}
+	return BarBeats(s.Num, s.Den)
+}
 
 // About are the rules that shape the part called name (its follows, arp,
 // strum, in and sings lines, and a drummer's for a drum), whatever the
@@ -16,7 +28,7 @@ type Score struct{ Rules []Rule }
 func (s Score) About(name string) []Rule {
 	var out []Rule
 	for _, r := range s.Rules {
-		if r.Kind != KindPattern && r.Kind != KindChords && r.Err == "" {
+		if r.Kind != KindPattern && r.Kind != KindAbout && r.Kind != KindChords && r.Err == "" {
 			if role, _ := r.Drum(name); slices.Contains(r.Names, name) || role != "" {
 				out = append(out, r)
 			}
@@ -51,8 +63,20 @@ func (s Score) last(kind Kind, part, section string) *Rule {
 func (s Score) Pattern(name string) (Part, bool) {
 	for i := len(s.Rules) - 1; i >= 0; i-- {
 		if r := s.Rules[i]; r.Kind == KindPattern && r.Err == "" && r.Names[0] == name {
-			p, err := Steps(r.Steps, float64(r.Bars)*BeatsPerBar)
-			return p, err == nil
+			p, err := Steps(r.Steps, float64(r.Bars)*s.bar())
+			for _, a := range s.Rules {
+				if a.Kind == KindAbout && a.Err == "" && a.Names[0] == name {
+					for j := range p.Notes {
+						v := a.Each[p.Notes[j].Hit%len(a.Each)]
+						if a.How == "vel" {
+							p.Notes[j].Level = v
+						} else {
+							p.Notes[j].Len = v
+						}
+					}
+				}
+			}
+			return p.spread(), err == nil
 		}
 	}
 	return Part{}, false
@@ -65,7 +89,7 @@ func (s Score) Play(name string, own Part, section string, bpm float64) (Part, e
 	if d := s.last(KindDrummer, "", section); d != nil {
 		if role, _ := d.Drum(name); role != "" {
 			var err error
-			if p, err = d.drummed(own, role); err != nil {
+			if p, err = d.drummed(own, role, s); err != nil {
 				return own, err
 			}
 		}
@@ -77,7 +101,7 @@ func (s Score) Play(name string, own Part, section string, bpm float64) (Part, e
 				return own, fmt.Errorf("there is no pattern called %s", in.Use)
 			}
 		} else if in.Steps != nil {
-			p, _ = Steps(in.Steps, BeatsPerBar)
+			p, _ = Steps(in.Steps, s.bar())
 		}
 		p = p.Faster(in.Speed)
 		var err error
@@ -91,6 +115,10 @@ func (s Score) Play(name string, own Part, section string, bpm float64) (Part, e
 		if line == nil {
 			return own, fmt.Errorf("there are no chords to follow: a chords line names them (%s)", HowChords)
 		}
+		chords := slices.Clone(line.Chords)
+		for i := range chords {
+			chords[i].Beats *= s.bar()
+		}
 		how := "chords"
 		if follow != nil {
 			how = follow.How
@@ -98,11 +126,11 @@ func (s Score) Play(name string, own Part, section string, bpm float64) (Part, e
 		var err error
 		switch {
 		case arp != nil:
-			p, err = arpeggio(p, line.Chords, *arp)
+			p, err = arpeggio(p, chords, *arp)
 		case how == "chords":
-			p, err = whole(p, line.Chords)
+			p, err = whole(p, chords)
 		default:
-			p, err = nearest(p, line.Chords, how == "roots")
+			p, err = nearest(p, chords, how == "roots")
 		}
 		if err != nil {
 			return own, err

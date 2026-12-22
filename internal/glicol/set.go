@@ -23,6 +23,7 @@ type Set struct {
 
 	Tempo       float64 // // bpm 140; 0: the set names none
 	FollowsLink bool    // // bpm link
+	Num, Den    int     // // time 3/4; 4/4 for a set that does not say
 	LinkTempo   float64 // // link bpm 128; 0: none
 	Version     string  // the Glicol that plays it
 	Fixed       bool    // // glicol: fixed
@@ -96,6 +97,8 @@ func read(code string) *Set {
 	s.readChains()
 	s.Comments, s.words = readComments(s.Lines, CommentMark, s.names())
 	s.Score = score.Score{Rules: score.Read(score.Comments(s.Lines, CommentMark))}
+	s.Song.Bar = 4
+	s.readTime()
 	s.readTempo()
 	s.readEngine()
 	s.readSong()

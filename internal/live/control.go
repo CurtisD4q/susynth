@@ -36,7 +36,7 @@ func (s *Seq) useControl(code string) {
 			l.SetTempo(v, time.Now()) // for everyone; the engine follows the session
 		} else {
 			s.Eng.SetBPM(v)
-			s.feed.setBPM(v)
+			s.feed.setBPM(v, s.Eng.Bar())
 			s.note(Note{Kind: "log", Text: "link bpm: Link is off (Settings), so the tempo is " + strconv.FormatFloat(v, 'g', -1, 64) + " here only"})
 		}
 	}
