@@ -28,7 +28,7 @@ func TestScoreInSections(t *testing.T) {
 pad: seq 60 60 >> sawsynth 0.01 0.1
 bass: seq 36 >> sawsynth 0.01 0.1
 lead: seq 72 >> sawsynth 0.01 0.1`
-	played, _, notes, err := Collect(engine.New(), "", set, 7.9)
+	played, _, notes, err := Collect(engine.New(), testCache, set, 7.9)
 	if err != nil {
 		t.Fatal(notes, err)
 	}
@@ -67,7 +67,7 @@ lead: seq 72 >> sawsynth 0.01 0.1`
 // What a set says of a chain's notes (vel) holds in a section in another
 // key, on a chain no line of the score shapes.
 func TestLevelsInAnotherKey(t *testing.T) {
-	played, _, _, err := Collect(engine.New(), "", "// bpm 240\n// section a 1 bars: all\n// section b 1 bars: all\n// b key +2\n// pad vel 127 64\npad: seq 99 60 >> sawsynth 0.01 0.1", 1.9)
+	played, _, _, err := Collect(engine.New(), testCache, "// bpm 240\n// section a 1 bars: all\n// section b 1 bars: all\n// b key +2\n// pad vel 127 64\npad: seq 99 60 >> sawsynth 0.01 0.1", 1.9)
 	if err != nil || len(played) != 4 {
 		t.Fatal(played, err)
 	}
@@ -93,7 +93,7 @@ func TestThreeFour(t *testing.T) {
 bass: seq 36 _ 36 >> sawsynth 0.01 0.1
 snare: seq 60 >> sn 0.1`
 	eng := engine.New()
-	played, _, _, err := Collect(eng, "", set, 2.9)
+	played, _, _, err := Collect(eng, testCache, set, 2.9)
 	if err != nil {
 		t.Fatal(err)
 	}
