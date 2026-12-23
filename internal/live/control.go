@@ -8,7 +8,6 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/engine"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plugin"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
@@ -16,9 +15,9 @@ import (
 // useControl takes in what code says of Link (// bpm link, // link bpm)
 // and of MIDI (// midi …) as it runs.
 func (s *Seq) useControl(code string) {
-	maps := glicol.MidiMaps(code)
+	maps := slices.Clone(songOf(code).MidiMaps)
 	var plays []string
-	for _, p := range glicol.Parse(code).MidiPlays {
+	for _, p := range songOf(code).MidiPlays {
 		plays = append(plays, p.Part)
 	}
 	l, _ := s.session()
@@ -26,10 +25,10 @@ func (s *Seq) useControl(code string) {
 	s.midiMaps, s.midiPlays = maps, plays
 	last := s.linkBPMSet
 	s.mu.Unlock()
-	if glicol.FollowsLink(code) && l == nil {
+	if songOf(code).FollowsLink && l == nil {
 		s.note(Note{Kind: "log", Warn: true, Text: "bpm link: Link is off (Settings), so the tempo stays as it is"})
 	}
-	if v, ok := glicol.LinkBPM(code); ok && v != last {
+	if v := songOf(code).LinkTempo; v != 0 && v != last {
 		s.mu.Lock()
 		s.linkBPMSet = v
 		s.mu.Unlock()

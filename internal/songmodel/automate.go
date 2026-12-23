@@ -1,6 +1,9 @@
 package songmodel
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // Targets are the controls the set's moves are on, in the order they are
 // first written.
@@ -71,3 +74,16 @@ func (s *Set) DeleteMove(line int) (*Rewrite, error) {
 // keys", "mixer volume" or `set "Plug-in" "Control"`. It gives a move on it
 // with no beat or value.
 func (s *Set) ReadTarget(typed string) (Move, error) { return ReadTarget(typed, s.In) }
+
+// MovesText is the set's move lines alone, to tell when they change.
+func (s *Set) MovesText() string {
+	var b strings.Builder
+	for _, c := range s.Comments {
+		if c.Kind != KindMove && c.Kind != KindLevel {
+			continue
+		}
+		b.WriteString(strings.TrimSpace(s.Lines[c.Line-1]))
+		b.WriteByte('\n')
+	}
+	return b.String()
+}

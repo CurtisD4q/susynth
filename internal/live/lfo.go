@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"hash/fnv"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plugin"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
@@ -58,7 +58,7 @@ func lfoKey(plug, control string) string {
 // gone is put back where it swung about.
 func (s *Seq) setLFOs(code string, host plugin.Host) {
 	s.presetMu.Lock()
-	want := glicol.LFOs(code)
+	want := slices.Clone(songOf(code).LFOs)
 	old := s.lfos.Load()
 	if len(want) == 0 && old == nil {
 		s.presetMu.Unlock()
@@ -71,10 +71,10 @@ func (s *Seq) setLFOs(code string, host plugin.Host) {
 		}
 	}
 	coded := map[string]float64{}
-	for _, ps := range glicol.PlugSets(code) {
+	for _, ps := range slices.Clone(songOf(code).PlugSets) {
 		coded[lfoKey(ps.Plug, ps.Control)] = ps.Value
 	}
-	copies := glicol.PlugCopies(code)
+	copies := songOf(code).Copies
 	next := &lfoSet{host: host}
 	for _, w := range want {
 		k := lfoKey(w.Plug, w.Control)
