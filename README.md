@@ -1220,7 +1220,7 @@ kick on the line is neither let through nor softened. A chain left out
 plays no notes on its plug-in or SFZ instrument and sends none out by MIDI or OSC, and
 the notes its instrument holds end on the bar line, so nothing rings on into the next
 section; what it sends to a bus stops there too. After the last
-section the song stops, or with `// song repeat` goes round again. A song starts with the
+section the song stops, once its reverbs and echoes have had four seconds to die away, or with `// song repeat` goes round again. A song starts with the
 set, or on the next bar when its lines are added while the set plays; changing a section's
 chains while it plays is heard on the next bar (or at once, as **Changes heard** says).
 

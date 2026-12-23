@@ -1,6 +1,7 @@
 package live
 
 import (
+	"math"
 	"testing"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
@@ -44,7 +45,7 @@ func TestSong(t *testing.T) {
 	if v := s.Song(); v.Next != "the end" {
 		t.Errorf("song %+v", v)
 	}
-	play(s, 0.6) // past its end at 4 s
+	play(s, 0.6+songTail) // past its end at 4 s, and what rings on
 	if s.Running() {
 		t.Error("the song did not stop after its last section")
 	}
@@ -113,5 +114,48 @@ func TestSongStartsWhenHeard(t *testing.T) {
 	play(s, 0.6)
 	if v := s.Song(); v.Current != "a" {
 		t.Errorf("after its bar: %+v", v)
+	}
+}
+
+// What rings on at a song's end dies away, and is not cut; no part plays
+// on with it, and then the set stops. Run while it rings, the song begins
+// again.
+func TestTheEndRingsOut(t *testing.T) {
+	const code = "// bpm 240\n// section a 1 bar: tone\n// bus hall reverb room 0.9\n// tone sends 0.6 to hall\ntone: sin 440 >> mul 0.3"
+	var out []float32
+	if _, err := Render(engine.New(), testCache, code, 6, func(b []float32) error { out = append(out, b...); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	level := func(from, to float64) float64 {
+		s, n := 0.0, 0
+		for _, x := range out[int(from*engine.SampleRate)*2 : int(to*engine.SampleRate)*2] {
+			s, n = s+float64(x)*float64(x), n+1
+		}
+		return math.Sqrt(s / float64(n))
+	}
+	a, b, c, d := level(.5, .9), level(1.1, 1.3), level(2, 2.2), level(5.3, 5.9)
+	if b < a/300 || b > a/2 || c >= b || c < 1e-6 || d > 1e-6 {
+		t.Errorf("playing %g, then %g, %g and at last %g", a, b, c, d)
+	}
+
+	s := New(engine.New(), testCache)
+	defer s.Close()
+	<-s.Ready()
+	s.Run(code, 1)
+	play(s, 1.6)
+	if v := s.Song(); v.Current != "" || v.Next != "the end" || !s.Running() {
+		t.Errorf("as it rings: %+v", v)
+	}
+	if s.GotoSection("a", false) == nil {
+		t.Error("a song that is over goes to a section")
+	}
+	s.Run(code, 1)
+	play(s, 0.5)
+	if v := s.Song(); v.Current != "a" {
+		t.Errorf("run as it rings: %+v", v)
+	}
+	play(s, 5.5)
+	if s.Running() {
+		t.Error("it never stops")
 	}
 }

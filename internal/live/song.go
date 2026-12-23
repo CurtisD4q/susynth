@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math"
 
+	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/glicoljs"
 )
@@ -23,7 +24,8 @@ type songState struct {
 	// the change planned at the end of the section playing (or at the
 	// next bar), already given to the engine
 	planned   bool
-	planIdx   int // -2: the song ends there
+	planIdx   int  // -2: the song ends there
+	over      bool // it has ended, and only rings on
 	planBeat  float64
 	ask       int // a section asked for (Alt+j, Alt+g); -1: none
 	askAtBar  bool
@@ -170,6 +172,10 @@ func (s *Seq) Song() SongView {
 	for _, sec := range st.song.Sections {
 		v.Sections = append(v.Sections, sec.Name)
 	}
+	if st.over {
+		v.Next = "the end"
+		return v
+	}
 	if st.started && st.cur >= 0 && st.cur < len(st.song.Sections) {
 		v.Current = st.song.Sections[st.cur].Name
 		v.Bars = st.song.Sections[st.cur].Bars
@@ -240,9 +246,14 @@ func (s *Seq) useSong(code string, at, base float64, own bool) {
 // engine: the engine makes the sound a little ahead of the clock.
 const songLook = 1.0
 
+// songTail is how long, in seconds, a song's reverbs and echoes have to die
+// away once its last section is over, before all is stopped. A render leaves
+// as long.
+const songTail = 4.0
+
 // stepSong moves the song on: it starts it, plans the change at the end
 // of the section playing, and makes it the one playing once it is there.
-// The song ending stops the set.
+// The song ending stops the set, once what rings on has died away.
 func (s *Seq) stepSong() {
 	s.mu.Lock()
 	st := s.song
@@ -266,7 +277,8 @@ func (s *Seq) stepSong() {
 		st.started = true // the first section is heard from here
 	case st.planned && now >= st.planBeat:
 		if st.planIdx == -2 {
-			stop = true
+			st.over = true
+			stop = s.Eng.Rendered() >= s.Eng.SampleAtBeat(st.planBeat)+int64(songTail*engine.SampleRate)
 		} else {
 			st.cur, st.start, st.planned = st.planIdx, st.planBeat, false
 		}
@@ -324,7 +336,7 @@ func (s *Seq) GotoSection(name string, atBar bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := s.song
-	if st == nil || st.cur < 0 {
+	if st == nil || st.cur < 0 || st.over {
 		return errors.New("no song is playing")
 	}
 	i := st.song.Index(name)
@@ -346,7 +358,7 @@ func (s *Seq) GotoSection(name string, atBar bool) error {
 func (s *Seq) HoldSection() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.song == nil || s.song.cur < 0 {
+	if s.song == nil || s.song.cur < 0 || s.song.over {
 		return errors.New("no song is playing")
 	}
 	s.song.hold = !s.song.hold

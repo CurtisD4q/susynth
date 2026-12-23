@@ -610,6 +610,12 @@ func (s *Seq) Run(code string, cursor int) int {
 		s.mu.Unlock()
 		return id
 	}
+	s.mu.Lock()
+	over := s.song != nil && s.song.over
+	s.mu.Unlock()
+	if over { // it only rings on: run now, it begins again
+		s.Stop(false)
+	}
 	s.run(id, code)
 	return id
 }
