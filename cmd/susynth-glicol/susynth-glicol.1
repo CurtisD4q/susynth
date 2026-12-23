@@ -126,8 +126,8 @@ one part is written into the set that is there, with the sections it plays in, a
 line is left as it is.
 .TP
 .BI "roll [\-w] [\-json] [\-song N] " song.plan
-Let chance choose some of what a plan leaves open: a section's chords, the song's structure, a
-surprise. It is from nothing to half of the ten things there are, to suit the plan's style. Lines
+Let chance choose some of what a plan leaves open: the note its key is on, its tempo, a section's
+chords, the song's structure, a surprise. It is from nothing to half of the twelve things there are, to suit the plan's style. Lines
 that are not guesses are never touched. The same number and plan roll the same again;
 .B \-w
 writes what is rolled into the plan, marked (rolled).
@@ -136,6 +136,20 @@ writes what is rolled into the plan, marked (rolled).
 Listen to a set for whoever cannot: how full each section is and where its sound sits, which notes
 rub, which parts share the lows or hide, what never changes, and what is new since it was last
 heard, each with its line.
+.TP
+.BI "find [\-json] [\-n N] " words
+Find a sound by what it is like, as in find short metallic hit, or find deep kick, not noisy. Every
+sample there is, Glicol's own and the samples folder's, is measured: how it begins, how long it
+lasts, where its sound sits, its note and its noise. The best fits are said with how a plan and a
+set name them. A word that means nothing here is said, and not guessed at.
+.B \-like SAMPLE
+gives the samples nearest to one.
+.TP
+.BI "mcp [\-dir " FOLDER ]
+Serve the program to an AI agent as tools, by the Model Context Protocol on standard input and
+output: the guide, finding a sound, reading and changing plans and sets, roll, compose, hear, check
+and render. Files are read and written in the sets folder, or FOLDER, and nowhere else. It cannot
+allow a set to download anything.
 .TP
 .B plan format
 Print how a plan is written.

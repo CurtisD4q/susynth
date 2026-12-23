@@ -5,13 +5,17 @@ is yours. Nothing here is a template, and there is no example song to copy.
 
 1. WHAT YOU ARE GIVEN
 You cannot hear. You are given ears (hear), hands (compose, or your own editing) and
-dice (roll). A song lives in two files that grow together:
+dice (roll), and a way to find a sound by what it is like (find). A song lives in two
+files that grow together:
   song.plan     what it is meant to be, in words with one meaning each
   song.glicol   what it is: code, playable at every moment, and the user's to keep
 Neither is finished before the other. Change whichever is wrong.
   susynth-glicol plan format     how a plan is written       plan words   what each word sets
   susynth-glicol guide           everything a set can say, the level each job sits at
-Every command takes -json. Every mistake is said with its line and its fix.
+  susynth-glicol find glassy ringing, not noisy      sounds here, measured, best fit first
+Over MCP each of these is a tool of the same name (find is find_sound, guide has
+topics), and files are named in the songs folder. Every command takes -json. Every
+mistake is said with its line and its fix.
 
 2. WHAT IS THE USER'S, AND WHAT IS YOURS
   Said exactly       theirs: write it as it was said, unmarked, and never change it.
@@ -23,7 +27,8 @@ Do not stop to ask or to show a draft unless they said to: work, and send the so
 
 3. THE WORK, IN TURNS
 Begin loose. Write the idea in their words, a style, a tempo, a key, the names of the
-sections and of the parts, and nothing else. Then:
+sections and of the parts, and nothing else. A mood gives you minor or major, and not
+which note: the first key that comes to you is the one that comes to everybody. Then:
   susynth-glicol roll -w song.plan
 Once, before you have got attached to anything. It touches from none of the song to half
 of it, usually a few things, to suit the style. What it chose is not a flaw to work

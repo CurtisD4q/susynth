@@ -191,14 +191,15 @@ func planLevels(path, code string, p *plan.Plan, parts map[string]*plan.Part) ([
 	return out, nil
 }
 
-// keepBeside moves the set at path to the first free NAME.N.glicol.
+// keepBeside moves the file at path to the first free NAME.N, its ending kept.
 func keepBeside(path string) (string, error) {
-	stem := strings.TrimSuffix(path, ".glicol")
+	ext := filepath.Ext(path)
+	stem := strings.TrimSuffix(path, ext)
 	for n := 1; n < 10000; n++ {
-		to := fmt.Sprintf("%s.%d.glicol", stem, n)
+		to := fmt.Sprintf("%s.%d%s", stem, n, ext)
 		if _, err := os.Lstat(to); errors.Is(err, fs.ErrNotExist) {
 			return filepath.Base(to), os.Rename(path, to)
 		}
 	}
-	return "", errors.New("there are 9999 sets of that name kept already")
+	return "", errors.New("there are 9999 of that name kept already")
 }

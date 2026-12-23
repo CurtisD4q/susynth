@@ -34,7 +34,7 @@ part lead
 func TestEveryRollIsAPlan(t *testing.T) {
 	keys := []string{"G minor", "Eb major", "A phrygian", "D dorian", "F# minor", "C minor pentatonic", "B harmonic minor"}
 	for style := range tastes {
-		counts := make([]int, 11)
+		counts := make([]int, 13)
 		progressions := map[string]bool{}
 		for song := 1; song <= 150; song++ {
 			text := fmt.Sprintf(loose, cmp.Or(style, "polka"), keys[song%len(keys)])
@@ -144,6 +144,54 @@ func TestChordsAreSpelledAndInKey(t *testing.T) {
 	for name, want := range map[string]string{"Drill": "drill", "UK drill": "drill", "lo-fi": "lofi", "hip-hop": "hiphop", "sad pop": "pop", "polka": ""} {
 		if _, got := tasteOf(name); got != want {
 			t.Errorf("%s is %q, want %q", name, got, want)
+		}
+	}
+}
+
+// The key and the tempo move only where they were guessed, the chords guessed
+// go with the key, and the tempo stays where its style is.
+func TestKeyAndTempo(t *testing.T) {
+	const guessedChords = "  chords: Gm*2 [Eb Bb/D] F#dim   (guess: \"dark\")\n"
+	text := strings.ReplaceAll(fmt.Sprintf(loose, "drill", "G minor"), `"x"`, `"drill"`)
+	text = strings.Replace(text, "section hook 8 bars   (guess: not given)\n", "section hook 8 bars   (guess: not given)\n"+guessedChords, 1)
+	keys, tempos := map[string]int{}, map[float64]int{}
+	for song := 1; song <= 300; song++ {
+		r, err := Plan(text, song)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, _ := plan.Read(r.Plan)
+		keys[p.Key]++
+		tempos[p.BPM]++
+		if p.BPM < 138 || p.BPM > 146 {
+			t.Errorf("song %d: drill at %g", song, p.BPM)
+		}
+		if p.Key == "A minor" && !slices.Contains(r.Touched, chords) && !slices.Contains(r.Touched, turn) && !slices.Contains(r.Touched, pace) &&
+			!strings.Contains(r.Plan, "chords: Am*2 [F C/E] G#dim ") {
+			t.Errorf("song %d: its chords did not go with it:\n%s", song, r.Plan)
+		}
+	}
+	if len(keys) != 12 || keys["G minor"] < 125 || keys["G minor"] > 225 || len(tempos) < 8 {
+		t.Errorf("keys %v, tempos %v", keys, tempos)
+	}
+	for _, fixed := range []string{
+		strings.NewReplacer(`G minor   (guess: "drill")`, "G minor", `142   (guess: "drill")`, "142").Replace(text),
+		text + "motif a: G4 _ D5 _   (guess: \"dark\")\n",
+		strings.Replace(text, guessedChords, "  chords: Gm Eb\n", 1),
+	} {
+		for song := 1; song <= 50; song++ {
+			if r, err := Plan(fixed, song); err != nil || slices.Contains(r.Touched, home) {
+				t.Fatalf("song %d: %v, the key moved in\n%s", song, err, fixed)
+			} else if strings.Contains(fixed, "142\n") && slices.Contains(r.Touched, speed) {
+				t.Fatalf("song %d: a tempo asked for moved", song)
+			}
+		}
+	}
+	slow := strings.Replace(text, `142   (guess: "drill")`, `120   (guess: "slow")`, 1)
+	for song := 1; song <= 80; song++ {
+		r, _ := Plan(slow, song)
+		if p, _ := plan.Read(r.Plan); p.BPM < 114 || p.BPM > 126 {
+			t.Errorf("song %d: slow is %g", song, p.BPM)
 		}
 	}
 }

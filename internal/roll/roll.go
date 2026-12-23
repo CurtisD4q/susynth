@@ -4,7 +4,7 @@
 // Whoever writes a song from a few words reaches for the likeliest answer to
 // each thing the words do not say, and all the likeliest answers together
 // are everybody's song. Here some of them are chosen by dice instead: the
-// chords, the structure, a surprise. How many is chance too, from none to
+// chords, the structure, the key, a surprise. How many is chance too, from none to
 // half of what there is; which, and in what way, goes by the style. What a
 // person asked for is never touched: only lines marked as guesses, and
 // things the plan does not say.
@@ -31,8 +31,9 @@ type Roll struct {
 	Plan    string   `json:"plan"`  // the plan with them in it
 }
 
-// howMany is how likely each count of aspects is, of ten: mostly a few.
-var howMany = []float64{.10, .24, .27, .20, .12, .07}
+// howMany is how likely each count of aspects is, of twelve: mostly a
+// few.
+var howMany = []float64{.10, .22, .25, .20, .13, .07, .03}
 
 // Plan rolls for the plan text, by the song's number.
 func Plan(text string, song int) (Roll, error) {
@@ -54,23 +55,19 @@ func Plan(text string, song int) (Roll, error) {
 	d := &dice{Rand: r, taste: t, key: k, open: opened(text)}
 	d.lines = strings.Split(strings.TrimRight(text, "\n"), "\n")
 	wrong := errorsOf(before)
-	// which could be touched at all, each tried on the plan as it is
-	var can []string
-	for _, a := range aspects {
-		if t.odds[a] > 0 {
-			can = append(can, a)
-		}
-	}
 	out.Of = len(aspects)
 	most := weighed(r, howMany)
-	for len(out.Touched) < most && len(can) > 0 {
-		w := make([]float64, len(can))
-		for i, a := range can {
-			w[i] = t.odds[a]
+	turns := inTurn(r, t.odds)
+	if i := slices.Index(turns, home); i >= 0 { // first, since chords come of it, or not at all
+		turns = slices.Delete(turns, i, i+1)
+		if i < most {
+			turns = slices.Insert(turns, 0, home)
 		}
-		i := weighed(r, w)
-		a := can[i]
-		can = slices.Delete(can, i, i+1)
+	}
+	for _, a := range turns {
+		if len(out.Touched) == most {
+			break
+		}
 		was := slices.Clone(d.lines)
 		for range 12 { // a roll that breaks the plan is not one it could have
 			d.lines, d.chose = slices.Clone(was), nil
@@ -100,6 +97,26 @@ func Plan(text string, song int) (Roll, error) {
 	d.song(fmt.Sprintf("song: %d, %d rolled", song, n))
 	out.Plan = strings.Join(d.lines, "\n") + "\n"
 	return out, nil
+}
+
+// inTurn is every aspect the odds have, in the order chance comes to them.
+func inTurn(r *rand.Rand, odds map[string]float64) []string {
+	var can, out []string
+	for _, a := range aspects {
+		if odds[a] > 0 {
+			can = append(can, a)
+		}
+	}
+	for len(can) > 0 {
+		w := make([]float64, len(can))
+		for i, a := range can {
+			w[i] = odds[a]
+		}
+		i := weighed(r, w)
+		out = append(out, can[i])
+		can = slices.Delete(can, i, i+1)
+	}
+	return out
 }
 
 // tooLong reports whether a section is over before its chords are.
@@ -249,6 +266,10 @@ func (d *dice) roll(aspect string) bool {
 		}
 	}
 	switch aspect {
+	case home:
+		return d.rehome(p)
+	case speed:
+		return d.respeed(p)
 	case chords:
 		if len(free) == 0 || !pitched {
 			return false

@@ -91,8 +91,8 @@ usage:
                                             its fix, and what in it was guessed
   susynth-glicol plan format                how to write one
   susynth-glicol plan words [-json] [WORD]  what each word for a sound, a mood or a style means, exactly
-  susynth-glicol roll [-w] [-song N] song.plan  let chance choose some of what the plan leaves open: its chords,
-                                            its structure, a surprise. From nothing up to half of it, to suit
+  susynth-glicol roll [-w] [-song N] song.plan  let chance choose some of what the plan leaves open: its key and
+                                            tempo, chords, structure, a surprise. From nothing up to half of it, to suit
                                             its style; what was asked for is never touched. The same number
                                             rolls the same again, and -w writes it into the plan
   susynth-glicol compose [-o OUT] song.plan  make the set a plan says, balance its parts and write it to
@@ -102,6 +102,12 @@ usage:
   susynth-glicol hear [-json] set.glicol    listen to a set for whoever cannot: how full each section is and
                                             where its sound sits, notes that clash, parts that hide each other,
                                             what never changes, and what is new since it was last heard
+  susynth-glicol find [-json] WORDS         find a sound by what it is like: "short metallic hit", "deep kick,
+                                            not noisy". Every sample here is measured, so it need not be heard;
+                                            -like SAMPLE gives those nearest to one, and -n how many
+  susynth-glicol mcp [-dir FOLDER]          serve all of this to an AI agent as tools (Model Context Protocol, on
+                                            standard input and output). It works in the sets folder, or FOLDER,
+                                            and can neither leave it nor let a set download anything
   susynth-glicol guide                      how to make a song from a shell: the steps, the lines a set
                                             can have, the level each part sits at, and what trips people up
   susynth-glicol guide agents               what an AI agent needs to know before it makes a song: read first
@@ -230,6 +236,10 @@ func main() {
 			os.Exit(planCmd(args[1:]))
 		case "hear":
 			os.Exit(hearCmd(args[1:]))
+		case "mcp":
+			os.Exit(mcpCmd(args[1:]))
+		case "find":
+			os.Exit(findCmd(args[1:]))
 		case "roll":
 			os.Exit(rollCmd(args[1:]))
 		case "compose":

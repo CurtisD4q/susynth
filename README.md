@@ -508,11 +508,37 @@ section, which is quicker. A clash can be the point: it says that it is there, n
 
 **Dice: what nobody asked for.** Songs made from a few words come out alike, as each thing the
 words leave open gets its likeliest answer. `susynth-glicol roll -w song.plan` has chance choose
-some of them: a section's chords (a walk through the key, not a known progression), one chord from
+some of them: the key's note (not its scale) and the tempo, a little either way or where the style
+goes, a section's chords (a walk through the key, not a known progression), one chord from
 outside it, the order and length of sections, a bar where everything stops, a late entrance, a last
-bar on one instrument. How many is chance too, from none to half of the ten; which, and how, suits
+bar on one instrument. How many is chance too, from none to half of the twelve; which, and how, suits
 the plan's `style`. What was asked for is never touched. The same number rolls the same song, and
 gives the drummer his own way of playing it.
+
+**A sound by what it is like.** `susynth-glicol find short metallic hit` measures every sample there
+is (Glicol's own and your samples folder) and gives the best fits, with how to name each in a plan
+and in a set, how long it is, where its sound sits and what note it has. `find deep kick, not noisy`
+takes a word back; `find -like 808bd` gives the nearest to one. A word it does not understand is
+said, not guessed at.
+
+**Straight from an AI program (MCP).** `susynth-glicol mcp` gives an agent all of this as tools: the
+guide, finding a sound, reading and changing plans and sets, roll, compose, hear, check and render.
+It is part of the program, with nothing else to install. For Claude Code:
+
+```
+claude mcp add susynth-glicol -- susynth-glicol mcp
+```
+
+and for a program with a settings file:
+
+```json
+{"mcpServers": {"susynth-glicol": {"command": "susynth-glicol", "args": ["mcp"]}}}
+```
+
+It reads and writes plans, sets and sound files in the sets folder (`-dir FOLDER` for another), and
+nowhere else. What was there is not written over unless the agent says so, and a plan or set is then
+kept beside the new one. It cannot allow a set to download from the web: only you can, in the editor.
+It speaks the protocol of July 2026 and those before it.
 
 **For AI agents.** `susynth-glicol guide agents` is what one should read before it makes a song:
 the tools, how to build the song and its code together a part at a time, what trips agents up, and
