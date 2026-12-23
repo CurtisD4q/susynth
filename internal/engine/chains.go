@@ -39,6 +39,11 @@ type ChainNote struct {
 	Voice  string
 	Length float64
 	Level  float64
+	// Drum is the drum or sample the note strikes, as the roll and MIDI
+	// files name it ("" for a note that plays a pitch), and Shown what the
+	// Tracks pane then says the track last played ("": the drum's name).
+	// The set's language says both: the engine knows no language's voices.
+	Drum, Shown string
 	// Gate is how long the set says the note is held, in seconds: after
 	// it the chain's own sound is faded out until its next note (0: the
 	// set does not say, and the note rings as its synth has it).
@@ -67,6 +72,8 @@ type Played struct {
 	Voice  string
 	Length float64
 	Level  float64
+	// Drum is the drum or sample it strikes, as ChainNote's.
+	Drum string
 }
 
 // NoteFeed is a ChainFeed that also says which notes start in the frames
@@ -85,17 +92,16 @@ type InputTaker interface {
 	TakeInput(in []float32)
 }
 
-// DrumOf is the drum a voice plays, as the roll and MIDI files name it, or
-// "" for a voice that plays pitches.
-func DrumOf(voice string) string {
-	switch voice {
-	case "bd", "sn", "hh":
-		return voice
-	}
-	if s, ok := strings.CutPrefix(voice, "sp:"); ok {
-		return s
-	}
-	return ""
+// OwnSound is what Instrument says of a chain that its language's own
+// sound plays, and not a plug-in or an SFZ instrument.
+const OwnSound = "own"
+
+// SetOwnSound says what the Tracks pane calls a chain's own sound until
+// its first note says what it plays: the name of the set's language.
+func (e *Engine) SetOwnSound(name string) {
+	e.mu.Lock()
+	e.ownSound = name
+	e.mu.Unlock()
 }
 
 // chainScale brings a chain to the level it has in Glicol: a chain that
@@ -148,7 +154,7 @@ func (e *Engine) takeChains(n int, in []float32) (names []string, bufs [][]float
 		e.notePlayed(name)
 		t.lastHit = e.samples
 		if t.src == "" {
-			t.src = "glicol" // until its first note says what it plays
+			t.src = e.ownSound // until its first note says what it plays
 		}
 	}
 	if nf, ok := e.chains.(NoteFeed); ok && len(names) > 0 {
@@ -175,8 +181,8 @@ func (e *Engine) takeChains(n int, in []float32) (names []string, bufs [][]float
 const LiveVoice = "midi"
 
 // Instrument says what plays a heard chain's notes: "plugin" or "sfz" for
-// a chain that plays one, "glicol" for a chain of Glicol's own, and "" for
-// a chain that is not heard now.
+// a chain that plays one, OwnSound for a chain of its language's own, and
+// "" for a chain that is not heard now.
 func (e *Engine) Instrument(chain string) string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -188,7 +194,7 @@ func (e *Engine) Instrument(chain string) string {
 	case e.chainInstrument(chain) != "":
 		return "plugin"
 	}
-	return "glicol"
+	return OwnSound
 }
 
 // LiveNote plays a note by hand on a heard chain, from the next block: on
@@ -243,7 +249,7 @@ func (e *Engine) playChainNotes(notes []ChainNote) {
 		t := e.track(cn.Chain)
 		e.number(t)
 		rn := RollNote{At: e.samples + int64(cn.Frame), Track: t.id, Name: t.name, Muted: t.mute, Level: cn.Level, voice: cn.Voice}
-		if d := DrumOf(cn.Voice); d != "" {
+		if d := cn.Drum; d != "" {
 			rn.Drum, rn.End = d, rn.At+SampleRate/20
 		} else {
 			rn.Note = cn.Note
@@ -285,10 +291,10 @@ func (e *Engine) playChainNotes(notes []ChainNote) {
 // is s, or the note's name) and what the track last played (a note, a drum
 // or a sample).
 func chainStep(cn ChainNote) (byte, string) {
-	if d := DrumOf(cn.Voice); d != "" {
+	if d := cn.Drum; d != "" {
 		src := d
-		if strings.HasPrefix(cn.Voice, "sp:") {
-			src = "@sp." + d
+		if cn.Shown != "" {
+			src = cn.Shown
 		}
 		l := d[0]
 		if i := strings.IndexFunc(d, func(r rune) bool { return r < '0' || r > '9' }); i >= 0 {
@@ -319,7 +325,7 @@ func (e *Engine) emitChainNote(cn ChainNote, spb float64) {
 		ev.Params.Gain = min(cn.Level, 1)
 	}
 	length := spb / 4
-	if d := DrumOf(cn.Voice); d != "" {
+	if d := cn.Drum; d != "" {
 		ev.Word = d
 	} else {
 		if cn.Note <= 0 {

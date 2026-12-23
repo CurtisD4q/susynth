@@ -168,6 +168,7 @@ func New(eng *engine.Engine, cacheDir string) *Seq {
 	s.cores = startCores
 	eng.SetBPM(DefaultBPM)
 	eng.SetChains(s.feed)
+	eng.SetOwnSound(glicol.OwnSound)
 	go s.boot()
 	return s
 }
@@ -1258,7 +1259,7 @@ func Collect(eng *engine.Engine, cacheDir, code string, seconds float64) ([]engi
 			if !heard(n.Chain, at+int64(n.Frame)) {
 				continue
 			}
-			played = append(played, engine.Played{Chain: n.Chain, At: at + int64(n.Frame), Note: n.Note, Voice: n.Voice, Length: n.Length, Level: n.Level})
+			played = append(played, engine.Played{Chain: n.Chain, At: at + int64(n.Frame), Note: n.Note, Voice: n.Voice, Length: n.Length, Level: n.Level, Drum: n.Drum})
 		}
 	})
 	return played, glicol.Heard(code), notes, err

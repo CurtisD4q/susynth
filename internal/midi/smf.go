@@ -210,7 +210,7 @@ func FromPlayed(played []engine.Played, bpm float64, order []string) (notes []No
 		}
 		names[id] = p.Chain
 		start := beat(p.At)
-		if d := engine.DrumOf(p.Voice); d != "" {
+		if d := p.Drum; d != "" {
 			n, ok := drumNote(d)
 			if !ok {
 				skipped++
@@ -247,13 +247,13 @@ func FromPlayed(played []engine.Played, bpm float64, order []string) (notes []No
 	return notes, names, skipped
 }
 
-// DrumNote is the General MIDI drum that voice (Glicol's bd, or a sample
-// that is one by its name) plays.
-func DrumNote(voice string) (int, bool) {
-	if d := engine.DrumOf(voice); d != "" {
-		return drumNote(d)
+// DrumNote is the General MIDI drum that a drum or sample (a played
+// note's Drum: bd, or a sample that is one by its name) plays. "" is none.
+func DrumNote(drum string) (int, bool) {
+	if drum == "" {
+		return 0, false
 	}
-	return 0, false
+	return drumNote(drum)
 }
 
 // drumNote is the General MIDI drum a drum or sample name means: bd, sn

@@ -471,6 +471,7 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 func (f *feed) takeNotes(lead int) {
 	for _, nt := range f.vm.Notes() {
 		cn := engine.ChainNote{Chain: trackName(nt.Chain), Frame: lead + nt.Frame, Note: nt.Note, Voice: nt.Voice, Length: nt.Length}
+		cn.Drum, cn.Shown = glicol.Drum(nt.Voice)
 		f.light(&cn, nt.Chain, f.clock+int64(nt.Frame))
 		f.notes = append(f.notes, cn)
 	}

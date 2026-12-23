@@ -12,12 +12,12 @@ func TestFromPlayed(t *testing.T) {
 		// a chord, then the next chord: the first ends where the second starts
 		{Chain: "pad", At: 0, Note: 57, Voice: "sawsynth", Length: 4},
 		{Chain: "pad", At: 0, Note: 60, Voice: "sawsynth", Length: 4},
-		{Chain: "kick", At: 0, Voice: "bd"},
+		{Chain: "kick", At: 0, Voice: "bd", Drum: "bd"},
 		{Chain: "pad", At: 2 * beat, Note: 62, Voice: "sawsynth", Length: 4},
 		// a short synth note sounds for its length
 		{Chain: "lead", At: beat, Note: 72.2, Voice: "squsynth", Length: 0.25},
-		{Chain: "perc", At: beat, Voice: "sp:808cp"},
-		{Chain: "perc", At: beat, Voice: "sp:pad"},
+		{Chain: "perc", At: beat, Voice: "sp:808cp", Drum: "808cp"},
+		{Chain: "perc", At: beat, Voice: "sp:pad", Drum: "pad"},
 	}
 	notes, names, skipped := FromPlayed(played, 120, []string{"lead", "pad", "kick", "perc"})
 	if skipped != 1 {
@@ -73,8 +73,8 @@ func TestANotesLevelIsItsVelocity(t *testing.T) {
 		{Chain: "lead", At: 200, Note: 64, Voice: "sawsynth", Level: 1},
 		{Chain: "lead", At: 300, Note: 65, Voice: "sawsynth", Level: 0.001},
 		{Chain: "lead", At: 400, Note: 67, Voice: "sawsynth", Level: 9},
-		{Chain: "kick", At: 0, Voice: "bd", Level: 0.25},
-		{Chain: "kick", At: 500, Voice: "bd"},
+		{Chain: "kick", At: 0, Voice: "bd", Drum: "bd", Level: 0.25},
+		{Chain: "kick", At: 500, Voice: "bd", Drum: "bd"},
 	}, 120, []string{"lead", "kick"})
 	var got []int
 	for _, n := range notes {

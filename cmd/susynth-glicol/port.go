@@ -202,7 +202,7 @@ func songOfSet(path string) (score.Song, error) {
 			parts[p.Chain] = sp
 		}
 		n := score.Note{At: m.beat + (sec-m.at)*m.bpm/60, Pitch: int(math.Round(p.Note)), Len: p.Length * m.bpm / 60, Level: p.Level}
-		if gm, ok := midi.DrumNote(p.Voice); ok {
+		if gm, ok := midi.DrumNote(p.Drum); ok {
 			sp.Drum, n.Pitch, n.Len = "drum", gm, 0
 		}
 		if n.Pitch > 0 && n.Pitch < 128 {
