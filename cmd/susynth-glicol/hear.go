@@ -110,7 +110,7 @@ func memoryOf(set, section string) string {
 // playThrough plays the set of code from start to end and measures it.
 func playThrough(w io.Writer, in, code string) (out heard, err error) {
 	set := glicol.Parse(code)
-	bpm, ok := glicol.BPM(code)
+	bpm, ok := tempoOf(code)
 	if !ok {
 		bpm = live.DefaultBPM
 	}
@@ -188,7 +188,7 @@ func playThrough(w io.Writer, in, code string) (out heard, err error) {
 				continue
 			}
 			b, k := beatAt(at[i])
-			if len(set.Song.Sections) > 0 && set.Song.Silenced(k, glicol.Heard(code))[name] {
+			if len(set.Song.Sections) > 0 && set.Song.Silenced(k, songOf(code).HeardParts())[name] {
 				continue
 			}
 			tempo := (s.Sections[k].To - s.Sections[k].From) / (s.Sections[k].End - s.Sections[k].Start) // beats a second
@@ -311,7 +311,7 @@ func aboutChain(set *glicol.Set, name string) string {
 	on := false
 	for _, l := range set.Lines {
 		t := strings.TrimSpace(l)
-		if text, ok := strings.CutPrefix(t, glicol.CommentMark); ok {
+		if text, ok := strings.CutPrefix(t, mark()); ok {
 			if strings.HasPrefix(strings.TrimSpace(text), "section ") {
 				continue // where it plays is the song's business
 			}

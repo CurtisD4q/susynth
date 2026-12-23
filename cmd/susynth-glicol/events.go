@@ -6,7 +6,6 @@ import (
 	"os"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/paths"
 )
@@ -34,7 +33,7 @@ func events(args []string) int {
 		}
 	}
 	e := engine.New()
-	closePlugins := openPlugins(os.Stderr, e, paths.Expand(in), glicol.UsesPlugins(code) || glicol.UsesPlugins(then), nil)
+	closePlugins := openPlugins(os.Stderr, e, paths.Expand(in), songOf(code).UsesPlugins() || songOf(then).UsesPlugins(), nil)
 	defer closePlugins()
 	lines, err := live.Events(e, paths.CacheDir(), code, *secs, then)
 	for _, l := range lines {

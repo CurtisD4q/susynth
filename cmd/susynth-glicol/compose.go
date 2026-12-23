@@ -108,7 +108,7 @@ func composeCmd(args []string) int {
 	if err != nil {
 		return fail(err)
 	}
-	if wrong := glicol.Mistakes(code); len(wrong) > 0 {
+	if wrong := mistakesOf(code); len(wrong) > 0 {
 		m := wrong[0]
 		if *part != "" { // it may have been there
 			return fail(fmt.Errorf("the set would have a mistake on its line %d: %s", m.Line, m.Text))

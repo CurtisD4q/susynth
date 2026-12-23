@@ -471,7 +471,7 @@ func check(args []string) int {
 		// place puts what is said of a line of the sound file at the sound
 		// file's own line: Glicol is given its lines after the set's
 		place := func(line int, text string) (int, string) {
-			if w := sound.Where(setCode, glicol.CommentMark, line); w > 0 {
+			if w := sound.Where(setCode, mark(), line); w > 0 {
 				return 0, fmt.Sprintf("%s: line %d: %s", filepath.Base(sound.Path), w, text)
 			}
 			return line, text
@@ -494,10 +494,10 @@ func check(args []string) int {
 				}
 				soundProbs = append(soundProbs, checkProblem{0, kind, filepath.Base(sound.Path) + ": " + p.String()})
 			}
-			for _, p := range sound.Hidden(setCode, glicol.CommentMark) {
+			for _, p := range sound.Hidden(setCode, mark()) {
 				soundProbs = append(soundProbs, checkProblem{0, "note", filepath.Base(sound.Path) + ": " + p.String()})
 			}
-			code = sound.Merge(code, glicol.CommentMark)
+			code = sound.Merge(code, mark())
 		}
 		if serr == nil { // what is heard that neither the set nor its sound file names
 			kind := "note"
@@ -530,16 +530,16 @@ func check(args []string) int {
 				line, text = place(line, text)
 				c.Problems = append(c.Problems, checkProblem{line, kind, text})
 			}
-			for _, h := range glicol.Hints(code) {
+			for _, h := range hintsOf(code) {
 				add(h.Line, "note", h.Text)
 			}
 			for _, h := range verdictNotes(code) {
 				add(h.Line, "warning", h.Text)
 			}
-			for _, h := range append(glicol.MidiAimless(code), lfos.notes(code)...) {
+			for _, h := range append(aimlessOf(code), lfos.notes(code)...) {
 				add(h.Line, "warning", h.Text)
 			}
-			for _, u := range glicol.Plugs(code) {
+			for _, u := range songOf(code).Plugs {
 				if u.Voice || u.Slices != nil {
 					continue // built in: its words are checked with the set's mistakes
 				}
@@ -553,7 +553,7 @@ func check(args []string) int {
 				c.Problems = append(c.Problems, checkProblem{0, "error", fmt.Sprintf("Glicol takes it, but it is silent for %g seconds", listenSeconds)})
 			}
 			if c.OK {
-				c.Chains = glicol.Heard(code)
+				c.Chains = songOf(code).HeardParts()
 				plays++
 			}
 			found = append(found, c)
@@ -568,7 +568,7 @@ func check(args []string) int {
 			continue
 		}
 		// what plays, but not as it may seem: said, and the set still plays
-		for _, h := range glicol.Hints(code) {
+		for _, h := range hintsOf(code) {
 			line, text := place(h.Line, h.Text)
 			fmt.Fprintf(os.Stderr, "%s: note: %s\n", at(line), text)
 		}
@@ -576,11 +576,11 @@ func check(args []string) int {
 			line, text := place(h.Line, h.Text)
 			fmt.Fprintf(os.Stderr, "%s: warning: %s\n", at(line), text)
 		}
-		for _, h := range append(glicol.MidiAimless(code), lfos.notes(code)...) {
+		for _, h := range append(aimlessOf(code), lfos.notes(code)...) {
 			line, text := place(h.Line, h.Text)
 			fmt.Fprintf(os.Stderr, "%s: warning: %s\n", at(line), text)
 		}
-		for _, u := range glicol.Plugs(code) { // an instrument to install: the set plays, but not as written
+		for _, u := range songOf(code).Plugs { // an instrument to install: the set plays, but not as written
 			if !u.SFZ || u.Slices != nil {
 				continue
 			}
@@ -595,9 +595,9 @@ func check(args []string) int {
 		}
 		plays++
 		if len(sets) == 1 {
-			fmt.Printf("ok: %d chain(s) heard\n", len(glicol.Heard(code)))
+			fmt.Printf("ok: %d chain(s) heard\n", len(songOf(code).HeardParts()))
 		} else {
-			fmt.Printf("%s: ok, %d chain(s) heard\n", set, len(glicol.Heard(code)))
+			fmt.Printf("%s: ok, %d chain(s) heard\n", set, len(songOf(code).HeardParts()))
 		}
 	}
 	if *asJSON {
@@ -659,7 +659,7 @@ func render(args []string) int {
 	given := false
 	fs.Visit(func(f *flag.Flag) { given = given || f.Name == "seconds" })
 	if !given && !*raw { // a song is rendered whole, with room for what rings on
-		bpm, ok := glicol.BPM(code)
+		bpm, ok := tempoOf(code)
 		if !ok {
 			bpm = 120
 		}
@@ -782,7 +782,7 @@ func exportMIDI(args []string) int {
 	}
 	f, err := os.Create(paths.Expand(*out))
 	if err == nil {
-		num, den := glicol.TimeOf(code)
+		num, den := timeOf(code)
 		err = midi.WriteSMF(f, bpm, num, den, names, notes)
 		if cerr := f.Close(); err == nil {
 			err = cerr
@@ -804,7 +804,7 @@ func exportMIDI(args []string) int {
 // ("off" for none, or a number of LUFS), or else what the set's // master
 // comment says, if it has one.
 func masterTarget(flag, code string) (*export.Target, error) {
-	set := glicol.MasterOf(code)
+	set := masterOf(code)
 	switch flag {
 	case "off":
 		return nil, nil
@@ -856,8 +856,8 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 			return rep, nil, 0, errors.New("the sound file names what the library does not have")
 		}
 	}
-	code = sound.Merge(code, glicol.CommentMark)
-	closePlugins := openPlugins(w, e, paths.Expand(in), glicol.UsesPlugins(code), sound)
+	code = sound.Merge(code, mark())
+	closePlugins := openPlugins(w, e, paths.Expand(in), songOf(code).UsesPlugins(), sound)
 	// the mix saved with the set (song.state): its master mixer, and where
 	// each track's fader, mute and filter are
 	mix, merr := songstate.StartMix(paths.Expand(in))
@@ -879,7 +879,7 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 	}
 	var ns []live.Note
 	var tags export.Tags // what the set says it is
-	tags.Title, tags.Artist, tags.Album = glicol.TagsOf(code)
+	tags.Title, tags.Artist, tags.Album = songOf(code).Tags()
 	if out == "" {
 		m := loudness.NewIntegrated()
 		ns, err = live.RenderNotes(e, paths.CacheDir(), code, secs, func(b []float32) error { m.Write(b); return nil }, note)
@@ -900,7 +900,7 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 // renderRaw writes Glicol's sound straight from its engine, with nothing of
 // the mixer in the way: what Glicol alone gives for this code.
 func renderRaw(in, code, out string, secs float64) int {
-	bpm, ok := glicol.BPM(code)
+	bpm, ok := tempoOf(code)
 	if !ok {
 		bpm = live.DefaultBPM
 	}

@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plughost"
 )
@@ -72,13 +72,13 @@ func plugJob(name string) string {
 
 // verdictNotes are, for each plug-in a set names, what plugins check found
 // wrong with it here, with working plug-ins of the same job; by line.
-func verdictNotes(code string) []glicol.Mistake {
+func verdictNotes(code string) []lang.Mistake {
 	vs := loadVerdicts()
 	if len(vs) == 0 {
 		return nil
 	}
-	var out []glicol.Mistake
-	for _, u := range glicol.Plugs(code) {
+	var out []lang.Mistake
+	for _, u := range songOf(code).Plugs {
 		if u.SFZ || u.Builtin {
 			continue
 		}
@@ -110,7 +110,7 @@ func verdictNotes(code string) []glicol.Mistake {
 		} else if alt := like("no change"); len(alt) > 0 {
 			text += "; " + strings.Join(alt, ", ") + " work here once a control is set"
 		}
-		out = append(out, glicol.Mistake{Line: u.Line, Text: text})
+		out = append(out, lang.Mistake{Line: u.Line, Text: text})
 	}
 	return out
 }

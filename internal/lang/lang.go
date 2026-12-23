@@ -126,6 +126,21 @@ type Reader interface {
 	Read(code string) Reading
 }
 
+// Checker is a Reader that says more of a set than Read does: what its
+// comments ask for that cannot be done, and what is done but not as it may
+// seem. Read is asked at every key and must be quick; these are asked when
+// a set is checked. A language without them has only Read's mistakes.
+type Checker interface {
+	// Mistakes are what the set says that cannot be done: something is
+	// left out for each.
+	Mistakes(code string) []Mistake
+	// Hints are what is done, but not as it may seem: nothing is left out.
+	Hints(code string) []Mistake
+	// Aimless are the lines that are read, and aimed at nothing the set
+	// has. The set plays all the same.
+	Aimless(code string) []Mistake
+}
+
 // PartWriter is a Reader that also writes notes as its language's code:
 // what the piano roll, takes, chords and the score need. PartNotes is the
 // notes a part is written with, and WritePart the changes that have it

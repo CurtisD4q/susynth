@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/plughost"
 	"github.com/susynth/susynth-glicol/internal/plugin"
@@ -40,10 +40,10 @@ func (c *lfoChecker) close() {
 // notes are the lfo and midi lines of code whose control is not one of
 // its plug-in's. A plug-in that is not installed or does not load is
 // passed over: the set's other notes say so.
-func (c *lfoChecker) notes(code string) []glicol.Mistake {
-	lfos := glicol.LFOs(code)
+func (c *lfoChecker) notes(code string) []lang.Mistake {
+	lfos := songOf(code).LFOs
 	var wired []songmodel.MidiMap // the midi lines that move a plug-in's control
-	for _, m := range glicol.MidiMaps(code) {
+	for _, m := range songOf(code).MidiMaps {
 		if m.Bad == "" && m.Do == "plugin" {
 			wired = append(wired, m)
 		}
@@ -63,19 +63,19 @@ func (c *lfoChecker) notes(code string) []glicol.Mistake {
 	}
 	effect := map[string]bool{} // by the plug-in's name lowered: it is an effect
 	named := map[string]string{}
-	for _, u := range glicol.Plugs(code) {
+	for _, u := range songOf(code).Plugs {
 		if !u.Builtin && !u.SFZ {
 			k := strings.ToLower(strings.TrimSpace(u.Name))
 			effect[k], named[k] = u.Effect, u.Name
 		}
 	}
-	for _, b := range glicol.Buses(code) {
+	for _, b := range songOf(code).Buses {
 		if b.Plugin != "" {
 			k := strings.ToLower(strings.TrimSpace(b.Plugin))
 			effect[k], named[k] = true, b.Plugin
 		}
 	}
-	var out []glicol.Mistake
+	var out []lang.Mistake
 	look := func(kind, plug, control string, line int) {
 		k := strings.ToLower(strings.TrimSpace(plug))
 		name, ok := named[k]
@@ -91,7 +91,7 @@ func (c *lfoChecker) notes(code string) []glicol.Mistake {
 			return
 		}
 		if _, why := live.PlugControl(kind, plug, control, c.s.Params(name)); why != "" {
-			out = append(out, glicol.Mistake{Line: line, Text: why})
+			out = append(out, lang.Mistake{Line: line, Text: why})
 		}
 	}
 	for _, l := range lfos {

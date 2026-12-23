@@ -150,14 +150,14 @@ func songOfSet(path string) (score.Song, error) {
 	if !ok {
 		return score.Song{}, errors.New("the set cannot be read")
 	}
-	bpm, ok := glicol.BPM(code)
+	bpm, ok := tempoOf(code)
 	if !ok {
 		bpm = live.DefaultBPM
 	}
 	out := score.Song{BPM: bpm}
-	out.Num, out.Den = glicol.TimeOf(code)
+	out.Num, out.Den = timeOf(code)
 	bar := score.BarBeats(out.Num, out.Den)
-	sections := glicol.SongOf(code)
+	sections := songOf(code).Song
 	seconds := 16 * bar * 60 / bpm
 	if len(sections.Sections) > 0 {
 		seconds = sections.Seconds(bpm)

@@ -111,8 +111,8 @@ func convert(args []string) int {
 	fmt.Printf("wrote %s: %d plug-in sound(s) kept in %s\n", out, len(names), soundfile.Library())
 	said(wired)
 	// a tempo the set does not name is the music's: it goes in the set
-	if _, named := glicol.BPM(code); !named && st.Settings != nil && st.Settings.BPM > 0 {
-		line := glicol.CommentMark + " bpm " + strconv.FormatFloat(st.Settings.BPM, 'g', 6, 64)
+	if _, named := tempoOf(code); !named && st.Settings != nil && st.Settings.BPM > 0 {
+		line := mark() + " bpm " + strconv.FormatFloat(st.Settings.BPM, 'g', 6, 64)
 		if err := safefile.Write(set, []byte(line+"\n"+code), 0o644); err != nil {
 			return fail(err)
 		}
@@ -139,10 +139,10 @@ func wiringOf(code, sound string, learnt []config.MidiBinding) (fromSet, fromLea
 	}
 	heard := code
 	if sf, err := soundfile.Parse(strings.NewReader(sound)); err == nil {
-		heard = sf.Merge(code, glicol.CommentMark)
+		heard = sf.Merge(code, mark())
 	}
 	plays := func(name string) bool {
-		for _, u := range glicol.Plugs(heard) {
+		for _, u := range songOf(heard).Plugs {
 			if strings.EqualFold(u.Name, name) {
 				return true
 			}

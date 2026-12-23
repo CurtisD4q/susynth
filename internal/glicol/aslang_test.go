@@ -91,3 +91,28 @@ func equalReading(a, b lang.Reading) bool {
 	}
 	return true
 }
+
+// Glicol checks a set beyond reading it, and says so through the
+// interface: the same mistakes, hints and aimless lines its own calls give.
+func TestGlicolIsAChecker(t *testing.T) {
+	c, ok := Lang.(lang.Checker)
+	if !ok {
+		t.Fatal("glicol.Lang is not a lang.Checker")
+	}
+	code := "// ghost sends 0.3 to hall\n// midi note 36 next section\n// lead plays Kars\n// pad plays Kars\nlead: seq 60 >> sawsynth 0.01 0.1\npad: seq 62 >> sawsynth 0.01 0.1\n"
+	through := map[string][]lang.Mistake{"mistakes": c.Mistakes(code), "hints": c.Hints(code), "aimless": c.Aimless(code)}
+	for name, want := range map[string][]Mistake{"mistakes": Mistakes(code), "hints": Hints(code), "aimless": MidiAimless(code)} {
+		got := through[name]
+		if len(got) != len(want) {
+			t.Fatalf("%s: %d through the interface, %d from Glicol", name, len(got), len(want))
+		}
+		for i := range want {
+			if got[i].Line != want[i].Line || got[i].Text != want[i].Text {
+				t.Errorf("%s %d: %+v, want %+v", name, i, got[i], want[i])
+			}
+		}
+	}
+	if len(c.Mistakes(code)) == 0 || len(c.Aimless(code)) == 0 {
+		t.Errorf("the set's mistakes (%d) and aimless lines (%d) should not be none", len(c.Mistakes(code)), len(c.Aimless(code)))
+	}
+}
