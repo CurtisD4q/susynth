@@ -62,9 +62,6 @@ func IsFX(name string) bool { return slices.Contains(FXNames(), name) }
 // without a number after it is a mistake, given back as bad.
 func FXOpts(s string) (opts map[string]float64, key, bad string) { return songmodel.FXOpts(s) }
 
-// splitKey cuts " sidechain CHAIN" off the end of a plug-in's name.
-func splitKey(name string) (string, string) { return songmodel.SplitKey(name) }
-
 // Buses, sends and ducks are read by internal/songmodel, the same for
 // every language: a Send's and a Duck's Part is the chain. Which names are
 // built-in effects is Glicol's to say (IsFX), for it has nodes of its own
