@@ -9,7 +9,6 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 	"github.com/susynth/susynth-glicol/internal/config"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/midi"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/soundfile"
@@ -81,12 +80,12 @@ func (a *App) keepTakesLogged() {
 	if a.sound == nil || len(a.sound.Takes) == 0 {
 		return
 	}
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	kept := map[string]map[int]bool{}
 	has := func(chain string, n int) bool {
 		if kept[chain] == nil {
 			kept[chain] = map[int]bool{}
-			takes, _ := set.PlayedTakes(chain)
+			takes, _ := a.keptTakes(set, chain)
 			for _, t := range takes {
 				kept[chain][t.N] = true
 			}
@@ -100,7 +99,7 @@ func (a *App) keepTakesLogged() {
 			chains[t.Chain] = true
 		}
 		for chain := range chains {
-			_, now := set.PlayedTakes(chain)
+			_, now := a.keptTakes(set, chain)
 			out = soundfile.UseTake(out, chain, now)
 		}
 		return out
@@ -138,7 +137,7 @@ func lineTarget(m songmodel.MidiMap) string {
 type heardWiring struct {
 	text   string
 	sound  *soundfile.File
-	set    *glicol.Set // the set and its sound file's lines, as heard
+	set    *songmodel.Set // the set and its sound file's lines, as heard
 	maps   []songmodel.MidiMap
 	hidden []soundfile.Problem // the sound file's midi lines that do nothing, and why
 	first  int                 // the first line of set that is the sound file's (0: none)
@@ -190,7 +189,7 @@ func (a *App) bindSong(channel, control int, target string) bool {
 	if a.setFile == "" || what == "" {
 		return false
 	}
-	for _, m := range glicol.Parse(a.ed.Text()).MidiMaps {
+	for _, m := range a.song().MidiMaps {
 		if m.CC && m.Number == control && (m.Channel == 0 || m.Channel == channel) {
 			a.say(fmt.Sprintf("control %d is the set's already (line %d: %s), and the set's line wins: change it there, or learn another knob", control, m.Line, m.Text()), true)
 			return true

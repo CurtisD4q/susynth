@@ -3,14 +3,14 @@ package ui
 import (
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // rewriting begins a change to the set as the editor has it. Every command
 // that writes into the set makes its change this way and gives it to
 // rewrite.
-func (a *App) rewriting() *glicol.Rewrite {
-	return glicol.Parse(strings.Join(a.ed.Lines(), "\n")).Rewrite()
+func (a *App) rewriting() *songmodel.Rewrite {
+	return songmodel.For(a.language(), strings.Join(a.ed.Lines(), "\n")).Rewrite()
 }
 
 // change is a change to the set's lines: the song model's Rewrite, or a

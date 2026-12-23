@@ -26,15 +26,15 @@ func TestGrid(t *testing.T) {
 		t.Errorf("%+v", k)
 	}
 	r = set.Rewrite()
-	r.SetCells(k, k.Doubled())
+	r.SetCells(k, GridDoubled(k))
 	again := Parse(r.Text())
 	if got := strings.Split(r.Text(), "\n")[3]; got != "kick: seq 60 _ _ _ >> bd 0.1" {
 		t.Error(got)
 	}
-	if h, ok := again.Grid("kick").Halved(); !ok || strings.Join(h, " ") != "60 _" {
+	if h, ok := GridHalved(again.Grid("kick")); !ok || strings.Join(h, " ") != "60 _" {
 		t.Error(h, ok)
 	}
-	if _, ok := g.Halved(); ok {
+	if _, ok := GridHalved(g); ok {
 		t.Error("five steps halved")
 	}
 	if w := set.Grid("fx").Why; !strings.Contains(w, "no seq") {
@@ -82,17 +82,17 @@ func TestTwiceAndHalfTheSteps(t *testing.T) {
 	}
 	grid := func(words string) Grid { return Parse("a: seq " + words + " >> sawsynth 0.1 0.1").Grid("a") }
 	for _, words := range []string{"60 _ 62", "60 _62_64", "_60 62_ _", "60_62_64 _ 65", "~x 60"} {
-		twice := strings.Join(grid(words).Doubled(), " ")
+		twice := strings.Join(GridDoubled(grid(words)), " ")
 		if len(grid(twice).Cells) != 2*len(grid(words).Cells) || !slices.Equal(at(twice), at(words)) {
 			t.Errorf("%q twice is %q: %v, was %v", words, twice, at(twice), at(words))
 		}
-		half, ok := grid(twice).Halved()
+		half, ok := GridHalved(grid(twice))
 		if !ok || !slices.Equal(at(strings.Join(half, " ")), at(words)) {
 			t.Errorf("%q halved is %q (%v)", twice, half, ok)
 		}
 	}
 	for _, words := range []string{"60 62", "60 _ 62", "60_62 60_62_64"} {
-		if half, ok := grid(words).Halved(); ok {
+		if half, ok := GridHalved(grid(words)); ok {
 			t.Errorf("%q halved is %q", words, half)
 		}
 	}

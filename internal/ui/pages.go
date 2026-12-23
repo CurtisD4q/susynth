@@ -320,7 +320,7 @@ func (a *App) sounds() []soundItem {
 				desc += " · loading"
 			}
 			out = append(out, soundItem{name: pl.Name, group: "Plug-ins", desc: desc, plug: pl.Name,
-				example: plugExample(a.plugChainName(pl.Name), pl.Kind == plugin.Effect, pl.Name, "")})
+				example: a.plugExample(a.plugChainName(pl.Name), pl.Kind == plugin.Effect, pl.Name, "")})
 		}
 	}
 	for _, b := range synth.Banks() {

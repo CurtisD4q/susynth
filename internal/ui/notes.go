@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/music"
 )
 
@@ -39,9 +38,14 @@ func (a *App) writeChord(text string) {
 		}
 		label = strings.Join(names, "  ")
 	}
+	writer, has := a.noteWriter()
+	if !has {
+		a.cannot("write notes into the code")
+		return
+	}
 	r := a.rewriting()
-	set := r.Set()
-	if row := a.ed.row; a.page == pagePlay && r.TypeNotes(row+1, a.ed.col, notes) {
+	set := r.Before()
+	if row := a.ed.row; a.page == pagePlay && writer.TypeNotes(r, row+1, a.ed.col, notes) {
 		was := len(a.ed.lines[row])
 		a.rewrite("", r)
 		a.ed.col += len(a.ed.lines[row]) - was // after what was typed
@@ -51,11 +55,11 @@ func (a *App) writeChord(text string) {
 	}
 	var name string
 	if what.Scale != nil {
-		name = set.FreeName("scale")
-		r.Append(true, glicol.ScaleCode(name, label, notes))
+		name = writer.FreeName(set, "scale")
+		r.Append(true, writer.ScaleCode(name, label, notes))
 	} else {
-		name = set.FreeName("chords")
-		r.Append(true, glicol.ChordsCode(name, label, chords))
+		name = writer.FreeName(set, "chords")
+		r.Append(true, writer.ChordsCode(name, label, chords))
 	}
 	a.rewrite("", r)
 	a.gotoPage(pagePlay)
@@ -66,8 +70,12 @@ func (a *App) writeChord(text string) {
 // or of the cursor's chain, by semitones, and runs the code if it plays.
 func (a *App) transpose(by int) {
 	ed := a.ed
-	r := a.rewriting()
-	set := r.Set()
+	writer, has := a.noteWriter()
+	if !has {
+		a.cannot("move the notes in the code")
+		return
+	}
+	set := a.rewriting().Before()
 	first, last := ed.row+1, ed.row+1
 	what := "the selection"
 	if from, to, ok := ed.Selection(); ok {
@@ -75,10 +83,10 @@ func (a *App) transpose(by int) {
 		if to.col == 0 && to.row > from.row {
 			last-- // the selection ends before this line's first letter
 		}
-	} else if c, ok := set.ChainAt(first); ok {
+	} else if c, ok := set.PartAt(first); ok {
 		first, last, what = c.First, c.Last, c.Name
 	}
-	r, n, err := set.Transpose(first, last, by)
+	r, n, err := writer.Transpose(set, first, last, by)
 	if err != nil {
 		a.say(err.Error(), true)
 		return
@@ -116,8 +124,13 @@ func (a *App) slideNotes() {
 		}
 		row, from, to = p.row, p.col, q.col
 	}
+	writer, has := a.noteWriter()
+	if !has {
+		a.cannot("slide the notes in the code")
+		return
+	}
 	r := a.rewriting()
-	said, ok := r.SlideNotes(row+1, from, to)
+	said, ok := writer.SlideNotes(r, row+1, from, to)
 	if !ok {
 		a.say(said, true)
 		return

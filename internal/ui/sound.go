@@ -12,8 +12,8 @@ import (
 	"github.com/CurtisD4q/min-base/safefile"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plughost"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/songstate"
 	"github.com/susynth/susynth-glicol/internal/soundfile"
 )
@@ -106,8 +106,8 @@ func (a *App) withSound(code string) string {
 // heardSet is the set as it is heard: the editor's code with the sound
 // file's lines, for reading what the song says (which chain the keys
 // play, what a pad does). What is written is written to the editor's own
-// set (glicol.Parse(a.ed.Text())): its lines are numbered as the editor's.
-func (a *App) heardSet() *glicol.Set { return glicol.Parse(a.withSound(a.ed.Text())) }
+// set (a.song()): its lines are numbered as the editor's.
+func (a *App) heardSet() *songmodel.Set { return a.songOf(a.withSound(a.ed.Text())) }
 
 // placed puts what Glicol said of a line of the code it was given where
 // that line is: a line the sound file added is the sound file's, by its

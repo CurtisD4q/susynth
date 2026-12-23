@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/midi"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
@@ -289,7 +288,7 @@ func (a *App) vdHeader(f *frame, w int) {
 	// the lamps, on a rule; a take being recorded runs along it
 	a.vdRule(f, 2, w, "")
 	if v.rec {
-		done := (a.heardBeat() - v.recFrom) / (a.eng.Bar() * glicol.MaxTakeBars)
+		done := (a.heardBeat() - v.recFrom) / (a.eng.Bar() * float64(a.maxTakeBars()))
 		f.text(0, 2, strings.Repeat("━", max(0, min(w, int(done*float64(w)+0.5)))), style{fg: p.warn, bg: p.bg, bold: true}, w)
 	}
 	x := 1
@@ -340,7 +339,7 @@ var whiteSemis = [7]int{0, 2, 4, 5, 7, 9, 11}
 
 // chainNotes are the notes the chains the keys play are sounding now, of
 // themselves: the keyboard shows them dimly, to play along to.
-func (a *App) chainNotes(set *glicol.Set) map[int]bool {
+func (a *App) chainNotes(set *songmodel.Set) map[int]bool {
 	if len(set.MidiPlays) == 0 || !a.playing() {
 		return nil
 	}
@@ -365,7 +364,7 @@ func (a *App) chainNotes(set *glicol.Set) map[int]bool {
 // the keys. It starts on the C the letter a plays and goes on past the
 // letters as far as there is room, to three octaves. It reports false,
 // having drawn nothing, when there is no room for a piano.
-func (a *App) drawPiano(f *frame, x0, y0, w, rows int, set *glicol.Set) bool {
+func (a *App) drawPiano(f *frame, x0, y0, w, rows int, set *songmodel.Set) bool {
 	v, p := &a.vd, a.vdPal()
 	kw, n := 0, 0
 	// two octaves and more where a key can be three cells wide; else the
@@ -482,7 +481,7 @@ func (a *App) drawKeyRows(f *frame, w, h, y0 int) {
 
 // vdKeys draws the keyboard from row y0 in rows rows where it can be a
 // piano, and as rows of letters where it cannot; it returns the row after.
-func (a *App) vdKeysAt(f *frame, w, h, y0, rows int, set *glicol.Set) int {
+func (a *App) vdKeysAt(f *frame, w, h, y0, rows int, set *songmodel.Set) int {
 	if a.drawPiano(f, 1, y0, w-2, rows, set) {
 		return y0 + rows + 1
 	}
@@ -765,7 +764,7 @@ func (a *App) drawFaderRows(f *frame, w, h int, hw *heardWiring, y0 int) {
 
 // drawTakes draws, on row y, the takes of the chain the keys play: each
 // by its number, the one in use lit, and what the log says of that one.
-func (a *App) drawTakes(f *frame, y, w int, set *glicol.Set) {
+func (a *App) drawTakes(f *frame, y, w int, set *songmodel.Set) {
 	if y >= f.h || y < 0 {
 		return
 	}
@@ -776,7 +775,7 @@ func (a *App) drawTakes(f *frame, y, w int, set *glicol.Set) {
 		return
 	}
 	chain := set.MidiPlays[0].Part
-	takes, now := set.PlayedTakes(chain)
+	takes, now := a.keptTakes(set, chain)
 	if len(takes) == 0 {
 		f.text(x, y, chain+" has none yet · r records one", style{fg: p.muted, bg: p.bg, dim: true}, w-x)
 		return
@@ -829,7 +828,7 @@ func (a *App) drawHelp(f *frame, w, h, y0 int) {
 
 // vdFoot draws the last rows of a device: the takes, and the keys on one
 // row, where there is room under row y.
-func (a *App) vdFoot(f *frame, w, h, y int, set *glicol.Set) {
+func (a *App) vdFoot(f *frame, w, h, y int, set *songmodel.Set) {
 	if a.vd.shared { // the three side by side have one foot between them
 		return
 	}

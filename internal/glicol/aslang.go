@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/score"
@@ -21,7 +22,11 @@ var Lang lang.PartWriter = asLang{}
 
 type asLang struct{}
 
-func (asLang) Describe() lang.Description {
+func (asLang) Describe() lang.Description { return described() }
+
+// described is Glicol's description, made once: it is asked for at every
+// line the editor draws.
+var described = sync.OnceValue(func() lang.Description {
 	d := lang.Description{
 		Name: "glicol", Kind: lang.Sound, Version: DefaultVersion, Versions: slices.Clone(Versions),
 		Extensions: []string{".glicol"}, CommentMark: inGlicol.Mark, PartWord: inGlicol.Part, MinTempo: minBPM, MaxTempo: maxBPM,
@@ -31,7 +36,7 @@ func (asLang) Describe() lang.Description {
 	}
 	slices.SortFunc(d.Words, func(a, b lang.Word) int { return strings.Compare(a.Text, b.Text) })
 	return d
-}
+})
 
 // Read gives what Glicol itself has in a set: its chains, its comments,
 // the samples it names. The tempo is 0, for Glicol's code has no word for
@@ -106,3 +111,115 @@ func asMistakes(ms []Mistake) []lang.Mistake {
 	}
 	return out
 }
+
+// own is the Glicol set a song-model set is of.
+func own(s *songmodel.Set) *Set { return Parse(strings.Join(s.Lines, "\n")) }
+
+// ownRewrite is a change to a set as Glicol's own, for what only it writes.
+func ownRewrite(r *songmodel.Rewrite) *Rewrite { return &Rewrite{r, own(r.Before())} }
+
+// neutral gives a change Glicol made as the song model's.
+func neutral(r *Rewrite, err error) (*songmodel.Rewrite, error) {
+	if err != nil {
+		return nil, err
+	}
+	return r.Rewrite, nil
+}
+
+// songmodel.Stepper: a chain's seq as a grid of steps.
+func (asLang) Grid(s *songmodel.Set, part string) songmodel.Grid  { return own(s).Grid(part) }
+func (asLang) GridDoubled(g songmodel.Grid) []string              { return GridDoubled(g) }
+func (asLang) GridHalved(g songmodel.Grid) ([]string, bool)       { return GridHalved(g) }
+func (asLang) GridNotesBefore(g songmodel.Grid, i int) (int, int) { return GridNotesBefore(g, i) }
+
+// songmodel.NoteWriter: the notes of a seq.
+func (asLang) TypeNotes(r *songmodel.Rewrite, line, col int, notes []int) bool {
+	return ownRewrite(r).TypeNotes(line, col, notes)
+}
+
+func (asLang) SlideNotes(r *songmodel.Rewrite, line, from, to int) (string, bool) {
+	return ownRewrite(r).SlideNotes(line, from, to)
+}
+
+func (asLang) Transpose(s *songmodel.Set, first, last, semitones int) (*songmodel.Rewrite, int, error) {
+	r, n, err := own(s).Transpose(first, last, semitones)
+	if err != nil {
+		return nil, 0, err
+	}
+	return r.Rewrite, n, nil
+}
+
+func (asLang) NoteAt(s *songmodel.Set, line, col int) ([]string, int, string, bool) {
+	chains, i, note, ok := own(s).NoteAt(line, col)
+	return chains, i, note.Span.Text, ok
+}
+
+func (asLang) NoteCount(s *songmodel.Set, part string) int      { return own(s).NoteCount(part) }
+func (asLang) FreeName(s *songmodel.Set, base string) string    { return own(s).FreeName(base) }
+func (asLang) ScaleCode(name, label string, notes []int) string { return ScaleCode(name, label, notes) }
+func (asLang) ChordsCode(name, label string, c [][]int) string  { return ChordsCode(name, label, c) }
+
+// songmodel.TakeKeeper: what is played by hand, written as a seq.
+func (asLang) TakeLimits() (steps, maxBars, voices int) { return TakeSteps, MaxTakeBars, TakeVoices }
+func (asLang) TakeBars(beats, bar float64) int          { return TakeBars(beats, bar) }
+func (asLang) TakeNotes(code string) int                { return TakeNotes(code) }
+
+func (asLang) TakeCode(notes []songmodel.HandNote, bars int, bar float64) (string, []int, int) {
+	return TakeSeq(notes, bars, bar)
+}
+
+func (asLang) KeptTakes(s *songmodel.Set, part string) ([]songmodel.KeptTake, int) {
+	return own(s).PlayedTakes(part)
+}
+
+func (asLang) AddTake(s *songmodel.Set, part, code string, vel []int, lenSteps float64) (*songmodel.Rewrite, int, error) {
+	r, n, err := own(s).AddTake(part, code, vel, lenSteps)
+	if err != nil {
+		return nil, 0, err
+	}
+	return r.Rewrite, n, nil
+}
+
+func (asLang) UseTake(s *songmodel.Set, part string, n int) (*songmodel.Rewrite, error) {
+	return neutral(own(s).UseTake(part, n))
+}
+
+// songmodel.PartMover: a chain taken out whole, or put in.
+func (asLang) Lift(code, part string) (string, bool)       { return Lift(code, part) }
+func (asLang) FitIn(preset, into string) string            { return FitIn(preset, into) }
+func (asLang) Uses(s *songmodel.Set, part string) []string { return own(s).Uses(part) }
+func (asLang) Alone(now, before, part string) (string, []string, bool) {
+	return Alone(now, before, part)
+}
+
+// PlugExample is a chain called name that plays plug-in plug, or goes
+// through it.
+func (asLang) PlugExample(name string, effect bool, plug, preset string) string {
+	line := PlugLine(name, plug, effect, preset)
+	if effect {
+		return line + "\n" + name + ": seq 60 _ _ 60 _ _ 60 _ >> sn 0.1 >> mul 0.5"
+	}
+	return line + "\n" + name + ": seq 52 _ 55 _ 59 _ 55 _ >> sawsynth 0.01 0.4 >> mul 0.2"
+}
+
+// songmodel.SiteWriter: glicol.org.
+func (asLang) Site() string { return "glicol.org" }
+func (asLang) ForSite(code string) (string, []lang.Mistake) {
+	text, notes := Web(code)
+	return text, asMistakes(notes)
+}
+
+// songmodel.FXNamer.
+func (asLang) FXNames() []string { return FXNames() }
+
+// Glicol answers every ability the song model asks a language for.
+var (
+	_ songmodel.Stepper    = asLang{}
+	_ songmodel.NoteWriter = asLang{}
+	_ songmodel.TakeKeeper = asLang{}
+	_ songmodel.PartMover  = asLang{}
+	_ songmodel.SiteWriter = asLang{}
+	_ songmodel.FXNamer    = asLang{}
+	_ songmodel.Maker      = asLang{}
+	_ lang.Checker         = asLang{}
+)

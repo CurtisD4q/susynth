@@ -7,7 +7,7 @@ import (
 
 func TestWhatIsPlayedIsWrittenAsATake(t *testing.T) {
 	// each note on its nearest sixteenth; one played just before the end is the first step
-	notes := []HandNote{{0.02, 60, 100}, {0.98, 64, 80}, {1.6, 67, 127}, {3.95, 72, 50}, {1.01, 65, 90}}
+	notes := []HandNote{{Beat: 0.02, Note: 60, Velocity: 100}, {Beat: 0.98, Note: 64, Velocity: 80}, {Beat: 1.6, Note: 67, Velocity: 127}, {Beat: 3.95, Note: 72, Velocity: 50}, {Beat: 1.01, Note: 65, Velocity: 90}}
 	// two notes on a step are a chord: the first played is the seq's, the other a voice after a |
 	seq, vel, lost := TakeSeq(notes, 1, 4)
 	if seq != "seq 60 _ _ _ 64 _ 67 _ _ _ _ _ _ _ _ _ | seq 72 _ _ _ 65 _ _ _ _ _ _ _ _ _ _ _" || lost != 0 || len(vel) != 3 || vel[0] != 100 || vel[1] != 80 || vel[2] != 127 || TakeNotes(seq) != 5 {
@@ -24,7 +24,7 @@ func TestWhatIsPlayedIsWrittenAsATake(t *testing.T) {
 	// a note twice on a step, and a sixth note of a chord, are lost
 	var many []HandNote
 	for _, n := range []int{60, 64, 67, 71, 74, 60} {
-		many = append(many, HandNote{0, n, 90})
+		many = append(many, HandNote{Beat: 0, Note: n, Velocity: 90})
 	}
 	if seq, _, lost = TakeSeq(many, 1, 4); strings.Count(seq, "|") != TakeVoices-1 || lost != 2 || TakeNotes(seq) != 4 {
 		t.Errorf("a chord of six: %q, %d lost", seq, lost)
@@ -97,7 +97,7 @@ func TestWhatIsPlayedIsWrittenAsATake(t *testing.T) {
 // as it was but for its notes.
 func TestAChordInATakeKeepsItsNotes(t *testing.T) {
 	code := "// bpm 120\nlead: seq 60 _ 62 _ >> sawsynth 0.01 0.2 >> lpf 900.0 1.0 >> mul 0.3 // mine\n\nkick: seq 60 60 >> bd 0.2\n"
-	chord, vel, _ := TakeSeq([]HandNote{{0, 60, 100}, {0.01, 64, 90}, {0.02, 67, 80}, {2, 62, 70}}, 1, 4)
+	chord, vel, _ := TakeSeq([]HandNote{{Beat: 0, Note: 60, Velocity: 100}, {Beat: 0.01, Note: 64, Velocity: 90}, {Beat: 0.02, Note: 67, Velocity: 80}, {Beat: 2, Note: 62, Velocity: 70}}, 1, 4)
 	r, n, err := Parse(code).AddTake("lead", chord, vel, 0)
 	got := apply(t, r, err)
 	want := "// bpm 120\n// lead take 0: seq 60 _ 62 _\n" +
@@ -115,7 +115,7 @@ func TestAChordInATakeKeepsItsNotes(t *testing.T) {
 		t.Errorf("the chain plays take 1 of two: %+v, now %d", takes, now)
 	}
 	// a second take, of two voices: the third voice's chain goes
-	two, vel, _ := TakeSeq([]HandNote{{0, 48, 100}, {0, 55, 100}}, 1, 4)
+	two, vel, _ := TakeSeq([]HandNote{{Beat: 0, Note: 48, Velocity: 100}, {Beat: 0, Note: 55, Velocity: 100}}, 1, 4)
 	r, n, err = s.AddTake("lead", two, vel, 0)
 	got2 := apply(t, r, err)
 	if n != 2 || strings.Contains(got2, "leadv3") || !strings.Contains(got2, ">> sawsynth 0.01 0.2 >> add ~leadv2 >> lpf 900.0 1.0 >> mul 0.3 // mine\n~leadv2: seq 55 _ ") || len(Mistakes(got2)) != 0 {

@@ -114,7 +114,9 @@ type App struct {
 
 	presetChain string // the chain Alt+Z is to save as a preset
 	arr         arrangePane
-	lang        lang.Reader // the language of the set, when it is not Glicol (lang.go)
+	lang        lang.Reader     // the language of the set, when it is not Glicol (lang.go)
+	words       map[string]bool // the language's own words, for drawing the code (isWord)
+	wordsOf     string          // the language they are of
 	cp          chainPane
 	sp          songPane
 	smp         samplePane

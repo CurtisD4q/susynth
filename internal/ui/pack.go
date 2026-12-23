@@ -9,8 +9,8 @@ import (
 
 	txt "github.com/CurtisD4q/min-base/text"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/paths"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/songpack"
 	"github.com/susynth/susynth-glicol/internal/songstate"
 	"github.com/susynth/susynth-glicol/internal/soundfile"
@@ -25,7 +25,7 @@ type outside struct {
 }
 
 // outsideOf finds what the set plays from outside itself.
-func (a *App) outsideOf(set *glicol.Set) outside {
+func (a *App) outsideOf(set *songmodel.Set) outside {
 	var o outside
 	add := func(list *[]string, name string) {
 		if !slices.Contains(*list, name) {
@@ -38,17 +38,17 @@ func (a *App) outsideOf(set *glicol.Set) outside {
 		add(&o.needs.Recordings, t.Name)
 	}
 	dir := a.samplesDir()
-	for _, use := range set.Samples {
-		if recorded[use.Name] {
+	for _, sample := range set.SampleNames {
+		if recorded[sample] {
 			continue
 		}
-		files, builtin := synth.SampleFiles(use.Name)
+		files, builtin := synth.SampleFiles(sample)
 		switch {
 		case builtin:
 		case len(files) == 0:
-			add(&o.needs.Missing, use.Name)
+			add(&o.needs.Missing, sample)
 		default:
-			add(&o.samples, use.Name)
+			add(&o.samples, sample)
 			for _, f := range files {
 				add(&o.files, f)
 				// a fetched sample's address, so it is not fetched again
@@ -105,7 +105,7 @@ func (a *App) packSong(typed string) {
 		file += songpack.Ext
 	}
 	text := a.ed.Text()
-	out := a.outsideOf(glicol.Parse(text))
+	out := a.outsideOf(a.songOf(text))
 	setFile := a.setFile
 	if setFile == "" {
 		setFile = filepath.Join(paths.SetsDir(), a.setName+".glicol")

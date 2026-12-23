@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/instruments"
 	"github.com/susynth/susynth-glicol/internal/plugin"
 	"github.com/susynth/susynth-glicol/internal/score"
@@ -20,7 +19,7 @@ import (
 // its effects in order, what it sends and ducks under, and how its notes
 // are played, with its meter as it plays. It keeps nothing: each row is a
 // line of the set, read from the code as it stands, and changing a row
-// rewrites that line (glicol.ChainLook), as one edit that ^Z takes back.
+// rewrites that line (songmodel.PartLook), as one edit that ^Z takes back.
 
 // chainPane is the panel's place: the chain it shows, and the row.
 type chainPane struct {
@@ -76,7 +75,7 @@ func (a *App) showChain() {
 	}
 	a.setCodeOnly(false)
 	a.side, a.tp.focus, a.cp.under = sideChain, false, ""
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	name := a.cpChain(set) // the cursor's, before the panel has the keys
 	a.tp.focus = true
 	if name == "" {
@@ -88,26 +87,26 @@ func (a *App) showChain() {
 
 // cpChain is the chain the panel shows: the one the cursor went into
 // last, until the panel has the keys or is given another.
-func (a *App) cpChain(set *glicol.Set) string {
+func (a *App) cpChain(set *songmodel.Set) string {
 	p := &a.cp
 	if !a.tp.focus || a.side != sideChain {
 		// it follows the cursor from chain to chain, and is otherwise left
 		// where [ and ] put it, from the panel's own window too
-		if c, ok := set.ChainAt(a.ed.row + 1); ok && set.Hears(c.Name) && c.Name != p.under {
+		if c, ok := set.PartAt(a.ed.row + 1); ok && set.Hears(c.Name) && c.Name != p.under {
 			p.chain, p.under = c.Name, c.Name
 		}
 	}
 	if !set.Hears(p.chain) {
 		p.chain = ""
-		if len(set.Heard) > 0 {
-			p.chain = set.Heard[0]
+		if len(set.HeardParts()) > 0 {
+			p.chain = set.HeardParts()[0]
 		}
 	}
 	return p.chain
 }
 
 // chainRows are the panel's rows for a chain.
-func chainRows(l glicol.ChainLook) []cpRow {
+func chainRows(l songmodel.PartLook) []cpRow {
 	rows := []cpRow{{kind: cpSound, label: "Sound"}, {kind: cpLevel, label: "Level"}, {kind: cpHead, label: "EFFECTS"}}
 	for i := range l.FX {
 		rows = append(rows, cpRow{kind: cpFX, i: i, label: strconv.Itoa(i + 1)})
@@ -125,12 +124,12 @@ func chainRows(l glicol.ChainLook) []cpRow {
 
 // chainLine is what the pane's title bar says beside "Chain".
 func (a *App) chainLine() string {
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	name := a.cpChain(set)
 	if name == "" {
 		return "no chain is heard yet"
 	}
-	return fmt.Sprintf("%s · %d of %d", name, slices.Index(set.Heard, name)+1, len(set.Heard))
+	return fmt.Sprintf("%s · %d of %d", name, slices.Index(set.HeardParts(), name)+1, len(set.HeardParts()))
 }
 
 func trackNamed(v engine.View, name string) (engine.TrackView, bool) {
@@ -143,7 +142,7 @@ func trackNamed(v engine.View, name string) (engine.TrackView, bool) {
 }
 
 // soundSaid is what plays a chain, in a few words.
-func soundSaid(l glicol.ChainLook) string {
+func soundSaid(l songmodel.PartLook) string {
 	if l.Plays == nil {
 		return "Glicol's own"
 	}
@@ -168,7 +167,7 @@ func rateName(step float64) string {
 
 func (a *App) drawChain(f *frame, w, h int, v engine.View) {
 	th := a.th
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	name := a.cpChain(set)
 	head := style{fg: th.Pane.fg, bg: th.Base.bg, bold: true}
 	if name == "" {
@@ -194,7 +193,7 @@ func (a *App) drawChain(f *frame, w, h int, v engine.View) {
 	// the first row is under the pane's title bar, which names the chain
 	x := f.text(0, 1, "● ", col, w)
 	x += f.text(x, 1, name, col, w-x)
-	x += f.text(x, 1, fmt.Sprintf("  %d of %d", slices.Index(set.Heard, name)+1, len(set.Heard)), th.Muted, max(w-x, 0))
+	x += f.text(x, 1, fmt.Sprintf("  %d of %d", slices.Index(set.HeardParts(), name)+1, len(set.HeardParts())), th.Muted, max(w-x, 0))
 	if playing {
 		mw := min(16, w-x-12)
 		if mw >= 6 {
@@ -322,7 +321,7 @@ func (a *App) drawChain(f *frame, w, h int, v engine.View) {
 }
 
 // cpHint says what the keys do on a row.
-func (a *App) cpHint(r cpRow, l glicol.ChainLook) string {
+func (a *App) cpHint(r cpRow, l songmodel.PartLook) string {
 	switch r.kind {
 	case cpSound:
 		return "⏎ choose what plays it · ←→ step"
@@ -355,7 +354,7 @@ func (a *App) cpHint(r cpRow, l glicol.ChainLook) string {
 
 // cpPut writes a row's line and says so; a line about other chains too is
 // left where it is.
-func (a *App) cpPut(l glicol.ChainLook, have int, text, said string) {
+func (a *App) cpPut(l songmodel.PartLook, have int, text, said string) {
 	if have > 0 && l.Shared[have] {
 		a.say(fmt.Sprintf("line %d says that of other chains too: change it there, or give %s a line of its own", have, l.Name), true)
 		return
@@ -368,7 +367,7 @@ func (a *App) cpPut(l glicol.ChainLook, have int, text, said string) {
 // look is what the set says of a chain as it stands now: a question may
 // have been open while something else changed the set, and the lines
 // counted before it are then not the lines they were.
-func (a *App) look(name string) glicol.ChainLook { return glicol.Parse(a.ed.Text()).Look(name) }
+func (a *App) look(name string) songmodel.PartLook { return a.song().Look(name) }
 
 func lineOf[T any](p *T, line func(*T) int) int {
 	if p == nil {
@@ -381,7 +380,7 @@ func ruleLine(r *score.Rule) int { return lineOf(r, func(r *score.Rule) int { re
 
 // soundChoices are what can play a chain here: Glicol's own sound (""),
 // the voice, the instruments installed and the plug-ins found.
-func (a *App) soundChoices(l glicol.ChainLook) []string {
+func (a *App) soundChoices(l songmodel.PartLook) []string {
 	out := []string{"", "voice ah", "voice choir oo ah", "tone sine", "tone bell decay 1200", "tone saw detune 12"}
 	for _, i := range instruments.Catalogue {
 		if _, ok := i.Path(); ok {
@@ -402,7 +401,7 @@ func (a *App) soundChoices(l glicol.ChainLook) []string {
 }
 
 // playsText is what follows "plays" on a chain's line.
-func playsText(l glicol.ChainLook) string {
+func playsText(l songmodel.PartLook) string {
 	if l.Plays == nil {
 		return ""
 	}
@@ -416,7 +415,7 @@ func playsText(l glicol.ChainLook) string {
 	return text
 }
 
-func (a *App) cpSetSound(l glicol.ChainLook, what string) {
+func (a *App) cpSetSound(l songmodel.PartLook, what string) {
 	l = a.look(l.Name)
 	text, said := "", "Glicol's own sound"
 	if what != "" {
@@ -427,7 +426,10 @@ func (a *App) cpSetSound(l glicol.ChainLook, what string) {
 
 // fxChoices are the effects a chain can go through here.
 func (a *App) fxChoices() []string {
-	out := glicol.FXNames()
+	var out []string
+	if fx, ok := a.language().(songmodel.FXNamer); ok {
+		out = fx.FXNames()
+	}
 	if a.plugs != nil {
 		for _, p := range a.plugs.Found() {
 			if p.Kind == plugin.Effect {
@@ -449,7 +451,7 @@ func stepped(v, by, lo, hi float64) float64 {
 }
 
 // cpChange is ←→ on a row: d is -1 or 1, big with Shift.
-func (a *App) cpChange(l glicol.ChainLook, r cpRow, d int, big bool) {
+func (a *App) cpChange(l songmodel.PartLook, r cpRow, d int, big bool) {
 	f := float64(d)
 	switch r.kind {
 	case cpSound:
@@ -520,7 +522,7 @@ func (a *App) cpChange(l glicol.ChainLook, r cpRow, d int, big bool) {
 	}
 }
 
-func (a *App) cpSetLevel(l glicol.ChainLook, db float64) {
+func (a *App) cpSetLevel(l songmodel.PartLook, db float64) {
 	l = a.look(l.Name)
 	text := ""
 	if db != 0 {
@@ -529,7 +531,7 @@ func (a *App) cpSetLevel(l glicol.ChainLook, db float64) {
 	a.cpPut(l, lineOf(l.Gain, func(g *songmodel.Gain) int { return g.Line }), text, fmt.Sprintf("%+g dB", db))
 }
 
-func (a *App) cpSetSend(l glicol.ChainLook, bus string, level float64) {
+func (a *App) cpSetSend(l songmodel.PartLook, bus string, level float64) {
 	l = a.look(l.Name)
 	text, said := "", "nothing to "+bus
 	if level > 0 {
@@ -542,7 +544,7 @@ func (a *App) cpSetSend(l glicol.ChainLook, bus string, level float64) {
 	a.cpPut(l, have, text, said)
 }
 
-func (a *App) cpSetDuck(l glicol.ChainLook, key string, amount float64) {
+func (a *App) cpSetDuck(l songmodel.PartLook, key string, amount float64) {
 	l = a.look(l.Name)
 	text, said := "", "ducks under nothing"
 	if key != "" {
@@ -555,7 +557,7 @@ func (a *App) cpSetDuck(l glicol.ChainLook, key string, amount float64) {
 	a.cpPut(l, lineOf(l.Duck, func(d *songmodel.Duck) int { return d.Line }), text, said)
 }
 
-func (a *App) cpSetArp(l glicol.ChainLook, how string, beats float64) {
+func (a *App) cpSetArp(l songmodel.PartLook, how string, beats float64) {
 	l = a.look(l.Name)
 	text, said := "", "no arpeggio"
 	if how != "" {
@@ -571,7 +573,7 @@ func (a *App) cpSetArp(l glicol.ChainLook, how string, beats float64) {
 	a.cpPut(l, ruleLine(l.Arp), text, said)
 }
 
-func (a *App) cpSetStrum(l glicol.ChainLook, ms float64, how string) {
+func (a *App) cpSetStrum(l songmodel.PartLook, ms float64, how string) {
 	l = a.look(l.Name)
 	text, said := "", "no strum"
 	if ms > 0 {
@@ -584,7 +586,7 @@ func (a *App) cpSetStrum(l glicol.ChainLook, ms float64, how string) {
 	a.cpPut(l, ruleLine(l.Strum), text, said)
 }
 
-func (a *App) cpSetSlide(l glicol.ChainLook, beats float64) {
+func (a *App) cpSetSlide(l songmodel.PartLook, beats float64) {
 	l = a.look(l.Name)
 	text, said := "", "no slide"
 	if beats > 0 {
@@ -622,7 +624,7 @@ func (a *App) cpPick(title, hint string, all []string, now string, said func(str
 }
 
 // cpEnter is Enter on a row.
-func (a *App) cpEnter(set *glicol.Set, l glicol.ChainLook, r cpRow) {
+func (a *App) cpEnter(set *songmodel.Set, l songmodel.PartLook, r cpRow) {
 	number := func(label string, now float64, then func(float64)) {
 		a.cpAsk(label, num(now), func(s string) {
 			v, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(s), "dB")), 64)
@@ -679,7 +681,7 @@ func (a *App) cpEnter(set *glicol.Set, l glicol.ChainLook, r cpRow) {
 		})
 	case cpDuck:
 		others := []string{""}
-		for _, c := range set.Heard {
+		for _, c := range set.HeardParts() {
 			if c != l.Name {
 				others = append(others, c)
 			}
@@ -712,7 +714,7 @@ func (a *App) cpEnter(set *glicol.Set, l glicol.ChainLook, r cpRow) {
 }
 
 // cpBypass has an effect go by, or come back.
-func (a *App) cpBypass(l glicol.ChainLook, u songmodel.PlugUse) {
+func (a *App) cpBypass(l songmodel.PartLook, u songmodel.PlugUse) {
 	if l.Shared[u.Line] {
 		a.cpPut(l, u.Line, "", "") // says why not
 		return
@@ -723,7 +725,7 @@ func (a *App) cpBypass(l glicol.ChainLook, u songmodel.PlugUse) {
 }
 
 // cpClear is x on a row: its line is taken out.
-func (a *App) cpClear(l glicol.ChainLook, r cpRow) {
+func (a *App) cpClear(l songmodel.PartLook, r cpRow) {
 	switch r.kind {
 	case cpSound:
 		a.cpSetSound(l, "")
@@ -757,7 +759,7 @@ func (a *App) chainKey(k key) {
 		a.ctrlKey(k.r)
 		return
 	}
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	name := a.cpChain(set)
 	if name == "" {
 		return
@@ -788,7 +790,7 @@ func (a *App) chainKey(k key) {
 	case k.kind == kEnter:
 		a.cpEnter(set, l, r)
 	case isRune("[]"):
-		p.chain = cycle(set.Heard, name, upDown(int(k.r)-'\\', 1, -1))
+		p.chain = cycle(set.HeardParts(), name, upDown(int(k.r)-'\\', 1, -1))
 		p.row = 0
 		if !p.window {
 			a.gotoLoop(p.chain) // the code follows

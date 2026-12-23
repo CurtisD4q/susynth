@@ -365,7 +365,7 @@ func (a *App) selectedPreset() (plugin.Preset, bool) {
 // the cursor, at the end of the set.
 func (a *App) insertPreset() {
 	if p, ok := a.selectedPreset(); ok {
-		a.insertExample(soundItem{example: plugExample(a.plugChainName(a.ps.plug), a.plugIsEffect(a.ps.plug), a.ps.plug, p.Name)})
+		a.insertExample(soundItem{example: a.plugExample(a.plugChainName(a.ps.plug), a.plugIsEffect(a.ps.plug), a.ps.plug, p.Name)})
 	}
 }
 
@@ -560,7 +560,7 @@ func (a *App) plugKey(k key) {
 	case isRune('p'):
 		a.auditionPlug(name)
 	case isRune('i'):
-		a.insertExample(soundItem{example: plugExample(a.plugChainName(name), a.plugIsEffect(name), name, "")})
+		a.insertExample(soundItem{example: a.plugExample(a.plugChainName(name), a.plugIsEffect(name), name, "")})
 	case isRune('x') && inSet:
 		a.plugs.Restart(name)
 		a.say("starting "+name+" afresh", false)

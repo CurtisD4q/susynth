@@ -8,7 +8,6 @@ import (
 
 	mint "github.com/CurtisD4q/min-kit"
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
@@ -35,7 +34,7 @@ func chainOf(t engine.TrackView) string { return strings.TrimPrefix(t.Name, engi
 func (a *App) paintSteps(p *mint.Paint, y, w int, v engine.View, t engine.TrackView, page bool) {
 	th := a.th
 	name := chainOf(t)
-	g := glicol.Parse(a.ed.Text()).Grid(name)
+	g := a.grid(a.song(), name)
 	col := style{fg: th.loopColour(t.ID), bg: -1, bold: true}
 	p.TextInk(0, y, w, strings.Repeat("─", w), inkOf(th.Muted))
 	n := len(g.Cells)
@@ -153,16 +152,18 @@ func (a *App) stepHit(x, y, i int, page bool) {
 // putStep writes text on step i (from 0) of a chain: a note, or _ for a
 // rest. When a note is put in or taken out, the levels, lengths and slides
 // of the others stay with their notes. false: the step is not one to change.
-func (a *App) putStep(g glicol.Grid, i int, text, said string) bool {
+func (a *App) putStep(g songmodel.Grid, i int, text, said string) bool {
 	r := a.rewriting()
 	if !r.SetCell(g, i, text) {
 		return false
 	}
 	if was := g.Cells[i].Note == 0; (text == "_") != was {
-		before, count := g.NotesBefore(i)
-		r.NoteMoved(g.Chain, before, count, was)
+		if s, ok := a.stepper(); ok {
+			before, count := s.GridNotesBefore(g, i)
+			r.NoteMoved(g.Part, before, count, was)
+		}
 	}
-	a.arranged(r, nil, fmt.Sprintf("%s step %d: %s", g.Chain, i+1, said))
+	a.arranged(r, nil, fmt.Sprintf("%s step %d: %s", g.Part, i+1, said))
 	return true
 }
 
@@ -180,8 +181,8 @@ func (a *App) stepKey(k key, t engine.TrackView, page bool) {
 		a.tracksCode(t, page)
 		return
 	}
-	set := glicol.Parse(a.ed.Text())
-	g := set.Grid(name)
+	set := a.song()
+	g := a.grid(set, name)
 	n := len(g.Cells)
 	if n == 0 {
 		a.say(name+": "+g.Why, false)
@@ -283,9 +284,14 @@ func (a *App) stepKey(k key, t engine.TrackView, page bool) {
 			a.say("a rest does not slide: Space puts a note here", false)
 			return
 		}
+		writer, has := a.noteWriter()
+		if !has {
+			a.cannot("slide a note")
+			return
+		}
 		r := a.rewriting()
 		line, col := g.CellAt(i)
-		said, ok := r.SlideNotes(line, col, col)
+		said, ok := writer.SlideNotes(r, line, col, col)
 		if !ok {
 			a.say(said, true)
 			return
@@ -302,10 +308,10 @@ func (a *App) stepKey(k key, t engine.TrackView, page bool) {
 			a.say("128 steps at most", true)
 			return
 		}
-		whole(g.Doubled(), fmt.Sprintf("%d steps, each note where it was", n*2))
+		whole(a.gridDoubled(g), fmt.Sprintf("%d steps, each note where it was", n*2))
 		a.tp.step = i * 2
 	case isRune("{"):
-		words, ok := g.Halved()
+		words, ok := a.gridHalved(g)
 		if !ok {
 			a.say("to halve the steps every second one must be a rest", true)
 			return

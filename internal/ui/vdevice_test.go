@@ -399,7 +399,7 @@ func TestKnownAnswersAreMenus(t *testing.T) {
 	a.vdInit()
 	set := glicol.Parse(a.ed.Text())
 
-	a.askPlays(set, "lead")
+	a.askPlays(&set.Set, "lead")
 	if a.awaiting != "pick" || !a.menu.on || a.scr.Floating() == nil {
 		t.Fatalf("no menu: awaiting %q", a.awaiting)
 	}
@@ -416,14 +416,14 @@ func TestKnownAnswersAreMenus(t *testing.T) {
 	}
 
 	a.vd.sel = 0 // pad 1
-	a.askMap(glicol.Parse(a.ed.Text()), -1, "")
+	a.askMap(&glicol.Parse(a.ed.Text()).Set, -1, "")
 	a.handleKey(rk('t'))
 	if a.prompt == nil || a.prompt.kind != "vdmap" || a.menu.on {
 		t.Fatalf("t did not ask along the row: %+v", a.prompt)
 	}
 	a.handleKey(key{kind: kEsc})
 
-	a.askMap(glicol.Parse(a.ed.Text()), -1, "")
+	a.askMap(&glicol.Parse(a.ed.Text()).Set, -1, "")
 	a.handleKey(rk('x')) // not a key of it: the question goes
 	if a.menu.on || a.awaiting != "" || a.prompt != nil {
 		t.Fatal("a stray key left the menu up")

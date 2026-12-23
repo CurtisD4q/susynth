@@ -3,7 +3,6 @@ package glicol
 import (
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/songmodel"
@@ -46,15 +45,8 @@ type MidiPlay = songmodel.MidiPlay
 func (s *Set) controlMistakes() []Mistake {
 	var out []Mistake
 	for _, m := range s.MidiMaps {
-		switch {
-		case m.Bad != "":
-			out = append(out, Mistake{m.Line, "midi: " + m.Bad})
-		case m.Do == "sets" && !s.has(m.Part) && !s.has("~"+m.Part):
-			out = append(out, Mistake{m.Line, "midi: no chain called " + m.Part + " to set"})
-		case (m.Do == "toggles" || m.Do == "level" || m.Do == "filter") && !s.Hears(m.Part):
-			out = append(out, Mistake{m.Line, "midi: " + chainMissing(m.Part)})
-		case m.Do == "section" && s.Song.Index(m.Section) < 0:
-			out = append(out, Mistake{m.Line, "midi: the song has no section called " + m.Section})
+		if why := s.MidiMistake(m); why != "" {
+			out = append(out, Mistake{m.Line, why})
 		}
 	}
 	for _, p := range s.MidiPlays {
@@ -109,69 +101,13 @@ func (s *Set) midiAimless() []Mistake {
 
 // SetMidi has a MIDI note or control do something, in a line of its own:
 // "level drums", "next section", "sets ~cut 200 4000" and so on, as a
-// // midi line has it. The line that says what it did before is written
-// over; a new one goes under the set's last midi line, or at its end.
-// what "" takes the line out.
+// // midi line has it. what "" takes the line out.
 func (s *Set) SetMidi(cc bool, number int, what string) (*Rewrite, error) {
-	kind := "note"
-	if cc {
-		kind = "cc"
-	}
-	line := "// midi " + kind + " " + strconv.Itoa(number) + " " + strings.TrimSpace(what)
-	r := s.Rewrite()
-	at, last := 0, 0
-	for _, m := range s.MidiMaps {
-		last = max(last, m.Line)
-		if m.CC == cc && m.Number == number && m.Channel == 0 && at == 0 {
-			at = m.Line
-		}
-	}
-	if strings.TrimSpace(what) == "" {
-		if at > 0 {
-			r.Delete(at)
-		}
-		return r, nil
-	}
-	got := Parse(line + "\n" + strings.Join(s.Lines, "\n"))
-	if len(got.MidiMaps) == 0 {
-		return nil, fmt.Errorf("%s", howMidi)
-	}
-	for _, ms := range got.controlMistakes() {
-		if ms.Line == 1 {
-			return nil, fmt.Errorf("%s", ms.Text)
-		}
-	}
-	for _, p := range s.MidiPlays {
-		last = max(last, p.Line)
-	}
-	switch {
-	case at > 0:
-		r.SetLine(at, line)
-	case last > 0:
-		r.after(last, line)
-	default:
-		r.Append(true, line)
-	}
-	return r, nil
+	return s.rewritten(s.Set.SetMidi(cc, number, what))
 }
 
 // SetMidiPlay has the chain called name play the notes that come in by
 // MIDI, in a line above it; on false it takes that line out.
 func (s *Set) SetMidiPlay(name string, on bool) (*Rewrite, error) {
-	if !s.Hears(name) {
-		return nil, fmt.Errorf("%s", chainMissing(name))
-	}
-	r := s.Rewrite()
-	for _, p := range s.MidiPlays {
-		if p.Part == name {
-			if !on {
-				r.Delete(p.Line)
-			}
-			return r, nil
-		}
-	}
-	if on {
-		r.AboveChain(name, "// midi notes play "+name)
-	}
-	return r, nil
+	return s.rewritten(s.Set.SetMidiPlay(name, on))
 }

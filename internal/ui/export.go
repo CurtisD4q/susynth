@@ -11,7 +11,6 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/export"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/paths"
 )
@@ -33,7 +32,7 @@ func (a *App) askExport() {
 // of sections that does not go round is as long as its sections, and a
 // little more for what rings on; anything else is half a minute.
 func (a *App) exportSeconds() int {
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	if len(set.Song.Sections) == 0 || set.Song.Repeat {
 		return 30
 	}

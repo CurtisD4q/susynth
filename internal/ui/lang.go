@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"strings"
-
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
@@ -17,19 +15,17 @@ func (a *App) language() lang.Reader {
 	if a.lang != nil {
 		return a.lang
 	}
-	return glicol.Lang
+	return builtIn
 }
+
+// builtIn is the language the program has compiled in: the one a set is
+// in when nothing says another, and the one its own presets are written
+// in.
+var builtIn lang.Reader = glicol.Lang
 
 // song is the set the editor has, as the song model knows it in any
 // language: its lines, its parts and the song its comments make.
 func (a *App) song() *songmodel.Set { return songmodel.For(a.language(), a.ed.Text()) }
-
-// rewritingSong begins a change to the set as the editor has it, for a
-// command that writes what the song model knows: a line about the song, a
-// section, a move. It is given to rewrite, as rewriting's is.
-func (a *App) rewritingSong() *songmodel.Rewrite {
-	return songmodel.For(a.language(), strings.Join(a.ed.Lines(), "\n")).Rewrite()
-}
 
 // songOf is the set code makes in the editor's language: a set read from
 // a file, or the one last run.
@@ -42,3 +38,108 @@ func (a *App) mark() string { return a.language().Describe().CommentMark }
 // a live_loop in Sonic Pi. The panes that name no language say it in what
 // they tell the person.
 func (a *App) partWord() string { return a.language().Describe().PartWord }
+
+// What only some languages can do is asked of the set's language as an
+// ability (songmodel's): each of these gives it, and whether the language
+// has it. A pane or a key that needs one says so when it has not.
+
+func (a *App) stepper() (songmodel.Stepper, bool) {
+	s, ok := a.language().(songmodel.Stepper)
+	return s, ok
+}
+
+func (a *App) noteWriter() (songmodel.NoteWriter, bool) {
+	s, ok := a.language().(songmodel.NoteWriter)
+	return s, ok
+}
+
+func (a *App) takeKeeper() (songmodel.TakeKeeper, bool) {
+	s, ok := a.language().(songmodel.TakeKeeper)
+	return s, ok
+}
+
+func (a *App) partMover() (songmodel.PartMover, bool) {
+	s, ok := a.language().(songmodel.PartMover)
+	return s, ok
+}
+
+// cannot says that the set's language has no way to do what was asked.
+func (a *App) cannot(what string) {
+	a.say(a.language().Describe().Name+" has no way to "+what, true)
+}
+
+// grid is the steps of a part, in a language that writes notes as steps;
+// in one that does not, a grid that says why it has none.
+func (a *App) grid(set *songmodel.Set, part string) songmodel.Grid {
+	if s, ok := a.stepper(); ok {
+		return s.Grid(set, part)
+	}
+	return songmodel.Grid{Part: part, Speed: 1, Why: a.language().Describe().Name + " does not write its notes as steps"}
+}
+
+// keptTakes are the takes kept for a part, and the one it plays now; none
+// in a language that keeps no takes.
+func (a *App) keptTakes(set *songmodel.Set, part string) ([]songmodel.KeptTake, int) {
+	if k, ok := a.takeKeeper(); ok {
+		return k.KeptTakes(set, part)
+	}
+	return nil, -1
+}
+
+// maxTakeBars is the most bars a take has in the set's language.
+func (a *App) maxTakeBars() int {
+	if k, ok := a.takeKeeper(); ok {
+		_, bars, _ := k.TakeLimits()
+		return bars
+	}
+	return 8
+}
+
+// gridDoubled and gridHalved are a grid's steps at twice and at half the
+// count, as its language writes them.
+func (a *App) gridDoubled(g songmodel.Grid) []string {
+	if s, ok := a.stepper(); ok {
+		return s.GridDoubled(g)
+	}
+	return nil
+}
+
+func (a *App) gridHalved(g songmodel.Grid) ([]string, bool) {
+	if s, ok := a.stepper(); ok {
+		return s.GridHalved(g)
+	}
+	return nil, false
+}
+
+// mistakesOf are what code says that cannot be done, as its language
+// checks it; a language that checks no more than it reads has its
+// reading's mistakes.
+func (a *App) mistakesOf(code string) []lang.Mistake {
+	if c, ok := a.language().(lang.Checker); ok {
+		return c.Mistakes(code)
+	}
+	return a.language().Read(code).Mistakes
+}
+
+// isWord reports whether text is one of the language's own words, which
+// the code is drawn with a colour for.
+func (a *App) isWord(text string) bool {
+	name := a.language().Describe().Name
+	if a.words == nil || a.wordsOf != name {
+		a.words, a.wordsOf = map[string]bool{}, name
+		for _, w := range a.language().Describe().Words {
+			a.words[w.Text] = true
+		}
+	}
+	return a.words[text]
+}
+
+// plugExample is a part called name that plays plug-in plug, or goes
+// through it: what i and Enter write. In a language that cannot write a
+// part of its own, it is the line alone.
+func (a *App) plugExample(name string, effect bool, plug, preset string) string {
+	if m, ok := a.partMover(); ok {
+		return m.PlugExample(name, effect, plug, preset)
+	}
+	return a.mark() + " " + songmodel.PlugSays(name, plug, effect, preset)
+}

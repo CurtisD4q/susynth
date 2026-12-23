@@ -5,7 +5,6 @@ import (
 	"strconv"
 
 	mint "github.com/CurtisD4q/min-kit"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 )
 
 // The MIDI page (Alt+m, then MIDI) and the MIDI window (Alt+v).
@@ -92,7 +91,7 @@ func (a *App) midiScreen(s *mint.Screen) {
 			return "nothing yet"
 		},
 		Step: func(int) { // Enter, or ←→: which chain
-			set := glicol.Parse(a.ed.Text())
+			set := a.song()
 			was := ""
 			if plays := a.heardSet().MidiPlays; len(plays) > 0 {
 				was = plays[0].Part
