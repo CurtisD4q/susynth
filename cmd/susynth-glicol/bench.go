@@ -79,7 +79,7 @@ func bench(args []string) int {
 		}
 		return 1
 	}
-	bpm, ok := glicol.BPM(code)
+	bpm, ok := tempoOf(code)
 	if !ok {
 		bpm = live.DefaultBPM
 	}

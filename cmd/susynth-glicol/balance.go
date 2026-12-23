@@ -74,7 +74,7 @@ func balance(args []string) int {
 	}
 	if *secs == 0 {
 		set := glicol.Parse(code)
-		bpm, ok := glicol.BPM(code)
+		bpm, ok := tempoOf(code)
 		if !ok {
 			bpm = 120
 		}

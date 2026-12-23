@@ -8,6 +8,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/config"
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/midi"
 	"github.com/susynth/susynth-glicol/internal/paths"
@@ -36,7 +37,7 @@ func learntHidden(code string) []string {
 	cfg, _ := config.Load()
 	var out []string
 	for _, b := range cfg.MidiMap {
-		for _, m := range glicol.MidiMaps(code) {
+		for _, m := range songOf(code).MidiMaps {
 			if m.Bad == "" && m.CC && m.Number == b.Control && (m.Channel == 0 || m.Channel == b.Channel) {
 				out = append(out, fmt.Sprintf("midi: cc %d is learnt for every song (%s), but this song has it %s: the song wins here", b.Control, learntName(b.Target), m.Text()))
 				break
@@ -139,10 +140,10 @@ func midiJSON(sets []string) int {
 		}
 		return "note"
 	}
-	merged := sound.Merge(code, glicol.CommentMark)
+	merged := sound.Merge(code, mark())
 	set := glicol.Parse(merged)
 	from := func(line int) (string, int) {
-		if w := sound.Where(code, glicol.CommentMark, line); w > 0 {
+		if w := sound.Where(code, mark(), line); w > 0 {
 			return "sound", w
 		}
 		return "set", line
@@ -152,7 +153,7 @@ func midiJSON(sets []string) int {
 		rep.KeysPlay = append(rep.KeysPlay, midiKeys{p.Part, f, line})
 	}
 	// what check says of each line, by the line it is on as Glicol has it
-	said := func(ms []glicol.Mistake) map[int]string {
+	said := func(ms []lang.Mistake) map[int]string {
 		out := map[int]string{}
 		for _, m := range ms {
 			if text, is := strings.CutPrefix(m.Text, "midi: "); is && out[m.Line] == "" {
@@ -163,8 +164,8 @@ func midiJSON(sets []string) int {
 	}
 	var controls lfoChecker // asks the plug-ins, when a line names one's control
 	defer controls.close()
-	wrong := said(glicol.Mistakes(merged))
-	aimless := said(append(glicol.MidiAimless(merged), controls.notes(merged)...))
+	wrong := said(mistakesOf(merged))
+	aimless := said(append(aimlessOf(merged), controls.notes(merged)...))
 	for _, m := range set.MidiMaps {
 		f, line := from(m.Line)
 		b := midiBinding{Kind: kindOf(m.CC), Number: m.Number, Channel: m.Channel, Does: m.Text(), From: f, Line: line, Problem: wrong[m.Line], Aimless: aimless[m.Line]}
@@ -174,10 +175,10 @@ func midiJSON(sets []string) int {
 		rep.Bindings = append(rep.Bindings, b)
 	}
 	if sound != nil {
-		for _, h := range sound.Hidden(code, glicol.CommentMark) {
+		for _, h := range sound.Hidden(code, mark()) {
 			text, why, _ := strings.Cut(h.Text, " is not used: ")
 			b := midiBinding{From: "sound", Line: h.Line, Hidden: why, Does: text}
-			if m := glicol.MidiMaps(glicol.CommentMark + " " + text); len(m) == 1 {
+			if m := songOf(mark() + " " + text).MidiMaps; len(m) == 1 {
 				b.Kind, b.Number, b.Channel, b.Does = kindOf(m[0].CC), m[0].Number, m[0].Channel, m[0].Text()
 				b.Tag = sound.Tag(m[0].CC, m[0].Number, m[0].Channel)
 			}

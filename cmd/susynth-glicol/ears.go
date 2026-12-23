@@ -121,12 +121,12 @@ func playAll(in, code string, codes []string, near bool) ([]heard, error) {
 	out, errs, said := make([]heard, n), make([]error, n), make([]string, n)
 	mark := around(in, code)
 	at := min(runtime.GOMAXPROCS(0), 8)
-	if glicol.UsesPlugins(code) { // each would open them all
+	if songOf(code).UsesPlugins() { // each would open them all
 		at = 1
 	}
 	turns, long := make([]int, n), make([]int, n)
 	for i, c := range codes {
-		turns[i], long[i] = i, glicol.SongOf(c).Bars()
+		turns[i], long[i] = i, songOf(c).Song.Bars()
 	}
 	slices.SortStableFunc(turns, func(a, b int) int { return long[b] - long[a] })
 	slots := make(chan bool, at)
@@ -270,7 +270,7 @@ func together(set *glicol.Set, code string, all []heard) heard {
 	if long > 0 && energy > 0 {
 		out.LUFS = max(out.LUFS, 10*math.Log10(energy/long))
 	}
-	if bpm, ok := glicol.BPM(code); ok {
+	if bpm, ok := tempoOf(code); ok {
 		out.Song.BPM = bpm
 	}
 	for _, n := range names {

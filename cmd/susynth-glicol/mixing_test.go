@@ -23,7 +23,7 @@ func TestMixingLinesHold(t *testing.T) {
 	}
 	code += "kick: seq 60 60 >> sp \\808bd >> mul 0.5\nbass: seq 33 >> sawsynth 0.01 0.2 >> mul 0.3\nkeys: seq 60 >> trisynth 0.01 0.2 >> mul 0.3\n"
 	set := glicol.Parse(code)
-	if wrong := glicol.Mistakes(code); len(wrong) > 0 || n < 7 || len(set.Ducks) != 1 {
+	if wrong := mistakesOf(code); len(wrong) > 0 || n < 7 || len(set.Ducks) != 1 {
 		t.Errorf("%d lines, %v, ducks %v\n%s", n, wrong, set.Ducks, code)
 	}
 }

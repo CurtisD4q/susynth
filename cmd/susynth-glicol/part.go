@@ -96,14 +96,14 @@ func turn(in, name, piece string) error {
 	}
 	for _, l := range strings.Split(was, "\n") {
 		if m := byHand.FindStringSubmatch(l); m != nil && parts[m[1]+m[2]] != nil && !strings.Contains(code, l+"\n") {
-			if with := aboveChain(code, m[1]+m[2], []string{l}); len(glicol.Mistakes(with)) == 0 {
+			if with := aboveChain(code, m[1]+m[2], []string{l}); len(mistakesOf(with)) == 0 {
 				code = with
 			} else {
 				fmt.Printf("taken out, as it no longer holds: %s\n", strings.TrimSpace(l))
 			}
 		}
 	}
-	if wrong := glicol.Mistakes(code); len(wrong) > 0 {
+	if wrong := mistakesOf(code); len(wrong) > 0 {
 		return fmt.Errorf("the set would have a mistake on its line %d: %s", wrong[0].Line, wrong[0].Text)
 	}
 	code, chains, h, err := adding(path, code, p, parts)
@@ -190,7 +190,7 @@ func adding(path, code string, p *plan.Plan, parts map[string]*plan.Part) (strin
 	codes := make([]string, 2*n) // the part's, then the rest's
 	apart := set.Apart()
 	for i := 0; i < n && apart; i++ {
-		silent := set.Song.Silenced(i, glicol.Heard(code))
+		silent := set.Song.Silenced(i, songOf(code).HeardParts())
 		plays := func(who map[string]bool) bool {
 			for c := range who {
 				if !silent[c] {
