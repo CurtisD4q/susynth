@@ -40,10 +40,10 @@ func (a *App) showArrange() {
 	a.side, a.tp.focus = sideArrange, true
 	set := a.song()
 	if len(set.Song.Sections) == 0 {
-		a.say("the arrangement: this set has no sections yet · n makes the first, of every chain · Esc gives the keys back", false)
+		a.say("the arrangement: this set has no sections yet · n makes the first, of every "+a.partWord()+" · Esc gives the keys back", false)
 		return
 	}
-	a.say("the arrangement has the keys: Space puts a chain in or out of a section · Esc gives them back", false)
+	a.say("the arrangement has the keys: Space puts a "+a.partWord()+" in or out of a section · Esc gives them back", false)
 }
 
 // baseTempo is the tempo of a section with none of its own.
@@ -83,7 +83,7 @@ func (a *App) drawArrange(f *frame, w, h int) {
 	// the first row is under the pane's title bar, which says the same
 	f.text(0, 0, "ARRANGEMENT · "+a.arrangeLine(), head, w)
 	if len(secs) == 0 {
-		f.text(0, 2, "This set has no sections: every chain plays all along.", th.Muted, w)
+		f.text(0, 2, "This set has no sections: every "+a.partWord()+" plays all along.", th.Muted, w)
 		f.text(0, 3, "Alt+A, then n, makes the first section.", th.Muted, w)
 		return
 	}
@@ -233,7 +233,7 @@ func (a *App) arrangeKey(k key) {
 	if len(secs) == 0 {
 		if isRune("n") {
 			r, name, err := set.AddSection(0)
-			a.arranged(r, err, "section "+name+": every chain, 8 bars")
+			a.arranged(r, err, "section "+name+": every "+a.partWord()+", 8 bars")
 		}
 		return
 	}

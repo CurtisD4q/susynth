@@ -132,8 +132,9 @@ func (a *App) askPlays(set *glicol.Set, was string) {
 
 // askAutoAdd (a on automation) asks which control to automate.
 func (a *App) askAutoAdd(set *songmodel.Set) {
+	part := strings.ToUpper(a.partWord())
 	typed := func() {
-		a.startPrompt("autoadd", "a control to automate (level CHAIN · filter CHAIN · mute CHAIN · mixer volume): ", "level ")
+		a.startPrompt("autoadd", "a control to automate (level "+part+" · filter "+part+" · mute "+part+" · mixer volume): ", "level ")
 	}
 	var items []keyChoice
 	for _, kind := range []string{"level", "filter", "mute"} {
