@@ -67,10 +67,10 @@ func (r *Rewrite) PutTop(have int, text string) {
 		r.SetLine(have, "// "+text)
 	default:
 		n := 1
-		for n <= len(r.line) && strings.HasPrefix(strings.TrimSpace(r.set.Lines[n-1]), "//") {
+		for n <= len(r.set.Lines) && strings.HasPrefix(strings.TrimSpace(r.set.Lines[n-1]), "//") {
 			n++
 		}
-		if n > len(r.line) {
+		if n > len(r.set.Lines) {
 			r.Append(false, "// "+text)
 		} else {
 			r.Above(n, "// "+text)

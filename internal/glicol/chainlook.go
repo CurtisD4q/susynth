@@ -119,7 +119,7 @@ func (r *Rewrite) PutLine(have int, chain, text string) {
 
 // BypassFX has the effect on line go by (its line gains off), or back.
 func (r *Rewrite) BypassFX(u PlugUse) {
-	text := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(r.now(u.Line)), "//"))
+	text := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(r.Now(u.Line)), "//"))
 	if u.Off {
 		text = strings.TrimSpace(strings.TrimSuffix(text, "off"))
 	} else {
@@ -130,10 +130,10 @@ func (r *Rewrite) BypassFX(u PlugUse) {
 
 // SwapLines has two lines change places: an effect goes before another.
 func (r *Rewrite) SwapLines(a, b int) {
-	if !r.has(a) || !r.has(b) {
+	if !r.HasLine(a) || !r.HasLine(b) {
 		return
 	}
-	ta, tb := r.now(a), r.now(b)
+	ta, tb := r.Now(a), r.Now(b)
 	r.SetLine(a, tb)
 	r.SetLine(b, ta)
 }

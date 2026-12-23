@@ -1,0 +1,108 @@
+package songmodel
+
+import (
+	"strings"
+
+	"github.com/susynth/susynth-glicol/internal/lang"
+	"github.com/susynth/susynth-glicol/internal/score"
+)
+
+// Set is a set in any language, as far as the song model knows it: its
+// lines, the parts its language found in them, and the song its comments
+// make. A Set is read, and nothing in it is changed: a change to the text
+// is a Rewrite.
+type Set struct {
+	Model
+	Lines []string    // the code's lines, without their line ends
+	Parts []lang.Part // every part, in the order of the code
+	In    Words       // how the language marks a comment, and what it calls a part
+
+	// Missing says why the part called name cannot be named where a part
+	// that is heard is wanted, in the language's own words; nil: a plain
+	// sentence.
+	Missing func(name string) string
+	// CanKey says why the set's notes cannot be moved by so many
+	// semitones, or "" when they can; nil: they always can.
+	CanKey func(semitones int) string
+}
+
+// Part is the part called name.
+func (s *Set) Part(name string) (lang.Part, bool) {
+	for _, p := range s.Parts {
+		if p.Name == name {
+			return p, true
+		}
+	}
+	return lang.Part{}, false
+}
+
+// Hears reports whether name is a part that reaches the output.
+func (s *Set) Hears(name string) bool {
+	p, ok := s.Part(name)
+	return ok && p.Heard
+}
+
+// HeardParts are the names of the parts that reach the output, in the
+// order of the code.
+func (s *Set) HeardParts() []string {
+	var out []string
+	for _, p := range s.Parts {
+		if p.Heard {
+			out = append(out, p.Name)
+		}
+	}
+	return out
+}
+
+func (s *Set) missing(name string) string {
+	if s.Missing != nil {
+		return s.Missing(name)
+	}
+	return "the code has no " + s.In.Part + " called " + name
+}
+
+// SaidOf are the comments of one kind, in the order of their lines.
+func (s *Set) SaidOf(kind Kind) []Said {
+	var out []Said
+	for _, c := range s.Comments {
+		if c.Kind == kind {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// isComment reports whether a line of code is a comment with the line to
+// itself.
+func (s *Set) isComment(line string) bool {
+	return strings.HasPrefix(strings.TrimSpace(line), s.In.Mark)
+}
+
+// SetOf is the set a language's reading of code makes: d is the
+// language's description, and isFX says which names are built-in effects
+// (nil: none). The language's own kinds of comment, and what it can say of
+// a part that is missing or a key its notes cannot take, are its own to
+// add.
+func SetOf(code string, r lang.Reading, d lang.Description, isFX func(name string) bool) *Set {
+	if isFX == nil {
+		isFX = func(string) bool { return false }
+	}
+	s := &Set{Lines: strings.Split(code, "\n"), Parts: r.Parts, In: Words{Mark: d.CommentMark, Part: d.PartWord}}
+	for i, l := range s.Lines {
+		s.Lines[i] = strings.TrimSuffix(l, "\r")
+	}
+	names := map[string]bool{}
+	for _, p := range r.Parts {
+		names[p.Name] = true
+	}
+	lines := make([]score.Line, len(r.Comments))
+	for i, c := range r.Comments {
+		lines[i] = score.Line{No: c.Line, Text: c.Text}
+		if m := BusFields(c.Text); m != nil {
+			names[m[1]] = true
+		}
+	}
+	said, words := Sort(lines, Kinds(), names, isFX)
+	s.Model = Read(said, words, s.In, isFX)
+	return s
+}
