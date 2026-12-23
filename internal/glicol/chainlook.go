@@ -64,12 +64,12 @@ func (s *Set) Look(name string) ChainLook {
 		l.Buses = append(l.Buses, b.Name)
 	}
 	for _, sd := range s.Sends {
-		if sd.Chain == name {
+		if sd.Part == name {
 			l.Sends[sd.Bus] = sd
 		}
 	}
 	for i, d := range s.Ducks {
-		if d.Chain == name {
+		if d.Part == name {
 			l.Duck = &s.Ducks[i]
 		}
 	}

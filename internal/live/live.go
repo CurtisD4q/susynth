@@ -1458,12 +1458,12 @@ func (s *Seq) usePlugs(code string) {
 		m[trackName(u.Chain)] = cp
 	}
 	for _, d := range ducks {
-		if !heard[d.Chain] || !heard[d.Key] || d.Key == d.Chain {
+		if !heard[d.Part] || !heard[d.Key] || d.Key == d.Part {
 			continue
 		}
-		cp := m[trackName(d.Chain)]
+		cp := m[trackName(d.Part)]
 		cp.FX = append(cp.FX, engine.ChainFX{Key: trackName(d.Key), Duck: &engine.Duck{Amount: d.Amount, Release: d.Release}, Line: d.Line})
-		m[trackName(d.Chain)] = cp
+		m[trackName(d.Part)] = cp
 	}
 	for name, cp := range m { // in the order of their lines
 		slices.SortStableFunc(cp.FX, func(a, b engine.ChainFX) int { return a.Line - b.Line })
@@ -1476,12 +1476,12 @@ func (s *Seq) usePlugs(code string) {
 		}
 	}
 	for _, sd := range sends {
-		if !heard[sd.Chain] || silent[sd.Bus] {
+		if !heard[sd.Part] || silent[sd.Bus] {
 			continue
 		}
-		cp := m[trackName(sd.Chain)]
+		cp := m[trackName(sd.Part)]
 		cp.Sends = append(cp.Sends, engine.ChainSend{Bus: sd.Bus, Level: sd.Level})
-		m[trackName(sd.Chain)] = cp
+		m[trackName(sd.Part)] = cp
 	}
 	s.Eng.SetChainPlugs(m)
 }

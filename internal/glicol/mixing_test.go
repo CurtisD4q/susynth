@@ -27,10 +27,10 @@ func TestMixingComments(t *testing.T) {
 	}) {
 		t.Errorf("buses %+v", b)
 	}
-	if s := Sends(code); !reflect.DeepEqual(s, []Send{{"keys", "space", 0.3, 5}, {"keys", "hall", 0.5, 6}}) {
+	if s := Sends(code); !reflect.DeepEqual(s, []Send{{Part: "keys", Bus: "space", Level: 0.3, Line: 5}, {Part: "keys", Bus: "hall", Level: 0.5, Line: 6}}) {
 		t.Errorf("sends %+v", s)
 	}
-	if d := Ducks(code); !reflect.DeepEqual(d, []Duck{{"pad", "kick", 0.6, 0.25, 8}, {"pad", "kick", 0.7, 0.5, 9}}) {
+	if d := Ducks(code); !reflect.DeepEqual(d, []Duck{{Part: "pad", Key: "kick", Amount: 0.6, Release: 0.25, Line: 8}, {Part: "pad", Key: "kick", Amount: 0.7, Release: 0.5, Line: 9}}) {
 		t.Errorf("ducks %+v", d)
 	}
 	p := Plugs(code)

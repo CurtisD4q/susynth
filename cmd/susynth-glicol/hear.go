@@ -173,7 +173,7 @@ func playThrough(w io.Writer, in, code string) (out heard, err error) {
 	for _, name := range set.Heard {
 		p := hear.Part{Name: name, Bands: bands[name], Line: lineOfChain(set, name), Lines: map[string]int{}}
 		for _, d := range set.Ducks {
-			if d.Chain == name {
+			if d.Part == name {
 				p.Ducks = append(p.Ducks, d.Key)
 			}
 		}

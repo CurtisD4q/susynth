@@ -95,27 +95,29 @@ func MixOut(code, beside string) string {
 			}
 			out = append(out, line)
 			continue
-		case busLine.MatchString(line):
-			b := busLine.FindStringSubmatch(line)
+		case fieldsOf(line, songmodel.BusFields) != nil:
+			b := fieldsOf(line, songmodel.BusFields)
 			if besideBuses[b[1]] {
 				continue // the new set's bus of that name is the one
 			}
 			out = append(out, renameKey(line, names, rename))
 			continue
-		case plugLine.MatchString(line), sendLine.MatchString(line), duckLine.MatchString(line):
-			re := plugLine
-			if sendLine.MatchString(line) {
-				re = sendLine
-			} else if duckLine.MatchString(line) {
-				re = duckLine
+		case plugLine.MatchString(line), fieldsOf(line, songmodel.SendFields) != nil, fieldsOf(line, songmodel.DuckFields) != nil:
+			// where the line's fields stand in it: a send's, else a duck's, else a plug-in line's
+			m, duck := whereOf(line, songmodel.SendAt), false
+			if m == nil {
+				if m = whereOf(line, songmodel.DuckAt); m != nil {
+					duck = true
+				} else {
+					m = plugLine.FindStringSubmatchIndex(line)
+				}
 			}
-			m := re.FindStringSubmatchIndex(line)
 			name := line[m[2]:m[3]]
 			if names[strings.TrimPrefix(name, "~")] {
 				line = line[:m[2]] + rename(name) + line[m[3]:]
 			}
-			if re == duckLine {
-				if k := duckLine.FindStringSubmatchIndex(line); k != nil && names[line[k[4]:k[5]]] {
+			if duck {
+				if k := whereOf(line, songmodel.DuckAt); k != nil && names[line[k[4]:k[5]]] {
 					line = line[:k[4]] + rename(line[k[4]:k[5]]) + line[k[5]:]
 				}
 			}
@@ -174,4 +176,24 @@ func fieldsOf(line string, find func(text string) []string) []string {
 		return find(text)
 	}
 	return nil
+}
+
+// whereOf is where at finds a comment's fields, in a line of code that is
+// a comment: pairs of a start and an end in the line (a songmodel At), or
+// nil for a line that is no comment, or not that kind.
+func whereOf(line string, at func(text string) []int) []int {
+	rest := strings.TrimLeft(line, spaces)
+	body, ok := strings.CutPrefix(rest, CommentMark)
+	if !ok {
+		return nil
+	}
+	text := strings.TrimLeft(body, spaces)
+	off := len(line) - len(text)
+	m := at(strings.TrimRight(text, spaces))
+	for i := range m {
+		if m[i] >= 0 {
+			m[i] += off
+		}
+	}
+	return m
 }

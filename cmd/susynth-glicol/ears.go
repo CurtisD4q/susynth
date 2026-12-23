@@ -198,7 +198,7 @@ func together(set *glicol.Set, code string, all []heard) heard {
 		names = append(names, n)
 		p := &hear.Part{Name: n, Line: lineOfChain(set, n), Lines: map[string]int{}}
 		for _, d := range set.Ducks {
-			if d.Chain == n {
+			if d.Part == n {
 				p.Ducks = append(p.Ducks, d.Key)
 			}
 		}
