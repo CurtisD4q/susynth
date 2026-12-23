@@ -7,10 +7,11 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // Enter on an installed plug-in adds it to the music: it asks which chain
-// should play it, and writes the comment that says so (glicol.Plugs) on the
+// should play it, and writes the comment that says so (songmodel.Plugs) on the
 // line above that chain. An instrument plays the chain's notes, in place of
 // one it played before; an effect is one more the chain's sound goes
 // through. Or it starts a chain of its own. The Play page then has the
@@ -71,7 +72,7 @@ func (a *App) putInLoop(chain string, p plugin.Info) bool {
 		return false
 	}
 	effect := p.Kind == plugin.Effect
-	line := glicol.PlugLine(chain, p.Name, effect, "")
+	line := a.mark() + " " + songmodel.PlugSays(chain, p.Name, effect, "")
 	above := set.ChainComments(chain)
 	for _, u := range set.Plugs {
 		if u.Part != chain || !slices.Contains(above, u.Line) {

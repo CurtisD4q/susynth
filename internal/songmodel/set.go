@@ -126,3 +126,33 @@ func SetOf(code string, r lang.Reading, d lang.Description, isFX func(name strin
 	}
 	return s
 }
+
+// PartAt is the part line (from 1) is in.
+func (s *Set) PartAt(line int) (lang.Part, bool) {
+	for _, p := range s.Parts {
+		if line >= p.First && line <= p.Last {
+			return p, true
+		}
+	}
+	return lang.Part{}, false
+}
+
+// UsesPlugins reports whether the set names a plug-in or an instrument
+// that is not one of the built-in effects, for a part or for a bus.
+func (s *Set) UsesPlugins() bool {
+	for _, u := range s.Plugs {
+		if !u.Builtin {
+			return true
+		}
+	}
+	for _, b := range s.Buses {
+		if b.Plugin != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// Tags are the set's title, artist and album, "" for each it does not
+// say. The first line of each is the one.
+func (s *Set) Tags() (title, artist, album string) { return Tags(s.Model.Of(KindTag)) }

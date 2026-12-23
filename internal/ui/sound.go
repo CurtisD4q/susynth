@@ -100,7 +100,7 @@ func more(n int) string {
 
 // withSound is code as Glicol is given it: with the sound file's lines.
 func (a *App) withSound(code string) string {
-	return a.sound.Merge(code, glicol.CommentMark)
+	return a.sound.Merge(code, a.mark())
 }
 
 // heardSet is the set as it is heard: the editor's code with the sound
@@ -113,7 +113,7 @@ func (a *App) heardSet() *glicol.Set { return glicol.Parse(a.withSound(a.ed.Text
 // that line is: a line the sound file added is the sound file's, by its
 // own number, and is no line of the editor's (0).
 func (a *App) placed(line int, text string) (int, string) {
-	if w := a.sound.Where(a.lastRunText, glicol.CommentMark, line); w > 0 {
+	if w := a.sound.Where(a.lastRunText, a.mark(), line); w > 0 {
 		return 0, fmt.Sprintf("%s: line %d: %s", filepath.Base(a.sound.Path), w, text)
 	}
 	return line, text

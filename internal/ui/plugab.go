@@ -51,12 +51,12 @@ func (a *App) toggleBypass(plug string) {
 	}
 	want := !off
 	is := func(line string) bool {
-		us := glicol.Plugs(glicol.CommentMark + " " + line)
+		us := a.songOf(a.mark() + " " + line).Plugs
 		return len(us) > 0 && us[0].Effect && strings.EqualFold(us[0].Name, plug)
 	}
 	inSet := false
 	r := a.rewriting()
-	for _, u := range glicol.Plugs(a.ed.Text()) {
+	for _, u := range a.song().Plugs {
 		if u.Effect && !u.Builtin && strings.EqualFold(u.Name, plug) {
 			r.SetLine(u.Line, throughOff(a.ed.Line(u.Line-1), want))
 			inSet = true
@@ -67,7 +67,7 @@ func (a *App) toggleBypass(plug string) {
 	} else if !a.editSound(func(text string) (string, error) { // its line is the sound file's
 		lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
 		for i, l := range lines {
-			if is(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), glicol.CommentMark))) {
+			if is(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), a.mark()))) {
 				lines[i] = throughOff(l, want)
 			}
 		}
