@@ -54,6 +54,7 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 * [How it works](#how-it-works)
 * [Install](#install): [prerequisites](#prerequisites), [build from source](#build-from-source), [quick start](#quick-start)
 * [Guide: play live](#guide-play-live): from your first chain to performing a set list, with chords, patterns, slides, the drummer, swing, each note's level, MIDI files, samples and slices, presets, export and packing a song
+* [Ask an AI agent for a song](#ask-an-ai-agent-for-a-song): a prompt to fill in
 * [Mix](#mix): choosing tracks, [a track's notes as steps](#edit-a-tracks-notes-as-steps), the Mixer, keeping mixes, live moves and automation as code, built-in effects, send buses, sidechain and ducking, songs in sections, [the panels](#the-panels), the arrangement, delay compensation
 * [Play by hand](#play-by-hand): the MIDI device, what its keys play, recording takes, how soon a key is heard, pads and faders, scripts
 * [Use more than one monitor](#use-more-than-one-monitor): Tracks, the piano roll, the Mixer, the log, the MIDI device or a panel in windows of their own
@@ -556,6 +557,83 @@ mud, keep the punch.
 **For AI agents.** `susynth-glicol guide agents` is what one should read before it makes a song:
 the tools, how to build the song and its code together a part at a time, what trips agents up, and
 what tends to work in each style. `AGENTS.md` sends them to it.
+
+<a id="ask-an-ai-agent-for-a-song"></a>
+**Ask an AI agent for a song.** Copy this to an agent that has the tools (over MCP, as above, or a
+shell), and put your own words in place of the brackets. Only the idea is needed: delete a line and
+the agent chooses that for itself, and the more is left open, the more the dice can change. What is
+in a bracket is an example, so leave none of it in unless you mean it.
+
+```text
+Use susynth-glicol to make [HOW MANY] [beat / full song / short loop](s)
+for [WHO IT IS FOR: a rapper, a singer, a guitarist, a video, just
+listening]. Use only susynth's own tools.
+
+THE SONG
+- Idea: [ONE OR TWO SENTENCES: a scene, story or feeling. Where are we,
+  what is happening, how should the listener feel by the end?]
+- Style: [GENRE, OR A MIX, e.g. drill, garage, lofi, "house with
+  afrobeats drums"]
+- Mood: [3-4 WORDS, e.g. cold, tense, lonely, proud]
+- Energy: [HOW IT MOVES, e.g. starts calm and keeps building / hits hard
+  straight away / rises and falls]
+- Tempo: [BPM, e.g. 142, OR A FEEL, e.g. slow and heavy, fast and light]
+- Key: [e.g. C# minor, OR JUST major / minor]
+- Chords: [e.g. C#m A E B, OR HOW THEY FEEL, e.g. two dark chords that
+  never settle]
+- Length: [e.g. 2 minutes 30 seconds, OR a number of bars]
+- Must have: [1-3 THINGS IT FAILS WITHOUT, AND WHAT EACH ONE DOES, e.g. a
+  bass that slides into the hook]
+- Must not have: [SOUNDS, PARTS OR HABITS TO AVOID, e.g. no claps, no
+  distortion, no drums in the intro]
+
+THE PARTS
+- Drums: [THE KICK, SNARE AND HATS: hard or soft, busy or sparse,
+  straight or swung, e.g. a deep kick, a dry late snare, skipping hats]
+- Bass: [TONE AND MOVEMENT, e.g. deep and round, long sliding notes /
+  short and bouncy, answering the kick]
+- Chords / pads: [SOUND, HOW HIGH, HOW OFTEN, e.g. soft electric piano,
+  one chord a bar, warm and low]
+- Lead / melody: [SOUND, SHAPE AND WHERE IT PLAYS, e.g. a glassy bell,
+  four notes that fall, only in the intro and the gaps]
+- Extra details: [SMALL TOUCHES AND WHERE, e.g. rain-like noise in the
+  intro, a drum fill before each hook]
+- Plug-ins / instruments: [NAMES YOU HAVE INSTALLED AND WHAT EACH PLAYS,
+  e.g. Dexed for the bell, OR "your choice"]
+
+THE SHAPE
+- Sections: [ORDER AND ROUGH LENGTH, e.g. intro 4 bars, verse 16, hook 8,
+  verse 16, hook 8, bridge 8, hook 8]
+- Biggest moment: [WHERE IT IS, AND WHAT ARRIVES THAT WAS HELD BACK, e.g.
+  first hook, when the full bass comes in]
+- Quietest moment: [WHERE IT IS, AND WHAT IS LEFT PLAYING, e.g. the
+  bridge, only chords and one bell]
+- Ending: [e.g. everything stops on one last chord / parts drop out one
+  by one / ends suddenly on the beat]
+
+THE MIX
+- Most important sound: [WHAT SHOULD WIN WHEN TWO SOUNDS CLASH, e.g. the
+  voice, the lead bell, the drums]
+- Low end: [WHICH LEADS, THE KICK OR THE BASS, AND HOW IT FEELS, e.g. the
+  bass leads, long and heavy, and dips for each kick]
+- Leave room for: [WHO, AND IN WHICH SECTIONS, e.g. a rapper in the
+  verses and hooks: keep the middle clear and the tunes sparse there]
+- Space: [HOW NEAR IT FEELS, e.g. drums close and dry, chords far away in
+  a big room]
+- Loudness: [-20 LUFS to leave headroom for a vocal / -14 LUFS for a
+  finished track]
+
+HOW TO WORK
+- Before anything else, call susynth-glicol's start tool with my idea,
+  and follow what it says. If you have no MCP tools, run:
+  susynth-glicol start "my idea"
+- If you need more, use its guide. If you lose your place, use status.
+- Anything blank, missing or still in brackets above is yours to choose.
+- Only use plug-ins and instruments that are installed here.
+- If making several, make each one clearly different.
+
+OUTPUT: [FLAC, WAV or MP3]
+```
 
 **A plug-in that goes wrong.** A plug-in whose output is not sound (samples that are not numbers,
 or far past full scale) used to silence the whole mix. Those samples are now made silent for
