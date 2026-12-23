@@ -9,11 +9,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/hear"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plan"
 	"github.com/susynth/susynth-glicol/internal/roll"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 //go:embed start.txt
@@ -126,9 +126,9 @@ func statusCmd(args []string) int {
 		loadSamples()
 		code = string(b)
 	}
-	set := glicol.Parse(code)
+	set := songOf(code)
 	has := func(part, section string) bool {
-		return slices.ContainsFunc(set.Heard, func(c string) bool { return c == part || section != "" && c == part+"_"+section })
+		return slices.ContainsFunc(set.HeardParts(), func(c string) bool { return c == part || section != "" && c == part+"_"+section })
 	}
 	order := p.Order
 	if len(order) == 0 {
@@ -201,9 +201,9 @@ func statusCmd(args []string) int {
 }
 
 // changedSince are the parts that are not as they were when last heard.
-func changedSince(was *hear.Memory, set *glicol.Set) []string {
+func changedSince(was *hear.Memory, set *songmodel.Set) []string {
 	var out []string
-	for _, n := range set.Heard {
+	for _, n := range set.HeardParts() {
 		if t, ok := was.Parts[n]; !ok || t != aboutChain(set, n) {
 			out = append(out, n)
 		}

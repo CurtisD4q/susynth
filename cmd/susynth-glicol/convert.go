@@ -13,7 +13,6 @@ import (
 	"github.com/CurtisD4q/min-base/safefile"
 
 	"github.com/susynth/susynth-glicol/internal/config"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/songstate"
 	"github.com/susynth/susynth-glicol/internal/soundfile"
@@ -128,7 +127,7 @@ func convert(args []string) int {
 // it has already, whose lines say which plug-ins it plays too. A learnt
 // knob the set has a line for is left out: the set's line wins.
 func wiringOf(code, sound string, learnt []config.MidiBinding) (fromSet, fromLearn []string) {
-	set := glicol.Parse(code)
+	set := songOf(code)
 	for _, p := range set.MidiPlays {
 		fromSet = append(fromSet, "midi notes play "+p.Part)
 	}

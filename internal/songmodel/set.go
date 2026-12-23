@@ -156,3 +156,6 @@ func (s *Set) UsesPlugins() bool {
 // Tags are the set's title, artist and album, "" for each it does not
 // say. The first line of each is the one.
 func (s *Set) Tags() (title, artist, album string) { return Tags(s.Model.Of(KindTag)) }
+
+// Bar is how many beats (quarter notes) a bar of the set has.
+func (s *Set) Bar() float64 { return score.BarBeats(s.Num, s.Den) }
