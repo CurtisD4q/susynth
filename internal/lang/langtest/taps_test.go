@@ -43,6 +43,32 @@ func TestTapsReadsWhatItSays(t *testing.T) {
 	if len(b.Notes) != 2 || b.Notes[0].Part != "lead" || b.Notes[0].Drum != "" || b.Notes[0].Pitch != 60 || b.Notes[0].Line != 4 || b.Notes[1].Drum != "kick" {
 		t.Fatalf("first block %+v", b.Notes)
 	}
+	// what Taps is and is not, of the things of playing live
+	if _, ok := p.(lang.BarWaiter); !ok {
+		t.Errorf("taps does not wait for the bar")
+	}
+	if _, ok := p.(lang.Sender); ok {
+		t.Errorf("taps takes numbers, which it has nowhere to put")
+	}
+	// new code waits for the bar line: the old bar's last notes, then the new set's first
+	w := p.(lang.BarWaiter)
+	w.WaitForBar(true)
+	if err := p.Update("lead: 72 72 72 72"); err != nil || w.Taken() != 1 {
+		t.Fatalf("taken %d, %v", w.Taken(), err)
+	}
+	bar := 4 * 60 * 48000 / 96 // frames
+	var pitches []float64
+	for at := 480; at < bar+480; at += 480 {
+		b, _ := p.Render(480)
+		for _, n := range b.Notes {
+			if n.Part == "lead" {
+				pitches = append(pitches, n.Pitch)
+			}
+		}
+	}
+	if w.Taken() != 2 || len(pitches) != 3 || pitches[0] != 64 || pitches[1] != 67 || pitches[2] != 72 {
+		t.Fatalf("across the bar line lead played %v, taken %d", pitches, w.Taken())
+	}
 	if p.Update("lead: 60 oops") == nil {
 		t.Fatalf("it took a set with a mistake")
 	}

@@ -175,12 +175,19 @@ func (taps) Start(o lang.Options) (lang.Player, error) {
 	return &tapsPlayer{rate: float64(o.SampleRate), bpm: 120}, nil
 }
 
-// tapsPlayer plays a set from its first bar, round and round.
+// tapsPlayer plays a set from its first bar, round and round. It is also
+// a lang.BarWaiter, a lang.HandPlayer and a lang.Restarter, and none of
+// the other things a Player may be: a language answers what it needs to.
 type tapsPlayer struct {
 	rate, bpm float64
 	code      string
 	at        int64 // frames played
 	out       []lang.Note
+
+	wait   bool
+	next   *string // code waiting for the bar line
+	taken  int
+	byHand []lang.Note
 }
 
 func (p *tapsPlayer) Update(code string) error {
@@ -189,9 +196,37 @@ func (p *tapsPlayer) Update(code string) error {
 		m := r.Mistakes[0]
 		return fmt.Errorf("line %d: %s", m.Line, m.Text)
 	}
-	if p.code = code; r.Tempo > 0 {
-		p.bpm = r.Tempo
+	if p.wait && p.code != "" {
+		p.next = &code
+		return nil
 	}
+	p.take(code)
+	return nil
+}
+
+func (p *tapsPlayer) take(code string) {
+	p.code, p.next = code, nil
+	p.taken++
+	if t := (taps{}).Read(code).Tempo; t > 0 {
+		p.bpm = t
+	}
+}
+
+func (p *tapsPlayer) WaitForBar(wait bool) error { p.wait = wait; return nil }
+func (p *tapsPlayer) Taken() int                 { return p.taken }
+
+func (p *tapsPlayer) HandVoices() int { return 4 }
+func (p *tapsPlayer) HandNote(pitch, level float64) bool {
+	parts := taps{}.Read(p.code).Parts
+	if len(parts) == 0 || len(p.byHand) >= p.HandVoices() || !(level > 0 && level <= 1) {
+		return false
+	}
+	p.byHand = append(p.byHand, lang.Note{Part: parts[0].Name, Pitch: pitch, Voice: "tap", Level: level})
+	return true
+}
+
+func (p *tapsPlayer) Restart() error {
+	p.code, p.next, p.at, p.byHand = "", nil, 0, nil
 	return nil
 }
 
@@ -206,12 +241,32 @@ func (p *tapsPlayer) SetTempo(bpm float64) error {
 func (p *tapsPlayer) AddSample(string, []float32, []float32, int) error { return nil }
 
 func (p *tapsPlayer) Render(frames int) (lang.Block, error) {
-	p.out = p.out[:0]
+	p.out = append(p.out[:0], p.byHand...) // notes by hand: at the block's start
+	p.byHand = p.byHand[:0]
+	from := 0
+	if p.next != nil {
+		// the code that waits is taken in on the first bar line in the block
+		bar := 4 * 60 / p.bpm * p.rate
+		line := math.Ceil(float64(p.at)/bar) * bar
+		if at := int(math.Ceil(line)) - int(p.at); at < frames {
+			p.span(0, at)
+			p.take(*p.next)
+			from = at
+		}
+	}
+	p.span(from, frames)
+	p.at += int64(frames)
+	return lang.Block{Notes: p.out}, nil
+}
+
+// span adds the notes that start in the block's frames from to to.
+func (p *tapsPlayer) span(from, to int) {
 	bar := 4 * 60 / p.bpm * p.rate // frames
+	lo, hi := float64(p.at)+float64(from), float64(p.at)+float64(to)
 	for _, part := range (taps{}).Read(p.code).Parts {
 		l, line, _ := tapsPart(p.code, part.Name)
 		step := bar / float64(len(l.steps))
-		for k := int64(math.Ceil(float64(p.at) / step)); float64(k)*step < float64(p.at)+float64(frames); k++ {
+		for k := int64(math.Ceil(lo / step)); float64(k)*step < hi; k++ {
 			w := l.steps[int(k)%len(l.steps)]
 			if w == "_" {
 				continue
@@ -221,12 +276,10 @@ func (p *tapsPlayer) Render(frames int) (lang.Block, error) {
 				v, _ := strconv.Atoi(w)
 				n.Pitch = float64(v)
 			}
-			n.Frame = max(0, min(n.Frame, frames-1))
+			n.Frame = max(from, min(n.Frame, to-1))
 			p.out = append(p.out, n)
 		}
 	}
-	p.at += int64(frames)
-	return lang.Block{Notes: p.out}, nil
 }
 
 func (p *tapsPlayer) Close() error { return nil }

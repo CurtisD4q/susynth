@@ -21,6 +21,13 @@
 // internal/glicol and moves out next). A language only hands over its
 // comments, each without its mark.
 //
+// # Words
+//
+// Here a voice of a set is a part, whatever its language calls one (a
+// chain in Glicol, a live_loop in Sonic Pi). The engine and the editor
+// still say chain, from when Glicol was the one language, and are to say
+// part too.
+//
 // # Plain data
 //
 // Every call here takes and gives plain data: numbers, text, lists of
@@ -187,6 +194,60 @@ type Player interface {
 	// and are read before the next call.
 	Render(frames int) (Block, error)
 	Close() error
+}
+
+// What follows is what playing live asks for beyond a Player's own calls.
+// Each is a thing a Player may also be: a language answers those it needs
+// to, and the program asks a Player which it is and offers a person only
+// what theirs can do. Glicol's engine answers them all.
+
+// BarWaiter is a Player that can take new code in on a bar line of its own
+// clock, so that what is new starts in step with what plays, and not with
+// the next block. Taken counts the times new code has been taken in and is
+// what plays: with waiting, that is later than Update.
+type BarWaiter interface {
+	WaitForBar(wait bool) error
+	Taken() int
+}
+
+// HandPlayer is a Player that sounds notes played by hand, on a keyboard
+// or the MIDI device, from the next block. HandVoices is how many sound
+// together (0: none now), and HandNote plays one, a MIDI note as hard as
+// level (above 0, up to 1), and reports whether it was taken.
+type HandPlayer interface {
+	HandVoices() int
+	HandNote(pitch, level float64) bool
+}
+
+// InputTaker is a Player whose code can play the audio input. Before each
+// Render it is given that block's input, left and right in turn.
+type InputTaker interface {
+	TakeInput(in []float32) error
+}
+
+// Sender is a Player that takes a number while it plays, without its code
+// changing: what a knob, a fader or a message sets. Where the number goes
+// is the language's to say, by a part and two counts from 0 (in Glicol,
+// the part's node and the node's number). It lasts until the code sets it
+// again.
+type Sender interface {
+	Send(part string, node, param int, value float64) error
+}
+
+// Renamer is a Player that can give a part's sound under another name
+// until the code it was last given is taken in: a set being mixed out into
+// the next keeps its tracks to the sample while its parts are renamed.
+type Renamer interface {
+	RenameUntilTaken(names []Rename) error
+}
+
+// Rename is a part's name, and the name its sound is given under.
+type Rename struct{ From, To string }
+
+// Restarter is a Player that can forget its code and start its clock
+// again, keeping its tempo and its samples.
+type Restarter interface {
+	Restart() error
 }
 
 // Block is what a Player made of some frames. A Sound language gives each
