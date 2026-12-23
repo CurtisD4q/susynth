@@ -216,7 +216,7 @@ func (a *App) songNow() songmodel.SongLook { return a.song().SongLook() }
 
 // spPut writes a line about the whole song and says so.
 func (a *App) spPut(have int, text, said string) {
-	r := a.rewritingSong()
+	r := a.rewriting()
 	r.PutTop(have, text)
 	a.arranged(r, nil, said)
 }

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
@@ -38,9 +37,9 @@ func (a *App) trackMenu(title, foot, plain string) {
 }
 
 // chainNames are the chains of set that are heard: not the ~ ones.
-func chainNames(set *glicol.Set) []string {
+func chainNames(set *songmodel.Set) []string {
 	var names []string
-	for _, c := range set.Chains {
+	for _, c := range set.Parts {
 		if !strings.HasPrefix(c.Name, "~") {
 			names = append(names, c.Name)
 		}
@@ -82,7 +81,7 @@ func (a *App) askFetch(host string) {
 
 // askMap (Enter on the MIDI device) asks what the pad or fader chosen
 // does: fader is its number from 0, or -1 for a pad.
-func (a *App) askMap(set *glicol.Set, fader int, was string) {
+func (a *App) askMap(set *songmodel.Set, fader int, was string) {
 	v := &a.vd
 	var title, hint string
 	var items []keyChoice
@@ -118,7 +117,7 @@ func (a *App) askMap(set *glicol.Set, fader int, was string) {
 }
 
 // askPlays (m on the MIDI device) asks which chain the keys play.
-func (a *App) askPlays(set *glicol.Set, was string) {
+func (a *App) askPlays(set *songmodel.Set, was string) {
 	typed := func() { a.startPrompt("vdplay", "the keys play the chain (nothing: none): ", was) }
 	var items []keyChoice
 	for _, c := range chainNames(set) {

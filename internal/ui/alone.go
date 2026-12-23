@@ -2,17 +2,15 @@ package ui
 
 import (
 	"strings"
-
-	"github.com/susynth/susynth-glicol/internal/glicol"
 )
 
 // evalAlone (Alt+e) runs the chain the cursor is in alone: it, and the
 // chains it uses, as the editor has them now, while every other chain
-// plays on as it was last run (glicol.Alone). With nothing playing, it is
+// plays on as it was last run (songmodel.PartMover). With nothing playing, it is
 // all that plays.
 func (a *App) evalAlone() {
 	now := a.ed.Text()
-	c, ok := glicol.Parse(now).ChainAt(min(a.ed.row, len(a.ed.lines)-1) + 1)
+	c, ok := a.songOf(now).PartAt(min(a.ed.row, len(a.ed.lines)-1) + 1)
 	if !ok {
 		a.say("put the cursor in a chain to run it alone (Alt+Enter runs them all)", true)
 		return
@@ -21,7 +19,12 @@ func (a *App) evalAlone() {
 	if a.seq.Running() {
 		before = a.lastRunText
 	}
-	code, with, ok := glicol.Alone(now, before, c.Name)
+	mover, has := a.partMover()
+	if !has {
+		a.cannot("run one " + a.partWord() + " alone")
+		return
+	}
+	code, with, ok := mover.Alone(now, before, c.Name)
 	if !ok {
 		a.say(c.Name+" cannot be run alone: with a ; between chains, or a ` that runs over lines, one chain's lines cannot be told from the next's — Alt+Enter runs them all", true)
 		return

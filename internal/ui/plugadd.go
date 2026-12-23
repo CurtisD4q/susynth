@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plugin"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
@@ -67,13 +66,13 @@ func (a *App) addToLoop(p plugin.Info) {
 // after the chain's others, unless it is there already.
 func (a *App) putInLoop(chain string, p plugin.Info) bool {
 	r := a.rewriting()
-	set := r.Set()
+	set := r.Before()
 	if !set.Hears(chain) {
 		return false
 	}
 	effect := p.Kind == plugin.Effect
 	line := a.mark() + " " + songmodel.PlugSays(chain, p.Name, effect, "")
-	above := set.ChainComments(chain)
+	above := set.PartComments(chain)
 	for _, u := range set.Plugs {
 		if u.Part != chain || !slices.Contains(above, u.Line) {
 			continue
@@ -87,7 +86,7 @@ func (a *App) putInLoop(chain string, p plugin.Info) bool {
 			return true
 		}
 	}
-	r.AboveChain(chain, line)
+	r.AbovePart(chain, line)
 	a.rewrite("plugin", r)
 	return true
 }
@@ -97,17 +96,7 @@ func (a *App) putInLoop(chain string, p plugin.Info) bool {
 func (a *App) newPlugLoop(p plugin.Info, preset string) string {
 	name := a.plugChainName(p.Name)
 	r := a.rewriting()
-	r.Append(true, plugExample(name, p.Kind == plugin.Effect, p.Name, preset))
+	r.Append(true, a.plugExample(name, p.Kind == plugin.Effect, p.Name, preset))
 	a.rewrite("plugin", r)
 	return name
-}
-
-// plugExample is a chain called name that plays plug-in plug, or goes
-// through it: what i and Enter write.
-func plugExample(name string, effect bool, plug, preset string) string {
-	line := glicol.PlugLine(name, plug, effect, preset)
-	if effect {
-		return line + "\n" + name + ": seq 60 _ _ 60 _ _ 60 _ >> sn 0.1 >> mul 0.5"
-	}
-	return line + "\n" + name + ": seq 52 _ 55 _ 59 _ 55 _ >> sawsynth 0.01 0.4 >> mul 0.2"
 }

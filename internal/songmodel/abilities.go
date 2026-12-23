@@ -1,0 +1,121 @@
+package songmodel
+
+import "github.com/susynth/susynth-glicol/internal/lang"
+
+// What follows is what only some languages can do with a set, each an
+// ability a language answers or does not, as lang's live-play abilities
+// are. The editor and the commands ask the set's language for one, and a
+// pane or a command that needs it says so when the language has none. An
+// ability is given the Set its language made (For), and a change it makes
+// is a Rewrite of that set.
+
+// Stepper is a language whose parts are written as steps a grid can show
+// and change (Glicol's seq).
+type Stepper interface {
+	// Grid is the steps of the part called name.
+	Grid(s *Set, part string) Grid
+	// GridDoubled are the grid's steps at twice the count, each note where
+	// it was; GridHalved are they at half, when no two notes would meet.
+	GridDoubled(g Grid) []string
+	GridHalved(g Grid) ([]string, bool)
+	// GridNotesBefore is how many of the part's notes come before cell i,
+	// and how many it has in all.
+	GridNotesBefore(g Grid, i int) (before, all int)
+}
+
+// NoteWriter is a language whose notes are written in its code where a
+// cursor can be on one.
+type NoteWriter interface {
+	// TypeNotes writes notes at a place in the code that takes notes, and
+	// reports whether it is one.
+	TypeNotes(r *Rewrite, line, col int, notes []int) bool
+	// SlideNotes has the notes from from to to of a line slide, or not if
+	// they did, and says which.
+	SlideNotes(r *Rewrite, line, from, to int) (said string, ok bool)
+	// Transpose moves the notes of the lines first to last by semitones,
+	// and gives how many it moved.
+	Transpose(s *Set, first, last, semitones int) (*Rewrite, int, error)
+	// NoteAt is the note written at a column of a line: the parts that
+	// play it, which of each part's notes it is, from 0, and its text.
+	NoteAt(s *Set, line, col int) (parts []string, index int, text string, ok bool)
+	// NoteCount is how many notes the part plays in one time round.
+	NoteCount(s *Set, part string) int
+	// FreeName is a name no part of the set has: base, or base and a number.
+	FreeName(s *Set, base string) string
+	// ScaleCode and ChordsCode are a new part, called name, that plays a
+	// scale's notes or a run of chords.
+	ScaleCode(name, label string, notes []int) string
+	ChordsCode(name, label string, chords [][]int) string
+}
+
+// HandNote is a note played by hand: when, in beats from the bar the take
+// began on, which, and how hard (1 to 127).
+type HandNote struct {
+	Beat           float64
+	Note, Velocity int
+}
+
+// KeptTake is a take kept in the set: its number, its notes as code (what
+// its language writes them as), what it says of their levels and
+// lengths, and the lines these are on (0: not said).
+type KeptTake struct {
+	N                      int
+	Notes, Vel, Len        string
+	Line, VelLine, LenLine int
+}
+
+// TakeKeeper is a language that writes what is played by hand as a part's
+// notes, and keeps the takes before it in the set.
+type TakeKeeper interface {
+	// TakeLimits are the steps a bar of a take has in 4/4, the most bars a
+	// take has, and the most notes of one step it keeps.
+	TakeLimits() (steps, maxBars, voices int)
+	// TakeBars is how many bars, of bar beats, a take of so many beats is
+	// written as.
+	TakeBars(beats, bar float64) int
+	// TakeCode is the notes as the language writes them, how hard each is
+	// played, and how many notes did not fit.
+	TakeCode(notes []HandNote, bars int, bar float64) (code string, vel []int, lost int)
+	// TakeNotes is how many notes code, a take as TakeCode wrote it, has.
+	TakeNotes(code string) int
+	// KeptTakes are the takes kept for a part, in the order of their
+	// numbers, and the number of the one the part plays now (-1: none).
+	KeptTakes(s *Set, part string) (takes []KeptTake, now int)
+	// AddTake gives the part a new take to play, keeping the one it had,
+	// and gives the take's number.
+	AddTake(s *Set, part, code string, vel []int, lenSteps float64) (*Rewrite, int, error)
+	// UseTake has the part play take n again.
+	UseTake(s *Set, part string, n int) (*Rewrite, error)
+}
+
+// PartMover is a language that can take a part out of a set whole, with
+// what it needs, and put one into another set.
+type PartMover interface {
+	// Lift is the part called name with everything it uses, as code that
+	// plays by itself: a preset.
+	Lift(code, part string) (string, bool)
+	// FitIn is preset with its names changed so that none is one into has.
+	FitIn(preset, into string) string
+	// Uses are the other parts the part called name needs.
+	Uses(s *Set, part string) []string
+	// Alone is the code that plays the part called name alone, as now
+	// has it, with the rest as before had them, and what it plays with.
+	Alone(now, before, part string) (code string, with []string, ok bool)
+	// PlugExample is a new part called name that plays a plug-in, or goes
+	// through one.
+	PlugExample(name string, effect bool, plug, preset string) string
+}
+
+// SiteWriter is a language with a site of its own that plays its sets
+// (glicol.org): it writes a set as the site can play it.
+type SiteWriter interface {
+	Site() string
+	ForSite(code string) (text string, notes []lang.Mistake)
+}
+
+// FXNamer is a language that says which of the program's built-in effects
+// a set may put a part through by name (it may have words of its own for
+// the others).
+type FXNamer interface {
+	FXNames() []string
+}

@@ -79,6 +79,15 @@ func read(code string) *Set {
 	s.Model = songmodel.Read(said, words, inGlicol, IsFX)
 	s.In, s.Missing = inGlicol, chainMissing
 	s.CanKey = func(key int) string { _, why := s.keyed(key); return why }
+	s.Settable = func(name string) bool { return s.has(name) || s.has("~"+name) }
+	s.Own = func(name string) string {
+		c, ok := s.Chain(name)
+		if !ok {
+			return ""
+		}
+		_, own, _ := strings.Cut(stripComment(s.Lines[c.First-1]), ":")
+		return strings.TrimSpace(own)
+	}
 	for _, c := range s.Chains {
 		s.Parts = append(s.Parts, lang.Part{Name: c.Name, First: c.First, Last: c.Last, Heard: slices.Contains(s.Heard, c.Name)})
 	}
@@ -88,6 +97,9 @@ func read(code string) *Set {
 	}
 	s.readEngine()
 	s.readSamples()
+	for _, u := range s.Samples {
+		s.SampleNames = append(s.SampleNames, u.Name)
+	}
 	s.Mistakes = s.mistakes()
 	return s
 }

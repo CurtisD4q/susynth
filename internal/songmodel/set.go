@@ -13,15 +13,22 @@ import (
 // is a Rewrite.
 type Set struct {
 	Model
-	Lines []string    // the code's lines, without their line ends
-	Parts []lang.Part // every part, in the order of the code
-	In    Words       // how the language marks a comment, and what it calls a part
-	Score score.Score // its chords, patterns and what follows them (internal/score reads them)
+	Lines       []string    // the code's lines, without their line ends
+	Parts       []lang.Part // every part, in the order of the code
+	In          Words       // how the language marks a comment, and what it calls a part
+	Score       score.Score // its chords, patterns and what follows them (internal/score reads them)
+	SampleNames []string    // the samples the code names, each once, in order
 
 	// Missing says why the part called name cannot be named where a part
 	// that is heard is wanted, in the language's own words; nil: a plain
 	// sentence.
 	Missing func(name string) string
+	// Own is the part called name as the language's own words have it,
+	// for a panel to show; nil: nothing is shown.
+	Own func(name string) string
+	// Settable reports whether a midi line may set a number of name, where
+	// that is more than the set's parts; nil: a part of that name.
+	Settable func(name string) bool
 	// CanKey says why the set's notes cannot be moved by so many
 	// semitones, or "" when they can; nil: they always can.
 	CanKey func(semitones int) string
@@ -103,7 +110,7 @@ func SetOf(code string, r lang.Reading, d lang.Description, isFX func(name strin
 	if isFX == nil {
 		isFX = func(string) bool { return false }
 	}
-	s := &Set{Lines: strings.Split(code, "\n"), Parts: r.Parts, In: Words{Mark: d.CommentMark, Part: d.PartWord}}
+	s := &Set{Lines: strings.Split(code, "\n"), Parts: r.Parts, SampleNames: r.Samples, In: Words{Mark: d.CommentMark, Part: d.PartWord}}
 	for i, l := range s.Lines {
 		s.Lines[i] = strings.TrimSuffix(l, "\r")
 	}
@@ -159,3 +166,21 @@ func (s *Set) Tags() (title, artist, album string) { return Tags(s.Model.Of(Kind
 
 // Bar is how many beats (quarter notes) a bar of the set has.
 func (s *Set) Bar() float64 { return score.BarBeats(s.Num, s.Den) }
+
+// PartComments are the lines of the whole-line comments directly above
+// the part called name: where what is said about a part is written.
+func (s *Set) PartComments(name string) []int {
+	p, ok := s.Part(name)
+	if !ok {
+		return nil
+	}
+	top := p.First
+	for top > 1 && s.isComment(s.Lines[top-2]) {
+		top--
+	}
+	var out []int
+	for n := top; n < p.First; n++ {
+		out = append(out, n)
+	}
+	return out
+}

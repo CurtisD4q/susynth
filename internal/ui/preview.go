@@ -6,9 +6,9 @@ import (
 	"sync"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/paths"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // A preview on the Sounds page is the sound's example played by Glicol: it
@@ -37,7 +37,7 @@ func makePreview(code string) ([]float32, []float32, error) {
 	}
 	previews.Unlock()
 	bpm := 120.0
-	if b, ok := glicol.BPM(code); ok {
+	if b := songmodel.For(builtIn, code).Tempo; b != 0 {
 		bpm = b
 	}
 	secs := math.Min(previewMax, previewBars*float64(engine.BeatsPerCycle)*60/bpm)

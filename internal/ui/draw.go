@@ -9,7 +9,6 @@ import (
 	"unicode"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 )
 
 // gutterDigitsMax is the most digits a line number is shown with.
@@ -211,7 +210,7 @@ func (a *App) drawCode(f *frame, x, y int, line []rune, left, w int, base style)
 				j++
 			}
 			s := th.Text
-			if glicol.Nodes[string(line[i:j])] {
+			if a.isWord(string(line[i:j])) {
 				s = th.Call
 			}
 			for ; i < j; i++ {

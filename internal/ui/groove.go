@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
@@ -15,7 +14,7 @@ func grooveNum(v float64) string { return strconv.FormatFloat(v, 'g', 4, 64) }
 
 // askGroove (Alt+q) asks for the set's swing and humanise.
 func (a *App) askGroove() {
-	g := glicol.Parse(a.ed.Text()).GrooveOf("")
+	g := a.song().Grooves.Of("")
 	now := grooveNum(g.Swing)
 	if g.Unit == 16 {
 		now += "/16"
@@ -33,10 +32,10 @@ func (a *App) askGroove() {
 func (a *App) writeGroove(typed string) {
 	f := strings.Fields(typed)
 	r := a.rewriting()
-	set := r.Set()
+	set := r.Before()
 	chain := ""
 	if len(f) > 0 {
-		if _, ok := set.Chain(f[0]); ok {
+		if _, ok := set.Part(f[0]); ok {
 			chain, f = f[0], f[1:]
 		}
 	}
@@ -105,8 +104,13 @@ func (a *App) writeGroove(typed string) {
 // askNote (Alt+d) asks how hard the note under the cursor is played, and
 // how long it is held.
 func (a *App) askNote() {
-	set := glicol.Parse(strings.Join(a.ed.Lines(), "\n"))
-	chains, i, note, ok := set.NoteAt(a.ed.row+1, a.ed.col)
+	notes, has := a.noteWriter()
+	if !has {
+		a.cannot("find the note under the cursor")
+		return
+	}
+	set := a.songOf(strings.Join(a.ed.Lines(), "\n"))
+	chains, i, note, ok := notes.NoteAt(set, a.ed.row+1, a.ed.col)
 	switch {
 	case !ok:
 		a.say("put the cursor on a note of a seq to say how hard it is played and how long it is held", true)
@@ -123,7 +127,7 @@ func (a *App) askNote() {
 		length = grooveNum(l[i%len(l)])
 	}
 	a.noteChain, a.noteIndex = chains[0], i
-	a.startPrompt("note", fmt.Sprintf("%s, note %d of %s: its level (1-127) and its length in beats (- for as it is): ", note.Span.Text, i+1, chains[0]), level+" "+length)
+	a.startPrompt("note", fmt.Sprintf("%s, note %d of %s: its level (1-127) and its length in beats (- for as it is): ", note, i+1, chains[0]), level+" "+length)
 }
 
 // writeNote writes the level and length typed for the note Alt+d was
@@ -133,8 +137,11 @@ func (a *App) writeNote(typed string) {
 	f := strings.Fields(typed)
 	chain, i := a.noteChain, a.noteIndex
 	r := a.rewriting()
-	set := r.Set()
-	n := set.NoteCount(chain)
+	set := r.Before()
+	n := 0
+	if notes, ok := a.noteWriter(); ok {
+		n = notes.NoteCount(set, chain)
+	}
 	if chain == "" || i >= n {
 		a.say("the note is no longer there", true)
 		return

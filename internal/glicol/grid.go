@@ -2,6 +2,7 @@ package glicol
 
 import (
 	"fmt"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"slices"
 	"strconv"
 	"strings"
@@ -9,39 +10,18 @@ import (
 	"github.com/susynth/susynth-glicol/internal/score"
 )
 
-// A chain's grid is its seq as steps to edit: a cell for each word of the
-// seq, a note or a rest. A change to a cell is a change to that word of
-// the code. What a cell cannot say (a word of several notes, a ~chain) is
-// shown and left to the code, and so is a whole chain whose notes are not
-// its own seq's: a pattern's, a drummer's, the chords'.
+// A chain's grid is its seq as steps to edit (internal/songmodel has the
+// grid and the changes to it; reading a seq into one is Glicol's).
 
 // GridCell is one step.
-type GridCell struct {
-	Text   string
-	Note   int  // 0: a rest, or not a single note
-	Locked bool // more than one note, or a ~chain: changed in the code
-	// Index is which of the chain's notes it is, from 0 (-1: a rest):
-	// what its vel, len and slide lines count by.
-	Index        int
-	Level, Beats float64 // as the set's vel and len lines say; 0: they do not
-	Slides       bool
-	line         int
-	from, to     int // runes
-}
+type GridCell = songmodel.GridCell
 
 // Grid is a chain's steps.
-type Grid struct {
-	Chain string
-	Cells []GridCell
-	Speed float64 // times round in a bar
-	Drum  bool    // its notes are hits: one is as good as another
-	// Why says why the steps cannot be changed here ("": they can).
-	Why string
-}
+type Grid = songmodel.Grid
 
 // Grid is the steps of the chain called name.
 func (s *Set) Grid(name string) Grid {
-	g := Grid{Chain: name, Speed: 1}
+	g := Grid{Part: name, Speed: 1}
 	c, ok := s.Chain(name)
 	if !ok {
 		g.Why = "it is not in the code"
@@ -68,7 +48,7 @@ func (s *Set) Grid(name string) Grid {
 	played := s.steps(0)[name].Steps
 	n := 0
 	for _, w := range q.words {
-		cell := GridCell{Text: w.text, Index: -1, line: q.line, from: runeCol(line, w.from), to: runeCol(line, w.to)}
+		cell := GridCell{Text: w.text, Index: -1, Line: q.line, From: runeCol(line, w.from), To: runeCol(line, w.to)}
 		parts := splitCompound(w.text)
 		notes := 0
 		for _, p := range parts {
@@ -116,36 +96,9 @@ func (s *Set) Grid(name string) Grid {
 	return g
 }
 
-// SetCell writes a cell of the grid: a note, or "_" for a rest.
-func (r *Rewrite) SetCell(g Grid, i int, text string) bool {
-	if i < 0 || i >= len(g.Cells) || g.Why != "" || g.Cells[i].Locked {
-		return false
-	}
-	c := g.Cells[i]
-	return r.SetSpan(c.line, c.from, c.to, text)
-}
-
-// SetCells writes the whole grid anew: as many steps as there are words.
-func (r *Rewrite) SetCells(g Grid, words []string) bool {
-	if len(g.Cells) == 0 || len(words) == 0 || g.Why != "" {
-		return false
-	}
-	first, last := g.Cells[0], g.Cells[len(g.Cells)-1]
-	return r.SetSpan(first.line, first.from, last.to, strings.Join(words, " "))
-}
-
-// Words are the grid's steps as the code has them.
-func (g Grid) Words() []string {
-	out := make([]string, len(g.Cells))
-	for i, c := range g.Cells {
-		out[i] = c.Text
-	}
-	return out
-}
-
-// Doubled is the grid with twice the steps, each note where it was: a
+// GridDoubled is the grid with twice the steps, each note where it was: a
 // rest after every step, and a word of several notes made two.
-func (g Grid) Doubled() []string {
+func GridDoubled(g Grid) []string {
 	var out []string
 	for _, c := range g.Cells {
 		var long []string // its parts, a rest after each
@@ -158,10 +111,10 @@ func (g Grid) Doubled() []string {
 	return out
 }
 
-// Halved is the grid with half the steps, each note where it was: Doubled
+// GridHalved is the grid with half the steps, each note where it was: Doubled
 // undone. false where two steps cannot be one: a note would go, or two
 // would stand side by side in a word, which Glicol plays as one.
-func (g Grid) Halved() ([]string, bool) {
+func GridHalved(g Grid) ([]string, bool) {
 	if len(g.Cells) < 2 || len(g.Cells)%2 != 0 {
 		return nil, false
 	}
@@ -207,72 +160,9 @@ func (g Grid) Halved() ([]string, bool) {
 	return out, true
 }
 
-// CellAt is where cell i is written: its line, and its first column.
-func (g Grid) CellAt(i int) (line, col int) { return g.Cells[i].line, g.Cells[i].from }
-
-// NoteMoved keeps what the set says of each of a chain's notes with its
-// note when one is put in or taken out as note k (from 0) of the n the
-// chain had: its vel and len lines, where they have a word for each note,
-// and the notes its slide line names. A vel or len of fewer words is a
-// pattern that goes round, and is left.
-func (r *Rewrite) NoteMoved(chain string, k, n int, added bool) {
-	s := r.set
-	for _, kind := range []Kind{KindVel, KindLen} {
-		for _, c := range s.Said(kind) {
-			words := strings.Fields(c.Fields[2])
-			if c.Fields[1] != chain || len(words) != n || k > len(words) {
-				continue
-			}
-			if added {
-				words = slices.Insert(words, k, "-")
-			} else if k < len(words) {
-				words = slices.Delete(words, k, k+1)
-			}
-			said := false
-			for _, w := range words {
-				said = said || w != "-"
-			}
-			if !said {
-				r.Delete(c.Line)
-				continue
-			}
-			r.SetLine(c.Line, "// "+chain+" "+string(kind)+" "+strings.Join(words, " "))
-		}
-	}
-	for _, x := range s.Score.Rules {
-		if x.Kind != score.KindSlide || x.Err != "" || len(x.Notes) == 0 || !slices.Equal(x.Names, []string{chain}) {
-			continue
-		}
-		var notes []string
-		for _, note := range x.Notes { // counted from 1
-			switch {
-			case added && note > k:
-				note++
-			case !added && note == k+1:
-				continue
-			case !added && note > k+1:
-				note--
-			}
-			notes = append(notes, strconv.Itoa(note))
-		}
-		head, _, _ := strings.Cut(x.Text, " notes ")
-		if len(notes) == 0 {
-			r.Delete(x.Line)
-			continue
-		}
-		rest := ""
-		if _, after, ok := strings.Cut(x.Text, " bars "); ok {
-			rest = " bars " + after
-		} else if _, after, ok := strings.Cut(x.Text, " in "); ok {
-			rest = " in " + after
-		}
-		r.SetLine(x.Line, "// "+head+" notes "+strings.Join(notes, " ")+rest)
-	}
-}
-
-// NotesBefore is how many of the chain's notes come before cell i, and
+// GridNotesBefore is how many of the chain's notes come before cell i, and
 // how many it has in all.
-func (g Grid) NotesBefore(i int) (before, all int) {
+func GridNotesBefore(g Grid, i int) (before, all int) {
 	for j, c := range g.Cells {
 		n := 0
 		for _, p := range splitCompound(c.Text) {

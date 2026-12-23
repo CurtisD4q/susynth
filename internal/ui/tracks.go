@@ -7,7 +7,6 @@ import (
 
 	mint "github.com/CurtisD4q/min-kit"
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 )
 
 // Tracks: the loops that are playing, each with its level and its steps.
@@ -65,7 +64,7 @@ func (a *App) paintTracks(p *mint.Paint, v engine.View, pl *place) {
 		for _, n := range a.song().HeardParts() {
 			names[n] = true
 		}
-		for _, b := range glicol.Buses(a.ed.Text()) {
+		for _, b := range a.song().Buses {
 			names[b.Name] = true // a bus is in the code too
 		}
 	}

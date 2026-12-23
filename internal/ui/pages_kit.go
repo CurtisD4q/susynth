@@ -7,7 +7,6 @@ import (
 
 	txt "github.com/CurtisD4q/min-base/text"
 	mint "github.com/CurtisD4q/min-kit"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 
 	"github.com/susynth/susynth-glicol/internal/paths"
 )
@@ -175,7 +174,7 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 			if it, ok := a.selectedSound(s); ok {
 				line, how = "try it: "+strings.ReplaceAll(it.example, "\n", " ⏎ "), "Enter plays a preview · i inserts this line into your set"
 				if it.preset {
-					line, how = it.desc+" · "+txt.Count(len(glicol.Parse(it.example).Chains), "chain"), "Enter plays a preview · i puts it at the end of your set"
+					line, how = it.desc+" · "+txt.Count(len(a.songOf(it.example).Parts), a.partWord()), "Enter plays a preview · i puts it at the end of your set"
 					if it.own {
 						how += " · x deletes it"
 					}

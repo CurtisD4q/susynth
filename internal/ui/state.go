@@ -13,9 +13,9 @@ import (
 
 	txt "github.com/CurtisD4q/min-base/text"
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plughost"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/songstate"
 )
 
@@ -46,7 +46,7 @@ func (a *App) stateNow(setPath string) *songstate.State {
 	st := &songstate.State{Set: filepath.Base(setPath), TextHash: songstate.Hash(text), Saved: time.Now().UTC().Truncate(time.Second)}
 
 	// the mix: where the song's tracks begin, and where those playing are now
-	set := glicol.Parse(text)
+	set := a.songOf(text)
 	tracks := map[string]engine.TrackMix{}
 	maps.Copy(tracks, a.startMix)
 	maps.Copy(tracks, a.eng.TrackMixes())
@@ -88,7 +88,7 @@ func (a *App) stateNow(setPath string) *songstate.State {
 
 // inSet reports whether name is a track of the set: a chain that is
 // heard, or a bus.
-func inSet(set *glicol.Set, name string) bool {
+func inSet(set *songmodel.Set, name string) bool {
 	if set.Hears(name) {
 		return true
 	}
@@ -136,7 +136,7 @@ func (a *App) noState(setPath string) {
 // this one.
 func (a *App) useState(st *songstate.State, how opening) (left int) {
 	text := a.ed.Text()
-	set := glicol.Parse(text)
+	set := a.songOf(text)
 	a.startMix = nil
 	a.setSnapshots(st.Snapshots)
 	if st.Mix != nil {

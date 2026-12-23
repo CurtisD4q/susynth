@@ -30,11 +30,6 @@ func Gains(code string) []Gain {
 	return Parse(code).Gains()
 }
 
-// Gains are the set's gain lines, the last for a chain holding.
-func (s *Set) Gains() []Gain {
-	return songmodel.Gains(commentLines(s.Said(KindGain)))
-}
-
 // gainMistakes are what is wrong with the gain lines: one for a chain the
 // set does not have (a ~chain may be made by the program, and is let be),
 // and one past the limit (it plays at the limit).

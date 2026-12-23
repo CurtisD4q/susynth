@@ -13,11 +13,11 @@ func TestChainWindowChangesChain(t *testing.T) {
 	a := chainApp()
 	a.side = sideTracks
 	set := glicol.Parse(a.ed.Text())
-	first := a.cpChain(set)
+	first := a.cpChain(&set.Set)
 	a.tp.focus, a.side, a.cp.window = true, sideChain, true
 	a.chainKey(runeKey(']'))
 	a.cp.window, a.tp.focus, a.side = false, false, sideTracks
-	if got := a.cpChain(set); got == first {
+	if got := a.cpChain(&set.Set); got == first {
 		t.Errorf("] in the window: still %s", got)
 	}
 }

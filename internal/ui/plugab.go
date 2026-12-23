@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plugin"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/soundfile"
@@ -188,7 +187,7 @@ type movesCache struct {
 func (a *App) merged() *movesCache {
 	text := a.ed.Text()
 	if a.moves == nil || a.moves.text != text || a.moves.sound != a.sound {
-		set := glicol.Parse(a.withSound(text))
+		set := a.songOf(a.withSound(text))
 		a.moves = &movesCache{text: text, sound: a.sound, moves: set.Moves, plugs: set.Plugs, lfos: set.LFOs}
 	}
 	return a.moves

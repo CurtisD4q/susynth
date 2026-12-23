@@ -7,7 +7,6 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/score"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
@@ -64,7 +63,7 @@ func isOff(text string) bool { return text == "" || text == "off" || text == "no
 
 // panelDo does what a panel message asks; why is what stopped it.
 func (a *App) panelDo(parts, args []string, text string) (why string) {
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	number := func(i int) (float64, bool) {
 		if i >= len(args) {
 			return 0, false
@@ -235,7 +234,7 @@ func (a *App) panelDo(parts, args []string, text string) (why string) {
 	case "step":
 		n, ok := number(0)
 		note, ok2 := number(1)
-		g := set.Grid(name)
+		g := a.grid(set, name)
 		switch {
 		case !ok || !ok2 || len(args) != 2 || note < 0 || note > 127 || n != float64(int(n)) || note != float64(int(note)):
 			return "a step is its number, from 1, and a note (0: a rest)"
@@ -257,7 +256,7 @@ func (a *App) panelDo(parts, args []string, text string) (why string) {
 	return ""
 }
 
-func hasBus(set *glicol.Set, name string) bool {
+func hasBus(set *songmodel.Set, name string) bool {
 	for _, b := range set.Buses {
 		if b.Name == name {
 			return true

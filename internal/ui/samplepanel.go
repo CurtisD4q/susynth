@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/score"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/synth"
@@ -62,7 +61,7 @@ func (p *smpWave) picture(snd *synth.Sample, w int) ([]rune, []float64) {
 type smpRow struct {
 	name   string
 	take   *songmodel.Take
-	fit    *glicol.Fit
+	fit    *score.Fit
 	sliced []string // the chains that play its slices
 	played bool     // an sp names it
 }
@@ -84,7 +83,7 @@ func (a *App) showSamples() {
 	a.say("the sample panel has the keys: Enter hears one · f fits it to the tempo · s slices it · Esc gives them back", false)
 }
 
-func sampleRows(set *glicol.Set) []smpRow {
+func sampleRows(set *songmodel.Set) []smpRow {
 	var rows []smpRow
 	at := func(name string) *smpRow {
 		for i := range rows {
@@ -95,8 +94,8 @@ func sampleRows(set *glicol.Set) []smpRow {
 		rows = append(rows, smpRow{name: name})
 		return &rows[len(rows)-1]
 	}
-	for _, u := range set.Samples {
-		at(u.Name).played = true
+	for _, name := range set.SampleNames {
+		at(name).played = true
 	}
 	for i := range set.Takes {
 		at(set.Takes[i].Name).take = &set.Takes[i]
@@ -114,7 +113,7 @@ func sampleRows(set *glicol.Set) []smpRow {
 }
 
 func (a *App) sampleLine() string {
-	n := len(sampleRows(glicol.Parse(a.ed.Text())))
+	n := len(sampleRows(a.song()))
 	if n == 0 {
 		return "the set plays no samples yet"
 	}
@@ -133,7 +132,7 @@ func gridSaid(beats float64) string {
 	return "32nds"
 }
 
-func fitText(f glicol.Fit) string {
+func fitText(f score.Fit) string {
 	text := "fit \\" + f.Name
 	if f.Beats > 0 {
 		text += " " + num(f.Beats) + " beats"
@@ -167,7 +166,7 @@ var waveBlocks = []rune(" ▁▂▃▄▅▆▇█")
 
 func (a *App) drawSamples(f *frame, w, h int) {
 	th := a.th
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	rows := sampleRows(set)
 	accent := style{fg: th.Pane.fg, bg: th.Base.bg, bold: true}
 	if len(rows) == 0 {
@@ -184,7 +183,7 @@ func (a *App) drawSamples(f *frame, w, h int) {
 	p.row = max(0, min(p.row, len(rows)-1))
 	r := rows[p.row]
 	p.name = r.name
-	bpm := a.baseTempo(&set.Set)
+	bpm := a.baseTempo(set)
 	x := f.text(0, 1, "◼ \\"+r.name, accent, w)
 	snd := sampleSound(r)
 	switch {
@@ -257,9 +256,9 @@ func (a *App) drawSamples(f *frame, w, h int) {
 }
 
 // smpFit writes a sample's fit line: nil takes it out.
-func (a *App) smpFit(r smpRow, f *glicol.Fit, said string) {
+func (a *App) smpFit(r smpRow, f *score.Fit, said string) {
 	have, text := 0, ""
-	for _, now := range glicol.Parse(a.ed.Text()).Fits { // its line as the set stands now
+	for _, now := range a.song().Fits { // its line as the set stands now
 		if now.Name == r.name {
 			have = now.Line
 		}
@@ -283,7 +282,7 @@ func (a *App) sampleKey(k key) {
 		a.ctrlKey(k.r)
 		return
 	}
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	rows := sampleRows(set)
 	isRune := func(rs string) bool { return k.kind == kRune && !k.alt && strings.ContainsRune(rs, k.r) }
 	if isRune("r") {
@@ -299,7 +298,7 @@ func (a *App) sampleKey(k key) {
 			}
 			rw := a.rewriting()
 			rw.PutTop(0, text)
-			if ms := glicol.Mistakes(rw.Text()); len(ms) > len(glicol.Mistakes(a.ed.Text())) {
+			if ms := a.mistakesOf(rw.Text()); len(ms) > len(a.mistakesOf(a.ed.Text())) {
 				a.say(ms[len(ms)-1].Text, true)
 				return
 			}
@@ -314,11 +313,11 @@ func (a *App) sampleKey(k key) {
 	p := &a.smp
 	p.row = max(0, min(p.row, len(rows)-1))
 	r := rows[p.row]
-	bpm := a.baseTempo(&set.Set)
+	bpm := a.baseTempo(set)
 	snd := sampleSound(r)
 	// the fit it has, or the one it would begin with: its own length,
 	// to the nearest beat
-	fit := glicol.Fit{Name: r.name, Pull: 1}
+	fit := score.Fit{Name: r.name, Pull: 1}
 	switch {
 	case r.fit != nil:
 		fit = *r.fit
@@ -382,7 +381,7 @@ func (a *App) sampleKey(k key) {
 		}
 	case isRune("s"):
 		var chains []string
-		for _, c := range set.Heard {
+		for _, c := range set.HeardParts() {
 			if !slices.Contains(r.sliced, c) {
 				chains = append(chains, c)
 			}
@@ -393,7 +392,7 @@ func (a *App) sampleKey(k key) {
 		}
 		a.cpPick("Which chain plays the slices of \\"+r.name, "its notes play them: 60 the first, 61 the next · Esc cancels", chains, "", func(c string) string { return c },
 			func(c string) {
-				if c = strings.TrimSpace(c); !glicol.Parse(a.ed.Text()).Hears(c) {
+				if c = strings.TrimSpace(c); !a.song().Hears(c) {
 					a.say("there is no chain called "+c, true)
 					return
 				}

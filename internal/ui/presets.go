@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	txt "github.com/CurtisD4q/min-base/text"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/presets"
 )
 
@@ -58,8 +57,8 @@ func (a *App) browsePresets() {
 
 // askPreset (Alt+Z) asks what to call the cursor's chain as a preset.
 func (a *App) askPreset() {
-	set := glicol.Parse(a.ed.Text())
-	c, ok := set.ChainAt(a.ed.row + 1)
+	set := a.song()
+	c, ok := set.PartAt(a.ed.row + 1)
 	if !ok {
 		a.say("put the cursor on a chain: it is saved, with the chains it uses, as a preset", true)
 		return
@@ -78,7 +77,12 @@ func (a *App) savePreset(typed string) {
 		a.say("cancelled", false)
 		return
 	}
-	code, ok := glicol.Lift(a.ed.Text(), a.presetChain)
+	mover, has := a.partMover()
+	if !has {
+		a.cannot("save a " + a.partWord() + " as a preset")
+		return
+	}
+	code, ok := mover.Lift(a.ed.Text(), a.presetChain)
 	if !ok {
 		a.say("the code has no chain called "+a.presetChain+" now", true)
 		return
@@ -97,7 +101,7 @@ func (a *App) savePreset(typed string) {
 		a.say("preset: "+err.Error(), true)
 	default:
 		with := ""
-		if n := len(glicol.Parse(a.ed.Text()).Uses(a.presetChain)); n > 0 {
+		if n := len(mover.Uses(a.song(), a.presetChain)); n > 0 {
 			with = " with the " + txt.Count(n, "chain") + " it uses"
 		}
 		a.say("saved "+a.presetChain+with+" as the preset "+name+" · Alt+z lists your presets · "+shortPath(file), false)
@@ -127,7 +131,10 @@ func (a *App) deletePreset(it soundItem, armed string) {
 // names where the set has those names already.
 func (a *App) insertSound(it soundItem) {
 	text := a.ed.Text()
-	code := glicol.FitIn(it.example, text)
+	code := it.example
+	if mover, ok := a.partMover(); ok {
+		code = mover.FitIn(it.example, text)
+	}
 	r := a.rewriting()
 	r.Append(true, code)
 	a.rewrite("", r)

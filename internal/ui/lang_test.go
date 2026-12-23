@@ -31,3 +31,37 @@ func TestArrangementInAnotherLanguage(t *testing.T) {
 		t.Errorf("the song is %+v", set.Song)
 	}
 }
+
+// What only some languages can do is not done, and is said, for a set in
+// a language that cannot: nothing is written and nothing breaks.
+func TestALanguageWithoutAnAbilitySaysSo(t *testing.T) {
+	a := testApp()
+	a.lang = langtest.Taps.Reader
+	code := "# bpm 100\ntempo 100\ntune: 60 _ 62\n"
+	a.ed = newEditor(code)
+	a.lineSnap = a.ed.Lines()
+	a.ed.row = 2
+	for name, do := range map[string]func(){
+		"the note under the cursor": a.askNote,
+		"transposing":               func() { a.transpose(1) },
+		"a preset":                  func() { a.presetChain = "tune"; a.savePreset("mine") },
+	} {
+		a.status = ""
+		do()
+		if !strings.Contains(a.status, "taps has no way to") {
+			t.Errorf("%s: it says %q", name, a.status)
+		}
+		if a.ed.Text() != code {
+			t.Errorf("%s changed the set:\n%s", name, a.ed.Text())
+		}
+	}
+	if g := a.grid(a.song(), "tune"); g.Why == "" || len(g.Cells) != 0 {
+		t.Errorf("a grid of a language without steps: %+v", g)
+	}
+	if takes, now := a.keptTakes(a.song(), "tune"); takes != nil || now != -1 {
+		t.Errorf("takes of a language that keeps none: %v, %d", takes, now)
+	}
+	if a.isWord("seq") {
+		t.Error("seq is drawn as a word of a language that has no such word")
+	}
+}

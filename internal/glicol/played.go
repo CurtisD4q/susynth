@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // What is played by hand can be written into the set as notes: a take.
@@ -44,12 +46,8 @@ var (
 	keptSaid = regexp.MustCompile(`^\s*//\s*([a-z][a-z0-9_]*)\s+take\s+([0-9]+)\s+(vel|len)\s+(\S.*?)\s*$`)
 )
 
-// HandNote is a note played by hand: when, in beats from the bar the take
-// began on, which, and how hard (1 to 127).
-type HandNote struct {
-	Beat           float64
-	Note, Velocity int
-}
+// HandNote is a note played by hand.
+type HandNote = songmodel.HandNote
 
 // TakeSteps is how many steps a bar of a take has in 4/4: sixteenths.
 const TakeSteps = 16
@@ -203,14 +201,8 @@ func (s *Set) playedChain(name string) (playedChain, error) {
 	return p, fmt.Errorf("%s: a take is written for a chain whose first line has its notes and what they start (seq … >> sawsynth …, a drum or sp)", name)
 }
 
-// KeptTake is a take kept in the set: its number, its notes as code (what
-// goes before the chain's synth), what it says of their levels and
-// lengths, and the lines these are on (0: not said).
-type KeptTake struct {
-	N                      int
-	Notes, Vel, Len        string
-	Line, VelLine, LenLine int
-}
+// KeptTake is a take kept in the set.
+type KeptTake = songmodel.KeptTake
 
 // PlayedTakes are the takes kept for the chain called name, in the order
 // of their numbers, and the number of the one whose notes the chain has
