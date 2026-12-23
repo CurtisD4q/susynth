@@ -44,6 +44,9 @@ func Check(t *testing.T, r lang.Reader, sets ...string) {
 	if strings.TrimSpace(d.CommentMark) == "" || d.CommentMark != strings.TrimSpace(d.CommentMark) {
 		t.Errorf("its comment mark is %q", d.CommentMark)
 	}
+	if d.PartWord == "" || d.PartWord != strings.ToLower(strings.TrimSpace(d.PartWord)) {
+		t.Errorf("its word for a part is %q", d.PartWord)
+	}
 	if !(d.MinTempo > 0 && d.MaxTempo > d.MinTempo) {
 		t.Errorf("its tempos are %v to %v", d.MinTempo, d.MaxTempo)
 	}

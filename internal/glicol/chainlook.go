@@ -56,7 +56,7 @@ func (s *Set) Look(name string) ChainLook {
 		}
 	}
 	for _, g := range s.Gains() {
-		if g.Chain == name {
+		if g.Part == name {
 			l.Gain = &g
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -232,12 +233,12 @@ func (s *Set) webVoice(u PlugUse, c Chain, words []string) (text, why string) {
 func (s *Set) webLevel(chain string) float64 {
 	g, level, vel := 1.0, 1.0, 0.8
 	for _, x := range s.Gains() {
-		if x.Chain == chain {
+		if x.Part == chain {
 			g = math.Pow(10, x.DB/20)
 		}
 	}
 	for _, c := range s.Said(KindLevel) {
-		if v, err := strconv.ParseFloat(c.m[2], 64); err == nil && c.m[1] == chain {
+		if name, v, ok := songmodel.ReadLevel(score.Line{No: c.Line, Text: c.Text}); ok && name == chain {
 			level = math.Min(v, maxLevel)
 		}
 	}

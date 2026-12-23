@@ -23,7 +23,7 @@ type asLang struct{}
 func (asLang) Describe() lang.Description {
 	d := lang.Description{
 		Name: "glicol", Kind: lang.Sound, Version: DefaultVersion, Versions: slices.Clone(Versions),
-		Extensions: []string{".glicol"}, CommentMark: CommentMark, MinTempo: minBPM, MaxTempo: maxBPM,
+		Extensions: []string{".glicol"}, CommentMark: inGlicol.Mark, PartWord: inGlicol.Part, MinTempo: minBPM, MaxTempo: maxBPM,
 	}
 	for n := range Nodes {
 		d.Words = append(d.Words, lang.Word{Text: n, Group: "node"})

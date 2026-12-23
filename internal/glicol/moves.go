@@ -5,6 +5,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // Moves made live (a fader, a filter, a mute, the master, a plug-in's
@@ -48,15 +51,14 @@ func (s *Set) readMoves() {
 				s.Moves = append(s.Moves, mv)
 			}
 		case KindLevel: // where a track's fader stands: a move at the start
-			v, _ := strconv.ParseFloat(c.m[2], 64)
-			s.Moves = append(s.Moves, Move{Kind: "level", Name: c.m[1], Value: v, Line: c.Line})
+			name, v, _ := songmodel.ReadLevel(score.Line{No: c.Line, Text: c.Text})
+			s.Moves = append(s.Moves, Move{Kind: "level", Name: name, Value: v, Line: c.Line})
 		}
 	}
 }
 
-// levelLine is where a track's fader stands, said plainly: // bass level
-// 0.8 is // move 0 level bass 0.8.
-var levelLine = regexp.MustCompile(`^\s*//\s*(~?[a-z][a-z0-9_]*)\s+level\s+([0-9]*\.?[0-9]+)\s*$`)
+// A level line is where a track's fader stands, said plainly: // bass
+// level 0.8 is // move 0 level bass 0.8. internal/songmodel reads it.
 
 // readMove reads a move's comment; not ok for one that begins as a move
 // and does not go on as one.

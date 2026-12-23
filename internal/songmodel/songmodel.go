@@ -130,3 +130,20 @@ func Tags(lines []score.Line) (title, artist, album string) {
 	}
 	return title, artist, album
 }
+
+// Fields: what each line's pattern finds in a comment, for a reader that
+// takes a line apart itself: the whole of it, then its parts in the order
+// they are written, "" for one left out; nil for a comment that is no
+// such line. internal/glicol keeps them with each comment it reads.
+
+// MasterFields are a master line's loudness and its peak.
+func MasterFields(text string) []string { return masterLine.FindStringSubmatch(text) }
+
+// TagFields are a tag line's word (title, artist, album) and what it says.
+func TagFields(text string) []string { return tagLine.FindStringSubmatch(text) }
+
+// GainFields are a gain line's part, its number and its unit.
+func GainFields(text string) []string { return gainLine.FindStringSubmatch(text) }
+
+// LevelFields are a level line's part and its number.
+func LevelFields(text string) []string { return levelLine.FindStringSubmatch(text) }
