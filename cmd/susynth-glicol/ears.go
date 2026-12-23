@@ -21,7 +21,6 @@ import (
 	"github.com/CurtisD4q/min-base/safefile"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/hear"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/loudness"
@@ -29,6 +28,8 @@ import (
 	"github.com/susynth/susynth-glicol/internal/songstate"
 	"github.com/susynth/susynth-glicol/internal/soundfile"
 	"github.com/susynth/susynth-glicol/internal/synth"
+
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // heard is a set, or one section of it, as it was measured.
@@ -55,7 +56,7 @@ func hearing(in, code, only string, whole bool) (heardSet, error) {
 // remember is what a hearing says, set against the last one, and keeps it
 // for the next.
 func remember(in, only, code string, h heard) heardSet {
-	set := glicol.Parse(code)
+	set := songOf(code)
 	out := heardSet{Set: in, Seconds: math.Round(h.Seconds*10) / 10, Report: hear.Listen(h.Song)}
 	out.Near = h.Near || h.Sum
 	if h.LUFS > loudness.Silence {
@@ -63,8 +64,8 @@ func remember(in, only, code string, h heard) heardSet {
 		out.LUFS = &v
 	}
 	parts := map[string]string{}
-	for _, name := range set.Heard {
-		parts[name] = aboutChain(&set.Set, name)
+	for _, name := range set.HeardParts() {
+		parts[name] = aboutChain(set, name)
 	}
 	kept := memoryOf(in, only)
 	if was := lastHeard(kept); was != nil {
@@ -91,8 +92,8 @@ func lastHeard(kept string) *hear.Memory {
 // heard as it is now is not played again. near takes what was worked out
 // for one, and not measured, as well.
 func listen(in, code string, whole, near bool) (heard, error) {
-	set := glicol.Parse(code)
-	if whole || !set.Apart() {
+	set := songOf(code)
+	if whole || !apart(set) {
 		var said bytes.Buffer
 		h, err := playThrough(&said, in, code)
 		sayOnce(said.String())
@@ -106,10 +107,10 @@ func listen(in, code string, whole, near bool) (heard, error) {
 }
 
 // hearSections is each section by itself.
-func hearSections(in, code string, set *glicol.Set, near bool) ([]heard, error) {
+func hearSections(in, code string, set *songmodel.Set, near bool) ([]heard, error) {
 	alone := make([]string, len(set.Song.Sections))
 	for i := range alone {
-		alone[i] = set.Only(i)
+		alone[i] = only(set, i)
 	}
 	return playAll(in, code, alone, near)
 }
@@ -164,7 +165,7 @@ func playAll(in, code string, codes []string, near bool) ([]heard, error) {
 }
 
 // nobody is a section that nothing plays in.
-func nobody(set *glicol.Set, i int) heard {
+func nobody(set *songmodel.Set, i int) heard {
 	x := set.Song.Sections[i]
 	bpm := x.Tempo
 	if bpm == 0 {
@@ -173,7 +174,7 @@ func nobody(set *glicol.Set, i int) heard {
 	long := float64(x.Bars) * set.Bar()
 	h := heard{Seconds: long * 60 / bpm, LUFS: loudness.Silence}
 	h.Song = hear.Song{BPM: bpm, Bar: set.Bar(), Bin: float64(engine.LevelBin) / engine.SampleRate}
-	h.Song.Sections = []hear.Section{{Name: x.Name, To: long, End: h.Seconds, Chords: chordsIn(&set.Set, x.Name, 0, long, set.Bar())}}
+	h.Song.Sections = []hear.Section{{Name: x.Name, To: long, End: h.Seconds, Chords: chordsIn(set, x.Name, 0, long, set.Bar())}}
 	return h
 }
 
@@ -190,20 +191,20 @@ func sayOnce(text string) {
 
 // together is a song of sections heard apart, each beginning on a
 // measurement of its own.
-func together(set *glicol.Set, code string, all []heard) heard {
+func together(set *songmodel.Set, code string, all []heard) heard {
 	out := heard{Sum: true, Struck: map[string]bool{}, Levels: map[string]float64{}}
 	parts := map[string]*hear.Part{}
 	var names []string
-	for _, n := range set.Heard {
+	for _, n := range set.HeardParts() {
 		names = append(names, n)
-		p := &hear.Part{Name: n, Line: lineOfChain(&set.Set, n), Lines: map[string]int{}}
+		p := &hear.Part{Name: n, Line: lineOfChain(set, n), Lines: map[string]int{}}
 		for _, d := range set.Ducks {
 			if d.Part == n {
 				p.Ducks = append(p.Ducks, d.Key)
 			}
 		}
 		for _, x := range set.Song.Sections {
-			if l := lineOfNotes(&set.Set, n, x.Name); l > 0 {
+			if l := lineOfNotes(set, n, x.Name); l > 0 {
 				p.Lines[x.Name] = l
 			}
 		}

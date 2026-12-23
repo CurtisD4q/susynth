@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/music"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // chordsCmd prints chains that play chords, a bar each, as Alt+y writes
@@ -31,8 +31,14 @@ func chordsCmd(args []string) int {
 			return 2
 		}
 	}
+	notes, ok := language.(songmodel.NoteWriter)
+	writer, err := setWriter()
+	if !ok || err != nil {
+		fmt.Fprintln(os.Stderr, "susynth-glicol:", cannot("write chords or a scale as a part"))
+		return 1
+	}
 	if what.Scale != nil {
-		fmt.Println(glicol.ScaleCode(*name, what.Scale.Name+": "+strings.Join(what.Scale.Letters, " "), what.Scale.Notes))
+		fmt.Println(notes.ScaleCode(*name, what.Scale.Name+": "+strings.Join(what.Scale.Letters, " "), what.Scale.Notes))
 		return 0
 	}
 	var chords [][]int
@@ -43,9 +49,9 @@ func chordsCmd(args []string) int {
 	}
 	label := strings.Join(names, "  ")
 	if *plays == "" && *hits == "" {
-		fmt.Println(glicol.ChordsCode(*name, label, chords))
+		fmt.Println(notes.ChordsCode(*name, label, chords))
 		return 0
 	}
-	fmt.Println(glicol.ChordsFor(*name, label, *plays, *hits, chords))
+	fmt.Println(writer.ChordsFor(*name, label, *plays, *hits, chords))
 	return 0
 }

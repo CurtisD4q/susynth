@@ -7,7 +7,8 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/min-base/safefile"
-	"github.com/susynth/susynth-glicol/internal/glicol"
+
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // varyCmd writes each // NAME every N: line of a set into its chain (see
@@ -25,11 +26,16 @@ func varyCmd(args []string) int {
 	if !ok {
 		return 1
 	}
-	if len(glicol.Everys(code)) == 0 {
+	varier, ok := language.(songmodel.Varier)
+	if !ok {
+		fmt.Fprintln(os.Stderr, "susynth-glicol:", cannot("vary a part on every Nth bar"))
+		return 1
+	}
+	if !varier.Varies(code) {
 		fmt.Println("the set has no every lines (// bass every 4: 36 _ 48 _ ... gives bass that bar on every 4th)")
 		return 0
 	}
-	varied, bad := glicol.Vary(code)
+	varied, bad := varier.Vary(code)
 	for _, m := range bad {
 		fmt.Fprintf(os.Stderr, "%s:%d: %s\n", in, m.Line, m.Text)
 	}

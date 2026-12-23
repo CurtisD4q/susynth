@@ -14,7 +14,6 @@ import (
 	"github.com/CurtisD4q/min-base/safefile"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/instruments"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/midi"
@@ -69,7 +68,11 @@ func port(what string, args, from, to []string) int {
 		body = []byte(doc.Text())
 	case ".glicol":
 		title := strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))
-		body = []byte(glicol.FromDoc(doc, title, func(sfz string) bool { _, err := instruments.Resolve(sfz); return err == nil }))
+		writer, err := setWriter()
+		if err != nil {
+			return fail(err)
+		}
+		body = []byte(writer.FromDoc(doc, title, func(sfz string) bool { _, err := instruments.Resolve(sfz); return err == nil }))
 	default:
 		var b bytes.Buffer
 		if err := midi.WriteSong(&b, song); err != nil {
