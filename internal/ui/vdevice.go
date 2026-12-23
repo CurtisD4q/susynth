@@ -426,7 +426,7 @@ func (a *App) vdNote(r rune) {
 		switch a.eng.Instrument(p.Chain) {
 		case "":
 			silent = append(silent, p.Chain+" is not playing (run the set again)")
-		case "glicol":
+		case engine.OwnSound:
 			if !a.seq.Voiced(p.Chain) {
 				silent = append(silent, p.Chain+" does not sound the keys (the log says why): a seq into a synth, a drum or sp does, and so does a chain that plays a plug-in or an sfz instrument")
 			}

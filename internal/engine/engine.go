@@ -218,6 +218,7 @@ type Engine struct {
 	// live input (input.go)
 	input       InputFeed
 	chains      ChainFeed // Glicol's chains, as sound (chains.go)
+	ownSound    string    // what a chain's own sound is called (SetOwnSound)
 	chainNames  []string  // the chains of the last block
 	sfzWait     bool      // an SFZ note waits for its samples (a render)
 	sfzMissed   int       // SFZ notes left out while their samples were read

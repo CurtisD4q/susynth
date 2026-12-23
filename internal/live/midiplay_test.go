@@ -38,7 +38,7 @@ func TestNotesThatComeInPlayAChain(t *testing.T) {
 	if len(got) != 1 || got[0] != "keys" {
 		t.Fatalf("plays: %v", got)
 	}
-	if eng.Instrument("keys") != "sfz" || eng.Instrument("own") != "glicol" || eng.Instrument("nothing") != "" {
+	if eng.Instrument("keys") != "sfz" || eng.Instrument("own") != engine.OwnSound || eng.Instrument("nothing") != "" {
 		t.Errorf("instruments: %q %q %q", eng.Instrument("keys"), eng.Instrument("own"), eng.Instrument("nothing"))
 	}
 	s.SetLiveLength(1)

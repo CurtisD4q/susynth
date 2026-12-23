@@ -102,7 +102,7 @@ func (f *noteFeed) Notes() []ChainNote {
 	f.out = f.out[:0]
 	for _, p := range f.plays {
 		if p.At >= f.at && p.At < f.at+int64(f.n) {
-			f.out = append(f.out, ChainNote{Chain: p.Chain, Frame: int(p.At - f.at), Note: p.Note, Voice: p.Voice, Length: p.Length, Level: p.Level})
+			f.out = append(f.out, ChainNote{Chain: p.Chain, Frame: int(p.At - f.at), Note: p.Note, Voice: p.Voice, Length: p.Length, Level: p.Level, Drum: p.Drum})
 		}
 	}
 	return f.out
@@ -116,8 +116,8 @@ func TestChainNotesReachTheRoll(t *testing.T) {
 		{Chain: "lead", At: 1000, Note: 60, Voice: "sawsynth", Length: 5},
 		{Chain: "lead", At: 1000 + beat, Note: 64, Voice: "sawsynth", Length: 5},
 		{Chain: "lead", At: 1000 + 2*beat, Note: 67, Voice: "squsynth", Length: 0.1},
-		{Chain: "drums", At: 2000, Voice: "bd"},
-		{Chain: "drums", At: 3000, Voice: "sp:808cp"},
+		{Chain: "drums", At: 2000, Voice: "bd", Drum: "bd"},
+		{Chain: "drums", At: 3000, Voice: "sp:808cp", Drum: "808cp"},
 	}}
 	e.SetChains(f)
 	e.Play()
@@ -169,7 +169,7 @@ func TestChainNotesReachTheOutputs(t *testing.T) {
 	e.mu.Unlock()
 	f := &noteFeed{toneFeed: toneFeed{names: []string{"lead", "drums"}, level: 0.5}, plays: []Played{
 		{Chain: "lead", At: 1000, Note: 60.2, Voice: "sawsynth", Length: 0.25},
-		{Chain: "drums", At: 2000, Voice: "sp:808cp"},
+		{Chain: "drums", At: 2000, Voice: "sp:808cp", Drum: "808cp"},
 	}}
 	e.SetChains(f)
 	e.Play()
@@ -419,10 +419,11 @@ func TestChainStep(t *testing.T) {
 		label byte
 		src   string
 	}{
-		{ChainNote{Voice: "bd", Note: 60}, 'b', "bd"},
-		{ChainNote{Voice: "hh", Note: 60}, 'h', "hh"},
-		{ChainNote{Voice: "sp:808sd", Note: 60}, 's', "@sp.808sd"},
-		{ChainNote{Voice: "sp:guitar", Note: 60}, 'g', "@sp.guitar"},
+		{ChainNote{Voice: "bd", Drum: "bd", Note: 60}, 'b', "bd"},
+		{ChainNote{Voice: "hh", Drum: "hh", Note: 60}, 'h', "hh"},
+		{ChainNote{Voice: "sp:808sd", Drum: "808sd", Shown: "@sp.808sd", Note: 60}, 's', "@sp.808sd"},
+		{ChainNote{Voice: "sp:guitar", Drum: "guitar", Shown: "@sp.guitar", Note: 60}, 'g', "@sp.guitar"},
+		{ChainNote{Voice: "bd", Note: 60}, 'c', "60"}, // a voice's name alone says nothing: the language says what is a drum
 		{ChainNote{Voice: "sawsynth", Note: 36}, 'c', "36"},
 		{ChainNote{Voice: "squsynth", Note: 75}, 'e', "75"},
 		{ChainNote{Voice: "trisynth", Note: 64.02}, 'e', "64"},
