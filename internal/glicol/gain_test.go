@@ -9,7 +9,7 @@ func TestGainLines(t *testing.T) {
 	code := "// lead gain +6 dB\n// pad gain -3\n// lead gain 9.5db\n// a b gain 2\n// ghost gain 4\n// lead gain 40\nlead: seq 60 >> sawsynth 0.01 0.1\npad: seq 60 >> sawsynth 0.01 0.1\na: sin 1\nb: sin 2"
 	got := map[string]float64{}
 	for _, g := range Gains(code) {
-		got[g.Chain] = g.DB
+		got[g.Part] = g.DB
 	}
 	if got["lead"] != 24 || got["pad"] != -3 || got["a"] != 2 || got["b"] != 2 || len(got) != 5 {
 		t.Errorf("gains: %v", got)

@@ -70,19 +70,21 @@ type Comment struct {
 type commentKind struct {
 	kind Kind
 	re   *regexp.Regexp
-	is   func(text string) bool
+	find func(text string) []string
 }
 
 // says reports whether line, a comment as "// " and its text, is of the
-// kind, and what its pattern found in it (nothing, for a kind songmodel
-// reads: its readers ask songmodel again).
+// kind, and what its pattern found in it: the chain it names first, where
+// it names one, which readers of every kind go by.
 func (k commentKind) says(line string) (m []string, ok bool) {
 	if k.re != nil {
 		m = k.re.FindStringSubmatch(line)
 		return m, m != nil
 	}
-	text, ok := commentOf(line)
-	return nil, ok && k.is(text)
+	if text, ok := commentOf(line); ok {
+		m = k.find(text)
+	}
+	return m, m != nil
 }
 
 // spaces are what a line's pattern takes for space (\s), which is what
@@ -113,19 +115,19 @@ var commentKinds = []commentKind{
 	{KindRecord, recordLine, nil},
 	{KindFit, fitLine, nil},
 	{KindMidi, midiLine, nil},
-	{KindMaster, nil, songmodel.IsMaster},
+	{KindMaster, nil, songmodel.MasterFields},
 	{KindSwing, swingLine, nil},
 	{KindHumanise, humaniseLine, nil},
 	{KindVel, velLine, nil},
 	{KindLen, lenLine, nil},
 	{KindSecTempo, secTempoLine, nil},
 	{KindMidiPlay, midiPlayLine, nil},
-	{KindTag, nil, songmodel.IsTag},
+	{KindTag, nil, songmodel.TagFields},
 	{KindSecKey, secKeyLine, nil},
 	{KindSecLevel, secLevelLine, nil},
-	{KindLevel, levelLine, nil},
+	{KindLevel, nil, songmodel.LevelFields},
 	{KindLFO, lfoLine, nil},
-	{KindGain, gainLine, nil},
+	{KindGain, nil, songmodel.GainFields},
 }
 
 // readComments reads every whole-line comment of lines: said are those

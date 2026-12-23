@@ -1359,7 +1359,7 @@ func (s *Seq) usePlugs(code string) {
 	s.hint(code, host)
 	trims := map[string]float64{} // each chain's // CHAIN gain
 	for _, g := range glicol.Gains(code) {
-		trims[trackName(g.Chain)] = g.DB
+		trims[trackName(g.Part)] = g.DB
 	}
 	s.Eng.SetTrims(trims)
 	repeats := glicol.RepeatedPlugs(code)

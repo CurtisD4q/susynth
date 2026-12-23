@@ -78,7 +78,7 @@ func MixOut(code, beside string) string {
 			continue // the new set's tempo and song are the ones
 		case swingLine.MatchString(line), humaniseLine.MatchString(line):
 			continue // the old set's groove is in its seqs already (Grooved), as it is given
-		case levelLine.MatchString(line):
+		case isLevelLine(line):
 			continue // the old set's faders are where they stand, as its moves are left out
 		case velLine.MatchString(line), lenLine.MatchString(line):
 			re := velLine
@@ -154,4 +154,10 @@ func renameKey(line string, names map[string]bool, rename func(string) string) s
 func isMasterLine(line string) bool {
 	text, ok := commentOf(line)
 	return ok && songmodel.IsMaster(text)
+}
+
+// isLevelLine reports whether a line of code is a // CHAIN level comment.
+func isLevelLine(line string) bool {
+	text, ok := commentOf(line)
+	return ok && songmodel.IsLevel(text)
 }

@@ -24,7 +24,7 @@ type taps struct{}
 
 func (taps) Describe() lang.Description {
 	return lang.Description{
-		Name: "taps", Kind: lang.Notes, Version: "1", Extensions: []string{".taps"}, CommentMark: "#",
+		Name: "taps", Kind: lang.Notes, Version: "1", Extensions: []string{".taps"}, CommentMark: "#", PartWord: "line",
 		MinTempo: 30, MaxTempo: 300,
 		Words:  []lang.Word{{Text: "tempo", Group: "song", About: "tempo 96: beats a minute"}},
 		Cannot: []string{"make sound of its own: its notes play the program's voices"},

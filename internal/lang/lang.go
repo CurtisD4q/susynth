@@ -70,6 +70,9 @@ type Description struct {
 	Extensions []string
 	// CommentMark starts a comment that runs to its line's end (//, #, --).
 	CommentMark string
+	// PartWord is what it calls a part (chain, loop), for what is said to
+	// the person of a set in it.
+	PartWord string
 	// MinTempo and MaxTempo are the tempos it can play, in beats a minute.
 	MinTempo, MaxTempo float64
 	Words              []Word   // what the editor completes and explains
