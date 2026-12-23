@@ -503,9 +503,10 @@ part bass
 **Ears: what is there.** `susynth-glicol hear song.glicol` plays a set and says in facts what it
 sounds like, for an agent, which has no ears, or for you: a row for each section (its level, its
 notes a bar, where its sound sits), then what is worth knowing, with its line: notes that rub, two
-parts in the same lows, a part hidden under another, sections that are alike, what goes round and
-never changes. It remembers the last time, and says what is new. `-section chorus` hears one
-section, which is quicker. A clash can be the point: it says that it is there, not that it is wrong.
+parts in the same lows, a bass that small speakers have nothing of, a part hidden under another,
+sections that are alike, what goes round and never changes. It remembers the last time, and says
+what is new. `-section chorus` hears one section, which is quicker. A clash can be the point: it
+says that it is there, not that it is wrong.
 
 Each section is played by itself, several at once, and one that has not changed since is remembered:
 hearing a song again after a change takes as long as the sections that changed. (`-whole` plays it

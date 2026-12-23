@@ -9,7 +9,7 @@ MAKING A SONG HERE. You cannot hear; the tools listen for you.
    Make each one a reply to those there: their gaps, range and rhythm. Say a part again to
    change it. Go back when an earlier one is wrong now.
 4. edit the code for what a plan cannot say (guide topic set): moves, ducks, plug-ins.
-   If hear says crowded, hidden or lows and you did not mean it: guide topic mixing.
+   If hear says crowded, hidden, lows or felt and you did not mean it: guide topic mixing.
 5. hear all of it, check, render. Tell the user briefly what you made and what you guessed.
 Lost your place? status says where a song is. A sound you cannot name: find_sound.
 What you are told about a song is a fact and not a fault. A clash can be the point.

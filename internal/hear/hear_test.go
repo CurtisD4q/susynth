@@ -106,3 +106,23 @@ func TestSinceLastTime(t *testing.T) {
 		t.Error("the first time is since something")
 	}
 }
+
+// A bass with nothing above its lows is one a phone does not play; a saw is
+// not one, nor a sine with a part over it, nor a drum, nor a tune.
+func TestABassOnlyFelt(t *testing.T) {
+	notes := every(8, 4, 2, 31, 33)
+	sine, saw := steady("bass", notes, .02, .001, .0000001), steady("bass", notes, .02, .004, .0003)
+	for _, c := range []struct {
+		parts []Part
+		want  bool
+	}{
+		{[]Part{sine}, true}, {[]Part{saw}, false},
+		{[]Part{sine, steady("bass_top", notes, 0, .001, .0003)}, false},
+		{[]Part{steady("lead", every(8, 4, 2, 73, 74), .02, .001)}, false},
+		{[]Part{{Name: "kick", Drum: true, Notes: notes, Bands: sine.Bands}}, false},
+	} {
+		if f := found(Listen(song(c.parts...)), Felt); (f != nil) != c.want || f != nil && (f.Section != "a b" || f.Parts[0] != "bass") {
+			t.Errorf("%s: %+v", c.parts[len(c.parts)-1].Name, f)
+		}
+	}
+}

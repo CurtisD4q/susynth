@@ -32,6 +32,18 @@ chain's name in it.
    clamp_time is its attack in seconds: near 0 flattens the hit. slope_above 0.25 is 4 to 1.
    A lower threshold holds more.
 
+A BASS THAT IS HEARD, AND NOT ONLY FELT
+   A phone plays next to nothing under 200 Hz, and every bass is under it. What is heard
+   there is what the bass has higher up. A sine has none, and drive adds little to one; a
+   triangle has a little; a square or a saw has plenty. hear says felt when there is none.
+   In a plan:
+     sound: saw, high cut 700 Hz, low cut 30 Hz     full and still deep
+     range: E1 to E3                                under E1 even good speakers give up
+     level: +3 dB                                   where the bass is what they came for
+   To keep a pure deep one, put a quiet part over it with the same rhythm:
+     part bass_top, job: bass, sound: saw, low cut 150 Hz, high cut 1200 Hz, level: -8 dB
+   Then step 3, so that the kick still comes through.
+
 Compare before and after at the same loudness, as the louder one always seems better: keep
 the master line the same in both. Then trust your ears, or if you have none, hear.
 

@@ -70,6 +70,7 @@ const (
 	Crowded = "crowded" // many parts in the low middle
 	Hidden  = "hidden"  // a part under the others where it is loudest
 	Silent  = "silent"  // a part that is there and not heard
+	Felt    = "felt"    // a bass with nothing a small speaker can play
 	Same    = "same"    // two sections alike
 	Loop    = "loop"    // a part that never changes
 )
@@ -334,7 +335,13 @@ func beats(v float64) string {
 
 func trim(v float64) string { return fmt.Sprintf("%g", v) }
 
-// placesOf finds the parts that share a place in the range.
+// bassTop is the pitch a bass keeps under, on average (C3), and feltOnly
+// how far under its lows, in dB, the rest of it is when small speakers have
+// nothing of it to play: a sine's is past -40 and a saw's about -20.
+const bassTop, feltOnly = 48, -30.0
+
+// placesOf finds the parts that share a place in the range, and a bass that
+// is only felt.
 func (s Song) placesOf(sec Section) []Finding {
 	var out []Finding
 	type loud struct {
@@ -362,6 +369,29 @@ func (s Song) placesOf(sec Section) []Finding {
 			continue
 		}
 		ps = append(ps, l)
+	}
+	// a bass is heard on a phone by what it has above its lows; a second
+	// part of the same group can be what it has
+	of := func(p, top Part) bool { // bass_top is of bass
+		return group(p.Name) == group(top.Name) || strings.HasPrefix(p.Name, group(top.Name)+"_")
+	}
+	for i, a := range ps {
+		if a.p.Drum || slices.ContainsFunc(ps, func(b loud) bool { return b.p.Name != a.p.Name && strings.HasPrefix(a.p.Name, group(b.p.Name)+"_") }) ||
+			slices.ContainsFunc(ps[:i], func(b loud) bool { return of(b.p, a.p) }) {
+			continue
+		}
+		low, high, pitch, notes := 0.0, 0.0, 0, 0
+		for _, b := range ps {
+			if of(b.p, a.p) {
+				low, high = low+b.mean[0]+b.mean[1], high+power(b.mean)-b.mean[0]-b.mean[1]
+				for _, n := range b.p.in(sec) {
+					pitch, notes = pitch+n.Pitch, notes+1
+				}
+			}
+		}
+		if pitch < notes*bassTop && db(high)-db(low) < feltOnly {
+			out = append(out, Finding{Felt, sec.Name, []string{a.p.Name}, a.p.line(sec.Name), fmt.Sprintf("%s has almost nothing above its lowest octaves: it is felt on big speakers, and a phone or a laptop plays next to none of it (a saw or a square has more, or a quiet second part, %s_top, with its lows cut)", a.p.Name, group(a.p.Name)), 60})
+		}
 	}
 	for i, a := range ps {
 		for _, b := range ps[i+1:] {

@@ -71,6 +71,9 @@ Then say in a few plain words what you made, what was guessed and what was rolle
   - Melodies that run up and down the chord. Give a tune one leap, a note it keeps
     coming back to, and somewhere to breathe.
   - Too much low down. One part has the space below 120 Hz at a time, or one ducks.
+  - A bass nobody hears. A sine is only felt, and is not there on a phone. Use a saw or a
+    square with its highs cut (high cut 700 Hz), from E1 up, or a quiet bass_top over a
+    sine. If they ask for a strong bass: level +3 dB, and have it duck under the kick.
   - Chords low and thick. Under C3 use one note, or two far apart.
   - Reverb on everything. If all of it is far away, none of it is.
   - Trusting the numbers over the idea. A mix with nothing to report can still be dull.
