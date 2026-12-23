@@ -106,8 +106,8 @@ func FuzzReadingAnyText(f *testing.F) {
 			}
 		}
 		for _, m := range s.Moves {
-			if again := Parse(m.Text()).Moves; len(again) != 1 || again[0].Text() != m.Text() {
-				t.Fatalf("the move %+v is written %q, which is read %+v", m, m.Text(), again)
+			if again := Parse(moveText(m)).Moves; len(again) != 1 || moveText(again[0]) != moveText(m) {
+				t.Fatalf("the move %+v is written %q, which is read %+v", m, moveText(m), again)
 			}
 			if r, err := s.SetMove(m); err == nil {
 				_ = r.Text()

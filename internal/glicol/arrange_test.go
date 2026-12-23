@@ -205,8 +205,8 @@ func TestAControlsMovesAreItsPoints(t *testing.T) {
 		t.Fatalf("level a: %+v", on)
 	}
 	for _, m := range s.Moves { // each is written as it was read
-		if m.Text() != s.Lines[m.Line-1] {
-			t.Errorf("%q is written %q", s.Lines[m.Line-1], m.Text())
+		if moveText(m) != s.Lines[m.Line-1] {
+			t.Errorf("%q is written %q", s.Lines[m.Line-1], moveText(m))
 		}
 	}
 	for beat, want := range map[float64]float64{0: 1, 3.9: 1, 4: 1, 5: 0.75, 6: 0.5, 7.5: 0.5, 9: 0} {

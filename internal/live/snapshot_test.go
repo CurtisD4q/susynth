@@ -15,7 +15,7 @@ func TestAMoveGoesToAKeptMix(t *testing.T) {
 	if ms := glicol.Mistakes(code); len(ms) != 0 {
 		t.Fatalf("mistakes: %+v", ms)
 	}
-	if mv := glicol.Moves(code); len(mv) != 3 || mv[0].Kind != "snapshot" || mv[0].Name != "quiet" || mv[0].Text() != "// move 2 snapshot quiet" || len(glicol.Parse(code).Targets()) != 1 {
+	if mv := glicol.Moves(code); len(mv) != 3 || mv[0].Kind != "snapshot" || mv[0].Name != "quiet" || glicol.CommentMark+" "+mv[0].Says() != "// move 2 snapshot quiet" || len(glicol.Parse(code).Targets()) != 1 {
 		t.Fatalf("read: %+v", mv)
 	}
 	if mv := glicol.Moves("// move 2 snapshot a b\n// move 2 snapshot\n"); len(mv) != 0 {

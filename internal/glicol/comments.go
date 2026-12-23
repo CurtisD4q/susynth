@@ -111,7 +111,7 @@ var commentKinds = []commentKind{
 	{KindDuck, duckLine, nil},
 	{KindPlug, plugLine, nil},
 	{KindPlugSet, plugSetLine, nil},
-	{KindMove, moveLine, nil},
+	{KindMove, nil, songmodel.MoveFields},
 	{KindRecord, recordLine, nil},
 	{KindFit, fitLine, nil},
 	{KindMidi, midiLine, nil},
