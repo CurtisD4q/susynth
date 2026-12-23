@@ -226,13 +226,13 @@ func (s *Seq) useSong(code string, at, base float64, own bool) {
 	st.base, st.own = base, own
 	if i := song.Index(name); i >= 0 {
 		st.cur = i
-		s.Eng.SectionFrom(s.Eng.SampleAtBeat(at), song.Silenced(i, code), song.Gain(i))
+		s.Eng.SectionFrom(s.Eng.SampleAtBeat(at), song.Silenced(i, glicol.Heard(code)), song.Gain(i))
 	} else {
 		st.cur, st.planned, st.started = -1, false, false
 		st.startBeat = math.Ceil(at/s.Eng.Bar()-0.05) * s.Eng.Bar() // a hair past a bar line is that bar
 		// its first section's chains alone from the start, from the first
 		// frame of the first block, before the song is stepped
-		s.Eng.SectionFrom(s.Eng.SampleAtBeat(st.startBeat), song.Silenced(0, code), song.Gain(0))
+		s.Eng.SectionFrom(s.Eng.SampleAtBeat(st.startBeat), song.Silenced(0, glicol.Heard(code)), song.Gain(0))
 	}
 	if st.planned { // what comes next follows the new code
 		st.planned = false
@@ -270,7 +270,7 @@ func (s *Seq) stepSong() {
 	case st.cur < 0:
 		if st.startBeat-now <= songLook {
 			st.cur, st.start, st.planned, st.started = 0, st.startBeat, false, false
-			s.Eng.SectionFrom(s.Eng.SampleAtBeat(st.start), st.song.Silenced(0, st.code), st.song.Gain(0))
+			s.Eng.SectionFrom(s.Eng.SampleAtBeat(st.start), st.song.Silenced(0, glicol.Heard(st.code)), st.song.Gain(0))
 			s.Eng.MarkSection(s.Eng.SampleAtBeat(st.start), st.song.Sections[0].Name)
 		}
 	case !st.started && now >= st.start:
@@ -310,7 +310,7 @@ func (s *Seq) stepSong() {
 					silent[c] = true
 				}
 			} else {
-				silent = st.song.Silenced(next, st.code)
+				silent = st.song.Silenced(next, glicol.Heard(st.code))
 			}
 			s.Eng.SectionFrom(s.Eng.SampleAtBeat(end), silent, st.song.Gain(next))
 			mark := "" // the song ends

@@ -112,7 +112,7 @@ func (s *Set) only(i int, mine map[string]bool) (code string, alone bool) {
 			narrow[r.Line] = l[:from] + " " + strings.Join(strings.Fields(mid), " ") + l[to:]
 		}
 	}
-	silent := s.Song.Silenced(i, s.Code)
+	silent := s.Song.Silenced(i, s.Heard)
 	// it names who is left, in the order they are written
 	var here []string
 	for _, c := range s.Heard {

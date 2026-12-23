@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -15,23 +14,8 @@ import (
 // MaxSectionBars is the most bars the arrangement gives a section.
 const MaxSectionBars = 999
 
-// text is the section's line as it is written.
-func (sec Section) text() string {
-	chains := "all"
-	if !sec.All {
-		chains = strings.Join(sec.Chains, " ")
-	}
-	bars := " bars: "
-	if sec.Bars == 1 {
-		bars = " bar: "
-	}
-	return "// section " + sec.Name + " " + strconv.Itoa(sec.Bars) + bars + chains
-}
-
-// Plays reports whether the chain called name plays in the section.
-func (sec Section) Plays(name string) bool {
-	return sec.All || slices.Contains(sec.Chains, name)
-}
+// sectionText is the section's line as it is written in a Glicol set.
+func sectionText(sec Section) string { return CommentMark + " " + sec.Says() }
 
 // after puts lines under line n of the set.
 func (r *Rewrite) after(n int, lines ...string) {
@@ -69,9 +53,9 @@ func (s *Set) ToggleInSection(i int, name string) (*Rewrite, error) {
 	if len(chains) == 0 {
 		return nil, fmt.Errorf("%s is the last chain of %s: a section plays something (x takes the section out)", name, sec.Name)
 	}
-	sec.All, sec.Chains = len(chains) == len(s.Heard), chains
+	sec.All, sec.Parts = len(chains) == len(s.Heard), chains
 	r := s.Rewrite()
-	r.SetLine(sec.Line, sec.text())
+	r.SetLine(sec.Line, sectionText(sec))
 	return r, nil
 }
 
@@ -86,7 +70,7 @@ func (s *Set) SetSectionBars(i, bars int) (*Rewrite, error) {
 	}
 	sec.Bars = bars
 	r := s.Rewrite()
-	r.SetLine(sec.Line, sec.text())
+	r.SetLine(sec.Line, sectionText(sec))
 	return r, nil
 }
 
@@ -216,11 +200,11 @@ func (s *Set) AddSection(i int) (*Rewrite, string, error) {
 		}
 		sec := Section{Name: "intro", Bars: 8, All: true}
 		if at > len(s.Lines) {
-			r.Append(false, sec.text())
+			r.Append(false, sectionText(sec))
 		} else if at == 1 {
-			r.Above(1, sec.text(), "")
+			r.Above(1, sectionText(sec), "")
 		} else {
-			r.Above(at, sec.text())
+			r.Above(at, sectionText(sec))
 		}
 		return r, sec.Name, nil
 	}
@@ -233,7 +217,7 @@ func (s *Set) AddSection(i int) (*Rewrite, string, error) {
 		under = sec.Line // its tempo, key or level is written elsewhere: the new one goes under the section
 	}
 	sec.Name = s.freeSection(sec.Name)
-	r.after(under, sec.text())
+	r.after(under, sectionText(sec))
 	return r, sec.Name, nil
 }
 
@@ -265,8 +249,8 @@ func (s *Set) MoveSection(i, by int) (*Rewrite, error) {
 		return nil, fmt.Errorf("%s is at the end already", a.Name)
 	}
 	r := s.Rewrite()
-	r.SetLine(a.Line, b.text())
-	r.SetLine(b.Line, a.text())
+	r.SetLine(a.Line, sectionText(b))
+	r.SetLine(b.Line, sectionText(a))
 	return r, nil
 }
 
@@ -285,7 +269,7 @@ func (s *Set) RenameSection(i int, name string) (*Rewrite, error) {
 	r := s.Rewrite()
 	old := sec.Name
 	sec.Name = name
-	r.SetLine(sec.Line, sec.text())
+	r.SetLine(sec.Line, sectionText(sec))
 	for _, n := range []int{sec.TempoLine, sec.KeyLine, sec.LevelLine} {
 		if n > 0 {
 			line := s.Lines[n-1]
