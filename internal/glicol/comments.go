@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // CommentMark starts a comment in Glicol: what a set's sound file lines
@@ -64,39 +65,67 @@ type Comment struct {
 	m    []string
 }
 
-var commentKinds = []struct {
+// A kind is known by its line's pattern, read as "// " and the comment; or,
+// for a kind internal/songmodel reads, by asking it of the comment alone.
+type commentKind struct {
 	kind Kind
 	re   *regexp.Regexp
-}{
-	{KindBPM, bpmLine},
-	{KindBPMLink, bpmLinkLine},
-	{KindLinkBPM, linkBPMLine},
-	{KindTime, timeLine},
-	{KindEngine, engineLine},
-	{KindSection, sectionLine},
-	{KindSongRepeat, songLine},
-	{KindBus, busLine},
-	{KindSend, sendLine},
-	{KindDuck, duckLine},
-	{KindPlug, plugLine},
-	{KindPlugSet, plugSetLine},
-	{KindMove, moveLine},
-	{KindRecord, recordLine},
-	{KindFit, fitLine},
-	{KindMidi, midiLine},
-	{KindMaster, masterLine},
-	{KindSwing, swingLine},
-	{KindHumanise, humaniseLine},
-	{KindVel, velLine},
-	{KindLen, lenLine},
-	{KindSecTempo, secTempoLine},
-	{KindMidiPlay, midiPlayLine},
-	{KindTag, tagLine},
-	{KindSecKey, secKeyLine},
-	{KindSecLevel, secLevelLine},
-	{KindLevel, levelLine},
-	{KindLFO, lfoLine},
-	{KindGain, gainLine},
+	is   func(text string) bool
+}
+
+// says reports whether line, a comment as "// " and its text, is of the
+// kind, and what its pattern found in it (nothing, for a kind songmodel
+// reads: its readers ask songmodel again).
+func (k commentKind) says(line string) (m []string, ok bool) {
+	if k.re != nil {
+		m = k.re.FindStringSubmatch(line)
+		return m, m != nil
+	}
+	text, ok := commentOf(line)
+	return nil, ok && k.is(text)
+}
+
+// spaces are what a line's pattern takes for space (\s), which is what
+// may stand about a comment's // and its text.
+const spaces = " \t\n\f\r"
+
+// commentOf is what a line says after its //, and whether it is a comment
+// with the line to itself.
+func commentOf(line string) (text string, ok bool) {
+	text, ok = strings.CutPrefix(strings.Trim(line, spaces), CommentMark)
+	return strings.Trim(text, spaces), ok
+}
+
+var commentKinds = []commentKind{
+	{KindBPM, bpmLine, nil},
+	{KindBPMLink, bpmLinkLine, nil},
+	{KindLinkBPM, linkBPMLine, nil},
+	{KindTime, timeLine, nil},
+	{KindEngine, engineLine, nil},
+	{KindSection, sectionLine, nil},
+	{KindSongRepeat, songLine, nil},
+	{KindBus, busLine, nil},
+	{KindSend, sendLine, nil},
+	{KindDuck, duckLine, nil},
+	{KindPlug, plugLine, nil},
+	{KindPlugSet, plugSetLine, nil},
+	{KindMove, moveLine, nil},
+	{KindRecord, recordLine, nil},
+	{KindFit, fitLine, nil},
+	{KindMidi, midiLine, nil},
+	{KindMaster, nil, songmodel.IsMaster},
+	{KindSwing, swingLine, nil},
+	{KindHumanise, humaniseLine, nil},
+	{KindVel, velLine, nil},
+	{KindLen, lenLine, nil},
+	{KindSecTempo, secTempoLine, nil},
+	{KindMidiPlay, midiPlayLine, nil},
+	{KindTag, nil, songmodel.IsTag},
+	{KindSecKey, secKeyLine, nil},
+	{KindSecLevel, secLevelLine, nil},
+	{KindLevel, levelLine, nil},
+	{KindLFO, lfoLine, nil},
+	{KindGain, gainLine, nil},
 }
 
 // readComments reads every whole-line comment of lines: said are those
@@ -121,7 +150,7 @@ func readComments(lines []string, mark string, names map[string]bool) (said, wor
 		}
 		is := false
 		for _, k := range commentKinds {
-			if m := k.re.FindStringSubmatch(line); m != nil {
+			if m, ok := k.says(line); ok {
 				said = append(said, Comment{Line: i + 1, Kind: k.kind, Text: text, m: m})
 				is = true
 			}
@@ -129,7 +158,7 @@ func readComments(lines []string, mark string, names map[string]bool) (said, wor
 		if !is {
 			for _, one := range ungroup(line, names) {
 				for _, k := range commentKinds {
-					if m := k.re.FindStringSubmatch(one); m != nil {
+					if m, ok := k.says(one); ok {
 						said = append(said, Comment{Line: i + 1, Kind: k.kind, Text: strings.TrimSpace(strings.TrimPrefix(one, "//")), m: m})
 						is = true
 					}
