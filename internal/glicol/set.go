@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/score"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
@@ -15,13 +16,13 @@ import (
 // feature that needs several asks once. A Set is shared by all who ask for
 // the same code: read it, and change nothing in it.
 type Set struct {
-	Code  string
-	Lines []string // the code's lines, without their line ends
+	Code string
 
-	// Model is the song the set's comments make: its tempo and time, its
-	// sections, mix, plug-ins, moves, takes and MIDI lines, and the
-	// comments themselves (internal/songmodel reads them).
-	songmodel.Model
+	// Set is the set as the song model has it, in any language: its lines,
+	// its parts (the chains), and the song its comments make, with their
+	// tempo and time, sections, mix, plug-ins, moves, takes and MIDI lines
+	// (internal/songmodel reads them, and writes the changes to them).
+	songmodel.Set
 
 	Chains []Chain
 	Heard  []string // the chains that reach the output, in order
@@ -69,13 +70,19 @@ func Parse(code string) *Set {
 }
 
 func read(code string) *Set {
-	s := &Set{Code: code, Lines: strings.Split(code, "\n")}
+	s := &Set{Code: code}
+	s.Lines = strings.Split(code, "\n")
 	for i, l := range s.Lines {
 		s.Lines[i] = strings.TrimSuffix(l, "\r")
 	}
 	s.readChains()
 	said, words := readComments(s.Lines, CommentMark, s.names())
 	s.Model = songmodel.Read(said, words, inGlicol, IsFX)
+	s.In, s.Missing = inGlicol, chainMissing
+	s.CanKey = func(key int) string { _, why := s.keyed(key); return why }
+	for _, c := range s.Chains {
+		s.Parts = append(s.Parts, lang.Part{Name: c.Name, First: c.First, Last: c.Last, Heard: slices.Contains(s.Heard, c.Name)})
+	}
 	s.Score = score.Score{Rules: score.Read(score.Comments(s.Lines, CommentMark)), Num: s.Num, Den: s.Den, Bars: map[string]int{}}
 	for _, sec := range s.Song.Sections {
 		s.Score.Bars[sec.Name] = sec.Bars
