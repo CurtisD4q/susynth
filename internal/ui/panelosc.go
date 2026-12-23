@@ -9,6 +9,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // What the panels do by a key, a script or another program on this
@@ -159,7 +160,7 @@ func (a *App) panelDo(parts, args []string, text string) (why string) {
 	switch parts[2] {
 	case "gain":
 		v, ok := number(0)
-		if !ok || v < -glicol.GainLimit || v > glicol.GainLimit {
+		if !ok || v < -songmodel.GainLimit || v > songmodel.GainLimit {
 			return "a gain is from -24 to 24 dB"
 		}
 		a.cpSetLevel(l, v)

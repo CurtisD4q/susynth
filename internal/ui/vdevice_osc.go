@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/live"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // Everything the MIDI device does by a key, a script or another program on
@@ -65,7 +65,7 @@ func (a *App) deviceOSC(addr string, args []string) bool {
 	}
 	nums := make([]int, len(args))
 	for i, s := range args {
-		f, err := glicol.Number(strings.TrimSpace(s))
+		f, err := songmodel.Number(strings.TrimSpace(s))
 		if err != nil {
 			nums[i] = -1
 			continue

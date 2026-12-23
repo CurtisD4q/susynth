@@ -8,6 +8,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/plughost"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // lfoChecker says, for check, the lfo lines and the midi lines (midi cc N
@@ -41,7 +42,7 @@ func (c *lfoChecker) close() {
 // passed over: the set's other notes say so.
 func (c *lfoChecker) notes(code string) []glicol.Mistake {
 	lfos := glicol.LFOs(code)
-	var wired []glicol.MidiMap // the midi lines that move a plug-in's control
+	var wired []songmodel.MidiMap // the midi lines that move a plug-in's control
 	for _, m := range glicol.MidiMaps(code) {
 		if m.Bad == "" && m.Do == "plugin" {
 			wired = append(wired, m)

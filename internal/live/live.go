@@ -26,6 +26,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plugin"
 	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -102,7 +103,7 @@ type Seq struct {
 	lastUserCode string // the code last run, as given (before a set mixed out joins it)
 	lastRunID    int
 	quiet        bool // running again for a recording: no "ran" note
-	midiMaps     []glicol.MidiMap
+	midiMaps     []songmodel.MidiMap
 	midiPlays    []string // the chains that play the notes that come in (// midi notes play)
 	liveBeats    float64  // how long a note played by hand is held (SetLiveLength)
 	linkBPMSet   float64  // the tempo "// link bpm" last gave the session

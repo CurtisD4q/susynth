@@ -10,6 +10,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plughost"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // A plug-in's controls, as the Plug-ins page, the pane beside the code and
@@ -165,7 +166,7 @@ func (a *App) setTyped(plug string, c plugin.Param, s string) {
 func parseControl(s string, c plugin.Param) (float64, bool) {
 	s = strings.TrimSpace(s)
 	if p, ok := strings.CutSuffix(s, "%"); ok {
-		f, err := glicol.Number(strings.TrimSpace(p))
+		f, err := songmodel.Number(strings.TrimSpace(p))
 		if err != nil {
 			return 0, false
 		}

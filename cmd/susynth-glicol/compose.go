@@ -18,6 +18,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plan"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // composed is what compose -json prints.
@@ -161,7 +162,7 @@ func faders(levels []stand, parts map[string]*plan.Part) (lines []string, chains
 	for _, l := range levels {
 		db, more := l.at+20*math.Log10(l.level), 0.0
 		if gain := 20 * math.Log10(l.level); gain > 0 { // its fader left at 1, for hands
-			more = math.Round(min(gain, glicol.GainLimit)*10) / 10
+			more = math.Round(min(gain, songmodel.GainLimit)*10) / 10
 			gains = append(gains, fmt.Sprintf("// %s gain +%g dB", l.name, more))
 			db, l.level = l.at+more, 1
 		}

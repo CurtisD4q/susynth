@@ -10,6 +10,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -60,7 +61,7 @@ func (p *smpWave) picture(snd *synth.Sample, w int) ([]rune, []float64) {
 // smpRow is one sample the set has to do with.
 type smpRow struct {
 	name   string
-	take   *glicol.Take
+	take   *songmodel.Take
 	fit    *glicol.Fit
 	sliced []string // the chains that play its slices
 	played bool     // an sp names it
@@ -404,7 +405,7 @@ func (a *App) sampleKey(k key) {
 // sliceFor has a chain play a sample's slices, in place of what it plays.
 func (a *App) sliceFor(chain, name string) {
 	l := a.look(chain)
-	have := lineOf(l.Plays, func(u *glicol.PlugUse) int { return u.Line })
+	have := lineOf(l.Plays, func(u *songmodel.PlugUse) int { return u.Line })
 	a.cpPut(l, have, chain+" plays slices of \\"+name, fmt.Sprintf("plays the slices of \\%s: note %d is the first", name, score.SliceBase))
 }
 

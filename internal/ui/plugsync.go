@@ -5,6 +5,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plughost"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // A plug-in's window and the code in step: a control the set sets with a
@@ -16,14 +17,14 @@ import (
 // setsCache is the set's set lines, read again only when the code changes.
 type setsCache struct {
 	text   string
-	sets   []glicol.PlugSet
+	sets   []songmodel.PlugSet
 	copies map[string][]string
 }
 
 // codedSets are the lines of the set that set plug-in name's controls,
 // by control name lowered: its own lines, or, for a copy a group line
 // made (Kars#2), the lines of the plug-in it copies.
-func (a *App) codedSets(name string) map[string]glicol.PlugSet {
+func (a *App) codedSets(name string) map[string]songmodel.PlugSet {
 	if a.ed == nil {
 		return nil
 	}
@@ -38,7 +39,7 @@ func (a *App) codedSets(name string) map[string]glicol.PlugSet {
 			of = base // a copy: set by its original's lines
 		}
 	}
-	out := map[string]glicol.PlugSet{}
+	out := map[string]songmodel.PlugSet{}
 	for _, ps := range a.setLines.sets {
 		if strings.ToLower(ps.Plug) == of {
 			out[strings.ToLower(ps.Control)] = ps // the last line for a control is the one that holds

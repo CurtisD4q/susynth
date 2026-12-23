@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // lfoHost is a plug-in host with one control, Cutoff, from 0 to 100, that
@@ -130,8 +130,8 @@ func TestLFOOnAControlThePluginLacks(t *testing.T) {
 // Every shape stays within -1 and 1, and random holds one height through
 // a cycle and is the same each time.
 func TestLFOShapes(t *testing.T) {
-	for _, shape := range glicol.LFOShapes {
-		l := &lfo{LFO: glicol.LFO{Shape: shape, Beats: 2}, seed: 99}
+	for _, shape := range songmodel.LFOShapes {
+		l := &lfo{LFO: songmodel.LFO{Shape: shape, Beats: 2}, seed: 99}
 		lo, hi := math.Inf(1), math.Inf(-1)
 		for b := -4.0; b < 64; b += 0.01 {
 			w := lfoWave(l, b)
@@ -141,7 +141,7 @@ func TestLFOShapes(t *testing.T) {
 			t.Errorf("%s runs from %g to %g", shape, lo, hi)
 		}
 	}
-	r := &lfo{LFO: glicol.LFO{Shape: "random", Beats: 2}, seed: 99}
+	r := &lfo{LFO: songmodel.LFO{Shape: "random", Beats: 2}, seed: 99}
 	if lfoWave(r, 2.1) != lfoWave(r, 3.9) || lfoWave(r, 2.1) == lfoWave(r, 4.1) {
 		t.Error("random does not hold a height for a cycle and take another for the next")
 	}

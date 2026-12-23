@@ -4,7 +4,7 @@ import (
 	"math"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // The mouse on the tools: each click is what the tool's keys would do.
@@ -170,7 +170,7 @@ func (a *App) arrCellHit(x, y, w, col, row int) {
 
 // autoCurveHit makes the curve choose the point nearest the beat clicked:
 // x 0 to w-1 is beat 0 to last.
-func (a *App) autoCurveHit(y, w, h int, last float64, pts []glicol.Move) {
+func (a *App) autoCurveHit(y, w, h int, last float64, pts []songmodel.Move) {
 	a.onHit(0, y, w, h, func(e mouseEv) bool {
 		if e.btn != mLeft && e.btn != mRight {
 			return false

@@ -11,6 +11,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/config"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/midi"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/soundfile"
 )
 
@@ -119,7 +120,7 @@ func targetLine(target string) string { return config.TargetLine(target) }
 
 // lineTarget is the MIDI learn target a midi line's map moves, "" for one
 // that is not something MIDI learn ties.
-func lineTarget(m glicol.MidiMap) string {
+func lineTarget(m songmodel.MidiMap) string {
 	switch {
 	case m.Bad != "" || !m.CC:
 		return ""
@@ -138,14 +139,14 @@ type heardWiring struct {
 	text   string
 	sound  *soundfile.File
 	set    *glicol.Set // the set and its sound file's lines, as heard
-	maps   []glicol.MidiMap
+	maps   []songmodel.MidiMap
 	hidden []soundfile.Problem // the sound file's midi lines that do nothing, and why
 	first  int                 // the first line of set that is the sound file's (0: none)
 }
 
 // heardMaps are the MIDI maps of the song as it is heard: the set's and
 // its sound file's. They are read again only when either has changed.
-func (a *App) heardMaps() []glicol.MidiMap { return a.heard().maps }
+func (a *App) heardMaps() []songmodel.MidiMap { return a.heard().maps }
 
 // heard is the song's wiring as it is heard, read again only when the
 // set or its sound file has changed.
@@ -154,7 +155,7 @@ func (a *App) heard() *heardWiring {
 	if hw := &a.mapsOf; hw.sound != a.sound || hw.text != text || hw.set == nil {
 		hw.text, hw.sound = text, a.sound
 		hw.set = a.heardSet()
-		hw.maps = append([]glicol.MidiMap{}, hw.set.MidiMaps...)
+		hw.maps = append([]songmodel.MidiMap{}, hw.set.MidiMaps...)
 		hw.hidden = a.sound.Hidden(text, glicol.CommentMark)
 		hw.first = 0
 		if a.sound != nil && len(a.sound.Lines) > 0 {

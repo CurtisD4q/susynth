@@ -12,6 +12,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/instruments"
 	"github.com/susynth/susynth-glicol/internal/plugin"
 	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // The chain panel is everything about one chain in the pane beside the
@@ -227,7 +228,7 @@ func (a *App) drawChain(f *frame, w, h int, v engine.View) {
 			if l.Gain != nil {
 				db = l.Gain.DB
 			}
-			return fmt.Sprintf("%+g dB", db), db + glicol.GainLimit, 2 * glicol.GainLimit, l.Gain == nil
+			return fmt.Sprintf("%+g dB", db), db + songmodel.GainLimit, 2 * songmodel.GainLimit, l.Gain == nil
 		case cpFX:
 			u := l.FX[r.i]
 			text = u.Name
@@ -421,7 +422,7 @@ func (a *App) cpSetSound(l glicol.ChainLook, what string) {
 	if what != "" {
 		text, said = l.Name+" plays "+what, "plays "+what
 	}
-	a.cpPut(l, lineOf(l.Plays, func(u *glicol.PlugUse) int { return u.Line }), text, said)
+	a.cpPut(l, lineOf(l.Plays, func(u *songmodel.PlugUse) int { return u.Line }), text, said)
 }
 
 // fxChoices are the effects a chain can go through here.
@@ -461,7 +462,7 @@ func (a *App) cpChange(l glicol.ChainLook, r cpRow, d int, big bool) {
 		if big {
 			f *= 6
 		}
-		a.cpSetLevel(l, math.Max(-glicol.GainLimit, math.Min(glicol.GainLimit, math.Round(db+f))))
+		a.cpSetLevel(l, math.Max(-songmodel.GainLimit, math.Min(songmodel.GainLimit, math.Round(db+f))))
 	case cpSend:
 		a.cpSetSend(l, r.bus, stepped(l.Sends[r.bus].Level, 0.05*f, 0, 1))
 	case cpDuck:
@@ -525,7 +526,7 @@ func (a *App) cpSetLevel(l glicol.ChainLook, db float64) {
 	if db != 0 {
 		text = fmt.Sprintf("%s gain %+g dB", l.Name, db)
 	}
-	a.cpPut(l, lineOf(l.Gain, func(g *glicol.Gain) int { return g.Line }), text, fmt.Sprintf("%+g dB", db))
+	a.cpPut(l, lineOf(l.Gain, func(g *songmodel.Gain) int { return g.Line }), text, fmt.Sprintf("%+g dB", db))
 }
 
 func (a *App) cpSetSend(l glicol.ChainLook, bus string, level float64) {
@@ -551,7 +552,7 @@ func (a *App) cpSetDuck(l glicol.ChainLook, key string, amount float64) {
 		}
 		said = "ducks under " + key + " by " + num(amount)
 	}
-	a.cpPut(l, lineOf(l.Duck, func(d *glicol.Duck) int { return d.Line }), text, said)
+	a.cpPut(l, lineOf(l.Duck, func(d *songmodel.Duck) int { return d.Line }), text, said)
 }
 
 func (a *App) cpSetArp(l glicol.ChainLook, how string, beats float64) {
@@ -646,7 +647,7 @@ func (a *App) cpEnter(set *glicol.Set, l glicol.ChainLook, r cpRow) {
 			db = l.Gain.DB
 		}
 		number(l.Name+"'s gain in dB (-24 to 24): ", db, func(v float64) {
-			a.cpSetLevel(l, math.Max(-glicol.GainLimit, math.Min(glicol.GainLimit, v)))
+			a.cpSetLevel(l, math.Max(-songmodel.GainLimit, math.Min(songmodel.GainLimit, v)))
 		})
 	case cpFX:
 		u := l.FX[r.i]
@@ -711,7 +712,7 @@ func (a *App) cpEnter(set *glicol.Set, l glicol.ChainLook, r cpRow) {
 }
 
 // cpBypass has an effect go by, or come back.
-func (a *App) cpBypass(l glicol.ChainLook, u glicol.PlugUse) {
+func (a *App) cpBypass(l glicol.ChainLook, u songmodel.PlugUse) {
 	if l.Shared[u.Line] {
 		a.cpPut(l, u.Line, "", "") // says why not
 		return
