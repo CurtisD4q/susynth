@@ -71,7 +71,8 @@ func (a *App) drawEditor(f *frame, x, y, w, h int) (int, int) {
 	for _, e := range a.errs {
 		bad[e.Line] = true
 	}
-	bf, bl, bok := glicol.BlockRange(a.ed.Text(), a.ed.row+1)
+	block, bok := a.song().PartAt(a.ed.row + 1)
+	bf, bl := block.First, block.Last
 	lit := a.litRows()
 	for i := 0; i < textH; i++ {
 		row := a.ed.top + i

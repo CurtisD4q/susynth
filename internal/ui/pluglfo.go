@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plugin"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/soundfile"
@@ -26,7 +25,7 @@ func (a *App) lfoOf(plug, control string) (l songmodel.LFO, inSet, ok bool) {
 	same := func(x songmodel.LFO) bool {
 		return strings.EqualFold(x.Plug, plug) && strings.EqualFold(x.Control, control)
 	}
-	for _, x := range glicol.LFOs(a.ed.Text()) {
+	for _, x := range a.song().LFOs {
 		if same(x) {
 			return x, true, true
 		}
@@ -74,7 +73,7 @@ func (a *App) lfoKey(plug string, c plugin.Param, r rune) {
 	case r == '>':
 		l.Depth = math.Min(1, math.Round((l.Depth+0.05)*100)/100)
 	}
-	line := glicol.LFOLine(l)
+	line := a.mark() + " " + l.Says()
 	switch {
 	case inSet && had:
 		rw := a.rewriting()
@@ -91,7 +90,7 @@ func (a *App) lfoKey(plug string, c plugin.Param, r rune) {
 	default:
 		bare := ""
 		if !remove {
-			bare = strings.TrimSpace(strings.TrimPrefix(line, glicol.CommentMark))
+			bare = strings.TrimSpace(strings.TrimPrefix(line, a.mark()))
 		}
 		if !a.editSound(func(text string) (string, error) { return soundfile.PutLFO(text, plug, c.Name, bare), nil }) {
 			return

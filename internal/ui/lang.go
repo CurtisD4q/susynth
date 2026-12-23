@@ -24,3 +24,10 @@ func (a *App) song() *songmodel.Set { return songmodel.For(a.language(), a.ed.Te
 func (a *App) rewritingSong() *songmodel.Rewrite {
 	return songmodel.For(a.language(), strings.Join(a.ed.Lines(), "\n")).Rewrite()
 }
+
+// songOf is the set code makes in the editor's language: a set read from
+// a file, or the one last run.
+func (a *App) songOf(code string) *songmodel.Set { return songmodel.For(a.language(), code) }
+
+// mark is what a comment starts with in the editor's language.
+func (a *App) mark() string { return a.language().Describe().CommentMark }

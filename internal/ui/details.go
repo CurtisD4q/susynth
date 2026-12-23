@@ -9,7 +9,6 @@ import (
 	txt "github.com/CurtisD4q/min-base/text"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 )
 
 // Details.
@@ -37,7 +36,7 @@ func (a *App) previewSet(s setInfo) setPreview {
 		if b, err := os.ReadFile(path); err == nil {
 			text := string(b)
 			p.lines = strings.Split(strings.TrimRight(text, "\n"), "\n")
-			p.loops = append(p.loops, glicol.Heard(text)...)
+			p.loops = append(p.loops, a.songOf(text).HeardParts()...)
 			sort.Strings(p.loops)
 		}
 	}

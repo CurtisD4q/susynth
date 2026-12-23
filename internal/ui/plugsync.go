@@ -3,7 +3,6 @@ package ui
 import (
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plughost"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
@@ -30,7 +29,7 @@ func (a *App) codedSets(name string) map[string]songmodel.PlugSet {
 	}
 	text := a.ed.Text()
 	if a.setLines == nil || a.setLines.text != text {
-		a.setLines = &setsCache{text: text, sets: glicol.PlugSets(text), copies: glicol.PlugCopies(text)}
+		a.setLines = &setsCache{text: text, sets: a.songOf(text).PlugSets, copies: a.songOf(text).Copies}
 	}
 	of := strings.ToLower(name)
 	base := strings.ToLower(plughost.BaseName(name))
@@ -56,7 +55,7 @@ func (a *App) codeFollows(plug, control string, v float64) bool {
 		return false
 	}
 	r := a.rewriting()
-	r.SetLine(ps.Line, glicol.PlugSetLine(ps.Plug, ps.Control, v))
+	r.SetLine(ps.Line, a.mark()+" "+songmodel.PlugSetSays(ps.Plug, ps.Control, v))
 	a.rewrite("plugset", r) // turns in a row are taken back together
 	return true
 }

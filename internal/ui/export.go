@@ -103,7 +103,7 @@ func (a *App) exportSound(typed string) {
 			state.Mix.Apply(e)
 			e.SetSnapshots(state.Snapshots) // for the set's // move … snapshot lines
 			var warned []string
-			if glicol.UsesPlugins(code) {
+			if a.songOf(code).UsesPlugins() {
 				done, err := export.Plugins(e, state.Plugins, func(text string) { warned = append(warned, text) })
 				if err != nil {
 					warned = append(warned, "plug-ins cannot run for an export here, so Glicol's own sound plays for them: "+err.Error())
@@ -111,12 +111,12 @@ func (a *App) exportSound(typed string) {
 				defer done()
 			}
 			var target *export.Target // the loudness the set asks to be exported at
-			if m := glicol.MasterOf(code); m != nil {
+			if m := a.songOf(code).Master; m != nil {
 				target = &export.Target{LUFS: m.LUFS, PeakDB: m.Peak}
 			}
 			var ns []live.Note
 			var tags export.Tags // what the set says it is
-			tags.Title, tags.Artist, tags.Album = glicol.TagsOf(code)
+			tags.Title, tags.Artist, tags.Album = a.songOf(code).Tags()
 			rep, err := export.WriteTagged(file, target, tags, func(write func([]float32) error) error {
 				var rerr error
 				ns, rerr = live.Render(e, paths.CacheDir(), code, float64(seconds), write)

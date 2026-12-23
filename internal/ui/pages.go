@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/instruments"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plugin"
@@ -132,7 +131,7 @@ func (a *App) refreshSets() {
 		si := setInfo{name: name, mod: info.ModTime()}
 		if b, err := os.ReadFile(filepath.Join(paths.SetsDir(), e.Name())); err == nil {
 			si.lines = strings.Count(string(b), "\n")
-			si.tracks = len(glicol.Heard(string(b)))
+			si.tracks = len(a.songOf(string(b)).HeardParts())
 		}
 		a.ps.sets = append(a.ps.sets, si)
 	}

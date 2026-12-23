@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plughost"
 	"github.com/susynth/susynth-glicol/internal/plugin"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
@@ -180,10 +179,10 @@ func parseControl(s string, c plugin.Param) (float64, bool) {
 }
 
 // insertControlOf puts the comment that sets a control as the set runs
-// (glicol.PlugSetLine) at the end of the set.
+// (songmodel.PlugSetSays) at the end of the set.
 func (a *App) insertControlOf(plug string, c plugin.Param) {
 	v := a.controlValue(plug, c)
-	a.insertExample(soundItem{example: fmt.Sprintf("// %s goes from %s to %s\n", c.Name, num(c.Min), num(c.Max)) + glicol.PlugSetLine(plug, c.Name, v)})
+	a.insertExample(soundItem{example: fmt.Sprintf("%s %s goes from %s to %s\n", a.mark(), c.Name, num(c.Min), num(c.Max)) + a.mark() + " " + songmodel.PlugSetSays(plug, c.Name, v)})
 }
 
 // plugStatus is how a plug-in in the set is doing, in plain words. Late
