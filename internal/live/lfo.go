@@ -9,6 +9,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // A set's lfo lines (glicol.LFOs) have plug-ins' controls move by
@@ -26,7 +27,7 @@ const (
 
 // lfo is one control that moves by itself.
 type lfo struct {
-	glicol.LFO
+	songmodel.LFO
 	names  []string // the plug-in, and the copies a group line made of it
 	state  int
 	lo, hi float64 // the control's range

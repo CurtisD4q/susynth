@@ -9,6 +9,7 @@ import (
 	mint "github.com/CurtisD4q/min-kit"
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // Tracks is where a chain's notes are edited: Enter (or Tab) on a track
@@ -116,7 +117,7 @@ func (a *App) paintSteps(p *mint.Paint, y, w int, v engine.View, t engine.TrackV
 			said = "a hit"
 		}
 		if c.Level > 0 {
-			said += fmt.Sprintf(" · level %d", int(math.Round(c.Level*glicol.MaxVel)))
+			said += fmt.Sprintf(" · level %d", int(math.Round(c.Level*songmodel.MaxVel)))
 		}
 		if c.Beats > 0 {
 			said += " · length " + num(c.Beats)
@@ -229,7 +230,7 @@ func (a *App) stepKey(k key, t engine.TrackView, page bool) {
 	}
 	velWord := "-"
 	if c.Level > 0 {
-		velWord = strconv.Itoa(int(math.Round(c.Level * glicol.MaxVel)))
+		velWord = strconv.Itoa(int(math.Round(c.Level * songmodel.MaxVel)))
 	}
 	switch {
 	case c.Locked && (isRune(" x+-=_,.g") || k.kind == kUp || k.kind == kDown):
@@ -266,9 +267,9 @@ func (a *App) stepKey(k key, t engine.TrackView, page bool) {
 	case isRune("+=") || isRune("-_"):
 		vel := 100.0
 		if c.Level > 0 {
-			vel = math.Round(c.Level * glicol.MaxVel)
+			vel = math.Round(c.Level * songmodel.MaxVel)
 		}
-		vel = math.Max(1, math.Min(glicol.MaxVel, vel+map[bool]float64{true: 8, false: -8}[isRune("+=")]))
+		vel = math.Max(1, math.Min(songmodel.MaxVel, vel+map[bool]float64{true: 8, false: -8}[isRune("+=")]))
 		about(strconv.Itoa(int(vel)), "level")
 	case isRune(",."):
 		beats := c.Beats

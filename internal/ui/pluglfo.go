@@ -8,6 +8,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/soundfile"
 )
 
@@ -21,8 +22,8 @@ import (
 
 // lfoOf is the lfo line on plug's control, and whether the set itself has
 // it (else the sound file does).
-func (a *App) lfoOf(plug, control string) (l glicol.LFO, inSet, ok bool) {
-	same := func(x glicol.LFO) bool {
+func (a *App) lfoOf(plug, control string) (l songmodel.LFO, inSet, ok bool) {
+	same := func(x songmodel.LFO) bool {
 		return strings.EqualFold(x.Plug, plug) && strings.EqualFold(x.Control, control)
 	}
 	for _, x := range glicol.LFOs(a.ed.Text()) {
@@ -57,12 +58,12 @@ func (a *App) lfoKey(plug string, c plugin.Param, r rune) {
 		a.say(c.Name+" does not move by itself yet: o gives it an lfo", false)
 		return
 	case !had:
-		l = glicol.LFO{Plug: plug, Control: c.Name, Shape: glicol.LFOShapes[0], Beats: 4, Depth: 0.2}
+		l = songmodel.LFO{Plug: plug, Control: c.Name, Shape: songmodel.LFOShapes[0], Beats: 4, Depth: 0.2}
 		inSet = a.setFile == "" // no file: no sound file to write beside it
 	case r == 'o':
-		i := slices.Index(glicol.LFOShapes, l.Shape) + 1
-		if remove = i >= len(glicol.LFOShapes); !remove {
-			l.Shape = glicol.LFOShapes[i]
+		i := slices.Index(songmodel.LFOShapes, l.Shape) + 1
+		if remove = i >= len(songmodel.LFOShapes); !remove {
+			l.Shape = songmodel.LFOShapes[i]
 		}
 	case r == ',':
 		l.Beats = math.Max(0.25, l.Beats/2)

@@ -11,6 +11,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -238,7 +239,7 @@ func (s *Seq) sliced(name string) (src *synth.Sample, version string, err error)
 
 // slices is the instrument a chain that plays slices of a sample has. It
 // is made again when the sample is another, and says how many there are.
-func (s *Seq) slices(u glicol.PlugUse) (*synth.SFZ, error) {
+func (s *Seq) slices(u songmodel.PlugUse) (*synth.SFZ, error) {
 	src, version, err := s.sliced(u.Slices.Of)
 	if err != nil {
 		return nil, err
@@ -282,11 +283,11 @@ func (s *Seq) slices(u glicol.PlugUse) (*synth.SFZ, error) {
 }
 
 // dropSlices lets go of the slices of chains that play none any more.
-func (s *Seq) dropSlices(uses []glicol.PlugUse) {
+func (s *Seq) dropSlices(uses []songmodel.PlugUse) {
 	s.presetMu.Lock()
 	defer s.presetMu.Unlock()
 	for chain, c := range s.cuts {
-		if !slices.ContainsFunc(uses, func(u glicol.PlugUse) bool { return u.Part == chain && u.Slices != nil }) {
+		if !slices.ContainsFunc(uses, func(u songmodel.PlugUse) bool { return u.Part == chain && u.Slices != nil }) {
 			synth.DropSlices(c.z)
 			delete(s.cuts, chain)
 		}

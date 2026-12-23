@@ -33,6 +33,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plughost"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/songstate"
 	"github.com/susynth/susynth-glicol/internal/soundfile"
 	"github.com/susynth/susynth-glicol/internal/synth"
@@ -813,11 +814,11 @@ func masterTarget(flag, code string) (*export.Target, error) {
 		}
 		return &export.Target{LUFS: set.LUFS, PeakDB: set.Peak}, nil
 	}
-	lufs, err := glicol.Number(flag)
-	if err != nil || lufs < glicol.MinLUFS || lufs > glicol.MaxLUFS {
-		return nil, fmt.Errorf("-master takes a loudness from %d to %d LUFS, or off", glicol.MinLUFS, glicol.MaxLUFS)
+	lufs, err := songmodel.Number(flag)
+	if err != nil || lufs < songmodel.MinLUFS || lufs > songmodel.MaxLUFS {
+		return nil, fmt.Errorf("-master takes a loudness from %d to %d LUFS, or off", songmodel.MinLUFS, songmodel.MaxLUFS)
 	}
-	t := &export.Target{LUFS: lufs, PeakDB: glicol.DefaultPeakDB}
+	t := &export.Target{LUFS: lufs, PeakDB: songmodel.DefaultPeakDB}
 	if set != nil {
 		t.PeakDB = set.Peak
 	}

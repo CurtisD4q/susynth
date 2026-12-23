@@ -7,6 +7,7 @@ import (
 
 	txt "github.com/CurtisD4q/min-base/text"
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // The arrangement is the song as a grid in the pane beside the code: a
@@ -371,7 +372,7 @@ func (a *App) arrangeTyped(kind, typed string) {
 	case "arrtempo":
 		bpm := 0.0
 		if typed != "" {
-			v, err := glicol.Number(typed)
+			v, err := songmodel.Number(typed)
 			if err != nil {
 				a.say("a tempo is a number of beats a minute: 132", true)
 				return

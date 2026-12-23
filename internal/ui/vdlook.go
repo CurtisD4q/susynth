@@ -11,6 +11,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/midi"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // How the MIDI device looks.
@@ -148,7 +149,7 @@ type vdBound struct {
 	src   string // set, snd (the sound file), all (learnt for every song), or ""
 	tag   string // where the control is on another controller, from the sound file
 	clash string // why another line for it does nothing
-	m     glicol.MidiMap
+	m     songmodel.MidiMap
 	ok    bool
 }
 

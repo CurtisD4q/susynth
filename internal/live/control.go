@@ -10,6 +10,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // useControl takes in what code says of Link (// bpm link, // link bpm)
@@ -157,7 +158,7 @@ func (s *Seq) Voiced(chain string) bool {
 
 // midiSaid says why what a MIDI note or control asked of the song was not
 // done.
-func (s *Seq) midiSaid(m glicol.MidiMap, err error) {
+func (s *Seq) midiSaid(m songmodel.MidiMap, err error) {
 	if err != nil {
 		s.note(Note{Kind: "log", Warn: true, Line: m.Line, Text: "midi: " + err.Error()})
 	}

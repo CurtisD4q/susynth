@@ -6,6 +6,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // glideSteps is how many steps a beat of a glide makes.
@@ -22,7 +23,7 @@ func (s *Seq) playMoves(code string, at float64) {
 	copies := glicol.PlugCopies(code)
 	spb := 60 / s.Eng.BPM() * engine.SampleRate
 	start := at * engine.SampleRate
-	hit := func(mv glicol.Move, beat, v float64) engine.Hit {
+	hit := func(mv songmodel.Move, beat, v float64) engine.Hit {
 		h := engine.Hit{At: int64(math.Round(start + beat*spb))}
 		switch mv.Kind {
 		case "level", "filter", "mute":

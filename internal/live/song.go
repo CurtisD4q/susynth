@@ -7,6 +7,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/glicoljs"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // A song (glicol.SongOf): its sections play one after another, each
@@ -16,7 +17,7 @@ import (
 
 // songState is the song playing. s.mu guards it.
 type songState struct {
-	song  glicol.Song
+	song  songmodel.Song
 	code  string  // the code the song is in, for its chains
 	cur   int     // the section playing; -1: none yet
 	start float64 // the beat it started on
@@ -105,7 +106,7 @@ func (s *Seq) giveSection(next int, end float64) {
 		return
 	}
 	linked := s.link != nil
-	tempoOf := func(sec glicol.Section) float64 {
+	tempoOf := func(sec songmodel.Section) float64 {
 		if sec.Tempo > 0 && !linked {
 			return sec.Tempo
 		}

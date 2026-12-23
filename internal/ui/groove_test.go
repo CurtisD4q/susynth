@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 func grooveApp() *App {
@@ -36,7 +37,7 @@ func TestAltQWritesTheGroove(t *testing.T) {
 	if !strings.HasPrefix(a.ed.Text(), "// a beat\n// bpm 120\n// swing 58 16\n// humanise 8 level 20\n\nkick:") {
 		t.Fatalf("written:\n%s", a.ed.Text())
 	}
-	if g := glicol.Parse(a.ed.Text()).GrooveOf("hat"); g != (glicol.Groove{Swing: 58, Unit: 16, Human: 8, HumanLevel: 20}) || len(glicol.Mistakes(a.ed.Text())) != 0 {
+	if g := glicol.Parse(a.ed.Text()).GrooveOf("hat"); g != (songmodel.Groove{Swing: 58, Unit: 16, Human: 8, HumanLevel: 20}) || len(glicol.Mistakes(a.ed.Text())) != 0 {
 		t.Errorf("read back: %+v %+v", g, glicol.Mistakes(a.ed.Text()))
 	}
 	a.handleKey(key{kind: kRune, r: 'q', alt: true})

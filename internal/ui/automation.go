@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // The automation editor is a control's moves (// move …) as a curve and a
@@ -38,7 +39,7 @@ func (a *App) showAutomation() {
 
 // autoNow is the set, the control shown and its points, with the cursor
 // kept on one of them.
-func (a *App) autoNow() (*glicol.Set, []string, []glicol.Move) {
+func (a *App) autoNow() (*glicol.Set, []string, []songmodel.Move) {
 	set := glicol.Parse(a.ed.Text())
 	targets := set.Targets()
 	p := &a.auto
@@ -63,7 +64,7 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-func moveValue(m glicol.Move) string {
+func moveValue(m songmodel.Move) string {
 	switch m.Kind {
 	case "mute":
 		if m.Value != 0 {
@@ -123,7 +124,7 @@ func (a *App) drawAutomation(f *frame, w, h int) {
 		eighths := tall * 8
 		for x := 0; x < w; x++ {
 			beat := last * float64(x) / float64(w)
-			v, ok := glicol.ValueAt(pts, beat)
+			v, ok := songmodel.ValueAt(pts, beat)
 			if !ok {
 				f.put(x, top+tall-1, '·', th.Muted)
 				continue
@@ -187,7 +188,7 @@ func (a *App) automated(r *glicol.Rewrite, err error, said string) bool {
 }
 
 // nudge is a point's value a step up or down, as its kind goes.
-func nudge(m glicol.Move, d int) float64 {
+func nudge(m songmodel.Move, d int) float64 {
 	switch m.Kind {
 	case "mute":
 		if m.Value != 0 {
@@ -226,7 +227,7 @@ func (a *App) autoKey(k key) {
 		return
 	}
 	m := pts[p.sel]
-	set1 := func(m glicol.Move, said string) {
+	set1 := func(m songmodel.Move, said string) {
 		r, err := set.SetMove(m)
 		a.automated(r, err, said)
 	}
@@ -335,7 +336,7 @@ func (a *App) autoTyped(kind, typed string) {
 			a.auto.target, a.auto.sel = m.Target(), 0
 		}
 	case "autopoint":
-		var m glicol.Move
+		var m songmodel.Move
 		found := false
 		for _, o := range set.Moves {
 			if o.Line == a.autoLine {
@@ -351,7 +352,7 @@ func (a *App) autoTyped(kind, typed string) {
 			a.say("a point is its beat and its value, and beats to glide if it glides: 8 0.5 2", true)
 			return
 		}
-		beat, err := glicol.Number(f[0])
+		beat, err := songmodel.Number(f[0])
 		if err != nil {
 			a.say("a beat is a number: 8, 2.5", true)
 			return
@@ -367,7 +368,7 @@ func (a *App) autoTyped(kind, typed string) {
 			a.say("a mute is on or off", true)
 			return
 		default:
-			v, err := glicol.Number(f[1])
+			v, err := songmodel.Number(f[1])
 			if err != nil {
 				a.say("a value is a number: 0.5", true)
 				return
@@ -375,7 +376,7 @@ func (a *App) autoTyped(kind, typed string) {
 			m.Value = v
 		}
 		if len(f) == 3 && m.Kind != "mute" {
-			if m.Over, err = glicol.Number(f[2]); err != nil {
+			if m.Over, err = songmodel.Number(f[2]); err != nil {
 				a.say("a glide is a number of beats: 2", true)
 				return
 			}

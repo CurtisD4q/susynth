@@ -6,6 +6,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/soundfile"
 )
 
@@ -153,7 +154,7 @@ func abName(onB bool) string {
 // many more there are: "+0.3@16 +2". "" when the code moves it nowhere.
 func (a *App) moveMark(plug string, c plugin.Param, now float64) string {
 	moves := a.merged().moves
-	var first *glicol.Move
+	var first *songmodel.Move
 	n := 0
 	for i, mv := range moves {
 		if mv.Kind == "set" && strings.EqualFold(mv.Name, plug) && strings.EqualFold(mv.Control, c.Name) {
@@ -179,9 +180,9 @@ func (a *App) moveMark(plug string, c plugin.Param, now float64) string {
 type movesCache struct {
 	text  string
 	sound *soundfile.File
-	moves []glicol.Move
-	plugs []glicol.PlugUse
-	lfos  []glicol.LFO
+	moves []songmodel.Move
+	plugs []songmodel.PlugUse
+	lfos  []songmodel.LFO
 }
 
 func (a *App) merged() *movesCache {

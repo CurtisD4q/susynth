@@ -15,6 +15,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/midi"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // The virtual MIDI device is a controller in the pane beside the code: a
@@ -441,7 +442,7 @@ func (a *App) vdNote(r rune) {
 
 // vdMapOf is what the set has a pad or fader of the device do, and whether
 // it says.
-func vdMapOf(set *glicol.Set, sel int) (glicol.MidiMap, bool) {
+func vdMapOf(set *glicol.Set, sel int) (songmodel.MidiMap, bool) {
 	cc, number := sel >= vdPads, vdPadNote+sel
 	if cc {
 		number = vdFaderCC + sel - vdPads
@@ -451,7 +452,7 @@ func vdMapOf(set *glicol.Set, sel int) (glicol.MidiMap, bool) {
 			return m, true
 		}
 	}
-	return glicol.MidiMap{}, false
+	return songmodel.MidiMap{}, false
 }
 
 // vdLearnt is what MIDI learn has tied a fader to, "" for nothing.

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // grooveNum writes a number as a set has it: 58, 66.7.
@@ -44,20 +45,20 @@ func (a *App) writeGroove(typed string) {
 		return
 	}
 	sw, unit, _ := strings.Cut(f[0], "/")
-	swing, err := glicol.Number(sw)
+	swing, err := songmodel.Number(sw)
 	if err != nil || swing < glicol.MinSwing || swing > glicol.MaxSwing || (unit != "" && unit != "8" && unit != "16") {
 		a.say(fmt.Sprintf("swing is from %d (straight) to %d, as 58, or 58/16 for sixteenths", glicol.MinSwing, glicol.MaxSwing), true)
 		return
 	}
 	human, level := 0.0, 0.0
 	if len(f) > 1 {
-		if human, err = glicol.Number(f[1]); err != nil || human < 0 || human > glicol.MaxHumanise {
+		if human, err = songmodel.Number(f[1]); err != nil || human < 0 || human > glicol.MaxHumanise {
 			a.say(fmt.Sprintf("humanise is from 0 to %d ms", glicol.MaxHumanise), true)
 			return
 		}
 	}
 	if len(f) > 2 {
-		if level, err = glicol.Number(f[2]); err != nil || level < 0 || level > glicol.MaxHumaniseLevel {
+		if level, err = songmodel.Number(f[2]); err != nil || level < 0 || level > glicol.MaxHumaniseLevel {
 			a.say(fmt.Sprintf("a humanised note is up to 0 to %d%% quieter", glicol.MaxHumaniseLevel), true)
 			return
 		}
@@ -116,7 +117,7 @@ func (a *App) askNote() {
 	}
 	level, length := "-", "-"
 	if v := set.Vels[chains[0]]; len(v) > 0 && v[i%len(v)] > 0 {
-		level = strconv.Itoa(int(math.Round(v[i%len(v)] * glicol.MaxVel)))
+		level = strconv.Itoa(int(math.Round(v[i%len(v)] * songmodel.MaxVel)))
 	}
 	if l := set.Lens[chains[0]]; len(l) > 0 && l[i%len(l)] > 0 {
 		length = grooveNum(l[i%len(l)])
@@ -146,7 +147,7 @@ func (a *App) writeNote(typed string) {
 		v := 0.0
 		if word != "-" {
 			var err error
-			if v, err = glicol.Number(word); err != nil || v < lo || v > hi {
+			if v, err = songmodel.Number(word); err != nil || v < lo || v > hi {
 				a.say(what, true)
 				return "", false
 			}
@@ -170,7 +171,7 @@ func (a *App) writeNote(typed string) {
 		}
 		return strings.Join(words, " "), true
 	}
-	vel, ok := pattern(set.Vels[chain], f[0], 1, glicol.MaxVel, glicol.MaxVel, fmt.Sprintf("a level is from 1 to %d, or - for as it is", glicol.MaxVel))
+	vel, ok := pattern(set.Vels[chain], f[0], 1, songmodel.MaxVel, songmodel.MaxVel, fmt.Sprintf("a level is from 1 to %d, or - for as it is", songmodel.MaxVel))
 	if !ok {
 		return
 	}
