@@ -190,7 +190,7 @@ func adding(path, code string, p *plan.Plan, parts map[string]*plan.Part) (strin
 	codes := make([]string, 2*n) // the part's, then the rest's
 	apart := set.Apart()
 	for i := 0; i < n && apart; i++ {
-		silent := set.Song.Silenced(i, code)
+		silent := set.Song.Silenced(i, glicol.Heard(code))
 		plays := func(who map[string]bool) bool {
 			for c := range who {
 				if !silent[c] {

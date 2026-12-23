@@ -72,10 +72,10 @@ func TestSong(t *testing.T) {
 	if !s.Repeat || len(s.Sections) != 3 || s.Sections[1].Bars != 1 || !s.Sections[2].All || s.Index("verse") != 1 {
 		t.Fatalf("%+v", s)
 	}
-	if got := s.Silenced(0, code); !reflect.DeepEqual(got, map[string]bool{"bass": true}) {
+	if got := s.Silenced(0, Heard(code)); !reflect.DeepEqual(got, map[string]bool{"bass": true}) {
 		t.Errorf("intro leaves out %v", got)
 	}
-	if got := s.Silenced(2, code); len(got) != 0 {
+	if got := s.Silenced(2, Heard(code)); len(got) != 0 {
 		t.Errorf("chorus leaves out %v", got)
 	}
 	if m := Mistakes(code); len(m) != 0 {

@@ -1285,7 +1285,7 @@ func heardIn(code string) func(chain string, at int64) bool {
 			t = bpm
 		}
 		end += float64(sec.Bars) * song.BarBeats() * 60 / t * engine.SampleRate
-		in = append(in, stretch{end, song.Silenced(i, code)})
+		in = append(in, stretch{end, song.Silenced(i, glicol.Heard(code))})
 	}
 	return func(chain string, at int64) bool {
 		if len(in) == 0 {

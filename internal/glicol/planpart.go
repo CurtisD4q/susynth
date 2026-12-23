@@ -281,7 +281,7 @@ func (w *planWriter) sections(lines []string, song []played, mine map[string]boo
 		if sec.Bars != s.Bars {
 			return nil, fmt.Errorf("section %s is %d bars in the set and %d in the plan: change one", s.as, sec.Bars, s.Bars)
 		}
-		names := sec.Chains
+		names := sec.Parts
 		if sec.All {
 			names = slices.Clone(set.Heard)
 		}

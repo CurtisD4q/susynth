@@ -188,7 +188,7 @@ func playThrough(w io.Writer, in, code string) (out heard, err error) {
 				continue
 			}
 			b, k := beatAt(at[i])
-			if len(set.Song.Sections) > 0 && set.Song.Silenced(k, code)[name] {
+			if len(set.Song.Sections) > 0 && set.Song.Silenced(k, glicol.Heard(code))[name] {
 				continue
 			}
 			tempo := (s.Sections[k].To - s.Sections[k].From) / (s.Sections[k].End - s.Sections[k].Start) // beats a second
