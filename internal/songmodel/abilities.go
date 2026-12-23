@@ -1,6 +1,10 @@
 package songmodel
 
-import "github.com/susynth/susynth-glicol/internal/lang"
+import (
+	"github.com/susynth/susynth-glicol/internal/lang"
+	"github.com/susynth/susynth-glicol/internal/plan"
+	"github.com/susynth/susynth-glicol/internal/score"
+)
 
 // What follows is what only some languages can do with a set, each an
 // ability a language answers or does not, as lang's live-play abilities
@@ -118,4 +122,44 @@ type SiteWriter interface {
 // the others).
 type FXNamer interface {
 	FXNames() []string
+}
+
+// SetWriter is a language that writes whole sets and parts from what no
+// language owns: a plan of a song in words, or a song as notes.
+type SetWriter interface {
+	// FromPlan is a plan as a set, and the part of the plan each of the
+	// set's parts is.
+	FromPlan(p *plan.Plan) (code string, parts map[string]*plan.Part, err error)
+	// AddPart is code with one part of the plan written into it, over the
+	// part's own lines only when over says so.
+	AddPart(code string, p *plan.Plan, name string, over bool) (string, map[string]*plan.Part, error)
+	// FromDoc is a song of notes as a set, called title; has reports
+	// whether a sampled instrument is there to play a part.
+	FromDoc(d score.Doc, title string, has func(sfz string) bool) string
+	// ChordsFor is a new part, called name, that plays a run of chords on
+	// what plays names, struck as hits says.
+	ChordsFor(name, label, plays, hits string, chords [][]int) string
+}
+
+// Varier is a language whose sets can say that a part plays otherwise on
+// every Nth bar, in the language's own code.
+type Varier interface {
+	// Varies reports whether code has such lines.
+	Varies(code string) bool
+	// Vary is code with each such part written as its line says, and
+	// what could not be.
+	Vary(code string) (string, []lang.Mistake)
+}
+
+// Soloist is a language that can write a set as one of its sections
+// alone, every line keeping its number.
+type Soloist interface {
+	// Apart reports whether each section sounds by itself as it does in
+	// the song.
+	Apart(s *Set) bool
+	// Only is the set as section i alone; OnlyOf is that with none but
+	// the parts in mine, and false where they cannot be played without
+	// another.
+	Only(s *Set, i int) string
+	OnlyOf(s *Set, i int, mine map[string]bool) (string, bool)
 }

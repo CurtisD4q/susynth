@@ -14,7 +14,6 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/hear"
 	"github.com/susynth/susynth-glicol/internal/loudness"
 	"github.com/susynth/susynth-glicol/internal/paths"
@@ -90,7 +89,11 @@ func turn(in, name, piece string) error {
 	} else {
 		loadSamples()
 	}
-	code, parts, err := glicol.AddPart(was, p, name, true)
+	writer, err := setWriter()
+	if err != nil {
+		return err
+	}
+	code, parts, err := writer.AddPart(was, p, name, true)
 	if err != nil {
 		return err
 	}
@@ -137,10 +140,10 @@ func turn(in, name, piece string) error {
 		mine[c] = true
 	}
 	fmt.Print(hearText(newsOf(said, mine), true))
-	set := glicol.Parse(code)
+	set := songOf(code)
 	var left []string
 	for _, o := range p.Parts {
-		if !slices.ContainsFunc(set.Heard, func(c string) bool { return c == o.Name || strings.HasPrefix(c, o.Name+"_") }) {
+		if !slices.ContainsFunc(set.HeardParts(), func(c string) bool { return c == o.Name || strings.HasPrefix(c, o.Name+"_") }) {
 			left = append(left, o.Name)
 		}
 	}
@@ -177,10 +180,10 @@ func newsOf(h heardSet, mine map[string]bool) heardSet {
 // marked as near. A set whose sections are not apart is played twice.
 func adding(path, code string, p *plan.Plan, parts map[string]*plan.Part) (string, []composedPart, heard, error) {
 	fail := func(err error) (string, []composedPart, heard, error) { return "", nil, heard{}, err }
-	set := glicol.Parse(code)
+	set := songOf(code)
 	n := len(set.Song.Sections)
 	mine, rest := map[string]bool{}, map[string]bool{}
-	for _, c := range set.Heard {
+	for _, c := range set.HeardParts() {
 		if parts[c] != nil {
 			mine[c] = true
 		} else {
@@ -188,7 +191,7 @@ func adding(path, code string, p *plan.Plan, parts map[string]*plan.Part) (strin
 		}
 	}
 	codes := make([]string, 2*n) // the part's, then the rest's
-	apart := set.Apart()
+	apart := apart(set)
 	for i := 0; i < n && apart; i++ {
 		silent := set.Song.Silenced(i, songOf(code).HeardParts())
 		plays := func(who map[string]bool) bool {
@@ -200,10 +203,10 @@ func adding(path, code string, p *plan.Plan, parts map[string]*plan.Part) (strin
 			return false
 		}
 		if plays(mine) {
-			codes[i], apart = set.OnlyOf(i, mine)
+			codes[i], apart = onlyOf(set, i, mine)
 		}
 		if plays(rest) && apart {
-			codes[n+i], apart = set.OnlyOf(i, rest)
+			codes[n+i], apart = onlyOf(set, i, rest)
 		}
 	}
 	if !apart {
@@ -225,7 +228,7 @@ func adding(path, code string, p *plan.Plan, parts map[string]*plan.Part) (strin
 	}
 	// where each stands where it is loudest, a section's own level left out
 	var levels []stand
-	for _, c := range set.Heard {
+	for _, c := range set.HeardParts() {
 		if !mine[c] {
 			continue
 		}
@@ -248,7 +251,7 @@ func adding(path, code string, p *plan.Plan, parts map[string]*plan.Part) (strin
 	}
 	lines, chains, by := faders(levels, parts)
 	code = aboveChain(code, levels[0].name, lines)
-	now := glicol.Parse(code)
+	now := songOf(code)
 	mark := around(path, code)
 	sum := make([]heard, n)
 	for i := range n {
@@ -259,7 +262,7 @@ func adding(path, code string, p *plan.Plan, parts map[string]*plan.Part) (strin
 		}
 		if codes[i] != "" {
 			sum[i].Near = true
-			if f := sectionFile(mark, now.Only(i)); !isThere(f) {
+			if f := sectionFile(mark, only(now, i)); !isThere(f) {
 				keepHeard(f, sum[i])
 			}
 		}

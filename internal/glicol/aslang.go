@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/susynth/susynth-glicol/internal/lang"
+	"github.com/susynth/susynth-glicol/internal/plan"
 	"github.com/susynth/susynth-glicol/internal/score"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
@@ -212,6 +213,34 @@ func (asLang) ForSite(code string) (string, []lang.Mistake) {
 // songmodel.FXNamer.
 func (asLang) FXNames() []string { return FXNames() }
 
+// songmodel.SetWriter: a plan, or a song of notes, written as a set.
+func (asLang) FromPlan(p *plan.Plan) (string, map[string]*plan.Part, error) { return FromPlan(p) }
+func (asLang) AddPart(code string, p *plan.Plan, name string, over bool) (string, map[string]*plan.Part, error) {
+	return AddPart(code, p, name, over)
+}
+
+func (asLang) FromDoc(d score.Doc, title string, has func(sfz string) bool) string {
+	return FromDoc(d, title, has)
+}
+
+func (asLang) ChordsFor(name, label, plays, hits string, chords [][]int) string {
+	return ChordsFor(name, label, plays, hits, chords)
+}
+
+// songmodel.Varier: the every lines.
+func (asLang) Varies(code string) bool { return len(Everys(code)) > 0 }
+func (asLang) Vary(code string) (string, []lang.Mistake) {
+	varied, bad := Vary(code)
+	return varied, asMistakes(bad)
+}
+
+// songmodel.Soloist: a section alone.
+func (asLang) Apart(s *songmodel.Set) bool         { return own(s).Apart() }
+func (asLang) Only(s *songmodel.Set, i int) string { return own(s).Only(i) }
+func (asLang) OnlyOf(s *songmodel.Set, i int, mine map[string]bool) (string, bool) {
+	return own(s).OnlyOf(i, mine)
+}
+
 // Glicol answers every ability the song model asks a language for.
 var (
 	_ songmodel.Stepper    = asLang{}
@@ -220,6 +249,9 @@ var (
 	_ songmodel.PartMover  = asLang{}
 	_ songmodel.SiteWriter = asLang{}
 	_ songmodel.FXNamer    = asLang{}
+	_ songmodel.SetWriter  = asLang{}
+	_ songmodel.Varier     = asLang{}
+	_ songmodel.Soloist    = asLang{}
 	_ songmodel.Maker      = asLang{}
 	_ lang.Checker         = asLang{}
 )

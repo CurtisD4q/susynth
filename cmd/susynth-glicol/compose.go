@@ -15,7 +15,6 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plan"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
@@ -91,8 +90,12 @@ func composeCmd(args []string) int {
 	}
 	var code string
 	var parts map[string]*plan.Part
+	writer, err := setWriter()
+	if err != nil {
+		return fail(err)
+	}
 	if *part == "" {
-		code, parts, err = glicol.FromPlan(p)
+		code, parts, err = writer.FromPlan(p)
 	} else {
 		was := ""
 		if there {
@@ -101,7 +104,7 @@ func composeCmd(args []string) int {
 				return fail(fmt.Errorf("%s was not read", *out))
 			}
 		}
-		if code, parts, err = glicol.AddPart(was, p, *part, *over); err != nil && !*over && strings.Contains(err.Error(), "already") {
+		if code, parts, err = writer.AddPart(was, p, *part, *over); err != nil && !*over && strings.Contains(err.Error(), "already") {
 			err = fmt.Errorf("%w (-over)", err)
 		}
 	}

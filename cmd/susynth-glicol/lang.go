@@ -1,6 +1,9 @@
 package main
 
 import (
+	"fmt"
+	"strings"
+
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
@@ -62,4 +65,45 @@ func aimlessOf(code string) []lang.Mistake {
 		return c.Aimless(code)
 	}
 	return nil
+}
+
+// What only some languages can do is asked of the sets' language as an
+// ability (songmodel's). A command that needs one says that the language
+// has no way to do it.
+
+// cannot is the error for what the sets' language has no way to do.
+func cannot(what string) error {
+	return fmt.Errorf("%s has no way to %s", language.Describe().Name, what)
+}
+
+// setWriter is the language's way to write sets from a plan or from notes.
+func setWriter() (songmodel.SetWriter, error) {
+	if w, ok := language.(songmodel.SetWriter); ok {
+		return w, nil
+	}
+	return nil, cannot("write a set from a plan or from notes")
+}
+
+// apart reports whether each section of the set sounds by itself as it
+// does in the song; false in a language that cannot write a section alone,
+// so the set is played whole.
+func apart(s *songmodel.Set) bool {
+	solo, ok := language.(songmodel.Soloist)
+	return ok && solo.Apart(s)
+}
+
+// only is the set as section i alone, and onlyOf that with none but the
+// parts in mine. They are asked only of a set that is apart.
+func only(s *songmodel.Set, i int) string {
+	if solo, ok := language.(songmodel.Soloist); ok {
+		return solo.Only(s, i)
+	}
+	return strings.Join(s.Lines, "\n")
+}
+
+func onlyOf(s *songmodel.Set, i int, mine map[string]bool) (string, bool) {
+	if solo, ok := language.(songmodel.Soloist); ok {
+		return solo.OnlyOf(s, i, mine)
+	}
+	return "", false
 }

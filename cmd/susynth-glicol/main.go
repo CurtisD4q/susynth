@@ -663,7 +663,7 @@ func render(args []string) int {
 		if !ok {
 			bpm = 120
 		}
-		if song := glicol.Parse(code).Song.Seconds(bpm); song > 0 {
+		if song := songOf(code).Song.Seconds(bpm); song > 0 {
 			*secs = min(math.Ceil(song)+4, 3600)
 		}
 	}
