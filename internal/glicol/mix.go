@@ -3,6 +3,8 @@ package glicol
 import (
 	"regexp"
 	"strings"
+
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // OldPrefix starts the names of a set's chains while another set is mixed
@@ -72,7 +74,7 @@ func MixOut(code, beside string) string {
 	}
 	for _, line := range lines {
 		switch {
-		case bpmLine.MatchString(line), moveLine.MatchString(line), sectionLine.MatchString(line), songLine.MatchString(line), masterLine.MatchString(line), secTempoLine.MatchString(line), secKeyLine.MatchString(line), secLevelLine.MatchString(line):
+		case bpmLine.MatchString(line), moveLine.MatchString(line), sectionLine.MatchString(line), songLine.MatchString(line), isMasterLine(line), secTempoLine.MatchString(line), secKeyLine.MatchString(line), secLevelLine.MatchString(line):
 			continue // the new set's tempo and song are the ones
 		case swingLine.MatchString(line), humaniseLine.MatchString(line):
 			continue // the old set's groove is in its seqs already (Grooved), as it is given
@@ -146,4 +148,10 @@ func renameKey(line string, names map[string]bool, rename func(string) string) s
 		return line
 	}
 	return line[:m[2]] + rename(line[m[2]:m[3]]) + line[m[3]:]
+}
+
+// isMasterLine reports whether a line of code is a // master comment.
+func isMasterLine(line string) bool {
+	text, ok := commentOf(line)
+	return ok && songmodel.IsMaster(text)
 }
