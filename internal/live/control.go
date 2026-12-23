@@ -18,7 +18,7 @@ func (s *Seq) useControl(code string) {
 	maps := glicol.MidiMaps(code)
 	var plays []string
 	for _, p := range glicol.Parse(code).MidiPlays {
-		plays = append(plays, p.Chain)
+		plays = append(plays, p.Part)
 	}
 	l, _ := s.session()
 	s.mu.Lock()
@@ -79,15 +79,15 @@ func (s *Seq) MidiIn(kind string, ch int, vals []int) {
 		switch m.Do {
 		case "sets":
 			v := m.From + (m.To-m.From)*float64(vals[1])/127
-			s.feed.send(send{chain: m.Chain, node: m.Node, param: m.Param, value: v})
+			s.feed.send(send{chain: m.Part, node: m.Node, param: m.Param, value: v})
 		case "level": // 100 is the chain as it is
-			s.Eng.Schedule(engine.Hit{At: s.Eng.Rendered(), TrackCtl: &engine.TrackCtl{Name: m.Chain, Op: "level", Value: float64(vals[1]) / 100}})
+			s.Eng.Schedule(engine.Hit{At: s.Eng.Rendered(), TrackCtl: &engine.TrackCtl{Name: m.Part, Op: "level", Value: float64(vals[1]) / 100}})
 		case "filter": // 127 is open; below it, from 20 kHz down to 100 Hz
 			hz := 0.0
 			if vals[1] < 127 {
 				hz = 100 * math.Pow(200, float64(vals[1])/126)
 			}
-			s.Eng.Schedule(engine.Hit{At: s.Eng.Rendered(), TrackCtl: &engine.TrackCtl{Name: m.Chain, Op: "filter", Value: hz}})
+			s.Eng.Schedule(engine.Hit{At: s.Eng.Rendered(), TrackCtl: &engine.TrackCtl{Name: m.Part, Op: "filter", Value: hz}})
 		case "master": // 127 is full: the master tops out at unity
 			s.Eng.SetMixer(engine.MixerSet{"volume": math.Round(float64(vals[1])/127*100) / 100})
 		case "plugin": // from one end of the control to the other
@@ -109,7 +109,7 @@ func (s *Seq) MidiIn(kind string, ch int, vals []int) {
 			s.midiSaid(m, s.HoldSection())
 		case "toggles":
 			for _, t := range s.Eng.Snapshot().Tracks {
-				if t.Name == m.Chain {
+				if t.Name == m.Part {
 					s.Eng.ToggleMute(t.ID)
 				}
 			}

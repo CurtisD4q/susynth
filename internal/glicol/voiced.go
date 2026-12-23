@@ -30,12 +30,12 @@ func PlayedByGlicol(code string) []string {
 	for _, p := range s.MidiPlays {
 		theirs := false
 		for _, pl := range s.Plugs {
-			if pl.Part == p.Chain && !pl.Effect {
+			if pl.Part == p.Part && !pl.Effect {
 				theirs = true
 			}
 		}
-		if !theirs && s.Hears(p.Chain) {
-			out = append(out, p.Chain)
+		if !theirs && s.Hears(p.Part) {
+			out = append(out, p.Part)
 		}
 	}
 	return out

@@ -6,10 +6,10 @@ package glicol
 import (
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // A chain begins on a line that opens with its name and a colon:
@@ -73,18 +73,9 @@ func stripComment(line string) string {
 
 // Glicol's language has no word for the tempo, so a set says it in a
 // comment: "// bpm 140".
-// timeLine is the time signature of the whole set: // time 3/4.
-var timeLine = regexp.MustCompile(`^\s*//\s*time\s+([0-9]+)/([0-9]+)\s*$`)
-
+// The time signature of the whole set is said the same way: // time 3/4.
 func (s *Set) readTime() {
-	s.Num, s.Den = 4, 4
-	for _, c := range s.Said(KindTime) {
-		num, _ := strconv.Atoi(c.m[1])
-		den, _ := strconv.Atoi(c.m[2])
-		if score.GoodTime(num, den) == nil {
-			s.Num, s.Den = num, den
-		}
-	}
+	s.Num, s.Den = songmodel.Time(s.saidOf(KindTime))
 	s.Score.Num, s.Score.Den = s.Num, s.Den
 	s.Song.Bar = s.Bar()
 }
@@ -102,22 +93,14 @@ func GlicolBPM(code string, bpm float64) float64 { return bpm * 4 / Parse(code).
 
 func (s *Set) timeMistakes() []Mistake {
 	var out []Mistake
-	for i, c := range s.Said(KindTime) {
-		num, _ := strconv.Atoi(c.m[1])
-		den, _ := strconv.Atoi(c.m[2])
-		if err := score.GoodTime(num, den); err != nil {
-			out = append(out, Mistake{c.Line, "// " + c.Text + ": " + err.Error()})
-		} else if i > 0 {
-			out = append(out, Mistake{c.Line, "// " + c.Text + ": the set has its time signature already; the last is the one"})
-		}
+	for _, m := range songmodel.TimeMistakes(s.saidOf(KindTime), inGlicol) {
+		out = append(out, Mistake{m.Line, m.Text})
 	}
 	return out
 }
 
-var bpmLine = regexp.MustCompile(`^\s*//\s*bpm:?\s*([0-9]+(?:\.[0-9]+)?)\s*$`)
-
 // The tempos a set can ask for.
-const minBPM, maxBPM = 20, 999
+const minBPM, maxBPM = songmodel.MinBPM, songmodel.MaxBPM
 
 // BPM is the tempo the code asks for in a "// bpm 140" comment, if it
 // does.
@@ -127,26 +110,13 @@ func BPM(code string) (bpm float64, ok bool) {
 }
 
 func (s *Set) readTempo() {
-	if all := s.Said(KindBPM); len(all) > 0 {
-		// the last one, as glicol.org's last setBPM is
-		if v, ok := tempo(all[len(all)-1].m[1]); ok {
-			s.Tempo = v
-		}
-	}
-	s.FollowsLink = len(s.Said(KindBPMLink)) > 0
-	for _, c := range s.Said(KindLinkBPM) {
-		if v, ok := tempo(c.m[1]); ok {
-			s.LinkTempo = v
-			break
-		}
-	}
+	// the last one, as glicol.org's last setBPM is
+	s.Tempo = songmodel.Tempo(s.saidOf(KindBPM))
+	s.FollowsLink, s.LinkTempo = songmodel.Link(s.saidOf(KindBPMLink, KindLinkBPM))
 }
 
 // tempo reads a tempo a set may ask for.
-func tempo(w string) (float64, bool) {
-	v, err := Number(w)
-	return v, err == nil && v >= minBPM && v <= maxBPM
-}
+func tempo(w string) (float64, bool) { return songmodel.ReadBPM(w) }
 
 // A sample's name in code: sp \kick.
 var sampleName = regexp.MustCompile(`\\([A-Za-z0-9_-]+)`)

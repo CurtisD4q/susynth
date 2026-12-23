@@ -126,7 +126,7 @@ func lineTarget(m glicol.MidiMap) string {
 	case m.Do == "master":
 		return "master"
 	case m.Do == "level":
-		return "track:" + m.Chain
+		return "track:" + m.Part
 	case m.Do == "plugin":
 		return "plugin:" + m.Plug + "\x1f" + m.Control
 	}

@@ -121,10 +121,10 @@ func TestLinkAndMidiComments(t *testing.T) {
 	}
 	got := MidiMaps(code)
 	want := []MidiMap{
-		{CC: true, Number: 74, Do: "sets", Chain: "~cut", From: 200, To: 4000, Line: 3},
-		{CC: true, Number: 1, Channel: 2, Do: "sets", Chain: "f", Node: 1, From: 0, To: 1, Line: 4},
+		{CC: true, Number: 74, Do: "sets", Part: "~cut", From: 200, To: 4000, Line: 3},
+		{CC: true, Number: 1, Channel: 2, Do: "sets", Part: "f", Node: 1, From: 0, To: 1, Line: 4},
 		{Number: 36, Do: "next", Line: 5},
-		{Number: 37, Do: "toggles", Chain: "pad", Line: 6},
+		{Number: 37, Do: "toggles", Part: "pad", Line: 6},
 		{Number: 38, Do: "section", Section: "chorus", Line: 7},
 		{Number: 39, Do: "hold", Line: 8},
 	}

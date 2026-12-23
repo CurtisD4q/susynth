@@ -95,7 +95,7 @@ func (a *App) midiScreen(s *mint.Screen) {
 			set := glicol.Parse(a.ed.Text())
 			was := ""
 			if plays := a.heardSet().MidiPlays; len(plays) > 0 {
-				was = plays[0].Chain
+				was = plays[0].Part
 			}
 			a.askPlays(set, was)
 		},

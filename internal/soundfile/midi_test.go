@@ -52,7 +52,7 @@ midi notes play bass
 	if seen[21] != "filter bass" || seen[22] != "master" || seen[23] != `plugin "Surge XT" "A Filter 1 Cutoff"` {
 		t.Errorf("what the controls do: %v", seen)
 	}
-	if len(parsed.MidiPlays) != 1 || parsed.MidiPlays[0].Chain != "lead" {
+	if len(parsed.MidiPlays) != 1 || parsed.MidiPlays[0].Part != "lead" {
 		t.Errorf("the keys play %+v, want the set's lead", parsed.MidiPlays)
 	}
 	// what is hidden, and why, at the sound file's lines

@@ -11,7 +11,7 @@ func TestWhatMidiPlaysAndMoves(t *testing.T) {
 	if ms := Mistakes(code); len(ms) != 0 {
 		t.Fatalf("mistakes: %+v", ms)
 	}
-	if len(s.MidiPlays) != 1 || s.MidiPlays[0] != (MidiPlay{"lead", 2}) {
+	if len(s.MidiPlays) != 1 || s.MidiPlays[0] != (MidiPlay{Part: "lead", Line: 2}) {
 		t.Fatalf("plays: %+v", s.MidiPlays)
 	}
 	var texts []string
