@@ -1,8 +1,10 @@
 package glicol
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -101,7 +103,15 @@ func (s *Set) freeCopy(plugin string) string {
 // repeatMistakes say each repeated line, and what is heard in its place.
 func (s *Set) repeatMistakes() []Mistake {
 	var out []Mistake
-	for _, r := range s.repeats() {
+	repeats := s.repeats()
+	keys := make([]RepeatKey, 0, len(repeats))
+	for k := range repeats {
+		keys = append(keys, k)
+	}
+	// by line, then by name: a line for several chains says them in one order every time
+	slices.SortFunc(keys, func(a, b RepeatKey) int { return cmp.Or(a.Line-b.Line, strings.Compare(a.Name, b.Name)) })
+	for _, k := range keys {
+		r := repeats[k]
 		instead := "Glicol's own synth plays " + r.Chain
 		switch {
 		case r.Bus != "":
