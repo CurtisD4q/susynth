@@ -239,7 +239,7 @@ func (s *Seq) sizePool() error {
 // tempoWith is the tempo code will play at: the one it names, unless a
 // Link session has the tempo (linked), or else the engine's.
 func (s *Seq) tempoWith(code string, linked bool) float64 {
-	if bpm, ok := glicol.BPM(code); ok && !linked {
+	if bpm, ok := tempoOf(code); ok && !linked {
 		return bpm
 	}
 	return s.Eng.BPM()
@@ -821,7 +821,7 @@ func (s *Seq) run(id int, code string) {
 		if s.mixFresh { // the first run of the set mixed in: the old set is renamed now
 			s.mixFresh = false
 			rename = map[string]string{}
-			for _, n := range glicol.Heard(s.mixOld) {
+			for _, n := range heardOf(s.mixOld) {
 				rename[n] = glicol.OldPrefix + n
 			}
 		}
@@ -863,7 +863,7 @@ func (s *Seq) run(id int, code string) {
 		base, own = st.base, true // the tempo in force is a section's: the set's is kept
 	}
 	s.mu.Unlock()
-	stated, says := glicol.BPM(code)
+	stated, says := tempoOf(code)
 	if says && link == nil {
 		base = stated
 	}
@@ -881,7 +881,7 @@ func (s *Seq) run(id int, code string) {
 	// a chain with other voices than it has begins on the next bar, and so
 	// does a song new to what plays; the first run begins where the music
 	// does (Begun, once that is known)
-	num, den := glicol.TimeOf(code)
+	num, den := songOf(code).Num, songOf(code).Den
 	retimed := score.BarBeats(num, den) != s.Eng.Bar()
 	s.Eng.SetTime(num, den)
 	retimed = retimed && before != nil
@@ -971,7 +971,7 @@ func (s *Seq) run(id int, code string) {
 		s.feed.restartOn(&restart{at: at, bpm: s.Eng.BPM(), bar: s.Eng.Bar(), code: scored, parts: parts, samples: samples, run: id, back: back})
 	}
 	// ~input with no input connected is silence: say so once, not each run
-	if silent := glicol.UsesInput(code) && !s.Eng.HasInput(); !silent {
+	if silent := builtIn.Read(code).Input && !s.Eng.HasInput(); !silent {
 		s.inputNoted.Store(false)
 	} else if !s.inputNoted.Swap(true) {
 		s.note(Note{Kind: "log", Warn: true, RunID: id, Text: "~input plays the audio input, which is off, so it is silent: turn on Audio input in Settings"})
@@ -990,7 +990,7 @@ func (s *Seq) run(id int, code string) {
 	// the moves written into the code play from where it starts: when it
 	// first starts, or when they are new
 	s.mu.Lock()
-	moves := glicol.MovesText(code)
+	moves := songOf(code).MovesText()
 	newMoves := !was || moves != s.lastMoves
 	s.lastMoves, s.lastCode = moves, code
 	s.mu.Unlock()
@@ -1045,7 +1045,7 @@ func (s *Seq) mixedOut() string {
 		section, at, was := "", 0.0, (*glicol.Scored)(nil)
 		if s.given != nil && s.given.scored != nil && s.given.code == s.mixOld {
 			section, at, was = s.given.scored.Section, s.given.scored.At, s.given.scored
-		} else if song := glicol.SongOf(s.mixOld); len(song.Sections) > 0 {
+		} else if song := songIn(s.mixOld); len(song.Sections) > 0 {
 			section = song.Sections[0].Name
 		}
 		s.mixOut = &mixedOut{s.mixOld, glicol.ScoreFor(s.mixOld, section, s.Eng.BPM(), at, was, at).Code}
@@ -1188,14 +1188,14 @@ func (s *Seq) Check(code string) (notes []Note) {
 	if err := s.try(glCode, samples, true); err != nil {
 		return append(out, refusal(glCode, err))
 	}
-	for _, u := range glicol.Plugs(code) {
+	for _, u := range slices.Clone(songOf(code).Plugs) {
 		if u.Slices != nil {
 			if _, _, err := s.sliced(u.Slices.Of); err != nil {
 				out = append(out, Note{Kind: "err", Line: u.Line, Text: err.Error()})
 			}
 		}
 	}
-	for _, m := range glicol.Mistakes(code) {
+	for _, m := range mistakesOf(code) {
 		out = append(out, Note{Kind: "err", Line: m.Line, Text: m.Text})
 	}
 	return out
@@ -1223,7 +1223,7 @@ func (s *Seq) hint(code string, host plugin.Host) {
 		}
 		return true
 	}
-	for _, h := range glicol.Hints(code) {
+	for _, h := range hintsOf(code) {
 		if missing(h.Text) {
 			continue
 		}
@@ -1263,14 +1263,14 @@ func Collect(eng *engine.Engine, cacheDir, code string, seconds float64) ([]engi
 			played = append(played, engine.Played{Chain: n.Chain, At: at + int64(n.Frame), Note: n.Note, Voice: n.Voice, Length: n.Length, Level: n.Level, Drum: n.Drum})
 		}
 	})
-	return played, glicol.Heard(code), notes, err
+	return played, heardOf(code), notes, err
 }
 
 // heardIn says whether the song of code has a chain play on a sample of
 // it, played once from the start: true for a set with no sections.
 func heardIn(code string) func(chain string, at int64) bool {
-	song := glicol.SongOf(code)
-	bpm, ok := glicol.BPM(code)
+	song := songIn(code)
+	bpm, ok := tempoOf(code)
 	if !ok {
 		bpm = DefaultBPM
 	}
@@ -1286,7 +1286,7 @@ func heardIn(code string) func(chain string, at int64) bool {
 			t = bpm
 		}
 		end += float64(sec.Bars) * song.BarBeats() * 60 / t * engine.SampleRate
-		in = append(in, stretch{end, song.Silenced(i, glicol.Heard(code))})
+		in = append(in, stretch{end, song.Silenced(i, heardOf(code))})
 	}
 	return func(chain string, at int64) bool {
 		if len(in) == 0 {
@@ -1349,28 +1349,28 @@ func (s *Seq) usePlugs(code string) {
 	s.presetMu.Lock()
 	s.plugCode = code
 	s.presetMu.Unlock()
-	uses := glicol.Plugs(code)
+	uses := slices.Clone(songOf(code).Plugs)
 	s.dropSlices(uses)
 	host := s.Eng.Plugins()
 	defer s.setLFOs(code, host)     // after the controls are set: an lfo swings about what a set line gives
 	defer s.setControls(code, host) // once the plug-ins are asked for
-	for _, m := range glicol.Mistakes(code) {
+	for _, m := range mistakesOf(code) {
 		s.note(Note{Kind: "log", Warn: true, Line: m.Line, Text: m.Text})
 	}
 	s.hint(code, host)
 	trims := map[string]float64{} // each chain's // CHAIN gain
-	for _, g := range glicol.Gains(code) {
+	for _, g := range songOf(code).Gains() {
 		trims[trackName(g.Part)] = g.DB
 	}
 	s.Eng.SetTrims(trims)
-	repeats := glicol.RepeatedPlugs(code)
+	repeats := songOf(code).Repeats()
 	s.useBuses(code, host)
-	ducks, sends := glicol.Ducks(code), glicol.Sends(code)
+	ducks, sends := slices.Clone(songOf(code).Ducks), slices.Clone(songOf(code).Sends)
 	if len(uses) == 0 && len(ducks) == 0 && len(sends) == 0 {
 		s.Eng.SetChainPlugs(nil)
 		return
 	}
-	heard := glicol.HeardSet(code)
+	heard := heardSetOf(code)
 	installed := map[string]bool{}
 	if f, ok := host.(interface{ Found() []plugin.Info }); ok {
 		for _, i := range f.Found() {
@@ -1379,7 +1379,7 @@ func (s *Seq) usePlugs(code string) {
 	}
 	m := map[string]engine.ChainPlug{}
 	for _, u := range uses {
-		if _, rep := repeats[glicol.RepeatKey{Line: u.Line, Name: u.Part}]; rep {
+		if _, rep := repeats[songmodel.RepeatKey{Line: u.Line, Name: u.Part}]; rep {
 			continue // the plug-in is another line's: said with the mistakes
 		}
 		if !heard[u.Part] {
@@ -1490,14 +1490,14 @@ func (s *Seq) usePlugs(code string) {
 // useBuses makes the buses the code names (glicol.Buses), asking for the
 // effect plug-ins they are on.
 func (s *Seq) useBuses(code string, host plugin.Host) {
-	heard := glicol.HeardSet(code)
-	repeats := glicol.RepeatedPlugs(code)
+	heard := heardSetOf(code)
+	repeats := songOf(code).Repeats()
 	var defs []engine.BusDef
-	for _, b := range glicol.Buses(code) {
+	for _, b := range slices.Clone(songOf(code).Buses) {
 		if heard[b.Name] || b.Bad != "" {
 			continue // a mistake, said already
 		}
-		if _, rep := repeats[glicol.RepeatKey{Line: b.Line, Name: b.Name}]; rep {
+		if _, rep := repeats[songmodel.RepeatKey{Line: b.Line, Name: b.Name}]; rep {
 			// its plug-in is another line's: the bus is kept, silent (no
 			// chain's sound is sent to it), so what sends to it is not a
 			// mistake as well
@@ -1534,8 +1534,8 @@ func (s *Seq) setControls(code string, host plugin.Host) {
 	if host != nil {
 		// a control the code sets is set when the code first says so, or
 		// says another value: running it again keeps a knob turned since
-		copies := glicol.PlugCopies(code)
-		for _, ps := range glicol.PlugSets(code) {
+		copies := songOf(code).Copies
+		for _, ps := range slices.Clone(songOf(code).PlugSets) {
 			k := strings.ToLower(ps.Plug) + "\x00" + ps.Control
 			s.presetMu.Lock()
 			if v, ok := s.sets[k]; !ok || v != ps.Value {

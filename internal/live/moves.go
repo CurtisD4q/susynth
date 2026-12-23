@@ -2,10 +2,10 @@ package live
 
 import (
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
@@ -16,11 +16,11 @@ const glideSteps = 16
 // seconds on its clock: each at its beat, a glide in steps from where the
 // move before it on the same control left it.
 func (s *Seq) playMoves(code string, at float64) {
-	moves := glicol.Moves(code)
+	moves := slices.Clone(songOf(code).Moves)
 	if len(moves) == 0 {
 		return
 	}
-	copies := glicol.PlugCopies(code)
+	copies := songOf(code).Copies
 	spb := 60 / s.Eng.BPM() * engine.SampleRate
 	start := at * engine.SampleRate
 	hit := func(mv songmodel.Move, beat, v float64) engine.Hit {

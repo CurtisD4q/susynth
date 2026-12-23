@@ -2,7 +2,6 @@ package glicol
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/score"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
@@ -29,15 +28,4 @@ func readMove(c Comment) (mv Move, ok bool) {
 }
 
 // MovesText is the code's move comments alone, to tell when they change.
-func MovesText(code string) string {
-	var b strings.Builder
-	s := Parse(code)
-	for _, c := range s.Comments {
-		if c.Kind != KindMove && c.Kind != KindLevel {
-			continue
-		}
-		b.WriteString(strings.TrimSpace(s.Lines[c.Line-1]))
-		b.WriteByte('\n')
-	}
-	return b.String()
-}
+func MovesText(code string) string { return Parse(code).MovesText() }

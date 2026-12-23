@@ -17,7 +17,7 @@ b: seq 57 _ _ _ >> sawsynth 0.01 0.2
 c: seq 60 _ _ _ >> sawsynth 0.01 0.2
 `
 	r := RepeatedPlugs(code)
-	if len(r) != 2 || r[RepeatKey{2, "b"}].First != 1 || r[RepeatKey{4, "c"}].First != 3 || !r[RepeatKey{4, "c"}].Effect {
+	if len(r) != 2 || r[RepeatKey{Line: 2, Name: "b"}].First != 1 || r[RepeatKey{Line: 4, Name: "c"}].First != 3 || !r[RepeatKey{Line: 4, Name: "c"}].Effect {
 		t.Fatalf("repeats %+v", r)
 	}
 	var said []int

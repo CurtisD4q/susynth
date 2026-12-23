@@ -50,7 +50,7 @@ var silenceSample = []float32{0, 0, 0, 0}
 // and fitted samples under the names of their versions, and those
 // samples. A recording new or changed is asked for (made by startTakes).
 func (s *Seq) prepareSamples(code string, asking bool) (string, []sample, []Note) {
-	takes, fits := glicol.Takes(code), glicol.Fits(code)
+	takes, fits := slices.Clone(songOf(code).Takes), slices.Clone(songOf(code).Fits)
 	if len(takes) == 0 && len(fits) == 0 {
 		return code, nil, nil
 	}

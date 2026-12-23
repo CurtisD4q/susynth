@@ -3,88 +3,26 @@ package glicol
 import (
 	"cmp"
 	"fmt"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 )
 
-// A set has one of each plug-in: two lines that name the same one would
-// share it, and so be wrong both ways (an instrument two chains play was
-// heard twice over, each chain hearing both chains' notes; an effect two
-// chains go through made two blocks for each one, at twice its speed). So
-// the first line that names a plug-in, on a chain heard or on a bus, has
-// it, and a later line that names it again is left out, and said to be.
+// A set has one of each plug-in: the first line that names one has it,
+// and a later line that names it again is left out, and said to be
+// (internal/songmodel finds them; what is said of each is Glicol's).
 
 // Repeat is a line that names a plug-in an earlier line has.
-type Repeat struct {
-	Line   int
-	Plugin string
-	First  int    // the line that has it
-	Owner  string // what has it: "bass plays it", "bus hall goes through it"
-	Chain  string // the chain the later line is on ("" for a bus)
-	Bus    string // the bus the later line makes ("" for a chain)
-	Effect bool   // the later line puts sound through it
-}
+type Repeat = songmodel.Repeat
+
+// RepeatKey is a line and the chain or bus it is read for.
+type RepeatKey = songmodel.RepeatKey
 
 // RepeatedPlugs are the lines that name a plug-in an earlier line has,
 // by line.
-func RepeatedPlugs(code string) map[RepeatKey]Repeat { return Parse(code).repeats() }
-
-// RepeatKey is a line and the chain or bus it is read for: a line that
-// names several chains (// c1 c2 plays Kars) is read once for each.
-type RepeatKey struct {
-	Line int
-	Name string
-}
-
-func (s *Set) repeats() map[RepeatKey]Repeat {
-	heard := map[string]bool{}
-	for _, n := range s.Heard {
-		heard[n] = true
-	}
-	type claim struct {
-		line         int
-		plugin       string
-		owner, chain string
-		bus          string
-		effect       bool
-	}
-	var claims []claim
-	for _, u := range s.Plugs {
-		if u.Builtin || u.SFZ || u.Name == "" || !heard[u.Part] {
-			continue
-		}
-		owner := u.Part + " plays it"
-		if u.Effect {
-			owner = u.Part + " goes through it"
-		}
-		claims = append(claims, claim{u.Line, u.Name, owner, u.Part, "", u.Effect})
-	}
-	for _, b := range s.Buses {
-		if b.Plugin == "" || heard[b.Name] || b.Bad != "" {
-			continue
-		}
-		claims = append(claims, claim{b.Line, b.Plugin, "bus " + b.Name + " goes through it", "", b.Name, true})
-	}
-	// in the order of their lines
-	for i := 1; i < len(claims); i++ {
-		for j := i; j > 0 && claims[j].line < claims[j-1].line; j-- {
-			claims[j], claims[j-1] = claims[j-1], claims[j]
-		}
-	}
-	first := map[string]claim{}
-	out := map[RepeatKey]Repeat{}
-	for _, c := range claims {
-		k := strings.ToLower(strings.TrimSpace(c.plugin))
-		if f, had := first[k]; had {
-			out[RepeatKey{c.line, c.chain + c.bus}] = Repeat{Line: c.line, Plugin: c.plugin, First: f.line, Owner: f.owner, Chain: c.chain, Bus: c.bus, Effect: c.effect}
-			continue
-		}
-		first[k] = c
-	}
-	return out
-}
+func RepeatedPlugs(code string) map[RepeatKey]Repeat { return Parse(code).Repeats() }
 
 // freeCopy is a name for another copy of plug-in that no line of the set
 // uses yet: plug-in#2, or the next number free.
@@ -103,7 +41,7 @@ func (s *Set) freeCopy(plugin string) string {
 // repeatMistakes say each repeated line, and what is heard in its place.
 func (s *Set) repeatMistakes() []Mistake {
 	var out []Mistake
-	repeats := s.repeats()
+	repeats := s.Repeats()
 	keys := make([]RepeatKey, 0, len(repeats))
 	for k := range repeats {
 		keys = append(keys, k)
@@ -112,12 +50,12 @@ func (s *Set) repeatMistakes() []Mistake {
 	slices.SortFunc(keys, func(a, b RepeatKey) int { return cmp.Or(a.Line-b.Line, strings.Compare(a.Name, b.Name)) })
 	for _, k := range keys {
 		r := repeats[k]
-		instead := "Glicol's own synth plays " + r.Chain
+		instead := "Glicol's own synth plays " + r.Part
 		switch {
 		case r.Bus != "":
 			instead = "bus " + r.Bus + " is silent"
 		case r.Effect:
-			instead = r.Chain + "'s sound goes by unchanged"
+			instead = r.Part + "'s sound goes by unchanged"
 		}
 		share := "to share one effect, put it on a bus and send to it"
 		if bus, ok := strings.CutPrefix(r.Owner, "bus "); ok {
@@ -154,7 +92,7 @@ var synthNode = regexp.MustCompile(`^(sawsynth|squsynth|trisynth|psynth)\b`)
 
 func (s *Set) hints() []Mistake {
 	var out []Mistake
-	repeats := s.repeats()
+	repeats := s.Repeats()
 	heard := map[string]bool{}
 	for _, n := range s.Heard {
 		heard[n] = true
@@ -166,7 +104,7 @@ func (s *Set) hints() []Mistake {
 		if u.Effect || u.Builtin || u.SFZ || !heard[u.Part] {
 			continue
 		}
-		if _, rep := repeats[RepeatKey{u.Line, u.Part}]; rep {
+		if _, rep := repeats[RepeatKey{Line: u.Line, Name: u.Part}]; rep {
 			continue
 		}
 		synth, after := s.afterSynth(u.Part)

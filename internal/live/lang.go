@@ -1,0 +1,59 @@
+package live
+
+import (
+	"slices"
+
+	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/lang"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
+)
+
+// builtIn is the language of the sets the sequencer runs. What a set says
+// that the song model knows (its song, its plug-ins, its moves, its takes)
+// is asked of the song model for the set in this language. Running the
+// set's own code is still Glicol's, in the files that say so.
+var builtIn lang.Reader = glicol.Lang
+
+// songOf is the set code makes, as the song model knows it.
+func songOf(code string) *songmodel.Set { return songmodel.For(builtIn, code) }
+
+// heardOf are the names of the parts of code that reach the output.
+func heardOf(code string) []string { return songOf(code).HeardParts() }
+
+// heardSetOf is heardOf as a set.
+func heardSetOf(code string) map[string]bool {
+	out := map[string]bool{}
+	for _, n := range heardOf(code) {
+		out[n] = true
+	}
+	return out
+}
+
+// tempoOf is the tempo code asks for in a comment, if it does.
+func tempoOf(code string) (bpm float64, ok bool) {
+	s := songOf(code)
+	return s.Tempo, s.Tempo != 0
+}
+
+// mistakesOf are what code says that cannot be done, and hintsOf what is
+// done but not as it may seem, as the language checks them.
+func mistakesOf(code string) []lang.Mistake {
+	if c, ok := builtIn.(lang.Checker); ok {
+		return c.Mistakes(code)
+	}
+	return builtIn.Read(code).Mistakes
+}
+
+func hintsOf(code string) []lang.Mistake {
+	if c, ok := builtIn.(lang.Checker); ok {
+		return c.Hints(code)
+	}
+	return nil
+}
+
+// songIn is the song code makes: the caller's own.
+func songIn(code string) songmodel.Song {
+	s := songOf(code).Song
+	s.Sections = slices.Clone(s.Sections)
+	return s
+}

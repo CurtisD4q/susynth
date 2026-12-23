@@ -242,7 +242,7 @@ func (f *feed) setCodeRenaming(code *glicol.Scored, parts []string, samples []sa
 
 // setOrder has the tracks in the order code has its chains.
 func (f *feed) setOrder(code string) {
-	order := glicol.Heard(code)
+	order := heardOf(code)
 	for i, n := range order {
 		order[i] = trackName(n)
 	}
