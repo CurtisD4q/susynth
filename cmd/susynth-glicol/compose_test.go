@@ -82,7 +82,7 @@ func TestCompose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]float64{"bass": -21, "bass_b": -21, "kick": -20, "lead": -23}
+	want := map[string]float64{"bass": -18, "bass_b": -18, "kick": -20, "lead": -23}
 	for _, r := range rows {
 		if d := r.at - want[r.name]; math.Abs(d) > 0.7 {
 			t.Errorf("%s stands at %.1f dB, want %g", r.name, r.at, want[r.name])

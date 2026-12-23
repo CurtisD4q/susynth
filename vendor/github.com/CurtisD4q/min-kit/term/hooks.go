@@ -83,7 +83,7 @@ func ResetDiff() {
 }
 
 // ResetInput forgets any input read but not yet decoded.
-func ResetInput() { inPos, inLen = 0, 0 }
+func ResetInput() { inPos, inLen, unread = 0, 0, nil }
 
 // ProbeFeatures probes the terminal from its environment only, without
 // asking it anything.

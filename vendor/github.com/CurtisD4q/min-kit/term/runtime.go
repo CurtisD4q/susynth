@@ -432,6 +432,22 @@ func applyWireReply(p *termProfile, reply string) {
 	}
 }
 
+// cutOff reports whether s ends inside an escape sequence.
+func cutOff(s string) bool {
+	i := strings.LastIndexByte(s, 0x1b)
+	if i < 0 {
+		return false
+	}
+	switch tail := s[i+1:]; {
+	case tail == "":
+		return true
+	case tail[0] == '[':
+		return !strings.ContainsFunc(tail[1:], func(r rune) bool { return r >= 0x40 && r <= 0x7e })
+	default:
+		return tail[0] == 'P' // its end is an escape of its own
+	}
+}
+
 func queryTerminalWire(timeout time.Duration) string {
 	orig, err := tcget(0)
 	if err != nil {
@@ -455,7 +471,12 @@ func queryTerminalWire(timeout time.Duration) string {
 	deadline := time.Now().Add(timeout)
 	var buf strings.Builder
 	tmp := make([]byte, 256)
-	for time.Now().Before(deadline) {
+	for {
+		// An answer cut in half would leave its other half to be read as
+		// keys, so one that has begun gets a little longer.
+		if now := time.Now(); now.After(deadline) && (!cutOff(buf.String()) || now.After(deadline.Add(100*time.Millisecond))) {
+			break
+		}
 		n, _ := syscall.Read(0, tmp)
 		if n > 0 {
 			buf.Write(tmp[:n])

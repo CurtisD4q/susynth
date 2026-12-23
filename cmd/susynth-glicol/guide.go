@@ -95,7 +95,7 @@ LEVELS
   balance reads a chain's job from its name and sets its level to where that job
   sits in a mix (dB, where the part plays, before the master):
     kick -17   snare -24   clap -25   hat -31   open -34   ride -33   perc -33   crash -32
-    bass -21   sub -22     acid -21   drums or kit (a whole kit on one chain) -21
+    bass -18   sub -22     acid -21   drums or kit (a whole kit on one chain) -21
     lead -23   melody -23  pluck -24  piano -24 keys -25   chords -25 arp -26    stab -28
     pad -28    organ -28   strings -27  bell -32  drone -30  riser -38  air, wash, noise -40
   A name that ends in a number (keys2, pad_3) is one voice of several and sits 6 dB

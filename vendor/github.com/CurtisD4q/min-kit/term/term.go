@@ -188,6 +188,8 @@ func (k *Key) IsText() bool {
 var (
 	inBuf        [4096]byte
 	inPos, inLen int
+	// unread holds bytes looked at and put back, read again before inBuf's.
+	unread []byte
 	// readInput reads raw terminal input; tests replace it.
 	ReadInput = func(b []byte) (int, error) { return syscall.Read(0, b) }
 )
@@ -198,6 +200,11 @@ var ErrHangup = errors.New("mint: terminal closed")
 // readByte returns the next input byte, or false when the 100 ms read
 // timeout expires with nothing typed.
 func readByte() (byte, bool) {
+	if len(unread) > 0 {
+		b := unread[0]
+		unread = unread[1:]
+		return b, true
+	}
 	if inPos < inLen {
 		b := inBuf[inPos]
 		inPos++
@@ -443,6 +450,32 @@ func ReadKey() *Key {
 	}
 }
 
+// lateVersion reports whether "ESC P" began the terminal's own answer to
+// ScreenEnter's question about its version ("ESC P > | name ESC \\") and not
+// Alt+P, and reads the answer away. A slow terminal answers after the probe
+// has stopped waiting, and the name's letters must not count as keys.
+func lateVersion() bool {
+	var seen []byte
+	for _, want := range []byte(">|") {
+		b, ok := readByte()
+		if ok {
+			seen = append(seen, b)
+		}
+		if !ok || b != want {
+			unread = append(seen, unread...)
+			return false
+		}
+	}
+	for n, last := 0, byte(0); n < 1024; n++ {
+		b, ok := readByte()
+		if !ok || b == 0x07 || last == 0x1b && b == '\\' {
+			break
+		}
+		last = b
+	}
+	return true
+}
+
 // readEvent reads one input event.
 func readEvent() *Key {
 	c, ok := readByte()
@@ -466,6 +499,8 @@ func readEvent() *Key {
 				return NamedKey(n)
 			}
 			return nil
+		case a == 'P' && lateVersion():
+			return Swallowed
 		case a == 0x1b:
 			return NamedKey("esc")
 		case a == '\r' || a == '\n':

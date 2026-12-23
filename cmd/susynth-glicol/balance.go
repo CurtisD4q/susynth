@@ -27,7 +27,7 @@ var roleLevels = map[string]float64{
 	"kick": -17, "bd": -17, "snare": -24, "sd": -24, "clap": -25, "ghost": -34, "hat": -31, "hh": -31, "ch": -31,
 	"open": -34, "openhat": -34, "oh": -34, "ride": -33, "shaker": -35, "perc": -33, "rim": -30, "cow": -32, "cowbell": -32, "tom": -28,
 	"crash": -32, "drums": -21, "kit": -21, "fill": -26,
-	"bass": -21, "sub": -22, "acid": -21, "low": -24,
+	"bass": -18, "sub": -22, "acid": -21, "low": -24,
 	"pluck": -24, "keys": -25, "piano": -24, "ep": -25, "rhodes": -25, "tune": -24, "lead": -23, "solo": -24,
 	"melody": -23, "arp": -26, "chop": -25, "stab": -28, "bell": -32, "organ": -28, "guitar": -24,
 	"counter": -27, "strings": -27, "cello": -26, "chords": -25, "chord": -25, "voice": -25, "vox": -25,

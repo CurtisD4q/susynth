@@ -6,7 +6,7 @@ import (
 )
 
 func TestRoleOf(t *testing.T) {
-	for name, want := range map[string]float64{"kick": -17, "keys2": -31, "bass_verse": -21, "deep_bass": -21, "pad_3": -34} {
+	for name, want := range map[string]float64{"kick": -17, "keys2": -31, "bass_verse": -18, "deep_bass": -18, "pad_3": -34} {
 		if got, ok := roleOf(name); !ok || got != want {
 			t.Errorf("%s: %v %v, want %v", name, got, ok, want)
 		}
