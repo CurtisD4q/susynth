@@ -130,7 +130,7 @@ func convert(args []string) int {
 func wiringOf(code, sound string, learnt []config.MidiBinding) (fromSet, fromLearn []string) {
 	set := glicol.Parse(code)
 	for _, p := range set.MidiPlays {
-		fromSet = append(fromSet, "midi notes play "+p.Chain)
+		fromSet = append(fromSet, "midi notes play "+p.Part)
 	}
 	for _, m := range set.MidiMaps {
 		if m.Bad == "" {

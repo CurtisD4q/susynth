@@ -217,7 +217,7 @@ func (a *App) showDevice() {
 func (a *App) vdPlays(set *glicol.Set) string {
 	var names []string
 	for _, p := range set.MidiPlays {
-		names = append(names, p.Chain)
+		names = append(names, p.Part)
 	}
 	return strings.Join(names, " and ")
 }
@@ -264,7 +264,7 @@ func (a *App) recStart() {
 	}
 	now := a.heardBeat()
 	a.vd.rec, a.vd.recFrom, a.vd.recNotes = true, math.Floor(now/a.eng.Bar())*a.eng.Bar(), nil
-	a.say(fmt.Sprintf("recording on %s, from this bar · play · Space stops and writes the take (%d bars at most)", set.MidiPlays[0].Chain, glicol.MaxTakeBars), false)
+	a.say(fmt.Sprintf("recording on %s, from this bar · play · Space stops and writes the take (%d bars at most)", set.MidiPlays[0].Part, glicol.MaxTakeBars), false)
 }
 
 // recNote keeps a note played while a take is recorded, and ends the take
@@ -303,7 +303,7 @@ func (a *App) recStop() {
 		a.say("the set no longer says which chain the keys play: the take is not written", true)
 		return
 	}
-	chain := plays[0].Chain
+	chain := plays[0].Part
 	bars := glicol.TakeBars(max(a.heardBeat()-from, notes[len(notes)-1].Beat+0.25), a.eng.Bar())
 	seq, vel, lost := glicol.TakeSeq(notes, bars, a.eng.Bar())
 	lenSteps := 0.0
@@ -341,7 +341,7 @@ func (a *App) stepTake(d int) {
 		a.say("m says which chain the keys play: its takes are gone between here", false)
 		return
 	}
-	chain := plays[0].Chain
+	chain := plays[0].Part
 	takes, now := set.PlayedTakes(chain)
 	if len(takes) == 0 {
 		a.say(chain+" has no takes yet: r records one", false)
@@ -382,7 +382,7 @@ func (a *App) useTake(n int) {
 		a.say("the set does not say which chain the keys play, so it has no takes", true)
 		return
 	}
-	chain := plays[0].Chain
+	chain := plays[0].Part
 	r, err := set.UseTake(chain, n)
 	if err != nil {
 		a.say(err.Error(), true)
@@ -423,12 +423,12 @@ func (a *App) vdNote(r rune) {
 	// what is not heard, and why
 	var silent []string
 	for _, p := range set.MidiPlays {
-		switch a.eng.Instrument(p.Chain) {
+		switch a.eng.Instrument(p.Part) {
 		case "":
-			silent = append(silent, p.Chain+" is not playing (run the set again)")
+			silent = append(silent, p.Part+" is not playing (run the set again)")
 		case engine.OwnSound:
-			if !a.seq.Voiced(p.Chain) {
-				silent = append(silent, p.Chain+" does not sound the keys (the log says why): a seq into a synth, a drum or sp does, and so does a chain that plays a plug-in or an sfz instrument")
+			if !a.seq.Voiced(p.Part) {
+				silent = append(silent, p.Part+" does not sound the keys (the log says why): a seq into a synth, a drum or sp does, and so does a chain that plays a plug-in or an sfz instrument")
 			}
 		}
 	}
@@ -599,7 +599,7 @@ func (a *App) deviceKey(k key) {
 		set := glicol.Parse(a.ed.Text())
 		was := ""
 		if plays := a.heardSet().MidiPlays; len(plays) > 0 {
-			was = plays[0].Chain
+			was = plays[0].Part
 		} else if c, ok := set.ChainAt(a.ed.row + 1); ok && set.Hears(c.Name) {
 			was = c.Name
 		}
@@ -682,7 +682,7 @@ func (a *App) deviceTyped(kind, typed string) {
 		r, err := set.SetMidiPlay(typed, true)
 		if err == nil {
 			for _, p := range set.MidiPlays { // one chain at a time from here: the others' lines go
-				if p.Chain != typed {
+				if p.Part != typed {
 					r.Delete(p.Line)
 				}
 			}

@@ -149,7 +149,7 @@ func midiJSON(sets []string) int {
 	}
 	for _, p := range set.MidiPlays {
 		f, line := from(p.Line)
-		rep.KeysPlay = append(rep.KeysPlay, midiKeys{p.Chain, f, line})
+		rep.KeysPlay = append(rep.KeysPlay, midiKeys{p.Part, f, line})
 	}
 	// what check says of each line, by the line it is on as Glicol has it
 	said := func(ms []glicol.Mistake) map[int]string {

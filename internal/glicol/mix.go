@@ -74,7 +74,7 @@ func MixOut(code, beside string) string {
 	}
 	for _, line := range lines {
 		switch {
-		case bpmLine.MatchString(line), fieldsOf(line, songmodel.MoveFields) != nil, fieldsOf(line, songmodel.SectionFields) != nil, fieldsOf(line, songmodel.SongRepeatFields) != nil, isMasterLine(line), fieldsOf(line, songmodel.SecTempoFields) != nil, fieldsOf(line, songmodel.SecKeyFields) != nil, fieldsOf(line, songmodel.SecLevelFields) != nil:
+		case fieldsOf(line, songmodel.BPMFields) != nil, fieldsOf(line, songmodel.MoveFields) != nil, fieldsOf(line, songmodel.SectionFields) != nil, fieldsOf(line, songmodel.SongRepeatFields) != nil, isMasterLine(line), fieldsOf(line, songmodel.SecTempoFields) != nil, fieldsOf(line, songmodel.SecKeyFields) != nil, fieldsOf(line, songmodel.SecLevelFields) != nil:
 			continue // the new set's tempo and song are the ones
 		case fieldsOf(line, songmodel.SwingFields) != nil, fieldsOf(line, songmodel.HumaniseFields) != nil:
 			continue // the old set's groove is in its seqs already (Grooved), as it is given

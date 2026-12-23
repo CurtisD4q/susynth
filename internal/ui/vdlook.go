@@ -350,7 +350,7 @@ func (a *App) chainNotes(set *glicol.Set) map[int]bool {
 			continue
 		}
 		for _, p := range set.MidiPlays {
-			if n.Name == p.Chain {
+			if n.Name == p.Part {
 				out[int(n.Note+0.5)] = true
 			}
 		}
@@ -501,7 +501,7 @@ func (a *App) padState(b vdBound, view engine.View) string {
 	case !b.ok:
 	case b.m.Do == "toggles":
 		for _, t := range view.Tracks {
-			if t.Name == b.m.Chain {
+			if t.Name == b.m.Part {
 				if t.Mute {
 					return "off"
 				}
@@ -774,7 +774,7 @@ func (a *App) drawTakes(f *frame, y, w int, set *glicol.Set) {
 		f.text(x, y, "m says which chain the keys play", style{fg: p.muted, bg: p.bg, dim: true}, w-x)
 		return
 	}
-	chain := set.MidiPlays[0].Chain
+	chain := set.MidiPlays[0].Part
 	takes, now := set.PlayedTakes(chain)
 	if len(takes) == 0 {
 		f.text(x, y, chain+" has none yet · r records one", style{fg: p.muted, bg: p.bg, dim: true}, w-x)
