@@ -1,60 +1,33 @@
 package glicol
 
 import (
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
-// Samples can come from the room and be fitted to the tempo, by comments:
-//
-//	// record \take 4 beats        4 beats of live input, from the next bar
-//	// record \riff 8 beats from lead    8 beats of the chain lead's own sound (a bounce)
-//	// fit \guitar 4 beats          the sample stretched to 4 beats, at the tempo
-//	// fit \vocal 8 beats tones     stretched as a melody (not cut at its hits)
-//	// fit \take 4 beats to 16ths   and each hit moved to the nearest 16th
-//	// chop plays slices of \take   a note for each of its hits (plugs.go)
-//
-// A recording is made when the line is new or changed; until it is, the
-// name plays silence. A fitted sample is made again when the tempo changes.
+// Samples can come from the room and be fitted to the tempo, by comments
+// (// record \take 4 beats, // fit \guitar 4 beats). internal/songmodel
+// reads them, the same for every language; this file hands Glicol's
+// comments over, keeps the names the program still asks this package for,
+// and has what is Glicol's own: a sample renamed in the code Glicol is
+// given, and what is wrong with a chain's slices.
 
-// Take is a recording a set asks for.
-type Take struct {
-	Name  string
-	Beats float64
-	// From is the chain whose own sound is recorded: a bounce. "" records
-	// live input.
-	From string
-	Line int
-}
+// Take is a recording a set asks for: its From is the chain bounced.
+type Take = songmodel.Take
 
 // Fit is a sample a set fits to a number of beats, or to a grid.
 type Fit = score.Fit
-
-var (
-	recordLine = regexp.MustCompile(`^\s*//\s*record\s+\\([A-Za-z0-9_-]+)\s+([0-9]*\.?[0-9]+)\s+beats?(?:\s+from\s+([a-z][a-z0-9_]*))?\s*$`)
-	fitLine    = regexp.MustCompile(`^\s*//\s*(fit\s+\\[A-Za-z0-9_-]+\s+(?:[0-9]*\.?[0-9]+\s+beats?|(?:tones\s+)?to\s).*?)\s*$`)
-)
 
 // Takes are the recordings code asks for.
 func Takes(code string) []Take { return slices.Clone(Parse(code).Takes) }
 
 func (s *Set) readTakes() {
-	for _, c := range s.Said(KindRecord) {
-		b, _ := strconv.ParseFloat(c.m[2], 64)
-		s.Takes = append(s.Takes, Take{Name: c.m[1], Beats: b, From: c.m[3], Line: c.Line})
-	}
-	for _, c := range s.Said(KindFit) {
-		if f, ok := score.ReadFit(c.m[1]); ok {
-			f.Line = c.Line
-			s.Fits = append(s.Fits, f)
-		} else {
-			s.badFits = append(s.badFits, c.Line)
-		}
-	}
+	s.Takes = songmodel.Takes(s.saidOf(KindRecord))
+	s.Fits, s.badFits = songmodel.Fits(s.saidOf(KindFit))
 }
 
 // Fits are the samples code fits to the tempo.
@@ -86,28 +59,14 @@ func RenameSamples(code string, names map[string]string) string {
 
 func (s *Set) takeMistakes() []Mistake {
 	var out []Mistake
-	for _, t := range s.Takes {
-		if t.Beats <= 0 || t.Beats > 64 {
-			out = append(out, Mistake{t.Line, "record \\" + t.Name + ": from a beat to 64 beats"})
+	missing := func(chain string) string {
+		if s.Hears(chain) {
+			return ""
 		}
-		if t.From != "" && !s.Hears(t.From) {
-			out = append(out, Mistake{t.Line, "record \\" + t.Name + ": " + chainMissing(t.From)})
-		}
+		return chainMissing(chain)
 	}
-	for _, l := range s.badFits {
-		out = append(out, Mistake{l, "a fit line is // fit \\NAME 4 beats, then tones for a melody, then to 16ths (4ths, 8ths, 32nds, triplets) for its hits to be moved there, at 60% for part of the way"})
-	}
-	for _, f := range s.Fits {
-		taken := slices.ContainsFunc(s.Takes, func(t Take) bool { return t.Name == f.Name })
-		if f.Beats == 0 && f.Grid > 0 {
-			if !taken {
-				out = append(out, Mistake{f.Line, "fit \\" + f.Name + ": say how many beats it is (// fit \\" + f.Name + " 4 beats to 16ths); only a recording the set makes is known"})
-			}
-			continue
-		}
-		if f.Beats <= 0 || f.Beats > 64 {
-			out = append(out, Mistake{f.Line, "fit \\" + f.Name + ": from a beat to 64 beats"})
-		}
+	for _, m := range songmodel.TakeMistakes(s.Takes, s.Fits, s.badFits, inGlicol, missing) {
+		out = append(out, Mistake{m.Line, m.Text})
 	}
 	for _, u := range s.Plugs {
 		if u.Slices != nil && (u.Slices.N > score.MaxSlices || u.Slices.N == 0 && u.Name[0] == '0') {
