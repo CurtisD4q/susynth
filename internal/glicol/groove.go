@@ -4,59 +4,33 @@ import (
 	"fmt"
 	"hash/fnv"
 	"math"
-	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
-// A set says how its notes are played, beyond what Glicol's seq can say,
-// in comments:
-//
-//	// swing 58                   every seq: the off-beat eighths come late
-//	// swing 62 16                the off-beat sixteenths
-//	// hat swing 66               one chain's seq (50: straight, though the set swings)
-//	// humanise 8                 each note up to 8 ms early or late
-//	// humanise 8 level 20        and up to 20% quieter
-//	// keys humanise 12           one chain
-//	// lead vel 127 80 100 60     how hard each note of the chain is played, 1 to 127
-//	// lead len 0.5 0.25 1        how long each is held, in beats
-//
-// Swing is the share of each pair of eighths (or sixteenths) its first has:
-// 50 is straight, 67 a triplet's shuffle, 75 a dotted note. A humanised
-// note is off by the same little each time round, as a played part
-// repeats, not by chance each time. vel and len name the chain's notes in
-// order, rests left out, and go round again when there are more notes
-// than numbers; a - leaves a note as it is.
-//
-// On glicol.org these are only comments: the set plays straight, every
-// note at one level. Here the timing is given to Glicol in the seq itself
-// (Grooved), and the levels and lengths go with each note (steps).
-var (
-	swingLine    = regexp.MustCompile(`^\s*//\s*(?:(~?[a-z][a-z0-9_]*)\s+)?swing\s+([0-9]+(?:\.[0-9]+)?)%?(?:\s+(8|16)(?:ths?)?)?\s*$`)
-	humaniseLine = regexp.MustCompile(`^\s*//\s*(?:(~?[a-z][a-z0-9_]*)\s+)?humani[sz]e\s+([0-9]+(?:\.[0-9]+)?)(?:\s*ms)?(?:\s+level\s+([0-9]+(?:\.[0-9]+)?)%?)?\s*$`)
-	velLine      = regexp.MustCompile(`^\s*//\s*(~?[a-z][a-z0-9_]*)\s+vel\s+((?:[0-9]+|-)(?:\s+(?:[0-9]+|-))*)\s*$`)
-	lenLine      = regexp.MustCompile(`^\s*//\s*(~?[a-z][a-z0-9_]*)\s+len\s+((?:[0-9]*\.?[0-9]+|-)(?:\s+(?:[0-9]*\.?[0-9]+|-))*)\s*$`)
-)
+// How a set's notes are played beyond what Glicol's seq can say (// swing
+// 58, // humanise 8, // lead vel 127 80, // lead len 0.5 1) is read by
+// internal/songmodel, the same for every language. On glicol.org these
+// are only comments: the set plays straight, every note at one level.
+// Here the timing is given to Glicol in the seq itself (Grooved), and the
+// levels and lengths go with each note (steps). This file is Glicol's
+// side of that, and keeps the names the program still asks it for.
 
 // What a set may ask for.
 const (
-	MinSwing, MaxSwing = 50, 75 // percent
-	MaxHumanise        = 50     // milliseconds
-	MaxHumaniseLevel   = 50     // percent
-	MaxVel             = 127
-	MinLen, MaxLen     = 1.0 / 64, 64 // beats
+	MinSwing, MaxSwing = songmodel.MinSwing, songmodel.MaxSwing // percent
+	MaxHumanise        = songmodel.MaxHumanise                  // milliseconds
+	MaxHumaniseLevel   = songmodel.MaxHumaniseLevel             // percent
+	MaxVel             = songmodel.MaxVel
+	MinLen, MaxLen     = songmodel.MinLen, songmodel.MaxLen // beats
 )
 
 // Groove is how a chain's notes are moved from where its seq writes them.
-type Groove struct {
-	Swing      float64 // percent, 50 for straight
-	Unit       int     // the note swung: 8 or 16
-	Human      float64 // milliseconds a note may be early or late
-	HumanLevel float64 // percent a note may be quieter
-}
-
-// Straight reports whether the groove moves nothing in time.
-func (g Groove) Straight() bool { return g.Swing <= MinSwing && g.Human == 0 }
+type Groove = songmodel.Groove
 
 const (
 	howSwing    = "swing reads // swing 58 (50 straight to 75, the off-beat eighths late; // swing 58 16 for sixteenths), or // CHAIN swing 58 for one chain"
@@ -65,78 +39,35 @@ const (
 	howLen      = "a chain's lengths read // CHAIN len 0.5 1 0.25 (beats for each note in turn, - to leave one)"
 )
 
+// grooveKinds are the kinds of comment that say a groove.
+var grooveKinds = []Kind{KindSwing, KindHumanise, KindVel, KindLen}
+
+// saidOf are the comments of kinds, in the order of their lines, as
+// songmodel takes them.
+func (s *Set) saidOf(kinds ...Kind) []score.Line {
+	var out []score.Line
+	for _, c := range s.Comments {
+		if slices.Contains(kinds, c.Kind) {
+			out = append(out, score.Line{No: c.Line, Text: c.Text})
+		}
+	}
+	return out
+}
+
 // readGroove reads the swing, humanise, vel and len comments.
 func (s *Set) readGroove() {
-	s.grooves = map[string]Groove{}
-	set := func(chain string, change func(*Groove)) {
-		g, ok := s.grooves[chain]
-		if !ok {
-			g = Groove{Swing: MinSwing, Unit: 8}
-			if chain != "" {
-				g.Swing, g.Unit, g.Human, g.HumanLevel = -1, 0, -1, -1 // not said for the chain: the set's
-			}
-		}
-		change(&g)
-		s.grooves[chain] = g
-	}
-	for _, c := range s.Said(KindSwing) {
-		if v, unit, ok := readSwing(c); ok {
-			set(c.m[1], func(g *Groove) { g.Swing, g.Unit = v, unit })
-		}
-	}
-	for _, c := range s.Said(KindHumanise) {
-		if ms, level, ok := readHumanise(c); ok {
-			set(c.m[1], func(g *Groove) { g.Human, g.HumanLevel = ms, level })
-		}
-	}
-	s.Vels, s.Lens = map[string][]float64{}, map[string][]float64{}
-	for _, c := range s.Said(KindVel) {
-		if v, ok := readPattern(c.m[2], 1, MaxVel); ok {
-			for i := range v {
-				v[i] /= MaxVel
-			}
-			s.Vels[c.m[1]] = v
-		}
-	}
-	for _, c := range s.Said(KindLen) {
-		if v, ok := readPattern(c.m[2], MinLen, MaxLen); ok {
-			s.Lens[c.m[1]] = v
-		}
-	}
+	g := songmodel.ReadGrooves(s.saidOf(grooveKinds...))
+	s.grooves, s.Vels, s.Lens = g, g.Vels, g.Lens
 }
 
 func readSwing(c Comment) (swing float64, unit int, ok bool) {
-	swing, _ = strconv.ParseFloat(c.m[2], 64)
-	unit = 8
-	if c.m[3] == "16" {
-		unit = 16
-	}
-	return swing, unit, swing >= MinSwing && swing <= MaxSwing
+	_, swing, unit, ok = songmodel.ReadSwing(c.Text)
+	return swing, unit, ok
 }
 
 func readHumanise(c Comment) (ms, level float64, ok bool) {
-	ms, _ = strconv.ParseFloat(c.m[2], 64)
-	if c.m[3] != "" {
-		level, _ = strconv.ParseFloat(c.m[3], 64)
-	}
-	return ms, level, ms <= MaxHumanise && level <= MaxHumaniseLevel
-}
-
-// readPattern reads numbers from lo to hi; a - is 0, a note left as it is.
-func readPattern(text string, lo, hi float64) ([]float64, bool) {
-	var out []float64
-	for _, w := range strings.Fields(text) {
-		if w == "-" {
-			out = append(out, 0)
-			continue
-		}
-		v, err := Number(w)
-		if err != nil || v < lo || v > hi {
-			return nil, false
-		}
-		out = append(out, v)
-	}
-	return out, len(out) > 0
+	_, ms, level, ok = songmodel.ReadHumanise(c.Text)
+	return ms, level, ok
 }
 
 // GrooveOf is how the notes of the chain called name are moved: what the
@@ -145,48 +76,21 @@ func (s *Set) GrooveOf(name string) (out Groove) {
 	if isOld(name) { // a set going out: its own groove is in its seqs already (MixOut)
 		return Groove{Swing: MinSwing, Unit: 8}
 	}
-	g, ok := s.grooves[""]
-	if !ok {
-		g = Groove{Swing: MinSwing, Unit: 8}
-	}
 	defer func() {
 		if slidName.MatchString(name) {
 			out.Human = 0 // its seqs move together
 		}
 	}()
-	if c, ok := s.grooves[scoredFor(name)]; ok && name != "" {
-		if c.Swing >= 0 {
-			g.Swing, g.Unit = c.Swing, c.Unit
-		}
-		if c.Human >= 0 {
-			g.Human, g.HumanLevel = c.Human, c.HumanLevel
-		}
+	if name == "" {
+		return s.grooves.Of("")
 	}
-	return g
+	return s.grooves.Of(scoredFor(name))
 }
 
 func (s *Set) grooveMistakes() []Mistake {
 	var out []Mistake
-	chain := func(c Comment, what string) bool {
-		if name := c.m[1]; name != "" && !s.has(name) {
-			out = append(out, Mistake{c.Line, what + ": the code has no chain called " + name})
-			return false
-		}
-		return true
-	}
-	for _, c := range s.Said(KindSwing) {
-		if _, _, ok := readSwing(c); !ok {
-			out = append(out, Mistake{c.Line, fmt.Sprintf("// %s: swing is from %d (straight) to %d", c.Text, MinSwing, MaxSwing)})
-		} else {
-			chain(c, "swing")
-		}
-	}
-	for _, c := range s.Said(KindHumanise) {
-		if _, _, ok := readHumanise(c); !ok {
-			out = append(out, Mistake{c.Line, fmt.Sprintf("// %s: a note may be up to %d ms off, and up to %d%% quieter", c.Text, MaxHumanise, MaxHumaniseLevel)})
-		} else {
-			chain(c, "humanise")
-		}
+	for _, m := range songmodel.SwingMistakes(s.saidOf(KindSwing, KindHumanise), inGlicol, s.has) {
+		out = append(out, Mistake{m.Line, m.Text})
 	}
 	steps := s.steps(0)
 	one := func(c Comment, what string) {
@@ -201,15 +105,15 @@ func (s *Set) grooveMistakes() []Mistake {
 		}
 	}
 	for _, c := range s.Said(KindVel) {
-		if _, ok := readPattern(c.m[2], 1, MaxVel); !ok {
-			out = append(out, Mistake{c.Line, fmt.Sprintf("// %s: a level is from 1 to %d", c.Text, MaxVel)})
+		if why := songmodel.VelMistake(score.Line{No: c.Line, Text: c.Text}, inGlicol); why != "" {
+			out = append(out, Mistake{c.Line, why})
 		} else {
 			one(c, "vel")
 		}
 	}
 	for _, c := range s.Said(KindLen) {
-		if _, ok := readPattern(c.m[2], MinLen, MaxLen); !ok {
-			out = append(out, Mistake{c.Line, fmt.Sprintf("// %s: a length is from 1/64 of a beat to %d beats", c.Text, MaxLen)})
+		if why := songmodel.LenMistake(score.Line{No: c.Line, Text: c.Text}, inGlicol); why != "" {
+			out = append(out, Mistake{c.Line, why})
 		} else {
 			one(c, "len")
 		}
