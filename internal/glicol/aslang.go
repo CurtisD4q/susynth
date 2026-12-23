@@ -7,6 +7,7 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // Lang is Glicol as the program asks a language to be (internal/lang): its
@@ -88,3 +89,7 @@ func (asLang) WritePart(code, part string, notes score.Part) ([]lang.Edit, error
 	nodes = append(nodes, w.after...)
 	return []lang.Edit{{First: c.First, Last: c.First, Lines: []string{part + ": " + strings.Join(nodes, " >> ")}}}, nil
 }
+
+// SongSet is the set code makes, as the song model has it: Glicol's own,
+// with its engine line and what it says of a chain that is missing.
+func (asLang) SongSet(code string) *songmodel.Set { return &Parse(code).Set }

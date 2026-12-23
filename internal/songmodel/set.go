@@ -78,6 +78,21 @@ func (s *Set) isComment(line string) bool {
 	return strings.HasPrefix(strings.TrimSpace(line), s.In.Mark)
 }
 
+// Maker is a language that makes its sets itself: one with kinds of
+// comment of its own, or more to say of a part that is missing. For gives
+// its set; any other language's is made by SetOf.
+type Maker interface {
+	SongSet(code string) *Set
+}
+
+// For is the set code makes in the language l.
+func For(l lang.Reader, code string) *Set {
+	if m, ok := l.(Maker); ok {
+		return m.SongSet(code)
+	}
+	return SetOf(code, l.Read(code), l.Describe(), nil)
+}
+
 // SetOf is the set a language's reading of code makes: d is the
 // language's description, and isFX says which names are built-in effects
 // (nil: none). The language's own kinds of comment, and what it can say of

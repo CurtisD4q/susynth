@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // The questions whose answers are known, asked as menus (keymenu.go).
@@ -130,13 +131,13 @@ func (a *App) askPlays(set *glicol.Set, was string) {
 }
 
 // askAutoAdd (a on automation) asks which control to automate.
-func (a *App) askAutoAdd(set *glicol.Set) {
+func (a *App) askAutoAdd(set *songmodel.Set) {
 	typed := func() {
 		a.startPrompt("autoadd", "a control to automate (level CHAIN · filter CHAIN · mute CHAIN · mixer volume): ", "level ")
 	}
 	var items []keyChoice
 	for _, kind := range []string{"level", "filter", "mute"} {
-		for _, c := range chainNames(set) {
+		for _, c := range set.HeardParts() {
 			text := kind + " " + c
 			items = append(items, keyChoice{label: text, do: func() { a.autoTyped("autoadd", text) }})
 		}

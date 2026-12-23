@@ -6,14 +6,13 @@ import (
 	"strings"
 
 	txt "github.com/CurtisD4q/min-base/text"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // The arrangement is the song as a grid in the pane beside the code: a
 // column for each section, with its bars, tempo, key and level, and a row for
 // each chain, marked where it plays. Every change is written into the
-// set's section lines (glicol/arrange.go), so the grid is the code read
+// set's section lines (songmodel/arrange.go), so the grid is the code read
 // another way, and the code is still the song.
 
 // arrangePane is the cursor in the arrangement.
@@ -39,7 +38,7 @@ func (a *App) showArrange() {
 	}
 	a.setCodeOnly(false)
 	a.side, a.tp.focus = sideArrange, true
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	if len(set.Song.Sections) == 0 {
 		a.say("the arrangement: this set has no sections yet · n makes the first, of every chain · Esc gives the keys back", false)
 		return
@@ -48,7 +47,7 @@ func (a *App) showArrange() {
 }
 
 // baseTempo is the tempo of a section with none of its own.
-func (a *App) baseTempo(set *glicol.Set) float64 {
+func (a *App) baseTempo(set *songmodel.Set) float64 {
 	if set.Tempo > 0 {
 		return set.Tempo
 	}
@@ -63,7 +62,7 @@ func clockText(seconds float64) string {
 // arrangeLine is what the pane's title bar says beside "Arrangement": the
 // song's sections, bars and length.
 func (a *App) arrangeLine() string {
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	secs := set.Song.Sections
 	if len(secs) == 0 {
 		return "no sections yet · n makes the first"
@@ -77,7 +76,8 @@ func (a *App) arrangeLine() string {
 
 func (a *App) drawArrange(f *frame, w, h int) {
 	th := a.th
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
+	heard := set.HeardParts()
 	secs := set.Song.Sections
 	head := style{fg: th.Pane.fg, bg: th.Base.bg, bold: true}
 	// the first row is under the pane's title bar, which says the same
@@ -89,11 +89,11 @@ func (a *App) drawArrange(f *frame, w, h int) {
 	}
 	base := a.baseTempo(set)
 	p := &a.arr
-	rows := arrChains + len(set.Heard)
+	rows := arrChains + len(heard)
 	p.col = max(0, min(p.col, len(secs)-1))
 	p.row = max(0, min(p.row, rows-1))
 	label := 6
-	for _, c := range set.Heard {
+	for _, c := range heard {
 		label = max(label, len([]rune(c))+1)
 	}
 	label = min(label, max(6, w/3))
@@ -132,7 +132,7 @@ func (a *App) drawArrange(f *frame, w, h int) {
 		if r < arrChains {
 			name = labels[r]
 		} else {
-			name = set.Heard[r-arrChains]
+			name = heard[r-arrChains]
 		}
 		st := th.Muted
 		if r >= arrChains {
@@ -179,7 +179,7 @@ func (a *App) drawArrange(f *frame, w, h int) {
 				}
 			default:
 				text, st.fg = "·", th.Muted.fg
-				if s.Plays(set.Heard[r-arrChains]) {
+				if s.Plays(heard[r-arrChains]) {
 					text, st.fg = "■", th.Pane.fg
 				}
 			}
@@ -195,7 +195,7 @@ func (a *App) drawArrange(f *frame, w, h int) {
 
 // arranged writes a change to the arrangement and, while the set plays,
 // runs it.
-func (a *App) arranged(r *glicol.Rewrite, err error, said string) bool {
+func (a *App) arranged(r change, err error, said string) bool {
 	if err != nil {
 		a.say(err.Error(), true)
 		return false
@@ -225,7 +225,8 @@ func (a *App) arrangeKey(k key) {
 		a.ctrlKey(k.r)
 		return
 	}
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
+	heard := set.HeardParts()
 	secs := set.Song.Sections
 	isRune := func(rs string) bool { return k.kind == kRune && !k.alt && strings.ContainsRune(rs, k.r) }
 	p := &a.arr
@@ -237,7 +238,7 @@ func (a *App) arrangeKey(k key) {
 		return
 	}
 	p.col = max(0, min(p.col, len(secs)-1))
-	rows := arrChains + len(set.Heard)
+	rows := arrChains + len(heard)
 	p.row = max(0, min(p.row, rows-1))
 	sec := secs[p.col]
 	step := func(d int) {
@@ -275,7 +276,7 @@ func (a *App) arrangeKey(k key) {
 	case k.kind == kEnd:
 		p.col = len(secs) - 1
 	case (k.kind == kEnter || isRune(" ")) && p.row >= arrChains:
-		chain := set.Heard[p.row-arrChains]
+		chain := heard[p.row-arrChains]
 		r, err := set.ToggleInSection(p.col, chain)
 		how := " plays in "
 		if sec.Plays(chain) {
@@ -352,7 +353,7 @@ func (a *App) arrangeKey(k key) {
 
 // arrangeTyped takes what was typed for a section's bars, tempo, key or name.
 func (a *App) arrangeTyped(kind, typed string) {
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	i := set.Song.Index(a.arrSection)
 	if i < 0 {
 		a.say("the song has no section called "+a.arrSection+" now", true)

@@ -74,7 +74,7 @@ func songRows(l glicol.SongLook) []spRow {
 func (a *App) songLine() string {
 	set := glicol.Parse(a.ed.Text())
 	l := set.SongLook()
-	line := fmt.Sprintf("%s bpm · %d/%d", num(a.baseTempo(set)), l.Num, l.Den)
+	line := fmt.Sprintf("%s bpm · %d/%d", num(a.baseTempo(&set.Set)), l.Num, l.Den)
 	if n := len(l.Sections); n > 0 {
 		line += fmt.Sprintf(" · %d sections", n)
 	}
@@ -107,14 +107,14 @@ func (a *App) drawSong(f *frame, w, h int) {
 	x := f.text(0, 1, "♪ ", accent, w)
 	x += f.text(x, 1, name, accent, w-x)
 	if bars := set.Song.Bars(); bars > 0 {
-		f.text(x, 1, fmt.Sprintf("  %d bars · %s", bars, clockText(set.Song.Seconds(a.baseTempo(set)))), th.Muted, max(0, w-x))
+		f.text(x, 1, fmt.Sprintf("  %d bars · %s", bars, clockText(set.Song.Seconds(a.baseTempo(&set.Set)))), th.Muted, max(0, w-x))
 	}
 	const lab = 15
 	sw := max(6, min(16, w-lab-12))
 	value := func(r spRow) (text string, at, n float64, dim bool) {
 		switch r.kind {
 		case spTempo:
-			bpm := a.baseTempo(set)
+			bpm := a.baseTempo(&set.Set)
 			return num(bpm) + " bpm", bpm - 40, 200, l.TempoLine == 0
 		case spTime:
 			return fmt.Sprintf("%d/%d", l.Num, l.Den), -1, 0, l.TimeLine == 0
@@ -299,7 +299,7 @@ func (a *App) spChange(set *glicol.Set, l glicol.SongLook, r spRow, d int, big b
 		if big {
 			by *= 10
 		}
-		a.spSetTempo(math.Round(a.baseTempo(set)) + by)
+		a.spSetTempo(math.Round(a.baseTempo(&set.Set)) + by)
 	case spTime:
 		a.spSetTime(cycle(songTimes, fmt.Sprintf("%d/%d", l.Num, l.Den), d))
 	case spStyle, spDrummer:
@@ -322,7 +322,7 @@ func (a *App) spChange(set *glicol.Set, l glicol.SongLook, r spRow, d int, big b
 func (a *App) spEnter(set *glicol.Set, l glicol.SongLook, r spRow) {
 	switch r.kind {
 	case spTempo:
-		a.cpAsk("the tempo, in bpm: ", num(a.baseTempo(set)), func(s string) {
+		a.cpAsk("the tempo, in bpm: ", num(a.baseTempo(&set.Set)), func(s string) {
 			if v, err := strconv.ParseFloat(strings.TrimSpace(s), 64); err == nil && v > 0 && !math.IsInf(v, 0) {
 				a.spSetTempo(v)
 			} else {

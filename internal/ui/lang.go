@@ -1,0 +1,17 @@
+package ui
+
+import (
+	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/lang"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
+)
+
+// language is the language of the set the editor has open. It is the one
+// place the editor's song panes learn that: they ask it, and the song
+// model, and name no language themselves. Glicol is the only language
+// there is until the program finds its languages in a registry.
+func (a *App) language() lang.Reader { return glicol.Lang }
+
+// song is the set the editor has, as the song model knows it in any
+// language: its lines, its parts and the song its comments make.
+func (a *App) song() *songmodel.Set { return songmodel.For(a.language(), a.ed.Text()) }

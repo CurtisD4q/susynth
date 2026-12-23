@@ -184,7 +184,7 @@ func (a *App) drawSamples(f *frame, w, h int) {
 	p.row = max(0, min(p.row, len(rows)-1))
 	r := rows[p.row]
 	p.name = r.name
-	bpm := a.baseTempo(set)
+	bpm := a.baseTempo(&set.Set)
 	x := f.text(0, 1, "◼ \\"+r.name, accent, w)
 	snd := sampleSound(r)
 	switch {
@@ -314,7 +314,7 @@ func (a *App) sampleKey(k key) {
 	p := &a.smp
 	p.row = max(0, min(p.row, len(rows)-1))
 	r := rows[p.row]
-	bpm := a.baseTempo(set)
+	bpm := a.baseTempo(&set.Set)
 	snd := sampleSound(r)
 	// the fit it has, or the one it would begin with: its own length,
 	// to the nearest beat
