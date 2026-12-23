@@ -31,6 +31,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/config"
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/journal"
+	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/link"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/midi"
@@ -113,6 +114,7 @@ type App struct {
 
 	presetChain string // the chain Alt+Z is to save as a preset
 	arr         arrangePane
+	lang        lang.Reader // the language of the set, when it is not Glicol (lang.go)
 	cp          chainPane
 	sp          songPane
 	smp         samplePane

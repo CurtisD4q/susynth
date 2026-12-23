@@ -321,7 +321,7 @@ func (a *App) autoTyped(kind, typed string) {
 			return
 		}
 		if (m.Kind == "level" || m.Kind == "filter" || m.Kind == "mute") && !set.Hears(m.Name) {
-			a.say("the code has no chain called "+m.Name+" that is heard", true)
+			a.say("the code has no "+a.partWord()+" called "+m.Name+" that is heard", true)
 			return
 		}
 		if contains(set.Targets(), m.Target()) {
