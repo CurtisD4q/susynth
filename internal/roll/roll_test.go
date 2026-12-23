@@ -47,8 +47,11 @@ func TestEveryRollIsAPlan(t *testing.T) {
 			if again.Plan != r.Plan {
 				t.Fatalf("%s %d rolls two ways", style, song)
 			}
-			counts[len(r.Touched)]++
-			if len(r.Touched) > r.Of/2 {
+			counts[len(r.Touched)-1]++ // but for the key
+			if !slices.Contains(r.Touched, home) {
+				t.Errorf("%s %d: the key was not rolled", style, song)
+			}
+			if len(r.Touched)-1 > r.Of/2 {
 				t.Errorf("%s %d: %d of %d", style, song, len(r.Touched), r.Of)
 			}
 			p, after := plan.Read(r.Plan)
@@ -62,7 +65,7 @@ func TestEveryRollIsAPlan(t *testing.T) {
 				t.Fatalf("%s %d: %d marked, %d said, in\n%s", style, song, len(p.Rolled), p.Rolls, r.Plan)
 			}
 			for _, a := range r.Touched {
-				if tastes[style].odds[a] == 0 {
+				if a != home && tastes[style].odds[a] == 0 {
 					t.Errorf("%s has no %s, and it was rolled", style, a)
 				}
 			}
@@ -171,7 +174,12 @@ func TestKeyAndTempo(t *testing.T) {
 			t.Errorf("song %d: its chords did not go with it:\n%s", song, r.Plan)
 		}
 	}
-	if len(keys) != 12 || keys["G minor"] < 125 || keys["G minor"] > 225 || len(tempos) < 8 {
+	for k, n := range keys { // 25 each, if chance were even
+		if n < 9 || n > 45 {
+			t.Errorf("%s came %d times of 300", k, n)
+		}
+	}
+	if len(keys) != 12 || len(tempos) < 8 {
 		t.Errorf("keys %v, tempos %v", keys, tempos)
 	}
 	for _, fixed := range []string{

@@ -522,9 +522,11 @@ words leave open gets its likeliest answer. `susynth-glicol roll -w song.plan` h
 some of them: the key's note (not its scale) and the tempo, a little either way or where the style
 goes, a section's chords (a walk through the key, not a known progression), one chord from
 outside it, the order and length of sections, a bar where everything stops, a late entrance, a last
-bar on one instrument. How many is chance too, from none to half of the twelve; which, and how, suits
-the plan's `style`. What was asked for is never touched. The same number rolls the same song, and
-gives the drummer his own way of playing it.
+bar on one instrument. The key is rolled every time it was not asked for, any of the twelve notes as
+likely as another. How many of the rest is chance too, from none to half; which, and how, suits the
+plan's `style`. What was asked for is never touched, and no roll goes by the songs made before it.
+The same number and plan roll the same song, and the number gives the drummer his own way of
+playing it.
 
 **A sound by what it is like.** `susynth-glicol find short metallic hit` measures every sample there
 is (Glicol's own and your samples folder) and gives the best fits, with how to name each in a plan

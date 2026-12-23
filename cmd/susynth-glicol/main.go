@@ -96,8 +96,8 @@ usage:
   susynth-glicol plan format                how to write one
   susynth-glicol plan words [-json] [WORD]  what each word for a sound, a mood or a style means, exactly
   susynth-glicol roll [-w] [-song N] song.plan  let chance choose some of what the plan leaves open: its key and
-                                            tempo, chords, structure, a surprise. From nothing up to half of it, to suit
-                                            its style; what was asked for is never touched. The same number
+                                            tempo, chords, structure, a surprise. The key always, and up to half of the
+                                            rest, to suit its style; what was asked for is never touched. The same number
                                             rolls the same again, and -w writes it into the plan
   susynth-glicol compose [-o OUT] song.plan  make the set a plan says, balance its parts and write it to
                                             OUT.glicol (song.glicol if not said); -over keeps the one there

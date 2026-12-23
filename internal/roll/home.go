@@ -22,7 +22,7 @@ var (
 
 var root = regexp.MustCompile(`(^|[\s\[/])([A-G][#b]?)`)
 
-// rehome has the song in another key, and the chords already guessed with
+// rehome has the song in any key, the one guessed no less than another, and the chords already guessed with
 // it. Where notes are written there is no room: they were written in this one.
 func (d *dice) rehome(p *plan.Plan) bool {
 	if !d.may("key") || len(p.Motifs) > 0 {
@@ -51,7 +51,7 @@ func (d *dice) rehome(p *plan.Plan) bool {
 	if d.minor {
 		names = minors
 	}
-	up := 1 + d.IntN(11)
+	up := d.IntN(12)
 	was := d.notes[0]
 	val := strings.TrimSpace(names[(was+up)%12] + " " + scale)
 	k, ok := keyOf(val)

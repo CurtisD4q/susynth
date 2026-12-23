@@ -17,7 +17,7 @@ type taste struct {
 
 // The aspects of a song that chance can touch.
 const (
-	home     = "key"      // the note the song is home on, not its scale
+	home     = "key"      // the note the song is home on, not its scale; always tried
 	speed    = "tempo"    // a little faster or slower
 	chords   = "chords"   // a section's progression
 	turn     = "turn"     // one chord from outside the key
@@ -44,7 +44,7 @@ func with(base map[string]float64, change map[string]float64) map[string]float64
 	return out
 }
 
-var even = map[string]float64{home: 3, speed: 1.4, chords: 1.4, turn: 1, pace: 1, order: 1, length: .7, pause: 1, drop: 1, late: 1, contrast: .7, ending: .8}
+var even = map[string]float64{speed: 1.4, chords: 1.4, turn: 1, pace: 1, order: 1, length: .7, pause: 1, drop: 1, late: 1, contrast: .7, ending: .8}
 
 // The chords from outside a key, by name (outside in chords.go).
 var tastes = map[string]taste{

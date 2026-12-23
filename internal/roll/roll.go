@@ -4,8 +4,10 @@
 // Whoever writes a song from a few words reaches for the likeliest answer to
 // each thing the words do not say, and all the likeliest answers together
 // are everybody's song. Here some of them are chosen by dice instead: the
-// chords, the structure, the key, a surprise. How many is chance too, from none to
-// half of what there is; which, and in what way, goes by the style. What a
+// chords, the structure, a surprise. How many is chance too, from none to
+// half of what there is; which, and in what way, goes by the style. The key is
+// rolled every time, any of the twelve as likely as another. Nothing goes by
+// the songs made before: a plan and a number are one roll, wherever it is. What a
 // person asked for is never touched: only lines marked as guesses, and
 // things the plan does not say.
 package roll
@@ -31,8 +33,8 @@ type Roll struct {
 	Plan    string   `json:"plan"`  // the plan with them in it
 }
 
-// howMany is how likely each count of aspects is, of twelve: mostly a
-// few.
+// howMany is how likely each count of aspects is, the key left out:
+// mostly a few.
 var howMany = []float64{.10, .22, .25, .20, .13, .07, .03}
 
 // Plan rolls for the plan text, by the song's number.
@@ -58,13 +60,11 @@ func Plan(text string, song int) (Roll, error) {
 	out.Of = len(aspects)
 	most := weighed(r, howMany)
 	turns := inTurn(r, t.odds)
-	if i := slices.Index(turns, home); i >= 0 { // first, since chords come of it, or not at all
-		turns = slices.Delete(turns, i, i+1)
-		if i < most {
-			turns = slices.Insert(turns, 0, home)
+	most++                                               // the key, which is always tried and is none of the few
+	for i, a := range append([]string{home}, turns...) { // first, since chords come of it
+		if i == 1 && len(out.Touched) == 0 {
+			most-- // it was asked for
 		}
-	}
-	for _, a := range turns {
 		if len(out.Touched) == most {
 			break
 		}

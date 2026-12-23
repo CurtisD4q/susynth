@@ -32,9 +32,9 @@ Begin loose. Write the idea in their words, a style, a tempo, a key, the names o
 sections and of the parts, and nothing else. A mood gives you minor or major, and not
 which note: the first key that comes to you is the one that comes to everybody. Then:
   susynth-glicol roll -w song.plan
-Once, before you have got attached to anything. It touches from none of the song to half
-of it, usually a few things, to suit the style. What it chose is not a flaw to work
-around: ask what song would have it on purpose, and write that song.
+Once, before you have got attached to anything. It picks the key, unless they said
+one, and up to half of the rest, usually a few things, to suit the style. What it chose is
+not a flaw to work around: ask what song would have it on purpose, and write that song.
 
 Then one part at a time, whichever the song is about first:
   a. Say the part: its sound, range, rhythm, notes, length, as lines of a plan.
