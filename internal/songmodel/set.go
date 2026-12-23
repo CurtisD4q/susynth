@@ -16,6 +16,7 @@ type Set struct {
 	Lines []string    // the code's lines, without their line ends
 	Parts []lang.Part // every part, in the order of the code
 	In    Words       // how the language marks a comment, and what it calls a part
+	Score score.Score // its chords, patterns and what follows them (internal/score reads them)
 
 	// Missing says why the part called name cannot be named where a part
 	// that is heard is wanted, in the language's own words; nil: a plain
@@ -119,5 +120,9 @@ func SetOf(code string, r lang.Reading, d lang.Description, isFX func(name strin
 	}
 	said, words := Sort(lines, Kinds(), names, isFX)
 	s.Model = Read(said, words, s.In, isFX)
+	s.Score = score.Score{Rules: score.Read(lines), Num: s.Num, Den: s.Den, Bars: map[string]int{}}
+	for _, sec := range s.Song.Sections {
+		s.Score.Bars[sec.Name] = sec.Bars
+	}
 	return s
 }

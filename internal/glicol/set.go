@@ -30,7 +30,6 @@ type Set struct {
 	Version string // the Glicol that plays it
 	Fixed   bool   // // glicol: fixed
 
-	Score   score.Score // its chords, patterns and what follows them (scored.go)
 	Samples []SampleUse
 	Input   bool // it plays the audio input (~input)
 

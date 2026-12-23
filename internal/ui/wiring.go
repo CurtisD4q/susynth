@@ -156,7 +156,7 @@ func (a *App) heard() *heardWiring {
 		hw.text, hw.sound = text, a.sound
 		hw.set = a.heardSet()
 		hw.maps = append([]songmodel.MidiMap{}, hw.set.MidiMaps...)
-		hw.hidden = a.sound.Hidden(text, glicol.CommentMark)
+		hw.hidden = a.sound.Hidden(text, a.language().Describe().CommentMark)
 		hw.first = 0
 		if a.sound != nil && len(a.sound.Lines) > 0 {
 			hw.first = strings.Count(strings.TrimRight(text, "\n"), "\n") + 2

@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // The song panel is what the set says of the whole song, in the pane
@@ -55,7 +55,7 @@ func (a *App) showSong() {
 	a.say("the song panel has the keys: tempo, time, chords and the drummer · Esc gives them back", false)
 }
 
-func songRows(l glicol.SongLook) []spRow {
+func songRows(l songmodel.SongLook) []spRow {
 	rows := []spRow{{kind: spTempo, label: "Tempo"}, {kind: spTime, label: "Time"}, {kind: spHead, label: "CHORDS"}, {kind: spChords, label: "everywhere"}}
 	for _, s := range l.Sections {
 		rows = append(rows, spRow{kind: spChords, where: s, label: "in " + s})
@@ -72,9 +72,9 @@ func songRows(l glicol.SongLook) []spRow {
 
 // songLine is what the pane's title bar says beside "Song".
 func (a *App) songLine() string {
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	l := set.SongLook()
-	line := fmt.Sprintf("%s bpm · %d/%d", num(a.baseTempo(&set.Set)), l.Num, l.Den)
+	line := fmt.Sprintf("%s bpm · %d/%d", num(a.baseTempo(set)), l.Num, l.Den)
 	if n := len(l.Sections); n > 0 {
 		line += fmt.Sprintf(" · %d sections", n)
 	}
@@ -91,7 +91,7 @@ func drummerSaid(r *score.Rule) string {
 
 func (a *App) drawSong(f *frame, w, h int) {
 	th := a.th
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	l := set.SongLook()
 	rows := songRows(l)
 	p := &a.sp
@@ -107,20 +107,20 @@ func (a *App) drawSong(f *frame, w, h int) {
 	x := f.text(0, 1, "♪ ", accent, w)
 	x += f.text(x, 1, name, accent, w-x)
 	if bars := set.Song.Bars(); bars > 0 {
-		f.text(x, 1, fmt.Sprintf("  %d bars · %s", bars, clockText(set.Song.Seconds(a.baseTempo(&set.Set)))), th.Muted, max(0, w-x))
+		f.text(x, 1, fmt.Sprintf("  %d bars · %s", bars, clockText(set.Song.Seconds(a.baseTempo(set)))), th.Muted, max(0, w-x))
 	}
 	const lab = 15
 	sw := max(6, min(16, w-lab-12))
 	value := func(r spRow) (text string, at, n float64, dim bool) {
 		switch r.kind {
 		case spTempo:
-			bpm := a.baseTempo(&set.Set)
+			bpm := a.baseTempo(set)
 			return num(bpm) + " bpm", bpm - 40, 200, l.TempoLine == 0
 		case spTime:
 			return fmt.Sprintf("%d/%d", l.Num, l.Den), -1, 0, l.TimeLine == 0
 		case spChords:
 			if c := l.Chords[r.where]; c != nil {
-				return glicol.ChordsOf(c), -1, 0, false
+				return songmodel.ChordsOf(c), -1, 0, false
 			}
 			if r.where != "" && l.Chords[""] != nil {
 				return "as everywhere", -1, 0, true
@@ -212,11 +212,11 @@ func songHint(r spRow) string {
 }
 
 // songNow is what the set says of its song as it stands now (see look).
-func (a *App) songNow() glicol.SongLook { return glicol.Parse(a.ed.Text()).SongLook() }
+func (a *App) songNow() songmodel.SongLook { return a.song().SongLook() }
 
 // spPut writes a line about the whole song and says so.
 func (a *App) spPut(have int, text, said string) {
-	r := a.rewriting()
+	r := a.rewritingSong()
 	r.PutTop(have, text)
 	a.arranged(r, nil, said)
 }
@@ -248,7 +248,7 @@ func (a *App) spSetChords(where, chords string) {
 	chords = strings.TrimSpace(chords)
 	text, said := "", "no chords"
 	if chords != "" {
-		text, said = glicol.ChordsText(where, chords), "chords "+chords
+		text, said = songmodel.ChordsText(where, chords), "chords "+chords
 	}
 	if where != "" {
 		said = where + ": " + said
@@ -267,7 +267,7 @@ func (a *App) spPutDrummer(where, style string, busy float64, fill int, named *s
 	was := a.songNow().Drummer[where]
 	text, said := "", "no drummer"
 	if style != "" {
-		text = glicol.DrummerText(where, style, busy, fill, named)
+		text = songmodel.DrummerText(where, style, busy, fill, named)
 		said = strings.TrimPrefix(text, where+" ")
 	}
 	if where != "" {
@@ -291,7 +291,7 @@ func (a *App) spTyped(where, typed string) {
 	a.spPutDrummer(where, r.How, r.Busy, r.Fill, named)
 }
 
-func (a *App) spChange(set *glicol.Set, l glicol.SongLook, r spRow, d int, big bool) {
+func (a *App) spChange(set *songmodel.Set, l songmodel.SongLook, r spRow, d int, big bool) {
 	every := l.Drummer[""]
 	switch r.kind {
 	case spTempo:
@@ -299,7 +299,7 @@ func (a *App) spChange(set *glicol.Set, l glicol.SongLook, r spRow, d int, big b
 		if big {
 			by *= 10
 		}
-		a.spSetTempo(math.Round(a.baseTempo(&set.Set)) + by)
+		a.spSetTempo(math.Round(a.baseTempo(set)) + by)
 	case spTime:
 		a.spSetTime(cycle(songTimes, fmt.Sprintf("%d/%d", l.Num, l.Den), d))
 	case spStyle, spDrummer:
@@ -319,10 +319,10 @@ func (a *App) spChange(set *glicol.Set, l glicol.SongLook, r spRow, d int, big b
 	}
 }
 
-func (a *App) spEnter(set *glicol.Set, l glicol.SongLook, r spRow) {
+func (a *App) spEnter(set *songmodel.Set, l songmodel.SongLook, r spRow) {
 	switch r.kind {
 	case spTempo:
-		a.cpAsk("the tempo, in bpm: ", num(a.baseTempo(&set.Set)), func(s string) {
+		a.cpAsk("the tempo, in bpm: ", num(a.baseTempo(set)), func(s string) {
 			if v, err := strconv.ParseFloat(strings.TrimSpace(s), 64); err == nil && v > 0 && !math.IsInf(v, 0) {
 				a.spSetTempo(v)
 			} else {
@@ -336,7 +336,7 @@ func (a *App) spEnter(set *glicol.Set, l glicol.SongLook, r spRow) {
 		if r.where != "" {
 			label = "the chords in " + r.where + ", one a bar: "
 		}
-		a.cpAsk(label, glicol.ChordsOf(l.Chords[r.where]), func(s string) {
+		a.cpAsk(label, songmodel.ChordsOf(l.Chords[r.where]), func(s string) {
 			if c, ok := score.ReadLine(score.Line{Text: "chords " + s}); !ok || c.Err != "" {
 				a.say(score.HowChords, true)
 				return
@@ -391,7 +391,7 @@ func (a *App) songKey(k key) {
 		a.ctrlKey(k.r)
 		return
 	}
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	l := set.SongLook()
 	rows := songRows(l)
 	p := &a.sp
@@ -420,7 +420,7 @@ func (a *App) songKey(k key) {
 		a.spClear(r)
 	}
 	// a row may have gone with its line: stay on a row
-	if rows = songRows(glicol.Parse(a.ed.Text()).SongLook()); p.row >= len(rows) || rows[min(p.row, len(rows)-1)].kind == spHead {
+	if rows = songRows(a.song().SongLook()); p.row >= len(rows) || rows[min(p.row, len(rows)-1)].kind == spHead {
 		p.row = slices.IndexFunc(rows, func(r spRow) bool { return r.kind == spStyle })
 	}
 }
