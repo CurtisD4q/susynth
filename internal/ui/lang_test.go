@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -63,5 +65,35 @@ func TestALanguageWithoutAnAbilitySaysSo(t *testing.T) {
 	}
 	if a.isWord("seq") {
 		t.Error("seq is drawn as a word of a language that has no such word")
+	}
+}
+
+// The editor and the commands reach a set's language through the
+// interface: each names Glicol's reader in one file (lang.go), which says
+// which language is compiled in. The commands that run Glicol's engine
+// itself still name it, until the engine is behind the interface too.
+func TestOnlyOnePlaceNamesTheLanguage(t *testing.T) {
+	engineCommands := map[string]bool{"main.go": true, "bench.go": true, "benchchains.go": true, "warm.go": true}
+	for dir, also := range map[string]map[string]bool{".": nil, "../../cmd/susynth-glicol": engineCommands} {
+		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		if err != nil || len(files) < 10 {
+			t.Fatalf("%s: %d files, %v", dir, len(files), err)
+		}
+		for _, f := range files {
+			name := filepath.Base(f)
+			if strings.HasSuffix(name, "_test.go") || name == "lang.go" {
+				continue
+			}
+			src, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(src), `/internal/glicol"`) && !also[name] {
+				t.Errorf("%s imports internal/glicol: ask the set's language (lang.go) and the song model instead", f)
+			}
+			if strings.Contains(string(src), `/internal/glicolvm"`) && !also[name] {
+				t.Errorf("%s imports internal/glicolvm: only the commands that run Glicol's engine do", f)
+			}
+		}
 	}
 }
