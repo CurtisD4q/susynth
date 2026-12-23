@@ -238,10 +238,54 @@ func CheckEngine(t *testing.T, l lang.Language, code string, blocks, frames int)
 	if notes == 0 {
 		t.Errorf("no note in %d blocks of %d frames", blocks, frames)
 	}
+	checkLive(t, a, code, frames)
 	if err := a.Update(code + "\n" + strings.Repeat(")", 3) + " not " + d.Name); err == nil {
 		t.Logf("it takes text that is not its own without a word")
 	}
 	if _, err := a.Render(frames); err != nil {
 		t.Errorf("after code it could not take, it no longer plays: %v", err)
+	}
+}
+
+// checkLive asks a Player for each thing of playing live that it says it
+// can do, and holds it to its word.
+func checkLive(t *testing.T, p lang.Player, code string, frames int) {
+	t.Helper()
+	if h, ok := p.(lang.HandPlayer); ok && h.HandVoices() > 0 {
+		if !h.HandNote(64, 0.5) {
+			t.Errorf("it has %d voices for notes by hand, and did not take one", h.HandVoices())
+		}
+		if _, err := p.Render(frames); err != nil {
+			t.Errorf("after a note by hand: %v", err)
+		}
+	}
+	if w, ok := p.(lang.BarWaiter); ok {
+		if err := w.WaitForBar(true); err != nil {
+			t.Fatalf("it will not wait for the bar: %v", err)
+		}
+		was := w.Taken()
+		if err := p.Update(code + "\n"); err != nil {
+			t.Fatalf("it does not take the set again: %v", err)
+		}
+		// a bar is at most 8 seconds at the slowest tempo here: by then it is in
+		for n := 0; w.Taken() == was && n < 8*48000/frames+1; n++ {
+			if _, err := p.Render(frames); err != nil {
+				t.Fatalf("waiting for the bar: %v", err)
+			}
+		}
+		if w.Taken() != was+1 {
+			t.Errorf("code given while it waits for the bar was taken %d times", w.Taken()-was)
+		}
+		if err := w.WaitForBar(false); err != nil {
+			t.Error(err)
+		}
+		if err := p.Update(code); err != nil || w.Taken() != was+2 {
+			t.Errorf("not waiting, code is taken at once: taken %d times (%v)", w.Taken()-was, err)
+		}
+	}
+	if in, ok := p.(lang.InputTaker); ok {
+		if err := in.TakeInput(make([]float32, 2*frames)); err != nil {
+			t.Errorf("it does not take a block of input: %v", err)
+		}
 	}
 }

@@ -40,6 +40,12 @@ func TestEveryCallIsPlainData(t *testing.T) {
 		reflect.TypeOf((*PartWriter)(nil)).Elem(),
 		reflect.TypeOf((*Engine)(nil)).Elem(),
 		playerType,
+		reflect.TypeOf((*BarWaiter)(nil)).Elem(),
+		reflect.TypeOf((*HandPlayer)(nil)).Elem(),
+		reflect.TypeOf((*InputTaker)(nil)).Elem(),
+		reflect.TypeOf((*Sender)(nil)).Elem(),
+		reflect.TypeOf((*Renamer)(nil)).Elem(),
+		reflect.TypeOf((*Restarter)(nil)).Elem(),
 	} {
 		for i := range iface.NumMethod() {
 			m := iface.Method(i)
