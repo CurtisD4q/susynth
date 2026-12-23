@@ -106,7 +106,7 @@ func sampleRows(set *glicol.Set) []smpRow {
 	for _, u := range set.Plugs {
 		if u.Slices != nil {
 			r := at(u.Slices.Of)
-			r.sliced = append(r.sliced, u.Chain)
+			r.sliced = append(r.sliced, u.Part)
 		}
 	}
 	return rows

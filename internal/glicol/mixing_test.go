@@ -37,13 +37,13 @@ func TestMixingComments(t *testing.T) {
 	if len(p) != 3 {
 		t.Fatalf("plugs %+v", p)
 	}
-	if !reflect.DeepEqual(p[0], PlugUse{Chain: "keys", Effect: true, Builtin: true, Name: "echo", Opts: map[string]float64{"phase": 0.25, "mix": 0.3}, Line: 7}) {
+	if !reflect.DeepEqual(p[0], PlugUse{Part: "keys", Effect: true, Builtin: true, Name: "echo", Opts: map[string]float64{"phase": 0.25, "mix": 0.3}, Line: 7}) {
 		t.Errorf("echo %+v", p[0])
 	}
-	if !reflect.DeepEqual(p[1], PlugUse{Chain: "pad", Effect: true, Builtin: true, Name: "compressor", Opts: map[string]float64{"threshold": 0.05}, Key: "kick", Line: 10}) {
+	if !reflect.DeepEqual(p[1], PlugUse{Part: "pad", Effect: true, Builtin: true, Name: "compressor", Opts: map[string]float64{"threshold": 0.05}, Key: "kick", Line: 10}) {
 		t.Errorf("compressor %+v", p[1])
 	}
-	if !reflect.DeepEqual(p[2], PlugUse{Chain: "pad", Effect: true, Name: "Sidechain Compressor Stereo", Key: "kick", Line: 11}) {
+	if !reflect.DeepEqual(p[2], PlugUse{Part: "pad", Effect: true, Name: "Sidechain Compressor Stereo", Key: "kick", Line: 11}) {
 		t.Errorf("plug-in %+v", p[2])
 	}
 	if m := Mistakes(code); len(m) != 0 {

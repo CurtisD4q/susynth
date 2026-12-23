@@ -186,7 +186,7 @@ func (s *Set) ShapedChains() []string {
 // playsInstrument reports whether a plug-in, a sampled instrument or the
 // voice plays the chain's notes.
 func (s *Set) playsInstrument(name string) bool {
-	return slices.ContainsFunc(s.Plugs, func(u PlugUse) bool { return u.Chain == name && !u.Effect })
+	return slices.ContainsFunc(s.Plugs, func(u PlugUse) bool { return u.Part == name && !u.Effect })
 }
 
 // standsAside reports whether the chain called name is only a drummer's by
@@ -204,7 +204,7 @@ func (s *Set) standsAside(name string, about []score.Rule) bool {
 	if _, err := s.part(name); err != nil {
 		return true
 	}
-	return kit && !slices.ContainsFunc(s.Plugs, func(u PlugUse) bool { return u.Chain == name && !u.Effect && !u.Voice })
+	return kit && !slices.ContainsFunc(s.Plugs, func(u PlugUse) bool { return u.Part == name && !u.Effect && !u.Voice })
 }
 
 // struck is p for a chain with no synth: how hard each note is played is
@@ -749,7 +749,7 @@ func (s *Set) scoreMistakes() []Mistake {
 
 // sings reports whether chain plays the built-in voice.
 func (s *Set) sings(chain string) bool {
-	return slices.ContainsFunc(s.Plugs, func(u PlugUse) bool { return u.Voice && u.Chain == chain })
+	return slices.ContainsFunc(s.Plugs, func(u PlugUse) bool { return u.Voice && u.Part == chain })
 }
 
 // SlideNotes has the notes written on line from column from to column to

@@ -149,7 +149,7 @@ func (s *Set) mistakes() []Mistake {
 	}
 	for _, u := range s.Plugs {
 		if f := strings.Fields(u.Name); u.Effect && !u.Builtin && len(f) > 0 && glicolHas[f[0]] != "" {
-			out = append(out, Mistake{u.Line, f[0] + " is Glicol's own node: put >> " + glicolHas[f[0]] + " on the chain " + u.Chain})
+			out = append(out, Mistake{u.Line, f[0] + " is Glicol's own node: put >> " + glicolHas[f[0]] + " on the chain " + u.Part})
 			continue
 		}
 		if !u.Effect || !u.Builtin {
