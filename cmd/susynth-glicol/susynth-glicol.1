@@ -132,10 +132,30 @@ that are not guesses are never touched. The same number and plan roll the same a
 .B \-w
 writes what is rolled into the plan, marked (rolled).
 .TP
-.BI "hear [\-json] [\-all] [\-section NAME] " set.glicol
+.BI "hear [\-json] [\-all] [\-whole] [\-section NAME] " set.glicol
 Listen to a set for whoever cannot: how full each section is and where its sound sits, which notes
 rub, which parts share the lows or hide, what never changes, and what is new since it was last
-heard, each with its line.
+heard, each with its line. Each section is played by itself, and one that has not changed is
+remembered and not played again;
+.B \-whole
+plays it all from start to end.
+.TP
+.BI "start " """idea"""
+Print what an AI agent needs to begin a song, in few words: how to work, how a plan is written,
+what tends to work in the style the idea names, and what the idea's words mean here.
+.TP
+.BI "part " "song.plan NAME [FILE]"
+Write one part in a single step. The lines of FILE
+.RB ( \-
+reads them from standard input), as a plan has them, go into the plan: each takes the place of the
+one that says the same. The part goes into the set at the level its job sits at, and what the song
+is like with it is said. Only the part is played, and added to what was heard of the rest, so it
+takes a few seconds. Nothing is written if a line is wrong. The set as it was is kept as
+song.before.glicol, and ducks and moves written by hand stay.
+.TP
+.BI "status " song.plan
+Say where a song is: its sections and chords, which parts are in the set, what is wrong, and what
+was last heard.
 .TP
 .BI "find [\-json] [\-n N] " words
 Find a sound by what it is like, as in find short metallic hit, or find deep kick, not noisy. Every

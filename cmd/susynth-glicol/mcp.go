@@ -23,10 +23,11 @@ import (
 )
 
 // mcpRead is what an agent is told before it calls anything.
-const mcpRead = `susynth-glicol makes music from code. Before your first song, call guide and read all of it. ` +
-	`A song is two files that grow together: NAME.plan, what it is meant to be, and NAME.glicol, the code. ` +
-	`Write a loose plan, roll once, then compose one part at a time and hear after each. ` +
-	`Say in the plan only what the user said, and mark what you guess. When it is done, check it and render it to one file.`
+const mcpRead = `susynth-glicol makes music from code. For a new song call start first, with what the user asked for: it says how to work, in about 2000 tokens, and is all you need to begin. ` +
+	`A song is NAME.plan, what it is meant to be, and NAME.glicol, the code; they grow together. ` +
+	`Write a loose plan, roll once, then call part once for each part: each call writes it, balances it and tells you what it did. ` +
+	`Say in the plan only what the user said, and mark what you guess. Then hear, check and render. ` +
+	`To go on with a song that is there, call status.`
 
 // mcpCmd serves the program's tools to an AI agent.
 func mcpCmd(args []string) int {
@@ -109,10 +110,16 @@ func (d *songDir) file(name string, ends ...string) (at string, there bool, err 
 
 // run is one of the program's own commands, and all it said.
 func (d *songDir) run(ctx context.Context, args ...string) (string, bool) {
+	return d.runWith(ctx, "", args...)
+}
+
+// runWith is run with something on the command's standard input.
+func (d *songDir) runWith(ctx context.Context, in string, args ...string) (string, bool) {
 	c := exec.CommandContext(ctx, d.self, args...)
 	c.Dir = d.path
 	c.WaitDelay = 5 * time.Second
 	var b bytes.Buffer
+	c.Stdin = strings.NewReader(in)
 	c.Stdout, c.Stderr = &b, &b
 	err := c.Run()
 	text := strings.ReplaceAll(b.String(), d.path+string(filepath.Separator), "")
@@ -151,7 +158,28 @@ func (d *songDir) tools() []mcp.Tool {
 		}
 	}
 	return []mcp.Tool{
-		{Name: "guide", Does: "How to make a song here. Read topic agents, all of it, before your first song. topic plan is how a plan is written; topic set is every line a set can have.",
+		{Name: "start", Does: "Begin here for a new song: how to work, how a plan is written, and what tends to work in this song's style. Give what the user asked for, in their words.",
+			Args: []mcp.Arg{{Name: "idea", Type: "string", Need: true, Does: "a dark drill song about the last train, with a glassy lead"}},
+			Run:  func(ctx context.Context, a args) (string, bool) { return d.run(ctx, "start", " "+str(a, "idea")) }},
+		{Name: "status", Does: "Where a song is: its sections and chords, which parts are in the code, what was wrong and what was last heard. For going on with a song without reading its files.", Args: []mcp.Arg{planned},
+			Run: on("plan", ".plan", func(args) []string { return []string{"status"} })},
+		{Name: "part", Changes: true, Destroys: true, Does: "Write one part, in one call: its lines go into the plan and the part into the code, at its level in the mix, and you are told what the song is like with it. Nothing is written if a line is wrong. Call it again to change a part: a line takes the place of the one that says the same, and one with nothing after its colon is taken out.",
+			Args: []mcp.Arg{planned, {Name: "part", Type: "string", Need: true, Does: "its name: bass"},
+				{Name: "lines", Type: "string", Need: true, Does: "as in a plan: \"sound: sine, high cut 700 Hz (guess: \\\"drill\\\")\\nrange: C1 to G2\\nrhythm: R _ _ 5\\nlength: 90%\". Lines after \"section hook\" are for that section (\"bass rhythm: ...\"), and \"motif NAME: ...\" is a tune. Empty writes it again as the plan has it"}},
+			Run: func(ctx context.Context, a args) (string, bool) {
+				at, there, err := d.file(str(a, "plan"), ".plan")
+				if err == nil && !there {
+					err = fmt.Errorf("there is no %s yet: write it first, loose", str(a, "plan"))
+				}
+				if err == nil {
+					_, _, err = d.file(strings.TrimSuffix(str(a, "plan"), filepath.Ext(str(a, "plan")))+".glicol", ".glicol")
+				}
+				if err != nil {
+					return err.Error(), true
+				}
+				return d.runWith(ctx, str(a, "lines"), "part", "--", at, str(a, "part"), "-")
+			}},
+		{Name: "guide", Does: "More than start says. topic agents is all the advice, for every style. topic plan is how a plan is written; topic set is every line a set can have.",
 			Args: []mcp.Arg{{Name: "topic", Type: "string", OneOf: []string{"agents", "plan", "set"}, Does: "agents if not said"}},
 			Run: func(ctx context.Context, a args) (string, bool) {
 				switch str(a, "topic") {
@@ -183,13 +211,17 @@ func (d *songDir) tools() []mcp.Tool {
 				}
 				return d.run(ctx, append(c, "--", str(a, "want"))...)
 			}},
-		{Name: "plugins", Does: "The plug-in instruments and effects installed here, or, with a name, one's controls and presets.",
-			Args: []mcp.Arg{{Name: "name", Type: "string", Does: "one plug-in"}},
+		{Name: "plugins", Does: "The names of the plug-in instruments and effects installed here, or, with a name, one's presets and controls.",
+			Args: []mcp.Arg{{Name: "name", Type: "string", Does: "one plug-in"}, {Name: "match", Type: "string", Does: "only what has this in its name: reverb, cutoff"}},
 			Run: func(ctx context.Context, a args) (string, bool) {
-				if n := strings.TrimLeft(str(a, "name"), "- "); n != "" {
-					return d.run(ctx, "plugins", "-json", n)
+				c := []string{"plugins", "-short"}
+				if m := str(a, "match"); m != "" {
+					c = append(c, "-match", m)
 				}
-				return d.run(ctx, "plugins", "-json")
+				if n := strings.TrimLeft(str(a, "name"), "- "); n != "" {
+					c = append(c, n)
+				}
+				return d.run(ctx, c...)
 			}},
 		{Name: "songs", Does: "What is in the songs folder: plans, sets and what was rendered.", Run: func(context.Context, args) (string, bool) { return d.list() }},
 		{Name: "read", Does: "The text of a plan or a set.",
@@ -228,17 +260,14 @@ func (d *songDir) tools() []mcp.Tool {
 				}
 				return []string{"roll", "-w"}
 			})},
-		{Name: "compose", Changes: true, Destroys: true, Does: "Write what the plan says into its set: one part, leaving all else as it is, or the whole song. Then hear it.",
-			Args: []mcp.Arg{planned, {Name: "part", Type: "string", Does: "the part: bass. All of them if not said"}, {Name: "over", Type: "boolean", Does: "write it again over the one there; the set as it was is kept beside it"}},
+		{Name: "compose", Changes: true, Destroys: true, Does: "Write the whole of a finished plan as a set, at once. To make a song, use part instead.",
+			Args: []mcp.Arg{planned, {Name: "over", Type: "boolean", Does: "write it again over the one there; the set as it was is kept beside it"}},
 			Run: func(ctx context.Context, a args) (string, bool) {
 				set := strings.TrimSuffix(str(a, "plan"), filepath.Ext(str(a, "plan"))) + ".glicol"
 				if _, _, err := d.file(set, ".glicol"); err != nil { // a link out of the folder, say
 					return err.Error(), true
 				}
 				c := []string{"compose"}
-				if p := str(a, "part"); p != "" {
-					c = append(c, "-part="+p)
-				}
 				if yes(a, "over") {
 					c = append(c, "-over")
 				}
@@ -258,7 +287,7 @@ func (d *songDir) tools() []mcp.Tool {
 			})},
 		{Name: "check", Does: "What is wrong in a set, each with its line. Nothing should be before it is rendered.", Args: []mcp.Arg{song},
 			Run: on("song", ".glicol", func(args) []string { return []string{"check"} })},
-		{Name: "render", Changes: true, Destroys: true, Does: "Render the whole song to one sound file in the songs folder. It takes about a third as long as the song.",
+		{Name: "render", Changes: true, Destroys: true, Does: "Render the whole song to one sound file in the songs folder. It takes about a quarter as long as the song.",
 			Args: []mcp.Arg{song, {Name: "out", Type: "string", Does: "the file: night.wav, .flac or .mp3; the song's name and .wav if not said"}, {Name: "loudness", Type: "integer", Does: "in LUFS: -14; as the set says if not said"}, {Name: "over", Type: "boolean", Does: "write over the file there"}},
 			Run: func(ctx context.Context, a args) (string, bool) {
 				out := str(a, "out")

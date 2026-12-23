@@ -1,12 +1,16 @@
 package hear
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // Memory is what is kept of a set between one hearing and the next.
 type Memory struct {
 	Parts    map[string]string  `json:"parts"` // each part, and everything written about it
 	Levels   map[string]float64 `json:"levels"`
 	Findings []string           `json:"findings"` // their keys
+	Said     []string           `json:"said"`     // and what they said
 }
 
 // Since is what is different from the last hearing.
@@ -60,6 +64,11 @@ func (r Report) Keep(parts map[string]string) Memory {
 	m := Memory{Parts: parts, Levels: map[string]float64{}}
 	for _, f := range r.Findings {
 		m.Findings = append(m.Findings, f.Key())
+		at := ""
+		if f.Section != "" {
+			at = " in " + strings.Join(strings.Fields(f.Section), ", ")
+		}
+		m.Said = append(m.Said, f.Kind+at+": "+f.What)
 	}
 	for _, s := range r.Sections {
 		m.Levels[s.Name] = s.DB

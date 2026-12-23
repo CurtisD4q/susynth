@@ -34,7 +34,7 @@ func events(args []string) int {
 		}
 	}
 	e := engine.New()
-	closePlugins := openPlugins(e, paths.Expand(in), glicol.UsesPlugins(code) || glicol.UsesPlugins(then), nil)
+	closePlugins := openPlugins(os.Stderr, e, paths.Expand(in), glicol.UsesPlugins(code) || glicol.UsesPlugins(then), nil)
 	defer closePlugins()
 	lines, err := live.Events(e, paths.CacheDir(), code, *secs, then)
 	for _, l := range lines {

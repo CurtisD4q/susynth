@@ -60,8 +60,13 @@ func TestAnAgentsTools(t *testing.T) {
 	do("edit", false, "line 2", a{"file": "rain.plan", "old": "lofi", "new": "house"})
 	do("read", false, "style: house", a{"file": "rain.plan"})
 	do("plan", false, "ready: 1 section", a{"plan": "rain.plan"})
-	do("compose", false, "wrote kick", a{"plan": "rain.plan", "part": "kick"})
-	do("compose", true, "", a{"plan": "rain.plan", "part": "-over"})
+	do("start", false, "118-128", a{"idea": "-h a deep house song, dark"})
+	do("part", true, "nothing is written", a{"plan": "rain.plan", "part": "kick", "lines": "rhythm: x _ q"})
+	do("part", false, "every part is written", a{"plan": "rain.plan", "part": "kick", "lines": "rhythm: x _ x _ (guess: \"house\")"})
+	do("part", true, "", a{"plan": "rain.plan", "part": "-over", "lines": ""})
+	do("read", false, "rhythm: x _ x _ (guess", a{"file": "rain.plan"})
+	do("status", false, "every part is in the set", a{"plan": "rain.plan"})
+	do("compose", true, "there already", a{"plan": "rain.plan"})
 	do("hear", false, "kick", a{"song": "rain.glicol"})
 	do("check", false, "ok", a{"song": "rain.glicol"})
 	do("render", false, "wrote rain.wav", a{"song": "rain.glicol", "loudness": -16.0})
@@ -82,6 +87,7 @@ func TestAnAgentsTools(t *testing.T) {
 		do("check", true, "", a{"song": name})
 	}
 	do("compose", true, "cannot be opened", a{"plan": "link.plan"})
+	do("part", true, "cannot be opened", a{"plan": "link.plan", "part": "kick", "lines": ""})
 	do("compose", true, "cannot be opened", a{"plan": "link.plan", "over": true})
 	do("render", true, "is not a name", a{"song": "rain.glicol", "out": "../rain.wav"})
 	if b, _ := os.ReadFile(out); string(b) != "mine" {

@@ -506,6 +506,15 @@ parts in the same lows, a part hidden under another, sections that are alike, wh
 never changes. It remembers the last time, and says what is new. `-section chorus` hears one
 section, which is quicker. A clash can be the point: it says that it is there, not that it is wrong.
 
+Each section is played by itself, several at once, and one that has not changed since is remembered:
+hearing a song again after a change takes as long as the sections that changed. (`-whole` plays it
+all from start to end; a set with moves, or a chain that goes round over many bars, always is.)
+
+**A part in one step.** `susynth-glicol part song.plan bass lines.txt` puts the lines into the plan,
+the part into the set at its level, and says what the song is like with it, in a few seconds: only
+the new part is played, and added to what was heard of the rest. Said again, it changes the part.
+`susynth-glicol status song.plan` says where a song is: what is written, what is not, what was heard.
+
 **Dice: what nobody asked for.** Songs made from a few words come out alike, as each thing the
 words leave open gets its likeliest answer. `susynth-glicol roll -w song.plan` has chance choose
 some of them: the key's note (not its scale) and the tempo, a little either way or where the style
@@ -521,8 +530,8 @@ and in a set, how long it is, where its sound sits and what note it has. `find d
 takes a word back; `find -like 808bd` gives the nearest to one. A word it does not understand is
 said, not guessed at.
 
-**Straight from an AI program (MCP).** `susynth-glicol mcp` gives an agent all of this as tools: the
-guide, finding a sound, reading and changing plans and sets, roll, compose, hear, check and render.
+**Straight from an AI program (MCP).** `susynth-glicol mcp` gives an agent all of this as tools:
+`start` (how to begin, in about 2000 tokens), `part`, `status`, the guide, finding a sound, reading and changing plans and sets, roll, compose, hear, check and render.
 It is part of the program, with nothing else to install. For Claude Code:
 
 ```

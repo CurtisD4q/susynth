@@ -2,9 +2,9 @@ package main
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -13,13 +13,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/CurtisD4q/min-base/safefile"
-
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/hear"
 	"github.com/susynth/susynth-glicol/internal/live"
-	"github.com/susynth/susynth-glicol/internal/loudness"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/score"
 	"github.com/susynth/susynth-glicol/internal/synth"
@@ -29,9 +26,11 @@ import (
 type heardSet struct {
 	Set     string      `json:"set"`
 	Seconds float64     `json:"seconds"`
-	LUFS    *float64    `json:"lufs"` // nil: silence
+	LUFS    *float64    `json:"lufs"`           // nil: silence
+	Near    bool        `json:"near,omitempty"` // put together from what was heard before: good to a dB or so
 	Since   *hear.Since `json:"since,omitempty"`
 	hear.Report
+	known int // findings left out, as they were there before
 }
 
 // hearCmd listens to a set, and says what is in it in facts.
@@ -39,10 +38,11 @@ func hearCmd(args []string) int {
 	fl := flag.NewFlagSet("hear", flag.ExitOnError)
 	asJSON := fl.Bool("json", false, "say it as JSON, for a program to read")
 	all := fl.Bool("all", false, "say everything found, not only the first ten")
+	whole := fl.Bool("whole", false, "play it from start to end, though each section could be heard by itself and those that have not changed remembered")
 	only := fl.String("section", "", "listen to this section alone, which is quicker")
 	fl.Parse(args)
 	if fl.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: susynth-glicol hear [-json] [-all] [-section NAME] set.glicol")
+		fmt.Fprintln(os.Stderr, "usage: susynth-glicol hear [-json] [-all] [-whole] [-section NAME] set.glicol")
 		return 2
 	}
 	in := fl.Arg(0)
@@ -58,22 +58,10 @@ func hearCmd(args []string) int {
 		}
 		code = alone
 	}
-	out, parts, err := listen(in, code)
+	out, err := hearing(in, code, *only, *whole)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth-glicol hear:", err)
 		return 1
-	}
-	kept := memoryOf(in, *only)
-	if b, err := os.ReadFile(kept); err == nil {
-		var was hear.Memory
-		if json.Unmarshal(b, &was) == nil && was.Parts != nil {
-			out.Since = out.Report.Since(&was, parts)
-		}
-	}
-	if b, err := json.Marshal(out.Report.Keep(parts)); err == nil && os.MkdirAll(filepath.Dir(kept), 0o755) == nil {
-		if err := safefile.Write(kept, b, 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, "susynth-glicol hear: it will not know this time from the next:", err)
-		}
 	}
 	if *asJSON {
 		return printJSON(out, 0)
@@ -119,9 +107,8 @@ func memoryOf(set, section string) string {
 	return filepath.Join(paths.CacheDir(), "hear", fmt.Sprintf("%x.json", sha256.Sum256([]byte(p+"\n"+section)))[:24]+".json")
 }
 
-// listen plays the set of code and measures it. parts is all that is
-// written about each of its chains.
-func listen(in, code string) (out heardSet, parts map[string]string, err error) {
+// playThrough plays the set of code from start to end and measures it.
+func playThrough(w io.Writer, in, code string) (out heard, err error) {
 	set := glicol.Parse(code)
 	bpm, ok := glicol.BPM(code)
 	if !ok {
@@ -133,30 +120,24 @@ func listen(in, code string) (out heardSet, parts map[string]string, err error) 
 		secs = 8 * bar * 60 / bpm
 	}
 	secs = min(secs, 3600)
-	tmp, err := os.CreateTemp("", "susynth-glicol-hear-*.wav")
-	if err != nil {
-		return out, nil, err
-	}
-	tmp.Close()
-	defer os.Remove(tmp.Name())
 	e := engine.New()
 	e.KeepBands()
 	var notes []engine.ChainNote
 	var at []int64
-	rep, plugs, errs, err := renderNoting(e, in, code, tmp.Name(), secs, nil, func(from int64, ns []engine.ChainNote) {
+	rep, plugs, errs, err := renderSaying(w, e, in, code, "", secs, nil, func(from int64, ns []engine.ChainNote) {
 		for _, n := range ns {
 			notes, at = append(notes, n), append(at, from+int64(n.Frame))
 		}
 	})
 	if err != nil {
-		return out, nil, err
+		return out, err
 	}
 	if errs > 0 {
-		return out, nil, fmt.Errorf("the set does not play yet: put right what is said above")
+		return out, fmt.Errorf("the set does not play yet: put right what is said above")
 	}
 	for _, p := range plugs {
 		if p.Warn {
-			fmt.Fprintln(os.Stderr, "warning: plug-in "+p.Text)
+			fmt.Fprintln(w, "warning: plug-in "+p.Text)
 		}
 	}
 	s := hear.Song{BPM: bpm, Bar: bar, Bin: float64(engine.LevelBin) / engine.SampleRate}
@@ -187,8 +168,8 @@ func listen(in, code string) (out heardSet, parts map[string]string, err error) 
 		}
 		return 0, 0
 	}
-	parts = map[string]string{}
 	bands := e.LevelBands()
+	out.Struck = map[string]bool{}
 	for _, name := range set.Heard {
 		p := hear.Part{Name: name, Bands: bands[name], Line: lineOfChain(set, name), Lines: map[string]int{}}
 		for _, d := range set.Ducks {
@@ -234,23 +215,29 @@ func listen(in, code string) (out heardSet, parts map[string]string, err error) 
 			struck = struck || strings.HasPrefix(n.Voice, "sp:") || n.Voice == "bd" || n.Voice == "sn" || n.Voice == "hh"
 		}
 		p.Drum = struck && !moves || drumName(name)
+		if struck {
+			out.Struck[name] = true
+		}
 		for _, x := range set.Song.Sections {
 			if l := lineOfNotes(set, name, x.Name); l > 0 {
 				p.Lines[x.Name] = l
 			}
 		}
 		s.Parts = append(s.Parts, p)
-		parts[name] = aboutChain(set, name)
 	}
 	for _, b := range set.Buses {
 		s.Parts = append(s.Parts, hear.Part{Name: b.Name, Bus: true, Bands: bands[b.Name]})
 	}
-	out = heardSet{Set: in, Seconds: math.Round(secs*10) / 10, Report: hear.Listen(s)}
-	if rep.LUFS > loudness.Silence {
-		v := math.Round(rep.LUFS*10) / 10
-		out.LUFS = &v
+	out.Song, out.Seconds, out.LUFS, out.Levels = s, secs, rep.LUFS, map[string]float64{}
+	_, rows := levelTable(e, int64(secs*engine.SampleRate))
+	for _, r := range rows {
+		for _, v := range r.db {
+			if was, ok := out.Levels[r.track]; !math.IsNaN(v) && (!ok || v > was) {
+				out.Levels[r.track] = v
+			}
+		}
 	}
-	return out, parts, nil
+	return out, nil
 }
 
 func drumName(name string) bool {
@@ -354,6 +341,9 @@ func hearText(h heardSet, all bool) string {
 	loud := "silent"
 	if h.LUFS != nil {
 		loud = fmt.Sprintf("%.1f LUFS", *h.LUFS)
+		if h.Near {
+			loud = "about " + loud
+		}
 	}
 	fmt.Fprintf(&b, "%s: %d:%02d, %s\n", h.Set, int(h.Seconds)/60, int(h.Seconds)%60, loud)
 	if s := h.Since; s != nil {
@@ -377,6 +367,10 @@ func hearText(h heardSet, all bool) string {
 	}
 	fmt.Fprintf(&b, "\n%-*s %5s %9s %8s   %5s %7s %7s %6s %5s   %s\n", wide, "section", "bars", "notes/bar", "level", "<120", "120-500", "500-2k", "2k-8k", ">8k", "parts")
 	for _, s := range h.Sections {
+		if len(s.Parts) == 0 {
+			fmt.Fprintf(&b, "%-*s %5g         -   nothing plays in it yet\n", wide, s.Name, s.Bars)
+			continue
+		}
 		fmt.Fprintf(&b, "%-*s %5g %9g %5.0f dB   ", wide, s.Name, s.Bars, s.Notes, s.DB)
 		for k, w := range [synth.BandCount]int{4, 6, 6, 5, 4} {
 			fmt.Fprintf(&b, "%*.0f%% ", w, 100*s.Bands[k])
@@ -384,7 +378,11 @@ func hearText(h heardSet, all bool) string {
 		fmt.Fprintf(&b, "  %s\n", strings.Join(s.Parts, " "))
 	}
 	if len(h.Findings) == 0 {
-		b.WriteString("\nnothing clashes, hides or goes round unchanged\n")
+		if h.known > 0 {
+			fmt.Fprintf(&b, "\nnothing new to know (%d from before: hear says them)\n", h.known)
+		} else {
+			b.WriteString("\nnothing clashes, hides or goes round unchanged\n")
+		}
 		return b.String()
 	}
 	b.WriteString("\nworth knowing (each may be meant):\n")
@@ -414,6 +412,9 @@ func hearText(h heardSet, all bool) string {
 			line = fmt.Sprintf(" [line %d]", f.Line)
 		}
 		fmt.Fprintf(&b, "%s %-8s %s%s%s\n", mark, f.Kind, where, f.What, line)
+	}
+	if h.known > 0 {
+		fmt.Fprintf(&b, "  and %d from before, not about this (hear says them)\n", h.known)
 	}
 	return b.String()
 }

@@ -118,24 +118,12 @@ func composeCmd(args []string) int {
 	if err != nil {
 		return fail(err)
 	}
-	var lines, gains []string
-	for _, l := range levels {
-		db := l.at + 20*math.Log10(l.level)
-		if gain := 20 * math.Log10(l.level); gain > 0 { // its fader left at 1, for hands
-			gain = math.Round(min(gain, glicol.GainLimit)*10) / 10
-			gains = append(gains, fmt.Sprintf("// %s gain +%g dB", l.name, gain))
-			db, l.level = l.at+gain, 1
-		}
-		lv := math.Round(l.level*1000) / 1000
-		lines = append(lines, fmt.Sprintf("// %s level %s", l.name, strconv.FormatFloat(lv, 'f', -1, 64)))
-		rep.Chains = append(rep.Chains, composedPart{l.name, parts[l.name].Name, lv, math.Round(db*10) / 10})
-	}
-	lines = append(lines, gains...)
+	lines, chains, _ := faders(levels, parts)
+	rep.Chains = chains
 	if *part == "" {
 		code = withLevels(code, lines)
-	} else { // under the rest of what is said of the part
-		at := strings.LastIndex(code, "\n"+levels[0].name+": ")
-		code = code[:at+1] + strings.Join(lines, "\n") + code[at:]
+	} else {
+		code = aboveChain(code, levels[0].name, lines)
 	}
 	if there && (*part == "" || *over) {
 		if rep.Kept, err = keepBeside(path); err != nil {
@@ -163,6 +151,33 @@ func composeCmd(args []string) int {
 	}
 	fmt.Printf("listen: susynth-glicol hear %s\n", *out)
 	return 0
+}
+
+// faders are the lines that put chains where they should stand, where that
+// is, and how much louder each is made, as a ratio.
+func faders(levels []stand, parts map[string]*plan.Part) (lines []string, chains []composedPart, by map[string]float64) {
+	by = map[string]float64{}
+	var gains []string
+	for _, l := range levels {
+		db, more := l.at+20*math.Log10(l.level), 0.0
+		if gain := 20 * math.Log10(l.level); gain > 0 { // its fader left at 1, for hands
+			more = math.Round(min(gain, glicol.GainLimit)*10) / 10
+			gains = append(gains, fmt.Sprintf("// %s gain +%g dB", l.name, more))
+			db, l.level = l.at+more, 1
+		}
+		lv := math.Round(l.level*1000) / 1000
+		by[l.name] = lv * math.Pow(10, more/20)
+		lines = append(lines, fmt.Sprintf("// %s level %s", l.name, strconv.FormatFloat(lv, 'f', -1, 64)))
+		chains = append(chains, composedPart{l.name, parts[l.name].Name, lv, math.Round(db*10) / 10})
+	}
+	return append(lines, gains...), chains, by
+}
+
+// aboveChain puts lines under the rest of what is said of a chain, just
+// over its code.
+func aboveChain(code, name string, lines []string) string {
+	at := strings.LastIndex(code, "\n"+name+": ")
+	return code[:at+1] + strings.Join(lines, "\n") + code[at:]
 }
 
 var sectionLevel = regexp.MustCompile(`(?m)^// [a-z][a-z0-9_]* level [+-][0-9.]+ dB\n`)

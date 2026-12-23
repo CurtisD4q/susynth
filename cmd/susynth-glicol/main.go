@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"os/signal"
@@ -26,6 +27,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/instruments"
 	"github.com/susynth/susynth-glicol/internal/link"
 	"github.com/susynth/susynth-glicol/internal/live"
+	"github.com/susynth/susynth-glicol/internal/loudness"
 	"github.com/susynth/susynth-glicol/internal/midi"
 	"github.com/susynth/susynth-glicol/internal/packs"
 	"github.com/susynth/susynth-glicol/internal/paths"
@@ -62,6 +64,8 @@ usage:
                                             faders (/midi/note, pad, fader, cc, record, take), and
                                             numbers in the code (/glicol/amp 0.2); -port N for another port
   susynth-glicol plugins [name]             list the CLAP and VST3 plug-ins found, or one's controls
+  susynth-glicol plugins -short [-match WORD] [NAME]
+                                            the same in few words: names alone, or one's presets and controls
   susynth-glicol plugins -json [NAME]       the plug-ins found, or one's controls and presets, as JSON
   susynth-glicol import [-o OUT] song.mid   a set from a MIDI file or a score file (song.score); OUT
                                             may end in .glicol or .score
@@ -102,6 +106,14 @@ usage:
   susynth-glicol hear [-json] set.glicol    listen to a set for whoever cannot: how full each section is and
                                             where its sound sits, notes that clash, parts that hide each other,
                                             what never changes, and what is new since it was last heard
+  susynth-glicol start "a dark drill song"  what an AI agent needs to begin a song, in few words: how to work, how a
+                                            plan is written, what tends to work in its style
+  susynth-glicol part song.plan NAME [FILE] write one part in a single step: FILE's lines (- reads them from
+                                            standard input) go into the plan, the part into the set at its
+                                            level, and what the song is like with it is said. A few seconds,
+                                            as only the new part is played
+  susynth-glicol status song.plan           where a song is: its sections, the parts written and not, what was
+                                            last heard
   susynth-glicol find [-json] WORDS         find a sound by what it is like: "short metallic hit", "deep kick,
                                             not noisy". Every sample here is measured, so it need not be heard;
                                             -like SAMPLE gives those nearest to one, and -n how many
@@ -238,6 +250,12 @@ func main() {
 			os.Exit(hearCmd(args[1:]))
 		case "mcp":
 			os.Exit(mcpCmd(args[1:]))
+		case "part":
+			os.Exit(partCmd(args[1:]))
+		case "start":
+			os.Exit(startCmd(args[1:]))
+		case "status":
+			os.Exit(statusCmd(args[1:]))
 		case "find":
 			os.Exit(findCmd(args[1:]))
 		case "roll":
@@ -340,24 +358,26 @@ func withJS(path, code string) string {
 	return code
 }
 
-func printNotes(path string, ns []live.Note) (errs int) {
+func printNotes(path string, ns []live.Note) (errs int) { return sayNotes(os.Stderr, path, ns) }
+
+func sayNotes(w io.Writer, path string, ns []live.Note) (errs int) {
 	for _, n := range ns {
 		switch n.Kind {
 		case "err":
 			errs++
 			if n.Line > 0 {
-				fmt.Fprintf(os.Stderr, "%s:%d: %s\n", path, n.Line, n.Text)
+				fmt.Fprintf(w, "%s:%d: %s\n", path, n.Line, n.Text)
 			} else {
-				fmt.Fprintf(os.Stderr, "%s: %s\n", path, n.Text)
+				fmt.Fprintf(w, "%s: %s\n", path, n.Text)
 			}
 		case "ask": // the set asks to fetch a sample from a site not yet allowed
 			errs++
-			fmt.Fprintf(os.Stderr, "%s:%d: %s: -fetch lets this command, or say yes when the editor asks\n", path, n.Line, n.Text)
+			fmt.Fprintf(w, "%s:%d: %s: -fetch lets this command, or say yes when the editor asks\n", path, n.Line, n.Text)
 		case "log":
 			if n.Warn { // the render scripts count these: what susynth-glicol could not play
-				fmt.Fprintln(os.Stderr, "warning: "+n.Text)
+				fmt.Fprintln(w, "warning: "+n.Text)
 			} else {
-				fmt.Fprintln(os.Stderr, n.Text)
+				fmt.Fprintln(w, n.Text)
 			}
 		}
 	}
@@ -809,6 +829,12 @@ func renderTo(e *engine.Engine, in, code, out string, secs float64, target *expo
 // renderNoting is renderTo that also gives note every note the chains play,
 // with the sample its block starts on.
 func renderNoting(e *engine.Engine, in, code, out string, secs float64, target *export.Target, note func(int64, []engine.ChainNote)) (rep export.Report, plugs []export.PlugReport, errs int, err error) {
+	return renderSaying(os.Stderr, e, in, code, out, secs, target, note)
+}
+
+// renderSaying is a render that says what it has to on w; with out "" no
+// file is written, and it is only measured.
+func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs float64, target *export.Target, note func(int64, []engine.ChainNote)) (rep export.Report, plugs []export.PlugReport, errs int, err error) {
 	// the set's sound file (song.sound): its lines join the code, and its
 	// mix and plug-in states go over the state file's. A file it names
 	// that the library lacks stops the render: it would not sound as written.
@@ -818,19 +844,19 @@ func renderNoting(e *engine.Engine, in, code, out string, secs float64, target *
 	}
 	if probs, missing := sound.Check(); len(probs) > 0 {
 		for _, p := range probs {
-			fmt.Fprintln(os.Stderr, "susynth-glicol: "+filepath.Base(sound.Path)+":", p)
+			fmt.Fprintln(w, "susynth-glicol: "+filepath.Base(sound.Path)+":", p)
 		}
 		if missing {
 			return rep, nil, 0, errors.New("the sound file names what the library does not have")
 		}
 	}
 	code = sound.Merge(code, glicol.CommentMark)
-	closePlugins := openPlugins(e, paths.Expand(in), glicol.UsesPlugins(code), sound)
+	closePlugins := openPlugins(w, e, paths.Expand(in), glicol.UsesPlugins(code), sound)
 	// the mix saved with the set (song.state): its master mixer, and where
 	// each track's fader, mute and filter are
 	mix, merr := songstate.StartMix(paths.Expand(in))
 	if merr != nil {
-		fmt.Fprintln(os.Stderr, "susynth-glicol: the set's state was not read, so its mix is not used:", merr)
+		fmt.Fprintln(w, "susynth-glicol: the set's state was not read, so its mix is not used:", merr)
 		mix = nil
 	}
 	if mix != nil {
@@ -848,13 +874,18 @@ func renderNoting(e *engine.Engine, in, code, out string, secs float64, target *
 	var ns []live.Note
 	var tags export.Tags // what the set says it is
 	tags.Title, tags.Artist, tags.Album = glicol.TagsOf(code)
+	if out == "" {
+		m := loudness.NewIntegrated()
+		ns, err = live.RenderNotes(e, paths.CacheDir(), code, secs, func(b []float32) error { m.Write(b); return nil }, note)
+		return export.Report{LUFS: m.Integrated()}, closePlugins(), sayNotes(w, in, ns), err
+	}
 	rep, err = export.WriteTagged(paths.Expand(out), target, tags, func(write func([]float32) error) error {
 		var rerr error
 		ns, rerr = live.RenderNotes(e, paths.CacheDir(), code, secs, write, note)
 		return rerr
 	})
 	plugs = closePlugins()
-	if errs = printNotes(in, ns); errs > 0 {
+	if errs = sayNotes(w, in, ns); errs > 0 {
 		os.Remove(paths.Expand(out))
 	}
 	return rep, plugs, errs, err
@@ -1045,7 +1076,7 @@ func view(args []string) int {
 // (no helper beside susynth-glicol, or a system they do not run on yet)
 // Glicol's own sound plays. The caller closes what it returns, which says
 // what each plug-in did.
-func openPlugins(e *engine.Engine, setFile string, wanted bool, sound *soundfile.File) func() []export.PlugReport {
+func openPlugins(w io.Writer, e *engine.Engine, setFile string, wanted bool, sound *soundfile.File) func() []export.PlugReport {
 	if !wanted {
 		return func() []export.PlugReport { return nil }
 	}
@@ -1053,13 +1084,13 @@ func openPlugins(e *engine.Engine, setFile string, wanted bool, sound *soundfile
 	if setFile != "" { // the plug-in sounds saved with the set
 		var err error
 		if saved, _, err = songstate.Plugins(setFile); err != nil {
-			fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
+			fmt.Fprintln(w, "susynth-glicol:", err)
 		}
 	}
 	saved, _ = sound.Saved(saved) // Check has told of any that were not read
-	done, err := export.Plugins(e, saved, func(text string) { fmt.Fprintln(os.Stderr, "susynth-glicol:", text) })
+	done, err := export.Plugins(e, saved, func(text string) { fmt.Fprintln(w, "susynth-glicol:", text) })
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth-glicol: plug-ins cannot run here, so Glicol's own sound plays:", err)
+		fmt.Fprintln(w, "susynth-glicol: plug-ins cannot run here, so Glicol's own sound plays:", err)
 	}
 	return done
 }
@@ -1080,8 +1111,13 @@ func listPlugins(args []string) int {
 	}
 	defer s.Close()
 	asJSON := len(args) > 0 && args[0] == "-json"
-	if asJSON {
+	short := len(args) > 0 && args[0] == "-short"
+	match := ""
+	if asJSON || short {
 		args = args[1:]
+	}
+	if short && len(args) > 1 && args[0] == "-match" {
+		match, args = strings.ToLower(args[1]), args[2:]
 	}
 	if len(args) > 0 {
 		name := strings.Join(args, " ")
@@ -1100,6 +1136,11 @@ func listPlugins(args []string) int {
 		}
 		info, _ := s.Info(name)
 		ps := s.Params(name)
+		if short {
+			presets, _ := s.Presets(name)
+			fmt.Print(shortPlugin(info, ps, presets, match))
+			return 0
+		}
 		if asJSON { // for a script: its controls and its presets
 			presets, _ := s.Presets(name)
 			b, _ := json.MarshalIndent(struct {
@@ -1136,6 +1177,10 @@ func listPlugins(args []string) int {
 	found, err := s.Scan()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth-glicol:", err)
+	}
+	if short {
+		fmt.Print(shortPlugins(found, match))
+		return 0
 	}
 	if asJSON {
 		b, _ := json.MarshalIndent(found, "", "  ")

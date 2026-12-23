@@ -86,3 +86,24 @@ func tasteOf(style string) (t taste, known string) {
 	}
 	return tastes[""], ""
 }
+
+// StyleIn is the style of ours that words name, or are near to; "" where
+// they name none.
+func StyleIn(words string) string {
+	w := strings.Fields(strings.NewReplacer("-", "", "_", "", ",", " ", ".", " ", "&", "and", "'", "").Replace(strings.ToLower(words)))
+	for n := min(3, len(w)); n > 0; n-- { // drum and bass, hip hop
+		for i := 0; i+n <= len(w); i++ {
+			one := strings.Join(w[i:i+n], "")
+			if one == "drumandbass" || one == "drumnbass" {
+				one = "dnb"
+			}
+			if to := near[one]; to != "" {
+				return to
+			}
+			if _, ok := tastes[one]; ok && one != "" {
+				return one
+			}
+		}
+	}
+	return ""
+}

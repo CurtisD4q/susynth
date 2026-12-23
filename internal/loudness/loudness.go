@@ -41,13 +41,18 @@ type Meter struct {
 	// TruePeak is off for a meter that only shows the loudness as it goes
 	// (it costs four times the rest).
 	truePeak bool
+	keeps    bool // every block, for the loudness of all of it
 	hist     [2][2 * taps]float64
 	pos      int
 	peak     float64
 }
 
 // New makes a meter. With truePeak it also finds the true peak.
-func New(truePeak bool) *Meter { return &Meter{truePeak: truePeak} }
+func New(truePeak bool) *Meter { return &Meter{truePeak: truePeak, keeps: truePeak} }
+
+// NewIntegrated makes a meter of the loudness of all it is given, with no
+// true peak, which takes longer to find than all the rest.
+func NewIntegrated() *Meter { return &Meter{keeps: true} }
 
 // between are the filters that give the three points between two samples:
 // a windowed sinc, one row for each quarter of the way.
@@ -110,7 +115,7 @@ func (m *Meter) Write(samples []float32) {
 				m.blocks = append(m.blocks, b/inBlock)
 			}
 			// a meter that only shows the loudness as it goes keeps what it shows
-			if !m.truePeak && len(m.steps) > 2*inShort {
+			if !m.keeps && len(m.steps) > 2*inShort {
 				m.steps = append(m.steps[:0], m.steps[len(m.steps)-inShort:]...)
 				m.blocks = m.blocks[:0]
 			}

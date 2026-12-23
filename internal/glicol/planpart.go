@@ -175,9 +175,9 @@ func (w *planWriter) drummed(lines []string, s played) bool {
 	return false
 }
 
-// without is the set's lines but those that are of the chains named alone:
-// their code, what is said of each, and the patterns only they play.
-func (s *Set) without(chains map[string]bool) []string {
+// dropped are the lines that are of the chains named alone: their code,
+// what is said of each, and the patterns only they play.
+func (s *Set) dropped(chains map[string]bool) map[int]bool {
 	drop := map[int]bool{}
 	for _, c := range s.Chains {
 		if chains[c.Name] {
@@ -185,9 +185,6 @@ func (s *Set) without(chains map[string]bool) []string {
 				drop[n] = true
 			}
 		}
-	}
-	if len(chains) == 0 {
-		return slices.Clone(s.Lines)
 	}
 	used, others := map[string]bool{}, map[string]bool{}
 	for _, r := range s.Score.Rules {
@@ -210,6 +207,15 @@ func (s *Set) without(chains map[string]bool) []string {
 			drop[i+1] = true
 		}
 	}
+	return drop
+}
+
+// without is the set's lines but the ones dropped with the chains named.
+func (s *Set) without(chains map[string]bool) []string {
+	if len(chains) == 0 {
+		return slices.Clone(s.Lines)
+	}
+	drop := s.dropped(chains)
 	var out []string
 	for i, l := range s.Lines {
 		if drop[i+1] {

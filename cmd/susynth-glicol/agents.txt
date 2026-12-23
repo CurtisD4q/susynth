@@ -13,6 +13,8 @@ Neither is finished before the other. Change whichever is wrong.
   susynth-glicol plan format     how a plan is written       plan words   what each word sets
   susynth-glicol guide           everything a set can say, the level each job sits at
   susynth-glicol find glassy ringing, not noisy      sounds here, measured, best fit first
+  susynth-glicol start "the idea"                    the short of all this, for one song
+  susynth-glicol status song.plan                    where a song is, if you lose your place
 Over MCP each of these is a tool of the same name (find is find_sound, guide has
 topics), and files are named in the songs folder. Every command takes -json. Every
 mistake is said with its line and its fix.
@@ -35,17 +37,18 @@ of it, usually a few things, to suit the style. What it chose is not a flaw to w
 around: ask what song would have it on purpose, and write that song.
 
 Then one part at a time, whichever the song is about first:
-  a. Say the part in the plan (its sound, range, rhythm, notes, length).
-  b. susynth-glicol compose -part bass song.plan      only its lines are written
-     or write its lines in song.glicol yourself: anything a set can say, you can say,
-     and much of it no plan can (moves, lfos, ducks, takes, plug-ins, your own nodes).
-  c. susynth-glicol hear song.glicol                  (-section hook is quicker)
-     What is new since last time, how full each section is and where its sound sits,
+  a. Say the part: its sound, range, rhythm, notes, length, as lines of a plan.
+  b. susynth-glicol part song.plan bass lines.txt     (- reads them from standard input)
+     It writes them into the plan, and the part into the set at its level, and leaves the
+     rest alone. Or write its lines in song.glicol yourself: anything a set can say, you
+     can say, and much of it no plan can (moves, lfos, ducks, takes, plug-ins, your own
+     nodes). Then susynth-glicol hear song.glicol.
+  c. Read what it says: how full each section is and where its sound sits, what is new,
      what clashes, hides, crowds or never changes, each with its line.
   d. Answer what you heard, in the plan or in the code, before the next part. The next
      part should be a reply to the ones that are there: to their gaps, their range,
      their rhythm. If it could have been written without them, it is not done.
-Go back. A part that was right alone can be wrong now: compose -part bass -over, or edit
+Go back. A part that was right alone can be wrong now: say it again with part, or edit
 it, or take it out. When the song wants to go somewhere the plan does not, change the
 plan. Writing the whole set at once and mending it afterwards makes worse songs.
 
