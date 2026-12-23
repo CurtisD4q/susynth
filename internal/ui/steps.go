@@ -276,7 +276,7 @@ func (a *App) stepKey(k key, t engine.TrackView, page bool) {
 		if beats == 0 {
 			beats = 0.25
 		}
-		beats = math.Max(glicol.MinLen, math.Min(8, beats*map[bool]float64{true: 2, false: 0.5}[k.r == '.']))
+		beats = math.Max(songmodel.MinLen, math.Min(8, beats*map[bool]float64{true: 2, false: 0.5}[k.r == '.']))
 		about(velWord+" "+num(beats), "length")
 	case isRune("g"):
 		if c.Note == 0 {

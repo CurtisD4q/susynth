@@ -46,20 +46,20 @@ func (a *App) writeGroove(typed string) {
 	}
 	sw, unit, _ := strings.Cut(f[0], "/")
 	swing, err := songmodel.Number(sw)
-	if err != nil || swing < glicol.MinSwing || swing > glicol.MaxSwing || (unit != "" && unit != "8" && unit != "16") {
-		a.say(fmt.Sprintf("swing is from %d (straight) to %d, as 58, or 58/16 for sixteenths", glicol.MinSwing, glicol.MaxSwing), true)
+	if err != nil || swing < songmodel.MinSwing || swing > songmodel.MaxSwing || (unit != "" && unit != "8" && unit != "16") {
+		a.say(fmt.Sprintf("swing is from %d (straight) to %d, as 58, or 58/16 for sixteenths", songmodel.MinSwing, songmodel.MaxSwing), true)
 		return
 	}
 	human, level := 0.0, 0.0
 	if len(f) > 1 {
-		if human, err = songmodel.Number(f[1]); err != nil || human < 0 || human > glicol.MaxHumanise {
-			a.say(fmt.Sprintf("humanise is from 0 to %d ms", glicol.MaxHumanise), true)
+		if human, err = songmodel.Number(f[1]); err != nil || human < 0 || human > songmodel.MaxHumanise {
+			a.say(fmt.Sprintf("humanise is from 0 to %d ms", songmodel.MaxHumanise), true)
 			return
 		}
 	}
 	if len(f) > 2 {
-		if level, err = songmodel.Number(f[2]); err != nil || level < 0 || level > glicol.MaxHumaniseLevel {
-			a.say(fmt.Sprintf("a humanised note is up to 0 to %d%% quieter", glicol.MaxHumaniseLevel), true)
+		if level, err = songmodel.Number(f[2]); err != nil || level < 0 || level > songmodel.MaxHumaniseLevel {
+			a.say(fmt.Sprintf("a humanised note is up to 0 to %d%% quieter", songmodel.MaxHumaniseLevel), true)
 			return
 		}
 	}
@@ -69,7 +69,7 @@ func (a *App) writeGroove(typed string) {
 	}
 	// a chain says 50 to be straight in a set that swings; the set says nothing
 	swingText, humanText := "", ""
-	if swing > glicol.MinSwing || chain != "" {
+	if swing > songmodel.MinSwing || chain != "" {
 		swingText = of + "swing " + grooveNum(swing)
 		if unit == "16" {
 			swingText += " 16"
@@ -81,9 +81,9 @@ func (a *App) writeGroove(typed string) {
 			humanText += " level " + grooveNum(level)
 		}
 	}
-	r.Comment(glicol.KindSwing, chain, swingText)
+	r.Comment(songmodel.KindSwing, chain, swingText)
 	if len(f) > 1 || chain == "" {
-		r.Comment(glicol.KindHumanise, chain, humanText)
+		r.Comment(songmodel.KindHumanise, chain, humanText)
 	}
 	a.rewrite("", r)
 	what := "the set"
@@ -178,16 +178,16 @@ func (a *App) writeNote(typed string) {
 	if vel != "" {
 		vel = chain + " vel " + vel
 	}
-	r.Comment(glicol.KindVel, chain, vel)
+	r.Comment(songmodel.KindVel, chain, vel)
 	if len(f) == 2 {
-		length, ok := pattern(set.Lens[chain], f[1], glicol.MinLen, glicol.MaxLen, 1, fmt.Sprintf("a length is from 1/64 of a beat to %d beats, or - for as it is", glicol.MaxLen))
+		length, ok := pattern(set.Lens[chain], f[1], songmodel.MinLen, songmodel.MaxLen, 1, fmt.Sprintf("a length is from 1/64 of a beat to %d beats, or - for as it is", songmodel.MaxLen))
 		if !ok {
 			return
 		}
 		if length != "" {
 			length = chain + " len " + length
 		}
-		r.Comment(glicol.KindLen, chain, length)
+		r.Comment(songmodel.KindLen, chain, length)
 	}
 	a.rewrite("", r)
 	msg := fmt.Sprintf("note %d of %s: level %s", i+1, chain, f[0])

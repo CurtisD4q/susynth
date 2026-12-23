@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"strings"
+
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
@@ -15,3 +17,10 @@ func (a *App) language() lang.Reader { return glicol.Lang }
 // song is the set the editor has, as the song model knows it in any
 // language: its lines, its parts and the song its comments make.
 func (a *App) song() *songmodel.Set { return songmodel.For(a.language(), a.ed.Text()) }
+
+// rewritingSong begins a change to the set as the editor has it, for a
+// command that writes what the song model knows: a line about the song, a
+// section, a move. It is given to rewrite, as rewriting's is.
+func (a *App) rewritingSong() *songmodel.Rewrite {
+	return songmodel.For(a.language(), strings.Join(a.ed.Lines(), "\n")).Rewrite()
+}

@@ -50,3 +50,27 @@ func TestSetOfAnotherLanguage(t *testing.T) {
 		t.Errorf("a swing comment gives:\n%s", got)
 	}
 }
+
+// What a set says of its whole song is gathered, and written, in any
+// language's comments.
+func TestSongLookOfAnotherLanguage(t *testing.T) {
+	code := "# bpm 100\n# time 3/4\n# section verse 8 bars: all\n# chords C Am\n# verse drummer rock\ntempo 100\ntune: 60 _ 62\n"
+	set := SetOf(code, langtest.Taps.Read(code), langtest.Taps.Describe(), nil)
+	l := set.SongLook()
+	if l.Tempo != 100 || l.TempoLine != 1 || l.Num != 3 || l.TimeLine != 2 || len(l.Sections) != 1 {
+		t.Errorf("look %+v", l)
+	}
+	if ChordsOf(l.Chords[""]) != "C Am" || l.Drummer["verse"] == nil || l.Drummer[""] != nil {
+		t.Errorf("chords %+v, drummer %+v", l.Chords, l.Drummer)
+	}
+	r := set.Rewrite()
+	r.PutTop(l.TempoLine, "bpm 120")
+	if !strings.HasPrefix(r.Text(), "# bpm 120\n# time 3/4\n") {
+		t.Errorf("a new tempo gives:\n%s", r.Text())
+	}
+	r = set.Rewrite()
+	r.PutTop(0, ChordsText("verse", "Dm G"))
+	if !strings.Contains(r.Text(), "# verse drummer rock\n# verse chords Dm G\ntempo 100\n") {
+		t.Errorf("a new chords line gives:\n%s", r.Text())
+	}
+}
