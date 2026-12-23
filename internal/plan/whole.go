@@ -320,7 +320,7 @@ func (r *reader) oneSection(s *Section, used, missing map[string]bool) {
 	}
 	if len(s.Chords) > 0 {
 		if n := chordBars(s.Chords); n > 0 && s.Bars%n != 0 {
-			r.note(s.Line, "leave it if it is meant", "section %s is %d bars and its chords last %d, so they are cut short at its end", s.Name, s.Bars, n)
+			r.note(s.Line, "leave it if it is meant", "the chords of section %s last %d bars, and it has %d: they are cut short at its end", s.Name, n, s.Bars)
 		}
 	}
 	drummer := s.Drummer

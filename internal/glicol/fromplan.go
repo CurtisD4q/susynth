@@ -65,6 +65,9 @@ func plainly(s string) string {
 
 func (w *planWriter) set() (string, error) {
 	w.head()
+	if p := w.p; p.Drummer != "" {
+		w.say("drummer %s", p.Drummer)
+	}
 	song := w.playings()
 	w.split(song)
 	w.lines = append(w.lines, "")
@@ -75,7 +78,7 @@ func (w *planWriter) set() (string, error) {
 				in = append(in, c.name)
 			}
 		}
-		w.say("section %s %d bars: %s", s.as, s.Bars, strings.Join(in, " "))
+		w.say("section %s %s: %s", s.as, barsSaid(s.Bars), strings.Join(in, " "))
 	}
 	for _, s := range song {
 		if s.Level != nil && *s.Level != 0 {

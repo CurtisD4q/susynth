@@ -99,11 +99,20 @@ func AddPart(code string, p *plan.Plan, name string, over bool) (string, map[str
 		chains = append(chains, text)
 		parts[c.name] = c.part
 	}
-	for _, s := range song { // a drummer the plan has and the set does not say
-		if w.p.Drummed(s.Section, name) && !w.drummed(lines, s) {
-			return "", nil, fmt.Errorf("part %s leaves section %s to the drummer, and the set has none: write its line, // drummer %s", name, s.as, w.p.DrummerOf(s.Section))
+	// a drummer comes with the first part he plays: his line in a set with
+	// no drum in it is a mistake
+	var drummers []string
+	for _, s := range song {
+		if !w.p.Drummed(s.Section, name) || !slices.Contains(s.Parts, name) || w.drummed(append(slices.Clone(lines), drummers...), s) {
+			continue
 		}
+		l := "// drummer " + w.p.Drummer
+		if s.Drummer != "" {
+			l = "// " + s.as + " drummer " + s.Drummer
+		}
+		drummers = append(drummers, l)
 	}
+	w.lines = append(drummers, w.lines...)
 	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
 		lines = lines[:len(lines)-1]
 	}
@@ -135,9 +144,6 @@ func (w *planWriter) head() {
 	if p.Loudness != 0 {
 		w.say("master %s lufs", num(p.Loudness))
 	}
-	if p.Drummer != "" {
-		w.say("drummer %s", p.Drummer)
-	}
 }
 
 // agree says where a plan and a set are of different songs, which nobody
@@ -162,7 +168,7 @@ func agree(set *Set, p *plan.Plan) error {
 // drummed reports whether lines have a drummer for a section.
 func (w *planWriter) drummed(lines []string, s played) bool {
 	for _, r := range score.Read(score.Comments(lines, CommentMark)) {
-		if r.Kind == score.KindDrummer && r.Err == "" && (len(r.Sections) == 0 || slices.Contains(r.Sections, s.as)) {
+		if r.Kind == score.KindDrummer && r.Err == "" && (len(r.Sections) == 0 && s.Drummer == "" || slices.Contains(r.Sections, s.as)) {
 			return true
 		}
 	}
@@ -227,11 +233,22 @@ var (
 // in those it plays in and out of the rest.
 func (w *planWriter) sections(lines []string, song []played, mine map[string]bool) ([]string, error) {
 	set := Parse(strings.Join(lines, "\n"))
-	at := 0
-	for _, s := range set.Song.Sections {
-		at = max(at, s.Line, s.TempoLine, s.KeyLine, s.LevelLine)
+	type block struct {
+		at    int // the line it goes after
+		lines []string
 	}
-	var added []string
+	var added []block
+	// where a section new to the set goes: after the one before it in the
+	// song, or before the first there is; in a set with none, under what is
+	// said of the whole song
+	after := 0
+	if n := len(set.Song.Sections); n == 0 {
+		for after < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[after]), CommentMark) {
+			after++
+		}
+	} else {
+		after = set.Song.Sections[0].Line - 1
+	}
 	for _, s := range song {
 		var ours []string
 		for _, c := range w.chains {
@@ -244,16 +261,14 @@ func (w *planWriter) sections(lines []string, song []played, mine map[string]boo
 			if len(ours) == 0 {
 				continue // it comes when one of its parts does
 			}
-			added = append(added, fmt.Sprintf("// section %s %d bars: %s", s.as, s.Bars, strings.Join(ours, " ")))
+			b := []string{fmt.Sprintf("// section %s %s: %s", s.as, barsSaid(s.Bars), strings.Join(ours, " "))}
 			if s.Level != nil && *s.Level != 0 {
-				added = append(added, fmt.Sprintf("// %s level %+g dB", s.as, *s.Level))
+				b = append(b, fmt.Sprintf("// %s level %+g dB", s.as, *s.Level))
 			}
 			if len(s.Chords) > 0 {
-				added = append(added, fmt.Sprintf("// %s chords %s", s.as, strings.Join(s.Chords, " ")))
+				b = append(b, fmt.Sprintf("// %s chords %s", s.as, strings.Join(s.Chords, " ")))
 			}
-			if s.Drummer != "" {
-				added = append(added, fmt.Sprintf("// %s drummer %s", s.as, s.Drummer))
-			}
+			added = append(added, block{after, b})
 			continue
 		}
 		sec := set.Song.Sections[i]
@@ -269,16 +284,26 @@ func (w *planWriter) sections(lines []string, song []played, mine map[string]boo
 		if len(names) == 0 {
 			names = []string{"all"}
 		}
-		lines[sec.Line-1] = fmt.Sprintf("// section %s %d bars: %s", sec.Name, sec.Bars, strings.Join(names, " "))
-	}
-	if len(added) == 0 {
-		return lines, nil
-	}
-	if at == 0 { // the first: under what is said of the whole song
-		for at < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[at]), CommentMark) {
-			at++
+		lines[sec.Line-1] = fmt.Sprintf("// section %s %s: %s", sec.Name, barsSaid(sec.Bars), strings.Join(names, " "))
+		// the lines under it that are about it are its own
+		after = sec.Line
+		for after < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[after]), CommentMark+" "+sec.Name+" ") {
+			after++
 		}
-		added = append([]string{""}, added...)
 	}
-	return slices.Insert(lines, at, added...), nil
+	for i := len(added) - 1; i >= 0; i-- { // from the last, so the lines before stay where they are
+		b := added[i]
+		if len(set.Song.Sections) == 0 && i == 0 {
+			b.lines = append([]string{""}, b.lines...)
+		}
+		lines = slices.Insert(lines, b.at, b.lines...)
+	}
+	return lines, nil
+}
+
+func barsSaid(n int) string {
+	if n == 1 {
+		return "1 bar"
+	}
+	return fmt.Sprintf("%d bars", n)
 }

@@ -65,7 +65,7 @@ func TestCompose(t *testing.T) {
 	}
 	set := read(out)
 	for _, want := range []string{"// bpm 140\n", "// a level -12 dB\n", "// bass plays tone sine attack 5\n", "// bass through filter low_cut 25 high_cut 200\n",
-		"// section b 1 bars: bass_b kick lead\n", "bass_b: seq", ">> sawsynth 0.005 0.2", `>> sp \808bd`, "// kick through distortion distort 0.6\n",
+		"// section b 1 bar: bass_b kick lead\n", "bass_b: seq", ">> sawsynth 0.005 0.2", `>> sp \808bd`, "// kick through distortion distort 0.6\n",
 		"// lead plays tone bell attack 2 decay 1200\n", "// lead through pan pan -0.3\n", "// lead through echo phase 0.5 decay 3 mix 0.1\n", "// bus room70 reverb room 0.7\n"} {
 		if !strings.Contains(set, want) {
 			t.Errorf("no %q in\n%s", want, set)

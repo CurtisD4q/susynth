@@ -63,3 +63,33 @@ func TestAPartLeavesTheRestAlone(t *testing.T) {
 		}
 	}
 }
+
+// A section that no part was in until now goes where the song has it, and
+// not at the end.
+func TestASectionComesInItsPlace(t *testing.T) {
+	text := "tempo: 120\nkey: C major\norder: a b c b\n"
+	for _, x := range []string{"a 1 bar\nparts: one", "b 1 bar\nparts: two\nlevel: -3 dB", "c 1 bar\nparts: one"} {
+		text += "section " + x + "\nchords: C\n"
+	}
+	for _, x := range []string{"one", "two"} {
+		text += "part " + x + "\njob: bass\nsound: saw, warm, decay 200 ms\nrange: C2 to C3\nrhythm: R\n"
+	}
+	p, problems := plan.Read(text)
+	if len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	code := ""
+	for _, n := range []string{"one", "two"} {
+		var err error
+		if code, _, err = AddPart(code, p, n, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got []string
+	for _, s := range SongOf(code).Sections {
+		got = append(got, s.Name)
+	}
+	if strings.Join(got, " ") != "a b c b2" {
+		t.Errorf("%v in\n%s", got, code)
+	}
+}

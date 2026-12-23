@@ -48,6 +48,16 @@ func heardAsPlanned(t *testing.T, text string, grown bool) {
 				}
 			}
 		}
+		var was, is []string
+		for _, x := range glicol.SongOf(again).Sections {
+			was = append(was, x.Name)
+		}
+		for _, x := range glicol.SongOf(code).Sections {
+			is = append(is, x.Name)
+		}
+		if strings.Join(was, " ") != strings.Join(is, " ") {
+			t.Fatalf("grown, the sections are %v, and %v whole", is, was)
+		}
 		// one of them written again, over itself
 		if _, _, err := glicol.AddPart(code, p, p.Parts[0].Name, false); err == nil {
 			t.Fatal("a part is written over unasked")
@@ -190,6 +200,9 @@ func randomPlan(r *rand.Rand) string {
 	for _, s := range []string{"a", "b"} {
 		bars := 2 + r.IntN(4)
 		fmt.Fprintf(&b, "section %s %d bars\nparts: bass keys lead arp kick hat perc\nchords: %s\n", s, bars, chords())
+		if r.IntN(3) == 0 {
+			fmt.Fprintf(&b, "drummer: %s\n", pick("garage", "dnb, busy 80%"))
+		}
 		switch r.IntN(3) {
 		case 0:
 			fmt.Fprintf(&b, "enter: keys bar 2, hat bar %d\n", 2+r.IntN(bars-1))
