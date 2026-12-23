@@ -50,6 +50,7 @@ func TestAnAgentsTools(t *testing.T) {
 	const text = "idea: rain\nstyle: lofi\ntempo: 76\nkey: D minor\nsection rain 2 bars\n  parts: kick\npart kick\n  sound: 808 kick\n  rhythm: x _ _ _ x _ _ _\n"
 	do("guide", false, "FOR AN AGENT", a{})
 	do("guide", false, "THE RULES", a{"topic": "plan"})
+	do("guide", false, "FIVE STEPS", a{"topic": "mixing"})
 	do("words", false, "glassy", a{"word": "glassy"})
 	do("find_sound", false, "sample 808bd", a{"want": "deep short kick"})
 	do("songs", false, "nothing yet", a{})

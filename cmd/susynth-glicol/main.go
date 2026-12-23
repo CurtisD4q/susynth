@@ -122,6 +122,7 @@ usage:
                                             and can neither leave it nor let a set download anything
   susynth-glicol guide                      how to make a song from a shell: the steps, the lines a set
                                             can have, the level each part sits at, and what trips people up
+  susynth-glicol guide mixing               a clear mix in five steps, for a beginner: lines and start values
   susynth-glicol guide agents               what an AI agent needs to know before it makes a song: read first
   susynth-glicol instruments                list free SFZ instruments that can be downloaded
   susynth-glicol instruments install NAME   download one (piano, rhodes, bass, bowed-bass, drums, or all)
@@ -266,6 +267,10 @@ func main() {
 			if len(args) > 1 && args[1] == "agents" {
 				fmt.Print(agentsText)
 				os.Exit(0)
+			}
+			if len(args) == 2 && args[1] == "mixing" {
+				fmt.Print(mixingText)
+				return
 			}
 			fmt.Print(guideText)
 			os.Exit(0)

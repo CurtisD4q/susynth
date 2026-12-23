@@ -1,0 +1,40 @@
+MIXING, IN FIVE STEPS
+Numbers to start from, and not rules. Do them in order, one change at a time, and stop when
+nothing is in the way. Put each line in the set above the chain it names, with your own
+chain's name in it.
+
+1. LEAVE ROOM. Balance by turning things down, never up.
+     // keys level 0.5                              half as loud
+   part and compose have already put every part at a level that suits its job. The drums or
+   the voice are the loudest thing; the rest sits under them. Do not make a mix loud part by
+   part: say how loud the song is in one line, and the render does it at the end.
+     // master -14 lufs                            finished; -20 leaves room for a voice
+
+2. ONE OWNER FOR EACH RANGE. Two sounds in the same place hide each other.
+     under 120 Hz     kick and bass                120-500 Hz    body, and mud
+     500 Hz-2 kHz     tunes, chords, a voice       2 kHz and up  hats, snap, air
+   hear says crowded or hidden when two share one. Choose which of them matters more there
+   and cut the other by about 3 dB. An eq step of 0.1 is 1.5 dB.
+     // keys through eq mid -0.2 mid_freq 1000
+
+3. KICK AND BASS TAKE TURNS. hear says lows when they collide.
+     // bass ducks under kick 0.4 release 0.1      the bass dips 4 dB for each kick
+   0.3 is 3 dB and 0.5 is 6. It should be back up before the next kick.
+
+4. CLEAR THE MUD. If it sounds boxy or muffled, look between 200 and 500 Hz.
+     // keys through filter low_cut 120            for all but the kick and the bass
+     // keys through eq mid -0.2 mid_freq 300      then a little out of the chords and pads
+   A little from several parts is better than a lot from one.
+
+5. KEEP THE PUNCH. Only if the drums jump about in level: a drum's first instant is its
+   punch, so let it by, and hold what comes after.
+     // kick through compressor threshold 0.2 slope_above 0.25 clamp_time 0.02 relax_time 0.08
+   clamp_time is its attack in seconds: near 0 flattens the hit. slope_above 0.25 is 4 to 1.
+   A lower threshold holds more.
+
+Compare before and after at the same loudness, as the louder one always seems better: keep
+the master line the same in both. Then trust your ears, or if you have none, hear.
+
+More than one effect on a chain is one line for each, in order.
+The five problems are those of Blue Turtle Audio's free guide "Stop Guessing. Start Mixing."
+(blueturtleaudio.com), in this program's own terms and values.

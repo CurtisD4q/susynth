@@ -7,6 +7,11 @@ import _ "embed"
 //go:embed agents.txt
 var agentsText string
 
+// mixingText is what susynth-glicol guide mixing prints.
+//
+//go:embed mixing.txt
+var mixingText string
+
 // guideText is what susynth-glicol guide prints: how to make a song from a
 // shell, start to finish. It is the notes that everyone who made songs
 // this way ended up writing for themselves, kept here so they are written
@@ -23,6 +28,7 @@ FROM AN IDEA
   susynth-glicol roll -w song.plan        chance chooses some of what the plan leaves open
   susynth-glicol hear song.glicol         what it sounds like, in facts: clashes, crowding, loops
   susynth-glicol guide agents             all of this for an AI agent, turn by turn
+  susynth-glicol guide mixing             a clear mix in five steps, for a beginner
 
 THE STEPS
   1. Write the set: comments at the top say the song, chains below make the sound.

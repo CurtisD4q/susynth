@@ -179,12 +179,14 @@ func (d *songDir) tools() []mcp.Tool {
 				}
 				return d.runWith(ctx, str(a, "lines"), "part", "--", at, str(a, "part"), "-")
 			}},
-		{Name: "guide", Does: "More than start says. topic agents is all the advice, for every style. topic plan is how a plan is written; topic set is every line a set can have.",
-			Args: []mcp.Arg{{Name: "topic", Type: "string", OneOf: []string{"agents", "plan", "set"}, Does: "agents if not said"}},
+		{Name: "guide", Does: "More than start says. topic agents is all the advice, for every style. topic plan is how a plan is written; topic set is every line a set can have; topic mixing is five steps to a clear mix.",
+			Args: []mcp.Arg{{Name: "topic", Type: "string", OneOf: []string{"agents", "plan", "set", "mixing"}, Does: "agents if not said"}},
 			Run: func(ctx context.Context, a args) (string, bool) {
 				switch str(a, "topic") {
 				case "plan":
 					return d.run(ctx, "plan", "format")
+				case "mixing":
+					return d.run(ctx, "guide", "mixing")
 				case "set":
 					return d.run(ctx, "guide")
 				}

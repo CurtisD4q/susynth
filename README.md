@@ -549,6 +549,10 @@ nowhere else. What was there is not written over unless the agent says so, and a
 kept beside the new one. It cannot allow a set to download from the web: only you can, in the editor.
 It speaks the protocol of July 2026 and those before it.
 
+**A clear mix, for a beginner.** `susynth-glicol guide mixing` is five steps with the lines to write
+and values to start from: leave room, one owner for each range, kick and bass take turns, clear the
+mud, keep the punch.
+
 **For AI agents.** `susynth-glicol guide agents` is what one should read before it makes a song:
 the tools, how to build the song and its code together a part at a time, what trips agents up, and
 what tends to work in each style. `AGENTS.md` sends them to it.
