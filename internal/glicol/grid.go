@@ -219,8 +219,8 @@ func (r *Rewrite) NoteMoved(chain string, k, n int, added bool) {
 	s := r.set
 	for _, kind := range []Kind{KindVel, KindLen} {
 		for _, c := range s.Said(kind) {
-			words := strings.Fields(c.m[2])
-			if c.m[1] != chain || len(words) != n || k > len(words) {
+			words := strings.Fields(c.Fields[2])
+			if c.Fields[1] != chain || len(words) != n || k > len(words) {
 				continue
 			}
 			if added {

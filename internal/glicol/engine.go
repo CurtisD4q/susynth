@@ -22,7 +22,11 @@ import (
 // one it is DefaultVersion, the release glicol.org runs.
 //
 // One line may say both: // glicol: 0.13.4 fixed
-var engineLine = regexp.MustCompile(`^[ \t]*//[ \t]*glicol:[ \t]*(.*?)[ \t]*$`)
+var engineLine = regexp.MustCompile(`^glicol:[ \t]*(.*?)[ \t]*$`)
+
+// engineFields are what follows glicol: in a comment that is an engine
+// line; nil for any other.
+func engineFields(text string) []string { return engineLine.FindStringSubmatch(text) }
 
 // DefaultVersion is the Glicol that plays a set that names none: the
 // release glicol.org runs, with the changes glicol/vendor/PATCHES.md lists.
@@ -36,7 +40,7 @@ var Versions = []string{DefaultVersion, "0.13.5"}
 // with its line (from 1).
 func (s *Set) engineWords() (words []string, lines []int) {
 	for _, c := range s.Said(KindEngine) {
-		for _, w := range strings.FieldsFunc(c.m[1], func(r rune) bool { return r == ' ' || r == '\t' || r == ',' }) {
+		for _, w := range strings.FieldsFunc(c.Fields[1], func(r rune) bool { return r == ' ' || r == '\t' || r == ',' }) {
 			words = append(words, strings.ToLower(strings.TrimPrefix(strings.ToLower(w), "v")))
 			lines = append(lines, c.Line)
 		}

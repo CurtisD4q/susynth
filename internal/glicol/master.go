@@ -45,12 +45,6 @@ func readMaster(c Comment) (m Mastering, why string) {
 	return songmodel.ReadMaster(score.Line{No: c.Line, Text: c.Text}, CommentMark)
 }
 
-// readMaster takes the last master comment that can be done, as the last
-// // bpm is the tempo.
-func (s *Set) readMaster() {
-	s.Master, _ = songmodel.Master(commentLines(s.Said(KindMaster)), CommentMark)
-}
-
 func (s *Set) masterMistakes() []Mistake {
 	_, wrong := songmodel.Master(commentLines(s.Said(KindMaster)), CommentMark)
 	var out []Mistake

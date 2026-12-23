@@ -207,7 +207,7 @@ func (r *Rewrite) Delete(n int) {
 func (r *Rewrite) Comment(kind Kind, chain, text string) {
 	var have []Comment
 	for _, c := range r.set.Said(kind) {
-		if c.m[1] == chain {
+		if c.Fields[1] == chain {
 			have = append(have, c)
 		}
 	}

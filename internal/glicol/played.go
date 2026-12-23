@@ -281,8 +281,8 @@ func (s *Set) notesNow(p playedChain) string {
 func (s *Set) said(kind Kind, name string) string {
 	out := ""
 	for _, c := range s.Said(kind) {
-		if c.m[1] == name {
-			out = c.m[2]
+		if c.Fields[1] == name {
+			out = c.Fields[2]
 		}
 	}
 	return out

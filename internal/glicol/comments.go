@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/score"
@@ -21,71 +20,44 @@ const CommentMark = "//"
 // its line in commentKinds, and every reader of it asks Set.Said.
 
 // Kind is what a comment says.
-type Kind string
+type Kind = songmodel.Kind
 
-// The kinds of comment, each with the file that says how it is written.
+// The kinds of comment: the song model's, and Glicol's own engine line.
 const (
-	KindBPM        Kind = "bpm"         // text.go
-	KindBPMLink    Kind = "bpm link"    // control.go
-	KindLinkBPM    Kind = "link bpm"    // control.go
-	KindTime       Kind = "time"        // text.go
-	KindEngine     Kind = "glicol"      // engine.go
-	KindSection    Kind = "section"     // song.go
-	KindSongRepeat Kind = "song repeat" // song.go
-	KindBus        Kind = "bus"         // mixing.go
-	KindSend       Kind = "sends"       // mixing.go
-	KindDuck       Kind = "ducks"       // mixing.go
-	KindPlug       Kind = "plug-in"     // plugs.go: plays, through
-	KindPlugSet    Kind = "set"         // plugs.go
-	KindMove       Kind = "move"        // moves.go
-	KindRecord     Kind = "record"      // takes.go
-	KindFit        Kind = "fit"         // takes.go
-	KindMidi       Kind = "midi"        // control.go
-	KindMaster     Kind = "master"      // master.go
-	KindSwing      Kind = "swing"       // groove.go
-	KindHumanise   Kind = "humanise"    // groove.go
-	KindVel        Kind = "vel"         // groove.go
-	KindLen        Kind = "len"         // groove.go
-	KindSecTempo   Kind = "sectempo"    // song.go
-	KindMidiPlay   Kind = "midiplay"    // control.go
-	KindTag        Kind = "tag"         // master.go
-	KindSecKey     Kind = "seckey"      // song.go
-	KindSecLevel   Kind = "seclevel"    // song.go
-	KindLevel      Kind = "level"       // moves.go
-	KindLFO        Kind = "lfo"         // lfo.go
-	KindGain       Kind = "gain"        // gain.go
-	KindScore      Kind = "score"       // scored.go: chords, follows, arp, strum, pattern, in, sings, drummer
+	KindBPM             = songmodel.KindBPM
+	KindBPMLink         = songmodel.KindBPMLink
+	KindLinkBPM         = songmodel.KindLinkBPM
+	KindTime            = songmodel.KindTime
+	KindEngine     Kind = "glicol" // engine.go
+	KindSection         = songmodel.KindSection
+	KindSongRepeat      = songmodel.KindSongRepeat
+	KindBus             = songmodel.KindBus
+	KindSend            = songmodel.KindSend
+	KindDuck            = songmodel.KindDuck
+	KindPlug            = songmodel.KindPlug
+	KindPlugSet         = songmodel.KindPlugSet
+	KindMove            = songmodel.KindMove
+	KindRecord          = songmodel.KindRecord
+	KindFit             = songmodel.KindFit
+	KindMidi            = songmodel.KindMidi
+	KindMaster          = songmodel.KindMaster
+	KindSwing           = songmodel.KindSwing
+	KindHumanise        = songmodel.KindHumanise
+	KindVel             = songmodel.KindVel
+	KindLen             = songmodel.KindLen
+	KindSecTempo        = songmodel.KindSecTempo
+	KindMidiPlay        = songmodel.KindMidiPlay
+	KindTag             = songmodel.KindTag
+	KindSecKey          = songmodel.KindSecKey
+	KindSecLevel        = songmodel.KindSecLevel
+	KindLevel           = songmodel.KindLevel
+	KindLFO             = songmodel.KindLFO
+	KindGain            = songmodel.KindGain
+	KindScore           = songmodel.KindScore
 )
 
 // Comment is one whole-line comment.
-type Comment struct {
-	Line int    // from 1
-	Kind Kind   // "" for one that says nothing to the program
-	Text string // the comment, after its //
-	m    []string
-}
-
-// A kind is known by its line's pattern, read as "// " and the comment; or,
-// for a kind internal/songmodel reads, by asking it of the comment alone.
-type commentKind struct {
-	kind Kind
-	re   *regexp.Regexp
-	find func(text string) []string
-}
-
-// says reports whether line, a comment as "// " and its text, is of the
-// kind, and what its pattern found in it: the chain it names first, where
-// it names one, which readers of every kind go by.
-func (k commentKind) says(line string) (m []string, ok bool) {
-	if k.re != nil {
-		m = k.re.FindStringSubmatch(line)
-		return m, m != nil
-	}
-	if text, ok := commentOf(line); ok {
-		m = k.find(text)
-	}
-	return m, m != nil
-}
+type Comment = songmodel.Said
 
 // spaces are what a line's pattern takes for space (\s), which is what
 // may stand about a comment's // and its text.
@@ -98,94 +70,31 @@ func commentOf(line string) (text string, ok bool) {
 	return strings.Trim(text, spaces), ok
 }
 
-var commentKinds = []commentKind{
-	{KindBPM, nil, songmodel.BPMFields},
-	{KindBPMLink, nil, songmodel.BPMLinkFields},
-	{KindLinkBPM, nil, songmodel.LinkBPMFields},
-	{KindTime, nil, songmodel.TimeFields},
-	{KindEngine, engineLine, nil},
-	{KindSection, nil, songmodel.SectionFields},
-	{KindSongRepeat, nil, songmodel.SongRepeatFields},
-	{KindBus, nil, songmodel.BusFields},
-	{KindSend, nil, songmodel.SendFields},
-	{KindDuck, nil, songmodel.DuckFields},
-	{KindPlug, nil, songmodel.PlugFields},
-	{KindPlugSet, nil, songmodel.PlugSetFields},
-	{KindMove, nil, songmodel.MoveFields},
-	{KindRecord, nil, songmodel.RecordFields},
-	{KindFit, nil, songmodel.FitFields},
-	{KindMidi, nil, songmodel.MidiFields},
-	{KindMaster, nil, songmodel.MasterFields},
-	{KindSwing, nil, songmodel.SwingFields},
-	{KindHumanise, nil, songmodel.HumaniseFields},
-	{KindVel, nil, songmodel.VelFields},
-	{KindLen, nil, songmodel.LenFields},
-	{KindSecTempo, nil, songmodel.SecTempoFields},
-	{KindMidiPlay, nil, songmodel.MidiPlayFields},
-	{KindTag, nil, songmodel.TagFields},
-	{KindSecKey, nil, songmodel.SecKeyFields},
-	{KindSecLevel, nil, songmodel.SecLevelFields},
-	{KindLevel, nil, songmodel.LevelFields},
-	{KindLFO, nil, songmodel.LFOFields},
-	{KindGain, nil, songmodel.GainFields},
-}
+// commentKinds are the kinds a Glicol set's comment is tried against, in
+// order: the song model's, with the engine line after the time line.
+var commentKinds = func() []songmodel.KindOf {
+	kinds := songmodel.Kinds()
+	at := slices.IndexFunc(kinds, func(k songmodel.KindOf) bool { return k.Kind == KindTime }) + 1
+	return slices.Insert(kinds, at, songmodel.KindOf{Kind: KindEngine, Find: engineFields})
+}()
 
 // readComments reads every whole-line comment of lines: said are those
-// that say something, one for each kind a line reads as (a chain called
-// bus makes "// bus sends 0.3 to hall" both a send and a bus); words are
-// the rest.
-//
-// A line that says nothing as it is, and names several chains before what
-// it says (// c1 c2 c3 sends 0.3 to hall), is read as a line for each of
-// them (ungroup): names are the chains and buses it may name.
-//
-// mark is what the lines' comments start with. Everything past this point
-// reads a comment as "// " and its text, whatever the mark was, so another
-// language's comments are read here by giving its own.
+// that say something, one for each kind a line reads as; words are the
+// rest. mark is what the lines' comments start with; names are the chains
+// and buses a line for several chains may name.
 func readComments(lines []string, mark string, names map[string]bool) (said, words []Comment) {
-	for _, l := range score.Comments(lines, mark) {
-		i, text := l.No-1, l.Text
-		line := CommentMark + " " + text
-		if r, ok := score.ReadLine(l); ok && r.Err == "" {
-			said = append(said, Comment{Line: l.No, Kind: KindScore, Text: text})
-			continue
-		}
-		is := false
-		for _, k := range commentKinds {
-			if m, ok := k.says(line); ok {
-				said = append(said, Comment{Line: i + 1, Kind: k.kind, Text: text, m: m})
-				is = true
-			}
-		}
-		if !is {
-			for _, one := range ungroup(line, names) {
-				for _, k := range commentKinds {
-					if m, ok := k.says(one); ok {
-						said = append(said, Comment{Line: i + 1, Kind: k.kind, Text: strings.TrimSpace(strings.TrimPrefix(one, "//")), m: m})
-						is = true
-					}
-				}
-			}
-		}
-		if !is {
-			words = append(words, Comment{Line: i + 1, Text: text})
-		}
-	}
-	return said, words
+	return songmodel.Sort(score.Comments(lines, mark), commentKinds, names, IsFX)
 }
 
-// groupLine is a comment that names several chains before what it says of
-// each: a chord's chains, which would else each need the line.
-var groupLine = regexp.MustCompile(`^\s*//\s*((?:~?[a-z][a-z0-9_]*\s+){2,}?)(sends|ducks|plays|through|vel|len|level|gain|swing|humani[sz]e)\b(.*)$`)
-
 // groupNames are the names a comment gives before what it says of each,
-// and the rest of it; none for a line that is not written so.
+// and the rest of it; none for a line that is not written so. line is a
+// line of code.
 func groupNames(line string) (group []string, rest string) {
-	m := groupLine.FindStringSubmatch(line)
-	if m == nil {
+	body, ok := strings.CutPrefix(strings.TrimLeft(line, spaces), CommentMark)
+	if !ok {
 		return nil, ""
 	}
-	return strings.Fields(m[1]), m[2] + m[3]
+	return songmodel.GroupNames(strings.TrimLeft(body, spaces))
 }
 
 // ungroup is a comment that names several chains as a comment for each
@@ -193,49 +102,15 @@ func groupNames(line string) (group []string, rest string) {
 // to hall), or nil for one that is not such a line. Every name has to be
 // one of names: a line of words (// the bass plays loud) is left as it is.
 func ungroup(line string, names map[string]bool) []string {
-	group, rest := groupNames(line)
-	if len(group) < 2 {
+	body, ok := strings.CutPrefix(strings.TrimLeft(line, spaces), CommentMark)
+	if !ok {
 		return nil
 	}
-	for _, n := range group {
-		if !names[n] {
-			return nil
-		}
+	each := songmodel.Ungroup(strings.TrimLeft(body, spaces), names, IsFX)
+	for i, one := range each {
+		each[i] = CommentMark + " " + one
 	}
-	out := make([]string, 0, len(group))
-	for i, n := range group {
-		out = append(out, "// "+n+" "+copyOf(rest, i+1))
-	}
-	return out
-}
-
-// copyOf is what follows a group line's names for its kth chain: a plug-in
-// they play or go through is a copy of its own for each chain after the
-// first (Kars, Kars#2, Kars#3), as a chord's notes each want one; an SFZ
-// instrument and a built-in effect are as written, as every chain has its
-// own already.
-func copyOf(rest string, k int) string {
-	verb, arg, _ := strings.Cut(rest, " ")
-	arg = strings.TrimSpace(arg)
-	if k < 2 || (verb != "plays" && verb != "through") || arg == "" || strings.HasPrefix(arg, "sfz ") {
-		return rest
-	}
-	if f := strings.Fields(arg); verb == "through" && IsFX(f[0]) {
-		return rest
-	}
-	name, key := arg, ""
-	if verb == "through" {
-		name, key = splitKey(arg)
-	}
-	name, preset, hasPreset := strings.Cut(name, " preset ")
-	out := verb + " " + strings.TrimSpace(name) + "#" + strconv.Itoa(k)
-	if hasPreset {
-		out += " preset " + strings.TrimSpace(preset)
-	}
-	if key != "" {
-		out += " sidechain " + key
-	}
-	return out
+	return each
 }
 
 // groupMistakes say a line that names several chains, all but one of
@@ -244,7 +119,7 @@ func copyOf(rest string, k int) string {
 func (s *Set) groupMistakes() []Mistake {
 	names := s.names()
 	var out []Mistake
-	for _, c := range s.words {
+	for _, c := range s.Words {
 		group, _ := groupNames("// " + c.Text)
 		var missing []string
 		for _, n := range group {
@@ -287,15 +162,15 @@ func (s *Set) understood(text string) bool {
 	for _, c := range kindsOf(text) {
 		switch c.Kind {
 		case KindBPM, KindLinkBPM:
-			if _, ok := tempo(c.m[1]); ok {
+			if _, ok := tempo(c.Fields[1]); ok {
 				return true
 			}
 		case KindBus:
-			if f := strings.Fields(c.m[2]); f[0] == "through" || IsFX(f[0]) {
+			if f := strings.Fields(c.Fields[2]); f[0] == "through" || IsFX(f[0]) {
 				return true
 			}
 		case KindSend, KindDuck, KindPlug:
-			if s.has(c.m[1]) {
+			if s.has(c.Fields[1]) {
 				return true
 			}
 		case KindMove:
@@ -307,28 +182,28 @@ func (s *Set) understood(text string) bool {
 				return true
 			}
 		case KindSwing:
-			if _, _, ok := readSwing(c); ok && (c.m[1] == "" || s.has(c.m[1])) {
+			if _, _, ok := readSwing(c); ok && (c.Fields[1] == "" || s.has(c.Fields[1])) {
 				return true
 			}
 		case KindHumanise:
-			if _, _, ok := readHumanise(c); ok && (c.m[1] == "" || s.has(c.m[1])) {
+			if _, _, ok := readHumanise(c); ok && (c.Fields[1] == "" || s.has(c.Fields[1])) {
 				return true
 			}
 		case KindVel, KindLen:
-			if s.has(c.m[1]) {
+			if s.has(c.Fields[1]) {
 				return true
 			}
 		case KindMidiPlay:
-			if s.Hears(c.m[1]) {
+			if s.Hears(c.Fields[1]) {
 				return true
 			}
 		case KindSecTempo, KindSecKey, KindSecLevel:
-			if s.Song.Index(c.m[1]) >= 0 {
+			if s.Song.Index(c.Fields[1]) >= 0 {
 				return true
 			}
 		case KindEngine:
 			// every word one that such a line can have
-			f := strings.Fields(strings.ToLower(c.m[1]))
+			f := strings.Fields(strings.ToLower(c.Fields[1]))
 			if len(f) > 0 && !slices.ContainsFunc(f, func(w string) bool {
 				return w != "fixed" && !looksLikeVersion.MatchString(strings.TrimPrefix(w, "v"))
 			}) {
@@ -386,7 +261,7 @@ func (s *Set) nearlySaid() []Mistake {
 	for _, c := range s.Comments {
 		switch c.Kind {
 		case KindBPM, KindLinkBPM:
-			if _, ok := tempo(c.m[1]); !ok {
+			if _, ok := tempo(c.Fields[1]); !ok {
 				said(c.Line, "// %s: %s", c.Text, howBPM)
 			}
 		case KindMove:
@@ -395,7 +270,7 @@ func (s *Set) nearlySaid() []Mistake {
 			}
 		}
 	}
-	for _, c := range s.words {
+	for _, c := range s.Words {
 		f := strings.Fields(c.Text)
 		if len(f) < 2 {
 			continue

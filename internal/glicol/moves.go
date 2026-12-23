@@ -22,10 +22,6 @@ type Move = songmodel.Move
 // comment that does not read as one is left out.
 func Moves(code string) []Move { return slices.Clone(Parse(code).Moves) }
 
-func (s *Set) readMoves() {
-	s.Moves = songmodel.Moves(s.saidOf(KindMove, KindLevel))
-}
-
 // readMove reads a move's comment; not ok for one that begins as a move
 // and does not go on as one.
 func readMove(c Comment) (mv Move, ok bool) {

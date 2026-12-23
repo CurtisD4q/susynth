@@ -92,7 +92,7 @@ func TestGroupLinesMakeCopies(t *testing.T) {
 	if fmt.Sprint(names) != want {
 		t.Errorf("got  %v\nwant %s", names, want)
 	}
-	if c := s.copies["kars"]; fmt.Sprint(c) != "[Kars#2 Kars#3]" {
+	if c := s.Copies["kars"]; fmt.Sprint(c) != "[Kars#2 Kars#3]" {
 		t.Errorf("copies %v", c)
 	}
 	if len(s.Mistakes) != 0 || len(s.hints()) != 0 {
