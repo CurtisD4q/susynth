@@ -18,9 +18,13 @@ shorter, and made for one song.
 New features belong in the layers that know no language (`internal/score`, `internal/plan`,
 `internal/hear`, `internal/roll`, `internal/find`, `internal/mcp`); only what writes or reads Glicol goes in `internal/glicol`.
 
-The editor (`internal/ui`) and the commands (`cmd`) are being moved off `internal/glicol` and onto
-`internal/lang`, the interface every language answers (its package comment says how). So in new
-code there, do not add a call to `internal/glicol`: ask `internal/lang` or one of the layers above.
-Where they lack what you need, add it to them (a language's answer to a new question goes in
-`internal/lang`, with Glicol's in `internal/glicol/aslang.go` and the toy language's in
-`internal/lang/langtest`), so that a second language gets the feature too.
+The editor (`internal/ui`) and the commands (`cmd`) reach a set's language through an interface, and
+name Glicol in one file each (`lang.go`), which says which language is compiled in; a test in
+`internal/ui` holds this. So do not add a call to `internal/glicol` there. Ask the song model for
+the set (`a.song()`, `songOf(code)`: `internal/songmodel` reads, models and edits what a set's
+comments say, in any language), or ask the language for an ability: `internal/lang` has the ones
+for reading, checking and playing, and `internal/songmodel/abilities.go` the ones a pane or a
+command needs (steps, notes, takes, presets, writing a set). What a feature needs from a language
+that no ability gives yet is a new method on one, or a new ability, with Glicol's answer in
+`internal/glicol/aslang.go` and, where a test needs a second language, the toy language's in
+`internal/lang/langtest`. A pane or command says so when a language has no such ability.
