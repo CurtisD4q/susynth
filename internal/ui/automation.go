@@ -6,13 +6,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
 // The automation editor is a control's moves (// move …) as a curve and a
 // list of points in the pane beside the code. Every change is written
-// into the move's own line (glicol/automate.go).
+// into the move's own line (songmodel/automate.go).
 
 // autoPane is the cursor in the automation editor.
 type autoPane struct {
@@ -30,7 +29,7 @@ func (a *App) showAutomation() {
 	}
 	a.setCodeOnly(false)
 	a.side, a.tp.focus = sideAutomation, true
-	if len(glicol.Parse(a.ed.Text()).Moves) == 0 {
+	if len(a.song().Moves) == 0 {
 		a.say("automation: this set has no moves yet · a adds a control (level drums) · Alt+w writes the moves you made by hand", false)
 		return
 	}
@@ -39,8 +38,8 @@ func (a *App) showAutomation() {
 
 // autoNow is the set, the control shown and its points, with the cursor
 // kept on one of them.
-func (a *App) autoNow() (*glicol.Set, []string, []songmodel.Move) {
-	set := glicol.Parse(a.ed.Text())
+func (a *App) autoNow() (*songmodel.Set, []string, []songmodel.Move) {
+	set := a.song()
 	targets := set.Targets()
 	p := &a.auto
 	if len(targets) == 0 {
@@ -170,7 +169,7 @@ func (a *App) drawAutomation(f *frame, w, h int) {
 }
 
 // automated writes a change to a move and, while the set plays, runs it.
-func (a *App) automated(r *glicol.Rewrite, err error, said string) bool {
+func (a *App) automated(r change, err error, said string) bool {
 	if err != nil {
 		a.say(err.Error(), true)
 		return false
@@ -261,7 +260,7 @@ func (a *App) autoKey(k key) {
 		m.Beat = math.Max(0, m.Beat+d)
 		set1(m, p.target+": the point is at beat "+strconv.FormatFloat(m.Beat, 'f', -1, 64))
 		// the cursor stays on the point as it changes place among the others
-		for i, o := range glicol.Parse(a.ed.Text()).MovesOn(p.target) {
+		for i, o := range a.song().MovesOn(p.target) {
 			if o.Line == m.Line {
 				p.sel = i
 			}
@@ -293,7 +292,7 @@ func (a *App) autoKey(k key) {
 		n.Beat, n.Line = m.Beat+4, 0
 		r, err := set.AddMove(n)
 		if a.automated(r, err, p.target+": a point at beat "+strconv.FormatFloat(n.Beat, 'f', -1, 64)) {
-			for i, o := range glicol.Parse(a.ed.Text()).MovesOn(p.target) {
+			for i, o := range a.song().MovesOn(p.target) {
 				if o.Beat == n.Beat {
 					p.sel = i
 				}
@@ -309,14 +308,14 @@ func (a *App) autoKey(k key) {
 
 // autoTyped takes what was typed for a new control, or for a point.
 func (a *App) autoTyped(kind, typed string) {
-	set := glicol.Parse(a.ed.Text())
+	set := a.song()
 	switch kind {
 	case "autoadd":
 		if strings.TrimSpace(typed) == "" || strings.TrimSpace(typed) == "level" {
 			a.say("cancelled", false)
 			return
 		}
-		m, err := glicol.ReadTarget(typed)
+		m, err := set.ReadTarget(typed)
 		if err != nil {
 			a.say(err.Error(), true)
 			return
@@ -383,7 +382,7 @@ func (a *App) autoTyped(kind, typed string) {
 		}
 		r, err := set.SetMove(m)
 		if a.automated(r, err, m.Target()+" at beat "+f[0]+": "+moveValue(m)) {
-			for i, o := range glicol.Parse(a.ed.Text()).MovesOn(m.Target()) {
+			for i, o := range a.song().MovesOn(m.Target()) {
 				if o.Line == m.Line { // the cursor stays on the point
 					a.auto.sel = i
 				}
