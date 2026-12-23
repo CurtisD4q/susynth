@@ -133,7 +133,7 @@ func (s *Set) only(i int, mine map[string]bool) (code string, alone bool) {
 		}
 		sent := map[string]bool{} // nor is a bus that nothing left sends to
 		for _, x := range s.Sends {
-			sent[x.Bus] = sent[x.Bus] || !silent[x.Chain]
+			sent[x.Bus] = sent[x.Bus] || !silent[x.Part]
 		}
 		for _, b := range s.Buses {
 			if !sent[b.Name] {

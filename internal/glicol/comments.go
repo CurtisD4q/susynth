@@ -106,9 +106,9 @@ var commentKinds = []commentKind{
 	{KindEngine, engineLine, nil},
 	{KindSection, sectionLine, nil},
 	{KindSongRepeat, songLine, nil},
-	{KindBus, busLine, nil},
-	{KindSend, sendLine, nil},
-	{KindDuck, duckLine, nil},
+	{KindBus, nil, songmodel.BusFields},
+	{KindSend, nil, songmodel.SendFields},
+	{KindDuck, nil, songmodel.DuckFields},
 	{KindPlug, plugLine, nil},
 	{KindPlugSet, plugSetLine, nil},
 	{KindMove, nil, songmodel.MoveFields},
@@ -266,7 +266,7 @@ func (s *Set) names() map[string]bool {
 		names[c.Name] = true
 	}
 	for _, line := range s.Lines {
-		if m := busLine.FindStringSubmatch(line); m != nil {
+		if m := fieldsOf(line, songmodel.BusFields); m != nil {
 			names[m[1]] = true
 		}
 	}

@@ -1,12 +1,10 @@
 package glicol
 
 import (
-	"math"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -62,117 +60,38 @@ func IsFX(name string) bool { return slices.Contains(FXNames(), name) }
 // FXOpts reads an effect's options, "room 0.8 mix 0.4", and the chain it
 // listens to ("sidechain kick", which may come anywhere among them). A word
 // without a number after it is a mistake, given back as bad.
-func FXOpts(s string) (opts map[string]float64, key, bad string) {
-	f := strings.Fields(s)
-	for i := 0; i < len(f); i++ {
-		w := f[i]
-		if i+1 >= len(f) {
-			return opts, key, w
-		}
-		if w == "sidechain" {
-			key = f[i+1]
-			i++
-			continue
-		}
-		v, err := Number(f[i+1])
-		if err != nil {
-			return opts, key, w
-		}
-		if opts == nil {
-			opts = map[string]float64{}
-		}
-		opts[w] = v
-		i++
-	}
-	return opts, key, ""
-}
+func FXOpts(s string) (opts map[string]float64, key, bad string) { return songmodel.FXOpts(s) }
 
 // splitKey cuts " sidechain CHAIN" off the end of a plug-in's name.
-func splitKey(name string) (string, string) {
-	if i := strings.LastIndex(name, " sidechain "); i >= 0 {
-		k := strings.TrimSpace(name[i+len(" sidechain "):])
-		if k != "" && !strings.Contains(k, " ") {
-			return strings.TrimSpace(name[:i]), k
-		}
-	}
-	return name, ""
-}
+func splitKey(name string) (string, string) { return songmodel.SplitKey(name) }
+
+// Buses, sends and ducks are read by internal/songmodel, the same for
+// every language: a Send's and a Duck's Part is the chain. Which names are
+// built-in effects is Glicol's to say (IsFX), for it has nodes of its own
+// for some of the program's.
 
 // Bus is one bus a set makes.
-type Bus struct {
-	Name   string
-	FX     string // a built-in effect; "" for a plug-in
-	Plugin string
-	Opts   map[string]float64
-	Key    string // the chain it listens to (sidechain)
-	Bad    string // a word of the options that is not one, or an unknown effect
-	Line   int
-}
+type Bus = songmodel.Bus
 
-var busLine = regexp.MustCompile(`^\s*//\s*bus\s+([a-z][a-z0-9_]*)\s+(\S.*?)\s*$`)
+// Send is a share of a chain's sound that goes to a bus.
+type Send = songmodel.Send
+
+// Duck is a chain turned down as another plays: by Amount (0 to 1) at
+// the other's loudest, coming back up over Release seconds.
+type Duck = songmodel.Duck
 
 // Buses are the buses the code makes, in the order of their lines. A name
 // made twice is the later line's.
 func Buses(code string) []Bus { return slices.Clone(Parse(code).Buses) }
 
 func (s *Set) readMixing() {
-	var out []Bus
-	for _, c := range s.Said(KindBus) {
-		m := c.m
-		b := Bus{Name: m[1], Line: c.Line}
-		if p, ok := strings.CutPrefix(m[2], "through "); ok {
-			b.Plugin, b.Key = splitKey(strings.TrimSpace(p))
-		} else {
-			f := strings.Fields(m[2])
-			b.FX = f[0]
-			b.Opts, b.Key, b.Bad = FXOpts(strings.Join(f[1:], " "))
-			if !IsFX(b.FX) {
-				b.Bad = b.FX
-			}
-		}
-		out = slices.DeleteFunc(out, func(o Bus) bool { return o.Name == b.Name })
-		out = append(out, b)
-	}
-	s.Buses = out
-	for _, c := range s.Said(KindSend) {
-		v, _ := strconv.ParseFloat(c.m[2], 64)
-		s.Sends = append(s.Sends, Send{Chain: c.m[1], Bus: c.m[3], Level: v, Line: c.Line})
-	}
-	for _, c := range s.Said(KindDuck) {
-		m := c.m
-		d := Duck{Chain: m[1], Key: m[2], Amount: 0.7, Release: 0.25, Line: c.Line}
-		if m[3] != "" {
-			d.Amount, _ = strconv.ParseFloat(m[3], 64)
-		}
-		if m[4] != "" {
-			d.Release, _ = strconv.ParseFloat(m[4], 64)
-		}
-		d.Amount = math.Min(1, d.Amount)
-		s.Ducks = append(s.Ducks, d)
-	}
+	s.Buses = songmodel.Buses(s.saidOf(KindBus), IsFX)
+	s.Sends = songmodel.Sends(s.saidOf(KindSend))
+	s.Ducks = songmodel.Ducks(s.saidOf(KindDuck))
 }
-
-// Send is a share of a chain's sound that goes to a bus.
-type Send struct {
-	Chain, Bus string
-	Level      float64
-	Line       int
-}
-
-var sendLine = regexp.MustCompile(`^\s*//\s*(~?[a-z][a-z0-9_]*)\s+sends\s+([0-9]*\.?[0-9]+)\s+to\s+([a-z][a-z0-9_]*)\s*$`)
 
 // Sends are the sends the code makes, in the order of their lines.
 func Sends(code string) []Send { return slices.Clone(Parse(code).Sends) }
-
-// Duck is a chain turned down as another plays: by Amount (0 to 1) at
-// the other's loudest, coming back up over Release seconds.
-type Duck struct {
-	Chain, Key      string
-	Amount, Release float64
-	Line            int
-}
-
-var duckLine = regexp.MustCompile(`^\s*//\s*(~?[a-z][a-z0-9_]*)\s+ducks\s+under\s+([a-z][a-z0-9_]*)(?:\s+([0-9]*\.?[0-9]+))?(?:\s+release\s+([0-9]*\.?[0-9]+))?\s*$`)
 
 // Ducks are the ducks the code makes, in the order of their lines.
 func Ducks(code string) []Duck { return slices.Clone(Parse(code).Ducks) }
@@ -212,20 +131,20 @@ func (s *Set) mistakes() []Mistake {
 	}
 	for _, sd := range s.Sends {
 		switch {
-		case !heard[sd.Chain]:
-			out = append(out, Mistake{sd.Line, chainMissing(sd.Chain)})
+		case !heard[sd.Part]:
+			out = append(out, Mistake{sd.Line, chainMissing(sd.Part)})
 		case !buses[sd.Bus]:
-			out = append(out, Mistake{sd.Line, sd.Chain + " sends to " + sd.Bus + ", but no bus is called that: // bus " + sd.Bus + " reverb makes one"})
+			out = append(out, Mistake{sd.Line, sd.Part + " sends to " + sd.Bus + ", but no bus is called that: // bus " + sd.Bus + " reverb makes one"})
 		}
 	}
 	for _, d := range s.Ducks {
 		switch {
-		case !heard[d.Chain]:
-			out = append(out, Mistake{d.Line, chainMissing(d.Chain)})
+		case !heard[d.Part]:
+			out = append(out, Mistake{d.Line, chainMissing(d.Part)})
 		case !heard[d.Key]:
-			out = append(out, Mistake{d.Line, d.Chain + " ducks under " + d.Key + ", but no chain is called that"})
-		case d.Key == d.Chain:
-			out = append(out, Mistake{d.Line, d.Chain + " cannot duck under itself"})
+			out = append(out, Mistake{d.Line, d.Part + " ducks under " + d.Key + ", but no chain is called that"})
+		case d.Key == d.Part:
+			out = append(out, Mistake{d.Line, d.Part + " cannot duck under itself"})
 		}
 	}
 	for _, u := range s.Plugs {
