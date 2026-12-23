@@ -64,7 +64,7 @@ func remember(in, only, code string, h heard) heardSet {
 	}
 	parts := map[string]string{}
 	for _, name := range set.Heard {
-		parts[name] = aboutChain(set, name)
+		parts[name] = aboutChain(&set.Set, name)
 	}
 	kept := memoryOf(in, only)
 	if was := lastHeard(kept); was != nil {
@@ -173,7 +173,7 @@ func nobody(set *glicol.Set, i int) heard {
 	long := float64(x.Bars) * set.Bar()
 	h := heard{Seconds: long * 60 / bpm, LUFS: loudness.Silence}
 	h.Song = hear.Song{BPM: bpm, Bar: set.Bar(), Bin: float64(engine.LevelBin) / engine.SampleRate}
-	h.Song.Sections = []hear.Section{{Name: x.Name, To: long, End: h.Seconds, Chords: chordsIn(set, x.Name, 0, long, set.Bar())}}
+	h.Song.Sections = []hear.Section{{Name: x.Name, To: long, End: h.Seconds, Chords: chordsIn(&set.Set, x.Name, 0, long, set.Bar())}}
 	return h
 }
 
@@ -196,14 +196,14 @@ func together(set *glicol.Set, code string, all []heard) heard {
 	var names []string
 	for _, n := range set.Heard {
 		names = append(names, n)
-		p := &hear.Part{Name: n, Line: lineOfChain(set, n), Lines: map[string]int{}}
+		p := &hear.Part{Name: n, Line: lineOfChain(&set.Set, n), Lines: map[string]int{}}
 		for _, d := range set.Ducks {
 			if d.Part == n {
 				p.Ducks = append(p.Ducks, d.Key)
 			}
 		}
 		for _, x := range set.Song.Sections {
-			if l := lineOfNotes(set, n, x.Name); l > 0 {
+			if l := lineOfNotes(&set.Set, n, x.Name); l > 0 {
 				p.Lines[x.Name] = l
 			}
 		}

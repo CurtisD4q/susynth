@@ -14,11 +14,11 @@ import (
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/hear"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -73,7 +73,7 @@ func hearCmd(args []string) int {
 // oneSection is code as a song of one of its sections: the lines of the
 // others are left empty, so every line keeps its number.
 func oneSection(code, name string) (string, error) {
-	set := glicol.Parse(code)
+	set := songOf(code)
 	if set.Song.Index(name) < 0 {
 		var all []string
 		for _, s := range set.Song.Sections {
@@ -109,7 +109,7 @@ func memoryOf(set, section string) string {
 
 // playThrough plays the set of code from start to end and measures it.
 func playThrough(w io.Writer, in, code string) (out heard, err error) {
-	set := glicol.Parse(code)
+	set := songOf(code)
 	bpm, ok := tempoOf(code)
 	if !ok {
 		bpm = live.DefaultBPM
@@ -170,7 +170,7 @@ func playThrough(w io.Writer, in, code string) (out heard, err error) {
 	}
 	bands := e.LevelBands()
 	out.Struck = map[string]bool{}
-	for _, name := range set.Heard {
+	for _, name := range set.HeardParts() {
 		p := hear.Part{Name: name, Bands: bands[name], Line: lineOfChain(set, name), Lines: map[string]int{}}
 		for _, d := range set.Ducks {
 			if d.Part == name {
@@ -247,7 +247,7 @@ func drumName(name string) bool {
 }
 
 // chordsIn are the chords a set names for a section, round and round.
-func chordsIn(set *glicol.Set, name string, from, to, bar float64) []hear.Chord {
+func chordsIn(set *songmodel.Set, name string, from, to, bar float64) []hear.Chord {
 	var rule *score.Rule
 	for i := range set.Score.Rules {
 		r := &set.Score.Rules[i]
@@ -271,8 +271,8 @@ func chordsIn(set *glicol.Set, name string, from, to, bar float64) []hear.Chord 
 	return out
 }
 
-func lineOfChain(set *glicol.Set, name string) int {
-	for _, c := range set.Chains {
+func lineOfChain(set *songmodel.Set, name string) int {
+	for _, c := range set.Parts {
 		if c.Name == name {
 			return c.First
 		}
@@ -282,7 +282,7 @@ func lineOfChain(set *glicol.Set, name string) int {
 
 // lineOfNotes is the line that has what a chain plays in a section: its
 // pattern's, or the line that gives it notes.
-func lineOfNotes(set *glicol.Set, chain, section string) int {
+func lineOfNotes(set *songmodel.Set, chain, section string) int {
 	line := 0
 	for _, r := range set.Score.Rules {
 		if r.Kind != score.KindIn || r.Err != "" || !slices.Contains(r.Names, chain) || len(r.Sections) > 0 && !slices.Contains(r.Sections, section) {
@@ -300,7 +300,7 @@ func lineOfNotes(set *glicol.Set, chain, section string) int {
 
 // aboutChain is every line of a set that says something of a chain: its
 // code, and the comments that name it or a pattern of its own.
-func aboutChain(set *glicol.Set, name string) string {
+func aboutChain(set *songmodel.Set, name string) string {
 	uses := map[string]bool{name: true}
 	for _, r := range set.Score.Rules {
 		if r.Kind == score.KindIn && slices.Contains(r.Names, name) && r.Use != "" {

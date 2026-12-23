@@ -66,7 +66,7 @@ func hearSaid(code string, h heard) (hear.Report, map[string]string) {
 	set := glicol.Parse(code)
 	parts := map[string]string{}
 	for _, n := range set.Heard {
-		parts[n] = aboutChain(set, n)
+		parts[n] = aboutChain(&set.Set, n)
 	}
 	return hear.Listen(h.Song), parts
 }

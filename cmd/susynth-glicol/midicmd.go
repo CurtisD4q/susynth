@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/config"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/live"
 	"github.com/susynth/susynth-glicol/internal/midi"
@@ -141,7 +140,7 @@ func midiJSON(sets []string) int {
 		return "note"
 	}
 	merged := sound.Merge(code, mark())
-	set := glicol.Parse(merged)
+	set := songOf(merged)
 	from := func(line int) (string, int) {
 		if w := sound.Where(code, mark(), line); w > 0 {
 			return "sound", w

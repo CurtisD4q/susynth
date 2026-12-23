@@ -12,7 +12,6 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 )
 
 // balance sets each chain's level for the job its name says it has: it
@@ -73,7 +72,7 @@ func balance(args []string) int {
 		return 1
 	}
 	if *secs == 0 {
-		set := glicol.Parse(code)
+		set := songOf(code)
 		bpm, ok := tempoOf(code)
 		if !ok {
 			bpm = 120
@@ -146,7 +145,7 @@ func keepUnder(out []stand) float64 {
 // standing plays the set of code and finds the level of each of its chains
 // that has a target; none are those that have not.
 func standing(in, code string, secs float64, target func(chain string) (float64, bool)) (out []stand, none []string, err error) {
-	set := glicol.Parse(code)
+	set := songOf(code)
 	tmp, err := os.CreateTemp("", "susynth-glicol-balance-*.wav")
 	if err != nil {
 		return nil, nil, err
