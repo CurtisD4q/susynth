@@ -21,12 +21,10 @@ type LFO = songmodel.LFO
 // their lines; of two lines for one control, the later.
 func LFOs(code string) []LFO { return slices.Clone(Parse(code).LFOs) }
 
-func (s *Set) readLFOs() { s.LFOs = songmodel.LFOs(s.saidOf(KindLFO)) }
-
 // lfoMistakes say the lfo lines that are not read, and why.
 func (s *Set) lfoMistakes() []Mistake {
 	var out []Mistake
-	for _, m := range songmodel.LFOMistakes(s.saidOf(KindLFO), commentLines(s.words), inGlicol) {
+	for _, m := range songmodel.LFOMistakes(s.saidOf(KindLFO), commentLines(s.Words), inGlicol) {
 		out = append(out, Mistake{m.Line, m.Text})
 	}
 	return out

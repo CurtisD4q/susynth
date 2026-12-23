@@ -103,7 +103,7 @@ func TestCommentsUnderAnotherMark(t *testing.T) {
 		}
 		said, _ := readComments(lines, mark, names)
 		for _, c := range said {
-			out = append(out, string(c.Kind)+" "+c.Text+" "+strings.Join(c.m, "|"))
+			out = append(out, string(c.Kind)+" "+c.Text+" "+strings.Join(c.Fields, "|"))
 		}
 		return out
 	}

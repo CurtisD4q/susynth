@@ -25,11 +25,6 @@ type Fit = score.Fit
 // Takes are the recordings code asks for.
 func Takes(code string) []Take { return slices.Clone(Parse(code).Takes) }
 
-func (s *Set) readTakes() {
-	s.Takes = songmodel.Takes(s.saidOf(KindRecord))
-	s.Fits, s.badFits = songmodel.Fits(s.saidOf(KindFit))
-}
-
 // Fits are the samples code fits to the tempo.
 func Fits(code string) []Fit { return slices.Clone(Parse(code).Fits) }
 
@@ -65,7 +60,7 @@ func (s *Set) takeMistakes() []Mistake {
 		}
 		return chainMissing(chain)
 	}
-	for _, m := range songmodel.TakeMistakes(s.Takes, s.Fits, s.badFits, inGlicol, missing) {
+	for _, m := range songmodel.TakeMistakes(s.Takes, s.Fits, s.BadFits, inGlicol, missing) {
 		out = append(out, Mistake{m.Line, m.Text})
 	}
 	for _, u := range s.Plugs {

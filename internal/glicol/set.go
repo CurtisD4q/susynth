@@ -18,46 +18,23 @@ type Set struct {
 	Code  string
 	Lines []string // the code's lines, without their line ends
 
-	Comments []Comment // the comments that say something, in order
-	Chains   []Chain
-	Heard    []string // the chains that reach the output, in order
+	// Model is the song the set's comments make: its tempo and time, its
+	// sections, mix, plug-ins, moves, takes and MIDI lines, and the
+	// comments themselves (internal/songmodel reads them).
+	songmodel.Model
 
-	Tempo       float64 // // bpm 140; 0: the set names none
-	FollowsLink bool    // // bpm link
-	Num, Den    int     // // time 3/4; 4/4 for a set that does not say
-	LinkTempo   float64 // // link bpm 128; 0: none
-	Version     string  // the Glicol that plays it
-	Fixed       bool    // // glicol: fixed
+	Chains []Chain
+	Heard  []string // the chains that reach the output, in order
 
-	Score    score.Score // its chords, patterns and what follows them (scored.go)
-	Song     Song
-	Buses    []Bus
-	Sends    []Send
-	Ducks    []Duck
-	Plugs    []PlugUse
-	PlugSets []PlugSet
-	LFOs     []LFO // controls that move by themselves (lfo.go)
-	Moves    []Move
-	Takes    []Take
-	Fits     []Fit
-	badFits  []int // lines that begin as a fit and are not one
-	MidiMaps []MidiMap
-	// MidiPlays are the chains that play the notes that come in by MIDI.
-	MidiPlays []MidiPlay
-	Master    *Mastering // // master -14 lufs; nil: the set names no loudness
-	// Vels and Lens are how hard each note of a chain is played (above 0,
-	// up to 1) and how long it is held (beats), in turn, by the chain's
-	// name: // lead vel 127 80, // lead len 0.5 1. A 0 leaves a note as it is.
-	Vels, Lens map[string][]float64
-	Samples    []SampleUse
-	Input      bool // it plays the audio input (~input)
+	Version string // the Glicol that plays it
+	Fixed   bool   // // glicol: fixed
+
+	Score   score.Score // its chords, patterns and what follows them (scored.go)
+	Samples []SampleUse
+	Input   bool // it plays the audio input (~input)
 
 	Mistakes []Mistake // the comments that cannot be done, or nearly say something
 
-	words   []Comment           // the whole-line comments that say nothing
-	prose   []int               // lines that read as plays or through but end as a sentence does
-	copies  map[string][]string // copies group lines make of a plug-in (PlugCopies)
-	grooves songmodel.Grooves   // swing and humanise: "" for every chain, and by a chain's name (groove.go)
 }
 
 // parsed are the sets read last, the newest first: the editor asks about
@@ -97,21 +74,13 @@ func read(code string) *Set {
 		s.Lines[i] = strings.TrimSuffix(l, "\r")
 	}
 	s.readChains()
-	s.Comments, s.words = readComments(s.Lines, CommentMark, s.names())
-	s.Score = score.Score{Rules: score.Read(score.Comments(s.Lines, CommentMark))}
-	s.Song.Bar = 4
-	s.readTime()
-	s.readTempo()
+	said, words := readComments(s.Lines, CommentMark, s.names())
+	s.Model = songmodel.Read(said, words, inGlicol, IsFX)
+	s.Score = score.Score{Rules: score.Read(score.Comments(s.Lines, CommentMark)), Num: s.Num, Den: s.Den, Bars: map[string]int{}}
+	for _, sec := range s.Song.Sections {
+		s.Score.Bars[sec.Name] = sec.Bars
+	}
 	s.readEngine()
-	s.readSong()
-	s.readMixing()
-	s.readPlugs()
-	s.readLFOs()
-	s.readMoves()
-	s.readTakes()
-	s.readMidi()
-	s.readMaster()
-	s.readGroove()
 	s.readSamples()
 	s.Mistakes = s.mistakes()
 	return s

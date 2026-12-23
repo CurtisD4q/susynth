@@ -69,7 +69,7 @@ func (s *Set) only(i int, mine map[string]bool) (code string, alone bool) {
 			drop[n+1] = true
 		}
 	}
-	for _, c := range s.words {
+	for _, c := range s.Words {
 		drop[c.Line] = true
 	}
 	// what holds in other sections alone, and the patterns for them

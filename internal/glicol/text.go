@@ -71,15 +71,6 @@ func stripComment(line string) string {
 	return line
 }
 
-// Glicol's language has no word for the tempo, so a set says it in a
-// comment: "// bpm 140".
-// The time signature of the whole set is said the same way: // time 3/4.
-func (s *Set) readTime() {
-	s.Num, s.Den = songmodel.Time(s.saidOf(KindTime))
-	s.Score.Num, s.Score.Den = s.Num, s.Den
-	s.Song.Bar = s.Bar()
-}
-
 // Bar is how many beats (quarter notes) a bar of the set has.
 func (s *Set) Bar() float64 { return score.BarBeats(s.Num, s.Den) }
 
@@ -107,12 +98,6 @@ const minBPM, maxBPM = songmodel.MinBPM, songmodel.MaxBPM
 func BPM(code string) (bpm float64, ok bool) {
 	s := Parse(code)
 	return s.Tempo, s.Tempo != 0
-}
-
-func (s *Set) readTempo() {
-	// the last one, as glicol.org's last setBPM is
-	s.Tempo = songmodel.Tempo(s.saidOf(KindBPM))
-	s.FollowsLink, s.LinkTempo = songmodel.Link(s.saidOf(KindBPMLink, KindLinkBPM))
 }
 
 // tempo reads a tempo a set may ask for.

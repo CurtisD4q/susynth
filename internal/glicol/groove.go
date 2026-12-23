@@ -39,9 +39,6 @@ const (
 	howLen      = "a chain's lengths read // CHAIN len 0.5 1 0.25 (beats for each note in turn, - to leave one)"
 )
 
-// grooveKinds are the kinds of comment that say a groove.
-var grooveKinds = []Kind{KindSwing, KindHumanise, KindVel, KindLen}
-
 // saidOf are the comments of kinds, in the order of their lines, as
 // songmodel takes them.
 func (s *Set) saidOf(kinds ...Kind) []score.Line {
@@ -52,12 +49,6 @@ func (s *Set) saidOf(kinds ...Kind) []score.Line {
 		}
 	}
 	return out
-}
-
-// readGroove reads the swing, humanise, vel and len comments.
-func (s *Set) readGroove() {
-	g := songmodel.ReadGrooves(s.saidOf(grooveKinds...))
-	s.grooves, s.Vels, s.Lens = g, g.Vels, g.Lens
 }
 
 func readSwing(c Comment) (swing float64, unit int, ok bool) {
@@ -82,9 +73,9 @@ func (s *Set) GrooveOf(name string) (out Groove) {
 		}
 	}()
 	if name == "" {
-		return s.grooves.Of("")
+		return s.Grooves.Of("")
 	}
-	return s.grooves.Of(scoredFor(name))
+	return s.Grooves.Of(scoredFor(name))
 }
 
 func (s *Set) grooveMistakes() []Mistake {
@@ -94,7 +85,7 @@ func (s *Set) grooveMistakes() []Mistake {
 	}
 	steps := s.steps(0)
 	one := func(c Comment, what string) {
-		name := c.m[1]
+		name := c.Fields[1]
 		switch st, heard := steps[name]; {
 		case strings.HasPrefix(name, "~"):
 			out = append(out, Mistake{c.Line, what + " is said of a chain that is heard, as it is its sound that is turned up and down: " + name + " is not heard by itself"})
@@ -123,7 +114,7 @@ func (s *Set) grooveMistakes() []Mistake {
 		if g := s.GrooveOf(q.chain); g.Swing > MinSwing && !q.swings(g, s.Bar()) {
 			line := q.line
 			for _, c := range s.Said(KindSwing) {
-				if c.m[1] == q.chain {
+				if c.Fields[1] == q.chain {
 					line = c.Line
 				}
 			}

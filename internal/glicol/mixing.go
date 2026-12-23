@@ -84,12 +84,6 @@ type Duck = songmodel.Duck
 // made twice is the later line's.
 func Buses(code string) []Bus { return slices.Clone(Parse(code).Buses) }
 
-func (s *Set) readMixing() {
-	s.Buses = songmodel.Buses(s.saidOf(KindBus), IsFX)
-	s.Sends = songmodel.Sends(s.saidOf(KindSend))
-	s.Ducks = songmodel.Ducks(s.saidOf(KindDuck))
-}
-
 // Sends are the sends the code makes, in the order of their lines.
 func Sends(code string) []Send { return slices.Clone(Parse(code).Sends) }
 

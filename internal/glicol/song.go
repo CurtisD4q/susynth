@@ -33,23 +33,10 @@ const (
 // song.
 type Song = songmodel.Song
 
-// songKinds are the kinds of comment that say a song.
-var songKinds = []Kind{KindSection, KindSongRepeat, KindSecTempo, KindSecLevel, KindSecKey}
-
 // SongOf reads the song code makes.
 func SongOf(code string) Song {
 	s := Parse(code).Song
 	return Song{Sections: slices.Clone(s.Sections), Repeat: s.Repeat, Bar: s.Bar}
-}
-
-func (s *Set) readSong() {
-	bar := s.Song.Bar
-	s.Song = songmodel.ReadSong(s.saidOf(songKinds...))
-	s.Song.Bar = bar
-	s.Score.Bars = map[string]int{}
-	for _, sec := range s.Song.Sections {
-		s.Score.Bars[sec.Name] = sec.Bars
-	}
 }
 
 // Keyed is code with every note of a seq or a choose moved by semitones,

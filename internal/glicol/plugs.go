@@ -23,7 +23,7 @@ type PlugSet = songmodel.PlugSet
 // the line may have been meant.
 func (s *Set) proseMistakes() []Mistake {
 	var out []Mistake
-	for _, m := range songmodel.ProseMistakes(s.prose, inGlicol) {
+	for _, m := range songmodel.ProseMistakes(s.Prose, inGlicol) {
 		out = append(out, Mistake{m.Line, m.Text})
 	}
 	return out
@@ -31,11 +31,6 @@ func (s *Set) proseMistakes() []Mistake {
 
 // Plugs are the plug-ins the code names, in the order of their lines.
 func Plugs(code string) []PlugUse { return slices.Clone(Parse(code).Plugs) }
-
-func (s *Set) readPlugs() {
-	s.Plugs, s.prose, s.copies = songmodel.Plugs(s.saidOf(KindPlug), IsFX)
-	s.PlugSets = songmodel.PlugSets(s.saidOf(KindPlugSet))
-}
 
 // PlugLine is the comment that says chain plays (or goes through) a
 // plug-in.
@@ -46,7 +41,7 @@ func PlugLine(chain, name string, effect bool, preset string) string {
 // PlugCopies are the copies of a plug-in that group lines make, by the
 // plug-in's name lowered: // c1 c2 c3 plays Kars has Kars#2 and Kars#3
 // beside Kars, and a line that sets Kars sets them too.
-func PlugCopies(code string) map[string][]string { return Parse(code).copies }
+func PlugCopies(code string) map[string][]string { return Parse(code).Copies }
 
 // PlugSets are the controls the code sets, in the order of their lines.
 func PlugSets(code string) []PlugSet { return slices.Clone(Parse(code).PlugSets) }

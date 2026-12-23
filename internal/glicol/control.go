@@ -43,11 +43,6 @@ func MidiMaps(code string) []MidiMap { return slices.Clone(Parse(code).MidiMaps)
 // MidiPlay is a chain that plays the notes that come in by MIDI.
 type MidiPlay = songmodel.MidiPlay
 
-func (s *Set) readMidi() {
-	s.MidiPlays = songmodel.MidiPlays(s.saidOf(KindMidiPlay))
-	s.MidiMaps = songmodel.MidiMaps(s.saidOf(KindMidi), inGlicol)
-}
-
 func (s *Set) controlMistakes() []Mistake {
 	var out []Mistake
 	for _, m := range s.MidiMaps {

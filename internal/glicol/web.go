@@ -99,7 +99,7 @@ func Web(code string) (string, []Mistake) {
 			say(c.Line, "// %s is taken out: glicol.org plays the release as it is, with hpf letting the bass through and its synths sharp at 48 kHz", c.Text)
 			continue
 		case KindPlug, KindGain, KindLevel, KindVel:
-			if len(c.m) > 1 && voiced[c.m[1]] && (c.Kind != KindPlug || c.m[2] == "plays") {
+			if len(c.Fields) > 1 && voiced[c.Fields[1]] && (c.Kind != KindPlug || c.Fields[2] == "plays") {
 				gone[c.Line] = true // it is in the chain now
 				continue
 			}
@@ -243,7 +243,7 @@ func (s *Set) webLevel(chain string) float64 {
 		}
 	}
 	for _, c := range s.Said(KindVel) {
-		if v, err := strconv.ParseFloat(strings.Fields(c.m[2])[0], 64); err == nil && c.m[1] == chain {
+		if v, err := strconv.ParseFloat(strings.Fields(c.Fields[2])[0], 64); err == nil && c.Fields[1] == chain {
 			vel = math.Min(v, 127) / 127
 		}
 	}
