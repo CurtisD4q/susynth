@@ -74,7 +74,7 @@ func (a *App) putInLoop(chain string, p plugin.Info) bool {
 	line := glicol.PlugLine(chain, p.Name, effect, "")
 	above := set.ChainComments(chain)
 	for _, u := range set.Plugs {
-		if u.Chain != chain || !slices.Contains(above, u.Line) {
+		if u.Part != chain || !slices.Contains(above, u.Line) {
 			continue
 		}
 		switch {

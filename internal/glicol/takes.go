@@ -70,7 +70,7 @@ func (s *Set) takeMistakes() []Mistake {
 	}
 	for _, u := range s.Plugs {
 		if u.Slices != nil && (u.Slices.N > score.MaxSlices || u.Slices.N == 0 && u.Name[0] == '0') {
-			out = append(out, Mistake{u.Line, u.Chain + " plays " + u.Name + ": up to " + strconv.Itoa(score.MaxSlices) + " slices, or slices of \\" + u.Slices.Of + " for one at each hit"})
+			out = append(out, Mistake{u.Line, u.Part + " plays " + u.Name + ": up to " + strconv.Itoa(score.MaxSlices) + " slices, or slices of \\" + u.Slices.Of + " for one at each hit"})
 		}
 	}
 	return out

@@ -248,24 +248,24 @@ func (s *Seq) slices(u glicol.PlugUse) (*synth.SFZ, error) {
 	}
 	key := fmt.Sprint(version, "|", u.Slices.N)
 	s.presetMu.Lock()
-	was, ok := s.cuts[u.Chain]
+	was, ok := s.cuts[u.Part]
 	s.presetMu.Unlock()
 	if ok && was.key == key {
 		return was.z, nil
 	}
 	z, at := synth.SliceSFZ(src, u.Slices.N, score.SliceBase)
 	s.presetMu.Lock()
-	was, ok = s.cuts[u.Chain] // another run of the code may have made them meanwhile
+	was, ok = s.cuts[u.Part] // another run of the code may have made them meanwhile
 	if s.cuts == nil {
 		s.cuts = map[string]slicedState{}
 	}
-	s.cuts[u.Chain] = slicedState{key, z}
+	s.cuts[u.Part] = slicedState{key, z}
 	s.presetMu.Unlock()
 	if ok {
 		synth.DropSlices(was.z)
 	}
 	last := score.SliceBase + len(at) - 1
-	said := fmt.Sprintf("%s: \\%s in %d slices, notes %d to %d", u.Chain, u.Slices.Of, len(at), score.SliceBase, last)
+	said := fmt.Sprintf("%s: \\%s in %d slices, notes %d to %d", u.Part, u.Slices.Of, len(at), score.SliceBase, last)
 	if u.Slices.N == 0 {
 		beats := float64(len(src.Data)) / float64(src.Rate) * s.Eng.BPM() / 60
 		said += "; as it is, they begin at beats"
@@ -286,7 +286,7 @@ func (s *Seq) dropSlices(uses []glicol.PlugUse) {
 	s.presetMu.Lock()
 	defer s.presetMu.Unlock()
 	for chain, c := range s.cuts {
-		if !slices.ContainsFunc(uses, func(u glicol.PlugUse) bool { return u.Chain == chain && u.Slices != nil }) {
+		if !slices.ContainsFunc(uses, func(u glicol.PlugUse) bool { return u.Part == chain && u.Slices != nil }) {
 			synth.DropSlices(c.z)
 			delete(s.cuts, chain)
 		}

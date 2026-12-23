@@ -109,8 +109,8 @@ var commentKinds = []commentKind{
 	{KindBus, nil, songmodel.BusFields},
 	{KindSend, nil, songmodel.SendFields},
 	{KindDuck, nil, songmodel.DuckFields},
-	{KindPlug, plugLine, nil},
-	{KindPlugSet, plugSetLine, nil},
+	{KindPlug, nil, songmodel.PlugFields},
+	{KindPlugSet, nil, songmodel.PlugSetFields},
 	{KindMove, nil, songmodel.MoveFields},
 	{KindRecord, nil, songmodel.RecordFields},
 	{KindFit, nil, songmodel.FitFields},
@@ -126,7 +126,7 @@ var commentKinds = []commentKind{
 	{KindSecKey, nil, songmodel.SecKeyFields},
 	{KindSecLevel, nil, songmodel.SecLevelFields},
 	{KindLevel, nil, songmodel.LevelFields},
-	{KindLFO, lfoLine, nil},
+	{KindLFO, nil, songmodel.LFOFields},
 	{KindGain, nil, songmodel.GainFields},
 }
 

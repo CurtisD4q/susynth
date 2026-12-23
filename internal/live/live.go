@@ -1378,14 +1378,14 @@ func (s *Seq) usePlugs(code string) {
 	}
 	m := map[string]engine.ChainPlug{}
 	for _, u := range uses {
-		if _, rep := repeats[glicol.RepeatKey{Line: u.Line, Name: u.Chain}]; rep {
+		if _, rep := repeats[glicol.RepeatKey{Line: u.Line, Name: u.Part}]; rep {
 			continue // the plug-in is another line's: said with the mistakes
 		}
-		if !heard[u.Chain] {
+		if !heard[u.Part] {
 			if installed[strings.ToLower(u.Name)] || u.SFZ {
-				why := "the code has no chain called " + u.Chain
-				if strings.HasPrefix(u.Chain, "~") {
-					why = u.Chain + " is not heard by itself: name a chain without ~"
+				why := "the code has no chain called " + u.Part
+				if strings.HasPrefix(u.Part, "~") {
+					why = u.Part + " is not heard by itself: name a chain without ~"
 				}
 				s.note(Note{Kind: "log", Warn: true, Line: u.Line, Text: u.Name + ": " + why})
 			}
@@ -1393,15 +1393,15 @@ func (s *Seq) usePlugs(code string) {
 		}
 		if u.Builtin {
 			if u.Bad == "" && !u.Off {
-				cp := m[trackName(u.Chain)]
+				cp := m[trackName(u.Part)]
 				cp.FX = append(cp.FX, engine.ChainFX{FX: u.Name, Opts: u.Opts, Key: trackName(u.Key), Line: u.Line})
-				m[trackName(u.Chain)] = cp
+				m[trackName(u.Part)] = cp
 			}
 			continue
 		}
 		if u.SFZ {
 			name := u.Name
-			if words := glicol.Sings(code, u.Chain); u.Voice && len(words) > 0 {
+			if words := glicol.Sings(code, u.Part); u.Voice && len(words) > 0 {
 				name = synth.VoiceWords(name, words)
 			}
 			var z *synth.SFZ
@@ -1412,25 +1412,25 @@ func (s *Seq) usePlugs(code string) {
 				z, err = s.loadSFZ(name)
 			}
 			if u.Voice && err == nil {
-				z = s.ownVoice(u.Chain, name, z)
+				z = s.ownVoice(u.Part, name, z)
 			}
 			if err != nil {
 				s.note(Note{Kind: "log", Warn: true, Line: u.Line, Text: err.Error() + "; Glicol's own sound plays"})
 				continue
 			}
 			if u.Voice || u.Tone { // sing now the notes its seq names, so their first playing is heard
-				go z.Warm(glicol.Pitches(code, u.Chain))
+				go z.Warm(glicol.Pitches(code, u.Part))
 			}
-			cp := m[trackName(u.Chain)]
+			cp := m[trackName(u.Part)]
 			cp.SFZ, cp.Instrument = z, ""
-			m[trackName(u.Chain)] = cp
+			m[trackName(u.Part)] = cp
 			continue
 		}
 		if host == nil {
 			s.note(Note{Kind: "log", Warn: true, Line: u.Line, Text: u.Name + ": plug-ins cannot run here (Settings › Plug-ins says why), so Glicol's own sound plays"})
 			continue
 		}
-		cp := m[trackName(u.Chain)]
+		cp := m[trackName(u.Part)]
 		if u.Effect {
 			if fx, ok := host.(plugin.FXHost); ok {
 				fx.WantFX(u.Name) // loaded even when bypassed, to come back at once
@@ -1455,7 +1455,7 @@ func (s *Seq) usePlugs(code string) {
 			s.presets[u.Name] = u.Preset
 		}
 		s.presetMu.Unlock()
-		m[trackName(u.Chain)] = cp
+		m[trackName(u.Part)] = cp
 	}
 	for _, d := range ducks {
 		if !heard[d.Part] || !heard[d.Key] || d.Key == d.Part {

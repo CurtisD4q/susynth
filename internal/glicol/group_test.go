@@ -86,7 +86,7 @@ func TestGroupLinesMakeCopies(t *testing.T) {
 	s := Parse("// c1 c2 c3 plays Kars\n// set \"Kars\" \"Release\" 2\n// p1 p2 plays sfz piano\n// c1 c2 c3 through reverb room 0.8\n// x1 x2 through ZamDelay sidechain c1\nc1: sin 1\nc2: sin 2\nc3: sin 3\np1: sin 4\np2: sin 5\nx1: sin 6\nx2: sin 7\n")
 	var names []string
 	for _, u := range s.Plugs {
-		names = append(names, u.Chain+"="+u.Name+"/"+u.Key)
+		names = append(names, u.Part+"="+u.Name+"/"+u.Key)
 	}
 	want := "[c1=Kars/ c2=Kars#2/ c3=Kars#3/ p1=piano/ p2=piano/ c1=reverb/ c2=reverb/ c3=reverb/ x1=ZamDelay/c1 x2=ZamDelay#2/c1]"
 	if fmt.Sprint(names) != want {

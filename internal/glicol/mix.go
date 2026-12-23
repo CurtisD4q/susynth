@@ -102,14 +102,14 @@ func MixOut(code, beside string) string {
 			}
 			out = append(out, renameKey(line, names, rename))
 			continue
-		case plugLine.MatchString(line), fieldsOf(line, songmodel.SendFields) != nil, fieldsOf(line, songmodel.DuckFields) != nil:
+		case fieldsOf(line, songmodel.PlugFields) != nil, fieldsOf(line, songmodel.SendFields) != nil, fieldsOf(line, songmodel.DuckFields) != nil:
 			// where the line's fields stand in it: a send's, else a duck's, else a plug-in line's
 			m, duck := whereOf(line, songmodel.SendAt), false
 			if m == nil {
 				if m = whereOf(line, songmodel.DuckAt); m != nil {
 					duck = true
 				} else {
-					m = plugLine.FindStringSubmatchIndex(line)
+					m = whereOf(line, songmodel.PlugAt)
 				}
 			}
 			name := line[m[2]:m[3]]

@@ -43,7 +43,7 @@ func (s *Set) Look(name string) ChainLook {
 		perLine[u.Line]++
 	}
 	for i, u := range s.Plugs {
-		if u.Chain != name {
+		if u.Part != name {
 			continue
 		}
 		if perLine[u.Line] > 1 {

@@ -64,16 +64,16 @@ func Web(code string) (string, []Mistake) {
 		if !u.Voice {
 			continue
 		}
-		c, ok := s.Chain(u.Chain)
+		c, ok := s.Chain(u.Part)
 		if !ok {
 			continue
 		}
-		text, why := s.webVoice(u, c, Sings(asWritten, u.Chain))
+		text, why := s.webVoice(u, c, Sings(asWritten, u.Part))
 		if why != "" {
-			say(u.Line, "%s is not written in Glicol's nodes: %s", u.Chain, why)
+			say(u.Line, "%s is not written in Glicol's nodes: %s", u.Part, why)
 			continue
 		}
-		voiced[u.Chain] = true
+		voiced[u.Part] = true
 		put[c.First] = text
 		for l := c.First + 1; l <= c.Last; l++ {
 			gone[l] = true
@@ -195,8 +195,8 @@ func (s *Set) webVoice(u PlugUse, c Chain, words []string) (text, why string) {
 		sung[v] = append(sung[v], n.Pitch)
 	}
 	kind := synth.VoiceKind(spec.Kind, middle)
-	level := s.webLevel(u.Chain)
-	base := "~" + strings.TrimPrefix(u.Chain, "~")
+	level := s.webLevel(u.Part)
+	base := "~" + strings.TrimPrefix(u.Part, "~")
 	name := func(vowel int) string {
 		nm := base + "_" + synth.VowelName(vowel)
 		for s.has(nm) || s.has(strings.TrimPrefix(nm, "~")) {
@@ -205,7 +205,7 @@ func (s *Set) webVoice(u PlugUse, c Chain, words []string) (text, why string) {
 		return nm
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "// %s: a saw for each vowel's notes, through three low-passes, one a formant\n", strings.TrimSpace(u.Chain+" sings "+strings.Join(f[1:], " ")))
+	fmt.Fprintf(&b, "// %s: a saw for each vowel's notes, through three low-passes, one a formant\n", strings.TrimSpace(u.Part+" sings "+strings.Join(f[1:], " ")))
 	var sum []string
 	for _, p := range parts {
 		nm := name(p)
@@ -225,7 +225,7 @@ func (s *Set) webVoice(u PlugUse, c Chain, words []string) (text, why string) {
 			sum = append(sum, fmt.Sprintf("%s_%d", nm, i+1))
 		}
 	}
-	fmt.Fprintf(&b, "%s: %s >> mul %.3f", u.Chain, strings.Join(sum, " >> add "), level)
+	fmt.Fprintf(&b, "%s: %s >> mul %.3f", u.Part, strings.Join(sum, " >> add "), level)
 	return b.String(), ""
 }
 

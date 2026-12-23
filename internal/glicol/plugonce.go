@@ -50,14 +50,14 @@ func (s *Set) repeats() map[RepeatKey]Repeat {
 	}
 	var claims []claim
 	for _, u := range s.Plugs {
-		if u.Builtin || u.SFZ || u.Name == "" || !heard[u.Chain] {
+		if u.Builtin || u.SFZ || u.Name == "" || !heard[u.Part] {
 			continue
 		}
-		owner := u.Chain + " plays it"
+		owner := u.Part + " plays it"
 		if u.Effect {
-			owner = u.Chain + " goes through it"
+			owner = u.Part + " goes through it"
 		}
-		claims = append(claims, claim{u.Line, u.Name, owner, u.Chain, "", u.Effect})
+		claims = append(claims, claim{u.Line, u.Name, owner, u.Part, "", u.Effect})
 	}
 	for _, b := range s.Buses {
 		if b.Plugin == "" || heard[b.Name] || b.Bad != "" {
@@ -153,17 +153,17 @@ func (s *Set) hints() []Mistake {
 	// what follows the synth (mul, lpf, ...) shapes only Glicol's own sound,
 	// heard while the plug-in loads or if it will not.
 	for _, u := range s.Plugs {
-		if u.Effect || u.Builtin || u.SFZ || !heard[u.Chain] {
+		if u.Effect || u.Builtin || u.SFZ || !heard[u.Part] {
 			continue
 		}
-		if _, rep := repeats[RepeatKey{u.Line, u.Chain}]; rep {
+		if _, rep := repeats[RepeatKey{u.Line, u.Part}]; rep {
 			continue
 		}
-		synth, after := s.afterSynth(u.Chain)
+		synth, after := s.afterSynth(u.Part)
 		if synth == "" || after == "" || loneMul.MatchString(after) {
 			continue // nothing after the synth, or only the usual mul: nothing to say
 		}
-		out = append(out, Mistake{u.Line, fmt.Sprintf("%s plays %s: %s still says how long each note is held, but what follows it (%s) is Glicol's own sound's, heard only while %s loads; %s's level is its fader (up to %g), a // %s gain line in dB, and the plug-in's own controls", u.Chain, u.Name, synth, after, u.Name, u.Name, maxLevel, u.Chain)})
+		out = append(out, Mistake{u.Line, fmt.Sprintf("%s plays %s: %s still says how long each note is held, but what follows it (%s) is Glicol's own sound's, heard only while %s loads; %s's level is its fader (up to %g), a // %s gain line in dB, and the plug-in's own controls", u.Part, u.Name, synth, after, u.Name, u.Name, maxLevel, u.Part)})
 	}
 	out = append(out, s.unmatchedSets()...)
 	out = append(out, s.varyHints()...)
