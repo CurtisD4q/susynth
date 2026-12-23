@@ -76,17 +76,22 @@ func MixOut(code, beside string) string {
 		switch {
 		case bpmLine.MatchString(line), moveLine.MatchString(line), sectionLine.MatchString(line), songLine.MatchString(line), isMasterLine(line), secTempoLine.MatchString(line), secKeyLine.MatchString(line), secLevelLine.MatchString(line):
 			continue // the new set's tempo and song are the ones
-		case swingLine.MatchString(line), humaniseLine.MatchString(line):
+		case fieldsOf(line, songmodel.SwingFields) != nil, fieldsOf(line, songmodel.HumaniseFields) != nil:
 			continue // the old set's groove is in its seqs already (Grooved), as it is given
 		case isLevelLine(line):
 			continue // the old set's faders are where they stand, as its moves are left out
-		case velLine.MatchString(line), lenLine.MatchString(line):
-			re := velLine
-			if lenLine.MatchString(line) {
-				re = lenLine
+		case fieldsOf(line, songmodel.VelFields) != nil, fieldsOf(line, songmodel.LenFields) != nil:
+			f := fieldsOf(line, songmodel.VelFields)
+			if f == nil {
+				f = fieldsOf(line, songmodel.LenFields)
 			}
-			if m := re.FindStringSubmatchIndex(line); names[line[m[2]:m[3]]] {
-				line = line[:m[2]] + rename(line[m[2]:m[3]]) + line[m[3]:]
+			// the chain it names is the first word after its //
+			at := strings.Index(line, CommentMark) + len(CommentMark)
+			for strings.ContainsRune(spaces, rune(line[at])) {
+				at++
+			}
+			if name := f[1]; names[name] {
+				line = line[:at] + rename(name) + line[at+len(name):]
 			}
 			out = append(out, line)
 			continue
@@ -160,4 +165,13 @@ func isMasterLine(line string) bool {
 func isLevelLine(line string) bool {
 	text, ok := commentOf(line)
 	return ok && songmodel.IsLevel(text)
+}
+
+// fieldsOf is what find finds in a line of code that is a comment (a
+// songmodel Fields), or nil for a line that is none, or not that kind.
+func fieldsOf(line string, find func(text string) []string) []string {
+	if text, ok := commentOf(line); ok {
+		return find(text)
+	}
+	return nil
 }

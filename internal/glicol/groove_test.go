@@ -16,11 +16,11 @@ func TestWhatASetSaysOfItsGroove(t *testing.T) {
 		t.Fatalf("mistakes: %+v", s.Mistakes)
 	}
 	for name, want := range map[string]Groove{
-		"hat":  {66.7, 16, 8, 20},
-		"pad":  {60, 8, 0, 0},
-		"kick": {50, 8, 8, 20},
-		"lead": {60, 8, 8, 20},
-		"nope": {60, 8, 8, 20},
+		"hat":  {Swing: 66.7, Unit: 16, Human: 8, HumanLevel: 20},
+		"pad":  {Swing: 60, Unit: 8, Human: 0, HumanLevel: 0},
+		"kick": {Swing: 50, Unit: 8, Human: 8, HumanLevel: 20},
+		"lead": {Swing: 60, Unit: 8, Human: 8, HumanLevel: 20},
+		"nope": {Swing: 60, Unit: 8, Human: 8, HumanLevel: 20},
 	} {
 		if got := s.GrooveOf(name); got != want {
 			t.Errorf("%s: %+v, want %+v", name, got, want)
