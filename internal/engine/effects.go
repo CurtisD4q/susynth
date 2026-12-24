@@ -5,12 +5,12 @@ import (
 	"github.com/CurtisD4q/susynth/kit/fx"
 )
 
-// effects is where the engine's built-in effects come from. This is the
-// one place the engine learns that: it asks effects for an effect by name
-// and names none itself. They are the program's own routing (it records
-// what passes, and stays), and the effects that change sound, which are
-// the ones compiled in until a module brings them.
-var effects = fx.Join(synth.Routing{}, synth.Effects{})
+// effects is where the engine's effects come from. This is the one place
+// the engine learns that: it asks effects for an effect by name and names
+// none itself. The program has its own routing (it records what passes,
+// and stays) and no effect that changes sound: those come from the
+// modules a person has added (AddEffects).
+var effects = fx.Join(synth.Routing{})
 
 // UseEffects has the engine take its effects from s from now on (nil: it
 // has none), and gives the source it took them from. It is for when the

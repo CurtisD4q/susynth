@@ -45,11 +45,10 @@ var notEffects = map[string]bool{
 // FXNames are the built-in effects a comment can name.
 func FXNames() []string {
 	var out []string
-	names := synth.FXUnits()
-	if songmodel.EffectNames != nil { // the program's, with what modules bring
-		names = songmodel.EffectNames()
+	if songmodel.EffectNames == nil {
+		return nil // no program to say which effects there are: none
 	}
-	for _, n := range names {
+	for _, n := range songmodel.EffectNames() { // the program's, with what modules bring
 		if notEffects[n] || glicolHas[n] != "" {
 			continue
 		}

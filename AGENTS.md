@@ -29,6 +29,13 @@ that no ability gives yet is a new method on one, or a new ability, with Glicol'
 `internal/glicol/aslang.go` and, where a test needs a second language, the toy language's in
 `kit/lang/langtest`. A pane or command says so when a language has no such ability.
 
+susynth holds no effect that changes sound. The effects a set is written with (`// keys through
+reverb`) are the Sonic Pi module's, in `CurtisD4q/susynth-sonicpi-module`, and run in that module's
+helper program; the engine takes them from a source (`kit/fx`, `internal/engine/effects.go`). Do not
+add an effect's code here. A test that plays a set through an effect gets the module's helper from
+`internal/fxtest` (its package's `TestMain` calls `fxtest.Main`), which builds it from the module's
+source at the commit pinned there, against the kit in this tree.
+
 `kit/` is public: a language in a repository of its own imports it and is built into a module
 (`kit/README.md`). Nothing under `kit/` may import `internal/`; a test in `kit` holds this. A change
 to `kit/lang` or `kit/modwire` changes what every language module is built against.

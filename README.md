@@ -1222,8 +1222,10 @@ they are ignored by Glicol on glicol.org.
 
 ### Built-in effects
 
-Effects that Glicol has no node for are built in, and a comment puts a chain through one,
-as it does a plug-in. Its options follow as words and numbers:
+Effects that Glicol has no node for come from the **Sonic Pi module** (*Modules*, below):
+susynth itself holds none, and a set that asks for one when that module is not added is not
+played. With the module added, a comment puts a chain through one, as it does a plug-in.
+Its options follow as words and numbers:
 
 ```
 // keys through reverb room 0.8 mix 0.5
@@ -2289,7 +2291,8 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
 susynth is being made to take its languages as modules: each one added or taken away
 without building susynth again. This version plays the effects a module brings and can
 read a set with a language module (`modules check`); it does not play a set in a module's
-language yet. Glicol and the built-in effects are still built in.
+language yet. Glicol is still built in. The effects are not: they are the Sonic Pi
+module's (https://github.com/CurtisD4q/susynth-sonicpi-module), which you add to have them.
 
 A module is a folder with a `module.json` and the files that names. A language's code is
 a WASM file, which susynth runs inside itself.
@@ -2774,6 +2777,6 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 
 Apache 2.0, copyright Curtis D4Q (`LICENSE`, `NOTICE`). Some parts of this repository are
 under other licences while they wait to move into language modules: Glicol's engine and our
-Glicol code (MIT), Glicol's samples (no licence stated for the sounds), and the built-in
-effects (GPL-3.0). `LICENSES.md` lists each, where it is, and what that means for a copy of
-susynth built with them in it. Versions up to 1.5.2 were released under MIT.
+Glicol code (MIT), and Glicol's samples (no licence stated for the sounds). `LICENSES.md`
+lists each and where it is. The effects have left for the Sonic Pi module, which is under
+GPL-3.0 and is a program of its own. Versions up to 1.5.2 were released under MIT.

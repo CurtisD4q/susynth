@@ -15,16 +15,23 @@ This is a list of what is where, not legal advice.
 | The engine as built | `internal/glicolvm/*.wasm.gz` | MIT, with the licences of the Rust crates built into it (`glicol/Cargo.lock` names them) | the Glicol module |
 | Our Glicol code: its reader, its runner, its presets, what runs glicol.org's JavaScript | `internal/glicol/`, `internal/glicolrun/`, `internal/glicoljs/`, `internal/glicolvm/` | MIT (each folder's `LICENSE`) | the Glicol module |
 | Glicol's samples | `internal/synth/glicol_samples/` | none stated: they come from the Dirt-Samples, whose repository gives no licence for the sounds (that folder's `README.md`) | the Glicol module |
-| The built-in effects, ported from Sonic Pi's, with filters that follow SuperCollider's | `internal/synth/dsp.go`, `internal/synth/fx*.go` | GPL-3.0, as SuperCollider is | the Sonic Pi module |
 | Glicol's own examples, used as tests | `internal/live/testdata/compat/` (each file says) | MIT, Qichao Lan | the Glicol module |
 
-`internal/synth/routing.go` is not among the effects: what records the sound that passes, or stands where a copy of it would be sent elsewhere, changes no sound, is the program's own, and stays.
+## What has left
 
-## What that means while they are here
+The effects (reverb, echo, distortion, the filters and the rest), which were ported from
+Sonic Pi's and whose filters follow SuperCollider's, were here under GPL-3.0. They are now
+in the Sonic Pi module, in a repository of its own
+(https://github.com/CurtisD4q/susynth-sonicpi-module), and run in that module's own
+program beside susynth. None of their code is in this repository, or in a copy of susynth
+built from it. susynth's tests fetch that module's source to run with (`internal/fxtest`);
+it is not kept here.
 
-A copy of susynth built from this repository has the effects compiled into it. They are
-under GPL-3.0, so such a build, passed on to someone else, is passed on under GPL-3.0's
-terms as a whole. That ends when the effects have moved to their module.
+Two things of theirs stay, as the program's own. `internal/synth/routing.go` records the
+sound that passes, or stands where a copy of it would be sent elsewhere, and changes no
+sound. `internal/synth/formants.go` is the table of sung vowels' formants the built-in
+singer is made with: the figures Sonic Pi's vowel effect uses (Sonic Pi is under the MIT
+licence), which are those of the Csound manual's table.
 
 ## Other people's libraries
 
