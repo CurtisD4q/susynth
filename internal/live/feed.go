@@ -22,7 +22,7 @@ type feed struct {
 	mu sync.Mutex
 	// Glicol: one engine, and more beside it on other cores for a set
 	// with more chains than one can play. nil until Glicol has started.
-	vm runner.Player
+	vm *runner.Pool
 
 	on      bool  // playing
 	startAt int64 // the sample Glicol's clock starts on (0: the next block)
@@ -125,7 +125,7 @@ func (f *feed) publishPlan() {
 	f.plan.Store(p)
 }
 
-func (f *feed) setVM(vm runner.Player) {
+func (f *feed) setVM(vm *runner.Pool) {
 	f.mu.Lock()
 	if f.vm != nil {
 		f.vm.Close()
@@ -668,7 +668,7 @@ func (f *feed) prepare() error {
 		// The trial Glicol has already taken this code, so a refusal here
 		// is not expected; if there is one, what plays carries on.
 		if err := f.vm.UpdateParts(f.parts, add); err != nil {
-			if !run.Refused(err) {
+			if _, _, refused := run.Explain("", err); !refused {
 				return err
 			}
 		} else {
