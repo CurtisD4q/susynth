@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/susynth/susynth-glicol/internal/presets"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"testing"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
@@ -15,7 +16,12 @@ func TestEverySoundsExamplePlays(t *testing.T) {
 		t.Skip("starts Glicol for each example")
 	}
 	cache := t.TempDir()
-	examples := glicolNodes
+	type shown = struct{ group, name, desc, example string }
+	var glicolNodes []shown
+	for _, n := range glicol.Lang.(songmodel.Catalog).Sounds() {
+		glicolNodes = append(glicolNodes, shown{n.Group, n.Name, n.Desc, n.Example})
+	}
+	examples := append([]shown(nil), glicolNodes...)
 	// and two of Sonic Pi's samples, as the Samples group writes them, and
 	// every alias
 	aliases := 0
@@ -60,9 +66,9 @@ func TestEverySoundsExamplePlays(t *testing.T) {
 // Every built-in effect a comment can name is on the Sounds page.
 func TestEveryEffectIsOnTheSoundsPage(t *testing.T) {
 	on := map[string]bool{}
-	for _, n := range glicolNodes {
-		if n.group == "Built-in effects" {
-			on[n.name] = true
+	for _, n := range glicol.Lang.(songmodel.Catalog).Sounds() {
+		if n.Group == "Built-in effects" {
+			on[n.Name] = true
 		}
 	}
 	for _, fx := range glicol.FXNames() {

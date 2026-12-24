@@ -185,3 +185,20 @@ type Sampler interface {
 	// OwnSamples are the names of the language's own samples.
 	OwnSamples() []string
 }
+
+// Sound is one thing a language has to show: its name, the group it is
+// listed in, what it is, and code that plays it as it is.
+type Sound struct{ Name, Group, Desc, Example string }
+
+// Catalog is a language that shows a person what it has before they have
+// written any: its own words with an example of each, the code that plays
+// a sample or one of the program's instruments, and the set a new editor
+// opens with.
+type Catalog interface {
+	Sounds() []Sound
+	SampleExample(name string) string
+	AliasExample(name string) string
+	InstrumentExample(name string, drums bool) string
+	BuiltinExample(name string) string
+	FirstSet() string
+}
