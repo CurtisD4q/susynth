@@ -35,6 +35,17 @@ func TestASetThatNeedsWhatIsNotHereIsNotPlayed(t *testing.T) {
 	if got := Missing("// lead through sfizz\nlead: seq 60 >> sawsynth 0.01 0.2\n"); len(got) != 0 {
 		t.Errorf("a plug-in: %+v", got)
 	}
+	// a sample the Glicol module brings, with no samples but a person's own
+	const drums = "kick: seq 60 _ 60 _ >> sp \\808bd\n"
+	if got := Missing(drums); len(got) != 0 {
+		t.Errorf("with the samples here: %+v", got)
+	}
+	oldSets := synth.UseSampleSets()
+	t.Cleanup(func() { synth.UseSampleSets(oldSets...) })
+	if got := Missing(drums); len(got) != 1 || !strings.Contains(got[0].Text, `\808bd is not found: it is a sample the glicol module brings`) {
+		t.Errorf("a sample that is not here: %+v", got)
+	}
+	synth.UseSampleSets(oldSets...)
 	var out int
 	notes, err := Render(engine.New(), t.TempDir(), set, 1, func(b []float32) error { out += len(b); return nil })
 	if err != nil {

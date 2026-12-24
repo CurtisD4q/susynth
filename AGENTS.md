@@ -40,7 +40,9 @@ reverb`) are the Sonic Pi module's, in `CurtisD4q/susynth-sonicpi-module`, and r
 helper program; the engine takes them from a source (`kit/fx`, `internal/engine/effects.go`). Do not
 add an effect's code here. A test that plays a set through an effect gets the module's helper from
 `internal/fxtest` (its package's `TestMain` calls `fxtest.Main`), which builds it from the module's
-source at the commit pinned there, against the kit in this tree.
+source at the commit pinned there, against the kit in this tree. Glicol's samples (`sp \808bd`)
+are not here either: they are the Glicol module's (`CurtisD4q/susynth-glicol-module`), and
+`fxtest.Main` gives a package's tests those too. `internal/modtest` is where the pinned commits are.
 
 `kit/` is public: a language in a repository of its own imports it and is built into a module
 (`kit/README.md`). The song model (`kit/songmodel`) is part of it: what it gives a language

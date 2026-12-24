@@ -1,12 +1,8 @@
 package synth
 
 import (
-	"embed"
 	"fmt"
-	"io/fs"
-	"path"
 	"sort"
-	"strings"
 	"sync"
 
 	"github.com/CurtisD4q/min-media/flac"
@@ -24,27 +20,6 @@ type SampleSet interface {
 	FLAC(name string) ([]byte, error)
 }
 
-// Glicol's samples as they are compiled in (see glicol_samples/README.md).
-//
-//go:embed glicol_samples/*.flac
-var builtinFS embed.FS
-
-// embedded is the samples compiled in, as a SampleSet.
-type embedded struct{}
-
-func (embedded) Names() []string {
-	ents, _ := fs.ReadDir(builtinFS, "glicol_samples")
-	out := make([]string, 0, len(ents))
-	for _, e := range ents {
-		out = append(out, strings.TrimSuffix(e.Name(), ".flac"))
-	}
-	return out
-}
-
-func (embedded) FLAC(name string) ([]byte, error) {
-	return builtinFS.ReadFile(path.Join("glicol_samples", name+".flac"))
-}
-
 var builtin struct {
 	sync.Mutex
 	sets   []SampleSet
@@ -54,10 +29,9 @@ var builtin struct {
 	failed map[string]error
 }
 
-func init() { builtin.sets = []SampleSet{embedded{}} }
-
 // AddSampleSet has the program know the samples of s as well, after those
-// it has: a name two sets have is the first's. It is for when the program
+// it knows already: a name two sets have is the first's. The program
+// holds none of its own. It is for when the program
 // starts, before any sound.
 func AddSampleSet(s SampleSet) {
 	builtin.Lock()

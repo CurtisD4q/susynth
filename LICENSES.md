@@ -14,7 +14,6 @@ This is a list of what is where, not legal advice.
 | Our wrapper round that engine | `glicol/` outside `vendor/` | MIT (`glicol/Cargo.toml` says) | the Glicol module |
 | The engine as built | `internal/glicolvm/*.wasm.gz` | MIT, with the licences of the Rust crates built into it (`glicol/Cargo.lock` names them) | the Glicol module |
 | Our Glicol code: its reader, its runner, its presets, what runs glicol.org's JavaScript | `internal/glicol/`, `internal/glicolrun/`, `internal/glicoljs/`, `internal/glicolvm/` | MIT (each folder's `LICENSE`) | the Glicol module |
-| Glicol's samples | `internal/synth/glicol_samples/` | none stated: they come from the Dirt-Samples, whose repository gives no licence for the sounds (that folder's `README.md`) | the Glicol module |
 | Glicol's own examples, used as tests | `internal/live/testdata/compat/` (each file says) | MIT, Qichao Lan | the Glicol module |
 
 ## What has left
@@ -27,7 +26,14 @@ program beside susynth. None of their code is in this repository, or in a copy o
 built from it. susynth's tests fetch that module's source to run with (`internal/fxtest`);
 it is not kept here.
 
-Two things of theirs stay, as the program's own. `internal/synth/routing.go` records the
+Glicol's samples, the ones glicol.org loads, were here with no licence stated for the
+sounds (they come from the Dirt-Samples, whose repository gives none). They are now in the
+Glicol module (https://github.com/CurtisD4q/susynth-glicol-module), as one archive that
+susynth reads when a set asks for a sample. None of them is in this repository, or in a
+copy of susynth built from it; susynth's tests fetch that module to run with
+(`internal/modtest`).
+
+Two things of the effects' stay, as the program's own. `internal/synth/routing.go` records the
 sound that passes, or stands where a copy of it would be sent elsewhere, and changes no
 sound. `internal/synth/formants.go` is the table of sung vowels' formants the built-in
 singer is made with: the figures Sonic Pi's vowel effect uses (Sonic Pi is under the MIT
