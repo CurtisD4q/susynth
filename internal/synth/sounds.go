@@ -12,13 +12,13 @@ import (
 	pmedia "github.com/CurtisD4q/min-media"
 )
 
-// sounds reads every sound file susynth-glicol loads: the sample folder, an
+// sounds reads every sound file susynth loads: the sample folder, an
 // SFZ instrument's samples and Glicol's built-in samples. It is min-media's engine
 // (WAV and FLAC today), so a format added there with Use, such as mp3 or
 // ogg, becomes a sample format here with no other change.
 var sounds = pmedia.New()
 
-// isSoundFile says whether a file name has an ending susynth-glicol can read.
+// isSoundFile says whether a file name has an ending susynth can read.
 func isSoundFile(name string) bool {
 	_, ok := sounds.For(name)
 	return ok

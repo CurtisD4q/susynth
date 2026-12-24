@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // A part's grid is its notes as steps to edit, in a language that writes

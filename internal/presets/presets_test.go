@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth/internal/glicol"
 )
 
 // Each preset that comes with the program says what it is, is Glicol with

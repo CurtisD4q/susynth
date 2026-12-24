@@ -1,5 +1,5 @@
 // A first Glicol set: a kick on every beat, a hi-hat between, and a bass line.
-// Render it: susynth-glicol render -seconds 8 examples/first.glicol
+// Render it: susynth render -seconds 8 examples/first.glicol
 
 kick: seq 60 60 60 60 >> bd 0.3 >> mul 0.6
 

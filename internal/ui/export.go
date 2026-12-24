@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/export"
-	"github.com/susynth/susynth-glicol/internal/live"
-	"github.com/susynth/susynth-glicol/internal/paths"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/export"
+	"github.com/susynth/susynth/internal/live"
+	"github.com/susynth/susynth/internal/paths"
 )
 
 // maxExportSeconds is the longest sound exported at once: an hour.

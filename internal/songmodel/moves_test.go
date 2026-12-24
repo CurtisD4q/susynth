@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/score"
 )
 
 func TestMoveLines(t *testing.T) {

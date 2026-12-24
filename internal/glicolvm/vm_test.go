@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth/internal/glicol"
 )
 
 func start(t *testing.T) *VM {

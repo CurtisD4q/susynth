@@ -8,13 +8,13 @@ import (
 	txt "github.com/CurtisD4q/min-base/text"
 	mint "github.com/CurtisD4q/min-kit"
 
-	"github.com/susynth/susynth-glicol/internal/paths"
+	"github.com/susynth/susynth/internal/paths"
 )
 
 // The pages other than Play, made of Mint's own rows: tables for the sets,
 // recordings and set list, pickers for the settings, folding groups for the
 // sounds and plain lines for the help. Mint moves the cursor and runs
-// Enter; susynth-glicol's letters (a, n, d, i, [ ]) act on the row under it.
+// Enter; susynth's letters (a, n, d, i, [ ]) act on the row under it.
 
 // listScreen fills s with page p's rows.
 func (a *App) listScreen(s *mint.Screen, p page) {
@@ -195,7 +195,7 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 		s.TopWidth = 0.66
 		var rows []mint.Row
 		if a.version != "" {
-			rows = append(rows, mint.Note("susynth-glicol "+a.version), mint.Spacer())
+			rows = append(rows, mint.Note("susynth "+a.version), mint.Spacer())
 		}
 		for _, l := range helpLines {
 			switch {

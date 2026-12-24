@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/min-base/safefile"
-	"github.com/susynth/susynth-glicol/internal/config"
-	"github.com/susynth/susynth-glicol/internal/midi"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
-	"github.com/susynth/susynth-glicol/internal/soundfile"
+	"github.com/susynth/susynth/internal/config"
+	"github.com/susynth/susynth/internal/midi"
+	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/susynth/susynth/internal/soundfile"
 )
 
 // The song's wiring to a controller is written to its sound file

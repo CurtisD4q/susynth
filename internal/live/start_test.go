@@ -2,15 +2,15 @@ package live
 
 import (
 	"context"
-	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth/internal/glicol"
 	"math"
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicolrun"
-	"github.com/susynth/susynth-glicol/internal/lang"
-	"github.com/susynth/susynth-glicol/internal/link"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/glicolrun"
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/link"
 )
 
 // A feed told to start part-way through a block is silent to that very

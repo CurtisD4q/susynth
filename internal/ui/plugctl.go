@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/plughost"
-	"github.com/susynth/susynth-glicol/internal/plugin"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/plughost"
+	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // A plug-in's controls, as the Plug-ins page, the pane beside the code and

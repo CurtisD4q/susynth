@@ -3,7 +3,7 @@ package ui
 import (
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // rewriting begins a change to the set as the editor has it. Every command

@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	mint "github.com/CurtisD4q/min-kit"
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 // Tracks: the loops that are playing, each with its level and its steps.

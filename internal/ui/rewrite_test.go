@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth/internal/plugin"
 )
 
 // Whatever a command writes into the set is one edit: ^Z takes all of it

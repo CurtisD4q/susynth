@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 // More of what a plug-in's face sketches: the transfer curves of a gate,

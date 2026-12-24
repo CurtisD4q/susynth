@@ -3,7 +3,7 @@ package live
 import (
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 // What the forecast says a seq is to play is what it plays: the same

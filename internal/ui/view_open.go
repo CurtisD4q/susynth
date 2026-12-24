@@ -14,8 +14,8 @@ import (
 	mint "github.com/CurtisD4q/min-kit"
 )
 
-// Opening a viewer window from susynth-glicol (Alt+v): a new window of the
-// person's terminal, running `susynth-glicol view PAGE` joined to this susynth-glicol.
+// Opening a viewer window from susynth (Alt+v): a new window of the
+// person's terminal, running `susynth view PAGE` joined to this susynth.
 
 // openTerm is a terminal command that opens a window running a program.
 type openTerm struct {
@@ -25,7 +25,7 @@ type openTerm struct {
 
 // termFor is the command that opens a window running cmd, titled title:
 // the Viewer terminal setting's (custom) if there is one, else the
-// terminal susynth-glicol is running in, else the first known terminal that is
+// terminal susynth is running in, else the first known terminal that is
 // installed. getenv and have (is a program on the PATH?) are the
 // system's; goos is runtime.GOOS. ok is false when none was found.
 func termFor(custom string, cmd []string, title, goos string, getenv func(string) string, have func(string) bool) (openTerm, bool) {
@@ -62,7 +62,7 @@ func termFor(custom string, cmd []string, title, goos string, getenv func(string
 		return openTerm{name, known[name]}, true
 	}
 	flatPtyxis := func() bool { return have("flatpak") && have(flatpakPrefix+ptyxisApp) }
-	// the terminal susynth-glicol is running in, by what it tells its programs
+	// the terminal susynth is running in, by what it tells its programs
 	switch {
 	case getenv("KITTY_WINDOW_ID") != "" && have("kitty"):
 		return use("kitty")
@@ -169,18 +169,18 @@ func appleQuote(s string) string {
 }
 
 // viewCommand is the command a viewer window runs for page p, joined to
-// this susynth-glicol by its socket (a terminal started by a running terminal
-// server need not see this susynth-glicol's environment).
+// this susynth by its socket (a terminal started by a running terminal
+// server need not see this susynth's environment).
 func (a *App) viewCommand(p viewPage) ([]string, error) {
 	if a.views == nil {
 		if a.viewsErr != nil {
-			return nil, fmt.Errorf("viewer windows can't join this susynth-glicol: %w", a.viewsErr)
+			return nil, fmt.Errorf("viewer windows can't join this susynth: %w", a.viewsErr)
 		}
-		return nil, errors.New("viewer windows can't join this susynth-glicol")
+		return nil, errors.New("viewer windows can't join this susynth")
 	}
 	exe, err := os.Executable()
 	if err != nil {
-		exe = "susynth-glicol"
+		exe = "susynth"
 	}
 	return []string{exe, "view", p.name, "-socket", a.views.path}, nil
 }
@@ -192,8 +192,8 @@ func (a *App) openView(p viewPage) {
 		a.say(err.Error(), true)
 		return
 	}
-	t, ok := a.viewTerm(cmd, "susynth-glicol · "+p.title)
-	line := "susynth-glicol view " + p.name
+	t, ok := a.viewTerm(cmd, "susynth · "+p.title)
+	line := "susynth view " + p.name
 	if !ok && besideHow() != "" {
 		// No window to open (over ssh, say), but the terminal can split.
 		a.openViewBeside(p)
@@ -368,14 +368,14 @@ func (a *App) askOpenView(p viewPage) {
 	a.openView(p)
 }
 
-// How a page is opened beside susynth-glicol: Mint's, as variables so tests can
+// How a page is opened beside susynth: Mint's, as variables so tests can
 // stand in.
 var (
 	besideHow  = mint.BesideHow
 	openBeside = mint.OpenBeside
 )
 
-// openViewBeside opens page p in a new pane of the terminal susynth-glicol is
+// openViewBeside opens page p in a new pane of the terminal susynth is
 // in, beside it: the same viewer a window runs, joined by the socket.
 func (a *App) openViewBeside(p viewPage) {
 	cmd, err := a.viewCommand(p)
@@ -385,7 +385,7 @@ func (a *App) openViewBeside(p viewPage) {
 	}
 	how, err := openBeside(cmd, "")
 	if err != nil {
-		line := "susynth-glicol view " + p.name
+		line := "susynth view " + p.name
 		a.say(fmt.Sprintf("couldn't open a pane (%v): run %s in another terminal%s", err, line, a.copyLine(line)), true)
 		return
 	}

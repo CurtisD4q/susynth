@@ -2,12 +2,12 @@ package glicol
 
 import (
 	"fmt"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/songmodel"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // A chain's grid is its seq as steps to edit (internal/songmodel has the

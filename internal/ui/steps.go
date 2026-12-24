@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	mint "github.com/CurtisD4q/min-kit"
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // Tracks is where a chain's notes are edited: Enter (or Tab) on a track

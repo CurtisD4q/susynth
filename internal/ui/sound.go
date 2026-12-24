@@ -11,11 +11,11 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/plughost"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
-	"github.com/susynth/susynth-glicol/internal/songstate"
-	"github.com/susynth/susynth-glicol/internal/soundfile"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/plughost"
+	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/susynth/susynth/internal/songstate"
+	"github.com/susynth/susynth/internal/soundfile"
 )
 
 // The set's sound file (song.glicol has song.sound): its lines join the
@@ -95,7 +95,7 @@ func more(n int) string {
 	if n <= 0 {
 		return ""
 	}
-	return " (and " + num(float64(n)) + " more: susynth-glicol check lists them)"
+	return " (and " + num(float64(n)) + " more: susynth check lists them)"
 }
 
 // withSound is code as Glicol is given it: with the sound file's lines.

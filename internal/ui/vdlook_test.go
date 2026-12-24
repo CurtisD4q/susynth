@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/config"
-	"github.com/susynth/susynth-glicol/internal/live"
-	"github.com/susynth/susynth-glicol/internal/midi"
-	"github.com/susynth/susynth-glicol/internal/soundfile"
+	"github.com/susynth/susynth/internal/config"
+	"github.com/susynth/susynth/internal/live"
+	"github.com/susynth/susynth/internal/midi"
+	"github.com/susynth/susynth/internal/soundfile"
 )
 
 // The device shows what it is wired to and what comes in: a played key

@@ -19,8 +19,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/plan"
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/plan"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // Roll is what came of it.

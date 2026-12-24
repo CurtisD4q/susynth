@@ -1,8 +1,8 @@
 package glicol
 
 import (
-	"github.com/susynth/susynth-glicol/internal/score"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/score"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // How loud a set is exported (// master -14 lufs) and what it is called

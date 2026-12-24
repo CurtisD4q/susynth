@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 func levels(s *Seq) map[string]float64 {

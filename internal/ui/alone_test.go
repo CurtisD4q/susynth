@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/live"
+	"github.com/susynth/susynth/internal/live"
 )
 
 func lastSaid(a *App) string {

@@ -10,7 +10,7 @@ permissions:
 
 # The shared pmin CI: gofmt, vet, tests with the race detector, staticcheck
 # and the layering check. See CurtisD4q/pmin/.github/workflows/go.yml.
-# susynth-glicol ships for Linux, macOS and Windows, so it also builds for each.
+# susynth ships for Linux, macOS and Windows, so it also builds for each.
 jobs:
   go:
     uses: CurtisD4q/pmin/.github/workflows/go.yml@v1
@@ -18,7 +18,7 @@ jobs:
     with:
       extra: >-
         for t in linux/amd64 linux/arm64 darwin/arm64 windows/amd64; do
-        GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/susynth-glicol || exit 1; done
+        GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/susynth || exit 1; done
 
   # The extra checks in .golangci.yml.
   lint:

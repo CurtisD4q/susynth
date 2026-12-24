@@ -123,7 +123,7 @@ func makeTables() {
 			return resultFalse
 		}
 		out := unsafe.Slice((*uint16)(cptr(name)), 128)
-		n := copy(out[:127], utf16.Encode([]rune("susynth-glicol")))
+		n := copy(out[:127], utf16.Encode([]rune("susynth")))
 		out[n] = 0
 		return resultOK
 	})

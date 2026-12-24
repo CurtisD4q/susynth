@@ -1,18 +1,18 @@
 # For AI agents
 
-**Making music with susynth-glicol?** Before you write anything, run
+**Making music with susynth?** Before you write anything, run
 
 ```
-susynth-glicol guide agents
+susynth guide agents
 ```
 
-and read all of it. It is also here: [cmd/susynth-glicol/agents.txt](cmd/susynth-glicol/agents.txt).
+and read all of it. It is also here: [cmd/susynth/agents.txt](cmd/susynth/agents.txt).
 It says what the tools do, how to build a song and its code together a part at a time, what
 trips agents up, and what tends to work in each style. If you have its tools over MCP
-(`susynth-glicol mcp`), call `start` instead: it is
+(`susynth mcp`), call `start` instead: it is
 shorter, and made for one song.
 
-**Working on susynth-glicol's own code?** It is Go 1.26 with everything vendored: `make build`,
+**Working on susynth's own code?** It is Go 1.26 with everything vendored: `make build`,
 `go test ./...`, `golangci-lint run ./...`. A change must not alter how a set that exists sounds:
 `internal/live/testdata/sound.txt` holds that, and is not recorded again without its owner's word.
 New features belong in the layers that know no language (`internal/score`, `internal/plan`,

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/plan"
+	"github.com/susynth/susynth/internal/plan"
 )
 
 // A part written into a set changes the lines that are its own and the

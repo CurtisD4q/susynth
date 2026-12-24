@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // The engine plays samples (an SFZ instrument's notes, a plug-in's stand

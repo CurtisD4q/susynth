@@ -31,8 +31,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/music"
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/music"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // Plan is a song as it is meant to be.
@@ -334,7 +334,7 @@ func (r *reader) songLine(no int, key, val string) {
 	case "song":
 		m := songNumber.FindStringSubmatch(val)
 		if m == nil {
-			r.say(no, bad("leave it as susynth-glicol roll wrote it: song: 4821, 3 rolled", "%q is not a song's number and how much was rolled", val))
+			r.say(no, bad("leave it as susynth roll wrote it: song: 4821, 3 rolled", "%q is not a song's number and how much was rolled", val))
 			return
 		}
 		fmt.Sscan(m[1], &p.Song)

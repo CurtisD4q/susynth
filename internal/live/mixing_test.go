@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 // rmsOf plays code for seconds and gives each track's average level,

@@ -3,7 +3,7 @@ package glicol
 import (
 	"slices"
 
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // A comment can have a plug-in's control move by itself, in time with the

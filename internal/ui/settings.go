@@ -12,11 +12,11 @@ import (
 
 	txt "github.com/CurtisD4q/min-base/text"
 
-	"github.com/susynth/susynth-glicol/internal/audio"
-	"github.com/susynth/susynth-glicol/internal/live"
-	"github.com/susynth/susynth-glicol/internal/midi"
-	"github.com/susynth/susynth-glicol/internal/paths"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/audio"
+	"github.com/susynth/susynth/internal/live"
+	"github.com/susynth/susynth/internal/midi"
+	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 const (
@@ -74,9 +74,9 @@ func shownSettings() []int {
 var settingRows = [numSettings]settingRow{
 	setTheme:       {"Theme", "default-dark, large (projector), contrast (washed-out projectors), pages painted on any terminal (light: silver, sand, cream, peach, meadow, lavender, ice, sky; dark: plum, denim, moss), or another shared theme: nord, gruvbox…"},
 	setAudio:       {"Audio output", "auto = PulseAudio/PipeWire's server, which says what has been heard so the bar counter meets the sound; else built-in (native), then the ALSA player; none = silent (recording still works)"},
-	setOutDelay:    {"Output delay", "how late this output plays what susynth-glicol gives it: raise it if the beat is heard after the bar counter moves, lower it if before · ←→ 5 ms · Enter: tap Space along to clicks and it is worked out"},
+	setOutDelay:    {"Output delay", "how late this output plays what susynth gives it: raise it if the beat is heard after the bar counter moves, lower it if before · ←→ 5 ms · Enter: tap Space along to clicks and it is worked out"},
 	setLowBuffer:   {"Low-latency buffer", "for the lowlatency output: how much sound it keeps in hand · smaller is heard sooner (for playing live input through), larger drops out less · 40 ms was all but clean on the machines it was tried on; 10 ms dropped out every second, and 3 and 5 ms want Real-time priority and a sound server working in small chunks (the MIDI device, Alt+K, says its chunk)"},
-	setRealtime:    {"Real-time priority", "whether the sound runs ahead of other programs, so the screen or a browser cannot hold it up · Enter shows the one-line fix (Linux; then start susynth-glicol again)"},
+	setRealtime:    {"Real-time priority", "whether the sound runs ahead of other programs, so the screen or a browser cannot hold it up · Enter shows the one-line fix (Linux; then start susynth again)"},
 	setInput:       {"Audio input", "live input from the system's default input, for ~input in the code (o: ~input >> lpf 800.0 1.0) · it holds as little in hand as this machine allows"},
 	setTempo:       {"Tempo (BPM)", "the tempo of a set that does not say one in a // bpm comment; Glicol's bars, the bar counter and MIDI clock follow it"},
 	setLink:        {"Link", "keep time with Ableton Live, Bitwig, Sonic Pi and other Link programs on your network: Glicol plays at the session's tempo, and the first run starts on its bar line"},
@@ -93,10 +93,10 @@ var settingRows = [numSettings]settingRow{
 	setMidiIn:      {"MIDI input", "knobs for MIDI learn, and for // midi comments in the set · ←→ all devices, one, or off · Enter to type a path"},
 	setMidiLearn:   {"MIDI learn", "knobs tied to faders: press l on a Mixer strip, then move the knob · Enter forgets them all"},
 	setPlugins:     {"Plug-ins", "CLAP and VST3 plug-ins, for a chain's notes (// lead plays NAME) or its sound (// lead through NAME) · Enter adds folders to look in, and looks again"},
-	setPluginScan:  {"Look for plug-ins", "Enter looks through the plug-in folders again, for ones installed since susynth-glicol started (the Plug-ins page: r)"},
+	setPluginScan:  {"Look for plug-ins", "Enter looks through the plug-in folders again, for ones installed since susynth started (the Plug-ins page: r)"},
 	setSamples:     {"Samples", "Enter reloads the samples folder (one sub-folder per bank of .wav files)"},
 	setFetch:       {"Fetch samples from", "the sites a set may fetch samples from (a set for glicol.org can ask: addSampleFiles); you are asked the first time for each · Enter forgets them all"},
-	setAutoLoad:    {"Reopen last set", "load the set you were editing when susynth-glicol starts"},
+	setAutoLoad:    {"Reopen last set", "load the set you were editing when susynth starts"},
 	setRollMotion:  {"Piano roll motion", "smooth slides the roll by eighths of a character; steps moves it a whole character at a time, for a font that draws part blocks with gaps"},
 	setPlayPage:    {"Play page", "code and a tool beside it (Tracks, the piano roll, the Mixer, the log, Sounds, Plug-ins, the arrangement, automation or the MIDI device), or the code alone with the whole width · Alt+r 0 and Alt+r 1-9 do the same from the editor"},
 	setMouse:       {"Mouse", "on: click to put the cursor or choose, drag to select code, the wheel scrolls (Alt+wheel turns a number), the right button opens a menu of keys · off: the terminal's own select and copy (or hold Shift while it is on) · Alt+O switches it"},
@@ -259,7 +259,7 @@ func (a *App) settingValue(i int) string {
 		if a.cfg.ViewTerm != "" {
 			return a.cfg.ViewTerm
 		}
-		if t, ok := a.viewTerm([]string{"susynth-glicol"}, ""); ok {
+		if t, ok := a.viewTerm([]string{"susynth"}, ""); ok {
 			return "auto: " + t.name
 		}
 		return "auto: none found"
@@ -313,7 +313,7 @@ func (a *App) changeSetting(i, d int, enter bool) {
 			if on, _, _ := a.eng.Realtime(); on {
 				a.say("real-time priority is on: nothing to fix", false)
 			} else {
-				a.say("to allow it: "+realtimeFix()+" — then start susynth-glicol again", false)
+				a.say("to allow it: "+realtimeFix()+" — then start susynth again", false)
 			}
 		}
 		return
@@ -606,10 +606,10 @@ func (a *App) realtimeValue() string {
 	return "off"
 }
 
-// realtimeFix is the command that lets this susynth-glicol ask for real-time
+// realtimeFix is the command that lets this susynth ask for real-time
 // priority: the README's "Real-time priority".
 func realtimeFix() string {
-	path := `"$(command -v susynth-glicol)"`
+	path := `"$(command -v susynth)"`
 	if p, err := os.Executable(); err == nil {
 		if r, err := filepath.EvalSymlinks(p); err == nil {
 			p = r

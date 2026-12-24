@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/plan"
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/plan"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // A set from a plan (plan.Plan): its notes as patterns, one for each part in

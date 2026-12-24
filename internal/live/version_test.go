@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 // envOnBothSides is how the Glicols tell apart: a sound scaled by an

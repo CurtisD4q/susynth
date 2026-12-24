@@ -39,7 +39,7 @@ func seamSet(mark string) []string {
 }
 
 func TestMergeWithAnyCommentMark(t *testing.T) {
-	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
 	sf, err := Parse(strings.NewReader(seamSound))
 	if err != nil || len(sf.Problems) > 0 {
 		t.Fatal(err, sf.Problems)

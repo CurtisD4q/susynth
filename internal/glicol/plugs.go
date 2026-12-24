@@ -3,7 +3,7 @@ package glicol
 import (
 	"slices"
 
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // Glicol's language has no word for a plug-in, so a set says it in a

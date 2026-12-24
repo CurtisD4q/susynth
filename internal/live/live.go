@@ -18,15 +18,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/instruments"
-	"github.com/susynth/susynth-glicol/internal/lang"
-	"github.com/susynth/susynth-glicol/internal/paths"
-	"github.com/susynth/susynth-glicol/internal/plugin"
-	"github.com/susynth/susynth-glicol/internal/runner"
-	"github.com/susynth/susynth-glicol/internal/score"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/instruments"
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/runner"
+	"github.com/susynth/susynth/internal/score"
+	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // DefaultBPM is Glicol's own tempo: what a set plays at when it does not
@@ -56,7 +56,7 @@ const (
 	OnBar = "bar" // Glicol's own way: at the next bar line, so a new seq is in step with the others
 	OnNow = "now" // with the next block, a few milliseconds on
 
-	// OnBeat and OnPass were susynth-glicol's; Glicol has no such moments, and
+	// OnBeat and OnPass were susynth's; Glicol has no such moments, and
 	// they mean OnNow.
 	OnBeat = "beat"
 	OnPass = "pass"
@@ -1486,7 +1486,7 @@ func (s *Seq) setControls(code string, host plugin.Host) {
 }
 
 // loadSFZ reads an SFZ instrument for a chain to play: one installed by
-// name (susynth-glicol instruments install piano), or a file. A file read
+// name (susynth instruments install piano), or a file. A file read
 // before is read again only when it has changed. The first time, it says
 // how many samples it mapped.
 func (s *Seq) loadSFZ(name string) (*synth.SFZ, error) {

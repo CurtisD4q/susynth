@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/plugin"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // Glicol makes its sound itself, a block at a time, and does not send

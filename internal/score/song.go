@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/music"
+	"github.com/susynth/susynth/internal/music"
 )
 
 // Song is a whole song as notes: what a MIDI file holds, and what a set

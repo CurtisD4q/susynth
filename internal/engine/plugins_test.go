@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth/internal/plugin"
 )
 
 // fakeHost is a plug-in host that plays a steady 0.25 while any note is

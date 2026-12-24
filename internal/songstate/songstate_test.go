@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/plughost"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/plughost"
 )
 
 func TestAStateFileComesBackAsItWasWritten(t *testing.T) {
@@ -54,7 +54,7 @@ func TestWhatIsNoStateFileIsNotRead(t *testing.T) {
 	for name, c := range map[string]struct{ text, why string }{
 		"words.state": {"not json at all", "is not a state file"},
 		"empty.state": {"{}", "names no version"},
-		"later.state": {`{"version": 99}`, "written by a later susynth-glicol"},
+		"later.state": {`{"version": 99}`, "written by a later susynth"},
 	} {
 		p := filepath.Join(dir, name)
 		os.WriteFile(p, []byte(c.text), 0o644)

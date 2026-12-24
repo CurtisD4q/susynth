@@ -3,8 +3,8 @@ package ui
 import (
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/plughost"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/plughost"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // A plug-in's window and the code in step: a control the set sets with a

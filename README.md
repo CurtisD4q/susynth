@@ -1,4 +1,4 @@
-# susynth-glicol
+# susynth
 
 A terminal instrument for live-coding music in **[Glicol](https://glicol.org)**. You write
 chains of nodes in an editor pane, press `Alt+Enter`, and hear the change from the next bar.
@@ -30,7 +30,7 @@ the **song** and its **samples**, with menus, beside the code or in a window of 
 keep nothing of their own: every change is a line of the set, one `^Z` takes it back, and a
 script can make the same change by a message.
 
-**Install:** `curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth-glicol/main/install.sh | sh` (Linux; there are macOS builds too, which are not tested; [more ways below](#install)).
+**Install:** `curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh` (Linux; there are macOS builds too, which are not tested; [more ways below](#install)).
 
 ```
 // bpm 120
@@ -47,7 +47,7 @@ bass: seq 36 _ _36 _ 39 _ _34 _ >> sawsynth 0.01 0.2
 lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 ```
 
-![susynth-glicol playing a set of six chains: the code on the left lights up step by step as the notes play, and on the right each chain's track has its meter, what it last played and the bar's steps](screenshots/play.png)
+![susynth playing a set of six chains: the code on the left lights up step by step as the notes play, and on the right each chain's track has its meter, what it last played and the bar's steps](screenshots/play.png)
 
 ## Contents
 
@@ -94,8 +94,8 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
   plays on.
 * **The audio engine** (`internal/engine`) mixes the tracks, records, meters, and sends MIDI
   and OSC, as in susynth-sonicpi.
-* **Plug-ins** run in a helper program, `susynth-glicol-plughost`, one per plug-in, so one
-  that crashes cannot take susynth-glicol down.
+* **Plug-ins** run in a helper program, `susynth-plughost`, one per plug-in, so one
+  that crashes cannot take susynth down.
 
 If the engine has not been compiled yet (the cache was deleted, say), the editor is ready at
 once all the same: you can write while the bottom band says Glicol is starting, and it plays
@@ -109,24 +109,24 @@ One command downloads the newest release, checks it and installs it (Linux; the 
 builds are not tested):
 
 ```
-curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth-glicol/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh
 ```
 
 That is all it takes: no Go, no Rust and no source checkout. It takes the newest release
-(while there are only pre-releases, the newest pre-release) and puts `susynth-glicol` and its
+(while there are only pre-releases, the newest pre-release) and puts `susynth` and its
 helper in `~/.local/bin`. If that folder is not on your PATH, the installer prints the line to
 add. Installing ends by compiling Glicol's engine for this computer, which takes a moment
-once, so the first launch starts at once. After that, run `susynth-glicol` from anywhere;
-`man susynth-glicol` has its manual.
+once, so the first launch starts at once. After that, run `susynth` from anywhere;
+`man susynth` has its manual.
 
 * **For everyone:** add `-s -- --system` after `sh` to install in `/usr/local`.
 * **A given release:** put `VERSION=1.0.0` before `sh`.
 * **The stem separator** is an optional add-on, in
   [its own repository](https://github.com/CurtisD4q/susynth-stems). At a terminal, the
-  installer asks once whether you want it (y or n); `susynth-glicol stems install` adds it at any
+  installer asks once whether you want it (y or n); `susynth stems install` adds it at any
   time, with [uv](https://docs.astral.sh/uv/) or `pipx`. It is about 1 GB, or up to 6 GB with the
   parts for an NVIDIA card.
-* **On Windows:** unpack the `windows-amd64` archive and put `susynth-glicol.exe` in a folder
+* **On Windows:** unpack the `windows-amd64` archive and put `susynth.exe` in a folder
   on your PATH. Only `render`, `check` and `midi` work there.
 
 The script makes two checks before it installs anything. The checksum shows the download
@@ -139,15 +139,15 @@ You can also install by hand, which works on a machine with no internet:
 
 1. Download your machine's archive and `SHA256SUMS` from Releases, and carry them over.
 2. Run `sha256sum -c --ignore-missing SHA256SUMS`.
-3. Where the GitHub CLI is available, `gh attestation verify susynth-glicol-*.tar.gz --repo CurtisD4q/susynth-glicol --signer-repo CurtisD4q/pmin` checks who built it.
-4. Unpack it and run `./susynth-glicol install`. The download can be deleted afterwards.
+3. Where the GitHub CLI is available, `gh attestation verify susynth-*.tar.gz --repo CurtisD4q/susynth --signer-repo CurtisD4q/pmin` checks who built it.
+4. Unpack it and run `./susynth install`. The download can be deleted afterwards.
 
-`susynth-glicol version` says which release you have; the Help page shows it too.
-`susynth-glicol uninstall` removes the program, its helper and its manual page, and keeps your
+`susynth version` says which release you have; the Help page shows it too.
+`susynth uninstall` removes the program, its helper and its manual page, and keeps your
 sets, recordings, samples and settings.
 
-susynth-glicol installs beside susynth-sonicpi without touching it: its own name, helper,
-folders, settings and environment variables (`SUSYNTH_GLICOL_*`).
+susynth installs beside susynth-sonicpi without touching it: its own name, helper,
+folders, settings and environment variables (`SUSYNTH_*`).
 
 ### Prerequisites
 
@@ -155,7 +155,7 @@ To **run** a prebuilt binary:
 
 | What | Needed? | Details |
 |---|---|---|
-| Operating system | Yes | Linux (x86-64 or ARM64): where susynth-glicol is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
+| Operating system | Yes | Linux (x86-64 or ARM64): where susynth is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
 | Disk space | Yes | About 24 MB for the program (Glicol's samples are built in), plus about 40 MB of cache, made when it is installed: Glicol's engine compiled for this computer. |
@@ -179,8 +179,8 @@ To **build** from source:
 Needs Go 1.26 or newer. Every library is vendored, so nothing else is fetched:
 
 ```
-git clone https://github.com/CurtisD4q/susynth-glicol
-cd susynth-glicol
+git clone https://github.com/CurtisD4q/susynth
+cd susynth
 make install        # builds, then installs into ~/.local/bin
 ```
 
@@ -189,38 +189,38 @@ After `make install` the cloned folder can be deleted.
 ### Quick start
 
 ```
-susynth-glicol                                  # open the live editor
-susynth-glicol examples/first.glicol
-susynth-glicol render -seconds 30 set.glicol    # render a WAV, no sound device needed
-susynth-glicol render -stems set.glicol         # ... and a WAV for each chain, lined up
-susynth-glicol midi -seconds 30 set.glicol      # export a Standard MIDI File
-susynth-glicol check set.glicol                 # say what Glicol would refuse
-susynth-glicol check songs/                      # ... for every set in a folder, and how many play
-susynth-glicol samples                          # the sample banks in your samples folder
-susynth-glicol guide                            # how to make a song from a shell, start to finish
-susynth-glicol balance -w set.glicol            # each chain to the level of its job (kick, bass, pad...)
-susynth-glicol chords -plays "sfz piano" "Am F C G"   # chains that play chords, ready to paste
-susynth-glicol plugins check                    # which plug-ins work as they come, and which do not
-susynth-glicol samples install tr808            # download a free sample library (samples packs lists them)
-susynth-glicol instruments                      # free SFZ instruments to download (piano, Rhodes, bass, drums)
-susynth-glicol plugins                          # the CLAP and VST3 plug-ins found
-susynth-glicol devices                          # audio outputs and MIDI devices
-susynth-glicol bench set.glicol                 # time Glicol's side of a set
-susynth-glicol bench -chains                    # how many chains play at once on this computer
-susynth-glicol events set.glicol                # print each note, chain and section as it plays
-susynth-glicol warm                             # compile the engine now (installing does it)
+susynth                                  # open the live editor
+susynth examples/first.glicol
+susynth render -seconds 30 set.glicol    # render a WAV, no sound device needed
+susynth render -stems set.glicol         # ... and a WAV for each chain, lined up
+susynth midi -seconds 30 set.glicol      # export a Standard MIDI File
+susynth check set.glicol                 # say what Glicol would refuse
+susynth check songs/                      # ... for every set in a folder, and how many play
+susynth samples                          # the sample banks in your samples folder
+susynth guide                            # how to make a song from a shell, start to finish
+susynth balance -w set.glicol            # each chain to the level of its job (kick, bass, pad...)
+susynth chords -plays "sfz piano" "Am F C G"   # chains that play chords, ready to paste
+susynth plugins check                    # which plug-ins work as they come, and which do not
+susynth samples install tr808            # download a free sample library (samples packs lists them)
+susynth instruments                      # free SFZ instruments to download (piano, Rhodes, bass, drums)
+susynth plugins                          # the CLAP and VST3 plug-ins found
+susynth devices                          # audio outputs and MIDI devices
+susynth bench set.glicol                 # time Glicol's side of a set
+susynth bench -chains                    # how many chains play at once on this computer
+susynth events set.glicol                # print each note, chain and section as it plays
+susynth warm                             # compile the engine now (installing does it)
 ```
 
 Audio is built in (PulseAudio/PipeWire, ALSA, CoreAudio, WASAPI via oto), with a fallback to
 `pw-cat`/`paplay`/`aplay`. With nothing, it runs silent and `^R` still records a WAV. On Linux
-with PulseAudio or PipeWire, susynth-glicol plays to the sound server directly and asks it
+with PulseAudio or PipeWire, susynth plays to the sound server directly and asks it
 what has been heard, so the piano roll's line meets the sound.
 
 ## Guide: play live
 
 ### 1. Start it
 
-Run `susynth-glicol`. The editor opens with a starter set in it: a kick, a hi-hat, a bass
+Run `susynth`. The editor opens with a starter set in it: a kick, a hi-hat, a bass
 whose filter sweeps, and a lead.
 
 The screen has four parts. Each pane's first row is its heading: a band with the pane's name
@@ -397,12 +397,12 @@ as the note's velocity and the length as how long the key is held; Glicol's own 
 are turned to the level, and faded at the note's end. A key is held for as long as its
 length says, up to 64 beats, so a long piano note rings on.
 
-**From and to other music software.** `susynth-glicol import song.mid -o song.glicol` makes a
+**From and to other music software.** `susynth import song.mid -o song.glicol` makes a
 set of a MIDI file, from FL Studio, GarageBand or anything else that writes one. It is written
 to be worked on: notes are put on a grid, what a part repeats becomes a `// pattern`, bars that
 go the same way are a `// section`, and the chords are named. Drums become chains of their own
 (kick, snare, hat…), and each part gets a sound for its instrument: a sampled one if it is
-installed, or Glicol's. `susynth-glicol export set.glicol -o song.mid` goes the other way.
+installed, or Glicol's. `susynth export set.glicol -o song.mid` goes the other way.
 
 Between the two is a **score file** (`-o song.score`, for either command): the song in plain
 lines that belong to no language, for any program to read or write.
@@ -428,27 +428,27 @@ each note is played in turn (1 to 127) and `len` how many beats it is held. Step
 pattern's bars out evenly. `import` says how far it moved the notes to put them on the grid; a
 change of time signature within a song is not kept. Neither command writes over a file.
 
-**From a shell.** `susynth-glicol guide` prints the whole way of making a song without the
+**From a shell.** `susynth guide` prints the whole way of making a song without the
 editor: the steps, the lines a set can have, and what trips people up. Three commands do the
 work that used to need a script:
 
-* `susynth-glicol balance -w set.glicol` renders the set, reads each chain's job from its name
+* `susynth balance -w set.glicol` renders the set, reads each chain's job from its name
   (`kick`, `hat`, `bass`, `keys`, `pad`, `lead`...; `keys2` is one voice of several) and writes a
   `// NAME level` line that brings it to where that job sits in a mix. A fader stops at 1.5, so
   when one part cannot come up the others come down to it.
-* `susynth-glicol chords -plays "sfz piano" -name keys -hits "x _ _ x _ _ x _" "Am F C G"` prints
+* `susynth chords -plays "sfz piano" -name keys -hits "x _ _ x _ _ x _" "Am F C G"` prints
   a chain for each note of the chords, a bar each, with the line that gives them to the instrument.
-* `susynth-glicol vary -w set.glicol` gives a part that plays one bar over and over another bar
+* `susynth vary -w set.glicol` gives a part that plays one bar over and over another bar
   on every Nth: with `// bass every 4: 36 _ 48 _ 46 _ 43 _` above it, the chain becomes a seq of
   4 bars at `speed 0.25`, its own bar three times and that one last. It is written into the set
   as plain Glicol, so what plays is what the code says; run again, it changes nothing. `check`
   notes an every line whose chain does not play it yet.
-* `susynth-glicol plugins suggest` lists free plug-ins that play here: Surge XT, Dexed, Odin 2,
+* `susynth plugins suggest` lists free plug-ins that play here: Surge XT, Dexed, Odin 2,
   OB-Xf, JC303 and more, with reverbs and other effects. It marks the ones installed and the ones
-  tried with susynth-glicol, and prints the `pacman` or `apt` command for the rest (Arch packages
+  tried with susynth, and prints the `pacman` or `apt` command for the rest (Arch packages
   them all; Ubuntu only the effects, so there the synths come from their own downloads). It
   installs nothing itself.
-* `susynth-glicol plugins check` tries every plug-in on a short phrase as it comes and says which
+* `susynth plugins check` tries every plug-in on a short phrase as it comes and says which
   work, which change nothing until a control is set, and which are silent or broken. An effect
   that changes nothing is tried again with every control at the bottom and at the top of its
   range; one that still changes nothing is marked "does nothing" (a meter, or a plug-in that does
@@ -460,9 +460,9 @@ work that used to need a script:
 `render -json` says what it wrote (loudness, each plug-in, each track's level) as JSON.
 
 **From an idea: a plan.** Before a set there can be a plan: what was asked for, written so that
-nothing in it can be read two ways, by you or by an AI agent. `susynth-glicol plan song.plan`
+nothing in it can be read two ways, by you or by an AI agent. `susynth plan song.plan`
 reads one, and says every mistake and everything missing with its line and its fix, and
-`susynth-glicol compose song.plan` makes the set.
+`susynth compose song.plan` makes the set.
 
 ```
 tempo: 92
@@ -485,7 +485,7 @@ part bass
   from; the marks are listed, so what was asked for and what was not can be told apart.
 * **Each word has one meaning, in numbers.** `warm` is a high cut at 1200 Hz; `glassy` is an
   attack of 2 ms, a decay of 1.2 s, a low cut at 500 Hz and 30% of it sent to a large reverb.
-  `susynth-glicol plan words` lists them all; a number said beside a word wins over it, and two
+  `susynth plan words` lists them all; a number said beside a word wins over it, and two
   words that disagree are a mistake.
 * **What can be checked is checked:** a range without a note its chords ask for, a tune outside
   its part's range, a part the plan said to avoid.
@@ -497,10 +497,10 @@ part bass
 * **A plan and a set can grow together.** `compose -part bass song.plan` writes one part into the
   set that is there, with the sections it plays in, and leaves every other line as it is, whoever
   wrote it; the other parts of the plan may be unfinished.
-* `susynth-glicol plan format` says how a plan is written, `-json` gives all of it to a program,
+* `susynth plan format` says how a plan is written, `-json` gives all of it to a program,
   and `examples/plans` has two whole ones.
 
-**Ears: what is there.** `susynth-glicol hear song.glicol` plays a set and says in facts what it
+**Ears: what is there.** `susynth hear song.glicol` plays a set and says in facts what it
 sounds like, for an agent, which has no ears, or for you: a row for each section (its level, its
 notes a bar, where its sound sits), then what is worth knowing, with its line: notes that rub, two
 parts in the same lows, a bass that small speakers have nothing of, a part hidden under another,
@@ -512,13 +512,13 @@ Each section is played by itself, several at once, and one that has not changed 
 hearing a song again after a change takes as long as the sections that changed. (`-whole` plays it
 all from start to end; a set with moves, or a chain that goes round over many bars, always is.)
 
-**A part in one step.** `susynth-glicol part song.plan bass lines.txt` puts the lines into the plan,
+**A part in one step.** `susynth part song.plan bass lines.txt` puts the lines into the plan,
 the part into the set at its level, and says what the song is like with it, in a few seconds: only
 the new part is played, and added to what was heard of the rest. Said again, it changes the part.
-`susynth-glicol status song.plan` says where a song is: what is written, what is not, what was heard.
+`susynth status song.plan` says where a song is: what is written, what is not, what was heard.
 
 **Dice: what nobody asked for.** Songs made from a few words come out alike, as each thing the
-words leave open gets its likeliest answer. `susynth-glicol roll -w song.plan` has chance choose
+words leave open gets its likeliest answer. `susynth roll -w song.plan` has chance choose
 some of them: the key's note (not its scale) and the tempo, a little either way or where the style
 goes, a section's chords (a walk through the key, not a known progression), one chord from
 outside it, the order and length of sections, a bar where everything stops, a late entrance, a last
@@ -528,24 +528,24 @@ plan's `style`. What was asked for is never touched, and no roll goes by the son
 The same number and plan roll the same song, and the number gives the drummer his own way of
 playing it.
 
-**A sound by what it is like.** `susynth-glicol find short metallic hit` measures every sample there
+**A sound by what it is like.** `susynth find short metallic hit` measures every sample there
 is (Glicol's own and your samples folder) and gives the best fits, with how to name each in a plan
 and in a set, how long it is, where its sound sits and what note it has. `find deep kick, not noisy`
 takes a word back; `find -like 808bd` gives the nearest to one. A word it does not understand is
 said, not guessed at.
 
-**Straight from an AI program (MCP).** `susynth-glicol mcp` gives an agent all of this as tools:
+**Straight from an AI program (MCP).** `susynth mcp` gives an agent all of this as tools:
 `start` (how to begin, in about 2000 tokens), `part`, `status`, the guide, finding a sound, reading and changing plans and sets, roll, compose, hear, check and render.
 It is part of the program, with nothing else to install. For Claude Code:
 
 ```
-claude mcp add susynth-glicol -- susynth-glicol mcp
+claude mcp add susynth -- susynth mcp
 ```
 
 and for a program with a settings file:
 
 ```json
-{"mcpServers": {"susynth-glicol": {"command": "susynth-glicol", "args": ["mcp"]}}}
+{"mcpServers": {"susynth": {"command": "susynth", "args": ["mcp"]}}}
 ```
 
 It reads and writes plans, sets and sound files in the sets folder (`-dir FOLDER` for another), and
@@ -553,11 +553,11 @@ nowhere else. What was there is not written over unless the agent says so, and a
 kept beside the new one. It cannot allow a set to download from the web: only you can, in the editor.
 It speaks the protocol of July 2026 and those before it.
 
-**A clear mix, for a beginner.** `susynth-glicol guide mixing` is five steps with the lines to write
+**A clear mix, for a beginner.** `susynth guide mixing` is five steps with the lines to write
 and values to start from: leave room, one owner for each range, kick and bass take turns, clear the
 mud, keep the punch.
 
-**For AI agents.** `susynth-glicol guide agents` is what one should read before it makes a song:
+**For AI agents.** `susynth guide agents` is what one should read before it makes a song:
 the tools, how to build the song and its code together a part at a time, what trips agents up, and
 what tends to work in each style. `AGENTS.md` sends them to it.
 
@@ -568,7 +568,7 @@ the agent chooses that for itself, and the more is left open, the more the dice 
 in a bracket is an example, so leave none of it in unless you mean it.
 
 ```text
-Use susynth-glicol to make [HOW MANY] [beat / full song / short loop](s)
+Use susynth to make [HOW MANY] [beat / full song / short loop](s)
 for [WHO IT IS FOR: a rapper, a singer, a guitarist, a video, just
 listening]. Use only susynth's own tools.
 
@@ -627,9 +627,9 @@ THE MIX
   finished track]
 
 HOW TO WORK
-- Before anything else, call susynth-glicol's start tool with my idea,
+- Before anything else, call susynth's start tool with my idea,
   and follow what it says. If you have no MCP tools, run:
-  susynth-glicol start "my idea"
+  susynth start "my idea"
 - If you need more, use its guide. If you lose your place, use status.
 - Anything blank, missing or still in brackets above is yours to choose.
 - Only use plug-ins and instruments that are installed here.
@@ -741,7 +741,7 @@ of his part, or his part faster or slower.
   `speed` before it or not. A chord counts as one note to `vel` and `len`.
 * It works on Glicol's synths, plug-ins, SFZ instruments and the voice alike, and the piano
   roll, MIDI export and renders have the notes as they are played. The code keeps the lines:
-  only Glicol is given the notes. `susynth-glicol web` writes them out for glicol.org.
+  only Glicol is given the notes. `susynth web` writes them out for glicol.org.
 * Changed as it plays, a part keeps its place. One that gets more or fewer voices than it had
   begins them on the next bar line. A chain the lines shape plays no chords by hand on Glicol's
   own synths where it has several voices (a plug-in, an SFZ instrument or the voice does).
@@ -807,7 +807,7 @@ riff: seq 60 >> sp \guitar
   mean (`\808hh` plays `\808ch`). Any other name that is not in the set is refused, and a folder
   of that name in the samples folder plays.
 * **Your own:** put `.wav` or `.flac` files in the samples folder (shown on Settings; by
-  default `~/.local/share/susynth-glicol/samples`). A folder `kit/` becomes `\kit` (its first
+  default `~/.local/share/susynth/samples`). A folder `kit/` becomes `\kit` (its first
   file), `\kit_1`, `\kit_2`, … for the others. A file is named as glicol.org names one dropped
   on it, so code written there finds it: `My Kick.wav` is `\my_kick`, and `kick-1.wav` is
   `\kick-1` or `\kick_1`.
@@ -818,12 +818,12 @@ riff: seq 60 >> sp \guitar
   kept in the samples folder as `kick.wav`, with `kick.url` beside it saying where it came
   from. **Fetch samples from** in Settings shows the sites you have allowed, and forgets them.
   `render -fetch` and `check -fetch` allow it for the one command.
-* **Free libraries:** `susynth-glicol samples packs` lists three free (CC0) libraries, and
-  `susynth-glicol samples install tr808` downloads one: the TR-808 (13 MB), the Versilian
+* **Free libraries:** `susynth samples packs` lists three free (CC0) libraries, and
+  `susynth samples install tr808` downloads one: the TR-808 (13 MB), the Versilian
   Community Sample Library or VSCO 2's orchestral recordings.
 
 **Split a song.** With the stem separator added (see [Install](#install)),
-`susynth-glicol stems song.mp3` splits a song into drums, bass, vocals and the rest, on this
+`susynth stems song.mp3` splits a song into drums, bass, vocals and the rest, on this
 computer, and puts them in the samples folder as `\song_drums`, `\song_bass`, `\song_vocals` and
 `\song_other`. `--only vocals` makes that stem and everything but it (`\song_no_vocals`).
 
@@ -911,7 +911,7 @@ or whole steps.
   named in the log with its line and what it was probably meant to be; the rest plays.
 * **A chain taken out of the code** stops at the next bar, as Glicol does it.
 * `Alt+l` opens the session log in the right-hand pane: errors, what Glicol refused and what
-  susynth-glicol did, with the time.
+  susynth did, with the time.
 
 ![A typo on line 8 is marked in red with Glicol's reason under the code, and the set plays on as it was](screenshots/error.png)
 
@@ -937,7 +937,7 @@ or whole steps.
   with the `.glicol` file of the same name beside it (a state file holds no music, so
   without its set nothing is opened). What does not fit the set is left out and counted: a
   track the set has no chain for, and the cursor and undo history when the set's text has
-  changed since. `susynth-glicol render` uses the saved mix. Performing from the set list
+  changed since. `susynth render` uses the saved mix. Performing from the set list
   takes a set's track mix and plug-in sounds, and leaves the master mixer and settings as
   the performer has them. Nothing is asked when the last set is reopened at start-up.
 * **Export the sound.** `Alt+X` writes the song's sound to a file, from its first bar, for
@@ -955,7 +955,7 @@ or whole steps.
   track's fader, mute and filter) and the plug-ins' sounds as they are, and says where the
   file is when it is done; the Recordings page lists it. An MP3 is made by `ffmpeg` (or `lame`) from that sound; on a
   computer with neither, it is refused before anything is rendered, and FLAC and WAV still
-  work. `susynth-glicol render -o song.flac` (or `.mp3`) does the same from a shell, with
+  work. `susynth render -o song.flac` (or `.mp3`) does the same from a shell, with
   `-stems` giving a file of that format for each chain. `^R` still records what you play
   live, as a WAV.
 * **Master it to a loudness.** A set says how loud its export is to be in a comment:
@@ -966,7 +966,7 @@ or whole steps.
 
   The number is the loudness of the whole song in LUFS, as streaming services and
   broadcasters measure it (ITU-R BS.1770): about `-14` is what music is streamed at, `-9` is
-  a loud master, `-23` is television. With that line, `Alt+X` and `susynth-glicol render`
+  a loud master, `-23` is television. With that line, `Alt+X` and `susynth render`
   measure the song once it has all been played, turn it up or down to the loudness, and
   hold its peaks under -1 dB with the master's limiter (`// master -14 lufs peak -2` asks
   for another ceiling; it is the true peak, between the samples, that is held). The limiter
@@ -1013,9 +1013,9 @@ or whole steps.
   them.
 * `Alt+x` exports a MIDI file. The set plays silently in a second copy of Glicol, so the
   music keeps playing.
-* Without the editor: `susynth-glicol render -seconds 60 set.glicol` writes a WAV, `-stems`
+* Without the editor: `susynth render -seconds 60 set.glicol` writes a WAV, `-stems`
   also writes one for each chain (`set.bass.wav`, …), lined up with the mix and adding up to
-  it, and `susynth-glicol midi -seconds 60 set.glicol` writes a MIDI file: one track a chain,
+  it, and `susynth midi -seconds 60 set.glicol` writes a MIDI file: one track a chain,
   drums on channel 10. `render -raw` gives Glicol's own sound, before the mixer (and
   without plug-ins). After a render, a line for each plug-in says what it did: `Nekobi (bass):
   played 412 notes`, `ZamDelay (pluck): ran 2790 blocks`; one that would not load, crashed or
@@ -1166,7 +1166,7 @@ On the Mixer, `k` keeps the mix as it stands under a name (the master's controls
 track's fader, mute and filter), and `g` goes back to one: a quiet verse and a loud chorus,
 or two mixes to compare. `g` then `-name` forgets one. They are saved with the song's
 state, by `^S`. A line of the set goes to one at a beat, all at once, and a glide after it
-goes on from there; a script goes to one with `susynth-glicol send /mixer/snapshot chorus`:
+goes on from there; a script goes to one with `susynth send /mixer/snapshot chorus`:
 
 ```
 // move 16 snapshot chorus
@@ -1285,7 +1285,7 @@ sidechain input (which may need telling to use it: LSP's Sidechain Compressor wa
 The effect hears the chain as its notes and fader make it, whether or not it is muted, and
 silence when it is not playing. VST3 plug-ins are not given a sidechain.
 
-`susynth-glicol check` says what these comments get wrong: a bus sent to that the set does
+`susynth check` says what these comments get wrong: a bus sent to that the set does
 not make, a chain that is not there, an effect that is not one (`revrb`: did you mean
 `reverb`?), an option without its number. Live, the same is said in the log, and the rest
 plays.
@@ -1459,14 +1459,14 @@ another way. While the set plays, a change is run as you make it, and `^Z` takes
 ### Delay compensation
 
 An effect plug-in that looks ahead or filters without smearing phase gives its sound out
-late, by an amount it reports. susynth-glicol holds the other chains back by the same amount,
+late, by an amount it reports. susynth holds the other chains back by the same amount,
 so a chain through such an effect stays in time with the rest, and the piano roll, the bar
 counter and MIDI and OSC out move with it. Nothing is held back while no effect is late.
 
 ## Play by hand
 
 Everything here happens on the one computer: nothing needs to be plugged in, and nothing
-outside susynth-glicol is used.
+outside susynth is used.
 
 ### The MIDI device
 
@@ -1514,7 +1514,7 @@ would with one (and a controller that is plugged in does the same as the device)
 * **Where a line is said** is marked on each pad and fader: `set` (the set's own `// midi`
   line), `snd` (its sound file) or `all` (MIDI learn, for every song), with the tag of
   another controller's knob beside it. A `!` in the warning colour says another line for
-  the same control does nothing; `susynth-glicol check` says which.
+  the same control does nothing; `susynth check` says which.
 * **The header** has the octave, velocity and note length as gauges, a lamp for the device's
   own keys and for each controller plugged in, lit while it sends, and, while a take is
   recorded, a line that runs along as the take's eight bars fill.
@@ -1643,7 +1643,7 @@ with MIDI learn: `l` on the strip or control, then move the fader.
 ### From a script
 
 With **OSC in** on (Settings), every key of the device can be pressed by a script, and
-`susynth-glicol send` sends one message from a shell: `susynth-glicol send /midi/note 64 100`,
+`susynth send` sends one message from a shell: `susynth send /midi/note 64 100`,
 `/midi/pad 3`, `/midi/fader 2 80`, `/midi/record start` and `stop`, `/midi/take next`.
 [OSC](#osc) has the whole list.
 
@@ -1655,10 +1655,10 @@ log, `5` the MIDI device, `6` the chain panel, `7` the song panel or `8` the sam
 terminal. `Alt+v` then `0` opens the code in a window of its own: the set as the editor has it, lit as it plays, scrolled on its own with
 `↑` `↓` `PgUp` `PgDn` `Home` `End`, to watch one part of a long set while you edit another
 (or the whole set on a projector). With the tools in windows, `Alt+r` then `0` leaves just
-the code in the main window, the whole width. Each window shows the susynth-glicol you
+the code in the main window, the whole width. Each window shows the susynth you
 are playing, at its own size, and takes that page's keys: in Tracks `↑` `↓` choose a track,
 `u` mutes and so on; `^P`, `^G` and `^R` work from any window. Typing code, saving and quitting
-stay in the main window. `q` closes a window; if susynth-glicol stops, its windows wait and
+stay in the main window. `q` closes a window; if susynth stops, its windows wait and
 join it again when it starts.
 
 ![Alt+r then 0: just the code on one screen, and the piano roll in a window of its own on the other](screenshots/monitors.png)
@@ -1667,23 +1667,23 @@ join it again when it starts.
 
 Inside tmux, or kitty or WezTerm with their remote control on, the window can open **beside
 this one** instead, in a new pane. **Viewer terminal** in Settings chooses the terminal: left
-empty, susynth-glicol uses the one it runs in if it knows how (kitty, WezTerm, Ghostty,
+empty, susynth uses the one it runs in if it knows how (kitty, WezTerm, Ghostty,
 Alacritty, foot, Konsole, GNOME Terminal, Ptyxis; Terminal and iTerm on a Mac), or else your
 desktop's own choice through `xdg-terminal-exec`, or the first of those installed (GNOME
 Console too, and Ptyxis installed as a Flatpak). On Wayland, xterm is passed over unless
 XWayland is there to show it. If no window has joined ten seconds after one was asked for (a
-terminal that takes its command another way, say), susynth-glicol says so and gives the
+terminal that takes its command another way, say), susynth says so and gives the
 command to run by hand. Another terminal installed as a Flatpak is not found by itself, since
-most run what they are given inside their sandbox, where susynth-glicol is not: name yours
+most run what they are given inside their sandbox, where susynth is not: name yours
 in **Viewer terminal** if it runs commands on your computer (`flatpak run APP -e {cmd}`). Where none can be opened (over ssh, say), it tells you the command to run:
 
 
 ```
-susynth-glicol view mixer        # or code, tracks, roll, log, midi, chain, song, samples
-susynth-glicol view mixer -to 4120   # the susynth-glicol with that process number
+susynth view mixer        # or code, tracks, roll, log, midi, chain, song, samples
+susynth view mixer -to 4120   # the susynth with that process number
 ```
 
-A window joins through a socket only you can open, in a folder of susynth-glicol's own.
+A window joins through a socket only you can open, in a folder of susynth's own.
 
 ![The editor and Tracks on the left, the Mixer in a tmux pane beside them](screenshots/beside.png)
 
@@ -1708,7 +1708,7 @@ plug-in has loaded, or if it will not load, Glicol's own sound plays. The chain'
 filter, mute and stem are the plug-in's sound's. What follows the synth in the chain (`mul 0.3`
 here, or an `lpf`) shapes only Glicol's own sound: the plug-in's level is the chain's fader,
 which goes up to 1.5 (150%), and the plug-in's own controls, such as its volume.
-`susynth-glicol check` and the log say so when anything more than a `mul` follows it.
+`susynth check` and the log say so when anything more than a `mul` follows it.
 
 Each name is one copy of a plug-in. The first line that names it has it, on a chain or a bus; a
 later line that names it again is left out, and `check` and the log say which line has it:
@@ -1723,16 +1723,16 @@ A preset or a control is set when the code first names it or changes its value: 
 code again keeps what you turned by hand since.
 
 A VST3 synth's presets include the sounds it keeps inside itself, such as Dexed's cartridge:
-`susynth-glicol plugins Dexed` lists them, and `// keys plays vst3:Dexed preset E.PIANO 1`
+`susynth plugins Dexed` lists them, and `// keys plays vst3:Dexed preset E.PIANO 1`
 picks one. When a plug-in comes as both CLAP and VST3 and its CLAP build lists none, name the
 VST3 build with `vst3:` as here. A `// set` line names the plug-in the same way its `plays`
 or `through` line does.
 
 ![A set played through plug-ins: ◆ beside bass and pluck names the plug-in each plays (Nekobi, Kars), the piano plays an SFZ piano, and the comments at the top put the piano, drums and snare through an equaliser, a compressor and a hall reverb](screenshots/play-plugins.png)
 
-`susynth-glicol plugins` lists the plug-ins found (CLAP in `~/.clap`, `/usr/lib/clap` and
+`susynth plugins` lists the plug-ins found (CLAP in `~/.clap`, `/usr/lib/clap` and
 `CLAP_PATH`; VST3 in `~/.vst3`, `/usr/lib/vst3` and `VST3_PATH`; and any folder added under
-**Plug-ins** in Settings), and `susynth-glicol plugins "Surge XT"` lists one's controls with
+**Plug-ins** in Settings), and `susynth plugins "Surge XT"` lists one's controls with
 their ranges, then its presets.
 
 ### The Plug-ins page
@@ -1747,7 +1747,7 @@ effect installed.
   back.
 * `→` opens its controls, `p` plays a note, `i` puts an example chain at the end of your set,
   `r` looks for plug-ins again, `x` starts one afresh and `l` loads its preset again.
-* `w` opens a plug-in in a window of its own (`susynth-glicol view plugin:NAME`).
+* `w` opens a plug-in in a window of its own (`susynth view plugin:NAME`).
 
 ![The Plug-ins page: the plug-ins the set uses, the chains on each and how each is doing, then everything installed with its type and maker](screenshots/plugins.png)
 
@@ -1910,7 +1910,7 @@ file presets/Deep Sub.fxp 9f2c41d07ab3e655
   the mix in the state file.
 * `preset "Plug-in" NAME` gives a plug-in a preset by the name it lists, or `lib:` and a
   preset file in the library.
-* `lib:` names a file in the **library** (`~/.local/share/susynth-glicol/library`), where
+* `lib:` names a file in the **library** (`~/.local/share/susynth/library`), where
   preset files and plug-in states are kept once for every song. `state` gives a plug-in a
   state kept there; `file` records a library file's fingerprint, and `check` says when the
   file has changed since.
@@ -1921,7 +1921,7 @@ file presets/Deep Sub.fxp 9f2c41d07ab3e655
   `.glicol` file is taken in as one edit (`^Z` takes it back) and, if the set is playing, run.
   With edits of your own unsaved, you are asked first, and No is the answer `Enter` gives.
   Saving over a file that was changed since asks too.
-* `susynth-glicol convert song.glicol` writes the sound file from an older set's state file:
+* `susynth convert song.glicol` writes the sound file from an older set's state file:
   its mix as `mix` lines, each plug-in's saved sound as a state in the library, and a tempo
   the set did not name as its first line. The state file is left as it is. It copies the
   song's wiring too: the set's own `// midi` lines, and the knobs MIDI learn tied for every
@@ -1929,7 +1929,7 @@ file presets/Deep Sub.fxp 9f2c41d07ab3e655
   lines are left where they are, and win while they are there: take them out of the set to
   leave the wiring to the sound file. A sound file that is there already is not written
   over; it gains only the wiring it has no line for.
-* `susynth-glicol plugins -json NAME` gives a plug-in's controls and presets for a script.
+* `susynth plugins -json NAME` gives a plug-in's controls and presets for a script.
 
 **Keeping what your hands change.** A control you turn, a preset you try and a fader you
 move are heard at once, and go into the sound file when you keep them:
@@ -1948,7 +1948,7 @@ move are heard at once, and go into the sound file when you keep them:
   to).
 
 **Tidying the library.** Each `K` keeps a new state, so the library grows.
-`susynth-glicol library unused` lists the files no sound file names, looking at every sound
+`susynth library unused` lists the files no sound file names, looking at every sound
 file in the sets folder and in any folders you give it (a song kept elsewhere may still
 name one). `-w` sets them aside in the library's `.unused` folder, by date: nothing is
 deleted, and a file moved back is used again. A sound file it cannot read stops it, since
@@ -1983,19 +1983,19 @@ by unchanged. An effect that gives its sound out late is
 ### SFZ instruments without a plug-in
 
 ```
-// keys plays sfz piano                  (one installed with susynth-glicol instruments)
+// keys plays sfz piano                  (one installed with susynth instruments)
 // pad plays sfz ~/sounds/strings.sfz    (or any SFZ file)
 keys: seq 48 _ 55 _ 60 _ 64 _ >> sawsynth 0.01 0.5 >> mul 0.5
 ```
 
-A player built into susynth-glicol plays the chain's notes on the instrument's samples.
-`susynth-glicol instruments` lists free instruments that were tried with it (a grand piano, a
+A player built into susynth plays the chain's notes on the instrument's samples.
+`susynth instruments` lists free instruments that were tried with it (a grand piano, a
 Rhodes, a double bass plucked and bowed, a drum kit), each with its licence, and
-`susynth-glicol instruments install piano` fetches one (`all` fetches every one). The Rhodes
+`susynth instruments install piano` fetches one (`all` fetches every one). The Rhodes
 is recorded 14 dB hotter than the others, and is turned down by that much to sit beside them;
 the plucked bass is turned up 4 dB and the drum kit 6 dB, for the same reason.
 
-![susynth-glicol instruments: five free instruments with their sizes and licences; the piano and Rhodes are installed](screenshots/instruments.png)
+![susynth instruments: five free instruments with their sizes and licences; the piano and Rhodes are installed](screenshots/instruments.png)
 
 The player reads which sample plays for which keys and velocities, tuning, level and pan,
 round robins and random alternatives, loops, `#include` and `#define`, and the envelope's
@@ -2026,7 +2026,7 @@ the first time a note asks for it (in about a hundredth of a second); when a set
 notes its `seq` names are sung ahead, so live only a note from elsewhere (a `choose`, the MIDI
 device) may be missed the first time. It sings vowels, not words.
 
-**On glicol.org** a voice line is only a comment. `susynth-glicol web song.glicol` prints the
+**On glicol.org** a voice line is only a comment. `susynth web song.glicol` prints the
 set with each voice written in Glicol's own nodes, to paste there (`-o FILE` writes it to a
 file; the set is left as it is): a saw for each vowel's notes, through three low-passes, one
 a formant, at the level the voice has here with its `gain`, `level` and first `vel`. Its
@@ -2058,28 +2058,28 @@ and there is nothing to install. On glicol.org the chain's own synth plays in it
 
 ### How plug-ins run
 
-Each plug-in runs in a helper program of its own (`susynth-glicol-plughost`), so one that
-crashes cannot stop susynth-glicol: it is started again with its settings and joins back in.
-A chain's notes reach it on their exact sample, live and in `susynth-glicol render`.
+Each plug-in runs in a helper program of its own (`susynth-plughost`), so one that
+crashes cannot stop susynth: it is started again with its settings and joins back in.
+A chain's notes reach it on their exact sample, live and in `susynth render`.
 
 ## Play with others
 
 ### Link
 
-Turn on **Link** in Settings and susynth-glicol keeps time with Ableton Live, Bitwig, Sonic
+Turn on **Link** in Settings and susynth keeps time with Ableton Live, Bitwig, Sonic
 Pi, phone apps and anything else on your network that speaks Link: one tempo for everyone,
 and bar lines that fall together. The first run waits for the session's next bar line, so you
 come in with the others. While Link is on, the session's tempo is the tempo, and a `// bpm`
 comment is not used; **Tempo** in Settings changes it for everyone. **Link bar length** is the
 bar you share, and **Link offset** moves you a few milliseconds earlier or later.
-`susynth-glicol link` prints the peers, tempo and beat it sees.
+`susynth link` prints the peers, tempo and beat it sees.
 
 Two comments speak to the session from the set: `// bpm link` says the set has no tempo of
 its own and plays at the session's (a reminder, and a warning in the log when Link is off),
 and `// link bpm 128` sets the session's tempo for everyone when the set runs (with the
 number new or changed). With Link off, `// link bpm 128` is the tempo here alone.
 
-susynth-glicol's Link is its own implementation of the protocol, written in Go and tested
+susynth's Link is its own implementation of the protocol, written in Go and tested
 against Ableton's (their LinkHut example).
 
 ![Settings: the sound, the tempo and Link, when a change is heard, OSC and MIDI, plug-ins and samples, each changed with the arrows](screenshots/settings.png)
@@ -2142,11 +2142,11 @@ against Ableton's (their LinkHut example).
   cc 41 play
   ```
 
-  `susynth-glicol midi -json` lists the controllers known, and any such file it cannot read.
+  `susynth midi -json` lists the controllers known, and any such file it cannot read.
 * **A knob moves one thing.** The set's own line for a control or note wins over the sound
   file's, the first of two lines in the sound file wins, and either wins over what MIDI
   learn has tied the control to for every song, which leaves it alone while the song plays.
-  `susynth-glicol check` says each line that is hidden and why, and what it says of a line
+  `susynth check` says each line that is hidden and why, and what it says of a line
   of the sound file is said at that file's own line (`song.sound: line 3: …`).
 * **A line aimed at nothing.** `check` refuses a set whose midi line names a chain or a
   section the set does not have. It warns, and the set still plays, of a line that names a
@@ -2154,7 +2154,7 @@ against Ableton's (their LinkHut example).
   (the plug-in is loaded to ask it, as for an `lfo` line), or a move between sections
   (`next section`, `previous section`, `hold`) in a set with none. Each is said at the
   line's own place, in the set or its sound file.
-* `susynth-glicol midi -json [set.glicol]` prints, for a script, the controllers heard, the
+* `susynth midi -json [set.glicol]` prints, for a script, the controllers heard, the
   MIDI device's own numbers (pad 1 is note 36, fader 1 is control 20), and every binding of
   the set, its sound file and MIDI learn: what each does, where it is said, its tag, why
   it is hidden if it is, and what check says of it (`problem` for what it refuses, `aimless`
@@ -2207,7 +2207,7 @@ The recording starts on the next bar after the line is run, takes 4 beats of inp
 lined up with the beat (the input's lateness is allowed for). Until it is whole, `\take`
 plays silence; then the set runs again by itself with the take in it, heard as a change is.
 It records again when the line changes (another number of beats, say); another name keeps
-the first take. Takes are kept while susynth-glicol runs, not with the set.
+the first take. Takes are kept while susynth runs, not with the set.
 
 **Bounce a chain.** With `from` and a chain's name, the same line records that chain's own
 sound, with no input: a riff, a drum fill or a whole pad turned into one sample, to chop,
@@ -2277,15 +2277,15 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
   on the message row. One with a line break or `##` in it is refused: a message changes a line,
   and cannot write code of its own.
 
-  `susynth-glicol send` sends one message to the susynth-glicol that is running, from a shell
-  or a script, with no other program: `susynth-glicol send /midi/note 64 100`, or
-  `susynth-glicol send /glicol/amp 0.2` for a number in the code. So each control answers to
+  `susynth send` sends one message to the susynth that is running, from a shell
+  or a script, with no other program: `susynth send /midi/note 64 100`, or
+  `susynth send /glicol/amp 0.2` for a number in the code. So each control answers to
   a key in the device, a line of the set at a beat (`// move`, `// midi`), and a message.
 * **OSC → SuperDirt** in Settings sends every note to SuperCollider's SuperDirt as well.
 
 ## Glicol here
 
-susynth-glicol runs Glicol 0.13.4's own engine, the release glicol.org itself runs, so code
+susynth runs Glicol 0.13.4's own engine, the release glicol.org itself runs, so code
 from glicol.org plays as it does there (every song on its tour and demo pages is measured
 against glicol.org's own sound: see *Verification status*), with these differences:
 
@@ -2295,7 +2295,7 @@ against glicol.org's own sound: see *Verification status*), with these differenc
 * **Samples** are glicol.org's own set, by their names (`sp \808bd`), and your banks. Glicol
   on the web can also load samples dropped on it; here they go in the samples folder. A name
   that code asks for and the set lacks plays the sample it means (`\808hh` plays `\808ch`);
-  `susynth-glicol samples` and the Sounds page list them, Glicol's own 54 names first.
+  `susynth samples` and the Sounds page list them, Glicol's own 54 names first.
 * **Tempo and `speed`:** glicol.org's tempo is always 120, and a `speed` is worked out for it. A
   `// bpm 112` here changes the engine's tempo, and `speed` is relative to that, so leave the
   `// bpm` line out when a `speed` is worked out for 120.
@@ -2331,7 +2331,7 @@ against glicol.org's own sound: see *Verification status*), with these differenc
 * **Quicker.** The same patched engine does less work for the same sound (a filter no longer
   grinds on a sound that has ended; `seq`, `lpf` and `plate` no longer redo each sample what
   they can do once), so about four times as many synth chains and twice as many with `plate`
-  play at once as on Glicol 0.13.4 unchanged. `susynth-glicol bench -chains` says how many
+  play at once as on Glicol 0.13.4 unchanged. `susynth bench -chains` says how many
   that is on your computer.
 * **More than one core.** Glicol's engine runs on one core. A set with more chains than one
   core plays easily is shared among several engines, each on a core of its own, and their
@@ -2343,7 +2343,7 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   in one engine as before; as you add chains while it plays, the new ones go to the next
   engine and the ones playing stay where they are, and the log says when a set first plays
   on more cores. **Glicol cores** in Settings says how many it may use (auto: as many as the
-  computer has, up to four), and `susynth-glicol bench -chains -cores 0` measures it. Code with two
+  computer has, up to four), and `susynth bench -chains -cores 0` measures it. Code with two
   chains on one line (`a: …; b: …`), or a script between backticks that runs over lines, is
   not shared.
 * **`hpf` and `lpf`, as released or as fixed.** In every Glicol release up to 0.13.5, `hpf`
@@ -2358,7 +2358,7 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   with attack and decay 8% short. Beside anything in tune, such as a plug-in, an SFZ
   instrument, the built-in singer or a `saw` at a frequency in Hz, they clash. The same line,
   `// glicol: fixed`, puts them in tune; a set without it plays as it always did. This fix is
-  susynth-glicol's own, and is for 0.13.4.
+  susynth's own, and is for 0.13.4.
 * **0.13.4, as glicol.org, unless the set asks for another Glicol.** A set is played by Glicol
   0.13.4, the release glicol.org runs. A line `// glicol: 0.13.5` has that release's own engine
   play the set instead, so it sounds as it does on 0.13.5: there a sound scaled by an envelope
@@ -2435,7 +2435,7 @@ the oscillators, filters, effects and levels, with an example of each.
 (Terminal: Settings → Profiles → Keyboard → "Use Option as Meta key"; iTerm: Profiles → Keys →
 Left Option key → Esc+). They work over SSH and inside tmux.
 
-**Themes:** Settings › Theme steps through susynth-glicol's own three (default-dark, large
+**Themes:** Settings › Theme steps through susynth's own three (default-dark, large
 for a projector, contrast for a washed-out one) and the themes every pmin program has.
 Eleven of the shared themes paint their own page, so they look the same in any terminal. Eight
 are light: **silver** (pale grey), **sand** (golden sand), **cream** (paler than sand),
@@ -2482,12 +2482,12 @@ keys, as `Alt+c` does. The bands, the line between the panes (drag it to resize 
 rail and the pages of lists (Sets, Sounds, Help, Settings…) work as in every pmin program:
 click a row to choose it, double-click to open it, and right-click for a menu of its keys.
 
-While susynth-glicol has the mouse, your terminal's own select and copy wait. Most terminals
+While susynth has the mouse, your terminal's own select and copy wait. Most terminals
 still select while you hold `Shift` (on macOS, `Fn` in Terminal or `Option` in iTerm2). Or press
 `Alt+O`, or set Settings › Mouse to off, to give the mouse back to the terminal until you take
 it again; the choice is kept. Dragging needs a terminal that reports the pointer moving, as
 most do; with `MIN_HOVER=0` (for a slow SSH link) clicks and the wheel still work, but not
-dragging. In tmux, turn its mouse on (`set -g mouse on`) for clicks to reach susynth-glicol.
+dragging. In tmux, turn its mouse on (`set -g mouse on`) for clicks to reach susynth.
 
 The frame is banded: each pane's heading is a band with its name on blue, the row the cursor
 is on is marked with `▸` rather than shaded, and pop-ups are small banded pages with their
@@ -2499,19 +2499,19 @@ keys along the bottom. Every key, for every page, pane and pop-up, is on the Hel
 
 | What | Linux / macOS default | Change with |
 |---|---|---|
-| Sets, recordings, samples, instruments, your presets | `~/.local/share/susynth-glicol/` | `SUSYNTH_GLICOL_DATA` |
-| Settings, set list, learnt MIDI knobs | `~/.config/susynth-glicol/` (macOS: `~/Library/Application Support/susynth-glicol/`) | `SUSYNTH_GLICOL_CONFIG` |
-| Glicol's engine, compiled | `~/.cache/susynth-glicol/` (macOS: `~/Library/Caches/susynth-glicol/`) | `SUSYNTH_GLICOL_CACHE` |
+| Sets, recordings, samples, instruments, your presets | `~/.local/share/susynth/` | `SUSYNTH_DATA` |
+| Settings, set list, learnt MIDI knobs | `~/.config/susynth/` (macOS: `~/Library/Application Support/susynth/`) | `SUSYNTH_CONFIG` |
+| Glicol's engine, compiled | `~/.cache/susynth/` (macOS: `~/Library/Caches/susynth/`) | `SUSYNTH_CACHE` |
 | A song's state: its mix, plug-in sounds, settings, view and undo history | beside the set: `song.glicol` has `song.state` | |
 
 Deleting the cache is safe: the engine is compiled again on the next launch.
-`SUSYNTH_GLICOL_PLUGIN_PATH_ONLY=1` looks for plug-ins only in `CLAP_PATH` and `VST3_PATH`.
+`SUSYNTH_PLUGIN_PATH_ONLY=1` looks for plug-ins only in `CLAP_PATH` and `VST3_PATH`.
 
 ### Build
 
 Needs Go 1.26+. Dependencies are vendored, so it builds offline. `make build` builds
-`susynth-glicol` and `susynth-glicol-plughost`; a release ships both, and `susynth-glicol
-install` puts both on the PATH, with the manual page (`cmd/susynth-glicol/susynth-glicol.1`,
+`susynth` and `susynth-plughost`; a release ships both, and `susynth
+install` puts both on the PATH, with the manual page (`cmd/susynth/susynth.1`,
 built into the program). A test keeps the page in step with the program's usage.
 
 ```
@@ -2553,13 +2553,13 @@ cargo run --release --example render -- set.glicol 8 samples/ out.wav   # Glicol
 or diffed sample for sample: from 0.13.5 to 0.13.4, the only change over 59 programs was the
 right side of `mul ~env` and `add ~env`.
 
-Beside `susynth-glicol bench`, which times the same in WebAssembly, the native `bench` says
+Beside `susynth bench`, which times the same in WebAssembly, the native `bench` says
 what the sandbox costs (about 2.4 times, on one set: 4.1% of real time against 9.9%). The
 sets in `glicol/testdata/events` are kept with what `events` says of them, and `cargo test`
 compares, so a change to the crate or a newer Glicol that changes what the program is told
 shows as a difference (`UPDATE_EVENTS=1 cargo test` keeps the new).
 
-`susynth-glicol events set.glicol` is the whole program's side of the same, with no sound:
+`susynth events set.glicol` is the whole program's side of the same, with no sound:
 every note with where it lights in the code, the chains as they change, a song's sections and
 what the log says, each on the sample it happens on (`-then other.glicol` runs a change
 halfway, as `Alt+Enter` would):
@@ -2582,7 +2582,7 @@ halfway, as `Alt+Enter` would):
   jfreymuth/pulse and x/sys.
 * pmin's libraries: [min-kit](https://github.com/CurtisD4q/min-kit) runs the terminal and
   draws everything around the panes, as it does for pmin's other programs; min-base,
-  min-contracts, min-media, min-sys and min-tools under it. susynth-glicol is one of the
+  min-contracts, min-media, min-sys and min-tools under it. susynth is one of the
   programs built with [pmin](https://github.com/CurtisD4q/pmin) (tier `example` in
   `pmin.json`). They are private repositories, vendored like the rest, so the build works
   offline.
@@ -2593,12 +2593,12 @@ The thread that makes the sound asks Linux to run it ahead of ordinary programs.
 **Real-time priority** says whether it was given, and Enter gives the command for this copy:
 
 ```sh
-sudo setcap cap_sys_nice+ep "$(command -v susynth-glicol)"
+sudo setcap cap_sys_nice+ep "$(command -v susynth)"
 ```
 
 or put your user in a group allowed it (many audio setups use `audio`, with
-`@audio - rtprio 95` in `/etc/security/limits.d/audio.conf`). Without it susynth-glicol plays
-at ordinary priority. `susynth-glicol soak set.glicol` plays a set as the editor does and
+`@audio - rtprio 95` in `/etc/security/limits.d/audio.conf`). Without it susynth plays
+at ordinary priority. `susynth soak set.glicol` plays a set as the editor does and
 reports how safely: render time against the time it had, and dropouts with their causes.
 
 **How a set is read.** `glicol.Parse` (`internal/glicol/set.go`) reads a set once into a
@@ -2672,7 +2672,7 @@ Verified in a sandbox, by tests that run Glicol's real engine:
 
 The screenshots were taken from the program running in a terminal, with free CLAP plug-ins
 from Ubuntu's packages (Dragonfly Reverb, LSP, DISTRHO's Nekobi and Kars) loaded and playing,
-the piano and Rhodes downloaded with `susynth-glicol instruments install`, and viewer windows
+the piano and Rhodes downloaded with `susynth instruments install`, and viewer windows
 and a tmux pane joined to it. The sound went nowhere (`-sink none`), so they show what was
 played, not what was heard.
 

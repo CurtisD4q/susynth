@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/lang"
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // A part is given to a plug-in, or sent through one, in a comment:

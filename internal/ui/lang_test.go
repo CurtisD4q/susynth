@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/lang/langtest"
+	"github.com/susynth/susynth/internal/lang/langtest"
 )
 
 // The panes that name no language work on a set in another one: the
@@ -74,7 +74,7 @@ func TestALanguageWithoutAnAbilitySaysSo(t *testing.T) {
 // by itself, to check it and to time it, and name it for that.
 func TestOnlyOnePlaceNamesTheLanguage(t *testing.T) {
 	engineCommands := map[string]bool{"main.go": true, "bench.go": true, "benchchains.go": true, "warm.go": true}
-	for dir, also := range map[string]map[string]bool{".": nil, "../live": nil, "../../cmd/susynth-glicol": engineCommands} {
+	for dir, also := range map[string]map[string]bool{".": nil, "../live": nil, "../../cmd/susynth": engineCommands} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
 		if err != nil || len(files) < 10 {
 			t.Fatalf("%s: %d files, %v", dir, len(files), err)

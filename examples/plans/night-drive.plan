@@ -1,5 +1,5 @@
 # The plan of a song, as an agent would write it from one sentence.
-# Read it with: susynth-glicol plan examples/plans/night-drive.plan
+# Read it with: susynth plan examples/plans/night-drive.plan
 
 title: Night Drive
 idea: a late-night drive, sad but hopeful, 92 bpm, with a deep bass, soft sad keys, and a glassy lead that comes in for the chorus. no hi-hats

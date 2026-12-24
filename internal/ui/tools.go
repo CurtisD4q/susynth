@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/min-base/safefile"
-	"github.com/susynth/susynth-glicol/internal/paths"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // The tools menu (Alt+T) is what was only a command in a shell, from

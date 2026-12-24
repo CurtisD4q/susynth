@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/lang"
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // Taps is a language for tests, and as unlike Glicol as a few lines can

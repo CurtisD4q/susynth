@@ -71,7 +71,7 @@ func TestTools(t *testing.T) {
 	a.ed = newEditor("// bpm 100\n// lead plays voice ah\nlead: seq 60 64 >> sawsynth 0.01 0.1\n")
 	a.setName = "tune"
 	a.writeWeb()
-	b, err := os.ReadFile(filepath.Join(home, "data", "susynth-glicol", "recordings", "tune.web.glicol"))
+	b, err := os.ReadFile(filepath.Join(home, "data", "susynth", "recordings", "tune.web.glicol"))
 	if err != nil || !strings.Contains(string(b), "##setBPM(100)#") {
 		t.Errorf("%v\n%s\nsaid %q", err, b, lastSaid(a))
 	}

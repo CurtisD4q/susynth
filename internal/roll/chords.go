@@ -4,7 +4,7 @@ import (
 	"math/rand/v2"
 	"slices"
 
-	"github.com/susynth/susynth-glicol/internal/music"
+	"github.com/susynth/susynth/internal/music"
 )
 
 // Chords by chance: a walk through the key, a chord at a time, each more

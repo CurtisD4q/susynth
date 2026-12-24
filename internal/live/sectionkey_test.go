@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 func playedText(p []engine.Played) string {

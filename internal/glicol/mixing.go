@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/songmodel"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // Effects that do not belong to one chain, and sounds that steer another
@@ -19,7 +19,7 @@ import (
 //	// pad through compressor sidechain kick threshold 0.05
 //	// pad through Sidechain Compressor Stereo sidechain kick
 //
-// A built-in effect is one of susynth-glicol's own (FXNames), for what
+// A built-in effect is one of susynth's own (FXNames), for what
 // Glicol has no node for, named in lower case with its options as words
 // and numbers; a plug-in is named as the Plug-ins page lists it.
 // "sidechain CHAIN" has an effect listen to another chain in place of its

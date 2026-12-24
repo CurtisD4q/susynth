@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 // Events plays code offline for seconds, as the editor would, and tells

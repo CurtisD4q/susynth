@@ -18,8 +18,8 @@ import (
 	"regexp"
 	"strconv"
 
-	"github.com/susynth/susynth-glicol/internal/lang"
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // A set says how loud it is to be when it is exported, in a comment:

@@ -1,0 +1,130 @@
+FOR AN AGENT MAKING MUSIC WITH SUSYNTH-GLICOL
+Read this once before you begin. It says what the tools do, how to work with them
+turn by turn, what trips agents up, and what tends to work in each style. The song
+is yours. Nothing here is a template, and there is no example song to copy.
+
+1. WHAT YOU ARE GIVEN
+You cannot hear. You are given ears (hear), hands (compose, or your own editing) and
+dice (roll), and a way to find a sound by what it is like (find). A song lives in two
+files that grow together:
+  song.plan     what it is meant to be, in words with one meaning each
+  song.glicol   what it is: code, playable at every moment, and the user's to keep
+Neither is finished before the other. Change whichever is wrong.
+  susynth plan format     how a plan is written       plan words   what each word sets
+  susynth guide           everything a set can say, the level each job sits at
+  susynth find glassy ringing, not noisy      sounds here, measured, best fit first
+  susynth start "the idea"                    the short of all this, for one song
+  susynth status song.plan                    where a song is, if you lose your place
+Over MCP each of these is a tool of the same name (find is find_sound, guide has
+topics), and files are named in the songs folder. Every command takes -json. Every
+mistake is said with its line and its fix.
+
+2. WHAT IS THE USER'S, AND WHAT IS YOURS
+  Said exactly       theirs: write it as it was said, unmarked, and never change it.
+  Said vaguely       yours to work out, from everything else they said. Mark it with the
+                     words it came from: (guess: "glassy").
+  Never mentioned    not in the song. No vocals because songs have vocals.
+  Rolled             chance's: (rolled). It is played as it is.
+Do not stop to ask or to show a draft unless they said to: work, and send the song.
+
+3. THE WORK, IN TURNS
+Begin loose. Write the idea in their words, a style, a tempo, a key, the names of the
+sections and of the parts, and nothing else. A mood gives you minor or major, and not
+which note: the first key that comes to you is the one that comes to everybody. Then:
+  susynth roll -w song.plan
+Once, before you have got attached to anything. It picks the key, unless they said
+one, and up to half of the rest, usually a few things, to suit the style. What it chose is
+not a flaw to work around: ask what song would have it on purpose, and write that song.
+
+Then one part at a time, whichever the song is about first:
+  a. Say the part: its sound, range, rhythm, notes, length, as lines of a plan.
+  b. susynth part song.plan bass lines.txt     (- reads them from standard input)
+     It writes them into the plan, and the part into the set at its level, and leaves the
+     rest alone. Or write its lines in song.glicol yourself: anything a set can say, you
+     can say, and much of it no plan can (moves, lfos, ducks, takes, plug-ins, your own
+     nodes). Then susynth hear song.glicol.
+  c. Read what it says: how full each section is and where its sound sits, what is new,
+     what clashes, hides, crowds or never changes, each with its line.
+  d. Answer what you heard, in the plan or in the code, before the next part. The next
+     part should be a reply to the ones that are there: to their gaps, their range,
+     their rhythm. If it could have been written without them, it is not done.
+Go back. A part that was right alone can be wrong now: say it again with part, or edit
+it, or take it out. When the song wants to go somewhere the plan does not, change the
+plan. Writing the whole set at once and mending it afterwards makes worse songs.
+
+What hear says is a fact and not a fault. A clash may be the best thing in the song. Know
+it is there, and have a reason to keep it.
+
+Before you finish:
+  susynth check song.glicol                    nothing is wrong
+  susynth hear -all song.glicol                nothing is there that you did not mean
+  susynth render -o song.wav song.glicol       one file: .wav, .flac or .mp3
+Then say in a few plain words what you made, what was guessed and what was rolled.
+
+4. WHAT TRIPS AGENTS UP
+  - Everything playing all the time. A part heard for the first time is an event; there
+    are only as many events as parts you hold back.
+  - The same four bars from start to end. hear calls it a loop. Change one thing the
+    second time: a note, a rest, who plays it.
+  - Every section as loud and as full as the last. Look at the levels and notes/bar.
+  - Notes on every step. The rests are the rhythm.
+  - Melodies that run up and down the chord. Give a tune one leap, a note it keeps
+    coming back to, and somewhere to breathe.
+  - Too much low down. One part has the space below 120 Hz at a time, or one ducks.
+  - A weak bass. Unless the idea asks for another, a bass is strong, and heard as well as
+    felt: sound: saw, high cut 700 Hz, low cut 30 Hz; range: E1 to E3; and in the code
+    // bass ducks under kick 0.4 release 0.1. Its level is strong already. A sine is only
+    felt, and is not there on a phone: for a pure deep one, put a quiet bass_top over it.
+  - Chords low and thick. Under C3 use one note, or two far apart.
+  - Reverb on everything. If all of it is far away, none of it is.
+  - Trusting the numbers over the idea. A mix with nothing to report can still be dull.
+  - Glicol: a seq is one bar however many steps it has; a synth's attack and decay are
+    how long its note is; a mul does nothing to an instrument (// NAME gain).
+    Keep the line // glicol: fixed.
+
+5. WHAT TENDS TO WORK, BY STYLE
+Where most songs of a style are, so you know where you stand when you leave. Take what
+serves the idea, and break one of them on purpose. The dice may break one for you.
+
+  drill      138-146, minor or phrygian. The snare is on beat 3 and then late on 4: that
+             limp is the style. The bass slides between long low notes and is the melody
+             as much as the bass. Hats in threes against the beat. Keys sparse, cold, high.
+             Weight comes from silence: stop the drums for a beat before something returns.
+  trap       130-160. Half-time drums, long tuned bass, hats that speed up and stop. A tune
+             of three or four notes, dark and repeated. Space above the bass, not chords.
+  boombap    82-96, swing 56-62. Kick and snare loud, dry and a little late. One loop with
+             character, chopped or bent, and a bass that leaves room for the kick. What
+             changes is what drops out.
+  lofi       68-90, swing 55-62. Seventh and ninth chords, highs cut, everything a little
+             soft and unsteady. A short tune that does not try hard. Endings that just stop.
+  house      118-128. Kick on every beat, open hat between, clap on 2 and 4. The bass
+             answers the kick and never sits on it. Chords short, off the beat. Parts come
+             and go every 8 or 16 bars; the pleasure is in waiting for one.
+  garage     128-136, swing 58-66. The kick skips beats: 1, then somewhere after 2. A bass
+             that talks in short phrases, chords chopped to the swing, voices cut small.
+  techno     126-140. Few notes, long change. One sound opening over 32 bars says more
+             than a new part. Kick and bass are one instrument; keep the lows to them.
+  dnb        170-178. Drums at full speed, everything else at half. A bass with movement
+             inside its long notes. Pads wide and slow. A drop is a change of weight more
+             than of notes.
+  halftime   130-172. One snare a bar, huge, and room round it. The bass moves in the gaps.
+             Small high sounds keep the fast time going.
+  funk       96-118. Everything on the one, then everything between. Short notes, more
+             rests than notes, each part a different length of phrase. The bass leads.
+  afrobeats  98-112. Percussion in conversation, the kick light. The bass comes in after
+             the beat, warm and round. Chords gentle, and a tune people can answer.
+  reggaeton  88-100. The dembow: kick on each beat, snare at 1 3/4 and 2 1/2 of each two.
+             The bass follows the kick. A minor tune, four chords, few parts.
+  rock       105-150. A part with an edge, played low and in fifths. Drums that push to the
+             chorus. The verse holds back so the chorus can be wider, and not only louder.
+  ambient    60-90, or no beat. Slow attacks, chords for two bars or more, one thing moving
+             at a time. Let sections run past where they would end. Silence is a part.
+
+A style that is not here: say what its drums do, what carries the tune, and what its
+listeners wait for, and go by that.
+
+6. WHAT MAKES IT A SONG AND NOT A DEMONSTRATION
+Ask these of it as it grows, and write the answers in the music:
+  What would someone hum afterwards?           What happens only once?
+  Which bar would they play again?             What does the last section know that the
+  What is missing that they will wait for?     first one did not?

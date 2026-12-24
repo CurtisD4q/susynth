@@ -1,4 +1,4 @@
-// Package midi maps susynth-glicol sounds to MIDI notes, writes Standard MIDI Files
+// Package midi maps susynth sounds to MIDI notes, writes Standard MIDI Files
 // and drives a live MIDI output device with clock.
 package midi
 
@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // DrumChannel is MIDI channel 10 (zero-based 9), General MIDI percussion.

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/live"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/live"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // Everything the MIDI device does by a key, a script or another program on

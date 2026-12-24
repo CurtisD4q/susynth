@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/lang/langtest"
+	"github.com/susynth/susynth/internal/lang/langtest"
 )
 
 // A set in the tests' toy language has a song, and its arrangement is

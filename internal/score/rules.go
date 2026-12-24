@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/music"
+	"github.com/susynth/susynth/internal/music"
 )
 
 // Kind is what a line asks for.

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/plugin"
 )
 
 // wantHost is a plug-in host that writes down what is asked of it and

@@ -7,13 +7,13 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/susynth/susynth-glicol/internal/score"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/score"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // What the panels do by a key, a script or another program on this
 // computer can ask for by OSC (with OSC in on, in Settings), or from a
-// shell with susynth-glicol send. Each writes the same line of the set
+// shell with susynth send. Each writes the same line of the set
 // the panel's key writes, as one edit, and is heard as a change is:
 //
 //	/chain/bass/gain 4                    its gain, in dB (0 takes the line out)

@@ -3,8 +3,8 @@ package songmodel
 import (
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/lang"
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // Set is a set in any language, as far as the song model knows it: its

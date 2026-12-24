@@ -6,12 +6,12 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/susynth/susynth-glicol/internal/lang"
-	"github.com/susynth/susynth-glicol/internal/plan"
-	"github.com/susynth/susynth-glicol/internal/score"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
-	"github.com/susynth/susynth-glicol/internal/synth"
-	"github.com/susynth/susynth-glicol/internal/templates"
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/plan"
+	"github.com/susynth/susynth/internal/score"
+	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth/internal/templates"
 )
 
 // Lang is Glicol as the program asks a language to be (internal/lang): its

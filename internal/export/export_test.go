@@ -11,7 +11,7 @@ import (
 
 	"github.com/CurtisD4q/min-media/flac"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 // a second of two tones, as the engine would give it

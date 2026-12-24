@@ -33,7 +33,7 @@ jobs:
         run: |
           go vet ./...
           GOOS=darwin CGO_ENABLED=0 go vet ./...
-          GOOS=windows CGO_ENABLED=0 go vet ./cmd/susynth-glicol
+          GOOS=windows CGO_ENABLED=0 go vet ./cmd/susynth
       - name: staticcheck
         run: staticcheck ./...
       - name: dead code, tests included
@@ -70,7 +70,7 @@ jobs:
       - name: Build from source
         run: |
           make build
-          mkdir -p "$HOME/bin" && cp susynth-glicol susynth-glicol-plughost "$HOME/bin/"
+          mkdir -p "$HOME/bin" && cp susynth susynth-plughost "$HOME/bin/"
           echo "$HOME/bin" >> "$GITHUB_PATH"
       - name: Sets
         run: |
@@ -97,32 +97,32 @@ jobs:
         run: |
           set -eux
           cd "$SETS"
-          susynth-glicol version
-          susynth-glicol warm
-          for s in mix song plugins; do susynth-glicol check $s.glicol; done
-          ! susynth-glicol check wrong.glicol > wrong.txt 2>&1; cat wrong.txt
+          susynth version
+          susynth warm
+          for s in mix song plugins; do susynth check $s.glicol; done
+          ! susynth check wrong.glicol > wrong.txt 2>&1; cat wrong.txt
           grep -q 'did you mean reverb' wrong.txt && grep -q 'no chain called ghost' wrong.txt
-          ! susynth-glicol check refused.glicol > refused.txt 2>&1; cat refused.txt
+          ! susynth check refused.glicol > refused.txt 2>&1; cat refused.txt
           grep -q 'did you mean sawsynth' refused.txt
-          susynth-glicol render -seconds 6 -stems mix.glicol
+          susynth render -seconds 6 -stems mix.glicol
           ls -l mix*.wav && test -s mix.space.wav
-          susynth-glicol render -seconds 4 song.glicol
-          susynth-glicol render -seconds 6 -stems plugins.glicol
+          susynth render -seconds 4 song.glicol
+          susynth render -seconds 6 -stems plugins.glicol
           ls -l plugins*.wav && test -s plugins.hall.wav
-          susynth-glicol midi -seconds 4 mix.glicol && test -s mix.mid
-          susynth-glicol events -seconds 3 -then song.glicol mix.glicol | tee events.txt | head -30
+          susynth midi -seconds 4 mix.glicol && test -s mix.mid
+          susynth events -seconds 3 -then song.glicol mix.glicol | tee events.txt | head -30
           grep -q ' note drums 60.00 sp:808bd lights ' events.txt && grep -q ' section a' events.txt
-          susynth-glicol bench -seconds 4 mix.glicol
-          susynth-glicol bench -chains -seconds 2
-          susynth-glicol bench -chains -seconds 2 -cores 0
-          susynth-glicol check -listen "$GITHUB_WORKSPACE/internal/live/testdata/compat/ok"
-          susynth-glicol soak -seconds 4 mix.glicol
-          susynth-glicol plugins | grep -E 'Nekobi|Dragonfly Hall'
-          susynth-glicol plugins Nekobi | head
-          susynth-glicol samples && susynth-glicol samples packs && susynth-glicol devices
-          susynth-glicol instruments
-          susynth-glicol link -seconds 2 || true
-          ! susynth-glicol render -seconds 0 mix.glicol
+          susynth bench -seconds 4 mix.glicol
+          susynth bench -chains -seconds 2
+          susynth bench -chains -seconds 2 -cores 0
+          susynth check -listen "$GITHUB_WORKSPACE/internal/live/testdata/compat/ok"
+          susynth soak -seconds 4 mix.glicol
+          susynth plugins | grep -E 'Nekobi|Dragonfly Hall'
+          susynth plugins Nekobi | head
+          susynth samples && susynth samples packs && susynth devices
+          susynth instruments
+          susynth link -seconds 2 || true
+          ! susynth render -seconds 0 mix.glicol
           python3 - <<'PY'
           import wave, struct, glob, math
           def rms(f):
@@ -135,9 +135,9 @@ jobs:
           PY
       - name: The manual page
         run: |
-          susynth-glicol install
-          MANPATH="$HOME/.local/share/man:" man -P cat susynth-glicol | head -40
-          susynth-glicol uninstall
+          susynth install
+          MANPATH="$HOME/.local/share/man:" man -P cat susynth | head -40
+          susynth uninstall
 
   release:
     runs-on: ubuntu-24.04
@@ -149,8 +149,8 @@ jobs:
       - name: Run it
         run: |
           set -eux
-          susynth-glicol version
+          susynth version
           printf '%s\n' '// bpm 120' 'kick: seq 60 60 60 60 >> bd 0.3 >> mul 0.5' > a.glicol
-          susynth-glicol check a.glicol
-          susynth-glicol render -seconds 3 a.glicol && test -s a.wav
-          susynth-glicol uninstall
+          susynth check a.glicol
+          susynth render -seconds 3 a.glicol && test -s a.wav
+          susynth uninstall

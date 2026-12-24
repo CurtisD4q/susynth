@@ -3,8 +3,8 @@ package glicol
 import (
 	"slices"
 
-	"github.com/susynth/susynth-glicol/internal/score"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/score"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // Moves made live (a fader, a filter, a mute, the master, a plug-in's

@@ -3,7 +3,7 @@ package engine
 import (
 	"slices"
 
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // Levels kept for a render (render -levels): each track's sound, as its

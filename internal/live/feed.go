@@ -9,9 +9,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/lang"
-	"github.com/susynth/susynth-glicol/internal/runner"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/runner"
 )
 
 // feed is the Glicol that is heard, as the engine sees it: an

@@ -42,8 +42,8 @@ func (s *stuckSink) Close() error {
 	return nil
 }
 
-// A device that stops taking sound does not freeze susynth-glicol when the
-// output is changed or susynth-glicol quits: stopping the sound wakes the
+// A device that stops taking sound does not freeze susynth when the
+// output is changed or susynth quits: stopping the sound wakes the
 // engine waiting on it.
 func TestStopAudioWithAStuckDevice(t *testing.T) {
 	a := testApp()

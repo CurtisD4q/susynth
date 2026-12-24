@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/runner"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/runner"
 )
 
 // sample is a sound for Glicol's sp, ready to hand to an engine.
@@ -79,7 +79,7 @@ func findSamplesWith(code string, extra []sample) ([]sample, []Note) {
 func noSample(name string) string {
 	msg := fmt.Sprintf("there is no sample called \\%s: the Sounds page lists Glicol's samples (\\808bd, \\808sd, \\guitar…), and a bank in your samples folder is \\bank, or \\bank_2 for its third file", name)
 	if sonicPiSample(name) {
-		msg += " · \\" + name + " is one of Sonic Pi's samples, which susynth-glicol does not carry: put the file in your samples folder to play it"
+		msg += " · \\" + name + " is one of Sonic Pi's samples, which susynth does not carry: put the file in your samples folder to play it"
 	}
 	return msg
 }

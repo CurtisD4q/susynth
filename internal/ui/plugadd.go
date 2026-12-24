@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/plugin"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // Enter on an installed plug-in adds it to the music: it asks which chain

@@ -75,7 +75,7 @@ func (e *Encoder) header() []byte {
 	}
 	// VORBIS_COMMENT (block 4, the last): who made the stream, then each
 	// tag, every length 32 bits with the low byte first
-	const vendor = "susynth-glicol"
+	const vendor = "susynth"
 	c := binary.LittleEndian.AppendUint32(nil, uint32(len(vendor)))
 	c = append(c, vendor...)
 	c = binary.LittleEndian.AppendUint32(c, uint32(len(e.comments)))

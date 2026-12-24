@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/plughost"
+	"github.com/susynth/susynth/internal/plughost"
 )
 
 const sample = `# the lead
@@ -24,7 +24,7 @@ file presets/Deep Sub.fxp 0123456789abcdef
 `
 
 func TestParseAndMerge(t *testing.T) {
-	t.Setenv("SUSYNTH_GLICOL_DATA", "/data")
+	t.Setenv("SUSYNTH_DATA", "/data")
 	sf, err := Parse(strings.NewReader(sample))
 	if err != nil || len(sf.Problems) > 0 {
 		t.Fatal(err, sf.Problems)
@@ -71,7 +71,7 @@ func TestBadLinesAreProblems(t *testing.T) {
 }
 
 func TestLibrary(t *testing.T) {
-	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
 	state, _ := json.Marshal(plughost.Saved{ID: "dexed", Format: "clap", State: []byte("its sound")})
 	fp, err := Keep("states/bell.state", state)
 	if err != nil || len(fp) != 16 {
@@ -101,7 +101,7 @@ func TestLibrary(t *testing.T) {
 // The library's files no sound file names are set aside, not deleted.
 func TestUnusedLibraryFiles(t *testing.T) {
 	data := t.TempDir()
-	t.Setenv("SUSYNTH_GLICOL_DATA", data)
+	t.Setenv("SUSYNTH_DATA", data)
 	for _, n := range []string{"states/a.state", "states/b.state", "presets/X/p.fxp"} {
 		if _, err := Keep(n, []byte(n)); err != nil {
 			t.Fatal(err)

@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // PPQ is ticks per quarter note; one cycle is four beats.
@@ -37,7 +37,7 @@ type msg struct {
 
 func ticks(beats float64) int64 { return int64(beats*PPQ + 0.5) }
 
-// WriteSMF writes a format-1 file: a tempo track plus one track per susynth-glicol
+// WriteSMF writes a format-1 file: a tempo track plus one track per susynth
 // track (names come from names, keyed by track number).
 func WriteSMF(w io.Writer, bpm float64, num, den int, names map[int]string, notes []Note) error {
 	return writeSMF(w, []score.Tempo{{BPM: bpm}}, num, den, names, nil, notes)

@@ -6,19 +6,19 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/config"
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/paths"
-	"github.com/susynth/susynth-glicol/internal/plughost"
-	"github.com/susynth/susynth-glicol/internal/songstate"
+	"github.com/susynth/susynth/internal/config"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/plughost"
+	"github.com/susynth/susynth/internal/songstate"
 )
 
 // stateApp is an app with folders of its own, its bass turned down and
 // filtered, the master turned down, and two edits to undo.
 func stateApp(t *testing.T) *App {
 	t.Helper()
-	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
-	t.Setenv("SUSYNTH_GLICOL_CONFIG", t.TempDir())
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
+	t.Setenv("SUSYNTH_CONFIG", t.TempDir())
 	if _, err := paths.Ensure(paths.SetsDir()); err != nil {
 		t.Fatal(err)
 	}

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/soundfile"
+	"github.com/susynth/susynth/internal/soundfile"
 )
 
 // A set's sound file is taken up when the set is opened: its mix is where
@@ -49,7 +49,7 @@ func TestSoundFileIsTakenUp(t *testing.T) {
 // k keeps what the hands turned in the sound file; K keeps the mix; k on a
 // preset keeps it, its file copied into the library.
 func TestKeepWritesTheSoundFile(t *testing.T) {
-	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
 	a, f := plugApp(t)
 	a.ed.SetText("// dexed plays Dexed\n// set \"Dexed\" \"Cutoff\" 0.4\ndexed: seq 60")
 	a.openPlug(nil, "Dexed")
@@ -103,7 +103,7 @@ func TestKeepWritesTheSoundFile(t *testing.T) {
 // library, named in the sound file; a sound file taken away takes its mix
 // with it.
 func TestKeepAWholeSoundAndLoseASoundFile(t *testing.T) {
-	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
 	a, _ := plugApp(t)
 	a.ed.SetText("// dexed plays Dexed\ndexed: seq 60")
 	a.saveSet("whole")

@@ -17,9 +17,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/live"
-	"github.com/susynth/susynth-glicol/internal/templates"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/live"
+	"github.com/susynth/susynth/internal/templates"
 )
 
 // The sound of every set the program carries is written down, in
@@ -104,7 +104,7 @@ func soundSets(t *testing.T) (names []string, code map[string]string) {
 
 // testCache keeps the compiled engine for every test in the package.
 var testCache = func() string {
-	d, err := os.MkdirTemp("", "susynth-glicol-corpus-")
+	d, err := os.MkdirTemp("", "susynth-corpus-")
 	if err != nil {
 		return ""
 	}

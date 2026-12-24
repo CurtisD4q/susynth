@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/music"
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/music"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // What a rhythm's steps can be: hits by how hard they are, and notes of the
@@ -210,7 +210,7 @@ func (r *reader) finish() {
 		}
 	}
 	if len(p.Rolled) < p.Rolls {
-		r.say(r.seen["song"], bad("put back what roll wrote: susynth-glicol roll -song "+fmt.Sprint(p.Song)+" says it again for the plan as it was", "%d lines were rolled for this song and %d are here: what is rolled is played", p.Rolls, len(p.Rolled)))
+		r.say(r.seen["song"], bad("put back what roll wrote: susynth roll -song "+fmt.Sprint(p.Song)+" says it again for the plan as it was", "%d lines were rolled for this song and %d are here: what is rolled is played", p.Rolls, len(p.Rolled)))
 	}
 	if p.Song > 0 { // the same beat, with other small things added to it in every song
 		p.Drummer = taken(p.Drummer, p.Song)

@@ -162,7 +162,7 @@ func (a *App) pollKeyMenu() {
 }
 
 // menuMoves reports whether k moves about an open menu or takes its row,
-// which Mint does: the keys that choose are susynth-glicol's.
+// which Mint does: the keys that choose are susynth's.
 func (a *App) menuMoves(k key) bool {
 	if !a.menu.on {
 		return false

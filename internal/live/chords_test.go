@@ -3,8 +3,8 @@ package live
 import (
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
-	"github.com/susynth/susynth-glicol/internal/music"
+	"github.com/susynth/susynth/internal/glicol"
+	"github.com/susynth/susynth/internal/music"
 )
 
 // What Alt+y writes plays in Glicol as it is: nothing refused, nothing

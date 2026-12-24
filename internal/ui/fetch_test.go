@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/config"
-	"github.com/susynth/susynth-glicol/internal/live"
-	"github.com/susynth/susynth-glicol/internal/paths"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/config"
+	"github.com/susynth/susynth/internal/live"
+	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // engineCache keeps the compiled engines for the tests that start Glicol.
-var engineCache = filepath.Join(os.TempDir(), "susynth-glicol-ui-test-cache")
+var engineCache = filepath.Join(os.TempDir(), "susynth-ui-test-cache")
 
 // squareWAV is a short, loud square wave as a WAV file.
 func squareWAV() []byte {
@@ -44,8 +44,8 @@ func squareWAV() []byte {
 // A set that asks for a sample from the web: the person is asked, a no
 // fetches nothing, a yes is remembered, fetches and plays.
 func TestTheEditorAsksBeforeASetFetches(t *testing.T) {
-	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
-	t.Setenv("SUSYNTH_GLICOL_CONFIG", t.TempDir())
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
+	t.Setenv("SUSYNTH_CONFIG", t.TempDir())
 	live.AllowHosts(nil)
 	defer live.AllowHosts(nil)
 	defer synth.LoadSamples(filepath.Join(t.TempDir(), "none"))
@@ -137,8 +137,8 @@ func TestTheEditorRunsAgainWhenTheGlicolAskedForIsThere(t *testing.T) {
 
 // The sets folder is given the template sets once: deleted, they stay away.
 func TestTheSetsFolderIsGivenTheTemplatesOnce(t *testing.T) {
-	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
-	t.Setenv("SUSYNTH_GLICOL_CONFIG", t.TempDir())
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
+	t.Setenv("SUSYNTH_CONFIG", t.TempDir())
 	a := testApp()
 	a.cfg = config.Default()
 	a.addTemplates()

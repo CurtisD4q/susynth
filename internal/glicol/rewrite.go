@@ -3,7 +3,7 @@ package glicol
 import (
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // Rewrite is a change to a set's text, made of changes to its lines. Every

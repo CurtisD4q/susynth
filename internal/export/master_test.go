@@ -9,8 +9,8 @@ import (
 
 	"github.com/CurtisD4q/min-media/flac"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/loudness"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/loudness"
 )
 
 // in blocks, as an engine gives it

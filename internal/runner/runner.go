@@ -9,7 +9,7 @@
 // that, as the sequencer does it today.
 package runner
 
-import "github.com/susynth/susynth-glicol/internal/lang"
+import "github.com/susynth/susynth/internal/lang"
 
 // Runner is a language as the sequencer runs it.
 type Runner interface {

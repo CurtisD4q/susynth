@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/plugin"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // Layout snapshots: every page drawn as plain text at three sizes, kept in
@@ -33,9 +33,9 @@ func layoutApp(t *testing.T, theme string, p page) *App {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	t.Setenv("SUSYNTH_GLICOL_DATA", filepath.Join(dir, "data"))
-	t.Setenv("SUSYNTH_GLICOL_CONFIG", filepath.Join(dir, "config"))
-	t.Setenv("SUSYNTH_GLICOL_CACHE", filepath.Join(dir, "cache"))
+	t.Setenv("SUSYNTH_DATA", filepath.Join(dir, "data"))
+	t.Setenv("SUSYNTH_CONFIG", filepath.Join(dir, "config"))
+	t.Setenv("SUSYNTH_CACHE", filepath.Join(dir, "cache"))
 	seedLayoutData(t, filepath.Join(dir, "data"))
 	a := testApp()
 	a.th = themeByName(theme)

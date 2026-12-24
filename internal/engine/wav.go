@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"os"
 
-	"github.com/susynth/susynth-glicol/internal/pcm"
+	"github.com/susynth/susynth/internal/pcm"
 )
 
 // WavWriter streams stereo 24-bit PCM to a WAV file (dithered from the
