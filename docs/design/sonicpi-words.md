@@ -1,6 +1,6 @@
 # Where susynth and its effects module speak Sonic Pi
 
-A list, and nothing else: no line of the program or of the module was changed to make it. It is the companion of [glicol-words.md](glicol-words.md), for the effects side. It was made from susynth at `1406549` with the commands' pull requests (#101, #103, #104, #107) in, and susynth-sonicpi-module at `37fa10b`, and the names were compared with Sonic Pi's own list of its effects (sonic-pi-net/sonic-pi at `68a38d0`, `synthinfo.rb`).
+A list, and nothing else: no line of the program or of the module was changed to make it. It is the companion of [glicol-words.md](glicol-words.md), for the effects side. It was made from susynth at `2fd1eb3` with the commands' pull requests (#101, #103, #104, #107) in, and susynth-sonicpi-module at `37fa10b`, and the names were compared with Sonic Pi's own list of its effects (sonic-pi-net/sonic-pi at `68a38d0`, `synthinfo.rb`).
 
 Each place is one of three kinds.
 
@@ -15,7 +15,7 @@ Each place is one of three kinds.
 | the effects' names: Sonic Pi's | 39 of 40 |
 | the effects' options a set can give | 161 across the 40 |
 | the module's own words to a person | 8 |
-| susynth: typed | 44 |
+| susynth: typed | 45 |
 | susynth: wording | 71 |
 | susynth: another matter | 11 |
 
@@ -98,7 +98,7 @@ The module's Go source says Sonic Pi in 9 comments, which no person who plays is
 
 ## 3. susynth's own words
 
-susynth at `1406549`.
+susynth at `2fd1eb3`.
 
 ### internal/glicol/catalog.go: the Sounds page's effects
 
@@ -246,7 +246,7 @@ Each entry is both kinds. Its name and its example are **typed**. Its group, "Bu
 
 | Line | The words | Kind | Which |
 |---|---|---|---|
-| 30 | {Name: "// keys through reverb room 0.8", Desc: "the chain's sound goes through one of the built-in effects (the Sounds page list… | wording | the example is typed (reverb, room). "one of the built-in effects … times in beats, frequencies in Hz": built-in is no longer so, and beats and Hz are what susynth does for this module's option names |
+| 30 | {Name: "// keys through reverb room 0.8", Desc: "the chain's sound goes through one of the effects a module brings (the Sounds pa… | typed | reverb, room, in the entry's name. Since #106 the description says "one of the effects a module brings"; its "times in beats, frequencies in Hz" is true of the option names this module uses |
 | 31 | {Name: "// bus space reverb room 0.9", Desc: "a bus: an effect chains share, on a track of its own (// bus hall through NAME for … | typed | // bus space reverb room 0.9 in the entry's name |
 
 ### internal/glicol/mixing.go
@@ -266,8 +266,9 @@ Each entry is both kinds. Its name and its example are **typed**. Its group, "Bu
 
 | Line | The words | Kind | Which |
 |---|---|---|---|
-| 35 | out = append(out, lang.Mistake{Line: line, Text: name + " is not found: it is an effect the " + k.Name + | wording | "it is an effect the sonicpi module brings": the module is looked up in a fixed table (internal/modules/known.go), so another module that brings the effect is never the one named |
-| 69 | out = append([]lang.Mistake{{Text: "this susynth has no modules added, and effects and samples come from modules: add " + | wording | names the known modules to add, sonicpi among them |
+| 51 | out = append(out, lang.Mistake{Line: line, Text: name + " is not found: it is an effect the " + k.Name + | wording | "it is an effect the sonicpi module brings, and that module's effects are not here": the module is looked up in a fixed table (internal/modules/known.go), so another module that brings the effect is never the one named |
+| 54 | out = append(out, lang.Mistake{Line: line, Text: name + " is not found: it is an effect the " + k.Name + | wording | the same, for a module that is not added |
+| 100 | out = append([]lang.Mistake{{Text: "this susynth has no modules added, and effects and samples come from modules: add " + | wording | names the known modules to add, sonicpi among them |
 
 ### internal/live/samples.go
 
