@@ -13,6 +13,8 @@ a module. The rest of susynth is `internal` and is not for a language to use.
 | `kit/modguest` | makes a reader a module: `modguest.Serve(reader)` |
 | `kit/modwire` | the questions and answers that cross between susynth and a module, as JSON |
 | `kit/beside` | how susynth and a program that runs beside it hand a block of sound over and back in time: the plug-in host uses it, and a module's helper will |
+| `kit/fx` | what the engine asks of an effect, and of where effects come from |
+| `kit/fxhelp` | what an effects helper is built with: a program beside susynth that makes the sound of a module's effects (`fxhelp.Serve(source, os.Stdin, os.Stdout)`) |
 
 `kit/example/knock` is a whole language in one file.
 

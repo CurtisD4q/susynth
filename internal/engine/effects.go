@@ -1,8 +1,8 @@
 package engine
 
 import (
-	"github.com/CurtisD4q/susynth/internal/fx"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/fx"
 )
 
 // effects is where the engine's built-in effects come from. This is the

@@ -4,7 +4,7 @@ import (
 	"maps"
 	"math"
 
-	"github.com/CurtisD4q/susynth/internal/fx"
+	"github.com/CurtisD4q/susynth/kit/fx"
 )
 
 // Routing is what the engine has that sits where an effect sits and
