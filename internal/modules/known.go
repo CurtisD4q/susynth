@@ -1,6 +1,10 @@
 package modules
 
-import "slices"
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
 
 // Known is a module susynth knows of without having it: what it is
 // called, what it brings, and where it is. It is for telling a person
@@ -47,4 +51,23 @@ func BringsSample(name string) (Known, bool) {
 		}
 	}
 	return Known{}, false
+}
+
+// KnownModules are the modules made beside susynth, by name: what a
+// person with none added is told of.
+func KnownModules() []Known { return slices.Clone(known) }
+
+// Brings is what a known module brings, in a few words.
+func (k Known) Brings() string {
+	var what []string
+	if len(k.Extensions) > 0 {
+		what = append(what, "the language of "+strings.Join(k.Extensions, " ")+" sets")
+	}
+	if len(k.Samples) > 0 {
+		what = append(what, fmt.Sprintf("%d samples", len(k.Samples)))
+	}
+	if len(k.Effects) > 0 {
+		what = append(what, fmt.Sprintf("%d effects", len(k.Effects)))
+	}
+	return strings.Join(what, " and ")
 }

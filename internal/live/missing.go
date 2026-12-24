@@ -10,6 +10,10 @@ import (
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
+// NoModules, where the program sets it, reports whether no module at all
+// has been added: a set that lacks something is then told so first.
+var NoModules func() bool
+
 // Missing is what a set asks for that is not here: an effect or a sample
 // that a module brings, where no module that has been added brings it. Each is a
 // mistake on its line that says what was not found and what to add. A set
@@ -50,5 +54,15 @@ func Missing(code string) []lang.Mistake {
 			" module brings, and that module is not added (susynth modules add; " + k.Source + ")"})
 	}
 	slices.SortStableFunc(out, func(a, b lang.Mistake) int { return a.Line - b.Line })
+	// with no module added at all, that is said once, before the lines:
+	// it is the whole of what is wrong
+	if len(out) > 0 && NoModules != nil && NoModules() {
+		var each []string
+		for _, k := range modules.KnownModules() {
+			each = append(each, k.Name+" ("+k.Brings()+": "+k.Source+")")
+		}
+		out = append([]lang.Mistake{{Text: "this susynth has no modules added, and effects and samples come from modules: add " +
+			strings.Join(each, " and ") + " with susynth modules add"}}, out...)
+	}
 	return out
 }

@@ -30,6 +30,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/loudness"
 	"github.com/CurtisD4q/susynth/internal/midi"
+	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/packs"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
@@ -215,6 +216,7 @@ func main() {
 	engine.AddEffects(moduleEffects)
 	// and the samples they bring, read when a set first asks for one
 	synth.AddSampleSet(moduleSamples)
+	live.NoModules = func() bool { return len(modules.List(modulesDir())) == 0 }
 	songmodel.EffectNames = sync.OnceValue(engine.EffectNames) // asked at every key: found once
 	// the sites the person has said sets may fetch samples from
 	cfg, _ := config.Load()
