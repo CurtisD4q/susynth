@@ -9,6 +9,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/score"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
@@ -171,8 +172,14 @@ func (a *App) drawSamples(f *frame, w, h int) {
 	accent := style{fg: th.Pane.fg, bg: th.Base.bg, bold: true}
 	if len(rows) == 0 {
 		f.text(0, 1, "SAMPLES", accent, w)
+		line := a.example(lang.ExampleSample, "guitar")
+		if line == "" {
+			f.text(0, 3, "The set plays no samples yet.", th.Muted, w)
+			f.text(0, 4, "r here records one as the set plays.", th.Muted, w)
+			return
+		}
 		f.text(0, 3, "The set plays no samples yet. A line like", th.Muted, w)
-		f.text(0, 4, "  loop: seq 60 >> sp \\guitar", th.Text, w)
+		f.text(0, 4, "  "+line, th.Text, w)
 		f.text(0, 5, "plays one, and r here records one as the set plays.", th.Muted, w)
 		return
 	}
@@ -303,7 +310,11 @@ func (a *App) sampleKey(k key) {
 				return
 			}
 			a.smp.name = f[0]
-			a.arranged(rw, nil, "\\"+f[0]+" is recorded from the next bar, and plays with sp \\"+f[0])
+			said := "\\" + f[0] + " is recorded from the next bar"
+			if word := a.example(lang.ExampleSampleWord, f[0]); word != "" {
+				said += ", and plays with " + word
+			}
+			a.arranged(rw, nil, said)
 		})
 		return
 	}
@@ -387,7 +398,11 @@ func (a *App) sampleKey(k key) {
 			}
 		}
 		if len(chains) == 0 {
-			a.say("there is no chain to play its slices: write one, such as  chop: seq 60 61 62 63 >> sp \\"+r.name, false)
+			said := "there is no " + a.partWord() + " to play its slices: write one"
+			if line := a.example(lang.ExampleSlices, r.name); line != "" {
+				said += ", such as  " + line
+			}
+			a.say(said, false)
 			return
 		}
 		a.cpPick("Which chain plays the slices of \\"+r.name, "its notes play them: 60 the first, 61 the next · Esc cancels", chains, "", func(c string) string { return c },

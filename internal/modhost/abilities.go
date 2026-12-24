@@ -31,7 +31,7 @@ const (
 // abilities are what a reader may say it can do, and is then asked.
 var abilities = []string{
 	modwire.CanCheck, modwire.CanWrite, modwire.CanCatalog, modwire.CanShelf, modwire.CanFXNames, modwire.CanSite, modwire.CanVary,
-	modwire.CanSteps, modwire.CanNotes, modwire.CanTakes, modwire.CanParts, modwire.CanSolo,
+	modwire.CanSteps, modwire.CanNotes, modwire.CanTakes, modwire.CanParts, modwire.CanSolo, modwire.CanExample,
 }
 
 // told are the answers kept. A reader gives the same answer to the same
@@ -169,6 +169,20 @@ func (c catalog) BuiltinExample(name string) string {
 
 func (c catalog) FirstSet() string { return c.example(modwire.Question{Ask: modwire.AskFirstSet}) }
 
+// exampler is a Reader that answers lang.Exampler.
+type exampler struct{ *Reader }
+
+func (e exampler) Example(kind, name string) string {
+	if len(kind) > maxText || len(name) > maxText {
+		return ""
+	}
+	a, err := e.once(modwire.Question{Ask: modwire.AskExample, Label: kind, Name: name})
+	if err != nil {
+		return ""
+	}
+	return codeText(a.Text)
+}
+
 // shelf is a Reader that answers lang.Shelf.
 type shelf struct{ *Reader }
 
@@ -265,6 +279,8 @@ func (r *Reader) Abilities() []any {
 			out = append(out, partMover{r})
 		case modwire.CanSolo:
 			out = append(out, soloist{r})
+		case modwire.CanExample:
+			out = append(out, exampler{r})
 		}
 	}
 	return out

@@ -1,6 +1,11 @@
 package main
 
-import _ "embed"
+import (
+	_ "embed"
+	"strings"
+
+	"github.com/CurtisD4q/susynth/kit/lang"
+)
 
 // agentsText is what susynth guide agents prints.
 //
@@ -12,11 +17,31 @@ var agentsText string
 //go:embed mixing.txt
 var mixingText string
 
+// guideSet and guideTraps are what the guide says in the sets' language:
+// the parts under a set's comments, and what trips people up that is the
+// language's own. They are the language's to give (lang.Exampler), and
+// are nothing in a language that gives none.
+var (
+	guideSet   = exampleOf(lang.ExampleGuideSet, "")
+	guideTraps = exampleOf(lang.ExampleGuideTraps, "")
+	// guideSample says whose samples susynth samples lists, and how the
+	// language's code names one.
+	guideSample = func() string {
+		name := language.Describe().Name
+		said := strings.ToUpper(name[:1]) + name[1:] + "'s own samples"
+		if word := exampleOf(lang.ExampleSampleWord, "NAME"); word != "" {
+			said += " (" + word + ")"
+		}
+		return said
+	}()
+)
+
 // guideText is what susynth guide prints: how to make a song from a
 // shell, start to finish. It is the notes that everyone who made songs
 // this way ended up writing for themselves, kept here so they are written
-// once and stay true to the program.
-const guideText = `susynth guide — making a song from a shell
+// once and stay true to the program. No line of it is in a language's
+// code: those come from the language.
+var guideText = `susynth guide — making a song from a shell
 
 FROM AN IDEA
   Write what was asked for as a plan first, in words that have one meaning each:
@@ -75,14 +100,9 @@ A SET
   // bass level 0.8                       a chain's fader, 0 to 1.5
   // move 16 filter bass 1200 over 4      a change at a beat, over some beats
   // lead vel 100 60 80                   each note's level; lead len 2 its length, in steps
-  kick: seq 60 60 60 60 >> sp \808bd >> mul 0.8
-  bass: seq 33 _ 45 33 >> sawsynth 0.005 0.15 >> mul 0.4
-
-  The synth after seq is what a chain sounds like with no instrument, and its
-  attack and decay are how long a note is held on an instrument.
-
+` + guideSet + `
 FINDING NAMES
-  susynth samples                  Glicol's own samples (sp \NAME) and your banks
+  susynth samples                  ` + guideSample + ` and your banks
   susynth instruments              sampled instruments to install (piano, rhodes, bass...)
   susynth plugins                  the CLAP and VST3 plug-ins found
   susynth plugins "Nekobi"         one plug-in's controls, their ranges, and its presets
@@ -115,11 +135,7 @@ WHAT TRIPS PEOPLE UP
     // set "Kars" then sets them all. Copies are cheap: 8 of Kars render in about the
     time of one. Share an effect by putting it on a bus. A sampled instrument (sfz)
     plays as many chains as name it.
-  - Glicol's seq plays one note at a time: a chord is a chain for each note
-    (susynth chords writes them).
-  - A seq's steps fill one bar. A phrase of 4 bars is speed 0.25 >> seq with 4 bars
-    of steps; keep step counts to 4, 8, 16, 32 a bar so parts stay together.
-  - A part that plays the same bar again and again can play another on every Nth
+` + guideTraps + `  - A part that plays the same bar again and again can play another on every Nth
     bar: // bass every 4: 36 _ 48 _ (as many steps as its own bar), then
     susynth vary -w song.glicol writes it into the chain as plain Glicol.
   - A reverb on a bus should have its dry level at 0, or the part is heard twice.

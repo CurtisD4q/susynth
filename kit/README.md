@@ -55,6 +55,7 @@ and susynth then offers a person only what the language can do.
 | `lang.TakeKeeper` | what is played by hand written as a part's notes, and the takes kept |
 | `lang.PartMover` | a part taken out whole, or put into another set |
 | `lang.Soloist` | a set as one of its sections alone |
+| `lang.Exampler` | lines of its own code for where susynth explains itself: an empty pane, the guide |
 
 An ability is asked about a set by its text, and gives a change back as line edits
 (`lang.Edit`), numbered as that text has its lines.

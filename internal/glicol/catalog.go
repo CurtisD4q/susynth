@@ -3,6 +3,7 @@ package glicol
 import (
 	"strings"
 
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
@@ -164,3 +165,39 @@ bass: seq 36 _ _36 _ 39 _ _34 _ >> sawsynth 0.01 0.2
 lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15
   >> mul 0.12 >> plate 0.2
 `
+
+// Example is Glicol's own code for the places where the program explains
+// itself (lang.Exampler).
+func (asLang) Example(kind, name string) string {
+	switch kind {
+	case lang.ExamplePart:
+		return "bass: seq 36 _ 39 43 >> sawsynth 0.01 0.3"
+	case lang.ExampleSample:
+		return "loop: seq 60 >> sp \\" + name
+	case lang.ExampleSampleWord:
+		return "sp \\" + name
+	case lang.ExampleSlices:
+		return "chop: seq 60 61 62 63 >> sp \\" + name
+	case lang.ExampleGuideSet:
+		return guideSet
+	case lang.ExampleGuideTraps:
+		return guideTraps
+	}
+	return ""
+}
+
+// guideSet and guideTraps are what the guide to making a song says that
+// is Glicol's.
+const (
+	guideSet = `  kick: seq 60 60 60 60 >> sp \808bd >> mul 0.8
+  bass: seq 33 _ 45 33 >> sawsynth 0.005 0.15 >> mul 0.4
+
+  The synth after seq is what a chain sounds like with no instrument, and its
+  attack and decay are how long a note is held on an instrument.
+`
+	guideTraps = `  - Glicol's seq plays one note at a time: a chord is a chain for each note
+    (susynth chords writes them).
+  - A seq's steps fill one bar. A phrase of 4 bars is speed 0.25 >> seq with 4 bars
+    of steps; keep step counts to 4, 8, 16, 32 a bar so parts stay together.
+`
+)
