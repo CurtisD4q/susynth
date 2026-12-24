@@ -107,3 +107,11 @@ func onlyOf(s *songmodel.Set, i int, mine map[string]bool) (string, bool) {
 	}
 	return "", false
 }
+
+// ownSamples are the names of the language's own samples.
+func ownSamples() []string {
+	if sm, ok := language.(songmodel.Sampler); ok {
+		return sm.OwnSamples()
+	}
+	return nil
+}

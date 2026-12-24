@@ -7,6 +7,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/runner"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
 // run is the language that plays the sequencer's sets, as a sequencer
@@ -63,4 +64,22 @@ func songIn(code string) songmodel.Song {
 	s := songOf(code).Song
 	s.Sections = slices.Clone(s.Sections)
 	return s
+}
+
+// sampleCalled is the sound a name in a set's code means, as the set's
+// language says (songmodel.Sampler); nil, nil when there is none, or the
+// language names no samples.
+func sampleCalled(name string) (*synth.Sample, error) {
+	if sm, ok := builtIn.(songmodel.Sampler); ok {
+		return sm.Sample(name)
+	}
+	return nil, nil
+}
+
+// ownSamples are the names of the language's own samples.
+func ownSamples() []string {
+	if sm, ok := builtIn.(songmodel.Sampler); ok {
+		return sm.OwnSamples()
+	}
+	return nil
 }

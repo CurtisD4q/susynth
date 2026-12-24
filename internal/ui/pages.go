@@ -275,7 +275,7 @@ func (a *App) sounds() []soundItem {
 	for _, n := range glicolNodes {
 		out = append(out, soundItem{name: n.name, group: n.group, desc: n.desc, example: n.example})
 	}
-	for _, name := range synth.BuiltinSamples() {
+	for _, name := range a.ownSamples() {
 		out = append(out, soundItem{name: name, group: "Samples", desc: sampleDesc(name),
 			example: sampleChain(name) + ": seq 60 _ _ _ >> sp \\" + name + " >> mul 0.8"})
 	}

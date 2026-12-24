@@ -8,7 +8,6 @@ import (
 
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/runner"
-	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
 // sample is a sound for Glicol's sp, ready to hand to an engine.
@@ -55,7 +54,7 @@ func findSamplesWith(code string, extra []sample) ([]sample, []Note) {
 			out = append(out, extra[i])
 			continue
 		}
-		sm, err := synth.GlicolSample(use.Name)
+		sm, err := sampleCalled(use.Name)
 		if err != nil {
 			missing = append(missing, Note{Kind: "err", Line: use.Line, Text: err.Error()})
 			continue

@@ -4,6 +4,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/plan"
 	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
 // What follows is what only some languages can do with a set, each an
@@ -171,4 +172,16 @@ type Soloist interface {
 type Starter interface {
 	StartersVersion() int
 	InstallStarters(dir string) (added []string, err error)
+}
+
+// Sampler is a language whose code names samples: it says which sound a
+// name means (its own samples, which every copy of the program has, a
+// bank in the samples folder, or a name it reads as another), and which
+// names are its own.
+type Sampler interface {
+	// Sample is the sound a name in the code means; nil, nil when there
+	// is none.
+	Sample(name string) (*synth.Sample, error)
+	// OwnSamples are the names of the language's own samples.
+	OwnSamples() []string
 }

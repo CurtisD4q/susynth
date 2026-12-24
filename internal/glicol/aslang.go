@@ -10,6 +10,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/plan"
 	"github.com/susynth/susynth-glicol/internal/score"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth-glicol/internal/synth"
 	"github.com/susynth/susynth-glicol/internal/templates"
 )
 
@@ -246,6 +247,10 @@ func (asLang) OnlyOf(s *songmodel.Set, i int, mine map[string]bool) (string, boo
 func (asLang) StartersVersion() int                         { return templates.Version }
 func (asLang) InstallStarters(dir string) ([]string, error) { return templates.Install(dir) }
 
+// songmodel.Sampler: what sp \\name plays.
+func (asLang) Sample(name string) (*synth.Sample, error) { return synth.GlicolSample(name) }
+func (asLang) OwnSamples() []string                      { return synth.BuiltinSamples() }
+
 // Glicol answers every ability the song model asks a language for.
 var (
 	_ songmodel.Stepper    = asLang{}
@@ -258,6 +263,7 @@ var (
 	_ songmodel.Varier     = asLang{}
 	_ songmodel.Soloist    = asLang{}
 	_ songmodel.Starter    = asLang{}
+	_ songmodel.Sampler    = asLang{}
 	_ songmodel.Maker      = asLang{}
 	_ lang.Checker         = asLang{}
 )

@@ -151,11 +151,11 @@ func fitText(f score.Fit) string {
 
 // sampleSound is the sample as it is found: nil for one the set records,
 // or that is not there.
-func sampleSound(r smpRow) *synth.Sample {
+func (a *App) sampleSound(r smpRow) *synth.Sample {
 	if r.take != nil {
 		return nil
 	}
-	s, err := synth.GlicolSample(r.name)
+	s, err := a.sampleCalled(r.name)
 	if err != nil || s == nil || len(s.Data) == 0 {
 		return nil
 	}
@@ -185,7 +185,7 @@ func (a *App) drawSamples(f *frame, w, h int) {
 	p.name = r.name
 	bpm := a.baseTempo(set)
 	x := f.text(0, 1, "◼ \\"+r.name, accent, w)
-	snd := sampleSound(r)
+	snd := a.sampleSound(r)
 	switch {
 	case snd != nil:
 		f.text(x, 1, fmt.Sprintf("  %.2f s · %s beats at %s bpm", snd.Seconds(), num(math.Round(snd.Seconds()*bpm/60*100)/100), num(bpm)), th.Muted, max(0, w-x))
@@ -314,7 +314,7 @@ func (a *App) sampleKey(k key) {
 	p.row = max(0, min(p.row, len(rows)-1))
 	r := rows[p.row]
 	bpm := a.baseTempo(set)
-	snd := sampleSound(r)
+	snd := a.sampleSound(r)
 	// the fit it has, or the one it would begin with: its own length,
 	// to the nearest beat
 	fit := score.Fit{Name: r.name, Pull: 1}
