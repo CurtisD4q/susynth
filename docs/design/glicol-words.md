@@ -1,6 +1,6 @@
 # Where susynth still speaks Glicol
 
-**747 places in 85 files**, on `main` at `9500679` (24 December 2026): 614 are a word, 101 a fact, 32 the program's own.
+**719 places in 84 files**, on `main` at `e70eace` (24 December 2026): 601 are a word, 88 a fact, 30 the program's own.
 
 A list only. Nothing in the program was changed to make it.
 
@@ -15,9 +15,9 @@ Every place outside `internal/glicol*`, `glicol/`, tests and comments in the cod
 | | Places | A word | A fact | The program's own |
 | --- | ---: | ---: | ---: | ---: |
 | The commands | 207 | 182 | 22 | 3 |
-| The editor | 201 | 165 | 31 | 5 |
+| The editor | 170 | 150 | 17 | 3 |
 | The rest of the program | 65 | 40 | 11 | 14 |
-| Text the program prints or installs | 274 | 227 | 37 | 10 |
+| Text the program prints or installs | 277 | 229 | 38 | 10 |
 
 ## How it was made, and what that misses
 
@@ -31,9 +31,9 @@ What it cannot see:
 - **Glicol sets the program holds as files** (templates, starter sets, presets, examples): they are sets, not speech, and are not listed.
 - **README.md, AGENTS.md and the docs**: not the program speaking.
 
-Found by the search and left out, since no person is told them: 15 a web address or device path; 9 test support; 4 a pattern the program matches text with; 1 SFZ's own comment mark; 1 a line of shell.
+Found by the search and left out, since no person is told them: 15 a web address or device path; 11 already the language's own words (a {//} placeholder); 9 test support; 4 a pattern the program matches text with; 1 SFZ's own comment mark; 1 a line of shell.
 
-The line numbers are those of `9500679`; a later change moves them. Two pull requests open at that commit will take places out of this list when they merge: #90 (the Sounds page's groups, `internal/ui/pages.go` 269 to 282) and #91 (the man page).
+The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a later change moves them.
 
 ## The commands
 
@@ -356,44 +356,6 @@ The line numbers are those of `9500679`; a later change moves them. Two pull req
 
 ## The editor
 
-### `internal/ui/pages.go` (33: 15 a word, 15 a fact, 3 the program's own)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 124 | `.glicol` | a word | the ending of the language's files |
-| 214 | `is not one of Glicol's samples: \` | a fact | Glicol's engine, samples, own sound or version |
-| 262 | `Glicol's sample, %.2fs` | a fact | Glicol's engine, samples, own sound or version |
-| 264 | `Glicol's sample` | a fact | Glicol's engine, samples, own sound or version |
-| 269 | `whole sounds ready to play: basses, leads, pads, keys and drums, each a few lines of Glicol to put in your set and change` | a word | the language's name |
-| 270 | `sounds you saved: Alt+Z in the code saves the cursor's chain, with the chains it uses · x deletes one` | a word | its word for a part |
-| 272 | `notes in time: a seq plays one bar of steps` | a fact | describes one of Glicol's groups of nodes (the Sounds page; #90) |
-| 273 | `after a seq: a note for each step` | a fact | describes one of Glicol's groups of nodes (the Sounds page; #90) |
-| 274 | `after a seq: a drum for each step` | a fact | describes one of Glicol's groups of nodes (the Sounds page; #90) |
-| 275 | `after a sound: filters, reverb, delays, envelopes (reverb, expr and psynth play here, though Glicol 0.13.4 itself fails on them)` | a fact | Glicol's engine, samples, own sound or version |
-| 276 | `levels, stereo, and chains that move other chains` | a word | its word for a part |
-| 277 | `susynth's effects, for what Glicol has no node for, put on a chain by a comment: // CHAIN through EFFECT option value … (times in beats, frequencies in Hz)` | a fact | a node is a thing of Glicol; another language may have none |
-| 278 | `effects chains share, and chains turned down as others play, by comments` | a word | its word for a part |
-| 279 | `Glicol's own samples, the ones glicol.org loads, played with sp \name after a seq` | a fact | glicol.org |
-| 280 | `names that code asks for and Glicol's set lacks, each playing the sample it means (\808hh plays \808ch); a bank of the same name in your samples folder plays…` | a fact | Glicol's engine, samples, own sound or version |
-| 281 | `free sampled instruments for the built-in player: // keys plays sfz NAME · susynth instruments install NAME fetches one · and the built-in singer: // lead pl…` | a word | its comment mark |
-| 282 | `CLAP and VST3 plug-ins on this computer: // lead plays NAME, or // lead through NAME for an effect · the Plug-ins page has their controls` | a word | its comment mark |
-| 536 | `{//}` | a word | its comment mark |
-| 607 | `the notes selected (or the one under the cursor) slide from the ones before them, or stop: it writes {//} bass slide 0.1 notes 2 3; away from a note, the who…` | a word | its comment mark |
-| 613 | `on a note of a {notes}: how hard it is played (1-127) and how many steps it is held (0.5 is half a step), written above the {part} as {//} lead vel … and {//…` | a word | its comment mark |
-| 613 | `on a note: how hard it is played (1-127) and how many steps it is held (0.5 is half a step), written above the {part} as {//} lead vel … and {//} lead len …;…` | a word | its comment mark |
-| 614 | `the virtual MIDI device beside the code, with nothing plugged in: the letters a s d f g h j k l ; are a piano's white keys from C and w e t y u o p its black…` | a word | its comment mark |
-| 618 | `the tools menu: a set from a MIDI file, a song split into stems, the set for glicol.org, the levels balanced, and the panels` | a fact | glicol.org |
-| 619 | `the arrangement: the song's sections as a grid beside the code, a column a section and a row a {part}. Space puts a {part} in or out · + - change the bars, t…` | a word | its comment mark |
-| 620 | `automation: a control's moves ({//} move …) as a curve and its points. ↑↓ a point · ←→ its value · [ ] its beat ({ } by a quarter) · o O a longer or shorter …` | a word | its comment mark |
-| 621 | `pack the song into one file to send or keep (NAME.glicolpack): the set, its state and the sample files it plays from your samples folder; ^O with the pack's …` | the program's own | the pack file ending .glicolpack |
-| 624 | `write the live moves (faders, filters, mutes, master, plug-in controls) into the set as {//} move comments; a sweep becomes a glide` | a word | its comment mark |
-| 654 | `/glicol/amp 0.2` | the program's own | the OSC address /glicol |
-| 655 | `/glicol/f/1/0 900` | the program's own | the OSC address /glicol |
-| 655 | `sets number 0 of node 1 of ~f (counted from 0), e.g. lpf's cutoff` | a fact | a node is a thing of Glicol; another language may have none |
-| 656 | `The number lasts until the code sets that node again. All of this is in Settings.` | a fact | a node is a thing of Glicol; another language may have none |
-| 659 | `Your code runs in Glicol's own engine (Rust, compiled to WebAssembly) inside a sandbox` | a fact | Glicol's engine, samples, own sound or version |
-| 682 | `presets and Glicol's nodes · Enter plays one · i inserts it · ←→ fold a group` | a fact | Glicol's engine, samples, own sound or version |
-
 ### `internal/ui/app.go` (16: 16 a word)
 
 | Line | The words | Kind | Which |
@@ -617,6 +579,14 @@ The line numbers are those of `9500679`; a later change moves them. Two pull req
 | 108 | `plug-ins cannot run for an export here, so Glicol's own sound plays for them:` | a fact | Glicol's engine, samples, own sound or version |
 | 146 | `· // master -14 lufs in the set masters it to a loudness` | a word | its comment mark |
 
+### `internal/ui/pages.go` (3: 1 a word, 1 a fact, 1 the program's own)
+
+| Line | The words | Kind | Which |
+| ---: | --- | --- | --- |
+| 124 | `.glicol` | a word | the ending of the language's files |
+| 658 | `the tools menu: a set from a MIDI file, a song split into stems, the set for glicol.org, the levels balanced, and the panels` | a fact | glicol.org |
+| 661 | `pack the song into one file to send or keep (NAME.glicolpack): the set, its state and the sample files it plays from your samples folder; ^O with the pack's …` | the program's own | the pack file ending .glicolpack |
+
 ### `internal/ui/view_server.go` (3: 3 a word)
 
 | Line | The words | Kind | Which |
@@ -699,12 +669,6 @@ The line numbers are those of `9500679`; a later change moves them. Two pull req
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
 | 111 | `.glicol` | a word | the ending of the language's files |
-
-### `internal/ui/pages_kit.go` (1: 1 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 165 | `none yet — Alt+Z in the code saves the cursor's chain as one` | a word | its word for a part |
 
 ### `internal/ui/plugab.go` (1: 1 a word)
 
@@ -926,7 +890,7 @@ The line numbers are those of `9500679`; a later change moves them. Two pull req
 
 ## Text the program prints or installs
 
-### `cmd/susynth/susynth.1` (253: 209 a word, 35 a fact, 9 the program's own)
+### `cmd/susynth/susynth.1` (256: 211 a word, 36 a fact, 9 the program's own)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
@@ -972,217 +936,220 @@ The line numbers are those of `9500679`; a later change moves them. Two pull req
 | 196 | `Write each line such as // bass every 4: 36 _ 48 _ into its chain: a seq of that many bars at speed 1/N, the chain's own bar first and the line's bar last. W…` | a word | its word for a part; its word for where notes are written; its comment mark |
 | 199 | `Make a set of a MIDI file or a score file: what repeats becomes patterns and sections, the chords are named, and each part has a sound. \fIout\fR ends in .gl…` | a word | the ending of the language's files |
 | 201 | `.BR export " \fB\-o\fR \fIout\fR \fIset.glicol\fR"` | a word | the ending of the language's files |
-| 223 | `.BR web " [\fB\-o\fR \fIfile\fR] \fIset.glicol\fR"` | a word | the ending of the language's files |
-| 224 | `Print the set as glicol.org can play it: each chain that plays the built\-in voice written in Glicol's own nodes (a saw for each vowel through three low\-pas…` | a fact | glicol.org |
-| 226 | `.B convert \fIset.glicol\fR` | a word | the ending of the language's files |
-| 227 | `Write the set's sound file (set.sound) from its state file: the mix as lines, each plug-in's saved sound as a state in the library. The song's wiring is copi…` | a word | its comment mark |
-| 242 | `List Glicol's own samples by name, the sample banks found in the samples folder, and the aliases: names that` | a fact | Glicol's engine, samples, own sound or version |
-| 243 | `code asks for and Glicol's samples lack, each playing the sample it means.` | a fact | Glicol's engine, samples, own sound or version |
-| 247 | `downloads one. Glicol plays a bank with` | a word | the language's name |
-| 265 | `.RB ( "/glicol/amp 0.2" ).` | the program's own | the OSC address /glicol |
-| 301 | `with this page, then compile Glicol's engine for this computer.` | a fact | Glicol's engine, samples, own sound or version |
-| 309 | `Compile Glicol's engine for this computer now, so the first launch starts at once.` | a fact | Glicol's engine, samples, own sound or version |
-| 398 | `.B // master \-14 lufs` | a word | its comment mark |
-| 408 | `Also write one WAV for each chain heard` | a word | its word for a part |
-| 409 | `.RI ( set.CHAIN.wav ),` | a word | its word for a part |
-| 413 | `Glicol's own sound, straight from its engine: no mixer and no limiter, so louder` | a fact | Glicol's engine, samples, own sound or version |
-| 449 | `.B \-chains` | a word | its word for a part |
-| 450 | `With no set: play copies of one chain together, more each time, and say how` | a word | its word for a part |
-| 451 | `many Glicol plays at once on this computer (its slowest blocks within half` | a word | the language's name |
-| 454 | `.BI \-chain " C"` | a word | its word for a part |
-| 456 | `.BR \-chains ,` | a word | its word for a part |
-| 457 | `the chain to copy, with N in its name: 'cN: sin 220 >> mul 0.01'.` | a fact | a line of Glicol code |
-| 461 | `.BR \-chains ,` | a word | its word for a part |
-| 462 | `how many cores Glicol plays the copies on (default 1; 0 is as a set is played` | a word | the language's name |
-| 463 | `on this computer: a set with more chains than one core plays easily is shared` | a word | its word for a part |
-| 497 | `A set is Glicol code. The short of it:` | a word | the language's name |
-| 499 | `.B "kick: seq 60 60 60 60 >> bd 0.3"` | a fact | a line of Glicol code |
-| 500 | `A chain that is heard, and so a track: a name, a colon, then nodes joined by` | a fact | a node is a thing of Glicol; another language may have none |
-| 502 | `A chain can go on over lines that start with` | a word | its word for a part |
-| 506 | `A chain whose name starts with` | a word | its word for a part |
-| 508 | `is not heard by itself: other chains use it, as in` | a word | its word for a part |
-| 511 | `.B "seq 60 _ 67 _"` | a word | its word for where notes are written |
-| 529 | `Live input, from the system's default input, through Glicol: turn on` | a word | the language's name |
-| 533 | `.B "// bpm 140"` | a word | its comment mark |
-| 534 | `The tempo, in a comment on a line of its own: Glicol has no word for it. A set` | a word | the language's name |
-| 537 | `.B "// glicol: fixed"` | a fact | Glicol's engine, samples, own sound or version |
-| 542 | `filter as Glicol fixed them in December 2026. Without it they filter as every` | a word | the language's name |
-| 552 | `.B "// glicol: 0.13.5"` | a fact | Glicol's engine, samples, own sound or version |
-| 553 | `Has Glicol 0.13.5's own engine play the set, so it sounds as it does on that` | a fact | Glicol's engine, samples, own sound or version |
-| 555 | `it a set is played by Glicol 0.13.4, the release glicol.org runs. 0.13.5 is` | a fact | glicol.org |
-| 561 | `.B "beat: seq 60 _ 60 60 >> sp \e808bd"` | a fact | a line of Glicol code |
-| 564 | `plays one of Glicol's own samples (the ones glicol.org loads), which come` | a fact | glicol.org |
-| 566 | `the same name. A few names that code asks for and Glicol's set lacks play the` | a fact | Glicol's engine, samples, own sound or version |
-| 569 | `The Sounds page lists every node and sample, with an example that plays as it is.` | a fact | a node is a thing of Glicol; another language may have none |
-| 570 | `Enter plays two bars of the example, made by Glicol on the side; i puts it in the set.` | a word | the language's name |
-| 572 | `takes a number or a chain, as in` | a word | its word for a part |
-| 577 | `Effects Glicol has no node for are built in (times in beats, frequencies in` | a fact | a node is a thing of Glicol; another language may have none |
-| 578 | `Hz), and comments put chains through them and make buses:` | a word | its word for a part |
-| 580 | `.B "// keys through reverb room 0.8 mix 0.5"` | a word | its comment mark |
-| 581 | `The chain's sound goes through an effect, with its options as words and` | a word | its word for a part |
-| 585 | `.B "// bus space reverb room 0.9"` | a word | its comment mark |
-| 586 | `A bus: an effect chains share, on a track of its own.` | a word | its word for a part |
-| 587 | `.B "// bus hall through NAME"` | a word | its comment mark |
-| 590 | `.B "// keys sends 0.4 to space"` | a word | its comment mark |
-| 591 | `40% of the chain's sound, after its own effects and as its fader leaves it,` | a word | its word for a part |
-| 594 | `.B "// pad ducks under kick 0.7 release 0.3"` | a word | its comment mark |
-| 595 | `The chain is turned down, by 70% at most, each time the other plays, and comes` | a word | its word for a part |
-| 600 | `input): the effect listens to the chain named in place of its own input.` | a word | its word for a part |
-| 602 | `.B "// section verse 8 bars: drums bass keys"` | a word | its comment mark |
-| 603 | `A song: its sections play in turn, each with the chains it names` | a word | its word for a part |
-| 606 | `.B "// song repeat"` | a word | its comment mark |
-| 621 | `.B "// chorus tempo 132"` | a word | its comment mark |
-| 623 | `after it is back at the set's. Glicol is started afresh on that bar line, so a` | a word | the language's name |
-| 626 | `begins its sweep again and an echo inside a chain is cut there.` | a word | its word for a part |
-| 628 | `.B "// chorus level +2 dB"` | a word | its comment mark |
-| 629 | `Every chain in the section that much louder or quieter while it plays (\-40 to +12 dB).` | a word | its word for a part |
-| 631 | `.B "// chorus key +3"` | a word | its comment mark |
-| 633 | `.B seq` | a word | its word for where notes are written |
-| 639 | `.B "// swing 58"` | a word | its comment mark |
-| 642 | `.B "// swing 58 16"` | a word | its comment mark |
-| 644 | `.B "// hat swing 66"` | a word | its comment mark |
-| 645 | `is one chain's own. The code keeps its straight steps.` | a word | its word for a part |
-| 647 | `.B "// humanise 8 level 20"` | a word | its comment mark |
-| 651 | `.B "// lead vel 100 \- 60"` | a word | its comment mark |
-| 652 | `How hard each note of the chain's` | a word | its word for a part |
-| 653 | `.B seq` | a word | its word for where notes are written |
-| 658 | `.B "// lead len 0.5 \- 2"` | a word | its comment mark |
-| 659 | `How long each note is held, in steps of the seq.` | a word | its word for where notes are written |
-| 661 | `.B "// move 16 level pad 0.5 over 4"` | a word | its comment mark |
-| 668 | `.B "// move 32 snapshot chorus"` | a word | its comment mark |
-| 671 | `.B "// master \-14 lufs peak \-1"` | a word | its comment mark |
-| 674 | `.B "// title Night Drive"` | a word | its comment mark |
-| 676 | `.B "// artist"` | a word | its comment mark |
-| 678 | `.BR "// album" :` | a word | its comment mark |
-| 681 | `.B "// record \etake 4 beats"` | a word | its comment mark |
-| 687 | `.B "// record \eriff 8 beats from lead"` | a word | its comment mark |
-| 688 | `A bounce: the chain's own sound, as Glicol makes it, recorded into a sample,` | a word | the language's name; its word for a part |
-| 691 | `.B "// fit \eguitar 4 beats"` | a word | its comment mark |
-| 697 | `.B "// midi cc 74 sets ~cut 200 4000"` | a word | its comment mark |
-| 698 | `A knob, or a fader of the MIDI device, moves a number in the code over that range (the node` | a fact | a node is a thing of Glicol; another language may have none |
-| 700 | `.B "// midi note 36 next section"` | a word | its comment mark |
-| 702 | `.B "// midi note 37 toggles drums"` | a word | its comment mark |
-| 703 | `mutes and unmutes a chain;` | a word | its word for a part |
-| 704 | `.B "// midi cc 20 level drums"` | a word | its comment mark |
-| 706 | `.B "// midi cc 21 filter bass"` | a word | its comment mark |
-| 707 | `are a chain's fader and filter.` | a word | its word for a part |
-| 709 | `.B "// midi notes play lead"` | a word | its comment mark |
-| 710 | `The notes that come in, from the MIDI device or a controller, are the chain's:` | a word | its word for a part |
-| 711 | `on Glicol's own synth, four at once, through the chain's effects (the voices are` | a fact | Glicol's engine, samples, own sound or version |
-| 712 | `added to the code Glicol takes, not to the set), or on the plug-in or SFZ` | a word | the language's name |
-| 713 | `instrument the chain plays.` | a word | its word for a part |
-| 715 | `.B "// link bpm 128"` | a word | its comment mark |
-| 717 | `.B "// bpm link"` | a word | its comment mark |
-| 723 | `Each of these writes into the set, as Glicol and comments, so the code is still` | a word | the language's name |
-| 724 | `the song and still plays on glicol.org (where the comments are only comments).` | a fact | glicol.org |
-| 733 | `.BR seq 's` | a word | its word for where notes are written |
-| 734 | `notes, its notes one after another; elsewhere, chains of their own.` | a word | its word for a part |
-| 738 | `transpose the cursor's chain, or the selected chains, a semitone.` | a word | its word for a part |
-| 741 | `The swing and humanise of the set or of one chain.` | a word | its word for a part |
-| 749 | `saves the cursor's chain, with the chains it uses, as a preset of your own.` | a word | its word for a part |
-| 752 | `The chain panel: the cursor's chain beside the code, with the keys. Its sound, level, effects in` | a word | its word for a part |
-| 763 | `s slices it for a chain and r records a new one.` | a word | its word for a part |
-| 766 | `The tools menu: a set from a MIDI file, a song split into stems, the set written for glicol.org,` | a fact | glicol.org |
-| 771 | `section, a row a chain. Space puts a chain in or out of a section; + and \-` | a word | its word for a part |
-| 775 | `.B // section` | a word | its comment mark |
-| 780 | `.B // move` | a word | its comment mark |
-| 790 | `Run the cursor's chain alone, and solo it.` | a word | its word for a part |
-| 794 | `.B // master` | a word | its comment mark |
-| 798 | `.I .glicolpack` | the program's own | the pack file ending .glicolpack |
-| 813 | `side and the MIDI settings beside them (the chain the keys play, the output,` | a word | its word for a part |
-| 819 | `.B // midi` | a word | its comment mark |
-| 835 | `Which chain the keys play: it writes` | a word | its word for a part |
-| 836 | `.BR "// midi notes play CHAIN" .` | a word | its word for a part; its comment mark |
-| 840 | `as the chain's` | a word | its word for a part |
-| 841 | `.BR seq ,` | a word | its word for where notes are written |
-| 844 | `line. Every take is kept in a comment above the chain` | a word | its word for a part |
-| 845 | `.RB ( "// lead take 1: ..." ),` | a word | its comment mark |
-| 846 | `with the notes the chain had before as take 0;` | a word | its word for a part |
-| 854 | `.B // midi` | a word | its comment mark |
-| 869 | `.B "// lead plays Surge XT"` | a word | its comment mark |
-| 870 | `The chain` | a word | its word for a part |
-| 872 | `notes play the instrument in place of Glicol's synth. The synth after the` | a fact | Glicol's engine, samples, own sound or version |
-| 873 | `.B seq` | a word | its word for where notes are written |
-| 877 | `is only Glicol's own sound's, which plays until the plug-in has loaded, or if it` | a fact | Glicol's engine, samples, own sound or version |
-| 878 | `will not. The plug-in's level is the chain's fader (0 to 1.5) and its own` | a word | its word for a part |
-| 881 | `.B "// lead through Valhalla Room"` | a word | its comment mark |
-| 882 | `The chain's sound goes through the effect. More lines add more effects, in order.` | a word | its word for a part |
-| 884 | `.B "// lead plays Surge XT preset Warm Pad"` | a word | its comment mark |
-| 887 | `Each name is one copy of a plug-in: the first line that names one, on a chain` | a word | its word for a part |
-| 891 | `controls; a line that names several chains gives each its own copy, and a set` | a word | its word for a part |
-| 892 | `line that names the plug-in sets them all. To give several chains one effect,` | a word | its word for a part |
-| 895 | `.B "// lfo ""Surge XT"" ""Cutoff"" sine 4 beats depth 0.3"` | a word | its comment mark |
-| 908 | `.B // set` | a word | its comment mark |
-| 910 | `move with the first. Written without the // it works from the set's sound file.` | a word | its comment mark |
-| 914 | `.B "// keys plays sfz piano"` | a word | its comment mark |
-| 915 | `The chain's notes play an SFZ instrument on the built-in player, in place of` | a word | its word for a part |
-| 916 | `Glicol's synth: one installed with` | a fact | Glicol's engine, samples, own sound or version |
-| 922 | `.B "// time 3/4"` | a word | its comment mark |
-| 923 | `The time signature of the whole set: a seq, a section and the chords go by bars of that many` | a word | its word for where notes are written |
-| 926 | `.B "// chords Gm Eb Cm D"` | a word | its comment mark |
-| 928 | `first they are that section's. A chain follows them:` | a word | its word for a part |
-| 929 | `.B "// bass follows roots"` | a word | its comment mark |
-| 931 | `.BR "// keys arp up 16ths 2 octaves" ,` | a word | its comment mark |
-| 932 | `.BR "// pad strum 20ms" .` | a word | its comment mark |
-| 933 | `The chain gives the rhythm, the height and the sound.` | a word | its word for a part |
-| 935 | `.B "// lead in chorus: hook, up 12, double speed, from bar 5, stop 2 beats early"` | a word | its comment mark |
-| 936 | `What a chain plays in a section, or in all: a pattern` | a word | its word for a part |
-| 937 | `.RB ( "// pattern hook 2 bars: 67 _ 70 _" ),` | a word | its comment mark |
-| 940 | `.B "// fit \etake 4 beats to 16ths"` | a word | its comment mark |
-| 944 | `.B "// chop plays slices of \etake"` | a word | its comment mark |
-| 945 | `The chain's notes play the sample's slices, one for each of its hits, from note 60 up; 8 slices` | a word | its word for a part |
-| 948 | `.B "// bass slide 0.1"` | a word | its comment mark |
-| 953 | `.B "// drummer drill, busy 0.6, fill every 8"` | a word | its comment mark |
-| 954 | `A part for every chain named as a drum (kick, snare, clap, hat, openhat, perc, or drums for a` | a word | its word for a part |
-| 959 | `.B "// hook sings ah ee \- oh"` | a word | its comment mark |
-| 960 | `A vowel for each note of a chain that plays the built\-in voice; \- holds the one before.` | a word | its word for a part |
-| 962 | `.B "// hook plays voice ah oh ee"` | a word | its comment mark |
-| 963 | `The built-in singer sings the chain's notes: the vowels named, one a note in turn` | a word | its word for a part |
-| 988 | `.B // set` | a word | its comment mark |
-| 990 | `.BR // ,` | a word | its comment mark |
-| 1005 | `.B // NAME gain +6 dB` | a word | its comment mark |
-| 1006 | `makes a chain louder or quieter, from \-24 to +24 dB, on top of its fader: how an` | a word | its word for a part |
-| 1007 | `instrument the chain plays is lifted, since a mul there is not heard.` | a word | its word for a part |
-| 1026 | `The notes Glicol's` | a word | the language's name |
-| 1027 | `.B seq` | a word | its word for where notes are written |
-| 1028 | `nodes play can go out as they are heard: to a MIDI output (one channel for each` | a fact | a node is a thing of Glicol; another language may have none |
-| 1036 | `.B "/glicol/amp 0.2"` | the program's own | the OSC address /glicol |
-| 1037 | `sets the first number of the chain` | a word | its word for a part |
-| 1039 | `.B "/glicol/f/1/0 900"` | the program's own | the OSC address /glicol |
-| 1040 | `sets number 0 of node 1 of` | a fact | a node is a thing of Glicol; another language may have none |
-| 1043 | `.B "/glicol ~f 1 0 900"` | the program's own | the OSC address /glicol |
-| 1044 | `is the same. The number lasts until the code sets that node again.` | a fact | a node is a thing of Glicol; another language may have none |
-| 1064 | `.B "/chain/bass/gain 4, /song/bpm 122, /sample/guitar/fit 8 beats"` | the program's own | the OSC address /chain, which holds the word for a part |
-| 1065 | `What the chain, song and sample panels do: /chain/NAME/ then gain, plays, through, bypass, send,` | the program's own | the OSC address /chain, which holds the word for a part |
-| 1088 | `.B .glicol` | a word | the ending of the language's files |
-| 1093 | `With a track chosen (Alt+c), Enter goes into its steps: its seq a cell a word, to edit. Left and` | a word | its word for where notes are written |
-| 1096 | `change rewrites the seq in the code. e puts the cursor on the chain, and p opens its panel.` | a word | its word for a part; its word for where notes are written |
-| 1103 | `Plug-ins, the arrangement, automation, the MIDI device, or (0) nothing; c the chain` | a word | its word for a part |
-| 1110 | `The chain panel, the song panel, the sample panel, and the tools menu (see MAKING A TRACK).` | a word | its word for a part |
-| 1113 | `The cursor's chain: its level down or up, its filter closed or opened (Alt+< and Alt+> further).` | a word | its word for a part |
-| 1129 | `Run the cursor's chain alone; solo it.` | a word | its word for a part |
-| 1135 | `Open Tracks, the piano roll, the Mixer, the log, the MIDI device, or the chain, song or` | a word | its word for a part |
-| 1142 | `.BR "// move 2 level bass 0.5 over 1" ,` | a word | its comment mark |
-| 1153 | `Mix in the next set beside the one playing, its chains muted until brought in; fade` | a word | its word for a part |
-| 1209 | `.I .glicol` | a word | the ending of the language's files |
-| 1216 | `.IR song.glicol :` | a word | the ending of the language's files |
-| 1228 | `.I .glicol` | a word | the ending of the language's files |
-| 1235 | `.I ~/.cache/susynth/glicol/` | a word | the language's name |
-| 1236 | `Glicol's engine compiled for this computer (macOS:` | a fact | Glicol's engine, samples, own sound or version |
-| 1237 | `.IR ~/Library/Caches/susynth/glicol/ ).` | a word | the language's name |
-| 1280 | `susynth examples/first.glicol` | a word | the ending of the language's files |
-| 1284 | `Render a minute, with a WAV for each chain:` | a word | its word for a part |
-| 1288 | `susynth render \-stems \-seconds 60 set.glicol` | a word | the ending of the language's files |
-| 1297 | `susynth check set.glicol` | a word | the ending of the language's files |
-| 1298 | `susynth soak \-seconds 600 \-edit 4s set.glicol` | a word | the ending of the language's files |
-| 1303 | `.B // master` | a word | its comment mark |
-| 1308 | `susynth render \-seconds 90 \-o song.flac song.glicol` | a word | the ending of the language's files |
-| 1309 | `susynth render \-master \-16 \-o song.mp3 song.glicol` | a word | the ending of the language's files |
-| 1327 | `susynth send /chain/bass/gain 4` | the program's own | the OSC address /chain, which holds the word for a part |
-| 1336 | `susynth import \-o song.glicol song.mid` | a word | the ending of the language's files |
-| 1337 | `susynth export \-o song.mid song.glicol` | a word | the ending of the language's files |
-| 1341 | `The README, for a guide from a first chain to a finished song; the Help page in` | a word | its word for a part |
-| 1342 | `the program, for every key; the Glicol language: https://glicol.org` | a fact | glicol.org |
+| 223 | `Glicol's samples the Glicol module's, and a set that asks for either when its module is not` | a fact | Glicol's engine, samples, own sound or version |
+| 227 | `.BR web " [\fB\-o\fR \fIfile\fR] \fIset.glicol\fR"` | a word | the ending of the language's files |
+| 228 | `Print the set as glicol.org can play it: each chain that plays the built\-in voice written in Glicol's own nodes (a saw for each vowel through three low\-pas…` | a fact | glicol.org |
+| 230 | `.B convert \fIset.glicol\fR` | a word | the ending of the language's files |
+| 231 | `Write the set's sound file (set.sound) from its state file: the mix as lines, each plug-in's saved sound as a state in the library. The song's wiring is copi…` | a word | its comment mark |
+| 246 | `List Glicol's own samples by name (they are the Glicol module's: none are listed until it is added), the sample banks found in the samples folder, and the al…` | a fact | Glicol's engine, samples, own sound or version |
+| 247 | `code asks for and Glicol's samples lack, each playing the sample it means.` | a fact | Glicol's engine, samples, own sound or version |
+| 251 | `downloads one. Glicol plays a bank with` | a word | the language's name |
+| 269 | `.RB ( "/glicol/amp 0.2" ).` | the program's own | the OSC address /glicol |
+| 305 | `with this page, then compile Glicol's engine for this computer.` | a fact | Glicol's engine, samples, own sound or version |
+| 313 | `Compile Glicol's engine for this computer now, so the first launch starts at once.` | a fact | Glicol's engine, samples, own sound or version |
+| 402 | `.B // master \-14 lufs` | a word | its comment mark |
+| 412 | `Also write one WAV for each chain heard` | a word | its word for a part |
+| 413 | `.RI ( set.CHAIN.wav ),` | a word | its word for a part |
+| 417 | `Glicol's own sound, straight from its engine: no mixer and no limiter, so louder` | a fact | Glicol's engine, samples, own sound or version |
+| 453 | `.B \-chains` | a word | its word for a part |
+| 454 | `With no set: play copies of one chain together, more each time, and say how` | a word | its word for a part |
+| 455 | `many Glicol plays at once on this computer (its slowest blocks within half` | a word | the language's name |
+| 458 | `.BI \-chain " C"` | a word | its word for a part |
+| 460 | `.BR \-chains ,` | a word | its word for a part |
+| 461 | `the chain to copy, with N in its name: 'cN: sin 220 >> mul 0.01'.` | a fact | a line of Glicol code |
+| 465 | `.BR \-chains ,` | a word | its word for a part |
+| 466 | `how many cores Glicol plays the copies on (default 1; 0 is as a set is played` | a word | the language's name |
+| 467 | `on this computer: a set with more chains than one core plays easily is shared` | a word | its word for a part |
+| 501 | `A set is Glicol code. The short of it:` | a word | the language's name |
+| 503 | `.B "kick: seq 60 60 60 60 >> bd 0.3"` | a fact | a line of Glicol code |
+| 504 | `A chain that is heard, and so a track: a name, a colon, then nodes joined by` | a fact | a node is a thing of Glicol; another language may have none |
+| 506 | `A chain can go on over lines that start with` | a word | its word for a part |
+| 510 | `A chain whose name starts with` | a word | its word for a part |
+| 512 | `is not heard by itself: other chains use it, as in` | a word | its word for a part |
+| 515 | `.B "seq 60 _ 67 _"` | a word | its word for where notes are written |
+| 533 | `Live input, from the system's default input, through Glicol: turn on` | a word | the language's name |
+| 537 | `.B "// bpm 140"` | a word | its comment mark |
+| 538 | `The tempo, in a comment on a line of its own: Glicol has no word for it. A set` | a word | the language's name |
+| 541 | `.B "// glicol: fixed"` | a fact | Glicol's engine, samples, own sound or version |
+| 546 | `filter as Glicol fixed them in December 2026. Without it they filter as every` | a word | the language's name |
+| 556 | `.B "// glicol: 0.13.5"` | a fact | Glicol's engine, samples, own sound or version |
+| 557 | `Has Glicol 0.13.5's own engine play the set, so it sounds as it does on that` | a fact | Glicol's engine, samples, own sound or version |
+| 559 | `it a set is played by Glicol 0.13.4, the release glicol.org runs. 0.13.5 is` | a fact | glicol.org |
+| 565 | `.B "beat: seq 60 _ 60 60 >> sp \e808bd"` | a fact | a line of Glicol code |
+| 568 | `plays one of Glicol's own samples (the ones glicol.org loads), which come` | a fact | glicol.org |
+| 569 | `with the Glicol module and not with the program, or a bank from your samples` | a word | the language's name |
+| 570 | `folder, which wins when it has the same name. A set that asks for one of Glicol's` | a word | the language's name |
+| 571 | `when that module is not added is not played. A few names that code asks for and Glicol's set lacks play the` | a fact | Glicol's engine, samples, own sound or version |
+| 574 | `The Sounds page lists every node and sample, with an example that plays as it is.` | a fact | a node is a thing of Glicol; another language may have none |
+| 575 | `Enter plays two bars of the example, made by Glicol on the side; i puts it in the set.` | a word | the language's name |
+| 577 | `takes a number or a chain, as in` | a word | its word for a part |
+| 582 | `Effects Glicol has no node for come from the Sonic Pi module (times in beats,` | a fact | a node is a thing of Glicol; another language may have none |
+| 583 | `frequencies in Hz), and comments put chains through them and make buses:` | a word | its word for a part |
+| 585 | `.B "// keys through reverb room 0.8 mix 0.5"` | a word | its comment mark |
+| 586 | `The chain's sound goes through an effect, with its options as words and` | a word | its word for a part |
+| 590 | `.B "// bus space reverb room 0.9"` | a word | its comment mark |
+| 591 | `A bus: an effect chains share, on a track of its own.` | a word | its word for a part |
+| 592 | `.B "// bus hall through NAME"` | a word | its comment mark |
+| 595 | `.B "// keys sends 0.4 to space"` | a word | its comment mark |
+| 596 | `40% of the chain's sound, after its own effects and as its fader leaves it,` | a word | its word for a part |
+| 599 | `.B "// pad ducks under kick 0.7 release 0.3"` | a word | its comment mark |
+| 600 | `The chain is turned down, by 70% at most, each time the other plays, and comes` | a word | its word for a part |
+| 605 | `input): the effect listens to the chain named in place of its own input.` | a word | its word for a part |
+| 607 | `.B "// section verse 8 bars: drums bass keys"` | a word | its comment mark |
+| 608 | `A song: its sections play in turn, each with the chains it names` | a word | its word for a part |
+| 611 | `.B "// song repeat"` | a word | its comment mark |
+| 626 | `.B "// chorus tempo 132"` | a word | its comment mark |
+| 628 | `after it is back at the set's. Glicol is started afresh on that bar line, so a` | a word | the language's name |
+| 631 | `begins its sweep again and an echo inside a chain is cut there.` | a word | its word for a part |
+| 633 | `.B "// chorus level +2 dB"` | a word | its comment mark |
+| 634 | `Every chain in the section that much louder or quieter while it plays (\-40 to +12 dB).` | a word | its word for a part |
+| 636 | `.B "// chorus key +3"` | a word | its comment mark |
+| 638 | `.B seq` | a word | its word for where notes are written |
+| 644 | `.B "// swing 58"` | a word | its comment mark |
+| 647 | `.B "// swing 58 16"` | a word | its comment mark |
+| 649 | `.B "// hat swing 66"` | a word | its comment mark |
+| 650 | `is one chain's own. The code keeps its straight steps.` | a word | its word for a part |
+| 652 | `.B "// humanise 8 level 20"` | a word | its comment mark |
+| 656 | `.B "// lead vel 100 \- 60"` | a word | its comment mark |
+| 657 | `How hard each note of the chain's` | a word | its word for a part |
+| 658 | `.B seq` | a word | its word for where notes are written |
+| 663 | `.B "// lead len 0.5 \- 2"` | a word | its comment mark |
+| 664 | `How long each note is held, in steps of the seq.` | a word | its word for where notes are written |
+| 666 | `.B "// move 16 level pad 0.5 over 4"` | a word | its comment mark |
+| 673 | `.B "// move 32 snapshot chorus"` | a word | its comment mark |
+| 676 | `.B "// master \-14 lufs peak \-1"` | a word | its comment mark |
+| 679 | `.B "// title Night Drive"` | a word | its comment mark |
+| 681 | `.B "// artist"` | a word | its comment mark |
+| 683 | `.BR "// album" :` | a word | its comment mark |
+| 686 | `.B "// record \etake 4 beats"` | a word | its comment mark |
+| 692 | `.B "// record \eriff 8 beats from lead"` | a word | its comment mark |
+| 693 | `A bounce: the chain's own sound, as Glicol makes it, recorded into a sample,` | a word | the language's name; its word for a part |
+| 696 | `.B "// fit \eguitar 4 beats"` | a word | its comment mark |
+| 702 | `.B "// midi cc 74 sets ~cut 200 4000"` | a word | its comment mark |
+| 703 | `A knob, or a fader of the MIDI device, moves a number in the code over that range (the node` | a fact | a node is a thing of Glicol; another language may have none |
+| 705 | `.B "// midi note 36 next section"` | a word | its comment mark |
+| 707 | `.B "// midi note 37 toggles drums"` | a word | its comment mark |
+| 708 | `mutes and unmutes a chain;` | a word | its word for a part |
+| 709 | `.B "// midi cc 20 level drums"` | a word | its comment mark |
+| 711 | `.B "// midi cc 21 filter bass"` | a word | its comment mark |
+| 712 | `are a chain's fader and filter.` | a word | its word for a part |
+| 714 | `.B "// midi notes play lead"` | a word | its comment mark |
+| 715 | `The notes that come in, from the MIDI device or a controller, are the chain's:` | a word | its word for a part |
+| 716 | `on Glicol's own synth, four at once, through the chain's effects (the voices are` | a fact | Glicol's engine, samples, own sound or version |
+| 717 | `added to the code Glicol takes, not to the set), or on the plug-in or SFZ` | a word | the language's name |
+| 718 | `instrument the chain plays.` | a word | its word for a part |
+| 720 | `.B "// link bpm 128"` | a word | its comment mark |
+| 722 | `.B "// bpm link"` | a word | its comment mark |
+| 728 | `Each of these writes into the set, as Glicol and comments, so the code is still` | a word | the language's name |
+| 729 | `the song and still plays on glicol.org (where the comments are only comments).` | a fact | glicol.org |
+| 738 | `.BR seq 's` | a word | its word for where notes are written |
+| 739 | `notes, its notes one after another; elsewhere, chains of their own.` | a word | its word for a part |
+| 743 | `transpose the cursor's chain, or the selected chains, a semitone.` | a word | its word for a part |
+| 746 | `The swing and humanise of the set or of one chain.` | a word | its word for a part |
+| 754 | `saves the cursor's chain, with the chains it uses, as a preset of your own.` | a word | its word for a part |
+| 757 | `The chain panel: the cursor's chain beside the code, with the keys. Its sound, level, effects in` | a word | its word for a part |
+| 768 | `s slices it for a chain and r records a new one.` | a word | its word for a part |
+| 771 | `The tools menu: a set from a MIDI file, a song split into stems, the set written for glicol.org,` | a fact | glicol.org |
+| 776 | `section, a row a chain. Space puts a chain in or out of a section; + and \-` | a word | its word for a part |
+| 780 | `.B // section` | a word | its comment mark |
+| 785 | `.B // move` | a word | its comment mark |
+| 795 | `Run the cursor's chain alone, and solo it.` | a word | its word for a part |
+| 799 | `.B // master` | a word | its comment mark |
+| 803 | `.I .glicolpack` | the program's own | the pack file ending .glicolpack |
+| 818 | `side and the MIDI settings beside them (the chain the keys play, the output,` | a word | its word for a part |
+| 824 | `.B // midi` | a word | its comment mark |
+| 840 | `Which chain the keys play: it writes` | a word | its word for a part |
+| 841 | `.BR "// midi notes play CHAIN" .` | a word | its word for a part; its comment mark |
+| 845 | `as the chain's` | a word | its word for a part |
+| 846 | `.BR seq ,` | a word | its word for where notes are written |
+| 849 | `line. Every take is kept in a comment above the chain` | a word | its word for a part |
+| 850 | `.RB ( "// lead take 1: ..." ),` | a word | its comment mark |
+| 851 | `with the notes the chain had before as take 0;` | a word | its word for a part |
+| 859 | `.B // midi` | a word | its comment mark |
+| 874 | `.B "// lead plays Surge XT"` | a word | its comment mark |
+| 875 | `The chain` | a word | its word for a part |
+| 877 | `notes play the instrument in place of Glicol's synth. The synth after the` | a fact | Glicol's engine, samples, own sound or version |
+| 878 | `.B seq` | a word | its word for where notes are written |
+| 882 | `is only Glicol's own sound's, which plays until the plug-in has loaded, or if it` | a fact | Glicol's engine, samples, own sound or version |
+| 883 | `will not. The plug-in's level is the chain's fader (0 to 1.5) and its own` | a word | its word for a part |
+| 886 | `.B "// lead through Valhalla Room"` | a word | its comment mark |
+| 887 | `The chain's sound goes through the effect. More lines add more effects, in order.` | a word | its word for a part |
+| 889 | `.B "// lead plays Surge XT preset Warm Pad"` | a word | its comment mark |
+| 892 | `Each name is one copy of a plug-in: the first line that names one, on a chain` | a word | its word for a part |
+| 896 | `controls; a line that names several chains gives each its own copy, and a set` | a word | its word for a part |
+| 897 | `line that names the plug-in sets them all. To give several chains one effect,` | a word | its word for a part |
+| 900 | `.B "// lfo ""Surge XT"" ""Cutoff"" sine 4 beats depth 0.3"` | a word | its comment mark |
+| 913 | `.B // set` | a word | its comment mark |
+| 915 | `move with the first. Written without the // it works from the set's sound file.` | a word | its comment mark |
+| 919 | `.B "// keys plays sfz piano"` | a word | its comment mark |
+| 920 | `The chain's notes play an SFZ instrument on the built-in player, in place of` | a word | its word for a part |
+| 921 | `Glicol's synth: one installed with` | a fact | Glicol's engine, samples, own sound or version |
+| 927 | `.B "// time 3/4"` | a word | its comment mark |
+| 928 | `The time signature of the whole set: a seq, a section and the chords go by bars of that many` | a word | its word for where notes are written |
+| 931 | `.B "// chords Gm Eb Cm D"` | a word | its comment mark |
+| 933 | `first they are that section's. A chain follows them:` | a word | its word for a part |
+| 934 | `.B "// bass follows roots"` | a word | its comment mark |
+| 936 | `.BR "// keys arp up 16ths 2 octaves" ,` | a word | its comment mark |
+| 937 | `.BR "// pad strum 20ms" .` | a word | its comment mark |
+| 938 | `The chain gives the rhythm, the height and the sound.` | a word | its word for a part |
+| 940 | `.B "// lead in chorus: hook, up 12, double speed, from bar 5, stop 2 beats early"` | a word | its comment mark |
+| 941 | `What a chain plays in a section, or in all: a pattern` | a word | its word for a part |
+| 942 | `.RB ( "// pattern hook 2 bars: 67 _ 70 _" ),` | a word | its comment mark |
+| 945 | `.B "// fit \etake 4 beats to 16ths"` | a word | its comment mark |
+| 949 | `.B "// chop plays slices of \etake"` | a word | its comment mark |
+| 950 | `The chain's notes play the sample's slices, one for each of its hits, from note 60 up; 8 slices` | a word | its word for a part |
+| 953 | `.B "// bass slide 0.1"` | a word | its comment mark |
+| 958 | `.B "// drummer drill, busy 0.6, fill every 8"` | a word | its comment mark |
+| 959 | `A part for every chain named as a drum (kick, snare, clap, hat, openhat, perc, or drums for a` | a word | its word for a part |
+| 964 | `.B "// hook sings ah ee \- oh"` | a word | its comment mark |
+| 965 | `A vowel for each note of a chain that plays the built\-in voice; \- holds the one before.` | a word | its word for a part |
+| 967 | `.B "// hook plays voice ah oh ee"` | a word | its comment mark |
+| 968 | `The built-in singer sings the chain's notes: the vowels named, one a note in turn` | a word | its word for a part |
+| 993 | `.B // set` | a word | its comment mark |
+| 995 | `.BR // ,` | a word | its comment mark |
+| 1010 | `.B // NAME gain +6 dB` | a word | its comment mark |
+| 1011 | `makes a chain louder or quieter, from \-24 to +24 dB, on top of its fader: how an` | a word | its word for a part |
+| 1012 | `instrument the chain plays is lifted, since a mul there is not heard.` | a word | its word for a part |
+| 1031 | `The notes Glicol's` | a word | the language's name |
+| 1032 | `.B seq` | a word | its word for where notes are written |
+| 1033 | `nodes play can go out as they are heard: to a MIDI output (one channel for each` | a fact | a node is a thing of Glicol; another language may have none |
+| 1041 | `.B "/glicol/amp 0.2"` | the program's own | the OSC address /glicol |
+| 1042 | `sets the first number of the chain` | a word | its word for a part |
+| 1044 | `.B "/glicol/f/1/0 900"` | the program's own | the OSC address /glicol |
+| 1045 | `sets number 0 of node 1 of` | a fact | a node is a thing of Glicol; another language may have none |
+| 1048 | `.B "/glicol ~f 1 0 900"` | the program's own | the OSC address /glicol |
+| 1049 | `is the same. The number lasts until the code sets that node again.` | a fact | a node is a thing of Glicol; another language may have none |
+| 1069 | `.B "/chain/bass/gain 4, /song/bpm 122, /sample/guitar/fit 8 beats"` | the program's own | the OSC address /chain, which holds the word for a part |
+| 1070 | `What the chain, song and sample panels do: /chain/NAME/ then gain, plays, through, bypass, send,` | the program's own | the OSC address /chain, which holds the word for a part |
+| 1093 | `.B .glicol` | a word | the ending of the language's files |
+| 1098 | `With a track chosen (Alt+c), Enter goes into its steps: its seq a cell a word, to edit. Left and` | a word | its word for where notes are written |
+| 1101 | `change rewrites the seq in the code. e puts the cursor on the chain, and p opens its panel.` | a word | its word for a part; its word for where notes are written |
+| 1108 | `Plug-ins, the arrangement, automation, the MIDI device, or (0) nothing; c the chain` | a word | its word for a part |
+| 1115 | `The chain panel, the song panel, the sample panel, and the tools menu (see MAKING A TRACK).` | a word | its word for a part |
+| 1118 | `The cursor's chain: its level down or up, its filter closed or opened (Alt+< and Alt+> further).` | a word | its word for a part |
+| 1134 | `Run the cursor's chain alone; solo it.` | a word | its word for a part |
+| 1140 | `Open Tracks, the piano roll, the Mixer, the log, the MIDI device, or the chain, song or` | a word | its word for a part |
+| 1147 | `.BR "// move 2 level bass 0.5 over 1" ,` | a word | its comment mark |
+| 1158 | `Mix in the next set beside the one playing, its chains muted until brought in; fade` | a word | its word for a part |
+| 1214 | `.I .glicol` | a word | the ending of the language's files |
+| 1221 | `.IR song.glicol :` | a word | the ending of the language's files |
+| 1233 | `.I .glicol` | a word | the ending of the language's files |
+| 1240 | `.I ~/.cache/susynth/glicol/` | a word | the language's name |
+| 1241 | `Glicol's engine compiled for this computer (macOS:` | a fact | Glicol's engine, samples, own sound or version |
+| 1242 | `.IR ~/Library/Caches/susynth/glicol/ ).` | a word | the language's name |
+| 1285 | `susynth examples/first.glicol` | a word | the ending of the language's files |
+| 1289 | `Render a minute, with a WAV for each chain:` | a word | its word for a part |
+| 1293 | `susynth render \-stems \-seconds 60 set.glicol` | a word | the ending of the language's files |
+| 1302 | `susynth check set.glicol` | a word | the ending of the language's files |
+| 1303 | `susynth soak \-seconds 600 \-edit 4s set.glicol` | a word | the ending of the language's files |
+| 1308 | `.B // master` | a word | its comment mark |
+| 1313 | `susynth render \-seconds 90 \-o song.flac song.glicol` | a word | the ending of the language's files |
+| 1314 | `susynth render \-master \-16 \-o song.mp3 song.glicol` | a word | the ending of the language's files |
+| 1332 | `susynth send /chain/bass/gain 4` | the program's own | the OSC address /chain, which holds the word for a part |
+| 1341 | `susynth import \-o song.glicol song.mid` | a word | the ending of the language's files |
+| 1342 | `susynth export \-o song.mid song.glicol` | a word | the ending of the language's files |
+| 1346 | `The README, for a guide from a first chain to a finished song; the Help page in` | a word | its word for a part |
+| 1347 | `the program, for every key; the Glicol language: https://glicol.org` | a fact | glicol.org |
 
 ### `cmd/susynth/agents.txt` (11: 8 a word, 2 a fact, 1 the program's own)
 
