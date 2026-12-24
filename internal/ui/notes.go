@@ -55,7 +55,7 @@ func (a *App) writeChord(text string) {
 		a.rewrite("", r)
 		a.ed.col += len(a.ed.lines[row]) - was // after what was typed
 		a.ed.want = a.ed.col
-		a.say(label+": its notes are in the seq, one after another (away from a seq, Alt+y writes chains of its own)", false)
+		a.say(label+a.w(": its notes are in [[the {notes}, one after another (away from a {notes}, Alt+y writes {parts} of its own)||the {part}, one after another (elsewhere, Alt+y writes {parts} of its own)]]"), false)
 		return
 	}
 	var name string
@@ -68,7 +68,7 @@ func (a *App) writeChord(text string) {
 	}
 	a.rewrite("", r)
 	a.gotoPage(pagePlay)
-	a.say(fmt.Sprintf("%s is at the end of the set, as the chain %s — Alt+Enter plays it, Alt+e that chain alone", label, name), false)
+	a.say(fmt.Sprintf(a.w("%s is at the end of the set, as the {part} %s — Alt+Enter plays it, Alt+e that {part} alone"), label, name), false)
 }
 
 // transpose (Alt+U, Alt+D) moves the notes of the selected lines' chains,

@@ -205,3 +205,34 @@ func TestTheSoundsPagesGroupsAreTheLanguages(t *testing.T) {
 		t.Errorf("the line about effects, in taps: %q", b)
 	}
 }
+
+// What the editor says is in the set's language's words. Each of these is
+// a line that said "chain", "Glicol" or // for every language.
+func TestTheEditorSpeaksTheSetsLanguage(t *testing.T) {
+	a := testApp()
+	glicol := []string{a.w(chainHints), a.w(newLoopChoice), a.w(settingRows[setTempo].hint), a.w(mixerRows[mixVolume].hint)}
+	for i, want := range []string{"[ ] chain  u mute", "a new chain of its own", "in a // bpm comment; Glicol's bars", "(// move 0 mixer volume 0.8)"} {
+		if !strings.Contains(glicol[i], want) {
+			t.Errorf("in Glicol: %q lacks %q", glicol[i], want)
+		}
+	}
+	a.lang = langtest.Taps.Reader
+	for _, s := range []string{a.w(chainHints), a.w(newLoopChoice), a.w(settingRows[setTempo].hint), a.w(settingRows[setPlugins].hint), a.w(mixerRows[mixVolume].hint), a.sideHints()} {
+		low := strings.ToLower(s)
+		if strings.Contains(low, "chain") || strings.Contains(low, "glicol") || strings.Contains(s, "//") || strings.Contains(s, "{") && !strings.Contains(s, "{ }") {
+			t.Errorf("in taps: %q", s)
+		}
+	}
+	// taps has no word for where notes are written: the plain wording
+	if s := a.w(settingRows[setChangeOn].hint); !strings.Contains(s, "taps's way, so new notes are in step") || strings.Contains(s, "[[") {
+		t.Errorf("the changes-heard setting, in taps: %q", s)
+	}
+	a.lang = nil
+	if s := a.w(settingRows[setChangeOn].hint); s != "next bar: Glicol's way, so a new seq is in step with the others; at once: within a few milliseconds" {
+		t.Errorf("the changes-heard setting, in Glicol: %q", s)
+	}
+	a.lang = langtest.Taps.Reader
+	if s := a.w(settingRows[setPlugins].hint); !strings.Contains(s, "for a line's notes (# lead plays NAME)") {
+		t.Errorf("the plug-ins setting, in taps: %q", s)
+	}
+}
