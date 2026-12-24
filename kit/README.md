@@ -10,6 +10,7 @@ a module. The rest of susynth is `internal` and is not for a language to use.
 | `kit/lang/langtest` | tests every language must pass (`langtest.Check`), and a toy language |
 | `kit/score` | the notes of a part, and the lines of a song that are the same in every language |
 | `kit/music` | notes, scales and chords by name |
+| `kit/plan` | a plan of a song in words, read into what a language writes a set from |
 | `kit/songmodel` | the song a set's comments make, the same in every language (sections, mix, plug-ins, takes), and a change to a set as edits of its lines (`Rewrite`) |
 | `kit/modguest` | makes a reader a module: `modguest.Serve(reader)` |
 | `kit/modwire` | the questions and answers that cross between susynth and a module, as JSON |
@@ -33,9 +34,9 @@ a module. The rest of susynth is `internal` and is not for a language to use.
 ## What is not here yet
 
 - The engine, the half of a language that plays: a module is a reader only for now.
-- The abilities that are not plain data: writing a whole set from a plan or a song of
-  notes, a language's starter sets, and its own samples. Only a language compiled into
-  susynth has them for now.
+- The one ability that is not plain data yet: writing a whole set from a plan or a song of
+  notes. Only a language compiled into susynth has it for now. The plan itself is in the kit
+  (`kit/plan`).
 
 ## Abilities
 
@@ -55,6 +56,7 @@ and susynth then offers a person only what the language can do.
 | `lang.TakeKeeper` | what is played by hand written as a part's notes, and the takes kept |
 | `lang.PartMover` | a part taken out whole, or put into another set |
 | `lang.Soloist` | a set as one of its sections alone |
+| `lang.Starter` | the sets it comes with, which susynth puts into a new sets folder |
 | `lang.Exampler` | lines of its own code for where susynth explains itself: an empty pane, the guide |
 
 An ability is asked about a set by its text, and gives a change back as line edits

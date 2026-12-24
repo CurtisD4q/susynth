@@ -12,7 +12,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/glicol"
-	songplan "github.com/CurtisD4q/susynth/internal/plan"
+	songplan "github.com/CurtisD4q/susynth/kit/plan"
 	"github.com/CurtisD4q/susynth/kit/score"
 )
 

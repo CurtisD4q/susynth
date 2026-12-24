@@ -18,6 +18,7 @@ import (
 	"github.com/CurtisD4q/min-base/safefile"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // Shelf is the presets of one language: Ext ends a preset's file name
@@ -38,22 +39,13 @@ func Of(d lang.Description) Shelf {
 // few chains, and a file far larger is something else.
 const MaxSize = 64 << 10
 
-// Preset is one sound.
-type Preset struct {
-	Name  string // bass-acid
-	About string // its first comment: what it is
-	Code  string // the chains, and the comments about them
-	Own   bool   // the person's, in their presets folder
-}
+// Preset is one sound: the song model's, whose text is read and written
+// the same in every language.
+type Preset = songmodel.Preset
 
 // Text is the preset as its file has it and as it goes into a set: what
 // it is, as a comment, and its code.
-func (s Shelf) Text(p Preset) string {
-	if p.About == "" {
-		return p.Code
-	}
-	return s.Mark + " " + p.About + "\n" + p.Code
-}
+func (s Shelf) Text(p Preset) string { return p.Text(s.Mark) }
 
 var goodName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 
@@ -66,30 +58,7 @@ func Dir() string { return filepath.Join(paths.DataDir(), "presets") }
 
 // Read parts a file's text into what it says it is and its code.
 func (s Shelf) Read(name, text string, own bool) Preset {
-	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
-	p := Preset{Name: name, Own: own}
-	if len(lines) > 0 {
-		if about, ok := strings.CutPrefix(strings.TrimSpace(lines[0]), s.Mark); ok && s.Mark != "" && !saysOfAPart(about) {
-			p.About = strings.TrimSpace(about)
-			lines = lines[1:]
-		}
-	}
-	p.Code = strings.Trim(strings.Join(lines, "\n"), "\n")
-	return p
-}
-
-// saysOfAPart reports whether a first comment is one a set reads (lead
-// plays…, lead vel…) and not a line about the preset.
-func saysOfAPart(about string) bool {
-	f := strings.Fields(about)
-	if len(f) < 2 {
-		return false
-	}
-	switch f[1] {
-	case "plays", "through", "vel", "len", "sends", "ducks", "swing", "humanise", "humanize":
-		return true
-	}
-	return false
+	return songmodel.ReadPreset(s.Mark, name, text, own)
 }
 
 // Own are the presets in dir, in order of name. A file that is not a

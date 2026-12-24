@@ -2706,7 +2706,7 @@ run with the ordinary tests: `go test ./internal/glicol -fuzz FuzzReadingAnyText
 `./internal/link -fuzz FuzzDecode`, `./internal/plugin/vst3 -fuzz FuzzParsePreset`,
 `./internal/midi -fuzz FuzzReadSMF`, `./kit/score -fuzz FuzzReadDoc`,
 `./internal/synth -fuzz FuzzSoundFiles`, `./internal/songpack -fuzz FuzzOpen`,
-`./internal/plan -fuzz FuzzRead`. Every kind of line a
+`./kit/plan -fuzz FuzzRead`. Every kind of line a
 set can have says where in the editor it is changed without typing it, or why it is typed
 (`internal/ui/controls.go`), and a test fails for one that does not.
 

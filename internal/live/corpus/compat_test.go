@@ -11,7 +11,6 @@ import (
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/glicol"
 	"github.com/CurtisD4q/susynth/internal/live"
-	"github.com/CurtisD4q/susynth/internal/templates"
 )
 
 // Code written for glicol.org plays here, as it does there: every program in
@@ -96,15 +95,12 @@ func TestTheTemplateSetsPlay(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts Glicol for each set")
 	}
-	names := templates.Names()
-	if len(names) != 5 {
-		t.Fatalf("%d templates: %v", len(names), names)
+	sets := live.Starters()
+	if len(sets) != 5 {
+		t.Fatalf("%d templates: %+v", len(sets), sets)
 	}
-	for _, name := range names {
-		code, err := templates.Read(name)
-		if err != nil {
-			t.Fatal(err)
-		}
+	for _, set := range sets {
+		name, code := set.Name, set.Example
 		var out []float32
 		notes, err := live.Render(engine.New(), testCache, code, 8, func(b []float32) error {
 			out = append(out, b...)

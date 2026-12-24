@@ -28,7 +28,6 @@ import (
 	mint "github.com/CurtisD4q/min-kit"
 
 	"github.com/CurtisD4q/susynth/internal/audio"
-	"github.com/CurtisD4q/susynth/internal/compiledin"
 	"github.com/CurtisD4q/susynth/internal/config"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/journal"
@@ -40,6 +39,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/songstate"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/internal/templates"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
@@ -280,16 +280,20 @@ func newApp(cfg config.Config) *App {
 // each of a few kinds to play, read and change. Ones deleted or changed
 // later stay as they were left.
 func (a *App) addTemplates() {
-	starter, ok := lang.As[compiledin.Starter](a.language())
-	if !ok || a.cfg.Templates >= starter.StartersVersion() {
+	starter, ok := lang.As[lang.Starter](a.language())
+	if !ok {
 		return
 	}
-	added, err := starter.InstallStarters(paths.SetsDir())
+	version, sets := starter.Starters()
+	if a.cfg.Templates >= version {
+		return
+	}
+	added, err := templates.Install(paths.SetsDir(), sets)
 	if err != nil {
 		a.say("the template sets were not added: "+err.Error(), true)
 		return
 	}
-	a.cfg.Templates = starter.StartersVersion()
+	a.cfg.Templates = version
 	_ = a.cfg.Save()
 	if len(added) > 0 {
 		a.say(fmt.Sprintf("%d template sets are in your sets folder: ^O opens one (template-house, …), and the Sets page lists them", len(added)), false)

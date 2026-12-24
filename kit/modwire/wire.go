@@ -51,6 +51,7 @@ const (
 	AskForSite           = "for-site"           // lang.SiteWriter.ForSite
 	AskVaries            = "varies"             // lang.Varier.Varies
 	AskVary              = "vary"               // lang.Varier.Vary
+	AskStarters          = "starters"           // lang.Starter.Starters: the version in counts
 	AskExample           = "example"            // lang.Exampler.Example: its kind in label, its name in name
 	AskHelp              = "help"               // lang.Helper.Help
 
@@ -94,6 +95,7 @@ const (
 	CanSite    = "site"     // lang.SiteWriter: site and for-site
 	CanVary    = "vary"     // lang.Varier: varies and vary
 	CanExample = "example"  // lang.Exampler
+	CanStart   = "starters" // lang.Starter
 	CanHelp    = "help"     // lang.Helper
 
 	CanSteps = "steps" // lang.Stepper: grid and the three of a grid
@@ -199,6 +201,7 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	mover, moves := r.(lang.PartMover)
 	solo, solos := r.(lang.Soloist)
 	exampler, examples := r.(lang.Exampler)
+	starter, starts := r.(lang.Starter)
 	helper, helps := r.(lang.Helper)
 	var a Answer
 	switch {
@@ -215,7 +218,7 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 			can string
 			has bool
 		}{{CanCatalog, shows}, {CanShelf, shelves}, {CanFXNames, namesFX}, {CanSite, sites}, {CanVary, varies},
-			{CanSteps, steps}, {CanNotes, writesNotes}, {CanTakes, keeps}, {CanParts, moves}, {CanSolo, solos}, {CanExample, examples}, {CanHelp, helps}} {
+			{CanSteps, steps}, {CanNotes, writesNotes}, {CanTakes, keeps}, {CanParts, moves}, {CanSolo, solos}, {CanExample, examples}, {CanStart, starts}, {CanHelp, helps}} {
 			if c.has {
 				a.Can = append(a.Can, c.can)
 			}
@@ -347,6 +350,9 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 		a.Text, a.Yes = solo.OnlyOf(ask.Code, ask.N, ask.Names)
 	case ask.Ask == AskHelp && helps:
 		a.Entries = helper.Help()
+	case ask.Ask == AskStarters && starts:
+		version, sets := starter.Starters()
+		a.Counts, a.Entries = []int{version}, sets
 	case ask.Ask == AskExample && examples:
 		a.Text = exampler.Example(ask.Label, ask.Name)
 	default:

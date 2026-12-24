@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/presets"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
@@ -15,8 +14,8 @@ import (
 //go:embed presets/*.glicol
 var presetFiles embed.FS
 
-// shelf reads and writes a preset in Glicol.
-var shelf = presets.Shelf{Ext: ".glicol", Mark: "//"}
+// presetExt ends a preset's file name.
+const presetExt = ".glicol"
 
 // Presets are the presets that come with Glicol, in order of name: each
 // one's example is what goes into a set.
@@ -28,8 +27,8 @@ func (asLang) Presets() []songmodel.Sound {
 		if err != nil {
 			continue
 		}
-		p := shelf.Read(strings.TrimSuffix(e.Name(), shelf.Ext), string(b), false)
-		out = append(out, songmodel.Sound{Name: p.Name, Group: "Presets", Desc: p.About, Example: shelf.Text(p)})
+		p := songmodel.ReadPreset(CommentMark, strings.TrimSuffix(e.Name(), presetExt), string(b), false)
+		out = append(out, songmodel.Sound{Name: p.Name, Group: "Presets", Desc: p.About, Example: p.Text(CommentMark)})
 	}
 	return out
 }

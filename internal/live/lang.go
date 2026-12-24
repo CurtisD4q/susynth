@@ -3,7 +3,6 @@ package live
 import (
 	"slices"
 
-	"github.com/CurtisD4q/susynth/internal/compiledin"
 	"github.com/CurtisD4q/susynth/internal/glicolrun"
 	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/synth"
@@ -71,20 +70,21 @@ func songIn(code string) songmodel.Song {
 	return s
 }
 
-// sampleCalled is the sound a name in a set's code means, as the set's
-// language says (compiledin.Sampler); nil, nil when there is none, or the
-// language names no samples.
-func sampleCalled(name string) (*synth.Sample, error) {
-	if sm, ok := lang.As[compiledin.Sampler](builtIn); ok {
-		return sm.Sample(name)
-	}
-	return nil, nil
-}
-
-// ownSamples are the names of the language's own samples.
-func ownSamples() []string {
-	if sm, ok := lang.As[compiledin.Sampler](builtIn); ok {
-		return sm.OwnSamples()
+// Starters are the sets the sequencer's language comes with, each its
+// file's name and its code; none in a language that comes with none.
+func Starters() []lang.Entry {
+	if st, ok := lang.As[lang.Starter](builtIn); ok {
+		_, sets := st.Starters()
+		return sets
 	}
 	return nil
 }
+
+// sampleCalled is the sound a name in a set's code means; nil, nil when
+// there is none. Samples are the program's to find, whatever the set's
+// language: the ones a module brings, and the banks in the samples
+// folder. A language only names them (its reading's Samples).
+func sampleCalled(name string) (*synth.Sample, error) { return synth.GlicolSample(name) }
+
+// ownSamples are the names of the samples a module brings.
+func ownSamples() []string { return synth.BuiltinSamples() }

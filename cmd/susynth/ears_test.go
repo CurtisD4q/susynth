@@ -11,7 +11,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/hear"
 	"github.com/CurtisD4q/susynth/internal/paths"
-	"github.com/CurtisD4q/susynth/internal/plan"
+	"github.com/CurtisD4q/susynth/kit/plan"
 )
 
 const turnsPlan = `idea: a lead and a bass, by the last keys

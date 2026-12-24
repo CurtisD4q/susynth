@@ -7,10 +7,8 @@ import (
 	"sync"
 
 	"github.com/CurtisD4q/susynth/internal/compiledin"
-	"github.com/CurtisD4q/susynth/internal/plan"
-	"github.com/CurtisD4q/susynth/internal/synth"
-	"github.com/CurtisD4q/susynth/internal/templates"
 	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/plan"
 	"github.com/CurtisD4q/susynth/kit/score"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
@@ -252,14 +250,6 @@ func (asLang) OnlyOf(code string, i int, mine []string) (string, bool) {
 	return Parse(code).OnlyOf(i, only)
 }
 
-// compiledin.Starter: the sets Glicol comes with (internal/templates).
-func (asLang) StartersVersion() int                         { return templates.Version }
-func (asLang) InstallStarters(dir string) ([]string, error) { return templates.Install(dir) }
-
-// compiledin.Sampler: what sp \\name plays.
-func (asLang) Sample(name string) (*synth.Sample, error) { return synth.GlicolSample(name) }
-func (asLang) OwnSamples() []string                      { return synth.BuiltinSamples() }
-
 // Glicol answers every ability the song model asks a language for.
 var (
 	_ songmodel.Stepper    = asLang{}
@@ -271,8 +261,7 @@ var (
 	_ compiledin.SetWriter = asLang{}
 	_ songmodel.Varier     = asLang{}
 	_ songmodel.Soloist    = asLang{}
-	_ compiledin.Starter   = asLang{}
-	_ compiledin.Sampler   = asLang{}
+	_ lang.Starter         = asLang{}
 	_ songmodel.Catalog    = asLang{}
 	_ lang.Exampler        = asLang{}
 	_ lang.Helper          = asLang{}
