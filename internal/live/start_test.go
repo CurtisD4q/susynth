@@ -119,3 +119,81 @@ func TestTheFirstRunWaitsForTheSessionsBar(t *testing.T) {
 func (f *feed) setCode(code string, samples []sample) {
 	f.setCodeRenaming(glicolrun.AsPrepared(&glicol.Scored{Code: code}), []string{code}, samples, nil, 0, nil)
 }
+
+// The steps of code are made before the thread that renders takes the
+// code in, and are the ones for the tempo it is taken in at: when the
+// tempo changes while the code waits, and when it changes so late that
+// the code is taken in with the steps of the tempo before.
+func TestStepsAreMadeBeforeTheyAreTaken(t *testing.T) {
+	vm, err := runner.Start(glicolrun.Engine, lang.Options{Version: glicol.DefaultVersion, SampleRate: engine.SampleRate, CacheDir: testCache}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &feed{bpm: 120}
+	f.setVM(vm)
+	defer f.close()
+	code := "// bpm 120\n// swing 66\n// humanise 6 level 15\nhat: seq 60 60 60 60 60 60 60 60 >> hh 0.05\nlead: seq 60 _ 64 67 >> sawsynth 0.01 0.1\n"
+	scored := glicolrun.AsPrepared(&glicol.Scored{Code: code})
+	wantAt := func(bpm float64) map[string]lang.Steps { return scored.Steps(bpm) }
+	same := func(got, want map[string]lang.Steps) bool {
+		if len(got) != len(want) || len(got) == 0 {
+			return false
+		}
+		for name, w := range want {
+			g := got[name]
+			if len(g.Steps) != len(w.Steps) {
+				return false
+			}
+			for i := range w.Steps {
+				if g.Steps[i] != w.Steps[i] {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	if same(wantAt(120), wantAt(90)) {
+		t.Fatal("the set's steps are the same at two tempos: it tests nothing")
+	}
+
+	// the tempo changes while the code waits
+	f.setCodeRenaming(scored, []string{code}, nil, nil, 1, nil)
+	f.setBPM(90, 4)
+	f.mu.Lock()
+	waiting, forBPM := f.codeSteps, f.codeStepsBPM
+	f.mu.Unlock()
+	if forBPM != 90 || !same(waiting, wantAt(90)) {
+		t.Fatalf("the steps of code that waits are for %v", forBPM)
+	}
+	f.startOn(0)
+	f.Chains(0, 4800)
+	f.mu.Lock()
+	lit := f.steps
+	f.mu.Unlock()
+	if !same(lit, wantAt(90)) {
+		t.Error("the steps lit are not those of the tempo the code was taken in at")
+	}
+
+	// the tempo changes too late: the code is taken in with the steps it
+	// had, and they are put right after
+	f.setCodeRenaming(scored, []string{code + "// again\n"}, nil, nil, 2, nil)
+	f.mu.Lock()
+	f.bpm = 150 // as setBPM leaves it, before its steps are made
+	f.mu.Unlock()
+	for range 40 { // past the bar line the code waits for
+		f.Chains(0, 4800)
+	}
+	f.mu.Lock()
+	lit, taken := f.steps, f.tookStepsBPM != f.tookBPM
+	f.mu.Unlock()
+	if !taken || !same(lit, wantAt(90)) {
+		t.Fatalf("taken in at a tempo its steps were not made for: %v", taken)
+	}
+	f.resteps()
+	f.mu.Lock()
+	lit = f.steps
+	f.mu.Unlock()
+	if !same(lit, wantAt(150)) {
+		t.Error("the steps were not put right for the tempo the code was taken in at")
+	}
+}

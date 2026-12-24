@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -292,6 +293,10 @@ func TestGlicolAsAModuleHasGlicolsAbilities(t *testing.T) {
 	}
 	if gotVersion, got := st.Starters(); gotVersion != version || len(got) != 5 || !same(got, starters) {
 		t.Errorf("starter sets: version %d and %d of them, built in version %d and %d", gotVersion, len(got), version, len(starters))
+	}
+	drums, ok := lang.As[lang.DrumNamer](l)
+	if got, want := drums.DrumNames(), in.(lang.DrumNamer).DrumNames(); !ok || !slices.Equal(got.Names, want.Names) || !slices.Equal(got.Prefixes, want.Prefixes) || len(got.Names) == 0 {
+		t.Errorf("drum names: %v, built in %v", got, want)
 	}
 	site, ok := lang.As[lang.SiteWriter](l)
 	inSite := in.(lang.SiteWriter)

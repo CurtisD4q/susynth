@@ -33,7 +33,7 @@ const (
 // abilities are what a reader may say it can do, and is then asked.
 var abilities = []string{
 	modwire.CanCheck, modwire.CanWrite, modwire.CanCatalog, modwire.CanShelf, modwire.CanFXNames, modwire.CanSite, modwire.CanVary,
-	modwire.CanSteps, modwire.CanNotes, modwire.CanTakes, modwire.CanParts, modwire.CanSolo, modwire.CanExample, modwire.CanStart, modwire.CanHelp,
+	modwire.CanSteps, modwire.CanNotes, modwire.CanTakes, modwire.CanParts, modwire.CanSolo, modwire.CanExample, modwire.CanStart, modwire.CanDrums, modwire.CanHelp,
 }
 
 // told are the answers kept. A reader gives the same answer to the same
@@ -238,6 +238,32 @@ func (s starter) Starters() (int, []lang.Entry) {
 	return count(a, 0, 0), out
 }
 
+// drumNamer is a Reader that answers lang.DrumNamer. What it gives is
+// used for every note on the thread that renders, so it is kept small:
+// a few plain names and prefixes.
+type drumNamer struct{ *Reader }
+
+const maxDrumNames = 256
+
+func (d drumNamer) DrumNames() lang.DrumNames {
+	a, err := d.once(modwire.Question{Ask: modwire.AskDrumNames})
+	if err != nil || a.Drums == nil {
+		return lang.DrumNames{}
+	}
+	var out lang.DrumNames
+	for _, n := range a.Drums.Names {
+		if n != "" && plainText(n) == n && len(out.Names) < maxDrumNames {
+			out.Names = append(out.Names, n)
+		}
+	}
+	for _, p := range a.Drums.Prefixes {
+		if p.Prefix != "" && plainText(p.Prefix) == p.Prefix && plainText(p.Shown) == p.Shown && len(out.Prefixes) < maxDrumNames {
+			out.Prefixes = append(out.Prefixes, p)
+		}
+	}
+	return out
+}
+
 // exampler is a Reader that answers lang.Exampler.
 type exampler struct{ *Reader }
 
@@ -352,6 +378,8 @@ func (r *Reader) Abilities() []any {
 			out = append(out, exampler{r})
 		case modwire.CanStart:
 			out = append(out, starter{r})
+		case modwire.CanDrums:
+			out = append(out, drumNamer{r})
 		case modwire.CanHelp:
 			out = append(out, helper{r})
 		}
