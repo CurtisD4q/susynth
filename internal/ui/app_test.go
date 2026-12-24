@@ -325,7 +325,7 @@ func TestTheTrailAndThePageIcons(t *testing.T) {
 		t.Fatal("help still leads with function keys")
 	}
 	var all strings.Builder
-	for _, l := range helpLines {
+	for _, l := range testApp().helpPage() { // the page as a Glicol set has it
 		all.WriteString(l.key)
 		all.WriteByte('\n')
 		all.WriteString(l.text)
