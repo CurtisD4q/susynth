@@ -1,12 +1,27 @@
 // Package runner is what the sequencer asks of the language that plays
-// its sets: to start its engines, to make a set ready for them, to share
-// it among them, and to say where its notes are written. The sequencer
-// (internal/live) keeps what no language owns, and reaches the rest
-// through a Runner; Glicol's is internal/glicolrun.
+// its sets. The sequencer (internal/live) keeps what no language owns,
+// and reaches the rest through a Runner; Glicol's is internal/glicolrun.
 //
-// It is wider than lang.Engine, which is all a language has to answer to
-// be played. What is here is what playing a set live asks for beside
-// that, as the sequencer does it today.
+// # What a language that plays is asked for
+//
+// To be played, a language answers the kit's lang.Engine and no more:
+// Start gives a lang.Player, which takes code, a tempo and samples, and
+// gives each block's sound. The sequencer's engines are Players it starts
+// itself: the ones that are heard, several beside each other on cores of
+// their own (Pool), and one more that takes every change first (Trial).
+// Both are here, and are the same for every language.
+//
+// What a Player may also be, the Pool uses where it is: the kit's
+// lang.Restarter, lang.BarWaiter, lang.HandPlayer, lang.Sender and
+// lang.Renamer, and two of this package's own, which the kit has in
+// another shape or not at all: InputAsker and Counter.
+//
+// # What a language says of its code
+//
+// The rest of a Runner is the road from a set as it is written to the
+// code its engines are given: none of it plays, and all of it is text in
+// and text out. It is here, and not among the kit's abilities, because it
+// is what playing a set live asks for as the sequencer does it today.
 package runner
 
 import "github.com/CurtisD4q/susynth/kit/lang"
@@ -16,23 +31,21 @@ type Runner interface {
 	// Reader is the language's reader: what a set says is asked of the
 	// song model for the set in this language.
 	Reader() lang.Reader
+	// Engine is what plays: each engine the sequencer has is one Player
+	// of it. VersionOf is the version of it that plays code: the one the
+	// code asks for, or the reader's own (its Description's Version).
+	Engine() lang.Engine
+	VersionOf(code string) string
 	// OwnSound is the name the engine gives a note the language sounds
 	// itself.
 	OwnSound() string
-
-	// DefaultVersion is the version that plays a set that names none, and
-	// VersionOf the one code asks for.
-	DefaultVersion() string
-	VersionOf(code string) string
-	// Start starts so many engines of a version at a tempo, to be heard;
-	// StartTrial starts one more that takes every change first.
-	Start(o lang.Options, bpm float64, engines int) (Player, error)
-	StartTrial(o lang.Options, bpm float64) (Trial, error)
-	// Refused reports whether err is the language refusing code (and not
-	// its engine failing), and Explain gives a refusal in plain words,
-	// with its line.
-	Refused(err error) bool
+	// Explain gives what a Player said against code (the error of its
+	// Update) in plain words, with its line. ok is false for an error
+	// that is no refusal of the code: the engine itself failed.
 	Explain(code string, err error) (line int, text string, ok bool)
+	// Failed is what to say of code an engine of a version failed on,
+	// where said is what the engine said as it did.
+	Failed(version, said string) string
 
 	// Prepare makes a set ready to play: each step is tried (try), and one
 	// that is refused is left out and said (say; warn: worth a warning).
@@ -71,6 +84,32 @@ type Runner interface {
 	// Pitches the notes the part plays, for an instrument to be ready.
 	Sings(code, part string) []string
 	Pitches(code, part string) []int
+}
+
+// Refusal is a refusal of code that no engine made: a sample the code
+// names could not be given, or the engine failed on the code and was
+// started again. Every Runner's Explain takes it as a refusal that says
+// Text.
+type Refusal struct{ Text string }
+
+func (r *Refusal) Error() string { return r.Text }
+
+// InputAsker is a Player whose code can play the audio input, and which
+// asks for it: in is called for each block the engine makes, to fill one
+// block of frames, left and right in turn (nil: silence). The kit's
+// lang.InputTaker is given the input before each Render; an engine that
+// makes its sound in blocks of its own asks for each as it comes to it.
+type InputAsker interface {
+	SetInput(in func(dst []float32))
+}
+
+// Counter is a Player that makes its sound some frames ahead of what is
+// read, and says so: Pending is how many frames are made and not yet
+// read (a change made now is heard no sooner), and NotNumbers how many
+// samples were not numbers and were made silence.
+type Counter interface {
+	Pending() int
+	NotNumbers() int64
 }
 
 // SampleUse is one sample code names, and the first line it is on.
@@ -116,53 +155,9 @@ type Prepared interface {
 	Steps(bpm float64) map[string]lang.Steps
 }
 
-// AddSample gives an engine a sample, as frames in two sides at a rate.
+// AddSample gives an engine a sample, as frames in two sides at a rate
+// (lang.Player's AddSample).
 type AddSample = func(name string, left, right []float32, rate int) error
-
-// Player is the engines that are heard. Its calls come one at a time,
-// from the thread that renders.
-type Player interface {
-	// Engines is how many engines there are, and how many have code.
-	Engines() (have, busy int)
-	Close() error
-	// Restart forgets the code and starts the clock again.
-	Restart() error
-	// WaitForBar has new code taken in on a bar line of the player's own
-	// clock, or on the next block.
-	WaitForBar(wait bool) error
-	SetTempo(bpm float64) error
-	// HandVoices is how many notes played by hand sound together, and
-	// HandNote plays one.
-	HandVoices() int
-	HandNote(pitch, level float64) bool
-	// SetInput has the player ask in for each block's audio input.
-	SetInput(in func(dst []float32))
-	// UpdateParts takes new code as each engine is to have it. give is
-	// asked, for each engine with code, to add the samples its part names
-	// that it has not yet: has is the engine's record, which give keeps.
-	UpdateParts(parts []string, give func(part string, has map[string]bool, add AddSample) error) error
-	// RenameUntilTaken gives parts' sound under other names until the
-	// code last given is taken in.
-	RenameUntilTaken(names map[string]string)
-	// Send sets a number of a part while it plays.
-	Send(part string, node, param int, value float64) error
-	// Render plays the next frames. The block's lists are the player's
-	// own, and are read before the next call.
-	Render(frames int) (lang.Block, error)
-	// Pending is how many frames are made and not yet read, and
-	// NotNumbers how many samples were not numbers and were made silence.
-	Pending() int
-	NotNumbers() int64
-}
-
-// Trial is an engine no one hears, which takes every change first.
-type Trial interface {
-	// Try gives it code, and with play has it play a moment of it. give
-	// is asked to add the samples the code names that it has not yet.
-	// The error is a refusal when the language would not take the code.
-	Try(code string, play bool, give func(has map[string]bool, add AddSample) error) error
-	Close()
-}
 
 // Said is what a piece of code run by Expand said: on its line, and
 // whether it is a warning.

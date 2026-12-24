@@ -10,13 +10,14 @@ import (
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/glicolrun"
 	"github.com/CurtisD4q/susynth/internal/link"
+	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // A feed told to start part-way through a block is silent to that very
 // sample, and Glicol's first sample is there.
 func TestTheFeedStartsOnItsSample(t *testing.T) {
-	vm, err := glicolrun.Start(lang.Options{Version: glicol.DefaultVersion, SampleRate: engine.SampleRate, CacheDir: testCache}, 120, 1)
+	vm, err := runner.Start(glicolrun.Engine, lang.Options{Version: glicol.DefaultVersion, SampleRate: engine.SampleRate, CacheDir: testCache}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
