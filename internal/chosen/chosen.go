@@ -46,6 +46,13 @@ const Env = "SUSYNTH_GLICOL"
 // JavaScript begin when the module runs it; nil: a new one each run.
 var Seed func() int64
 
+// Start, where a test sets it, is how long the module's reader may take
+// to load (0: a minute, as any module's reader). The tests are run with
+// the race detector, on machines that do much else at once, where
+// compiling the reader the first time can take longer than a person
+// would wait.
+var Start time.Duration
+
 // Name is the module the switch asks for.
 const Name = "glicol"
 
@@ -138,7 +145,7 @@ func FromFolder(folder, cache string) (runner.Runner, error) {
 }
 
 func from(m modules.Module, cache string) (runner.Runner, error) {
-	r, err := modhost.Open(context.Background(), m, modhost.Options{CacheDir: cache})
+	r, err := modhost.Open(context.Background(), m, modhost.Options{CacheDir: cache, Start: Start})
 	if err != nil {
 		return nil, err
 	}
