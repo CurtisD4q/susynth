@@ -117,6 +117,9 @@ type Seq struct {
 	// never reaches the one that is heard.
 	trialMu sync.Mutex
 	trial   *runner.Trial
+	// runner is the language as this Seq plays it: run, with the engine
+	// that makes its sound (the one compiled in, or a module's).
+	runner runner.Runner
 
 	// version is the Glicol that plays (glicol.Versions): a set can ask
 	// for another (// glicol: 0.13.5), and it is started then. changing is
@@ -163,12 +166,35 @@ type pendingRun struct {
 // second the first time, then kept in cacheDir), and Ready says when it can
 // play. Call Start to keep it in step in real time.
 func New(eng *engine.Engine, cacheDir string) *Seq {
+	plays, err := engineAsked()
+	s := newSeq(eng, cacheDir, plays)
+	if err != nil { // the engine asked for is not there: none plays in its place
+		s.bootErr = err
+		close(s.ready)
+		return s
+	}
+	go s.boot()
+	return s
+}
+
+// NewWith is New with the sets played by another engine of the language
+// than the one compiled in: a module's (internal/modengine).
+func NewWith(eng *engine.Engine, cacheDir string, plays lang.Engine) *Seq {
+	s := newSeq(eng, cacheDir, plays)
+	go s.boot()
+	return s
+}
+
+func newSeq(eng *engine.Engine, cacheDir string, plays lang.Engine) *Seq {
 	s := &Seq{Eng: eng, changeOn: OnBar, ready: make(chan struct{}), cacheDir: cacheDir, feed: &feed{bpm: DefaultBPM, waitBar: true}, version: builtIn.Describe().Version}
+	s.runner = run
+	if plays != nil {
+		s.runner = runner.WithEngine(run, plays)
+	}
 	s.cores = startCores
 	eng.SetBPM(DefaultBPM)
 	eng.SetChains(s.feed)
 	eng.SetOwnSound(run.OwnSound())
-	go s.boot()
 	return s
 }
 
@@ -218,7 +244,7 @@ func (s *Seq) newPool(version string) (*runner.Pool, error) {
 	s.mu.Lock()
 	n := Engines(s.cores)
 	s.mu.Unlock()
-	return runner.Start(run.Engine(), s.optionsOf(version), n)
+	return runner.Start(s.runner.Engine(), s.optionsOf(version), n)
 }
 
 // sizePool has as many engines as the person allows, before a set starts
@@ -288,7 +314,7 @@ func (s *Seq) share(id int, code string, samples []sample, playing bool) []strin
 }
 
 func (s *Seq) newVMOf(version string) (*runner.Trial, error) {
-	return runner.StartTrial(run, s.optionsOf(version))
+	return runner.StartTrial(s.runner, s.optionsOf(version))
 }
 
 // Version is the Glicol that plays: glicol.DefaultVersion until a set asks
@@ -1248,7 +1274,17 @@ func heardIn(code string) func(chain string, at int64) bool {
 // play, block by block: the sample its block starts on (on the engine's
 // clock) and the notes, each with its frame in the block.
 func RenderNotes(eng *engine.Engine, cacheDir, code string, seconds float64, write func([]float32) error, record func(int64, []engine.ChainNote)) ([]Note, error) {
-	s := New(eng, cacheDir)
+	return renderNotes(New(eng, cacheDir), code, seconds, write, record)
+}
+
+// RenderNotesWith is RenderNotes with the set played by another engine
+// of the language than the one compiled in (NewWith).
+func RenderNotesWith(plays lang.Engine, eng *engine.Engine, cacheDir, code string, seconds float64, write func([]float32) error, record func(int64, []engine.ChainNote)) ([]Note, error) {
+	return renderNotes(NewWith(eng, cacheDir, plays), code, seconds, write, record)
+}
+
+func renderNotes(s *Seq, code string, seconds float64, write func([]float32) error, record func(int64, []engine.ChainNote)) ([]Note, error) {
+	eng := s.Eng
 	defer s.Close()
 	s.fetchWaits = true
 	s.feed.record = record

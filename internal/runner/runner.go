@@ -86,6 +86,18 @@ type Runner interface {
 	Pitches(code, part string) []int
 }
 
+// WithEngine is r played by another engine: the same language, its code
+// read and made ready as r does, and its sound made by e (an engine from
+// a module, where r's own is the one compiled in).
+func WithEngine(r Runner, e lang.Engine) Runner { return withEngine{r, e} }
+
+type withEngine struct {
+	Runner
+	engine lang.Engine
+}
+
+func (w withEngine) Engine() lang.Engine { return w.engine }
+
 // Refusal is a refusal of code that no engine made: a sample the code
 // names could not be given, or the engine failed on the code and was
 // started again. Every Runner's Explain takes it as a refusal that says

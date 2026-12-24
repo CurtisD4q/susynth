@@ -155,6 +155,33 @@ type Options struct {
 	// Version is the Glicol to run, one of glicol.Versions ("" is
 	// glicol.DefaultVersion).
 	Version string
+	// Engine, when set, is the engine to run in place of the one carried
+	// for Version: a WebAssembly file's bytes, as they are or gzipped (a
+	// module's engine file). It must say it is the Glicol of Version.
+	Engine []byte
+}
+
+// Carried is the engine carried for a Glicol, gzipped, and whether there
+// is one.
+func Carried(version string) (gz []byte, ok bool) {
+	if version == "" {
+		version = glicol.DefaultVersion
+	}
+	gz, ok = engines[version]
+	return gz, ok
+}
+
+// unzipped is an engine's bytes as WebAssembly: gz as it is, or what it
+// holds if it is gzipped.
+func unzipped(gz []byte) ([]byte, error) {
+	if len(gz) < 2 || gz[0] != 0x1f || gz[1] != 0x8b {
+		return gz, nil
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(gz))
+	if err != nil {
+		return nil, err
+	}
+	return io.ReadAll(zr)
 }
 
 // New starts an engine with no code and no samples.
@@ -162,18 +189,21 @@ func New(ctx context.Context, o Options) (*VM, error) {
 	if o.Version == "" {
 		o.Version = glicol.DefaultVersion
 	}
-	gz, ok := engines[o.Version]
-	if !ok {
-		return nil, fmt.Errorf("there is no Glicol %s here", o.Version)
+	gz := o.Engine
+	if len(gz) == 0 {
+		var ok bool
+		if gz, ok = engines[o.Version]; !ok {
+			return nil, fmt.Errorf("there is no Glicol %s here", o.Version)
+		}
 	}
-	zr, err := gzip.NewReader(bytes.NewReader(gz))
+	wasm, err := unzipped(gz)
 	if err != nil {
 		return nil, err
 	}
-	wasm, err := io.ReadAll(zr)
-	if err != nil {
-		return nil, err
-	}
+	// The engine is on the audio path: the runtime is not asked to stop a
+	// call when its context is done (WithCloseOnContextDone), which costs
+	// about four times the engine's speed. An engine that never comes back
+	// from a call is therefore not stopped: see internal/modengine.
 	cfg := wazero.NewRuntimeConfig()
 	if o.CacheDir != "" {
 		if cache, err := wazero.NewCompilationCacheWithDir(o.CacheDir); err == nil {
