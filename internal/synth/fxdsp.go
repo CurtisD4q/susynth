@@ -29,9 +29,9 @@ func (Effects) New(name string, sr float64, o map[string]float64) fx.Unit {
 	}
 	return nil
 }
-func (Effects) Names() []string                { return FXUnits() }
-func (Effects) DefaultMix(name string) float64 { return FXDefaultMix(name) }
-func (Effects) FromHz(o map[string]float64)    { FXFromHz(o) }
+func (Effects) Names() []string                       { return FXUnits() }
+func (Effects) DefaultMix(name string) float64        { return FXDefaultMix(name) }
+func (Effects) FromHz(_ string, o map[string]float64) { FXFromHz(o) }
 
 type fxMaker func(sr float64) FX
 

@@ -18,6 +18,8 @@ This is a list of what is where, not legal advice.
 | The built-in effects, ported from Sonic Pi's, with filters that follow SuperCollider's | `internal/synth/dsp.go`, `internal/synth/fx*.go` | GPL-3.0, as SuperCollider is | the Sonic Pi module |
 | Glicol's own examples, used as tests | `internal/live/testdata/compat/` (each file says) | MIT, Qichao Lan | the Glicol module |
 
+`internal/synth/routing.go` is not among the effects: what records the sound that passes, or stands where a copy of it would be sent elsewhere, changes no sound, is the program's own, and stays.
+
 ## What that means while they are here
 
 A copy of susynth built from this repository has the effects compiled into it. They are

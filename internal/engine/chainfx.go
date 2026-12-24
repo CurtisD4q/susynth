@@ -126,7 +126,7 @@ func (e *Engine) builtinFX(st *fxState, name string, opts map[string]float64, on
 	if o == nil {
 		o = map[string]float64{}
 	}
-	effects.FromHz(o) // code says Hz, as Glicol's filters do
+	effects.FromHz(name, o) // code says Hz, as Glicol's filters do
 	if _, ok := o["mix"]; !ok && onBus {
 		o["mix"] = 1
 	}

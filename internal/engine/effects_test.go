@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/fx"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // half is an effect a test brings: it halves what goes through it.
@@ -31,9 +32,9 @@ func (halves) New(name string, sr float64, o map[string]float64) fx.Unit {
 	h.Set(o)
 	return h
 }
-func (halves) Names() []string             { return []string{"half"} }
-func (halves) DefaultMix(string) float64   { return 1 }
-func (halves) FromHz(o map[string]float64) { delete(o, "cutoff") }
+func (halves) Names() []string                       { return []string{"half"} }
+func (halves) DefaultMix(string) float64             { return 1 }
+func (halves) FromHz(_ string, o map[string]float64) { delete(o, "cutoff") }
 
 // The engine takes its effects from a source and names none itself: with
 // another source, an effect of that source's runs, and one of the
@@ -60,6 +61,18 @@ func TestTheEngineTakesItsEffectsFromASource(t *testing.T) {
 	if st := e.builtinFX(nil, "reverb", nil, false); st.proc != nil {
 		t.Error("an effect the source has not was made")
 	}
+	// sources joined: each effect is its own source's, and the program's
+	// routing is there beside what another source brings
+	UseEffects(fx.Join(synth.Routing{}, halves{}))
+	if st := e.builtinFX(nil, "half", nil, false); st.proc == nil {
+		t.Error("joined, the second source's effect is not made")
+	}
+	if st := e.builtinFX(nil, "record", nil, false); st.proc == nil {
+		t.Error("joined, the program's routing is not there")
+	}
+	if got := strings.Join(effects.Names(), " "); got != "half record scope_out sound_out sound_out_stereo" {
+		t.Errorf("joined names: %s", got)
+	}
 	// no source: no effects, and a sound goes through as it is
 	UseEffects(nil)
 	st = e.builtinFX(nil, "half", nil, false)
@@ -74,7 +87,7 @@ func TestTheEngineTakesItsEffectsFromASource(t *testing.T) {
 // asks the compiled-in ones for an effect.
 func TestOnlyOnePlaceNamesTheEffects(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
-	asks := regexp.MustCompile(`synth\.(NewFX|FXUnits|FXFromHz|FXDefaultMix|Effects|FX\b|Keyed)`)
+	asks := regexp.MustCompile(`synth\.(NewFX|FXUnits|FXFromHz|FXDefaultMix|Effects|Routing|FX\b|Keyed)`)
 	for _, f := range files {
 		if f == "effects.go" || strings.HasSuffix(f, "_test.go") {
 			continue
