@@ -31,6 +31,25 @@ func TestASetThatNeedsWhatIsNotHereIsNotPlayed(t *testing.T) {
 		!strings.Contains(got[1].Text, "echo is not found") || !strings.Contains(got[0].Text, "susynth-sonicpi-module") {
 		t.Fatalf("missing: %+v", got)
 	}
+	// with no module added at all, that is said first, once
+	NoModules = func() bool { return true }
+	t.Cleanup(func() { NoModules = nil })
+	if first := Missing(set); len(first) != 3 || first[0].Line != 0 || !strings.Contains(first[0].Text, "this susynth has no modules added") ||
+		!strings.Contains(first[0].Text, "sonicpi (40 effects: https://github.com/CurtisD4q/susynth-sonicpi-module)") ||
+		!strings.Contains(first[0].Text, "glicol (the language of .glicol sets and 54 samples") {
+		t.Errorf("with no modules: %+v", first)
+	}
+	if got := Missing("lead: seq 60 >> sawsynth 0.01 0.2\n"); len(got) != 0 {
+		t.Errorf("a set that lacks nothing is told of modules: %+v", got)
+	}
+	NoModules = nil
+	// checking the set says the same, and no more: it would not be played
+	seq := New(engine.New(), t.TempDir())
+	defer seq.Close()
+	checked := seq.Check(set)
+	if len(checked) != 2 || checked[0].Kind != "err" || checked[0].Line != 2 || !strings.Contains(checked[1].Text, "echo is not found") {
+		t.Errorf("checked: %+v", checked)
+	}
 	// a plug-in is not an effect a module brings, and neither is a set with none
 	if got := Missing("// lead through sfizz\nlead: seq 60 >> sawsynth 0.01 0.2\n"); len(got) != 0 {
 		t.Errorf("a plug-in: %+v", got)

@@ -19,7 +19,7 @@ func TestModulesAreAddedListedAndRemovedAtTheTerminal(t *testing.T) {
 		code := modulesCmd(args, &out, &errw)
 		return code, out.String(), errw.String()
 	}
-	if code, out, _ := run(); code != 0 || !strings.Contains(out, "no modules in "+dir) {
+	if code, out, _ := run(); code != 0 || !strings.Contains(out, "no modules in "+dir) || !strings.Contains(out, "sonicpi  40 effects") || !strings.Contains(out, "susynth-glicol-module") {
 		t.Errorf("none: %d %q", code, out)
 	}
 	if code, out, _ := run("folder"); code != 0 || out != dir+"\n" {
@@ -55,6 +55,9 @@ func TestModulesAreAddedListedAndRemovedAtTheTerminal(t *testing.T) {
 		t.Errorf("remove: %d %q", code, out)
 	}
 	// check runs a reader: what is no module, or no reader, is said and not run
+	if code, _, errw := run("check", "nothing-added"); code != 1 || !strings.Contains(errw, "no module called nothing-added is added") {
+		t.Errorf("check of a module that is not added: %d %q", code, errw)
+	}
 	if code, _, errw := run("check", "../x"); code != 1 || !strings.Contains(errw, "no module called") {
 		t.Errorf("check outside: %d %q", code, errw)
 	}

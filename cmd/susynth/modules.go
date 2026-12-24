@@ -61,7 +61,7 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 		if m.Runs() {
 			fmt.Fprintf(out, "%s holds a program that susynth will run as it is, with your rights on this computer: it is not shut in as a language's reader is. modules remove %s takes it away.\n", m.Name, m.Name)
 		}
-		fmt.Fprintln(out, notRunYet)
+		fmt.Fprintln(out, doesNow(m.Manifest))
 		return 0
 	case args[0] == "check" && (len(args) == 2 || len(args) == 3):
 		return checkModule(dir, args[1:], out, errw)
@@ -95,7 +95,23 @@ func whatOf(m modules.Manifest) string {
 
 // notRunYet says where the program is: modules are kept, and none is
 // played with until the program can run one.
-const notRunYet = "this susynth plays the effects a module brings, and reads a set with a language module when asked (modules check NAME SET); it does not play a set in a module's language yet"
+const notRunYet = "a language module's reader reads a set when asked (modules check NAME SET); this susynth does not play a set in a module's language yet"
+
+// doesNow says what the program does with a module from now on: what a
+// person has, having added it.
+func doesNow(m modules.Manifest) string {
+	var has []string
+	if m.Kind == modules.KindEffects {
+		has = append(has, "sets can go through its effects (modules check "+m.Name+" lists them)")
+	}
+	if _, ok := m.Files[modsamples.Role]; ok {
+		has = append(has, "sets can play its samples")
+	}
+	if m.Kind == modules.KindLanguage {
+		has = append(has, notRunYet)
+	}
+	return strings.Join(has, "; ")
+}
 
 // moduleCache is where a module's reader is kept compiled, so that it
 // loads quickly after the first time; a test gives its own.
@@ -108,6 +124,10 @@ var moduleCache = func() string { return filepath.Join(paths.CacheDir(), "module
 func checkModule(dir string, args []string, out, errw io.Writer) int {
 	if !modules.GoodName(args[0]) {
 		fmt.Fprintf(errw, "susynth: no module called %s\n", args[0])
+		return 1
+	}
+	if _, err := os.Stat(filepath.Join(dir, args[0])); err != nil {
+		fmt.Fprintf(errw, "susynth: no module called %s is added (susynth modules lists the ones that are)\n", args[0])
 		return 1
 	}
 	if m, err := modules.Read(filepath.Join(dir, args[0])); err == nil && m.Kind == modules.KindEffects {
@@ -131,6 +151,9 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 	}
 	fmt.Fprintf(out, "%s %s: a language of %s, files %s, comments %s, a part is a %s\n", d.Name, d.Version, d.Kind, strings.Join(d.Extensions, " "), d.CommentMark, d.PartWord)
 	fmt.Fprintf(out, "its reader %s; it knows %d words\n", strings.Join(can, ", "), len(d.Words))
+	if more := r.Can(); len(more) > 0 {
+		fmt.Fprintf(out, "for the editor it also answers: %s\n", strings.Join(more, ", "))
+	}
 	if len(args) == 1 {
 		return 0
 	}
@@ -177,6 +200,10 @@ func listModules(dir string, out io.Writer) int {
 	found := modules.List(dir)
 	if len(found) == 0 {
 		fmt.Fprintf(out, "no modules in %s\nmodules add FOLDER adds one: a folder with a module.json and the files it names\n", dir)
+		fmt.Fprintln(out, "susynth itself has no effects and no samples: they come from modules. The ones made beside it:")
+		for _, k := range modules.KnownModules() {
+			fmt.Fprintf(out, "  %-8s %s\n           %s\n", k.Name, k.Brings(), k.Source)
+		}
 		return 0
 	}
 	bad := 0
@@ -193,7 +220,6 @@ func listModules(dir string, out io.Writer) int {
 			fmt.Fprintln(out, c)
 		}
 	}
-	fmt.Fprintln(out, notRunYet)
 	if bad > 0 {
 		return 1
 	}
