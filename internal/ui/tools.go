@@ -9,7 +9,7 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 	"github.com/CurtisD4q/susynth/internal/paths"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // The tools menu (Alt+T) is what was only a command in a shell, from
@@ -112,7 +112,7 @@ func (a *App) askStems() {
 
 // writeWeb writes the set as glicol.org plays it, beside the recordings.
 func (a *App) writeWeb() {
-	site, ok := a.language().(songmodel.SiteWriter)
+	site, ok := lang.As[lang.SiteWriter](a.language())
 	if !ok {
 		a.cannot("write a set for a site of its own")
 		return

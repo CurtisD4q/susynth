@@ -9,7 +9,7 @@ import (
 	"github.com/CurtisD4q/min-base/safefile"
 
 	"github.com/CurtisD4q/susynth/internal/paths"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // webCmd writes a set as glicol.org can play it (see glicol.Web): on
@@ -28,7 +28,7 @@ func webCmd(args []string) int {
 	if !ok {
 		return 1
 	}
-	site, ok := language.(songmodel.SiteWriter)
+	site, ok := lang.As[lang.SiteWriter](language)
 	if !ok {
 		fmt.Fprintln(os.Stderr, "susynth:", cannot("write a set for a site of its own"))
 		return 1

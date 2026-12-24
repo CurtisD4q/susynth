@@ -19,8 +19,8 @@ import (
 	"github.com/CurtisD4q/susynth/internal/instruments"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plugin"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 type page int
@@ -200,7 +200,7 @@ type soundItem struct {
 // sounds lists everything on the Sounds page, in group order.
 func (a *App) sounds() []soundItem {
 	out := a.presetItems()
-	cat, has := a.language().(songmodel.Catalog)
+	cat, has := lang.As[lang.Catalog](a.language())
 	if !has {
 		cat = noCatalog{}
 	}

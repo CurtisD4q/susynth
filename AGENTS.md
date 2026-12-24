@@ -23,8 +23,12 @@ name Glicol in one file each (`lang.go`), which says which language is compiled 
 `internal/ui` holds this. So do not add a call to `internal/glicol` there. Ask the song model for
 the set (`a.song()`, `songOf(code)`: `internal/songmodel` reads, models and edits what a set's
 comments say, in any language), or ask the language for an ability: `kit/lang` has the ones
-for reading, checking and playing, and `internal/songmodel/abilities.go` the ones a pane or a
-command needs (steps, notes, takes, presets, writing a set). What a feature needs from a language
+for reading, checking and playing, and those a pane or a command needs that are plain data
+(`kit/lang/abilities.go`: what a language shows, its presets, its site, variations), which a
+language in a module answers too; `internal/songmodel/abilities.go` has the rest (steps,
+notes, takes, writing a set), until each is made plain and moves. Ask for one with
+`lang.As[lang.Catalog](language)`, not with a type assertion: a module's abilities are
+found only that way. What a feature needs from a language
 that no ability gives yet is a new method on one, or a new ability, with Glicol's answer in
 `internal/glicol/aslang.go` and, where a test needs a second language, the toy language's in
 `kit/lang/langtest`. A pane or command says so when a language has no such ability.

@@ -6,7 +6,7 @@ a module. The rest of susynth is `internal` and is not for a language to use.
 
 | Package | What it is |
 | --- | --- |
-| `kit/lang` | what susynth asks of a language: a `Reader` reads a set's text, a `Checker` says more of what is wrong in it, a `PartWriter` writes notes as code |
+| `kit/lang` | what susynth asks of a language: a `Reader` reads a set's text, a `Checker` says more of what is wrong in it, a `PartWriter` writes notes as code; and the abilities a language may have beyond those (`abilities.go`) |
 | `kit/lang/langtest` | tests every language must pass (`langtest.Check`), and a toy language |
 | `kit/score` | the notes of a part, and the lines of a song that are the same in every language |
 | `kit/music` | notes, scales and chords by name |
@@ -31,8 +31,17 @@ a module. The rest of susynth is `internal` and is not for a language to use.
 ## What is not here yet
 
 - The engine, the half of a language that plays: a module is a reader only for now.
-- The song model's abilities (steps, takes, presets and the rest), which the editor's panes
-  ask of a language.
+- The abilities that change a set (its steps, its notes, its takes, a part taken out or put
+  in), which the editor's panes ask of a language. They come as each is made to take a
+  set's text and give line edits.
+
+## Abilities
+
+Beyond reading, a language answers what it can: a reader that also has the methods of a
+`lang.Catalog` (what it has to show, with an example of each), a `lang.Shelf` (its presets),
+a `lang.FXNamer`, a `lang.SiteWriter` or a `lang.Varier` is asked those too, and one
+without them is not. Nothing is declared: `modguest.Serve` finds what the reader answers,
+and susynth asks a language for an ability with `lang.As[lang.Catalog](language)`.
 
 These packages can still change: the kit has no version of its own yet. A reader says the
 form of questions it answers (`modwire.Wire`), and susynth refuses one that answers in

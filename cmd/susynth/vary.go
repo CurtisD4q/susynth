@@ -8,7 +8,7 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // varyCmd writes each // NAME every N: line of a set into its chain (see
@@ -26,7 +26,7 @@ func varyCmd(args []string) int {
 	if !ok {
 		return 1
 	}
-	varier, ok := language.(songmodel.Varier)
+	varier, ok := lang.As[lang.Varier](language)
 	if !ok {
 		fmt.Fprintln(os.Stderr, "susynth:", cannot("vary a part on every Nth bar"))
 		return 1

@@ -167,6 +167,197 @@ func TestGlicolAsAModuleReadsAsGlicolBuiltIn(t *testing.T) {
 	}
 }
 
+// A language's abilities cross as its reading does: the tests' language,
+// run as a module, has the abilities it has compiled in and no others,
+// and answers each as it does there.
+func TestAbilitiesOfALanguageAsAModule(t *testing.T) {
+	r := open(t, module(t, "taps", ".taps"), Options{})
+	l := r.Lang()
+	in := langtest.TapsShown
+	if _, ok := lang.As[lang.SiteWriter](l); ok {
+		t.Error("taps has no site, and as a module has one")
+	}
+	if _, ok := lang.As[lang.Varier](l); ok {
+		t.Error("taps has no variations, and as a module has them")
+	}
+	if _, ok := lang.As[lang.PartWriter](l); !ok {
+		t.Error("the part writer is not among its abilities")
+	}
+	cat, ok := lang.As[lang.Catalog](l)
+	if !ok {
+		t.Fatal("taps has things to show, and as a module has none")
+	}
+	inCat := in.(lang.Catalog)
+	if got := cat.Sounds(); len(got) != 2 || !same(got, inCat.Sounds()) {
+		t.Errorf("sounds: %+v", got)
+	}
+	for _, name := range []string{"kick", "", "한국어"} {
+		if cat.SampleExample(name) != inCat.SampleExample(name) || cat.AliasExample(name) != inCat.AliasExample(name) || cat.BuiltinExample(name) != inCat.BuiltinExample(name) {
+			t.Errorf("examples of %q differ", name)
+		}
+		for _, drums := range []bool{false, true} {
+			if got, want := cat.InstrumentExample(name, drums), inCat.InstrumentExample(name, drums); got != want {
+				t.Errorf("instrument %q, drums %v: %q, want %q", name, drums, got, want)
+			}
+		}
+	}
+	if got := cat.FirstSet(); got != inCat.FirstSet() || !strings.Contains(got, "\n") {
+		t.Errorf("first set: %q", got)
+	}
+	sh, ok := lang.As[lang.Shelf](l)
+	if !ok || !same(sh.Presets(), in.(lang.Shelf).Presets()) || len(sh.Presets()) != 1 {
+		t.Errorf("presets: %v", ok)
+	}
+	fx, ok := lang.As[lang.FXNamer](l)
+	if !ok || !same(fx.FXNames(), in.(lang.FXNamer).FXNames()) {
+		t.Errorf("effect names: %v", ok)
+	}
+	// what a language has to show is asked of the module once: what is
+	// given is the taker's own, and is still there when the reader is not
+	got := cat.Sounds()
+	got[0].Name = "changed"
+	r.Close()
+	if again := cat.Sounds(); !same(again, inCat.Sounds()) {
+		t.Errorf("sounds asked again: %+v", again)
+	}
+	if got := cat.SampleExample("never asked"); got != "" {
+		t.Errorf("an example from a reader that is closed: %q", got)
+	}
+}
+
+// Glicol as a module answers every ability that is plain data as the
+// Glicol that is built in does: what it shows, its presets, the effects
+// it names, a set written for its site, and a set's variations.
+func TestGlicolAsAModuleHasGlicolsAbilities(t *testing.T) {
+	r := open(t, module(t, "glicol", ".glicol"), Options{CacheDir: t.TempDir()})
+	l := r.Lang()
+	var in any = glicol.Lang
+	cat, ok := lang.As[lang.Catalog](l)
+	if !ok {
+		t.Fatal("no catalog")
+	}
+	inCat := in.(lang.Catalog)
+	sounds := cat.Sounds()
+	if len(sounds) < 20 || !same(sounds, inCat.Sounds()) {
+		t.Errorf("%d sounds, and built in %d", len(sounds), len(inCat.Sounds()))
+	}
+	for _, name := range []string{"808bd", "bd", "piano", "no such thing", ""} {
+		if cat.SampleExample(name) != inCat.SampleExample(name) || cat.AliasExample(name) != inCat.AliasExample(name) || cat.BuiltinExample(name) != inCat.BuiltinExample(name) ||
+			cat.InstrumentExample(name, false) != inCat.InstrumentExample(name, false) || cat.InstrumentExample(name, true) != inCat.InstrumentExample(name, true) {
+			t.Errorf("examples of %q differ", name)
+		}
+	}
+	if got := cat.FirstSet(); got == "" || got != inCat.FirstSet() {
+		t.Errorf("first set: %q", got)
+	}
+	sh, ok := lang.As[lang.Shelf](l)
+	if !ok || len(sh.Presets()) < 10 || !same(sh.Presets(), in.(lang.Shelf).Presets()) {
+		t.Errorf("presets: %v", ok)
+	}
+	fx, ok := lang.As[lang.FXNamer](l)
+	if !ok || len(fx.FXNames()) == 0 || !same(fx.FXNames(), in.(lang.FXNamer).FXNames()) {
+		t.Errorf("effect names: %v", ok)
+	}
+	site, ok := lang.As[lang.SiteWriter](l)
+	inSite := in.(lang.SiteWriter)
+	if !ok || site.Site() != inSite.Site() {
+		t.Fatalf("site: %v", ok)
+	}
+	vary, ok := lang.As[lang.Varier](l)
+	inVary := in.(lang.Varier)
+	if !ok {
+		t.Fatal("no variations")
+	}
+	var files []string
+	for _, glob := range []string{"../live/testdata/compat/ok/*.glicol", "../live/testdata/sound/*.glicol", "../templates/sets/*.glicol", "../../examples/*.glicol"} {
+		got, _ := filepath.Glob(glob)
+		files = append(files, got...)
+	}
+	// and sets that say a part plays otherwise on some bars: one that can
+	// be written so, and one that cannot
+	sets := []string{
+		"// bpm 120\n// hat every 4: 60 60 60 60\nhat: seq 60 _ 60 _ >> hh 0.05 >> mul 0.3\nbass: seq 33 _ 45 _ >> sawsynth 0.01 0.2\n",
+		"// bass every 4: 36 _\nbass: seq 33 _ 45 _\n",
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sets = append(sets, string(b))
+	}
+	varied := 0
+	for f, code := range sets {
+		text, notes := site.ForSite(code)
+		wantText, wantNotes := inSite.ForSite(code)
+		if text != wantText || !same(notes, wantNotes) {
+			t.Errorf("set %d is written for the site differently", f)
+		}
+		if vary.Varies(code) != inVary.Varies(code) {
+			t.Errorf("set %d: varies differently", f)
+		}
+		if inVary.Varies(code) {
+			varied++
+		}
+		text, notes = vary.Vary(code)
+		wantText, wantNotes = inVary.Vary(code)
+		if text != wantText || !same(notes, wantNotes) {
+			t.Errorf("set %d is varied differently", f)
+		}
+	}
+	if len(files) < 70 || varied != 2 {
+		t.Errorf("%d sets, %d of them with variations", len(files), varied)
+	}
+}
+
+// What a reader shows is checked as what it reads is: an entry with no
+// name is left out, words are kept plain and code to code, and a reader
+// that fails while it is asked gives nothing, or the mistake that says so.
+func TestWhatAReaderShowsIsChecked(t *testing.T) {
+	r := open(t, module(t, "bad", ".bad"), Options{Answer: 3 * time.Second})
+	l := r.Lang()
+	cat, _ := lang.As[lang.Catalog](l)
+	got := cat.Sounds()
+	if len(got) != 2 || got[0] != (lang.Entry{Name: "good", Group: "a[1mgroup", Desc: "two lines", Example: "one\n\ttwo[2J"}) || got[1].Name != "huge" || got[1].Example != "" {
+		t.Errorf("sounds: %+v", got)
+	}
+	if got := cat.SampleExample("kick"); got != "sample kick" {
+		t.Errorf("an example: %q", got)
+	}
+	if got := cat.SampleExample("panic"); got != "" {
+		t.Errorf("an example from a panic: %q", got)
+	}
+	if got := cat.SampleExample(strings.Repeat("n", maxText+1)); got != "" {
+		t.Errorf("an example of a name too long to be one: %q", got)
+	}
+	fx, _ := lang.As[lang.FXNamer](l)
+	if got := fx.FXNames(); len(got) != 2 || got[0] != "echo" || got[1] != "wide" {
+		t.Errorf("effect names: %q", got)
+	}
+	site, _ := lang.As[lang.SiteWriter](l)
+	if got := site.Site(); got != "a[31m.site here" {
+		t.Errorf("site: %q", got)
+	}
+	if text, notes := site.ForSite("one line"); text != "one line" || len(notes) != 1 || notes[0].Text != "kept" {
+		t.Errorf("for the site: %q %+v", text, notes)
+	}
+	vary, _ := lang.As[lang.Varier](l)
+	if text, notes := vary.Vary("one"); text != "one\nvaried" || len(notes) != 0 {
+		t.Errorf("varied: %q %+v", text, notes)
+	}
+	// a reader that never answers: the set as it was, and why
+	text, notes := vary.Vary("loop\nplease")
+	if text != "loop\nplease" || len(notes) != 1 || !strings.Contains(notes[0].Text, "gave no answer") {
+		t.Errorf("varied by a reader that hangs: %q %+v", text, notes)
+	}
+	if vary.Varies("x") {
+		t.Error("a reader that has stopped says a set varies")
+	}
+	if text, notes := site.ForSite("x"); text != "" || len(notes) != 1 {
+		t.Errorf("for the site, of a reader that has stopped: %q %+v", text, notes)
+	}
+}
+
 // What a reader says that is not so is not passed on: a line the text
 // does not have, a name or a word with more in it than plain characters.
 func TestWhatAReaderSaysIsChecked(t *testing.T) {

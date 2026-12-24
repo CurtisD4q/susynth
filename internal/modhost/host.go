@@ -50,7 +50,8 @@ const (
 )
 
 // Reader is a module's reader, open. It is a lang.Reader; Lang gives it
-// with what else it answers (lang.Checker, lang.PartWriter).
+// with what else it answers, and lang.As asks it for an ability
+// (lang.Checker, lang.PartWriter, lang.Catalog and the rest).
 type Reader struct {
 	name string
 	wait time.Duration
@@ -63,6 +64,7 @@ type Reader struct {
 
 	desc lang.Description
 	can  []string
+	told told
 
 	// the readings last given, newest first: the editor asks for the
 	// reading of the same text many times between two keys
@@ -173,7 +175,7 @@ func Open(ctx context.Context, m modules.Module, o Options) (*Reader, error) {
 		return fail(err)
 	}
 	for _, c := range a.Can {
-		if c == modwire.CanCheck || c == modwire.CanWrite {
+		if slices.Contains(abilities, c) && !slices.Contains(r.can, c) {
 			r.can = append(r.can, c)
 		}
 	}
@@ -430,10 +432,12 @@ type (
 
 func (cw checkerWriter) Describe() lang.Description { return cw.checker.Describe() }
 func (cw checkerWriter) Read(c string) lang.Reading { return cw.checker.Read(c) }
+func (cw checkerWriter) Abilities() []any           { return cw.checker.Abilities() }
 
 // Lang is the reader as the program asks a language: a lang.Reader that
 // is also a lang.Checker or a lang.PartWriter where the module's reader
-// answers those.
+// answers those. Every ability the reader answers, those two and the
+// rest, is among its Abilities, where lang.As finds it.
 func (r *Reader) Lang() lang.Reader {
 	check, write := slices.Contains(r.can, modwire.CanCheck), slices.Contains(r.can, modwire.CanWrite)
 	switch {
