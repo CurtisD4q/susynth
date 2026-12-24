@@ -316,6 +316,3 @@ func (v *Voice) sampleEnv() float32 {
 	}
 	return float32(math.Max(0, e))
 }
-
-// midicps is a MIDI note's frequency in Hz.
-func midicps(m float64) float64 { return 440 * math.Pow(2, (m-69)/12) }
