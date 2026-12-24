@@ -2,6 +2,7 @@ package fxhost
 
 import (
 	"runtime"
+	"strings"
 	"sync"
 
 	"github.com/CurtisD4q/susynth/internal/modules"
@@ -15,11 +16,12 @@ import (
 type Modules struct {
 	dir func() string
 
-	once  sync.Once
-	src   fx.Source
-	hosts []*Host
-	mu    sync.Mutex
-	notes []string
+	once   sync.Once
+	src    fx.Source
+	hosts  []*Host
+	mu     sync.Mutex
+	notes  []string
+	broken []string
 }
 
 // FromModules is the effects of the modules in the folder dir gives.
@@ -29,6 +31,25 @@ func (m *Modules) note(_ bool, text string) {
 	m.mu.Lock()
 	m.notes = append(m.notes, text)
 	m.mu.Unlock()
+}
+
+// fail notes that an added module's effects are not here, and keeps it:
+// a set that asks for an effect is told so for as long as that is so.
+func (m *Modules) fail(text string) {
+	m.note(true, text)
+	m.mu.Lock()
+	m.broken = append(m.broken, text)
+	m.mu.Unlock()
+}
+
+// Broken is why each added effects module whose effects are not here has
+// none: its program is not the one it names, is not for this kind of
+// computer, or would not start. Asking starts the helpers, once.
+func (m *Modules) Broken() []string {
+	m.open()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]string(nil), m.broken...)
 }
 
 // Notes are what has been said of the modules' helpers since Notes was
@@ -51,23 +72,24 @@ func (m *Modules) open() fx.Source {
 				continue
 			}
 			if f.Err != nil { // its program is not run: it may not be the one its module names
-				m.note(true, "the "+f.Name+" module: "+f.Err.Error())
+				m.fail("the " + f.Name + " module: " + f.Err.Error())
 				continue
 			}
 			path, ok := f.Helper(runtime.GOOS, runtime.GOARCH)
 			if !ok {
-				m.note(true, "the "+f.Name+" module has no effects program for this kind of computer ("+runtime.GOOS+" "+runtime.GOARCH+")")
+				m.fail("the " + f.Name + " module has no effects program for this kind of computer (" + runtime.GOOS + " " + runtime.GOARCH + ")")
 				continue
 			}
 			// the module is read again as its helper is started: the
 			// program run is the one its manifest names
 			if _, err := modules.Read(f.Dir); err != nil {
-				m.note(true, "the "+f.Name+" module: "+err.Error())
+				m.fail("the " + f.Name + " module: " + err.Error())
 				continue
 			}
-			h, err := Open(Config{Path: path, Name: "the " + f.Name + " module's effects", Log: m.note})
+			name := "the " + f.Name + " module's effects"
+			h, err := Open(Config{Path: path, Name: name, Log: m.note})
 			if err != nil {
-				m.note(true, err.Error())
+				m.fail(strings.Replace(err.Error(), name+": "+name, name, 1)) // said once
 				continue
 			}
 			m.hosts = append(m.hosts, h)

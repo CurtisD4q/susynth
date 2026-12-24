@@ -99,7 +99,7 @@ func (a *App) askMap(set *songmodel.Set, fader int, was string) {
 		}
 	} else {
 		title = fmt.Sprintf("Pad %d does", v.sel+1)
-		hint = "next section · section NAME · hold · toggles CHAIN · nothing"
+		hint = a.w("next section · section NAME · hold · toggles {PART} · nothing")
 		items = append(items, is("next section"), is("hold"))
 		for _, s := range set.Song.Sections {
 			items = append(items, is("section "+s.Name))
@@ -118,7 +118,7 @@ func (a *App) askMap(set *songmodel.Set, fader int, was string) {
 
 // askPlays (m on the MIDI device) asks which chain the keys play.
 func (a *App) askPlays(set *songmodel.Set, was string) {
-	typed := func() { a.startPrompt("vdplay", "the keys play the chain (nothing: none): ", was) }
+	typed := func() { a.startPrompt("vdplay", a.w("the keys play the {part} (nothing: none): "), was) }
 	var items []keyChoice
 	for _, c := range chainNames(set) {
 		if set.Hears(c) {
@@ -126,7 +126,7 @@ func (a *App) askPlays(set *songmodel.Set, was string) {
 		}
 	}
 	items = append(items, keyChoice{key: "0", label: "nothing", do: func() { a.deviceTyped("vdplay", "nothing") }}, typeIt(typed))
-	a.openPick("The keys play", "its key chooses the chain · Esc cancels", items, typed)
+	a.openPick("The keys play", a.w("its key chooses the {part} · Esc cancels"), items, typed)
 }
 
 // askAutoAdd (a on automation) asks which control to automate.

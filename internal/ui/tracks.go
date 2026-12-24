@@ -46,9 +46,9 @@ func (a *App) paintTracks(p *mint.Paint, v engine.View, pl *place) {
 	th := a.th
 	w, h := p.Size()
 	if len(v.Tracks) == 0 {
-		lines := []string{"nothing playing", "write a chain, such as", "o: sin 440 >> mul 0.1", "and press ^E"}
+		lines := []string{"nothing playing", a.w("write a {part}, such as"), "o: sin 440 >> mul 0.1", "and press ^E"}
 		if a.seq != nil && a.seq.Waiting() {
-			lines = []string{"nothing playing", a.seq.Status(), "your code runs when Glicol is ready"}
+			lines = []string{"nothing playing", a.seq.Status(), a.w("your code runs when {Lang} is ready")}
 		}
 		row := 1
 		if h < len(lines)+1 {

@@ -207,7 +207,7 @@ func (a *App) showDevice() {
 	delay := a.goQuick(false)
 	switch {
 	case len(set.MidiPlays) == 0:
-		a.say("the MIDI device has the keys: the letters are a piano · m says which chain they play · "+delay, false)
+		a.say(a.w("the MIDI device has the keys: the letters are a piano · m says which {part} they play · ")+delay, false)
 	default:
 		a.say("the MIDI device has the keys: the letters play "+a.vdPlays(set)+" · "+delay, false)
 	}
@@ -256,7 +256,7 @@ func (a *App) recStart() {
 		a.recStop()
 		return
 	case len(set.MidiPlays) == 0:
-		a.say("nothing to record on: m says which chain the keys play", true)
+		a.say(a.w("nothing to record on: m says which {part} the keys play"), true)
 		return
 	case a.seq == nil || !a.seq.Running():
 		a.say("a take is played to the set: Alt+Enter runs it, then r records", true)
@@ -300,7 +300,7 @@ func (a *App) recStop() {
 	set := a.song()
 	plays := a.heardSet().MidiPlays // the set's, or its sound file's
 	if len(plays) == 0 {
-		a.say("the set no longer says which chain the keys play: the take is not written", true)
+		a.say(a.w("the set no longer says which {part} the keys play: the take is not written"), true)
 		return
 	}
 	chain := plays[0].Part
@@ -348,7 +348,7 @@ func (a *App) stepTake(d int) {
 	set := a.song()
 	plays := a.heardSet().MidiPlays // the set's, or its sound file's
 	if len(plays) == 0 {
-		a.say("m says which chain the keys play: its takes are gone between here", false)
+		a.say(a.w("m says which {part} the keys play: its takes are gone between here"), false)
 		return
 	}
 	chain := plays[0].Part
@@ -398,7 +398,7 @@ func (a *App) useTake(n int) {
 	set := a.song()
 	plays := a.heardSet().MidiPlays // the set's, or its sound file's
 	if len(plays) == 0 {
-		a.say("the set does not say which chain the keys play, so it has no takes", true)
+		a.say(a.w("the set does not say which {part} the keys play, so it has no takes"), true)
 		return
 	}
 	chain := plays[0].Part
@@ -437,7 +437,7 @@ func (a *App) vdNote(r rune) {
 	a.vd.last, a.vd.lastKey = noteName(note), r
 	set := a.heardSet()
 	if len(set.MidiPlays) == 0 {
-		a.say(noteName(note)+" plays nothing yet: m says which chain the keys play (// midi notes play CHAIN)", false)
+		a.say(noteName(note)+a.w(" plays nothing yet: m says which {part} the keys play ({//} midi notes play {PART})"), false)
 		return
 	}
 	if a.seq == nil || !a.seq.Running() {
@@ -566,7 +566,7 @@ func (a *App) deviceKey(k key) {
 		v.sel = i
 		m, ok := vdMapOf(a.heardSet(), i)
 		if !ok {
-			a.say(fmt.Sprintf("pad %d does nothing yet: Enter says what (next section · section NAME · hold · toggles CHAIN)", i+1), false)
+			a.say(fmt.Sprintf(a.w("pad %d does nothing yet: Enter says what (next section · section NAME · hold · toggles {PART})"), i+1), false)
 			return
 		}
 		if a.seq == nil || !a.seq.Running() {
@@ -688,7 +688,7 @@ func (a *App) deviceTyped(kind, typed string) {
 		if len(set.MidiPlays) == 0 && a.setFile != "" { // not the set's to say: the sound file's
 			chain, said := typed, "the keys play "+typed
 			if typed == "" || typed == "nothing" {
-				chain, said = "", "the keys play no chain"
+				chain, said = "", a.w("the keys play no {part}")
 			} else if !set.Hears(typed) {
 				_, err := set.SetMidiPlay(typed, true)
 				a.say(err.Error(), true)
@@ -704,7 +704,7 @@ func (a *App) deviceTyped(kind, typed string) {
 			for _, p := range set.MidiPlays {
 				r.Delete(p.Line)
 			}
-			written(r, nil, "the keys play no chain")
+			written(r, nil, a.w("the keys play no {part}"))
 			return
 		}
 		r, err := set.SetMidiPlay(typed, true)

@@ -43,7 +43,7 @@ const (
 )
 
 var mixerRows = [numMixer]settingRow{
-	mixVolume:  {"Volume", "the fader after the limiter, 0–100%: changes how loud, not how it sounds (// move 0 mixer volume 0.8)"},
+	mixVolume:  {"Volume", "the fader after the limiter, 0–100%: changes how loud, not how it sounds ({//} move 0 mixer volume 0.8)"},
 	mixDrive:   {"Drive", "pushes the mix into the limiter: 0 is a quarter, 50% is unity, 100% is four times (mixer drive)"},
 	mixHPF:     {"High-pass", "cuts the bass of the whole mix below this many Hz, as Glicol's hpf; off = no filter (mixer hpf, 0 is off)"},
 	mixLPF:     {"Low-pass", "cuts the treble of the whole mix above this many Hz, as Glicol's lpf; off = no filter (mixer lpf, 0 is off)"},
@@ -523,7 +523,7 @@ func (a *App) drawMixerRows(f *frame, w, h int, v engine.View) {
 			f.text(x+14, y, src, ss, w-x-15)
 		case line == n:
 			if n == 0 {
-				f.text(1, y, "no chains are playing: ^P on the Play page starts the set", th.Muted, w-2)
+				f.text(1, y, a.w("no {parts} are playing: ^P on the Play page starts the set"), th.Muted, w-2)
 			}
 		case line == n+1:
 			f.text(1, y, "MASTER", th.Pane, nameW)
@@ -618,7 +618,7 @@ func (a *App) drawMixerTiny(f *frame, w, h int, v engine.View) {
 		}
 	}
 	if n == 0 && rows >= 1 && h >= 2 {
-		f.text(1, 1, "no chains playing", th.Muted, w-1)
+		f.text(1, 1, a.w("no {parts} playing"), th.Muted, w-1)
 	}
 	if h < 2 && n > 0 && !onMaster {
 		return
@@ -649,7 +649,7 @@ func (a *App) mixerHint() string {
 	n := len(v.Tracks)
 	if a.ps.master || (a.ps.strip >= n && !a.ps.wide) {
 		i := min(a.ps.sel, int(numMixer)-1)
-		return mixerRows[i].label + " " + a.mixerValue(i) + " · " + mixerRows[i].hint
+		return mixerRows[i].label + " " + a.mixerValue(i) + " · " + a.w(mixerRows[i].hint)
 	}
 	keys := "←→ choose · ↑↓ level · Tab master"
 	if !a.ps.wide {

@@ -132,7 +132,7 @@ func (a *App) heardWhen() string {
 func (a *App) filterKey(d int) {
 	id, name, ok := a.trackOnCursor()
 	if name == "" {
-		a.say("put the cursor in a chain to filter it", true)
+		a.say(a.w("put the cursor in a {part} to filter it"), true)
 		return
 	}
 	if !ok {

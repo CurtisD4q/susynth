@@ -213,7 +213,7 @@ func (a *App) sideHints() string {
 	case sideArrange:
 		return arrangeHints
 	case sideChain:
-		return chainHints
+		return a.w(chainHints)
 	case sideSong:
 		return songHints
 	case sideSample:
