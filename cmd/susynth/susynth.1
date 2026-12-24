@@ -218,6 +218,10 @@ A module of effects holds a helper program for each kind of computer, which make
 sound beside susynth; it is started when a set first asks for one of its effects. Unlike a reader,
 a helper is a program like any other and runs with your rights: \fBadd\fR says so, and refuses one
 whose file is not the one its module names. For such a module \fBcheck\fR lists its effects.
+A module can also bring samples, as one archive that is only read.
+susynth itself holds no effects and no samples: the effects are the Sonic Pi module's and
+Glicol's samples the Glicol module's, and a set that asks for either when its module is not
+added is not played. With none added, \fBmodules\fR says where the two are.
 susynth fetches no module itself. This version does not play a set in a module's language yet.
 .TP
 .BR web " [\fB\-o\fR \fIfile\fR] \fIset.glicol\fR"
@@ -239,7 +243,7 @@ List free plug-ins that play in susynth, those tried with it and those not yet, 
 Try each plug-in on a short phrase as it comes, and say which work, which change nothing until a control is set, and which are silent or broken.
 .TP
 .B samples
-List Glicol's own samples by name, the sample banks found in the samples folder, and the aliases: names that
+List Glicol's own samples by name (they are the Glicol module's: none are listed until it is added), the sample banks found in the samples folder, and the aliases: names that
 code asks for and Glicol's samples lack, each playing the sample it means.
 .B "samples packs"
 lists free sample libraries, and
@@ -562,8 +566,9 @@ is refused, and plays with the line left out.
 A sample for each step:
 .B sp
 plays one of Glicol's own samples (the ones glicol.org loads), which come
-with the program, or a bank from your samples folder, which wins when it has
-the same name. A few names that code asks for and Glicol's set lacks play the
+with the Glicol module and not with the program, or a bank from your samples
+folder, which wins when it has the same name. A set that asks for one of Glicol's
+when that module is not added is not played. A few names that code asks for and Glicol's set lacks play the
 sample they mean (\e808hh plays \e808ch).
 .PP
 The Sounds page lists every node and sample, with an example that plays as it is.
@@ -574,8 +579,8 @@ takes a number or a chain, as in
 or
 .BR "pan ~p" .
 .SH EFFECTS, BUSES, SONGS AND TAKES
-Effects Glicol has no node for are built in (times in beats, frequencies in
-Hz), and comments put chains through them and make buses:
+Effects Glicol has no node for come from the Sonic Pi module (times in beats,
+frequencies in Hz), and comments put chains through them and make buses:
 .TP
 .B "// keys through reverb room 0.8 mix 0.5"
 The chain's sound goes through an effect, with its options as words and
@@ -596,7 +601,7 @@ The chain is turned down, by 70% at most, each time the other plays, and comes
 back up over 0.3 seconds.
 .TP
 .B "sidechain kick"
-After a compressor (built in, a bus's, or a CLAP plug-in with a sidechain
+After a compressor (the Sonic Pi module's, a bus's, or a CLAP plug-in with a sidechain
 input): the effect listens to the chain named in place of its own input.
 .TP
 .B "// section verse 8 bars: drums bass keys"
