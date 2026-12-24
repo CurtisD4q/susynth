@@ -28,6 +28,7 @@ import (
 	mint "github.com/CurtisD4q/min-kit"
 
 	"github.com/CurtisD4q/susynth/internal/audio"
+	"github.com/CurtisD4q/susynth/internal/compiledin"
 	"github.com/CurtisD4q/susynth/internal/config"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/journal"
@@ -37,7 +38,6 @@ import (
 	"github.com/CurtisD4q/susynth/internal/osc"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/songstate"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -280,7 +280,7 @@ func newApp(cfg config.Config) *App {
 // each of a few kinds to play, read and change. Ones deleted or changed
 // later stay as they were left.
 func (a *App) addTemplates() {
-	starter, ok := a.language().(songmodel.Starter)
+	starter, ok := lang.As[compiledin.Starter](a.language())
 	if !ok || a.cfg.Templates >= starter.StartersVersion() {
 		return
 	}

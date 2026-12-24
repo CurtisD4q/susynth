@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/CurtisD4q/susynth/internal/compiledin"
 	"github.com/CurtisD4q/susynth/internal/glicol"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/songmodel"
@@ -82,8 +83,8 @@ func cannot(what string) error {
 }
 
 // setWriter is the language's way to write sets from a plan or from notes.
-func setWriter() (songmodel.SetWriter, error) {
-	if w, ok := language.(songmodel.SetWriter); ok {
+func setWriter() (compiledin.SetWriter, error) {
+	if w, ok := lang.As[compiledin.SetWriter](language); ok {
 		return w, nil
 	}
 	return nil, cannot("write a set from a plan or from notes")
@@ -115,7 +116,7 @@ func onlyOf(s *songmodel.Set, i int, mine map[string]bool) (string, bool) {
 
 // ownSamples are the names of the language's own samples.
 func ownSamples() []string {
-	if sm, ok := language.(songmodel.Sampler); ok {
+	if sm, ok := lang.As[compiledin.Sampler](language); ok {
 		return sm.OwnSamples()
 	}
 	return nil

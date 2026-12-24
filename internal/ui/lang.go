@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/CurtisD4q/susynth/internal/compiledin"
 	"github.com/CurtisD4q/susynth/internal/glicol"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/presets"
@@ -152,10 +153,10 @@ func (a *App) plugExample(name string, effect bool, plug, preset string) string 
 }
 
 // sampleCalled is the sound a name in a set's code means, as the set's
-// language says (songmodel.Sampler); nil, nil when there is none, or the
+// language says (compiledin.Sampler); nil, nil when there is none, or the
 // language names no samples.
 func (a *App) sampleCalled(name string) (*synth.Sample, error) {
-	if sm, ok := a.language().(songmodel.Sampler); ok {
+	if sm, ok := lang.As[compiledin.Sampler](a.language()); ok {
 		return sm.Sample(name)
 	}
 	return nil, nil
@@ -163,7 +164,7 @@ func (a *App) sampleCalled(name string) (*synth.Sample, error) {
 
 // ownSamples are the names of the language's own samples.
 func (a *App) ownSamples() []string {
-	if sm, ok := a.language().(songmodel.Sampler); ok {
+	if sm, ok := lang.As[compiledin.Sampler](a.language()); ok {
 		return sm.OwnSamples()
 	}
 	return nil
