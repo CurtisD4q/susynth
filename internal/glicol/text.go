@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/score"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/score"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // A chain begins on a line that opens with its name and a colon:

@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
-	"github.com/susynth/susynth-glicol/internal/lang"
+	"github.com/susynth/susynth/internal/glicol"
+	"github.com/susynth/susynth/internal/lang"
 )
 
 // cache is where the compiled engine is kept between the tests.
-var cache = filepath.Join(os.TempDir(), "susynth-glicol-test-cache")
+var cache = filepath.Join(os.TempDir(), "susynth-test-cache")
 
 func opts() lang.Options {
 	return lang.Options{Version: glicol.DefaultVersion, SampleRate: 44100, CacheDir: cache}

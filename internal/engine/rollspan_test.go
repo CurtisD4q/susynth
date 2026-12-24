@@ -5,7 +5,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 func spanText(s RollSpan) string {

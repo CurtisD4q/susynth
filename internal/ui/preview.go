@@ -5,10 +5,10 @@ import (
 	"math"
 	"sync"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/live"
-	"github.com/susynth/susynth-glicol/internal/paths"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/live"
+	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // A preview on the Sounds page is the sound's example played by Glicol: it

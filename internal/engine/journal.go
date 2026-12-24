@@ -4,7 +4,7 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/susynth/susynth-glicol/internal/journal"
+	"github.com/susynth/susynth/internal/journal"
 )
 
 // SetJournal makes the engine note every live control that moves (mute,

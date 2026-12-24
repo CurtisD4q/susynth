@@ -15,8 +15,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/music"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/music"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // Song is what was heard.

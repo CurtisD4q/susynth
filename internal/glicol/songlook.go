@@ -1,8 +1,8 @@
 package glicol
 
 import (
-	"github.com/susynth/susynth-glicol/internal/score"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/score"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // SongLook is what a set says of its song (internal/songmodel gathers it).

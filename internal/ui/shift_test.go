@@ -3,7 +3,7 @@ package ui
 import (
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth/internal/glicol"
 )
 
 func TestErrorMarkersFollowLines(t *testing.T) {

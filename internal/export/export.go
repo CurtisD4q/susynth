@@ -13,10 +13,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/flacenc"
-	"github.com/susynth/susynth-glicol/internal/pcm"
-	"github.com/susynth/susynth-glicol/internal/plughost"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/flacenc"
+	"github.com/susynth/susynth/internal/pcm"
+	"github.com/susynth/susynth/internal/plughost"
 )
 
 // Formats are the endings a file to write may have, the first the one

@@ -19,8 +19,8 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/plughost"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/plughost"
 )
 
 // Version is the form of the file this program writes. A file of a later
@@ -150,7 +150,7 @@ func Read(path string) (*State, error) {
 	case s.Version < 1:
 		return nil, fmt.Errorf("%s is not a state file: it names no version", path)
 	case s.Version > Version:
-		return nil, fmt.Errorf("%s was written by a later susynth-glicol (its form is %d, this program reads up to %d)", path, s.Version, Version)
+		return nil, fmt.Errorf("%s was written by a later susynth (its form is %d, this program reads up to %d)", path, s.Version, Version)
 	}
 	return &s, nil
 }

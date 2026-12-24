@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // Kind is what a comment says.

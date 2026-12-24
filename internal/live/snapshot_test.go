@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/glicol"
 )
 
 // A move line goes to a mix kept by name, at its beat; a glide after it

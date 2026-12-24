@@ -1,4 +1,4 @@
-// Package paths finds susynth-glicol's config and data folders and expands
+// Package paths finds susynth's config and data folders and expands
 // "~" and "$VAR" in user-supplied paths.
 package paths
 
@@ -8,7 +8,40 @@ import (
 	"strings"
 )
 
-const app = "susynth-glicol"
+const app = "susynth"
+
+// was is the name the program had before it was renamed. A folder it made
+// under that name is moved to the new one the first time it is asked for,
+// so that a person's sets, recordings and settings are where they left
+// them; and its environment variables are still read.
+const was = app + "-glicol"
+
+// env is the folder an environment variable names: SUSYNTH_NAME, or the
+// variable of the name the program had before.
+func env(name string) string {
+	if d := os.Getenv("SUSYNTH_" + name); d != "" {
+		return d
+	}
+	return os.Getenv("SUSYNTH_GLICOL_" + name)
+}
+
+// under is the program's folder under base. One left under the old name
+// is moved to the new name when there is none there yet; if it cannot be
+// moved, it is used where it is.
+func under(base string) string {
+	dir := filepath.Join(base, app)
+	if _, err := os.Lstat(dir); err == nil || !os.IsNotExist(err) {
+		return dir
+	}
+	old := filepath.Join(base, was)
+	if st, err := os.Stat(old); err != nil || !st.IsDir() {
+		return dir
+	}
+	if err := os.Rename(old, dir); err != nil {
+		return old
+	}
+	return dir
+}
 
 // Expand replaces a leading ~ and any $VAR / ${VAR} in p.
 func Expand(p string) string {
@@ -22,25 +55,25 @@ func Expand(p string) string {
 
 // ConfigDir is where config.json lives (created on demand).
 func ConfigDir() string {
-	if d := os.Getenv("SUSYNTH_GLICOL_CONFIG"); d != "" {
+	if d := env("CONFIG"); d != "" {
 		return Expand(d)
 	}
 	base, err := os.UserConfigDir()
 	if err != nil {
 		base = Expand("~/.config")
 	}
-	return filepath.Join(base, app)
+	return under(base)
 }
 
 // DataDir is where sets and recordings live.
 func DataDir() string {
-	if d := os.Getenv("SUSYNTH_GLICOL_DATA"); d != "" {
+	if d := env("DATA"); d != "" {
 		return Expand(d)
 	}
 	if x := os.Getenv("XDG_DATA_HOME"); x != "" {
-		return filepath.Join(x, app)
+		return under(x)
 	}
-	return Expand("~/.local/share/" + app)
+	return under(Expand("~/.local/share"))
 }
 
 // SetsDir holds saved sets (.glicol files).
@@ -63,7 +96,7 @@ func SetlistFile() string { return filepath.Join(ConfigDir(), "setlist.txt") }
 // CacheDir holds Glicol's engine compiled to machine code, so later starts
 // are quick.
 func CacheDir() string {
-	if d := os.Getenv("SUSYNTH_GLICOL_CACHE"); d != "" {
+	if d := env("CACHE"); d != "" {
 		return Expand(d)
 	}
 	base, err := os.UserCacheDir()

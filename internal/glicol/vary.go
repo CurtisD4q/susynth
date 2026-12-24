@@ -121,7 +121,7 @@ func Vary(code string) (string, []Mistake) {
 }
 
 // varyHints say the every lines whose chain does not play as they say
-// yet: it is written so by susynth-glicol vary -w.
+// yet: it is written so by susynth vary -w.
 func (s *Set) varyHints() []Mistake {
 	evs := Everys(strings.Join(s.Lines, "\n"))
 	if len(evs) == 0 {
@@ -135,7 +135,7 @@ func (s *Set) varyHints() []Mistake {
 		for _, ev := range evs {
 			for _, c := range s.Chains {
 				if c.Name == ev.Chain && c.First == c.Last && was[c.First-1] != now[c.First-1] {
-					out = append(out, Mistake{ev.Line, fmt.Sprintf("%s does not play this bar yet: susynth-glicol vary -w writes it into the chain (a seq of %d bars, this one last)", ev.Chain, ev.Bars)})
+					out = append(out, Mistake{ev.Line, fmt.Sprintf("%s does not play this bar yet: susynth vary -w writes it into the chain (a seq of %d bars, this one last)", ev.Chain, ev.Bars)})
 				}
 			}
 		}

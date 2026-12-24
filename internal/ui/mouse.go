@@ -6,7 +6,7 @@ import (
 	mint "github.com/CurtisD4q/min-kit"
 )
 
-// The mouse. Each part of the screen that susynth-glicol draws itself (the
+// The mouse. Each part of the screen that susynth draws itself (the
 // code, the tool beside it, the Tracks, Mixer and piano roll pages) says,
 // as it draws, which of its cells do what when clicked: hits, in screen
 // rows and columns. A click, the wheel or the right button goes to the
@@ -95,7 +95,7 @@ type hitArea struct {
 	hits  []spot
 }
 
-// areaNames are the parts of the screen susynth-glicol draws, in the
+// areaNames are the parts of the screen susynth draws, in the
 // order a click is looked for in them.
 var areaNames = []string{"code", "side", "page"}
 
@@ -181,7 +181,7 @@ func (a *App) onHit(x, y, w, h int, do func(e mouseEv) bool) {
 	ms.drawing.hits = append(ms.drawing.hits, spot{row: r0 + y, col: c0 + x, w: w, h: h, row0: r0, col0: c0, do: do})
 }
 
-// mouse takes a mouse report on a page susynth-glicol draws. It reports
+// mouse takes a mouse report on a page susynth draws. It reports
 // whether the report was used; one that was not goes on to Mint.
 func (a *App) mouse(m *mint.Mouse) bool {
 	e := mouseOf(m)
@@ -492,7 +492,7 @@ func mixerMenu() []menuItem {
 		item("Keep this mix  k", runeKey('k')), item("Go to a kept mix  g", runeKey('g')), item("The master's controls  Tab", kk(kTab))}
 }
 
-// pageMenu is the menu of a page susynth-glicol draws itself.
+// pageMenu is the menu of a page susynth draws itself.
 func (a *App) pageMenu() []menuItem {
 	switch a.page {
 	case pageTracks:

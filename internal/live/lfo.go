@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/plugin"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // A set's lfo lines (glicol.LFOs) have plug-ins' controls move by
@@ -263,7 +263,7 @@ func PlugControl(kind, plug, control string, ps []plugin.Param) (p plugin.Param,
 		}
 		return p, fmt.Sprintf("%s: %s's %q has no range to move over", kind, plug, p.Name)
 	}
-	hint := "susynth-glicol plugins " + strconv.Quote(plug) + " lists its controls"
+	hint := "susynth plugins " + strconv.Quote(plug) + " lists its controls"
 	if len(like) > 0 {
 		hint = "did you mean " + strings.Join(like, ", ") + "?"
 	}

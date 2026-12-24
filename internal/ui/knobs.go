@@ -7,9 +7,9 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/live"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/live"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // Live controls: nudging a number in the code, a filter on the loop under

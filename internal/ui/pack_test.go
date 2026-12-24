@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/config"
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/paths"
-	"github.com/susynth/susynth-glicol/internal/songpack"
-	"github.com/susynth/susynth-glicol/internal/songstate"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/config"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/songpack"
+	"github.com/susynth/susynth/internal/songstate"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 const packedSet = "// bpm 100\n// lead plays Surge XT\n// keys plays sfz piano\n// record \\take 4 beats\n" +
@@ -80,7 +80,7 @@ func TestASongIsPackedAndOpenedElsewhere(t *testing.T) {
 	}
 
 	// another computer: no sets, no samples
-	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
 	synth.LoadSamples(paths.SamplesDir())
 	b := testApp()
 	b.cfg = config.Default()

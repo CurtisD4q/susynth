@@ -7,7 +7,7 @@ import (
 	"math"
 	"math/cmplx"
 
-	"github.com/susynth/susynth-glicol/internal/music"
+	"github.com/susynth/susynth/internal/music"
 )
 
 // Bands are the shares of a sound under 120 Hz, to 500, to 2000, to 8000

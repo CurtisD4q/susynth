@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth/internal/plugin"
 )
 
 // presetDirs are where VST3 says a plug-in's .vstpreset files are kept:

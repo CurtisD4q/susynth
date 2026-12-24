@@ -10,8 +10,8 @@ import (
 // isolate gives a test its own sets folder and home folder.
 func isolate(t *testing.T) (home string) {
 	t.Helper()
-	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
-	t.Setenv("SUSYNTH_GLICOL_CONFIG", t.TempDir())
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
+	t.Setenv("SUSYNTH_CONFIG", t.TempDir())
 	home = t.TempDir()
 	t.Setenv("HOME", home)
 	return home

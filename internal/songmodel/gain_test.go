@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/lang"
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/score"
 )
 
 func TestGainLines(t *testing.T) {

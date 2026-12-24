@@ -8,7 +8,7 @@ import (
 )
 
 func TestControllerTags(t *testing.T) {
-	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
 	reloadControllers()
 	defer reloadControllers()
 	cs, probs := Controllers()
@@ -46,7 +46,7 @@ func TestControllerTags(t *testing.T) {
 // of the table's, and one it cannot read is said with its line.
 func TestControllerFile(t *testing.T) {
 	data := t.TempDir()
-	t.Setenv("SUSYNTH_GLICOL_DATA", data)
+	t.Setenv("SUSYNTH_DATA", data)
 	reloadControllers()
 	defer reloadControllers()
 	dir := ControllersDir()

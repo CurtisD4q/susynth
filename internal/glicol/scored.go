@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/score"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/score"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // What package score needs of a language, for Glicol: the notes a chain is

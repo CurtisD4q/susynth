@@ -1,9 +1,9 @@
 #!/bin/sh
-# Installs susynth-glicol on this machine: downloads the latest release for
+# Installs susynth on this machine: downloads the latest release for
 # it, checks it against the release's SHA256SUMS, and runs
-# `susynth-glicol install`, which puts susynth-glicol in ~/.local/bin.
+# `susynth install`, which puts susynth in ~/.local/bin.
 # Nothing is left behind but the installed program; run
-# `susynth-glicol uninstall` to remove it.
+# `susynth uninstall` to remove it.
 #
 # The latest release is the newest full one or, while there are only
 # pre-releases, the newest pre-release.
@@ -24,8 +24,8 @@
 # the repository is private, and curl otherwise.
 set -eu
 
-name=susynth-glicol
-repo=CurtisD4q/susynth-glicol
+name=susynth
+repo=CurtisD4q/susynth
 
 say() { printf '%s\n' "$*" >&2; }
 die() { say "install: $*"; exit 1; }

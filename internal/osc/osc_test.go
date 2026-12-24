@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 func TestMessageEncoding(t *testing.T) {

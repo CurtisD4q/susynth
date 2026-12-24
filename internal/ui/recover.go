@@ -10,8 +10,8 @@ import (
 	mint "github.com/CurtisD4q/min-kit"
 )
 
-// codeKind is what susynth-glicol's recovery copies are called.
-const codeKind = "susynth-glicol.code"
+// codeKind is what susynth's recovery copies are called.
+const codeKind = "susynth.code"
 
 // keptCode is the editor's unsaved code in a recovery copy.
 type keptCode struct {
@@ -25,7 +25,7 @@ func (a *App) recovery(o Options) *mint.Recovery {
 	if o.NoRecovery {
 		return nil
 	}
-	store, err := recovery.Open("susynth-glicol", "")
+	store, err := recovery.Open("susynth", "")
 	if err != nil {
 		a.say("recovery copies are off: "+err.Error(), true)
 		return nil

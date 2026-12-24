@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // Render makes each 10 ms block of sound on the audio thread: four loops

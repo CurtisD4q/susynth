@@ -15,15 +15,15 @@ import (
 	"time"
 )
 
-// Viewer windows: `susynth-glicol view PAGE` shows one page of a running susynth-glicol
-// in a terminal of its own, so it can go on another monitor. The susynth-glicol
+// Viewer windows: `susynth view PAGE` shows one page of a running susynth
+// in a terminal of its own, so it can go on another monitor. The susynth
 // being played draws the page at the viewer's size and sends it over a
 // local socket; the viewer paints what it is sent and sends back its size
 // and the keys pressed in it. One engine, so every window shows the same
 // thing, and the keys a page takes act there as they would in the main
 // window.
 
-// viewPages are the pages a viewer can show, by the name `susynth-glicol view`
+// viewPages are the pages a viewer can show, by the name `susynth view`
 // takes, in the order they are offered.
 var viewPages = []viewPage{
 	{"tracks", "Tracks"},
@@ -70,9 +70,9 @@ func viewPageNames() string {
 }
 
 // viewMsg is everything sent either way: the viewer's hello, size and
-// keys; susynth-glicol's frames and goodbye. Unused fields are left empty.
+// keys; susynth's frames and goodbye. Unused fields are left empty.
 type viewMsg struct {
-	Kind string // "hello", "size", "key" (viewer); "frame", "rows", "bye" (susynth-glicol)
+	Kind string // "hello", "size", "key" (viewer); "frame", "rows", "bye" (susynth)
 
 	Page string // hello
 	// Parts, in a hello, says the viewer takes "rows": a frame as only the
@@ -84,7 +84,7 @@ type viewMsg struct {
 	Key viewKey // key
 
 	Title, Info string  // frame: the pane's title and the line beside it
-	Theme       string  // frame: the theme susynth-glicol is drawn in
+	Theme       string  // frame: the theme susynth is drawn in
 	Cells       []vCell // frame: H rows of W cells; rows: the rows in Rows, W cells each
 	Rows        []int   // rows: which rows of the frame before are replaced
 	Text        string  // bye: why
@@ -194,27 +194,27 @@ func (v *viewConn) recv() (viewMsg, error) {
 	return m, err
 }
 
-// viewDir is the folder susynth-glicol's sockets are in: one only this user can
+// viewDir is the folder susynth's sockets are in: one only this user can
 // open, in the runtime folder where there is one.
 func viewDir() string {
 	base := os.Getenv("XDG_RUNTIME_DIR")
 	if base == "" {
-		return filepath.Join(os.TempDir(), fmt.Sprintf("susynth-glicol-%d", os.Getuid()))
+		return filepath.Join(os.TempDir(), fmt.Sprintf("susynth-%d", os.Getuid()))
 	}
-	return filepath.Join(base, "susynth-glicol")
+	return filepath.Join(base, "susynth")
 }
 
-// viewSocket is the socket of the susynth-glicol with process number pid.
+// viewSocket is the socket of the susynth with process number pid.
 func viewSocket(dir string, pid int) string {
 	return filepath.Join(dir, strconv.Itoa(pid)+".sock")
 }
 
-// dialView connects to a running susynth-glicol: the one with socket socket, or
+// dialView connects to a running susynth: the one with socket socket, or
 // process number to, or else the newest that answers.
 func dialView(dir string, to int, socket string) (*viewConn, error) {
 	if socket == "" {
 		// Only a folder of this user's own: somebody else's could hold a
-		// socket that is not susynth-glicol.
+		// socket that is not susynth.
 		if err := privateDir(dir); err != nil {
 			return nil, errNoSusynth
 		}
@@ -229,7 +229,7 @@ func dialView(dir string, to int, socket string) (*viewConn, error) {
 	if to > 0 {
 		c, err := net.DialTimeout("unix", viewSocket(dir, to), time.Second)
 		if err != nil {
-			return nil, fmt.Errorf("no susynth-glicol with process number %d is running", to)
+			return nil, fmt.Errorf("no susynth with process number %d is running", to)
 		}
 		return newViewConn(c), nil
 	}
@@ -253,4 +253,4 @@ func dialView(dir string, to int, socket string) (*viewConn, error) {
 	return nil, errNoSusynth
 }
 
-var errNoSusynth = errors.New("no susynth-glicol is running")
+var errNoSusynth = errors.New("no susynth is running")

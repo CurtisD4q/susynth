@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/glicol"
 )
 
 // onCores renders code with that many engines allowed, each given budget

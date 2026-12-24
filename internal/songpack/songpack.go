@@ -295,7 +295,7 @@ func Open(file string) (*Pack, error) {
 	case m.Version < 1:
 		return nil, fmt.Errorf("%s is not a pack: its list names no version", file)
 	case m.Version > Version:
-		return nil, fmt.Errorf("%s was packed by a later susynth-glicol (its form is %d, this program opens up to %d)", file, m.Version, Version)
+		return nil, fmt.Errorf("%s was packed by a later susynth (its form is %d, this program opens up to %d)", file, m.Version, Version)
 	case !setName.MatchString(m.Set) || strings.Contains(m.Set, ".."):
 		return nil, fmt.Errorf("%s is not a pack: %q is not a name a set can have", file, m.Set)
 	}

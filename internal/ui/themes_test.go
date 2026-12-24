@@ -8,7 +8,7 @@ import (
 	"github.com/CurtisD4q/min-kit/theme"
 )
 
-// susynth-glicol has its own three themes and every preset Mint has, each with
+// susynth has its own three themes and every preset Mint has, each with
 // the preset's exact colours.
 func TestSharedThemes(t *testing.T) {
 	for _, name := range []string{"default-dark", "large", "contrast", "nord", "gruvbox", "catppuccin", "tokyo-night", "solarized-light", "high-contrast"} {
@@ -130,7 +130,7 @@ func contrastOf(a, b int32) float64 {
 	return (x + 0.05) / (y + 0.05)
 }
 
-// susynth-glicol's own themes are handed to Mint whole, so its bands and
+// susynth's own themes are handed to Mint whole, so its bands and
 // pop-ups look like the screen they are over: default-dark as Mint's own,
 // and contrast on its black page.
 func TestOwnThemesGiveMintTheirColours(t *testing.T) {

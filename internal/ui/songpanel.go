@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/score"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/score"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // The song panel is what the set says of the whole song, in the pane

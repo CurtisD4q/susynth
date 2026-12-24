@@ -29,7 +29,7 @@
 // language would have to bring three things:
 //
 //   - Its comment mark, given to Merge wherever glicol.CommentMark is
-//     now: ui.App.withSound, and check and render in cmd/susynth-glicol.
+//     now: ui.App.withSound, and check and render in cmd/susynth.
 //     It must start a comment that runs to the line's end. Parse still
 //     knows two marks itself: # is the sound file's own comment, and a
 //     pasted line's // is taken off. A line pasted under another mark
@@ -67,9 +67,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/paths"
-	"github.com/susynth/susynth-glicol/internal/plughost"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/plughost"
 )
 
 // Ext ends a sound file's name.

@@ -2,7 +2,7 @@ package ui
 
 import (
 	"fmt"
-	"github.com/susynth/susynth-glicol/internal/soundfile"
+	"github.com/susynth/susynth/internal/soundfile"
 	"math"
 	"slices"
 	"strconv"
@@ -10,11 +10,11 @@ import (
 	"time"
 
 	txt "github.com/CurtisD4q/min-base/text"
-	"github.com/susynth/susynth-glicol/internal/audio"
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/live"
-	"github.com/susynth/susynth-glicol/internal/midi"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/audio"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/live"
+	"github.com/susynth/susynth/internal/midi"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // The virtual MIDI device is a controller in the pane beside the code: a

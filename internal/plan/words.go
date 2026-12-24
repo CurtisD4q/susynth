@@ -259,7 +259,7 @@ func unknownSound(item string) *Problem {
 	for _, s := range Settings {
 		all = append(all, s.Name)
 	}
-	fix := "susynth-glicol plan words lists every word; or say it in numbers, as in high cut 900 Hz"
+	fix := "susynth plan words lists every word; or say it in numbers, as in high cut 900 Hz"
 	if n := closest(item, all); n != "" {
 		fix = "did you mean " + n + "?"
 	} else if ws := Find(item); len(ws) > 0 {

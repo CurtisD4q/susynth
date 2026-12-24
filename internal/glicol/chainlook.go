@@ -1,6 +1,6 @@
 package glicol
 
-import "github.com/susynth/susynth-glicol/internal/songmodel"
+import "github.com/susynth/susynth/internal/songmodel"
 
 // ChainLook is what a set says of one chain: what plays it, its gain, its
 // effects in order, what it sends, what it ducks under, and how its notes

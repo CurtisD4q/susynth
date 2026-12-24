@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth/internal/glicol"
 )
 
 const songSet = "// a song\n// bpm 120\n// section intro 4 bars: drums pad\n// section verse 8 bars: drums pad bass\n// section chorus 8 bars: all\n// chorus tempo 132\n\ndrums: seq 60 60 60 60 >> bd 0.2\npad: seq 60 _ 64 _ >> sawsynth 0.3 0.5 >> mul 0.1\nbass: seq 36 _ 36 _ >> sawsynth 0.01 0.2\n"

@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	mint "github.com/CurtisD4q/min-kit"
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/loudness"
-	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/loudness"
+	"github.com/susynth/susynth/internal/plugin"
 )
 
 // The Mixer page is a mixing desk: a channel strip for every loop that is

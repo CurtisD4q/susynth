@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/plugin"
-	"github.com/susynth/susynth-glicol/internal/synth"
-	"github.com/susynth/susynth-glicol/internal/synth/sfztest"
+	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/synth"
+	"github.com/susynth/susynth/internal/synth/sfztest"
 )
 
 // toneFeed plays one chain: a steady value, so levels are easy to read.

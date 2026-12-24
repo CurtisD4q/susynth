@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 
-	"github.com/susynth/susynth-glicol/internal/paths"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // toneWAV is a quarter of a second of a loud 440 Hz tone, as a WAV file.
@@ -71,7 +71,7 @@ func sampleSite(t *testing.T) (site *httptest.Server, host string, asked *atomic
 // ownFolders gives the test a data folder of its own, and no site allowed.
 func ownFolders(t *testing.T) (samples string) {
 	t.Helper()
-	t.Setenv("SUSYNTH_GLICOL_DATA", t.TempDir())
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
 	AllowHosts(nil)
 	AllowAnyHost(false)
 	synth.LoadSamples(paths.SamplesDir())

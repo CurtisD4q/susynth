@@ -11,7 +11,7 @@
 #
 # A line with no channel is for any. Most controllers can be given other
 # numbers by their maker's editor: a file of this kind in the library's
-# controllers folder (~/.local/share/susynth-glicol/library/controllers)
+# controllers folder (~/.local/share/susynth/library/controllers)
 # names a controller as it is set up, in place of what is here. Each
 # controller here says where its numbers come from.
 

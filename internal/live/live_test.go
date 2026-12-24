@@ -2,18 +2,18 @@ package live
 
 import (
 	"context"
-	"github.com/susynth/susynth-glicol/internal/glicolvm"
+	"github.com/susynth/susynth/internal/glicolvm"
 	"math"
 	"os"
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 // testCache keeps the compiled engine for every test in the package.
 var testCache = func() string {
-	d, err := os.MkdirTemp("", "susynth-glicol-test-")
+	d, err := os.MkdirTemp("", "susynth-test-")
 	if err != nil {
 		return ""
 	}

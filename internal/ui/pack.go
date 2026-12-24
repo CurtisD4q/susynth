@@ -9,12 +9,12 @@ import (
 
 	txt "github.com/CurtisD4q/min-base/text"
 
-	"github.com/susynth/susynth-glicol/internal/paths"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
-	"github.com/susynth/susynth-glicol/internal/songpack"
-	"github.com/susynth/susynth-glicol/internal/songstate"
-	"github.com/susynth/susynth-glicol/internal/soundfile"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/susynth/susynth/internal/songpack"
+	"github.com/susynth/susynth/internal/songstate"
+	"github.com/susynth/susynth/internal/soundfile"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // outside is what a set plays that is neither in it nor in the program.

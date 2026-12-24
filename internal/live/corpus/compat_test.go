@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
-	"github.com/susynth/susynth-glicol/internal/live"
-	"github.com/susynth/susynth-glicol/internal/templates"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/glicol"
+	"github.com/susynth/susynth/internal/live"
+	"github.com/susynth/susynth/internal/templates"
 )
 
 // Code written for glicol.org plays here, as it does there: every program in

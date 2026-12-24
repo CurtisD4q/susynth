@@ -3,7 +3,7 @@ package glicol
 import (
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // What Glicol has to show a person who has not written any yet: its nodes
@@ -144,7 +144,7 @@ func (asLang) BuiltinExample(name string) string {
 // FirstSet is the set a new editor opens with.
 func (asLang) FirstSet() string { return firstSet }
 
-const firstSet = `// susynth-glicol: Glicol code, running in Glicol's own engine.
+const firstSet = `// susynth: Glicol code, running in Glicol's own engine.
 // Alt+Enter runs everything: a change is heard from the next bar.
 // ^G stops. ^Q quits. Alt+m opens the pages.
 // Each chain with a plain name is a track. A chain whose name starts

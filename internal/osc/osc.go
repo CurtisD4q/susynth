@@ -1,4 +1,4 @@
-// Package osc sends susynth-glicol events to SuperDirt (or anything that speaks
+// Package osc sends susynth events to SuperDirt (or anything that speaks
 // Tidal's /dirt/play) as timestamped OSC bundles over UDP.
 package osc
 
@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 func pad4(b []byte) []byte {

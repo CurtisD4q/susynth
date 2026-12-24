@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/lang"
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // A set says how its notes are played, beyond what its language can say,

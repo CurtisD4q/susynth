@@ -4,7 +4,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // Scheduling makes the voice and the effect ahead of time, and the render

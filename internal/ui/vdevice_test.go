@@ -1,14 +1,14 @@
 package ui
 
 import (
-	"github.com/susynth/susynth-glicol/internal/soundfile"
+	"github.com/susynth/susynth/internal/soundfile"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/audio"
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth/internal/audio"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/glicol"
 )
 
 // Alt+K shows the virtual MIDI device, and its keys write the set's

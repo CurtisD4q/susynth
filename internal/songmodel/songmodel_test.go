@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/lang"
-	"github.com/susynth/susynth-glicol/internal/lang/langtest"
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/lang/langtest"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // The marks of four languages: what is read is the same under each.

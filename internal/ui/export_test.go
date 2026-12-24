@@ -10,11 +10,11 @@ import (
 
 	"github.com/CurtisD4q/min-media/flac"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/export"
-	"github.com/susynth/susynth-glicol/internal/live"
-	"github.com/susynth/susynth-glicol/internal/loudness"
-	"github.com/susynth/susynth-glicol/internal/paths"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/export"
+	"github.com/susynth/susynth/internal/live"
+	"github.com/susynth/susynth/internal/loudness"
+	"github.com/susynth/susynth/internal/paths"
 )
 
 // Alt+X asks for a file and for how long, and writes the song's sound to
@@ -24,7 +24,7 @@ func TestAltXExportsTheSound(t *testing.T) {
 		t.Skip("starts Glicol")
 	}
 	a := stateApp(t)
-	t.Setenv("SUSYNTH_GLICOL_CACHE", engineCache) // the second Glicol is the first's, compiled once
+	t.Setenv("SUSYNTH_CACHE", engineCache) // the second Glicol is the first's, compiled once
 	a.seq = live.New(a.eng, engineCache)
 	defer a.seq.Close()
 	<-a.seq.Ready()

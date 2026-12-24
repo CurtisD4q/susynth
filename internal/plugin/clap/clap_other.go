@@ -7,7 +7,7 @@ package clap
 import (
 	"errors"
 
-	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth/internal/plugin"
 )
 
 // ErrUnsupported says CLAP hosting is not available on this system.

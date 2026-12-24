@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/music"
-	"github.com/susynth/susynth-glicol/internal/plan"
+	"github.com/susynth/susynth/internal/music"
+	"github.com/susynth/susynth/internal/plan"
 )
 
 // The key and the tempo. "Dark" says minor and does not say G, so the scale

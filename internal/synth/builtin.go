@@ -47,7 +47,7 @@ func builtinInfo() map[string]flac.Info {
 	return builtin.info
 }
 
-// BuiltinSamples lists the names of Glicol's samples, which susynth-glicol
+// BuiltinSamples lists the names of Glicol's samples, which susynth
 // carries.
 func BuiltinSamples() []string {
 	in := builtinInfo()

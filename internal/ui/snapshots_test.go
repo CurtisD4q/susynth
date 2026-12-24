@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/songstate"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/songstate"
 )
 
 func levelOf(a *App, name string) (float64, bool) {

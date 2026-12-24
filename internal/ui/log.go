@@ -20,7 +20,7 @@ const (
 	sideSample
 )
 
-// logLine is one session entry. It stays until susynth-glicol quits.
+// logLine is one session entry. It stays until susynth quits.
 type logLine struct {
 	At   time.Time
 	Kind string // "err", "log", "info"

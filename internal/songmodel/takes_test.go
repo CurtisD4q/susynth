@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/lang"
+	"github.com/susynth/susynth/internal/lang"
 )
 
 func TestRecordAndFitLines(t *testing.T) {

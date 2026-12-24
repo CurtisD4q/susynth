@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/plugin"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // Each track's meter shows what that track sends to the mix, and nothing of

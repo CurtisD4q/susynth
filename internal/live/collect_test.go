@@ -3,7 +3,7 @@ package live
 import (
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 // Collect gives every note a set's seqs play, on the engine's clock, and

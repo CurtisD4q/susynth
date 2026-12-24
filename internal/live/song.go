@@ -4,9 +4,9 @@ import (
 	"errors"
 	"math"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/runner"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/runner"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // A song (glicol.SongOf): its sections play one after another, each

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // The questions whose answers are known, asked as menus (keymenu.go).

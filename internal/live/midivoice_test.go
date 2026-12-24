@@ -3,7 +3,7 @@ package live
 import (
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 // A note that comes in by MIDI is heard on a chain of Glicol's own synth

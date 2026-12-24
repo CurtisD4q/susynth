@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/plugin"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/songmodel"
 )
 
 // lfoHost is a plug-in host with one control, Cutoff, from 0 to 100, that

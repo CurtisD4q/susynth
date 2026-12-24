@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/lang"
-	"github.com/susynth/susynth-glicol/internal/lang/langtest"
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/lang/langtest"
 )
 
 // Glicol passes what every language is held to, on the sets the program

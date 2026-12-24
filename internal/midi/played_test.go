@@ -3,7 +3,7 @@ package midi
 import (
 	"testing"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 func TestFromPlayed(t *testing.T) {

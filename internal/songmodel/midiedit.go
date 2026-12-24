@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/score"
+	"github.com/susynth/susynth/internal/score"
 )
 
 // HowMidi is how a midi line is written, for a line that is not one.

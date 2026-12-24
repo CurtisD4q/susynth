@@ -13,14 +13,14 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth-glicol/internal/paths"
-	"github.com/susynth/susynth-glicol/internal/plughost"
-	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/plughost"
+	"github.com/susynth/susynth/internal/plugin"
 )
 
 // A plug-in's panel: its controls as laid out by buildModelBy, or its
 // presets (s). The Plug-ins page shows it, and so do the pane beside the
-// code and a plug-in's own window (`susynth-glicol view plugin:NAME`). Each
+// code and a plug-in's own window (`susynth view plugin:NAME`). Each
 // control is drawn as what it is: a slider, [x] for on and off, ‹ Saw ›
 // for one of a list.
 
@@ -1016,7 +1016,7 @@ func (a *App) plugTab(m *plugModel, lines []pline, sel int, back bool) {
 func (a *App) choosePlugKind(name string, m *plugModel) {
 	base := plughost.BaseName(name)
 	o := a.plugOverrides()[base]
-	const auto = "let susynth-glicol decide"
+	const auto = "let susynth decide"
 	names := []string{auto}
 	for _, k := range archetypes {
 		names = append(names, k.name)

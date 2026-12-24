@@ -7,7 +7,7 @@ import (
 
 	mint "github.com/CurtisD4q/min-kit"
 	"github.com/CurtisD4q/min-kit/term"
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 const mouseW, mouseH = 120, 34
@@ -48,7 +48,7 @@ func pianoKey(t *testing.T, a *App, w, h int, r rune) (row, col int) {
 }
 
 // mpress sends a button (0 left, 2 right, 64 and 65 the wheel, plus 8 for
-// Alt) at row, col, and says whether susynth-glicol took it.
+// Alt) at row, col, and says whether susynth took it.
 func mpress(a *App, btn, row, col int) bool {
 	if btn&^(4|8|16) == 0 {
 		term.MouseKey(fmt.Sprintf("%d;%d;%d", btn, col, row), true) // the pointer, for a drag
@@ -245,7 +245,7 @@ func TestTheMIDIDeviceTakesClicks(t *testing.T) {
 	release(a, row, col+4)
 }
 
-// A click that no part of susynth-glicol's drawing takes goes on to Mint,
+// A click that no part of susynth's drawing takes goes on to Mint,
 // and Alt+O gives the mouse back to the terminal.
 func TestWhatIsNotTakenGoesToMintAndAltOSwitches(t *testing.T) {
 	a := mouseApp(t, "bass: saw 55\n")
@@ -283,7 +283,7 @@ func TestTracksTakeClicksAndListsAreMints(t *testing.T) {
 	a.gotoPage(pageSets)
 	a.drawText(mouseW, mouseH)
 	if mpress(a, 0, 5, 20) {
-		t.Error("susynth-glicol took a click on the Sets page's list, which is Mint's")
+		t.Error("susynth took a click on the Sets page's list, which is Mint's")
 	}
 }
 

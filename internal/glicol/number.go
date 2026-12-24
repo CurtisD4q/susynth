@@ -1,6 +1,6 @@
 package glicol
 
-import "github.com/susynth/susynth-glicol/internal/songmodel"
+import "github.com/susynth/susynth/internal/songmodel"
 
 // Number reads a number written in a set, or typed for one: a finite one.
 // strconv.ParseFloat also reads NaN, Inf and Infinity, in any case, and

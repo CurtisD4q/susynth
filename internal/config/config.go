@@ -1,4 +1,4 @@
-// Package config persists the few settings susynth-glicol keeps between runs.
+// Package config persists the few settings susynth keeps between runs.
 package config
 
 import (
@@ -10,7 +10,7 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth-glicol/internal/paths"
+	"github.com/susynth/susynth/internal/paths"
 )
 
 // Config is saved as config.json in the config dir.
@@ -18,7 +18,7 @@ type Config struct {
 	Theme string `json:"theme"` // default-dark, large, contrast, or one of Mint's themes (nord, gruvbox, catppuccin…)
 	Sink  string `json:"sink"`  // auto | pipewire | pulseaudio | alsa | none
 	// OutputDelay is, by output (native, pipewire…), milliseconds added to
-	// the delay susynth-glicol takes that output to have, so the playhead meets
+	// the delay susynth takes that output to have, so the playhead meets
 	// the sound on this machine.
 	OutputDelay map[string]int `json:"output_delay_ms,omitempty"`
 	// LowBuffer is the lowlatency output's buffer in milliseconds; 0 is
@@ -61,7 +61,7 @@ type Config struct {
 	Link        bool     `json:"link"`           // keep time with other Link programs on the network
 	LinkStart   bool     `json:"link_start"`     // start and stop with them too
 	LinkQuantum int      `json:"link_quantum"`   // beats in a bar shared with them (0: 4)
-	LinkOffset  int      `json:"link_offset_ms"` // milliseconds susynth-glicol is moved against them
+	LinkOffset  int      `json:"link_offset_ms"` // milliseconds susynth is moved against them
 	MidiIn      string   `json:"midi_input"`     // "all" for every MIDI device, or one raw device's path; "" = off
 	// MidiMap is what MIDI learn has tied: a controller's knob to a fader
 	// or a plug-in's control.
@@ -71,7 +71,7 @@ type Config struct {
 	// editor has the whole width (Alt+r 0; Alt+r 1-6 brings a tool back).
 	CodeOnly bool `json:"play_code_only,omitempty"`
 	// MouseOff leaves the mouse to the terminal, for its own select and
-	// copy: susynth-glicol takes no clicks or wheel (Alt+O, Settings).
+	// copy: susynth takes no clicks or wheel (Alt+O, Settings).
 	MouseOff bool `json:"mouse_off,omitempty"`
 	// ViewTerm opens viewer windows (Alt+v): a command with {cmd} where the
 	// viewer goes, or {cmdline} for it as one shell line; "" finds one.

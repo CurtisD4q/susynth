@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/plugin"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
-	"github.com/susynth/susynth-glicol/internal/soundfile"
+	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/susynth/susynth/internal/soundfile"
 )
 
 // On a plug-in's controls: b bypasses an effect (its through line gains

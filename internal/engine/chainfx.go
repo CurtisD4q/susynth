@@ -5,12 +5,12 @@ import (
 	"math"
 	"slices"
 
-	"github.com/susynth/susynth-glicol/internal/plugin"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // A chain's sound can go through effects in order (// lead through …):
-// effect plug-ins, the built-in effects (susynth-glicol's), and a duck that
+// effect plug-ins, the built-in effects (susynth's), and a duck that
 // turns it down as another chain plays. Some of its sound can also be sent
 // to a bus: an effect of its own, heard on a track of its own, that any
 // chain sends a share of its sound to.

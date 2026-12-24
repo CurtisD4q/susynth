@@ -19,7 +19,7 @@ import (
 // or so.
 //
 // This was written from Microsoft's documentation and has not been run on
-// Windows: susynth-glicol is developed on Linux.
+// Windows: susynth is developed on Linux.
 
 type waveFormat struct { // WAVEFORMATEX
 	tag           uint16

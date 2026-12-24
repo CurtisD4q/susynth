@@ -15,12 +15,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/instruments"
-	"github.com/susynth/susynth-glicol/internal/paths"
-	"github.com/susynth/susynth-glicol/internal/plugin"
-	"github.com/susynth/susynth-glicol/internal/songmodel"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/instruments"
+	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/plugin"
+	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 type page int
@@ -217,8 +217,8 @@ func (a *App) sounds() []soundItem {
 		desc := in.Title + ": " + in.About
 		missing := ""
 		if _, ok := in.Path(); !ok {
-			desc += " · not installed: susynth-glicol instruments install " + in.Name + " (" + in.Size + ")"
-			missing = in.Name + " is not installed: susynth-glicol instruments install " + in.Name + " fetches it (" + in.Size + ")"
+			desc += " · not installed: susynth instruments install " + in.Name + " (" + in.Size + ")"
+			missing = in.Name + " is not installed: susynth instruments install " + in.Name + " fetches it (" + in.Size + ")"
 		}
 		out = append(out, soundItem{name: in.Name, group: "Instruments", desc: desc, missing: missing, example: cat.InstrumentExample(in.Name, in.Name == "drums")})
 	}
@@ -274,11 +274,11 @@ var soundGroups = []struct{ name, blurb string }{
 	{"Drums", "after a seq: a drum for each step"},
 	{"Effects", "after a sound: filters, reverb, delays, envelopes (reverb, expr and psynth play here, though Glicol 0.13.4 itself fails on them)"},
 	{"Mixing", "levels, stereo, and chains that move other chains"},
-	{"Built-in effects", "susynth-glicol's effects, for what Glicol has no node for, put on a chain by a comment: // CHAIN through EFFECT option value … (times in beats, frequencies in Hz)"},
+	{"Built-in effects", "susynth's effects, for what Glicol has no node for, put on a chain by a comment: // CHAIN through EFFECT option value … (times in beats, frequencies in Hz)"},
 	{"Buses and ducking", "effects chains share, and chains turned down as others play, by comments"},
 	{"Samples", "Glicol's own samples, the ones glicol.org loads, played with sp \\name after a seq"},
 	{"Aliases", "names that code asks for and Glicol's set lacks, each playing the sample it means (\\808hh plays \\808ch); a bank of the same name in your samples folder plays instead"},
-	{"Instruments", "free sampled instruments for the built-in player: // keys plays sfz NAME · susynth-glicol instruments install NAME fetches one · and the built-in singer: // lead plays voice ah oo"},
+	{"Instruments", "free sampled instruments for the built-in player: // keys plays sfz NAME · susynth instruments install NAME fetches one · and the built-in singer: // lead plays voice ah oo"},
 	{"Plug-ins", "CLAP and VST3 plug-ins on this computer: // lead plays NAME, or // lead through NAME for an effect · the Plug-ins page has their controls"},
 	{"Sample banks", "your WAV folders in the samples folder: \\bank, or \\bank_2 for its third file"},
 }
@@ -573,7 +573,7 @@ var helpLines = []helpLine{
 	{key: "Alt+Z", text: "save the cursor's chain, with the chains it uses and the comments about it, as a preset of your own: it is then on the Sounds page for every set (x there deletes it)"},
 	{key: "Alt+q", text: "the set's swing and humanise, or one chain's: 58 is a light swing of the off-beat eighths, 58/16 of the sixteenths, 66 a triplet shuffle; then how many ms notes are early or late, and how many % quieter at most (58 8 20 · hat 66 · 50 0 is straight)"},
 	{key: "Alt+d", text: "on a note of a seq: how hard it is played (1-127) and how many steps it is held (0.5 is half a step), written above the chain as // lead vel … and // lead len …; - leaves either as it is"},
-	{key: "Alt+K", text: "the virtual MIDI device beside the code, with nothing plugged in: the letters a s d f g h j k l ; are a piano's white keys from C and w e t y u o p its black ones · z x the octave · c v how hard · b n how long a note is held · 1-8 hit a pad · ←→ choose a pad or fader, ↑↓ move a fader, Enter says what it does · m says which chain the keys play · r records a take and Space ends it: what was played is written into the set on sixteenths, as the chain's notes, and every take is kept in a comment above the chain ( , and . go between them) · q goes to the output with the least delay, and again takes its buffer down (it goes up by itself if the sound drops out) · / plays a click and says how late a key is heard. With OSC in on, a script does all of it too: susynth-glicol send /midi/note 64 100 (and /midi/pad, fader, cc, record, take). What it sends is MIDI, so the set's // midi lines and MIDI learn (l on the Mixer) work with it"},
+	{key: "Alt+K", text: "the virtual MIDI device beside the code, with nothing plugged in: the letters a s d f g h j k l ; are a piano's white keys from C and w e t y u o p its black ones · z x the octave · c v how hard · b n how long a note is held · 1-8 hit a pad · ←→ choose a pad or fader, ↑↓ move a fader, Enter says what it does · m says which chain the keys play · r records a take and Space ends it: what was played is written into the set on sixteenths, as the chain's notes, and every take is kept in a comment above the chain ( , and . go between them) · q goes to the output with the least delay, and again takes its buffer down (it goes up by itself if the sound drops out) · / plays a click and says how late a key is heard. With OSC in on, a script does all of it too: susynth send /midi/note 64 100 (and /midi/pad, fader, cc, record, take). What it sends is MIDI, so the set's // midi lines and MIDI learn (l on the Mixer) work with it"},
 	{key: "Alt+C", text: "the chain panel: the cursor's chain beside the code, with the keys: its sound, level, effects in order, sends, duck, arp, strum and slide. ↑↓ a row · ←→ change · Enter choose or type · Space bypass · < > order · x take out · [ ] another chain · u s mute, solo. Each row is a line of the set"},
 	{key: "Alt+N", text: "the song panel: tempo, time signature, chords everywhere and in each section, and the drummer. ↑↓ a row · ←→ change · Enter type or choose · x take out"},
 	{key: "Alt+E", text: "the sample panel: the set's samples, with the picture of one and its hits. Enter hear · 1-9 a slice · f fit to the tempo · + - beats · g hits to the beat · t as a melody · s slice for a chain · r record"},
@@ -618,7 +618,7 @@ var helpLines = []helpLine{
 	{key: "// lead plays Surge XT", text: "the chain's notes play a plug-in instrument in place of Glicol's synth (whose attack and decay say how long each is held); Glicol's sound stands in while it loads"},
 	{key: "// move 2 level bass 0.5 over 1", text: "a move Alt+w wrote: at beat 2 of the run, the bass's fader glides to 50% in a beat (also filter, mute, mixer, set)"},
 	{key: "// set \"Surge XT\" \"Cutoff\" 0.4", text: "set a plug-in's control as the set runs (i on a control writes it); a knob turned since stays until the number changes"},
-	{key: "// keys plays sfz piano", text: "the chain's notes play an SFZ instrument on the built-in player: one installed (susynth-glicol instruments install piano) or an .sfz file"},
+	{key: "// keys plays sfz piano", text: "the chain's notes play an SFZ instrument on the built-in player: one installed (susynth instruments install piano) or an .sfz file"},
 	{key: "// lead through Valhalla Room", text: "the chain's sound goes through an effect plug-in; more lines, more effects, in order · add preset NAME to load one of its presets"},
 	{key: "// keys through reverb room 0.8", text: "the chain's sound goes through one of the built-in effects (the Sounds page lists them), with its options as words and numbers: times in beats, frequencies in Hz"},
 	{key: "// bus space reverb room 0.9", text: "a bus: an effect chains share, on a track of its own (// bus hall through NAME for a plug-in)"},

@@ -16,7 +16,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/min-base/safefile"
-	"github.com/susynth/susynth-glicol/internal/paths"
+	"github.com/susynth/susynth/internal/paths"
 )
 
 //go:embed sounds/*.glicol

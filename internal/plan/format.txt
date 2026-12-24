@@ -1,5 +1,5 @@
 A PLAN is a song in words that have one meaning each. You (or an agent) write it
-from an idea; susynth-glicol reads it, and says what is wrong or missing.
+from an idea; susynth reads it, and says what is wrong or missing.
 
 THE RULES
   1. Only what is said is in the song. Never mentioned: leave it out.
@@ -12,7 +12,7 @@ THE RULES
   5. Told a guess is wrong, change guesses first, never what was said. Told one is
      right, take its mark off.
 
-  6. (rolled) marks a line that susynth-glicol roll chose. It is played as it is: write
+  6. (rolled) marks a line that susynth roll chose. It is played as it is: write
      the rest of the song to suit it. song: 4821, 3 rolled is roll's own line.
 
 THE SONG                                  one line each, before any section
@@ -61,4 +61,4 @@ MOTIFS
   motif hook: C5 _ Eb5 F5 | _ _ Eb5 -     a tune: notes, _ rests, - holds
 
 Lines that begin with # are for people. Every word for a sound, with its exact
-meaning, and what moods and styles mostly ask for: susynth-glicol plan words
+meaning, and what moods and styles mostly ask for: susynth plan words

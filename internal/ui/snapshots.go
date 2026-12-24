@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth-glicol/internal/engine"
+	"github.com/susynth/susynth/internal/engine"
 )
 
 // Mixer snapshots are mixes kept by name with the song: the master's

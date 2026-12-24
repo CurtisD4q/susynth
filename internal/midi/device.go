@@ -1,10 +1,10 @@
 package midi
 
-// The MIDI device susynth-glicol has built in (the keyboard, pads and
+// The MIDI device susynth has built in (the keyboard, pads and
 // faders on screen) sends what a controller would: these are its numbers,
 // so a line that binds one can say which pad or fader it is.
 const (
-	DevicePort    = "susynth-glicol" // the port its messages are said to come from
+	DevicePort    = "susynth" // the port its messages are said to come from
 	DevicePads    = 8
 	DeviceFaders  = 8
 	DevicePadNote = 36 // pad 1's note; the pads are on the drum channel (10)

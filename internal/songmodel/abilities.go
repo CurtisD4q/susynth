@@ -1,10 +1,10 @@
 package songmodel
 
 import (
-	"github.com/susynth/susynth-glicol/internal/lang"
-	"github.com/susynth/susynth-glicol/internal/plan"
-	"github.com/susynth/susynth-glicol/internal/score"
-	"github.com/susynth/susynth-glicol/internal/synth"
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/plan"
+	"github.com/susynth/susynth/internal/score"
+	"github.com/susynth/susynth/internal/synth"
 )
 
 // What follows is what only some languages can do with a set, each an

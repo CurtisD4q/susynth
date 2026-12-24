@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth-glicol/internal/audio"
-	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/link"
-	"github.com/susynth/susynth-glicol/internal/midi"
-	"github.com/susynth/susynth-glicol/internal/osc"
-	"github.com/susynth/susynth-glicol/internal/paths"
-	"github.com/susynth/susynth-glicol/internal/plughost"
+	"github.com/susynth/susynth/internal/audio"
+	"github.com/susynth/susynth/internal/engine"
+	"github.com/susynth/susynth/internal/link"
+	"github.com/susynth/susynth/internal/midi"
+	"github.com/susynth/susynth/internal/osc"
+	"github.com/susynth/susynth/internal/paths"
+	"github.com/susynth/susynth/internal/plughost"
 )
 
 type engineOutput = engine.Output
@@ -131,7 +131,7 @@ func (a *App) applyPlugins() {
 }
 
 // applyLink joins or leaves the Link session to match the settings. While
-// joined, susynth-glicol's tempo and bar lines are the session's (see
+// joined, susynth's tempo and bar lines are the session's (see
 // live.Seq.SetLink), and a set that says // bpm link plays in time with
 // the other programs in it.
 func (a *App) applyLink() {
@@ -173,7 +173,7 @@ func (a *App) applyLinkTiming() {
 	}
 }
 
-// linkTransport tells the Link session that susynth-glicol has started or
+// linkTransport tells the Link session that susynth has started or
 // stopped, when start and stop are shared.
 func (a *App) linkTransport(playing bool) {
 	if a.lnk == nil || !a.cfg.LinkStart || a.lnkPlaying == playing {

@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// The susynth-glicol side of viewer windows: a socket for viewers to join, and
+// The susynth side of viewer windows: a socket for viewers to join, and
 // each frame (from poll, on the drawing goroutine) every viewer's page drawn
 // at its size and the keys pressed in it acted on.
 
@@ -61,7 +61,7 @@ type viewer struct {
 }
 
 // startViews opens the socket viewers join. Without one (no folder for it,
-// say) susynth-glicol plays as ever, and Alt+v says why there are no viewers.
+// say) susynth plays as ever, and Alt+v says why there are no viewers.
 func (a *App) startViews() error {
 	dir := viewDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -71,7 +71,7 @@ func (a *App) startViews() error {
 		return err
 	}
 	path := viewSocket(dir, os.Getpid())
-	os.Remove(path) // left by a susynth-glicol that crashed with this process number
+	os.Remove(path) // left by a susynth that crashed with this process number
 	ln, err := net.Listen("unix", path)
 	if err != nil {
 		return err
@@ -106,7 +106,7 @@ func (s *viewServer) join(conn *viewConn) {
 	}
 	p, ok := viewPageNamed(m.Page)
 	if !ok {
-		conn.send(viewMsg{Kind: "bye", Text: "susynth-glicol has no page " + m.Page + " to show (it has " + viewPageNames() + ")"})
+		conn.send(viewMsg{Kind: "bye", Text: "susynth has no page " + m.Page + " to show (it has " + viewPageNames() + ")"})
 		conn.c.Close()
 		return
 	}
@@ -187,7 +187,7 @@ func (v *viewer) close() {
 	}
 }
 
-// stop closes the socket and every viewer, which then wait for susynth-glicol to
+// stop closes the socket and every viewer, which then wait for susynth to
 // come back.
 func (s *viewServer) stop() {
 	s.ln.Close()
@@ -281,7 +281,7 @@ func (a *App) drawView(v *viewer, w, h int) viewMsg {
 	default:
 		if v.plug != nil {
 			if a.plugs == nil {
-				f.text(0, 2, "plug-ins cannot run in this susynth-glicol", a.th.Muted, w)
+				f.text(0, 2, "plug-ins cannot run in this susynth", a.th.Muted, w)
 				break
 			}
 			// a column in, so ▸ and a space come before the chosen control

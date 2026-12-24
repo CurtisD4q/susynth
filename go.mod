@@ -1,4 +1,4 @@
-module github.com/susynth/susynth-glicol
+module github.com/susynth/susynth
 
 go 1.26.0
 
