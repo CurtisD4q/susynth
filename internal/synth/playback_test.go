@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CurtisD4q/susynth/internal/audiotest"
+	"github.com/CurtisD4q/susynth/kit/audiotest"
 )
 
 // writeWAV writes a 16-bit WAV with ch channels; f gives channel c of frame i.
