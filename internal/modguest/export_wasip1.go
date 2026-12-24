@@ -28,10 +28,10 @@ func call(p, size uint32) uint64 {
 		q, size = nil, 0
 	}
 	var out []byte
-	if served == nil {
+	if Served() == nil {
 		out = []byte(`{"error":"this module serves no reader"}`)
 	} else {
-		out = modwire.Reply(served, q[:size])
+		out = modwire.Reply(Served(), q[:size])
 	}
 	delete(held, p)
 	at := alloc(uint32(len(out)))
