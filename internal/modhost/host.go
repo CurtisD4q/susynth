@@ -24,6 +24,7 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -351,14 +352,60 @@ func lines(code string) int { return strings.Count(code, "\n") + 1 }
 
 // mistakes are a reader's mistakes that are in the text: each on a line
 // it has (or on none: the whole set), its words kept plain.
-func mistakes(ms []lang.Mistake, n int) []lang.Mistake {
+func mistakes(ms []lang.Mistake, n int) []lang.Mistake { return mistakesIn(ms, n, nil) }
+
+// mistakesIn is mistakes, with the characters each is at held to its
+// line where the text's lines are given: a mistake that points past the
+// end of its line, or backwards, or at characters of no line, is kept as
+// one on the whole line.
+func mistakesIn(ms []lang.Mistake, n int, text []string) []lang.Mistake {
 	var out []lang.Mistake
 	for _, m := range ms {
 		if m.Line < 0 || m.Line > n || m.From < 0 || m.To < 0 {
 			continue
 		}
+		if text != nil && (m.From != 0 || m.To != 0) {
+			width := 0
+			if m.Line >= 1 && m.Line <= len(text) {
+				width = utf8.RuneCountInString(text[m.Line-1])
+			}
+			if m.Line == 0 || m.From > width || m.To > width || (m.To != 0 && m.To < m.From) {
+				m.From, m.To = 0, 0
+			}
+		}
 		m.Text = plainText(m.Text)
 		out = append(out, m)
+	}
+	return out
+}
+
+// reading is what is kept of what a reader said of code: only what can be
+// so. A tempo is one the language plays (d's MinTempo to MaxTempo), or
+// none; a part, a comment and a mistake are on lines the text has; a
+// sample is named once, in plain characters.
+func reading(got lang.Reading, code string, d lang.Description) lang.Reading {
+	text := strings.Split(code, "\n")
+	n := len(text)
+	out := lang.Reading{Input: got.Input, Mistakes: mistakesIn(got.Mistakes, n, text)}
+	if got.Tempo >= d.MinTempo && got.Tempo <= d.MaxTempo && got.Tempo > 0 && got.Tempo <= 100000 {
+		out.Tempo = got.Tempo
+	}
+	for _, p := range got.Parts {
+		if p.First < 1 || p.Last < p.First || p.Last > n || p.Name == "" || plainText(p.Name) != p.Name {
+			continue
+		}
+		out.Parts = append(out.Parts, p)
+	}
+	for _, c := range got.Comments {
+		if c.Line < 1 || c.Line > n {
+			continue
+		}
+		out.Comments = append(out.Comments, c)
+	}
+	for _, s := range got.Samples {
+		if s != "" && plainText(s) == s && !slices.Contains(out.Samples, s) {
+			out.Samples = append(out.Samples, s)
+		}
 	}
 	return out
 }
@@ -378,28 +425,7 @@ func (r *Reader) Read(code string) lang.Reading {
 		}
 		return lang.Reading{Mistakes: []lang.Mistake{r.stopped(err)}}
 	}
-	n, got := lines(code), *a.Reading
-	out := lang.Reading{Input: got.Input, Mistakes: mistakes(got.Mistakes, n)}
-	if got.Tempo > 0 && got.Tempo <= 100000 {
-		out.Tempo = got.Tempo
-	}
-	for _, p := range got.Parts {
-		if p.First < 1 || p.Last < p.First || p.Last > n || p.Name == "" || plainText(p.Name) != p.Name {
-			continue
-		}
-		out.Parts = append(out.Parts, p)
-	}
-	for _, c := range got.Comments {
-		if c.Line < 1 || c.Line > n {
-			continue
-		}
-		out.Comments = append(out.Comments, c)
-	}
-	for _, s := range got.Samples {
-		if s != "" && plainText(s) == s {
-			out.Samples = append(out.Samples, s)
-		}
-	}
+	out := reading(*a.Reading, code, r.desc)
 	// only an answer is kept: a reader that gave none is asked again
 	r.keep(code, out)
 	return out
