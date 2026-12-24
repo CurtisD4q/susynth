@@ -184,11 +184,6 @@ not found, on its line, and which module to add, for the modules it knows of (`g
 
 ## Samples
 
-**Not in `main` at `8286a06`.** There, a module may list a `samples` file and `add` checks
-and copies it, but nothing reads it. The code that reads it is `internal/modsamples`, on the
-branch `out-all` (commit `99bf6c4`), and what follows is taken from that branch. It may
-change before it is merged.
-
 **Make it.** A zip archive of FLAC files, one for each sample, at the top of the archive:
 
 - a sample's file is named for it, `NAME.flac`, where NAME starts with a letter or digit and
