@@ -1,6 +1,10 @@
 package synth
 
-import "math"
+import (
+	"math"
+
+	"github.com/CurtisD4q/susynth/internal/fx"
+)
 
 // More of the built-in effects: distortions, filters, levels, modulators.
 
@@ -22,9 +26,7 @@ type simpleFX struct {
 
 // Keyed is an effect that can be given a sidechain: the sound it judges
 // by, for the next block it processes, while it still works on its input.
-type Keyed interface {
-	SetKey(key []float32)
-}
+type Keyed = fx.Keyed
 
 // SetKey gives the effect its sidechain for the next block.
 func (f *simpleFX) SetKey(key []float32) { f.key = key }
