@@ -52,6 +52,11 @@ func TestEveryCallIsPlainData(t *testing.T) {
 		reflect.TypeOf((*FXNamer)(nil)).Elem(),
 		reflect.TypeOf((*SiteWriter)(nil)).Elem(),
 		reflect.TypeOf((*Varier)(nil)).Elem(),
+		reflect.TypeOf((*Stepper)(nil)).Elem(),
+		reflect.TypeOf((*NoteWriter)(nil)).Elem(),
+		reflect.TypeOf((*TakeKeeper)(nil)).Elem(),
+		reflect.TypeOf((*PartMover)(nil)).Elem(),
+		reflect.TypeOf((*Soloist)(nil)).Elem(),
 	} {
 		for i := range iface.NumMethod() {
 			m := iface.Method(i)

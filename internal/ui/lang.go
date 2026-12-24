@@ -47,22 +47,22 @@ func (a *App) partWord() string { return a.language().Describe().PartWord }
 // has it. A pane or a key that needs one says so when it has not.
 
 func (a *App) stepper() (songmodel.Stepper, bool) {
-	s, ok := a.language().(songmodel.Stepper)
+	s, ok := lang.As[songmodel.Stepper](a.language())
 	return s, ok
 }
 
 func (a *App) noteWriter() (songmodel.NoteWriter, bool) {
-	s, ok := a.language().(songmodel.NoteWriter)
+	s, ok := lang.As[songmodel.NoteWriter](a.language())
 	return s, ok
 }
 
 func (a *App) takeKeeper() (songmodel.TakeKeeper, bool) {
-	s, ok := a.language().(songmodel.TakeKeeper)
+	s, ok := lang.As[songmodel.TakeKeeper](a.language())
 	return s, ok
 }
 
 func (a *App) partMover() (songmodel.PartMover, bool) {
-	s, ok := a.language().(songmodel.PartMover)
+	s, ok := lang.As[songmodel.PartMover](a.language())
 	return s, ok
 }
 

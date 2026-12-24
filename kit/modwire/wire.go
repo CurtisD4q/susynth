@@ -50,6 +50,34 @@ const (
 	AskForSite           = "for-site"           // lang.SiteWriter.ForSite
 	AskVaries            = "varies"             // lang.Varier.Varies
 	AskVary              = "vary"               // lang.Varier.Vary
+
+	AskGrid            = "grid"              // lang.Stepper.Grid
+	AskGridDoubled     = "grid-doubled"      // lang.Stepper.GridDoubled
+	AskGridHalved      = "grid-halved"       // lang.Stepper.GridHalved
+	AskGridNotesBefore = "grid-notes-before" // lang.Stepper.GridNotesBefore
+	AskTypeNotes       = "type-notes"        // lang.NoteWriter.TypeNotes
+	AskSlideNotes      = "slide-notes"       // lang.NoteWriter.SlideNotes
+	AskTranspose       = "transpose"         // lang.NoteWriter.Transpose
+	AskNoteAt          = "note-at"           // lang.NoteWriter.NoteAt
+	AskNoteCount       = "note-count"        // lang.NoteWriter.NoteCount
+	AskFreeName        = "free-name"         // lang.NoteWriter.FreeName
+	AskScaleCode       = "scale-code"        // lang.NoteWriter.ScaleCode
+	AskChordsCode      = "chords-code"       // lang.NoteWriter.ChordsCode
+	AskTakeLimits      = "take-limits"       // lang.TakeKeeper.TakeLimits
+	AskTakeBars        = "take-bars"         // lang.TakeKeeper.TakeBars
+	AskTakeCode        = "take-code"         // lang.TakeKeeper.TakeCode
+	AskTakeNotes       = "take-notes"        // lang.TakeKeeper.TakeNotes
+	AskKeptTakes       = "kept-takes"        // lang.TakeKeeper.KeptTakes
+	AskAddTake         = "add-take"          // lang.TakeKeeper.AddTake
+	AskUseTake         = "use-take"          // lang.TakeKeeper.UseTake
+	AskLift            = "lift"              // lang.PartMover.Lift
+	AskFitIn           = "fit-in"            // lang.PartMover.FitIn
+	AskUses            = "uses"              // lang.PartMover.Uses
+	AskAlone           = "alone"             // lang.PartMover.Alone
+	AskPlugExample     = "plug-example"      // lang.PartMover.PlugExample
+	AskApart           = "apart"             // lang.Soloist.Apart
+	AskOnly            = "only"              // lang.Soloist.Only
+	AskOnlyOf          = "only-of"           // lang.Soloist.OnlyOf
 )
 
 // What a reader may answer beyond describe and read.
@@ -62,18 +90,48 @@ const (
 	CanFXNames = "fx-names" // lang.FXNamer
 	CanSite    = "site"     // lang.SiteWriter: site and for-site
 	CanVary    = "vary"     // lang.Varier: varies and vary
+
+	CanSteps = "steps" // lang.Stepper: grid and the three of a grid
+	CanNotes = "notes" // lang.NoteWriter: type-notes to chords-code
+	CanTakes = "takes" // lang.TakeKeeper: take-limits to use-take
+	CanParts = "parts" // lang.PartMover: lift to plug-example
+	CanSolo  = "solo"  // lang.Soloist: apart, only and only-of
 )
 
 // Question is one question: what is asked, and what the call it stands
-// for is given (a set's code, a part's name, a part's notes, the name of
-// a sample or an instrument and whether that is drums).
+// for is given. A call's arguments go in the fields of their kinds, as
+// Reply reads them: a set's code in Code, a part's name in Part, any
+// other name in Name, a line and a column in Line and Col, and so on.
 type Question struct {
 	Ask   string      `json:"ask"`
-	Code  string      `json:"code,omitempty"`
-	Part  string      `json:"part,omitempty"`
-	Notes *score.Part `json:"notes,omitempty"`
-	Name  string      `json:"name,omitempty"`
-	Drums bool        `json:"drums,omitempty"`
+	Code  string      `json:"code,omitempty"`  // a set; for fit-in, the preset; for take-notes, the take
+	Part  string      `json:"part,omitempty"`  // a part's name
+	Notes *score.Part `json:"notes,omitempty"` // write-part
+	Name  string      `json:"name,omitempty"`  // a sample, an instrument, a new part, the base of a free name
+	Drums bool        `json:"drums,omitempty"` // instrument-example
+
+	Line   int             `json:"line,omitempty"`
+	Col    int             `json:"col,omitempty"`
+	From   int             `json:"from,omitempty"`   // slide-notes
+	To     int             `json:"to,omitempty"`     // slide-notes
+	First  int             `json:"first,omitempty"`  // transpose
+	Last   int             `json:"last,omitempty"`   // transpose
+	N      int             `json:"n,omitempty"`      // a cell, semitones, bars, a take's number, a section
+	Ints   []int           `json:"ints,omitempty"`   // notes typed, a scale's notes, a take's levels
+	Chords [][]int         `json:"chords,omitempty"` // chords-code
+	Grid   *lang.Grid      `json:"grid,omitempty"`   // the three of a grid
+	Hand   []lang.HandNote `json:"hand,omitempty"`   // take-code
+	Beats  float64         `json:"beats,omitempty"`  // take-bars
+	Bar    float64         `json:"bar,omitempty"`    // take-bars, take-code
+	Len    float64         `json:"len,omitempty"`    // add-take: its notes' length in steps
+	Take   string          `json:"take,omitempty"`   // add-take: the take's code
+	Label  string          `json:"label,omitempty"`  // scale-code, chords-code
+	Into   string          `json:"into,omitempty"`   // fit-in: the set the preset goes into
+	Before string          `json:"before,omitempty"` // alone: the set as it was last run
+	Effect bool            `json:"effect,omitempty"` // plug-example
+	Plug   string          `json:"plug,omitempty"`   // plug-example
+	Preset string          `json:"preset,omitempty"` // plug-example
+	Names  []string        `json:"names,omitempty"`  // only-of: the parts to keep
 }
 
 // Answer is the answer to one: Error, or what was asked for.
@@ -87,9 +145,13 @@ type Answer struct {
 	Notes       *score.Part       `json:"notes,omitempty"`
 	Edits       []lang.Edit       `json:"edits,omitempty"`
 	Entries     []lang.Entry      `json:"entries,omitempty"` // sounds, presets
-	Names       []string          `json:"names,omitempty"`   // fx-names
-	Text        string            `json:"text,omitempty"`    // an example, first-set, site, for-site, vary
-	Yes         bool              `json:"yes,omitempty"`     // varies
+	Names       []string          `json:"names,omitempty"`   // fx-names; a grid's words, parts
+	Text        string            `json:"text,omitempty"`    // code a call gives, or what it says
+	Yes         bool              `json:"yes,omitempty"`     // varies; and whether a call that reports it could be done
+	Grid        *lang.Grid        `json:"grid,omitempty"`
+	Counts      []int             `json:"counts,omitempty"` // the numbers a call gives, in its order
+	Ints        []int             `json:"ints,omitempty"`   // take-code: how hard each note is played
+	Takes       []lang.KeptTake   `json:"takes,omitempty"`
 }
 
 // Reply is a reader's answer to the question in q, as JSON: what a
@@ -117,6 +179,11 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	fx, namesFX := r.(lang.FXNamer)
 	site, sites := r.(lang.SiteWriter)
 	varier, varies := r.(lang.Varier)
+	stepper, steps := r.(lang.Stepper)
+	notes, writesNotes := r.(lang.NoteWriter)
+	keeper, keeps := r.(lang.TakeKeeper)
+	mover, moves := r.(lang.PartMover)
+	solo, solos := r.(lang.Soloist)
 	var a Answer
 	switch {
 	case ask.Ask == AskDescribe:
@@ -131,7 +198,8 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 		for _, c := range []struct {
 			can string
 			has bool
-		}{{CanCatalog, shows}, {CanShelf, shelves}, {CanFXNames, namesFX}, {CanSite, sites}, {CanVary, varies}} {
+		}{{CanCatalog, shows}, {CanShelf, shelves}, {CanFXNames, namesFX}, {CanSite, sites}, {CanVary, varies},
+			{CanSteps, steps}, {CanNotes, writesNotes}, {CanTakes, keeps}, {CanParts, moves}, {CanSolo, solos}} {
 			if c.has {
 				a.Can = append(a.Can, c.can)
 			}
@@ -181,6 +249,86 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 		a.Yes = varier.Varies(ask.Code)
 	case ask.Ask == AskVary && varies:
 		a.Text, a.Mistakes = varier.Vary(ask.Code)
+
+	case ask.Ask == AskGrid && steps:
+		g := stepper.Grid(ask.Code, ask.Part)
+		a.Grid = &g
+	case ask.Ask == AskGridDoubled && steps && ask.Grid != nil:
+		a.Names = stepper.GridDoubled(*ask.Grid)
+	case ask.Ask == AskGridHalved && steps && ask.Grid != nil:
+		a.Names, a.Yes = stepper.GridHalved(*ask.Grid)
+	case ask.Ask == AskGridNotesBefore && steps && ask.Grid != nil:
+		before, all := stepper.GridNotesBefore(*ask.Grid, ask.N)
+		a.Counts = []int{before, all}
+
+	case ask.Ask == AskTypeNotes && writesNotes:
+		a.Edits, a.Yes = notes.TypeNotes(ask.Code, ask.Line, ask.Col, ask.Ints)
+	case ask.Ask == AskSlideNotes && writesNotes:
+		a.Edits, a.Text, a.Yes = notes.SlideNotes(ask.Code, ask.Line, ask.From, ask.To)
+	case ask.Ask == AskTranspose && writesNotes:
+		edits, n, err := notes.Transpose(ask.Code, ask.First, ask.Last, ask.N)
+		if err != nil {
+			return fail(err.Error())
+		}
+		a.Edits, a.Counts = edits, []int{n}
+	case ask.Ask == AskNoteAt && writesNotes:
+		var index int
+		a.Names, index, a.Text, a.Yes = notes.NoteAt(ask.Code, ask.Line, ask.Col)
+		a.Counts = []int{index}
+	case ask.Ask == AskNoteCount && writesNotes:
+		a.Counts = []int{notes.NoteCount(ask.Code, ask.Part)}
+	case ask.Ask == AskFreeName && writesNotes:
+		a.Text = notes.FreeName(ask.Code, ask.Name)
+	case ask.Ask == AskScaleCode && writesNotes:
+		a.Text = notes.ScaleCode(ask.Name, ask.Label, ask.Ints)
+	case ask.Ask == AskChordsCode && writesNotes:
+		a.Text = notes.ChordsCode(ask.Name, ask.Label, ask.Chords)
+
+	case ask.Ask == AskTakeLimits && keeps:
+		steps, bars, voices := keeper.TakeLimits()
+		a.Counts = []int{steps, bars, voices}
+	case ask.Ask == AskTakeBars && keeps:
+		a.Counts = []int{keeper.TakeBars(ask.Beats, ask.Bar)}
+	case ask.Ask == AskTakeCode && keeps:
+		var lost int
+		a.Text, a.Ints, lost = keeper.TakeCode(ask.Hand, ask.N, ask.Bar)
+		a.Counts = []int{lost}
+	case ask.Ask == AskTakeNotes && keeps:
+		a.Counts = []int{keeper.TakeNotes(ask.Code)}
+	case ask.Ask == AskKeptTakes && keeps:
+		var now int
+		a.Takes, now = keeper.KeptTakes(ask.Code, ask.Part)
+		a.Counts = []int{now}
+	case ask.Ask == AskAddTake && keeps:
+		edits, n, err := keeper.AddTake(ask.Code, ask.Part, ask.Take, ask.Ints, ask.Len)
+		if err != nil {
+			return fail(err.Error())
+		}
+		a.Edits, a.Counts = edits, []int{n}
+	case ask.Ask == AskUseTake && keeps:
+		edits, err := keeper.UseTake(ask.Code, ask.Part, ask.N)
+		if err != nil {
+			return fail(err.Error())
+		}
+		a.Edits = edits
+
+	case ask.Ask == AskLift && moves:
+		a.Text, a.Yes = mover.Lift(ask.Code, ask.Part)
+	case ask.Ask == AskFitIn && moves:
+		a.Text = mover.FitIn(ask.Code, ask.Into)
+	case ask.Ask == AskUses && moves:
+		a.Names = mover.Uses(ask.Code, ask.Part)
+	case ask.Ask == AskAlone && moves:
+		a.Text, a.Names, a.Yes = mover.Alone(ask.Code, ask.Before, ask.Part)
+	case ask.Ask == AskPlugExample && moves:
+		a.Text = mover.PlugExample(ask.Name, ask.Effect, ask.Plug, ask.Preset)
+
+	case ask.Ask == AskApart && solos:
+		a.Yes = solo.Apart(ask.Code)
+	case ask.Ask == AskOnly && solos:
+		a.Text = solo.Only(ask.Code, ask.N)
+	case ask.Ask == AskOnlyOf && solos:
+		a.Text, a.Yes = solo.OnlyOf(ask.Code, ask.N, ask.Names)
 	default:
 		return fail("this reader does not answer " + fmt.Sprintf("%q", ask.Ask))
 	}

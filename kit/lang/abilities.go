@@ -6,9 +6,9 @@ package lang
 // every call here, each takes and gives plain data, so that it is asked of
 // a language in a module as of one compiled in (kit/modwire carries them).
 //
-// The abilities that change a set (its steps, its notes, its takes) are
-// still in susynth's internal/songmodel, and come here as each is made
-// plain.
+// An ability that is asked about a set is given the set's text, and one
+// that changes a set gives the change back as line edits (Edit), numbered
+// as that text has its lines.
 
 // Entry is one thing a language has to show: its name, the group it is
 // listed in, what it is, and code that plays it as it is.
@@ -56,6 +56,154 @@ type Varier interface {
 	// Vary is code with each such part written as its line says, and
 	// what could not be.
 	Vary(code string) (string, []Mistake)
+}
+
+// GridCell is one step.
+type GridCell struct {
+	Text   string
+	Note   int  // 0: a rest, or not a single note
+	Locked bool // more than one note, or a ~chain: changed in the code
+	// Index is which of the chain's notes it is, from 0 (-1: a rest):
+	// what its vel, len and slide lines count by.
+	Index        int
+	Level, Beats float64 // as the set's vel and len lines say; 0: they do not
+	Slides       bool
+	// Line, From and To are where the cell is written: its line, from 1,
+	// and its characters, in runes from 0.
+	Line     int
+	From, To int
+}
+
+// Grid is a part's steps.
+type Grid struct {
+	Part  string
+	Cells []GridCell
+	Speed float64 // times round in a bar
+	Drum  bool    // its notes are hits: one is as good as another
+	// Why says why the steps cannot be changed here ("": they can).
+	Why string
+}
+
+// Words are the grid's steps as the code has them.
+func (g Grid) Words() []string {
+	out := make([]string, len(g.Cells))
+	for i, c := range g.Cells {
+		out[i] = c.Text
+	}
+	return out
+}
+
+// CellAt is where cell i is written: its line, and its first column.
+func (g Grid) CellAt(i int) (line, col int) { return g.Cells[i].Line, g.Cells[i].From }
+
+// Stepper is a language whose parts are written as steps a grid can show
+// and change (Glicol's seq).
+type Stepper interface {
+	// Grid is the steps of the part called name.
+	Grid(code, part string) Grid
+	// GridDoubled are the grid's steps at twice the count, each note where
+	// it was; GridHalved are they at half, when no two notes would meet.
+	GridDoubled(g Grid) []string
+	GridHalved(g Grid) ([]string, bool)
+	// GridNotesBefore is how many of the part's notes come before cell i,
+	// and how many it has in all.
+	GridNotesBefore(g Grid, i int) (before, all int)
+}
+
+// NoteWriter is a language whose notes are written in its code where a
+// cursor can be on one.
+type NoteWriter interface {
+	// TypeNotes writes notes at a place in the code that takes notes, and
+	// reports whether it is one.
+	TypeNotes(code string, line, col int, notes []int) (edits []Edit, ok bool)
+	// SlideNotes has the notes from from to to of a line slide, or not if
+	// they did, and says which.
+	SlideNotes(code string, line, from, to int) (edits []Edit, said string, ok bool)
+	// Transpose moves the notes of the lines first to last by semitones,
+	// and gives how many it moved.
+	Transpose(code string, first, last, semitones int) ([]Edit, int, error)
+	// NoteAt is the note written at a column of a line: the parts that
+	// play it, which of each part's notes it is, from 0, and its text.
+	NoteAt(code string, line, col int) (parts []string, index int, text string, ok bool)
+	// NoteCount is how many notes the part plays in one time round.
+	NoteCount(code, part string) int
+	// FreeName is a name no part of the set has: base, or base and a number.
+	FreeName(code, base string) string
+	// ScaleCode and ChordsCode are a new part, called name, that plays a
+	// scale's notes or a run of chords.
+	ScaleCode(name, label string, notes []int) string
+	ChordsCode(name, label string, chords [][]int) string
+}
+
+// HandNote is a note played by hand: when, in beats from the bar the take
+// began on, which, and how hard (1 to 127).
+type HandNote struct {
+	Beat           float64
+	Note, Velocity int
+}
+
+// KeptTake is a take kept in the set: its number, its notes as code (what
+// its language writes them as), what it says of their levels and
+// lengths, and the lines these are on (0: not said).
+type KeptTake struct {
+	N                      int
+	Notes, Vel, Len        string
+	Line, VelLine, LenLine int
+}
+
+// TakeKeeper is a language that writes what is played by hand as a part's
+// notes, and keeps the takes before it in the set.
+type TakeKeeper interface {
+	// TakeLimits are the steps a bar of a take has in 4/4, the most bars a
+	// take has, and the most notes of one step it keeps.
+	TakeLimits() (steps, maxBars, voices int)
+	// TakeBars is how many bars, of bar beats, a take of so many beats is
+	// written as.
+	TakeBars(beats, bar float64) int
+	// TakeCode is the notes as the language writes them, how hard each is
+	// played, and how many notes did not fit.
+	TakeCode(notes []HandNote, bars int, bar float64) (code string, vel []int, lost int)
+	// TakeNotes is how many notes code, a take as TakeCode wrote it, has.
+	TakeNotes(code string) int
+	// KeptTakes are the takes kept for a part, in the order of their
+	// numbers, and the number of the one the part plays now (-1: none).
+	KeptTakes(code, part string) (takes []KeptTake, now int)
+	// AddTake gives the part a new take to play (take, as TakeCode wrote
+	// it), keeping the one it had, and gives the take's number.
+	AddTake(code, part, take string, vel []int, lenSteps float64) ([]Edit, int, error)
+	// UseTake has the part play take n again.
+	UseTake(code, part string, n int) ([]Edit, error)
+}
+
+// PartMover is a language that can take a part out of a set whole, with
+// what it needs, and put one into another set.
+type PartMover interface {
+	// Lift is the part called name with everything it uses, as code that
+	// plays by itself: a preset.
+	Lift(code, part string) (string, bool)
+	// FitIn is preset with its names changed so that none is one into has.
+	FitIn(preset, into string) string
+	// Uses are the other parts the part called name needs.
+	Uses(code, part string) []string
+	// Alone is the code that plays the part called name alone, as now
+	// has it, with the rest as before had them, and what it plays with.
+	Alone(now, before, part string) (code string, with []string, ok bool)
+	// PlugExample is a new part called name that plays a plug-in, or goes
+	// through one.
+	PlugExample(name string, effect bool, plug, preset string) string
+}
+
+// Soloist is a language that can write a set as one of its sections
+// alone, every line keeping its number.
+type Soloist interface {
+	// Apart reports whether each section sounds by itself as it does in
+	// the song.
+	Apart(code string) bool
+	// Only is the set as section i alone; OnlyOf is that with none but
+	// the parts named in mine, and false where they cannot be played
+	// without another.
+	Only(code string, i int) string
+	OnlyOf(code string, i int, mine []string) (string, bool)
 }
 
 // Abler is a language whose abilities are not all the one value: a

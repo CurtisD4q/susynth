@@ -1,6 +1,7 @@
 package langtest
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -8,8 +9,8 @@ import (
 
 // TapsShown is Taps's reader with some of the abilities a language may
 // have beyond reading: it has things to show (lang.Catalog), a preset
-// (lang.Shelf) and effects it names (lang.FXNamer), and no site and no
-// variations. Taps itself has none of them, so that the program is held
+// (lang.Shelf), effects it names (lang.FXNamer) and its parts as steps
+// (lang.Stepper), and no site, no variations and no takes. Taps itself has none of them, so that the program is held
 // to both: a language that has an ability, and one that has not.
 var TapsShown lang.Reader = tapsShown{}
 
@@ -38,3 +39,63 @@ func (tapsShown) Presets() []lang.Entry {
 }
 
 func (tapsShown) FXNames() []string { return strings.Fields("echo reverb") }
+
+// Grid is a part's line as steps: a note's number, x or _ each.
+func (tapsShown) Grid(code, part string) lang.Grid {
+	g := lang.Grid{Part: part, Speed: 1}
+	l, line, err := tapsPart(code, part)
+	if err != nil {
+		g.Why = err.Error()
+		return g
+	}
+	g.Drum = l.drum != ""
+	text := strings.Split(code, "\n")[line-1]
+	at, notes := strings.Index(text, ":")+1, 0
+	for _, w := range l.steps {
+		from := at + strings.Index(text[at:], w)
+		at = from + len(w)
+		c := lang.GridCell{Text: w, Index: -1, Line: line, From: len([]rune(text[:from])), To: len([]rune(text[:at]))}
+		if w != "_" {
+			c.Note, c.Index = 60, notes
+			if n, err := strconv.Atoi(w); err == nil {
+				c.Note = n
+			}
+			notes++
+		}
+		g.Cells = append(g.Cells, c)
+	}
+	return g
+}
+
+func (tapsShown) GridDoubled(g lang.Grid) []string {
+	var out []string
+	for _, c := range g.Cells {
+		out = append(out, c.Text, "_")
+	}
+	return out
+}
+
+func (tapsShown) GridHalved(g lang.Grid) ([]string, bool) {
+	var out []string
+	for i, c := range g.Cells {
+		if i%2 == 1 && c.Text != "_" {
+			return nil, false
+		}
+		if i%2 == 0 {
+			out = append(out, c.Text)
+		}
+	}
+	return out, len(g.Cells)%2 == 0 && len(out) > 0
+}
+
+func (tapsShown) GridNotesBefore(g lang.Grid, i int) (before, all int) {
+	for k, c := range g.Cells {
+		if c.Index >= 0 {
+			all++
+			if k < i {
+				before++
+			}
+		}
+	}
+	return before, all
+}
