@@ -32,6 +32,12 @@ script can make the same change by a message.
 
 **Install:** `curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh` (Linux; there are macOS builds too, which are not tested; [more ways below](#install)).
 
+**Two parts are modules you add.** susynth itself holds Glicol's engine and its nodes, so the set
+below plays as it is. It holds no samples (`sp \808bd`) and no effects of its own (`// keys
+through reverb`): those come with the **Glicol module** and the **Sonic Pi module**, and a set
+that uses either is not played until its module is added. [Add the two modules](#add-the-two-modules)
+says how; it takes a few minutes.
+
 ```
 // bpm 120
 kick: seq 60 60 60 60 >> bd 0.3 >> mul 0.5
@@ -60,7 +66,7 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 * [Use more than one monitor](#use-more-than-one-monitor): Tracks, the piano roll, the Mixer, the log, the MIDI device or a panel in windows of their own
 * [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments, the built-in singer and tone
 * [Play with others](#play-with-others): Link, MIDI out and MIDI learn, live audio input and bounces, OSC and scripts
-* [Modules](#modules): languages as folders you add and remove (kept and checked; not played with yet)
+* [Modules](#modules): what you add to susynth and take away again: Glicol's samples and the effects today ([add the two modules](#add-the-two-modules)), languages later
 * [Glicol here](#glicol-here): the language, what differs from glicol.org, samples
 * [Keys](#keys), and [the mouse](#the-mouse): click, drag to select, the wheel, right-click menus
 * [Reference](#reference): where things are kept, build, tools, libraries, verification status, known gaps
@@ -113,6 +119,13 @@ builds are not tested):
 curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh
 ```
 
+**Until there is a release under the name susynth, this command finds nothing to download.**
+The releases so far (up to 1.5.2) are named susynth-glicol, from before the program was
+renamed, and the installer here looks for susynth. Until then, [build from
+source](#build-from-source). Those older releases have the effects and Glicol's samples built
+in and know no modules; what this page says of modules is true of the source here and of the
+releases to come.
+
 That is all it takes: no Go, no Rust and no source checkout. It takes the newest release
 (while there are only pre-releases, the newest pre-release) and puts `susynth` and its
 helper in `~/.local/bin`. If that folder is not on your PATH, the installer prints the line to
@@ -159,8 +172,10 @@ To **run** a prebuilt binary:
 | Operating system | Yes | Linux (x86-64 or ARM64): where susynth is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
-| Disk space | Yes | About 24 MB for the program (Glicol's samples are built in), plus about 40 MB of cache, made when it is installed: Glicol's engine compiled for this computer. |
+| Disk space | Yes | About 24 MB for the program (Glicol's samples are not in it), plus about 40 MB of cache, made when it is installed: Glicol's engine compiled for this computer. |
 | Rust, a browser, Glicol | No | Glicol's engine is built in. No other music software is needed. |
+| Glicol's samples | To play a set that uses them (`sp \808bd`) | The Glicol module, about 9 MB: [add the two modules](#add-the-two-modules). |
+| Effects (reverb, echo, the filters…) | To play a set that uses them (`// keys through reverb`) | The Sonic Pi module. Linux only, and for now it is built with Go 1.26: [add the two modules](#add-the-two-modules). |
 | Your own samples | Optional | `.wav` or `.flac` files in the samples folder. |
 | Plug-ins | Optional | CLAP plug-ins (Linux, macOS) and VST3 plug-ins (Linux). |
 | MIDI devices | Optional | Linux: a controller in for MIDI learn; a raw device (for example `/dev/snd/midiC1D0`) for MIDI out. |
@@ -187,11 +202,67 @@ make install        # builds, then installs into ~/.local/bin
 
 After `make install` the cloned folder can be deleted.
 
+### Add the two modules
+
+susynth plays Glicol's own nodes with nothing added: the starter set the editor opens with,
+`examples/first.glicol` and `examples/glass_circuit.glicol` all play. Two things it does not
+hold, and takes from a module:
+
+| A set that uses | Needs | Without it |
+|---|---|---|
+| a sample of Glicol's, `sp \808bd` | the [Glicol module](https://github.com/CurtisD4q/susynth-glicol-module) | `\808bd is not found: it is a sample the glicol module brings, and that module is not added` |
+| an effect in a comment line, `// keys through reverb`, or a bus on one | the [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) | `reverb is not found: it is an effect the sonicpi module brings, and that module is not added` |
+
+The set is not played at all until the module is there: it would not sound as it was written.
+
+**The Glicol module** is a folder of files. Nothing in it needs building:
+
+```
+git clone https://github.com/CurtisD4q/susynth-glicol-module
+susynth modules add susynth-glicol-module
+```
+
+**The Sonic Pi module** is a program, and for now you build it: it has no ready-built
+download yet. It needs Go 1.26 or newer and the internet (the build fetches susynth's public
+packages), and runs on Linux only:
+
+```
+git clone https://github.com/CurtisD4q/susynth-sonicpi-module
+cd susynth-sonicpi-module
+./build.sh
+susynth modules add dist/sonicpi
+```
+
+`add` tells you that this module holds a program susynth will run with your rights on this
+computer; it is not shut in as the Glicol module's reader is. Add it only if you trust it.
+
+Then see that both are there:
+
+```
+susynth modules                  # glicol and sonicpi, each checked
+susynth modules check sonicpi    # its 40 effects, by name
+```
+
+After `add`, the folders you cloned can be deleted. `susynth modules remove NAME` takes a
+module away. Both commands end with a line that says susynth "does not play a set in a
+module's language yet": that is about languages, and the samples and effects do play.
+
+Two things to know while a module is missing:
+
+* `susynth check` does not see a missing effect: it says a set is ok when its effect's module
+  is not added. `susynth render` does refuse it, and names the module.
+* For a missing sample, `susynth check` says only that there is no sample of that name. It
+  is `susynth render` that names the Glicol module.
+
 ### Quick start
+
+The editor's starter set and `examples/first.glicol` play with nothing added. A set that uses
+Glicol's samples or an effect needs [the two modules](#add-the-two-modules) first.
 
 ```
 susynth                                  # open the live editor
 susynth examples/first.glicol
+susynth modules                          # the modules you have added: Glicol's samples, the effects
 susynth render -seconds 30 set.glicol    # render a WAV, no sound device needed
 susynth render -stems set.glicol         # ... and a WAV for each chain, lined up
 susynth midi -seconds 30 set.glicol      # export a Standard MIDI File
@@ -247,6 +318,10 @@ through them, and `Esc` goes back to Play.
 
 Press `Alt+Enter`. The kick, hats, bass and lead start together, on the bar. Press `^G` to
 stop everything.
+
+The starter set is made of Glicol's own nodes, so it plays with no module added. Samples
+(step 9) and effects need [the two modules](#add-the-two-modules): add them now if you have
+not, and the rest of this guide plays as written.
 
 While it plays, the code lights up: as each note starts, the `seq` step that played it turns
 amber and bold for a moment, so you can see where each chain is in its bar. A `~m` step
@@ -793,6 +868,9 @@ between computers or sent to someone.
 ![The Sounds page: the presets first, each a whole sound with what it is, then your own presets and Glicol's nodes in groups; under the list, what the preset under the cursor is and how many chains it has](screenshots/sounds.png)
 
 ### 9. Play samples
+
+Glicol's samples come with the Glicol module: [add it](#add-the-two-modules) before this step,
+or the set is not played and susynth says the sample is not found.
 
 `sp` plays a sample on each step of the `seq` before it:
 
