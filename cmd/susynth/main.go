@@ -727,7 +727,7 @@ func render(args []string) int {
 		for _, line := range said {
 			fmt.Fprintln(os.Stderr, "susynth:", line)
 		}
-		fmt.Fprintf(os.Stderr, "susynth: %s was written, and is not the set as it sounds: for a while its sound went by those effects. Render it again.\n", *out)
+		fmt.Fprintf(os.Stderr, "susynth: %s was written, and is not the set as it sounds: its sound went by those effects, for a while or all through. If a helper only stopped, render it again; if an effect is at fault, susynth modules check says more.\n", *out)
 		return 1
 	}
 	if *asJSON {

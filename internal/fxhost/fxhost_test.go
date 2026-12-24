@@ -14,7 +14,7 @@ import (
 	"github.com/CurtisD4q/susynth/kit/fxhelp"
 )
 
-var helperPath string
+var helperPath, badPath string
 
 func TestMain(m *testing.M) {
 	if !Supported() {
@@ -27,6 +27,12 @@ func TestMain(m *testing.M) {
 	helperPath = filepath.Join(dir, "testhelper")
 	if b, err := exec.Command("go", "build", "-o", helperPath, "./testdata/testhelper").CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "building the test helper: %v\n%s", err, b)
+		os.RemoveAll(dir)
+		os.Exit(1)
+	}
+	badPath = filepath.Join(dir, "badhelper")
+	if b, err := exec.Command("go", "build", "-o", badPath, "./testdata/badhelper").CombinedOutput(); err != nil {
+		fmt.Fprintf(os.Stderr, "building the bad helper: %v\n%s", err, b)
 		os.RemoveAll(dir)
 		os.Exit(1)
 	}

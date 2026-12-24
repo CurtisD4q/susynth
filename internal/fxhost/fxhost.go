@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"runtime"
 	"slices"
 	"strings"
@@ -173,7 +174,10 @@ func (host *Host) DefaultMix(name string) float64 {
 func (host *Host) FromHz(string, map[string]float64) {}
 
 // New is the helper's effect called name, or nil where it has none of
-// that name or could not make it.
+// that name or the helper is gone. An effect the helper lists and then
+// does not make is said once, and what is given lets the sound by
+// unchanged: whoever asked holds an effect, and does not ask again for
+// every block.
 func (host *Host) New(name string, sr float64, o map[string]float64) fx.Unit {
 	if !slices.Contains(host.Names(), name) {
 		return nil
@@ -194,13 +198,25 @@ func (host *Host) New(name string, sr float64, o map[string]float64) fx.Unit {
 	}
 	if !u.make() {
 		u.free()
-		return nil
+		if host.gone.Load() {
+			return nil
+		}
+		host.log(true, fmt.Sprintf("%s: %s is one of its effects and it did not make it, and the sound goes by it unchanged", host.cfg.Name, name))
+		return passed{}
 	}
 	// the engine lets an effect go by forgetting it: the helper's half
 	// and the memory go when that is noticed
 	runtime.SetFinalizer(u, (*unit).free)
 	return u
 }
+
+// passed stands for an effect that could not be made: the sound goes by.
+type passed struct{}
+
+func (passed) Process(out, in []float32) { copy(out, in) }
+func (passed) Set(map[string]float64)    {}
+func (passed) SetKey([]float32)          {}
+func (passed) KillDelay() float64        { return 0 }
 
 // unit is one effect in the helper, as the engine holds it.
 type unit struct {
@@ -216,6 +232,7 @@ type unit struct {
 	block uint32
 	gen   uint32
 	lost  bool // the helper has not got it: the sound goes by
+	bad   bool // it gave what is not sound: it is not asked again, even by a helper started again
 	key   []float32
 	freed bool
 }
@@ -284,7 +301,7 @@ func (u *unit) Process(out, in []float32) {
 
 // hand gives the helper one block and waits for its sound.
 func (u *unit) hand(out, in, key []float32) bool {
-	if u.freed {
+	if u.freed || u.bad {
 		return false
 	}
 	if u.gen != u.host.gen.Load() && !u.host.gone.Load() {
@@ -316,6 +333,15 @@ func (u *unit) hand(out, in, key []float32) bool {
 	}
 	if how != fxhelp.OK {
 		return false
+	}
+	// what is not a number is not sound, and would silence whatever it
+	// reached: the block goes by, and the effect is not asked again
+	for _, x := range u.mem.Out[:len(out)] {
+		if x != x || x > math.MaxFloat32 || x < -math.MaxFloat32 {
+			u.bad = true
+			u.host.log(true, fmt.Sprintf("%s: %s gave what is not sound (numbers that are not numbers), and the sound goes by it unchanged from here", u.host.cfg.Name, u.name))
+			return false
+		}
 	}
 	copy(out, u.mem.Out[:len(out)])
 	return true
