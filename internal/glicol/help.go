@@ -67,5 +67,10 @@ func (asLang) Help() []lang.Entry {
 		{Name: "// anything", Desc: "a comment"},
 		{Desc: "Every node is on the Sounds page, with an example: Enter puts it at the end of the set."},
 		{Desc: "The tempo, the output and when changes are heard are on the Settings page."},
+		{Desc: "With OSC in on, another program can move numbers in the code while it plays:"},
+		{Name: "/glicol/amp 0.2", Desc: "sets the first number of ~amp (with ~amp: sig 0.5, the level it gives)"},
+		{Name: "/glicol/f/1/0 900", Desc: "sets number 0 of node 1 of ~f (counted from 0), e.g. lpf's cutoff"},
+		{Desc: "The number lasts until the code sets that node again."},
+		{Desc: "Glicol's own engine plays the code: Rust, compiled to WebAssembly."},
 	}
 }
