@@ -5,8 +5,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/CurtisD4q/susynth/internal/fpu"
 	"github.com/CurtisD4q/susynth/internal/rt"
+	"github.com/CurtisD4q/susynth/kit/fpu"
 )
 
 // The render shares its work out over the machine's processor cores: each
