@@ -21,6 +21,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/score"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // Wire is the form of the questions and answers here. A reader says the
@@ -105,12 +106,17 @@ const (
 // Reply reads them: a set's code in Code, a part's name in Part, any
 // other name in Name, a line and a column in Line and Col, and so on.
 type Question struct {
-	Ask   string      `json:"ask"`
-	Code  string      `json:"code,omitempty"`  // a set; for fit-in, the preset; for take-notes, the take
-	Part  string      `json:"part,omitempty"`  // a part's name
-	Notes *score.Part `json:"notes,omitempty"` // write-part
-	Name  string      `json:"name,omitempty"`  // a sample, an instrument, a new part, the base of a free name
-	Drums bool        `json:"drums,omitempty"` // instrument-example
+	Ask string `json:"ask"`
+	// Effects are the effects the program has to name, its own and those
+	// its modules bring, where it has said (songmodel.EffectNames): a
+	// reader that tells an effect from a plug-in by its name reads with
+	// them, as it would compiled into the program.
+	Effects []string    `json:"effects,omitempty"`
+	Code    string      `json:"code,omitempty"`  // a set; for fit-in, the preset; for take-notes, the take
+	Part    string      `json:"part,omitempty"`  // a part's name
+	Notes   *score.Part `json:"notes,omitempty"` // write-part
+	Name    string      `json:"name,omitempty"`  // a sample, an instrument, a new part, the base of a free name
+	Drums   bool        `json:"drums,omitempty"` // instrument-example
 
 	Line   int             `json:"line,omitempty"`
 	Col    int             `json:"col,omitempty"`
@@ -173,6 +179,10 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	var ask Question
 	if err := json.Unmarshal(q, &ask); err != nil {
 		return fail("the question is not read: " + err.Error())
+	}
+	if ask.Effects != nil {
+		names := ask.Effects
+		songmodel.EffectNames = func() []string { return names }
 	}
 	checker, checks := r.(lang.Checker)
 	writer, writes := r.(lang.PartWriter)

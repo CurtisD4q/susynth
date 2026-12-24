@@ -33,6 +33,7 @@ import (
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/modwire"
 	"github.com/CurtisD4q/susynth/kit/score"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // Options are what a reader is opened with.
@@ -197,6 +198,12 @@ func (r *Reader) Close() error {
 // what is not an answer, is closed: what state it is in is not known.
 func (r *Reader) ask(q modwire.Question) (modwire.Answer, error) {
 	var a modwire.Answer
+	if songmodel.EffectNames != nil { // the reader reads with the effects the program has
+		q.Effects = songmodel.EffectNames()
+		if q.Effects == nil {
+			q.Effects = []string{}
+		}
+	}
 	b, err := json.Marshal(q)
 	if err != nil {
 		return a, err
