@@ -147,7 +147,8 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 		s.TopInfo = a.pageInfo // on the page's band: the bottom band keeps the set
 		list := a.sounds()
 		var sections []mint.Section
-		for _, g := range soundGroups {
+		groups := a.soundGroups(list)
+		for _, g := range groups {
 			var rows []mint.Row
 			for _, it := range list {
 				if it.group != g.name {
@@ -162,7 +163,7 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 				}))
 			}
 			if len(rows) == 0 && g.name == groupOwnPresets {
-				rows = append(rows, mint.Note("none yet — Alt+Z in the code saves the cursor's chain as one"))
+				rows = append(rows, mint.Note("none yet — Alt+Z in the code saves the cursor's "+a.partWord()+" as one"))
 			} else if len(rows) == 0 {
 				rows = append(rows, mint.Note("none loaded — put .wav files in "+paths.SamplesDir()))
 			}
@@ -170,7 +171,7 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 		}
 		s.Sections = sections
 		s.Refresh = func(s *mint.Screen) {
-			line, how := blurbOf(soundGroups[0].name), "Enter or ←→ opens and folds this group"
+			line, how := groups[0].blurb, "Enter or ←→ opens and folds this group"
 			if it, ok := a.selectedSound(s); ok {
 				line, how = "try it: "+strings.ReplaceAll(it.example, "\n", " ⏎ "), "Enter plays a preview · i inserts this line into your set"
 				if it.preset {
@@ -180,7 +181,7 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 					}
 				}
 			} else if sel, ok := s.Selected(); ok {
-				if b := blurbOf(strings.TrimSpace(strings.TrimLeft(sel.Label, "▾▸ "))); b != "" {
+				if b := a.blurbOf(strings.TrimSpace(strings.TrimLeft(sel.Label, "▾▸ "))); b != "" {
 					line = b
 				}
 			}

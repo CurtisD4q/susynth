@@ -324,7 +324,7 @@ func describe(d lang.Description, m modules.Manifest) (lang.Description, error) 
 		return d, errors.New("its word for where notes are written is not a plain word")
 	case !(d.MinTempo > 0 && d.MaxTempo >= d.MinTempo && d.MaxTempo <= 100000):
 		return d, errors.New("the tempos it plays are not a range")
-	case len(d.Words) > 5000 || len(d.Cannot) > 200 || len(d.Versions) > 200:
+	case len(d.Words) > 5000 || len(d.Cannot) > 200 || len(d.Versions) > 200 || len(d.Groups) > 200:
 		return d, errors.New("it says more of itself than is read")
 	}
 	for _, e := range d.Extensions {
@@ -340,6 +340,9 @@ func describe(d lang.Description, m modules.Manifest) (lang.Description, error) 
 	}
 	for i := range d.Cannot {
 		d.Cannot[i] = plainText(d.Cannot[i])
+	}
+	for i, g := range d.Groups {
+		d.Groups[i] = lang.Group{Name: plainText(g.Name), About: plainText(g.About)}
 	}
 	for i, w := range d.Words {
 		d.Words[i] = lang.Word{Text: plainText(w.Text), Group: plainText(w.Group), About: plainText(w.About)}

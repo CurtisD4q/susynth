@@ -88,7 +88,7 @@ func TestSoundsGroupHeadingIsDescribed(t *testing.T) {
 	}
 	downTo(t, a, draw, "sin")
 	down(a, draw, synths) // past the group's sounds, onto the next heading
-	if got := draw(); !strings.Contains(got, blurbOf("Sequences")) {
+	if got := draw(); !strings.Contains(got, a.blurbOf("Sequences")) {
 		t.Fatalf("the Sequences heading is not described:\n%s", got)
 	}
 }
