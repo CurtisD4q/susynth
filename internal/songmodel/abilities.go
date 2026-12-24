@@ -163,3 +163,12 @@ type Soloist interface {
 	Only(s *Set, i int) string
 	OnlyOf(s *Set, i int, mine map[string]bool) (string, bool)
 }
+
+// Starter is a language that comes with sets to start from: its
+// templates. StartersVersion counts up when they change, so that a sets
+// folder is given the new ones once; InstallStarters writes into dir those
+// it does not have, and gives the names of the ones it added.
+type Starter interface {
+	StartersVersion() int
+	InstallStarters(dir string) (added []string, err error)
+}

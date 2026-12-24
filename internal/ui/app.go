@@ -38,9 +38,9 @@ import (
 	"github.com/susynth/susynth-glicol/internal/osc"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plughost"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/songstate"
 	"github.com/susynth/susynth-glicol/internal/soundfile"
-	"github.com/susynth/susynth-glicol/internal/templates"
 )
 
 // Options come from the command line.
@@ -301,15 +301,16 @@ func newApp(cfg config.Config) *App {
 // each of a few kinds to play, read and change. Ones deleted or changed
 // later stay as they were left.
 func (a *App) addTemplates() {
-	if a.cfg.Templates >= templates.Version {
+	starter, ok := a.language().(songmodel.Starter)
+	if !ok || a.cfg.Templates >= starter.StartersVersion() {
 		return
 	}
-	added, err := templates.Install(paths.SetsDir())
+	added, err := starter.InstallStarters(paths.SetsDir())
 	if err != nil {
 		a.say("the template sets were not added: "+err.Error(), true)
 		return
 	}
-	a.cfg.Templates = templates.Version
+	a.cfg.Templates = starter.StartersVersion()
 	_ = a.cfg.Save()
 	if len(added) > 0 {
 		a.say(fmt.Sprintf("%d template sets are in your sets folder: ^O opens one (template-house, …), and the Sets page lists them", len(added)), false)
