@@ -185,7 +185,7 @@ func TestTheEngineOfAnAddedModulePlays(t *testing.T) {
 	if _, err := samplesOf(t, code); err == nil || !strings.Contains(err.Error(), "no glicol module has been added") {
 		t.Errorf("with no module added: %v", err)
 	}
-	m, err := glicolmodule.Write(filepath.Join(modules.Dir(), glicolmodule.Name), "0.0.1", []byte("a reader, not run"))
+	m, err := glicolmodule.Write(filepath.Join(modules.Dir(), glicolmodule.Name), "0.0.1", []byte("\x00asm: a reader, not run"))
 	if err != nil {
 		t.Fatal(err)
 	}

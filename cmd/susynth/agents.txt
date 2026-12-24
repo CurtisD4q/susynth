@@ -1,4 +1,4 @@
-FOR AN AGENT MAKING MUSIC WITH SUSYNTH-GLICOL
+FOR AN AGENT MAKING MUSIC WITH SUSYNTH
 Read this once before you begin. It says what the tools do, how to work with them
 turn by turn, what trips agents up, and what tends to work in each style. The song
 is yours. Nothing here is a template, and there is no example song to copy.

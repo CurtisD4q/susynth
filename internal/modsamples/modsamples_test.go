@@ -36,7 +36,7 @@ func module(t *testing.T, name string, zipped []byte, sum string) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), name)
 	os.Mkdir(dir, 0o755)
-	os.WriteFile(filepath.Join(dir, "reader.wasm"), []byte("R"), 0o644)
+	os.WriteFile(filepath.Join(dir, "reader.wasm"), []byte("\x00asmR"), 0o644)
 	os.WriteFile(filepath.Join(dir, "samples.zip"), zipped, 0o644)
 	if sum == "" {
 		h := sha256.Sum256(zipped)
