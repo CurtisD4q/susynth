@@ -113,3 +113,12 @@ func (tapsShown) Example(kind, name string) string {
 	}
 	return ""
 }
+
+// Help is Taps's part of the help page: a heading and two lines.
+func (tapsShown) Help() []lang.Entry {
+	return []lang.Entry{
+		{Group: "THE LANGUAGE  (taps)"},
+		{Name: "lead: 60 _ 64 67", Desc: "a line: a name, a colon, then a step for each part of the bar"},
+		{Desc: "A name that ends in ! is a drum, and x strikes it."},
+	}
+}

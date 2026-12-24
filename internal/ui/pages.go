@@ -483,7 +483,7 @@ func (a *App) pageKey(k key) {
 	case pageTracks:
 		a.tracksKeyOn(k, true)
 	case pageHelp:
-		a.ps.top = moveSel(a.ps.top, len(helpLines), k)
+		a.ps.top = moveSel(a.ps.top, len(a.helpPage()), k)
 	case pagePerform:
 		if a.ps.sel < 0 { // the cursor is on Now or Next
 			if isRune('d') || isRune('[') || isRune(']') {
@@ -519,6 +519,33 @@ type helpLine struct {
 	head bool
 	key  string
 	text string
+	lang bool // where the set's language puts its own lines
+}
+
+// helpPage is the help page's lines for the set's language: the
+// program's own, with the language's part (lang.Helper) where it goes. A
+// language that says nothing of itself has no part there.
+func (a *App) helpPage() []helpLine {
+	out := make([]helpLine, 0, len(helpLines)+64)
+	for _, l := range helpLines {
+		if !l.lang {
+			out = append(out, l)
+			continue
+		}
+		h, ok := lang.As[lang.Helper](a.language())
+		if !ok {
+			continue
+		}
+		for _, e := range h.Help() {
+			switch {
+			case e.Name == "" && e.Desc == "" && e.Group != "":
+				out = append(out, helpLine{head: true, text: e.Group})
+			default:
+				out = append(out, helpLine{key: e.Name, text: e.Desc})
+			}
+		}
+	}
+	return out
 }
 
 var helpLines = []helpLine{
@@ -601,65 +628,8 @@ var helpLines = []helpLine{
 	{key: "^K", text: "delete the current line"},
 	{text: "Copies also go to the system clipboard in terminals that support it (OSC 52)."},
 	{text: ""},
-	{head: true, text: "THE LANGUAGE  (Glicol 0.13.4)"},
-	{key: "bass: saw 55 >> mul 0.2", text: "a chain: a name, a colon, then nodes joined by >>; each chain with a plain name is a track"},
-	{key: "  >> lpf 400.0 1.0", text: "a chain can go on over several lines: start the next with >>"},
-	{key: "~lfo: sin 0.5", text: "a name with ~ is not heard by itself: other chains use it (mul ~lfo)"},
-	{key: "seq 60 _ 67 _", text: "one bar of steps: MIDI notes (60 is middle C), _ a rest; _60 shares a step out"},
-	{key: "  >> sawsynth 0.01 0.2", text: "after a seq, a note for each step (squsynth, trisynth); bd sn hh are drums"},
-	{key: "seq ~a ~a _ ~a", text: "~a with one letter is a note another chain picks: ~a: choose 60 63 67"},
-	{key: "speed 2.0 >> seq …", text: "a seq twice as fast"},
-	{key: "sin 440  saw  squ  tri", text: "oscillators: the number is the pitch in Hz, or a ~chain"},
-	{key: "noise 42  imp 4", text: "noise (with a seed) and clicks a second"},
-	{key: "lpf 800.0 1.0  hpf", text: "filters: cutoff in Hz (or a ~chain), then Q"},
-	{key: "plate 0.3", text: "reverb; delayms 375 delays a chain, for echoes mixed in with mix ~a ~b"},
-	{key: "seq 60 _ 60 >> sp \\808bd", text: "a sample for each step: Glicol's samples (\\808bd, \\guitar…; \\808hh plays \\808ch), or \\bank (\\bank_2 its third file) from your samples folder"},
-	{key: "mul  add  sig  pan ~p", text: "levels and ranges; pan takes a number (pan 0.3) or a ~chain"},
-	{key: "// lead plays Surge XT", text: "the chain's notes play a plug-in instrument in place of Glicol's synth (whose attack and decay say how long each is held); Glicol's sound stands in while it loads"},
-	{key: "// move 2 level bass 0.5 over 1", text: "a move Alt+w wrote: at beat 2 of the run, the bass's fader glides to 50% in a beat (also filter, mute, mixer, set)"},
-	{key: "// set \"Surge XT\" \"Cutoff\" 0.4", text: "set a plug-in's control as the set runs (i on a control writes it); a knob turned since stays until the number changes"},
-	{key: "// keys plays sfz piano", text: "the chain's notes play an SFZ instrument on the built-in player: one installed (susynth instruments install piano) or an .sfz file"},
-	{key: "// lead through Valhalla Room", text: "the chain's sound goes through an effect plug-in; more lines, more effects, in order · add preset NAME to load one of its presets"},
-	{key: "// keys through reverb room 0.8", text: "the chain's sound goes through one of the built-in effects (the Sounds page lists them), with its options as words and numbers: times in beats, frequencies in Hz"},
-	{key: "// bus space reverb room 0.9", text: "a bus: an effect chains share, on a track of its own (// bus hall through NAME for a plug-in)"},
-	{key: "// keys sends 0.3 to space", text: "30% of the chain's sound, as its fader leaves it, also goes to the bus"},
-	{key: "// pad ducks under kick 0.7", text: "the pad is turned down (by 70% at most) each time the kick plays; release 0.3 says how fast it comes back"},
-	{key: "sidechain kick", text: "on a compressor (built in, or a plug-in with a sidechain input): it listens to the kick in place of its own input"},
-	{key: "o: ~input >> lpf 800.0 1.0", text: "live input (turn on Audio input in Settings): a microphone or a guitar through Glicol"},
-	{key: "// record \\riff 8 beats from lead", text: "a bounce: record the chain's own sound, as Glicol makes it, into a sample for sp to play, chop and pitch; no input is needed"},
-	{key: "// title Night Drive", text: "what the set is called, with // artist and // album: the tags of an exported FLAC or MP3"},
-	{key: "// move 16 snapshot chorus", text: "go to a mix kept by name, at a beat: on the Mixer k keeps the mix as it stands under a name, and g goes back to one (g then -name forgets it); saved with the song by ^S"},
-	{key: "// record \\take 4 beats", text: "record 4 beats of live input from the next bar (Audio input on); sp \\take plays it, silence until it is whole"},
-	{key: "// fit \\guitar 4 beats", text: "the sample stretched to 4 beats at the tempo, keeping its pitch (add tones for a melody); made again when the tempo changes"},
-	{key: "// fit \\take to 16ths", text: "each hit of a recording moved to the nearest 16th (4ths, 8ths, 32nds, triplets), or part of the way with at 60%; for another sample, say its beats too: 4 beats to 16ths"},
-	{key: "// chop plays slices of \\take", text: "the chain's notes play the sample's slices, one for each hit, from 60 up, in any order; 8 slices of cuts it in equal parts"},
-	{key: "// midi cc 74 sets ~cut 200 4000", text: "a knob on the MIDI input moves a number in the code (also: // midi note 36 next section · toggles CHAIN · hold)"},
-	{key: "// link bpm 128", text: "the Link session's tempo for everyone, when the set runs; // bpm link: the set plays at the session's tempo"},
-	{key: "// section verse 8 bars: drums bass", text: "a song: its sections play in turn, each with the chains it names (all: every one), the rest silent; // song repeat goes round again"},
-	{key: "// time 3/4", text: "the set's time signature (4/4 if none): a seq, a section and the chords go by bars of that many beats"},
-	{key: "// chords Gm Eb Cm D", text: "the set's chords, a bar each ([Gm F] shares one, Gm*2 lasts two), for the parts that follow them; // chorus chords Bb F is a section's own"},
-	{key: "// bass follows roots", text: "the chain's rhythm on each chord's root; follows chords plays the whole chord, follows tones the nearest of its notes"},
-	{key: "// keys arp up 16ths 2 octaves", text: "the chords a note at a time: up, down or updown, in 4ths, 8ths, 16ths, 32nds or triplets, or the chain's own rhythm"},
-	{key: "// drummer drill, busy 0.6, fill every 8", text: "a part for every chain named as a drum (kick, snare, clap, hat, openhat, perc; drums for a kit an instrument plays): afrobeats, boombap, dnb, drill, funk, garage, halftime, house, lofi, reggaeton, rock, techno or trap; // chorus drummer trap is a section's own"},
-	{key: "// bass slide 0.1", text: "each note glides from the one before, in a tenth of a beat; notes 2 5 names some, bars 3 to 4 a region, in chorus a section (Alt+G writes it for the notes selected)"},
-	{key: "// pad strum 20ms", text: "a chord's notes one after another: up, down or alternate"},
-	{key: "// lead in chorus: hook, up 12, double speed", text: "what a chain plays in a section (or in all): a pattern (// pattern hook 2 bars: 67 _ 70 _), notes, or its own, moved up or down and faster or slower; from bar 5 has it come in there, and stop 2 beats early rests it before the section ends"},
-	{key: "// midi notes play keys", text: "the notes played on the MIDI device (Alt+K), or a controller, are the chain's, up to four at once: on Glicol's own synth, drum or sp, through the chain's effects, or on the plug-in or sfz instrument the chain plays"},
-	{key: "// midi cc 20 level drums", text: "a fader is a chain's level (100 is the chain as it is), or with filter in place of level its filter (127 is open); the device's faders are cc 20 to 27, its pads notes 36 to 43"},
-	{key: "// chorus tempo 132", text: "a section's own tempo, under its // section line: it begins on the section's bar line, to the sample, and the next section is back at the set's (or its own). Glicol begins its bar afresh there, so a slow sin starts again and an echo inside a chain is cut; the built-in effects and buses ring on"},
-	{key: "// chorus key +3", text: "a section's own key: every note of a seq or a choose is moved that many semitones while it plays (-24 to +24); drums and samples stay as they are"},
-	{key: "// verse level -6 dB", text: "a section's own level: every chain in it is that much quieter or louder while it plays (-40 to +12 dB), from its bar line on; a chain's own level is a number with no dB, // bass level 0.8"},
-	{key: "// swing 58", text: "every second eighth note is played late: 50 is straight, 66 a triplet shuffle, 75 the most. // swing 58 16 swings the sixteenths; // hat swing 66 is one chain's own. The code keeps its straight steps, and Glicol is given the swung ones"},
-	{key: "// humanise 8", text: "each note is up to 8 ms early or late, the same every time round, so a take is the same twice; // humanise 8 level 20 also plays notes up to 20 % quieter; // hat humanise 5 is one chain's own"},
-	{key: "// lead vel 100 - 60", text: "how hard each note of the chain's seq is played, one number a note in order (1-127, - is as it is), round again when the notes are more"},
-	{key: "// lead len 0.5 - 2", text: "how long each note is held, in steps of the seq: 0.5 is cut to half a step, 2 rings over the next. A plug-in or sampled instrument is given it as the key held; Glicol's own synths are faded at its end"},
-	{key: "// master -14 lufs", text: "the loudness the song is exported at (Alt+X, render): -14 is what music is streamed at, -9 a loud master, -23 television; peak -1 after it is the highest the sound may go. Live, the Mixer shows the last three seconds' loudness"},
-	{key: "// bpm 140", text: "the tempo, in a comment of its own (Glicol has no word for it); 120 if none"},
-	{key: "// glicol: fixed", text: "hpf and lpf filter as Glicol fixed them in December 2026; without it, as every release does (hpf lets the bass through, and louder), so older code sounds as it did. It also puts sawsynth, squsynth and trisynth in tune: without it they play 147 cents sharp, as released"},
-	{key: "// glicol: 0.13.5", text: "Glicol 0.13.5's own engine plays the set, as that release sounds (an enveloped sound is on the left alone), where 0.13.4, the release glicol.org runs, plays every other set"},
-	{key: "// anything", text: "a comment"},
-	{text: "Every node is on the Sounds page, with an example: Enter puts it at the end of the set."},
-	{text: "The tempo, the output and when changes are heard are on the Settings page."},
+	// the set's language says its own part of the page here (langHelp)
+	{lang: true},
 	{text: ""},
 	{head: true, text: "PLAYING WITH OTHERS  (Link: Ableton Live, Bitwig, Sonic Pi, phone apps)"},
 	{text: "Turn on Link in Settings. Everyone on your network who has Link on shares one tempo,"},

@@ -197,7 +197,7 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 		if a.version != "" {
 			rows = append(rows, mint.Note("susynth "+a.version), mint.Spacer())
 		}
-		for _, l := range helpLines {
+		for _, l := range a.helpPage() {
 			switch {
 			case l.head:
 				rows = append(rows, mint.Heading(l.text))
