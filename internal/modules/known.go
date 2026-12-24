@@ -1,0 +1,38 @@
+package modules
+
+import "slices"
+
+// Known is a module susynth knows of without having it: what it is
+// called, what it brings, and where it is. It is for telling a person
+// what to add when a set asks for something that is not here; nothing is
+// fetched by it.
+type Known struct {
+	Name       string
+	Kind       string
+	Effects    []string // the effects it brings, sorted
+	Extensions []string // the file endings of the language it brings
+	Source     string
+}
+
+// known are the modules made beside susynth.
+var known = []Known{
+	{
+		Name: "glicol", Kind: KindLanguage, Extensions: []string{".glicol"},
+		Source: "https://github.com/CurtisD4q/susynth-glicol-module",
+	},
+	{
+		Name: "sonicpi", Kind: KindEffects,
+		Effects: []string{"autotuner", "band_eq", "bitcrusher", "bpf", "compressor", "distortion", "echo", "eq", "filter", "flanger", "gverb", "hpf", "ixi_techno", "krush", "level", "lpf", "mono", "nbpf", "nhpf", "nlpf", "normaliser", "nrbpf", "nrhpf", "nrlpf", "octaver", "pan", "panslicer", "ping_pong", "pitch_shift", "rbpf", "reverb", "rhpf", "ring_mod", "rlpf", "slicer", "tanh", "tremolo", "vowel", "whammy", "wobble"},
+		Source:  "https://github.com/CurtisD4q/susynth-sonicpi-module",
+	},
+}
+
+// BringsEffect is the known module that brings the effect called name.
+func BringsEffect(name string) (Known, bool) {
+	for _, k := range known {
+		if slices.Contains(k.Effects, name) {
+			return k, true
+		}
+	}
+	return Known{}, false
+}

@@ -1,0 +1,57 @@
+package live
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/fx"
+)
+
+// A set that asks for an effect no added module brings is not played, and
+// is told what was not found and which module brings it; with the effect
+// there, it plays.
+func TestASetThatNeedsWhatIsNotHereIsNotPlayed(t *testing.T) {
+	const set = "// bpm 120\n// lead through reverb room 0.8\n// bus space echo phase 0.25\n// pad sends 0.3 to space\nlead: seq 60 _ 67 _ >> sawsynth 0.01 0.2 >> mul 0.3\npad: seq 48 >> sawsynth 0.1 0.5 >> mul 0.1\n"
+	if got := Missing(set); len(got) != 0 {
+		t.Fatalf("with the effects here: %+v", got)
+	}
+	// a susynth with no effects but its own routing, as one is with no
+	// effects module added
+	old := engine.UseEffects(fx.Join(synth.Routing{}))
+	oldNames := songmodel.EffectNames
+	songmodel.EffectNames = engine.EffectNames
+	t.Cleanup(func() { engine.UseEffects(old); songmodel.EffectNames = oldNames })
+
+	got := Missing(set)
+	if len(got) != 2 || got[0].Line != 2 || got[1].Line != 3 ||
+		!strings.Contains(got[0].Text, "reverb is not found: it is an effect the sonicpi module brings") ||
+		!strings.Contains(got[1].Text, "echo is not found") || !strings.Contains(got[0].Text, "susynth-sonicpi-module") {
+		t.Fatalf("missing: %+v", got)
+	}
+	// a plug-in is not an effect a module brings, and neither is a set with none
+	if got := Missing("// lead through sfizz\nlead: seq 60 >> sawsynth 0.01 0.2\n"); len(got) != 0 {
+		t.Errorf("a plug-in: %+v", got)
+	}
+	var out int
+	notes, err := Render(engine.New(), t.TempDir(), set, 1, func(b []float32) error { out += len(b); return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := 0
+	for _, n := range notes {
+		if n.Kind == "err" && strings.Contains(n.Text, "is not found") {
+			said++
+		}
+	}
+	if out != 0 || said != 2 {
+		t.Errorf("rendered %d samples, said %d times: %+v", out, said, notes)
+	}
+	// the same set with nothing asked for that is missing plays
+	notes, err = Render(engine.New(), t.TempDir(), "// bpm 120\nlead: seq 60 _ 67 _ >> sawsynth 0.01 0.2 >> mul 0.3\n", 1, func(b []float32) error { out += len(b); return nil })
+	if err != nil || out == 0 {
+		t.Errorf("a set that needs nothing: %d samples, %v, %+v", out, err, notes)
+	}
+}
