@@ -14,6 +14,11 @@ import (
 // has been added: a set that lacks something is then told so first.
 var NoModules func() bool
 
+// EffectNotes, where the program sets it, gives what has been said of the
+// modules' effects since it was last asked: a helper that stopped, one
+// that was started again. The sequencer passes each on as a warning.
+var EffectNotes func() []string
+
 // Missing is what a set asks for that is not here: an effect or a sample
 // that a module brings, where no module that has been added brings it. Each is a
 // mistake on its line that says what was not found and what to add. A set

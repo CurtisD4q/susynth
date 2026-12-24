@@ -140,7 +140,7 @@ func (a *App) panelDo(parts, args []string, text string) (why string) {
 			a.smpFit(row, &f, text)
 		case "slices":
 			if !set.Hears(text) {
-				return "there is no chain called " + text
+				return a.w("there is no {part} called ") + text
 			}
 			a.sliceFor(text, name)
 		default:
@@ -153,7 +153,7 @@ func (a *App) panelDo(parts, args []string, text string) (why string) {
 	}
 	name := parts[1]
 	if !set.Hears(name) {
-		return "there is no chain called " + name
+		return a.w("there is no {part} called ") + name
 	}
 	l := set.Look(name)
 	switch parts[2] {
@@ -200,7 +200,7 @@ func (a *App) panelDo(parts, args []string, text string) (why string) {
 			amount = v
 		}
 		if !set.Hears(args[0]) || args[0] == name || amount <= 0 || amount > 1 {
-			return "a duck is another chain, and an amount up to 1"
+			return a.w("a duck is another {part}, and an amount up to 1")
 		}
 		a.cpSetDuck(l, args[0], amount)
 	case "arp", "follows":
@@ -251,7 +251,7 @@ func (a *App) panelDo(parts, args []string, text string) (why string) {
 			return fmt.Sprintf("step %d of %s is several notes: change it in the code", int(n), name)
 		}
 	default:
-		return "a chain takes gain, plays, through, bypass, send, duck, arp, strum, follows, slide and step"
+		return a.w("a {part} takes gain, plays, through, bypass, send, duck, arp, strum, follows, slide and step")
 	}
 	return ""
 }

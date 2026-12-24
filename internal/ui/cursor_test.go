@@ -106,7 +106,7 @@ func TestSettingsHintFollowsTheCursor(t *testing.T) {
 	a, draw := shownApp(t, pageSettings)
 	for _, i := range shownSettings() {
 		got := draw()
-		if want := strings.Fields(settingRows[i].hint)[0:3]; !strings.Contains(got, strings.Join(want, " ")) {
+		if want := strings.Fields(a.w(settingRows[i].hint))[0:3]; !strings.Contains(got, strings.Join(want, " ")) {
 			t.Fatalf("row %d (%s) shows another hint:\n%s", i, settingRows[i].label, got)
 		}
 		down(a, draw, 1)

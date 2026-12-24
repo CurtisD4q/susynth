@@ -108,6 +108,13 @@ type served struct {
 
 // run does an effect's jobs, one after another, until it is freed.
 func (s *served) run(src fx.Source) {
+	// An effect that could not begin (nowhere to answer) still takes what
+	// it is sent, to the end: were its jobs left, the sixty-fifth would
+	// stop the helper reading, and every other effect with it.
+	defer func() {
+		for range s.jobs {
+		}
+	}()
 	// as susynth's own render threads do: numbers too small to matter are
 	// zero here, so that an effect's tail costs no more than its sound and
 	// is, to the bit, what it was when the effect was compiled into susynth
