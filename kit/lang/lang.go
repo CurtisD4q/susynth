@@ -79,6 +79,10 @@ type Description struct {
 	// NotesWord is what it calls the place a part's notes are written
 	// (seq), when it has a word for one. None: the program says "notes".
 	NotesWord string
+	// Groups are the groups its own sounds are listed in (Word.Group, a
+	// Catalog's Entry.Group), in the order to show them, each with a line
+	// about it. A group it does not name is shown after these, with none.
+	Groups []Group
 	// MinTempo and MaxTempo are the tempos it can play, in beats a minute.
 	MinTempo, MaxTempo float64
 	Words              []Word   // what the editor completes and explains
@@ -92,6 +96,9 @@ func (d Description) Titled() string {
 	}
 	return d.Name
 }
+
+// Group is a group of a language's sounds, and a line about it.
+type Group struct{ Name, About string }
 
 // Word is a word of the language: what is typed, the group the Sounds page
 // lists it in, and a line about it.
