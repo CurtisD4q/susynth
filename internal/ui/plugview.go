@@ -47,7 +47,7 @@ func (a *App) drawPlugView(f *frame, st *plugViewState, w, h int, m *viewMsg) {
 			}
 		}
 		if !played {
-			f.text(0, 1, "no chain plays it now", th.Muted, w)
+			f.text(0, 1, a.w("no {part} plays it now"), th.Muted, w)
 		}
 		rows := h - 2
 		if st.typing != nil {

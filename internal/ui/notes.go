@@ -68,7 +68,7 @@ func (a *App) writeChord(text string) {
 	}
 	a.rewrite("", r)
 	a.gotoPage(pagePlay)
-	a.say(fmt.Sprintf("%s is at the end of the set, as the chain %s — Alt+Enter plays it, Alt+e that chain alone", label, name), false)
+	a.say(fmt.Sprintf(a.w("%s is at the end of the set, as the {part} %s — Alt+Enter plays it, Alt+e that {part} alone"), label, name), false)
 }
 
 // transpose (Alt+U, Alt+D) moves the notes of the selected lines' chains,

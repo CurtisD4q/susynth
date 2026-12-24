@@ -157,7 +157,7 @@ func (a *App) plugScreen(s *mint.Screen) {
 				a.openPlug(c, ps[i].Name)
 			}
 		},
-		Empty: "the set plays no plug-in yet — Enter on one below puts it on a chain",
+		Empty: a.w("the set plays no plug-in yet — Enter on one below puts it on a {part}"),
 	})
 	installed := mint.Table(mint.TableOpts{
 		ID:      "pluginst",
@@ -189,7 +189,7 @@ func (a *App) plugScreen(s *mint.Screen) {
 	}
 	s.Refresh = func(s *mint.Screen) {
 		a.syncSel(s)
-		line := "Enter puts it on a chain · → its controls · p plays a note · / searches · r looks for plug-ins again"
+		line := a.w("Enter puts it on a {part} · → its controls · p plays a note · / searches · r looks for plug-ins again")
 		switch a.ps.table {
 		case "plugset":
 			if ps := a.plugSetRows(); a.ps.sel >= 0 && a.ps.sel < len(ps) {
@@ -206,7 +206,7 @@ func (a *App) plugScreen(s *mint.Screen) {
 		case "pluginst":
 			if list := a.plugInstalled(); a.ps.sel >= 0 && a.ps.sel < len(list) {
 				i := list[a.ps.sel]
-				line = fmt.Sprintf("%s %s, %s, in %s · Enter puts it on a chain · → its controls · p plays a note",
+				line = fmt.Sprintf(a.w("%s %s, %s, in %s · Enter puts it on a {part} · → its controls · p plays a note"),
 					strings.ToUpper(i.Format), strings.ToLower(kindWord(i.Kind)), i.Vendor, filepath.Dir(i.Path))
 			}
 		}
@@ -448,7 +448,7 @@ func (a *App) selectedPlug() (name string, inSet bool, ok bool) {
 // auditionPlug plays a note on a plug-in, loading it first if need be.
 func (a *App) auditionPlug(name string) {
 	if a.plugIsEffect(name) {
-		a.say(name+" is an effect: it makes no sound of its own — Enter puts a chain through it", false)
+		a.say(name+a.w(" is an effect: it makes no sound of its own — Enter puts a {part} through it"), false)
 		return
 	}
 	a.wantPlug(name)
@@ -556,7 +556,7 @@ func (a *App) plugKey(k key) {
 	case isRune('w') && inSet:
 		a.openPlugView(name)
 	case isRune('w'):
-		a.say("w opens a plug-in the set plays (the list above): Enter puts this one on a chain first", false)
+		a.say(a.w("w opens a plug-in the set plays (the list above): Enter puts this one on a {part} first"), false)
 	case isRune('p'):
 		a.auditionPlug(name)
 	case isRune('i'):
@@ -568,7 +568,7 @@ func (a *App) plugKey(k key) {
 		if a.plugs.ReloadPreset(name) {
 			a.say("loading "+name+"'s preset again", false)
 		} else {
-			a.say(name+" has no preset: a comment such as // lead plays "+name+" preset file.vstpreset gives it one", false)
+			a.say(name+a.w(" has no preset: a comment such as {//} lead plays ")+name+" preset file.vstpreset gives it one", false)
 		}
 	case isRune('x'), isRune('l'):
 		a.say("that is for a plug-in the set is playing (the list above)", false)

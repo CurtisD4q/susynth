@@ -58,7 +58,7 @@ type cpRow struct {
 	label string
 }
 
-const chainHints = "↑↓ row  ←→ change  ⏎ choose or type  ␣ bypass  x take out  < > order  [ ] chain  u mute  s solo  Esc back"
+const chainHints = "↑↓ row  ←→ change  ⏎ choose or type  ␣ bypass  x take out  < > order  [ ] {part}  u mute  s solo  Esc back"
 
 var (
 	arpWays  = []string{"", "up", "down", "updown"}
@@ -80,10 +80,10 @@ func (a *App) showChain() {
 	name := a.cpChain(set) // the cursor's, before the panel has the keys
 	a.tp.focus = true
 	if name == "" {
-		a.say("the chain panel: this set has no chain that is heard yet", false)
+		a.say(a.w("the {part} panel: this set has no {part} that is heard yet"), false)
 		return
 	}
-	a.say("the chain panel has the keys: "+name+" · [ ] another chain · Esc gives them back", false)
+	a.say(a.w("the {part} panel has the keys: ")+name+a.w(" · [ ] another {part} · Esc gives them back"), false)
 }
 
 // cpChain is the chain the panel shows: the one the cursor went into
@@ -128,7 +128,7 @@ func (a *App) chainLine() string {
 	set := a.song()
 	name := a.cpChain(set)
 	if name == "" {
-		return "no chain is heard yet"
+		return a.w("no {part} is heard yet")
 	}
 	return fmt.Sprintf("%s · %d of %d", name, slices.Index(set.HeardParts(), name)+1, len(set.HeardParts()))
 }
@@ -342,9 +342,9 @@ func (a *App) cpHint(r cpRow, l songmodel.PartLook) string {
 		return "←→ how much goes to " + r.bus + " · x none"
 	case cpDuck:
 		if l.Duck == nil {
-			return "⏎ choose the chain it makes room for"
+			return a.w("⏎ choose the {part} it makes room for")
 		}
-		return "←→ how far down · ⏎ chain · x stop"
+		return a.w("←→ how far down · ⏎ {part} · x stop")
 	case cpArp:
 		return "←→ up, down, updown or off"
 	case cpArpRate:
@@ -352,7 +352,7 @@ func (a *App) cpHint(r cpRow, l songmodel.PartLook) string {
 	case cpStrum:
 		return "←→ 5 ms · ⏎ up, down, alternate · x off"
 	case cpFollow:
-		return "←→ roots, chords or tones of // chords"
+		return a.w("←→ roots, chords or tones of {//} chords")
 	case cpSlide:
 		return "←→ how long each note glides · x off"
 	}
@@ -363,7 +363,7 @@ func (a *App) cpHint(r cpRow, l songmodel.PartLook) string {
 // left where it is.
 func (a *App) cpPut(l songmodel.PartLook, have int, text, said string) {
 	if have > 0 && l.Shared[have] {
-		a.say(fmt.Sprintf("line %d says that of other chains too: change it there, or give %s a line of its own", have, l.Name), true)
+		a.say(fmt.Sprintf(a.w("line %d says that of other {parts} too: change it there, or give %s a line of its own"), have, l.Name), true)
 		return
 	}
 	r := a.rewriting()
@@ -476,7 +476,7 @@ func (a *App) cpChange(l songmodel.PartLook, r cpRow, d int, big bool) {
 		a.cpSetSend(l, r.bus, stepped(l.Sends[r.bus].Level, 0.05*f, 0, 1))
 	case cpDuck:
 		if l.Duck == nil {
-			a.say("Enter chooses the chain "+l.Name+" makes room for", false)
+			a.say(a.w("Enter chooses the {part} ")+l.Name+" makes room for", false)
 			return
 		}
 		a.cpSetDuck(l, l.Duck.Key, stepped(l.Duck.Amount, 0.05*f, 0.05, 1))
@@ -697,7 +697,7 @@ func (a *App) cpEnter(set *songmodel.Set, l songmodel.PartLook, r cpRow) {
 		if l.Duck != nil {
 			now, amount = l.Duck.Key, l.Duck.Amount
 		}
-		a.cpPick(l.Name+" ducks under", "the chain it makes room for · Esc cancels", others, now, func(c string) string {
+		a.cpPick(l.Name+" ducks under", a.w("the {part} it makes room for · Esc cancels"), others, now, func(c string) string {
 			if c == "" {
 				return "nothing"
 			}

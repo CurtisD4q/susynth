@@ -87,7 +87,7 @@ func (a *App) exportSound(typed string) {
 		for _, n := range ns {
 			a.errs = append(a.errs, codeErr{Line: n.Line - 1, Text: n.Text})
 		}
-		a.say("cannot export: Glicol refuses the code (see the line marked)", true)
+		a.say(a.w("cannot export: {Lang} refuses the code (see the line marked)"), true)
 		return
 	}
 	state := a.stateNow(file) // the mix and the plug-ins' sounds, as they are now
@@ -143,7 +143,7 @@ func (a *App) exportSound(typed string) {
 			}
 			msg += ") · " + rep.String()
 			if target == nil {
-				msg += " · // master -14 lufs in the set masters it to a loudness"
+				msg += a.w(" · {//} master -14 lufs in the set masters it to a loudness")
 			}
 			if len(warned) > 0 {
 				msg += " · " + warned[0]
