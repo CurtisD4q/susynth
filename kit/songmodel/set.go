@@ -1,6 +1,7 @@
 package songmodel
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -101,7 +102,26 @@ func For(l lang.Reader, code string) *Set {
 	if m, ok := l.(Maker); ok {
 		return m.SongSet(code)
 	}
-	return SetOf(code, l.Read(code), l.Describe(), nil)
+	// which names are built-in effects is the language's to say, of
+	// those the program has
+	var isFX func(string) bool
+	if f, ok := lang.As[lang.FXNamer](l); ok {
+		names := f.FXNames()
+		isFX = func(name string) bool { return slices.Contains(names, name) }
+	}
+	s := SetOf(code, l.Read(code), l.Describe(), isFX)
+	if t, ok := lang.As[lang.SetTeller](l); ok {
+		s.Missing = func(name string) string {
+			if why := t.Missing(code, name); why != "" {
+				return why
+			}
+			return "the code has no " + s.In.Part + " called " + name
+		}
+		s.Own = func(name string) string { return t.OwnWords(code, name) }
+		s.Settable = func(name string) bool { return t.Settable(code, name) }
+		s.CanKey = func(semitones int) string { return t.CanKey(code, semitones) }
+	}
+	return s
 }
 
 // SetOf is the set a language's reading of code makes: d is the

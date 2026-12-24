@@ -33,6 +33,20 @@ const Name = "glicol"
 // engine file for each of glicol.Versions. It gives the module as it
 // reads back.
 func Write(dir, version string, reader []byte) (modules.Module, error) {
+	return WriteAll(dir, version, Files{Reader: reader})
+}
+
+// Files are the files of the Glicol module that are not the engines the
+// program carries: its reader, and, where they are given, what runs a
+// set's JavaScript (internal/glicoljs/glicolexpand, built for WebAssembly)
+// and its archive of samples.
+type Files struct {
+	Reader, Expander, Samples []byte
+}
+
+// WriteAll is Write with every file of the module that is given.
+func WriteAll(dir, version string, files Files) (modules.Module, error) {
+	reader := files.Reader
 	if len(reader) == 0 {
 		return modules.Module{}, fmt.Errorf("the Glicol module needs its reader (internal/glicol/glicolmod, built for WebAssembly)")
 	}
@@ -51,6 +65,16 @@ func Write(dir, version string, reader []byte) (modules.Module, error) {
 	}
 	if err := put("reader", "reader.wasm", reader); err != nil {
 		return modules.Module{}, err
+	}
+	if len(files.Expander) > 0 {
+		if err := put("expander", "expander.wasm", files.Expander); err != nil {
+			return modules.Module{}, err
+		}
+	}
+	if len(files.Samples) > 0 {
+		if err := put("samples", "samples.zip", files.Samples); err != nil {
+			return modules.Module{}, err
+		}
 	}
 	for _, v := range glicol.Versions {
 		wasm, err := Engine(v)

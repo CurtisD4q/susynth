@@ -10,6 +10,8 @@ package lang
 // that changes a set gives the change back as line edits (Edit), numbered
 // as that text has its lines.
 
+import "github.com/CurtisD4q/susynth/kit/score"
+
 // Entry is one thing a language has to show: its name, the group it is
 // listed in, what it is, and code that plays it as it is.
 type Entry struct{ Name, Group, Desc, Example string }
@@ -39,6 +41,48 @@ type Shelf interface {
 // the others).
 type FXNamer interface {
 	FXNames() []string
+}
+
+// SetTeller is a language with more to say of a set's parts than their
+// names: what the song model asks of the language of the set it holds.
+type SetTeller interface {
+	// Missing says why the part called name cannot be named where a part
+	// that is heard is wanted, in the language's own words.
+	Missing(code, name string) string
+	// OwnWords is the part called name as the language's own words have
+	// it, for a panel to show; "": nothing is shown.
+	OwnWords(code, name string) string
+	// Settable reports whether a midi line may set a number of name.
+	Settable(code, name string) bool
+	// CanKey says why the set's notes cannot be moved by so many
+	// semitones, or "" when they can.
+	CanKey(code string, semitones int) string
+}
+
+// SetWriter is a language that writes whole sets and parts from what no
+// language owns: a plan of a song in words (kit/plan reads its text), or
+// a song as notes.
+type SetWriter interface {
+	// FromPlan is a plan, as it is written, as a set, and the part of the
+	// plan each of the set's parts is.
+	FromPlan(plan string) (code string, parts []PartOf, err error)
+	// AddPart is code with one part of the plan written into it, over the
+	// part's own lines only when over says so.
+	AddPart(code, plan, name string, over bool) (string, []PartOf, error)
+	// FromDoc is a song of notes as a set, called title. has are the
+	// sampled instruments that are there to play a part, of those
+	// DocInstruments says the song could be played with.
+	DocInstruments(d score.Doc) []string
+	FromDoc(d score.Doc, title string, has []string) string
+	// ChordsFor is a new part, called name, that plays a run of chords on
+	// what plays names, struck as hits says.
+	ChordsFor(name, label, plays, hits string, chords [][]int) string
+}
+
+// PartOf says which part of a plan (Of) a part of a set is.
+type PartOf struct {
+	Part string `json:"part"`
+	Of   string `json:"of"`
 }
 
 // SiteWriter is a language with a site of its own that plays its sets

@@ -19,14 +19,15 @@ New features belong in the layers that know no language (`kit/score`, `kit/plan`
 `internal/hear`, `internal/roll`, `internal/find`, `internal/mcp`); only what writes or reads Glicol goes in `internal/glicol`.
 
 The editor (`internal/ui`) and the commands (`cmd`) reach a set's language through an interface, and
-name Glicol in one file each (`lang.go`), which says which language is compiled in; a test in
+name it in one file each (`lang.go`), which asks `internal/chosen` for it; a test in
 `internal/ui` holds this. So do not add a call to `internal/glicol` there. Ask the song model for
 the set (`a.song()`, `songOf(code)`: `kit/songmodel` reads, models and edits what a set's
 comments say, in any language), or ask the language for an ability: `kit/lang` has the ones
 for reading, checking and playing, and those a pane or a command needs
 (`kit/lang/abilities.go`: what a language shows, steps, notes, takes, a part moved, a section
-alone), which a language in a module answers too; `internal/compiledin` has the one that is
-not plain data yet, and that only a language compiled in can have (writing a set from a plan).
+alone, a set written from a plan, a set made ready for its engine), which a language in a
+module answers too. Which language that is, the Glicol compiled in or the added Glicol module
+(`SUSYNTH_GLICOL=module`), is chosen in one place, `internal/chosen`: each `lang.go` asks there.
 Samples are not a language's: the program finds them (`internal/synth`), and a language only
 names them. Ask for one with `lang.As[lang.Catalog](language)`, not with a type
 assertion: a module's abilities are found only that way. An ability is given a set as its text and gives a change back as line edits

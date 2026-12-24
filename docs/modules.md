@@ -229,9 +229,8 @@ At `8286a06`:
 - **The engine.** `module.json` may list an `engine` file, and `add` checks and copies it,
   but nothing loads or runs one. A language module is a reader only.
 - **Samples from a module** are read only on the branch `out-all`, as said above.
-- **The abilities that are not plain data** stay with a language compiled in: writing a whole
-  set from a plan, a language's starter sets, and its own samples as the synthesiser holds
-  them (`internal/compiledin`).
+- **Every ability is plain data** now, and crosses to a language in a module
+  (`kit/lang`): there is no `internal/compiledin` any more.
 - **`modules check` does not show the abilities** a reader answers beyond reading, checking
   and writing notes as code.
 - **Helpers on Windows.** There is no shared memory for them there.

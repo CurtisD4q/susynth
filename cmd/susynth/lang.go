@@ -6,11 +6,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/compiledin"
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/plan"
+	"github.com/CurtisD4q/susynth/kit/score"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
@@ -19,7 +20,7 @@ import (
 // model for the set in this language, and names none itself. Glicol is the
 // only language there is until the program finds its languages in a
 // registry.
-var language lang.Reader = glicol.Lang
+var language lang.Reader = chosen.Reader()
 
 // songOf is the set code makes, as the song model knows it in any
 // language: its lines, its parts and the song its comments make.
@@ -93,11 +94,54 @@ func cannot(what string) error {
 }
 
 // setWriter is the language's way to write sets from a plan or from notes.
-func setWriter() (compiledin.SetWriter, error) {
-	if w, ok := lang.As[compiledin.SetWriter](language); ok {
-		return w, nil
+func setWriter() (planWriter, error) {
+	if w, ok := lang.As[lang.SetWriter](language); ok {
+		return planWriter{w}, nil
 	}
-	return nil, cannot("write a set from a plan or from notes")
+	return planWriter{}, cannot("write a set from a plan or from notes")
+}
+
+// planWriter is the language's SetWriter, asked with a plan as the
+// commands hold one: the language is given the plan as it is written
+// (text, which p was read from), and says which part of it each of the
+// set's parts is by name.
+type planWriter struct{ w lang.SetWriter }
+
+func planParts(p *plan.Plan, of []lang.PartOf) map[string]*plan.Part {
+	parts := map[string]*plan.Part{}
+	for _, o := range of {
+		for _, part := range p.Parts {
+			if part.Name == o.Of {
+				parts[o.Part] = part
+				break
+			}
+		}
+	}
+	return parts
+}
+
+func (w planWriter) FromPlan(text string, p *plan.Plan) (string, map[string]*plan.Part, error) {
+	code, of, err := w.w.FromPlan(text)
+	return code, planParts(p, of), err
+}
+
+func (w planWriter) AddPart(code, text string, p *plan.Plan, name string, over bool) (string, map[string]*plan.Part, error) {
+	out, of, err := w.w.AddPart(code, text, name, over)
+	return out, planParts(p, of), err
+}
+
+func (w planWriter) FromDoc(d score.Doc, title string, has func(sfz string) bool) string {
+	var there []string
+	for _, sfz := range w.w.DocInstruments(d) {
+		if has(sfz) {
+			there = append(there, sfz)
+		}
+	}
+	return w.w.FromDoc(d, title, there)
+}
+
+func (w planWriter) ChordsFor(name, label, plays, hits string, chords [][]int) string {
+	return w.w.ChordsFor(name, label, plays, hits, chords)
 }
 
 // apart reports whether each section of the set sounds by itself as it

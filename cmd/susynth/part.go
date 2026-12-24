@@ -93,7 +93,7 @@ func turn(in, name, piece string) error {
 	if err != nil {
 		return err
 	}
-	code, parts, err := writer.AddPart(was, p, name, true)
+	code, parts, err := writer.AddPart(was, merged, p, name, true)
 	if err != nil {
 		return err
 	}

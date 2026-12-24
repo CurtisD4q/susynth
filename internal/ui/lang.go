@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/presets"
 	"github.com/CurtisD4q/susynth/internal/synth"
@@ -24,7 +24,7 @@ func (a *App) language() lang.Reader {
 // builtIn is the language the program has compiled in: the one a set is
 // in when nothing says another, and the one its own presets are written
 // in.
-var builtIn lang.Reader = glicol.Lang
+var builtIn lang.Reader = chosen.Reader()
 
 // song is the set the editor has, as the song model knows it in any
 // language: its lines, its parts and the song its comments make.

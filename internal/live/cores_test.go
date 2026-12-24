@@ -2,6 +2,7 @@ package live
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,6 +27,9 @@ func onCores(t *testing.T, cores, budget int, code string, seconds float64) ([]f
 // A set shared among engines sounds exactly as it does in one: every song
 // of the library that has more than one group of chains, sample for sample.
 func TestSharedAmongEnginesASetSoundsTheSame(t *testing.T) {
+	if chosen.Module() {
+		t.Skip("it sets the split budget of the Glicol compiled in (glicol.SplitBudget), which a Glicol in a module does not read")
+	}
 	if testing.Short() {
 		t.Skip("renders the library twice")
 	}
@@ -78,6 +82,9 @@ func TestSharedAmongEnginesASetSoundsTheSame(t *testing.T) {
 // another engine while the ones playing stay; notes, numbers set as it
 // plays and a stop all reach every engine.
 func TestLiveASetGrowsOntoAnotherCore(t *testing.T) {
+	if chosen.Module() {
+		t.Skip("it sets the split budget of the Glicol compiled in (glicol.SplitBudget), which a Glicol in a module does not read")
+	}
 	wasCores, wasBudget := startCores, glicol.SplitBudget
 	startCores, glicol.SplitBudget = 3, 4
 	defer func() { startCores, glicol.SplitBudget = wasCores, wasBudget }()
