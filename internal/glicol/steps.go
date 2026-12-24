@@ -1,7 +1,7 @@
 package glicol
 
 import (
-	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"slices"
 	"strconv"
 	"strings"

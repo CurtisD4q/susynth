@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // A section heard by itself: what a song's code is with nothing in it but

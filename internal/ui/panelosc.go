@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/CurtisD4q/susynth/internal/score"
 	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // What the panels do by a key, a script or another program on this

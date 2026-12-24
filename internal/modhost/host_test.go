@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/glicol"
-	"github.com/CurtisD4q/susynth/internal/lang"
-	"github.com/CurtisD4q/susynth/internal/lang/langtest"
 	"github.com/CurtisD4q/susynth/internal/modules"
+	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/lang/langtest"
 )
 
 // built are the readers the tests run, each built once as a module's
@@ -27,7 +27,7 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	for name, pkg := range map[string]string{
-		"taps":   "github.com/CurtisD4q/susynth/internal/modguest/tapsmod",
+		"taps":   "github.com/CurtisD4q/susynth/kit/modguest/tapsmod",
 		"glicol": "github.com/CurtisD4q/susynth/internal/glicol/glicolmod",
 		"bad":    "./testdata/badmod",
 	} {

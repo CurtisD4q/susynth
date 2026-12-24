@@ -5,8 +5,8 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/glicol"
 	"github.com/CurtisD4q/susynth/internal/glicoljs"
-	"github.com/CurtisD4q/susynth/internal/lang"
 	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // Runner is Glicol as the sequencer runs it (runner.Runner).

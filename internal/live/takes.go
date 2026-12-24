@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/score"
 	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // Samples a set makes for itself (glicol.Takes, glicol.Fits): live input

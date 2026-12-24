@@ -6,15 +6,15 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/CurtisD4q/susynth/internal/lang"
 	"github.com/CurtisD4q/susynth/internal/plan"
-	"github.com/CurtisD4q/susynth/internal/score"
 	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/internal/templates"
+	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
-// Lang is Glicol as the program asks a language to be (internal/lang): its
+// Lang is Glicol as the program asks a language to be (kit/lang): its
 // Reader, which also writes a chain's notes. It answers from the same
 // reading the rest of this package gives (Parse), so the two agree.
 //

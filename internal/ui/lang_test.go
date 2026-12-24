@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/lang/langtest"
+	"github.com/CurtisD4q/susynth/kit/lang/langtest"
 )
 
 // The panes that name no language work on a set in another one: the

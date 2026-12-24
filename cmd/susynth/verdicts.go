@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/lang"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // What plugins check found of each plug-in on this computer is kept, so

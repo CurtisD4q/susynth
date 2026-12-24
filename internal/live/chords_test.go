@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/glicol"
-	"github.com/CurtisD4q/susynth/internal/music"
+	"github.com/CurtisD4q/susynth/kit/music"
 )
 
 // What Alt+y writes plays in Glicol as it is: nothing refused, nothing

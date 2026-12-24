@@ -1,6 +1,6 @@
 // Package modhost runs a language that is a module: it loads the module's
 // reader, a WebAssembly file, into a sandbox inside susynth, and asks it
-// what internal/lang asks of a language, in the form internal/modwire
+// what kit/lang asks of a language, in the form kit/modwire
 // gives.
 //
 // A reader is not trusted. It is given no files, no network, no
@@ -29,10 +29,10 @@ import (
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 
-	"github.com/CurtisD4q/susynth/internal/lang"
 	"github.com/CurtisD4q/susynth/internal/modules"
-	"github.com/CurtisD4q/susynth/internal/modwire"
-	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/modwire"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // Options are what a reader is opened with.

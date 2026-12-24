@@ -1,6 +1,6 @@
 // Package modwire is what crosses between susynth and a language that is
 // a module: each question susynth asks a language's reader, and each
-// answer, as JSON. The questions are the calls of internal/lang, which
+// answer, as JSON. The questions are the calls of kit/lang, which
 // take and give plain data so that they can be asked this way.
 //
 // A module's reader is a WebAssembly file that exports three functions:
@@ -18,8 +18,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/CurtisD4q/susynth/internal/lang"
-	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // Wire is the form of the questions and answers here. A reader says the

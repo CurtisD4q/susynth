@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/music"
+	"github.com/CurtisD4q/susynth/kit/music"
 )
 
 // Song is a whole song as notes: what a MIDI file holds, and what a set

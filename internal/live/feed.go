@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/lang"
 	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // feed is the Glicol that is heard, as the engine sees it: an

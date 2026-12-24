@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/plan"
-	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // A set from a plan (plan.Plan): its notes as patterns, one for each part in
