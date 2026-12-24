@@ -25,6 +25,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/CurtisD4q/susynth/internal/glicol"
 	"github.com/CurtisD4q/susynth/internal/glicolrun"
@@ -166,6 +167,9 @@ func from(m modules.Module, cache string) (runner.Runner, error) {
 	}), nil
 }
 
+// expanderStart is how long the expander may take to load.
+const expanderStart = 10 * time.Minute
+
 // expander is the module's file that runs a set's own programs, opened
 // when a set first has any, and again if it has stopped (a program that
 // does not end is stopped with the file that ran it).
@@ -187,7 +191,9 @@ func (x *expander) get() (lang.Expander, error) {
 		if _, has := x.m.Files["expander"]; !has {
 			return nil, fmt.Errorf("the %s module has nothing to run it with", x.m.Name)
 		}
-		r, err := modhost.OpenRole(context.Background(), x.m, "expander", modhost.Options{CacheDir: x.cache})
+		// it is large (a JavaScript engine): the first time, before it is
+		// kept compiled, it may take a while on a slow machine
+		r, err := modhost.OpenRole(context.Background(), x.m, "expander", modhost.Options{CacheDir: x.cache, Start: expanderStart})
 		if err != nil {
 			return nil, err
 		}

@@ -62,6 +62,12 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 			fmt.Fprintf(out, "%s holds a program that susynth will run as it is, with your rights on this computer: it is not shut in as a language's reader is. modules remove %s takes it away.\n", m.Name, m.Name)
 		}
 		fmt.Fprintln(out, doesNow(m.Manifest))
+		for _, e := range m.Extensions {
+			if slices.Contains(language.Describe().Extensions, e) {
+				fmt.Fprintf(out, "susynth reads %s files itself, and goes on doing so: %s's reader reads one only when asked (modules check %s SET)\n", e, m.Name, m.Name)
+			}
+		}
+		os.RemoveAll(moduleCache()) // readers made ready for the modules as they were
 		return 0
 	case args[0] == "check" && (len(args) == 2 || len(args) == 3):
 		return checkModule(dir, args[1:], out, errw)
@@ -70,6 +76,7 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 			fmt.Fprintf(errw, "susynth: %s is not removed: %v\n", args[1], err)
 			return 1
 		}
+		os.RemoveAll(moduleCache())
 		fmt.Fprintf(out, "removed %s\n", args[1])
 		return 0
 	}
@@ -130,7 +137,12 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 		fmt.Fprintf(errw, "susynth: no module called %s is added (susynth modules lists the ones that are)\n", args[0])
 		return 1
 	}
-	if m, err := modules.Read(filepath.Join(dir, args[0])); err == nil && m.Kind == modules.KindEffects {
+	m, err := modules.Read(filepath.Join(dir, args[0]))
+	if err == nil && m.Name != args[0] {
+		fmt.Fprintf(errw, "susynth: the module in the folder %s calls itself %s, so susynth does not use it: a module's folder has its name\n", args[0], m.Name)
+		return 1
+	}
+	if err == nil && m.Kind == modules.KindEffects {
 		return checkEffects(m, out, errw)
 	}
 	r, err := modhost.Open(context.Background(), modules.Module{Dir: filepath.Join(dir, args[0])}, modhost.Options{CacheDir: moduleCache()})
@@ -164,7 +176,7 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 	}
 	code := string(b)
 	got := l.Read(code)
-	fmt.Fprintf(out, "%s: %d parts, %d comment lines, %d samples", args[1], len(got.Parts), len(got.Comments), len(got.Samples))
+	fmt.Fprintf(out, "%s: %s, %s, %s", args[1], howMany(len(got.Parts), "part"), howMany(len(got.Comments), "comment line"), howMany(len(got.Samples), "sample"))
 	if got.Tempo > 0 {
 		fmt.Fprintf(out, ", tempo %g", got.Tempo)
 	}
@@ -174,7 +186,25 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 		if !p.Heard {
 			heard = "  (not heard)"
 		}
-		fmt.Fprintf(out, "  %-20s lines %d to %d%s\n", p.Name, p.First, p.Last, heard)
+		lines := fmt.Sprintf("lines %d to %d", p.First, p.Last)
+		if p.First == p.Last {
+			lines = fmt.Sprintf("line %d", p.First)
+		}
+		fmt.Fprintf(out, "  %-20s %s%s\n", p.Name, lines, heard)
+	}
+	if len(got.Samples) > 0 {
+		names := make([]string, 0, 9)
+		for i, n := range got.Samples {
+			if i == 8 {
+				names = append(names, fmt.Sprintf("and %d more", len(got.Samples)-8))
+				break
+			}
+			if r := []rune(n); len(r) > 40 {
+				n = string(r[:40]) + "…"
+			}
+			names = append(names, n)
+		}
+		fmt.Fprintf(out, "  samples: %s\n", strings.Join(names, ", "))
 	}
 	ms := got.Mistakes
 	if checks {
@@ -243,4 +273,12 @@ func checkEffects(m modules.Module, out, errw io.Writer) int {
 	names := h.Names()
 	fmt.Fprintf(out, "%s %s: %d effects\n%s\n", m.Name, m.Version, len(names), strings.Join(names, " "))
 	return 0
+}
+
+// howMany is a number of things, said as a person would: 1 part, 2 parts.
+func howMany(n int, thing string) string {
+	if n == 1 {
+		return "1 " + thing
+	}
+	return fmt.Sprintf("%d %ss", n, thing)
 }

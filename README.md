@@ -2,12 +2,15 @@
 
 A terminal instrument for live-coding music in **[Glicol](https://glicol.org)**. You write
 chains of nodes in an editor pane, press `Alt+Enter`, and hear the change from the next bar.
-One standalone Go binary: no cgo, no Rust, no browser and no external player programs.
+The program is one Go binary: no cgo, no Rust, no browser and no external player programs.
+A **set** is one file of Glicol code (`song.glicol`). In this page `^G` means Ctrl+G.
 
 It runs **Glicol's own engine** (Glicol 0.13.4, the release glicol.org runs, written in Rust), compiled to WebAssembly
 and kept in a sandbox, so a set sounds as it does on glicol.org. Around it is everything
-[susynth-sonicpi](https://github.com/CurtisD4q/susynth-sonicpi) has: a **mixing desk** with a
-track for every chain, a **piano roll** of every note, **Glicol's own samples**, **CLAP and VST3
+[susynth-sonicpi](https://github.com/CurtisD4q/susynth-sonicpi), the same kind of instrument
+for Sonic Pi's language, has: a **mixing desk** with a
+track for every chain, a **piano roll** of every note, **Glicol's own samples** and **effects**
+(two modules you add: see below), **CLAP and VST3
 plug-ins**, **SFZ instruments**, **MIDI and OSC**, live **audio input**, a **set list** for a
 show, and **Ableton Link** to keep time with others.
 
@@ -38,6 +41,10 @@ through reverb`): those come with the **Glicol module** and the **Sonic Pi modul
 that uses either is not played until its module is added. [Add the two modules](#add-the-two-modules)
 says how; it takes a few minutes.
 
+The set below needs neither. Its line `// lead plays Surge XT` gives the lead to a plug-in if
+you have it ([plug-ins](#plug-ins-and-instruments)); without it, the lead plays Glicol's own
+synth and susynth says so.
+
 ```
 // bpm 120
 kick: seq 60 60 60 60 >> bd 0.3 >> mul 0.5
@@ -61,7 +68,7 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 * [Install](#install): [prerequisites](#prerequisites), [build from source](#build-from-source), [quick start](#quick-start)
 * [Guide: play live](#guide-play-live): from your first chain to performing a set list, with chords, patterns, slides, the drummer, swing, each note's level, MIDI files, samples and slices, presets, export and packing a song
 * [Ask an AI agent for a song](#ask-an-ai-agent-for-a-song): a prompt to fill in
-* [Mix](#mix): choosing tracks, [a track's notes as steps](#edit-a-tracks-notes-as-steps), the Mixer, keeping mixes, live moves and automation as code, built-in effects, send buses, sidechain and ducking, songs in sections, [the panels](#the-panels), the arrangement, delay compensation
+* [Mix](#mix): choosing tracks, [a track's notes as steps](#edit-a-tracks-notes-as-steps), the Mixer, keeping mixes, live moves and automation as code, the Sonic Pi module's effects, send buses, sidechain and ducking, songs in sections, [the panels](#the-panels), the arrangement, delay compensation
 * [Play by hand](#play-by-hand): the MIDI device, what its keys play, recording takes, how soon a key is heard, pads and faders, scripts
 * [Use more than one monitor](#use-more-than-one-monitor): Tracks, the piano roll, the Mixer, the log, the MIDI device or a panel in windows of their own
 * [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments, the built-in singer and tone
@@ -192,7 +199,8 @@ To **build** from source:
 
 ### Build from source
 
-Needs Go 1.26 or newer. Every library is vendored, so nothing else is fetched:
+Needs Go 1.26 or newer, git to fetch the source, and make (or see [Build](#build) for plain
+`go build`). Every library is vendored, so nothing else is fetched:
 
 ```
 git clone https://github.com/CurtisD4q/susynth
@@ -200,7 +208,9 @@ cd susynth
 make install        # builds, then installs into ~/.local/bin
 ```
 
-After `make install` the cloned folder can be deleted.
+`~/.local/bin` has to be on your PATH for `susynth` to be found. After `make install` the
+cloned folder can be deleted; the example sets this page plays (`examples/`) are in it, so keep
+them if you want them.
 
 ### Add the two modules
 
@@ -234,12 +244,13 @@ susynth modules add dist/sonicpi
 ```
 
 `add` tells you that this module holds a program susynth will run with your rights on this
-computer; it is not shut in as the Glicol module's reader is. Add it only if you trust it.
+computer. The Glicol module's code (its reader, which reads a set's text) runs shut in a
+sandbox inside susynth; this program does not. Add it only if you trust it.
 
 Then see that both are there:
 
 ```
-susynth modules                  # glicol and sonicpi, each checked
+susynth modules                  # glicol and sonicpi, each with its files checked
 susynth modules check sonicpi    # its 40 effects, by name
 ```
 
@@ -261,7 +272,7 @@ susynth render -stems set.glicol         # ... and a WAV for each chain, lined u
 susynth midi -seconds 30 set.glicol      # export a Standard MIDI File
 susynth check set.glicol                 # say what Glicol would refuse
 susynth check songs/                      # ... for every set in a folder, and how many play
-susynth samples                          # the sample banks in your samples folder
+susynth samples                          # your sample banks, and Glicol's samples once its module is added
 susynth guide                            # how to make a song from a shell, start to finish
 susynth balance -w set.glicol            # each chain to the level of its job (kick, bass, pad...)
 susynth chords -plays "sfz piano" "Am F C G"   # chains that play chords, ready to paste
@@ -822,7 +833,12 @@ could have them too.
 
 ### 7. Add effects
 
-Effects are nodes after the sound: `lpf` and `hpf` (cutoff in Hz, then Q), `plate` (a
+"Effects" means two things here. Glicol has effect nodes of its own, which are part of
+susynth and are what this step uses. The effects named in a comment line (`// keys through
+reverb`) are the Sonic Pi module's: see [effects from the Sonic Pi
+module](#effects-from-the-sonic-pi-module).
+
+Glicol's effects are nodes after the sound: `lpf` and `hpf` (cutoff in Hz, then Q), `plate` (a
 reverb), `delayms` (a delay, mixed back in with `mix`), `envperc` (a percussive envelope),
 `mul` and `add` (levels and ranges) and `pan`:
 
@@ -1291,7 +1307,7 @@ they are ignored by Glicol on glicol.org.
 
 ![Alt+w after a few moves: the drums pulled down and up again, the bass's filter swept down, the keys muted; a quick sweep is written as one glide](screenshots/moves.png)
 
-### Built-in effects
+### Effects from the Sonic Pi module
 
 Effects that Glicol has no node for come from the **Sonic Pi module** (*Modules*, below):
 susynth itself holds none, and a set that asks for one when that module is not added is not
@@ -1324,7 +1340,7 @@ a track of its own, with a fader, mute, solo, filter, meter and stem, and a chai
 share of its sound:
 
 ```
-// bus space reverb room 0.9                 a bus on a built-in effect
+// bus space reverb room 0.9                 a bus on a module's effect
 // bus hall through Dragonfly Hall Reverb    or on an effect plug-in
 // keys sends 0.4 to space
 // snare sends 0.2 to hall
@@ -1416,7 +1432,7 @@ level of its own:
   is back at the set's tempo (`// bpm`), unless it has its own. From 20 to 400 bpm.
   Glicol counts its bars from when it started, so it is started afresh on that bar line:
   everything is in step, but a slow `sin` that sweeps a filter begins its sweep again, and
-  an echo or `plate` inside a chain is cut there. The built-in effects (`// keys through
+  an echo or `plate` inside a chain is cut there. The Sonic Pi module's effects (`// keys through
   reverb`) and the buses are not Glicol's, and ring on across the change. While a Link
   session has the tempo, sections' tempos are left out.
 * The **key** moves every note of a `seq` or a `choose` by that many semitones while the
@@ -1895,7 +1911,7 @@ shifter**'s face is its shift, above or below the sound as it came, in semitones
 and B, to hear which is better: the first press keeps what you have as A and starts B the
 same. The version you are not hearing is not in the code. `b` bypasses an effect: its
 `through` line gains `off` (`// drums through Dragonfly Hall Reverb off`), in the set or the
-sound file, whichever has the line, so a render leaves it out too. A built-in effect's line
+sound file, whichever has the line, so a render leaves it out too. A module effect's line
 takes `off` the same way.
 
 **Making a control move by itself.** `o` on a control gives it an `lfo` line (a sine, a
@@ -2379,11 +2395,13 @@ a WASM file, which susynth runs inside itself.
   "about": "Knocks on a door.",
   "extensions": [".taps"],
   "files": {
-    "reader": { "name": "reader.wasm", "sha256": "…" },
-    "engine": { "name": "engine.wasm" }
+    "reader": { "name": "reader.wasm", "sha256": "…" }
   }
 }
 ```
+
+[docs/modules.md](docs/modules.md) is the guide to making one: every field, every command
+with what it answers, and what susynth says when a module is wrong.
 
 ```sh
 susynth modules                 # what you have added, each checked
@@ -2421,7 +2439,9 @@ stopped if it does not answer in time. What it answers is checked before it is s
 A language module's **engine** is the file that plays its sets (`"engine"`, and
 `"engine-0-13-5"` for another version a set can ask for), a WASM file like the reader. For
 now susynth can play Glicol from the Glicol module's engine file in place of the one built
-in: start it with `SUSYNTH_ENGINE=module` in the environment. The file must give its
+in: start it with `SUSYNTH_ENGINE=module` in the environment. The Glicol module as published
+(0.3.0) has no engine file yet, so with it this setting plays nothing and susynth says `the
+glicol module names no engine file`. The file must give its
 `sha256`, and is held to it each time it is loaded; if it is missing or has changed,
 nothing plays and susynth says why. Without that setting the engine built in plays. An
 engine runs shut in, as a reader does, with one difference: it makes the sound, so its
@@ -2725,6 +2745,8 @@ halfway, as `Alt+Enter` would):
   x/text (BSD-3-Clause).
 * [oto](https://github.com/ebitengine/oto) v3.5.1 for audio output, with purego,
   jfreymuth/pulse and x/sys.
+* hajimehoshi/go-mp3 (Apache-2.0) and jfreymuth/oggvorbis (MIT), with which min-media reads MP3 and Ogg files.
+  `THIRD-PARTY.md` lists every library with its licence.
 * pmin's libraries: [min-kit](https://github.com/CurtisD4q/min-kit) runs the terminal and
   draws everything around the panes, as it does for pmin's other programs; min-base,
   min-contracts, min-media, min-sys and min-tools under it. susynth is one of the
