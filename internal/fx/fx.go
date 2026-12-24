@@ -8,6 +8,8 @@
 // This is the line they cross.
 package fx
 
+import "slices"
+
 // Unit is one effect as it runs. Time options reach it in seconds.
 type Unit interface {
 	// Set gives it options (when it is made, and again by control): only
@@ -36,9 +38,9 @@ type Source interface {
 	Names() []string
 	// DefaultMix is the mix an effect has unless the set says.
 	DefaultMix(name string) float64
-	// FromHz turns the options a set gives in Hz into what the source's
-	// effects take, in place.
-	FromHz(o map[string]float64)
+	// FromHz turns the options a set gives in Hz into what the effect
+	// called name takes, in place.
+	FromHz(name string, o map[string]float64)
 }
 
 // None is the source of a program that has no effects: no name is one.
@@ -47,4 +49,40 @@ type None struct{}
 func (None) New(string, float64, map[string]float64) Unit { return nil }
 func (None) Names() []string                              { return nil }
 func (None) DefaultMix(string) float64                    { return 1 }
-func (None) FromHz(map[string]float64)                    {}
+func (None) FromHz(string, map[string]float64)            {}
+
+// Join is the sources as one: an effect is the first source's that has
+// one of that name, and is made, mixed and given its options as that
+// source does.
+func Join(sources ...Source) Source { return joined(sources) }
+
+type joined []Source
+
+// of is the source that has an effect called name, or None.
+func (j joined) of(name string) Source {
+	for _, s := range j {
+		if slices.Contains(s.Names(), name) {
+			return s
+		}
+	}
+	return None{}
+}
+
+func (j joined) New(name string, sr float64, o map[string]float64) Unit {
+	return j.of(name).New(name, sr, o)
+}
+func (j joined) DefaultMix(name string) float64           { return j.of(name).DefaultMix(name) }
+func (j joined) FromHz(name string, o map[string]float64) { j.of(name).FromHz(name, o) }
+
+func (j joined) Names() []string {
+	var out []string
+	for _, s := range j {
+		for _, n := range s.Names() {
+			if !slices.Contains(out, n) {
+				out = append(out, n)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}

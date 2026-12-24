@@ -67,7 +67,7 @@ func TestPingPongAlternatesSides(t *testing.T) {
 }
 
 func TestRecordFillsABufferThatSamplePlays(t *testing.T) {
-	f := NewFX("record", 48000, map[string]float64{"buffer": 77, "seconds": 1})
+	f := Routing{}.New("record", 48000, map[string]float64{"buffer": 77, "seconds": 1})
 	in := make([]float32, 2*100)
 	for i := range in {
 		in[i] = float32(i%7) / 10
