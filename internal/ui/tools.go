@@ -25,16 +25,16 @@ var selfCommand = os.Executable
 // chooseTool is Alt+T.
 func (a *App) chooseTool() {
 	typed := func() {
-		a.say("tools: Alt+C chain · Alt+N song · Alt+E samples · Alt+A arrangement · Alt+W automation · Alt+X export · Alt+P pack", false)
+		a.say(a.w("tools: Alt+C {part} · Alt+N song · Alt+E samples · Alt+A arrangement · Alt+W automation · Alt+X export · Alt+P pack"), false)
 	}
 	a.openPick("Tools", "↑↓ and Enter · Esc cancels", []keyChoice{
 		{label: "Make a set from a MIDI file…", do: a.askImport},
 		{label: "Split a song into drums, bass, vocals and the rest…", do: a.askStems},
 		{label: "Write this set for glicol.org", do: a.writeWeb},
-		{label: "Balance the chains' levels", do: a.balanceSet},
+		{label: a.w("Balance the {parts}' levels"), do: a.balanceSet},
 		{label: "Export the sound (FLAC, MP3, WAV)   Alt+X", bare: true, do: a.askExport},
 		{label: "Pack the song into one file         Alt+P", bare: true, do: a.askPack},
-		{label: "The chain panel                     Alt+C", bare: true, do: a.showChain},
+		{label: a.w("The {part} panel                     Alt+C"), bare: true, do: a.showChain},
 		{label: "The song panel                      Alt+N", bare: true, do: a.showSong},
 		{label: "The sample panel                    Alt+E", bare: true, do: a.showSamples},
 		{label: "The arrangement                     Alt+A", bare: true, do: a.showArrange},

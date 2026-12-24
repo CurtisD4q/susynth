@@ -182,7 +182,7 @@ func (a *App) paintRoll(p *mint.Paint, v engine.View) {
 		if rows < 5 {
 			first = 1
 		}
-		for i, l := range []string{"nothing playing", "notes appear here as your", "seqs play them"} {
+		for i, l := range []string{"nothing playing", "notes appear here as your", a.w("[[{notes}s||{parts}]] play them")} {
 			if first+i <= rows {
 				f.text(x, y+first+i, l, th.Muted, w)
 			}

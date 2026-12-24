@@ -112,7 +112,7 @@ func checkPlugins(names []string) int {
 				more = strings.SplitN(why, ";", 2)[0]
 			}
 		case broken:
-			verdict, more = "BROKEN", "it makes samples that are not sound; they are made silent, and so is its chain"
+			verdict, more = "BROKEN", inWords("it makes samples that are not sound; they are made silent, and so is its {part}")
 		case silent || math.IsNaN(level):
 			verdict = "silent"
 			if f.Kind == plugin.Effect {
@@ -135,7 +135,7 @@ func checkPlugins(names []string) int {
 			verdict = "works"
 			ref := dry
 			if d := level - ref; math.Abs(d) >= 6 {
-				more = fmt.Sprintf("%+.0f dB against the plain phrase: turn its chain's level %s", d, map[bool]string{true: "down", false: "up"}[d > 0])
+				more = fmt.Sprintf(inWords("%+.0f dB against the plain phrase: turn its {part}'s level %s"), d, map[bool]string{true: "down", false: "up"}[d > 0])
 			}
 		}
 		counts[verdict]++

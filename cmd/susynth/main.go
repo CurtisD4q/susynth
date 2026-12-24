@@ -217,6 +217,7 @@ func main() {
 	// and the samples they bring, read when a set first asks for one
 	synth.AddSampleSet(moduleSamples)
 	live.NoModules = func() bool { return len(modules.List(modulesDir())) == 0 }
+	live.EffectNotes = moduleEffects.Notes
 	songmodel.EffectNames = sync.OnceValue(engine.EffectNames) // asked at every key: found once
 	// the sites the person has said sets may fetch samples from
 	cfg, _ := config.Load()
@@ -430,7 +431,7 @@ func waitForGlicol(seq *live.Seq) bool {
 	select {
 	case <-seq.Ready():
 	case <-time.After(2 * time.Second):
-		fmt.Fprintln(os.Stderr, "starting Glicol (the first run compiles it, which takes a moment)…")
+		fmt.Fprintln(os.Stderr, inWords("starting {Lang} (the first run compiles it, which takes a moment)…"))
 		<-seq.Ready()
 	}
 	if err := seq.Err(); err != nil {
@@ -466,7 +467,7 @@ func check(args []string) int {
 		sets = append(sets, a)
 	}
 	if len(sets) == 0 {
-		fmt.Fprintln(os.Stderr, "susynth check: no .glicol files in", strings.Join(args, " "))
+		fmt.Fprintln(os.Stderr, inWords("susynth check: no {.ext} files in"), strings.Join(args, " "))
 		return 1
 	}
 	seq := live.New(engine.New(), paths.CacheDir())
@@ -561,13 +562,13 @@ func check(args []string) int {
 					continue // built in: its words are checked with the set's mistakes
 				}
 				if _, err := instruments.Resolve(u.Name); u.SFZ && err != nil && strings.Contains(err.Error(), "not installed") {
-					add(u.Line, "note", err.Error()+"; until then Glicol's own sound plays")
+					add(u.Line, "note", err.Error()+inWords("; until then {Lang}'s own sound plays"))
 				}
 			}
 			c.OK = !slices.ContainsFunc(c.Problems, func(p checkProblem) bool { return p.Kind == "error" })
 			if c.OK && *listen && silent(code) {
 				c.OK = false
-				c.Problems = append(c.Problems, checkProblem{0, "error", fmt.Sprintf("Glicol takes it, but it is silent for %g seconds", listenSeconds)})
+				c.Problems = append(c.Problems, checkProblem{0, "error", fmt.Sprintf(inWords("{Lang} takes it, but it is silent for %g seconds"), listenSeconds)})
 			}
 			if c.OK {
 				c.Chains = songOf(code).HeardParts()
@@ -603,18 +604,18 @@ func check(args []string) int {
 			}
 			if _, err := instruments.Resolve(u.Name); err != nil && strings.Contains(err.Error(), "not installed") {
 				line, text := place(u.Line, err.Error())
-				fmt.Fprintf(os.Stderr, "%s: note: %s; until then Glicol's own sound plays\n", at(line), text)
+				fmt.Fprintf(os.Stderr, inWords("%s: note: %s; until then {Lang}'s own sound plays\n"), at(line), text)
 			}
 		}
 		if *listen && silent(code) {
-			fmt.Fprintf(os.Stderr, "%s: Glicol takes it, but it is silent for %g seconds\n", set, listenSeconds)
+			fmt.Fprintf(os.Stderr, inWords("%s: {Lang} takes it, but it is silent for %g seconds\n"), set, listenSeconds)
 			continue
 		}
 		plays++
 		if len(sets) == 1 {
-			fmt.Printf("ok: %d chain(s) heard\n", len(songOf(code).HeardParts()))
+			fmt.Printf(inWords("ok: %d {part}(s) heard\n"), len(songOf(code).HeardParts()))
 		} else {
-			fmt.Printf("%s: ok, %d chain(s) heard\n", set, len(songOf(code).HeardParts()))
+			fmt.Printf(inWords("%s: ok, %d {part}(s) heard\n"), set, len(songOf(code).HeardParts()))
 		}
 	}
 	if *asJSON {
@@ -714,6 +715,16 @@ func render(args []string) int {
 		}
 		return 1
 	}
+	// an effects helper that stopped as the set was rendered: for as long
+	// as it was away the sound went by its effects, so the file is not the
+	// set as it sounds
+	if said := moduleEffects.Notes(); len(said) > 0 {
+		for _, line := range said {
+			fmt.Fprintln(os.Stderr, "susynth:", line)
+		}
+		fmt.Fprintf(os.Stderr, "susynth: %s was written, and is not the set as it sounds: for a while its sound went by those effects. Render it again.\n", *out)
+		return 1
+	}
 	if *asJSON {
 		var spans []levelSpan
 		var rows []levelRow
@@ -791,7 +802,7 @@ func exportMIDI(args []string) int {
 	bpm := e.BPM()
 	notes, names, skipped := midi.FromPlayed(played, bpm, order)
 	if len(notes) == 0 {
-		fmt.Fprintln(os.Stderr, "susynth: nothing to export: no seq plays a synth, a drum or a drum sample")
+		fmt.Fprintln(os.Stderr, inWords("susynth: nothing to export: no [[{notes}||{part}]] plays a synth, a drum or a drum sample"))
 		return 1
 	}
 	if *out == "" {
@@ -923,7 +934,7 @@ func renderRaw(in, code, out string, secs float64) int {
 	}
 	vm, err := glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: bpm, Seed: 42, CacheDir: paths.CacheDir(), Version: glicol.Version(code)})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth: starting Glicol:", err)
+		fmt.Fprintln(os.Stderr, inWords("susynth: starting {Lang}:"), err)
 		return 1
 	}
 	defer vm.Close()
@@ -1113,7 +1124,7 @@ func openPlugins(w io.Writer, e *engine.Engine, setFile string, wanted bool, sou
 	saved, _ = sound.Saved(saved) // Check has told of any that were not read
 	done, err := export.Plugins(e, saved, func(text string) { fmt.Fprintln(w, "susynth:", text) })
 	if err != nil {
-		fmt.Fprintln(w, "susynth: plug-ins cannot run here, so Glicol's own sound plays:", err)
+		fmt.Fprintln(w, inWords("susynth: plug-ins cannot run here, so {Lang}'s own sound plays:"), err)
 	}
 	return done
 }
@@ -1179,21 +1190,21 @@ func listPlugins(args []string) int {
 		}
 		fmt.Printf("%s (%s, %s) has %d controls; the Plug-ins page sets them, and a learnt MIDI knob\n", info.Name, info.Vendor, info.Format, len(ps))
 		if info.Kind == plugin.Effect {
-			fmt.Printf("It is an effect: a comment such as // lead through %s puts a chain's sound through it\n", info.Name)
+			fmt.Printf(inWords("It is an effect: a comment such as {//} lead through %s puts a {part}'s sound through it\n"), info.Name)
 		} else {
-			fmt.Printf("A comment such as // lead plays %s plays a chain's notes on it\n", info.Name)
+			fmt.Printf(inWords("A comment such as {//} lead plays %s plays a {part}'s notes on it\n"), info.Name)
 		}
 		fmt.Printf("  %-40s %12s %12s %12s\n", "name", "from", "to", "starts at")
 		for _, p := range ps {
 			fmt.Printf("  %-40s %12.6g %12.6g %12.6g\n", p.Name, p.Min, p.Max, p.Default)
 		}
 		if presets, _ := s.Presets(name); len(presets) > 0 {
-			fmt.Printf("\n%d presets. Load one with // lead plays %s preset NAME (part of a name will do)\n", len(presets), info.Name)
+			fmt.Printf(inWords("\n%d presets. Load one with {//} lead plays %s preset NAME (part of a name will do)\n"), len(presets), info.Name)
 			for _, p := range presets {
 				fmt.Println("  " + p.Name)
 			}
 		} else {
-			fmt.Printf("\nIt lists no presets. // lead plays %s preset FILE loads a preset file, if it can read one;\nits sound is also kept with a set when the set is saved.\n", info.Name)
+			fmt.Printf(inWords("\nIt lists no presets. {//} lead plays %s preset FILE loads a preset file, if it can read one;\nits sound is also kept with a set when the set is saved.\n"), info.Name)
 		}
 		return 0
 	}
@@ -1216,7 +1227,7 @@ func listPlugins(args []string) int {
 	if len(found) == 0 {
 		fmt.Println("no plug-ins found; CLAP plug-ins go in ~/.clap or /usr/lib/clap (or a folder in CLAP_PATH), VST3 in ~/.vst3 or /usr/lib/vst3 (or VST3_PATH)")
 	} else {
-		fmt.Println("\nsusynth plugins \"name\" lists a plug-in's controls; // lead plays NAME plays one from a chain")
+		fmt.Println(inWords("\nsusynth plugins \"name\" lists a plug-in's controls; {//} lead plays NAME plays one from a {part}"))
 	}
 	if err != nil {
 		return 1
@@ -1240,7 +1251,7 @@ func instrumentsCmd(args []string) int {
 		}
 		fmt.Println()
 		fmt.Println("  susynth instruments install piano   fetch it (✓ marks those installed)")
-		fmt.Println("  // keys plays sfz piano                    then a chain called keys plays it, from code")
+		fmt.Println(inWords("  {//} keys plays sfz piano                    then a {part} called keys plays it, from code"))
 		fmt.Println()
 		fmt.Println("They are kept in " + instruments.Dir())
 		return 0
@@ -1296,7 +1307,7 @@ func instrumentsCmd(args []string) int {
 			code = 1
 			continue
 		}
-		fmt.Printf("installed %s: // keys plays sfz %s   (%s; %s)\n", i.Name, i.Name, i.Licence, i.Credit)
+		fmt.Printf(inWords("installed %s: {//} keys plays sfz %s   (%s; %s)\n"), i.Name, i.Name, i.Licence, i.Credit)
 	}
 	return code
 }

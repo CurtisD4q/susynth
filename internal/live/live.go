@@ -563,6 +563,11 @@ func (s *Seq) tick() {
 	if err := s.feed.takeErr(); err != nil {
 		s.crashed(err)
 	}
+	if EffectNotes != nil {
+		for _, said := range EffectNotes() {
+			s.note(Note{Kind: "log", Warn: true, Text: said})
+		}
+	}
 	if n := s.feed.takeSilenced(); n > 0 {
 		s.note(Note{Kind: "log", Warn: true, Text: fmt.Sprintf("Glicol gave %d samples that were not numbers (a note far out of range does it); they were played as silence", n)})
 	}

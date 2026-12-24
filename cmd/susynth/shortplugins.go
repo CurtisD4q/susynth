@@ -66,9 +66,9 @@ const mostShown = 40
 // shortPlugin is one plug-in's presets and controls, by name.
 func shortPlugin(i plugin.Info, ps []plugin.Param, presets []plugin.Preset, match string) string {
 	var b strings.Builder
-	how := "// NAME plays " + i.Name
+	how := inWords("{//} NAME plays ") + i.Name
 	if i.Kind == plugin.Effect {
-		how = "// NAME through " + i.Name
+		how = inWords("{//} NAME through ") + i.Name
 	}
 	fmt.Fprintf(&b, "%s, %s: %s\n", i.Name, i.Kind, how)
 	list := func(what string, all []string) {
