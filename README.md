@@ -244,15 +244,8 @@ susynth modules check sonicpi    # its 40 effects, by name
 ```
 
 After `add`, the folders you cloned can be deleted. `susynth modules remove NAME` takes a
-module away. Both commands end with a line that says susynth "does not play a set in a
-module's language yet": that is about languages, and the samples and effects do play.
-
-Two things to know while a module is missing:
-
-* `susynth check` does not see a missing effect: it says a set is ok when its effect's module
-  is not added. `susynth render` does refuse it, and names the module.
-* For a missing sample, `susynth check` says only that there is no sample of that name. It
-  is `susynth render` that names the Glicol module.
+module away. `susynth check` and `susynth render` both refuse a set whose
+module is missing, and name the module to add.
 
 ### Quick start
 
