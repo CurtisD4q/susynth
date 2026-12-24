@@ -105,7 +105,7 @@ func fetchedFrom(dir, name string) string {
 // have reports whether a wanted sample is here already: a sample by that
 // name that is the person's own, or was fetched from the same place.
 func haveWanted(dir string, w runner.Want) bool {
-	sm, _ := synth.GlicolSample(w.Name)
+	sm, _ := sampleCalled(w.Name)
 	if sm == nil {
 		return false
 	}

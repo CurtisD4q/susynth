@@ -296,7 +296,7 @@ func main() {
 			for _, b := range banks {
 				fmt.Printf("  %-16s %d file(s), %.1fs\n", b.Name, len(b.Samples), b.Seconds())
 			}
-			own := synth.BuiltinSamples()
+			own := ownSamples()
 			fmt.Printf("Glicol's own samples, played with no folder (%d): sp \\NAME\n", len(own))
 			for i := 0; i < len(own); i += 6 {
 				fmt.Print(" ")

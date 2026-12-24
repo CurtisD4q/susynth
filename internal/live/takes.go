@@ -103,7 +103,7 @@ func (s *Seq) prepareSamples(code string, asking bool) (string, []sample, []Note
 			if take != nil {
 				src = take.data.asSample()
 			} else {
-				src, err = synth.GlicolSample(f.Name)
+				src, err = sampleCalled(f.Name)
 			}
 			if err != nil || src == nil || len(src.Data) == 0 {
 				notes = append(notes, Note{Kind: "err", Line: f.Line, Text: fmt.Sprintf("fit: there is no sample called \\%s", f.Name)})
@@ -229,7 +229,7 @@ func (s *Seq) sliced(name string) (src *synth.Sample, version string, err error)
 		}
 		return made.asSample(), made.name, nil
 	}
-	src, err = synth.GlicolSample(name)
+	src, err = sampleCalled(name)
 	if err == nil && (src == nil || len(src.Data) == 0) {
 		err = errors.New(noSample(name))
 	}

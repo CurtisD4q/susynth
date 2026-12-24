@@ -4,6 +4,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
+	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
 // language is the language of the set the editor has open. It is the one
@@ -142,4 +143,22 @@ func (a *App) plugExample(name string, effect bool, plug, preset string) string 
 		return m.PlugExample(name, effect, plug, preset)
 	}
 	return a.mark() + " " + songmodel.PlugSays(name, plug, effect, preset)
+}
+
+// sampleCalled is the sound a name in a set's code means, as the set's
+// language says (songmodel.Sampler); nil, nil when there is none, or the
+// language names no samples.
+func (a *App) sampleCalled(name string) (*synth.Sample, error) {
+	if sm, ok := a.language().(songmodel.Sampler); ok {
+		return sm.Sample(name)
+	}
+	return nil, nil
+}
+
+// ownSamples are the names of the language's own samples.
+func (a *App) ownSamples() []string {
+	if sm, ok := a.language().(songmodel.Sampler); ok {
+		return sm.OwnSamples()
+	}
+	return nil
 }
