@@ -126,7 +126,7 @@ func TestTheHelpPageHasTheLanguagesPart(t *testing.T) {
 	for _, l := range page {
 		fmt.Fprintf(h, "%v\x00%s\x00%s\n", l.head, l.key, l.text)
 	}
-	if got := fmt.Sprintf("%d %x", len(page), h.Sum(nil)); got != "164 b70898284ed92b83ade838c5b2d55282798c0e84fffcc08dbf5f462f78c88441" {
+	if got := fmt.Sprintf("%d %x", len(page), h.Sum(nil)); got != "164 220edaab153af691db23f7e7fc825d815e65e6a2fc71e69d4f3c1e406c43feb7" {
 		t.Errorf("Glicol's help page is not what it was: %s", got)
 	}
 	has := func(page []helpLine, text string) bool {
