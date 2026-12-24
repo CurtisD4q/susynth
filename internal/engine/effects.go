@@ -24,3 +24,10 @@ func UseEffects(s fx.Source) fx.Source {
 	effects = s
 	return old
 }
+
+// AddEffects has the engine take effects from s as well, after those it
+// has: an effect is the first source's that has one of its name.
+func AddEffects(s fx.Source) { effects = fx.Join(effects, s) }
+
+// EffectNames are the effects the engine can make, sorted.
+func EffectNames() []string { return effects.Names() }

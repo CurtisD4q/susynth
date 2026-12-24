@@ -209,3 +209,10 @@ type Catalog interface {
 type Shelf interface {
 	Presets() []Sound
 }
+
+// EffectNames, where the program sets it, gives the effects there are to
+// name: the program's own and those the added modules bring. A language's
+// reader that tells an effect from a plug-in by its name asks here, and
+// not the effects compiled in. It gives the same names each time it is
+// asked while the program runs.
+var EffectNames func() []string

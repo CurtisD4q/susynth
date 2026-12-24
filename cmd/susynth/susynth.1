@@ -214,7 +214,11 @@ nothing else), \fBremove\fR takes one away, and \fBfolder\fR prints where they a
 \fBcheck\fR loads a language module's reader and prints what it says of itself and, given a set,
 the parts and mistakes it reads in it. That runs the module's code, shut in: it is given no
 files, no network and nothing of this computer's, and is stopped if it takes too long.
-susynth fetches no module itself. This version does not play a set with a module yet.
+A module of effects holds a helper program for each kind of computer, which makes the effects'
+sound beside susynth; it is started when a set first asks for one of its effects. Unlike a reader,
+a helper is a program like any other and runs with your rights: \fBadd\fR says so, and refuses one
+whose file is not the one its module names. For such a module \fBcheck\fR lists its effects.
+susynth fetches no module itself. This version does not play a set in a module's language yet.
 .TP
 .BR web " [\fB\-o\fR \fIfile\fR] \fIset.glicol\fR"
 Print the set as glicol.org can play it: each chain that plays the built\-in voice written in Glicol's own nodes (a saw for each vowel through three low\-passes), and the tempo as ##setBPM. What is heard only in susynth (plug\-ins, sections, buses) is named, line by line. The set is left as it is.

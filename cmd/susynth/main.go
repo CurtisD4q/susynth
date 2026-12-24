@@ -15,6 +15,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/CurtisD4q/min-base/selfinstall"
@@ -208,6 +209,11 @@ func main() {
 		os.Exit(code)
 	}
 	args := os.Args[1:]
+	// the effects of the modules the person has added, beside the
+	// program's own: a module's helper is started when a set first asks
+	// for an effect, and not before
+	engine.AddEffects(moduleEffects)
+	songmodel.EffectNames = sync.OnceValue(engine.EffectNames) // asked at every key: found once
 	// the sites the person has said sets may fetch samples from
 	cfg, _ := config.Load()
 	live.AllowHosts(cfg.FetchHosts)

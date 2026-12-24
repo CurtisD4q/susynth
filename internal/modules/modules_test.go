@@ -57,26 +57,26 @@ func TestAModuleIsReadAndChecked(t *testing.T) {
 		t.Fatalf("%+v %v", m, err)
 	}
 	for why, change := range map[string]func(*Manifest){
-		"form":                  func(m *Manifest) { m.Susynth = 0 },
-		"later susynth":         func(m *Manifest) { m.Susynth = Format + 1 },
-		"name":                  func(m *Manifest) { m.Name = "../taps" },
-		"name is not":           func(m *Manifest) { m.Name = "Taps" },
-		"knows only a language": func(m *Manifest) { m.Kind = "engine" },
-		"version":               func(m *Manifest) { m.Version = "" },
-		"more than a line":      func(m *Manifest) { m.About = "a\nb" },
-		"too long":              func(m *Manifest) { m.About = "a\x1b[2J" },
-		"names no files":        func(m *Manifest) { m.Files = nil },
-		"ending of its files":   func(m *Manifest) { m.Extensions = nil },
-		"not a file ending":     func(m *Manifest) { m.Extensions = []string{"taps"} },
-		`"reader" file`:         func(m *Manifest) { delete(m.Files, "reader") },
-		"plain file name":       func(m *Manifest) { m.Files["engine"] = File{Name: "../engine.wasm"} },
-		"not a plain file name": func(m *Manifest) { m.Files["engine"] = File{Name: "sub/engine.wasm"} },
-		"a plain file name":     func(m *Manifest) { m.Files["engine"] = File{Name: "Module.JSON"} },
-		"named twice":           func(m *Manifest) { m.Files["engine"] = File{Name: "READER.wasm"} },
-		"hex digits":            func(m *Manifest) { m.Files["engine"] = File{Name: "engine.wasm", SHA256: "abc"} },
-		"sha256 differs":        func(m *Manifest) { m.Files["engine"] = File{Name: "engine.wasm", SHA256: sum("OTHER")} },
-		"it has no":             func(m *Manifest) { m.Files["extra"] = File{Name: "missing.wasm"} },
-		"what a file is for":    func(m *Manifest) { m.Files["Bad Role"] = File{Name: "engine2.wasm"} },
+		"form":                         func(m *Manifest) { m.Susynth = 0 },
+		"later susynth":                func(m *Manifest) { m.Susynth = Format + 1 },
+		"name":                         func(m *Manifest) { m.Name = "../taps" },
+		"name is not":                  func(m *Manifest) { m.Name = "Taps" },
+		"knows a language and effects": func(m *Manifest) { m.Kind = "engine" },
+		"version":                      func(m *Manifest) { m.Version = "" },
+		"more than a line":             func(m *Manifest) { m.About = "a\nb" },
+		"too long":                     func(m *Manifest) { m.About = "a\x1b[2J" },
+		"names no files":               func(m *Manifest) { m.Files = nil },
+		"ending of its files":          func(m *Manifest) { m.Extensions = nil },
+		"not a file ending":            func(m *Manifest) { m.Extensions = []string{"taps"} },
+		`"reader" file`:                func(m *Manifest) { delete(m.Files, "reader") },
+		"plain file name":              func(m *Manifest) { m.Files["engine"] = File{Name: "../engine.wasm"} },
+		"not a plain file name":        func(m *Manifest) { m.Files["engine"] = File{Name: "sub/engine.wasm"} },
+		"a plain file name":            func(m *Manifest) { m.Files["engine"] = File{Name: "Module.JSON"} },
+		"named twice":                  func(m *Manifest) { m.Files["engine"] = File{Name: "READER.wasm"} },
+		"hex digits":                   func(m *Manifest) { m.Files["engine"] = File{Name: "engine.wasm", SHA256: "abc"} },
+		"sha256 differs":               func(m *Manifest) { m.Files["engine"] = File{Name: "engine.wasm", SHA256: sum("OTHER")} },
+		"it has no":                    func(m *Manifest) { m.Files["extra"] = File{Name: "missing.wasm"} },
+		"what a file is for":           func(m *Manifest) { m.Files["Bad Role"] = File{Name: "engine2.wasm"} },
 	} {
 		bad := taps()
 		change(&bad)
@@ -208,5 +208,56 @@ func TestModulesAreAddedListedAndRemoved(t *testing.T) {
 	}
 	if err := Remove(dir, "taps"); err != nil || len(List(dir)) != 2 {
 		t.Errorf("remove: %v %+v", err, List(dir))
+	}
+}
+
+// A module of effects holds a helper program for each system it runs on:
+// it needs no reader and has no file endings, each program must be the
+// one its manifest names, and one added can be run.
+func TestAModuleOfEffects(t *testing.T) {
+	fx := Manifest{
+		Susynth: 1, Name: "echoes", Kind: KindEffects, Version: "1.0.0",
+		Files: map[string]File{
+			"helper-linux-amd64": {Name: "echoes-linux-amd64", SHA256: sum("ELF")},
+			"helper-linux-arm64": {Name: "echoes-linux-arm64", SHA256: sum("ARM")},
+		},
+	}
+	files := map[string]string{"echoes-linux-amd64": "ELF", "echoes-linux-arm64": "ARM"}
+	dir := filepath.Join(t.TempDir(), "modules")
+	m, err := Add(dir, write(t, filepath.Join(t.TempDir(), "echoes"), fx, files), false)
+	if err != nil || !m.Runs() {
+		t.Fatal(m, err)
+	}
+	path, ok := m.Helper("linux", "amd64")
+	if st, err := os.Stat(path); !ok || err != nil || st.Mode().Perm()&0o100 == 0 || filepath.Base(path) != "echoes-linux-amd64" {
+		t.Errorf("its helper: %s %v %v", path, ok, err)
+	}
+	if _, ok := m.Helper("windows", "amd64"); ok {
+		t.Error("a helper for a system it has none for")
+	}
+	if good, _ := Languages(dir); len(good) != 0 {
+		t.Errorf("effects were listed as a language: %+v", good)
+	}
+	for why, change := range map[string]func(*Manifest){
+		"does not give its sha256": func(m *Manifest) { m.Files["helper-linux-amd64"] = File{Name: "echoes-linux-amd64"} },
+		"sha256 differs": func(m *Manifest) {
+			m.Files["helper-linux-amd64"] = File{Name: "echoes-linux-amd64", SHA256: sum("OTHER")}
+		},
+		"have a helper program":    func(m *Manifest) { m.Files = map[string]File{"notes": {Name: "echoes-linux-arm64"}} },
+		"only a language has file": func(m *Manifest) { m.Extensions = []string{".echo"} },
+	} {
+		bad := fx
+		bad.Files = map[string]File{}
+		for k, v := range fx.Files {
+			bad.Files[k] = v
+		}
+		change(&bad)
+		if _, err := Read(write(t, filepath.Join(t.TempDir(), "echoes"), bad, files)); err == nil || !strings.Contains(err.Error(), why) {
+			t.Errorf("%s: %v", why, err)
+		}
+	}
+	lang := taps()
+	if lang.Runs() {
+		t.Error("a language with no helper is said to run a program")
 	}
 }

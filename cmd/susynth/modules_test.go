@@ -32,7 +32,7 @@ func TestModulesAreAddedListedAndRemovedAtTheTerminal(t *testing.T) {
 		t.Errorf("a module with a file missing: %d %q", code, errw)
 	}
 	os.WriteFile(filepath.Join(src, "reader.wasm"), []byte("R"), 0o644)
-	if code, out, errw := run("add", src); code != 0 || !strings.Contains(out, "added taps 0.1.0 (.taps) to "+filepath.Join(dir, "taps")) || !strings.Contains(out, "does not play a set with one yet") {
+	if code, out, errw := run("add", src); code != 0 || !strings.Contains(out, "added taps 0.1.0 (.taps) to "+filepath.Join(dir, "taps")) || !strings.Contains(out, "does not play a set in a module's language yet") {
 		t.Fatalf("add: %d %q %q", code, out, errw)
 	}
 	if code, _, errw := run("add", src); code != 1 || !strings.Contains(errw, "modules add -replace") {

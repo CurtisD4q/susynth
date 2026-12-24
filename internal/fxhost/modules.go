@@ -1,0 +1,94 @@
+package fxhost
+
+import (
+	"runtime"
+	"sync"
+
+	"github.com/CurtisD4q/susynth/internal/modules"
+	"github.com/CurtisD4q/susynth/kit/fx"
+)
+
+// Modules is the effects of the modules a person has added: a source
+// (fx.Source) that starts each effects module's helper for this system
+// the first time an effect is asked for, and not before, so that a
+// command that plays nothing starts no program.
+type Modules struct {
+	dir func() string
+
+	once  sync.Once
+	src   fx.Source
+	hosts []*Host
+	mu    sync.Mutex
+	notes []string
+}
+
+// FromModules is the effects of the modules in the folder dir gives.
+func FromModules(dir func() string) *Modules { return &Modules{dir: dir} }
+
+func (m *Modules) note(_ bool, text string) {
+	m.mu.Lock()
+	m.notes = append(m.notes, text)
+	m.mu.Unlock()
+}
+
+// Notes are what has been said of the modules' helpers since Notes was
+// last asked: one that has no program for this system, one that would
+// not start, one that stopped.
+func (m *Modules) Notes() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := m.notes
+	m.notes = nil
+	return out
+}
+
+// open starts the helpers, once.
+func (m *Modules) open() fx.Source {
+	m.once.Do(func() {
+		var sources []fx.Source
+		for _, f := range modules.List(m.dir()) {
+			if f.Kind != modules.KindEffects {
+				continue
+			}
+			if f.Err != nil { // its program is not run: it may not be the one its module names
+				m.note(true, "the "+f.Name+" module: "+f.Err.Error())
+				continue
+			}
+			path, ok := f.Helper(runtime.GOOS, runtime.GOARCH)
+			if !ok {
+				m.note(true, "the "+f.Name+" module has no effects program for this kind of computer ("+runtime.GOOS+" "+runtime.GOARCH+")")
+				continue
+			}
+			// the module is read again as its helper is started: the
+			// program run is the one its manifest names
+			if _, err := modules.Read(f.Dir); err != nil {
+				m.note(true, "the "+f.Name+" module: "+err.Error())
+				continue
+			}
+			h, err := Open(Config{Path: path, Name: "the " + f.Name + " module's effects", Log: m.note})
+			if err != nil {
+				m.note(true, err.Error())
+				continue
+			}
+			m.hosts = append(m.hosts, h)
+			sources = append(sources, h)
+		}
+		m.src = fx.Join(sources...)
+	})
+	return m.src
+}
+
+func (m *Modules) Names() []string                       { return m.open().Names() }
+func (m *Modules) DefaultMix(name string) float64        { return m.open().DefaultMix(name) }
+func (m *Modules) FromHz(n string, o map[string]float64) { m.open().FromHz(n, o) }
+func (m *Modules) New(name string, sr float64, o map[string]float64) fx.Unit {
+	return m.open().New(name, sr, o)
+}
+
+// Close stops the helpers that were started.
+func (m *Modules) Close() {
+	m.open()
+	for _, h := range m.hosts {
+		h.Close()
+	}
+}
