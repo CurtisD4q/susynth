@@ -147,6 +147,16 @@ func TestAnEffectOfAHelper(t *testing.T) {
 // on the way, and what rings on after the sound has stopped.
 func TestEveryEffectThroughAHelperIsBitForBit(t *testing.T) {
 	h, _ := open(t, 0)
+	// SUSYNTH_TEST_FX_HELPER names another helper to hold to the same: the
+	// one a module was built into, before the effects leave susynth for it
+	if other := os.Getenv("SUSYNTH_TEST_FX_HELPER"); other != "" {
+		var err error
+		if h, err = Open(Config{Path: other}); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(h.Close)
+		t.Logf("holding %s to the effects compiled in", other)
+	}
 	const blocks, frames = 120, 256
 	for _, name := range (synth.Effects{}).Names() {
 		opts := map[string]float64{"cutoff": 1800, "mix": 0.7, "phase": 0.2, "room": 0.6}
