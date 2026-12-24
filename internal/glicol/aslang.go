@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/CurtisD4q/susynth/internal/compiledin"
 	"github.com/CurtisD4q/susynth/internal/plan"
 	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/synth"
@@ -219,7 +220,7 @@ func (asLang) ForSite(code string) (string, []lang.Mistake) {
 // songmodel.FXNamer.
 func (asLang) FXNames() []string { return FXNames() }
 
-// songmodel.SetWriter: a plan, or a song of notes, written as a set.
+// compiledin.SetWriter: a plan, or a song of notes, written as a set.
 func (asLang) FromPlan(p *plan.Plan) (string, map[string]*plan.Part, error) { return FromPlan(p) }
 func (asLang) AddPart(code string, p *plan.Plan, name string, over bool) (string, map[string]*plan.Part, error) {
 	return AddPart(code, p, name, over)
@@ -251,11 +252,11 @@ func (asLang) OnlyOf(code string, i int, mine []string) (string, bool) {
 	return Parse(code).OnlyOf(i, only)
 }
 
-// songmodel.Starter: the sets Glicol comes with (internal/templates).
+// compiledin.Starter: the sets Glicol comes with (internal/templates).
 func (asLang) StartersVersion() int                         { return templates.Version }
 func (asLang) InstallStarters(dir string) ([]string, error) { return templates.Install(dir) }
 
-// songmodel.Sampler: what sp \\name plays.
+// compiledin.Sampler: what sp \\name plays.
 func (asLang) Sample(name string) (*synth.Sample, error) { return synth.GlicolSample(name) }
 func (asLang) OwnSamples() []string                      { return synth.BuiltinSamples() }
 
@@ -267,11 +268,11 @@ var (
 	_ songmodel.PartMover  = asLang{}
 	_ songmodel.SiteWriter = asLang{}
 	_ songmodel.FXNamer    = asLang{}
-	_ songmodel.SetWriter  = asLang{}
+	_ compiledin.SetWriter = asLang{}
 	_ songmodel.Varier     = asLang{}
 	_ songmodel.Soloist    = asLang{}
-	_ songmodel.Starter    = asLang{}
-	_ songmodel.Sampler    = asLang{}
+	_ compiledin.Starter   = asLang{}
+	_ compiledin.Sampler   = asLang{}
 	_ songmodel.Catalog    = asLang{}
 	_ songmodel.Shelf      = asLang{}
 	_ songmodel.Maker      = asLang{}
