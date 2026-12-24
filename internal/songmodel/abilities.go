@@ -111,20 +111,6 @@ type PartMover interface {
 	PlugExample(name string, effect bool, plug, preset string) string
 }
 
-// SiteWriter is a language with a site of its own that plays its sets
-// (glicol.org): it writes a set as the site can play it.
-type SiteWriter interface {
-	Site() string
-	ForSite(code string) (text string, notes []lang.Mistake)
-}
-
-// FXNamer is a language that says which of the program's built-in effects
-// a set may put a part through by name (it may have words of its own for
-// the others).
-type FXNamer interface {
-	FXNames() []string
-}
-
 // SetWriter is a language that writes whole sets and parts from what no
 // language owns: a plan of a song in words, or a song as notes.
 type SetWriter interface {
@@ -140,16 +126,6 @@ type SetWriter interface {
 	// ChordsFor is a new part, called name, that plays a run of chords on
 	// what plays names, struck as hits says.
 	ChordsFor(name, label, plays, hits string, chords [][]int) string
-}
-
-// Varier is a language whose sets can say that a part plays otherwise on
-// every Nth bar, in the language's own code.
-type Varier interface {
-	// Varies reports whether code has such lines.
-	Varies(code string) bool
-	// Vary is code with each such part written as its line says, and
-	// what could not be.
-	Vary(code string) (string, []lang.Mistake)
 }
 
 // Soloist is a language that can write a set as one of its sections
@@ -186,29 +162,17 @@ type Sampler interface {
 	OwnSamples() []string
 }
 
-// Sound is one thing a language has to show: its name, the group it is
-// listed in, what it is, and code that plays it as it is.
-type Sound struct{ Name, Group, Desc, Example string }
-
-// Catalog is a language that shows a person what it has before they have
-// written any: its own words with an example of each, the code that plays
-// a sample or one of the program's instruments, and the set a new editor
-// opens with.
-type Catalog interface {
-	Sounds() []Sound
-	SampleExample(name string) string
-	AliasExample(name string) string
-	InstrumentExample(name string, drums bool) string
-	BuiltinExample(name string) string
-	FirstSet() string
-}
-
-// Shelf is a language that brings presets: sounds ready to put into a
-// set, each a few lines of its code. A preset's example is what goes into
-// the set, and its name is not one a person's own preset can take.
-type Shelf interface {
-	Presets() []Sound
-}
+// The abilities that take and give plain data are the kit's (kit/lang),
+// where a language in a module answers them too; they keep their names
+// here.
+type (
+	Sound      = lang.Entry
+	Catalog    = lang.Catalog
+	Shelf      = lang.Shelf
+	FXNamer    = lang.FXNamer
+	SiteWriter = lang.SiteWriter
+	Varier     = lang.Varier
+)
 
 // EffectNames, where the program sets it, gives the effects there are to
 // name: the program's own and those the added modules bring. A language's

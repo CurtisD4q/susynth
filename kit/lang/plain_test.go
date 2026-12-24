@@ -46,6 +46,12 @@ func TestEveryCallIsPlainData(t *testing.T) {
 		reflect.TypeOf((*Sender)(nil)).Elem(),
 		reflect.TypeOf((*Renamer)(nil)).Elem(),
 		reflect.TypeOf((*Restarter)(nil)).Elem(),
+		reflect.TypeOf((*Checker)(nil)).Elem(),
+		reflect.TypeOf((*Catalog)(nil)).Elem(),
+		reflect.TypeOf((*Shelf)(nil)).Elem(),
+		reflect.TypeOf((*FXNamer)(nil)).Elem(),
+		reflect.TypeOf((*SiteWriter)(nil)).Elem(),
+		reflect.TypeOf((*Varier)(nil)).Elem(),
 	} {
 		for i := range iface.NumMethod() {
 			m := iface.Method(i)
@@ -126,5 +132,30 @@ func TestRegistry(t *testing.T) {
 	}
 	if got := r.Names(); len(got) != 2 || got[0] != "one" || got[1] != "two" {
 		t.Errorf("names %v", got)
+	}
+}
+
+type shelfOnly struct{}
+
+func (shelfOnly) Presets() []Entry { return []Entry{{Name: "one"}} }
+
+type inParts struct{ Reader }
+
+func (inParts) Abilities() []any { return []any{shelfOnly{}} }
+
+// As finds an ability a language answers itself, and one it answers
+// through another value; and none where it has none.
+func TestAs(t *testing.T) {
+	if s, ok := As[Shelf](shelfOnly{}); !ok || len(s.Presets()) != 1 {
+		t.Errorf("its own ability: %v", ok)
+	}
+	if s, ok := As[Shelf](inParts{}); !ok || s.Presets()[0].Name != "one" {
+		t.Errorf("an ability among its Abilities: %v", ok)
+	}
+	if _, ok := As[Varier](inParts{}); ok {
+		t.Errorf("an ability it has not")
+	}
+	if _, ok := As[Shelf](nil); ok {
+		t.Errorf("no language has an ability")
 	}
 }

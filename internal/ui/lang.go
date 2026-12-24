@@ -172,7 +172,7 @@ func (a *App) ownSamples() []string {
 // builtinPresets are the presets the editor's language brings; a language
 // that brings none has none.
 func (a *App) builtinPresets() []songmodel.Sound {
-	if sh, ok := a.language().(songmodel.Shelf); ok {
+	if sh, ok := lang.As[lang.Shelf](a.language()); ok {
 		return sh.Presets()
 	}
 	return nil
@@ -194,7 +194,7 @@ func (noCatalog) FirstSet() string                      { return "" }
 
 // firstSet is the set a new editor opens with, in its language.
 func (a *App) firstSet() string {
-	if cat, ok := a.language().(songmodel.Catalog); ok {
+	if cat, ok := lang.As[lang.Catalog](a.language()); ok {
 		return cat.FirstSet()
 	}
 	return ""

@@ -11,6 +11,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/instruments"
 	"github.com/CurtisD4q/susynth/internal/plugin"
 	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/score"
 )
 
@@ -427,7 +428,7 @@ func (a *App) cpSetSound(l songmodel.PartLook, what string) {
 // fxChoices are the effects a chain can go through here.
 func (a *App) fxChoices() []string {
 	var out []string
-	if fx, ok := a.language().(songmodel.FXNamer); ok {
+	if fx, ok := lang.As[lang.FXNamer](a.language()); ok {
 		out = fx.FXNames()
 	}
 	if a.plugs != nil {

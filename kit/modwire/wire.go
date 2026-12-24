@@ -1,7 +1,8 @@
 // Package modwire is what crosses between susynth and a language that is
 // a module: each question susynth asks a language's reader, and each
-// answer, as JSON. The questions are the calls of kit/lang, which
-// take and give plain data so that they can be asked this way.
+// answer, as JSON. The questions are the calls of kit/lang (a Reader's,
+// and each ability's), which take and give plain data so that they can be
+// asked this way.
 //
 // A module's reader is a WebAssembly file that exports three functions:
 //
@@ -36,20 +37,43 @@ const (
 	AskAimless   = "aimless"    // lang.Checker.Aimless
 	AskPartNotes = "part-notes" // lang.PartWriter.PartNotes
 	AskWritePart = "write-part" // lang.PartWriter.WritePart
+
+	AskSounds            = "sounds"             // lang.Catalog.Sounds
+	AskSampleExample     = "sample-example"     // lang.Catalog.SampleExample
+	AskAliasExample      = "alias-example"      // lang.Catalog.AliasExample
+	AskInstrumentExample = "instrument-example" // lang.Catalog.InstrumentExample
+	AskBuiltinExample    = "builtin-example"    // lang.Catalog.BuiltinExample
+	AskFirstSet          = "first-set"          // lang.Catalog.FirstSet
+	AskPresets           = "presets"            // lang.Shelf.Presets
+	AskFXNames           = "fx-names"           // lang.FXNamer.FXNames
+	AskSite              = "site"               // lang.SiteWriter.Site
+	AskForSite           = "for-site"           // lang.SiteWriter.ForSite
+	AskVaries            = "varies"             // lang.Varier.Varies
+	AskVary              = "vary"               // lang.Varier.Vary
 )
 
 // What a reader may answer beyond describe and read.
 const (
 	CanCheck = "check" // mistakes, hints and aimless
 	CanWrite = "write" // part-notes and write-part
+
+	CanCatalog = "catalog"  // lang.Catalog: sounds, the four examples and first-set
+	CanShelf   = "shelf"    // lang.Shelf: presets
+	CanFXNames = "fx-names" // lang.FXNamer
+	CanSite    = "site"     // lang.SiteWriter: site and for-site
+	CanVary    = "vary"     // lang.Varier: varies and vary
 )
 
-// Question is one question.
+// Question is one question: what is asked, and what the call it stands
+// for is given (a set's code, a part's name, a part's notes, the name of
+// a sample or an instrument and whether that is drums).
 type Question struct {
 	Ask   string      `json:"ask"`
 	Code  string      `json:"code,omitempty"`
 	Part  string      `json:"part,omitempty"`
 	Notes *score.Part `json:"notes,omitempty"`
+	Name  string      `json:"name,omitempty"`
+	Drums bool        `json:"drums,omitempty"`
 }
 
 // Answer is the answer to one: Error, or what was asked for.
@@ -62,6 +86,10 @@ type Answer struct {
 	Mistakes    []lang.Mistake    `json:"mistakes,omitempty"`
 	Notes       *score.Part       `json:"notes,omitempty"`
 	Edits       []lang.Edit       `json:"edits,omitempty"`
+	Entries     []lang.Entry      `json:"entries,omitempty"` // sounds, presets
+	Names       []string          `json:"names,omitempty"`   // fx-names
+	Text        string            `json:"text,omitempty"`    // an example, first-set, site, for-site, vary
+	Yes         bool              `json:"yes,omitempty"`     // varies
 }
 
 // Reply is a reader's answer to the question in q, as JSON: what a
@@ -84,6 +112,11 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	}
 	checker, checks := r.(lang.Checker)
 	writer, writes := r.(lang.PartWriter)
+	catalog, shows := r.(lang.Catalog)
+	shelf, shelves := r.(lang.Shelf)
+	fx, namesFX := r.(lang.FXNamer)
+	site, sites := r.(lang.SiteWriter)
+	varier, varies := r.(lang.Varier)
 	var a Answer
 	switch {
 	case ask.Ask == AskDescribe:
@@ -94,6 +127,14 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 		}
 		if writes {
 			a.Can = append(a.Can, CanWrite)
+		}
+		for _, c := range []struct {
+			can string
+			has bool
+		}{{CanCatalog, shows}, {CanShelf, shelves}, {CanFXNames, namesFX}, {CanSite, sites}, {CanVary, varies}} {
+			if c.has {
+				a.Can = append(a.Can, c.can)
+			}
 		}
 	case ask.Ask == AskRead:
 		got := r.Read(ask.Code)
@@ -116,6 +157,30 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 			return fail(err.Error())
 		}
 		a.Edits = edits
+	case ask.Ask == AskSounds && shows:
+		a.Entries = catalog.Sounds()
+	case ask.Ask == AskSampleExample && shows:
+		a.Text = catalog.SampleExample(ask.Name)
+	case ask.Ask == AskAliasExample && shows:
+		a.Text = catalog.AliasExample(ask.Name)
+	case ask.Ask == AskInstrumentExample && shows:
+		a.Text = catalog.InstrumentExample(ask.Name, ask.Drums)
+	case ask.Ask == AskBuiltinExample && shows:
+		a.Text = catalog.BuiltinExample(ask.Name)
+	case ask.Ask == AskFirstSet && shows:
+		a.Text = catalog.FirstSet()
+	case ask.Ask == AskPresets && shelves:
+		a.Entries = shelf.Presets()
+	case ask.Ask == AskFXNames && namesFX:
+		a.Names = fx.FXNames()
+	case ask.Ask == AskSite && sites:
+		a.Text = site.Site()
+	case ask.Ask == AskForSite && sites:
+		a.Text, a.Mistakes = site.ForSite(ask.Code)
+	case ask.Ask == AskVaries && varies:
+		a.Yes = varier.Varies(ask.Code)
+	case ask.Ask == AskVary && varies:
+		a.Text, a.Mistakes = varier.Vary(ask.Code)
 	default:
 		return fail("this reader does not answer " + fmt.Sprintf("%q", ask.Ask))
 	}
