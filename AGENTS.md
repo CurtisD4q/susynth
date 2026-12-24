@@ -38,6 +38,13 @@ command hold a line of a language's code to show as an example: it asks the lang
 (`lang.Exampler`; `a.example(kind, name)`, `exampleOf(kind, name)`), and shows none where the
 language gives none.
 
+susynth holds no effect that changes sound. The effects a set is written with (`// keys through
+reverb`) are the Sonic Pi module's, in `CurtisD4q/susynth-sonicpi-module`, and run in that module's
+helper program; the engine takes them from a source (`kit/fx`, `internal/engine/effects.go`). Do not
+add an effect's code here. A test that plays a set through an effect gets the module's helper from
+`internal/fxtest` (its package's `TestMain` calls `fxtest.Main`), which builds it from the module's
+source at the commit pinned there, against the kit in this tree.
+
 `kit/` is public: a language in a repository of its own imports it and is built into a module
 (`kit/README.md`). The song model (`kit/songmodel`) is part of it: what it gives a language
 must stay free of `internal/`. Nothing under `kit/` may import `internal/`; a test in `kit` holds this. A change
