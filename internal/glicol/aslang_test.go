@@ -3,6 +3,7 @@ package glicol
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -14,7 +15,7 @@ import (
 // carries: the examples and the templates.
 func TestGlicolIsALanguage(t *testing.T) {
 	var sets []string
-	for _, glob := range []string{"../../examples/*.glicol", "../templates/sets/*.glicol"} {
+	for _, glob := range []string{"../../examples/*.glicol", "starters/*.glicol"} {
 		files, _ := filepath.Glob(glob)
 		for _, f := range files {
 			b, err := os.ReadFile(f)
@@ -173,5 +174,22 @@ func TestGlicolsChangesAsEdits(t *testing.T) {
 	}
 	if _, err := keeper.UseTake(with, "lead", 9); err == nil {
 		t.Error("a take that is not kept is used")
+	}
+}
+
+// Glicol comes with five starter sets, each a whole song that says what
+// it is and names its tempo, under a file name of its own.
+func TestGlicolsStarterSets(t *testing.T) {
+	version, sets := asLang{}.Starters()
+	if version != 1 || len(sets) != 5 {
+		t.Fatalf("version %d, %d sets", version, len(sets))
+	}
+	for _, s := range sets {
+		if !strings.HasPrefix(s.Name, "template-") || !strings.HasSuffix(s.Name, ".glicol") {
+			t.Errorf("name %s", s.Name)
+		}
+		if !strings.HasPrefix(s.Example, "// Template: ") || !strings.Contains(s.Example, "// bpm ") || !strings.HasPrefix(s.Desc, "Template: ") {
+			t.Errorf("%s: %q", s.Name, s.Desc)
+		}
 	}
 }

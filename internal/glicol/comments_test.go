@@ -118,7 +118,7 @@ func TestTheSetsCarriedHaveNoSuchComments(t *testing.T) {
 	n := 0
 	for _, glob := range []string{
 		"../live/testdata/compat/ok/*.glicol", "../live/testdata/sound/*.glicol",
-		"../templates/sets/*.glicol", "../../examples/*.glicol",
+		"starters/*.glicol", "../../examples/*.glicol",
 	} {
 		files, _ := filepath.Glob(glob)
 		for _, f := range files {

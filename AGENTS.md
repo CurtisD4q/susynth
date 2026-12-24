@@ -15,7 +15,7 @@ shorter, and made for one song.
 **Working on susynth's own code?** It is Go 1.26 with everything vendored: `make build`,
 `go test ./...`, `golangci-lint run ./...`. A change must not alter how a set that exists sounds:
 `internal/live/testdata/sound.txt` holds that, and is not recorded again without its owner's word.
-New features belong in the layers that know no language (`kit/score`, `internal/plan`,
+New features belong in the layers that know no language (`kit/score`, `kit/plan`,
 `internal/hear`, `internal/roll`, `internal/find`, `internal/mcp`); only what writes or reads Glicol goes in `internal/glicol`.
 
 The editor (`internal/ui`) and the commands (`cmd`) reach a set's language through an interface, and
@@ -25,9 +25,10 @@ the set (`a.song()`, `songOf(code)`: `kit/songmodel` reads, models and edits wha
 comments say, in any language), or ask the language for an ability: `kit/lang` has the ones
 for reading, checking and playing, and those a pane or a command needs
 (`kit/lang/abilities.go`: what a language shows, steps, notes, takes, a part moved, a section
-alone), which a language in a module answers too; `internal/compiledin` has the few that are
-not plain data, and that only a language compiled in can have (writing a set from a plan,
-starter sets, samples). Ask for one with `lang.As[lang.Catalog](language)`, not with a type
+alone), which a language in a module answers too; `internal/compiledin` has the one that is
+not plain data yet, and that only a language compiled in can have (writing a set from a plan).
+Samples are not a language's: the program finds them (`internal/synth`), and a language only
+names them. Ask for one with `lang.As[lang.Catalog](language)`, not with a type
 assertion: a module's abilities are found only that way. An ability is given a set as its text and gives a change back as line edits
 (`lang.Edit`), never a `*Set` or a `*Rewrite`: `Rewrite.Edit` takes them into a change, and
 `Rewrite.Edits` gives a change as them. What a feature needs from a language

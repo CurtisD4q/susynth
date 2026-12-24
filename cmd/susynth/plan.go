@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/paths"
-	"github.com/CurtisD4q/susynth/internal/plan"
+	"github.com/CurtisD4q/susynth/kit/plan"
 )
 
 // planned is what plan -json prints.

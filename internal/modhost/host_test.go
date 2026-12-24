@@ -149,7 +149,7 @@ func TestGlicolAsAModuleReadsAsGlicolBuiltIn(t *testing.T) {
 	}
 	inCheck := in.(lang.Checker)
 	var files []string
-	for _, glob := range []string{"../live/testdata/compat/ok/*.glicol", "../live/testdata/compat/refused/*.glicol", "../live/testdata/sound/*.glicol", "../glicol/presets/*.glicol", "../templates/sets/*.glicol", "../../examples/*.glicol"} {
+	for _, glob := range []string{"../live/testdata/compat/ok/*.glicol", "../live/testdata/compat/refused/*.glicol", "../live/testdata/sound/*.glicol", "../glicol/presets/*.glicol", "../glicol/starters/*.glicol", "../../examples/*.glicol"} {
 		got, _ := filepath.Glob(glob)
 		files = append(files, got...)
 	}
@@ -285,6 +285,14 @@ func TestGlicolAsAModuleHasGlicolsAbilities(t *testing.T) {
 			t.Errorf("the example of a %s: %q, want %q", kind, got, want)
 		}
 	}
+	st, ok := lang.As[lang.Starter](l)
+	version, starters := in.(lang.Starter).Starters()
+	if !ok {
+		t.Fatal("no starter sets")
+	}
+	if gotVersion, got := st.Starters(); gotVersion != version || len(got) != 5 || !same(got, starters) {
+		t.Errorf("starter sets: version %d and %d of them, built in version %d and %d", gotVersion, len(got), version, len(starters))
+	}
 	site, ok := lang.As[lang.SiteWriter](l)
 	inSite := in.(lang.SiteWriter)
 	if !ok || site.Site() != inSite.Site() {
@@ -296,7 +304,7 @@ func TestGlicolAsAModuleHasGlicolsAbilities(t *testing.T) {
 		t.Fatal("no variations")
 	}
 	var files []string
-	for _, glob := range []string{"../live/testdata/compat/ok/*.glicol", "../live/testdata/sound/*.glicol", "../templates/sets/*.glicol", "../../examples/*.glicol"} {
+	for _, glob := range []string{"../live/testdata/compat/ok/*.glicol", "../live/testdata/sound/*.glicol", "../glicol/starters/*.glicol", "../../examples/*.glicol"} {
 		got, _ := filepath.Glob(glob)
 		files = append(files, got...)
 	}
@@ -361,7 +369,7 @@ func TestGlicolAsAModuleChangesASetAsGlicolBuiltIn(t *testing.T) {
 		"한국어 🎹\nnot: a set ((",
 		"",
 	}
-	for _, glob := range []string{"../templates/sets/*.glicol", "../../examples/*.glicol"} {
+	for _, glob := range []string{"../glicol/starters/*.glicol", "../../examples/*.glicol"} {
 		files, _ := filepath.Glob(glob)
 		for _, f := range files {
 			b, err := os.ReadFile(f)
@@ -720,9 +728,9 @@ func TestWhatIsNotAReaderIsNotOpened(t *testing.T) {
 // BenchmarkGlicolRead is how long Glicol's reader takes to read a set as
 // a module, beside the same reader built in.
 func BenchmarkGlicolRead(b *testing.B) {
-	code, err := os.ReadFile("../templates/sets/house.glicol")
+	code, err := os.ReadFile("../glicol/starters/house.glicol")
 	if err != nil {
-		files, _ := filepath.Glob("../templates/sets/*.glicol")
+		files, _ := filepath.Glob("../glicol/starters/*.glicol")
 		code, _ = os.ReadFile(files[0])
 	}
 	dir := filepath.Join(b.TempDir(), "glicol")

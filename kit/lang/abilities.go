@@ -206,6 +206,16 @@ type Soloist interface {
 	OnlyOf(code string, i int, mine []string) (string, bool)
 }
 
+// Starter is a language that comes with sets to start from: whole songs
+// to play, read and change, which the program puts into a new sets
+// folder. Each set is its file's name, ending and all (Name), a line on
+// what it is (Desc) and its code (Example). The version counts up when
+// the sets are added to, so that a sets folder is given the new ones
+// once, and one the person deleted or changed stays as they left it.
+type Starter interface {
+	Starters() (version int, sets []Entry)
+}
+
 // Exampler is a language that has lines of its own code for the places
 // where the program explains itself: a pane that has nothing to show yet,
 // what is said when a line is missing, the guide. What is shown there is

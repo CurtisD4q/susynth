@@ -1,11 +1,16 @@
 package glicol
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/presets"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
+
+// goodPresetName is a name a preset can have: the program's own rule
+// (its presets store), held here too so that every preset is under it.
+var goodPresetName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 
 // Each preset that comes with Glicol says what it is, is Glicol with no
 // mistake in it, is heard, and names its chains after itself so that two
@@ -17,8 +22,8 @@ func TestTheBuiltinPresetsAreGoodGlicol(t *testing.T) {
 	}
 	names := map[string]string{}
 	for _, s := range all {
-		p := shelf.Read(s.Name, s.Example, false)
-		if kind, _, _ := strings.Cut(p.Name, "-"); !presets.GoodName(p.Name) || p.About == "" || p.About != s.Desc || kind == p.Name || s.Group != "Presets" {
+		p := songmodel.ReadPreset(CommentMark, s.Name, s.Example, false)
+		if kind, _, _ := strings.Cut(p.Name, "-"); !goodPresetName.MatchString(p.Name) || p.About == "" || p.About != s.Desc || kind == p.Name || s.Group != "Presets" {
 			t.Errorf("%s: name, about or kind: %+v", p.Name, s)
 		}
 		set := Parse(p.Code)
@@ -38,7 +43,7 @@ func TestTheBuiltinPresetsAreGoodGlicol(t *testing.T) {
 			names[c.Name] = p.Name
 		}
 	}
-	if shelf != presets.Of(Lang.Describe()) {
-		t.Errorf("Glicol's shelf is not the one its description makes: %+v", presets.Of(Lang.Describe()))
+	if d := Lang.Describe(); presetExt != d.Extensions[0] || CommentMark != d.CommentMark {
+		t.Errorf("Glicol's presets end in %s and its comments start with %s, and its description says %s and %s", presetExt, CommentMark, d.Extensions[0], d.CommentMark)
 	}
 }

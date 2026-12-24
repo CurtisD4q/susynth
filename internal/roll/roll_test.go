@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/plan"
 	"github.com/CurtisD4q/susynth/kit/music"
+	"github.com/CurtisD4q/susynth/kit/plan"
 )
 
 const loose = `idea: waiting for a train

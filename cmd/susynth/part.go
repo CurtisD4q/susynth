@@ -17,7 +17,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/hear"
 	"github.com/CurtisD4q/susynth/internal/loudness"
 	"github.com/CurtisD4q/susynth/internal/paths"
-	"github.com/CurtisD4q/susynth/internal/plan"
+	"github.com/CurtisD4q/susynth/kit/plan"
 )
 
 // partCmd is a whole turn of making a song: what a part is goes into the
