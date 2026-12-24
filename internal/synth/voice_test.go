@@ -53,32 +53,6 @@ func TestVoiceSings(t *testing.T) {
 	}
 }
 
-// The vowel effect's voice picks the voice's own formants: the bass's ah
-// (first formant 600 Hz) and not, as it did, the soprano's oo (325 Hz).
-func TestVowelEffectVoice(t *testing.T) {
-	level := func(o map[string]float64, hz float64) float64 {
-		f := NewFX("vowel", 48000, o)
-		in := make([]float32, 2*48000)
-		for i := 0; i < len(in); i += 2 { // a 100 Hz saw, both sides
-			x := float32(2*math.Mod(float64(i/2)*100/48000, 1) - 1)
-			in[i], in[i+1] = x, x
-		}
-		out := make([]float32, len(in))
-		f.Process(out, in)
-		var re, im float64
-		for i := 24000; i < 48000; i++ {
-			w := 2 * math.Pi * hz * float64(i) / 48000
-			re += float64(out[2*i]) * math.Cos(w)
-			im += float64(out[2*i]) * math.Sin(w)
-		}
-		return math.Hypot(re, im)
-	}
-	bass := map[string]float64{"voice": 4, "vowel_sound": 1}
-	if a, b := level(bass, 600), level(bass, 300); a < b {
-		t.Errorf("bass ah: 600 Hz %g should be over 300 Hz %g", a, b)
-	}
-}
-
 // Two chains with the same words each start from the first vowel.
 func TestVoiceOwnTurn(t *testing.T) {
 	z, _, err := VoiceSFZ("ah ee oh alto")

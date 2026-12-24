@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/CurtisD4q/susynth/internal/fxtest"
 	"os"
 	"testing"
 )
@@ -15,7 +16,7 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	os.Setenv("SUSYNTH_CONFIG", dir)
-	code := m.Run()
+	code := fxtest.Run(m) // with the Sonic Pi module's effects, as a susynth with it added has
 	os.RemoveAll(dir)
 	os.Exit(code)
 }

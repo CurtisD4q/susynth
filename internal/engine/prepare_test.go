@@ -49,10 +49,10 @@ func TestMakingSoundsFromTwoThreads(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			in, out := make([]float32, 64), make([]float32, 64)
-			for _, name := range synth.FXUnits() {
+			for _, name := range EffectNames() {
 				// record writes a buffer shared by its number: only the
 				// render ever runs it, so here it is only made
-				if f := synth.NewFX(name, SampleRate, nil); f != nil && name != "record" {
+				if f := effects.New(name, SampleRate, nil); f != nil && name != "record" {
 					f.Process(out, in)
 				}
 			}

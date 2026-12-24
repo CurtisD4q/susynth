@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/CurtisD4q/susynth/internal/fxtest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,7 +17,7 @@ func TestMain(m *testing.M) {
 		main()
 		return
 	}
-	os.Exit(m.Run())
+	os.Exit(fxtest.Run(m)) // with the Sonic Pi module's effects, as a susynth with it added has
 }
 
 // An agent makes a song with the tools alone, and cannot leave its folder.
