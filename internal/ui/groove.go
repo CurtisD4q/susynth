@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // grooveNum writes a number as a set has it: 58, 66.7.

@@ -8,11 +8,11 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/compiledin"
 	"github.com/CurtisD4q/susynth/internal/plan"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/internal/templates"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/score"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // Lang is Glicol as the program asks a language to be (kit/lang): its

@@ -7,8 +7,8 @@ import (
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/plugin"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // lfoChecker says, for check, the lfo lines and the midi lines (midi cc N

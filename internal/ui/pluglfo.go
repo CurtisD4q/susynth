@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/plugin"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // A control can be made to move by itself from where it is shown: o on a

@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/plugin"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // Enter on an installed plug-in adds it to the music: it asks which chain

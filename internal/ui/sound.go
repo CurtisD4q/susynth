@@ -13,9 +13,9 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/plughost"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/songstate"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // The set's sound file (song.glicol has song.sound): its lines join the

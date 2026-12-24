@@ -4,7 +4,7 @@ import (
 	"math"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // The mouse on the tools: each click is what the tool's keys would do.

@@ -1,9 +1,9 @@
 package glicol
 
-import "github.com/CurtisD4q/susynth/internal/songmodel"
+import "github.com/CurtisD4q/susynth/kit/songmodel"
 
 // The arrangement is the song's sections as a grid: a column a section,
-// a row a chain. internal/songmodel writes a change to it into the set's
+// a row a chain. kit/songmodel writes a change to it into the set's
 // section lines; these give each as a change to a Glicol set.
 
 // MaxSectionBars is the most bars the arrangement gives a section.

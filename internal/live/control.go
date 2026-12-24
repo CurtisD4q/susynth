@@ -9,7 +9,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/engine"
 
 	"github.com/CurtisD4q/susynth/internal/plugin"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // useControl takes in what code says of Link (// bpm link, // link bpm)

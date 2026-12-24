@@ -5,9 +5,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/score"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // Set is a set's code read once: its lines, its chains and everything its
@@ -21,7 +21,7 @@ type Set struct {
 	// Set is the set as the song model has it, in any language: its lines,
 	// its parts (the chains), and the song its comments make, with their
 	// tempo and time, sections, mix, plug-ins, moves, takes and MIDI lines
-	// (internal/songmodel reads them, and writes the changes to them).
+	// (kit/songmodel reads them, and writes the changes to them).
 	songmodel.Set
 
 	Chains []Chain

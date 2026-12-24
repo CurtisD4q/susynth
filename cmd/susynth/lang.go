@@ -9,8 +9,8 @@ import (
 	"github.com/CurtisD4q/susynth/internal/compiledin"
 	"github.com/CurtisD4q/susynth/internal/glicol"
 	"github.com/CurtisD4q/susynth/internal/live"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // language is the language of the sets the commands read. It is the one

@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/plughost"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // A plug-in's window and the code in step: a control the set sets with a

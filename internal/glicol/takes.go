@@ -5,12 +5,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/kit/score"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // Samples can come from the room and be fitted to the tempo, by comments
-// (// record \take 4 beats, // fit \guitar 4 beats). internal/songmodel
+// (// record \take 4 beats, // fit \guitar 4 beats). kit/songmodel
 // reads them, the same for every language; this file hands Glicol's
 // comments over, keeps the names the program still asks this package for,
 // and has what is Glicol's own: a sample renamed in the code Glicol is

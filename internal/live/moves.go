@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // glideSteps is how many steps a beat of a glide makes.

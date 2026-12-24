@@ -1,11 +1,11 @@
 package glicol
 
 import (
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/kit/score"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
-// SongLook is what a set says of its song (internal/songmodel gathers it).
+// SongLook is what a set says of its song (kit/songmodel gathers it).
 type SongLook = songmodel.SongLook
 
 // ChordsText is a chords line: everywhere, or in a section.

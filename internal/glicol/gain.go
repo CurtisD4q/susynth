@@ -3,10 +3,10 @@ package glicol
 import (
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
-// A chain's gain (// lead gain +6 dB) is read by internal/songmodel, the
+// A chain's gain (// lead gain +6 dB) is read by kit/songmodel, the
 // same for every language. On a chain of Glicol's own it is the same as a
 // mul at its end; a mul cannot reach the sound of a plug-in or SFZ
 // instrument the chain plays, which is what a gain is for. This file is

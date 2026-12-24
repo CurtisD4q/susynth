@@ -10,6 +10,7 @@ a module. The rest of susynth is `internal` and is not for a language to use.
 | `kit/lang/langtest` | tests every language must pass (`langtest.Check`), and a toy language |
 | `kit/score` | the notes of a part, and the lines of a song that are the same in every language |
 | `kit/music` | notes, scales and chords by name |
+| `kit/songmodel` | the song a set's comments make, the same in every language (sections, mix, plug-ins, takes), and a change to a set as edits of its lines (`Rewrite`) |
 | `kit/modguest` | makes a reader a module: `modguest.Serve(reader)` |
 | `kit/modwire` | the questions and answers that cross between susynth and a module, as JSON |
 | `kit/beside` | how susynth and a program that runs beside it hand a block of sound over and back in time: the plug-in host uses it, and a module's helper will |
@@ -31,8 +32,9 @@ a module. The rest of susynth is `internal` and is not for a language to use.
 ## What is not here yet
 
 - The engine, the half of a language that plays: a module is a reader only for now.
-- The abilities that are not plain data yet: writing a whole set from a plan or a song of
-  notes, a language's starter sets, and its own samples.
+- The abilities that are not plain data: writing a whole set from a plan or a song of
+  notes, a language's starter sets, and its own samples. Only a language compiled into
+  susynth has them for now.
 
 ## Abilities
 

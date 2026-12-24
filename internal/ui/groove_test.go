@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/glicol"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 func grooveApp() *App {

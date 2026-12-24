@@ -3,14 +3,14 @@ package glicol
 import (
 	"slices"
 
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/kit/score"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // Moves made live (a fader, a filter, a mute, the master, a plug-in's
 // control) can be written into a set with Alt+w, as comments that make
 // them again when the set runs (// move 1 level drums 0.75, // bass level
-// 0.8). internal/songmodel reads them, the same for every language; this
+// 0.8). kit/songmodel reads them, the same for every language; this
 // file hands Glicol's comments over, and keeps the names the program
 // still asks this package for.
 

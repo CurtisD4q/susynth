@@ -1,12 +1,12 @@
 package glicol
 
 import (
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/kit/score"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // How loud a set is exported (// master -14 lufs) and what it is called
-// (// title Night Drive) are read by internal/songmodel, the same for
+// (// title Night Drive) are read by kit/songmodel, the same for
 // every language. This file is Glicol's side: it hands over the comments
 // of those kinds, and keeps the names the rest of the program still asks
 // this package for.
