@@ -781,6 +781,13 @@ func (s *Seq) run(id int, code string) {
 			return
 		}
 	}
+	// what it asks for that is not here: it is not played without it
+	if lacks := Missing(code); len(lacks) > 0 {
+		for _, m := range lacks {
+			s.noteAsIs(Note{Kind: "err", RunID: id, Line: m.Line, Text: m.Text})
+		}
+		return
+	}
 	// the Glicol it asks for
 	if !s.versionFor(id, code) {
 		return

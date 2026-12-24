@@ -2330,6 +2330,10 @@ effects. A helper is a program like any other: it is **not** shut in and runs wi
 rights, so add only one you trust. `add` tells you when a module holds one, and
 `modules check NAME` lists its effects. Linux only for now.
 
+A set that asks for an effect a module brings, when that module is not added, is **not
+played**: susynth says which effect was not found, on its line, and which module to add.
+It does not play the set without the effect, since it would not sound as it was written.
+
 `check` does run a module's reader, shut in a sandbox inside susynth: the reader is given no
 files, no network, no arguments and no environment, has a bound on its memory, and is
 stopped if it does not answer in time. What it answers is checked before it is shown.

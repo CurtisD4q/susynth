@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
@@ -47,10 +48,12 @@ func masterOf(code string) *songmodel.Mastering {
 // A language that checks no more than it reads has only its reading's
 // mistakes.
 func mistakesOf(code string) []lang.Mistake {
+	// with what it asks for that no added module brings: it is not played
+	lacks := live.Missing(code)
 	if c, ok := language.(lang.Checker); ok {
-		return c.Mistakes(code)
+		return append(c.Mistakes(code), lacks...)
 	}
-	return language.Read(code).Mistakes
+	return append(language.Read(code).Mistakes, lacks...)
 }
 
 func hintsOf(code string) []lang.Mistake {

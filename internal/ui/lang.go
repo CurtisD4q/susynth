@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/presets"
 	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/synth"
@@ -117,10 +118,14 @@ func (a *App) gridHalved(g songmodel.Grid) ([]string, bool) {
 // checks it; a language that checks no more than it reads has its
 // reading's mistakes.
 func (a *App) mistakesOf(code string) []lang.Mistake {
-	if c, ok := a.language().(lang.Checker); ok {
-		return c.Mistakes(code)
+	var lacks []lang.Mistake
+	if a.lang == nil { // what it asks for that no added module brings: it is not played
+		lacks = live.Missing(code)
 	}
-	return a.language().Read(code).Mistakes
+	if c, ok := a.language().(lang.Checker); ok {
+		return append(c.Mistakes(code), lacks...)
+	}
+	return append(a.language().Read(code).Mistakes, lacks...)
 }
 
 // isWord reports whether text is one of the language's own words, which
