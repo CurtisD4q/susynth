@@ -208,12 +208,12 @@ func TestAReaderThatFailsIsClosed(t *testing.T) {
 			t.Errorf("%s: answered after %v", how, took)
 		}
 		if how == "panic" { // a panic is the reader's own error, and it goes on
-			if again := r.Read("fine"); len(again.Parts) != 1 {
+			if again := r.Read("fine, and new"); len(again.Parts) != 1 {
 				t.Errorf("after a panic: %+v", again)
 			}
 			continue
 		}
-		if again := r.Read("fine"); len(again.Mistakes) != 1 || !strings.Contains(again.Mistakes[0].Text, "not asked again") {
+		if again := r.Read("fine, and new"); len(again.Mistakes) != 1 || !strings.Contains(again.Mistakes[0].Text, "not asked again") {
 			t.Errorf("%s: asked again: %+v", how, again)
 		}
 	}
@@ -277,4 +277,34 @@ func BenchmarkGlicolRead(b *testing.B) {
 			glicol.Lang.Read(string(code) + fmt.Sprintf("\n// %d", i))
 		}
 	})
+}
+
+// A reading asked for again is given from what is kept, and is the
+// taker's own: changing it does not change what is given next.
+func TestAReadingAskedForAgainIsKept(t *testing.T) {
+	r := open(t, module(t, "taps", ".taps"), Options{})
+	set := "# a song\ntempo 96\nlead: 60 _ 64 67\n"
+	first := r.Read(set)
+	first.Parts[0].Name = "changed"
+	if again := r.Read(set); again.Parts[0].Name != "lead" || !same(again, langtest.Taps.Reader.Read(set)) {
+		t.Errorf("read again: %+v", again)
+	}
+	for i := range keptReadings + 3 { // more texts than are kept
+		code := set + fmt.Sprintf("p%d: 60\n", i)
+		if got := r.Read(code); !same(got, langtest.Taps.Reader.Read(code)) {
+			t.Errorf("%d: %+v", i, got)
+		}
+	}
+	if len(r.kept.codes) != keptReadings || r.kept.codes[0] != set+fmt.Sprintf("p%d: 60\n", keptReadings+2) {
+		t.Errorf("kept %d", len(r.kept.codes))
+	}
+	// after the reader has stopped, what was read is still known, and
+	// what was not is a mistake that is not kept
+	r.Close()
+	if got := r.Read(set + "p3: 60\n"); len(got.Mistakes) != 0 && strings.Contains(got.Mistakes[0].Text, "gave no answer") {
+		t.Errorf("a kept reading was lost: %+v", got)
+	}
+	if got := r.Read("new: 60"); len(got.Mistakes) != 1 || len(r.kept.codes) != keptReadings {
+		t.Errorf("after closing: %+v", got)
+	}
 }

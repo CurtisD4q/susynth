@@ -63,6 +63,52 @@ type Reader struct {
 
 	desc lang.Description
 	can  []string
+
+	// the readings last given, newest first: the editor asks for the
+	// reading of the same text many times between two keys
+	kept struct {
+		sync.Mutex
+		codes    []string
+		readings []lang.Reading
+	}
+}
+
+// keptReadings is how many readings a Reader keeps.
+const keptReadings = 8
+
+// copyOf is a reading whose lists are its own: what is kept is not what
+// is given out, which its taker may change.
+func copyOf(r lang.Reading) lang.Reading {
+	r.Parts, r.Comments, r.Samples, r.Mistakes = slices.Clone(r.Parts), slices.Clone(r.Comments), slices.Clone(r.Samples), slices.Clone(r.Mistakes)
+	return r
+}
+
+// recall is the reading kept for code, if there is one.
+func (r *Reader) recall(code string) (lang.Reading, bool) {
+	r.kept.Lock()
+	defer r.kept.Unlock()
+	i := slices.Index(r.kept.codes, code)
+	if i < 0 {
+		return lang.Reading{}, false
+	}
+	got := r.kept.readings[i]
+	r.kept.codes = slices.Insert(slices.Delete(r.kept.codes, i, i+1), 0, code)
+	r.kept.readings = slices.Insert(slices.Delete(r.kept.readings, i, i+1), 0, got)
+	return copyOf(got), true
+}
+
+// keep keeps the reading of code, and lets the oldest go.
+func (r *Reader) keep(code string, got lang.Reading) {
+	r.kept.Lock()
+	defer r.kept.Unlock()
+	if slices.Contains(r.kept.codes, code) {
+		return
+	}
+	r.kept.codes = slices.Insert(r.kept.codes, 0, code)
+	r.kept.readings = slices.Insert(r.kept.readings, 0, copyOf(got))
+	if len(r.kept.codes) > keptReadings {
+		r.kept.codes, r.kept.readings = r.kept.codes[:keptReadings], r.kept.readings[:keptReadings]
+	}
 }
 
 // Open loads the reader of the language module m and asks it to describe
@@ -291,8 +337,13 @@ func mistakes(ms []lang.Mistake, n int) []lang.Mistake {
 }
 
 // Read is the reader's reading of code. It never fails: a reader that
-// gives no answer gives a reading with that one mistake in it.
+// gives no answer gives a reading with that one mistake in it. The last
+// few readings are kept, since a reader gives the same answer for the same
+// text: one asked for again is not asked of the module.
 func (r *Reader) Read(code string) lang.Reading {
+	if got, ok := r.recall(code); ok {
+		return got
+	}
 	a, err := r.ask(modwire.Question{Ask: modwire.AskRead, Code: code})
 	if err != nil || a.Reading == nil {
 		if err == nil {
@@ -322,6 +373,8 @@ func (r *Reader) Read(code string) lang.Reading {
 			out.Samples = append(out.Samples, s)
 		}
 	}
+	// only an answer is kept: a reader that gave none is asked again
+	r.keep(code, out)
 	return out
 }
 
