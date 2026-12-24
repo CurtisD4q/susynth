@@ -5,8 +5,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/CurtisD4q/susynth/internal/fx"
 	"github.com/CurtisD4q/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/kit/fx"
 )
 
 // A chain's sound can go through effects in order (// lead through …):

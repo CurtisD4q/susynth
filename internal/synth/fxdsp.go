@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/fx"
+	"github.com/CurtisD4q/susynth/kit/fx"
 )
 
 // The built-in effects: what a chain or a bus goes through by a comment

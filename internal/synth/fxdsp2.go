@@ -3,7 +3,7 @@ package synth
 import (
 	"math"
 
-	"github.com/CurtisD4q/susynth/internal/fx"
+	"github.com/CurtisD4q/susynth/kit/fx"
 )
 
 // More of the built-in effects: distortions, filters, levels, modulators.

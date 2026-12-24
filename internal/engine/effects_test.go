@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/fx"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/fx"
 )
 
 // half is an effect a test brings: it halves what goes through it.

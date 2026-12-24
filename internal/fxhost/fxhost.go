@@ -1,0 +1,345 @@
+// Package fxhost is susynth's side of an effects helper: a program a
+// module brings, which runs beside susynth and makes the sound of effects
+// (kit/fxhelp is the helper's side). A Host starts the helper, keeps it
+// running, and is a source of effects (fx.Source) the engine can take its
+// effects from: each effect it gives hands its sound to the helper and
+// waits for the answer, block by block.
+//
+// The sound that comes back is the helper's, bit for bit, and is waited
+// for: an effect is never late by a block. A helper that stops is started
+// again, and its effects are made again as they were, without what was
+// still ringing in them. While it is gone, or if it does not answer in
+// time, the sound goes by unchanged.
+package fxhost
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/CurtisD4q/min-sys/shm"
+	"github.com/CurtisD4q/min-tools/helper"
+
+	"github.com/CurtisD4q/susynth/kit/beside"
+	"github.com/CurtisD4q/susynth/kit/fx"
+	"github.com/CurtisD4q/susynth/kit/fxhelp"
+)
+
+// Config says how to run an effects helper.
+type Config struct {
+	Path string        // the helper program
+	Name string        // what a person reads of it: "the sonicpi module's effects"
+	Wait time.Duration // how long a block is waited for; 0: two seconds
+	Log  func(warn bool, text string)
+}
+
+// Host is a running effects helper, as a source of effects.
+type Host struct {
+	cfg   Config
+	h     *helper.Helper
+	names []fxhelp.Named
+
+	gone atomic.Bool   // the helper is not running now
+	gen  atomic.Uint32 // how many times it has been started
+	next atomic.Uint32 // the next effect's number
+	stop chan struct{}
+	once sync.Once
+}
+
+// Supported reports whether this system can run an effects helper: it
+// needs memory two programs share.
+func Supported() bool { return shm.Supported() }
+
+// Open starts the helper and asks it which effects it has.
+func Open(cfg Config) (*Host, error) {
+	if !Supported() {
+		return nil, errors.New("effects from a module need memory two programs share, which this system does not have yet")
+	}
+	if cfg.Wait <= 0 {
+		cfg.Wait = 2 * time.Second
+	}
+	if cfg.Name == "" {
+		cfg.Name = "effects helper"
+	}
+	host := &Host{cfg: cfg, stop: make(chan struct{})}
+	named := make(chan []fxhelp.Named, 1)
+	h, err := helper.Start(helper.Config{
+		Name: cfg.Name, Path: cfg.Path, Protocol: fxhelp.Protocol, Version: fxhelp.Version,
+		OnLine: func(line string) {
+			if list, ok := strings.CutPrefix(line, "names\t"); ok {
+				var got []fxhelp.Named
+				if json.Unmarshal([]byte(list), &got) == nil {
+					select {
+					case named <- got:
+					default:
+					}
+				}
+			}
+		},
+		OnRestart: func(int, string) {
+			host.gen.Add(1) // every effect is made again when it next has sound
+			host.gone.Store(false)
+			host.log(true, cfg.Name+" stopped and was started again: its effects begin again")
+		},
+		OnFail: func(why string) {
+			host.gone.Store(true)
+			host.log(true, cfg.Name+" stopped and is not started again ("+why+"): the sound goes by its effects unchanged")
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", cfg.Name, err)
+	}
+	host.h = h
+	if err := h.Send("names"); err != nil {
+		h.Stop(time.Second)
+		return nil, err
+	}
+	select {
+	case host.names = <-named:
+	case <-time.After(10 * time.Second):
+		h.Stop(time.Second)
+		return nil, fmt.Errorf("%s did not say which effects it has", cfg.Name)
+	}
+	for _, n := range host.names {
+		if n.Name == "" || strings.ContainsAny(n.Name, "\t\n\r ") {
+			h.Stop(time.Second)
+			return nil, fmt.Errorf("%s names an effect that is not a word", cfg.Name)
+		}
+	}
+	slices.SortFunc(host.names, func(a, b fxhelp.Named) int { return strings.Compare(a.Name, b.Name) })
+	go host.watch()
+	return host, nil
+}
+
+// watch notices a helper that has stopped, so that no block waits its
+// whole time for one that cannot answer.
+func (host *Host) watch() {
+	t := time.NewTicker(5 * time.Millisecond)
+	defer t.Stop()
+	for {
+		select {
+		case <-host.stop:
+			return
+		case <-t.C:
+			if host.h.State() != helper.Running {
+				host.gone.Store(true)
+			}
+		}
+	}
+}
+
+func (host *Host) log(warn bool, text string) {
+	if host.cfg.Log != nil {
+		host.cfg.Log(warn, text)
+	}
+}
+
+// Close stops the helper. Effects it gave let their sound go by unchanged
+// from then on.
+func (host *Host) Close() {
+	host.once.Do(func() {
+		close(host.stop)
+		host.gone.Store(true)
+		host.h.Stop(2 * time.Second)
+	})
+}
+
+// Names are the effects the helper has, sorted.
+func (host *Host) Names() []string {
+	out := make([]string, len(host.names))
+	for i, n := range host.names {
+		out[i] = n.Name
+	}
+	return out
+}
+
+// DefaultMix is the mix the helper gave for name; 1 for a name it has not.
+func (host *Host) DefaultMix(name string) float64 {
+	for _, n := range host.names {
+		if n.Name == name {
+			return n.Mix
+		}
+	}
+	return 1
+}
+
+// FromHz leaves the options as the set gave them: the helper turns them
+// into what its effects take, when it is given them.
+func (host *Host) FromHz(string, map[string]float64) {}
+
+// New is the helper's effect called name, or nil where it has none of
+// that name or could not make it.
+func (host *Host) New(name string, sr float64, o map[string]float64) fx.Unit {
+	if !slices.Contains(host.Names(), name) {
+		return nil
+	}
+	reg, err := shm.Create("susynth-fx", fxhelp.MemSize)
+	if err != nil {
+		host.log(true, fmt.Sprintf("%s: no memory to share for %s: %v", host.cfg.Name, name, err))
+		return nil
+	}
+	mem, err := fxhelp.MemOf(reg)
+	if err != nil {
+		reg.Close()
+		reg.Unlink()
+		return nil
+	}
+	u := &unit{host: host, id: host.next.Add(1), name: name, sr: sr, opts: map[string]float64{}, reg: reg, mem: mem}
+	for k, v := range o {
+		u.opts[k] = v
+	}
+	if !u.make() {
+		u.free()
+		return nil
+	}
+	// the engine lets an effect go by forgetting it: the helper's half
+	// and the memory go when that is noticed
+	runtime.SetFinalizer(u, (*unit).free)
+	return u
+}
+
+// unit is one effect in the helper, as the engine holds it.
+type unit struct {
+	host *Host
+	id   uint32
+	name string
+	sr   float64
+
+	mu    sync.Mutex
+	opts  map[string]float64 // all it has been given: what it is made again with
+	reg   *shm.Region
+	mem   fxhelp.Mem
+	block uint32
+	gen   uint32
+	lost  bool // the helper has not got it: the sound goes by
+	key   []float32
+	freed bool
+}
+
+// make has the helper make the effect, with the options it has now, and
+// waits until it has. It is called with u.mu held, or before u is shared.
+func (u *unit) make() bool {
+	u.gen = u.host.gen.Load()
+	u.block = 1
+	atomic.StoreUint32(u.mem.Done, 0)
+	line := fmt.Sprintf("new\t%d\t%s\t%s\t%s\t%s", u.id, u.name, fmtFloat(u.sr), u.reg.Path, fxhelp.Options(u.opts))
+	if u.host.gone.Load() || u.host.h.Send(line) != nil {
+		u.lost = true
+		return false
+	}
+	done, how := beside.Await(u.mem.Done, u.mem.Status, 1, time.Now().Add(5*time.Second), &u.host.gone)
+	u.lost = !done || how != fxhelp.OK
+	return !u.lost
+}
+
+func fmtFloat(v float64) string {
+	return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.6f", v), "0"), ".")
+}
+
+// Set gives the effect options: only those present change.
+func (u *unit) Set(o map[string]float64) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for k, v := range o {
+		u.opts[k] = v
+	}
+	if u.freed || u.lost || u.gen != u.host.gen.Load() {
+		return // it is made again, with these, when it next has sound
+	}
+	u.host.h.Send(fmt.Sprintf("set\t%d\t%s\t%s", u.id, u.name, fxhelp.Options(o)))
+}
+
+// SetKey gives the effect its sidechain for the next block.
+func (u *unit) SetKey(key []float32) {
+	u.mu.Lock()
+	u.key = key
+	u.mu.Unlock()
+}
+
+// KillDelay is how long the effect lives on after its sound is gone.
+func (u *unit) KillDelay() float64 { return u.mem.KillDelay() }
+
+// Process writes the helper's sound for in to out. Where the helper does
+// not answer, out is in: the sound goes by unchanged.
+func (u *unit) Process(out, in []float32) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	key := u.key
+	u.key = nil
+	for at := 0; at < len(in); at += 2 * fxhelp.MaxFrames {
+		end := min(at+2*fxhelp.MaxFrames, len(in))
+		var k []float32
+		if len(key) >= end {
+			k = key[at:end]
+		}
+		if !u.hand(out[at:end], in[at:end], k) {
+			copy(out[at:end], in[at:end])
+		}
+	}
+}
+
+// hand gives the helper one block and waits for its sound.
+func (u *unit) hand(out, in, key []float32) bool {
+	if u.freed {
+		return false
+	}
+	if u.gen != u.host.gen.Load() && !u.host.gone.Load() {
+		u.make() // the helper was started again: the effect is made again
+	}
+	if u.lost {
+		return false
+	}
+	copy(u.mem.In, in)
+	keyed := "0"
+	if key != nil {
+		copy(u.mem.Key, key)
+		keyed = "1"
+	}
+	u.block++
+	if u.block == 0 { // the count came round: 0 is no block, and 1 is the making
+		u.block = 2
+	}
+	if u.host.h.Send(fmt.Sprintf("tick\t%d\t%d\t%d\t%s", u.id, len(in)/2, u.block, keyed)) != nil {
+		return false
+	}
+	done, how := beside.Await(u.mem.Done, u.mem.Status, u.block, time.Now().Add(u.host.cfg.Wait), &u.host.gone)
+	if !done {
+		if !u.host.gone.Load() {
+			u.lost = true // it did not answer in time: it is not waited for again
+			u.host.log(true, fmt.Sprintf("%s: %s did not answer in time, and the sound goes by it unchanged", u.host.cfg.Name, u.name))
+		}
+		return false
+	}
+	if how != fxhelp.OK {
+		return false
+	}
+	copy(out, u.mem.Out[:len(out)])
+	return true
+}
+
+// free lets the helper's effect and its memory go.
+func (u *unit) free() {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.freed {
+		return
+	}
+	u.freed = true
+	u.host.h.Send(fmt.Sprintf("free\t%d", u.id))
+	u.reg.Close()
+	u.reg.Unlink()
+}
+
+// Free lets an effect the Host gave go: the helper forgets it, and its
+// memory is given back. An effect of another source is left alone.
+func Free(f fx.Unit) {
+	if u, ok := f.(*unit); ok {
+		u.free()
+	}
+}
