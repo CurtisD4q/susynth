@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/fpu"
 	"github.com/CurtisD4q/susynth/kit/fx"
 	"github.com/CurtisD4q/susynth/kit/fxhelp"
 )
@@ -146,6 +147,8 @@ func TestAnEffectOfAHelper(t *testing.T) {
 // gives compiled in, bit for bit: the same blocks, the same options set
 // on the way, and what rings on after the sound has stopped.
 func TestEveryEffectThroughAHelperIsBitForBit(t *testing.T) {
+	// as the engine's render threads run, and as the helper does
+	defer fpu.NoDenormals()()
 	h, _ := open(t, 0)
 	// SUSYNTH_TEST_FX_HELPER names another helper to hold to the same: the
 	// one a module was built into, before the effects leave susynth for it

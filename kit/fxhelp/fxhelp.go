@@ -32,6 +32,7 @@ import (
 	"unsafe"
 
 	"github.com/CurtisD4q/susynth/kit/beside"
+	"github.com/CurtisD4q/susynth/kit/fpu"
 	"github.com/CurtisD4q/susynth/kit/fx"
 )
 
@@ -107,6 +108,10 @@ type served struct {
 
 // run does an effect's jobs, one after another, until it is freed.
 func (s *served) run(src fx.Source) {
+	// as susynth's own render threads do: numbers too small to matter are
+	// zero here, so that an effect's tail costs no more than its sound and
+	// is, to the bit, what it was when the effect was compiled into susynth
+	defer fpu.NoDenormals()()
 	var (
 		unit fx.Unit
 		reg  *beside.Region
