@@ -32,7 +32,7 @@ func (asLang) Describe() lang.Description { return described() }
 // line the editor draws.
 var described = sync.OnceValue(func() lang.Description {
 	d := lang.Description{
-		Name: "glicol", Kind: lang.Sound, Version: DefaultVersion, Versions: slices.Clone(Versions),
+		Name: "glicol", Title: "Glicol", NotesWord: "seq", Kind: lang.Sound, Version: DefaultVersion, Versions: slices.Clone(Versions),
 		Extensions: []string{".glicol"}, CommentMark: inGlicol.Mark, PartWord: inGlicol.Part, MinTempo: minBPM, MaxTempo: maxBPM,
 	}
 	for n := range Nodes {

@@ -73,10 +73,24 @@ type Description struct {
 	// PartWord is what it calls a part (chain, loop), for what is said to
 	// the person of a set in it.
 	PartWord string
+	// Title is its name as it is written for a person (Glicol, Sonic Pi).
+	// None: Name serves.
+	Title string
+	// NotesWord is what it calls the place a part's notes are written
+	// (seq), when it has a word for one. None: the program says "notes".
+	NotesWord string
 	// MinTempo and MaxTempo are the tempos it can play, in beats a minute.
 	MinTempo, MaxTempo float64
 	Words              []Word   // what the editor completes and explains
 	Cannot             []string // what it cannot do, said for the person
+}
+
+// Titled is its name for a person: Title, or Name when it gives none.
+func (d Description) Titled() string {
+	if d.Title != "" {
+		return d.Title
+	}
+	return d.Name
 }
 
 // Word is a word of the language: what is typed, the group the Sounds page
