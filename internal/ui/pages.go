@@ -520,15 +520,26 @@ type helpLine struct {
 	key  string
 	text string
 	lang bool // where the set's language puts its own lines
+	// plain is the text for a language that has no word for where a
+	// part's notes are written ("": text serves every language).
+	plain string
 }
 
 // helpPage is the help page's lines for the set's language: the
-// program's own, with the language's part (lang.Helper) where it goes. A
+// program's own, in the language's words ({part}, {Lang}, {notes}, {//},
+// {.ext}), with the language's part (lang.Helper) where it goes. A
 // language that says nothing of itself has no part there.
 func (a *App) helpPage() []helpLine {
 	out := make([]helpLine, 0, len(helpLines)+64)
+	d := a.language().Describe()
+	in := strings.NewReplacer("{parts}", d.PartWord+"s", "{part}", d.PartWord, "{Lang}", d.Titled(),
+		"{notes}", d.NotesWord, "{//}", d.CommentMark, "{.ext}", d.Extensions[0])
 	for _, l := range helpLines {
 		if !l.lang {
+			if l.plain != "" && d.NotesWord == "" {
+				l.text = l.plain
+			}
+			l.key, l.text, l.plain = in.Replace(l.key), in.Replace(l.text), ""
 			out = append(out, l)
 			continue
 		}
@@ -558,62 +569,62 @@ var helpLines = []helpLine{
 	{head: true, text: "KEYS ON EACH PAGE"},
 	{key: "Sets", text: "↑↓ select · Enter load · a add to the set list · n new · d delete (asks first) · o open a state file, and the set of its name beside it · s ask, or not, for a state file when a set has none"},
 	{key: "Recordings", text: "↑↓ select · Enter show the path · d delete (asks first)"},
-	{key: "Sounds", text: "↑↓ select · ←→ fold a group · Enter plays its example (Glicol makes it, beside the set) · i puts the example at the end of the set · the presets are whole sounds, and x deletes one of yours"},
+	{key: "Sounds", text: "↑↓ select · ←→ fold a group · Enter plays its example ({Lang} makes it, beside the set) · i puts the example at the end of the set · the presets are whole sounds, and x deletes one of yours"},
 	{key: "Settings", text: "↑↓ select · ←→ change · Enter edit or reload where it says so"},
 	{key: "Perform", text: "Enter go live · i mix in · Alt+n / Alt+p next / previous · [ ] reorder · d remove"},
 	{key: "Help", text: "↑↓ PgUp PgDn scroll · Tab the Layout rows: Enter shows a tool beside the code, or opens a page in a window of its own"},
 	{key: "Mixer", text: "←→ strip · ↑↓ its fader · u mute · s solo · , . filter · 0 back to 100% · Tab the master's controls"},
-	{key: "Tracks", text: "↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · 0 back to 100% · k silence · e: its chain on Play · p: its panel · Enter: its steps"},
-	{key: "Piano roll", text: "the notes each chain's seq plays, as they play; nothing to press but ^P ^G ^R"},
+	{key: "Tracks", text: "↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · 0 back to 100% · k silence · e: its {part} on Play · p: its panel · Enter: its steps"},
+	{key: "Piano roll", text: "the notes each {part}'s {notes} plays, as they play; nothing to press but ^P ^G ^R", plain: "the notes each {part} plays, as they play; nothing to press but ^P ^G ^R"},
 	{key: "every page but Play", text: "m the pages · ^Q quit"},
-	{key: "Tracks pane (Alt+c)", text: "↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · k silence · e go to its chain · p its panel · Esc back to the editor"},
-	{key: "a track's steps (Enter)", text: "its seq as steps, to edit: ←→ a step · Space a note on or off · ↑↓ a semitone (Shift an octave) · + - level · , . length · g slide · x clear · c v copy, paste · { } half, twice the steps · Esc the tracks. Each change rewrites the chain's seq, or its vel, len or slide line"},
+	{key: "Tracks pane (Alt+c)", text: "↑↓ choose a track · ←→ its level · u mute · s solo · , . filter · k silence · e go to its {part} · p its panel · Esc back to the editor"},
+	{key: "a track's steps (Enter)", text: "its {notes} as steps, to edit: ←→ a step · Space a note on or off · ↑↓ a semitone (Shift an octave) · + - level · , . length · g slide · x clear · c v copy, paste · { } half, twice the steps · Esc the tracks. Each change rewrites the {part}'s {notes}, or its vel, len or slide line", plain: "its notes as steps, to edit: ←→ a step · Space a note on or off · ↑↓ a semitone (Shift an octave) · + - level · , . length · g slide · x clear · c v copy, paste · { } half, twice the steps · Esc the tracks. Each change rewrites the {part}'s notes, or its vel, len or slide line"},
 	{key: "a window (Alt+v 0-8)", text: "that page's keys, as above · q closes it"},
 	{key: "MIDI learn", text: "on a Mixer strip: l, then move a knob on your controller · L forgets it"},
 	{key: "a pop-up", text: "↑↓ move in a list, type to filter it · ←→ choose between answers · y n yes or no · Enter confirm · Esc cancel"},
 	{text: ""},
 	{head: true, text: "PLAYING"},
-	{key: "Alt+Enter  or  ^E", text: "run the code: Glicol takes it all, and changes only the chains that differ"},
-	{text: "A change is heard from the next bar, so a new seq starts in step (Settings › Changes heard: at once)."},
-	{key: "Alt+e", text: "run the cursor's chain alone: it (and the ~chains it uses) as it is now, the others as they were last run; from silence, it is all that plays"},
+	{key: "Alt+Enter  or  ^E", text: "run the code: {Lang} takes it all, and changes only the {parts} that differ"},
+	{text: "A change is heard from the next bar, so a new {notes} starts in step (Settings › Changes heard: at once).", plain: "A change is heard from the next bar, so new notes start in step (Settings › Changes heard: at once)."},
+	{key: "Alt+e", text: "run the cursor's {part} alone: it (and the {parts} it uses) as it is now, the others as they were last run; from silence, it is all that plays"},
 	{key: "^G", text: "stop; the next run starts from the top of the bar"},
 	{key: "^P", text: "stop, or run the code again"},
 	{key: "^R", text: "start / stop recording a WAV"},
-	{key: "^S  ^O", text: "save / open a set: its name in the sets folder, or a path to a .glicol file anywhere (Tab completes). Its state (the mix, plug-in sounds, settings, cursor and undo history) is saved beside it as NAME.state, and opened with it"},
+	{key: "^S  ^O", text: "save / open a set: its name in the sets folder, or a path to a {.ext} file anywhere (Tab completes). Its state (the mix, plug-in sounds, settings, cursor and undo history) is saved beside it as NAME.state, and opened with it"},
 	{key: "Alt+u  n", text: "mute / unmute track n — a digit alone does nothing"},
-	{key: "Alt+k  n", text: "silence track n; take its chain out of the code to end it"},
+	{key: "Alt+k  n", text: "silence track n; take its {part} out of the code to end it"},
 	{key: "Alt+s  n", text: "solo track n (0 clears)"},
-	{key: "Alt+S", text: "solo the chain the cursor is in, alone; again clears it"},
-	{key: "Alt+l", text: "the session log (errors, and what Glicol refused) in the right pane; Alt+↑↓ scrolls"},
-	{key: "Alt+- / =", text: "level of the chain the cursor is in"},
-	{key: "Alt+, / .", text: "close / open a filter on the chain the cursor is in (Alt+< / > in big steps)"},
+	{key: "Alt+S", text: "solo the {part} the cursor is in, alone; again clears it"},
+	{key: "Alt+l", text: "the session log (errors, and what {Lang} refused) in the right pane; Alt+↑↓ scrolls"},
+	{key: "Alt+- / =", text: "level of the {part} the cursor is in"},
+	{key: "Alt+, / .", text: "close / open a filter on the {part} the cursor is in (Alt+< / > in big steps)"},
 	{key: "Ctrl+↑↓", text: "nudge the number under the cursor; while playing it is heard on the next bar"},
 	{text: "Shift+Ctrl+↑↓ moves it 10×. Alt+↑ / Alt+↓ do the same where Ctrl+↑↓ is taken (macOS)."},
 	{key: "Alt+r  0-9", text: "the right-hand pane: 7 the arrangement · 8 automation · 9 the MIDI device · 1 Tracks · 2 piano roll · 3 Mixer · 4 log · 5 Sounds · 6 Plug-ins · 0 none, the code alone · + - next / previous"},
 	{key: "Alt+c", text: "the right-hand pane takes the keys (Tracks: ↑↓ choose a track, then u s ←→ , . k); Esc gives them back"},
 	{key: "Alt+v  1-4", text: "a new window, for another monitor: 1 Tracks · 2 the piano roll · 3 the Mixer · 4 the log"},
 	{key: "Alt+v  0", text: "the code in a new window too: lit as it plays, scrolled on its own (↑↓ PgUp PgDn Home End)"},
-	{key: "Alt+G", text: "the notes selected (or the one under the cursor) slide from the ones before them, or stop: it writes // bass slide 0.1 notes 2 3; away from a note, the whole chain"},
-	{key: "Alt+y", text: "write a chord, chords or a scale by name (Cm7 · Am F C G · D dorian): among a seq's notes, its notes one after another; elsewhere, chains of its own at the end of the set"},
-	{key: "Alt+U / Alt+D", text: "transpose up / down a semitone: the notes of the cursor's chain, or of the chains of the selected lines (drums stay)"},
+	{key: "Alt+G", text: "the notes selected (or the one under the cursor) slide from the ones before them, or stop: it writes {//} bass slide 0.1 notes 2 3; away from a note, the whole {part}"},
+	{key: "Alt+y", text: "write a chord, chords or a scale by name (Cm7 · Am F C G · D dorian): among a {notes}'s notes, its notes one after another; elsewhere, {parts} of its own at the end of the set", plain: "write a chord, chords or a scale by name (Cm7 · Am F C G · D dorian): among a {part}'s notes, its notes one after another; elsewhere, {parts} of its own at the end of the set"},
+	{key: "Alt+U / Alt+D", text: "transpose up / down a semitone: the notes of the cursor's {part}, or of the {parts} of the selected lines (drums stay)"},
 	{key: "Alt+z", text: "the Sounds page, with the presets at its top: whole sounds (bass, lead, pad, keys, drums) to hear with Enter and put in your set with i"},
-	{key: "Alt+Z", text: "save the cursor's chain, with the chains it uses and the comments about it, as a preset of your own: it is then on the Sounds page for every set (x there deletes it)"},
-	{key: "Alt+q", text: "the set's swing and humanise, or one chain's: 58 is a light swing of the off-beat eighths, 58/16 of the sixteenths, 66 a triplet shuffle; then how many ms notes are early or late, and how many % quieter at most (58 8 20 · hat 66 · 50 0 is straight)"},
-	{key: "Alt+d", text: "on a note of a seq: how hard it is played (1-127) and how many steps it is held (0.5 is half a step), written above the chain as // lead vel … and // lead len …; - leaves either as it is"},
-	{key: "Alt+K", text: "the virtual MIDI device beside the code, with nothing plugged in: the letters a s d f g h j k l ; are a piano's white keys from C and w e t y u o p its black ones · z x the octave · c v how hard · b n how long a note is held · 1-8 hit a pad · ←→ choose a pad or fader, ↑↓ move a fader, Enter says what it does · m says which chain the keys play · r records a take and Space ends it: what was played is written into the set on sixteenths, as the chain's notes, and every take is kept in a comment above the chain ( , and . go between them) · q goes to the output with the least delay, and again takes its buffer down (it goes up by itself if the sound drops out) · / plays a click and says how late a key is heard. With OSC in on, a script does all of it too: susynth send /midi/note 64 100 (and /midi/pad, fader, cc, record, take). What it sends is MIDI, so the set's // midi lines and MIDI learn (l on the Mixer) work with it"},
-	{key: "Alt+C", text: "the chain panel: the cursor's chain beside the code, with the keys: its sound, level, effects in order, sends, duck, arp, strum and slide. ↑↓ a row · ←→ change · Enter choose or type · Space bypass · < > order · x take out · [ ] another chain · u s mute, solo. Each row is a line of the set"},
+	{key: "Alt+Z", text: "save the cursor's {part}, with the {parts} it uses and the comments about it, as a preset of your own: it is then on the Sounds page for every set (x there deletes it)"},
+	{key: "Alt+q", text: "the set's swing and humanise, or one {part}'s: 58 is a light swing of the off-beat eighths, 58/16 of the sixteenths, 66 a triplet shuffle; then how many ms notes are early or late, and how many % quieter at most (58 8 20 · hat 66 · 50 0 is straight)"},
+	{key: "Alt+d", text: "on a note of a {notes}: how hard it is played (1-127) and how many steps it is held (0.5 is half a step), written above the {part} as {//} lead vel … and {//} lead len …; - leaves either as it is", plain: "on a note: how hard it is played (1-127) and how many steps it is held (0.5 is half a step), written above the {part} as {//} lead vel … and {//} lead len …; - leaves either as it is"},
+	{key: "Alt+K", text: "the virtual MIDI device beside the code, with nothing plugged in: the letters a s d f g h j k l ; are a piano's white keys from C and w e t y u o p its black ones · z x the octave · c v how hard · b n how long a note is held · 1-8 hit a pad · ←→ choose a pad or fader, ↑↓ move a fader, Enter says what it does · m says which {part} the keys play · r records a take and Space ends it: what was played is written into the set on sixteenths, as the {part}'s notes, and every take is kept in a comment above the {part} ( , and . go between them) · q goes to the output with the least delay, and again takes its buffer down (it goes up by itself if the sound drops out) · / plays a click and says how late a key is heard. With OSC in on, a script does all of it too: susynth send /midi/note 64 100 (and /midi/pad, fader, cc, record, take). What it sends is MIDI, so the set's {//} midi lines and MIDI learn (l on the Mixer) work with it"},
+	{key: "Alt+C", text: "the {part} panel: the cursor's {part} beside the code, with the keys: its sound, level, effects in order, sends, duck, arp, strum and slide. ↑↓ a row · ←→ change · Enter choose or type · Space bypass · < > order · x take out · [ ] another {part} · u s mute, solo. Each row is a line of the set"},
 	{key: "Alt+N", text: "the song panel: tempo, time signature, chords everywhere and in each section, and the drummer. ↑↓ a row · ←→ change · Enter type or choose · x take out"},
-	{key: "Alt+E", text: "the sample panel: the set's samples, with the picture of one and its hits. Enter hear · 1-9 a slice · f fit to the tempo · + - beats · g hits to the beat · t as a melody · s slice for a chain · r record"},
+	{key: "Alt+E", text: "the sample panel: the set's samples, with the picture of one and its hits. Enter hear · 1-9 a slice · f fit to the tempo · + - beats · g hits to the beat · t as a melody · s slice for a {part} · r record"},
 	{key: "Alt+T", text: "the tools menu: a set from a MIDI file, a song split into stems, the set for glicol.org, the levels balanced, and the panels"},
-	{key: "Alt+A", text: "the arrangement: the song's sections as a grid beside the code, a column a section and a row a chain. Space puts a chain in or out · + - change the bars, tempo or key under the cursor, Enter types one · n a new section · x takes one out · < > change the order · r renames · g goes there when this section ends · l has the song go round · every change is written into the // section lines"},
-	{key: "Alt+W", text: "automation: a control's moves (// move …) as a curve and its points. ↑↓ a point · ←→ its value · [ ] its beat ({ } by a quarter) · o O a longer or shorter glide · Enter types beat, value and glide · n a new point · x deletes · Tab the next control · a adds a control (level drums · filter bass · mute keys · mixer volume)"},
+	{key: "Alt+A", text: "the arrangement: the song's sections as a grid beside the code, a column a section and a row a {part}. Space puts a {part} in or out · + - change the bars, tempo or key under the cursor, Enter types one · n a new section · x takes one out · < > change the order · r renames · g goes there when this section ends · l has the song go round · every change is written into the {//} section lines"},
+	{key: "Alt+W", text: "automation: a control's moves ({//} move …) as a curve and its points. ↑↓ a point · ←→ its value · [ ] its beat ({ } by a quarter) · o O a longer or shorter glide · Enter types beat, value and glide · n a new point · x deletes · Tab the next control · a adds a control (level drums · filter bass · mute keys · mixer volume)"},
 	{key: "Alt+P", text: "pack the song into one file to send or keep (NAME.glicolpack): the set, its state and the sample files it plays from your samples folder; ^O with the pack's path unpacks and opens it"},
-	{key: "Alt+X", text: "export the sound to a file, in the format its name ends with: .flac (every bit, half the room), .mp3 (192 kbit/s, by ffmpeg or lame) or .wav; then how many seconds. It plays silently in a second Glicol, with the mix as it is"},
-	{key: "Alt+x", text: "export the set as a MIDI file (it plays silently in a second Glicol)"},
-	{key: "Alt+w", text: "write the live moves (faders, filters, mutes, master, plug-in controls) into the set as // move comments; a sweep becomes a glide"},
+	{key: "Alt+X", text: "export the sound to a file, in the format its name ends with: .flac (every bit, half the room), .mp3 (192 kbit/s, by ffmpeg or lame) or .wav; then how many seconds. It plays silently in a second {Lang}, with the mix as it is"},
+	{key: "Alt+x", text: "export the set as a MIDI file (it plays silently in a second {Lang})"},
+	{key: "Alt+w", text: "write the live moves (faders, filters, mutes, master, plug-in controls) into the set as {//} move comments; a sweep becomes a glide"},
 	{key: "Alt+n / p", text: "perform: next / previous set in the set list"},
 	{key: "Alt+j / Alt+J", text: "a song's next or previous section, when this one ends (Alt+} { at the next bar) · Alt+g by name · Alt+h hold"},
-	{key: "Alt+i", text: "mix in the next set: it starts muted beside what plays (bring its chains in with Alt+u)"},
+	{key: "Alt+i", text: "mix in the next set: it starts muted beside what plays (bring its {parts} in with Alt+u)"},
 	{key: "Alt+o", text: "fade out the old set over 2 bars, then stop it"},
 	{key: "Alt+m", text: "the pages pop-up; the Mixer page is the master mixer (volume, drive, filters, mono, limiter)"},
 	{key: "Alt+t / a", text: "next theme / next audio output"},
@@ -637,7 +648,7 @@ var helpLines = []helpLine{
 	{text: "The bottom band shows Link and how many others are there."},
 	{text: ""},
 	{head: true, text: "OTHER SYNTHS, AND MESSAGES IN"},
-	{text: "The notes Glicol's seqs play can go out too, as they are heard: to a MIDI output (one channel"},
+	{text: "The notes {Lang}'s {notes}s play can go out too, as they are heard: to a MIDI output (one channel", plain: "The notes the set plays can go out too, as they are heard: to a MIDI output (one channel"},
 	{text: "a track, drums on 10) and to SuperDirt over OSC. Turn the Internal synth off for those alone."},
 	{text: "With OSC in on, another program can move numbers in the code while it plays:"},
 	{key: "/glicol/amp 0.2", text: "sets the first number of ~amp (with ~amp: sig 0.5, the level it gives)"},
@@ -646,14 +657,14 @@ var helpLines = []helpLine{
 	{text: ""},
 	{head: true, text: "HOW IT RUNS"},
 	{text: "Your code runs in Glicol's own engine (Rust, compiled to WebAssembly) inside a sandbox"},
-	{text: "with no network or file access: it can make sound and nothing else. Each chain's sound"},
+	{text: "with no network or file access: it can make sound and nothing else. Each {part}'s sound"},
 	{text: "goes to its track, and on through the Mixer's master and its limiter."},
 	{text: ""},
 	{head: true, text: "WHEN SOMETHING GOES WRONG"},
-	{text: "Code Glicol cannot play changes nothing: what was playing carries on, and a line in red"},
+	{text: "Code {Lang} cannot play changes nothing: what was playing carries on, and a line in red"},
 	{text: "under the code says what is wrong, in plain words, and where. Every change is tried first"},
-	{text: "on a second Glicol, so code that would make Glicol itself fail is refused the same way."},
-	{text: "A chain you delete is marked \"not in code\" until the next run. Errors stay in the log."},
+	{text: "on a second {Lang}, so code that would make {Lang} itself fail is refused the same way."},
+	{text: "A {part} you delete is marked \"not in code\" until the next run. Errors stay in the log."},
 }
 
 // pageInfo is the few words set into a page's box beside its title.

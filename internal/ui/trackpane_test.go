@@ -156,7 +156,7 @@ func TestKeyLinesFit80Columns(t *testing.T) {
 		t.Errorf("the Play page's footer still names keys: %q", l)
 	}
 	var help strings.Builder
-	for _, l := range helpLines {
+	for _, l := range a.helpPage() {
 		help.WriteString(l.key + " " + l.text + "\n")
 	}
 	for _, k := range []string{"^E", "^G", "^P", "^R", "^S", "Alt+c", "Alt+m", "^Q", "n new", "d delete", "Enter plays its example",

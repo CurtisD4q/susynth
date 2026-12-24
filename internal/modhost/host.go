@@ -291,6 +291,10 @@ func describe(d lang.Description, m modules.Manifest) (lang.Description, error) 
 		return d, errors.New("it has no mark for a comment, or one that is not a few plain characters")
 	case d.PartWord == "" || len(d.PartWord) > 24 || plainText(d.PartWord) != d.PartWord || strings.ContainsAny(d.PartWord, " \t"):
 		return d, errors.New("it has no word for a part, or one that is not a plain word")
+	case len(d.Title) > 40 || plainText(d.Title) != d.Title || strings.ContainsAny(d.Title, "\t\n"):
+		return d, errors.New("its name for a person is not a few plain words")
+	case len(d.NotesWord) > 24 || plainText(d.NotesWord) != d.NotesWord || strings.ContainsAny(d.NotesWord, " \t"):
+		return d, errors.New("its word for where notes are written is not a plain word")
 	case !(d.MinTempo > 0 && d.MaxTempo >= d.MinTempo && d.MaxTempo <= 100000):
 		return d, errors.New("the tempos it plays are not a range")
 	case len(d.Words) > 5000 || len(d.Cannot) > 200 || len(d.Versions) > 200:
