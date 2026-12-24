@@ -5,8 +5,8 @@ import (
 	"math"
 	"slices"
 
+	"github.com/CurtisD4q/susynth/internal/fx"
 	"github.com/CurtisD4q/susynth/internal/plugin"
-	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // A chain's sound can go through effects in order (// lead through …):
@@ -57,7 +57,7 @@ type bus struct {
 type fxState struct {
 	name string
 	opts map[string]float64
-	proc synth.FX
+	proc fx.Unit
 	mix  float64
 	amp  float64
 	dry  []float32
@@ -126,7 +126,7 @@ func (e *Engine) builtinFX(st *fxState, name string, opts map[string]float64, on
 	if o == nil {
 		o = map[string]float64{}
 	}
-	synth.FXFromHz(o) // code says Hz, as Glicol's filters do
+	effects.FromHz(o) // code says Hz, as Glicol's filters do
 	if _, ok := o["mix"]; !ok && onBus {
 		o["mix"] = 1
 	}
@@ -136,9 +136,9 @@ func (e *Engine) builtinFX(st *fxState, name string, opts map[string]float64, on
 			st.opts = o
 		}
 	} else {
-		st = &fxState{name: name, opts: o, proc: synth.NewFX(name, SampleRate, e.fxOptions(name, o, e.bpm))}
+		st = &fxState{name: name, opts: o, proc: effects.New(name, SampleRate, e.fxOptions(name, o, e.bpm))}
 	}
-	st.mix = clampF(opt(o, "mix", synth.FXDefaultMix(name)), 0, 1)
+	st.mix = clampF(opt(o, "mix", effects.DefaultMix(name)), 0, 1)
 	st.amp = opt(o, "amp", 1)
 	return st
 }
@@ -158,7 +158,7 @@ func runBuiltin(st *fxState, buf, key []float32) {
 	for i, x := range buf {
 		dry[i] = x * float32(fxLevel)
 	}
-	if k, ok := st.proc.(synth.Keyed); ok {
+	if k, ok := st.proc.(fx.Keyed); ok {
 		k.SetKey(key)
 	}
 	st.proc.Process(wet, dry)

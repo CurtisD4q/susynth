@@ -4,6 +4,8 @@ import (
 	"math"
 	"sort"
 	"strings"
+
+	"github.com/CurtisD4q/susynth/internal/fx"
 )
 
 // The built-in effects: what a chain or a bus goes through by a comment
@@ -13,17 +15,23 @@ import (
 // back its own; the engine (chainfx.go) does the equal-power mix with the
 // unprocessed sound, and amp.
 
-// FX is one effect. Time options reach it in seconds.
-type FX interface {
-	// Set gives it options (at creation, and again by control): only the
-	// options present change.
-	Set(o map[string]float64)
-	// Process writes the effect's sound for the interleaved stereo block in to
-	// out (which it overwrites).
-	Process(out, in []float32)
-	// KillDelay is how long the effect lives on after its sounds are gone, in seconds.
-	KillDelay() float64
+// FX is one effect (fx.Unit).
+type FX = fx.Unit
+
+// Effects is the effects compiled into the program, as the engine asks
+// for them (fx.Source).
+type Effects struct{}
+
+func (Effects) New(name string, sr float64, o map[string]float64) fx.Unit {
+	// a nil effect is no effect, and not an fx.Unit that holds nil
+	if f := NewFX(name, sr, o); f != nil {
+		return f
+	}
+	return nil
 }
+func (Effects) Names() []string                { return FXUnits() }
+func (Effects) DefaultMix(name string) float64 { return FXDefaultMix(name) }
+func (Effects) FromHz(o map[string]float64)    { FXFromHz(o) }
 
 type fxMaker func(sr float64) FX
 
