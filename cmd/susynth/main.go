@@ -74,6 +74,10 @@ usage:
                                             plain lines that belong to no language
   susynth stems [--only STEM] SONG   split a song into drums, bass, vocals and the rest, in the
                                             samples folder (an add-on: stems install fetches it)
+  susynth modules                    the modules you have added (a language is one), each checked;
+                                            modules add [-replace] FOLDER adds one from a folder with a
+                                            module.json, modules remove NAME takes one away, modules
+                                            folder says where they are (kept, and not played with yet)
   susynth web [-o FILE] set.glicol   the set as glicol.org plays it: its tempo and its voices
                                             in Glicol's own words, and what is heard only here
   susynth convert set.glicol         write the set's sound file (set.sound: its mix and plug-in
@@ -236,6 +240,8 @@ func main() {
 			os.Exit(exportCmd(args[1:]))
 		case "stems":
 			os.Exit(stemsCmd(args[1:]))
+		case "modules":
+			os.Exit(modulesCmd(args[1:], os.Stdout, os.Stderr))
 		case "web":
 			os.Exit(webCmd(args[1:]))
 		case "convert":
