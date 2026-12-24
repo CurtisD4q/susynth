@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
@@ -20,16 +21,11 @@ func opts() lang.Options {
 // Glicol plays as the interface's Player does: each heard chain's sound,
 // and its notes with the drum each strikes.
 func TestThePlayerPlays(t *testing.T) {
-	p, err := Start(opts(), 120, 2)
+	p, err := runner.Start(Engine, opts(), 2)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer p.Close()
-	var (
-		_ lang.HandPlayer = p
-		_ lang.Sender     = p
-		_ lang.Restarter  = p
-	)
 	if have, busy := p.Engines(); have != 2 || busy != 0 {
 		t.Errorf("engines %d, busy %d", have, busy)
 	}
@@ -37,7 +33,7 @@ func TestThePlayerPlays(t *testing.T) {
 	if err := p.SetTempo(120); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.Update(code); err != nil {
+	if err := p.UpdateParts([]string{code}, nil); err != nil {
 		t.Fatal(err)
 	}
 	var parts []string
@@ -74,7 +70,7 @@ func TestThePlayerPlays(t *testing.T) {
 // The trial Glicol takes code first: what it refuses is said in plain
 // words with its line, and it goes on trying after.
 func TestTheTrialSaysWhatGlicolRefuses(t *testing.T) {
-	tr, err := StartTrial(opts(), 120)
+	tr, err := runner.StartTrial(Runner, opts())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +91,7 @@ func TestTheTrialSaysWhatGlicolRefuses(t *testing.T) {
 		t.Error("an error that is no refusal is explained as one")
 	}
 	given := 0
-	err = tr.Try("o: sin 440 >> mul 0.1", false, func(has map[string]bool, add AddSample) error {
+	err = tr.Try("o: sin 440 >> mul 0.1", false, func(has map[string]bool, add runner.AddSample) error {
 		given++
 		has["x"] = true
 		return nil
@@ -103,9 +99,117 @@ func TestTheTrialSaysWhatGlicolRefuses(t *testing.T) {
 	if err != nil || given != 1 {
 		t.Errorf("after a refusal: %v, asked for samples %d times", err, given)
 	}
-	var none *Trial
+	var none *runner.Trial
 	if err := none.Try("o: sin 440", false, nil); err == nil {
 		t.Error("no trial Glicol, and code is taken")
 	}
 	none.Close()
+}
+
+// A set shared among engines sounds as it does in one: the same parts,
+// and every sample of each the same. The engines are the kit's Players,
+// and the pool that plays them as one is the same for every language.
+func TestEnginesBesideEachOtherPlayAsOne(t *testing.T) {
+	code := "lead: seq 60 62 _ 67 >> sawsynth 0.01 0.1 >> mul 0.2\nkick: seq 60 _ 60 _ >> bd 0.1\nhat: seq _ 60 _ 60 >> hh 0.05 >> mul 0.3\nbass: seq 33 _ 45 _ >> sawsynth 0.01 0.2 >> mul 0.2\n"
+	play := func(engines int) (map[string][]float32, int) {
+		p, err := runner.Start(Engine, opts(), engines)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer p.Close()
+		// its chains use none of each other: a line or two an engine
+		lines := strings.SplitAfter(code, "\n")
+		parts := []string{code}
+		if engines == 3 {
+			parts = []string{lines[0] + lines[3], lines[1], lines[2]}
+		}
+		if err := p.UpdateParts(parts, nil); err != nil {
+			t.Fatal(err)
+		}
+		if have, busy := p.Engines(); have != engines || busy != engines {
+			t.Errorf("%d engines: have %d, busy %d", engines, have, busy)
+		}
+		out, notes := map[string][]float32{}, 0
+		for range 150 {
+			b, err := p.Render(441)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, name := range b.Parts {
+				out[name] = append(out[name], b.Sound[i]...)
+			}
+			last := 0
+			for _, n := range b.Notes {
+				if n.Frame < last {
+					t.Errorf("%d engines: notes out of order", engines)
+				}
+				last = n.Frame
+			}
+			notes += len(b.Notes)
+		}
+		return out, notes
+	}
+	one, oneNotes := play(1)
+	three, threeNotes := play(3)
+	if len(one) != 4 || len(three) != 4 || oneNotes != threeNotes || oneNotes < 5 {
+		t.Fatalf("parts %d and %d, notes %d and %d", len(one), len(three), oneNotes, threeNotes)
+	}
+	for name, a := range one {
+		b := three[name]
+		if len(a) != len(b) {
+			t.Fatalf("%s: %d samples in one engine, %d in three", name, len(a), len(b))
+		}
+		for i := range a {
+			if a[i] != b[i] {
+				t.Fatalf("%s: sample %d is %v in one engine and %v in three", name, i, a[i], b[i])
+			}
+		}
+	}
+}
+
+// One Glicol is the kit's Player with what else it may be, and an engine
+// that is none of those is still played: what it cannot do is said.
+func TestAPlayerOfTheKitIsEnough(t *testing.T) {
+	p, err := runner.Start(bare{}, opts(), 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	if err := p.UpdateParts([]string{"a", "b"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	b, err := p.Render(64)
+	if err != nil || len(b.Parts) != 2 || len(b.Sound[0]) != 128 {
+		t.Fatalf("rendered %v: %v", b.Parts, err)
+	}
+	if err := p.SetTempo(90); err != nil {
+		t.Error(err)
+	}
+	if p.Restart() == nil || p.WaitForBar(true) == nil || p.Send("a", 0, 0, 1) == nil {
+		t.Error("an engine that cannot start again, wait for a bar or take a number did")
+	}
+	if p.HandVoices() != 0 || p.HandNote(60, 1) || p.Pending() != 0 || p.NotNumbers() != 0 {
+		t.Error("an engine with no hand notes and no count gave some")
+	}
+	p.SetInput(nil)
+	p.RenameUntilTaken(map[string]string{"a": "b"})
+}
+
+// bare is an engine that is the kit's Player and nothing more: each
+// plays one part, called by its code.
+type bare struct{}
+
+func (bare) Start(lang.Options) (lang.Player, error) { return &barePlayer{}, nil }
+
+type barePlayer struct{ code string }
+
+func (p *barePlayer) Update(code string) error                          { p.code = code; return nil }
+func (p *barePlayer) SetTempo(float64) error                            { return nil }
+func (p *barePlayer) AddSample(string, []float32, []float32, int) error { return nil }
+func (p *barePlayer) Close() error                                      { return nil }
+func (p *barePlayer) Render(frames int) (lang.Block, error) {
+	if p.code == "" {
+		return lang.Block{}, nil
+	}
+	return lang.Block{Parts: []string{p.code}, Sound: [][]float32{make([]float32, 2*frames)}}, nil
 }

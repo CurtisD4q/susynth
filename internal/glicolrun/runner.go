@@ -15,32 +15,12 @@ var Runner runner.Runner = glicolRunner{}
 type glicolRunner struct{}
 
 func (glicolRunner) Reader() lang.Reader          { return glicol.Lang }
+func (glicolRunner) Engine() lang.Engine          { return Engine }
 func (glicolRunner) OwnSound() string             { return glicol.OwnSound }
-func (glicolRunner) DefaultVersion() string       { return glicol.DefaultVersion }
 func (glicolRunner) VersionOf(code string) string { return glicol.Version(code) }
 
-func (glicolRunner) Start(o lang.Options, bpm float64, engines int) (runner.Player, error) {
-	p, err := Start(o, bpm, engines)
-	if err != nil {
-		return nil, err
-	}
-	return p, nil
-}
-
-func (glicolRunner) StartTrial(o lang.Options, bpm float64) (runner.Trial, error) {
-	t, err := StartTrial(o, bpm)
-	if err != nil {
-		return nil, err
-	}
-	return t, nil
-}
-
-func (glicolRunner) Refused(err error) bool {
-	_, _, _, ok := Refused(err)
-	return ok
-}
-
 func (glicolRunner) Explain(code string, err error) (int, string, bool) { return Explain(code, err) }
+func (glicolRunner) Failed(version, said string) string                 { return Failed(version, said) }
 
 // prepared is a set as Glicol plays it in a section (runner.Prepared).
 type prepared struct{ s *glicol.Scored }

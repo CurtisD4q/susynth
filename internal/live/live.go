@@ -116,7 +116,7 @@ type Seq struct {
 	// moment of it: code that is wrong, or that makes Glicol itself fail,
 	// never reaches the one that is heard.
 	trialMu sync.Mutex
-	trial   runner.Trial
+	trial   *runner.Trial
 
 	// version is the Glicol that plays (glicol.Versions): a set can ask
 	// for another (// glicol: 0.13.5), and it is started then. changing is
@@ -127,7 +127,7 @@ type Seq struct {
 	changeRun int
 
 	// Glicol runs on one core, so a set with more chains than one core
-	// can play is shared among several engines (glicolvm.Pool): cores is
+	// can play is shared among several engines (runner.Pool): cores is
 	// how many the person allows (0: Engines decides), home where each
 	// chain of the playing set is (glicol.Split), and busy how many
 	// engines the person was last told play it.
@@ -163,7 +163,7 @@ type pendingRun struct {
 // second the first time, then kept in cacheDir), and Ready says when it can
 // play. Call Start to keep it in step in real time.
 func New(eng *engine.Engine, cacheDir string) *Seq {
-	s := &Seq{Eng: eng, changeOn: OnBar, ready: make(chan struct{}), cacheDir: cacheDir, feed: &feed{bpm: DefaultBPM, waitBar: true}, version: run.DefaultVersion()}
+	s := &Seq{Eng: eng, changeOn: OnBar, ready: make(chan struct{}), cacheDir: cacheDir, feed: &feed{bpm: DefaultBPM, waitBar: true}, version: builtIn.Describe().Version}
 	s.cores = startCores
 	eng.SetBPM(DefaultBPM)
 	eng.SetChains(s.feed)
@@ -173,7 +173,7 @@ func New(eng *engine.Engine, cacheDir string) *Seq {
 }
 
 // newVM starts a Glicol as the one that plays.
-func (s *Seq) newVM() (runner.Trial, error) {
+func (s *Seq) newVM() (*runner.Trial, error) {
 	return s.newVMOf(s.Version())
 }
 
@@ -214,11 +214,11 @@ func (s *Seq) Cores() (have, busy int) {
 }
 
 // newPool starts the engines that are heard.
-func (s *Seq) newPool(version string) (runner.Player, error) {
+func (s *Seq) newPool(version string) (*runner.Pool, error) {
 	s.mu.Lock()
 	n := Engines(s.cores)
 	s.mu.Unlock()
-	return run.Start(s.optionsOf(version), DefaultBPM, n)
+	return runner.Start(run.Engine(), s.optionsOf(version), n)
 }
 
 // sizePool has as many engines as the person allows, before a set starts
@@ -287,8 +287,8 @@ func (s *Seq) share(id int, code string, samples []sample, playing bool) []strin
 	return parts
 }
 
-func (s *Seq) newVMOf(version string) (runner.Trial, error) {
-	return run.StartTrial(s.optionsOf(version), DefaultBPM)
+func (s *Seq) newVMOf(version string) (*runner.Trial, error) {
+	return runner.StartTrial(run, s.optionsOf(version))
 }
 
 // Version is the Glicol that plays: glicol.DefaultVersion until a set asks
@@ -380,7 +380,7 @@ func (s *Seq) boot() {
 	if err == nil {
 		err = main.WaitForBar(true)
 	}
-	var trial runner.Trial
+	var trial *runner.Trial
 	if err == nil {
 		trial, err = s.newVM()
 	}
@@ -700,7 +700,7 @@ func glicolMessage(addr string, args []string) (send, bool, error) {
 }
 
 // try gives the code, and the samples it names, to the trial Glicol and
-// plays a moment of it. The error is a refusal (Runner.Refused) when Glicol refused
+// plays a moment of it. The error is a refusal (Runner.Explain) when Glicol refused
 // the code.
 func (s *Seq) try(code string, samples []sample, play bool) error {
 	s.trialMu.Lock()

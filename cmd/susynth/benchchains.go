@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"runtime"
@@ -11,9 +10,11 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/glicol"
-	"github.com/CurtisD4q/susynth/internal/glicolvm"
+	"github.com/CurtisD4q/susynth/internal/glicolrun"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // bench -chains says how many chains Glicol can play at once on this
@@ -55,16 +56,16 @@ func copies(chain string, n int) string {
 // plays (glicol.Split).
 func chainsLoad(cache, chain string, n, cores int, secs float64) (float64, error) {
 	code := copies(chain, n)
-	vm, err := glicolvm.NewPool(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: live.DefaultBPM, Seed: 42, CacheDir: cache}, cores)
+	vm, err := runner.Start(glicolrun.Engine, lang.Options{SampleRate: engine.SampleRate, CacheDir: cache}, cores)
 	if err != nil {
 		return 0, err
 	}
 	defer vm.Close()
 	parts, _ := glicol.Split(code, cores, nil)
-	add := func(vm *glicolvm.VM, part string, _ map[string]bool) error {
-		return live.AddSamples(vm.AddSample, part)
+	add := func(part string, _ map[string]bool, add runner.AddSample) error {
+		return live.AddSamples(add, part)
 	}
-	if err := vm.Update(parts, add); err != nil {
+	if err := vm.UpdateParts(parts, add); err != nil {
 		return 0, err
 	}
 	const frames = engine.SampleRate / 100 // the engine's block
@@ -72,7 +73,7 @@ func chainsLoad(cache, chain string, n, cores int, secs float64) (float64, error
 	var steps []time.Duration
 	for i := 0; i < int(secs*100); i++ {
 		t := time.Now()
-		if _, _, err := vm.Chains(frames); err != nil {
+		if _, err := vm.Render(frames); err != nil {
 			return 0, err
 		}
 		if i >= 20 { // past the start, where the code is taken in
