@@ -41,103 +41,103 @@ var (
 // this way ended up writing for themselves, kept here so they are written
 // once and stay true to the program. No line of it is in a language's
 // code: those come from the language.
-var guideText = `susynth guide — making a song from a shell
+var guideText = inWords(`susynth guide — making a song from a shell
 
 FROM AN IDEA
   Write what was asked for as a plan first, in words that have one meaning each:
   susynth plan format              how a plan is written, and what may be guessed
   susynth plan words               every word for a sound, and exactly what it sets
   susynth plan song.plan           what is wrong, missing or guessed in one
-  susynth compose song.plan        the set it says, balanced: song.glicol
+  susynth compose song.plan        the set it says, balanced: song{.ext}
   susynth compose -part bass song.plan   one part of it, written into the set that is there
   susynth roll -w song.plan        chance chooses some of what the plan leaves open
-  susynth hear song.glicol         what it sounds like, in facts: clashes, crowding, loops
+  susynth hear song{.ext}         what it sounds like, in facts: clashes, crowding, loops
   susynth guide agents             all of this for an AI agent, turn by turn
   susynth guide mixing             a clear mix in five steps, for a beginner
 
 THE STEPS
-  1. Write the set: comments at the top say the song, chains below make the sound.
-  2. susynth check song.glicol          every mistake, with its line
-  3. susynth balance -w song.glicol     each chain to the level of its job
-  4. susynth render -levels song.glicol how loud each track is in each section
-  5. susynth render -o song.wav song.glicol
+  1. Write the set: comments at the top say the song, {parts} below make the sound.
+  2. susynth check song{.ext}          every mistake, with its line
+  3. susynth balance -w song{.ext}     each {part} to the level of its job
+  4. susynth render -levels song{.ext} how loud each track is in each section
+  5. susynth render -o song.wav song{.ext}
      A song with sections is rendered whole, with 4 seconds more for what rings on.
      Read the plug-in lines it prints: each says the notes it played or the blocks it ran.
 
 A SET
-  // title Night Bus
-  // bpm 116
-  // master -14 lufs                      the loudness a render is brought to
-  // section intro 4 bars: kick hat       who plays in each part of the song
-  // section main 8 bars: all
-  // intro level -6 dB                    a section's level, against the rest
-  // bass plays Nekobi                    an instrument plug-in plays the chain's notes
-  // set "Nekobi" "Cutoff" 30             one of its controls
-  // lfo "Nekobi" "Cutoff" sine 4 beats depth 0.4   and it swings, a cycle in 4 beats, over 0.4 of its range
-  // time 3/4                            bars of three beats; 4/4 if it does not say
-  // chords Gm Eb Cm D                   the song's chords, a bar each; // chorus chords Bb F is a section's
-  // bass follows roots                  its rhythm on the roots; pad follows chords, lead follows tones
-  // keys arp up 16ths                   the chord a note at a time; // pad strum 20ms spreads it
-  // fit \take to 16ths                  a recording's hits moved to the beat (at 60%, part of the way)
-  // chop plays slices of \take         a note for each of its hits, from 60 up (8 slices of: equal ones)
-  // bass slide 0.1                     notes glide from the one before; notes 2 5, bars 3 to 4, in chorus
-  // drummer drill, busy 0.6, fill every 8   a part for each chain named kick, snare, hat...
-  // pattern hook: 67 _ 70 _             notes with a name
-  // lead in chorus: hook, up 12, double speed   what a chain plays in a section
-  // hat in chorus: from bar 5, stop 2 beats early   when it comes in there, and stops
-  // keys1 keys2 keys3 plays sfz piano    a sampled instrument; one line can name several chains
-  // hook plays voice ah oh ee           the built-in singer: a vowel a note, in turn
-  // sub plays tone sine                  a sine, a bell (tone bell decay 1200), noise...
-  // bass through filter high_cut 400     a cut after everything else, on any chain
-  // pad plays voice choir oo             four singers; soprano alto tenor bass, or by pitch
-                                          (susynth web set.glicol writes voices for glicol.org)
-  // lead plays Surge XT preset Brass     a plug-in's own preset, by part of its name
-  // keys plays vst3:Dexed preset E.PIANO  a VST3 synth's own sounds are presets too
-  // lead through ZamDelay                an effect plug-in, or a built-in one (reverb, echo...)
-  // bus hall through Dragonfly Hall Reverb
-  // keys1 keys2 keys3 sends 0.3 to hall
-  // bass ducks under kick 0.5
-  // bass level 0.8                       a chain's fader, 0 to 1.5
-  // move 16 filter bass 1200 over 4      a change at a beat, over some beats
-  // lead vel 100 60 80                   each note's level; lead len 2 its length, in steps
-` + guideSet + `
+  {//} title Night Bus
+  {//} bpm 116
+  {//} master -14 lufs                      the loudness a render is brought to
+  {//} section intro 4 bars: kick hat       who plays in each part of the song
+  {//} section main 8 bars: all
+  {//} intro level -6 dB                    a section's level, against the rest
+  {//} bass plays Nekobi                    an instrument plug-in plays the {part}'s notes
+  {//} set "Nekobi" "Cutoff" 30             one of its controls
+  {//} lfo "Nekobi" "Cutoff" sine 4 beats depth 0.4   and it swings, a cycle in 4 beats, over 0.4 of its range
+  {//} time 3/4                            bars of three beats; 4/4 if it does not say
+  {//} chords Gm Eb Cm D                   the song's chords, a bar each; {//} chorus chords Bb F is a section's
+  {//} bass follows roots                  its rhythm on the roots; pad follows chords, lead follows tones
+  {//} keys arp up 16ths                   the chord a note at a time; {//} pad strum 20ms spreads it
+  {//} fit \take to 16ths                  a recording's hits moved to the beat (at 60%, part of the way)
+  {//} chop plays slices of \take         a note for each of its hits, from 60 up (8 slices of: equal ones)
+  {//} bass slide 0.1                     notes glide from the one before; notes 2 5, bars 3 to 4, in chorus
+  {//} drummer drill, busy 0.6, fill every 8   a part for each {part} named kick, snare, hat...
+  {//} pattern hook: 67 _ 70 _             notes with a name
+  {//} lead in chorus: hook, up 12, double speed   what a {part} plays in a section
+  {//} hat in chorus: from bar 5, stop 2 beats early   when it comes in there, and stops
+  {//} keys1 keys2 keys3 plays sfz piano    a sampled instrument; one line can name several {parts}
+  {//} hook plays voice ah oh ee           the built-in singer: a vowel a note, in turn
+  {//} sub plays tone sine                  a sine, a bell (tone bell decay 1200), noise...
+  {//} bass through filter high_cut 400     a cut after everything else, on any {part}
+  {//} pad plays voice choir oo             four singers; soprano alto tenor bass, or by pitch
+                                          `) + `(susynth web set.glicol writes voices for glicol.org)` + inWords(`
+  {//} lead plays Surge XT preset Brass     a plug-in's own preset, by part of its name
+  {//} keys plays vst3:Dexed preset E.PIANO  a VST3 synth's own sounds are presets too
+  {//} lead through ZamDelay                an effect plug-in, or a built-in one (reverb, echo...)
+  {//} bus hall through Dragonfly Hall Reverb
+  {//} keys1 keys2 keys3 sends 0.3 to hall
+  {//} bass ducks under kick 0.5
+  {//} bass level 0.8                       a {part}'s fader, 0 to 1.5
+  {//} move 16 filter bass 1200 over 4      a change at a beat, over some beats
+  {//} lead vel 100 60 80                   each note's level; lead len 2 its length, in steps
+`) + guideSet + inWords(`
 FINDING NAMES
-  susynth samples                  ` + guideSample + ` and your banks
+  susynth samples                  `) + guideSample + inWords(` and your banks
   susynth instruments              sampled instruments to install (piano, rhodes, bass...)
   susynth plugins                  the CLAP and VST3 plug-ins found
   susynth plugins "Nekobi"         one plug-in's controls, their ranges, and its presets
   susynth plugins check            which plug-ins work as they come, and which do not
   susynth plugins suggest          free synths and effects that play here, and how to install them
   susynth chords -plays "sfz piano" -name keys "Am F C G"
-                                          chains for chords, ready to paste
+                                          {parts} for chords, ready to paste
 
 LEVELS
-  balance reads a chain's job from its name and sets its level to where that job
+  balance reads a {part}'s job from its name and sets its level to where that job
   sits in a mix (dB, where the part plays, before the master):
     kick -17   snare -24   clap -25   hat -31   open -34   ride -33   perc -33   crash -32
-    bass -18   sub -22     acid -21   drums or kit (a whole kit on one chain) -21
+    bass -18   sub -22     acid -21   drums or kit (a whole kit on one {part}) -21
     lead -23   melody -23  pluck -24  piano -24 keys -25   chords -25 arp -26    stab -28
     pad -28    organ -28   strings -27  bell -32  drone -30  riser -38  air, wash, noise -40
   A name that ends in a number (keys2, pad_3) is one voice of several and sits 6 dB
   lower; a name such as bass_verse or deep_bass has the job of the word in it.
-  A chain with any other name is left as it is.
+  A {part} with any other name is left as it is.
 
 WHAT TRIPS PEOPLE UP
-  - A mul at the end of a chain does nothing to an instrument plug-in's level: use
-    // NAME gain +6 dB (from -24 to +24), // NAME level, or the plug-in's own volume.
-  - Nekobi starts at Volume 75: // set "Nekobi" "Volume" 100 is 3 dB more, and with
+  - A mul at the end of a {part} does nothing to an instrument plug-in's level: use
+    {//} NAME gain +6 dB (from -24 to +24), {//} NAME level, or the plug-in's own volume.
+  - Nekobi starts at Volume 75: {//} set "Nekobi" "Volume" 100 is 3 dB more, and with
     its fader at 1.5 it sits with a bass.
-  - A fader stops at 1.5. If a part is still too quiet, // NAME gain lifts it by up
+  - A fader stops at 1.5. If a part is still too quiet, {//} NAME gain lifts it by up
     to 24 dB, on top of its fader.
-  - Each name is one copy of a plug-in: a second chain that names Kars plays
-    Glicol's synth. Name another copy Kars#2 (its own sound and controls), or name
-    several chains on one line (// c1 c2 c3 plays Kars), which gives each its own copy;
-    // set "Kars" then sets them all. Copies are cheap: 8 of Kars render in about the
+  - Each name is one copy of a plug-in: a second {part} that names Kars plays
+    {Lang}'s synth. Name another copy Kars#2 (its own sound and controls), or name
+    several {parts} on one line ({//} c1 c2 c3 plays Kars), which gives each its own copy;
+    {//} set "Kars" then sets them all. Copies are cheap: 8 of Kars render in about the
     time of one. Share an effect by putting it on a bus. A sampled instrument (sfz)
-    plays as many chains as name it.
-` + guideTraps + `  - A part that plays the same bar again and again can play another on every Nth
-    bar: // bass every 4: 36 _ 48 _ (as many steps as its own bar), then
-    susynth vary -w song.glicol writes it into the chain as plain Glicol.
+    plays as many {parts} as name it.
+`) + guideTraps + inWords(`  - A part that plays the same bar again and again can play another on every Nth
+    bar: {//} bass every 4: 36 _ 48 _ (as many steps as its own bar), then
+    susynth vary -w song{.ext} writes it into the {part} as plain {Lang}.
   - A reverb on a bus should have its dry level at 0, or the part is heard twice.
   - Many effects change nothing until a control is set (compressors, EQs, some
     delays): plugins check says which.
@@ -154,7 +154,7 @@ WHAT TRIPS PEOPLE UP
   - Nekobi is a 303: a note that begins before the last has ended slides to it and
     is not struck again. Keep its notes shorter than the gap to the next.
   - Kars with Sustain on lets notes pile up and grow louder: leave it off.
-  - A comment that begins with a chain's name and then plays or through is an
+  - A comment that begins with a {part}'s name and then plays or through is an
     instruction. Write a description so that it does not (check flags one that ends
     like a sentence).
   - Drums with high peaks keep a song from reaching its loudness: the limiter holds
@@ -162,10 +162,10 @@ WHAT TRIPS PEOPLE UP
     spikiest down.
 
 THE EDITOR FROM A SCRIPT
-  susynth -no-recovery -sink none song.glicol     in tmux; no sound device needed
+  susynth -no-recovery -sink none song{.ext}     in tmux; no sound device needed
   susynth send /midi/note 64 100                   play the on-screen MIDI device
   susynth send /midi/record start | stop           record what is played as a take
   (OSC in has to be on in the settings.)
 
 More: the README, and man susynth.
-`
+`)
