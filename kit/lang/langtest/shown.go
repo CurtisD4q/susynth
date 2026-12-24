@@ -9,8 +9,10 @@ import (
 
 // TapsShown is Taps's reader with some of the abilities a language may
 // have beyond reading: it has things to show (lang.Catalog), a preset
-// (lang.Shelf), effects it names (lang.FXNamer) and its parts as steps
-// (lang.Stepper), and no site, no variations and no takes. Taps itself has none of them, so that the program is held
+// (lang.Shelf), effects it names (lang.FXNamer), its parts as steps
+// (lang.Stepper) and a line or two of its own for where the program
+// explains itself (lang.Exampler), and no site, no variations and no
+// takes. Taps itself has none of them, so that the program is held
 // to both: a language that has an ability, and one that has not.
 var TapsShown lang.Reader = tapsShown{}
 
@@ -98,4 +100,16 @@ func (tapsShown) GridNotesBefore(g lang.Grid, i int) (before, all int) {
 		}
 	}
 	return before, all
+}
+
+// Example is a line of taps for a part and for a sample, and nothing for
+// the rest.
+func (tapsShown) Example(kind, name string) string {
+	switch kind {
+	case lang.ExamplePart:
+		return "lead: 60 _ 64 67"
+	case lang.ExampleSample:
+		return name + "!: x _ x _"
+	}
+	return ""
 }

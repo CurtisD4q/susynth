@@ -33,7 +33,10 @@ assertion: a module's abilities are found only that way. An ability is given a s
 `Rewrite.Edits` gives a change as them. What a feature needs from a language
 that no ability gives yet is a new method on one, or a new ability, with Glicol's answer in
 `internal/glicol/aslang.go` and, where a test needs a second language, the toy language's in
-`kit/lang/langtest`. A pane or command says so when a language has no such ability.
+`kit/lang/langtest`. A pane or command says so when a language has no such ability. Nor does a pane or a
+command hold a line of a language's code to show as an example: it asks the language for one
+(`lang.Exampler`; `a.example(kind, name)`, `exampleOf(kind, name)`), and shows none where the
+language gives none.
 
 `kit/` is public: a language in a repository of its own imports it and is built into a module
 (`kit/README.md`). The song model (`kit/songmodel`) is part of it: what it gives a language

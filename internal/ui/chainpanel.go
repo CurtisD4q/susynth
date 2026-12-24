@@ -173,8 +173,14 @@ func (a *App) drawChain(f *frame, w, h int, v engine.View) {
 	head := style{fg: th.Pane.fg, bg: th.Base.bg, bold: true}
 	if name == "" {
 		f.text(0, 0, "CHAIN", head, w)
-		f.text(0, 2, "No chain is heard yet: a line like", th.Muted, w)
-		f.text(0, 3, "  bass: seq 36 _ 39 43 >> sawsynth 0.01 0.3", th.Text, w)
+		line := a.example(lang.ExamplePart, "")
+		if line == "" {
+			f.text(0, 2, "No "+a.partWord()+" is heard yet.", th.Muted, w)
+			f.text(0, 3, "This panel shows one when there is.", th.Muted, w)
+			return
+		}
+		f.text(0, 2, "No "+a.partWord()+" is heard yet: a line like", th.Muted, w)
+		f.text(0, 3, "  "+line, th.Text, w)
 		f.text(0, 4, "makes one, and this panel then shows it.", th.Muted, w)
 		return
 	}

@@ -212,6 +212,11 @@ func TestAbilitiesOfALanguageAsAModule(t *testing.T) {
 	if !ok || !same(fx.FXNames(), in.(lang.FXNamer).FXNames()) {
 		t.Errorf("effect names: %v", ok)
 	}
+	ex, ok := lang.As[lang.Exampler](l)
+	inEx := in.(lang.Exampler)
+	if !ok || ex.Example(lang.ExamplePart, "") != inEx.Example(lang.ExamplePart, "") || ex.Example(lang.ExampleSample, "kick") != "kick!: x _ x _" || ex.Example(lang.ExampleGuideSet, "") != "" {
+		t.Errorf("examples: %v", ok)
+	}
 	// what a language has to show is asked of the module once: what is
 	// given is the taker's own, and is still there when the reader is not
 	got := cat.Sounds()
@@ -257,6 +262,15 @@ func TestGlicolAsAModuleHasGlicolsAbilities(t *testing.T) {
 	fx, ok := lang.As[lang.FXNamer](l)
 	if !ok || len(fx.FXNames()) == 0 || !same(fx.FXNames(), in.(lang.FXNamer).FXNames()) {
 		t.Errorf("effect names: %v", ok)
+	}
+	ex, ok := lang.As[lang.Exampler](l)
+	if !ok {
+		t.Fatal("no examples")
+	}
+	for _, kind := range []string{lang.ExamplePart, lang.ExampleSample, lang.ExampleSampleWord, lang.ExampleSlices, lang.ExampleGuideSet, lang.ExampleGuideTraps, "no such kind"} {
+		if got, want := ex.Example(kind, "guitar"), in.(lang.Exampler).Example(kind, "guitar"); got != want || (got == "") != (kind == "no such kind") {
+			t.Errorf("the example of a %s: %q, want %q", kind, got, want)
+		}
 	}
 	site, ok := lang.As[lang.SiteWriter](l)
 	inSite := in.(lang.SiteWriter)

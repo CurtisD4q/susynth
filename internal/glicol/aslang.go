@@ -274,6 +274,7 @@ var (
 	_ compiledin.Starter   = asLang{}
 	_ compiledin.Sampler   = asLang{}
 	_ songmodel.Catalog    = asLang{}
+	_ lang.Exampler        = asLang{}
 	_ songmodel.Shelf      = asLang{}
 	_ songmodel.Maker      = asLang{}
 	_ lang.Checker         = asLang{}
