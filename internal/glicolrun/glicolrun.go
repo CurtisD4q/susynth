@@ -17,6 +17,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/glicolvm"
 	"github.com/susynth/susynth-glicol/internal/lang"
+	"github.com/susynth/susynth-glicol/internal/runner"
 )
 
 // seed is the seed every Glicol is started with, so that what a set plays
@@ -28,7 +29,7 @@ func options(o lang.Options, bpm float64) glicolvm.Options {
 }
 
 // AddSample gives an engine a sample, as frames in two sides at a rate.
-type AddSample func(name string, left, right []float32, rate int) error
+type AddSample = runner.AddSample
 
 // Player is Glicol playing a set: one engine, and more beside it on other
 // cores for a set with more chains than one can play. It is shaped as the

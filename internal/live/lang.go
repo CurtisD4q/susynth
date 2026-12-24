@@ -3,16 +3,23 @@ package live
 import (
 	"slices"
 
-	"github.com/susynth/susynth-glicol/internal/glicol"
+	"github.com/susynth/susynth-glicol/internal/glicolrun"
 	"github.com/susynth/susynth-glicol/internal/lang"
+	"github.com/susynth/susynth-glicol/internal/runner"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
-// builtIn is the language of the sets the sequencer runs. What a set says
-// that the song model knows (its song, its plug-ins, its moves, its takes)
-// is asked of the song model for the set in this language. Running the
-// set's own code is still Glicol's, in the files that say so.
-var builtIn lang.Reader = glicol.Lang
+// run is the language that plays the sequencer's sets, as a sequencer
+// runs one (internal/runner): its engines, the road from a set as written
+// to the code they play, and where its notes are written. This is the one
+// place the sequencer learns which language that is. Glicol is the only
+// one there is until the program finds its languages in a registry.
+var run runner.Runner = glicolrun.Runner
+
+// builtIn is that language's reader. What a set says that the song model
+// knows (its song, its plug-ins, its moves, its takes) is asked of the
+// song model for the set in this language.
+var builtIn = run.Reader()
 
 // songOf is the set code makes, as the song model knows it.
 func songOf(code string) *songmodel.Set { return songmodel.For(builtIn, code) }

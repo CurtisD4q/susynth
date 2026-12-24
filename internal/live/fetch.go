@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/min-base/safefile"
-	"github.com/susynth/susynth-glicol/internal/glicoljs"
 	"github.com/susynth/susynth-glicol/internal/paths"
+	"github.com/susynth/susynth-glicol/internal/runner"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -78,7 +78,7 @@ const fetchTimeout = 30 * time.Second
 
 // hostOf is the host a wanted sample is on, or what is wrong with where
 // it is said to be.
-func hostOf(w glicoljs.Want) (string, error) {
+func hostOf(w runner.Want) (string, error) {
 	u, err := url.Parse(w.URL)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return "", fmt.Errorf("addSampleFiles(%q, %q): where it is must be a web address, https://...", w.Name, w.URL)
@@ -104,7 +104,7 @@ func fetchedFrom(dir, name string) string {
 
 // have reports whether a wanted sample is here already: a sample by that
 // name that is the person's own, or was fetched from the same place.
-func haveWanted(dir string, w glicoljs.Want) bool {
+func haveWanted(dir string, w runner.Want) bool {
 	sm, _ := synth.GlicolSample(w.Name)
 	if sm == nil {
 		return false
@@ -115,7 +115,7 @@ func haveWanted(dir string, w glicoljs.Want) bool {
 
 // fetchSample fetches a wanted sample into the samples folder. Its host,
 // and any host it is sent on to, must be allowed.
-func fetchSample(ctx context.Context, dir string, w glicoljs.Want) error {
+func fetchSample(ctx context.Context, dir string, w runner.Want) error {
 	host, err := hostOf(w)
 	if err != nil {
 		return err
@@ -181,7 +181,7 @@ func fetchSample(ctx context.Context, dir string, w glicoljs.Want) error {
 // those to fetch now, the notes to say, and whether the run must stop
 // here, because the person must first say a site may be fetched from (an
 // "ask" note, one for each site) or an address is not one.
-func wanted(wants []glicoljs.Want) (need []glicoljs.Want, notes []Note, stop bool) {
+func wanted(wants []runner.Want) (need []runner.Want, notes []Note, stop bool) {
 	dir := paths.SamplesDir()
 	var asked []string
 	for _, w := range wants {
@@ -213,7 +213,7 @@ func wanted(wants []glicoljs.Want) (need []glicoljs.Want, notes []Note, stop boo
 
 // fetchAll fetches samples into the samples folder and reads the folder
 // again. ok is false when one could not be fetched.
-func fetchAll(need []glicoljs.Want) (notes []Note, ok bool) {
+func fetchAll(need []runner.Want) (notes []Note, ok bool) {
 	dir := paths.SamplesDir()
 	ok = true
 	for _, w := range need {

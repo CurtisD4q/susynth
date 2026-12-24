@@ -10,10 +10,8 @@ import (
 	"time"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
-	"github.com/susynth/susynth-glicol/internal/glicoljs"
-	"github.com/susynth/susynth-glicol/internal/glicolrun"
 	"github.com/susynth/susynth-glicol/internal/lang"
+	"github.com/susynth/susynth-glicol/internal/runner"
 )
 
 // feed is the Glicol that is heard, as the engine sees it: an
@@ -24,7 +22,7 @@ type feed struct {
 	mu sync.Mutex
 	// Glicol: one engine, and more beside it on other cores for a set
 	// with more chains than one can play. nil until Glicol has started.
-	vm *glicolrun.Player
+	vm runner.Player
 
 	on      bool  // playing
 	startAt int64 // the sample Glicol's clock starts on (0: the next block)
@@ -39,10 +37,10 @@ type feed struct {
 	handAt   time.Time         // when the first of them was played
 	handWait time.Duration     // how long the last of them waited for its block
 	clear    bool              // forget the code and start the clock again, before the next block
-	code     *glicol.Scored    // new code for the next block
-	parts    []string          // that code, as each engine is to have it (glicol.Split)
+	code     runner.Prepared   // new code for the next block
+	parts    []string          // that code, as each engine is to have it (Runner.Split)
 	rename   map[string]string // chains renamed by that code: their sound until it is in
-	back     *glicoljs.Map     // where that code's places were written (its ##...# moved them)
+	back     runner.Places     // where that code's places were written (its ##...# moved them)
 	samples  []sample          // the samples it names
 	order    []string
 	bpm      float64
@@ -79,9 +77,9 @@ type feed struct {
 	// until that is taken in), the run each came from, Glicol's clock and
 	// the frame each chain's seq started counting from
 	clock     int64
-	steps     map[string]glicol.Steps
+	steps     map[string]lang.Steps
 	run       int
-	nextSteps map[string]glicol.Steps
+	nextSteps map[string]lang.Steps
 	nextRun   int
 	nextAt    int64 // the frame of Glicol's clock the next code is taken in on
 	codeRun   int   // the run of the code left for the next block
@@ -102,7 +100,7 @@ type feed struct {
 // plan is the seqs Glicol plays now: each chain's steps, and the frame of
 // Glicol's clock its count began on. It is not changed once made.
 type plan struct {
-	steps   map[string]glicol.Steps
+	steps   map[string]lang.Steps
 	anchors map[string]int64
 }
 
@@ -127,7 +125,7 @@ func (f *feed) publishPlan() {
 	f.plan.Store(p)
 }
 
-func (f *feed) setVM(vm *glicolrun.Player) {
+func (f *feed) setVM(vm runner.Player) {
 	f.mu.Lock()
 	if f.vm != nil {
 		f.vm.Close()
@@ -232,9 +230,9 @@ func (f *feed) setWaitBar(wait bool) {
 // setCodeRenaming is setCode for code that renames chains that play now
 // (a set being mixed out): until it is taken in, from's sound is to's.
 // run is the run the code came from, for lighting it as it plays.
-// parts is the code as each engine is to have it (glicol.Split).
-func (f *feed) setCodeRenaming(code *glicol.Scored, parts []string, samples []sample, rename map[string]string, run int, back *glicoljs.Map) {
-	f.setOrder(code.Code)
+// parts is the code as each engine is to have it (Runner.Split).
+func (f *feed) setCodeRenaming(code runner.Prepared, parts []string, samples []sample, rename map[string]string, run int, back runner.Places) {
+	f.setOrder(code.Code())
 	f.mu.Lock()
 	f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = code, parts, samples, rename, run, back
 	f.mu.Unlock()
@@ -252,9 +250,9 @@ func (f *feed) setOrder(code string) {
 }
 
 // trackName is the track a chain is heard on: its name, or for a chain of a
-// set being mixed out (glicol.MixOut) the engine's name for an old track.
+// set being mixed out (Runner.WithOld) the engine's name for an old track.
 func trackName(chain string) string {
-	if n, ok := strings.CutPrefix(chain, glicol.OldPrefix); ok {
+	if n, ok := run.OldPart(chain); ok {
 		return engine.OldPrefix + n
 	}
 	return chain
@@ -266,11 +264,11 @@ type restart struct {
 	at      int64
 	bpm     float64
 	bar     float64 // a bar's beats
-	code    *glicol.Scored
+	code    runner.Prepared
 	parts   []string
 	samples []sample
 	run     int
-	back    *glicoljs.Map
+	back    runner.Places
 }
 
 // restartOn has Glicol begin afresh on sample r.at, to the frame: what it
@@ -318,7 +316,7 @@ func (f *feed) liveBuses() int {
 
 // setCodeAtBar is setCode for code Glicol is to take in on its next bar
 // line whatever waitBar says.
-func (f *feed) setCodeAtBar(code *glicol.Scored, parts []string, samples []sample, run int, back *glicoljs.Map) {
+func (f *feed) setCodeAtBar(code runner.Prepared, parts []string, samples []sample, run int, back runner.Places) {
 	f.setCodeRenaming(code, parts, samples, nil, run, back)
 	f.atBar()
 }
@@ -656,7 +654,7 @@ func (f *feed) prepare() error {
 		code, samples := f.code, f.samples
 		f.code, f.samples = nil, nil
 		// each engine is given the samples its part of the code names
-		add := func(part string, has map[string]bool, add glicolrun.AddSample) error {
+		add := func(part string, has map[string]bool, add runner.AddSample) error {
 			for _, sm := range samples {
 				if !has[sm.name] && namesSample(part, sm.name) {
 					if err := add(sm.name, sm.left, sm.right, sm.rate); err != nil {
@@ -670,7 +668,7 @@ func (f *feed) prepare() error {
 		// The trial Glicol has already taken this code, so a refusal here
 		// is not expected; if there is one, what plays carries on.
 		if err := f.vm.UpdateParts(f.parts, add); err != nil {
-			if _, _, _, refused := glicolrun.Refused(err); !refused {
+			if !run.Refused(err) {
 				return err
 			}
 		} else {
@@ -700,17 +698,17 @@ func (f *feed) prepare() error {
 // stepsBack is steps with each place where it was written, before its
 // ##...# JavaScript ran (back), so the step that lights is the one the
 // person reads.
-func stepsBack(steps map[string]glicol.Steps, back *glicoljs.Map) map[string]glicol.Steps {
+func stepsBack(steps map[string]lang.Steps, back runner.Places) map[string]lang.Steps {
 	if back == nil {
 		return steps
 	}
-	span := func(s glicol.Span) glicol.Span {
+	span := func(s lang.Span) lang.Span {
 		s.Line, s.From, s.To, s.Text = back.Span(s.Line, s.From, s.To, s.Text)
 		return s
 	}
 	for name, st := range steps {
 		st.Name = span(st.Name)
-		st.Steps = append([]glicol.Step(nil), st.Steps...)
+		st.Steps = append([]lang.Step(nil), st.Steps...)
 		for i := range st.Steps {
 			st.Steps[i].Span = span(st.Steps[i].Span)
 		}

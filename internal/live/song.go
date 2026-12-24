@@ -5,8 +5,7 @@ import (
 	"math"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
-	"github.com/susynth/susynth-glicol/internal/glicoljs"
+	"github.com/susynth/susynth-glicol/internal/runner"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 )
 
@@ -45,22 +44,22 @@ type songState struct {
 type given struct {
 	code    string // as Glicol takes it, before a key or the groove is put on it
 	samples []sample
-	back    *glicoljs.Map
+	back    runner.Places
 	id      int
 	// key is the key the code Glicol was last given is in
 	key int
 	// voices are the chains given voices for notes played by hand
-	// (glicol.Voiced), buses to each
+	// (Runner.Prepare), buses to each
 	voices []string
 	buses  int
 	// scored is the code as it was last given, with what its score lines
 	// have each chain play in the section it was given for
-	scored *glicol.Scored
+	scored runner.Prepared
 }
 
 // variant is the code a section in key, at bpm, has Glicol play.
 func (g *given) variant(key int, bpm float64) string {
-	return glicol.Variant(g.code, g.scored, key, bpm, g.voices, g.buses)
+	return run.Variant(g.code, g.scored, key, bpm, g.voices, g.buses)
 }
 
 // sectionNow is the name, the key and the tempo of the section that code's song has
@@ -109,13 +108,12 @@ func (s *Seq) giveSection(next int, end float64) {
 	// what the section has the chains play, if that is another thing: a
 	// chain that plays something else begins it on the section's bar
 	was := g.scored
-	from := was
+	var from runner.Prepared = was
 	if bpm != wasBPM && bpm > 0 {
 		from = nil // Glicol begins afresh there, and every seq with it
 	}
-	g.scored = glicol.ScoreFor(g.code, to.Name, bpm, end, from, end)
-	g.scored.Key = key
-	rescored := g.scored.Code != was.Code
+	g.scored = run.Rescore(g.code, to.Name, key, bpm, end, from, end)
+	rescored := g.scored.Code() != was.Code()
 	st.own = to.Tempo > 0 && !linked
 	have, home := 1, s.home
 	s.mu.Unlock()
@@ -128,13 +126,13 @@ func (s *Seq) giveSection(next int, end float64) {
 		s.Eng.SetBPMAt(0, 0)
 		if key != sent || rescored {
 			code := g.variant(key, bpm)
-			parts, _ := glicol.Split(code, have, home)
+			parts, _ := run.Split(code, have, home)
 			s.feed.setCodeAtBar(g.scored, parts, g.samples, id, g.back)
 		}
 		return
 	}
 	code := g.variant(key, bpm)
-	parts, _ := glicol.Split(code, have, home)
+	parts, _ := run.Split(code, have, home)
 	at := s.Eng.SampleAtBeat(end)
 	s.feed.restartOn(&restart{at: at, bpm: bpm, bar: s.Eng.Bar(), code: g.scored, parts: parts, samples: g.samples, run: id, back: g.back})
 	s.Eng.SetBPMAt(at, bpm)

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/score"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/synth"
@@ -136,7 +135,7 @@ func (s *Seq) prepareSamples(code string, asking bool) (string, []sample, []Note
 		}
 	}
 	s.mu.Unlock()
-	return glicol.RenameSamples(code, names), extra, notes
+	return run.RenameSamples(code, names), extra, notes
 }
 
 // startTakes starts the recordings asked for, from beat on: each takes

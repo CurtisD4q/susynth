@@ -1,46 +1,21 @@
 package glicol
 
 import (
+	"github.com/susynth/susynth-glicol/internal/lang"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
-// Span is a stretch of one line of the code: its line, from 1, and its
-// first and past-last columns in characters (runes), from 0.
-type Span struct {
-	Line, From, To int
-	Text           string // what the code says there
-}
-
-// Step is one note a seq plays in its bar: where in the bar (0 up to 1),
-// the MIDI note it names (0 for a ~reference) and where it is written.
-type Step struct {
-	At   float64
-	Note int
-	Span Span
-	// Level is how hard the set says the note is played, above 0 and up
-	// to 1, and Beats how long it says it is held. 0: the set does not
-	// say, and the note is as its chain makes it.
-	Level, Beats float64
-	Word         string  // what it sings (// lead sings ah oo)
-	From         int     // the note it slides from; 0: it does not
-	Glide        float64 // the beats that takes
-}
-
-// Steps is what lights up when a heard chain's notes play: the steps of
-// the one seq that gives them, how fast that seq goes (speed), and the
-// chain's name, for a note no step can be found for.
-type Steps struct {
-	Name  Span
-	Speed float64
-	Steps []Step // nil when the chain has no seq, or more than one could play
-	// Fresh numbers the chains that play these notes, where the score
-	// makes them (scored.go): another number is other chains, whose seqs
-	// begin when they are taken in.
-	Fresh int
-}
+// Span is a stretch of one line of the code, Step one note a seq plays in
+// its bar, and Steps what lights up when a heard chain's notes play (the
+// interface has them: a sequencer lights any language's notes by them).
+type (
+	Span  = lang.Span
+	Step  = lang.Step
+	Steps = lang.Steps
+)
 
 // steps reads, for each heard chain of the set, the seq that plays its
 // notes: one in the chain itself, or else the one ~chain with a seq that it
@@ -172,29 +147,6 @@ func (s *Set) steps(bpm float64) map[string]Steps {
 		out[name] = st
 	}
 	return out
-}
-
-// Find is the step a note played at phase (0 up to 1, through the seq's
-// bar) is, if one is there: within tol of the bar and naming that note
-// (or a ~reference, whose note cannot be known here).
-func (s Steps) Find(phase float64, note int, tol float64) (Step, bool) {
-	var best Step
-	near, found := tol, false
-	for _, st := range s.Steps {
-		d := phase - st.At
-		if d > 0.5 {
-			d--
-		} else if d < -0.5 {
-			d++
-		}
-		if d < 0 {
-			d = -d
-		}
-		if d <= near && (st.Note == 0 || st.Note == note) && (!found || d < near) {
-			best, near, found = st, d, true
-		}
-	}
-	return best, found
 }
 
 type word struct {
