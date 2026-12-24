@@ -87,7 +87,9 @@ func TestTheModuleMakesASetReadyAsTheGlicolCompiledInDoes(t *testing.T) {
 		code, said, back, wants := mod.Expand(set, samples)
 		res := glicoljs.RunSeeded(set, samples, 7)
 		same(f, "the code its JavaScript gives", code, res.Code)
-		same(f, "what its JavaScript said", len(said), len(res.Notes))
+		if len(said) != len(res.Notes) {
+			t.Errorf("%s: its JavaScript said %v from the module, and %v compiled in", filepath.Base(f), said, res.Notes)
+		}
 		same(f, "what its JavaScript wants", len(wants), len(res.Wants))
 		if glicoljs.Has(set) {
 			ran++
