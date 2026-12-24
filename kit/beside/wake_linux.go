@@ -1,4 +1,4 @@
-package plughost
+package beside
 
 import (
 	"time"
@@ -14,8 +14,8 @@ import (
 // thread among all the others, and reached the render up to 6 ms after
 // the helper had finished.
 
-// fastAnswers says whether this system has the wake-up.
-const fastAnswers = true
+// Fast says whether this system has the wake-up.
+const Fast = true
 
 const (
 	futexWaitOp = 0 // FUTEX_WAIT, on memory two programs share

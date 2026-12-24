@@ -1,6 +1,7 @@
 package plughost
 
 import (
+	"github.com/CurtisD4q/susynth/kit/beside"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -27,26 +28,26 @@ func TestFastSeq(t *testing.T) {
 // The render is woken the moment the helper finishes its block, is told
 // how it went, gives up when the time is up, and when the helper dies.
 func TestAwaitABlock(t *testing.T) {
-	if !fastAnswers {
+	if !beside.Fast {
 		t.Skip("this system answers blocks with a line of text")
 	}
 	var done, status uint32
 	var gone atomic.Bool
 	go func() {
 		time.Sleep(20 * time.Millisecond)
-		finish(&done, &status, 3, ackRefused)
+		beside.Finish(&done, &status, 3, ackRefused)
 	}()
 	began := time.Now()
-	fin, how := await(&done, &status, 3, began.Add(5*time.Second), &gone)
+	fin, how := beside.Await(&done, &status, 3, began.Add(5*time.Second), &gone)
 	if took := time.Since(began); !fin || how != ackRefused || took < 15*time.Millisecond || took > 2*time.Second {
 		t.Fatalf("finished %v, went %d, after %v: want true, %d, about 20ms", fin, how, took, ackRefused)
 	}
-	if fin, _ := await(&done, &status, 4, time.Now().Add(30*time.Millisecond), &gone); fin {
+	if fin, _ := beside.Await(&done, &status, 4, time.Now().Add(30*time.Millisecond), &gone); fin {
 		t.Fatal("a block never made was finished")
 	}
 	go func() { time.Sleep(10 * time.Millisecond); gone.Store(true) }()
 	began = time.Now()
-	if fin, _ := await(&done, &status, 4, began.Add(5*time.Second), &gone); fin || time.Since(began) > time.Second {
+	if fin, _ := beside.Await(&done, &status, 4, began.Add(5*time.Second), &gone); fin || time.Since(began) > time.Second {
 		t.Fatalf("a dead helper was waited for %v", time.Since(began))
 	}
 }
