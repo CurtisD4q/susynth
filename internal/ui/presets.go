@@ -19,26 +19,27 @@ const (
 var presetsDir = presets.Dir
 
 // presetItems are the presets as sounds of the Sounds page.
-func presetItems() []soundItem {
+func (a *App) presetItems() []soundItem {
 	var out []soundItem
-	for _, p := range presets.Builtin() {
-		out = append(out, soundItem{name: p.Name, group: groupPresets, desc: p.About, example: p.Text(), preset: true})
+	for _, p := range a.builtinPresets() {
+		out = append(out, soundItem{name: p.Name, group: groupPresets, desc: p.Desc, example: p.Example, preset: true})
 	}
-	for _, p := range presets.Own(presetsDir()) {
+	shelf := a.shelf()
+	for _, p := range shelf.Own(presetsDir()) {
 		desc := p.About
 		if desc == "" {
-			desc = firstChain(p.Code)
+			desc = firstChain(p.Code, shelf.Mark)
 		}
-		out = append(out, soundItem{name: p.Name, group: groupOwnPresets, desc: desc, example: p.Text(), preset: true, own: true})
+		out = append(out, soundItem{name: p.Name, group: groupOwnPresets, desc: desc, example: shelf.Text(p), preset: true, own: true})
 	}
 	return out
 }
 
 // firstChain is a preset's first line of code, to say what it is when it
 // does not say so itself.
-func firstChain(code string) string {
+func firstChain(code, mark string) string {
 	for _, l := range strings.Split(code, "\n") {
-		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "//") {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, mark) {
 			return l
 		}
 	}
@@ -52,7 +53,7 @@ func (a *App) browsePresets() {
 	if a.ctx == nil {
 		a.ps.sel = 0
 	}
-	a.say("presets are at the top: Enter plays one · i puts it in your set · Alt+Z in the code saves the cursor's chain as one", false)
+	a.say("presets are at the top: Enter plays one · i puts it in your set · Alt+Z in the code saves the cursor's "+a.partWord()+" as one", false)
 }
 
 // askPreset (Alt+Z) asks what to call the cursor's chain as a preset.
@@ -60,7 +61,7 @@ func (a *App) askPreset() {
 	set := a.song()
 	c, ok := set.PartAt(a.ed.row + 1)
 	if !ok {
-		a.say("put the cursor on a chain: it is saved, with the chains it uses, as a preset", true)
+		a.say("put the cursor on a "+a.partWord()+": it is saved, with the "+a.partWord()+"s it uses, as a preset", true)
 		return
 	}
 	a.presetChain = c.Name
@@ -84,16 +85,16 @@ func (a *App) savePreset(typed string) {
 	}
 	code, ok := mover.Lift(a.ed.Text(), a.presetChain)
 	if !ok {
-		a.say("the code has no chain called "+a.presetChain+" now", true)
+		a.say("the code has no "+a.partWord()+" called "+a.presetChain+" now", true)
 		return
 	}
-	for _, p := range presets.Builtin() {
+	for _, p := range a.builtinPresets() {
 		if p.Name == name {
 			a.say(name+" is one of the presets that come with the program: give yours another name", true)
 			return
 		}
 	}
-	file, err := presets.Save(presetsDir(), presets.Preset{Name: name, Code: code}, replace)
+	file, err := a.shelf().Save(presetsDir(), presets.Preset{Name: name, Code: code}, replace)
 	switch {
 	case errors.Is(err, presets.ErrExists):
 		a.say("you have a preset called "+name+" already: Alt+Z and "+name+"! writes over it", true)
@@ -102,7 +103,7 @@ func (a *App) savePreset(typed string) {
 	default:
 		with := ""
 		if n := len(mover.Uses(a.song(), a.presetChain)); n > 0 {
-			with = " with the " + txt.Count(n, "chain") + " it uses"
+			with = " with the " + txt.Count(n, a.partWord()) + " it uses"
 		}
 		a.say("saved "+a.presetChain+with+" as the preset "+name+" · Alt+z lists your presets · "+shortPath(file), false)
 	}
@@ -120,7 +121,7 @@ func (a *App) deletePreset(it soundItem, armed string) {
 	if !a.sure(armed, "preset:"+it.name, "Delete your preset "+it.name+"?", "x again deletes your preset "+it.name) {
 		return
 	}
-	if err := presets.Delete(presetsDir(), it.name); err != nil {
+	if err := a.shelf().Delete(presetsDir(), it.name); err != nil {
 		a.say("preset: "+err.Error(), true)
 		return
 	}
@@ -140,7 +141,7 @@ func (a *App) insertSound(it soundItem) {
 	a.rewrite("", r)
 	said := it.name + " is at the end of the set — Alt+Enter plays it"
 	if code != it.example {
-		said = it.name + " is at the end of the set, its chains renamed beside yours — Alt+Enter plays it"
+		said = it.name + " is at the end of the set, its " + a.partWord() + "s renamed beside yours — Alt+Enter plays it"
 	}
 	a.say(said, false)
 	a.gotoPage(pagePlay)
