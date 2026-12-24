@@ -2291,7 +2291,9 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
 susynth is being made to take its languages as modules: each one added or taken away
 without building susynth again. This version plays the effects a module brings and can
 read a set with a language module (`modules check`); it does not play a set in a module's
-language yet. Glicol is still built in. The effects are not: they are the Sonic Pi
+language yet. Glicol is still built in, but its samples (`sp \808bd`) are the Glicol
+module's (https://github.com/CurtisD4q/susynth-glicol-module), which you add to have them.
+The effects are not built in either: they are the Sonic Pi
 module's (https://github.com/CurtisD4q/susynth-sonicpi-module), which you add to have them.
 
 A module is a folder with a `module.json` and the files that names. A language's code is
@@ -2791,6 +2793,6 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 
 Apache 2.0, copyright Curtis D4Q (`LICENSE`, `NOTICE`). Some parts of this repository are
 under other licences while they wait to move into language modules: Glicol's engine and our
-Glicol code (MIT), and Glicol's samples (no licence stated for the sounds). `LICENSES.md`
-lists each and where it is. The effects have left for the Sonic Pi module, which is under
-GPL-3.0 and is a program of its own. Versions up to 1.5.2 were released under MIT.
+Glicol code (MIT). `LICENSES.md` lists each and where it is. Two things have left already:
+the effects, for the Sonic Pi module, which is under GPL-3.0 and is a program of its own;
+and Glicol's samples, for the Glicol module, with no licence stated for the sounds. Versions up to 1.5.2 were released under MIT.

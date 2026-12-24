@@ -16,7 +16,7 @@ func TestSamplesLoadLazily(t *testing.T) {
 	for _, n := range []string{"a", "b", "c"} {
 		monoWAV(t, kit, n)
 	}
-	flacData, err := builtinFS.ReadFile("glicol_samples/808bd.flac")
+	flacData, err := glicolSamples.FLAC("808bd")
 	if err != nil {
 		t.Fatal(err)
 	}

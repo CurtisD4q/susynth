@@ -5,12 +5,9 @@
 // and gets it here: built from the module's source, at the commit pinned
 // below, against the kit as it is in this tree.
 //
-// Where the module's source comes from, in order:
-//
-//	SUSYNTH_TEST_FX_HELPER   a helper already built: it is used as it is
-//	SUSYNTH_TEST_FX_SOURCE   a checkout of the module to build from
-//	../susynth-sonicpi-module, beside this repository, if it is there
-//	otherwise                the module's repository, cloned at Commit
+// SUSYNTH_TEST_FX_HELPER names a helper already built, to use as it is;
+// otherwise the module's source is had as internal/modtest has it. The
+// tests are given Glicol's samples too, which are the Glicol module's.
 //
 // A package's TestMain calls Main. If the helper cannot be had, the
 // package's tests fail and say why: the sound of every set is held by
@@ -18,7 +15,11 @@
 package fxtest
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"github.com/CurtisD4q/susynth/internal/modules"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,69 +29,11 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/fxhost"
+	"github.com/CurtisD4q/susynth/internal/modsamples"
+	"github.com/CurtisD4q/susynth/internal/modtest"
+	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
-
-// The Sonic Pi module the tests are run with.
-const (
-	Repo   = "https://github.com/CurtisD4q/susynth-sonicpi-module"
-	Commit = "c955fe5cd2bca8b360ff93576513ae7746f09e8d"
-)
-
-// root is this repository's folder, found from this file.
-func root() (string, error) {
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		return "", fmt.Errorf("where this repository is cannot be told")
-	}
-	return filepath.Dir(filepath.Dir(filepath.Dir(file))), nil
-}
-
-// source is a checkout of the module to build the helper from.
-func source(repo string) (string, error) {
-	if dir := os.Getenv("SUSYNTH_TEST_FX_SOURCE"); dir != "" {
-		return dir, nil
-	}
-	if beside := filepath.Join(filepath.Dir(repo), "susynth-sonicpi-module"); isDir(filepath.Join(beside, "effects")) {
-		return beside, nil
-	}
-	cache, err := os.UserCacheDir()
-	if err != nil {
-		cache = os.TempDir()
-	}
-	dir := filepath.Join(cache, "susynth-test", "sonicpi-module-"+Commit[:12])
-	if isDir(filepath.Join(dir, "effects")) {
-		return dir, nil
-	}
-	// cloned beside where it will be, and put in place whole: two
-	// packages' tests may want it at once
-	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
-		return "", err
-	}
-	tmp, err := os.MkdirTemp(filepath.Dir(dir), "cloning-")
-	if err != nil {
-		return "", err
-	}
-	defer os.RemoveAll(tmp)
-	for _, args := range [][]string{
-		{"init", "-q", tmp},
-		{"-C", tmp, "fetch", "-q", "--depth", "1", Repo, Commit},
-		{"-C", tmp, "checkout", "-q", "FETCH_HEAD"},
-	} {
-		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
-			return "", fmt.Errorf("fetching the Sonic Pi module (%s at %s): %v\n%s", Repo, Commit[:12], err, out)
-		}
-	}
-	if err := os.Rename(tmp, dir); err != nil && !isDir(filepath.Join(dir, "effects")) {
-		return "", err
-	}
-	return dir, nil
-}
-
-func isDir(p string) bool {
-	st, err := os.Stat(p)
-	return err == nil && st.IsDir()
-}
 
 // Helper is the Sonic Pi module's effects helper, built for this
 // computer, in a folder of its own that the caller removes.
@@ -98,11 +41,11 @@ func Helper() (path, dir string, err error) {
 	if h := os.Getenv("SUSYNTH_TEST_FX_HELPER"); h != "" {
 		return h, "", nil
 	}
-	repo, err := root()
+	repo, err := modtest.Root()
 	if err != nil {
 		return "", "", err
 	}
-	src, err := source(repo)
+	src, err := modtest.SonicPi.Source()
 	if err != nil {
 		return "", "", err
 	}
@@ -158,5 +101,66 @@ func Run(m *testing.M) int {
 	defer host.Close()
 	engine.AddEffects(host)
 	songmodel.EffectNames = engine.EffectNames
+	// and Glicol's samples, which are the Glicol module's
+	samples, err := glicolSamples()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fxtest: these tests need the Glicol module's samples, which could not be had:\n"+strings.TrimSpace(err.Error()))
+		return 1
+	}
+	synth.AddSampleSet(samples)
 	return m.Run()
+}
+
+// Install adds the Sonic Pi module and the Glicol module to the modules
+// folder dir, as a person adds them, for a test that runs the program
+// itself: the program then has their effects and samples as any susynth
+// with them added has.
+func Install(dir string) error {
+	glicol, err := modtest.Glicol.Source()
+	if err != nil {
+		return err
+	}
+	if _, err := modules.Add(dir, glicol, true); err != nil {
+		return fmt.Errorf("adding the Glicol module: %w", err)
+	}
+	path, built, err := Helper()
+	if built != "" {
+		defer os.RemoveAll(built)
+	}
+	if err != nil {
+		return err
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	src, err := os.MkdirTemp("", "susynth-fxtest-module-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(src)
+	sum := sha256.Sum256(b)
+	man, _ := json.Marshal(modules.Manifest{
+		Susynth: modules.Format, Name: "sonicpi", Kind: modules.KindEffects, Version: "0.0.0",
+		Files: map[string]modules.File{modules.HelperRole(runtime.GOOS, runtime.GOARCH): {Name: "helper", SHA256: hex.EncodeToString(sum[:])}},
+	})
+	if err := os.WriteFile(filepath.Join(src, "helper"), b, 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(src, modules.ManifestFile), man, 0o644); err != nil {
+		return err
+	}
+	if _, err := modules.Add(dir, src, true); err != nil {
+		return fmt.Errorf("adding the Sonic Pi module: %w", err)
+	}
+	return nil
+}
+
+// glicolSamples is the Glicol module's samples, read.
+func glicolSamples() (*modsamples.Archive, error) {
+	b, err := modtest.GlicolSamples()
+	if err != nil {
+		return nil, err
+	}
+	return modsamples.Read(b)
 }

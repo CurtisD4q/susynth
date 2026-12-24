@@ -82,3 +82,16 @@ func TestASilentTailInTheHelperCostsNoMoreThanSound(t *testing.T) {
 		t.Errorf("a silent tail took %v, the same with sound %v", quiet, loud)
 	}
 }
+
+// The Glicol module brings the samples susynth says it does: what a set
+// is told to add for a sample that is not here is right.
+func TestTheGlicolModuleBringsWhatSusynthSaysItDoes(t *testing.T) {
+	a, err := glicolSamples()
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, _ := modules.BringsSample("808bd")
+	if got := a.Names(); !slices.Equal(got, k.Samples) {
+		t.Errorf("the module has\n%v\nand susynth says\n%v", got, k.Samples)
+	}
+}

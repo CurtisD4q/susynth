@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CurtisD4q/susynth/internal/modtest"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/synth"
 )
@@ -73,17 +74,19 @@ func TestAnArchiveOfSamples(t *testing.T) {
 // for; a module whose archive is not the one it names is passed over, and
 // that is said. The program plays a module's sample as it plays its own.
 func TestTheSamplesOfAddedModules(t *testing.T) {
-	flacOf := func(name string) string {
-		for _, set := range synth.UseSampleSets() { // the compiled-in ones, to borrow a real file from
-			if b, err := set.FLAC(name); err == nil {
-				defer synth.UseSampleSets(set)
-				return string(b)
-			}
-		}
-		t.Fatal("no sample to borrow")
-		return ""
+	zipped, err := modtest.GlicolSamples() // a real file to put in a module of the test's own
+	if err != nil {
+		t.Fatal(err)
 	}
-	real := flacOf("808bd")
+	glicol, err := Read(zipped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	borrowed, err := glicol.FLAC("808bd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	real := string(borrowed)
 	dir := filepath.Join(t.TempDir(), "modules")
 	if _, err := modules.Add(dir, module(t, "drums", archive(t, map[string]string{"thump.flac": real, "kick.flac": "first"}), ""), false); err != nil {
 		t.Fatal(err)

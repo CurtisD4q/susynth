@@ -29,6 +29,11 @@ func TestAnAgentsTools(t *testing.T) {
 	t.Setenv("SUSYNTH_IS_PROGRAM", "1")
 	home := t.TempDir()
 	t.Setenv("XDG_DATA_HOME", home)
+	// the program run here has the modules a set is written with, as a
+	// person who has added them has
+	if err := fxtest.Install(filepath.Join(home, "susynth", "modules")); err != nil {
+		t.Fatal(err)
+	}
 	dir := filepath.Join(home, "songs")
 	d, err := openSongs(dir, self)
 	if err != nil {
