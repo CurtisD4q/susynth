@@ -327,3 +327,15 @@ func (r *Reader) Abilities() []any {
 	}
 	return out
 }
+
+// Can are the abilities the reader said it answers beyond reading,
+// checking and writing notes, by the names they cross under.
+func (r *Reader) Can() []string {
+	var out []string
+	for _, c := range r.can {
+		if c != modwire.CanCheck && c != modwire.CanWrite {
+			out = append(out, c)
+		}
+	}
+	return out
+}
