@@ -105,7 +105,7 @@ func (a *App) exportSound(typed string) {
 			if a.songOf(code).UsesPlugins() {
 				done, err := export.Plugins(e, state.Plugins, func(text string) { warned = append(warned, text) })
 				if err != nil {
-					warned = append(warned, "plug-ins cannot run for an export here, so Glicol's own sound plays for them: "+err.Error())
+					warned = append(warned, a.w("plug-ins cannot run for an export here, so {Lang}'s own sound plays for them: ")+err.Error())
 				}
 				defer done()
 			}

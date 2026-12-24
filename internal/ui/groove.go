@@ -113,7 +113,7 @@ func (a *App) askNote() {
 	chains, i, note, ok := notes.NoteAt(set.Text(), a.ed.row+1, a.ed.col)
 	switch {
 	case !ok:
-		a.say("put the cursor on a note of a seq to say how hard it is played and how long it is held", true)
+		a.say(a.w("put the cursor on [[a note of a {notes}||a note]] to say how hard it is played and how long it is held"), true)
 		return
 	case len(chains) > 1:
 		a.say("that note is played by "+strings.Join(chains, " and ")+a.w(": say each one's levels in a comment, {//} ")+chains[0]+" vel 127 80", true)
