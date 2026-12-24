@@ -212,6 +212,10 @@ func TestAbilitiesOfALanguageAsAModule(t *testing.T) {
 	if !ok || !same(fx.FXNames(), in.(lang.FXNamer).FXNames()) {
 		t.Errorf("effect names: %v", ok)
 	}
+	help, ok := lang.As[lang.Helper](l)
+	if !ok || len(help.Help()) != 3 || !same(help.Help(), in.(lang.Helper).Help()) {
+		t.Errorf("its part of the help page: %v, %d lines, and built in %d", ok, len(help.Help()), len(in.(lang.Helper).Help()))
+	}
 	ex, ok := lang.As[lang.Exampler](l)
 	inEx := in.(lang.Exampler)
 	if !ok || ex.Example(lang.ExamplePart, "") != inEx.Example(lang.ExamplePart, "") || ex.Example(lang.ExampleSample, "kick") != "kick!: x _ x _" || ex.Example(lang.ExampleGuideSet, "") != "" {
@@ -262,6 +266,10 @@ func TestGlicolAsAModuleHasGlicolsAbilities(t *testing.T) {
 	fx, ok := lang.As[lang.FXNamer](l)
 	if !ok || len(fx.FXNames()) == 0 || !same(fx.FXNames(), in.(lang.FXNamer).FXNames()) {
 		t.Errorf("effect names: %v", ok)
+	}
+	gHelp, ok := lang.As[lang.Helper](l)
+	if !ok || len(gHelp.Help()) < 50 || !same(gHelp.Help(), in.(lang.Helper).Help()) {
+		t.Errorf("Glicol's part of the help page: %v, %d lines", ok, len(gHelp.Help()))
 	}
 	ex, ok := lang.As[lang.Exampler](l)
 	if !ok {

@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"github.com/CurtisD4q/susynth/internal/presets"
 	"os"
 	"path/filepath"
@@ -109,6 +111,45 @@ func TestOnlyOnePlaceNamesTheLanguage(t *testing.T) {
 					t.Errorf("%s imports internal/%s: only lang.go, and the commands that run Glicol's engine, name what is Glicol's", f, own)
 				}
 			}
+		}
+	}
+}
+
+// The help page is the program's own lines with the language's part of it
+// where that goes. For Glicol the page is, line for line, what it was when
+// Glicol's lines were written into the program; another language's part
+// is its own; a language that says nothing of itself has none.
+func TestTheHelpPageHasTheLanguagesPart(t *testing.T) {
+	a := testApp()
+	h := sha256.New()
+	page := a.helpPage()
+	for _, l := range page {
+		fmt.Fprintf(h, "%v\x00%s\x00%s\n", l.head, l.key, l.text)
+	}
+	if got := fmt.Sprintf("%d %x", len(page), h.Sum(nil)); got != "162 04db4f185f6ebad7a3c9d83dbe043b604d809b92a52aa80f87497c224a7691e2" {
+		t.Errorf("Glicol's help page is not what it was: %s", got)
+	}
+	has := func(page []helpLine, text string) bool {
+		for _, l := range page {
+			if strings.Contains(l.key+" "+l.text, text) {
+				return true
+			}
+		}
+		return false
+	}
+	a.lang = langtest.TapsShown
+	shown := a.helpPage()
+	if !has(shown, "THE LANGUAGE  (taps)") || !has(shown, "lead: 60 _ 64 67") || has(shown, "sawsynth") || !has(shown, "the pages pop-up") {
+		t.Errorf("the page of a set in taps, with its part")
+	}
+	a.lang = langtest.Taps.Reader
+	if none := a.helpPage(); has(none, "THE LANGUAGE") || has(none, "sawsynth") || len(none) != len(helpLines)-1 {
+		t.Errorf("the page of a language that says nothing of itself: %d lines", len(none))
+	}
+	// no line of Glicol is written into the program's own page
+	for _, l := range helpLines {
+		if strings.Contains(l.key, ">>") || strings.Contains(l.key, "seq ") {
+			t.Errorf("a line of Glicol in the program's help: %q", l.key)
 		}
 	}
 }

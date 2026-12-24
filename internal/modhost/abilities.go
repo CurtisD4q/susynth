@@ -22,16 +22,18 @@ import (
 
 // The bounds on what an ability answers.
 const (
-	maxEntries = 5000     // sounds, presets, effect names
-	maxExample = 64 << 10 // an example or a first set, in bytes
-	maxTold    = 4096     // answers kept to questions of no set
-	maxCount   = 1 << 20  // a number a reader gives: of notes, of bars, of a take
+	maxEntries  = 5000     // sounds, presets, effect names
+	maxExample  = 64 << 10 // an example or a first set, in bytes
+	maxHelp     = 400      // a help page's lines
+	maxHelpText = 1200     // one of them, in bytes
+	maxTold     = 4096     // answers kept to questions of no set
+	maxCount    = 1 << 20  // a number a reader gives: of notes, of bars, of a take
 )
 
 // abilities are what a reader may say it can do, and is then asked.
 var abilities = []string{
 	modwire.CanCheck, modwire.CanWrite, modwire.CanCatalog, modwire.CanShelf, modwire.CanFXNames, modwire.CanSite, modwire.CanVary,
-	modwire.CanSteps, modwire.CanNotes, modwire.CanTakes, modwire.CanParts, modwire.CanSolo, modwire.CanExample,
+	modwire.CanSteps, modwire.CanNotes, modwire.CanTakes, modwire.CanParts, modwire.CanSolo, modwire.CanExample, modwire.CanHelp,
 }
 
 // told are the answers kept. A reader gives the same answer to the same
@@ -169,6 +171,44 @@ func (c catalog) BuiltinExample(name string) string {
 
 func (c catalog) FirstSet() string { return c.example(modwire.Question{Ask: modwire.AskFirstSet}) }
 
+// helper is a Reader that answers lang.Helper.
+type helper struct{ *Reader }
+
+func (h helper) Help() []lang.Entry {
+	a, err := h.once(modwire.Question{Ask: modwire.AskHelp})
+	if err != nil {
+		return nil
+	}
+	// a help page's lines: a heading, a line of code beside what it does,
+	// or a line of words, each kept to one line of plain characters. A
+	// line longer than a line of help is passed over, not cut: half a
+	// line would say something else.
+	var out []lang.Entry
+	for _, e := range a.Entries {
+		if len(out) == maxHelp {
+			break
+		}
+		if len(e.Name) > maxText || len(e.Group) > maxText || len(e.Desc) > maxHelpText {
+			continue
+		}
+		out = append(out, lang.Entry{Name: oneLine(e.Name), Group: oneLine(e.Group), Desc: oneLine(e.Desc)})
+	}
+	return out
+}
+
+// oneLine is s as one line of characters that can be shown.
+func oneLine(s string) string {
+	return strings.Map(func(c rune) rune {
+		switch {
+		case c == '\n' || c == '\t':
+			return ' '
+		case !unicode.IsPrint(c):
+			return -1
+		}
+		return c
+	}, s)
+}
+
 // exampler is a Reader that answers lang.Exampler.
 type exampler struct{ *Reader }
 
@@ -281,6 +321,8 @@ func (r *Reader) Abilities() []any {
 			out = append(out, soloist{r})
 		case modwire.CanExample:
 			out = append(out, exampler{r})
+		case modwire.CanHelp:
+			out = append(out, helper{r})
 		}
 	}
 	return out

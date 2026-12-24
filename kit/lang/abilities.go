@@ -217,6 +217,15 @@ type Exampler interface {
 	Example(kind, name string) string
 }
 
+// Helper is a language that says its own part of the program's help page:
+// the language itself, a line of it beside what that line does. A line
+// with only its Group is a heading; one with a Name has that (a line of
+// code, a key) beside its Desc; one with only a Desc is a line of words.
+// Example is not used.
+type Helper interface {
+	Help() []Entry
+}
+
 // The kinds of example a program asks an Exampler for.
 const (
 	// ExamplePart is one line that makes a part that is heard.
