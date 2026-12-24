@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/modules"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // Glicol's reader tells an effect from a plug-in by its name, and learns
