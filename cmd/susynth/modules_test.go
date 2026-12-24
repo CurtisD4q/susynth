@@ -19,7 +19,7 @@ func TestModulesAreAddedListedAndRemovedAtTheTerminal(t *testing.T) {
 		code := modulesCmd(args, &out, &errw)
 		return code, out.String(), errw.String()
 	}
-	if code, out, _ := run(); code != 0 || !strings.Contains(out, "no modules in "+dir) {
+	if code, out, _ := run(); code != 0 || !strings.Contains(out, "no modules in "+dir) || !strings.Contains(out, "sonicpi  40 effects") || !strings.Contains(out, "susynth-glicol-module") {
 		t.Errorf("none: %d %q", code, out)
 	}
 	if code, out, _ := run("folder"); code != 0 || out != dir+"\n" {

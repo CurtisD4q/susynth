@@ -1137,6 +1137,14 @@ func (s *Seq) Check(code string) (notes []Note) {
 		}
 		notes = append(first, notes...)
 	}()
+	// what it asks for that is not here: it would not be played (run
+	// refuses it), and that is all that is said of it
+	if lacks := Missing(code); len(lacks) > 0 {
+		for _, m := range lacks {
+			out = append(out, Note{Kind: "err", Line: m.Line, Text: m.Text})
+		}
+		return out
+	}
 	if want := run.VersionOf(code); want != s.Version() {
 		if err := s.useVersion(want); err != nil {
 			return append(out, Note{Kind: "err", Text: err.Error()})
