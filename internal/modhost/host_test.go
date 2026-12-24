@@ -15,6 +15,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/lang/langtest"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // built are the readers the tests run, each built once as a module's
@@ -22,6 +23,10 @@ import (
 var built = map[string]string{}
 
 func TestMain(m *testing.M) {
+	// the effects there are, as a susynth with the Sonic Pi module added
+	// has them: a reader, built in or a module, reads with these
+	known, _ := modules.BringsEffect("reverb")
+	songmodel.EffectNames = func() []string { return known.Effects }
 	dir, err := os.MkdirTemp("", "modhost")
 	if err != nil {
 		panic(err)
