@@ -31,16 +31,31 @@ a module. The rest of susynth is `internal` and is not for a language to use.
 ## What is not here yet
 
 - The engine, the half of a language that plays: a module is a reader only for now.
-- The abilities that change a set (its steps, its notes, its takes, a part taken out or put
-  in), which the editor's panes ask of a language. They come as each is made to take a
-  set's text and give line edits.
+- The abilities that are not plain data yet: writing a whole set from a plan or a song of
+  notes, a language's starter sets, and its own samples.
 
 ## Abilities
 
-Beyond reading, a language answers what it can: a reader that also has the methods of a
-`lang.Catalog` (what it has to show, with an example of each), a `lang.Shelf` (its presets),
-a `lang.FXNamer`, a `lang.SiteWriter` or a `lang.Varier` is asked those too, and one
-without them is not. Nothing is declared: `modguest.Serve` finds what the reader answers,
+Beyond reading, a language answers what it can. Each ability is an interface in
+`kit/lang/abilities.go`, and a reader that has its methods is asked them; one without is not,
+and susynth then offers a person only what the language can do.
+
+| Ability | What it is |
+| --- | --- |
+| `lang.Catalog` | what the language has to show, with an example of each |
+| `lang.Shelf` | its presets |
+| `lang.FXNamer` | the built-in effects a set may name |
+| `lang.SiteWriter` | a set written for the language's own site |
+| `lang.Varier` | a part that plays otherwise on every Nth bar |
+| `lang.Stepper` | a part's notes as steps a grid shows and changes |
+| `lang.NoteWriter` | notes typed, slid and transposed in the code |
+| `lang.TakeKeeper` | what is played by hand written as a part's notes, and the takes kept |
+| `lang.PartMover` | a part taken out whole, or put into another set |
+| `lang.Soloist` | a set as one of its sections alone |
+
+An ability is asked about a set by its text, and gives a change back as line edits
+(`lang.Edit`), numbered as that text has its lines.
+Nothing is declared: `modguest.Serve` finds what the reader answers,
 and susynth asks a language for an ability with `lang.As[lang.Catalog](language)`.
 
 These packages can still change: the kit has no version of its own yet. A reader says the

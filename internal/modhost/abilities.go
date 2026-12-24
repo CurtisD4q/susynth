@@ -1,6 +1,7 @@
 package modhost
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"sync"
@@ -10,51 +11,89 @@ import (
 	"github.com/CurtisD4q/susynth/kit/modwire"
 )
 
-// The abilities a module's reader may answer beyond reading (kit/lang's
-// Catalog, Shelf, FXNamer, SiteWriter and Varier), each asked as the
-// reader's own questions are, and each answer checked as a reading is. An
-// ability's calls give no error: a reader that gives no answer gives
-// nothing (no sounds, no example), or, where the call gives mistakes, the
-// one mistake that says so.
+// The abilities a module's reader may answer beyond reading (those of
+// kit/lang's abilities.go), each asked as the reader's own questions are,
+// and each answer checked as a reading is: a line the set has not, a
+// change that does not fit it and words that are not plain do not reach
+// the program. Most of an ability's calls give no error: a reader that
+// gives no answer gives nothing (no sounds, no example, no steps), or,
+// where the call has a way to say why, the reason. (steps.go has the
+// abilities that are asked about a set's parts and notes.)
 
 // The bounds on what an ability answers.
 const (
 	maxEntries = 5000     // sounds, presets, effect names
 	maxExample = 64 << 10 // an example or a first set, in bytes
-	maxTold    = 4096     // answers kept
+	maxTold    = 4096     // answers kept to questions of no set
+	maxCount   = 1 << 20  // a number a reader gives: of notes, of bars, of a take
 )
 
 // abilities are what a reader may say it can do, and is then asked.
-var abilities = []string{modwire.CanCheck, modwire.CanWrite, modwire.CanCatalog, modwire.CanShelf, modwire.CanFXNames, modwire.CanSite, modwire.CanVary}
-
-// told are the answers kept: what a language has to show is the same
-// each time it is asked, and a page asks for it at every draw.
-type told struct {
-	sync.Mutex
-	answers map[modwire.Question]modwire.Answer
+var abilities = []string{
+	modwire.CanCheck, modwire.CanWrite, modwire.CanCatalog, modwire.CanShelf, modwire.CanFXNames, modwire.CanSite, modwire.CanVary,
+	modwire.CanSteps, modwire.CanNotes, modwire.CanTakes, modwire.CanParts, modwire.CanSolo,
 }
 
-// once asks a question whose answer does not change while the reader is
-// open (it is of no set), and keeps the answer. One that failed is not
-// kept, and is asked again.
-func (r *Reader) once(q modwire.Question) (modwire.Answer, error) {
-	r.told.Lock()
-	a, ok := r.told.answers[q]
-	r.told.Unlock()
+// told are the answers kept. A reader gives the same answer to the same
+// question, so one asked again is not asked of the module: what a language
+// has to show is asked at every draw of a page, and so are a part's steps.
+type told struct {
+	sync.Mutex
+	always map[string]modwire.Answer // to questions of no set: kept while the reader is open
+	asked  []string                  // the questions of a set last asked, newest first
+	recent []modwire.Answer          // and their answers
+}
+
+// keptAnswers is how many answers to questions of a set are kept, and
+// keptQuestion the longest question whose answer is.
+const (
+	keptAnswers  = 32
+	keptQuestion = 1 << 20
+)
+
+// once asks a question of no set, whose answer does not change while the
+// reader is open, and keeps the answer. again asks one of a set, and
+// keeps the last few. An answer that failed is not kept, and is asked for
+// again. What is kept is not to be changed: each ability gives its taker
+// a copy.
+func (r *Reader) once(q modwire.Question) (modwire.Answer, error)  { return r.answer(q, true) }
+func (r *Reader) again(q modwire.Question) (modwire.Answer, error) { return r.answer(q, false) }
+
+func (r *Reader) answer(q modwire.Question, always bool) (modwire.Answer, error) {
+	b, err := json.Marshal(q)
+	if err != nil {
+		return modwire.Answer{}, err
+	}
+	key := string(b)
+	t := &r.told
+	t.Lock()
+	a, ok := t.always[key]
+	if i := slices.Index(t.asked, key); !ok && i >= 0 {
+		a, ok = t.recent[i], true
+		t.asked = slices.Insert(slices.Delete(t.asked, i, i+1), 0, key)
+		t.recent = slices.Insert(slices.Delete(t.recent, i, i+1), 0, a)
+	}
+	t.Unlock()
 	if ok {
 		return a, nil
 	}
-	a, err := r.ask(q)
+	a, err = r.ask(q)
 	if err != nil {
 		return a, err
 	}
-	r.told.Lock()
-	defer r.told.Unlock()
-	if r.told.answers == nil {
-		r.told.answers = map[modwire.Question]modwire.Answer{}
-	}
-	if len(r.told.answers) < maxTold {
-		r.told.answers[q] = a
+	t.Lock()
+	defer t.Unlock()
+	switch {
+	case always && len(t.always) < maxTold:
+		if t.always == nil {
+			t.always = map[string]modwire.Answer{}
+		}
+		t.always[key] = a
+	case !always && len(key) <= keptQuestion && !slices.Contains(t.asked, key):
+		t.asked, t.recent = slices.Insert(t.asked, 0, key), slices.Insert(t.recent, 0, a)
+		if len(t.asked) > keptAnswers {
+			t.asked, t.recent = t.asked[:keptAnswers], t.recent[:keptAnswers]
+		}
 	}
 	return a, nil
 }
@@ -216,6 +255,16 @@ func (r *Reader) Abilities() []any {
 			out = append(out, siteWriter{r})
 		case modwire.CanVary:
 			out = append(out, varier{r})
+		case modwire.CanSteps:
+			out = append(out, stepper{r})
+		case modwire.CanNotes:
+			out = append(out, noteWriter{r})
+		case modwire.CanTakes:
+			out = append(out, takeKeeper{r})
+		case modwire.CanParts:
+			out = append(out, partMover{r})
+		case modwire.CanSolo:
+			out = append(out, soloist{r})
 		}
 	}
 	return out

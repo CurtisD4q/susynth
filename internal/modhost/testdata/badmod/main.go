@@ -85,6 +85,34 @@ func (bad) Vary(code string) (string, []lang.Mistake) {
 	return code + "\nvaried", []lang.Mistake{{Line: 9, Text: "beyond"}}
 }
 
+// Its steps are not in the set, and its changes do not fit it.
+func (bad) Grid(code, part string) lang.Grid {
+	if part == "fine" {
+		return lang.Grid{Part: "another", Speed: -3, Why: "be\x1b[1mcause", Cells: []lang.GridCell{{Text: "60", Line: 1, From: 0, To: 2}}}
+	}
+	return lang.Grid{Part: part, Speed: 1, Cells: []lang.GridCell{{Text: "60", Line: 1, From: 0, To: 2}, {Text: "62", Line: 7, From: 0, To: 2}}}
+}
+func (bad) GridDoubled(g lang.Grid) []string              { return []string{"60", "", "_", "es\x1b[c"} }
+func (bad) GridHalved(g lang.Grid) ([]string, bool)       { return []string{"60"}, false }
+func (bad) GridNotesBefore(g lang.Grid, i int) (int, int) { return -4, 1 << 40 }
+
+func (bad) TypeNotes(code string, line, col int, notes []int) ([]lang.Edit, bool) {
+	return []lang.Edit{{First: line, Last: line, Lines: []string{"typed"}}}, true
+}
+func (bad) SlideNotes(code string, line, from, to int) ([]lang.Edit, string, bool) {
+	return []lang.Edit{{First: line, Last: line, Lines: []string{"slid"}}}, "they\x1b[1m slide", true
+}
+func (bad) Transpose(code string, first, last, semitones int) ([]lang.Edit, int, error) {
+	return []lang.Edit{{First: first, Last: last, Lines: []string{"moved"}}}, 3, nil
+}
+func (bad) NoteAt(code string, line, col int) ([]string, int, string, bool) {
+	return []string{"lead", "", "es\x1b[c"}, -2, "6\x1b[c0", true
+}
+func (bad) NoteCount(code, part string) int                  { return -1 }
+func (bad) FreeName(code, base string) string                { return "two\nlines" }
+func (bad) ScaleCode(name, label string, notes []int) string { return name + ": 60\x00" }
+func (bad) ChordsCode(name, label string, c [][]int) string  { return "" }
+
 func init() { modguest.Serve(bad{}) }
 
 func main() {}

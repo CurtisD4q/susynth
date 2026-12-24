@@ -23,11 +23,11 @@ name Glicol in one file each (`lang.go`), which says which language is compiled 
 `internal/ui` holds this. So do not add a call to `internal/glicol` there. Ask the song model for
 the set (`a.song()`, `songOf(code)`: `internal/songmodel` reads, models and edits what a set's
 comments say, in any language), or ask the language for an ability: `kit/lang` has the ones
-for reading, checking and playing, and those a pane or a command needs that are plain data
-(`kit/lang/abilities.go`: what a language shows, its presets, its site, variations), which a
-language in a module answers too; `internal/songmodel/abilities.go` has the rest (steps,
-notes, takes, writing a set), until each is made plain and moves. Ask for one with
-`lang.As[lang.Catalog](language)`, not with a type assertion: a module's abilities are
+for reading, checking and playing, and those a pane or a command needs
+(`kit/lang/abilities.go`: what a language shows, steps, notes, takes, a part moved, a section
+alone), which a language in a module answers too; `internal/songmodel/abilities.go` has the
+few that are not plain data yet (writing a set from a plan, starter sets, samples). Ask for
+one with `lang.As[lang.Catalog](language)`, not with a type assertion: a module's abilities are
 found only that way. An ability is given a set as its text and gives a change back as line edits
 (`lang.Edit`), never a `*Set` or a `*Rewrite`: `Rewrite.Edit` takes them into a change, and
 `Rewrite.Edits` gives a change as them. What a feature needs from a language

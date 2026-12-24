@@ -310,6 +310,258 @@ func TestGlicolAsAModuleHasGlicolsAbilities(t *testing.T) {
 	}
 }
 
+// The abilities that are asked about a set and change it cross as plain
+// data: the set as its text, a change as line edits. Glicol as a module
+// answers each as the Glicol that is built in does.
+func TestGlicolAsAModuleChangesASetAsGlicolBuiltIn(t *testing.T) {
+	r := open(t, module(t, "glicol", ".glicol"), Options{CacheDir: t.TempDir()})
+	l := r.Lang()
+	var in any = glicol.Lang
+	steps, ok1 := lang.As[lang.Stepper](l)
+	notes, ok2 := lang.As[lang.NoteWriter](l)
+	keeper, ok3 := lang.As[lang.TakeKeeper](l)
+	mover, ok4 := lang.As[lang.PartMover](l)
+	solo, ok5 := lang.As[lang.Soloist](l)
+	if !(ok1 && ok2 && ok3 && ok4 && ok5) {
+		t.Fatalf("its abilities: steps %v, notes %v, takes %v, parts %v, solo %v", ok1, ok2, ok3, ok4, ok5)
+	}
+	inSteps, inNotes, inKeeper, inMover, inSolo := in.(lang.Stepper), in.(lang.NoteWriter), in.(lang.TakeKeeper), in.(lang.PartMover), in.(lang.Soloist)
+	errs := func(a, b error) bool { return (a == nil) == (b == nil) && (a == nil || a.Error() == b.Error()) }
+
+	sets := []string{
+		"// bpm 100\n// midi notes play lead\n// lead vel 100 60\nlead: speed 2 >> seq 60 _ 62 _ >> sawsynth 0.01 0.2 >> mul 0.3 // mine\n\nkick: seq 60 60 >> bd 0.2\n",
+		"// bpm 120\n// section a 2 bars: kick\n// section b 2 bars: kick bass\n~lfo: sin 2 >> mul 0.2 >> add 0.5\nkick: seq 60 _ 60 _ >> bd 0.3\nbass: seq 33 _ 45 _ >> sawsynth 0.01 0.2 >> mul ~lfo\n",
+		"한국어 🎹\nnot: a set ((",
+		"",
+	}
+	for _, glob := range []string{"../templates/sets/*.glicol", "../../examples/*.glicol"} {
+		files, _ := filepath.Glob(glob)
+		for _, f := range files {
+			b, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sets = append(sets, string(b))
+		}
+	}
+	if len(sets) < 9 {
+		t.Fatalf("%d sets", len(sets))
+	}
+	grids, changes, sections := 0, 0, 0
+	for i, code := range sets {
+		n := lines(code)
+		for _, p := range append(in.(lang.Reader).Read(code).Parts, lang.Part{Name: "nobody"}) {
+			g, want := steps.Grid(code, p.Name), inSteps.Grid(code, p.Name)
+			if !same(g, want) {
+				t.Errorf("set %d, %s: its steps\n%+v\n%+v", i, p.Name, g, want)
+				continue
+			}
+			if len(g.Cells) > 0 {
+				grids++
+				half, ok := steps.GridHalved(g)
+				wantHalf, wantOK := inSteps.GridHalved(want)
+				before, all := steps.GridNotesBefore(g, len(g.Cells)/2)
+				wantBefore, wantAll := inSteps.GridNotesBefore(want, len(g.Cells)/2)
+				if !same(steps.GridDoubled(g), inSteps.GridDoubled(want)) || !same(half, wantHalf) || ok != wantOK || before != wantBefore || all != wantAll {
+					t.Errorf("set %d, %s: its steps doubled, halved or counted differ", i, p.Name)
+				}
+			}
+			if notes.NoteCount(code, p.Name) != inNotes.NoteCount(code, p.Name) || notes.FreeName(code, p.Name) != inNotes.FreeName(code, p.Name) || !same(mover.Uses(code, p.Name), inMover.Uses(code, p.Name)) {
+				t.Errorf("set %d, %s: its notes counted, a free name or what it uses differ", i, p.Name)
+			}
+			lifted, ok := mover.Lift(code, p.Name)
+			wantLifted, wantOK := inMover.Lift(code, p.Name)
+			if lifted != wantLifted || ok != wantOK || mover.FitIn(lifted, code) != inMover.FitIn(wantLifted, code) {
+				t.Errorf("set %d, %s: lifted or fitted in differently", i, p.Name)
+			}
+			alone, with, ok := mover.Alone(code, sets[0], p.Name)
+			wantAlone, wantWith, wantOK := inMover.Alone(code, sets[0], p.Name)
+			if alone != wantAlone || !same(with, wantWith) || ok != wantOK {
+				t.Errorf("set %d, %s: alone differently", i, p.Name)
+			}
+			takes, now := keeper.KeptTakes(code, p.Name)
+			wantTakes, wantNow := inKeeper.KeptTakes(code, p.Name)
+			if !same(takes, wantTakes) || now != wantNow {
+				t.Errorf("set %d, %s: takes %+v (%d), want %+v (%d)", i, p.Name, takes, now, wantTakes, wantNow)
+			}
+			edits, take, err := keeper.AddTake(code, p.Name, "seq 64 _ 67 _", []int{90, 70}, 2)
+			wantEdits, wantTake, wantErr := inKeeper.AddTake(code, p.Name, "seq 64 _ 67 _", []int{90, 70}, 2)
+			if !same(edits, wantEdits) || take != wantTake || !errs(err, wantErr) {
+				t.Errorf("set %d, %s: a take added: %+v %d %v, want %+v %d %v", i, p.Name, edits, take, err, wantEdits, wantTake, wantErr)
+			}
+			if err == nil {
+				changes++
+				with, _ := lang.Apply(code, edits)
+				back, err := keeper.UseTake(with, p.Name, 0)
+				wantBack, wantErr := inKeeper.UseTake(with, p.Name, 0)
+				if !same(back, wantBack) || !errs(err, wantErr) || len(back) == 0 {
+					t.Errorf("set %d, %s: the first take again: %+v %v, want %+v %v", i, p.Name, back, err, wantBack, wantErr)
+				}
+			}
+			for _, at := range [][2]int{{p.First, 0}, {p.First, len(p.Name) + 7}, {p.Last, 30}, {n + 2, 1}} {
+				parts, index, text, ok := notes.NoteAt(code, at[0], at[1])
+				wantParts, wantIndex, wantText, wantOK := inNotes.NoteAt(code, at[0], at[1])
+				if !same(parts, wantParts) || index != wantIndex || text != wantText || ok != wantOK {
+					t.Errorf("set %d, %v: the note there: %v %d %q %v, want %v %d %q %v", i, at, parts, index, text, ok, wantParts, wantIndex, wantText, wantOK)
+				}
+				edits, ok := notes.TypeNotes(code, at[0], at[1], []int{48, 52})
+				wantEdits, wantOK := inNotes.TypeNotes(code, at[0], at[1], []int{48, 52})
+				if !same(edits, wantEdits) || ok != wantOK {
+					t.Errorf("set %d, %v: notes typed: %+v %v, want %+v %v", i, at, edits, ok, wantEdits, wantOK)
+				}
+				edits, said, ok := notes.SlideNotes(code, at[0], at[1], at[1]+9)
+				wantEdits, wantSaid, wantOK := inNotes.SlideNotes(code, at[0], at[1], at[1]+9)
+				if !same(edits, wantEdits) || said != wantSaid || ok != wantOK {
+					t.Errorf("set %d, %v: a slide: %+v %q %v, want %+v %q %v", i, at, edits, said, ok, wantEdits, wantSaid, wantOK)
+				}
+				if ok {
+					changes++
+				}
+			}
+		}
+		for _, by := range []int{2, -12} {
+			edits, moved, err := notes.Transpose(code, 1, n, by)
+			wantEdits, wantMoved, wantErr := inNotes.Transpose(code, 1, n, by)
+			if !same(edits, wantEdits) || moved != wantMoved || !errs(err, wantErr) {
+				t.Errorf("set %d transposed by %d: %+v %d %v, want %+v %d %v", i, by, edits, moved, err, wantEdits, wantMoved, wantErr)
+			}
+			if err == nil && moved > 0 {
+				changes++
+			}
+		}
+		if solo.Apart(code) != inSolo.Apart(code) {
+			t.Errorf("set %d: apart differently", i)
+		}
+		for section := range glicol.Parse(code).Song.Sections { // a section the set has: it is asked of no other
+			sections++
+			mine := []string{"kick", "lead"}
+			text, ok := solo.OnlyOf(code, section, mine)
+			wantText, wantOK := inSolo.OnlyOf(code, section, mine)
+			if solo.Only(code, section) != inSolo.Only(code, section) || text != wantText || ok != wantOK {
+				t.Errorf("set %d: section %d alone differently", i, section)
+			}
+		}
+	}
+	if grids < 10 || changes < 10 || sections < 2 {
+		t.Errorf("%d grids, %d changes and %d sections were compared", grids, changes, sections)
+	}
+	// what is of no set
+	a, b, c := keeper.TakeLimits()
+	wa, wb, wc := inKeeper.TakeLimits()
+	hand := []lang.HandNote{{Beat: 0, Note: 60, Velocity: 100}, {Beat: 1.5, Note: 64, Velocity: 70}, {Beat: 1.5, Note: 67, Velocity: 70}}
+	code, vel, lost := keeper.TakeCode(hand, 1, 4)
+	wantCode, wantVel, wantLost := inKeeper.TakeCode(hand, 1, 4)
+	if a != wa || b != wb || c != wc || a == 0 || keeper.TakeBars(5.5, 4) != inKeeper.TakeBars(5.5, 4) || code != wantCode || code == "" || !same(vel, wantVel) || lost != wantLost || keeper.TakeNotes(code) != inKeeper.TakeNotes(code) {
+		t.Errorf("takes: limits %d %d %d, code %q %v %d, want %d %d %d, %q %v %d", a, b, c, code, vel, lost, wa, wb, wc, wantCode, wantVel, wantLost)
+	}
+	chords := [][]int{{60, 64, 67}, {65, 69, 72}}
+	if got := notes.ScaleCode("s", "C major", chords[0]); got == "" || got != inNotes.ScaleCode("s", "C major", chords[0]) {
+		t.Errorf("a scale's code: %q", got)
+	}
+	if got := notes.ChordsCode("c", "C  F", chords); got == "" || got != inNotes.ChordsCode("c", "C  F", chords) {
+		t.Errorf("chords' code: %q", got)
+	}
+	for _, effect := range []bool{false, true} {
+		if got := mover.PlugExample("p", effect, "Kars", "soft"); got == "" || got != inMover.PlugExample("p", effect, "Kars", "soft") {
+			t.Errorf("a plug-in's example: %q", got)
+		}
+	}
+}
+
+// The tests' language has its parts as steps, and as a module too; what
+// is asked again of the same set is answered from what is kept.
+func TestStepsOfALanguageAsAModule(t *testing.T) {
+	r := open(t, module(t, "taps", ".taps"), Options{})
+	l := r.Lang()
+	steps, ok := lang.As[lang.Stepper](l)
+	if !ok {
+		t.Fatal("taps has steps, and as a module has none")
+	}
+	if _, ok := lang.As[lang.TakeKeeper](l); ok {
+		t.Error("taps keeps no takes, and as a module keeps them")
+	}
+	in := langtest.TapsShown.(lang.Stepper)
+	set := "# a song\ntempo 96\nléad: 60 _ 64 67\nkick!: x _ x _\n"
+	for _, part := range []string{"léad", "kick", "nobody"} {
+		g, want := steps.Grid(set, part), in.Grid(set, part)
+		if !same(g, want) || (part != "nobody") != (len(g.Cells) == 4) {
+			t.Errorf("%s: %+v, want %+v", part, g, want)
+		}
+		half, ok := steps.GridHalved(g)
+		wantHalf, wantOK := in.GridHalved(want)
+		if !same(steps.GridDoubled(g), in.GridDoubled(want)) || !same(half, wantHalf) || ok != wantOK {
+			t.Errorf("%s: doubled or halved differently", part)
+		}
+	}
+	g := steps.Grid(set, "léad")
+	if before, all := steps.GridNotesBefore(g, 3); before != 2 || all != 3 {
+		t.Errorf("notes before: %d of %d", before, all)
+	}
+	g.Cells[0].Text = "changed"
+	r.Close()
+	if again := steps.Grid(set, "léad"); !same(again, in.Grid(set, "léad")) {
+		t.Errorf("steps asked again: %+v", again)
+	}
+	if g := steps.Grid(set+"new: 60\n", "new"); len(g.Cells) != 0 || !strings.Contains(g.Why, "gave no answer") {
+		t.Errorf("steps from a reader that is closed: %+v", g)
+	}
+}
+
+// Steps that are not in the set and changes that do not fit it are the
+// reader's error, and do not reach the program.
+func TestWhatAReaderChangesIsChecked(t *testing.T) {
+	r := open(t, module(t, "bad", ".bad"), Options{})
+	l := r.Lang()
+	steps, _ := lang.As[lang.Stepper](l)
+	if g := steps.Grid("one line", "lead"); len(g.Cells) != 0 || g.Part != "lead" || !strings.Contains(g.Why, "steps that are not in the set") {
+		t.Errorf("steps beyond the set: %+v", g)
+	}
+	g := steps.Grid("one line", "fine")
+	if g.Part != "fine" || g.Speed != 1 || g.Why != "be[1mcause" || len(g.Cells) != 1 {
+		t.Errorf("steps: %+v", g)
+	}
+	if got := steps.GridDoubled(g); len(got) != 2 || got[1] != "_" {
+		t.Errorf("doubled: %q", got)
+	}
+	if got, ok := steps.GridHalved(g); ok || got != nil {
+		t.Errorf("halved: %q %v", got, ok)
+	}
+	if before, all := steps.GridNotesBefore(g, 0); before != 0 || all != maxCount {
+		t.Errorf("notes before: %d of %d", before, all)
+	}
+	notes, _ := lang.As[lang.NoteWriter](l)
+	if edits, ok := notes.TypeNotes("one\ntwo", 2, 0, []int{60}); !ok || len(edits) != 1 {
+		t.Errorf("notes typed where the set has a line: %+v %v", edits, ok)
+	}
+	if edits, ok := notes.TypeNotes("one\ntwo", 5, 0, []int{60}); ok || edits != nil {
+		t.Errorf("notes typed where the set has none: %+v %v", edits, ok)
+	}
+	if edits, said, ok := notes.SlideNotes("one", 1, 0, 2); !ok || said != "they[1m slide" || len(edits) != 1 {
+		t.Errorf("a slide: %+v %q %v", edits, said, ok)
+	}
+	if edits, said, ok := notes.SlideNotes("one", 3, 0, 2); ok || edits != nil || !strings.Contains(said, "does not fit the set") {
+		t.Errorf("a slide beyond the set: %+v %q %v", edits, said, ok)
+	}
+	if edits, n, err := notes.Transpose("one\ntwo", 1, 2, 1); err != nil || n != 3 || len(edits) != 1 {
+		t.Errorf("transposed: %+v %d %v", edits, n, err)
+	}
+	if _, _, err := notes.Transpose("one\ntwo", 2, 9, 1); err == nil || !strings.Contains(err.Error(), "the bad module's reader gave a change that does not fit the set") {
+		t.Errorf("transposed beyond the set: %v", err)
+	}
+	if parts, index, text, ok := notes.NoteAt("one", 1, 0); !ok || len(parts) != 1 || parts[0] != "lead" || index != 0 || text != "6[c0" {
+		t.Errorf("the note there: %q %d %q %v", parts, index, text, ok)
+	}
+	if n := notes.NoteCount("one", "lead"); n != 0 {
+		t.Errorf("%d notes", n)
+	}
+	if got := notes.FreeName("one", "scale"); got != "scale" {
+		t.Errorf("a free name: %q", got)
+	}
+	if got := notes.ScaleCode("s", "", nil); got != "s: 60" {
+		t.Errorf("a scale's code: %q", got)
+	}
+}
+
 // What a reader shows is checked as what it reads is: an entry with no
 // name is left out, words are kept plain and code to code, and a reader
 // that fails while it is asked gives nothing, or the mistake that says so.

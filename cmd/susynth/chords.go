@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/music"
 )
 
@@ -31,7 +32,7 @@ func chordsCmd(args []string) int {
 			return 2
 		}
 	}
-	notes, ok := language.(songmodel.NoteWriter)
+	notes, ok := lang.As[songmodel.NoteWriter](language)
 	writer, err := setWriter()
 	if !ok || err != nil {
 		fmt.Fprintln(os.Stderr, "susynth:", cannot("write chords or a scale as a part"))

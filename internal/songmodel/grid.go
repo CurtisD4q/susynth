@@ -14,32 +14,6 @@ import (
 // shown and left to the code, and so is a whole chain whose notes are not
 // its own seq's: a pattern's, a drummer's, the chords'.
 
-// GridCell is one step.
-type GridCell struct {
-	Text   string
-	Note   int  // 0: a rest, or not a single note
-	Locked bool // more than one note, or a ~chain: changed in the code
-	// Index is which of the chain's notes it is, from 0 (-1: a rest):
-	// what its vel, len and slide lines count by.
-	Index        int
-	Level, Beats float64 // as the set's vel and len lines say; 0: they do not
-	Slides       bool
-	// Line, From and To are where the cell is written: its line, from 1,
-	// and its characters, in runes from 0.
-	Line     int
-	From, To int
-}
-
-// Grid is a part's steps.
-type Grid struct {
-	Part  string
-	Cells []GridCell
-	Speed float64 // times round in a bar
-	Drum  bool    // its notes are hits: one is as good as another
-	// Why says why the steps cannot be changed here ("": they can).
-	Why string
-}
-
 // SetCell writes a cell of the grid: a note, or "_" for a rest.
 func (r *Rewrite) SetCell(g Grid, i int, text string) bool {
 	if i < 0 || i >= len(g.Cells) || g.Why != "" || g.Cells[i].Locked {
@@ -57,18 +31,6 @@ func (r *Rewrite) SetCells(g Grid, words []string) bool {
 	first, last := g.Cells[0], g.Cells[len(g.Cells)-1]
 	return r.SetSpan(first.Line, first.From, last.To, strings.Join(words, " "))
 }
-
-// Words are the grid's steps as the code has them.
-func (g Grid) Words() []string {
-	out := make([]string, len(g.Cells))
-	for i, c := range g.Cells {
-		out[i] = c.Text
-	}
-	return out
-}
-
-// CellAt is where cell i is written: its line, and its first column.
-func (g Grid) CellAt(i int) (line, col int) { return g.Cells[i].Line, g.Cells[i].From }
 
 // NoteMoved keeps what the set says of each of a chain's notes with its
 // note when one is put in or taken out as note k (from 0) of the n the
