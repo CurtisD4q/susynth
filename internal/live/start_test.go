@@ -8,14 +8,15 @@ import (
 	"time"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicolvm"
+	"github.com/susynth/susynth-glicol/internal/glicolrun"
+	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/link"
 )
 
 // A feed told to start part-way through a block is silent to that very
 // sample, and Glicol's first sample is there.
 func TestTheFeedStartsOnItsSample(t *testing.T) {
-	vm, err := glicolvm.NewPool(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: 120, CacheDir: testCache}, 1)
+	vm, err := glicolrun.Start(lang.Options{Version: glicol.DefaultVersion, SampleRate: engine.SampleRate, CacheDir: testCache}, 120, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

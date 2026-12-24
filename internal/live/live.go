@@ -6,7 +6,6 @@ package live
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"math"
 	"path/filepath"
@@ -21,8 +20,9 @@ import (
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/glicoljs"
-	"github.com/susynth/susynth-glicol/internal/glicolvm"
+	"github.com/susynth/susynth-glicol/internal/glicolrun"
 	"github.com/susynth/susynth-glicol/internal/instruments"
+	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plugin"
 	"github.com/susynth/susynth-glicol/internal/score"
@@ -116,9 +116,8 @@ type Seq struct {
 	// trial is a second Glicol that takes every change first, and plays a
 	// moment of it: code that is wrong, or that makes Glicol itself fail,
 	// never reaches the one that is heard.
-	trialMu  sync.Mutex
-	trial    *glicolvm.VM
-	trialHas map[string]bool // the samples the trial Glicol has
+	trialMu sync.Mutex
+	trial   *glicolrun.Trial
 
 	// version is the Glicol that plays (glicol.Versions): a set can ask
 	// for another (// glicol: 0.13.5), and it is started then. changing is
@@ -175,8 +174,13 @@ func New(eng *engine.Engine, cacheDir string) *Seq {
 }
 
 // newVM starts a Glicol as the one that plays.
-func (s *Seq) newVM() (*glicolvm.VM, error) {
+func (s *Seq) newVM() (*glicolrun.Trial, error) {
 	return s.newVMOf(s.Version())
+}
+
+// optionsOf are what a Glicol of that version is started with.
+func (s *Seq) optionsOf(version string) lang.Options {
+	return lang.Options{Version: version, SampleRate: engine.SampleRate, CacheDir: s.cacheDir}
 }
 
 // startCores is the cores a new Seq is allowed (SetCores): 0, but for the
@@ -211,11 +215,11 @@ func (s *Seq) Cores() (have, busy int) {
 }
 
 // newPool starts the engines that are heard.
-func (s *Seq) newPool(version string) (*glicolvm.Pool, error) {
+func (s *Seq) newPool(version string) (*glicolrun.Player, error) {
 	s.mu.Lock()
 	n := Engines(s.cores)
 	s.mu.Unlock()
-	return glicolvm.NewPool(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: DefaultBPM, Seed: 42, CacheDir: s.cacheDir, Version: version}, n)
+	return glicolrun.Start(s.optionsOf(version), DefaultBPM, n)
 }
 
 // sizePool has as many engines as the person allows, before a set starts
@@ -284,8 +288,8 @@ func (s *Seq) share(id int, code string, samples []sample, playing bool) []strin
 	return parts
 }
 
-func (s *Seq) newVMOf(version string) (*glicolvm.VM, error) {
-	return glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: DefaultBPM, Seed: 42, CacheDir: s.cacheDir, Version: version})
+func (s *Seq) newVMOf(version string) (*glicolrun.Trial, error) {
+	return glicolrun.StartTrial(s.optionsOf(version), DefaultBPM)
 }
 
 // Version is the Glicol that plays: glicol.DefaultVersion until a set asks
@@ -314,10 +318,8 @@ func (s *Seq) useVersion(version string) error {
 	}
 	main.WaitForBar(s.ChangeOn() == OnBar)
 	s.trialMu.Lock()
-	if s.trial != nil {
-		s.trial.Close()
-	}
-	s.trial, s.trialHas = trial, nil
+	s.trial.Close()
+	s.trial = trial
 	s.trialMu.Unlock()
 	s.feed.setVM(main)
 	s.mu.Lock()
@@ -377,7 +379,7 @@ func (s *Seq) boot() {
 	if err == nil {
 		err = main.WaitForBar(true)
 	}
-	var trial *glicolvm.VM
+	var trial *glicolrun.Trial
 	if err == nil {
 		trial, err = s.newVM()
 	}
@@ -435,10 +437,8 @@ func (s *Seq) Close() {
 	s.presetMu.Unlock()
 	s.feed.close()
 	s.trialMu.Lock()
-	if s.trial != nil {
-		s.trial.Close()
-		s.trial = nil
-	}
+	s.trial.Close()
+	s.trial = nil
 	s.trialMu.Unlock()
 }
 
@@ -697,58 +697,30 @@ func glicolMessage(addr string, args []string) (send, bool, error) {
 }
 
 // try gives the code, and the samples it names, to the trial Glicol and
-// plays a moment of it. The error is a *glicolvm.Error when Glicol refused
+// plays a moment of it. The error is a refusal (glicolrun.Refused) when Glicol refused
 // the code.
 func (s *Seq) try(code string, samples []sample, play bool) error {
 	s.trialMu.Lock()
-	defer s.trialMu.Unlock()
-	if s.trial == nil {
-		return errors.New("Glicol is not running")
-	}
-	if s.trialHas == nil {
-		s.trialHas = map[string]bool{}
-	}
-	for _, sm := range samples {
-		if !s.trialHas[sm.name] {
-			if err := s.trial.AddSample(sm.name, sm.left, sm.right, sm.rate); err != nil {
-				return &glicolvm.Error{Text: err.Error()}
+	trial := s.trial
+	s.trialMu.Unlock()
+	return trial.Try(code, play, func(has map[string]bool, add glicolrun.AddSample) error {
+		for _, sm := range samples {
+			if !has[sm.name] {
+				if err := add(sm.name, sm.left, sm.right, sm.rate); err != nil {
+					return err
+				}
+				has[sm.name] = true
 			}
-			s.trialHas[sm.name] = true
 		}
-	}
-	err := s.trial.Update(code)
-	var refused *glicolvm.Error
-	if errors.As(err, &refused) {
-		return err
-	}
-	if err == nil && play {
-		var moment [2 * 256]float32
-		err = s.trial.Read(moment[:])
-	}
-	if err == nil {
 		return nil
-	}
-	// Glicol itself failed. That trial is finished: start another.
-	s.trial.Close()
-	s.trial, _ = s.newVM()
-	s.trialHas = nil
-	if v := s.Version(); v != glicol.DefaultVersion {
-		// a release as it was published: the fixes are in the default one
-		return &glicolvm.Error{Text: "Glicol " + v + " cannot play this: it fails on it (" + firstLine(err.Error()) + "). Without the // glicol: " + v + " line, Glicol " + glicol.DefaultVersion + " plays the set, and it has fixes for what the releases fail on (reverb, expr, meta scripts, patterns)"}
-	}
-	return &glicolvm.Error{Text: "Glicol cannot play this: it fails on it (" + firstLine(err.Error()) + ")"}
+	})
 }
 
 // refusal is the note for code Glicol refused, in plain words.
 func refusal(code string, err error) Note {
 	n := Note{Kind: "err", Text: err.Error()}
-	var refused *glicolvm.Error
-	if errors.As(err, &refused) {
-		n.Line, n.Text = refused.Line, refused.Text
-		if lines := strings.Split(code, "\n"); refused.Line >= 1 && refused.Line <= len(lines) {
-			n.Text = glicol.Explain(refused.Text, lines[refused.Line-1], refused.Col)
-		}
-		n.Text = glicol.Advise(n.Text)
+	if line, text, ok := glicolrun.Explain(code, err); ok {
+		n.Line, n.Text = line, text
 	}
 	return n
 }
