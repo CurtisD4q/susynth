@@ -132,7 +132,7 @@ func benchChainCount(chain string, cores int, secs float64) int {
 	if cores > 1 {
 		on = fmt.Sprintf("%d cores (this computer has %d)", cores, runtime.NumCPU())
 	}
-	fmt.Printf("chains at once, Glicol alone on %s: its slowest blocks within %.0f%% of their time\n", on, chainsLimit*100)
+	fmt.Printf(inWords("{parts} at once, {Lang} alone on %s: its slowest blocks within %.0f%% of their time\n"), on, chainsLimit*100)
 	for _, c := range chains {
 		n, load, err := mostChains(paths.CacheDir(), c.code, cores, secs)
 		if err != nil {

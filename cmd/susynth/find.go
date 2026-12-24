@@ -105,14 +105,14 @@ func everySound() []find.Sound {
 	var out []find.Sound
 	for _, w := range plan.Words("sound") {
 		if kind, name, _ := strings.Cut(w.Means, " "); kind == "synth" {
-			out = append(out, find.Sound{Name: w.Name, Plan: w.Name, Set: "// NAME plays tone " + name, About: w.Like})
+			out = append(out, find.Sound{Name: w.Name, Plan: w.Name, Set: inWords("{//} NAME plays tone ") + name, About: w.Like})
 		} else if kind == "voice" {
-			out = append(out, find.Sound{Name: w.Name, Plan: w.Name, Set: strings.TrimSpace("// NAME plays " + w.Means), About: w.Like})
+			out = append(out, find.Sound{Name: w.Name, Plan: w.Name, Set: strings.TrimSpace(inWords("{//} NAME plays ") + w.Means), About: w.Like})
 		}
 	}
 	for _, i := range instruments.Catalogue {
 		if _, ok := i.Path(); ok {
-			out = append(out, find.Sound{Name: i.Name, Plan: "instrument " + i.Name, Set: "// NAME plays sfz " + i.Name, About: i.About})
+			out = append(out, find.Sound{Name: i.Name, Plan: "instrument " + i.Name, Set: inWords("{//} NAME plays sfz ") + i.Name, About: i.About})
 		}
 	}
 	recs := synth.Recordings()
