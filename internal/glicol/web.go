@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/score"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
+	"github.com/CurtisD4q/susynth/kit/voice"
 )
 
 // A set as glicol.org can play it. Most of what a set's comments say is
@@ -137,7 +137,7 @@ func Web(code string) (string, []Mistake) {
 // or why it cannot be. words are what the set gives it to sing, one a note.
 func (s *Set) webVoice(u PlugUse, c Chain, words []string) (text, why string) {
 	f := strings.Fields(u.Name)
-	spec, err := synth.ParseVoice(strings.Join(f[1:], " "))
+	spec, err := voice.Parse(strings.Join(f[1:], " "))
 	if err != nil {
 		return "", err.Error()
 	}
@@ -156,7 +156,7 @@ func (s *Set) webVoice(u PlugUse, c Chain, words []string) (text, why string) {
 	if len(words) > 0 {
 		vowels = nil
 		for _, w := range words {
-			vowels = append(vowels, synth.Vowel(w))
+			vowels = append(vowels, voice.Vowel(w))
 		}
 	}
 	// vowels go in turn, one a note, so notes that do not fill the turns
@@ -194,11 +194,11 @@ func (s *Set) webVoice(u PlugUse, c Chain, words []string) (text, why string) {
 		}
 		sung[v] = append(sung[v], n.Pitch)
 	}
-	kind := synth.VoiceKind(spec.Kind, middle)
+	kind := voice.Kind(spec.Kind, middle)
 	level := s.webLevel(u.Part)
 	base := "~" + strings.TrimPrefix(u.Part, "~")
 	name := func(vowel int) string {
-		nm := base + "_" + synth.VowelName(vowel)
+		nm := base + "_" + voice.VowelName(vowel)
 		for s.has(nm) || s.has(strings.TrimPrefix(nm, "~")) {
 			nm += "x"
 		}
@@ -212,7 +212,7 @@ func (s *Set) webVoice(u PlugUse, c Chain, words []string) (text, why string) {
 		fmt.Fprintf(&b, "%s_t: %s\n%s_e: %s_t >> envperc %s\n", nm, writeSeq(*seqs[p], s.Bar()), nm, nm, env)
 		if spec.Choir {
 			var four []string
-			for i, cents := range synth.ChoirCents() {
+			for i, cents := range voice.ChoirCents() {
 				fmt.Fprintf(&b, "%s_p%d: %s_t >> mul %.3f\n%s_v%d: saw %s_p%d\n", nm, i+1, nm, middleC*math.Pow(2, cents/1200), nm, i+1, nm, i+1)
 				four = append(four, fmt.Sprintf("%s_v%d", nm, i+1))
 			}
@@ -220,7 +220,7 @@ func (s *Set) webVoice(u PlugUse, c Chain, words []string) (text, why string) {
 		} else {
 			fmt.Fprintf(&b, "%s_p: %s_t >> mul %.3f\n%s: saw %s_p >> mul %s_e\n", nm, nm, middleC, nm, nm, nm)
 		}
-		for i, fm := range synth.VoiceFormants(p, kind, sung[p]) {
+		for i, fm := range voice.Formants(p, kind, sung[p]) {
 			fmt.Fprintf(&b, "%s_%d: %s >> lpf %.1f %.1f >> mul %.4f\n", nm, i+1, nm, fm.Hz, fm.Q, fm.Mul)
 			sum = append(sum, fmt.Sprintf("%s_%d", nm, i+1))
 		}

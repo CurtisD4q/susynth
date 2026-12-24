@@ -11,6 +11,7 @@ a module. The rest of susynth is `internal` and is not for a language to use.
 | `kit/score` | the notes of a part, and the lines of a song that are the same in every language |
 | `kit/music` | notes, scales and chords by name |
 | `kit/plan` | a plan of a song in words, read into what a language writes a set from |
+| `kit/voice` | the grammar of the two instruments susynth makes itself (`plays voice ah oo`, `plays tone bell`) and the figures of the singer's vowels, for a language to read such a line and to write the singer in its own words |
 | `kit/songmodel` | the song a set's comments make, the same in every language (sections, mix, plug-ins, takes), and a change to a set as edits of its lines (`Rewrite`) |
 | `kit/modguest` | makes a reader a module: `modguest.Serve(reader)` |
 | `kit/modwire` | the questions and answers that cross between susynth and a module, as JSON |
