@@ -57,6 +57,7 @@ and susynth then offers a person only what the language can do.
 | `lang.PartMover` | a part taken out whole, or put into another set |
 | `lang.Soloist` | a set as one of its sections alone |
 | `lang.Starter` | the sets it comes with, which susynth puts into a new sets folder |
+| `lang.DrumNamer` | which of its engine's voices are drums, and what each is called: given once, as data, and used for every note |
 | `lang.Exampler` | lines of its own code for where susynth explains itself: an empty pane, the guide |
 
 An ability is asked about a set by its text, and gives a change back as line edits

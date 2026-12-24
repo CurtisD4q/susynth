@@ -83,7 +83,21 @@ type feed struct {
 	nextRun   int
 	nextAt    int64 // the frame of Glicol's clock the next code is taken in on
 	codeRun   int   // the run of the code left for the next block
-	anchors   map[string]int64
+	// The steps of code are made before the thread that renders needs
+	// them (a language in a module cannot be asked there): with the code
+	// when it is left for the next block, at the tempo the feed has then
+	// (codeSteps, codeStepsBPM), and again if the tempo changes before
+	// the code is taken in (resteps). took is the code last taken in,
+	// the tempo it was taken in at and the tempo its steps were made
+	// for: where those differ, resteps puts the steps right.
+	codeSteps    map[string]lang.Steps
+	codeStepsBPM float64
+	took         runner.Prepared
+	tookBack     runner.Places
+	tookBPM      float64
+	tookStepsBPM float64
+	tookNext     bool // its steps are still nextSteps: not yet the ones lit
+	anchors      map[string]int64
 	// clockAt is the engine's sample that Glicol's clock is at clock: the
 	// end of the last block made (0: none yet), for the forecast
 	clockAt int64
@@ -219,6 +233,57 @@ func (f *feed) setBPM(bpm, bar float64) {
 	f.mu.Lock()
 	f.bpm, f.bar = bpm*4/bar, bar
 	f.mu.Unlock()
+	f.resteps()
+}
+
+// resteps makes again the steps that were made for another tempo than
+// the one they are for: those of the code left for the next block, when
+// the tempo has changed since, and those of the code last taken in, when
+// it was taken in before its steps could be made again. It is called from
+// the thread that changed the tempo or left the code, never from the one
+// that renders, which only takes steps that are made.
+func (f *feed) resteps() {
+	for {
+		f.mu.Lock()
+		var code runner.Prepared
+		var back runner.Places
+		var bpm float64
+		waiting := false
+		switch {
+		case f.code != nil && f.codeStepsBPM != f.bpm:
+			code, back, bpm, waiting = f.code, f.back, f.bpm, true
+		case f.took != nil && f.tookStepsBPM != f.tookBPM:
+			code, back, bpm = f.took, f.tookBack, f.tookBPM
+		default:
+			f.mu.Unlock()
+			return
+		}
+		f.mu.Unlock()
+		steps := stepsBack(code.Steps(bpm), back)
+		f.mu.Lock()
+		switch {
+		case waiting && f.code == code:
+			f.codeSteps, f.codeStepsBPM = steps, bpm
+		case !waiting && f.took == code && f.tookBPM == bpm:
+			f.tookStepsBPM = bpm
+			if f.tookNext && f.nextSteps != nil {
+				f.nextSteps = steps
+			} else if f.steps != nil {
+				f.steps = steps
+				f.publishPlan()
+			}
+		case waiting && f.took == code && f.tookBPM == bpm && f.tookStepsBPM != bpm:
+			// taken in while its steps were being made: they are these
+			f.tookStepsBPM = bpm
+			if f.tookNext && f.nextSteps != nil {
+				f.nextSteps = steps
+			} else if f.steps != nil {
+				f.steps = steps
+				f.publishPlan()
+			}
+		}
+		f.mu.Unlock()
+	}
 }
 
 func (f *feed) setWaitBar(wait bool) {
@@ -234,8 +299,14 @@ func (f *feed) setWaitBar(wait bool) {
 func (f *feed) setCodeRenaming(code runner.Prepared, parts []string, samples []sample, rename map[string]string, run int, back runner.Places) {
 	f.setOrder(code.Code())
 	f.mu.Lock()
-	f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = code, parts, samples, rename, run, back
+	bpm := f.bpm
 	f.mu.Unlock()
+	steps := stepsBack(code.Steps(bpm), back) // made here, for the thread that renders to take
+	f.mu.Lock()
+	f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = code, parts, samples, rename, run, back
+	f.codeSteps, f.codeStepsBPM = steps, bpm
+	f.mu.Unlock()
+	f.resteps() // the tempo may have changed meanwhile
 }
 
 // setOrder has the tracks in the order code has its chains.
@@ -269,6 +340,7 @@ type restart struct {
 	samples []sample
 	run     int
 	back    runner.Places
+	steps   map[string]lang.Steps // the code's steps at bpm, made by restartOn
 }
 
 // restartOn has Glicol begin afresh on sample r.at, to the frame: what it
@@ -278,6 +350,9 @@ type restart struct {
 // and a tempo changed as it plays leaves its seqs part-way through a bar).
 // nil takes back one not yet made.
 func (f *feed) restartOn(r *restart) {
+	if r != nil && r.code != nil {
+		r.steps = stepsBack(r.code.Steps(r.bpm*4/r.bar), r.back)
+	}
 	f.mu.Lock()
 	f.again = r
 	f.mu.Unlock()
@@ -413,6 +488,7 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 		}
 		f.clear, f.bpm, f.bar, f.barOnce = true, r.bpm*4/r.bar, r.bar, false
 		f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = r.code, r.parts, r.samples, nil, r.run, r.back
+		f.codeSteps, f.codeStepsBPM = r.steps, f.bpm
 	}
 	err := f.prepare()
 	took := time.Since(began)
@@ -540,7 +616,7 @@ func (f *feed) takeSteps(at int64) {
 			delete(f.anchors, name)
 		}
 	}
-	f.steps, f.run, f.nextSteps = f.nextSteps, f.nextRun, nil
+	f.steps, f.run, f.nextSteps, f.tookNext = f.nextSteps, f.nextRun, nil, false
 	f.publishPlan()
 }
 
@@ -651,8 +727,8 @@ func (f *feed) prepare() error {
 	}
 	f.sentAny = true
 	if f.code != nil {
-		code, samples := f.code, f.samples
-		f.code, f.samples = nil, nil
+		code, samples, steps := f.code, f.samples, f.codeSteps
+		f.code, f.samples, f.codeSteps = nil, nil, nil
 		// each engine is given the samples its part of the code names
 		add := func(part string, has map[string]bool, add runner.AddSample) error {
 			for _, sm := range samples {
@@ -675,7 +751,10 @@ func (f *feed) prepare() error {
 			if f.rename != nil {
 				f.vm.RenameUntilTaken(f.rename)
 			}
-			f.nextSteps, f.nextRun, f.nextAt = stepsBack(code.Steps(f.bpm), f.back), f.codeRun, f.takenAt()
+			// its steps were made before, for the tempo it was left at;
+			// if the tempo has changed since, resteps is making them again
+			f.nextSteps, f.nextRun, f.nextAt = steps, f.codeRun, f.takenAt()
+			f.took, f.tookBack, f.tookBPM, f.tookStepsBPM, f.tookNext = code, f.back, f.bpm, f.codeStepsBPM, true
 		}
 		f.rename = nil
 	}

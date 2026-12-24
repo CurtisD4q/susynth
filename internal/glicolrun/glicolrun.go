@@ -41,8 +41,19 @@ func EngineFrom(file func(version string) ([]byte, error)) lang.Engine {
 }
 
 type engine struct {
-	file func(version string) ([]byte, error) // nil: the engines carried
-	got  *sync.Map                            // the files had, by version
+	file  func(version string) ([]byte, error) // nil: the engines carried
+	got   *sync.Map                            // the files had, by version
+	drums *lang.DrumNames                      // nil: Glicol's own
+}
+
+// WithDrums is the engine e with its notes' drums named as d says: what
+// the reader that goes with it gives, when that is a module's.
+func WithDrums(e lang.Engine, d lang.DrumNames) lang.Engine {
+	if g, ok := e.(engine); ok {
+		g.drums = &d
+		return g
+	}
+	return e
 }
 
 func (e engine) Start(o lang.Options) (lang.Player, error) {
@@ -68,7 +79,17 @@ func (e engine) Start(o lang.Options) (lang.Player, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Player{vm: vm}, nil
+	return &Player{vm: vm, drums: e.drumNames()}, nil
+}
+
+// drumNames are the voices that are drums, as the reader that goes with
+// this engine says: Glicol's own, unless the engine was made with
+// another's (EngineFrom).
+func (e engine) drumNames() lang.DrumNames {
+	if e.drums != nil {
+		return *e.drums
+	}
+	return glicol.Lang.(lang.DrumNamer).DrumNames()
 }
 
 // Player is one Glicol playing: the kit's lang.Player, which also
@@ -77,6 +98,7 @@ func (e engine) Start(o lang.Options) (lang.Player, error) {
 type Player struct {
 	vm    *glicolvm.VM
 	notes []lang.Note
+	drums lang.DrumNames // which voices are drums: data, for the thread that renders
 }
 
 var _ interface {
@@ -149,7 +171,7 @@ func (p *Player) Render(frames int) (lang.Block, error) {
 	p.notes = p.notes[:0]
 	for _, n := range p.vm.Notes() {
 		note := lang.Note{Part: n.Chain, Frame: n.Frame, Pitch: n.Note, Voice: n.Voice, Length: n.Length}
-		note.Drum, note.Shown = glicol.Drum(n.Voice)
+		note.Drum, note.Shown = p.drums.Drum(n.Voice)
 		p.notes = append(p.notes, note)
 	}
 	return lang.Block{Parts: names, Sound: bufs, Notes: p.notes}, nil

@@ -54,6 +54,7 @@ func TestEveryCallIsPlainData(t *testing.T) {
 		reflect.TypeOf((*Varier)(nil)).Elem(),
 		reflect.TypeOf((*Exampler)(nil)).Elem(),
 		reflect.TypeOf((*Starter)(nil)).Elem(),
+		reflect.TypeOf((*DrumNamer)(nil)).Elem(),
 		reflect.TypeOf((*Helper)(nil)).Elem(),
 		reflect.TypeOf((*Stepper)(nil)).Elem(),
 		reflect.TypeOf((*NoteWriter)(nil)).Elem(),
@@ -165,5 +166,19 @@ func TestAs(t *testing.T) {
 	}
 	if _, ok := As[Shelf](nil); ok {
 		t.Errorf("no language has an ability")
+	}
+}
+
+func TestDrumNames(t *testing.T) {
+	d := DrumNames{Names: []string{"bd", ""}, Prefixes: []DrumPrefix{{Prefix: "sp:", Shown: "@sp."}, {Prefix: "", Shown: "x"}}}
+	for _, c := range []struct{ voice, drum, shown string }{
+		{"bd", "bd", "bd"}, {"sp:808sd", "808sd", "@sp.808sd"}, {"sawsynth", "", ""}, {"sp:", "", ""}, {"", "", ""},
+	} {
+		if drum, shown := d.Drum(c.voice); drum != c.drum || shown != c.shown {
+			t.Errorf("Drum(%q) = %q, %q, want %q, %q", c.voice, drum, shown, c.drum, c.shown)
+		}
+	}
+	if drum, shown := (DrumNames{}).Drum("bd"); drum != "" || shown != "" {
+		t.Errorf("a language with no drums names one")
 	}
 }

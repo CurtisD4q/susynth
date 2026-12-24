@@ -262,6 +262,7 @@ var (
 	_ songmodel.Varier     = asLang{}
 	_ songmodel.Soloist    = asLang{}
 	_ lang.Starter         = asLang{}
+	_ lang.DrumNamer       = asLang{}
 	_ songmodel.Catalog    = asLang{}
 	_ lang.Exampler        = asLang{}
 	_ lang.Helper          = asLang{}

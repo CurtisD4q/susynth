@@ -52,6 +52,7 @@ const (
 	AskVaries            = "varies"             // lang.Varier.Varies
 	AskVary              = "vary"               // lang.Varier.Vary
 	AskStarters          = "starters"           // lang.Starter.Starters: the version in counts
+	AskDrumNames         = "drum-names"         // lang.DrumNamer.DrumNames
 	AskExample           = "example"            // lang.Exampler.Example: its kind in label, its name in name
 	AskHelp              = "help"               // lang.Helper.Help
 
@@ -96,6 +97,7 @@ const (
 	CanVary    = "vary"     // lang.Varier: varies and vary
 	CanExample = "example"  // lang.Exampler
 	CanStart   = "starters" // lang.Starter
+	CanDrums   = "drums"    // lang.DrumNamer
 	CanHelp    = "help"     // lang.Helper
 
 	CanSteps = "steps" // lang.Stepper: grid and the three of a grid
@@ -164,6 +166,7 @@ type Answer struct {
 	Counts      []int             `json:"counts,omitempty"` // the numbers a call gives, in its order
 	Ints        []int             `json:"ints,omitempty"`   // take-code: how hard each note is played
 	Takes       []lang.KeptTake   `json:"takes,omitempty"`
+	Drums       *lang.DrumNames   `json:"drums,omitempty"`
 }
 
 // Reply is a reader's answer to the question in q, as JSON: what a
@@ -202,6 +205,7 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	solo, solos := r.(lang.Soloist)
 	exampler, examples := r.(lang.Exampler)
 	starter, starts := r.(lang.Starter)
+	drummer, drums := r.(lang.DrumNamer)
 	helper, helps := r.(lang.Helper)
 	var a Answer
 	switch {
@@ -218,7 +222,7 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 			can string
 			has bool
 		}{{CanCatalog, shows}, {CanShelf, shelves}, {CanFXNames, namesFX}, {CanSite, sites}, {CanVary, varies},
-			{CanSteps, steps}, {CanNotes, writesNotes}, {CanTakes, keeps}, {CanParts, moves}, {CanSolo, solos}, {CanExample, examples}, {CanStart, starts}, {CanHelp, helps}} {
+			{CanSteps, steps}, {CanNotes, writesNotes}, {CanTakes, keeps}, {CanParts, moves}, {CanSolo, solos}, {CanExample, examples}, {CanStart, starts}, {CanDrums, drums}, {CanHelp, helps}} {
 			if c.has {
 				a.Can = append(a.Can, c.can)
 			}
@@ -353,6 +357,9 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	case ask.Ask == AskStarters && starts:
 		version, sets := starter.Starters()
 		a.Counts, a.Entries = []int{version}, sets
+	case ask.Ask == AskDrumNames && drums:
+		d := drummer.DrumNames()
+		a.Drums = &d
 	case ask.Ask == AskExample && examples:
 		a.Text = exampler.Example(ask.Label, ask.Name)
 	default:
