@@ -1,7 +1,6 @@
 // Command testhelper is an effects helper for the tests of
-// internal/fxhost: it serves the effects compiled into susynth, and a few
-// of its own that halve the sound, follow a sidechain, never answer, or
-// end the program.
+// internal/fxhost: it serves a few effects of its own that halve the
+// sound, follow a sidechain, never answer, or end the program.
 package main
 
 import (
@@ -9,7 +8,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/fx"
 	"github.com/CurtisD4q/susynth/kit/fxhelp"
 )
@@ -69,7 +67,7 @@ func (tests) New(name string, _ float64, o map[string]float64) fx.Unit {
 }
 
 func main() {
-	if err := fxhelp.Serve(fx.Join(tests{}, synth.Effects{}), os.Stdin, os.Stdout); err != nil {
+	if err := fxhelp.Serve(tests{}, os.Stdin, os.Stdout); err != nil {
 		os.Exit(1)
 	}
 }

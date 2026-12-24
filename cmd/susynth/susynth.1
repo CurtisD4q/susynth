@@ -578,8 +578,9 @@ Effects Glicol has no node for are built in (times in beats, frequencies in
 Hz), and comments put chains through them and make buses:
 .TP
 .B "// keys through reverb room 0.8 mix 0.5"
-The chain's sound goes through a built-in effect, with its options as words and
-numbers (times in beats). The Sounds page lists the effects.
+The chain's sound goes through an effect, with its options as words and
+numbers (times in beats). The effects are the Sonic Pi module's: a set that asks for one when
+that module is not added is not played. The Sounds page lists the effects there are.
 .TP
 .B "// bus space reverb room 0.9"
 A bus: an effect chains share, on a track of its own.

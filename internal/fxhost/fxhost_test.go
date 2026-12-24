@@ -2,7 +2,6 @@ package fxhost
 
 import (
 	"fmt"
-	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CurtisD4q/susynth/internal/synth"
-	"github.com/CurtisD4q/susynth/kit/fpu"
 	"github.com/CurtisD4q/susynth/kit/fx"
 	"github.com/CurtisD4q/susynth/kit/fxhelp"
 )
@@ -66,32 +63,12 @@ func open(t *testing.T, wait time.Duration) (*Host, *logs) {
 	return h, l
 }
 
-// signal is a block of sound that is not the same twice: a tone, noise,
-// and silence in its second half so that what rings on is heard.
-type signal struct {
-	seed  uint32
-	phase float64
-}
-
-func (s *signal) block(buf []float32, loud bool) {
-	for i := 0; i+1 < len(buf); i += 2 {
-		s.seed = s.seed*1664525 + 1013904223
-		noise := float32(int32(s.seed>>8)&0xffff-0x8000) / 65536
-		s.phase += 2 * math.Pi * 220 / 48000
-		var x float32
-		if loud {
-			x = 0.5*float32(math.Sin(s.phase)) + 0.2*noise
-		}
-		buf[i], buf[i+1] = x, x*0.7
-	}
-}
-
 // A helper's effect is the helper's: asked for by name, given its options
 // as the set has them, and its sound is waited for and comes back whole.
 func TestAnEffectOfAHelper(t *testing.T) {
 	h, _ := open(t, 0)
 	names := h.Names()
-	if len(names) < 40 || names[0] > names[1] || h.DefaultMix("test_half") != 0.25 || h.DefaultMix("reverb") != 0.4 || h.DefaultMix("nothing") != 1 {
+	if len(names) != 4 || names[0] != "test_crash" || names[3] != "test_key" || h.DefaultMix("test_half") != 0.25 || h.DefaultMix("nothing") != 1 {
 		t.Fatalf("names: %v", names)
 	}
 	if h.New("nothing", 48000, nil) != nil {
@@ -140,76 +117,6 @@ func TestAnEffectOfAHelper(t *testing.T) {
 	k.Process(out, in)
 	if out[0] != 0 || out[3] != 0 {
 		t.Errorf("the sidechain was kept for a second block: %v", out)
-	}
-}
-
-// Every effect compiled into susynth, run in a helper, gives the sound it
-// gives compiled in, bit for bit: the same blocks, the same options set
-// on the way, and what rings on after the sound has stopped.
-func TestEveryEffectThroughAHelperIsBitForBit(t *testing.T) {
-	// as the engine's render threads run, and as the helper does
-	defer fpu.NoDenormals()()
-	h, _ := open(t, 0)
-	// SUSYNTH_TEST_FX_HELPER names another helper to hold to the same: the
-	// one a module was built into, before the effects leave susynth for it
-	if other := os.Getenv("SUSYNTH_TEST_FX_HELPER"); other != "" {
-		var err error
-		if h, err = Open(Config{Path: other}); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(h.Close)
-		t.Logf("holding %s to the effects compiled in", other)
-	}
-	const blocks, frames = 120, 256
-	for _, name := range (synth.Effects{}).Names() {
-		opts := map[string]float64{"cutoff": 1800, "mix": 0.7, "phase": 0.2, "room": 0.6}
-		here := map[string]float64{}
-		for k, v := range opts {
-			here[k] = v
-		}
-		synth.FXFromHz(here)
-		direct := synth.NewFX(name, 48000, here)
-		far := h.New(name, 48000, opts)
-		if direct == nil || far == nil {
-			t.Errorf("%s: made here %v, in the helper %v", name, direct != nil, far != nil)
-			continue
-		}
-		var sa, sb signal
-		in, a, b, key := make([]float32, 2*frames), make([]float32, 2*frames), make([]float32, 2*frames), make([]float32, 2*frames)
-		for n := range blocks {
-			sa.block(in, n < blocks/2)
-			if n == blocks/4 { // an option changed while it plays
-				change := map[string]float64{"cutoff": 600, "decay": 1.5}
-				far.Set(change)
-				hc := map[string]float64{"cutoff": 600, "decay": 1.5}
-				synth.FXFromHz(hc)
-				direct.Set(hc)
-			}
-			if n%3 == 0 {
-				sb.block(key, true)
-				if d, ok := direct.(fx.Keyed); ok {
-					d.SetKey(key)
-				}
-				far.(fx.Keyed).SetKey(key)
-			} else if d, ok := direct.(fx.Keyed); ok {
-				d.SetKey(nil)
-			}
-			direct.Process(a, in)
-			far.Process(b, in)
-			for i := range a {
-				if math.Float32bits(a[i]) != math.Float32bits(b[i]) {
-					t.Errorf("%s: block %d, sample %d: here %v, through the helper %v", name, n, i, a[i], b[i])
-					break
-				}
-			}
-			if t.Failed() {
-				break
-			}
-		}
-		if direct.KillDelay() != far.KillDelay() {
-			t.Errorf("%s lives on %v s here and %v s in the helper", name, direct.KillDelay(), far.KillDelay())
-		}
-		Free(far)
 	}
 }
 
