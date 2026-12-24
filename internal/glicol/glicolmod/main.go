@@ -5,8 +5,8 @@
 package main
 
 import (
-	"github.com/susynth/susynth/internal/glicol"
-	"github.com/susynth/susynth/internal/modguest"
+	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/modguest"
 )
 
 func init() { modguest.Serve(glicol.Lang) }

@@ -8,7 +8,7 @@ import (
 
 	"github.com/ebitengine/oto/v3"
 
-	"github.com/susynth/susynth/internal/pcm"
+	"github.com/CurtisD4q/susynth/internal/pcm"
 )
 
 // The native backend talks to the sound system directly through oto: PulseAudio

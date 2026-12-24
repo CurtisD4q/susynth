@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/fpu"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/fpu"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // The engine counts what it renders, and an event that arrives after its

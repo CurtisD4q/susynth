@@ -4,9 +4,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/lang/langtest"
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/lang/langtest"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 func TestGrooveLines(t *testing.T) {

@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/modhost"
-	"github.com/susynth/susynth/internal/modules"
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/modhost"
+	"github.com/CurtisD4q/susynth/internal/modules"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // modulesDir is the modules folder; a test gives its own.

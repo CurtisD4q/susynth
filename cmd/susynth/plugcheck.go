@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/plugin"
 )
 
 // checkPlugins tries each plug-in on a short phrase, as it comes, and says

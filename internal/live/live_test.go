@@ -2,13 +2,13 @@ package live
 
 import (
 	"context"
-	"github.com/susynth/susynth/internal/glicolvm"
+	"github.com/CurtisD4q/susynth/internal/glicolvm"
 	"math"
 	"os"
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/engine"
 )
 
 // testCache keeps the compiled engine for every test in the package.

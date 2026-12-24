@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/plugin"
 )
 
 // MIDI moves numbers in the code and mutes chains, as the code says; a

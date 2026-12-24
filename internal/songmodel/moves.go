@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // Moves made live (a fader, a filter, a mute, the master, a plug-in's

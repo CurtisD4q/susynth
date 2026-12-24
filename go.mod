@@ -1,4 +1,4 @@
-module github.com/susynth/susynth
+module github.com/CurtisD4q/susynth
 
 go 1.26.0
 

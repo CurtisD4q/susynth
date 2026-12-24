@@ -13,12 +13,12 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/instruments"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/midi"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/instruments"
+	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/midi"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 const portUsage = `usage: susynth import [-o OUT] song.mid|song.score     a set (OUT.glicol) or a score file (OUT.score) from it

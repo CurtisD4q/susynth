@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/songstate"
-	"github.com/susynth/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/songstate"
+	"github.com/CurtisD4q/susynth/internal/soundfile"
 )
 
 func TestUnnamedSound(t *testing.T) {

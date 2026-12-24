@@ -3,8 +3,8 @@ package ui
 import (
 	"math"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // The mouse on the tools: each click is what the tool's keys would do.

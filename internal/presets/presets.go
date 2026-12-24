@@ -16,8 +16,8 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/min-base/safefile"
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // Shelf is the presets of one language: Ext ends a preset's file name

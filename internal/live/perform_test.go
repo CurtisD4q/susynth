@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/journal"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/journal"
 )
 
 func trackView(t *testing.T, e *engine.Engine, name string) engine.TrackView {

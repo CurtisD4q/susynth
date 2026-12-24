@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/music"
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/music"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // whole is a plan with nothing wrong in it, for tests to change.

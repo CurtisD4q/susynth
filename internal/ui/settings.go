@@ -12,11 +12,11 @@ import (
 
 	txt "github.com/CurtisD4q/min-base/text"
 
-	"github.com/susynth/susynth/internal/audio"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/midi"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/audio"
+	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/midi"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 const (

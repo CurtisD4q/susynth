@@ -3,7 +3,7 @@ package engine
 import (
 	"math"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/plugin"
 )
 
 // bend is a note sliding on a plug-in: it began by semitones off its pitch

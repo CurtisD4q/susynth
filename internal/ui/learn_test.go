@@ -1,13 +1,13 @@
 package ui
 
 import (
-	"github.com/susynth/susynth/internal/config"
-	"github.com/susynth/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/config"
+	"github.com/CurtisD4q/susynth/internal/live"
 	"io"
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/midi"
+	"github.com/CurtisD4q/susynth/internal/midi"
 )
 
 type nopCloser struct{}

@@ -3,7 +3,7 @@ package engine
 import (
 	"time"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // Kind says what an Event is.

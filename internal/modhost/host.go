@@ -29,10 +29,10 @@ import (
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/modules"
-	"github.com/susynth/susynth/internal/modwire"
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/modules"
+	"github.com/CurtisD4q/susynth/internal/modwire"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // Options are what a reader is opened with.

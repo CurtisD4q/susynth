@@ -5,8 +5,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/plughost"
 )
 
 // suggestion is a free plug-in (or a set of them) that plays in

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicol"
 )
 
 // A sound file's midi lines are the song's wiring: the set's own line for

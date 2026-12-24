@@ -3,12 +3,12 @@ package main
 import (
 	"strings"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // lfoChecker says, for check, the lfo lines and the midi lines (midi cc N

@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/glicol"
-	songplan "github.com/susynth/susynth/internal/plan"
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/glicol"
+	songplan "github.com/CurtisD4q/susynth/internal/plan"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // heardAsPlanned plays the set made of a plan in the real engine, and holds

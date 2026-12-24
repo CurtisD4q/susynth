@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/plugin"
 )
 
 // A pitch shifter's face is its shift, a panner's the sound going from

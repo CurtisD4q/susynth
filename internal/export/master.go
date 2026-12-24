@@ -9,8 +9,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/loudness"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/loudness"
 )
 
 // Target is how loud a file is to be: the loudness of the whole of it, in

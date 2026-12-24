@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/midi"
-	"github.com/susynth/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/internal/midi"
+	"github.com/CurtisD4q/susynth/internal/soundfile"
 )
 
 // A saved set's wiring is written to its sound file, each line with where

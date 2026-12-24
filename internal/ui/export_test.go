@@ -10,11 +10,11 @@ import (
 
 	"github.com/CurtisD4q/min-media/flac"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/export"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/loudness"
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/export"
+	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/loudness"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // Alt+X asks for a file and for how long, and writes the song's sound to

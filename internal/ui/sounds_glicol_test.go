@@ -1,12 +1,12 @@
 package ui
 
 import (
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/glicol"
-	"github.com/susynth/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/live"
 )
 
 // Every example on the Sounds page is Glicol that plays, and makes sound.

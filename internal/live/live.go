@@ -18,15 +18,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/instruments"
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/runner"
-	"github.com/susynth/susynth/internal/score"
-	"github.com/susynth/susynth/internal/songmodel"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/instruments"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // DefaultBPM is Glicol's own tempo: what a set plays at when it does not

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth/internal/journal"
+	"github.com/CurtisD4q/susynth/internal/journal"
 )
 
 // MovesCode writes the live moves in j made after seq as comments that make

@@ -3,7 +3,7 @@ package engine
 import (
 	"math"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/plugin"
 )
 
 // Third-party instruments (CLAP, and later VST3) play through a plugin.Host

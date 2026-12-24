@@ -3,7 +3,7 @@ package glicol
 import (
 	"strings"
 
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // What Glicol has to show a person who has not written any yet: its nodes

@@ -1,14 +1,14 @@
 package engine
 
 import (
-	"github.com/susynth/susynth/internal/loudness"
+	"github.com/CurtisD4q/susynth/internal/loudness"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/susynth/susynth/internal/audiotest"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/audiotest"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // quietTone renders a held sine about 80 dB below full scale.

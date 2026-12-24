@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/engine"
 )
 
 func collect(t *testing.T, code string, seconds float64) []engine.Played {

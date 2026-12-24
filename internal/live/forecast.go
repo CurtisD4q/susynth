@@ -4,7 +4,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/engine"
 )
 
 // Forecast is a note a heard chain's seq is to play: when (a sample of

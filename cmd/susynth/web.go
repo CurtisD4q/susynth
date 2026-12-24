@@ -8,8 +8,8 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // webCmd writes a set as glicol.org can play it (see glicol.Web): on

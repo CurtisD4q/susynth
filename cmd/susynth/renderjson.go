@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/susynth/susynth/internal/export"
-	"github.com/susynth/susynth/internal/loudness"
+	"github.com/CurtisD4q/susynth/internal/export"
+	"github.com/CurtisD4q/susynth/internal/loudness"
 )
 
 // printRenderJSON says what a render wrote as one JSON object, for a

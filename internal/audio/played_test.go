@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/pcm"
+	"github.com/CurtisD4q/susynth/internal/pcm"
 )
 
 // Silence the server played while the engine had not kept up holds the

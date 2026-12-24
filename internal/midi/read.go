@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // MaxFile is the largest MIDI file read: far more than a song's.

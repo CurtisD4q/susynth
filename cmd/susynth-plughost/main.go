@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/susynth/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/plughost"
 )
 
 func main() {

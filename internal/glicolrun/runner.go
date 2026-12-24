@@ -3,10 +3,10 @@ package glicolrun
 import (
 	"strings"
 
-	"github.com/susynth/susynth/internal/glicol"
-	"github.com/susynth/susynth/internal/glicoljs"
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoljs"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/runner"
 )
 
 // Runner is Glicol as the sequencer runs it (runner.Runner).

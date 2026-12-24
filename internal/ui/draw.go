@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/engine"
 )
 
 // gutterDigitsMax is the most digits a line number is shown with.

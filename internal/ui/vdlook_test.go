@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/config"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/midi"
-	"github.com/susynth/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/internal/config"
+	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/midi"
+	"github.com/CurtisD4q/susynth/internal/soundfile"
 )
 
 // The device shows what it is wired to and what comes in: a played key

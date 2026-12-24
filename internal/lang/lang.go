@@ -45,7 +45,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // Kind is where a language's sound comes from.

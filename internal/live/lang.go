@@ -3,11 +3,11 @@ package live
 import (
 	"slices"
 
-	"github.com/susynth/susynth/internal/glicolrun"
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/runner"
-	"github.com/susynth/susynth/internal/songmodel"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/glicolrun"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // run is the language that plays the sequencer's sets, as a sequencer

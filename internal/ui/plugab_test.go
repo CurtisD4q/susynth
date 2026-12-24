@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/min-kit/term"
-	"github.com/susynth/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicol"
 )
 
 func TestThroughOffIsBypassed(t *testing.T) {

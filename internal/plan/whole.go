@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth/internal/music"
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/music"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // What a rhythm's steps can be: hits by how hard they are, and notes of the

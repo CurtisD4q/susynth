@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/plugin"
 )
 
 // shortPlugins is what is installed in as few words as say it: names,

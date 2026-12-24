@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // A set from a score file (score.Doc): its lines as comments, and a chain

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // made is a sound at 48000: a tone or hiss, over attack and decay seconds.

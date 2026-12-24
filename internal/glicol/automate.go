@@ -3,7 +3,7 @@ package glicol
 import (
 	"strconv"
 
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // Automation is a control's moves (// move …) as points in time: the

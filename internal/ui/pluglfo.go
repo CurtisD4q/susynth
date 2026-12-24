@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/songmodel"
-	"github.com/susynth/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/soundfile"
 )
 
 // A control can be made to move by itself from where it is shown: o on a

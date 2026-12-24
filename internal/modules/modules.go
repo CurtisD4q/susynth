@@ -23,7 +23,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // Format is the form of module.json this susynth reads. A module says the

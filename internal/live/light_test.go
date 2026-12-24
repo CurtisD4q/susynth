@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/engine"
 )
 
 // lights runs code (after first, if given) and gives, for each chain, the

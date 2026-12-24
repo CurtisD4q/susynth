@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/runner"
 )
 
 // sample is a sound for Glicol's sp, ready to hand to an engine.

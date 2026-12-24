@@ -3,7 +3,7 @@ package modguest
 import (
 	"unsafe"
 
-	"github.com/susynth/susynth/internal/modwire"
+	"github.com/CurtisD4q/susynth/internal/modwire"
 )
 
 // held are the buffers susynth has been given a place in: kept here so

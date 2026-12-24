@@ -4,7 +4,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // Live-performance controls: timing changes to the beat grid, a low-pass

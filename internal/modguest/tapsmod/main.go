@@ -3,8 +3,8 @@
 package main
 
 import (
-	"github.com/susynth/susynth/internal/lang/langtest"
-	"github.com/susynth/susynth/internal/modguest"
+	"github.com/CurtisD4q/susynth/internal/lang/langtest"
+	"github.com/CurtisD4q/susynth/internal/modguest"
 )
 
 func init() { modguest.Serve(langtest.Taps.Reader) }

@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/config"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/config"
+	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // engineCache keeps the compiled engines for the tests that start Glicol.

@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // Instrument is one that can be installed.

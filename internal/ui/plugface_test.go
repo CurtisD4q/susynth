@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/min-kit/term"
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/plugin"
 )
 
 func TestQuantity(t *testing.T) {

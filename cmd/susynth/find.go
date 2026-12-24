@@ -12,11 +12,11 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth/internal/find"
-	"github.com/susynth/susynth/internal/instruments"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/plan"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/find"
+	"github.com/CurtisD4q/susynth/internal/instruments"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/plan"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 type foundSounds struct {

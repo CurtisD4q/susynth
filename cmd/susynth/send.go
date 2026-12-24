@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth/internal/osc"
+	"github.com/CurtisD4q/susynth/internal/osc"
 )
 
 // oscArgs are the words of a command line as an OSC message's arguments:

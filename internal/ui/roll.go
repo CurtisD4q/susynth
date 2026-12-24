@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/engine"
 )
 
 // The piano roll: a live, read-only view of what every loop plays. Time runs

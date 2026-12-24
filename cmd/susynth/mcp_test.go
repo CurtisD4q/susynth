@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/mcp"
+	"github.com/CurtisD4q/susynth/internal/mcp"
 )
 
 // TestMain has the test's own binary be the program, for what runs it.

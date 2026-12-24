@@ -12,11 +12,11 @@ import (
 	mint "github.com/CurtisD4q/min-kit"
 
 	txt "github.com/CurtisD4q/min-base/text"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/songmodel"
-	"github.com/susynth/susynth/internal/songstate"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/songstate"
 )
 
 // A song's state (songstate) is saved beside its set by ^S and opened with

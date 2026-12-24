@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // The stem separator is a program of its own, in a repository of its own:

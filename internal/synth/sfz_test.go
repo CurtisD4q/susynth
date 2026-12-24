@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/synth/sfztest"
+	"github.com/CurtisD4q/susynth/internal/synth/sfztest"
 )
 
 func TestSFZReadsAnInstrument(t *testing.T) {

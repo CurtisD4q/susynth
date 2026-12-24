@@ -2,7 +2,7 @@
 
 package main
 
-import "github.com/susynth/susynth/internal/ui"
+import "github.com/CurtisD4q/susynth/internal/ui"
 
 // runEditor opens the live editor.
 func runEditor(file, sink, theme string, noRecovery bool) error {

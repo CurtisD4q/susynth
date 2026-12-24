@@ -75,11 +75,11 @@ import (
 
 	"github.com/CurtisD4q/min-sys/shm"
 	"github.com/CurtisD4q/min-tools/helper"
-	"github.com/susynth/susynth/internal/fpu"
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/plugin/clap"
-	"github.com/susynth/susynth/internal/plugin/vst3"
-	"github.com/susynth/susynth/internal/rt"
+	"github.com/CurtisD4q/susynth/internal/fpu"
+	"github.com/CurtisD4q/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/plugin/clap"
+	"github.com/CurtisD4q/susynth/internal/plugin/vst3"
+	"github.com/CurtisD4q/susynth/internal/rt"
 )
 
 // Protocol and Version are what the host speaks; susynth checks them

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/internal/soundfile"
 )
 
 // A set's sound file is taken up when the set is opened: its mix is where

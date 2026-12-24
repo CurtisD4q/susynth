@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/susynth/susynth/internal/glicol"
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // language is the language of the sets the commands read. It is the one

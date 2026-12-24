@@ -3,7 +3,7 @@ package ui
 import (
 	"strings"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/plugin"
 )
 
 // A plug-in's panel: its controls with sliders, favourites first, or its

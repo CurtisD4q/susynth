@@ -3,7 +3,7 @@ package glicol
 import (
 	"strings"
 
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // A chain's gain (// lead gain +6 dB) is read by internal/songmodel, the

@@ -14,8 +14,8 @@ import (
 	"sync"
 	"unsafe"
 
+	"github.com/CurtisD4q/susynth/internal/plugin"
 	"github.com/ebitengine/purego"
-	"github.com/susynth/susynth/internal/plugin"
 )
 
 // Presets come two ways in CLAP. A plug-in file may have a preset-discovery

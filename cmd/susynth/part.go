@@ -14,10 +14,10 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth/internal/hear"
-	"github.com/susynth/susynth/internal/loudness"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/plan"
+	"github.com/CurtisD4q/susynth/internal/hear"
+	"github.com/CurtisD4q/susynth/internal/loudness"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/plan"
 )
 
 // partCmd is a whole turn of making a song: what a part is goes into the

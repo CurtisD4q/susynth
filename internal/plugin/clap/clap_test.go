@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/plugin"
 )
 
 // testSynth builds testdata/testsynth.c, a tiny CLAP instrument, with the

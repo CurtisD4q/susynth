@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/hear"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/plan"
+	"github.com/CurtisD4q/susynth/internal/hear"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/plan"
 )
 
 const turnsPlan = `idea: a lead and a bass, by the last keys

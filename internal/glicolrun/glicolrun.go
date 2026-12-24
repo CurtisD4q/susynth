@@ -14,10 +14,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/susynth/susynth/internal/glicol"
-	"github.com/susynth/susynth/internal/glicolvm"
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicolvm"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/runner"
 )
 
 // seed is the seed every Glicol is started with, so that what a set plays

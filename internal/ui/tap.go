@@ -8,7 +8,7 @@ import (
 
 	txt "github.com/CurtisD4q/min-base/text"
 
-	"github.com/susynth/susynth/internal/audio"
+	"github.com/CurtisD4q/susynth/internal/audio"
 )
 
 // The output delay's tap test. susynth plays a run of clicks and you tap
