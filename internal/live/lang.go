@@ -18,6 +18,10 @@ import (
 // one there is until the program finds its languages in a registry.
 var run runner.Runner = glicolrun.Runner
 
+// engineOf is that language's engine from files that are not the
+// program's own: a module's engine file, given by the version it plays.
+var engineOf = glicolrun.EngineFrom
+
 // builtIn is that language's reader. What a set says that the song model
 // knows (its song, its plug-ins, its moves, its takes) is asked of the
 // song model for the set in this language.

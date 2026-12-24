@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 
 	"github.com/CurtisD4q/susynth/internal/glicol"
 	"github.com/CurtisD4q/susynth/internal/glicolvm"
@@ -29,13 +30,41 @@ const (
 )
 
 // Engine is Glicol's engine as the kit asks a language's to be: Start
-// gives one Glicol, a Player.
+// gives one Glicol, a Player. It is the engine carried in the program.
 var Engine lang.Engine = engine{}
 
-type engine struct{}
+// EngineFrom is Glicol's engine from files that are not the program's
+// own: file gives the engine file of a version of Glicol (a module's),
+// which is asked for once a version.
+func EngineFrom(file func(version string) ([]byte, error)) lang.Engine {
+	return engine{file: file, got: &sync.Map{}}
+}
 
-func (engine) Start(o lang.Options) (lang.Player, error) {
-	vm, err := glicolvm.New(context.Background(), glicolvm.Options{SampleRate: o.SampleRate, BPM: startBPM, Seed: seed, CacheDir: o.CacheDir, Version: o.Version})
+type engine struct {
+	file func(version string) ([]byte, error) // nil: the engines carried
+	got  *sync.Map                            // the files had, by version
+}
+
+func (e engine) Start(o lang.Options) (lang.Player, error) {
+	opts := glicolvm.Options{SampleRate: o.SampleRate, BPM: startBPM, Seed: seed, CacheDir: o.CacheDir, Version: o.Version}
+	if e.file != nil {
+		if opts.Version == "" {
+			opts.Version = glicol.DefaultVersion
+		}
+		wasm, had := e.got.Load(opts.Version)
+		if !had {
+			b, err := e.file(opts.Version)
+			if err != nil {
+				return nil, err
+			}
+			if len(b) == 0 {
+				return nil, errors.New("the engine file for Glicol " + opts.Version + " is empty")
+			}
+			wasm, _ = e.got.LoadOrStore(opts.Version, b)
+		}
+		opts.Engine = wasm.([]byte)
+	}
+	vm, err := glicolvm.New(context.Background(), opts)
 	if err != nil {
 		return nil, err
 	}

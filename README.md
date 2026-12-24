@@ -2338,6 +2338,16 @@ It does not play the set without the effect, since it would not sound as it was 
 files, no network, no arguments and no environment, has a bound on its memory, and is
 stopped if it does not answer in time. What it answers is checked before it is shown.
 
+A language module's **engine** is the file that plays its sets (`"engine"`, and
+`"engine-0-13-5"` for another version a set can ask for), a WASM file like the reader. For
+now susynth can play Glicol from the Glicol module's engine file in place of the one built
+in: start it with `SUSYNTH_ENGINE=module` in the environment. The file must give its
+`sha256`, and is held to it each time it is loaded; if it is missing or has changed,
+nothing plays and susynth says why. Without that setting the engine built in plays. An
+engine runs shut in, as a reader does, with one difference: it makes the sound, so its
+calls are not timed and cannot be stopped. An engine that never answers leaves susynth
+silent until you end it, so add only a module you trust.
+
 ## Glicol here
 
 susynth runs Glicol 0.13.4's own engine, the release glicol.org itself runs, so code
