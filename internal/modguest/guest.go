@@ -14,3 +14,6 @@ var served lang.Reader
 // Serve has this module answer as r. A main package calls it as it
 // starts, from an init function: a reactor's main is never run.
 func Serve(r lang.Reader) { served = r }
+
+// Served is the reader Serve was given; nil: none yet.
+func Served() lang.Reader { return served }
