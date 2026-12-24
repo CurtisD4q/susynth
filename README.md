@@ -2379,11 +2379,13 @@ a WASM file, which susynth runs inside itself.
   "about": "Knocks on a door.",
   "extensions": [".taps"],
   "files": {
-    "reader": { "name": "reader.wasm", "sha256": "…" },
-    "engine": { "name": "engine.wasm" }
+    "reader": { "name": "reader.wasm", "sha256": "…" }
   }
 }
 ```
+
+[docs/modules.md](docs/modules.md) is the guide to making one: every field, every command
+with what it answers, and what susynth says when a module is wrong.
 
 ```sh
 susynth modules                 # what you have added, each checked
