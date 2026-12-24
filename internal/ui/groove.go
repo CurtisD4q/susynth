@@ -23,7 +23,7 @@ func (a *App) askGroove() {
 	if g.HumanLevel > 0 {
 		now += " " + grooveNum(g.HumanLevel)
 	}
-	a.startPrompt("groove", "swing 50-75 (58/16 for sixteenths), then humanise in ms, then % quieter · a chain's name first for one chain: ", now)
+	a.startPrompt("groove", a.w("swing 50-75 (58/16 for sixteenths), then humanise in ms, then % quieter · a {part}'s name first for one {part}: "), now)
 }
 
 // writeGroove writes the swing and humanise typed into the set, as its
@@ -40,7 +40,7 @@ func (a *App) writeGroove(typed string) {
 		}
 	}
 	if len(f) < 1 || len(f) > 3 {
-		a.say("swing, then humanise: 58 8 (and 58/16 for sixteenths, hat 62 0 for one chain, 50 0 for none)", true)
+		a.say(a.w("swing, then humanise: 58 8 (and 58/16 for sixteenths, hat 62 0 for one {part}, 50 0 for none)"), true)
 		return
 	}
 	sw, unit, _ := strings.Cut(f[0], "/")
@@ -116,7 +116,7 @@ func (a *App) askNote() {
 		a.say("put the cursor on a note of a seq to say how hard it is played and how long it is held", true)
 		return
 	case len(chains) > 1:
-		a.say("that note is played by "+strings.Join(chains, " and ")+": say each one's levels in a comment, // "+chains[0]+" vel 127 80", true)
+		a.say("that note is played by "+strings.Join(chains, " and ")+a.w(": say each one's levels in a comment, {//} ")+chains[0]+" vel 127 80", true)
 		return
 	}
 	level, length := "-", "-"

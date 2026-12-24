@@ -199,7 +199,7 @@ func (a *App) drawSamples(f *frame, w, h int) {
 	case r.take != nil:
 		from := "live input"
 		if r.take.From != "" {
-			from = "the chain " + r.take.From
+			from = a.w("the {part} ") + r.take.From
 		}
 		f.text(x, 1, fmt.Sprintf("  recorded as the set plays: %s beats of %s", num(r.take.Beats), from), th.Muted, max(0, w-x))
 	default:
@@ -293,7 +293,7 @@ func (a *App) sampleKey(k key) {
 	rows := sampleRows(set)
 	isRune := func(rs string) bool { return k.kind == kRune && !k.alt && strings.ContainsRune(rs, k.r) }
 	if isRune("r") {
-		a.cpAsk("record: a name, beats, and from CHAIN for a chain's own sound (take 4 · riff 8 from lead): ", "take 4", func(s string) {
+		a.cpAsk(a.w("record: a name, beats, and from {PART} for a {part}'s own sound (take 4 · riff 8 from lead): "), "take 4", func(s string) {
 			f := strings.Fields(strings.TrimPrefix(strings.TrimSpace(s), "\\"))
 			if len(f) < 2 || (len(f) != 2 && (len(f) != 4 || f[2] != "from")) {
 				a.say("a recording is a name and its beats: take 4, or riff 8 from lead", true)
@@ -405,10 +405,10 @@ func (a *App) sampleKey(k key) {
 			a.say(said, false)
 			return
 		}
-		a.cpPick("Which chain plays the slices of \\"+r.name, "its notes play them: 60 the first, 61 the next · Esc cancels", chains, "", func(c string) string { return c },
+		a.cpPick(a.w("Which {part} plays the slices of \\")+r.name, "its notes play them: 60 the first, 61 the next · Esc cancels", chains, "", func(c string) string { return c },
 			func(c string) {
 				if c = strings.TrimSpace(c); !a.song().Hears(c) {
-					a.say("there is no chain called "+c, true)
+					a.say(a.w("there is no {part} called ")+c, true)
 					return
 				}
 				a.sliceFor(c, r.name)

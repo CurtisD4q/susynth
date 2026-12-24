@@ -64,7 +64,7 @@ func (a *App) keepMix(typed string) {
 	if had {
 		said = "this mix is kept as " + name + ", in place of the one that was"
 	}
-	a.say(said+" · g goes back to it · ^S saves it with the song · // move 16 snapshot "+name+" goes to it at a beat", false)
+	a.say(said+a.w(" · g goes back to it · ^S saves it with the song · {//} move 16 snapshot ")+name+" goes to it at a beat", false)
 }
 
 // askGoMix (g on the Mixer) asks which mix to go back to.

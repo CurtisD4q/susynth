@@ -193,7 +193,7 @@ func (a *App) tracksKeyOn(k key, page bool) {
 		}
 		a.setCodeOnly(false)
 		a.side, a.tp.focus = sideChain, true
-		a.say("the chain panel has the keys: "+name+" · Esc gives them back", false)
+		a.say(a.w("the {part} panel has the keys: ")+name+" · Esc gives them back", false)
 	default:
 		if !page {
 			a.say("tracks have the keys: Esc goes back to the editor", false)

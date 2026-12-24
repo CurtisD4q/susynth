@@ -738,14 +738,14 @@ func (a *App) altKey(k key) {
 		a.trackMenu("Mute", "its number mutes it, or brings it back", "mute: track number (Enter confirms)")
 	case k.r == 'k':
 		a.awaiting, a.awaitBuf = "stop", ""
-		a.trackMenu("Stop", "its number stops it · Enter: the cursor's chain", "stop: track number, or Enter for the chain under the cursor")
+		a.trackMenu("Stop", a.w("its number stops it · Enter: the cursor's {part}"), a.w("stop: track number, or Enter for the {part} under the cursor"))
 	case k.r == 's':
 		a.awaiting, a.awaitBuf = "solo", ""
 		a.trackMenu("Solo", "its number solos it · 0 clears", "solo: press a track number (0 clears)")
 	case k.r == '-' || k.r == '=' || k.r == '+' || k.r == '_':
 		id, name, ok := a.trackOnCursor()
 		if name == "" {
-			a.say("put the cursor in a chain to change its level", true)
+			a.say(a.w("put the cursor in a {part} to change its level"), true)
 			return
 		}
 		if !ok {
@@ -870,7 +870,7 @@ func (a *App) ctrlKey(r rune) {
 		a.linkTransport(false)
 		a.seq.Stop(true)
 		a.marks = map[int]bool{}
-		a.say("stopped every chain (^E or ^P to start again)", false)
+		a.say(a.w("stopped every {part} (^E or ^P to start again)"), false)
 	case 'p':
 		if a.seq.Running() || a.eng.Playing() {
 			a.linkTransport(false)
@@ -891,7 +891,7 @@ func (a *App) ctrlKey(r rune) {
 		a.startPrompt("save", "save set as (name or path): ", initial)
 	case 'o':
 		a.startPrompt("load", "open (set name or path, Tab completes): ", "")
-		a.say("sets: "+a.listSets()+"   · or a path to a .glicol file anywhere: ~/songs/groove.glicol", false)
+		a.say("sets: "+a.listSets()+a.w("   · or a path to a {.ext} file anywhere: ~/songs/groove{.ext}"), false)
 	case 'l':
 		a.errs = nil
 		a.say("error markers cleared — the log keeps them (Alt+l)", false)
@@ -944,7 +944,7 @@ func (a *App) give(code string, cursor int, all bool) {
 			return
 		}
 		a.waitToast = true
-		a.say("Glicol is still starting — your code runs the moment it's ready", false)
+		a.say(a.w("{Lang} is still starting — your code runs the moment it's ready"), false)
 	}
 }
 
@@ -1356,7 +1356,7 @@ func (a *App) toggleRecord() {
 // songPlaying says whether a song is playing, with a note when none is.
 func (a *App) songPlaying() bool {
 	if a.seq == nil || a.seq.Song().Current == "" {
-		a.say("no song is playing: // section NAME 8 bars: CHAINS lines make one, then Alt+j and Alt+J move through it (Alt+g by name, Alt+h holds)", true)
+		a.say(a.w("no song is playing: {//} section NAME 8 bars: {PART}S lines make one, then Alt+j and Alt+J move through it (Alt+g by name, Alt+h holds)"), true)
 		return false
 	}
 	return true

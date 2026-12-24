@@ -42,6 +42,11 @@ func (a *App) mark() string { return a.language().Describe().CommentMark }
 // they tell the person.
 func (a *App) partWord() string { return a.language().Describe().PartWord }
 
+// w is a line of the program's in the words of the set's language: {part}
+// {parts} {Part} {PART} its word for a part, {Lang} its name, {//} its
+// comment mark, {.ext} its files' ending (helpWords).
+func (a *App) w(s string) string { return helpWords(a.language().Describe()).Replace(s) }
+
 // What only some languages can do is asked of the set's language as an
 // ability (songmodel's): each of these gives it, and whether the language
 // has it. A pane or a key that needs one says so when it has not.
