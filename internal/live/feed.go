@@ -1,7 +1,6 @@
 package live
 
 import (
-	"errors"
 	"maps"
 	"math"
 	"slices"
@@ -13,7 +12,8 @@ import (
 	"github.com/susynth/susynth-glicol/internal/engine"
 	"github.com/susynth/susynth-glicol/internal/glicol"
 	"github.com/susynth/susynth-glicol/internal/glicoljs"
-	"github.com/susynth/susynth-glicol/internal/glicolvm"
+	"github.com/susynth/susynth-glicol/internal/glicolrun"
+	"github.com/susynth/susynth-glicol/internal/lang"
 )
 
 // feed is the Glicol that is heard, as the engine sees it: an
@@ -24,7 +24,7 @@ type feed struct {
 	mu sync.Mutex
 	// Glicol: one engine, and more beside it on other cores for a set
 	// with more chains than one can play. nil until Glicol has started.
-	vm *glicolvm.Pool
+	vm *glicolrun.Player
 
 	on      bool  // playing
 	startAt int64 // the sample Glicol's clock starts on (0: the next block)
@@ -127,7 +127,7 @@ func (f *feed) publishPlan() {
 	f.plan.Store(p)
 }
 
-func (f *feed) setVM(vm *glicolvm.Pool) {
+func (f *feed) setVM(vm *glicolrun.Player) {
 	f.mu.Lock()
 	if f.vm != nil {
 		f.vm.Close()
@@ -146,7 +146,7 @@ func (f *feed) engines() (have, busy int) {
 	if f.vm == nil {
 		return 0, 0
 	}
-	return f.vm.Size(), f.vm.Busy()
+	return f.vm.Engines()
 }
 
 // namesSample reports whether code may play the sample: its name is in it.
@@ -313,7 +313,7 @@ func (f *feed) liveBuses() int {
 	if f.vm == nil {
 		return 0
 	}
-	return f.vm.LiveBuses()
+	return f.vm.HandVoices()
 }
 
 // setCodeAtBar is setCode for code Glicol is to take in on its next bar
@@ -402,12 +402,12 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 		f.again = nil
 		if k := int(r.at - at); k > 0 {
 			if f.prepare() == nil {
-				if names, bufs, err := f.vm.Chains(k); err == nil {
-					before = make(map[string][]float32, len(names))
-					for i, name := range names {
-						before[name] = slices.Clone(bufs[i])
+				if blk, err := f.vm.Render(k); err == nil {
+					before = make(map[string][]float32, len(blk.Parts))
+					for i, name := range blk.Parts {
+						before[name] = slices.Clone(blk.Sound[i])
 					}
-					f.takeNotes(0)
+					f.takeNotes(blk.Notes, 0)
 					f.clock += int64(k)
 				}
 			}
@@ -421,8 +421,11 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 	f.timing.TakeMax = max(f.timing.TakeMax, took)
 	var names []string
 	var bufs [][]float32
+	var played []lang.Note
 	if err == nil {
-		names, bufs, err = f.vm.Chains(n - lead)
+		var blk lang.Block
+		blk, err = f.vm.Render(n - lead)
+		names, bufs, played = blk.Parts, blk.Sound, blk.Notes
 	}
 	if err == nil && before != nil {
 		bufs = f.join(names, bufs, before, lead, n)
@@ -442,7 +445,7 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 		f.silenced += nn - f.seen
 		f.seen = nn
 	}
-	f.takeNotes(lead)
+	f.takeNotes(played, lead)
 	f.clock += int64(n - lead)
 	f.clockAt = at + int64(n)
 	if f.record != nil && len(f.notes) > 0 {
@@ -468,11 +471,11 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 
 // takeNotes adds the notes of the frames Glicol has just made to the
 // block's, those frames beginning lead frames into it.
-func (f *feed) takeNotes(lead int) {
-	for _, nt := range f.vm.Notes() {
-		cn := engine.ChainNote{Chain: trackName(nt.Chain), Frame: lead + nt.Frame, Note: nt.Note, Voice: nt.Voice, Length: nt.Length}
-		cn.Drum, cn.Shown = glicol.Drum(nt.Voice)
-		f.light(&cn, nt.Chain, f.clock+int64(nt.Frame))
+func (f *feed) takeNotes(played []lang.Note, lead int) {
+	for _, nt := range played {
+		cn := engine.ChainNote{Chain: trackName(nt.Part), Frame: lead + nt.Frame, Note: nt.Pitch, Voice: nt.Voice, Length: nt.Length}
+		cn.Drum, cn.Shown = nt.Drum, nt.Shown
+		f.light(&cn, nt.Part, f.clock+int64(nt.Frame))
 		f.notes = append(f.notes, cn)
 	}
 }
@@ -619,7 +622,7 @@ func (f *feed) padFront(bufs [][]float32, lead, n int) [][]float32 {
 func (f *feed) prepare() error {
 	if f.clear {
 		f.clear = false
-		if err := f.vm.Clear(); err != nil {
+		if err := f.vm.Restart(); err != nil {
 			return err
 		}
 		f.clock, f.steps, f.nextSteps, f.anchors = 0, nil, nil, nil
@@ -629,7 +632,7 @@ func (f *feed) prepare() error {
 		f.handWait = time.Since(f.handAt)
 	}
 	for _, n := range f.byHand {
-		f.vm.LiveNote(n[0], n[1])
+		f.vm.HandNote(n[0], n[1])
 	}
 	f.byHand = f.byHand[:0]
 	// code to be taken in on the bar is waited for until it is in
@@ -643,7 +646,7 @@ func (f *feed) prepare() error {
 		f.sentBar = wait
 	}
 	if !f.sentAny || f.bpm != f.sentBPM {
-		if err := f.vm.SetBPM(f.bpm); err != nil {
+		if err := f.vm.SetTempo(f.bpm); err != nil {
 			return err
 		}
 		f.sentBPM = f.bpm
@@ -653,10 +656,10 @@ func (f *feed) prepare() error {
 		code, samples := f.code, f.samples
 		f.code, f.samples = nil, nil
 		// each engine is given the samples its part of the code names
-		add := func(vm *glicolvm.VM, part string, has map[string]bool) error {
+		add := func(part string, has map[string]bool, add glicolrun.AddSample) error {
 			for _, sm := range samples {
 				if !has[sm.name] && namesSample(part, sm.name) {
-					if err := vm.AddSample(sm.name, sm.left, sm.right, sm.rate); err != nil {
+					if err := add(sm.name, sm.left, sm.right, sm.rate); err != nil {
 						return err
 					}
 					has[sm.name] = true
@@ -666,9 +669,8 @@ func (f *feed) prepare() error {
 		}
 		// The trial Glicol has already taken this code, so a refusal here
 		// is not expected; if there is one, what plays carries on.
-		if err := f.vm.Update(f.parts, add); err != nil {
-			var refused *glicolvm.Error
-			if !errors.As(err, &refused) {
+		if err := f.vm.UpdateParts(f.parts, add); err != nil {
+			if _, _, _, refused := glicolrun.Refused(err); !refused {
 				return err
 			}
 		} else {
