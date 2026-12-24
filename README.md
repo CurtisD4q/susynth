@@ -2759,6 +2759,8 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 
 ## Licence
 
-MIT. Glicol is MIT; wazero is Apache-2.0; goja is MIT. Glicol's samples come from the Glicol repository
-(MIT), which took them from chaosprint's copy of the Dirt-Samples; that repository gives no
-licence of its own for the sounds (`internal/synth/glicol_samples/README.md`).
+Apache 2.0, copyright Curtis D4Q (`LICENSE`, `NOTICE`). Some parts of this repository are
+under other licences while they wait to move into language modules: Glicol's engine and our
+Glicol code (MIT), Glicol's samples (no licence stated for the sounds), and the built-in
+effects (GPL-3.0). `LICENSES.md` lists each, where it is, and what that means for a copy of
+susynth built with them in it. Versions up to 1.5.2 were released under MIT.
