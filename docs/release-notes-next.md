@@ -2,8 +2,8 @@
 
 A draft. Nothing here is published, and the release has no number yet.
 
-Written from the 56 pull requests merged into `main` after v1.5.2 (#22 to #79) and from the
-code at `f1d398e`, on 24 December 2026. The last section lists what could not be confirmed.
+Written from the 58 pull requests merged into `main` after v1.5.2 (#22 to #82) and from the
+code at `6383bd6`, on 24 December 2026. The last section lists what could not be confirmed.
 
 ## The short of it
 
@@ -75,9 +75,11 @@ Two things it no longer holds:
 
 **Without the module, the set is not played at all.** susynth does not play it without the
 effect or the sample, since it would not sound as it was written. It says what was not
-found, on which line, and which module to add:
+found, on which line, and which module to add. `susynth check`, `susynth render` and the
+editor say the same. With no module added at all, it says that first:
 
 ```
+set.glicol: this susynth has no modules added, and effects and samples come from modules: add glicol (the language of .glicol sets and 54 samples: https://github.com/CurtisD4q/susynth-glicol-module) and sonicpi (40 effects: https://github.com/CurtisD4q/susynth-sonicpi-module) with susynth modules add
 set.glicol: \808bd is not found: it is a sample the glicol module brings, and that module is not added (susynth modules add; https://github.com/CurtisD4q/susynth-glicol-module)
 set.glicol:3: reverb is not found: it is an effect the sonicpi module brings, and that module is not added (susynth modules add; https://github.com/CurtisD4q/susynth-sonicpi-module)
 ```
@@ -146,10 +148,6 @@ Two things left the program for licence reasons as well as for the modules:
 - **`SUSYNTH_GLICOL_PLUGIN_PATH_ONLY` is no longer read.** Its new name is
   `SUSYNTH_PLUGIN_PATH_ONLY`, and unlike the three folder variables the old name is not
   read in its place.
-- **`susynth check` can say a set is ok when it will not play.** With the Sonic Pi module
-  not added, `check` says ok for a set that uses an effect, and `render` refuses it. For a
-  missing sample, `check` says only that there is no sample of that name and does not name
-  the Glicol module. Pull request #80, not merged as this is written, is to put both right.
 - **The one-command install** (`curl … install.sh | sh`) looks for a download named
   `susynth-VERSION-…`. Every release so far is named `susynth-glicol-VERSION-…`, so the
   command finds nothing until this release is published under the new name.
@@ -191,7 +189,9 @@ Two things left the program for licence reasons as well as for the modules:
 - **Nothing was listened to.** The check of the two modules was run in a clean Ubuntu
   24.04 container with no sound device: susynth was built, both modules were added, and
   sets were checked and rendered to files.
-- **The 56 pull requests were read by their titles and their commits' own words**, and the
+- **That the editor says the same as `check` and `render`** for a set that lacks a module is
+  taken from the commit that made it so (#63); it was not tried in the editor.
+- **The 58 pull requests were read by their titles and their commits' own words**, and the
   facts above were then looked for in the code. A change that a person would notice and
   that no commit speaks of could have been missed.
 - **Sizes.** "About 40 MB" for the cache is the README's figure.
