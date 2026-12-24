@@ -1,6 +1,6 @@
 # Where susynth and its effects module speak Sonic Pi
 
-A list, and nothing else: no line of the program or of the module was changed to make it. It is the companion of [glicol-words.md](glicol-words.md), for the effects side. It was made from susynth at `a2dec08` and susynth-sonicpi-module at `37fa10b`, and the names were compared with Sonic Pi's own list of its effects (sonic-pi-net/sonic-pi at `68a38d0`, `synthinfo.rb`).
+A list, and nothing else: no line of the program or of the module was changed to make it. It is the companion of [glicol-words.md](glicol-words.md), for the effects side. It was made from susynth at `1406549` with the commands' pull requests (#101, #103, #104, #107) in, and susynth-sonicpi-module at `37fa10b`, and the names were compared with Sonic Pi's own list of its effects (sonic-pi-net/sonic-pi at `68a38d0`, `synthinfo.rb`).
 
 Each place is one of three kinds.
 
@@ -16,8 +16,8 @@ Each place is one of three kinds.
 | the effects' options a set can give | 161 across the 40 |
 | the module's own words to a person | 8 |
 | susynth: typed | 44 |
-| susynth: wording | 69 |
-| susynth: another matter | 10 |
+| susynth: wording | 71 |
+| susynth: another matter | 11 |
 
 The catalogue has 28 entries in the list: 26 effects, counted under both typed (the name and the example) and wording (the description), and the bus and sends entries, whose examples name reverb, counted as typed. susynth's places are in 20 files.
 
@@ -98,7 +98,7 @@ The module's Go source says Sonic Pi in 9 comments, which no person who plays is
 
 ## 3. susynth's own words
 
-susynth at `a2dec08`.
+susynth at `1406549`.
 
 ### internal/glicol/catalog.go: the Sounds page's effects
 
@@ -153,30 +153,33 @@ Each entry is both kinds. Its name and its example are **typed**. Its group, "Bu
 
 | Line | The words | Kind | Which |
 |---|---|---|---|
-| 9 | [susynth-sonicpi](https://github.com/CurtisD4q/susynth-sonicpi) has: a **mixing desk** with a | another matter | susynth-sonicpi, the other program |
-| 37 | through reverb'): those come with the **Glicol module** and the **Sonic Pi module**, and a set | wording | says whose the effects are |
-| 103 | and OSC, as in susynth-sonicpi. | another matter | susynth-sonicpi, the other program |
-| 163 | susynth installs beside susynth-sonicpi without touching it: its own name, helper, | another matter | susynth-sonicpi, the other program |
-| 178 | \| Effects (reverb, echo, the filters…) \| To play a set that uses them ('// keys through reverb') \| The Sonic Pi module. Linux … | wording | says whose the effects are |
-| 214 | \| an effect in a comment line, '// keys through reverb', or a bus on one \| the [Sonic Pi module](https://github.com/CurtisD4q/s… | wording | says whose the effects are; reverb is typed |
-| 225 | **The Sonic Pi module** is a program, and for now you build it: it has no ready-built | wording | how to build the module |
-| 233 | susynth modules add dist/sonicpi | wording | sonicpi, typed in susynth modules add |
-| 242 | susynth modules                  # glicol and sonicpi, each checked | wording | sonicpi |
-| 243 | susynth modules check sonicpi    # its 40 effects, by name | wording | sonicpi, "its 40 effects" |
-| 1294 | ### Built-in effects | wording | the heading "Built-in effects" |
-| 1296 | Effects that Glicol has no node for come from the **Sonic Pi module** (*Modules*, below): | wording | says whose the effects are |
-| 1318 | through lpf') is told which node to use. The effects' sound was ported from Sonic Pi's. | wording | "ported from Sonic Pi's" |
-| 1327 | // bus space reverb room 0.9                 a bus on a built-in effect | typed | reverb, room; "a bus on a built-in effect" is wording |
-| 2367 | The effects are not built in either: they are the Sonic Pi | wording | says whose the effects are |
-| 2845 | * **From susynth-sonicpi, not here:** Ruby's helpers ('define', 'in_thread'); chords and | another matter | susynth-sonicpi, the other program |
-| 2870 | the effects, for the Sonic Pi module, which is under GPL-3.0 and is a program of its own; | wording | licence |
+| 10 | [susynth-sonicpi](https://github.com/CurtisD4q/susynth-sonicpi), the same kind of instrument | another matter | susynth-sonicpi, the other program |
+| 11 | for Sonic Pi's language, has: a **mixing desk** with a | another matter | susynth-sonicpi, the other program |
+| 40 | through reverb'): those come with the **Glicol module** and the **Sonic Pi module**, and a set | wording | says whose the effects are |
+| 110 | and OSC, as in susynth-sonicpi. | another matter | susynth-sonicpi, the other program |
+| 170 | susynth installs beside susynth-sonicpi without touching it: its own name, helper, | another matter | susynth-sonicpi, the other program |
+| 185 | \| Effects (reverb, echo, the filters…) \| To play a set that uses them ('// keys through reverb') \| The Sonic Pi module. Linux … | wording | says whose the effects are |
+| 224 | \| an effect in a comment line, '// keys through reverb', or a bus on one \| the [Sonic Pi module](https://github.com/CurtisD4q/s… | wording | says whose the effects are; reverb is typed |
+| 235 | **The Sonic Pi module** is a program, and for now you build it: it has no ready-built | wording | how to build the module |
+| 243 | susynth modules add dist/sonicpi | wording | sonicpi, typed in susynth modules add |
+| 253 | susynth modules                  # glicol and sonicpi, each with its files checked | wording | sonicpi |
+| 254 | susynth modules check sonicpi    # its 40 effects, by name | wording | sonicpi, "its 40 effects" |
+| 838 | reverb') are the Sonic Pi module's: see [effects from the Sonic Pi | wording | says whose the effects are |
+| 1310 | ### Effects from the Sonic Pi module | wording | the heading names the module (it was "Built-in effects" until #100) |
+| 1312 | Effects that Glicol has no node for come from the **Sonic Pi module** (*Modules*, below): | wording | says whose the effects are |
+| 1334 | through lpf') is told which node to use. The effects' sound was ported from Sonic Pi's. | wording | "ported from Sonic Pi's" |
+| 1343 | // bus space reverb room 0.9                 a bus on a module's effect | typed | reverb, room |
+| 1435 | an echo or 'plate' inside a chain is cut there. The Sonic Pi module's effects ('// keys through | wording | says whose the effects are |
+| 2383 | The effects are not built in either: they are the Sonic Pi | wording | says whose the effects are |
+| 2865 | * **From susynth-sonicpi, not here:** Ruby's helpers ('define', 'in_thread'); chords and | another matter | susynth-sonicpi, the other program |
+| 2890 | the effects, for the Sonic Pi module, which is under GPL-3.0 and is a program of its own; | wording | licence |
 
 ### cmd/susynth/guide.go
 
 | Line | The words | Kind | Which |
 |---|---|---|---|
-| 91 | // bass through filter high_cut 400     a cut after everything else, on any chain | typed | filter, high_cut: the effect and its option, in an example to copy |
-| 96 | // lead through ZamDelay                an effect plug-in, or a built-in one (reverb, echo...) | wording | "a built-in one (reverb, echo...)": no effect is built in; reverb and echo are there only when a module brings them |
+| 91 | {//} bass through filter high_cut 400     a cut after everything else, on any {part} | typed | filter, high_cut: the effect and its option, in an example to copy |
+| 96 | {//} lead through ZamDelay                an effect plug-in, or a built-in one (reverb, echo...) | wording | "a built-in one (reverb, echo...)": no effect is built in; reverb and echo are there only when a module brings them |
 
 ### cmd/susynth/mixing.txt
 
@@ -263,8 +266,8 @@ Each entry is both kinds. Its name and its example are **typed**. Its group, "Bu
 
 | Line | The words | Kind | Which |
 |---|---|---|---|
-| 30 | out = append(out, lang.Mistake{Line: line, Text: name + " is not found: it is an effect the " + k.Name + | wording | "it is an effect the sonicpi module brings": the module is looked up in a fixed table (internal/modules/known.go), so another module that brings the effect is never the one named |
-| 64 | out = append([]lang.Mistake{{Text: "this susynth has no modules added, and effects and samples come from modules: add " + | wording | names the known modules to add, sonicpi among them |
+| 35 | out = append(out, lang.Mistake{Line: line, Text: name + " is not found: it is an effect the " + k.Name + | wording | "it is an effect the sonicpi module brings": the module is looked up in a fixed table (internal/modules/known.go), so another module that brings the effect is never the one named |
+| 69 | out = append([]lang.Mistake{{Text: "this susynth has no modules added, and effects and samples come from modules: add " + | wording | names the known modules to add, sonicpi among them |
 
 ### internal/live/samples.go
 
@@ -291,7 +294,7 @@ Each entry is both kinds. Its name and its example are **typed**. Its group, "Bu
 
 | Line | The words | Kind | Which |
 |---|---|---|---|
-| 82 | setLink:        {"Link", "keep time with Ableton Live, Bitwig, Sonic Pi and other Link programs on your network: Glicol plays at … | another matter | Link |
+| 82 | setLink:        {"Link", "keep time with Ableton Live, Bitwig, Sonic Pi and other Link programs on your network: {Lang} plays at … | another matter | Link |
 
 ### kit/README.md
 
