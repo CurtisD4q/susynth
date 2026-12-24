@@ -24,6 +24,15 @@ var language lang.Reader = glicol.Lang
 // language: its lines, its parts and the song its comments make.
 func songOf(code string) *songmodel.Set { return songmodel.For(language, code) }
 
+// exampleOf is the language's own code for a kind of thing
+// (lang.Exampler's kinds), about name; "" in a language that has none.
+func exampleOf(kind, name string) string {
+	if e, ok := lang.As[lang.Exampler](language); ok {
+		return e.Example(kind, name)
+	}
+	return ""
+}
+
 // mark is what a comment starts with in the sets' language.
 func mark() string { return language.Describe().CommentMark }
 

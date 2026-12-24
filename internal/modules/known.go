@@ -10,6 +10,7 @@ type Known struct {
 	Name       string
 	Kind       string
 	Effects    []string // the effects it brings, sorted
+	Samples    []string // the samples it brings, sorted
 	Extensions []string // the file endings of the language it brings
 	Source     string
 }
@@ -18,7 +19,8 @@ type Known struct {
 var known = []Known{
 	{
 		Name: "glicol", Kind: KindLanguage, Extensions: []string{".glicol"},
-		Source: "https://github.com/CurtisD4q/susynth-glicol-module",
+		Samples: []string{"808bd", "808ch", "808clap", "808ht", "808lt", "808oh", "808sd", "bass3", "bin", "blip", "boip", "bong", "bpblart", "can", "casiohigh", "casiolow", "casionoise", "cb", "closedhh", "clubkick", "crash", "echo", "fat808sub", "giveit", "glass", "guitar", "hit1", "hit2", "hit3", "industrial", "junglesine", "kick1", "kick2", "latibro", "moog", "openhh", "pad", "perc1", "perc2", "pluck", "ride", "rm", "sax", "sid", "snare1", "snare2", "stab", "talk1", "talk2", "tink", "tok", "ufo", "whoosh", "wind"},
+		Source:  "https://github.com/CurtisD4q/susynth-glicol-module",
 	},
 	{
 		Name: "sonicpi", Kind: KindEffects,
@@ -31,6 +33,16 @@ var known = []Known{
 func BringsEffect(name string) (Known, bool) {
 	for _, k := range known {
 		if slices.Contains(k.Effects, name) {
+			return k, true
+		}
+	}
+	return Known{}, false
+}
+
+// BringsSample is the known module that brings the sample called name.
+func BringsSample(name string) (Known, bool) {
+	for _, k := range known {
+		if slices.Contains(k.Samples, name) {
 			return k, true
 		}
 	}

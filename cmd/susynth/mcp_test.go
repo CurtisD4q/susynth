@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/CurtisD4q/susynth/internal/fxtest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,7 +17,7 @@ func TestMain(m *testing.M) {
 		main()
 		return
 	}
-	os.Exit(m.Run())
+	os.Exit(fxtest.Run(m)) // with the Sonic Pi module's effects, as a susynth with it added has
 }
 
 // An agent makes a song with the tools alone, and cannot leave its folder.
@@ -28,6 +29,11 @@ func TestAnAgentsTools(t *testing.T) {
 	t.Setenv("SUSYNTH_IS_PROGRAM", "1")
 	home := t.TempDir()
 	t.Setenv("XDG_DATA_HOME", home)
+	// the program run here has the modules a set is written with, as a
+	// person who has added them has
+	if err := fxtest.Install(filepath.Join(home, "susynth", "modules")); err != nil {
+		t.Fatal(err)
+	}
 	dir := filepath.Join(home, "songs")
 	d, err := openSongs(dir, self)
 	if err != nil {

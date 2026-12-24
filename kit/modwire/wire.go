@@ -21,6 +21,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/score"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // Wire is the form of the questions and answers here. A reader says the
@@ -50,6 +51,7 @@ const (
 	AskForSite           = "for-site"           // lang.SiteWriter.ForSite
 	AskVaries            = "varies"             // lang.Varier.Varies
 	AskVary              = "vary"               // lang.Varier.Vary
+	AskExample           = "example"            // lang.Exampler.Example: its kind in label, its name in name
 
 	AskGrid            = "grid"              // lang.Stepper.Grid
 	AskGridDoubled     = "grid-doubled"      // lang.Stepper.GridDoubled
@@ -90,6 +92,7 @@ const (
 	CanFXNames = "fx-names" // lang.FXNamer
 	CanSite    = "site"     // lang.SiteWriter: site and for-site
 	CanVary    = "vary"     // lang.Varier: varies and vary
+	CanExample = "example"  // lang.Exampler
 
 	CanSteps = "steps" // lang.Stepper: grid and the three of a grid
 	CanNotes = "notes" // lang.NoteWriter: type-notes to chords-code
@@ -103,12 +106,17 @@ const (
 // Reply reads them: a set's code in Code, a part's name in Part, any
 // other name in Name, a line and a column in Line and Col, and so on.
 type Question struct {
-	Ask   string      `json:"ask"`
-	Code  string      `json:"code,omitempty"`  // a set; for fit-in, the preset; for take-notes, the take
-	Part  string      `json:"part,omitempty"`  // a part's name
-	Notes *score.Part `json:"notes,omitempty"` // write-part
-	Name  string      `json:"name,omitempty"`  // a sample, an instrument, a new part, the base of a free name
-	Drums bool        `json:"drums,omitempty"` // instrument-example
+	Ask string `json:"ask"`
+	// Effects are the effects the program has to name, its own and those
+	// its modules bring, where it has said (songmodel.EffectNames): a
+	// reader that tells an effect from a plug-in by its name reads with
+	// them, as it would compiled into the program.
+	Effects []string    `json:"effects,omitempty"`
+	Code    string      `json:"code,omitempty"`  // a set; for fit-in, the preset; for take-notes, the take
+	Part    string      `json:"part,omitempty"`  // a part's name
+	Notes   *score.Part `json:"notes,omitempty"` // write-part
+	Name    string      `json:"name,omitempty"`  // a sample, an instrument, a new part, the base of a free name
+	Drums   bool        `json:"drums,omitempty"` // instrument-example
 
 	Line   int             `json:"line,omitempty"`
 	Col    int             `json:"col,omitempty"`
@@ -172,6 +180,10 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	if err := json.Unmarshal(q, &ask); err != nil {
 		return fail("the question is not read: " + err.Error())
 	}
+	if ask.Effects != nil {
+		names := ask.Effects
+		songmodel.EffectNames = func() []string { return names }
+	}
 	checker, checks := r.(lang.Checker)
 	writer, writes := r.(lang.PartWriter)
 	catalog, shows := r.(lang.Catalog)
@@ -184,6 +196,7 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	keeper, keeps := r.(lang.TakeKeeper)
 	mover, moves := r.(lang.PartMover)
 	solo, solos := r.(lang.Soloist)
+	exampler, examples := r.(lang.Exampler)
 	var a Answer
 	switch {
 	case ask.Ask == AskDescribe:
@@ -199,7 +212,7 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 			can string
 			has bool
 		}{{CanCatalog, shows}, {CanShelf, shelves}, {CanFXNames, namesFX}, {CanSite, sites}, {CanVary, varies},
-			{CanSteps, steps}, {CanNotes, writesNotes}, {CanTakes, keeps}, {CanParts, moves}, {CanSolo, solos}} {
+			{CanSteps, steps}, {CanNotes, writesNotes}, {CanTakes, keeps}, {CanParts, moves}, {CanSolo, solos}, {CanExample, examples}} {
 			if c.has {
 				a.Can = append(a.Can, c.can)
 			}
@@ -329,6 +342,8 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 		a.Text = solo.Only(ask.Code, ask.N)
 	case ask.Ask == AskOnlyOf && solos:
 		a.Text, a.Yes = solo.OnlyOf(ask.Code, ask.N, ask.Names)
+	case ask.Ask == AskExample && examples:
+		a.Text = exampler.Example(ask.Label, ask.Name)
 	default:
 		return fail("this reader does not answer " + fmt.Sprintf("%q", ask.Ask))
 	}

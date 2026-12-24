@@ -33,7 +33,19 @@ assertion: a module's abilities are found only that way. An ability is given a s
 `Rewrite.Edits` gives a change as them. What a feature needs from a language
 that no ability gives yet is a new method on one, or a new ability, with Glicol's answer in
 `internal/glicol/aslang.go` and, where a test needs a second language, the toy language's in
-`kit/lang/langtest`. A pane or command says so when a language has no such ability.
+`kit/lang/langtest`. A pane or command says so when a language has no such ability. Nor does a pane or a
+command hold a line of a language's code to show as an example: it asks the language for one
+(`lang.Exampler`; `a.example(kind, name)`, `exampleOf(kind, name)`), and shows none where the
+language gives none.
+
+susynth holds no effect that changes sound. The effects a set is written with (`// keys through
+reverb`) are the Sonic Pi module's, in `CurtisD4q/susynth-sonicpi-module`, and run in that module's
+helper program; the engine takes them from a source (`kit/fx`, `internal/engine/effects.go`). Do not
+add an effect's code here. A test that plays a set through an effect gets the module's helper from
+`internal/fxtest` (its package's `TestMain` calls `fxtest.Main`), which builds it from the module's
+source at the commit pinned there, against the kit in this tree. Glicol's samples (`sp \808bd`)
+are not here either: they are the Glicol module's (`CurtisD4q/susynth-glicol-module`), and
+`fxtest.Main` gives a package's tests those too. `internal/modtest` is where the pinned commits are.
 
 `kit/` is public: a language in a repository of its own imports it and is built into a module
 (`kit/README.md`). The song model (`kit/songmodel`) is part of it: what it gives a language

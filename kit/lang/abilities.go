@@ -206,6 +206,38 @@ type Soloist interface {
 	OnlyOf(code string, i int, mine []string) (string, bool)
 }
 
+// Exampler is a language that has lines of its own code for the places
+// where the program explains itself: a pane that has nothing to show yet,
+// what is said when a line is missing, the guide. What is shown there is
+// the language's, so that the program holds no line of any language.
+type Exampler interface {
+	// Example is the language's code for a kind of thing (the Example
+	// kinds below), about name where the kind takes one. "" where it has
+	// none: the program then explains without an example.
+	Example(kind, name string) string
+}
+
+// The kinds of example a program asks an Exampler for.
+const (
+	// ExamplePart is one line that makes a part that is heard.
+	ExamplePart = "part"
+	// ExampleSample is one line that plays the sample called name.
+	ExampleSample = "sample"
+	// ExampleSampleWord is how the code names the sample called name.
+	ExampleSampleWord = "sample-word"
+	// ExampleSlices is one line whose notes each play a slice of the
+	// sample called name.
+	ExampleSlices = "slices"
+	// ExampleGuideSet is, for the guide to making a song, the parts that
+	// come under a set's comments (a kick that plays the sample 808bd,
+	// and a bass), and a line or two on how to read them. Its lines are
+	// set in by two spaces, as the guide's are.
+	ExampleGuideSet = "guide-set"
+	// ExampleGuideTraps is, for the guide, what trips people up that is
+	// the language's own: items that begin "  - ", as the guide's do.
+	ExampleGuideTraps = "guide-traps"
+)
+
 // Abler is a language whose abilities are not all the one value: a
 // language that is a module is a Reader, and answers each ability its
 // module has with a value of its own. Abilities are those values.

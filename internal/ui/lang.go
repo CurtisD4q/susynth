@@ -67,6 +67,17 @@ func (a *App) partMover() (songmodel.PartMover, bool) {
 	return s, ok
 }
 
+// example is the language's own code for a kind of thing (lang.Exampler's
+// kinds), about name; "" in a language that has none to show. No line of
+// a language is written in the editor's panes: what one shows comes from
+// here.
+func (a *App) example(kind, name string) string {
+	if e, ok := lang.As[lang.Exampler](a.language()); ok {
+		return e.Example(kind, name)
+	}
+	return ""
+}
+
 // cannot says that the set's language has no way to do what was asked.
 func (a *App) cannot(what string) {
 	a.say(a.language().Describe().Name+" has no way to "+what, true)
