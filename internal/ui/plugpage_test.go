@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/songstate"
+	"github.com/CurtisD4q/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/songstate"
 )
 
 // fakePlugs is the plug-ins for pictures and key tests: three in the set

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/lang"
 )
 
 var glicolShelf = Shelf{Ext: ".glicol", Mark: "//"}

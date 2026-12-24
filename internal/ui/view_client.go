@@ -9,7 +9,7 @@ import (
 	"time"
 
 	mint "github.com/CurtisD4q/min-kit"
-	"github.com/susynth/susynth/internal/config"
+	"github.com/CurtisD4q/susynth/internal/config"
 )
 
 // View runs `susynth view PAGE`: page in a window of its own, from the

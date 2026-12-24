@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth/internal/audio"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/audio"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // soak plays a set live for a while, as the editor would, and reports how

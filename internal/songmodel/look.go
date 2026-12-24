@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // A part's look is everything the set says of one part, gathered for a

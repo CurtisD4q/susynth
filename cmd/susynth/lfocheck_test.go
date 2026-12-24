@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/plugin"
 )
 
 // fakeControls is a plug-in host that has one plug-in ready, with the

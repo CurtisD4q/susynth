@@ -1,11 +1,11 @@
 package ui
 
 import (
-	"github.com/susynth/susynth/internal/glicol"
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/presets"
-	"github.com/susynth/susynth/internal/songmodel"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/presets"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // language is the language of the set the editor has open. It is the one

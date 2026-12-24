@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/glicol"
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/lang/langtest"
-	"github.com/susynth/susynth/internal/modules"
+	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/lang/langtest"
+	"github.com/CurtisD4q/susynth/internal/modules"
 )
 
 // built are the readers the tests run, each built once as a module's
@@ -27,8 +27,8 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	for name, pkg := range map[string]string{
-		"taps":   "github.com/susynth/susynth/internal/modguest/tapsmod",
-		"glicol": "github.com/susynth/susynth/internal/glicol/glicolmod",
+		"taps":   "github.com/CurtisD4q/susynth/internal/modguest/tapsmod",
+		"glicol": "github.com/CurtisD4q/susynth/internal/glicol/glicolmod",
 		"bad":    "./testdata/badmod",
 	} {
 		out := filepath.Join(dir, name+".wasm")

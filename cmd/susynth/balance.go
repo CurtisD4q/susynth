@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/min-base/safefile"
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/engine"
 )
 
 // balance sets each chain's level for the job its name says it has: it

@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/config"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/songstate"
+	"github.com/CurtisD4q/susynth/internal/config"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/songstate"
 )
 
 // stateApp is an app with folders of its own, its bass turned down and

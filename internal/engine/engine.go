@@ -8,7 +8,7 @@ package engine
 import (
 	"context"
 	"errors"
-	"github.com/susynth/susynth/internal/loudness"
+	"github.com/CurtisD4q/susynth/internal/loudness"
 	"maps"
 	"math"
 	"slices"
@@ -18,11 +18,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/susynth/susynth/internal/fpu"
-	"github.com/susynth/susynth/internal/journal"
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/rt"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/fpu"
+	"github.com/CurtisD4q/susynth/internal/journal"
+	"github.com/CurtisD4q/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/rt"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 const (

@@ -30,8 +30,8 @@ import (
 	"sync/atomic"
 	"unsafe"
 
+	"github.com/CurtisD4q/susynth/internal/plugin"
 	"github.com/ebitengine/purego"
-	"github.com/susynth/susynth/internal/plugin"
 )
 
 type clapVersion struct{ major, minor, revision uint32 }

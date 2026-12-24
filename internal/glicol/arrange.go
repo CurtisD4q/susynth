@@ -1,6 +1,6 @@
 package glicol
 
-import "github.com/susynth/susynth/internal/songmodel"
+import "github.com/CurtisD4q/susynth/internal/songmodel"
 
 // The arrangement is the song's sections as a grid: a column a section,
 // a row a chain. internal/songmodel writes a change to it into the set's

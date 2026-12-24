@@ -6,7 +6,7 @@
 //	GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o reader.wasm ./the/main/package
 package modguest
 
-import "github.com/susynth/susynth/internal/lang"
+import "github.com/CurtisD4q/susynth/internal/lang"
 
 // served is the reader this module answers with.
 var served lang.Reader

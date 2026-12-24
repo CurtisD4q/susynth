@@ -11,8 +11,8 @@ import (
 	mint "github.com/CurtisD4q/min-kit"
 	"github.com/CurtisD4q/min-kit/theme"
 
-	"github.com/susynth/susynth/internal/audio"
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/audio"
+	"github.com/CurtisD4q/susynth/internal/engine"
 )
 
 // susynth as a Mint program.

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // DrumChannel is MIDI channel 10 (zero-based 9), General MIDI percussion.

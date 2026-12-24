@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/config"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/songpack"
-	"github.com/susynth/susynth/internal/songstate"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/config"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/songpack"
+	"github.com/CurtisD4q/susynth/internal/songstate"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 const packedSet = "// bpm 100\n// lead plays Surge XT\n// keys plays sfz piano\n// record \\take 4 beats\n" +

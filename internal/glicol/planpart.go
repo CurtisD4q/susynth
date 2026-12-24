@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth/internal/plan"
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/plan"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // A set built a part at a time: AddPart writes one part of a plan into a

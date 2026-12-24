@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/plughost"
 )
 
 func TestAStateFileComesBackAsItWasWritten(t *testing.T) {

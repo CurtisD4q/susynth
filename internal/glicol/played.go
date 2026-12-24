@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // What is played by hand can be written into the set as notes: a take.

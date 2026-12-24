@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // song is eight bars at 60 bpm, so a beat is a second and ten measurements.

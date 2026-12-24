@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/glicol"
-	"github.com/susynth/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/lang"
 )
 
 // cache is where the compiled engine is kept between the tests.

@@ -17,9 +17,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/templates"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/templates"
 )
 
 // The sound of every set the program carries is written down, in

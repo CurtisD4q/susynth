@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // events prints what a set does as it plays (live.Events): the whole

@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth/internal/score"
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // CommentMark starts a comment in Glicol: what a set's sound file lines

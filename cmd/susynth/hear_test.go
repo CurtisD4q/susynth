@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/glicol"
-	"github.com/susynth/susynth/internal/hear"
+	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/hear"
 )
 
 // A set is heard with its clash, on the line that has the notes, in the

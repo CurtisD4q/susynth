@@ -4,8 +4,8 @@ import (
 	"math"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/link"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/link"
 )
 
 // Session is a Link session as the sequencer needs it (a *link.Link).

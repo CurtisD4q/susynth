@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicol"
 )
 
 // Every line the mixing guide gives is one that a set takes.

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicol"
 )
 
 func typeLine(a *App, text string) {

@@ -10,8 +10,8 @@ import (
 
 	"github.com/CurtisD4q/min-tools/action"
 	"github.com/CurtisD4q/min-tools/helper"
-	"github.com/susynth/susynth/internal/plugin/clap"
-	"github.com/susynth/susynth/internal/plugin/vst3"
+	"github.com/CurtisD4q/susynth/internal/plugin/clap"
+	"github.com/CurtisD4q/susynth/internal/plugin/vst3"
 )
 
 // HostConfig says how to run the plug-in host and what to tell susynth.

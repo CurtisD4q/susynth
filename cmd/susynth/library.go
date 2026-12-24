@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/soundfile"
 )
 
 // libraryCmd is `susynth library [unused [-w] [FOLDER...]]`: the

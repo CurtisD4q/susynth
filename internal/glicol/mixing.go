@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/susynth/susynth/internal/songmodel"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // Effects that do not belong to one chain, and sounds that steer another

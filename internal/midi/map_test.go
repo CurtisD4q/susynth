@@ -3,7 +3,7 @@ package midi
 import (
 	"testing"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // A note on a sampled instrument (use_synth :sfz) goes out as its note:

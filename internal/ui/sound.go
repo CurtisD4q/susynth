@@ -11,11 +11,11 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/songmodel"
-	"github.com/susynth/susynth/internal/songstate"
-	"github.com/susynth/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/songstate"
+	"github.com/CurtisD4q/susynth/internal/soundfile"
 )
 
 // The set's sound file (song.glicol has song.sound): its lines join the

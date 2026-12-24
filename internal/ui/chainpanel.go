@@ -7,11 +7,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/instruments"
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/score"
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/instruments"
+	"github.com/CurtisD4q/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // The chain panel is everything about one chain in the pane beside the

@@ -20,16 +20,16 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/hear"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/loudness"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/songstate"
-	"github.com/susynth/susynth/internal/soundfile"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/hear"
+	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/loudness"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/songstate"
+	"github.com/CurtisD4q/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/internal/synth"
 
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // heard is a set, or one section of it, as it was measured.

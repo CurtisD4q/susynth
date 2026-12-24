@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	txt "github.com/CurtisD4q/min-base/text"
-	"github.com/susynth/susynth/internal/presets"
+	"github.com/CurtisD4q/susynth/internal/presets"
 )
 
 // The Sounds page's two groups of presets: those that come with the

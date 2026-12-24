@@ -5,8 +5,8 @@ package main
 import (
 	"strings"
 
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/modguest"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/modguest"
 )
 
 type bad struct{}

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicol"
 )
 
 // ] in the chain panel's own window goes to the next chain, whatever the

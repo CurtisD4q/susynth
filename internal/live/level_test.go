@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/glicol"
 )
 
 // What a set says of one note (how hard, how long) goes with that note

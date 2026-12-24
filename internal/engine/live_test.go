@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 func render(e *Engine, seconds float64) []float32 {

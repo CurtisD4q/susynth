@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // PPQ is ticks per quarter note; one cycle is four beats.

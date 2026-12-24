@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/internal/soundfile"
 )
 
 // o gives the control under the cursor an lfo line, in the set when the

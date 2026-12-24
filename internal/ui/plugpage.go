@@ -11,9 +11,9 @@ import (
 	txt "github.com/CurtisD4q/min-base/text"
 	mint "github.com/CurtisD4q/min-kit"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/plughost"
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/plugin"
 )
 
 // The Plug-ins page is everything about third-party instruments in one

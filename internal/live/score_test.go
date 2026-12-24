@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/engine"
 )
 
 // A song's chords, patterns and arpeggio play from each section's bar, on

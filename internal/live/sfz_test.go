@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/synth/sfztest"
+	"github.com/CurtisD4q/susynth/internal/synth/sfztest"
 )
 
 // A chain that plays an SFZ instrument is heard by its samples, in place

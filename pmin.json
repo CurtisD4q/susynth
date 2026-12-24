@@ -1,6 +1,6 @@
 {
   "name": "susynth",
-  "module": "github.com/susynth/susynth",
+  "module": "github.com/CurtisD4q/susynth",
   "tier": "example",
   "summary": "A terminal instrument for live-coding music in Glicol, built with min-kit",
   "audience": "user",

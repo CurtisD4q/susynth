@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	txt "github.com/CurtisD4q/min-base/text"
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // The arrangement is the song as a grid in the pane beside the code: a

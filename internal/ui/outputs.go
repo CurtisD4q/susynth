@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth/internal/audio"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/link"
-	"github.com/susynth/susynth/internal/midi"
-	"github.com/susynth/susynth/internal/osc"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/audio"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/link"
+	"github.com/CurtisD4q/susynth/internal/midi"
+	"github.com/CurtisD4q/susynth/internal/osc"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/plughost"
 )
 
 type engineOutput = engine.Output

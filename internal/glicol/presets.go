@@ -5,8 +5,8 @@ import (
 	"io/fs"
 	"strings"
 
-	"github.com/susynth/susynth/internal/presets"
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/presets"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // The presets that come with Glicol: each a file of plain Glicol, whose

@@ -9,8 +9,8 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/roll"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/roll"
 )
 
 // rollCmd lets chance choose some of what a plan leaves open.

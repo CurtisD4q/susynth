@@ -7,7 +7,7 @@ import (
 
 	mint "github.com/CurtisD4q/min-kit"
 	"github.com/CurtisD4q/min-kit/term"
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/engine"
 )
 
 const mouseW, mouseH = 120, 34

@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // A set's lfo lines (glicol.LFOs) have plug-ins' controls move by

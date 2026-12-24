@@ -3,8 +3,8 @@ package live
 import (
 	"testing"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/synth/sfztest"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/synth/sfztest"
 )
 
 // A note that comes in by MIDI plays the chain the set says plays them, on

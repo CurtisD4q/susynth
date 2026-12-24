@@ -3,8 +3,8 @@ package live
 import (
 	"fmt"
 
-	"github.com/susynth/susynth/internal/runner"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // WithJS runs the JavaScript that code written for glicol.org carries

@@ -10,7 +10,7 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // Config is saved as config.json in the config dir.

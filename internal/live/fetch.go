@@ -15,9 +15,9 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/min-base/safefile"
-	"github.com/susynth/susynth/internal/paths"
-	"github.com/susynth/susynth/internal/runner"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // A set written for glicol.org can ask for a sample from the web:

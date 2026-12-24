@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/plan"
-	"github.com/susynth/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/plan"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // Every sample the dictionary's sounds play comes with the program.

@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // Check holds a language's Reader to what the program needs of it, on each

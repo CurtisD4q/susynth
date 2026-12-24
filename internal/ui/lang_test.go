@@ -1,13 +1,13 @@
 package ui
 
 import (
-	"github.com/susynth/susynth/internal/presets"
+	"github.com/CurtisD4q/susynth/internal/presets"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/lang/langtest"
+	"github.com/CurtisD4q/susynth/internal/lang/langtest"
 )
 
 // The panes that name no language work on a set in another one: the

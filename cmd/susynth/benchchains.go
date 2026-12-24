@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/glicol"
-	"github.com/susynth/susynth/internal/glicolvm"
-	"github.com/susynth/susynth/internal/live"
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicolvm"
+	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // bench -chains says how many chains Glicol can play at once on this

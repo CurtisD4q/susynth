@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/plugin"
 )
 
 // Format is CLAP as a plugin.Format.

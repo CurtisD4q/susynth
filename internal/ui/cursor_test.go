@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	mint "github.com/CurtisD4q/min-kit"
-	"github.com/susynth/susynth/internal/presets"
+	"github.com/CurtisD4q/susynth/internal/presets"
 )
 
 // Sounds, Settings and Perform are screens with one pane. These draw them

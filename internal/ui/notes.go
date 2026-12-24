@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/susynth/susynth/internal/music"
+	"github.com/CurtisD4q/susynth/internal/music"
 )
 
 // askChord (Alt+y) asks for a chord, chords or a scale to write.

@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // A set says its tempo and its time signature in comments, where its

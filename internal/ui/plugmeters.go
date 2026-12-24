@@ -4,7 +4,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/susynth/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/plughost"
 )
 
 // What a plug-in's face shows of the sound as it plays: the level going

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // Controller is a MIDI controller whose controls are known by name: what

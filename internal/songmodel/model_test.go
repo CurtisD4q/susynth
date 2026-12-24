@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // A set in a language that is not Glicol has the same song: its comments

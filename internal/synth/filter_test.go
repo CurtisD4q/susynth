@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/susynth/susynth/internal/audiotest"
+	"github.com/CurtisD4q/susynth/internal/audiotest"
 )
 
 const fsr = 48000.0

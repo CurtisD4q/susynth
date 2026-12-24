@@ -3,7 +3,7 @@ package export
 import (
 	"testing"
 
-	"github.com/susynth/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/plughost"
 )
 
 func TestPluginReport(t *testing.T) {

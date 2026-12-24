@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"github.com/susynth/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/live"
 	"os"
 	"path/filepath"
 	"strings"

@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // OldPrefix starts the names of a set's chains while another set is mixed

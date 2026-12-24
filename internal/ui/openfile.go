@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/CurtisD4q/min-base/values"
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // ^O and ^S take a set's name (in the sets folder) or a path to a .glicol

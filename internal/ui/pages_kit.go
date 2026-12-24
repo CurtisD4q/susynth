@@ -8,7 +8,7 @@ import (
 	txt "github.com/CurtisD4q/min-base/text"
 	mint "github.com/CurtisD4q/min-kit"
 
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // The pages other than Play, made of Mint's own rows: tables for the sets,

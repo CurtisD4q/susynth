@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/osc"
+	"github.com/CurtisD4q/susynth/internal/osc"
 )
 
 // send puts its words into one OSC message, numbers as numbers, and the

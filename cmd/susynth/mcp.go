@@ -18,8 +18,8 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
-	"github.com/susynth/susynth/internal/mcp"
-	"github.com/susynth/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/mcp"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // mcpRead is what an agent is told before it calls anything.

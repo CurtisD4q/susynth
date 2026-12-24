@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/susynth/susynth/internal/lang"
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // Samples can come from the room and be fitted to the tempo, by comments:

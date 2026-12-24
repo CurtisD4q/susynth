@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/engine"
 )
 
 // Devices lists raw MIDI device nodes found on this machine (Linux ALSA

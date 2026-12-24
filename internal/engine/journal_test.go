@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/journal"
+	"github.com/CurtisD4q/susynth/internal/journal"
 )
 
 func TestLiveMovesGoInTheJournal(t *testing.T) {

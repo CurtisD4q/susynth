@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/plugin/clap"
-	"github.com/susynth/susynth/internal/plugin/vst3"
+	"github.com/CurtisD4q/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/plugin/clap"
+	"github.com/CurtisD4q/susynth/internal/plugin/vst3"
 )
 
 func testSession(t *testing.T, cfg SessionConfig) (*Session, func() []string) {

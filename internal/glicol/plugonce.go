@@ -3,7 +3,7 @@ package glicol
 import (
 	"cmp"
 	"fmt"
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"regexp"
 	"slices"
 	"strconv"

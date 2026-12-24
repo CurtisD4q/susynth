@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/susynth/susynth/internal/config"
-	"github.com/susynth/susynth/internal/engine"
-	"github.com/susynth/susynth/internal/midi"
+	"github.com/CurtisD4q/susynth/internal/config"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/midi"
 )
 
 // MIDI learn: a knob or fader on a controller is tied to something on

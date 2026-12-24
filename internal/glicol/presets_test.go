@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/presets"
+	"github.com/CurtisD4q/susynth/internal/presets"
 )
 
 // Each preset that comes with Glicol says what it is, is Glicol with no

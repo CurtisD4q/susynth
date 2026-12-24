@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/susynth/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/plugin"
 )
 
 // Panels tuned by hand. A plug-in's face is made from what the plug-in

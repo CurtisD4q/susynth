@@ -3,7 +3,7 @@ package audio
 import (
 	"sync"
 
-	"github.com/susynth/susynth/internal/pcm"
+	"github.com/CurtisD4q/susynth/internal/pcm"
 	"os"
 	"os/exec"
 	"strings"

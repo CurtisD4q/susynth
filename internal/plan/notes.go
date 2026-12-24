@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/susynth/susynth/internal/music"
-	"github.com/susynth/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/internal/music"
+	"github.com/CurtisD4q/susynth/internal/score"
 )
 
 // How hard a step is played, by how it is written.

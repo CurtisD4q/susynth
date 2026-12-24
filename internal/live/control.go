@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/susynth/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/engine"
 
-	"github.com/susynth/susynth/internal/plugin"
-	"github.com/susynth/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 )
 
 // useControl takes in what code says of Link (// bpm link, // link bpm)
