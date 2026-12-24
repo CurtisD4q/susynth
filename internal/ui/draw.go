@@ -51,10 +51,8 @@ func (a *App) drawEditor(f *frame, x, y, w, h int) (int, int) {
 	if maxErr > 8 {
 		maxErr = 8
 	}
-	errN := len(a.errs)
-	if errN > maxErr {
-		errN = maxErr
-	}
+	errRows := refusalRows(a.errs, w-2, maxErr, h/2)
+	errN := len(errRows)
 	textH := h - errN // rows 1 to h: the frame's row 0 is not shown
 	if textH < 1 {
 		textH = 1
@@ -114,14 +112,13 @@ func (a *App) drawEditor(f *frame, x, y, w, h int) (int, int) {
 		}
 	}
 	// error rows: red, never a dialog
-	for i := 0; i < errN; i++ {
-		e := a.errs[len(a.errs)-errN+i]
+	for i, row := range errRows {
 		yy := y + h - errN + 1 + i
 		es := style{fg: th.ErrRow.fg, bg: -1, bold: true}
 		if th.ErrRow.bg >= 0 { // a theme that shaded the row: its colour is the words' now
 			es.fg = th.ErrRow.bg
 		}
-		f.text(x+1, yy, "✗ "+e.String(), es, w-2)
+		f.text(x+1, yy, row, es, w-2)
 	}
 	if a.ed.row < a.ed.top || a.ed.row >= a.ed.top+textH {
 		return -1, -1 // the wheel took the view away from the cursor
@@ -364,4 +361,71 @@ func litStyle(th *Theme) style {
 		return style{fg: th.Lit.bg, bg: -1, bold: true}
 	}
 	return style{fg: th.Lit.fg, bg: -1, bold: true}
+}
+
+// refusalRows are the rows the pane gives to what was refused: the newest
+// of errs, most of them at the most, each on a row of its own as "✗ …".
+// One too long for w cells goes on over further rows, indented, so that
+// the whole of it can be read (what to add, and from where): the newest
+// first to be kept, while they fit in room rows. Where every one fits its
+// row, the rows are what they always were.
+func refusalRows(errs []codeErr, w, most, room int) []string {
+	if w < 8 {
+		w = 8
+	}
+	var rows []string
+	for i := len(errs) - 1; i >= 0 && len(errs)-i <= most; i-- {
+		one := wrapWhole("✗ "+errs[i].String(), w, 2)
+		if len(rows) > 0 && len(rows)+len(one) > room {
+			break
+		}
+		if len(one) > room && room > 0 { // one alone that is longer than the room: its start
+			one = one[:room]
+		}
+		rows = append(one, rows...)
+	}
+	return rows
+}
+
+// wrapWhole breaks s at spaces into rows of w cells, each row after the
+// first set in by indent, and leaves nothing out: a word longer than a
+// row is broken where the row ends.
+func wrapWhole(s string, w, indent int) []string {
+	var rows []string
+	cur := []rune{}
+	room := func() int {
+		if len(rows) == 0 {
+			return w
+		}
+		return w - indent
+	}
+	flush := func() {
+		if len(rows) > 0 {
+			cur = append([]rune(strings.Repeat(" ", indent)), cur...)
+		}
+		rows = append(rows, string(cur))
+		cur = cur[:0:0]
+	}
+	for _, word := range strings.Fields(s) {
+		r := []rune(word)
+		if len(cur) > 0 && len(cur)+1+len(r) > room() {
+			flush()
+		}
+		for len(r) > room() { // longer than a row: broken at its end
+			if len(cur) > 0 {
+				flush()
+			}
+			cur = append(cur, r[:room()]...)
+			r = r[room():]
+			flush()
+		}
+		if len(cur) > 0 {
+			cur = append(cur, ' ')
+		}
+		cur = append(cur, r...)
+	}
+	if len(cur) > 0 {
+		flush()
+	}
+	return rows
 }
