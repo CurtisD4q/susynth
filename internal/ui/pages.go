@@ -211,7 +211,7 @@ func (a *App) sounds() []soundItem {
 		out = append(out, soundItem{name: name, group: "Samples", desc: sampleDesc(name), example: cat.SampleExample(name)})
 	}
 	for _, p := range synth.SampleAliases() {
-		out = append(out, soundItem{name: p[0], group: "Aliases", desc: "\\" + p[0] + " is not one of Glicol's samples: \\" + p[1] + " plays", example: cat.AliasExample(p[0])})
+		out = append(out, soundItem{name: p[0], group: "Aliases", desc: "\\" + p[0] + " is not one of the samples: \\" + p[1] + " plays", example: cat.AliasExample(p[0])})
 	}
 	for _, in := range instruments.Catalogue {
 		desc := in.Title + ": " + in.About
@@ -259,39 +259,80 @@ func (a *App) sounds() []soundItem {
 // sampleDesc says how long a sample is.
 func sampleDesc(name string) string {
 	if secs, ok := synth.SampleSeconds(name); ok {
-		return fmt.Sprintf("Glicol's sample, %.2fs", secs)
+		return fmt.Sprintf("a module's sample, %.2fs", secs)
 	}
-	return "Glicol's sample"
+	return "a module's sample"
 }
 
-// soundGroups orders the Sounds page's drop-downs.
-var soundGroups = []struct{ name, blurb string }{
-	{groupPresets, "whole sounds ready to play: basses, leads, pads, keys and drums, each a few lines of Glicol to put in your set and change"},
-	{groupOwnPresets, "sounds you saved: Alt+Z in the code saves the cursor's chain, with the chains it uses · x deletes one"},
-	{"Oscillators", "the sound itself: a wave at a pitch in Hz"},
-	{"Sequences", "notes in time: a seq plays one bar of steps"},
-	{"Synths", "after a seq: a note for each step"},
-	{"Drums", "after a seq: a drum for each step"},
-	{"Effects", "after a sound: filters, reverb, delays, envelopes (reverb, expr and psynth play here, though Glicol 0.13.4 itself fails on them)"},
-	{"Mixing", "levels, stereo, and chains that move other chains"},
-	{"Built-in effects", "susynth's effects, for what Glicol has no node for, put on a chain by a comment: // CHAIN through EFFECT option value … (times in beats, frequencies in Hz)"},
-	{"Buses and ducking", "effects chains share, and chains turned down as others play, by comments"},
-	{"Samples", "Glicol's own samples, the ones glicol.org loads, played with sp \\name after a seq"},
-	{"Aliases", "names that code asks for and Glicol's set lacks, each playing the sample it means (\\808hh plays \\808ch); a bank of the same name in your samples folder plays instead"},
-	{"Instruments", "free sampled instruments for the built-in player: // keys plays sfz NAME · susynth instruments install NAME fetches one · and the built-in singer: // lead plays voice ah oo"},
-	{"Plug-ins", "CLAP and VST3 plug-ins on this computer: // lead plays NAME, or // lead through NAME for an effect · the Plug-ins page has their controls"},
+// A soundGroup is one of the Sounds page's drop-downs, and the line about it.
+type soundGroup struct{ name, blurb string }
+
+// The program's own groups, in the language's words (helpWords): the ones
+// before the language's groups, and the ones after.
+var soundGroupsFirst = []soundGroup{
+	{groupPresets, "whole sounds ready to play: basses, leads, pads, keys and drums, each a few lines of {Lang} to put in your set and change"},
+	{groupOwnPresets, "sounds you saved: Alt+Z in the code saves the cursor's {part}, with the {parts} it uses · x deletes one"},
+}
+
+var soundGroupsLast = []soundGroup{
+	{"Built-in effects", "the effects the modules you have added bring, put on a {part} by a comment: {//} {PART} through EFFECT option value … (times in beats, frequencies in Hz)"},
+	{"Buses and ducking", "effects {parts} share, and {parts} turned down as others play, by comments"},
+	{"Samples", "the samples the modules you have added bring, each played by its name"},
+	{"Aliases", "names that code asks for and the samples lack, each playing the sample it means (\\808hh plays \\808ch); a bank of the same name in your samples folder plays instead"},
+	{"Instruments", "free sampled instruments for the built-in player: {//} keys plays sfz NAME · susynth instruments install NAME fetches one · and the built-in singer: {//} lead plays voice ah oo"},
+	{"Plug-ins", "CLAP and VST3 plug-ins on this computer: {//} lead plays NAME, or {//} lead through NAME for an effect · the Plug-ins page has their controls"},
 	{"Sample banks", "your WAV folders in the samples folder: \\bank, or \\bank_2 for its third file"},
+}
+
+// soundGroups orders the Sounds page's drop-downs for the set's language:
+// the program's first groups, the language's own in the order it gives
+// them (lang.Description.Groups) with any other group its sounds are in,
+// then the program's last groups.
+func (a *App) soundGroups(list []soundItem) []soundGroup {
+	d := a.language().Describe()
+	in := helpWords(d)
+	var out []soundGroup
+	has := func(name string) bool {
+		return slices.ContainsFunc(out, func(g soundGroup) bool { return g.name == name }) ||
+			slices.ContainsFunc(soundGroupsLast, func(g soundGroup) bool { return g.name == name })
+	}
+	for _, g := range soundGroupsFirst {
+		out = append(out, soundGroup{g.name, in.Replace(g.blurb)})
+	}
+	for _, g := range d.Groups {
+		if !has(g.Name) {
+			out = append(out, soundGroup{g.Name, g.About})
+		}
+	}
+	for _, it := range list {
+		if !has(it.group) {
+			out = append(out, soundGroup{name: it.group})
+		}
+	}
+	for _, g := range soundGroupsLast {
+		out = append(out, soundGroup{g.name, in.Replace(g.blurb)})
+	}
+	return out
 }
 
 func groupOf(it soundItem) string { return it.group }
 
-func blurbOf(g string) string {
-	for _, x := range soundGroups {
+func (a *App) blurbOf(g string) string {
+	for _, x := range a.soundGroups(a.sounds()) {
 		if x.name == g {
 			return x.blurb
 		}
 	}
 	return ""
+}
+
+// helpWords puts a language's words into a line of the program's:
+// {part} {parts} {PART} its word for a part, {Lang} its name, {notes} its
+// word for where notes are written, {//} its comment mark, {.ext} its
+// files' ending.
+func helpWords(d lang.Description) *strings.Replacer {
+	return strings.NewReplacer("{parts}", d.PartWord+"s", "{part}", d.PartWord, "{PART}", strings.ToUpper(d.PartWord),
+		"{Lang}", d.Titled(), "{notes}", d.NotesWord, "{//}", d.CommentMark, "{.ext}", d.Extensions[0])
 }
 
 // soundRow is one line of the Sounds page: a group header or a sound.
@@ -307,7 +348,7 @@ type soundRow struct {
 func (a *App) soundRows() []soundRow {
 	list := a.sounds()
 	var out []soundRow
-	for _, g := range soundGroups {
+	for _, g := range a.soundGroups(list) {
 		var items []soundItem
 		for _, it := range list {
 			if groupOf(it) == g.name {
@@ -532,8 +573,7 @@ type helpLine struct {
 func (a *App) helpPage() []helpLine {
 	out := make([]helpLine, 0, len(helpLines)+64)
 	d := a.language().Describe()
-	in := strings.NewReplacer("{parts}", d.PartWord+"s", "{part}", d.PartWord, "{Lang}", d.Titled(),
-		"{notes}", d.NotesWord, "{//}", d.CommentMark, "{.ext}", d.Extensions[0])
+	in := helpWords(d)
 	for _, l := range helpLines {
 		if !l.lang {
 			if l.plain != "" && d.NotesWord == "" {
@@ -650,13 +690,10 @@ var helpLines = []helpLine{
 	{head: true, text: "OTHER SYNTHS, AND MESSAGES IN"},
 	{text: "The notes {Lang}'s {notes}s play can go out too, as they are heard: to a MIDI output (one channel", plain: "The notes the set plays can go out too, as they are heard: to a MIDI output (one channel"},
 	{text: "a track, drums on 10) and to SuperDirt over OSC. Turn the Internal synth off for those alone."},
-	{text: "With OSC in on, another program can move numbers in the code while it plays:"},
-	{key: "/glicol/amp 0.2", text: "sets the first number of ~amp (with ~amp: sig 0.5, the level it gives)"},
-	{key: "/glicol/f/1/0 900", text: "sets number 0 of node 1 of ~f (counted from 0), e.g. lpf's cutoff"},
-	{text: "The number lasts until the code sets that node again. All of this is in Settings."},
+	{text: "All of this is in Settings."},
 	{text: ""},
 	{head: true, text: "HOW IT RUNS"},
-	{text: "Your code runs in Glicol's own engine (Rust, compiled to WebAssembly) inside a sandbox"},
+	{text: "Your code runs in {Lang}'s own engine inside a sandbox"},
 	{text: "with no network or file access: it can make sound and nothing else. Each {part}'s sound"},
 	{text: "goes to its track, and on through the Mixer's master and its limiter."},
 	{text: ""},
@@ -679,7 +716,7 @@ func (a *App) pageInfo() string {
 	case pageRecs:
 		return fmt.Sprintf("%d recorded · %s", len(a.ps.recs), paths.RecordingsDir())
 	case pageSounds:
-		return "presets and Glicol's nodes · Enter plays one · i inserts it · ←→ fold a group"
+		return "presets and " + a.language().Describe().Titled() + "'s own sounds · Enter plays one · i inserts it · ←→ fold a group"
 	case pageSettings:
 		return "saved automatically"
 	case pagePerform:

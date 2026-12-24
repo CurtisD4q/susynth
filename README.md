@@ -244,12 +244,8 @@ susynth modules check sonicpi    # its 40 effects, by name
 ```
 
 After `add`, the folders you cloned can be deleted. `susynth modules remove NAME` takes a
-module away. Adding the Glicol module ends with a line that says susynth "does not play a set
-in a module's language yet": that is about a language's code, which for Glicol is still
-compiled in, and the samples and effects do play.
-
-While a module is missing, `susynth check` and `susynth render` say the same: the set is
-refused, with the sample or effect that was not found and the module to add.
+module away. `susynth check` and `susynth render` both refuse a set whose
+module is missing, and name the module to add.
 
 ### Quick start
 
