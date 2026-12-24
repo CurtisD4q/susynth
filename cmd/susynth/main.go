@@ -218,6 +218,7 @@ func main() {
 	synth.AddSampleSet(moduleSamples)
 	live.NoModules = func() bool { return len(modules.List(modulesDir())) == 0 }
 	live.EffectNotes = moduleEffects.Notes
+	live.BrokenEffects = moduleEffects.Broken
 	songmodel.EffectNames = sync.OnceValue(engine.EffectNames) // asked at every key: found once
 	// the sites the person has said sets may fetch samples from
 	cfg, _ := config.Load()
