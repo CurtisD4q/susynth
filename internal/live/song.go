@@ -58,19 +58,9 @@ type given struct {
 	scored *glicol.Scored
 }
 
-func because(why string) string {
-	if why == "" {
-		return ""
-	}
-	return ": " + why
-}
-
-// variant is the code a section in key, at bpm, has Glicol play: its
-// notes moved, then the set's swing and humanise at that tempo.
+// variant is the code a section in key, at bpm, has Glicol play.
 func (g *given) variant(key int, bpm float64) string {
-	code, _ := glicol.Keyed(g.scored.Code, key)
-	code, _ = glicol.Voiced(glicol.Grooved(code, glicol.GlicolBPM(g.code, bpm)), g.voices, g.buses)
-	return code
+	return glicol.Variant(g.code, g.scored, key, bpm, g.voices, g.buses)
 }
 
 // sectionNow is the name, the key and the tempo of the section that code's song has

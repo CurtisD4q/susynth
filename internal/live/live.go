@@ -820,13 +820,10 @@ func (s *Seq) run(id int, code string) {
 		s.mixCode = code
 		if s.mixFresh { // the first run of the set mixed in: the old set is renamed now
 			s.mixFresh = false
-			rename = map[string]string{}
-			for _, n := range heardOf(s.mixOld) {
-				rename[n] = glicol.OldPrefix + n
-			}
+			rename = glicol.OldNames(heardOf(s.mixOld))
 		}
 		// the old set keeps its own swing: it is in its seqs before the two are one code
-		code = code + "\n\n" + glicol.MixOut(glicol.Grooved(s.mixedOut(), s.tempoWith(s.mixOld, s.link != nil)), code)
+		code = glicol.WithOld(code, s.mixedOut(), s.tempoWith(s.mixOld, s.link != nil))
 	}
 	s.mu.Unlock()
 	// recordings and fitted samples, under the names of their versions
@@ -896,54 +893,12 @@ func (s *Seq) run(id int, code string) {
 			at = before.At
 		}
 	}
-	scored := glicol.ScoreFor(glCode, section, bpmNow, at, before, nextBar)
-	if scored.Code != glCode {
-		if err := s.try(scored.Code, samples, true); err != nil {
-			s.note(Note{Kind: "log", Warn: true, RunID: id, Text: "the chords and patterns could not be given to Glicol, so the set plays as it is written: " + firstLine(err.Error())})
-			scored = &glicol.Scored{Code: glCode}
-		}
-	}
-	keyed := scored.Code
-	if key != 0 {
-		if k, why := glicol.Keyed(keyed, key); why == "" && s.try(k, samples, true) == nil {
-			keyed = k
-		} else {
-			key = 0
-			s.note(Note{Kind: "log", Warn: true, RunID: id, Text: "the section's key could not be given to Glicol, so it plays as written" + because(why)})
-		}
-	}
-	scored.Key = key
-	played := glicol.Grooved(keyed, glicol.GlicolBPM(code, bpmNow))
-	if played != keyed {
-		if err := s.try(played, samples, true); err != nil {
-			s.note(Note{Kind: "log", Warn: true, RunID: id, Text: "the swing and humanise could not be given to Glicol, so the set plays straight: " + firstLine(err.Error())})
-			played = keyed
-		}
-	}
-	// the chains that play the notes that come in by MIDI, on Glicol's own
-	// synths, are given voices for them
-	var voices []string
 	buses := s.feed.liveBuses()
-	if mine := glicol.PlayedByGlicol(code); len(mine) > 0 && buses > 0 {
-		v, skipped := glicol.Voiced(played, mine, buses)
-		for _, name := range mine {
-			if why, no := skipped[name]; no {
-				s.note(Note{Kind: "log", RunID: id, Text: "midi: the notes played are not heard on " + name + ": " + why})
-			} else {
-				voices = append(voices, name)
-			}
-		}
-		if v != played {
-			if err := s.try(v, samples, true); err != nil {
-				s.note(Note{Kind: "log", Warn: true, RunID: id, Text: "midi: Glicol would not take the voices for the notes played, so they are not heard: " + firstLine(err.Error())})
-				voices = nil
-			} else {
-				played = v
-			}
-		}
-	} else if len(mine) > 0 {
-		s.note(Note{Kind: "log", RunID: id, Text: "midi: this Glicol takes no notes played by hand, so they are heard only on chains that play a plug-in or an sfz instrument"})
-	}
+	ready := glicol.Prepare(glicol.Asked{Set: code, Code: glCode, Section: section, Key: key, BPM: bpmNow, At: at, NextBar: nextBar, Before: before, Buses: buses},
+		func(code string) error { return s.try(code, samples, true) },
+		func(text string, warn bool) { s.note(Note{Kind: "log", Warn: warn, RunID: id, Text: text}) })
+	scored, played, voices := ready.Scored, ready.Played, ready.Voices
+	key = scored.Key
 	if link == nil && (says || secBPM > 0 || own) && bpmNow != s.Eng.BPM() {
 		s.Eng.SetBPM(bpmNow)
 	}
