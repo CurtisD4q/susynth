@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // rewriting begins a change to the set as the editor has it. Every command
@@ -11,6 +12,18 @@ import (
 // rewrite.
 func (a *App) rewriting() *songmodel.Rewrite {
 	return songmodel.For(a.language(), strings.Join(a.ed.Lines(), "\n")).Rewrite()
+}
+
+// editsOf is the change a language gave as line edits of set's text, to
+// give to rewrite. Edits that do not fit the set are the language's
+// error: it is said, and there is no change.
+func (a *App) editsOf(set *songmodel.Set, edits []lang.Edit) (*songmodel.Rewrite, bool) {
+	r := set.Rewrite()
+	if err := r.Edit(edits); err != nil {
+		a.say(a.language().Describe().Name+" gave a change that does not fit the set: "+err.Error(), true)
+		return nil, false
+	}
+	return r, true
 }
 
 // change is a change to the set's lines: the song model's Rewrite, or a

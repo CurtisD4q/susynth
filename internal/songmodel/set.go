@@ -93,6 +93,9 @@ type Maker interface {
 	SongSet(code string) *Set
 }
 
+// Text is the set's code: what its language is asked about.
+func (s *Set) Text() string { return strings.Join(s.Lines, "\n") }
+
 // For is the set code makes in the language l.
 func For(l lang.Reader, code string) *Set {
 	if m, ok := l.(Maker); ok {

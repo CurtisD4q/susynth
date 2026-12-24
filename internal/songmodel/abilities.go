@@ -11,14 +11,16 @@ import (
 // ability a language answers or does not, as lang's live-play abilities
 // are. The editor and the commands ask the set's language for one, and a
 // pane or a command that needs it says so when the language has none. An
-// ability is given the Set its language made (For), and a change it makes
-// is a Rewrite of that set.
+// ability is given a set as its text, and a change it makes is given back
+// as line edits (lang.Edit), numbered as that text has its lines: plain
+// data, so that a language in a module can be asked as one compiled in. A
+// change of several things takes each in with Rewrite.Edit.
 
 // Stepper is a language whose parts are written as steps a grid can show
 // and change (Glicol's seq).
 type Stepper interface {
 	// Grid is the steps of the part called name.
-	Grid(s *Set, part string) Grid
+	Grid(code, part string) Grid
 	// GridDoubled are the grid's steps at twice the count, each note where
 	// it was; GridHalved are they at half, when no two notes would meet.
 	GridDoubled(g Grid) []string
@@ -33,20 +35,20 @@ type Stepper interface {
 type NoteWriter interface {
 	// TypeNotes writes notes at a place in the code that takes notes, and
 	// reports whether it is one.
-	TypeNotes(r *Rewrite, line, col int, notes []int) bool
+	TypeNotes(code string, line, col int, notes []int) (edits []lang.Edit, ok bool)
 	// SlideNotes has the notes from from to to of a line slide, or not if
 	// they did, and says which.
-	SlideNotes(r *Rewrite, line, from, to int) (said string, ok bool)
+	SlideNotes(code string, line, from, to int) (edits []lang.Edit, said string, ok bool)
 	// Transpose moves the notes of the lines first to last by semitones,
 	// and gives how many it moved.
-	Transpose(s *Set, first, last, semitones int) (*Rewrite, int, error)
+	Transpose(code string, first, last, semitones int) ([]lang.Edit, int, error)
 	// NoteAt is the note written at a column of a line: the parts that
 	// play it, which of each part's notes it is, from 0, and its text.
-	NoteAt(s *Set, line, col int) (parts []string, index int, text string, ok bool)
+	NoteAt(code string, line, col int) (parts []string, index int, text string, ok bool)
 	// NoteCount is how many notes the part plays in one time round.
-	NoteCount(s *Set, part string) int
+	NoteCount(code, part string) int
 	// FreeName is a name no part of the set has: base, or base and a number.
-	FreeName(s *Set, base string) string
+	FreeName(code, base string) string
 	// ScaleCode and ChordsCode are a new part, called name, that plays a
 	// scale's notes or a run of chords.
 	ScaleCode(name, label string, notes []int) string
@@ -85,12 +87,12 @@ type TakeKeeper interface {
 	TakeNotes(code string) int
 	// KeptTakes are the takes kept for a part, in the order of their
 	// numbers, and the number of the one the part plays now (-1: none).
-	KeptTakes(s *Set, part string) (takes []KeptTake, now int)
-	// AddTake gives the part a new take to play, keeping the one it had,
-	// and gives the take's number.
-	AddTake(s *Set, part, code string, vel []int, lenSteps float64) (*Rewrite, int, error)
+	KeptTakes(code, part string) (takes []KeptTake, now int)
+	// AddTake gives the part a new take to play (take, as TakeCode wrote
+	// it), keeping the one it had, and gives the take's number.
+	AddTake(code, part, take string, vel []int, lenSteps float64) ([]lang.Edit, int, error)
 	// UseTake has the part play take n again.
-	UseTake(s *Set, part string, n int) (*Rewrite, error)
+	UseTake(code, part string, n int) ([]lang.Edit, error)
 }
 
 // PartMover is a language that can take a part out of a set whole, with
@@ -102,7 +104,7 @@ type PartMover interface {
 	// FitIn is preset with its names changed so that none is one into has.
 	FitIn(preset, into string) string
 	// Uses are the other parts the part called name needs.
-	Uses(s *Set, part string) []string
+	Uses(code, part string) []string
 	// Alone is the code that plays the part called name alone, as now
 	// has it, with the rest as before had them, and what it plays with.
 	Alone(now, before, part string) (code string, with []string, ok bool)
@@ -133,12 +135,12 @@ type SetWriter interface {
 type Soloist interface {
 	// Apart reports whether each section sounds by itself as it does in
 	// the song.
-	Apart(s *Set) bool
+	Apart(code string) bool
 	// Only is the set as section i alone; OnlyOf is that with none but
-	// the parts in mine, and false where they cannot be played without
-	// another.
-	Only(s *Set, i int) string
-	OnlyOf(s *Set, i int, mine map[string]bool) (string, bool)
+	// the parts named in mine, and false where they cannot be played
+	// without another.
+	Only(code string, i int) string
+	OnlyOf(code string, i int, mine []string) (string, bool)
 }
 
 // Starter is a language that comes with sets to start from: its

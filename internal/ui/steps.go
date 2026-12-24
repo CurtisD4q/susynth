@@ -291,7 +291,10 @@ func (a *App) stepKey(k key, t engine.TrackView, page bool) {
 		}
 		r := a.rewriting()
 		line, col := g.CellAt(i)
-		said, ok := writer.SlideNotes(r, line, col, col)
+		edits, said, ok := writer.SlideNotes(r.Before().Text(), line, col, col)
+		if ok && r.Edit(edits) != nil {
+			said, ok = a.language().Describe().Name+" gave a change that does not fit the set", false
+		}
 		if !ok {
 			a.say(said, true)
 			return

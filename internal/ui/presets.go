@@ -102,7 +102,7 @@ func (a *App) savePreset(typed string) {
 		a.say("preset: "+err.Error(), true)
 	default:
 		with := ""
-		if n := len(mover.Uses(a.song(), a.presetChain)); n > 0 {
+		if n := len(mover.Uses(a.ed.Text(), a.presetChain)); n > 0 {
 			with = " with the " + txt.Count(n, a.partWord()) + " it uses"
 		}
 		a.say("saved "+a.presetChain+with+" as the preset "+name+" · Alt+z lists your presets · "+shortPath(file), false)

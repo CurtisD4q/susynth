@@ -316,9 +316,13 @@ func (a *App) recStop() {
 	if kind := a.eng.Instrument(chain); kind == "plugin" || kind == "sfz" { // an instrument holds its notes
 		lenSteps = vdLengths[a.vd.length] * float64(takeSteps) / 4
 	}
-	r, take, err := keeper.AddTake(set, chain, seq, vel, lenSteps)
+	edits, take, err := keeper.AddTake(set.Text(), chain, seq, vel, lenSteps)
 	if err != nil {
 		a.say("the take is not written: "+err.Error(), true)
+		return
+	}
+	r, ok := a.editsOf(set, edits)
+	if !ok {
 		return
 	}
 	a.rewrite("", r)
@@ -367,9 +371,13 @@ func (a *App) stepTake(d int) {
 		a.cannot("keep takes")
 		return
 	}
-	r, err := keeper.UseTake(set, chain, takes[at].N)
+	edits, err := keeper.UseTake(set.Text(), chain, takes[at].N)
 	if err != nil {
 		a.say(err.Error(), true)
+		return
+	}
+	r, ok := a.editsOf(set, edits)
+	if !ok {
 		return
 	}
 	a.rewrite("", r)
@@ -399,9 +407,13 @@ func (a *App) useTake(n int) {
 		a.cannot("keep takes")
 		return
 	}
-	r, err := keeper.UseTake(set, chain, n)
+	edits, err := keeper.UseTake(set.Text(), chain, n)
 	if err != nil {
 		a.say(err.Error(), true)
+		return
+	}
+	r, ok := a.editsOf(set, edits)
+	if !ok {
 		return
 	}
 	a.rewrite("", r)

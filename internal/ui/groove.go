@@ -110,7 +110,7 @@ func (a *App) askNote() {
 		return
 	}
 	set := a.songOf(strings.Join(a.ed.Lines(), "\n"))
-	chains, i, note, ok := notes.NoteAt(set, a.ed.row+1, a.ed.col)
+	chains, i, note, ok := notes.NoteAt(set.Text(), a.ed.row+1, a.ed.col)
 	switch {
 	case !ok:
 		a.say("put the cursor on a note of a seq to say how hard it is played and how long it is held", true)
@@ -140,7 +140,7 @@ func (a *App) writeNote(typed string) {
 	set := r.Before()
 	n := 0
 	if notes, ok := a.noteWriter(); ok {
-		n = notes.NoteCount(set, chain)
+		n = notes.NoteCount(set.Text(), chain)
 	}
 	if chain == "" || i >= n {
 		a.say("the note is no longer there", true)

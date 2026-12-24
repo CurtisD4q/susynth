@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/lang/langtest"
 )
@@ -114,5 +115,63 @@ func TestGlicolIsAChecker(t *testing.T) {
 	}
 	if len(c.Mistakes(code)) == 0 || len(c.Aimless(code)) == 0 {
 		t.Errorf("the set's mistakes (%d) and aimless lines (%d) should not be none", len(c.Mistakes(code)), len(c.Aimless(code)))
+	}
+}
+
+// What Glicol changes in a set it gives through the interface as line
+// edits of the text it was given: made of that text, they are the change
+// its own calls make.
+func TestGlicolsChangesAsEdits(t *testing.T) {
+	var l any = Lang
+	notes, keeper := l.(songmodel.NoteWriter), l.(songmodel.TakeKeeper)
+	code := "// bpm 100\n\nlead: seq 60 _ 62 _ >> sawsynth 0.01 0.2 >> mul 0.2\nbass: seq 36 36 >> sawsynth 0.01 0.2\n\n"
+	made := func(what string, edits []lang.Edit, want string) {
+		t.Helper()
+		if got, err := lang.Apply(code, edits); err != nil || got != want || got == code {
+			t.Errorf("%s: its edits %+v give\n%q (%v), and Glicol's own change\n%q", what, edits, got, err, want)
+		}
+	}
+	edits, n, err := notes.Transpose(code, 1, 9, 3)
+	own, _, _ := Parse(code).Transpose(1, 9, 3)
+	if err != nil || n != 4 {
+		t.Fatalf("transposed %d: %v", n, err)
+	}
+	made("transpose", edits, own.Text())
+
+	edits, ok := notes.TypeNotes(code, 3, 12, []int{48, 52})
+	typed := Parse(code).Rewrite()
+	if !ok || !typed.TypeNotes(3, 12, []int{48, 52}) {
+		t.Fatal("notes are not typed into a seq")
+	}
+	made("typed notes", edits, typed.Text())
+	if edits, ok := notes.TypeNotes(code, 1, 2, []int{48}); ok || edits != nil {
+		t.Errorf("notes typed into a comment: %+v", edits)
+	}
+
+	edits, said, ok := notes.SlideNotes(code, 3, 10, 16)
+	slid := Parse(code).Rewrite()
+	if _, did := slid.SlideNotes(3, 10, 16); !ok || !did || said == "" {
+		t.Fatalf("no slide: %q", said)
+	}
+	made("a slide", edits, slid.Text())
+
+	edits, take, err := keeper.AddTake(code, "lead", "seq 64 _ 67 _", []int{90, 70}, 2)
+	added, _, _ := Parse(code).AddTake("lead", "seq 64 _ 67 _", []int{90, 70}, 2)
+	if err != nil || take != 1 {
+		t.Fatalf("take %d: %v", take, err)
+	}
+	made("a take", edits, added.Text())
+	with := added.Text()
+	takes, now := keeper.KeptTakes(with, "lead")
+	if len(takes) != 2 || now != 1 {
+		t.Fatalf("takes kept: %+v, now %d", takes, now)
+	}
+	edits, err = keeper.UseTake(with, "lead", 0)
+	used, _ := Parse(with).UseTake("lead", 0)
+	if got, applyErr := lang.Apply(with, edits); err != nil || applyErr != nil || got != used.Text() || got == with {
+		t.Errorf("the first take again: %q (%v, %v), and Glicol's own %q", got, err, applyErr, used.Text())
+	}
+	if _, err := keeper.UseTake(with, "lead", 9); err == nil {
+		t.Error("a take that is not kept is used")
 	}
 }

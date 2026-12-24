@@ -115,50 +115,54 @@ func asMistakes(ms []Mistake) []lang.Mistake {
 	return out
 }
 
-// own is the Glicol set a song-model set is of.
-func own(s *songmodel.Set) *Set { return Parse(strings.Join(s.Lines, "\n")) }
-
-// ownRewrite is a change to a set as Glicol's own, for what only it writes.
-func ownRewrite(r *songmodel.Rewrite) *Rewrite { return &Rewrite{r, own(r.Before())} }
-
-// neutral gives a change Glicol made as the song model's.
-func neutral(r *Rewrite, err error) (*songmodel.Rewrite, error) {
+// edits gives a change Glicol made as line edits of the text it was made
+// of, which is how a change leaves a language.
+func edits(r *Rewrite, err error) ([]lang.Edit, error) {
 	if err != nil {
 		return nil, err
 	}
-	return r.Rewrite, nil
+	return r.Edits(), nil
 }
 
 // songmodel.Stepper: a chain's seq as a grid of steps.
-func (asLang) Grid(s *songmodel.Set, part string) songmodel.Grid  { return own(s).Grid(part) }
+func (asLang) Grid(code, part string) songmodel.Grid              { return Parse(code).Grid(part) }
 func (asLang) GridDoubled(g songmodel.Grid) []string              { return GridDoubled(g) }
 func (asLang) GridHalved(g songmodel.Grid) ([]string, bool)       { return GridHalved(g) }
 func (asLang) GridNotesBefore(g songmodel.Grid, i int) (int, int) { return GridNotesBefore(g, i) }
 
 // songmodel.NoteWriter: the notes of a seq.
-func (asLang) TypeNotes(r *songmodel.Rewrite, line, col int, notes []int) bool {
-	return ownRewrite(r).TypeNotes(line, col, notes)
+func (asLang) TypeNotes(code string, line, col int, notes []int) ([]lang.Edit, bool) {
+	r := Parse(code).Rewrite()
+	if !r.TypeNotes(line, col, notes) {
+		return nil, false
+	}
+	return r.Edits(), true
 }
 
-func (asLang) SlideNotes(r *songmodel.Rewrite, line, from, to int) (string, bool) {
-	return ownRewrite(r).SlideNotes(line, from, to)
+func (asLang) SlideNotes(code string, line, from, to int) ([]lang.Edit, string, bool) {
+	r := Parse(code).Rewrite()
+	said, ok := r.SlideNotes(line, from, to)
+	if !ok {
+		return nil, said, false
+	}
+	return r.Edits(), said, true
 }
 
-func (asLang) Transpose(s *songmodel.Set, first, last, semitones int) (*songmodel.Rewrite, int, error) {
-	r, n, err := own(s).Transpose(first, last, semitones)
+func (asLang) Transpose(code string, first, last, semitones int) ([]lang.Edit, int, error) {
+	r, n, err := Parse(code).Transpose(first, last, semitones)
 	if err != nil {
 		return nil, 0, err
 	}
-	return r.Rewrite, n, nil
+	return r.Edits(), n, nil
 }
 
-func (asLang) NoteAt(s *songmodel.Set, line, col int) ([]string, int, string, bool) {
-	chains, i, note, ok := own(s).NoteAt(line, col)
+func (asLang) NoteAt(code string, line, col int) ([]string, int, string, bool) {
+	chains, i, note, ok := Parse(code).NoteAt(line, col)
 	return chains, i, note.Span.Text, ok
 }
 
-func (asLang) NoteCount(s *songmodel.Set, part string) int      { return own(s).NoteCount(part) }
-func (asLang) FreeName(s *songmodel.Set, base string) string    { return own(s).FreeName(base) }
+func (asLang) NoteCount(code, part string) int                  { return Parse(code).NoteCount(part) }
+func (asLang) FreeName(code, base string) string                { return Parse(code).FreeName(base) }
 func (asLang) ScaleCode(name, label string, notes []int) string { return ScaleCode(name, label, notes) }
 func (asLang) ChordsCode(name, label string, c [][]int) string  { return ChordsCode(name, label, c) }
 
@@ -171,26 +175,26 @@ func (asLang) TakeCode(notes []songmodel.HandNote, bars int, bar float64) (strin
 	return TakeSeq(notes, bars, bar)
 }
 
-func (asLang) KeptTakes(s *songmodel.Set, part string) ([]songmodel.KeptTake, int) {
-	return own(s).PlayedTakes(part)
+func (asLang) KeptTakes(code, part string) ([]songmodel.KeptTake, int) {
+	return Parse(code).PlayedTakes(part)
 }
 
-func (asLang) AddTake(s *songmodel.Set, part, code string, vel []int, lenSteps float64) (*songmodel.Rewrite, int, error) {
-	r, n, err := own(s).AddTake(part, code, vel, lenSteps)
+func (asLang) AddTake(code, part, take string, vel []int, lenSteps float64) ([]lang.Edit, int, error) {
+	r, n, err := Parse(code).AddTake(part, take, vel, lenSteps)
 	if err != nil {
 		return nil, 0, err
 	}
-	return r.Rewrite, n, nil
+	return r.Edits(), n, nil
 }
 
-func (asLang) UseTake(s *songmodel.Set, part string, n int) (*songmodel.Rewrite, error) {
-	return neutral(own(s).UseTake(part, n))
+func (asLang) UseTake(code, part string, n int) ([]lang.Edit, error) {
+	return edits(Parse(code).UseTake(part, n))
 }
 
 // songmodel.PartMover: a chain taken out whole, or put in.
-func (asLang) Lift(code, part string) (string, bool)       { return Lift(code, part) }
-func (asLang) FitIn(preset, into string) string            { return FitIn(preset, into) }
-func (asLang) Uses(s *songmodel.Set, part string) []string { return own(s).Uses(part) }
+func (asLang) Lift(code, part string) (string, bool) { return Lift(code, part) }
+func (asLang) FitIn(preset, into string) string      { return FitIn(preset, into) }
+func (asLang) Uses(code, part string) []string       { return Parse(code).Uses(part) }
 func (asLang) Alone(now, before, part string) (string, []string, bool) {
 	return Alone(now, before, part)
 }
@@ -237,10 +241,14 @@ func (asLang) Vary(code string) (string, []lang.Mistake) {
 }
 
 // songmodel.Soloist: a section alone.
-func (asLang) Apart(s *songmodel.Set) bool         { return own(s).Apart() }
-func (asLang) Only(s *songmodel.Set, i int) string { return own(s).Only(i) }
-func (asLang) OnlyOf(s *songmodel.Set, i int, mine map[string]bool) (string, bool) {
-	return own(s).OnlyOf(i, mine)
+func (asLang) Apart(code string) bool         { return Parse(code).Apart() }
+func (asLang) Only(code string, i int) string { return Parse(code).Only(i) }
+func (asLang) OnlyOf(code string, i int, mine []string) (string, bool) {
+	only := map[string]bool{}
+	for _, name := range mine {
+		only[name] = true
+	}
+	return Parse(code).OnlyOf(i, only)
 }
 
 // songmodel.Starter: the sets Glicol comes with (internal/templates).
