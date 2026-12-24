@@ -7,8 +7,7 @@ import (
 	"strings"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
-	"github.com/susynth/susynth-glicol/internal/glicolvm"
+	"github.com/susynth/susynth-glicol/internal/runner"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -19,9 +18,9 @@ type sample struct {
 	rate        int
 }
 
-// AddSamples gives a Glicol engine of its own every sample the code names,
+// AddSamples gives an engine of its own every sample the code names,
 // as a Seq gives the one it plays: for a raw render, or a bench.
-func AddSamples(vm *glicolvm.VM, code string) error {
+func AddSamples(add runner.AddSample, code string) error {
 	samples, missing := findSamples(code)
 	if len(missing) > 0 {
 		var said []string
@@ -31,7 +30,7 @@ func AddSamples(vm *glicolvm.VM, code string) error {
 		return errors.New(strings.Join(said, "\n"))
 	}
 	for _, sm := range samples {
-		if err := vm.AddSample(sm.name, sm.left, sm.right, sm.rate); err != nil {
+		if err := add(sm.name, sm.left, sm.right, sm.rate); err != nil {
 			return err
 		}
 	}
@@ -51,7 +50,7 @@ func findSamples(code string) ([]sample, []Note) { return findSamplesWith(code, 
 func findSamplesWith(code string, extra []sample) ([]sample, []Note) {
 	var out []sample
 	var missing []Note
-	for _, use := range glicol.Samples(code) {
+	for _, use := range run.Samples(code) {
 		if i := slices.IndexFunc(extra, func(e sample) bool { return e.name == use.Name }); i >= 0 {
 			out = append(out, extra[i])
 			continue

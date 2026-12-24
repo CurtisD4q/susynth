@@ -116,5 +116,5 @@ func TestTheFirstRunWaitsForTheSessionsBar(t *testing.T) {
 // setCode leaves code for the next block, with the samples it names. The
 // order its chains are written in is the order of the tracks.
 func (f *feed) setCode(code string, samples []sample) {
-	f.setCodeRenaming(&glicol.Scored{Code: code}, []string{code}, samples, nil, 0, nil)
+	f.setCodeRenaming(glicolrun.AsPrepared(&glicol.Scored{Code: code}), []string{code}, samples, nil, 0, nil)
 }

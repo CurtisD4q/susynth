@@ -61,7 +61,9 @@ func chainsLoad(cache, chain string, n, cores int, secs float64) (float64, error
 	}
 	defer vm.Close()
 	parts, _ := glicol.Split(code, cores, nil)
-	add := func(vm *glicolvm.VM, part string, _ map[string]bool) error { return live.AddSamples(vm, part) }
+	add := func(vm *glicolvm.VM, part string, _ map[string]bool) error {
+		return live.AddSamples(vm.AddSample, part)
+	}
 	if err := vm.Update(parts, add); err != nil {
 		return 0, err
 	}

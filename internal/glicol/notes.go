@@ -42,7 +42,7 @@ func (s *Set) chainNotes(c Chain) (notes []Written, drum, sample bool) {
 			case "choose":
 				for _, w := range words[1:] {
 					if v, err := strconv.Atoi(w.text); err == nil && v >= 0 {
-						notes = append(notes, Written{Span{ln, runeCol(line, w.from), runeCol(line, w.to), w.text}, v, c.Name})
+						notes = append(notes, Written{Span{Line: ln, From: runeCol(line, w.from), To: runeCol(line, w.to), Text: w.text}, v, c.Name})
 					}
 				}
 			}

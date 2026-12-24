@@ -6,6 +6,7 @@ package live
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"path/filepath"
@@ -18,13 +19,11 @@ import (
 	"time"
 
 	"github.com/susynth/susynth-glicol/internal/engine"
-	"github.com/susynth/susynth-glicol/internal/glicol"
-	"github.com/susynth/susynth-glicol/internal/glicoljs"
-	"github.com/susynth/susynth-glicol/internal/glicolrun"
 	"github.com/susynth/susynth-glicol/internal/instruments"
 	"github.com/susynth/susynth-glicol/internal/lang"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/runner"
 	"github.com/susynth/susynth-glicol/internal/score"
 	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/synth"
@@ -69,7 +68,7 @@ type Seq struct {
 
 	inputNoted atomic.Bool // the log has said ~input plays nothing, since it last did
 
-	back *glicoljs.Map // where the running code's places were written (WithJS), under mu
+	back runner.Places // where the running code's places were written (WithJS), under mu
 
 	given *given // what the last run gave Glicol (song.go), under mu
 
@@ -117,7 +116,7 @@ type Seq struct {
 	// moment of it: code that is wrong, or that makes Glicol itself fail,
 	// never reaches the one that is heard.
 	trialMu sync.Mutex
-	trial   *glicolrun.Trial
+	trial   runner.Trial
 
 	// version is the Glicol that plays (glicol.Versions): a set can ask
 	// for another (// glicol: 0.13.5), and it is started then. changing is
@@ -164,17 +163,17 @@ type pendingRun struct {
 // second the first time, then kept in cacheDir), and Ready says when it can
 // play. Call Start to keep it in step in real time.
 func New(eng *engine.Engine, cacheDir string) *Seq {
-	s := &Seq{Eng: eng, changeOn: OnBar, ready: make(chan struct{}), cacheDir: cacheDir, feed: &feed{bpm: DefaultBPM, waitBar: true}, version: glicol.DefaultVersion}
+	s := &Seq{Eng: eng, changeOn: OnBar, ready: make(chan struct{}), cacheDir: cacheDir, feed: &feed{bpm: DefaultBPM, waitBar: true}, version: run.DefaultVersion()}
 	s.cores = startCores
 	eng.SetBPM(DefaultBPM)
 	eng.SetChains(s.feed)
-	eng.SetOwnSound(glicol.OwnSound)
+	eng.SetOwnSound(run.OwnSound())
 	go s.boot()
 	return s
 }
 
 // newVM starts a Glicol as the one that plays.
-func (s *Seq) newVM() (*glicolrun.Trial, error) {
+func (s *Seq) newVM() (runner.Trial, error) {
 	return s.newVMOf(s.Version())
 }
 
@@ -215,11 +214,11 @@ func (s *Seq) Cores() (have, busy int) {
 }
 
 // newPool starts the engines that are heard.
-func (s *Seq) newPool(version string) (*glicolrun.Player, error) {
+func (s *Seq) newPool(version string) (runner.Player, error) {
 	s.mu.Lock()
 	n := Engines(s.cores)
 	s.mu.Unlock()
-	return glicolrun.Start(s.optionsOf(version), DefaultBPM, n)
+	return run.Start(s.optionsOf(version), DefaultBPM, n)
 }
 
 // sizePool has as many engines as the person allows, before a set starts
@@ -261,7 +260,7 @@ func (s *Seq) share(id int, code string, samples []sample, playing bool) []strin
 		home = nil
 	}
 	s.mu.Unlock()
-	parts, homes := glicol.Split(code, have, home)
+	parts, homes := run.Split(code, have, home)
 	busy := 0
 	for _, p := range parts {
 		if p != "" {
@@ -271,7 +270,7 @@ func (s *Seq) share(id int, code string, samples []sample, playing bool) []strin
 	if busy > 1 {
 		for _, p := range parts {
 			if p != "" && s.try(p, samples, false) != nil {
-				parts, homes = glicol.Split(code, 1, nil)
+				parts, homes = run.Split(code, 1, nil)
 				parts, busy = append(parts, make([]string, have-1)...), 1
 				break
 			}
@@ -288,8 +287,8 @@ func (s *Seq) share(id int, code string, samples []sample, playing bool) []strin
 	return parts
 }
 
-func (s *Seq) newVMOf(version string) (*glicolrun.Trial, error) {
-	return glicolrun.StartTrial(s.optionsOf(version), DefaultBPM)
+func (s *Seq) newVMOf(version string) (runner.Trial, error) {
+	return run.StartTrial(s.optionsOf(version), DefaultBPM)
 }
 
 // Version is the Glicol that plays: glicol.DefaultVersion until a set asks
@@ -318,7 +317,9 @@ func (s *Seq) useVersion(version string) error {
 	}
 	main.WaitForBar(s.ChangeOn() == OnBar)
 	s.trialMu.Lock()
-	s.trial.Close()
+	if s.trial != nil {
+		s.trial.Close()
+	}
 	s.trial = trial
 	s.trialMu.Unlock()
 	s.feed.setVM(main)
@@ -333,7 +334,7 @@ func (s *Seq) useVersion(version string) error {
 // started beside the playing, the run ends here and an "again" note says
 // when to run the code again.
 func (s *Seq) versionFor(id int, code string) bool {
-	want := glicol.Version(code)
+	want := run.VersionOf(code)
 	s.mu.Lock()
 	if s.changing != "" {
 		// one is being started: this run waits for it too
@@ -379,7 +380,7 @@ func (s *Seq) boot() {
 	if err == nil {
 		err = main.WaitForBar(true)
 	}
-	var trial *glicolrun.Trial
+	var trial runner.Trial
 	if err == nil {
 		trial, err = s.newVM()
 	}
@@ -437,8 +438,10 @@ func (s *Seq) Close() {
 	s.presetMu.Unlock()
 	s.feed.close()
 	s.trialMu.Lock()
-	s.trial.Close()
-	s.trial = nil
+	if s.trial != nil {
+		s.trial.Close()
+		s.trial = nil
+	}
 	s.trialMu.Unlock()
 }
 
@@ -477,7 +480,7 @@ func (s *Seq) Start(ctx context.Context) {
 
 func (s *Seq) note(n Note) {
 	s.mu.Lock()
-	n.Line = s.back.Line(n.Line)
+	n.Line = lineBack(s.back, n.Line)
 	s.mu.Unlock()
 	s.noteAsIs(n)
 }
@@ -697,13 +700,16 @@ func glicolMessage(addr string, args []string) (send, bool, error) {
 }
 
 // try gives the code, and the samples it names, to the trial Glicol and
-// plays a moment of it. The error is a refusal (glicolrun.Refused) when Glicol refused
+// plays a moment of it. The error is a refusal (Runner.Refused) when Glicol refused
 // the code.
 func (s *Seq) try(code string, samples []sample, play bool) error {
 	s.trialMu.Lock()
 	trial := s.trial
 	s.trialMu.Unlock()
-	return trial.Try(code, play, func(has map[string]bool, add glicolrun.AddSample) error {
+	if trial == nil {
+		return errors.New("Glicol is not running")
+	}
+	return trial.Try(code, play, func(has map[string]bool, add runner.AddSample) error {
 		for _, sm := range samples {
 			if !has[sm.name] {
 				if err := add(sm.name, sm.left, sm.right, sm.rate); err != nil {
@@ -719,7 +725,7 @@ func (s *Seq) try(code string, samples []sample, play bool) error {
 // refusal is the note for code Glicol refused, in plain words.
 func refusal(code string, err error) Note {
 	n := Note{Kind: "err", Text: err.Error()}
-	if line, text, ok := glicolrun.Explain(code, err); ok {
+	if line, text, ok := run.Explain(code, err); ok {
 		n.Line, n.Text = line, text
 	}
 	return n
@@ -792,10 +798,10 @@ func (s *Seq) run(id int, code string) {
 		s.mixCode = code
 		if s.mixFresh { // the first run of the set mixed in: the old set is renamed now
 			s.mixFresh = false
-			rename = glicol.OldNames(heardOf(s.mixOld))
+			rename = run.OldNames(heardOf(s.mixOld))
 		}
 		// the old set keeps its own swing: it is in its seqs before the two are one code
-		code = glicol.WithOld(code, s.mixedOut(), s.tempoWith(s.mixOld, s.link != nil))
+		code = run.WithOld(code, s.mixedOut(), s.tempoWith(s.mixOld, s.link != nil))
 	}
 	s.mu.Unlock()
 	// recordings and fitted samples, under the names of their versions
@@ -842,7 +848,7 @@ func (s *Seq) run(id int, code string) {
 	}
 	// its chords, patterns and what follows them, as the section has them
 	s.mu.Lock()
-	var before *glicol.Scored
+	var before runner.Prepared
 	if s.given != nil && s.running {
 		before = s.given.scored
 	}
@@ -861,16 +867,15 @@ func (s *Seq) run(id int, code string) {
 	} else if before != nil {
 		nextBar = s.clearOfBar()
 		at = nextBar
-		if before.Section == section {
-			at = before.At
+		if before.Section() == section {
+			at = before.At()
 		}
 	}
 	buses := s.feed.liveBuses()
-	ready := glicol.Prepare(glicol.Asked{Set: code, Code: glCode, Section: section, Key: key, BPM: bpmNow, At: at, NextBar: nextBar, Before: before, Buses: buses},
+	scored, played, voices := run.Prepare(runner.Asked{Set: code, Code: glCode, Section: section, Key: key, BPM: bpmNow, At: at, NextBar: nextBar, Before: before, Buses: buses},
 		func(code string) error { return s.try(code, samples, true) },
 		func(text string, warn bool) { s.note(Note{Kind: "log", Warn: warn, RunID: id, Text: text}) })
-	scored, played, voices := ready.Scored, ready.Played, ready.Voices
-	key = scored.Key
+	key = scored.Key()
 	if link == nil && (says || secBPM > 0 || own) && bpmNow != s.Eng.BPM() {
 		s.Eng.SetBPM(bpmNow)
 	}
@@ -893,7 +898,7 @@ func (s *Seq) run(id int, code string) {
 	if !retimed {
 		s.feed.setCodeRenaming(scored, parts, samples, rename, id, back)
 	} else { // another time: Glicol begins afresh on a bar line of it
-		s.feed.setOrder(scored.Code)
+		s.feed.setOrder(scored.Code())
 		at := s.Eng.SampleAtBeat(nextBar)
 		s.feed.restartOn(&restart{at: at, bpm: s.Eng.BPM(), bar: s.Eng.Bar(), code: scored, parts: parts, samples: samples, run: id, back: back})
 	}
@@ -961,7 +966,7 @@ func (s *Seq) run(id int, code string) {
 		}
 	}
 	if !quiet {
-		s.note(Note{Kind: "ran", First: 1, Last: back.Line(last), RunID: id, When: waits})
+		s.note(Note{Kind: "ran", First: 1, Last: lineBack(back, last), RunID: id, When: waits})
 	}
 }
 
@@ -969,13 +974,13 @@ func (s *Seq) run(id int, code string) {
 // s.mu is held.
 func (s *Seq) mixedOut() string {
 	if s.mixOut == nil || s.mixOut.of != s.mixOld {
-		section, at, was := "", 0.0, (*glicol.Scored)(nil)
+		section, at, was := "", 0.0, runner.Prepared(nil)
 		if s.given != nil && s.given.scored != nil && s.given.code == s.mixOld {
-			section, at, was = s.given.scored.Section, s.given.scored.At, s.given.scored
+			section, at, was = s.given.scored.Section(), s.given.scored.At(), s.given.scored
 		} else if song := songIn(s.mixOld); len(song.Sections) > 0 {
 			section = song.Sections[0].Name
 		}
-		s.mixOut = &mixedOut{s.mixOld, glicol.ScoreFor(s.mixOld, section, s.Eng.BPM(), at, was, at).Code}
+		s.mixOut = &mixedOut{s.mixOld, run.Rescore(s.mixOld, section, 0, s.Eng.BPM(), at, was, at).Code()}
 	}
 	return s.mixOut.code
 }
@@ -1095,11 +1100,11 @@ func (s *Seq) Check(code string) (notes []Note) {
 		// what is said from here on names lines of the code the JavaScript
 		// gave; what was said of the fetching names them as written
 		for i := range notes {
-			notes[i].Line = back.Line(notes[i].Line)
+			notes[i].Line = lineBack(back, notes[i].Line)
 		}
 		notes = append(first, notes...)
 	}()
-	if want := glicol.Version(code); want != s.Version() {
+	if want := run.VersionOf(code); want != s.Version() {
 		if err := s.useVersion(want); err != nil {
 			return append(out, Note{Kind: "err", Text: err.Error()})
 		}
@@ -1329,7 +1334,7 @@ func (s *Seq) usePlugs(code string) {
 		}
 		if u.SFZ {
 			name := u.Name
-			if words := glicol.Sings(code, u.Part); u.Voice && len(words) > 0 {
+			if words := run.Sings(code, u.Part); u.Voice && len(words) > 0 {
 				name = synth.VoiceWords(name, words)
 			}
 			var z *synth.SFZ
@@ -1347,7 +1352,7 @@ func (s *Seq) usePlugs(code string) {
 				continue
 			}
 			if u.Voice || u.Tone { // sing now the notes its seq names, so their first playing is heard
-				go z.Warm(glicol.Pitches(code, u.Part))
+				go z.Warm(run.Pitches(code, u.Part))
 			}
 			cp := m[trackName(u.Part)]
 			cp.SFZ, cp.Instrument = z, ""
