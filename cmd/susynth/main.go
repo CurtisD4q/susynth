@@ -77,7 +77,8 @@ usage:
   susynth modules                    the modules you have added (a language is one), each checked;
                                             modules add [-replace] FOLDER adds one from a folder with a
                                             module.json, modules remove NAME takes one away, modules
-                                            folder says where they are (kept, and not played with yet)
+                                            folder says where they are, and modules check NAME [SET]
+                                            runs one's reader, shut in, on a set (not played with yet)
   susynth web [-o FILE] set.glicol   the set as glicol.org plays it: its tempo and its voices
                                             in Glicol's own words, and what is heard only here
   susynth convert set.glicol         write the set's sound file (set.sound: its mix and plug-in

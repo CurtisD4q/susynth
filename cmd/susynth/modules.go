@@ -1,12 +1,18 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/modhost"
 	"github.com/susynth/susynth/internal/modules"
+	"github.com/susynth/susynth/internal/paths"
 )
 
 // modulesDir is the modules folder; a test gives its own.
@@ -44,6 +50,8 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 		fmt.Fprintf(out, "added %s %s (%s) to %s\n", m.Name, m.Version, strings.Join(m.Extensions, " "), m.Dir)
 		fmt.Fprintln(out, notRunYet)
 		return 0
+	case args[0] == "check" && (len(args) == 2 || len(args) == 3):
+		return checkModule(dir, args[1:], out, errw)
 	case args[0] == "remove" && len(args) == 2:
 		if err := modules.Remove(dir, args[1]); err != nil {
 			fmt.Fprintf(errw, "susynth: %s is not removed: %v\n", args[1], err)
@@ -52,13 +60,86 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 		fmt.Fprintf(out, "removed %s\n", args[1])
 		return 0
 	}
-	fmt.Fprintln(errw, "usage: susynth modules | modules add [-replace] FOLDER | modules remove NAME | modules folder")
+	fmt.Fprintln(errw, "usage: susynth modules | modules add [-replace] FOLDER | modules check NAME [SET] | modules remove NAME | modules folder")
 	return 2
 }
 
 // notRunYet says where the program is: modules are kept, and none is
 // played with until the program can run one.
-const notRunYet = "this susynth keeps and checks modules; it does not play a set with one yet"
+const notRunYet = "this susynth keeps modules and reads a set with one when asked (modules check NAME SET); it does not play a set with one yet"
+
+// moduleCache is where a module's reader is kept compiled, so that it
+// loads quickly after the first time; a test gives its own.
+var moduleCache = func() string { return filepath.Join(paths.CacheDir(), "modules") }
+
+// checkModule is susynth modules check NAME [SET]: it loads the module's
+// reader into its sandbox and says what the reader says of itself, and,
+// given a set, what it reads in it. This runs the module's code, shut in:
+// it is given no files, no network and nothing of this computer's.
+func checkModule(dir string, args []string, out, errw io.Writer) int {
+	if !modules.GoodName(args[0]) {
+		fmt.Fprintf(errw, "susynth: no module called %s\n", args[0])
+		return 1
+	}
+	r, err := modhost.Open(context.Background(), modules.Module{Dir: filepath.Join(dir, args[0])}, modhost.Options{CacheDir: moduleCache()})
+	if err != nil {
+		fmt.Fprintf(errw, "susynth: %s: %v\n", args[0], err)
+		return 1
+	}
+	defer r.Close()
+	l := r.Lang()
+	d := l.Describe()
+	can := []string{"reads a set"}
+	checker, checks := l.(lang.Checker)
+	if checks {
+		can = append(can, "checks one")
+	}
+	if _, ok := l.(lang.PartWriter); ok {
+		can = append(can, "writes notes as code")
+	}
+	fmt.Fprintf(out, "%s %s: a language of %s, files %s, comments %s, a part is a %s\n", d.Name, d.Version, d.Kind, strings.Join(d.Extensions, " "), d.CommentMark, d.PartWord)
+	fmt.Fprintf(out, "its reader %s; it knows %d words\n", strings.Join(can, ", "), len(d.Words))
+	if len(args) == 1 {
+		return 0
+	}
+	b, err := os.ReadFile(args[1])
+	if err != nil {
+		fmt.Fprintf(errw, "susynth: %v\n", err)
+		return 1
+	}
+	code := string(b)
+	got := l.Read(code)
+	fmt.Fprintf(out, "%s: %d parts, %d comment lines, %d samples", args[1], len(got.Parts), len(got.Comments), len(got.Samples))
+	if got.Tempo > 0 {
+		fmt.Fprintf(out, ", tempo %g", got.Tempo)
+	}
+	fmt.Fprintln(out)
+	for _, p := range got.Parts {
+		heard := ""
+		if !p.Heard {
+			heard = "  (not heard)"
+		}
+		fmt.Fprintf(out, "  %-20s lines %d to %d%s\n", p.Name, p.First, p.Last, heard)
+	}
+	ms := got.Mistakes
+	if checks {
+		ms = append(ms, checker.Mistakes(code)...)
+	}
+	wrong := 0
+	for _, m := range ms {
+		kind := "mistake"
+		if m.Warning {
+			kind = "warning"
+		} else {
+			wrong++
+		}
+		fmt.Fprintf(out, "  %s, line %d: %s\n", kind, m.Line, m.Text)
+	}
+	if wrong > 0 {
+		return 1
+	}
+	return 0
+}
 
 func listModules(dir string, out io.Writer) int {
 	found := modules.List(dir)

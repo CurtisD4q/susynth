@@ -2287,8 +2287,8 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
 ## Modules
 
 susynth is being made to take its languages as modules: each one added or taken away
-without building susynth again. This version keeps and checks modules, and does not play a
-set with one yet. Glicol is still built in.
+without building susynth again. This version keeps modules and can read a set with one
+(`modules check`); it does not play a set with one yet. Glicol is still built in.
 
 A module is a folder with a `module.json` and the files that names. A language's code is
 a WASM file, which susynth runs inside itself.
@@ -2311,6 +2311,7 @@ a WASM file, which susynth runs inside itself.
 ```sh
 susynth modules                 # what you have added, each checked
 susynth modules add FOLDER      # copy one in from a folder on this computer
+susynth modules check NAME SET  # run its reader on a set: its parts and mistakes
 susynth modules remove NAME     # take one away
 susynth modules folder          # where they are kept
 ```
@@ -2319,6 +2320,10 @@ susynth modules folder          # where they are kept
 refuses a module whose file is missing, is a link, or does not match the `sha256` its
 manifest gives. susynth fetches no module itself: you download one, and add it from where
 it is. Adding, listing and removing run nothing that is in a module.
+
+`check` does run a module's reader, shut in a sandbox inside susynth: the reader is given no
+files, no network, no arguments and no environment, has a bound on its memory, and is
+stopped if it does not answer in time. What it answers is checked before it is shown.
 
 ## Glicol here
 

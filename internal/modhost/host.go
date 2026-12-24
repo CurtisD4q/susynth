@@ -1,0 +1,395 @@
+// Package modhost runs a language that is a module: it loads the module's
+// reader, a WebAssembly file, into a sandbox inside susynth, and asks it
+// what internal/lang asks of a language, in the form internal/modwire
+// gives.
+//
+// A reader is not trusted. It is given no files, no network, no
+// arguments and no environment; it has a bound on its memory and on how
+// long it may take to answer; and what it answers is checked before the
+// program sees it: a line it names that the text does not have is left
+// out, and what it says in words is kept to plain characters. A reader
+// that fails, stops or takes too long is closed, and every question after
+// that is answered with a mistake that says so.
+package modhost
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+
+	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/api"
+	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
+
+	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/modules"
+	"github.com/susynth/susynth/internal/modwire"
+	"github.com/susynth/susynth/internal/score"
+)
+
+// Options are what a reader is opened with.
+type Options struct {
+	CacheDir string        // a folder for the reader compiled to machine code; "": none
+	Start    time.Duration // how long it may take to load; 0: a minute
+	Answer   time.Duration // how long it may take to answer; 0: ten seconds
+}
+
+// The bounds on a reader.
+const (
+	maxPages  = 8192     // its memory: 512 MB
+	maxAnswer = 32 << 20 // one answer
+	maxText   = 400      // what it says of one thing, in characters
+)
+
+// Reader is a module's reader, open. It is a lang.Reader; Lang gives it
+// with what else it answers (lang.Checker, lang.PartWriter).
+type Reader struct {
+	name string
+	wait time.Duration
+
+	mu                sync.Mutex
+	rt                wazero.Runtime
+	mod               api.Module
+	alloc, call, free api.Function
+	dead              error
+
+	desc lang.Description
+	can  []string
+}
+
+// Open loads the reader of the language module m and asks it to describe
+// itself. The module is read again first, so that a file changed since it
+// was added is found where its manifest gives a sha256.
+func Open(ctx context.Context, m modules.Module, o Options) (*Reader, error) {
+	m, err := modules.Read(m.Dir)
+	if err != nil {
+		return nil, err
+	}
+	if m.Kind != modules.KindLanguage {
+		return nil, fmt.Errorf("%s is not a language", m.Name)
+	}
+	wasm, err := os.ReadFile(filepath.Join(m.Dir, m.Files["reader"].Name))
+	if err != nil {
+		return nil, err
+	}
+	if o.Start <= 0 {
+		o.Start = time.Minute
+	}
+	if o.Answer <= 0 {
+		o.Answer = 10 * time.Second
+	}
+	cfg := wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(maxPages)
+	if o.CacheDir != "" {
+		if cache, err := wazero.NewCompilationCacheWithDir(o.CacheDir); err == nil {
+			cfg = cfg.WithCompilationCache(cache)
+		}
+	}
+	rt := wazero.NewRuntimeWithConfig(ctx, cfg)
+	r := &Reader{name: m.Name, wait: o.Answer, rt: rt}
+	start, cancel := context.WithTimeout(ctx, o.Start)
+	defer cancel()
+	fail := func(err error) (*Reader, error) {
+		rt.Close(context.Background())
+		return nil, fmt.Errorf("the %s module's reader is not loaded: %w", m.Name, err)
+	}
+	if _, err := wasi_snapshot_preview1.Instantiate(start, rt); err != nil {
+		return fail(err)
+	}
+	// no file system, no arguments, no environment, nowhere to write: only
+	// a clock, which a language's runtime needs to run at all
+	mc := wazero.NewModuleConfig().WithName(m.Name).WithStartFunctions("_initialize").WithSysNanotime().WithSysWalltime()
+	r.mod, err = rt.InstantiateWithConfig(start, wasm, mc)
+	if err != nil {
+		return fail(err)
+	}
+	r.alloc, r.call, r.free = r.mod.ExportedFunction("susynth_alloc"), r.mod.ExportedFunction("susynth_call"), r.mod.ExportedFunction("susynth_free")
+	if r.alloc == nil || r.call == nil || r.free == nil || r.mod.Memory() == nil {
+		return fail(errors.New("it does not export susynth_alloc, susynth_call and susynth_free"))
+	}
+	a, err := r.ask(modwire.Question{Ask: modwire.AskDescribe})
+	switch {
+	case err != nil:
+		return fail(err)
+	case a.Wire != modwire.Wire:
+		return fail(fmt.Errorf("it answers in form %d, and this susynth asks in form %d", a.Wire, modwire.Wire))
+	case a.Description == nil:
+		return fail(errors.New("it does not describe itself"))
+	}
+	if r.desc, err = describe(*a.Description, m.Manifest); err != nil {
+		return fail(err)
+	}
+	for _, c := range a.Can {
+		if c == modwire.CanCheck || c == modwire.CanWrite {
+			r.can = append(r.can, c)
+		}
+	}
+	return r, nil
+}
+
+// Close stops the reader. Every question after is answered as of a reader
+// that has stopped.
+func (r *Reader) Close() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.dead == nil {
+		r.dead = errors.New("it has been closed")
+	}
+	return r.rt.Close(context.Background())
+}
+
+// ask asks one question. A reader that cannot be asked, or that answers
+// what is not an answer, is closed: what state it is in is not known.
+func (r *Reader) ask(q modwire.Question) (modwire.Answer, error) {
+	var a modwire.Answer
+	b, err := json.Marshal(q)
+	if err != nil {
+		return a, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.dead != nil {
+		return a, r.dead
+	}
+	stop := func(err error) (modwire.Answer, error) {
+		r.dead = fmt.Errorf("it stopped (%v), and is not asked again until susynth is started again", err)
+		r.rt.Close(context.Background())
+		return a, r.dead
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), r.wait)
+	defer cancel()
+	got, err := r.alloc.Call(ctx, uint64(len(b)))
+	if err != nil {
+		return stop(err)
+	}
+	if !r.mod.Memory().Write(uint32(got[0]), b) {
+		return stop(errors.New("it gave no room for the question"))
+	}
+	got, err = r.call.Call(ctx, got[0], uint64(len(b)))
+	if err != nil {
+		if ctx.Err() != nil {
+			err = fmt.Errorf("no answer in %v", r.wait)
+		}
+		return stop(err)
+	}
+	at, size := uint32(got[0]>>32), uint32(got[0])
+	if size > maxAnswer {
+		return stop(errors.New("its answer is too large"))
+	}
+	out, ok := r.mod.Memory().Read(at, size)
+	if !ok {
+		return stop(errors.New("its answer is not in its memory"))
+	}
+	out = slices.Clone(out) // the memory is the reader's, and changes
+	if _, err := r.free.Call(ctx, uint64(at)); err != nil {
+		return stop(err)
+	}
+	if err := json.Unmarshal(out, &a); err != nil {
+		return stop(fmt.Errorf("its answer is not read: %v", err))
+	}
+	if a.Error != "" {
+		return a, errors.New(plainText(a.Error))
+	}
+	return a, nil
+}
+
+// plainText is what a reader says, kept to one line of plain characters
+// of a bounded length: it is shown in a terminal.
+func plainText(s string) string {
+	var b strings.Builder
+	n := 0
+	for _, c := range s {
+		if n == maxText {
+			b.WriteRune('…')
+			break
+		}
+		switch {
+		case c == '\n' || c == '\t':
+			c = ' '
+		case !unicode.IsPrint(c):
+			continue
+		}
+		b.WriteRune(c)
+		n++
+	}
+	return b.String()
+}
+
+// describe checks what a reader says of itself against its module's
+// manifest, and gives it with its words kept plain.
+func describe(d lang.Description, m modules.Manifest) (lang.Description, error) {
+	switch {
+	case d.Name != m.Name:
+		return d, fmt.Errorf("it calls itself %q, and its module %s", plainText(d.Name), m.Name)
+	case d.Kind != lang.Sound && d.Kind != lang.Notes:
+		return d, fmt.Errorf("it is neither a language of sound nor of notes (%q)", plainText(string(d.Kind)))
+	case len(d.Extensions) == 0:
+		return d, errors.New("it names no file ending")
+	case d.CommentMark == "" || len(d.CommentMark) > 4 || plainText(d.CommentMark) != d.CommentMark || strings.ContainsAny(d.CommentMark, " \t"):
+		return d, errors.New("it has no mark for a comment, or one that is not a few plain characters")
+	case d.PartWord == "" || len(d.PartWord) > 24 || plainText(d.PartWord) != d.PartWord || strings.ContainsAny(d.PartWord, " \t"):
+		return d, errors.New("it has no word for a part, or one that is not a plain word")
+	case !(d.MinTempo > 0 && d.MaxTempo >= d.MinTempo && d.MaxTempo <= 100000):
+		return d, errors.New("the tempos it plays are not a range")
+	case len(d.Words) > 5000 || len(d.Cannot) > 200 || len(d.Versions) > 200:
+		return d, errors.New("it says more of itself than is read")
+	}
+	for _, e := range d.Extensions {
+		if !slices.Contains(m.Extensions, e) {
+			return d, fmt.Errorf("it reads %s files, which its module does not say", plainText(e))
+		}
+	}
+	d.Version = plainText(d.Version)
+	d.Extensions, d.Versions, d.Cannot = slices.Clone(d.Extensions), slices.Clone(d.Versions), slices.Clone(d.Cannot)
+	d.Words = slices.Clone(d.Words)
+	for i := range d.Versions {
+		d.Versions[i] = plainText(d.Versions[i])
+	}
+	for i := range d.Cannot {
+		d.Cannot[i] = plainText(d.Cannot[i])
+	}
+	for i, w := range d.Words {
+		d.Words[i] = lang.Word{Text: plainText(w.Text), Group: plainText(w.Group), About: plainText(w.About)}
+	}
+	return d, nil
+}
+
+// Describe is what the reader said of itself when it was opened.
+func (r *Reader) Describe() lang.Description {
+	d := r.desc
+	d.Extensions, d.Versions, d.Cannot, d.Words = slices.Clone(d.Extensions), slices.Clone(d.Versions), slices.Clone(d.Cannot), slices.Clone(d.Words)
+	return d
+}
+
+// stopped is what is said of a set whose reader gives no answer.
+func (r *Reader) stopped(err error) lang.Mistake {
+	return lang.Mistake{Text: "the " + r.name + " module's reader gave no answer: " + err.Error()}
+}
+
+// lines is how many lines code has.
+func lines(code string) int { return strings.Count(code, "\n") + 1 }
+
+// mistakes are a reader's mistakes that are in the text: each on a line
+// it has (or on none: the whole set), its words kept plain.
+func mistakes(ms []lang.Mistake, n int) []lang.Mistake {
+	var out []lang.Mistake
+	for _, m := range ms {
+		if m.Line < 0 || m.Line > n || m.From < 0 || m.To < 0 {
+			continue
+		}
+		m.Text = plainText(m.Text)
+		out = append(out, m)
+	}
+	return out
+}
+
+// Read is the reader's reading of code. It never fails: a reader that
+// gives no answer gives a reading with that one mistake in it.
+func (r *Reader) Read(code string) lang.Reading {
+	a, err := r.ask(modwire.Question{Ask: modwire.AskRead, Code: code})
+	if err != nil || a.Reading == nil {
+		if err == nil {
+			err = errors.New("it gave no reading")
+		}
+		return lang.Reading{Mistakes: []lang.Mistake{r.stopped(err)}}
+	}
+	n, got := lines(code), *a.Reading
+	out := lang.Reading{Input: got.Input, Mistakes: mistakes(got.Mistakes, n)}
+	if got.Tempo > 0 && got.Tempo <= 100000 {
+		out.Tempo = got.Tempo
+	}
+	for _, p := range got.Parts {
+		if p.First < 1 || p.Last < p.First || p.Last > n || p.Name == "" || plainText(p.Name) != p.Name {
+			continue
+		}
+		out.Parts = append(out.Parts, p)
+	}
+	for _, c := range got.Comments {
+		if c.Line < 1 || c.Line > n {
+			continue
+		}
+		out.Comments = append(out.Comments, c)
+	}
+	for _, s := range got.Samples {
+		if s != "" && plainText(s) == s {
+			out.Samples = append(out.Samples, s)
+		}
+	}
+	return out
+}
+
+// checked is one of the three lists a Checker gives.
+func (r *Reader) checked(ask, code string) []lang.Mistake {
+	a, err := r.ask(modwire.Question{Ask: ask, Code: code})
+	if err != nil {
+		return []lang.Mistake{r.stopped(err)}
+	}
+	return mistakes(a.Mistakes, lines(code))
+}
+
+// checker is a Reader that answers lang.Checker.
+type checker struct{ *Reader }
+
+func (c checker) Mistakes(code string) []lang.Mistake { return c.checked(modwire.AskMistakes, code) }
+func (c checker) Hints(code string) []lang.Mistake    { return c.checked(modwire.AskHints, code) }
+func (c checker) Aimless(code string) []lang.Mistake  { return c.checked(modwire.AskAimless, code) }
+
+// writer is a Reader that answers lang.PartWriter.
+type writer struct{ *Reader }
+
+func (w writer) PartNotes(code, part string) (score.Part, error) {
+	a, err := w.ask(modwire.Question{Ask: modwire.AskPartNotes, Code: code, Part: part})
+	if err != nil {
+		return score.Part{}, err
+	}
+	if a.Notes == nil {
+		return score.Part{}, errors.New("the reader gave no notes")
+	}
+	return *a.Notes, nil
+}
+
+func (w writer) WritePart(code, part string, notes score.Part) ([]lang.Edit, error) {
+	a, err := w.ask(modwire.Question{Ask: modwire.AskWritePart, Code: code, Part: part, Notes: &notes})
+	if err != nil {
+		return nil, err
+	}
+	// edits that do not fit the text are the reader's error, found here
+	// and not where they are applied
+	if _, err := lang.Apply(code, a.Edits); err != nil {
+		return nil, fmt.Errorf("the %s module's reader gave a change that does not fit the set: %v", w.name, err)
+	}
+	return a.Edits, nil
+}
+
+type (
+	checkerWriter struct {
+		checker
+		writer
+	}
+)
+
+func (cw checkerWriter) Describe() lang.Description { return cw.checker.Describe() }
+func (cw checkerWriter) Read(c string) lang.Reading { return cw.checker.Read(c) }
+
+// Lang is the reader as the program asks a language: a lang.Reader that
+// is also a lang.Checker or a lang.PartWriter where the module's reader
+// answers those.
+func (r *Reader) Lang() lang.Reader {
+	check, write := slices.Contains(r.can, modwire.CanCheck), slices.Contains(r.can, modwire.CanWrite)
+	switch {
+	case check && write:
+		return checkerWriter{checker{r}, writer{r}}
+	case check:
+		return checker{r}
+	case write:
+		return writer{r}
+	}
+	return r
+}

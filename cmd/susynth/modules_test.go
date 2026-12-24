@@ -54,7 +54,21 @@ func TestModulesAreAddedListedAndRemovedAtTheTerminal(t *testing.T) {
 	if code, out, _ := run("remove", "taps"); code != 0 || out != "removed taps\n" {
 		t.Errorf("remove: %d %q", code, out)
 	}
-	for _, bad := range [][]string{{"add"}, {"remove"}, {"fetch", "x"}, {"add", "a", "b"}} {
+	// check runs a reader: what is no module, or no reader, is said and not run
+	if code, _, errw := run("check", "../x"); code != 1 || !strings.Contains(errw, "no module called") {
+		t.Errorf("check outside: %d %q", code, errw)
+	}
+	cache := t.TempDir()
+	oldCache := moduleCache
+	moduleCache = func() string { return cache }
+	t.Cleanup(func() { moduleCache = oldCache })
+	if code, _, _ := run("add", src); code != 0 {
+		t.Fatal("add again")
+	}
+	if code, _, errw := run("check", "taps"); code != 1 || !strings.Contains(errw, "the taps module's reader is not loaded") {
+		t.Errorf("a reader that is no WebAssembly: %d %q", code, errw)
+	}
+	for _, bad := range [][]string{{"add"}, {"remove"}, {"check"}, {"fetch", "x"}, {"add", "a", "b"}} {
 		if code, _, errw := run(bad...); code != 2 || !strings.Contains(errw, "usage: susynth modules") {
 			t.Errorf("%v: %d %q", bad, code, errw)
 		}
