@@ -70,7 +70,6 @@ func open(t *testing.T, wait time.Duration) (*Host, *logs) {
 type signal struct {
 	seed  uint32
 	phase float64
-	n     int
 }
 
 func (s *signal) block(buf []float32, loud bool) {
