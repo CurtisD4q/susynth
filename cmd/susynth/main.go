@@ -213,6 +213,8 @@ func main() {
 	// program's own: a module's helper is started when a set first asks
 	// for an effect, and not before
 	engine.AddEffects(moduleEffects)
+	// and the samples they bring, read when a set first asks for one
+	synth.AddSampleSet(moduleSamples)
 	songmodel.EffectNames = sync.OnceValue(engine.EffectNames) // asked at every key: found once
 	// the sites the person has said sets may fetch samples from
 	cfg, _ := config.Load()

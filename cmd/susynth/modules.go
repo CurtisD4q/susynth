@@ -13,6 +13,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/fxhost"
 	"github.com/CurtisD4q/susynth/internal/modhost"
+	"github.com/CurtisD4q/susynth/internal/modsamples"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -20,6 +21,9 @@ import (
 
 // modulesDir is the modules folder; a test gives its own.
 var modulesDir = modules.Dir
+
+// moduleSamples is the samples the added modules bring.
+var moduleSamples = modsamples.FromModules(func() string { return modulesDir() })
 
 // moduleEffects is the effects the added modules bring.
 var moduleEffects = fxhost.FromModules(func() string { return modulesDir() })
