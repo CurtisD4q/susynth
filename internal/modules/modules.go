@@ -135,11 +135,11 @@ func (m Manifest) check() error {
 	case m.Susynth > Format:
 		return fmt.Errorf("it is written for a later susynth (form %d; this one reads form %d)", m.Susynth, Format)
 	case !GoodName(m.Name):
-		return errors.New("its name is not small letters, digits and -, forty at most (glicol)")
+		return errors.New("its name is not small letters, digits and -, forty at most (such as glicol)")
 	case m.Kind != KindLanguage && m.Kind != KindEffects:
 		return fmt.Errorf("it is a %q, and this susynth knows a language and effects", m.Kind)
 	case !goodVersion.MatchString(m.Version):
-		return errors.New("it has no version (1.0.0)")
+		return errors.New("it has no version (such as 1.0.0)")
 	case len(m.About) > 200 || len(m.License) > 80 || len(m.Source) > 200 || strings.ContainsAny(m.About+m.License+m.Source, "\n\r\x1b"):
 		return errors.New("what it says of itself is too long, or is more than a line")
 	case len(m.Files) == 0:
@@ -147,7 +147,7 @@ func (m Manifest) check() error {
 	case len(m.Files) > MaxFiles:
 		return fmt.Errorf("it names more than %d files", MaxFiles)
 	case m.Kind == KindLanguage && len(m.Extensions) == 0:
-		return errors.New("a language says the ending of its files (.glicol)")
+		return errors.New("a language says the ending of its files (such as .glicol)")
 	case m.Kind != KindLanguage && len(m.Extensions) != 0:
 		return errors.New("only a language has file endings")
 	case len(m.Extensions) > 8:
@@ -155,7 +155,7 @@ func (m Manifest) check() error {
 	}
 	for _, e := range m.Extensions {
 		if !goodExt.MatchString(e) {
-			return fmt.Errorf("%q is not a file ending (.glicol)", e)
+			return fmt.Errorf("%q is not a file ending (one is a dot and letters, such as .glicol)", e)
 		}
 	}
 	if _, ok := m.Files["reader"]; !ok && m.Kind == KindLanguage {
@@ -222,6 +222,11 @@ func Read(dir string) (Module, error) {
 	dec := json.NewDecoder(strings.NewReader(string(b)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&m.Manifest); err != nil {
+		var syn *json.SyntaxError
+		if errors.As(err, &syn) {
+			at := min(max(int(syn.Offset), 0), len(b))
+			return m, fmt.Errorf("%s is not JSON at line %d: %v", ManifestFile, 1+strings.Count(string(b[:at]), "\n"), err)
+		}
 		return m, fmt.Errorf("%s is not read: %v", ManifestFile, err)
 	}
 	if err := m.Manifest.check(); err != nil {
@@ -234,10 +239,18 @@ func Read(dir string) (Module, error) {
 			return m, err
 		}
 		h := sha256.New()
+		var first [4]byte
+		n, _ := io.ReadFull(f, first[:])
+		h.Write(first[:n])
 		_, err = io.Copy(h, io.LimitReader(f, MaxFile+1))
 		f.Close()
 		if err != nil {
 			return m, err
+		}
+		// a reader is WebAssembly, which starts with these four bytes:
+		// looking runs nothing
+		if role == "reader" && string(first[:n]) != "\x00asm" {
+			return m, fmt.Errorf("%s is not a WebAssembly file, which a reader is (GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared makes one)", file.Name)
 		}
 		if file.SHA256 != "" && hex.EncodeToString(h.Sum(nil)) != file.SHA256 {
 			return m, fmt.Errorf("%s is not the file its module says it is (its sha256 differs)", file.Name)
@@ -321,6 +334,9 @@ var ErrExists = errors.New("there is a module of that name already")
 // all. A module of the same name is left as it is (ErrExists) unless
 // replace says to put this one in its place.
 func Add(dir, src string, replace bool) (Module, error) {
+	if st, err := os.Stat(src); err == nil && !st.IsDir() {
+		return Module{Dir: src}, fmt.Errorf("it is a file: give the folder that holds %s", ManifestFile)
+	}
 	m, err := Read(src)
 	if err != nil {
 		return m, err

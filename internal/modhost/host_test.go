@@ -721,7 +721,12 @@ func TestWhatIsNotAReaderIsNotOpened(t *testing.T) {
 	}
 	// a file that is no WebAssembly
 	os.WriteFile(filepath.Join(m.Dir, "reader.wasm"), []byte("not wasm"), 0o644)
-	if _, err := Open(ctx, m, Options{}); err == nil || !strings.Contains(err.Error(), "the taps module's reader is not loaded") {
+	if _, err := Open(ctx, m, Options{}); err == nil || !strings.Contains(err.Error(), "reader.wasm is not a WebAssembly file") {
+		t.Errorf("not wasm: %v", err)
+	}
+	// one that starts as WebAssembly does and is not
+	os.WriteFile(filepath.Join(m.Dir, "reader.wasm"), []byte("\x00asm and no more"), 0o644)
+	if _, err := Open(ctx, m, Options{}); err == nil || !strings.Contains(err.Error(), "the taps module's reader is not loaded") || strings.Contains(err.Error(), "\n") {
 		t.Errorf("not wasm: %v", err)
 	}
 	// a module that is not there

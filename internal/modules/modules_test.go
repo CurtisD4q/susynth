@@ -44,11 +44,11 @@ func taps() Manifest {
 	return Manifest{
 		Susynth: 1, Name: "taps", Kind: KindLanguage, Version: "0.1.0", About: "Knocks on a door.",
 		License: "MIT", Source: "https://example.org/taps", Extensions: []string{".taps"},
-		Files: map[string]File{"reader": {Name: "reader.wasm", SHA256: sum("READER")}, "engine": {Name: "engine.wasm"}},
+		Files: map[string]File{"reader": {Name: "reader.wasm", SHA256: sum("\x00asmREADER")}, "engine": {Name: "engine.wasm"}},
 	}
 }
 
-var tapsFiles = map[string]string{"reader.wasm": "READER", "engine.wasm": "ENGINE"}
+var tapsFiles = map[string]string{"reader.wasm": "\x00asmREADER", "engine.wasm": "ENGINE"}
 
 func TestAModuleIsReadAndChecked(t *testing.T) {
 	dir := write(t, filepath.Join(t.TempDir(), "taps"), taps(), tapsFiles)
@@ -149,7 +149,7 @@ func TestModulesAreAddedListedAndRemoved(t *testing.T) {
 	newer := taps()
 	newer.Version = "0.2.0"
 	delete(newer.Files, "engine")
-	src2 := write(t, filepath.Join(t.TempDir(), "taps"), newer, map[string]string{"reader.wasm": "READER"})
+	src2 := write(t, filepath.Join(t.TempDir(), "taps"), newer, map[string]string{"reader.wasm": "\x00asmREADER"})
 	if m, err := Add(dir, src2, true); err != nil || m.Version != "0.2.0" {
 		t.Fatal(m, err)
 	}
