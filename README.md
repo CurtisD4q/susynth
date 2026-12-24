@@ -60,6 +60,7 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 * [Use more than one monitor](#use-more-than-one-monitor): Tracks, the piano roll, the Mixer, the log, the MIDI device or a panel in windows of their own
 * [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments, the built-in singer and tone
 * [Play with others](#play-with-others): Link, MIDI out and MIDI learn, live audio input and bounces, OSC and scripts
+* [Modules](#modules): languages as folders you add and remove (kept and checked; not played with yet)
 * [Glicol here](#glicol-here): the language, what differs from glicol.org, samples
 * [Keys](#keys), and [the mouse](#the-mouse): click, drag to select, the wheel, right-click menus
 * [Reference](#reference): where things are kept, build, tools, libraries, verification status, known gaps
@@ -2282,6 +2283,42 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
   `susynth send /glicol/amp 0.2` for a number in the code. So each control answers to
   a key in the device, a line of the set at a beat (`// move`, `// midi`), and a message.
 * **OSC → SuperDirt** in Settings sends every note to SuperCollider's SuperDirt as well.
+
+## Modules
+
+susynth is being made to take its languages as modules: each one added or taken away
+without building susynth again. This version keeps and checks modules, and does not play a
+set with one yet. Glicol is still built in.
+
+A module is a folder with a `module.json` and the files that names. A language's code is
+a WASM file, which susynth runs inside itself.
+
+```json
+{
+  "susynth": 1,
+  "name": "taps",
+  "kind": "language",
+  "version": "0.1.0",
+  "about": "Knocks on a door.",
+  "extensions": [".taps"],
+  "files": {
+    "reader": { "name": "reader.wasm", "sha256": "…" },
+    "engine": { "name": "engine.wasm" }
+  }
+}
+```
+
+```sh
+susynth modules                 # what you have added, each checked
+susynth modules add FOLDER      # copy one in from a folder on this computer
+susynth modules remove NAME     # take one away
+susynth modules folder          # where they are kept
+```
+
+`add` copies the manifest and the files it names, and nothing else in the folder. It
+refuses a module whose file is missing, is a link, or does not match the `sha256` its
+manifest gives. susynth fetches no module itself: you download one, and add it from where
+it is. Adding, listing and removing run nothing that is in a module.
 
 ## Glicol here
 

@@ -1,0 +1,212 @@
+package modules
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// write makes a module's folder: its manifest, as m or as raw text, and
+// the files given.
+func write(t *testing.T, dir string, m any, files map[string]string) string {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var b []byte
+	if s, ok := m.(string); ok {
+		b = []byte(s)
+	} else {
+		b, _ = json.Marshal(m)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ManifestFile), b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func sum(s string) string {
+	h := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(h[:])
+}
+
+func taps() Manifest {
+	return Manifest{
+		Susynth: 1, Name: "taps", Kind: KindLanguage, Version: "0.1.0", About: "Knocks on a door.",
+		License: "MIT", Source: "https://example.org/taps", Extensions: []string{".taps"},
+		Files: map[string]File{"reader": {Name: "reader.wasm", SHA256: sum("READER")}, "engine": {Name: "engine.wasm"}},
+	}
+}
+
+var tapsFiles = map[string]string{"reader.wasm": "READER", "engine.wasm": "ENGINE"}
+
+func TestAModuleIsReadAndChecked(t *testing.T) {
+	dir := write(t, filepath.Join(t.TempDir(), "taps"), taps(), tapsFiles)
+	m, err := Read(dir)
+	if err != nil || m.Name != "taps" || m.Dir != dir || m.Files["engine"].Name != "engine.wasm" {
+		t.Fatalf("%+v %v", m, err)
+	}
+	for why, change := range map[string]func(*Manifest){
+		"form":                  func(m *Manifest) { m.Susynth = 0 },
+		"later susynth":         func(m *Manifest) { m.Susynth = Format + 1 },
+		"name":                  func(m *Manifest) { m.Name = "../taps" },
+		"name is not":           func(m *Manifest) { m.Name = "Taps" },
+		"knows only a language": func(m *Manifest) { m.Kind = "engine" },
+		"version":               func(m *Manifest) { m.Version = "" },
+		"more than a line":      func(m *Manifest) { m.About = "a\nb" },
+		"too long":              func(m *Manifest) { m.About = "a\x1b[2J" },
+		"names no files":        func(m *Manifest) { m.Files = nil },
+		"ending of its files":   func(m *Manifest) { m.Extensions = nil },
+		"not a file ending":     func(m *Manifest) { m.Extensions = []string{"taps"} },
+		`"reader" file`:         func(m *Manifest) { delete(m.Files, "reader") },
+		"plain file name":       func(m *Manifest) { m.Files["engine"] = File{Name: "../engine.wasm"} },
+		"not a plain file name": func(m *Manifest) { m.Files["engine"] = File{Name: "sub/engine.wasm"} },
+		"a plain file name":     func(m *Manifest) { m.Files["engine"] = File{Name: "Module.JSON"} },
+		"named twice":           func(m *Manifest) { m.Files["engine"] = File{Name: "READER.wasm"} },
+		"hex digits":            func(m *Manifest) { m.Files["engine"] = File{Name: "engine.wasm", SHA256: "abc"} },
+		"sha256 differs":        func(m *Manifest) { m.Files["engine"] = File{Name: "engine.wasm", SHA256: sum("OTHER")} },
+		"it has no":             func(m *Manifest) { m.Files["extra"] = File{Name: "missing.wasm"} },
+		"what a file is for":    func(m *Manifest) { m.Files["Bad Role"] = File{Name: "engine2.wasm"} },
+	} {
+		bad := taps()
+		change(&bad)
+		_, err := Read(write(t, filepath.Join(t.TempDir(), "taps"), bad, tapsFiles))
+		if err == nil || !strings.Contains(err.Error(), strings.TrimSuffix(why, " is not")) {
+			t.Errorf("%s: %v", why, err)
+		}
+	}
+	// what is not JSON, says more than is known, or is not there
+	for why, text := range map[string]string{
+		"not read":  "{",
+		"is not re": `{"susynth":1,"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}},"run":"rm -rf"}`,
+	} {
+		if _, err := Read(write(t, filepath.Join(t.TempDir(), "taps"), text, tapsFiles)); err == nil || !strings.Contains(err.Error(), why) {
+			t.Errorf("%s: %v", why, err)
+		}
+	}
+	if _, err := Read(t.TempDir()); err == nil || !strings.Contains(err.Error(), "it has no module.json") {
+		t.Errorf("an empty folder: %v", err)
+	}
+}
+
+// A file a module names is a plain file in its folder: a link out of the
+// folder is not followed, and neither is a manifest that is one.
+func TestAModulesFilesAreNotLinks(t *testing.T) {
+	secret := filepath.Join(t.TempDir(), "secret")
+	os.WriteFile(secret, []byte("READER"), 0o600)
+	dir := write(t, filepath.Join(t.TempDir(), "taps"), taps(), map[string]string{"engine.wasm": "ENGINE"})
+	if err := os.Symlink(secret, filepath.Join(dir, "reader.wasm")); err != nil {
+		t.Skip(err)
+	}
+	if _, err := Read(dir); err == nil || !strings.Contains(err.Error(), "not a plain file") {
+		t.Errorf("a linked file: %v", err)
+	}
+	if _, err := Add(t.TempDir(), dir, false); err == nil {
+		t.Error("a module with a link in it was added")
+	}
+	linked := filepath.Join(t.TempDir(), "taps")
+	os.Mkdir(linked, 0o755)
+	os.Symlink(filepath.Join(dir, ManifestFile), filepath.Join(linked, ManifestFile))
+	if _, err := Read(linked); err == nil || !strings.Contains(err.Error(), "not a plain file") {
+		t.Errorf("a linked manifest: %v", err)
+	}
+}
+
+func TestModulesAreAddedListedAndRemoved(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "modules")
+	if List(dir) != nil {
+		t.Error("a folder that is not there has modules")
+	}
+	src := write(t, filepath.Join(t.TempDir(), "any-name"), taps(), tapsFiles)
+	os.WriteFile(filepath.Join(src, "notes.txt"), []byte("not named"), 0o644)
+	os.Mkdir(filepath.Join(src, ".git"), 0o755)
+	m, err := Add(dir, src, false)
+	if err != nil || m.Dir != filepath.Join(dir, "taps") {
+		t.Fatal(m, err)
+	}
+	ents, _ := os.ReadDir(m.Dir)
+	var names []string
+	for _, e := range ents {
+		names = append(names, e.Name())
+	}
+	if strings.Join(names, " ") != "engine.wasm module.json reader.wasm" {
+		t.Errorf("what was copied: %v", names)
+	}
+	if _, err := Add(dir, src, false); !errors.Is(err, ErrExists) {
+		t.Errorf("added twice: %v", err)
+	}
+	// a newer one takes its place, whole
+	newer := taps()
+	newer.Version = "0.2.0"
+	delete(newer.Files, "engine")
+	src2 := write(t, filepath.Join(t.TempDir(), "taps"), newer, map[string]string{"reader.wasm": "READER"})
+	if m, err := Add(dir, src2, true); err != nil || m.Version != "0.2.0" {
+		t.Fatal(m, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "taps", "engine.wasm")); err == nil {
+		t.Error("a file of the module replaced is still there")
+	}
+	// one that is wrong is not added, and leaves what is there as it is
+	bad := taps()
+	bad.Files["reader"] = File{Name: "reader.wasm", SHA256: sum("NOT IT")}
+	if _, err := Add(dir, write(t, filepath.Join(t.TempDir(), "taps"), bad, tapsFiles), true); err == nil {
+		t.Error("a module whose file is not what it says was added")
+	}
+	// a second language, one that claims the first's files, and a broken folder
+	knock := taps()
+	knock.Name, knock.Extensions = "knock", []string{".knock", ".taps"}
+	if _, err := Add(dir, write(t, filepath.Join(t.TempDir(), "k"), knock, tapsFiles), false); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "broken"), "{", nil)
+	write(t, filepath.Join(dir, "renamed"), taps(), tapsFiles)
+	os.WriteFile(filepath.Join(dir, "a-file"), nil, 0o644)
+	got := List(dir)
+	if len(got) != 4 || got[0].Name != "broken" || got[0].Err == nil || got[1].Name != "knock" || got[1].Err != nil ||
+		got[2].Name != "renamed" || got[2].Err == nil || !strings.Contains(got[2].Err.Error(), "its folder renamed") ||
+		got[3].Name != "taps" || got[3].Err != nil || got[3].Version != "0.2.0" {
+		t.Fatalf("listed: %+v", got)
+	}
+	good, clashes := Languages(dir)
+	if len(good) != 2 || len(clashes) != 1 || !strings.Contains(clashes[0], "knock and taps both read .taps files: knock has them") {
+		t.Errorf("languages: %+v %v", good, clashes)
+	}
+	left, _ := os.ReadDir(dir)
+	for _, e := range left {
+		if strings.HasPrefix(e.Name(), ".") {
+			t.Errorf("%s was left behind", e.Name())
+		}
+	}
+	// removing
+	for _, bad := range []string{"", "..", "../modules", "a/b", "Taps", "a-file", "nothing"} {
+		if err := Remove(dir, bad); err == nil {
+			t.Errorf("removed %q", bad)
+		}
+	}
+	if err := Remove(dir, "broken"); err != nil {
+		t.Error(err)
+	}
+	outside := t.TempDir()
+	os.WriteFile(filepath.Join(outside, "keep"), nil, 0o644)
+	if os.Symlink(outside, filepath.Join(dir, "linked")) == nil {
+		if err := Remove(dir, "linked"); err != nil {
+			t.Error(err)
+		}
+		if _, err := os.Stat(filepath.Join(outside, "keep")); err != nil {
+			t.Error("removing a link took what it led to")
+		}
+	}
+	if err := Remove(dir, "taps"); err != nil || len(List(dir)) != 2 {
+		t.Errorf("remove: %v %+v", err, List(dir))
+	}
+}

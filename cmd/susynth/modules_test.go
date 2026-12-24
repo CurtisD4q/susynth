@@ -1,0 +1,62 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// susynth modules adds a module from a folder, lists it, and removes it,
+// and says so each time; what is not a module is not added.
+func TestModulesAreAddedListedAndRemovedAtTheTerminal(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "modules")
+	old := modulesDir
+	modulesDir = func() string { return dir }
+	t.Cleanup(func() { modulesDir = old })
+	run := func(args ...string) (int, string, string) {
+		var out, errw strings.Builder
+		code := modulesCmd(args, &out, &errw)
+		return code, out.String(), errw.String()
+	}
+	if code, out, _ := run(); code != 0 || !strings.Contains(out, "no modules in "+dir) {
+		t.Errorf("none: %d %q", code, out)
+	}
+	if code, out, _ := run("folder"); code != 0 || out != dir+"\n" {
+		t.Errorf("folder: %d %q", code, out)
+	}
+	src := filepath.Join(t.TempDir(), "taps-module")
+	os.Mkdir(src, 0o755)
+	os.WriteFile(filepath.Join(src, "module.json"), []byte(`{"susynth":1,"name":"taps","kind":"language","version":"0.1.0","about":"Knocks.","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}}}`), 0o644)
+	if code, _, errw := run("add", src); code != 1 || !strings.Contains(errw, "is not added: it has no reader.wasm") {
+		t.Errorf("a module with a file missing: %d %q", code, errw)
+	}
+	os.WriteFile(filepath.Join(src, "reader.wasm"), []byte("R"), 0o644)
+	if code, out, errw := run("add", src); code != 0 || !strings.Contains(out, "added taps 0.1.0 (.taps) to "+filepath.Join(dir, "taps")) || !strings.Contains(out, "does not play a set with one yet") {
+		t.Fatalf("add: %d %q %q", code, out, errw)
+	}
+	if code, _, errw := run("add", src); code != 1 || !strings.Contains(errw, "modules add -replace") {
+		t.Errorf("added twice: %d %q", code, errw)
+	}
+	if code, _, _ := run("add", "-replace", src); code != 0 {
+		t.Error("replace")
+	}
+	if code, out, _ := run(); code != 0 || !strings.Contains(out, "taps") || !strings.Contains(out, "Knocks.") {
+		t.Errorf("list: %d %q", code, out)
+	}
+	os.Mkdir(filepath.Join(dir, "empty"), 0o755)
+	if code, out, _ := run(); code != 1 || !strings.Contains(out, "empty            not a module susynth can use: it has no module.json") {
+		t.Errorf("a folder that is no module: %d %q", code, out)
+	}
+	if code, _, errw := run("remove", "../taps"); code != 1 || !strings.Contains(errw, "no such module") {
+		t.Errorf("remove outside: %d %q", code, errw)
+	}
+	if code, out, _ := run("remove", "taps"); code != 0 || out != "removed taps\n" {
+		t.Errorf("remove: %d %q", code, out)
+	}
+	for _, bad := range [][]string{{"add"}, {"remove"}, {"fetch", "x"}, {"add", "a", "b"}} {
+		if code, _, errw := run(bad...); code != 2 || !strings.Contains(errw, "usage: susynth modules") {
+			t.Errorf("%v: %d %q", bad, code, errw)
+		}
+	}
+}

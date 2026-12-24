@@ -3,18 +3,18 @@
 .\" text says the same in short.
 .TH SUSYNTH-GLICOL 1 "December 2026" "susynth" "User Commands"
 .SH NAME
-susynth\-glicol \- live\-code music in your terminal, in Glicol
+susynth \- live\-code music in your terminal, in Glicol
 .SH SYNOPSIS
-.B susynth\-glicol
+.B susynth
 .RI [ flags ]
 .RI [ set.glicol ]
 .br
-.B susynth\-glicol
+.B susynth
 .I command
 .RI [ flags ]
 .RI [ arguments ]
 .SH DESCRIPTION
-.B susynth\-glicol
+.B susynth
 plays music written in Glicol, a language of audio chains: a name, a colon,
 then nodes joined by
 .BR >> ,
@@ -52,7 +52,7 @@ and the keys after it. A panel keeps nothing: each change is a line of the set, 
 takes back.
 .SH COMMANDS
 With no command,
-.B susynth\-glicol
+.B susynth
 opens the live editor, with the set named, the last set, or a starter set.
 .TP
 .BI render " set.glicol"
@@ -205,8 +205,17 @@ Write a set, or a score file, as a MIDI file (\fIout\fR ends in .mid) or a score
 Split a song into drums, bass, vocals and the rest, as WAV files in the samples folder. The
 separator is an add-on: \fBstems install\fR fetches it.
 .TP
+.BR modules " [\fBadd\fR [\fB\-replace\fR] \fIfolder\fR | \fBremove\fR \fIname\fR | \fBfolder\fR]"
+List the modules you have added, each checked. A module is a folder holding a
+.I module.json
+that says what it is, and the files that names; a language is a module, its code a WASM file.
+\fBadd\fR copies one in from a folder on this computer (the manifest and the files it names, and
+nothing else), \fBremove\fR takes one away, and \fBfolder\fR prints where they are kept.
+susynth fetches no module itself. Modules are kept and checked; this version does not play a
+set with one yet.
+.TP
 .BR web " [\fB\-o\fR \fIfile\fR] \fIset.glicol\fR"
-Print the set as glicol.org can play it: each chain that plays the built\-in voice written in Glicol's own nodes (a saw for each vowel through three low\-passes), and the tempo as ##setBPM. What is heard only in susynth\-glicol (plug\-ins, sections, buses) is named, line by line. The set is left as it is.
+Print the set as glicol.org can play it: each chain that plays the built\-in voice written in Glicol's own nodes (a saw for each vowel through three low\-passes), and the tempo as ##setBPM. What is heard only in susynth (plug\-ins, sections, buses) is named, line by line. The set is left as it is.
 .TP
 .B convert \fIset.glicol\fR
 Write the set's sound file (set.sound) from its state file: the mix as lines, each plug-in's saved sound as a state in the library. The song's wiring is copied too: the set's own // midi lines (left in the set, where they win until taken out) and the knobs MIDI learn tied to things the song has. A sound file that is there already is not written over, and gains only the wiring it lacks. A set's sound file holds its timbre and mix as plain lines (plays, through, set, mix, state), goes over the state file, and is read by render and check and taken up live when it changes on disk.
@@ -238,7 +247,7 @@ and its third file with
 List the audio outputs and MIDI devices found.
 .TP
 .BI send " /address " [ arguments ]
-Send one OSC message to the susynth\-glicol that is running on this computer,
+Send one OSC message to the susynth that is running on this computer,
 with OSC in on in its Settings: its MIDI device's keys, pads and faders
 .RB ( "/midi/note 64 100" ,
 .BR "/midi/pad 3" ,
@@ -263,7 +272,7 @@ drum kit), or fetch or delete them.
 Watch the Link session on the network: its peers, tempo and beat.
 .TP
 .BI view " PAGE" "\fR [\fB\-to\fR \fIPID\fR]"
-Show one page of a running susynth\-glicol in this window, to put it on another
+Show one page of a running susynth in this window, to put it on another
 monitor:
 .BR code ,
 .BR tracks ,
@@ -277,7 +286,7 @@ or
 in the editor opens one for you.
 .TP
 .BR install " [\fB\-\-system\fR | \fB\-\-prefix\fR \fIDIR\fR]"
-Put susynth\-glicol on your PATH, in
+Put susynth on your PATH, in
 .I ~/.local/bin
 (or
 .I /usr/local/bin
@@ -898,7 +907,7 @@ says a line not written so, and a control the plug-in does not have.
 .B "// keys plays sfz piano"
 The chain's notes play an SFZ instrument on the built-in player, in place of
 Glicol's synth: one installed with
-.BR "susynth\-glicol instruments install piano" ,
+.BR "susynth instruments install piano" ,
 or the path of any
 .I .sfz
 file. No plug-in is needed.
@@ -956,7 +965,7 @@ sings with four. It plays as an SFZ instrument does, and sings vowels, not words
 The Plug-ins page lists them, sets their controls, and writes these lines for you
 (Enter on one installed). They run in a helper program,
 .BR susynth\-plughost ,
-installed beside susynth\-glicol, so one that crashes cannot stop the music. A
+installed beside susynth, so one that crashes cannot stop the music. A
 plug-in's sound is kept with the set when it is saved. Over a plug-in's controls, its Play
 strip is drawn as knobs beside a curve sketched from what its controls say (an
 envelope, a filter, an equaliser, a compressor, a reverb's tail, a delay's
@@ -1042,7 +1051,7 @@ and
 or a take's number), and
 .B "/mixer/snapshot chorus"
 goes to a mix kept by name.
-.B "susynth\-glicol send"
+.B "susynth send"
 sends one of these from a shell.
 .TP
 .B "/chain/bass/gain 4, /song/bpm 122, /sample/guitar/fit 8 beats"
@@ -1050,7 +1059,7 @@ What the chain, song and sample panels do: /chain/NAME/ then gain, plays, throug
 duck, arp, strum, follows, slide or step; /song/ then bpm, time, chords or drummer (and a section's
 name after it); /sample/NAME/ then fit or slices. Each writes the line of the set the panel writes.
 .SH PLAYING WITH OTHERS
-With Link on (Settings), susynth\-glicol keeps the tempo of Ableton Live, Bitwig,
+With Link on (Settings), susynth keeps the tempo of Ableton Live, Bitwig,
 Sonic Pi and other Link programs on the network, and the first run waits for the
 session's next bar line, so its bars and theirs begin together.
 .SH KEYS
@@ -1188,7 +1197,7 @@ clicks and the wheel still work. In tmux, turn its mouse on
 .RB ( "set -g mouse on" ).
 .SH FILES
 .TP
-.I ~/.local/share/susynth\-glicol/
+.I ~/.local/share/susynth/
 Sets (as
 .I .glicol
 files), recordings, and the samples folder: one sub\-folder of
@@ -1203,22 +1212,22 @@ editor's undo history. Saved by ^S with the set, never asked.
 .TP
 .I song.sound
 Beside the set too: its mix and plug-in sounds as plain lines, made by
-.B susynth\-glicol convert
+.B susynth convert
 or by keeping a sound. Changed on disk, it and the set itself are taken in while the set is
 open: at once, or after asking when there are edits not saved.
 .TP
-.I ~/.local/share/susynth\-glicol/presets/
+.I ~/.local/share/susynth/presets/
 Your presets, each a
 .I .glicol
 file.
 .TP
-.I ~/.config/susynth\-glicol/
+.I ~/.config/susynth/
 Settings and learnt MIDI knobs (macOS:
-.IR "~/Library/Application Support/susynth\-glicol/" ).
+.IR "~/Library/Application Support/susynth/" ).
 .TP
-.I ~/.cache/susynth\-glicol/glicol/
+.I ~/.cache/susynth/glicol/
 Glicol's engine compiled for this computer (macOS:
-.IR ~/Library/Caches/susynth\-glicol/glicol/ ).
+.IR ~/Library/Caches/susynth/glicol/ ).
 Deleting it is safe: it is made again.
 .SH ENVIRONMENT
 .TP
@@ -1261,7 +1270,7 @@ Play a set, then change it while it plays:
 .PP
 .RS
 .nf
-susynth\-glicol examples/first.glicol
+susynth examples/first.glicol
 .fi
 .RE
 .PP
@@ -1269,7 +1278,7 @@ Render a minute, with a WAV for each chain:
 .PP
 .RS
 .nf
-susynth\-glicol render \-stems \-seconds 60 set.glicol
+susynth render \-stems \-seconds 60 set.glicol
 .fi
 .RE
 .PP
@@ -1278,8 +1287,8 @@ few seconds:
 .PP
 .RS
 .nf
-susynth\-glicol check set.glicol
-susynth\-glicol soak \-seconds 600 \-edit 4s set.glicol
+susynth check set.glicol
+susynth soak \-seconds 600 \-edit 4s set.glicol
 .fi
 .RE
 .PP
@@ -1289,8 +1298,8 @@ line names, or at another:
 .PP
 .RS
 .nf
-susynth\-glicol render \-seconds 90 \-o song.flac song.glicol
-susynth\-glicol render \-master \-16 \-o song.mp3 song.glicol
+susynth render \-seconds 90 \-o song.flac song.glicol
+susynth render \-master \-16 \-o song.mp3 song.glicol
 .fi
 .RE
 .PP
@@ -1298,9 +1307,9 @@ Play the running set's MIDI device from a shell (OSC in on):
 .PP
 .RS
 .nf
-susynth\-glicol send /midi/record start
-susynth\-glicol send /midi/note 64 100
-susynth\-glicol send /midi/record stop
+susynth send /midi/record start
+susynth send /midi/note 64 100
+susynth send /midi/record stop
 .fi
 .RE
 .PP
@@ -1308,8 +1317,8 @@ Change the running set as its panels do:
 .PP
 .RS
 .nf
-susynth\-glicol send /chain/bass/gain 4
-susynth\-glicol send /song/chords/chorus Cm D
+susynth send /chain/bass/gain 4
+susynth send /song/chords/chorus Cm D
 .fi
 .RE
 .PP
@@ -1317,8 +1326,8 @@ Make a set of a MIDI file, and a MIDI file of a set:
 .PP
 .RS
 .nf
-susynth\-glicol import \-o song.glicol song.mid
-susynth\-glicol export \-o song.mid song.glicol
+susynth import \-o song.glicol song.mid
+susynth export \-o song.mid song.glicol
 .fi
 .RE
 .SH SEE ALSO
