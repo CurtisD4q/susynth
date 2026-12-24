@@ -147,6 +147,14 @@ func Open(ctx context.Context, m modules.Module, o Options) (*Reader, error) {
 	defer cancel()
 	fail := func(err error) (*Reader, error) {
 		rt.Close(context.Background())
+		if start.Err() != nil && ctx.Err() == nil {
+			err = fmt.Errorf("it did not start in %v", o.Start)
+		}
+		// a fault inside a reader comes with where in it: the first line
+		// says what, and the rest is for whoever built it
+		if line, _, more := strings.Cut(err.Error(), "\n"); more {
+			err = errors.New(strings.TrimSpace(line))
+		}
 		return nil, fmt.Errorf("the %s module's reader is not loaded: %w", m.Name, err)
 	}
 	if _, err := wasi_snapshot_preview1.Instantiate(start, rt); err != nil {
@@ -158,6 +166,9 @@ func Open(ctx context.Context, m modules.Module, o Options) (*Reader, error) {
 	r.mod, err = rt.InstantiateWithConfig(start, wasm, mc)
 	if err != nil {
 		return fail(err)
+	}
+	if r.mod.ExportedFunction("_initialize") == nil {
+		return fail(errors.New("it is built as a program and not as a library susynth can ask: build it with -buildmode=c-shared"))
 	}
 	r.alloc, r.call, r.free = r.mod.ExportedFunction("susynth_alloc"), r.mod.ExportedFunction("susynth_call"), r.mod.ExportedFunction("susynth_free")
 	if r.alloc == nil || r.call == nil || r.free == nil || r.mod.Memory() == nil {
