@@ -12,18 +12,69 @@ import (
 	"github.com/CurtisD4q/min-media/flac"
 )
 
-// Glicol's own samples, the ones glicol.org loads (see
-// glicol_samples/README.md), so code that uses \808bd or \guitar plays the
-// sound it plays there. They are decoded the first time they are played.
+// SampleSet is named sounds that come with a language and are not the
+// person's own: Glicol's samples, the ones glicol.org loads, so code that
+// uses \808bd or \guitar plays the sound it plays there. Each is a FLAC
+// file, decoded the first time it is played. A set of them is brought by a
+// module (AddSampleSet).
+type SampleSet interface {
+	// Names are the samples it has.
+	Names() []string
+	// FLAC is the file of the sample called name.
+	FLAC(name string) ([]byte, error)
+}
+
+// Glicol's samples as they are compiled in (see glicol_samples/README.md).
 //
 //go:embed glicol_samples/*.flac
 var builtinFS embed.FS
 
+// embedded is the samples compiled in, as a SampleSet.
+type embedded struct{}
+
+func (embedded) Names() []string {
+	ents, _ := fs.ReadDir(builtinFS, "glicol_samples")
+	out := make([]string, 0, len(ents))
+	for _, e := range ents {
+		out = append(out, strings.TrimSuffix(e.Name(), ".flac"))
+	}
+	return out
+}
+
+func (embedded) FLAC(name string) ([]byte, error) {
+	return builtinFS.ReadFile(path.Join("glicol_samples", name+".flac"))
+}
+
 var builtin struct {
 	sync.Mutex
+	sets   []SampleSet
 	info   map[string]flac.Info // name -> stream info, read once
+	from   map[string]SampleSet // name -> the set that has it
 	loaded map[string]string    // name -> registry key, cleared by LoadSamples
 	failed map[string]error
+}
+
+func init() { builtin.sets = []SampleSet{embedded{}} }
+
+// AddSampleSet has the program know the samples of s as well, after those
+// it has: a name two sets have is the first's. It is for when the program
+// starts, before any sound.
+func AddSampleSet(s SampleSet) {
+	builtin.Lock()
+	defer builtin.Unlock()
+	builtin.sets = append(builtin.sets, s)
+	builtin.info, builtin.from = nil, nil // read again, with the new set
+}
+
+// UseSampleSets has the program know the samples of these sets and no
+// others, and gives the sets it knew.
+func UseSampleSets(sets ...SampleSet) []SampleSet {
+	builtin.Lock()
+	defer builtin.Unlock()
+	old := builtin.sets
+	builtin.sets = sets
+	builtin.info, builtin.from, builtin.loaded, builtin.failed = nil, nil, nil, nil
+	return old
 }
 
 func builtinInfo() map[string]flac.Info {
@@ -32,23 +83,27 @@ func builtinInfo() map[string]flac.Info {
 	if builtin.info != nil {
 		return builtin.info
 	}
-	builtin.info = map[string]flac.Info{}
-	ents, _ := fs.ReadDir(builtinFS, "glicol_samples")
-	for _, e := range ents {
-		name := strings.TrimSuffix(e.Name(), ".flac")
-		b, err := builtinFS.ReadFile(path.Join("glicol_samples", e.Name()))
-		if err != nil {
-			continue
-		}
-		if in, err := flac.ReadInfo(b); err == nil {
-			builtin.info[name] = in
+	builtin.info, builtin.from = map[string]flac.Info{}, map[string]SampleSet{}
+	for _, set := range builtin.sets {
+		for _, name := range set.Names() {
+			if _, had := builtin.info[name]; had {
+				continue
+			}
+			b, err := set.FLAC(name)
+			if err != nil {
+				continue
+			}
+			if in, err := flac.ReadInfo(b); err == nil {
+				builtin.info[name] = in
+				builtin.from[name] = set
+			}
 		}
 	}
 	return builtin.info
 }
 
-// BuiltinSamples lists the names of Glicol's samples, which susynth
-// carries.
+// BuiltinSamples lists the names of the samples that come with a language
+// (Glicol's), from every set the program knows.
 func BuiltinSamples() []string {
 	in := builtinInfo()
 	out := make([]string, 0, len(in))
@@ -112,7 +167,11 @@ func builtinKey(name string) (string, error) {
 }
 
 func decodeBuiltin(name string) (*Sample, error) {
-	b, err := builtinFS.ReadFile(path.Join("glicol_samples", name+".flac"))
+	set := builtin.from[name] // builtinKey holds the lock, and has asked builtinInfo
+	if set == nil {
+		return nil, fmt.Errorf("there is no sample called %s", name)
+	}
+	b, err := set.FLAC(name)
 	if err != nil {
 		return nil, err
 	}

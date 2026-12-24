@@ -2333,6 +2333,10 @@ effects. A helper is a program like any other: it is **not** shut in and runs wi
 rights, so add only one you trust. `add` tells you when a module holds one, and
 `modules check NAME` lists its effects. Linux only for now.
 
+A module can also bring **samples**: one file among its files, listed as `"samples"`, a
+zip archive of FLAC files each named for its sample (`808bd.flac`). They are read when a set
+first asks for one, and play as the program's own do. They are data: nothing in them is run.
+
 A set that asks for an effect a module brings, when that module is not added, is **not
 played**: susynth says which effect was not found, on its line, and which module to add.
 It does not play the set without the effect, since it would not sound as it was written.
