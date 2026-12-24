@@ -55,7 +55,7 @@ func (a *App) writeChord(text string) {
 		a.rewrite("", r)
 		a.ed.col += len(a.ed.lines[row]) - was // after what was typed
 		a.ed.want = a.ed.col
-		a.say(label+": its notes are in the seq, one after another (away from a seq, Alt+y writes chains of its own)", false)
+		a.say(label+a.w(": its notes are in [[the {notes}, one after another (away from a {notes}, Alt+y writes {parts} of its own)||the {part}, one after another (elsewhere, Alt+y writes {parts} of its own)]]"), false)
 		return
 	}
 	var name string

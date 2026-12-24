@@ -223,6 +223,15 @@ func TestTheEditorSpeaksTheSetsLanguage(t *testing.T) {
 			t.Errorf("in taps: %q", s)
 		}
 	}
+	// taps has no word for where notes are written: the plain wording
+	if s := a.w(settingRows[setChangeOn].hint); !strings.Contains(s, "taps's way, so new notes are in step") || strings.Contains(s, "[[") {
+		t.Errorf("the changes-heard setting, in taps: %q", s)
+	}
+	a.lang = nil
+	if s := a.w(settingRows[setChangeOn].hint); s != "next bar: Glicol's way, so a new seq is in step with the others; at once: within a few milliseconds" {
+		t.Errorf("the changes-heard setting, in Glicol: %q", s)
+	}
+	a.lang = langtest.Taps.Reader
 	if s := a.w(settingRows[setPlugins].hint); !strings.Contains(s, "for a line's notes (# lead plays NAME)") {
 		t.Errorf("the plug-ins setting, in taps: %q", s)
 	}

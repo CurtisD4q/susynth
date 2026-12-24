@@ -166,7 +166,7 @@ func (a *App) exportMIDI(seconds int) {
 			bpm := e.BPM()
 			notes, names, skipped := midi.FromPlayed(played, bpm, order)
 			if len(notes) == 0 {
-				return "nothing to export: no seq plays a synth, a drum or a drum sample", true
+				return a.w("nothing to export: no [[{notes}||{part}]] plays a synth, a drum or a drum sample"), true
 			}
 			if _, err := paths.Ensure(paths.RecordingsDir()); err != nil {
 				return "cannot create folder: " + err.Error(), true

@@ -7,6 +7,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
+	"regexp"
 )
 
 // language is the language of the set the editor has open. It is the one
@@ -45,7 +46,19 @@ func (a *App) partWord() string { return a.language().Describe().PartWord }
 // w is a line of the program's in the words of the set's language: {part}
 // {parts} {Part} {PART} its word for a part, {Lang} its name, {//} its
 // comment mark, {.ext} its files' ending (helpWords).
-func (a *App) w(s string) string { return helpWords(a.language().Describe()).Replace(s) }
+//
+// [[one||other]] is one for a language that has a word for where a part's
+// notes are written ({notes}: seq), and other for a language that has not.
+func (a *App) w(s string) string {
+	d := a.language().Describe()
+	pick := "$2"
+	if d.NotesWord != "" {
+		pick = "$1"
+	}
+	return helpWords(d).Replace(eitherWording.ReplaceAllString(s, pick))
+}
+
+var eitherWording = regexp.MustCompile(`\[\[(.*?)\|\|(.*?)\]\]`)
 
 // What only some languages can do is asked of the set's language as an
 // ability (songmodel's): each of these gives it, and whether the language

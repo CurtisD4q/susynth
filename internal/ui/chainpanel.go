@@ -424,7 +424,7 @@ func playsText(l songmodel.PartLook) string {
 
 func (a *App) cpSetSound(l songmodel.PartLook, what string) {
 	l = a.look(l.Name)
-	text, said := "", "Glicol's own sound"
+	text, said := "", a.w("{Lang}'s own sound")
 	if what != "" {
 		text, said = l.Name+" plays "+what, "plays "+what
 	}
@@ -646,7 +646,7 @@ func (a *App) cpEnter(set *songmodel.Set, l songmodel.PartLook, r cpRow) {
 	case cpSound:
 		a.cpPick("What plays "+l.Name, "↑↓ and Enter · Esc cancels", a.soundChoices(l), playsText(l), func(c string) string {
 			if c == "" {
-				return "Glicol's own sound: " + l.Own
+				return a.w("{Lang}'s own sound: ") + l.Own
 			}
 			return c
 		}, func(c string) { a.cpSetSound(l, c) })

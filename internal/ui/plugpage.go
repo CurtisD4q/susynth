@@ -109,7 +109,7 @@ func (a *App) plugScreen(s *mint.Screen) {
 		}
 		s.Sections = []mint.Section{{Rows: []mint.Row{
 			mint.Note("Plug-ins cannot run here: " + why + "."),
-			mint.Note("A set that names one still plays: Glicol's own sound stands in."),
+			mint.Note(a.w("A set that names one still plays: {Lang}'s own sound stands in.")),
 		}}}
 		return
 	}
