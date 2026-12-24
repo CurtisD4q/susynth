@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/CurtisD4q/susynth/kit/beside"
 	"math"
 	"sort"
 	"strconv"
@@ -1024,7 +1025,7 @@ func (p *plug) setup() error {
 			if _, err = p.ask(10*time.Second, "shm\t%s\t%d", m.Path, s.cfg.MaxFrames); err == nil {
 				m.Unlink() // both hold it now; nothing is left if we crash
 				p.mem = m
-				if fastAnswers && p.h.Version() >= 5 && !s.cfg.SlowAnswers {
+				if beside.Fast && p.h.Version() >= 5 && !s.cfg.SlowAnswers {
 					p.done, p.status, p.lateWord = ackWords(m, s.cfg.MaxFrames)
 				}
 			} else {
@@ -1151,7 +1152,7 @@ func (p *plug) settle(wait time.Duration) error {
 		}
 	}
 	if p.fastOwed {
-		if done, _ := await(p.done, p.status, p.seq, time.Now().Add(wait), &p.gone); !done {
+		if done, _ := beside.Await(p.done, p.status, p.seq, time.Now().Add(wait), &p.gone); !done {
 			return errLate
 		}
 		p.fastOwed = false
@@ -1174,7 +1175,7 @@ func (p *plug) blockAnswer(until time.Time) ([]string, error) {
 	if p.done == nil {
 		return p.answer(until)
 	}
-	done, how := await(p.done, p.status, p.seq, until, &p.gone)
+	done, how := beside.Await(p.done, p.status, p.seq, until, &p.gone)
 	switch {
 	case !done && p.gone.Load():
 		return nil, errCrashed

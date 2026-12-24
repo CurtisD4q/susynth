@@ -62,6 +62,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/CurtisD4q/susynth/kit/beside"
 	"io"
 	"math"
 	"os"
@@ -235,7 +236,7 @@ func Serve(in io.Reader, out io.Writer) error {
 			if err != nil {
 				how = ackRefused
 			}
-			finish(h.done, h.status, seq, how)
+			beside.Finish(h.done, h.status, seq, how)
 			continue
 		}
 		if lateChanged && f[0] == "tick" {

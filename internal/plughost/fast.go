@@ -3,8 +3,6 @@ package plughost
 import (
 	"strconv"
 	"strings"
-	"sync/atomic"
-	"time"
 	"unsafe"
 
 	"github.com/CurtisD4q/min-sys/shm"
@@ -52,29 +50,4 @@ func fastSeq(f []string) (uint32, bool) {
 		}
 	}
 	return 0, false
-}
-
-// finish is the helper's side: block seq is done, and went as status.
-func finish(done, status *uint32, seq, how uint32) {
-	atomic.StoreUint32(status, how)
-	atomic.StoreUint32(done, seq)
-	wordWake(done)
-}
-
-// await is susynth's side: it waits until the helper has finished block
-// seq, until the time is up, or until gone says the helper has died. It
-// reports whether the block is done, and how it went.
-func await(done, status *uint32, seq uint32, until time.Time, gone *atomic.Bool) (finished bool, how uint32) {
-	for {
-		d := atomic.LoadUint32(done)
-		if d == seq {
-			return true, atomic.LoadUint32(status)
-		}
-		left := time.Until(until)
-		if left <= 0 || gone.Load() {
-			return false, 0
-		}
-		// in short sleeps, so a helper that dies is noticed
-		wordWait(done, d, min(left, 20*time.Millisecond))
-	}
 }
