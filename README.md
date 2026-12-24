@@ -244,15 +244,12 @@ susynth modules check sonicpi    # its 40 effects, by name
 ```
 
 After `add`, the folders you cloned can be deleted. `susynth modules remove NAME` takes a
-module away. Both commands end with a line that says susynth "does not play a set in a
-module's language yet": that is about languages, and the samples and effects do play.
+module away. Adding the Glicol module ends with a line that says susynth "does not play a set
+in a module's language yet": that is about a language's code, which for Glicol is still
+compiled in, and the samples and effects do play.
 
-Two things to know while a module is missing:
-
-* `susynth check` does not see a missing effect: it says a set is ok when its effect's module
-  is not added. `susynth render` does refuse it, and names the module.
-* For a missing sample, `susynth check` says only that there is no sample of that name. It
-  is `susynth render` that names the Glicol module.
+While a module is missing, `susynth check` and `susynth render` say the same: the set is
+refused, with the sample or effect that was not found and the module to add.
 
 ### Quick start
 
@@ -2386,11 +2383,13 @@ a WASM file, which susynth runs inside itself.
   "about": "Knocks on a door.",
   "extensions": [".taps"],
   "files": {
-    "reader": { "name": "reader.wasm", "sha256": "…" },
-    "engine": { "name": "engine.wasm" }
+    "reader": { "name": "reader.wasm", "sha256": "…" }
   }
 }
 ```
+
+[docs/modules.md](docs/modules.md) is the guide to making one: every field, every command
+with what it answers, and what susynth says when a module is wrong.
 
 ```sh
 susynth modules                 # what you have added, each checked

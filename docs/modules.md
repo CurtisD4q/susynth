@@ -5,9 +5,11 @@ susynth. It holds one file that says what the module is, `module.json`, and the 
 file names. susynth takes a module from a folder on the same computer and fetches none
 itself.
 
-This guide was written from the code at commit `8286a06` (24 December 2026). Where the code
-for something is not in `main` at that commit, the guide says so. The last section names the
-file each part was taken from.
+This guide was written from the code at commit `8286a06` and brought up to `1ffca1b`
+(24 December 2026), when a language module was built from this guide alone, by someone who
+had not seen the program's code, and then broken on purpose. What that trial found is in
+[Build one, start to finish](#build-one-start-to-finish) and [When it goes
+wrong](#when-it-goes-wrong). The last section names the file each part was taken from.
 
 ## What a module can bring
 
@@ -15,6 +17,7 @@ file each part was taken from.
 | --- | --- | --- | --- |
 | A language's reader | `reader` | a WebAssembly file that reads a set's text: its parts, its comments, its samples, what is wrong in it | yes, shut in a sandbox inside susynth |
 | An effects helper | `helper-linux-amd64`, `helper-linux-arm64`, … (one for each kind of computer) | a program that makes the sound of effects, running beside susynth | yes, as a program like any other, **not** shut in |
+| A language's engine | `engine`, and `engine-0-13-5` for another version a set can ask for | a WebAssembly file that plays a set | only when susynth is started with `SUSYNTH_ENGINE=module`, and so far only for Glicol: see [What is not built yet](#what-is-not-built-yet) |
 | Samples | `samples` | a zip archive of FLAC files, each named for its sample (`808bd.flac`) | no: it is only read |
 
 A module has one `kind`, which is either `language` or `effects`:
@@ -61,7 +64,7 @@ Each entry of `files` has a key, which says what the file is for, and two fields
 | --- | --- |
 | the key (`reader`, `helper-linux-amd64`, `samples`) | a small letter, then small letters, digits and `-`, 40 characters at most |
 | `name` | the file's name in the module's folder: letters, digits, `.`, `_` and `-`, 80 characters at most, starting with a letter or digit, with no `..` in it, and not `module.json`. No folders. Two entries may not name the same file, whatever the case of its letters |
-| `sha256` | the SHA-256 of the file, 64 small hex digits. **Needed for a helper program.** For any other file it may be left out; where it is given, it is checked |
+| `sha256` | the SHA-256 of the file, 64 small hex digits (`sha256sum reader.wasm` prints it; capital letters are refused). **Needed for a helper program, and for an engine if it is to be loaded.** For any other file it may be left out; where it is given, it is checked |
 
 A field susynth does not know is refused: `module.json` may hold only the fields above.
 
@@ -69,7 +72,13 @@ A field susynth does not know is refused: `module.json` may hold only the fields
 be a plain file: a link, a folder or a device is refused.
 
 **Two languages, one ending.** If two added language modules claim the same file ending, the
-first by name has it, and `susynth modules` says so.
+first by name has it, and `susynth modules` says so. A module that claims `.glicol` is added
+without a word, though Glicol is compiled in and reads those files whatever is added.
+
+**The name is in three places, and they must agree:** `name` in `module.json`, the `Name` the
+reader gives in its `Describe`, and the folder in the modules folder (which `add` names for
+you). The reader's `Extensions` must each be among `extensions` in `module.json` too. `add`
+does not look inside the reader, so a disagreement shows only at `modules check NAME`.
 
 ## The commands
 
@@ -101,24 +110,134 @@ A module whose folder in the modules folder has another name than the module doe
 as wrong, and is not used.
 
 Listing, adding and removing run nothing that is in a module. `check` does: it loads a
-language's reader into its sandbox, or starts an effects module's helper program.
+language's reader into its sandbox, or starts an effects module's helper program. So `add`
+and `susynth modules` say a module is well when its files are the ones `module.json` names,
+whatever is in them: a `reader.wasm` that is a text file is added and listed without
+complaint. **Run `modules check NAME` after every `add`**; it is the first thing that runs
+the reader.
+
+`modules check NAME SET` is also the only command that reads a set with a module's reader.
+`susynth check SET`, `susynth render SET` and the editor read every file as Glicol, whatever
+its ending and whatever module claims it: a set in your language gets
+`Glicol expected a chain's name and a colon` from them. That is the program as it stands, not
+a fault in your module.
 
 ## A language's reader
 
-**Write it.** In a repository of your own, with Go:
+**Write it.** In a repository of your own, with Go 1.26 or newer:
 
-1. `go mod init`, then `go get github.com/CurtisD4q/susynth`.
+1. `go mod init example.org/taps`, then `go get github.com/CurtisD4q/susynth@main`.
+   **The `@main` is needed.** Without it Go takes the newest release, 1.5.2, which is from
+   before the kit and before the program's address changed, and stops with `module declares
+   its path as: github.com/susynth/susynth-glicol`. It will not be needed once there is a
+   release newer than 1.5.2. The download is the whole of susynth, about 136 MB, since the kit
+   is a folder of it.
 2. Write a type with `Describe` and `Read` (a `lang.Reader`, from `kit/lang`), and a `main`
    package that serves it: `func init() { modguest.Serve(myReader{}) }` and an empty
    `func main() {}`.
 3. Build it:
    `GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o reader.wasm .`
+   **Do not leave out `-buildmode=c-shared`.** Without it the build succeeds, the file is
+   added, and `modules check` then stops with `wasm error: unreachable` and
+   `runtime.notInitialized`.
 4. Beside it, write a `module.json` with `"kind": "language"`, the `extensions`, and
    `reader.wasm` under `files` as `reader`. Then `susynth modules add FOLDER` and
    `susynth modules check NAME SET`.
 
 `kit/example/knock` is a whole language in one file, and `kit/README.md` lists the kit's
-packages and the abilities a reader may answer beyond reading.
+packages and the abilities a reader may answer beyond reading. `kit/lang/lang.go` says what
+each field of a `Description` and a `Reading` is.
+
+### Build one, start to finish
+
+This is every command, with what susynth answers. The language is `kit/example/knock`, which
+you can copy as your `main.go`; it calls itself `knock` and reads `.knock` files.
+
+```sh
+mkdir knock && cd knock
+go mod init example.org/knock
+go get github.com/CurtisD4q/susynth@main
+cp "$(go list -m -f '{{.Dir}}' github.com/CurtisD4q/susynth)/kit/example/knock/main.go" .
+chmod u+w main.go
+GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o reader.wasm .   # about 4 MB
+
+mkdir module && cp reader.wasm module/
+cat > module/module.json <<EOF
+{
+  "susynth": 1,
+  "name": "knock",
+  "kind": "language",
+  "version": "0.1.0",
+  "about": "Knocks on a door.",
+  "extensions": [".knock"],
+  "files": {
+    "reader": { "name": "reader.wasm", "sha256": "$(sha256sum reader.wasm | cut -d' ' -f1)" }
+  }
+}
+EOF
+printf '# two doors\nfront: x . x .\nback:  . x . x\n' > two.knock
+
+susynth modules add module
+susynth modules check knock
+susynth modules check knock two.knock
+```
+
+```
+added knock 0.1.0 (.knock) to /home/you/.local/share/susynth/modules/knock
+a language module's reader reads a set when asked (modules check NAME SET); this susynth does not play a set in a module's language yet
+
+knock 1: a language of notes, files .knock, comments #, a part is a door
+its reader reads a set; it knows 2 words
+
+knock 1: a language of notes, files .knock, comments #, a part is a door
+its reader reads a set; it knows 2 words
+two.knock: 2 parts, 1 comment lines, 0 samples
+  front                lines 2 to 2
+  back                 lines 3 to 3
+```
+
+A mistake your reader finds is shown as `mistake, line 2: …`, and `check` then ends with
+status 1. After a change, build again, copy `reader.wasm` into `module/`, write its new
+SHA-256 into `module.json`, and `susynth modules add -replace module`. `susynth modules
+remove knock` takes it away.
+
+The first `modules check` of a reader takes a second or two, while susynth compiles it; after
+that it is quick. What it compiled stays in susynth's cache folder (`~/.cache/susynth`), about
+15 MB for each reader file it has ever loaded, and `modules remove` does not take it out: an
+afternoon of rebuilding leaves some hundreds of megabytes there, which may be deleted.
+
+### When it goes wrong
+
+Each of these was done on purpose at `1ffca1b`. `add` finds the first group; the rest are
+found only by `modules check NAME`, since `add` runs nothing. In `add`'s messages, a word in
+brackets at the end, `(glicol)` or `(.glicol)`, is an example of a good one and not something
+found in your module.
+
+| What you did | What susynth says | What to do |
+| --- | --- | --- |
+| a `sha256` that is not the file's | `reader.wasm is not the file its module says it is (its sha256 differs)` | you built again: put the new `sha256sum` in `module.json` |
+| a `sha256` in capital letters, or cut short | `the sha256 of reader.wasm is not 64 small hex digits` | small letters, all 64 |
+| a file `module.json` names is not in the folder | `it has no reader.wasm` | copy it in beside `module.json` |
+| a capital letter in `name` | `its name is not small letters, digits and -, forty at most (glicol)` | small letters |
+| an ending without its dot | `"knock" is not a file ending (.glicol)` | `".knock"` |
+| a file in a folder (`"bin/reader.wasm"`) | `"bin/reader.wasm" is not a plain file name` | the file beside `module.json`, named without a folder |
+| the file is a link | `reader.wasm is not a plain file` | copy it, do not link it |
+| a field of your own in `module.json` | `module.json is not read: json: unknown field "author"` | take it out |
+| a comma too many, or other broken JSON | `module.json is not read: invalid character ']' looking for beginning of value` (no line is given) | find it with `python3 -m json.tool module.json` |
+| gave `add` the `module.json` and not its folder | `lstat …/module.json/module.json: not a directory` | give the folder |
+| added it twice | `you have a module called knock already: modules add -replace …` | `-replace` |
+| the reader's `Name` is not the module's `name` | `the reader is not loaded: it calls itself "thump", and its module knock` | make the two the same |
+| the reader's `Extensions` are not in `module.json` | `the reader is not loaded: it reads .beat files, which its module does not say` | make the two the same |
+| built without `-buildmode=c-shared` | `it stopped (wasm error: unreachable` … `runtime.notInitialized()` … `susynth_alloc` | build with the flag |
+| no `modguest.Serve` in an `init` | `the reader is not loaded: this module serves no reader` | call it from `func init()`, not from `main` |
+| the file is not WebAssembly, or is empty | `the reader is not loaded: invalid magic number` | it is not the file `go build` wrote |
+| WebAssembly that is not a reader | `it does not export susynth_alloc, susynth_call and susynth_free` | import `kit/modguest` and build as above |
+| `Read` fails (a Go panic) | `mistake, line 0: the reader gave no answer: the reader stopped: runtime error: index out of range …` | the Go error is the one to fix: `Read` must never fail, whatever text it is given |
+| `Read` never returns | after ten seconds, `it stopped (no answer in 10s), and is not asked again until susynth is started again` | a loop that does not end, on that text |
+| an `init` never returns | after a whole minute, `module closed with context deadline exceeded`, each time it is tried | a loop in `init`, or in something a package does as it starts |
+| answers that are not answers (lines the set does not have, a part with no name, text of many lines) | nothing: they are left out or cut to one line of 400 characters, and `check` shows what is left | compare what `check` lists with what you meant |
+| the folder in the modules folder was renamed | `susynth modules`: `not a module susynth can use: it is called knock, and its folder beat` | name it back, or remove it and add it again |
+| a file was changed after it was added | `reader.wasm is not the file its module says it is (its sha256 differs)`, from `susynth modules` and from `check` | add it again with `-replace` |
 
 **What susynth asks of the file.** It must be WebAssembly that exports `susynth_alloc`,
 `susynth_call` and `susynth_free` and has a memory; `modguest.Serve` provides these. susynth
@@ -184,11 +303,6 @@ not found, on its line, and which module to add, for the modules it knows of (`g
 
 ## Samples
 
-**Not in `main` at `8286a06`.** There, a module may list a `samples` file and `add` checks
-and copies it, but nothing reads it. The code that reads it is `internal/modsamples`, on the
-branch `out-all` (commit `99bf6c4`), and what follows is taken from that branch. It may
-change before it is merged.
-
 **Make it.** A zip archive of FLAC files, one for each sample, at the top of the archive:
 
 - a sample's file is named for it, `NAME.flac`, where NAME starts with a letter or digit and
@@ -226,19 +340,23 @@ Three things follow for whoever adds a module:
 
 ## What is not built yet
 
-At `8286a06`:
+At `1ffca1b`:
 
-- **A set is not played in a module's language.** susynth reads a set with a language module
-  only when asked (`modules check NAME SET`). The editor and the commands that play use the
-  language compiled in, which is Glicol.
-- **The engine.** `module.json` may list an `engine` file, and `add` checks and copies it,
-  but nothing loads or runs one. A language module is a reader only.
-- **Samples from a module** are read only on the branch `out-all`, as said above.
+- **A set is not played, checked or opened in a module's language.** susynth reads a set with
+  a language module only when asked (`modules check NAME SET`). The editor and every other
+  command use the language compiled in, which is Glicol, for every file.
+- **The engine of a new language.** `module.json` may list an `engine` file, and `add` checks
+  and copies it. It is loaded only when susynth is started with `SUSYNTH_ENGINE=module` in the
+  environment, only if it gives its `sha256`, and it is then asked what Glicol's engine is
+  asked: it plays Glicol from the Glicol module's file in place of the engine compiled in. A
+  language of your own cannot be given an engine yet, and this guide does not say how one is
+  written.
 - **The abilities that are not plain data** stay with a language compiled in: writing a whole
   set from a plan, a language's starter sets, and its own samples as the synthesiser holds
   them (`internal/compiledin`).
-- **`modules check` does not show the abilities** a reader answers beyond reading, checking
-  and writing notes as code.
+- **A reader that is not written in Go** has no guide. What susynth asks is three exported
+  functions and JSON (`kit/modwire`), so another language could answer it, and nobody has
+  tried.
 - **Helpers on Windows.** There is no shared memory for them there.
 - **Fetching.** susynth downloads no module; a person downloads one and adds it from where
   it is.
@@ -261,4 +379,5 @@ At `8286a06`:
 | how a helper is started and waited for | `internal/fxhost/fxhost.go`, `internal/fxhost/modules.go` |
 | writing a helper; the lines it talks in | `kit/fxhelp/fxhelp.go`, `kit/beside` |
 | a set that needs an effect that is not here | `internal/live/missing.go` |
-| samples | `internal/modsamples/modsamples.go`, on the branch `out-all` only |
+| samples | `internal/modsamples/modsamples.go` |
+| a module's engine | `internal/modengine/modengine.go` |
