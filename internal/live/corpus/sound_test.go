@@ -19,7 +19,6 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/live"
-	"github.com/CurtisD4q/susynth/internal/templates"
 )
 
 // The sound of every set the program carries is written down, in
@@ -82,12 +81,8 @@ func soundSets(t *testing.T) (names []string, code map[string]string) {
 			code[dir+"/"+filepath.Base(f)] = string(b)
 		}
 	}
-	for _, n := range templates.Names() {
-		c, err := templates.Read(n)
-		if err != nil {
-			t.Fatal(err)
-		}
-		code["templates/"+n] = c
+	for _, set := range live.Starters() {
+		code["templates/"+set.Name] = set.Example
 	}
 	for n := range byChance {
 		if _, ok := code[n]; !ok {

@@ -19,7 +19,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/plan"
+	"github.com/CurtisD4q/susynth/kit/plan"
 	"github.com/CurtisD4q/susynth/kit/score"
 )
 

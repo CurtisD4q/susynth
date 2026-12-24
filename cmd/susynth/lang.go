@@ -9,6 +9,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/compiledin"
 	"github.com/CurtisD4q/susynth/internal/glicol"
 	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
@@ -123,10 +124,6 @@ func onlyOf(s *songmodel.Set, i int, mine map[string]bool) (string, bool) {
 	return "", false
 }
 
-// ownSamples are the names of the language's own samples.
-func ownSamples() []string {
-	if sm, ok := lang.As[compiledin.Sampler](language); ok {
-		return sm.OwnSamples()
-	}
-	return nil
-}
+// ownSamples are the names of the samples a module brings: the program's
+// to find, whatever the sets' language.
+func ownSamples() []string { return synth.BuiltinSamples() }

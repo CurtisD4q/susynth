@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"github.com/CurtisD4q/susynth/internal/compiledin"
 	"github.com/CurtisD4q/susynth/internal/glicol"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/presets"
@@ -163,23 +162,14 @@ func (a *App) plugExample(name string, effect bool, plug, preset string) string 
 	return a.mark() + " " + songmodel.PlugSays(name, plug, effect, preset)
 }
 
-// sampleCalled is the sound a name in a set's code means, as the set's
-// language says (compiledin.Sampler); nil, nil when there is none, or the
-// language names no samples.
-func (a *App) sampleCalled(name string) (*synth.Sample, error) {
-	if sm, ok := lang.As[compiledin.Sampler](a.language()); ok {
-		return sm.Sample(name)
-	}
-	return nil, nil
-}
+// sampleCalled is the sound a name in a set's code means; nil, nil when
+// there is none. Samples are the program's to find, whatever the set's
+// language: the ones a module brings, and the banks in the samples
+// folder. A language only names them (its reading's Samples).
+func (a *App) sampleCalled(name string) (*synth.Sample, error) { return synth.GlicolSample(name) }
 
-// ownSamples are the names of the language's own samples.
-func (a *App) ownSamples() []string {
-	if sm, ok := lang.As[compiledin.Sampler](a.language()); ok {
-		return sm.OwnSamples()
-	}
-	return nil
-}
+// ownSamples are the names of the samples a module brings.
+func (a *App) ownSamples() []string { return synth.BuiltinSamples() }
 
 // builtinPresets are the presets the editor's language brings; a language
 // that brings none has none.

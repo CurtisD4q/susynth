@@ -1,64 +1,50 @@
-// Package templates holds the sets a new sets folder starts with: one for
-// each of a few kinds of music, each a whole song to play, read and change.
+// Package templates puts a language's starter sets into a new sets
+// folder: one for each of a few kinds of music, each a whole song to
+// play, read and change. The sets are the language's to give
+// (lang.Starter); this package holds none.
 package templates
 
 import (
-	"embed"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
+	"regexp"
 
 	"github.com/CurtisD4q/min-base/safefile"
+
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
-//go:embed sets/*.glicol
-var sets embed.FS
+// MaxSize is the most one starter set may hold.
+const MaxSize = 1 << 20
 
-// Version counts the times the templates were added to: a sets folder is
-// given them once for each (config.Templates says which it has had), so
-// one the person deleted or changed stays as they left it.
-const Version = 1
+// goodName is a set's file name: nothing that leaves the sets folder.
+var goodName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$`)
 
-// Names are the templates' file names (template-house.glicol), in order.
-func Names() []string {
-	ents, _ := fs.ReadDir(sets, "sets")
-	var out []string
-	for _, e := range ents {
-		out = append(out, e.Name())
-	}
-	sort.Strings(out)
-	return out
-}
-
-// Read is a template's code.
-func Read(name string) (string, error) {
-	b, err := sets.ReadFile("sets/" + name)
-	return string(b), err
-}
-
-// Install writes the templates into the sets folder, making it if need be,
-// and says which it wrote. A file that is there already is left alone.
-func Install(dir string) (added []string, err error) {
+// Install writes the sets into the sets folder dir, making it if need
+// be, and says which it wrote. A file that is there already is left
+// alone. A set whose name is not a plain file's, or that is larger than a
+// set is, is an error, and none after it is written.
+func Install(dir string, sets []lang.Entry) (added []string, err error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
-	for _, name := range Names() {
-		p := filepath.Join(dir, name)
+	for _, set := range sets {
+		if !goodName.MatchString(set.Name) || len(set.Example) > MaxSize {
+			return added, fmt.Errorf("%q is not a set to add: its name is not a plain file's, or it is too large", set.Name)
+		}
+		p := filepath.Join(dir, set.Name)
 		if _, serr := os.Lstat(p); serr == nil {
 			continue
 		} else if !errors.Is(serr, fs.ErrNotExist) {
 			return added, serr
 		}
-		code, rerr := Read(name)
-		if rerr != nil {
-			return added, rerr
-		}
-		if werr := safefile.WriteString(p, code, 0o644); werr != nil {
+		if werr := safefile.WriteString(p, set.Example, 0o644); werr != nil {
 			return added, werr
 		}
-		added = append(added, name)
+		added = append(added, set.Name)
 	}
 	return added, nil
 }

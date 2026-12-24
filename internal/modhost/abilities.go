@@ -33,7 +33,7 @@ const (
 // abilities are what a reader may say it can do, and is then asked.
 var abilities = []string{
 	modwire.CanCheck, modwire.CanWrite, modwire.CanCatalog, modwire.CanShelf, modwire.CanFXNames, modwire.CanSite, modwire.CanVary,
-	modwire.CanSteps, modwire.CanNotes, modwire.CanTakes, modwire.CanParts, modwire.CanSolo, modwire.CanExample, modwire.CanHelp,
+	modwire.CanSteps, modwire.CanNotes, modwire.CanTakes, modwire.CanParts, modwire.CanSolo, modwire.CanExample, modwire.CanStart, modwire.CanHelp,
 }
 
 // told are the answers kept. A reader gives the same answer to the same
@@ -209,6 +209,35 @@ func oneLine(s string) string {
 	}, s)
 }
 
+// starter is a Reader that answers lang.Starter. A starter set is a
+// whole song, and may be larger than an example: it is kept to code of
+// up to maxStarter bytes, and its name to a plain one (where it is
+// written, internal/templates holds it to a file's name).
+type starter struct{ *Reader }
+
+const maxStarter = 1 << 20
+
+func (s starter) Starters() (int, []lang.Entry) {
+	a, err := s.once(modwire.Question{Ask: modwire.AskStarters})
+	if err != nil {
+		return 0, nil
+	}
+	var out []lang.Entry
+	for _, e := range a.Entries {
+		if len(out) == maxEntries || e.Name == "" || plainText(e.Name) != e.Name || len(e.Example) > maxStarter {
+			continue
+		}
+		code := strings.Map(func(c rune) rune {
+			if c == '\n' || c == '\t' || unicode.IsPrint(c) {
+				return c
+			}
+			return -1
+		}, e.Example)
+		out = append(out, lang.Entry{Name: e.Name, Group: plainText(e.Group), Desc: plainText(e.Desc), Example: code})
+	}
+	return count(a, 0, 0), out
+}
+
 // exampler is a Reader that answers lang.Exampler.
 type exampler struct{ *Reader }
 
@@ -321,6 +350,8 @@ func (r *Reader) Abilities() []any {
 			out = append(out, soloist{r})
 		case modwire.CanExample:
 			out = append(out, exampler{r})
+		case modwire.CanStart:
+			out = append(out, starter{r})
 		case modwire.CanHelp:
 			out = append(out, helper{r})
 		}
