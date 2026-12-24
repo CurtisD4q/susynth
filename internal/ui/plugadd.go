@@ -16,7 +16,7 @@ import (
 // through. Or it starts a chain of its own. The Play page then has the
 // cursor on that chain, so ^E runs it.
 
-const newLoopChoice = "a new chain of its own"
+const newLoopChoice = "a new {part} of its own"
 
 // loopNames is the heard chains in the code, in order.
 func (a *App) loopNames() []string {
@@ -32,6 +32,7 @@ func (a *App) loopNames() []string {
 // addToLoop asks which chain plays plug-in p, and writes it in.
 func (a *App) addToLoop(p plugin.Info) {
 	choices := a.loopNames()
+	newLoopChoice := a.w(newLoopChoice)
 	choices = append(choices, newLoopChoice)
 	what := "plays it"
 	if p.Kind == plugin.Effect {
@@ -40,7 +41,7 @@ func (a *App) addToLoop(p plugin.Info) {
 	got := newLoopChoice
 	if a.ctx != nil && len(choices) > 1 {
 		var ok bool
-		got, ok = a.ctx.Choose("Which chain "+what+"?", choices, p.Name+": a comment above the chain says so, and ^E on Play runs it")
+		got, ok = a.ctx.Choose(a.w("Which {part} ")+what+"?", choices, p.Name+a.w(": a comment above the {part} says so, and ^E on Play runs it"))
 		if !ok {
 			return
 		}
@@ -51,7 +52,7 @@ func (a *App) addToLoop(p plugin.Info) {
 	} else {
 		chain = got
 		if !a.putInLoop(chain, p) {
-			a.say("could not find the chain "+chain+" in the code", true)
+			a.say(a.w("could not find the {part} ")+chain+" in the code", true)
 			return
 		}
 	}

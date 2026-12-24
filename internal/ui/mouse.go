@@ -409,8 +409,8 @@ func (a *App) codeMenu() []menuItem {
 	items = append(items, item("Select all  ^A", ctrlOf('a')), item("Undo  ^Z", ctrlOf('z')))
 	if a.loopOnCursor() != "" {
 		items = append(items,
-			item("This chain alone  Alt+e", altOf('e')),
-			item("Solo this chain  Alt+S", altOf('S')),
+			item(a.w("This {part} alone  Alt+e"), altOf('e')),
+			item(a.w("Solo this {part}  Alt+S"), altOf('S')),
 			item("Its level up  Alt+=", altOf('=')),
 			item("Its level down  Alt+-", altOf('-')),
 			item("Its note's level and length  Alt+d", altOf('d')),
@@ -437,7 +437,7 @@ func (a *App) toolMenu(s sidePane) []menuItem {
 	case sideSample:
 		return []menuItem{
 			item("Hear it  ⏎", kk(kEnter)), item("Fit it to the tempo  f", runeKey('f')), item("A beat longer  +", runeKey('+')), item("A beat shorter  -", runeKey('-')),
-			item("Its hits to the beat  g", runeKey('g')), item("As a melody  t", runeKey('t')), item("Slice it for a chain  s", runeKey('s')),
+			item("Its hits to the beat  g", runeKey('g')), item("As a melody  t", runeKey('t')), item(a.w("Slice it for a {part}  s"), runeKey('s')),
 			item("Record a new one  r", runeKey('r')), item("Not fitted  x", runeKey('x')), back}
 	case sideSong:
 		return []menuItem{
@@ -447,7 +447,7 @@ func (a *App) toolMenu(s sidePane) []menuItem {
 		return []menuItem{
 			item("Choose or type  ⏎", kk(kEnter)), item("More  →", kk(kRight)), item("Less  ←", kk(kLeft)),
 			item("Bypass the effect  ␣", runeKey(' ')), item("Effect earlier  <", runeKey('<')), item("Effect later  >", runeKey('>')),
-			item("Take out  x", runeKey('x')), item("Next chain  ]", runeKey(']')), item("Chain before  [", runeKey('[')),
+			item("Take out  x", runeKey('x')), item(a.w("Next {part}  ]"), runeKey(']')), item(a.w("{Part} before  ["), runeKey('[')),
 			item("Mute  u", runeKey('u')), item("Solo  s", runeKey('s')), back}
 	case sideArrange:
 		return []menuItem{

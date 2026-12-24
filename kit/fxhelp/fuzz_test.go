@@ -1,0 +1,45 @@
+package fxhelp
+
+import (
+	"io"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/CurtisD4q/susynth/kit/fx"
+)
+
+// Whatever lines come in, a helper neither falls over nor stops reading:
+// it answers what it can and goes on to the end of what it is sent. A line
+// that names a path is left out, so that nothing on the disk is opened.
+func FuzzServe(f *testing.F) {
+	f.Add("names\n")
+	f.Add("new\tu\techo\t48000\tnowhere\t{}\n" + strings.Repeat("tick\tu\t256\t1\t0\n", 200) + "free\tu\n")
+	f.Add("new\tu\techo\tNaN\tnowhere\t{\"a\":1e999}\nset\tu\techo\t{\"mix\":0.5}\nfree\tu\nfree\tu\n")
+	f.Add("tick\tx\t-1\t99999999999\t1\n\t\t\t\t\t\n")
+	f.Fuzz(func(t *testing.T, in string) {
+		if strings.ContainsAny(in, "/\\") {
+			t.Skip()
+		}
+		done := make(chan error, 1)
+		go func() { done <- Serve(fx.None{}, strings.NewReader(in), io.Discard) }()
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("the helper stopped reading")
+		}
+	})
+}
+
+func FuzzOptions(f *testing.F) {
+	f.Add(`{"mix":0.5,"room":1}`)
+	f.Add(`{"a":1e999}`)
+	f.Add(`[1]`)
+	f.Fuzz(func(t *testing.T, s string) {
+		if o, ok := options(s); ok {
+			if _, again := options(Options(o)); !again {
+				t.Errorf("options written are not read again: %q", s)
+			}
+		}
+	})
+}
