@@ -55,6 +55,9 @@ func TestModulesAreAddedListedAndRemovedAtTheTerminal(t *testing.T) {
 		t.Errorf("remove: %d %q", code, out)
 	}
 	// check runs a reader: what is no module, or no reader, is said and not run
+	if code, _, errw := run("check", "nothing-added"); code != 1 || !strings.Contains(errw, "no module called nothing-added is added") {
+		t.Errorf("check of a module that is not added: %d %q", code, errw)
+	}
 	if code, _, errw := run("check", "../x"); code != 1 || !strings.Contains(errw, "no module called") {
 		t.Errorf("check outside: %d %q", code, errw)
 	}
