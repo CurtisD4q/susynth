@@ -331,7 +331,7 @@ func (a *App) blurbOf(g string) string {
 // word for where notes are written, {//} its comment mark, {.ext} its
 // files' ending.
 func helpWords(d lang.Description) *strings.Replacer {
-	return strings.NewReplacer("{parts}", d.PartWord+"s", "{part}", d.PartWord, "{PART}", strings.ToUpper(d.PartWord),
+	return strings.NewReplacer("{parts}", d.PartWord+"s", "{part}", d.PartWord, "{PART}", strings.ToUpper(d.PartWord), "{Part}", strings.ToUpper(d.PartWord[:1])+d.PartWord[1:],
 		"{Lang}", d.Titled(), "{notes}", d.NotesWord, "{//}", d.CommentMark, "{.ext}", d.Extensions[0])
 }
 

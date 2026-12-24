@@ -131,7 +131,7 @@ func (a *App) screen(p page) *mint.Screen {
 		s.TopInfo = func() string {
 			n := len(a.eng.Snapshot().Tracks)
 			if n == 0 {
-				return "the chains that are playing, a row each"
+				return a.w("the {parts} that are playing, a row each")
 			}
 			return fmt.Sprintf("%d playing · ↑↓ choose · ←→ level · u s , . k · Enter: its code", n)
 		}
@@ -503,7 +503,7 @@ func (a *App) hints(p page) string {
 	case pageSounds:
 		return "↑↓ select   ⏎ preview   i insert   ←→ fold   m pages   ^Q quit"
 	case pageTracks:
-		return "↑↓ choose  ←→ level  u mute  s solo  , . filter  k silence  ⏎ chain  m pages"
+		return a.w("↑↓ choose  ←→ level  u mute  s solo  , . filter  k silence  ⏎ {part}  m pages")
 	case pageRoll:
 		return "^P play   ^G stop   ^R rec   m pages   ^Q quit"
 	case pageSettings:

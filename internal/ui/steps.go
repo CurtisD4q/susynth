@@ -50,7 +50,7 @@ func (a *App) paintSteps(p *mint.Paint, y, w int, v engine.View, t engine.TrackV
 	}
 	if n == 0 {
 		p.TextInk(1, y+1, w-1, "no steps to change here: "+g.Why, inkOf(th.Muted))
-		p.TextInk(1, y+3, w-1, "e: its chain in the code · Esc: the tracks", inkOf(th.Muted))
+		p.TextInk(1, y+3, w-1, a.w("e: its {part} in the code · Esc: the tracks"), inkOf(th.Muted))
 		return
 	}
 	// the step that is playing, as the seq goes round

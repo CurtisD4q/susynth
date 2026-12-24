@@ -146,7 +146,7 @@ func (a *App) exportMIDI(seconds int) {
 		for _, n := range ns {
 			a.errs = append(a.errs, codeErr{Line: n.Line - 1, Text: n.Text})
 		}
-		a.say("cannot export: Glicol refuses the code (see the line marked)", true)
+		a.say(a.w("cannot export: {Lang} refuses the code (see the line marked)"), true)
 		return
 	}
 	code := a.ed.Text()
@@ -166,7 +166,7 @@ func (a *App) exportMIDI(seconds int) {
 			bpm := e.BPM()
 			notes, names, skipped := midi.FromPlayed(played, bpm, order)
 			if len(notes) == 0 {
-				return "nothing to export: no seq plays a synth, a drum or a drum sample", true
+				return a.w("nothing to export: no [[{notes}||{part}]] plays a synth, a drum or a drum sample"), true
 			}
 			if _, err := paths.Ensure(paths.RecordingsDir()); err != nil {
 				return "cannot create folder: " + err.Error(), true

@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/CurtisD4q/susynth/internal/glicoljs"
 	"github.com/CurtisD4q/susynth/internal/glicolmodule"
@@ -48,8 +49,8 @@ func TestTheModuleMakesASetReadyAsTheGlicolCompiledInDoes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	Seed = func() int64 { return 7 }
-	defer func() { Seed = nil }()
+	Seed, Start = func() int64 { return 7 }, 10*time.Minute
+	defer func() { Seed, Start = nil, 0 }()
 	cache := filepath.Join(tmp, "cache")
 	mod, err := FromFolder(dir, cache)
 	if err != nil {
