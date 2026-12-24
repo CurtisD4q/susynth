@@ -53,27 +53,6 @@ type Options struct {
 	NoRecovery bool
 }
 
-const starter = `// susynth-glicol: Glicol code, running in Glicol's own engine.
-// Alt+Enter runs everything: a change is heard from the next bar.
-// ^G stops. ^Q quits. Alt+m opens the pages.
-// Each chain with a plain name is a track. A chain whose name starts
-// with ~ is not heard by itself: other chains use it.
-// bpm 120
-
-kick: seq 60 60 60 60 >> bd 0.3 >> mul 0.5
-
-hat: seq _60 _60 _60 _~h~h >> hh 0.03 >> mul 0.3
-~h: choose 60
-
-bass: seq 36 _ _36 _ 39 _ _34 _ >> sawsynth 0.01 0.2
-  >> lpf ~sweep 1.0 >> mul 0.3
-~sweep: sin 0.2 >> mul 300 >> add 600
-
-// lead: edit the notes and press Alt+Enter again while it plays
-lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15
-  >> mul 0.12 >> plate 0.2
-`
-
 type prompt struct {
 	label string
 	buf   []rune
@@ -318,7 +297,7 @@ func (a *App) addTemplates() {
 }
 
 func (a *App) loadInitial(o Options, first bool) {
-	text := starter
+	text := a.firstSet()
 	switch {
 	case o.File != "":
 		if b, err := os.ReadFile(paths.Expand(o.File)); err == nil {

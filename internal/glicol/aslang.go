@@ -264,6 +264,7 @@ var (
 	_ songmodel.Soloist    = asLang{}
 	_ songmodel.Starter    = asLang{}
 	_ songmodel.Sampler    = asLang{}
+	_ songmodel.Catalog    = asLang{}
 	_ songmodel.Maker      = asLang{}
 	_ lang.Checker         = asLang{}
 )

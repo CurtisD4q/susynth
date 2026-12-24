@@ -19,6 +19,7 @@ import (
 	"github.com/susynth/susynth-glicol/internal/instruments"
 	"github.com/susynth/susynth-glicol/internal/paths"
 	"github.com/susynth/susynth-glicol/internal/plugin"
+	"github.com/susynth/susynth-glicol/internal/songmodel"
 	"github.com/susynth/susynth-glicol/internal/synth"
 )
 
@@ -196,92 +197,21 @@ type soundItem struct {
 	missing                    string // why its example cannot play here ("": it can)
 }
 
-// glicolNodes is the Sounds page: Glicol's nodes, each with an example
-// that plays as it is (the tests run every one).
-var glicolNodes = []struct{ group, name, desc, example string }{
-	{"Oscillators", "sin", "a sine wave; its number is the pitch in Hz, or a ~chain", "tone: sin 440 >> mul 0.2"},
-	{"Oscillators", "saw", "a sawtooth wave, bright and buzzy", "buzz: saw 110 >> lpf 800.0 1.0 >> mul 0.15"},
-	{"Oscillators", "squ", "a square wave, hollow", "hollow: squ 220 >> lpf 1200.0 1.0 >> mul 0.1"},
-	{"Oscillators", "tri", "a triangle wave, soft", "soft: tri 330 >> mul 0.2"},
-	{"Oscillators", "noise", "white noise; its number is the seed", "air: noise 42 >> hpf 6000.0 1.0 >> mul 0.05"},
-	{"Oscillators", "imp", "a click, this many times a second", "tick: imp 4 >> mul 0.5"},
-	{"Sequences", "seq", "one bar of steps: MIDI notes and _ rests; _60 shares a step between a rest and 60", "melody: seq 60 _ 67 _ 70 _ 67 _ >> sawsynth 0.01 0.2 >> mul 0.2"},
-	{"Sequences", "choose", "picks one of its notes each time a seq plays ~a; a note twice is twice as likely", "random: seq ~a ~a _ ~a >> squsynth 0.01 0.1 >> mul 0.15\n~a: choose 60 63 67 70"},
-	{"Sequences", "speed", "plays a seq faster: 2.0 is two bars in one", "fast: speed 2.0 >> seq 60 _ 67 _ >> trisynth 0.01 0.1 >> mul 0.2"},
-	{"Synths", "sawsynth", "a saw note for each step of a seq; attack and decay in seconds", "pluck: seq 48 _ 55 _ >> sawsynth 0.01 0.3 >> lpf 900.0 1.0 >> mul 0.2"},
-	{"Synths", "squsynth", "a square note for each step of a seq", "beep: seq 72 _ 79 _ >> squsynth 0.005 0.15 >> mul 0.12"},
-	{"Synths", "psynth", "a saw note at places in the bar, with no seq: each is where (0 up to 1) and the MIDI note, with commas between", "arp: psynth `0.0 60, 0.25 63, 0.5 67, 0.75 72` >> mul 2.0"},
-	{"Synths", "trisynth", "a triangle note for each step of a seq", "flute: seq 67 _ 69 71 >> trisynth 0.05 0.4 >> mul 0.2"},
-	{"Drums", "bd", "a kick drum for each step of a seq; its number is the decay in seconds", "kick: seq 60 60 60 60 >> bd 0.3 >> mul 0.5"},
-	{"Drums", "sn", "a snare for each step of a seq", "snare: seq _ 60 _ 60 >> sn 0.15 >> mul 0.4"},
-	{"Drums", "hh", "a hi-hat for each step of a seq", "hat: seq 60 60 60 60 60 60 60 60 >> hh 0.03 >> mul 0.3"},
-	{"Effects", "lpf", "low-pass filter: cutoff in Hz (or a ~chain), then Q", "sweep: saw 110 >> lpf ~cut 2.0 >> mul 0.15\n~cut: sin 0.25 >> mul 600 >> add 900"},
-	{"Effects", "hpf", "high-pass filter: cutoff in Hz, then Q", "thin: noise 42 >> hpf 5000.0 1.0 >> mul 0.05"},
-	{"Effects", "meta", "a node you write, as a Rhai script between backticks: fill output (128 samples a block); input is what comes in, phase, sr and a-z keep their values", "tone: meta `\n    output.pad(128, 0.0);\n    for i in 0..128 {\n        output[i] = sin(2*PI()*phase);\n        phase += 330.0 / sr;\n    };\n    while phase > 1.0 { phase -= 1.0 };\n    output\n` >> mul 0.15"},
-	{"Effects", "reverb", "Freeverb: dampening, room size, width, wet and dry, each 0 to 1", "hall: seq 60 _ 67 _ >> sawsynth 0.01 0.1 >> mul 0.3 >> reverb 0.5 0.8 1.0 0.3 0.7"},
-	{"Effects", "expr", "arithmetic on each sample, between backticks: in is the input; sin(), max(), min(), abs() and the like work", "soft: saw 110 >> expr `max(-0.2, min(0.2, in * 4))`"},
-	{"Effects", "eval", "as expr, with lines that keep a value (name := arithmetic;) before the last, which is the sound; phase counts samples, sr is the rate", "tone: eval `w := 2 * pi() * 330 / sr; sin(w * phase) * 0.1`"},
-	{"Effects", "plate", "plate reverb; its number is how much", "room: seq 60 _ 67 _ >> squsynth 0.01 0.1 >> mul 0.15 >> plate 0.3"},
-	{"Effects", "delayms", "delays a chain by milliseconds; mix it with the chain for an echo", "echo: mix ~dry ~wet >> mul 0.2\n~dry: seq 60 _ _ _ >> sawsynth 0.01 0.1\n~wet: ~dry >> delayms 375 >> mul 0.4"},
-	{"Effects", "envperc", "a percussive envelope, attack and decay, started by each click", "pulse: sin 220 >> mul ~env\n~env: imp 2 >> envperc 0.01 0.3"},
-	{"Mixing", "mul", "multiplies: a level, or a ~chain to change it", "tremolo: sin 440 >> mul ~lfo\n~lfo: sin 4 >> mul 0.1 >> add 0.15"},
-	{"Mixing", "add", "adds a number: with mul, it moves a ~chain into a range", "vibrato: sin ~f >> mul 0.2\n~f: sin 5 >> mul 6 >> add 440"},
-	{"Mixing", "pan", "stereo place, -1 left to 1 right: a number (pan 0.3) or a ~chain that moves it", "wide: sin 330 >> mul 0.2 >> pan ~p\n~p: sin 0.3"},
-	{"Mixing", "sig", "a steady number, as a chain", "left: sin 330 >> mul 0.2 >> pan ~p\n~p: sig -0.7"},
-	{"Mixing", "mix", "adds ~chains together", "both: mix ~a ~b >> mul 0.1\n~a: sin 220\n~b: sin 330"},
-	{"Sequences", "sp", "plays a sample for each step of a seq: \\name (the Samples group lists them)", "beat: seq 60 _ 60 60 >> sp \\808bd >> mul 0.8"},
-	{"Sequences", "psampler", "samples at times in the bar: \\name@0.5 is halfway through; the number after is the bars it takes", "pat: psampler \"\\808bd@0 \\808sd@0.5 \\808bd@0.75\"(1) >> mul 0.6"},
-	{"Sequences", "pattern", "a number that changes at times in the bar, for any node that takes a number: \"220@0 330@0.5\"(1)", "steps: sin ~f >> mul 0.2\n~f: sig \"220@0 330@0.25 440@0.5 330@0.75\"(1)"},
-	{"Sequences", "arrange", "plays chains in turn, so many bars each, then from the top", "parts: arrange ~a 1 ~b 1 >> mul 0.2 >> pan ~p\n~p: sig 0\n~a: sin 220\n~b: sin 330"},
-	{"Effects", "onepole", "a gentle low-pass: near 1 is darker", "dark: noise 7 >> onepole 0.98 >> mul 0.4"},
-	{"Effects", "apfmsgain", "an all-pass filter: delay in milliseconds, then gain; smears and colours", "smear: seq 60 _ _ _ >> sawsynth 0.005 0.1 >> apfmsgain 23.0 0.7 >> mul 0.2 >> pan ~p\n~p: sig 0"},
-	{"Effects", "delayn", "delays a chain by a number of samples (48000 is a second)", "slap: mix ~d ~e >> mul 0.4\n~d: seq 60 _ _ _ >> sawsynth 0.005 0.1\n~e: ~d >> delayn 4800 >> mul 0.5"},
-	{"Effects", "adsr", "attack, decay, sustain level and release, held while its input is above 0", "swell: saw 220 >> lpf 1500.0 1.0 >> mul ~env >> mul 0.2\n~env: squ 0.5 >> adsr 0.2 0.2 0.5 0.3"},
-	{"Mixing", "balance", "two ~chains as left and right", "wide: balance ~l ~r >> mul 0.2\n~l: sin 220\n~r: sin 330"},
-	{"Built-in effects", "reverb", "a room around the sound: room size, damp, and mix", "// keys through reverb room 0.8 mix 0.5\nkeys: seq 60 _ 64 _ 67 _ _ _ >> trisynth 0.01 0.4 >> mul 0.3"},
-	{"Built-in effects", "echo", "repeats: phase (beats between them), decay, mix", "// lead through echo phase 0.375 decay 4 mix 0.4\nlead: seq 72 _ _ _ 79 _ _ _ >> squsynth 0.005 0.1 >> mul 0.15"},
-	{"Built-in effects", "ping_pong", "an echo that goes left and right: phase, feedback", "// pluck through ping_pong phase 0.25 feedback 0.6\npluck: seq 67 _ _ _ _ _ _ _ >> sawsynth 0.005 0.15 >> lpf 1500.0 1.0 >> mul 0.2"},
-	{"Built-in effects", "distortion", "grit: distort, 0 to 1", "// bass through distortion distort 0.8\nbass: seq 36 _ 36 _ 39 _ 34 _ >> sawsynth 0.01 0.2 >> mul 0.25"},
-	{"Built-in effects", "bitcrusher", "fewer bits and a lower sample rate: bits, sample_rate", "// beat through bitcrusher bits 6 sample_rate 8000\nbeat: seq 60 _ 60 60 >> sp \\808bd >> mul 0.6"},
-	{"Built-in effects", "flanger", "a sweeping comb: phase, depth, feedback", "// pad through flanger phase 4 depth 5\npad: saw 110 >> lpf 1200.0 1.0 >> mul 0.12"},
-	{"Built-in effects", "filter", "a low cut and a high cut for any sound, after its other effects too: low_cut and high_cut in Hz, res from 0 to 1", "// bass through filter low_cut 40 high_cut 400 res 0.3\nbass: saw 55 >> mul 0.2"},
-	{"Built-in effects", "pan", "where a chain sits, whatever plays it: pan from -1 (left) to 1 (right)", "// keys through pan pan -0.4\nkeys: seq 60 _ 67 _ >> trisynth 0.01 0.3 >> mul 0.3"},
-	{"Built-in effects", "wobble", "a filter that opens and closes in time: phase, cutoff_min and cutoff_max in Hz", "// bass through wobble phase 0.5 cutoff_min 200 cutoff_max 2000\nbass: saw 55 >> mul 0.2"},
-	{"Built-in effects", "slicer", "chops the sound on and off in time: phase, wave", "// pad through slicer phase 0.25\npad: saw 220 >> lpf 1500.0 1.0 >> mul 0.12"},
-	{"Built-in effects", "tremolo", "the level rising and falling: phase, depth", "// organ through tremolo phase 0.5 depth 0.8\norgan: sin 330 >> mul 0.25"},
-	{"Built-in effects", "compressor", "evens the level out: threshold, slope_above, clamp_time, relax_time; sidechain CHAIN listens to another chain", "// pad through compressor sidechain kick threshold 0.02 slope_above 0.1\nkick: seq 60 60 60 60 >> bd 0.2 >> mul 0.6\npad: saw 110 >> lpf 800.0 1.0 >> mul 0.2"},
-	{"Built-in effects", "ring_mod", "a metallic tone: freq in Hz", "// bell through ring_mod freq 600\nbell: seq 72 _ _ _ >> trisynth 0.01 0.5 >> mul 0.2"},
-	{"Built-in effects", "krush", "a squashed, filtered drive: gain, cutoff in Hz", "// beat through krush gain 5 cutoff 2000\nbeat: seq 60 _ 60 _ >> sp \\808bd >> mul 0.5"},
-	{"Built-in effects", "octaver", "adds octaves below the sound", "// lead through octaver\nlead: seq 72 _ 74 _ >> squsynth 0.01 0.15 >> mul 0.15"},
-	{"Built-in effects", "gverb", "a large hall: room size in metres, release (beats), damp", "// pad through gverb room 20 release 3 mix 0.4\npad: seq 60 _ _ _ 67 _ _ _ >> trisynth 0.01 0.3 >> mul 0.25"},
-	{"Built-in effects", "bpf", "keeps a band around centre (Hz); res narrows it", "// noise through bpf centre 1200 res 0.8\nnoise: noise 3 >> mul 0.3"},
-	{"Built-in effects", "band_eq", "turns a band up or down: freq in Hz, db, res", "// pad through band_eq freq 800 db 6\npad: saw 110 >> lpf 2000.0 1.0 >> mul 0.12"},
-	{"Built-in effects", "eq", "five bands: low_shelf, low, mid, high, high_shelf (-1 to 1), each at its _freq in Hz", "// mix through eq low 0.4 mid -0.3 mid_freq 1000\nmix: saw 110 >> mul 0.12"},
-	{"Built-in effects", "panslicer", "chops the sound from side to side in time: phase", "// keys through panslicer phase 0.25\nkeys: saw 220 >> lpf 1500.0 1.0 >> mul 0.12"},
-	{"Built-in effects", "tanh", "soft, warm clipping: krunch", "// bass through tanh krunch 8\nbass: seq 36 _ 36 _ >> sawsynth 0.01 0.3 >> mul 0.3"},
-	{"Built-in effects", "vowel", "a voice's formants on any sound: vowel_sound 1 to 5 (a e i o u), voice 0 to 4 (soprano, alto, counter-tenor, tenor, bass)", "// pad through vowel vowel_sound 3\npad: saw 110 >> mul 0.2"},
-	{"Built-in effects", "whammy", "a rough, quick pitch shifter: transpose in semitones", "// lead through whammy transpose 12\nlead: seq 60 _ 64 _ >> squsynth 0.01 0.2 >> mul 0.15"},
-	{"Built-in effects", "autotuner", "pulls the pitch to note (a MIDI note, as in a seq)", "// voice through autotuner note 60\nvoice: saw 255 >> lpf 1500.0 1.0 >> mul 0.15"},
-	{"Built-in effects", "normaliser", "brings the sound to level (0 to 1)", "// quiet through normaliser level 0.5\nquiet: sin 330 >> mul 0.05"},
-	{"Built-in effects", "pitch_shift", "moves the pitch: pitch in semitones", "// voice through pitch_shift pitch 7\nvoice: seq 60 _ 62 _ >> trisynth 0.01 0.3 >> mul 0.2"},
-	{"Buses and ducking", "bus", "an effect chains share, on a track of its own: // bus NAME EFFECT [options], or // bus NAME through PLUG-IN", "// bus space reverb room 0.9\n// keys sends 0.4 to space\n// beat sends 0.2 to space\nkeys: seq 60 _ 67 _ _ _ 64 _ >> trisynth 0.01 0.3 >> mul 0.25\nbeat: seq 60 _ _ 60 >> sp \\808bd >> mul 0.5"},
-	{"Buses and ducking", "sends", "// CHAIN sends LEVEL to BUS: a share of the chain's sound, as its fader leaves it, goes to the bus", "// bus hall reverb room 1\n// lead sends 0.5 to hall\nlead: seq 72 _ _ 76 _ _ 79 _ >> squsynth 0.005 0.1 >> mul 0.15"},
-	{"Buses and ducking", "ducks", "// CHAIN ducks under OTHER [amount] [release SECONDS]: turned down each time the other plays", "// pad ducks under kick 0.8 release 0.3\nkick: seq 60 60 60 60 >> bd 0.2 >> mul 0.6\npad: saw 110 >> lpf 900.0 1.0 >> mul 0.2"},
-}
-
 // sounds lists everything on the Sounds page, in group order.
 func (a *App) sounds() []soundItem {
 	out := presetItems()
-	for _, n := range glicolNodes {
-		out = append(out, soundItem{name: n.name, group: n.group, desc: n.desc, example: n.example})
+	cat, has := a.language().(songmodel.Catalog)
+	if !has {
+		cat = noCatalog{}
+	}
+	for _, n := range cat.Sounds() {
+		out = append(out, soundItem{name: n.Name, group: n.Group, desc: n.Desc, example: n.Example})
 	}
 	for _, name := range a.ownSamples() {
-		out = append(out, soundItem{name: name, group: "Samples", desc: sampleDesc(name),
-			example: sampleChain(name) + ": seq 60 _ _ _ >> sp \\" + name + " >> mul 0.8"})
+		out = append(out, soundItem{name: name, group: "Samples", desc: sampleDesc(name), example: cat.SampleExample(name)})
 	}
 	for _, p := range synth.SampleAliases() {
-		out = append(out, soundItem{name: p[0], group: "Aliases", desc: "\\" + p[0] + " is not one of Glicol's samples: \\" + p[1] + " plays",
-			example: sampleChain("glicol_"+p[0]) + ": seq 60 _ _ _ >> sp \\" + p[0] + " >> mul 0.8"})
+		out = append(out, soundItem{name: p[0], group: "Aliases", desc: "\\" + p[0] + " is not one of Glicol's samples: \\" + p[1] + " plays", example: cat.AliasExample(p[0])})
 	}
 	for _, in := range instruments.Catalogue {
 		desc := in.Title + ": " + in.About
@@ -290,23 +220,18 @@ func (a *App) sounds() []soundItem {
 			desc += " · not installed: susynth-glicol instruments install " + in.Name + " (" + in.Size + ")"
 			missing = in.Name + " is not installed: susynth-glicol instruments install " + in.Name + " fetches it (" + in.Size + ")"
 		}
-		notes := "seq 48 _ 55 _ 60 _ 64 _ >> sawsynth 0.01 0.5"
-		if in.Name == "drums" { // General MIDI's keys: kick, hat, snare
-			notes = "seq 36 42 38 42 >> sawsynth 0.001 0.2"
-		}
-		out = append(out, soundItem{name: in.Name, group: "Instruments", desc: desc, missing: missing,
-			example: "// " + sampleChain(in.Name) + " plays sfz " + in.Name + "\n" + sampleChain(in.Name) + ": " + notes + " >> mul 0.5"})
+		out = append(out, soundItem{name: in.Name, group: "Instruments", desc: desc, missing: missing, example: cat.InstrumentExample(in.Name, in.Name == "drums")})
 	}
 	out = append(out,
 		soundItem{name: "voice", group: "Instruments", desc: "the built-in singer: vowels in turn, one a note (ah eh ee oh oo); soprano, alto, countertenor, tenor or bass, or each note's own",
-			example: "// lead plays voice ah oh ee\nlead: seq 62 _ 65 _ 67 _ _ _ >> sawsynth 0.05 0.5 >> mul 0.5"},
+			example: cat.BuiltinExample("voice")},
 		soundItem{name: "voice choir", group: "Instruments", desc: "four built-in singers a little apart, left to right: oohs and aahs",
-			example: "// pad plays voice choir oo\npad: speed 0.25 >> seq 50 46 48 45 >> sawsynth 0.3 2.6 >> mul 0.5"})
+			example: cat.BuiltinExample("voice choir")})
 	out = append(out,
 		soundItem{name: "tone", group: "Instruments", desc: "a plain synth that holds its notes: sine, triangle, square, saw or noise; attack and decay in ms, detune in cents",
-			example: "// bass plays tone sine attack 5\n// bass len 0.9\nbass: seq 36 _ 36 43 >> sawsynth 0.01 0.3 >> mul 0.5"},
+			example: cat.BuiltinExample("tone")},
 		soundItem{name: "tone bell", group: "Instruments", desc: "a struck bell, bright at first and pure after: decay in ms",
-			example: "// lead plays tone bell decay 1200\nlead: seq 72 _ 75 _ 79 _ _ _ >> sawsynth 0.01 0.5 >> mul 0.5"})
+			example: cat.BuiltinExample("tone bell")})
 	if a.plugs != nil {
 		for _, pl := range a.plugs.Found() {
 			desc := strings.ToUpper(pl.Format) + " · " + pl.Vendor
@@ -326,7 +251,7 @@ func (a *App) sounds() []soundItem {
 	for _, b := range synth.Banks() {
 		desc := fmt.Sprintf("%s, %.1fs — \\%s is the first, \\%s_1 the second", txt.Count(len(b.Samples), "file"), b.Seconds(), b.Name, b.Name)
 		out = append(out, soundItem{name: b.Name, group: "Sample banks", desc: desc,
-			example: sampleChain(b.Name) + ": seq 60 _ _ _ >> sp \\" + b.Name + " >> mul 0.8"})
+			example: cat.SampleExample(b.Name)})
 	}
 	return out
 }
@@ -337,24 +262,6 @@ func sampleDesc(name string) string {
 		return fmt.Sprintf("Glicol's sample, %.2fs", secs)
 	}
 	return "Glicol's sample"
-}
-
-// sampleChain is a chain name for a sample's example: Glicol's names are
-// lower case letters, digits and _.
-func sampleChain(name string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(name) {
-		switch {
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9' && b.Len() > 0, r == '_' && b.Len() > 0:
-			b.WriteRune(r)
-		case b.Len() > 0:
-			b.WriteRune('_')
-		}
-	}
-	if b.Len() == 0 {
-		return "sample"
-	}
-	return b.String()
 }
 
 // soundGroups orders the Sounds page's drop-downs.
@@ -511,7 +418,7 @@ func (a *App) pageKey(k key) {
 		case isRune('s'):
 			a.toggleAskState()
 		case isRune('n'):
-			a.putSet("", starter)
+			a.putSet("", a.firstSet())
 			a.setName = ""
 			a.startMix, a.songPlugs, a.songFavs = nil, nil, nil
 			a.sound, a.soundAt = nil, soundStamp{}

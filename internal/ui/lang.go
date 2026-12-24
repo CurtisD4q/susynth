@@ -162,3 +162,22 @@ func (a *App) ownSamples() []string {
 	}
 	return nil
 }
+
+// noCatalog is the catalog of a language that has none to show: nothing
+// to list, and no example to play.
+type noCatalog struct{}
+
+func (noCatalog) Sounds() []songmodel.Sound             { return nil }
+func (noCatalog) SampleExample(string) string           { return "" }
+func (noCatalog) AliasExample(string) string            { return "" }
+func (noCatalog) InstrumentExample(string, bool) string { return "" }
+func (noCatalog) BuiltinExample(string) string          { return "" }
+func (noCatalog) FirstSet() string                      { return "" }
+
+// firstSet is the set a new editor opens with, in its language.
+func (a *App) firstSet() string {
+	if cat, ok := a.language().(songmodel.Catalog); ok {
+		return cat.FirstSet()
+	}
+	return ""
+}
