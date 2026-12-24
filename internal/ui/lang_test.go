@@ -126,7 +126,7 @@ func TestTheHelpPageHasTheLanguagesPart(t *testing.T) {
 	for _, l := range page {
 		fmt.Fprintf(h, "%v\x00%s\x00%s\n", l.head, l.key, l.text)
 	}
-	if got := fmt.Sprintf("%d %x", len(page), h.Sum(nil)); got != "162 74388a89a109ff7e680471b5a6cc8dd4d0b6a2f7651610f386e99edbd19230d9" {
+	if got := fmt.Sprintf("%d %x", len(page), h.Sum(nil)); got != "164 b70898284ed92b83ade838c5b2d55282798c0e84fffcc08dbf5f462f78c88441" {
 		t.Errorf("Glicol's help page is not what it was: %s", got)
 	}
 	has := func(page []helpLine, text string) bool {
@@ -171,5 +171,37 @@ func TestTheHelpPageHasTheLanguagesPart(t *testing.T) {
 		if strings.Contains(l.key, ">>") || strings.Contains(l.key, "seq ") {
 			t.Errorf("a line of Glicol in the program's help: %q", l.key)
 		}
+	}
+}
+
+// The Sounds page's groups: for Glicol the same ones in the same order as
+// when they were written into the program, its own with the lines Glicol
+// gives; for another language the program's groups in its words, and none
+// of Glicol's.
+func TestTheSoundsPagesGroupsAreTheLanguages(t *testing.T) {
+	a := testApp()
+	var names []string
+	for _, g := range a.soundGroups(a.sounds()) {
+		names = append(names, g.name)
+	}
+	want := "Presets|" + groupOwnPresets + "|Oscillators|Sequences|Synths|Drums|Effects|Mixing|Built-in effects|Buses and ducking|Samples|Aliases|Instruments|Plug-ins|Sample banks"
+	if got := strings.Join(names, "|"); got != want {
+		t.Errorf("Glicol's groups are\n%s, not\n%s", got, want)
+	}
+	if b := a.blurbOf("Sequences"); b != "notes in time: a seq plays one bar of steps" {
+		t.Errorf("the line about Glicol's sequences is %q", b)
+	}
+	if b := a.blurbOf(groupOwnPresets); !strings.Contains(b, "the cursor's chain, with the chains it uses") {
+		t.Errorf("the line about a person's presets, in Glicol: %q", b)
+	}
+	a.lang = langtest.Taps.Reader
+	for _, g := range a.soundGroups(a.sounds()) {
+		low := strings.ToLower(g.name + " " + g.blurb)
+		if g.name == "Oscillators" || g.name == "Synths" || strings.Contains(low, "glicol") || strings.Contains(low, "chain") || strings.Contains(low, "seq") || strings.Contains(low, "//") || strings.Contains(low, "{") {
+			t.Errorf("Glicol's on the Sounds page of a set in taps: %q %q", g.name, g.blurb)
+		}
+	}
+	if b := a.blurbOf("Built-in effects"); !strings.Contains(b, "# LINE through EFFECT") {
+		t.Errorf("the line about effects, in taps: %q", b)
 	}
 }

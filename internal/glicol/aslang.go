@@ -31,7 +31,7 @@ func (asLang) Describe() lang.Description { return described() }
 // line the editor draws.
 var described = sync.OnceValue(func() lang.Description {
 	d := lang.Description{
-		Name: "glicol", Title: "Glicol", NotesWord: "seq", Kind: lang.Sound, Version: DefaultVersion, Versions: slices.Clone(Versions),
+		Name: "glicol", Title: "Glicol", NotesWord: "seq", Groups: groups, Kind: lang.Sound, Version: DefaultVersion, Versions: slices.Clone(Versions),
 		Extensions: []string{".glicol"}, CommentMark: inGlicol.Mark, PartWord: inGlicol.Part, MinTempo: minBPM, MaxTempo: maxBPM,
 	}
 	for n := range Nodes {
@@ -308,3 +308,14 @@ var (
 	_ songmodel.Maker      = asLang{}
 	_ lang.Checker         = asLang{}
 )
+
+// groups are the groups Glicol's nodes are listed in, in order, each with
+// a line about it.
+var groups = []lang.Group{
+	{Name: "Oscillators", About: "the sound itself: a wave at a pitch in Hz"},
+	{Name: "Sequences", About: "notes in time: a seq plays one bar of steps"},
+	{Name: "Synths", About: "after a seq: a note for each step"},
+	{Name: "Drums", About: "after a seq: a drum for each step"},
+	{Name: "Effects", About: "after a sound: filters, reverb, delays, envelopes (reverb, expr and psynth play here, though Glicol 0.13.4 itself fails on them)"},
+	{Name: "Mixing", About: "levels, stereo, and chains that move other chains"},
+}
