@@ -7,8 +7,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 
+	"github.com/CurtisD4q/susynth/internal/fxhost"
 	"github.com/CurtisD4q/susynth/internal/modhost"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/paths"
@@ -17,6 +20,9 @@ import (
 
 // modulesDir is the modules folder; a test gives its own.
 var modulesDir = modules.Dir
+
+// moduleEffects is the effects the added modules bring.
+var moduleEffects = fxhost.FromModules(func() string { return modulesDir() })
 
 // modulesCmd is susynth modules: the modules a person has added, and
 // adding and removing one. A module is a folder with a module.json and the
@@ -47,7 +53,10 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 			fmt.Fprintf(errw, "susynth: %s is not added: %v\n", rest[0], err)
 			return 1
 		}
-		fmt.Fprintf(out, "added %s %s (%s) to %s\n", m.Name, m.Version, strings.Join(m.Extensions, " "), m.Dir)
+		fmt.Fprintf(out, "added %s %s (%s) to %s\n", m.Name, m.Version, whatOf(m.Manifest), m.Dir)
+		if m.Runs() {
+			fmt.Fprintf(out, "%s holds a program that susynth will run as it is, with your rights on this computer: it is not shut in as a language's reader is. modules remove %s takes it away.\n", m.Name, m.Name)
+		}
 		fmt.Fprintln(out, notRunYet)
 		return 0
 	case args[0] == "check" && (len(args) == 2 || len(args) == 3):
@@ -64,9 +73,25 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 	return 2
 }
 
+// whatOf is what a module is of, in a word or two: a language's file
+// endings, or the systems an effects module has a program for.
+func whatOf(m modules.Manifest) string {
+	if m.Kind != modules.KindEffects {
+		return strings.Join(m.Extensions, " ")
+	}
+	var systems []string
+	for role := range m.Files {
+		if sys, ok := strings.CutPrefix(role, "helper-"); ok {
+			systems = append(systems, sys)
+		}
+	}
+	slices.Sort(systems)
+	return strings.Join(systems, " ")
+}
+
 // notRunYet says where the program is: modules are kept, and none is
 // played with until the program can run one.
-const notRunYet = "this susynth keeps modules and reads a set with one when asked (modules check NAME SET); it does not play a set with one yet"
+const notRunYet = "this susynth plays the effects a module brings, and reads a set with a language module when asked (modules check NAME SET); it does not play a set in a module's language yet"
 
 // moduleCache is where a module's reader is kept compiled, so that it
 // loads quickly after the first time; a test gives its own.
@@ -80,6 +105,9 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 	if !modules.GoodName(args[0]) {
 		fmt.Fprintf(errw, "susynth: no module called %s\n", args[0])
 		return 1
+	}
+	if m, err := modules.Read(filepath.Join(dir, args[0])); err == nil && m.Kind == modules.KindEffects {
+		return checkEffects(m, out, errw)
 	}
 	r, err := modhost.Open(context.Background(), modules.Module{Dir: filepath.Join(dir, args[0])}, modhost.Options{CacheDir: moduleCache()})
 	if err != nil {
@@ -154,7 +182,7 @@ func listModules(dir string, out io.Writer) int {
 			fmt.Fprintf(out, "%-16s not a module susynth can use: %v\n", f.Name, f.Err)
 			continue
 		}
-		fmt.Fprintf(out, "%-16s %-10s %-9s %-16s %s\n", f.Name, f.Version, f.Kind, strings.Join(f.Extensions, " "), f.About)
+		fmt.Fprintf(out, "%-16s %-10s %-9s %-16s %s\n", f.Name, f.Version, f.Kind, whatOf(f.Manifest), f.About)
 	}
 	if _, clashes := modules.Languages(dir); len(clashes) > 0 {
 		for _, c := range clashes {
@@ -165,5 +193,24 @@ func listModules(dir string, out io.Writer) int {
 	if bad > 0 {
 		return 1
 	}
+	return 0
+}
+
+// checkEffects starts an effects module's helper for this computer and
+// says which effects it has.
+func checkEffects(m modules.Module, out, errw io.Writer) int {
+	path, ok := m.Helper(runtime.GOOS, runtime.GOARCH)
+	if !ok {
+		fmt.Fprintf(errw, "susynth: %s has no effects program for this kind of computer (%s %s); it has: %s\n", m.Name, runtime.GOOS, runtime.GOARCH, whatOf(m.Manifest))
+		return 1
+	}
+	h, err := fxhost.Open(fxhost.Config{Path: path, Name: "the " + m.Name + " module's effects"})
+	if err != nil {
+		fmt.Fprintf(errw, "susynth: %v\n", err)
+		return 1
+	}
+	defer h.Close()
+	names := h.Names()
+	fmt.Fprintf(out, "%s %s: %d effects\n%s\n", m.Name, m.Version, len(names), strings.Join(names, " "))
 	return 0
 }

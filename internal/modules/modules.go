@@ -42,8 +42,45 @@ const (
 	MaxFiles    = 16
 )
 
-// KindLanguage is the one kind of module this susynth knows.
-const KindLanguage = "language"
+// The kinds of module this susynth knows.
+const (
+	// KindLanguage is a language: its "reader" file, WebAssembly, reads
+	// its sets, shut in.
+	KindLanguage = "language"
+	// KindEffects brings effects: a helper program for each kind of
+	// computer it runs on, which makes their sound beside susynth. A
+	// helper is a program like any other and is not shut in: it runs
+	// with the rights of whoever runs susynth.
+	KindEffects = "effects"
+)
+
+// HelperRole is what a module's helper program for a system is listed
+// as among its files: helper-linux-amd64.
+func HelperRole(goos, goarch string) string { return "helper-" + goos + "-" + goarch }
+
+// isHelper reports whether a file's role is a helper program's.
+func isHelper(role string) bool { return strings.HasPrefix(role, "helper-") }
+
+// Helper is the module's helper program for a system: its file, and
+// whether it has one.
+func (m Module) Helper(goos, goarch string) (string, bool) {
+	f, ok := m.Files[HelperRole(goos, goarch)]
+	if !ok {
+		return "", false
+	}
+	return filepath.Join(m.Dir, f.Name), true
+}
+
+// Runs reports whether the module holds a program that is run as it is,
+// and not shut in: a person is told before one is added.
+func (m Manifest) Runs() bool {
+	for role := range m.Files {
+		if isHelper(role) {
+			return true
+		}
+	}
+	return false
+}
 
 // Manifest is what module.json says.
 type Manifest struct {
@@ -99,8 +136,8 @@ func (m Manifest) check() error {
 		return fmt.Errorf("it is written for a later susynth (form %d; this one reads form %d)", m.Susynth, Format)
 	case !GoodName(m.Name):
 		return errors.New("its name is not small letters, digits and -, forty at most (glicol)")
-	case m.Kind != KindLanguage:
-		return fmt.Errorf("it is a %q, and this susynth knows only a language", m.Kind)
+	case m.Kind != KindLanguage && m.Kind != KindEffects:
+		return fmt.Errorf("it is a %q, and this susynth knows a language and effects", m.Kind)
 	case !goodVersion.MatchString(m.Version):
 		return errors.New("it has no version (1.0.0)")
 	case len(m.About) > 200 || len(m.License) > 80 || len(m.Source) > 200 || strings.ContainsAny(m.About+m.License+m.Source, "\n\r\x1b"):
@@ -109,8 +146,10 @@ func (m Manifest) check() error {
 		return errors.New("it names no files")
 	case len(m.Files) > MaxFiles:
 		return fmt.Errorf("it names more than %d files", MaxFiles)
-	case len(m.Extensions) == 0:
+	case m.Kind == KindLanguage && len(m.Extensions) == 0:
 		return errors.New("a language says the ending of its files (.glicol)")
+	case m.Kind != KindLanguage && len(m.Extensions) != 0:
+		return errors.New("only a language has file endings")
 	case len(m.Extensions) > 8:
 		return errors.New("it names more than 8 file endings")
 	}
@@ -119,8 +158,11 @@ func (m Manifest) check() error {
 			return fmt.Errorf("%q is not a file ending (.glicol)", e)
 		}
 	}
-	if _, ok := m.Files["reader"]; !ok {
+	if _, ok := m.Files["reader"]; !ok && m.Kind == KindLanguage {
 		return errors.New(`a language has a "reader" file, which reads its sets`)
+	}
+	if m.Kind == KindEffects && !m.Runs() {
+		return errors.New(`effects have a helper program for each system they run on ("helper-linux-amd64")`)
 	}
 	seen := map[string]string{}
 	for role, f := range m.Files {
@@ -131,6 +173,9 @@ func (m Manifest) check() error {
 			return fmt.Errorf("%q is not a plain file name", f.Name)
 		case f.SHA256 != "" && !goodSum.MatchString(f.SHA256):
 			return fmt.Errorf("the sha256 of %s is not 64 small hex digits", f.Name)
+		case isHelper(role) && f.SHA256 == "":
+			// a program that is run as it is must be the one its module names
+			return fmt.Errorf("%s is a program, and its module does not give its sha256", f.Name)
 		}
 		if other, had := seen[strings.ToLower(f.Name)]; had {
 			return fmt.Errorf("%s is named twice (%s and %s)", f.Name, other, role)
@@ -307,6 +352,13 @@ func Add(dir, src string, replace bool) (Module, error) {
 		}
 		if err := copyPlain(src, tmp, name, max); err != nil {
 			return m, err
+		}
+	}
+	for role, f := range m.Files {
+		if isHelper(role) { // a program is run, and must be able to be
+			if err := os.Chmod(filepath.Join(tmp, f.Name), 0o755); err != nil {
+				return m, err
+			}
 		}
 	}
 	// what was copied is what was checked: a file changed between the two

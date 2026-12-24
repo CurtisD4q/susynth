@@ -2287,8 +2287,9 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
 ## Modules
 
 susynth is being made to take its languages as modules: each one added or taken away
-without building susynth again. This version keeps modules and can read a set with one
-(`modules check`); it does not play a set with one yet. Glicol is still built in.
+without building susynth again. This version plays the effects a module brings and can
+read a set with a language module (`modules check`); it does not play a set in a module's
+language yet. Glicol and the built-in effects are still built in.
 
 A module is a folder with a `module.json` and the files that names. A language's code is
 a WASM file, which susynth runs inside itself.
@@ -2320,6 +2321,14 @@ susynth modules folder          # where they are kept
 refuses a module whose file is missing, is a link, or does not match the `sha256` its
 manifest gives. susynth fetches no module itself: you download one, and add it from where
 it is. Adding, listing and removing run nothing that is in a module.
+
+A module can bring **effects** instead of a language (`"kind": "effects"`). It holds a
+helper program for each kind of computer it runs on, listed as `"helper-linux-amd64"` and
+so on, each with its `sha256`. The helper makes the effects' sound beside susynth, as the
+plug-in host does for plug-ins, and is started when a set first asks for one of its
+effects. A helper is a program like any other: it is **not** shut in and runs with your
+rights, so add only one you trust. `add` tells you when a module holds one, and
+`modules check NAME` lists its effects. Linux only for now.
 
 `check` does run a module's reader, shut in a sandbox inside susynth: the reader is given no
 files, no network, no arguments and no environment, has a bound on its memory, and is
