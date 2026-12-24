@@ -1,4 +1,4 @@
-  sounds  presets and Glicol's nodes · Enter plays one · i inserts it · ←→ fold a group
+  sounds  presets and Glicol's own sounds · Enter plays one · i inserts it · ←→ fold a group
   ▾ Presets                                                                                                                                                   █
     arp-pluck            A plucked arpeggio, sixteen to the bar.                                                                                     ▶ preview█
     bass-acid            An acid line: a saw through a ringing filter that opens and closes by itself.                                               ▶ preview█
