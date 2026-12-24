@@ -23,7 +23,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/CurtisD4q/min-sys/shm"
 	"github.com/CurtisD4q/min-tools/helper"
 
 	"github.com/CurtisD4q/susynth/kit/beside"
@@ -54,7 +53,7 @@ type Host struct {
 
 // Supported reports whether this system can run an effects helper: it
 // needs memory two programs share.
-func Supported() bool { return shm.Supported() }
+func Supported() bool { return beside.CanShare() }
 
 // Open starts the helper and asks it which effects it has.
 func Open(cfg Config) (*Host, error) {
@@ -179,7 +178,7 @@ func (host *Host) New(name string, sr float64, o map[string]float64) fx.Unit {
 	if !slices.Contains(host.Names(), name) {
 		return nil
 	}
-	reg, err := shm.Create("susynth-fx", fxhelp.MemSize)
+	reg, err := beside.Share("susynth-fx", fxhelp.MemSize)
 	if err != nil {
 		host.log(true, fmt.Sprintf("%s: no memory to share for %s: %v", host.cfg.Name, name, err))
 		return nil
@@ -187,7 +186,6 @@ func (host *Host) New(name string, sr float64, o map[string]float64) fx.Unit {
 	mem, err := fxhelp.MemOf(reg)
 	if err != nil {
 		reg.Close()
-		reg.Unlink()
 		return nil
 	}
 	u := &unit{host: host, id: host.next.Add(1), name: name, sr: sr, opts: map[string]float64{}, reg: reg, mem: mem}
@@ -213,7 +211,7 @@ type unit struct {
 
 	mu    sync.Mutex
 	opts  map[string]float64 // all it has been given: what it is made again with
-	reg   *shm.Region
+	reg   *beside.Region
 	mem   fxhelp.Mem
 	block uint32
 	gen   uint32
@@ -333,7 +331,6 @@ func (u *unit) free() {
 	u.freed = true
 	u.host.h.Send(fmt.Sprintf("free\t%d", u.id))
 	u.reg.Close()
-	u.reg.Unlink()
 }
 
 // Free lets an effect the Host gave go: the helper forgets it, and its

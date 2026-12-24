@@ -31,8 +31,6 @@ import (
 	"sync/atomic"
 	"unsafe"
 
-	"github.com/CurtisD4q/min-sys/shm"
-
 	"github.com/CurtisD4q/susynth/kit/beside"
 	"github.com/CurtisD4q/susynth/kit/fx"
 )
@@ -65,11 +63,11 @@ type Mem struct {
 }
 
 // MemOf lays an effect's memory out over a region of MemSize bytes.
-func MemOf(r *shm.Region) (Mem, error) {
+func MemOf(r *beside.Region) (Mem, error) {
 	if r == nil || len(r.Data) < MemSize {
 		return Mem{}, fmt.Errorf("an effect's memory is %d bytes", MemSize)
 	}
-	fl := shm.Float32s(r.Data[:3*8*MaxFrames])
+	fl := beside.Float32s(r.Data[:3*8*MaxFrames])
 	words := unsafe.Pointer(&r.Data[3*8*MaxFrames])
 	return Mem{
 		In: fl[:2*MaxFrames], Key: fl[2*MaxFrames : 4*MaxFrames], Out: fl[4*MaxFrames : 6*MaxFrames],
@@ -111,7 +109,7 @@ type served struct {
 func (s *served) run(src fx.Source) {
 	var (
 		unit fx.Unit
-		reg  *shm.Region
+		reg  *beside.Region
 		mem  Mem
 	)
 	defer func() {
@@ -123,7 +121,7 @@ func (s *served) run(src fx.Source) {
 		switch j.what {
 		case "new":
 			var err error
-			if reg, err = shm.Open(j.path, MemSize); err != nil {
+			if reg, err = beside.Open(j.path, MemSize); err != nil {
 				return // nowhere to answer
 			}
 			if mem, err = MemOf(reg); err != nil {
