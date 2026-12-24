@@ -1,0 +1,12 @@
+susynth
+Copyright 2026 Curtis D4Q
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE),
+except for the parts listed in LICENSES.md, each of which carries the licence
+named there.
+
+It includes software from other projects, each under its own licence, kept
+with its notices under vendor/ and glicol/vendor/. Among them:
+
+wazero
+Copyright 2020-2023 wazero authors
