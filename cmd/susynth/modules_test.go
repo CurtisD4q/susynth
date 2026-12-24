@@ -32,6 +32,13 @@ func TestModulesAreAddedListedAndRemovedAtTheTerminal(t *testing.T) {
 		t.Errorf("a module with a file missing: %d %q", code, errw)
 	}
 	os.WriteFile(filepath.Join(src, "reader.wasm"), []byte("R"), 0o644)
+	if code, _, errw := run("add", src); code != 1 || !strings.Contains(errw, "reader.wasm is not a WebAssembly file") {
+		t.Fatalf("a reader that is a text file: %d %q", code, errw)
+	}
+	if code, _, errw := run("add", filepath.Join(src, "module.json")); code != 1 || !strings.Contains(errw, "give the folder that holds module.json") {
+		t.Fatalf("add given the file: %d %q", code, errw)
+	}
+	os.WriteFile(filepath.Join(src, "reader.wasm"), []byte("\x00asmR"), 0o644)
 	if code, out, errw := run("add", src); code != 0 || !strings.Contains(out, "added taps 0.1.0 (.taps) to "+filepath.Join(dir, "taps")) || !strings.Contains(out, "does not play a set in a module's language yet") {
 		t.Fatalf("add: %d %q %q", code, out, errw)
 	}

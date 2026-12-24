@@ -19,7 +19,7 @@ import (
 // reader is not run here, and is a few bytes.
 func module(t *testing.T) modules.Module {
 	t.Helper()
-	m, err := glicolmodule.Write(filepath.Join(t.TempDir(), "glicol"), "0.0.1", []byte("a reader, not run"))
+	m, err := glicolmodule.Write(filepath.Join(t.TempDir(), "glicol"), "0.0.1", []byte("\x00asm: a reader, not run"))
 	if err != nil {
 		t.Fatal(err)
 	}
