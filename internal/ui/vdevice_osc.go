@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/live"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // Everything the MIDI device does by a key, a script or another program on

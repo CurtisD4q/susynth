@@ -34,10 +34,10 @@ import (
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/plugin"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/songstate"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 const usage = `susynth — live-code music in your terminal, in Glicol

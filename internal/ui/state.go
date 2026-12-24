@@ -15,8 +15,8 @@ import (
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/songstate"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // A song's state (songstate) is saved beside its set by ^S and opened with

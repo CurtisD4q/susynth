@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/plugin"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // On a plug-in's controls: b bypasses an effect (its through line gains

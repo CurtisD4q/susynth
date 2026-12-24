@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/plugin"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // A set's lfo lines (glicol.LFOs) have plug-ins' controls move by

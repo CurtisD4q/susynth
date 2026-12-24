@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/lang/langtest"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // Glicol passes what every language is held to, on the sets the program

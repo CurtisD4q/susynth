@@ -3,7 +3,7 @@ package glicol
 import (
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // Rewrite is a change to a set's text, made of changes to its lines. Every
@@ -13,7 +13,7 @@ import (
 //
 // Lines are numbered from 1, as the set had them before the change,
 // whatever else the Rewrite does: a line put above line 3 does not make
-// line 3 line 4 to the next call. internal/songmodel has the lines'
+// line 3 line 4 to the next call. kit/songmodel has the lines'
 // changes; what is here knows Glicol's chains and seqs.
 type Rewrite struct {
 	*songmodel.Rewrite

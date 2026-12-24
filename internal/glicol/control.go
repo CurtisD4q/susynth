@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // A set can follow and steer a Link session, and be steered from a MIDI

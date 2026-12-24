@@ -3,7 +3,7 @@ package glicol
 import (
 	"cmp"
 	"fmt"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 	"regexp"
 	"slices"
 	"strconv"
@@ -12,7 +12,7 @@ import (
 
 // A set has one of each plug-in: the first line that names one has it,
 // and a later line that names it again is left out, and said to be
-// (internal/songmodel finds them; what is said of each is Glicol's).
+// (kit/songmodel finds them; what is said of each is Glicol's).
 
 // Repeat is a line that names a plug-in an earlier line has.
 type Repeat = songmodel.Repeat

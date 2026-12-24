@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"

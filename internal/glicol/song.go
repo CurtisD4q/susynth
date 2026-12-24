@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // A set can be a song of sections, played one after another (// section

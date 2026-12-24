@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/fx"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // A set that asks for an effect no added module brings is not played, and

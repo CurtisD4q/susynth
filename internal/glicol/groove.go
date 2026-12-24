@@ -8,13 +8,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/kit/score"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // How a set's notes are played beyond what Glicol's seq can say (// swing
 // 58, // humanise 8, // lead vel 127 80, // lead len 0.5 1) is read by
-// internal/songmodel, the same for every language. On glicol.org these
+// kit/songmodel, the same for every language. On glicol.org these
 // are only comments: the set plays straight, every note at one level.
 // Here the timing is given to Glicol in the seq itself (Grooved), and the
 // levels and lengths go with each note (steps). This file is Glicol's

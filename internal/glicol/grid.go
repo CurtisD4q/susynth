@@ -2,7 +2,7 @@ package glicol
 
 import (
 	"fmt"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 	"slices"
 	"strconv"
 	"strings"
@@ -10,7 +10,7 @@ import (
 	"github.com/CurtisD4q/susynth/kit/score"
 )
 
-// A chain's grid is its seq as steps to edit (internal/songmodel has the
+// A chain's grid is its seq as steps to edit (kit/songmodel has the
 // grid and the changes to it; reading a seq into one is Glicol's).
 
 // GridCell is one step.

@@ -3,8 +3,8 @@ package ui
 import (
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // rewriting begins a change to the set as the editor has it. Every command

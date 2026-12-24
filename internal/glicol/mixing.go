@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // Effects that do not belong to one chain, and sounds that steer another
@@ -66,7 +66,7 @@ func IsFX(name string) bool { return slices.Contains(FXNames(), name) }
 // without a number after it is a mistake, given back as bad.
 func FXOpts(s string) (opts map[string]float64, key, bad string) { return songmodel.FXOpts(s) }
 
-// Buses, sends and ducks are read by internal/songmodel, the same for
+// Buses, sends and ducks are read by kit/songmodel, the same for
 // every language: a Send's and a Duck's Part is the chain. Which names are
 // built-in effects is Glicol's to say (IsFX), for it has nodes of its own
 // for some of the program's.

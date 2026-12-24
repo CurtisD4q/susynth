@@ -6,9 +6,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/music"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // chordsCmd prints chains that play chords, a bar each, as Alt+y writes

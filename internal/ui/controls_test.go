@@ -13,7 +13,7 @@ import (
 func TestEveryKindOfLineHasAControl(t *testing.T) {
 	kind := regexp.MustCompile(`(?m)^\s*Kind[A-Za-z]+\s+Kind\s*=\s*"([^"]+)"`)
 	seen := map[string]bool{}
-	for file, least := range map[string]int{"../songmodel/model.go": 8, "../glicol/comments.go": 1, "../../kit/score/rules.go": 8} {
+	for file, least := range map[string]int{"../../kit/songmodel/model.go": 8, "../glicol/comments.go": 1, "../../kit/score/rules.go": 8} {
 		src, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)

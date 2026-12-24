@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/presets"
-	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // The presets that come with Glicol: each a file of plain Glicol, whose
