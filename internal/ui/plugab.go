@@ -45,7 +45,7 @@ func (a *App) bypassed(plug string) (found, off bool) {
 func (a *App) toggleBypass(plug string) {
 	found, off := a.bypassed(plug)
 	if !found {
-		a.say(plug+" is on no through line: b bypasses an effect a chain goes through", false)
+		a.say(plug+a.w(" is on no through line: b bypasses an effect a {part} goes through"), false)
 		return
 	}
 	want := !off

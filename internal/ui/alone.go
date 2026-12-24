@@ -12,7 +12,7 @@ func (a *App) evalAlone() {
 	now := a.ed.Text()
 	c, ok := a.songOf(now).PartAt(min(a.ed.row, len(a.ed.lines)-1) + 1)
 	if !ok {
-		a.say("put the cursor in a chain to run it alone (Alt+Enter runs them all)", true)
+		a.say(a.w("put the cursor in a {part} to run it alone (Alt+Enter runs them all)"), true)
 		return
 	}
 	before := ""
@@ -35,9 +35,9 @@ func (a *App) evalAlone() {
 		msg += " (with " + strings.Join(with, ", ") + ")"
 	}
 	if before == "" {
-		msg += " runs alone — Alt+Enter runs every chain"
+		msg += a.w(" runs alone — Alt+Enter runs every {part}")
 	} else {
-		msg += " runs as it is now; the other chains play on as they were — Alt+Enter runs every chain"
+		msg += a.w(" runs as it is now; the other {parts} play on as they were — Alt+Enter runs every {part}")
 	}
 	a.say(msg, false)
 }
@@ -47,7 +47,7 @@ func (a *App) evalAlone() {
 func (a *App) soloCursor() {
 	id, name, ok := a.trackOnCursor()
 	if name == "" {
-		a.say("put the cursor in a chain to solo it", true)
+		a.say(a.w("put the cursor in a {part} to solo it"), true)
 		return
 	}
 	if !ok {

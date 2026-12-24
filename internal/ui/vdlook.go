@@ -771,7 +771,7 @@ func (a *App) drawTakes(f *frame, y, w int, set *songmodel.Set) {
 	p := a.vdPal()
 	x := f.text(1, y, "takes ", style{fg: p.muted, bg: p.bg}, w-1)
 	if len(set.MidiPlays) == 0 {
-		f.text(x, y, "m says which chain the keys play", style{fg: p.muted, bg: p.bg, dim: true}, w-x)
+		f.text(x, y, a.w("m says which {part} the keys play"), style{fg: p.muted, bg: p.bg, dim: true}, w-x)
 		return
 	}
 	chain := set.MidiPlays[0].Part
@@ -802,7 +802,7 @@ var vdHelp = []string{
 	"z x   octave down, up",
 	"c v   softer, louder",
 	"b n   shorter, longer notes",
-	"m     which chain the keys play",
+	"m     which {part} the keys play",
 	"r     record a take · Space stops",
 	", .   the take before, after",
 	"1-8   hit a pad",
@@ -819,6 +819,7 @@ const vdKeysLine = " ? keys · m plays · r rec · , . takes · Enter does"
 func (a *App) drawHelp(f *frame, w, h, y0 int) {
 	a.vdRule(f, y0, w, "KEYS")
 	for i, l := range vdHelp {
+		l = a.w(l)
 		if y0+1+i >= h {
 			return
 		}

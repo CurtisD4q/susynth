@@ -217,6 +217,7 @@ func main() {
 	// and the samples they bring, read when a set first asks for one
 	synth.AddSampleSet(moduleSamples)
 	live.NoModules = func() bool { return len(modules.List(modulesDir())) == 0 }
+	live.EffectNotes = moduleEffects.Notes
 	songmodel.EffectNames = sync.OnceValue(engine.EffectNames) // asked at every key: found once
 	// the sites the person has said sets may fetch samples from
 	cfg, _ := config.Load()
@@ -712,6 +713,16 @@ func render(args []string) int {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "susynth:", err)
 		}
+		return 1
+	}
+	// an effects helper that stopped as the set was rendered: for as long
+	// as it was away the sound went by its effects, so the file is not the
+	// set as it sounds
+	if said := moduleEffects.Notes(); len(said) > 0 {
+		for _, line := range said {
+			fmt.Fprintln(os.Stderr, "susynth:", line)
+		}
+		fmt.Fprintf(os.Stderr, "susynth: %s was written, and is not the set as it sounds: for a while its sound went by those effects. Render it again.\n", *out)
 		return 1
 	}
 	if *asJSON {
