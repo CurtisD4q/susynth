@@ -54,9 +54,9 @@ func convert(args []string) int {
 		if n == 0 {
 			return
 		}
-		fmt.Printf("%s: %d line(s) of wiring added (%d of the set's // midi lines, %d knob(s) of MIDI learn)\n", filepath.Base(out), n, len(fromSet), len(fromLearn))
+		fmt.Printf(inWords("%s: %d line(s) of wiring added (%d of the set's {//} midi lines, %d knob(s) of MIDI learn)\n"), filepath.Base(out), n, len(fromSet), len(fromLearn))
 		if len(fromSet) > 0 {
-			fmt.Printf("the set's own // midi lines are left in %s, and win while they are there: take them out to leave the wiring to %s\n", filepath.Base(set), filepath.Base(out))
+			fmt.Printf(inWords("the set's own {//} midi lines are left in %s, and win while they are there: take them out to leave the wiring to %s\n"), filepath.Base(set), filepath.Base(out))
 		}
 	}
 	if had {
@@ -73,7 +73,7 @@ func convert(args []string) int {
 	st, err := songstate.Read(songstate.Path(set))
 	if errors.Is(err, os.ErrNotExist) {
 		if len(fromSet)+len(fromLearn) == 0 {
-			return fail(fmt.Errorf("%s has no state file and no wiring (// midi lines, or knobs of MIDI learn for what it has): all its sound is in its code already", filepath.Base(set)))
+			return fail(fmt.Errorf(inWords("%s has no state file and no wiring ({//} midi lines, or knobs of MIDI learn for what it has): all its sound is in its code already"), filepath.Base(set)))
 		}
 		st, err = &songstate.State{}, nil
 	}

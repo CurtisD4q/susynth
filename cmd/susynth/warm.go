@@ -28,7 +28,7 @@ func warm(args []string) int {
 		return 1
 	}
 	vm.Close()
-	fmt.Printf("Glicol is ready (%.1f s); it is kept in %s.\n", time.Since(t).Seconds(), paths.CacheDir())
+	fmt.Printf(inWords("{Lang} is ready (%.1f s); it is kept in %s.\n"), time.Since(t).Seconds(), paths.CacheDir())
 	return 0
 }
 

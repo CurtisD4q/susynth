@@ -170,7 +170,7 @@ func statusCmd(args []string) int {
 	}
 	for i, m := range mistakesOf(code) {
 		if i < 5 && code != "" {
-			fmt.Printf("%s.glicol:%d: %s\n", stem, m.Line, m.Text)
+			fmt.Printf(inWords("%s{.ext}:%d: %s\n"), stem, m.Line, m.Text)
 		}
 	}
 	if code == "" {
