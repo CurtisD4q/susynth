@@ -3,6 +3,8 @@ package songmodel
 import (
 	"slices"
 	"strings"
+
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // Rewrite is a change to a set's text, made of changes to its lines. Every
@@ -18,6 +20,7 @@ type Rewrite struct {
 	line  []string       // each line as it will be
 	gone  []bool         // the lines taken out
 	above [][]string     // the lines put above each
+	under [][]string     // the lines put under each, by an edit
 	spans map[int][]span // parts of a line put anew
 	end   []block        // what is added at the end
 }
@@ -30,6 +33,7 @@ type span struct {
 type block struct {
 	gap   bool
 	lines []string
+	exact bool // an edit's: put after the last line as it is, blank or not
 }
 
 // Rewrite begins a change to the set. The Set itself is not changed:
@@ -40,6 +44,7 @@ func (s *Set) Rewrite() *Rewrite {
 		line:  slices.Clone(s.Lines),
 		gone:  make([]bool, len(s.Lines)),
 		above: make([][]string, len(s.Lines)),
+		under: make([][]string, len(s.Lines)),
 		spans: map[int][]span{},
 	}
 }
@@ -88,7 +93,7 @@ func (r *Rewrite) Above(n int, lines ...string) {
 func (r *Rewrite) Append(gap bool, text string) {
 	text = strings.Trim(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	if text != "" {
-		r.end = append(r.end, block{gap, strings.Split(text, "\n")})
+		r.end = append(r.end, block{gap: gap, lines: strings.Split(text, "\n")})
 	}
 }
 
@@ -126,6 +131,7 @@ func (r *Rewrite) body() []string {
 		if !r.gone[i] {
 			out = append(out, r.Now(i+1))
 		}
+		out = append(out, r.under[i]...)
 	}
 	return out
 }
@@ -136,10 +142,14 @@ func (r *Rewrite) Lines() []string {
 	if len(r.end) == 0 {
 		return out
 	}
-	for len(out) > 0 && strings.TrimSpace(out[len(out)-1]) == "" {
-		out = out[:len(out)-1]
-	}
+	trimmed := false
 	for _, b := range r.end {
+		if !b.exact && !trimmed {
+			trimmed = true
+			for len(out) > 0 && strings.TrimSpace(out[len(out)-1]) == "" {
+				out = out[:len(out)-1]
+			}
+		}
 		if b.gap && len(out) > 0 {
 			out = append(out, "")
 		}
@@ -165,6 +175,9 @@ func (r *Rewrite) Where(n int) int {
 		at += len(r.above[i])
 		if !r.gone[i] {
 			at++
+		}
+		if i < n-1 {
+			at += len(r.under[i])
 		}
 	}
 	return at
@@ -224,4 +237,106 @@ func (r *Rewrite) After(n int, lines ...string) {
 		return
 	}
 	r.Append(false, strings.Join(lines, "\n"))
+}
+
+// Edits is the change as line edits (lang.Edit), each numbered as the set
+// had its lines before: what crosses between the program and a language,
+// which is given a set's text and gives back its changes so. Made of the
+// set's text (lang.Apply), they give the text the change gives.
+func (r *Rewrite) Edits() []lang.Edit {
+	// what each line becomes: the lines above it, itself, the lines under
+	now := make([][]string, len(r.line))
+	for i := range r.line {
+		now[i] = append(now[i], r.above[i]...)
+		if !r.gone[i] {
+			now[i] = append(now[i], r.Now(i+1))
+		}
+		now[i] = append(now[i], r.under[i]...)
+	}
+	var added []string
+	blank := func(l []string) bool { return len(l) > 0 && strings.TrimSpace(l[len(l)-1]) == "" }
+	// trim takes the blank lines off the end of what there is so far
+	trim := func() {
+		for blank(added) {
+			added = added[:len(added)-1]
+		}
+		for i := len(now) - 1; i >= 0 && len(added) == 0; i-- {
+			for blank(now[i]) {
+				now[i] = now[i][:len(now[i])-1]
+			}
+			if len(now[i]) > 0 {
+				break
+			}
+		}
+	}
+	any := func() bool {
+		return len(added) > 0 || slices.ContainsFunc(now, func(l []string) bool { return len(l) > 0 })
+	}
+	trimmed := false
+	for _, b := range r.end {
+		if !b.exact && !trimmed {
+			// what is added goes after the last line that is not blank
+			trimmed = true
+			trim()
+		}
+		if b.gap && any() {
+			added = append(added, "")
+		}
+		added = append(added, b.lines...)
+	}
+	var out []lang.Edit
+	for i, lines := range now {
+		if len(lines) != 1 || lines[0] != r.set.Lines[i] {
+			out = append(out, lang.Edit{First: i + 1, Last: i + 1, Lines: lines})
+		}
+	}
+	if len(added) > 0 {
+		out = append(out, lang.Edit{First: len(r.line) + 1, Last: len(r.line), Lines: added})
+	}
+	return out
+}
+
+// Edit makes line edits part of the change: what a language gave back
+// when it was asked to change the set. They are numbered as the set had
+// its lines, as everything here is. Edits that do not fit the set (a line
+// it has not, two that change one line) are an error, and none is made.
+// Lines put in after the set's last line are added at its end (Added).
+// Where a line is made several, the line itself is the one of them that
+// reads as it did, or else the last (Where).
+func (r *Rewrite) Edit(edits []lang.Edit) error {
+	if _, err := lang.Apply(strings.Join(r.set.Lines, "\n"), edits); err != nil {
+		return err
+	}
+	for _, e := range edits {
+		switch {
+		case len(e.Lines) == 0 && e.Last < e.First:
+		case e.First > len(r.line):
+			r.end = append(r.end, block{lines: slices.Clone(e.Lines), exact: true})
+		case e.Last < e.First:
+			r.Above(e.First, e.Lines...)
+		default:
+			for n := e.First; n <= e.Last; n++ {
+				r.Delete(n)
+			}
+			if len(e.Lines) == 0 {
+				break
+			}
+			// which of the new lines the first old one is: the one that
+			// reads as it did, or, of one line made several, the last
+			// (a line is given others above it more often than under)
+			at := 0
+			if e.First == e.Last {
+				at = len(e.Lines) - 1
+				for i, l := range e.Lines {
+					if l == r.set.Lines[e.First-1] && strings.TrimSpace(l) != "" {
+						at = i
+					}
+				}
+			}
+			r.Above(e.First, e.Lines[:at]...)
+			r.SetLine(e.First, e.Lines[at])
+			r.under[e.First-1] = append(r.under[e.First-1], e.Lines[at+1:]...)
+		}
+	}
+	return nil
 }

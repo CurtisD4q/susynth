@@ -28,7 +28,9 @@ for reading, checking and playing, and those a pane or a command needs that are 
 language in a module answers too; `internal/songmodel/abilities.go` has the rest (steps,
 notes, takes, writing a set), until each is made plain and moves. Ask for one with
 `lang.As[lang.Catalog](language)`, not with a type assertion: a module's abilities are
-found only that way. What a feature needs from a language
+found only that way. An ability is given a set as its text and gives a change back as line edits
+(`lang.Edit`), never a `*Set` or a `*Rewrite`: `Rewrite.Edit` takes them into a change, and
+`Rewrite.Edits` gives a change as them. What a feature needs from a language
 that no ability gives yet is a new method on one, or a new ability, with Glicol's answer in
 `internal/glicol/aslang.go` and, where a test needs a second language, the toy language's in
 `kit/lang/langtest`. A pane or command says so when a language has no such ability.

@@ -75,7 +75,7 @@ func (a *App) cannot(what string) {
 // in one that does not, a grid that says why it has none.
 func (a *App) grid(set *songmodel.Set, part string) songmodel.Grid {
 	if s, ok := a.stepper(); ok {
-		return s.Grid(set, part)
+		return s.Grid(set.Text(), part)
 	}
 	return songmodel.Grid{Part: part, Speed: 1, Why: a.language().Describe().Name + " does not write its notes as steps"}
 }
@@ -84,7 +84,7 @@ func (a *App) grid(set *songmodel.Set, part string) songmodel.Grid {
 // in a language that keeps no takes.
 func (a *App) keptTakes(set *songmodel.Set, part string) ([]songmodel.KeptTake, int) {
 	if k, ok := a.takeKeeper(); ok {
-		return k.KeptTakes(set, part)
+		return k.KeptTakes(set.Text(), part)
 	}
 	return nil, -1
 }

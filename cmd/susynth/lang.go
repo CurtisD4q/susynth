@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/glicol"
@@ -92,21 +94,21 @@ func setWriter() (songmodel.SetWriter, error) {
 // so the set is played whole.
 func apart(s *songmodel.Set) bool {
 	solo, ok := language.(songmodel.Soloist)
-	return ok && solo.Apart(s)
+	return ok && solo.Apart(s.Text())
 }
 
 // only is the set as section i alone, and onlyOf that with none but the
 // parts in mine. They are asked only of a set that is apart.
 func only(s *songmodel.Set, i int) string {
 	if solo, ok := language.(songmodel.Soloist); ok {
-		return solo.Only(s, i)
+		return solo.Only(s.Text(), i)
 	}
 	return strings.Join(s.Lines, "\n")
 }
 
 func onlyOf(s *songmodel.Set, i int, mine map[string]bool) (string, bool) {
 	if solo, ok := language.(songmodel.Soloist); ok {
-		return solo.OnlyOf(s, i, mine)
+		return solo.OnlyOf(s.Text(), i, slices.Sorted(maps.Keys(mine)))
 	}
 	return "", false
 }

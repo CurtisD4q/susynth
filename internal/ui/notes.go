@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/music"
 )
 
@@ -45,7 +46,11 @@ func (a *App) writeChord(text string) {
 	}
 	r := a.rewriting()
 	set := r.Before()
-	if row := a.ed.row; a.page == pagePlay && writer.TypeNotes(r, row+1, a.ed.col, notes) {
+	typed, ok := []lang.Edit(nil), false
+	if a.page == pagePlay {
+		typed, ok = writer.TypeNotes(set.Text(), a.ed.row+1, a.ed.col, notes)
+	}
+	if row := a.ed.row; ok && r.Edit(typed) == nil {
 		was := len(a.ed.lines[row])
 		a.rewrite("", r)
 		a.ed.col += len(a.ed.lines[row]) - was // after what was typed
@@ -55,10 +60,10 @@ func (a *App) writeChord(text string) {
 	}
 	var name string
 	if what.Scale != nil {
-		name = writer.FreeName(set, "scale")
+		name = writer.FreeName(set.Text(), "scale")
 		r.Append(true, writer.ScaleCode(name, label, notes))
 	} else {
-		name = writer.FreeName(set, "chords")
+		name = writer.FreeName(set.Text(), "chords")
 		r.Append(true, writer.ChordsCode(name, label, chords))
 	}
 	a.rewrite("", r)
@@ -86,9 +91,13 @@ func (a *App) transpose(by int) {
 	} else if c, ok := set.PartAt(first); ok {
 		first, last, what = c.First, c.Last, c.Name
 	}
-	r, n, err := writer.Transpose(set, first, last, by)
+	edits, n, err := writer.Transpose(set.Text(), first, last, by)
 	if err != nil {
 		a.say(err.Error(), true)
+		return
+	}
+	r, ok := a.editsOf(set, edits)
+	if !ok {
 		return
 	}
 	anchor, selecting := ed.anchor, ed.selecting
@@ -130,7 +139,10 @@ func (a *App) slideNotes() {
 		return
 	}
 	r := a.rewriting()
-	said, ok := writer.SlideNotes(r, row+1, from, to)
+	edits, said, ok := writer.SlideNotes(r.Before().Text(), row+1, from, to)
+	if ok && r.Edit(edits) != nil {
+		said, ok = a.language().Describe().Name+" gave a change that does not fit the set", false
+	}
 	if !ok {
 		a.say(said, true)
 		return
