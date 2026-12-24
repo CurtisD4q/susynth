@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // Effects that do not belong to one part, and sounds that steer another

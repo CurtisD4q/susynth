@@ -1,10 +1,10 @@
 package songmodel
 
 import (
-	"github.com/CurtisD4q/susynth/internal/lang"
 	"github.com/CurtisD4q/susynth/internal/plan"
-	"github.com/CurtisD4q/susynth/internal/score"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // What follows is what only some languages can do with a set, each an

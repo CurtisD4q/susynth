@@ -18,7 +18,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/midi"
 	"github.com/CurtisD4q/susynth/internal/paths"
-	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 const portUsage = `usage: susynth import [-o OUT] song.mid|song.score     a set (OUT.glicol) or a score file (OUT.score) from it

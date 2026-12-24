@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/plan"
-	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // The guide for agents names only commands there are, knows every style the

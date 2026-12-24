@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/CurtisD4q/susynth/internal/lang"
-	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // Samples can come from the room and be fitted to the tempo, by comments:
@@ -19,7 +19,7 @@ import (
 //
 // A recording is made when the line is new or changed; until it is, the
 // name plays silence. A fitted sample is made again when the tempo
-// changes. internal/score reads what a fit line says (score.ReadFit).
+// changes. kit/score reads what a fit line says (score.ReadFit).
 var (
 	recordLine = regexp.MustCompile(`^record\s+\\([A-Za-z0-9_-]+)\s+([0-9]*\.?[0-9]+)\s+beats?(?:\s+from\s+([a-z][a-z0-9_]*))?$`)
 	fitLine    = regexp.MustCompile(`^(fit\s+\\[A-Za-z0-9_-]+\s+(?:[0-9]*\.?[0-9]+\s+beats?|(?:tones\s+)?to\s).*?)$`)

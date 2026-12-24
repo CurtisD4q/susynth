@@ -13,7 +13,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/glicol"
 	songplan "github.com/CurtisD4q/susynth/internal/plan"
-	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // heardAsPlanned plays the set made of a plan in the real engine, and holds

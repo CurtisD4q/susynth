@@ -31,8 +31,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/music"
-	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/kit/music"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // Plan is a song as it is meant to be.

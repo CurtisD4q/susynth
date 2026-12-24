@@ -8,7 +8,7 @@
 //
 // Its comments, each without its mark (lang.Reader's Read gives them, and
 // score.Comments takes the mark off a set's lines), and the mark itself
-// where a mistake is to be said as the person wrote it. internal/score
+// where a mistake is to be said as the person wrote it. kit/score
 // reads the comments that say what is played (chords, patterns, a
 // drummer) the same way.
 package songmodel
@@ -18,8 +18,8 @@ import (
 	"regexp"
 	"strconv"
 
-	"github.com/CurtisD4q/susynth/internal/lang"
-	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // A set says how loud it is to be when it is exported, in a comment:

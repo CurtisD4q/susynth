@@ -4,10 +4,10 @@ import (
 	"slices"
 
 	"github.com/CurtisD4q/susynth/internal/glicolrun"
-	"github.com/CurtisD4q/susynth/internal/lang"
 	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/songmodel"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // run is the language that plays the sequencer's sets, as a sequencer

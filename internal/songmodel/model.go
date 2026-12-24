@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // Kind is what a comment says.
@@ -43,7 +43,7 @@ const (
 	KindLevel      Kind = "level"
 	KindLFO        Kind = "lfo"
 	KindGain       Kind = "gain"
-	KindScore      Kind = "score" // internal/score's: chords, follows, arp, strum, pattern, in, sings, drummer
+	KindScore      Kind = "score" // kit/score's: chords, follows, arp, strum, pattern, in, sings, drummer
 )
 
 // Said is one whole-line comment: its line, from 1, what it says after

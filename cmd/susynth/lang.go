@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/glicol"
-	"github.com/CurtisD4q/susynth/internal/lang"
 	"github.com/CurtisD4q/susynth/internal/songmodel"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // language is the language of the sets the commands read. It is the one

@@ -3,7 +3,7 @@ package langtest
 import (
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/lang"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 const tapsSong = `# a song in taps

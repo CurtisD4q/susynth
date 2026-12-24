@@ -7,11 +7,11 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/config"
-	"github.com/CurtisD4q/susynth/internal/lang"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/midi"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // learntName says what MIDI learn tied a control to, as its target has it

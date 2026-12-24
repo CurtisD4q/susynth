@@ -748,7 +748,7 @@ of his part, or his part faster or slower.
   own synths where it has several voices (a plug-in, an SFZ instrument or the voice does).
 * `check` says a line it cannot follow, and why.
 
-None of this is Glicol's: the lines are read and worked out in `internal/score`, which is
+None of this is Glicol's: the lines are read and worked out in `kit/score`, which is
 given a language's comment mark and its notes and nothing more, so a set in another language
 could have them too.
 
@@ -2670,9 +2670,9 @@ the program itself never reaches; what is left is kept for tests on purpose:
 input queue that only macOS and Windows use), `errcheck`, and `cargo clippy` on the three
 Glicol crates. The readers of text and of data from outside have fuzz tests, whose seeds
 run with the ordinary tests: `go test ./internal/glicol -fuzz FuzzReadingAnyText` (and
-`FuzzExplain`), `./internal/music -fuzz FuzzWhatIsTyped`, `./internal/osc -fuzz FuzzParse`,
+`FuzzExplain`), `./kit/music -fuzz FuzzWhatIsTyped`, `./internal/osc -fuzz FuzzParse`,
 `./internal/link -fuzz FuzzDecode`, `./internal/plugin/vst3 -fuzz FuzzParsePreset`,
-`./internal/midi -fuzz FuzzReadSMF`, `./internal/score -fuzz FuzzReadDoc`,
+`./internal/midi -fuzz FuzzReadSMF`, `./kit/score -fuzz FuzzReadDoc`,
 `./internal/synth -fuzz FuzzSoundFiles`, `./internal/songpack -fuzz FuzzOpen`,
 `./internal/plan -fuzz FuzzRead`. Every kind of line a
 set can have says where in the editor it is changed without typing it, or why it is typed

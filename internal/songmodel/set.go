@@ -3,8 +3,8 @@ package songmodel
 import (
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/lang"
-	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // Set is a set in any language, as far as the song model knows it: its
@@ -16,7 +16,7 @@ type Set struct {
 	Lines       []string    // the code's lines, without their line ends
 	Parts       []lang.Part // every part, in the order of the code
 	In          Words       // how the language marks a comment, and what it calls a part
-	Score       score.Score // its chords, patterns and what follows them (internal/score reads them)
+	Score       score.Score // its chords, patterns and what follows them (kit/score reads them)
 	SampleNames []string    // the samples the code names, each once, in order
 
 	// Missing says why the part called name cannot be named where a part

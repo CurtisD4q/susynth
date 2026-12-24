@@ -1,12 +1,12 @@
 // Package modguest is what a language's reader is built with to be a
 // module: its main package calls Serve with the reader, and, built for
 // WebAssembly as a WASI reactor, exports what susynth calls
-// (internal/modwire says what those are).
+// (kit/modwire says what those are).
 //
 //	GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o reader.wasm ./the/main/package
 package modguest
 
-import "github.com/CurtisD4q/susynth/internal/lang"
+import "github.com/CurtisD4q/susynth/kit/lang"
 
 // served is the reader this module answers with.
 var served lang.Reader

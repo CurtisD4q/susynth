@@ -17,7 +17,7 @@
 //
 // A song's sections, its mix, its plug-ins, its chords and its takes are
 // written in a set's comments and read by the program, the same in every
-// language (internal/score reads some today; the rest is still in
+// language (kit/score reads some today; the rest is still in
 // internal/glicol and moves out next). A language only hands over its
 // comments, each without its mark.
 //
@@ -45,7 +45,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/score"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // Kind is where a language's sound comes from.

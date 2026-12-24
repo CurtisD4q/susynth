@@ -9,8 +9,8 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/glicolrun"
-	"github.com/CurtisD4q/susynth/internal/lang"
 	"github.com/CurtisD4q/susynth/internal/link"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // A feed told to start part-way through a block is silent to that very
