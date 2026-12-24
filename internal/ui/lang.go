@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/susynth/susynth/internal/glicol"
 	"github.com/susynth/susynth/internal/lang"
+	"github.com/susynth/susynth/internal/presets"
 	"github.com/susynth/susynth/internal/songmodel"
 	"github.com/susynth/susynth/internal/synth"
 )
@@ -162,6 +163,18 @@ func (a *App) ownSamples() []string {
 	}
 	return nil
 }
+
+// builtinPresets are the presets the editor's language brings; a language
+// that brings none has none.
+func (a *App) builtinPresets() []songmodel.Sound {
+	if sh, ok := a.language().(songmodel.Shelf); ok {
+		return sh.Presets()
+	}
+	return nil
+}
+
+// shelf reads and writes a person's own presets in the editor's language.
+func (a *App) shelf() presets.Shelf { return presets.Of(a.language().Describe()) }
 
 // noCatalog is the catalog of a language that has none to show: nothing
 // to list, and no example to play.

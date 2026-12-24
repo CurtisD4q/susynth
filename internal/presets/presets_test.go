@@ -7,43 +7,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/susynth/susynth/internal/glicol"
+	"github.com/susynth/susynth/internal/lang"
 )
 
-// Each preset that comes with the program says what it is, is Glicol with
-// no mistake in it, is heard, and names its chains after itself so that two
-// presets go into one set.
-func TestTheBuiltinPresetsAreGoodGlicol(t *testing.T) {
-	all := Builtin()
-	if len(all) < 15 {
-		t.Fatalf("%d presets", len(all))
-	}
-	names := map[string]string{}
-	for _, p := range all {
-		if !GoodName(p.Name) || p.About == "" || p.Own || p.Kind() == p.Name {
-			t.Errorf("%s: name, about or kind: %+v", p.Name, p)
-		}
-		set := glicol.Parse(p.Code)
-		if len(set.Heard) == 0 {
-			t.Errorf("%s: nothing is heard", p.Name)
-		}
-		if ms := glicol.Mistakes(p.Code); len(ms) != 0 {
-			t.Errorf("%s: %+v", p.Name, ms)
-		}
-		if strings.Contains(p.Code, "//") {
-			t.Errorf("%s: a comment in its code: its first line says what it is", p.Name)
-		}
-		for _, c := range set.Chains {
-			if other, had := names[c.Name]; had {
-				t.Errorf("%s and %s both have a chain called %s", p.Name, other, c.Name)
-			}
-			names[c.Name] = p.Name
-		}
-	}
-}
+var glicolShelf = Shelf{Ext: ".glicol", Mark: "//"}
 
 func TestOnesOwnPresetsAreSavedReadAndDeleted(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "presets")
+	Own, Save, Delete := glicolShelf.Own, glicolShelf.Save, glicolShelf.Delete
 	if got := Own(dir); got != nil {
 		t.Errorf("a folder that is not there: %+v", got)
 	}
@@ -90,5 +61,40 @@ func TestOnesOwnPresetsAreSavedReadAndDeleted(t *testing.T) {
 	}
 	if err := Delete(dir, "my-bass"); err != nil || len(Own(dir)) != 1 {
 		t.Errorf("delete: %v", err)
+	}
+}
+
+// A shelf is its language's: its files have that language's ending, what a
+// preset is is a comment of that language, and the presets of another
+// language in the same folder are not its.
+func TestAShelfIsOfItsLanguage(t *testing.T) {
+	dir := t.TempDir()
+	taps := Of(lang.Description{Extensions: []string{".taps", ".tap"}, CommentMark: "#"})
+	if taps != (Shelf{Ext: ".taps", Mark: "#"}) {
+		t.Fatalf("%+v", taps)
+	}
+	file, err := taps.Save(dir, Preset{Name: "knock", About: "Two knocks.", Code: "line door: x . x ."}, false)
+	if err != nil || filepath.Base(file) != "knock.taps" {
+		t.Fatal(file, err)
+	}
+	if b, _ := os.ReadFile(file); string(b) != "# Two knocks.\nline door: x . x .\n" {
+		t.Errorf("the file: %q", b)
+	}
+	if _, err := glicolShelf.Save(dir, Preset{Name: "knock", Code: "// not about it\nk: sin 1"}, false); err != nil {
+		t.Fatal(err)
+	}
+	got := taps.Own(dir)
+	if len(got) != 1 || got[0] != (Preset{Name: "knock", About: "Two knocks.", Code: "line door: x . x .", Own: true}) {
+		t.Errorf("read: %+v", got)
+	}
+	if p := taps.Read("x", "// not a comment here\nline a: x", true); p.About != "" {
+		t.Errorf("another language's comment was read: %+v", p)
+	}
+	if err := taps.Delete(dir, "knock"); err != nil || len(glicolShelf.Own(dir)) != 1 {
+		t.Errorf("deleting one language's preset took the other's: %v", err)
+	}
+	// a language that says nothing of its files keeps no presets
+	if none := Of(lang.Description{}); len(none.Own(dir)) != 0 {
+		t.Error("a shelf with no ending read files")
 	}
 }

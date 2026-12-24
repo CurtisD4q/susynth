@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"github.com/susynth/susynth/internal/presets"
 	"github.com/susynth/susynth/internal/songmodel"
 	"testing"
 
@@ -34,10 +33,11 @@ func TestEverySoundsExamplePlays(t *testing.T) {
 			}
 		}
 	}
-	for _, p := range presets.Builtin() { // every preset that comes with the program
-		examples = append(examples, struct{ group, name, desc, example string }{groupPresets, p.Name, p.About, p.Text()})
+	builtin := testApp().builtinPresets()
+	for _, p := range builtin { // every preset that comes with the program
+		examples = append(examples, struct{ group, name, desc, example string }{groupPresets, p.Name, p.Desc, p.Example})
 	}
-	if aliases == 0 || len(examples) != len(glicolNodes)+2+aliases+len(presets.Builtin()) {
+	if aliases == 0 || len(examples) != len(glicolNodes)+2+aliases+len(builtin) {
 		t.Fatal("the Samples group lacks guitar or 808ch, or there are no aliases")
 	}
 	for _, n := range examples {

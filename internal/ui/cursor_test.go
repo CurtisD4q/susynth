@@ -162,6 +162,9 @@ func TestPluginsKeysFollowTheCursor(t *testing.T) {
 	}
 }
 
+// testShelf is the shelf the tests' editor keeps its presets on.
+var testShelf = presets.Of(builtIn.Describe())
+
 // x on a preset of one's own deletes it, asked first; one that comes with
 // the program stays.
 func TestSoundsXDeletesAPresetOfOnesOwn(t *testing.T) {
@@ -169,7 +172,7 @@ func TestSoundsXDeletesAPresetOfOnesOwn(t *testing.T) {
 	old := presetsDir
 	presetsDir = func() string { return dir }
 	t.Cleanup(func() { presetsDir = old })
-	if _, err := presets.Save(dir, presets.Preset{Name: "mine", Code: "mine: sin 440 >> mul 0.1"}, false); err != nil {
+	if _, err := testShelf.Save(dir, presets.Preset{Name: "mine", Code: "mine: sin 440 >> mul 0.1"}, false); err != nil {
 		t.Fatal(err)
 	}
 	a, draw := shownApp(t, pageSounds)
@@ -180,11 +183,11 @@ func TestSoundsXDeletesAPresetOfOnesOwn(t *testing.T) {
 	}
 	downTo(t, a, draw, "mine")
 	a.grab(nil, &mint.Key{Name: "x"})
-	if len(presets.Own(dir)) != 1 || !said(a, "x again deletes your preset mine") {
+	if len(testShelf.Own(dir)) != 1 || !said(a, "x again deletes your preset mine") {
 		t.Fatalf("deleted at once: %q", lastSaid(a))
 	}
 	a.grab(nil, &mint.Key{Name: "x"})
-	if len(presets.Own(dir)) != 0 || !said(a, "deleted your preset mine") {
+	if len(testShelf.Own(dir)) != 0 || !said(a, "deleted your preset mine") {
 		t.Fatalf("not deleted: %q", lastSaid(a))
 	}
 }

@@ -202,3 +202,10 @@ type Catalog interface {
 	BuiltinExample(name string) string
 	FirstSet() string
 }
+
+// Shelf is a language that brings presets: sounds ready to put into a
+// set, each a few lines of its code. A preset's example is what goes into
+// the set, and its name is not one a person's own preset can take.
+type Shelf interface {
+	Presets() []Sound
+}

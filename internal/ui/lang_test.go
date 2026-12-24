@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/susynth/susynth/internal/presets"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,6 +57,18 @@ func TestALanguageWithoutAnAbilitySaysSo(t *testing.T) {
 		if a.ed.Text() != code {
 			t.Errorf("%s changed the set:\n%s", name, a.ed.Text())
 		}
+	}
+	// it brings no presets, and reads its own from files of its own ending
+	dir := t.TempDir()
+	old := presetsDir
+	presetsDir = func() string { return dir }
+	t.Cleanup(func() { presetsDir = old })
+	testShelf.Save(dir, presets.Preset{Name: "glic", Code: "g: sin 440"}, false)
+	if _, err := a.shelf().Save(dir, presets.Preset{Name: "knock", About: "Two knocks.", Code: "door: 60 _ 60"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.presetItems(); len(got) != 1 || got[0].name != "knock" || got[0].example != "# Two knocks.\ndoor: 60 _ 60" || !got[0].own {
+		t.Errorf("the presets of a set in taps: %+v", got)
 	}
 	if g := a.grid(a.song(), "tune"); g.Why == "" || len(g.Cells) != 0 {
 		t.Errorf("a grid of a language without steps: %+v", g)

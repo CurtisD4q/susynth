@@ -199,7 +199,7 @@ type soundItem struct {
 
 // sounds lists everything on the Sounds page, in group order.
 func (a *App) sounds() []soundItem {
-	out := presetItems()
+	out := a.presetItems()
 	cat, has := a.language().(songmodel.Catalog)
 	if !has {
 		cat = noCatalog{}
