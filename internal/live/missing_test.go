@@ -85,3 +85,35 @@ func TestASetThatNeedsWhatIsNotHereIsNotPlayed(t *testing.T) {
 		t.Errorf("a set that needs nothing: %d samples, %v, %+v", out, err, notes)
 	}
 }
+
+// An effects module that is added and whose program would not start: a
+// set that asks for one of its effects, or for an effect susynth cannot
+// place, is not played, and is told why the module's effects are not here.
+// A set that asks for no such effect plays.
+func TestASetIsNotPlayedPastAModuleWhoseEffectsDidNotStart(t *testing.T) {
+	old := engine.UseEffects(fx.Join(synth.Routing{}))
+	oldNames := songmodel.EffectNames
+	songmodel.EffectNames = engine.EffectNames
+	t.Cleanup(func() { engine.UseEffects(old); songmodel.EffectNames = oldNames; BrokenEffects = nil })
+	const known = "// bpm 120\n// lead through reverb room 0.8\nlead: seq 60 _ 67 _ >> sawsynth 0.01 0.2 >> mul 0.2\n"
+	const other = "// bpm 120\n// lead through duller amount 0.5\nlead: seq 60 _ 67 _ >> sawsynth 0.01 0.2 >> mul 0.2\n"
+	const none = "// bpm 120\nlead: seq 60 _ 67 _ >> sawsynth 0.01 0.2 >> mul 0.2\n"
+	if got := Missing(other); len(got) != 0 {
+		t.Fatalf("a name susynth cannot place, with nothing broken, is a plug-in's to find: %+v", got)
+	}
+	BrokenEffects = func() []string {
+		return []string{"the sonicpi module's effects ended before it greeted: exit status 1"}
+	}
+	got := Missing(known)
+	if len(got) != 2 || got[0].Line != 0 || !strings.Contains(got[0].Text, "ended before it greeted") || !strings.Contains(got[0].Text, "susynth modules remove") ||
+		got[1].Line != 2 || !strings.Contains(got[1].Text, "that module's effects are not here (susynth modules check sonicpi says why)") || strings.Contains(got[1].Text, "is not added") {
+		t.Errorf("an effect of the module that did not start: %+v", got)
+	}
+	BrokenEffects = func() []string { return []string{"the dull module's effects ended before it greeted: exit status 1"} }
+	if got := Missing(other); len(got) != 2 || !strings.Contains(got[1].Text, "duller is not found: it may be an effect of a module whose effects are not here") {
+		t.Errorf("a name susynth cannot place, past a module that did not start: %+v", got)
+	}
+	if got := Missing(none); len(got) != 0 {
+		t.Errorf("a set with no effect is played: %+v", got)
+	}
+}
