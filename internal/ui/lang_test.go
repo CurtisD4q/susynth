@@ -126,7 +126,7 @@ func TestTheHelpPageHasTheLanguagesPart(t *testing.T) {
 	for _, l := range page {
 		fmt.Fprintf(h, "%v\x00%s\x00%s\n", l.head, l.key, l.text)
 	}
-	if got := fmt.Sprintf("%d %x", len(page), h.Sum(nil)); got != "162 04db4f185f6ebad7a3c9d83dbe043b604d809b92a52aa80f87497c224a7691e2" {
+	if got := fmt.Sprintf("%d %x", len(page), h.Sum(nil)); got != "162 74388a89a109ff7e680471b5a6cc8dd4d0b6a2f7651610f386e99edbd19230d9" {
 		t.Errorf("Glicol's help page is not what it was: %s", got)
 	}
 	has := func(page []helpLine, text string) bool {
@@ -143,8 +143,28 @@ func TestTheHelpPageHasTheLanguagesPart(t *testing.T) {
 		t.Errorf("the page of a set in taps, with its part")
 	}
 	a.lang = langtest.Taps.Reader
-	if none := a.helpPage(); has(none, "THE LANGUAGE") || has(none, "sawsynth") || len(none) != len(helpLines)-1 {
+	none := a.helpPage()
+	if has(none, "THE LANGUAGE") || has(none, "sawsynth") || len(none) != len(helpLines)-1 {
 		t.Errorf("the page of a language that says nothing of itself: %d lines", len(none))
+	}
+	// The program's own lines are in the language's words: its word for a
+	// part, its name, its comment mark and its files' ending. What is left
+	// of Glicol in them is facts about Glicol, which are not words to
+	// change: the lines named here, and no other.
+	glicols := []string{"the set for glicol.org", "NAME.glicolpack", "/glicol/amp", "/glicol/f/1/0", "Glicol's own engine"}
+	for _, l := range none {
+		both := l.key + " " + l.text
+		left := false
+		for _, g := range glicols {
+			left = left || strings.Contains(both, g)
+		}
+		low := strings.ToLower(both)
+		if !left && (strings.Contains(low, "chain") || strings.Contains(low, "glicol") || strings.Contains(low, "seq") || strings.Contains(both, "//") || strings.Contains(both, "{part") || strings.Contains(both, "{Lang}") || strings.Contains(both, "{notes}")) {
+			t.Errorf("Glicol's words on the page of a set in taps: %q", both)
+		}
+	}
+	if !has(none, "run the cursor's line alone") || !has(none, "# lead vel") || !has(none, "a path to a .taps file") || !has(none, "Code taps cannot play") || !has(none, "its notes as steps") {
+		t.Errorf("the page of a set in taps is not in its words")
 	}
 	// no line of Glicol is written into the program's own page
 	for _, l := range helpLines {
