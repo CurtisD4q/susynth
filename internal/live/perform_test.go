@@ -141,6 +141,98 @@ func TestMixIn(t *testing.T) {
 	}
 }
 
+// A set that is mixed out goes on as it was heard: as loud as its gain
+// lines and its section had it, silent where its section had it silent
+// (and shown as muted), and nothing is said of its lines, or of its
+// internal names, as the new set's.
+func TestASetMixedOutSoundsAsItDid(t *testing.T) {
+	peak := func(b []float32) (m float64) {
+		for _, x := range b[len(b)/2:] {
+			m = max(m, float64(x))
+		}
+		return m
+	}
+	for name, c := range map[string]struct {
+		old, in string
+		heard   float64
+	}{
+		"a gain":                        {"// bpm 120\n// bass gain -20\nbass: sin 110 >> mul 0.3", "// bpm 120\nlead: sig 0", 0.03},
+		"a gain, and the new set's":     {"// bpm 120\n// bass gain -20\nbass: sin 110 >> mul 0.3", "// bpm 120\n// bass gain 6\nbass: sig 0", 0.03},
+		"none, and the new set's":       {"// bpm 120\nbass: sin 110 >> mul 0.3", "// bpm 120\n// bass gain -20\nbass: sig 0", 0.3},
+		"a section's level":             {"// bpm 120\n// section a 64 bars: all\n// a level -20 dB\nbass: sin 110 >> mul 0.3", "// bpm 120\nlead: sig 0", 0.03},
+		"both":                          {"// bpm 120\n// section a 64 bars: all\n// a level -10 dB\n// bass gain -10\nbass: sin 110 >> mul 0.3", "// bpm 120\nlead: sig 0", 0.03},
+		"left out by its section":       {"// bpm 120\n// section a 64 bars: other\nbass: sin 110 >> mul 0.3\nother: sig 0", "// bpm 120\nlead: sig 0", 0},
+		"left out, and a song mixed in": {"// bpm 120\n// section a 64 bars: other\nbass: sin 110 >> mul 0.3\nother: sig 0", "// bpm 120\n// section b 8 bars: all\nlead: sig 0", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := New(engine.New(), testCache)
+			defer s.Close()
+			<-s.Ready()
+			s.SetChangeOn(OnBar)
+			s.Run(c.old, 0)
+			play(s, 1.5)
+			before := peak(play(s, 0.5))
+			s.Notes()
+			if _, err := s.MixIn(c.in); err != nil {
+				t.Fatal(err)
+			}
+			now := peak(play(s, 0.5)) // before the bar it is mixed in on
+			play(s, 2)
+			after := peak(play(s, 0.5))
+			for when, got := range map[string]float64{"before": before, "at once": now, "mixed": after} {
+				if math.Abs(got-c.heard) > 0.02*0.3 {
+					t.Errorf("%s: the old bass is heard at %.3f, want %.3f", when, got, c.heard)
+				}
+			}
+			if old := trackView(t, s.Eng, engine.OldPrefix+"bass"); old.Mute != (c.heard == 0) {
+				t.Errorf("the old bass is shown as muted: %v", old.Mute)
+			}
+			for _, n := range s.Notes() {
+				if n.Warn || n.Kind == "err" {
+					t.Errorf("said: %s", n.Text)
+				}
+				if lines := 1 + strings.Count(c.in, "\n"); n.Kind == "ran" && n.Last != lines {
+					t.Errorf("it says lines 1 to %d run, of %d", n.Last, lines)
+				}
+			}
+		})
+	}
+}
+
+// A set with a mistake is not mixed in, and leaves the one playing as it
+// was: its song goes on, and nothing is muted. Mended and run, it is mixed
+// in then, the old set's chains with their faders, and silent where the
+// section playing then has them so.
+func TestASetRefusedIsMixedInOnceItIsMended(t *testing.T) {
+	s := New(engine.New(), testCache)
+	defer s.Close()
+	<-s.Ready()
+	s.SetChangeOn(OnNow)
+	s.Run("// bpm 120\n// section a 1 bar: bass\n// section b 60 bars: pad\nbass: sin 110 >> mul 0.3\npad: sin 220 >> mul 0.2", 0)
+	play(s, 0.5)
+	trackLevel(s, "pad", 0.5)
+	if _, err := s.MixIn("// bpm 120\nlead: sinn 440 >> mul 0.1"); err != nil {
+		t.Fatal(err)
+	}
+	play(s, 2.5) // into section b
+	for _, name := range []string{"bass", "pad"} {
+		if v := trackView(t, s.Eng, name); v.Mute || v.Old {
+			t.Errorf("after a set that was refused: %+v", v)
+		}
+	}
+	s.Run("// bpm 120\nlead: sin 440 >> mul 0.1", 0)
+	play(s, 0.5)
+	if v := trackView(t, s.Eng, engine.OldPrefix+"pad"); v.Mute || v.Level != 0.5 {
+		t.Errorf("the old pad, which section b plays: %+v", v)
+	}
+	if v := trackView(t, s.Eng, engine.OldPrefix+"bass"); !v.Mute {
+		t.Error("the old bass, which section b leaves out, is brought in by the mix")
+	}
+	if v := trackView(t, s.Eng, "lead"); !v.Mute {
+		t.Error("the new lead does not start muted")
+	}
+}
+
 func trim(f float64) string {
 	s := fmt.Sprintf("%.3f", f)
 	s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
