@@ -1,6 +1,8 @@
 package synth
 
 import (
+	"bytes"
+	"encoding/binary"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,6 +11,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	pmedia "github.com/CurtisD4q/min-media"
 )
 
 // An instrument is a file from anywhere: whatever it names and however it
@@ -94,4 +98,49 @@ func manyOpcodes(n int) string {
 		fmt.Fprintf(&b, " o%c%c%c%c=1", 'a'+i%26, 'a'+i/26%26, 'a'+i/676%26, 'a'+i/17576%26)
 	}
 	return b.String() + "\n"
+}
+
+// quietFLAC is a FLAC file of n frames of silence, 65,534 samples each,
+// whose header says it has as many samples as says.
+func quietFLAC(n, says int) []byte {
+	b := []byte("fLaC\x80\x00\x00\x22\xff\xfe\xff\xfe\x00\x00\x00\x00\x00\x00")
+	b = binary.BigEndian.AppendUint64(b, 44100<<44|15<<36|uint64(says))
+	b = append(b, make([]byte, 16)...)
+	for range n {
+		b = append(b, 0xff, 0xf8, 0x70, 0, 0, 0xff, 0xfd, 0, 0, 0, 0, 0, 0)
+	}
+	return b
+}
+
+// A small file can have any length of sound in it. One longer than
+// susynth holds is refused while it is read, not after, and whether its
+// header says how long it is or not.
+func TestALongSoundInASmallFileIsRefused(t *testing.T) {
+	if s, err := decodeSound("x.flac", bytes.NewReader(quietFLAC(3, 0))); err != nil || len(s.Data) != 3*65534 {
+		t.Fatalf("three frames are not read: %v", err)
+	}
+	p := filepath.Join(t.TempDir(), "a.flac")
+	refused := func(what string, says int) {
+		if err := os.WriteFile(p, quietFLAC(200000, says), 0o644); err != nil { // 83 hours in 2.6 MB
+			t.Fatal(err)
+		}
+		var was, is runtime.MemStats
+		runtime.ReadMemStats(&was)
+		_, err := readAudio(p)
+		runtime.ReadMemStats(&is)
+		if err == nil {
+			t.Errorf("%s: it is read", what)
+		}
+		if used := (is.TotalAlloc - was.TotalAlloc) >> 20; used > 300 {
+			t.Errorf("%s: %d MB were used to find it too long", what, used)
+		}
+	}
+	refused("a header that says so", 200000*65534)
+	// one that does not is read up to the most: a small one here, for the
+	// test to be quick
+	old := sounds
+	defer func() { sounds = old }()
+	sounds = pmedia.NewMax(4 << 20)
+	refused("a header that does not know", 0)
+	refused("a header that is wrong", 44100)
 }

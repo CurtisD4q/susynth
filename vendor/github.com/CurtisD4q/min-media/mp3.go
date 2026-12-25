@@ -12,7 +12,11 @@ import (
 // MP3 reads MPEG-1 and MPEG-2 layer III files with go-mp3, in pure Go.
 // The decoder always gives stereo; a mono file comes out with both
 // channels the same.
-type MP3 struct{}
+type MP3 struct {
+	// Max is the most samples Decode gives, all channels counted (0: as
+	// many as MaxBytes allows). A file with more is ErrTooLong.
+	Max int
+}
 
 func (MP3) Name() string         { return "mp3" }
 func (MP3) Extensions() []string { return []string{".mp3"} }
@@ -52,7 +56,7 @@ func (MP3) Info(r io.ReadSeeker) (cm.Info, error) {
 }
 
 // Decode reads the whole stream.
-func (MP3) Decode(r io.ReadSeeker) (cm.Clip, error) {
+func (m MP3) Decode(r io.ReadSeeker) (cm.Clip, error) {
 	d, err := openMP3(r)
 	if err != nil {
 		return cm.Clip{}, err
@@ -61,12 +65,16 @@ func (MP3) Decode(r io.ReadSeeker) (cm.Clip, error) {
 	if err != nil {
 		return cm.Clip{}, err
 	}
-	b, err := io.ReadAll(io.LimitReader(d, MaxBytes+1))
+	limit := int64(MaxBytes)
+	if m.Max > 0 {
+		limit = min(limit, 2*int64(m.Max)) // a sample is two bytes
+	}
+	b, err := io.ReadAll(io.LimitReader(d, limit+1))
 	if err != nil && len(b) == 0 {
 		return cm.Clip{}, fmt.Errorf("mp3: %w", err)
 	}
-	if len(b) > MaxBytes {
-		return cm.Clip{}, fmt.Errorf("mp3: more than %d bytes of sound", MaxBytes)
+	if int64(len(b)) > limit {
+		return cm.Clip{}, fmt.Errorf("mp3: %w", ErrTooLong)
 	}
 	out := make([]float32, len(b)/4*2)
 	for i := range out {

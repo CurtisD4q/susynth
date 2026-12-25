@@ -17,7 +17,10 @@ import (
 // SFZ instrument's samples and Glicol's built-in samples. It is min-media's engine
 // (WAV and FLAC today), so a format added there with Use, such as mp3 or
 // ogg, becomes a sample format here with no other change.
-var sounds = pmedia.New()
+//
+// A file may have twice as many samples in it as susynth holds, for one at
+// twice the rate, or of the same sound on both sides, takes half the room.
+var sounds = pmedia.NewMax(2 * maxSampleTotal)
 
 // isSoundFile says whether a file name has an ending susynth can read.
 func isSoundFile(name string) bool {
