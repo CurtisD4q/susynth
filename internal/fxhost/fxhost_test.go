@@ -211,3 +211,49 @@ func BenchmarkABlockThroughAHelper(b *testing.B) {
 		u.Process(out, in)
 	}
 }
+
+// The memory an effect shares with its helper has a file only until the
+// helper has it: susynth may end at any time, and nothing then takes a file
+// away.
+func TestNoFileOfAnEffectIsLeft(t *testing.T) {
+	h, l := open(t, 0)
+	made := func() *unit {
+		t.Helper()
+		u, ok := h.New("test_half", 48000, map[string]float64{"gain": 0.5}).(*unit)
+		if !ok {
+			t.Fatal("not made")
+		}
+		return u
+	}
+	none := func(when string, us ...*unit) {
+		t.Helper()
+		for _, u := range us {
+			if _, err := os.Stat(u.reg.Path); !os.IsNotExist(err) {
+				t.Errorf("%s: %s is there (%v)", when, u.reg.Path, err)
+			}
+		}
+	}
+	a, b := made(), made()
+	none("made", a, b)
+	in, out := []float32{0.5, 0.5}, make([]float32, 2)
+	if a.Process(out, in); out[0] != 0.25 {
+		t.Fatalf("it gives %v", out)
+	}
+	was := a.reg.Path
+	crash := h.New("test_crash", 48000, nil)
+	crash.Process(out, in) // the helper ends, and is started again
+	for end := time.Now().Add(10 * time.Second); out[0] != 0.25; time.Sleep(20 * time.Millisecond) {
+		if a.Process(out, in); time.Now().After(end) {
+			t.Fatalf("not made again: %v", l.lines)
+		}
+	}
+	if a.reg.Path == was {
+		t.Error("made again with memory the new helper could not have found")
+	}
+	none("made again", a, b)
+	Free(a)
+	none("freed", a)
+	if d := a.KillDelay(); d != 0 {
+		t.Errorf("a freed effect lives on %v s", d)
+	}
+}

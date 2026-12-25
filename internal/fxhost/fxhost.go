@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
 	"runtime"
 	"slices"
 	"strings"
@@ -182,17 +183,11 @@ func (host *Host) New(name string, sr float64, o map[string]float64) fx.Unit {
 	if !slices.Contains(host.Names(), name) {
 		return nil
 	}
-	reg, err := beside.Share("susynth-fx", fxhelp.MemSize)
-	if err != nil {
+	u := &unit{host: host, id: host.next.Add(1), name: name, sr: sr, opts: map[string]float64{}}
+	if err := u.share(); err != nil {
 		host.log(true, fmt.Sprintf("%s: no memory to share for %s: %v", host.cfg.Name, name, err))
 		return nil
 	}
-	mem, err := fxhelp.MemOf(reg)
-	if err != nil {
-		reg.Close()
-		return nil
-	}
-	u := &unit{host: host, id: host.next.Add(1), name: name, sr: sr, opts: map[string]float64{}, reg: reg, mem: mem}
 	for k, v := range o {
 		u.opts[k] = v
 	}
@@ -229,6 +224,7 @@ type unit struct {
 	opts  map[string]float64 // all it has been given: what it is made again with
 	reg   *beside.Region
 	mem   fxhelp.Mem
+	named bool // its memory still has the file the helper opens it by
 	block uint32
 	gen   uint32
 	lost  bool // the helper has not got it: the sound goes by
@@ -237,10 +233,42 @@ type unit struct {
 	freed bool
 }
 
+// share gives the effect memory of its own to share with the helper, in
+// place of what it had.
+func (u *unit) share() error {
+	reg, err := beside.Share("susynth-fx", fxhelp.MemSize)
+	if err != nil {
+		return err
+	}
+	mem, err := fxhelp.MemOf(reg)
+	if err != nil {
+		reg.Close()
+		return err
+	}
+	u.reg.Close()
+	u.reg, u.mem, u.named = reg, mem, true
+	return nil
+}
+
 // make has the helper make the effect, with the options it has now, and
 // waits until it has. It is called with u.mu held, or before u is shared.
+//
+// The memory's file is only for the helper to find it by: once it has, the
+// file goes, and nothing is left however susynth ends. A helper that was
+// started again is given new memory.
 func (u *unit) make() bool {
 	u.gen = u.host.gen.Load()
+	if !u.named {
+		if err := u.share(); err != nil {
+			u.lost = true
+			u.host.log(true, fmt.Sprintf("%s: no memory to share for %s, and the sound goes by it unchanged: %v", u.host.cfg.Name, u.name, err))
+			return false
+		}
+	}
+	defer func() {
+		os.Remove(u.reg.Path)
+		u.named = false
+	}()
 	u.block = 1
 	atomic.StoreUint32(u.mem.Done, 0)
 	line := fmt.Sprintf("new\t%d\t%s\t%s\t%s\t%s", u.id, u.name, fmtFloat(u.sr), u.reg.Path, fxhelp.Options(u.opts))
@@ -278,7 +306,14 @@ func (u *unit) SetKey(key []float32) {
 }
 
 // KillDelay is how long the effect lives on after its sound is gone.
-func (u *unit) KillDelay() float64 { return u.mem.KillDelay() }
+func (u *unit) KillDelay() float64 {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.freed {
+		return 0
+	}
+	return u.mem.KillDelay()
+}
 
 // Process writes the helper's sound for in to out. Where the helper does
 // not answer, out is in: the sound goes by unchanged.
