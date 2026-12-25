@@ -101,6 +101,14 @@ func exampleOf(kind, name string) string {
 	return ""
 }
 
+// ending is the ending of a set in the sets' language, with its dot.
+func ending() string {
+	if e := language.Describe().Extensions; len(e) > 0 {
+		return e[0]
+	}
+	return chosen.Ending
+}
+
 // mark is what a comment starts with in the sets' language.
 func mark() string { return language.Describe().CommentMark }
 

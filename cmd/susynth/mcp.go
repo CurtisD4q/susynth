@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/min-base/safefile"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 
 	"github.com/CurtisD4q/susynth/internal/mcp"
 	"github.com/CurtisD4q/susynth/internal/paths"
@@ -138,16 +139,20 @@ func clip(s string) string {
 	return strings.ToValidUTF8(s[:most], "") + fmt.Sprintf("\n... and %d more characters", len(s)-most)
 }
 
+// written are the endings of the files an agent writes: plans and sets.
+func written() []string { return append([]string{".plan"}, chosen.Endings()...) }
+
 func (d *songDir) tools() []mcp.Tool {
 	type args = map[string]any
 	str := func(a args, k string) string { s, _ := a[k].(string); return s }
 	yes := func(a args, k string) bool { b, _ := a[k].(bool); return b }
 	song := mcp.Arg{Name: "song", Type: "string", Need: true, Does: "the set, in the songs folder: night.glicol"}
 	planned := mcp.Arg{Name: "plan", Type: "string", Need: true, Does: "the plan, in the songs folder: night.plan"}
+	sets := chosen.Endings()
 	// on is a tool that is one command on one file that is there
-	on := func(key, end string, cmd func(args) []string) func(context.Context, args) (string, bool) {
+	on := func(key string, ends []string, cmd func(args) []string) func(context.Context, args) (string, bool) {
 		return func(ctx context.Context, a args) (string, bool) {
-			at, there, err := d.file(str(a, key), end)
+			at, there, err := d.file(str(a, key), ends...)
 			if err == nil && !there {
 				err = fmt.Errorf("there is no %s yet: songs lists what there is", str(a, key))
 			}
@@ -162,7 +167,7 @@ func (d *songDir) tools() []mcp.Tool {
 			Args: []mcp.Arg{{Name: "idea", Type: "string", Need: true, Does: "a dark drill song about the last train, with a glassy lead"}},
 			Run:  func(ctx context.Context, a args) (string, bool) { return d.run(ctx, "start", " "+str(a, "idea")) }},
 		{Name: "status", Does: "Where a song is: its sections and chords, which parts are in the code, what was wrong and what was last heard. For going on with a song without reading its files.", Args: []mcp.Arg{planned},
-			Run: on("plan", ".plan", func(args) []string { return []string{"status"} })},
+			Run: on("plan", []string{".plan"}, func(args) []string { return []string{"status"} })},
 		{Name: "part", Changes: true, Destroys: true, Does: "Write one part, in one call: its lines go into the plan and the part into the code, at its level in the mix, and you are told what the song is like with it. Nothing is written if a line is wrong. Call it again to change a part: a line takes the place of the one that says the same, and one with nothing after its colon is taken out.",
 			Args: []mcp.Arg{planned, {Name: "part", Type: "string", Need: true, Does: "its name: bass"},
 				{Name: "lines", Type: "string", Need: true, Does: "as in a plan: \"sound: sine, high cut 700 Hz (guess: \\\"drill\\\")\\nrange: C1 to G2\\nrhythm: R _ _ 5\\nlength: 90%\". Lines after \"section hook\" are for that section (\"bass rhythm: ...\"), and \"motif NAME: ...\" is a tune. Empty writes it again as the plan has it"}},
@@ -172,7 +177,7 @@ func (d *songDir) tools() []mcp.Tool {
 					err = fmt.Errorf("there is no %s yet: write it first, loose", str(a, "plan"))
 				}
 				if err == nil {
-					_, _, err = d.file(strings.TrimSuffix(str(a, "plan"), filepath.Ext(str(a, "plan")))+".glicol", ".glicol")
+					_, _, err = d.file(strings.TrimSuffix(str(a, "plan"), filepath.Ext(str(a, "plan")))+ending(), ending())
 				}
 				if err != nil {
 					return err.Error(), true
@@ -229,7 +234,7 @@ func (d *songDir) tools() []mcp.Tool {
 		{Name: "read", Does: "The text of a plan or a set.",
 			Args: []mcp.Arg{{Name: "file", Type: "string", Need: true, Does: "night.plan or night.glicol"}},
 			Run: func(_ context.Context, a args) (string, bool) {
-				_, there, err := d.file(str(a, "file"), ".plan", ".glicol")
+				_, there, err := d.file(str(a, "file"), written()...)
 				var b []byte
 				if err == nil && !there {
 					err = fmt.Errorf("there is no %s", str(a, "file"))
@@ -253,10 +258,10 @@ func (d *songDir) tools() []mcp.Tool {
 				return d.edit(str(a, "file"), str(a, "old"), str(a, "new"))
 			}},
 		{Name: "plan", Does: "Read a plan and say what is wrong or missing in it, each with its line and its fix, and what in it was guessed.", Args: []mcp.Arg{planned},
-			Run: on("plan", ".plan", func(args) []string { return []string{"plan"} })},
+			Run: on("plan", []string{".plan"}, func(args) []string { return []string{"plan"} })},
 		{Name: "roll", Changes: true, Does: "Let chance choose some of what a loose plan leaves open, to suit its style, and write it in. Once, before the parts are written. What the user asked for is never touched.",
 			Args: []mcp.Arg{planned, {Name: "number", Type: "integer", Does: "the song's number, to roll the same again; any if not said"}},
-			Run: on("plan", ".plan", func(a args) []string {
+			Run: on("plan", []string{".plan"}, func(a args) []string {
 				if n, ok := a["number"].(float64); ok {
 					return []string{"roll", "-w", "-song", strconv.Itoa(int(n))}
 				}
@@ -265,19 +270,19 @@ func (d *songDir) tools() []mcp.Tool {
 		{Name: "compose", Changes: true, Destroys: true, Does: "Write the whole of a finished plan as a set, at once. To make a song, use part instead.",
 			Args: []mcp.Arg{planned, {Name: "over", Type: "boolean", Does: "write it again over the one there; the set as it was is kept beside it"}},
 			Run: func(ctx context.Context, a args) (string, bool) {
-				set := strings.TrimSuffix(str(a, "plan"), filepath.Ext(str(a, "plan"))) + ".glicol"
-				if _, _, err := d.file(set, ".glicol"); err != nil { // a link out of the folder, say
+				set := strings.TrimSuffix(str(a, "plan"), filepath.Ext(str(a, "plan"))) + ending()
+				if _, _, err := d.file(set, ending()); err != nil { // a link out of the folder, say
 					return err.Error(), true
 				}
 				c := []string{"compose"}
 				if yes(a, "over") {
 					c = append(c, "-over")
 				}
-				return on("plan", ".plan", func(args) []string { return c })(ctx, a)
+				return on("plan", []string{".plan"}, func(args) []string { return c })(ctx, a)
 			}},
 		{Name: "hear", Does: "Listen to a set: how full each section is and where its sound sits, notes that clash, parts that hide each other, what never changes, and what is new since last time. Facts, not faults.",
 			Args: []mcp.Arg{song, {Name: "section", Type: "string", Does: "this section alone, which is quicker"}, {Name: "all", Type: "boolean", Does: "everything found, not only the first ten"}},
-			Run: on("song", ".glicol", func(a args) []string {
+			Run: on("song", sets, func(a args) []string {
 				c := []string{"hear"}
 				if s := str(a, "section"); s != "" {
 					c = append(c, "-section="+s)
@@ -288,7 +293,7 @@ func (d *songDir) tools() []mcp.Tool {
 				return c
 			})},
 		{Name: "check", Does: "What is wrong in a set, each with its line. Nothing should be before it is rendered.", Args: []mcp.Arg{song},
-			Run: on("song", ".glicol", func(args) []string { return []string{"check"} })},
+			Run: on("song", sets, func(args) []string { return []string{"check"} })},
 		{Name: "render", Changes: true, Destroys: true, Does: "Render the whole song to one sound file in the songs folder. It takes about a quarter as long as the song.",
 			Args: []mcp.Arg{song, {Name: "out", Type: "string", Does: "the file: night.wav, .flac or .mp3; the song's name and .wav if not said"}, {Name: "loudness", Type: "integer", Does: "in LUFS: -14; as the set says if not said"}, {Name: "over", Type: "boolean", Does: "write over the file there"}},
 			Run: func(ctx context.Context, a args) (string, bool) {
@@ -303,7 +308,7 @@ func (d *songDir) tools() []mcp.Tool {
 				if err != nil {
 					return err.Error(), true
 				}
-				return on("song", ".glicol", func(args) []string {
+				return on("song", sets, func(args) []string {
 					c := []string{"render", "-o", to}
 					if n, ok := a["loudness"].(float64); ok {
 						c = append(c, "-master="+strconv.Itoa(int(n)))
@@ -316,12 +321,13 @@ func (d *songDir) tools() []mcp.Tool {
 
 func (d *songDir) list() (string, bool) {
 	var b strings.Builder
+	shown := append(written(), ".wav", ".flac", ".mp3")
 	n := 0
 	err := fs.WalkDir(d.root.FS(), ".", func(p string, e fs.DirEntry, err error) error {
 		if err != nil || e.IsDir() && p != "." && (strings.HasPrefix(e.Name(), ".") || strings.Count(p, "/") > 2) {
 			return fs.SkipDir
 		}
-		if !slices.Contains([]string{".plan", ".glicol", ".wav", ".flac", ".mp3"}, strings.ToLower(filepath.Ext(p))) {
+		if !slices.Contains(shown, strings.ToLower(filepath.Ext(p))) {
 			return nil
 		}
 		if n++; n <= 500 {
@@ -341,7 +347,7 @@ func (d *songDir) list() (string, bool) {
 }
 
 func (d *songDir) write(name, text string, over bool) (string, bool) {
-	at, there, err := d.file(name, ".plan", ".glicol")
+	at, there, err := d.file(name, written()...)
 	if err != nil {
 		return err.Error(), true
 	}
@@ -363,7 +369,7 @@ func (d *songDir) write(name, text string, over bool) (string, bool) {
 }
 
 func (d *songDir) edit(name, old, text string) (string, bool) {
-	at, there, err := d.file(name, ".plan", ".glicol")
+	at, there, err := d.file(name, written()...)
 	if err == nil && !there {
 		err = fmt.Errorf("there is no %s", name)
 	}

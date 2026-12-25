@@ -1,8 +1,8 @@
 # How susynth would choose a set's language, with no restart
 
 A design for the owner to decide on. Written on 25 December 2026 from susynth at `a05aa4a`. Of
-the five steps the first two are built; what differs from the design is said at the step. Steps 4 and
-5 wait for the owner.
+the five steps the first three are built; what differs from the design is said at the step. Steps 4
+and 5 wait for the owner.
 
 ## The short of it
 
@@ -74,6 +74,18 @@ language's own engine and not the program's clock.
 endings there are where files are listed. `.glicolpack` stays as it is.
 *Check:* the editor lists, opens, saves and packs a set of the example language. Each set and
 pack that exists opens as before.
+*Built* (`internal/chosen/endings.go`; the editor's part is `speak` in `internal/ui/lang.go`).
+- **What the design did not see: two sets of one name.** `door.glicol` and `door.knock` would both
+  have had `door.state` and `door.sound` beside them, and one's mix would have been put on the
+  other. So a set of another language is called by its whole file name: `door.knock` in the lists
+  and the settings, `door.knock.state` beside it. Glicol's sets and packs are called what they
+  were.
+- The editor reads such a set with its own reader, loaded when the first is opened. Until step 4
+  it does not play it: Alt+Enter, an export and the set list say so, and what plays goes on.
+- The Sets page shows no count of parts for a set whose language is not the one in hand: it does
+  not load a language to fill a list.
+- A pack of a language that has not been added is not opened, and says so.
+- What makes a set from something else (`import`) writes Glicol, as before.
 
 **4. Opening a set of another language, and a module added meanwhile.** The sequencer already
 changes its engine while it runs: a set that asks for Glicol 0.13.5 has new engines started

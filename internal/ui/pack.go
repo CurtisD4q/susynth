@@ -9,6 +9,7 @@ import (
 
 	txt "github.com/CurtisD4q/min-base/text"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/songpack"
 	"github.com/CurtisD4q/susynth/internal/songstate"
@@ -101,7 +102,7 @@ func (a *App) packSong(typed string) {
 	out := a.outsideOf(a.songOf(text))
 	setFile := a.setFile
 	if setFile == "" {
-		setFile = filepath.Join(paths.SetsDir(), a.setName+".glicol")
+		setFile = filepath.Join(paths.SetsDir(), chosen.SetFile(a.setName))
 	}
 	state, err := a.stateNow(setFile).Bytes()
 	if err != nil {

@@ -172,7 +172,7 @@ func (a *App) mixIn(i int) {
 	}
 	name := a.setlist[i]
 	a.loadSetAs(name, performed)
-	if a.statusErr {
+	if a.statusErr || a.unplayed() {
 		return
 	}
 	a.live = i

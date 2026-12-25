@@ -14,7 +14,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -488,13 +487,16 @@ func check(args []string) int {
 		fmt.Fprint(stderr, usage)
 		return 2
 	}
-	// sets, and every .glicol file in a folder named
+	// sets, and every set in a folder named
 	var sets []string
 	for _, a := range args {
 		if st, err := os.Stat(a); err == nil && st.IsDir() {
-			found, _ := filepath.Glob(filepath.Join(a, "*.glicol"))
-			sort.Strings(found)
-			sets = append(sets, found...)
+			there, _ := os.ReadDir(a) // in the order of their names
+			for _, e := range there {
+				if chosen.IsSet(e.Name()) {
+					sets = append(sets, filepath.Join(a, e.Name()))
+				}
+			}
 			continue
 		}
 		sets = append(sets, a)
@@ -503,9 +505,9 @@ func check(args []string) int {
 		fmt.Fprintln(stderr, inWords("susynth check: no {.ext} files in"), strings.Join(args, " "))
 		return 1
 	}
-	var seq *live.Seq // started for the first set that it plays
-	played := 0
-	var lfos lfoChecker // loads plug-ins only for a set with lfo lines
+	var seq *live.Seq        // started for the first set that it plays
+	played, onlyRead := 0, 0 // onlyRead: those in a language that is not played
+	var lfos lfoChecker      // loads plug-ins only for a set with lfo lines
 	defer lfos.close()
 	for _, set := range sets {
 		if l, err := speak(set); err != nil || l != nil && !l.Main {
@@ -513,6 +515,7 @@ func check(args []string) int {
 			found = append(found, c)
 			if c.OK {
 				played++
+				onlyRead++
 			}
 			if !*asJSON {
 				sayRead(c, len(sets) > 1)
@@ -674,7 +677,11 @@ func check(args []string) int {
 		return 0
 	}
 	if len(sets) > 1 {
-		fmt.Fprintf(stdout, "%d of %d sets play (%.0f%%)\n", played, len(sets), 100*float64(played)/float64(len(sets)))
+		what, but := "play", ""
+		if onlyRead > 0 {
+			what, but = "are right", fmt.Sprintf(", %d of them read and not played", onlyRead)
+		}
+		fmt.Fprintf(stdout, "%d of %d sets %s (%.0f%%)%s\n", played, len(sets), what, 100*float64(played)/float64(len(sets)), but)
 	}
 	if played < len(sets) {
 		return 1

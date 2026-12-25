@@ -83,6 +83,9 @@ func (a *App) exportSound(typed string) {
 	if file == "" {
 		return
 	}
+	if a.unplayed() {
+		return
+	}
 	code := a.ed.Text()
 	if ns := a.seq.Check(code); len(ns) > 0 {
 		a.errs = nil

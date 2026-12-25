@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/min-base/safefile"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 )
 
 // Ext ends a pack's name.
@@ -50,7 +51,7 @@ const (
 // Manifest is the list a pack carries.
 type Manifest struct {
 	Version int       `json:"version"`
-	Set     string    `json:"set"` // the set's name, without .glicol
+	Set     string    `json:"set"` // the set's name (chosen.SetName)
 	Made    time.Time `json:"made"`
 	Files   []File    `json:"files"`
 	Needs   Needs     `json:"needs"`
@@ -80,7 +81,7 @@ func (n Needs) Empty() bool {
 
 // Song is what goes into a pack.
 type Song struct {
-	Name  string // the set's name, without .glicol
+	Name  string // the set's name (chosen.SetName)
 	Text  string // the set
 	State []byte // its state file, nil for none
 	// Sound is its sound file (song.sound), nil for none, and Library the
@@ -123,7 +124,7 @@ func Write(file string, s Song) (Manifest, error) {
 		m.Files = append(m.Files, File{Name: name, Bytes: int64(len(data)), SHA256: hex.EncodeToString(sum[:])})
 		return nil
 	}
-	if err := add(s.Name+".glicol", []byte(s.Text)); err != nil {
+	if err := add(chosen.SetFile(s.Name), []byte(s.Text)); err != nil {
 		return m, err
 	}
 	if s.State != nil {
@@ -279,9 +280,12 @@ func Open(file string) (*Pack, error) {
 		case name != path.Clean(name) || strings.Contains(name, `\`) || f.FileInfo().IsDir() || !f.Mode().IsRegular():
 			return nil, fmt.Errorf("%s is not a pack: %q is not a plain file's name", file, name)
 		case isSample, isLib:
-		case name == listName, !strings.Contains(name, "/") && (strings.HasSuffix(name, ".glicol") || strings.HasSuffix(name, ".state") || strings.HasSuffix(name, ".sound")):
+		case name == listName, !strings.Contains(name, "/") && (chosen.IsSet(name) || strings.HasSuffix(name, ".state") || strings.HasSuffix(name, ".sound")):
 			limit = maxText
 		default:
+			if name == setOf(z) {
+				return nil, fmt.Errorf("%s holds the set %s, in a language that has not been added", file, name)
+			}
 			return nil, fmt.Errorf("%s holds %q, which is nothing a song's pack holds", file, name)
 		}
 		if _, twice := p.files[name]; twice {
@@ -317,8 +321,9 @@ func Open(file string) (*Pack, error) {
 	case !setName.MatchString(m.Set) || strings.Contains(m.Set, ".."):
 		return nil, fmt.Errorf("%s is not a pack: %q is not a name a set can have", file, m.Set)
 	}
-	if _, ok := p.files[m.Set+".glicol"]; !ok {
-		return nil, fmt.Errorf("%s is not a pack: its set %s.glicol is not in it", file, m.Set)
+	set := chosen.SetFile(m.Set)
+	if _, ok := p.files[set]; !ok {
+		return nil, fmt.Errorf("%s is not a pack: its set %s is not in it", file, set)
 	}
 	listed := map[string]bool{listName: true}
 	for _, f := range m.Files {
@@ -330,11 +335,26 @@ func Open(file string) (*Pack, error) {
 		listed[f.Name] = true
 	}
 	for name := range p.files {
-		if !listed[name] || (name != listName && !strings.HasPrefix(name, samplesDir) && !strings.HasPrefix(name, libraryDir) && name != m.Set+".glicol" && name != m.Set+".state" && name != m.Set+".sound") {
+		if !listed[name] || (name != listName && !strings.HasPrefix(name, samplesDir) && !strings.HasPrefix(name, libraryDir) && name != set && name != m.Set+".state" && name != m.Set+".sound") {
 			return nil, fmt.Errorf("%s holds %q, which its list does not name", file, name)
 		}
 	}
 	return p, nil
+}
+
+// setOf is what the list of a pack that is not opened says its set is
+// called; "" when it does not say.
+func setOf(z *zip.ReadCloser) string {
+	f, err := z.Open(listName)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	var m Manifest
+	if json.NewDecoder(io.LimitReader(f, maxText)).Decode(&m) != nil || !setName.MatchString(m.Set) {
+		return ""
+	}
+	return m.Set
 }
 
 // Unpacked is what unpacking a pack did.
@@ -355,14 +375,14 @@ type Unpacked struct {
 // there already and differs is left as it is, and listed.
 func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 	m := p.Manifest
-	text := p.files[m.Set+".glicol"]
+	text := p.files[chosen.SetFile(m.Set)]
 	state, hasState := p.files[m.Set+".state"]
 	u := Unpacked{Set: m.Set, State: hasState}
 	if err := os.MkdirAll(setsDir, 0o755); err != nil {
 		return u, err
 	}
 	for n := 2; ; n++ {
-		u.SetPath = filepath.Join(setsDir, u.Set+".glicol")
+		u.SetPath = filepath.Join(setsDir, chosen.SetFile(u.Set))
 		have, err := os.ReadFile(u.SetPath)
 		if errors.Is(err, os.ErrNotExist) {
 			break
@@ -373,7 +393,7 @@ func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 		if n > 999 {
 			return u, fmt.Errorf("the sets folder has too many sets called %s", m.Set)
 		}
-		u.Set, u.Renamed = fmt.Sprintf("%s-%d", m.Set, n), true
+		u.Set, u.Renamed = chosen.Numbered(m.Set, n), true
 	}
 	// the samples first: a set is not left in the folder without them
 	for name, data := range p.files {
@@ -408,7 +428,7 @@ func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 		return u, err
 	}
 	if hasState {
-		statePath := strings.TrimSuffix(u.SetPath, ".glicol") + ".state"
+		statePath := chosen.Stem(u.SetPath) + ".state"
 		// a state that is there is the person's own, saved since: it stays
 		if _, err := os.Stat(statePath); errors.Is(err, os.ErrNotExist) {
 			if err := safefile.Write(statePath, state, 0o644); err != nil {
@@ -419,7 +439,7 @@ func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 		}
 	}
 	if sound, ok := p.files[m.Set+".sound"]; ok {
-		soundPath := strings.TrimSuffix(u.SetPath, ".glicol") + ".sound"
+		soundPath := chosen.Stem(u.SetPath) + ".sound"
 		if _, err := os.Stat(soundPath); errors.Is(err, os.ErrNotExist) { // one that is there stays
 			if err := safefile.Write(soundPath, sound, 0o644); err != nil {
 				return u, err

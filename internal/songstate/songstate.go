@@ -19,6 +19,7 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 )
@@ -107,15 +108,13 @@ type Edit struct {
 }
 
 // Path is where the state of the set at setPath is kept: beside it, under
-// the same name.
-func Path(setPath string) string {
-	return strings.TrimSuffix(setPath, filepath.Ext(setPath)) + Ext
-}
+// the same name (chosen.Stem).
+func Path(setPath string) string { return chosen.Stem(setPath) + Ext }
 
-// SetPath is the set a state file at statePath belongs to: the .glicol
-// file of the same name in the same folder.
+// SetPath is the set a state file at statePath belongs to: the one of the
+// same name in the same folder.
 func SetPath(statePath string) string {
-	return strings.TrimSuffix(statePath, filepath.Ext(statePath)) + ".glicol"
+	return chosen.OfStem(strings.TrimSuffix(statePath, filepath.Ext(statePath)))
 }
 
 // Hash is the hash of a set's text kept in State.TextHash. Line ends and

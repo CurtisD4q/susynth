@@ -29,6 +29,7 @@ import (
 	mint "github.com/CurtisD4q/min-kit"
 
 	"github.com/CurtisD4q/susynth/internal/audio"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/config"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/journal"
@@ -102,6 +103,8 @@ type App struct {
 	presetChain string // the chain Alt+Z is to save as a preset
 	arr         arrangePane
 	lang        lang.Reader     // the language of the set, when it is not Glicol (lang.go)
+	langMu      sync.RWMutex    // an export reads the language while another set may be opened
+	notPlayed   error           // why the sequencer does not play the set; nil: it does
 	ahead       readAhead       // the set as it was last read, to draw (lastread.go)
 	readWait    time.Duration   // how long a drawing waits for it; 0: until it is read
 	words       map[string]bool // the language's own words, for drawing the code (isWord)
@@ -334,20 +337,32 @@ func (a *App) loadInitial(o Options, first bool) {
 	switch {
 	case o.File != "":
 		if b, err := paths.ReadSet(paths.Expand(o.File)); err == nil {
+			if err := a.speak(o.File); err != nil {
+				a.say(filepath.Base(o.File)+" was not opened: "+clean.Line(err.Error()), true)
+				break
+			}
 			text = string(b)
-			a.setName = strings.TrimSuffix(filepath.Base(o.File), ".glicol")
+			a.setName = chosen.SetName(o.File)
 			a.setFile = paths.Expand(o.File)
 		} else if !errors.Is(err, os.ErrNotExist) {
 			a.say(clean.Line(err.Error()), true)
 		} else {
-			a.setName = strings.TrimSuffix(filepath.Base(o.File), ".glicol")
+			a.setName = chosen.SetName(o.File)
+			if err := a.speak(o.File); err != nil {
+				a.say(clean.Line(err.Error()), true)
+			}
+			text = a.firstSet()
 		}
 	case !first && a.cfg.AutoLoad && a.cfg.Set != "":
 		// The name comes from config.json, which anything could have
 		// written: only read a set that is inside the sets folder.
-		if p := filepath.Join(paths.SetsDir(), a.cfg.Set+".glicol"); !values.Within(paths.SetsDir(), p) {
+		if p := filepath.Join(paths.SetsDir(), chosen.SetFile(a.cfg.Set)); !values.Within(paths.SetsDir(), p) {
 			a.say("not loading "+clean.Line(a.cfg.Set)+": it is outside the sets folder", true)
 		} else if b, err := paths.ReadSet(p); err == nil {
+			if err := a.speak(p); err != nil {
+				a.say(filepath.Base(p)+" was not opened: "+clean.Line(err.Error()), true)
+				break
+			}
 			text, a.setName, a.setFile = string(b), a.cfg.Set, p
 		}
 	}
@@ -969,6 +984,9 @@ func (a *App) eval(all bool) {
 // give gives Glicol code to run: the editor's, or what glicol.Alone makes
 // of it, which has the editor's lines on the editor's line numbers.
 func (a *App) give(code string, cursor int, all bool) {
+	if a.unplayed() {
+		return
+	}
 	a.errs = nil
 	if !a.seq.Running() {
 		a.linkTransport(true)
@@ -1316,16 +1334,21 @@ func (a *App) finishPrompt(kind, name string) {
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._ -]{0,60}$`)
 
-func setPath(name string) (string, error) {
-	name = strings.TrimSuffix(name, ".glicol")
+// setPath is the file of the set called name in the sets folder: with
+// ending, where the name has no set's ending.
+func setPath(name, ending string) (string, error) {
+	name = strings.TrimSuffix(name, chosen.Ending)
 	if !nameRe.MatchString(name) || strings.Contains(name, "..") {
 		return "", errors.New("use letters, digits, - _ . and spaces in set names")
 	}
-	return filepath.Join(paths.SetsDir(), name+".glicol"), nil
+	if !chosen.IsSet(name) {
+		name += ending
+	}
+	return filepath.Join(paths.SetsDir(), name), nil
 }
 
 func (a *App) saveSet(name string) {
-	p, err := setTarget(name, false)
+	p, err := setTarget(name, false, a.ending())
 	if err == nil && !looksLikePath(name) {
 		_, err = paths.Ensure(paths.SetsDir())
 	}
@@ -1344,9 +1367,14 @@ func (a *App) saveSet(name string) {
 		a.say("save failed: "+withoutPath(err), true)
 		return
 	}
-	a.setName, a.dirty = strings.TrimSuffix(filepath.Base(p), ".glicol"), false
+	a.setName, a.dirty = chosen.SetName(p), false
 	a.setFile = p
 	a.markSetOnDisk(a.ed.Text())
+	// saved with another ending, it is a set in another language
+	if err := a.speak(p); err != nil {
+		a.say("saved "+shortPath(p)+", and not its state: "+clean.Line(err.Error()), true)
+		return
+	}
 	a.keepTakesLogged()
 	if a.saveState(p) {
 		a.say("saved "+shortPath(p)+" and its state ("+filepath.Base(songstate.Path(p))+")"+a.theirsSaid()+a.unkeptSaid(), false)
@@ -1362,10 +1390,13 @@ func (a *App) loadSetAs(name string, how opening) {
 		a.openPack(name)
 		return
 	}
-	p, err := setTarget(name, true)
+	p, err := setTarget(name, true, chosen.Ending)
 	var text string
 	if err == nil {
 		text, err = readSetFile(p)
+	}
+	if err == nil {
+		err = a.speak(p)
 	}
 	if err != nil {
 		why := withoutPath(err)
@@ -1390,7 +1421,7 @@ func (a *App) putSet(p, text string) {
 	a.ed.undo, a.ed.redo = nil, nil // the history of the set before is not this one's
 	a.lineSnap = a.ed.Lines()
 	a.lineEdits, a.runEpoch = nil, nil // lines from the old code no longer apply
-	a.setName, a.dirty = strings.TrimSuffix(filepath.Base(p), ".glicol"), false
+	a.setName, a.dirty = chosen.SetName(p), false
 	a.errs, a.marks = nil, map[int]bool{}
 	a.setFile = p
 	a.markSetOnDisk(text)
@@ -1400,8 +1431,8 @@ func (a *App) listSets() string {
 	ents, _ := os.ReadDir(paths.SetsDir())
 	var names []string
 	for _, e := range ents {
-		if n, ok := strings.CutSuffix(e.Name(), ".glicol"); ok {
-			names = append(names, n)
+		if chosen.IsSet(e.Name()) {
+			names = append(names, chosen.SetName(e.Name()))
 		}
 	}
 	if len(names) == 0 {
