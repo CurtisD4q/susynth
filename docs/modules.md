@@ -125,6 +125,13 @@ What `add` does, in order:
 5. reads and checks the copy again, so that a file changed during the copy is found;
 6. puts the copy in place whole, or not at all.
 
+If it fails or is stopped (a full disk, a folder that cannot be written in, Ctrl+C), nothing is
+added, nothing is left behind, and with `-replace` the module you had is as it was: `add` says
+so. If susynth is killed, or the computer goes off, it can clean nothing up. The next susynth
+to start does: it deletes the unfinished copy, and if the old module had been moved aside and
+the new one was not in its place yet, it puts the old one back and says so. One susynth adds or
+removes a module at a time; another waits for it, for a minute at most.
+
 A module whose folder in the modules folder has another name than the module does is listed
 as wrong, and is not used.
 
@@ -249,6 +256,8 @@ it is about, `the knock module's reader is not loaded:`, which the table leaves 
 | a comma too many, or other broken JSON | `module.json is not JSON at line 7: invalid character ']' looking for beginning of value` | the line is given; `python3 -m json.tool module.json` finds it too |
 | gave `add` the `module.json` and not its folder | `it is a file: give the folder that holds module.json` | give the folder |
 | added it twice | `you have a module called knock already: modules add -replace FOLDER puts this one in its place` | `-replace` |
+| no room for the copy | `reader.wasm could not be copied: no space left on device` | make room: `-replace` needs room for both, the old one goes last |
+| the modules folder is not yours to write in | `the modules folder … cannot be written in: permission denied` | `susynth modules folder` says which it is |
 | the file is not WebAssembly, or is empty | `reader.wasm is not a WebAssembly file, which a reader is (GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared makes one)` | it is not the file `go build` wrote |
 | the reader's `Name` is not the module's `name` | `it calls itself "thump", and its module knock` | make the two the same |
 | the reader's `Extensions` are not in `module.json` | `it reads .beat files, which its module does not say` | make the two the same |
