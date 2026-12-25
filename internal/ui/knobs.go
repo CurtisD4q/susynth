@@ -136,14 +136,14 @@ func (a *App) filterKey(d int) {
 		return
 	}
 	if !ok {
-		a.say(":"+name+" is not playing — ^E runs it", true)
+		a.say(name+" is not playing — ^E runs it", true)
 		return
 	}
 	hz, ok := a.eng.AdjustFilter(id, d)
 	if !ok {
 		return
 	}
-	a.say(fmt.Sprintf(":%s filter %s", name, hzLabel(hz)), false)
+	a.say(fmt.Sprintf("%s filter %s", name, hzLabel(hz)), false)
 }
 
 func hzLabel(hz float64) string {
