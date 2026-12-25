@@ -70,15 +70,24 @@ fi
 v=${tag#v}
 archive="$name-$v-$os-$arch.tar.gz"
 
+# failed says why a download did not work. Up to 1.5.2 the program had
+# another name, and those releases hold nothing this script can install.
+failed() {
+	case $v in
+	0.* | 1.[0-4] | 1.[0-4].* | 1.5 | 1.5.[0-2]) die "release $v is from when the program was called susynth-glicol, and has no $archive. Install a newer release if there is one, or build from source (see the README)" ;;
+	esac
+	die "download failed: is there a release $v with $archive in it? See https://github.com/$repo/releases"
+}
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
 say "Downloading $name $v for $os/$arch…"
 if [ $via = gh ]; then
-	gh release download "$tag" --repo "$repo" --dir "$tmp" --pattern "$archive" --pattern SHA256SUMS || die "download failed"
+	gh release download "$tag" --repo "$repo" --dir "$tmp" --pattern "$archive" --pattern SHA256SUMS || failed
 else
 	base="https://github.com/$repo/releases/download/$tag"
-	curl -fsSL -o "$tmp/$archive" "$base/$archive" || die "download failed"
-	curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS" || die "download failed"
+	curl -fsSL -o "$tmp/$archive" "$base/$archive" || failed
+	curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS" || failed
 fi
 
 want=$(grep "  $archive\$" "$tmp/SHA256SUMS" | cut -d' ' -f1)
@@ -129,6 +138,21 @@ case " $* " in
 		say "  susynth modules add susynth-glicol-module"
 		sudo "$bin" install "$@"
 		exit
+	fi
+	;;
+*)
+	# The program under its old name stays where it is. Its own uninstall no
+	# longer finds what to remove: susynth moves the folder that says so to
+	# its new name, with the person's sets. So this says what to type.
+	old=
+	for f in "$HOME/.local/bin/susynth-glicol" "$HOME/.local/bin/susynth-glicol-plughost" \
+		"${XDG_DATA_HOME:-$HOME/.local/share}/man/man1/susynth-glicol.1"; do
+		[ ! -e "$f" ] || old="$old '$f'"
+	done
+	if [ -n "$old" ]; then
+		say "The program under its old name, susynth-glicol, is still here, and nothing uses it now."
+		say "Your sets, samples and settings are not part of it: they go with you. To remove it:"
+		say "  rm$old"
 	fi
 	;;
 esac
