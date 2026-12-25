@@ -42,7 +42,7 @@ func TestDoubts(t *testing.T) {
 		"// a list of keys: pan 2x, key C majr and so on":      "",
 		"// chords C F G\n// keys follows chords\n// time 3/4": "",
 	} {
-		got := Doubts(line + parts)
+		got := Doubts(main.Reader(), line+parts)
 		switch {
 		case want == "" && len(got) != 0:
 			t.Errorf("%s: said of it: %q", line, got[0].Text)
@@ -55,8 +55,8 @@ func TestDoubts(t *testing.T) {
 // The sets that come with susynth and the language's own are written as
 // they are meant.
 func TestTheSetsThatComeAreNotDoubted(t *testing.T) {
-	for _, e := range Starters() {
-		if got := Doubts(e.Example); len(got) != 0 {
+	for _, e := range Starters(main.Reader()) {
+		if got := Doubts(main.Reader(), e.Example); len(got) != 0 {
 			t.Errorf("%s: %+v", e.Name, got)
 		}
 	}

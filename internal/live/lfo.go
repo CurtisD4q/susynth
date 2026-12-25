@@ -58,7 +58,7 @@ func lfoKey(plug, control string) string {
 // gone is put back where it swung about.
 func (s *Seq) setLFOs(code string, host plugin.Host) {
 	s.presetMu.Lock()
-	want := slices.Clone(songOf(code).LFOs)
+	want := slices.Clone(s.in.songOf(code).LFOs)
 	old := s.lfos.Load()
 	if len(want) == 0 && old == nil {
 		s.presetMu.Unlock()
@@ -71,10 +71,10 @@ func (s *Seq) setLFOs(code string, host plugin.Host) {
 		}
 	}
 	coded := map[string]float64{}
-	for _, ps := range slices.Clone(songOf(code).PlugSets) {
+	for _, ps := range slices.Clone(s.in.songOf(code).PlugSets) {
 		coded[lfoKey(ps.Plug, ps.Control)] = ps.Value
 	}
-	copies := songOf(code).Copies
+	copies := s.in.songOf(code).Copies
 	next := &lfoSet{host: host}
 	for _, w := range want {
 		k := lfoKey(w.Plug, w.Control)

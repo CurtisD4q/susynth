@@ -1,7 +1,7 @@
 # How susynth would choose a set's language, with no restart
 
 A design for the owner to decide on. Written on 25 December 2026 from susynth at `a05aa4a`. Of
-the five steps the first is built; what differs from the design is said at the step. Steps 4 and
+the five steps the first two are built; what differs from the design is said at the step. Steps 4 and
 5 wait for the owner.
 
 ## The short of it
@@ -63,6 +63,12 @@ Glicol.
 
 **2. The sequencer holds its language.** `run` and `builtIn` become a part of `live.Seq`.
 *Check:* two sequencers in one test, each with its own language. The 76 sounds are the same.
+*Built* (`internal/live/lang.go`). `NewIn` starts a sequencer in a language that is given it;
+`New` starts one in the main language, as before, and the editor still calls that. What a set
+lacks (`Missing`), its doubtful comments (`Doubts`) and its starter sets are asked with the
+language they are asked in. *Found by the check, and left for step 4:* a set's tempo is taken from
+its `bpm` comment alone. A tempo that the code itself sets (`lang.Reading`'s `Tempo`) reaches the
+language's own engine and not the program's clock.
 
 **3. Endings from the language.** The 46 places ask for the set's own ending, or for all the
 endings there are where files are listed. `.glicolpack` stays as it is.

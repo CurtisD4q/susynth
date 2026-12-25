@@ -20,6 +20,7 @@ import (
 // what it should do with the next block.
 type feed struct {
 	mu sync.Mutex
+	in language // its Seq's
 	// Glicol: one engine, and more beside it on other cores for a set
 	// with more chains than one can play. nil until Glicol has started.
 	vm *runner.Pool
@@ -340,7 +341,7 @@ func (f *feed) setCodeRenaming(code runner.Prepared, parts []string, samples []s
 
 // setOrder has the tracks in the order code has its chains.
 func (f *feed) setOrder(code string) {
-	order := heardOf(code)
+	order := f.in.heardOf(code)
 	f.learn(order)
 	for i, n := range order {
 		order[i] = f.track(n)
@@ -368,7 +369,7 @@ func (f *feed) learn(parts []string) {
 		if now == nil {
 			now = map[string]string{}
 		}
-		now[n] = trackName(n)
+		now[n] = f.in.trackName(n)
 	}
 	if now == nil {
 		return
@@ -412,8 +413,8 @@ func (f *feed) heardAs(part string) string {
 // trackName is the track a chain is heard on: its name, or for a chain of a
 // set being mixed out (Runner.WithOld) the engine's name for an old track.
 // It asks the language: never on the thread that renders (feed.track).
-func trackName(chain string) string {
-	if n, ok := run.OldPart(chain); ok {
+func (in language) trackName(chain string) string {
+	if n, ok := in.OldPart(chain); ok {
 		return engine.OldPrefix + n
 	}
 	return chain
@@ -856,7 +857,7 @@ func (f *feed) prepare() error {
 		// The trial Glicol has already taken this code, so a refusal here
 		// is not expected; if there is one, what plays carries on.
 		if err := f.vm.UpdateParts(f.parts, add); err != nil {
-			if !run.Refused(err) {
+			if !f.in.Refused(err) {
 				return err
 			}
 		} else {

@@ -49,7 +49,7 @@ var silenceSample = []float32{0, 0, 0, 0}
 // and fitted samples under the names of their versions, and those
 // samples. A recording new or changed is asked for (made by startTakes).
 func (s *Seq) prepareSamples(code string, asking bool) (string, []sample, []Note) {
-	takes, fits := slices.Clone(songOf(code).Takes), slices.Clone(songOf(code).Fits)
+	takes, fits := slices.Clone(s.in.songOf(code).Takes), slices.Clone(s.in.songOf(code).Fits)
 	if len(takes) == 0 && len(fits) == 0 {
 		return code, nil, nil
 	}
@@ -135,7 +135,7 @@ func (s *Seq) prepareSamples(code string, asking bool) (string, []sample, []Note
 		}
 	}
 	s.mu.Unlock()
-	return run.RenameSamples(code, names), extra, notes
+	return s.in.RenameSamples(code, names), extra, notes
 }
 
 // startTakes starts the recordings asked for, from beat on: each takes

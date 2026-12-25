@@ -95,7 +95,7 @@ func TestTheTemplateSetsPlay(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts Glicol for each set")
 	}
-	sets := live.Starters()
+	sets := live.Starters(glicoltest.Lang())
 	if len(sets) != 5 {
 		t.Fatalf("%d templates: %+v", len(sets), sets)
 	}
