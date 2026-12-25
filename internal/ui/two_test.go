@@ -1,12 +1,14 @@
 package ui
 
 import (
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/CurtisD4q/susynth/internal/config"
 	"github.com/CurtisD4q/susynth/internal/engine"
@@ -139,4 +141,52 @@ func TestAPortAnotherHasStaysOnInTheSettings(t *testing.T) {
 	if got, _ := config.Load(); got.OSCIn {
 		t.Error("switched off, it is still on in the settings")
 	}
+}
+
+// Settings says why OSC in is off for as long as another has its port.
+func TestSettingsSaysWhyOSCInIsOff(t *testing.T) {
+	_, a := twoApps(t)
+	other, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Skip(err)
+	}
+	defer other.Close()
+	port := other.LocalAddr().(*net.UDPAddr).Port
+	t.Cleanup(func() {
+		if a.oscIn != nil {
+			a.oscIn.Close()
+		}
+	})
+	is := func(when, want string) {
+		t.Helper()
+		a.oscInLook = time.Time{}
+		if got := a.settingValue(setOSCIn); got != want {
+			t.Errorf("%s: %q, want %q", when, got, want)
+		}
+	}
+	is("off", "off")
+	a.cfg.OSCInPort, a.cfg.OSCIn = port, true
+	a.applyOutputs()
+	a.say("something else", false) // the message row says other things by now
+	taken := fmt.Sprintf("off: port %d in use", port)
+	is("taken", taken)
+	if got := a.settingHint(setOSCIn); !strings.HasPrefix(got, fmt.Sprintf("port %d is in use by another program", port)) {
+		t.Errorf("the line below: %q", got)
+	}
+	a.applyOutputs() // a change of another output
+	is("still taken", taken)
+	a.changeSetting(setOSCIn, 1, false)
+	is("tried again", taken)
+	other.Close()
+	is("the other has ended", fmt.Sprintf("off: port %d free", port))
+	a.changeSetting(setOSCIn, 1, false)
+	is("turned on", fmt.Sprintf("on, port %d", port))
+	a.changeSetting(setOSCIn, 1, false)
+	is("turned off", "off")
+	if got := a.settingHint(setOSCIn); !strings.HasPrefix(got, "take OSC messages") {
+		t.Errorf("the line below, turned off: %q", got)
+	}
+	a.cfg.OSCInPort, a.cfg.OSCIn = 70000, true
+	a.applyOutputs()
+	is("a port that is none", "off: port 70000 is not a port number")
 }
