@@ -12,7 +12,7 @@ This is a list of what is where, not legal advice.
 | What runs an engine file of Glicol's (our own code) | `internal/glicolrun/`, `internal/glicolvm/` | MIT (each folder's `LICENSE`) |
 | Sets used as tests, 51 of 76 | `internal/live/testdata/compat/` | MIT, Qichao Lan (each of the 51 names one or both) |
 | Sets used as tests, 2 more | `internal/live/testdata/compat/ok/glicol_api_sp.glicol`, `glicol_welcome.glicol` | MIT, as Glicol is: they say they are Glicol's (see below) |
-| The table of sung vowels' formants | `kit/voice/formants.go` | MIT, as Sonic Pi's synth designs are, which it is copied from; the Csound manual, which has the same figures, is under the GNU FDL (see below) |
+| The table of sung vowels' formants | `kit/voice/formants.go` | **not settled.** It is copied from a design of Sonic Pi's that is under the Eclipse Public License 2.0, or GPL 2.0 or later with the Classpath Exception; the Csound manual, which has the same figures but for six, is under the GNU FDL (see below) |
 
 **The 25 test sets that name no licence.** Git gives "Claude", an AI, as the author of the
 commits that added all 25 (12 to 22 December 2026). The owner's answer (25 December 2026) is
@@ -90,21 +90,31 @@ sound that passes, or stands where a copy of it would be sent elsewhere, and cha
 sound. `kit/voice/formants.go` is the table of sung vowels' formants the built-in
 singer is made with.
 
-**Where the table of formants comes from.** The rule for it is the owner's one above: what is
-copied is under the licence of what it is copied from. What was found, on 25 December 2026:
+**Where the table of formants comes from.** What is to be done about it is for the owner to
+decide, and is open. This is what was found, on 25 December 2026:
 
 - Its 125 frequencies and 125 widths are those of Sonic Pi's vowel effect, in the same order
   and with the widths written the same way, as one over the width
   (`etc/synthdefs/designs/overtone/sonic-pi/src/sonic_pi/fx.clj` at commit `68a38d0`). Sonic
-  Pi's `LICENSE.md` puts its synth designs under **MIT**, but for eight files this is not one
-  of. So the table is listed here as MIT.
+  Pi's `LICENSE.md` puts the Overtone designs, which that file is one of, under the **Eclipse
+  Public License 2.0** or, as its Secondary License, the **GPL 2.0 or later with the Classpath
+  Exception**. The `README.md` in that folder says the same. The file has a notice of its own at
+  its head: "Permission is granted for use, copying, modification, and distribution of modified
+  versions of this work as long as this notice is included."
+- Sonic Pi's page has not always said so. On 21 July 2026 (`776ee4c1`) it put all the synth
+  designs under MIT but for four files, not this one, and did not mention the Overtone ones; the
+  line on them came on 4 August 2026 (`bbac35d4`). The `README.md` in their folder named the
+  Eclipse licence before that, by January 2024 at the latest (`78e91fe6`).
+- When the table was copied is not recorded. It came to this repository on 10 December 2026,
+  from an older one that was not looked at.
 - The file's comment says that Sonic Pi's figures are in turn those of the Csound manual's
   table of formant values. The Canonical Csound Reference Manual is under the **GNU Free
   Documentation License**; the version its page names is 1.2 or any later one
   (https://csound.com/docs/manual/PrefaceCopy.html). That page also gives the notices of
   older manuals, back to MIT's of 1986. Which manual Sonic Pi took the figures from is not
-  known. They were not compared with the manual's own table, only with what other programs
-  give as it: the bass and tenor "a" are the same.
+  known. Compared with the table in the manual's source (`docs/misc/formants.md` at commit
+  `aef2820`), all 125 frequencies are the same, and 119 of the 125 widths. The six that differ
+  are of two rows, the widths of the soprano "o" and the tenor "o", which are each other's.
 - What follows from the manual's licence for a table of measured figures is not said here.
 
 ## Other people's libraries
@@ -152,7 +162,7 @@ Not in the archive:
 | Not in the archive | Where it is |
 | --- | --- |
 | `vendor/golang.org/x/sys/PATENTS` | there; it is the same text as Go's, which is in `LICENSE-TEXTS.txt` (the script copies `LICENSE*`, `LICENCE*`, `COPYING*` and `NOTICE*` from a library's top folder only) |
-| Sonic Pi's MIT notice, for the table of formants | Sonic Pi's `LICENSE.md` |
+| The licence and the notice of the Sonic Pi file the table of formants is copied from | Sonic Pi's `etc/synthdefs/designs/overtone/sonic-pi/`: `LICENSE`, and the head of `src/sonic_pi/fx.clj` |
 
 ## Earlier versions
 
