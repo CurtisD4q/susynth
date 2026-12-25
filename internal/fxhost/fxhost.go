@@ -31,6 +31,8 @@ import (
 	"github.com/CurtisD4q/susynth/kit/fxhelp"
 )
 
+var shareMem = beside.Share // a test has none to give
+
 // Config says how to run an effects helper.
 type Config struct {
 	Path string        // the helper program
@@ -48,6 +50,7 @@ type Host struct {
 	gone atomic.Bool   // the helper is not running now
 	gen  atomic.Uint32 // how many times it has been started
 	next atomic.Uint32 // the next effect's number
+	full atomic.Bool   // that there was no memory to share has been said, and there has been none since
 	stop chan struct{}
 	once sync.Once
 }
@@ -182,20 +185,17 @@ func (host *Host) New(name string, sr float64, o map[string]float64) fx.Unit {
 	if !slices.Contains(host.Names(), name) {
 		return nil
 	}
-	reg, err := beside.Share("susynth-fx", fxhelp.MemSize)
-	if err != nil {
-		host.log(true, fmt.Sprintf("%s: no memory to share for %s: %v", host.cfg.Name, name, err))
-		return nil
-	}
-	mem, err := fxhelp.MemOf(reg)
-	if err != nil {
-		reg.Close()
-		return nil
-	}
-	u := &unit{host: host, id: host.next.Add(1), name: name, sr: sr, opts: map[string]float64{}, reg: reg, mem: mem}
+	u := &unit{host: host, id: host.next.Add(1), name: name, sr: sr, opts: map[string]float64{}}
 	for k, v := range o {
 		u.opts[k] = v
 	}
+	if err := u.share(); err != nil { // asked for again with the next block: there may be some then
+		if !host.full.Swap(true) {
+			host.log(true, fmt.Sprintf("%s: no memory to share for %s, and the sound goes by it unchanged until there is: %v", host.cfg.Name, name, err))
+		}
+		return nil
+	}
+	host.full.Store(false)
 	if !u.make() {
 		u.free()
 		if host.gone.Load() {
@@ -237,9 +237,29 @@ type unit struct {
 	freed bool
 }
 
+// share gives the effect memory of its own to share with the helper, in
+// place of any it had. It is called as make is.
+func (u *unit) share() error {
+	reg, err := shareMem("susynth-fx", fxhelp.MemSize)
+	if err != nil {
+		return err
+	}
+	mem, err := fxhelp.MemOf(reg)
+	if err != nil {
+		reg.Close()
+		return err
+	}
+	u.reg.Close()
+	u.reg, u.mem = reg, mem
+	return nil
+}
+
 // make has the helper make the effect, with the options it has now, and
-// waits until it has. It is called with u.mu held, or before u is shared.
+// waits until it has. The memory's file is then removed, for both have it
+// open: none is left when susynth ends, however it ends. It is called with
+// u.mu held, or before u is shared.
 func (u *unit) make() bool {
+	defer u.reg.Unlink()
 	u.gen = u.host.gen.Load()
 	u.block = 1
 	atomic.StoreUint32(u.mem.Done, 0)
@@ -278,7 +298,14 @@ func (u *unit) SetKey(key []float32) {
 }
 
 // KillDelay is how long the effect lives on after its sound is gone.
-func (u *unit) KillDelay() float64 { return u.mem.KillDelay() }
+func (u *unit) KillDelay() float64 {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.freed {
+		return 0
+	}
+	return u.mem.KillDelay()
+}
 
 // Process writes the helper's sound for in to out. Where the helper does
 // not answer, out is in: the sound goes by unchanged.
@@ -305,7 +332,12 @@ func (u *unit) hand(out, in, key []float32) bool {
 		return false
 	}
 	if u.gen != u.host.gen.Load() && !u.host.gone.Load() {
-		u.make() // the helper was started again: the effect is made again
+		// the helper was started again: the effect is made again, in new
+		// memory, as the file of the old is gone
+		if err := u.share(); err != nil {
+			return false // tried again with the next block
+		}
+		u.make()
 	}
 	if u.lost {
 		return false
