@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/CurtisD4q/susynth/internal/fxtest"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 	"os"
 	"testing"
 )
@@ -11,6 +12,7 @@ import (
 // must not write over those of whoever runs the tests. (A test that sets
 // SUSYNTH_CONFIG itself has its own folder still.)
 func TestMain(m *testing.M) {
+	glicoltest.Use() // before a folder is made: it starts the program again
 	dir, err := os.MkdirTemp("", "susynth-ui-test")
 	if err != nil {
 		panic(err)

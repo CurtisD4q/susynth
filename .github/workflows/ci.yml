@@ -57,6 +57,20 @@ jobs:
         with:
           version: v2.16.0
 
+  # Every other job tests susynth with the pinned Glicol module (see
+  # internal/glicoltest). Until the Glicol compiled in is taken out, it is
+  # what a person has who has not chosen the module: the same tests again,
+  # with it.
+  built-in:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: The tests, with the Glicol compiled in
+        run: SUSYNTH_GLICOL=built-in go test -count=1 ./internal/live/... ./internal/ui/... ./cmd/...
+
   # Step 12, part 3: Glicol played from its module alone. The module is
   # written from this tree (its reader and its JavaScript built for
   # WebAssembly, the engine files the program carries), and with the one

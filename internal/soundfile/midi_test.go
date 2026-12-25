@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 )
 
 // A sound file's midi lines are the song's wiring: the set's own line for
@@ -36,7 +36,7 @@ midi notes play bass
 		}
 	}
 	// what Glicol's reader makes of it: each control once, the keys the set's
-	parsed := glicol.Parse(got)
+	parsed := glicoltest.Set(got)
 	seen := map[int]string{}
 	for _, m := range parsed.MidiMaps {
 		if m.Bad != "" {

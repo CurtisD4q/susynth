@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 	"github.com/CurtisD4q/susynth/internal/hear"
 )
 
@@ -63,10 +63,10 @@ func TestHearing(t *testing.T) {
 
 // hearSaid is what is said of a hearing, and what is written of each part.
 func hearSaid(code string, h heard) (hear.Report, map[string]string) {
-	set := glicol.Parse(code)
+	set := glicoltest.Set(code)
 	parts := map[string]string{}
-	for _, n := range set.Heard {
-		parts[n] = aboutChain(&set.Set, n)
+	for _, n := range set.HeardParts() {
+		parts[n] = aboutChain(set, n)
 	}
 	return hear.Listen(h.Song), parts
 }
