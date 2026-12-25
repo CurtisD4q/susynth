@@ -88,19 +88,19 @@ func balance(args []string) int {
 		return 1
 	}
 	if len(out) == 0 {
-		fmt.Println("no chain has a name that says its job (kick, bass, keys, pad, lead...), so there is nothing to set; susynth guide lists the names")
+		fmt.Println(inWords("no {part} has a name that says its job (kick, bass, keys, pad, lead...), so there is nothing to set; susynth guide lists the names"))
 		return 0
 	}
 	down := keepUnder(out)
-	fmt.Printf("%-12s %8s %8s   %s\n", "chain", "is at", "job at", "line")
+	fmt.Printf("%-12s %8s %8s   %s\n", inWords("{part}"), "is at", "job at", "line")
 	var lines []string
 	for _, r := range out {
-		line := fmt.Sprintf("// %s level %s", r.name, strconv.FormatFloat(math.Round(r.level*1000)/1000, 'f', -1, 64))
+		line := fmt.Sprintf(inWords("{//} %s level %s"), r.name, strconv.FormatFloat(math.Round(r.level*1000)/1000, 'f', -1, 64))
 		lines = append(lines, line)
 		fmt.Printf("%-12s %5.0f dB %5.0f dB   %s\n", r.name, r.at, r.target, line)
 	}
 	if down > 0 {
-		fmt.Printf("every chain is %.1f dB under its job's level: a fader goes no higher than 1.5, and this keeps them in balance (a // master line brings the song back up)\n", down)
+		fmt.Printf(inWords("every {part} is %.1f dB under its job's level: a fader goes no higher than 1.5, and this keeps them in balance (a {//} master line brings the song back up)\n"), down)
 	}
 	if len(none) > 0 {
 		slices.Sort(none)

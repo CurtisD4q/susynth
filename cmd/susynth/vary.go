@@ -32,7 +32,7 @@ func varyCmd(args []string) int {
 		return 1
 	}
 	if !varier.Varies(code) {
-		fmt.Println("the set has no every lines (// bass every 4: 36 _ 48 _ ... gives bass that bar on every 4th)")
+		fmt.Println(inWords("the set has no every lines ({//} bass every 4: 36 _ 48 _ ... gives bass that bar on every 4th)"))
 		return 0
 	}
 	varied, bad := varier.Vary(code)
@@ -48,7 +48,7 @@ func varyCmd(args []string) int {
 		}
 	}
 	if changed == 0 {
-		fmt.Println("every chain already plays as its every line says")
+		fmt.Println(inWords("every {part} already plays as its every line says"))
 		return boolExit(len(bad) > 0)
 	}
 	if !*write {
@@ -59,7 +59,7 @@ func varyCmd(args []string) int {
 		fmt.Fprintln(os.Stderr, "susynth:", err)
 		return 1
 	}
-	fmt.Printf("wrote %d chain(s) into %s\n", changed, in)
+	fmt.Printf(inWords("wrote %d {part}(s) into %s\n"), changed, in)
 	return boolExit(len(bad) > 0)
 }
 

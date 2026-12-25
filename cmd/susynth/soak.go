@@ -215,7 +215,7 @@ func soakReport(in, sinkName string, secs float64, st engine.Stats, gt live.Timi
 	fmt.Printf("  dropouts        %d%s (the output caught up with the render)\n", st.Underruns, dropsBy(st))
 	fmt.Printf("  waits           longest for the engine's lock %s · latest wake-up %s\n", ms(st.LockWaitMax), ms(st.WakeLateMax))
 	fmt.Printf("  memory          %.1f allocations a block · %d collections, longest pause %s\n", st.AllocsPerBlock, st.GCs, ms(st.GCPauseMax))
-	fmt.Printf("  Glicol          %d blocks, longest %s · longest taking new code in %s · failed %d times\n", gt.Blocks, ms(gt.BlockMax), ms(gt.TakeMax), gt.Crashes)
+	fmt.Printf("  %-16s%d blocks, longest %s · longest taking new code in %s · failed %d times\n", inWords("{Lang}"), gt.Blocks, ms(gt.BlockMax), ms(gt.TakeMax), gt.Crashes)
 }
 
 // dropsBy is the dropouts by cause, " (busy 2, output 1)", or nothing.
