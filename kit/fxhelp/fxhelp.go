@@ -13,6 +13,8 @@
 //	set  ID NAME JSON-OPTIONS              change its options
 //	tick ID FRAMES BLOCK KEYED             process a block
 //	free ID                                it is done with
+//	say  WORDS                             the helper's, at any time: for the
+//	                                       person playing (kit/fx's Teller)
 //
 // Fields are parted by tabs. new and tick are answered in the effect's
 // memory: the number of the block finished (new is block 1) and how it
@@ -29,6 +31,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"unicode"
 	"unsafe"
 
 	"github.com/CurtisD4q/susynth/kit/beside"
@@ -184,6 +187,9 @@ func Serve(src fx.Source, in io.Reader, out io.Writer) error {
 		io.WriteString(out, line+"\n")
 	}
 	say(fmt.Sprintf("hello %s %d", Protocol, Version))
+	if t, ok := src.(fx.Teller); ok {
+		t.Tell(func(text string) { say("say\t" + Words(text)) })
+	}
 	units := map[string]*served{}
 	defer func() {
 		for _, u := range units {
@@ -232,6 +238,21 @@ func Serve(src fx.Source, in io.Reader, out io.Writer) error {
 		}
 	}
 	return sc.Err()
+}
+
+// MostWords is the most letters of what a helper says that are shown.
+const MostWords = 400
+
+// Words is text as one line of plain words, cut where it is too long: what
+// a helper says is shown to a person, and is not to be more than that.
+func Words(text string) string {
+	text = strings.Join(strings.FieldsFunc(text, func(r rune) bool {
+		return unicode.IsSpace(r) || !unicode.IsPrint(r)
+	}), " ")
+	if r := []rune(text); len(r) > MostWords {
+		text = string(r[:MostWords]) + "…"
+	}
+	return text
 }
 
 // options reads an effect's options from JSON.

@@ -326,6 +326,9 @@ The Sonic Pi module is the one effects module there is; its `build.sh` builds th
 - A helper that stops is started again, and its effects begin again without what was still
   ringing in them. While it is gone, or if it does not answer in time, the sound goes by
   unchanged.
+- When a helper does not make an effect it lists, the sound goes by unchanged and the person
+  is told. The source can say why: if it has a `Tell` (`fx.Teller`, in `kit/fx`), it is given
+  a function that shows one line of plain words, in the module's name.
 - A module with no helper for this kind of computer is passed over, with a note that says
   so.
 
