@@ -75,17 +75,27 @@ func (c *lfoChecker) names(code string) []lang.Mistake {
 		return nil
 	}
 	var found []plugin.Info
+	looked := false // whether the plug-ins could be looked for at all
 	if c.open() {
 		if s, ok := c.s.(interface {
 			Scan() ([]plugin.Info, error)
 		}); ok {
-			found, _ = s.Scan()
+			var err error
+			found, err = s.Scan()
+			looked = err == nil
 		}
 	}
 	effects := modules.EffectNames(engine.EffectNames())
 	var out []lang.Mistake
 	for _, u := range uses {
-		why := plughost.Unfit(found, u.name, u.fx, effects)
+		why := ""
+		if looked {
+			why = plughost.Unfit(found, u.name, u.fx, effects)
+		} else if near := plughost.Nearest(u.name, effects); u.fx && near != "" {
+			// it may be a plug-in that is installed: only what is all but
+			// an effect's name is told of
+			why = "no effect here has that name (did you mean " + near + "?)"
+		}
 		if why == "" {
 			continue
 		}
