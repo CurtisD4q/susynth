@@ -73,7 +73,7 @@ func composeCmd(args []string) int {
 	if there && !*over && *part == "" {
 		return fail(fmt.Errorf("%s is there already, and is not written over: name another with -o, or say -over and it is kept beside the new one", *out))
 	}
-	text, err := os.ReadFile(paths.Expand(in))
+	text, err := paths.ReadSet(paths.Expand(in))
 	if err != nil {
 		return fail(err)
 	}

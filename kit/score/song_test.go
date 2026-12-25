@@ -113,3 +113,31 @@ func FuzzReadDoc(f *testing.F) {
 		}
 	})
 }
+
+// A score's notes are held to so many, however few lines ask for them.
+func TestAScoresNotesAreHeld(t *testing.T) {
+	doc := func(steps, bars, parts int) Doc {
+		text := "score 1\n"
+		for i := range parts {
+			text += fmt.Sprintf("part p%d\n", i)
+		}
+		text += "pattern big: " + strings.TrimSpace(strings.Repeat("60 ", steps)) + "\n"
+		for i := range parts {
+			text += fmt.Sprintf("p%d in a: big\n", i)
+		}
+		d, err := ReadDoc(text + fmt.Sprintf("section a %d bars: all\n", bars))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	song, err := doc(100, 5000/2, 2).Song()
+	if err != nil || len(song.Parts[1].Notes) != MostNotes/2 {
+		t.Fatalf("as many as may be: %d in the second part, %v", len(song.Parts[1].Notes), err)
+	}
+	for _, d := range []Doc{doc(100, 2501, 2), doc(200, 4096, 1), doc(2000, 4096, 128)} {
+		if _, err := d.Song(); err == nil || !strings.Contains(err.Error(), "notes") {
+			t.Errorf("more than that: %v", err)
+		}
+	}
+}

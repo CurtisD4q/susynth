@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // isolate gives a test its own sets folder and home folder.
@@ -54,7 +56,7 @@ func TestOpenRefusesWhatIsNotASet(t *testing.T) {
 	home := isolate(t)
 	write(t, filepath.Join(home, "bin.glicol"), "o: sin\x00\xff")
 	big := filepath.Join(home, "big.glicol")
-	write(t, big, strings.Repeat("// x\n", maxSetBytes/4))
+	write(t, big, strings.Repeat("// x\n", paths.MaxSet/4))
 	os.MkdirAll(filepath.Join(home, "songs"), 0o755)
 	for typed, why := range map[string]string{
 		"~/songs":      "is a folder",

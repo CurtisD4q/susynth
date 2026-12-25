@@ -38,7 +38,7 @@ func partCmd(args []string) int {
 		piece = string(b)
 	} else if from != "" {
 		var b []byte
-		b, err = os.ReadFile(paths.Expand(from))
+		b, err = paths.ReadSet(paths.Expand(from))
 		piece = string(b)
 	}
 	if err == nil {
@@ -57,7 +57,7 @@ var byHand = regexp.MustCompile(`^\s*//\s*(?:(~?[a-z][a-z0-9_]*)\s+ducks\s|move\
 
 func turn(in, name, piece string) error {
 	file := paths.Expand(in)
-	text, err := os.ReadFile(file)
+	text, err := paths.ReadSet(file)
 	if err != nil {
 		return err
 	}

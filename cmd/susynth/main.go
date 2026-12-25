@@ -379,7 +379,7 @@ func loadSamples() {
 // on; Glicol on its own (-raw, bench) is given it by withJS.
 func readSet(path string) (string, bool) {
 	loadSamples()
-	b, err := os.ReadFile(paths.Expand(path))
+	b, err := paths.ReadSet(paths.Expand(path))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth:", err)
 		return "", false

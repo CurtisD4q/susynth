@@ -209,6 +209,24 @@ func sampleRel(name string) (string, bool) {
 	return filepath.Join(parts...), true
 }
 
+// noSound reports whether a file under samples/ is the address of one, as
+// packs once held them (kick.url). A pack may still have them; they are not
+// unpacked.
+func noSound(rel string) bool { return strings.EqualFold(filepath.Ext(rel), ".url") }
+
+// SampleFiles are the sample files the pack holds, by their paths under a
+// samples folder.
+func (p *Pack) SampleFiles() []string {
+	var out []string
+	for name := range p.files {
+		if rel, ok := sampleRel(name); ok && !noSound(rel) {
+			out = append(out, rel)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 var libraryPart = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._#()+-]{0,80}$`)
 
 // libraryRel checks the name a library file has in a pack, and gives its
@@ -360,7 +378,7 @@ func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 	// the samples first: a set is not left in the folder without them
 	for name, data := range p.files {
 		rel, ok := sampleRel(name)
-		if !ok {
+		if !ok || noSound(rel) {
 			continue
 		}
 		dst := filepath.Join(samplesDir, rel)

@@ -76,6 +76,7 @@ func ownFolders(t *testing.T) (samples string) {
 	t.Setenv("SUSYNTH_DATA", t.TempDir())
 	AllowHosts(nil)
 	AllowAnyHost(false)
+	fetching.count, fetching.bytes = 0, 0
 	synth.LoadSamples(paths.SamplesDir())
 	t.Cleanup(func() {
 		AllowHosts(nil)
@@ -124,8 +125,11 @@ func TestASetAsksBeforeItFetches(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(dir, "kick.wav")); !bytes.Equal(b, toneWAV()) {
 		t.Error("kick.wav is not in the samples folder as it was fetched")
 	}
-	if got := fetchedFrom(dir, "kick"); got != site.URL+"/kick.wav" {
-		t.Errorf("kick.url: %q", got)
+	if got, same, ok := fetchedAs(dir, "kick"); !ok || !same || got.URL != site.URL+"/kick.wav" {
+		t.Errorf("what is written down of it: %+v %v %v", got, same, ok)
+	}
+	if ents, _ := os.ReadDir(dir); len(ents) != 1 {
+		t.Errorf("the samples folder has %d files in it: one was fetched", len(ents))
 	}
 	render(t, code, 1)
 	if asked.Load() != 1 {

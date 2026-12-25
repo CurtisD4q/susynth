@@ -59,3 +59,22 @@ func TestFoldersOfTheOldNameAreKept(t *testing.T) {
 		t.Errorf("the new variable does not come first: %s", got)
 	}
 }
+
+// A set or a plan is so big at most, and what has no end is no set.
+func TestReadSet(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "a.glicol")
+	for n, ok := range map[int]bool{0: true, MaxSet: true, MaxSet + 1: false} {
+		if err := os.WriteFile(p, make([]byte, n), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := ReadSet(p); (err == nil) != ok || ok && len(b) != n {
+			t.Errorf("%d bytes: %d are read, %v", n, len(b), err)
+		}
+	}
+	if _, err := ReadSet("/dev/zero"); err == nil {
+		t.Error("a file with no end is read")
+	}
+	if _, err := ReadSet(p + "x"); !os.IsNotExist(err) {
+		t.Errorf("one that is not there: %v", err)
+	}
+}

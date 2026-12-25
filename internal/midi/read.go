@@ -14,9 +14,6 @@ import (
 // MaxFile is the largest MIDI file read: far more than a song's.
 const MaxFile = 16 << 20
 
-// mostNotes is the most notes one is read with.
-const mostNotes = 500_000
-
 // ReadSMF reads a MIDI file, format 0 or 1, as a song: a part for each
 // track and channel with notes on it. The file is from anywhere, so
 // everything it says of its own size is checked.
@@ -164,10 +161,13 @@ func ReadSMF(b []byte) (score.Song, []string, error) {
 					if a == 0 { // note 0: no seq can say it
 						continue
 					}
-					if notes++; notes > mostNotes {
-						return bad("it has more than %d notes", mostNotes)
+					if notes++; notes > score.MostNotes {
+						return bad("it has more than %d notes", score.MostNotes)
 					}
 					if parts[k] == nil {
+						if len(parts) >= score.MostParts {
+							return bad("it has more than %d parts", score.MostParts)
+						}
 						parts[k] = &score.SongPart{Program: -1}
 						order = append(order, k)
 					}

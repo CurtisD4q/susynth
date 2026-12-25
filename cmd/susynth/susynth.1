@@ -435,9 +435,10 @@ Let the set fetch the samples it asks for from the web
 .RB ( addSampleFiles
 in its JavaScript). Without it a sample is fetched only from a site allowed in
 the editor, which asks the first time a set names each site; one from any other
-site is an error. A fetched sample is kept in the samples folder, with a
-.B .url
-file beside it saying where it came from.
+site is an error. A fetched sample is kept in the samples folder, and
+.B fetched.json
+in the folder above says where each came from. A file of your own there is never
+written over.
 .SS midi
 .TP
 .BI \-o " FILE"

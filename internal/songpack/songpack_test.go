@@ -31,8 +31,8 @@ func song(t testing.TB) (Song, string) {
 			write(t, filepath.Join(samples, "kicks", "One.wav"), "RIFFone"),
 			write(t, filepath.Join(samples, "kicks", "two.wav"), "RIFFtwo"),
 			write(t, filepath.Join(samples, "snap.flac"), "fLaC"),
-			write(t, filepath.Join(samples, "snap.url"), "https://example.org/snap.flac"),
-			filepath.Join(samples, "snap.flac"), // named twice: carried once
+			write(t, filepath.Join(samples, "snap.url"), "https://example.org/snap.flac"), // as packs once held them: not unpacked
+			filepath.Join(samples, "snap.flac"),                                           // named twice: carried once
 		},
 		Needs: Needs{Plugins: []string{"Surge XT"}, SFZ: []string{"piano"}},
 	}, samples
@@ -71,7 +71,7 @@ func TestASongPackedIsTheSongUnpacked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Set != "my song" || u.Renamed || !u.State || strings.Join(u.Added, " ") != filepath.Join("kicks", "One.wav")+" snap.url" ||
+	if u.Set != "my song" || u.Renamed || !u.State || strings.Join(u.Added, " ") != filepath.Join("kicks", "One.wav") ||
 		strings.Join(u.Had, " ") != "snap.flac" || strings.Join(u.Kept, " ") != filepath.Join("kicks", "two.wav") {
 		t.Errorf("unpacked: %+v", u)
 	}

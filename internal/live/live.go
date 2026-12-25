@@ -41,6 +41,7 @@ type Note struct {
 	// the Glicol it asked for), so run the code again
 	Kind   string
 	Host   string
+	Count  int // "ask": how many samples it asks for
 	Line   int
 	Thread string
 	Text   string
