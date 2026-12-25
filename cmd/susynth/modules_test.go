@@ -54,6 +54,20 @@ func TestModulesAreAddedListedAndRemovedAtTheTerminal(t *testing.T) {
 	if code, out, _ := run(); code != 0 || !strings.Contains(out, "taps") || !strings.Contains(out, "Knocks.") {
 		t.Errorf("list: %d %q", code, out)
 	}
+	// a replacing that fails says that the module you have is still there
+	bad := filepath.Join(t.TempDir(), "taps-module")
+	os.Mkdir(bad, 0o755)
+	os.WriteFile(filepath.Join(bad, "module.json"), []byte(`{"susynth":1,"name":"taps","kind":"language","version":"0.2.0","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}}}`), 0o644)
+	if code, _, errw := run("add", "-replace", bad); code != 1 || !strings.Contains(errw, "it has no reader.wasm; the taps 0.1.0 you have is as it was") {
+		t.Errorf("a replacing that fails: %d %q", code, errw)
+	}
+	// and one killed part-way is put right, and said, at the next start
+	os.Rename(filepath.Join(dir, "taps"), filepath.Join(dir, ".replaced-taps"))
+	var said strings.Builder
+	tidyModules(&said)
+	if code, out, _ := run(); code != 0 || !strings.Contains(out, "taps             0.1.0") || !strings.Contains(said.String(), "the taps you had is back") {
+		t.Errorf("after a replacing that was killed: %q, and listed %q", said.String(), out)
+	}
 	os.Mkdir(filepath.Join(dir, "empty"), 0o755)
 	if code, out, _ := run(); code != 1 || !strings.Contains(out, "empty            not a module susynth can use: it has no module.json") {
 		t.Errorf("a folder that is no module: %d %q", code, out)

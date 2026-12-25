@@ -3,9 +3,14 @@ package engine
 import (
 	"bufio"
 	"encoding/binary"
+	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"math"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/pcm"
 )
@@ -126,4 +131,24 @@ func (w *WavWriter) Close() error {
 		err = cerr
 	}
 	return err
+}
+
+// StartNewRecording is StartRecording to a file that is not there yet:
+// path, or path with -2, -3 and so on after its name when another
+// recording has it. It gives the file it took. Two susynths that record in
+// the same second would otherwise write over each other's sound.
+func (e *Engine) StartNewRecording(path string) (string, error) {
+	base, ext := strings.TrimSuffix(path, filepath.Ext(path)), filepath.Ext(path)
+	for n := 2; ; n++ {
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if err == nil {
+			f.Close()
+			break
+		}
+		if !errors.Is(err, fs.ErrExist) || n > 1000 {
+			return "", err
+		}
+		path = fmt.Sprintf("%s-%d%s", base, n, ext)
+	}
+	return path, e.StartRecording(path)
 }

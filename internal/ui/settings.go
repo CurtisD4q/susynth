@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"math"
 	"net"
@@ -8,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 
 	txt "github.com/CurtisD4q/min-base/text"
@@ -466,8 +469,24 @@ func (a *App) changeSetting(i, d int, enter bool) {
 	a.saveConfig()
 }
 
+// heldByAnother reports whether a port or a device was not opened because
+// another program has it.
+func heldByAnother(err error) bool {
+	return errors.Is(err, syscall.EADDRINUSE) || errors.Is(err, syscall.EBUSY)
+}
+
+// saveCfg saves the settings: as they are here, but for what is off only
+// because another program has it (applyOutputs).
+func (a *App) saveCfg() error {
+	c := a.cfg
+	c.OSCIn = c.OSCIn || a.heldOff.OSCIn
+	c.MidiIn = cmp.Or(c.MidiIn, a.heldOff.MidiIn)
+	c.MidiDev = cmp.Or(c.MidiDev, a.heldOff.MidiDev)
+	return c.Save()
+}
+
 func (a *App) saveConfig() {
-	if err := a.cfg.Save(); err != nil {
+	if err := a.saveCfg(); err != nil {
 		a.say("could not save settings: "+withoutPath(err), true)
 	}
 }
@@ -494,12 +513,25 @@ func (a *App) stepAudio(d int) {
 func (a *App) applyOutputs() {
 	var next []engineOutput
 	var problems []string
+	// one that is off here only since another program (a second susynth) has
+	// it stays on in the settings: closing this one must not turn it off
+	// for the other
+	if a.cfg.OSCIn { // tried again
+		a.heldOff.OSCIn = false
+	}
 	if err := a.applyOSCIn(); err != nil {
 		problems = append(problems, "OSC in: "+err.Error())
+		a.heldOff.OSCIn = heldByAnother(err)
 		a.cfg.OSCIn = false
+	}
+	if a.cfg.MidiIn != "" {
+		a.heldOff.MidiIn = ""
 	}
 	if err := a.applyMidiIn(); err != nil {
 		problems = append(problems, "MIDI in: "+err.Error())
+		if heldByAnother(err) {
+			a.heldOff.MidiIn = a.cfg.MidiIn
+		}
 		a.cfg.MidiIn = ""
 	}
 	if a.cfg.OSC {
@@ -511,8 +543,12 @@ func (a *App) applyOutputs() {
 		}
 	}
 	if a.cfg.MidiDev != "" {
+		a.heldOff.MidiDev = ""
 		if o, err := midi.Open(paths.Expand(a.cfg.MidiDev), a.cfg.MidiClock); err != nil {
 			problems = append(problems, "MIDI: "+err.Error())
+			if heldByAnother(err) {
+				a.heldOff.MidiDev = a.cfg.MidiDev
+			}
 			a.cfg.MidiDev = ""
 		} else {
 			next = append(next, o)

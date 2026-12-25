@@ -207,6 +207,11 @@ Each module has its own licence:
   that goes strictly by the header reads the first 4 hours 8 minutes. The sound was always all in
   the file.
 - **A module can be taken away while a set plays.** The sound goes on.
+- **A module that is being replaced is not lost if that goes wrong**: on a full disk, by Ctrl+C or
+  if susynth is killed. The one you had stays, or is put back at the next start.
+- **Two susynths can be open at once without undoing each other's work.** Before, two recordings
+  begun in the same second were written into one file; the second `^S` of a set threw away the mix
+  the first had saved; and closing one put back the settings changed in the other.
 - **A misspelt effect is told of.** `// keys through revrb` passed `check` with a plain "ok". It is
   now a warning, with the nearest name (did you mean `reverb`?), in `check`, `render` and the
   editor. The editor also shows on the message row what a run warns of; before, only the log did.

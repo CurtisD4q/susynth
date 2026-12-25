@@ -11,6 +11,7 @@ import (
 
 	"github.com/CurtisD4q/min-base/clean"
 	"github.com/CurtisD4q/min-base/safefile"
+	"github.com/CurtisD4q/susynth/internal/dirlock"
 	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
@@ -51,6 +52,7 @@ func fetchedList() map[string]fetched {
 func setFetched(file string, f fetched) error {
 	fetchedLock.Lock()
 	defer fetchedLock.Unlock()
+	defer dirlock.Brief(paths.DataDir())() // another susynth may be fetching too
 	list := fetchedList()
 	list[file] = f
 	b, err := json.MarshalIndent(list, "", " ")

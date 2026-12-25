@@ -104,15 +104,38 @@ func inSet(set *songmodel.Set, name string) bool {
 // earlier versions kept the plug-ins' sounds in is then done with.
 func (a *App) saveState(setPath string) bool {
 	st := a.stateNow(setPath)
-	if err := st.Write(songstate.Path(setPath)); err != nil {
+	theirs, err := a.stateWas.Save(st, songstate.Path(setPath))
+	if err != nil {
 		a.say("the set is saved, but its state (mix, plug-in sounds, settings) is not: "+withoutPath(err), true)
 		return false
 	}
+	a.stateTheirs = theirs
 	os.Remove(plughost.SavedPath(setPath))
 	a.startMix, a.songPlugs, a.songFavs = st.Mix.Tracks, st.Plugins, st.Favourites
 	a.eng.SetStartMix(a.startMix)
 	a.plugTouched = false
 	return true
+}
+
+// andList is a, b and c.
+func andList(s []string) string {
+	if len(s) < 2 {
+		return strings.Join(s, "")
+	}
+	return strings.Join(s[:len(s)-1], ", ") + " and " + s[len(s)-1]
+}
+
+// theirsSaid says what became of a state another susynth had saved for the
+// set since this one opened it or last saved it; nothing when none had.
+func (a *App) theirsSaid() string {
+	said, t := "", a.stateTheirs
+	if t.Kept != "" { // first: a narrow window cuts the end off
+		said += " · another susynth's " + andList(t.Clashed) + " is kept in " + filepath.Base(t.Kept)
+	}
+	if len(t.Left) > 0 {
+		said += " · another susynth saved the " + andList(t.Left) + ": left as it has it"
+	}
+	return said
 }
 
 // noState is a set opened that has no state: its tracks begin as tracks
@@ -128,6 +151,13 @@ func (a *App) noState(setPath string) {
 	}
 	a.songPlugs, a.songFavs = saved, favs
 	a.keepPlugSounds()
+}
+
+// knowState notes the state as it is now that its set has been opened, and
+// as its file has it (nil: it has none), for the next ^S to tell what
+// another susynth has saved there since.
+func (a *App) knowState(setPath string, file *songstate.State) {
+	a.stateWas = songstate.Know(songstate.Path(setPath), a.stateNow(setPath), file)
 }
 
 // useState takes up a state for the set in the editor, and tells how many
@@ -207,15 +237,18 @@ func (a *App) openState(setPath, msg string, how opening) {
 	switch {
 	case err == nil:
 		left := a.useState(st, how)
+		a.knowState(setPath, st)
 		a.say(msg+" with its state"+leftOut(left)+" — Alt+Enter (or ^E) runs it", false)
 	case errors.Is(err, os.ErrNotExist):
 		a.noState(setPath)
+		a.knowState(setPath, nil)
 		a.say(msg+" — Alt+Enter (or ^E) runs it · it has no state file: the mixer and settings are as they were", false)
 		if how == opened && a.cfg.AskState {
 			a.askForState()
 		}
 	default:
 		a.noState(setPath)
+		a.knowState(setPath, nil)
 		a.say(msg+", but not its state: "+err.Error(), true)
 	}
 }
@@ -318,6 +351,7 @@ func (a *App) openStateFile(typed string) {
 	}
 	a.putSet(setFile, text)
 	left := a.useState(st, opened)
+	a.knowState(setFile, st)
 	a.say("opened "+a.setName+" and its state"+leftOut(left)+" — Alt+Enter (or ^E) runs it", false)
 	a.gotoPage(pagePlay)
 }
