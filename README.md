@@ -1433,7 +1433,9 @@ still `ok`.
 It also says when a comment nearly says something and so does nothing: a word misspelt or
 in capitals (`// bmp 120`, `// Section intro 4 bars: all`, `// pad send 0.3 to hall`: did
 you mean `sends`?), a tempo outside 20 to 999, a section or a move that does not go on as
-one. A comment that is only words is left alone.
+one. An option an effect does not take (`// keys through reverb rom 0.8`: did you mean `room`?),
+a time signature that is not one (`// time 4/x`) and `// keys pan 2`, which nothing reads, are
+warnings: the set is still `ok`. A comment that is only words is left alone.
 
 ### Songs in sections
 
