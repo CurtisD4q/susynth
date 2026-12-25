@@ -149,14 +149,14 @@ func (s *Seq) giveSection(next int, end float64) {
 		if key != sent || rescored {
 			code := g.variant(scored, key, bpm)
 			parts, _ := run.Split(code, have, home)
-			s.feed.setCodeAtBar(scored, parts, g.samples, id, g.back)
+			s.feed.setCodeAtBar(s.besideOld(scored), parts, g.samples, id, g.back)
 		}
 		return
 	}
 	code := g.variant(scored, key, bpm)
 	parts, _ := run.Split(code, have, home)
 	at := s.Eng.SampleAtBeat(end)
-	s.feed.restartOn(&restart{at: at, bpm: bpm, bar: s.Eng.Bar(), code: scored, parts: parts, samples: g.samples, run: id, back: g.back})
+	s.feed.restartOn(&restart{at: at, bpm: bpm, bar: s.Eng.Bar(), code: s.besideOld(scored), parts: parts, samples: g.samples, run: id, back: g.back})
 	s.Eng.SetBPMAt(at, bpm)
 }
 

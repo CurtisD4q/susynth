@@ -667,13 +667,17 @@ func (f *feed) Notes() []engine.ChainNote {
 }
 
 // takenAt is the frame of Glicol's clock that code given it now is taken
-// in on: the start of the next block it makes, or the bar line from then
-// when changes wait for the bar.
+// in on: the start of the next block it makes or, when changes wait for the
+// bar, of the block that reaches the bar line from then, as it ends or
+// before (gl_process has the same sum). A chain new in the code begins
+// there, a block before the bar line or less.
 func (f *feed) takenAt() int64 {
+	const block = 128 // frames: Glicol's
 	at := f.clock + int64(f.vm.Pending())
 	if f.sentBar && f.sentBPM > 0 && at > 0 {
-		if bar := int64(240 / f.sentBPM * engine.SampleRate); bar > 0 {
-			at = (at + bar - 1) / bar * bar
+		if bar := int64(240 / float32(f.sentBPM) * engine.SampleRate); bar > 0 {
+			line := (at + bar - 1) / bar * bar
+			at = max(at, (line+block-1)/block*block-block)
 		}
 	}
 	return at

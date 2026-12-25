@@ -154,7 +154,7 @@ func TestSetsWithAGrooveAreMixed(t *testing.T) {
 		if _, err := s.MixIn(c[1]); err != nil {
 			t.Fatal(err)
 		}
-		play(s, 0.3)
+		play(s, 2) // over the bar line
 		for _, n := range s.Notes() {
 			if n.Kind == "err" || n.Warn {
 				t.Errorf("mixing said: %s", n.Text)
