@@ -13,11 +13,11 @@
 > Your sets stay where they are, nothing in them has to change, and they sound as they did. A
 > set that uses an effect (`// keys through reverb`) needs a second module too: section 3.
 
-A draft. Nothing here is published, and the release has no number yet. It says what will be
-true once Glicol has been taken out of the program (step 13, stage 2), and is merged with that.
+A draft. Nothing here is published, and the release has no number yet. It says what is true
+since Glicol was taken out of the program (step 13, stage 2), and was merged with that.
 
-Written from what was merged into `main` after v1.5.2, up to `f4dc5f2`, on 25 December 2026. The
-last section lists what could not be confirmed.
+Written from what was merged into `main` after v1.5.2, up to that change, on 25 December
+2026. The last section lists what could not be confirmed.
 
 ## The short of it
 
@@ -198,6 +198,28 @@ Each module has its own licence:
 - **susynth starts when its cache cannot be used**, on a full disk say, or with a damaged file
   in it.
 - **A long refusal is shown whole** under the code, and not cut at the edge.
+- **The screen keeps up.** While a set plays it is drawn as often as Settings says (60 times a
+  second unless you change it); before, it was ten. A key shows at once, where it could take a
+  tenth of a second. This is on Linux, and takes somewhat more of the processor: choose 30 or
+  15 in Settings for less.
+- **On a full disk, unsaved work is not said to be kept.** Quitting offered "Keep for later"
+  when no copy could be written, and the work was lost. It now says so, and stays.
+
+**Files from other people are held to limits**, each far over what songs have. A set, a pack, an
+SFZ instrument, a sample, a score or a MIDI file that asks for more is refused with a word on
+why, and does not fill the memory or stall the editor
+([docs/design/untrusted-files.md](design/untrusted-files.md) has each). Of these a person may
+notice:
+
+- **A sample fetched from the web never replaces a file of yours.** Where each came from is in
+  `fetched.json`, in the data folder, and no longer in a `.url` file beside it. Samples fetched
+  before this update count as your own: they play as they did, and are not replaced. If a set
+  asks for that name from another address, it plays the one you have and says so.
+- **The question about a site says how many samples a set asks for.** Up to 500 samples or 1 GB
+  are fetched before susynth is started again.
+- **Opening a pack says which sample names now play another sound**, in your other sets too.
+- **What the commands print is plain text:** a set cannot change the terminal's title or colours
+  through `susynth check` or `render`.
 
 ## 7. What has not changed
 
@@ -225,8 +247,6 @@ Each module has its own licence:
 - **The changes were read by their titles and their commits' own words**, and the
   facts above were then looked for in the code. A change that a person would notice and
   that no commit speaks of could have been missed.
-- **What is said here of a susynth with no Glicol inside** was seen with the switch that has
-  it behave so (`SUSYNTH_GLICOL=module`), not with a program Glicol had been taken out of.
 - **Sizes.** The Glicol module's 36 MB is the sum of the files `add` copies. `git clone`
   downloads about 14 MB. The program without Glicol is 24.5 MB, from 38.7 MB, by the second
   chat's rehearsal (#139).
