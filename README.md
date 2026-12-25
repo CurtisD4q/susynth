@@ -221,7 +221,7 @@ hold, and takes from a module:
 | A set that uses | Needs | Without it |
 |---|---|---|
 | a sample of Glicol's, `sp \808bd` | the [Glicol module](https://github.com/CurtisD4q/susynth-glicol-module) | `\808bd is not found: it is a sample the glicol module brings, and that module is not added` |
-| an effect in a comment line, `// keys through reverb`, or a bus on one | the [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) | `reverb is not found: it is an effect the sonicpi module brings, and that module is not added` |
+| an effect in a comment line, `// keys through reverb`, or a bus on one (a bus is one effect that several chains share) | the [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) | `reverb is not found: it is an effect the sonicpi module brings, and that module is not added` |
 
 The set is not played at all until the module is there: it would not sound as it was written.
 
@@ -314,7 +314,7 @@ on blue, and beside it what is worth knowing now.
 * **Message row** (last): the latest error or action.
 
 The pages are Play, Sets, Recordings, Sounds, Settings, Help, Perform, Mixer, Tracks, Piano
-roll and Plug-ins. Press `Alt+m` (or `m` away from the editor) to open them as a pop-up in
+roll, Plug-ins and MIDI. Press `Alt+m` (or `m` away from the editor) to open them as a pop-up in
 the middle of the screen: `↑` `↓` choose one and `Enter` opens it. `Alt+f` and `Alt+b` step
 through them, and `Esc` goes back to Play.
 
@@ -477,12 +477,13 @@ as the note's velocity and the length as how long the key is held; Glicol's own 
 are turned to the level, and faded at the note's end. A key is held for as long as its
 length says, up to 64 beats, so a long piano note rings on.
 
-**From and to other music software.** `susynth import song.mid -o song.glicol` makes a
+**From and to other music software.** `susynth import -o song.glicol song.mid` makes a
 set of a MIDI file, from FL Studio, GarageBand or anything else that writes one. It is written
 to be worked on: notes are put on a grid, what a part repeats becomes a `// pattern`, bars that
 go the same way are a `// section`, and the chords are named. Drums become chains of their own
 (kick, snare, hat…), and each part gets a sound for its instrument: a sampled one if it is
-installed, or Glicol's. `susynth export set.glicol -o song.mid` goes the other way.
+installed, or Glicol's. `susynth export -o song.mid set.glicol` goes the other way. (`-o` comes
+before the file's name in both.)
 
 Between the two is a **score file** (`-o song.score`, for either command): the song in plain
 lines that belong to no language, for any program to read or write.
@@ -537,7 +538,8 @@ work that used to need a script:
   or doing nothing, and name ones of the same kind that work.
 
 `render` with no `-seconds` renders a song's sections once through and 4 seconds more, and
-`render -json` says what it wrote (loudness, each plug-in, each track's level) as JSON.
+`render -json` says what it wrote (loudness and each plug-in; with `-levels`, each section and
+each track's level too) as JSON.
 
 **From an idea: a plan.** Before a set there can be a plan: what was asked for, written so that
 nothing in it can be read two ways, by you or by an AI agent. `susynth plan song.plan`
@@ -577,8 +579,8 @@ part bass
 * **A plan and a set can grow together.** `compose -part bass song.plan` writes one part into the
   set that is there, with the sections it plays in, and leaves every other line as it is, whoever
   wrote it; the other parts of the plan may be unfinished.
-* `susynth plan format` says how a plan is written, `-json` gives all of it to a program,
-  and `examples/plans` has two whole ones.
+* `susynth plan format` says how a plan is written, `susynth plan -json song.plan` gives all
+  that was read of a plan to a program, and `examples/plans` has two whole ones.
 
 **Ears: what is there.** `susynth hear song.glicol` plays a set and says in facts what it
 sounds like, for an agent, which has no ears, or for you: a row for each section (its level, its
@@ -727,7 +729,7 @@ as a plug-in, and `check` shows it.
 **One line for several chains.** A chord is a chain for each note, and a line can name them
 all: `// c1 c2 c3 plays sfz piano`, `// c1 c2 c3 sends 0.3 to hall`, `// c1 c2 c3 level 0.8`
 (also `through`, `ducks`, `vel`, `len`). Every name has to be a chain of the set, or the line
-is left as words and `check` says which name it lacks. Each chain gets its own copy of a
+is left as words; `check` does not say so. Each chain gets its own copy of a
 plug-in the line names (Kars, Kars#2, Kars#3); a sampled instrument (`sfz`) plays as many
 chains as name it.
 
@@ -888,7 +890,7 @@ drums: seq 60 _ 60 _ >> sp \808bd >> mul 0.6
 riff: seq 60 >> sp \guitar
 ```
 
-* **Glicol's own samples** come with the program, by the names glicol.org gives them, so
+* **Glicol's own samples** come with the Glicol module, by the names glicol.org gives them, so
   code from there plays the same here: `\808bd`, `\808sd`, `\808ch`, `\clubkick`,
   `\guitar`, `\moog`, `\pad` and the rest (54 of them; the Sounds page lists them all).
 * **Aliases:** a few names that code asks for and Glicol's set lacks play the sample they
@@ -1363,7 +1365,7 @@ A chain can be turned down each time another plays, the pad making room for the 
 ```
 
 For a compressor's own shape, `sidechain` has an effect listen to another chain in place
-of its own input: the built-in compressor, a compressor bus, or a CLAP plug-in with a
+of its own input: the Sonic Pi module's compressor, a compressor bus, or a CLAP plug-in with a
 sidechain input (which may need telling to use it: LSP's Sidechain Compressor wants
 `// set "Sidechain Compressor Stereo" "Sidechain type" 1`).
 
@@ -1376,9 +1378,10 @@ The effect hears the chain as its notes and fader make it, whether or not it is 
 silence when it is not playing. VST3 plug-ins are not given a sidechain.
 
 `susynth check` says what these comments get wrong: a bus sent to that the set does
-not make, a chain that is not there, an effect that is not one (`revrb`: did you mean
-`reverb`?), an option without its number. Live, the same is said in the log, and the rest
-plays.
+not make, a chain that is not there, an option without its number. Live, the same is said in
+the log, and the rest plays. An effect's name that is not one (`// keys through revrb`) is
+taken for a plug-in's: `check` passes it, and `render` and the log say that no plug-in of
+that name is installed and that the sound goes by without it.
 
 It also says when a comment nearly says something and so does nothing: a word misspelt or
 in capitals (`// bmp 120`, `// Section intro 4 bars: all`, `// pad send 0.3 to hall`: did
@@ -1973,7 +1976,8 @@ An `lfo` line has a plug-in's control swing back and forth in time with the set:
   for a control wins over the file's.
 * `render` plays it, and makes the same sound each time. `check` says a line that is not
   written so, and loads the plug-in to say a control it does not have, with the names
-  near it. There is no page or window for it yet: it is a line you write.
+  near it. On a plug-in's page, `o` on a control writes the line for you (see [a plug-in's
+  controls](#a-plug-ins-controls)); there is no page of all a set's lfo lines.
 
 ### The sound file
 
@@ -2404,7 +2408,7 @@ a WASM file, which susynth runs inside itself.
 with what it answers, and what susynth says when a module is wrong.
 
 ```sh
-susynth modules                 # what you have added, each checked
+susynth modules                 # what you have added, each one's files checked (nothing in a module is run)
 susynth modules add FOLDER      # copy one in from a folder on this computer
 susynth modules check NAME SET  # run its reader on a set: its parts and mistakes
 susynth modules remove NAME     # take one away
@@ -2439,9 +2443,9 @@ stopped if it does not answer in time. What it answers is checked before it is s
 A language module's **engine** is the file that plays its sets (`"engine"`, and
 `"engine-0-13-5"` for another version a set can ask for), a WASM file like the reader. For
 now susynth can play Glicol from the Glicol module's engine file in place of the one built
-in: start it with `SUSYNTH_ENGINE=module` in the environment. The Glicol module as published
-(0.3.0) has no engine file yet, so with it this setting plays nothing and susynth says `the
-glicol module names no engine file`. The file must give its
+in: start it with `SUSYNTH_ENGINE=module` in the environment. The Glicol module has its engine
+files from version 0.4.0; with an older one added, this setting plays nothing and susynth
+says `the glicol module names no engine file`. The file must give its
 `sha256`, and is held to it each time it is loaded; if it is missing or has changed,
 nothing plays and susynth says why. Without that setting the engine built in plays. An
 engine runs shut in, as a reader does, with one difference: it makes the sound, so its
@@ -2776,7 +2780,7 @@ A command that writes into the set makes a `glicol.Rewrite` and gives it to `App
 Every Alt key, those made and those kept for what is planned, is in
 `internal/ui/keymap.go`, and a test holds the code to it.
 
-**The sound written down.** `internal/live/testdata/sound.txt` has, for 75 sets (the compat
+**The sound written down.** `internal/live/testdata/sound.txt` has, for 76 sets (the compat
 programs, the template sets, the examples, and sets that use every kind of comment, the
 groove, and sections with their own tempo, key and level), a
 hash of the samples, a hash of the notes and the level of each side in each half second.
@@ -2826,7 +2830,7 @@ Verified in a sandbox, by tests that run Glicol's real engine:
   terminal (tmux), by the reports a terminal sends written to the program's input: a drag
   selecting code, the right button's menu, Copy chosen in it, and the Mixer's `m`, `s` and
   wheel (the mouse screenshots were taken so);
-* the sound of 75 sets, to the sample, against what is written down
+* the sound of 76 sets, to the sample, against what is written down
   (`internal/live/testdata/sound.txt`);
 * a corpus of glicol.org-style programs (`internal/live/testdata/compat`): each of `ok/` plays
   with no refusal and under full scale, each of `refused/` is refused for the reason it says.
