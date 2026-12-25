@@ -1,12 +1,13 @@
 package glicol
 
 import (
+	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 
-	"github.com/CurtisD4q/susynth/internal/compiledin"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/plan"
 	"github.com/CurtisD4q/susynth/kit/score"
@@ -218,14 +219,51 @@ func (asLang) ForSite(code string) (string, []lang.Mistake) {
 // songmodel.FXNamer.
 func (asLang) FXNames() []string { return FXNames() }
 
-// compiledin.SetWriter: a plan, or a song of notes, written as a set.
-func (asLang) FromPlan(p *plan.Plan) (string, map[string]*plan.Part, error) { return FromPlan(p) }
-func (asLang) AddPart(code string, p *plan.Plan, name string, over bool) (string, map[string]*plan.Part, error) {
-	return AddPart(code, p, name, over)
+// lang.SetWriter: a plan, or a song of notes, written as a set.
+func partsOf(parts map[string]*plan.Part) []lang.PartOf {
+	out := make([]lang.PartOf, 0, len(parts))
+	for name, p := range parts {
+		out = append(out, lang.PartOf{Part: name, Of: p.Name})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Part < out[j].Part })
+	return out
 }
 
-func (asLang) FromDoc(d score.Doc, title string, has func(sfz string) bool) string {
-	return FromDoc(d, title, has)
+func (asLang) FromPlan(text string) (string, []lang.PartOf, error) {
+	p, problems := plan.Read(text)
+	if plan.Failed(problems) {
+		return "", nil, errors.New("the plan cannot be made as it is")
+	}
+	code, parts, err := FromPlan(p)
+	return code, partsOf(parts), err
+}
+
+func (asLang) AddPart(code, text, name string, over bool) (string, []lang.PartOf, error) {
+	p, problems := plan.Read(text)
+	if plan.Failed(plan.ProblemsOf(problems, name)) {
+		return "", nil, errors.New("the plan cannot be made as it is")
+	}
+	out, parts, err := AddPart(code, p, name, over)
+	return out, partsOf(parts), err
+}
+
+// DocInstruments are the sampled instruments FromDoc would have play a
+// part of d, if they are there.
+func (asLang) DocInstruments(d score.Doc) []string {
+	var out []string
+	for _, p := range d.Parts {
+		if p.Drum > 0 {
+			continue
+		}
+		if _, sfz := soundOf(p.Program); sfz != "" && !slices.Contains(out, sfz) {
+			out = append(out, sfz)
+		}
+	}
+	return out
+}
+
+func (asLang) FromDoc(d score.Doc, title string, has []string) string {
+	return FromDoc(d, title, func(sfz string) bool { return slices.Contains(has, sfz) })
 }
 
 func (asLang) ChordsFor(name, label, plays, hits string, chords [][]int) string {
@@ -258,7 +296,7 @@ var (
 	_ songmodel.PartMover  = asLang{}
 	_ songmodel.SiteWriter = asLang{}
 	_ songmodel.FXNamer    = asLang{}
-	_ compiledin.SetWriter = asLang{}
+	_ lang.SetWriter       = asLang{}
 	_ songmodel.Varier     = asLang{}
 	_ songmodel.Soloist    = asLang{}
 	_ lang.Starter         = asLang{}

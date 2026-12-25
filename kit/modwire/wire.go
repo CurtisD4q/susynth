@@ -146,6 +146,10 @@ type Question struct {
 	Plug   string          `json:"plug,omitempty"`   // plug-example
 	Preset string          `json:"preset,omitempty"` // plug-example
 	Names  []string        `json:"names,omitempty"`  // only-of: the parts to keep
+
+	// Conduct is what a question of making a set ready for an engine
+	// carries (conduct.go).
+	Conduct *Conduct `json:"conduct,omitempty"`
 }
 
 // Answer is the answer to one: Error, or what was asked for.
@@ -167,6 +171,7 @@ type Answer struct {
 	Ints        []int             `json:"ints,omitempty"`   // take-code: how hard each note is played
 	Takes       []lang.KeptTake   `json:"takes,omitempty"`
 	Drums       *lang.DrumNames   `json:"drums,omitempty"`
+	Conducted   *Conducted        `json:"conducted,omitempty"`
 }
 
 // Reply is a reader's answer to the question in q, as JSON: what a
@@ -226,6 +231,18 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 			if c.has {
 				a.Can = append(a.Can, c.can)
 			}
+		}
+		if _, ok := lang.As[lang.Conductor](r); ok {
+			a.Can = append(a.Can, CanConduct)
+		}
+		if _, ok := lang.As[lang.Expander](r); ok {
+			a.Can = append(a.Can, CanExpand)
+		}
+		if _, ok := lang.As[lang.SetTeller](r); ok {
+			a.Can = append(a.Can, CanTell)
+		}
+		if _, ok := lang.As[lang.SetWriter](r); ok {
+			a.Can = append(a.Can, CanSets)
 		}
 	case ask.Ask == AskRead:
 		got := r.Read(ask.Code)
@@ -363,7 +380,9 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	case ask.Ask == AskExample && examples:
 		a.Text = exampler.Example(ask.Label, ask.Name)
 	default:
-		return fail("this reader does not answer " + fmt.Sprintf("%q", ask.Ask))
+		if !conduct(r, ask, &a) {
+			return fail("this reader does not answer " + fmt.Sprintf("%q", ask.Ask))
+		}
 	}
 	out, err := json.Marshal(a)
 	if err != nil {

@@ -107,10 +107,16 @@ func Has(code string) bool { return strings.Contains(code, "##") }
 // samples are the names s() picks from, in a fixed order (glicol.org's is
 // the order its samples happened to load in).
 func Run(code string, samples []string) Result {
+	return RunSeeded(code, samples, rand.Uint64())
+}
+
+// RunSeeded is Run with the seed its random numbers begin from: the same
+// seed, the same code.
+func RunSeeded(code string, samples []string, seed uint64) Result {
 	if !Has(code) {
 		return Result{Code: code}
 	}
-	r := &runner{vm: goja.New(), samples: samples}
+	r := &runner{vm: goja.New(), samples: samples, seed: seed}
 	r.vm.SetMaxCallStackSize(maxDepth)
 	r.setup()
 	defer r.watch()()
@@ -149,6 +155,7 @@ type runner struct {
 	notes   []Note
 	bpm     float64
 	wants   []Want
+	seed    uint64
 }
 
 func (r *runner) say(warn bool, text string) {
@@ -191,8 +198,8 @@ func (r *runner) setup() {
 	g := vm.GlobalObject()
 	g.Set("window", g)
 	// glicol.org's random numbers are the browser's; here, too, a fresh set
-	// each run
-	seed := rand.Uint64()
+	// each run (Run), unless whoever runs it gives the seed
+	seed := r.seed
 	src := rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))
 	vm.SetRandSource(src.Float64)
 

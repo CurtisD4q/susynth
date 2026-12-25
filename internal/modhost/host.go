@@ -119,6 +119,15 @@ func (r *Reader) keep(code string, got lang.Reading) {
 // itself. The module is read again first, so that a file changed since it
 // was added is found where its manifest gives a sha256.
 func Open(ctx context.Context, m modules.Module, o Options) (*Reader, error) {
+	return OpenRole(ctx, m, "reader", o)
+}
+
+// OpenRole opens another file of a language module that answers as its
+// reader does (the role "expander": what runs a set's own programs, kept
+// apart so that it is loaded only for a set that has any). It is shut in
+// and bounded as the reader is. Only the reader says what the language
+// is: what another file says of itself is not asked.
+func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*Reader, error) {
 	m, err := modules.Read(m.Dir)
 	if err != nil {
 		return nil, err
@@ -126,9 +135,17 @@ func Open(ctx context.Context, m modules.Module, o Options) (*Reader, error) {
 	if m.Kind != modules.KindLanguage {
 		return nil, fmt.Errorf("%s is not a language", m.Name)
 	}
-	wasm, err := os.ReadFile(filepath.Join(m.Dir, m.Files["reader"].Name))
+	file, ok := m.Files[role]
+	if !ok {
+		return nil, fmt.Errorf("the %s module has no %q file", m.Name, role)
+	}
+	wasm, err := os.ReadFile(filepath.Join(m.Dir, file.Name))
 	if err != nil {
 		return nil, err
+	}
+	what := "reader"
+	if role != "reader" {
+		what = role
 	}
 	if o.Start <= 0 {
 		o.Start = time.Minute
@@ -156,7 +173,7 @@ func Open(ctx context.Context, m modules.Module, o Options) (*Reader, error) {
 		if line, _, more := strings.Cut(err.Error(), "\n"); more {
 			err = errors.New(strings.TrimSpace(line))
 		}
-		return nil, fmt.Errorf("the %s module's reader is not loaded: %w", m.Name, err)
+		return nil, fmt.Errorf("the %s module's %s is not loaded: %w", m.Name, what, err)
 	}
 	if _, err := wasi_snapshot_preview1.Instantiate(start, rt); err != nil {
 		return fail(err)
@@ -181,11 +198,13 @@ func Open(ctx context.Context, m modules.Module, o Options) (*Reader, error) {
 		return fail(err)
 	case a.Wire != modwire.Wire:
 		return fail(fmt.Errorf("it answers in form %d, and this susynth asks in form %d", a.Wire, modwire.Wire))
-	case a.Description == nil:
+	case a.Description == nil && role == "reader":
 		return fail(errors.New("it does not describe itself"))
 	}
-	if r.desc, err = describe(*a.Description, m.Manifest); err != nil {
-		return fail(err)
+	if role == "reader" {
+		if r.desc, err = describe(*a.Description, m.Manifest); err != nil {
+			return fail(err)
+		}
 	}
 	for _, c := range a.Can {
 		if slices.Contains(abilities, c) && !slices.Contains(r.can, c) {
@@ -193,6 +212,14 @@ func Open(ctx context.Context, m modules.Module, o Options) (*Reader, error) {
 		}
 	}
 	return r, nil
+}
+
+// Stopped is why the reader is not asked any more (it failed, or took too
+// long to answer); nil while it is.
+func (r *Reader) Stopped() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.dead
 }
 
 // Close stops the reader. Every question after is answered as of a reader

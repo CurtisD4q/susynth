@@ -3,6 +3,7 @@ package live
 import (
 	"slices"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/glicolrun"
 	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/synth"
@@ -13,9 +14,10 @@ import (
 // run is the language that plays the sequencer's sets, as a sequencer
 // runs one (internal/runner): its engines, the road from a set as written
 // to the code they play, and where its notes are written. This is the one
-// place the sequencer learns which language that is. Glicol is the only
-// one there is until the program finds its languages in a registry.
-var run runner.Runner = glicolrun.Runner
+// place the sequencer learns which language that is: the one chosen
+// (internal/chosen), which is the Glicol compiled in unless the switch
+// there says the added Glicol module.
+var run runner.Runner = chosen.Runner()
 
 // engineOf is that language's engine from files that are not the
 // program's own: a module's engine file, given by the version it plays.

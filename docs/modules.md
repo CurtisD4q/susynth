@@ -351,9 +351,11 @@ At `1ffca1b`:
   asked: it plays Glicol from the Glicol module's file in place of the engine compiled in. A
   language of your own cannot be given an engine yet, and this guide does not say how one is
   written.
-- **The abilities that are not plain data** stay with a language compiled in: writing a whole
-  set from a plan, a language's starter sets, and its own samples as the synthesiser holds
-  them (`internal/compiledin`).
+- **Glicol from its module alone** is behind a switch, and is not the default: started with
+  `SUSYNTH_GLICOL=module` in the environment, susynth asks the added Glicol module for
+  everything (reading, every ability, how a set is made ready for the engine, its JavaScript,
+  its engine file) and nothing of the Glicol compiled in. Every ability is plain data now
+  (`kit/lang`), and there is no `internal/compiledin` any more.
 - **A reader that is not written in Go** has no guide. What susynth asks is three exported
   functions and JSON (`kit/modwire`), so another language could answer it, and nobody has
   tried.

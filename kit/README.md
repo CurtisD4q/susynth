@@ -35,9 +35,6 @@ a module. The rest of susynth is `internal` and is not for a language to use.
 ## What is not here yet
 
 - The engine, the half of a language that plays: a module is a reader only for now.
-- The one ability that is not plain data yet: writing a whole set from a plan or a song of
-  notes. Only a language compiled into susynth has it for now. The plan itself is in the kit
-  (`kit/plan`).
 
 ## Abilities
 
@@ -59,6 +56,10 @@ and susynth then offers a person only what the language can do.
 | `lang.Soloist` | a set as one of its sections alone |
 | `lang.Starter` | the sets it comes with, which susynth puts into a new sets folder |
 | `lang.DrumNamer` | which of its engine's voices are drums, and what each is called: given once, as data, and used for every note |
+| `lang.SetWriter` | a whole set, or a part, written from a plan (given as it is written: `kit/plan` reads it) or from a song of notes |
+| `lang.SetTeller` | what it says of a set's parts beyond their names: why one is missing, its own words for one, whether a key fits |
+| `lang.Conductor` | how a set is made ready for its engine: the code the engine is given, in a section and a key, its steps, its samples, how it is shared among engines. A step that must be tried on an engine is asked for, and the question asked again with what the engine said |
+| `lang.Expander` | what a set carries that is run before it is read (Glicol's JavaScript). A module may keep it in a file of its own (the role `expander`), loaded only for a set that has any |
 | `lang.Exampler` | lines of its own code for where susynth explains itself: an empty pane, the guide |
 
 An ability is asked about a set by its text, and gives a change back as line edits

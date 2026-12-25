@@ -95,7 +95,7 @@ func composeCmd(args []string) int {
 		return fail(err)
 	}
 	if *part == "" {
-		code, parts, err = writer.FromPlan(p)
+		code, parts, err = writer.FromPlan(string(text), p)
 	} else {
 		was := ""
 		if there {
@@ -104,7 +104,7 @@ func composeCmd(args []string) int {
 				return fail(fmt.Errorf("%s was not read", *out))
 			}
 		}
-		if code, parts, err = writer.AddPart(was, p, *part, *over); err != nil && !*over && strings.Contains(err.Error(), "already") {
+		if code, parts, err = writer.AddPart(was, string(text), p, *part, *over); err != nil && !*over && strings.Contains(err.Error(), "already") {
 			err = fmt.Errorf("%w (-over)", err)
 		}
 	}
