@@ -74,6 +74,7 @@ func (a *App) plugOverrides() map[string]plugOverride {
 }
 
 func (a *App) setPlugOverride(base string, o plugOverride) {
+	a.plugOver = nil // read again: another susynth may have written its own
 	a.plugOverrides()[base] = o
 	if o.Kind == "" && len(o.Play) == 0 && len(o.Unplay) == 0 {
 		delete(a.plugOver, base)

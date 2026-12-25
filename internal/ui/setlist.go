@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,14 +42,46 @@ func (a *App) saveSetlist() {
 	}
 }
 
+// freshSetlist takes the set list from its file, where another susynth may
+// have changed it: each change is saved as it is made, so the file has all
+// of this one's.
+func (a *App) freshSetlist() {
+	if _, err := os.Stat(paths.SetlistFile()); err != nil {
+		return
+	}
+	live := ""
+	if a.live >= 0 && a.live < len(a.setlist) {
+		live = a.setlist[a.live]
+	}
+	was := a.setlist
+	a.loadSetlist()
+	if live != "" && !slices.Equal(was, a.setlist) {
+		a.live = slices.Index(a.setlist, live)
+	}
+}
+
+// freshAt is freshSetlist, and where the entry that was at i is now: -1
+// when it is gone.
+func (a *App) freshAt(i int) int {
+	if i < 0 || i >= len(a.setlist) {
+		return -1
+	}
+	name, was := a.setlist[i], a.setlist
+	if a.freshSetlist(); slices.Equal(was, a.setlist) {
+		return i
+	}
+	return slices.Index(a.setlist, name)
+}
+
 func (a *App) addToSetlist(name string) {
+	a.freshSetlist()
 	a.setlist = append(a.setlist, name)
 	a.saveSetlist()
 	a.say(fmt.Sprintf("added \"%s\" to the set list (position %d) — press m to open Perform", name, len(a.setlist)), false)
 }
 
 func (a *App) removeFromSetlist(i int) {
-	if i < 0 || i >= len(a.setlist) {
+	if i = a.freshAt(i); i < 0 {
 		return
 	}
 	a.setlist = append(a.setlist[:i], a.setlist[i+1:]...)
@@ -61,6 +94,11 @@ func (a *App) removeFromSetlist(i int) {
 }
 
 func (a *App) moveInSetlist(i, d int) int {
+	at := a.freshAt(i)
+	if at < 0 {
+		return max(0, min(i, len(a.setlist)-1))
+	}
+	i = at
 	j := i + d
 	if i < 0 || j < 0 || i >= len(a.setlist) || j >= len(a.setlist) {
 		return i

@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/CurtisD4q/susynth/internal/dirlock"
 )
 
 // Adding, replacing and removing change the modules folder in steps, and
@@ -21,7 +23,7 @@ import (
 //   - the one it replaces is kept under another such name (replaced) until
 //     then. If it is found there with none in its place, the replacing was
 //     stopped between the two and Tidy puts it back;
-//   - one process does this at a time (tryLock).
+//   - one process does this at a time (dirlock).
 const (
 	adding   = ".adding-"   // + a random part: a copy not finished, or a module being deleted
 	replaced = ".replaced-" // + the name: the module that was there before
@@ -31,9 +33,6 @@ const (
 // name already.
 var ErrExists = errors.New("there is a module of that name already")
 
-// errHeld is that another process has the modules folder's lock.
-var errHeld = errors.New("another susynth is adding or removing a module")
-
 // lockWait is how long Add and Remove wait for another process to finish.
 var lockWait = time.Minute
 
@@ -41,22 +40,16 @@ var lockWait = time.Minute
 // that has it. Where the folder's disk has no locks (some network disks) it
 // goes on without: alone is false.
 func lock(ctx context.Context, dir string) (unlock func(), alone bool, err error) {
-	for until := time.Now().Add(lockWait); ; {
-		unlock, err := tryLock(dir)
-		switch {
-		case err == nil:
-			return unlock, true, nil
-		case !errors.Is(err, errHeld):
-			return func() {}, false, nil
-		case time.Now().After(until):
-			return nil, false, errHeld
-		}
-		select {
-		case <-ctx.Done():
-			return nil, false, ctx.Err()
-		case <-time.After(20 * time.Millisecond):
-		}
+	unlock, err = dirlock.Wait(ctx, dir, lockWait)
+	switch {
+	case err == nil:
+		return unlock, true, nil
+	case errors.Is(err, dirlock.ErrHeld):
+		return nil, false, fmt.Errorf("another susynth is adding or removing a module (%w)", err)
+	case ctx.Err() != nil:
+		return nil, false, ctx.Err()
 	}
+	return func() {}, false, nil
 }
 
 // Tidy mends what an Add stopped part-way left in the modules folder dir:
@@ -68,7 +61,7 @@ func Tidy(dir string) []string {
 	if !untidy(dir) {
 		return nil
 	}
-	unlock, err := tryLock(dir)
+	unlock, err := dirlock.Try(dir)
 	if err != nil {
 		return nil
 	}

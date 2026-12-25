@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/CurtisD4q/susynth/internal/dirlock"
 )
 
 // version is a taps module of that version, in a folder of its own.
@@ -110,7 +112,7 @@ func TestTidyAfterAKill(t *testing.T) {
 	has(t, dir, "")
 	// nothing is tidied under another susynth that is adding
 	os.MkdirAll(filepath.Join(dir, adding+"456"), 0o755)
-	unlock, err := tryLock(dir)
+	unlock, err := dirlock.Try(dir)
 	if err != nil {
 		t.Skip("no locks here: ", err)
 	}
@@ -127,14 +129,14 @@ func TestTidyAfterAKill(t *testing.T) {
 // ends is not waited for for ever; and Ctrl+C ends the waiting.
 func TestAddWaitsForAnother(t *testing.T) {
 	dir := t.TempDir()
-	unlock, err := tryLock(dir)
+	unlock, err := dirlock.Try(dir)
 	if err != nil {
 		t.Skip("no locks here: ", err)
 	}
 	was := lockWait
 	t.Cleanup(func() { lockWait = was })
 	lockWait = 50 * time.Millisecond
-	if _, err := Add(dir, version(t, "0.1.0"), false); !errors.Is(err, errHeld) {
+	if _, err := Add(dir, version(t, "0.1.0"), false); !errors.Is(err, dirlock.ErrHeld) {
 		t.Errorf("added under another's lock: %v", err)
 	}
 	lockWait = was

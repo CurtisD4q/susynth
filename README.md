@@ -1071,6 +1071,19 @@ or whole steps.
   changed since. `susynth render` uses the saved mix. Performing from the set list
   takes a set's track mix and plug-in sounds, and leaves the master mixer and settings as
   the performer has them. Nothing is asked when the last set is reopened at start-up.
+* **Two susynths at once.** You can have two open, in two terminals, on the same set and the
+  same settings.
+  * *The set:* what one saves the other takes in, or asks about if it has unsaved edits.
+  * *The song's state:* a part of it (the mix, the kept mixes, the settings, the plug-in
+    sounds, the favourite controls) that only one of them changed stays as that one saved it.
+    When both changed one, the last `^S` is what `mytrack.state` holds, and the state it
+    replaced is kept in `mytrack.before.state`: to have it back, close the set and give it
+    the first one's name. The undo history and the view are the last one's.
+  * *The settings:* each keeps what the other changed. Where both changed the same one, the
+    last is kept. A theme or a setting changed in one is seen in the other at its next start.
+  * *Recordings* begun in the same second are two files: the second's name ends in `-2`.
+  * *OSC in* and a MIDI device named by its path can be had by one at a time. The other says
+    so in its log (`Alt+l`) and goes on without; your setting stays on.
 * **Export the sound.** `Alt+X` writes the song's sound to a file, from its first bar, for
   as many seconds as you say (a song of sections that ends is offered at its own length).
   The file's name says the format:

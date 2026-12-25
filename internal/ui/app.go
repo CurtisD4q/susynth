@@ -65,21 +65,26 @@ type App struct {
 	setLines  *setsCache // the set's // set lines, for plug-in windows
 	viewWatch *viewWatch // a window asked for, until it joins
 	// the set's sound file, as last read, and when it was last looked at
-	sound     *soundfile.File
-	soundAt   soundStamp
-	soundSeen time.Time
-	setAt     soundStamp // the set's file as the editor last had it
-	setNext   soundStamp // and as it was last seen, while it changes
-	setHeld   string     // the text it held
-	setSeen   time.Time
-	diskText  string              // the file's text, while it is asked about
-	unkept    map[string]float64  // plug-in controls turned by hand and not kept (unkeptKey)
-	ab        map[string]*abState // each plug-in's other version (a flips), by its name lowered
-	moves     *movesCache         // the code's moves, for the marks on plug-ins' controls
-	tap       *tapTest            // the output delay's tap test, while it runs (tap.go)
-	ctx       *mint.Ctx           // while a key is being handled: to change page
-	scr       *mint.Screen        // the page shown
-	inMint    bool                // running under Mint: questions are its pop-ups
+	sound    *soundfile.File
+	soundAt  soundStamp
+	stateWas songstate.Known // the set's state as it was opened or last saved
+	// what another susynth's saving of the same set's state came to, when
+	// this one last saved it
+	stateTheirs songstate.Theirs
+	heldOff     config.Config // what was switched off here since another has it (applyOutputs)
+	soundSeen   time.Time
+	setAt       soundStamp // the set's file as the editor last had it
+	setNext     soundStamp // and as it was last seen, while it changes
+	setHeld     string     // the text it held
+	setSeen     time.Time
+	diskText    string              // the file's text, while it is asked about
+	unkept      map[string]float64  // plug-in controls turned by hand and not kept (unkeptKey)
+	ab          map[string]*abState // each plug-in's other version (a flips), by its name lowered
+	moves       *movesCache         // the code's moves, for the marks on plug-ins' controls
+	tap         *tapTest            // the output delay's tap test, while it runs (tap.go)
+	ctx         *mint.Ctx           // while a key is being handled: to change page
+	scr         *mint.Screen        // the page shown
+	inMint      bool                // running under Mint: questions are its pop-ups
 
 	cfg config.Config
 
@@ -306,7 +311,7 @@ func (a *App) addTemplates() {
 		return
 	}
 	a.cfg.Templates = version
-	_ = a.cfg.Save()
+	_ = a.saveCfg()
 	if len(added) > 0 {
 		a.say(fmt.Sprintf("%d template sets are in your sets folder: ^O opens one (template-house, …), and the Sets page lists them", len(added)), false)
 	}
@@ -346,7 +351,9 @@ func (a *App) loadInitial(o Options, first bool) {
 	if a.setFile != "" { // the state beside the set: nothing is asked at start-up
 		a.markSetOnDisk(text)
 		if st, err := songstate.Read(songstate.Path(a.setFile)); err == nil {
-			if left := a.useState(st, opened); left > 0 {
+			left := a.useState(st, opened)
+			a.knowState(a.setFile, st)
+			if left > 0 {
 				a.say(a.setName+"'s state is open"+leftOut(left), false)
 			}
 		} else {
@@ -354,6 +361,7 @@ func (a *App) loadInitial(o Options, first bool) {
 				a.say("the state of "+a.setName+" was not opened: "+err.Error(), true)
 			}
 			a.noState(a.setFile)
+			a.knowState(a.setFile, nil)
 		}
 		a.loadSound(false)
 	}
@@ -396,7 +404,7 @@ func (a *App) shutdown() {
 	if a.setFile != "" && !inSetsFolder(a.setFile) {
 		a.cfg.Set = ""
 	}
-	_ = a.cfg.Save()
+	_ = a.saveCfg()
 }
 
 func (a *App) say(msg string, isErr bool) {
@@ -830,7 +838,7 @@ func (a *App) altKey(k key) {
 		a.th = nextTheme(a.th)
 		a.usePalette()
 		a.cfg.Theme = a.th.Name
-		if err := a.cfg.Save(); err != nil {
+		if err := a.saveCfg(); err != nil {
 			a.say("theme: "+a.th.Name+", but it could not be saved: "+withoutPath(err), true)
 			return
 		}
@@ -1207,7 +1215,7 @@ func (a *App) finishPrompt(kind, name string) {
 		a.saveConfig()
 		return
 	case "midiin":
-		a.cfg.MidiIn = name
+		a.cfg.MidiIn, a.heldOff.MidiIn = name, ""
 		a.applyOutputs()
 		a.saveConfig()
 		return
@@ -1227,7 +1235,7 @@ func (a *App) finishPrompt(kind, name string) {
 		a.saveConfig()
 		return
 	case "mididev":
-		a.cfg.MidiDev = name
+		a.cfg.MidiDev, a.heldOff.MidiDev = name, ""
 		a.applyOutputs()
 		a.saveConfig()
 		if a.cfg.MidiDev != "" {
@@ -1327,7 +1335,7 @@ func (a *App) saveSet(name string) {
 	a.markSetOnDisk(a.ed.Text())
 	a.keepTakesLogged()
 	if a.saveState(p) {
-		a.say("saved "+shortPath(p)+" and its state ("+filepath.Base(songstate.Path(p))+")"+a.unkeptSaid(), false)
+		a.say("saved "+shortPath(p)+" and its state ("+filepath.Base(songstate.Path(p))+")"+a.theirsSaid()+a.unkeptSaid(), false)
 	}
 }
 
@@ -1427,11 +1435,12 @@ func (a *App) toggleRecord() {
 		a.say("cannot make the recordings folder: "+withoutPath(err), true)
 		return
 	}
-	a.recFile = filepath.Join(paths.RecordingsDir(), "set-"+time.Now().Format("20060102-150405")+".wav")
-	if err := a.eng.StartRecording(a.recFile); err != nil {
+	file, err := a.eng.StartNewRecording(filepath.Join(paths.RecordingsDir(), "set-"+time.Now().Format("20060102-150405")+".wav"))
+	if err != nil {
 		a.say("cannot record: "+withoutPath(err), true)
 		return
 	}
+	a.recFile = file
 	a.say("recording → "+shortPath(a.recFile), false)
 }
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 
+	"github.com/CurtisD4q/susynth/internal/dirlock"
 	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
@@ -76,6 +77,10 @@ type Config struct {
 	// ViewTerm opens viewer windows (Alt+v): a command with {cmd} where the
 	// viewer goes, or {cmdline} for it as one shell line; "" finds one.
 	ViewTerm string `json:"viewer_terminal"`
+
+	// was is these settings as they were read or last saved: what differs
+	// from it is what was changed here (Save).
+	was *Config
 }
 
 // Default returns first-run settings.
@@ -88,13 +93,21 @@ func file() string { return filepath.Join(paths.ConfigDir(), "config.json") }
 
 // Load returns the saved config and whether this is the first launch.
 func Load() (Config, bool) {
+	c, ok := read()
+	c.was = c.copied()
+	return c, !ok
+}
+
+// read is the settings in the file, or the first run's and false where it
+// has none.
+func read() (Config, bool) {
 	c := Default()
 	b, err := os.ReadFile(file())
 	if err != nil {
-		return c, true
+		return c, false
 	}
 	if json.Unmarshal(b, &c) != nil {
-		return Default(), true
+		return Default(), false
 	}
 	if c.BPM < 20 || c.BPM > 400 {
 		c.BPM = 120
@@ -105,16 +118,29 @@ func Load() (Config, bool) {
 	if c.ChangeOn != "now" {
 		c.ChangeOn = "bar" // Glicol's own way, and the default
 	}
-	return c, false
+	return c, true
 }
 
-// Save writes the config.
+// Save writes the settings. Another susynth may be open and have saved its
+// own since these were read: what was not changed here stays as the file
+// has it now, so that closing one does not undo what was set in the other.
 func (c Config) Save() error {
 	if _, err := paths.Ensure(paths.ConfigDir()); err != nil {
 		return err
 	}
-	b, _ := json.MarshalIndent(c, "", "  ")
-	return safefile.Write(file(), b, 0o644)
+	defer dirlock.Brief(paths.ConfigDir())()
+	out := c
+	if there, ok := read(); ok && c.was != nil {
+		out = merged(*c.was, c, there)
+	}
+	b, _ := json.MarshalIndent(out, "", "  ")
+	if err := safefile.Write(file(), b, 0o644); err != nil {
+		return err
+	}
+	if c.was != nil {
+		*c.was = *c.copied()
+	}
+	return nil
 }
 
 // MidiBinding ties a MIDI control (a knob or fader on a controller) to
