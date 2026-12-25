@@ -1,9 +1,20 @@
 package synth
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 )
+
+// BankOf is the name a set calls a file of the samples folder by, from its
+// path in it: kicks/one.wav is one of kicks, and My Snap.wav is my_snap.
+func BankOf(rel string) string {
+	first, _, in := strings.Cut(filepath.ToSlash(rel), "/")
+	if !in {
+		first = strings.TrimSuffix(first, filepath.Ext(first))
+	}
+	return glicolFileName(first)
+}
 
 // SampleFiles are the files behind the sample a set names (sp \name), as
 // GlicolSample finds it: every file of its bank in the samples folder (a

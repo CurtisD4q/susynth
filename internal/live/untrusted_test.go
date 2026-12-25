@@ -27,10 +27,10 @@ func FuzzWantedSample(f *testing.F) {
 			return
 		}
 		dir := filepath.Join(string(filepath.Separator), "samples")
-		for _, ext := range []string{".wav", ".flac", ""} {
-			file, from := samplePath(dir, name, ext)
-			if filepath.Dir(file) != dir || filepath.Dir(from) != dir || strings.HasPrefix(filepath.Base(file), ".") {
-				t.Fatalf("%q would be kept at %s, with its address at %s", name, file, from)
+		for _, ext := range fetchedKinds {
+			file := filepath.Join(dir, name+ext)
+			if filepath.Dir(file) != dir || strings.HasPrefix(filepath.Base(file), ".") {
+				t.Fatalf("%q would be kept at %s", name, file)
 			}
 		}
 		u, err := url.Parse(address)

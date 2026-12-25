@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	txt "github.com/CurtisD4q/min-base/text"
+
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
@@ -67,13 +69,13 @@ func (a *App) askSection() {
 // (it is asked again when a set next wants that host). While something
 // else is being asked it waits its turn along the bottom row, where yes
 // is y and Enter.
-func (a *App) askFetch(host string) {
+func (a *App) askFetch(host string, count int) {
 	typed := func() { a.startPrompt("fetch", "let sets fetch samples from "+host+"? (y/n): ", "") }
 	if a.awaiting != "" || a.menu.on {
 		typed()
 		return
 	}
-	a.openPick("Fetch samples from "+host+"?", "a set asks to download from it · ↓ Enter: yes · Esc: not now", []keyChoice{
+	a.openPick("Fetch samples from "+host+"?", "a set asks to download "+txt.Count(count, "sample")+" from it · ↓ Enter: yes · Esc: not now", []keyChoice{
 		{label: "No: fetch nothing from it", bare: true, do: func() { a.finishPrompt("fetch", "n") }},
 		{label: "Yes: sets may fetch samples from " + host, bare: true, do: func() { a.finishPrompt("fetch", "y") }},
 	}, typed)

@@ -62,14 +62,14 @@ func TestASongIsPackedAndOpenedElsewhere(t *testing.T) {
 	for _, f := range p.Manifest.Files {
 		names = append(names, f.Name)
 	}
-	if got := strings.Join(names, " "); got != "carried.glicol carried.state samples/mykick.url samples/mykick.wav samples/snares/a.wav samples/snares/b.wav" {
+	if got := strings.Join(names, " "); got != "carried.glicol carried.state samples/mykick.wav samples/snares/a.wav samples/snares/b.wav" {
 		t.Errorf("the pack holds: %s", got)
 	}
 	n := p.Manifest.Needs
 	if strings.Join(n.Plugins, ",") != "Surge XT" || strings.Join(n.SFZ, ",") != "piano" || strings.Join(n.Recordings, ",") != "take" || strings.Join(n.Missing, ",") != "nowhere" {
 		t.Errorf("what it needs: %+v", n)
 	}
-	for _, w := range []string{"packed carried into", "the set, its state and 4 sample files", "the plug-in Surge XT", "the SFZ instrument piano", "\\nowhere, which could not be found"} {
+	for _, w := range []string{"packed carried into", "the set, its state and 3 sample files", "the plug-in Surge XT", "the SFZ instrument piano", "\\nowhere, which could not be found"} {
 		if !said(a, w) {
 			t.Errorf("it does not say %q: %q", w, lastSaid(a))
 		}
@@ -88,7 +88,7 @@ func TestASongIsPackedAndOpenedElsewhere(t *testing.T) {
 	if b.setName != "carried" || b.ed.Text() != packedSet || b.prompt != nil || b.eng.Mixer().Amp != 0.6 || !b.cfg.AskState {
 		t.Fatalf("opened %q, master %+v, prompt %+v: %q", b.setName, b.eng.Mixer(), b.prompt, lastSaid(b))
 	}
-	for _, f := range []string{"mykick.wav", "mykick.url", "snares/a.wav", "snares/b.wav"} {
+	for _, f := range []string{"mykick.wav", "snares/a.wav", "snares/b.wav"} {
 		if _, err := os.Stat(filepath.Join(paths.SamplesDir(), filepath.FromSlash(f))); err != nil {
 			t.Errorf("%s was not unpacked", f)
 		}
@@ -96,7 +96,7 @@ func TestASongIsPackedAndOpenedElsewhere(t *testing.T) {
 	if files, _ := synth.SampleFiles("snares_1"); len(files) != 2 {
 		t.Errorf("the samples unpacked are not found: %v", files)
 	}
-	for _, w := range []string{"unpacked carried.glicolpack: the set carried, its state and 4 new sample files", "it also plays, and the pack does not hold: the plug-in Surge XT"} {
+	for _, w := range []string{"unpacked carried.glicolpack: the set carried, its state and 3 new sample files", "it also plays, and the pack does not hold: the plug-in Surge XT"} {
 		if !said(b, w) {
 			t.Errorf("it does not say %q: %q", w, lastSaid(b))
 		}
@@ -105,7 +105,7 @@ func TestASongIsPackedAndOpenedElsewhere(t *testing.T) {
 	// opened again, with one sample of the same name that is another sound
 	os.WriteFile(filepath.Join(paths.SamplesDir(), "mykick.wav"), []byte(wav+"more"), 0o644)
 	b.loadSet(file)
-	if !said(b, "1 sample file of yours with the same name as the pack's, and another sound, was kept: mykick.wav") || !said(b, "(3 you had already)") {
+	if !said(b, "1 sample file of yours with the same name as the pack's, and another sound, was kept: mykick.wav") || !said(b, "(2 you had already)") {
 		t.Errorf("a sample of mine: %q", lastSaid(b))
 	}
 	// what is no pack opens nothing
@@ -114,5 +114,41 @@ func TestASongIsPackedAndOpenedElsewhere(t *testing.T) {
 	b.loadSet(bad)
 	if b.setName != "carried" || !said(b, "the pack was not opened") {
 		t.Errorf("a bad pack: %q", lastSaid(b))
+	}
+}
+
+// A pack's samples may have names that the person's other sets already
+// play. It is said which of them now play something else.
+func TestAPackSaysWhatItChanges(t *testing.T) {
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
+	defer synth.LoadSamples(filepath.Join(t.TempDir(), "none"))
+	alias := synth.SampleAliases()[0][0]
+	from, wav := t.TempDir(), string(squareWAV())
+	song := songpack.Song{Name: "s", Text: "o: seq 60 >> sp \\kit\n", SamplesDir: from}
+	for _, f := range []string{alias + ".wav", "kit/b.wav", "end/z.wav", "fresh.wav"} {
+		p := filepath.Join(from, filepath.FromSlash(f))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte(wav), 0o644)
+		song.Samples = append(song.Samples, p)
+	}
+	file := filepath.Join(t.TempDir(), "s"+songpack.Ext)
+	if _, err := songpack.Write(file, song); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"kit/a.wav", "kit/c.wav", "end/a.wav"} {
+		p := filepath.Join(paths.SamplesDir(), filepath.FromSlash(f))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte(wav), 0o644)
+	}
+	synth.LoadSamples(paths.SamplesDir())
+	a := testApp()
+	a.cfg = config.Default()
+	a.loadSet(file)
+	if !said(a, `in your other sets too, \`+alias+`, \kit now play other sounds: the pack's samples have those names`) {
+		t.Errorf("it does not say so: %q", lastSaid(a))
+	}
+	a.loadSet(file) // nothing is new the second time
+	if said(a, "in your other sets too") && strings.Contains(lastSaid(a), "in your other sets too") {
+		t.Errorf("again: %q", lastSaid(a))
 	}
 }

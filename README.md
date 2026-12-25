@@ -905,8 +905,8 @@ riff: seq 60 >> sp \guitar
   `##addSampleFiles("kick", "https://example.com/kick.wav")#`. The first time a set asks for one
   from a site, you are asked whether sets may fetch from that site; nothing is fetched until
   you say yes. It is then fetched once, checked to be a sound (WAV or FLAC, up to 32 MB) and
-  kept in the samples folder as `kick.wav`, with `kick.url` beside it saying where it came
-  from. **Fetch samples from** in Settings shows the sites you have allowed, and forgets them.
+  kept in the samples folder as `kick.wav`; `fetched.json`, in the folder above, says where each
+  came from. A file you put there yourself is never written over. **Fetch samples from** in Settings shows the sites you have allowed, and forgets them.
   `render -fetch` and `check -fetch` allow it for the one command.
 * **Free libraries:** `susynth samples packs` lists three free (CC0) libraries, and
   `susynth samples install tr808` downloads one: the TR-808 (13 MB), the Versilian

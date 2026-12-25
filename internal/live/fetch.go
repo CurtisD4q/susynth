@@ -2,6 +2,8 @@ package live
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -29,14 +31,26 @@ import (
 // the person has said that site may be (AllowHost): a set is code from
 // anywhere, and should not be able to make this computer call wherever it
 // likes. A sample that is fetched is checked to be sound, and kept in the
-// samples folder under its name, with the place it came from beside it
-// (kick.wav and kick.url), so it is fetched once and is there to see.
+// samples folder under its name (kick.wav), and where it came from is
+// written down (fetched.go), so it is fetched once.
 
 var fetching struct {
 	sync.Mutex
 	hosts map[string]bool
 	any   bool
+	// how many samples were asked for since susynth started, and the bytes
+	// that came
+	count int
+	bytes int64
 }
+
+// What is fetched while susynth runs, at most: a yes to a site is not a yes
+// to any number of samples.
+const (
+	maxFetches    = 500
+	maxFetchBytes = 1 << 30
+	maxFetchTime  = 10 * time.Minute // of one run of a set
+)
 
 // AllowHost says sets may fetch samples from host (as a URL has it:
 // example.com, or example.com:8080).
@@ -101,32 +115,26 @@ func hostOf(w runner.Want) (string, error) {
 	return strings.ToLower(u.Host), nil
 }
 
-// samplePath is where a fetched sample is kept, and where its address is.
-func samplePath(dir, name, ext string) (file, from string) {
-	return filepath.Join(dir, name+ext), filepath.Join(dir, name+".url")
-}
-
-// fetchedFrom is the address a sample in the samples folder was fetched
-// from: "" for one that was not fetched (it is the person's own).
-func fetchedFrom(dir, name string) string {
-	_, from := samplePath(dir, name, "")
-	b, err := os.ReadFile(from)
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(b))
-}
-
-// have reports whether a wanted sample is here already: a sample by that
-// name that is the person's own, or was fetched from the same place.
-func haveWanted(dir string, w runner.Want) bool {
+// haveWanted reports whether a wanted sample is here already: a sample by
+// that name that is the person's own, or was fetched from the same place.
+// own is set for one of the person's own.
+func haveWanted(dir string, w runner.Want) (have, own bool) {
 	sm, _ := sampleCalled(w.Name)
 	if sm == nil {
-		return false
+		return false, false
 	}
-	from := fetchedFrom(dir, w.Name)
-	return from == "" || from == w.URL
+	f, same, was := fetchedAs(dir, w.Name)
+	switch {
+	case was && f.URL == w.URL:
+		return true, false
+	case was && same:
+		return false, false // fetched from elsewhere: it is another sample now
+	}
+	return true, true
 }
+
+// errOwn is why a sample is not fetched whose name one of the person's has.
+var errOwn = errors.New("a file of yours in the samples folder has its name, and is left as it is")
 
 // fetchSample fetches a wanted sample into the samples folder. Its host,
 // and any host it is sent on to, must be allowed.
@@ -140,6 +148,15 @@ func fetchSample(ctx context.Context, dir string, w runner.Want) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
+	fetching.Lock()
+	over := fetching.count >= maxFetches || fetching.bytes >= maxFetchBytes
+	if !over {
+		fetching.count++
+	}
+	fetching.Unlock()
+	if over {
+		return fmt.Errorf("\\%s is not fetched: up to %d samples, or %d MB, are fetched before susynth is started again", w.Name, maxFetches, maxFetchBytes>>20)
+	}
 	client := &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 5 {
 			return errors.New("it is sent on too many times")
@@ -166,6 +183,9 @@ func fetchSample(ctx context.Context, dir string, w runner.Want) error {
 		return fmt.Errorf("\\%s could not be fetched from %s: it answered %s", w.Name, req.URL.Host, resp.Status)
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, synth.MaxSampleFile+1))
+	fetching.Lock()
+	fetching.bytes += int64(len(b))
+	fetching.Unlock()
 	if err != nil {
 		return fmt.Errorf("\\%s could not be fetched from %s: %w", w.Name, req.URL.Host, err)
 	}
@@ -179,17 +199,36 @@ func fetchSample(ctx context.Context, dir string, w runner.Want) error {
 	if _, err := paths.Ensure(dir); err != nil {
 		return err
 	}
-	// one fetched before under this name, of another kind, gives way
-	for _, old := range []string{".wav", ".flac"} {
-		if old != ext && fetchedFrom(dir, w.Name) != "" {
-			os.Remove(filepath.Join(dir, w.Name+old))
+	return keepFetched(dir, w, ext, b)
+}
+
+// keepFetched puts a fetched sample in the samples folder. One fetched
+// before under its name gives way; a file of the person's does not.
+func keepFetched(dir string, w runner.Want, ext string, b []byte) error {
+	list, before := fetchedList(), ""
+	for _, kind := range fetchedKinds {
+		old := filepath.Join(dir, w.Name+kind)
+		if _, err := os.Lstat(old); errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if f, ok := list[old]; !ok || sumOf(old) != f.SHA256 {
+			return fmt.Errorf("\\%s is not fetched: %w", w.Name, errOwn)
+		}
+		if kind != ext {
+			before = old
 		}
 	}
-	file, from := samplePath(dir, w.Name, ext)
+	file, sum := filepath.Join(dir, w.Name+ext), sha256.Sum256(b)
+	if err := setFetched(file, fetched{URL: w.URL, SHA256: hex.EncodeToString(sum[:])}); err != nil {
+		return err
+	}
 	if err := safefile.Write(file, b, 0o644); err != nil {
 		return err
 	}
-	return safefile.WriteString(from, w.URL+"\n", 0o644)
+	if before != "" {
+		os.Remove(before)
+	}
+	return nil
 }
 
 // wanted sorts the samples a set's JavaScript asked for from the web:
@@ -198,27 +237,46 @@ func fetchSample(ctx context.Context, dir string, w runner.Want) error {
 // "ask" note, one for each site) or an address is not one.
 func wanted(wants []runner.Want) (need []runner.Want, notes []Note, stop bool) {
 	dir := paths.SamplesDir()
-	var asked []string
-	for _, w := range wants {
+	asked := map[string]int{} // a site's note, by its place in notes
+	names := map[string][]string{}
+	for i, w := range wants {
 		host, err := hostOf(w)
+		if slices.ContainsFunc(wants[:i], func(x runner.Want) bool { return x.Name == w.Name && x.URL == w.URL }) {
+			continue
+		}
+		have, own := false, false
+		if err == nil {
+			have, own = haveWanted(dir, w)
+		}
 		switch {
 		case err != nil:
 			notes = append(notes, Note{Kind: "err", Line: w.Line, Text: err.Error()})
 			stop = true
 		case synth.IsBuiltinSample(w.Name):
 			notes = append(notes, Note{Kind: "log", Warn: true, Text: fmt.Sprintf("line %d: \\%s is one of Glicol's own samples, so the one at %s is not fetched", w.Line, w.Name, host)})
-		case haveWanted(dir, w):
+		case have:
 			// fetched before, or the person's own sample has the name
-		case !HostAllowed(host):
-			if !slices.Contains(asked, host) {
-				asked = append(asked, host)
-				notes = append(notes, Note{Kind: "ask", Line: w.Line, Host: host,
-					Text: fmt.Sprintf("this set asks to fetch \\%s from %s, which this computer has not been told it may fetch from", w.Name, host)})
+			if was := formerly(dir, w.Name); own && was != "" && was != w.URL {
+				notes = append(notes, Note{Kind: "log", Warn: true, Text: fmt.Sprintf("line %d: \\%s in your samples folder is not the one at %s, and is what plays: take it out of the folder for that one to be fetched", w.Line, w.Name, host)})
 			}
+		case !HostAllowed(host):
+			at, was := asked[host]
+			if !was {
+				at = len(notes)
+				asked[host] = at
+				notes = append(notes, Note{Kind: "ask", Line: w.Line, Host: host})
+			}
+			names[host] = append(names[host], `\`+w.Name)
+			notes[at].Count = len(names[host])
+			notes[at].Text = fmt.Sprintf("this set asks to fetch %s from %s, which this computer has not been told it may fetch from", someOf(names[host]), host)
 			stop = true
 		default:
 			need = append(need, w)
 		}
+	}
+	if len(need) > maxFetches {
+		notes = append(notes, Note{Kind: "err", Line: need[0].Line, Text: fmt.Sprintf("this set asks to fetch %d samples: %d at most are", len(need), maxFetches)})
+		stop = true
 	}
 	if stop {
 		need = nil
@@ -226,13 +284,27 @@ func wanted(wants []runner.Want) (need []runner.Want, notes []Note, stop bool) {
 	return need, notes, stop
 }
 
+// someOf is a list of samples said shortly: how many, and the first few.
+func someOf(names []string) string {
+	switch n := len(names); {
+	case n == 1:
+		return names[0]
+	case n <= 4:
+		return fmt.Sprintf("%d samples (%s)", n, strings.Join(names, ", "))
+	default:
+		return fmt.Sprintf("%d samples (%s, …)", n, strings.Join(names[:3], ", "))
+	}
+}
+
 // fetchAll fetches samples into the samples folder and reads the folder
 // again. ok is false when one could not be fetched.
 func fetchAll(need []runner.Want) (notes []Note, ok bool) {
 	dir := paths.SamplesDir()
 	ok = true
+	ctx, cancel := context.WithTimeout(context.Background(), maxFetchTime)
+	defer cancel()
 	for _, w := range need {
-		if err := fetchSample(context.Background(), dir, w); err != nil {
+		if err := fetchSample(ctx, dir, w); err != nil {
 			notes = append(notes, Note{Kind: "err", Line: w.Line, Text: err.Error()})
 			ok = false
 			continue
