@@ -24,8 +24,7 @@ owner has it, and it belongs here when it is mended.
 |---|---|---|---|
 | A set's Glicol | Make sound. It is run by an engine with no files and no network | The engine is WebAssembly, and is given no folder, no argument and no socket. It may take 512 MB | `internal/glicolvm/vm.go`, `maxPages` and `New` |
 | A set's size | Take time to read | 1 MB at most, wherever a set or a plan is opened | `internal/paths/paths.go`, `ReadSet` |
-| A set's JavaScript | Work out code, and ask for samples from the web. It has no files, no network and no programs | Only the functions susynth gives it are there. It may run for 2 seconds and take 256 MB | `internal/glicoljs/glicoljs.go:37`, `:42`, `:314` |
-| A set's JavaScript, with the Glicol module | The same | It runs in the module's own sandbox: 512 MB, and 10 seconds for an answer | `internal/modhost/host.go:50`, `:155`, `:157` |
+| A set's JavaScript | Work out code, and ask for samples from the web. It has no files, no network and no programs | It runs in the Glicol module's own sandbox: 512 MB, and 10 seconds for an answer, whatever it is doing. The module itself stops it after 2 seconds where it can | `internal/modhost/host.go`, `start`, `ask` |
 | A set's `//` comments | Name parts, sections, plug-ins, samples, instruments. Numbers may be absurd | A number out of its range is refused with its line, or held to the range | `kit/songmodel/song.go:151`, `:251`, `takes.go:84`, `moves.go:214` |
 | `// NAME plays PLUG-IN` | Start a plug-in **that is installed** | It is found by name in the list of those installed. A path in a set starts nothing | `internal/plughost/session.go:279` |
 | A plug-in's saved sound, in a set, a state, a pack or the library | Be given to the plug-in, which is a native program with the person's rights | The plug-in runs in another process, so a crash is not susynth's. What it does with the bytes is up to it | `internal/plughost/client.go` |
