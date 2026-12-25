@@ -85,6 +85,22 @@ func (e *Engine) MuteNewTracks(on bool) {
 	e.mu.Unlock()
 }
 
+// MuteSilenced mutes the tracks a song's section silences now, and gives
+// what the section multiplies every chain's level by. It is for a set about
+// to be mixed out: its song goes, and with it what kept them silent, so they
+// stay as they are heard and show as muted.
+func (e *Engine) MuteSilenced() (level float64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for name := range e.gate {
+		if t := e.tracks[name]; t != nil && !t.mute {
+			t.mute = true
+			e.note(journalTrack(t.name), "mute", onOff(true))
+		}
+	}
+	return float64(orOne(e.gateLevel))
+}
+
 func isOld(name string) bool { return strings.HasPrefix(name, OldPrefix) }
 
 // HasOld reports whether an old set is still playing.
