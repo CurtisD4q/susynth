@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
+	"github.com/CurtisD4q/susynth/kit/voice"
 )
 
 // Effects that do not belong to one chain, and sounds that steer another
@@ -174,12 +174,12 @@ func (s *Set) mistakes() []Mistake {
 	out = append(out, s.timeMistakes()...)
 	for _, u := range s.Plugs { // a tone's words, then a voice's: vowels and voices only
 		if f := strings.Fields(u.Name); u.Tone {
-			if _, err := synth.ParseTone(strings.Join(f[1:], " ")); err != nil {
+			if _, err := voice.ParseTone(strings.Join(f[1:], " ")); err != nil {
 				out = append(out, Mistake{u.Line, err.Error()})
 			}
 		}
 		if f := strings.Fields(u.Name); u.Voice && len(f) > 0 {
-			if _, err := synth.ParseVoice(strings.Join(f[1:], " ")); err != nil {
+			if _, err := voice.Parse(strings.Join(f[1:], " ")); err != nil {
 				out = append(out, Mistake{u.Line, err.Error()})
 			}
 		}

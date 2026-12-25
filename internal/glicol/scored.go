@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/score"
+	"github.com/CurtisD4q/susynth/kit/voice"
 )
 
 // What package score needs of a language, for Glicol: the notes a chain is
@@ -713,7 +713,7 @@ func (s *Set) scoreMistakes() []Mistake {
 		}
 		if r.Kind == score.KindSings {
 			for _, w := range r.Words {
-				if w != "-" && !synth.IsVowel(w) {
+				if w != "-" && !voice.IsVowel(w) {
 					say(r.Line, "// %s: %s is not a vowel the voice sings (ah eh ee oh oo, or - to hold the one before)", r.Text, w)
 				}
 			}
