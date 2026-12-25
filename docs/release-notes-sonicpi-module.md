@@ -4,7 +4,8 @@ A draft for `susynth-sonicpi-module`. Nothing is published. Its build gives it v
 
 > **You need this module if your sets use effects in comment lines**, such as
 > `// keys through reverb`. It is not a language: to play anything at all, add the
-> [Glicol module](https://github.com/CurtisD4q/susynth-glicol-module) first.
+> [Glicol module](https://github.com/CurtisD4q/susynth-glicol-module) first. Songs made from a plan
+> (`susynth compose` and `part`), by you or by an AI agent, need this one as well.
 
 ## Add it
 

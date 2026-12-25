@@ -15,6 +15,8 @@ Neither is finished before the other. Change whichever is wrong.
   susynth find glassy ringing, not noisy      sounds here, measured, best fit first
   susynth start "the idea"                    the short of all this, for one song
   susynth status song.plan                    where a song is, if you lose your place
+The sounds of a plan are made with effects: if a tool says one is not found, the user has to
+add the Sonic Pi module (susynth modules says how). Ask them to; do not work round it.
 Over MCP each of these is a tool of the same name (find is find_sound, guide has
 topics), and files are named in the songs folder. Every command takes -json. Every
 mistake is said with its line and its fix.

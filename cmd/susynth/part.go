@@ -106,6 +106,9 @@ func turn(in, name, piece string) error {
 			}
 		}
 	}
+	if err := lacksOf(code); err != nil {
+		return err
+	}
 	if wrong := mistakesOf(code); len(wrong) > 0 {
 		return fmt.Errorf("the set would have a mistake on its line %d: %s", wrong[0].Line, wrong[0].Text)
 	}

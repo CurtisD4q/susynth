@@ -14,9 +14,9 @@
 > set that uses an effect (`// keys through reverb`) needs a second module too: section 3.
 
 A draft. Nothing here is published, and the release has no number yet. It says what is true
-since Glicol was taken out of the program (step 13, stage 2), and was merged with that.
+now that Glicol is out of the program.
 
-Written from what was merged into `main` after v1.5.2, up to that change, on 25 December
+Written from what was merged into `main` after v1.5.2, up to the afternoon of 25 December
 2026. The last section lists what could not be confirmed.
 
 ## The short of it
@@ -166,6 +166,12 @@ Each module has its own licence:
   (section 3). A script that runs `susynth render` or `check`, and an AI agent that uses
   susynth, need it too.
 - **A set with an effect does not play** until the Sonic Pi module is added.
+- **Songs made from a plan need the Sonic Pi module too** (`susynth compose` and `part`, and an AI
+  agent that uses them), since most of the sounds a plan can name are made with effects. Without
+  it nothing is written, and what to add is said.
+- **The editor opens a little later:** in about a third of a second, where it took a fiftieth, as
+  it reads the language from its module. The very first command takes a few seconds, while the
+  module is compiled; that is kept, in about 70 MB of `~/.cache/susynth`.
 - **Installing on a machine with no internet** now takes two things: the program and a copy of
   the Glicol module's folder.
 - **Effects work on Linux only.** The Sonic Pi module has a helper program for Linux
@@ -206,7 +212,8 @@ Each module has its own licence:
 - **A long refusal is shown whole** under the code, and not cut at the edge.
 - **The screen keeps up.** While a set plays it is drawn as often as Settings says (60 times a
   second unless you change it); before, it was ten. A key shows at once, where it could take a
-  tenth of a second. This is on Linux, and takes somewhat more of the processor: choose 30 or
+  tenth of a second; in a very long set (11 KB) it can still take that, and now and then more,
+  while it plays. This is on Linux, and takes somewhat more of the processor: choose 30 or
   15 in Settings for less.
 - **On a full disk, unsaved work is not said to be kept.** Quitting offered "Keep for later"
   when no copy could be written, and the work was lost. It now says so, and stays.

@@ -141,7 +141,9 @@ that cannot be made.
 .TP
 .BI "compose [\-o OUT.glicol] [\-over] [\-json] " song.plan
 Make the set a plan says: every note as patterns, every sound as a line, and each part at the
-level its job sits at in a mix. The same plan makes the same set. A set that is there is not
+level its job sits at in a mix. Most sounds a plan names are made with effects, so this and
+.B part
+need the Sonic Pi module. The same plan makes the same set. A set that is there is not
 written over, unless
 .B \-over
 says so, and then it is kept beside the new one as song.1.glicol. With
@@ -316,10 +318,15 @@ monitor:
 .BR tracks ,
 .BR roll " (the piano roll),"
 .BR mixer ,
-.B log
-or
+.BR log ,
 .B midi
-(the MIDI device: keyboard, pads and faders).
+(the MIDI device: keyboard, pads and faders),
+.B chain
+(the chain panel),
+.B song
+(the song panel) or
+.B samples
+(the sample panel).
 .B Alt+v
 in the editor opens one for you.
 .TP
@@ -751,7 +758,8 @@ Sets the Link session's tempo for everyone when the set runs;
 plays at the session's tempo.
 .PP
 .B check
-says what these comments get wrong; live, the log says it and the rest plays.
+says what these comments get wrong, a name that no effect or plug\-in has among them. Live, the
+message row and the log say it, and the rest plays.
 .SH MAKING A TRACK
 Each of these writes into the set, as Glicol and comments, so the code is still
 the song and still plays on glicol.org (where the comments are only comments).
@@ -1242,7 +1250,14 @@ Sets (as
 .I .glicol
 files), recordings, and the samples folder: one sub\-folder of
 .I .wav
+or
+.I .flac
 files for each bank.
+.TP
+.I ~/.local/share/susynth/modules/
+The modules you have added, a folder each:
+.B susynth modules
+adds and removes them.
 .TP
 .I song.state
 Beside the set
@@ -1266,7 +1281,7 @@ Settings and learnt MIDI knobs (macOS:
 .IR "~/Library/Application Support/susynth/" ).
 .TP
 .I ~/.cache/susynth/glicol/
-Glicol's engine compiled for this computer (macOS:
+The Glicol module's code compiled for this computer, about 70 MB (macOS:
 .IR ~/Library/Caches/susynth/glicol/ ).
 Deleting it is safe: it is made again.
 .SH ENVIRONMENT
@@ -1290,6 +1305,9 @@ is not set.
 .TP
 .BR CLAP_PATH ", " VST3_PATH
 More folders to look for plug-ins in.
+.TP
+.B SUSYNTH_PLUGIN_PATH_ONLY
+1 looks for plug-ins in those folders alone.
 .TP
 .B MIN_PAGE
 0 leaves the terminal's own background alone. Otherwise a theme that paints

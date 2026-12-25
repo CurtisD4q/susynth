@@ -52,9 +52,10 @@ you have added the Glicol module with the two commands above.
 
 **The effects are a module too.** A comment such as `// keys through reverb` asks for an effect
 of the **Sonic Pi module**, and a set with one is not played until that module is added.
-[Add the modules](#add-the-modules) says how; it is built with Go for now, and takes a few
-minutes. Everything else a Glicol set can ask for comes with the Glicol module: its nodes, its
-samples (`sp \808bd`) and its JavaScript.
+[Add the modules](#add-the-modules) says how; it is built with Go for now, which takes a
+minute. Songs made [from a plan](#from-a-plan), by you or by an AI agent, need it too, since their
+sounds are made with effects. Everything else a Glicol set can ask for comes with the Glicol
+module: its nodes, its samples (`sp \808bd`) and its JavaScript.
 
 The set below needs the Glicol module and no other. Its line `// lead plays Surge XT` gives the lead to a plug-in if
 you have it ([plug-ins](#plug-ins-and-instruments)); without it, the lead plays Glicol's own
@@ -112,8 +113,9 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
   compiled to WebAssembly, then run by [wazero](https://github.com/tetratelabs/wazero), a
   pure-Go runtime. Glicol makes every sample of sound; nothing is translated.
 * **Sandboxed.** The engine has no network and no file system. It can only make sound.
-* **Quick to start.** The engine is compiled for your computer once and kept: a launch has it
-  ready in about 55 ms (about a second the first time).
+* **Quick to start.** The module's code is compiled for your computer once and kept. The first
+  command that needs it takes a few seconds; after that the editor is on the screen in about a
+  third of a second.
 * **Every chain is a track.** Glicol gives each chain with a plain name (`bass: …`) its own
   sound as well as the mix, so each is a track in the mixer, with its level, mute, solo,
   filter and meter.
@@ -207,7 +209,7 @@ To **run** a prebuilt binary:
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
 | A language | **Yes, to play anything** | The Glicol module, about 36 MB: [add the modules](#add-the-modules). It has Glicol's engine, its nodes and its samples. git fetches it. |
-| Disk space | Yes | About 25 MB for the program, about 36 MB for the Glicol module, and about 40 MB of cache: the module's files compiled for this computer, made the first time they are used. |
+| Disk space | Yes | About 28 MB for the program and its helper, about 36 MB for the Glicol module, and about 70 MB of cache: the module's files compiled for this computer, made the first time they are used. |
 | Rust, a browser, Glicol itself | No | Glicol's engine is in the module, already built. No other music software is needed. |
 | Effects (reverb, echo, the filters…) | To play a set that uses them (`// keys through reverb`) | The Sonic Pi module. Linux only, and for now it is built with Go 1.26: [add the modules](#add-the-modules). |
 | Your own samples | Optional | `.wav` or `.flac` files in the samples folder. |
@@ -233,6 +235,7 @@ Needs Go 1.26 or newer, git to fetch the source, and make (or see [Build](#build
 git clone https://github.com/CurtisD4q/susynth
 cd susynth
 make install        # builds, then installs into ~/.local/bin
+cd ..
 ```
 
 `~/.local/bin` has to be on your PATH for `susynth` to be found. After `make install` the
@@ -248,8 +251,10 @@ language in it.
 | a set with an effect in a comment line, `// keys through reverb`, or a bus on one (a bus is one effect that several chains share) | the [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) | `reverb is not found: it is an effect the sonicpi module brings, and that module is not added` |
 
 A set that asks for an effect is not played at all until the Sonic Pi module is there: it would
-not sound as it was written. The starter set the editor opens with, `examples/first.glicol` and
-`examples/glass_circuit.glicol` need only the Glicol module.
+not sound as it was written. The starter set the editor opens with, the five template songs,
+`examples/first.glicol` and `examples/glass_circuit.glicol` need only the Glicol module. A song
+made [from a plan](#from-a-plan) (`susynth compose` and `part`, and the plans in
+`examples/plans`) needs both: words such as `drive`, `high cut` and `reverb` are effects.
 
 **The Glicol module** is a folder of files. Nothing in it needs building:
 
@@ -269,6 +274,7 @@ git clone https://github.com/CurtisD4q/susynth-sonicpi-module
 cd susynth-sonicpi-module
 ./build.sh
 susynth modules add dist/sonicpi
+cd ..
 ```
 
 `add` tells you that this module holds a program susynth will run with your rights on this
@@ -290,11 +296,12 @@ module is missing, and name the module to add.
 ### Quick start
 
 With [the Glicol module added](#add-the-modules). A set that uses an effect needs the Sonic Pi
-module as well.
+module as well. `set.glicol` here stands for a set of yours. To have one to try these on, copy an
+example out of the source you cloned: `cp susynth/examples/first.glicol set.glicol`.
 
 ```
 susynth                                  # open the live editor
-susynth examples/first.glicol
+susynth set.glicol                       # ... with a set
 susynth modules                          # the modules you have added: Glicol, the effects
 susynth render -seconds 30 set.glicol    # render a WAV, no sound device needed
 susynth render -stems set.glicol         # ... and a WAV for each chain, lined up
@@ -571,7 +578,9 @@ work that used to need a script:
 `render -json` says what it wrote (loudness and each plug-in; with `-levels`, each section and
 each track's level too) as JSON.
 
-**From an idea: a plan.** Before a set there can be a plan: what was asked for, written so that
+<a id="from-a-plan"></a>
+**From an idea: a plan.** (With [the Sonic Pi module](#add-the-modules) added: a plan's sounds
+are made with its effects.) Before a set there can be a plan: what was asked for, written so that
 nothing in it can be read two ways, by you or by an AI agent. `susynth plan song.plan`
 reads one, and says every mistake and everything missing with its line and its fix, and
 `susynth compose song.plan` makes the set.
@@ -771,6 +780,8 @@ exactly as it did before they were added.
 only its rhythm, its height and its sound. Change one chord and every part follows:
 
 ```
+// section verse 8 bars: all
+// section chorus 8 bars: all
 // chords Gm Eb Cm D
 // chorus chords Bb F [Gm F] D
 // bass follows roots
@@ -865,8 +876,8 @@ could have them too.
 
 ### 7. Add effects
 
-"Effects" means two things here. Glicol has effect nodes of its own, which are part of
-susynth and are what this step uses. The effects named in a comment line (`// keys through
+"Effects" means two things here. Glicol has effect nodes of its own, which come
+with the Glicol module and are what this step uses. The effects named in a comment line (`// keys through
 reverb`) are the Sonic Pi module's: see [effects from the Sonic Pi
 module](#effects-from-the-sonic-pi-module).
 
@@ -949,7 +960,7 @@ of beats, keeping its pitch:
 
 ```
 // fit \guitar 4 beats
-// fit \vocal 8 beats tones
+// fit \vocal 8 beats tones          (here \vocal stands for a sample of your own)
 riff: seq 60 >> sp \guitar
 ```
 
@@ -972,10 +983,12 @@ any order. Each note is a slice: 60 is the first, 61 the second, and past the la
 round again:
 
 ```
-// chop plays slices of \guitar           a slice for each of its hits
-// chop plays 8 slices of \guitar         or so many equal ones
-chop: seq 60 62 61 _67 >> sp \guitar
+// chop plays slices of \giveit           a slice for each of its hits
+chop: seq 60 62 61 _65 >> sp \giveit
 ```
+
+`// chop plays 8 slices of \guitar` cuts so many equal ones instead, which suits a sample that
+is one long sound.
 
 The log says how many slices there are, and on which beats they lie in the sample. A sample
 that a `fit` line stretches, or a `record` line records, is cut as it then is, so its slices
@@ -1817,11 +1830,12 @@ VST3 on Linux). Glicol's language has no word for a plug-in, so the set says it 
 as it says its tempo, and the code still runs on glicol.org:
 
 ```
-// lead plays Surge XT
-// lead plays Surge XT preset Warm Pad      (one of its presets; part of a name will do)
-// set "Surge XT" "Filter 1 Cutoff" 0.4     (a control, by the name the plug-in gives it)
+// lead plays Surge XT preset Warm Pad      (part of a preset's name will do)
+// set "Surge XT" "A Filter 1 Cutoff" 0.4   (a control, by the name the plug-in gives it)
 lead: seq 60 _ 64 67 >> sawsynth 0.01 0.4 >> mul 0.3
 ```
+
+`// lead plays Surge XT` alone plays it as it comes, with no preset.
 
 The plug-in plays the chain's notes in place of Glicol's synth, and the synth after the
 `seq` still says how long each note is held: its attack and decay (`0.01 0.4` here). Until the
@@ -2494,7 +2508,7 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   `// bpm 112` here changes the engine's tempo, and `speed` is relative to that, so leave the
   `// bpm` line out when a `speed` is worked out for 120.
 * **JavaScript in the code** (`##...#`) runs as glicol.org runs it, in a JavaScript engine
-  inside the program ([goja](https://github.com/dop251/goja)), and its value goes in its place:
+  that the Glicol module brings ([goja](https://github.com/dop251/goja)), and its value goes in its place:
   `mul ##Math.pow(2, (60-69)/12) * 440#`, a whole `for` loop that writes the chains, a
   `##window.mix=0.1#` in a comment that `##mix#` reads further down. Every `##...#` runs, in
   order, comments included; one with no value, or that fails, is left out (a failure is a
@@ -2509,7 +2523,8 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   (see *Play samples*); with no name it opens a file picker on glicol.org, and here says to
   put the files in the samples folder. The JavaScript itself can make code and nothing else:
   it has no network or files (a sample it asks for is fetched by the program, from a site you
-  allowed), and a run that takes over two seconds or 256 MB of memory is stopped.
+  allowed), and a run that takes over two seconds is stopped (ten at the most, whatever it is
+  doing), as is one that wants more than 512 MB of memory.
   What lights up as it plays, and the line an error names, is where you wrote it, though the
   JavaScript's values moved the code about.
 * **Refused rather than failing:** code that would make the engine fail is refused before it
@@ -2529,7 +2544,8 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   that is on your computer.
 * **More than one core.** Glicol's engine runs on one core. A set with more chains than one
   core plays easily is shared among several engines, each on a core of its own, and their
-  sound added up: about twice as many chains on two cores, and so on. Chains that use one
+  sound added up: up to about twice as many chains on two cores that are free, and so on. On a
+  computer with only two, which also draws the screen, it may be no more: `bench` says. Chains that use one
   another (`mul ~amp`, `mix ~t..`) are kept in one engine, and nothing else passes between
   chains in Glicol, so the set sounds exactly as it does in one engine (the tests render the
   song library both ways and compare every sample). The engines start together and count
@@ -2693,7 +2709,7 @@ keys along the bottom. Every key, for every page, pane and pop-up, is on the Hel
 
 | What | Linux / macOS default | Change with |
 |---|---|---|
-| Sets, recordings, samples, instruments, your presets | `~/.local/share/susynth/` | `SUSYNTH_DATA` |
+| Sets, recordings, samples, instruments, your presets, the library and the modules you added | `~/.local/share/susynth/` | `SUSYNTH_DATA` |
 | Settings, set list, learnt MIDI knobs | `~/.config/susynth/` (macOS: `~/Library/Application Support/susynth/`) | `SUSYNTH_CONFIG` |
 | Glicol's engine, compiled | `~/.cache/susynth/` (macOS: `~/Library/Caches/susynth/`) | `SUSYNTH_CACHE` |
 | A song's state: its mix, plug-in sounds, settings, view and undo history | beside the set: `song.glicol` has `song.state` | |

@@ -430,7 +430,7 @@ func (p *plug) load() {
 			s.log(true, "effect %q: %v; the sound goes by without it", p.name, err)
 			return
 		}
-		s.log(true, "plug-in %q: %v; :%s plays in its place", p.name, err, plugin.StandIn(plugin.Info{Kind: plugin.Instrument}))
+		s.log(true, "plug-in %q: %v; the set's own sound plays in its place", p.name, err)
 	}
 	info, err := s.find(BaseName(p.name), p.fx) // looks again when it is not known: it may have been installed since
 	if errors.Is(err, errNotHere) {

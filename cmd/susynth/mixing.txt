@@ -48,6 +48,7 @@ A BASS THAT IS HEARD, AND NOT ONLY FELT
 Compare before and after at the same loudness, as the louder one always seems better: keep
 the master line the same in both. Then trust your ears, or if you have none, hear.
 
-More than one effect on a chain is one line for each, in order.
+More than one effect on a chain is one line for each, in order. eq, filter and compressor are
+the Sonic Pi module's: susynth modules says whether it is here, and how to add it.
 The five problems are those of Blue Turtle Audio's free guide "Stop Guessing. Start Mixing."
 (blueturtleaudio.com), in this program's own terms and values.
