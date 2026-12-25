@@ -1,0 +1,26 @@
+// bpm 122
+// section intro 8 bars: kick hat pad
+// section verse 16 bars: kick hat snare bass keys pad
+// section drop 16 bars: all
+// section break 8 bars: pad arp voice
+// song repeat
+// bus hall reverb room 0.9
+// bus tape echo phase 0.375 decay 4
+// keys through slicer phase 0.25 mix 0.4
+// bass through distortion distort 0.4 mix 0.5
+// arp through flanger mix 0.4
+// arp through ping_pong phase 0.25 mix 0.3
+// pad through wobble phase 4 mix 0.5
+// pad ducks under kick 0.6
+// keys sends 0.4 to hall
+// snare sends 0.3 to hall
+// arp sends 0.4 to tape
+// voice sends 0.6 to hall
+kick: speed 4 >> seq 60 >> bd 0.2 >> mul 0.7
+hat: speed 4 >> seq _ 60 _ 60 >> hh 0.03 >> mul 0.2
+snare: speed 2 >> seq _ 60 >> sn 0.1 >> mul 0.4
+bass: speed 2 >> seq 36 _36 _39 34 >> sawsynth 0.01 0.2 >> lpf 700 1.0 >> mul 0.4
+keys: speed 1 >> seq 60 _63 _67 70 >> trisynth 0.01 0.4 >> mul 0.3
+arp: speed 4 >> seq 72 75 79 84 >> squsynth 0.01 0.1 >> mul 0.12
+pad: speed 0.5 >> seq 48 55 >> sawsynth 0.5 1.5 >> lpf 900 1.0 >> mul 0.2
+voice: speed 0.5 >> seq 72 70 >> trisynth 0.2 1.0 >> mul 0.2
