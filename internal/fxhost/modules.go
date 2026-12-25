@@ -20,8 +20,27 @@ type Modules struct {
 	src    fx.Source
 	hosts  []*Host
 	mu     sync.Mutex
+	uses   []*use
 	notes  []string
 	broken []string
+}
+
+// use is a helper that was started, and its program as it was then.
+type use struct {
+	*modules.Watch
+	h   *Host
+	gen uint32 // the host's, when the program was last known
+}
+
+// changed is what to say of a helper whose program has been replaced: it
+// goes on, since the sound must not stop. One that stopped by itself was
+// started again with the program that is there now.
+func (u *use) changed() string {
+	if gen := u.h.gen.Load(); gen != u.gen {
+		u.gen = gen
+		u.Again()
+	}
+	return u.Changed()
 }
 
 // FromModules is the effects of the modules in the folder dir gives.
@@ -54,12 +73,18 @@ func (m *Modules) Broken() []string {
 
 // Notes are what has been said of the modules' helpers since Notes was
 // last asked: one that has no program for this system, one that would
-// not start, one that stopped.
+// not start, one that stopped, and one that goes on though its module has
+// been replaced or removed.
 func (m *Modules) Notes() []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := m.notes
 	m.notes = nil
+	for _, u := range m.uses {
+		if said := u.changed(); said != "" {
+			out = append(out, said)
+		}
+	}
 	return out
 }
 
@@ -84,7 +109,8 @@ func (m *Modules) open() fx.Source {
 			}
 			// the module's files are read and held to their sha256 as its
 			// helper is started: the program run is the one its manifest names
-			if _, err := modules.Read(f.Dir); err != nil {
+			read, err := modules.Read(f.Dir)
+			if err != nil {
 				m.fail("the " + f.Name + " module: " + err.Error())
 				continue
 			}
@@ -95,6 +121,9 @@ func (m *Modules) open() fx.Source {
 				continue
 			}
 			m.hosts = append(m.hosts, h)
+			m.mu.Lock()
+			m.uses = append(m.uses, &use{Watch: modules.NewWatch(read, modules.HelperRole(runtime.GOOS, runtime.GOARCH)), h: h})
+			m.mu.Unlock()
 			sources = append(sources, h)
 		}
 		m.src = fx.Join(sources...)

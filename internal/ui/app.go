@@ -35,12 +35,14 @@ import (
 	"github.com/CurtisD4q/susynth/internal/link"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/midi"
+	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/osc"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/songstate"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
 	"github.com/CurtisD4q/susynth/internal/templates"
+	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
@@ -139,6 +141,9 @@ type App struct {
 	runEpoch  map[int]int // run id -> len(lineEdits) when it ran
 
 	oscIn       *osc.Server      // OSC in, when on (outputs.go)
+	oscInWhy    string           // why it could not be switched on; "" when it was
+	oscInLook   time.Time        // when its port was last looked at, while another program has it
+	oscInTaken  bool             // and whether it had it then
 	lnk         *link.Link       // the Link session, when Link is on (outputs.go)
 	lnkPlaying  bool             // the session's transport as last acted on
 	dropSeen    int              // dropouts the bottom band has seen
@@ -260,6 +265,13 @@ func Run(o Options) error {
 	sctx, scancel := context.WithCancel(context.Background())
 	a.seqCancel = scancel
 	a.seq.Start(sctx)
+	go func() { // what was compiled for a module that has been replaced goes, once this one plays
+		select {
+		case <-a.seq.Ready():
+			wasmcache.Tidy(paths.CacheDir(), modules.Needs)
+		case <-sctx.Done():
+		}
+	}()
 	a.applyPlugins()
 	a.applyLink()
 	a.addTemplates()

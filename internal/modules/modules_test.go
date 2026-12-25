@@ -307,3 +307,24 @@ func TestAModulesFilesAreReadWhenTheyAreUsed(t *testing.T) {
 		t.Errorf("a manifest that is not JSON: %+v", got)
 	}
 }
+
+// What a module needs is what its manifest names now: where that cannot be
+// told, it is taken to need it.
+func TestNeeds(t *testing.T) {
+	dir := write(t, filepath.Join(t.TempDir(), "taps"), taps(), tapsFiles)
+	is := func(when string, needs map[string]bool) {
+		t.Helper()
+		for s, want := range needs {
+			if got := Needs(dir, sum(s)); got != want {
+				t.Errorf("%s: %q is needed: %v, want %v", when, s, got, want)
+			}
+		}
+	}
+	is("as it is", map[string]bool{"\x00asmREADER": true, "ENGINE": true, "OLD": false})
+	os.WriteFile(filepath.Join(dir, "engine.wasm"), []byte("OTHER"), 0o600) // its sum is not given
+	is("written again", map[string]bool{"ENGINE": false, "OTHER": true})
+	os.WriteFile(filepath.Join(dir, ManifestFile), []byte("{"), 0o600)
+	is("broken", map[string]bool{"OLD": true})
+	os.RemoveAll(dir)
+	is("removed", map[string]bool{"\x00asmREADER": false})
+}

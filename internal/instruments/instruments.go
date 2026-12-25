@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CurtisD4q/susynth/internal/dirlock"
 	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
@@ -129,8 +130,13 @@ const (
 // Source is where archives are fetched from; tests point it elsewhere.
 var Source = "https://codeload.github.com"
 
+// Waiting is called when Install waits for another susynth that is
+// installing.
+var Waiting = func() {}
+
 // Install fetches an instrument, if it is not there already. progress is
 // told how many bytes have come in and, when known, how many there are.
+// One susynth installs at a time: another waits, and says so (Waiting).
 func Install(ctx context.Context, i Instrument, progress func(done, total int64)) error {
 	if _, ok := i.Path(); ok {
 		return nil
@@ -138,11 +144,26 @@ func Install(ctx context.Context, i Instrument, progress func(done, total int64)
 	if err := os.MkdirAll(Dir(), 0o755); err != nil {
 		return err
 	}
+	unlock, locked, err := dirlock.Long(ctx, Dir(), Waiting)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if _, ok := i.Path(); ok {
+		return nil // the other one fetched it
+	}
+	if locked { // what one that was killed had fetched
+		zips, _ := filepath.Glob(filepath.Join(Dir(), "fetch-*.zip"))
+		partial, _ := filepath.Glob(filepath.Join(Dir(), "*.partial"))
+		for _, f := range append(zips, partial...) {
+			os.RemoveAll(f)
+		}
+	}
 	dest := i.folder()
 	tmp := dest + ".partial"
 	os.RemoveAll(tmp)
 	defer os.RemoveAll(tmp)
-	err := fetchZip(ctx, i, tmp, progress)
+	err = fetchZip(ctx, i, tmp, progress)
 	if err != nil && ctx.Err() == nil {
 		// some networks let git through and not the archive
 		os.RemoveAll(tmp)

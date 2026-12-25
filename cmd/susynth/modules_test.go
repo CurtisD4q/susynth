@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
@@ -103,18 +102,9 @@ func TestModulesAreAddedListedAndRemovedAtTheTerminal(t *testing.T) {
 }
 
 // The language susynth plays is checked with the reader it has compiled
-// already. What adding or removing a module throws away is another folder's,
-// so it never takes that reader, or anything else that is kept, with it.
+// already.
 func TestTheLanguagesReaderIsCompiledOnce(t *testing.T) {
-	t.Setenv(chosen.Env, "")
-	if got := cacheOf(chosen.Name); got != paths.CacheDir() {
-		t.Errorf("the language's reader is kept in %s, and susynth's own is in %s", got, paths.CacheDir())
-	}
-	if got := cacheOf("taps"); got != moduleCache() || got == paths.CacheDir() {
-		t.Errorf("another module's reader is kept in %s", got)
-	}
-	t.Setenv(chosen.Env, "module:/elsewhere") // the one added is not the one played
-	if got := cacheOf(chosen.Name); got != moduleCache() {
-		t.Errorf("a module that is not the one played: %s", got)
+	if got := moduleCache(); got != paths.CacheDir() {
+		t.Errorf("modules check keeps readers in %s, and susynth its own in %s", got, paths.CacheDir())
 	}
 }

@@ -132,6 +132,10 @@ to start does: it deletes the unfinished copy, and if the old module had been mo
 the new one was not in its place yet, it puts the old one back and says so. One susynth adds or
 removes a module at a time; another waits for it, for a minute at most.
 
+A susynth that is open goes on with the module it began with when another takes its place, or it
+is removed: the sound does not stop. It says so once, and what to do to hear the new one: close
+susynth and open it again.
+
 A module whose folder in the modules folder has another name than the module does is listed
 as wrong, and is not used.
 
@@ -230,10 +234,10 @@ SHA-256 into `module.json`, and `susynth modules add -replace module`. `susynth 
 remove knock` takes it away.
 
 The first `modules check` of a reader takes a second or two, while susynth compiles it; after
-that it is quick. What it compiled is kept in a folder
-of susynth's cache (`~/.cache/susynth/glicol/modules`), about 15 MB for each reader file it has
-loaded since a module was last added or removed: `modules add` and `modules remove` both empty
-that folder.
+that it is quick. What it compiled is kept in susynth's cache
+(`~/.cache/susynth/glicol/compiled`), about 15 MB for a reader, in a folder named by the
+sha256 of the file. When you have replaced or removed the module, susynth deletes that folder,
+unless another susynth is open and still uses it: then it goes the next time one starts.
 
 ### When it goes wrong
 

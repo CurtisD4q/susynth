@@ -100,7 +100,7 @@ func TestAnEngineThatIsNotItsModulesIsNotLoaded(t *testing.T) {
 	os.WriteFile(engine, b, 0o644)
 	refused("a changed file", m, "engine", "sha256 differs")
 	// and it is not started
-	e := glicolrun.EngineFrom(reader{}, func(v string) ([]byte, error) { return modengine.Load(m, modengine.Role(v, own)) })
+	e := glicolrun.EngineFrom(reader{}, func(v string) ([]byte, error) { return modengine.Load(m, modengine.Role(v, own)) }, nil)
 	if p, err := e.Start(lang.Options{SampleRate: 44100}); err == nil || p != nil || !strings.Contains(err.Error(), "sha256 differs") {
 		t.Errorf("an engine whose file was changed was started: %v", err)
 	}
@@ -133,7 +133,7 @@ func TestAnEngineThatIsNotItsModulesIsNotLoaded(t *testing.T) {
 func TestAnEngineFromAModulePlays(t *testing.T) {
 	m := module(t)
 	cache := filepath.Join(os.TempDir(), "susynth-test-cache")
-	from := glicolrun.EngineFrom(reader{}, func(v string) ([]byte, error) { return modengine.Load(m, modengine.Role(v, own)) })
+	from := glicolrun.EngineFrom(reader{}, func(v string) ([]byte, error) { return modengine.Load(m, modengine.Role(v, own)) }, nil)
 	for _, v := range []string{own, "0.13.5"} {
 		code := "lead: seq 60 62 _ 67 >> sawsynth 0.01 0.1 >> mul 0.2\nnoise: noiz 7 >> lpf 800.0 1.0 >> mul 0.1\nkick: seq 60 _ 60 _ >> bd 0.1\n"
 		play := func(e lang.Engine) []float32 {
@@ -169,7 +169,7 @@ func TestAnEngineFromAModulePlays(t *testing.T) {
 		}
 	}
 	// an engine that is not the Glicol it is asked to be is not started
-	wrong := glicolrun.EngineFrom(reader{}, func(string) ([]byte, error) { return modengine.Load(m, "engine") })
+	wrong := glicolrun.EngineFrom(reader{}, func(string) ([]byte, error) { return modengine.Load(m, "engine") }, nil)
 	if p, err := wrong.Start(lang.Options{Version: "0.13.5", SampleRate: 44100, CacheDir: cache}); err == nil || p != nil {
 		t.Error("the engine of one Glicol was started as another")
 	}

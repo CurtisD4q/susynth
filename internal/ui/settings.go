@@ -18,6 +18,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/audio"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/midi"
+	"github.com/CurtisD4q/susynth/internal/osc"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/synth"
 )
@@ -179,7 +180,8 @@ func (a *App) settingValue(i int) string {
 		return a.cfg.OSCAddr
 	case setOSCIn:
 		if !a.cfg.OSCIn {
-			return "off"
+			short, _ := a.oscInOff()
+			return short
 		}
 		return fmt.Sprintf("on, port %d", a.cfg.OSCInPort)
 	case setMidiDev:
@@ -475,6 +477,49 @@ func heldByAnother(err error) bool {
 	return errors.Is(err, syscall.EADDRINUSE) || errors.Is(err, syscall.EBUSY)
 }
 
+// plainWhy is an error without what was being done: "permission denied".
+func plainWhy(err error) string {
+	for e := errors.Unwrap(err); e != nil; e = errors.Unwrap(e) {
+		err = e
+	}
+	return err.Error()
+}
+
+// oscInOff is what Settings says of OSC in while it is off: why, where it
+// could not be switched on. What another program has is looked at again
+// each second it is on the screen, since that one may have ended. short is
+// for the row, which has some twenty columns, and why for the line below.
+func (a *App) oscInOff() (short, why string) {
+	switch {
+	case a.heldOff.OSCIn:
+		if now := time.Now(); now.Sub(a.oscInLook) > time.Second {
+			a.oscInLook = now
+			srv, err := osc.Listen(fmt.Sprintf("127.0.0.1:%d", a.cfg.OSCInPort), func(string, osc.Msg) {})
+			if a.oscInTaken = err != nil; err == nil {
+				srv.Close()
+			}
+		}
+		if a.oscInTaken {
+			return fmt.Sprintf("off: port %d in use", a.cfg.OSCInPort), fmt.Sprintf("port %d is in use by another program (a second susynth, say): close that one, or Enter sets another port", a.cfg.OSCInPort)
+		}
+		return fmt.Sprintf("off: port %d free", a.cfg.OSCInPort), fmt.Sprintf("another program had port %d, and it is free again: → turns this on", a.cfg.OSCInPort)
+	case a.oscInWhy != "":
+		return "off: " + a.oscInWhy, a.oscInWhy
+	}
+	return "off", ""
+}
+
+// settingHint is the line below the settings, about the row i.
+func (a *App) settingHint(i int) string {
+	hint := a.w(settingRows[i].hint)
+	if i == setOSCIn && !a.cfg.OSCIn {
+		if _, why := a.oscInOff(); why != "" {
+			return why + " · " + hint
+		}
+	}
+	return hint
+}
+
 // saveCfg saves the settings: as they are here, but for what is off only
 // because another program has it (applyOutputs).
 func (a *App) saveCfg() error {
@@ -517,11 +562,15 @@ func (a *App) applyOutputs() {
 	// it stays on in the settings: closing this one must not turn it off
 	// for the other
 	if a.cfg.OSCIn { // tried again
-		a.heldOff.OSCIn = false
+		a.heldOff.OSCIn, a.oscInWhy = false, ""
 	}
 	if err := a.applyOSCIn(); err != nil {
 		problems = append(problems, "OSC in: "+err.Error())
 		a.heldOff.OSCIn = heldByAnother(err)
+		a.oscInWhy = plainWhy(err)
+		if !strings.Contains(a.oscInWhy, "port") {
+			a.oscInWhy = fmt.Sprintf("port %d: %s", a.cfg.OSCInPort, a.oscInWhy)
+		}
 		a.cfg.OSCIn = false
 	}
 	if a.cfg.MidiIn != "" {

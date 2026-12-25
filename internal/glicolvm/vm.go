@@ -168,7 +168,11 @@ func unzipped(gz []byte) ([]byte, error) {
 var maxPages uint32 = 8192
 
 // New starts an engine with no code and no samples.
-func New(ctx context.Context, o Options) (*VM, error) {
+func New(ctx context.Context, o Options) (*VM, error) { return startVM(ctx, o, false) }
+
+// startVM is New; mended says that a damaged file of the cache has been
+// deleted for it.
+func startVM(ctx context.Context, o Options, mended bool) (*VM, error) {
 	if len(o.Engine) == 0 {
 		return nil, errors.New("no engine file was given to play with")
 	}
@@ -190,9 +194,12 @@ func New(ctx context.Context, o Options) (*VM, error) {
 	mod, err := rt.InstantiateWithConfig(ctx, wasm, wazero.NewModuleConfig().WithName("glicol"))
 	if err != nil {
 		rt.Close(ctx)
+		if !mended && wasmcache.Mended(err, o.CacheDir) {
+			return startVM(ctx, o, true)
+		}
 		if o.CacheDir != "" && wasmcache.Failed(err) {
 			o.CacheDir = "" // no room to keep it, say: it plays all the same
-			return New(ctx, o)
+			return startVM(ctx, o, mended)
 		}
 		return nil, err
 	}

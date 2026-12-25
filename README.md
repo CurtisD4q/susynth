@@ -1189,15 +1189,16 @@ On Sets, choose a set and press `a` to add it to the set list. On Perform, reord
 next and previous set.
 
 To blend from one set into the next, mix it in instead: `i` on Perform, or `Alt+i` for the
-next set in the list.
+next set in the list. It comes in on the next bar.
 
 1. The new set starts beside the one playing, with every chain muted. That one becomes the
    **old set**: its tracks are named `old/…` and keep their faders, mutes and filters.
    Glicol has one set of names, so the old set's chains are renamed inside the engine; both
    sets can have a `bass`.
-   It sounds as it did, but for three things: both sets play at the new set's tempo, a bus that
-   both have is the new set's, and the old set's song stops at the section it is in. A chain that
-   section leaves out stays silent, and is shown muted.
+   It sounds as it did, in the key and at the level of the section it is in, but for four things:
+   both sets play at the new set's tempo (if it names one), a bus that both have is the new set's,
+   the old set's song stops at that section, and a loop written longer than a bar (`speed 0.5`)
+   begins again from its top. A chain the section leaves out stays silent, and is shown muted.
 2. Bring the new chains in one at a time with `Alt+u` and a track number.
 3. Lower or filter the old chains as you like, or press `Alt+o` to fade the whole old set out
    over 2 bars. It stops when the fade ends.
@@ -2750,7 +2751,9 @@ keys along the bottom. Every key, for every page, pane and pop-up, is on the Hel
 | Glicol's engine, compiled | `~/.cache/susynth/` (macOS: `~/Library/Caches/susynth/`) | `SUSYNTH_CACHE` |
 | A song's state: its mix, plug-in sounds, settings, view and undo history | beside the set: `song.glicol` has `song.state` | |
 
-Deleting the cache is safe: the engine is compiled again on the next launch.
+Deleting the cache is safe: the engine is compiled again on the next launch. What was compiled
+for a module you have since replaced or removed is deleted by susynth itself, once no susynth
+that is open uses it.
 `SUSYNTH_PLUGIN_PATH_ONLY=1` looks for plug-ins only in `CLAP_PATH` and `VST3_PATH`.
 
 ### Build

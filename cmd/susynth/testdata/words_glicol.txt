@@ -18,7 +18,7 @@
 "; Glicol's own sound plays in its place"
 "; until then Glicol's own sound plays"
 "A comment such as // lead plays %s plays a chain's notes on it\n"
-"Glicol is ready (%.1f s), but %s has a damaged file, so each start compiles it again. Delete the folder wazero-... in it, then: susynth warm\n"
+"Glicol is ready (%.1f s), but %s has a damaged file that susynth could not delete, so each start compiles it again. Delete the folder compiled in it, then: susynth warm\n"
 "Glicol is ready (%.1f s), but it could not be kept in %s: %v. Until it can be, each start compiles it again.\n"
 "Glicol is ready (%.1f s); it is kept in %s.\n"
 "Glicol takes it, but it is silent for %g seconds"

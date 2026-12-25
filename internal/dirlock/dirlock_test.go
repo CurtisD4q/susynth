@@ -53,3 +53,30 @@ func TestOneAtATime(t *testing.T) {
 		t.Errorf("%d of 8 had it", n.Load())
 	}
 }
+
+// Long says once that it waits, and goes on without a lock where there is
+// no folder to lock.
+func TestLong(t *testing.T) {
+	dir := t.TempDir()
+	unlock, err := Try(dir)
+	if err != nil {
+		t.Skip("no locks here: ", err)
+	}
+	said := 0
+	go func() { time.Sleep(60 * time.Millisecond); unlock() }()
+	done, locked, err := Long(context.Background(), dir, func() { said++ })
+	if err != nil || !locked || said != 1 {
+		t.Fatalf("%v %v, said %d times", locked, err, said)
+	}
+	ctx, stop := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer stop()
+	if _, _, err := Long(ctx, dir, func() {}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("stopped, and: %v", err)
+	}
+	done()
+	if done, locked, err := Long(context.Background(), dir+"/none", nil); err != nil || locked {
+		t.Errorf("no folder: %v %v", locked, err)
+	} else {
+		done()
+	}
+}
