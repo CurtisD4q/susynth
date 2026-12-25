@@ -101,6 +101,12 @@ decide, and is open. This is what was found, on 25 December 2026:
   Exception**. The `README.md` in that folder says the same. The file has a notice of its own at
   its head: "Permission is granted for use, copying, modification, and distribution of modified
   versions of this work as long as this notice is included."
+- Sonic Pi's page has not always said so. On 21 July 2026 (`776ee4c1`) it put all the synth
+  designs under MIT but for four files, not this one, and did not mention the Overtone ones; the
+  line on them came on 4 August 2026 (`bbac35d4`). The `README.md` in their folder named the
+  Eclipse licence before that, by January 2024 at the latest (`78e91fe6`).
+- When the table was copied is not recorded. It came to this repository on 10 December 2026,
+  from an older one that was not looked at.
 - The file's comment says that Sonic Pi's figures are in turn those of the Csound manual's
   table of formant values. The Canonical Csound Reference Manual is under the **GNU Free
   Documentation License**; the version its page names is 1.2 or any later one

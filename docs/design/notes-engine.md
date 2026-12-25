@@ -256,7 +256,7 @@ Facts, as the files say them. None of this is advice.
 | Binaryen, used to build the file | Apache 2.0; it is not in the file | A, B, C |
 | susynth-sonicpi's runtime and synths | Apache 2.0, as that repository says | A, B; C the runtime only |
 | the Sonic Pi module | GPL-3.0; its README gives the reason: its filters follow SuperCollider's, which is GPL-3.0 | A, B |
-| Sonic Pi | MIT, as that README says | the random tables |
+| Sonic Pi | AGPL 3.0 or later as a whole, and its parts under licences of their own: most of the desktop app's code is under MIT. By its `LICENSE.md` as read on 25 December 2026. Which file the random tables come from was not looked up here | the random tables |
 | Sonic Pi's samples | CC0, as their README says | A, B, C |
 
 Three things follow for the owner to weigh:
