@@ -28,7 +28,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/builtinglicol"
 	"github.com/CurtisD4q/susynth/internal/glicolrun"
 	"github.com/CurtisD4q/susynth/internal/modengine"
 	"github.com/CurtisD4q/susynth/internal/modhost"
@@ -59,8 +59,8 @@ const Name = "glicol"
 
 var (
 	once   sync.Once
-	reader lang.Reader   = glicol.Lang
-	run    runner.Runner = glicolrun.Runner
+	run    runner.Runner = builtinglicol.Runner
+	reader lang.Reader   = run.Reader()
 	module bool
 	why    error // why there is no language (Why)
 )
@@ -157,12 +157,9 @@ func from(m modules.Module, cache string) (runner.Runner, error) {
 		return nil, fmt.Errorf("the %s module's reader does not say how its sets are made ready for its engine: it is a reader only", m.Name)
 	}
 	d := l.Describe()
-	plays := glicolrun.EngineFrom(func(version string) ([]byte, error) {
+	plays := glicolrun.EngineFrom(l, func(version string) ([]byte, error) {
 		return modengine.Load(m, modengine.Role(version, d.Version))
 	})
-	if namer, ok := lang.As[lang.DrumNamer](l); ok {
-		plays = glicolrun.WithDrums(plays, namer.DrumNames())
-	}
 	x := &expander{m: m, cache: cache}
 	return runner.Conducted(runner.Conduct{
 		Reader: l, Conductor: conductor, Expander: x.get, Engine: plays, Refused: glicolrun.Refused,

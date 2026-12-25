@@ -1,12 +1,14 @@
-// Package glicolrun runs Glicol for the sequencer: Glicol's engine as the
-// kit's lang.Engine, one Glicol a Player, and what only Glicol can say of
-// its own code (the Runner).
+// Package glicolrun runs Glicol's engine for the sequencer: an engine
+// file as the kit's lang.Engine, one Glicol a Player.
 //
 // The sequencer (internal/live) keeps what no language owns: the beat, a
 // Link session, the song's sections, takes, moves and plug-ins. Its
 // engines are Players it starts from here (internal/runner's Pool and
-// Trial). What only Glicol can do with its own code is here and in
-// internal/glicol.
+// Trial). The file is whoever starts it's to give (EngineFrom): the added
+// module's (internal/chosen), or, for the Glicol compiled in, the one the
+// program carries (internal/builtinglicol). What Glicol's reader has to
+// say of it, its version, its comments and its drums, is asked of the
+// reader that goes with the file, once, as the engine is made.
 package glicolrun
 
 import (
@@ -15,10 +17,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/CurtisD4q/susynth/internal/glicol"
 	"github.com/CurtisD4q/susynth/internal/glicolvm"
 	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/score"
 )
 
 // seed is the seed every Glicol is started with, so that what a set plays
@@ -29,67 +31,75 @@ const (
 	startBPM = 120
 )
 
-// Engine is Glicol's engine as the kit asks a language's to be: Start
-// gives one Glicol, a Player. It is the engine carried in the program.
-var Engine lang.Engine = engine{}
-
-// EngineFrom is Glicol's engine from files that are not the program's
-// own: file gives the engine file of a version of Glicol (a module's),
-// which is asked for once a version.
-func EngineFrom(file func(version string) ([]byte, error)) lang.Engine {
-	return engine{file: file, got: &sync.Map{}}
-}
-
-type engine struct {
-	file  func(version string) ([]byte, error) // nil: the engines carried
-	got   *sync.Map                            // the files had, by version
-	drums *lang.DrumNames                      // nil: Glicol's own
-}
-
-// WithDrums is the engine e with its notes' drums named as d says: what
-// the reader that goes with it gives, when that is a module's.
-func WithDrums(e lang.Engine, d lang.DrumNames) lang.Engine {
-	if g, ok := e.(engine); ok {
-		g.drums = &d
-		return g
+// EngineFrom is Glicol's engine from its files: file gives the engine
+// file of a version of Glicol, and is asked once a version. l is the
+// reader that goes with them. What is needed of it is asked here, and is
+// data from then on: an engine is given code, and plays, on the thread
+// that renders, where a language that may be a module is not asked.
+func EngineFrom(l lang.Reader, file func(version string) ([]byte, error)) lang.Engine {
+	d := l.Describe()
+	e := engine{file: file, got: &sync.Map{}, own: d.Version, fixed: Fixed(d.CommentMark)}
+	if namer, ok := lang.As[lang.DrumNamer](l); ok {
+		e.drums = namer.DrumNames()
 	}
 	return e
 }
 
-func (e engine) Start(o lang.Options) (lang.Player, error) {
-	opts := glicolvm.Options{SampleRate: o.SampleRate, BPM: startBPM, Seed: seed, CacheDir: o.CacheDir, Version: o.Version}
-	if e.file != nil {
-		if opts.Version == "" {
-			opts.Version = glicol.DefaultVersion
+type engine struct {
+	file  func(version string) ([]byte, error)
+	got   *sync.Map              // the files had, by version
+	own   string                 // the version of a player that asks for none: the reader's own
+	fixed func(code string) bool // Fixed
+	drums lang.DrumNames         // which voices are drums
+}
+
+// Fixed gives what says whether code asks its engine for hpf and lpf as
+// Glicol has fixed them: a line of its own that is a comment (mark is what
+// one starts with) and says "glicol:" with fixed among its words
+// (// glicol: 0.13.4 fixed). It is what the engine is told apart from the
+// code, and is read here as the reader reads it.
+func Fixed(mark string) func(code string) bool {
+	return func(code string) bool {
+		if !strings.Contains(code, "glicol:") {
+			return false
 		}
-		wasm, had := e.got.Load(opts.Version)
-		if !had {
-			b, err := e.file(opts.Version)
-			if err != nil {
-				return nil, err
+		for _, c := range score.Comments(strings.Split(code, "\n"), mark) {
+			words, ok := strings.CutPrefix(c.Text, "glicol:")
+			if !ok {
+				continue
 			}
-			if len(b) == 0 {
-				return nil, errors.New("the engine file for Glicol " + opts.Version + " is empty")
+			for _, w := range strings.FieldsFunc(words, func(r rune) bool { return r == ' ' || r == '\t' || r == ',' }) {
+				if strings.TrimPrefix(strings.ToLower(w), "v") == "fixed" {
+					return true
+				}
 			}
-			wasm, _ = e.got.LoadOrStore(opts.Version, b)
 		}
-		opts.Engine = wasm.([]byte)
+		return false
 	}
+}
+
+func (e engine) Start(o lang.Options) (lang.Player, error) {
+	opts := glicolvm.Options{SampleRate: o.SampleRate, BPM: startBPM, Seed: seed, CacheDir: o.CacheDir, Version: o.Version, Fixed: e.fixed}
+	if opts.Version == "" {
+		opts.Version = e.own
+	}
+	wasm, had := e.got.Load(opts.Version)
+	if !had {
+		b, err := e.file(opts.Version)
+		if err != nil {
+			return nil, err
+		}
+		if len(b) == 0 {
+			return nil, errors.New("the engine file for Glicol " + opts.Version + " is empty")
+		}
+		wasm, _ = e.got.LoadOrStore(opts.Version, b)
+	}
+	opts.Engine = wasm.([]byte)
 	vm, err := glicolvm.New(context.Background(), opts)
 	if err != nil {
 		return nil, err
 	}
-	return &Player{vm: vm, drums: e.drumNames()}, nil
-}
-
-// drumNames are the voices that are drums, as the reader that goes with
-// this engine says: Glicol's own, unless the engine was made with
-// another's (EngineFrom).
-func (e engine) drumNames() lang.DrumNames {
-	if e.drums != nil {
-		return *e.drums
-	}
-	return glicol.Lang.(lang.DrumNamer).DrumNames()
+	return &Player{vm: vm, drums: e.drums}, nil
 }
 
 // Player is one Glicol playing: the kit's lang.Player, which also
@@ -197,27 +207,4 @@ func Refused(err error) (line, col int, text string, ok bool) {
 		return 0, 0, "", false
 	}
 	return refused.Line, refused.Col, refused.Text, true
-}
-
-// Explain is a refusal of code in plain words, and the line it is at;
-// ok is false for an error that is not a refusal.
-func Explain(code string, err error) (line int, text string, ok bool) {
-	line, col, text, ok := Refused(err)
-	if !ok {
-		return 0, "", false
-	}
-	if lines := strings.Split(code, "\n"); line >= 1 && line <= len(lines) {
-		text = glicol.Explain(text, lines[line-1], col)
-	}
-	return line, glicol.Advise(text), true
-}
-
-// Failed is what is said of code a Glicol of a version failed on, where
-// said is what it said as it did.
-func Failed(version, said string) string {
-	if v := version; v != "" && v != glicol.DefaultVersion {
-		// a release as it was published: the fixes are in the default one
-		return "Glicol " + v + " cannot play this: it fails on it (" + said + "). Without the // glicol: " + v + " line, Glicol " + glicol.DefaultVersion + " plays the set, and it has fixes for what the releases fail on (reverb, expr, meta scripts, patterns)"
-	}
-	return "Glicol cannot play this: it fails on it (" + said + ")"
 }

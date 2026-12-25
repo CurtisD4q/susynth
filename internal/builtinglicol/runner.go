@@ -1,16 +1,34 @@
-package glicolrun
+// Package builtinglicol is the Glicol compiled into the program, as the
+// sequencer runs a language: its reader (internal/glicol), its JavaScript
+// (internal/glicoljs) and the engines the program carries
+// (internal/glicolvm's carried.go), asked directly. The added module is
+// run without any of it (internal/chosen), so this package goes whole when
+// Glicol is no longer compiled in.
+package builtinglicol
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/glicol"
 	"github.com/CurtisD4q/susynth/internal/glicoljs"
+	"github.com/CurtisD4q/susynth/internal/glicolrun"
+	"github.com/CurtisD4q/susynth/internal/glicolvm"
 	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // Runner is Glicol as the sequencer runs it (runner.Runner).
 var Runner runner.Runner = glicolRunner{}
+
+// Engine is Glicol's engine, from the files the program carries.
+var Engine = glicolrun.EngineFrom(glicol.Lang, func(version string) ([]byte, error) {
+	gz, ok := glicolvm.Carried(version)
+	if !ok {
+		return nil, fmt.Errorf("there is no Glicol %s here", version)
+	}
+	return gz, nil
+})
 
 type glicolRunner struct{}
 
@@ -108,4 +126,27 @@ func (glicolRunner) Expand(code string, samples []string) (string, []runner.Said
 		return res.Code, said, nil, wants
 	}
 	return res.Code, said, res.Map, wants
+}
+
+// Explain is a refusal of code in plain words, and the line it is at;
+// ok is false for an error that is not a refusal.
+func Explain(code string, err error) (line int, text string, ok bool) {
+	line, col, text, ok := glicolrun.Refused(err)
+	if !ok {
+		return 0, "", false
+	}
+	if lines := strings.Split(code, "\n"); line >= 1 && line <= len(lines) {
+		text = glicol.Explain(text, lines[line-1], col)
+	}
+	return line, glicol.Advise(text), true
+}
+
+// Failed is what is said of code a Glicol of a version failed on, where
+// said is what it said as it did.
+func Failed(version, said string) string {
+	if v := version; v != "" && v != glicol.DefaultVersion {
+		// a release as it was published: the fixes are in the default one
+		return "Glicol " + v + " cannot play this: it fails on it (" + said + "). Without the // glicol: " + v + " line, Glicol " + glicol.DefaultVersion + " plays the set, and it has fixes for what the releases fail on (reverb, expr, meta scripts, patterns)"
+	}
+	return "Glicol cannot play this: it fails on it (" + said + ")"
 }
