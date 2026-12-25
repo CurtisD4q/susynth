@@ -3,7 +3,6 @@ package main
 import (
 	_ "embed"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -25,26 +24,26 @@ var startText string
 func startCmd(args []string) int {
 	idea := strings.Join(args, " ")
 	if strings.TrimSpace(idea) == "" {
-		fmt.Fprintln(os.Stderr, `usage: susynth start "a dark drill song with a glassy lead"`)
+		fmt.Fprintln(stderr, `usage: susynth start "a dark drill song with a glassy lead"`)
 		return 2
 	}
-	fmt.Print(startText, "\n")
-	fmt.Println(agentsPart("2. WHAT IS THE USER'S"))
+	fmt.Fprint(stdout, startText, "\n")
+	fmt.Fprintln(stdout, agentsPart("2. WHAT IS THE USER'S"))
 	format := plan.Format
 	if i := strings.Index(format, "THE SONG "); i > 0 { // its rules are those just said
 		format = format[i:]
 	}
-	fmt.Println("HOW A PLAN IS WRITTEN\n" + strings.TrimSpace(format) + "\n")
+	fmt.Fprintln(stdout, "HOW A PLAN IS WRITTEN\n"+strings.TrimSpace(format)+"\n")
 	style := roll.StyleIn(idea)
 	if t := styleAdvice(style); t != "" {
-		fmt.Println("WHERE MOST SONGS OF ITS STYLE ARE. Take what serves the idea, and break one on purpose.")
-		fmt.Println(t)
+		fmt.Fprintln(stdout, "WHERE MOST SONGS OF ITS STYLE ARE. Take what serves the idea, and break one on purpose.")
+		fmt.Fprintln(stdout, t)
 	} else {
 		var all []string
 		for _, w := range plan.Words("style") {
 			all = append(all, w.Name)
 		}
-		fmt.Println("The idea names no style there is advice for (" + strings.Join(all, ", ") + "): say what its drums do,\nwhat carries the tune and what its listeners wait for, and go by that.")
+		fmt.Fprintln(stdout, "The idea names no style there is advice for ("+strings.Join(all, ", ")+"): say what its drums do,\nwhat carries the tune and what its listeners wait for, and go by that.")
 	}
 	var said []string
 	low := " " + strings.Join(regexp.MustCompile(`[a-z0-9-]+`).FindAllString(strings.ToLower(idea), -1), " ") + " "
@@ -54,18 +53,18 @@ func startCmd(args []string) int {
 		}
 	}
 	if len(said) > 0 {
-		fmt.Println("\nWORDS IN THE IDEA THAT MEAN SOMETHING EXACT HERE\n" + strings.Join(said, "\n"))
+		fmt.Fprintln(stdout, "\nWORDS IN THE IDEA THAT MEAN SOMETHING EXACT HERE\n"+strings.Join(said, "\n"))
 	}
 	for _, k := range []struct{ kind, head string }{{"sound", "SOUNDS"}, {"word", "WORDS for a sound (words says what each sets)"}} {
 		var all []string
 		for _, w := range plan.Words(k.kind) {
 			all = append(all, w.Name)
 		}
-		fmt.Println("\n" + k.head + ": " + strings.Join(all, ", "))
+		fmt.Fprintln(stdout, "\n"+k.head+": "+strings.Join(all, ", "))
 	}
-	fmt.Println()
-	fmt.Println(agentsPart("4. WHAT TRIPS"))
-	fmt.Print(agentsPart("6. WHAT MAKES"))
+	fmt.Fprintln(stdout)
+	fmt.Fprintln(stdout, agentsPart("4. WHAT TRIPS"))
+	fmt.Fprint(stdout, agentsPart("6. WHAT MAKES"))
 	return 0
 }
 
@@ -94,7 +93,7 @@ func styleAdvice(style string) string {
 // one that takes over.
 func statusCmd(args []string) int {
 	if len(args) != 1 {
-		fmt.Fprintln(os.Stderr, "usage: susynth status song.plan")
+		fmt.Fprintln(stderr, "usage: susynth status song.plan")
 		return 2
 	}
 	in := args[0]
@@ -102,12 +101,12 @@ func statusCmd(args []string) int {
 	in = stem + ".plan"
 	text, err := paths.ReadSet(paths.Expand(in))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth status:", err)
+		fmt.Fprintln(stderr, "susynth status:", err)
 		return 1
 	}
 	p, problems := plan.Read(string(text))
 	if p.Idea != "" {
-		fmt.Println("idea:", p.Idea)
+		fmt.Fprintln(stdout, "idea:", p.Idea)
 	}
 	at := []string{fmt.Sprintf("%g bpm", p.BPM), p.Key}
 	if p.Style != "" {
@@ -119,7 +118,7 @@ func statusCmd(args []string) int {
 		at = append(at, "not rolled")
 	}
 	sec := int(p.Seconds() + .5)
-	fmt.Printf("%s, %d:%02d\n", strings.Join(at, ", "), sec/60, sec%60)
+	fmt.Fprintf(stdout, "%s, %d:%02d\n", strings.Join(at, ", "), sec/60, sec%60)
 
 	code := ""
 	if b, err := paths.ReadSet(paths.Expand(stem + ".glicol")); err == nil {
@@ -136,7 +135,7 @@ func statusCmd(args []string) int {
 			order = append(order, s.Name)
 		}
 	}
-	fmt.Println("order:", strings.Join(order, " "))
+	fmt.Fprintln(stdout, "order:", strings.Join(order, " "))
 	waits := map[string]bool{}
 	for _, s := range p.Sections {
 		var who []string
@@ -147,7 +146,7 @@ func statusCmd(args []string) int {
 			}
 			who = append(who, n)
 		}
-		fmt.Printf("  %-10s %3d bars  %-22s %s\n", s.Name, s.Bars, strings.Join(s.Chords, " "), strings.Join(who, " "))
+		fmt.Fprintf(stdout, "  %-10s %3d bars  %-22s %s\n", s.Name, s.Bars, strings.Join(s.Chords, " "), strings.Join(who, " "))
 	}
 	var left []string
 	for _, o := range p.Parts {
@@ -156,21 +155,21 @@ func statusCmd(args []string) int {
 		}
 	}
 	if len(left) > 0 {
-		fmt.Println("not in the set yet, in brackets:", strings.Join(left, " "))
+		fmt.Fprintln(stdout, "not in the set yet, in brackets:", strings.Join(left, " "))
 	} else {
-		fmt.Println("every part is in the set")
+		fmt.Fprintln(stdout, "every part is in the set")
 	}
 	n := 0
 	for _, x := range problems { // of the parts that are written, and of the song
 		if x.Kind == "error" && !waits[x.Part] {
 			if n++; n <= 5 {
-				fmt.Printf("%s:%d: %s\n", in, x.Line, x)
+				fmt.Fprintf(stdout, "%s:%d: %s\n", in, x.Line, x)
 			}
 		}
 	}
 	for i, m := range mistakesOf(code) {
 		if i < 5 && code != "" {
-			fmt.Printf(inWords("%s{.ext}:%d: %s\n"), stem, m.Line, m.Text)
+			fmt.Fprintf(stdout, inWords("%s{.ext}:%d: %s\n"), stem, m.Line, m.Text)
 		}
 	}
 	if code == "" {
@@ -179,22 +178,22 @@ func statusCmd(args []string) int {
 	was := lastHeard(memoryOf(stem+".glicol", ""))
 	switch {
 	case was == nil:
-		fmt.Println("it has not been heard yet")
+		fmt.Fprintln(stdout, "it has not been heard yet")
 	default:
 		if changed := changedSince(was, set); len(changed) > 0 {
-			fmt.Println("changed since it was heard:", strings.Join(changed, " "))
+			fmt.Fprintln(stdout, "changed since it was heard:", strings.Join(changed, " "))
 		}
 		if len(was.Said) == 0 {
-			fmt.Println("when last heard there was nothing to know")
+			fmt.Fprintln(stdout, "when last heard there was nothing to know")
 		} else {
-			fmt.Println("when last heard:")
+			fmt.Fprintln(stdout, "when last heard:")
 		}
 		for i, t := range was.Said {
 			if i == 5 {
-				fmt.Printf("  and %d more\n", len(was.Said)-5)
+				fmt.Fprintf(stdout, "  and %d more\n", len(was.Said)-5)
 				break
 			}
-			fmt.Println("  " + t)
+			fmt.Fprintln(stdout, "  "+t)
 		}
 	}
 	return 0

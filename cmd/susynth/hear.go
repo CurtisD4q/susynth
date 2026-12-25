@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -42,7 +41,7 @@ func hearCmd(args []string) int {
 	only := fl.String("section", "", "listen to this section alone, which is quicker")
 	fl.Parse(args)
 	if fl.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: susynth hear [-json] [-all] [-whole] [-section NAME] set.glicol")
+		fmt.Fprintln(stderr, "usage: susynth hear [-json] [-all] [-whole] [-section NAME] set.glicol")
 		return 2
 	}
 	in := fl.Arg(0)
@@ -53,20 +52,20 @@ func hearCmd(args []string) int {
 	if *only != "" {
 		alone, err := oneSection(code, *only)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth hear:", err)
+			fmt.Fprintln(stderr, "susynth hear:", err)
 			return 1
 		}
 		code = alone
 	}
 	out, err := hearing(in, code, *only, *whole)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth hear:", err)
+		fmt.Fprintln(stderr, "susynth hear:", err)
 		return 1
 	}
 	if *asJSON {
 		return printJSON(out, 0)
 	}
-	fmt.Print(hearText(out, *all))
+	fmt.Fprint(stdout, hearText(out, *all))
 	return 0
 }
 

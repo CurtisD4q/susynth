@@ -4,7 +4,6 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"os"
 	"runtime"
 	"strings"
 	"time"
@@ -28,7 +27,7 @@ func soak(args []string) int {
 	edit := fs.Duration("edit", 0, "run the code again this often")
 	fs.Parse(args)
 	if fs.NArg() != 1 || *secs <= 0 || *secs > 24*3600 {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(stderr, usage)
 		return 2
 	}
 	in := fs.Arg(0)
@@ -51,12 +50,12 @@ func soak(args []string) int {
 	}
 	seq.Start(ctx)
 	if err := out.start(); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
 	defer func() {
 		if err := out.stop(5 * time.Second); err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(stderr, "susynth:", err)
 		}
 	}()
 
@@ -101,7 +100,7 @@ func soak(args []string) int {
 	seq.TakeTiming()
 	select {
 	case err := <-out.failed:
-		fmt.Fprintln(os.Stderr, "susynth: the output stopped:", err)
+		fmt.Fprintln(stderr, "susynth: the output stopped:", err)
 		return 1
 	case <-time.After(time.Duration(*secs * float64(time.Second))):
 	}
@@ -109,7 +108,7 @@ func soak(args []string) int {
 	tracks := len(e.Snapshot().Tracks)
 	errs := printNotes(in, seq.Notes())
 	soakReport(in, out.sink.Name(), *secs, st, gt)
-	fmt.Printf("  tracks          %d\n", tracks)
+	fmt.Fprintf(stdout, "  tracks          %d\n", tracks)
 	if errs > 0 || gt.Crashes > 0 || st.Underruns > 0 || tracks == 0 {
 		return 1
 	}
@@ -183,39 +182,39 @@ func (p *player) stop(limit time.Duration) error {
 
 func soakReport(in, sinkName string, secs float64, st engine.Stats, gt live.Timing) {
 	ms := func(d time.Duration) string { return fmt.Sprintf("%.2f ms", float64(d.Microseconds())/1000) }
-	fmt.Printf("played %s for %.0f s through %s: %d blocks of %s\n",
+	fmt.Fprintf(stdout, "played %s for %.0f s through %s: %d blocks of %s\n",
 		in, secs, sinkName, st.Blocks, ms(st.Budget))
 	// the sound made against the time that passed: under all of it, the
 	// engine fell behind (too slow), or the output stopped taking sound
 	made := float64(st.Blocks) * st.Budget.Seconds() / secs
-	fmt.Printf("  kept up         %.0f%% of the time was filled with sound\n", 100*min(made, 1))
-	fmt.Printf("  load            %.0f%% of one processor core\n", 100*st.Load)
+	fmt.Fprintf(stdout, "  kept up         %.0f%% of the time was filled with sound\n", 100*min(made, 1))
+	fmt.Fprintf(stdout, "  load            %.0f%% of one processor core\n", 100*st.Load)
 	switch {
 	case !st.DeviceClock:
-		fmt.Println("  clock           the computer's")
+		fmt.Fprintln(stdout, "  clock           the computer's")
 	case st.DriftKnown:
-		fmt.Printf("  clock           the sound device's: it runs %+.0f parts in a million against the computer's\n", st.Drift)
+		fmt.Fprintf(stdout, "  clock           the sound device's: it runs %+.0f parts in a million against the computer's\n", st.Drift)
 	default:
-		fmt.Println("  clock           the sound device's")
+		fmt.Fprintln(stdout, "  clock           the sound device's")
 	}
 	if st.Threads > 1 {
-		fmt.Printf("  threads         %d: the render's work shared over the processor cores\n", st.Threads)
+		fmt.Fprintf(stdout, "  threads         %d: the render's work shared over the processor cores\n", st.Threads)
 	} else {
-		fmt.Printf("  threads         1 (%d processor cores: too few to share a live render)\n", runtime.NumCPU())
+		fmt.Fprintf(stdout, "  threads         1 (%d processor cores: too few to share a live render)\n", runtime.NumCPU())
 	}
 	if st.Realtime {
-		fmt.Println("  priority        real-time: the render runs ahead of ordinary programs")
+		fmt.Fprintln(stdout, "  priority        real-time: the render runs ahead of ordinary programs")
 	} else {
-		fmt.Printf("  priority        ordinary (%s)\n", st.RealtimeWhy)
+		fmt.Fprintf(stdout, "  priority        ordinary (%s)\n", st.RealtimeWhy)
 	}
-	fmt.Printf("  render time     half under %s · 99%% under %s · 99.9%% under %s · longest %s (%.0f%% of a block)\n",
+	fmt.Fprintf(stdout, "  render time     half under %s · 99%% under %s · 99.9%% under %s · longest %s (%.0f%% of a block)\n",
 		ms(st.Render50), ms(st.Render99), ms(st.Render999), ms(st.RenderMax), 100*float64(st.RenderMax)/float64(max(st.Budget, 1)))
-	fmt.Printf("  stalled         longest %s off the processor in the middle of a block\n", ms(st.StallMax))
-	fmt.Printf("  over a block    %d renders took longer than the sound they made\n", st.OverBudget)
-	fmt.Printf("  dropouts        %d%s (the output caught up with the render)\n", st.Underruns, dropsBy(st))
-	fmt.Printf("  waits           longest for the engine's lock %s · latest wake-up %s\n", ms(st.LockWaitMax), ms(st.WakeLateMax))
-	fmt.Printf("  memory          %.1f allocations a block · %d collections, longest pause %s\n", st.AllocsPerBlock, st.GCs, ms(st.GCPauseMax))
-	fmt.Printf("  %-16s%d blocks, longest %s · longest taking new code in %s · failed %d times\n", inWords("{Lang}"), gt.Blocks, ms(gt.BlockMax), ms(gt.TakeMax), gt.Crashes)
+	fmt.Fprintf(stdout, "  stalled         longest %s off the processor in the middle of a block\n", ms(st.StallMax))
+	fmt.Fprintf(stdout, "  over a block    %d renders took longer than the sound they made\n", st.OverBudget)
+	fmt.Fprintf(stdout, "  dropouts        %d%s (the output caught up with the render)\n", st.Underruns, dropsBy(st))
+	fmt.Fprintf(stdout, "  waits           longest for the engine's lock %s · latest wake-up %s\n", ms(st.LockWaitMax), ms(st.WakeLateMax))
+	fmt.Fprintf(stdout, "  memory          %.1f allocations a block · %d collections, longest pause %s\n", st.AllocsPerBlock, st.GCs, ms(st.GCPauseMax))
+	fmt.Fprintf(stdout, "  %-16s%d blocks, longest %s · longest taking new code in %s · failed %d times\n", inWords("{Lang}"), gt.Blocks, ms(gt.BlockMax), ms(gt.TakeMax), gt.Crashes)
 }
 
 // dropsBy is the dropouts by cause, " (busy 2, output 1)", or nothing.

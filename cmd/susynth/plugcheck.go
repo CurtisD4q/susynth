@@ -21,7 +21,7 @@ import (
 func checkPlugins(names []string) int {
 	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true, Log: func(string, bool) {}})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
 	found, _ := s.Scan()
@@ -39,12 +39,12 @@ func checkPlugins(names []string) int {
 		list = append(list, f)
 	}
 	if len(list) == 0 {
-		fmt.Println("no plug-ins to check (susynth plugins lists the ones found)")
+		fmt.Fprintln(stdout, "no plug-ins to check (susynth plugins lists the ones found)")
 		return 1
 	}
 	dir, err := os.MkdirTemp("", "susynth-plugcheck-")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
 	defer os.RemoveAll(dir)
@@ -95,7 +95,7 @@ func checkPlugins(names []string) int {
 		return lo.String(), hi.String()
 	}
 	dry, dryPeak, _, _, _, _ := try("")
-	fmt.Printf("%d plug-ins, each on a 4 second phrase as it comes (an effect against the phrase with no effect: %.0f dB, peak %.0f)\n", len(list), dry, dryPeak)
+	fmt.Fprintf(stdout, "%d plug-ins, each on a 4 second phrase as it comes (an effect against the phrase with no effect: %.0f dB, peak %.0f)\n", len(list), dry, dryPeak)
 	counts := map[string]int{}
 	verdicts := loadVerdicts() // what an earlier check found is kept, and this one's added
 	for _, f := range list {
@@ -147,13 +147,13 @@ func checkPlugins(names []string) int {
 		if !math.IsNaN(level) {
 			lv = fmt.Sprintf("%5.0f", level)
 		}
-		fmt.Printf("  %-12s %-34s %-10s %s dB  %s\n", verdict, f.Name, kind, lv, more)
+		fmt.Fprintf(stdout, "  %-12s %-34s %-10s %s dB  %s\n", verdict, f.Name, kind, lv, more)
 		verdicts[strings.ToLower(f.Name)] = plugVerdict{Name: f.Name, Verdict: verdict, Kind: kind, More: more}
 	}
 	if err := saveVerdicts(verdicts); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth: what was found was not kept:", err)
+		fmt.Fprintln(stderr, "susynth: what was found was not kept:", err)
 	}
-	fmt.Printf("%d work, %d change nothing until a control is set, %d do nothing, %d silent, %d broken, %d do not load\n",
+	fmt.Fprintf(stdout, "%d work, %d change nothing until a control is set, %d do nothing, %d silent, %d broken, %d do not load\n",
 		counts["works"], counts["no change"], counts["does nothing"], counts["silent"], counts["BROKEN"], counts["does not load"])
 	return 0
 }

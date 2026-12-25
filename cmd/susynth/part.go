@@ -27,7 +27,7 @@ func partCmd(args []string) int {
 	fl := flag.NewFlagSet("part", flag.ExitOnError)
 	fl.Parse(args)
 	if fl.NArg() < 2 || fl.NArg() > 3 {
-		fmt.Fprintln(os.Stderr, "usage: susynth part song.plan NAME [LINES.txt]    (- reads the lines from standard input)")
+		fmt.Fprintln(stderr, "usage: susynth part song.plan NAME [LINES.txt]    (- reads the lines from standard input)")
 		return 2
 	}
 	piece := ""
@@ -45,7 +45,7 @@ func partCmd(args []string) int {
 		err = turn(fl.Arg(0), fl.Arg(1), piece)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth part:", err)
+		fmt.Fprintln(stderr, "susynth part:", err)
 		return 1
 	}
 	return 0
@@ -102,7 +102,7 @@ func turn(in, name, piece string) error {
 			if with := aboveChain(code, m[1]+m[2], []string{l}); len(mistakesOf(with)) == 0 {
 				code = with
 			} else {
-				fmt.Printf("taken out, as it no longer holds: %s\n", strings.TrimSpace(l))
+				fmt.Fprintf(stdout, "taken out, as it no longer holds: %s\n", strings.TrimSpace(l))
 			}
 		}
 	}
@@ -130,16 +130,16 @@ func turn(in, name, piece string) error {
 	for _, c := range chains {
 		at = append(at, fmt.Sprintf("%s %.1f dB", c.Chain, c.DB))
 	}
-	fmt.Printf("wrote %s into the plan and the set (%s)\n", name, strings.Join(at, ", "))
+	fmt.Fprintf(stdout, "wrote %s into the plan and the set (%s)\n", name, strings.Join(at, ", "))
 	for _, l := range asked {
-		fmt.Printf("changed, and it was not a guess: %s\n", l)
+		fmt.Fprintf(stdout, "changed, and it was not a guess: %s\n", l)
 	}
 	said := remember(out, "", code, h)
 	mine := map[string]bool{}
 	for c := range parts {
 		mine[c] = true
 	}
-	fmt.Print(hearText(newsOf(said, mine), true))
+	fmt.Fprint(stdout, hearText(newsOf(said, mine), true))
 	set := songOf(code)
 	var left []string
 	for _, o := range p.Parts {
@@ -148,9 +148,9 @@ func turn(in, name, piece string) error {
 		}
 	}
 	if len(left) > 0 {
-		fmt.Println("still to write:", strings.Join(left, " "))
+		fmt.Fprintln(stdout, "still to write:", strings.Join(left, " "))
 	} else {
-		fmt.Println("every part is written: hear it all once more, check it and render it")
+		fmt.Fprintln(stdout, "every part is written: hear it all once more, check it and render it")
 	}
 	return nil
 }

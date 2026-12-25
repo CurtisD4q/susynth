@@ -3,7 +3,6 @@ package main
 import (
 	"flag"
 	"fmt"
-	"os"
 	"path/filepath"
 	"time"
 
@@ -19,12 +18,12 @@ func libraryCmd(args []string) int {
 	if len(args) == 0 || args[0] != "unused" {
 		all, err := soundfile.LibraryFiles()
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(stderr, "susynth:", err)
 			return 1
 		}
-		fmt.Printf("%s: %d file(s)\n", soundfile.Library(), len(all))
+		fmt.Fprintf(stdout, "%s: %d file(s)\n", soundfile.Library(), len(all))
 		for _, n := range all {
-			fmt.Println("  " + n)
+			fmt.Fprintln(stdout, "  "+n)
 		}
 		return 0
 	}
@@ -38,25 +37,25 @@ func libraryCmd(args []string) int {
 	sounds := soundfile.SoundFiles(folders...)
 	unused, err := soundfile.Unused(sounds)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
-	fmt.Printf("%d sound file(s) looked at, in %d folder(s): %d library file(s) none of them names\n", len(sounds), len(folders), len(unused))
+	fmt.Fprintf(stdout, "%d sound file(s) looked at, in %d folder(s): %d library file(s) none of them names\n", len(sounds), len(folders), len(unused))
 	for _, n := range unused {
-		fmt.Println("  " + n)
+		fmt.Fprintln(stdout, "  "+n)
 	}
 	if len(unused) == 0 {
 		return 0
 	}
 	if !*write {
-		fmt.Println("A song kept outside the sets folder may still name one: give its folder too.\n-w sets them aside in the library's .unused folder; nothing is deleted.")
+		fmt.Fprintln(stdout, "A song kept outside the sets folder may still name one: give its folder too.\n-w sets them aside in the library's .unused folder; nothing is deleted.")
 		return 0
 	}
 	dest, err := soundfile.SetAside(unused, time.Now().Format("2006-01-02"))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
-	fmt.Printf("set aside in %s (move one back into %s to use it again)\n", dest, filepath.Base(soundfile.Library()))
+	fmt.Fprintf(stdout, "set aside in %s (move one back into %s to use it again)\n", dest, filepath.Base(soundfile.Library()))
 	return 0
 }
