@@ -2,6 +2,7 @@ package live
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"math"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/engine"
 
 	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
@@ -221,5 +223,40 @@ func TestLiveFetchingIsBesideThePlaying(t *testing.T) {
 	}
 	if sm, _ := synth.GlicolSample("kick"); sm == nil {
 		t.Error("the sample is not there after the again note")
+	}
+}
+
+// The name of a sample to fetch becomes a file's. One that would lead out
+// of the samples folder is refused before any path is made of it, from
+// whoever asked (a set's own JavaScript cannot; a module could), on a site
+// that is allowed and has the sound.
+func TestAWantedNameCannotLeaveTheSamplesFolder(t *testing.T) {
+	dir := ownFolders(t)
+	site, host, asked := sampleSite(t)
+	AllowHost(host)
+	out := filepath.Join(filepath.Dir(dir), "out")
+	for _, name := range []string{"../out", "/tmp/out", "a/b", `a\b`, "", ".", "..", "_a", "Kick", "a.b", "a\n", strings.Repeat("a", 32)} {
+		w := runner.Want{Name: name, URL: site.URL + "/kick.wav", Line: 1}
+		if err := fetchSample(context.Background(), dir, w); err == nil {
+			t.Errorf("%q is fetched", name)
+		}
+		if need, notes, stop := wanted([]runner.Want{w}); len(need) != 0 || !stop || len(notes) != 1 || notes[0].Kind != "err" {
+			t.Errorf("%q: %v %v %v", name, need, notes, stop)
+		}
+	}
+	long := runner.Want{Name: "kick", URL: site.URL + "/kick.wav?" + strings.Repeat("a", maxAddress)}
+	if err := fetchSample(context.Background(), dir, long); err == nil {
+		t.Error("an address without end is asked for")
+	}
+	if asked.Load() != 0 {
+		t.Errorf("the site was asked %d times", asked.Load())
+	}
+	for _, ext := range []string{".wav", ".url"} {
+		if _, err := os.Stat(out + ext); err == nil {
+			t.Errorf("%s was written, outside the samples folder", out+ext)
+		}
+	}
+	if err := fetchSample(context.Background(), dir, runner.Want{Name: "kick", URL: site.URL + "/kick.wav"}); err != nil {
+		t.Errorf("a good name: %v", err)
 	}
 }

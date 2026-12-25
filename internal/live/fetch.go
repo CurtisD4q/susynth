@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -76,9 +77,23 @@ func HostAllowed(host string) bool {
 // fetchTimeout is how long one sample may take to arrive.
 const fetchTimeout = 30 * time.Second
 
-// hostOf is the host a wanted sample is on, or what is wrong with where
-// it is said to be.
+// wantedName is a name a fetched sample may have. It becomes the name of a
+// file in the samples folder, and may come from a module: whoever asked,
+// it is held to this before any path is made of it.
+var wantedName = regexp.MustCompile(`^[a-z0-9][a-z0-9_]{0,30}$`)
+
+// maxAddress is how long a wanted sample's address may be.
+const maxAddress = 2048
+
+// hostOf is the host a wanted sample is on, or what is wrong with its name
+// or with where it is said to be.
 func hostOf(w runner.Want) (string, error) {
+	if !wantedName.MatchString(w.Name) {
+		return "", fmt.Errorf("a sample to fetch is called %.60q: a sample's name is lower-case letters, digits and _", w.Name)
+	}
+	if len(w.URL) > maxAddress {
+		return "", fmt.Errorf("\\%s is not fetched: its address is %d characters long", w.Name, len(w.URL))
+	}
 	u, err := url.Parse(w.URL)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return "", fmt.Errorf("addSampleFiles(%q, %q): where it is must be a web address, https://...", w.Name, w.URL)
