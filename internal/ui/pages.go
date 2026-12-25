@@ -130,7 +130,7 @@ func (a *App) refreshSets() {
 			continue
 		}
 		si := setInfo{name: name, mod: info.ModTime()}
-		if b, err := os.ReadFile(filepath.Join(paths.SetsDir(), e.Name())); err == nil {
+		if b, err := paths.ReadSet(filepath.Join(paths.SetsDir(), e.Name())); err == nil {
 			si.lines = strings.Count(string(b), "\n")
 			si.tracks = len(a.songOf(string(b)).HeardParts())
 		}

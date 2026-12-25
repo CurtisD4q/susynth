@@ -78,3 +78,20 @@ func FuzzReadSMF(f *testing.F) {
 		}
 	})
 }
+
+// A song has so many parts at most, whatever the file says.
+func TestReadHoldsTheParts(t *testing.T) {
+	file := func(n int) []byte {
+		b := []byte("MThd\x00\x00\x00\x06\x00\x01\x00\x01\x01\xe0")
+		for range n {
+			b = append(b, "MTrk\x00\x00\x00\x0d\x00\x90\x3c\x40\x81\x70\x80\x3c\x00\x00\xff\x2f\x00"...)
+		}
+		return b
+	}
+	if song, _, err := ReadSMF(file(score.MostParts)); err != nil || len(song.Parts) != score.MostParts {
+		t.Errorf("%d parts: %d are read, %v", score.MostParts, len(song.Parts), err)
+	}
+	if _, _, err := ReadSMF(file(score.MostParts + 1)); err == nil {
+		t.Error("one more is read")
+	}
+}

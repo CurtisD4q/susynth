@@ -162,6 +162,11 @@ func unzipped(gz []byte) ([]byte, error) {
 	return io.ReadAll(zr)
 }
 
+// maxPages is the most memory an engine may take: 512 MB, as a module's
+// reader may. One that asks for more fails, and that is said (a variable so
+// a test can make it small).
+var maxPages uint32 = 8192
+
 // New starts an engine with no code and no samples.
 func New(ctx context.Context, o Options) (*VM, error) {
 	if len(o.Engine) == 0 {
@@ -175,7 +180,7 @@ func New(ctx context.Context, o Options) (*VM, error) {
 	// call when its context is done (WithCloseOnContextDone), which costs
 	// about four times the engine's speed. An engine that never comes back
 	// from a call is therefore not stopped: see internal/modengine.
-	rt := wazero.NewRuntimeWithConfig(ctx, wasmcache.With(wazero.NewRuntimeConfig(), o.CacheDir))
+	rt := wazero.NewRuntimeWithConfig(ctx, wasmcache.With(wazero.NewRuntimeConfig().WithMemoryLimitPages(maxPages), o.CacheDir))
 	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
 		rt.Close(ctx)
 		return nil, err

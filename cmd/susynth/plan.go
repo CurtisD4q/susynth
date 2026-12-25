@@ -40,7 +40,7 @@ func planCmd(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: susynth plan [-json] song.plan | plan format | plan words [-json] [WORD]")
 		return 2
 	}
-	text, err := os.ReadFile(paths.Expand(args[0]))
+	text, err := paths.ReadSet(paths.Expand(args[0]))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth plan:", err)
 		return 1

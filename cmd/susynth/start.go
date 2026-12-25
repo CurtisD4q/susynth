@@ -100,7 +100,7 @@ func statusCmd(args []string) int {
 	in := args[0]
 	stem := strings.TrimSuffix(in, filepath.Ext(in))
 	in = stem + ".plan"
-	text, err := os.ReadFile(paths.Expand(in))
+	text, err := paths.ReadSet(paths.Expand(in))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth status:", err)
 		return 1
@@ -122,7 +122,7 @@ func statusCmd(args []string) int {
 	fmt.Printf("%s, %d:%02d\n", strings.Join(at, ", "), sec/60, sec%60)
 
 	code := ""
-	if b, err := os.ReadFile(paths.Expand(stem + ".glicol")); err == nil {
+	if b, err := paths.ReadSet(paths.Expand(stem + ".glicol")); err == nil {
 		loadSamples()
 		code = string(b)
 	}

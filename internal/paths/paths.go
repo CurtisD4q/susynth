@@ -3,6 +3,8 @@
 package paths
 
 import (
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -78,6 +80,28 @@ func DataDir() string {
 
 // SetsDir holds saved sets (.glicol files).
 func SetsDir() string { return filepath.Join(DataDir(), "sets") }
+
+// MaxSet is the largest file read as a set or a plan: far more than any is,
+// and small enough that a wrong path cannot stall the editor or fill the
+// memory.
+const MaxSet = 1 << 20
+
+// ReadSet reads a set or a plan, or says that the file is too big to be one.
+func ReadSet(file string) ([]byte, error) {
+	f, err := os.Open(file)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, MaxSet+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > MaxSet {
+		return nil, fmt.Errorf("%s is over %d MB: too big to be a set or a plan", filepath.Base(file), MaxSet>>20)
+	}
+	return b, nil
+}
 
 // RecordingsDir holds recorded WAV files.
 func RecordingsDir() string { return filepath.Join(DataDir(), "recordings") }
