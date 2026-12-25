@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/CurtisD4q/susynth/kit/fx"
 )
@@ -27,6 +28,23 @@ func FuzzServe(f *testing.F) {
 		case <-done:
 		case <-time.After(10 * time.Second):
 			t.Fatalf("the helper stopped reading")
+		}
+	})
+}
+
+// What a helper says is one line, of words a person can read.
+func FuzzWords(f *testing.F) {
+	f.Add("no room\tfor\nit\x1b[31m")
+	f.Add(strings.Repeat("\u202eé", 1000))
+	f.Fuzz(func(t *testing.T, s string) {
+		got := Words(s)
+		if n := len([]rune(got)); n > MostWords+1 {
+			t.Errorf("%d letters", n)
+		}
+		for _, r := range got {
+			if !unicode.IsPrint(r) {
+				t.Errorf("%q has %q in it", got, r)
+			}
 		}
 	})
 }
