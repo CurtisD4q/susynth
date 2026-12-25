@@ -1,6 +1,7 @@
 # Made from pmin/templates/program/Makefile, with susynth's own run and demo.
 NAME := susynth
-FILES :=
+# also in .github/workflows/release.yml (files), which has to say the same
+FILES := NOTICE LICENSES.md THIRD-PARTY.md licenses/LICENSE-TEXTS.txt
 HELPERS := susynth-plughost
 TARGETS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64
 
