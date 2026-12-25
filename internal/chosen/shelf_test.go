@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/CurtisD4q/susynth/internal/knocktest"
 	"github.com/CurtisD4q/susynth/internal/modules"
@@ -13,6 +14,8 @@ import (
 // The shelf has every language added, each found by its files' ending and
 // loaded once, when it is first asked something.
 func TestTheShelf(t *testing.T) {
+	Start = 10 * time.Minute
+	defer func() { Start = 0 }()
 	data := t.TempDir()
 	t.Setenv(Env, "")
 	t.Setenv("SUSYNTH_DATA", data)
