@@ -826,7 +826,7 @@ func (a *App) chainKey(k key) {
 		t, ok := trackNamed(a.eng.Snapshot(), name)
 		switch {
 		case !ok:
-			a.say(name+" is not playing: run the set (^R) to mute or solo it", false)
+			a.say(name+" is not playing: run the set (^E) to mute or solo it", false)
 		case k.r == 'u':
 			a.eng.ToggleMute(t.ID)
 		case t.Solo:
