@@ -3,7 +3,8 @@
 susynth is under the **Apache License 2.0** (`LICENSE`), copyright Curtis D4Q.
 
 Some parts of this repository are not, and are listed here, with the licence each is under.
-What came from Glicol and from Sonic Pi has left, into the modules (see "What has left").
+What came from Glicol and from Sonic Pi has left, into the modules, but for one table (see
+"What has left").
 
 This is a list of what is where, not legal advice.
 
@@ -168,4 +169,21 @@ Not in the archive:
 
 ## Earlier versions
 
-Versions up to 1.5.2 were released under the MIT licence, and stay under it.
+**Up to 1.5.2, susynth was one program with everything inside it**, released under the MIT licence.
+What is our own in those versions stays under MIT. They also held what came from others, which was
+not ours to put under MIT, and is under its own licence there as it is here.
+
+**From 2.0.0, susynth is modular.** The program has no language, no effects and no samples in it.
+Each is in a module, which is a folder that a person adds and can take away, from a repository of
+its own and under a licence of its own:
+
+| Part | Up to 1.5.2 | From 2.0.0 | Its licence |
+| --- | --- | --- | --- |
+| The program, our own code | the whole of it, under MIT | susynth | Apache-2.0 |
+| Glicol: the language and its engine | inside the program | the Glicol module | MIT, as Glicol is |
+| Glicol's samples | inside the program | the Glicol module | not stated by those who made them |
+| The effects, nearly all ported from Sonic Pi's | inside the program | the Sonic Pi module, which runs beside susynth as a program of its own | GPL-3.0 as a whole; that module's `THIRD-PARTY.md` has what each came from, and under which licence |
+| The table of sung vowels' formants, copied from Sonic Pi | inside the program | still in susynth, and in the Glicol module's reader | EPL 2.0, or GPL 2.0 or later with the Classpath Exception |
+
+Taking a module away takes its code and its licence with it: what is left is susynth, under
+Apache-2.0, with the parts listed at the top of this page.
