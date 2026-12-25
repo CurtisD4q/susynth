@@ -1372,8 +1372,15 @@ func (s *Seq) usePlugs(code string) {
 	defer s.setLFOs(code, host)     // after the controls are set: an lfo swings about what a set line gives
 	defer s.setControls(code, host) // once the plug-ins are asked for
 	own := s.ownCode(code)          // what is wrong with a set being mixed out was said as it was run
+	said := map[int]bool{}
 	for _, m := range mistakesOf(own) {
+		said[m.Line] = true
 		s.note(Note{Kind: "log", Warn: true, Line: m.Line, Text: m.Text})
+	}
+	for _, m := range Doubts(own) {
+		if !said[m.Line] { // the language has said what is wrong with it
+			s.note(Note{Kind: "log", Warn: true, Line: m.Line, Text: m.Text})
+		}
 	}
 	s.hint(own, host)
 	s.Eng.SetTrims(s.trimsOf(code))

@@ -90,7 +90,7 @@ func (a *App) finishTrack(mode string, id int) {
 			}
 		}
 		if name != "" {
-			a.say(fmt.Sprintf(":%s %s", name, state), false)
+			a.say(fmt.Sprintf("%s %s", name, state), false)
 		}
 	case "solo":
 		if !a.eng.SetSolo(id) {
@@ -108,7 +108,7 @@ func (a *App) stopCursor() {
 		return
 	}
 	if !ok {
-		a.say(":"+name+" is not playing", true)
+		a.say(name+" is not playing", true)
 		return
 	}
 	a.stopID(id)

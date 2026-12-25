@@ -570,7 +570,7 @@ func check(args []string) int {
 			for _, h := range verdictNotes(code) {
 				add(h.Line, "warning", h.Text)
 			}
-			for _, h := range slices.Concat(aimlessOf(code), lfos.names(code), lfos.notes(code)) {
+			for _, h := range slices.Concat(live.Doubts(code), aimlessOf(code), lfos.names(code), lfos.notes(code)) {
 				add(h.Line, "warning", h.Text)
 			}
 			for _, u := range songOf(code).Plugs {
@@ -610,7 +610,7 @@ func check(args []string) int {
 			line, text := place(h.Line, h.Text)
 			fmt.Fprintf(stderr, "%s: warning: %s\n", at(line), text)
 		}
-		for _, h := range slices.Concat(aimlessOf(code), lfos.names(code), lfos.notes(code)) {
+		for _, h := range slices.Concat(live.Doubts(code), aimlessOf(code), lfos.names(code), lfos.notes(code)) {
 			line, text := place(h.Line, h.Text)
 			fmt.Fprintf(stderr, "%s: warning: %s\n", at(line), text)
 		}

@@ -763,7 +763,7 @@ func (a *App) altKey(k key) {
 			return
 		}
 		if !ok {
-			a.say(":"+name+" is not playing — ^E runs it", true)
+			a.say(name+" is not playing — ^E runs it", true)
 			return
 		}
 		d := 0.1
@@ -771,7 +771,7 @@ func (a *App) altKey(k key) {
 			d = -0.1
 		}
 		if v, ok := a.eng.AdjustLevel(id, d); ok {
-			a.say(fmt.Sprintf(":%s level %d%%", name, int(v*100+0.5)), false)
+			a.say(fmt.Sprintf("%s level %d%%", name, int(v*100+0.5)), false)
 		}
 	case k.r == ',' || k.r == '<':
 		a.filterKey(map[bool]int{true: -4, false: -1}[k.r == '<'])
