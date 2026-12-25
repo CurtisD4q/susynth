@@ -30,7 +30,7 @@ import (
 // has no line for is added to it, and nothing else.
 func convert(args []string) int {
 	if len(args) != 1 {
-		fmt.Fprintln(os.Stderr, "usage: susynth convert set.glicol   (writes set.sound from set.state, the set's // midi lines and MIDI learn)")
+		fmt.Fprintln(stderr, "usage: susynth convert set.glicol   (writes set.sound from set.state, the set's // midi lines and MIDI learn)")
 		return 2
 	}
 	set := paths.Expand(args[0])
@@ -39,7 +39,7 @@ func convert(args []string) int {
 		return 1
 	}
 	fail := func(err error) int {
-		fmt.Fprintln(os.Stderr, "susynth convert:", err)
+		fmt.Fprintln(stderr, "susynth convert:", err)
 		return 1
 	}
 	out := soundfile.Path(set)
@@ -54,9 +54,9 @@ func convert(args []string) int {
 		if n == 0 {
 			return
 		}
-		fmt.Printf(inWords("%s: %d line(s) of wiring added (%d of the set's {//} midi lines, %d knob(s) of MIDI learn)\n"), filepath.Base(out), n, len(fromSet), len(fromLearn))
+		fmt.Fprintf(stdout, inWords("%s: %d line(s) of wiring added (%d of the set's {//} midi lines, %d knob(s) of MIDI learn)\n"), filepath.Base(out), n, len(fromSet), len(fromLearn))
 		if len(fromSet) > 0 {
-			fmt.Printf(inWords("the set's own {//} midi lines are left in %s, and win while they are there: take them out to leave the wiring to %s\n"), filepath.Base(set), filepath.Base(out))
+			fmt.Fprintf(stdout, inWords("the set's own {//} midi lines are left in %s, and win while they are there: take them out to leave the wiring to %s\n"), filepath.Base(set), filepath.Base(out))
 		}
 	}
 	if had {
@@ -107,7 +107,7 @@ func convert(args []string) int {
 	if err := safefile.Write(out, []byte(text), 0o644); err != nil {
 		return fail(err)
 	}
-	fmt.Printf("wrote %s: %d plug-in sound(s) kept in %s\n", out, len(names), soundfile.Library())
+	fmt.Fprintf(stdout, "wrote %s: %d plug-in sound(s) kept in %s\n", out, len(names), soundfile.Library())
 	said(wired)
 	// a tempo the set does not name is the music's: it goes in the set
 	if _, named := tempoOf(code); !named && st.Settings != nil && st.Settings.BPM > 0 {
@@ -115,7 +115,7 @@ func convert(args []string) int {
 		if err := safefile.Write(set, []byte(line+"\n"+code), 0o644); err != nil {
 			return fail(err)
 		}
-		fmt.Printf("%s now names its tempo on its first line: %s\n", filepath.Base(set), line)
+		fmt.Fprintf(stdout, "%s now names its tempo on its first line: %s\n", filepath.Base(set), line)
 	}
 	return 0
 }

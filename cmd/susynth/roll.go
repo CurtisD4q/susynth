@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"math/rand/v2"
-	"os"
 	"strings"
 
 	"github.com/CurtisD4q/min-base/safefile"
@@ -21,13 +20,13 @@ func rollCmd(args []string) int {
 	asJSON := fl.Bool("json", false, "say it as JSON, for a program to read")
 	fl.Parse(args)
 	if fl.NArg() != 1 || *song < 0 || *song > 999999999 {
-		fmt.Fprintln(os.Stderr, "usage: susynth roll [-w] [-json] [-song N] song.plan")
+		fmt.Fprintln(stderr, "usage: susynth roll [-w] [-json] [-song N] song.plan")
 		return 2
 	}
 	path := paths.Expand(fl.Arg(0))
 	b, err := paths.ReadSet(path)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth roll:", err)
+		fmt.Fprintln(stderr, "susynth roll:", err)
 		return 1
 	}
 	if *song == 0 {
@@ -35,12 +34,12 @@ func rollCmd(args []string) int {
 	}
 	r, err := roll.Plan(string(b), *song)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth roll:", err)
+		fmt.Fprintln(stderr, "susynth roll:", err)
 		return 1
 	}
 	if *write {
 		if err := safefile.Write(path, []byte(r.Plan), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, "susynth roll:", err)
+			fmt.Fprintln(stderr, "susynth roll:", err)
 			return 1
 		}
 	}
@@ -52,15 +51,15 @@ func rollCmd(args []string) int {
 		by = "for " + r.Style
 	}
 	if len(r.Touched) == 0 {
-		fmt.Printf("song %d, %s: nothing is left to chance this time: it is all yours\n", r.Song, by)
+		fmt.Fprintf(stdout, "song %d, %s: nothing is left to chance this time: it is all yours\n", r.Song, by)
 	} else {
-		fmt.Printf("song %d, %s: %d of %d things are chance's (%s)\n", r.Song, by, len(r.Touched), r.Of, strings.Join(r.Touched, ", "))
+		fmt.Fprintf(stdout, "song %d, %s: %d of %d things are chance's (%s)\n", r.Song, by, len(r.Touched), r.Of, strings.Join(r.Touched, ", "))
 	}
 	for _, l := range r.Lines {
-		fmt.Println("  " + l)
+		fmt.Fprintln(stdout, "  "+l)
 	}
 	if !*write {
-		fmt.Printf("nothing is written: susynth roll -w -song %d %s\n", r.Song, fl.Arg(0))
+		fmt.Fprintf(stdout, "nothing is written: susynth roll -w -song %d %s\n", r.Song, fl.Arg(0))
 	}
 	return 0
 }

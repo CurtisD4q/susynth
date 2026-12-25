@@ -20,7 +20,7 @@ func webCmd(args []string) int {
 	out := fs.String("o", "", "write it to this file, not to the screen")
 	fs.Parse(args)
 	if fs.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: susynth web [-o FILE] set.glicol   (the set as glicol.org plays it: its tempo and its voices in Glicol's own words)")
+		fmt.Fprintln(stderr, "usage: susynth web [-o FILE] set.glicol   (the set as glicol.org plays it: its tempo and its voices in Glicol's own words)")
 		return 2
 	}
 	set := paths.Expand(fs.Arg(0))
@@ -30,28 +30,28 @@ func webCmd(args []string) int {
 	}
 	site, ok := lang.As[lang.SiteWriter](language)
 	if !ok {
-		fmt.Fprintln(os.Stderr, "susynth:", cannot("write a set for a site of its own"))
+		fmt.Fprintln(stderr, "susynth:", cannot("write a set for a site of its own"))
 		return 1
 	}
 	text, notes := site.ForSite(code)
 	for _, m := range notes {
-		fmt.Fprintf(os.Stderr, "%s:%d: %s\n", fs.Arg(0), m.Line, m.Text)
+		fmt.Fprintf(stderr, "%s:%d: %s\n", fs.Arg(0), m.Line, m.Text)
 	}
 	if *out == "" {
-		fmt.Println(text)
+		fmt.Fprintln(stdout, text)
 		return 0
 	}
 	to := paths.Expand(*out)
 	if a, err := os.Stat(set); err == nil {
 		if b, err := os.Stat(to); err == nil && os.SameFile(a, b) {
-			fmt.Fprintln(os.Stderr, "susynth web: that would write over the set itself: name another file")
+			fmt.Fprintln(stderr, "susynth web: that would write over the set itself: name another file")
 			return 1
 		}
 	}
 	if err := safefile.Write(to, []byte(text+"\n"), 0o644); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth web:", err)
+		fmt.Fprintln(stderr, "susynth web:", err)
 		return 1
 	}
-	fmt.Printf("wrote %s: paste it into glicol.org\n", filepath.Base(to))
+	fmt.Fprintf(stdout, "wrote %s: paste it into glicol.org\n", filepath.Base(to))
 	return 0
 }

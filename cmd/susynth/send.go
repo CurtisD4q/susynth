@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"net"
-	"os"
 	"strconv"
 	"strings"
 
@@ -33,23 +32,23 @@ func sendOSC(args []string, port int) int {
 	if len(args) >= 2 && args[0] == "-port" {
 		p, err := strconv.Atoi(args[1])
 		if err != nil || p < 1 || p > 65535 {
-			fmt.Fprintln(os.Stderr, "susynth send: -port wants a port number")
+			fmt.Fprintln(stderr, "susynth send: -port wants a port number")
 			return 2
 		}
 		port, args = p, args[2:]
 	}
 	if len(args) == 0 || !strings.HasPrefix(args[0], "/") {
-		fmt.Fprintln(os.Stderr, "usage: susynth send [-port N] /address [arguments]\n  susynth send /midi/note 64 100\n  susynth send /midi/fader 2 80\n  susynth send /glicol/amp 0.2\n  susynth send /chain/bass/gain 4\n  susynth send /song/bpm 122")
+		fmt.Fprintln(stderr, "usage: susynth send [-port N] /address [arguments]\n  susynth send /midi/note 64 100\n  susynth send /midi/fader 2 80\n  susynth send /glicol/amp 0.2\n  susynth send /chain/bass/gain 4\n  susynth send /song/bpm 122")
 		return 2
 	}
 	conn, err := net.Dial("udp", fmt.Sprintf("127.0.0.1:%d", port))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth send:", err)
+		fmt.Fprintln(stderr, "susynth send:", err)
 		return 1
 	}
 	defer conn.Close()
 	if _, err := conn.Write(osc.Message(args[0], oscArgs(args[1:])...)); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth send:", err)
+		fmt.Fprintln(stderr, "susynth send:", err)
 		return 1
 	}
 	return 0

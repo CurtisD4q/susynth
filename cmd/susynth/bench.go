@@ -39,11 +39,11 @@ func sayRefused(in, code string, err error) {
 	line, text, ok := chosen.Runner().Explain(code, err)
 	switch {
 	case ok && line > 0:
-		fmt.Fprintf(os.Stderr, "%s:%d: %s\n", in, line, text)
+		fmt.Fprintf(stderr, "%s:%d: %s\n", in, line, text)
 	case ok:
-		fmt.Fprintf(os.Stderr, "%s: %s\n", in, text)
+		fmt.Fprintf(stderr, "%s: %s\n", in, text)
 	default:
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 	}
 }
 
@@ -64,7 +64,7 @@ func bench(args []string) int {
 	fs.Parse(args)
 	if *chains || *chain != "" {
 		if fs.NArg() != 0 {
-			fmt.Fprint(os.Stderr, usage)
+			fmt.Fprint(stderr, usage)
 			return 2
 		}
 		secs, given := 4.0, false // each try is short: there are many
@@ -73,14 +73,14 @@ func bench(args []string) int {
 			secs = *secsFlag
 		}
 		if !(secs >= 1 && secs <= 60) {
-			fmt.Fprint(os.Stderr, usage)
+			fmt.Fprint(stderr, usage)
 			return 2
 		}
 		return benchChainCount(*chain, *cores, secs)
 	}
 	// written so that NaN fails them too
 	if fs.NArg() != 1 || !(*secs > 1 && *secs <= 3600) || !(*step > 0 && *step <= 1) {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(stderr, usage)
 		return 2
 	}
 	in := fs.Arg(0)
@@ -93,7 +93,7 @@ func bench(args []string) int {
 	if *cold {
 		dir, err := os.MkdirTemp("", "susynth-bench")
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(stderr, "susynth:", err)
 			return 1
 		}
 		defer os.RemoveAll(dir)
@@ -117,7 +117,7 @@ func bench(args []string) int {
 	defer vm.Close()
 	t1 := time.Now()
 	if err := live.AddSamples(vm.AddSample, code); err != nil {
-		fmt.Fprintf(os.Stderr, "%s: %s\n", in, strings.ReplaceAll(err.Error(), "\n", "\n"+in+": "))
+		fmt.Fprintf(stderr, "%s: %s\n", in, strings.ReplaceAll(err.Error(), "\n", "\n"+in+": "))
 		return 1
 	}
 	samples := time.Since(t1)
@@ -175,20 +175,20 @@ func bench(args []string) int {
 		kind = "cold"
 	}
 	ms := func(d time.Duration) string { return fmt.Sprintf("%.2f ms", float64(d.Microseconds())/1000) }
-	fmt.Printf("set           %s (%.0fs, steps of %.0f ms)\n", in, *secs, *step*1000)
-	fmt.Printf("start (%s)  %s\n", kind, ms(start))
-	fmt.Printf("samples       %s\n", ms(samples))
-	fmt.Printf("run           %s\n", ms(run))
+	fmt.Fprintf(stdout, "set           %s (%.0fs, steps of %.0f ms)\n", in, *secs, *step*1000)
+	fmt.Fprintf(stdout, "start (%s)  %s\n", kind, ms(start))
+	fmt.Fprintf(stdout, "samples       %s\n", ms(samples))
+	fmt.Fprintf(stdout, "run           %s\n", ms(run))
 	if first >= 0 {
-		fmt.Printf("first sound   %.1f ms into the sound\n", first*1000)
+		fmt.Fprintf(stdout, "first sound   %.1f ms into the sound\n", first*1000)
 	} else {
-		fmt.Printf("first sound   none\n")
+		fmt.Fprintf(stdout, "first sound   none\n")
 	}
-	fmt.Printf("run again     %s (while playing, as ^E)\n", ms(edit))
-	fmt.Printf("step          median %s, 99%% %s, worst %s (%d steps)\n", ms(pct(0.5)), ms(pct(0.99)), ms(steps[len(steps)-1]), len(steps))
-	fmt.Printf("load          %.1f%% of real time; %d steps took over half their time\n", 100*total.Seconds() / *secs, slow)
+	fmt.Fprintf(stdout, "run again     %s (while playing, as ^E)\n", ms(edit))
+	fmt.Fprintf(stdout, "step          median %s, 99%% %s, worst %s (%d steps)\n", ms(pct(0.5)), ms(pct(0.99)), ms(steps[len(steps)-1]), len(steps))
+	fmt.Fprintf(stdout, "load          %.1f%% of real time; %d steps took over half their time\n", 100*total.Seconds() / *secs, slow)
 	if w, ok := vm.(runner.Weigher); ok {
-		fmt.Printf("glicol memory %.1f MB\n", float64(w.Memory())/(1<<20))
+		fmt.Fprintf(stdout, "glicol memory %.1f MB\n", float64(w.Memory())/(1<<20))
 	}
 	return 0
 }

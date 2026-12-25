@@ -206,7 +206,7 @@ func main() {
 	// takes it off again.
 	if ok, code := selfinstall.Handle(selfinstall.Program{Name: "susynth", Helpers: []string{"susynth-plughost"}, Man: manPage}, os.Args[1:], os.Stdout, os.Stderr); ok {
 		if why := chosen.Why(); code == 0 && why != nil {
-			fmt.Print("\n" + noLanguage(why))
+			fmt.Fprint(stdout, "\n"+noLanguage(why))
 		} else if code == 0 {
 			warmAfterInstall(os.Args[1:])
 			askForStems(os.Args[1:])
@@ -215,7 +215,7 @@ func main() {
 	}
 	args := os.Args[1:]
 	if why := chosen.Why(); why != nil && needsLanguage(args) {
-		fmt.Fprint(os.Stderr, noLanguage(why))
+		fmt.Fprint(stderr, noLanguage(why))
 		os.Exit(1)
 	}
 	// the effects of the modules the person has added, beside the
@@ -262,7 +262,7 @@ func main() {
 		case "stems":
 			os.Exit(stemsCmd(args[1:]))
 		case "modules":
-			os.Exit(modulesCmd(args[1:], os.Stdout, os.Stderr))
+			os.Exit(modulesCmd(args[1:], stdout, stderr))
 		case "web":
 			os.Exit(webCmd(args[1:]))
 		case "convert":
@@ -293,14 +293,14 @@ func main() {
 			os.Exit(composeCmd(args[1:]))
 		case "guide":
 			if len(args) > 1 && args[1] == "agents" {
-				fmt.Print(agentsText)
+				fmt.Fprint(stdout, agentsText)
 				os.Exit(0)
 			}
 			if len(args) == 2 && args[1] == "mixing" {
-				fmt.Print(mixingText)
+				fmt.Fprint(stdout, mixingText)
 				return
 			}
-			fmt.Print(guideText)
+			fmt.Fprint(stdout, guideText)
 			os.Exit(0)
 		case "instruments":
 			os.Exit(instrumentsCmd(args[1:]))
@@ -316,42 +316,42 @@ func main() {
 			}
 			loadSamples()
 			banks := synth.Banks()
-			fmt.Printf("samples folder: %s\n", paths.SamplesDir())
+			fmt.Fprintf(stdout, "samples folder: %s\n", paths.SamplesDir())
 			if len(banks) == 0 {
-				fmt.Println("no banks found (make a sub-folder per bank and put .wav files in it)")
+				fmt.Fprintln(stdout, "no banks found (make a sub-folder per bank and put .wav files in it)")
 			}
 			for _, b := range banks {
-				fmt.Printf("  %-16s %d file(s), %.1fs\n", b.Name, len(b.Samples), b.Seconds())
+				fmt.Fprintf(stdout, "  %-16s %d file(s), %.1fs\n", b.Name, len(b.Samples), b.Seconds())
 			}
 			own := ownSamples()
 			if len(own) == 0 {
-				fmt.Println(noOwnSamples())
+				fmt.Fprintln(stdout, noOwnSamples())
 			} else {
-				fmt.Printf("Glicol's own samples, played with no folder (%d): sp \\NAME\n", len(own))
+				fmt.Fprintf(stdout, "Glicol's own samples, played with no folder (%d): sp \\NAME\n", len(own))
 			}
 			for i := 0; i < len(own); i += 6 {
-				fmt.Print(" ")
+				fmt.Fprint(stdout, " ")
 				for _, n := range own[i:min(i+6, len(own))] {
-					fmt.Printf(" %-12s", n)
+					fmt.Fprintf(stdout, " %-12s", n)
 				}
-				fmt.Println()
+				fmt.Fprintln(stdout)
 			}
-			fmt.Println("names that Glicol's samples lack, each playing the sample it means (a bank of the same name plays instead):")
+			fmt.Fprintln(stdout, "names that Glicol's samples lack, each playing the sample it means (a bank of the same name plays instead):")
 			for _, p := range synth.SampleAliases() {
-				fmt.Printf("  \\%-14s %s\n", p[0], p[1])
+				fmt.Fprintf(stdout, "  \\%-14s %s\n", p[0], p[1])
 			}
 			return
 		case "devices":
-			fmt.Println("audio outputs:", audio.Available())
-			fmt.Println("midi devices: ", midi.Devices())
+			fmt.Fprintln(stdout, "audio outputs:", audio.Available())
+			fmt.Fprintln(stdout, "midi devices: ", midi.Devices())
 			return
 		case "view":
 			os.Exit(view(args[1:]))
 		case "version", "-version", "--version":
-			fmt.Println("susynth", versionLine())
+			fmt.Fprintln(stdout, "susynth", versionLine())
 			return
 		case "help", "-h", "--help":
-			fmt.Print(usage)
+			fmt.Fprint(stdout, usage)
 			return
 		}
 	}
@@ -359,10 +359,10 @@ func main() {
 	sink := fs.String("sink", "", "audio output")
 	theme := fs.String("theme", "", "colour theme")
 	noRec := fs.Bool("no-recovery", false, "keep no copy of unsaved code to offer back after a crash")
-	fs.Usage = func() { fmt.Print(usage) }
+	fs.Usage = func() { fmt.Fprint(stdout, usage) }
 	fs.Parse(args)
 	if err := runEditor(fs.Arg(0), *sink, *theme, *noRec); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		os.Exit(1)
 	}
 }
@@ -370,7 +370,7 @@ func main() {
 // loadSamples makes user sample names valid before any set is parsed.
 func loadSamples() {
 	if _, _, err := synth.LoadSamples(paths.SamplesDir()); err != nil {
-		fmt.Fprintln(os.Stderr, "samples:", err)
+		fmt.Fprintln(stderr, "samples:", err)
 	}
 }
 
@@ -381,7 +381,7 @@ func readSet(path string) (string, bool) {
 	loadSamples()
 	b, err := paths.ReadSet(paths.Expand(path))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return "", false
 	}
 	return string(b), true
@@ -395,7 +395,7 @@ func withJS(path, code string) string {
 	return code
 }
 
-func printNotes(path string, ns []live.Note) (errs int) { return sayNotes(os.Stderr, path, ns) }
+func printNotes(path string, ns []live.Note) (errs int) { return sayNotes(stderr, path, ns) }
 
 func sayNotes(w io.Writer, path string, ns []live.Note) (errs int) {
 	for _, n := range ns {
@@ -444,11 +444,11 @@ func waitForGlicol(seq *live.Seq) bool {
 	select {
 	case <-seq.Ready():
 	case <-time.After(2 * time.Second):
-		fmt.Fprintln(os.Stderr, inWords("starting {Lang} (the first run compiles it, which takes a moment)…"))
+		fmt.Fprintln(stderr, inWords("starting {Lang} (the first run compiles it, which takes a moment)…"))
 		<-seq.Ready()
 	}
 	if err := seq.Err(); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return false
 	}
 	return true
@@ -465,7 +465,7 @@ func check(args []string) int {
 	args = fs.Args()
 	var found []checkedSet // for -json
 	if len(args) == 0 {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(stderr, usage)
 		return 2
 	}
 	// sets, and every .glicol file in a folder named
@@ -480,7 +480,7 @@ func check(args []string) int {
 		sets = append(sets, a)
 	}
 	if len(sets) == 0 {
-		fmt.Fprintln(os.Stderr, inWords("susynth check: no {.ext} files in"), strings.Join(args, " "))
+		fmt.Fprintln(stderr, inWords("susynth check: no {.ext} files in"), strings.Join(args, " "))
 		return 1
 	}
 	seq := live.New(engine.New(), paths.CacheDir())
@@ -592,7 +592,7 @@ func check(args []string) int {
 		}
 		soundBad := false
 		for _, sp := range soundProbs {
-			fmt.Fprintf(os.Stderr, "%s: %s: %s\n", set, sp.Kind, sp.Text)
+			fmt.Fprintf(stderr, "%s: %s: %s\n", set, sp.Kind, sp.Text)
 			soundBad = soundBad || sp.Kind == "error"
 		}
 		if printNotes(set, notes) > 0 || soundBad {
@@ -601,15 +601,15 @@ func check(args []string) int {
 		// what plays, but not as it may seem: said, and the set still plays
 		for _, h := range hintsOf(code) {
 			line, text := place(h.Line, h.Text)
-			fmt.Fprintf(os.Stderr, "%s: note: %s\n", at(line), text)
+			fmt.Fprintf(stderr, "%s: note: %s\n", at(line), text)
 		}
 		for _, h := range verdictNotes(code) {
 			line, text := place(h.Line, h.Text)
-			fmt.Fprintf(os.Stderr, "%s: warning: %s\n", at(line), text)
+			fmt.Fprintf(stderr, "%s: warning: %s\n", at(line), text)
 		}
 		for _, h := range append(aimlessOf(code), lfos.notes(code)...) {
 			line, text := place(h.Line, h.Text)
-			fmt.Fprintf(os.Stderr, "%s: warning: %s\n", at(line), text)
+			fmt.Fprintf(stderr, "%s: warning: %s\n", at(line), text)
 		}
 		for _, u := range songOf(code).Plugs { // an instrument to install: the set plays, but not as written
 			if !u.SFZ || u.Slices != nil {
@@ -617,18 +617,18 @@ func check(args []string) int {
 			}
 			if _, err := instruments.Resolve(u.Name); err != nil && strings.Contains(err.Error(), "not installed") {
 				line, text := place(u.Line, err.Error())
-				fmt.Fprintf(os.Stderr, inWords("%s: note: %s; until then {Lang}'s own sound plays\n"), at(line), text)
+				fmt.Fprintf(stderr, inWords("%s: note: %s; until then {Lang}'s own sound plays\n"), at(line), text)
 			}
 		}
 		if *listen && silent(code) {
-			fmt.Fprintf(os.Stderr, inWords("%s: {Lang} takes it, but it is silent for %g seconds\n"), set, listenSeconds)
+			fmt.Fprintf(stderr, inWords("%s: {Lang} takes it, but it is silent for %g seconds\n"), set, listenSeconds)
 			continue
 		}
 		plays++
 		if len(sets) == 1 {
-			fmt.Printf(inWords("ok: %d {part}(s) heard\n"), len(songOf(code).HeardParts()))
+			fmt.Fprintf(stdout, inWords("ok: %d {part}(s) heard\n"), len(songOf(code).HeardParts()))
 		} else {
-			fmt.Printf(inWords("%s: ok, %d {part}(s) heard\n"), set, len(songOf(code).HeardParts()))
+			fmt.Fprintf(stdout, inWords("%s: ok, %d {part}(s) heard\n"), set, len(songOf(code).HeardParts()))
 		}
 	}
 	if *asJSON {
@@ -640,7 +640,7 @@ func check(args []string) int {
 		return 0
 	}
 	if len(sets) > 1 {
-		fmt.Printf("%d of %d sets play (%.0f%%)\n", plays, len(sets), 100*float64(plays)/float64(len(sets)))
+		fmt.Fprintf(stdout, "%d of %d sets play (%.0f%%)\n", plays, len(sets), 100*float64(plays)/float64(len(sets)))
 	}
 	if plays < len(sets) {
 		return 1
@@ -662,7 +662,7 @@ func render(args []string) int {
 	fs.Parse(args)
 	live.AllowAnyHost(*fetch)
 	if fs.NArg() != 1 || *secs <= 0 || *secs > 3600 || (*raw && (*stems || *levels || *asJSON)) || (*asJSON && *stems) {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(stderr, usage)
 		return 2
 	}
 	in := fs.Arg(0)
@@ -673,14 +673,14 @@ func render(args []string) int {
 	if *strict { // a script's render: only what the code names may be heard
 		sound, err := soundfile.For(paths.Expand(in))
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth: the set's sound file was not read:", err)
+			fmt.Fprintln(stderr, "susynth: the set's sound file was not read:", err)
 			return 1
 		}
 		if not := unnamed(paths.Expand(in), sound); len(not) > 0 {
 			for _, text := range not {
-				fmt.Fprintf(os.Stderr, "%s: %s\n", in, text)
+				fmt.Fprintf(stderr, "%s: %s\n", in, text)
 			}
-			fmt.Fprintln(os.Stderr, "susynth: nothing was rendered (-strict)")
+			fmt.Fprintln(stderr, "susynth: nothing was rendered (-strict)")
 			return 1
 		}
 	}
@@ -702,15 +702,15 @@ func render(args []string) int {
 		return renderRaw(in, withJS(in, code), *out, *secs)
 	}
 	for _, h := range verdictNotes(code) { // a plug-in found not to work here, said before the wait
-		fmt.Fprintf(os.Stderr, "warning: %s:%d: %s\n", in, h.Line, h.Text)
+		fmt.Fprintf(stderr, "warning: %s:%d: %s\n", in, h.Line, h.Text)
 	}
 	target, err := masterTarget(*master, code)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 2
 	}
 	if target != nil && *stems {
-		fmt.Fprintln(os.Stderr, "susynth: with -stems nothing is mastered, so the stems add up to the mix")
+		fmt.Fprintln(stderr, "susynth: with -stems nothing is mastered, so the stems add up to the mix")
 		target = nil
 	}
 	e := engine.New()
@@ -724,7 +724,7 @@ func render(args []string) int {
 	rep, plugs, errs, err := renderTo(e, in, code, *out, *secs, target)
 	if err != nil || errs > 0 {
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(stderr, "susynth:", err)
 		}
 		return 1
 	}
@@ -733,9 +733,9 @@ func render(args []string) int {
 	// set as it sounds
 	if said := moduleEffects.Notes(); len(said) > 0 {
 		for _, line := range said {
-			fmt.Fprintln(os.Stderr, "susynth:", line)
+			fmt.Fprintln(stderr, "susynth:", line)
 		}
-		fmt.Fprintf(os.Stderr, "susynth: %s was written, and is not the set as it sounds: its sound went by those effects, for a while or all through. If a helper only stopped, render it again; if an effect is at fault, susynth modules check says more.\n", *out)
+		fmt.Fprintf(stderr, "susynth: %s was written, and is not the set as it sounds: its sound went by those effects, for a while or all through. If a helper only stopped, render it again; if an effect is at fault, susynth modules check says more.\n", *out)
 		return 1
 	}
 	if *asJSON {
@@ -747,12 +747,12 @@ func render(args []string) int {
 		printRenderJSON(*out, *secs, e.BPM(), rep, plugs, spans, rows)
 		return 0
 	}
-	fmt.Printf("wrote %s (%.1fs, %.0f bpm) · %s\n", *out, *secs, e.BPM(), rep)
+	fmt.Fprintf(stdout, "wrote %s (%.1fs, %.0f bpm) · %s\n", *out, *secs, e.BPM(), rep)
 	for _, p := range plugs { // what each plug-in did
 		if p.Warn {
-			fmt.Fprintln(os.Stderr, "warning: plug-in "+p.Text)
+			fmt.Fprintln(stderr, "warning: plug-in "+p.Text)
 		} else {
-			fmt.Println("  plug-in " + p.Text)
+			fmt.Fprintln(stdout, "  plug-in "+p.Text)
 		}
 	}
 	if *levels {
@@ -772,13 +772,13 @@ func render(args []string) int {
 		replay := se.ReplayLimiter(trace)
 		if _, _, errs, err := renderTo(se, in, code, file, *secs, nil); err != nil || errs > 0 {
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "susynth:", err)
+				fmt.Fprintln(stderr, "susynth:", err)
 			}
 			return 1
 		}
-		fmt.Printf("wrote %s (%s)\n", file, name)
+		fmt.Fprintf(stdout, "wrote %s (%s)\n", file, name)
 		if replay.Mismatched() {
-			fmt.Fprintf(os.Stderr, "susynth: %s did not line up with the full mix; it may not add up to it exactly\n", file)
+			fmt.Fprintf(stderr, "susynth: %s did not line up with the full mix; it may not add up to it exactly\n", file)
 		}
 	}
 	return 0
@@ -796,7 +796,7 @@ func exportMIDI(args []string) int {
 		return midiJSON(fs.Args())
 	}
 	if fs.NArg() != 1 || *secs <= 0 || *secs > 3600 {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(stderr, usage)
 		return 2
 	}
 	in := fs.Arg(0)
@@ -808,14 +808,14 @@ func exportMIDI(args []string) int {
 	played, order, ns, err := live.Collect(e, paths.CacheDir(), code, *secs)
 	if printNotes(in, ns) > 0 || err != nil {
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(stderr, "susynth:", err)
 		}
 		return 1
 	}
 	bpm := e.BPM()
 	notes, names, skipped := midi.FromPlayed(played, bpm, order)
 	if len(notes) == 0 {
-		fmt.Fprintln(os.Stderr, inWords("susynth: nothing to export: no [[{notes}||{part}]] plays a synth, a drum or a drum sample"))
+		fmt.Fprintln(stderr, inWords("susynth: nothing to export: no [[{notes}||{part}]] plays a synth, a drum or a drum sample"))
 		return 1
 	}
 	if *out == "" {
@@ -828,14 +828,14 @@ func exportMIDI(args []string) int {
 		err = safefile.Write(paths.Expand(*out), smf.Bytes(), 0o644)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
-	fmt.Printf("wrote %s (%d notes, %.0fs, %.0f bpm)", *out, len(notes), *secs, bpm)
+	fmt.Fprintf(stdout, "wrote %s (%d notes, %.0fs, %.0f bpm)", *out, len(notes), *secs, bpm)
 	if skipped > 0 {
-		fmt.Printf(", %d sample hit(s) skipped", skipped)
+		fmt.Fprintf(stdout, ", %d sample hit(s) skipped", skipped)
 	}
-	fmt.Println()
+	fmt.Fprintln(stdout)
 	return 0
 }
 
@@ -874,7 +874,7 @@ func renderTo(e *engine.Engine, in, code, out string, secs float64, target *expo
 // renderNoting is renderTo that also gives note every note the chains play,
 // with the sample its block starts on.
 func renderNoting(e *engine.Engine, in, code, out string, secs float64, target *export.Target, note func(int64, []engine.ChainNote)) (rep export.Report, plugs []export.PlugReport, errs int, err error) {
-	return renderSaying(os.Stderr, e, in, code, out, secs, target, note)
+	return renderSaying(stderr, e, in, code, out, secs, target, note)
 }
 
 // renderSaying is a render that says what it has to on w; with out "" no
@@ -951,17 +951,17 @@ func renderRaw(in, code, out string, secs float64) int {
 	}
 	vm, err := startEngine(code, bpm, paths.CacheDir())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, inWords("susynth: starting {Lang}:"), err)
+		fmt.Fprintln(stderr, inWords("susynth: starting {Lang}:"), err)
 		return 1
 	}
 	defer vm.Close()
 	raw, ok := vm.(runner.Mixer)
 	if !ok {
-		fmt.Fprintln(os.Stderr, "susynth: the engine of this set's language does not give its whole sound by itself, so there is nothing raw to write")
+		fmt.Fprintln(stderr, "susynth: the engine of this set's language does not give its whole sound by itself, so there is nothing raw to write")
 		return 1
 	}
 	if err := live.AddSamples(vm.AddSample, code); err != nil {
-		fmt.Fprintf(os.Stderr, "%s: %s\n", in, strings.ReplaceAll(err.Error(), "\n", "\n"+in+": "))
+		fmt.Fprintf(stderr, "%s: %s\n", in, strings.ReplaceAll(err.Error(), "\n", "\n"+in+": "))
 		return 1
 	}
 	if err := vm.Update(code); err != nil {
@@ -970,7 +970,7 @@ func renderRaw(in, code, out string, secs float64) int {
 	}
 	w, err := export.Create(paths.Expand(out))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
 	block := make([]float32, 2*engine.SampleRate/100)
@@ -989,10 +989,10 @@ func renderRaw(in, code, out string, secs float64) int {
 		err = w.Close()
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
-	fmt.Printf("wrote %s (%.1fs, %.0f bpm, raw)\n", out, float64(frames)/engine.SampleRate, bpm)
+	fmt.Fprintf(stdout, "wrote %s (%.1fs, %.0f bpm, raw)\n", out, float64(frames)/engine.SampleRate, bpm)
 	return 0
 }
 
@@ -1024,43 +1024,43 @@ func samplePacks(args []string) int {
 	switch args[0] {
 	case "packs":
 		for _, p := range packs.Packs {
-			fmt.Printf("  %-6s %s: %s\n         %s, from github.com/%s\n", p.Name, p.Title, p.About, p.Licence, p.Repo)
+			fmt.Fprintf(stdout, "  %-6s %s: %s\n         %s, from github.com/%s\n", p.Name, p.Title, p.About, p.Licence, p.Repo)
 			if p.Note != "" {
-				fmt.Printf("         note: %s\n", p.Note)
+				fmt.Fprintf(stdout, "         note: %s\n", p.Note)
 			}
 		}
-		fmt.Println("install one with: susynth samples install NAME")
+		fmt.Fprintln(stdout, "install one with: susynth samples install NAME")
 		return 0
 	case "install":
 		if len(args) < 2 {
-			fmt.Fprintln(os.Stderr, "usage: susynth samples install NAME   (see: susynth samples packs)")
+			fmt.Fprintln(stderr, "usage: susynth samples install NAME   (see: susynth samples packs)")
 			return 2
 		}
 		p, ok := packs.Find(args[1])
 		if !ok {
-			fmt.Fprintf(os.Stderr, "no pack called %q (see: susynth samples packs)\n", args[1])
+			fmt.Fprintf(stderr, "no pack called %q (see: susynth samples packs)\n", args[1])
 			return 2
 		}
-		fmt.Printf("%s: %s\nlicence: %s\n", p.Title, p.About, p.Licence)
+		fmt.Fprintf(stdout, "%s: %s\nlicence: %s\n", p.Title, p.About, p.Licence)
 		if p.Note != "" {
-			fmt.Println("note:", p.Note)
+			fmt.Fprintln(stdout, "note:", p.Note)
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer stop()
-		res, err := packs.Install(ctx, p, paths.SamplesDir(), func(s string) { fmt.Println(" ", s) })
+		res, err := packs.Install(ctx, p, paths.SamplesDir(), func(s string) { fmt.Fprintln(stdout, " ", s) })
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "install failed:", err)
-			fmt.Fprintln(os.Stderr, "run the same command again to carry on; finished files are kept")
+			fmt.Fprintln(stderr, "install failed:", err)
+			fmt.Fprintln(stderr, "run the same command again to carry on; finished files are kept")
 			return 1
 		}
-		fmt.Printf("installed %d files in %d banks into %s", res.Files, res.Banks, paths.SamplesDir())
+		fmt.Fprintf(stdout, "installed %d files in %d banks into %s", res.Files, res.Banks, paths.SamplesDir())
 		if res.Skipped > 0 {
-			fmt.Printf(" (%d files over 32 MB skipped)", res.Skipped)
+			fmt.Fprintf(stdout, " (%d files over 32 MB skipped)", res.Skipped)
 		}
-		fmt.Printf("\nlicence and credits: %s\nsee the banks with: susynth samples\n", res.Licence)
+		fmt.Fprintf(stdout, "\nlicence and credits: %s\nsee the banks with: susynth samples\n", res.Licence)
 		return 0
 	}
-	fmt.Fprintf(os.Stderr, "unknown samples command %q (try: susynth samples packs)\n", args[0])
+	fmt.Fprintf(stderr, "unknown samples command %q (try: susynth samples packs)\n", args[0])
 	return 2
 }
 
@@ -1073,22 +1073,22 @@ func linkWatch(args []string) int {
 	every := fs.Duration("every", 500*time.Millisecond, "how often to print")
 	precise := fs.Bool("precise", false, "print the clock time and beat of each line in full, to compare two machines")
 	fs.Parse(args)
-	l, err := link.Start(link.Config{Log: func(s string) { fmt.Println(s) }})
+	l, err := link.Start(link.Config{Log: func(s string) { fmt.Fprintln(stdout, s) }})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
 	defer l.Stop()
-	fmt.Println("peers   tempo     beat   in the bar (of 4)")
+	fmt.Fprintln(stdout, "peers   tempo     beat   in the bar (of 4)")
 	begin, set := time.Now(), false
 	for *secs <= 0 || time.Since(begin).Seconds() < *secs {
 		time.Sleep(*every)
 		st, now := l.State(), time.Now()
 		beat := l.BeatAt(now)
 		if *precise {
-			fmt.Printf("%d %.6f %d %.4f\n", now.UnixMicro(), beat, st.Peers, st.Tempo)
+			fmt.Fprintf(stdout, "%d %.6f %d %.4f\n", now.UnixMicro(), beat, st.Peers, st.Tempo)
 		} else {
-			fmt.Printf("%5d  %6.2f  %7.2f   %.2f\n", st.Peers, st.Tempo, beat, beat-4*math.Floor(beat/4))
+			fmt.Fprintf(stdout, "%5d  %6.2f  %7.2f   %.2f\n", st.Peers, st.Tempo, beat, beat-4*math.Floor(beat/4))
 		}
 		if *bpm > 0 && !set && st.Peers > 0 {
 			l.SetTempo(*bpm, now)
@@ -1104,7 +1104,7 @@ func view(args []string) int {
 	fs := flag.NewFlagSet("view", flag.ExitOnError)
 	to := fs.Int("to", 0, "the process number of the susynth to join (default: the newest)")
 	socket := fs.String("socket", "", "the socket of the susynth to join (Alt+v gives it)")
-	fs.Usage = func() { fmt.Print(usage) }
+	fs.Usage = func() { fmt.Fprint(stdout, usage) }
 	page := ""
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		page, args = args[0], args[1:]
@@ -1114,11 +1114,11 @@ func view(args []string) int {
 		page = fs.Arg(0)
 	}
 	if page == "" {
-		fmt.Fprintln(os.Stderr, "susynth view: which page? tracks, roll, mixer, log, midi, chain, song or samples")
+		fmt.Fprintln(stderr, "susynth view: which page? tracks, roll, mixer, log, midi, chain, song or samples")
 		return 2
 	}
 	if err := runView(page, *to, *socket); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth view:", err)
+		fmt.Fprintln(stderr, "susynth view:", err)
 		return 1
 	}
 	return 0
@@ -1155,11 +1155,11 @@ func listPlugins(args []string) int {
 	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true,
 		Log: func(text string, warn bool) {
 			if warn {
-				fmt.Fprintln(os.Stderr, "susynth:", text)
+				fmt.Fprintln(stderr, "susynth:", text)
 			}
 		}})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
 	defer s.Close()
@@ -1191,7 +1191,7 @@ func listPlugins(args []string) int {
 		ps := s.Params(name)
 		if short {
 			presets, _ := s.Presets(name)
-			fmt.Print(shortPlugin(info, ps, presets, match))
+			fmt.Fprint(stdout, shortPlugin(info, ps, presets, match))
 			return 0
 		}
 		if asJSON { // for a script: its controls and its presets
@@ -1207,32 +1207,32 @@ func listPlugins(args []string) int {
 			fmt.Println(string(b))
 			return 0
 		}
-		fmt.Printf("%s (%s, %s) has %d controls; the Plug-ins page sets them, and a learnt MIDI knob\n", info.Name, info.Vendor, info.Format, len(ps))
+		fmt.Fprintf(stdout, "%s (%s, %s) has %d controls; the Plug-ins page sets them, and a learnt MIDI knob\n", info.Name, info.Vendor, info.Format, len(ps))
 		if info.Kind == plugin.Effect {
-			fmt.Printf(inWords("It is an effect: a comment such as {//} lead through %s puts a {part}'s sound through it\n"), info.Name)
+			fmt.Fprintf(stdout, inWords("It is an effect: a comment such as {//} lead through %s puts a {part}'s sound through it\n"), info.Name)
 		} else {
-			fmt.Printf(inWords("A comment such as {//} lead plays %s plays a {part}'s notes on it\n"), info.Name)
+			fmt.Fprintf(stdout, inWords("A comment such as {//} lead plays %s plays a {part}'s notes on it\n"), info.Name)
 		}
-		fmt.Printf("  %-40s %12s %12s %12s\n", "name", "from", "to", "starts at")
+		fmt.Fprintf(stdout, "  %-40s %12s %12s %12s\n", "name", "from", "to", "starts at")
 		for _, p := range ps {
-			fmt.Printf("  %-40s %12.6g %12.6g %12.6g\n", p.Name, p.Min, p.Max, p.Default)
+			fmt.Fprintf(stdout, "  %-40s %12.6g %12.6g %12.6g\n", p.Name, p.Min, p.Max, p.Default)
 		}
 		if presets, _ := s.Presets(name); len(presets) > 0 {
-			fmt.Printf(inWords("\n%d presets. Load one with {//} lead plays %s preset NAME (part of a name will do)\n"), len(presets), info.Name)
+			fmt.Fprintf(stdout, inWords("\n%d presets. Load one with {//} lead plays %s preset NAME (part of a name will do)\n"), len(presets), info.Name)
 			for _, p := range presets {
-				fmt.Println("  " + p.Name)
+				fmt.Fprintln(stdout, "  "+p.Name)
 			}
 		} else {
-			fmt.Printf(inWords("\nIt lists no presets. {//} lead plays %s preset FILE loads a preset file, if it can read one;\nits sound is also kept with a set when the set is saved.\n"), info.Name)
+			fmt.Fprintf(stdout, inWords("\nIt lists no presets. {//} lead plays %s preset FILE loads a preset file, if it can read one;\nits sound is also kept with a set when the set is saved.\n"), info.Name)
 		}
 		return 0
 	}
 	found, err := s.Scan()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 	}
 	if short {
-		fmt.Print(shortPlugins(found, match))
+		fmt.Fprint(stdout, shortPlugins(found, match))
 		return 0
 	}
 	if asJSON {
@@ -1241,12 +1241,12 @@ func listPlugins(args []string) int {
 		return 0
 	}
 	for _, i := range found {
-		fmt.Printf("  %-28s %-10s %-11s %s\n      %s  (%s)\n", i.Name, i.Format, i.Kind, i.Vendor, i.Path, i.ID)
+		fmt.Fprintf(stdout, "  %-28s %-10s %-11s %s\n      %s  (%s)\n", i.Name, i.Format, i.Kind, i.Vendor, i.Path, i.ID)
 	}
 	if len(found) == 0 {
-		fmt.Println("no plug-ins found; CLAP plug-ins go in ~/.clap or /usr/lib/clap (or a folder in CLAP_PATH), VST3 in ~/.vst3 or /usr/lib/vst3 (or VST3_PATH)")
+		fmt.Fprintln(stdout, "no plug-ins found; CLAP plug-ins go in ~/.clap or /usr/lib/clap (or a folder in CLAP_PATH), VST3 in ~/.vst3 or /usr/lib/vst3 (or VST3_PATH)")
 	} else {
-		fmt.Println(inWords("\nsusynth plugins \"name\" lists a plug-in's controls; {//} lead plays NAME plays one from a {part}"))
+		fmt.Fprintln(stdout, inWords("\nsusynth plugins \"name\" lists a plug-in's controls; {//} lead plays NAME plays one from a {part}"))
 	}
 	if err != nil {
 		return 1
@@ -1258,25 +1258,25 @@ func listPlugins(args []string) int {
 // chain can play on the built-in player (// keys plays sfz piano).
 func instrumentsCmd(args []string) int {
 	if len(args) == 0 {
-		fmt.Println("Free SFZ instruments. Install one and play it by name:")
-		fmt.Println()
+		fmt.Fprintln(stdout, "Free SFZ instruments. Install one and play it by name:")
+		fmt.Fprintln(stdout)
 		for _, i := range instruments.Catalogue {
 			mark := "  "
 			if _, ok := i.Path(); ok {
 				mark = "✓ "
 			}
-			fmt.Printf("%s%-11s %s: %s\n", mark, i.Name, i.Title, i.About)
-			fmt.Printf("              %s · %s · %s\n", i.Size, i.Licence, i.Credit)
+			fmt.Fprintf(stdout, "%s%-11s %s: %s\n", mark, i.Name, i.Title, i.About)
+			fmt.Fprintf(stdout, "              %s · %s · %s\n", i.Size, i.Licence, i.Credit)
 		}
-		fmt.Println()
-		fmt.Println("  susynth instruments install piano   fetch it (✓ marks those installed)")
-		fmt.Println(inWords("  {//} keys plays sfz piano                    then a {part} called keys plays it, from code"))
-		fmt.Println()
-		fmt.Println("They are kept in " + instruments.Dir())
+		fmt.Fprintln(stdout)
+		fmt.Fprintln(stdout, "  susynth instruments install piano   fetch it (✓ marks those installed)")
+		fmt.Fprintln(stdout, inWords("  {//} keys plays sfz piano                    then a {part} called keys plays it, from code"))
+		fmt.Fprintln(stdout)
+		fmt.Fprintln(stdout, "They are kept in "+instruments.Dir())
 		return 0
 	}
 	if len(args) < 2 || (args[0] != "install" && args[0] != "remove") {
-		fmt.Fprintln(os.Stderr, "usage: susynth instruments [install NAME… | remove NAME…]")
+		fmt.Fprintln(stderr, "usage: susynth instruments [install NAME… | remove NAME…]")
 		return 2
 	}
 	var list []instruments.Instrument
@@ -1287,7 +1287,7 @@ func instrumentsCmd(args []string) int {
 		}
 		i, ok := instruments.Find(name)
 		if !ok {
-			fmt.Fprintf(os.Stderr, "susynth: there is no instrument %q; susynth instruments lists them\n", name)
+			fmt.Fprintf(stderr, "susynth: there is no instrument %q; susynth instruments lists them\n", name)
 			return 1
 		}
 		list = append(list, i)
@@ -1296,18 +1296,18 @@ func instrumentsCmd(args []string) int {
 	for _, i := range list {
 		if args[0] == "remove" {
 			if err := instruments.Remove(i); err != nil {
-				fmt.Fprintln(os.Stderr, "susynth:", err)
+				fmt.Fprintln(stderr, "susynth:", err)
 				code = 1
 				continue
 			}
-			fmt.Println("removed", i.Name)
+			fmt.Fprintln(stdout, "removed", i.Name)
 			continue
 		}
 		if _, ok := i.Path(); ok {
-			fmt.Printf("%s is installed already\n", i.Name)
+			fmt.Fprintf(stdout, "%s is installed already\n", i.Name)
 			continue
 		}
-		fmt.Printf("fetching %s (%s, about %s)…\n", i.Name, i.Title, i.Size)
+		fmt.Fprintf(stdout, "fetching %s (%s, about %s)…\n", i.Name, i.Title, i.Size)
 		last := time.Now()
 		err := instruments.Install(context.Background(), i, func(done, total int64) {
 			if time.Since(last) < time.Second {
@@ -1322,11 +1322,11 @@ func instrumentsCmd(args []string) int {
 		})
 		fmt.Print("\r")
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "susynth: %s: %v\n", i.Name, err)
+			fmt.Fprintf(stderr, "susynth: %s: %v\n", i.Name, err)
 			code = 1
 			continue
 		}
-		fmt.Printf(inWords("installed %s: {//} keys plays sfz %s   (%s; %s)\n"), i.Name, i.Name, i.Licence, i.Credit)
+		fmt.Fprintf(stdout, inWords("installed %s: {//} keys plays sfz %s   (%s; %s)\n"), i.Name, i.Name, i.Licence, i.Credit)
 	}
 	return code
 }

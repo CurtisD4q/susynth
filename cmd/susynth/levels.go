@@ -174,5 +174,5 @@ func printLevels(spans []levelSpan, rows []levelRow) {
 		}
 		fmt.Fprintf(&b, "  %5.0f  %5.0f  %s\n", r.peak, r.crest, peakBar(r.peak))
 	}
-	fmt.Print(b.String())
+	fmt.Fprint(stdout, b.String())
 }

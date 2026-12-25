@@ -42,7 +42,7 @@ sp \song_drums. The separator is an add-on, which install fetches.
 // stemsCmd is susynth stems.
 func stemsCmd(args []string) int {
 	if len(args) == 0 || slices.Contains(args, "-h") || slices.Contains(args, "--help") {
-		fmt.Fprint(os.Stderr, stemsUsage)
+		fmt.Fprint(stderr, stemsUsage)
 		return 2
 	}
 	if args[0] == "install" {
@@ -50,12 +50,12 @@ func stemsCmd(args []string) int {
 	}
 	bin := findStems()
 	if bin == "" {
-		fmt.Fprintf(os.Stderr, "susynth: the stem separator is an add-on, and is not installed: susynth stems install fetches it (%s)\n", stemsSize)
+		fmt.Fprintf(stderr, "susynth: the stem separator is an add-on, and is not installed: susynth stems install fetches it (%s)\n", stemsSize)
 		return 1
 	}
 	dir, err := paths.Ensure(paths.SamplesDir())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
 	var out strings.Builder
@@ -64,15 +64,15 @@ func stemsCmd(args []string) int {
 	if err := cmd.Run(); err != nil {
 		var ended *exec.ExitError
 		if !errors.As(err, &ended) {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(stderr, "susynth:", err)
 		} else if ended.ExitCode() == stemsNoModel {
-			fmt.Fprintln(os.Stderr, "susynth: susynth stems install fetches it")
+			fmt.Fprintln(stderr, "susynth: susynth stems install fetches it")
 		}
 		return 1
 	}
-	fmt.Printf("in %s:\n", dir)
+	fmt.Fprintf(stdout, "in %s:\n", dir)
 	for _, f := range strings.Fields(strings.ReplaceAll(out.String(), dir+string(filepath.Separator), "")) {
-		fmt.Printf("  sp \\%s\n", strings.TrimSuffix(f, ".wav"))
+		fmt.Fprintf(stdout, "  sp \\%s\n", strings.TrimSuffix(f, ".wav"))
 	}
 	return 0
 }

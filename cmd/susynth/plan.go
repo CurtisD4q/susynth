@@ -33,16 +33,16 @@ func planCmd(args []string) int {
 		return planWords(strings.Join(fs.Args(), " "), *asJSON)
 	}
 	if len(args) == 1 && args[0] == "format" {
-		fmt.Print(plan.Format)
+		fmt.Fprint(stdout, plan.Format)
 		return 0
 	}
 	if len(args) != 1 {
-		fmt.Fprintln(os.Stderr, "usage: susynth plan [-json] song.plan | plan format | plan words [-json] [WORD]")
+		fmt.Fprintln(stderr, "usage: susynth plan [-json] song.plan | plan format | plan words [-json] [WORD]")
 		return 2
 	}
 	text, err := paths.ReadSet(paths.Expand(args[0]))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth plan:", err)
+		fmt.Fprintln(stderr, "susynth plan:", err)
 		return 1
 	}
 	p, problems := plan.Read(string(text))
@@ -62,12 +62,12 @@ func planCmd(args []string) int {
 		return code
 	}
 	sec := int(p.Seconds() + 0.5)
-	fmt.Printf("ready: %s, %s, %d bars, %d:%02d\n", count(len(p.Sections), "section"), count(len(p.Parts), "part"), p.Bars(), sec/60, sec%60)
+	fmt.Fprintf(stdout, "ready: %s, %s, %d bars, %d:%02d\n", count(len(p.Sections), "section"), count(len(p.Parts), "part"), p.Bars(), sec/60, sec%60)
 	if len(p.Guesses) > 0 {
-		fmt.Printf("guessed, not asked for (%d):\n", len(p.Guesses))
+		fmt.Fprintf(stdout, "guessed, not asked for (%d):\n", len(p.Guesses))
 	}
 	for _, g := range p.Guesses {
-		fmt.Printf("  line %-4d %s   (from: %s)\n", g.Line, g.Said, g.Why)
+		fmt.Fprintf(stdout, "  line %-4d %s   (from: %s)\n", g.Line, g.Said, g.Why)
 	}
 	return code
 }
@@ -78,7 +78,7 @@ func sayProblems(file string, problems []plan.Problem) {
 		if pr.Line > 0 {
 			at = fmt.Sprintf("%s:%d", at, pr.Line)
 		}
-		fmt.Printf("%s: %s: %s\n", at, pr.Kind, pr)
+		fmt.Fprintf(stdout, "%s: %s: %s\n", at, pr.Kind, pr)
 	}
 }
 
@@ -94,7 +94,7 @@ func printJSON(v any, code int) int {
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(v); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
 	return code
@@ -104,7 +104,7 @@ func planWords(name string, asJSON bool) int {
 	words := plan.Words("")
 	if name != "" {
 		if words = plan.Find(name); len(words) == 0 {
-			fmt.Fprintf(os.Stderr, "susynth plan words: %q is not in the dictionary\n", name)
+			fmt.Fprintf(stderr, "susynth plan words: %q is not in the dictionary\n", name)
 			return 1
 		}
 	}
@@ -115,15 +115,15 @@ func planWords(name string, asJSON bool) int {
 	last := ""
 	for _, w := range words {
 		if w.Kind != last && name == "" {
-			fmt.Printf("%s\n", heads[w.Kind])
+			fmt.Fprintf(stdout, "%s\n", heads[w.Kind])
 		}
 		last = w.Kind
-		fmt.Printf("  %-12s %s: %s\n", w.Name, w.Means, w.Like)
+		fmt.Fprintf(stdout, "  %-12s %s: %s\n", w.Name, w.Means, w.Like)
 	}
 	if name == "" {
-		fmt.Println("SETTINGS, for any sound, always with their unit")
+		fmt.Fprintln(stdout, "SETTINGS, for any sound, always with their unit")
 		for _, s := range plan.Settings {
-			fmt.Printf("  %-12s %s\n", s.Name, s.Does)
+			fmt.Fprintf(stdout, "  %-12s %s\n", s.Name, s.Does)
 		}
 	}
 	return 0

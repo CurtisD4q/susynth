@@ -73,7 +73,7 @@ func remember(in, only, code string, h heard) heardSet {
 	}
 	if b, err := json.Marshal(out.Report.Keep(parts)); err == nil && os.MkdirAll(filepath.Dir(kept), 0o755) == nil {
 		if err := safefile.Write(kept, b, 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, "susynth hear: it will not know this time from the next:", err)
+			fmt.Fprintln(stderr, "susynth hear: it will not know this time from the next:", err)
 		}
 	}
 	return out
@@ -184,7 +184,7 @@ func sayOnce(text string) {
 	for _, l := range strings.Split(strings.TrimRight(text, "\n"), "\n") {
 		if l != "" && !seen[l] {
 			seen[l] = true
-			fmt.Fprintln(os.Stderr, l)
+			fmt.Fprintln(stderr, l)
 		}
 	}
 }
