@@ -61,10 +61,10 @@ func (a *App) paintTracks(p *mint.Paint, v engine.View, pl *place) {
 	}
 	names := map[string]bool{}
 	if a.ed != nil {
-		for _, n := range a.song().HeardParts() {
+		for _, n := range a.lastRead().HeardParts() {
 			names[n] = true
 		}
-		for _, b := range a.song().Buses {
+		for _, b := range a.lastRead().Buses {
 			names[b.Name] = true // a bus is in the code too
 		}
 	}
@@ -106,7 +106,7 @@ func (a *App) paintTracks(p *mint.Paint, v engine.View, pl *place) {
 	if pl.keys {
 		sel = a.chosen(v)
 	}
-	onCursor := a.loopOnCursor()
+	onCursor := a.heardAtCursor(a.lastRead)
 	pl.top = trackWindow(pl.top, sel, len(v.Tracks), maxT)
 	for i, t := range v.Tracks {
 		row := i - pl.top

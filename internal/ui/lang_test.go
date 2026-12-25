@@ -84,12 +84,10 @@ func TestALanguageWithoutAnAbilitySaysSo(t *testing.T) {
 }
 
 // The editor, the commands and the sequencer reach a set's language
-// through an interface: each names Glicol in one file (lang.go), which
-// says which language is compiled in. Four commands run Glicol's engine
-// by itself, to check it and to time it, and name it for that.
+// through an interface: each asks internal/chosen for it in one file
+// (lang.go). What runs a language's engine file is chosen's alone.
 func TestOnlyOnePlaceNamesTheLanguage(t *testing.T) {
-	engineCommands := map[string]bool{"main.go": true, "bench.go": true, "benchchains.go": true, "warm.go": true}
-	for dir, also := range map[string]map[string]bool{".": nil, "../live": nil, "../../cmd/susynth": engineCommands} {
+	for _, dir := range []string{".", "../live", "../../cmd/susynth"} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
 		if err != nil || len(files) < 10 {
 			t.Fatalf("%s: %d files, %v", dir, len(files), err)
@@ -103,12 +101,9 @@ func TestOnlyOnePlaceNamesTheLanguage(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if strings.Contains(string(src), `/internal/glicol"`) && !also[name] {
-				t.Errorf("%s imports internal/glicol: ask the set's language (lang.go) and the song model instead", f)
-			}
-			for _, own := range []string{"glicolvm", "glicoljs", "glicolrun"} {
-				if strings.Contains(string(src), `/internal/`+own+`"`) && !also[name] {
-					t.Errorf("%s imports internal/%s: only lang.go, and the commands that run Glicol's engine, name what is Glicol's", f, own)
+			for _, own := range []string{"glicolvm", "glicolrun", "modengine"} {
+				if strings.Contains(string(src), `/internal/`+own+`"`) {
+					t.Errorf("%s imports internal/%s: ask the set's language (lang.go) and the song model instead", f, own)
 				}
 			}
 		}

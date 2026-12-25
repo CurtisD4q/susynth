@@ -3,7 +3,7 @@
 .\" text says the same in short.
 .TH SUSYNTH 1 "December 2026" "susynth" "User Commands"
 .SH NAME
-susynth \- live\-code music in your terminal, in Glicol
+susynth \- live\-code music in your terminal, in a language you add
 .SH SYNOPSIS
 .B susynth
 .RI [ flags ]
@@ -15,7 +15,18 @@ susynth \- live\-code music in your terminal, in Glicol
 .RI [ arguments ]
 .SH DESCRIPTION
 .B susynth
-plays music written in Glicol, a language of audio chains: a name, a colon,
+plays music written as code. It has no language of its own: each is a module, a folder that is
+added once, and until one is there susynth plays nothing, says what to add, and exits 1.
+There is one today, Glicol. To add it:
+.PP
+.nf
+  git clone https://github.com/CurtisD4q/susynth\-glicol\-module
+  susynth modules add susynth\-glicol\-module
+.fi
+.PP
+The rest of this page is about playing Glicol with that module added.
+.PP
+Glicol is a language of audio chains: a name, a colon,
 then nodes joined by
 .BR >> ,
 such as
@@ -28,18 +39,19 @@ next bar, with every
 (the node that plays a pattern of notes) still in step.
 .PP
 The code runs in Glicol's own engine (Glicol 0.13.4, the one glicol.org runs, written in Rust and compiled
-to WebAssembly) in a sandbox inside the program, with no network and no file
+to WebAssembly), which the module brings, in a sandbox inside the program, with no network and no file
 system: it can only make sound.
 Each chain whose name does not start with
 .B ~
 is a track in the mixer, with its own level, mute, solo, filter and meter, and the
 mix goes on through a master section with a limiter.
 .PP
-Some of what a set can ask for is not in the program but in a module: a folder that is added
-to susynth and taken away again
-.RB ( "susynth modules" ).
-The effects a set is written with are the Sonic Pi module's, and Glicol's own samples the
-Glicol module's. A set that asks for either when its module is not added is not played:
+The effects a set can ask for
+.RB ( "// keys through reverb" )
+are in another module, the Sonic Pi module.
+.B "susynth modules"
+adds modules, lists them and takes them away.
+A set that asks for an effect when that module is not added is not played:
 .BR check ,
 .B render
 and the editor refuse it, and say which module to add.
@@ -62,7 +74,8 @@ takes back.
 .SH COMMANDS
 With no command,
 .B susynth
-opens the live editor, with the set named, the last set, or a starter set.
+opens the live editor, with the set named, the last set, or a starter set. With no language
+added it does not open, and says what to add.
 .TP
 .BI render " set.glicol"
 Render a set to a WAV file, with no sound device: through the mixer and its
@@ -232,10 +245,12 @@ sound beside susynth; it is started when a set first asks for one of its effects
 a helper is a program like any other and runs with your rights: \fBadd\fR says so, and refuses one
 whose file is not the one its module names. For such a module \fBcheck\fR lists its effects.
 A module can also bring samples, as one archive that is only read.
-susynth itself holds no effects and no samples: the effects are the Sonic Pi module's and
-Glicol's samples the Glicol module's, and a set that asks for either when its module is not
-added is not played. With none added, \fBmodules\fR says where the two are.
-susynth fetches no module itself. This version does not play a set in a module's language yet.
+susynth itself holds no language, no effects and no samples: Glicol and its samples are the
+Glicol module's, without which no set is played, and the effects the Sonic Pi module's,
+without which a set that asks for one is not played. With none added, \fBmodules\fR says where
+the two are.
+susynth fetches no module itself. Of languages, this version plays Glicol only; it can read a
+set in another (\fBcheck\fR).
 .TP
 .BR web " [\fB\-o\fR \fIfile\fR] \fIset.glicol\fR"
 Print the set as glicol.org can play it: each chain that plays the built\-in voice written in Glicol's own nodes (a saw for each vowel through three low\-passes), and the tempo as ##setBPM. What is heard only in susynth (plug\-ins, sections, buses) is named, line by line. The set is left as it is.
@@ -256,7 +271,7 @@ List free plug-ins that play in susynth, those tried with it and those not yet, 
 Try each plug-in on a short phrase as it comes, and say which work, which change nothing until a control is set, and which are silent or broken.
 .TP
 .B samples
-List Glicol's own samples by name (they are the Glicol module's: none are listed until it is added), the sample banks found in the samples folder, and the aliases: names that
+List Glicol's own samples by name (none are listed until the Glicol module is added), the sample banks found in the samples folder, and the aliases: names that
 code asks for and Glicol's samples lack, each playing the sample it means.
 .B "samples packs"
 lists free sample libraries, and
@@ -315,7 +330,8 @@ Put susynth on your PATH, in
 .I /usr/local/bin
 with
 .BR \-\-system ),
-with this page, then compile Glicol's engine for this computer.
+with this page, then compile the engine of the language that is added for this computer, or,
+with none added, say what to add.
 .TP
 .B uninstall
 Take away what
@@ -325,7 +341,7 @@ put in place. Your sets, recordings and settings are kept.
 .B warm
 Compile Glicol's engine for this computer now, so the first launch starts at once.
 .B install
-does this for you.
+does this for you when the Glicol module is added already.
 .TP
 .B version
 Print which release this is.
@@ -579,10 +595,8 @@ is refused, and plays with the line left out.
 .B "beat: seq 60 _ 60 60 >> sp \e808bd"
 A sample for each step:
 .B sp
-plays one of Glicol's own samples (the ones glicol.org loads), which come
-with the Glicol module and not with the program, or a bank from your samples
-folder, which wins when it has the same name. A set that asks for one of Glicol's
-when that module is not added is not played. A few names that code asks for and Glicol's set lacks play the
+plays one of Glicol's own samples (the ones glicol.org loads), or a bank from your samples
+folder, which wins when it has the same name. A few names that code asks for and Glicol's set lacks play the
 sample they mean (\e808hh plays \e808ch).
 .PP
 The Sounds page lists every node and sample, with an example that plays as it is.

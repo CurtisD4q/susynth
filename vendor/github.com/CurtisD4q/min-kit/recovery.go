@@ -3,6 +3,7 @@ package mint
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"sync"
 	"time"
 
@@ -72,6 +73,9 @@ type track struct {
 	seen, saved    string
 	changed, first time.Time
 	warned         bool
+	// lost is why the work as it is now has no copy: nil when it has one,
+	// or when none was due yet.
+	lost error
 }
 
 func (r *Recovery) idle() time.Duration {
@@ -192,7 +196,7 @@ func keepWork(r *Recovery, scr *Screen, w *Work, now bool) (c recovery.Copy, uns
 		if t.ss != nil && t.saved != "" {
 			t.ss.Remove()
 		}
-		t.seen, t.saved, t.first = "", "", time.Time{}
+		t.seen, t.saved, t.first, t.lost = "", "", time.Time{}, nil
 		return c, false
 	}
 	at := time.Now()
@@ -212,12 +216,15 @@ func keepWork(r *Recovery, scr *Screen, w *Work, now bool) (c recovery.Copy, uns
 	if t.ss == nil {
 		ss, err := r.Store.Begin()
 		if err != nil {
+			t.lost = err
 			warnOnce(t, "A recovery copy of your work could not be kept: "+err.Error())
 			return c, true
 		}
 		t.ss = ss
 	}
-	switch err := t.ss.Save(c); {
+	err := t.ss.Save(c)
+	t.lost = err
+	switch {
 	case errors.Is(err, recovery.ErrTooBig):
 		warnOnce(t, "This work is too big to keep a recovery copy of. Save it to keep it.")
 		t.saved = t.seen
@@ -238,8 +245,10 @@ func warnOnce(t *track, msg string) {
 
 // leaveWork is asked, when recovery is on, before a screen with unsaved
 // work closes, or with scr appWork before the program quits: keep a copy
-// for later, throw the work away, or stay. It returns false to stay; keep
-// says whether the copy stays.
+// for later, throw the work away, or stay. Later is offered only when there
+// is a copy: when none could be written (a full disk), that is said, and
+// the work is not lost to an answer that says keep. It returns false to
+// stay; keep says whether the copy stays.
 func leaveWork(scr *Screen) (asked, ok, keep bool) {
 	kept.Lock()
 	r := kept.r
@@ -254,26 +263,48 @@ func leaveWork(scr *Screen) (asked, ok, keep bool) {
 	if w == nil || w.Snapshot == nil {
 		return false, true, false
 	}
-	c, unsaved := keepWork(r, scr, w, true)
-	if !unsaved {
-		return true, true, false
-	}
-	name := c.Title
-	if name == "" {
-		name = scr.Title
-	}
-	if name == "" {
-		name = "your work"
-	}
-	switch Ask("Keep your unsaved work?",
-		fmt.Sprintf("Your changes to %s are not saved. Keep them for later, and they are offered back the next time this program starts; discard them, and they are lost.", name),
-		[]string{"Keep for later", "Discard", "Stay"}, 0) {
-	case 0:
-		return true, true, true
-	case 1:
-		return true, true, false
-	default:
-		return true, false, false
+	for {
+		c, unsaved := keepWork(r, scr, w, true)
+		if !unsaved {
+			return true, true, false
+		}
+		name := c.Title
+		if name == "" {
+			name = scr.Title
+		}
+		if name == "" {
+			name = "your work"
+		}
+		kept.Lock()
+		var lost error
+		if t := kept.tracks[scr]; t != nil {
+			lost = t.lost
+		}
+		kept.Unlock()
+		if file := (*fs.PathError)(nil); errors.As(lost, &file) {
+			lost = file.Err // what is wrong, without the name of a file nobody knows
+		}
+		if lost == nil {
+			switch Ask("Keep your unsaved work?",
+				fmt.Sprintf("Your changes to %s are not saved. Keep them for later, and they are offered back the next time this program starts; discard them, and they are lost.", name),
+				[]string{"Keep for later", "Discard", "Stay"}, 0) {
+			case 0:
+				return true, true, true
+			case 1:
+				return true, true, false
+			default:
+				return true, false, false
+			}
+		}
+		switch Ask("Your work could not be kept",
+			fmt.Sprintf("Your changes to %s are not saved, and no copy of them could be kept for later: %v. Stay, and save them; or make room, and try again. Discard them, and they are lost.", name, lost),
+			[]string{"Stay", "Try again", "Discard"}, 0) {
+		case 1: // and round again
+		case 2:
+			return true, true, false
+		default:
+			return true, false, false
+		}
 	}
 }
 

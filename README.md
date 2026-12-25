@@ -1,16 +1,27 @@
 # susynth
 
-A terminal instrument for live-coding music in **[Glicol](https://glicol.org)**. You write
-chains of nodes in an editor pane, press `Alt+Enter`, and hear the change from the next bar.
-The program is one Go binary: no cgo, no Rust, no browser and no external player programs.
-A **set** is one file of Glicol code (`song.glicol`). In this page `^G` means Ctrl+G.
+A terminal instrument for live-coding music. You write code in an editor pane, press
+`Alt+Enter`, and hear the change from the next bar. The program is one Go binary: no cgo, no
+Rust, no browser and no external player programs.
 
-It runs **Glicol's own engine** (Glicol 0.13.4, the release glicol.org runs, written in Rust), compiled to WebAssembly
-and kept in a sandbox, so a set sounds as it does on glicol.org. Around it is everything
+**Add a language first.** A fresh susynth plays nothing: each live-coding language is a
+**module**, a folder you add once. There is one today, **[Glicol](https://glicol.org)**, whose
+code is chains of nodes. With susynth [installed](#install), these two commands add it:
+
+```
+git clone https://github.com/CurtisD4q/susynth-glicol-module
+susynth modules add susynth-glicol-module
+```
+
+The rest of this page is about playing Glicol, with that module added. A **set** is one file
+of Glicol code (`song.glicol`). In this page `^G` means Ctrl+G.
+
+The module brings **Glicol's own engine** (Glicol 0.13.4, the release glicol.org runs, written in Rust), compiled to WebAssembly,
+which susynth keeps in a sandbox, so a set sounds as it does on glicol.org. Around it is everything
 [susynth-sonicpi](https://github.com/CurtisD4q/susynth-sonicpi), the same kind of instrument
 for Sonic Pi's language, has: a **mixing desk** with a
-track for every chain, a **piano roll** of every note, **Glicol's own samples** and **effects**
-(two modules you add: see below), **CLAP and VST3
+track for every chain, a **piano roll** of every note, **effects** (a second module you can
+add: see below), **CLAP and VST3
 plug-ins**, **SFZ instruments**, **MIDI and OSC**, live **audio input**, a **set list** for a
 show, and **Ableton Link** to keep time with others.
 
@@ -35,13 +46,17 @@ script can make the same change by a message.
 
 **Install:** `curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh` (Linux; there are macOS builds too, which are not tested; [more ways below](#install)).
 
-**Two parts are modules you add.** susynth itself holds Glicol's engine and its nodes, so the set
-below plays as it is. It holds no samples (`sp \808bd`) and no effects of its own (`// keys
-through reverb`): those come with the **Glicol module** and the **Sonic Pi module**, and a set
-that uses either is not played until its module is added. [Add the two modules](#add-the-two-modules)
-says how; it takes a few minutes.
+**Coming from version 1.5.2 or older?** Glicol was inside the program then, and it no longer
+is. Your sets are where they were and nothing in them has to change, but they do not play until
+you have added the Glicol module with the two commands above.
 
-The set below needs neither. Its line `// lead plays Surge XT` gives the lead to a plug-in if
+**The effects are a module too.** A comment such as `// keys through reverb` asks for an effect
+of the **Sonic Pi module**, and a set with one is not played until that module is added.
+[Add the modules](#add-the-modules) says how; it is built with Go for now, and takes a few
+minutes. Everything else a Glicol set can ask for comes with the Glicol module: its nodes, its
+samples (`sp \808bd`) and its JavaScript.
+
+The set below needs the Glicol module and no other. Its line `// lead plays Surge XT` gives the lead to a plug-in if
 you have it ([plug-ins](#plug-ins-and-instruments)); without it, the lead plays Glicol's own
 synth and susynth says so.
 
@@ -65,7 +80,7 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 ## Contents
 
 * [How it works](#how-it-works)
-* [Install](#install): [prerequisites](#prerequisites), [build from source](#build-from-source), [quick start](#quick-start)
+* [Install](#install): [prerequisites](#prerequisites), [build from source](#build-from-source), [add the modules](#add-the-modules), [quick start](#quick-start)
 * [Guide: play live](#guide-play-live): from your first chain to performing a set list, with chords, patterns, slides, the drummer, swing, each note's level, MIDI files, samples and slices, presets, export and packing a song
 * [Ask an AI agent for a song](#ask-an-ai-agent-for-a-song): a prompt to fill in
 * [Mix](#mix): choosing tracks, [a track's notes as steps](#edit-a-tracks-notes-as-steps), the Mixer, keeping mixes, live moves and automation as code, the Sonic Pi module's effects, send buses, sidechain and ducking, songs in sections, [the panels](#the-panels), the arrangement, delay compensation
@@ -73,7 +88,7 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 * [Use more than one monitor](#use-more-than-one-monitor): Tracks, the piano roll, the Mixer, the log, the MIDI device or a panel in windows of their own
 * [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments, the built-in singer and tone
 * [Play with others](#play-with-others): Link, MIDI out and MIDI learn, live audio input and bounces, OSC and scripts
-* [Modules](#modules): what you add to susynth and take away again: Glicol's samples and the effects today ([add the two modules](#add-the-two-modules)), languages later
+* [Modules](#modules): what you add to susynth and take away again: Glicol and the effects today ([add the modules](#add-the-modules)), other languages later
 * [Glicol here](#glicol-here): the language, what differs from glicol.org, samples
 * [Keys](#keys), and [the mouse](#the-mouse): click, drag to select, the wheel, right-click menus
 * [Reference](#reference): where things are kept, build, tools, libraries, verification status, known gaps
@@ -82,19 +97,23 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 
 ```
   terminal UI (Go)  ──code──▶  live (Go middleman)  ──code, "a block"──▶  Glicol's engine
-        ▲                         │        ▲                               (Rust, in WebAssembly)
+        ▲                         │        ▲                               (the Glicol module's,
+        │                         │        │                                Rust, in WebAssembly)
         │ tracks, errors, notes   │        └──── each chain's sound, the notes ────┘
         │                         ▼
         └──────────────── audio engine (Go) ──▶ sound card / WAV / MIDI / OSC
 ```
 
-* **Glicol's own engine.** A small Rust crate (`glicol/`) wraps Glicol 0.13.4 and is
+* **The language is a module.** What reads a set, checks it and makes it ready to play is the
+  Glicol module's, a WebAssembly file, and so is the engine that plays it. susynth runs both
+  inside itself, shut in; without the module there is nothing to read a set with, and susynth
+  says what to add.
+* **Glicol's own engine.** A small Rust crate wraps Glicol 0.13.4 and is
   compiled to WebAssembly, then run by [wazero](https://github.com/tetratelabs/wazero), a
   pure-Go runtime. Glicol makes every sample of sound; nothing is translated.
 * **Sandboxed.** The engine has no network and no file system. It can only make sound.
 * **Quick to start.** The engine is compiled for your computer once and kept: a launch has it
-  ready in about 55 ms (about a second the first time). Installing does the compiling, so
-  the first launch is as quick as any other.
+  ready in about 55 ms (about a second the first time).
 * **Every chain is a track.** Glicol gives each chain with a plain name (`bass: …`) its own
   sound as well as the mix, so each is a track in the mixer, with its level, mute, solo,
   filter and meter.
@@ -129,26 +148,32 @@ curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh |
 **Until there is a release under the name susynth, this command finds nothing to download.**
 The releases so far (up to 1.5.2) are named susynth-glicol, from before the program was
 renamed, and the installer here looks for susynth. Until then, [build from
-source](#build-from-source). Those older releases have the effects and Glicol's samples built
+source](#build-from-source). Those older releases have Glicol and the effects built
 in and know no modules; what this page says of modules is true of the source here and of the
 releases to come.
 
-That is all it takes: no Go, no Rust and no source checkout. It takes the newest release
+**Then add a language:** susynth is installed without one, and plays nothing until you
+[add the Glicol module](#add-the-modules). Installing ends by saying so, with the commands to
+type.
+
+The program itself needs no Go, no Rust and no source checkout. It takes the newest release
 (while there are only pre-releases, the newest pre-release) and puts `susynth` and its
 helper in `~/.local/bin`. If that folder is not on your PATH, the installer prints the line to
-add. Installing ends by compiling Glicol's engine for this computer, which takes a moment
-once, so the first launch starts at once. After that, run `susynth` from anywhere;
+add. Where a language is added already, installing ends by compiling its engine for this
+computer, which takes a moment once. After that, run `susynth` from anywhere;
 `man susynth` has its manual.
 
-* **For everyone:** add `-s -- --system` after `sh` to install in `/usr/local`.
+* **For everyone:** add `-s -- --system` after `sh` to install in `/usr/local`. Modules are
+  each person's own: everyone who plays adds the Glicol module for themselves.
 * **A given release:** put `VERSION=1.0.0` before `sh`.
 * **The stem separator** is an optional add-on, in
-  [its own repository](https://github.com/CurtisD4q/susynth-stems). At a terminal, the
-  installer asks once whether you want it (y or n); `susynth stems install` adds it at any
+  [its own repository](https://github.com/CurtisD4q/susynth-stems). At a terminal, installing
+  over a susynth that has its language already asks once whether you want it (y or n); `susynth stems install` adds it at any
   time, with [uv](https://docs.astral.sh/uv/) or `pipx`. It is about 1 GB, or up to 6 GB with the
   parts for an NVIDIA card.
 * **On Windows:** unpack the `windows-amd64` archive and put `susynth.exe` in a folder
-  on your PATH. Only `render`, `check` and `midi` work there.
+  on your PATH. Only `render`, `check` and `midi` work there, and they need the Glicol module
+  too.
 
 The script makes two checks before it installs anything. The checksum shows the download
 arrived whole. The build attestation shows the archive came out of this repository's release
@@ -162,10 +187,12 @@ You can also install by hand, which works on a machine with no internet:
 2. Run `sha256sum -c --ignore-missing SHA256SUMS`.
 3. Where the GitHub CLI is available, `gh attestation verify susynth-*.tar.gz --repo CurtisD4q/susynth --signer-repo CurtisD4q/pmin` checks who built it.
 4. Unpack it and run `./susynth install`. The download can be deleted afterwards.
+5. Carry a copy of the [Glicol module](https://github.com/CurtisD4q/susynth-glicol-module)'s
+   folder over as well, and run `susynth modules add` on it. Adding it uses no internet.
 
 `susynth version` says which release you have; the Help page shows it too.
 `susynth uninstall` removes the program, its helper and its manual page, and keeps your
-sets, recordings, samples and settings.
+sets, recordings, samples, modules and settings.
 
 susynth installs beside susynth-sonicpi without touching it: its own name, helper,
 folders, settings and environment variables (`SUSYNTH_*`).
@@ -179,10 +206,10 @@ To **run** a prebuilt binary:
 | Operating system | Yes | Linux (x86-64 or ARM64): where susynth is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
-| Disk space | Yes | About 24 MB for the program (Glicol's samples are not in it), plus about 40 MB of cache, made when it is installed: Glicol's engine compiled for this computer. |
-| Rust, a browser, Glicol | No | Glicol's engine is built in. No other music software is needed. |
-| Glicol's samples | To play a set that uses them (`sp \808bd`) | The Glicol module, about 9 MB: [add the two modules](#add-the-two-modules). |
-| Effects (reverb, echo, the filters…) | To play a set that uses them (`// keys through reverb`) | The Sonic Pi module. Linux only, and for now it is built with Go 1.26: [add the two modules](#add-the-two-modules). |
+| A language | **Yes, to play anything** | The Glicol module, about 36 MB: [add the modules](#add-the-modules). It has Glicol's engine, its nodes and its samples. git fetches it. |
+| Disk space | Yes | About 25 MB for the program, about 36 MB for the Glicol module, and about 40 MB of cache: the module's files compiled for this computer, made the first time they are used. |
+| Rust, a browser, Glicol itself | No | Glicol's engine is in the module, already built. No other music software is needed. |
+| Effects (reverb, echo, the filters…) | To play a set that uses them (`// keys through reverb`) | The Sonic Pi module. Linux only, and for now it is built with Go 1.26: [add the modules](#add-the-modules). |
 | Your own samples | Optional | `.wav` or `.flac` files in the samples folder. |
 | Plug-ins | Optional | CLAP plug-ins (Linux, macOS) and VST3 plug-ins (Linux). |
 | MIDI devices | Optional | Linux: a controller in for MIDI learn; a raw device (for example `/dev/snd/midiC1D0`) for MIDI out. |
@@ -193,7 +220,7 @@ To **build** from source:
 | What | Needed? | Details |
 |---|---|---|
 | Go | Yes | 1.26 or newer. Dependencies are vendored, so no internet is needed. |
-| Rust | No | The engine is built by CI and committed (`internal/glicolvm/glicol.wasm.gz`). Only to change the crate in `glicol/`. |
+| Rust | No | Glicol's engine is built in the [Glicol module](https://github.com/CurtisD4q/susynth-glicol-module), and its built files are in that repository. |
 | C compiler | No | The build uses `CGO_ENABLED=0`. |
 | make | Optional | For `make build`, `make dist` and `make test`; plain `go build` works too. |
 
@@ -210,20 +237,19 @@ make install        # builds, then installs into ~/.local/bin
 
 `~/.local/bin` has to be on your PATH for `susynth` to be found. After `make install` the
 cloned folder can be deleted; the example sets this page plays (`examples/`) are in it, so keep
-them if you want them.
+them if you want them. Then [add the Glicol module](#add-the-modules): what is built has no
+language in it.
 
-### Add the two modules
+### Add the modules
 
-susynth plays Glicol's own nodes with nothing added: the starter set the editor opens with,
-`examples/first.glicol` and `examples/glass_circuit.glicol` all play. Two things it does not
-hold, and takes from a module:
-
-| A set that uses | Needs | Without it |
+| To play | Add | Without it |
 |---|---|---|
-| a sample of Glicol's, `sp \808bd` | the [Glicol module](https://github.com/CurtisD4q/susynth-glicol-module) | `\808bd is not found: it is a sample the glicol module brings, and that module is not added` |
-| an effect in a comment line, `// keys through reverb`, or a bus on one (a bus is one effect that several chains share) | the [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) | `reverb is not found: it is an effect the sonicpi module brings, and that module is not added` |
+| any set at all (`song.glicol`) | the [Glicol module](https://github.com/CurtisD4q/susynth-glicol-module) | `susynth has no language yet, so it cannot play a set`, and what to type; the editor does not open |
+| a set with an effect in a comment line, `// keys through reverb`, or a bus on one (a bus is one effect that several chains share) | the [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) | `reverb is not found: it is an effect the sonicpi module brings, and that module is not added` |
 
-The set is not played at all until the module is there: it would not sound as it was written.
+A set that asks for an effect is not played at all until the Sonic Pi module is there: it would
+not sound as it was written. The starter set the editor opens with, `examples/first.glicol` and
+`examples/glass_circuit.glicol` need only the Glicol module.
 
 **The Glicol module** is a folder of files. Nothing in it needs building:
 
@@ -231,6 +257,8 @@ The set is not played at all until the module is there: it would not sound as it
 git clone https://github.com/CurtisD4q/susynth-glicol-module
 susynth modules add susynth-glicol-module
 ```
+
+That is all it takes to play. If susynth was open, start it again.
 
 **The Sonic Pi module** is a program, and for now you build it: it has no ready-built
 download yet. It needs Go 1.26 or newer and the internet (the build fetches susynth's public
@@ -247,7 +275,7 @@ susynth modules add dist/sonicpi
 computer. The Glicol module's code (its reader, which reads a set's text) runs shut in a
 sandbox inside susynth; this program does not. Add it only if you trust it.
 
-Then see that both are there:
+Then see what is there:
 
 ```
 susynth modules                  # glicol and sonicpi, each with its files checked
@@ -255,24 +283,25 @@ susynth modules check sonicpi    # its 40 effects, by name
 ```
 
 After `add`, the folders you cloned can be deleted. `susynth modules remove NAME` takes a
-module away. `susynth check` and `susynth render` both refuse a set whose
+module away; take `glicol` away and susynth plays nothing until it is added again.
+`susynth check` and `susynth render` both refuse a set whose
 module is missing, and name the module to add.
 
 ### Quick start
 
-The editor's starter set and `examples/first.glicol` play with nothing added. A set that uses
-Glicol's samples or an effect needs [the two modules](#add-the-two-modules) first.
+With [the Glicol module added](#add-the-modules). A set that uses an effect needs the Sonic Pi
+module as well.
 
 ```
 susynth                                  # open the live editor
 susynth examples/first.glicol
-susynth modules                          # the modules you have added: Glicol's samples, the effects
+susynth modules                          # the modules you have added: Glicol, the effects
 susynth render -seconds 30 set.glicol    # render a WAV, no sound device needed
 susynth render -stems set.glicol         # ... and a WAV for each chain, lined up
 susynth midi -seconds 30 set.glicol      # export a Standard MIDI File
 susynth check set.glicol                 # say what Glicol would refuse
 susynth check songs/                      # ... for every set in a folder, and how many play
-susynth samples                          # your sample banks, and Glicol's samples once its module is added
+susynth samples                          # your sample banks, and Glicol's samples
 susynth guide                            # how to make a song from a shell, start to finish
 susynth balance -w set.glicol            # each chain to the level of its job (kick, bass, pad...)
 susynth chords -plays "sfz piano" "Am F C G"   # chains that play chords, ready to paste
@@ -284,7 +313,7 @@ susynth devices                          # audio outputs and MIDI devices
 susynth bench set.glicol                 # time Glicol's side of a set
 susynth bench -chains                    # how many chains play at once on this computer
 susynth events set.glicol                # print each note, chain and section as it plays
-susynth warm                             # compile the engine now (installing does it)
+susynth warm                             # compile the engine now, not at the first launch
 ```
 
 Audio is built in (PulseAudio/PipeWire, ALSA, CoreAudio, WASAPI via oto), with a fallback to
@@ -296,8 +325,9 @@ what has been heard, so the piano roll's line meets the sound.
 
 ### 1. Start it
 
-Run `susynth`. The editor opens with a starter set in it: a kick, a hi-hat, a bass
-whose filter sweeps, and a lead.
+[Add the Glicol module](#add-the-modules) if you have not: without a language susynth says
+what to add, and the editor does not open. Then run `susynth`. The editor opens with a starter
+set in it: a kick, a hi-hat, a bass whose filter sweeps, and a lead.
 
 The screen has four parts. Each pane's first row is its heading: a band with the pane's name
 on blue, and beside it what is worth knowing now.
@@ -323,9 +353,9 @@ through them, and `Esc` goes back to Play.
 Press `Alt+Enter`. The kick, hats, bass and lead start together, on the bar. Press `^G` to
 stop everything.
 
-The starter set is made of Glicol's own nodes, so it plays with no module added. Samples
-(step 9) and effects need [the two modules](#add-the-two-modules): add them now if you have
-not, and the rest of this guide plays as written.
+The starter set is made of Glicol's own nodes, so the Glicol module is all it needs. So do the
+samples of step 9. Effects need [the Sonic Pi module](#add-the-modules) too: add it now if you
+have not, and the rest of this guide plays as written.
 
 While it plays, the code lights up: as each note starts, the `seq` step that played it turns
 amber and bold for a moment, so you can see where each chain is in its bar. A `~m` step
@@ -879,9 +909,6 @@ between computers or sent to someone.
 ![The Sounds page: the presets first, each a whole sound with what it is, then your own presets and Glicol's nodes in groups; under the list, what the preset under the cursor is and how many chains it has](screenshots/sounds.png)
 
 ### 9. Play samples
-
-Glicol's samples come with the Glicol module: [add it](#add-the-two-modules) before this step,
-or the set is not played and susynth says the sample is not found.
 
 `sp` plays a sample on each step of the `seq` before it:
 
@@ -2379,13 +2406,12 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
 
 ## Modules
 
-susynth is being made to take its languages as modules: each one added or taken away
-without building susynth again. This version plays the effects a module brings and can
-read a set with a language module (`modules check`); it does not play a set in a module's
-language yet. Glicol is still built in, but its samples (`sp \808bd`) are the Glicol
-module's (https://github.com/CurtisD4q/susynth-glicol-module), which you add to have them.
-The effects are not built in either: they are the Sonic Pi
-module's (https://github.com/CurtisD4q/susynth-sonicpi-module), which you add to have them.
+susynth takes its languages as modules: each one is added or taken away without building
+susynth again, and susynth itself holds none. One language plays today, Glicol, from the Glicol
+module (https://github.com/CurtisD4q/susynth-glicol-module). susynth can read a set with
+another language's module (`modules check`), and does not play one yet. The effects are the
+Sonic Pi module's (https://github.com/CurtisD4q/susynth-sonicpi-module).
+[Add the modules](#add-the-modules) has the commands.
 
 A module is a folder with a `module.json` and the files that names. A language's code is
 a WASM file, which susynth runs inside itself.
@@ -2441,20 +2467,18 @@ files, no network, no arguments and no environment, has a bound on its memory, a
 stopped if it does not answer in time. What it answers is checked before it is shown.
 
 A language module's **engine** is the file that plays its sets (`"engine"`, and
-`"engine-0-13-5"` for another version a set can ask for), a WASM file like the reader. For
-now it plays only when susynth is started with `SUSYNTH_GLICOL=module` in the environment:
-the added Glicol module then does everything, its reader and its engine, and nothing of the
-Glicol built in is used. The Glicol module has its engine files from version 0.4.0; with an
-older one added, susynth says `the glicol module names no engine file` and plays nothing. The
-file must give its `sha256`, and is held to it each time it is loaded; if it is missing or
-has changed, nothing plays and susynth says why. Without that setting the Glicol built in
-plays. An engine runs shut in, as a reader does, with one difference: it makes the sound, so its
+`"engine-0-13-5"` for another version a set can ask for), a WASM file like the reader. The
+Glicol module has its engine files from version 0.4.0; an older one plays nothing, and susynth
+says `the glicol module names no engine file`. The file must give its
+`sha256`, and is held to it each time it is loaded; if it is missing or has changed,
+nothing plays and susynth says why. An
+engine runs shut in, as a reader does, with one difference: it makes the sound, so its
 calls are not timed and cannot be stopped. An engine that never answers leaves susynth
 silent until you end it, so add only a module you trust.
 
 ## Glicol here
 
-susynth runs Glicol 0.13.4's own engine, the release glicol.org itself runs, so code
+With the Glicol module, susynth runs Glicol 0.13.4's own engine, the release glicol.org itself runs, so code
 from glicol.org plays as it does there (every song on its tour and demo pages is measured
 against glicol.org's own sound: see *Verification status*), with these differences:
 
@@ -2489,8 +2513,8 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   JavaScript's values moved the code about.
 * **Refused rather than failing:** code that would make the engine fail is refused before it
   is heard, and samples that are not numbers are played as silence.
-* **A patched Glicol.** The engine is built from Glicol 0.13.4's source, kept in
-  `glicol/vendor` with a few changes (`glicol/vendor/PATCHES.md` lists each and why). Three
+* **A patched Glicol.** The engine is built from Glicol 0.13.4's source with a few changes
+  (the Glicol module's [`PATCHES.md`](https://github.com/CurtisD4q/susynth-glicol-module/blob/main/engine/vendor/PATCHES.md) lists each and why). Three
   nodes that 0.13.4 reads and fails on play here: `reverb` (Freeverb: `reverb 0.5 0.8 1.0 0.3
   0.7` is dampening, room size, width, wet and dry), `expr` (arithmetic on each sample: ``expr
   `in * 0.5` ``) and `psynth` with any tempo (``psynth `0.0 60, 0.5 67` ``: where in the bar,
@@ -2536,7 +2560,7 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   run) is refused, with the way out: leave the line out. The first time a set asks for it, the
   engine is compiled (a moment), and the set starts from the top. Glicol's unreleased code
   (0.14.0-dev) is not carried yet: at the time of writing it plays only the first step of a
-  `seq`. The engine is built and tested on it all the same (`glicol/next`), so it can be
+  `seq`. The module's engine is built and tested on it all the same, so it can be
   carried when it is released.
 * **Samples** are made 48 kHz once as they load, where glicol.org has Glicol step through them
   at their own rate as they play: the same hits, at most a sample (0.02 ms) apart.
@@ -2688,47 +2712,13 @@ make dist     # archives for linux amd64/arm64, macOS amd64/arm64, windows amd64
 make test     # vet + tests
 ```
 
-**Glicol's engine** is the Rust crate in `glicol/`, around Glicol 0.13.4, whose source is in
-`glicol/vendor` with the changes `glicol/vendor/PATCHES.md` lists (each has a test in
-`glicol/src/lib.rs`). The `glicol`
-workflow tests it, builds it for WebAssembly and commits the result as
-`internal/glicolvm/glicol.wasm.gz` (with `glicol.wasm.src`, which says what it was built from,
-so it is rebuilt only when its source changes). Building the program needs no Rust.
+**Glicol's reader and its engine** are not in this repository. Their source, the crate that
+wraps Glicol, the changes made to Glicol, the tools that run the engine natively and the
+build that makes the module's files are in the
+[Glicol module's](https://github.com/CurtisD4q/susynth-glicol-module), whose README says how.
+susynth's tests fetch that module at a commit written in `internal/modtest`.
 
-**More than one Glicol.** The same source is built on each Glicol a set can ask for, and
-`glicol/src/ver.rs` holds what differs between them, so the program runs each the same way:
-
-| Crate | Glicol | Carried as |
-|---|---|---|
-| `glicol/` | 0.13.4, from `glicol/vendor`, with its changes | `glicol.wasm.gz`: plays every set that names none |
-| `glicol/v0135/` | 0.13.5, as crates.io has it | `glicol-0.13.5.wasm.gz`: for `// glicol: 0.13.5` |
-| `glicol/next/` | Glicol's repository at the commit its `Cargo.toml` names (0.14.0-dev) | not carried: tested only |
-
-`glicol/tests/any.rs` is what every one of them must do. To carry another release: a crate
-like `glicol/v0135` for it, its build in the `glicol` workflow, and its name in
-`glicol.Versions` (`internal/glicol/engine.go`) and `Carried` (`internal/glicolvm/carried.go`).
-
-**Checking a change to the engine.** Two tools run the crate natively:
-
-```
-cd glicol
-cargo run --release --example bench -- set.glicol        # Glicol's own speed
-cargo run --example events -- set.glicol 8 then.glicol   # every note and chain change the host is told
-cargo run --release --example render -- set.glicol 8 samples/ out.wav   # Glicol's own sound
-```
-
-`render` writes Glicol's sound natively, with the samples from a folder of `.wav` files
-(Glicol's own are in its repository's `js/assets`), so a change of Glicol release can be heard
-or diffed sample for sample: from 0.13.5 to 0.13.4, the only change over 59 programs was the
-right side of `mul ~env` and `add ~env`.
-
-Beside `susynth bench`, which times the same in WebAssembly, the native `bench` says
-what the sandbox costs (about 2.4 times, on one set: 4.1% of real time against 9.9%). The
-sets in `glicol/testdata/events` are kept with what `events` says of them, and `cargo test`
-compares, so a change to the crate or a newer Glicol that changes what the program is told
-shows as a difference (`UPDATE_EVENTS=1 cargo test` keeps the new).
-
-`susynth events set.glicol` is the whole program's side of the same, with no sound:
+`susynth events set.glicol` says what the whole program does with a set, with no sound:
 every note with where it lights in the code, the chains as they change, a song's sections and
 what the log says, each on the sample it happens on (`-then other.glicol` runs a change
 halfway, as `Alt+Enter` would):
@@ -2742,11 +2732,10 @@ halfway, as `Alt+Enter` would):
 
 ### Libraries
 
-* [Glicol](https://github.com/chaosprint/glicol) 0.13.4 (MIT): the language and its engine, the release glicol.org runs.
-* [wazero](https://github.com/tetratelabs/wazero) v1.12 (Apache-2.0): runs the engine.
-* [goja](https://github.com/dop251/goja) (MIT): runs the JavaScript in `##...#`, with
-  dlclark/regexp2 (MIT), go-sourcemap (BSD-2-Clause), google/pprof's profile (Apache-2.0) and
-  x/text (BSD-3-Clause).
+* [Glicol](https://github.com/chaosprint/glicol) 0.13.4 (MIT): the language and its engine, the release glicol.org runs. It is in the Glicol module, not in the program.
+* [wazero](https://github.com/tetratelabs/wazero) v1.12 (Apache-2.0): runs a module's reader and engine.
+* [goja](https://github.com/dop251/goja) (MIT) runs the JavaScript in `##...#`. It is in the Glicol
+  module too, not in the program.
 * [oto](https://github.com/ebitengine/oto) v3.5.1 for audio output, with purego,
   jfreymuth/pulse and x/sys.
 * hajimehoshi/go-mp3 (Apache-2.0) and jfreymuth/oggvorbis (MIT), with which min-media reads MP3 and Ogg files.
@@ -2772,10 +2761,10 @@ or put your user in a group allowed it (many audio setups use `audio`, with
 at ordinary priority. `susynth soak set.glicol` plays a set as the editor does and
 reports how safely: render time against the time it had, and dropouts with their causes.
 
-**How a set is read.** `glicol.Parse` (`internal/glicol/set.go`) reads a set once into a
-`Set`: its chains, tempo, song, buses, plug-ins, moves and mistakes. Every comment that says
-something is read in `internal/glicol/comments.go`, where a new kind of comment is one line.
-A command that writes into the set makes a `glicol.Rewrite` and gives it to `App.rewrite`
+**How a set is read.** The module's reader reads the text, and what every language's sets have
+in common (tempo, song, buses, plug-ins, moves) is `kit/songmodel`'s. What only Glicol has is
+read in the Glicol module.
+A command that writes into the set makes a rewrite of it and gives it to `App.rewrite`
 (`internal/ui/rewrite.go`), so each is one edit to undo and the cursor stays on its line.
 Every Alt key, those made and those kept for what is planned, is in
 `internal/ui/keymap.go`, and a test holds the code to it.
@@ -2785,9 +2774,8 @@ programs, the template sets, the examples, and sets that use every kind of comme
 groove, and sections with their own tempo, key and level), a
 hash of the samples, a hash of the notes and the level of each side in each half second.
 `TestTheSoundOfEverySetIsAsItWas` fails when any of them changes. After a change that is
-meant to change the sound, on amd64 (and after the `glicol` workflow has built the engine
-anew with a newer Rust, which can move a sum's last bit: the test then says the samples
-differ and the levels do not):
+meant to change the sound, on amd64 (and where a new Glicol module, built with a newer Rust,
+has moved a sum's last bit: the test then says the samples differ and the levels do not):
 
 ```
 go test ./internal/live/corpus -run TestTheSoundOfEverySetIsAsItWas -update
@@ -2796,10 +2784,8 @@ go test ./internal/live/corpus -run TestTheSoundOfEverySetIsAsItWas -update
 **Static checks.** Beyond `go vet`, staticcheck and the CI's lint: `deadcode ./...` (what
 the program itself never reaches; what is left is kept for tests on purpose:
 `audiotest`, `sfztest`, `vst3.WritePreset`, `synth.ParseWAV`, `synth.BuiltinWord`, and the
-input queue that only macOS and Windows use), `errcheck`, and `cargo clippy` on the three
-Glicol crates. The readers of text and of data from outside have fuzz tests, whose seeds
-run with the ordinary tests: `go test ./internal/glicol -fuzz FuzzReadingAnyText` (and
-`FuzzExplain`), `./kit/music -fuzz FuzzWhatIsTyped`, `./internal/osc -fuzz FuzzParse`,
+input queue that only macOS and Windows use) and `errcheck`. The readers of text and of data from outside have fuzz tests, whose seeds
+run with the ordinary tests: `go test ./kit/music -fuzz FuzzWhatIsTyped`, `./internal/osc -fuzz FuzzParse`,
 `./internal/link -fuzz FuzzDecode`, `./internal/plugin/vst3 -fuzz FuzzParsePreset`,
 `./internal/midi -fuzz FuzzReadSMF`, `./kit/score -fuzz FuzzReadDoc`,
 `./internal/synth -fuzz FuzzSoundFiles`, `./internal/songpack -fuzz FuzzOpen`,
@@ -2888,8 +2874,7 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 
 ## Licence
 
-Apache 2.0, copyright Curtis D4Q (`LICENSE`, `NOTICE`). Some parts of this repository are
-under other licences while they wait to move into language modules: Glicol's engine and our
-Glicol code (MIT). `LICENSES.md` lists each and where it is. Two things have left already:
-the effects, for the Sonic Pi module, which is under GPL-3.0 and is a program of its own;
-and Glicol's samples, for the Glicol module, with no licence stated for the sounds. Versions up to 1.5.2 were released under MIT.
+Apache 2.0, copyright Curtis D4Q (`LICENSE`, `NOTICE`). `LICENSES.md` lists what in this
+repository is under another licence, and where it is. Each module has its own: the Glicol
+module (Glicol's engine, our Glicol code and Glicol's samples) is MIT, with no licence stated
+for the sounds; the Sonic Pi module (the effects) is GPL-3.0 and a program of its own. Versions up to 1.5.2 were released under MIT.

@@ -191,15 +191,31 @@ var (
 	// unread holds bytes looked at and put back, read again before inBuf's.
 	unread []byte
 	// readInput reads raw terminal input; tests replace it.
-	ReadInput = func(b []byte) (int, error) { return syscall.Read(0, b) }
+	ReadInput = func(b []byte) (int, error) {
+		if !inputWithin(inputWait) {
+			return 0, nil
+		}
+		return syscall.Read(0, b)
+	}
+	// inputWait is how long ReadInput waits for something to read.
+	inputWait = sequenceWait
 )
+
+// sequenceWait is how long the rest of a key is waited for once its first
+// byte has come: long enough for a slow line, for a key cut off is another
+// key (ESC and "[A" for up).
+const sequenceWait = 100 * time.Millisecond
 
 // errHangup is raised when the terminal disappears.
 var ErrHangup = errors.New("mint: terminal closed")
 
-// readByte returns the next input byte, or false when the 100 ms read
-// timeout expires with nothing typed.
-func readByte() (byte, bool) {
+// readByte returns the next byte of a key that has begun, or false when
+// none comes within sequenceWait.
+func readByte() (byte, bool) { return readByteIn(sequenceWait) }
+
+// readByteIn returns the next input byte, or false when none comes within
+// wait.
+func readByteIn(wait time.Duration) (byte, bool) {
 	if len(unread) > 0 {
 		b := unread[0]
 		unread = unread[1:]
@@ -210,6 +226,7 @@ func readByte() (byte, bool) {
 		inPos++
 		return b, true
 	}
+	inputWait = wait
 	n, err := ReadInput(inBuf[:])
 	if n > 0 {
 		logBytes(inBuf[:n])
@@ -424,7 +441,7 @@ func MouseKey(params string, press bool) *Key {
 // the screen can update. A screen with Every sets it while it is shown.
 var IdleWait = 100 * time.Millisecond
 
-// ReadKey waits up to about 100 ms for one key or mouse event. It returns
+// ReadKey waits up to IdleWait for one key or mouse event. It returns
 // nil when nothing arrived, for mouse releases and motion (which move the
 // pointer, through the Pointer hooks), and for keys Mint does not know; callers treat
 // nil as an idle tick.
@@ -478,7 +495,7 @@ func lateVersion() bool {
 
 // readEvent reads one input event.
 func readEvent() *Key {
-	c, ok := readByte()
+	c, ok := readByteIn(IdleWait)
 	if !ok {
 		return nil
 	}

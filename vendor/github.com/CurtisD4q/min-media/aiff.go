@@ -13,7 +13,11 @@ import (
 // AIFF reads AIFF and AIFF-C files: 8, 16, 24 and 32-bit integer PCM
 // (big-endian, or little-endian "sowt"), and 32 and 64-bit float. Every
 // channel is kept.
-type AIFF struct{}
+type AIFF struct {
+	// Max is the most samples Decode gives, all channels counted (0: as
+	// many as MaxBytes allows). A file with more is ErrTooLong.
+	Max int
+}
 
 func (AIFF) Name() string         { return "aiff" }
 func (AIFF) Extensions() []string { return []string{".aiff", ".aif", ".aifc"} }
@@ -138,7 +142,7 @@ func (AIFF) Info(r io.ReadSeeker) (cm.Info, error) {
 }
 
 // Decode reads the whole file. A file cut short gives what is there.
-func (AIFF) Decode(r io.ReadSeeker) (cm.Clip, error) {
+func (a AIFF) Decode(r io.ReadSeeker) (cm.Clip, error) {
 	f, start, size, err := walkAIFF(r)
 	if err != nil {
 		return cm.Clip{}, err
@@ -153,8 +157,8 @@ func (AIFF) Decode(r io.ReadSeeker) (cm.Clip, error) {
 	if want := f.frames * int64(bps*f.channels); want < size {
 		size = want
 	}
-	if size > MaxBytes {
-		return cm.Clip{}, fmt.Errorf("aiff: %d bytes of sound is more than %d", size, MaxBytes)
+	if size > MaxBytes || over(size/int64(bps), a.Max) {
+		return cm.Clip{}, fmt.Errorf("aiff: %w", ErrTooLong)
 	}
 	if size < 0 {
 		size = 0
