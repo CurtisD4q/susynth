@@ -21,6 +21,7 @@ import (
 	"unsafe"
 
 	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
@@ -204,13 +205,7 @@ func New(ctx context.Context, o Options) (*VM, error) {
 	// call when its context is done (WithCloseOnContextDone), which costs
 	// about four times the engine's speed. An engine that never comes back
 	// from a call is therefore not stopped: see internal/modengine.
-	cfg := wazero.NewRuntimeConfig()
-	if o.CacheDir != "" {
-		if cache, err := wazero.NewCompilationCacheWithDir(o.CacheDir); err == nil {
-			cfg = cfg.WithCompilationCache(cache)
-		}
-	}
-	rt := wazero.NewRuntimeWithConfig(ctx, cfg)
+	rt := wazero.NewRuntimeWithConfig(ctx, wasmcache.With(wazero.NewRuntimeConfig(), o.CacheDir))
 	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
 		rt.Close(ctx)
 		return nil, err
@@ -220,6 +215,10 @@ func New(ctx context.Context, o Options) (*VM, error) {
 	mod, err := rt.InstantiateWithConfig(ctx, wasm, wazero.NewModuleConfig().WithName("glicol"))
 	if err != nil {
 		rt.Close(ctx)
+		if o.CacheDir != "" && wasmcache.Failed(err) {
+			o.CacheDir = "" // no room to keep it, say: it plays all the same
+			return New(ctx, o)
+		}
 		return nil, err
 	}
 	v := &VM{ctx: ctx, rt: rt, mod: mod, version: o.Version}
