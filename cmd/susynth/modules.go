@@ -19,6 +19,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/modsamples"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
@@ -76,7 +77,7 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 				fmt.Fprintf(out, "susynth reads %s files itself, and goes on doing so: %s's reader reads one only when asked (modules check %s SET)\n", e, m.Name, m.Name)
 			}
 		}
-		os.RemoveAll(moduleCache()) // readers made ready for the modules as they were
+		tidyCache() // what was compiled for the module as it was
 		return 0
 	case args[0] == "check" && (len(args) == 2 || len(args) == 3):
 		return checkModule(dir, args[1:], out, errw)
@@ -85,7 +86,7 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 			fmt.Fprintf(errw, "susynth: %s is not removed: %v\n", args[1], err)
 			return 1
 		}
-		os.RemoveAll(moduleCache())
+		tidyCache()
 		fmt.Fprintf(out, "removed %s\n", args[1])
 		return 0
 	}
@@ -152,17 +153,16 @@ func doesNow(m modules.Manifest) string {
 }
 
 // moduleCache is where a module's reader is kept compiled, so that it
-// loads quickly after the first time; a test gives its own.
-var moduleCache = func() string { return filepath.Join(paths.CacheDir(), "modules") }
+// loads quickly after the first time: with all that susynth compiles, so
+// that the language it plays is not compiled twice. A test gives its own.
+var moduleCache = paths.CacheDir
 
-// cacheOf is moduleCache for the module called name. The language susynth
-// plays has its reader compiled already, where susynth keeps it: another
-// copy would be 30 MB more, and seconds of work.
-func cacheOf(name string) string {
-	if name == chosen.Name && chosen.Asked() {
-		return paths.CacheDir()
-	}
-	return moduleCache()
+// tidyCache deletes what was compiled for files that no module has now.
+// What a susynth that is open still plays with stays, and goes when
+// another starts, or a module is added or removed.
+func tidyCache() {
+	wasmcache.LetGo() // this program may have asked the old reader something, and is done with it
+	wasmcache.Tidy(moduleCache(), modules.Needs)
 }
 
 // checkModule is susynth modules check NAME [SET]: it loads the module's
@@ -186,7 +186,7 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 	if err == nil && m.Kind == modules.KindEffects {
 		return checkEffects(m, out, errw)
 	}
-	r, err := modhost.Open(context.Background(), modules.Module{Dir: filepath.Join(dir, args[0])}, modhost.Options{CacheDir: cacheOf(args[0])})
+	r, err := modhost.Open(context.Background(), modules.Module{Dir: filepath.Join(dir, args[0])}, modhost.Options{CacheDir: moduleCache()})
 	if err != nil {
 		fmt.Fprintf(errw, "susynth: %s: %v\n", args[0], err)
 		return 1
