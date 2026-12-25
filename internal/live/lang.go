@@ -14,8 +14,7 @@ import (
 // runs one (internal/runner): its engines, the road from a set as written
 // to the code they play, and where its notes are written. This is the one
 // place the sequencer learns which language that is: the one chosen
-// (internal/chosen), which is the Glicol compiled in unless the switch
-// there says the added Glicol module.
+// (internal/chosen), which is the added Glicol module.
 var run runner.Runner = chosen.Runner()
 
 // builtIn is that language's reader. What a set says that the song model

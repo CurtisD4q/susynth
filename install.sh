@@ -5,6 +5,11 @@
 # Nothing is left behind but the installed program; run
 # `susynth uninstall` to remove it.
 #
+# susynth comes with no language, and plays nothing until one is added: each
+# is a module, a folder that `susynth modules add` takes. Installing ends by
+# saying which to add and how. An update from 1.5.2 or older, which had
+# Glicol inside it, needs the same. This script adds no module itself.
+#
 # The latest release is the newest full one or, while there are only
 # pre-releases, the newest pre-release.
 #
@@ -119,6 +124,9 @@ case " $* " in
 *" --system "*)
 	if [ "$(id -u)" != 0 ]; then
 		say "Installing for everyone needs the administrator: running sudo $name install $*"
+		say "susynth comes with no language. Each person who plays adds one for themselves, without sudo:"
+		say "  git clone https://github.com/CurtisD4q/susynth-glicol-module"
+		say "  susynth modules add susynth-glicol-module"
 		sudo "$bin" install "$@"
 		exit
 	fi

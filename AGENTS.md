@@ -16,25 +16,27 @@ shorter, and made for one song.
 `go test ./...`, `golangci-lint run ./...`. A change must not alter how a set that exists sounds:
 `internal/live/testdata/sound.txt` holds that, and is not recorded again without its owner's word.
 New features belong in the layers that know no language (`kit/score`, `kit/plan`,
-`internal/hear`, `internal/roll`, `internal/find`, `internal/mcp`); only what writes or reads Glicol goes in `internal/glicol`.
+`internal/hear`, `internal/roll`, `internal/find`, `internal/mcp`). susynth holds no language: what writes
+or reads Glicol, and its engine, are the Glicol module's (`CurtisD4q/susynth-glicol-module`).
 
 The editor (`internal/ui`) and the commands (`cmd`) reach a set's language through an interface, and
 name it in one file each (`lang.go`), which asks `internal/chosen` for it; a test in
-`internal/ui` holds this. So do not add a call to `internal/glicol` there. Ask the song model for
+`internal/ui` holds this. Ask the song model for
 the set (`a.song()`, `songOf(code)`: `kit/songmodel` reads, models and edits what a set's
 comments say, in any language), or ask the language for an ability: `kit/lang` has the ones
 for reading, checking and playing, and those a pane or a command needs
 (`kit/lang/abilities.go`: what a language shows, steps, notes, takes, a part moved, a section
-alone, a set written from a plan, a set made ready for its engine), which a language in a
-module answers too. Which language that is, the Glicol compiled in or the added Glicol module
-(`SUSYNTH_GLICOL=module`), is chosen in one place, `internal/chosen`: each `lang.go` asks there.
+alone, a set written from a plan, a set made ready for its engine), which its module answers.
+Which language that is, the added Glicol module (`SUSYNTH_GLICOL=module:FOLDER` names another),
+is chosen in one place, `internal/chosen`: each `lang.go` asks there. A module answers in a sandbox
+and may take its time: never ask it on the thread that renders, nor with a lock held.
 Samples are not a language's: the program finds them (`internal/synth`), and a language only
 names them. Ask for one with `lang.As[lang.Catalog](language)`, not with a type
 assertion: a module's abilities are found only that way. An ability is given a set as its text and gives a change back as line edits
 (`lang.Edit`), never a `*Set` or a `*Rewrite`: `Rewrite.Edit` takes them into a change, and
 `Rewrite.Edits` gives a change as them. What a feature needs from a language
 that no ability gives yet is a new method on one, or a new ability, with Glicol's answer in
-`internal/glicol/aslang.go` and, where a test needs a second language, the toy language's in
+the module's `glicol/aslang.go` (then the pin in `internal/modtest` moves) and, where a test needs a second language, the toy language's in
 `kit/lang/langtest`. A pane or command says so when a language has no such ability. Nor does a pane or a
 command hold a line of a language's code to show as an example: it asks the language for one
 (`lang.Exampler`; `a.example(kind, name)`, `exampleOf(kind, name)`), and shows none where the

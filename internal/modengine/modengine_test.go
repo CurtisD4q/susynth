@@ -7,25 +7,38 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/builtinglicol"
-	"github.com/CurtisD4q/susynth/internal/glicol"
-	"github.com/CurtisD4q/susynth/internal/glicolmodule"
 	"github.com/CurtisD4q/susynth/internal/glicolrun"
 	"github.com/CurtisD4q/susynth/internal/modengine"
+	"github.com/CurtisD4q/susynth/internal/modtest"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
-// module is Glicol written as a module in a folder of its own. Its
-// reader is not run here, and is a few bytes.
+// module is the Glicol module the tests are pinned to, copied to a folder
+// of its own. Its reader is not run here.
 func module(t *testing.T) modules.Module {
 	t.Helper()
-	m, err := glicolmodule.Write(filepath.Join(t.TempDir(), "glicol"), "0.0.1", []byte("\x00asm: a reader, not run"))
+	src, err := modtest.Glicol.Source()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := modules.Add(t.TempDir(), src, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return m
 }
+
+// own is the version the module's reader calls its own, and reader what
+// its engine asks of that reader.
+const own = "0.13.4"
+
+type reader struct{}
+
+func (reader) Describe() lang.Description {
+	return lang.Description{Name: "glicol", Version: own, CommentMark: "//"}
+}
+func (reader) Read(string) lang.Reading { return lang.Reading{} }
 
 func TestRole(t *testing.T) {
 	for _, c := range [][3]string{{"", "1", "engine"}, {"1", "1", "engine"}, {"0.13.5", "0.13.4", "engine-0-13-5"}, {"2.0-RC_1", "1", "engine-2-0-rc-1"}} {
@@ -36,17 +49,16 @@ func TestRole(t *testing.T) {
 }
 
 // A module's engine file is loaded as it lies, held to the sha256 its
-// module gives: the bytes are the engine the program carries.
+// module gives.
 func TestAnEngineIsLoadedFromItsModule(t *testing.T) {
 	m := module(t)
 	if !modengine.Has(m) {
 		t.Fatal("the Glicol module names no engine")
 	}
-	for _, v := range glicol.Versions {
-		got, err := modengine.Load(m, modengine.Role(v, glicol.DefaultVersion))
-		want, _ := glicolmodule.Engine(v)
-		if err != nil || len(got) < 1<<20 || string(got) != string(want) {
-			t.Errorf("Glicol %s: %d bytes, %v; the engine carried has %d", v, len(got), err, len(want))
+	for _, v := range []string{own, "0.13.5"} {
+		got, err := modengine.Load(m, modengine.Role(v, own))
+		if err != nil || len(got) < 1<<20 || string(got[:4]) != "\x00asm" {
+			t.Errorf("Glicol %s: %d bytes, %v", v, len(got), err)
 		}
 	}
 	found, err := modengine.Find(filepath.Dir(m.Dir), "glicol")
@@ -88,7 +100,7 @@ func TestAnEngineThatIsNotItsModulesIsNotLoaded(t *testing.T) {
 	os.WriteFile(engine, b, 0o644)
 	refused("a changed file", m, "engine", "sha256 differs")
 	// and it is not started
-	e := glicolrun.EngineFrom(glicol.Lang, func(v string) ([]byte, error) { return modengine.Load(m, modengine.Role(v, glicol.DefaultVersion)) })
+	e := glicolrun.EngineFrom(reader{}, func(v string) ([]byte, error) { return modengine.Load(m, modengine.Role(v, own)) })
 	if p, err := e.Start(lang.Options{SampleRate: 44100}); err == nil || p != nil || !strings.Contains(err.Error(), "sha256 differs") {
 		t.Errorf("an engine whose file was changed was started: %v", err)
 	}
@@ -117,13 +129,12 @@ func TestAnEngineThatIsNotItsModulesIsNotLoaded(t *testing.T) {
 	}
 }
 
-// An engine from a module's file plays as the one compiled in: the same
-// parts, and every sample the same.
-func TestAnEngineFromAModulePlaysAsTheOneCompiledIn(t *testing.T) {
+// An engine from a module's file plays, each version as the Glicol it is.
+func TestAnEngineFromAModulePlays(t *testing.T) {
 	m := module(t)
 	cache := filepath.Join(os.TempDir(), "susynth-test-cache")
-	from := glicolrun.EngineFrom(glicol.Lang, func(v string) ([]byte, error) { return modengine.Load(m, modengine.Role(v, glicol.DefaultVersion)) })
-	for _, v := range glicol.Versions {
+	from := glicolrun.EngineFrom(reader{}, func(v string) ([]byte, error) { return modengine.Load(m, modengine.Role(v, own)) })
+	for _, v := range []string{own, "0.13.5"} {
 		code := "lead: seq 60 62 _ 67 >> sawsynth 0.01 0.1 >> mul 0.2\nnoise: noiz 7 >> lpf 800.0 1.0 >> mul 0.1\nkick: seq 60 _ 60 _ >> bd 0.1\n"
 		play := func(e lang.Engine) []float32 {
 			p, err := e.Start(lang.Options{Version: v, SampleRate: 44100, CacheDir: cache})
@@ -149,20 +160,16 @@ func TestAnEngineFromAModulePlaysAsTheOneCompiledIn(t *testing.T) {
 			}
 			return out
 		}
-		a, b := play(builtinglicol.Engine), play(from)
 		loud := false
-		for i := range a {
-			if a[i] != b[i] {
-				t.Fatalf("Glicol %s: sample %d is %v compiled in and %v from the module", v, i, a[i], b[i])
-			}
-			loud = loud || a[i] > 0.01
+		for _, x := range play(from) {
+			loud = loud || x > 0.01
 		}
-		if !loud || len(a) != len(b) {
-			t.Errorf("Glicol %s: %d samples and %d, loud %v", v, len(a), len(b), loud)
+		if !loud {
+			t.Errorf("Glicol %s is silent", v)
 		}
 	}
 	// an engine that is not the Glicol it is asked to be is not started
-	wrong := glicolrun.EngineFrom(glicol.Lang, func(string) ([]byte, error) { return modengine.Load(m, "engine") })
+	wrong := glicolrun.EngineFrom(reader{}, func(string) ([]byte, error) { return modengine.Load(m, "engine") })
 	if p, err := wrong.Start(lang.Options{Version: "0.13.5", SampleRate: 44100, CacheDir: cache}); err == nil || p != nil {
 		t.Error("the engine of one Glicol was started as another")
 	}

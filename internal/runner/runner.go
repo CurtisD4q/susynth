@@ -1,7 +1,6 @@
 // Package runner is what the sequencer asks of the language that plays
 // its sets. The sequencer (internal/live) keeps what no language owns,
-// and reaches the rest through a Runner: a module's is Conducted, and the
-// one of the Glicol compiled in is internal/builtinglicol.
+// and reaches the rest through a Runner: a module's is Conducted.
 //
 // # What a language that plays is asked for
 //
@@ -92,7 +91,7 @@ type Runner interface {
 
 // WithEngine is r played by another engine: the same language, its code
 // read and made ready as r does, and its sound made by e (an engine from
-// a module, where r's own is the one compiled in).
+// another module than r's own).
 func WithEngine(r Runner, e lang.Engine) Runner { return withEngine{r, e} }
 
 type withEngine struct {

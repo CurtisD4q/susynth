@@ -1,3 +1,0 @@
-// bpm 120
-lead: seq 72 _ 67 _ >> trisynth 0.01 0.1 >> mul 0.3
-kick: seq 60 60 60 60 >> bd 0.2

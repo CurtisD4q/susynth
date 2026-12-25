@@ -23,7 +23,7 @@
 //
 // The lines are comments of the set, so each is given here without its
 // comment mark (Comments takes the mark off, whichever it is). The rest is
-// a language's own, and internal/glicol/scored.go is Glicol's:
+// a language's own, and the Glicol module's glicol/scored.go is Glicol's:
 //
 //   - the notes a part is written with, as a Part;
 //   - which names are parts and which are sections (to know a line from

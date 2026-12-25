@@ -5,6 +5,19 @@ susynth. It holds one file that says what the module is, `module.json`, and the 
 file names. susynth takes a module from a folder on the same computer and fetches none
 itself.
 
+**susynth holds no language of its own.** Until a language module is added it plays nothing,
+and says what to add. If you came here to play and not to make a module, you need the Glicol
+module and nothing else on this page:
+
+```sh
+git clone https://github.com/CurtisD4q/susynth-glicol-module
+susynth modules add susynth-glicol-module
+```
+
+If you came to make one, know before you start that Glicol is the one language susynth plays
+today: a module for another can be added, and its reader run with `susynth modules check`, but
+its sets are not played yet ([What is not built yet](#what-is-not-built-yet)).
+
 This guide was written from the code at commit `8286a06` and brought up to `1ffca1b`
 (24 December 2026), when a language module was built from this guide alone, by someone who
 had not seen the program's code, and then broken on purpose. What that trial found is in
@@ -23,7 +36,7 @@ of music in a language, such as `song.glicol`.
 | --- | --- | --- | --- |
 | A language's reader | `reader` | a WebAssembly file that reads a set's text: its parts, its comments, its samples, what is wrong in it | yes, shut in a sandbox inside susynth |
 | An effects helper | `helper-linux-amd64`, `helper-linux-arm64`, … (one for each kind of computer) | a program that makes the sound of effects, running beside susynth | yes, as a program like any other, **not** shut in |
-| A language's engine | `engine`, and `engine-0-13-5` for another version a set can ask for | a WebAssembly file that plays a set | only when susynth is started with `SUSYNTH_GLICOL=module`, and so far only for Glicol: see [What is not built yet](#what-is-not-built-yet) |
+| A language's engine | `engine`, and `engine-0-13-5` for another version a set can ask for | a WebAssembly file that plays a set | yes, shut in, but so far only the Glicol module's: see [What is not built yet](#what-is-not-built-yet) |
 | Samples | `samples` | a zip archive of FLAC files, each named for its sample (`808bd.flac`) | no: it is only read |
 
 A module has one `kind`, which is either `language` or `effects`:
@@ -31,8 +44,8 @@ A module has one `kind`, which is either `language` or `effects`:
 - a **language** must have a `reader`, and must say the endings of its files (`extensions`);
 - **effects** must have at least one helper program, and may not have `extensions`.
 
-Either kind may list other files too. The Glicol module is a language that lists a `reader`
-and `samples`.
+Either kind may list other files too. The Glicol module is a language that lists a `reader`,
+an `expander` (what runs a set's JavaScript), an `engine`, an `engine-0-13-5` and `samples`.
 
 ## module.json
 
@@ -78,9 +91,8 @@ A field susynth does not know is refused: `module.json` may hold only the fields
 be a plain file: a link, a folder or a device is refused.
 
 **Two languages, one ending.** If two added language modules claim the same file ending, the
-first by name has it, and `susynth modules` says so. A module that claims `.glicol` is added,
-and `add` says that susynth reads `.glicol` files itself and goes on doing so: Glicol is
-compiled in and reads those files whatever is added.
+first by name has it, and `susynth modules` says so. Sets are played with the module named
+`glicol`, whatever other module claims `.glicol`.
 
 **The name is in three places, and they must agree:** `name` in `module.json`, the `Name` the
 reader gives in its `Describe`, and the folder in the modules folder (which `add` names for
@@ -127,7 +139,8 @@ every `add`**; it is the first thing that runs the reader.
 `modules check NAME SET` is also the only command that reads a set with a module's reader.
 `susynth check SET`, `susynth render SET` and the editor read every file as Glicol, whatever
 its ending and whatever module claims it: a set in your language gets
-`Glicol expected a chain's name and a colon` from them. That is the program as it stands, not
+`Glicol expected a chain's name and a colon` from them, or, with no Glicol module added, that
+susynth has no language yet. That is the program as it stands, not
 a fault in your module.
 
 ## A language's reader
@@ -350,24 +363,18 @@ Three things follow for whoever adds a module:
 
 ## What is not built yet
 
-At `1ffca1b`:
+With Glicol taken out of the program:
 
-- **A set is not played, checked or opened in a module's language.** susynth reads a set with
-  a language module only when asked (`modules check NAME SET`). The editor and every other
-  command use the language compiled in, which is Glicol, for every file.
+- **A set is not played, checked or opened in any language but Glicol.** susynth asks the
+  module named `glicol` for everything (reading, every ability, how a set is made ready for the
+  engine, its JavaScript, its engine file), and the editor and every other command use it for
+  every file. Another language's module reads a set only when asked (`modules check NAME SET`).
 - **The engine of a new language.** `module.json` may list an `engine` file, and `add` checks
-  and copies it. It is loaded only when susynth is started with `SUSYNTH_GLICOL=module` in the
-  environment, only if it gives its `sha256`, and it is then asked what Glicol's engine is
-  asked.
-  (The Glicol module has engine files from its version 0.4.0; an older one has none, and
-  nothing plays with it.) A
+  and copies it. Only the Glicol module's is loaded, only if it gives its `sha256`, and it is
+  asked what Glicol's engine is asked. (The Glicol module has engine files from its version
+  0.4.0; with an older one nothing plays.) A
   language of your own cannot be given an engine yet, and this guide does not say how one is
   written.
-- **Glicol from its module alone** is behind a switch, and is not the default: started with
-  `SUSYNTH_GLICOL=module` in the environment, susynth asks the added Glicol module for
-  everything (reading, every ability, how a set is made ready for the engine, its JavaScript,
-  its engine file) and nothing of the Glicol compiled in. Every ability is plain data now
-  (`kit/lang`), and there is no `internal/compiledin` any more.
 - **A reader that is not written in Go** has no guide. What susynth asks is three exported
   functions and JSON (`kit/modwire`), so another language could answer it, and nobody has
   tried.

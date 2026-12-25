@@ -2,17 +2,30 @@ package chosen
 
 import (
 	"os"
-	"strings"
 	"testing"
+
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
-// With the switch on, the language is the module's and not the one
-// compiled in: a run of the tests that is meant to prove the module (the
-// as-module job) does not pass by quietly asking the Glicol compiled in.
-func TestTheSwitchIsTaken(t *testing.T) {
-	from := os.Getenv(Env)
-	want := from == "module" || strings.HasPrefix(from, "module:")
-	if Module() != want {
-		t.Fatalf("%s is %q, and the language is the module's: %v", Env, from, Module())
+// Unset, the environment asks for the module that was added: susynth has
+// no language of its own to fall back to.
+func TestTheAddedModuleIsTheDefault(t *testing.T) {
+	was, set := os.LookupEnv(Env)
+	defer func() {
+		if set {
+			os.Setenv(Env, was)
+		}
+	}()
+	os.Unsetenv(Env)
+	if !Asked() {
+		t.Error("unset, it does not ask for the added module")
+	}
+	t.Setenv("SUSYNTH_DATA", t.TempDir()) // no module added
+	choose()
+	if why == nil || module || Reader() == nil || Runner() == nil {
+		t.Errorf("with no module added: why %v, module %v", why, module)
+	}
+	if _, err := Runner().Engine().Start(lang.Options{}); err == nil {
+		t.Error("with no module added an engine started")
 	}
 }

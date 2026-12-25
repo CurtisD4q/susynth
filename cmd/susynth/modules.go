@@ -234,7 +234,7 @@ func listModules(dir string, out io.Writer) int {
 	found := modules.List(dir)
 	if len(found) == 0 {
 		fmt.Fprintf(out, "no modules in %s\nmodules add FOLDER adds one: a folder with a module.json and the files it names\n", dir)
-		fmt.Fprintln(out, "susynth itself has no effects and no samples: they come from modules. The ones made beside it:")
+		fmt.Fprintln(out, "susynth itself has no language, no effects and no samples: they come from modules. The ones made beside it:")
 		for _, k := range modules.KnownModules() {
 			fmt.Fprintf(out, "  %-8s %s\n           %s\n", k.Name, k.Brings(), k.Source)
 		}

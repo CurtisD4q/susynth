@@ -17,8 +17,7 @@
 //
 // A song's sections, its mix, its plug-ins, its chords and its takes are
 // written in a set's comments and read by the program, the same in every
-// language (kit/score reads some today; the rest is still in
-// internal/glicol and moves out next). A language only hands over its
+// language (kit/score, kit/songmodel). A language only hands over its
 // comments, each without its mark.
 //
 // # Words

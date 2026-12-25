@@ -1,18 +1,33 @@
 # Release notes for the next susynth (draft)
 
-A draft. Nothing here is published, and the release has no number yet.
+> **If you update, add the Glicol module, or the sets you have will not play.**
+>
+> Up to 1.5.2, Glicol was inside the program. It no longer is: susynth comes with no language,
+> and plays nothing until you add one. These two commands bring Glicol back, once and for all:
+>
+> ```
+> git clone https://github.com/CurtisD4q/susynth-glicol-module
+> susynth modules add susynth-glicol-module
+> ```
+>
+> Your sets stay where they are, nothing in them has to change, and they sound as they did. A
+> set that uses an effect (`// keys through reverb`) needs a second module too: section 3.
 
-Written from the 58 pull requests merged into `main` after v1.5.2 (#22 to #82) and from the
-code at `6383bd6`, on 24 December 2026. The last section lists what could not be confirmed.
+A draft. Nothing here is published, and the release has no number yet. It says what is true
+since Glicol was taken out of the program (step 13, stage 2), and was merged with that.
+
+Written from what was merged into `main` after v1.5.2, up to that change, on 25 December
+2026. The last section lists what could not be confirmed.
 
 ## The short of it
 
-1. **The program is now called `susynth`.** It was `susynth-glicol`.
-2. **Effects and Glicol's samples are no longer inside the program.** They come from two
-   modules that you add once. Until you do, a set that uses either is not played.
-3. **The licence is now Apache 2.0.** It was MIT.
-4. **No set sounds different.** Every set that played before plays the same, sample for
-   sample, once the two modules are added.
+1. **susynth comes with no language.** You add Glicol, once. Until you do, no set plays and the
+   editor does not open: susynth says what to type.
+2. **The program is now called `susynth`.** It was `susynth-glicol`.
+3. **The effects are a second module**, which you add if your sets use them.
+4. **The licence is now Apache 2.0.** It was MIT.
+5. **No set sounds different.** Every set that played before plays the same, sample for
+   sample, once the modules are added.
 
 Most of the other changes are inside the program and are not seen: it has been taken apart
 so that a language, its effects and its samples can each be added and taken away.
@@ -60,38 +75,49 @@ settings are then where susynth looks for them, with nothing else changed in the
 - the old cache folder (`~/.cache/susynth-glicol`), about 40 MB. It can be deleted. The new
   susynth compiles Glicol's engine once more, into `~/.cache/susynth`.
 
-## 3. The two modules, and how to add them
+## 3. The modules, and how to add them
 
-susynth itself still holds Glicol's engine and all of Glicol's own nodes. The starter set
-the editor opens with, `examples/first.glicol` and `examples/glass_circuit.glicol` play
-with nothing added.
+A module is a folder that you add to susynth and can take away again. There are two:
 
-Two things it no longer holds:
-
-| A set that uses | Now needs | It was |
+| To play | You need | It was |
 |---|---|---|
-| one of Glicol's 54 samples, `sp \808bd` | the Glicol module | inside the program |
-| one of the 40 effects named in a comment line, `// keys through reverb`, or a bus on one | the Sonic Pi module | inside the program |
+| any `.glicol` set at all | the Glicol module: the language, its engine and its 54 samples | inside the program |
+| a set with an effect in a comment line, `// keys through reverb`, or a bus on one | the Sonic Pi module as well: 40 effects | inside the program |
 
-**Without the module, the set is not played at all.** susynth does not play it without the
-effect or the sample, since it would not sound as it was written. It says what was not
-found, on which line, and which module to add. `susynth check`, `susynth render` and the
-editor say the same. With no module added at all, it says that first:
+**With no language added**, the editor and every command that takes a set stop with this, and
+exit with 1:
 
 ```
-set.glicol: this susynth has no modules added, and effects and samples come from modules: add glicol (the language of .glicol sets and 54 samples: https://github.com/CurtisD4q/susynth-glicol-module) and sonicpi (40 effects: https://github.com/CurtisD4q/susynth-sonicpi-module) with susynth modules add
-set.glicol: \808bd is not found: it is a sample the glicol module brings, and that module is not added (susynth modules add; https://github.com/CurtisD4q/susynth-glicol-module)
-set.glicol:3: reverb is not found: it is an effect the sonicpi module brings, and that module is not added (susynth modules add; https://github.com/CurtisD4q/susynth-sonicpi-module)
+susynth has no language yet, so it cannot play a set. Each live-coding language is a module that you add.
+
+For .glicol sets:
+
+  git clone https://github.com/CurtisD4q/susynth-glicol-module
+  susynth modules add susynth-glicol-module
+
+Then start susynth again. susynth modules lists what else can be added.
 ```
 
-**Add the Glicol module.** It is a folder of files, and nothing in it is built:
+Installing or updating ends with the same words. What needs no language still runs:
+`susynth modules`, `plugins`, `samples`, `instruments`, `devices`, `guide` and `version`.
+
+**A set that asks for an effect is not played without the Sonic Pi module.** susynth does not
+play it without the effect, since it would not sound as it was written. It says which effect,
+on which line, and which module to add.
+
+**Add the Glicol module.** It is a folder of files, about 36 MB (a download of about 14 MB), and nothing in it has to be
+built:
 
 ```
 git clone https://github.com/CurtisD4q/susynth-glicol-module
 susynth modules add susynth-glicol-module
 ```
 
-**Add the Sonic Pi module.** For now you build it, with Go 1.26 or newer and the internet:
+susynth needs version 0.4.0 of it or newer. If you added an older one, for its samples, get
+the new one and add it with `susynth modules add -replace`.
+
+**Add the Sonic Pi module**, if your sets use effects. For now you build it, with Go 1.26 or
+newer and the internet:
 
 ```
 git clone https://github.com/CurtisD4q/susynth-sonicpi-module
@@ -100,22 +126,23 @@ cd susynth-sonicpi-module
 susynth modules add dist/sonicpi
 ```
 
-**See that both are there:**
+**See what is there:**
 
 ```
-susynth modules                  # glicol and sonicpi, each checked
+susynth modules                  # what you have added, its files checked
 susynth modules check sonicpi    # its 40 effects, by name
 ```
 
 After `add`, the folders you cloned can be deleted. `susynth modules remove NAME` takes a
-module away, and `susynth modules folder` says where they are kept.
+module away, and `susynth modules folder` says where they are kept. Modules are each person's
+own: where susynth is installed for everyone, each person adds them.
 
-**What to know before you add the Sonic Pi module:**
+**What to know before you add them:**
 
-- It holds a program, which susynth starts beside itself the first time a set asks for an
-  effect. That program is not shut in: it runs with your rights on your computer. `add`
-  tells you so. The Glicol module's reader, by contrast, is run shut in a sandbox, and its
-  samples are only read.
+- **The Glicol module** is run shut in a sandbox inside susynth, with no files and no network.
+- **The Sonic Pi module holds a program**, which susynth starts beside itself the first time a
+  set asks for an effect. That program is not shut in: it runs with your rights on your
+  computer. `add` tells you so.
 - susynth downloads no module itself, and checks each file of a module against the SHA-256
   the module gives for it. That shows a file is the one the module names; it does not show
   who made the module.
@@ -123,23 +150,23 @@ module away, and `susynth modules folder` says where they are kept.
 ## 4. The licence
 
 susynth is now under the **Apache License 2.0**, copyright Curtis D4Q. Versions up to 1.5.2
-stay under MIT.
+stay under MIT. `LICENSES.md` lists what in the repository is under another licence, and
+where it is.
 
-Parts of the repository are still under other licences while they wait to move into
-modules, and `LICENSES.md` lists each: Glicol's engine and susynth's own Glicol code are
-MIT.
+Each module has its own licence:
 
-Two things left the program for licence reasons as well as for the modules:
-
-- **The effects** were under GPL-3.0, because their filters follow SuperCollider's. They
-  are now in the Sonic Pi module, which is GPL-3.0 and a program of its own.
-- **Glicol's samples** have no licence stated for the sounds. They are now in the Glicol
-  module, whose README says so.
+- **The Glicol module** is MIT, as Glicol is. The licence of Glicol's samples is not stated by
+  those who made them; the module's README says so.
+- **The Sonic Pi module** is GPL-3.0, because its filters follow SuperCollider's.
 
 ## 5. What no longer works as it did
 
-- **A set with an effect or a sample does not play on a fresh install** until its module
-  is added (section 3).
+- **Nothing plays on a fresh install, or after an update,** until the Glicol module is added
+  (section 3). A script that runs `susynth render` or `check`, and an AI agent that uses
+  susynth, need it too.
+- **A set with an effect does not play** until the Sonic Pi module is added.
+- **Installing on a machine with no internet** now takes two things: the program and a copy of
+  the Glicol module's folder.
 - **Effects work on Linux only.** The Sonic Pi module has a helper program for Linux
   (amd64 and arm64) and for nothing else. On macOS and Windows, a set that uses one of
   the 40 effects is refused, where 1.5.2 played or rendered it.
@@ -161,14 +188,43 @@ Two things left the program for licence reasons as well as for the modules:
 - **`docs/modules.md`**: a guide to making a module.
 - **`kit/`**: the packages a language in a repository of its own is built with. They are
   public, and can still change.
-- **`SUSYNTH_GLICOL=module`** in the environment has the added Glicol module do everything
-  in place of the Glicol built in: it reads the sets and plays them. Without it the Glicol
-  built in does. It needs the Glicol module 0.4.0 or newer.
+- **What goes wrong is said.** An effects module that will not start, an effect that stops
+  answering, and one that gives broken sound are each named. A set that needs a module that
+  cannot be used is refused, with the line; a render in which an effect stopped says so and
+  exits with 1.
+- **A render that fails leaves the file that was there.** Before, a full disk, or a set with a
+  mistake in it, lost the last good render of the song. A render over an old file now needs
+  room on the disk for both.
+- **susynth starts when its cache cannot be used**, on a full disk say, or with a damaged file
+  in it.
+- **A long refusal is shown whole** under the code, and not cut at the edge.
+- **The screen keeps up.** While a set plays it is drawn as often as Settings says (60 times a
+  second unless you change it); before, it was ten. A key shows at once, where it could take a
+  tenth of a second. This is on Linux, and takes somewhat more of the processor: choose 30 or
+  15 in Settings for less.
+- **On a full disk, unsaved work is not said to be kept.** Quitting offered "Keep for later"
+  when no copy could be written, and the work was lost. It now says so, and stays.
+
+**Files from other people are held to limits**, each far over what songs have. A set, a pack, an
+SFZ instrument, a sample, a score or a MIDI file that asks for more is refused with a word on
+why, and does not fill the memory or stall the editor
+([docs/design/untrusted-files.md](design/untrusted-files.md) has each). Of these a person may
+notice:
+
+- **A sample fetched from the web never replaces a file of yours.** Where each came from is in
+  `fetched.json`, in the data folder, and no longer in a `.url` file beside it. Samples fetched
+  before this update count as your own: they play as they did, and are not replaced. If a set
+  asks for that name from another address, it plays the one you have and says so.
+- **The question about a site says how many samples a set asks for.** Up to 500 samples or 1 GB
+  are fetched before susynth is started again.
+- **Opening a pack says which sample names now play another sound**, in your other sets too.
+- **What the commands print is plain text:** a set cannot change the terminal's title or colours
+  through `susynth check` or `render`.
 
 ## 7. What has not changed
 
-- The sound of every set: the 76 sounds susynth's tests hold are the same, with every
-  effect coming from the module and every sample from the other.
+- The sound of every set: the 76 sounds susynth's tests hold are the same, with Glicol, its
+  samples and the effects all coming from the modules.
 - The Glicol language, the `.glicol` ending, and every comment line a set can hold.
 - The editor, its panes and its keys.
 - Your own samples, presets and sets, and where they are kept once the folder is renamed.
@@ -184,14 +240,13 @@ Two things left the program for licence reasons as well as for the modules:
   looks for a helper for the computer it is on.
 - **The one-command install** was not run. What it would look for is read from
   `install.sh`, and what the releases hold from their lists of files.
-- **`SUSYNTH_GLICOL=module`** was not run for these notes; pull request #114 says all 76
-  sounds are the same from the module.
-- **Nothing was listened to.** The check of the two modules was run in a clean Ubuntu
-  24.04 container with no sound device: susynth was built, both modules were added, and
-  sets were checked and rendered to files.
+- **Listening.** One set, `glass_circuit`, was listened to with Glicol from the module, on
+  25 December. Nothing else has been listened to.
 - **That the editor says the same as `check` and `render`** for a set that lacks a module is
   taken from the commit that made it so (#63); it was not tried in the editor.
-- **The 58 pull requests were read by their titles and their commits' own words**, and the
+- **The changes were read by their titles and their commits' own words**, and the
   facts above were then looked for in the code. A change that a person would notice and
   that no commit speaks of could have been missed.
-- **Sizes.** "About 40 MB" for the cache is the README's figure.
+- **Sizes.** The Glicol module's 36 MB is the sum of the files `add` copies. `git clone`
+  downloads about 14 MB. The program without Glicol is 24.5 MB, from 38.7 MB, by the second
+  chat's rehearsal (#139).
