@@ -147,7 +147,8 @@ own: where susynth is installed for everyone, each person adds them.
 
 susynth is now under the **Apache License 2.0**, copyright Curtis D4Q. Versions up to 1.5.2
 stay under MIT. `LICENSES.md` lists what in the repository is under another licence, and
-where it is.
+where it is. One such thing is in the program: the table of figures its singer's vowels are made
+with. It is copied from Sonic Pi, and is under the Eclipse Public License 2.0.
 
 Each module has its own licence:
 

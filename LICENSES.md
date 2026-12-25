@@ -12,7 +12,7 @@ This is a list of what is where, not legal advice.
 | What runs an engine file of Glicol's (our own code) | `internal/glicolrun/`, `internal/glicolvm/` | MIT (each folder's `LICENSE`) |
 | Sets used as tests, 51 of 76 | `internal/live/testdata/compat/` | MIT, Qichao Lan (each of the 51 names one or both) |
 | Sets used as tests, 2 more | `internal/live/testdata/compat/ok/glicol_api_sp.glicol`, `glicol_welcome.glicol` | MIT, as Glicol is: they say they are Glicol's (see below) |
-| The table of sung vowels' formants | `kit/voice/formants.go` | **not settled.** It is copied from a design of Sonic Pi's that is under the Eclipse Public License 2.0, or GPL 2.0 or later with the Classpath Exception; the Csound manual, which has the same figures but for six, is under the GNU FDL (see below) |
+| The table of sung vowels' formants | `kit/voice/formants.go` | Eclipse Public License 2.0 or, as its Secondary License, GPL 2.0 or later with the Classpath Exception; copyright Sam Aaron. It is copied from Sonic Pi, whose terms these are (`kit/voice/LICENSE-formants`; see below) |
 
 **The 25 test sets that name no licence.** Git gives "Claude", an AI, as the author of the
 commits that added all 25 (12 to 22 December 2026). The owner's answer (25 December 2026) is
@@ -90,8 +90,10 @@ sound that passes, or stands where a copy of it would be sent elsewhere, and cha
 sound. `kit/voice/formants.go` is the table of sung vowels' formants the built-in
 singer is made with.
 
-**Where the table of formants comes from.** What is to be done about it is for the owner to
-decide, and is open. This is what was found, on 25 December 2026:
+**Where the table of formants comes from.** The owner's answer (25 December 2026) is to keep the
+table, with the licence of what it is copied from. That is this one file: the rest of the
+folder, and of susynth, is under Apache-2.0. A module that is built with `kit/voice` holds the
+table too, and has to carry the same licence for it. This is what was found, on the same day:
 
 - Its 125 frequencies and 125 widths are those of Sonic Pi's vowel effect, in the same order
   and with the widths written the same way, as one over the width
@@ -115,7 +117,8 @@ decide, and is open. This is what was found, on 25 December 2026:
   known. Compared with the table in the manual's source (`docs/misc/formants.md` at commit
   `aef2820`), all 125 frequencies are the same, and 119 of the 125 widths. The six that differ
   are of two rows, the widths of the soprano "o" and the tenor "o", which are each other's.
-- What follows from the manual's licence for a table of measured figures is not said here.
+- What is not known: whether Sonic Pi could give the table that licence, having taken the figures
+  from elsewhere, and what follows from the manual's licence for a table of measured figures.
 
 ## Other people's libraries
 
@@ -149,7 +152,7 @@ the files the program carries inside itself.
 | In the archive | What it is |
 | --- | --- |
 | `NOTICE`, `LICENSES.md`, `THIRD-PARTY.md` | susynth's notice, this file, and the list of third-party code |
-| `LICENSE-TEXTS.txt` | the licence of our two folders under MIT, and Go's `LICENSE` and `PATENTS` |
+| `LICENSE-TEXTS.txt` | the licence of our two folders under MIT, that of the table of formants with Sonic Pi's notices, and Go's `LICENSE` and `PATENTS` |
 | `THIRD_PARTY/` | the `LICENSE` of each of the 13 Go libraries, and wazero's `NOTICE` |
 
 `scripts/dist.sh` puts in the last, `README.md` and `LICENSE`. The others are named in two
@@ -162,7 +165,6 @@ Not in the archive:
 | Not in the archive | Where it is |
 | --- | --- |
 | `vendor/golang.org/x/sys/PATENTS` | there; it is the same text as Go's, which is in `LICENSE-TEXTS.txt` (the script copies `LICENSE*`, `LICENCE*`, `COPYING*` and `NOTICE*` from a library's top folder only) |
-| The licence and the notice of the Sonic Pi file the table of formants is copied from | Sonic Pi's `etc/synthdefs/designs/overtone/sonic-pi/`: `LICENSE`, and the head of `src/sonic_pi/fx.clj` |
 
 ## Earlier versions
 

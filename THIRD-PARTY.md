@@ -67,9 +67,10 @@ recording and no font.
 
 Not embedded, but written into the source as figures: the table of sung vowels' formants in
 `kit/voice/formants.go`. Its comment says they are the figures Sonic Pi's vowel effect
-uses (that design is under the Eclipse Public License 2.0, or GPL 2.0 or later with an
-exception), which are those of the Csound manual's table (the manual is under the GNU Free
-Documentation License). `LICENSES.md` says what was compared, and that it is not settled.
+uses, which are those of the Csound manual's table but for six (the manual is under the GNU Free
+Documentation License). That file is under the licence of the Sonic Pi design it is copied from:
+the Eclipse Public License 2.0, or GPL 2.0 or later with the Classpath Exception
+(`kit/voice/LICENSE-formants`). `LICENSES.md` says what was compared.
 
 ## Other files from elsewhere, not in the program
 

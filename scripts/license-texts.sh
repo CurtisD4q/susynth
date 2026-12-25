@@ -2,7 +2,8 @@
 # license-texts.sh writes licenses/LICENSE-TEXTS.txt, which release archives
 # carry (FILES in the Makefile, files in .github/workflows/release.yml): the
 # licences of what is compiled into the program and is not in vendor/, which
-# dist.sh sees to. That is Go, and the two folders of ours that are under MIT.
+# dist.sh sees to. That is Go, the two folders of ours that are under MIT, and
+# the table of sung vowels' formants, which is Sonic Pi's.
 #
 #   scripts/license-texts.sh
 #
@@ -30,6 +31,7 @@ in vendor/ in the source. LICENSES.md says which part of susynth is under which
 licence. A module that is added to susynth has licences of its own.
 EOF
 	text "susynth's internal/glicolrun and internal/glicolvm" "$own"
+	text "The table of sung vowels' formants, kit/voice/formants.go" kit/voice/LICENSE-formants
 	text "Go's standard library and runtime: LICENSE" "$golic/LICENSE"
 	text "Go's standard library and runtime: PATENTS" "$golic/PATENTS"
 } >licenses/LICENSE-TEXTS.txt
