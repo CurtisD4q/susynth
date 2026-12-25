@@ -98,6 +98,9 @@ type feed struct {
 	tookStepsBPM float64
 	tookNext     bool // its steps are still nextSteps: not yet the ones lit
 	anchors      map[string]int64
+	// renamed are chains that play under new names until the code that
+	// names them so is taken in (renameSteps): the old name by the new
+	renamed map[string]string
 	// clockAt is the engine's sample that Glicol's clock is at clock: the
 	// end of the last block made (0: none yet), for the forecast
 	clockAt int64
@@ -143,6 +146,11 @@ func (f *feed) publishPlan() {
 		return
 	}
 	p := &plan{steps: maps.Clone(f.steps), anchors: make(map[string]int64, len(f.steps))}
+	for _, was := range f.renamed {
+		if f.renamed[was] == "" {
+			delete(p.steps, was) // its notes are given under its new name alone
+		}
+	}
 	for name := range p.steps {
 		p.anchors[name] = f.anchors[name]
 	}
@@ -693,7 +701,7 @@ func (f *feed) takeSteps(at int64) {
 		f.anchors = map[string]int64{}
 	}
 	for name := range f.nextSteps {
-		if was, had := f.steps[name]; !had || was.Fresh != f.nextSteps[name].Fresh {
+		if was, had := f.steps[name]; !had || was.Fresh != f.nextSteps[name].Fresh || f.renamed[name] != "" {
 			f.anchors[name] = f.nextAt
 		}
 	}
@@ -702,7 +710,25 @@ func (f *feed) takeSteps(at int64) {
 			delete(f.anchors, name)
 		}
 	}
-	f.steps, f.run, f.nextSteps, f.tookNext = f.nextSteps, f.nextRun, nil, false
+	f.steps, f.run, f.nextSteps, f.tookNext, f.renamed = f.nextSteps, f.nextRun, nil, false, nil
+	f.publishPlan()
+}
+
+// renameSteps has the steps of chains that play be those of the names their
+// sound and their notes are given under from now until the code that
+// renames them is taken in, when they begin anew.
+func (f *feed) renameSteps(names map[string]string) {
+	f.steps, f.renamed = maps.Clone(f.steps), map[string]string{} // the map may be another's still
+	for from, to := range names {
+		st, has := f.steps[from]
+		if !has {
+			continue
+		}
+		f.steps[to], f.renamed[to] = st, from
+		if at, has := f.anchors[from]; has {
+			f.anchors[to] = at
+		}
+	}
 	f.publishPlan()
 }
 
@@ -785,7 +811,7 @@ func (f *feed) prepare() error {
 		if err := f.vm.Restart(); err != nil {
 			return err
 		}
-		f.clock, f.steps, f.nextSteps, f.anchors = 0, nil, nil, nil
+		f.clock, f.steps, f.nextSteps, f.anchors, f.renamed = 0, nil, nil, nil, nil
 		f.publishPlan()
 	}
 	if len(f.byHand) > 0 {
@@ -836,6 +862,7 @@ func (f *feed) prepare() error {
 		} else {
 			if f.rename != nil {
 				f.vm.RenameUntilTaken(f.rename)
+				f.renameSteps(f.rename)
 			}
 			// its steps were made before, for the tempo it was left at;
 			// if the tempo has changed since, resteps is making them again

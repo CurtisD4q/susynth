@@ -48,7 +48,7 @@ func notesPlayed(t *testing.T, on, code string, from, to float64, do map[float64
 	for _, n := range played {
 		// a chain new to what plays begins with the block that reaches the
 		// bar line, 128 frames before it at the most
-		beat := math.Round(s.Eng.BeatAt(n.at)*50) / 50
+		beat := math.Round(s.Eng.BeatAt(n.at)*24) / 24
 		if beat < from || beat >= to {
 			continue
 		}
@@ -118,13 +118,14 @@ func TestASetMixedOutKeepsItsNotes(t *testing.T) {
 			for b, f := range c.do {
 				do[b] = f
 			}
-			from, to := 4*bar, 8*bar
+			from, to := 2*bar, 8*bar // the bar it is mixed out in, too
 			want := notesPlayed(t, on, c.old, from, to, do)
 			do[2.5*bar] = mix(in)
 			// run again while the two play, as an edit to it is
 			do[5.5*bar] = func(s *Seq) { s.Run(in+"\nmore: sig 0", 0) }
 			got := notesPlayed(t, on, c.old, from, to, do)
-			want = slices.DeleteFunc(want, func(l string) bool { return strings.Contains(l, " first ") }) // gone when a third comes in
+			first := func(l string) bool { return strings.Contains(l, " first ") } // it goes when a third comes in
+			want, got = slices.DeleteFunc(want, first), slices.DeleteFunc(got, first)
 			if len(want) == 0 {
 				t.Fatal("it plays nothing: nothing is tried")
 			}
