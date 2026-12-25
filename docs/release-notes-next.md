@@ -1,4 +1,4 @@
-# Release notes for the next susynth (draft)
+# susynth 2.0.0
 
 > **If you update, add the Glicol module, or the sets you have will not play.**
 >
@@ -13,11 +13,7 @@
 > Your sets stay where they are, nothing in them has to change, and they sound as they did. A
 > set that uses an effect (`// keys through reverb`) needs a second module too: section 3.
 
-A draft. Nothing here is published, and the release has no number yet. It says what is true
-now that Glicol is out of the program.
-
-Written from what was merged into `main` after v1.5.2, up to the afternoon of 25 December
-2026. The last section lists what could not be confirmed.
+This is what has changed since 1.5.2. The last section lists what could not be confirmed.
 
 ## The short of it
 
@@ -117,14 +113,13 @@ susynth modules add susynth-glicol-module
 susynth needs version 0.4.0 of it or newer. If you added an older one, for its samples, get
 the new one and add it with `susynth modules add -replace`.
 
-**Add the Sonic Pi module**, if your sets use effects. For now you build it, with Go 1.26 or
-newer and the internet:
+**Add the Sonic Pi module**, if your sets use effects. It is for Linux only. Download the
+`sonicpi-…tar.gz` of [its latest release](https://github.com/CurtisD4q/susynth-sonicpi-module/releases/latest),
+and where you put it:
 
 ```
-git clone https://github.com/CurtisD4q/susynth-sonicpi-module
-cd susynth-sonicpi-module
-./build.sh
-susynth modules add dist/sonicpi
+tar xzf sonicpi-*.tar.gz
+susynth modules add sonicpi
 ```
 
 **See what is there:**
@@ -134,7 +129,7 @@ susynth modules                  # what you have added, its files checked
 susynth modules check sonicpi    # its 40 effects, by name
 ```
 
-After `add`, the folders you cloned can be deleted. `susynth modules remove NAME` takes a
+After `add`, what you cloned or downloaded can be deleted. `susynth modules remove NAME` takes a
 module away, and `susynth modules folder` says where they are kept. Modules are each person's
 own: where susynth is installed for everyone, each person adds them.
 
@@ -178,14 +173,12 @@ Each module has its own licence:
 - **Effects work on Linux only.** The Sonic Pi module has a helper program for Linux
   (amd64 and arm64) and for nothing else. On macOS and Windows, a set that uses one of
   the 40 effects is refused, where 1.5.2 played or rendered it.
-- **The Sonic Pi module has no ready-built download.** Having effects needs Go, to build
-  it.
 - **`SUSYNTH_GLICOL_PLUGIN_PATH_ONLY` is no longer read.** Its new name is
   `SUSYNTH_PLUGIN_PATH_ONLY`, and unlike the three folder variables the old name is not
   read in its place.
-- **The one-command install** (`curl … install.sh | sh`) looks for a download named
-  `susynth-VERSION-…`. Every release so far is named `susynth-glicol-VERSION-…`, so the
-  command finds nothing until this release is published under the new name.
+- **The one-command install** (`curl … install.sh | sh`) has to come from the new address,
+  `CurtisD4q/susynth`. It installs this release or a newer one, and not 1.5.2 or older, whose
+  downloads have the old name.
 - **Go code that imported the program's packages** must use the new address,
   `github.com/CurtisD4q/susynth`.
 
@@ -219,6 +212,8 @@ Each module has its own licence:
   editor. The editor also shows on the message row what a run warns of; before, only the log did.
 - **Why a file could not be saved can be read.** The reason was often pushed off the end of the
   message row by the file's path.
+- **`susynth find` works with the TR-808 library installed.** It stopped with a crash on a sound as
+  short as a rim shot.
 - **A long refusal is shown whole** under the code, and not cut at the edge.
 - **The screen keeps up.** While a set plays it is drawn as often as Settings says (60 times a
   second unless you change it); before, it was ten. A key shows at once, where it could take a
@@ -231,7 +226,7 @@ Each module has its own licence:
 **Files from other people are held to limits**, each far over what songs have. A set, a pack, an
 SFZ instrument, a sample, a score or a MIDI file that asks for more is refused with a word on
 why, and does not fill the memory or stall the editor
-([docs/design/untrusted-files.md](design/untrusted-files.md) has each). Of these a person may
+([docs/design/untrusted-files.md](https://github.com/CurtisD4q/susynth/blob/main/docs/design/untrusted-files.md) has each). Of these a person may
 notice:
 
 - **A sample fetched from the web never replaces a file of yours.** Where each came from is in
@@ -259,13 +254,11 @@ notice:
 - **The effects on macOS and Windows** were not run. That they are refused there is taken
   from the module's build script, which builds for Linux only, and from the code that
   looks for a helper for the computer it is on.
-- **The one-command install** was run against archives made here, not against a real release:
-  there is none under the new name yet.
+- **The one-command install** was tried before this release was out, so against archives made
+  for the trial and not against this release.
 - **Listening.** One set, `glass_circuit`, was listened to with Glicol from the module, on
   25 December. Nothing else has been listened to.
 - **The changes were read by their titles and their commits' own words**, and the
   facts above were then looked for in the code. A change that a person would notice and
   that no commit speaks of could have been missed.
-- **Sizes.** The Glicol module's 36 MB is the sum of the files `add` copies. `git clone`
-  downloads about 14 MB. The program without Glicol is 24.5 MB, from 38.7 MB, by the second
-  chat's rehearsal (#139).
+- **macOS and Windows.** The program is built for both, and was not run on either.

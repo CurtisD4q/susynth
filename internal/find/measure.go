@@ -120,7 +120,10 @@ func Measure(x []float32, rate int) (Facts, bool) {
 		f.Noise = min(1, math.Exp(geo/n)/(ari/n)*1.6)
 	}
 	var holds float64 // what lines up with itself is no hiss, however low and smeared it is
-	f.Pitch, holds = pitch(x[min(len(x), (peak*step)+rate/50):min(len(x), end*step)], sr)
+	// from a fiftieth of a second past its peak; a sound that is over by
+	// then (a rim shot) is all hit and has no note
+	stop := min(len(x), end*step)
+	f.Pitch, holds = pitch(x[min(stop, peak*step+rate/50):stop], sr)
 	f.Noise = min(f.Noise, max(0, 1.2*(1-holds)))
 	if f.Pitch > 0 {
 		m := int(math.Round(69 + 12*math.Log2(f.Pitch/440)))

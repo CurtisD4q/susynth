@@ -87,7 +87,14 @@ or was late is a warning. A set that asks for an effect or a sample whose module
 added is not rendered: the line and the module to add are said, and it exits 1.
 .TP
 .BI check " [-listen] [-fetch] [-json] set.glicol..."
-Say what Glicol would refuse, and exit 1 if anything. An effect or a sample whose module is
+Say what is wrong in a set, each mistake with its line, and exit 1 if anything is: what Glicol
+would refuse, and what a comment line gets wrong
+.RB ( "// bpm 120x" ).
+The editor and
+.B render
+leave such a comment line out and play the rest;
+.B check
+is stricter, to find it. A warning or a note leaves the set ok. An effect or a sample whose module is
 not added is refused too, with its line and the module to add. Given several sets, or a
 folder (every
 .B .glicol

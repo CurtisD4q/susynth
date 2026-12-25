@@ -46,6 +46,14 @@ func TestMeasures(t *testing.T) {
 	for _, x := range [][]float32{nil, make([]float32, 9000), {float32(math.NaN()), 1}, made(440, .001, .001)[:3]} {
 		Measure(x, 48000) // and does not fall over
 	}
+	// a sound that is over before its hit is (a rim shot, a maraca) has no
+	// note, and is measured all the same
+	for _, long := range []float64{.0005, .002, .005, .01, .02, .03} {
+		x := append(made(0, .0005, long), make([]float32, 9000)...)
+		if f, ok := Measure(x, 48000); !ok || f.Length <= 0 || long <= .005 && f.Note != "" {
+			t.Errorf("a hit of %g s: %+v, %v", long, f, ok)
+		}
+	}
 	if _, ok := Measure(make([]float32, 9000), 48000); ok {
 		t.Error("silence is a sound")
 	}
