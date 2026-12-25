@@ -25,7 +25,7 @@ Write chains in its editor, press
 and hear them; change one and press it again, and the change is heard from the
 next bar, with every
 .B seq
-still in step.
+(the node that plays a pattern of notes) still in step.
 .PP
 The code runs in Glicol's own engine (Glicol 0.13.4, the one glicol.org runs, written in Rust and compiled
 to WebAssembly) in a sandbox inside the program, with no network and no file
@@ -34,6 +34,15 @@ Each chain whose name does not start with
 .B ~
 is a track in the mixer, with its own level, mute, solo, filter and meter, and the
 mix goes on through a master section with a limiter.
+.PP
+Some of what a set can ask for is not in the program but in a module: a folder that is added
+to susynth and taken away again
+.RB ( "susynth modules" ).
+The effects a set is written with are the Sonic Pi module's, and Glicol's own samples the
+Glicol module's. A set that asks for either when its module is not added is not played:
+.BR check ,
+.B render
+and the editor refuse it, and say which module to add.
 .PP
 Every change is tried first on a second, silent Glicol. Code Glicol cannot read,
 and code that would make Glicol itself fail, is refused with a message in plain
@@ -61,10 +70,12 @@ limiter, or with
 .B \-raw
 straight from Glicol's engine. A line for each plug-in then says what it did
 (the notes it played, or the blocks it ran); one that would not load, crashed
-or was late is a warning.
+or was late is a warning. A set that asks for an effect or a sample whose module is not
+added is not rendered: the line and the module to add are said, and it exits 1.
 .TP
 .BI check " [-listen] [-fetch] [-json] set.glicol..."
-Say what Glicol would refuse, and exit 1 if anything. Given several sets, or a
+Say what Glicol would refuse, and exit 1 if anything. An effect or a sample whose module is
+not added is refused too, with its line and the module to add. Given several sets, or a
 folder (every
 .B .glicol
 file in it), it says so for each one and ends with how many play. With
@@ -206,7 +217,9 @@ Split a song into drums, bass, vocals and the rest, as WAV files in the samples 
 separator is an add-on: \fBstems install\fR fetches it.
 .TP
 .BR modules " [\fBadd\fR [\fB\-replace\fR] \fIfolder\fR | \fBcheck\fR \fIname\fR [\fIset\fR] | \fBremove\fR \fIname\fR | \fBfolder\fR]"
-List the modules you have added, each checked. A module is a folder holding a
+List the modules you have added, each checked: its files are held against what its
+.I module.json
+says of them, and nothing in it is run (\fBcheck\fR \fIname\fR is what runs it). A module is a folder holding a
 .I module.json
 that says what it is, and the files that names; a language is a module, its code a WASM file.
 \fBadd\fR copies one in from a folder on this computer (the manifest and the files it names, and
