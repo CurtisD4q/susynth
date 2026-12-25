@@ -293,7 +293,7 @@ func (a *App) addTemplates() {
 	}
 	added, err := templates.Install(paths.SetsDir(), sets)
 	if err != nil {
-		a.say("the template sets were not added: "+err.Error(), true)
+		a.say("the template sets were not added: "+withoutPath(err), true)
 		return
 	}
 	a.cfg.Templates = version
@@ -822,7 +822,7 @@ func (a *App) altKey(k key) {
 		a.usePalette()
 		a.cfg.Theme = a.th.Name
 		if err := a.cfg.Save(); err != nil {
-			a.say("theme: "+a.th.Name+", but it could not be saved: "+err.Error(), true)
+			a.say("theme: "+a.th.Name+", but it could not be saved: "+withoutPath(err), true)
 			return
 		}
 		a.say("theme: "+a.th.Name, false)
@@ -1310,7 +1310,7 @@ func (a *App) saveSet(name string) {
 		err = safefile.WriteString(p, a.ed.Text(), 0o644)
 	}
 	if err != nil {
-		a.say("save failed: "+err.Error(), true)
+		a.say("save failed: "+withoutPath(err), true)
 		return
 	}
 	a.setName, a.dirty = strings.TrimSuffix(filepath.Base(p), ".glicol"), false
@@ -1337,7 +1337,11 @@ func (a *App) loadSetAs(name string, how opening) {
 		text, err = readSetFile(p)
 	}
 	if err != nil {
-		a.say("load failed: "+err.Error(), true)
+		why := withoutPath(err)
+		if why != err.Error() { // the path was all that said which file
+			why = filepath.Base(p) + ": " + why
+		}
+		a.say("load failed: "+why, true)
 		return
 	}
 	a.putSet(p, text)
@@ -1376,12 +1380,28 @@ func (a *App) listSets() string {
 }
 
 // recordingStopped says why a recording ended before it was asked to, and
-// where what it kept is, if it kept any.
+// the name of the file with what it kept, if it kept any: short enough to
+// show whole on an 80-column message row. The Recordings page lists the file.
 func (a *App) recordingStopped(err error) string {
+	why := "recording stopped: " + withoutPath(err)
 	if _, gone := os.Stat(a.recFile); gone != nil {
-		return "the recording stopped: " + err.Error() + " — nothing was recorded"
+		return why + "; nothing was recorded"
 	}
-	return "the recording stopped: " + err.Error() + " — what was recorded until then is in " + a.recFile
+	return why + "; kept in " + filepath.Base(a.recFile)
+}
+
+// withoutPath is what went wrong with a file, in the words of err but for
+// the file's path: a long one would push the reason off the end of the
+// message row.
+func withoutPath(err error) string {
+	text := err.Error()
+	if pe := (*os.PathError)(nil); errors.As(err, &pe) {
+		return strings.Replace(text, pe.Error(), pe.Err.Error(), 1)
+	}
+	if le := (*os.LinkError)(nil); errors.As(err, &le) {
+		return strings.Replace(text, le.Error(), le.Err.Error(), 1)
+	}
+	return text
 }
 
 func (a *App) toggleRecord() {
@@ -1391,19 +1411,19 @@ func (a *App) toggleRecord() {
 			a.say(a.recordingStopped(err), true)
 			return
 		}
-		a.say(fmt.Sprintf("saved %s (%.0fs)", a.recFile, d.Seconds()), false)
+		a.say(fmt.Sprintf("saved %s (%.0fs)", shortPath(a.recFile), d.Seconds()), false)
 		return
 	}
 	if _, err := paths.Ensure(paths.RecordingsDir()); err != nil {
-		a.say("cannot create recordings folder: "+err.Error(), true)
+		a.say("cannot make the recordings folder: "+withoutPath(err), true)
 		return
 	}
 	a.recFile = filepath.Join(paths.RecordingsDir(), "set-"+time.Now().Format("20060102-150405")+".wav")
 	if err := a.eng.StartRecording(a.recFile); err != nil {
-		a.say("cannot record: "+err.Error(), true)
+		a.say("cannot record: "+withoutPath(err), true)
 		return
 	}
-	a.say("recording → "+a.recFile, false)
+	a.say("recording → "+shortPath(a.recFile), false)
 }
 
 // songPlaying says whether a song is playing, with a note when none is.

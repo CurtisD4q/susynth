@@ -27,7 +27,7 @@ func (a *App) recovery(o Options) *mint.Recovery {
 	}
 	store, err := recovery.Open("susynth", "")
 	if err != nil {
-		a.say("recovery copies are off: "+err.Error(), true)
+		a.say("recovery copies are off: "+withoutPath(err), true)
 		return nil
 	}
 	return &mint.Recovery{
