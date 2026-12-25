@@ -202,6 +202,10 @@ Each module has its own licence:
   moment, and no longer blames the system for it.
 - **A recording cut off by a full disk is a whole file** up to there; if nothing fitted, no empty
   file is left. A theme chosen with `Alt+t` is saved at once, and susynth says so if it cannot be.
+- **A recording longer than about 4 hours is whole in other programs.** Its header counted round
+  and began again, so that five hours looked like 51 minutes. ffmpeg now reads all of it; a program
+  that goes strictly by the header reads the first 4 hours 8 minutes. The sound was always all in
+  the file.
 - **A module can be taken away while a set plays.** The sound goes on.
 - **A misspelt effect is told of.** `// keys through revrb` passed `check` with a plain "ok". It is
   now a warning, with the nearest name (did you mean `reverb`?), in `check`, `render` and the
