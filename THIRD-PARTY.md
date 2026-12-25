@@ -17,11 +17,11 @@ and the Rust crates built into it, and every file the program carries inside its
   two lines. No other library in `vendor/` has one.
 - **Four libraries hold code under a second licence or from a second author**, in files
   beside their own: goja, oto, purego and regexp2 (the table's notes say which).
-- **A release archive carries** `LICENSE`, and a folder `THIRD_PARTY/` with the `LICENSE` of
-  each of the 18 libraries and wazero's `NOTICE` (seen by running `scripts/dist.sh` here).
-  It does not carry `NOTICE`, `LICENSES.md`, this file, Glicol's licence, the crates'
-  licences, Go's own licence, or the files the notes below name (`LICENSE_LUCENE`,
-  `LICENSE_V8`, `LICENSE-oboe`, `ATTRIB`, `PATENTS`).
+- **A release archive carries** `LICENSE`, `NOTICE`, `LICENSES.md`, this file, a folder
+  `THIRD_PARTY/` with the `LICENSE` of each of the 18 libraries and wazero's `NOTICE`, and
+  `LICENSE-TEXTS.txt`: the licence files of Glicol, of the crates in its engines, and of Go
+  (`licenses/LICENSE-TEXTS.txt` here). It does not carry `LICENSE_LUCENE`, `LICENSE_V8`,
+  `LICENSE-oboe` or `ATTRIB`, which the notes below name.
 
 ## The Go libraries in `vendor/`
 
@@ -56,8 +56,8 @@ the copyright line that file gives, where it gives one.
 file, byte for byte.
 
 Go itself, whose standard library and runtime are compiled into both programs, is under
-BSD-3-Clause with the same `PATENTS` grant. It is not in `vendor/` and its licence is not in
-this repository.
+BSD-3-Clause with the same `PATENTS` grant. It is not in `vendor/`; its two files are in
+`licenses/LICENSE-TEXTS.txt`.
 
 ## Glicol's engine
 
@@ -74,7 +74,10 @@ the Glicol module's `THIRD-PARTY.md`
 with the licence each declares and whether it is in the engine. In short, from that list:
 
 - 45 crates are linked into the engine built for WebAssembly, 16 are used only to build it,
-  and 24 are not built at all.
+  and 24 are not built at all. `cargo tree`, asked for the target the engine is built for
+  (`wasm32-wasip1`), gives 43 linked: it leaves out spin 0.5.2 and no-std-compat 0.4.1, which
+  rhai asks for only without Rust's standard library. `licenses/LICENSE-TEXTS.txt` goes by
+  `cargo tree`.
 - smartstring 1.0.1 is under MPL-2.0 (or later) and is in the engine.
 - ar_archive_writer 0.5.5 is Apache-2.0 with the LLVM exception, and is not built for
   WebAssembly. r-efi 7.2.0 and memchr 2.8.4 offer LGPL-2.1-or-later and the Unlicense as one
@@ -106,14 +109,14 @@ recording and no font.
 
 Not embedded, but written into the source as figures: the table of sung vowels' formants in
 `kit/voice/formants.go`. Its comment says they are the figures Sonic Pi's vowel effect
-uses (Sonic Pi is MIT), which are those of the Csound manual's table. No licence is named
-for the Csound manual, here or in `LICENSES.md`.
+uses (Sonic Pi's synth designs are MIT), which are those of the Csound manual's table (the
+manual is under the GNU Free Documentation License). `LICENSES.md` says what was compared.
 
 ## Other files from elsewhere, not in the program
 
-- `internal/live/testdata/compat/`: 76 sets used as tests. `LICENSES.md` calls them Glicol's
-  own examples, MIT, Qichao Lan, and says each file says so. 51 of the 76 name MIT or Qichao
-  Lan; 25 name neither, and do not say whether they are Glicol's or were written here.
+- `internal/live/testdata/compat/`: 76 sets used as tests. 51 name MIT or Qichao Lan. Of the
+  25 that name neither, two say they are Glicol's and 23 were written here by an AI;
+  `LICENSES.md` lists them.
 - `internal/synth/testdata/`: three short tones (`tone.mp3`, `tone.ogg`, `tone16.aiff`,
   25 kB together) used by tests. Nothing beside them says where they are from.
 - The lists in `internal/packs` and `internal/instruments` name sample packs and instruments
@@ -129,6 +132,10 @@ the two BSD texts, Go itself, and the Csound manual's table. Each was checked ag
 `81ad0ee` (25 December 2026) and `LICENSES.md` now says each. One thing had moved since: the
 table of formants is in `kit/voice/formants.go`, not `internal/synth/formants.go`.
 
+The owner then said (25 December 2026) what `internal/glicolmodule`, the 25 sets and the table
+of formants are under, and that an archive is to carry the licence files; `LICENSES.md` has
+each.
+
 `NOTICE` agrees with what was found: it names wazero, the one library with a `NOTICE` file.
 
 ## How it was checked, and what was not
@@ -140,6 +147,8 @@ table of formants is in `kit/voice/formants.go`, not `internal/synth/formants.go
 - Other holders inside a module were found by searching its files for copyright lines.
 - The crates' licences are the ones the Glicol module's list gives, which were read from
   each crate's own `Cargo.toml`. They were not read again, but for the three that differ in
-  the second lock file. Which crates are in the 0.13.5 engine was not worked out.
-- Nothing was looked up outside the repository: no licence was confirmed on a library's own
-  site.
+  the second lock file. Which crates are in the 0.13.5 engine is what `cargo tree` gives
+  (`licenses/LICENSE-TEXTS.txt`). The licence files of the crates in both engines were read
+  from their packages as cargo fetched them, checked against the lock files.
+- Outside the repository, only Glicol's, Sonic Pi's and the Csound manual's licences and the
+  crates' packages were looked up: no Go library's licence was confirmed on its own site.

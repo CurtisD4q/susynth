@@ -17,7 +17,7 @@ jobs:
     uses: CurtisD4q/pmin/.github/workflows/release.yml@v1
     with:
       name: "susynth"
-      files: ""
+      files: "NOTICE LICENSES.md THIRD-PARTY.md licenses/LICENSE-TEXTS.txt"
       helpers: "susynth-plughost"
       targets: "linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64"
     secrets: inherit
