@@ -43,6 +43,9 @@ func TestReadingAnInstrumentEnds(t *testing.T) {
 		"it reads a big one":   {map[string]string{"x.sfz": many(100, `#include "b.sfz"`), "b.sfz": many(1<<20, "//")}, false},
 		"very many opcodes":    {map[string]string{"x.sfz": "<region> sample=a.wav\n" + many(1<<20, "a=")}, true},
 		"very many regions":    {map[string]string{"x.sfz": "<group>" + manyOpcodes(20000) + many(1<<20, "<region>")}, false},
+		"regions by #include":  {map[string]string{"x.sfz": "<group>sample=a.wav\n" + many(1000, `#include "b.sfz"`), "b.sfz": strings.Repeat("<region>", 8000)}, false},
+		"regions, one over":    {map[string]string{"x.sfz": "<group>sample=a.wav\n" + strings.Repeat("<region>", maxSFZRegions+1)}, false},
+		"regions, all it may":  {map[string]string{"x.sfz": "<group>sample=a.wav\n" + strings.Repeat("<region>", maxSFZRegions)}, true},
 		"a usual one":          {map[string]string{"x.sfz": "#define $S a.wav\n#include \"b.sfz\"\n", "b.sfz": "<region> sample=$S key=60\n"}, true},
 		"many reads of a part": {map[string]string{"x.sfz": many(5000, `#include "b.sfz"`), "b.sfz": "<region> sample=a.wav key=60\n"}, true},
 	} {
