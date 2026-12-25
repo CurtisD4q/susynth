@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -53,5 +54,34 @@ func TestBenchChains(t *testing.T) {
 	}
 	if code := bench([]string{"-chains", "set.glicol"}); code != 2 {
 		t.Errorf("-chains with a set: %d", code)
+	}
+}
+
+// render -raw and warm run the engine of the sets' language, as bench
+// does: raw writes what the engine alone gives, and warm leaves the
+// engine compiled in the cache.
+func TestRawAndWarmRunTheLanguagesEngine(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("SUSYNTH_CACHE", dir)
+	if code := warm(nil); code != 0 {
+		t.Fatalf("warm gave %d", code)
+	}
+	if kept, _ := filepath.Glob(filepath.Join(dir, "*")); len(kept) == 0 {
+		t.Error("warm kept nothing")
+	}
+	out := filepath.Join(dir, "raw.wav")
+	if code := renderRaw("b.glicol", "// bpm 90\no: sin 440 >> mul 0.5", out, 1); code != 0 {
+		t.Fatalf("render -raw gave %d", code)
+	}
+	b, err := os.ReadFile(out)
+	if err != nil || len(b) < 48000 || !slices.ContainsFunc(b[1000:], func(x byte) bool { return x != 0 }) {
+		t.Errorf("render -raw wrote %d bytes, or silence: %v", len(b), err)
+	}
+	refused := filepath.Join(dir, "refused.wav")
+	if code := renderRaw("b.glicol", "o: sin 440 >> nosuch 1", refused, 1); code != 1 {
+		t.Errorf("refused code: %d", code)
+	}
+	if _, err := os.Stat(refused); err == nil {
+		t.Error("code that was refused left a file")
 	}
 }

@@ -94,7 +94,7 @@ func (e engine) drumNames() lang.DrumNames {
 
 // Player is one Glicol playing: the kit's lang.Player, which also
 // answers its Restarter, BarWaiter, HandPlayer, Sender and Renamer, and
-// the runner's InputAsker and Counter. Its calls come one at a time.
+// the runner's InputAsker, Counter, Mixer and Weigher. Its calls come one at a time.
 type Player struct {
 	vm    *glicolvm.VM
 	notes []lang.Note
@@ -110,6 +110,8 @@ var _ interface {
 	lang.Renamer
 	runner.InputAsker
 	runner.Counter
+	runner.Mixer
+	runner.Weigher
 } = (*Player)(nil)
 
 // Update takes new code. An error that is a refusal (Refused) is what
@@ -176,6 +178,12 @@ func (p *Player) Render(frames int) (lang.Block, error) {
 	}
 	return lang.Block{Parts: names, Sound: bufs, Notes: p.notes}, nil
 }
+
+// Mix fills dst with Glicol's whole sound, as it makes it.
+func (p *Player) Mix(dst []float32) error { return p.vm.Read(dst) }
+
+// Memory is how many bytes of memory this Glicol has.
+func (p *Player) Memory() uint64 { return p.vm.Memory() }
 
 // Pending is how many frames Glicol has made that have not been read.
 func (p *Player) Pending() int { return p.vm.Pending() }
