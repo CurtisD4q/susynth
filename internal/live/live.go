@@ -1358,8 +1358,15 @@ func (s *Seq) usePlugs(code string) {
 	host := s.Eng.Plugins()
 	defer s.setLFOs(code, host)     // after the controls are set: an lfo swings about what a set line gives
 	defer s.setControls(code, host) // once the plug-ins are asked for
+	said := map[int]bool{}
 	for _, m := range mistakesOf(code) {
+		said[m.Line] = true
 		s.note(Note{Kind: "log", Warn: true, Line: m.Line, Text: m.Text})
+	}
+	for _, m := range Doubts(code) {
+		if !said[m.Line] { // the language has said what is wrong with it
+			s.note(Note{Kind: "log", Warn: true, Line: m.Line, Text: m.Text})
+		}
 	}
 	s.hint(code, host)
 	trims := map[string]float64{} // each chain's // CHAIN gain

@@ -3,9 +3,9 @@ package plughost
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
+	"github.com/CurtisD4q/susynth/internal/near"
 	"github.com/CurtisD4q/susynth/internal/plugin"
 )
 
@@ -54,55 +54,11 @@ func notHere(found []plugin.Info, name string, fx bool, effects []string) string
 	if format, rest, ok := strings.Cut(asked, ":"); ok && (key(format) == "clap" || key(format) == "vst3") {
 		asked = strings.TrimSpace(rest)
 	}
-	if near := Nearest(asked, names); near != "" {
-		return fmt.Sprintf("%s (did you mean %s?)", what, near)
+	if meant := near.To(asked, names); meant != "" {
+		return fmt.Sprintf("%s (did you mean %s?)", what, meant)
 	}
 	if fx {
 		return what + " (susynth plugins lists the plug-ins, and susynth modules check NAME a module's effects)"
 	}
 	return what + " (susynth plugins lists the ones there are)"
-}
-
-// Nearest is the one of names that name is most likely a slip for: at most
-// a letter in three wrong, left out, put in or changed with the one beside
-// it. "" when none is that near.
-func Nearest(name string, names []string) string {
-	w := []rune(key(name))
-	names = slices.Clone(names)
-	slices.Sort(names)
-	best, least := "", len(w)/3+1
-	if len(w) < 3 {
-		return ""
-	}
-	for _, n := range names {
-		if d := slips(w, []rune(strings.ToLower(n))); d < least {
-			best, least = n, d
-		}
-	}
-	return best
-}
-
-// slips is how many letters are wrong between a and b: one put in, left out
-// or changed is one, and so are two that have changed places.
-func slips(a, b []rune) int {
-	row := func() []int { return make([]int, len(b)+1) }
-	before, prev, cur := row(), row(), row()
-	for j := range prev {
-		prev[j] = j
-	}
-	for i := 1; i <= len(a); i++ {
-		cur[0] = i
-		for j := 1; j <= len(b); j++ {
-			cost := 1
-			if a[i-1] == b[j-1] {
-				cost = 0
-			}
-			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
-			if i > 1 && j > 1 && a[i-1] == b[j-2] && a[i-2] == b[j-1] {
-				cur[j] = min(cur[j], before[j-2]+1)
-			}
-		}
-		before, prev, cur = prev, cur, before
-	}
-	return prev[len(b)]
 }
