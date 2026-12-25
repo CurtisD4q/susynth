@@ -243,7 +243,7 @@ func (a *App) pollViews() {
 // drawView is a viewer's page drawn at w × h, with its title and keys.
 func (a *App) drawView(v *viewer, w, h int) viewMsg {
 	f := newFrame(w, h+1, a.th.Base) // row 0 is where a pane's title goes
-	snap := a.eng.Snapshot()
+	snap := a.eng.Glance()
 	m := viewMsg{Kind: "frame", W: w, H: h, Title: v.page.title, Theme: a.th.Name}
 	switch v.page.name {
 	case "tracks":
