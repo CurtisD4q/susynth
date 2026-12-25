@@ -76,7 +76,7 @@ Sonic Pi's and whose filters follow SuperCollider's, were here under GPL-3.0. Th
 in the Sonic Pi module, in a repository of its own
 (https://github.com/CurtisD4q/susynth-sonicpi-module), and run in that module's own
 program beside susynth. None of their code is in this repository, or in a copy of susynth
-built from it. susynth's tests fetch that module's source to run with (`internal/fxtest`);
+built from it, but for one filter of our own (below). susynth's tests fetch that module's source to run with (`internal/fxtest`);
 it is not kept here.
 
 Glicol's samples, the ones glicol.org loads, were here with no licence stated for the
@@ -86,10 +86,12 @@ susynth reads when a set asks for a sample. None of them is in this repository, 
 copy of susynth built from it; susynth's tests fetch that module to run with
 (`internal/modtest`).
 
-Two things of the effects' stay, as the program's own. `internal/synth/routing.go` records the
+Three things of the effects' stay, as the program's own. `internal/synth/routing.go` records the
 sound that passes, or stands where a copy of it would be sent elsewhere, and changes no
 sound. `kit/voice/formants.go` is the table of sung vowels' formants the built-in
-singer is made with.
+singer is made with. `internal/synth/biquad.go` is a filter written for susynth, in this
+repository, on 22 December 2026. The same code is in `effects/fxfilter.go` in the Sonic Pi
+module, which is our own too: it is under Apache-2.0 here, and GPL-3.0 there.
 
 **Where the table of formants comes from.** The owner's answer (25 December 2026) is to keep the
 table, with the licence of what it is copied from. That is this one file: the rest of the
