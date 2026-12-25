@@ -67,6 +67,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/CurtisD4q/min-base/safefile"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
@@ -573,7 +574,7 @@ func Keep(name string, b []byte) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(p, b, 0o644); err != nil {
+	if err := safefile.Write(p, b, 0o644); err != nil {
 		return "", err
 	}
 	return Fingerprint(b), nil

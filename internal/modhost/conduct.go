@@ -52,6 +52,17 @@ func saidText(s string) string {
 	return b.String()
 }
 
+// sampleName reports whether s is a name a sample may be fetched under:
+// lower-case letters, digits and _, 31 at most.
+func sampleName(s string) bool {
+	for i, c := range s {
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' && i > 0) {
+			return false
+		}
+	}
+	return s != "" && len(s) <= 31
+}
+
 // readied is a set made ready as a reader gives it, and whether it is one.
 func readied(r *lang.Readied) (lang.Readied, bool) {
 	if r == nil || !r.Made || len(r.State) > maxState || !utf8.ValidString(r.State) {
@@ -340,7 +351,11 @@ func (x expander) Expand(code string, samples []string, seed int64) lang.Expande
 		res.Said = append(res.Said, lang.ExpandSaid{Line: min(max(s.Line, 0), n), Warn: s.Warn, Text: saidText(s.Text)})
 	}
 	for _, w := range g.Wants {
-		if w.Name == "" || plainText(w.Name) != w.Name || plainText(w.URL) != w.URL {
+		// the name is to be a file's, and the address is to be asked for:
+		// neither is taken on the module's word (internal/live holds them
+		// to the same before it uses them)
+		if !sampleName(w.Name) || len(w.URL) > 2048 || plainText(w.URL) != w.URL {
+			res.Said = append(res.Said, lang.ExpandSaid{Line: min(max(w.Line, 0), n), Warn: true, Text: "a sample the set asks for is not fetched: its name, or its address, is not one"})
 			continue
 		}
 		res.Wants = append(res.Wants, lang.ExpandWant{Name: w.Name, URL: w.URL, Line: min(max(w.Line, 0), n)})

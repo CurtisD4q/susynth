@@ -1,6 +1,6 @@
 # Where susynth still speaks Glicol
 
-**518 places in 61 files**, on `main` at `6ecf881` (25 December 2026): 409 are a word, 81 a fact, 28 the program's own.
+**515 places in 62 files**, on `main` at `81ad0ee` with #112 in (25 December 2026): 404 are a word, 81 a fact, 30 the program's own.
 
 A list only. Nothing in the program was changed to make it.
 
@@ -14,14 +14,14 @@ Every place outside `internal/glicol*`, `glicol/`, tests and comments in the cod
 
 | | Places | A word | A fact | The program's own |
 | --- | ---: | ---: | ---: | ---: |
-| The commands | 110 | 88 | 19 | 3 |
+| The commands | 105 | 83 | 19 | 3 |
 | The editor | 68 | 52 | 13 | 3 |
-| The rest of the program | 65 | 40 | 11 | 14 |
+| The rest of the program | 67 | 40 | 11 | 16 |
 | Text the program prints or installs | 275 | 229 | 38 | 8 |
 
 ## Done
 
-The first list, at `e70eace`, had 719 places: 601 a word, 88 a fact, 30 the program's own. 206 of them are no longer found, and 5 are found now that were not then (new text, or text that changed and still holds one of the words).
+The first list, at `e70eace`, had 719 places: 601 a word, 88 a fact, 30 the program's own. 211 of them are no longer found, and 7 are found now that were not then (new text, or text that changed and still holds one of the words).
 
 | What | Pull request | Places taken out | In |
 | --- | --- | ---: | --- |
@@ -30,18 +30,19 @@ The first list, at `e70eace`, had 719 places: 601 a word, 88 a fact, 30 the prog
 | The commands' messages | #103 | 18 | `cmd/susynth/main.go` 18 |
 | The commands' messages | #101 | 13 | `cmd/susynth/balance.go` 4, `cmd/susynth/convert.go` 3, `cmd/susynth/vary.go` 3, `cmd/susynth/soak.go` 1, `cmd/susynth/start.go` 1, `cmd/susynth/warm.go` 1 |
 | The commands' messages | #104 | 10 | `cmd/susynth/find.go` 3, `cmd/susynth/plugcheck.go` 2, `cmd/susynth/shortplugins.go` 2, `cmd/susynth/suggest.go` 2, `cmd/susynth/benchchains.go` 1 |
+| compose and part | #112 | 5 | `cmd/susynth/compose.go` 4, `cmd/susynth/part.go` 1 |
 | What a module's author is told | #96 | 3 | `internal/modules/modules.go` 3 |
 | The program's old name | #98 | 2 | `cmd/susynth/agents.txt` 1, `cmd/susynth/susynth.1` 1 |
 
-The help page (#85) and the Sounds page (#90) were out before the first list was made, so they are not in the table. The five found now that were not then: two lines of `cmd/susynth/nosamples.go` about Glicol's own samples (a fact), and three of `internal/modules/modules.go` that give glicol and .glicol as examples (the program's own). The counts are of places the search no longer finds, not of lines read one by one: a line counts as taken out when the word is no longer written in it.
+The help page (#85) and the Sounds page (#90) were out before the first list was made, so they are not in the table. The seven found now that were not then: two lines of `cmd/susynth/nosamples.go` about Glicol's own samples (a fact); three of `internal/modules/modules.go` that give glicol and .glicol as examples, and two of `internal/chosen/chosen.go`, the switch SUSYNTH_GLICOL and the module's name (the program's own). The counts are of places the search no longer finds, not of lines read one by one: a line counts as taken out when the word is no longer written in it.
 
 ## What is left
 
-409 places are still a word. Where they are, and why each group is still there:
+404 places are still a word. Where they are, and why each group is still there:
 
 | Where | A word | The most | Why they are there |
 | --- | ---: | --- | --- |
-| The commands | 88 | `main.go` 33, `mcp.go` 16, `compose.go` 9, `port.go` 7 | see below |
+| The commands | 83 | `main.go` 33, `mcp.go` 16, `port.go` 7, `plugcheck.go` 6 | see below |
 | The editor | 52 | `controls.go` 9, `app.go` 9, `keymap.go` 8, `openfile.go` 4 | after #97: bare `.glicol`, `chain` and `//` that decide what the program does; the tables of keys and controls (keymap.go, controls.go), which name "the chain panel"; lines said where no set is in reach. The first chat's |
 | The rest of the program | 40 | `live.go` 15, `songpack.go` 9, `soundfile.go` 5, `midi.go` 2 | not asked for yet: the plan (kit/plan), the song model, the engine's and the sequencer's messages |
 | Text the program prints or installs | 229 | `susynth.1` 211, `mixing.txt` 10, `agents.txt` 8 | the man page, `susynth guide agents`, `susynth guide mixing`, the start text and the plan's format: files of prose with Glicol in every example. Not asked for yet |
@@ -52,8 +53,8 @@ The commands, file by file:
 | --- | ---: | --- |
 | `cmd/susynth/main.go` | 33 | the usage text and each flag's help, printed with no set given, so there is no language to ask; and `*.glicol` where check looks in a folder, which decides what the program does |
 | `cmd/susynth/mcp.go` | 16 | what the tools say of themselves to an agent, and `.glicol` in the names of files: no set is given |
-| `cmd/susynth/compose.go` | 9 | the second chat's while #93 to #95 are open: not touched |
-| `cmd/susynth/part.go` | 4 | the second chat's while #93 to #95 are open: not touched |
+| `cmd/susynth/compose.go` | 5 | a flag's help and the usage line (compose is given a plan, not a set), and `.glicol` where it makes or checks the name of the file |
+| `cmd/susynth/part.go` | 3 | a flag's help and the usage line (compose is given a plan, not a set), and `.glicol` where it makes or checks the name of the file |
 | `cmd/susynth/port.go` | 7 | the usage of import and export, and the file endings they go by |
 | `cmd/susynth/bench.go` | 6 | flags and their help |
 | `cmd/susynth/plugcheck.go` | 6 | the small sets plugins check gives the engine to try a plug-in: code, not speech |
@@ -72,9 +73,9 @@ What it cannot see:
 - **Glicol sets the program holds as files** (templates, starter sets, presets, examples): they are sets, not speech, and are not listed.
 - **README.md, AGENTS.md and the docs**: not the program speaking.
 
-Found by the search and left out, since no person is told them: 82 already the language's own words (a {//} placeholder); 15 a web address or device path; 9 test support; 4 a pattern the program matches text with; 1 SFZ's own comment mark; 1 a line of shell.
+Found by the search and left out, since no person is told them: 84 already the language's own words (a {//} placeholder); 15 a web address or device path; 9 test support; 4 a pattern the program matches text with; 1 SFZ's own comment mark; 1 a line of shell.
 
-The line numbers are those of `6ecf881`; a later change moves them.
+The line numbers are those of `81ad0ee`; a later change moves them.
 
 ## The commands
 
@@ -148,20 +149,6 @@ The line numbers are those of `6ecf881`; a later change moves them.
 | 344 | `.glicol` | a word | the ending of the language's files |
 | 366 | `.glicol` | a word | the ending of the language's files |
 
-### `cmd/susynth/compose.go` (9: 9 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 45 | `the set to write (default: the plan's name, .glicol)` | a word | the ending of the language's files |
-| 46 | `write it though one is there, which is kept beside it as NAME.1.glicol` | a word | the ending of the language's files |
-| 51 | `usage: susynth compose [-part NAME] [-o OUT.glicol] [-over] [-json] song.plan` | a word | the ending of the language's files |
-| 65 | `.glicol` | a word | the ending of the language's files |
-| 67 | `.glicol` | a word | the ending of the language's files |
-| 68 | `%s: a set's name ends in .glicol` | a word | the ending of the language's files |
-| 169 | `// %s gain +%g dB` | a word | its comment mark |
-| 174 | `// %s level %s` | a word | its comment mark |
-| 207 | `part %s (chain %s) makes no sound with what the plan gives it: look at its sound and its range` | a word | its word for a part |
-
 ### `cmd/susynth/plugcheck.go` (7: 6 a word, 1 a fact)
 
 | Line | The words | Kind | Which |
@@ -197,6 +184,16 @@ The line numbers are those of `6ecf881`; a later change moves them.
 | 34 | `with -chains, how many cores Glicol plays them on (0: as a set is played here)` | a word | the language's name; its word for a part |
 | 166 | `glicol memory %.1f MB` | a word | the language's name |
 
+### `cmd/susynth/compose.go` (5: 5 a word)
+
+| Line | The words | Kind | Which |
+| ---: | --- | --- | --- |
+| 45 | `the set to write (default: the plan's name, .glicol)` | a word | the ending of the language's files |
+| 46 | `write it though one is there, which is kept beside it as NAME.1.glicol` | a word | the ending of the language's files |
+| 51 | `usage: susynth compose [-part NAME] [-o OUT.glicol] [-over] [-json] song.plan` | a word | the ending of the language's files |
+| 65 | `.glicol` | a word | the ending of the language's files |
+| 67 | `.glicol` | a word | the ending of the language's files |
+
 ### `cmd/susynth/benchchains.go` (4: 1 a word, 3 a fact)
 
 | Line | The words | Kind | Which |
@@ -206,14 +203,13 @@ The line numbers are those of `6ecf881`; a later change moves them.
 | 126 | `susynth: -chain is one chain with N in its name, for each copy's number: -chain 'cN: sin 220 >> mul 0.01'` | a fact | a line of Glicol code |
 | 129 | `-chain` | a word | its word for a part |
 
-### `cmd/susynth/part.go` (4: 4 a word)
+### `cmd/susynth/part.go` (3: 3 a word)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
 | 81 | `.glicol` | a word | the ending of the language's files |
 | 117 | `.glicol` | a word | the ending of the language's files |
 | 117 | `.before.glicol` | a word | the ending of the language's files |
-| 242 | `part %s (chain %s) makes no sound with what the plan gives it: look at its sound and its range` | a word | its word for a part |
 
 ### `cmd/susynth/nosamples.go` (2: 2 a fact)
 
@@ -544,6 +540,13 @@ The line numbers are those of `6ecf881`; a later change moves them.
 | 439 | `it is an instrument: a chain plays it (// lead plays NAME); through is for effects` | a word | its word for a part; its comment mark |
 | 442 | `it is an effect: a chain goes through it (// lead through NAME); plays is for instruments` | a word | its word for a part; its comment mark |
 | 1092 | `plug-in %s keeps crashing and has been stopped; Glicol's own sound plays in its place` | a fact | Glicol's engine, samples, own sound or version |
+
+### `internal/chosen/chosen.go` (2: 2 the program's own)
+
+| Line | The words | Kind | Which |
+| ---: | --- | --- | --- |
+| 43 | `SUSYNTH_GLICOL` | the program's own | the name of the switch that plays Glicol from its module |
+| 57 | `glicol` | the program's own | the Glicol module's name |
 
 ### `internal/live/capture.go` (2: 2 a word)
 
