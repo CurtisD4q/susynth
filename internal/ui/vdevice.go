@@ -318,7 +318,7 @@ func (a *App) recStop() {
 	}
 	edits, take, err := keeper.AddTake(set.Text(), chain, seq, vel, lenSteps)
 	if err != nil {
-		a.say("the take is not written: "+err.Error(), true)
+		a.say("the take is not written: "+withoutPath(err), true)
 		return
 	}
 	r, ok := a.editsOf(set, edits)

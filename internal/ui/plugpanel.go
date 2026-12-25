@@ -86,7 +86,7 @@ func (a *App) setPlugOverride(base string, o plugOverride) {
 		}
 	}
 	if err != nil {
-		a.say("that was not kept for next time: "+err.Error(), true)
+		a.say("that was not kept for next time: "+withoutPath(err), true)
 	}
 }
 
