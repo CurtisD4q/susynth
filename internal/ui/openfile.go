@@ -17,10 +17,6 @@ import (
 // file anywhere: /home/me/songs/groove.glicol, ~/songs/groove, ./groove.
 // Tab completes either.
 
-// maxSetBytes is the largest file ^O reads: far more than any set, and
-// small enough that a wrong path cannot stall the editor.
-const maxSetBytes = 1 << 20
-
 // looksLikePath says whether what was typed is a path, not a set's name.
 func looksLikePath(s string) bool {
 	return strings.ContainsRune(s, '/') || strings.ContainsRune(s, filepath.Separator) ||
@@ -62,7 +58,7 @@ func readSetFile(p string) (string, error) {
 		return "", fmt.Errorf("%s is a folder: name a .glicol file in it (Tab lists them)", shortPath(p))
 	case !st.Mode().IsRegular():
 		return "", fmt.Errorf("%s is not a file", shortPath(p))
-	case st.Size() > maxSetBytes:
+	case st.Size() > paths.MaxSet:
 		return "", fmt.Errorf("%s is %d MB: too big to be a set", shortPath(p), st.Size()>>20)
 	}
 	b, err := os.ReadFile(p)

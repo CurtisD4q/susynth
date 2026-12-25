@@ -25,7 +25,7 @@ func rollCmd(args []string) int {
 		return 2
 	}
 	path := paths.Expand(fl.Arg(0))
-	b, err := os.ReadFile(path)
+	b, err := paths.ReadSet(path)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth roll:", err)
 		return 1

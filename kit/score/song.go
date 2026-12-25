@@ -100,6 +100,17 @@ var (
 // MostBars is the longest song a Doc is read or written with.
 const MostBars = 4096
 
+// MostNotes is the most notes a song is read with, and MostParts the most
+// parts: a part of a MIDI file is each track's and channel's.
+const (
+	MostNotes = 500_000
+	MostParts = 1024
+)
+
+// mostRules is how many times the lines of a Doc may be gone through for
+// its parts in its sections, lines and all.
+const mostRules = 1 << 29
+
 // ReadDoc reads a .score file. It is from anywhere, so a line it does not
 // know is an error with its number.
 func ReadDoc(text string) (Doc, error) {
@@ -230,6 +241,10 @@ func (d Doc) Song() (Song, error) {
 	if total > MostBars {
 		return out, fmt.Errorf("it is %d bars long; %d at most", total, MostBars)
 	}
+	if len(secs)*len(d.Parts)*len(d.Lines) > mostRules {
+		return out, fmt.Errorf("it has more lines, parts and sections than any song: %d, %d and %d", len(d.Lines), len(d.Parts), len(secs))
+	}
+	notes := 0
 	for _, p := range d.Parts {
 		sp := SongPart{Name: p.Name, Program: p.Program}
 		if p.Drum > 0 {
@@ -237,17 +252,21 @@ func (d Doc) Song() (Song, error) {
 		}
 		at := 0.0
 		for _, s := range secs {
-			long := float64(s.Bars) * bar
+			long, had := float64(s.Bars)*bar, len(sp.Notes)
 			if s.All || slices.Contains(s.Parts, p.Name) {
 				own := Part{Beats: bar}
 				play, err := sc.Play(p.Name, own, s.Name, d.BPM)
-				if err == nil && play.Beats > 0 {
+				if err == nil && play.Beats > 0 && len(play.Notes) > 0 {
+					if float64(notes)+float64(len(play.Notes))*math.Floor(long/play.Beats) > MostNotes {
+						return out, fmt.Errorf("it has more than %d notes", MostNotes)
+					}
 					for _, n := range play.Over(long).Notes {
 						n.At += at
 						sp.Notes = append(sp.Notes, n)
 					}
 				}
 			}
+			notes += len(sp.Notes) - had
 			at += long
 		}
 		out.Parts = append(out.Parts, sp)

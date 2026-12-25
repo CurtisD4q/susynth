@@ -304,10 +304,12 @@ func (a *App) loadInitial(o Options, first bool) {
 	text := a.firstSet()
 	switch {
 	case o.File != "":
-		if b, err := os.ReadFile(paths.Expand(o.File)); err == nil {
+		if b, err := paths.ReadSet(paths.Expand(o.File)); err == nil {
 			text = string(b)
 			a.setName = strings.TrimSuffix(filepath.Base(o.File), ".glicol")
 			a.setFile = paths.Expand(o.File)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			a.say(clean.Line(err.Error()), true)
 		} else {
 			a.setName = strings.TrimSuffix(filepath.Base(o.File), ".glicol")
 		}
@@ -316,7 +318,7 @@ func (a *App) loadInitial(o Options, first bool) {
 		// written: only read a set that is inside the sets folder.
 		if p := filepath.Join(paths.SetsDir(), a.cfg.Set+".glicol"); !values.Within(paths.SetsDir(), p) {
 			a.say("not loading "+clean.Line(a.cfg.Set)+": it is outside the sets folder", true)
-		} else if b, err := os.ReadFile(p); err == nil {
+		} else if b, err := paths.ReadSet(p); err == nil {
 			text, a.setName, a.setFile = string(b), a.cfg.Set, p
 		}
 	}
