@@ -195,6 +195,6 @@ func midiJSON(sets []string) int {
 		rep.Bindings = append(rep.Bindings, b)
 	}
 	out, _ := json.MarshalIndent(rep, "", "  ")
-	fmt.Fprintln(stdout, string(out))
+	fmt.Fprintln(jsonOut, string(out))
 	return 0
 }

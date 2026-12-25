@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"unicode/utf8"
 
@@ -11,12 +12,41 @@ import (
 // What the commands say goes out through stdout and stderr, not os.Stdout
 // and os.Stderr: they say names and lines of sets, which may be anybody's,
 // and a terminal does what some characters tell it. Those are left out.
-// What is for a program to read (JSON, a file written to standard output)
-// goes to os.Stdout as it is.
+// What is for a program to read goes to os.Stdout: a file as it is, and JSON
+// by jsonOut, which writes those characters as \u and their number. That
+// says the same to a program, and nothing to a terminal.
 var (
-	stdout = plain{func() *os.File { return os.Stdout }}
-	stderr = plain{func() *os.File { return os.Stderr }}
+	stdout  = plain{func() *os.File { return os.Stdout }}
+	stderr  = plain{func() *os.File { return os.Stderr }}
+	jsonOut = plainJSON{func() *os.File { return os.Stdout }}
 )
+
+type plainJSON struct{ to func() *os.File }
+
+// Write takes whole characters: JSON is written at once.
+func (p plainJSON) Write(b []byte) (int, error) {
+	if _, err := p.to().Write(escapeJSON(b)); err != nil {
+		return 0, err
+	}
+	return len(b), nil
+}
+
+// escapeJSON is JSON with what steers a terminal written as numbers. Such a
+// character is only ever inside a string there.
+func escapeJSON(b []byte) []byte {
+	if !bytes.ContainsFunc(b, steers) {
+		return b
+	}
+	out := make([]byte, 0, len(b)+16)
+	for _, r := range string(b) {
+		if steers(r) && r <= 0xffff {
+			out = fmt.Appendf(out, "\\u%04x", r)
+		} else {
+			out = utf8.AppendRune(out, r)
+		}
+	}
+	return out
+}
 
 type plain struct{ to func() *os.File }
 
