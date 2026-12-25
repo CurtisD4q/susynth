@@ -641,7 +641,7 @@ func check(args []string) int {
 	}
 	if *asJSON {
 		b, _ := json.MarshalIndent(found, "", "  ")
-		fmt.Println(string(b))
+		fmt.Fprintln(jsonOut, string(b))
 		if plays < len(sets) {
 			return 1
 		}
@@ -1226,7 +1226,7 @@ func listPlugins(args []string) int {
 				Controls []plugin.Param  `json:"controls"`
 				Presets  []plugin.Preset `json:"presets"`
 			}{info.Name, info.Vendor, info.Format, info.Kind == plugin.Effect, ps, presets}, "", "  ")
-			fmt.Println(string(b))
+			fmt.Fprintln(jsonOut, string(b))
 			return 0
 		}
 		fmt.Fprintf(stdout, "%s (%s, %s) has %d controls; the Plug-ins page sets them, and a learnt MIDI knob\n", info.Name, info.Vendor, info.Format, len(ps))
@@ -1259,7 +1259,7 @@ func listPlugins(args []string) int {
 	}
 	if asJSON {
 		b, _ := json.MarshalIndent(found, "", "  ")
-		fmt.Println(string(b))
+		fmt.Fprintln(jsonOut, string(b))
 		return 0
 	}
 	for _, i := range found {

@@ -1,9 +1,12 @@
 package paths
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // A folder the program made under the name it had before is moved to its
@@ -76,5 +79,34 @@ func TestReadSet(t *testing.T) {
 	}
 	if _, err := ReadSet(p + "x"); !os.IsNotExist(err) {
 		t.Errorf("one that is not there: %v", err)
+	}
+}
+
+// A pipe under a file's name is refused, and not waited for; the shell's own
+// are read.
+func TestASetThatIsAPipe(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "set.glicol")
+	if err := syscall.Mkfifo(p, 0o600); err != nil {
+		t.Skip(err)
+	}
+	done := make(chan error, 1)
+	go func() { _, err := ReadSet(p); done <- err }()
+	select {
+	case err := <-done:
+		if err == nil || err.Error() != "set.glicol is not a file" {
+			t.Errorf("%v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("it is waited for")
+	}
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	fmt.Fprint(w, "o: sin 440")
+	w.Close()
+	if b, err := ReadSet(fmt.Sprintf("/dev/fd/%d", r.Fd())); err != nil || string(b) != "o: sin 440" {
+		t.Errorf("the shell's pipe: %q, %v", b, err)
 	}
 }

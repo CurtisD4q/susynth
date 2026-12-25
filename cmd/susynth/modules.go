@@ -210,7 +210,7 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 	if len(args) == 1 {
 		return 0
 	}
-	b, err := os.ReadFile(args[1])
+	b, err := paths.ReadSet(args[1])
 	if err != nil {
 		fmt.Fprintf(errw, "susynth: %v\n", err)
 		return 1
