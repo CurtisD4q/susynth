@@ -50,10 +50,9 @@ who made it.
 
 ## Licence
 
-GPL-3.0. Sonic Pi's main code and most of its synth designs are MIT (its web version is
-AGPL-3.0, and a few of its designs are GPL-3.0). But Sonic
-Pi makes its sound with SuperCollider, which is GPL-3.0, and the filters here follow
-SuperCollider's closely.
+GPL-3.0. Sonic Pi as a whole is under AGPL-3.0 or later, and its parts are under licences of
+their own; the module's `THIRD-PARTY.md` says what was taken from where. Sonic Pi makes its
+sound with SuperCollider, which is GPL-3.0, and the filters here follow SuperCollider's closely.
 
 ## Not checked
 
