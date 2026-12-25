@@ -11,7 +11,8 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
+	"github.com/CurtisD4q/susynth/kit/lang"
 	songplan "github.com/CurtisD4q/susynth/kit/plan"
 	"github.com/CurtisD4q/susynth/kit/score"
 )
@@ -24,48 +25,56 @@ func heardAsPlanned(t *testing.T, text string, grown bool) {
 	if songplan.Failed(problems) {
 		t.Fatalf("%v\n%s", problems, text)
 	}
-	code, parts, err := glicol.FromPlan(p)
+	writer, ok := lang.As[lang.SetWriter](glicoltest.Lang())
+	if !ok {
+		t.Fatal("Glicol writes no sets")
+	}
+	code, of, err := writer.FromPlan(text)
 	if err != nil {
 		t.Fatalf("%v\n%s", err, text)
 	}
-	if ms := glicol.Mistakes(code); len(ms) > 0 {
+	if ms := glicoltest.Mistakes(code); len(ms) > 0 {
 		t.Fatalf("%v\n%s", ms, code)
 	}
-	again, _, _ := glicol.FromPlan(p)
+	parts := map[string]string{} // the part of the plan each chain plays
+	for _, x := range of {
+		parts[x.Part] = x.Of
+	}
+	again, _, _ := writer.FromPlan(text)
 	if again != code {
 		t.Fatal("the same plan made two sets")
 	}
 	if grown { // the same song, a part at a time and in another order
 		code = ""
 		for i := len(p.Parts) - 1; i >= 0; i-- {
-			var one map[string]*songplan.Part
-			if code, one, err = glicol.AddPart(code, p, p.Parts[i].Name, false); err != nil {
+			var one []lang.PartOf
+			if code, one, err = writer.AddPart(code, text, p.Parts[i].Name, false); err != nil {
 				t.Fatalf("%s: %v\n%s", p.Parts[i].Name, err, code)
 			}
-			for n := range one {
-				if parts[n] == nil {
-					t.Fatalf("a chain %s, which the whole set has not", n)
+			for _, x := range one {
+				if parts[x.Part] == "" {
+					t.Fatalf("a chain %s, which the whole set has not", x.Part)
 				}
 			}
 		}
 		var was, is []string
-		for _, x := range glicol.SongOf(again).Sections {
+		for _, x := range glicoltest.Set(again).Song.Sections {
 			was = append(was, x.Name)
 		}
-		for _, x := range glicol.SongOf(code).Sections {
+		for _, x := range glicoltest.Set(code).Song.Sections {
 			is = append(is, x.Name)
 		}
 		if strings.Join(was, " ") != strings.Join(is, " ") {
 			t.Fatalf("grown, the sections are %v, and %v whole", is, was)
 		}
 		// one of them written again, over itself
-		if _, _, err := glicol.AddPart(code, p, p.Parts[0].Name, false); err == nil {
+		if _, _, err := writer.AddPart(code, text, p.Parts[0].Name, false); err == nil {
 			t.Fatal("a part is written over unasked")
 		}
-		if code, _, err = glicol.AddPart(code, p, p.Parts[0].Name, true); err != nil {
+		if code, _, err = writer.AddPart(code, text, p.Parts[0].Name, true); err != nil {
 			t.Fatal(err)
 		}
-		if ms := glicol.Mistakes(code); len(ms) > 0 {
+		if ms := glicoltest.Mistakes(code); len(ms) > 0 {
 			t.Fatalf("%v\n%s", ms, code)
 		}
 	}
@@ -109,7 +118,7 @@ func heardAsPlanned(t *testing.T, text string, grown bool) {
 		if lv == 0 {
 			lv = 1
 		}
-		have[parts[n.Chain].Name] = append(have[parts[n.Chain].Name], note{int(math.Round(float64(n.At) / engine.SampleRate * p.BPM / 60 * 100)), int(math.Round(n.Note)), int(math.Round(lv * 100))})
+		have[parts[n.Chain]] = append(have[parts[n.Chain]], note{int(math.Round(float64(n.At) / engine.SampleRate * p.BPM / 60 * 100)), int(math.Round(n.Note)), int(math.Round(lv * 100))})
 	}
 	for part := range want {
 		a, b := want[part], have[part]

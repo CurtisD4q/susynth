@@ -5,18 +5,18 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // What a set says of one note (how hard, how long) goes with that note
 // wherever its notes go; a note it says nothing of is as it always was.
 func TestWhatTheSetSaysOfANoteGoesWithIt(t *testing.T) {
 	const bar = 2 * engine.SampleRate // 120 bpm
-	f := &feed{sentBPM: 120, anchors: map[string]int64{"lead": 0}, steps: map[string]glicol.Steps{
-		"lead": {Speed: 1, Name: glicol.Span{Line: 1, From: 0, To: 4, Text: "lead"}, Steps: []glicol.Step{
-			{At: 0, Note: 60, Span: glicol.Span{Line: 1, From: 10, To: 12, Text: "60"}},
-			{At: 0.25, Note: 62, Span: glicol.Span{Line: 1, From: 13, To: 15, Text: "62"}, Level: 0.5},
-			{At: 0.5, Note: 64, Span: glicol.Span{Line: 1, From: 16, To: 18, Text: "64"}, Level: 0.9, Beats: 2},
+	f := &feed{sentBPM: 120, anchors: map[string]int64{"lead": 0}, steps: map[string]lang.Steps{
+		"lead": {Speed: 1, Name: lang.Span{Line: 1, From: 0, To: 4, Text: "lead"}, Steps: []lang.Step{
+			{At: 0, Note: 60, Span: lang.Span{Line: 1, From: 10, To: 12, Text: "60"}},
+			{At: 0.25, Note: 62, Span: lang.Span{Line: 1, From: 13, To: 15, Text: "62"}, Level: 0.5},
+			{At: 0.5, Note: 64, Span: lang.Span{Line: 1, From: 16, To: 18, Text: "64"}, Level: 0.9, Beats: 2},
 		}},
 	}}
 	for _, c := range []struct {
