@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	cm "github.com/CurtisD4q/min-contracts/media"
@@ -95,9 +96,37 @@ func prepareLoaded(s *Sample) (*Sample, error) {
 	return s, nil
 }
 
+var errTooBig = errors.New("the file is too big")
+
+// openRegular opens a file to be read, and nothing that is not a file.
+func openRegular(path string) (*os.File, error) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a file", filepath.Base(path))
+	}
+	return os.Open(path)
+}
+
+// readRegular reads a whole file of at most limit bytes (else errTooBig).
+func readRegular(path string, limit int64) ([]byte, error) {
+	f, err := openRegular(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err == nil && int64(len(b)) > limit {
+		err = errTooBig
+	}
+	return b, err
+}
+
 // readAudio reads and prepares a sound file.
 func readAudio(path string) (*Sample, error) {
-	f, err := os.Open(path)
+	f, err := openRegular(path)
 	if err != nil {
 		return nil, err
 	}
