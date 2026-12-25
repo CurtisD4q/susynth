@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/binary"
 	"io"
+	"math"
 	"os"
 
 	"github.com/CurtisD4q/susynth/internal/pcm"
@@ -56,10 +57,16 @@ func NewWavWriter(path string, sr int) (*WavWriter, error) {
 }
 
 func (w *WavWriter) header() []byte {
-	data := uint32(w.frames * wavBytesPerFrame)
+	// A WAV's header has room for 4 GB: about 4 hours 8 minutes. A longer
+	// one gives the largest number there is, which other programs take as
+	// "to the end of the file" (ffmpeg), or play as far as it reaches.
+	data, all := uint32(math.MaxUint32), uint32(math.MaxUint32)
+	if n := w.frames * wavBytesPerFrame; n <= math.MaxUint32-(wavHeader-8) {
+		data, all = uint32(n), uint32(n)+wavHeader-8
+	}
 	h := make([]byte, wavHeader)
 	copy(h[0:], "RIFF")
-	binary.LittleEndian.PutUint32(h[4:], 36+data)
+	binary.LittleEndian.PutUint32(h[4:], all)
 	copy(h[8:], "WAVEfmt ")
 	binary.LittleEndian.PutUint32(h[16:], 16)
 	binary.LittleEndian.PutUint16(h[20:], 1) // PCM
