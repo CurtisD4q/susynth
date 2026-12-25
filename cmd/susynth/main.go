@@ -229,7 +229,7 @@ func main() {
 	// and the samples they bring, read when a set first asks for one
 	synth.AddSampleSet(moduleSamples)
 	live.NoModules = func() bool { return len(modules.Named(modulesDir())) == 0 }
-	live.EffectNotes = moduleEffects.Notes
+	live.EffectNotes = func() []string { return append(chosen.Notes(), moduleEffects.Notes()...) }
 	live.BrokenEffects = moduleEffects.Broken
 	songmodel.EffectNames = sync.OnceValue(engine.EffectNames) // asked at every key: found once
 	// the sites the person has said sets may fetch samples from

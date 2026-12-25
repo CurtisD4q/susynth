@@ -15,8 +15,8 @@ import (
 var NoModules func() bool
 
 // EffectNotes, where the program sets it, gives what has been said of the
-// modules' effects since it was last asked: a helper that stopped, one
-// that was started again. The sequencer passes each on as a warning.
+// modules it plays with since it was last asked: a helper that stopped, one
+// that was started again, a module that was replaced while it is used. The sequencer passes each on as a warning.
 var EffectNotes func() []string
 
 // BrokenEffects, where the program sets it, gives why each added effects
