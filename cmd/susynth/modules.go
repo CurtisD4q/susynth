@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/fxhost"
@@ -49,13 +51,19 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 		if len(rest) != 1 {
 			break
 		}
-		m, err := modules.Add(dir, rest[0], replace)
+		// Ctrl+C stops it with nothing half done, and nothing left behind
+		ctx, done := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		m, err := modules.AddContext(ctx, dir, rest[0], replace)
+		done()
 		switch {
 		case errors.Is(err, modules.ErrExists):
 			fmt.Fprintf(errw, "susynth: you have a module called %s already: modules add -replace %s puts this one in its place\n", m.Name, rest[0])
 			return 1
+		case errors.Is(err, context.Canceled):
+			fmt.Fprintf(errw, "susynth: stopped: %s is not added%s\n", rest[0], stays(dir, m.Name))
+			return 1
 		case err != nil:
-			fmt.Fprintf(errw, "susynth: %s is not added: %v\n", rest[0], err)
+			fmt.Fprintf(errw, "susynth: %s is not added: %v%s\n", rest[0], err, stays(dir, m.Name))
 			return 1
 		}
 		fmt.Fprintf(out, "added %s %s (%s) to %s\n", m.Name, m.Version, whatOf(m.Manifest), m.Dir)
@@ -83,6 +91,25 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 	}
 	fmt.Fprintln(errw, "usage: susynth modules | modules add [-replace] FOLDER | modules check NAME [SET] | modules remove NAME | modules folder")
 	return 2
+}
+
+// stays says that the module of that name the person had is still there,
+// when one was to take its place and did not; nothing if there is none.
+func stays(dir, name string) string {
+	for _, f := range modules.Named(dir) {
+		if f.Name == name && f.Err == nil {
+			return fmt.Sprintf("; the %s %s you have is as it was", f.Name, f.Version)
+		}
+	}
+	return ""
+}
+
+// tidyModules mends what adding a module left when it was killed, and says
+// so where it put a module back.
+func tidyModules(errw io.Writer) {
+	for _, name := range modules.Tidy(modulesDir()) {
+		fmt.Fprintf(errw, "susynth: replacing %s was stopped part-way: the %s you had is back, and the new one was not added\n", name, name)
+	}
 }
 
 // whatOf is what a module is of, in a word or two: a language's file
