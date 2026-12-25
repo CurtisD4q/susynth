@@ -26,7 +26,7 @@ type suggestion struct {
 
 var suggestions = []suggestion{
 	{"Surge XT", "instrument", "a big hybrid synth: pads, leads, basses, 3000 presets by name", "surge-xt-clap", "", "the .deb from github.com/surge-synthesizer/releases-xt", true, "surge xt"},
-	{"Dexed", "instrument", "a Yamaha DX7 (FM): electric pianos, bells, basses; its 32 cartridge sounds are presets in its VST3 build: // keys plays vst3:Dexed preset LAURIE", "dexed-vst3 dexed-clap", "", "dexed-VERSION-lnx.zip from github.com/asb2m10/dexed/releases", true, "dexed"},
+	{"Dexed", "instrument", "a Yamaha DX7 (FM): electric pianos, bells, basses; its 32 cartridge sounds are presets in its VST3 build: {//} keys plays vst3:Dexed preset LAURIE", "dexed-vst3 dexed-clap", "", "dexed-VERSION-lnx.zip from github.com/asb2m10/dexed/releases", true, "dexed"},
 	{"Nekobi and Kars", "instrument", "a TB-303 bass and a plucked string, in the DISTRHO set", "dpf-plugins-clap", "dpf-plugins-clap", "", true, "nekobi"},
 	{"Odin 2", "instrument", "a 24-voice synth with modulation and effects", "odin2-synthesizer-clap", "", "thewavewarden.com/odin2", false, "odin"},
 	{"OB-Xf", "instrument", "an Oberheim OB-X style analog polysynth", "ob-xf-clap", "", "github.com/surge-synthesizer/OB-Xf (its .deb)", false, "ob-xf"},
@@ -95,7 +95,7 @@ func suggestPlugins() int {
 			if !sg.Tried {
 				tried = "not yet tried here: plugins check says how it does"
 			}
-			fmt.Printf("%s %-24s %s (%s)\n", mark, sg.Name, sg.About, tried)
+			fmt.Printf("%s %-24s %s (%s)\n", mark, sg.Name, inWords(sg.About), tried)
 			var where []string
 			if sg.Pacman != "" {
 				where = append(where, "Arch: "+sg.Pacman)
@@ -117,7 +117,7 @@ func suggestPlugins() int {
 			}
 		}
 	}
-	fmt.Println("\n✓ is installed. Each name is a copy of its own: two chains can play Surge XT and Surge XT#2.")
+	fmt.Println(inWords("\n✓ is installed. Each name is a copy of its own: two {parts} can play Surge XT and Surge XT#2."))
 	if len(missing) > 0 {
 		cmd := "sudo pacman -S --needed "
 		if fam == "debian" {

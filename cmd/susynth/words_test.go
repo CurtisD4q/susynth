@@ -12,11 +12,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CurtisD4q/susynth/internal/plugin"
 	"github.com/CurtisD4q/susynth/kit/lang/langtest"
 )
 
 // commandLines are the lines the commands say through inWords, as they
-// are written: every text in quotes given to it in this package.
+// are written: every text in quotes given to it in this package, and the
+// suggestions' lines, which are given to it as they are printed.
 func commandLines(t *testing.T) []string {
 	t.Helper()
 	files, err := filepath.Glob("*.go")
@@ -50,6 +52,9 @@ func commandLines(t *testing.T) []string {
 			}
 			return true
 		})
+	}
+	for _, sg := range suggestions {
+		out = append(out, sg.About)
 	}
 	if len(out) < 10 {
 		t.Fatalf("only %d lines found: has inWords another name now?", len(out))
@@ -113,5 +118,27 @@ func TestCommandsSayNoneOfGlicolsWordsToAnotherLanguage(t *testing.T) {
 		if strings.ContainsAny(said, "{}") || strings.Contains(said, "[[") {
 			t.Errorf("a placeholder is left in what taps is told: %q", said)
 		}
+	}
+	// and as two commands print them: a plug-in's lines, and the sounds
+	// susynth find knows
+	short := shortPlugin(plugin.Info{Name: "Kars", Kind: plugin.Instrument}, nil, nil, "")
+	if !strings.Contains(short, "# NAME plays Kars") || glicolsWords.MatchString(short) {
+		t.Errorf("a plug-in's lines for taps:\n%s", short)
+	}
+	sounds := everySound()
+	if len(sounds) == 0 {
+		t.Fatal("susynth find knows no sounds")
+	}
+	said := 0
+	for _, s := range sounds {
+		if strings.HasPrefix(s.Set, "# NAME plays") {
+			said++
+		}
+		if strings.Contains(s.Set, "//") {
+			t.Errorf("%s is written for taps as %q", s.Name, s.Set)
+		}
+	}
+	if said == 0 {
+		t.Error("no sound is written for taps as a comment of its own")
 	}
 }
