@@ -673,15 +673,16 @@ func (e *Engine) RecordingFailed() error {
 	return err
 }
 
-// StopRecording finalises the WAV and returns the recorded duration.
+// StopRecording finalises the WAV and returns the recorded duration: with
+// an error, how much of it was kept.
 func (e *Engine) StopRecording() (time.Duration, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.rec == nil {
 		return 0, nil
 	}
-	d := time.Duration(e.rec.Frames()) * time.Second / SampleRate
 	err := e.rec.Close()
+	d := time.Duration(e.rec.Frames()) * time.Second / SampleRate
 	e.rec = nil
 	return d, err
 }

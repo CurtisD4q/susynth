@@ -819,6 +819,11 @@ func (a *App) altKey(k key) {
 	case k.r == 't':
 		a.th = nextTheme(a.th)
 		a.usePalette()
+		a.cfg.Theme = a.th.Name
+		if err := a.cfg.Save(); err != nil {
+			a.say("theme: "+a.th.Name+", but it could not be saved: "+err.Error(), true)
+			return
+		}
 		a.say("theme: "+a.th.Name, false)
 	case k.r == 'a':
 		a.cycleAudio()
@@ -982,7 +987,7 @@ func (a *App) pollSeq() {
 		a.waitToast = false
 	}
 	if err := a.eng.RecordingFailed(); err != nil {
-		a.say("the recording stopped: "+err.Error()+" — what was recorded until then is in "+a.recFile, true)
+		a.say(a.recordingStopped(err), true)
 	}
 	sawErr := false
 	for _, n := range a.seq.Notes() {
@@ -1335,11 +1340,20 @@ func (a *App) listSets() string {
 	return strings.Join(names, "  ")
 }
 
+// recordingStopped says why a recording ended before it was asked to, and
+// where what it kept is, if it kept any.
+func (a *App) recordingStopped(err error) string {
+	if _, gone := os.Stat(a.recFile); gone != nil {
+		return "the recording stopped: " + err.Error() + " — nothing was recorded"
+	}
+	return "the recording stopped: " + err.Error() + " — what was recorded until then is in " + a.recFile
+}
+
 func (a *App) toggleRecord() {
 	if a.eng.Snapshot().Recording {
 		d, err := a.eng.StopRecording()
 		if err != nil {
-			a.say("recording failed: "+err.Error(), true)
+			a.say(a.recordingStopped(err), true)
 			return
 		}
 		a.say(fmt.Sprintf("saved %s (%.0fs)", a.recFile, d.Seconds()), false)
