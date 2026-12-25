@@ -132,6 +132,10 @@ to start does: it deletes the unfinished copy, and if the old module had been mo
 the new one was not in its place yet, it puts the old one back and says so. One susynth adds or
 removes a module at a time; another waits for it, for a minute at most.
 
+A susynth that is open goes on with the module it began with when another takes its place, or it
+is removed: the sound does not stop. It says so once, and what to do to hear the new one: close
+susynth and open it again.
+
 A module whose folder in the modules folder has another name than the module does is listed
 as wrong, and is not used.
 
