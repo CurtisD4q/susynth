@@ -1,13 +1,23 @@
 package ui
 
 import (
-	"github.com/CurtisD4q/susynth/kit/songmodel"
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 	"github.com/CurtisD4q/susynth/internal/live"
 )
+
+// glicolCatalog is what Glicol shows a person who has written nothing yet.
+func glicolCatalog(t *testing.T) lang.Catalog {
+	t.Helper()
+	c, ok := lang.As[lang.Catalog](glicoltest.Lang())
+	if !ok || len(c.Sounds()) == 0 {
+		t.Fatal("Glicol shows no sounds")
+	}
+	return c
+}
 
 // Every example on the Sounds page is Glicol that plays, and makes sound.
 func TestEverySoundsExamplePlays(t *testing.T) {
@@ -17,7 +27,7 @@ func TestEverySoundsExamplePlays(t *testing.T) {
 	cache := t.TempDir()
 	type shown = struct{ group, name, desc, example string }
 	var glicolNodes []shown
-	for _, n := range glicol.Lang.(songmodel.Catalog).Sounds() {
+	for _, n := range glicolCatalog(t).Sounds() {
 		glicolNodes = append(glicolNodes, shown{n.Group, n.Name, n.Desc, n.Example})
 	}
 	examples := append([]shown(nil), glicolNodes...)
@@ -66,12 +76,16 @@ func TestEverySoundsExamplePlays(t *testing.T) {
 // Every built-in effect a comment can name is on the Sounds page.
 func TestEveryEffectIsOnTheSoundsPage(t *testing.T) {
 	on := map[string]bool{}
-	for _, n := range glicol.Lang.(songmodel.Catalog).Sounds() {
+	for _, n := range glicolCatalog(t).Sounds() {
 		if n.Group == "Built-in effects" {
 			on[n.Name] = true
 		}
 	}
-	for _, fx := range glicol.FXNames() {
+	namer, ok := lang.As[lang.FXNamer](glicoltest.Lang())
+	if !ok || len(namer.FXNames()) == 0 {
+		t.Fatal("Glicol names no effects")
+	}
+	for _, fx := range namer.FXNames() {
 		if !on[fx] {
 			t.Errorf("%s is not on the Sounds page", fx)
 		}

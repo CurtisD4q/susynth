@@ -58,6 +58,8 @@ jobs:
 
   program:
     runs-on: ubuntu-24.04
+    env:
+      SUSYNTH_GLICOL: module # Glicol is the added module's, as it is to be for everyone
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -72,6 +74,21 @@ jobs:
           make build
           mkdir -p "$HOME/bin" && cp susynth susynth-plughost "$HOME/bin/"
           echo "$HOME/bin" >> "$GITHUB_PATH"
+      # as a person adds them, at the commits the tests are run with
+      - name: Without a language it says what to add; then the two modules
+        run: |
+          set -eux
+          ! susynth check examples/first.glicol 2> none.txt; grep -q 'has no language yet' none.txt
+          pinned() { grep -A2 "$1\"" internal/modtest/modtest.go | grep -o '[0-9a-f]\{40\}'; }
+          for m in susynth-glicol-module susynth-sonicpi-module; do
+            git clone -q "https://github.com/CurtisD4q/$m" "$RUNNER_TEMP/$m"
+            git -C "$RUNNER_TEMP/$m" checkout -q "$(pinned "$m")"
+          done
+          (cd "$RUNNER_TEMP/susynth-sonicpi-module" && ./build.sh)
+          susynth modules add "$RUNNER_TEMP/susynth-glicol-module"
+          susynth modules add "$RUNNER_TEMP/susynth-sonicpi-module/dist/sonicpi"
+          susynth modules
+          susynth check examples/first.glicol
       - name: Sets
         run: |
           mkdir -p "$RUNNER_TEMP/sets" && cd "$RUNNER_TEMP/sets"

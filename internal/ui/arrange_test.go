@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 )
 
 const songSet = "// a song\n// bpm 120\n// section intro 4 bars: drums pad\n// section verse 8 bars: drums pad bass\n// section chorus 8 bars: all\n// chorus tempo 132\n\ndrums: seq 60 60 60 60 >> bd 0.2\npad: seq 60 _ 64 _ >> sawsynth 0.3 0.5 >> mul 0.1\nbass: seq 36 _ 36 _ >> sawsynth 0.01 0.2\n"
@@ -108,7 +108,7 @@ func TestAltATheArrangementWritesTheSectionLines(t *testing.T) {
 	hit(a, kEnter)
 	typeIn(a, "+1.5 dB")
 	has("level typed", "// intro level +1.5 dB")
-	if ms := glicol.Mistakes(a.ed.Text()); len(ms) != 0 {
+	if ms := glicoltest.Mistakes(a.ed.Text()); len(ms) != 0 {
 		t.Fatalf("mistakes: %+v", ms)
 	}
 	// a new section after the verse, renamed, moved first; then deleted
@@ -171,7 +171,7 @@ func TestAltATheArrangementWritesTheSectionLines(t *testing.T) {
 
 func sectionsOf(a *App) string {
 	var names []string
-	for _, s := range glicol.Parse(a.ed.Text()).Song.Sections {
+	for _, s := range glicoltest.Set(a.ed.Text()).Song.Sections {
 		names = append(names, s.Name)
 	}
 	return strings.Join(names, " ")
@@ -287,7 +287,7 @@ func TestAltWTheAutomationEditorWritesTheMoves(t *testing.T) {
 	if a.ed.Text() != before {
 		t.Error("a point that cannot be was written")
 	}
-	if ms := glicol.Mistakes(a.ed.Text()); len(ms) != 0 {
+	if ms := glicoltest.Mistakes(a.ed.Text()); len(ms) != 0 {
 		t.Errorf("mistakes: %+v", ms)
 	}
 }

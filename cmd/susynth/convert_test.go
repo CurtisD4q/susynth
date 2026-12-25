@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/config"
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
@@ -73,9 +73,10 @@ func TestConvertCopiesTheWiring(t *testing.T) {
 	}
 	// with the set's lines taken out, the sound file's are what is heard
 	bare := "// bpm 120\n// lead plays Kars\nlead: seq 60 >> sawsynth 0.01 0.1\ndrums: seq 60 >> bd 0.1\n"
-	heard := glicol.Parse(sf.Merge(bare, "//"))
-	if len(heard.MidiMaps) != 5 || len(heard.MidiPlays) != 1 || len(heard.Mistakes) != 0 {
-		t.Errorf("heard from the sound file alone: %+v %+v %v", heard.MidiMaps, heard.MidiPlays, heard.Mistakes)
+	merged := sf.Merge(bare, "//")
+	heard, wrong := glicoltest.Set(merged), glicoltest.Lang().Read(merged).Mistakes
+	if len(heard.MidiMaps) != 5 || len(heard.MidiPlays) != 1 || len(wrong) != 0 {
+		t.Errorf("heard from the sound file alone: %+v %+v %v", heard.MidiMaps, heard.MidiPlays, wrong)
 	}
 	// again: nothing to add, and the file is not written over
 	if got := convert([]string{set}); got != 1 {

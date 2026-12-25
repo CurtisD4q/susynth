@@ -8,7 +8,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/audio"
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 )
 
 // Alt+K shows the virtual MIDI device, and its keys write the set's
@@ -108,7 +108,7 @@ func TestAltKTheMidiDeviceWritesTheMidiLines(t *testing.T) {
 	if strings.Contains(a.ed.Text(), "cc 20") {
 		t.Errorf("the fader still moves something:\n%s", a.ed.Text())
 	}
-	if ms := glicol.Mistakes(a.ed.Text()); len(ms) != 0 {
+	if ms := glicoltest.Mistakes(a.ed.Text()); len(ms) != 0 {
 		t.Errorf("mistakes: %+v", ms)
 	}
 	hit(a, kEsc)
@@ -240,7 +240,7 @@ func TestTheDeviceRecordsWhatIsPlayedAsATake(t *testing.T) {
 	if a.vd.rec || !strings.Contains(text, want) || !said(a, "take 1: 2 bars, 4 notes on sixteenths, is what lead plays") {
 		t.Fatalf("the take:\n%s\n(said %q)", text, lastSaid(a))
 	}
-	if ms := glicol.Mistakes(text); len(ms) != 0 {
+	if ms := glicoltest.Mistakes(text); len(ms) != 0 {
 		t.Errorf("mistakes: %+v", ms)
 	}
 	// a second: one bar, two notes on one step
@@ -251,7 +251,7 @@ func TestTheDeviceRecordsWhatIsPlayedAsATake(t *testing.T) {
 	hit(a, 'r') // r again stops, as Space does
 	if text := a.ed.Text(); !strings.Contains(text, "// lead take 2 vel 100\n") || !strings.Contains(text, "// lead vel 100\n") ||
 		!strings.Contains(text, "\nlead: seq 48 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ >> sawsynth 0.01 0.2 >> add ~leadv2 >> mul 0.3\n~leadv2: seq 50 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ >> sawsynth 0.01 0.2\n") ||
-		!said(a, "take 2: 1 bar, 2 notes on sixteenths") || !said(a, "its chords are in 1 ~chain") || len(glicol.Mistakes(text)) != 0 {
+		!said(a, "take 2: 1 bar, 2 notes on sixteenths") || !said(a, "its chords are in 1 ~chain") || len(glicoltest.Mistakes(text)) != 0 {
 		t.Fatalf("the second take:\n%s\n(said %q)", a.ed.Text(), lastSaid(a))
 	}
 	// between the takes
@@ -397,9 +397,9 @@ func TestKnownAnswersAreMenus(t *testing.T) {
 	a := mouseApp(t, "// section intro 4 bars: lead\n// section verse 4 bars: lead\n// midi notes play lead\nlead: seq 60 >> sawsynth 0.01 0.1\nbass: seq 40 >> sawsynth 0.01 0.1\n")
 	a.drawText(mouseW, mouseH) // a screen is up
 	a.vdInit()
-	set := glicol.Parse(a.ed.Text())
+	set := glicoltest.Set(a.ed.Text())
 
-	a.askPlays(&set.Set, "lead")
+	a.askPlays(set, "lead")
 	if a.awaiting != "pick" || !a.menu.on || a.scr.Floating() == nil {
 		t.Fatalf("no menu: awaiting %q", a.awaiting)
 	}
@@ -416,14 +416,14 @@ func TestKnownAnswersAreMenus(t *testing.T) {
 	}
 
 	a.vd.sel = 0 // pad 1
-	a.askMap(&glicol.Parse(a.ed.Text()).Set, -1, "")
+	a.askMap(glicoltest.Set(a.ed.Text()), -1, "")
 	a.handleKey(rk('t'))
 	if a.prompt == nil || a.prompt.kind != "vdmap" || a.menu.on {
 		t.Fatalf("t did not ask along the row: %+v", a.prompt)
 	}
 	a.handleKey(key{kind: kEsc})
 
-	a.askMap(&glicol.Parse(a.ed.Text()).Set, -1, "")
+	a.askMap(glicoltest.Set(a.ed.Text()), -1, "")
 	a.handleKey(rk('x')) // not a key of it: the question goes
 	if a.menu.on || a.awaiting != "" || a.prompt != nil {
 		t.Fatal("a stray key left the menu up")

@@ -3,7 +3,7 @@ package ui
 import (
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 )
 
 func TestErrorMarkersFollowLines(t *testing.T) {
@@ -67,9 +67,9 @@ func TestBlockHighlightsTheWholeChain(t *testing.T) {
 
 // Block returns the 0-based rows of the chain the cursor's row is in.
 func (e *Editor) Block(row int) (int, int, bool) {
-	first, last, ok := glicol.BlockRange(e.Text(), row+1)
+	p, ok := glicoltest.Set(e.Text()).PartAt(row + 1)
 	if !ok {
 		return 0, 0, false
 	}
-	return first - 1, last - 1, true
+	return p.First - 1, p.Last - 1, true
 }
