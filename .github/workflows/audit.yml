@@ -72,6 +72,12 @@ jobs:
           make build
           mkdir -p "$HOME/bin" && cp susynth susynth-plughost "$HOME/bin/"
           echo "$HOME/bin" >> "$GITHUB_PATH"
+      # a set is played by the Glicol module and not by the Glicol compiled
+      # in: SUSYNTH_GLICOL says so while there is one
+      - name: The two modules, at the commits the tests are run with
+        run: |
+          scripts/add-modules.sh "$HOME/bin/susynth"
+          echo "SUSYNTH_GLICOL=module" >> "$GITHUB_ENV"
       - name: Sets
         run: |
           mkdir -p "$RUNNER_TEMP/sets" && cd "$RUNNER_TEMP/sets"
@@ -142,10 +148,24 @@ jobs:
   release:
     runs-on: ubuntu-24.04
     steps:
+      # for the modules alone: susynth itself is the release's
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
       - name: Install the latest release with the one-line installer
         run: |
           curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # the releases up to 1.5.2 have Glicol and the effects in them, and
+      # know nothing of modules
+      - name: The two modules, for a release that takes them
+        run: |
+          if susynth help 2>&1 | grep 'susynth modules' >/dev/null; then
+            scripts/add-modules.sh "$HOME/.local/bin/susynth"
+          else
+            echo "this release has no modules"
+          fi
       - name: Run it
         run: |
           set -eux
