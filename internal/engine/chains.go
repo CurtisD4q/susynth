@@ -381,6 +381,11 @@ func (e *Engine) SetChainPlugs(m map[string]ChainPlug) {
 		}
 	}
 	e.chainPlugs = m
+	for name := range e.chainFX {
+		if len(m[name].FX) == 0 {
+			delete(e.chainFX, name) // the chain is gone, or goes through none now: they are let go
+		}
+	}
 }
 
 // PluginUsers are the chains and buses each plug-in is used on, by its

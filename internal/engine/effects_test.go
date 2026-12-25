@@ -101,3 +101,36 @@ func TestOnlyOnePlaceNamesTheEffects(t *testing.T) {
 		}
 	}
 }
+
+// The effects of a chain that is gone are let go, whatever it was called;
+// those of a chain that still has some go on as they are.
+func TestAChainThatIsGoneLetsItsEffectsGo(t *testing.T) {
+	old := UseEffects(halves{})
+	t.Cleanup(func() { UseEffects(old) })
+	e := New()
+	through := ChainPlug{FX: []ChainFX{{FX: "half"}}}
+	play := func(names ...string) {
+		m := map[string]ChainPlug{}
+		for _, n := range names {
+			m[n] = through
+		}
+		e.SetChainPlugs(m)
+		for _, n := range names {
+			e.runChainFX(n, through, make([]float32, 8), nil)
+		}
+	}
+	play("keys", "extra1")
+	keys := e.chainFX["keys"][0]
+	for _, n := range []string{"extra2", "extra3", "extra4"} {
+		play("keys", n)
+	}
+	if len(e.chainFX) != 2 {
+		t.Errorf("two chains have effects, and those of %d are kept", len(e.chainFX))
+	}
+	if e.chainFX["keys"][0] != keys {
+		t.Error("the effect of the chain that stayed was made again")
+	}
+	if e.SetChainPlugs(nil); len(e.chainFX) != 0 {
+		t.Errorf("no chain has effects, and those of %d are kept", len(e.chainFX))
+	}
+}
