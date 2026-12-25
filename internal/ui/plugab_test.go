@@ -5,11 +5,11 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/min-kit/term"
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 )
 
 func TestThroughOffIsBypassed(t *testing.T) {
-	us := glicol.Plugs("// d through Some Reverb off\n// d through reverb off\n// d plays Dexed off\nd: seq 60")
+	us := glicoltest.Set("// d through Some Reverb off\n// d through reverb off\n// d plays Dexed off\nd: seq 60").Plugs
 	if len(us) != 3 || !us[0].Off || us[0].Name != "Some Reverb" || !us[1].Off || !us[1].Builtin || us[2].Off || us[2].Name != "Dexed off" {
 		t.Errorf("%+v", us)
 	}

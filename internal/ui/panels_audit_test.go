@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 )
 
 // ] in the chain panel's own window goes to the next chain, whatever the
@@ -12,12 +12,12 @@ import (
 func TestChainWindowChangesChain(t *testing.T) {
 	a := chainApp()
 	a.side = sideTracks
-	set := glicol.Parse(a.ed.Text())
-	first := a.cpChain(&set.Set)
+	set := glicoltest.Set(a.ed.Text())
+	first := a.cpChain(set)
 	a.tp.focus, a.side, a.cp.window = true, sideChain, true
 	a.chainKey(runeKey(']'))
 	a.cp.window, a.tp.focus, a.side = false, false, sideTracks
-	if got := a.cpChain(&set.Set); got == first {
+	if got := a.cpChain(set); got == first {
 		t.Errorf("] in the window: still %s", got)
 	}
 }
@@ -66,7 +66,7 @@ func TestTonesOnARecording(t *testing.T) {
 	a.ed = newEditor("// record \\take 4 beats\nx: seq 60 >> sp \\take\n")
 	a.handleKey(key{kind: kRune, r: 'E', alt: true})
 	press(a, rk('t'))
-	if ms := glicol.Mistakes(a.ed.Text()); len(ms) != 0 || len(glicol.Parse(a.ed.Text()).Fits) != 1 {
+	if ms := glicoltest.Mistakes(a.ed.Text()); len(ms) != 0 || len(glicoltest.Set(a.ed.Text()).Fits) != 1 {
 		t.Errorf("%+v\n%s", ms, a.ed.Text())
 	}
 }
