@@ -35,7 +35,7 @@ func TestDropoutsShowTheirCause(t *testing.T) {
 		t.Errorf("a new cause was not explained: %q", a.status)
 	}
 	for c := engine.DropBusy; c <= engine.DropOutput; c++ {
-		if n := len([]rune("sound dropped out: " + a.dropWhy(c))); n > 76 {
+		if n := len([]rune("sound dropped out: " + a.dropWhy(c, 18.7))); n > 76 {
 			t.Errorf("cause %d: %d characters, past an 80-column status line", c, n)
 		}
 	}
@@ -44,6 +44,27 @@ func TestDropoutsShowTheirCause(t *testing.T) {
 	}
 	if got := dropBadge(engine.View{Underruns: 1}); got != "dropouts 1" {
 		t.Errorf("no cause: %q", got)
+	}
+}
+
+// "Too much to play" gives the figure of that moment, and says so only of
+// a set that needs more than there is.
+func TestTooMuchToPlaySaysWhatIsNeeded(t *testing.T) {
+	a := testApp()
+	a.sink, _ = audio.Open("none")
+	a.noteDropouts(engine.View{Underruns: 1, DropCause: engine.DropBusy, DropLoad: 2.39})
+	if !strings.Contains(a.status, "too much to play (239% of real time)") {
+		t.Errorf("a set that needs 239%%: %q", a.status)
+	}
+	if got := dropBadge(engine.View{Underruns: 1, DropCause: engine.DropBusy, DropLoad: 2.39}); got != "dropouts 1: too much to play" {
+		t.Errorf("a set that needs 239%%: %q", got)
+	}
+	if got := dropBadge(engine.View{Underruns: 1, DropCause: engine.DropBusy, DropLoad: 0.4}); strings.Contains(got, "too much") {
+		t.Errorf("a set that needs 40%%, late once: %q", got)
+	}
+	got := a.dropWhy(engine.DropBusy, 0.4)
+	if strings.Contains(got, "too much") || strings.Contains(got, "%") || len([]rune("sound dropped out: "+got)) > 76 {
+		t.Errorf("a set that needs 40%%, late once: %q", got)
 	}
 }
 
