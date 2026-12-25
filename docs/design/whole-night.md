@@ -109,8 +109,9 @@ with two, susynth does not share a live render out.
   kept up with 80% of a core.
 - **Mended** by `d87d50e`: the language is not asked on that thread any more. At `6bccc6f` 33 and
   64 parts keep up.
-- **Why no test saw it.** Up to 32 parts nothing is wrong. A test that plays 40 parts with the
-  module and looks at the time a block takes would have.
+- **Kept mended** by `TestTheLanguageIsNotAskedWithALockHeld` in `internal/live/asked_test.go`,
+  which came with it: it fails if the thread that makes the sound asks the language `OldPart`, or
+  anything else.
 
 ## What susynth says when it is too much
 
