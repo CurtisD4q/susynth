@@ -4,12 +4,16 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func archive(t *testing.T, files map[string]string) []byte {
@@ -108,5 +112,53 @@ func TestCatalogueIsComplete(t *testing.T) {
 			t.Errorf("incomplete: %+v", i)
 		}
 		seen[i.Name] = true
+	}
+}
+
+// Two susynths that install one instrument at the same time both end with
+// all of its files, and it is fetched once.
+func TestTwoInstallOneAtOnce(t *testing.T) {
+	inst := Instrument{Name: "toy", Title: "Toy", Repo: "someone/toy", Commit: "0123456789abcdef0123", File: "toy.sfz"}
+	files := map[string]string{"toy-0/toy.sfz": "<region>"}
+	for i := range 400 {
+		files[fmt.Sprintf("toy-0/Samples/%d.wav", i)] = strings.Repeat(fmt.Sprint(i, " "), 2000)
+	}
+	zipped := archive(t, files)
+	var asked atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		w.Write(zipped)
+	}))
+	defer srv.Close()
+	old := Source
+	Source = srv.URL
+	defer func() { Source = old }()
+	for range 10 {
+		t.Setenv("SUSYNTH_DATA", t.TempDir())
+		asked.Store(0)
+		os.MkdirAll(filepath.Join(Dir(), "someone_other-0123.partial"), 0o755) // one that was killed left these
+		os.WriteFile(filepath.Join(Dir(), "fetch-1.zip"), []byte("PK"), 0o600)
+		var errs [2]error
+		var wg sync.WaitGroup
+		for k := range errs {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				time.Sleep(time.Duration(k) * 5 * time.Millisecond)
+				errs[k] = Install(context.Background(), inst, nil)
+			}()
+		}
+		wg.Wait()
+		p, _ := inst.Path()
+		wrong := 0
+		for name, body := range files {
+			if b, _ := os.ReadFile(filepath.Join(filepath.Dir(p), strings.TrimPrefix(name, "toy-0/"))); string(b) != body {
+				wrong++
+			}
+		}
+		left, _ := os.ReadDir(Dir())
+		if errs != [2]error{} || wrong > 0 || asked.Load() != 1 || len(left) != 1 {
+			t.Fatalf("they said %v; %d of %d files are missing or wrong; fetched %d times; %d things in the folder", errs, wrong, len(files), asked.Load(), len(left))
+		}
 	}
 }

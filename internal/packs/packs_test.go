@@ -4,11 +4,14 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -101,5 +104,55 @@ func TestBankNames(t *testing.T) {
 	_, f2 := n.place("Kit/snare.wav")
 	if f1 == f2 {
 		t.Errorf("two files with one name: %q", f1)
+	}
+}
+
+// Two susynths that install one pack at the same time both end with all of
+// its files.
+func TestTwoInstallOneAtOnce(t *testing.T) {
+	files := map[string]string{"repo-main/LICENSE": "CC0 text"}
+	for i := range 400 {
+		files[fmt.Sprintf("repo-main/bd/%d.wav", i)] = strings.Repeat(fmt.Sprint(i, " "), 2000)
+	}
+	zipped := archive(t, files)
+	var asked atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		w.Write(zipped)
+	}))
+	defer srv.Close()
+	old := BaseURL
+	BaseURL = srv.URL + "/"
+	defer func() { BaseURL = old }()
+	p, _ := Find("tr808")
+	for range 10 {
+		dir := t.TempDir()
+		asked.Store(0)
+		var errs [2]error
+		var res [2]Result
+		var wg sync.WaitGroup
+		for k := range errs {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				res[k], errs[k] = Install(context.Background(), p, dir, nil)
+			}()
+		}
+		wg.Wait()
+		wrong := 0
+		for name, body := range files {
+			if strings.HasSuffix(name, ".wav") {
+				if b, _ := os.ReadFile(filepath.Join(dir, "tr808_bd", filepath.Base(name))); string(b) != body {
+					wrong++
+				}
+			}
+		}
+		parts, _ := filepath.Glob(filepath.Join(dir, "*", "*.part"))
+		if errs != [2]error{} || wrong > 0 || len(parts) > 0 {
+			t.Fatalf("they said %v; %d of 400 files are missing or wrong; left: %v", errs, wrong, parts)
+		}
+		if asked.Load() != 1 || res[0].Other == res[1].Other || res[0].Files+res[1].Files != 400 {
+			t.Fatalf("downloaded %d times: %+v", asked.Load(), res)
+		}
 	}
 }

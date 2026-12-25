@@ -1071,6 +1071,10 @@ func samplePacks(args []string) int {
 			fmt.Fprintln(stderr, "run the same command again to carry on; finished files are kept")
 			return 1
 		}
+		if res.Other {
+			fmt.Fprintf(stdout, "the other susynth has installed it, into %s\nlicence and credits: %s\nsee the banks with: susynth samples\n", paths.SamplesDir(), res.Licence)
+			return 0
+		}
 		fmt.Fprintf(stdout, "installed %d files in %d banks into %s", res.Files, res.Banks, paths.SamplesDir())
 		if res.Skipped > 0 {
 			fmt.Fprintf(stdout, " (%d files over 32 MB skipped)", res.Skipped)
@@ -1327,6 +1331,7 @@ func instrumentsCmd(args []string) int {
 		}
 		fmt.Fprintf(stdout, "fetching %s (%s, about %s)…\n", i.Name, i.Title, i.Size)
 		last := time.Now()
+		instruments.Waiting = func() { fmt.Fprintln(stdout, "  another susynth is installing: waiting for it") }
 		err := instruments.Install(context.Background(), i, func(done, total int64) {
 			if time.Since(last) < time.Second {
 				return
