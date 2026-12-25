@@ -124,6 +124,19 @@ type Counter interface {
 	NotNumbers() int64
 }
 
+// Mixer is a Player that gives its whole sound as one, as its engine
+// makes it, with nothing of the program in the way: Mix fills dst with the
+// next frames, left and right in turn. It takes the place of Render for
+// them, not of the parts it gives.
+type Mixer interface {
+	Mix(dst []float32) error
+}
+
+// Weigher is a Player that says how much memory its engine has, in bytes.
+type Weigher interface {
+	Memory() uint64
+}
+
 // SampleUse is one sample code names, and the first line it is on.
 type SampleUse struct {
 	Name string

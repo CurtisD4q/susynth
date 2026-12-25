@@ -26,8 +26,6 @@ import (
 	"github.com/CurtisD4q/susynth/internal/config"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/export"
-	"github.com/CurtisD4q/susynth/internal/glicol"
-	"github.com/CurtisD4q/susynth/internal/glicolvm"
 	"github.com/CurtisD4q/susynth/internal/instruments"
 	"github.com/CurtisD4q/susynth/internal/link"
 	"github.com/CurtisD4q/susynth/internal/live"
@@ -38,6 +36,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/plugin"
+	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/songstate"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
 	"github.com/CurtisD4q/susynth/internal/synth"
@@ -950,23 +949,23 @@ func renderRaw(in, code, out string, secs float64) int {
 	if !ok {
 		bpm = live.DefaultBPM
 	}
-	vm, err := glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: bpm, Seed: 42, CacheDir: paths.CacheDir(), Version: glicol.Version(code)})
+	vm, err := startEngine(code, bpm, paths.CacheDir())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, inWords("susynth: starting {Lang}:"), err)
 		return 1
 	}
 	defer vm.Close()
+	raw, ok := vm.(runner.Mixer)
+	if !ok {
+		fmt.Fprintln(os.Stderr, "susynth: the engine of this set's language does not give its whole sound by itself, so there is nothing raw to write")
+		return 1
+	}
 	if err := live.AddSamples(vm.AddSample, code); err != nil {
 		fmt.Fprintf(os.Stderr, "%s: %s\n", in, strings.ReplaceAll(err.Error(), "\n", "\n"+in+": "))
 		return 1
 	}
 	if err := vm.Update(code); err != nil {
-		var ge *glicolvm.Error
-		if errors.As(err, &ge) && ge.Line > 0 {
-			fmt.Fprintf(os.Stderr, "%s:%d: %s\n", in, ge.Line, ge.Text)
-		} else {
-			fmt.Fprintf(os.Stderr, "%s: %v\n", in, err)
-		}
+		sayRefused(in, code, err)
 		return 1
 	}
 	w, err := export.Create(paths.Expand(out))
@@ -979,7 +978,7 @@ func renderRaw(in, code, out string, secs float64) int {
 	for left := int(secs * engine.SampleRate); left > 0 && err == nil; {
 		frames += min(left, len(block)/2)
 		n := min(left, len(block)/2)
-		if err = vm.Read(block[:2*n]); err == nil {
+		if err = raw.Mix(block[:2*n]); err == nil {
 			err = w.Write(block[:2*n])
 		}
 		left -= n
