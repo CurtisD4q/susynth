@@ -1,6 +1,6 @@
 # Where susynth still speaks Glicol
 
-**719 places in 84 files**, on `main` at `e70eace` (24 December 2026): 601 are a word, 88 a fact, 30 the program's own.
+**518 places in 61 files**, on `main` at `6ecf881` (25 December 2026): 409 are a word, 81 a fact, 28 the program's own.
 
 A list only. Nothing in the program was changed to make it.
 
@@ -14,10 +14,51 @@ Every place outside `internal/glicol*`, `glicol/`, tests and comments in the cod
 
 | | Places | A word | A fact | The program's own |
 | --- | ---: | ---: | ---: | ---: |
-| The commands | 207 | 182 | 22 | 3 |
-| The editor | 170 | 150 | 17 | 3 |
+| The commands | 110 | 88 | 19 | 3 |
+| The editor | 68 | 52 | 13 | 3 |
 | The rest of the program | 65 | 40 | 11 | 14 |
-| Text the program prints or installs | 277 | 229 | 38 | 10 |
+| Text the program prints or installs | 275 | 229 | 38 | 8 |
+
+## Done
+
+The first list, at `e70eace`, had 719 places: 601 a word, 88 a fact, 30 the program's own. 206 of them are no longer found, and 5 are found now that were not then (new text, or text that changed and still holds one of the words).
+
+| What | Pull request | Places taken out | In |
+| --- | --- | ---: | --- |
+| The editor's messages | #97 | 102 | `internal/ui/chainpanel.go` 13, `internal/ui/vdevice.go` 9, `internal/ui/settings.go` 8, `internal/ui/app.go` 7, `internal/ui/plugpage.go` 7, `internal/ui/mouse.go` 5, `internal/ui/alone.go` 4, `internal/ui/groove.go` 4, `internal/ui/panelosc.go` 4, `internal/ui/plugadd.go` 4, `internal/ui/samplepanel.go` 4, `internal/ui/asks.go` 3, `internal/ui/export.go` 3, `internal/ui/mixerpage.go` 3, `internal/ui/tools.go` 3, `internal/ui/kit.go` 2, `internal/ui/notes.go` 2, `internal/ui/setlist.go` 2, `internal/ui/tracks.go` 2, `internal/ui/vdlook.go` 2, `internal/ui/details.go` 1, `internal/ui/knobs.go` 1, `internal/ui/mixerdesk.go` 1, `internal/ui/plugab.go` 1, `internal/ui/plugview.go` 1, `internal/ui/roll.go` 1, `internal/ui/snapshots.go` 1, `internal/ui/steps.go` 1, `internal/ui/trackcmd.go` 1, `internal/ui/trackpane.go` 1, `internal/ui/view_server.go` 1 |
+| susynth guide | #107 | 58 | `cmd/susynth/guide.go` 58 |
+| The commands' messages | #103 | 18 | `cmd/susynth/main.go` 18 |
+| The commands' messages | #101 | 13 | `cmd/susynth/balance.go` 4, `cmd/susynth/convert.go` 3, `cmd/susynth/vary.go` 3, `cmd/susynth/soak.go` 1, `cmd/susynth/start.go` 1, `cmd/susynth/warm.go` 1 |
+| The commands' messages | #104 | 10 | `cmd/susynth/find.go` 3, `cmd/susynth/plugcheck.go` 2, `cmd/susynth/shortplugins.go` 2, `cmd/susynth/suggest.go` 2, `cmd/susynth/benchchains.go` 1 |
+| What a module's author is told | #96 | 3 | `internal/modules/modules.go` 3 |
+| The program's old name | #98 | 2 | `cmd/susynth/agents.txt` 1, `cmd/susynth/susynth.1` 1 |
+
+The help page (#85) and the Sounds page (#90) were out before the first list was made, so they are not in the table. The five found now that were not then: two lines of `cmd/susynth/nosamples.go` about Glicol's own samples (a fact), and three of `internal/modules/modules.go` that give glicol and .glicol as examples (the program's own). The counts are of places the search no longer finds, not of lines read one by one: a line counts as taken out when the word is no longer written in it.
+
+## What is left
+
+409 places are still a word. Where they are, and why each group is still there:
+
+| Where | A word | The most | Why they are there |
+| --- | ---: | --- | --- |
+| The commands | 88 | `main.go` 33, `mcp.go` 16, `compose.go` 9, `port.go` 7 | see below |
+| The editor | 52 | `controls.go` 9, `app.go` 9, `keymap.go` 8, `openfile.go` 4 | after #97: bare `.glicol`, `chain` and `//` that decide what the program does; the tables of keys and controls (keymap.go, controls.go), which name "the chain panel"; lines said where no set is in reach. The first chat's |
+| The rest of the program | 40 | `live.go` 15, `songpack.go` 9, `soundfile.go` 5, `midi.go` 2 | not asked for yet: the plan (kit/plan), the song model, the engine's and the sequencer's messages |
+| Text the program prints or installs | 229 | `susynth.1` 211, `mixing.txt` 10, `agents.txt` 8 | the man page, `susynth guide agents`, `susynth guide mixing`, the start text and the plan's format: files of prose with Glicol in every example. Not asked for yet |
+
+The commands, file by file:
+
+| File | A word | Why |
+| --- | ---: | --- |
+| `cmd/susynth/main.go` | 33 | the usage text and each flag's help, printed with no set given, so there is no language to ask; and `*.glicol` where check looks in a folder, which decides what the program does |
+| `cmd/susynth/mcp.go` | 16 | what the tools say of themselves to an agent, and `.glicol` in the names of files: no set is given |
+| `cmd/susynth/compose.go` | 9 | the second chat's while #93 to #95 are open: not touched |
+| `cmd/susynth/part.go` | 4 | the second chat's while #93 to #95 are open: not touched |
+| `cmd/susynth/port.go` | 7 | the usage of import and export, and the file endings they go by |
+| `cmd/susynth/bench.go` | 6 | flags and their help |
+| `cmd/susynth/plugcheck.go` | 6 | the small sets plugins check gives the engine to try a plug-in: code, not speech |
+| `cmd/susynth/start.go` | 2 | `.glicol` added to a name to find the file |
+| `cmd/susynth/vary.go`, `cmd/susynth/hear.go`, `cmd/susynth/convert.go`, `cmd/susynth/chords.go`, `cmd/susynth/benchchains.go` | 5 | a flag's help or a usage line (no set given), or a name the program goes by |
 
 ## How it was made, and what that misses
 
@@ -25,19 +66,19 @@ A small program read every Go file with Go's own parser and took each text in qu
 
 What it cannot see:
 
-- **Text put together while the program runs.** A line made of a language's own word and the program's is not here unless one of its pieces holds a word above. Since #85 the help page is made that way, so it is mostly absent, as it should be.
+- **Text put together while the program runs.** A line made of a language's own word and the program's is not here unless one of its pieces holds a word above. A line that now takes the language's words (`{part}`, `{//}`, `{Lang}`, `{.ext}`) holds none of them, so it is absent, as it should be: that is how the help page (#85), the Sounds page (#90), the editor's messages (#97) and the commands' left the list. The search cannot tell whether such a line is filled rightly, only that the word is no longer written in it.
 - **Whether a text reaches a person.** A text in quotes may be a key the program looks things up by. Short ones that are plainly keys were left in when a person types or reads them (a flag's name, a page's name).
 - **Words for the same things that are not in the list**: "synth" for Glicol's own, `~` before a part that is not heard, `>>`, `sp`, `\\name` for a sample, "mul". They are Glicol's too and were not searched for.
 - **Glicol sets the program holds as files** (templates, starter sets, presets, examples): they are sets, not speech, and are not listed.
 - **README.md, AGENTS.md and the docs**: not the program speaking.
 
-Found by the search and left out, since no person is told them: 15 a web address or device path; 11 already the language's own words (a {//} placeholder); 9 test support; 4 a pattern the program matches text with; 1 SFZ's own comment mark; 1 a line of shell.
+Found by the search and left out, since no person is told them: 82 already the language's own words (a {//} placeholder); 15 a web address or device path; 9 test support; 4 a pattern the program matches text with; 1 SFZ's own comment mark; 1 a line of shell.
 
-The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a later change moves them.
+The line numbers are those of `6ecf881`; a later change moves them.
 
 ## The commands
 
-### `cmd/susynth/main.go` (62: 48 a word, 13 a fact, 1 the program's own)
+### `cmd/susynth/main.go` (44: 33 a word, 10 a fact, 1 the program's own)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
@@ -78,95 +119,13 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 195 | `The code runs in Glicol's own engine (Glicol 0.13.4, compiled to WebAssembly;` | a fact | Glicol's engine, samples, own sound or version |
 | 196 | `a set with the line // glicol: 0.13.5 is played by that release's instead)` | a fact | Glicol's engine, samples, own sound or version |
 | 199 | `A set's tempo is 120 unless it says otherwise in a comment: // bpm 140` | a word | its comment mark |
-| 317 | `Glicol's own samples, played with no folder (%d): sp \NAME` | a fact | a line of Glicol code |
-| 325 | `names that Glicol's samples lack, each playing the sample it means (a bank of the same name plays instead):` | a fact | Glicol's engine, samples, own sound or version |
-| 433 | `starting Glicol (the first run compiles it, which takes a moment)…` | a word | the language's name |
-| 461 | `*.glicol` | a word | the ending of the language's files |
-| 469 | `susynth check: no .glicol files in` | a word | the ending of the language's files |
-| 564 | `; until then Glicol's own sound plays` | a fact | Glicol's engine, samples, own sound or version |
-| 570 | `Glicol takes it, but it is silent for %g seconds` | a word | the language's name |
-| 606 | `%s: note: %s; until then Glicol's own sound plays` | a fact | Glicol's engine, samples, own sound or version |
-| 610 | `%s: Glicol takes it, but it is silent for %g seconds` | a word | the language's name |
-| 615 | `ok: %d chain(s) heard` | a word | its word for a part |
-| 617 | `%s: ok, %d chain(s) heard` | a word | its word for a part |
-| 641 | `also write one WAV per chain` | a word | its word for a part |
-| 643 | `Glicol's own sound, with no mixer` | a fact | Glicol's engine, samples, own sound or version |
-| 644 | `the loudness to master to, in LUFS, or off (default: as the set's // master says)` | a word | its comment mark |
-| 794 | `susynth: nothing to export: no seq plays a synth, a drum or a drum sample` | a word | its word for where notes are written |
-| 926 | `susynth: starting Glicol:` | a word | the language's name |
-| 1087 | `susynth view: which page? tracks, roll, mixer, log, midi, chain, song or samples` | a word | its word for a part |
-| 1116 | `susynth: plug-ins cannot run here, so Glicol's own sound plays:` | a fact | Glicol's engine, samples, own sound or version |
-| 1182 | `It is an effect: a comment such as // lead through %s puts a chain's sound through it` | a word | its word for a part; its comment mark |
-| 1184 | `A comment such as // lead plays %s plays a chain's notes on it` | a word | its word for a part; its comment mark |
-| 1191 | `%d presets. Load one with // lead plays %s preset NAME (part of a name will do)` | a word | its comment mark |
-| 1196 | `It lists no presets. // lead plays %s preset FILE loads a preset file, if it can read one;` | a word | its comment mark |
-| 1219 | `susynth plugins "name" lists a plug-in's controls; // lead plays NAME plays one from a chain` | a word | its word for a part; its comment mark |
-| 1243 | `// keys plays sfz piano                    then a chain called keys plays it, from code` | a word | its word for a part; its comment mark |
-| 1299 | `installed %s: // keys plays sfz %s   (%s; %s)` | a word | its comment mark |
-
-### `cmd/susynth/guide.go` (59: 56 a word, 3 a fact)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 51 | `susynth compose song.plan        the set it says, balanced: song.glicol` | a word | the ending of the language's files |
-| 54 | `susynth hear song.glicol         what it sounds like, in facts: clashes, crowding, loops` | a word | the ending of the language's files |
-| 59 | `1. Write the set: comments at the top say the song, chains below make the sound.` | a word | its word for a part |
-| 60 | `2. susynth check song.glicol          every mistake, with its line` | a word | the ending of the language's files |
-| 61 | `3. susynth balance -w song.glicol     each chain to the level of its job` | a word | the ending of the language's files; its word for a part |
-| 62 | `4. susynth render -levels song.glicol how loud each track is in each section` | a word | the ending of the language's files |
-| 63 | `5. susynth render -o song.wav song.glicol` | a word | the ending of the language's files |
-| 68 | `// title Night Bus` | a word | its comment mark |
-| 69 | `// bpm 116` | a word | its comment mark |
-| 70 | `// master -14 lufs                      the loudness a render is brought to` | a word | its comment mark |
-| 71 | `// section intro 4 bars: kick hat       who plays in each part of the song` | a word | its comment mark |
-| 72 | `// section main 8 bars: all` | a word | its comment mark |
-| 73 | `// intro level -6 dB                    a section's level, against the rest` | a word | its comment mark |
-| 74 | `// bass plays Nekobi                    an instrument plug-in plays the chain's notes` | a word | its word for a part; its comment mark |
-| 75 | `// set "Nekobi" "Cutoff" 30             one of its controls` | a word | its comment mark |
-| 76 | `// lfo "Nekobi" "Cutoff" sine 4 beats depth 0.4   and it swings, a cycle in 4 beats, over 0.4 of its range` | a word | its comment mark |
-| 77 | `// time 3/4                            bars of three beats; 4/4 if it does not say` | a word | its comment mark |
-| 78 | `// chords Gm Eb Cm D                   the song's chords, a bar each; // chorus chords Bb F is a section's` | a word | its comment mark |
-| 79 | `// bass follows roots                  its rhythm on the roots; pad follows chords, lead follows tones` | a word | its comment mark |
-| 80 | `// keys arp up 16ths                   the chord a note at a time; // pad strum 20ms spreads it` | a word | its comment mark |
-| 81 | `// fit \take to 16ths                  a recording's hits moved to the beat (at 60%, part of the way)` | a word | its comment mark |
-| 82 | `// chop plays slices of \take         a note for each of its hits, from 60 up (8 slices of: equal ones)` | a word | its comment mark |
-| 83 | `// bass slide 0.1                     notes glide from the one before; notes 2 5, bars 3 to 4, in chorus` | a word | its comment mark |
-| 84 | `// drummer drill, busy 0.6, fill every 8   a part for each chain named kick, snare, hat...` | a word | its word for a part; its comment mark |
-| 85 | `// pattern hook: 67 _ 70 _             notes with a name` | a word | its comment mark |
-| 86 | `// lead in chorus: hook, up 12, double speed   what a chain plays in a section` | a word | its word for a part; its comment mark |
-| 87 | `// hat in chorus: from bar 5, stop 2 beats early   when it comes in there, and stops` | a word | its comment mark |
-| 88 | `// keys1 keys2 keys3 plays sfz piano    a sampled instrument; one line can name several chains` | a word | its word for a part; its comment mark |
-| 89 | `// hook plays voice ah oh ee           the built-in singer: a vowel a note, in turn` | a word | its comment mark |
-| 90 | `// sub plays tone sine                  a sine, a bell (tone bell decay 1200), noise...` | a word | its comment mark |
-| 91 | `// bass through filter high_cut 400     a cut after everything else, on any chain` | a word | its word for a part; its comment mark |
-| 92 | `// pad plays voice choir oo             four singers; soprano alto tenor bass, or by pitch` | a word | its comment mark |
-| 93 | `(susynth web set.glicol writes voices for glicol.org)` | a fact | glicol.org |
-| 94 | `// lead plays Surge XT preset Brass     a plug-in's own preset, by part of its name` | a word | its comment mark |
-| 95 | `// keys plays vst3:Dexed preset E.PIANO  a VST3 synth's own sounds are presets too` | a word | its comment mark |
-| 96 | `// lead through ZamDelay                an effect plug-in, or a built-in one (reverb, echo...)` | a word | its comment mark |
-| 97 | `// bus hall through Dragonfly Hall Reverb` | a word | its comment mark |
-| 98 | `// keys1 keys2 keys3 sends 0.3 to hall` | a word | its comment mark |
-| 99 | `// bass ducks under kick 0.5` | a word | its comment mark |
-| 100 | `// bass level 0.8                       a chain's fader, 0 to 1.5` | a word | its word for a part; its comment mark |
-| 101 | `// move 16 filter bass 1200 over 4      a change at a beat, over some beats` | a word | its comment mark |
-| 102 | `// lead vel 100 60 80                   each note's level; lead len 2 its length, in steps` | a word | its comment mark |
-| 112 | `chains for chords, ready to paste` | a word | its word for a part |
-| 115 | `balance reads a chain's job from its name and sets its level to where that job` | a word | its word for a part |
-| 118 | `bass -18   sub -22     acid -21   drums or kit (a whole kit on one chain) -21` | a word | its word for a part |
-| 123 | `A chain with any other name is left as it is.` | a word | its word for a part |
-| 126 | `- A mul at the end of a chain does nothing to an instrument plug-in's level: use` | a word | its word for a part |
-| 127 | `// NAME gain +6 dB (from -24 to +24), // NAME level, or the plug-in's own volume.` | a word | its comment mark |
-| 128 | `- Nekobi starts at Volume 75: // set "Nekobi" "Volume" 100 is 3 dB more, and with` | a word | its comment mark |
-| 130 | `- A fader stops at 1.5. If a part is still too quiet, // NAME gain lifts it by up` | a word | its comment mark |
-| 132 | `- Each name is one copy of a plug-in: a second chain that names Kars plays` | a word | its word for a part |
-| 133 | `Glicol's synth. Name another copy Kars#2 (its own sound and controls), or name` | a fact | Glicol's engine, samples, own sound or version |
-| 134 | `several chains on one line (// c1 c2 c3 plays Kars), which gives each its own copy;` | a word | its word for a part; its comment mark |
-| 135 | `// set "Kars" then sets them all. Copies are cheap: 8 of Kars render in about the` | a word | its comment mark |
-| 137 | `plays as many chains as name it.` | a word | its word for a part |
-| 139 | `bar: // bass every 4: 36 _ 48 _ (as many steps as its own bar), then` | a word | its comment mark |
-| 140 | `susynth vary -w song.glicol writes it into the chain as plain Glicol.` | a fact | Glicol's engine, samples, own sound or version |
-| 157 | `- A comment that begins with a chain's name and then plays or through is an` | a word | its word for a part |
-| 165 | `susynth -no-recovery -sink none song.glicol     in tmux; no sound device needed` | a word | the ending of the language's files |
+| 322 | `Glicol's own samples, played with no folder (%d): sp \NAME` | a fact | a line of Glicol code |
+| 331 | `names that Glicol's samples lack, each playing the sample it means (a bank of the same name plays instead):` | a fact | Glicol's engine, samples, own sound or version |
+| 467 | `*.glicol` | a word | the ending of the language's files |
+| 647 | `also write one WAV per chain` | a word | its word for a part |
+| 649 | `Glicol's own sound, with no mixer` | a fact | Glicol's engine, samples, own sound or version |
+| 650 | `the loudness to master to, in LUFS, or off (default: as the set's // master says)` | a word | its comment mark |
+| 1103 | `susynth view: which page? tracks, roll, mixer, log, midi, chain, song or samples` | a word | its word for a part |
 
 ### `cmd/susynth/mcp.go` (16: 16 a word)
 
@@ -203,7 +162,7 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 174 | `// %s level %s` | a word | its comment mark |
 | 207 | `part %s (chain %s) makes no sound with what the plan gives it: look at its sound and its range` | a word | its word for a part |
 
-### `cmd/susynth/plugcheck.go` (9: 8 a word, 1 a fact)
+### `cmd/susynth/plugcheck.go` (7: 6 a word, 1 a fact)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
@@ -213,9 +172,7 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 92 | `// set %q %q %g` | a word | its comment mark |
 | 93 | `// set %q %q %g` | a word | its comment mark |
 | 106 | `// a` | a word | its comment mark |
-| 115 | `it makes samples that are not sound; they are made silent, and so is its chain` | a word | its word for a part |
 | 127 | `// a` | a word | its comment mark |
-| 138 | `%+.0f dB against the plain phrase: turn its chain's level %s` | a word | its word for a part |
 
 ### `cmd/susynth/port.go` (7: 7 a word)
 
@@ -240,7 +197,7 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 34 | `with -chains, how many cores Glicol plays them on (0: as a set is played here)` | a word | the language's name; its word for a part |
 | 166 | `glicol memory %.1f MB` | a word | the language's name |
 
-### `cmd/susynth/benchchains.go` (5: 2 a word, 3 a fact)
+### `cmd/susynth/benchchains.go` (4: 1 a word, 3 a fact)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
@@ -248,25 +205,6 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 32 | `cN: seq 60 _ 67 _ 72 _ 67 _ >> sawsynth 0.01 0.2 >> lpf 1200.0 1.0 >> plate 0.1 >> mul 0.01` | a fact | a line of Glicol code |
 | 126 | `susynth: -chain is one chain with N in its name, for each copy's number: -chain 'cN: sin 220 >> mul 0.01'` | a fact | a line of Glicol code |
 | 129 | `-chain` | a word | its word for a part |
-| 135 | `chains at once, Glicol alone on %s: its slowest blocks within %.0f%% of their time` | a word | the language's name; its word for a part |
-
-### `cmd/susynth/balance.go` (4: 4 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 91 | `no chain has a name that says its job (kick, bass, keys, pad, lead...), so there is nothing to set; susynth guide lists the names` | a word | its word for a part |
-| 95 | `chain` | a word | its word for a part |
-| 98 | `// %s level %s` | a word | its comment mark |
-| 103 | `every chain is %.1f dB under its job's level: a fader goes no higher than 1.5, and this keeps them in balance (a // master line brings the song back up)` | a word | its word for a part; its comment mark |
-
-### `cmd/susynth/convert.go` (4: 4 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 33 | `usage: susynth convert set.glicol   (writes set.sound from set.state, the set's // midi lines and MIDI learn)` | a word | the ending of the language's files; its comment mark |
-| 57 | `%s: %d line(s) of wiring added (%d of the set's // midi lines, %d knob(s) of MIDI learn)` | a word | its comment mark |
-| 59 | `the set's own // midi lines are left in %s, and win while they are there: take them out to leave the wiring to %s` | a word | its comment mark |
-| 76 | `%s has no state file and no wiring (// midi lines, or knobs of MIDI learn for what it has): all its sound is in its code already` | a word | its comment mark |
 
 ### `cmd/susynth/part.go` (4: 4 a word)
 
@@ -277,30 +215,12 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 117 | `.before.glicol` | a word | the ending of the language's files |
 | 242 | `part %s (chain %s) makes no sound with what the plan gives it: look at its sound and its range` | a word | its word for a part |
 
-### `cmd/susynth/vary.go` (4: 4 a word)
+### `cmd/susynth/nosamples.go` (2: 2 a fact)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
-| 18 | `write the chains into the set` | a word | its word for a part |
-| 35 | `the set has no every lines (// bass every 4: 36 _ 48 _ ... gives bass that bar on every 4th)` | a word | its comment mark |
-| 51 | `every chain already plays as its every line says` | a word | its word for a part |
-| 62 | `wrote %d chain(s) into %s` | a word | its word for a part |
-
-### `cmd/susynth/find.go` (3: 3 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 108 | `// NAME plays tone` | a word | its comment mark |
-| 110 | `// NAME plays` | a word | its comment mark |
-| 115 | `// NAME plays sfz` | a word | its comment mark |
-
-### `cmd/susynth/start.go` (3: 3 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 125 | `.glicol` | a word | the ending of the language's files |
-| 173 | `%s.glicol:%d: %s` | a word | the ending of the language's files |
-| 179 | `.glicol` | a word | the ending of the language's files |
+| 17 | `Glicol's own samples (sp \NAME) are not here: the %d of them come with the %s module, which is not added.` | a fact | a line of Glicol code |
+| 20 | `Glicol's own samples (sp \NAME) are not here: they come with a module, and none that brings them is added (susynth modules)` | a fact | a line of Glicol code |
 
 ### `cmd/susynth/send.go` (2: 2 the program's own)
 
@@ -309,19 +229,12 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 42 | `susynth send /glicol/amp 0.2` | the program's own | the OSC address /glicol |
 | 42 | `susynth send /chain/bass/gain 4` | the program's own | the OSC address /chain, which holds the word for a part |
 
-### `cmd/susynth/shortplugins.go` (2: 2 a word)
+### `cmd/susynth/start.go` (2: 2 a word)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
-| 69 | `// NAME plays` | a word | its comment mark |
-| 71 | `// NAME through` | a word | its comment mark |
-
-### `cmd/susynth/suggest.go` (2: 2 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 29 | `a Yamaha DX7 (FM): electric pianos, bells, basses; its 32 cartridge sounds are presets in its VST3 build: // keys plays vst3:Dexed preset LAURIE` | a word | its comment mark |
-| 120 | `✓ is installed. Each name is a copy of its own: two chains can play Surge XT and Surge XT#2.` | a word | its word for a part |
+| 125 | `.glicol` | a word | the ending of the language's files |
+| 179 | `.glicol` | a word | the ending of the language's files |
 
 ### `cmd/susynth/web.go` (2: 2 a fact)
 
@@ -336,99 +249,31 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | ---: | --- | --- | --- |
 | 19 | `what the chains are called (keys: keys1, keys2...)` | a word | its word for a part |
 
+### `cmd/susynth/convert.go` (1: 1 a word)
+
+| Line | The words | Kind | Which |
+| ---: | --- | --- | --- |
+| 33 | `usage: susynth convert set.glicol   (writes set.sound from set.state, the set's // midi lines and MIDI learn)` | a word | the ending of the language's files; its comment mark |
+
+### `cmd/susynth/guide.go` (1: 1 a fact)
+
+| Line | The words | Kind | Which |
+| ---: | --- | --- | --- |
+| 93 | `(susynth web set.glicol writes voices for glicol.org)` | a fact | glicol.org |
+
 ### `cmd/susynth/hear.go` (1: 1 a word)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
 | 45 | `usage: susynth hear [-json] [-all] [-whole] [-section NAME] set.glicol` | a word | the ending of the language's files |
 
-### `cmd/susynth/soak.go` (1: 1 a word)
+### `cmd/susynth/vary.go` (1: 1 a word)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
-| 218 | `Glicol          %d blocks, longest %s · longest taking new code in %s · failed %d times` | a word | the language's name |
-
-### `cmd/susynth/warm.go` (1: 1 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 31 | `Glicol is ready (%.1f s); it is kept in %s.` | a word | the language's name |
+| 18 | `write the chains into the set` | a word | its word for a part |
 
 ## The editor
-
-### `internal/ui/app.go` (16: 16 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 233 | `susynth needs an interactive terminal (for headless use try: susynth render -o out.wav set.glicol)` | a word | the ending of the language's files |
-| 309 | `.glicol` | a word | the ending of the language's files |
-| 312 | `.glicol` | a word | the ending of the language's files |
-| 317 | `.glicol` | a word | the ending of the language's files |
-| 741 | `its number stops it · Enter: the cursor's chain` | a word | its word for a part |
-| 741 | `stop: track number, or Enter for the chain under the cursor` | a word | its word for a part |
-| 748 | `put the cursor in a chain to change its level` | a word | its word for a part |
-| 873 | `stopped every chain (^E or ^P to start again)` | a word | its word for a part |
-| 894 | `· or a path to a .glicol file anywhere: ~/songs/groove.glicol` | a word | the ending of the language's files |
-| 947 | `Glicol is still starting — your code runs the moment it's ready` | a word | the language's name |
-| 1245 | `.glicol` | a word | the ending of the language's files |
-| 1249 | `.glicol` | a word | the ending of the language's files |
-| 1272 | `.glicol` | a word | the ending of the language's files |
-| 1314 | `.glicol` | a word | the ending of the language's files |
-| 1324 | `.glicol` | a word | the ending of the language's files |
-| 1359 | `no song is playing: // section NAME 8 bars: CHAINS lines make one, then Alt+j and Alt+J move through it (Alt+g by name, Alt+h holds)` | a word | its word for a part; its comment mark |
-
-### `internal/ui/chainpanel.go` (15: 12 a word, 3 a fact)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 61 | `↑↓ row  ←→ change  ⏎ choose or type  ␣ bypass  x take out  < > order  [ ] chain  u mute  s solo  Esc back` | a word | its word for a part |
-| 83 | `the chain panel: this set has no chain that is heard yet` | a word | its word for a part |
-| 86 | `the chain panel has the keys:` | a word | its word for a part |
-| 86 | `· [ ] another chain · Esc gives them back` | a word | its word for a part |
-| 131 | `no chain is heard yet` | a word | its word for a part |
-| 148 | `Glicol's own` | a fact | Glicol's engine, samples, own sound or version |
-| 175 | `CHAIN` | a word | its word for a part |
-| 345 | `⏎ choose the chain it makes room for` | a word | its word for a part |
-| 347 | `←→ how far down · ⏎ chain · x stop` | a word | its word for a part |
-| 355 | `←→ roots, chords or tones of // chords` | a word | its comment mark |
-| 366 | `line %d says that of other chains too: change it there, or give %s a line of its own` | a word | its word for a part |
-| 427 | `Glicol's own sound` | a fact | Glicol's engine, samples, own sound or version |
-| 479 | `Enter chooses the chain` | a word | its word for a part |
-| 649 | `Glicol's own sound:` | a fact | Glicol's engine, samples, own sound or version |
-| 700 | `the chain it makes room for · Esc cancels` | a word | its word for a part |
-
-### `internal/ui/settings.go` (12: 8 a word, 3 a fact, 1 the program's own)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 81 | `the tempo of a set that does not say one in a // bpm comment; Glicol's bars, the bar counter and MIDI clock follow it` | a word | the language's name; its comment mark |
-| 82 | `keep time with Ableton Live, Bitwig, Sonic Pi and other Link programs on your network: Glicol plays at the session's tempo, and the first run starts on its b…` | a word | the language's name |
-| 86 | `next bar: Glicol's way, so a new seq is in step with the others; at once: within a few milliseconds` | a word | the language's name; its word for where notes are written |
-| 87 | `off = Glicol is not heard here: only the MIDI output and SuperDirt play its notes` | a word | the language's name |
-| 88 | `send every note Glicol's seqs play to SuperDirt, as /dirt/play bundles over UDP` | a word | the language's name; its word for where notes are written |
-| 90 | `take OSC messages from this computer: /glicol/amp 0.5 sets the first number of ~amp as it plays · Enter to set the port (8000 unless you change it)` | the program's own | the OSC address /glicol |
-| 91 | `where the notes Glicol's seqs play, and MIDI clock, go: one channel per track, drums on 10 · ←→ cycle detected devices · Enter to type a device path, e.g. /d…` | a word | the language's name; its word for where notes are written |
-| 93 | `knobs for MIDI learn, and for // midi comments in the set · ←→ all devices, one, or off · Enter to type a path` | a word | its comment mark |
-| 95 | `CLAP and VST3 plug-ins, for a chain's notes (// lead plays NAME) or its sound (// lead through NAME) · Enter adds folders to look in, and looks again` | a word | its word for a part; its comment mark |
-| 98 | `the sites a set may fetch samples from (a set for glicol.org can ask: addSampleFiles); you are asked the first time for each · Enter forgets them all` | a fact | glicol.org |
-| 103 | `Glicol cores` | a fact | Glicol's engine, samples, own sound or version |
-| 103 | `Glicol plays on one core; a set with more chains than one core plays easily is shared among this many, chains that use one another kept together · auto: as m…` | a fact | Glicol's engine, samples, own sound or version |
-
-### `internal/ui/vdevice.go` (11: 11 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 210 | `the MIDI device has the keys: the letters are a piano · m says which chain they play ·` | a word | its word for a part |
-| 259 | `nothing to record on: m says which chain the keys play` | a word | its word for a part |
-| 303 | `the set no longer says which chain the keys play: the take is not written` | a word | its word for a part |
-| 333 | `~chain` | a word | its word for a part |
-| 351 | `m says which chain the keys play: its takes are gone between here` | a word | its word for a part |
-| 401 | `the set does not say which chain the keys play, so it has no takes` | a word | its word for a part |
-| 440 | `plays nothing yet: m says which chain the keys play (// midi notes play CHAIN)` | a word | its word for a part; its comment mark |
-| 459 | `does not sound the keys (the log says why): a seq into a synth, a drum or sp does, and so does a chain that plays a plug-in or an sfz instrument` | a word | its word for a part; its word for where notes are written |
-| 569 | `pad %d does nothing yet: Enter says what (next section · section NAME · hold · toggles CHAIN)` | a word | its word for a part |
-| 691 | `the keys play no chain` | a word | its word for a part |
-| 707 | `the keys play no chain` | a word | its word for a part |
 
 ### `internal/ui/controls.go` (10: 9 a word, 1 a fact)
 
@@ -445,6 +290,20 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 45 | `the chain panel (Alt+C): Strum` | a word | its word for a part |
 | 46 | `the chain panel (Alt+C): Slide; Alt+G; g in a track's steps` | a word | its word for a part |
 
+### `internal/ui/app.go` (9: 9 a word)
+
+| Line | The words | Kind | Which |
+| ---: | --- | --- | --- |
+| 233 | `susynth needs an interactive terminal (for headless use try: susynth render -o out.wav set.glicol)` | a word | the ending of the language's files |
+| 309 | `.glicol` | a word | the ending of the language's files |
+| 312 | `.glicol` | a word | the ending of the language's files |
+| 317 | `.glicol` | a word | the ending of the language's files |
+| 1245 | `.glicol` | a word | the ending of the language's files |
+| 1249 | `.glicol` | a word | the ending of the language's files |
+| 1272 | `.glicol` | a word | the ending of the language's files |
+| 1314 | `.glicol` | a word | the ending of the language's files |
+| 1324 | `.glicol` | a word | the ending of the language's files |
+
 ### `internal/ui/keymap.go` (9: 8 a word, 1 a fact)
 
 | Line | The words | Kind | Which |
@@ -459,91 +318,6 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 44 | `solo the cursor's chain` | a word | its word for a part |
 | 56 | `save the cursor's chain as a preset` | a word | its word for a part |
 
-### `internal/ui/plugpage.go` (8: 7 a word, 1 a fact)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 112 | `A set that names one still plays: Glicol's own sound stands in.` | a fact | Glicol's engine, samples, own sound or version |
-| 122 | `Chains` | a word | its word for a part |
-| 160 | `the set plays no plug-in yet — Enter on one below puts it on a chain` | a word | its word for a part |
-| 192 | `Enter puts it on a chain · → its controls · p plays a note · / searches · r looks for plug-ins again` | a word | its word for a part |
-| 209 | `%s %s, %s, in %s · Enter puts it on a chain · → its controls · p plays a note` | a word | its word for a part |
-| 451 | `is an effect: it makes no sound of its own — Enter puts a chain through it` | a word | its word for a part |
-| 559 | `w opens a plug-in the set plays (the list above): Enter puts this one on a chain first` | a word | its word for a part |
-| 571 | `has no preset: a comment such as // lead plays` | a word | its comment mark |
-
-### `internal/ui/tools.go` (7: 5 a word, 2 a fact)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 28 | `tools: Alt+C chain · Alt+N song · Alt+E samples · Alt+A arrangement · Alt+W automation · Alt+X export · Alt+P pack` | a word | its word for a part |
-| 33 | `Write this set for glicol.org` | a fact | glicol.org |
-| 34 | `Balance the chains' levels` | a word | its word for a part |
-| 37 | `The chain panel                     Alt+C` | a word | its word for a part |
-| 84 | `.glicol` | a word | the ending of the language's files |
-| 130 | `.web.glicol` | a word | the ending of the language's files |
-| 135 | `written for glicol.org:` | a fact | glicol.org |
-
-### `internal/ui/mixerpage.go` (6: 3 a word, 3 a fact)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 46 | `the fader after the limiter, 0–100%: changes how loud, not how it sounds (// move 0 mixer volume 0.8)` | a word | its comment mark |
-| 48 | `cuts the bass of the whole mix below this many Hz, as Glicol's hpf; off = no filter (mixer hpf, 0 is off)` | a fact | Glicol's engine, samples, own sound or version |
-| 49 | `cuts the treble of the whole mix above this many Hz, as Glicol's lpf; off = no filter (mixer lpf, 0 is off)` | a fact | Glicol's engine, samples, own sound or version |
-| 269 | `would not load: Glicol's own sound plays in its place (see the Plug-ins page)` | a fact | Glicol's engine, samples, own sound or version |
-| 526 | `no chains are playing: ^P on the Play page starts the set` | a word | its word for a part |
-| 621 | `no chains playing` | a word | its word for a part |
-
-### `internal/ui/panelosc.go` (6: 5 a word, 1 the program's own)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 44 | `chain` | a word | its word for a part |
-| 143 | `there is no chain called` | a word | its word for a part |
-| 152 | `a chain takes /chain/NAME/gain, plays, through, bypass, send, duck, arp, strum, follows, slide and step` | the program's own | the OSC address /chain, which holds the word for a part |
-| 156 | `there is no chain called` | a word | its word for a part |
-| 203 | `a duck is another chain, and an amount up to 1` | a word | its word for a part |
-| 254 | `a chain takes gain, plays, through, bypass, send, duck, arp, strum, follows, slide and step` | a word | its word for a part |
-
-### `internal/ui/alone.go` (5: 5 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 15 | `put the cursor in a chain to run it alone (Alt+Enter runs them all)` | a word | its word for a part |
-| 29 | `cannot be run alone: with a ; between chains, or a ' that runs over lines, one chain's lines cannot be told from the next's — Alt+Enter runs them all` | a word | its word for a part |
-| 38 | `runs alone — Alt+Enter runs every chain` | a word | its word for a part |
-| 40 | `runs as it is now; the other chains play on as they were — Alt+Enter runs every chain` | a word | its word for a part |
-| 50 | `put the cursor in a chain to solo it` | a word | its word for a part |
-
-### `internal/ui/mouse.go` (5: 5 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 412 | `This chain alone  Alt+e` | a word | its word for a part |
-| 413 | `Solo this chain  Alt+S` | a word | its word for a part |
-| 440 | `Slice it for a chain  s` | a word | its word for a part |
-| 450 | `Next chain  ]` | a word | its word for a part |
-| 450 | `Chain before  [` | a word | its word for a part |
-
-### `internal/ui/asks.go` (4: 4 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 93 | `level CHAIN · filter CHAIN · sets ~chain FROM TO · nothing` | a word | its word for a part |
-| 102 | `next section · section NAME · hold · toggles CHAIN · nothing` | a word | its word for a part |
-| 121 | `the keys play the chain (nothing: none):` | a word | its word for a part |
-| 129 | `its key chooses the chain · Esc cancels` | a word | its word for a part |
-
-### `internal/ui/groove.go` (4: 4 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 26 | `swing 50-75 (58/16 for sixteenths), then humanise in ms, then % quieter · a chain's name first for one chain:` | a word | its word for a part |
-| 43 | `swing, then humanise: 58 8 (and 58/16 for sixteenths, hat 62 0 for one chain, 50 0 for none)` | a word | its word for a part |
-| 116 | `put the cursor on a note of a seq to say how hard it is played and how long it is held` | a word | its word for where notes are written |
-| 119 | `: say each one's levels in a comment, //` | a word | its comment mark |
-
 ### `internal/ui/openfile.go` (4: 4 a word)
 
 | Line | The words | Kind | Which |
@@ -553,31 +327,31 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 105 | `.glicol` | a word | the ending of the language's files |
 | 139 | `.glicol` | a word | the ending of the language's files |
 
-### `internal/ui/plugadd.go` (4: 4 a word)
+### `internal/ui/settings.go` (4: 3 a fact, 1 the program's own)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
-| 19 | `a new chain of its own` | a word | its word for a part |
-| 43 | `Which chain` | a word | its word for a part |
-| 43 | `: a comment above the chain says so, and ^E on Play runs it` | a word | its word for a part |
-| 54 | `could not find the chain` | a word | its word for a part |
+| 90 | `take OSC messages from this computer: /glicol/amp 0.5 sets the first number of ~amp as it plays · Enter to set the port (8000 unless you change it)` | the program's own | the OSC address /glicol |
+| 98 | `the sites a set may fetch samples from (a set for glicol.org can ask: addSampleFiles); you are asked the first time for each · Enter forgets them all` | a fact | glicol.org |
+| 103 | `Glicol cores` | a fact | Glicol's engine, samples, own sound or version |
+| 103 | `Glicol plays on one core; a set with more chains than one core plays easily is shared among this many, chains that use one another kept together · auto: as m…` | a fact | Glicol's engine, samples, own sound or version |
 
-### `internal/ui/samplepanel.go` (4: 4 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 202 | `the chain` | a word | its word for a part |
-| 296 | `record: a name, beats, and from CHAIN for a chain's own sound (take 4 · riff 8 from lead):` | a word | its word for a part |
-| 408 | `Which chain plays the slices of \` | a word | its word for a part |
-| 411 | `there is no chain called` | a word | its word for a part |
-
-### `internal/ui/export.go` (3: 2 a word, 1 a fact)
+### `internal/ui/tools.go` (4: 2 a word, 2 a fact)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
-| 90 | `cannot export: Glicol refuses the code (see the line marked)` | a word | the language's name |
-| 108 | `plug-ins cannot run for an export here, so Glicol's own sound plays for them:` | a fact | Glicol's engine, samples, own sound or version |
-| 146 | `· // master -14 lufs in the set masters it to a loudness` | a word | its comment mark |
+| 33 | `Write this set for glicol.org` | a fact | glicol.org |
+| 84 | `.glicol` | a word | the ending of the language's files |
+| 130 | `.web.glicol` | a word | the ending of the language's files |
+| 135 | `written for glicol.org:` | a fact | glicol.org |
+
+### `internal/ui/mixerpage.go` (3: 3 a fact)
+
+| Line | The words | Kind | Which |
+| ---: | --- | --- | --- |
+| 48 | `cuts the bass of the whole mix below this many Hz, as Glicol's hpf; off = no filter (mixer hpf, 0 is off)` | a fact | Glicol's engine, samples, own sound or version |
+| 49 | `cuts the treble of the whole mix above this many Hz, as Glicol's lpf; off = no filter (mixer lpf, 0 is off)` | a fact | Glicol's engine, samples, own sound or version |
+| 269 | `would not load: Glicol's own sound plays in its place (see the Plug-ins page)` | a fact | Glicol's engine, samples, own sound or version |
 
 ### `internal/ui/pages.go` (3: 1 a word, 1 a fact, 1 the program's own)
 
@@ -587,48 +361,19 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 658 | `the tools menu: a set from a MIDI file, a song split into stems, the set for glicol.org, the levels balanced, and the panels` | a fact | glicol.org |
 | 661 | `pack the song into one file to send or keep (NAME.glicolpack): the set, its state and the sample files it plays from your samples folder; ^O with the pack's …` | the program's own | the pack file ending .glicolpack |
 
-### `internal/ui/view_server.go` (3: 3 a word)
+### `internal/ui/chainpanel.go` (2: 1 a word, 1 a fact)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
-| 269 | `chain` | a word | its word for a part |
-| 337 | `what a pad or fader does, and the chain the keys play, are set in the main window (Alt+m, MIDI)` | a word | its word for a part |
-| 343 | `chain` | a word | its word for a part |
+| 148 | `Glicol's own` | a fact | Glicol's engine, samples, own sound or version |
+| 175 | `CHAIN` | a word | its word for a part |
 
-### `internal/ui/details.go` (2: 2 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 62 | `the set under the cursor shows here: its chains and code` | a word | its word for a part |
-| 70 | `chains:` | a word | its word for a part |
-
-### `internal/ui/kit.go` (2: 2 a word)
+### `internal/ui/panelosc.go` (2: 1 a word, 1 the program's own)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
-| 134 | `the chains that are playing, a row each` | a word | its word for a part |
-| 506 | `↑↓ choose  ←→ level  u mute  s solo  , . filter  k silence  ⏎ chain  m pages` | a word | its word for a part |
-
-### `internal/ui/knobs.go` (2: 2 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 135 | `put the cursor in a chain to filter it` | a word | its word for a part |
-| 280 | `//` | a word | its comment mark |
-
-### `internal/ui/notes.go` (2: 2 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 58 | `: its notes are in the seq, one after another (away from a seq, Alt+y writes chains of its own)` | a word | its word for a part; its word for where notes are written |
-| 71 | `%s is at the end of the set, as the chain %s — Alt+Enter plays it, Alt+e that chain alone` | a word | its word for a part |
-
-### `internal/ui/setlist.go` (2: 2 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 149 | `cannot export: Glicol refuses the code (see the line marked)` | a word | the language's name |
-| 169 | `nothing to export: no seq plays a synth, a drum or a drum sample` | a word | its word for where notes are written |
+| 44 | `chain` | a word | its word for a part |
+| 152 | `a chain takes /chain/NAME/gain, plays, through, bypass, send, duck, arp, strum, follows, slide and step` | the program's own | the OSC address /chain, which holds the word for a part |
 
 ### `internal/ui/sidepane.go` (2: 2 a word)
 
@@ -637,19 +382,12 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 36 | `Chain` | a word | its word for a part |
 | 353 | `// lead plays NAME plays one;` | a word | its comment mark |
 
-### `internal/ui/tracks.go` (2: 2 a word)
+### `internal/ui/vdevice.go` (2: 2 a word)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
-| 49 | `write a chain, such as` | a word | its word for a part |
-| 51 | `your code runs when Glicol is ready` | a word | the language's name |
-
-### `internal/ui/vdlook.go` (2: 2 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 774 | `m says which chain the keys play` | a word | its word for a part |
-| 805 | `m     which chain the keys play` | a word | its word for a part |
+| 333 | `~chain` | a word | its word for a part |
+| 459 | `does not sound the keys (the log says why): a seq into a synth, a drum or sp does, and so does a chain that plays a plug-in or an sfz instrument` | a word | its word for a part; its word for where notes are written |
 
 ### `internal/ui/view_proto.go` (2: 2 a word)
 
@@ -658,11 +396,36 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 34 | `chain` | a word | its word for a part |
 | 34 | `Chain` | a word | its word for a part |
 
-### `internal/ui/mixerdesk.go` (1: 1 a word)
+### `internal/ui/view_server.go` (2: 2 a word)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
-| 141 | `no chains are playing: ^P on the Play page starts the set` | a word | its word for a part |
+| 269 | `chain` | a word | its word for a part |
+| 343 | `chain` | a word | its word for a part |
+
+### `internal/ui/alone.go` (1: 1 a word)
+
+| Line | The words | Kind | Which |
+| ---: | --- | --- | --- |
+| 29 | `cannot be run alone: with a ; between chains, or a ' that runs over lines, one chain's lines cannot be told from the next's — Alt+Enter runs them all` | a word | its word for a part |
+
+### `internal/ui/asks.go` (1: 1 a word)
+
+| Line | The words | Kind | Which |
+| ---: | --- | --- | --- |
+| 93 | `level CHAIN · filter CHAIN · sets ~chain FROM TO · nothing` | a word | its word for a part |
+
+### `internal/ui/details.go` (1: 1 a word)
+
+| Line | The words | Kind | Which |
+| ---: | --- | --- | --- |
+| 70 | `chains:` | a word | its word for a part |
+
+### `internal/ui/knobs.go` (1: 1 a word)
+
+| Line | The words | Kind | Which |
+| ---: | --- | --- | --- |
+| 280 | `//` | a word | its comment mark |
 
 ### `internal/ui/pack.go` (1: 1 a word)
 
@@ -670,17 +433,17 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | ---: | --- | --- | --- |
 | 111 | `.glicol` | a word | the ending of the language's files |
 
-### `internal/ui/plugab.go` (1: 1 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 48 | `is on no through line: b bypasses an effect a chain goes through` | a word | its word for a part |
-
 ### `internal/ui/plugctl.go` (1: 1 a fact)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
 | 200 | `couldn't load: Glicol's own sound plays instead` | a fact | Glicol's engine, samples, own sound or version |
+
+### `internal/ui/plugpage.go` (1: 1 a word)
+
+| Line | The words | Kind | Which |
+| ---: | --- | --- | --- |
+| 122 | `Chains` | a word | its word for a part |
 
 ### `internal/ui/plugpanel.go` (1: 1 a word)
 
@@ -688,53 +451,17 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | ---: | --- | --- | --- |
 | 634 | `//` | a word | its comment mark |
 
-### `internal/ui/plugview.go` (1: 1 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 50 | `no chain plays it now` | a word | its word for a part |
-
 ### `internal/ui/recover.go` (1: 1 a word)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
 | 62 | `.glicol` | a word | the ending of the language's files |
 
-### `internal/ui/roll.go` (1: 1 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 185 | `seqs play them` | a word | its word for where notes are written |
-
-### `internal/ui/snapshots.go` (1: 1 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 67 | `· g goes back to it · ^S saves it with the song · // move 16 snapshot` | a word | its comment mark |
-
 ### `internal/ui/state.go` (1: 1 a word)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
 | 40 | `chain` | a word | its word for a part |
-
-### `internal/ui/steps.go` (1: 1 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 53 | `e: its chain in the code · Esc: the tracks` | a word | its word for a part |
-
-### `internal/ui/trackcmd.go` (1: 1 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 107 | `type a track number, or put the cursor in a chain` | a word | its word for a part |
-
-### `internal/ui/trackpane.go` (1: 1 a word)
-
-| Line | The words | Kind | Which |
-| ---: | --- | --- | --- |
-| 196 | `the chain panel has the keys:` | a word | its word for a part |
 
 ## The rest of the program
 
@@ -750,24 +477,24 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 415 | `Glicol did not start: %w` | a word | the language's name |
 | 452 | `Glicol is ready` | a word | the language's name |
 | 454 | `starting Glicol` | a word | the language's name |
-| 567 | `Glicol gave %d samples that were not numbers (a note far out of range does it); they were played as silence` | a word | the language's name |
-| 577 | `OSC /glicol:` | the program's own | the OSC address /glicol |
-| 584 | `Glicol itself failed and stopped (` | a word | the language's name |
-| 591 | `Glicol did not start again: %w` | a word | the language's name |
-| 693 | `/glicol` | the program's own | the OSC address /glicol |
-| 693 | `/glicol/` | the program's own | the OSC address /glicol |
-| 700 | `/glicol` | the program's own | the OSC address /glicol |
-| 715 | `%s: the node and the number's place are counted 0, 1, 2…` | a fact | a node is a thing of Glicol; another language may have none |
-| 718 | `%s: Glicol takes a chain and a value (/glicol/amp 0.5), or a chain, node, place and value` | the program's own | the OSC address /glicol, with Glicol's chain, node and place |
-| 736 | `Glicol is not running` | a word | the language's name |
-| 822 | `Glicol did not start:` | a word | the language's name |
-| 1109 | `no chain called %s is playing` | a word | its word for a part |
-| 1317 | `Glicol itself failed: %s` | a word | the language's name |
-| 1322 | `Glicol gave %d samples that were not numbers; they were played as silence` | a word | the language's name |
-| 1370 | `the code has no chain called` | a word | its word for a part |
-| 1372 | `is not heard by itself: name a chain without ~` | a word | its word for a part |
-| 1402 | `; Glicol's own sound plays` | a fact | Glicol's engine, samples, own sound or version |
-| 1414 | `: plug-ins cannot run here (Settings › Plug-ins says why), so Glicol's own sound plays` | a fact | Glicol's engine, samples, own sound or version |
+| 572 | `Glicol gave %d samples that were not numbers (a note far out of range does it); they were played as silence` | a word | the language's name |
+| 582 | `OSC /glicol:` | the program's own | the OSC address /glicol |
+| 589 | `Glicol itself failed and stopped (` | a word | the language's name |
+| 596 | `Glicol did not start again: %w` | a word | the language's name |
+| 698 | `/glicol` | the program's own | the OSC address /glicol |
+| 698 | `/glicol/` | the program's own | the OSC address /glicol |
+| 705 | `/glicol` | the program's own | the OSC address /glicol |
+| 720 | `%s: the node and the number's place are counted 0, 1, 2…` | a fact | a node is a thing of Glicol; another language may have none |
+| 723 | `%s: Glicol takes a chain and a value (/glicol/amp 0.5), or a chain, node, place and value` | the program's own | the OSC address /glicol, with Glicol's chain, node and place |
+| 741 | `Glicol is not running` | a word | the language's name |
+| 827 | `Glicol did not start:` | a word | the language's name |
+| 1114 | `no chain called %s is playing` | a word | its word for a part |
+| 1322 | `Glicol itself failed: %s` | a word | the language's name |
+| 1327 | `Glicol gave %d samples that were not numbers; they were played as silence` | a word | the language's name |
+| 1375 | `the code has no chain called` | a word | its word for a part |
+| 1377 | `is not heard by itself: name a chain without ~` | a word | its word for a part |
+| 1407 | `; Glicol's own sound plays` | a fact | Glicol's engine, samples, own sound or version |
+| 1419 | `: plug-ins cannot run here (Settings › Plug-ins says why), so Glicol's own sound plays` | a fact | Glicol's engine, samples, own sound or version |
 
 ### `internal/songpack/songpack.go` (10: 9 a word, 1 the program's own)
 
@@ -798,9 +525,9 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
-| 138 | `its name is not small letters, digits and -, forty at most (glicol)` | the program's own | an example of a good name or ending in a message |
-| 150 | `a language says the ending of its files (.glicol)` | the program's own | an example of a good name or ending in a message |
-| 158 | `%q is not a file ending (.glicol)` | the program's own | an example of a good name or ending in a message |
+| 138 | `its name is not small letters, digits and -, forty at most (such as glicol)` | the program's own | an example of a good name or ending in a message |
+| 150 | `a language says the ending of its files (such as .glicol)` | the program's own | an example of a good name or ending in a message |
+| 158 | `%q is not a file ending (one is a dot and letters, such as .glicol)` | the program's own | an example of a good name or ending in a message |
 
 ### `internal/paths/paths.go` (3: 3 the program's own)
 
@@ -856,7 +583,7 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
-| 684 | `no chain called` | a word | its word for a part |
+| 763 | `no chain called` | a word | its word for a part |
 
 ### `internal/live/fetch.go` (1: 1 a fact)
 
@@ -890,11 +617,10 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 
 ## Text the program prints or installs
 
-### `cmd/susynth/susynth.1` (256: 211 a word, 36 a fact, 9 the program's own)
+### `cmd/susynth/susynth.1` (255: 211 a word, 36 a fact, 8 the program's own)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
-| 4 | `.TH SUSYNTH-GLICOL 1 "December 2026" "susynth" "User Commands"` | the program's own | the program's old name, SUSYNTH-GLICOL, in the page's heading: out of date |
 | 6 | `susynth \- live\-code music in your terminal, in Glicol` | a word | the language's name |
 | 10 | `.RI [ set.glicol ]` | a word | the ending of the language's files |
 | 18 | `plays music written in Glicol, a language of audio chains: a name, a colon,` | a word | the language's name; its word for a part |
@@ -1151,11 +877,10 @@ The line numbers are those of `e70eace`, which has #85, #90 and #91 in it; a lat
 | 1346 | `The README, for a guide from a first chain to a finished song; the Help page in` | a word | its word for a part |
 | 1347 | `the program, for every key; the Glicol language: https://glicol.org` | a fact | glicol.org |
 
-### `cmd/susynth/agents.txt` (11: 8 a word, 2 a fact, 1 the program's own)
+### `cmd/susynth/agents.txt` (10: 8 a word, 2 a fact)
 
 | Line | The words | Kind | Which |
 | ---: | --- | --- | --- |
-| 1 | `FOR AN AGENT MAKING MUSIC WITH SUSYNTH-GLICOL` | the program's own | the program's old name, susynth-glicol: out of date |
 | 11 | `song.glicol   what it is: code, playable at every moment, and the user's to keep` | a word | the ending of the language's files |
 | 43 | `rest alone. Or write its lines in song.glicol yourself: anything a set can say, you` | a word | the ending of the language's files |
 | 45 | `nodes). Then susynth hear song.glicol.` | a fact | a node is a thing of Glicol; another language may have none |
