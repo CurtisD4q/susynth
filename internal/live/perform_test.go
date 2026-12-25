@@ -161,6 +161,7 @@ func TestASetMixedOutSoundsAsItDid(t *testing.T) {
 		"none, and the new set's":       {"// bpm 120\nbass: sin 110 >> mul 0.3", "// bpm 120\n// bass gain -20\nbass: sig 0", 0.3},
 		"a section's level":             {"// bpm 120\n// section a 64 bars: all\n// a level -20 dB\nbass: sin 110 >> mul 0.3", "// bpm 120\nlead: sig 0", 0.03},
 		"both":                          {"// bpm 120\n// section a 64 bars: all\n// a level -10 dB\n// bass gain -10\nbass: sin 110 >> mul 0.3", "// bpm 120\nlead: sig 0", 0.03},
+		"both, to more than one may be": {"// bpm 120\n// section a 64 bars: all\n// a level -20 dB\n// bass gain -20\nbass: sin 110 >> mul 0.9", "// bpm 120\nlead: sig 0", 0.009},
 		"left out by its section":       {"// bpm 120\n// section a 64 bars: other\nbass: sin 110 >> mul 0.3\nother: sig 0", "// bpm 120\nlead: sig 0", 0},
 		"left out, and a song mixed in": {"// bpm 120\n// section a 64 bars: other\nbass: sin 110 >> mul 0.3\nother: sig 0", "// bpm 120\n// section b 8 bars: all\nlead: sig 0", 0},
 	} {
@@ -180,7 +181,7 @@ func TestASetMixedOutSoundsAsItDid(t *testing.T) {
 			play(s, 2)
 			after := peak(play(s, 0.5))
 			for when, got := range map[string]float64{"before": before, "at once": now, "mixed": after} {
-				if math.Abs(got-c.heard) > 0.02*0.3 {
+				if math.Abs(got-c.heard) > min(0.02*0.3, max(0.1*c.heard, 0.001)) {
 					t.Errorf("%s: the old bass is heard at %.3f, want %.3f", when, got, c.heard)
 				}
 			}
