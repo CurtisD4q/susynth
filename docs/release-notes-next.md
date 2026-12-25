@@ -215,6 +215,14 @@ Each module has its own licence:
 - **A misspelt effect is told of.** `// keys through revrb` passed `check` with a plain "ok". It is
   now a warning, with the nearest name (did you mean `reverb`?), in `check`, `render` and the
   editor. The editor also shows on the message row what a run warns of; before, only the log did.
+- **Other mistakes in comment lines are told of too**, as warnings: an option an effect does not
+  have, a time signature that is not one, `// NAME pan`, a misspelt scale, and a move to a mix that
+  was never kept. The sets play as before. A warning from `render` says its line.
+- **A set that is mixed out keeps its level.** Its `gain` lines and its section's level were lost as
+  the next set came in, which could make it far louder at once, and chains its section left out
+  began to play. If the next set has a mistake in it, the one playing is left as it was.
+- **What you type at a question is always seen.** In a narrow terminal, or one as wide as 150, the
+  questions for swing, exporting and a few more hid it.
 - **Why a file could not be saved can be read.** The reason was often pushed off the end of the
   message row by the file's path.
 - **`susynth find` works with the TR-808 library installed.** It stopped with a crash on a sound as
@@ -222,8 +230,8 @@ Each module has its own licence:
 - **A long refusal is shown whole** under the code, and not cut at the edge.
 - **The screen keeps up.** While a set plays it is drawn as often as Settings says (60 times a
   second unless you change it); before, it was ten. A key shows at once, where it could take a
-  tenth of a second; in a very long set (11 KB) it can still take that, and now and then more,
-  while it plays. This is on Linux, and takes somewhat more of the processor: choose 30 or
+  tenth of a second. In a very long set (11 KB) a key takes about a hundredth of a second while it
+  plays, and now and then a tenth. This is on Linux, and takes somewhat more of the processor: choose 30 or
   15 in Settings for less.
 - **On a full disk, unsaved work is not said to be kept.** Quitting offered "Keep for later"
   when no copy could be written, and the work was lost. It now says so, and stays.
