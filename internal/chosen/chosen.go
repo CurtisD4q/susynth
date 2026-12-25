@@ -7,8 +7,9 @@
 // Glicol module (susynth modules add) reads the sets, answers every
 // ability, makes a set ready for its engine, runs a set's JavaScript, and
 // its engine file plays. (Its samples are the module's either way.) If
-// the module is not added, or is not the files it says it is, susynth
-// says why and does not start: it does not fall back.
+// the module is not added, or is not the files it says it is, there is no
+// language (Why): susynth says so, and what to add, and plays nothing. It
+// does not fall back.
 //
 // "module:FOLDER" is the same with the module in FOLDER (the folder that
 // holds its module.json), not the one that was added: for a test, which
@@ -61,6 +62,7 @@ var (
 	reader lang.Reader   = glicol.Lang
 	run    runner.Runner = glicolrun.Runner
 	module bool
+	why    error // why there is no language (Why)
 )
 
 func choose() {
@@ -76,10 +78,12 @@ func choose() {
 		} else {
 			r, err = FromModule(modules.Dir(), paths.CacheDir())
 		}
+		if err != nil && !in {
+			why = err
+			reader, run = none{err}, noRunner{none: none{err}}
+			return
+		}
 		if err != nil {
-			if adding() {
-				return // a command that adds the module must run without it
-			}
 			fmt.Fprintf(os.Stderr, "susynth: %s is module, and the %s module cannot be used: %v\n", Env, Name, err)
 			os.Exit(2)
 		}
@@ -88,13 +92,6 @@ func choose() {
 		fmt.Fprintf(os.Stderr, "susynth: %s is %q: built-in, module or module:FOLDER\n", Env, from)
 		os.Exit(2)
 	}
-}
-
-// adding reports whether the program was started to look after its
-// modules: the one command that must run when the module the switch asks
-// for is not there.
-func adding() bool {
-	return len(os.Args) > 1 && os.Args[1] == "modules"
 }
 
 // Reader is the language of the sets: its reader, with every ability it
@@ -109,6 +106,10 @@ func Runner() runner.Runner {
 	once.Do(choose)
 	return run
 }
+
+// Asked reports whether the language is to be an added module's: then
+// adding the module is what gives susynth its language.
+func Asked() bool { return os.Getenv(Env) == "module" }
 
 // Module reports whether the language is the added module's, and nothing
 // of it the program's own.

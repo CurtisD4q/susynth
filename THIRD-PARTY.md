@@ -105,7 +105,7 @@ recording and no font.
 | The words and layout of a plan | `kit/plan/words.txt`, `kit/plan/format.txt` | this repository's |
 
 Not embedded, but written into the source as figures: the table of sung vowels' formants in
-`internal/synth/formants.go`. Its comment says they are the figures Sonic Pi's vowel effect
+`kit/voice/formants.go`. Its comment says they are the figures Sonic Pi's vowel effect
 uses (Sonic Pi is MIT), which are those of the Csound manual's table. No licence is named
 for the Csound manual, here or in `LICENSES.md`.
 
@@ -120,22 +120,14 @@ for the Csound manual, here or in `LICENSES.md`.
   that susynth can fetch when asked, each with the licence its entry gives (CC0, CC BY 4.0,
   public domain). None of those files is in this repository or in the program.
 
-## Where `LICENSES.md` and this list differ
+## Where `LICENSES.md` and this list differed
 
-1. `LICENSES.md` says the engine as built has the crates "`glicol/Cargo.lock` names". That is
-   so for `glicol.wasm.gz`. `glicol-0.13.5.wasm.gz` is built from `glicol/v0135/Cargo.lock`,
-   and from Glicol 0.13.5 as crates.io has it, not from `glicol/vendor/`.
-2. It does not say that one of those crates, smartstring, is under MPL-2.0.
-3. It says of the test sets in `compat/` "each file says"; 25 of 76 do not.
-4. Its table of Glicol code names four folders. `internal/glicolmodule`, which writes
-   Glicol as a module, is not in it and has no `LICENSE` file of its own.
-5. Under "Other people's libraries" it names each library's main licence, and those agree
-   with this list. It does not name the second licences inside goja (Lucent, V8), oto (Oboe)
-   and regexp2 (`ATTRIB`), or the Go Authors' files inside purego.
-6. It calls sourcemap and golang.org/x "BSD". sourcemap's is the two-clause text;
-   golang.org/x's is the three-clause text, with a `PATENTS` file.
-7. It does not name Go itself.
-8. It names no licence for the Csound manual's table of formants.
+When this list was first written, `LICENSES.md` differed from it in eight places: the lock
+file the 0.13.5 engine is built from, smartstring's MPL-2.0, the 25 test sets in `compat/`
+that name no licence, `internal/glicolmodule`, the second licences inside four libraries,
+the two BSD texts, Go itself, and the Csound manual's table. Each was checked again at commit
+`81ad0ee` (25 December 2026) and `LICENSES.md` now says each. One thing had moved since: the
+table of formants is in `kit/voice/formants.go`, not `internal/synth/formants.go`.
 
 `NOTICE` agrees with what was found: it names wazero, the one library with a `NOTICE` file.
 
