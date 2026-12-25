@@ -1,6 +1,7 @@
 package media
 
 import (
+	"errors"
 	"fmt"
 	"io"
 
@@ -9,7 +10,11 @@ import (
 )
 
 // FLAC reads FLAC files with the decoder in the flac package.
-type FLAC struct{}
+type FLAC struct {
+	// Max is the most samples Decode gives, all channels counted (0: as
+	// many as MaxBytes allows). A file with more is ErrTooLong.
+	Max int
+}
 
 func (FLAC) Name() string         { return "flac" }
 func (FLAC) Extensions() []string { return []string{".flac"} }
@@ -51,7 +56,7 @@ func (FLAC) Info(r io.ReadSeeker) (cm.Info, error) {
 }
 
 // Decode reads the whole file.
-func (FLAC) Decode(r io.ReadSeeker) (cm.Clip, error) {
+func (d FLAC) Decode(r io.ReadSeeker) (cm.Clip, error) {
 	if _, err := r.Seek(0, io.SeekStart); err != nil {
 		return cm.Clip{}, err
 	}
@@ -62,7 +67,10 @@ func (FLAC) Decode(r io.ReadSeeker) (cm.Clip, error) {
 	if len(b) > MaxBytes {
 		return cm.Clip{}, fmt.Errorf("flac: the file is more than %d bytes", MaxBytes)
 	}
-	st, err := flac.Decode(b)
+	st, err := flac.DecodeMax(b, d.Max)
+	if errors.Is(err, flac.ErrTooLong) {
+		return cm.Clip{}, fmt.Errorf("flac: %w", ErrTooLong)
+	}
 	if err != nil {
 		return cm.Clip{}, err
 	}

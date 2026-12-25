@@ -10,7 +10,11 @@ import (
 )
 
 // Ogg reads Ogg Vorbis files with oggvorbis, in pure Go.
-type Ogg struct{}
+type Ogg struct {
+	// Max is the most samples Decode gives, all channels counted (0: as
+	// many as MaxBytes allows). A file with more is ErrTooLong.
+	Max int
+}
 
 func (Ogg) Name() string         { return "ogg" }
 func (Ogg) Extensions() []string { return []string{".ogg", ".oga"} }
@@ -41,19 +45,22 @@ func (Ogg) Info(r io.ReadSeeker) (cm.Info, error) {
 }
 
 // Decode reads the whole stream. A stream cut short gives what is there.
-func (Ogg) Decode(r io.ReadSeeker) (cm.Clip, error) {
+func (d Ogg) Decode(r io.ReadSeeker) (cm.Clip, error) {
 	o, f, err := openOgg(r)
 	if err != nil {
 		return cm.Clip{}, err
 	}
 	limit := MaxBytes / 4
+	if d.Max > 0 {
+		limit = min(limit, d.Max)
+	}
 	var out []float32
 	buf := make([]float32, 8192*f.Channels)
 	for {
 		n, err := o.Read(buf)
 		out = append(out, buf[:n]...)
 		if len(out) > limit {
-			return cm.Clip{}, fmt.Errorf("ogg: more than %d bytes of sound", MaxBytes)
+			return cm.Clip{}, fmt.Errorf("ogg: %w", ErrTooLong)
 		}
 		if errors.Is(err, io.EOF) || (err != nil && len(out) > 0) {
 			break
