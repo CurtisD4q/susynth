@@ -33,7 +33,7 @@ func TestWarmSaysWhatWasKept(t *testing.T) {
 	if out, code := run(good); code != 0 || !strings.Contains(out, "it is kept in "+good) {
 		t.Errorf("a folder that can be written gave %d: %s", code, out)
 	}
-	kept, _ := filepath.Glob(filepath.Join(good, "*", "*"))
+	kept, _ := filepath.Glob(filepath.Join(good, "compiled", "*", "*", "*"))
 	if len(kept) == 0 {
 		t.Fatal("nothing was kept")
 	}
@@ -42,8 +42,23 @@ func TestWarmSaysWhatWasKept(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if out, code := run(good); code != 1 || !strings.Contains(out, "is ready") || !strings.Contains(out, "damaged") || strings.Contains(out, "it is kept") {
+	if out, code := run(good); code != 0 || !strings.Contains(out, "it is kept in "+good) || strings.Contains(out, "damaged") {
 		t.Errorf("files cut short gave %d: %s", code, out)
+	}
+	for _, f := range kept {
+		if st, err := os.Stat(f); err != nil || st.Size() <= 1000 {
+			t.Errorf("%s was cut short, and is not compiled again: %v", f, err)
+		}
+	}
+	if runtime.GOOS != "windows" && os.Geteuid() != 0 { // root deletes what it likes
+		for _, f := range kept {
+			os.Truncate(f, 1000)
+			os.Chmod(filepath.Dir(f), 0o500)
+			defer os.Chmod(filepath.Dir(f), 0o700)
+		}
+		if out, code := run(good); code != 1 || !strings.Contains(out, "is ready") || !strings.Contains(out, "damaged") || strings.Contains(out, "it is kept") {
+			t.Errorf("files cut short that cannot be deleted gave %d: %s", code, out)
+		}
 	}
 
 	file := filepath.Join(dir, "file")

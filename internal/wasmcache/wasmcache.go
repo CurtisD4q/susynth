@@ -3,6 +3,13 @@
 // only a saving of time: what cannot be kept, or cannot be read again (the
 // disk is full, the folder is not the person's to write, a file is cut
 // short), is compiled and run without it.
+//
+// wazero names what it keeps by hashes of its own. So that it is known
+// whose each file is, a module's file is compiled into a folder that has
+// the file's sha256 as its name (For), with a note in it of the module it
+// is from. Whoever uses the folder has a shared lock on it, which ends with
+// the process. Tidy takes away a folder that no module needs now and that
+// nobody has: never one because it is old.
 package wasmcache
 
 import (
@@ -47,8 +54,8 @@ var (
 	first error
 )
 
-// ErrDamaged is Lost's reason where what was kept cannot be read again. It
-// is not replaced: it stays so until it is deleted.
+// ErrDamaged is Lost's reason where what was kept cannot be read again, and
+// could not be taken away either (Mended): it stays so until it is deleted.
 var ErrDamaged = errors.New("a file kept there is damaged")
 
 func note(err error) {

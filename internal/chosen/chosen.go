@@ -33,6 +33,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
@@ -169,6 +170,8 @@ func from(m modules.Module, cache string, coming *modhost.Coming) (runner.Runner
 	d := l.Describe()
 	plays := glicolrun.EngineFrom(l, func(version string) ([]byte, error) {
 		return modengine.Load(m, modengine.Role(version, d.Version))
+	}, func(version, cache string) string {
+		return wasmcache.For(cache, m.Dir, m.Files[modengine.Role(version, d.Version)].SHA256)
 	})
 	x := &expander{m: m, cache: cache}
 	return runner.Conducted(runner.Conduct{
