@@ -117,3 +117,18 @@ func TestSFZLoopHolds(t *testing.T) {
 		t.Errorf("the looped note has faded to %.4f", rms)
 	}
 }
+
+// An opcode that waits for a controller is read by its number, whatever
+// comes after it.
+func TestSFZReadsControllers(t *testing.T) {
+	for k, want := range map[string]struct {
+		low bool
+		cc  int
+		ok  bool
+	}{"locc64": {true, 64, true}, "hicc1": {false, 1, true}, "locc64x": {true, 64, true}, "hicc": {}, "locc": {}, "lochan": {}, "volume": {}} {
+		low, cc, ok := sfzCC(k)
+		if ok != want.ok || ok && (low != want.low || cc != want.cc) {
+			t.Errorf("%s: %v, %d, %v", k, low, cc, ok)
+		}
+	}
+}

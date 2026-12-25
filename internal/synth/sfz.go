@@ -147,7 +147,7 @@ const (
 
 // maxSFZMerge is how many opcodes may be given to regions, a group's to
 // each of its own (a variable so a test can make it small).
-var maxSFZMerge = 20 << 20
+var maxSFZMerge = 4 << 20
 
 // maxSFZRegions is how many regions an instrument may have, those that are
 // left out among them: the largest there are have some thousands. (A
@@ -384,7 +384,13 @@ func readSFZ(path, bank string) (*SFZ, error) {
 		if after != nil {
 			end = after[0]
 		}
-		cur[strings.ToLower(text[t[4]:t[5]])] = strings.TrimSpace(text[t[1]:end])
+		k := strings.ToLower(text[t[4]:t[5]])
+		if curName != "control" && !sfzOpcodes[k] {
+			if _, _, ok := sfzCC(k); !ok {
+				continue // one that this player does not know
+			}
+		}
+		cur[k] = strings.TrimSpace(text[t[1]:end])
 	}
 	if !tooMany {
 		finish()
@@ -476,6 +482,36 @@ func sfzNum(op map[string]string, k string, d float64) float64 {
 	return d
 }
 
+// sfzOpcodes are the opcodes sfzMakeRegion looks at, but for sfzCC's. The
+// others are not kept.
+var sfzOpcodes = func() map[string]bool {
+	m := map[string]bool{}
+	for _, k := range strings.Fields(`amp_veltrack ampeg_attack ampeg_release amplitude end
+		global_volume group_volume hikey hirand hivel key lokey loop_end loop_mode loop_start
+		loopend loopmode loopstart lorand lovel master_volume note_offset octave_offset offset
+		pan pitch pitch_keycenter pitch_keytrack sample seq_length seq_position sw_default
+		sw_last transpose trigger tune volume`) {
+		m[k] = true
+	}
+	return m
+}()
+
+// sfzCC reads an opcode that waits for a controller: locc64 (low) or hicc64.
+func sfzCC(k string) (low bool, cc int, ok bool) {
+	n, low := strings.CutPrefix(k, "locc")
+	if !low {
+		if n, ok = strings.CutPrefix(k, "hicc"); !ok {
+			return false, 0, false
+		}
+	}
+	end := 0
+	for end < len(n) && n[end] >= '0' && n[end] <= '9' {
+		end++
+	}
+	cc, err := strconv.Atoi(n[:end])
+	return low, cc, err == nil
+}
+
 // sfzMakeRegion turns a region's opcodes into what is played; ok is false
 // for one this player leaves out.
 func sfzMakeRegion(op, control map[string]string, swDefault *string) (sfzRegion, bool) {
@@ -490,18 +526,13 @@ func sfzMakeRegion(op, control map[string]string, swDefault *string) (sfzRegion,
 	// a region that waits for a controller (a held pedal, say) is left out:
 	// every controller is taken to be at rest, or where <control> puts it
 	for k, v := range op {
-		var cc int
-		if n, _ := fmt.Sscanf(k, "locc%d", &cc); n == 1 {
-			lo, _ := strconv.ParseFloat(v, 64)
-			if sfzNum(control, fmt.Sprintf("set_cc%d", cc), 0) < lo {
-				return r, false
-			}
+		low, cc, ok := sfzCC(k)
+		if !ok {
+			continue
 		}
-		if n, _ := fmt.Sscanf(k, "hicc%d", &cc); n == 1 {
-			hi, _ := strconv.ParseFloat(v, 64)
-			if sfzNum(control, fmt.Sprintf("set_cc%d", cc), 0) > hi {
-				return r, false
-			}
+		at, _ := strconv.ParseFloat(v, 64)
+		if is := sfzNum(control, "set_cc"+strconv.Itoa(cc), 0); low && is < at || !low && is > at {
+			return r, false
 		}
 	}
 	// key switches: only the articulation the instrument starts on

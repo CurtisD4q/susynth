@@ -99,6 +99,11 @@ func TestASetThatIsAPipe(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("it is waited for")
 	}
+	for file, shell := range map[string]bool{"/dev/stdin": true, "/dev/fd/63": true, "/proc/self/fd/5": true, "/dev/shm/a.glicol": false, "/dev/fd/../shm/a.glicol": false, "/proc/7/a": false} {
+		if fromShell(filepath.Clean(file)) != shell {
+			t.Errorf("%s: the shell's is %v", file, !shell)
+		}
+	}
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

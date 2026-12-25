@@ -119,7 +119,7 @@ func readMusic(path, ext string) (doc score.Doc, song score.Song, said []string,
 		doc, said, err = song.Tidy()
 		return
 	}
-	f, err := os.Open(path)
+	f, err := paths.Open(path)
 	if err != nil {
 		return
 	}
