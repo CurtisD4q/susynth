@@ -143,7 +143,7 @@ func TestSessionFailsSoftly(t *testing.T) {
 	if s.Status("no such synth") != plugin.Failed {
 		t.Fatal("a plug-in that is not installed should be Failed")
 	}
-	if !strings.Contains(strings.Join(said(), "\n"), `plug-in "No Such Synth": it is not installed`) {
+	if !strings.Contains(strings.Join(said(), "\n"), `plug-in "No Such Synth": no instrument plug-in here has that name`) {
 		t.Errorf("said %q", said())
 	}
 	if s.Status("never asked for") != plugin.Failed {
@@ -473,7 +473,7 @@ func TestSessionViewAndRestart(t *testing.T) {
 	if len(ps) != 2 || ps[0].State != "ready" || ps[0].Info.Format != "clap" || ps[0].Blocks != 1 || ps[0].Late != 0 || ps[0].Crashes != 0 {
 		t.Fatalf("%+v", ps)
 	}
-	if ps[1].State != "stand-in" || !strings.Contains(ps[1].Why, "not installed") {
+	if ps[1].State != "stand-in" || !strings.Contains(ps[1].Why, "no instrument plug-in here has that name") {
 		t.Errorf("%+v", ps[1])
 	}
 	if v := s.Values("test synth"); len(v) != 1 || v[7] != 0.3 {
