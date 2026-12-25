@@ -1,6 +1,6 @@
-This is the licence of one file in this folder, formants.go, the table of sung
-vowels' formants. The other files here are under susynth's own licence, the
-Apache License 2.0.
+This is the licence of one file of susynth's, kit/voice/formants.go, the table
+of sung vowels' formants. The other files in that folder are under susynth's own
+licence, the Apache License 2.0.
 
 The table is copied from Sonic Pi (https://github.com/sonic-pi-net/sonic-pi),
 from src/sonic_pi/fx.clj in its folder etc/synthdefs/designs/overtone/sonic-pi/.
