@@ -32,7 +32,7 @@ func warm(args []string) int {
 	took := time.Since(t).Seconds()
 	switch err := wasmcache.Lost(); {
 	case errors.Is(err, wasmcache.ErrDamaged):
-		fmt.Fprintf(stderr, inWords("{Lang} is ready (%.1f s), but %s has a damaged file, so each start compiles it again. Delete the folder wazero-... in it, then: susynth warm\n"), took, paths.CacheDir())
+		fmt.Fprintf(stderr, inWords("{Lang} is ready (%.1f s), but %s has a damaged file that susynth could not delete, so each start compiles it again. Delete the folder compiled in it, then: susynth warm\n"), took, paths.CacheDir())
 		return 1
 	case err != nil:
 		fmt.Fprintf(stderr, inWords("{Lang} is ready (%.1f s), but it could not be kept in %s: %v. Until it can be, each start compiles it again.\n"), took, paths.CacheDir(), err)

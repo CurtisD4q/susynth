@@ -109,7 +109,7 @@ func TestMixIn(t *testing.T) {
 	if _, err := s.MixIn("// bpm 120\nlead: sin 660 >> mul 0.1\nbeat: seq 60 _ 60 _ >> bd 0.1\narp: seq ~m ~m >> squsynth 0.01 0.1 >> mul 0.1\n~m: choose 72"); err != nil {
 		t.Fatal(err)
 	}
-	play(s, 0.3)
+	play(s, 1.7) // over the bar line: a mix waits for it
 	names := strings.Join(trackNames(s.Eng), " ")
 	if strings.Contains(" "+names+" ", " pad ") {
 		t.Errorf("the old pad came back under its own name for a moment: %s", names)
@@ -222,7 +222,7 @@ func TestASetRefusedIsMixedInOnceItIsMended(t *testing.T) {
 		}
 	}
 	s.Run("// bpm 120\nlead: sin 440 >> mul 0.1", 0)
-	play(s, 0.5)
+	play(s, 2) // over the bar line
 	if v := trackView(t, s.Eng, engine.OldPrefix+"pad"); v.Mute || v.Level != 0.5 {
 		t.Errorf("the old pad, which section b plays: %+v", v)
 	}

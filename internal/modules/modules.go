@@ -233,6 +233,36 @@ func ReadManifest(dir string) (Module, error) {
 	return m, m.Manifest.check()
 }
 
+// Needs reports whether the module in dir names a file with this sha256
+// now. It is for those who keep something made of a module's files: yes
+// also where that cannot be told (its manifest cannot be read), and no
+// where there is no module.
+func Needs(dir, sum string) bool {
+	if _, err := os.Lstat(filepath.Join(dir, ManifestFile)); errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	m, err := ReadManifest(dir)
+	if err != nil {
+		return true
+	}
+	for role, file := range m.Files {
+		if file.SHA256 == sum {
+			return true
+		}
+		if file.SHA256 != "" {
+			continue
+		}
+		b, err := m.Take(role) // its maker leaves the sum out while it is being written
+		if err != nil {
+			return true
+		}
+		if h := sha256.Sum256(b); hex.EncodeToString(h[:]) == sum {
+			return true
+		}
+	}
+	return false
+}
+
 // Read reads the module in dir and checks it: what its manifest says, and
 // that each file it names is there, is a plain file, and holds what the
 // manifest says it holds where it says.

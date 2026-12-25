@@ -35,9 +35,12 @@ const (
 // reader that goes with them. What is needed of it is asked here, and is
 // data from then on: an engine is given code, and plays, on the thread
 // that renders, where a language that may be a module is not asked.
-func EngineFrom(l lang.Reader, file func(version string) ([]byte, error)) lang.Engine {
+//
+// in says which folder of a cache that file is kept compiled in; nil: the
+// cache itself.
+func EngineFrom(l lang.Reader, file func(version string) ([]byte, error), in func(version, cache string) string) lang.Engine {
 	d := l.Describe()
-	e := engine{file: file, got: &sync.Map{}, own: d.Version, fixed: Fixed(d.CommentMark)}
+	e := engine{file: file, in: in, got: &sync.Map{}, own: d.Version, fixed: Fixed(d.CommentMark)}
 	if namer, ok := lang.As[lang.DrumNamer](l); ok {
 		e.drums = namer.DrumNames()
 	}
@@ -46,6 +49,7 @@ func EngineFrom(l lang.Reader, file func(version string) ([]byte, error)) lang.E
 
 type engine struct {
 	file  func(version string) ([]byte, error)
+	in    func(version, cache string) string
 	got   *sync.Map              // the files had, by version
 	own   string                 // the version of a player that asks for none: the reader's own
 	fixed func(code string) bool // Fixed
@@ -94,6 +98,9 @@ func (e engine) Start(o lang.Options) (lang.Player, error) {
 		wasm, _ = e.got.LoadOrStore(opts.Version, b)
 	}
 	opts.Engine = wasm.([]byte)
+	if e.in != nil {
+		opts.CacheDir = e.in(opts.Version, opts.CacheDir)
+	}
 	vm, err := glicolvm.New(context.Background(), opts)
 	if err != nil {
 		return nil, err

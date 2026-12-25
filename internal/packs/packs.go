@@ -16,6 +16,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/CurtisD4q/susynth/internal/dirlock"
 )
 
 // Pack is a sample library that can be installed.
@@ -79,11 +81,13 @@ var client = &http.Client{Transport: &http.Transport{
 type Result struct {
 	Banks, Files, Skipped int
 	Licence               string // where the licence was written
+	Other                 bool   // another susynth installed it meanwhile: the rest is not known
 }
 
 // Install downloads a pack and unpacks its .wav and .flac files into
 // samplesDir, one bank per folder. Files that are already there are kept,
-// so installing again finishes a download that was cut short.
+// so installing again finishes a download that was cut short. One susynth
+// installs at a time, and another waits.
 func Install(ctx context.Context, p Pack, samplesDir string, progress func(string)) (Result, error) {
 	var res Result
 	if progress == nil {
@@ -91,6 +95,26 @@ func Install(ctx context.Context, p Pack, samplesDir string, progress func(strin
 	}
 	if err := os.MkdirAll(samplesDir, 0o755); err != nil {
 		return res, err
+	}
+	licenceFile := filepath.Join(samplesDir, "licences", p.Name+".txt") // written last
+	before, _ := os.Stat(licenceFile)
+	waited := false
+	unlock, locked, err := dirlock.Long(ctx, samplesDir, func() {
+		waited = true
+		progress("another susynth is installing: waiting for it")
+	})
+	if err != nil {
+		return res, err
+	}
+	defer unlock()
+	if now, err := os.Stat(licenceFile); err == nil && waited && (before == nil || !now.ModTime().Equal(before.ModTime())) {
+		return Result{Licence: licenceFile, Other: true}, nil
+	}
+	if locked { // what one that was killed had downloaded
+		left, _ := filepath.Glob(filepath.Join(samplesDir, ".download-*.zip"))
+		for _, f := range left {
+			os.Remove(f)
+		}
 	}
 	tmp, err := os.CreateTemp(samplesDir, ".download-*.zip")
 	if err != nil {
@@ -180,9 +204,8 @@ func Install(ctx context.Context, p Pack, samplesDir string, progress func(strin
 	if res.Files == 0 {
 		return res, errors.New("the download had no .wav or .flac files")
 	}
-	ld := filepath.Join(samplesDir, "licences")
-	if err := os.MkdirAll(ld, 0o755); err == nil {
-		res.Licence = filepath.Join(ld, p.Name+".txt")
+	if err := os.MkdirAll(filepath.Dir(licenceFile), 0o755); err == nil {
+		res.Licence = licenceFile
 		text := fmt.Sprintf("%s\nfrom https://github.com/%s\nlicence: %s\n", p.Title, p.Repo, p.Licence)
 		if p.Note != "" {
 			text += "note: " + p.Note + "\n"

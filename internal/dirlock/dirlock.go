@@ -32,6 +32,24 @@ func Wait(ctx context.Context, dir string, most time.Duration) (unlock func(), e
 	}
 }
 
+// Long is Wait for something that may take an hour, a download: it waits
+// until ctx ends, and calls waiting once if another has the lock. With no
+// lock to be had, it goes on without, and locked is false.
+func Long(ctx context.Context, dir string, waiting func()) (unlock func(), locked bool, err error) {
+	unlock, err = Try(dir)
+	if errors.Is(err, ErrHeld) {
+		waiting()
+		unlock, err = Wait(ctx, dir, 24*time.Hour)
+	}
+	switch {
+	case err == nil:
+		return unlock, true, nil
+	case ctx.Err() != nil || errors.Is(err, ErrHeld):
+		return nil, false, err
+	}
+	return func() {}, false, nil
+}
+
 // Brief is Wait for something small that is to be done in any case: with
 // no lock to be had in a second, it goes on without.
 func Brief(dir string) (unlock func()) {

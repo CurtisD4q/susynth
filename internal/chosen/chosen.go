@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/glicolrun"
@@ -33,6 +34,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
@@ -60,7 +62,20 @@ var (
 	reader lang.Reader
 	module bool
 	why    error // why there is no language (Why)
+	watch  atomic.Pointer[modules.Watch]
 )
+
+// Notes is what to say of the language's module since it was last asked:
+// that another has been put in its place, or it was removed, while this
+// one plays.
+func Notes() []string {
+	if w := watch.Load(); w != nil {
+		if said := w.Changed(); said != "" {
+			return []string{said}
+		}
+	}
+	return nil
+}
 
 func choose() {
 	from := os.Getenv(Env)
@@ -167,8 +182,11 @@ func from(m modules.Module, cache string, coming *modhost.Coming) (runner.Runner
 		return nil, fmt.Errorf("the %s module's reader does not say how its sets are made ready for its engine: it is a reader only", m.Name)
 	}
 	d := l.Describe()
+	watch.Store(modules.NewWatch(m, "reader"))
 	plays := glicolrun.EngineFrom(l, func(version string) ([]byte, error) {
 		return modengine.Load(m, modengine.Role(version, d.Version))
+	}, func(version, cache string) string {
+		return wasmcache.For(cache, m.Dir, m.Files[modengine.Role(version, d.Version)].SHA256)
 	})
 	x := &expander{m: m, cache: cache}
 	return runner.Conducted(runner.Conduct{

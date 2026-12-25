@@ -198,9 +198,12 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 			return nil, err
 		}
 		// what is run is what was read here, and no other bytes
-		if sum := sha256.Sum256(wasm); file.SHA256 != "" && hex.EncodeToString(sum[:]) != file.SHA256 {
+		h := sha256.Sum256(wasm)
+		sum := hex.EncodeToString(h[:])
+		if file.SHA256 != "" && sum != file.SHA256 {
 			return nil, fmt.Errorf("%s is not the file its module says it is (its sha256 differs)", file.Name)
 		}
+		o.CacheDir = wasmcache.For(o.CacheDir, m.Dir, sum)
 		c = compile(ctx, wasm, o)
 	}
 	o.CacheDir = c.cache
@@ -258,14 +261,22 @@ type compiled struct {
 func compile(ctx context.Context, wasm []byte, o Options) *compiled {
 	c := &compiled{cache: o.CacheDir, outer: ctx, limit: o.Start}
 	c.in, c.cancel = context.WithTimeout(ctx, o.Start)
-	for {
+	for mended := false; ; {
 		cfg := wasmcache.With(wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(maxPages), c.cache)
 		c.rt = wazero.NewRuntimeWithConfig(ctx, cfg)
 		if _, c.err = wasi_snapshot_preview1.Instantiate(c.in, c.rt); c.err != nil {
 			return c
 		}
 		c.mod, c.err = c.rt.CompileModule(c.in, wasm)
-		if c.err == nil || c.cache == "" || c.in.Err() != nil || !wasmcache.Failed(c.err) {
+		if c.err == nil || c.cache == "" || c.in.Err() != nil {
+			return c
+		}
+		if !mended && wasmcache.Mended(c.err, c.cache) {
+			mended = true
+			c.rt.Close(context.Background())
+			continue
+		}
+		if !wasmcache.Failed(c.err) {
 			return c
 		}
 		c.rt.Close(context.Background())
