@@ -16,6 +16,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -45,6 +46,22 @@ type Options struct {
 	CacheDir string        // a folder for the reader compiled to machine code; "": none
 	Start    time.Duration // how long it may take to load; 0: a minute
 	Answer   time.Duration // how long it may take to answer; 0: ten seconds
+	// Checked says that the module was read this moment, and every file of
+	// it checked (modules.Read, modules.List): Open does not do it again.
+	// The file it runs is held to its sha256 all the same
+	Checked bool
+	// Coming is the reader on its way, from Soon; nil: it is loaded now
+	Coming *Coming
+}
+
+func (o Options) bounded() Options {
+	if o.Start <= 0 {
+		o.Start = time.Minute
+	}
+	if o.Answer <= 0 {
+		o.Answer = 10 * time.Second
+	}
+	return o
 }
 
 // The bounds on a reader.
@@ -139,8 +156,9 @@ func (r *Reader) keep(code string, got lang.Reading) {
 }
 
 // Open loads the reader of the language module m and asks it to describe
-// itself. The module is read again first, so that a file changed since it
-// was added is found where its manifest gives a sha256.
+// itself. The module is read again first (but for Options.Checked), so that
+// a file changed since it was added is found where its manifest gives a
+// sha256.
 func Open(ctx context.Context, m modules.Module, o Options) (*Reader, error) {
 	return OpenRole(ctx, m, "reader", o)
 }
@@ -151,9 +169,15 @@ func Open(ctx context.Context, m modules.Module, o Options) (*Reader, error) {
 // and bounded as the reader is. Only the reader says what the language
 // is: what another file says of itself is not asked.
 func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*Reader, error) {
-	m, err := modules.Again(m)
-	if err != nil {
-		return nil, err
+	if o.Coming != nil {
+		defer o.Coming.Drop() // but for what is taken of it
+	}
+	if !o.Checked {
+		read, err := modules.Again(m)
+		if err != nil {
+			return nil, err
+		}
+		m = read
 	}
 	if m.Kind != modules.KindLanguage {
 		return nil, fmt.Errorf("%s is not a language", m.Name)
@@ -162,25 +186,26 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 	if !ok {
 		return nil, fmt.Errorf("the %s module has no %q file", m.Name, role)
 	}
-	wasm, err := os.ReadFile(filepath.Join(m.Dir, file.Name))
-	if err != nil {
-		return nil, err
-	}
-	what := "reader"
-	if role != "reader" {
-		what = role
-	}
-	if o.Start <= 0 {
-		o.Start = time.Minute
-	}
-	if o.Answer <= 0 {
-		o.Answer = 10 * time.Second
-	}
+	o = o.bounded()
 	r := &Reader{name: m.Name, wait: o.Answer}
 	fail := func(err error) (*Reader, error) {
-		return nil, fmt.Errorf("the %s module's %s is not loaded: %w", m.Name, what, err)
+		return nil, fmt.Errorf("the %s module's %s is not loaded: %w", m.Name, role, err)
 	}
-	if r.guest, err = start(ctx, wasm, m.Name, &o); err != nil {
+	c, wasm, ok := o.Coming.take(m.Dir, role, file.SHA256)
+	if !ok {
+		var err error
+		if wasm, err = os.ReadFile(filepath.Join(m.Dir, file.Name)); err != nil {
+			return nil, err
+		}
+		// what is run is what was read here, and no other bytes
+		if sum := sha256.Sum256(wasm); file.SHA256 != "" && hex.EncodeToString(sum[:]) != file.SHA256 {
+			return nil, fmt.Errorf("%s is not the file its module says it is (its sha256 differs)", file.Name)
+		}
+		c = compile(ctx, wasm, o)
+	}
+	o.CacheDir = c.cache
+	var err error
+	if r.guest, err = c.run(m.Name); err != nil {
 		return fail(err)
 	}
 	shut := func(err error) (*Reader, error) {
@@ -200,7 +225,7 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 		if r.desc, err = describe(*a.Description, m.Manifest); err != nil {
 			return shut(err)
 		}
-		r.boot = func() (guest, error) { return start(context.Background(), wasm, m.Name, &o) }
+		r.boot = func() (guest, error) { return start(context.Background(), wasm, m.Name, o) }
 	}
 	for _, c := range a.Can {
 		if slices.Contains(abilities, c) && !slices.Contains(r.can, c) {
@@ -210,33 +235,69 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 	return r, nil
 }
 
-// start starts a module's file. The cache folder is taken out of o when
-// nothing can be kept there.
-func start(ctx context.Context, wasm []byte, name string, o *Options) (guest, error) {
-	cfg := wasmcache.With(wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(maxPages), o.CacheDir)
-	g := guest{rt: wazero.NewRuntimeWithConfig(ctx, cfg)}
-	in, cancel := context.WithTimeout(ctx, o.Start)
-	defer cancel()
+// start starts a module's file.
+func start(ctx context.Context, wasm []byte, name string, o Options) (guest, error) {
+	return compile(ctx, wasm, o).run(name)
+}
+
+// compiled is a module's file made ready to run in a runtime of its own.
+// Nothing of it has run.
+type compiled struct {
+	rt     wazero.Runtime
+	mod    wazero.CompiledModule
+	err    error
+	cache  string // the cache's folder; "" where nothing can be kept there
+	outer  context.Context
+	in     context.Context // ends when the file has not started in time
+	cancel context.CancelFunc
+	limit  time.Duration
+}
+
+// compile makes a module's file ready to run: shut in and bounded, and to
+// be stopped at any moment. The time it has to start runs from here.
+func compile(ctx context.Context, wasm []byte, o Options) *compiled {
+	c := &compiled{cache: o.CacheDir, outer: ctx, limit: o.Start}
+	c.in, c.cancel = context.WithTimeout(ctx, o.Start)
+	for {
+		cfg := wasmcache.With(wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(maxPages), c.cache)
+		c.rt = wazero.NewRuntimeWithConfig(ctx, cfg)
+		if _, c.err = wasi_snapshot_preview1.Instantiate(c.in, c.rt); c.err != nil {
+			return c
+		}
+		c.mod, c.err = c.rt.CompileModule(c.in, wasm)
+		if c.err == nil || c.cache == "" || c.in.Err() != nil || !wasmcache.Failed(c.err) {
+			return c
+		}
+		c.rt.Close(context.Background())
+		c.cache = "" // no room to keep it, say: it is read with all the same
+	}
+}
+
+// close ends it, where it has not been run.
+func (c *compiled) close() {
+	c.cancel()
+	c.rt.Close(context.Background())
+}
+
+// run starts it.
+func (c *compiled) run(name string) (guest, error) {
+	defer c.cancel()
+	g := guest{rt: c.rt}
 	fail := func(err error) (guest, error) {
 		g.rt.Close(context.Background())
-		if in.Err() != nil && ctx.Err() == nil {
-			err = fmt.Errorf("it did not start in %v", o.Start)
+		if c.in.Err() != nil && c.outer.Err() == nil {
+			err = fmt.Errorf("it did not start in %v", c.limit)
 		}
 		return guest{}, firstLine(err)
 	}
-	if _, err := wasi_snapshot_preview1.Instantiate(in, g.rt); err != nil {
-		return fail(err)
+	if c.err != nil {
+		return fail(c.err)
 	}
 	// no file system, no arguments, no environment, nowhere to write: only
 	// a clock, which a language's runtime needs to run at all
 	mc := wazero.NewModuleConfig().WithName(name).WithStartFunctions("_initialize").WithSysNanotime().WithSysWalltime()
 	var err error
-	if g.mod, err = g.rt.InstantiateWithConfig(in, wasm, mc); err != nil {
-		if o.CacheDir != "" && in.Err() == nil && wasmcache.Failed(err) {
-			g.rt.Close(context.Background())
-			o.CacheDir = "" // no room to keep it, say: it is read with all the same
-			return start(ctx, wasm, name, o)
-		}
+	if g.mod, err = g.rt.InstantiateModule(c.in, c.mod, mc); err != nil {
 		return fail(err)
 	}
 	if g.mod.ExportedFunction("_initialize") == nil {

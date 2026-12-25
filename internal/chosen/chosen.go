@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -122,15 +123,21 @@ func Module() bool {
 // cache is a folder for the module's files compiled to machine code ("":
 // none).
 func FromModule(dir, cache string) (runner.Runner, error) {
+	// every file of the module is read to check it, which takes a while:
+	// its reader is got ready beside that, and run when it has passed
+	coming := soon(filepath.Join(dir, Name), cache)
+	defer coming.Drop()
 	m, err := modengine.Find(dir, Name)
 	if err != nil {
 		return nil, err
 	}
-	return from(m, cache)
+	return from(m, cache, coming)
 }
 
 // FromFolder is FromModule of the module in a folder of its own.
 func FromFolder(folder, cache string) (runner.Runner, error) {
+	coming := soon(folder, cache)
+	defer coming.Drop()
 	m, err := modules.Read(folder)
 	switch {
 	case err != nil:
@@ -140,11 +147,16 @@ func FromFolder(folder, cache string) (runner.Runner, error) {
 	case !modengine.Has(m):
 		return nil, fmt.Errorf("the %s module names no engine file", m.Name)
 	}
-	return from(m, cache)
+	return from(m, cache, coming)
 }
 
-func from(m modules.Module, cache string) (runner.Runner, error) {
-	r, err := modhost.Open(context.Background(), m, modhost.Options{CacheDir: cache, Start: Start})
+func soon(folder, cache string) *modhost.Coming {
+	return modhost.Soon(folder, modhost.Options{CacheDir: cache, Start: Start})
+}
+
+// from is the language of m, which has been checked this moment.
+func from(m modules.Module, cache string, coming *modhost.Coming) (runner.Runner, error) {
+	r, err := modhost.Open(context.Background(), m, modhost.Options{CacheDir: cache, Start: Start, Checked: true, Coming: coming})
 	if err != nil {
 		return nil, err
 	}

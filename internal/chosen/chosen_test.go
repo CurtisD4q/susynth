@@ -3,10 +3,12 @@ package chosen
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/modtest"
+	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
@@ -69,5 +71,48 @@ func TestAFolderThatIsNoModule(t *testing.T) {
 	}
 	if _, err := FromModule(t.TempDir(), ""); err == nil {
 		t.Error("a modules folder with nothing in it gave the module")
+	}
+}
+
+// The language is the module that was checked: with a file of it changed,
+// there is none, whichever file it is.
+func TestAChangedModuleIsNoLanguage(t *testing.T) {
+	src, err := modtest.Glicol.Source()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := modules.Read(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, changed := range []string{"reader", "expander", "engine"} {
+		dir := filepath.Join(t.TempDir(), Name)
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		names := []string{modules.ManifestFile}
+		for _, f := range m.Files {
+			names = append(names, f.Name)
+		}
+		for _, n := range names {
+			b, err := os.ReadFile(filepath.Join(src, n))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n == m.Files[changed].Name {
+				b[len(b)-1]++
+			}
+			if err := os.WriteFile(filepath.Join(dir, n), b, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for road, open := range map[string]func() error{
+			"added":       func() error { _, err := FromModule(filepath.Dir(dir), ""); return err },
+			"in a folder": func() error { _, err := FromFolder(dir, ""); return err },
+		} {
+			if err := open(); err == nil || !strings.Contains(err.Error(), "sha256 differs") {
+				t.Errorf("%s, its %s changed: %v", road, changed, err)
+			}
+		}
 	}
 }
