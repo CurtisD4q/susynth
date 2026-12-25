@@ -6,47 +6,20 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/glicolmodule"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/modtest"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
-// glicolAsAModule is Glicol written as a module, as it would be given
-// out: its reader built for WebAssembly from this tree, and the engine
-// file of each Glicol with its sha256.
-func glicolAsAModule(t *testing.T) modules.Module {
-	t.Helper()
-	tmp := t.TempDir()
-	reader := filepath.Join(tmp, "reader.wasm")
-	cmd := exec.Command("go", "build", "-buildmode=c-shared", "-trimpath", "-ldflags=-s -w", "-o", reader, "github.com/CurtisD4q/susynth/internal/glicol/glicolmod")
-	cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("building Glicol's reader as a module's: %v\n%s", err, out)
-	}
-	b, err := os.ReadFile(reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := glicolmodule.Write(filepath.Join(tmp, glicolmodule.Name), "0.0.1", b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return m
-}
-
 // soundFrom is what soundOf gives, of code played by another engine than
-// the one compiled in: the same samples hashed the same way, the same
+// the one the tests are run with: the same samples hashed the same way, the same
 // notes, the same windows.
 func soundFrom(t *testing.T, plays lang.Engine, code string) sound {
 	t.Helper()
@@ -91,27 +64,12 @@ func soundFrom(t *testing.T, plays lang.Engine, code string) sound {
 	return s
 }
 
-// Glicol plays every set from its module's engine file as it does
-// compiled in: each of the sounds written down in ../testdata/sound.txt
-// is the same, to the sample, when the engine is the file of the Glicol
-// module, loaded from its folder and held to its sha256. Nothing is
-// written down again here: a set that differs is named, with how far its
-// levels are from the ones written down.
-func TestTheSoundOfEverySetIsTheSameFromTheModule(t *testing.T) {
-	if testing.Short() {
-		t.Skip("starts Glicol for each set, twice")
-	}
-	m := glicolAsAModule(t)
-	if len(m.Files) != 3 || m.Files["engine"].SHA256 == "" || m.Files["engine-0-13-5"].SHA256 == "" {
-		t.Fatalf("the module's files: %+v", m.Files)
-	}
-	theSoundIsTheSameFrom(t, engineIn(t, m.Dir))
-}
-
 // The Glicol module as it is given out, at the commit the tests are
 // pinned to (internal/modtest): its engine files are built there, from
 // the source beside them, and are not the files this program carries.
-// Every set sounds from them, to the sample, as it is written down.
+// Every set sounds from them, to the sample, as it is written down, and as
+// it does from the Glicol the tests are run with. That is the same module,
+// but for SUSYNTH_GLICOL: with it, this is two Glicols side by side.
 func TestTheSoundOfEverySetIsTheSameFromTheModuleGivenOut(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts Glicol for each set, twice")
@@ -146,7 +104,8 @@ func engineIn(t *testing.T, folder string) lang.Engine {
 }
 
 // theSoundIsTheSameFrom holds the sound of every set from an engine to
-// the sound from the one compiled in, and to what is written down.
+// the sound of the Glicol the tests are run with, and to what is written
+// down.
 func theSoundIsTheSameFrom(t *testing.T, plays lang.Engine) {
 	t.Helper()
 	names, code := soundSets(t)
@@ -167,7 +126,7 @@ func theSoundIsTheSameFrom(t *testing.T, plays lang.Engine) {
 		switch {
 		case got.exact != in.exact || got.notes != in.notes || len(got.shape) != len(in.shape) || got.peak != in.peak:
 			other++
-			t.Errorf("%s: from the module its samples are %s and its notes %s; compiled in they are %s and %s (written down: %s and %s). Its levels are at most %.5f from the ones written down, and its peak %v against %v",
+			t.Errorf("%s: from the module its samples are %s and its notes %s; from the Glicol these tests are run with they are %s and %s (written down: %s and %s). Its levels are at most %.5f from the ones written down, and its peak %v against %v",
 				n, got.exact, got.notes, in.exact, in.notes, w.exact, w.notes, far, got.peak, in.peak)
 		case got.notes != w.notes || len(got.shape) != len(w.shape) || far > shapeSlack:
 			other++
@@ -179,8 +138,8 @@ func theSoundIsTheSameFrom(t *testing.T, plays lang.Engine) {
 			same++
 		}
 		if len(got.said) != len(in.said) {
-			t.Errorf("%s: from the module it said %d things, and compiled in %d", n, len(got.said), len(in.said))
+			t.Errorf("%s: from the module it said %d things, and from the Glicol these tests are run with %d", n, len(got.said), len(in.said))
 		}
 	}
-	t.Logf("%d of %d sets sound the same from the module's engine file as compiled in and as written down (the samples themselves are held on %s; this is %s); %d differ", same, len(names), exactArch, runtime.GOARCH, other)
+	t.Logf("%d of %d sets sound the same from the module's engine file as from the Glicol these tests are run with and as written down (the samples themselves are held on %s; this is %s); %d differ", same, len(names), exactArch, runtime.GOARCH, other)
 }

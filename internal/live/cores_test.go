@@ -2,7 +2,6 @@ package live
 
 import (
 	"fmt"
-	"github.com/CurtisD4q/susynth/internal/chosen"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,26 +9,42 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/glicol"
 )
 
-// onCores renders code with that many engines allowed, each given budget
-// before the next is used.
-func onCores(t *testing.T, cores, budget int, code string, seconds float64) ([]float32, []Note) {
+// oneEngine is how much Glicol gives one engine before it uses the next: an
+// ordinary chain counts for 1. The Glicol module does not say it, so the
+// tests below find out by what is shared: they fail if it is another.
+const oneEngine = 24
+
+// full is n groups of chains that are heard as silence, each as much as
+// one engine is given.
+func full(n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, "full%d: mix ~full%dx.. >> mul 0.0\n", i, i)
+		for k := 1; k < oneEngine; k++ {
+			fmt.Fprintf(&b, "~full%dx%d: sig 0.0\n", i, k)
+		}
+	}
+	return b.String()
+}
+
+// onCores renders code with that many engines allowed.
+func onCores(t *testing.T, cores int, code string, seconds float64) ([]float32, []Note) {
 	t.Helper()
-	wasCores, wasBudget := startCores, glicol.SplitBudget
-	startCores, glicol.SplitBudget = cores, budget
-	defer func() { startCores, glicol.SplitBudget = wasCores, wasBudget }()
+	was := startCores
+	startCores = cores
+	defer func() { startCores = was }()
 	out, notes, _ := render(t, code, seconds)
 	return out, notes
 }
 
 // A set shared among engines sounds exactly as it does in one: every song
 // of the library that has more than one group of chains, sample for sample.
+// Before each song's chains come four groups that fill an engine each, so
+// that no engine has room and every group of the song goes to the one with
+// the least to do.
 func TestSharedAmongEnginesASetSoundsTheSame(t *testing.T) {
-	if chosen.Module() {
-		t.Skip("it sets the split budget of the Glicol compiled in (glicol.SplitBudget), which a Glicol in a module does not read")
-	}
 	if testing.Short() {
 		t.Skip("renders the library twice")
 	}
@@ -45,21 +60,23 @@ func TestSharedAmongEnginesASetSoundsTheSame(t *testing.T) {
 			continue // picks afresh each run
 		}
 		code, _, _ = WithJS(code)
-		parts, _ := func() ([]string, map[string]int) {
-			was := glicol.SplitBudget
-			glicol.SplitBudget = 1
-			defer func() { glicol.SplitBudget = was }()
-			return glicol.Split(code, 4, nil)
-		}()
-		if parts[1] == "" {
-			continue // one group: nothing to share
+		code = full(4) + code
+		used := map[int]bool{} // the engines the song's own chains are on
+		_, homes := run.Split(code, 4, nil)
+		for name, engine := range homes {
+			if !strings.HasPrefix(strings.TrimPrefix(name, "~"), "full") {
+				used[engine] = true
+			}
+		}
+		if len(used) < 2 {
+			continue // one group, or code that is not cut: nothing to share
 		}
 		shared++
 		if raceOn && shared%5 != 1 {
 			continue // a fifth of them: the race detector makes each many times slower
 		}
-		one, _ := onCores(t, 1, glicol.SplitBudget, code, 3)
-		four, notes := onCores(t, 4, 1, code, 3)
+		one, _ := onCores(t, 1, code, 3)
+		four, notes := onCores(t, 4, code, 3)
 		if !strings.Contains(kinds(notes), "Glicol plays it on") {
 			t.Errorf("%s: it was not shared:\n%s", filepath.Base(f), kinds(notes))
 		}
@@ -82,21 +99,23 @@ func TestSharedAmongEnginesASetSoundsTheSame(t *testing.T) {
 // another engine while the ones playing stay; notes, numbers set as it
 // plays and a stop all reach every engine.
 func TestLiveASetGrowsOntoAnotherCore(t *testing.T) {
-	if chosen.Module() {
-		t.Skip("it sets the split budget of the Glicol compiled in (glicol.SplitBudget), which a Glicol in a module does not read")
-	}
-	wasCores, wasBudget := startCores, glicol.SplitBudget
-	startCores, glicol.SplitBudget = 3, 4
-	defer func() { startCores, glicol.SplitBudget = wasCores, wasBudget }()
+	was := startCores
+	startCores = 3
+	defer func() { startCores = was }()
 	eng := engine.New()
 	s := New(eng, testCache)
 	defer s.Close()
 	<-s.Ready()
 	s.SetChangeOn(OnNow)
+	// each pair, c1 and the ~g1 it uses, has chains of silence with it, so
+	// that two pairs are all an engine is given
 	chains := func(n int) string {
 		var b strings.Builder
 		for i := 1; i <= n; i++ {
-			fmt.Fprintf(&b, "c%d: seq %d _ >> sawsynth 0.01 0.1 >> mul ~g%d\n~g%d: sig 0.05\n", i, 59+i, i, i)
+			fmt.Fprintf(&b, "c%d: seq %d _ >> sawsynth 0.01 0.1 >> mul ~g%d >> add ~z%d\n~g%d: sig 0.05\n~z%d: mix ~z%dx..\n", i, 59+i, i, i, i, i, i)
+			for k := 4; k <= oneEngine/2; k++ {
+				fmt.Fprintf(&b, "~z%dx%d: sig 0.0\n", i, k)
+			}
 		}
 		return b.String()
 	}

@@ -2,13 +2,12 @@ package live
 
 import (
 	"context"
-	"github.com/CurtisD4q/susynth/internal/glicol"
 	"math"
 	"testing"
 	"time"
 
-	"github.com/CurtisD4q/susynth/internal/builtinglicol"
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 	"github.com/CurtisD4q/susynth/internal/link"
 	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -17,7 +16,7 @@ import (
 // A feed told to start part-way through a block is silent to that very
 // sample, and Glicol's first sample is there.
 func TestTheFeedStartsOnItsSample(t *testing.T) {
-	vm, err := runner.Start(run.Engine(), lang.Options{Version: glicol.DefaultVersion, SampleRate: engine.SampleRate, CacheDir: testCache}, 1)
+	vm, err := runner.Start(run.Engine(), lang.Options{Version: glicoltest.Lang().Describe().Version, SampleRate: engine.SampleRate, CacheDir: testCache}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,10 +113,14 @@ func TestTheFirstRunWaitsForTheSessionsBar(t *testing.T) {
 	}
 }
 
+// asItIs is code made ready with nothing playing before it: in no section
+// and no other key.
+func asItIs(code string) runner.Prepared { return run.Rescore(code, "", 0, 120, 0, nil, 0) }
+
 // setCode leaves code for the next block, with the samples it names. The
 // order its chains are written in is the order of the tracks.
 func (f *feed) setCode(code string, samples []sample) {
-	f.setCodeRenaming(builtinglicol.AsPrepared(&glicol.Scored{Code: code}), []string{code}, samples, nil, 0, nil)
+	f.setCodeRenaming(asItIs(code), []string{code}, samples, nil, 0, nil)
 }
 
 // The steps of code are made before the thread that renders takes the
@@ -125,7 +128,7 @@ func (f *feed) setCode(code string, samples []sample) {
 // tempo changes while the code waits, and when it changes so late that
 // the code is taken in with the steps of the tempo before.
 func TestStepsAreMadeBeforeTheyAreTaken(t *testing.T) {
-	vm, err := runner.Start(run.Engine(), lang.Options{Version: glicol.DefaultVersion, SampleRate: engine.SampleRate, CacheDir: testCache}, 1)
+	vm, err := runner.Start(run.Engine(), lang.Options{Version: glicoltest.Lang().Describe().Version, SampleRate: engine.SampleRate, CacheDir: testCache}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +136,7 @@ func TestStepsAreMadeBeforeTheyAreTaken(t *testing.T) {
 	f.setVM(vm)
 	defer f.close()
 	code := "// bpm 120\n// swing 66\n// humanise 6 level 15\nhat: seq 60 60 60 60 60 60 60 60 >> hh 0.05\nlead: seq 60 _ 64 67 >> sawsynth 0.01 0.1\n"
-	scored := builtinglicol.AsPrepared(&glicol.Scored{Code: code})
+	scored := asItIs(code)
 	wantAt := func(bpm float64) map[string]lang.Steps { return scored.Steps(bpm) }
 	same := func(got, want map[string]lang.Steps) bool {
 		if len(got) != len(want) || len(got) == 0 {

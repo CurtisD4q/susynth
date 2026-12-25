@@ -5,20 +5,20 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 )
 
 // A move line goes to a mix kept by name, at its beat; a glide after it
 // goes on from there; and a name no mix is kept as is said.
 func TestAMoveGoesToAKeptMix(t *testing.T) {
 	code := "// bpm 120\npad: saw 110 >> lpf 800.0 1.0 >> mul 0.2\n// move 2 snapshot quiet\n// move 4 level pad 0.75 over 2\n// move 3 snapshot nothing\n"
-	if ms := glicol.Mistakes(code); len(ms) != 0 {
+	if ms := glicoltest.Mistakes(code); len(ms) != 0 {
 		t.Fatalf("mistakes: %+v", ms)
 	}
-	if mv := glicol.Moves(code); len(mv) != 3 || mv[0].Kind != "snapshot" || mv[0].Name != "quiet" || glicol.CommentMark+" "+mv[0].Says() != "// move 2 snapshot quiet" || len(glicol.Parse(code).Targets()) != 1 {
+	if mv := glicoltest.Set(code).Moves; len(mv) != 3 || mv[0].Kind != "snapshot" || mv[0].Name != "quiet" || glicoltest.Lang().Describe().CommentMark+" "+mv[0].Says() != "// move 2 snapshot quiet" || len(glicoltest.Set(code).Targets()) != 1 {
 		t.Fatalf("read: %+v", mv)
 	}
-	if mv := glicol.Moves("// move 2 snapshot a b\n// move 2 snapshot\n"); len(mv) != 0 {
+	if mv := glicoltest.Set("// move 2 snapshot a b\n// move 2 snapshot\n").Moves; len(mv) != 0 {
 		t.Errorf("a snapshot with more or less than a name was read: %+v", mv)
 	}
 	eng := engine.New()
