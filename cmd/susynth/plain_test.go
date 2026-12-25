@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -82,5 +84,25 @@ func TestCommandsSayThingsPlainly(t *testing.T) {
 			}
 			t.Errorf("%s:%d says it past plain.go: use stdout or stderr\n%s", f, i+1, l)
 		}
+	}
+}
+
+// JSON has the same in it for a program, and nothing that steers a terminal.
+func TestJSONIsPlain(t *testing.T) {
+	was := map[string]string{"name": "a\u009b31m \u202eb\x7f é 😀 \n"}
+	b, err := json.Marshal(was)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := escapeJSON(b)
+	if bytes.ContainsFunc(out, steers) {
+		t.Errorf("%q", out)
+	}
+	if !bytes.Contains(out, []byte("é 😀")) {
+		t.Errorf("what is plain is changed: %q", out)
+	}
+	var is map[string]string
+	if err := json.Unmarshal(out, &is); err != nil || is["name"] != was["name"] {
+		t.Errorf("%q is read back as %q, %v", out, is["name"], err)
 	}
 }

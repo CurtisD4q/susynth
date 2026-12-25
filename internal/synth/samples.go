@@ -83,8 +83,12 @@ func (s *Sample) prepared() int {
 	if s.Stereo() {
 		n *= 2
 	}
-	return int(n * 1.875) // the octave copies add 1/2 + 1/4 + 1/8
+	return int(n * preparedCopies)
 }
+
+// preparedCopies is a sample with its octave copies, which add 1/2 + 1/4
+// + 1/8.
+const preparedCopies = 1.875
 
 // prepare converts a freshly parsed sample to PlayRate and builds its
 // octave copies. It runs once, when the sample is loaded.
