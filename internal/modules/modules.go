@@ -259,6 +259,15 @@ func Read(dir string) (Module, error) {
 	return m, nil
 }
 
+// Again reads a module once more, as one of its files is about to be used
+// while susynth runs: it may have changed since, or been taken away.
+func Again(m Module) (Module, error) {
+	if _, err := os.Stat(m.Dir); m.Name != "" && errors.Is(err, fs.ErrNotExist) {
+		return m, fmt.Errorf("the %s module has been taken away since susynth started (susynth modules add FOLDER brings it back)", m.Name)
+	}
+	return Read(m.Dir)
+}
+
 // roles are what the module's files are for, in order.
 func (m Manifest) roles() []string {
 	out := make([]string, 0, len(m.Files))

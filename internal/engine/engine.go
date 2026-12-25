@@ -186,7 +186,10 @@ type Engine struct {
 	hushed             bool
 	underruns          int
 	dropCause          DropCause     // why the last dropout happened
-	tickWork           time.Duration // render time since Run last looked
+	dropLoad           float64       // the share of real time rendering took as it happened
+	tickWork, tickMade time.Duration // render time since Run last looked, and the sound it made
+	tickWait           time.Duration // and how long it waited for the lock
+	tickStop           time.Duration // the longest it was off the processor within a block
 
 	rec    *WavWriter
 	recErr error           // why the recording stopped by itself
@@ -673,15 +676,16 @@ func (e *Engine) RecordingFailed() error {
 	return err
 }
 
-// StopRecording finalises the WAV and returns the recorded duration.
+// StopRecording finalises the WAV and returns the recorded duration: with
+// an error, how much of it was kept.
 func (e *Engine) StopRecording() (time.Duration, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.rec == nil {
 		return 0, nil
 	}
-	d := time.Duration(e.rec.Frames()) * time.Second / SampleRate
 	err := e.rec.Close()
+	d := time.Duration(e.rec.Frames()) * time.Second / SampleRate
 	e.rec = nil
 	return d, err
 }
@@ -711,8 +715,9 @@ func (e *Engine) renderInto(mix []float32) []float32 {
 	defer func() {
 		took := time.Since(began)
 		e.noteRender(n, began.Sub(asked), took)
-		if c := rt.ThreadCPU(); cpu > 0 && c > 0 && took-(c-cpu) > e.stat.stallMax {
-			e.stat.stallMax = took - (c - cpu)
+		if c := rt.ThreadCPU(); cpu > 0 && c > 0 {
+			e.stat.stallMax = max(e.stat.stallMax, took-(c-cpu))
+			e.tickStop = max(e.tickStop, took-(c-cpu))
 		}
 	}()
 	clear(mix)
@@ -1240,6 +1245,9 @@ type View struct {
 	Voices    int
 	Underruns int
 	DropCause DropCause // why the last of them happened
+	// DropLoad is the share of real time the rendering took as it
+	// happened: over 1, the set needs more than there is
+	DropLoad float64
 }
 
 // Snapshot captures the display state, offset by the output latency so the
@@ -1247,7 +1255,7 @@ type View struct {
 func (e *Engine) Snapshot() View {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	v := View{Playing: e.playing, BPM: e.bpm, Hushed: e.hushed, Voices: len(e.voices), Underruns: e.underruns, DropCause: e.dropCause,
+	v := View{Playing: e.playing, BPM: e.bpm, Hushed: e.hushed, Voices: len(e.voices), Underruns: e.underruns, DropCause: e.dropCause, DropLoad: e.dropLoad,
 		Master: e.mixer.meter.view(), LimiterGain: e.mixer.heldGain}
 	if v.LimiterGain == 0 { // nothing has been mixed yet
 		v.LimiterGain = 1
@@ -1371,7 +1379,9 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 	e.mu.Unlock()
 	var written int64
 	var wokeLate, behind time.Duration
-	next := begin
+	var did recent
+	var last DropCause           // of the dropout the look before found
+	next, looked := begin, begin // when to look, and when it last did
 	for {
 		next = next.Add(every)
 		rt.SleepUntil(next)
@@ -1379,6 +1389,7 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 			return nil
 		}
 		wokeLate = time.Since(next)
+		due := next
 		if wokeLate > 4*every { // held up for long: carry on from now, not in a burst
 			next = time.Now()
 		}
@@ -1398,12 +1409,21 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 		}
 		want := heard + int64(ahead.Seconds()*SampleRate)
 		e.mu.Lock()
-		work := e.tickWork
-		e.tickWork = 0
+		m := moment{work: e.tickWork, made: e.tickMade, wait: e.tickWait}
+		if done := looked.Add(m.work + m.wait); done.After(due) {
+			due = done
+		}
+		m.held, looked = max(0, now.Sub(due)), now
+		m.stopped(e.tickStop, ahead)
+		e.tickWork, e.tickMade, e.tickWait, e.tickStop = 0, 0, 0, 0
+		did.add(m)
 		if fell := written > 0 && written < heard; (fell || ranDry) && e.playing { // a gap while nothing plays can't be heard
 			e.underruns++
-			e.dropCause = dropCauseOf(fell, work, wokeLate, ahead, e.rtNow)
-			e.stat.dropsBy[e.dropCause]++
+			last = dropCauseOf(fell, m, ahead, e.rtNow, last)
+			e.dropCause, e.dropLoad = last, did.load(ahead)
+			e.stat.dropsBy[last]++
+		} else {
+			last = DropNone
 		}
 		e.mu.Unlock()
 		// A set this machine cannot render in real time never lets the

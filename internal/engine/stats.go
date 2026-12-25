@@ -29,7 +29,9 @@ type Stats struct {
 	// before it made any sound: work that is not rendering
 	SetupMax time.Duration
 	// Load is the share of real time spent rendering: 0.25 is a quarter
-	// of one processor core, 1 is as much sound as one core can make
+	// of one processor core, 1 is as much sound as one core can make. It
+	// is the mean since ResetStats, silence and all: what it was as the
+	// sound dropped out is View.DropLoad
 	Load float64
 
 	// Realtime says the render thread runs at real-time priority, ahead of
@@ -118,6 +120,8 @@ func (e *Engine) noteRender(frames int, waited, took time.Duration) {
 	s.hist[min(bits.Len64(us), renderBuckets-1)]++
 	s.renderSum += took
 	e.tickWork += took
+	e.tickWait += waited
+	e.tickMade += time.Duration(frames) * time.Second / SampleRate
 	if took > s.renderMax {
 		s.renderMax = took
 	}

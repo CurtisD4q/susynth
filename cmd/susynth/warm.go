@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -8,12 +9,14 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/wasmcache"
 )
 
 // warm compiles the language's engine into the cache now, so the first
 // launch does not wait for it: the engine that plays, which is the added
 // module's when the language is. `susynth install` runs it; running it again
-// does no harm.
+// does no harm. Where it cannot be kept, warm has not done what it is for:
+// it says why, and gives 1.
 func warm(args []string) int {
 	if len(args) != 0 {
 		fmt.Fprint(stderr, usage)
@@ -26,7 +29,16 @@ func warm(args []string) int {
 		return 1
 	}
 	vm.Close()
-	fmt.Fprintf(stdout, inWords("{Lang} is ready (%.1f s); it is kept in %s.\n"), time.Since(t).Seconds(), paths.CacheDir())
+	took := time.Since(t).Seconds()
+	switch err := wasmcache.Lost(); {
+	case errors.Is(err, wasmcache.ErrDamaged):
+		fmt.Fprintf(stderr, inWords("{Lang} is ready (%.1f s), but %s has a damaged file, so each start compiles it again. Delete the folder wazero-... in it, then: susynth warm\n"), took, paths.CacheDir())
+		return 1
+	case err != nil:
+		fmt.Fprintf(stderr, inWords("{Lang} is ready (%.1f s), but it could not be kept in %s: %v. Until it can be, each start compiles it again.\n"), took, paths.CacheDir(), err)
+		return 1
+	}
+	fmt.Fprintf(stdout, inWords("{Lang} is ready (%.1f s); it is kept in %s.\n"), took, paths.CacheDir())
 	return 0
 }
 

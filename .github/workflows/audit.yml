@@ -72,12 +72,8 @@ jobs:
           make build
           mkdir -p "$HOME/bin" && cp susynth susynth-plughost "$HOME/bin/"
           echo "$HOME/bin" >> "$GITHUB_PATH"
-      # a set is played by the Glicol module and not by the Glicol compiled
-      # in: SUSYNTH_GLICOL says so while there is one
       - name: The two modules, at the commits the tests are run with
-        run: |
-          scripts/add-modules.sh "$HOME/bin/susynth"
-          echo "SUSYNTH_GLICOL=module" >> "$GITHUB_ENV"
+        run: scripts/add-modules.sh "$HOME/bin/susynth"
       - name: Sets
         run: |
           mkdir -p "$RUNNER_TEMP/sets" && cd "$RUNNER_TEMP/sets"
