@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
@@ -37,8 +37,8 @@ func TestAltQWritesTheGroove(t *testing.T) {
 	if !strings.HasPrefix(a.ed.Text(), "// a beat\n// bpm 120\n// swing 58 16\n// humanise 8 level 20\n\nkick:") {
 		t.Fatalf("written:\n%s", a.ed.Text())
 	}
-	if g := glicol.Parse(a.ed.Text()).GrooveOf("hat"); g != (songmodel.Groove{Swing: 58, Unit: 16, Human: 8, HumanLevel: 20}) || len(glicol.Mistakes(a.ed.Text())) != 0 {
-		t.Errorf("read back: %+v %+v", g, glicol.Mistakes(a.ed.Text()))
+	if g := glicoltest.Set(a.ed.Text()).Grooves.Of("hat"); g != (songmodel.Groove{Swing: 58, Unit: 16, Human: 8, HumanLevel: 20}) || len(glicoltest.Mistakes(a.ed.Text())) != 0 {
+		t.Errorf("read back: %+v %+v", g, glicoltest.Mistakes(a.ed.Text()))
 	}
 	a.handleKey(key{kind: kRune, r: 'q', alt: true})
 	if string(a.prompt.buf) != "58/16 8 20" {
@@ -51,7 +51,7 @@ func TestAltQWritesTheGroove(t *testing.T) {
 	}
 	// one chain: straight in a set that swings, above the chain
 	ask(a, 'q', "kick 50")
-	if !strings.Contains(a.ed.Text(), "// kick swing 50\nkick: seq") || glicol.Parse(a.ed.Text()).GrooveOf("kick").Swing != 50 {
+	if !strings.Contains(a.ed.Text(), "// kick swing 50\nkick: seq") || glicoltest.Set(a.ed.Text()).Grooves.Of("kick").Swing != 50 {
 		t.Errorf("one chain:\n%s", a.ed.Text())
 	}
 	ask(a, 'q', "hat 66 5")
@@ -109,7 +109,7 @@ func TestAltDSetsANotesLevelAndLength(t *testing.T) {
 	if !strings.Contains(a.ed.Text(), "// lead vel 127 - -\nlead: seq") || strings.Contains(a.ed.Text(), "lead len") {
 		t.Errorf("left as it is again:\n%s", a.ed.Text())
 	}
-	if ms := glicol.Mistakes(a.ed.Text()); len(ms) != 0 {
+	if ms := glicoltest.Mistakes(a.ed.Text()); len(ms) != 0 {
 		t.Errorf("mistakes: %+v", ms)
 	}
 	// not on a note; and what is no level

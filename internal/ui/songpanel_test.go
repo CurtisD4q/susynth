@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 )
 
 // Alt+N shows the song; each key on a row rewrites the line that says it.
@@ -62,7 +62,7 @@ func TestSongPanelWritesTheSet(t *testing.T) {
 	press(a, down, kk(kEnter)) // in verse
 	typed("trap, busy 0.2")
 	has("// verse drummer trap, busy 0.2\n")
-	if ms := glicol.Mistakes(a.ed.Text()); len(ms) != 0 {
+	if ms := glicoltest.Mistakes(a.ed.Text()); len(ms) != 0 {
 		t.Errorf("%+v", ms)
 	}
 	press(a, runeKey('x'))

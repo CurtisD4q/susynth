@@ -4,7 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 const chainSet = `// bpm 120
@@ -120,4 +121,4 @@ func TestChainPanelLeavesSharedLines(t *testing.T) {
 	}
 }
 
-func glicolLook(a *App, name string) glicol.ChainLook { return glicol.Parse(a.ed.Text()).Look(name) }
+func glicolLook(a *App, name string) songmodel.PartLook { return glicoltest.Set(a.ed.Text()).Look(name) }

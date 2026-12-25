@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 )
 
 func typeLine(a *App, text string) {
@@ -37,7 +37,7 @@ func TestAltYWritesAChord(t *testing.T) {
 			t.Errorf("no %q in\n%s", w, text)
 		}
 	}
-	if ms := glicol.Mistakes(text); len(ms) != 0 {
+	if ms := glicoltest.Mistakes(text); len(ms) != 0 {
 		t.Errorf("mistakes: %+v", ms)
 	}
 	if a.ed.row != len(a.ed.lines)-1 || !said(a, "is at the end of the set, as the chain chords") {
