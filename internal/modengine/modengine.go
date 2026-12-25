@@ -79,10 +79,10 @@ func Has(m modules.Module) bool {
 
 // Load is the engine file of the language module m that role names, as
 // it lies in the module's folder now: read whole, and held to the sha256
-// the module gives. The module is read again first, so that what is
-// loaded is what its manifest says today.
+// the module gives. Its manifest is read again first, so that what is
+// loaded is what it says today.
 func Load(m modules.Module, role string) ([]byte, error) {
-	m, err := modules.Again(m)
+	m, err := modules.AgainManifest(m)
 	if err != nil {
 		return nil, err
 	}
@@ -130,9 +130,12 @@ func Load(m modules.Module, role string) ([]byte, error) {
 // it names an engine. One that is there and is not as it was added (a
 // file of it changed) is an error that says so.
 func Find(dir, name string) (modules.Module, error) {
-	for _, f := range modules.List(dir) {
+	for _, f := range modules.Named(dir) {
 		if f.Name != name && filepath.Base(f.Dir) != name {
 			continue
+		}
+		if f.Err == nil { // every file of this one, and of no other
+			f.Module, f.Err = modules.Read(f.Dir)
 		}
 		switch {
 		case f.Err != nil:

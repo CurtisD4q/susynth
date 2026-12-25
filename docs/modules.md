@@ -223,9 +223,10 @@ SHA-256 into `module.json`, and `susynth modules add -replace module`. `susynth 
 remove knock` takes it away.
 
 The first `modules check` of a reader takes a second or two, while susynth compiles it; after
-that it is quick. What it compiled stays in susynth's cache folder (`~/.cache/susynth`), about
-15 MB for each reader file it has ever loaded, and `modules remove` does not take it out: an
-afternoon of rebuilding leaves some hundreds of megabytes there, which may be deleted.
+that it is quick. What it compiled is kept in a folder
+of susynth's cache (`~/.cache/susynth/glicol/modules`), about 15 MB for each reader file it has
+loaded since a module was last added or removed: `modules add` and `modules remove` both empty
+that folder.
 
 ### When it goes wrong
 

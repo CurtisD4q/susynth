@@ -23,6 +23,11 @@ import (
 // work of a block is too small to share further.
 const maxWorkers = 7
 
+// cores is how many processor cores the program has, as it starts: the
+// editor asks for more of Go's slots than that later (internal/ui), and
+// they are not for the render.
+var cores = runtime.GOMAXPROCS(0)
+
 // liveCores is the fewest processor cores on which a live render shares
 // its work. Playing live, Glicol, the plug-ins' helpers, the screen and the
 // sound server need cores too; with fewer than this the helpers only wait
@@ -62,7 +67,7 @@ type job struct {
 
 func (p *pool) start() {
 	p.once.Do(func() {
-		p.workers = min(runtime.GOMAXPROCS(0)-1, maxWorkers)
+		p.workers = min(cores-1, maxWorkers)
 		p.wake = make(chan *job, maxWorkers)
 		for range p.workers {
 			go p.work()

@@ -403,7 +403,7 @@ func (a *App) mixerKey(k key) {
 
 // drawMixer draws the desk into rows 1 to h.
 func (a *App) drawMixer(f *frame, w, h int) (int, int) {
-	v := a.eng.Snapshot()
+	v := a.eng.Glance()
 	n := len(v.Tracks)
 	lay := mixerLayout(w, h)
 	a.ps.wide, a.ps.slim = lay.upright, lay.slim

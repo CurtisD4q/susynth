@@ -205,10 +205,11 @@ func plain(dir, name string, max int64) (*os.File, error) {
 	return os.Open(p)
 }
 
-// Read reads the module in dir and checks it: what its manifest says, and
-// that each file it names is there, is a plain file, and holds what the
-// manifest says it holds where it says.
-func Read(dir string) (Module, error) {
+// ReadManifest is what the manifest of the module in dir says, checked by
+// itself. Its files are not looked at, which takes time where they are
+// large: nothing in one may be run or read on the word of this alone (Read,
+// Take).
+func ReadManifest(dir string) (Module, error) {
 	m := Module{Dir: dir}
 	f, err := plain(dir, ManifestFile, MaxManifest)
 	if err != nil {
@@ -229,7 +230,15 @@ func Read(dir string) (Module, error) {
 		}
 		return m, fmt.Errorf("%s is not read: %v", ManifestFile, err)
 	}
-	if err := m.Manifest.check(); err != nil {
+	return m, m.Manifest.check()
+}
+
+// Read reads the module in dir and checks it: what its manifest says, and
+// that each file it names is there, is a plain file, and holds what the
+// manifest says it holds where it says.
+func Read(dir string) (Module, error) {
+	m, err := ReadManifest(dir)
+	if err != nil {
 		return m, err
 	}
 	for _, role := range m.roles() {
@@ -262,10 +271,53 @@ func Read(dir string) (Module, error) {
 // Again reads a module once more, as one of its files is about to be used
 // while susynth runs: it may have changed since, or been taken away.
 func Again(m Module) (Module, error) {
-	if _, err := os.Stat(m.Dir); m.Name != "" && errors.Is(err, fs.ErrNotExist) {
-		return m, fmt.Errorf("the %s module has been taken away since susynth started (susynth modules add FOLDER brings it back)", m.Name)
+	if err := m.away(); err != nil {
+		return m, err
 	}
 	return Read(m.Dir)
+}
+
+// AgainManifest is Again of the manifest alone, for who then reads one
+// file of the module and holds what was read to its sha256.
+func AgainManifest(m Module) (Module, error) {
+	if err := m.away(); err != nil {
+		return m, err
+	}
+	return ReadManifest(m.Dir)
+}
+
+// away is that the module's folder is gone, though it was there.
+func (m Module) away() error {
+	if _, err := os.Stat(m.Dir); m.Name != "" && errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("the %s module has been taken away since susynth started (susynth modules add FOLDER brings it back)", m.Name)
+	}
+	return nil
+}
+
+// Take reads the file role names, whole and once. The bytes it gives are
+// the ones held to the module's sha256, where it gives one, so that a file
+// changed in the meantime is found whenever it was changed.
+func (m Module) Take(role string) ([]byte, error) {
+	file, ok := m.Files[role]
+	if !ok {
+		return nil, fmt.Errorf("it names no %q file", role)
+	}
+	f, err := plain(m.Dir, file.Name, MaxFile)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, MaxFile+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > MaxFile {
+		return nil, fmt.Errorf("%s is too large", file.Name)
+	}
+	if sum := sha256.Sum256(b); file.SHA256 != "" && hex.EncodeToString(sum[:]) != file.SHA256 {
+		return nil, fmt.Errorf("%s is not the file its module says it is (its sha256 differs)", file.Name)
+	}
+	return b, nil
 }
 
 // roles are what the module's files are for, in order.
@@ -289,7 +341,14 @@ type Found struct {
 // with it if anything is. A module whose folder has another name than it
 // does is wrong: its folder is how it is found and removed. A modules
 // folder that is not there has none.
-func List(dir string) []Found {
+func List(dir string) []Found { return list(dir, Read) }
+
+// Named is List by the modules' manifests alone: what each is, and not
+// whether its files are as they should be. It is for finding the module
+// that is wanted without reading every file of the others.
+func Named(dir string) []Found { return list(dir, ReadManifest) }
+
+func list(dir string, read func(string) (Module, error)) []Found {
 	ents, err := os.ReadDir(dir)
 	if err != nil {
 		return nil
@@ -299,7 +358,7 @@ func List(dir string) []Found {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
-		m, err := Read(filepath.Join(dir, e.Name()))
+		m, err := read(filepath.Join(dir, e.Name()))
 		if err == nil && m.Name != e.Name() {
 			err = fmt.Errorf("it is called %s, and its folder %s", m.Name, e.Name())
 		}

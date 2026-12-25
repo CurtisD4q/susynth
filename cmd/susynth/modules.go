@@ -128,6 +128,16 @@ func doesNow(m modules.Manifest) string {
 // loads quickly after the first time; a test gives its own.
 var moduleCache = func() string { return filepath.Join(paths.CacheDir(), "modules") }
 
+// cacheOf is moduleCache for the module called name. The language susynth
+// plays has its reader compiled already, where susynth keeps it: another
+// copy would be 30 MB more, and seconds of work.
+func cacheOf(name string) string {
+	if name == chosen.Name && chosen.Asked() {
+		return paths.CacheDir()
+	}
+	return moduleCache()
+}
+
 // checkModule is susynth modules check NAME [SET]: it loads the module's
 // reader into its sandbox and says what the reader says of itself, and,
 // given a set, what it reads in it. This runs the module's code, shut in:
@@ -149,7 +159,7 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 	if err == nil && m.Kind == modules.KindEffects {
 		return checkEffects(m, out, errw)
 	}
-	r, err := modhost.Open(context.Background(), modules.Module{Dir: filepath.Join(dir, args[0])}, modhost.Options{CacheDir: moduleCache()})
+	r, err := modhost.Open(context.Background(), modules.Module{Dir: filepath.Join(dir, args[0])}, modhost.Options{CacheDir: cacheOf(args[0])})
 	if err != nil {
 		fmt.Fprintf(errw, "susynth: %s: %v\n", args[0], err)
 		return 1
