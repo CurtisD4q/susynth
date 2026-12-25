@@ -2,7 +2,10 @@
 
 package term
 
-import "syscall"
+import (
+	"syscall"
+	"time"
+)
 
 const (
 	ioctlGetTermios = syscall.TIOCGETA
@@ -18,3 +21,7 @@ func makeRaw(t *syscall.Termios) {
 	t.Cflag &^= syscall.CSIZE | syscall.PARENB
 	t.Cflag |= syscall.CS8
 }
+
+// inputWithin leaves the waiting to the terminal's own timeout, a tenth of
+// a second.
+func inputWithin(time.Duration) bool { return true }

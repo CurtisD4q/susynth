@@ -195,7 +195,6 @@ type Screen struct {
 	cursor string // where the terminal's cursor goes, from a Draw's SetCursor
 
 	redraw  func(int, int)
-	drawnAt func() time.Time // when the screen was last drawn (bind)
 	onKey   func(*term.Key, *int, *int, *int) (*screenResult, bool)
 	grabKey func(*term.Key) (*screenResult, bool)
 	// finishEdit takes what has been typed into a field that is still
@@ -723,6 +722,10 @@ func layoutContent(items []Row, scroll, contentTop, avail int) []contentLine {
 	return out
 }
 
+// screenIdle is term.IdleWait as the program has it, while screens are
+// shown: each sets the wait it needs itself.
+var screenIdle time.Duration
+
 func (screen *Screen) run() screenResult {
 	if screen.customRun != nil {
 		return screen.customRun()
@@ -731,34 +734,53 @@ func (screen *Screen) run() screenResult {
 	prev := activeScreen
 	activeScreen = screen
 	defer func() { activeScreen = prev }()
-	if screen.Every > 0 {
-		old := term.IdleWait
-		term.IdleWait = max(10*time.Millisecond, min(screen.Every, 100*time.Millisecond))
-		defer func() { term.IdleWait = old }()
+	if prev == nil { // one shown over another has the program's wait too, not the other's
+		screenIdle = term.IdleWait
 	}
+	was := term.IdleWait
+	defer func() { term.IdleWait = was }()
 	h, w := term.TermSize()
 	screen.redraw(h, w)
 	sc := 0
-	// keyDraw draws the screen again after a key. A screen drawn Every so
-	// often is drawn at most that often for keys too: a held key repeats
-	// thirty to a hundred times a second, and drawing for each of them as
-	// well as on time tripled what a moving screen sent the terminal, more
-	// than some terminals keep up with (they stopped showing it move
-	// while the key was held). What is due is drawn on the next tick.
-	// Only a screen that moves (drawn at least ten times a second) waits:
-	// one drawn less often answers each key at once, as before.
+	// A key is drawn at once, and the repeats of one that is held at most
+	// Every so often: a held key repeats thirty to a hundred times a
+	// second, and drawing for each of them as well as on time tripled what
+	// a moving screen sent the terminal, more than some terminals keep up
+	// with (they stopped showing it move while the key was held). What is
+	// due is drawn on the next tick. Only a screen that moves (drawn at
+	// least ten times a second) holds them back: gap is how long, 0 on one
+	// that is drawn less often.
 	gap := time.Duration(0)
-	if screen.Every > 0 && screen.Every <= 100*time.Millisecond {
-		gap = screen.Every
+	pending := false       // a key's drawing waits for the next tick
+	var keyDrawn time.Time // when a key was last drawn
+	// draw draws the screen, and with it what a key has changed.
+	draw := func() {
+		screen.redraw(h, w)
+		if pending {
+			pending, keyDrawn = false, time.Now()
+		}
 	}
-	pending := false // a key's drawing waits for the next tick
+	// pace sets gap, and how long a key is waited for, as Every is now: Poll
+	// may change it as the screen begins to move and comes to rest.
+	pace := func() {
+		gap, term.IdleWait = 0, screenIdle
+		if screen.Every > 0 {
+			term.IdleWait = max(10*time.Millisecond, min(screen.Every, 100*time.Millisecond))
+			if screen.Every <= 100*time.Millisecond {
+				gap = screen.Every
+			}
+		}
+		if pending { // no longer than until it is due
+			term.IdleWait = max(time.Millisecond, min(term.IdleWait, gap-time.Since(keyDrawn)))
+		}
+	}
 	keyDraw := func() {
-		if gap > 0 && time.Since(screen.drawnAt()) < gap {
+		if gap > 0 && time.Since(keyDrawn) < gap {
 			pending = true
 			return
 		}
-		screen.redraw(h, w)
-		pending = false
+		keyDrawn = time.Now()
+		draw()
 	}
 	// tick is the idle step (Poll, and drawing when Every has passed),
 	// taken between keys too when they come too fast to leave the reader
@@ -773,8 +795,7 @@ func (screen *Screen) run() screenResult {
 			return res, true
 		}
 		if dirty || pending {
-			screen.redraw(h, w)
-			pending = false
+			draw()
 		}
 		return nil, false
 	}
@@ -783,6 +804,7 @@ func (screen *Screen) run() screenResult {
 		if u := screen.uiAt(screen.focus); u != nil {
 			editing = u.editing != nil
 		}
+		pace()
 		k := term.ReadKey()
 		if k == nil && runStartHook() {
 			return screenResult{op: "recover"}
@@ -826,8 +848,7 @@ func (screen *Screen) run() screenResult {
 		case dirty && k != nil:
 			keyDraw()
 		case dirty || k == nil && pending:
-			screen.redraw(h, w) // on a tick: what a key left to draw too
-			pending = false
+			draw() // on a tick: what a key left to draw too
 		}
 	}
 }
@@ -881,7 +902,6 @@ func (screen *Screen) bind() {
 		ctx:    ctx,
 	}
 	screen.redraw = ss.draw
-	screen.drawnAt = func() time.Time { return ss.lastDraw }
 	screen.onKey = ss.onKey
 	screen.grabKey = ss.grab
 	screen.finishEdit = ss.finishEdit

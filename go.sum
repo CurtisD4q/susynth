@@ -2,8 +2,8 @@ github.com/CurtisD4q/min-base v0.0.0-20261220023859-3be6186620ce h1:2WHC/H+OfIee
 github.com/CurtisD4q/min-base v0.0.0-20261220023859-3be6186620ce/go.mod h1:gbq1bXDr0IMhvD2JdNCPNF2XQDomMmQ5v+L3EyE/9H4=
 github.com/CurtisD4q/min-contracts v0.0.0-20261220023907-c2fc7902a318 h1:Cf2cF3K/VKJW6y4jonP2Zr+42HlHzsGMFsEqL0Cjy3s=
 github.com/CurtisD4q/min-contracts v0.0.0-20261220023907-c2fc7902a318/go.mod h1:qLdwBZYCeEiXEhDOcFRsKaKj6HS/bz/DUR4t2jHtf6s=
-github.com/CurtisD4q/min-kit v0.0.0-20261223141207-1194c9996418 h1:kMq7iknSC2EFnOt62qC01lbMCd5PP7RrTH46PUfysms=
-github.com/CurtisD4q/min-kit v0.0.0-20261223141207-1194c9996418/go.mod h1:CidcS1MiRCOTlaDk/IQnUkCSHUbYOVzKGvrmJe1SY+c=
+github.com/CurtisD4q/min-kit v0.0.0-20261225114507-3e9818c668bb h1:TcX/FgmK3GBQ7N2vzyv8wiARqOcvfO1rd88iZeikr4A=
+github.com/CurtisD4q/min-kit v0.0.0-20261225114507-3e9818c668bb/go.mod h1:CidcS1MiRCOTlaDk/IQnUkCSHUbYOVzKGvrmJe1SY+c=
 github.com/CurtisD4q/min-media v0.0.0-20261225102103-a34cd2ee8bb2 h1:OpPNxNrbHlZHQCXvExSsGVqdw+tGs4Xq9Jr5Um0fl+c=
 github.com/CurtisD4q/min-media v0.0.0-20261225102103-a34cd2ee8bb2/go.mod h1:U2WODsEBamx9/IWXseTtflKcN613k9jPN7NUFLQ5SzQ=
 github.com/CurtisD4q/min-sys v0.0.0-20261220023901-5ee73b0ff36d h1:+O2ISOl+tIwuxVv/M+9Fusx/4LHfFsOyWKRJ3cicm6I=
