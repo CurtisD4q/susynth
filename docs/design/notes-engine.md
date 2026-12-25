@@ -230,7 +230,7 @@ What I do not know:
 | `lang.Notes`, a kind of language; `modules check` accepts it | anything that plays one: outside checks, tests and examples nothing asks for the kind |
 | `lang.Block.Notes` and `lang.Note`: part, frame, pitch, voice, length, level, line | a note's number, its options, its effect; changes; effects opening and closing |
 | `lang.Player`, asked for each block on the thread that renders | a player asked ahead, on another thread. This is a new ability, and `Player` stays as it is for sound |
-| the reader's sandbox, its limits and its wire (`internal/modhost`, `kit/modwire`) | memory that grows in place; a start again after a hang (a reader that stops is not asked again); questions about playing |
+| the reader's sandbox, its limits and its wire (`internal/modhost`, `kit/modwire`) | memory that grows in place; a start again after a hang, with what was playing (a reader that stops is started again, and has nothing to go on with); questions about playing |
 | `internal/modengine`, for engines that give sound | nothing: a notes language does not use it |
 | `kit/fxhelp` and `kit/fx`: effects in a helper | voices, and parts that hold their own effects |
 | `kind`: `language` or `effects`, one or the other | a module that is both: a language may list a helper, but its helper is not looked for |

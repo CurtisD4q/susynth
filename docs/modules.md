@@ -242,7 +242,7 @@ it is about, `the knock module's reader is not loaded:`, which the table leaves 
 | no `modguest.Serve` in an `init` | `this module serves no reader` | call it from `func init()`, not from `main` |
 | WebAssembly that is not a reader | `it does not export susynth_alloc, susynth_call and susynth_free` | import `kit/modguest` and build as above |
 | `Read` fails (a Go panic) | `mistake, line 0: the knock module's reader gave no answer: the reader stopped: runtime error: index out of range …` | the Go error is the one to fix: `Read` must never fail, whatever text it is given |
-| `Read` never returns | after ten seconds, `mistake, line 0: the knock module's reader gave no answer: it stopped (no answer in 10s), and is not asked again until susynth is started again` | a loop that does not end, on that text |
+| `Read` never returns | after ten seconds, `mistake, line 0: the knock module's reader gave no answer: it stopped (no answer in 10s)`; the same text again says `it stopped on this text before, and is not asked about it again` | a loop that does not end, on that text |
 | an `init` never returns | after a whole minute, `it did not start in 1m0s`, each time it is tried | a loop in `init`, or in something a package does as it starts |
 | answers that are not answers (lines the set does not have, a part with no name, text of many lines) | nothing: they are left out or cut to one line of 400 characters, and `check` shows what is left | compare what `check` lists with what you meant |
 | the folder in the modules folder was renamed | `susynth modules`: `not a module susynth can use: it is called knock, and its folder beat` | name it back, or remove it and add it again |
@@ -263,8 +263,9 @@ asks it questions as JSON (`kit/modwire`). A reader says which form of questions
 - what it answers is checked before the program sees it: a line it names that the text does
   not have is left out, and what it says in words is kept to one line of plain characters,
   400 at most;
-- a reader that fails, stops or takes too long is closed, and is not asked again until
-  susynth is started again.
+- a reader that fails, stops or takes too long is closed. It is started again for the next
+  text, and not asked about the one it stopped on. After six stops in ten minutes it is left
+  until some of them are ten minutes old.
 
 susynth keeps the reader compiled to machine code in its cache folder, so that it loads
 quickly after the first time, and keeps the last eight readings, so that the same text is

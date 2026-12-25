@@ -642,6 +642,8 @@ func TestWhatAReaderShowsIsChecked(t *testing.T) {
 	if text != "loop\nplease" || len(notes) != 1 || !strings.Contains(notes[0].Text, "gave no answer") {
 		t.Errorf("varied by a reader that hangs: %q %+v", text, notes)
 	}
+	// and one that is stopped for good
+	r.Close()
 	if vary.Varies("x") {
 		t.Error("a reader that has stopped says a set varies")
 	}
@@ -696,9 +698,42 @@ func TestAReaderThatFailsIsClosed(t *testing.T) {
 			}
 			continue
 		}
-		if again := r.Read("fine, and new"); len(again.Mistakes) != 1 || !strings.Contains(again.Mistakes[0].Text, "not asked again") {
-			t.Errorf("%s: asked again: %+v", how, again)
+		// it is started again for another text, and not for the same one
+		if again := r.Read("fine, and new"); len(again.Parts) != 1 || r.Stopped() != nil {
+			t.Errorf("%s: another text after it: %+v", how, again)
 		}
+		start = time.Now()
+		if again := r.Read(how + " now"); len(again.Mistakes) != 1 || !strings.Contains(again.Mistakes[0].Text, "stopped on this text before") || time.Since(start) > time.Second {
+			t.Errorf("%s: the same text: %+v after %v", how, again, time.Since(start))
+		}
+		if again := r.Read("fine still"); len(again.Parts) != 1 {
+			t.Errorf("%s: after the same text: %+v", how, again)
+		}
+	}
+}
+
+// A reader that goes on stopping is left for some minutes, so that a text
+// it cannot read does not hold the person up at every key. One that is
+// closed stays closed.
+func TestAReaderThatGoesOnStoppingIsLeft(t *testing.T) {
+	r := open(t, module(t, "bad", ".bad"), Options{Answer: 300 * time.Millisecond})
+	for i := range maxStops + 1 {
+		if got := r.Read(fmt.Sprintf("loop %d", i)); len(got.Mistakes) != 1 {
+			t.Fatalf("%d: %+v", i, got)
+		}
+	}
+	if got := r.Read("fine"); len(got.Mistakes) != 1 || !strings.Contains(got.Mistakes[0].Text, "asked again in some minutes") {
+		t.Errorf("after stopping %d times: %+v", maxStops+1, got)
+	}
+	for i := range r.stops { // the minutes go by
+		r.stops[i] = r.stops[i].Add(-stopsWithin)
+	}
+	if got := r.Read("fine"); len(got.Parts) != 1 {
+		t.Errorf("some minutes later: %+v", got)
+	}
+	r.Close()
+	if got := r.Read("fine, closed"); len(got.Mistakes) != 1 {
+		t.Errorf("closed, it answers: %+v", got)
 	}
 }
 
