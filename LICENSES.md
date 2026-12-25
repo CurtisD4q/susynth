@@ -14,7 +14,7 @@ This is a list of what is where, not legal advice.
 | Our wrapper round that engine | `glicol/` outside `vendor/` | MIT (`glicol/Cargo.toml` says; `glicol/` itself has no licence file) | the Glicol module |
 | The engine as built from that, Glicol 0.13.4 patched | `internal/glicolvm/glicol.wasm.gz` | MIT, with the licences of the Rust crates built into it (`glicol/Cargo.lock` names them; see below) | the Glicol module |
 | The engine as built from Glicol 0.13.5 as crates.io has it, not from `glicol/vendor/` | `internal/glicolvm/glicol-0.13.5.wasm.gz` | MIT (that release declares it), with the licences of the Rust crates built into it (`glicol/v0135/Cargo.lock` names them; see below) | the Glicol module |
-| Our Glicol code: its reader, its runner, its presets, what runs glicol.org's JavaScript | `internal/glicol/`, `internal/glicolrun/`, `internal/glicoljs/`, `internal/glicolvm/` | MIT (each folder's `LICENSE`) | the Glicol module |
+| Our Glicol code: its reader, its runner, its presets, what runs glicol.org's JavaScript | `internal/glicol/`, `internal/glicolrun/`, `internal/builtinglicol/`, `internal/glicoljs/`, `internal/glicolvm/` | MIT (each folder's `LICENSE`) | the Glicol module |
 | Sets used as tests, 51 of 76 | `internal/live/testdata/compat/` | MIT, Qichao Lan (each of the 51 names one or both) | the Glicol module |
 | Sets used as tests, the other 25 | `internal/live/testdata/compat/` | none named (see below) | the Glicol module |
 

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CurtisD4q/susynth/internal/builtinglicol"
 	"github.com/CurtisD4q/susynth/internal/glicoljs"
 	"github.com/CurtisD4q/susynth/internal/glicolmodule"
-	"github.com/CurtisD4q/susynth/internal/glicolrun"
 	"github.com/CurtisD4q/susynth/internal/runner"
 )
 
@@ -59,7 +59,7 @@ func TestTheModuleMakesASetReadyAsTheGlicolCompiledInDoes(t *testing.T) {
 	if byName, err := FromModule(filepath.Join(tmp, "modules"), cache); err != nil || byName.Reader().Describe().Name != Name {
 		t.Fatalf("the module among those added: %v", err)
 	}
-	in := glicolrun.Runner
+	in := builtinglicol.Runner
 
 	var files []string
 	for _, glob := range []string{"../live/testdata/sound/*.glicol", "../live/testdata/compat/ok/*.glicol", "../glicol/starters/*.glicol"} {

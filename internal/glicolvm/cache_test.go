@@ -12,7 +12,9 @@ import (
 func TestGlicolStartsWithoutItsCache(t *testing.T) {
 	start := func(what, dir string) {
 		t.Helper()
-		vm, err := New(t.Context(), Options{SampleRate: 48000, BPM: 120, Seed: 42, CacheDir: dir})
+		o := options("0.13.4")
+		o.CacheDir = dir
+		vm, err := New(t.Context(), o)
 		if err != nil {
 			t.Fatalf("%s: %v", what, err)
 		}

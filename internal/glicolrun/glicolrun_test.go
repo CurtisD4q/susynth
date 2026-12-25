@@ -1,18 +1,31 @@
 package glicolrun
 
 import (
+	"errors"
 	"os"
+	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicolvm"
 	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // cache is where the compiled engine is kept between the tests.
 var cache = filepath.Join(os.TempDir(), "susynth-test-cache")
+
+// plays is Glicol's engine, from the files the program carries.
+var plays = EngineFrom(glicol.Lang, func(version string) ([]byte, error) {
+	gz, ok := glicolvm.Carried(version)
+	if !ok {
+		return nil, errors.New("there is no Glicol " + version)
+	}
+	return gz, nil
+})
 
 func opts() lang.Options {
 	return lang.Options{Version: glicol.DefaultVersion, SampleRate: 44100, CacheDir: cache}
@@ -21,7 +34,7 @@ func opts() lang.Options {
 // Glicol plays as the interface's Player does: each heard chain's sound,
 // and its notes with the drum each strikes.
 func TestThePlayerPlays(t *testing.T) {
-	p, err := runner.Start(Engine, opts(), 2)
+	p, err := runner.Start(plays, opts(), 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,10 +80,10 @@ func TestThePlayerPlays(t *testing.T) {
 	}
 }
 
-// The trial Glicol takes code first: what it refuses is said in plain
-// words with its line, and it goes on trying after.
+// The trial Glicol takes code first: what it refuses is said with its
+// line, and it goes on trying after.
 func TestTheTrialSaysWhatGlicolRefuses(t *testing.T) {
-	tr, err := runner.StartTrial(Runner, opts())
+	tr, err := runner.StartTrial(runner.Conducted(runner.Conduct{Reader: glicol.Lang, Conductor: glicol.Conductor, Engine: plays, Refused: Refused}), opts())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,11 +97,8 @@ func TestTheTrialSaysWhatGlicolRefuses(t *testing.T) {
 	if err == nil || !refused || line != 2 {
 		t.Fatalf("bad code: %v (refused %v, line %d)", err, refused, line)
 	}
-	if at, text, ok := Explain(bad, err); !ok || at != 2 || strings.TrimSpace(text) == "" {
-		t.Errorf("explained: line %d, %q, %v", at, text, ok)
-	}
-	if _, _, ok := Explain(bad, os.ErrClosed); ok {
-		t.Error("an error that is no refusal is explained as one")
+	if _, _, _, ok := Refused(os.ErrClosed); ok {
+		t.Error("an error that is no refusal is taken for one")
 	}
 	given := 0
 	err = tr.Try("o: sin 440 >> mul 0.1", false, func(has map[string]bool, add runner.AddSample) error {
@@ -112,7 +122,7 @@ func TestTheTrialSaysWhatGlicolRefuses(t *testing.T) {
 func TestEnginesBesideEachOtherPlayAsOne(t *testing.T) {
 	code := "lead: seq 60 62 _ 67 >> sawsynth 0.01 0.1 >> mul 0.2\nkick: seq 60 _ 60 _ >> bd 0.1\nhat: seq _ 60 _ 60 >> hh 0.05 >> mul 0.3\nbass: seq 33 _ 45 _ >> sawsynth 0.01 0.2 >> mul 0.2\n"
 	play := func(engines int) (map[string][]float32, int) {
-		p, err := runner.Start(Engine, opts(), engines)
+		p, err := runner.Start(plays, opts(), engines)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -212,4 +222,59 @@ func (p *barePlayer) Render(frames int) (lang.Block, error) {
 		return lang.Block{}, nil
 	}
 	return lang.Block{Parts: []string{p.code}, Sound: [][]float32{make([]float32, 2*frames)}}, nil
+}
+
+// Whether code asks for the fixed filters is read without the reader, on
+// the thread that renders, and as the reader reads it.
+func TestFixedIsReadAsTheReaderReadsIt(t *testing.T) {
+	var sets []string
+	for _, glob := range []string{"../live/testdata/sound/*.glicol", "../live/testdata/compat/ok/*.glicol", "../glicol/starters/*.glicol"} {
+		files, _ := filepath.Glob(glob)
+		for _, f := range files {
+			b, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sets = append(sets, string(b))
+		}
+	}
+	if len(sets) < 76 {
+		t.Fatalf("%d sets", len(sets))
+	}
+	for _, line := range []string{
+		"// glicol: fixed", "//glicol:fixed", "  // glicol:  0.13.5 ,FIXED  ", "// glicol: 0.13.4,fixed", "// glicol: vFixed",
+		"// glicol: unfixed", "// glicol fixed", "// Glicol: fixed", "// glicol :fixed", "// so glicol: fixed", "// glicol: fixed\r",
+		"// glicol: 0.13.5", "// glicol:", "//// glicol: fixed", "o: sin 1 // glicol: fixed", "// glicol:\u00a0fixed", "// glicol: fixed.",
+		"// glicol: `fixed`", "// a glicol: b, glicol: fixed", "// glicol:\tfixed", "// glicol: is fixed: today",
+	} {
+		sets = append(sets, line, "o: sin 440\n"+line+"\np: saw 100", "a: script `\n"+line+"\n`")
+	}
+	fixed, yes := Fixed(glicol.Lang.Describe().CommentMark), 0
+	for _, s := range sets {
+		got, want := fixed(s), glicol.FixedFilters(s)
+		if got != want {
+			t.Errorf("fixed is %v, and the reader says %v, of %.200q", got, want, s)
+		}
+		if want {
+			yes++
+		}
+	}
+	if yes < 10 {
+		t.Errorf("only %d sets ask for it: the test says little", yes)
+	}
+}
+
+// What runs an engine file needs nothing of the Glicol compiled in: it
+// plays a module's engine with none of it there.
+func TestTheEngineIsRunWithoutTheReader(t *testing.T) {
+	out, err := exec.Command("go", "list", "-deps", ".").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range strings.Fields(string(out)) {
+		switch path.Base(p) {
+		case "glicol", "glicoljs", "builtinglicol", "glicolmodule":
+			t.Errorf("internal/glicolrun comes with %s", p)
+		}
+	}
 }
