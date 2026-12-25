@@ -20,7 +20,11 @@ import (
 //
 // A file may have twice as many samples in it as susynth holds, for one at
 // twice the rate, or of the same sound on both sides, takes half the room.
-var sounds = pmedia.NewMax(2 * maxSampleTotal)
+var sounds = pmedia.NewMax(maxSound)
+
+// maxSound is the most samples read of one file, all channels counted. (A
+// variable so that a test need not read that many.)
+var maxSound = 2 * maxSampleTotal
 
 // isSoundFile says whether a file name has an ending susynth can read.
 func isSoundFile(name string) bool {
@@ -44,11 +48,28 @@ func decodeSound(name string, r io.ReadSeeker) (*Sample, error) {
 	if !ok {
 		return nil, fmt.Errorf("only %s files can be loaded", soundEndings())
 	}
+	if in, err := d.Info(r); err == nil { // else Decode says what is wrong with it
+		if held, ok := pmedia.NewMax(mostSamples(in.Format)).For(name); ok {
+			d = held // not a format that was added: that one is as it is
+		}
+	}
 	c, err := d.Decode(r)
 	if err != nil {
 		return nil, err
 	}
 	return sampleFromClip(c)
+}
+
+// mostSamples is how many samples, all channels counted, a file of this
+// format may have and still be held once it is prepared (prepareLoaded):
+// a longer one is refused as it is read, and not after. A stereo file is
+// given the length of one whose two channels are the same.
+func mostSamples(f cm.Format) int {
+	if f.Channels < 1 || f.Rate < 1 {
+		return maxSound
+	}
+	frames := maxSampleTotal/preparedCopies*float64(f.Rate)/PlayRate + 1
+	return int(min(float64(maxSound), frames*float64(f.Channels)))
 }
 
 // sampleFromClip lays decoded sound out as a Sample: mono stays mono, a
