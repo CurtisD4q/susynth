@@ -6,6 +6,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/modules"
+	"github.com/CurtisD4q/susynth/internal/near"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/plugin"
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -91,10 +92,10 @@ func (c *lfoChecker) names(code string) []lang.Mistake {
 		why := ""
 		if looked {
 			why = plughost.Unfit(found, u.name, u.fx, effects)
-		} else if near := plughost.Nearest(u.name, effects); u.fx && near != "" {
+		} else if meant := near.To(u.name, effects); u.fx && meant != "" {
 			// it may be a plug-in that is installed: only what is all but
 			// an effect's name is told of
-			why = "no effect here has that name (did you mean " + near + "?)"
+			why = "no effect here has that name (did you mean " + meant + "?)"
 		}
 		if why == "" {
 			continue

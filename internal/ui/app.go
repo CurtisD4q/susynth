@@ -410,7 +410,9 @@ func (a *App) say(msg string, isErr bool) {
 // addLog keeps one session line, and shows an error or a message on the
 // message row.
 func (a *App) addLog(kind, text string, line int) {
-	a.log = append(a.log, logLine{At: time.Now(), Kind: kind, Text: text, Line: line})
+	if text != "" { // nothing clears the message row, and is no line of the session
+		a.log = append(a.log, logLine{At: time.Now(), Kind: kind, Text: text, Line: line})
+	}
 	if len(a.log) > 400 {
 		a.log = append([]logLine(nil), a.log[len(a.log)-400:]...)
 	}
@@ -763,7 +765,7 @@ func (a *App) altKey(k key) {
 			return
 		}
 		if !ok {
-			a.say(":"+name+" is not playing — ^E runs it", true)
+			a.say(name+" is not playing — ^E runs it", true)
 			return
 		}
 		d := 0.1
@@ -771,7 +773,7 @@ func (a *App) altKey(k key) {
 			d = -0.1
 		}
 		if v, ok := a.eng.AdjustLevel(id, d); ok {
-			a.say(fmt.Sprintf(":%s level %d%%", name, int(v*100+0.5)), false)
+			a.say(fmt.Sprintf("%s level %d%%", name, int(v*100+0.5)), false)
 		}
 	case k.r == ',' || k.r == '<':
 		a.filterKey(map[bool]int{true: -4, false: -1}[k.r == '<'])

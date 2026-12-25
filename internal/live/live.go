@@ -109,6 +109,8 @@ type Seq struct {
 	linkBPMSet   float64  // the tempo "// link bpm" last gave the session
 	mixCode      string   // while a set is mixed in: its code, without the old set's
 	mixOld       string   // while a set is mixed in: the code of the one going out
+	mixLevel     float64  // in dB, what its section had its chains at (its song is gone)
+	mixGate      bool     // that section still has them so, until they have it of themselves
 	mixFresh     bool     // MixIn's run is still to come: the old set's chains are renamed in it
 
 	stopped chan struct{} // closed when Start's loop has returned (see Wait)
@@ -827,7 +829,9 @@ func (s *Seq) run(id int, code string) {
 	mixOld, mixFresh, linked := s.mixOld, false, s.link != nil
 	if mixOld != "" {
 		s.mixCode = code
-		mixFresh, s.mixFresh = s.mixFresh, false
+		if mixFresh = s.mixFresh; mixFresh { // until a run of it is taken in: one refused leaves the old set as it was
+			s.mixOut = nil
+		}
 	}
 	s.mu.Unlock()
 	var rename map[string]string // the old set's chains, as they play now
@@ -860,6 +864,15 @@ func (s *Seq) run(id int, code string) {
 		n.RunID = id
 		s.note(n)
 		return
+	}
+	if mixFresh { // it is taken in: the old set's song ends here, and its chains stay as it had them
+		level := 0.0
+		if by := s.Eng.MuteSilenced(); by > 0 && by != 1 {
+			level = 20 * math.Log10(by)
+		}
+		s.mu.Lock()
+		s.mixFresh, s.mixLevel, s.mixGate = false, level, true
+		s.mu.Unlock()
 	}
 	// the set's swing and humanise: Glicol is given its seqs with the
 	// notes where they are to be played
@@ -1003,7 +1016,7 @@ func (s *Seq) run(id int, code string) {
 		s.playMoves(code, at)
 	}
 	last := 1
-	for _, r := range code {
+	for _, r := range s.ownCode(code) {
 		if r == '\n' {
 			last++
 		}
@@ -1358,15 +1371,26 @@ func (s *Seq) usePlugs(code string) {
 	host := s.Eng.Plugins()
 	defer s.setLFOs(code, host)     // after the controls are set: an lfo swings about what a set line gives
 	defer s.setControls(code, host) // once the plug-ins are asked for
-	for _, m := range mistakesOf(code) {
+	own := s.ownCode(code)          // what is wrong with a set being mixed out was said as it was run
+	said := map[int]bool{}
+	for _, m := range mistakesOf(own) {
+		said[m.Line] = true
 		s.note(Note{Kind: "log", Warn: true, Line: m.Line, Text: m.Text})
 	}
-	s.hint(code, host)
-	trims := map[string]float64{} // each chain's // CHAIN gain
-	for _, g := range songOf(code).Gains() {
-		trims[trackName(g.Part)] = g.DB
+	for _, m := range Doubts(own) {
+		if !said[m.Line] { // the language has said what is wrong with it
+			s.note(Note{Kind: "log", Warn: true, Line: m.Line, Text: m.Text})
+		}
 	}
-	s.Eng.SetTrims(trims)
+	s.hint(own, host)
+	s.Eng.SetTrims(s.trimsOf(code))
+	s.mu.Lock()
+	gone := s.mixGate
+	s.mixGate = false
+	s.mu.Unlock()
+	if gone { // the song mixed out: its chains have its section's level and silence themselves now
+		s.Eng.SilenceFrom(0, nil)
+	}
 	repeats := songOf(code).Repeats()
 	s.useBuses(code, host)
 	ducks, sends := slices.Clone(songOf(code).Ducks), slices.Clone(songOf(code).Sends)
@@ -1657,6 +1681,42 @@ func (s *Seq) MixIn(code string) (int, error) {
 	s.mu.Unlock()
 	s.Eng.MuteNewTracks(true)
 	return s.Run(code, 0), nil
+}
+
+// ownCode is the set the person ran, of the code that plays: while a set is
+// mixed in, that is it with the old one after it.
+func (s *Seq) ownCode(code string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.mixOld != "" && s.mixCode != "" {
+		return s.mixCode
+	}
+	return code
+}
+
+// trimsOf is each track's own gain, in dB: what the set's // CHAIN gain
+// lines say. While a set is mixed in, code is both sets', in which a gain
+// line of the old one still names its chain as that set did: each set's are
+// read from its own, and the old set's chains stay as loud as they were,
+// its section's level with them.
+func (s *Seq) trimsOf(code string) map[string]float64 {
+	s.mu.Lock()
+	in, out, level := s.mixCode, s.mixOld, s.mixLevel
+	s.mu.Unlock()
+	trims := map[string]float64{}
+	if out != "" && in != "" {
+		code = in
+		for _, part := range heardOf(out) {
+			trims[engine.OldPrefix+part] = level
+		}
+		for _, g := range songOf(out).Gains() {
+			trims[engine.OldPrefix+g.Part] += g.DB
+		}
+	}
+	for _, g := range songOf(code).Gains() {
+		trims[trackName(g.Part)] = g.DB
+	}
+	return trims
 }
 
 // StopOld ends the set left by MixIn: its chains leave the code, and the

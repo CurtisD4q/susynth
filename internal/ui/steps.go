@@ -334,8 +334,8 @@ func (a *App) tracksCode(t engine.TrackView, page bool) {
 		if page {
 			a.gotoPage(pagePlay)
 		}
-		a.say(":"+name+" in the code", false)
+		a.say(name+" in the code", false)
 	} else {
-		a.say(":"+name+" is not in the code", true)
+		a.say(name+" is not in the code", true)
 	}
 }

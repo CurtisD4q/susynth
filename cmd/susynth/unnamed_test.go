@@ -31,3 +31,20 @@ func TestUnnamedSound(t *testing.T) {
 		t.Errorf("the sound file names both: %v", got)
 	}
 }
+
+// A move to a mix that is not kept with the set does nothing, and check
+// says so at its line; one that is kept is said nothing of.
+func TestAMoveToAMixThatIsNotKeptIsToldOf(t *testing.T) {
+	set := filepath.Join(t.TempDir(), "s.glicol")
+	code := "// move 4 snapshot quiet\n// move 8 level lead 0.5\n// move 16 snapshot loud\nlead: seq 60 >> sawsynth 0.01 0.1\n"
+	if got := notKept(set, code); len(got) != 2 || got[0].Line != 1 || got[1].Line != 3 || !strings.Contains(got[0].Text, "no mix is kept as quiet") {
+		t.Errorf("no state: %+v", got)
+	}
+	st := &songstate.State{Mix: &songstate.Mix{Master: engine.DefaultMixer.Controls()}, Snapshots: map[string]engine.MixSnapshot{"loud": {Master: engine.DefaultMixer.Controls()}}}
+	if err := st.Write(songstate.Path(set)); err != nil {
+		t.Fatal(err)
+	}
+	if got := notKept(set, code); len(got) != 1 || got[0].Line != 1 {
+		t.Errorf("with loud kept: %+v", got)
+	}
+}

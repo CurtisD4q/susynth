@@ -1170,6 +1170,9 @@ next set in the list.
    **old set**: its tracks are named `old/…` and keep their faders, mutes and filters.
    Glicol has one set of names, so the old set's chains are renamed inside the engine; both
    sets can have a `bass`.
+   It sounds as it did, but for three things: both sets play at the new set's tempo, a bus that
+   both have is the new set's, and the old set's song stops at the section it is in. A chain that
+   section leaves out stays silent, and is shown muted.
 2. Bring the new chains in one at a time with `Alt+u` and a track number.
 3. Lower or filter the old chains as you like, or press `Alt+o` to fade the whole old set out
    over 2 bars. It stops when the fade ends.
@@ -1433,7 +1436,9 @@ still `ok`.
 It also says when a comment nearly says something and so does nothing: a word misspelt or
 in capitals (`// bmp 120`, `// Section intro 4 bars: all`, `// pad send 0.3 to hall`: did
 you mean `sends`?), a tempo outside 20 to 999, a section or a move that does not go on as
-one. A comment that is only words is left alone.
+one. An option an effect does not take (`// keys through reverb rom 0.8`: did you mean `room`?),
+a time signature that is not one (`// time 4/x`) and `// keys pan 2`, which nothing reads, are
+warnings: the set is still `ok`. A comment that is only words is left alone.
 
 ### Songs in sections
 

@@ -44,9 +44,6 @@ func (a *App) sinkName() string {
 func (a *App) drawEditor(f *frame, x, y, w, h int) (int, int) {
 	th := a.th
 
-	if n := a.askedRows(w, h+1); n > 1 { // the pane gives a question one row (drawEditorPane): this is the rest
-		h = max(h-(n-1), 1)
-	}
 	maxErr := h / 4
 	if maxErr < 1 {
 		maxErr = 1
