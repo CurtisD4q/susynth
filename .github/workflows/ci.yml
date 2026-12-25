@@ -36,17 +36,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [corpus, live, host, editor, rest]
+        part: [corpus, corpus-modules, live, live-plans, modhost, editor, rest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
       - name: The tests, with the race detector
-        run: |
-          packages=$(scripts/race-part.sh ${{ matrix.part }})
-          test -n "$packages"
-          go test -timeout 20m -race $packages
+        run: scripts/race-part.sh ${{ matrix.part }}
 
   # The extra checks in .golangci.yml.
   lint:
