@@ -1,5 +1,7 @@
-// Package glicolvm runs Glicol's engine (Rust, compiled to WebAssembly from
-// the crate in glicol/) inside a wazero sandbox. Glicol makes the sound
+// Package glicolvm runs Glicol's engine (Rust, compiled to WebAssembly)
+// inside a wazero sandbox: the engine file it is given, whoever carries
+// it. It knows how that engine is asked, and nothing of the language's
+// reader. Glicol makes the sound
 // itself: Go hands it code and takes back blocks of stereo audio.
 //
 // The sandbox has no network, no file system and no clock of its own, so
@@ -10,7 +12,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	_ "embed"
 	"errors"
 	"fmt"
 	"io"
@@ -20,27 +21,11 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/CurtisD4q/susynth/internal/glicol"
 	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
-
-// The glicol workflow builds these files from glicol/ and commits them:
-// the same engine on each Glicol a set can ask for (glicol.Versions).
-//
-//go:embed glicol.wasm.gz
-var glicolGz []byte
-
-//go:embed glicol-0.13.5.wasm.gz
-var glicol0135Gz []byte
-
-// engines are the engines carried, by the Glicol each is.
-var engines = map[string][]byte{
-	glicol.DefaultVersion: glicolGz,
-	"0.13.5":              glicol0135Gz,
-}
 
 // Error is code Glicol refused. What was playing carries on.
 type Error struct {
@@ -65,7 +50,8 @@ type VM struct {
 	alloc, free, update, errPtr, process, setBPM, addSample    api.Function
 	clear, waitBar, generation, chainCount, namesPtr, namesLen api.Function
 	fixedFilters                                               api.Function
-	fixed                                                      bool // hpf and lpf as fixed (Update)
+	fixed                                                      bool                   // hpf and lpf as fixed (Update)
+	fixedIn                                                    func(code string) bool // Options.Fixed
 	tapsPtr, noteCount, notesPtr, voicesPtr, voicesLen         api.Function
 	inputPtr, send                                             api.Function
 	// notes played by hand: where they are written (nil in an engine
@@ -153,23 +139,14 @@ type Options struct {
 	// CacheDir, when set, keeps the compiled engine so later starts are
 	// quick.
 	CacheDir string
-	// Version is the Glicol to run, one of glicol.Versions ("" is
-	// glicol.DefaultVersion).
+	// Engine is the engine to run: a WebAssembly file's bytes, as they are
+	// or gzipped. Version is the Glicol it is to be: it must say it is.
+	Engine  []byte
 	Version string
-	// Engine, when set, is the engine to run in place of the one carried
-	// for Version: a WebAssembly file's bytes, as they are or gzipped (a
-	// module's engine file). It must say it is the Glicol of Version.
-	Engine []byte
-}
-
-// Carried is the engine carried for a Glicol, gzipped, and whether there
-// is one.
-func Carried(version string) (gz []byte, ok bool) {
-	if version == "" {
-		version = glicol.DefaultVersion
-	}
-	gz, ok = engines[version]
-	return gz, ok
+	// Fixed reports whether code asks for hpf and lpf as Glicol has fixed
+	// them ("// glicol: fixed"); nil: none does. It is asked as code is
+	// given, which may be on the thread that renders: it asks no module.
+	Fixed func(code string) bool
 }
 
 // unzipped is an engine's bytes as WebAssembly: gz as it is, or what it
@@ -187,17 +164,10 @@ func unzipped(gz []byte) ([]byte, error) {
 
 // New starts an engine with no code and no samples.
 func New(ctx context.Context, o Options) (*VM, error) {
-	if o.Version == "" {
-		o.Version = glicol.DefaultVersion
+	if len(o.Engine) == 0 {
+		return nil, errors.New("no engine file was given to play with")
 	}
-	gz := o.Engine
-	if len(gz) == 0 {
-		var ok bool
-		if gz, ok = engines[o.Version]; !ok {
-			return nil, fmt.Errorf("there is no Glicol %s here", o.Version)
-		}
-	}
-	wasm, err := unzipped(gz)
+	wasm, err := unzipped(o.Engine)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +191,7 @@ func New(ctx context.Context, o Options) (*VM, error) {
 		}
 		return nil, err
 	}
-	v := &VM{ctx: ctx, rt: rt, mod: mod, version: o.Version}
+	v := &VM{ctx: ctx, rt: rt, mod: mod, version: o.Version, fixedIn: o.Fixed}
 	for name, f := range map[string]*api.Function{
 		"gl_alloc": &v.alloc, "gl_free": &v.free, "gl_update": &v.update, "gl_error": &v.errPtr,
 		"gl_process": &v.process, "gl_set_bpm": &v.setBPM, "gl_add_sample": &v.addSample,
@@ -282,7 +252,7 @@ func (v *VM) engineVersion() (string, error) {
 	return string(b), nil
 }
 
-// Version is the Glicol this engine is (one of glicol.Versions).
+// Version is the Glicol this engine is.
 func (v *VM) Version() string { return v.version }
 
 // Memory is how many bytes of memory the engine has.
@@ -311,7 +281,7 @@ func (v *VM) put(b []byte) (ptr uint32, err error) {
 // Update gives Glicol new code. Code it cannot play is refused with an
 // *Error, and what was playing carries on.
 func (v *VM) Update(code string) error {
-	fixed := glicol.FixedFilters(code)
+	fixed := v.fixedIn != nil && v.fixedIn(code)
 	code, moved := portable(code)
 	if err := v.updateRaw(code); err != nil {
 		return err

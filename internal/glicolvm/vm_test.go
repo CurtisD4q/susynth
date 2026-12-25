@@ -6,13 +6,19 @@ import (
 	"math"
 	"strings"
 	"testing"
-
-	"github.com/CurtisD4q/susynth/internal/glicol"
 )
+
+// options are what these tests start a Glicol of a version with: the
+// engine the program carries.
+func options(version string) Options {
+	gz, _ := Carried(version)
+	return Options{SampleRate: 48000, BPM: 120, Seed: 42, Engine: gz, Version: version,
+		Fixed: func(code string) bool { return strings.Contains(code, "// glicol: fixed") }}
+}
 
 func start(t *testing.T) *VM {
 	t.Helper()
-	v, err := New(context.Background(), Options{SampleRate: 48000, BPM: 120, Seed: 42})
+	v, err := New(context.Background(), options("0.13.4"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -550,8 +556,8 @@ func TestAnEnvelopePlaysOnBothSides(t *testing.T) {
 // sound scaled by an envelope plays on both sides in 0.13.4 and on the
 // left alone in 0.13.5.
 func TestEveryVersionIsItsOwnGlicol(t *testing.T) {
-	for _, ver := range glicol.Versions {
-		vm, err := New(context.Background(), Options{SampleRate: 48000, BPM: 120, Seed: 42, Version: ver})
+	for _, ver := range []string{"0.13.4", "0.13.5"} {
+		vm, err := New(context.Background(), options(ver))
 		if err != nil {
 			t.Fatalf("Glicol %s: %v", ver, err)
 		}
@@ -577,7 +583,9 @@ func TestEveryVersionIsItsOwnGlicol(t *testing.T) {
 		}
 		vm.Close()
 	}
-	if _, err := New(context.Background(), Options{SampleRate: 48000, BPM: 120, Version: "0.14.0"}); err == nil || !strings.Contains(err.Error(), "no Glicol 0.14.0") {
+	wrong := options("0.13.5")
+	wrong.Version = "0.14.0"
+	if _, err := New(context.Background(), wrong); err == nil || !strings.Contains(err.Error(), "the engine for Glicol 0.14.0 says it is") {
 		t.Errorf("a Glicol that is not carried: %v", err)
 	}
 }

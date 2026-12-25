@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CurtisD4q/susynth/internal/builtinglicol"
 	"github.com/CurtisD4q/susynth/internal/glicol"
 	"github.com/CurtisD4q/susynth/internal/glicolmodule"
 	"github.com/CurtisD4q/susynth/internal/glicolrun"
@@ -87,7 +88,7 @@ func TestAnEngineThatIsNotItsModulesIsNotLoaded(t *testing.T) {
 	os.WriteFile(engine, b, 0o644)
 	refused("a changed file", m, "engine", "sha256 differs")
 	// and it is not started
-	e := glicolrun.EngineFrom(func(v string) ([]byte, error) { return modengine.Load(m, modengine.Role(v, glicol.DefaultVersion)) })
+	e := glicolrun.EngineFrom(glicol.Lang, func(v string) ([]byte, error) { return modengine.Load(m, modengine.Role(v, glicol.DefaultVersion)) })
 	if p, err := e.Start(lang.Options{SampleRate: 44100}); err == nil || p != nil || !strings.Contains(err.Error(), "sha256 differs") {
 		t.Errorf("an engine whose file was changed was started: %v", err)
 	}
@@ -121,7 +122,7 @@ func TestAnEngineThatIsNotItsModulesIsNotLoaded(t *testing.T) {
 func TestAnEngineFromAModulePlaysAsTheOneCompiledIn(t *testing.T) {
 	m := module(t)
 	cache := filepath.Join(os.TempDir(), "susynth-test-cache")
-	from := glicolrun.EngineFrom(func(v string) ([]byte, error) { return modengine.Load(m, modengine.Role(v, glicol.DefaultVersion)) })
+	from := glicolrun.EngineFrom(glicol.Lang, func(v string) ([]byte, error) { return modengine.Load(m, modengine.Role(v, glicol.DefaultVersion)) })
 	for _, v := range glicol.Versions {
 		code := "lead: seq 60 62 _ 67 >> sawsynth 0.01 0.1 >> mul 0.2\nnoise: noiz 7 >> lpf 800.0 1.0 >> mul 0.1\nkick: seq 60 _ 60 _ >> bd 0.1\n"
 		play := func(e lang.Engine) []float32 {
@@ -148,7 +149,7 @@ func TestAnEngineFromAModulePlaysAsTheOneCompiledIn(t *testing.T) {
 			}
 			return out
 		}
-		a, b := play(glicolrun.Engine), play(from)
+		a, b := play(builtinglicol.Engine), play(from)
 		loud := false
 		for i := range a {
 			if a[i] != b[i] {
@@ -161,7 +162,7 @@ func TestAnEngineFromAModulePlaysAsTheOneCompiledIn(t *testing.T) {
 		}
 	}
 	// an engine that is not the Glicol it is asked to be is not started
-	wrong := glicolrun.EngineFrom(func(string) ([]byte, error) { return modengine.Load(m, "engine") })
+	wrong := glicolrun.EngineFrom(glicol.Lang, func(string) ([]byte, error) { return modengine.Load(m, "engine") })
 	if p, err := wrong.Start(lang.Options{Version: "0.13.5", SampleRate: 44100, CacheDir: cache}); err == nil || p != nil {
 		t.Error("the engine of one Glicol was started as another")
 	}

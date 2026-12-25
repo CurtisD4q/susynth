@@ -1,6 +1,7 @@
 // Package runner is what the sequencer asks of the language that plays
 // its sets. The sequencer (internal/live) keeps what no language owns,
-// and reaches the rest through a Runner; Glicol's is internal/glicolrun.
+// and reaches the rest through a Runner: a module's is Conducted, and the
+// one of the Glicol compiled in is internal/builtinglicol.
 //
 // # What a language that plays is asked for
 //

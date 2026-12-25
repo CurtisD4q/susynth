@@ -2706,7 +2706,7 @@ so it is rebuilt only when its source changes). Building the program needs no Ru
 
 `glicol/tests/any.rs` is what every one of them must do. To carry another release: a crate
 like `glicol/v0135` for it, its build in the `glicol` workflow, and its name in
-`glicol.Versions` (`internal/glicol/engine.go`) and `engines` (`internal/glicolvm/vm.go`).
+`glicol.Versions` (`internal/glicol/engine.go`) and `Carried` (`internal/glicolvm/carried.go`).
 
 **Checking a change to the engine.** Two tools run the crate natively:
 

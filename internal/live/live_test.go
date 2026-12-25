@@ -1,8 +1,8 @@
 package live
 
 import (
-	"context"
-	"github.com/CurtisD4q/susynth/internal/glicolvm"
+	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"math"
 	"os"
 	"strings"
@@ -245,7 +245,7 @@ func TestInputWithNoInputSaysSo(t *testing.T) {
 // with "// glicol: fixed", makes it an ordinary sound.
 func TestTheLimiterHoldsAFilterThatBlowsUp(t *testing.T) {
 	const blast = "o: saw 55 >> hpf 90.0 1.0"
-	vm, err := glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: 120, Seed: 42, CacheDir: testCache})
+	vm, err := run.Engine().Start(lang.Options{SampleRate: engine.SampleRate, CacheDir: testCache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestTheLimiterHoldsAFilterThatBlowsUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := make([]float32, 2*engine.SampleRate)
-	if err := vm.Read(raw); err != nil {
+	if err := vm.(runner.Mixer).Mix(raw); err != nil {
 		t.Fatal(err)
 	}
 	if p := peak(raw); p < 100 {
@@ -272,8 +272,8 @@ func TestTheLimiterHoldsAFilterThatBlowsUp(t *testing.T) {
 	if err := vm.Update("// glicol: fixed\n" + blast); err != nil {
 		t.Fatal(err)
 	}
-	vm.Read(raw) // the blast dies away
-	if err := vm.Read(raw); err != nil {
+	vm.(runner.Mixer).Mix(raw) // the blast dies away
+	if err := vm.(runner.Mixer).Mix(raw); err != nil {
 		t.Fatal(err)
 	}
 	if p := peak(raw); p > 3 || p < 0.5 {
