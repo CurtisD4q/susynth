@@ -47,7 +47,7 @@ and susynth then offers a person only what the language can do.
 | --- | --- |
 | `lang.Catalog` | what the language has to show, with an example of each |
 | `lang.Shelf` | its presets |
-| `lang.FXNamer` | the built-in effects a set may name |
+| `lang.FXNamer` | the effects its sets may name |
 | `lang.SiteWriter` | a set written for the language's own site |
 | `lang.Varier` | a part that plays otherwise on every Nth bar |
 | `lang.Stepper` | a part's notes as steps a grid shows and changes |
