@@ -12,7 +12,10 @@ import (
 // set, and the set is another after every key. So what is only looked at
 // while a key is typed (the bar beside the part the cursor is in, the
 // tracks) is drawn from the set as it was last read, and the reading goes
-// on beside it: the key is on the screen at once, and the bar follows.
+// on beside it: the key is on the screen at once, and the bar follows. The
+// editor draws some times a second with nothing typed (idleEvery), and that
+// is soon enough for it: a drawing asked for as a reading comes would hold
+// up a key that comes with it.
 
 // readAhead reads the set beside the thread that draws, one text at a time.
 type readAhead struct {
@@ -21,7 +24,6 @@ type readAhead struct {
 	in   string         // the language it was read in
 	set  *songmodel.Set // what it is (nil: nothing is read yet)
 	busy chan struct{}  // closed when the reading under way is done; nil: none is
-	news bool           // a reading has come that is not drawn yet
 
 	waited string // the text a drawing has waited for: it is not waited for twice
 }
@@ -46,7 +48,6 @@ func (r *readAhead) read(l lang.Reader, text string, wait time.Duration) *songmo
 	r.mu.Lock()
 	if r.set != nil && r.text == text && r.in == in {
 		defer r.mu.Unlock()
-		r.news = false
 		return r.set
 	}
 	if r.set == nil || r.in != in { // nothing to show meanwhile
@@ -63,7 +64,7 @@ func (r *readAhead) read(l lang.Reader, text string, wait time.Duration) *songmo
 		go func() {
 			set := songmodel.For(l, text)
 			r.mu.Lock()
-			r.text, r.in, r.set, r.busy, r.news = text, in, set, nil, true
+			r.text, r.in, r.set, r.busy = text, in, set, nil
 			r.mu.Unlock()
 			close(done)
 		}()
@@ -79,16 +80,5 @@ func (r *readAhead) read(l lang.Reader, text string, wait time.Duration) *songmo
 		r.mu.Lock()
 	}
 	defer r.mu.Unlock()
-	if r.text == text {
-		r.news = false
-	}
 	return r.set
-}
-
-// landed reports whether a reading has come that the screen is to be drawn
-// again for: until what is drawn is the set as it stands.
-func (r *readAhead) landed() bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.news
 }
