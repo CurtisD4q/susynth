@@ -115,6 +115,12 @@ func TestTheLanguageIsNotAskedWithALockHeld(t *testing.T) {
 	var mu sync.Mutex
 	count, said := map[string]int{}, map[string]bool{}
 	free := func(what, lock string, m *sync.Mutex) {
+		mu.Lock()
+		known := said[what+lock]
+		mu.Unlock()
+		if known {
+			return
+		}
 		// another thread holds a lock for a moment; the one that asks
 		// would hold it for as long as this waits
 		for range 300 {
