@@ -1,6 +1,9 @@
 package synth
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // Band-limited sample-rate conversion for loading samples: a windowed-sinc
 // (Kaiser) filter, so a 44.1 kHz or 96 kHz file plays at 48 kHz without the
@@ -63,53 +66,145 @@ func resample(x []float32, in, out int) []float32 {
 	if in == out || len(x) == 0 {
 		return append([]float32(nil), x...)
 	}
-	n := int(int64(len(x)) * int64(out) / int64(in))
-	y := make([]float32, n)
-	fc := passband * math.Min(1, float64(out)/float64(in)) // cutoff, in input Nyquists
-	R := int(math.Ceil(float64(sincZeros) / fc))           // taps each side
+	r := newResampler(in, out)
+	for p := range slices.Chunk(x, blockSize/4) {
+		r.add(p)
+	}
+	return r.end()
+}
+
+// resampler is resample for a sound that comes in pieces: it holds what is
+// made and the little of the sound that what comes next needs. However it is
+// cut, the result is the same, to the bit.
+type resampler struct {
+	in, out int
+	fc      float64     // cutoff, in input Nyquists
+	taps    int         // each side
+	l, m    int         // output j sits at input j*m/l
+	coef    [][]float64 // by phase; nil at an odd rate, where each is worked out as needed
+
+	x  []float32 // the sound from its sample at on
+	at int
+	n  int // samples come so far
+
+	y    [][]float32 // what is made, in blocks, so that it is never moved to grow
+	made int
+}
+
+const blockSize = 1 << 16
+
+func newResampler(in, out int) *resampler {
+	r := &resampler{in: in, out: out}
+	if in == out {
+		return r
+	}
+	r.fc = passband * math.Min(1, float64(out)/float64(in))
+	r.taps = int(math.Ceil(float64(sincZeros) / r.fc))
 	g := gcd(in, out)
-	L, M := out/g, in/g // output j sits at input j*M/L
-	if L > 4096 {       // an odd rate: work each coefficient out as needed
-		step := float64(in) / float64(out)
-		for j := range y {
-			t := float64(j) * step
-			base := int(t)
-			var acc float64
-			for k := max(base-R+1, 0); k <= min(base+R, len(x)-1); k++ {
-				acc += float64(x[k]) * kernel(fc*(t-float64(k)))
-			}
-			y[j] = float32(acc * fc)
-		}
-		return y
+	r.l, r.m = out/g, in/g
+	if r.l > 4096 {
+		return r
 	}
-	coef := make([][]float64, L)
-	for p := range coef {
-		c := make([]float64, 2*R)
-		frac := float64(p) / float64(L)
-		for q := range c { // tap q reads x[base-R+1+q], at distance frac+R-1-q
-			c[q] = fc * kernel(fc*(frac+float64(R-1-q)))
+	r.coef = make([][]float64, r.l)
+	for p := range r.coef {
+		c := make([]float64, 2*r.taps)
+		frac := float64(p) / float64(r.l)
+		for q := range c { // tap q reads x[base-taps+1+q], at distance frac+taps-1-q
+			c[q] = r.fc * kernel(r.fc*(frac+float64(r.taps-1-q)))
 		}
-		coef[p] = c
+		r.coef[p] = c
 	}
-	for j := range y {
-		pos := int64(j) * int64(M)
-		base, c := int(pos/int64(L)), coef[pos%int64(L)]
-		lo := base - R + 1
-		var acc float64
-		if lo >= 0 && lo+2*R <= len(x) {
-			for q, w := range c {
-				acc += float64(x[lo+q]) * w
-			}
-		} else {
-			for q, w := range c {
-				if k := lo + q; k >= 0 && k < len(x) {
-					acc += float64(x[k]) * w
-				}
-			}
+	return r
+}
+
+// length is how many samples n make.
+func (r *resampler) length(n int) int { return int(int64(n) * int64(r.out) / int64(r.in)) }
+
+// base is the sample of the sound that output j sits at or just after.
+func (r *resampler) base(j int) int {
+	if r.coef == nil {
+		return int(float64(j) * (float64(r.in) / float64(r.out)))
+	}
+	return int(int64(j) * int64(r.m) / int64(r.l))
+}
+
+// add takes the next piece of the sound, which it does not keep.
+func (r *resampler) add(x []float32) {
+	r.n += len(x)
+	if r.in == r.out {
+		for _, v := range x {
+			r.put(v)
 		}
-		y[j] = float32(acc)
+		return
+	}
+	r.x = append(r.x, x...)
+	for r.base(r.made)+r.taps < r.n { // all that this output reads is here
+		r.next()
+	}
+	from := max(r.base(r.made)-r.taps+1, r.at)
+	r.x = r.x[:copy(r.x, r.x[from-r.at:])]
+	r.at = from
+}
+
+// end is the whole result: what is left reads past the end of the sound,
+// which is silence.
+func (r *resampler) end() []float32 {
+	for n := r.length(r.n); r.made < n; {
+		r.next()
+	}
+	y := make([]float32, 0, r.made)
+	for _, b := range r.y {
+		y = append(y, b...)
 	}
 	return y
+}
+
+func (r *resampler) put(v float32) {
+	if r.made%blockSize == 0 {
+		r.y = append(r.y, make([]float32, 0, blockSize))
+	}
+	b := &r.y[len(r.y)-1]
+	*b = append(*b, v)
+	r.made++
+}
+
+func (r *resampler) next() {
+	j := r.made
+	var acc float64
+	if r.coef == nil {
+		t := float64(j) * (float64(r.in) / float64(r.out))
+		base := int(t)
+		for k := max(base-r.taps+1, 0); k <= min(base+r.taps, r.n-1); k++ {
+			acc += float64(r.x[k-r.at]) * kernel(r.fc*(t-float64(k)))
+		}
+		r.put(float32(acc * r.fc))
+		return
+	}
+	c := r.coef[int64(j)*int64(r.m)%int64(r.l)]
+	lo := r.base(j) - r.taps + 1
+	if lo >= 0 && lo+len(c) <= r.n {
+		x := r.x[lo-r.at:][:len(c)]
+		for q, w := range c {
+			acc += float64(x[q]) * w
+		}
+	} else {
+		for q, w := range c {
+			if k := lo + q; k >= 0 && k < r.n {
+				acc += float64(r.x[k-r.at]) * w
+			}
+		}
+	}
+	r.put(float32(acc))
+}
+
+// clone is a second one that has come as far.
+func (r *resampler) clone() *resampler {
+	c := *r
+	c.x, c.y = slices.Clone(r.x), make([][]float32, len(r.y))
+	for i, b := range r.y {
+		c.y[i] = append(make([]float32, 0, blockSize), b...)
+	}
+	return &c
 }
 
 func gcd(a, b int) int {

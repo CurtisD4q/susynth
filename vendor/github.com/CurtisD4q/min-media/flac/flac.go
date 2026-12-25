@@ -86,33 +86,72 @@ func DecodeMax(b []byte, max int) (*Stream, error) {
 	if err != nil {
 		return nil, err
 	}
+	st := &Stream{Rate: in.Rate, Channels: in.Channels, Bits: in.Bits, Samples: make([][]int32, in.Channels)}
+	begun := false
+	err = decode(b, in, func(n int) error {
+		if !begun {
+			begun = true
+			if max > 0 && in.Frames > int64(max/in.Channels) {
+				return ErrTooLong
+			}
+			if in.Frames > 0 && in.Frames < 1<<28 {
+				for c := range st.Samples {
+					st.Samples[c] = make([]int32, 0, in.Frames)
+				}
+			}
+		}
+		if max > 0 && len(st.Samples[0])+n > max/in.Channels {
+			return ErrTooLong
+		}
+		return nil
+	}, func(ch [][]int32) error {
+		for c := range ch {
+			st.Samples[c] = append(st.Samples[c], ch[c]...)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return st, nil
+}
+
+// Frames decodes a stream a frame at a time, and holds no more than one:
+// each is given a frame's samples, ch[c][i] being sample i of channel c, as
+// an integer of the Bits bits ReadInfo says. The slices are each's to keep.
+// An error of its own ends the reading, and is returned.
+func Frames(b []byte, each func(ch [][]int32) error) error {
+	in, err := ReadInfo(b)
+	if err != nil {
+		return err
+	}
+	return decode(b, in, func(int) error { return nil }, each)
+}
+
+// decode reads the frames of b. room is asked before the first is read (0),
+// and before each is decoded, with its samples per channel.
+func decode(b []byte, in Info, room func(n int) error, each func(ch [][]int32) error) error {
 	if in.Rate <= 0 || in.Bits < 4 || in.Bits > 32 {
-		return nil, fmt.Errorf("flac: unsupported stream (%d Hz, %d-bit)", in.Rate, in.Bits)
+		return fmt.Errorf("flac: unsupported stream (%d Hz, %d-bit)", in.Rate, in.Bits)
 	}
 	// skip the metadata blocks
 	p := 4
 	for {
 		if p+4 > len(b) {
-			return nil, errShort
+			return errShort
 		}
 		last := b[p]&0x80 != 0
 		n := int(b[p+1])<<16 | int(b[p+2])<<8 | int(b[p+3])
 		p += 4 + n
 		if p > len(b) {
-			return nil, errShort
+			return errShort
 		}
 		if last {
 			break
 		}
 	}
-	st := &Stream{Rate: in.Rate, Channels: in.Channels, Bits: in.Bits, Samples: make([][]int32, in.Channels)}
-	if max > 0 && in.Channels > 0 && in.Frames > int64(max/in.Channels) {
-		return nil, ErrTooLong
-	}
-	if in.Frames > 0 && in.Frames < 1<<28 {
-		for c := range st.Samples {
-			st.Samples[c] = make([]int32, 0, in.Frames)
-		}
+	if err := room(0); err != nil {
+		return err
 	}
 	r := &reader{b: b, pos: p * 8}
 	for r.pos/8+2 <= len(b) {
@@ -122,13 +161,17 @@ func DecodeMax(b []byte, max int) (*Stream, error) {
 		}
 		// a frame starts with the sync code 0b11111111111110
 		if b[r.pos/8] != 0xff || b[r.pos/8+1]&0xfc != 0xf8 {
-			return nil, fmt.Errorf("flac: lost sync at byte %d", r.pos/8)
+			return fmt.Errorf("flac: lost sync at byte %d", r.pos/8)
 		}
-		if err := st.frame(r, in, max); err != nil {
-			return nil, err
+		ch, err := frame(r, in, room)
+		if err != nil {
+			return err
+		}
+		if err := each(ch); err != nil {
+			return err
 		}
 	}
-	return st, nil
+	return nil
 }
 
 type reader struct {
@@ -201,7 +244,7 @@ func (r *reader) unary() uint32 {
 	}
 }
 
-func (st *Stream) frame(r *reader, in Info, max int) error {
+func frame(r *reader, in Info, room func(n int) error) ([][]int32, error) {
 	r.bits(14) // sync
 	r.bits(1)
 	r.bits(1) // blocking strategy
@@ -230,7 +273,7 @@ func (st *Stream) frame(r *reader, in Info, max int) error {
 	case bsCode >= 8:
 		bs = 256 << (bsCode - 8)
 	default:
-		return errors.New("flac: reserved block size")
+		return nil, errors.New("flac: reserved block size")
 	}
 	switch srCode {
 	case 12:
@@ -243,7 +286,7 @@ func (st *Stream) frame(r *reader, in Info, max int) error {
 	if ssCode != 0 {
 		bits = [8]int{0, 8, 12, 0, 16, 20, 24, 32}[ssCode]
 		if bits == 0 {
-			return errors.New("flac: reserved sample size")
+			return nil, errors.New("flac: reserved sample size")
 		}
 	}
 	nch := chCode + 1
@@ -251,16 +294,16 @@ func (st *Stream) frame(r *reader, in Info, max int) error {
 		nch = 2
 	}
 	if chCode > 10 {
-		return errors.New("flac: reserved channel assignment")
+		return nil, errors.New("flac: reserved channel assignment")
 	}
 	if nch != in.Channels {
-		return errors.New("flac: frame channel count differs from the stream")
+		return nil, errors.New("flac: frame channel count differs from the stream")
 	}
 	if r.err != nil {
-		return r.err
+		return nil, r.err
 	}
-	if max > 0 && len(st.Samples[0])+bs > max/nch {
-		return ErrTooLong
+	if err := room(bs); err != nil {
+		return nil, err
 	}
 	ch := make([][]int32, nch)
 	for c := 0; c < nch; c++ {
@@ -271,7 +314,7 @@ func (st *Stream) frame(r *reader, in Info, max int) error {
 		}
 		s, err := subframe(r, bs, b)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		ch[c] = s
 	}
@@ -295,12 +338,9 @@ func (st *Stream) frame(r *reader, in Info, max int) error {
 	r.align()
 	r.bits(16) // CRC-16
 	if r.err != nil {
-		return r.err
+		return nil, r.err
 	}
-	for c := range ch {
-		st.Samples[c] = append(st.Samples[c], ch[c]...)
-	}
-	return nil
+	return ch, nil
 }
 
 func subframe(r *reader, n, bits int) ([]int32, error) {

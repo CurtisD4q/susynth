@@ -8,7 +8,7 @@ require (
 	github.com/CurtisD4q/min-base v0.0.0-20261220023859-3be6186620ce
 	github.com/CurtisD4q/min-contracts v0.0.0-20261220023907-c2fc7902a318
 	github.com/CurtisD4q/min-kit v0.0.0-20261225114507-3e9818c668bb
-	github.com/CurtisD4q/min-media v0.0.0-20261225102103-a34cd2ee8bb2
+	github.com/CurtisD4q/min-media v0.0.0-20261225232408-2be61e5a001d
 	github.com/CurtisD4q/min-sys v0.0.0-20261220023901-5ee73b0ff36d
 	github.com/CurtisD4q/min-tools v0.0.0-20261220023905-ebbfc69fd79c
 	github.com/ebitengine/oto/v3 v3.5.1
