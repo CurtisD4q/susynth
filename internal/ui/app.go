@@ -94,6 +94,8 @@ type App struct {
 	presetChain string // the chain Alt+Z is to save as a preset
 	arr         arrangePane
 	lang        lang.Reader     // the language of the set, when it is not Glicol (lang.go)
+	ahead       readAhead       // the set as it was last read, to draw (lastread.go)
+	readWait    time.Duration   // how long a drawing waits for it; 0: until it is read
 	words       map[string]bool // the language's own words, for drawing the code (isWord)
 	wordsOf     string          // the language they are of
 	cp          chainPane
@@ -267,7 +269,7 @@ func Run(o Options) error {
 }
 
 func newApp(cfg config.Config) *App {
-	a := &App{cfg: cfg, eng: engine.New(), th: themeByName(cfg.Theme),
+	a := &App{cfg: cfg, eng: engine.New(), readWait: readWait, th: themeByName(cfg.Theme),
 		marks: map[int]bool{}, audioFail: make(chan error, 1), live: -1, laterMsgs: make(chan laterMsg, 8), uiDo: make(chan func(), 64)}
 	a.eng.SetBPM(cfg.BPM)
 	a.eng.SetJournal(journal.New())
