@@ -111,8 +111,11 @@ func (e *Engine) FadeOld(seconds float64) {
 }
 
 // FadeDone returns true once, when a fade started by FadeOld has finished.
+// It does not wait for the render, as RecordingFailed does not.
 func (e *Engine) FadeDone() bool {
-	e.mu.Lock()
+	if !e.mu.TryLock() {
+		return false
+	}
 	defer e.mu.Unlock()
 	if e.fadeLen > 0 && e.samples-e.fadeFrom >= e.fadeLen && !e.fadeDone {
 		e.fadeDone = true
@@ -245,6 +248,11 @@ type litHit struct {
 func (e *Engine) LitLines(window float64) []LitLine {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	return e.litLines(window)
+}
+
+// litLines is LitLines, with e.mu held.
+func (e *Engine) litLines(window float64) []LitLine {
 	heard := e.heardNow()
 	from := heard - int64(window*SampleRate)
 	var out []LitLine

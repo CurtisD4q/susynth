@@ -551,7 +551,7 @@ func (a *App) drawPadTiles(f *frame, w, h, y0, ph int, hw *heardWiring) bool {
 		return false
 	}
 	v, p := &a.vd, a.vdPal()
-	now, view := vdClock(), a.eng.Snapshot()
+	now, view := vdClock(), a.eng.Glance()
 	for i := 0; i < vdPads; i++ {
 		x, y, in := 1+(i%cols)*pw, y0+(i/cols)*(ph+1), pw-1 // a row left between the two rows of tiles
 		b := a.vdBoundOf(hw, i)

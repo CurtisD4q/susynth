@@ -355,7 +355,7 @@ func (a *App) drawSidePlugins(f *frame, w, h int) {
 			return
 		}
 		line(1, "in the set", style{fg: th.Pane.fg, bg: th.Base.bg, bold: true})
-		v := a.eng.Snapshot()
+		v := a.eng.Glance()
 		list(len(ps), func(i, y int, bg int32) {
 			p := ps[i]
 			x := f.text(0, y, p.Name, style{fg: th.Text.fg, bg: bg}, w)

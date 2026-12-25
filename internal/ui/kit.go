@@ -95,10 +95,10 @@ func (a *App) screen(p page) *mint.Screen {
 				clearOfLine(p, a.paintLog)
 				return
 			case a.side == sideTracks:
-				a.paintTracks(p, a.eng.Snapshot(), a.sidePlace())
+				a.paintTracks(p, a.eng.Glance(), a.sidePlace())
 				return
 			case a.side == sideRoll:
-				clearOfLine(p, func(q *mint.Paint) { a.paintRoll(q, a.eng.Snapshot()) })
+				clearOfLine(p, func(q *mint.Paint) { a.paintRoll(q, a.eng.Glance()) })
 				return
 			case a.side == sideSounds:
 				sideList(p, focused) // lists: room for the mark before the chosen row
@@ -106,7 +106,7 @@ func (a *App) screen(p page) *mint.Screen {
 			}
 			sideDraw(p, focused)
 		})}
-		side.Info = func() string { _, info := a.sideLabel(a.eng.Snapshot()); return info }
+		side.Info = func() string { _, info := a.sideLabel(a.eng.Glance()); return info }
 		panes := []*mint.Pane{side}
 		s.Panes = panes
 		if a.cfg.CodeOnly {
@@ -117,7 +117,7 @@ func (a *App) screen(p page) *mint.Screen {
 			if s.Panes = panes; a.cfg.CodeOnly {
 				s.Panes = nil
 			}
-			side.Title, _ = a.sideLabel(a.eng.Snapshot())
+			side.Title, _ = a.sideLabel(a.eng.Glance())
 			s.Hints = a.hints(pagePlay) // the Tracks pane has its own keys while it has them
 		}
 	case pageMixer:
@@ -129,17 +129,17 @@ func (a *App) screen(p page) *mint.Screen {
 	case pageTracks:
 		s.TopTitle = pageNames[p]
 		s.TopInfo = func() string {
-			n := len(a.eng.Snapshot().Tracks)
+			n := len(a.eng.Glance().Tracks)
 			if n == 0 {
 				return a.w("the {parts} that are playing, a row each")
 			}
 			return fmt.Sprintf("%d playing · ↑↓ choose · ←→ level · u s , . k · Enter: its code", n)
 		}
-		s.Draw = a.clickable("page", func(p *mint.Paint, _ bool) { a.paintTracks(p, a.eng.Snapshot(), a.pagePlace()) })
+		s.Draw = a.clickable("page", func(p *mint.Paint, _ bool) { a.paintTracks(p, a.eng.Glance(), a.pagePlace()) })
 	case pageRoll:
 		s.TopTitle = pageNames[p]
 		s.TopInfo = func() string { return "the past to the left, now at the line" }
-		s.Draw = a.clickable("page", func(p *mint.Paint, _ bool) { a.paintRoll(p, a.eng.Snapshot()) })
+		s.Draw = a.clickable("page", func(p *mint.Paint, _ bool) { a.paintRoll(p, a.eng.Glance()) })
 	default:
 		a.listScreen(s, p)
 	}
@@ -376,7 +376,7 @@ func (a *App) moving() bool {
 	if a.tap != nil || a.ms.drag != nil || a.learning != "" || (a.seq != nil && a.seq.Waiting()) {
 		return true
 	}
-	v := a.eng.Snapshot()
+	v := a.eng.Glance()
 	if v.Playing || v.Recording || v.Voices > 0 || v.Pending > 0 || v.Master.Peak > quietPeak {
 		return true
 	}
@@ -406,7 +406,7 @@ func (a *App) context() string {
 // set. The others are what is going on now, at the right, the ones that
 // matter most first: the band drops them from the last when it is narrow.
 func (a *App) badges() []mint.Badge {
-	v := a.eng.Snapshot()
+	v := a.eng.Glance()
 	var out []mint.Badge
 	tempo := mint.Badge{Text: fmt.Sprintf("■ %.0f bpm", v.BPM), Short: fmt.Sprintf("■ %.0f", v.BPM), Kind: mint.BadgeIdle, Lead: true}
 	if v.Playing {
@@ -613,7 +613,7 @@ func (a *App) drawEditorPane(f *frame, w, h int) (int, int) {
 
 // drawSidePane is the pane beside the code: the tool Alt+r chose.
 func (a *App) drawSidePane(f *frame, w, h int) (int, int) {
-	v := a.eng.Snapshot()
+	v := a.eng.Glance()
 	switch a.side {
 	case sideRoll:
 		a.drawRoll(f, 0, 0, w, h, v)

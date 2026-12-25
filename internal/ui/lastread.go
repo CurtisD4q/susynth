@@ -23,14 +23,27 @@ type readAhead struct {
 	text string         // the text read last
 	in   string         // the language it was read in
 	set  *songmodel.Set // what it is (nil: nothing is read yet)
+	took time.Duration  // how long that took
 	busy chan struct{}  // closed when the reading under way is done; nil: none is
 
-	waited string // the text a drawing has waited for: it is not waited for twice
+	want   string    // the text asked for last
+	wantAt time.Time // since when
+	waited string    // the text a drawing has waited for: it is not waited for twice
 }
 
 // readWait is how long a drawing waits for the set to be read. A short set
 // is read in that, and is never drawn as it was.
 const readWait = 5 * time.Millisecond
+
+// A set that takes longer to read is not waited for, and is read when the
+// keys pause: once they have for as long as the reading takes, or
+// pauseMost, and after typeMost of typing without a pause. A reading takes
+// a processor to itself, and with a set playing on another there was none
+// left to draw the keys.
+const (
+	pauseMost = 150 * time.Millisecond
+	typeMost  = time.Second
+)
 
 // lastRead is song for what is drawn as the person types: the set as it is, or
 // as it was a few keys ago when reading it takes longer than readWait. Its
@@ -52,25 +65,36 @@ func (r *readAhead) read(l lang.Reader, text string, wait time.Duration) *songmo
 	}
 	if r.set == nil || r.in != in { // nothing to show meanwhile
 		r.mu.Unlock()
+		began := time.Now()
 		set := songmodel.For(l, text)
+		took := time.Since(began)
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		r.text, r.in, r.set = text, in, set
+		r.text, r.in, r.set, r.took = text, in, set, took
 		return set
 	}
+	if r.want != text {
+		r.want, r.wantAt = text, time.Now()
+	}
+	long := r.took > wait
 	if r.busy == nil {
 		done := make(chan struct{})
 		r.busy = done
 		go func() {
+			defer close(done)
+			if long {
+				text = r.pause()
+			}
+			began := time.Now()
 			set := songmodel.For(l, text)
+			took := time.Since(began)
 			r.mu.Lock()
-			r.text, r.in, r.set, r.busy = text, in, set, nil
+			r.text, r.in, r.set, r.took, r.busy = text, in, set, took, nil
 			r.mu.Unlock()
-			close(done)
 		}()
 	}
 	busy := r.busy
-	if r.waited != text {
+	if !long && r.waited != text {
 		r.waited = text
 		r.mu.Unlock()
 		select {
@@ -81,4 +105,20 @@ func (r *readAhead) read(l lang.Reader, text string, wait time.Duration) *songmo
 	}
 	defer r.mu.Unlock()
 	return r.set
+}
+
+// pause waits until the keys do, and gives the text there is then.
+func (r *readAhead) pause() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	rest := min(r.took, pauseMost)
+	for by := time.Now().Add(typeMost); ; {
+		left := min(time.Until(r.wantAt.Add(rest)), time.Until(by))
+		if left <= 0 {
+			return r.want
+		}
+		r.mu.Unlock()
+		time.Sleep(left)
+		r.mu.Lock()
+	}
 }

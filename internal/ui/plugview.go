@@ -36,7 +36,7 @@ func (a *App) drawPlugView(f *frame, st *plugViewState, w, h int, m *viewMsg) {
 	th := a.th
 	a.withPlugView(st, func() {
 		name := a.ps.plug
-		v := a.eng.Snapshot()
+		v := a.eng.Glance()
 		x, played := 0, false
 		for _, t := range v.Tracks {
 			if strings.EqualFold(t.Plugin, name) && x < w-12 {
