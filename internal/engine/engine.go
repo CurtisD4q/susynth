@@ -191,6 +191,8 @@ type Engine struct {
 	tickWait           time.Duration // and how long it waited for the lock
 	tickStop           time.Duration // the longest it was off the processor within a block
 
+	glanced glance // what the screen was last given (glance.go)
+
 	rec    *WavWriter
 	recErr error           // why the recording stopped by itself
 	loud   *loudness.Meter // how loud the output is, as it goes
@@ -668,8 +670,13 @@ func (e *Engine) StartRecording(path string) error {
 
 // RecordingFailed is why a recording stopped by itself (the disk filled,
 // the file went), once: nil when none has since it was last asked.
+//
+// It is asked before each drawing, and does not wait for the render: while
+// that has the lock, there is nothing to say yet.
 func (e *Engine) RecordingFailed() error {
-	e.mu.Lock()
+	if !e.mu.TryLock() {
+		return nil
+	}
 	defer e.mu.Unlock()
 	err := e.recErr
 	e.recErr = nil
@@ -1255,6 +1262,11 @@ type View struct {
 func (e *Engine) Snapshot() View {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	return e.view()
+}
+
+// view is Snapshot, with e.mu held.
+func (e *Engine) view() View {
 	v := View{Playing: e.playing, BPM: e.bpm, Hushed: e.hushed, Voices: len(e.voices), Underruns: e.underruns, DropCause: e.dropCause, DropLoad: e.dropLoad,
 		Master: e.mixer.meter.view(), LimiterGain: e.mixer.heldGain}
 	if v.LimiterGain == 0 { // nothing has been mixed yet

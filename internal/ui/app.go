@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -223,6 +224,13 @@ type App struct {
 	rec *mint.Recovery
 }
 
+// keepASlot has Go run one thing more at a time than there are cores. A
+// module's code is not one that Go can interrupt: on two cores a reading
+// of the set and the sound held both of Go's slots for as long as either
+// took, and a key waited for one. With one more, the system shares the
+// cores out among them, as it does among programs.
+func keepASlot() { runtime.GOMAXPROCS(runtime.GOMAXPROCS(0) + 1) }
+
 // Run starts the interactive UI.
 func Run(o Options) error {
 	cfg, first := config.Load()
@@ -235,6 +243,7 @@ func Run(o Options) error {
 	if !mint.Interactive() {
 		return errors.New("susynth needs an interactive terminal (for headless use try: susynth render -o out.wav set.glicol)")
 	}
+	keepASlot()
 	a := newApp(cfg)
 	a.version = o.Version
 	a.smoothRoll = true
