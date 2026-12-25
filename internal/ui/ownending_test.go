@@ -5,7 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/config"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/knocktest"
@@ -25,6 +27,8 @@ func TestASetOfAnotherLanguageHasItsOwnEnding(t *testing.T) {
 	if testing.Short() {
 		t.Skip("a module is built and compiled")
 	}
+	chosen.Start = 10 * time.Minute // its reader is compiled first: slow under the race detector
+	defer func() { chosen.Start = 0 }()
 	a := stateApp(t)
 	if _, err := modules.Add(modules.Dir(), knocktest.Module(t), false); err != nil {
 		t.Fatal(err)
