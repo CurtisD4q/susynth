@@ -1,7 +1,6 @@
 package glicolrun
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"path"
@@ -9,8 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/glicol"
-	"github.com/CurtisD4q/susynth/internal/glicolvm"
+	"github.com/CurtisD4q/susynth/internal/modtest"
 	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
@@ -18,17 +16,34 @@ import (
 // cache is where the compiled engine is kept between the tests.
 var cache = filepath.Join(os.TempDir(), "susynth-test-cache")
 
-// plays is Glicol's engine, from the files the program carries.
-var plays = EngineFrom(glicol.Lang, func(version string) ([]byte, error) {
-	gz, ok := glicolvm.Carried(version)
-	if !ok {
-		return nil, errors.New("there is no Glicol " + version)
+// reader is what an engine asks of the reader that goes with it, and no
+// more: these tests need no module's reader started.
+type reader struct{}
+
+func (reader) Describe() lang.Description {
+	return lang.Description{Name: "glicol", Version: "0.13.4", CommentMark: "//"}
+}
+func (reader) Read(string) lang.Reading { return lang.Reading{} }
+func (reader) DrumNames() lang.DrumNames {
+	return lang.DrumNames{Names: []string{"bd", "sn", "hh"}, Prefixes: []lang.DrumPrefix{{Prefix: "sp:", Shown: "@sp."}}}
+}
+
+// explains is what a trial asks of a language's road.
+type explains struct{ lang.Conductor }
+
+func (explains) Explain(_ string, _, _ int, said string) string { return said }
+
+// plays is Glicol's engine, from the module the tests are pinned to.
+var plays = EngineFrom(reader{}, func(version string) ([]byte, error) {
+	src, err := modtest.Glicol.Source()
+	if err != nil {
+		return nil, err
 	}
-	return gz, nil
+	return os.ReadFile(filepath.Join(src, map[string]string{"0.13.4": "engine.wasm", "0.13.5": "engine-0-13-5.wasm"}[version]))
 })
 
 func opts() lang.Options {
-	return lang.Options{Version: glicol.DefaultVersion, SampleRate: 44100, CacheDir: cache}
+	return lang.Options{Version: "0.13.4", SampleRate: 44100, CacheDir: cache}
 }
 
 // Glicol plays as the interface's Player does: each heard chain's sound,
@@ -83,7 +98,7 @@ func TestThePlayerPlays(t *testing.T) {
 // The trial Glicol takes code first: what it refuses is said with its
 // line, and it goes on trying after.
 func TestTheTrialSaysWhatGlicolRefuses(t *testing.T) {
-	tr, err := runner.StartTrial(runner.Conducted(runner.Conduct{Reader: glicol.Lang, Conductor: glicol.Conductor, Engine: plays, Refused: Refused}), opts())
+	tr, err := runner.StartTrial(runner.Conducted(runner.Conduct{Reader: reader{}, Conductor: explains{}, Engine: plays, Refused: Refused}), opts())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,42 +240,55 @@ func (p *barePlayer) Render(frames int) (lang.Block, error) {
 }
 
 // Whether code asks for the fixed filters is read without the reader, on
-// the thread that renders, and as the reader reads it.
+// the thread that renders, as Glicol's reader reads it: this is what the
+// one that was compiled in said of each of these lines.
 func TestFixedIsReadAsTheReaderReadsIt(t *testing.T) {
-	var sets []string
-	for _, glob := range []string{"../live/testdata/sound/*.glicol", "../live/testdata/compat/ok/*.glicol", "../glicol/starters/*.glicol"} {
+	fixed := Fixed("//")
+	for line, want := range map[string]bool{
+		"// glicol: fixed":              true,
+		"//glicol:fixed":                true,
+		"  // glicol:  0.13.5 ,FIXED  ": true,
+		"// glicol: 0.13.4,fixed":       true,
+		"// glicol: vFixed":             true,
+		"// glicol: unfixed":            false,
+		"// glicol fixed":               false,
+		"// Glicol: fixed":              false,
+		"// glicol :fixed":              false,
+		"// so glicol: fixed":           false,
+		"// glicol: fixed\r":            true,
+		"// glicol: 0.13.5":             false,
+		"// glicol:":                    false,
+		"//// glicol: fixed":            false,
+		"o: sin 1 // glicol: fixed":     false,
+		"// glicol:\u00a0fixed":         false,
+		"// glicol: fixed.":             false,
+		"// glicol: `fixed`":            false,
+		"// a glicol: b, glicol: fixed": false,
+		"// glicol:\tfixed":             true,
+		"// glicol: is fixed: today":    false,
+	} {
+		for _, code := range []string{line, "o: sin 440\n" + line + "\np: saw 100", "a: script `\n" + line + "\n`"} {
+			if got := fixed(code); got != want {
+				t.Errorf("fixed is %v of %q, and is to be %v", got, code, want)
+			}
+		}
+	}
+	// the sets that ask for it, and no other
+	asks, sets := map[string]bool{"comments_song.glicol": true, "fixed_filters.glicol": true, "fixed_synths.glicol": true}, 0
+	for _, glob := range []string{"../live/testdata/sound/*.glicol", "../live/testdata/compat/ok/*.glicol"} {
 		files, _ := filepath.Glob(glob)
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			if err != nil {
 				t.Fatal(err)
 			}
-			sets = append(sets, string(b))
+			if sets++; fixed(string(b)) != asks[filepath.Base(f)] {
+				t.Errorf("%s: fixed is %v", f, fixed(string(b)))
+			}
 		}
 	}
-	if len(sets) < 76 {
-		t.Fatalf("%d sets", len(sets))
-	}
-	for _, line := range []string{
-		"// glicol: fixed", "//glicol:fixed", "  // glicol:  0.13.5 ,FIXED  ", "// glicol: 0.13.4,fixed", "// glicol: vFixed",
-		"// glicol: unfixed", "// glicol fixed", "// Glicol: fixed", "// glicol :fixed", "// so glicol: fixed", "// glicol: fixed\r",
-		"// glicol: 0.13.5", "// glicol:", "//// glicol: fixed", "o: sin 1 // glicol: fixed", "// glicol:\u00a0fixed", "// glicol: fixed.",
-		"// glicol: `fixed`", "// a glicol: b, glicol: fixed", "// glicol:\tfixed", "// glicol: is fixed: today",
-	} {
-		sets = append(sets, line, "o: sin 440\n"+line+"\np: saw 100", "a: script `\n"+line+"\n`")
-	}
-	fixed, yes := Fixed(glicol.Lang.Describe().CommentMark), 0
-	for _, s := range sets {
-		got, want := fixed(s), glicol.FixedFilters(s)
-		if got != want {
-			t.Errorf("fixed is %v, and the reader says %v, of %.200q", got, want, s)
-		}
-		if want {
-			yes++
-		}
-	}
-	if yes < 10 {
-		t.Errorf("only %d sets ask for it: the test says little", yes)
+	if sets < 60 {
+		t.Errorf("%d sets", sets)
 	}
 }
 

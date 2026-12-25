@@ -4,15 +4,26 @@ import (
 	"context"
 	"errors"
 	"math"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/CurtisD4q/susynth/internal/modtest"
 )
 
-// options are what these tests start a Glicol of a version with: the
-// engine the program carries.
+// options are what these tests start a Glicol of a version with: its
+// engine file in the Glicol module the tests are pinned to.
 func options(version string) Options {
-	gz, _ := Carried(version)
-	return Options{SampleRate: 48000, BPM: 120, Seed: 42, Engine: gz, Version: version,
+	src, err := modtest.Glicol.Source()
+	if err != nil {
+		panic(err)
+	}
+	wasm, err := os.ReadFile(filepath.Join(src, map[string]string{"0.13.4": "engine.wasm", "0.13.5": "engine-0-13-5.wasm"}[version]))
+	if err != nil {
+		panic(err)
+	}
+	return Options{SampleRate: 48000, BPM: 120, Seed: 42, Engine: wasm, Version: version,
 		Fixed: func(code string) bool { return strings.Contains(code, "// glicol: fixed") }}
 }
 
@@ -552,7 +563,7 @@ func TestAnEnvelopePlaysOnBothSides(t *testing.T) {
 	}
 }
 
-// Each Glicol a set can ask for is carried, and is the Glicol it says: a
+// Each Glicol a set can ask for is the Glicol it says: a
 // sound scaled by an envelope plays on both sides in 0.13.4 and on the
 // left alone in 0.13.5.
 func TestEveryVersionIsItsOwnGlicol(t *testing.T) {

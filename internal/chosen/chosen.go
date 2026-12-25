@@ -1,16 +1,14 @@
-// Package chosen is the language of the sets susynth reads and plays,
-// and the one switch that says where it comes from.
+// Package chosen is the language of the sets susynth reads and plays.
 //
-// Glicol is compiled into the program, and that is what plays unless the
-// switch says otherwise. With the environment variable SUSYNTH_GLICOL set
-// to "module", nothing of the Glicol compiled in is asked: the added
-// Glicol module (susynth modules add) reads the sets, answers every
-// ability, makes a set ready for its engine, runs a set's JavaScript, and
-// its engine file plays. (Its samples are the module's either way.) If
-// the module is not added, or is not the files it says it is, there is no
-// language (Why): susynth says so, and what to add, and plays nothing. It
-// does not fall back.
+// susynth has no language of its own: a language is a module that is
+// added (susynth modules add). The one chosen is Glicol's: it reads the
+// sets, answers every ability, makes a set ready for its engine, runs a
+// set's JavaScript, and its engine file plays. If the module is not
+// added, or is not the files it says it is, there is no language (Why):
+// susynth says so, and what to add, and plays nothing.
 //
+// The environment variable SUSYNTH_GLICOL says which Glicol module:
+// unset or "module", the one that was added.
 // "module:FOLDER" is the same with the module in FOLDER (the folder that
 // holds its module.json), not the one that was added: for a test, which
 // has a modules folder of its own.
@@ -28,7 +26,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/CurtisD4q/susynth/internal/builtinglicol"
 	"github.com/CurtisD4q/susynth/internal/glicolrun"
 	"github.com/CurtisD4q/susynth/internal/modengine"
 	"github.com/CurtisD4q/susynth/internal/modhost"
@@ -38,9 +35,8 @@ import (
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
-// Env is the switch: unset or "built-in", the Glicol compiled in;
-// "module", the added Glicol module for everything; "module:FOLDER", the
-// Glicol module in that folder.
+// Env says which Glicol module: unset or "module", the one that was
+// added; "module:FOLDER", the one in that folder.
 const Env = "SUSYNTH_GLICOL"
 
 // Seed, where a test sets it, is where the random numbers of a set's
@@ -54,13 +50,13 @@ var Seed func() int64
 // would wait.
 var Start time.Duration
 
-// Name is the module the switch asks for.
+// Name is the module that is the language.
 const Name = "glicol"
 
 var (
 	once   sync.Once
-	run    runner.Runner = builtinglicol.Runner
-	reader lang.Reader   = run.Reader()
+	run    runner.Runner
+	reader lang.Reader
 	module bool
 	why    error // why there is no language (Why)
 )
@@ -69,8 +65,7 @@ func choose() {
 	from := os.Getenv(Env)
 	folder, in := strings.CutPrefix(from, "module:")
 	switch {
-	case from == "" || from == "built-in":
-	case from == "module" || in && folder != "":
+	case from == "" || from == "module" || in && folder != "":
 		var r runner.Runner
 		var err error
 		if in {
@@ -92,7 +87,7 @@ func choose() {
 		}
 		reader, run, module = r.Reader(), r, true
 	default:
-		fmt.Fprintf(os.Stderr, "susynth: %s is %q: built-in, module or module:FOLDER\n", Env, from)
+		fmt.Fprintf(os.Stderr, "susynth: %s is %q: it can be module, or module:FOLDER\n", Env, from)
 		os.Exit(2)
 	}
 }
@@ -112,7 +107,7 @@ func Runner() runner.Runner {
 
 // Asked reports whether the language is to be an added module's: then
 // adding the module is what gives susynth its language.
-func Asked() bool { return os.Getenv(Env) == "module" }
+func Asked() bool { from := os.Getenv(Env); return from == "" || from == "module" }
 
 // Module reports whether the language is the added module's, and nothing
 // of it the program's own.

@@ -1,2 +1,0 @@
-// bpm 90
-bass: speed 2.0 >> seq 36 _ 36_43 _ >> sawsynth 0.01 0.3 >> mul 0.2

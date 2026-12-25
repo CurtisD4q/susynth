@@ -1,2 +1,0 @@
-// bpm 120
-lead: seq 60 _ 62 _ >> sawsynth 0.01 0.2 >> nosuch
