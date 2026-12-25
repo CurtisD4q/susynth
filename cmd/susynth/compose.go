@@ -48,7 +48,7 @@ func composeCmd(args []string) int {
 	part := fl.String("part", "", "write this part alone into the set, and leave every other line of it as it is (-over: though the part is there)")
 	fl.Parse(args)
 	if fl.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: susynth compose [-part NAME] [-o OUT.glicol] [-over] [-json] song.plan")
+		fmt.Fprintln(stderr, "usage: susynth compose [-part NAME] [-o OUT.glicol] [-over] [-json] song.plan")
 		return 2
 	}
 	in := fl.Arg(0)
@@ -58,7 +58,7 @@ func composeCmd(args []string) int {
 			rep.Error = err.Error()
 			return printJSON(rep, 1)
 		}
-		fmt.Fprintln(os.Stderr, "susynth compose:", err)
+		fmt.Fprintln(stderr, "susynth compose:", err)
 		return 1
 	}
 	if *out == "" {
@@ -142,18 +142,18 @@ func composeCmd(args []string) int {
 		return printJSON(rep, 0)
 	}
 	if rep.Kept != "" {
-		fmt.Println("the set that was there is", rep.Kept)
+		fmt.Fprintln(stdout, "the set that was there is", rep.Kept)
 	}
 	sec := int(p.Seconds() + 0.5)
 	if *part != "" {
-		fmt.Printf("wrote %s into %s\n", *part, *out)
+		fmt.Fprintf(stdout, "wrote %s into %s\n", *part, *out)
 	} else {
-		fmt.Printf("wrote %s: %d bars, %d:%02d\n", *out, p.Bars(), sec/60, sec%60)
+		fmt.Fprintf(stdout, "wrote %s: %d bars, %d:%02d\n", *out, p.Bars(), sec/60, sec%60)
 	}
 	for _, c := range rep.Chains {
-		fmt.Printf("  %-14s %5.1f dB\n", c.Chain, c.DB)
+		fmt.Fprintf(stdout, "  %-14s %5.1f dB\n", c.Chain, c.DB)
 	}
-	fmt.Printf("listen: susynth hear %s\n", *out)
+	fmt.Fprintf(stdout, "listen: susynth hear %s\n", *out)
 	return 0
 }
 

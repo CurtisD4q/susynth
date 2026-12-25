@@ -63,7 +63,7 @@ func balance(args []string) int {
 	secs := fs.Float64("seconds", 0, "seconds to listen to (default: a song once through; 16 for a set with no sections)")
 	fs.Parse(args)
 	if fs.NArg() != 1 || *secs < 0 || *secs > 3600 {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(stderr, usage)
 		return 2
 	}
 	in := fs.Arg(0)
@@ -84,37 +84,37 @@ func balance(args []string) int {
 	}
 	out, none, err := standing(in, code, *secs, roleOf)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
 	if len(out) == 0 {
-		fmt.Println(inWords("no {part} has a name that says its job (kick, bass, keys, pad, lead...), so there is nothing to set; susynth guide lists the names"))
+		fmt.Fprintln(stdout, inWords("no {part} has a name that says its job (kick, bass, keys, pad, lead...), so there is nothing to set; susynth guide lists the names"))
 		return 0
 	}
 	down := keepUnder(out)
-	fmt.Printf("%-12s %8s %8s   %s\n", inWords("{part}"), "is at", "job at", "line")
+	fmt.Fprintf(stdout, "%-12s %8s %8s   %s\n", inWords("{part}"), "is at", "job at", "line")
 	var lines []string
 	for _, r := range out {
 		line := fmt.Sprintf(inWords("{//} %s level %s"), r.name, strconv.FormatFloat(math.Round(r.level*1000)/1000, 'f', -1, 64))
 		lines = append(lines, line)
-		fmt.Printf("%-12s %5.0f dB %5.0f dB   %s\n", r.name, r.at, r.target, line)
+		fmt.Fprintf(stdout, "%-12s %5.0f dB %5.0f dB   %s\n", r.name, r.at, r.target, line)
 	}
 	if down > 0 {
-		fmt.Printf(inWords("every {part} is %.1f dB under its job's level: a fader goes no higher than 1.5, and this keeps them in balance (a {//} master line brings the song back up)\n"), down)
+		fmt.Fprintf(stdout, inWords("every {part} is %.1f dB under its job's level: a fader goes no higher than 1.5, and this keeps them in balance (a {//} master line brings the song back up)\n"), down)
 	}
 	if len(none) > 0 {
 		slices.Sort(none)
-		fmt.Printf("left as they are, their names say no job: %s\n", strings.Join(none, ", "))
+		fmt.Fprintf(stdout, "left as they are, their names say no job: %s\n", strings.Join(none, ", "))
 	}
 	if !*write {
-		fmt.Println("-w writes these lines into the set")
+		fmt.Fprintln(stdout, "-w writes these lines into the set")
 		return 0
 	}
 	if err := safefile.Write(in, []byte(withLevels(code, lines)), 0o644); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
-	fmt.Printf("wrote %d level lines into %s\n", len(lines), in)
+	fmt.Fprintf(stdout, "wrote %d level lines into %s\n", len(lines), in)
 	return 0
 }
 
@@ -163,7 +163,7 @@ func standing(in, code string, secs float64, target func(chain string) (float64,
 	}
 	for _, p := range plugs {
 		if p.Warn {
-			fmt.Fprintln(os.Stderr, "warning: plug-in "+p.Text)
+			fmt.Fprintln(stderr, "warning: plug-in "+p.Text)
 		}
 	}
 	_, rows := levelTable(e, int64(secs*engine.SampleRate))

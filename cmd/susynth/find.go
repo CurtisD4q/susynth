@@ -35,8 +35,8 @@ func findCmd(args []string) int {
 	fl.Parse(args)
 	want := strings.Join(fl.Args(), " ")
 	if (want == "") == (*like == "") || *n < 1 {
-		fmt.Fprintln(os.Stderr, "usage: susynth find [-json] [-n N] WORDS, or find -like SAMPLE")
-		fmt.Fprintln(os.Stderr, "words it knows:", strings.Join(find.Words(), " "))
+		fmt.Fprintln(stderr, "usage: susynth find [-json] [-n N] WORDS, or find -like SAMPLE")
+		fmt.Fprintln(stderr, "words it knows:", strings.Join(find.Words(), " "))
 		return 2
 	}
 	loadSamples()
@@ -52,7 +52,7 @@ func findCmd(args []string) int {
 			}
 		}
 		if len(out.Sounds) == 0 {
-			fmt.Fprintf(os.Stderr, "susynth find: there is no sample %s\n", name)
+			fmt.Fprintf(stderr, "susynth find: there is no sample %s\n", name)
 			return 1
 		}
 	} else {
@@ -63,19 +63,19 @@ func findCmd(args []string) int {
 		return printJSON(out, 0)
 	}
 	if len(out.Unknown) > 0 {
-		fmt.Printf("not understood, so not looked for: %s\n", strings.Join(out.Unknown, ", "))
+		fmt.Fprintf(stdout, "not understood, so not looked for: %s\n", strings.Join(out.Unknown, ", "))
 	}
 	if len(out.Sounds) == 0 {
-		fmt.Println("nothing here is like that")
+		fmt.Fprintln(stdout, "nothing here is like that")
 		return 0
 	}
-	fmt.Printf("fit  %-26s %-26s what it is (of %d)\n", "in a plan", "in a set", out.Of)
+	fmt.Fprintf(stdout, "fit  %-26s %-26s what it is (of %d)\n", "in a plan", "in a set", out.Of)
 	for _, s := range out.Sounds {
 		about := s.About
 		if s.Facts != nil {
 			about = factsText(*s.Facts)
 		}
-		fmt.Printf("%3.0f%% %-26s %-26s %s\n", 100*s.Fit, s.Plan, s.Set, about)
+		fmt.Fprintf(stdout, "%3.0f%% %-26s %-26s %s\n", 100*s.Fit, s.Plan, s.Set, about)
 	}
 	return 0
 }

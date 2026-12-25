@@ -35,7 +35,7 @@ func mcpCmd(args []string) int {
 	dir := fl.String("dir", paths.SetsDir(), "the folder songs are read and written in, and no other")
 	fl.Parse(args)
 	if fl.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: susynth mcp [-dir FOLDER]")
+		fmt.Fprintln(stderr, "usage: susynth mcp [-dir FOLDER]")
 		return 2
 	}
 	self, err := os.Executable()
@@ -44,14 +44,14 @@ func mcpCmd(args []string) int {
 		d, err = openSongs(paths.Expand(*dir), self)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth mcp:", err)
+		fmt.Fprintln(stderr, "susynth mcp:", err)
 		return 1
 	}
 	defer d.root.Close()
-	fmt.Fprintf(os.Stderr, "susynth mcp: songs are in %s; waiting for an agent on standard input\n", d.path)
+	fmt.Fprintf(stderr, "susynth mcp: songs are in %s; waiting for an agent on standard input\n", d.path)
 	s := &mcp.Server{Name: "susynth", Version: version(), Read: mcpRead, Tools: d.tools()}
 	if err := s.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth mcp:", err)
+		fmt.Fprintln(stderr, "susynth mcp:", err)
 		return 1
 	}
 	return 0

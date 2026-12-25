@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"runtime"
 	"slices"
 	"strings"
@@ -123,7 +122,7 @@ func benchChainCount(chain string, cores int, secs float64) int {
 	chains := benchChains
 	if chain != "" {
 		if !strings.Contains(chain, "N") || !strings.Contains(chain, ":") {
-			fmt.Fprintln(os.Stderr, `susynth: -chain is one chain with N in its name, for each copy's number: -chain 'cN: sin 220 >> mul 0.01'`)
+			fmt.Fprintln(stderr, `susynth: -chain is one chain with N in its name, for each copy's number: -chain 'cN: sin 220 >> mul 0.01'`)
 			return 2
 		}
 		chains = []benchChain{{"-chain", chain}}
@@ -132,19 +131,19 @@ func benchChainCount(chain string, cores int, secs float64) int {
 	if cores > 1 {
 		on = fmt.Sprintf("%d cores (this computer has %d)", cores, runtime.NumCPU())
 	}
-	fmt.Printf(inWords("{parts} at once, {Lang} alone on %s: its slowest blocks within %.0f%% of their time\n"), on, chainsLimit*100)
+	fmt.Fprintf(stdout, inWords("{parts} at once, {Lang} alone on %s: its slowest blocks within %.0f%% of their time\n"), on, chainsLimit*100)
 	for _, c := range chains {
 		n, load, err := mostChains(paths.CacheDir(), c.code, cores, secs)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
+			fmt.Fprintln(stderr, "susynth:", err)
 			return 1
 		}
 		more := ""
 		if n >= chainsMax {
 			more = " or more"
 		}
-		fmt.Printf("%-16s %d%s (%.0f%% of a block's time at that many)\n", c.name, n, more, load*100)
-		fmt.Printf("%-16s %s\n", "", strings.ReplaceAll(c.code, "N", "1"))
+		fmt.Fprintf(stdout, "%-16s %d%s (%.0f%% of a block's time at that many)\n", c.name, n, more, load*100)
+		fmt.Fprintf(stdout, "%-16s %s\n", "", strings.ReplaceAll(c.code, "N", "1"))
 	}
 	return 0
 }

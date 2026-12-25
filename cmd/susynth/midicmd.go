@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/config"
@@ -95,7 +94,7 @@ type midiReport struct {
 // the settings have, with where each is said and which are hidden.
 func midiJSON(sets []string) int {
 	if len(sets) > 1 {
-		fmt.Fprintln(os.Stderr, "susynth: midi -json takes one set, or none")
+		fmt.Fprintln(stderr, "susynth: midi -json takes one set, or none")
 		return 2
 	}
 	rep := midiReport{Inputs: []string{}, Outputs: []string{}, KeysPlay: []midiKeys{}, Bindings: []midiBinding{}}
@@ -129,7 +128,7 @@ func midiJSON(sets []string) int {
 		rep.Set = sets[0]
 		var err error
 		if sound, err = soundfile.For(paths.Expand(sets[0])); err != nil {
-			fmt.Fprintln(os.Stderr, "susynth: the set's sound file was not read:", err)
+			fmt.Fprintln(stderr, "susynth: the set's sound file was not read:", err)
 			return 1
 		}
 	}
@@ -196,6 +195,6 @@ func midiJSON(sets []string) int {
 		rep.Bindings = append(rep.Bindings, b)
 	}
 	out, _ := json.MarshalIndent(rep, "", "  ")
-	fmt.Println(string(out))
+	fmt.Fprintln(stdout, string(out))
 	return 0
 }

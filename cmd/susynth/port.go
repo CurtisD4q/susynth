@@ -38,10 +38,10 @@ func exportCmd(args []string) int {
 func port(what string, args, from, to []string) int {
 	fs := flag.NewFlagSet(what, flag.ExitOnError)
 	out := fs.String("o", "", "the file to write")
-	fs.Usage = func() { fmt.Fprintln(os.Stderr, portUsage) }
+	fs.Usage = func() { fmt.Fprintln(stderr, portUsage) }
 	fs.Parse(args)
 	fail := func(err error) int {
-		fmt.Fprintf(os.Stderr, "susynth %s: %v\n", what, err)
+		fmt.Fprintf(stderr, "susynth %s: %v\n", what, err)
 		return 1
 	}
 	in := paths.Expand(fs.Arg(0))
@@ -60,7 +60,7 @@ func port(what string, args, from, to []string) int {
 		return fail(err)
 	}
 	for _, s := range said {
-		fmt.Fprintf(os.Stderr, "note: %s\n", s)
+		fmt.Fprintf(stderr, "note: %s\n", s)
 	}
 	var body []byte
 	switch outExt {
@@ -97,7 +97,7 @@ func port(what string, args, from, to []string) int {
 	for _, p := range song.Parts {
 		notes += len(p.Notes)
 	}
-	fmt.Printf("wrote %s: %d part(s), %d notes\n", filepath.Base(path), len(song.Parts), notes)
+	fmt.Fprintf(stdout, "wrote %s: %d part(s), %d notes\n", filepath.Base(path), len(song.Parts), notes)
 	return 0
 }
 

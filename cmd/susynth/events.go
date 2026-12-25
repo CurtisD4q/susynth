@@ -3,7 +3,6 @@ package main
 import (
 	"flag"
 	"fmt"
-	"os"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/live"
@@ -18,7 +17,7 @@ func events(args []string) int {
 	thenPath := fs.String("then", "", "a set to run halfway through")
 	fs.Parse(args)
 	if fs.NArg() != 1 || !(*secs > 0 && *secs <= 3600) {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(stderr, usage)
 		return 2
 	}
 	in := fs.Arg(0)
@@ -33,14 +32,14 @@ func events(args []string) int {
 		}
 	}
 	e := engine.New()
-	closePlugins := openPlugins(os.Stderr, e, paths.Expand(in), songOf(code).UsesPlugins() || songOf(then).UsesPlugins(), nil)
+	closePlugins := openPlugins(stderr, e, paths.Expand(in), songOf(code).UsesPlugins() || songOf(then).UsesPlugins(), nil)
 	defer closePlugins()
 	lines, err := live.Events(e, paths.CacheDir(), code, *secs, then)
 	for _, l := range lines {
-		fmt.Println(l)
+		fmt.Fprintln(stdout, l)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
 	return 0

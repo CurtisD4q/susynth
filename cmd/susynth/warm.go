@@ -16,17 +16,17 @@ import (
 // does no harm.
 func warm(args []string) int {
 	if len(args) != 0 {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(stderr, usage)
 		return 2
 	}
 	t := time.Now()
 	vm, err := startEngine("", live.DefaultBPM, paths.CacheDir())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "susynth warm:", err)
+		fmt.Fprintln(stderr, "susynth warm:", err)
 		return 1
 	}
 	vm.Close()
-	fmt.Printf(inWords("{Lang} is ready (%.1f s); it is kept in %s.\n"), time.Since(t).Seconds(), paths.CacheDir())
+	fmt.Fprintf(stdout, inWords("{Lang} is ready (%.1f s); it is kept in %s.\n"), time.Since(t).Seconds(), paths.CacheDir())
 	return 0
 }
 
@@ -39,6 +39,6 @@ func warmAfterInstall(args []string) {
 	if len(args) == 0 || args[0] != "install" || os.Getenv("SUDO_USER") != "" || slices.Contains(args[1:], "--system") {
 		return
 	}
-	fmt.Println()
+	fmt.Fprintln(stdout)
 	warm(nil)
 }

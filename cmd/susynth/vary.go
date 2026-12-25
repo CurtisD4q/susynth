@@ -3,7 +3,6 @@ package main
 import (
 	"flag"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/CurtisD4q/min-base/safefile"
@@ -18,7 +17,7 @@ func varyCmd(args []string) int {
 	write := fs.Bool("w", false, "write the chains into the set")
 	fs.Parse(args)
 	if fs.NArg() != 1 {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(stderr, usage)
 		return 2
 	}
 	in := fs.Arg(0)
@@ -28,38 +27,38 @@ func varyCmd(args []string) int {
 	}
 	varier, ok := lang.As[lang.Varier](language)
 	if !ok {
-		fmt.Fprintln(os.Stderr, "susynth:", cannot("vary a part on every Nth bar"))
+		fmt.Fprintln(stderr, "susynth:", cannot("vary a part on every Nth bar"))
 		return 1
 	}
 	if !varier.Varies(code) {
-		fmt.Println(inWords("the set has no every lines ({//} bass every 4: 36 _ 48 _ ... gives bass that bar on every 4th)"))
+		fmt.Fprintln(stdout, inWords("the set has no every lines ({//} bass every 4: 36 _ 48 _ ... gives bass that bar on every 4th)"))
 		return 0
 	}
 	varied, bad := varier.Vary(code)
 	for _, m := range bad {
-		fmt.Fprintf(os.Stderr, "%s:%d: %s\n", in, m.Line, m.Text)
+		fmt.Fprintf(stderr, "%s:%d: %s\n", in, m.Line, m.Text)
 	}
 	was, now := strings.Split(code, "\n"), strings.Split(varied, "\n")
 	changed := 0
 	for i := range now {
 		if was[i] != now[i] {
 			changed++
-			fmt.Printf("%s:%d: %s\n", in, i+1, now[i])
+			fmt.Fprintf(stdout, "%s:%d: %s\n", in, i+1, now[i])
 		}
 	}
 	if changed == 0 {
-		fmt.Println(inWords("every {part} already plays as its every line says"))
+		fmt.Fprintln(stdout, inWords("every {part} already plays as its every line says"))
 		return boolExit(len(bad) > 0)
 	}
 	if !*write {
-		fmt.Println("-w writes these into the set")
+		fmt.Fprintln(stdout, "-w writes these into the set")
 		return boolExit(len(bad) > 0)
 	}
 	if err := safefile.Write(in, []byte(varied), 0o644); err != nil {
-		fmt.Fprintln(os.Stderr, "susynth:", err)
+		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
-	fmt.Printf(inWords("wrote %d {part}(s) into %s\n"), changed, in)
+	fmt.Fprintf(stdout, inWords("wrote %d {part}(s) into %s\n"), changed, in)
 	return boolExit(len(bad) > 0)
 }
 

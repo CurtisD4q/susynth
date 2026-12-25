@@ -79,9 +79,9 @@ func suggestPlugins() int {
 	var missing []string
 	for _, kind := range []string{"instrument", "effects"} {
 		if kind == "instrument" {
-			fmt.Println("Free instruments that play in susynth:")
+			fmt.Fprintln(stdout, "Free instruments that play in susynth:")
 		} else {
-			fmt.Println("\nFree effects:")
+			fmt.Fprintln(stdout, "\nFree effects:")
 		}
 		for _, sg := range suggestions {
 			if sg.Kind != kind {
@@ -95,7 +95,7 @@ func suggestPlugins() int {
 			if !sg.Tried {
 				tried = "not yet tried here: plugins check says how it does"
 			}
-			fmt.Printf("%s %-24s %s (%s)\n", mark, sg.Name, inWords(sg.About), tried)
+			fmt.Fprintf(stdout, "%s %-24s %s (%s)\n", mark, sg.Name, inWords(sg.About), tried)
 			var where []string
 			if sg.Pacman != "" {
 				where = append(where, "Arch: "+sg.Pacman)
@@ -106,7 +106,7 @@ func suggestPlugins() int {
 			if sg.Get != "" {
 				where = append(where, "or "+sg.Get)
 			}
-			fmt.Printf("  %-24s %s\n", "", strings.Join(where, " · "))
+			fmt.Fprintf(stdout, "  %-24s %s\n", "", strings.Join(where, " · "))
 			if mark == " " {
 				switch {
 				case fam == "arch" && sg.Pacman != "":
@@ -117,15 +117,15 @@ func suggestPlugins() int {
 			}
 		}
 	}
-	fmt.Println(inWords("\n✓ is installed. Each name is a copy of its own: two {parts} can play Surge XT and Surge XT#2."))
+	fmt.Fprintln(stdout, inWords("\n✓ is installed. Each name is a copy of its own: two {parts} can play Surge XT and Surge XT#2."))
 	if len(missing) > 0 {
 		cmd := "sudo pacman -S --needed "
 		if fam == "debian" {
 			cmd = "sudo apt install "
 		}
-		fmt.Printf("\nTo install the rest that this system packages:\n  %s%s\n", cmd, strings.Join(dedupe(missing), " "))
+		fmt.Fprintf(stdout, "\nTo install the rest that this system packages:\n  %s%s\n", cmd, strings.Join(dedupe(missing), " "))
 	}
-	fmt.Println("Then susynth plugins check tries each one.")
+	fmt.Fprintln(stdout, "Then susynth plugins check tries each one.")
 	return 0
 }
 
