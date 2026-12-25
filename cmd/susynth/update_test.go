@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -40,5 +41,31 @@ func TestInstallingMovesTheOldFolderFirst(t *testing.T) {
 	}
 	if _, err := os.Stat(old); !os.IsNotExist(err) {
 		t.Errorf("the folder under the old name is still there (%v)", err)
+	}
+}
+
+// Installing with no language added ends with what to add. Taking susynth
+// away does not: it said "susynth has no language yet ... Then start
+// susynth again" to someone who had just removed it.
+func TestOnlyInstallingSaysWhichLanguageToAdd(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the folders are named here as on Linux")
+	}
+	home := t.TempDir()
+	run := func(what string) string {
+		t.Helper()
+		cmd := exec.Command(os.Args[0], what)
+		cmd.Env = []string{"SUSYNTH_IS_PROGRAM=1", "HOME=" + home, "PATH=" + os.Getenv("PATH")}
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", what, err, out)
+		}
+		return string(out)
+	}
+	if out := run("install"); !strings.Contains(out, "susynth modules add") {
+		t.Errorf("install does not say what to add:\n%s", out)
+	}
+	if out := run("uninstall"); strings.Contains(out, "language") {
+		t.Errorf("uninstall speaks of a language:\n%s", out)
 	}
 }

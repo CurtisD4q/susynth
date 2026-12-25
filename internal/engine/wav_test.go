@@ -144,3 +144,22 @@ func TestARecordingOfNothingIsNotKept(t *testing.T) {
 		t.Errorf("it left %s", left[0].Name())
 	}
 }
+
+// A recording longer than a WAV's header can count says "to the end of the
+// file". The count went round and began again: other programs found 51
+// minutes in one of five hours.
+func TestAVeryLongRecordingIsNotSaidToBeShort(t *testing.T) {
+	const most = (1<<32 - 1 - 36) / wavBytesPerFrame // the most frames that can be counted
+	for frames, want := range map[int64][2]uint32{
+		0:                     {36, 0},
+		SampleRate * 3600:     {36 + SampleRate*3600*wavBytesPerFrame, SampleRate * 3600 * wavBytesPerFrame},
+		most:                  {36 + most*wavBytesPerFrame, most * wavBytesPerFrame},
+		most + 1:              {1<<32 - 1, 1<<32 - 1},
+		SampleRate * 3600 * 5: {1<<32 - 1, 1<<32 - 1},
+	} {
+		h := (&WavWriter{sr: SampleRate, frames: frames}).header()
+		if got := [2]uint32{binary.LittleEndian.Uint32(h[4:]), binary.LittleEndian.Uint32(h[40:])}; got != want {
+			t.Errorf("%d frames: the header says %v, want %v", frames, got, want)
+		}
+	}
+}

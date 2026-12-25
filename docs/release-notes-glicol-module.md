@@ -57,6 +57,6 @@ Rust crates in the engine.
 - Any system but Linux on x86-64. On arm64, under emulation, 24 of the 76 sets were not the
   same to the last sample.
 - One set, `glass_circuit`, has been listened to.
-- The release workflow has not been run; its packing was, by hand, and susynth took what it made.
-  A release will hold one download, `glicol-0.4.0.tar.gz`, which unpacks to a folder `glicol` for
-  `susynth modules add glicol`. These notes use `git clone`, which works today.
+- The release workflow has not made a release yet. On a tag that is the version in `module.json`
+  it makes one archive, which unpacks to `glicol/` and holds the licences too. Its packing was run
+  by hand, and susynth took what it made. These notes use `git clone`, which works today.

@@ -205,9 +205,12 @@ func main() {
 	// `susynth install` puts this program on the PATH; `susynth uninstall`
 	// takes it off again.
 	if ok, code := selfinstall.Handle(selfinstall.Program{Name: "susynth", Helpers: []string{"susynth-plughost"}, Man: manPage}, os.Args[1:], os.Stdout, os.Stderr); ok {
-		if why := chosen.Why(); code == 0 && why != nil {
+		// what is still to do after an install; whoever takes susynth away
+		// is not told how to add a language to it
+		installed := code == 0 && os.Args[1] == "install"
+		if why := chosen.Why(); installed && why != nil {
 			fmt.Fprint(stdout, "\n"+noLanguage(why))
-		} else if code == 0 {
+		} else if installed {
 			warmAfterInstall(os.Args[1:])
 			askForStems(os.Args[1:])
 		}
