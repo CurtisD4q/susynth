@@ -1467,6 +1467,7 @@ func (s *Seq) usePlugs(code string) {
 		}
 	}
 	m := map[string]engine.ChainPlug{}
+	files := sfzFiles{seq: s}
 	for _, u := range uses {
 		if _, rep := repeats[songmodel.RepeatKey{Line: u.Line, Name: u.Part}]; rep {
 			continue // the plug-in is another line's: said with the mistakes
@@ -1499,7 +1500,7 @@ func (s *Seq) usePlugs(code string) {
 			if u.Slices != nil {
 				z, err = s.slices(u)
 			} else {
-				z, err = s.loadSFZ(name)
+				z, err = files.load(name)
 			}
 			if u.Voice && err == nil {
 				z = s.ownVoice(u.Part, name, z)
@@ -1642,11 +1643,53 @@ func (s *Seq) setControls(code string, host plugin.Host) {
 	}
 }
 
-// loadSFZ reads an SFZ instrument for a chain to play: one installed by
-// name (susynth instruments install piano), or a file. A file read
-// before is read again only when it has changed. The first time, it says
-// how many samples it mapped.
-func (s *Seq) loadSFZ(name string) (*synth.SFZ, error) {
+// sfzFiles loads the instruments of one set. Each is read once, however
+// many chains play it, and all of them together are held to
+// synth.MaxSFZSet: from there on none is read.
+type sfzFiles struct {
+	seq  *Seq
+	had  map[string]sfzFile // by its path
+	cost int
+}
+
+type sfzFile struct {
+	z   *synth.SFZ
+	err error
+}
+
+func (f *sfzFiles) load(name string) (*synth.SFZ, error) {
+	if w := strings.Fields(name); len(w) > 0 && strings.EqualFold(w[0], "voice") || len(w) > 1 && strings.EqualFold(w[0], "tone") {
+		return f.seq.ownSFZ(name)
+	}
+	path, err := instruments.Resolve(name)
+	if err != nil {
+		return nil, err
+	}
+	path = filepath.Clean(paths.Expand(path))
+	if had, ok := f.had[path]; ok {
+		return had.z, had.err
+	}
+	var z *synth.SFZ
+	tooMany := fmt.Errorf("sfz %s: the set's SFZ instruments have too many regions to play together", name)
+	if f.cost > synth.MaxSFZSet {
+		err = tooMany
+	} else {
+		var id int
+		z, id, err = f.seq.loadSFZ(name, path)
+		if f.cost += synth.SFZCost(z, err); z != nil && f.cost > synth.MaxSFZSet {
+			synth.ForgetSFZ(id)
+			z, err = nil, tooMany
+		}
+	}
+	if f.had == nil {
+		f.had = map[string]sfzFile{}
+	}
+	f.had[path] = sfzFile{z, err}
+	return z, err
+}
+
+// ownSFZ is an instrument susynth makes itself: a voice, or a tone.
+func (s *Seq) ownSFZ(name string) (*synth.SFZ, error) {
 	if f := strings.Fields(name); len(f) > 0 && strings.EqualFold(f[0], "voice") {
 		z, spec, err := synth.VoiceSFZ(strings.Join(f[1:], " "))
 		if err != nil {
@@ -1667,11 +1710,14 @@ func (s *Seq) loadSFZ(name string) (*synth.SFZ, error) {
 	if f := strings.Fields(name); len(f) > 1 && strings.EqualFold(f[0], "tone") {
 		return synth.ToneSFZ(strings.Join(f[1:], " "))
 	}
-	path, err := instruments.Resolve(name)
-	if err != nil {
-		return nil, err
-	}
-	path = paths.Expand(path)
+	return nil, fmt.Errorf("sfz %s: susynth has no such instrument of its own", name)
+}
+
+// loadSFZ reads an SFZ instrument for a chain to play: one installed by
+// name (susynth instruments install piano), or a file, at path. A file read
+// before is read again only when it has changed. The first time, it says
+// how many samples it mapped. The number is what it is kept under.
+func (s *Seq) loadSFZ(name, path string) (*synth.SFZ, int, error) {
 	s.presetMu.Lock()
 	if s.sfzIDs == nil {
 		s.sfzIDs = map[string]int{}
@@ -1685,7 +1731,7 @@ func (s *Seq) loadSFZ(name string) (*synth.SFZ, error) {
 	had := synth.SFZByID(id)
 	z, err := synth.LoadSFZ(id, path)
 	if err != nil {
-		return nil, fmt.Errorf("sfz %s: %w", name, err)
+		return nil, id, fmt.Errorf("sfz %s: %w", name, err)
 	}
 	z.SetTrim(instruments.TrimOf(name))
 	if z != had {
@@ -1696,7 +1742,7 @@ func (s *Seq) loadSFZ(name string) (*synth.SFZ, error) {
 		}
 		s.note(Note{Kind: "log", Text: said})
 	}
-	return z, nil
+	return z, id, nil
 }
 
 // ownVoice is chain's own copy of the voice z, so that its vowels go in
