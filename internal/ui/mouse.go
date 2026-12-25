@@ -146,6 +146,9 @@ func (a *App) clickable(name string, draw func(*mint.Paint, bool)) func(*mint.Pa
 		ms.off.x, ms.off.y = 0, 0
 		defer func() { ms.drawing, ms.org.ok = nil, false }()
 		draw(p, focused)
+		if name == "code" {
+			a.paintAsked(p)
+		}
 	}
 }
 
