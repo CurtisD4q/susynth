@@ -3,6 +3,7 @@ package engine
 import (
 	"bufio"
 	"encoding/binary"
+	"io"
 	"os"
 
 	"github.com/CurtisD4q/susynth/internal/pcm"
@@ -12,7 +13,8 @@ import (
 // engine's float output) and patches the header on Close. 24 bits keep
 // everything the engine makes: the floor sits ~144 dB down.
 type WavWriter struct {
-	f      *os.File
+	f      wavFile
+	path   string
 	w      *bufio.Writer
 	enc    *pcm.Encoder
 	sr     int
@@ -20,16 +22,33 @@ type WavWriter struct {
 	buf    []byte
 }
 
-const wavBytesPerFrame = 6 // two 24-bit samples
+const (
+	wavHeader        = 44
+	wavBytesPerFrame = 6 // two 24-bit samples
+)
 
-// NewWavWriter creates path and writes a placeholder header.
+// wavFile is the file a WavWriter writes: an *os.File, or in a test one
+// on a disk that fills.
+type wavFile interface {
+	io.WriteCloser
+	io.WriterAt
+	Stat() (os.FileInfo, error)
+	Truncate(size int64) error
+}
+
+// createWav makes the file; a test puts its own in place of it.
+var createWav = func(path string) (wavFile, error) { return os.Create(path) }
+
+// NewWavWriter creates path and writes a placeholder header. When it
+// cannot, it leaves no file.
 func NewWavWriter(path string, sr int) (*WavWriter, error) {
-	f, err := os.Create(path)
+	f, err := createWav(path)
 	if err != nil {
 		return nil, err
 	}
-	w := &WavWriter{f: f, w: bufio.NewWriterSize(f, 1<<16), enc: pcm.NewEncoder(pcm.Int24), sr: sr}
+	w := &WavWriter{f: f, path: path, w: bufio.NewWriterSize(f, 1<<16), enc: pcm.NewEncoder(pcm.Int24), sr: sr}
 	if _, err := f.Write(w.header()); err != nil {
+		w.settle()
 		f.Close()
 		return nil, err
 	}
@@ -38,7 +57,7 @@ func NewWavWriter(path string, sr int) (*WavWriter, error) {
 
 func (w *WavWriter) header() []byte {
 	data := uint32(w.frames * wavBytesPerFrame)
-	h := make([]byte, 44)
+	h := make([]byte, wavHeader)
 	copy(h[0:], "RIFF")
 	binary.LittleEndian.PutUint32(h[4:], 36+data)
 	copy(h[8:], "WAVEfmt ")
@@ -64,12 +83,35 @@ func (w *WavWriter) Write(s []float32) error {
 	return nil
 }
 
-// Frames returns the number of stereo frames written so far.
+// Frames returns the number of stereo frames written so far; after a
+// Close that failed, those the file holds.
 func (w *WavWriter) Frames() int64 { return w.frames }
 
-// Close patches the header and closes the file.
+// settle makes what is counted what the file holds, after a write that
+// failed: what was still waiting to be written is not in it, and it may
+// end inside a frame, which is cut off. A file that holds no frame at all
+// is removed.
+func (w *WavWriter) settle() {
+	st, err := w.f.Stat()
+	if err != nil || !st.Mode().IsRegular() {
+		return
+	}
+	w.frames = max(st.Size()-wavHeader, 0) / wavBytesPerFrame
+	if w.frames == 0 {
+		os.Remove(w.path)
+		return
+	}
+	_ = w.f.Truncate(wavHeader + w.frames*wavBytesPerFrame)
+}
+
+// Close patches the header and closes the file. When the end of the sound
+// could not be written, the file is whole up to there and says so, or is
+// removed if it holds none.
 func (w *WavWriter) Close() error {
 	err := w.w.Flush()
+	if err != nil {
+		w.settle()
+	}
 	if _, herr := w.f.WriteAt(w.header(), 0); err == nil {
 		err = herr
 	}
