@@ -189,7 +189,7 @@ func TestStepsAreMadeBeforeTheyAreTaken(t *testing.T) {
 	if !taken || !same(lit, wantAt(90)) {
 		t.Fatalf("taken in at a tempo its steps were not made for: %v", taken)
 	}
-	f.resteps()
+	f.resteps(true)
 	f.mu.Lock()
 	lit = f.steps
 	f.mu.Unlock()

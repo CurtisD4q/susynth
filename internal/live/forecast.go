@@ -66,7 +66,7 @@ func (f *feed) forecast(from, to int64) []Forecast {
 				if at < from || at > to {
 					continue
 				}
-				mine = append(mine, Forecast{At: at, Chain: trackName(name), Note: float64(step.Note), Level: step.Level, Beats: step.Beats})
+				mine = append(mine, Forecast{At: at, Chain: f.track(name), Note: float64(step.Note), Level: step.Level, Beats: step.Beats})
 			}
 		}
 		slices.SortFunc(mine, func(a, b Forecast) int { return int(a.At - b.At) })

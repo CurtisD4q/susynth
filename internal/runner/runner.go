@@ -44,6 +44,9 @@ type Runner interface {
 	// Update) in plain words, with its line. ok is false for an error
 	// that is no refusal of the code: the engine itself failed.
 	Explain(code string, err error) (line int, text string, ok bool)
+	// Refused is whether err is such a refusal. The language is not asked:
+	// the thread that renders may ask this.
+	Refused(err error) bool
 	// Failed is what to say of code an engine of a version failed on,
 	// where said is what the engine said as it did.
 	Failed(version, said string) string

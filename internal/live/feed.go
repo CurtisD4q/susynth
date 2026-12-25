@@ -109,6 +109,16 @@ type feed struct {
 	planBPM   atomic.Uint64 // a float64's bits
 	planAhead atomic.Int64
 	planReady atomic.Bool
+
+	// tracks is the track each part the engine may give is heard on
+	// (trackName), found when the code is left: the language is asked
+	// for it, and the thread that renders may not ask. strange are the
+	// parts the engine gave that are not there, to be found at the next
+	// tick; until then each is heard under its own name.
+	tracks  atomic.Pointer[map[string]string]
+	strange []string
+	// moving: the tempo was another at the last tick than the one before
+	moving bool
 }
 
 // plan is the seqs Glicol plays now: each chain's steps, and the frame of
@@ -231,9 +241,19 @@ func (f *feed) close() {
 
 func (f *feed) setBPM(bpm, bar float64) {
 	f.mu.Lock()
+	was := f.bpm
 	f.bpm, f.bar = bpm*4/bar, bar
+	// a tempo that moves at tick after tick (a Link session's, swept) is
+	// waited out: the steps of code that waits are made for the first of
+	// its tempos and for the one it comes to rest at, and if the code is
+	// taken in between, for the one it was taken in at
+	swept := f.moving && f.bpm != was
+	f.moving = f.bpm != was
+	strange := f.strange
+	f.strange = nil
 	f.mu.Unlock()
-	f.resteps()
+	f.learn(strange)
+	f.resteps(!swept)
 }
 
 // resteps makes again the steps that were made for another tempo than
@@ -241,8 +261,9 @@ func (f *feed) setBPM(bpm, bar float64) {
 // the tempo has changed since, and those of the code last taken in, when
 // it was taken in before its steps could be made again. It is called from
 // the thread that changed the tempo or left the code, never from the one
-// that renders, which only takes steps that are made.
-func (f *feed) resteps() {
+// that renders, which only takes steps that are made. waiting is false
+// when the code left for the next block is to be let be for now.
+func (f *feed) resteps(waitingToo bool) {
 	for {
 		f.mu.Lock()
 		var code runner.Prepared
@@ -250,7 +271,7 @@ func (f *feed) resteps() {
 		var bpm float64
 		waiting := false
 		switch {
-		case f.code != nil && f.codeStepsBPM != f.bpm:
+		case waitingToo && f.code != nil && f.codeStepsBPM != f.bpm:
 			code, back, bpm, waiting = f.code, f.back, f.bpm, true
 		case f.took != nil && f.tookStepsBPM != f.tookBPM:
 			code, back, bpm = f.took, f.tookBack, f.tookBPM
@@ -306,22 +327,83 @@ func (f *feed) setCodeRenaming(code runner.Prepared, parts []string, samples []s
 	f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = code, parts, samples, rename, run, back
 	f.codeSteps, f.codeStepsBPM = steps, bpm
 	f.mu.Unlock()
-	f.resteps() // the tempo may have changed meanwhile
+	f.resteps(true) // the tempo may have changed meanwhile
 }
 
 // setOrder has the tracks in the order code has its chains.
 func (f *feed) setOrder(code string) {
 	order := heardOf(code)
+	f.learn(order)
 	for i, n := range order {
-		order[i] = trackName(n)
+		order[i] = f.track(n)
 	}
 	f.mu.Lock()
 	f.order = order
 	f.mu.Unlock()
 }
 
+// maxTracks is how many parts' tracks are kept: more than any set has.
+const maxTracks = 4096
+
+// learn finds the tracks parts are heard on, for track to give. It asks
+// the language, so it is not called by the thread that renders, nor with
+// f.mu held.
+func (f *feed) learn(parts []string) {
+	had := f.tracks.Load()
+	var now map[string]string
+	for _, n := range parts {
+		if had != nil {
+			if _, ok := (*had)[n]; ok {
+				continue
+			}
+		}
+		if now == nil {
+			now = map[string]string{}
+		}
+		now[n] = trackName(n)
+	}
+	if now == nil {
+		return
+	}
+	if had != nil && len(*had) < maxTracks {
+		for n, t := range *had { // the parts that play until the new code is in
+			now[n] = t
+		}
+	}
+	f.tracks.Store(&now)
+}
+
+// known is trackName from what learn found: a lookup, for any thread. A
+// part that was not looked for is its own name; ok is false. track is that
+// name alone.
+func (f *feed) known(part string) (track string, ok bool) {
+	if t := f.tracks.Load(); t != nil {
+		track, ok = (*t)[part]
+	}
+	if !ok {
+		return part, false
+	}
+	return track, true
+}
+
+func (f *feed) track(part string) string {
+	t, _ := f.known(part)
+	return t
+}
+
+// heardAs is track for the thread that renders, f.mu held: a part that
+// was not looked for is, at the next tick.
+func (f *feed) heardAs(part string) string {
+	t, ok := f.known(part)
+	if !ok && len(f.strange) < maxTracks && !slices.Contains(f.strange, part) {
+		f.strange = append(f.strange, part)
+	}
+	return t
+}
+
 // trackName is the track a chain is heard on: its name, or for a chain of a
 // set being mixed out (Runner.WithOld) the engine's name for an old track.
+// It asks the language: never on the thread that renders (feed.track).
 func trackName(chain string) string {
 	if n, ok := run.OldPart(chain); ok {
 		return engine.OldPrefix + n
@@ -526,7 +608,7 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 		f.record(at, f.notes)
 	}
 	for i, n := range names {
-		names[i] = trackName(n) // the VM's own slice, written again next block
+		names[i] = f.heardAs(n) // the VM's own slice, written again next block
 	}
 	// Glicol gives the chains by name; the tracks follow the code.
 	f.names, f.bufs = f.names[:0], f.bufs[:0]
@@ -547,7 +629,7 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 // block's, those frames beginning lead frames into it.
 func (f *feed) takeNotes(played []lang.Note, lead int) {
 	for _, nt := range played {
-		cn := engine.ChainNote{Chain: trackName(nt.Part), Frame: lead + nt.Frame, Note: nt.Pitch, Voice: nt.Voice, Length: nt.Length}
+		cn := engine.ChainNote{Chain: f.heardAs(nt.Part), Frame: lead + nt.Frame, Note: nt.Pitch, Voice: nt.Voice, Length: nt.Length}
 		cn.Drum, cn.Shown = nt.Drum, nt.Shown
 		f.light(&cn, nt.Part, f.clock+int64(nt.Frame))
 		f.notes = append(f.notes, cn)
@@ -744,7 +826,7 @@ func (f *feed) prepare() error {
 		// The trial Glicol has already taken this code, so a refusal here
 		// is not expected; if there is one, what plays carries on.
 		if err := f.vm.UpdateParts(f.parts, add); err != nil {
-			if _, _, refused := run.Explain("", err); !refused {
+			if !run.Refused(err) {
 				return err
 			}
 		} else {
