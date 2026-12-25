@@ -15,12 +15,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/instruments"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plugin"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 type page int
@@ -62,7 +64,7 @@ func pageStep(r rune) int {
 type setInfo struct {
 	name          string
 	mod           time.Time
-	lines, tracks int
+	lines, tracks int // tracks is -1 where they are not known (partsIn)
 }
 
 type recInfo struct {
@@ -117,22 +119,37 @@ func (a *App) stepPage(from page, step int) {
 	a.gotoPage(page(i))
 }
 
+// partsIn are the parts of the set in file that reach the output. ok is
+// false for one in a language that is neither the main one nor the one in
+// hand: that is not loaded to show them in a list.
+func (a *App) partsIn(file, code string) (parts []string, ok bool) {
+	switch l := chosen.For(file); {
+	case l == nil, l.Main:
+		return songmodel.For(builtIn, code).HeardParts(), true
+	case l.Name == a.language().Describe().Name:
+		return a.songOf(code).HeardParts(), true
+	}
+	return nil, false
+}
+
 func (a *App) refreshSets() {
 	a.ps.sets = nil
 	ents, _ := os.ReadDir(paths.SetsDir())
 	for _, e := range ents {
-		name, ok := strings.CutSuffix(e.Name(), ".glicol") // as ^S saves them
-		if !ok {
+		if !chosen.IsSet(e.Name()) { // as ^S saves them
 			continue
 		}
 		info, err := e.Info()
 		if err != nil {
 			continue
 		}
-		si := setInfo{name: name, mod: info.ModTime()}
+		si := setInfo{name: chosen.SetName(e.Name()), mod: info.ModTime()}
 		if b, err := paths.ReadSet(filepath.Join(paths.SetsDir(), e.Name())); err == nil {
 			si.lines = strings.Count(string(b), "\n")
-			si.tracks = len(a.songOf(string(b)).HeardParts())
+			parts, ok := a.partsIn(e.Name(), string(b))
+			if si.tracks = len(parts); !ok {
+				si.tracks = -1
+			}
 		}
 		a.ps.sets = append(a.ps.sets, si)
 	}
@@ -459,6 +476,7 @@ func (a *App) pageKey(k key) {
 		case isRune('s'):
 			a.toggleAskState()
 		case isRune('n'):
+			_ = a.speak("") // a new set is in the main language
 			a.putSet("", a.firstSet())
 			a.setName = ""
 			a.startMix, a.songPlugs, a.songFavs = nil, nil, nil
@@ -473,7 +491,7 @@ func (a *App) pageKey(k key) {
 			if !a.sure(armed, name, "Delete set "+name+"?", "press d again to delete set \""+name+"\"") {
 				return
 			}
-			if p, err := setPath(name); err == nil && os.Remove(p) == nil {
+			if p, err := setPath(name, chosen.Ending); err == nil && os.Remove(p) == nil {
 				forgetState(p)
 				a.say("deleted set "+name+" and its state", false)
 				if a.setName == name {

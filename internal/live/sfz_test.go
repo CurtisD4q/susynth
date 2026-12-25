@@ -1,9 +1,13 @@
 package live
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/internal/synth/sfztest"
 )
 
@@ -64,4 +68,52 @@ func TestAnSFZThatIsNotThere(t *testing.T) {
 		}
 	}
 	t.Errorf("no word of installing it: %+v", notes)
+}
+
+// The instruments of one set are held to a limit together, each file
+// counted once however it is written and however many chains play it. The
+// chains over it have Glicol's own sound, and the others play.
+func TestTheInstrumentsOfASetHaveALimitTogether(t *testing.T) {
+	file, err := sfztest.Write(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	z, err := synth.LoadSFZ(int(sfzNextID.Add(1)), file)
+	old := synth.MaxSFZSet
+	defer func() { synth.MaxSFZSet = old }()
+	synth.MaxSFZSet = synth.SFZCost(z, err)*2 + 1 // two of them, and not a third
+	other := func(name string) string {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := filepath.Join(filepath.Dir(file), name)
+		if err := os.WriteFile(p, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	files := sfzFiles{seq: New(engine.New(), t.TempDir())}
+	defer files.seq.Close()
+	first, err := files.load(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := files.load(filepath.Dir(file) + "/././" + filepath.Base(file)); again != first || err != nil {
+		t.Errorf("the same file, written otherwise, is read again: %v", err)
+	}
+	if z, err := files.load(other("two.sfz")); z == nil || err != nil {
+		t.Errorf("the second: %v", err)
+	}
+	for _, name := range []string{"three.sfz", "four.sfz"} {
+		if z, err := files.load(other(name)); z != nil || err == nil || !strings.Contains(err.Error(), "too many regions to play together") {
+			t.Errorf("%s: %v, %v", name, z, err)
+		}
+	}
+	if z, err := files.load("tone saw"); z == nil || err != nil {
+		t.Errorf("a tone is not a file: %v", err)
+	}
+	if z, err := files.load(file); z != first || err != nil {
+		t.Errorf("the first, asked for again: %v", err)
+	}
 }

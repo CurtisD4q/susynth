@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 	"github.com/CurtisD4q/susynth/internal/live"
 )
 
@@ -81,7 +82,7 @@ func soundSets(t *testing.T) (names []string, code map[string]string) {
 			code[dir+"/"+filepath.Base(f)] = string(b)
 		}
 	}
-	for _, set := range live.Starters() {
+	for _, set := range live.Starters(glicoltest.Lang()) {
 		code["templates/"+set.Name] = set.Example
 	}
 	for n := range byChance {

@@ -3,11 +3,10 @@ package ui
 import (
 	"encoding/json"
 	"errors"
-	"path/filepath"
-	"strings"
 
 	"github.com/CurtisD4q/min-base/recovery"
 	mint "github.com/CurtisD4q/min-kit"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 )
 
 // codeKind is what susynth's recovery copies are called.
@@ -53,13 +52,16 @@ func (a *App) restoreCode(c recovery.Copy) (*mint.Screen, error) {
 	if err := json.Unmarshal(c.Work, &k); err != nil {
 		return nil, errors.New("the copy is damaged: " + err.Error())
 	}
+	if err := a.speak(chosen.SetFile(k.Set)); err != nil {
+		_ = a.speak("") // its text is worth having all the same
+	}
 	a.ed.SetText(k.Text)
 	a.lineSnap = a.ed.Lines()
 	a.lineEdits, a.runEpoch = nil, nil
 	a.setName, a.dirty = k.Set, true
 	// the copy is of the set it names: a file opened beside it (one named
 	// when the program was started) is not its file
-	if a.setFile != "" && strings.TrimSuffix(filepath.Base(a.setFile), ".glicol") != k.Set {
+	if a.setFile != "" && chosen.SetName(a.setFile) != k.Set {
 		a.setFile = ""
 		a.loadSound(false)
 	}

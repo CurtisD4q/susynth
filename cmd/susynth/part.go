@@ -78,7 +78,7 @@ func turn(in, name, piece string) error {
 	if plan.Failed(problems) {
 		return errors.New("nothing is written: put that right and say it again")
 	}
-	out := strings.TrimSuffix(in, filepath.Ext(in)) + ".glicol"
+	out := strings.TrimSuffix(in, filepath.Ext(in)) + ending()
 	path := paths.Expand(out)
 	was := ""
 	if _, err := os.Stat(path); err == nil {
@@ -117,7 +117,7 @@ func turn(in, name, piece string) error {
 		return err
 	}
 	if was != "" && was != code {
-		if err := safefile.Write(strings.TrimSuffix(path, ".glicol")+".before.glicol", []byte(was), 0o644); err != nil {
+		if err := safefile.Write(strings.TrimSuffix(path, ending())+".before"+ending(), []byte(was), 0o644); err != nil {
 			return err
 		}
 	}

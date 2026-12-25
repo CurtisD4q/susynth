@@ -13,7 +13,8 @@ import (
 // between them. The region is a file in the system's memory-backed folder
 // (/dev/shm on Linux; the temporary folder elsewhere), mapped into both
 // programs, which only this account can open. The program that made it
-// removes the file when it closes its Region.
+// removes the file when it closes its Region, or as soon as the other has
+// it open (Unlink), so that nothing is left if it ends without closing.
 
 // ErrNoShare means this system has no shared memory here yet.
 var ErrNoShare = errors.New("memory two programs share is not there on this system yet")
@@ -114,6 +115,17 @@ func (r *Region) Close() error {
 		}
 	}
 	return err
+}
+
+// Unlink removes the region's file and keeps the memory, which both
+// programs go on sharing until they let it go or end. Call it once the
+// other program has opened the region: nobody can from then on.
+func (r *Region) Unlink() error {
+	if r == nil || !r.owner {
+		return nil
+	}
+	r.owner = false
+	return os.Remove(r.Path)
 }
 
 // Float32s is b seen as float32 values in this machine's byte order, with

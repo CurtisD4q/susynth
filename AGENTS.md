@@ -28,7 +28,10 @@ for reading, checking and playing, and those a pane or a command needs
 (`kit/lang/abilities.go`: what a language shows, steps, notes, takes, a part moved, a section
 alone, a set written from a plan, a set made ready for its engine), which its module answers.
 Which language that is, the added Glicol module (`SUSYNTH_GLICOL=module:FOLDER` names another),
-is chosen in one place, `internal/chosen`: each `lang.go` asks there. A module answers in a sandbox
+is chosen in one place, `internal/chosen`: each `lang.go` asks there. Other languages that were
+added are on its shelf, by their files' endings (`chosen.For`): `susynth check` and the
+editor read their sets, and nothing plays them yet. What ends a set's file, what a set is called
+and what is kept beside it are asked of `chosen` too (`endings.go`): write no `.glicol` in code. A module answers in a sandbox
 and may take its time: never ask it on the thread that renders, nor with a lock held.
 Samples are not a language's: the program finds them (`internal/synth`), and a language only
 names them. Ask for one with `lang.As[lang.Catalog](language)`, not with a type

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -15,12 +16,77 @@ import (
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
-// language is the language of the sets the commands read. It is the one
+// language is the language of the set a command has in hand. It is the one
 // place they learn that: a command that asks what a set says asks the song
-// model for the set in this language, and names none itself. Glicol is the
-// only language there is until the program finds its languages in a
-// registry.
+// model for the set in this language, and names none itself. It is the main
+// one (internal/chosen) until a set of another is read (speak), or another
+// is asked for by a command that is given no set (takeLang). A command has
+// one set in hand at a time.
 var language lang.Reader = chosen.Reader()
+
+// speak makes the language of the set in file the one in hand, and gives
+// it: nil where no language says the file's ending is its own, and the
+// main one is then in hand.
+func speak(file string) (*chosen.Language, error) {
+	l := chosen.For(file)
+	if l == nil {
+		language = chosen.Reader()
+		return nil, nil
+	}
+	r, err := l.Reader()
+	if err != nil {
+		return l, err
+	}
+	language = r
+	return l, nil
+}
+
+// plays is speak for a command that needs the set played: an error for one
+// in a language that the sequencer does not play.
+func plays(file string) error {
+	l, err := speak(file)
+	if err == nil && l != nil && !l.Main {
+		err = fmt.Errorf("%s is a set in %s, which this susynth can read and does not play: susynth check %s says what is wrong in it", file, l.Name, file)
+	}
+	return err
+}
+
+// takesLang are the commands that are given no set, and speak a language:
+// -lang NAME says which, where there is more than the main one.
+var takesLang = []string{"guide", "chords", "compose"}
+
+// takeLang takes -lang NAME out of what such a command was started with,
+// and makes that language the one in hand.
+func takeLang(args []string) ([]string, error) {
+	if len(args) == 0 || !slices.Contains(takesLang, args[0]) {
+		return args, nil
+	}
+	for i, a := range args[1:] {
+		at := i + 1
+		flag, name, one := strings.Cut(strings.TrimLeft(a, "-"), "=")
+		if flag != "lang" || !strings.HasPrefix(a, "-") {
+			continue
+		}
+		rest := args[at+1:]
+		if !one {
+			if len(rest) == 0 {
+				return nil, errors.New("-lang needs a language's name")
+			}
+			name, rest = rest[0], rest[1:]
+		}
+		l, err := chosen.Called(name)
+		if err != nil {
+			return nil, err
+		}
+		r, err := l.Reader()
+		if err != nil {
+			return nil, err
+		}
+		language = r
+		return slices.Concat(args[:at], rest), nil
+	}
+	return args, nil
+}
 
 // songOf is the set code makes, as the song model knows it in any
 // language: its lines, its parts and the song its comments make.
@@ -33,6 +99,14 @@ func exampleOf(kind, name string) string {
 		return e.Example(kind, name)
 	}
 	return ""
+}
+
+// ending is the ending of a set in the sets' language, with its dot.
+func ending() string {
+	if e := language.Describe().Extensions; len(e) > 0 {
+		return e[0]
+	}
+	return chosen.Ending
 }
 
 // mark is what a comment starts with in the sets' language.
@@ -63,7 +137,7 @@ func masterOf(code string) *songmodel.Mastering {
 // mistakes.
 func mistakesOf(code string) []lang.Mistake {
 	// with what it asks for that no added module brings: it is not played
-	lacks := live.Missing(code)
+	lacks := live.Missing(language, code)
 	if c, ok := language.(lang.Checker); ok {
 		return append(c.Mistakes(code), lacks...)
 	}
@@ -74,7 +148,7 @@ func mistakesOf(code string) []lang.Mistake {
 // nothing in the plan is wrong: its sounds are made with an effect or a
 // sample of a module that is not added. nil: it lacks nothing.
 func lacksOf(code string) error {
-	if lacks := live.Missing(code); len(lacks) > 0 {
+	if lacks := live.Missing(language, code); len(lacks) > 0 {
 		return fmt.Errorf("nothing is written, as what the plan asks for is not all here: %s", lacks[0].Text)
 	}
 	return nil

@@ -77,14 +77,19 @@ func (s *Sample) floats() int {
 	return n
 }
 
-// prepared estimates floats() after prepare, before doing the work.
-func (s *Sample) prepared() int {
-	n := float64(len(s.Data)) * PlayRate / float64(s.Rate)
-	if s.Stereo() {
+// preparedFloats estimates floats() of a sound once it is prepared, before
+// the work is done.
+func preparedFloats(frames int64, rate int, stereo bool) int {
+	n := float64(frames) * PlayRate / float64(rate)
+	if stereo {
 		n *= 2
 	}
-	return int(n * 1.875) // the octave copies add 1/2 + 1/4 + 1/8
+	return int(n * preparedCopies)
 }
+
+// preparedCopies is a sample with its octave copies, which add 1/2 + 1/4
+// + 1/8.
+const preparedCopies = 1.875
 
 // prepare converts a freshly parsed sample to PlayRate and builds its
 // octave copies. It runs once, when the sample is loaded.

@@ -147,23 +147,28 @@ does, so a `reader.wasm` that is a text file, or empty, is refused. A WebAssembl
 is not a reader is added and listed without complaint. **Run `modules check NAME` after
 every `add`**; it is the first thing that runs the reader.
 
-`modules check NAME SET` is also the only command that reads a set with a module's reader.
-`susynth check SET`, `susynth render SET` and the editor read every file as Glicol, whatever
-its ending and whatever module claims it: a set in your language gets
-`Glicol expected a chain's name and a colon` from them, or, with no Glicol module added, that
-susynth has no language yet. That is the program as it stands, not
-a fault in your module.
+`susynth check SET` reads a set with the reader of the language that has the set's ending, and
+says what is wrong in it. susynth plays no language but Glicol yet: what would play the set says
+so. `susynth guide`, `chords` and `compose`, which are given no set, speak Glicol, or with
+`-lang NAME` another language you have added. With no Glicol module added, susynth says that it
+has no language yet. That is the program as it stands, not a fault in your module.
+
+The editor lists, opens, saves and packs sets by the endings of the languages that are added, and
+reads each with its own reader. At Alt+Enter it says that yours is not played. A Glicol set is
+called by its file's name without the ending, `night`; a set in another language by the whole
+name, `door.knock`. So `door.glicol` and `door.knock` are two sets, and what is kept beside them is
+kept apart: `door.state` and `door.knock.state`.
 
 ## A language's reader
 
 **Write it.** In a repository of your own, with Go 1.26 or newer:
 
 1. `go mod init example.org/taps`, then `go get github.com/CurtisD4q/susynth@main`.
-   **The `@main` is needed.** Without it Go takes the newest release, 1.5.2, which is from
-   before the kit and before the program's address changed, and stops with `module declares
-   its path as: github.com/susynth/susynth-glicol`. It will not be needed once there is a
-   release newer than 1.5.2. The download is the whole of susynth, since the kit is a folder
-   of it: about 9 MB, and 15 MB unpacked.
+   **The `@main` is needed.** Without it Go takes release 1.5.2, which is from before the kit
+   and before the program's address changed, and stops with `module declares its path as:
+   github.com/susynth/susynth-glicol`. Go takes no release of susynth from 2.0.0 on by its
+   number, since the program's address does not end in `/v2`. The download is the whole of
+   susynth, since the kit is a folder of it: about 9 MB, and 15 MB unpacked.
 2. Write a type with `Describe` and `Read` (a `lang.Reader`, from `kit/lang`), and a `main`
    package that serves it: `func init() { modguest.Serve(myReader{}) }` and an empty
    `func main() {}`.
@@ -326,6 +331,9 @@ The Sonic Pi module is the one effects module there is; its `build.sh` builds th
 - A helper that stops is started again, and its effects begin again without what was still
   ringing in them. While it is gone, or if it does not answer in time, the sound goes by
   unchanged.
+- When a helper does not make an effect it lists, the sound goes by unchanged and the person
+  is told. The source can say why: if it has a `Tell` (`fx.Teller`, in `kit/fx`), it is given
+  a function that shows one line of plain words, in the module's name.
 - A module with no helper for this kind of computer is passed over, with a note that says
   so.
 
@@ -382,7 +390,7 @@ With Glicol taken out of the program:
 - **A set is not played, checked or opened in any language but Glicol.** susynth asks the
   module named `glicol` for everything (reading, every ability, how a set is made ready for the
   engine, its JavaScript, its engine file), and the editor and every other command use it for
-  every file. Another language's module reads a set only when asked (`modules check NAME SET`).
+  every file. Another language's module reads a set only when asked (`susynth check SET`, `modules check NAME SET`).
 - **The engine of a new language.** `module.json` may list an `engine` file, and `add` checks
   and copies it. Only the Glicol module's is loaded, only if it gives its `sha256`, and it is
   asked what Glicol's engine is asked. (The Glicol module has engine files from its version

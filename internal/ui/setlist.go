@@ -128,6 +128,9 @@ func (a *App) goLive(i int) {
 	if a.statusErr {
 		return
 	}
+	if a.unplayed() { // what plays goes on
+		return
+	}
 	a.live = i
 	a.seq.Stop(false)
 	a.eval(true)
@@ -180,6 +183,9 @@ func (a *App) liveStep(d int) {
 // Standard MIDI File in the recordings folder. The music that is playing
 // is not interrupted.
 func (a *App) exportMIDI(seconds int) {
+	if a.unplayed() {
+		return
+	}
 	if ns := a.seq.Check(a.ed.Text()); len(ns) > 0 {
 		a.errs = nil
 		for _, n := range ns {

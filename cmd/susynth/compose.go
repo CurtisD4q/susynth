@@ -62,9 +62,9 @@ func composeCmd(args []string) int {
 		return 1
 	}
 	if *out == "" {
-		*out = strings.TrimSuffix(in, filepath.Ext(in)) + ".glicol"
+		*out = strings.TrimSuffix(in, filepath.Ext(in)) + ending()
 	}
-	if filepath.Ext(*out) != ".glicol" {
+	if filepath.Ext(*out) != ending() {
 		return fail(fmt.Errorf(inWords("%s: a set's name ends in {.ext}"), *out))
 	}
 	path := paths.Expand(*out)

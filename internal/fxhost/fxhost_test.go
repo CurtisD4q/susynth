@@ -1,6 +1,7 @@
 package fxhost
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CurtisD4q/susynth/kit/beside"
 	"github.com/CurtisD4q/susynth/kit/fx"
 	"github.com/CurtisD4q/susynth/kit/fxhelp"
 )
@@ -155,6 +157,61 @@ func TestAHelperThatStopsIsStartedAgain(t *testing.T) {
 	}
 	if !l.has("stopped and was started again") {
 		t.Errorf("nothing was said: %v", l.lines)
+	}
+}
+
+// The memory an effect shares with its helper has no file once both have it
+// open, in a helper started again too: nothing is left to take away when
+// susynth ends.
+func TestTheSharedMemoryHasNoFile(t *testing.T) {
+	h, _ := open(t, 0)
+	half := h.New("test_half", 48000, map[string]float64{"gain": 0.5}).(*unit)
+	in, out := []float32{0.5, 0.25}, make([]float32, 2)
+	check := func(when string) {
+		t.Helper()
+		if _, err := os.Stat(half.reg.Path); !os.IsNotExist(err) {
+			t.Errorf("%s: %s is there (%v)", when, half.reg.Path, err)
+		}
+		if half.Process(out, in); out[0] != 0.25 {
+			t.Errorf("%s: %v", when, out)
+		}
+	}
+	check("a new effect")
+	first := half.reg.Path
+	h.New("test_crash", 48000, nil).Process(out, in) // ends the helper
+	for until := time.Now().Add(10 * time.Second); half.reg.Path == first; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(until) {
+			t.Fatal("the effect was not made again")
+		}
+		half.Process(out, in)
+	}
+	check("made again")
+	half.free()
+	if half.KillDelay() != 0 {
+		t.Error("an effect that was let go lives on")
+	}
+}
+
+// Where there is no memory to share, that is said once, and the effect is
+// there as soon as there is some.
+func TestNoMemoryToShareIsSaidOnce(t *testing.T) {
+	h, l := open(t, 0)
+	defer func() { shareMem = beside.Share }()
+	shareMem = func(string, int) (*beside.Region, error) { return nil, errors.New("none left") }
+	for range 50 {
+		if h.New("test_half", 48000, nil) != nil {
+			t.Fatal("an effect with no memory")
+		}
+	}
+	l.Lock()
+	said := strings.Count(strings.Join(l.lines, "\n"), "none left")
+	l.Unlock()
+	if said != 1 {
+		t.Errorf("said %d times", said)
+	}
+	shareMem = beside.Share
+	if h.New("test_half", 48000, nil) == nil {
+		t.Error("no effect though there is memory again")
 	}
 }
 

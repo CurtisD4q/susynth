@@ -170,9 +170,10 @@ func TestLoadingIsBoundedAndQuick(t *testing.T) {
 	defer LoadSamples(t.TempDir())
 	took := time.Since(t0)
 	s := lookupSample("long", 0)
-	t.Logf("10 s stereo 44.1 kHz file: loaded in %v, %d floats (estimate %d)", took, s.floats(), s.prepared())
-	if s.floats() > s.prepared() {
-		t.Errorf("memory estimate %d is below the real %d", s.prepared(), s.floats())
+	estimate := preparedFloats(44100*secs, 44100, true)
+	t.Logf("10 s stereo 44.1 kHz file: loaded in %v, %d floats (estimate %d)", took, s.floats(), estimate)
+	if s.floats() > estimate {
+		t.Errorf("memory estimate %d is below the real %d", estimate, s.floats())
 	}
 	if s.Rate != PlayRate || len(s.oct) != octaves {
 		t.Errorf("rate %d, %d octave copies", s.Rate, len(s.oct))

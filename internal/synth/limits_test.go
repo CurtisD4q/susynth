@@ -11,8 +11,6 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
-	pmedia "github.com/CurtisD4q/min-media"
 )
 
 // An instrument is a file from anywhere: whatever it names and however it
@@ -36,15 +34,23 @@ func TestReadingAnInstrumentEnds(t *testing.T) {
 		"an #include that is no file": {map[string]string{"x.sfz": "#include \"zero.sfz\"\n<region> sample=a.wav\n"}, false},
 		"a name that grows a line": {map[string]string{"x.sfz": "#define $a " + strings.Repeat("y", 1<<20) + "\n<region> sample=a.wav key=" +
 			strings.Repeat("$a", 1<<20) + "\n"}, false},
-		"names in names":       {map[string]string{"x.sfz": "#define $aaaa $aaa$aaa$aaa$aaa$aaa$aaa$aaa$aaa$aaa$aaa$aaa$aaa\n#define $aaa " + strings.Repeat("$aa", 5000) + "\n#define $aa " + strings.Repeat("$a", 5000) + "\n#define $a zzzz\n<region> sample=a.wav key=$aaaa\n"}, false},
-		"very many names":      {map[string]string{"x.sfz": names.String() + many(200000, "// k\nkey=$") + "<region> sample=a.wav\n"}, false},
-		"it reads itself":      {map[string]string{"x.sfz": many(20, `#include "x.sfz"`) + "<region> sample=a.wav\n"}, false},
-		"it reads others":      {map[string]string{"x.sfz": many(30, `#include "b.sfz"`), "b.sfz": many(30, `#include "c.sfz"`), "c.sfz": many(30, `#include "d.sfz"`), "d.sfz": "//\n"}, false},
-		"it reads a big one":   {map[string]string{"x.sfz": many(100, `#include "b.sfz"`), "b.sfz": many(1<<20, "//")}, false},
-		"very many opcodes":    {map[string]string{"x.sfz": "<region> sample=a.wav\n" + many(1<<20, "a=")}, true},
-		"very many regions":    {map[string]string{"x.sfz": "<group>" + manyOpcodes(20000) + many(1<<20, "<region>")}, false},
-		"a usual one":          {map[string]string{"x.sfz": "#define $S a.wav\n#include \"b.sfz\"\n", "b.sfz": "<region> sample=$S key=60\n"}, true},
-		"many reads of a part": {map[string]string{"x.sfz": many(5000, `#include "b.sfz"`), "b.sfz": "<region> sample=a.wav key=60\n"}, true},
+		"names in names":        {map[string]string{"x.sfz": "#define $aaaa $aaa$aaa$aaa$aaa$aaa$aaa$aaa$aaa$aaa$aaa$aaa$aaa\n#define $aaa " + strings.Repeat("$aa", 5000) + "\n#define $aa " + strings.Repeat("$a", 5000) + "\n#define $a zzzz\n<region> sample=a.wav key=$aaaa\n"}, false},
+		"very many names":       {map[string]string{"x.sfz": names.String() + many(200000, "// k\nkey=$") + "<region> sample=a.wav\n"}, false},
+		"it reads itself":       {map[string]string{"x.sfz": many(20, `#include "x.sfz"`) + "<region> sample=a.wav\n"}, false},
+		"it reads others":       {map[string]string{"x.sfz": many(30, `#include "b.sfz"`), "b.sfz": many(30, `#include "c.sfz"`), "c.sfz": many(30, `#include "d.sfz"`), "d.sfz": "//\n"}, false},
+		"names, one over":       {map[string]string{"x.sfz": numbered(maxSFZDefs+1) + "<region> sample=a.wav\n"}, false},
+		"names, all it may":     {map[string]string{"x.sfz": numbered(maxSFZDefs) + "<region> sample=a.wav key=$k7\n"}, true},
+		"a name after each use": {map[string]string{"x.sfz": usedInTurn(400000)}, false},
+		"opcodes not known":     {map[string]string{"x.sfz": "<global> sample=a.wav" + manyOpcodes(4000) + strings.Repeat("<region>\n", 4900)}, true},
+		"many controllers":      {map[string]string{"x.sfz": "<global> sample=a.wav" + manyControllers(1000) + strings.Repeat("<region>\n", 19000)}, false},
+		"it reads a big one":    {map[string]string{"x.sfz": many(100, `#include "b.sfz"`), "b.sfz": many(1<<20, "//")}, false},
+		"very many opcodes":     {map[string]string{"x.sfz": "<region> sample=a.wav\n" + many(1<<20, "a=")}, true},
+		"very many regions":     {map[string]string{"x.sfz": "<group>" + manyOpcodes(20000) + many(1<<20, "<region>")}, false},
+		"regions by #include":   {map[string]string{"x.sfz": "<group>sample=a.wav\n" + many(1000, `#include "b.sfz"`), "b.sfz": strings.Repeat("<region>", 8000)}, false},
+		"regions, one over":     {map[string]string{"x.sfz": "<group>sample=a.wav\n" + strings.Repeat("<region>", maxSFZRegions+1)}, false},
+		"regions, all it may":   {map[string]string{"x.sfz": "<group>sample=a.wav\n" + strings.Repeat("<region>", maxSFZRegions)}, true},
+		"a usual one":           {map[string]string{"x.sfz": "#define $S a.wav\n#include \"b.sfz\"\n", "b.sfz": "<region> sample=$S key=60\n"}, true},
+		"many reads of a part":  {map[string]string{"x.sfz": many(5000, `#include "b.sfz"`), "b.sfz": "<region> sample=a.wav key=60\n"}, true},
 	} {
 		t.Run(what, func(t *testing.T) {
 			dir := t.TempDir()
@@ -92,6 +98,30 @@ func TestReadingAnInstrumentEnds(t *testing.T) {
 	}
 }
 
+func numbered(n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, "#define $k%d 60\n", i)
+	}
+	return b.String()
+}
+
+func usedInTurn(n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, "#define $k%d 60\nkey=$\n", i)
+	}
+	return b.String()
+}
+
+func manyControllers(n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, " hicc%d=127", i)
+	}
+	return b.String() + "\n"
+}
+
 func manyOpcodes(n int) string {
 	var b strings.Builder
 	for i := range n {
@@ -116,7 +146,7 @@ func quietFLAC(n, says int) []byte {
 // susynth holds is refused while it is read, not after, and whether its
 // header says how long it is or not.
 func TestALongSoundInASmallFileIsRefused(t *testing.T) {
-	if s, err := decodeSound("x.flac", bytes.NewReader(quietFLAC(3, 0))); err != nil || len(s.Data) != 3*65534 {
+	if s, err := decodeSound("x.flac", bytes.NewReader(quietFLAC(3, 0)), 0); err != nil || len(s.Data) != 3*65534 {
 		t.Fatalf("three frames are not read: %v", err)
 	}
 	p := filepath.Join(t.TempDir(), "a.flac")
@@ -136,11 +166,6 @@ func TestALongSoundInASmallFileIsRefused(t *testing.T) {
 		}
 	}
 	refused("a header that says so", 200000*65534)
-	// one that does not is read up to the most: a small one here, for the
-	// test to be quick
-	old := sounds
-	defer func() { sounds = old }()
-	sounds = pmedia.NewMax(4 << 20)
 	refused("a header that does not know", 0)
 	refused("a header that is wrong", 44100)
 }

@@ -15,17 +15,21 @@
 //
 // The editor, the commands and the sequencer each ask here once, as they
 // start (their lang.go).
+//
+// Other languages may have been added beside it. They are on the shelf
+// (For, All), by their files' endings.
 package chosen
 
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/glicolrun"
@@ -62,19 +66,30 @@ var (
 	reader lang.Reader
 	module bool
 	why    error // why there is no language (Why)
-	watch  atomic.Pointer[modules.Watch]
+
+	watchMu sync.Mutex
+	watches = map[string]*modules.Watch{} // of each language that was loaded, by its module's name
 )
 
-// Notes is what to say of the language's module since it was last asked:
-// that another has been put in its place, or it was removed, while this
-// one plays.
-func Notes() []string {
-	if w := watch.Load(); w != nil {
-		if said := w.Changed(); said != "" {
-			return []string{said}
+// watching has Notes tell of what becomes of m, whose reader is loaded.
+func watching(m modules.Module) {
+	watchMu.Lock()
+	defer watchMu.Unlock()
+	watches[m.Name] = modules.NewWatch(m, "reader")
+}
+
+// Notes is what to say of the languages' modules since it was last asked:
+// that another has been put in the place of one, or it was removed, while
+// it is in use.
+func Notes() (said []string) {
+	watchMu.Lock()
+	defer watchMu.Unlock()
+	for _, name := range slices.Sorted(maps.Keys(watches)) {
+		if s := watches[name].Changed(); s != "" {
+			said = append(said, s)
 		}
 	}
-	return nil
+	return said
 }
 
 func choose() {
@@ -182,7 +197,7 @@ func from(m modules.Module, cache string, coming *modhost.Coming) (runner.Runner
 		return nil, fmt.Errorf("the %s module's reader does not say how its sets are made ready for its engine: it is a reader only", m.Name)
 	}
 	d := l.Describe()
-	watch.Store(modules.NewWatch(m, "reader"))
+	watching(m)
 	plays := glicolrun.EngineFrom(l, func(version string) ([]byte, error) {
 		return modengine.Load(m, modengine.Role(version, d.Version))
 	}, func(version, cache string) string {

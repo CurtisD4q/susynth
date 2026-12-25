@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -139,14 +139,59 @@ var (
 // so that a file that is not one is an error and not a long wait.
 const (
 	maxSFZFile  = 16 << 20 // bytes of one file
-	maxSFZText  = 64 << 20 // bytes read in all, and bytes of the whole text
+	maxSFZText  = 16 << 20 // bytes read in all, and bytes of the whole text
 	maxSFZFiles = 20000    // files read in, a file read twice counting twice
 	maxSFZNames = 4 << 30  // bytes looked through for #define names
+	maxSFZDefs  = 10_000   // #define names
 )
 
 // maxSFZMerge is how many opcodes may be given to regions, a group's to
 // each of its own (a variable so a test can make it small).
-var maxSFZMerge = 20 << 20
+var maxSFZMerge = 4 << 20
+
+// maxSFZRegions is how many regions an instrument may have, those that are
+// left out among them: the largest there are have some thousands. (A
+// variable for the same reason.)
+var maxSFZRegions = 100_000
+
+// ErrSFZTooBig is that an instrument is over one of these limits, for
+// errors.Is: the words are the error's own.
+var ErrSFZTooBig = errors.New("the instrument is too big")
+
+type tooBig struct{ error }
+
+func (tooBig) Is(err error) bool { return err == ErrSFZTooBig }
+
+// MaxSFZSet is how many regions the instruments of one set may have
+// together, each counted once, and one that is too big as the most there
+// may be in one.
+var MaxSFZSet = 4 * maxSFZRegions
+
+// SFZCost is what an instrument that was read counts towards MaxSFZSet:
+// z, or err where it could not be.
+func SFZCost(z *SFZ, err error) int {
+	switch {
+	case z != nil:
+		return len(z.regions) + z.skipped
+	case errors.Is(err, ErrSFZTooBig):
+		return maxSFZRegions
+	}
+	return 0
+}
+
+// ForgetSFZ lets the instrument loaded under id go.
+func ForgetSFZ(id int) {
+	sfzReg.Lock()
+	z := sfzReg.byID[id]
+	delete(sfzReg.byID, id)
+	delete(sfzReg.loaded, id)
+	sfzReg.Unlock()
+	if z != nil {
+		reg.Lock()
+		delete(reg.banks, z.bank)
+		reg.Unlock()
+	}
+}
 
 // sfzReader reads an instrument's text: its comments gone, its #define
 // names put in place and its #includes read in, in the order they come (a
@@ -154,7 +199,7 @@ var maxSFZMerge = 20 << 20
 type sfzReader struct {
 	root  string
 	defs  map[string]string
-	names []string // of defs, longest first; nil: to be made again
+	names []string // of defs, longest first
 	out   strings.Builder
 
 	files, read, looked int
@@ -172,20 +217,20 @@ func sfzText(path string) (string, error) {
 func (r *sfzReader) file(path string, depth int) error {
 	base := filepath.Base(path)
 	if depth > 8 {
-		return fmt.Errorf("%s: #include goes too deep", base)
+		return tooBig{fmt.Errorf("%s: #include goes too deep", base)}
 	}
 	if r.files++; r.files > maxSFZFiles {
-		return fmt.Errorf("%s: the instrument has more than %d #includes", base, maxSFZFiles)
+		return tooBig{fmt.Errorf("%s: the instrument has more than %d #includes", base, maxSFZFiles)}
 	}
 	b, err := readRegular(path, maxSFZFile)
 	if errors.Is(err, errTooBig) {
-		return fmt.Errorf("%s is too big to be an SFZ file", base)
+		return tooBig{fmt.Errorf("%s is too big to be an SFZ file", base)}
 	}
 	if err != nil {
 		return err
 	}
 	if r.read += len(b); r.read > maxSFZText {
-		return fmt.Errorf("%s: its text is too long once its #includes are in", base)
+		return tooBig{fmt.Errorf("%s: its text is too long once its #includes are in", base)}
 	}
 	for _, line := range strings.Split(strings.ReplaceAll(string(b), "\r", ""), "\n") {
 		if i := strings.Index(line, "//"); i >= 0 {
@@ -193,7 +238,11 @@ func (r *sfzReader) file(path string, depth int) error {
 		}
 		if m := sfzDefine.FindStringSubmatch(line); m != nil {
 			if _, had := r.defs[m[1]]; !had {
-				r.names = nil
+				if len(r.defs) == maxSFZDefs {
+					return fmt.Errorf("%s: %w", base, tooBig{errors.New("it has too many #define names")})
+				}
+				i, _ := slices.BinarySearchFunc(r.names, m[1], longestFirst)
+				r.names = slices.Insert(r.names, i, m[1])
 			}
 			r.defs[m[1]] = m[2]
 			continue
@@ -210,7 +259,7 @@ func (r *sfzReader) file(path string, depth int) error {
 			continue
 		}
 		if r.out.Len()+len(line) >= maxSFZText {
-			return fmt.Errorf("%s: its text is too long once its #includes are in", base)
+			return tooBig{fmt.Errorf("%s: its text is too long once its #includes are in", base)}
 		}
 		r.out.WriteString(line)
 		r.out.WriteByte('\n')
@@ -221,31 +270,28 @@ func (r *sfzReader) file(path string, depth int) error {
 // named is a line with its #define names put in place, the longest names
 // first, so $KEY does not eat the start of $KEYS.
 func (r *sfzReader) named(line string) (string, error) {
-	if r.names == nil {
-		for n := range r.defs {
-			r.names = append(r.names, n)
-		}
-		sort.Slice(r.names, func(a, b int) bool {
-			if len(r.names[a]) != len(r.names[b]) {
-				return len(r.names[a]) > len(r.names[b])
-			}
-			return r.names[a] < r.names[b]
-		})
-	}
 	for _, n := range r.names {
 		if r.looked += len(line) + 32; r.looked > maxSFZNames {
-			return "", errors.New("it has too many #define names")
+			return "", tooBig{errors.New("it has too many #define names")}
 		}
 		k := strings.Count(line, n)
 		if k == 0 {
 			continue
 		}
 		if len(line)+k*(len(r.defs[n])-len(n)) > maxSFZText {
-			return "", errors.New("a line is too long once its #define names are in")
+			return "", tooBig{errors.New("a line is too long once its #define names are in")}
 		}
 		line = strings.ReplaceAll(line, n, r.defs[n])
 	}
 	return line, nil
+}
+
+// longestFirst is the order names are put in place: $key before $k.
+func longestFirst(a, b string) int {
+	if len(a) != len(b) {
+		return len(b) - len(a)
+	}
+	return strings.Compare(a, b)
 }
 
 func readSFZ(path, bank string) (*SFZ, error) {
@@ -263,13 +309,14 @@ func readSFZ(path, bank string) (*SFZ, error) {
 	curName := ""
 	swDefault := ""
 	files := map[string]int{} // sample path -> its index in the bank (-1: not one)
-	merged := 0
+	merged, regions, tooMany := 0, 0, false
 	finish := func() {
 		if curName != "region" || cur == nil {
 			return
 		}
+		regions++
 		merged += 1 + len(levels["global"]) + len(levels["master"]) + len(levels["group"]) + len(cur)
-		if merged > maxSFZMerge {
+		if tooMany = regions > maxSFZRegions || merged > maxSFZMerge; tooMany {
 			return
 		}
 		op := map[string]string{}
@@ -312,7 +359,7 @@ func readSFZ(path, bank string) (*SFZ, error) {
 		z.regions = append(z.regions, r)
 	}
 	next := sfzTokens(text)
-	for t, after := next(), []int(nil); t != nil; t = after {
+	for t, after := next(), []int(nil); t != nil && !tooMany; t = after {
 		after = next()
 		if t[2] >= 0 { // a header
 			finish()
@@ -337,11 +384,19 @@ func readSFZ(path, bank string) (*SFZ, error) {
 		if after != nil {
 			end = after[0]
 		}
-		cur[strings.ToLower(text[t[4]:t[5]])] = strings.TrimSpace(text[t[1]:end])
+		k := strings.ToLower(text[t[4]:t[5]])
+		if curName != "control" && !sfzOpcodes[k] {
+			if _, _, ok := sfzCC(k); !ok {
+				continue // one that this player does not know
+			}
+		}
+		cur[k] = strings.TrimSpace(text[t[1]:end])
 	}
-	finish()
-	if merged > maxSFZMerge {
-		return nil, fmt.Errorf("%s has too many regions to play", filepath.Base(path))
+	if !tooMany {
+		finish()
+	}
+	if tooMany {
+		return nil, tooBig{fmt.Errorf("%s has too many regions to play", filepath.Base(path))}
 	}
 	if len(z.regions) == 0 {
 		if z.skipped > 0 {
@@ -427,6 +482,36 @@ func sfzNum(op map[string]string, k string, d float64) float64 {
 	return d
 }
 
+// sfzOpcodes are the opcodes sfzMakeRegion looks at, but for sfzCC's. The
+// others are not kept.
+var sfzOpcodes = func() map[string]bool {
+	m := map[string]bool{}
+	for _, k := range strings.Fields(`amp_veltrack ampeg_attack ampeg_release amplitude end
+		global_volume group_volume hikey hirand hivel key lokey loop_end loop_mode loop_start
+		loopend loopmode loopstart lorand lovel master_volume note_offset octave_offset offset
+		pan pitch pitch_keycenter pitch_keytrack sample seq_length seq_position sw_default
+		sw_last transpose trigger tune volume`) {
+		m[k] = true
+	}
+	return m
+}()
+
+// sfzCC reads an opcode that waits for a controller: locc64 (low) or hicc64.
+func sfzCC(k string) (low bool, cc int, ok bool) {
+	n, low := strings.CutPrefix(k, "locc")
+	if !low {
+		if n, ok = strings.CutPrefix(k, "hicc"); !ok {
+			return false, 0, false
+		}
+	}
+	end := 0
+	for end < len(n) && n[end] >= '0' && n[end] <= '9' {
+		end++
+	}
+	cc, err := strconv.Atoi(n[:end])
+	return low, cc, err == nil
+}
+
 // sfzMakeRegion turns a region's opcodes into what is played; ok is false
 // for one this player leaves out.
 func sfzMakeRegion(op, control map[string]string, swDefault *string) (sfzRegion, bool) {
@@ -441,18 +526,13 @@ func sfzMakeRegion(op, control map[string]string, swDefault *string) (sfzRegion,
 	// a region that waits for a controller (a held pedal, say) is left out:
 	// every controller is taken to be at rest, or where <control> puts it
 	for k, v := range op {
-		var cc int
-		if n, _ := fmt.Sscanf(k, "locc%d", &cc); n == 1 {
-			lo, _ := strconv.ParseFloat(v, 64)
-			if sfzNum(control, fmt.Sprintf("set_cc%d", cc), 0) < lo {
-				return r, false
-			}
+		low, cc, ok := sfzCC(k)
+		if !ok {
+			continue
 		}
-		if n, _ := fmt.Sscanf(k, "hicc%d", &cc); n == 1 {
-			hi, _ := strconv.ParseFloat(v, 64)
-			if sfzNum(control, fmt.Sprintf("set_cc%d", cc), 0) > hi {
-				return r, false
-			}
+		at, _ := strconv.ParseFloat(v, 64)
+		if is := sfzNum(control, "set_cc"+strconv.Itoa(cc), 0); low && is < at || !low && is > at {
+			return r, false
 		}
 	}
 	// key switches: only the articulation the instrument starts on

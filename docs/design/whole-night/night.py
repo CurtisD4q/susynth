@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
-"""night.py OUT MINUTES SET --bin SUSYNTH --home HOME [--change] [--every S] [--env K=V]...
+"""night.py OUT MINUTES SET --bin SUSYNTH --home HOME [--change] [--every S] [--fps 15|30|60] [--seed N] [--env K=V]...
 Plays SET in susynth's editor, in a terminal of our own, and each minute
 writes a line to OUT.csv. With --change it also plays as a person would,
-from a list made by a fixed seed; what it did goes to OUT.keys. HOME is a home
+from a list made by the seed; what it did goes to OUT.keys. --fps is the
+screen redraw rate of Settings. HOME is a home
 folder with both modules added: it is copied, and nothing in it is changed.
 It needs Linux and pyte (pip install pyte)."""
-import argparse,csv,fcntl,os,pty,random,re,select,shutil,signal,struct,sys,termios,time
+import argparse,csv,fcntl,json,os,pty,random,re,select,shutil,signal,struct,sys,termios,time
 import pyte
 A=argparse.ArgumentParser(); A.add_argument('out'); A.add_argument('minutes',type=float); A.add_argument('set')
 A.add_argument('--change',action='store_true'); A.add_argument('--every',type=float,default=4); A.add_argument('--step',type=float,default=60)
-A.add_argument('--bin',required=True); A.add_argument('--home',required=True); A.add_argument('--env',action='append',default=[])
+A.add_argument('--bin',required=True); A.add_argument('--home',required=True); A.add_argument('--fps',type=int); A.add_argument('--seed',type=int,default=20261225); A.add_argument('--env',action='append',default=[])
 a=A.parse_args(); a.bin=os.path.abspath(a.bin); out=os.path.abspath(a.out)
 home=out+'.home'; shutil.rmtree(home,ignore_errors=True); shutil.copytree(a.home,home,ignore=shutil.ignore_patterns('samples'))
+if a.fps:
+    cf=home+'/.config/susynth/config.json'; os.makedirs(os.path.dirname(cf),exist_ok=True)
+    c=json.load(open(cf)) if os.path.exists(cf) else {}
+    c['frame_hz']=a.fps; json.dump(c,open(cf,'w'))
 sets=home+'/sets'; os.makedirs(sets); work=sets+'/play.glicol'; shutil.copy(a.set,work)
 W,H=170,50
 scr=pyte.Screen(W,H); st=pyte.ByteStream(scr); tail=b''
@@ -22,20 +27,25 @@ if pid==0:
     for kv in a.env: k,v=kv.split('=',1); os.environ[k]=v
     os.execv(a.bin,[a.bin,'-no-recovery','-sink','none',work])
 fcntl.ioctl(fd,termios.TIOCSWINSZ,struct.pack('HHHH',H,W,0,0))
-gone=False
+gone=False; drawn=0
 def run(sec):
-    global gone
+    global gone,drawn
     end=time.time()+sec
     while not gone:
         left=end-time.time()
         if left<=0: break
         if select.select([fd],[],[],min(left,.05))[0]:
-            try: st.feed(os.read(fd,65536))
+            try: b=os.read(fd,65536); drawn+=b.count(b'\x1b[?2026h'); st.feed(b)
             except OSError: gone=True
 def key(b,sec=.15): 
     if not gone:
-        try: os.write(fd,b)
-        except OSError: return
+        end=time.time()+60
+        while b and time.time()<end and not gone: # read while writing: susynth may wait for its screen to be read
+            r,w_,_=select.select([fd],[fd],[],.05)
+            if r: run(0.001)
+            elif w_:
+                try: b=b[os.write(fd,b[:512]):]
+                except OSError: return
         run(sec)
 def rows(): return [r.rstrip() for r in scr.display]
 def kids(p):
@@ -65,17 +75,18 @@ def note():
         m=re.search(r'dropouts (\d+)|(\d+) dropouts',r)
         if m: drops=int(m[1] or m[2])
 t0=time.time(); csvf=open(out+'.csv','w'); w=csv.writer(csvf)
-w.writerow('minute rss_mb heap_mb gcs threads fds cpu_pct helper_n helper_rss_mb helper_threads helper_fds helper_cpu_pct dropouts changes'.split())
+w.writerow('minute rss_mb heap_mb gcs threads fds cpu_pct helper_n helper_rss_mb helper_threads helper_fds helper_cpu_pct dropouts changes drawn_a_second'.split())
 pt=t0; pc={}; n=0
+pd=0
 def sample():
-    global pt,pc
+    global pt,pc,pd
     note(); me=look(pid); now=time.time(); ks=[k for k in kids(pid)]; hs=[look(k) for k in ks]
     cpu={pid:me['cpu'],**{k:h['cpu'] for k,h in zip(ks,hs)}}; d=max(now-pt,.001)
     pct=lambda k:100*(cpu[k]-pc.get(k,0 if k!=pid else 0))/d
     g,hp=heap()
-    w.writerow([f'{(now-t0)/60:.2f}',f"{me['rss']:.1f}",hp,g,me['threads'],me['fds'],f'{pct(pid):.1f}',len(ks),f"{sum(h['rss'] for h in hs):.1f}",sum(h['threads'] for h in hs),sum(h['fds'] for h in hs),f"{sum(map(pct,ks)):.1f}",drops,n]); csvf.flush()
+    w.writerow([f'{(now-t0)/60:.2f}',f"{me['rss']:.1f}",hp,g,me['threads'],me['fds'],f'{pct(pid):.1f}',len(ks),f"{sum(h['rss'] for h in hs):.1f}",sum(h['threads'] for h in hs),sum(h['fds'] for h in hs),f"{sum(map(pct,ks)):.1f}",drops,n,f'{(drawn-pd)/d:.0f}']); pd=drawn; csvf.flush()
     pt,pc=now,cpu
-R=random.Random(20261225); keyf=open(out+'.keys','w')
+R=random.Random(a.seed); keyf=open(out+'.keys','w')
 other=['a','b','c']
 FX=['reverb mix 0.4','echo phase 0.25 mix 0.4','distortion mix 0.3','flanger mix 0.4','slicer phase 0.125 mix 0.5','bitcrusher bits 6 mix 0.4','krush mix 0.3','wobble phase 2 mix 0.5','ping_pong mix 0.3','tremolo mix 0.6','octaver mix 0.3','nosuchfx mix 0.5']
 for i,nme in enumerate(other):

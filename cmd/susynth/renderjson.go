@@ -66,5 +66,5 @@ func printRenderJSON(file string, secs, bpm float64, rep export.Report, plugs []
 		out.Tracks = append(out.Tracks, t)
 	}
 	b, _ := json.MarshalIndent(out, "", "  ")
-	fmt.Println(string(b))
+	fmt.Fprintln(jsonOut, string(b))
 }
