@@ -261,3 +261,49 @@ func TestAModuleOfEffects(t *testing.T) {
 		t.Error("a language with no helper is said to run a program")
 	}
 }
+
+// What a module is can be asked without reading its files, and says
+// nothing of whether they are right: that is List's and Read's to say.
+// What Take gives is the bytes it held to the sha256, whenever the file
+// was changed.
+func TestAModulesFilesAreReadWhenTheyAreUsed(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "modules")
+	m, err := Add(dir, write(t, filepath.Join(t.TempDir(), "taps"), taps(), tapsFiles), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := m.Take("reader")
+	if want, rerr := os.ReadFile(filepath.Join(m.Dir, m.Files["reader"].Name)); err != nil || rerr != nil || string(b) != string(want) {
+		t.Fatalf("Take gives %d bytes, %v", len(b), err)
+	}
+	if _, err := m.Take("samples"); err == nil {
+		t.Error("a file it does not name was taken")
+	}
+
+	path := filepath.Join(m.Dir, m.Files["reader"].Name)
+	if err := os.WriteFile(path, append(b, 'x'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := Named(dir); len(got) != 1 || got[0].Err != nil || got[0].Name != m.Name || got[0].Kind != m.Kind {
+		t.Errorf("by its manifest: %+v", got)
+	}
+	if got := List(dir); len(got) != 1 || got[0].Err == nil {
+		t.Errorf("a changed file is not found by List: %+v", got)
+	}
+	if b, err := m.Take("reader"); err == nil || !strings.Contains(err.Error(), "its sha256 differs") || b != nil {
+		t.Errorf("a changed file was taken: %d bytes, %v", len(b), err)
+	}
+	os.Remove(path)
+	if err := os.Symlink("/etc/passwd", path); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := m.Take("reader"); err == nil || b != nil {
+		t.Errorf("a link was followed: %d bytes, %v", len(b), err)
+	}
+	if err := os.WriteFile(filepath.Join(m.Dir, ManifestFile), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := Named(dir); len(got) != 1 || got[0].Err == nil {
+		t.Errorf("a manifest that is not JSON: %+v", got)
+	}
+}

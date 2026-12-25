@@ -9,8 +9,6 @@ import (
 	"bytes"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -100,22 +98,17 @@ func FromModules(dir func() string) *Modules { return &Modules{dir: dir} }
 
 func (m *Modules) open() {
 	m.once.Do(func() {
-		for _, f := range modules.List(m.dir()) {
-			file, has := f.Files[Role]
-			if !has {
+		for _, f := range modules.Named(m.dir()) {
+			if _, has := f.Files[Role]; !has {
 				continue
 			}
 			if f.Err != nil {
 				m.notes = append(m.notes, "the "+f.Name+" module: "+f.Err.Error())
 				continue
 			}
-			// read again as its samples are taken: the archive is the one
-			// its manifest names, where it gives a sha256
-			if _, err := modules.Read(f.Dir); err != nil {
-				m.notes = append(m.notes, "the "+f.Name+" module: "+err.Error())
-				continue
-			}
-			b, err := os.ReadFile(filepath.Join(f.Dir, file.Name))
+			// the archive read is the bytes held to its sha256, where its
+			// manifest gives one; the module's other files are not used here
+			b, err := f.Take(Role)
 			if err == nil {
 				var a *Archive
 				if a, err = Read(b); err == nil {
