@@ -11,6 +11,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/link"
 	"github.com/CurtisD4q/susynth/internal/midi"
+	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/osc"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
@@ -110,6 +111,7 @@ func (a *App) applyPlugins() {
 	}
 	seq := a.seq
 	s, err := plughost.Open(plughost.SessionConfig{Env: env, Rate: engine.SampleRate, MaxFrames: 4096,
+		Effects: func() []string { return modules.EffectNames(engine.EffectNames()) },
 		Log: func(text string, warn bool) {
 			if seq != nil {
 				seq.Say(text, warn)

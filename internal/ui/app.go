@@ -175,7 +175,8 @@ type App struct {
 	status    string    // the message row; it does not expire
 	statusErr bool
 	statusAt  time.Time
-	editN     int // how many times the code has been changed: what poll draws for
+	warned    string // what the last run said could not be done (warnRow)
+	editN     int    // how many times the code has been changed: what poll draws for
 
 	prompt   *prompt
 	awaiting string // "mute", "solo" or "stop" while a track number is expected; "view" while a page's number is (Alt+v)
@@ -983,6 +984,8 @@ func (a *App) pollSeq() {
 		a.say("the recording stopped: "+err.Error()+" — what was recorded until then is in "+a.recFile, true)
 	}
 	sawErr := false
+	fresh := time.Since(a.statusAt) < 2*time.Second && !a.statusErr // what the person just did is on the message row
+	var warned []string                                             // what this batch says could not be done, though the set plays
 	for _, n := range a.seq.Notes() {
 		switch n.Kind {
 		case "err":
@@ -995,7 +998,14 @@ func (a *App) pollSeq() {
 			a.addLog("err", e.String(), n.Line)
 			sawErr = true
 		case "log":
-			a.addLog("log", n.Text, 0)
+			if !n.Warn {
+				a.addLog("log", n.Text, 0)
+				continue
+			}
+			n.Line, n.Text = a.placed(n.Line, n.Text)
+			text := codeErr{Line: n.Line - 1, Text: n.Text}.String()
+			a.log = append(a.log, logLine{At: time.Now(), Kind: "log", Text: text, Line: n.Line})
+			warned = append(warned, text)
 		case "hint": // the code does something not as it may seem
 			n.Line, n.Text = a.placed(n.Line, n.Text)
 			a.addLog("log", n.Text, n.Line)
@@ -1037,6 +1047,9 @@ func (a *App) pollSeq() {
 			a.addLog("info", msg, 0)
 		}
 	}
+	if !sawErr {
+		a.warnRow(warned, fresh)
+	}
 	if sawErr {
 		// an error in the same batch stays on the message row
 		for i := len(a.log) - 1; i >= 0; i-- {
@@ -1045,6 +1058,28 @@ func (a *App) pollSeq() {
 				break
 			}
 		}
+	}
+}
+
+// warnRow shows on the message row what a run says could not be done, the
+// first of it: the set plays, and the log has it all. What was said of the
+// last run too does not cover what the person has just done (a value
+// nudged runs the code each time).
+func (a *App) warnRow(texts []string, fresh bool) {
+	if len(texts) == 0 {
+		return
+	}
+	said, text := a.warned == texts[0], texts[0]
+	a.warned = texts[0]
+	if said && fresh {
+		return
+	}
+	if more := len(texts) - 1; more > 0 {
+		text += fmt.Sprintf(" (and %d more: Alt+l shows the log)", more)
+	}
+	a.status, a.statusErr, a.statusAt = text, false, time.Now()
+	if a.inMint {
+		mint.ToastWarn(text)
 	}
 }
 
