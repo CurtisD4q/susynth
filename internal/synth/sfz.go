@@ -1,6 +1,7 @@
 package synth
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -134,64 +135,122 @@ var (
 	sfzInclude = regexp.MustCompile(`#include\s+"([^"]+)"`)
 )
 
-// sfzText reads a file with its comments gone, its #define names put in
-// place and its #includes read in, in the order they come: a name may be
-// given a new value between one #include and the next.
-func sfzText(path, root string, defs map[string]string, depth int) (string, error) {
+// What reading one instrument may take: far more than any instrument is,
+// so that a file that is not one is an error and not a long wait.
+const (
+	maxSFZFile  = 16 << 20 // bytes of one file
+	maxSFZText  = 64 << 20 // bytes read in all, and bytes of the whole text
+	maxSFZFiles = 20000    // files read in, a file read twice counting twice
+	maxSFZNames = 4 << 30  // bytes looked through for #define names
+)
+
+// maxSFZMerge is how many opcodes may be given to regions, a group's to
+// each of its own (a variable so a test can make it small).
+var maxSFZMerge = 20 << 20
+
+// sfzReader reads an instrument's text: its comments gone, its #define
+// names put in place and its #includes read in, in the order they come (a
+// name may be given a new value between one #include and the next).
+type sfzReader struct {
+	root  string
+	defs  map[string]string
+	names []string // of defs, longest first; nil: to be made again
+	out   strings.Builder
+
+	files, read, looked int
+}
+
+// sfzText is the whole text of the instrument in a file.
+func sfzText(path string) (string, error) {
+	r := &sfzReader{root: filepath.Dir(path), defs: map[string]string{}}
+	if err := r.file(path, 0); err != nil {
+		return "", err
+	}
+	return r.out.String(), nil
+}
+
+func (r *sfzReader) file(path string, depth int) error {
+	base := filepath.Base(path)
 	if depth > 8 {
-		return "", fmt.Errorf("%s: #include goes too deep", filepath.Base(path))
+		return fmt.Errorf("%s: #include goes too deep", base)
 	}
-	fi, err := os.Stat(path)
+	if r.files++; r.files > maxSFZFiles {
+		return fmt.Errorf("%s: the instrument has more than %d #includes", base, maxSFZFiles)
+	}
+	b, err := readRegular(path, maxSFZFile)
+	if errors.Is(err, errTooBig) {
+		return fmt.Errorf("%s is too big to be an SFZ file", base)
+	}
 	if err != nil {
-		return "", err
+		return err
 	}
-	if fi.Size() > 16<<20 {
-		return "", fmt.Errorf("%s is too big to be an SFZ file", filepath.Base(path))
+	if r.read += len(b); r.read > maxSFZText {
+		return fmt.Errorf("%s: its text is too long once its #includes are in", base)
 	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return "", err
-	}
-	var out strings.Builder
 	for _, line := range strings.Split(strings.ReplaceAll(string(b), "\r", ""), "\n") {
 		if i := strings.Index(line, "//"); i >= 0 {
 			line = line[:i]
 		}
 		if m := sfzDefine.FindStringSubmatch(line); m != nil {
-			defs[m[1]] = m[2]
+			if _, had := r.defs[m[1]]; !had {
+				r.names = nil
+			}
+			r.defs[m[1]] = m[2]
 			continue
 		}
 		if strings.Contains(line, "$") {
-			// longest names first, so $KEY does not eat the start of $KEYS
-			names := make([]string, 0, len(defs))
-			for n := range defs {
-				names = append(names, n)
-			}
-			sort.Slice(names, func(a, b int) bool { return len(names[a]) > len(names[b]) })
-			for _, n := range names {
-				line = strings.ReplaceAll(line, n, defs[n])
+			if line, err = r.named(line); err != nil {
+				return fmt.Errorf("%s: %w", base, err)
 			}
 		}
 		if m := sfzInclude.FindStringSubmatch(line); m != nil {
-			inc, err := sfzText(filepath.Join(root, strings.ReplaceAll(m[1], `\`, "/")), root, defs, depth+1)
-			if err != nil {
-				return "", err
+			if err := r.file(filepath.Join(r.root, strings.ReplaceAll(m[1], `\`, "/")), depth+1); err != nil {
+				return err
 			}
-			out.WriteString(inc)
 			continue
 		}
-		out.WriteString(line)
-		out.WriteByte('\n')
-		if out.Len() > 64<<20 {
-			return "", fmt.Errorf("%s: its text is too long once its #includes are in", filepath.Base(path))
+		if r.out.Len()+len(line) >= maxSFZText {
+			return fmt.Errorf("%s: its text is too long once its #includes are in", base)
 		}
+		r.out.WriteString(line)
+		r.out.WriteByte('\n')
 	}
-	return out.String(), nil
+	return nil
+}
+
+// named is a line with its #define names put in place, the longest names
+// first, so $KEY does not eat the start of $KEYS.
+func (r *sfzReader) named(line string) (string, error) {
+	if r.names == nil {
+		for n := range r.defs {
+			r.names = append(r.names, n)
+		}
+		sort.Slice(r.names, func(a, b int) bool {
+			if len(r.names[a]) != len(r.names[b]) {
+				return len(r.names[a]) > len(r.names[b])
+			}
+			return r.names[a] < r.names[b]
+		})
+	}
+	for _, n := range r.names {
+		if r.looked += len(line) + 32; r.looked > maxSFZNames {
+			return "", errors.New("it has too many #define names")
+		}
+		k := strings.Count(line, n)
+		if k == 0 {
+			continue
+		}
+		if len(line)+k*(len(r.defs[n])-len(n)) > maxSFZText {
+			return "", errors.New("a line is too long once its #define names are in")
+		}
+		line = strings.ReplaceAll(line, n, r.defs[n])
+	}
+	return line, nil
 }
 
 func readSFZ(path, bank string) (*SFZ, error) {
 	root := filepath.Dir(path)
-	text, err := sfzText(path, root, map[string]string{}, 0)
+	text, err := sfzText(path)
 	if err != nil {
 		return nil, err
 	}
@@ -203,9 +262,14 @@ func readSFZ(path, bank string) (*SFZ, error) {
 	var cur map[string]string
 	curName := ""
 	swDefault := ""
-	files := map[string]int{} // sample path -> its index in the bank
+	files := map[string]int{} // sample path -> its index in the bank (-1: not one)
+	merged := 0
 	finish := func() {
 		if curName != "region" || cur == nil {
+			return
+		}
+		merged += 1 + len(levels["global"]) + len(levels["master"]) + len(levels["group"]) + len(cur)
+		if merged > maxSFZMerge {
 			return
 		}
 		op := map[string]string{}
@@ -230,12 +294,9 @@ func readSFZ(path, bank string) (*SFZ, error) {
 				z.skipped++
 				return
 			}
-			rate, frames, err := audioHeader(full)
-			if err != nil || !isSoundFile(strings.ToLower(full)) {
-				z.skipped++
-				return
-			}
-			if fi, err := os.Stat(full); err != nil || fi.Size() > maxSampleFile {
+			rate, frames, ok := sfzSample(full)
+			if !ok {
+				files[full] = -1
 				z.skipped++
 				return
 			}
@@ -243,11 +304,16 @@ func readSFZ(path, bank string) (*SFZ, error) {
 			files[full] = idx
 			b.Samples = append(b.Samples, &Sample{Name: filepath.Base(full), path: full, fileRate: rate, frames: frames})
 		}
+		if idx < 0 {
+			z.skipped++
+			return
+		}
 		r.index, r.frames = idx, b.Samples[idx].frames
 		z.regions = append(z.regions, r)
 	}
-	toks := sfzToken.FindAllStringSubmatchIndex(text, -1)
-	for i, t := range toks {
+	next := sfzTokens(text)
+	for t, after := next(), []int(nil); t != nil; t = after {
+		after = next()
 		if t[2] >= 0 { // a header
 			finish()
 			curName = strings.ToLower(text[t[2]:t[3]])
@@ -268,12 +334,15 @@ func readSFZ(path, bank string) (*SFZ, error) {
 			continue
 		}
 		end := len(text)
-		if i+1 < len(toks) {
-			end = toks[i+1][0]
+		if after != nil {
+			end = after[0]
 		}
 		cur[strings.ToLower(text[t[4]:t[5]])] = strings.TrimSpace(text[t[1]:end])
 	}
 	finish()
+	if merged > maxSFZMerge {
+		return nil, fmt.Errorf("%s has too many regions to play", filepath.Base(path))
+	}
 	if len(z.regions) == 0 {
 		if z.skipped > 0 {
 			return nil, fmt.Errorf("%s: none of its %d samples could be found or played (they are looked for beside the file)", filepath.Base(path), z.skipped)
@@ -287,6 +356,39 @@ func readSFZ(path, bank string) (*SFZ, error) {
 	reg.banks[bank] = b
 	reg.Unlock()
 	return z, nil
+}
+
+// sfzTokens gives the headers and opcodes of a text one after another, as
+// sfzToken's places in it, and nil after the last.
+func sfzTokens(text string) func() []int {
+	at := 0
+	return func() []int {
+		m := sfzToken.FindStringSubmatchIndex(text[at:])
+		if m == nil {
+			at = len(text)
+			return nil
+		}
+		for i := range m {
+			if m[i] >= 0 {
+				m[i] += at
+			}
+		}
+		at = m[1]
+		return m
+	}
+}
+
+// sfzSample reads the header of a region's sample; ok is false for one
+// that is not there, or that susynth does not load.
+func sfzSample(path string) (rate int, frames int64, ok bool) {
+	if !isSoundFile(strings.ToLower(path)) {
+		return 0, 0, false
+	}
+	if fi, err := os.Stat(path); err != nil || !fi.Mode().IsRegular() || fi.Size() > maxSampleFile {
+		return 0, 0, false
+	}
+	rate, frames, err := audioHeader(path)
+	return rate, frames, err == nil
 }
 
 // sfzKey reads a key: a number, or a note name (c4 is 60).

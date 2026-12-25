@@ -156,7 +156,7 @@ func LoadSamples(dir string) (banks, files int, err error) {
 	// first played, so a big library costs nothing until it is used.
 	load := func(bank, path string) {
 		info, e := os.Stat(path)
-		if e != nil || info.IsDir() {
+		if e != nil || !info.Mode().IsRegular() {
 			return
 		}
 		if info.Size() > maxSampleFile {
