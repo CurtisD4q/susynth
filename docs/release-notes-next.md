@@ -23,7 +23,7 @@ This is what has changed since 1.5.2. The last section lists what could not be c
 3. **The effects are a second module**, which you add if your sets use them.
 4. **The licence is now Apache 2.0.** It was MIT.
 5. **No set sounds different.** Every set that played before plays the same, sample for
-   sample, once the modules are added.
+   sample, once the modules are added. Two faults in playing live are mended (section 7).
 
 Most of the other changes are inside the program and are not seen: it has been taken apart
 so that a language, its effects and its samples can each be added and taken away.
@@ -210,21 +210,31 @@ Each module has its own licence:
   and began again, so that five hours looked like 51 minutes. ffmpeg now reads all of it; a program
   that goes strictly by the header reads the first 4 hours 8 minutes. The sound was always all in
   the file.
-- **A module can be taken away while a set plays.** The sound goes on.
+- **A module can be replaced or taken away while a set plays.** The sound goes on, and susynth says
+  that the old one plays until you close it.
+- **What was compiled for a module you have replaced or removed is deleted** from the cache, and a
+  damaged file there is made again.
 - **A module that is being replaced is not lost if that goes wrong**: on a full disk, by Ctrl+C or
   if susynth is killed. The one you had stays, or is put back at the next start.
 - **Two susynths can be open at once without undoing each other's work.** Before, two recordings
   begun in the same second were written into one file; the second `^S` of a set threw away the mix
-  the first had saved; and closing one put back the settings changed in the other.
+  the first had saved; and closing one put back the settings changed in the other. The same instrument
+  or sample pack can be installed from both: one waits for the other, where files could be missing.
+- **Settings says why OSC in is off** when another program has its port.
 - **A misspelt effect is told of.** `// keys through revrb` passed `check` with a plain "ok". It is
   now a warning, with the nearest name (did you mean `reverb`?), in `check`, `render` and the
   editor. The editor also shows on the message row what a run warns of; before, only the log did.
 - **Other mistakes in comment lines are told of too**, as warnings: an option an effect does not
   have, a time signature that is not one, `// NAME pan`, a misspelt scale, and a move to a mix that
   was never kept. The sets play as before. A warning from `render` says its line.
-- **A set that is mixed out keeps its level.** Its `gain` lines and its section's level were lost as
-  the next set came in, which could make it far louder at once, and chains its section left out
-  began to play. If the next set has a mistake in it, the one playing is left as it was.
+- **A set that is mixed out keeps playing as it did:** at its level, in its section's key, its notes
+  as loud and as long as they were, and from where it was in its chords. As the next set came in it
+  could get far louder at once, fall back to the pitch it is written in, and bring in chains its
+  section left out. A mix always comes in on a bar line. If the next set has a mistake in it, the one
+  playing is left as it was. Two things are left: a loop written longer than a bar (`speed 0.5`)
+  begins again from its top as its set is mixed out, and a set that uses `mix ~t..` cannot be mixed out.
+- **A chain added while a set plays has the levels and lengths (`vel`, `len`) the set gives it.**
+  Before, it played every note at full level until the set was started again.
 - **What you type at a question is always seen.** In a narrow terminal, or one as wide as 150, the
   questions for swing, exporting and a few more hid it.
 - **Why a file could not be saved can be read.** The reason was often pushed off the end of the
@@ -259,7 +269,9 @@ notice:
 ## 7. What has not changed
 
 - The sound of every set: the 76 sounds susynth's tests hold are the same, with Glicol, its
-  samples and the effects all coming from the modules.
+  samples and the effects all coming from the modules. Two things sound different as you play live,
+  each a fault that is mended: a set that is mixed out, and a chain that you add to a set while it
+  plays (section 6).
 - The Glicol language, the `.glicol` ending, and every comment line a set can hold.
 - The editor, its panes and its keys.
 - Your own samples, presets and sets, and where they are kept once the folder is renamed.
