@@ -29,6 +29,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/fxhost"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 	"github.com/CurtisD4q/susynth/internal/modsamples"
 	"github.com/CurtisD4q/susynth/internal/modtest"
 	"github.com/CurtisD4q/susynth/internal/synth"
@@ -69,7 +70,8 @@ func Helper() (path, dir string, err error) {
 	return path, dir, nil
 }
 
-// Main runs a package's tests with the Sonic Pi module's effects added to
+// Main runs a package's tests with the Glicol module as the language
+// (internal/glicoltest) and with the Sonic Pi module's effects added to
 // the engine's, as they are in a susynth that has the module. It is the
 // whole of a TestMain:
 //
@@ -81,6 +83,7 @@ func Main(m *testing.M) {
 // Run is Main for a TestMain that has more to do: it gives what m.Run
 // gave, to exit with.
 func Run(m *testing.M) int {
+	glicoltest.Use()
 	if !fxhost.Supported() {
 		fmt.Fprintln(os.Stderr, "fxtest: this system cannot run an effects helper, and the tests that need effects are not run")
 		return 0

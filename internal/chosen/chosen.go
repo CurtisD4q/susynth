@@ -74,6 +74,9 @@ func choose() {
 		var r runner.Runner
 		var err error
 		if in {
+			if Start == 0 { // for tests: see Start
+				Start = 10 * time.Minute
+			}
 			r, err = FromFolder(folder, paths.CacheDir())
 		} else {
 			r, err = FromModule(modules.Dir(), paths.CacheDir())
