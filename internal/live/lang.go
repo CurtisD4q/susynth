@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
-	"github.com/CurtisD4q/susynth/internal/glicolrun"
 	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -18,10 +17,6 @@ import (
 // (internal/chosen), which is the Glicol compiled in unless the switch
 // there says the added Glicol module.
 var run runner.Runner = chosen.Runner()
-
-// engineOf is that language's engine from files that are not the
-// program's own: a module's engine file, given by the version it plays.
-var engineOf = glicolrun.EngineFrom
 
 // builtIn is that language's reader. What a set says that the song model
 // knows (its song, its plug-ins, its moves, its takes) is asked of the

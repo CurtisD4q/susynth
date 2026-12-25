@@ -161,9 +161,9 @@ Two things left the program for licence reasons as well as for the modules:
 - **`docs/modules.md`**: a guide to making a module.
 - **`kit/`**: the packages a language in a repository of its own is built with. They are
   public, and can still change.
-- **`SUSYNTH_ENGINE=module`** in the environment has susynth play Glicol from the Glicol
-  module's engine file in place of the engine built in. Without it the engine built in
-  plays. It is there for trying; the Glicol module published today holds no engine file.
+- **`SUSYNTH_GLICOL=module`** in the environment has the added Glicol module do everything
+  in place of the Glicol built in: it reads the sets and plays them. Without it the Glicol
+  built in does. It needs the Glicol module 0.4.0 or newer.
 
 ## 7. What has not changed
 
@@ -184,8 +184,8 @@ Two things left the program for licence reasons as well as for the modules:
   looks for a helper for the computer it is on.
 - **The one-command install** was not run. What it would look for is read from
   `install.sh`, and what the releases hold from their lists of files.
-- **`SUSYNTH_ENGINE=module`** was not run for these notes; pull request #74 says all 76
-  sounds are the same from the module's engine files.
+- **`SUSYNTH_GLICOL=module`** was not run for these notes; pull request #114 says all 76
+  sounds are the same from the module.
 - **Nothing was listened to.** The check of the two modules was run in a clean Ubuntu
   24.04 container with no sound device: susynth was built, both modules were added, and
   sets were checked and rendered to files.
