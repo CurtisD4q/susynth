@@ -26,6 +26,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
@@ -153,12 +154,7 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 	if o.Answer <= 0 {
 		o.Answer = 10 * time.Second
 	}
-	cfg := wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(maxPages)
-	if o.CacheDir != "" {
-		if cache, err := wazero.NewCompilationCacheWithDir(o.CacheDir); err == nil {
-			cfg = cfg.WithCompilationCache(cache)
-		}
-	}
+	cfg := wasmcache.With(wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(maxPages), o.CacheDir)
 	rt := wazero.NewRuntimeWithConfig(ctx, cfg)
 	r := &Reader{name: m.Name, wait: o.Answer, rt: rt}
 	start, cancel := context.WithTimeout(ctx, o.Start)
@@ -183,6 +179,11 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 	mc := wazero.NewModuleConfig().WithName(m.Name).WithStartFunctions("_initialize").WithSysNanotime().WithSysWalltime()
 	r.mod, err = rt.InstantiateWithConfig(start, wasm, mc)
 	if err != nil {
+		if o.CacheDir != "" && start.Err() == nil && wasmcache.Failed(err) {
+			rt.Close(context.Background())
+			o.CacheDir = "" // no room to keep it, say: it is read with all the same
+			return OpenRole(ctx, m, role, o)
+		}
 		return fail(err)
 	}
 	if r.mod.ExportedFunction("_initialize") == nil {
