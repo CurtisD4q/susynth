@@ -67,7 +67,9 @@ func (m *Modules) Notes() []string {
 func (m *Modules) open() fx.Source {
 	m.once.Do(func() {
 		var sources []fx.Source
-		for _, f := range modules.List(m.dir()) {
+		// by their manifests first: a language's files are large, and
+		// need not be read to see that it brings no effects
+		for _, f := range modules.Named(m.dir()) {
 			if f.Kind != modules.KindEffects {
 				continue
 			}
@@ -80,8 +82,8 @@ func (m *Modules) open() fx.Source {
 				m.fail("the " + f.Name + " module has no effects program for this kind of computer (" + runtime.GOOS + " " + runtime.GOARCH + ")")
 				continue
 			}
-			// the module is read again as its helper is started: the
-			// program run is the one its manifest names
+			// the module's files are read and held to their sha256 as its
+			// helper is started: the program run is the one its manifest names
 			if _, err := modules.Read(f.Dir); err != nil {
 				m.fail("the " + f.Name + " module: " + err.Error())
 				continue
