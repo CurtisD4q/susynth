@@ -11,6 +11,7 @@
 #
 #	scripts/race-part.sh list	prints each package and how many parts run it
 set -eu
+modules='^TestTheSoundOfEverySetIsTheSameFromTheModule'
 plans='^(TestAnyPlanIsHeardAsPlanned|TestTheExamplePlansAreHeardAsPlanned)$'
 named="./internal/live/corpus ./internal/live ./internal/modhost ./internal/ui ./cmd/susynth"
 
@@ -21,7 +22,8 @@ rest() { # shellcheck disable=SC2086
 race() { go test -timeout 20m -race "$@"; }
 
 case "${1:-}" in
-corpus) race ./internal/live/corpus ;;
+corpus) race -skip "$modules" ./internal/live/corpus ;;
+corpus-modules) race -run "$modules" ./internal/live/corpus ;;
 live) race -skip "$plans" ./internal/live ;;
 live-plans) race -run "$plans" ./internal/live ;;
 modhost) race ./internal/modhost ;;
@@ -31,7 +33,7 @@ rest) # shellcheck disable=SC2046
 list) # shellcheck disable=SC2086
 	{ go list $named; rest; } | sort | uniq -c ;;
 *)
-	echo "race-part.sh: which part? corpus, live, live-plans, modhost, editor or rest" >&2
+	echo "race-part.sh: which part? corpus, corpus-modules, live, live-plans, modhost, editor or rest" >&2
 	exit 2
 	;;
 esac

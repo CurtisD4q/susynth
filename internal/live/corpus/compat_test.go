@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 	"github.com/CurtisD4q/susynth/internal/live"
 )
 
@@ -124,7 +124,7 @@ func TestTheTemplateSetsPlay(t *testing.T) {
 		if l < 0.3 || r < 0.3 || over > float64(len(out))/2000 {
 			t.Errorf("%s: left %.2f right %.2f, %v samples at full scale", name, l, r, over)
 		}
-		if _, ok := glicol.BPM(code); !ok {
+		if glicoltest.Set(code).Tempo == 0 {
 			t.Errorf("%s names no tempo", name)
 		}
 	}

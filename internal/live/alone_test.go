@@ -6,10 +6,11 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
-// One chain run alone (glicol.Alone) is the only one that changes: the
+// One chain run alone (lang.PartMover's Alone) is the only one that changes: the
 // others play on as they were, though the editor has them otherwise. From
 // silence, it is the only one that plays.
 func TestOneChainRunAloneIsTheOnlyOneThatChanges(t *testing.T) {
@@ -26,7 +27,11 @@ func TestOneChainRunAloneIsTheOnlyOneThatChanges(t *testing.T) {
 	if p := peak(play(s, 1)[engine.SampleRate:]); math.Abs(p-0.2) > 0.02 {
 		t.Fatalf("both as written: peak %v, want 0.2", p)
 	}
-	code, _, ok := glicol.Alone(now, before, "a")
+	mover, ok := lang.As[lang.PartMover](glicoltest.Lang())
+	if !ok {
+		t.Fatal("Glicol moves no parts")
+	}
+	code, _, ok := mover.Alone(now, before, "a")
 	if !ok {
 		t.Fatal("a cannot be run alone")
 	}
@@ -45,7 +50,7 @@ func TestOneChainRunAloneIsTheOnlyOneThatChanges(t *testing.T) {
 	}
 
 	// then b alone, which has more lines now than it had
-	code, _, _ = glicol.Alone(now, code, "b")
+	code, _, _ = mover.Alone(now, code, "b")
 	s.Run(code, 3)
 	if p := peak(play(s, 1)[engine.SampleRate:]); math.Abs(p-0.6) > 0.04 {
 		t.Errorf("then b alone: peak %v, want 0.6", p)
@@ -54,7 +59,7 @@ func TestOneChainRunAloneIsTheOnlyOneThatChanges(t *testing.T) {
 	// from silence
 	s.Stop(true)
 	play(s, 0.5)
-	code, _, _ = glicol.Alone(now, "", "c")
+	code, _, _ = mover.Alone(now, "", "c")
 	s.Run(code, 4)
 	out = play(s, 1)
 	if p := peak(out[engine.SampleRate:]); math.Abs(p-0.3) > 0.02 {

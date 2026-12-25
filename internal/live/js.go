@@ -24,7 +24,7 @@ func withJS(code string) (string, []Note, runner.Places, []runner.Want) {
 	var notes []Note
 	for _, n := range said {
 		text := n.Text
-		if n.Warn {
+		if n.Warn && n.Line > 0 {
 			text = fmt.Sprintf("line %d: %s", n.Line, n.Text)
 		}
 		notes = append(notes, Note{Kind: "log", Warn: n.Warn, Text: text})

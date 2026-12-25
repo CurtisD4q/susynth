@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
 )
 
 type toneIn struct{ n int }
@@ -85,7 +85,7 @@ func TestFitASample(t *testing.T) {
 // A bounce records a chain's own sound, with no input: once it is whole
 // the sample plays it, and the chain it came from can be muted or gone.
 func TestBounceAChainToASample(t *testing.T) {
-	if ms := glicol.Mistakes("// record \\riff 2 beats from nothing\na: sin 440\n"); len(ms) != 1 || !strings.Contains(ms[0].Text, "no chain called nothing") {
+	if ms := glicoltest.Mistakes("// record \\riff 2 beats from nothing\na: sin 440\n"); len(ms) != 1 || !strings.Contains(ms[0].Text, "no chain called nothing") {
 		t.Errorf("a bounce of a chain that is not there: %+v", ms)
 	}
 	e := engine.New() // no input is connected
@@ -94,7 +94,7 @@ func TestBounceAChainToASample(t *testing.T) {
 	<-s.Ready()
 	s.SetChangeOn(OnNow)
 	code := "// bpm 120\n// record \\riff 2 beats from lead\nlead: seq 60 64 67 72 >> sawsynth 0.01 0.2 >> mul 0.3\nplay: seq 60 _ _ _ >> sp \\riff >> mul 1\n"
-	if tk := glicol.Takes(code); len(tk) != 1 || tk[0].From != "lead" || tk[0].Beats != 2 {
+	if tk := glicoltest.Set(code).Takes; len(tk) != 1 || tk[0].From != "lead" || tk[0].Beats != 2 {
 		t.Fatalf("read: %+v", tk)
 	}
 	s.Run(code, 1)
@@ -184,7 +184,7 @@ func TestRetimeAndSliceABounce(t *testing.T) {
 		"// fit \\guitar 2 beats to 8ths at 50%": "",
 		"// a plays slices of \\guitar":          "",
 	} {
-		ms := glicol.Mistakes(line + "\na: seq 60 >> sp \\guitar")
+		ms := glicoltest.Mistakes(line + "\na: seq 60 >> sp \\guitar")
 		if (want == "") != (len(ms) == 0) || want != "" && !strings.Contains(ms[0].Text, want) {
 			t.Errorf("%s: %+v", line, ms)
 		}

@@ -3,7 +3,8 @@ package live
 import (
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/glicol"
+	"github.com/CurtisD4q/susynth/internal/glicoltest"
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/music"
 )
 
@@ -17,6 +18,10 @@ func TestChordsAndScalesPlay(t *testing.T) {
 	if raceOn {
 		texts = []string{"Am F C G", "D dorian"} // chords and a scale: the rest run without the race detector
 	}
+	writes, ok := lang.As[lang.NoteWriter](glicoltest.Lang())
+	if !ok {
+		t.Fatal("Glicol writes no notes")
+	}
 	for _, text := range texts {
 		what, err := music.Parse(text)
 		if err != nil {
@@ -24,13 +29,13 @@ func TestChordsAndScalesPlay(t *testing.T) {
 		}
 		var code string
 		if what.Scale != nil {
-			code = glicol.ScaleCode("scale", text, what.Scale.Notes)
+			code = writes.ScaleCode("scale", text, what.Scale.Notes)
 		} else {
 			var chords [][]int
 			for _, c := range what.Chords {
 				chords = append(chords, c.Notes)
 			}
-			code = glicol.ChordsCode("chords", text, chords)
+			code = writes.ChordsCode("chords", text, chords)
 		}
 		out, notes, _ := render(t, code, 4)
 		for _, n := range notes {
