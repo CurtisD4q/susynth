@@ -5,8 +5,7 @@
 // Link session, the song's sections, takes, moves and plug-ins. Its
 // engines are Players it starts from here (internal/runner's Pool and
 // Trial). The file is whoever starts it's to give (EngineFrom): the added
-// module's (internal/chosen), or, for the Glicol compiled in, the one the
-// program carries (internal/builtinglicol). What Glicol's reader has to
+// module's (internal/chosen). What Glicol's reader has to
 // say of it, its version, its comments and its drums, is asked of the
 // reader that goes with the file, once, as the engine is made.
 package glicolrun

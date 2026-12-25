@@ -2,8 +2,6 @@ package glicolrun
 
 import (
 	"os"
-	"os/exec"
-	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -289,20 +287,5 @@ func TestFixedIsReadAsTheReaderReadsIt(t *testing.T) {
 	}
 	if sets < 60 {
 		t.Errorf("%d sets", sets)
-	}
-}
-
-// What runs an engine file needs nothing of the Glicol compiled in: it
-// plays a module's engine with none of it there.
-func TestTheEngineIsRunWithoutTheReader(t *testing.T) {
-	out, err := exec.Command("go", "list", "-deps", ".").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range strings.Fields(string(out)) {
-		switch path.Base(p) {
-		case "glicol", "glicoljs", "builtinglicol", "glicolmodule":
-			t.Errorf("internal/glicolrun comes with %s", p)
-		}
 	}
 }

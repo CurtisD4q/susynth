@@ -118,7 +118,7 @@ type Seq struct {
 	trialMu sync.Mutex
 	trial   *runner.Trial
 	// runner is the language as this Seq plays it: run, with the engine
-	// that makes its sound (the one compiled in, or a module's).
+	// that makes its sound (its own, or another a test gives).
 	runner runner.Runner
 
 	// version is the Glicol that plays (glicol.Versions): a set can ask
@@ -1306,7 +1306,7 @@ func RenderNotes(eng *engine.Engine, cacheDir, code string, seconds float64, wri
 }
 
 // RenderNotesWith is RenderNotes with the set played by another engine
-// of the language than the one compiled in (NewWith).
+// of the language than its own (NewWith).
 func RenderNotesWith(plays lang.Engine, eng *engine.Engine, cacheDir, code string, seconds float64, write func([]float32) error, record func(int64, []engine.ChainNote)) ([]Note, error) {
 	return renderNotes(NewWith(eng, cacheDir, plays), code, seconds, write, record)
 }
