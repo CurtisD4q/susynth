@@ -53,8 +53,8 @@ The commands, file by file:
 | --- | ---: | --- |
 | `cmd/susynth/main.go` | 33 | the usage text and each flag's help, printed with no set given, so there is no language to ask; and `*.glicol` where check looks in a folder, which decides what the program does |
 | `cmd/susynth/mcp.go` | 16 | what the tools say of themselves to an agent, and `.glicol` in the names of files: no set is given |
-| `cmd/susynth/compose.go` | 5 | the second chat's while #93 to #95 are open: not touched |
-| `cmd/susynth/part.go` | 3 | the second chat's while #93 to #95 are open: not touched |
+| `cmd/susynth/compose.go` | 5 | a flag's help and the usage line (compose is given a plan, not a set), and `.glicol` where it makes or checks the name of the file |
+| `cmd/susynth/part.go` | 3 | a flag's help and the usage line (compose is given a plan, not a set), and `.glicol` where it makes or checks the name of the file |
 | `cmd/susynth/port.go` | 7 | the usage of import and export, and the file endings they go by |
 | `cmd/susynth/bench.go` | 6 | flags and their help |
 | `cmd/susynth/plugcheck.go` | 6 | the small sets plugins check gives the engine to try a plug-in: code, not speech |
