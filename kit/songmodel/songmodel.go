@@ -1,6 +1,6 @@
 // Package songmodel reads what a set says of its song in comments, the
 // same in every language: how loud it is exported and what it is called
-// here, and, its sections, its mix,
+// here, its sections, its mix,
 // its plug-ins and its takes. It knows nothing of Glicol, nor of any
 // language a set is written in.
 //
@@ -134,7 +134,7 @@ func Tags(lines []score.Line) (title, artist, album string) {
 // Fields: what each line's pattern finds in a comment, for a reader that
 // takes a line apart itself: the whole of it, then its parts in the order
 // they are written, "" for one left out; nil for a comment that is no
-// such line. the Glicol module keeps them with each comment it reads.
+// such line. A language keeps them with each comment it reads.
 
 // MasterFields are a master line's loudness and its peak.
 func MasterFields(text string) []string { return masterLine.FindStringSubmatch(text) }
