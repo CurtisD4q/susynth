@@ -54,7 +54,7 @@ func notHere(found []plugin.Info, name string, fx bool, effects []string) string
 	if format, rest, ok := strings.Cut(asked, ":"); ok && (key(format) == "clap" || key(format) == "vst3") {
 		asked = strings.TrimSpace(rest)
 	}
-	if near := nearest(asked, names); near != "" {
+	if near := Nearest(asked, names); near != "" {
 		return fmt.Sprintf("%s (did you mean %s?)", what, near)
 	}
 	if fx {
@@ -63,10 +63,10 @@ func notHere(found []plugin.Info, name string, fx bool, effects []string) string
 	return what + " (susynth plugins lists the ones there are)"
 }
 
-// nearest is the one of names that name is most likely a slip for: at most
+// Nearest is the one of names that name is most likely a slip for: at most
 // a letter in three wrong, left out, put in or changed with the one beside
 // it. "" when none is that near.
-func nearest(name string, names []string) string {
+func Nearest(name string, names []string) string {
 	w := []rune(key(name))
 	names = slices.Clone(names)
 	slices.Sort(names)

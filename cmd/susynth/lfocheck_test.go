@@ -94,3 +94,16 @@ func TestANameThatNothingHasIsToldOf(t *testing.T) {
 		t.Errorf("told of:\n%s\nwant:\n%s", strings.Join(said, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// Where the plug-ins cannot be looked for (their helper program is not
+// beside susynth), a name that may be an installed one's is not said to be
+// nothing's; what is all but an effect's name still is told of.
+func TestAPlugInThatCannotBeLookedForIsNotSaidToBeMissing(t *testing.T) {
+	c := lfoChecker{opened: true}
+	code := "// lead plays Surge\n// lead through Dragonfly Hall\n// pad through revrb\n" +
+		"lead: seq 60 >> sawsynth 0.01 0.1\npad: seq 48 >> sawsynth 0.01 0.1\n"
+	got := c.names(code)
+	if len(got) != 1 || got[0].Line != 3 || !strings.Contains(got[0].Text, "did you mean reverb?") {
+		t.Errorf("told of: %+v", got)
+	}
+}
