@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -13,6 +14,10 @@ import (
 	"github.com/CurtisD4q/susynth/internal/modtest"
 	"github.com/CurtisD4q/susynth/internal/modules"
 )
+
+// slowStart is what a command says where compiling its engine takes long:
+// it depends on the machine.
+var slowStart = regexp.MustCompile(`(?m)^starting .*\n`)
 
 // With two languages added, a set is in the one that has its file's
 // ending: check reads a set of each, in its own words. What plays a set
@@ -28,7 +33,7 @@ func TestASetIsInTheLanguageOfItsEnding(t *testing.T) {
 		cmd.Env = append(os.Environ(), "SUSYNTH_IS_PROGRAM=1", chosen.Env+"=module", "HOME="+dir,
 			"SUSYNTH_DATA="+filepath.Join(dir, "data"), "SUSYNTH_CACHE="+filepath.Join(dir, "cache"))
 		out, _ := cmd.CombinedOutput()
-		return string(out), cmd.ProcessState.ExitCode()
+		return slowStart.ReplaceAllString(string(out), ""), cmd.ProcessState.ExitCode()
 	}
 	glicol, err := modtest.Glicol.Source()
 	if err != nil {
