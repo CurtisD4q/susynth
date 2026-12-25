@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/config"
@@ -38,18 +39,25 @@ func TestAltTSaysWhenTheThemeIsNotSaved(t *testing.T) {
 }
 
 // What is said of a recording that stopped by itself names the file only
-// when there is one.
+// when there is one, and shows whole on an 80-column message row, however
+// long the path to the recordings is.
 func TestARecordingThatStoppedNamesWhatItKept(t *testing.T) {
 	a := testApp()
-	a.recFile = filepath.Join(t.TempDir(), "set.wav")
-	full := errors.New("no space left on device")
-	if s := a.recordingStopped(full); strings.Contains(s, a.recFile) || !strings.Contains(s, "nothing was recorded") {
+	a.recFile = filepath.Join(t.TempDir(), "set-20261225-123425.wav")
+	full := &os.PathError{Op: "write", Path: a.recFile, Err: syscall.ENOSPC}
+	whole := func(s string) bool {
+		return len([]rune(s)) <= 78 && strings.Contains(s, "no space left on device") && !strings.Contains(s, filepath.Dir(a.recFile))
+	}
+	if s := a.recordingStopped(full); !whole(s) || !strings.Contains(s, "nothing was recorded") {
 		t.Errorf("with no file: %q", s)
 	}
 	if err := os.WriteFile(a.recFile, []byte("RIFF"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if s := a.recordingStopped(full); !strings.Contains(s, a.recFile) {
+	if s := a.recordingStopped(full); !whole(s) || !strings.Contains(s, filepath.Base(a.recFile)) {
 		t.Errorf("with a file: %q", s)
+	}
+	if s := withoutPath(errors.New("the output is closed")); s != "the output is closed" {
+		t.Errorf("of another kind: %q", s)
 	}
 }
