@@ -1,15 +1,13 @@
 // Package glicoltest gives the tests the Glicol they are run with: the
-// Glicol module's, at the commit pinned in internal/modtest, and nothing
-// of any Glicol in this repository. A test that plays a set, or asks what
+// Glicol module's, at the commit pinned in internal/modtest. A test that plays a set, or asks what
 // one says, is then a test of susynth as it is with the module added.
 //
 // Which language the program has is settled as it starts, before a test
 // can say. So a package's TestMain begins with Use, which starts the test
 // program again with the module chosen. fxtest.Main and fxtest.Run do it.
 //
-// SUSYNTH_GLICOL, where it is set, is left as it is: "built-in" runs the
-// tests with the Glicol compiled in, and "module:FOLDER" with another
-// module than the one pinned.
+// SUSYNTH_GLICOL, where it is set, is left as it is: "module:FOLDER" runs
+// the tests with another module than the one pinned.
 package glicoltest
 
 import (

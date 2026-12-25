@@ -2,9 +2,12 @@ package ui
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/CurtisD4q/susynth/internal/modtest"
 )
 
 // Every kind of line the set's readers know says where it is changed
@@ -13,7 +16,11 @@ import (
 func TestEveryKindOfLineHasAControl(t *testing.T) {
 	kind := regexp.MustCompile(`(?m)^\s*Kind[A-Za-z]+\s+Kind\s*=\s*"([^"]+)"`)
 	seen := map[string]bool{}
-	for file, least := range map[string]int{"../../kit/songmodel/model.go": 8, "../glicol/comments.go": 1, "../../kit/score/rules.go": 8} {
+	glicol, err := modtest.Glicol.Source() // its own kind of line is in the module
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, least := range map[string]int{"../../kit/songmodel/model.go": 8, filepath.Join(glicol, "glicol", "comments.go"): 1, "../../kit/score/rules.go": 8} {
 		src, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
