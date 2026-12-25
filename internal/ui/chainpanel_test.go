@@ -121,4 +121,6 @@ func TestChainPanelLeavesSharedLines(t *testing.T) {
 	}
 }
 
-func glicolLook(a *App, name string) songmodel.PartLook { return glicoltest.Set(a.ed.Text()).Look(name) }
+func glicolLook(a *App, name string) songmodel.PartLook {
+	return glicoltest.Set(a.ed.Text()).Look(name)
+}
