@@ -728,7 +728,11 @@ var _ = strings.TrimSpace
 // cause.
 func dropBadge(v engine.View) string {
 	text := fmt.Sprintf("dropouts %d", v.Underruns)
-	if w := dropWord[v.DropCause]; w != "" {
+	w := dropWord[v.DropCause]
+	if v.DropCause == engine.DropBusy && v.DropLoad <= 1 {
+		w = "a slow moment" // it can be played
+	}
+	if w != "" {
 		text += ": " + w
 	}
 	return text
@@ -755,16 +759,20 @@ func (a *App) noteDropouts(v engine.View) {
 		return
 	}
 	a.dropSaid, a.dropSaidAt = v.DropCause, time.Now()
-	a.say("sound dropped out: "+a.dropWhy(v.DropCause), true)
+	a.say("sound dropped out: "+a.dropWhy(v.DropCause, v.DropLoad), true)
 }
 
 // dropWhy says what a dropout's cause means, and what to do about it,
-// short enough to show whole on an 80-column status line.
-func (a *App) dropWhy(c engine.DropCause) string {
+// short enough to show whole on an 80-column status line. load is the share
+// of real time the rendering took as it happened.
+func (a *App) dropWhy(c engine.DropCause, load float64) string {
 	low := audio.LowLatency(a.sink)
 	switch c {
 	case engine.DropBusy:
-		return fmt.Sprintf("too much to play (%.0f%% of a core) — lighten the set", 100*a.eng.Stats().Load)
+		if load <= 1 { // it can be played, but for a moment that took too long
+			return "a moment took too long to make — lighten the set"
+		}
+		return fmt.Sprintf("too much to play (%.0f%% of real time) — lighten the set", 100*load)
 	case engine.DropWaitedNoRT:
 		return "other programs ran first — Settings › Real-time priority"
 	case engine.DropWaited:
