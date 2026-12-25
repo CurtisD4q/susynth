@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -119,6 +121,9 @@ func (a *App) exportSound(typed string) {
 			rep, err := export.WriteTagged(file, target, tags, func(write func([]float32) error) error {
 				var rerr error
 				ns, rerr = live.Render(e, paths.CacheDir(), code, float64(seconds), write)
+				if rerr == nil && slices.ContainsFunc(ns, func(n live.Note) bool { return n.Kind == "err" || n.Kind == "ask" }) {
+					rerr = errors.New("the set does not play") // nothing is written, and a file already there stays
+				}
 				return rerr
 			})
 			stopped := ""
@@ -134,7 +139,6 @@ func (a *App) exportSound(typed string) {
 			case stopped == "" && err != nil:
 				return "export failed: " + err.Error(), true
 			case stopped != "":
-				os.Remove(file)
 				return "export stopped: " + stopped, true
 			}
 			msg := fmt.Sprintf("sound → %s (%s, %ds, %.0f bpm", shortPath(file), strings.ToUpper(format), seconds, e.BPM())

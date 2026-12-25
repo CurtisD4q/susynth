@@ -8,6 +8,8 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"io/fs"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -40,14 +42,23 @@ func FormatOf(path string) (string, error) {
 }
 
 // Writer takes sound as the engine gives it (stereo, interleaved, full
-// scale ±1) and, closed, leaves the file whole.
+// scale ±1). Closed, it leaves the file whole, or, where it could not all
+// be written, what was there before. Discard is for sound that is not to
+// be kept: it too leaves what was there before.
 type Writer interface {
+	Write(samples []float32) error
+	Close() error
+	Discard()
+}
+
+// format is what writes one kind of file.
+type format interface {
 	Write(samples []float32) error
 	Close() error
 }
 
 // Create begins the file at path, in the format its ending asks for. A
-// file that is there is written over. An MP3 needs ffmpeg or lame, and is
+// file that is there is written over, once the new one is whole. An MP3 needs ffmpeg or lame, and is
 // refused here, before anything is rendered, when the computer has neither.
 func Create(path string) (Writer, error) { return CreateTagged(path, Tags{}) }
 
@@ -85,17 +96,92 @@ func (t Tags) each(fn func(name, value string)) {
 
 // CreateTagged is Create for a file that says what it is.
 func CreateTagged(path string, tags Tags) (Writer, error) {
-	format, err := FormatOf(path)
+	kind, err := FormatOf(path)
 	if err != nil {
 		return nil, err
 	}
-	switch format {
-	case ".flac":
-		return newFLAC(path, tags)
-	case ".mp3":
-		return newMP3(path, tags)
+	begin := func(path string) (format, error) {
+		switch kind {
+		case ".flac":
+			return newFLAC(path, tags)
+		case ".mp3":
+			return newMP3(path, tags)
+		}
+		return engine.NewWavWriter(path, engine.SampleRate)
 	}
-	return engine.NewWavWriter(path, engine.SampleRate)
+	w := &whole{path: path}
+	if to, err := filepath.EvalSymlinks(path); err == nil {
+		w.path = to // a link stays one: the file it names is written
+	}
+	old, err := os.Stat(w.path)
+	if err == nil && !old.Mode().IsRegular() { // a device, say: there is nothing to keep, or to put in its place
+		w.format, err = begin(w.path)
+		return w, err
+	}
+	w.part = filepath.Join(filepath.Dir(w.path), fmt.Sprintf(".export-%d-%x%s", os.Getpid(), rand.Uint64(), kind))
+	if w.format, err = begin(w.part); err != nil {
+		os.Remove(w.part)
+		return nil, w.named(err)
+	}
+	if old != nil {
+		w.mode = old.Mode().Perm()
+	}
+	return w, nil
+}
+
+// whole is a file that is written beside where it is to be, and put there
+// when it is whole. Until then, and if it never is (the disk is full, the
+// set does not play), the file that was there stays as it was.
+type whole struct {
+	format
+	path string      // where the file is to be
+	part string      // where it is written ("": there)
+	mode os.FileMode // the permissions of the file that was there (0: none was)
+	bad  error       // why it is not whole
+}
+
+// named gives err with the name the file is to have, not the one it is
+// written under.
+func (w *whole) named(err error) error {
+	if pe := (*fs.PathError)(nil); errors.As(err, &pe) && pe.Path == w.part {
+		pe.Path = w.path
+	}
+	return err
+}
+
+func (w *whole) Write(s []float32) error {
+	err := w.named(w.format.Write(s))
+	if err != nil && w.bad == nil {
+		w.bad = err
+	}
+	return err
+}
+
+func (w *whole) Close() error {
+	err := w.named(w.format.Close())
+	if w.bad != nil {
+		err = w.bad
+	}
+	if w.part == "" {
+		return err
+	}
+	if err == nil {
+		if w.mode != 0 {
+			os.Chmod(w.part, w.mode)
+		}
+		if err = os.Rename(w.part, w.path); err == nil {
+			return nil
+		}
+	}
+	os.Remove(w.part)
+	return err
+}
+
+func (w *whole) Discard() {
+	if w.bad == nil {
+		w.bad = errors.New("not kept")
+	}
+	w.Close()
 }
 
 // flacWriter writes 24-bit FLAC: the samples a WAV of the same sound has.
@@ -123,7 +209,7 @@ func (s seeker) Seek(off int64, whence int) (int64, error) {
 	return s.f.Seek(off, whence)
 }
 
-func newFLAC(path string, tags Tags) (Writer, error) {
+func newFLAC(path string, tags Tags) (format, error) {
 	var comments []string
 	tags.each(func(name, value string) { comments = append(comments, name+"="+value) })
 	f, err := os.Create(path)
@@ -194,7 +280,7 @@ type mp3Writer struct {
 	args     []string
 }
 
-func newMP3(path string, tags Tags) (Writer, error) {
+func newMP3(path string, tags Tags) (format, error) {
 	tool, args, ok := MP3Tool()
 	if !ok {
 		return nil, ErrNoMP3

@@ -12,10 +12,13 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/glicolmodule"
 	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/modtest"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
@@ -109,6 +112,43 @@ func TestTheSoundOfEverySetIsTheSameFromTheModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	theSoundIsTheSameFrom(t, plays)
+}
+
+// The Glicol module as it is given out, at the commit the tests are
+// pinned to (internal/modtest): its engine files are built there, from
+// the source beside them, and are not the files this program carries.
+// Every set sounds from them, to the sample, as it is written down.
+func TestTheSoundOfEverySetIsTheSameFromTheModuleGivenOut(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts Glicol for each set, twice")
+	}
+	src, err := modtest.Glicol.Source()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := modules.Read(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, role := range []string{"reader", "expander", "engine", "engine-0-13-5", "samples"} {
+		if m.Files[role].SHA256 == "" {
+			t.Fatalf("the module at %s gives no sha256 for its %s", modtest.Glicol.Commit[:12], role)
+		}
+	}
+	chosen.Start = 10 * time.Minute // its reader is compiled first: slow under the race detector
+	defer func() { chosen.Start = 0 }()
+	run, err := chosen.FromFolder(src, testCache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	theSoundIsTheSameFrom(t, run.Engine())
+}
+
+// theSoundIsTheSameFrom holds the sound of every set from an engine to
+// the sound from the one compiled in, and to what is written down.
+func theSoundIsTheSameFrom(t *testing.T, plays lang.Engine) {
+	t.Helper()
 	names, code := soundSets(t)
 	want := readSounds(t)
 	if len(names) != len(want) || len(names) < 76 {

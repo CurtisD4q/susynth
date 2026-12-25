@@ -65,7 +65,7 @@ func composeCmd(args []string) int {
 		*out = strings.TrimSuffix(in, filepath.Ext(in)) + ".glicol"
 	}
 	if filepath.Ext(*out) != ".glicol" {
-		return fail(fmt.Errorf("%s: a set's name ends in .glicol", *out))
+		return fail(fmt.Errorf(inWords("%s: a set's name ends in {.ext}"), *out))
 	}
 	path := paths.Expand(*out)
 	_, err := os.Stat(path)
@@ -166,12 +166,12 @@ func faders(levels []stand, parts map[string]*plan.Part) (lines []string, chains
 		db, more := l.at+20*math.Log10(l.level), 0.0
 		if gain := 20 * math.Log10(l.level); gain > 0 { // its fader left at 1, for hands
 			more = math.Round(min(gain, songmodel.GainLimit)*10) / 10
-			gains = append(gains, fmt.Sprintf("// %s gain +%g dB", l.name, more))
+			gains = append(gains, fmt.Sprintf(inWords("{//} %s gain +%g dB"), l.name, more))
 			db, l.level = l.at+more, 1
 		}
 		lv := math.Round(l.level*1000) / 1000
 		by[l.name] = lv * math.Pow(10, more/20)
-		lines = append(lines, fmt.Sprintf("// %s level %s", l.name, strconv.FormatFloat(lv, 'f', -1, 64)))
+		lines = append(lines, fmt.Sprintf(inWords("{//} %s level %s"), l.name, strconv.FormatFloat(lv, 'f', -1, 64)))
 		chains = append(chains, composedPart{l.name, parts[l.name].Name, lv, math.Round(db*10) / 10})
 	}
 	return append(lines, gains...), chains, by
@@ -204,7 +204,7 @@ func planLevels(path, code string, p *plan.Plan, parts map[string]*plan.Part) ([
 	}
 	for chain, o := range parts {
 		if !slices.ContainsFunc(out, func(s stand) bool { return s.name == chain }) {
-			return nil, fmt.Errorf("part %s (chain %s) makes no sound with what the plan gives it: look at its sound and its range", o.Name, chain)
+			return nil, fmt.Errorf(inWords("part %s ({part} %s) makes no sound with what the plan gives it: look at its sound and its range"), o.Name, chain)
 		}
 	}
 	return out, nil

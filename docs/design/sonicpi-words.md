@@ -1,6 +1,6 @@
 # Where susynth and its effects module speak Sonic Pi
 
-A list, and nothing else: no line of the program or of the module was changed to make it. It is the companion of [glicol-words.md](glicol-words.md), for the effects side. It was made from susynth at `6ecf881` and susynth-sonicpi-module at `37fa10b`, and the names were compared with Sonic Pi's own list of its effects (sonic-pi-net/sonic-pi at `68a38d0`, `synthinfo.rb`).
+A list, and nothing else: no line of the program or of the module was changed to make it. It is the companion of [glicol-words.md](glicol-words.md), for the effects side. It was made from susynth at `81ad0ee` with the commands' pull requests (#101, #103, #104, #107) in, and susynth-sonicpi-module at `37fa10b`, and the names were compared with Sonic Pi's own list of its effects (sonic-pi-net/sonic-pi at `68a38d0`, `synthinfo.rb`).
 
 Each place is one of three kinds.
 
@@ -98,7 +98,7 @@ The module's Go source says Sonic Pi in 9 comments, which no person who plays is
 
 ## 3. susynth's own words
 
-susynth at `6ecf881`.
+susynth at `81ad0ee`.
 
 ### internal/glicol/catalog.go: the Sounds page's effects
 
@@ -139,7 +139,7 @@ Each entry is both kinds. Its name and its example are **typed**. Its group, "Bu
 
 | Line | The words | Kind | Which |
 |---|---|---|---|
-| 43 | reverb') are the Sonic Pi module's, in 'CurtisD4q/susynth-sonicpi-module', and run in that module's | wording | says whose the effects are |
+| 44 | reverb') are the Sonic Pi module's, in 'CurtisD4q/susynth-sonicpi-module', and run in that module's | wording | says whose the effects are |
 
 ### LICENSES.md
 
@@ -208,7 +208,7 @@ Each entry is both kinds. Its name and its example are **typed**. Its group, "Bu
 |---|---|---|---|
 | 272 | The Sonic Pi module is the one effects module there is; its 'build.sh' builds the helper for | wording | "the one effects module there is" |
 | 302 | 'sonicpi'). | wording | sonicpi as the example of a module's name |
-| 364 | modules by name ('glicol', 'sonicpi'), only so that it can say which to add when a set | wording | says that susynth knows glicol and sonicpi by name, and why |
+| 366 | modules by name ('glicol', 'sonicpi'), only so that it can say which to add when a set | wording | says that susynth knows glicol and sonicpi by name, and why |
 
 ### docs/release-notes-next.md
 
@@ -301,7 +301,7 @@ Each entry is both kinds. Its name and its example are **typed**. Its group, "Bu
 
 | Line | The words | Kind | Which |
 |---|---|---|---|
-| 52 | \| 'lang.FXNamer' \| the built-in effects a set may name \| | wording | "the built-in effects a set may name" |
+| 50 | \| 'lang.FXNamer' \| the built-in effects a set may name \| | wording | "the built-in effects a set may name" |
 
 ### The tests' helpers
 

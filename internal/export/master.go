@@ -65,9 +65,8 @@ func WriteTagged(path string, target *Target, tags Tags, render func(write func(
 	if err != nil {
 		return Report{}, err
 	}
-	fail := func(err error) (Report, error) {
-		w.Close()
-		os.Remove(path)
+	fail := func(err error) (Report, error) { // what was at path stays
+		w.Discard()
 		return Report{}, err
 	}
 	if target == nil {
@@ -76,7 +75,6 @@ func WriteTagged(path string, target *Target, tags Tags, render func(write func(
 			return fail(err)
 		}
 		if err := w.Close(); err != nil {
-			os.Remove(path)
 			return Report{}, err
 		}
 		return Report{LUFS: m.Integrated(), TruePeak: m.TruePeak()}, nil
@@ -189,17 +187,17 @@ func WriteTagged(path string, target *Target, tags Tags, render func(write func(
 	rep, err := pass(gainDB, ceiling, w.Write)
 	if err == nil && rep.TruePeak > target.PeakDB+peakSlack {
 		// still over, after all that: the peak is what must hold
-		w.Close()
-		if w, err = CreateTagged(path, tags); err == nil {
-			ceiling *= loudness.Gain(target.PeakDB - rep.TruePeak - peakSlack)
-			rep, err = pass(gainDB, ceiling, w.Write)
+		w.Discard()
+		if w, err = CreateTagged(path, tags); err != nil {
+			return Report{}, err
 		}
+		ceiling *= loudness.Gain(target.PeakDB - rep.TruePeak - peakSlack)
+		rep, err = pass(gainDB, ceiling, w.Write)
 	}
 	if err != nil {
 		return fail(err)
 	}
 	if err := w.Close(); err != nil {
-		os.Remove(path)
 		return Report{}, err
 	}
 	rep.Reached = math.Abs(rep.LUFS-target.LUFS) <= 0.5
