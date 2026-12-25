@@ -145,9 +145,13 @@ own: where susynth is installed for everyone, each person adds them.
 
 ## 4. The licence
 
-susynth is now under the **Apache License 2.0**, copyright Curtis D4Q. Versions up to 1.5.2
-stay under MIT. `LICENSES.md` lists what in the repository is under another licence, and
-where it is.
+susynth is now under the **Apache License 2.0**, copyright Curtis D4Q. Up to 1.5.2 it was one
+program with everything inside it, released under MIT. What is our own in those versions stays
+under MIT; what came from others, such as the effects ported from Sonic Pi's, is under its own
+licence. From this release susynth is modular: the language, the effects and the samples are each
+in a module, with a licence of its own, that you add or take away. `LICENSES.md` lists what in the repository is under another licence, and
+where it is. One such thing is in the program: the table of figures its singer's vowels are made
+with. It is copied from Sonic Pi, and is under the Eclipse Public License 2.0.
 
 Each module has its own licence:
 

@@ -3,7 +3,8 @@
 susynth is under the **Apache License 2.0** (`LICENSE`), copyright Curtis D4Q.
 
 Some parts of this repository are not, and are listed here, with the licence each is under.
-What came from Glicol and from Sonic Pi has left, into the modules (see "What has left").
+What came from Glicol and from Sonic Pi has left, into the modules, but for one table (see
+"What has left").
 
 This is a list of what is where, not legal advice.
 
@@ -12,7 +13,7 @@ This is a list of what is where, not legal advice.
 | What runs an engine file of Glicol's (our own code) | `internal/glicolrun/`, `internal/glicolvm/` | MIT (each folder's `LICENSE`) |
 | Sets used as tests, 51 of 76 | `internal/live/testdata/compat/` | MIT, Qichao Lan (each of the 51 names one or both) |
 | Sets used as tests, 2 more | `internal/live/testdata/compat/ok/glicol_api_sp.glicol`, `glicol_welcome.glicol` | MIT, as Glicol is: they say they are Glicol's (see below) |
-| The table of sung vowels' formants | `kit/voice/formants.go` | MIT, as Sonic Pi's synth designs are, which it is copied from; the Csound manual, which has the same figures, is under the GNU FDL (see below) |
+| The table of sung vowels' formants | `kit/voice/formants.go` | Eclipse Public License 2.0 or, as its Secondary License, GPL 2.0 or later with the Classpath Exception; copyright Sam Aaron. It is copied from Sonic Pi, whose terms these are (`kit/voice/LICENSE-formants`; see below) |
 
 **The 25 test sets that name no licence.** Git gives "Claude", an AI, as the author of the
 commits that added all 25 (12 to 22 December 2026). The owner's answer (25 December 2026) is
@@ -90,22 +91,35 @@ sound that passes, or stands where a copy of it would be sent elsewhere, and cha
 sound. `kit/voice/formants.go` is the table of sung vowels' formants the built-in
 singer is made with.
 
-**Where the table of formants comes from.** The rule for it is the owner's one above: what is
-copied is under the licence of what it is copied from. What was found, on 25 December 2026:
+**Where the table of formants comes from.** The owner's answer (25 December 2026) is to keep the
+table, with the licence of what it is copied from. That is this one file: the rest of the
+folder, and of susynth, is under Apache-2.0. A module that is built with `kit/voice` holds the
+table too, and has to carry the same licence for it. This is what was found, on the same day:
 
 - Its 125 frequencies and 125 widths are those of Sonic Pi's vowel effect, in the same order
   and with the widths written the same way, as one over the width
   (`etc/synthdefs/designs/overtone/sonic-pi/src/sonic_pi/fx.clj` at commit `68a38d0`). Sonic
-  Pi's `LICENSE.md` puts its synth designs under **MIT**, but for eight files this is not one
-  of. So the table is listed here as MIT.
+  Pi's `LICENSE.md` puts the Overtone designs, which that file is one of, under the **Eclipse
+  Public License 2.0** or, as its Secondary License, the **GPL 2.0 or later with the Classpath
+  Exception**. The `README.md` in that folder says the same. The file has a notice of its own at
+  its head: "Permission is granted for use, copying, modification, and distribution of modified
+  versions of this work as long as this notice is included."
+- Sonic Pi's page has not always said so. On 21 July 2026 (`776ee4c1`) it put all the synth
+  designs under MIT but for four files, not this one, and did not mention the Overtone ones; the
+  line on them came on 4 August 2026 (`bbac35d4`). The `README.md` in their folder named the
+  Eclipse licence before that, by January 2024 at the latest (`78e91fe6`).
+- When the table was copied is not recorded. It came to this repository on 10 December 2026,
+  from an older one that was not looked at.
 - The file's comment says that Sonic Pi's figures are in turn those of the Csound manual's
   table of formant values. The Canonical Csound Reference Manual is under the **GNU Free
   Documentation License**; the version its page names is 1.2 or any later one
   (https://csound.com/docs/manual/PrefaceCopy.html). That page also gives the notices of
   older manuals, back to MIT's of 1986. Which manual Sonic Pi took the figures from is not
-  known. They were not compared with the manual's own table, only with what other programs
-  give as it: the bass and tenor "a" are the same.
-- What follows from the manual's licence for a table of measured figures is not said here.
+  known. Compared with the table in the manual's source (`docs/misc/formants.md` at commit
+  `aef2820`), all 125 frequencies are the same, and 119 of the 125 widths. The six that differ
+  are of two rows, the widths of the soprano "o" and the tenor "o", which are each other's.
+- What is not known: whether Sonic Pi could give the table that licence, having taken the figures
+  from elsewhere, and what follows from the manual's licence for a table of measured figures.
 
 ## Other people's libraries
 
@@ -139,7 +153,7 @@ the files the program carries inside itself.
 | In the archive | What it is |
 | --- | --- |
 | `NOTICE`, `LICENSES.md`, `THIRD-PARTY.md` | susynth's notice, this file, and the list of third-party code |
-| `LICENSE-TEXTS.txt` | the licence of our two folders under MIT, and Go's `LICENSE` and `PATENTS` |
+| `LICENSE-TEXTS.txt` | the licence of our two folders under MIT, that of the table of formants with Sonic Pi's notices, and Go's `LICENSE` and `PATENTS` |
 | `THIRD_PARTY/` | the `LICENSE` of each of the 13 Go libraries, and wazero's `NOTICE` |
 
 `scripts/dist.sh` puts in the last, `README.md` and `LICENSE`. The others are named in two
@@ -152,8 +166,24 @@ Not in the archive:
 | Not in the archive | Where it is |
 | --- | --- |
 | `vendor/golang.org/x/sys/PATENTS` | there; it is the same text as Go's, which is in `LICENSE-TEXTS.txt` (the script copies `LICENSE*`, `LICENCE*`, `COPYING*` and `NOTICE*` from a library's top folder only) |
-| Sonic Pi's MIT notice, for the table of formants | Sonic Pi's `LICENSE.md` |
 
 ## Earlier versions
 
-Versions up to 1.5.2 were released under the MIT licence, and stay under it.
+**Up to 1.5.2, susynth was one program with everything inside it**, released under the MIT licence.
+What is our own in those versions stays under MIT. They also held what came from others, which was
+not ours to put under MIT, and is under its own licence there as it is here.
+
+**From 2.0.0, susynth is modular.** The program has no language, no effects and no samples in it.
+Each is in a module, which is a folder that a person adds and can take away, from a repository of
+its own and under a licence of its own:
+
+| Part | Up to 1.5.2 | From 2.0.0 | Its licence |
+| --- | --- | --- | --- |
+| The program, our own code | the whole of it, under MIT | susynth | Apache-2.0 |
+| Glicol: the language and its engine | inside the program | the Glicol module | MIT, as Glicol is |
+| Glicol's samples | inside the program | the Glicol module | not stated by those who made them |
+| The effects, nearly all ported from Sonic Pi's | inside the program | the Sonic Pi module, which runs beside susynth as a program of its own | GPL-3.0 as a whole; that module's `THIRD-PARTY.md` has what each came from, and under which licence |
+| The table of sung vowels' formants, copied from Sonic Pi | inside the program | still in susynth, and in the Glicol module's reader | EPL 2.0, or GPL 2.0 or later with the Classpath Exception |
+
+Taking a module away takes its code and its licence with it: what is left is susynth, under
+Apache-2.0, with the parts listed at the top of this page.

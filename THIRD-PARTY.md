@@ -11,16 +11,18 @@ own.
 
 ## What to look at
 
-- **Everything here is under Apache-2.0, MIT or BSD-3-Clause.** No Go library in `vendor/` is
+- **Every Go library here is under Apache-2.0, MIT or BSD-3-Clause.** None in `vendor/` is
   under GPL, LGPL, AGPL or MPL, and every one has a licence file.
+- **One table of figures in susynth's own source is under the Eclipse Public License 2.0:** the
+  sung vowels' formants, copied from Sonic Pi (below, after the files the program carries).
 - **One vendored library has a `NOTICE` file: wazero.** susynth's own `NOTICE` carries its
   two lines. No other library in `vendor/` has one.
 - **Two libraries hold code under a second licence or from a second author**, in files
   beside their own: oto and purego (the table's notes say which).
 - **A release archive carries** `LICENSE`, `NOTICE`, `LICENSES.md`, this file, a folder
   `THIRD_PARTY/` with the `LICENSE` of each of the 13 libraries and wazero's `NOTICE`, and
-  `LICENSE-TEXTS.txt`: Go's licence files, and that of the two folders of ours under MIT
-  (`licenses/LICENSE-TEXTS.txt` here). It does not carry `LICENSE-oboe`, which the notes
+  `LICENSE-TEXTS.txt`: Go's licence files, that of the two folders of ours under MIT, and that
+  of the table of sung vowels' formants (`licenses/LICENSE-TEXTS.txt` here). It does not carry `LICENSE-oboe`, which the notes
   below name.
 
 ## The Go libraries in `vendor/`
@@ -67,8 +69,10 @@ recording and no font.
 
 Not embedded, but written into the source as figures: the table of sung vowels' formants in
 `kit/voice/formants.go`. Its comment says they are the figures Sonic Pi's vowel effect
-uses (Sonic Pi's synth designs are MIT), which are those of the Csound manual's table (the
-manual is under the GNU Free Documentation License). `LICENSES.md` says what was compared.
+uses, which are those of the Csound manual's table but for six (the manual is under the GNU Free
+Documentation License). That file is under the licence of the Sonic Pi design it is copied from:
+the Eclipse Public License 2.0, or GPL 2.0 or later with the Classpath Exception
+(`kit/voice/LICENSE-formants`). `LICENSES.md` says what was compared.
 
 ## Other files from elsewhere, not in the program
 

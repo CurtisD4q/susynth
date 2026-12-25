@@ -2919,6 +2919,9 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 ## Licence
 
 Apache 2.0, copyright Curtis D4Q (`LICENSE`, `NOTICE`). `LICENSES.md` lists what in this
-repository is under another licence, and where it is. Each module has its own: the Glicol
+repository is under another licence, and where it is: one table the program holds, the sung
+vowels' formants, is Sonic Pi's, under the Eclipse Public License 2.0. Each module has its own: the Glicol
 module (Glicol's engine, our Glicol code and Glicol's samples) is MIT, with no licence stated
-for the sounds; the Sonic Pi module (the effects) is GPL-3.0 and a program of its own. Versions up to 1.5.2 were released under MIT.
+for the sounds; the Sonic Pi module (the effects) is GPL-3.0 and a program of its own. Versions up to 1.5.2
+had all of these inside one program, released under MIT: what is our own in them stays under MIT,
+and what came from others is under its own licence.
