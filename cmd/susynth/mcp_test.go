@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/fxtest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/CurtisD4q/susynth/internal/mcp"
 )
@@ -14,6 +16,7 @@ import (
 // TestMain has the test's own binary be the program, for what runs it.
 func TestMain(m *testing.M) {
 	if os.Getenv("SUSYNTH_IS_PROGRAM") == "1" {
+		chosen.Start = 10 * time.Minute // a module's reader is compiled first: slow under the race detector
 		main()
 		return
 	}

@@ -22,7 +22,7 @@ func TestWithLevels(t *testing.T) {
 	if got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	if !strings.Contains(guideText, "susynth balance") {
+	if !strings.Contains(guideText(), "susynth balance") {
 		t.Error("the guide does not name balance")
 	}
 }

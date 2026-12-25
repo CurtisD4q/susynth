@@ -1,7 +1,8 @@
 # How susynth would choose a set's language, with no restart
 
-A design for the owner to decide on. Nothing here is built, and none of it is wanted before the
-first release. Written on 25 December 2026 from susynth at `a05aa4a`.
+A design for the owner to decide on. Written on 25 December 2026 from susynth at `a05aa4a`. Of
+the five steps the first is built; what differs from the design is said at the step. Steps 4 and
+5 wait for the owner.
 
 ## The short of it
 
@@ -54,6 +55,11 @@ given no file (`guide`, `compose`, `chords`) ask for the only one there is, or f
 `-lang`.
 *Check:* two modules, Glicol and the kit's example language (`kit/example/knock`), are added.
 `check` reads a set of each. Nothing changes with only Glicol there.
+*Built* (`internal/chosen/shelf.go`). `For` gives the language, and that gives its reader and its
+runner, since a language may have a reader and no engine, as the example has. A set whose ending
+no language claims is read as Glicol, as before, until step 4. Without `-lang` the commands that
+are given no file speak Glicol, not "the only one there is": susynth still does not start without
+Glicol.
 
 **2. The sequencer holds its language.** `run` and `builtIn` become a part of `live.Seq`.
 *Check:* two sequencers in one test, each with its own language. The 76 sounds are the same.

@@ -1,0 +1,155 @@
+package chosen
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/CurtisD4q/susynth/internal/modengine"
+	"github.com/CurtisD4q/susynth/internal/modhost"
+	"github.com/CurtisD4q/susynth/internal/modules"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/kit/lang"
+)
+
+// The shelf: every language there is a module for, each found by its
+// files' ending. Which there are is read from the modules' manifests; a
+// module is loaded when it is first asked something, and kept.
+//
+// The main one is Glicol's (Name): it is what Reader and Runner give, and
+// what a set is in whose ending no module says is its own.
+
+// A Language is one on the shelf.
+type Language struct {
+	Name       string
+	Extensions []string // its files' endings, each with its dot
+	Main       bool     // it is what Reader and Runner give
+
+	mod    modules.Module
+	once   sync.Once
+	reader lang.Reader
+	run    runner.Runner
+	why    error // why it cannot be asked anything
+	cannot error // why it can be read and not played
+}
+
+var (
+	shelfMu sync.Mutex
+	kept    = map[string]*Language{} // by the module's folder
+)
+
+// All are the languages there are: the main one, if its module is there,
+// and the others by name. It loads none.
+func All() []*Language {
+	shelfMu.Lock()
+	defer shelfMu.Unlock()
+	var all []*Language
+	put := func(m modules.Module, main bool) {
+		l := kept[m.Dir]
+		if l == nil {
+			l = &Language{Name: m.Name, Extensions: m.Extensions, Main: main, mod: m}
+			kept[m.Dir] = l
+		}
+		all = append(all, l)
+	}
+	folder, in := strings.CutPrefix(os.Getenv(Env), "module:")
+	if in {
+		if m, err := modules.ReadManifest(folder); err == nil {
+			put(m, true)
+		}
+	}
+	for _, f := range modules.Named(modules.Dir()) {
+		if f.Err == nil && f.Kind == modules.KindLanguage && !(in && f.Name == Name) {
+			put(f.Module, f.Name == Name)
+		}
+	}
+	slices.SortStableFunc(all, func(a, b *Language) int {
+		switch {
+		case a.Main && !b.Main:
+			return -1
+		case b.Main && !a.Main:
+			return 1
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
+	return all
+}
+
+// For is the language of the set in file, by the file's ending; nil where
+// no language says the ending is its own. Where two do, the main one has
+// it, or the first by name.
+func For(file string) *Language {
+	ext := filepath.Ext(file)
+	for _, l := range All() {
+		if ext != "" && slices.Contains(l.Extensions, ext) {
+			return l
+		}
+	}
+	return nil
+}
+
+// Called is the language called name, or an error that says which there
+// are.
+func Called(name string) (*Language, error) {
+	var names []string
+	for _, l := range All() {
+		if l.Name == name {
+			return l, nil
+		}
+		names = append(names, l.Name)
+	}
+	if len(names) == 0 {
+		return nil, fmt.Errorf("there is no language called %s: none has been added", name)
+	}
+	return nil, fmt.Errorf("there is no language called %s: there is %s", name, strings.Join(names, ", "))
+}
+
+func (l *Language) load() {
+	if l.Main {
+		l.reader, l.run, l.why = Reader(), Runner(), Why()
+		return
+	}
+	fail := func(err error) { l.why = fmt.Errorf("the %s module cannot be used: %w", l.Name, err) }
+	m, err := modules.Read(l.mod.Dir) // every file of it is held to its sum
+	if err != nil {
+		fail(err)
+		return
+	}
+	if modengine.Has(m) {
+		if l.run, err = from(m, paths.CacheDir(), nil); err != nil {
+			fail(err)
+			return
+		}
+		l.reader = l.run.Reader()
+		return
+	}
+	l.cannot = fmt.Errorf("the %s module has no engine: its sets can be read, and not played", l.Name)
+	r, err := modhost.Open(context.Background(), m, modhost.Options{CacheDir: paths.CacheDir(), Start: Start, Checked: true})
+	if err != nil {
+		fail(err)
+		return
+	}
+	l.reader = r.Lang()
+	watching(m)
+}
+
+// Reader is the language's reader, with every ability it answers.
+func (l *Language) Reader() (lang.Reader, error) {
+	l.once.Do(l.load)
+	return l.reader, l.why
+}
+
+// Runner is the language as the sequencer runs it; an error for one that
+// can only be read.
+func (l *Language) Runner() (runner.Runner, error) {
+	l.once.Do(l.load)
+	if l.why != nil {
+		return nil, l.why
+	}
+	return l.run, l.cannot
+}
