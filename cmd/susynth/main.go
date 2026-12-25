@@ -232,6 +232,11 @@ func main() {
 	live.EffectNotes = func() []string { return append(chosen.Notes(), moduleEffects.Notes()...) }
 	live.BrokenEffects = moduleEffects.Broken
 	songmodel.EffectNames = sync.OnceValue(engine.EffectNames) // asked at every key: found once
+	args, err := takeLang(args)
+	if err != nil {
+		fmt.Fprintln(stderr, "susynth:", err)
+		os.Exit(2)
+	}
 	// the sites the person has said sets may fetch samples from
 	cfg, _ := config.Load()
 	live.AllowHosts(cfg.FetchHosts)
@@ -304,7 +309,7 @@ func main() {
 				fmt.Fprint(stdout, mixingText)
 				return
 			}
-			fmt.Fprint(stdout, guideText)
+			fmt.Fprint(stdout, guideText())
 			os.Exit(0)
 		case "instruments":
 			os.Exit(instrumentsCmd(args[1:]))
@@ -381,7 +386,14 @@ func loadSamples() {
 // readSet reads a set as it is written. Its ##...# JavaScript runs where
 // it plays (live.Seq), so what is said of it names the lines it is written
 // on; Glicol on its own (-raw, bench) is given it by withJS.
+//
+// It is for a command that has the set played: one in a language that is
+// only read is said to be so.
 func readSet(path string) (string, bool) {
+	if err := plays(path); err != nil {
+		fmt.Fprintln(stderr, "susynth:", err)
+		return "", false
+	}
 	loadSamples()
 	b, err := paths.ReadSet(paths.Expand(path))
 	if err != nil {
@@ -491,15 +503,29 @@ func check(args []string) int {
 		fmt.Fprintln(stderr, inWords("susynth check: no {.ext} files in"), strings.Join(args, " "))
 		return 1
 	}
-	seq := live.New(engine.New(), paths.CacheDir())
-	defer seq.Close()
-	if !waitForGlicol(seq) {
-		return 1
-	}
-	plays := 0
+	var seq *live.Seq // started for the first set that it plays
+	played := 0
 	var lfos lfoChecker // loads plug-ins only for a set with lfo lines
 	defer lfos.close()
 	for _, set := range sets {
+		if l, err := speak(set); err != nil || l != nil && !l.Main {
+			c := checkRead(set, err)
+			found = append(found, c)
+			if c.OK {
+				played++
+			}
+			if !*asJSON {
+				sayRead(c, len(sets) > 1)
+			}
+			continue
+		}
+		if seq == nil {
+			seq = live.New(engine.New(), paths.CacheDir())
+			defer seq.Close()
+			if !waitForGlicol(seq) {
+				return 1
+			}
+		}
 		code, ok := readSet(set)
 		if !ok {
 			found = append(found, checkedSet{File: set, Problems: []checkProblem{{Kind: "error", Text: "the file could not be read"}}})
@@ -593,7 +619,7 @@ func check(args []string) int {
 			}
 			if c.OK {
 				c.Chains = songOf(code).HeardParts()
-				plays++
+				played++
 			}
 			found = append(found, c)
 			continue
@@ -632,7 +658,7 @@ func check(args []string) int {
 			fmt.Fprintf(stderr, inWords("%s: {Lang} takes it, but it is silent for %g seconds\n"), set, listenSeconds)
 			continue
 		}
-		plays++
+		played++
 		if len(sets) == 1 {
 			fmt.Fprintf(stdout, inWords("ok: %d {part}(s) heard\n"), len(songOf(code).HeardParts()))
 		} else {
@@ -642,15 +668,15 @@ func check(args []string) int {
 	if *asJSON {
 		b, _ := json.MarshalIndent(found, "", "  ")
 		fmt.Fprintln(jsonOut, string(b))
-		if plays < len(sets) {
+		if played < len(sets) {
 			return 1
 		}
 		return 0
 	}
 	if len(sets) > 1 {
-		fmt.Fprintf(stdout, "%d of %d sets play (%.0f%%)\n", plays, len(sets), 100*float64(plays)/float64(len(sets)))
+		fmt.Fprintf(stdout, "%d of %d sets play (%.0f%%)\n", played, len(sets), 100*float64(played)/float64(len(sets)))
 	}
-	if plays < len(sets) {
+	if played < len(sets) {
 		return 1
 	}
 	return 0

@@ -147,12 +147,13 @@ does, so a `reader.wasm` that is a text file, or empty, is refused. A WebAssembl
 is not a reader is added and listed without complaint. **Run `modules check NAME` after
 every `add`**; it is the first thing that runs the reader.
 
-`modules check NAME SET` is also the only command that reads a set with a module's reader.
-`susynth check SET`, `susynth render SET` and the editor read every file as Glicol, whatever
-its ending and whatever module claims it: a set in your language gets
-`Glicol expected a chain's name and a colon` from them, or, with no Glicol module added, that
-susynth has no language yet. That is the program as it stands, not
-a fault in your module.
+`susynth check SET` reads a set with the reader of the language that has the set's ending, and
+says what is wrong in it. susynth plays no language but Glicol yet: what would play the set says
+so. `susynth guide`, `chords` and `compose`, which are given no set, speak Glicol, or with
+`-lang NAME` another language you have added. The editor still reads every file as Glicol: a set
+in your language gets `Glicol expected a chain's name and a colon` from it. With no Glicol
+module added, susynth says that it has no language yet. That is the program as it stands, not a
+fault in your module.
 
 ## A language's reader
 
@@ -385,7 +386,7 @@ With Glicol taken out of the program:
 - **A set is not played, checked or opened in any language but Glicol.** susynth asks the
   module named `glicol` for everything (reading, every ability, how a set is made ready for the
   engine, its JavaScript, its engine file), and the editor and every other command use it for
-  every file. Another language's module reads a set only when asked (`modules check NAME SET`).
+  every file. Another language's module reads a set only when asked (`susynth check SET`, `modules check NAME SET`).
 - **The engine of a new language.** `module.json` may list an `engine` file, and `add` checks
   and copies it. Only the Glicol module's is loaded, only if it gives its `sha256`, and it is
   asked what Glicol's engine is asked. (The Glicol module has engine files from its version
