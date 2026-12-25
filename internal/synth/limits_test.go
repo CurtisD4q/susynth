@@ -43,6 +43,8 @@ func TestReadingAnInstrumentEnds(t *testing.T) {
 		"names, one over":       {map[string]string{"x.sfz": numbered(maxSFZDefs+1) + "<region> sample=a.wav\n"}, false},
 		"names, all it may":     {map[string]string{"x.sfz": numbered(maxSFZDefs) + "<region> sample=a.wav key=$k7\n"}, true},
 		"a name after each use": {map[string]string{"x.sfz": usedInTurn(400000)}, false},
+		"opcodes not known":     {map[string]string{"x.sfz": "<global> sample=a.wav" + manyOpcodes(4000) + strings.Repeat("<region>\n", 4900)}, true},
+		"many controllers":      {map[string]string{"x.sfz": "<global> sample=a.wav" + manyControllers(1000) + strings.Repeat("<region>\n", 19000)}, false},
 		"it reads a big one":    {map[string]string{"x.sfz": many(100, `#include "b.sfz"`), "b.sfz": many(1<<20, "//")}, false},
 		"very many opcodes":     {map[string]string{"x.sfz": "<region> sample=a.wav\n" + many(1<<20, "a=")}, true},
 		"very many regions":     {map[string]string{"x.sfz": "<group>" + manyOpcodes(20000) + many(1<<20, "<region>")}, false},
@@ -112,6 +114,14 @@ func usedInTurn(n int) string {
 		fmt.Fprintf(&b, "#define $k%d 60\nkey=$\n", i)
 	}
 	return b.String()
+}
+
+func manyControllers(n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, " hicc%d=127", i)
+	}
+	return b.String() + "\n"
 }
 
 func manyOpcodes(n int) string {
