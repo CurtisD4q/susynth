@@ -410,7 +410,9 @@ func (a *App) say(msg string, isErr bool) {
 // addLog keeps one session line, and shows an error or a message on the
 // message row.
 func (a *App) addLog(kind, text string, line int) {
-	a.log = append(a.log, logLine{At: time.Now(), Kind: kind, Text: text, Line: line})
+	if text != "" { // nothing clears the message row, and is no line of the session
+		a.log = append(a.log, logLine{At: time.Now(), Kind: kind, Text: text, Line: line})
+	}
 	if len(a.log) > 400 {
 		a.log = append([]logLine(nil), a.log[len(a.log)-400:]...)
 	}

@@ -10,9 +10,33 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/songstate"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
+
+// notKept are the moves of the set at setPath to a mix (// move 16 snapshot
+// chorus) that no state beside it keeps: the set plays, and those do
+// nothing.
+func notKept(setPath, code string) []lang.Mistake {
+	var out []lang.Mistake
+	var kept map[string]engine.MixSnapshot
+	for _, m := range songOf(code).Moves {
+		if m.Kind != "snapshot" {
+			continue
+		}
+		if kept == nil {
+			if kept = songstate.Snapshots(paths.Expand(setPath)); kept == nil {
+				kept = map[string]engine.MixSnapshot{}
+			}
+		}
+		if _, ok := kept[m.Name]; !ok {
+			out = append(out, lang.Mistake{Line: m.Line, Text: "move: no mix is kept as " + m.Name + " with this set (the Mixer's k keeps one, and ^S saves it)"})
+		}
+	}
+	return out
+}
 
 // unnamed says what of a set's sound its code does not name: what is
 // heard only because the state file beside the set (the program's own

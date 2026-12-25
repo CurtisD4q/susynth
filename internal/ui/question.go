@@ -127,7 +127,7 @@ func (a *App) askedRows(w, h int) int {
 }
 
 // paintAsked draws the question over the foot of the code pane, whose
-// drawing has left the rows free (drawEditor).
+// drawing has left the rows free (drawEditorPane).
 func (a *App) paintAsked(p *mint.Paint) {
 	if a.prompt == nil {
 		return
