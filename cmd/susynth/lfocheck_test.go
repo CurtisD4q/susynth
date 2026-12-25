@@ -1,6 +1,8 @@
 package main
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -54,5 +56,41 @@ func TestAControlThePlugInLacksIsToldOf(t *testing.T) {
 	host.wanted = nil
 	if n := c.notes("lead: seq 60 >> sawsynth 0.01 0.1\n"); n != nil || host.wanted != nil {
 		t.Errorf("a set with no such lines: %v %v", n, host.wanted)
+	}
+}
+
+// found is fakeControls with plug-ins to find.
+type found struct {
+	fakeControls
+	looked int
+}
+
+func (f *found) Scan() ([]plugin.Info, error) {
+	f.looked++
+	return []plugin.Info{{Name: "Surge XT", Kind: plugin.Instrument}, {Name: "MVerb", Kind: plugin.Effect}}, nil
+}
+
+// A line that names an effect or a plug-in nothing here has is told of, at
+// its line, with the nearest name that something has. The plug-ins are
+// looked for only for a set that names one.
+func TestANameThatNothingHasIsToldOf(t *testing.T) {
+	host := &found{}
+	c := lfoChecker{s: host, opened: true}
+	if n := c.names("// lead through reverb\n// pad plays tone sine\nlead: seq 60 >> sawsynth 0.01 0.1\npad: seq 48 >> sawsynth 0.01 0.1\n"); n != nil || host.looked != 0 {
+		t.Errorf("a set that names no plug-in: %v, looked %d times", n, host.looked)
+	}
+	got := c.names("// lead through revrb\n// lead through mverb\n// pad plays surg xt\n// bus space through MVreb\n// pad to space 0.2\n" +
+		"lead: seq 60 >> sawsynth 0.01 0.1\npad: seq 48 >> sawsynth 0.01 0.1\n")
+	want := []string{
+		"1 lead: revrb: no effect or plug-in here has that name (did you mean reverb?); the sound goes by without it",
+		"3 pad: surg xt: no instrument plug-in here has that name (did you mean Surge XT?); Glicol's own sound plays in its place",
+		"4 bus space: MVreb: no effect or plug-in here has that name (did you mean MVerb?); the sound goes by without it",
+	}
+	var said []string
+	for _, m := range got {
+		said = append(said, strconv.Itoa(m.Line)+" "+m.Text)
+	}
+	if !slices.Equal(said, want) {
+		t.Errorf("told of:\n%s\nwant:\n%s", strings.Join(said, "\n"), strings.Join(want, "\n"))
 	}
 }

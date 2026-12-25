@@ -17,6 +17,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/flacenc"
+	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/pcm"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 )
@@ -330,6 +331,7 @@ func (w *mp3Writer) Close() error {
 // What it returns says, as it closes them, what each plug-in did (PluginReport).
 func Plugins(e *engine.Engine, saved map[string]plughost.Saved, warn func(string)) (done func() []PlugReport, err error) {
 	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true,
+		Effects: func() []string { return modules.EffectNames(engine.EffectNames()) },
 		Log: func(text string, isWarn bool) {
 			if isWarn && warn != nil {
 				warn(text)
