@@ -8,7 +8,9 @@ package wasmcache
 import (
 	"errors"
 	"io/fs"
+	"os"
 	"strings"
+	"sync"
 
 	"github.com/tetratelabs/wazero"
 )
@@ -19,18 +21,56 @@ func With(cfg wazero.RuntimeConfig, dir string) wazero.RuntimeConfig {
 	if dir == "" {
 		return cfg
 	}
-	cache, err := wazero.NewCompilationCacheWithDir(dir)
-	if err != nil {
-		return cfg
+	err := os.MkdirAll(dir, 0o700)
+	if err == nil {
+		var cache wazero.CompilationCache
+		if cache, err = wazero.NewCompilationCacheWithDir(dir); err == nil {
+			return cfg.WithCompilationCache(cache)
+		}
 	}
-	return cfg.WithCompilationCache(cache)
+	note(err)
+	return cfg
 }
 
 // Failed reports whether err, from starting a module, is the cache's and
 // not the module's: the module is then to be started again without one.
 func Failed(err error) bool {
-	if pe := (*fs.PathError)(nil); errors.As(err, &pe) {
-		return true // a module is given no files: the only ones are the cache's
+	if pe := (*fs.PathError)(nil); errors.As(err, &pe) || err != nil && strings.Contains(err.Error(), "compilationcache:") {
+		note(err) // a module is given no files: the only ones are the cache's
+		return true
 	}
-	return err != nil && strings.Contains(err.Error(), "compilationcache:")
+	return false
+}
+
+var (
+	mu    sync.Mutex
+	first error
+)
+
+// ErrDamaged is Lost's reason where what was kept cannot be read again. It
+// is not replaced: it stays so until it is deleted.
+var ErrDamaged = errors.New("a file kept there is damaged")
+
+func note(err error) {
+	if pe := (*fs.PathError)(nil); errors.As(err, &pe) {
+		err = pe.Err // "permission denied", without the name of a file that means nothing to a person
+	} else if strings.Contains(err.Error(), "compilationcache:") {
+		err = ErrDamaged
+	} else if i := strings.LastIndex(err.Error(), ": "); i >= 0 {
+		err = errors.New(err.Error()[i+2:]) // wazero gives a folder's PathError as text
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if first == nil {
+		first = err
+	}
+}
+
+// Lost is why something this program compiled could not be kept, or was
+// kept and could not be read again: the first such reason since it
+// started. nil: there was none.
+func Lost() error {
+	mu.Lock()
+	defer mu.Unlock()
+	return first
 }
