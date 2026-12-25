@@ -8,17 +8,45 @@ on:
 permissions:
   contents: read
 
-# The shared pmin CI: gofmt, vet, tests with the race detector, staticcheck
-# and the layering check. See CurtisD4q/pmin/.github/workflows/go.yml.
+# A pull request pushed to again is checked as it is now: the run on what it
+# was is stopped. Each commit of main is checked to the end.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+# The shared pmin CI: gofmt, vet, every test, staticcheck and the layering
+# check. See CurtisD4q/pmin/.github/workflows/go.yml. The race detector is
+# run by the job "race" below, in parts, for the time it takes.
 # susynth ships for Linux, macOS and Windows, so it also builds for each.
 jobs:
   go:
     uses: CurtisD4q/pmin/.github/workflows/go.yml@v1
     secrets: inherit
     with:
+      race: false
       extra: >-
         for t in linux/amd64 linux/arm64 darwin/arm64 windows/amd64; do
         GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/susynth || exit 1; done
+
+  # Every test again with the race detector, in parts side by side: in one
+  # job it took fifteen minutes. scripts/race-part.sh says what is in each,
+  # and "rest" is every package the others do not name.
+  race:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [corpus, live, host, editor, rest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: The tests, with the race detector
+        run: |
+          packages=$(scripts/race-part.sh ${{ matrix.part }})
+          test -n "$packages"
+          go test -timeout 20m -race $packages
 
   # The extra checks in .golangci.yml.
   lint:
