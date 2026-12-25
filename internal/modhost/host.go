@@ -173,7 +173,7 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 		defer o.Coming.Drop() // but for what is taken of it
 	}
 	if !o.Checked {
-		read, err := modules.Read(m.Dir)
+		read, err := modules.Again(m)
 		if err != nil {
 			return nil, err
 		}

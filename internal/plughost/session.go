@@ -41,6 +41,9 @@ type SessionConfig struct {
 	// Log, optional, hears what the person should know: a plug-in not
 	// found, a crash, a parameter that does not exist.
 	Log func(text string, warn bool)
+	// Effects, optional, gives the names of the effects that are no
+	// plug-ins: a name no plug-in has may be a slip for one of them.
+	Effects func() []string
 	// NoShm passes audio as text lines even where memory can be shared.
 	NoShm bool
 }
@@ -406,7 +409,7 @@ func Resolve(found []plugin.Info, name string) (plugin.Info, error) {
 	case 1:
 		return part[0], nil
 	case 0:
-		return plugin.Info{}, fmt.Errorf("it is not installed (susynth plugins lists the ones that are)")
+		return plugin.Info{}, errNotHere
 	}
 	var names []string
 	for _, i := range part {
@@ -424,12 +427,19 @@ func (p *plug) load() {
 		p.evmu.Unlock()
 		p.life.To(plugin.Closed)
 		if p.fx {
-			s.log(true, "plug-in effect %q: %v; the sound goes by without it", p.name, err)
+			s.log(true, "effect %q: %v; the sound goes by without it", p.name, err)
 			return
 		}
 		s.log(true, "plug-in %q: %v; :%s plays in its place", p.name, err, plugin.StandIn(plugin.Info{Kind: plugin.Instrument}))
 	}
 	info, err := s.find(BaseName(p.name), p.fx) // looks again when it is not known: it may have been installed since
+	if errors.Is(err, errNotHere) {
+		var effects []string
+		if s.cfg.Effects != nil {
+			effects = s.cfg.Effects()
+		}
+		err = errors.New(notHere(s.Found(), p.name, p.fx, effects))
+	}
 	if err != nil {
 		fail(err)
 		return

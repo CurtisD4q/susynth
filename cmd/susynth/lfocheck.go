@@ -5,6 +5,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/plugin"
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -37,6 +38,76 @@ func (c *lfoChecker) close() {
 	}
 }
 
+// open starts what the plug-ins are asked with, once, and reports whether
+// they can be asked.
+func (c *lfoChecker) open() bool {
+	if !c.opened {
+		c.opened = true
+		if s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true, Log: func(string, bool) {}}); err == nil && s != nil {
+			c.s = s
+		}
+	}
+	return c.s != nil
+}
+
+// names are the lines of code that name an effect or a plug-in nothing
+// here has: the set plays, but without it. The plug-ins of this computer
+// are looked for only when a set names one.
+func (c *lfoChecker) names(code string) []lang.Mistake {
+	type use struct {
+		line       int
+		what, name string // the part or the bus, and the plug-in it names
+		fx         bool
+	}
+	var uses []use
+	set := songOf(code)
+	for _, u := range set.Plugs {
+		if !u.Builtin && !u.SFZ && u.Slices == nil {
+			uses = append(uses, use{u.Line, u.Part, u.Name, u.Effect})
+		}
+	}
+	for _, b := range set.Buses {
+		if b.Plugin != "" {
+			uses = append(uses, use{b.Line, "bus " + b.Name, b.Plugin, true})
+		}
+	}
+	if len(uses) == 0 {
+		return nil
+	}
+	var found []plugin.Info
+	looked := false // whether the plug-ins could be looked for at all
+	if c.open() {
+		if s, ok := c.s.(interface {
+			Scan() ([]plugin.Info, error)
+		}); ok {
+			var err error
+			found, err = s.Scan()
+			looked = err == nil
+		}
+	}
+	effects := modules.EffectNames(engine.EffectNames())
+	var out []lang.Mistake
+	for _, u := range uses {
+		why := ""
+		if looked {
+			why = plughost.Unfit(found, u.name, u.fx, effects)
+		} else if near := plughost.Nearest(u.name, effects); u.fx && near != "" {
+			// it may be a plug-in that is installed: only what is all but
+			// an effect's name is told of
+			why = "no effect here has that name (did you mean " + near + "?)"
+		}
+		if why == "" {
+			continue
+		}
+		then := inWords("; {Lang}'s own sound plays in its place")
+		if u.fx {
+			then = "; the sound goes by without it"
+		}
+		out = append(out, lang.Mistake{Line: u.line, Text: u.what + ": " + u.name + ": " + why + then})
+	}
+	return out
+}
+
 // notes are the lfo and midi lines of code whose control is not one of
 // its plug-in's. A plug-in that is not installed or does not load is
 // passed over: the set's other notes say so.
@@ -51,14 +122,7 @@ func (c *lfoChecker) notes(code string) []lang.Mistake {
 	if len(lfos)+len(wired) == 0 {
 		return nil
 	}
-	if !c.opened {
-		c.opened = true
-		// no plug-ins here: nothing can be said of their controls
-		if s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true, Log: func(string, bool) {}}); err == nil && s != nil {
-			c.s = s
-		}
-	}
-	if c.s == nil {
+	if !c.open() { // no plug-ins here: nothing can be said of their controls
 		return nil
 	}
 	effect := map[string]bool{} // by the plug-in's name lowered: it is an effect

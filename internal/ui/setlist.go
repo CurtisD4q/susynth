@@ -36,7 +36,7 @@ func (a *App) saveSetlist() {
 	if _, err := paths.Ensure(paths.ConfigDir()); err == nil {
 		err = safefile.WriteString(paths.SetlistFile(), strings.Join(a.setlist, "\n")+"\n", 0o644)
 		if err != nil {
-			a.say("could not save the set list: "+err.Error(), true)
+			a.say("could not save the set list: "+withoutPath(err), true)
 		}
 	}
 }

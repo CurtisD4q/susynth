@@ -62,7 +62,7 @@ func (a *App) exportTo(typed string) {
 		}
 	}
 	if err != nil {
-		a.say("export: "+err.Error(), true)
+		a.say("export: "+withoutPath(err), true)
 		return
 	}
 	a.exportFile = file

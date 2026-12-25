@@ -53,6 +53,18 @@ func BringsSample(name string) (Known, bool) {
 	return Known{}, false
 }
 
+// EffectNames are have, the effects that are here, and those the known
+// modules bring: the names a misspelt effect may have been meant for,
+// whether or not its module has been added.
+func EffectNames(have []string) []string {
+	out := slices.Clone(have)
+	for _, k := range known {
+		out = append(out, k.Effects...)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
 // KnownModules are the modules made beside susynth, by name: what a
 // person with none added is told of.
 func KnownModules() []Known { return slices.Clone(known) }

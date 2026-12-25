@@ -177,7 +177,8 @@ type App struct {
 	status    string    // the message row; it does not expire
 	statusErr bool
 	statusAt  time.Time
-	editN     int // how many times the code has been changed: what poll draws for
+	warned    string // what the last run said could not be done (warnRow)
+	editN     int    // how many times the code has been changed: what poll draws for
 
 	prompt   *prompt
 	awaiting string // "mute", "solo" or "stop" while a track number is expected; "view" while a page's number is (Alt+v)
@@ -292,7 +293,7 @@ func (a *App) addTemplates() {
 	}
 	added, err := templates.Install(paths.SetsDir(), sets)
 	if err != nil {
-		a.say("the template sets were not added: "+err.Error(), true)
+		a.say("the template sets were not added: "+withoutPath(err), true)
 		return
 	}
 	a.cfg.Templates = version
@@ -821,7 +822,7 @@ func (a *App) altKey(k key) {
 		a.usePalette()
 		a.cfg.Theme = a.th.Name
 		if err := a.cfg.Save(); err != nil {
-			a.say("theme: "+a.th.Name+", but it could not be saved: "+err.Error(), true)
+			a.say("theme: "+a.th.Name+", but it could not be saved: "+withoutPath(err), true)
 			return
 		}
 		a.say("theme: "+a.th.Name, false)
@@ -990,6 +991,8 @@ func (a *App) pollSeq() {
 		a.say(a.recordingStopped(err), true)
 	}
 	sawErr := false
+	fresh := time.Since(a.statusAt) < 2*time.Second && !a.statusErr // what the person just did is on the message row
+	var warned []string                                             // what this batch says could not be done, though the set plays
 	for _, n := range a.seq.Notes() {
 		switch n.Kind {
 		case "err":
@@ -1002,7 +1005,14 @@ func (a *App) pollSeq() {
 			a.addLog("err", e.String(), n.Line)
 			sawErr = true
 		case "log":
-			a.addLog("log", n.Text, 0)
+			if !n.Warn {
+				a.addLog("log", n.Text, 0)
+				continue
+			}
+			n.Line, n.Text = a.placed(n.Line, n.Text)
+			text := codeErr{Line: n.Line - 1, Text: n.Text}.String()
+			a.log = append(a.log, logLine{At: time.Now(), Kind: "log", Text: text, Line: n.Line})
+			warned = append(warned, text)
 		case "hint": // the code does something not as it may seem
 			n.Line, n.Text = a.placed(n.Line, n.Text)
 			a.addLog("log", n.Text, n.Line)
@@ -1044,6 +1054,9 @@ func (a *App) pollSeq() {
 			a.addLog("info", msg, 0)
 		}
 	}
+	if !sawErr {
+		a.warnRow(warned, fresh)
+	}
 	if sawErr {
 		// an error in the same batch stays on the message row
 		for i := len(a.log) - 1; i >= 0; i-- {
@@ -1052,6 +1065,28 @@ func (a *App) pollSeq() {
 				break
 			}
 		}
+	}
+}
+
+// warnRow shows on the message row what a run says could not be done, the
+// first of it: the set plays, and the log has it all. What was said of the
+// last run too does not cover what the person has just done (a value
+// nudged runs the code each time).
+func (a *App) warnRow(texts []string, fresh bool) {
+	if len(texts) == 0 {
+		return
+	}
+	said, text := a.warned == texts[0], texts[0]
+	a.warned = texts[0]
+	if said && fresh {
+		return
+	}
+	if more := len(texts) - 1; more > 0 {
+		text += fmt.Sprintf(" (and %d more: Alt+l shows the log)", more)
+	}
+	a.status, a.statusErr, a.statusAt = text, false, time.Now()
+	if a.inMint {
+		mint.ToastWarn(text)
 	}
 }
 
@@ -1275,7 +1310,7 @@ func (a *App) saveSet(name string) {
 		err = safefile.WriteString(p, a.ed.Text(), 0o644)
 	}
 	if err != nil {
-		a.say("save failed: "+err.Error(), true)
+		a.say("save failed: "+withoutPath(err), true)
 		return
 	}
 	a.setName, a.dirty = strings.TrimSuffix(filepath.Base(p), ".glicol"), false
@@ -1302,7 +1337,11 @@ func (a *App) loadSetAs(name string, how opening) {
 		text, err = readSetFile(p)
 	}
 	if err != nil {
-		a.say("load failed: "+err.Error(), true)
+		why := withoutPath(err)
+		if why != err.Error() { // the path was all that said which file
+			why = filepath.Base(p) + ": " + why
+		}
+		a.say("load failed: "+why, true)
 		return
 	}
 	a.putSet(p, text)
@@ -1341,12 +1380,28 @@ func (a *App) listSets() string {
 }
 
 // recordingStopped says why a recording ended before it was asked to, and
-// where what it kept is, if it kept any.
+// the name of the file with what it kept, if it kept any: short enough to
+// show whole on an 80-column message row. The Recordings page lists the file.
 func (a *App) recordingStopped(err error) string {
+	why := "recording stopped: " + withoutPath(err)
 	if _, gone := os.Stat(a.recFile); gone != nil {
-		return "the recording stopped: " + err.Error() + " — nothing was recorded"
+		return why + "; nothing was recorded"
 	}
-	return "the recording stopped: " + err.Error() + " — what was recorded until then is in " + a.recFile
+	return why + "; kept in " + filepath.Base(a.recFile)
+}
+
+// withoutPath is what went wrong with a file, in the words of err but for
+// the file's path: a long one would push the reason off the end of the
+// message row.
+func withoutPath(err error) string {
+	text := err.Error()
+	if pe := (*os.PathError)(nil); errors.As(err, &pe) {
+		return strings.Replace(text, pe.Error(), pe.Err.Error(), 1)
+	}
+	if le := (*os.LinkError)(nil); errors.As(err, &le) {
+		return strings.Replace(text, le.Error(), le.Err.Error(), 1)
+	}
+	return text
 }
 
 func (a *App) toggleRecord() {
@@ -1356,19 +1411,19 @@ func (a *App) toggleRecord() {
 			a.say(a.recordingStopped(err), true)
 			return
 		}
-		a.say(fmt.Sprintf("saved %s (%.0fs)", a.recFile, d.Seconds()), false)
+		a.say(fmt.Sprintf("saved %s (%.0fs)", shortPath(a.recFile), d.Seconds()), false)
 		return
 	}
 	if _, err := paths.Ensure(paths.RecordingsDir()); err != nil {
-		a.say("cannot create recordings folder: "+err.Error(), true)
+		a.say("cannot make the recordings folder: "+withoutPath(err), true)
 		return
 	}
 	a.recFile = filepath.Join(paths.RecordingsDir(), "set-"+time.Now().Format("20060102-150405")+".wav")
 	if err := a.eng.StartRecording(a.recFile); err != nil {
-		a.say("cannot record: "+err.Error(), true)
+		a.say("cannot record: "+withoutPath(err), true)
 		return
 	}
-	a.say("recording → "+a.recFile, false)
+	a.say("recording → "+shortPath(a.recFile), false)
 }
 
 // songPlaying says whether a song is playing, with a note when none is.

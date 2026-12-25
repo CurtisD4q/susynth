@@ -15,6 +15,7 @@
 "// NAME plays sfz "
 "// NAME plays tone "
 "// NAME through "
+"; Glicol's own sound plays in its place"
 "; until then Glicol's own sound plays"
 "A comment such as // lead plays %s plays a chain's notes on it\n"
 "Glicol is ready (%.1f s), but %s has a damaged file, so each start compiles it again. Delete the folder wazero-... in it, then: susynth warm\n"

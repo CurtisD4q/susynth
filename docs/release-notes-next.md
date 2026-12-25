@@ -70,7 +70,8 @@ settings are then where susynth looks for them, with nothing else changed in the
 **Three things are left behind under the old name**, and nothing removes them:
 
 - the old program and its helper, `susynth-glicol` and `susynth-glicol-plughost`, where
-  they were installed. `susynth-glicol uninstall` removes them and keeps your files;
+  they were installed. Remove them with `rm`: `install.sh` says the command. (The old
+  program's own `uninstall` no longer finds them, since its list of files moved with yours);
 - the old manual page;
 - the old cache folder (`~/.cache/susynth-glicol`), about 40 MB. It can be deleted. The new
   susynth compiles Glicol's engine once more, into `~/.cache/susynth`.
@@ -196,7 +197,17 @@ Each module has its own licence:
   mistake in it, lost the last good render of the song. A render over an old file now needs
   room on the disk for both.
 - **susynth starts when its cache cannot be used**, on a full disk say, or with a damaged file
-  in it.
+  in it. `susynth warm` says when it could not keep the language compiled, and why.
+- **A set too big for the computer is told so rightly.** susynth says how much it needs at that
+  moment, and no longer blames the system for it.
+- **A recording cut off by a full disk is a whole file** up to there; if nothing fitted, no empty
+  file is left. A theme chosen with `Alt+t` is saved at once, and susynth says so if it cannot be.
+- **A module can be taken away while a set plays.** The sound goes on.
+- **A misspelt effect is told of.** `// keys through revrb` passed `check` with a plain "ok". It is
+  now a warning, with the nearest name (did you mean `reverb`?), in `check`, `render` and the
+  editor. The editor also shows on the message row what a run warns of; before, only the log did.
+- **Why a file could not be saved can be read.** The reason was often pushed off the end of the
+  message row by the file's path.
 - **A long refusal is shown whole** under the code, and not cut at the edge.
 - **The screen keeps up.** While a set plays it is drawn as often as Settings says (60 times a
   second unless you change it); before, it was ten. A key shows at once, where it could take a
@@ -231,19 +242,15 @@ notice:
 
 ## What could not be confirmed
 
-- **The move of the folders was read in the code (`internal/paths/paths.go`), not tried**
-  on a machine that had the old program installed.
-- **That the old program, its manual page and its cache are left behind** is taken from
-  finding no code that removes them. It was not tried.
+- **An update from 1.5.2 was tried on Linux only**: with its sets, a theme, a sample and a
+  recording, each was found after it, and a set rendered the same bytes.
 - **The effects on macOS and Windows** were not run. That they are refused there is taken
   from the module's build script, which builds for Linux only, and from the code that
   looks for a helper for the computer it is on.
-- **The one-command install** was not run. What it would look for is read from
-  `install.sh`, and what the releases hold from their lists of files.
+- **The one-command install** was run against archives made here, not against a real release:
+  there is none under the new name yet.
 - **Listening.** One set, `glass_circuit`, was listened to with Glicol from the module, on
   25 December. Nothing else has been listened to.
-- **That the editor says the same as `check` and `render`** for a set that lacks a module is
-  taken from the commit that made it so (#63); it was not tried in the editor.
 - **The changes were read by their titles and their commits' own words**, and the
   facts above were then looked for in the code. A change that a person would notice and
   that no commit speaks of could have been missed.

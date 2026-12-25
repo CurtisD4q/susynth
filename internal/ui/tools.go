@@ -129,7 +129,7 @@ func (a *App) writeWeb() {
 	}
 	file := filepath.Join(dir, name+".web.glicol")
 	if err := safefile.WriteString(file, text, 0o644); err != nil {
-		a.say("not written: "+err.Error(), true)
+		a.say("not written: "+withoutPath(err), true)
 		return
 	}
 	said := "written for glicol.org: " + shortPath(file)

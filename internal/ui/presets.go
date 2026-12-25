@@ -99,7 +99,7 @@ func (a *App) savePreset(typed string) {
 	case errors.Is(err, presets.ErrExists):
 		a.say("you have a preset called "+name+" already: Alt+Z and "+name+"! writes over it", true)
 	case err != nil:
-		a.say("preset: "+err.Error(), true)
+		a.say("preset: "+withoutPath(err), true)
 	default:
 		with := ""
 		if n := len(mover.Uses(a.ed.Text(), a.presetChain)); n > 0 {
@@ -122,7 +122,7 @@ func (a *App) deletePreset(it soundItem, armed string) {
 		return
 	}
 	if err := a.shelf().Delete(presetsDir(), it.name); err != nil {
-		a.say("preset: "+err.Error(), true)
+		a.say("preset: "+withoutPath(err), true)
 		return
 	}
 	a.say("deleted your preset "+it.name, false)

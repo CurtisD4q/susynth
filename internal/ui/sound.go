@@ -58,7 +58,7 @@ func (a *App) loadSound(live bool) {
 	a.soundAt = stamp
 	sf, err := soundfile.Read(path)
 	if err != nil {
-		a.say("the sound file "+filepath.Base(path)+" was not read: "+err.Error(), true)
+		a.say("the sound file "+filepath.Base(path)+" was not read: "+withoutPath(err), true)
 		return
 	}
 	a.sound = sf
@@ -160,7 +160,7 @@ func (a *App) editSound(fn func(text string) (string, error)) bool {
 	path := soundfile.Path(a.setFile)
 	old, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
-		a.say("the sound file was not read: "+err.Error(), true)
+		a.say("the sound file was not read: "+withoutPath(err), true)
 		return false
 	}
 	text, err := fn(string(old))
@@ -168,7 +168,7 @@ func (a *App) editSound(fn func(text string) (string, error)) bool {
 		err = safefile.WriteString(path, text, 0o644)
 	}
 	if err != nil {
-		a.say("not kept: "+err.Error(), true)
+		a.say("not kept: "+withoutPath(err), true)
 		return false
 	}
 	a.loadSound(true)
@@ -266,7 +266,7 @@ func (a *App) keepPlugState(plug string) {
 	lib := "states/" + soundfile.LibName(base+"-"+plughost.BaseName(plug)+"-"+soundfile.Fingerprint(js)[:6]) + ".state"
 	print, err := soundfile.Keep(lib, js)
 	if err != nil {
-		a.say("not kept: "+err.Error(), true)
+		a.say("not kept: "+withoutPath(err), true)
 		return
 	}
 	if !a.editSound(func(text string) (string, error) {
@@ -297,7 +297,7 @@ func (a *App) keepPreset(plug string) {
 		if b, err := os.ReadFile(p.Location); err == nil {
 			lib = "presets/" + soundfile.LibName(plughost.BaseName(plug)) + "/" + soundfile.LibName(filepath.Base(p.Location))
 			if print, err = soundfile.Keep(lib, b); err != nil {
-				a.say("not kept: "+err.Error(), true)
+				a.say("not kept: "+withoutPath(err), true)
 				return
 			}
 			ref = "lib:" + lib

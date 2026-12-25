@@ -105,7 +105,7 @@ func inSet(set *songmodel.Set, name string) bool {
 func (a *App) saveState(setPath string) bool {
 	st := a.stateNow(setPath)
 	if err := st.Write(songstate.Path(setPath)); err != nil {
-		a.say("the set is saved, but its state (mix, plug-in sounds, settings) is not: "+err.Error(), true)
+		a.say("the set is saved, but its state (mix, plug-in sounds, settings) is not: "+withoutPath(err), true)
 		return false
 	}
 	os.Remove(plughost.SavedPath(setPath))
@@ -124,7 +124,7 @@ func (a *App) noState(setPath string) {
 	a.eng.SetStartMix(nil)
 	saved, favs, err := songstate.Plugins(setPath)
 	if err != nil {
-		a.say("the plug-ins' saved sounds could not be read: "+err.Error(), true)
+		a.say("the plug-ins' saved sounds could not be read: "+withoutPath(err), true)
 	}
 	a.songPlugs, a.songFavs = saved, favs
 	a.keepPlugSounds()

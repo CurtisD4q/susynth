@@ -89,7 +89,7 @@ func (a *App) askPack() {
 func (a *App) packSong(typed string) {
 	file, err := filepath.Abs(paths.Expand(typed))
 	if err != nil {
-		a.say("pack: "+err.Error(), true)
+		a.say("pack: "+withoutPath(err), true)
 		return
 	}
 	if st, err := os.Stat(file); err == nil && st.IsDir() {
@@ -105,7 +105,7 @@ func (a *App) packSong(typed string) {
 	}
 	state, err := a.stateNow(setFile).Bytes()
 	if err != nil {
-		a.say("pack: "+err.Error(), true)
+		a.say("pack: "+withoutPath(err), true)
 		return
 	}
 	song := songpack.Song{Name: a.setName, Text: text, State: state, SamplesDir: a.samplesDir(), Samples: out.files, Needs: out.needs}
@@ -118,7 +118,7 @@ func (a *App) packSong(typed string) {
 	}
 	m, err := songpack.Write(file, song)
 	if err != nil {
-		a.say("the song was not packed: "+err.Error(), true)
+		a.say("the song was not packed: "+withoutPath(err), true)
 		return
 	}
 	var bytes int64
@@ -187,23 +187,23 @@ func (a *App) openPack(typed string) {
 		p, err = songpack.Open(file)
 	}
 	if err != nil {
-		a.say("the pack was not opened: "+err.Error(), true)
+		a.say("the pack was not opened: "+withoutPath(err), true)
 		return
 	}
 	if _, err := paths.Ensure(paths.SetsDir()); err != nil {
-		a.say("the pack was not opened: "+err.Error(), true)
+		a.say("the pack was not opened: "+withoutPath(err), true)
 		return
 	}
 	// the library's files first: the set's sound file names them
 	libAdded, libKept, err := p.UnpackLibrary(soundfile.Library())
 	if err != nil {
-		a.say("the pack was not all unpacked: "+err.Error(), true)
+		a.say("the pack was not all unpacked: "+withoutPath(err), true)
 		return
 	}
 	was := soundsOf(p.SampleFiles())
 	u, err := p.Unpack(paths.SetsDir(), a.samplesDir())
 	if err != nil {
-		a.say("the pack was not all unpacked: "+err.Error(), true)
+		a.say("the pack was not all unpacked: "+withoutPath(err), true)
 		return
 	}
 	if len(u.Added) > 0 {
