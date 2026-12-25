@@ -203,6 +203,11 @@ Each module has its own licence:
 - **A recording cut off by a full disk is a whole file** up to there; if nothing fitted, no empty
   file is left. A theme chosen with `Alt+t` is saved at once, and susynth says so if it cannot be.
 - **A module can be taken away while a set plays.** The sound goes on.
+- **A misspelt effect is told of.** `// keys through revrb` passed `check` with a plain "ok". It is
+  now a warning, with the nearest name (did you mean `reverb`?), in `check`, `render` and the
+  editor. The editor also shows on the message row what a run warns of; before, only the log did.
+- **Why a file could not be saved can be read.** The reason was often pushed off the end of the
+  message row by the file's path.
 - **A long refusal is shown whole** under the code, and not cut at the edge.
 - **The screen keeps up.** While a set plays it is drawn as often as Settings says (60 times a
   second unless you change it); before, it was ten. A key shows at once, where it could take a
