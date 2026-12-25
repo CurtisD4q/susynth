@@ -1,20 +1,18 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"slices"
 	"time"
 
-	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/glicolvm"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
-// warm compiles Glicol's engine into the cache now, so the first launch
-// does not wait for it. `susynth install` runs it; running it again
+// warm compiles the language's engine into the cache now, so the first
+// launch does not wait for it: the engine that plays, which is the added
+// module's when the language is. `susynth install` runs it; running it again
 // does no harm.
 func warm(args []string) int {
 	if len(args) != 0 {
@@ -22,7 +20,7 @@ func warm(args []string) int {
 		return 2
 	}
 	t := time.Now()
-	vm, err := glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: live.DefaultBPM, CacheDir: paths.CacheDir()})
+	vm, err := startEngine("", live.DefaultBPM, paths.CacheDir())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth warm:", err)
 		return 1

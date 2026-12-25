@@ -1,8 +1,6 @@
 package main
 
 import (
-	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"math"
@@ -11,12 +9,43 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/glicol"
-	"github.com/CurtisD4q/susynth/internal/glicolvm"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
+
+// startEngine is one engine of the sets' language by itself, with nothing
+// of the sequencer or the mixer around it, at a tempo: the engine that
+// plays code, from the module when the language is the added module's.
+func startEngine(code string, bpm float64, cache string) (lang.Player, error) {
+	run := chosen.Runner()
+	p, err := run.Engine().Start(lang.Options{Version: run.VersionOf(code), SampleRate: engine.SampleRate, CacheDir: cache})
+	if err != nil {
+		return nil, err
+	}
+	if err := p.SetTempo(bpm); err != nil {
+		p.Close()
+		return nil, err
+	}
+	return p, nil
+}
+
+// sayRefused says why an engine did not take in's code, on its line when
+// that is known.
+func sayRefused(in, code string, err error) {
+	line, text, ok := chosen.Runner().Explain(code, err)
+	switch {
+	case ok && line > 0:
+		fmt.Fprintf(os.Stderr, "%s:%d: %s\n", in, line, text)
+	case ok:
+		fmt.Fprintf(os.Stderr, "%s: %s\n", in, text)
+	default:
+		fmt.Fprintln(os.Stderr, "susynth:", err)
+	}
+}
 
 // bench measures Glicol's side of a set, with no sound: how long its
 // engine takes to start, to take the code, to make its first sound, to
@@ -71,12 +100,7 @@ func bench(args []string) int {
 		cache = dir
 	}
 	fail := func(err error) int {
-		var ge *glicolvm.Error
-		if errors.As(err, &ge) && ge.Line > 0 {
-			fmt.Fprintf(os.Stderr, "%s:%d: %s\n", in, ge.Line, ge.Text)
-		} else {
-			fmt.Fprintln(os.Stderr, "susynth:", err)
-		}
+		sayRefused(in, code, err)
 		return 1
 	}
 	bpm, ok := tempoOf(code)
@@ -85,7 +109,7 @@ func bench(args []string) int {
 	}
 
 	t0 := time.Now()
-	vm, err := glicolvm.New(context.Background(), glicolvm.Options{SampleRate: engine.SampleRate, BPM: bpm, Seed: 42, CacheDir: cache, Version: glicol.Version(code)})
+	vm, err := startEngine(code, bpm, cache)
 	start := time.Since(t0)
 	if err != nil {
 		return fail(err)
@@ -121,7 +145,7 @@ func bench(args []string) int {
 			edit = time.Since(t)
 		}
 		t := time.Now()
-		_, bufs, err := vm.Chains(frames)
+		block, err := vm.Render(frames)
 		d := time.Since(t)
 		if err != nil {
 			return fail(err)
@@ -131,7 +155,7 @@ func bench(args []string) int {
 			slow++
 		}
 		if first < 0 {
-			for _, b := range bufs {
+			for _, b := range block.Sound {
 				if j := slices.IndexFunc(b, func(x float32) bool { return x != 0 }); j >= 0 {
 					first = (float64(i*frames) + float64(j/2)) / engine.SampleRate
 					break
@@ -163,6 +187,8 @@ func bench(args []string) int {
 	fmt.Printf("run again     %s (while playing, as ^E)\n", ms(edit))
 	fmt.Printf("step          median %s, 99%% %s, worst %s (%d steps)\n", ms(pct(0.5)), ms(pct(0.99)), ms(steps[len(steps)-1]), len(steps))
 	fmt.Printf("load          %.1f%% of real time; %d steps took over half their time\n", 100*total.Seconds() / *secs, slow)
-	fmt.Printf("glicol memory %.1f MB\n", float64(vm.Memory())/(1<<20))
+	if w, ok := vm.(runner.Weigher); ok {
+		fmt.Printf("glicol memory %.1f MB\n", float64(w.Memory())/(1<<20))
+	}
 	return 0
 }

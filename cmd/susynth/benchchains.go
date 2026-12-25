@@ -8,9 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/glicol"
-	"github.com/CurtisD4q/susynth/internal/glicolrun"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/runner"
@@ -53,15 +52,16 @@ func copies(chain string, n int) string {
 // chainsLoad plays n copies of chain for secs and gives how long its
 // 99th-slowest block in a hundred took, as a share of the block's time.
 // The copies are shared among cores engines as a set's chains are when it
-// plays (glicol.Split).
+// plays (Runner.Split).
 func chainsLoad(cache, chain string, n, cores int, secs float64) (float64, error) {
 	code := copies(chain, n)
-	vm, err := runner.Start(glicolrun.Engine, lang.Options{SampleRate: engine.SampleRate, CacheDir: cache}, cores)
+	run := chosen.Runner()
+	vm, err := runner.Start(run.Engine(), lang.Options{SampleRate: engine.SampleRate, CacheDir: cache}, cores)
 	if err != nil {
 		return 0, err
 	}
 	defer vm.Close()
-	parts, _ := glicol.Split(code, cores, nil)
+	parts, _ := run.Split(code, cores, nil)
 	add := func(part string, _ map[string]bool, add runner.AddSample) error {
 		return live.AddSamples(add, part)
 	}
