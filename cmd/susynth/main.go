@@ -316,7 +316,11 @@ func main() {
 				fmt.Printf("  %-16s %d file(s), %.1fs\n", b.Name, len(b.Samples), b.Seconds())
 			}
 			own := ownSamples()
-			fmt.Printf("Glicol's own samples, played with no folder (%d): sp \\NAME\n", len(own))
+			if len(own) == 0 {
+				fmt.Println(noOwnSamples())
+			} else {
+				fmt.Printf("Glicol's own samples, played with no folder (%d): sp \\NAME\n", len(own))
+			}
 			for i := 0; i < len(own); i += 6 {
 				fmt.Print(" ")
 				for _, n := range own[i:min(i+6, len(own))] {
@@ -336,7 +340,7 @@ func main() {
 		case "view":
 			os.Exit(view(args[1:]))
 		case "version", "-version", "--version":
-			fmt.Println("susynth", version())
+			fmt.Println("susynth", versionLine())
 			return
 		case "help", "-h", "--help":
 			fmt.Print(usage)
@@ -723,7 +727,7 @@ func render(args []string) int {
 		for _, line := range said {
 			fmt.Fprintln(os.Stderr, "susynth:", line)
 		}
-		fmt.Fprintf(os.Stderr, "susynth: %s was written, and is not the set as it sounds: for a while its sound went by those effects. Render it again.\n", *out)
+		fmt.Fprintf(os.Stderr, "susynth: %s was written, and is not the set as it sounds: its sound went by those effects, for a while or all through. If a helper only stopped, render it again; if an effect is at fault, susynth modules check says more.\n", *out)
 		return 1
 	}
 	if *asJSON {
