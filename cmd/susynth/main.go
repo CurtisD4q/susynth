@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/CurtisD4q/min-base/safefile"
 	"github.com/CurtisD4q/min-base/selfinstall"
 	"github.com/CurtisD4q/susynth/internal/audio"
 	"github.com/CurtisD4q/susynth/internal/config"
@@ -813,13 +815,11 @@ func exportMIDI(args []string) int {
 	if *out == "" {
 		*out = in[:len(in)-len(filepath.Ext(in))] + ".mid"
 	}
-	f, err := os.Create(paths.Expand(*out))
+	var smf bytes.Buffer
+	num, den := timeOf(code)
+	err = midi.WriteSMF(&smf, bpm, num, den, names, notes)
 	if err == nil {
-		num, den := timeOf(code)
-		err = midi.WriteSMF(f, bpm, num, den, names, notes)
-		if cerr := f.Close(); err == nil {
-			err = cerr
-		}
+		err = safefile.Write(paths.Expand(*out), smf.Bytes(), 0o644)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth:", err)
@@ -921,14 +921,20 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 	rep, err = export.WriteTagged(paths.Expand(out), target, tags, func(write func([]float32) error) error {
 		var rerr error
 		ns, rerr = live.RenderNotes(e, paths.CacheDir(), code, secs, write, note)
+		if rerr == nil && slices.ContainsFunc(ns, func(n live.Note) bool { return n.Kind == "err" || n.Kind == "ask" }) {
+			rerr = errNotPlayed // nothing is written, and a file already there stays
+		}
 		return rerr
 	})
 	plugs = closePlugins()
-	if errs = sayNotes(w, in, ns); errs > 0 {
-		os.Remove(paths.Expand(out))
+	if errs = sayNotes(w, in, ns); errors.Is(err, errNotPlayed) {
+		err = nil // the notes have said why
 	}
 	return rep, plugs, errs, err
 }
+
+// errNotPlayed ends a render of a set that does not play.
+var errNotPlayed = errors.New("the set does not play")
 
 // renderRaw writes Glicol's sound straight from its engine, with nothing of
 // the mixer in the way: what Glicol alone gives for this code.
@@ -971,8 +977,10 @@ func renderRaw(in, code, out string, secs float64) int {
 		}
 		left -= n
 	}
-	if cerr := w.Close(); err == nil {
-		err = cerr
+	if err != nil {
+		w.Discard()
+	} else {
+		err = w.Close()
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "susynth:", err)
