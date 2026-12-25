@@ -141,7 +141,7 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 		s.Sections = []mint.Section{{Rows: rows}}
 		s.Refresh = func(s *mint.Screen) {
 			a.syncSel(s)
-			s.Dock = []mint.Section{{Rows: []mint.Row{mint.Note(a.w(settingRows[min(a.ps.sel, int(numSettings)-1)].hint))}}}
+			s.Dock = []mint.Section{{Rows: []mint.Row{mint.Note(a.settingHint(min(a.ps.sel, int(numSettings)-1)))}}}
 		}
 	case pageSounds:
 		s.TopInfo = a.pageInfo // on the page's band: the bottom band keeps the set

@@ -139,6 +139,9 @@ type App struct {
 	runEpoch  map[int]int // run id -> len(lineEdits) when it ran
 
 	oscIn       *osc.Server      // OSC in, when on (outputs.go)
+	oscInWhy    string           // why it could not be switched on; "" when it was
+	oscInLook   time.Time        // when its port was last looked at, while another program has it
+	oscInTaken  bool             // and whether it had it then
 	lnk         *link.Link       // the Link session, when Link is on (outputs.go)
 	lnkPlaying  bool             // the session's transport as last acted on
 	dropSeen    int              // dropouts the bottom band has seen
