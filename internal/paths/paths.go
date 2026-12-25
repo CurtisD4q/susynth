@@ -87,7 +87,12 @@ func SetsDir() string { return filepath.Join(DataDir(), "sets") }
 const MaxSet = 1 << 20
 
 // ReadSet reads a set or a plan, or says that the file is too big to be one.
+// A pipe is read where the shell made it (check <(…), /dev/stdin); one that
+// is a file's name is refused, as opening it waits for whoever writes to it.
 func ReadSet(file string) ([]byte, error) {
+	if fi, err := os.Stat(file); err == nil && fi.Mode()&os.ModeNamedPipe != 0 && !strings.HasPrefix(file, "/dev/") && !strings.HasPrefix(file, "/proc/") {
+		return nil, fmt.Errorf("%s is not a file", filepath.Base(file))
+	}
 	f, err := os.Open(file)
 	if err != nil {
 		return nil, err

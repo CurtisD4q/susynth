@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -139,9 +139,10 @@ var (
 // so that a file that is not one is an error and not a long wait.
 const (
 	maxSFZFile  = 16 << 20 // bytes of one file
-	maxSFZText  = 64 << 20 // bytes read in all, and bytes of the whole text
+	maxSFZText  = 16 << 20 // bytes read in all, and bytes of the whole text
 	maxSFZFiles = 20000    // files read in, a file read twice counting twice
 	maxSFZNames = 4 << 30  // bytes looked through for #define names
+	maxSFZDefs  = 10_000   // #define names
 )
 
 // maxSFZMerge is how many opcodes may be given to regions, a group's to
@@ -198,7 +199,7 @@ func ForgetSFZ(id int) {
 type sfzReader struct {
 	root  string
 	defs  map[string]string
-	names []string // of defs, longest first; nil: to be made again
+	names []string // of defs, longest first
 	out   strings.Builder
 
 	files, read, looked int
@@ -237,7 +238,11 @@ func (r *sfzReader) file(path string, depth int) error {
 		}
 		if m := sfzDefine.FindStringSubmatch(line); m != nil {
 			if _, had := r.defs[m[1]]; !had {
-				r.names = nil
+				if len(r.defs) == maxSFZDefs {
+					return fmt.Errorf("%s: %w", base, tooBig{errors.New("it has too many #define names")})
+				}
+				i, _ := slices.BinarySearchFunc(r.names, m[1], longestFirst)
+				r.names = slices.Insert(r.names, i, m[1])
 			}
 			r.defs[m[1]] = m[2]
 			continue
@@ -265,17 +270,6 @@ func (r *sfzReader) file(path string, depth int) error {
 // named is a line with its #define names put in place, the longest names
 // first, so $KEY does not eat the start of $KEYS.
 func (r *sfzReader) named(line string) (string, error) {
-	if r.names == nil {
-		for n := range r.defs {
-			r.names = append(r.names, n)
-		}
-		sort.Slice(r.names, func(a, b int) bool {
-			if len(r.names[a]) != len(r.names[b]) {
-				return len(r.names[a]) > len(r.names[b])
-			}
-			return r.names[a] < r.names[b]
-		})
-	}
 	for _, n := range r.names {
 		if r.looked += len(line) + 32; r.looked > maxSFZNames {
 			return "", tooBig{errors.New("it has too many #define names")}
@@ -290,6 +284,14 @@ func (r *sfzReader) named(line string) (string, error) {
 		line = strings.ReplaceAll(line, n, r.defs[n])
 	}
 	return line, nil
+}
+
+// longestFirst is the order names are put in place: $key before $k.
+func longestFirst(a, b string) int {
+	if len(a) != len(b) {
+		return len(b) - len(a)
+	}
+	return strings.Compare(a, b)
 }
 
 func readSFZ(path, bank string) (*SFZ, error) {

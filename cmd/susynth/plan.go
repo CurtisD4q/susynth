@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/paths"
@@ -90,7 +89,7 @@ func count(n int, what string) string {
 }
 
 func printJSON(v any, code int) int {
-	enc := json.NewEncoder(os.Stdout)
+	enc := json.NewEncoder(jsonOut)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(v); err != nil {
