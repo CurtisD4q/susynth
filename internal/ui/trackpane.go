@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // The Tracks pane can take the keys (Alt+c), as the Mixer's strips do: ↑↓
@@ -217,12 +218,15 @@ func (a *App) gotoLoop(name string) bool {
 
 // loopOnCursor is the heard chain the editor's cursor is in, by name ("" in
 // a chain that is not heard, such as ~lfo, or in none).
-func (a *App) loopOnCursor() string {
+func (a *App) loopOnCursor() string { return a.heardAtCursor(a.song) }
+
+// heardAtCursor is loopOnCursor in the set that set gives.
+func (a *App) heardAtCursor(set func() *songmodel.Set) string {
 	if a.ed == nil {
 		return ""
 	}
 	line := min(a.ed.row, len(a.ed.lines)-1) + 1
-	if p, ok := a.song().PartAt(line); ok && p.Heard {
+	if p, ok := set().PartAt(line); ok && p.Heard {
 		return p.Name
 	}
 	return ""

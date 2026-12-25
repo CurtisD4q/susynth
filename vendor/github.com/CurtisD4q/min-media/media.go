@@ -9,6 +9,7 @@
 package media
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -21,6 +22,13 @@ import (
 // MaxBytes is the most sound data a decoder reads from one file: 1 GiB.
 const MaxBytes = 1 << 30
 
+// ErrTooLong is the error of Decode for a file with more sound in it than
+// its decoder's Max.
+var ErrTooLong = errors.New("too long")
+
+// over reports whether n samples are more than a decoder's Max.
+func over(n int64, max int) bool { return max > 0 && n > int64(max) }
+
 // Engine reads sound files with its decoders.
 type Engine struct {
 	mu       sync.RWMutex
@@ -29,8 +37,24 @@ type Engine struct {
 
 // New returns an engine with the built-in decoders: WAV, FLAC, AIFF, MP3
 // and Ogg Vorbis.
-func New() *Engine {
-	return &Engine{decoders: []cm.Decoder{WAV{}, FLAC{}, AIFF{}, MP3{}, Ogg{}}}
+func New() *Engine { return NewMax(0) }
+
+// NewMax is New for a program that holds no more than max samples of a
+// file, all channels counted. One with more is ErrTooLong.
+func NewMax(max int) *Engine {
+	return &Engine{decoders: []cm.Decoder{WAV{Max: max}, FLAC{Max: max}, AIFF{Max: max}, MP3{Max: max}, Ogg{Max: max}}}
+}
+
+// open opens a file to be read, and nothing that is not a file.
+func open(path string) (*os.File, error) {
+	st, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s: %w: it is not a file", filepath.Base(path), cm.ErrUnsupported)
+	}
+	return os.Open(path)
 }
 
 // Use adds decoders. One whose Name is already there is skipped, never
@@ -93,7 +117,7 @@ func (e *Engine) Info(path string) (cm.Info, error) {
 	if !ok {
 		return cm.Info{}, fmt.Errorf("%s: %w", filepath.Base(path), cm.ErrUnsupported)
 	}
-	f, err := os.Open(path)
+	f, err := open(path)
 	if err != nil {
 		return cm.Info{}, err
 	}
@@ -111,7 +135,7 @@ func (e *Engine) Load(path string) (cm.Clip, error) {
 	if !ok {
 		return cm.Clip{}, fmt.Errorf("%s: %w", filepath.Base(path), cm.ErrUnsupported)
 	}
-	f, err := os.Open(path)
+	f, err := open(path)
 	if err != nil {
 		return cm.Clip{}, err
 	}

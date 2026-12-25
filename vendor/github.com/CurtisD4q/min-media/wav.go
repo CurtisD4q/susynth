@@ -12,7 +12,11 @@ import (
 
 // WAV reads RIFF WAVE files: 8, 16, 24 and 32-bit integer PCM and 32 and
 // 64-bit float, including the extensible header. Every channel is kept.
-type WAV struct{}
+type WAV struct {
+	// Max is the most samples Decode gives, all channels counted (0: as
+	// many as MaxBytes allows). A file with more is ErrTooLong.
+	Max int
+}
 
 func (WAV) Name() string         { return "wav" }
 func (WAV) Extensions() []string { return []string{".wav", ".wave"} }
@@ -131,8 +135,8 @@ func (w WAV) Decode(r io.ReadSeeker) (cm.Clip, error) {
 	if end, err := r.Seek(0, io.SeekEnd); err == nil && start+size > end {
 		size = end - start
 	}
-	if size > MaxBytes {
-		return cm.Clip{}, fmt.Errorf("wav: %d bytes of sound is more than %d", size, MaxBytes)
+	if size > MaxBytes || over(size/int64(f.bits/8), w.Max) {
+		return cm.Clip{}, fmt.Errorf("wav: %w", ErrTooLong)
 	}
 	if _, err := r.Seek(start, io.SeekStart); err != nil {
 		return cm.Clip{}, err

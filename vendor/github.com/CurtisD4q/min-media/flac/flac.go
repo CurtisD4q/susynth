@@ -36,6 +36,10 @@ func (i Info) Seconds() float64 {
 
 var errShort = errors.New("flac: truncated stream")
 
+// ErrTooLong is the error of DecodeMax for a stream with more sound in it
+// than was asked for.
+var ErrTooLong = errors.New("flac: too long")
+
 // ReadInfo reads STREAMINFO from the start of a FLAC file.
 func ReadInfo(b []byte) (Info, error) {
 	var in Info
@@ -73,7 +77,11 @@ func ReadInfo(b []byte) (Info, error) {
 }
 
 // Decode decodes a whole FLAC file.
-func Decode(b []byte) (*Stream, error) {
+func Decode(b []byte) (*Stream, error) { return DecodeMax(b, 0) }
+
+// DecodeMax is Decode of a stream of at most max samples, all channels
+// counted (0: no most). A longer one is ErrTooLong.
+func DecodeMax(b []byte, max int) (*Stream, error) {
 	in, err := ReadInfo(b)
 	if err != nil {
 		return nil, err
@@ -98,6 +106,9 @@ func Decode(b []byte) (*Stream, error) {
 		}
 	}
 	st := &Stream{Rate: in.Rate, Channels: in.Channels, Bits: in.Bits, Samples: make([][]int32, in.Channels)}
+	if max > 0 && in.Channels > 0 && in.Frames > int64(max/in.Channels) {
+		return nil, ErrTooLong
+	}
 	if in.Frames > 0 && in.Frames < 1<<28 {
 		for c := range st.Samples {
 			st.Samples[c] = make([]int32, 0, in.Frames)
@@ -113,7 +124,7 @@ func Decode(b []byte) (*Stream, error) {
 		if b[r.pos/8] != 0xff || b[r.pos/8+1]&0xfc != 0xf8 {
 			return nil, fmt.Errorf("flac: lost sync at byte %d", r.pos/8)
 		}
-		if err := st.frame(r, in); err != nil {
+		if err := st.frame(r, in, max); err != nil {
 			return nil, err
 		}
 	}
@@ -190,7 +201,7 @@ func (r *reader) unary() uint32 {
 	}
 }
 
-func (st *Stream) frame(r *reader, in Info) error {
+func (st *Stream) frame(r *reader, in Info, max int) error {
 	r.bits(14) // sync
 	r.bits(1)
 	r.bits(1) // blocking strategy
@@ -247,6 +258,9 @@ func (st *Stream) frame(r *reader, in Info) error {
 	}
 	if r.err != nil {
 		return r.err
+	}
+	if max > 0 && len(st.Samples[0])+bs > max/nch {
+		return ErrTooLong
 	}
 	ch := make([][]int32, nch)
 	for c := 0; c < nch; c++ {
