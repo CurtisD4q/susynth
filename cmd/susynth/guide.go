@@ -21,27 +21,27 @@ var mixingText string
 // the parts under a set's comments, and what trips people up that is the
 // language's own. They are the language's to give (lang.Exampler), and
 // are nothing in a language that gives none.
-var (
-	guideSet   = exampleOf(lang.ExampleGuideSet, "")
-	guideTraps = exampleOf(lang.ExampleGuideTraps, "")
-	// guideSample says whose samples susynth samples lists, and how the
-	// language's code names one.
-	guideSample = func() string {
-		name := language.Describe().Name
-		said := strings.ToUpper(name[:1]) + name[1:] + "'s own samples"
-		if word := exampleOf(lang.ExampleSampleWord, "NAME"); word != "" {
-			said += " (" + word + ")"
-		}
-		return said
-	}()
-)
+func guideSet() string   { return exampleOf(lang.ExampleGuideSet, "") }
+func guideTraps() string { return exampleOf(lang.ExampleGuideTraps, "") }
+
+// guideSample says whose samples susynth samples lists, and how the
+// language's code names one.
+func guideSample() string {
+	name := language.Describe().Name
+	said := strings.ToUpper(name[:1]) + name[1:] + "'s own samples"
+	if word := exampleOf(lang.ExampleSampleWord, "NAME"); word != "" {
+		said += " (" + word + ")"
+	}
+	return said
+}
 
 // guideText is what susynth guide prints: how to make a song from a
 // shell, start to finish. It is the notes that everyone who made songs
 // this way ended up writing for themselves, kept here so they are written
 // once and stay true to the program. No line of it is in a language's
 // code: those come from the language.
-var guideText = inWords(`susynth guide — making a song from a shell
+func guideText() string {
+	return inWords(`susynth guide — making a song from a shell
 
 FROM AN IDEA
   Write what was asked for as a plan first, in words that have one meaning each:
@@ -103,9 +103,9 @@ A SET
   {//} bass level 0.8                       a {part}'s fader, 0 to 1.5
   {//} move 16 filter bass 1200 over 4      a change at a beat, over some beats
   {//} lead vel 100 60 80                   each note's level; lead len 2 its length, in steps
-`) + guideSet + inWords(`
+`) + guideSet() + inWords(`
 FINDING NAMES
-  susynth samples                  `) + guideSample + inWords(` and your banks
+  susynth samples                  `) + guideSample() + inWords(` and your banks
   susynth instruments              sampled instruments to install (piano, rhodes, bass...)
   susynth plugins                  the CLAP and VST3 plug-ins found
   susynth plugins "Nekobi"         one plug-in's controls, their ranges, and its presets
@@ -138,7 +138,7 @@ WHAT TRIPS PEOPLE UP
     {//} set "Kars" then sets them all. Copies are cheap: 8 of Kars render in about the
     time of one. Share an effect by putting it on a bus. A sampled instrument (sfz)
     plays as many {parts} as name it.
-`) + guideTraps + inWords(`  - A part that plays the same bar again and again can play another on every Nth
+`) + guideTraps() + inWords(`  - A part that plays the same bar again and again can play another on every Nth
     bar: {//} bass every 4: 36 _ 48 _ (as many steps as its own bar), then
     susynth vary -w song{.ext} writes it into the {part} as plain {Lang}.
   - A reverb plug-in on a bus should have its dry level at 0, or the part is heard
@@ -173,3 +173,4 @@ THE EDITOR FROM A SCRIPT
 
 More: the README, and man susynth.
 `)
+}

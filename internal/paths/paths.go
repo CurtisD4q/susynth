@@ -87,13 +87,8 @@ func SetsDir() string { return filepath.Join(DataDir(), "sets") }
 const MaxSet = 1 << 20
 
 // ReadSet reads a set or a plan, or says that the file is too big to be one.
-// A pipe is read where the shell made it (check <(…), /dev/stdin); one that
-// is a file's name is refused, as opening it waits for whoever writes to it.
 func ReadSet(file string) ([]byte, error) {
-	if fi, err := os.Stat(file); err == nil && fi.Mode()&os.ModeNamedPipe != 0 && !strings.HasPrefix(file, "/dev/") && !strings.HasPrefix(file, "/proc/") {
-		return nil, fmt.Errorf("%s is not a file", filepath.Base(file))
-	}
-	f, err := os.Open(file)
+	f, err := Open(file)
 	if err != nil {
 		return nil, err
 	}
@@ -106,6 +101,20 @@ func ReadSet(file string) ([]byte, error) {
 		return nil, fmt.Errorf("%s is over %d MB: too big to be a set or a plan", filepath.Base(file), MaxSet>>20)
 	}
 	return b, nil
+}
+
+// Open opens a file that a person names, to be read. A pipe is opened where
+// the shell made it (check <(…), /dev/stdin); one that is a file's name is
+// refused, as opening it waits for whoever writes to it.
+func Open(file string) (*os.File, error) {
+	if fi, err := os.Stat(file); err == nil && fi.Mode()&os.ModeNamedPipe != 0 && !fromShell(filepath.Clean(file)) {
+		return nil, fmt.Errorf("%s is not a file", filepath.Base(file))
+	}
+	return os.Open(file)
+}
+
+func fromShell(file string) bool {
+	return file == "/dev/stdin" || strings.HasPrefix(file, "/dev/fd/") || strings.HasPrefix(file, "/proc/self/fd/")
 }
 
 // RecordingsDir holds recorded WAV files.

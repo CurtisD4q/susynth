@@ -16,7 +16,7 @@ func TestTheGuidesCodeIsTheLanguages(t *testing.T) {
 	if !strings.Contains(set, "kick:") || !strings.Contains(traps, "  - ") {
 		t.Fatalf("the language gives the guide %q and %q", set, traps)
 	}
-	if !strings.Contains(guideText, set) || !strings.Contains(guideText, traps) || !strings.Contains(guideText, "A SET\n") {
+	if !strings.Contains(guideText(), set) || !strings.Contains(guideText(), traps) || !strings.Contains(guideText(), "A SET\n") {
 		t.Error("the guide does not show what the language gives it")
 	}
 	src, err := os.ReadFile("guide.go")

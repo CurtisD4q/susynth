@@ -8,6 +8,7 @@ The sound-file engine. It reads what a sound file holds (its format and length) 
 - **AIFF:** AIFF and AIFF-C: 8 to 32-bit integer PCM, big-endian or little-endian (`sowt`), and 32 and 64-bit float.
 - **MP3:** MPEG-1 and MPEG-2 layer III, with [go-mp3](https://github.com/hajimehoshi/go-mp3). It always gives stereo; a mono file comes out with both channels the same. The encoder's silence at the start is kept, as go-mp3 gives it.
 - **Ogg Vorbis:** with [oggvorbis](https://github.com/jfreymuth/oggvorbis).
+- **In pieces:** `Stream(d, r, each)` gives a sound to `each` one piece after another, the same samples `Decode` gives, so a program holds no more than it keeps. The five decoders here do it (`Streamer`); another is decoded whole and given as one piece.
 - **More formats:** `Use` adds decoders (opus, for example) that satisfy min-contracts `media.Decoder`. A decoder whose name is already there is skipped, never replaced. `For(name)` finds the decoder for a file by its ending.
 - **Safety:** files are untrusted. Every length is checked, a damaged file is an error and never a panic, and nothing over `MaxBytes` (1 GiB) of sound is decoded.
 - **As a contract:** `*Engine` is a min-contracts `media.Engine`, for a program to hand to a module that shows or plays sound.

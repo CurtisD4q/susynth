@@ -8,6 +8,7 @@ import (
 	txt "github.com/CurtisD4q/min-base/text"
 	mint "github.com/CurtisD4q/min-kit"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
@@ -30,7 +31,11 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 			Get: func() [][]string {
 				var rows [][]string
 				for _, st := range a.ps.sets {
-					rows = append(rows, []string{st.name, fmt.Sprint(st.tracks), fmt.Sprint(st.lines)})
+					tracks := fmt.Sprint(st.tracks)
+					if st.tracks < 0 {
+						tracks = "–"
+					}
+					rows = append(rows, []string{st.name, tracks, fmt.Sprint(st.lines)})
 				}
 				return rows
 			},
@@ -106,7 +111,7 @@ func (a *App) listScreen(s *mint.Screen, p page) {
 					if i >= len(a.setlist) {
 						return mint.Mark{}
 					}
-					if p, err := setPath(a.setlist[i]); err != nil || !exists(p) {
+					if p, err := setPath(a.setlist[i], chosen.Ending); err != nil || !exists(p) {
 						return mint.Mark{Glyph: "!", Kind: mint.BadgeError}
 					}
 					if i == a.live {
@@ -241,7 +246,7 @@ func (a *App) setState(i int) string {
 	if i == a.live {
 		state = "live"
 	}
-	if p, err := setPath(a.setlist[i]); err != nil || !exists(p) {
+	if p, err := setPath(a.setlist[i], chosen.Ending); err != nil || !exists(p) {
 		state = strings.TrimSpace(state + " file missing")
 	}
 	return state

@@ -13,14 +13,14 @@ import (
 // places in the code it gives were written (nil when there was no
 // JavaScript). setBPM becomes a // bpm line at the end, which is the tempo
 // the program reads.
-func WithJS(code string) (string, []Note, runner.Places) {
-	code, notes, back, _ := withJS(code)
+func WithJS(l runner.Runner, code string) (string, []Note, runner.Places) {
+	code, notes, back, _ := language{l}.withJS(code)
 	return code, notes, back
 }
 
 // withJS is WithJS, and the samples the JavaScript asked for from the web.
-func withJS(code string) (string, []Note, runner.Places, []runner.Want) {
-	out, said, back, wants := run.Expand(code, sampleNames())
+func (in language) withJS(code string) (string, []Note, runner.Places, []runner.Want) {
+	out, said, back, wants := in.Expand(code, sampleNames())
 	var notes []Note
 	for _, n := range said {
 		text := n.Text

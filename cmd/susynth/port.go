@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/min-base/safefile"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/instruments"
@@ -27,12 +28,12 @@ const portUsage = `usage: susynth import [-o OUT] song.mid|song.score     a set 
 // importCmd makes a set of a MIDI file or a score file: on standard
 // output, or in the file -o names, which it does not write over.
 func importCmd(args []string) int {
-	return port("import", args, []string{".mid", ".midi", score.Ext}, []string{".glicol", score.Ext})
+	return port("import", args, []string{".mid", ".midi", score.Ext}, []string{chosen.Ending, score.Ext})
 }
 
 // exportCmd writes a set, or a score file, as a MIDI file or a score file.
 func exportCmd(args []string) int {
-	return port("export", args, []string{".glicol", score.Ext}, []string{".mid", score.Ext})
+	return port("export", args, append(chosen.Endings(), score.Ext), []string{".mid", score.Ext})
 }
 
 func port(what string, args, from, to []string) int {
@@ -51,7 +52,7 @@ func port(what string, args, from, to []string) int {
 		return 2
 	}
 	if *out == "" {
-		outExt = ".glicol"
+		outExt = chosen.Ending
 	} else if !contains(to, outExt) {
 		return fail(fmt.Errorf("%s: the file to write ends in %s", *out, strings.Join(to, " or ")))
 	}
@@ -66,7 +67,7 @@ func port(what string, args, from, to []string) int {
 	switch outExt {
 	case score.Ext:
 		body = []byte(doc.Text())
-	case ".glicol":
+	case chosen.Ending:
 		title := strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))
 		writer, err := setWriter()
 		if err != nil {
@@ -112,14 +113,14 @@ func contains(list []string, s string) bool {
 
 // readMusic reads a song from a file: as a Doc, and as its notes.
 func readMusic(path, ext string) (doc score.Doc, song score.Song, said []string, err error) {
-	if ext == ".glicol" {
+	if chosen.IsSet("a" + ext) {
 		if song, err = songOfSet(path); err != nil {
 			return
 		}
 		doc, said, err = song.Tidy()
 		return
 	}
-	f, err := os.Open(path)
+	f, err := paths.Open(path)
 	if err != nil {
 		return
 	}

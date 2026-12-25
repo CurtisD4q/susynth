@@ -99,13 +99,8 @@ func (a asked) Pitches(code, part string) []int {
 	return a.Runner.Pitches(code, part)
 }
 
-// asking has the sequencer's language ask through ask for the test.
-func asking(t *testing.T, ask func(what string)) {
-	t.Helper()
-	was := run
-	run = asked{was, ask}
-	t.Cleanup(func() { run = was })
-}
+// asking is the main language, whose sequencer asks through ask.
+func asking(ask func(what string)) language { return language{asked{main.Runner, ask}} }
 
 // The language may be a module, which can take its time: it is not asked
 // by a thread that holds the sequencer's lock (the screen and the ticks
@@ -148,7 +143,7 @@ func TestTheLanguageIsNotAskedWithALockHeld(t *testing.T) {
 			t.Errorf("%s is asked with %s held%s", what, lock, by)
 		}
 	}
-	asking(t, func(what string) {
+	in := asking(func(what string) {
 		if s == nil {
 			return
 		}
@@ -158,7 +153,7 @@ func TestTheLanguageIsNotAskedWithALockHeld(t *testing.T) {
 		free(what, "the sequencer's lock", &s.mu)
 		free(what, "the feed's lock", &s.feed.mu)
 	})
-	s = New(engine.New(), testCache)
+	s = NewIn(in.Runner, engine.New(), testCache)
 	defer s.Close()
 	<-s.Ready()
 	if err := s.Err(); err != nil {
@@ -201,14 +196,14 @@ func TestTheLanguageIsNotAskedWithALockHeld(t *testing.T) {
 // that waits for its bar. The steps are right once it rests.
 func TestASweptTempoDoesNotAskAtEveryTick(t *testing.T) {
 	steps := 0
-	asking(t, func(what string) {
+	in := asking(func(what string) {
 		if what == "Steps" {
 			steps++
 		}
 	})
 	const code = "// bpm 120\n// humanise 6 level 15\nhat: seq 60 60 60 60 >> hh 0.05\n"
-	p := run.Rescore(code, "", 0, 120, 0, nil, 0)
-	f := &feed{bpm: 120}
+	p := in.Rescore(code, "", 0, 120, 0, nil, 0)
+	f := &feed{in: in, bpm: 120}
 	f.setCodeRenaming(p, []string{code}, nil, nil, 1, nil)
 	steps = 0
 	for i := range 100 {

@@ -1,7 +1,8 @@
 # How susynth would choose a set's language, with no restart
 
-A design for the owner to decide on. Nothing here is built, and none of it is wanted before the
-first release. Written on 25 December 2026 from susynth at `a05aa4a`.
+A design for the owner to decide on. Written on 25 December 2026 from susynth at `a05aa4a`. Of
+the five steps the first three are built; what differs from the design is said at the step. Steps 4
+and 5 wait for the owner.
 
 ## The short of it
 
@@ -54,14 +55,37 @@ given no file (`guide`, `compose`, `chords`) ask for the only one there is, or f
 `-lang`.
 *Check:* two modules, Glicol and the kit's example language (`kit/example/knock`), are added.
 `check` reads a set of each. Nothing changes with only Glicol there.
+*Built* (`internal/chosen/shelf.go`). `For` gives the language, and that gives its reader and its
+runner, since a language may have a reader and no engine, as the example has. A set whose ending
+no language claims is read as Glicol, as before, until step 4. Without `-lang` the commands that
+are given no file speak Glicol, not "the only one there is": susynth still does not start without
+Glicol.
 
 **2. The sequencer holds its language.** `run` and `builtIn` become a part of `live.Seq`.
 *Check:* two sequencers in one test, each with its own language. The 76 sounds are the same.
+*Built* (`internal/live/lang.go`). `NewIn` starts a sequencer in a language that is given it;
+`New` starts one in the main language, as before, and the editor still calls that. What a set
+lacks (`Missing`), its doubtful comments (`Doubts`) and its starter sets are asked with the
+language they are asked in. *Found by the check, and left for step 4:* a set's tempo is taken from
+its `bpm` comment alone. A tempo that the code itself sets (`lang.Reading`'s `Tempo`) reaches the
+language's own engine and not the program's clock.
 
 **3. Endings from the language.** The 46 places ask for the set's own ending, or for all the
 endings there are where files are listed. `.glicolpack` stays as it is.
 *Check:* the editor lists, opens, saves and packs a set of the example language. Each set and
 pack that exists opens as before.
+*Built* (`internal/chosen/endings.go`; the editor's part is `speak` in `internal/ui/lang.go`).
+- **What the design did not see: two sets of one name.** `door.glicol` and `door.knock` would both
+  have had `door.state` and `door.sound` beside them, and one's mix would have been put on the
+  other. So a set of another language is called by its whole file name: `door.knock` in the lists
+  and the settings, `door.knock.state` beside it. Glicol's sets and packs are called what they
+  were.
+- The editor reads such a set with its own reader, loaded when the first is opened. Until step 4
+  it does not play it: Alt+Enter, an export and the set list say so, and what plays goes on.
+- The Sets page shows no count of parts for a set whose language is not the one in hand: it does
+  not load a language to fill a list.
+- A pack of a language that has not been added is not opened, and says so.
+- What makes a set from something else (`import`) writes Glicol, as before.
 
 **4. Opening a set of another language, and a module added meanwhile.** The sequencer already
 changes its engine while it runs: a set that asks for Glicol 0.13.5 has new engines started

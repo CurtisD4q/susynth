@@ -52,7 +52,11 @@ type Host struct {
 	next atomic.Uint32 // the next effect's number
 	full atomic.Bool   // that there was no memory to share has been said, and there has been none since
 	stop chan struct{}
-	once sync.Once
+
+	toldAt atomic.Int64 // when what the helper had to say was last shown
+	missMu sync.Mutex
+	missed map[string]time.Time // when an effect it did not make was last said, by name
+	once   sync.Once
 }
 
 // Supported reports whether this system can run an effects helper: it
@@ -75,6 +79,9 @@ func Open(cfg Config) (*Host, error) {
 	h, err := helper.Start(helper.Config{
 		Name: cfg.Name, Path: cfg.Path, Protocol: fxhelp.Protocol, Version: fxhelp.Version,
 		OnLine: func(line string) {
+			if text, ok := strings.CutPrefix(line, "say\t"); ok {
+				host.told(text)
+			}
 			if list, ok := strings.CutPrefix(line, "names\t"); ok {
 				var got []fxhelp.Named
 				if json.Unmarshal([]byte(list), &got) == nil {
@@ -118,6 +125,34 @@ func Open(cfg Config) (*Host, error) {
 	slices.SortFunc(host.names, func(a, b fxhelp.Named) int { return strings.Compare(a.Name, b.Name) })
 	go host.watch()
 	return host, nil
+}
+
+// told shows what the helper has to say (fx.Teller), in the module's name.
+// More than a line a second is not for a person: the rest is left out.
+func (host *Host) told(text string) {
+	if text = fxhelp.Words(text); text == "" {
+		return
+	}
+	now := time.Now().UnixNano()
+	if was := host.toldAt.Load(); was != 0 && now-was < int64(time.Second) || !host.toldAt.CompareAndSwap(was, now) {
+		return
+	}
+	host.log(true, host.cfg.Name+": "+text)
+}
+
+// notMade says that the helper did not make an effect it lists: once for
+// each name in ten seconds, as a set may ask for many.
+func (host *Host) notMade(name string) {
+	host.missMu.Lock()
+	defer host.missMu.Unlock()
+	if at, ok := host.missed[name]; ok && time.Since(at) < 10*time.Second {
+		return
+	}
+	if host.missed == nil {
+		host.missed = map[string]time.Time{}
+	}
+	host.missed[name] = time.Now()
+	host.log(true, fmt.Sprintf("%s: %s is one of its effects and it did not make it, and the sound goes by it unchanged", host.cfg.Name, name))
 }
 
 // watch notices a helper that has stopped, so that no block waits its
@@ -201,7 +236,7 @@ func (host *Host) New(name string, sr float64, o map[string]float64) fx.Unit {
 		if host.gone.Load() {
 			return nil
 		}
-		host.log(true, fmt.Sprintf("%s: %s is one of its effects and it did not make it, and the sound goes by it unchanged", host.cfg.Name, name))
+		host.notMade(name)
 		return passed{}
 	}
 	// the engine lets an effect go by forgetting it: the helper's half

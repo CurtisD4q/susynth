@@ -59,10 +59,10 @@ func TestSharedAmongEnginesASetSoundsTheSame(t *testing.T) {
 		if strings.Contains(code, "Math.random") || strings.Contains(code, "r()") || strings.Contains(code, "s()") {
 			continue // picks afresh each run
 		}
-		code, _, _ = WithJS(code)
+		code, _, _ = WithJS(main.Runner, code)
 		code = full(4) + code
 		used := map[int]bool{} // the engines the song's own chains are on
-		_, homes := run.Split(code, 4, nil)
+		_, homes := main.Split(code, 4, nil)
 		for name, engine := range homes {
 			if !strings.HasPrefix(strings.TrimPrefix(name, "~"), "full") {
 				used[engine] = true

@@ -40,7 +40,7 @@ func TestSamplesLoadLazily(t *testing.T) {
 
 	old := maxLoaded
 	defer func() { maxLoaded = old }()
-	maxLoaded = b.Samples[0].prepared() + 10 // room for one WAV
+	maxLoaded = preparedFloats(12000, 48000, false) + 10 // room for one WAV
 	for i := 0; i < 3; i++ {
 		name := "kit"
 		if i > 0 {

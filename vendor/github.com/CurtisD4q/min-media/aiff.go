@@ -141,41 +141,51 @@ func (AIFF) Info(r io.ReadSeeker) (cm.Info, error) {
 	return cm.Info{Container: "aiff", Format: format, Frames: frames}, nil
 }
 
-// Decode reads the whole file. A file cut short gives what is there.
-func (a AIFF) Decode(r io.ReadSeeker) (cm.Clip, error) {
+// open finds the sound of a file, and leaves r where it begins, with size
+// bytes of it to read, bps to a sample. A file cut short gives what is there.
+func (AIFF) open(r io.ReadSeeker) (f aiffFormat, format cm.Format, bps int, size int64, err error) {
 	f, start, size, err := walkAIFF(r)
 	if err != nil {
-		return cm.Clip{}, err
+		return f, format, 0, 0, err
 	}
-	format, bps, err := f.check()
-	if err != nil {
-		return cm.Clip{}, err
+	if format, bps, err = f.check(); err != nil {
+		return f, format, 0, 0, err
 	}
 	if end, err := r.Seek(0, io.SeekEnd); err == nil && start+size > end {
 		size = end - start
 	}
-	if want := f.frames * int64(bps*f.channels); want < size {
-		size = want
+	size = max(0, min(size, f.frames*int64(bps*f.channels)))
+	if size > MaxBytes {
+		return f, format, 0, 0, fmt.Errorf("aiff: %w", ErrTooLong)
 	}
-	if size > MaxBytes || over(size/int64(bps), a.Max) {
-		return cm.Clip{}, fmt.Errorf("aiff: %w", ErrTooLong)
-	}
-	if size < 0 {
-		size = 0
-	}
-	if _, err := r.Seek(start, io.SeekStart); err != nil {
+	_, err = r.Seek(start, io.SeekStart)
+	return f, format, bps, size, err
+}
+
+// Decode reads the whole file. A file cut short gives what is there.
+func (a AIFF) Decode(r io.ReadSeeker) (cm.Clip, error) {
+	f, format, bps, size, err := a.open(r)
+	if err != nil {
 		return cm.Clip{}, err
+	}
+	if over(size/int64(bps), a.Max) {
+		return cm.Clip{}, fmt.Errorf("aiff: %w", ErrTooLong)
 	}
 	data, err := io.ReadAll(io.LimitReader(r, size))
 	if err != nil {
 		return cm.Clip{}, err
 	}
-	n := len(data) / bps / f.channels * f.channels
-	out := make([]float32, n)
-	le := f.comp == "sowt"
+	out := make([]float32, len(data)/bps/f.channels*f.channels)
+	aiffSamples(out, data, format.Sample, bps, f.comp == "sowt")
+	return cm.Clip{Format: format, Samples: out}, nil
+}
+
+// aiffSamples reads len(out) samples of bps bytes each, whole numbers
+// little-endian if le.
+func aiffSamples(out []float32, data []byte, st cm.SampleType, bps int, le bool) {
 	for i := range out {
 		b := data[i*bps : i*bps+bps]
-		switch format.Sample {
+		switch st {
 		case cm.Float32:
 			out[i] = math.Float32frombits(binary.BigEndian.Uint32(b))
 		case cm.Float64:
@@ -196,5 +206,4 @@ func (a AIFF) Decode(r io.ReadSeeker) (cm.Clip, error) {
 			out[i] = float32(float64(x) / float64(int64(1)<<(8*bps-1)))
 		}
 	}
-	return cm.Clip{Format: format, Samples: out}, nil
 }

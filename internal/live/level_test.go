@@ -12,7 +12,7 @@ import (
 // wherever its notes go; a note it says nothing of is as it always was.
 func TestWhatTheSetSaysOfANoteGoesWithIt(t *testing.T) {
 	const bar = 2 * engine.SampleRate // 120 bpm
-	f := &feed{sentBPM: 120, anchors: map[string]int64{"lead": 0}, steps: map[string]lang.Steps{
+	f := &feed{in: main, sentBPM: 120, anchors: map[string]int64{"lead": 0}, steps: map[string]lang.Steps{
 		"lead": {Speed: 1, Name: lang.Span{Line: 1, From: 0, To: 4, Text: "lead"}, Steps: []lang.Step{
 			{At: 0, Note: 60, Span: lang.Span{Line: 1, From: 10, To: 12, Text: "60"}},
 			{At: 0.25, Note: 62, Span: lang.Span{Line: 1, From: 13, To: 15, Text: "62"}, Level: 0.5},

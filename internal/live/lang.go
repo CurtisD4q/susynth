@@ -10,66 +10,68 @@ import (
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
-// run is the language that plays the sequencer's sets, as a sequencer
-// runs one (internal/runner): its engines, the road from a set as written
-// to the code they play, and where its notes are written. This is the one
-// place the sequencer learns which language that is: the one chosen
-// (internal/chosen), which is the added Glicol module.
-var run runner.Runner = chosen.Runner()
+// language is a language as a sequencer runs it (internal/runner): its
+// reader, its engines, the road from a set as written to the code they
+// play, and where its notes are written. A sequencer has one of its own
+// (Seq.in), and so has its feed: nothing here asks for another.
+//
+// What a set says that the song model knows (its song, its plug-ins, its
+// moves, its takes) is asked of the song model for the set in this
+// language.
+type language struct{ runner.Runner }
 
-// builtIn is that language's reader. What a set says that the song model
-// knows (its song, its plug-ins, its moves, its takes) is asked of the
-// song model for the set in this language.
-var builtIn = run.Reader()
+// mainLanguage is the language a sequencer has when none is said (New):
+// the main one of those added (internal/chosen), which is Glicol's.
+func mainLanguage() language { return language{chosen.Runner()} }
 
 // songOf is the set code makes, as the song model knows it.
-func songOf(code string) *songmodel.Set { return songmodel.For(builtIn, code) }
+func (in language) songOf(code string) *songmodel.Set { return songmodel.For(in.Reader(), code) }
 
 // heardOf are the names of the parts of code that reach the output.
-func heardOf(code string) []string { return songOf(code).HeardParts() }
+func (in language) heardOf(code string) []string { return in.songOf(code).HeardParts() }
 
 // heardSetOf is heardOf as a set.
-func heardSetOf(code string) map[string]bool {
+func (in language) heardSetOf(code string) map[string]bool {
 	out := map[string]bool{}
-	for _, n := range heardOf(code) {
+	for _, n := range in.heardOf(code) {
 		out[n] = true
 	}
 	return out
 }
 
 // tempoOf is the tempo code asks for in a comment, if it does.
-func tempoOf(code string) (bpm float64, ok bool) {
-	s := songOf(code)
+func (in language) tempoOf(code string) (bpm float64, ok bool) {
+	s := in.songOf(code)
 	return s.Tempo, s.Tempo != 0
 }
 
 // mistakesOf are what code says that cannot be done, and hintsOf what is
 // done but not as it may seem, as the language checks them.
-func mistakesOf(code string) []lang.Mistake {
-	if c, ok := builtIn.(lang.Checker); ok {
+func (in language) mistakesOf(code string) []lang.Mistake {
+	if c, ok := in.Reader().(lang.Checker); ok {
 		return c.Mistakes(code)
 	}
-	return builtIn.Read(code).Mistakes
+	return in.Reader().Read(code).Mistakes
 }
 
-func hintsOf(code string) []lang.Mistake {
-	if c, ok := builtIn.(lang.Checker); ok {
+func (in language) hintsOf(code string) []lang.Mistake {
+	if c, ok := in.Reader().(lang.Checker); ok {
 		return c.Hints(code)
 	}
 	return nil
 }
 
 // songIn is the song code makes: the caller's own.
-func songIn(code string) songmodel.Song {
-	s := songOf(code).Song
+func (in language) songIn(code string) songmodel.Song {
+	s := in.songOf(code).Song
 	s.Sections = slices.Clone(s.Sections)
 	return s
 }
 
-// Starters are the sets the sequencer's language comes with, each its
-// file's name and its code; none in a language that comes with none.
-func Starters() []lang.Entry {
-	if st, ok := lang.As[lang.Starter](builtIn); ok {
+// Starters are the sets the language l comes with, each its file's name
+// and its code; none in a language that comes with none.
+func Starters(l lang.Reader) []lang.Entry {
+	if st, ok := lang.As[lang.Starter](l); ok {
 		_, sets := st.Starters()
 		return sets
 	}

@@ -10,10 +10,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/CurtisD4q/min-base/values"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
-// ^O and ^S take a set's name (in the sets folder) or a path to a .glicol
+// ^O and ^S take a set's name (in the sets folder) or a path to a set's
 // file anywhere: /home/me/songs/groove.glicol, ~/songs/groove, ./groove.
 // Tab completes either.
 
@@ -24,27 +25,28 @@ func looksLikePath(s string) bool {
 }
 
 // typedPath is the file a typed path names: ~ and $VARS expanded, made
-// absolute, and .glicol added when the name has no ending (for ^O, only
-// when the file as typed does not exist).
-func typedPath(s string, forOpen bool) (string, error) {
+// absolute, and ending added when the name has none (for ^O, only when the
+// file as typed does not exist).
+func typedPath(s string, forOpen bool, ending string) (string, error) {
 	p, err := filepath.Abs(paths.Expand(s))
 	if err != nil {
 		return "", err
 	}
 	if filepath.Ext(p) == "" {
 		if _, err := os.Stat(p); !forOpen || err != nil {
-			p += ".glicol"
+			p += ending
 		}
 	}
 	return p, nil
 }
 
-// setTarget is the file a name or path typed at ^O or ^S stands for.
-func setTarget(s string, forOpen bool) (string, error) {
+// setTarget is the file a name or path typed at ^O or ^S stands for:
+// one with ending, where what was typed has none.
+func setTarget(s string, forOpen bool, ending string) (string, error) {
 	if looksLikePath(s) {
-		return typedPath(s, forOpen)
+		return typedPath(s, forOpen, ending)
 	}
-	return setPath(s)
+	return setPath(s, ending)
 }
 
 // readSetFile reads a set from anywhere, refusing what cannot be one: a
@@ -55,7 +57,7 @@ func readSetFile(p string) (string, error) {
 	case err != nil:
 		return "", err
 	case st.IsDir():
-		return "", fmt.Errorf("%s is a folder: name a .glicol file in it (Tab lists them)", shortPath(p))
+		return "", fmt.Errorf("%s is a folder: name a %s file in it (Tab lists them)", shortPath(p), strings.Join(chosen.Endings(), " or "))
 	case !st.Mode().IsRegular():
 		return "", fmt.Errorf("%s is not a file", shortPath(p))
 	case st.Size() > paths.MaxSet:
@@ -90,7 +92,7 @@ func inSetsFolder(p string) bool {
 }
 
 // complete finishes what was typed at ^O or ^S as far as it can: a path
-// to the folders and .glicol files that start so, or a saved set's name.
+// to the folders and the sets that start so, or a saved set's name.
 // It gives the new text and, when more than one fits, what fits (for a
 // path, folders end in /).
 func complete(typed string) (string, []string) {
@@ -98,7 +100,7 @@ func complete(typed string) (string, []string) {
 		var names []string
 		ents, _ := os.ReadDir(paths.SetsDir())
 		for _, e := range ents {
-			if n, ok := strings.CutSuffix(e.Name(), ".glicol"); ok && strings.HasPrefix(n, typed) {
+			if n := chosen.SetName(e.Name()); chosen.IsSet(e.Name()) && strings.HasPrefix(n, typed) {
 				names = append(names, n)
 			}
 		}
@@ -132,7 +134,7 @@ func complete(typed string) (string, []string) {
 				d = st.IsDir()
 			}
 		}
-		if d || strings.HasSuffix(n, ".glicol") {
+		if d || chosen.IsSet(n) {
 			names = append(names, n)
 			isDir[n] = d
 		}

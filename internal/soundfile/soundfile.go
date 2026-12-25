@@ -68,6 +68,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/min-base/safefile"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
@@ -85,7 +86,7 @@ const (
 
 // Path is the sound file of the set at setPath: beside it, under its name.
 func Path(setPath string) string {
-	return strings.TrimSuffix(setPath, filepath.Ext(setPath)) + Ext
+	return chosen.Stem(setPath) + Ext
 }
 
 // Library is the folder presets and plug-in states are kept in, shared by

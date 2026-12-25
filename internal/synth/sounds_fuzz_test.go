@@ -21,7 +21,7 @@ func FuzzSoundFiles(f *testing.F) {
 	f.Add([]byte("fLaC\x00\x00\x00\x22"))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		for _, ext := range []string{".wav", ".flac", ".mp3", ".ogg", ".aiff"} {
-			s, err := decodeSound("x"+ext, bytes.NewReader(b))
+			s, err := decodeSound("x"+ext, bytes.NewReader(b), PlayRate)
 			if err == nil && s == nil {
 				t.Fatalf("%s: no error and no sample", ext)
 			}

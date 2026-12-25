@@ -77,10 +77,11 @@ func (s *Sample) floats() int {
 	return n
 }
 
-// prepared estimates floats() after prepare, before doing the work.
-func (s *Sample) prepared() int {
-	n := float64(len(s.Data)) * PlayRate / float64(s.Rate)
-	if s.Stereo() {
+// preparedFloats estimates floats() of a sound once it is prepared, before
+// the work is done.
+func preparedFloats(frames int64, rate int, stereo bool) int {
+	n := float64(frames) * PlayRate / float64(rate)
+	if stereo {
 		n *= 2
 	}
 	return int(n * preparedCopies)
