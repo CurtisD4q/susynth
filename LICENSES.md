@@ -108,8 +108,10 @@ table too, and has to carry the same licence for it. This is what was found, on 
   designs under MIT but for four files, not this one, and did not mention the Overtone ones; the
   line on them came on 4 August 2026 (`bbac35d4`). The `README.md` in their folder named the
   Eclipse licence before that, by January 2024 at the latest (`78e91fe6`).
-- When the table was copied is not recorded. It came to this repository on 10 December 2026,
-  from an older one that was not looked at.
+- The table was copied on 28 November 2026, in the older repository `susynth-sonicpi` (commit
+  `641b9d8`), and came from there to this one on 10 December 2026. From which version of Sonic Pi is
+  not recorded. On 28 November Sonic Pi's page put the Overtone designs under the Eclipse Public
+  License 2.0, and did not name a Secondary License yet.
 - The file's comment says that Sonic Pi's figures are in turn those of the Csound manual's
   table of formant values. The Canonical Csound Reference Manual is under the **GNU Free
   Documentation License**; the version its page names is 1.2 or any later one
