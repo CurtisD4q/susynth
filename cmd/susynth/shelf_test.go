@@ -66,9 +66,21 @@ func TestASetIsInTheLanguageOfItsEnding(t *testing.T) {
 	}
 	is(0, "ok: 2 door(s) read in knock, which this susynth does not play", "check", doors)
 	is(1, wrong+":4: y is not a step: x knocks and . rests", "check", wrong)
-	both := is(1, "2 of 3 sets play", "check", doors, first, wrong)
+	both := is(1, "2 of 3 sets are right (67%), 1 of them read and not played", "check", doors, first, wrong)
 	if !strings.Contains(both, first+": ok, ") || !strings.Contains(both, doors+": ok, 2 door(s) read") {
 		t.Errorf("a set of each:\n%s", both)
+	}
+	// a folder's sets are of every language, by name
+	folder := filepath.Join(dir, "sets")
+	os.MkdirAll(folder, 0o755)
+	os.WriteFile(filepath.Join(folder, "b.knock"), []byte(knocktest.Set), 0o644)
+	os.WriteFile(filepath.Join(folder, "a.txt"), []byte("no set\n"), 0o644)
+	for _, name := range []string{"a.glicol", "c.glicol"} {
+		os.WriteFile(filepath.Join(folder, name), []byte("a: sin 440 >> mul 0.1\n"), 0o644)
+	}
+	all := is(0, "3 of 3 sets are right (100%), 1 of them read and not played", "check", folder)
+	if a, b, c := strings.Index(all, "a.glicol: ok"), strings.Index(all, "b.knock: ok"), strings.Index(all, "c.glicol: ok"); a < 0 || b < a || c < b || strings.Contains(all, "a.txt") {
+		t.Errorf("a folder of both: %s", all)
 	}
 	said, _ := run("check", "-json", first, doors, wrong)
 	var got []checkedSet
@@ -78,6 +90,7 @@ func TestASetIsInTheLanguageOfItsEnding(t *testing.T) {
 	}
 	out := filepath.Join(dir, "out.wav")
 	is(1, "is a set in knock, which this susynth can read and does not play", "render", "-o", out, doors)
+	is(1, "which this susynth can read and does not play", "export", "-o", filepath.Join(dir, "out.mid"), doors)
 	if _, err := os.Stat(out); err == nil {
 		t.Error("a set that is not played left a file")
 	}

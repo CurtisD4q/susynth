@@ -8,6 +8,7 @@ import (
 
 	txt "github.com/CurtisD4q/min-base/text"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 )
 
@@ -32,11 +33,12 @@ func (a *App) previewSet(s setInfo) setPreview {
 		return a.ps.preview
 	}
 	p := setPreview{key: key}
-	if path, err := setPath(s.name); err == nil {
+	if path, err := setPath(s.name, chosen.Ending); err == nil {
 		if b, err := os.ReadFile(path); err == nil {
 			text := string(b)
 			p.lines = strings.Split(strings.TrimRight(text, "\n"), "\n")
-			p.loops = append(p.loops, a.songOf(text).HeardParts()...)
+			parts, _ := a.partsIn(path, text)
+			p.loops = append(p.loops, parts...)
 			sort.Strings(p.loops)
 		}
 	}

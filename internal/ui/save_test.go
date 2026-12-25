@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/CurtisD4q/susynth/internal/chosen"
 )
 
 // Saving a set replaces it whole and leaves no temporary file behind, and a
@@ -15,7 +17,7 @@ func TestSaveSetReplacesSafely(t *testing.T) {
 	t.Setenv("SUSYNTH_CONFIG", t.TempDir())
 	a := testApp()
 	a.saveSet("groove")
-	p, err := setPath("groove")
+	p, err := setPath("groove", chosen.Ending)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +38,7 @@ func TestSaveSetReplacesSafely(t *testing.T) {
 	}
 	// A folder where the set should be: the save fails, says so, and the
 	// work stays unsaved.
-	q, _ := setPath("blocked")
+	q, _ := setPath("blocked", chosen.Ending)
 	if err := os.MkdirAll(q, 0o755); err != nil {
 		t.Fatal(err)
 	}

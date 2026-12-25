@@ -1,25 +1,79 @@
 package ui
 
 import (
+	"fmt"
+	"regexp"
+
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/presets"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
-	"regexp"
 )
 
 // language is the language of the set the editor has open. It is the one
 // place the editor's song panes learn that: they ask it, and the song
-// model, and name no language themselves. Glicol is the only language
-// there is until the program finds its languages in a registry; a.lang is
-// another, for a set that is in one (the tests have such a set).
+// model, and name no language themselves. a.lang is one that is not the
+// main one, for a set that is in it (speak).
 func (a *App) language() lang.Reader {
+	a.langMu.RLock()
+	defer a.langMu.RUnlock()
 	if a.lang != nil {
 		return a.lang
 	}
 	return builtIn
+}
+
+// speak makes the language of the set in file, by the file's ending, the
+// one of the set the editor has open: the main one where the ending is of
+// no language. An error leaves it as it was.
+//
+// The sequencer has the main language and no other (live.Seq), so a set in
+// another is read here and not played: notPlayed says why.
+func (a *App) speak(file string) error {
+	var in lang.Reader
+	var not error
+	if l := chosen.For(file); l != nil && !l.Main {
+		var err error
+		if in, err = l.Reader(); err != nil {
+			return err
+		}
+		if _, not = l.Runner(); not == nil {
+			not = fmt.Errorf("a set in %s can be read here, and not played yet", l.Name)
+		}
+	}
+	a.langMu.Lock()
+	defer a.langMu.Unlock()
+	a.lang, a.notPlayed = in, not
+	return nil
+}
+
+// unplayed says, and reports, that the set open is one the sequencer does
+// not play.
+func (a *App) unplayed() bool {
+	if a.notPlayed == nil {
+		return false
+	}
+	a.say(a.notPlayed.Error(), true)
+	return true
+}
+
+// toRun says how a set just opened is run, or that it is not played.
+func (a *App) toRun() string {
+	if a.notPlayed != nil {
+		return " — " + a.notPlayed.Error()
+	}
+	return " — Alt+Enter (or ^E) runs it"
+}
+
+// ending is the ending of a file the editor's set is saved in, when none
+// is typed.
+func (a *App) ending() string {
+	if e := a.language().Describe().Extensions; len(e) > 0 {
+		return e[0]
+	}
+	return chosen.Ending
 }
 
 // builtIn is the language the program has compiled in: the one a set is

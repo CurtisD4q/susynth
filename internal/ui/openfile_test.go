@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
@@ -174,7 +175,7 @@ func TestOnlyASavedSetIsReopened(t *testing.T) {
 	if inSetsFolder(song) {
 		t.Fatal("a file in the home folder is not a saved set")
 	}
-	p, _ := setPath("groove")
+	p, _ := setPath("groove", chosen.Ending)
 	if !inSetsFolder(p) {
 		t.Fatal("a saved set is")
 	}

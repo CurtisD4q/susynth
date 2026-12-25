@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/CurtisD4q/min-base/safefile"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
@@ -81,7 +82,7 @@ func (a *App) askImport() {
 			return
 		}
 		name := strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))
-		out := filepath.Join(dir, name+".glicol")
+		out := filepath.Join(dir, name+chosen.Ending)
 		a.runTool("making a set of "+filepath.Base(in), []string{"import", "-o", out, in}, func(string) string {
 			return "the set " + name + " is in your sets folder: ^O " + name + " opens it"
 		})
@@ -127,7 +128,7 @@ func (a *App) writeWeb() {
 	if name == "" {
 		name = "untitled"
 	}
-	file := filepath.Join(dir, name+".web.glicol")
+	file := filepath.Join(dir, name+".web"+a.ending())
 	if err := safefile.WriteString(file, text, 0o644); err != nil {
 		a.say("not written: "+withoutPath(err), true)
 		return

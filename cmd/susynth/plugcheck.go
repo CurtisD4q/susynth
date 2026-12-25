@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/plugin"
@@ -50,7 +51,7 @@ func checkPlugins(names []string) int {
 	defer os.RemoveAll(dir)
 	const phrase = "a: seq 48 55 60 63 67 _ _ _ >> sawsynth 0.01 0.15 >> mul 0.3\n"
 	try := func(line string) (level, peak float64, rep string, notLoaded, broken, silent bool) {
-		set := filepath.Join(dir, "probe.glicol")
+		set := filepath.Join(dir, "probe"+chosen.Ending)
 		code := "// bpm 120\n" + line + phrase
 		if os.WriteFile(set, []byte(code), 0o644) != nil {
 			return math.NaN(), math.NaN(), "", true, false, false

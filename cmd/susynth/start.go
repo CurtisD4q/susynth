@@ -121,7 +121,7 @@ func statusCmd(args []string) int {
 	fmt.Fprintf(stdout, "%s, %d:%02d\n", strings.Join(at, ", "), sec/60, sec%60)
 
 	code := ""
-	if b, err := paths.ReadSet(paths.Expand(stem + ".glicol")); err == nil {
+	if b, err := paths.ReadSet(paths.Expand(stem + ending())); err == nil {
 		loadSamples()
 		code = string(b)
 	}
@@ -175,7 +175,7 @@ func statusCmd(args []string) int {
 	if code == "" {
 		return 0
 	}
-	was := lastHeard(memoryOf(stem+".glicol", ""))
+	was := lastHeard(memoryOf(stem+ending(), ""))
 	switch {
 	case was == nil:
 		fmt.Fprintln(stdout, "it has not been heard yet")
