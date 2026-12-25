@@ -238,7 +238,7 @@ func (a *App) litRows() map[int][]engine.LitLine {
 		return nil
 	}
 	out := map[int][]engine.LitLine{}
-	for _, l := range a.eng.LitLines(litWindow) {
+	for _, l := range a.eng.GlanceLit(litWindow) {
 		ep, ok := a.runEpoch[l.Run]
 		if !ok || l.Line <= 0 {
 			continue
