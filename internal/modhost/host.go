@@ -151,7 +151,7 @@ func Open(ctx context.Context, m modules.Module, o Options) (*Reader, error) {
 // and bounded as the reader is. Only the reader says what the language
 // is: what another file says of itself is not asked.
 func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*Reader, error) {
-	m, err := modules.Read(m.Dir)
+	m, err := modules.Again(m)
 	if err != nil {
 		return nil, err
 	}

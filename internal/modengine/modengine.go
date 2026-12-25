@@ -82,7 +82,7 @@ func Has(m modules.Module) bool {
 // the module gives. The module is read again first, so that what is
 // loaded is what its manifest says today.
 func Load(m modules.Module, role string) ([]byte, error) {
-	m, err := modules.Read(m.Dir)
+	m, err := modules.Again(m)
 	if err != nil {
 		return nil, err
 	}
