@@ -115,24 +115,24 @@ with two, susynth does not share a live render out.
 
 ## What susynth says when it is too much
 
-It does not stop or freeze. It answers the keys, `^G` stops it, and the bottom line has "dropouts
-3: too much to play", with "sound dropped out: too much to play (5% of a core) — lighten the
-set". Two things in that are wrong:
+It does not stop or freeze. It answers the keys, and `^G` stops it. In these trials the bottom
+line had "dropouts 3: too much to play", with "sound dropped out: too much to play (5% of a core) —
+lighten the set". Two things in that were wrong, and **both were mended on 25 December (#152)**:
 
-1. **The number.** "5% of a core" was said of a set that needs 239%. The figure is the mean since
-   the program started (`internal/engine/stats.go:187`), the silence before the set was run
-   included. The last few seconds would say what is meant.
-2. **The blame.** After the first few dropouts it says "held up by the system" and "the system
-   held susynth up", of a set that is only too big. `dropCauseOf`
-   (`internal/engine/dropcause.go:29`) sets the last render's time against how late it woke, and
-   once a set is behind, it wakes late *because* it is behind. A person would look for another
-   program to blame.
+1. **The number.** "5% of a core" was said of a set that needs 239%. The figure was the mean since
+   the program started, the silence before the set was run included. It is now what the set needs
+   as the sound drops out: a set of 1,200 parts, which was said to need 8% of a core, is said to
+   need 458% of real time.
+2. **The blame.** After the first few dropouts it said "held up by the system" and "the system
+   held susynth up", of a set that is only too big: once a set is behind, it wakes late *because*
+   it is behind. The system is now blamed only when it held susynth up for longer than susynth
+   worked.
+
+Still so: on a busy machine, many stops of a few ms within blocks are counted as the set's work.
 
 Also, the count is of gaps and not of how much is missing. With 64 parts and four fifths of the sound
 gone, `soak` said "dropouts 1". Its line "kept up 20%" is the one to read, and the editor has no
 such line.
-
-These files are the same at `6bccc6f`.
 
 ## To run it again
 

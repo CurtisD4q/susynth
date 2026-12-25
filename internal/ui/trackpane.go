@@ -152,15 +152,15 @@ func (a *App) tracksKeyOn(k key, page bool) {
 		move(len(v.Tracks) - 1)
 	case k.kind == kRight || isRune('=', '+'):
 		if l, ok := a.eng.AdjustLevel(t.ID, 0.05); ok {
-			a.say(fmt.Sprintf(":%s level %d%%", name, int(l*100+0.5)), false)
+			a.say(fmt.Sprintf("%s level %d%%", name, int(l*100+0.5)), false)
 		}
 	case k.kind == kLeft || isRune('-', '_'):
 		if l, ok := a.eng.AdjustLevel(t.ID, -0.05); ok {
-			a.say(fmt.Sprintf(":%s level %d%%", name, int(l*100+0.5)), false)
+			a.say(fmt.Sprintf("%s level %d%%", name, int(l*100+0.5)), false)
 		}
 	case isRune('0'):
 		a.eng.AdjustLevel(t.ID, 1-t.Level)
-		a.say(":"+name+" level 100%", false)
+		a.say(name+" level 100%", false)
 	case isRune('u'):
 		a.finishTrack("mute", t.ID)
 	case isRune('s'):
@@ -169,14 +169,14 @@ func (a *App) tracksKeyOn(k key, page bool) {
 			a.say("solo cleared", false)
 		} else {
 			a.eng.SetSolo(t.ID)
-			a.say(":"+name+" solo", false)
+			a.say(name+" solo", false)
 		}
 	case isRune('k'):
 		a.stopID(t.ID)
 	case isRune(',', '<', '.', '>'):
 		d := map[rune]int{',': -1, '<': -4, '.': 1, '>': 4}[k.r]
 		if hz, ok := a.eng.AdjustFilter(t.ID, d); ok {
-			a.say(fmt.Sprintf(":%s filter %s", name, hzLabel(hz)), false)
+			a.say(fmt.Sprintf("%s filter %s", name, hzLabel(hz)), false)
 		}
 	case isRune('l'):
 		a.learn("track:" + t.Name)
