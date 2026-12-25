@@ -13,7 +13,9 @@
 package modhost
 
 import (
+	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -59,11 +61,16 @@ type Reader struct {
 	name string
 	wait time.Duration
 
-	mu                sync.Mutex
-	rt                wazero.Runtime
-	mod               api.Module
-	alloc, call, free api.Function
-	dead              error
+	mu sync.Mutex
+	guest
+	dead error
+	// a reader that stops is started again: how, when it stopped, and the
+	// texts it stopped on, which it is not asked about again. boot is nil
+	// for what is not started again here: one that is closed, and a
+	// module's other files
+	boot  func() (guest, error)
+	stops []time.Time
+	fatal [][sha256.Size]byte
 
 	desc lang.Description
 	can  []string
@@ -77,6 +84,21 @@ type Reader struct {
 		readings []lang.Reading
 	}
 }
+
+// guest is a module's file as it runs.
+type guest struct {
+	rt                wazero.Runtime
+	mod               api.Module
+	alloc, call, free api.Function
+}
+
+// A reader is started again up to so many times in so long. One that stops
+// more often is left until some time has gone by: each time may cost the
+// person as long as an answer may take.
+const (
+	maxStops    = 5
+	stopsWithin = 10 * time.Minute
+)
 
 // keptReadings is how many readings a Reader keeps.
 const keptReadings = 8
@@ -154,58 +176,31 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 	if o.Answer <= 0 {
 		o.Answer = 10 * time.Second
 	}
-	cfg := wasmcache.With(wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(maxPages), o.CacheDir)
-	rt := wazero.NewRuntimeWithConfig(ctx, cfg)
-	r := &Reader{name: m.Name, wait: o.Answer, rt: rt}
-	start, cancel := context.WithTimeout(ctx, o.Start)
-	defer cancel()
+	r := &Reader{name: m.Name, wait: o.Answer}
 	fail := func(err error) (*Reader, error) {
-		rt.Close(context.Background())
-		if start.Err() != nil && ctx.Err() == nil {
-			err = fmt.Errorf("it did not start in %v", o.Start)
-		}
-		// a fault inside a reader comes with where in it: the first line
-		// says what, and the rest is for whoever built it
-		if line, _, more := strings.Cut(err.Error(), "\n"); more {
-			err = errors.New(strings.TrimSpace(line))
-		}
 		return nil, fmt.Errorf("the %s module's %s is not loaded: %w", m.Name, what, err)
 	}
-	if _, err := wasi_snapshot_preview1.Instantiate(start, rt); err != nil {
+	if r.guest, err = start(ctx, wasm, m.Name, &o); err != nil {
 		return fail(err)
 	}
-	// no file system, no arguments, no environment, nowhere to write: only
-	// a clock, which a language's runtime needs to run at all
-	mc := wazero.NewModuleConfig().WithName(m.Name).WithStartFunctions("_initialize").WithSysNanotime().WithSysWalltime()
-	r.mod, err = rt.InstantiateWithConfig(start, wasm, mc)
-	if err != nil {
-		if o.CacheDir != "" && start.Err() == nil && wasmcache.Failed(err) {
-			rt.Close(context.Background())
-			o.CacheDir = "" // no room to keep it, say: it is read with all the same
-			return OpenRole(ctx, m, role, o)
-		}
+	shut := func(err error) (*Reader, error) {
+		r.rt.Close(context.Background())
 		return fail(err)
-	}
-	if r.mod.ExportedFunction("_initialize") == nil {
-		return fail(errors.New("it is built as a program and not as a library susynth can ask: build it with -buildmode=c-shared"))
-	}
-	r.alloc, r.call, r.free = r.mod.ExportedFunction("susynth_alloc"), r.mod.ExportedFunction("susynth_call"), r.mod.ExportedFunction("susynth_free")
-	if r.alloc == nil || r.call == nil || r.free == nil || r.mod.Memory() == nil {
-		return fail(errors.New("it does not export susynth_alloc, susynth_call and susynth_free"))
 	}
 	a, err := r.ask(modwire.Question{Ask: modwire.AskDescribe})
 	switch {
 	case err != nil:
-		return fail(err)
+		return shut(err)
 	case a.Wire != modwire.Wire:
-		return fail(fmt.Errorf("it answers in form %d, and this susynth asks in form %d", a.Wire, modwire.Wire))
+		return shut(fmt.Errorf("it answers in form %d, and this susynth asks in form %d", a.Wire, modwire.Wire))
 	case a.Description == nil && role == "reader":
-		return fail(errors.New("it does not describe itself"))
+		return shut(errors.New("it does not describe itself"))
 	}
 	if role == "reader" {
 		if r.desc, err = describe(*a.Description, m.Manifest); err != nil {
-			return fail(err)
+			return shut(err)
 		}
+		r.boot = func() (guest, error) { return start(context.Background(), wasm, m.Name, &o) }
 	}
 	for _, c := range a.Can {
 		if slices.Contains(abilities, c) && !slices.Contains(r.can, c) {
@@ -215,8 +210,57 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 	return r, nil
 }
 
-// Stopped is why the reader is not asked any more (it failed, or took too
-// long to answer); nil while it is.
+// start starts a module's file. The cache folder is taken out of o when
+// nothing can be kept there.
+func start(ctx context.Context, wasm []byte, name string, o *Options) (guest, error) {
+	cfg := wasmcache.With(wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(maxPages), o.CacheDir)
+	g := guest{rt: wazero.NewRuntimeWithConfig(ctx, cfg)}
+	in, cancel := context.WithTimeout(ctx, o.Start)
+	defer cancel()
+	fail := func(err error) (guest, error) {
+		g.rt.Close(context.Background())
+		if in.Err() != nil && ctx.Err() == nil {
+			err = fmt.Errorf("it did not start in %v", o.Start)
+		}
+		return guest{}, firstLine(err)
+	}
+	if _, err := wasi_snapshot_preview1.Instantiate(in, g.rt); err != nil {
+		return fail(err)
+	}
+	// no file system, no arguments, no environment, nowhere to write: only
+	// a clock, which a language's runtime needs to run at all
+	mc := wazero.NewModuleConfig().WithName(name).WithStartFunctions("_initialize").WithSysNanotime().WithSysWalltime()
+	var err error
+	if g.mod, err = g.rt.InstantiateWithConfig(in, wasm, mc); err != nil {
+		if o.CacheDir != "" && in.Err() == nil && wasmcache.Failed(err) {
+			g.rt.Close(context.Background())
+			o.CacheDir = "" // no room to keep it, say: it is read with all the same
+			return start(ctx, wasm, name, o)
+		}
+		return fail(err)
+	}
+	if g.mod.ExportedFunction("_initialize") == nil {
+		return fail(errors.New("it is built as a program and not as a library susynth can ask: build it with -buildmode=c-shared"))
+	}
+	g.alloc, g.call, g.free = g.mod.ExportedFunction("susynth_alloc"), g.mod.ExportedFunction("susynth_call"), g.mod.ExportedFunction("susynth_free")
+	if g.alloc == nil || g.call == nil || g.free == nil || g.mod.Memory() == nil {
+		return fail(errors.New("it does not export susynth_alloc, susynth_call and susynth_free"))
+	}
+	return g, nil
+}
+
+// firstLine is an error without where in the module it was: the first line
+// says what, and the rest is for whoever built it.
+func firstLine(err error) error {
+	if line, _, more := strings.Cut(err.Error(), "\n"); more {
+		return errors.New(strings.TrimSpace(line))
+	}
+	return err
+}
+
+// Stopped is why the last question was not answered (it failed, or took
+// too long); nil while it answers. A reader is started again for the next
+// question about another text, and a module's other files are not.
 func (r *Reader) Stopped() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -228,11 +272,31 @@ func (r *Reader) Stopped() error {
 func (r *Reader) Close() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.dead == nil {
+	if r.dead == nil || r.boot != nil {
 		r.dead = errors.New("it has been closed")
 	}
+	r.boot = nil
 	return r.rt.Close(context.Background())
 }
+
+// revive starts a reader that has stopped again, for a question about
+// another text than those it stopped on, unless it has stopped too often.
+func (r *Reader) revive(text [sha256.Size]byte) bool {
+	r.stops = slices.DeleteFunc(r.stops, func(t time.Time) bool { return time.Since(t) > stopsWithin })
+	if r.boot == nil || slices.Contains(r.fatal, text) || len(r.stops) > maxStops {
+		return false
+	}
+	g, err := r.boot()
+	if err != nil {
+		r.stops = append(r.stops, time.Now())
+		return false
+	}
+	r.guest, r.dead = g, nil
+	return true
+}
+
+// errStoppedOn is the answer about a text the reader stopped on before.
+var errStoppedOn = errors.New("it stopped on this text before, and is not asked about it again")
 
 // ask asks one question. A reader that cannot be asked, or that answers
 // what is not an answer, is closed: what state it is in is not known.
@@ -250,11 +314,22 @@ func (r *Reader) ask(q modwire.Question) (modwire.Answer, error) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.dead != nil {
-		return a, r.dead
+	text := sha256.Sum256([]byte(q.Code))
+	if q.Code == "" {
+		text = sha256.Sum256(b)
+	}
+	if r.dead != nil && !r.revive(text) || slices.Contains(r.fatal, text) {
+		return a, cmp.Or(r.dead, errStoppedOn)
 	}
 	stop := func(err error) (modwire.Answer, error) {
-		r.dead = fmt.Errorf("it stopped (%v), and is not asked again until susynth is started again", err)
+		r.dead = fmt.Errorf("it stopped (%w)", firstLine(err))
+		r.stops = append(r.stops, time.Now())
+		if r.fatal = append(r.fatal, text); len(r.fatal) > keptReadings {
+			r.fatal = r.fatal[1:]
+		}
+		if len(r.stops) > maxStops {
+			r.dead = fmt.Errorf("%w, as it has %d times now: it is asked again in some minutes", r.dead, len(r.stops))
+		}
 		r.rt.Close(context.Background())
 		return a, r.dead
 	}
