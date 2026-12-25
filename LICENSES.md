@@ -2,9 +2,9 @@
 
 susynth is under the **Apache License 2.0** (`LICENSE`), copyright Curtis D4Q.
 
-Some parts of this repository are not, and are listed here. Each is waiting to move out,
-into the module of the language it comes from, so that this repository is Apache 2.0 and
-nothing else. Until they have moved they are here, under the licence named.
+Some parts of this repository are not, and are listed here. Each but the table of formants
+is waiting to move out, into the module of the language it comes from, so that this
+repository is Apache 2.0 and nothing else. Until they have moved they are here, under the licence named.
 
 This is a list of what is where, not legal advice.
 
@@ -16,7 +16,8 @@ This is a list of what is where, not legal advice.
 | The engine as built from Glicol 0.13.5 as crates.io has it, not from `glicol/vendor/` | `internal/glicolvm/glicol-0.13.5.wasm.gz` | MIT (that release declares it), with the licences of the Rust crates built into it (`glicol/v0135/Cargo.lock` names them; see below) | the Glicol module |
 | Our Glicol code: its reader, its runner, its presets, what runs glicol.org's JavaScript | `internal/glicol/`, `internal/glicolrun/`, `internal/builtinglicol/`, `internal/glicoljs/`, `internal/glicolvm/` | MIT (each folder's `LICENSE`) | the Glicol module |
 | Sets used as tests, 51 of 76 | `internal/live/testdata/compat/` | MIT, Qichao Lan (each of the 51 names one or both) | the Glicol module |
-| Sets used as tests, the other 25 | `internal/live/testdata/compat/` | none named (see below) | the Glicol module |
+| Sets used as tests, 2 more | `internal/live/testdata/compat/ok/glicol_api_sp.glicol`, `glicol_welcome.glicol` | MIT, as Glicol is: they say they are Glicol's (see below) | the Glicol module |
+| The table of sung vowels' formants | `kit/voice/formants.go` | MIT, as Sonic Pi's synth designs are, which it is copied from; the Csound manual, which has the same figures, is under the GNU FDL (see below) | nowhere: it is the built-in singer's |
 
 **The crates in the engine.** Each lock file names 85 crates. The Glicol module's
 `THIRD-PARTY.md` (https://github.com/CurtisD4q/susynth-glicol-module/blob/main/THIRD-PARTY.md)
@@ -24,44 +25,64 @@ lists the first lock file's 85 with the licence each declares. By that list, one
 the engine declares a licence that is not MIT, Apache-2.0, BSD, ISC, Zlib, Unicode or CC0 and
 offers none of those as a choice: **smartstring 1.0.1, which declares MPL-2.0 (or later)**.
 Both lock files name it. The second lock file's crates are not in that list;
-`THIRD-PARTY.md` here says how the two lock files differ. No crate's own files are in this repository, so its licence was not read from
-the crate itself here.
+`THIRD-PARTY.md` here says how the two lock files differ. The licence files of the crates linked into the two engines are in
+`licenses/LICENSE-TEXTS.txt`, taken from the crates themselves. smartstring's is the text of
+MPL-2.0.
 
-**A folder not in the table.** `internal/glicolmodule/` writes Glicol as a module (a folder
-`susynth modules add` takes). It has no `LICENSE` file of its own and names no licence in its
-files. Which licence it is under has not been said.
+**`internal/glicolmodule/`.** It writes Glicol as a module (a folder `susynth modules add`
+takes). It is under **Apache-2.0**, as the rest of susynth is. The owner's rule (25 December
+2026): what is copied from Glicol is under Glicol's licence, and what is not is under
+Apache-2.0. Its Go files were read whole and hold none of Glicol's source: they write a
+manifest with checksums, and beside it the engine files the program carries and the files
+they are given. The module they write says MIT of itself; what it holds is Glicol's engine
+and our Glicol code. The folder has no `LICENSE` file of its own.
 
-**The 25 test sets that name no licence and no author.** Nothing in these files, or beside
-them, says who wrote them or under what licence. Some say in a comment what they hold; that
-comment is given here as it stands, and is not a statement of where the file came from.
+**The 25 test sets that name no licence.** Git gives "Claude", an AI, as the author of the
+commits that added all 25 (12 to 22 December 2026). The owner's answer (25 December 2026) is
+that they were made by AI and are under **Apache-2.0**. That is so of 23. Two say in their
+own first line that the music in them is Glicol's, so the rule above makes them **MIT**, as
+Glicol is:
 
-| File, under `internal/live/testdata/compat/` | Its first comment line, if it has one |
+| File, under `internal/live/testdata/compat/` | Its first line |
 | --- | --- |
-| `ok/drums_builtin.glicol` |  |
-| `ok/effects.glicol` |  |
-| `ok/expr_eval.glicol` | `expr and eval: arithmetic on each sample. in is the input, phase counts` |
-| `ok/fixed_filters.glicol` | `glicol: fixed` |
-| `ok/fixed_synths.glicol` | `glicol: fixed` |
-| `ok/glicol_0135.glicol` | `A set that asks for Glicol 0.13.5: that release's own engine plays it.` |
 | `ok/glicol_api_sp.glicol` | `Glicol 0.13.5's own example for sp (js/src/glicol-api.json), as written` |
-| `ok/glicol_org_samples.glicol` | `Glicol's own samples, as glicol.org names them, and the one alias (\808hh)` |
 | `ok/glicol_welcome.glicol` | `glicol.org's welcome song, as pldb.io keeps it: JavaScript between double and single hashes, a meta script, optional ;` |
-| `ok/oscillators.glicol` |  |
-| `ok/pan_numbers.glicol` | `pan with a number, as glicol.org's code writes it` |
-| `ok/psynth.glicol` | `psynth: notes at places in the bar, each as where (0 up to 1) and the MIDI note` |
-| `ok/references.glicol` | `~ chains feed others: modulation, chosen notes, a mix` |
-| `ok/reverb.glicol` | `reverb: dampening, room size, width, wet, dry. Glicol 0.13.4 reads it and` |
-| `ok/spec_style.glicol` | `A song in the shape the spec asks for: ~ helpers summed into one out: bus,` |
-| `refused/bad_expr.glicol` | `refused: expr: "x * q" cannot be worked out` |
-| `refused/bad_meta.glicol` | `refused: meta: its script cannot run` |
-| `refused/bad_psynth.glicol` | `refused: psynth: "x" is not a note` |
-| `refused/glicol_0135_reverb.glicol` | `Glicol 0.13.5 as released stops on reverb (0.13.4 here has it built).` |
-| `refused/no_such_chain.glicol` | `refused: there is no chain called ~missing` |
-| `refused/no_such_node.glicol` | `refused: There is no node called apf` |
-| `refused/no_such_sample.glicol` | `refused: there is no sample called \nosuchsample` |
-| `refused/pattern_no_bars.glicol` | `refused: lpf: a pattern says how many bars it lasts, after it: "300@0 2000@0.5"(1)` |
-| `refused/sendpass.glicol` | `refused: sendpass: no release of Glicol has made it` |
-| `refused/several_missing.glicol` | `refused: there is no sample called \casio` |
+
+The first is word for word in Glicol's repository (`js/src/glicol-api.json`), which is MIT.
+The second was not found there. It is on https://pldb.io/concepts/glicol.html, which gives
+its source as the web and names no licence; that it is glicol.org's is what the file says.
+
+The 23, under Apache-2.0:
+
+- `ok/drums_builtin.glicol`
+- `ok/effects.glicol`
+- `ok/expr_eval.glicol`
+- `ok/fixed_filters.glicol`
+- `ok/fixed_synths.glicol`
+- `ok/glicol_0135.glicol`
+- `ok/glicol_org_samples.glicol`
+- `ok/oscillators.glicol`
+- `ok/pan_numbers.glicol`
+- `ok/psynth.glicol`
+- `ok/references.glicol`
+- `ok/reverb.glicol`
+- `ok/spec_style.glicol`
+- `refused/bad_expr.glicol`
+- `refused/bad_meta.glicol`
+- `refused/bad_psynth.glicol`
+- `refused/glicol_0135_reverb.glicol`
+- `refused/no_such_chain.glicol`
+- `refused/no_such_node.glicol`
+- `refused/no_such_sample.glicol`
+- `refused/pattern_no_bars.glicol`
+- `refused/sendpass.glicol`
+- `refused/several_missing.glicol`
+
+The 25 were compared, line by line, with Glicol's repository at commit `36873c2`. Of the 23,
+one line in one file is also there: `output.pad(128, 0.0);` in `refused/bad_meta.glicol` is
+in Glicol's `README.md`. Lines under 14 characters were left out, and glicol.org's own pages
+were not compared.
+
 ## What has left
 
 The effects (reverb, echo, distortion, the filters and the rest), which were ported from
@@ -82,9 +103,24 @@ copy of susynth built from it; susynth's tests fetch that module to run with
 Two things of the effects' stay, as the program's own. `internal/synth/routing.go` records the
 sound that passes, or stands where a copy of it would be sent elsewhere, and changes no
 sound. `kit/voice/formants.go` is the table of sung vowels' formants the built-in
-singer is made with: its comment says they are the figures Sonic Pi's vowel effect uses
-(Sonic Pi is under the MIT licence), which are those of the Csound manual's table. No licence
-is named for the Csound manual's table, in that file or anywhere in this repository.
+singer is made with.
+
+**Where the table of formants comes from.** The rule for it is the owner's one above: what is
+copied is under the licence of what it is copied from. What was found, on 25 December 2026:
+
+- Its 125 frequencies and 125 widths are those of Sonic Pi's vowel effect, in the same order
+  and with the widths written the same way, as one over the width
+  (`etc/synthdefs/designs/overtone/sonic-pi/src/sonic_pi/fx.clj` at commit `68a38d0`). Sonic
+  Pi's `LICENSE.md` puts its synth designs under **MIT**, but for eight files this is not one
+  of. So the table is listed here as MIT.
+- The file's comment says that Sonic Pi's figures are in turn those of the Csound manual's
+  table of formant values. The Canonical Csound Reference Manual is under the **GNU Free
+  Documentation License**; the version its page names is 1.2 or any later one
+  (https://csound.com/docs/manual/PrefaceCopy.html). That page also gives the notices of
+  older manuals, back to MIT's of 1986. Which manual Sonic Pi took the figures from is not
+  known. They were not compared with the manual's own table, only with what other programs
+  give as it: the bass and tenor "a" are the same.
+- What follows from the manual's licence for a table of measured figures is not said here.
 
 ## Other people's libraries
 
@@ -119,22 +155,27 @@ the files the program carries inside itself.
 
 ## What a release archive carries
 
-Seen by running `scripts/dist.sh` for linux/amd64 at commit `81ad0ee`. An archive holds
-`susynth`, `susynth-plughost`, `README.md`, `LICENSE`, and a folder `THIRD_PARTY/` with the
-`LICENSE` of each of the 18 libraries and wazero's `NOTICE`.
+`susynth`, `susynth-plughost`, `README.md`, `LICENSE`, and:
 
-It does not hold the files below. For an archive to hold them, the release script
-(`scripts/dist.sh`, or the `FILES` it is given by the `Makefile`) would have to add each;
-neither has been changed.
+| In the archive | What it is |
+| --- | --- |
+| `NOTICE`, `LICENSES.md`, `THIRD-PARTY.md` | susynth's notice, this file, and the list of third-party code |
+| `LICENSE-TEXTS.txt` | the licence files of Glicol, of our own Glicol code, of the Rust crates linked into the two engines (MPL-2.0's text for smartstring among them), and Go's `LICENSE` and `PATENTS` |
+| `THIRD_PARTY/` | the `LICENSE` of each of the 18 Go libraries, and wazero's `NOTICE` |
+
+`scripts/dist.sh` puts in the last, `README.md` and `LICENSE`. The others are named in two
+places, which have to say the same: `FILES` in the `Makefile`, and `files` in
+`.github/workflows/release.yml`. `licenses/LICENSE-TEXTS.txt` is written by
+`scripts/license-texts.sh`, which has to be run again when either engine's lock file changes.
+
+Not in the archive:
 
 | Not in the archive | Where it is |
 | --- | --- |
-| susynth's `NOTICE` | `NOTICE` |
-| This file, and the list of third-party code | `LICENSES.md`, `THIRD-PARTY.md` |
-| Glicol's licence (the engine is inside `susynth`) | `glicol/vendor/glicol/LICENSE`, `glicol/vendor/glicol_parser/LICENSE`, `glicol/vendor/glicol_synth/LICENSE`; and for our Glicol code `internal/glicol/LICENSE`, `internal/glicolrun/LICENSE`, `internal/glicoljs/LICENSE`, `internal/glicolvm/LICENSE` |
-| The licences of the crates built into the engine, smartstring's MPL-2.0 text among them | not in this repository: the crates' packages are fetched when the engine is built, and no copy of their licence files is kept |
-| Go's `LICENSE` and `PATENTS` | not in this repository: they are in the Go toolchain's own folder |
-| The second-licence files inside libraries | `vendor/github.com/dop251/goja/ftoa/LICENSE_LUCENE`, `vendor/github.com/dop251/goja/ftoa/internal/fast/LICENSE_V8`, `vendor/github.com/dlclark/regexp2/v2/ATTRIB`, `vendor/golang.org/x/sys/PATENTS`, `vendor/golang.org/x/text/PATENTS` (the script copies `LICENSE*`, `LICENCE*`, `COPYING*` and `NOTICE*` from a library's top folder only) |
+| The second-licence files inside libraries | `vendor/github.com/dop251/goja/ftoa/LICENSE_LUCENE`, `vendor/github.com/dop251/goja/ftoa/internal/fast/LICENSE_V8`, `vendor/github.com/dlclark/regexp2/v2/ATTRIB`, `vendor/golang.org/x/sys/PATENTS`, `vendor/golang.org/x/text/PATENTS` (the script copies `LICENSE*`, `LICENCE*`, `COPYING*` and `NOTICE*` from a library's top folder only). The two `PATENTS` are the same text as Go's, which is in `LICENSE-TEXTS.txt` |
+| A licence file for the ten dasp crates in the engine | their packages have none; `LICENSE-TEXTS.txt` gives what each declares (MIT or Apache-2.0) and its author |
+| Sonic Pi's MIT notice, for the table of formants | Sonic Pi's `LICENSE.md` |
+| The licences of Rust's own standard library, which is in the engine too | Rust's repository; not looked at here |
 
 ## Earlier versions
 
