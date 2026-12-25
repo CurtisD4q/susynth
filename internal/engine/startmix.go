@@ -111,10 +111,14 @@ func (m Mixer) Controls() MixerSet {
 		"mono": on(m.ForceMono), "swap": on(m.InvertStereo), "limiter": on(!m.LimiterBypass)}
 }
 
+// trimMost is the most a trim turns a track up or down, in dB.
+const trimMost = 96
+
 // SetTrims gives tracks a gain of their own, by name, in dB, on top of
 // their faders (a set's // CHAIN gain lines): what reaches the mix and the
 // buses is the chain's sound times its fader times its trim. A track not
-// named has none.
+// named has none. A gain line is held to 24 dB where it is read; a trim may
+// be more, as a set being mixed out has its section's level in it too.
 func (e *Engine) SetTrims(db map[string]float64) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -126,7 +130,7 @@ func (e *Engine) SetTrims(db map[string]float64) {
 		if e.trims == nil {
 			e.trims = map[string]float32{}
 		}
-		e.trims[name] = float32(math.Pow(10, math.Max(-24, math.Min(24, d))/20))
+		e.trims[name] = float32(math.Pow(10, math.Max(-trimMost, math.Min(trimMost, d))/20))
 	}
 }
 
