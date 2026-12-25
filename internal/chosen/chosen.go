@@ -23,7 +23,6 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
-	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -64,10 +63,6 @@ var (
 )
 
 func choose() {
-	// loading the reader makes some tens of MB in a program that has next to
-	// nothing yet: the collector would run three times for it, and free
-	// little (about 15 ms)
-	defer debug.SetGCPercent(debug.SetGCPercent(400))
 	from := os.Getenv(Env)
 	folder, in := strings.CutPrefix(from, "module:")
 	switch {
