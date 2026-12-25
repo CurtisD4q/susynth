@@ -155,11 +155,11 @@ a fault in your module.
 **Write it.** In a repository of your own, with Go 1.26 or newer:
 
 1. `go mod init example.org/taps`, then `go get github.com/CurtisD4q/susynth@main`.
-   **The `@main` is needed.** Without it Go takes the newest release, 1.5.2, which is from
-   before the kit and before the program's address changed, and stops with `module declares
-   its path as: github.com/susynth/susynth-glicol`. It will not be needed once there is a
-   release newer than 1.5.2. The download is the whole of susynth, since the kit is a folder
-   of it: about 9 MB, and 15 MB unpacked.
+   **The `@main` is needed.** Without it Go takes release 1.5.2, which is from before the kit
+   and before the program's address changed, and stops with `module declares its path as:
+   github.com/susynth/susynth-glicol`. Go takes no release of susynth from 2.0.0 on by its
+   number, since the program's address does not end in `/v2`. The download is the whole of
+   susynth, since the kit is a folder of it: about 9 MB, and 15 MB unpacked.
 2. Write a type with `Describe` and `Read` (a `lang.Reader`, from `kit/lang`), and a `main`
    package that serves it: `func init() { modguest.Serve(myReader{}) }` and an empty
    `func main() {}`.

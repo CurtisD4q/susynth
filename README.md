@@ -52,10 +52,10 @@ you have added the Glicol module with the two commands above.
 
 **The effects are a module too.** A comment such as `// keys through reverb` asks for an effect
 of the **Sonic Pi module**, and a set with one is not played until that module is added.
-[Add the modules](#add-the-modules) says how; it is built with Go for now, which takes a
-minute. Songs made [from a plan](#from-a-plan), by you or by an AI agent, need it too, since their
-sounds are made with effects. Everything else a Glicol set can ask for comes with the Glicol
-module: its nodes, its samples (`sp \808bd`) and its JavaScript.
+[Add the modules](#add-the-modules) says how: it is a small download. Songs made [from a
+plan](#from-a-plan), by you or by an AI agent, need it too, since their sounds are made with
+effects. Everything else a Glicol set can ask for comes with the Glicol module: its nodes, its
+samples (`sp \808bd`) and its JavaScript.
 
 The set below needs the Glicol module and no other. Its line `// lead plays Surge XT` gives the lead to a plug-in if
 you have it ([plug-ins](#plug-ins-and-instruments)); without it, the lead plays Glicol's own
@@ -147,12 +147,9 @@ builds are not tested):
 curl -fsSL https://raw.githubusercontent.com/CurtisD4q/susynth/main/install.sh | sh
 ```
 
-**Until there is a release under the name susynth, this command finds nothing to download.**
-The releases so far (up to 1.5.2) are named susynth-glicol, from before the program was
-renamed, and the installer here looks for susynth. Until then, [build from
-source](#build-from-source). Those older releases have Glicol and the effects built
-in and know no modules; what this page says of modules is true of the source here and of the
-releases to come.
+This page is about 2.0.0 and newer. The releases before it (up to 1.5.2) are named
+susynth-glicol, have Glicol and the effects built in, and know no modules; this command does
+not install them.
 
 **Then add a language:** susynth is installed without one, and plays nothing until you
 [add the Glicol module](#add-the-modules). Installing ends by saying so, with the commands to
@@ -167,7 +164,7 @@ computer, which takes a moment once. After that, run `susynth` from anywhere;
 
 * **For everyone:** add `-s -- --system` after `sh` to install in `/usr/local`. Modules are
   each person's own: everyone who plays adds the Glicol module for themselves.
-* **A given release:** put `VERSION=1.0.0` before `sh`.
+* **A given release:** put `VERSION=2.0.0` before `sh`, for 2.0.0 or a newer one.
 * **The stem separator** is an optional add-on, in
   [its own repository](https://github.com/CurtisD4q/susynth-stems). At a terminal, installing
   over a susynth that has its language already asks once whether you want it (y or n); `susynth stems install` adds it at any
@@ -189,8 +186,8 @@ You can also install by hand, which works on a machine with no internet:
 2. Run `sha256sum -c --ignore-missing SHA256SUMS`.
 3. Where the GitHub CLI is available, `gh attestation verify susynth-*.tar.gz --repo CurtisD4q/susynth --signer-repo CurtisD4q/pmin` checks who built it.
 4. Unpack it and run `./susynth install`. The download can be deleted afterwards.
-5. Carry a copy of the [Glicol module](https://github.com/CurtisD4q/susynth-glicol-module)'s
-   folder over as well, and run `susynth modules add` on it. Adding it uses no internet.
+5. Carry the [Glicol module](https://github.com/CurtisD4q/susynth-glicol-module/releases/latest)'s
+   archive over as well, unpack it and run `susynth modules add glicol`. Adding it uses no internet.
 
 `susynth version` says which release you have; the Help page shows it too.
 `susynth uninstall` removes the program, its helper and its manual page, and keeps your
@@ -208,10 +205,10 @@ To **run** a prebuilt binary:
 | Operating system | Yes | Linux (x86-64 or ARM64): where susynth is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
-| A language | **Yes, to play anything** | The Glicol module, about 36 MB: [add the modules](#add-the-modules). It has Glicol's engine, its nodes and its samples. git fetches it. |
+| A language | **Yes, to play anything** | The Glicol module, about 36 MB: [add the modules](#add-the-modules). It has Glicol's engine, its nodes and its samples. git fetches it, or you download it. |
 | Disk space | Yes | About 28 MB for the program and its helper, about 36 MB for the Glicol module, and about 40 MB of cache: the module's files compiled for this computer, made the first time they are used. A set with JavaScript in it (`##...#`) adds about 75 MB to that, once. |
 | Rust, a browser, Glicol itself | No | Glicol's engine is in the module, already built. No other music software is needed. |
-| Effects (reverb, echo, the filters…) | To play a set that uses them (`// keys through reverb`) | The Sonic Pi module. Linux only, and for now it is built with Go 1.26: [add the modules](#add-the-modules). |
+| Effects (reverb, echo, the filters…) | To play a set that uses them (`// keys through reverb`) | The Sonic Pi module. Linux only, a download of about 2 MB: [add the modules](#add-the-modules). |
 | Your own samples | Optional | `.wav` or `.flac` files in the samples folder. |
 | Plug-ins | Optional | CLAP plug-ins (Linux, macOS) and VST3 plug-ins (Linux). |
 | MIDI devices | Optional | Linux: a controller in for MIDI learn; a raw device (for example `/dev/snd/midiC1D0`) for MIDI out. |
@@ -263,11 +260,26 @@ git clone https://github.com/CurtisD4q/susynth-glicol-module
 susynth modules add susynth-glicol-module
 ```
 
-That is all it takes to play. If susynth was open, start it again.
+That is all it takes to play. If susynth was open, start it again. Without git, download the
+`glicol-….tar.gz` of [its latest release](https://github.com/CurtisD4q/susynth-glicol-module/releases/latest),
+and where you put it:
 
-**The Sonic Pi module** is a program, and for now you build it: it has no ready-built
-download yet. It needs Go 1.26 or newer and the internet (the build fetches susynth's public
-packages), and runs on Linux only:
+```
+tar xzf glicol-*.tar.gz
+susynth modules add glicol
+```
+
+**The Sonic Pi module** is a program, for Linux only. Download the `sonicpi-….tar.gz` of
+[its latest release](https://github.com/CurtisD4q/susynth-sonicpi-module/releases/latest), and
+where you put it:
+
+```
+tar xzf sonicpi-*.tar.gz
+susynth modules add sonicpi
+```
+
+Or build it, with Go 1.26 or newer and the internet (the build fetches susynth's public
+packages):
 
 ```
 git clone https://github.com/CurtisD4q/susynth-sonicpi-module
