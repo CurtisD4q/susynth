@@ -405,7 +405,8 @@ With Glicol taken out of the program:
 
 | Part | Code |
 | --- | --- |
-| `module.json`, its fields and limits; adding, listing, removing | `internal/modules/modules.go` |
+| `module.json`, its fields and limits; listing | `internal/modules/modules.go` |
+| adding, replacing, removing | `internal/modules/add.go` |
 | the modules susynth knows by name | `internal/modules/known.go` |
 | the commands and what they print | `cmd/susynth/modules.go` |
 | where modules are kept | `internal/paths/paths.go` |

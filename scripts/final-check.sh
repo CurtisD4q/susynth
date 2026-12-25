@@ -1,0 +1,461 @@
+#!/bin/sh
+# final-check.sh is the last check before a release: it makes the archives of
+# susynth and its two modules as their release workflows do, and then does
+# with them what people will, in home folders of its own.
+#
+#   scripts/final-check.sh                            # each repository's main
+#   scripts/final-check.sh SUSYNTH GLICOL SONICPI     # these commits, tags or branches
+#   VERSIONS="2.0.0 0.4.1 0.1.0" scripts/final-check.sh 1a2b3c4 5d6e7f8 9a0b1c2
+#
+# VERSIONS  the versions to be tagged, in the same order. Without it they are
+#           the ones the release notes name, and then notes written for the
+#           wrong version cannot be found out: give it before a release.
+# KEEP=1    keep the working folder; it is kept after a failure in any case
+# FROM      where the repositories are (default https://github.com/CurtisD4q);
+#           a folder that has copies of them will do
+# SECONDS_OF_EACH   how long each set is rendered (default 8)
+# GOCACHE   a build cache of yours to use, which makes it faster
+#
+# What it does:
+#
+#   - the notes of each release are held to its version (release-notes.sh),
+#     and the archives are made: scripts/dist.sh with the files, helpers and
+#     targets release.yml gives, pack.sh, and build.sh;
+#   - in an empty home folder, from those archives alone: install.sh, the
+#     words when there is no language, both modules added, sets checked and
+#     rendered, the modules removed, and susynth uninstalled;
+#   - in another, susynth 1.5.2, built from its tag, with sets, a sample, a
+#     mix and a setting. Then the update. Every set 1.5.2 can play has to
+#     give the same bytes after it. A set that gives other bytes each time
+#     in 1.5.2 itself, since it picks at random, only has to play.
+#
+# One line is printed for each step, and it ends with 1 if any failed. It
+# publishes nothing. Your own home folder is not written to: everything, Go's
+# caches included, is in a temporary folder. While it installs and plays, the
+# programs cannot reach the internet: install.sh is given the archives by a
+# stand-in for curl. It does not run the repositories' own tests (CI does),
+# check who signed an archive, or listen.
+#
+# It needs Linux, git, Go, jq, GNU tar, about 3 GB of disk, and the internet
+# to fetch the three repositories. It takes 5 to 10 minutes.
+set -eu
+
+[ "$(uname -s)" = Linux ] || { echo "final-check: needs Linux" >&2; exit 2; }
+for t in git go jq tar sha256sum cmp; do
+	command -v "$t" >/dev/null || { echo "final-check: needs $t" >&2; exit 2; }
+done
+case $# in
+0) set -- main main main ;;
+3) ;;
+*) echo "usage: scripts/final-check.sh [SUSYNTH GLICOL SONICPI]" >&2; exit 2 ;;
+esac
+case $(uname -m) in
+x86_64 | aarch64) ;;
+*) echo "final-check: no release is made for $(uname -m)" >&2; exit 2 ;;
+esac
+from=${FROM:-https://github.com/CurtisD4q}
+secs=${SECONDS_OF_EACH:-8}
+old=1.5.2
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/susynth-final-check.XXXXXX")
+mkdir "$work/log" "$work/tmp" "$work/stand-in" "$work/dist" "$work/build"
+steps=0
+failed=0
+skipped=0
+trap 'exit 130' INT TERM
+
+# step NAME COMMAND... runs a function as one step. It fails where the
+# function's first failing command does, and gives the reason: what `no` was
+# told, or else the last thing that was printed.
+step() {
+	name=$1
+	shift
+	steps=$((steps + 1))
+	log=$work/log/$steps.txt
+	rm -f "$work/why" "$work/note"
+	set +e
+	(set -e; "$@") >"$log" 2>&1
+	rc=$?
+	set -e
+	if [ $rc = 0 ]; then
+		note=
+		[ ! -s "$work/note" ] || note=": $(cat "$work/note")"
+		echo "ok         $name$note"
+		return
+	fi
+	if [ $rc = 77 ]; then
+		skipped=$((skipped + 1))
+		echo "not tried  $name: $(cat "$work/why")"
+		return
+	fi
+	failed=$((failed + 1))
+	if [ -s "$work/why" ]; then
+		why=$(cat "$work/why")
+	else
+		why=$(grep -v '^[[:space:]]*$' "$log" | tail -n 1)
+	fi
+	echo "FAILED     $name: ${why:-it ended with $rc} ($log)"
+}
+no() { echo "$*" >"$work/why"; exit 1; }
+note() { echo "$*" >"$work/note"; }
+# has FILE WORDS: the words are in what was said
+has() { grep -q -F -- "$2" "$1" || no "it does not say \"$2\""; }
+# made FILE: an earlier step made it. If not, this one is not tried.
+made() {
+	[ -e "$1" ] || {
+		echo "an earlier step did not make ${1##*/}" >"$work/why"
+		exit 77
+	}
+}
+
+# fetch NAME REF: the repository at that commit
+fetch() {
+	git clone -q "$from/$1" "$work/$1" || return
+	git -C "$work/$1" checkout -q --detach "origin/$2" 2>/dev/null ||
+		git -C "$work/$1" checkout -q --detach "$2" || return
+	git -C "$work/$1" log -1 --format="$1 at %h, %cd: %s" --date=format:'%d %b %H:%M'
+}
+fetch susynth "$1" || { echo "final-check: no susynth at $1" >&2; rm -rf "$work"; exit 2; }
+fetch susynth-glicol-module "$2" || { echo "final-check: no Glicol module at $2" >&2; rm -rf "$work"; exit 2; }
+fetch susynth-sonicpi-module "$3" || { echo "final-check: no Sonic Pi module at $3" >&2; rm -rf "$work"; exit 2; }
+su=$work/susynth
+gl=$work/susynth-glicol-module
+sp=$work/susynth-sonicpi-module
+
+# building COMMAND...: as the workflows run it, with a home of its own
+building() {
+	HOME=$work/build GOPATH=$work/build/go GOCACHE=${GOCACHE:-$work/build/cache} GOFLAGS=-modcacherw \
+		GOENV=off XDG_CONFIG_HOME='' XDG_CACHE_HOME='' "$@"
+}
+# title FILE: the version in the notes' first line
+title() { sed -n '1s/^# .* \([0-9][0-9A-Za-z.-]*\)$/\1/p' "$1"; }
+# shellcheck disable=SC2086 # three words
+set -- ${VERSIONS:-$(title "$su/docs/release-notes-next.md") $(title "$gl/RELEASE-NOTES.md") $(title "$sp/RELEASE-NOTES.md")}
+[ $# = 3 ] || { echo "final-check: three versions are needed, for example VERSIONS=\"2.0.0 0.4.1 0.1.0\"" >&2; rm -rf "$work"; exit 2; }
+sv=${1#v} gv=${2#v} pv=${3#v}
+echo "to be released: susynth $sv, Glicol module $gv, Sonic Pi module $pv${VERSIONS:+ (as given)}"
+echo "built with $(cd "$su" && building go env GOVERSION)"
+[ -n "${VERSIONS:-}" ] || echo "the versions are the notes' own: give VERSIONS to hold the notes to them"
+echo
+
+# --- the archives ---
+
+# given KEY: what release.yml gives pmin's workflow
+given() { sed -n "s/^      $1: \"\(.*\)\"\$/\1/p" "$su/.github/workflows/release.yml"; }
+
+make_susynth() {
+	cd "$su"
+	targets=$(given targets)
+	[ -n "$targets" ] || no "release.yml names no targets"
+	NAME=$(given name) VERSION=$sv FILES=$(given files) HELPERS=$(given helpers) TARGETS=$targets \
+		OUT=$work/dist/susynth building scripts/dist.sh
+	note "$(echo "$targets" | wc -w) archives"
+}
+make_glicol() {
+	cd "$gl"
+	building ./pack.sh "$gv"
+	cp "dist/glicol-$gv.tar.gz" "$work/dist/"
+}
+make_sonicpi() {
+	cd "$sp"
+	VERSION=$pv building ./build.sh
+	tar -C dist -czf "$work/dist/sonicpi-$pv.tar.gz" sonicpi
+}
+# the archives release.yml's last job asks for, each with what it has to hold
+look_susynth() {
+	cd "$work/dist/susynth"
+	want=$(sed -n 's/^ *for t in \(.*\); do$/\1/p' "$su/.github/workflows/release.yml")
+	[ -n "$want" ] || no "release.yml asks for no archives"
+	for t in $want; do
+		a=susynth-$sv-$t
+		[ -s "$a.tar.gz" ] || no "there is no $a.tar.gz"
+		grep -q "  $a.tar.gz\$" SHA256SUMS || no "$a.tar.gz is not in SHA256SUMS"
+		tar -tzf "$a.tar.gz" >"$work/tmp/list" || no "$a.tar.gz is not whole"
+		exe=
+		case $t in windows-*) exe=.exe ;; esac
+		for f in susynth$exe README.md LICENSE THIRD_PARTY/ $(given files | tr ' ' '\n' | sed 's|.*/||') $(given helpers | tr ' ' '\n' | sed "s|\$|$exe|"); do
+			grep -q -x -F "$a/$f" "$work/tmp/list" || no "$a.tar.gz has no $f"
+		done
+	done
+	sha256sum --quiet -c SHA256SUMS || no "an archive is not the one SHA256SUMS names"
+}
+look_module() { # look_module ARCHIVE FOLDER VERSION
+	made "$1"
+	rm -rf "$work/tmp/look"
+	mkdir "$work/tmp/look"
+	tar -C "$work/tmp/look" -xzf "$1"
+	cd "$work/tmp/look/$2"
+	[ "$(jq -r .version module.json)" = "$3" ] || no "module.json says version $(jq -r .version module.json), not $3"
+	jq -r '.files[] | "\(.sha256)  \(.name)"' module.json | sha256sum --quiet --strict -c - || no "a file is not the one module.json names"
+	for f in LICENSE THIRD-PARTY.md LICENSE-TEXTS.txt; do [ -s $f ] || no "it has no $f"; done
+}
+
+# --- people ---
+
+# install.sh asks GitHub with gh or curl. Here neither reaches it: curl gives
+# it the archives made above, and says 404 of anything else.
+cat >"$work/stand-in/gh" <<'SH'
+#!/bin/sh
+exit 1
+SH
+cat >"$work/stand-in/curl" <<SH
+#!/bin/sh
+out=
+while [ \$# -gt 0 ]; do
+	case \$1 in
+	-o) out=\$2; shift ;;
+	-*) ;;
+	*) url=\$1 ;;
+	esac
+	shift
+done
+case \$url in
+https://api.github.com/repos/CurtisD4q/susynth/releases/latest) echo '  "tag_name": "v$sv",' ;;
+https://github.com/CurtisD4q/susynth/releases/download/v$sv/*) cp "$work/dist/susynth/\${url##*/}" "\$out" ;;
+*) echo "curl: (22) 404: \$url" >&2; exit 22 ;;
+esac
+SH
+chmod 755 "$work/stand-in/"*
+
+# person HOME COMMAND...: with nothing of yours but the PATH, and no internet
+person() {
+	h=$1
+	shift
+	env -i HOME="$h" PATH="$h/.local/bin:$work/stand-in:$PATH" LANG=C.UTF-8 TMPDIR="$work/tmp" \
+		http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 "$@"
+}
+does_install() { # does_install HOME
+	made "$work/dist/susynth/SHA256SUMS"
+	person "$1" sh "$su/install.sh"
+	[ -x "$1/.local/bin/susynth" ] || no "there is no ~/.local/bin/susynth after it"
+	[ -x "$1/.local/bin/susynth-plughost" ] || no "there is no ~/.local/bin/susynth-plughost after it"
+	person "$1" "$1/.local/bin/susynth" -version >"$work/tmp/said" || no "it does not start"
+	has "$work/tmp/said" "susynth $sv"
+}
+no_language() { # no_language HOME: what is said, and nothing is written
+	made "$1/.local/bin/susynth"
+	for c in check "render -o $work/tmp/none.wav"; do
+		rm -f "$work/tmp/none.wav"
+		# shellcheck disable=SC2086 # a command and its options
+		if person "$1" "$1/.local/bin/susynth" $c "$su/examples/first.glicol" >"$work/tmp/said" 2>&1; then
+			no "susynth ${c%% *} passed with no language"
+		fi
+		cat "$work/tmp/said"
+		has "$work/tmp/said" "susynth has no language yet"
+		has "$work/tmp/said" "susynth modules add"
+	done
+	[ ! -e "$work/tmp/none.wav" ] || no "it left a file it could not render"
+}
+adds() { # adds HOME ARCHIVE NAME VERSION
+	made "$1/.local/bin/susynth"
+	made "$2"
+	rm -rf "$1/Downloads"
+	mkdir "$1/Downloads"
+	tar -C "$1/Downloads" -xzf "$2"
+	(cd "$1/Downloads" && person "$1" "$1/.local/bin/susynth" modules add "$3")
+	rm -rf "$1/Downloads"
+	person "$1" "$1/.local/bin/susynth" modules >"$work/tmp/said" 2>&1
+	cat "$work/tmp/said"
+	grep -q "^$3  *$4 " "$work/tmp/said" || no "susynth modules does not list $3 $4"
+	person "$1" "$1/.local/bin/susynth" modules check "$3"
+}
+# sound FILE: it is a WAV file with something in it
+sound() {
+	[ -s "$1" ] || no "it wrote no ${1##*/}"
+	[ "$(tail -c +45 "$1" | tr -d '\000' | head -c 1000 | wc -c)" = 1000 ] || no "${1##*/} is silent"
+}
+plays() {
+	n=$work/new
+	made "$n/.local/share/susynth/modules/glicol/module.json"
+	mkdir -p "$n/.local/share/susynth/sets"
+	cp "$su"/examples/*.glicol "$n/.local/share/susynth/sets/"
+	person "$n" "$n/.local/bin/susynth" check "$n/.local/share/susynth/sets"
+	for f in "$n"/.local/share/susynth/sets/*.glicol; do
+		person "$n" "$n/.local/bin/susynth" render -seconds "$secs" -o "$work/tmp/new.wav" "$f"
+		sound "$work/tmp/new.wav"
+	done
+	printf 'lead: saw 220 >> mull 0.1\n' >"$n/wrong.glicol"
+	if person "$n" "$n/.local/bin/susynth" check "$n/wrong.glicol"; then no "check passed a set with a mistake in it"; fi
+	set -- "$su"/examples/*.glicol
+	note "$# checked and rendered, and one with a mistake refused"
+}
+effect() {
+	n=$work/new
+	made "$n/.local/share/susynth/modules/glicol/module.json"
+	made "$n/.local/share/susynth/modules/sonicpi/module.json"
+	printf 'lead: saw 220 >> mul 0.1\n' >"$n/dry.glicol"
+	{ cat "$n/dry.glicol"; echo '// lead through reverb'; } >"$n/wet.glicol"
+	for s in dry wet; do
+		person "$n" "$n/.local/bin/susynth" render -seconds 3 -o "$work/tmp/$s.wav" "$n/$s.glicol"
+		sound "$work/tmp/$s.wav"
+	done
+	if cmp -s "$work/tmp/dry.wav" "$work/tmp/wet.wav"; then no "the same sound with the effect and without"; fi
+}
+removes() {
+	n=$work/new
+	for m in glicol sonicpi; do
+		made "$n/.local/share/susynth/modules/$m/module.json"
+		person "$n" "$n/.local/bin/susynth" modules remove $m
+	done
+	[ -z "$(find "$n/.local/share/susynth/modules" -mindepth 1 2>/dev/null)" ] || no "something is left in the modules folder"
+	no_language "$n"
+}
+uninstalls() {
+	n=$work/new
+	made "$n/.local/bin/susynth"
+	mkdir -p "$n/.local/share/susynth/sets"
+	cp "$su/examples/first.glicol" "$n/.local/share/susynth/sets/"
+	person "$n" "$n/.local/bin/susynth" uninstall
+	left=$(find "$n/.local/bin" "$n/.local/share/man" -type f 2>/dev/null)
+	[ -z "$left" ] || no "it left $left"
+	[ -e "$n/.local/share/susynth/sets/first.glicol" ] || no "it took the sets away"
+}
+
+# --- the update from 1.5.2 ---
+
+u=$work/update
+before=$u/.local/share/susynth-glicol
+after=$u/.local/share/susynth
+old_susynth=$work/old/susynth-glicol
+mkdir -p "$work/new" "$u"
+
+# the sets a person may have: every one in both versions' examples and
+# tests that is meant to play, and three made here
+old_person() {
+	git -C "$su" worktree add -q --detach "$work/$old" "v$old"
+	cd "$work/$old"
+	mkdir -p "$work/old"
+	for c in susynth-glicol susynth-glicol-plughost; do
+		building env CGO_ENABLED=0 go build -trimpath -ldflags "-X main.Version=$old" -o "$work/old/$c" "./cmd/$c"
+	done
+	mkdir -p "$before/sets" "$before/samples/knock" "$u/.config/susynth-glicol"
+	for tree in "$work/$old" "$su"; do
+		for d in examples internal/live/testdata/compat/ok internal/templates/sets; do
+			[ -d "$tree/$d" ] || continue
+			to=$before/sets/${tree##*/}-$(basename "$d")
+			mkdir -p "$to"
+			for f in "$tree/$d"/*.glicol; do
+				# a set both have, and the same, is rendered once
+				[ "$tree" = "$su" ] && cmp -s "$f" "$work/$old/$d/${f##*/}" && continue
+				cp "$f" "$to/"
+				[ ! -e "${f%.glicol}.sound" ] || cp "${f%.glicol}.sound" "$to/"
+			done
+		done
+	done
+	printf 'hit: sin 330 >> mul 0.3\n' >"$u/hit.glicol"
+	person "$u" "$old_susynth" render -raw -seconds 0.3 -o "$before/samples/knock/a.wav" "$u/hit.glicol"
+	mkdir "$before/sets/own"
+	cd "$before/sets/own"
+	printf 'beat: seq 60 _ 60 60 >> sp \\knock\n' >sample.glicol
+	printf 'lead: seq 60 63 67 _ >> sawsynth 0.01 0.2 >> mul 0.2\n// lead through reverb\n' >effect.glicol
+	printf 'lead: saw 110 >> mul 0.2\n' >plain.glicol
+	cp plain.glicol mixed.glicol
+	printf '{"version":1,"set":"mixed.glicol","mix":{"tracks":{"lead":{"level":0.25}}}}\n' >mixed.state
+	printf '{"theme":"nord","bpm":97}\n' >"$u/.config/susynth-glicol/config.json"
+	(cd "$before" && find sets samples -type f -exec sha256sum {} + | sort) >"$work/theirs"
+}
+# renders PROGRAM SETS OUT: each set to a file of its own
+renders() {
+	mkdir -p "$3"
+	(cd "$2" && find . -name '*.glicol' | sort) | while read -r f; do
+		o=$3/$(echo "${f#./}" | tr / ,).wav
+		person "$u" "$1" render -seconds "$secs" -o "$o" "$2/${f#./}" >"$o.said" 2>&1 || rm -f "$o"
+	done
+}
+old_renders() {
+	made "$old_susynth"
+	renders "$old_susynth" "$before/sets" "$work/tmp/before"
+	renders "$old_susynth" "$before/sets" "$work/tmp/again"
+	cd "$work/tmp/before"
+	set -- *.wav
+	[ -e "$1" ] || no "1.5.2 rendered nothing"
+	for f in own,sample own,effect own,plain own,mixed; do sound "$f.glicol.wav"; done
+	if cmp -s own,plain.glicol.wav own,mixed.glicol.wav; then no "the mix kept with a set is not heard in 1.5.2"; fi
+	played=$#
+	set -- *.said
+	note "$played of $# sets played"
+}
+updates() {
+	made "$old_susynth"
+	does_install "$u"
+	[ -d "$after/sets" ] && [ ! -d "$before/sets" ] || no "the sets are not in ~/.local/share/susynth"
+	(cd "$after" && sha256sum --quiet -c "$work/theirs") || no "a set or a sample is not as it was"
+	[ "$(jq -r '"\(.theme) \(.bpm)"' "$u/.config/susynth/config.json")" = "nord 97" ] || no "the settings are not as they were"
+	no_language "$u"
+}
+the_same() {
+	made "$work/tmp/again"
+	made "$after/modules/glicol/module.json"
+	made "$after/modules/sonicpi/module.json"
+	renders "$u/.local/bin/susynth" "$after/sets" "$work/tmp/after"
+	cd "$work/tmp/before"
+	same=0
+	random=
+	differ=
+	for f in *.wav; do
+		if [ ! -s "../after/$f" ]; then
+			tail -n 3 "../after/$f.said"
+			differ="$differ ${f%.wav} (does not play)"
+		elif cmp -s "$f" "../after/$f"; then
+			same=$((same + 1))
+		elif cmp -s "$f" "../again/$f"; then
+			differ="$differ ${f%.wav}"
+		else
+			random="$random ${f%.wav}"
+		fi
+	done
+	[ -z "$differ" ] || no "not as in 1.5.2:$differ"
+	[ $same -gt 0 ] || no "none could be compared"
+	note "$same sets give the same bytes${random:+; at random in 1.5.2 too, and play:$random}"
+}
+
+# --- your own home ---
+
+# mine lists what susynth keeps in the real home folder
+mine() {
+	for d in "${XDG_DATA_HOME:-$HOME/.local/share}" "${XDG_CONFIG_HOME:-$HOME/.config}" "${XDG_CACHE_HOME:-$HOME/.cache}"; do
+		find "$d/susynth" "$d/susynth-glicol" -printf '%p %s %T@\n' 2>/dev/null || :
+	done
+	find "$HOME/.local/bin" -name 'susynth*' -printf '%p %s %T@\n' 2>/dev/null || :
+}
+not_mine() { mine | cmp -s - "$work/mine" || no "susynth's folders in $HOME changed meanwhile: was susynth open?"; }
+mine >"$work/mine"
+
+step "notes of susynth $sv" sh "$su/scripts/release-notes.sh" "v$sv"
+step "notes of the Glicol module $gv" sh "$gl/release-notes.sh" "v$gv"
+step "notes of the Sonic Pi module $pv" sh "$sp/release-notes.sh" "v$pv"
+step "make susynth's archives" make_susynth
+step "susynth's archives are all there, and whole" look_susynth
+step "make the Glicol module's archive" make_glicol
+step "the Glicol module's archive is whole" look_module "$work/dist/glicol-$gv.tar.gz" glicol "$gv"
+step "make the Sonic Pi module's archive" make_sonicpi
+step "the Sonic Pi module's archive is whole" look_module "$work/dist/sonicpi-$pv.tar.gz" sonicpi "$pv"
+
+step "a new person: install" does_install "$work/new"
+step "a new person: told that there is no language" no_language "$work/new"
+step "a new person: add the Glicol module" adds "$work/new" "$work/dist/glicol-$gv.tar.gz" glicol "$gv"
+step "a new person: add the Sonic Pi module" adds "$work/new" "$work/dist/sonicpi-$pv.tar.gz" sonicpi "$pv"
+step "a new person: check and render the examples" plays
+step "a new person: an effect is heard" effect
+step "a new person: remove both modules" removes
+step "a new person: uninstall, and the sets stay" uninstalls
+
+step "1.5.2, with sets, a sample, a mix and a setting" old_person
+step "1.5.2: render the sets, twice" old_renders
+step "the update: install, and everything is moved" updates
+step "the update: add the Glicol module" adds "$u" "$work/dist/glicol-$gv.tar.gz" glicol "$gv"
+step "the update: add the Sonic Pi module" adds "$u" "$work/dist/sonicpi-$pv.tar.gz" sonicpi "$pv"
+step "the update: the sets sound the same" the_same
+step "your own home folder is as it was" not_mine
+
+echo
+if [ $((failed + skipped)) != 0 ]; then
+	echo "final check: FAILED. Of $steps steps, $failed failed and $skipped could not be tried. What was made is in $work"
+	exit 1
+fi
+if [ -n "${KEEP:-}" ]; then
+	echo "final check: all $steps steps passed. What was made is in $work"
+else
+	rm -rf "$work"
+	echo "final check: all $steps steps passed"
+fi
