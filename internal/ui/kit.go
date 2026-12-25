@@ -348,7 +348,7 @@ func (a *App) poll(s *mint.Screen) bool {
 		a.seq.StopOld()
 		a.say("the old set has faded out and stopped", false)
 	}
-	return a.moving() || changed() || a.ahead.landed()
+	return a.moving() || changed()
 }
 
 // idleEvery is how often the screen is drawn while nothing on it moves by
