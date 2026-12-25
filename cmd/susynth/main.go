@@ -415,7 +415,11 @@ func sayNotes(w io.Writer, path string, ns []live.Note) (errs int) {
 			fmt.Fprintf(w, "%s:%d: %s: -fetch lets this command, or say yes when the editor asks\n", path, n.Line, n.Text)
 		case "log":
 			if n.Warn { // the render scripts count these: what susynth could not play
-				fmt.Fprintln(w, "warning: "+n.Text)
+				if n.Line > 0 {
+					fmt.Fprintf(w, "warning: %s:%d: %s\n", path, n.Line, n.Text)
+				} else {
+					fmt.Fprintln(w, "warning: "+n.Text)
+				}
 			} else {
 				fmt.Fprintln(w, n.Text)
 			}
@@ -570,7 +574,7 @@ func check(args []string) int {
 			for _, h := range verdictNotes(code) {
 				add(h.Line, "warning", h.Text)
 			}
-			for _, h := range slices.Concat(live.Doubts(code), aimlessOf(code), lfos.names(code), lfos.notes(code)) {
+			for _, h := range slices.Concat(live.Doubts(code), notKept(set, code), aimlessOf(code), lfos.names(code), lfos.notes(code)) {
 				add(h.Line, "warning", h.Text)
 			}
 			for _, u := range songOf(code).Plugs {
@@ -610,7 +614,7 @@ func check(args []string) int {
 			line, text := place(h.Line, h.Text)
 			fmt.Fprintf(stderr, "%s: warning: %s\n", at(line), text)
 		}
-		for _, h := range slices.Concat(live.Doubts(code), aimlessOf(code), lfos.names(code), lfos.notes(code)) {
+		for _, h := range slices.Concat(live.Doubts(code), notKept(set, code), aimlessOf(code), lfos.names(code), lfos.notes(code)) {
 			line, text := place(h.Line, h.Text)
 			fmt.Fprintf(stderr, "%s: warning: %s\n", at(line), text)
 		}
@@ -898,7 +902,17 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 			return rep, nil, 0, errors.New("the sound file names what the library does not have")
 		}
 	}
+	written := code
 	code = sound.Merge(code, mark())
+	// a line past the set's own is the sound file's, and is said at its place there
+	placed := func(ns []live.Note) []live.Note {
+		for i, n := range ns {
+			if at := sound.Where(written, mark(), n.Line); at > 0 {
+				ns[i].Line, ns[i].Text = 0, fmt.Sprintf("%s: line %d: %s", filepath.Base(sound.Path), at, n.Text)
+			}
+		}
+		return ns
+	}
 	closePlugins := openPlugins(w, e, paths.Expand(in), songOf(code).UsesPlugins(), sound)
 	// the mix saved with the set (song.state): its master mixer, and where
 	// each track's fader, mute and filter are
@@ -925,7 +939,7 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 	if out == "" {
 		m := loudness.NewIntegrated()
 		ns, err = live.RenderNotes(e, paths.CacheDir(), code, secs, func(b []float32) error { m.Write(b); return nil }, note)
-		return export.Report{LUFS: m.Integrated()}, closePlugins(), sayNotes(w, in, ns), err
+		return export.Report{LUFS: m.Integrated()}, closePlugins(), sayNotes(w, in, placed(ns)), err
 	}
 	rep, err = export.WriteTagged(paths.Expand(out), target, tags, func(write func([]float32) error) error {
 		var rerr error
@@ -936,7 +950,7 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 		return rerr
 	})
 	plugs = closePlugins()
-	if errs = sayNotes(w, in, ns); errors.Is(err, errNotPlayed) {
+	if errs = sayNotes(w, in, placed(ns)); errors.Is(err, errNotPlayed) {
 		err = nil // the notes have said why
 	}
 	return rep, plugs, errs, err

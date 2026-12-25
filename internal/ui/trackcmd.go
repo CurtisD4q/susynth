@@ -95,6 +95,14 @@ func (a *App) finishTrack(mode string, id int) {
 	case "solo":
 		if !a.eng.SetSolo(id) {
 			a.say(fmt.Sprintf("no track %d to solo", id), true)
+			return
+		}
+		for _, t := range a.eng.Snapshot().Tracks {
+			if t.ID == id && t.Solo {
+				a.say(t.Name+" solo — Alt+s then 0 clears it", false)
+			} else if t.ID == id {
+				a.say(t.Name+" no longer solo", false)
+			}
 		}
 	case "stop":
 		a.stopID(id)
@@ -123,5 +131,5 @@ func (a *App) stopID(id int) {
 	if err := a.seq.StopOne(name); err != nil {
 		return
 	}
-	a.say("stopped :"+name, false)
+	a.say("stopped "+name, false)
 }

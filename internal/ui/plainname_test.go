@@ -11,7 +11,7 @@ import (
 )
 
 // The editor writes a part's name as the set's language does. A colon
-// before it is Sonic Pi's way: no message begins with one.
+// before it is Sonic Pi's way: no message has one before a name.
 func TestAPartsNameHasNoColonBeforeIt(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -45,11 +45,35 @@ func TestAPartsNameHasNoColonBeforeIt(t *testing.T) {
 				}
 			}
 			if l, ok := first.(*ast.BasicLit); ok && l.Kind == token.STRING {
-				if s, _ := strconv.Unquote(l.Value); strings.HasPrefix(s, ":") {
-					t.Errorf("%s: a message begins %q", set.Position(l.Pos()), s)
+				if s, _ := strconv.Unquote(l.Value); strings.HasPrefix(s, ":") || strings.HasSuffix(s, " :") {
+					t.Errorf("%s: a message says %q", set.Position(l.Pos()), s)
 				}
 			}
 			return true
 		})
+	}
+}
+
+// Alt+s and a number solos a track, and again lets it go: the message row
+// says which. Emptying the row leaves no line in the session's log.
+func TestSoloSaysWhatItDid(t *testing.T) {
+	a := testApp()
+	id := 0
+	for _, tr := range a.eng.Snapshot().Tracks {
+		if tr.Name == "bass" {
+			id = tr.ID
+		}
+	}
+	a.finishTrack("solo", id)
+	if got := lastSaid(a); !strings.HasPrefix(got, "bass solo") {
+		t.Errorf("solo said %q", got)
+	}
+	a.finishTrack("solo", id)
+	if got := lastSaid(a); got != "bass no longer solo" {
+		t.Errorf("solo again said %q", got)
+	}
+	a.say("", false)
+	if got := lastSaid(a); got == "" || a.msg != "" {
+		t.Errorf("an emptied message row: log ends with %q, the row has %q", got, a.msg)
 	}
 }

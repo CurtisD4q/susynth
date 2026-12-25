@@ -597,18 +597,11 @@ func inkOf(s style) mint.Ink {
 	return k
 }
 
-// drawEditorPane is the code, with a question being typed (^S, ^O, Alt+x)
-// on its last row: on the Play page nothing covers the code.
+// drawEditorPane is the code, over a question being typed (^S, ^O, Alt+x),
+// which has the pane's last rows (paintAsked): on the Play page nothing
+// covers the code.
 func (a *App) drawEditorPane(f *frame, w, h int) (int, int) {
-	if a.prompt == nil {
-		return a.drawEditor(f, 0, 0, w, h)
-	}
-	a.drawEditor(f, 0, 0, w, h-1)
-	th := a.th
-	y := h
-	x := f.text(1, y, "▸ "+a.prompt.label, style{fg: th.Pane.fg, bg: -1, bold: true}, 0)
-	x = f.text(x, y, string(a.prompt.buf), style{fg: th.Toast.fg, bg: -1, bold: true}, w-x-1)
-	return x, y
+	return a.drawEditor(f, 0, 0, w, h-a.askedRows(w, h))
 }
 
 // drawSidePane is the pane beside the code: the tool Alt+r chose.
