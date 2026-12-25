@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/fxhost"
 	"github.com/CurtisD4q/susynth/internal/modhost"
 	"github.com/CurtisD4q/susynth/internal/modsamples"
@@ -63,7 +64,7 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 		}
 		fmt.Fprintln(out, doesNow(m.Manifest))
 		for _, e := range m.Extensions {
-			if slices.Contains(language.Describe().Extensions, e) {
+			if !chosen.Asked() && slices.Contains(language.Describe().Extensions, e) {
 				fmt.Fprintf(out, "susynth reads %s files itself, and goes on doing so: %s's reader reads one only when asked (modules check %s SET)\n", e, m.Name, m.Name)
 			}
 		}
@@ -114,7 +115,10 @@ func doesNow(m modules.Manifest) string {
 	if _, ok := m.Files[modsamples.Role]; ok {
 		has = append(has, "sets can play its samples")
 	}
-	if m.Kind == modules.KindLanguage {
+	switch {
+	case m.Kind == modules.KindLanguage && m.Name == chosen.Name && chosen.Asked():
+		has = append(has, "susynth reads and plays "+strings.Join(m.Extensions, " ")+" sets with it from now on")
+	case m.Kind == modules.KindLanguage:
 		has = append(has, notRunYet)
 	}
 	return strings.Join(has, "; ")

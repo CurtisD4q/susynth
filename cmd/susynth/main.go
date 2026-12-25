@@ -22,6 +22,7 @@ import (
 	"github.com/CurtisD4q/min-base/safefile"
 	"github.com/CurtisD4q/min-base/selfinstall"
 	"github.com/CurtisD4q/susynth/internal/audio"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/config"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/export"
@@ -205,13 +206,19 @@ func main() {
 	// `susynth install` puts this program on the PATH; `susynth uninstall`
 	// takes it off again.
 	if ok, code := selfinstall.Handle(selfinstall.Program{Name: "susynth", Helpers: []string{"susynth-plughost"}, Man: manPage}, os.Args[1:], os.Stdout, os.Stderr); ok {
-		if code == 0 {
+		if why := chosen.Why(); code == 0 && why != nil {
+			fmt.Print("\n" + noLanguage(why))
+		} else if code == 0 {
 			warmAfterInstall(os.Args[1:])
 			askForStems(os.Args[1:])
 		}
 		os.Exit(code)
 	}
 	args := os.Args[1:]
+	if why := chosen.Why(); why != nil && needsLanguage(args) {
+		fmt.Fprint(os.Stderr, noLanguage(why))
+		os.Exit(1)
+	}
 	// the effects of the modules the person has added, beside the
 	// program's own: a module's helper is started when a set first asks
 	// for an effect, and not before
