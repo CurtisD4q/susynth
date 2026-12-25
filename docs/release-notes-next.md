@@ -171,7 +171,8 @@ Each module has its own licence:
   it nothing is written, and what to add is said.
 - **The editor opens a little later:** in about a third of a second, where it took a fiftieth, as
   it reads the language from its module. The very first command takes a few seconds, while the
-  module is compiled; that is kept, in about 70 MB of `~/.cache/susynth`.
+  module is compiled; that is kept, in about 40 MB of `~/.cache/susynth` (a set with JavaScript
+  in it adds about 75 MB, once).
 - **Installing on a machine with no internet** now takes two things: the program and a copy of
   the Glicol module's folder.
 - **Effects work on Linux only.** The Sonic Pi module has a helper program for Linux

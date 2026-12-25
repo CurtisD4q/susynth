@@ -14,8 +14,8 @@ git clone https://github.com/CurtisD4q/susynth-glicol-module
 susynth modules add susynth-glicol-module
 ```
 
-It is about 36 MB (a download of about 14 MB), and susynth keeps about 70 MB more of it compiled
-for your computer, made the first time it is used. Then start susynth again. If you added an older version of this module, use
+It is about 36 MB (a download of about 14 MB), and susynth keeps about 40 MB more of it compiled
+for your computer, made the first time it is used (and 75 MB more once a set with JavaScript is read). Then start susynth again. If you added an older version of this module, use
 `susynth modules add -replace susynth-glicol-module`. The folder you cloned can then be deleted.
 
 ## What it is

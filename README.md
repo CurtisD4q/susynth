@@ -209,7 +209,7 @@ To **run** a prebuilt binary:
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
 | A language | **Yes, to play anything** | The Glicol module, about 36 MB: [add the modules](#add-the-modules). It has Glicol's engine, its nodes and its samples. git fetches it. |
-| Disk space | Yes | About 28 MB for the program and its helper, about 36 MB for the Glicol module, and about 70 MB of cache: the module's files compiled for this computer, made the first time they are used. |
+| Disk space | Yes | About 28 MB for the program and its helper, about 36 MB for the Glicol module, and about 40 MB of cache: the module's files compiled for this computer, made the first time they are used. A set with JavaScript in it (`##...#`) adds about 75 MB to that, once. |
 | Rust, a browser, Glicol itself | No | Glicol's engine is in the module, already built. No other music software is needed. |
 | Effects (reverb, echo, the filters…) | To play a set that uses them (`// keys through reverb`) | The Sonic Pi module. Linux only, and for now it is built with Go 1.26: [add the modules](#add-the-modules). |
 | Your own samples | Optional | `.wav` or `.flac` files in the samples folder. |
