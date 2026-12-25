@@ -17,9 +17,9 @@ import (
 // songState is the song playing. s.mu guards it.
 type songState struct {
 	song  songmodel.Song
-	code  string  // the code the song is in, for its chains
-	cur   int     // the section playing; -1: none yet
-	start float64 // the beat it started on
+	heard []string // the heard chains of the code the song is in
+	cur   int      // the section playing; -1: none yet
+	start float64  // the beat it started on
 
 	// the change planned at the end of the section playing (or at the
 	// next bar), already given to the engine
@@ -57,9 +57,10 @@ type given struct {
 	scored runner.Prepared
 }
 
-// variant is the code a section in key, at bpm, has Glicol play.
-func (g *given) variant(key int, bpm float64) string {
-	return run.Variant(g.code, g.scored, key, bpm, g.voices, g.buses)
+// variant is the code a section in key, at bpm, has Glicol play, where
+// scored is the set as that section has it.
+func (g *given) variant(scored runner.Prepared, key int, bpm float64) string {
+	return run.Variant(g.code, scored, key, bpm, g.voices, g.buses)
 }
 
 // sectionNow is the name, the key and the tempo of the section that code's song has
@@ -112,11 +113,32 @@ func (s *Seq) giveSection(next int, end float64) {
 	if bpm != wasBPM && bpm > 0 {
 		from = nil // Glicol begins afresh there, and every seq with it
 	}
-	g.scored = run.Rescore(g.code, to.Name, key, bpm, end, from, end)
-	rescored := g.scored.Code() != was.Code()
 	st.own = to.Tempo > 0 && !linked
 	have, home := 1, s.home
 	s.mu.Unlock()
+	// the language is asked with s.mu free. A run that came meanwhile has
+	// given its own code, and has this section planned again for it; the
+	// same code told where its beats count from (Begun) is asked again
+	var scored runner.Prepared
+	for {
+		scored = run.Rescore(g.code, to.Name, key, bpm, end, from, end)
+		s.mu.Lock()
+		if s.given != g {
+			s.mu.Unlock()
+			return
+		}
+		if g.scored == was {
+			g.scored = scored
+			s.mu.Unlock()
+			break
+		}
+		was = g.scored
+		if from != nil {
+			from = was
+		}
+		s.mu.Unlock()
+	}
+	rescored := scored.Code() != was.Code()
 	if n, _ := s.feed.engines(); n > 0 {
 		have = n
 	}
@@ -125,16 +147,16 @@ func (s *Seq) giveSection(next int, end float64) {
 		s.feed.restartOn(nil)
 		s.Eng.SetBPMAt(0, 0)
 		if key != sent || rescored {
-			code := g.variant(key, bpm)
+			code := g.variant(scored, key, bpm)
 			parts, _ := run.Split(code, have, home)
-			s.feed.setCodeAtBar(g.scored, parts, g.samples, id, g.back)
+			s.feed.setCodeAtBar(scored, parts, g.samples, id, g.back)
 		}
 		return
 	}
-	code := g.variant(key, bpm)
+	code := g.variant(scored, key, bpm)
 	parts, _ := run.Split(code, have, home)
 	at := s.Eng.SampleAtBeat(end)
-	s.feed.restartOn(&restart{at: at, bpm: bpm, bar: s.Eng.Bar(), code: g.scored, parts: parts, samples: g.samples, run: id, back: g.back})
+	s.feed.restartOn(&restart{at: at, bpm: bpm, bar: s.Eng.Bar(), code: scored, parts: parts, samples: g.samples, run: id, back: g.back})
 	s.Eng.SetBPMAt(at, bpm)
 }
 
@@ -192,7 +214,7 @@ func (s *Seq) Song() SongView {
 // (with that section's chains as the code now says, from there), or starts
 // again from the top if its section is gone.
 func (s *Seq) useSong(code string, at, base float64, own bool) {
-	song := songIn(code)
+	song, heard := songIn(code), heardOf(code)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(song.Sections) == 0 {
@@ -211,17 +233,17 @@ func (s *Seq) useSong(code string, at, base float64, own bool) {
 	if st.cur >= 0 && st.cur < len(st.song.Sections) {
 		name = st.song.Sections[st.cur].Name
 	}
-	st.song, st.code = song, code
+	st.song, st.heard = song, heard
 	st.base, st.own = base, own
 	if i := song.Index(name); i >= 0 {
 		st.cur = i
-		s.Eng.SectionFrom(s.Eng.SampleAtBeat(at), song.Silenced(i, heardOf(code)), song.Gain(i))
+		s.Eng.SectionFrom(s.Eng.SampleAtBeat(at), song.Silenced(i, heard), song.Gain(i))
 	} else {
 		st.cur, st.planned, st.started = -1, false, false
 		st.startBeat = math.Ceil(at/s.Eng.Bar()-0.05) * s.Eng.Bar() // a hair past a bar line is that bar
 		// its first section's chains alone from the start, from the first
 		// frame of the first block, before the song is stepped
-		s.Eng.SectionFrom(s.Eng.SampleAtBeat(st.startBeat), song.Silenced(0, heardOf(code)), song.Gain(0))
+		s.Eng.SectionFrom(s.Eng.SampleAtBeat(st.startBeat), song.Silenced(0, heard), song.Gain(0))
 	}
 	if st.planned { // what comes next follows the new code
 		st.planned = false
@@ -259,7 +281,7 @@ func (s *Seq) stepSong() {
 	case st.cur < 0:
 		if st.startBeat-now <= songLook {
 			st.cur, st.start, st.planned, st.started = 0, st.startBeat, false, false
-			s.Eng.SectionFrom(s.Eng.SampleAtBeat(st.start), st.song.Silenced(0, heardOf(st.code)), st.song.Gain(0))
+			s.Eng.SectionFrom(s.Eng.SampleAtBeat(st.start), st.song.Silenced(0, st.heard), st.song.Gain(0))
 			s.Eng.MarkSection(s.Eng.SampleAtBeat(st.start), st.song.Sections[0].Name)
 		}
 	case !st.started && now >= st.start:
@@ -295,11 +317,11 @@ func (s *Seq) stepSong() {
 			give, giveAt = next, end
 			silent := map[string]bool{}
 			if next == -2 {
-				for _, c := range heardOf(st.code) {
+				for _, c := range st.heard {
 					silent[c] = true
 				}
 			} else {
-				silent = st.song.Silenced(next, heardOf(st.code))
+				silent = st.song.Silenced(next, st.heard)
 			}
 			s.Eng.SectionFrom(s.Eng.SampleAtBeat(end), silent, st.song.Gain(next))
 			mark := "" // the song ends

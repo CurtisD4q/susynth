@@ -40,6 +40,11 @@ func (glicolRunner) VersionOf(code string) string { return glicol.Version(code) 
 func (glicolRunner) Explain(code string, err error) (int, string, bool) { return Explain(code, err) }
 func (glicolRunner) Failed(version, said string) string                 { return Failed(version, said) }
 
+func (glicolRunner) Refused(err error) bool {
+	_, _, _, ok := glicolrun.Refused(err)
+	return ok
+}
+
 // prepared is a set as Glicol plays it in a section (runner.Prepared).
 type prepared struct{ s *glicol.Scored }
 

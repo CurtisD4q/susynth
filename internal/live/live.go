@@ -824,17 +824,20 @@ func (s *Seq) run(id int, code string) {
 	s.mu.Lock()
 	s.lastUserCode, s.lastRunID = code, id
 	quiet := s.quiet
-	var rename map[string]string // the old set's chains, as they play now
-	if s.mixOld != "" {
+	mixOld, mixFresh, linked := s.mixOld, false, s.link != nil
+	if mixOld != "" {
 		s.mixCode = code
-		if s.mixFresh { // the first run of the set mixed in: the old set is renamed now
-			s.mixFresh = false
-			rename = run.OldNames(heardOf(s.mixOld))
-		}
-		// the old set keeps its own swing: it is in its seqs before the two are one code
-		code = run.WithOld(code, s.mixedOut(), s.tempoWith(s.mixOld, s.link != nil))
+		mixFresh, s.mixFresh = s.mixFresh, false
 	}
 	s.mu.Unlock()
+	var rename map[string]string // the old set's chains, as they play now
+	if mixOld != "" {
+		if mixFresh { // the first run of the set mixed in: the old set is renamed now
+			rename = run.OldNames(heardOf(mixOld))
+		}
+		// the old set keeps its own swing: it is in its seqs before the two are one code
+		code = run.WithOld(code, s.mixedOut(mixOld), s.tempoWith(mixOld, linked))
+	}
 	// recordings and fitted samples, under the names of their versions
 	glCode, extra, sNotes := s.prepareSamples(code, true)
 	for _, n := range sNotes {
@@ -952,8 +955,8 @@ func (s *Seq) run(id int, code string) {
 	}
 	// the moves written into the code play from where it starts: when it
 	// first starts, or when they are new
-	s.mu.Lock()
 	moves := songOf(code).MovesText()
+	s.mu.Lock()
 	newMoves := !was || moves != s.lastMoves
 	s.lastMoves, s.lastCode = moves, code
 	s.mu.Unlock()
@@ -970,11 +973,20 @@ func (s *Seq) run(id int, code string) {
 	startBeat := s.Eng.BeatAt(int64(math.Round(songAt * engine.SampleRate)))
 	s.useSong(code, startBeat, base, secBPM > 0 && link == nil)
 	if before == nil && !retimed { // Glicol's seqs began with the first bar: the beat that is
+		// the language is asked with s.mu free: what waits for it (the
+		// editor's screen, the ticks) does not wait for a module
+		plays := func() bool { return s.given != nil && s.given.scored == scored } // s.mu is held
 		s.mu.Lock()
-		if s.given != nil && s.given.scored == scored {
-			s.given.scored = scored.Begun(math.Ceil(startBeat/s.Eng.Bar()-0.05) * s.Eng.Bar())
-		}
+		still := plays()
 		s.mu.Unlock()
+		if still {
+			begun := scored.Begun(math.Ceil(startBeat/s.Eng.Bar()-0.05) * s.Eng.Bar())
+			s.mu.Lock()
+			if plays() {
+				s.given.scored = begun
+			}
+			s.mu.Unlock()
+		}
 	}
 	// recordings asked for start on the bar
 	s.startTakes(math.Ceil(startBeat/s.Eng.Bar()-0.05) * s.Eng.Bar())
@@ -1001,19 +1013,30 @@ func (s *Seq) run(id int, code string) {
 	}
 }
 
-// mixedOut is the set going out, with its chords and patterns as its notes.
-// s.mu is held.
-func (s *Seq) mixedOut() string {
-	if s.mixOut == nil || s.mixOut.of != s.mixOld {
-		section, at, was := "", 0.0, runner.Prepared(nil)
-		if s.given != nil && s.given.scored != nil && s.given.code == s.mixOld {
-			section, at, was = s.given.scored.Section(), s.given.scored.At(), s.given.scored
-		} else if song := songIn(s.mixOld); len(song.Sections) > 0 {
-			section = song.Sections[0].Name
-		}
-		s.mixOut = &mixedOut{s.mixOld, run.Rescore(s.mixOld, section, 0, s.Eng.BPM(), at, was, at).Code()}
+// mixedOut is the set going out (old), with its chords and patterns as its
+// notes. The language is asked for it, so s.mu is not held.
+func (s *Seq) mixedOut(old string) string {
+	s.mu.Lock()
+	had := s.mixOut
+	var was runner.Prepared
+	if s.given != nil && s.given.code == old {
+		was = s.given.scored
 	}
-	return s.mixOut.code
+	s.mu.Unlock()
+	if had != nil && had.of == old {
+		return had.code
+	}
+	section, at := "", 0.0
+	if was != nil {
+		section, at = was.Section(), was.At()
+	} else if song := songIn(old); len(song.Sections) > 0 {
+		section = song.Sections[0].Name
+	}
+	out := &mixedOut{old, run.Rescore(old, section, 0, s.Eng.BPM(), at, was, at).Code()}
+	s.mu.Lock()
+	s.mixOut = out
+	s.mu.Unlock()
+	return out.code
 }
 
 type mixedOut struct{ of, code string }

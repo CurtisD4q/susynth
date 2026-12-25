@@ -90,6 +90,11 @@ func (r conducted) Explain(code string, err error) (int, string, bool) {
 	return line, text, true
 }
 
+func (r conducted) Refused(err error) bool {
+	_, _, _, ok := r.c.Refused(err)
+	return ok
+}
+
 func (r conducted) Failed(version, said string) string {
 	if text := r.c.Conductor.Failed(version, said); text != "" {
 		return text
