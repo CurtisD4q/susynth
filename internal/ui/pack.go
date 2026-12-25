@@ -20,7 +20,7 @@ import (
 // outside is what a set plays that is neither in it nor in the program.
 type outside struct {
 	samples []string // the samples it names that are files in the samples folder
-	files   []string // those files, and the addresses kept beside fetched ones
+	files   []string // those files
 	needs   songpack.Needs
 }
 
@@ -37,7 +37,6 @@ func (a *App) outsideOf(set *songmodel.Set) outside {
 		recorded[t.Name] = true
 		add(&o.needs.Recordings, t.Name)
 	}
-	dir := a.samplesDir()
 	for _, sample := range set.SampleNames {
 		if recorded[sample] {
 			continue
@@ -51,12 +50,6 @@ func (a *App) outsideOf(set *songmodel.Set) outside {
 			add(&o.samples, sample)
 			for _, f := range files {
 				add(&o.files, f)
-				// a fetched sample's address, so it is not fetched again
-				if from := strings.TrimSuffix(f, filepath.Ext(f)) + ".url"; filepath.Dir(f) == filepath.Clean(dir) {
-					if _, err := os.Stat(from); err == nil {
-						add(&o.files, from)
-					}
-				}
 			}
 		}
 	}
@@ -207,6 +200,7 @@ func (a *App) openPack(typed string) {
 		a.say("the pack was not all unpacked: "+err.Error(), true)
 		return
 	}
+	was := soundsOf(p.SampleFiles())
 	u, err := p.Unpack(paths.SetsDir(), a.samplesDir())
 	if err != nil {
 		a.say("the pack was not all unpacked: "+err.Error(), true)
@@ -242,7 +236,45 @@ func (a *App) openPack(typed string) {
 	if n := len(u.Kept); n > 0 {
 		msg += fmt.Sprintf(" · %s of yours with the same name as the pack's, and another sound, %s kept: %s", txt.Count(n, "sample file"), plural(n, "was", "were"), strings.Join(u.Kept, ", "))
 	}
-	a.say(msg+needsSaid(p.Manifest.Needs, "it also plays, and the pack does not hold"), len(u.Kept) > 0)
+	others := nowOthers(was)
+	if len(others) > 0 {
+		msg += " · in your other sets too, " + strings.Join(others, ", ") + plural(len(others), " now plays another sound", " now play other sounds") + ": the pack's samples have those names"
+	}
+	a.say(msg+needsSaid(p.Manifest.Needs, "it also plays, and the pack does not hold"), len(u.Kept)+len(others) > 0)
+}
+
+// sound is what a sample's name plays: the files behind it, or one of the
+// language's own.
+type sound struct {
+	files []string
+	own   bool
+}
+
+// soundsOf is what plays now for the names some files of a samples folder
+// will have, for those that play anything.
+func soundsOf(files []string) map[string]sound {
+	out := map[string]sound{}
+	for _, f := range files {
+		name := synth.BankOf(f)
+		if files, own := synth.SampleFiles(name); own || len(files) > 0 {
+			out[name] = sound{files, own}
+		}
+	}
+	return out
+}
+
+// nowOthers are the names, as a set has them, that play another sound than
+// they did. More files after those a name had change nothing.
+func nowOthers(was map[string]sound) []string {
+	var out []string
+	for name, w := range was {
+		files, own := synth.SampleFiles(name)
+		if own != w.own || len(files) < len(w.files) || !slices.Equal(files[:len(w.files)], w.files) {
+			out = append(out, `\`+name)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // uses is what a state file says the song uses.

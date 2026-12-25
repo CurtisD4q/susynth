@@ -1002,7 +1002,7 @@ func (a *App) pollSeq() {
 			a.addLog("log", n.Text, n.Line)
 			if a.prompt == nil {
 				a.askHost = n.Host
-				a.askFetch(n.Host)
+				a.askFetch(n.Host, n.Count)
 			}
 		case "again":
 			// what that run waited for is here (the samples it asked

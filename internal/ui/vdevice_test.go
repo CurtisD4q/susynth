@@ -517,7 +517,7 @@ func TestFetchIsNotAllowedByAStrayKey(t *testing.T) {
 	allowed := func() bool { return slices.Contains(a.cfg.FetchHosts, host) }
 	for _, k := range []key{rk('y'), rk('1'), rk('2'), {kind: kEsc}} {
 		a.askHost = host
-		a.askFetch(host)
+		a.askFetch(host, 1)
 		if !a.menu.on || a.awaiting != "pick" {
 			t.Fatal("the question is not a menu")
 		}
@@ -527,7 +527,7 @@ func TestFetchIsNotAllowedByAStrayKey(t *testing.T) {
 		}
 	}
 	a.askHost = host
-	a.askFetch(host)
+	a.askFetch(host, 1)
 	if !a.menuMoves(key{kind: kEnter}) {
 		t.Fatal("Enter is not Mint's on this menu")
 	}
@@ -536,7 +536,7 @@ func TestFetchIsNotAllowedByAStrayKey(t *testing.T) {
 		t.Fatal("Enter on the first row allowed the host")
 	}
 	a.askHost = host
-	a.askFetch(host)
+	a.askFetch(host, 1)
 	a.chooseItem(a.menu.items[1]) // ↓ Enter, or a click on Yes
 	if !allowed() {
 		t.Fatal("choosing Yes did not allow the host")
@@ -545,7 +545,7 @@ func TestFetchIsNotAllowedByAStrayKey(t *testing.T) {
 	a.cfg.FetchHosts = nil
 	a.handleKey(key{kind: kRune, r: 'r', alt: true})
 	a.askHost = host
-	a.askFetch(host)
+	a.askFetch(host, 1)
 	if a.prompt == nil || a.prompt.kind != "fetch" {
 		t.Fatalf("with a menu open it was not asked along the row: %+v", a.prompt)
 	}
