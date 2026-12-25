@@ -18,9 +18,10 @@ type sample struct {
 }
 
 // AddSamples gives an engine of its own every sample the code names,
-// as a Seq gives the one it plays: for a raw render, or a bench.
-func AddSamples(add runner.AddSample, code string) error {
-	samples, missing := findSamples(code)
+// as a Seq gives the one it plays: for a raw render, or a bench. l is the
+// code's language.
+func AddSamples(l runner.Runner, add runner.AddSample, code string) error {
+	samples, missing := language{l}.findSamples(code)
 	if len(missing) > 0 {
 		var said []string
 		for _, m := range missing {
@@ -41,15 +42,15 @@ func AddSamples(add runner.AddSample, code string) error {
 // them. Each name with no sound is a note for the person, on the line it
 // is first used: all of them, so one run says everything that is missing.
 func (s *Seq) samplesWith(code string, extra []sample) ([]sample, []Note) {
-	return findSamplesWith(code, extra)
+	return s.in.findSamplesWith(code, extra)
 }
 
-func findSamples(code string) ([]sample, []Note) { return findSamplesWith(code, nil) }
+func (in language) findSamples(code string) ([]sample, []Note) { return in.findSamplesWith(code, nil) }
 
-func findSamplesWith(code string, extra []sample) ([]sample, []Note) {
+func (in language) findSamplesWith(code string, extra []sample) ([]sample, []Note) {
 	var out []sample
 	var missing []Note
-	for _, use := range run.Samples(code) {
+	for _, use := range in.Samples(code) {
 		if i := slices.IndexFunc(extra, func(e sample) bool { return e.name == use.Name }); i >= 0 {
 			out = append(out, extra[i])
 			continue

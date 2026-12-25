@@ -20,8 +20,8 @@ import (
 // (lang.Checker's Mistakes). A comment that is only words to a person is
 // left alone, so each of these has to be all but the line it was meant
 // for.
-func Doubts(code string) []lang.Mistake {
-	s := songOf(code)
+func Doubts(l lang.Reader, code string) []lang.Mistake {
+	s := songmodel.For(l, code)
 	var out []lang.Mistake
 	say := func(line int, text string, a ...any) {
 		out = append(out, lang.Mistake{Line: line, Text: fmt.Sprintf(text, a...), Warning: true})

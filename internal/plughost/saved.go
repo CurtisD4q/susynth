@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"path/filepath"
-	"strings"
+
+	"github.com/CurtisD4q/susynth/internal/chosen"
 )
 
 // A set's plug-in sounds were once kept in a file of their own beside it:
@@ -15,7 +15,7 @@ import (
 
 // SavedPath is where the plug-in sounds of the set at setPath are kept.
 func SavedPath(setPath string) string {
-	return strings.TrimSuffix(setPath, filepath.Ext(setPath)) + ".plugins.json"
+	return chosen.Stem(setPath) + ".plugins.json"
 }
 
 type savedFile struct {

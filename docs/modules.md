@@ -150,10 +150,14 @@ every `add`**; it is the first thing that runs the reader.
 `susynth check SET` reads a set with the reader of the language that has the set's ending, and
 says what is wrong in it. susynth plays no language but Glicol yet: what would play the set says
 so. `susynth guide`, `chords` and `compose`, which are given no set, speak Glicol, or with
-`-lang NAME` another language you have added. The editor still reads every file as Glicol: a set
-in your language gets `Glicol expected a chain's name and a colon` from it. With no Glicol
-module added, susynth says that it has no language yet. That is the program as it stands, not a
-fault in your module.
+`-lang NAME` another language you have added. With no Glicol module added, susynth says that it
+has no language yet. That is the program as it stands, not a fault in your module.
+
+The editor lists, opens, saves and packs sets by the endings of the languages that are added, and
+reads each with its own reader. At Alt+Enter it says that yours is not played. A Glicol set is
+called by its file's name without the ending, `night`; a set in another language by the whole
+name, `door.knock`. So `door.glicol` and `door.knock` are two sets, and what is kept beside them is
+kept apart: `door.state` and `door.knock.state`.
 
 ## A language's reader
 

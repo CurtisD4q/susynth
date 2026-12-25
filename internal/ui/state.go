@@ -238,11 +238,11 @@ func (a *App) openState(setPath, msg string, how opening) {
 	case err == nil:
 		left := a.useState(st, how)
 		a.knowState(setPath, st)
-		a.say(msg+" with its state"+leftOut(left)+" — Alt+Enter (or ^E) runs it", false)
+		a.say(msg+" with its state"+leftOut(left)+a.toRun(), false)
 	case errors.Is(err, os.ErrNotExist):
 		a.noState(setPath)
 		a.knowState(setPath, nil)
-		a.say(msg+" — Alt+Enter (or ^E) runs it · it has no state file: the mixer and settings are as they were", false)
+		a.say(msg+a.toRun()+" · it has no state file: the mixer and settings are as they were", false)
 		if how == opened && a.cfg.AskState {
 			a.askForState()
 		}
@@ -321,7 +321,7 @@ func (a *App) takeStateFile(typed string) {
 }
 
 // openStateFile (the Sets page's o) opens a state file and the set it
-// belongs to: the .glicol file of the same name beside it. A state file
+// belongs to: the one of the same name beside it. A state file
 // holds no music, so without its set nothing is opened.
 func (a *App) openStateFile(typed string) {
 	if typed == "" {
@@ -345,6 +345,12 @@ func (a *App) openStateFile(typed string) {
 	}
 	setFile := songstate.SetPath(p)
 	text, err := readSetFile(setFile)
+	if err == nil {
+		if err := a.speak(setFile); err != nil {
+			a.say(filepath.Base(setFile)+" was not opened: "+err.Error(), true)
+			return
+		}
+	}
 	if err != nil {
 		a.say(shortPath(p)+" is there, but its set "+filepath.Base(setFile)+" is not beside it ("+err.Error()+"). A state file holds no music, so nothing was opened", true)
 		return
@@ -352,7 +358,7 @@ func (a *App) openStateFile(typed string) {
 	a.putSet(setFile, text)
 	left := a.useState(st, opened)
 	a.knowState(setFile, st)
-	a.say("opened "+a.setName+" and its state"+leftOut(left)+" — Alt+Enter (or ^E) runs it", false)
+	a.say("opened "+a.setName+" and its state"+leftOut(left)+a.toRun(), false)
 	a.gotoPage(pagePlay)
 }
 

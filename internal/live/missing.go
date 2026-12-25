@@ -8,6 +8,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // NoModules, where the program sets it, reports whether no module at all
@@ -28,8 +29,8 @@ var BrokenEffects func() []string
 // that a module brings, where no module that has been added brings it. Each is a
 // mistake on its line that says what was not found and what to add. A set
 // with one is not played: it would not sound as it was written.
-func Missing(code string) []lang.Mistake {
-	set := songOf(code)
+func Missing(l lang.Reader, code string) []lang.Mistake {
+	set := songmodel.For(l, code)
 	have := engine.EffectNames()
 	var out []lang.Mistake
 	var broken []string

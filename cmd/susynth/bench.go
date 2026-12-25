@@ -116,7 +116,7 @@ func bench(args []string) int {
 	}
 	defer vm.Close()
 	t1 := time.Now()
-	if err := live.AddSamples(vm.AddSample, code); err != nil {
+	if err := live.AddSamples(chosen.Runner(), vm.AddSample, code); err != nil {
 		fmt.Fprintf(stderr, "%s: %s\n", in, strings.ReplaceAll(err.Error(), "\n", "\n"+in+": "))
 		return 1
 	}

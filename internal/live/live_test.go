@@ -245,7 +245,7 @@ func TestInputWithNoInputSaysSo(t *testing.T) {
 // with "// glicol: fixed", makes it an ordinary sound.
 func TestTheLimiterHoldsAFilterThatBlowsUp(t *testing.T) {
 	const blast = "o: saw 55 >> hpf 90.0 1.0"
-	vm, err := run.Engine().Start(lang.Options{SampleRate: engine.SampleRate, CacheDir: testCache})
+	vm, err := main.Engine().Start(lang.Options{SampleRate: engine.SampleRate, CacheDir: testCache})
 	if err != nil {
 		t.Fatal(err)
 	}
