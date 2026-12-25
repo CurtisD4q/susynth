@@ -43,6 +43,14 @@ type Source interface {
 	FromHz(name string, o map[string]float64)
 }
 
+// Teller is a Source that has something to say, now and then, to the person
+// playing: why it made no effect, for one. An effects helper gives it a way
+// (kit/fxhelp), and what it says is shown as a warning, with the module's
+// name before it. It is one line of plain words.
+type Teller interface {
+	Tell(say func(text string))
+}
+
 // None is the source of a program that has no effects: no name is one.
 type None struct{}
 

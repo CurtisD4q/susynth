@@ -72,6 +72,13 @@ func TestAnEffectThatGoesWrongInsideABlock(t *testing.T) {
 	if n := l.count("the bad effects: bad_none is one of its effects and it did not make it"); n != 1 {
 		t.Errorf("bad_none is said %d times, not once: %q", n, l.lines)
 	}
+	h.New("bad_none", 48000, nil) // asked for again: not said again so soon
+	if n := l.count("the bad effects: bad_none is one of its effects and it did not make it"); n != 1 {
+		t.Errorf("bad_none, asked for twice, is said %d times: %q", n, l.lines)
+	}
+	if n := l.count("the bad effects: no room for bad_none, [31m now"); n != 1 {
+		t.Errorf("why bad_none was not made is said %d times, not once: %q", n, l.lines)
+	}
 	if h.New("no_such", 48000, nil) != nil {
 		t.Error("a name the helper does not list is an effect")
 	}
