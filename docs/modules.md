@@ -23,7 +23,7 @@ of music in a language, such as `song.glicol`.
 | --- | --- | --- | --- |
 | A language's reader | `reader` | a WebAssembly file that reads a set's text: its parts, its comments, its samples, what is wrong in it | yes, shut in a sandbox inside susynth |
 | An effects helper | `helper-linux-amd64`, `helper-linux-arm64`, … (one for each kind of computer) | a program that makes the sound of effects, running beside susynth | yes, as a program like any other, **not** shut in |
-| A language's engine | `engine`, and `engine-0-13-5` for another version a set can ask for | a WebAssembly file that plays a set | only when susynth is started with `SUSYNTH_ENGINE=module`, and so far only for Glicol: see [What is not built yet](#what-is-not-built-yet) |
+| A language's engine | `engine`, and `engine-0-13-5` for another version a set can ask for | a WebAssembly file that plays a set | only when susynth is started with `SUSYNTH_GLICOL=module`, and so far only for Glicol: see [What is not built yet](#what-is-not-built-yet) |
 | Samples | `samples` | a zip archive of FLAC files, each named for its sample (`808bd.flac`) | no: it is only read |
 
 A module has one `kind`, which is either `language` or `effects`:
@@ -355,9 +355,9 @@ At `1ffca1b`:
   a language module only when asked (`modules check NAME SET`). The editor and every other
   command use the language compiled in, which is Glicol, for every file.
 - **The engine of a new language.** `module.json` may list an `engine` file, and `add` checks
-  and copies it. It is loaded only when susynth is started with `SUSYNTH_ENGINE=module` in the
+  and copies it. It is loaded only when susynth is started with `SUSYNTH_GLICOL=module` in the
   environment, only if it gives its `sha256`, and it is then asked what Glicol's engine is
-  asked: it plays Glicol from the Glicol module's file in place of the engine compiled in.
+  asked.
   (The Glicol module has engine files from its version 0.4.0; an older one has none, and
   nothing plays with it.) A
   language of your own cannot be given an engine yet, and this guide does not say how one is

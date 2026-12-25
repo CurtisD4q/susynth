@@ -166,19 +166,11 @@ type pendingRun struct {
 // second the first time, then kept in cacheDir), and Ready says when it can
 // play. Call Start to keep it in step in real time.
 func New(eng *engine.Engine, cacheDir string) *Seq {
-	plays, err := engineAsked()
-	s := newSeq(eng, cacheDir, plays)
-	if err != nil { // the engine asked for is not there: none plays in its place
-		s.bootErr = err
-		close(s.ready)
-		return s
-	}
-	go s.boot()
-	return s
+	return NewWith(eng, cacheDir, nil)
 }
 
 // NewWith is New with the sets played by another engine of the language
-// than the one compiled in: a module's (internal/modengine).
+// than its own (nil: its own), for a test to compare two.
 func NewWith(eng *engine.Engine, cacheDir string, plays lang.Engine) *Seq {
 	s := newSeq(eng, cacheDir, plays)
 	go s.boot()

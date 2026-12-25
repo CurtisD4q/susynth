@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 	"time"
 
@@ -25,9 +24,8 @@ import (
 
 // glicolAsAModule is Glicol written as a module, as it would be given
 // out: its reader built for WebAssembly from this tree, and the engine
-// file of each Glicol with its sha256. It gives the folder the module is
-// added to (a modules folder with it in).
-func glicolAsAModule(t *testing.T) (dir string, m modules.Module) {
+// file of each Glicol with its sha256.
+func glicolAsAModule(t *testing.T) modules.Module {
 	t.Helper()
 	tmp := t.TempDir()
 	reader := filepath.Join(tmp, "reader.wasm")
@@ -40,12 +38,11 @@ func glicolAsAModule(t *testing.T) (dir string, m modules.Module) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir = filepath.Join(tmp, "modules")
-	m, err = glicolmodule.Write(filepath.Join(dir, glicolmodule.Name), "0.0.1", b)
+	m, err := glicolmodule.Write(filepath.Join(tmp, glicolmodule.Name), "0.0.1", b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return dir, m
+	return m
 }
 
 // soundFrom is what soundOf gives, of code played by another engine than
@@ -104,15 +101,11 @@ func TestTheSoundOfEverySetIsTheSameFromTheModule(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts Glicol for each set, twice")
 	}
-	dir, m := glicolAsAModule(t)
+	m := glicolAsAModule(t)
 	if len(m.Files) != 3 || m.Files["engine"].SHA256 == "" || m.Files["engine-0-13-5"].SHA256 == "" {
 		t.Fatalf("the module's files: %+v", m.Files)
 	}
-	plays, err := live.ModuleEngine(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	theSoundIsTheSameFrom(t, plays)
+	theSoundIsTheSameFrom(t, engineIn(t, m.Dir))
 }
 
 // The Glicol module as it is given out, at the commit the tests are
@@ -136,13 +129,20 @@ func TestTheSoundOfEverySetIsTheSameFromTheModuleGivenOut(t *testing.T) {
 			t.Fatalf("the module at %s gives no sha256 for its %s", modtest.Glicol.Commit[:12], role)
 		}
 	}
+	theSoundIsTheSameFrom(t, engineIn(t, src))
+}
+
+// engineIn is the engine of the Glicol module in a folder, as susynth
+// has it when that module is its language.
+func engineIn(t *testing.T, folder string) lang.Engine {
+	t.Helper()
 	chosen.Start = 10 * time.Minute // its reader is compiled first: slow under the race detector
 	defer func() { chosen.Start = 0 }()
-	run, err := chosen.FromFolder(src, testCache)
+	run, err := chosen.FromFolder(folder, testCache)
 	if err != nil {
 		t.Fatal(err)
 	}
-	theSoundIsTheSameFrom(t, run.Engine())
+	return run.Engine()
 }
 
 // theSoundIsTheSameFrom holds the sound of every set from an engine to
@@ -183,71 +183,4 @@ func theSoundIsTheSameFrom(t *testing.T, plays lang.Engine) {
 		}
 	}
 	t.Logf("%d of %d sets sound the same from the module's engine file as compiled in and as written down (the samples themselves are held on %s; this is %s); %d differ", same, len(names), exactArch, runtime.GOARCH, other)
-}
-
-// samplesOf is the start of a SHA-256 of every sample code gives in a
-// second, as the program plays it now, or why it does not.
-func samplesOf(t *testing.T, code string) (string, error) {
-	t.Helper()
-	all := sha256.New()
-	var buf [4]byte
-	loud := false
-	said, err := live.RenderNotes(engine.New(), testCache, code, 1, func(b []float32) error {
-		for _, x := range b {
-			loud = loud || x > 0.01
-			binary.LittleEndian.PutUint32(buf[:], math.Float32bits(x))
-			all.Write(buf[:])
-		}
-		return nil
-	}, nil)
-	if err == nil && !loud {
-		t.Errorf("no sound; it said %+v", said)
-	}
-	return hex.EncodeToString(all.Sum(nil))[:16], err
-}
-
-// With SUSYNTH_ENGINE=module the program plays with the engine file of
-// the Glicol module that was added, and the sound is the one the engine
-// compiled in gives. A module whose engine file was changed since, or
-// that is not there, plays nothing, and says why.
-func TestTheEngineOfAnAddedModulePlays(t *testing.T) {
-	if testing.Short() {
-		t.Skip("starts Glicol")
-	}
-	t.Setenv("SUSYNTH_DATA", t.TempDir()) // a modules folder of the test's own
-	code := "// bpm 110\nlead: seq 60 62 _ 67 >> sawsynth 0.01 0.1 >> mul 0.2\nkick: seq 60 _ 60 _ >> bd 0.1\n"
-	want, err := samplesOf(t, code)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Setenv(live.EngineEnv, "module")
-	if _, err := samplesOf(t, code); err == nil || !strings.Contains(err.Error(), "no glicol module has been added") {
-		t.Errorf("with no module added: %v", err)
-	}
-	m, err := glicolmodule.Write(filepath.Join(modules.Dir(), glicolmodule.Name), "0.0.1", []byte("\x00asm: a reader, not run"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := samplesOf(t, code)
-	if err != nil || got != want {
-		t.Errorf("from the module: %s (%v), and compiled in %s", got, err, want)
-	}
-
-	engineFile := filepath.Join(m.Dir, m.Files["engine"].Name)
-	b, _ := os.ReadFile(engineFile)
-	b[len(b)-1] ^= 1
-	os.WriteFile(engineFile, b, 0o644)
-	if _, err := samplesOf(t, code); err == nil || !strings.Contains(err.Error(), "sha256 differs") {
-		t.Errorf("an engine file changed since the module was added: %v", err)
-	}
-
-	t.Setenv(live.EngineEnv, "elsewhere")
-	if _, err := samplesOf(t, code); err == nil || !strings.Contains(err.Error(), "built-in or module") {
-		t.Errorf("an engine from nowhere known: %v", err)
-	}
-	t.Setenv(live.EngineEnv, "built-in")
-	if got, err := samplesOf(t, code); err != nil || got != want {
-		t.Errorf("built in, by name: %s (%v), want %s", got, err, want)
-	}
 }

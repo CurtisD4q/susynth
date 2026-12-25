@@ -2442,13 +2442,13 @@ stopped if it does not answer in time. What it answers is checked before it is s
 
 A language module's **engine** is the file that plays its sets (`"engine"`, and
 `"engine-0-13-5"` for another version a set can ask for), a WASM file like the reader. For
-now susynth can play Glicol from the Glicol module's engine file in place of the one built
-in: start it with `SUSYNTH_ENGINE=module` in the environment. The Glicol module has its engine
-files from version 0.4.0; with an older one added, this setting plays nothing and susynth
-says `the glicol module names no engine file`. The file must give its
-`sha256`, and is held to it each time it is loaded; if it is missing or has changed,
-nothing plays and susynth says why. Without that setting the engine built in plays. An
-engine runs shut in, as a reader does, with one difference: it makes the sound, so its
+now it plays only when susynth is started with `SUSYNTH_GLICOL=module` in the environment:
+the added Glicol module then does everything, its reader and its engine, and nothing of the
+Glicol built in is used. The Glicol module has its engine files from version 0.4.0; with an
+older one added, susynth says `the glicol module names no engine file` and plays nothing. The
+file must give its `sha256`, and is held to it each time it is loaded; if it is missing or
+has changed, nothing plays and susynth says why. Without that setting the Glicol built in
+plays. An engine runs shut in, as a reader does, with one difference: it makes the sound, so its
 calls are not timed and cannot be stopped. An engine that never answers leaves susynth
 silent until you end it, so add only a module you trust.
 
