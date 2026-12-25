@@ -1,8 +1,19 @@
 name: release
 
-# Pushing a tag such as v1.0.0 builds the archives and publishes a release.
-# Made from pmin/templates/program/release.yml; the work is in pmin's shared
-# workflow.
+# Pushing a tag such as v2.0.0 publishes a release with the text of
+# docs/release-notes-next.md, in three jobs:
+#
+#   notes    checks the notes are this version's, and puts them in a draft
+#            release for the tag. A draft is seen by nobody but the owner.
+#   release  pmin's shared workflow, as every pmin program has it (made from
+#            pmin/templates/program/release.yml): the tests, the archives, how
+#            they were built. It finds the draft and puts the archives in it.
+#   publish  checks the archives in the draft, and publishes it.
+#
+# So nothing is public before the notes and every archive are in place. A job
+# that fails can be run again, and goes on with the same draft; if the tag has
+# to move instead, delete the draft by hand first. Do not run it again once the
+# release is out: its archives would be taken away and put back one by one.
 on:
   push:
     tags: ["v*"]
@@ -13,7 +24,34 @@ permissions:
   attestations: write
 
 jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The notes are this version's
+        run: scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+      # the notes send people to it for a download
+      - name: The Sonic Pi module has a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/CurtisD4q/susynth-sonicpi-module/releases/latest --jq .tag_name || {
+            echo "the Sonic Pi module has no release yet: publish that first, then run this job again" >&2
+            exit 1
+          }
+      - name: A draft release with the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="susynth ${GITHUB_REF_NAME#v}"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+
   release:
+    needs: notes
     uses: CurtisD4q/pmin/.github/workflows/release.yml@v1
     with:
       name: "susynth"
@@ -21,3 +59,25 @@ jobs:
       helpers: "susynth-plughost"
       targets: "linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64"
     secrets: inherit
+
+  publish:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every archive is there, and whole
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --dir "$RUNNER_TEMP/dist"
+          cd "$RUNNER_TEMP/dist"
+          for t in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64; do
+            grep -q "  susynth-${GITHUB_REF_NAME#v}-$t.tar.gz\$" SHA256SUMS || { echo "no archive for $t" >&2; exit 1; }
+          done
+          sha256sum -c SHA256SUMS
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          gh release edit "$GITHUB_REF_NAME" --draft=false --title "susynth ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
