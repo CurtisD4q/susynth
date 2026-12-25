@@ -9,6 +9,7 @@ import (
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/modwire"
 	"github.com/CurtisD4q/susynth/kit/score"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // A module's reader asked how its sets are made ready for an engine
@@ -24,7 +25,13 @@ const (
 	maxState  = 8 << 20 // what a language keeps of a set made ready
 	maxSaid   = 4000    // what it says of one thing, in characters
 	maxParts  = 4096    // parts, engines, voices, samples, pieces
+	maxBeat   = 1e9     // a beat, or a number of them: years of playing
+	maxSpeed  = 1e5     // how many times a bar a part's steps go round
 )
+
+// upTo reports whether x is a number from low to high: not one that is
+// not a number, nor one without end.
+func upTo(x, low, high float64) bool { return x >= low && x <= high }
 
 // played is code a reader gives for an engine: text, of a bounded length.
 func played(s string) (string, bool) {
@@ -66,6 +73,11 @@ func sampleName(s string) bool {
 // readied is a set made ready as a reader gives it, and whether it is one.
 func readied(r *lang.Readied) (lang.Readied, bool) {
 	if r == nil || !r.Made || len(r.State) > maxState || !utf8.ValidString(r.State) {
+		return lang.Readied{}, false
+	}
+	// the beat it counts from is asked back of it, and the key is the one
+	// a section may have
+	if !upTo(r.At, -maxBeat, maxBeat) || r.Key < -songmodel.MaxKey || r.Key > songmodel.MaxKey {
 		return lang.Readied{}, false
 	}
 	code, ok := played(r.Code)
@@ -183,6 +195,19 @@ func (c conductor) Begun(p lang.Readied, beat float64) lang.Readied {
 	return r
 }
 
+// spanIn reports whether a span is a place in code of n lines (line 0:
+// nowhere in it).
+func spanIn(s lang.Span, n int) bool {
+	return s.Line >= 0 && s.Line <= n && s.From >= 0 && s.To >= s.From && s.To <= maxPlayed
+}
+
+// stepIn reports whether the numbers of a step are ones a note can have:
+// they are how loud, how long and from where an instrument plays it.
+func stepIn(s lang.Step) bool {
+	return upTo(s.At, -maxBeat, maxBeat) && s.Note >= -maxCount && s.Note <= maxCount &&
+		upTo(s.Level, 0, 1) && upTo(s.Beats, 0, maxBeat) && s.From >= 0 && s.From <= 127 && upTo(s.Glide, 0, maxBeat)
+}
+
 func (c conductor) Steps(p lang.Readied, bpm float64) []lang.PartSteps {
 	got, err := c.again(modwire.Question{Ask: modwire.AskReadiedSteps, Conduct: &modwire.Conduct{Readied: &p, BPM: bpm}})
 	if err != nil {
@@ -196,10 +221,10 @@ func (c conductor) Steps(p lang.Readied, bpm float64) []lang.PartSteps {
 		}
 		st := s.Steps
 		st.Steps = make([]lang.Step, 0, len(s.Steps.Steps))
-		ok := st.Name.Line >= 0 && st.Name.Line <= n
+		ok := spanIn(st.Name, n) && upTo(st.Speed, 0, maxSpeed)
 		st.Name.Text = plainText(st.Name.Text)
 		for _, step := range s.Steps.Steps {
-			if step.Span.Line < 0 || step.Span.Line > n {
+			if !spanIn(step.Span, n) || !stepIn(step) {
 				ok = false
 				break
 			}
