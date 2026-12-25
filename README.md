@@ -1025,7 +1025,8 @@ or whole steps.
 * **A note far out of range** makes Glicol give samples that are not numbers. They are played
   as silence, and the log counts them.
 * **A comment that nearly says something** (`// bmp 120`, `// secton intro 4 bars: all`) is
-  named in the log with its line and what it was probably meant to be; the rest plays.
+  named on the message row and in the log, with its line and what it was probably meant to be;
+  the rest plays.
 * **A chain taken out of the code** stops at the next bar, as Glicol does it.
 * `Alt+l` opens the session log in the right-hand pane: errors, what Glicol refused and what
   susynth did, with the time.
@@ -1406,9 +1407,9 @@ silence when it is not playing. VST3 plug-ins are not given a sidechain.
 
 `susynth check` says what these comments get wrong: a bus sent to that the set does
 not make, a chain that is not there, an option without its number. Live, the same is said in
-the log, and the rest plays. An effect's name that is not one (`// keys through revrb`) is
-taken for a plug-in's: `check` passes it, and `render` and the log say that no plug-in of
-that name is installed and that the sound goes by without it.
+the message row and in the log, and the rest plays. A name that no effect or plug-in here has
+(`// keys through revrb`) is said too, with the nearest that there is (did you mean `reverb`?),
+and the sound goes by without it.
 
 It also says when a comment nearly says something and so does nothing: a word misspelt or
 in capitals (`// bmp 120`, `// Section intro 4 bars: all`, `// pad send 0.3 to hall`: did
