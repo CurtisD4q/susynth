@@ -2739,7 +2739,9 @@ keys along the bottom. Every key, for every page, pane and pop-up, is on the Hel
 | Glicol's engine, compiled | `~/.cache/susynth/` (macOS: `~/Library/Caches/susynth/`) | `SUSYNTH_CACHE` |
 | A song's state: its mix, plug-in sounds, settings, view and undo history | beside the set: `song.glicol` has `song.state` | |
 
-Deleting the cache is safe: the engine is compiled again on the next launch.
+Deleting the cache is safe: the engine is compiled again on the next launch. What was compiled
+for a module you have since replaced or removed is deleted by susynth itself, once no susynth
+that is open uses it.
 `SUSYNTH_PLUGIN_PATH_ONLY=1` looks for plug-ins only in `CLAP_PATH` and `VST3_PATH`.
 
 ### Build

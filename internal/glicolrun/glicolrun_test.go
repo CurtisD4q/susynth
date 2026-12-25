@@ -38,7 +38,7 @@ var plays = EngineFrom(reader{}, func(version string) ([]byte, error) {
 		return nil, err
 	}
 	return os.ReadFile(filepath.Join(src, map[string]string{"0.13.4": "engine.wasm", "0.13.5": "engine-0-13-5.wasm"}[version]))
-})
+}, nil)
 
 func opts() lang.Options {
 	return lang.Options{Version: "0.13.4", SampleRate: 44100, CacheDir: cache}

@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/CurtisD4q/susynth/internal/modules"
+	"github.com/CurtisD4q/susynth/internal/wasmcache"
 )
 
 // Coming is a module's reader on its way: its file is read and compiled
@@ -47,6 +48,7 @@ func Soon(dir string, o Options) *Coming {
 		}
 		sum := sha256.Sum256(s.wasm)
 		if s.sum = hex.EncodeToString(sum[:]); s.sum == f.SHA256 {
+			o.CacheDir = wasmcache.For(o.CacheDir, dir, s.sum)
 			s.c = compile(context.Background(), s.wasm, o.bounded())
 		}
 	}()
