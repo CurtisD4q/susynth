@@ -4,6 +4,7 @@ import (
 	"github.com/CurtisD4q/min-base/safefile"
 	mint "github.com/CurtisD4q/min-kit"
 
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -172,14 +173,11 @@ func (a *App) exportMIDI(seconds int) {
 				return "cannot create folder: " + err.Error(), true
 			}
 			path := filepath.Join(paths.RecordingsDir(), "set-"+time.Now().Format("20060102-150405")+".mid")
-			f, err := os.Create(path)
+			var smf bytes.Buffer
+			set := a.songOf(code)
+			err = midi.WriteSMF(&smf, bpm, set.Num, set.Den, names, notes)
 			if err == nil {
-				set := a.songOf(code)
-				num, den := set.Num, set.Den
-				err = midi.WriteSMF(f, bpm, num, den, names, notes)
-				if cerr := f.Close(); err == nil {
-					err = cerr
-				}
+				err = safefile.Write(path, smf.Bytes(), 0o644)
 			}
 			if err != nil {
 				return "export failed: " + err.Error(), true

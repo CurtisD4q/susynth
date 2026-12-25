@@ -239,7 +239,7 @@ func adding(path, code string, p *plan.Plan, parts map[string]*plan.Part) (strin
 			}
 		}
 		if math.IsInf(at, -1) {
-			return fail(fmt.Errorf("part %s (chain %s) makes no sound with what the plan gives it: look at its sound and its range", parts[c].Name, c))
+			return fail(fmt.Errorf(inWords("part %s ({part} %s) makes no sound with what the plan gives it: look at its sound and its range"), parts[c].Name, c))
 		}
 		if db, ok := roleOf(parts[c].Job); ok {
 			want := db + parts[c].Level
