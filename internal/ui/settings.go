@@ -468,7 +468,7 @@ func (a *App) changeSetting(i, d int, enter bool) {
 
 func (a *App) saveConfig() {
 	if err := a.cfg.Save(); err != nil {
-		a.say("could not save settings: "+err.Error(), true)
+		a.say("could not save settings: "+withoutPath(err), true)
 	}
 }
 
