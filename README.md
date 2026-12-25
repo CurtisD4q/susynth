@@ -306,7 +306,7 @@ susynth modules                          # the modules you have added: Glicol, t
 susynth render -seconds 30 set.glicol    # render a WAV, no sound device needed
 susynth render -stems set.glicol         # ... and a WAV for each chain, lined up
 susynth midi -seconds 30 set.glicol      # export a Standard MIDI File
-susynth check set.glicol                 # say what Glicol would refuse
+susynth check set.glicol                 # say every mistake in it, with its line
 susynth check songs/                      # ... for every set in a folder, and how many play
 susynth samples                          # your sample banks, and Glicol's samples
 susynth guide                            # how to make a song from a shell, start to finish
@@ -1423,6 +1423,12 @@ not make, a chain that is not there, an option without its number. Live, the sam
 the message row and in the log, and the rest plays. A name that no effect or plug-in here has
 (`// keys through revrb`) is said too, with the nearest that there is (did you mean `reverb`?),
 and the sound goes by without it.
+
+**`check` is stricter than playing.** A mistake in one of these comments (`// bpm 120x`, a section
+that names a chain the set does not have) does not stop the music: the editor and `render` leave
+that line out and play the rest. `check` is there to find mistakes, so it says the line and ends
+with status 1. What it calls a warning or a note, such as `revrb` above, is said and the set is
+still `ok`.
 
 It also says when a comment nearly says something and so does nothing: a word misspelt or
 in capitals (`// bmp 120`, `// Section intro 4 bars: all`, `// pad send 0.3 to hall`: did
