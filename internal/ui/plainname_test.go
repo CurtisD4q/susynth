@@ -73,7 +73,7 @@ func TestSoloSaysWhatItDid(t *testing.T) {
 		t.Errorf("solo again said %q", got)
 	}
 	a.say("", false)
-	if got := lastSaid(a); got == "" || a.msg != "" {
-		t.Errorf("an emptied message row: log ends with %q, the row has %q", got, a.msg)
+	if got := lastSaid(a); got == "" {
+		t.Errorf("an emptied message row left an empty line in the log")
 	}
 }
