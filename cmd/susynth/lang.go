@@ -70,6 +70,16 @@ func mistakesOf(code string) []lang.Mistake {
 	return append(language.Read(code).Mistakes, lacks...)
 }
 
+// lacksOf is why a set made from a plan cannot be played here though
+// nothing in the plan is wrong: its sounds are made with an effect or a
+// sample of a module that is not added. nil: it lacks nothing.
+func lacksOf(code string) error {
+	if lacks := live.Missing(code); len(lacks) > 0 {
+		return fmt.Errorf("nothing is written, as what the plan asks for is not all here: %s", lacks[0].Text)
+	}
+	return nil
+}
+
 func hintsOf(code string) []lang.Mistake {
 	if c, ok := language.(lang.Checker); ok {
 		return c.Hints(code)

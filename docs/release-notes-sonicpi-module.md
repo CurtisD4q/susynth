@@ -4,7 +4,8 @@ A draft for `susynth-sonicpi-module`. Nothing is published. Its build gives it v
 
 > **You need this module if your sets use effects in comment lines**, such as
 > `// keys through reverb`. It is not a language: to play anything at all, add the
-> [Glicol module](https://github.com/CurtisD4q/susynth-glicol-module) first.
+> [Glicol module](https://github.com/CurtisD4q/susynth-glicol-module) first. Songs made from a plan
+> (`susynth compose` and `part`), by you or by an AI agent, need this one as well.
 
 ## Add it
 
@@ -49,13 +50,15 @@ who made it.
 
 ## Licence
 
-GPL-3.0. Sonic Pi itself is MIT, but it makes its sound with SuperCollider, which is GPL-3.0, and
-the filters here follow SuperCollider's closely.
+GPL-3.0. Sonic Pi's main code and most of its synth designs are MIT (its web version is
+AGPL-3.0, and a few of its designs are GPL-3.0). But Sonic
+Pi makes its sound with SuperCollider, which is GPL-3.0, and the filters here follow
+SuperCollider's closely.
 
 ## Not checked
 
-- The release workflow has not been run. That the download is named `sonicpi-0.1.0.tar.gz` and
-  unpacks to a folder `sonicpi` is read from the workflow, for a tag `v0.1.0`.
+- The release workflow has not been run; its packing was, by hand, and susynth took what it made:
+  `sonicpi-0.1.0.tar.gz`, which unpacks to a folder `sonicpi`, for a tag `v0.1.0`.
 - On arm64 the effects are not the same to the last bit as on amd64, measured under emulation. By
   how much was not measured, and it has not been run on an arm64 machine.
 - The effects have not been listened to since they left susynth.

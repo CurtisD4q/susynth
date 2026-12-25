@@ -55,6 +55,9 @@ FROM AN IDEA
   susynth guide agents             all of this for an AI agent, turn by turn
   susynth guide mixing             a clear mix in five steps, for a beginner
 
+  A plan's sounds are made with effects, so compose and part need the Sonic Pi module:
+  susynth modules says which modules are here, and where to get one that is not.
+
 THE STEPS
   1. Write the set: comments at the top say the song, {parts} below make the sound.
   2. susynth check song{.ext}          every mistake, with its line
@@ -93,7 +96,7 @@ A SET
                                           `) + `(susynth web set.glicol writes voices for glicol.org)` + inWords(`
   {//} lead plays Surge XT preset Brass     a plug-in's own preset, by part of its name
   {//} keys plays vst3:Dexed preset E.PIANO  a VST3 synth's own sounds are presets too
-  {//} lead through ZamDelay                an effect plug-in, or a built-in one (reverb, echo...)
+  {//} lead through ZamDelay                an effect plug-in, or one of the Sonic Pi module's (reverb, echo...)
   {//} bus hall through Dragonfly Hall Reverb
   {//} keys1 keys2 keys3 sends 0.3 to hall
   {//} bass ducks under kick 0.5
@@ -138,7 +141,8 @@ WHAT TRIPS PEOPLE UP
 `) + guideTraps + inWords(`  - A part that plays the same bar again and again can play another on every Nth
     bar: {//} bass every 4: 36 _ 48 _ (as many steps as its own bar), then
     susynth vary -w song{.ext} writes it into the {part} as plain {Lang}.
-  - A reverb on a bus should have its dry level at 0, or the part is heard twice.
+  - A reverb plug-in on a bus should have its dry level at 0, or the part is heard
+    twice. The module's effects need nothing: a bus plays them alone.
   - Many effects change nothing until a control is set (compressors, EQs, some
     delays): plugins check says which.
   - Run plugins check once: from then on check and render warn about a plug-in it

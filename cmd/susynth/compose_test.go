@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/CurtisD4q/susynth/internal/engine"
 )
 
 const smallPlan = `tempo: 140
@@ -34,6 +36,33 @@ part lead
   notes: motif m
 motif m: A4 _ C5 -
 `
+
+// A plan whose sounds need an effects module that is not added is not at
+// fault, and neither is susynth: what to add is said, and nothing is written.
+func TestComposeSaysWhichModuleAPlanNeeds(t *testing.T) {
+	dir := t.TempDir()
+	said, err := os.Create(filepath.Join(dir, "said"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, was := engine.UseEffects(nil), os.Stderr
+	os.Stderr = said
+	t.Cleanup(func() { engine.UseEffects(old); os.Stderr = was; _ = said.Close() })
+	in := filepath.Join(dir, "small.plan")
+	if err := os.WriteFile(in, []byte(smallPlan), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if composeCmd([]string{in}) == 0 {
+		t.Error("made without its effects")
+	}
+	b, err := os.ReadFile(said.Name())
+	if got := string(b); err != nil || !strings.Contains(got, "it is an effect the sonicpi module brings") || strings.Contains(got, "a fault here") {
+		t.Errorf("said %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "small.glicol")); err == nil {
+		t.Error("a set was written")
+	}
+}
 
 // compose makes a set that checks out, says the plan's words as lines,
 // levels each part to its job, and never loses a set that was there.

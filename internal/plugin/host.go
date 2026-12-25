@@ -10,7 +10,7 @@ const (
 	// Ready: it plays.
 	Ready
 	// Failed: it is not installed or would not load. Its notes go to the
-	// stand-in synth (StandIn), so the set keeps playing.
+	// set's own sound, so the set keeps playing.
 	Failed
 )
 
