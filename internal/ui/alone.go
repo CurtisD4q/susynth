@@ -51,7 +51,7 @@ func (a *App) soloCursor() {
 		return
 	}
 	if !ok {
-		a.say(":"+name+" is not playing — ^E runs it", true)
+		a.say(name+" is not playing — ^E runs it", true)
 		return
 	}
 	only := false // it is soloed, and nothing else is
@@ -70,5 +70,5 @@ func (a *App) soloCursor() {
 		return
 	}
 	a.eng.SetSolo(id)
-	a.say(":"+name+" solo — Alt+S again clears it", false)
+	a.say(name+" solo — Alt+S again clears it", false)
 }
