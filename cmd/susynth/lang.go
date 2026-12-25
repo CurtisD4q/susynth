@@ -129,7 +129,7 @@ func masterOf(code string) *songmodel.Mastering {
 // mistakes.
 func mistakesOf(code string) []lang.Mistake {
 	// with what it asks for that no added module brings: it is not played
-	lacks := live.Missing(code)
+	lacks := live.Missing(language, code)
 	if c, ok := language.(lang.Checker); ok {
 		return append(c.Mistakes(code), lacks...)
 	}
@@ -140,7 +140,7 @@ func mistakesOf(code string) []lang.Mistake {
 // nothing in the plan is wrong: its sounds are made with an effect or a
 // sample of a module that is not added. nil: it lacks nothing.
 func lacksOf(code string) error {
-	if lacks := live.Missing(code); len(lacks) > 0 {
+	if lacks := live.Missing(language, code); len(lacks) > 0 {
 		return fmt.Errorf("nothing is written, as what the plan asks for is not all here: %s", lacks[0].Text)
 	}
 	return nil

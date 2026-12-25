@@ -62,7 +62,7 @@ func chainsLoad(cache, chain string, n, cores int, secs float64) (float64, error
 	defer vm.Close()
 	parts, _ := run.Split(code, cores, nil)
 	add := func(part string, _ map[string]bool, add runner.AddSample) error {
-		return live.AddSamples(add, part)
+		return live.AddSamples(run, add, part)
 	}
 	if err := vm.UpdateParts(parts, add); err != nil {
 		return 0, err

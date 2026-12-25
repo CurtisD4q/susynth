@@ -149,7 +149,7 @@ func (a *App) gridHalved(g songmodel.Grid) ([]string, bool) {
 func (a *App) mistakesOf(code string) []lang.Mistake {
 	var lacks []lang.Mistake
 	if a.lang == nil { // what it asks for that no added module brings: it is not played
-		lacks = live.Missing(code)
+		lacks = live.Missing(builtIn, code)
 	}
 	if c, ok := a.language().(lang.Checker); ok {
 		return append(c.Mistakes(code), lacks...)

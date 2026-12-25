@@ -406,7 +406,7 @@ func readSet(path string) (string, bool) {
 // withJS is a set's code with its ##...# JavaScript run, as glicol.org runs
 // it, for Glicol on its own: what it says goes to the terminal.
 func withJS(path, code string) string {
-	code, notes, _ := live.WithJS(code)
+	code, notes, _ := live.WithJS(chosen.Runner(), code)
 	printNotes(path, notes)
 	return code
 }
@@ -601,7 +601,7 @@ func check(args []string) int {
 			for _, h := range verdictNotes(code) {
 				add(h.Line, "warning", h.Text)
 			}
-			for _, h := range slices.Concat(live.Doubts(code), notKept(set, code), aimlessOf(code), lfos.names(code), lfos.notes(code)) {
+			for _, h := range slices.Concat(live.Doubts(language, code), notKept(set, code), aimlessOf(code), lfos.names(code), lfos.notes(code)) {
 				add(h.Line, "warning", h.Text)
 			}
 			for _, u := range songOf(code).Plugs {
@@ -641,7 +641,7 @@ func check(args []string) int {
 			line, text := place(h.Line, h.Text)
 			fmt.Fprintf(stderr, "%s: warning: %s\n", at(line), text)
 		}
-		for _, h := range slices.Concat(live.Doubts(code), notKept(set, code), aimlessOf(code), lfos.names(code), lfos.notes(code)) {
+		for _, h := range slices.Concat(live.Doubts(language, code), notKept(set, code), aimlessOf(code), lfos.names(code), lfos.notes(code)) {
 			line, text := place(h.Line, h.Text)
 			fmt.Fprintf(stderr, "%s: warning: %s\n", at(line), text)
 		}
@@ -1004,7 +1004,7 @@ func renderRaw(in, code, out string, secs float64) int {
 		fmt.Fprintln(stderr, "susynth: the engine of this set's language does not give its whole sound by itself, so there is nothing raw to write")
 		return 1
 	}
-	if err := live.AddSamples(vm.AddSample, code); err != nil {
+	if err := live.AddSamples(chosen.Runner(), vm.AddSample, code); err != nil {
 		fmt.Fprintf(stderr, "%s: %s\n", in, strings.ReplaceAll(err.Error(), "\n", "\n"+in+": "))
 		return 1
 	}
