@@ -55,17 +55,26 @@ func (FLAC) Info(r io.ReadSeeker) (cm.Info, error) {
 	return cm.Info{Container: "flac", Format: f, Frames: frames}, nil
 }
 
-// Decode reads the whole file.
-func (d FLAC) Decode(r io.ReadSeeker) (cm.Clip, error) {
+// readFLAC reads the file as it is, not decoded.
+func readFLAC(r io.ReadSeeker) ([]byte, error) {
 	if _, err := r.Seek(0, io.SeekStart); err != nil {
-		return cm.Clip{}, err
+		return nil, err
 	}
 	b, err := io.ReadAll(io.LimitReader(r, MaxBytes+1))
+	if err == nil && len(b) > MaxBytes {
+		err = fmt.Errorf("flac: the file is more than %d bytes", MaxBytes)
+	}
+	return b, err
+}
+
+// flacScale brings whole numbers of so many bits to ±1.
+func flacScale(bits int) float32 { return 1 / float32(int64(1)<<(bits-1)) }
+
+// Decode reads the whole file.
+func (d FLAC) Decode(r io.ReadSeeker) (cm.Clip, error) {
+	b, err := readFLAC(r)
 	if err != nil {
 		return cm.Clip{}, err
-	}
-	if len(b) > MaxBytes {
-		return cm.Clip{}, fmt.Errorf("flac: the file is more than %d bytes", MaxBytes)
 	}
 	st, err := flac.DecodeMax(b, d.Max)
 	if errors.Is(err, flac.ErrTooLong) {
@@ -84,7 +93,7 @@ func (d FLAC) Decode(r io.ReadSeeker) (cm.Clip, error) {
 			frames = len(c)
 		}
 	}
-	scale := 1 / float32(int64(1)<<(st.Bits-1))
+	scale := flacScale(st.Bits)
 	out := make([]float32, frames*st.Channels)
 	for i := 0; i < frames; i++ {
 		for c := 0; c < st.Channels; c++ {

@@ -17,14 +17,7 @@ import (
 // SFZ instrument's samples and Glicol's built-in samples. It is min-media's engine
 // (WAV and FLAC today), so a format added there with Use, such as mp3 or
 // ogg, becomes a sample format here with no other change.
-//
-// A file may have twice as many samples in it as susynth holds, for one at
-// twice the rate, or of the same sound on both sides, takes half the room.
-var sounds = pmedia.NewMax(maxSound)
-
-// maxSound is the most samples read of one file, all channels counted. (A
-// variable so that a test need not read that many.)
-var maxSound = 2 * maxSampleTotal
+var sounds = pmedia.New()
 
 // isSoundFile says whether a file name has an ending susynth can read.
 func isSoundFile(name string) bool {
@@ -42,82 +35,106 @@ func soundEndings() string {
 }
 
 // decodeSound reads a whole sound file, named name (only its ending is
-// used), into an unprepared Sample.
-func decodeSound(name string, r io.ReadSeeker) (*Sample, error) {
+// used), into an unprepared Sample at rate, or at the file's own (0). It is
+// read in pieces, each laid out and brought to the rate as it comes, so that
+// what is held is what is kept, and a file too long to hold is refused as
+// soon as that much of it is read.
+func decodeSound(name string, r io.ReadSeeker, rate int) (*Sample, error) {
 	d, ok := sounds.For(name)
 	if !ok {
 		return nil, fmt.Errorf("only %s files can be loaded", soundEndings())
 	}
-	if in, err := d.Info(r); err == nil { // else Decode says what is wrong with it
-		if held, ok := pmedia.NewMax(mostSamples(in.Format)).For(name); ok {
-			d = held // not a format that was added: that one is as it is
-		}
-	}
-	c, err := d.Decode(r)
+	l := layer{rate: rate}
+	f, err := pmedia.Stream(d, r, l.add)
 	if err != nil {
 		return nil, err
 	}
-	return sampleFromClip(c)
+	return l.sample(f)
 }
 
-// mostSamples is how many samples, all channels counted, a file of this
-// format may have and still be held once it is prepared (prepareLoaded):
-// a longer one is refused as it is read, and not after. A stereo file is
-// given the length of one whose two channels are the same.
-func mostSamples(f cm.Format) int {
-	if f.Channels < 1 || f.Rate < 1 {
-		return maxSound
-	}
-	frames := maxSampleTotal/preparedCopies*float64(f.Rate)/PlayRate + 1
-	return int(min(float64(maxSound), frames*float64(f.Channels)))
+var errTooLong = errors.New("too long to load")
+
+// layer lays decoded sound out as a Sample: mono stays mono, a stereo file
+// whose two channels are the same becomes mono, other stereo keeps both, and
+// more channels are mixed to mono.
+type layer struct {
+	rate        int // to bring it to; 0: the file's own
+	frames      int64
+	left, right *resampler // right: nil while the two are the same
+	l, r        []float32  // the piece, one channel each
 }
 
-// sampleFromClip lays decoded sound out as a Sample: mono stays mono, a
-// stereo file whose two channels are the same becomes mono, other stereo
-// keeps both, and more channels are mixed to mono.
-func sampleFromClip(c cm.Clip) (*Sample, error) {
-	ch, rate := c.Format.Channels, c.Format.Rate
-	if ch < 1 || ch > 8 || rate < 1000 || rate > maxSampleRate {
-		return nil, fmt.Errorf("unsupported sound (%d Hz, %d channels)", rate, ch)
+func (y *layer) begin(f cm.Format) error {
+	if f.Channels < 1 || f.Channels > 8 || f.Rate < 1000 || f.Rate > maxSampleRate {
+		return fmt.Errorf("unsupported sound (%d Hz, %d channels)", f.Rate, f.Channels)
 	}
-	frames := c.Frames()
-	in := c.Samples
-	s := &Sample{Rate: rate}
+	if y.rate == 0 {
+		y.rate = f.Rate
+	}
+	y.left = newResampler(f.Rate, y.rate)
+	return nil
+}
+
+func (y *layer) add(f cm.Format, in []float32) error {
+	if y.left == nil {
+		if err := y.begin(f); err != nil {
+			return err
+		}
+	}
+	ch := f.Channels
+	n := len(in) / ch
+	y.frames += int64(n)
 	switch ch {
 	case 1:
-		s.Data = in[:frames:frames]
+		y.l = in
 	case 2:
-		l, r := make([]float32, frames), make([]float32, frames)
-		same := true
-		for i := 0; i < frames; i++ {
-			l[i], r[i] = in[2*i], in[2*i+1]
-			same = same && l[i] == r[i]
+		y.l, y.r = room(y.l, n), room(y.r, n)
+		same := y.right == nil
+		for i := range n {
+			y.l[i], y.r[i] = in[2*i], in[2*i+1]
+			same = same && y.l[i] == y.r[i]
 		}
-		s.Data = l
-		if !same {
-			s.Right = r
+		if !same && y.right == nil {
+			y.right = y.left.clone() // the same as far as here
 		}
 	default:
-		out := make([]float32, frames)
-		for i := 0; i < frames; i++ {
+		y.l = room(y.l, n)
+		for i := range n {
 			var sum float32
-			for k := 0; k < ch; k++ {
+			for k := range ch {
 				sum += in[i*ch+k]
 			}
-			out[i] = sum / float32(ch)
+			y.l[i] = sum / float32(ch)
 		}
-		s.Data = out
+	}
+	if preparedFloats(y.frames, f.Rate, y.right != nil) > maxSampleTotal {
+		return errTooLong
+	}
+	y.left.add(y.l)
+	if y.right != nil {
+		y.right.add(y.r)
+	}
+	return nil
+}
+
+func (y *layer) sample(f cm.Format) (*Sample, error) {
+	if y.left == nil { // there is no sound in it
+		if err := y.begin(f); err != nil {
+			return nil, err
+		}
+	}
+	s := &Sample{Rate: y.rate, Data: y.left.end()}
+	if y.right != nil {
+		s.Right = y.right.end()
 	}
 	return s, nil
 }
 
-// prepareLoaded refuses a sample too long to hold and resamples the rest.
-func prepareLoaded(s *Sample) (*Sample, error) {
-	if s.prepared() > maxSampleTotal {
-		return nil, errors.New("too long to load")
+func room(b []float32, n int) []float32 {
+	if cap(b) < n {
+		return make([]float32, n)
 	}
-	s.prepare()
-	return s, nil
+	return b[:n]
 }
 
 var errTooBig = errors.New("the file is too big")
@@ -155,11 +172,12 @@ func readAudio(path string) (*Sample, error) {
 		return nil, err
 	}
 	defer f.Close()
-	s, err := decodeSound(path, f)
+	s, err := decodeSound(path, f, PlayRate)
 	if err != nil {
 		return nil, err
 	}
-	return prepareLoaded(s)
+	s.prepare()
+	return s, nil
 }
 
 // audioHeader reads a file's sample rate and length without decoding it.
@@ -178,22 +196,23 @@ func audioHeader(path string) (rate int, frames int64, err error) {
 }
 
 // ParseWAV decodes WAV data (8, 16, 24 and 32-bit PCM, 32 and 64-bit
-// float) at the file's own rate, laid out as sampleFromClip says. The
+// float) at the file's own rate, laid out as layer does. The
 // sample is not yet prepared. The input is untrusted: a damaged file is an
 // error, never a panic, and a data length longer than the file gives what
 // is there.
 func ParseWAV(b []byte) (*Sample, error) {
-	return decodeSound(".wav", bytes.NewReader(b))
+	return decodeSound(".wav", bytes.NewReader(b), 0)
 }
 
 // sampleFromFLAC decodes FLAC data into a prepared Sample, laid out the
 // way ParseWAV lays out WAV.
 func sampleFromFLAC(b []byte) (*Sample, error) {
-	s, err := decodeSound(".flac", bytes.NewReader(b))
+	s, err := decodeSound(".flac", bytes.NewReader(b), PlayRate)
 	if err != nil {
 		return nil, err
 	}
-	return prepareLoaded(s)
+	s.prepare()
+	return s, nil
 }
 
 // SoundKind is the ending of the kind of sound file b is, by how it
@@ -208,7 +227,7 @@ func SoundKind(b []byte) (ext string, err error) {
 	default:
 		return "", fmt.Errorf("it is not a sound file that can be loaded (%s)", soundEndings())
 	}
-	if _, err := decodeSound("x"+ext, bytes.NewReader(b)); err != nil {
+	if _, err := decodeSound("x"+ext, bytes.NewReader(b), PlayRate); err != nil {
 		return "", err
 	}
 	return ext, nil

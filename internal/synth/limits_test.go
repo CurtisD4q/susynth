@@ -11,8 +11,6 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
-	cm "github.com/CurtisD4q/min-contracts/media"
 )
 
 // An instrument is a file from anywhere: whatever it names and however it
@@ -148,7 +146,7 @@ func quietFLAC(n, says int) []byte {
 // susynth holds is refused while it is read, not after, and whether its
 // header says how long it is or not.
 func TestALongSoundInASmallFileIsRefused(t *testing.T) {
-	if s, err := decodeSound("x.flac", bytes.NewReader(quietFLAC(3, 0))); err != nil || len(s.Data) != 3*65534 {
+	if s, err := decodeSound("x.flac", bytes.NewReader(quietFLAC(3, 0)), 0); err != nil || len(s.Data) != 3*65534 {
 		t.Fatalf("three frames are not read: %v", err)
 	}
 	p := filepath.Join(t.TempDir(), "a.flac")
@@ -168,29 +166,6 @@ func TestALongSoundInASmallFileIsRefused(t *testing.T) {
 		}
 	}
 	refused("a header that says so", 200000*65534)
-	// one that does not is read up to the most: a small one here, for the
-	// test to be quick
-	old := maxSound
-	defer func() { maxSound = old }()
-	maxSound = 4 << 20
 	refused("a header that does not know", 0)
 	refused("a header that is wrong", 44100)
-}
-
-// What a file may have is what can be held of its format: the longest that
-// can be held is read, and one a second longer is refused as it is read.
-func TestTheMostOfASoundIsWhatCanBeHeld(t *testing.T) {
-	for _, f := range []cm.Format{{Rate: 48000, Channels: 1}, {Rate: 48000, Channels: 2}, {Rate: 44100, Channels: 2}, {Rate: 8000, Channels: 1}} {
-		most := mostSamples(f)
-		frames := most / f.Channels
-		held := func(n int) bool {
-			return (&Sample{Rate: f.Rate, Data: make([]float32, n)}).prepared() <= maxSampleTotal
-		}
-		if !held(frames-1) || held(frames+f.Rate) {
-			t.Errorf("%d Hz, %d channels: %d frames, which is not what can be held", f.Rate, f.Channels, frames)
-		}
-	}
-	if n := mostSamples(cm.Format{Rate: 192000, Channels: 8}); n != maxSound {
-		t.Errorf("a format of many channels may have %d samples", n)
-	}
 }

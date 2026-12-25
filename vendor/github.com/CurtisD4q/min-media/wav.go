@@ -120,37 +120,52 @@ func (w WAV) Info(r io.ReadSeeker) (cm.Info, error) {
 	return cm.Info{Container: "wav", Format: format, Frames: size / int64(f.channels*f.bits/8)}, nil
 }
 
-// Decode reads the whole file. A file cut short gives what is there.
-func (w WAV) Decode(r io.ReadSeeker) (cm.Clip, error) {
+// open finds the sound of a file, and leaves r where it begins, with size
+// bytes of it to read. A header that says more than the file holds (a
+// cut-short download, a recorder that never wrote the length) gives what is
+// there.
+func (WAV) open(r io.ReadSeeker) (f wavFormat, format cm.Format, size int64, err error) {
 	f, start, size, err := walkWAV(r)
 	if err != nil {
-		return cm.Clip{}, err
+		return f, format, 0, err
 	}
-	format, err := f.check()
-	if err != nil {
-		return cm.Clip{}, err
+	if format, err = f.check(); err != nil {
+		return f, format, 0, err
 	}
-	// A header that says more than the file holds (a cut-short download, a
-	// recorder that never wrote the length) gives what is there.
 	if end, err := r.Seek(0, io.SeekEnd); err == nil && start+size > end {
 		size = end - start
 	}
-	if size > MaxBytes || over(size/int64(f.bits/8), w.Max) {
-		return cm.Clip{}, fmt.Errorf("wav: %w", ErrTooLong)
+	if size > MaxBytes {
+		return f, format, 0, fmt.Errorf("wav: %w", ErrTooLong)
 	}
-	if _, err := r.Seek(start, io.SeekStart); err != nil {
+	_, err = r.Seek(start, io.SeekStart)
+	return f, format, size, err
+}
+
+// Decode reads the whole file. A file cut short gives what is there.
+func (w WAV) Decode(r io.ReadSeeker) (cm.Clip, error) {
+	f, format, size, err := w.open(r)
+	if err != nil {
 		return cm.Clip{}, err
+	}
+	bps := f.bits / 8
+	if over(size/int64(bps), w.Max) {
+		return cm.Clip{}, fmt.Errorf("wav: %w", ErrTooLong)
 	}
 	data, err := io.ReadAll(io.LimitReader(r, size))
 	if err != nil {
 		return cm.Clip{}, err
 	}
-	bps := f.bits / 8
-	n := len(data) / bps / f.channels * f.channels
-	out := make([]float32, n)
+	out := make([]float32, len(data)/bps/f.channels*f.channels)
+	wavSamples(out, data, format.Sample, bps)
+	return cm.Clip{Format: format, Samples: out}, nil
+}
+
+// wavSamples reads len(out) samples of bps bytes each.
+func wavSamples(out []float32, data []byte, st cm.SampleType, bps int) {
 	for i := range out {
 		o := i * bps
-		switch format.Sample {
+		switch st {
 		case cm.Int8:
 			out[i] = (float32(data[o]) - 128) / 128
 		case cm.Int16:
@@ -169,5 +184,4 @@ func (w WAV) Decode(r io.ReadSeeker) (cm.Clip, error) {
 			out[i] = float32(math.Float64frombits(binary.LittleEndian.Uint64(data[o:])))
 		}
 	}
-	return cm.Clip{Format: format, Samples: out}, nil
 }
