@@ -28,6 +28,8 @@ func TestUnfit(t *testing.T) {
 		{"Surge XT#2", false, ""},
 		{"surge", false, ""},
 		{"vst3:Dexed", false, ""},
+		{"reverb", true, "a bus has it without the word through: // bus NAME reverb"},
+		{"Echo phase 0.25", true, "// bus NAME echo phase 0.25"},
 		{"revrb", true, "no effect or plug-in here has that name (did you mean reverb?)"},
 		{"reverbe", true, "did you mean reverb?"},
 		{"rever", true, "did you mean reverb?"},
