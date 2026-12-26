@@ -71,6 +71,34 @@ func (a *App) outsideOf(set *songmodel.Set) outside {
 	return o
 }
 
+// presetFiles are the presets the set names that are files of the person's
+// own, as the set has them: a pack holds a preset only when the library
+// has it. One in a folder that came with the plug-in is not told of.
+func (a *App) presetFiles(set *songmodel.Set) []string {
+	var out []string
+	home, _ := os.UserHomeDir()
+	for _, u := range set.Plugs {
+		if u.Preset == "" || slices.Contains(out, u.Preset) {
+			continue
+		}
+		if st, err := os.Stat(paths.Expand(u.Preset)); err == nil && st.Mode().IsRegular() {
+			out = append(out, u.Preset)
+			continue
+		}
+		if a.plugs == nil || home == "" {
+			continue
+		}
+		list, _ := a.plugs.Presets(u.Name)
+		for _, p := range list {
+			if p.Name == u.Preset && !p.Internal && strings.HasPrefix(p.Location, home+string(filepath.Separator)) {
+				out = append(out, u.Preset)
+				break
+			}
+		}
+	}
+	return out
+}
+
 // askPack (Alt+P) asks where to put the song's pack.
 func (a *App) askPack() {
 	if a.setName == "" {
@@ -81,6 +109,7 @@ func (a *App) askPack() {
 	if a.setFile != "" {
 		dir = filepath.Dir(a.setFile)
 	}
+	a.presetFiles(a.song()) // has the plug-ins list theirs, by the time there is an answer
 	a.startPrompt("pack", "pack the song and what it needs into: ", shortPath(filepath.Join(dir, a.packName())))
 }
 
@@ -109,6 +138,7 @@ func (a *App) packSong(typed string) {
 	}
 	text := a.ed.Text()
 	out := a.outsideOf(a.songOf(text))
+	out.needs.Presets = a.presetFiles(a.songOf(text))
 	setFile := a.setFile
 	if setFile == "" {
 		setFile = filepath.Join(paths.SetsDir(), chosen.SetFile(a.setName))
@@ -159,6 +189,9 @@ func needsSaid(n songpack.Needs, lead string) string {
 	if len(n.Plugins) > 0 {
 		parts = append(parts, plural(len(n.Plugins), "the plug-in", "the plug-ins")+" "+strings.Join(n.Plugins, ", "))
 	}
+	if len(n.Presets) > 0 {
+		parts = append(parts, plural(len(n.Presets), "the preset file", "the preset files")+" "+strings.Join(n.Presets, ", ")+" (k on the plug-in's presets keeps one in the library, and a pack made then holds it)")
+	}
 	if len(n.SFZ) > 0 {
 		parts = append(parts, plural(len(n.SFZ), "the SFZ instrument", "the SFZ instruments")+" "+strings.Join(n.SFZ, ", "))
 	}
@@ -205,7 +238,7 @@ func (a *App) openPack(typed string) {
 		return
 	}
 	// the library's files first: the set's sound file names them
-	libAdded, libKept, err := p.UnpackLibrary(soundfile.Library())
+	libAdded, libBeside, err := p.UnpackLibrary(soundfile.Library())
 	if err != nil {
 		a.say("the pack was not all unpacked: "+withoutPath(err), true)
 		return
@@ -220,12 +253,16 @@ func (a *App) openPack(typed string) {
 		a.reloadSamples(false) // so the set finds them
 	}
 	a.loadSetAs(u.Set, unpacked)
-	if a.statusErr {
+	if a.setName != u.Set { // it did not open, and that has been said
 		return
+	}
+	wrong := ""
+	if a.statusErr { // it opened, with something to say of its state or its sound file
+		wrong = a.status
 	}
 	msg := "unpacked " + filepath.Base(file) + ": the set " + u.Set
 	if u.Renamed {
-		msg += " (another set is called " + p.Manifest.Set + ", and was left as it is)"
+		msg += " (" + p.Manifest.Set + " is taken by a set, a state or a sound file of yours, left as it is)"
 	}
 	if u.State {
 		msg += ", its state"
@@ -236,8 +273,8 @@ func (a *App) openPack(typed string) {
 	if n := len(libAdded); n > 0 {
 		msg += ", " + txt.Count(n, "library file")
 	}
-	if n := len(libKept); n > 0 {
-		msg += fmt.Sprintf(" (%s in your library with another sound %s kept: %s)", txt.Count(n, "file"), plural(n, "was", "were"), strings.Join(libKept, ", "))
+	if n := len(libBeside); n > 0 {
+		msg += fmt.Sprintf(" (your library has %s of the same name with another sound, left as %s: the pack's %s %s)", plural(n, "a file", "files"), plural(n, "it is", "they are"), plural(n, "is", "are"), strings.Join(libBeside, ", "))
 	}
 	msg += " and " + txt.Count(len(u.Added), "new sample file")
 	if n := len(u.Had); n > 0 {
@@ -246,11 +283,22 @@ func (a *App) openPack(typed string) {
 	if n := len(u.Kept); n > 0 {
 		msg += fmt.Sprintf(" · %s of yours with the same name as the pack's, and another sound, %s kept: %s", txt.Count(n, "sample file"), plural(n, "was", "were"), strings.Join(u.Kept, ", "))
 	}
+	first := yoursFirst(a.song().SampleNames, p.SampleFiles(), a.samplesDir())
+	if len(first) > 0 {
+		msg += " · files of your own come first in " + strings.Join(first, ", ") + ", so this set does not sound as it was packed"
+	}
+	if n := len(u.Own); n > 0 {
+		msg += " · you had this set already, with a " + strings.Join(u.Own, " and a ") + " of your own beside it: " + plural(n, "that was", "those were") + " kept, not the pack's"
+	}
 	others := nowOthers(was)
 	if len(others) > 0 {
 		msg += " · in your other sets too, " + strings.Join(others, ", ") + plural(len(others), " now plays another sound", " now play other sounds") + ": the pack's samples have those names"
 	}
-	a.say(msg+needsSaid(p.Manifest.Needs, "it also plays, and the pack does not hold"), len(u.Kept)+len(others) > 0)
+	msg += needsSaid(p.Manifest.Needs, "it also plays, and the pack does not hold")
+	if wrong != "" {
+		msg += " · " + wrong
+	}
+	a.say(msg, len(u.Kept)+len(others)+len(first) > 0 || wrong != "")
 }
 
 // sound is what a sample's name plays: the files behind it, or one of the
@@ -284,6 +332,30 @@ func nowOthers(was map[string]sound) []string {
 		}
 	}
 	slices.Sort(out)
+	return out
+}
+
+// yoursFirst are the names in a set just unpacked that play files of the
+// person's own before the pack's: a bank of theirs has its name, and files
+// that come before. files are the pack's, by their paths in the samples
+// folder dir.
+func yoursFirst(names, files []string, dir string) []string {
+	var out []string
+	for _, name := range names {
+		have, _ := synth.SampleFiles(name)
+		mine, packs := false, false // one of yours has come; and one of the pack's after it
+		for _, f := range have {
+			rel, err := filepath.Rel(dir, f)
+			if err != nil || !slices.Contains(files, rel) {
+				mine = true
+			} else if mine {
+				packs = true
+			}
+		}
+		if packs && !slices.Contains(out, `\`+name) {
+			out = append(out, `\`+name)
+		}
+	}
 	return out
 }
 
