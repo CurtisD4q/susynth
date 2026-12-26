@@ -258,3 +258,27 @@ func TestASetIsNotPutBesideWhatIsLeftOfAnother(t *testing.T) {
 		}
 	}
 }
+
+// A set's file that cannot be read is said to be so: it is not taken for
+// another set of that name, with every number tried after it.
+func TestASetThatCannotBeReadIsSaid(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "s"+Ext)
+	if _, err := Write(file, Song{Name: "s", Text: "a: sin 440"}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sets := t.TempDir()
+	if err := os.Mkdir(filepath.Join(sets, "s.glicol"), 0o755); err != nil { // nothing reads a folder as a file
+		t.Fatal(err)
+	}
+	u, err := p.Unpack(sets, t.TempDir())
+	if err == nil || strings.Contains(err.Error(), "too many") || u.Renamed {
+		t.Errorf("%+v %v", u, err)
+	}
+	if in, _ := os.ReadDir(sets); len(in) != 1 {
+		t.Errorf("written beside it: %v", in)
+	}
+}
