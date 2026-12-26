@@ -231,6 +231,7 @@ type App struct {
 	setlist      []string
 	live         int       // set list index currently live, -1 = none
 	discardUntil time.Time // a second go-live inside this window discards unsaved edits
+	saveOver     string    // the file ^S has asked about writing over, and has not yet
 
 	recFile string
 	quit    bool
@@ -949,6 +950,7 @@ func (a *App) ctrlKey(r rune) {
 		} else if a.setFile == "" && a.toMake != "" {
 			initial = shortPath(a.toMake)
 		}
+		a.saveOver = ""
 		a.startPrompt("save", "save set as (name or path): ", initial)
 	case 'o':
 		if !a.mayReplaceEditor() {
@@ -1403,6 +1405,9 @@ func (a *App) saveSet(name string) {
 			err = fmt.Errorf("there is no folder %s", shortPath(filepath.Dir(p)))
 		}
 	}
+	if err == nil && own == "" && !a.mayWriteOver(name, p) {
+		return
+	}
 	if err == nil && a.changedUnseen(p) {
 		return // asked first; ^S after it saves
 	}
@@ -1430,6 +1435,31 @@ func (a *App) saveSet(name string) {
 	if a.saveState(p) {
 		a.say("saved "+shortPath(p)+" and its state ("+filepath.Base(songstate.Path(p))+")"+a.theirsSaid()+a.unkeptSaid()+movedSaid(moved), false)
 	}
+}
+
+// mayWriteOver checks before a set is saved as typed, in the file p, where
+// another set has that file: a pop-up off the Play page, and on it a second
+// Enter at the same question.
+func (a *App) mayWriteOver(typed, p string) bool {
+	was := a.saveOver
+	a.saveOver = ""
+	there, err := os.Stat(p)
+	if err != nil || !there.Mode().IsRegular() {
+		return true
+	}
+	if own, err := os.Stat(a.setFile); err == nil && os.SameFile(own, there) {
+		return true // the open set's, by another path
+	}
+	name := chosen.SetName(p)
+	if a.page != pagePlay && a.inMint {
+		return mint.Confirm("There is a set called "+name+". Write over it?", "It is another set than the one that is open: its code and its state are lost.")
+	}
+	if was == p {
+		return true
+	}
+	a.saveOver = p
+	a.startPrompt("save", name+" is another set. Enter again writes over it, Esc does not: ", typed)
+	return false
 }
 
 // movedSaid names the files of another set that chosen.MakeRoom moved.

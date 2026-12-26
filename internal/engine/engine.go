@@ -197,7 +197,9 @@ type Engine struct {
 	dropLoad           float64       // the share of real time rendering took as it happened
 	tickWork, tickMade time.Duration // render time since Run last looked, and the sound it made
 	tickWait           time.Duration // and how long it waited for the lock
-	tickStop           time.Duration // the longest it was off the processor within a block
+	tickStop           time.Duration // the longest it was off the processor within a block, for want of something else
+	tickQueue          time.Duration // how long it stood ready within its blocks while others had the processor
+	waited             rt.Queue      // which is read from this
 
 	glanced glance // what the screen was last given (glance.go)
 
@@ -735,13 +737,26 @@ func (e *Engine) renderInto(mix []float32) []float32 {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	began, cpu := time.Now(), rt.ThreadCPU()
+	var queued time.Duration
+	told := false
+	if e.live {
+		queued, told = e.waited.Waited()
+	}
 	n := len(mix) / 2
 	defer func() {
 		took := time.Since(began)
 		e.noteRender(n, began.Sub(asked), took)
 		if c := rt.ThreadCPU(); cpu > 0 && c > 0 {
-			e.stat.stallMax = max(e.stat.stallMax, took-(c-cpu))
-			e.tickStop = max(e.tickStop, took-(c-cpu))
+			off := took - (c - cpu)
+			e.stat.stallMax = max(e.stat.stallMax, off)
+			if told {
+				if q, ok := e.waited.Waited(); ok {
+					q = max(0, min(q-queued, off))
+					e.tickQueue += q
+					off -= q
+				}
+			}
+			e.tickStop = max(e.tickStop, off)
 		}
 	}()
 	clear(mix)
@@ -1397,6 +1412,7 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 		dropRT()
 		e.mu.Lock()
 		e.rtNow, e.live = false, false // an offline render after this is neither
+		e.waited.Close()
 		e.mu.Unlock()
 	}()
 	e.mu.Lock()
@@ -1446,8 +1462,9 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 			due = done
 		}
 		m.held, looked = max(0, now.Sub(due)), now
+		m.work, m.held = m.work-e.tickQueue, m.held+e.tickQueue
 		m.stopped(e.tickStop, ahead)
-		e.tickWork, e.tickMade, e.tickWait, e.tickStop = 0, 0, 0, 0
+		e.tickWork, e.tickMade, e.tickWait, e.tickStop, e.tickQueue = 0, 0, 0, 0, 0
 		did.add(m)
 		if fell := written > 0 && written < taken; (fell || ranDry) && e.playing { // a gap while nothing plays can't be heard
 			e.underruns++

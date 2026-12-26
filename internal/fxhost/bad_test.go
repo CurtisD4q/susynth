@@ -76,6 +76,10 @@ func TestAnEffectThatGoesWrongInsideABlock(t *testing.T) {
 	if n := l.count("the bad effects: bad_none is one of its effects and it did not make it"); n != 1 {
 		t.Errorf("bad_none, asked for twice, is said %d times: %q", n, l.lines)
 	}
+	// the helper's own words come by another way than its answers
+	for end := time.Now().Add(20 * time.Second); l.count("no room for bad_none") == 0 && time.Now().Before(end); {
+		time.Sleep(5 * time.Millisecond)
+	}
 	if n := l.count("the bad effects: no room for bad_none, [31m now"); n != 1 {
 		t.Errorf("why bad_none was not made is said %d times, not once: %q", n, l.lines)
 	}

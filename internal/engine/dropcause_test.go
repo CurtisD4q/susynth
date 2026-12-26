@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"runtime"
 	"testing"
 	"time"
 
@@ -29,6 +30,13 @@ func TestDropCauses(t *testing.T) {
 		{"still catching up with what the system took", true, moment{work: 550 * ms, made: 1100 * ms}, true, DropWaited, DropWaited},
 		{"still catching up with a moment of its own", true, moment{work: 550 * ms, made: 1100 * ms}, true, DropBusy, DropBusy},
 		{"held up before, and too big now", true, moment{work: 240 * ms, made: 100 * ms}, true, DropWaited, DropBusy},
+		{"others had the processor for part of each block", true, moment{work: 60 * ms, made: 100 * ms, held: 45 * ms}, false, DropNone, DropWaitedNoRT},
+		{"the same, once a set that was too big is taken out", true, moment{work: 60 * ms, made: 100 * ms, held: 45 * ms}, true, DropBusy, DropWaited},
+		{"they had it a little, while it catches up with its own", true, moment{work: 60 * ms, made: 100 * ms, held: 20 * ms}, true, DropBusy, DropBusy},
+		{"too big, and others had the processor too", true, moment{work: 110 * ms, made: 100 * ms, held: 90 * ms}, false, DropNone, DropBusy},
+		{"far too big, and others had it for longer still", true, moment{work: 240 * ms, made: 100 * ms, held: 600 * ms}, false, DropNone, DropBusy},
+		{"held up, and slow to start again", true, moment{work: 12 * ms, made: 10 * ms, held: 600 * ms}, false, DropNone, DropWaitedNoRT},
+		{"others kept the output waiting", false, moment{work: 20 * ms, made: 30 * ms, held: 50 * ms}, false, DropNone, DropWaitedNoRT},
 		{"it waited for its own lock", true, moment{work: ms, made: 10 * ms, wait: 130 * ms}, true, DropNone, DropBusy},
 	} {
 		if got := dropCauseOf(c.fell, c.m, 60*ms, c.rt, c.last); got != c.want {
@@ -75,8 +83,9 @@ func TestAStopWithinABlockIsTheSystems(t *testing.T) {
 	}
 }
 
-// slowFeed takes share of the time its sound lasts to make it, from
-// frame after on: before that, next to none.
+// slowFeed takes share of the time its sound lasts to make it, of the
+// processor's time where that is measured, from frame after on: before that,
+// next to none.
 type slowFeed struct {
 	share float64
 	after int64
@@ -89,7 +98,14 @@ func (f *slowFeed) Chains(at int64, n int) ([]string, [][]float32) {
 		f.stop = 0
 	}
 	if at >= f.after {
-		for t := time.Now(); time.Since(t).Seconds() < f.share*float64(n)/SampleRate; {
+		took := func() func() time.Duration {
+			if cpu := rt.ThreadCPU(); cpu > 0 {
+				return func() time.Duration { return rt.ThreadCPU() - cpu }
+			}
+			t := time.Now()
+			return func() time.Duration { return time.Since(t) }
+		}()
+		for took().Seconds() < f.share*float64(n)/SampleRate {
 		}
 	}
 	return nil, nil
@@ -102,9 +118,17 @@ func TestTooBigASetIsSaidToBe(t *testing.T) {
 	e := New()
 	e.SetChains(&slowFeed{share: 2.4, after: SampleRate})
 	e.Play()
-	ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
-	e.Run(ctx, func([]float32) error { return nil }, 0)
+	runtime.LockOSThread() // its processor time is asked for
+	defer runtime.UnlockOSThread()
+	enough := time.Now().Add(2500 * time.Millisecond)
+	e.Run(ctx, func([]float32) error {
+		if time.Now().After(enough) && e.Snapshot().Underruns >= 2 { // later on a busy machine
+			cancel()
+		}
+		return nil
+	}, 0)
 	v, s := e.Snapshot(), e.Stats()
 	if v.Underruns < 2 {
 		t.Fatalf("%d dropouts: the test shows nothing", v.Underruns)
@@ -121,6 +145,8 @@ func TestTooBigASetIsSaidToBe(t *testing.T) {
 // one: that is not the set's doing, nor are the dropouts while it catches
 // up.
 func TestHeldUpIsNotTheSet(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	for _, within := range []bool{false, true} {
 		if within && rt.ThreadCPU() == 0 {
 			continue // not measured on this system
