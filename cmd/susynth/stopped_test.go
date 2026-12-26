@@ -13,10 +13,11 @@ import (
 	"github.com/CurtisD4q/susynth/internal/engine"
 )
 
-// A render that is stopped, with Ctrl+C or by kill, takes away what it had
+// A render that is stopped, with Ctrl+C, by kill or by its terminal being
+// closed, takes away what it had
 // written, and a file that was there stays.
 func TestAStoppedRenderLeavesNothing(t *testing.T) {
-	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
+	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
 		dir := t.TempDir()
 		out := filepath.Join(dir, "song.wav")
 		if err := os.WriteFile(out, []byte("the one before"), 0o644); err != nil {

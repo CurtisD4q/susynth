@@ -6,14 +6,17 @@ package export
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"math/rand/v2"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/flacenc"
@@ -182,8 +185,22 @@ func (w *whole) Discard() {
 	if w.bad == nil {
 		w.bad = errors.New("not kept")
 	}
+	if d, ok := w.format.(interface{ discard() }); ok {
+		d.discard() // nothing is made of what is thrown away
+		if w.part != "" {
+			os.Remove(w.part)
+		}
+		return
+	}
 	w.Close()
 }
+
+// ErrStopped ends a render that was stopped with Ctrl+C, by kill, or by
+// its terminal being closed.
+var ErrStopped = errors.New("stopped: nothing is written")
+
+// Stops are the signals that stop a render.
+var Stops = []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP}
 
 // flacWriter writes 24-bit FLAC: the samples a WAV of the same sound has.
 type flacWriter struct {
@@ -306,13 +323,26 @@ func newMP3(path string, tags Tags) (format, error) {
 
 func (w *mp3Writer) Write(s []float32) error { return w.wav.Write(s) }
 
+// discard takes the WAV away, and makes no MP3 of it.
+func (w *mp3Writer) discard() {
+	w.wav.Close()
+	os.Remove(w.tmp)
+}
+
 func (w *mp3Writer) Close() error {
 	defer os.Remove(w.tmp)
 	if err := w.wav.Close(); err != nil {
 		return err
 	}
-	if said, err := exec.Command(w.tool, w.args...).CombinedOutput(); err != nil {
+	// a long song takes the tool seconds: stopped then, it is ended, and
+	// neither file is left
+	ctx, done := signal.NotifyContext(context.Background(), Stops...)
+	defer done()
+	if said, err := exec.CommandContext(ctx, w.tool, w.args...).CombinedOutput(); err != nil {
 		os.Remove(w.out)
+		if ctx.Err() != nil {
+			return ErrStopped
+		}
 		why := strings.TrimSpace(string(said))
 		if i := strings.IndexByte(why, '\n'); i >= 0 {
 			why = why[:i]
