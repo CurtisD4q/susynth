@@ -492,11 +492,8 @@ func check(args []string) int {
 	var sets []string
 	for _, a := range args {
 		if st, err := os.Stat(a); err == nil && st.IsDir() {
-			there, _ := os.ReadDir(a) // in the order of their names
-			for _, e := range there {
-				if chosen.IsSet(e.Name()) {
-					sets = append(sets, filepath.Join(a, e.Name()))
-				}
+			for _, name := range chosen.SetsIn(a) {
+				sets = append(sets, filepath.Join(a, name))
 			}
 			continue
 		}
@@ -732,11 +729,13 @@ func render(args []string) int {
 	given := false
 	fs.Visit(func(f *flag.Flag) { given = given || f.Name == "seconds" })
 	if !given && !*raw { // a song is rendered whole, with room for what rings on
-		bpm, ok := tempoOf(code)
+		// its JavaScript may write its sections, or say its tempo
+		played, _, _ := live.WithJS(chosen.Runner(), code)
+		bpm, ok := tempoOf(played)
 		if !ok {
 			bpm = 120
 		}
-		if song := songOf(code).Song.Seconds(bpm); song > 0 {
+		if song := songOf(played).Song.Seconds(bpm); song > 0 {
 			*secs = min(math.Ceil(song)+4, 3600)
 		}
 	}

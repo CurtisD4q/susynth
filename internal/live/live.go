@@ -1514,6 +1514,15 @@ func (s *Seq) usePlugs(code string) {
 	}
 	m := map[string]engine.ChainPlug{}
 	files := sfzFiles{seq: s}
+	// sing now the notes the seqs of the voices name, so their first playing is
+	// heard. The language is asked which they are, a chain at a time, and
+	// neither the keys nor the set wait for it
+	var warm []func()
+	defer func() {
+		for _, sing := range warm {
+			go sing()
+		}
+	}()
 	for _, u := range uses {
 		if _, rep := repeats[songmodel.RepeatKey{Line: u.Line, Name: u.Part}]; rep {
 			continue // the plug-in is another line's: said with the mistakes
@@ -1538,8 +1547,10 @@ func (s *Seq) usePlugs(code string) {
 		}
 		if u.SFZ {
 			name := u.Name
-			if words := s.in.Sings(code, u.Part); u.Voice && len(words) > 0 {
-				name = synth.VoiceWords(name, words)
+			if u.Voice {
+				if words := s.in.Sings(code, u.Part); len(words) > 0 {
+					name = synth.VoiceWords(name, words)
+				}
 			}
 			var z *synth.SFZ
 			var err error
@@ -1555,8 +1566,8 @@ func (s *Seq) usePlugs(code string) {
 				s.note(Note{Kind: "log", Warn: true, Line: u.Line, Text: err.Error() + "; Glicol's own sound plays"})
 				continue
 			}
-			if u.Voice || u.Tone { // sing now the notes its seq names, so their first playing is heard
-				go z.Warm(s.in.Pitches(code, u.Part))
+			if u.Voice || u.Tone {
+				warm = append(warm, func() { z.Warm(s.in.Pitches(code, u.Part)) })
 			}
 			cp := m[s.in.trackName(u.Part)]
 			cp.SFZ, cp.Instrument = z, ""
