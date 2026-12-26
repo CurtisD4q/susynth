@@ -62,7 +62,7 @@ func TestASilentTailInTheHelperCostsNoMoreThanSound(t *testing.T) {
 		defer fxhost.Free(f)
 		in, out := make([]float32, 960), make([]float32, 960)
 		in[0] = 1
-		var took time.Duration
+		var took []time.Duration
 		for i := 0; i < 2600; i++ {
 			if noisy {
 				for j := range in {
@@ -72,14 +72,17 @@ func TestASilentTailInTheHelperCostsNoMoreThanSound(t *testing.T) {
 			began := time.Now()
 			f.Process(out, in)
 			if i >= 2400 { // the last two seconds of 26
-				took += time.Since(began)
+				took = append(took, time.Since(began))
 			}
 			in[0] = 0
 		}
-		return took
+		// a quarter of the blocks took no longer than this: on a busy
+		// machine a few that waited their turn are most of the sum
+		slices.Sort(took)
+		return took[len(took)/4]
 	}
 	if loud, quiet := cost(true), cost(false); quiet > 3*loud {
-		t.Errorf("a silent tail took %v, the same with sound %v", quiet, loud)
+		t.Errorf("a silent tail took %v a block, the same with sound %v", quiet, loud)
 	}
 }
 
