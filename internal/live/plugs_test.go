@@ -92,3 +92,35 @@ func TestChainsAskForTheirPlugins(t *testing.T) {
 		t.Error("the plug-in's sound is heard")
 	}
 }
+
+// failedHost is a host in which every plug-in asked for has failed.
+type failedHost struct {
+	wantHost
+	again []string
+}
+
+func (h *failedHost) Status(string) plugin.Status { return plugin.Failed }
+func (h *failedHost) Restart(name string)         { h.again = append(h.again, name) }
+
+// An effect that is not there is looked for again, and so said again, when
+// its line is taken out and written once more, and not at every run.
+func TestAMissingEffectIsLookedForAgain(t *testing.T) {
+	host := &failedHost{}
+	eng := engine.New()
+	eng.SetPlugins(host)
+	s := New(eng, testCache)
+	defer s.Close()
+	<-s.Ready()
+	const chain = "bass: seq 40 >> sawsynth 0.01 0.1 >> mul 0.3\n"
+	with := chain + "// bass through chorus"
+	for _, step := range []struct {
+		code string
+		want int
+	}{{with, 1}, {with, 1}, {chain, 1}, {chain, 1}, {with, 2}, {with, 2}} {
+		s.Run(step.code, 0)
+		play(s, 0.1)
+		if len(host.again) != step.want {
+			t.Fatalf("looked for afresh %v, want %d times", host.again, step.want)
+		}
+	}
+}

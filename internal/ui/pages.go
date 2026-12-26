@@ -465,6 +465,9 @@ func (a *App) pageKey(k key) {
 		a.ps.sel = moveSel(a.ps.sel, len(a.ps.sets), k)
 		switch {
 		case k.kind == kEnter && a.ps.sel < len(a.ps.sets):
+			if !a.mayReplaceEditor() {
+				return
+			}
 			a.loadSet(a.ps.sets[a.ps.sel].name)
 			if !a.statusErr {
 				a.gotoPage(pagePlay)

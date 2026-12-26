@@ -26,6 +26,18 @@ versions as well.
 - **Sounds load with less memory.** A long sound, or one at a high rate or of many channels,
   took several times the memory it needed while it loaded. Some that were refused for that
   now load.
+- **A long sound no longer holds the keys up.** It is read while what plays plays on, and the set
+  starts when it is there. Sounds too long to play together are refused in words.
+- **Opening another set asks before it drops unsaved changes.** `^O` and Enter on the Sets page
+  did not ask, and the changes were lost.
+- **Dropouts are no longer counted for ever.** After a set had been too big for a moment, the count
+  went on rising for as long as susynth was open, though the sound was whole.
+- **An effect plug-in started afresh works again** (`x` on the Plug-ins page). It was refused as
+  an instrument.
+- **A set is saved where it came from.** A set opened from a folder of its own, or a file with no
+  `.glicol` ending, could be saved over a set of the same name in the sets folder.
+- **An effect that is not there is said again** when you write its line again, and is found if you
+  have added it since.
 - **An effect that could not be made says why**, with the Sonic Pi module 0.1.1. The effects of
   a set may hold 1 GB of memory together, and the songs tried hold 20 MB or less. What does not
   fit is left out, and the rest plays on.

@@ -626,6 +626,16 @@ func TestEffectPlugin(t *testing.T) {
 	if s.Process("test synth", buf, nil) {
 		t.Error("an instrument processed sound as an effect")
 	}
+
+	// started afresh, it is an effect still
+	s.Restart("Test Gain")
+	if st := s.Status("test gain"); st != plugin.Ready {
+		t.Errorf("started afresh it is %v: %v", st, said())
+	}
+	buf = make([]float32, 2*480)
+	if !s.Process("test gain", buf, nil) {
+		t.Error("started afresh, no sound goes through it")
+	}
 }
 
 // A preset that takes a while to load does not silence the plug-in: it
