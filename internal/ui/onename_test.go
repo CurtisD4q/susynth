@@ -225,3 +225,50 @@ func TestASetIsSavedWhereItCameFrom(t *testing.T) {
 		edit()
 	}
 }
+
+// A set saved before a language was added whose ending its name has keeps
+// its mix and its sound file, and says which files they are (#228). A set
+// saved as that name later has its own, and leaves it those.
+func TestASetKeepsItsStateWhenALanguageIsAdded(t *testing.T) {
+	a := knockApp(t)
+	put := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(in(name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const glicol = "// bpm 120\nbass: saw 55 >> mul 0.3\n"
+	put("beat.knock.glicol", glicol)
+	put("beat.knock.state", `{"version":1,"mix":{"master":{"amp":0.4}}}`)
+	put("beat.knock.sound", "mix master drive 0.1\n")
+
+	for _, open := range []func(){func() { a.loadSet("beat.knock") }, func() { a.openStateFile(in("beat.knock.state")) }} {
+		a.eng.SetMixer(engine.MixerSet{"amp": 1})
+		open()
+		if a.setName != "beat.knock.glicol" || a.statusErr || !strings.Contains(a.status, "its state (beat.knock.state and beat.knock.sound, from before its name changed)") {
+			t.Fatalf("%s opened, and it says %s", a.setName, a.status)
+		}
+		if v := a.eng.Mixer().Amp; v != 0.4 {
+			t.Errorf("the level is %v, want the state's 0.4", v)
+		}
+	}
+	askAndEnter(t, a, ctrlS) // it is written where it is
+	if !strings.Contains(a.status, "(beat.knock.state)") || has("beat.knock.glicol.state") != "" {
+		t.Errorf("saved, and it says %s", a.status)
+	}
+
+	was := has("beat.knock.state")
+	put("other.knock", knocktest.Set)
+	a.loadSet("other.knock")
+	a.saveSet("beat.knock")
+	if a.statusErr || !strings.Contains(a.status, "its files are now beat.knock.glicol.state and beat.knock.glicol.sound") {
+		t.Errorf("a knock set saved as beat.knock, and it says %s", a.status)
+	}
+	if has("beat.knock.glicol.state") != was || has("beat.knock.glicol.sound") == "" || has("beat.knock.sound") != "" || has("beat.knock.state") == was {
+		t.Error("the new set has the old one's files")
+	}
+	a.loadSet("beat.knock.glicol")
+	if a.statusErr || strings.Contains(a.status, "before its name") || !strings.Contains(a.status, "with its state") {
+		t.Errorf("opened again, and it says %s", a.status)
+	}
+}

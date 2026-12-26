@@ -400,7 +400,7 @@ func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 	// where the set would be
 	free := func() bool {
 		for ext, data := range map[string][]byte{".state": state, ".sound": sound} {
-			if _, err := has(chosen.Stem(u.SetPath)+ext, data); err != nil {
+			if _, err := has(chosen.Beside(u.SetPath, ext), data); err != nil {
 				return false
 			}
 		}
@@ -446,13 +446,16 @@ func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 	slices.Sort(u.Added)
 	slices.Sort(u.Had)
 	slices.Sort(u.Kept)
+	if _, err := chosen.MakeRoom(u.SetPath); err != nil {
+		return u, err
+	}
 	if err := safefile.Write(u.SetPath, text, 0o644); err != nil {
 		return u, err
 	}
 	// a state or a sound file that is there is the person's own, saved
 	// since: it stays
 	beside := func(ext, what string, data []byte) (put bool, err error) {
-		file := chosen.Stem(u.SetPath) + ext
+		file := chosen.Beside(u.SetPath, ext)
 		switch had, err := has(file, data); {
 		case errors.Is(err, errOther):
 			u.Own = append(u.Own, what)
