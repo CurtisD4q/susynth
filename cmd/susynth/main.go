@@ -729,11 +729,13 @@ func render(args []string) int {
 	given := false
 	fs.Visit(func(f *flag.Flag) { given = given || f.Name == "seconds" })
 	if !given && !*raw { // a song is rendered whole, with room for what rings on
-		bpm, ok := tempoOf(code)
+		// its JavaScript may write its sections, or say its tempo
+		played, _, _ := live.WithJS(chosen.Runner(), code)
+		bpm, ok := tempoOf(played)
 		if !ok {
 			bpm = 120
 		}
-		if song := songOf(code).Song.Seconds(bpm); song > 0 {
+		if song := songOf(played).Song.Seconds(bpm); song > 0 {
 			*secs = min(math.Ceil(song)+4, 3600)
 		}
 	}
