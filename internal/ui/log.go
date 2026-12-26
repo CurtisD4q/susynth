@@ -72,12 +72,12 @@ func (a *App) pendingLabel() string {
 	switch a.awaiting {
 	case "mute":
 		if a.awaitBuf != "" {
-			return "mute " + a.awaitBuf + "…"
+			return "mute " + a.awaitBuf + "… (Enter: that one)"
 		}
 		return "mute…"
 	case "solo":
 		if a.awaitBuf != "" {
-			return "solo " + a.awaitBuf + "…"
+			return "solo " + a.awaitBuf + "… (Enter: that one)"
 		}
 		return "solo…"
 	case "view":
@@ -88,7 +88,7 @@ func (a *App) pendingLabel() string {
 		return "MIDI device…"
 	case "stop":
 		if a.awaitBuf != "" {
-			return "stop " + a.awaitBuf + "…"
+			return "stop " + a.awaitBuf + "… (Enter: that one)"
 		}
 		return "stop…"
 	}

@@ -1920,7 +1920,7 @@ func (s *Session) Restart(name string) {
 		}
 		p.mem.Close()
 	}()
-	s.Want(p.name)
+	s.want(p.name, p.fx)
 	if preset != "" {
 		s.Preset(p.name, preset)
 	}
