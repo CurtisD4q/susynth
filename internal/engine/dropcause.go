@@ -25,13 +25,14 @@ const (
 // moment is one look of Run's at how far it has got: what it did since
 // the look before.
 type moment struct {
-	work time.Duration // how long it rendered
+	work time.Duration // how long it rendered, less what others had of that
 	made time.Duration // how much sound that made
 	wait time.Duration // how long it waited for susynth's own lock
 	// held is how long it was held up: the time that went by past the
 	// moment it was to look, or past the end of its work where that was
-	// later. A set that is too big looks late because it was rendering,
-	// and that is not being held up; nor is the wait for the lock.
+	// later, and the time within it that other programs had the processor.
+	// A set that is too big looks late because it was rendering, and that
+	// is not being held up; nor is the wait for the lock.
 	held time.Duration
 }
 
@@ -52,15 +53,22 @@ func (m *moment) stopped(off, ahead time.Duration) {
 // ahead it renders, last the cause of the dropout the look before found, if
 // it found one.
 func dropCauseOf(fellBehind bool, m moment, ahead time.Duration, realtime bool, last DropCause) DropCause {
+	waited := DropWaitedNoRT
+	if realtime {
+		waited = DropWaited
+	}
+	own := m.work + m.wait
 	switch {
 	case !fellBehind && m.work > ahead/2:
 		return DropBusy // the render kept the output waiting
+	case !fellBehind && m.work+m.held > ahead/2:
+		return waited // so did what held it up
 	case !fellBehind:
 		return DropOutput
-	case m.held > m.work+m.wait && realtime:
-		return DropWaited
-	case m.held > m.work+m.wait:
-		return DropWaitedNoRT
+	case m.work-m.made > ahead/2:
+		return DropBusy // whatever else held it up, this is enough by itself
+	case m.held > own, own < m.made && own+m.held > m.made:
+		return waited // the second: by itself it would have kept up
 	case m.work < m.made && last != DropNone:
 		// it makes sound faster than it is heard, and has not caught up
 		// yet with what it lost before
