@@ -313,7 +313,7 @@ func (a *App) keepPreset(plug string) {
 		return
 	}
 	a.plugs.Preset(plug, p.Name)
-	a.plugTouched, a.dirty = true, true
+	a.touchPlug(plug)
 	where := "by its name"
 	if lib != "" {
 		where = "its file is in the library"

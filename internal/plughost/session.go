@@ -44,6 +44,9 @@ type SessionConfig struct {
 	// Effects, optional, gives the names of the effects that are no
 	// plug-ins: a name no plug-in has may be a slip for one of them.
 	Effects func() []string
+	// Held, optional, says that a plug-in the code no longer names is wanted
+	// all the same, and is not to be let go (Use). It must answer at once.
+	Held func(name string) bool
 	// NoShm passes audio as text lines even where memory can be shared.
 	NoShm bool
 }
@@ -57,6 +60,8 @@ type Session struct {
 	mu    sync.Mutex
 	plugs map[string]*plug
 	order []*plug
+	gone  []*plug // those of order the code no longer names, the one that went first at the front (Use)
+	made  int64   // how many plugs there have been
 	found []plugin.Info
 	seen  bool // found has been filled
 	said  map[string]bool
@@ -71,9 +76,10 @@ type Session struct {
 }
 
 type plug struct {
-	s    *Session
-	name string
-	life *plugin.Lifecycle
+	s      *Session
+	name   string
+	serial int64 // which of all there have been (Serial)
+	life   *plugin.Lifecycle
 
 	// lock is held by whoever is talking to the helper: one question, then
 	// its answer.
@@ -230,14 +236,20 @@ func (s *Session) want(name string, fx bool) {
 	}
 	p := &plug{s: s, fx: fx, name: strings.TrimSpace(name), life: plugin.NewLifecycle(), lock: make(chan struct{}, 1), ticked: make(chan struct{}, 1),
 		lines: newLineQueue(), sets: map[uint32]float64{}, keys: map[int]bool{}}
+	s.made++
+	p.serial = s.made
 	s.plugs[key(name)] = p
 	s.order = append(s.order, p)
 	s.mu.Unlock()
-	if s.cfg.Wait {
+	load := func() {
 		p.load()
+		s.letGo() // the code may have done with it, or with others, while it loaded
+	}
+	if s.cfg.Wait {
+		load()
 		return
 	}
-	go p.load()
+	go load()
 }
 
 // Status is plugin.Host's.
@@ -579,11 +591,8 @@ func (s *Session) Save() map[string]Saved {
 // Keep takes the sounds saved with a set: each is given to its plug-in when
 // it loads, or now if it is playing already.
 func (s *Session) Keep(saved map[string]Saved) {
+	s.Kept(saved)
 	s.mu.Lock()
-	s.kept = map[string]Saved{}
-	for name, v := range saved {
-		s.kept[key(name)] = v
-	}
 	order := append([]*plug(nil), s.order...)
 	kept := s.kept
 	s.mu.Unlock()
@@ -1620,6 +1629,9 @@ func (s *Session) Process(name string, buf, side []float32) bool {
 		<-p.lock
 		p.made()
 	}()
+	if !p.life.State().Sounding() {
+		return false // it was let go meanwhile
+	}
 	if p.mem == nil { // sound reaches an effect through shared memory only
 		s.once("fxmem:"+key(p.name), "plug-in %s: effects need shared memory, which this system did not give; the sound goes by unchanged", p.info.Name)
 		return false
@@ -1793,7 +1805,7 @@ func (s *Session) Out(name string) []float32 {
 func (s *Session) Close() {
 	s.mu.Lock()
 	ps := s.order
-	s.plugs, s.order, s.shut = map[string]*plug{}, nil, true
+	s.plugs, s.order, s.gone, s.shut = map[string]*plug{}, nil, nil, true
 	s.mu.Unlock()
 	for _, p := range ps {
 		select {

@@ -177,15 +177,17 @@ type App struct {
 	laterMsgs   chan laterMsg
 	uiDo        chan func() // what another thread asks of the pages, done between frames (vdevice_osc.go)
 	marks       map[int]bool
-	plugs       plugSession                // plug-ins, when they can run here
-	plugWhy     string                     // why they cannot, otherwise
-	plugTouched bool                       // a plug-in's sound was changed by hand since the set was opened
-	plugFavs    map[string]map[string]bool // each plug-in's favourite controls, kept with the set
-	asking      *plugAsk                   // the control a value is being typed for
-	plugModels  map[string]*plugModelEntry // each plug-in's controls, laid out
-	plugGen     int                        // goes up when a layout must be made again
-	plugFold    map[string]map[string]bool // groups opened or closed by hand, by plug-in
-	plugOver    map[string]plugOverride    // what the person changed of a plug-in's layout
+	plugs       plugSession                     // plug-ins, when they can run here
+	plugWhy     string                          // why they cannot, otherwise
+	plugTouched bool                            // a plug-in's sound was changed by hand since the set was opened
+	plugByHand  map[string]bool                 // which were, by their names lowered (touchPlug)
+	plugHeld    atomic.Pointer[map[string]bool] // those not to be let go, for another goroutine to ask (holdPlugs)
+	plugFavs    map[string]map[string]bool      // each plug-in's favourite controls, kept with the set
+	asking      *plugAsk                        // the control a value is being typed for
+	plugModels  map[string]*plugModelEntry      // each plug-in's controls, laid out
+	plugGen     int                             // goes up when a layout must be made again
+	plugFold    map[string]map[string]bool      // groups opened or closed by hand, by plug-in
+	plugOver    map[string]plugOverride         // what the person changed of a plug-in's layout
 
 	log       []logLine // session log: errors, puts, cues, what you did
 	logOff    int       // lines above the newest; 0 keeps the latest in view

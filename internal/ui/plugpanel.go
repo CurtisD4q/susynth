@@ -378,7 +378,7 @@ func (a *App) setControl(plug string, c plugin.Param, v float64) {
 	was := a.controlValue(plug, c)
 	_, worded := a.plugs.Text(plug, c.ID, was) // it has words for its values
 	a.setPlug(plug, c.Name, v)
-	a.plugTouched, a.dirty = true, true
+	a.touchPlug(plug)
 	words := "is " + num(v)
 	if sh := a.plugModel(plug).shapes[c.ID]; len(sh.Options) > 0 {
 		words = "is " + sh.Options[sh.Nearest(v)].Label
@@ -803,7 +803,7 @@ func (a *App) plugPanelKey(k key) {
 		case isRune('p'):
 			if p, ok := a.selectedPreset(); ok {
 				a.plugs.Preset(name, p.Name)
-				a.plugTouched, a.dirty = true, true
+				a.touchPlug(name)
 				a.auditionPlug(name)
 			}
 		case isRune('i'), k.kind == kEnter:

@@ -1894,6 +1894,12 @@ sets all of them.
 A preset or a control is set when the code first names it or changes its value: running the
 code again keeps what you turned by hand since.
 
+A plug-in that the code no longer names is kept for a while, so that it goes on as it was when
+its line comes back. The last 8 that went are kept, and older ones are closed, which gives back
+their memory. One whose controls are open, or that you turned by hand since you saved the set,
+is not closed. One that was closed and comes back loads afresh, with the preset and controls
+the code gives it and what was saved with the set.
+
 A VST3 synth's presets include the sounds it keeps inside itself, such as Dexed's cartridge:
 `susynth plugins Dexed` lists them, and `// keys plays vst3:Dexed preset E.PIANO 1`
 picks one. When a plug-in comes as both CLAP and VST3 and its CLAP build lists none, name the
