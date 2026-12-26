@@ -21,6 +21,8 @@ is one of those.
   module's helper program, which makes its effects today, makes its synths' sound too.
 - It needs one thing of the sandbox that a reader does not have: memory that grows in place.
   Without it one step took 1.1 seconds. With it the worst of 24,000 took 12 ms.
+- What came from others, and what a module without an AGPL part would sound like, was added on
+  26 December: see *Licences*.
 - What it costs a person: a first start of about 15 seconds, once; about 260 MB of memory; and
   notes from a keyboard or another program heard up to a quarter of a second late if they go
   through the language.
@@ -254,18 +256,98 @@ Facts, as the files say them. None of this is advice.
 | CRuby | Ruby's licence or 2-clause BSD; parts with notices of their own | A, B, C: in the module's file |
 | ruby.wasm | MIT, with a `NOTICE` for LibYAML, zlib, wasi-libc, OpenSSL and wasi-vfs | A, B, C |
 | Binaryen, used to build the file | Apache 2.0; it is not in the file | A, B, C |
-| susynth-sonicpi's runtime and synths | Apache 2.0, as that repository says | A, B; C the runtime only |
+| susynth-sonicpi's runtime and synths | GPL 3.0 as a whole since 26 December 2026 (`269f15e`); Apache 2.0 before, as when this was first written. The parts that came from others have licences of their own: see below | A, B; C the runtime only |
 | the Sonic Pi module | GPL-3.0; its README gives the reason: its filters follow SuperCollider's, which is GPL-3.0 | A, B |
-| Sonic Pi | AGPL 3.0 or later as a whole, and its parts under licences of their own: most of the desktop app's code is under MIT. By its `LICENSE.md` as read on 25 December 2026. Which file the random tables come from was not looked up here | the random tables |
+| Sonic Pi | AGPL 3.0 or later as a whole, and its parts under licences of their own: most of the desktop app's code is under MIT. By its `LICENSE.md` as read on 25 December 2026. The random tables are its `etc/buffers/rand-stream*.wav`, which that page does not name | the random tables |
 | Sonic Pi's samples | CC0, as their README says | A, B, C |
 
-Three things follow for the owner to weigh:
+### What a language module would take from susynth-sonicpi
+
+By that repository's [`THIRD-PARTY.md`](https://github.com/CurtisD4q/susynth-sonicpi/blob/main/THIRD-PARTY.md),
+which says where each fact is from. What is said to follow Sonic Pi is mostly what the comments in
+the code say; the two were not compared line by line.
+
+| Part | Where | Licence | Needed for |
+| --- | --- | --- | --- |
+| the runtime, as written there | `runtime.rb`, `stdlib.rb` | GPL 3.0; Apache 2.0 up to `c876f82` | A, B, C |
+| the chord table and the scale table | in `runtime.rb` | Sam Aaron's short permission, "as long as this notice is included" | A, B, C |
+| how random numbers are read (`SPRng`), and `spread` | in `runtime.rb` | MIT, as Sonic Pi's page says of its `app/`; the files have the short permission too. `spread` was not in the list on 26 December | A, B, C |
+| **five tables of random numbers** | `randstream/*.s16`, 4.3 MB | **AGPL 3.0 or later.** This is the owner's choice, for want of a licence of their own | A, B, C |
+| Ruby, compiled | `ruby.wasm.gz` | as in the table above | A, B, C |
+| 206 samples | `sonicpi_samples` | CC0 | A, B, C |
+| 4 synths: `winwood_lead`, `bass_foundation`, `bass_highend`, `organ_tonewheel` | `native*.go` | GPL 3.0 | A, B |
+| 22 synths from Overtone's designs | `native*.go` | Eclipse Public License 2.0 or, as Sonic Pi's page now says, GPL 2.0 or later with the Classpath Exception | A, B |
+| 5 synths and the 16 `sc808_` drums | `native*.go`, `drums.go` | MIT. The drums' original has no formal licence text | A, B |
+| `tech_saws` | `native*.go` | either of the last two: Sonic Pi has it in both forms | A, B |
+| the piano's data | `pianodata.go`, `pianonoise.go` | measurements of the mda Piano, which is under MIT or GPL 2 or later | A, B |
+| the filters they share | the same files | they follow SuperCollider's: GPL 3.0 as a whole | A, B |
+| the other synths, how samples are played and stretched | `voices.go`, `tones.go` and the rest | GPL 3.0; Apache 2.0 up to `c876f82` | A, B |
+
+The effects are not in the list: the module has them already.
+
+### A module with no AGPL part
+
+**The five tables are the only part under the AGPL.** So a module without them has none.
+
+Every random number the language gives is read from one of these tables, at a place that the seed gives.
+That is why a song with `choose` in it plays the same melody each time, and the same on two
+computers. A module with other tables keeps that: it is the same each time, on each computer. What
+is lost is that **it is no longer the melody Sonic Pi plays.**
+
+**How much of a song that is** was tried on 26 December. Five other tables were made, of the same
+length and the same kinds: even numbers, noise of three colours, and Perlin noise. susynth-sonicpi
+at `c876f82` was built with them and without, and gave a minute of each of Sonic Pi's 34 examples:
+
+| What changed | Of the 34 | For example |
+| --- | --- | --- |
+| nothing | 9 | `bach`, `driving_pulse`, `reich_phase`. Seven of them use no random numbers |
+| only shades: level, pan, cutoff | 3 | `jungle`: 102 notes, the same |
+| the same rhythm, other notes | 10 | `tilburg_2`: 687 notes at the same times, 391 of them others. `acid`: 344 of 762 |
+| other notes at other times | 12 | `idm_breakbeat`, `ambient`, `haunted`, `ocean` |
+
+- **What sounds different:** `rand`, `rrand`, `rand_i`, `rrand_i`, `dice`, `one_in`, `choose`, `pick`
+  and `shuffle`, whatever they are used for: a melody, which sample, a pan, a cutoff, how long a
+  `sleep` is.
+- **What sounds the same:** everything else, `spread` and `tick` among it, and each synth and sample.
+- **`use_random_seed`** still picks one melody out of many. But a seed someone chose since they
+  liked what it gave in Sonic Pi gives something else.
+- **Sets made in susynth-sonicpi** would change in the same way. Of its own five examples, two stay
+  as they were.
+- **How random it sounds does not change**, since the kinds are the same.
+
+The choices:
+
+| | Same notes as Sonic Pi | An AGPL part | Work |
+| --- | --- | --- | --- |
+| 1. The tables, in the module | yes | yes, in the module's file | none |
+| 2. Tables of our own | no | no | small: a script that makes them, about 25 lines in the trial, and a test that holds them |
+| 3. Tables of our own, and Sonic Pi's as something a person adds | yes, once added | not in the module; in what is added | small, and one more thing to add |
+| 4. Tables of our own, and Sonic Pi's read from a Sonic Pi that is installed | yes, where there is one | no: nothing of it is given out | small. The reader has no files, so susynth would have to hand them over |
+
+With 2, 3 and 4 a new kind of fault is possible: two people with the same set hear different
+notes, and nothing says why. 3 and 4 would have to say which tables a set is played with.
+
+Facts that bear on 1, as the texts say them:
+
+- Sonic Pi's page puts it as a whole under AGPL 3.0 or later, and says that many of its parts are
+  under other licences. It names none for these files. As it stood on 28 November 2026 it gave no
+  licence for the whole.
+- The README beside the files says that a script made them once. The script is there, and makes four
+  of the five. It does not make the plain one, which `rand` and `choose` use.
+- The GPL 3.0 and the AGPL 3.0 each have a section 13 that speaks of joining work under the one with
+  work under the other. The AGPL's also speaks of people who use a changed program over a network.
+- `module.json` has one `license` for the whole module.
+
+Nobody was asked, and what any of this allows is not said here.
+
+### For the owner to weigh
 
 - The synths follow SuperCollider's formulas as the effects do, and say so in their comments
-  (`native.go`), yet susynth-sonicpi is Apache 2.0. The effects were moved to GPL-3.0 for that
-  reason. The same question is open for the synths.
+  (`native.go`). The repository they are in is now under GPL 3.0, as the Sonic Pi module is.
 - In A, GPL code runs only in the helper, a program of its own. In B it would run inside
   susynth's own process.
+- The runtime is GPL 3.0 now too, and it is needed in A, B and C. It would run in the sandbox, in a
+  file of the module's, and not in the helper.
 - `module.json` has one `license` for the whole module, where A would have files under
   different ones.
 
@@ -274,8 +356,10 @@ Three things follow for the owner to weigh:
 1. A, B or C; and if A, whether to stop first at C.
 2. Whether 260 MB and a 15-second first start are acceptable for this module.
 3. Whether a second copy, for trying changes, is worth 125 MB more.
-4. The synths' licence, before any of them moves.
+4. The synths' licence, before any of them moves. Where they are now is under GPL 3.0.
 5. Whether one module may be a language and bring effects, or whether Sonic Pi becomes two.
+6. Whose random numbers: Sonic Pi's tables, with an AGPL part in the module, or our own, with other
+   notes than Sonic Pi plays.
 
 ## The trial
 
