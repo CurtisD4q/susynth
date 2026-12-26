@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -59,8 +60,7 @@ func soak(args []string) int {
 		}
 	}()
 
-	seq.Run(code, 0)
-	if printNotes(in, seq.Notes()) > 0 {
+	if !runUntilItPlays(seq, in, code) {
 		return 1
 	}
 	if *screen {
@@ -178,6 +178,28 @@ func (p *player) stop(limit time.Duration) error {
 		return fmt.Errorf("the sound did not stop within %s of being asked to: it froze", limit)
 	}
 	return nil
+}
+
+// runUntilItPlays runs a set, and runs it again when what it waited for is
+// there: long sounds that are read, or another version of its engine. It
+// says what is said of the set, and reports whether that is no mistake.
+func runUntilItPlays(seq *live.Seq, in, code string) bool {
+	seq.Run(code, 0)
+	for until := time.Now().Add(2 * time.Minute); ; time.Sleep(20 * time.Millisecond) {
+		notes := seq.Notes()
+		if printNotes(in, notes) > 0 {
+			return false
+		}
+		has := func(kind string) bool {
+			return slices.ContainsFunc(notes, func(n live.Note) bool { return n.Kind == kind })
+		}
+		if has("ran") || has("ask") || time.Now().After(until) {
+			return true
+		}
+		if has("again") {
+			seq.Run(code, 0)
+		}
+	}
 }
 
 func soakReport(in, sinkName string, secs float64, st engine.Stats, gt live.Timing) {
