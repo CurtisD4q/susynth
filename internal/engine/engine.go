@@ -65,6 +65,8 @@ type Hit struct {
 	// FromChain marks a sample a chain's note plays (an SFZ instrument's):
 	// the note is on the roll and sent to the outputs already, as a chain's.
 	FromChain bool
+	// Move marks a change that a move of the set's makes, for DropMoves.
+	Move bool
 
 	voice *Voice // made ahead of time by Schedule, off the render thread (prepare.go)
 }
@@ -618,6 +620,14 @@ func (e *Engine) TrackName(id int) (string, bool) {
 		return "", false
 	}
 	return t.name, true
+}
+
+// DropMoves takes out the changes that a set's moves would make from sample
+// at on: the set they are of has gone, or has others now.
+func (e *Engine) DropMoves(at int64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.queue = slices.DeleteFunc(e.queue, func(h Hit) bool { return h.Move && h.At >= at })
 }
 
 // SilenceTrack drops a track's queued hits and fades notes it is already playing.

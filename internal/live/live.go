@@ -1031,7 +1031,7 @@ func (s *Seq) run(id int, code string) {
 	}
 	// recordings asked for start on the bar
 	s.startTakes(math.Ceil(startBeat/s.Eng.Bar()-0.05) * s.Eng.Bar())
-	if moves != "" && newMoves {
+	if newMoves {
 		at := s.Eng.Now() + startAhead
 		switch {
 		case !was && s.StartsIn() > 0:
@@ -1041,6 +1041,7 @@ func (s *Seq) run(id int, code string) {
 		case waits == OnBar:
 			at = s.Eng.NextBar(startAhead)
 		}
+		s.Eng.DropMoves(int64(math.Round(at * engine.SampleRate))) // those of the code before, or of the set before
 		s.playMoves(code, at)
 	}
 	last := 1
