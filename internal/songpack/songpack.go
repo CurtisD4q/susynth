@@ -408,8 +408,12 @@ func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 	}
 	for n := 2; ; n++ {
 		u.SetPath = filepath.Join(setsDir, file)
-		if same, err := has(u.SetPath, text); same || err == nil && free() {
+		same, err := has(u.SetPath, text)
+		if same || err == nil && free() {
 			break // the same set, unpacked before, or a name that is free
+		}
+		if err != nil && !errors.Is(err, errOther) {
+			return u, err // it cannot be read: no other name would do better
 		}
 		if n > 999 {
 			return u, fmt.Errorf("the sets folder has too many sets called %s", m.Set)

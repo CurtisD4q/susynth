@@ -227,7 +227,8 @@ func SoundKind(b []byte) (ext string, err error) {
 	default:
 		return "", fmt.Errorf("it is not a sound file that can be loaded (%s)", soundEndings())
 	}
-	if _, err := decodeSound("x"+ext, bytes.NewReader(b), PlayRate); err != nil {
+	// at its own rate: it is read to see that it is sound, and what is read is not kept
+	if _, err := decodeSound("x"+ext, bytes.NewReader(b), 0); err != nil {
 		return "", err
 	}
 	return ext, nil
