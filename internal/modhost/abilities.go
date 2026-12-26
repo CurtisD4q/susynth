@@ -34,7 +34,7 @@ const (
 var abilities = []string{
 	modwire.CanCheck, modwire.CanWrite, modwire.CanCatalog, modwire.CanShelf, modwire.CanFXNames, modwire.CanSite, modwire.CanVary,
 	modwire.CanSteps, modwire.CanNotes, modwire.CanTakes, modwire.CanParts, modwire.CanSolo, modwire.CanExample, modwire.CanStart, modwire.CanDrums, modwire.CanHelp,
-	modwire.CanConduct, modwire.CanExpand, modwire.CanTell, modwire.CanSets,
+	modwire.CanConduct, modwire.CanTurn, modwire.CanExpand, modwire.CanTell, modwire.CanSets,
 }
 
 // told are the answers kept. A reader gives the same answer to the same
@@ -389,6 +389,8 @@ func (r *Reader) Abilities() []any {
 			out = append(out, expander{r})
 		case modwire.CanTell:
 			out = append(out, teller{r})
+		case modwire.CanTurn:
+			out = append(out, turner{r})
 		case modwire.CanSets:
 			out = append(out, setWriter{r})
 		}

@@ -19,6 +19,7 @@ const (
 	AskReadiedSteps  = "readied-steps"  // Conductor.Steps
 	AskVariant       = "variant"        // Conductor.Variant
 	AskWithOld       = "with-old"       // Conductor.WithOld
+	AskTurned        = "turned"         // Turner.Turned
 	AskOldNames      = "old-names"      // Conductor.OldNames
 	AskOldPart       = "old-part"       // Conductor.OldPart
 	AskSplit         = "split"          // Conductor.Split
@@ -46,6 +47,7 @@ const (
 // The abilities they are asked under.
 const (
 	CanConduct = "conduct" // lang.Conductor
+	CanTurn    = "turn"    // lang.Turner
 	CanExpand  = "expand"  // lang.Expander
 	CanTell    = "tell"    // lang.SetTeller
 	CanSets    = "sets"    // lang.SetWriter
@@ -68,6 +70,7 @@ type Conduct struct {
 	Homed   bool          `json:"homed,omitempty"`   // split: there are homes (Names, Homes), if none
 	Homes   []int         `json:"homes,omitempty"`   // split
 	Old     string        `json:"old,omitempty"`     // with-old: the set going out
+	On      []float64     `json:"on,omitempty"`      // turned: for each of the question's Names, in beats
 	To      []string      `json:"to,omitempty"`      // rename-samples
 	Said    string        `json:"said,omitempty"`    // explain, failed: what the engine said
 	Version string        `json:"version,omitempty"` // failed
@@ -88,6 +91,7 @@ type Conducted struct {
 	Steps    []lang.PartSteps `json:"steps,omitempty"`
 	Parts    []string         `json:"parts,omitempty"` // split: each engine's code
 	Homes    []int            `json:"homes,omitempty"` // split
+	By       []float64        `json:"by,omitempty"`    // turned: for each of the answer's Names
 	Uses     []lang.SampleUse `json:"uses,omitempty"`
 	Expanded *lang.Expanded   `json:"expanded,omitempty"`
 	PartsOf  []lang.PartOf    `json:"parts_of,omitempty"` // from-plan, add-part
@@ -161,6 +165,11 @@ func conduct(r lang.Reader, ask Question, a *Answer) bool {
 			a.Conducted = out
 			return true
 		}
+	}
+	if t, ok := lang.As[lang.Turner](r); ok && ask.Ask == AskTurned {
+		a.Text, a.Names, out.By = t.Turned(readiedOf(q.Readied), ask.Code, ask.Names, q.On)
+		a.Conducted = out
+		return true
 	}
 	c, ok := lang.As[lang.Conductor](r)
 	if !ok {

@@ -1,7 +1,9 @@
 package runner
 
 import (
+	"maps"
 	"math/rand/v2"
+	"slices"
 
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
@@ -146,6 +148,27 @@ func (r conducted) Variant(set string, p Prepared, key int, bpm float64, voices 
 
 func (r conducted) WithOld(code, old string, oldBPM float64) string {
 	return r.c.Conductor.WithOld(code, old, oldBPM)
+}
+
+func (r conducted) Turned(p Prepared, code string, on map[string]float64) (string, map[string]float64) {
+	t, can := lang.As[lang.Turner](r.c.Reader)
+	if !can || len(on) == 0 {
+		return code, nil
+	}
+	parts := slices.Sorted(maps.Keys(on))
+	beats := make([]float64, len(parts))
+	for i, n := range parts {
+		beats[i] = on[n]
+	}
+	out, turned, by := t.Turned(readiedOf(p), code, parts, beats)
+	if len(turned) != len(by) {
+		return code, nil
+	}
+	moved := map[string]float64{}
+	for i, n := range turned {
+		moved[n] = by[i]
+	}
+	return out, moved
 }
 
 func (r conducted) OldNames(heard []string) map[string]string {

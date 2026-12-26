@@ -99,6 +99,11 @@ type feed struct {
 	tookStepsBPM float64
 	tookNext     bool // its steps are still nextSteps: not yet the ones lit
 	anchors      map[string]int64
+	// born is the frame each of the set's chains began on, those not heard
+	// by themselves too, of the chains of code that is taken in: chains
+	// are those of the code given last, nil once it is
+	born   map[string]int64
+	chains []string
 	// renamed are chains that play under new names until the code that
 	// names them so is taken in (renameSteps): the old name by the new
 	renamed map[string]string
@@ -337,6 +342,32 @@ func (f *feed) setCodeRenaming(code runner.Prepared, parts []string, samples []s
 	f.codeSteps, f.codeStepsBPM = steps, bpm
 	f.mu.Unlock()
 	f.resteps(true) // the tempo may have changed meanwhile
+}
+
+// setChains says which chains the set has whose code is given next.
+func (f *feed) setChains(names []string) {
+	f.mu.Lock()
+	f.chains = names
+	f.mu.Unlock()
+}
+
+// playedOn is how many beats each of the set's chains will have played by
+// sample of the engine's clock, at the tempo there is, from when Glicol
+// took it in: none for one that is not in yet.
+func (f *feed) playedOn(sample int64) map[string]float64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.clockAt == 0 || f.sentBPM <= 0 {
+		return nil
+	}
+	at, beat := sample-(f.clockAt-f.clock), 60/f.realBPM()*engine.SampleRate
+	out := map[string]float64{}
+	for name, born := range f.born {
+		if at > born {
+			out[name] = float64(at-born) / beat
+		}
+	}
+	return out
 }
 
 // setOrder has the tracks in the order code has its chains.
@@ -711,6 +742,17 @@ func (f *feed) takeSteps(at int64) {
 			delete(f.anchors, name)
 		}
 	}
+	if f.chains != nil {
+		born := make(map[string]int64, len(f.chains))
+		for _, name := range f.chains {
+			at, had := f.born[name]
+			if !had {
+				at = f.nextAt
+			}
+			born[name] = at
+		}
+		f.born, f.chains = born, nil
+	}
 	f.steps, f.run, f.nextSteps, f.tookNext, f.renamed = f.nextSteps, f.nextRun, nil, false, nil
 	f.publishPlan()
 }
@@ -812,7 +854,7 @@ func (f *feed) prepare() error {
 		if err := f.vm.Restart(); err != nil {
 			return err
 		}
-		f.clock, f.steps, f.nextSteps, f.anchors, f.renamed = 0, nil, nil, nil, nil
+		f.clock, f.steps, f.nextSteps, f.anchors, f.renamed, f.born = 0, nil, nil, nil, nil, nil
 		f.publishPlan()
 	}
 	if len(f.byHand) > 0 {

@@ -65,6 +65,11 @@ type Runner interface {
 	// the names that set's parts play under, by the names they had; and
 	// OldPart the name a part of it had, and whether it is one.
 	WithOld(code, old string, oldBPM float64) string
+	// Turned is code, the code of p, with each part begun so many beats on
+	// from its first note, and by how much of its time round each heard
+	// part's steps are moved (nil: code is as it was, as it is for a
+	// language that cannot do this).
+	Turned(p Prepared, code string, on map[string]float64) (out string, by map[string]float64)
 	OldNames(heard []string) map[string]string
 	OldPart(part string) (was string, old bool)
 	// Split cuts code among so many engines, keeping each part that plays

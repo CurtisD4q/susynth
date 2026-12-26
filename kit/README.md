@@ -60,6 +60,7 @@ and susynth then offers a person only what the language can do.
 | `lang.SetWriter` | a whole set, or a part, written from a plan (given as it is written: `kit/plan` reads it) or from a song of notes |
 | `lang.SetTeller` | what it says of a set's parts beyond their names: why one is missing, its own words for one, whether a key fits |
 | `lang.Conductor` | how a set is made ready for its engine: the code the engine is given, in a section and a key, its steps, its samples, how it is shared among engines. A step that must be tried on an engine is asked for, and the question asked again with what the engine said |
+| `lang.Turner` | the parts of a set that is mixed out begun part-way through what they play, so that a loop longer than a bar goes on from where it was |
 | `lang.Expander` | what a set carries that is run before it is read (Glicol's JavaScript). A module may keep it in a file of its own (the role `expander`), loaded only for a set that has any |
 | `lang.Exampler` | lines of its own code for where susynth explains itself: an empty pane, the guide |
 
