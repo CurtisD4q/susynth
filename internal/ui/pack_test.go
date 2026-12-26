@@ -11,6 +11,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/songpack"
 	"github.com/CurtisD4q/susynth/internal/songstate"
+	"github.com/CurtisD4q/susynth/internal/soundfile"
 	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
@@ -147,8 +148,69 @@ func TestAPackSaysWhatItChanges(t *testing.T) {
 	if !said(a, `in your other sets too, \`+alias+`, \kit now play other sounds: the pack's samples have those names`) {
 		t.Errorf("it does not say so: %q", lastSaid(a))
 	}
+	if !said(a, `files of your own come first in \kit, so this set does not sound as it was packed`) {
+		t.Errorf("it does not say what comes first: %q", lastSaid(a))
+	}
 	a.loadSet(file) // nothing is new the second time
 	if said(a, "in your other sets too") && strings.Contains(lastSaid(a), "in your other sets too") {
 		t.Errorf("again: %q", lastSaid(a))
+	}
+}
+
+// A pack opened beside files of the same names: nothing is written over,
+// the song has its own preset, and all of it is said, a note about the
+// sound file too.
+func TestAPackBesideFilesOfItsNames(t *testing.T) {
+	a := stateApp(t)
+	defer synth.LoadSamples(filepath.Join(t.TempDir(), "none"))
+	put := func(rel, text string) {
+		p := filepath.Join(paths.DataDir(), filepath.FromSlash(rel))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get := func(rel string) string {
+		b, _ := os.ReadFile(filepath.Join(paths.DataDir(), filepath.FromSlash(rel)))
+		return string(b)
+	}
+	mine := filepath.Join(t.TempDir(), "My Own.fxp")
+	os.WriteFile(mine, []byte("fxp"), 0o644)
+	a.ed.SetText("// lead plays Surge XT\n// pad plays Dexed preset " + mine + "\nlead: seq 72 >> sawsynth 0.01 0.1\npad: seq 60 >> sawsynth 0.01 0.1\n")
+	a.saveSet("theirs")
+	put("library/presets/Surge XT/Bass.fxp", "their bass")
+	put("sets/theirs.sound", "preset \"Surge XT\" lib:presets/Surge XT/Bass.fxp\nfile presets/Surge XT/Bass.fxp "+soundfile.Fingerprint([]byte("their bass"))+"\nmix lead nothing\n")
+	file := filepath.Join(t.TempDir(), "theirs"+songpack.Ext)
+	a.packSong(file)
+	if !said(a, "the preset file "+mine) {
+		t.Errorf("a preset file it does not hold: %q", lastSaid(a))
+	}
+
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
+	b := testApp()
+	b.cfg = config.Default()
+	put("sets/theirs.sound", "mix lead level 0.1\n") // left of a set that is gone
+	put("library/presets/Surge XT/Bass.fxp", "my bass")
+	b.loadSet(file)
+	if get("sets/theirs.sound") != "mix lead level 0.1\n" || get("library/presets/Surge XT/Bass.fxp") != "my bass" {
+		t.Error("a file of mine was written over")
+	}
+	uses := b.sound.Uses()
+	if b.setName != "theirs-2" || len(uses) != 1 || get("library/"+uses[0]) != "their bass" {
+		t.Errorf("opened %q, which uses %q", b.setName, uses)
+	}
+	for _, w := range []string{"the set theirs-2 (theirs is taken by", "the pack's is presets/Surge XT/Bass-", "theirs-2.sound"} {
+		if !said(b, w) {
+			t.Errorf("it does not say %q: %q", w, lastSaid(b))
+		}
+	}
+	put("sets/theirs-2.sound", "mix lead level 0.2\n") // changed since
+	os.Remove(filepath.Join(paths.SetsDir(), "theirs.sound"))
+	os.Remove(filepath.Join(paths.SetsDir(), "theirs.state"))
+	put("sets/theirs.glicol", b.ed.Text())
+	put("sets/theirs.sound", "mix lead level 0.2\n")
+	b.loadSet(file)
+	if b.setName != "theirs" || get("sets/theirs.sound") != "mix lead level 0.2\n" || !said(b, "with a sound file of your own beside it: that was kept, not the pack's") {
+		t.Errorf("my own sound file: %q %q", b.setName, lastSaid(b))
 	}
 }

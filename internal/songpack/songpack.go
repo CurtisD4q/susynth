@@ -24,6 +24,7 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 	"github.com/CurtisD4q/susynth/internal/chosen"
+	"github.com/CurtisD4q/susynth/internal/soundfile"
 )
 
 // Ext ends a pack's name.
@@ -69,6 +70,7 @@ type File struct {
 // found when it was packed, and recordings the set makes as it plays.
 type Needs struct {
 	Plugins    []string `json:"plugins,omitempty"`
+	Presets    []string `json:"preset_files,omitempty"` // of the person's own, for those plug-ins
 	SFZ        []string `json:"sfz,omitempty"`
 	Missing    []string `json:"missing_samples,omitempty"`
 	Recordings []string `json:"recordings,omitempty"`
@@ -76,7 +78,7 @@ type Needs struct {
 
 // Empty reports whether nothing is needed.
 func (n Needs) Empty() bool {
-	return len(n.Plugins)+len(n.SFZ)+len(n.Missing)+len(n.Recordings) == 0
+	return len(n.Plugins)+len(n.Presets)+len(n.SFZ)+len(n.Missing)+len(n.Recordings) == 0
 }
 
 // Song is what goes into a pack.
@@ -370,6 +372,7 @@ type Unpacked struct {
 	Set     string   // the name the set has in the sets folder
 	SetPath string   // and its file
 	State   bool     // its state came with it, and was put beside it
+	Own     []string // "state", "sound file": what you had beside that set, not the pack's, and was kept
 	Renamed bool     // another set had its name, and was left as it was
 	Added   []string // the sample files put in the samples folder
 	Had     []string // those that were there already, the same
@@ -379,25 +382,34 @@ type Unpacked struct {
 
 // Unpack puts a pack's set and state in setsDir and its sample files in
 // samplesDir. Nothing that is there is written over: a set whose name is
-// taken by another gets a number after its name, and a sample file that is
-// there already and differs is left as it is, and listed.
+// taken by another gets a number after its name, as does one whose name has
+// only a state or a sound file left there (the song would sound with that),
+// and a sample file that is there already and differs is left as it is, and
+// listed.
 func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 	m := p.Manifest
 	text := p.files[p.set]
 	state, hasState := p.files[m.Set+".state"]
 	file := p.set
-	u := Unpacked{Set: chosen.SetName(file), State: hasState}
+	u := Unpacked{Set: chosen.SetName(file)}
 	if err := os.MkdirAll(setsDir, 0o755); err != nil {
 		return u, err
 	}
+	sound, hasSound := p.files[m.Set+".sound"]
+	// free reports whether nothing, or just what the pack has, is beside
+	// where the set would be
+	free := func() bool {
+		for ext, data := range map[string][]byte{".state": state, ".sound": sound} {
+			if _, err := has(chosen.Stem(u.SetPath)+ext, data); err != nil {
+				return false
+			}
+		}
+		return true
+	}
 	for n := 2; ; n++ {
 		u.SetPath = filepath.Join(setsDir, file)
-		have, err := os.ReadFile(u.SetPath)
-		if errors.Is(err, os.ErrNotExist) {
-			break
-		}
-		if err == nil && bytes.Equal(have, text) {
-			break // the same set, unpacked before
+		if same, err := has(u.SetPath, text); same || err == nil && free() {
+			break // the same set, unpacked before, or a name that is free
 		}
 		if n > 999 {
 			return u, fmt.Errorf("the sets folder has too many sets called %s", m.Set)
@@ -437,58 +449,90 @@ func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 	if err := safefile.Write(u.SetPath, text, 0o644); err != nil {
 		return u, err
 	}
+	// a state or a sound file that is there is the person's own, saved
+	// since: it stays
+	beside := func(ext, what string, data []byte) (put bool, err error) {
+		file := chosen.Stem(u.SetPath) + ext
+		switch had, err := has(file, data); {
+		case errors.Is(err, errOther):
+			u.Own = append(u.Own, what)
+			return false, nil
+		case had || err != nil:
+			return false, err
+		}
+		return true, safefile.Write(file, data, 0o644)
+	}
+	var err error
 	if hasState {
-		statePath := chosen.Stem(u.SetPath) + ".state"
-		// a state that is there is the person's own, saved since: it stays
-		if _, err := os.Stat(statePath); errors.Is(err, os.ErrNotExist) {
-			if err := safefile.Write(statePath, state, 0o644); err != nil {
-				return u, err
-			}
-		} else {
-			u.State = false
+		if u.State, err = beside(".state", "state", state); err != nil {
+			return u, err
 		}
 	}
-	if sound, ok := p.files[m.Set+".sound"]; ok {
-		soundPath := chosen.Stem(u.SetPath) + ".sound"
-		if _, err := os.Stat(soundPath); errors.Is(err, os.ErrNotExist) { // one that is there stays
-			if err := safefile.Write(soundPath, sound, 0o644); err != nil {
-				return u, err
-			}
-			u.Sound = true
+	if hasSound {
+		if u.Sound, err = beside(".sound", "sound file", sound); err != nil {
+			return u, err
 		}
 	}
 	return u, nil
 }
 
 // UnpackLibrary puts the pack's library files (presets, plug-in states)
-// in the library folder dir. One that is there already and differs is
-// left as it is, and listed in kept.
-func (p *Pack) UnpackLibrary(dir string) (added, kept []string, err error) {
+// in the library folder dir. One whose name is there for another file is
+// put beside it under a name of its own (soundfile.OtherName), and listed
+// in beside; the sound file that Unpack then writes names it so, or the
+// song would play with the file that was there. Call it before Unpack.
+func (p *Pack) UnpackLibrary(dir string) (added, beside []string, err error) {
+	names := map[string]string{} // those that have another name, by the pack's
 	for name, data := range p.files {
 		rel, ok := libraryRel(name)
 		if !ok {
 			continue
 		}
-		dst := filepath.Join(dir, rel)
-		have, rerr := os.ReadFile(dst)
-		switch {
-		case rerr == nil && bytes.Equal(have, data):
-			continue
-		case rerr == nil:
-			kept = append(kept, filepath.ToSlash(rel))
-			continue
-		case !errors.Is(rerr, os.ErrNotExist):
-			return added, kept, rerr
+		had, err := has(filepath.Join(dir, rel), data)
+		if errors.Is(err, errOther) {
+			was := filepath.ToSlash(rel)
+			names[was] = soundfile.OtherName(was, data)
+			rel = filepath.FromSlash(names[was])
+			beside = append(beside, names[was])
+			had, err = has(filepath.Join(dir, rel), data)
 		}
+		if err != nil {
+			return added, beside, err
+		}
+		if had {
+			continue
+		}
+		dst := filepath.Join(dir, rel)
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return added, kept, err
+			return added, beside, err
 		}
 		if err := safefile.Write(dst, data, 0o644); err != nil {
-			return added, kept, err
+			return added, beside, err
 		}
 		added = append(added, filepath.ToSlash(rel))
 	}
+	if name := p.Manifest.Set + ".sound"; p.files[name] != nil {
+		p.files[name] = []byte(soundfile.Rename(string(p.files[name]), names))
+	}
 	slices.Sort(added)
-	slices.Sort(kept)
-	return added, kept, nil
+	slices.Sort(beside)
+	return added, beside, nil
+}
+
+// errOther is a file that is there with other contents.
+var errOther = errors.New("another file of that name is there")
+
+// has reports whether the file at path is there with these contents;
+// errOther is one that is there with others.
+func has(path string, data []byte) (bool, error) {
+	have, err := os.ReadFile(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return false, nil
+	case err != nil:
+		return false, err
+	case !bytes.Equal(have, data):
+		return false, errOther
+	}
+	return true, nil
 }

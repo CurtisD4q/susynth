@@ -61,6 +61,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -579,6 +580,68 @@ func Keep(name string, b []byte) (string, error) {
 		return "", err
 	}
 	return Fingerprint(b), nil
+}
+
+// KeepBeside is Keep, but for a file whose name the library has for another:
+// that is kept under OtherName. It gives the name it has too.
+func KeepBeside(name string, b []byte) (as, print string, err error) {
+	if err := safeRel(name); err != nil {
+		return "", "", err
+	}
+	if old, err := os.ReadFile(libPath(name)); err == nil && Fingerprint(old) != Fingerprint(b) {
+		name = OtherName(name, b)
+	}
+	print, err = Keep(name, b)
+	return name, print, err
+}
+
+// OtherName is what a library file called name with these bytes is called
+// when the library has another of that name: its name with the first of its
+// fingerprint, before its ending. The same bytes always get the same one.
+func OtherName(name string, b []byte) string {
+	dir, base := path.Split(name)
+	ext := path.Ext(base)
+	stem := strings.TrimSuffix(base, ext)
+	if most := 80 - len(ext) - 7; len(stem) > most && most > 0 { // as LibName, and a pack, has them
+		stem = strings.TrimRight(stem[:most], " .")
+	}
+	return dir + stem + "-" + Fingerprint(b)[:6] + ext
+}
+
+// Rename is a sound file's text with library files called by other names
+// (names has the new by the old). Its other lines stay as they are.
+func Rename(text string, names map[string]string) string {
+	if len(names) == 0 {
+		return text
+	}
+	lines := strings.Split(text, "\n")
+	for i, l := range lines {
+		bare := strings.TrimSpace(l)
+		if strings.HasPrefix(bare, "#") {
+			continue
+		}
+		verb, rest, _ := strings.Cut(strings.TrimSpace(strings.TrimPrefix(bare, "//")), " ")
+		rest = strings.TrimSpace(rest)
+		name := ""
+		switch m := libRe.FindStringSubmatch(bare); {
+		case verb == "state":
+			if m := stateLine.FindStringSubmatch(rest); m != nil {
+				name = m[2]
+			}
+		case verb == "file":
+			if j := strings.LastIndex(rest, " "); j > 0 {
+				name = strings.TrimSpace(rest[:j])
+			}
+		case m != nil:
+			name = strings.TrimSpace(m[1])
+		}
+		if to, ok := names[name]; ok && name != "" {
+			// the last on the line: nothing comes after it but its print
+			j := strings.LastIndex(l, name)
+			lines[i] = l[:j] + to + l[j+len(name):]
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 // Carried are the library files the sound file names that are there, by
