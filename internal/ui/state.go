@@ -17,6 +17,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/songstate"
+	"github.com/CurtisD4q/susynth/internal/soundfile"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
@@ -239,11 +240,11 @@ func (a *App) openState(setPath, msg string, how opening) {
 	case err == nil:
 		left := a.useState(st, how)
 		a.knowState(setPath, st)
-		a.say(msg+" with its state"+leftOut(left)+a.toRun(), false)
+		a.say(msg+" with its state"+a.formerNames()+leftOut(left)+a.toRun(), false)
 	case errors.Is(err, os.ErrNotExist):
 		a.noState(setPath)
 		a.knowState(setPath, nil)
-		a.say(msg+a.toRun()+" · it has no state file: the mixer and settings are as they were", false)
+		a.say(msg+a.toRun()+" · it has no state file: the mixer and settings are as they were"+a.formerNames(), false)
 		if how == opened && a.cfg.AskState {
 			a.askForState()
 		}
@@ -252,6 +253,21 @@ func (a *App) openState(setPath, msg string, how opening) {
 		a.knowState(setPath, nil)
 		a.say(msg+", but not its state: "+err.Error(), true)
 	}
+}
+
+// formerNames says which files of the open set's are still under the name it
+// had before a language was added or taken away; nothing where none is.
+func (a *App) formerNames() string {
+	var files []string
+	for _, p := range []string{songstate.Path(a.setFile), soundfile.Path(a.setFile)} {
+		if strings.TrimSuffix(p, filepath.Ext(p)) != chosen.Stem(a.setFile) {
+			files = append(files, filepath.Base(p))
+		}
+	}
+	if len(files) == 0 {
+		return ""
+	}
+	return " (" + andList(files) + ", from before its name changed)"
 }
 
 func leftOut(n int) string {
@@ -363,7 +379,7 @@ func (a *App) openStateFile(typed string) {
 	a.putSet(setFile, text)
 	left := a.useState(st, opened)
 	a.knowState(setFile, st)
-	a.say("opened "+a.setName+" and its state"+leftOut(left)+a.toRun(), false)
+	a.say("opened "+a.setName+" and its state"+a.formerNames()+leftOut(left)+a.toRun(), false)
 	a.gotoPage(pagePlay)
 }
 
