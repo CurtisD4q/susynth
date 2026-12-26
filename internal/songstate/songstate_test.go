@@ -16,7 +16,7 @@ import (
 func TestAStateFileComesBackAsItWasWritten(t *testing.T) {
 	dir := t.TempDir()
 	set := filepath.Join(dir, "my song.glicol")
-	if Path(set) != filepath.Join(dir, "my song.state") || SetPath(Path(set)) != set || Path("song") != "song.state" {
+	if Path(set) != filepath.Join(dir, "my song.state") || SetPath(Path(set)) != set || Path("song") != "song.file.state" {
 		t.Fatalf("paths: %s %s", Path(set), SetPath(Path(set)))
 	}
 	if _, err := Read(Path(set)); !errors.Is(err, os.ErrNotExist) {

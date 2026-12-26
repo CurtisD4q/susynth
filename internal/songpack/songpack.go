@@ -51,7 +51,7 @@ const (
 // Manifest is the list a pack carries.
 type Manifest struct {
 	Version int       `json:"version"`
-	Set     string    `json:"set"` // the set's name (chosen.SetName)
+	Set     string    `json:"set"` // its file's name, without .glicol where it has that
 	Made    time.Time `json:"made"`
 	Files   []File    `json:"files"`
 	Needs   Needs     `json:"needs"`
@@ -99,8 +99,11 @@ var setName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._ -]{0,60}$`)
 
 // Write writes the song's pack to file, whole or not at all.
 func Write(file string, s Song) (Manifest, error) {
-	m := Manifest{Version: Version, Set: s.Name, Made: time.Now().UTC().Truncate(time.Second), Needs: s.Needs}
-	if !setName.MatchString(s.Name) || strings.Contains(s.Name, "..") {
+	m := Manifest{Version: Version, Made: time.Now().UTC().Truncate(time.Second), Needs: s.Needs}
+	set := chosen.SetFile(s.Name)
+	// in a pack there is one set, so its other files need not tell it from another
+	m.Set = strings.TrimSuffix(set, chosen.Ending)
+	if !setName.MatchString(m.Set) || strings.Contains(m.Set, "..") {
 		return m, fmt.Errorf("%q is not a name a set can have", s.Name)
 	}
 	var buf bytes.Buffer
@@ -124,16 +127,16 @@ func Write(file string, s Song) (Manifest, error) {
 		m.Files = append(m.Files, File{Name: name, Bytes: int64(len(data)), SHA256: hex.EncodeToString(sum[:])})
 		return nil
 	}
-	if err := add(chosen.SetFile(s.Name), []byte(s.Text)); err != nil {
+	if err := add(set, []byte(s.Text)); err != nil {
 		return m, err
 	}
 	if s.State != nil {
-		if err := add(s.Name+".state", s.State); err != nil {
+		if err := add(m.Set+".state", s.State); err != nil {
 			return m, err
 		}
 	}
 	if s.Sound != nil {
-		if err := add(s.Name+".sound", s.Sound); err != nil {
+		if err := add(m.Set+".sound", s.Sound); err != nil {
 			return m, err
 		}
 	}
@@ -186,6 +189,7 @@ func Write(file string, s Song) (Manifest, error) {
 type Pack struct {
 	Manifest Manifest
 	files    map[string][]byte
+	set      string // which of them is the set
 }
 
 var (
@@ -321,7 +325,11 @@ func Open(file string) (*Pack, error) {
 	case !setName.MatchString(m.Set) || strings.Contains(m.Set, ".."):
 		return nil, fmt.Errorf("%s is not a pack: %q is not a name a set can have", file, m.Set)
 	}
-	set := chosen.SetFile(m.Set)
+	set := m.Set + chosen.Ending
+	if _, ok := p.files[set]; !ok && chosen.IsSet(m.Set) {
+		set = m.Set // in another language
+	}
+	p.set = set
 	if _, ok := p.files[set]; !ok {
 		return nil, fmt.Errorf("%s is not a pack: its set %s is not in it", file, set)
 	}
@@ -375,14 +383,15 @@ type Unpacked struct {
 // there already and differs is left as it is, and listed.
 func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 	m := p.Manifest
-	text := p.files[chosen.SetFile(m.Set)]
+	text := p.files[p.set]
 	state, hasState := p.files[m.Set+".state"]
-	u := Unpacked{Set: m.Set, State: hasState}
+	file := p.set
+	u := Unpacked{Set: chosen.SetName(file), State: hasState}
 	if err := os.MkdirAll(setsDir, 0o755); err != nil {
 		return u, err
 	}
 	for n := 2; ; n++ {
-		u.SetPath = filepath.Join(setsDir, chosen.SetFile(u.Set))
+		u.SetPath = filepath.Join(setsDir, file)
 		have, err := os.ReadFile(u.SetPath)
 		if errors.Is(err, os.ErrNotExist) {
 			break
@@ -393,7 +402,8 @@ func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 		if n > 999 {
 			return u, fmt.Errorf("the sets folder has too many sets called %s", m.Set)
 		}
-		u.Set, u.Renamed = chosen.Numbered(m.Set, n), true
+		file = chosen.Numbered(p.set, n)
+		u.Set, u.Renamed = chosen.SetName(file), true
 	}
 	// the samples first: a set is not left in the folder without them
 	for name, data := range p.files {

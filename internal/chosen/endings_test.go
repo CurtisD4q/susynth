@@ -3,6 +3,7 @@ package chosen
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,11 +37,12 @@ func TestASetIsCalledByItsFile(t *testing.T) {
 	asEver := []names{
 		{"night.glicol", "night", "night.glicol", "night"},
 		{"night.v2.glicol", "night.v2", "night.v2.glicol", "night.v2"},
-		{"night.txt", "night.txt", "night.txt.glicol", "night"},
-		{"night", "night", "night.glicol", "night"},
+		{"night.txt.glicol", "night.txt", "night.txt.glicol", "night.txt"},
+		{"night.txt", "./night.txt", "night.txt", "night.txt.file"},
+		{"night", "./night", "night", "night.file"},
 	}
 	try("alone", asEver)
-	try("alone", []names{{"door.knock", "door.knock", "door.knock.glicol", "door"}})
+	try("alone", []names{{"door.knock.glicol", "door.knock", "door.knock.glicol", "door.knock"}})
 	if got := strings.Join(Endings(), " "); got != ".glicol" || IsSet("door.knock") || !IsSet("night.glicol") {
 		t.Errorf("alone the endings are %s", got)
 	}
@@ -49,11 +51,97 @@ func TestASetIsCalledByItsFile(t *testing.T) {
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, modules.ManifestFile), []byte(`{"susynth":1,"name":"knock","kind":"language","version":"1","extensions":[".knock",".kn"],"files":{"reader":{"name":"reader.wasm"}}}`), 0o644)
 	try("with another", asEver)
-	try("with another", []names{{"door.knock", "door.knock", "door.knock", "door.knock"}, {"door.kn", "door.kn", "door.kn", "door.kn"}})
+	try("with another", []names{{"door.knock", "door.knock", "door.knock", "door.knock"}, {"door.kn", "door.kn", "door.kn", "door.kn"},
+		{"door.knock.glicol", "door.knock.glicol", "door.knock.glicol", "door.knock.glicol"}})
 	if got := strings.Join(Endings(), " "); got != ".glicol .knock .kn" || !IsSet("door.knock") || IsSet("door.rb") {
 		t.Errorf("with another the endings are %s", got)
 	}
-	if a, b := Numbered("night", 2), Numbered("door.knock", 2); a != "night-2" || b != "door-2.knock" {
+	if a, b := Numbered("night.glicol", 2), Numbered("door.knock", 2); a != "night-2.glicol" || b != "door-2.knock" {
 		t.Errorf("another beside them: %s, %s", a, b)
+	}
+}
+
+// Two sets that are two files never have one name, nor one file kept beside
+// them, and each name and each such file leads back to its own set: with no
+// other language, with some, and with one taken away since.
+func TestNoTwoSetsHaveOneName(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv(Env, "")
+	t.Setenv("SUSYNTH_DATA", data)
+	sets := filepath.Join(data, "sets")
+	os.MkdirAll(sets, 0o755)
+	var files []string
+	for _, first := range []string{"door", "door.knock", "door.rb", "door.kn", "door.txt", "door.v2", "door.file", "door.state", "door.sound", "door.glicol", "Door", "door ", "door-2", "1", ".door", ""} {
+		for _, then := range []string{"", ".glicol", ".knock", ".rb", ".txt", ".file", ".GLICOL", ".glicol.glicol", ".knock.glicol", ".rb.glicol", ".glicol.knock", ".knock.glicol.glicol", ".file.glicol", ".txt.glicol"} {
+			if f := first + then; f != "" && !slices.Contains(files, f) {
+				files = append(files, f)
+			}
+		}
+	}
+	language := func(name, endings string) {
+		dir := filepath.Join(modules.Dir(), name)
+		os.MkdirAll(dir, 0o755)
+		os.WriteFile(filepath.Join(dir, modules.ManifestFile), []byte(`{"susynth":1,"name":"`+name+`","kind":"language","version":"1","extensions":[`+endings+`],"files":{"reader":{"name":"reader.wasm"}}}`), 0o644)
+	}
+	check := func(when string) {
+		t.Helper()
+		names, stems := map[string]string{}, map[string]string{}
+		for _, f := range files {
+			at := filepath.Join(sets, f)
+			name, stem := SetName(at), Stem(at)
+			if other, taken := names[name]; taken {
+				t.Errorf("%s: %q and %q are both called %q", when, f, other, name)
+			}
+			if other, taken := stems[stem]; taken {
+				t.Errorf("%s: %q and %q both have %q beside them", when, f, other, filepath.Base(stem))
+			}
+			names[name], stems[stem] = f, f
+			if got := SetFile(name); got != f {
+				t.Errorf("%s: the set in %q is called %q, which is %q", when, f, name, got)
+			}
+			if got := OfStem(stem); got != at {
+				t.Errorf("%s: %q is kept beside %q, and is taken for %q's", when, filepath.Base(stem), f, filepath.Base(got))
+			}
+		}
+	}
+	check("with no other language")
+	language("knock", `".knock",".kn"`)
+	check("with knock")
+	language("ruby", `".rb"`)
+	check("with knock and ruby")
+	for _, f := range files {
+		os.WriteFile(filepath.Join(sets, f), nil, 0o644)
+	}
+	check("with every file there")
+	os.RemoveAll(modules.Dir())
+	names, stems := map[string]string{}, map[string]string{}
+	for _, f := range files { // the files are there, and the languages are not
+		at := filepath.Join(sets, f)
+		if other, taken := names[SetName(at)]; taken {
+			t.Errorf("taken away: %q and %q are both called %q", f, other, SetName(at))
+		}
+		if other, taken := stems[Stem(at)]; taken {
+			t.Errorf("taken away: %q and %q both have %q beside them", f, other, Stem(at))
+		}
+		names[SetName(at)], stems[Stem(at)] = f, f
+	}
+}
+
+// A name kept from before a language was added is still the set it was, as
+// long as the other language has none of that name.
+func TestANameFromBeforeALanguageWasAdded(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv(Env, "")
+	t.Setenv("SUSYNTH_DATA", data)
+	dir := filepath.Join(modules.Dir(), "ruby")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, modules.ManifestFile), []byte(`{"susynth":1,"name":"ruby","kind":"language","version":"1","extensions":[".rb"],"files":{"reader":{"name":"reader.wasm"}}}`), 0o644)
+	os.WriteFile(filepath.Join(data, "beat.rb.glicol"), nil, 0o644)
+	if got := Find(data, "beat.rb"); got != filepath.Join(data, "beat.rb.glicol") {
+		t.Errorf("beat.rb is %s", got)
+	}
+	os.WriteFile(filepath.Join(data, "beat.rb"), nil, 0o644)
+	if got := Find(data, "beat.rb"); got != filepath.Join(data, "beat.rb") {
+		t.Errorf("with one of that name beat.rb is %s", got)
 	}
 }
