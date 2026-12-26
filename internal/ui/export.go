@@ -174,11 +174,11 @@ type exports struct {
 	ctx  context.Context
 	stop context.CancelFunc
 	busy int
-	wg   sync.WaitGroup
 }
 
 // begin is called when an export begins: ctx is done when it is to stop,
-// and done is called when it has ended.
+// and done is called when it has ended. One begun after end is stopped
+// from the first.
 func (x *exports) begin() (ctx context.Context, done func()) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
@@ -186,12 +186,10 @@ func (x *exports) begin() (ctx context.Context, done func()) {
 		x.ctx, x.stop = context.WithCancel(context.Background())
 	}
 	x.busy++
-	x.wg.Add(1)
 	return x.ctx, func() {
 		x.mu.Lock()
 		x.busy--
 		x.mu.Unlock()
-		x.wg.Done()
 	}
 }
 
@@ -212,10 +210,7 @@ func (x *exports) end(most time.Duration) {
 		return
 	}
 	stop()
-	cleared := make(chan struct{})
-	go func() { x.wg.Wait(); close(cleared) }()
-	select {
-	case <-cleared:
-	case <-time.After(most):
+	for until := time.Now().Add(most); x.writing() && time.Now().Before(until); {
+		time.Sleep(5 * time.Millisecond)
 	}
 }
