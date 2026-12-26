@@ -571,7 +571,7 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 					for i, name := range blk.Parts {
 						before[name] = slices.Clone(blk.Sound[i])
 					}
-					f.takeNotes(blk.Notes, 0)
+					f.takeNotes(notPast(blk.Notes, k), 0)
 					f.clock += int64(k)
 				}
 			}
@@ -610,6 +610,9 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 		f.silenced += nn - f.seen
 		f.seen = nn
 	}
+	if r := f.again; r != nil && r.at-at <= int64(n)+engine.OnTheLine { // as this block ends, or just after
+		played = notPast(played, int(r.at-at)-lead)
+	}
 	f.takeNotes(played, lead)
 	f.clock += int64(n - lead)
 	f.clockAt = at + int64(n)
@@ -632,6 +635,26 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 		}
 	}
 	return f.names, f.bufs
+}
+
+// notPast is notes without those on the bar line at frame line, which
+// Glicol begins afresh on: they are the first of the bar after it, and it
+// plays that bar's anew, at its own tempo, in its own key and chords. Its
+// clock can come to the line a frame before the engine's does, and what a
+// chain has in place of its synth would be struck twice, by two chords.
+func notPast(notes []lang.Note, line int) []lang.Note {
+	for i, nt := range notes {
+		if nt.Frame+engine.OnTheLine >= line {
+			out := slices.Clone(notes[:i])
+			for _, nt := range notes[i:] {
+				if nt.Frame+engine.OnTheLine < line {
+					out = append(out, nt)
+				}
+			}
+			return out
+		}
+	}
+	return notes
 }
 
 // takeNotes adds the notes of the frames Glicol has just made to the

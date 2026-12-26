@@ -3,6 +3,7 @@ package live
 import (
 	"fmt"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
@@ -90,5 +91,25 @@ func TestASectionsTempoIsTheEnginesWhileItPlays(t *testing.T) {
 	s.Stop(false)
 	if bpm := s.Eng.BPM(); bpm != 100 {
 		t.Errorf("stopped in b, the tempo is %v", bpm)
+	}
+}
+
+// A section at another tempo strikes its first notes once: Glicol's clock
+// comes to a bar line that is no whole frame a frame before the engine's,
+// and played the first of the bar there too, in the old key and chords. A
+// plug-in then held both chords.
+func TestASectionAtAnotherTempoIsStruckOnce(t *testing.T) {
+	for _, bpm := range []string{"118", "120", "123", "131"} {
+		for _, own := range []string{"126", "127.5", "97"} {
+			code := "// bpm " + bpm + "\n// section a 2 bars: all\n// section b 1 bar: all\n// section c 1 bar: all\n// a chords C G\n// b chords F#\n// b tempo " + own +
+				"\n// c chords C\n// pad follows chords\npad: seq 60 >> trisynth 0.01 0.5 >> mul 0.2\n"
+			var got []string
+			for _, n := range collect(t, code, 8) {
+				got = append(got, fmt.Sprintf("%.0f", n.Note))
+			}
+			if want := "55 60 64 55 59 62 58 61 66 55 60 64"; strings.Join(got, " ") != want {
+				t.Errorf("%s then %s: %s, want %s", bpm, own, got, want)
+			}
+		}
 	}
 }
