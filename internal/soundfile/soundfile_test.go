@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/CurtisD4q/susynth/internal/plughost"
 )
@@ -166,6 +167,10 @@ func TestRenameInASoundFile(t *testing.T) {
 	long := "presets/X/" + strings.Repeat("a", 76) + ".fxp"
 	if n := OtherName(long, []byte("x")); len(n) != len(long) || n == long || !strings.HasSuffix(n, "-2d7116.fxp") {
 		t.Errorf("a long name: %s", n)
+	}
+	// cut between letters, never in one
+	if n := OtherName("presets/X/"+strings.Repeat("é", 60)+".fxp", []byte("x")); !utf8.ValidString(n) || len(n) > len("presets/X/")+80 {
+		t.Errorf("a long name of letters of two bytes: %q", n)
 	}
 }
 

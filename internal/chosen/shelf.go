@@ -62,12 +62,11 @@ func All() []*Language {
 		all = append(all, l)
 	}
 	folder, in := strings.CutPrefix(os.Getenv(Env), "module:")
-	if in {
-		if m, err := modules.ReadManifest(folder); err == nil {
-			put(m, true)
-		}
+	own, named := manifests(folder, in)
+	if own != nil {
+		put(*own, true)
 	}
-	for _, f := range modules.Named(modules.Dir()) {
+	for _, f := range named {
 		if f.Err == nil && f.Kind == modules.KindLanguage && !(in && f.Name == Name) {
 			put(f.Module, f.Name == Name)
 		}
@@ -87,6 +86,50 @@ func All() []*Language {
 		return strings.Compare(a.Name, b.Name)
 	})
 	return all
+}
+
+// The manifests as they were last read, and what they were read from (seen):
+// a file's language is asked for at every name in a folder, and reading every
+// manifest for each took a tenth of a second for a folder of 3,000 files.
+var (
+	seen       string
+	seenOwn    *modules.Module
+	seenModule []modules.Found
+)
+
+// manifests are the manifest of the module in folder, if in says there is
+// one, and those of the modules that are added. They are read again when a
+// module has come or gone, or a manifest is another file than it was.
+// shelfMu is held.
+func manifests(folder string, in bool) (own *modules.Module, named []modules.Found) {
+	dir := modules.Dir()
+	var now strings.Builder
+	stamp := func(module string) {
+		now.WriteString(module)
+		if st, err := os.Stat(filepath.Join(module, modules.ManifestFile)); err == nil {
+			fmt.Fprintf(&now, "\x00%d\x00%d", st.ModTime().UnixNano(), st.Size())
+		}
+		now.WriteByte('\n')
+	}
+	if in {
+		stamp(folder)
+	}
+	now.WriteString(dir + "\n")
+	if ents, err := os.ReadDir(dir); err == nil {
+		for _, e := range ents {
+			stamp(filepath.Join(dir, e.Name()))
+		}
+	}
+	if s := now.String(); s != seen || seen == "" {
+		seen, seenOwn = s, nil
+		if in {
+			if m, err := modules.ReadManifest(folder); err == nil {
+				seenOwn = &m
+			}
+		}
+		seenModule = modules.Named(dir)
+	}
+	return seenOwn, seenModule
 }
 
 // For is the language of the set in file, by the file's ending; nil where

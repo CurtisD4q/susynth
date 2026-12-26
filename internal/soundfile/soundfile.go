@@ -67,6 +67,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/CurtisD4q/min-base/safefile"
 	"github.com/CurtisD4q/susynth/internal/chosen"
@@ -604,6 +605,9 @@ func OtherName(name string, b []byte) string {
 	ext := path.Ext(base)
 	stem := strings.TrimSuffix(base, ext)
 	if most := 80 - len(ext) - 7; len(stem) > most && most > 0 { // as LibName, and a pack, has them
+		for most > 0 && !utf8.RuneStart(stem[most]) { // not in the middle of a letter
+			most--
+		}
 		stem = strings.TrimRight(stem[:most], " .")
 	}
 	return dir + stem + "-" + Fingerprint(b)[:6] + ext
