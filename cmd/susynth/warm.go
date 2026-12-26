@@ -3,13 +3,17 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"time"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
+	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/wasmcache"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // warm compiles the language's engine into the cache now, so the first
@@ -40,6 +44,32 @@ func warm(args []string) int {
 	}
 	fmt.Fprintf(stdout, inWords("{Lang} is ready (%.1f s); it is kept in %s.\n"), took, paths.CacheDir())
 	return 0
+}
+
+// compileAdded compiles the language just added, so that the first set does
+// not wait for it. The module is added whatever comes of it: what is not
+// compiled now is at the first start, as before. Through sudo it is left to
+// that, as warmAfterInstall leaves it.
+func compileAdded(out io.Writer) {
+	if os.Getenv("SUDO_USER") != "" {
+		return
+	}
+	fmt.Fprintln(out, "compiling it for this computer, once: a few seconds, or longer on a slow one. Ctrl+C leaves it to the first start")
+	t := time.Now()
+	// this program may have looked for a language before there was this one
+	run, err := chosen.FromModule(modulesDir(), paths.CacheDir())
+	if err == nil {
+		var vm lang.Player
+		if vm, err = run.Engine().Start(lang.Options{Version: run.VersionOf(""), SampleRate: engine.SampleRate, CacheDir: paths.CacheDir()}); err == nil {
+			vm.Close()
+			err = wasmcache.Lost()
+		}
+	}
+	if err != nil {
+		fmt.Fprintf(out, "it is added, and will be compiled at the first start: that could not be done now (%v)\n", err)
+		return
+	}
+	fmt.Fprintf(out, "compiled in %.1f s\n", time.Since(t).Seconds())
 }
 
 // warmAfterInstall runs warm once `susynth install` has put susynth in
