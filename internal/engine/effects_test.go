@@ -1,9 +1,12 @@
 package engine
 
 import (
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,10 +15,14 @@ import (
 )
 
 // half is an effect a test brings: it halves what goes through it.
-type half struct{ set map[string]float64 }
+type half struct {
+	set   map[string]float64
+	freed int // how often it was given back
+}
 
 func (h *half) Set(o map[string]float64) { h.set = o }
 func (h *half) KillDelay() float64       { return 0 }
+func (h *half) Free()                    { h.freed++ }
 func (h *half) Process(out, in []float32) {
 	for i, x := range in {
 		out[i] = x / 2
@@ -102,35 +109,106 @@ func TestOnlyOnePlaceNamesTheEffects(t *testing.T) {
 	}
 }
 
-// The effects of a chain that is gone are let go, whatever it was called;
-// those of a chain that still has some go on as they are.
-func TestAChainThatIsGoneLetsItsEffectsGo(t *testing.T) {
+// playThrough has the chains named go through an effect, and no others,
+// and plays a moment of each.
+func playThrough(e *Engine, names ...string) {
+	through := ChainPlug{FX: []ChainFX{{FX: "half"}}}
+	m := map[string]ChainPlug{}
+	for _, n := range names {
+		m[n] = through
+	}
+	e.SetChainPlugs(m)
+	for _, n := range names {
+		e.runChainFX(n, through, make([]float32, 8), nil)
+	}
+}
+
+// extras are n chains' names, in order.
+func extras(n int) []string {
+	var out []string
+	for i := range n {
+		out = append(out, fmt.Sprintf("extra%02d", i))
+	}
+	return out
+}
+
+// A chain that is taken away and brought back goes on with the effects it
+// had, and so does one whose effect's line is taken out and put back. Its
+// effects are let go once more than othersGone others have gone since; those
+// of a chain that stays never are.
+func TestAChainBroughtBackHasItsEffects(t *testing.T) {
 	old := UseEffects(halves{})
 	t.Cleanup(func() { UseEffects(old) })
 	e := New()
-	through := ChainPlug{FX: []ChainFX{{FX: "half"}}}
-	play := func(names ...string) {
-		m := map[string]ChainPlug{}
-		for _, n := range names {
-			m[n] = through
+	playThrough(e, "keys", "bass")
+	keys, bass := e.chainFX["keys"][0], e.chainFX["bass"][0]
+	freed := func(st *fxState) int { return st.proc.(*half).freed }
+	same := func(what string) {
+		t.Helper()
+		if e.chainFX["keys"][0] != keys {
+			t.Errorf("%s: its effect is a new one", what)
 		}
-		e.SetChainPlugs(m)
-		for _, n := range names {
-			e.runChainFX(n, through, make([]float32, 8), nil)
+		if e.chainFX["bass"][0] != bass {
+			t.Errorf("%s: the effect of the chain that stayed was made again", what)
+		}
+		if freed(keys)+freed(bass) != 0 {
+			t.Errorf("%s: an effect that is kept was given back", what)
 		}
 	}
-	play("keys", "extra1")
-	keys := e.chainFX["keys"][0]
-	for _, n := range []string{"extra2", "extra3", "extra4"} {
-		play("keys", n)
+	playThrough(e, "bass")
+	playThrough(e, "bass", "keys")
+	same("taken away and brought back")
+	e.SetChainPlugs(map[string]ChainPlug{"bass": {FX: []ChainFX{{FX: "half"}}}, "keys": {Sends: []ChainSend{{Bus: "room", Level: 1}}}})
+	playThrough(e, "bass", "keys")
+	same("its effect's line taken out and put back")
+
+	// others come and go while it is away
+	away := func(others []string) {
+		playThrough(e, "bass")
+		for _, n := range others {
+			playThrough(e, "bass", n)
+			playThrough(e, "bass")
+		}
 	}
-	if len(e.chainFX) != 2 {
-		t.Errorf("two chains have effects, and those of %d are kept", len(e.chainFX))
+	away(extras(othersGone))
+	playThrough(e, "bass", "keys") // back, it is no longer gone, and is the newest when it goes again
+	same(fmt.Sprintf("after %d others went", othersGone))
+	away(extras(othersGone))
+	playThrough(e, "bass", "keys")
+	same("a second time")
+	away(extras(othersGone + 1))
+	if e.chainFX["keys"] != nil {
+		t.Errorf("%d others have gone since it went, and its effect is kept", othersGone+1)
 	}
-	if e.chainFX["keys"][0] != keys {
-		t.Error("the effect of the chain that stayed was made again")
+	if freed(keys) != 1 || freed(bass) != 0 {
+		t.Errorf("let go, it was given back %d times, and that of the chain that stayed %d", freed(keys), freed(bass))
 	}
-	if e.SetChainPlugs(nil); len(e.chainFX) != 0 {
-		t.Errorf("no chain has effects, and those of %d are kept", len(e.chainFX))
+	if len(e.chainFX) != 1+othersGone+1 || e.chainFX["bass"][0] != bass {
+		t.Errorf("one chain plays, and the effects of %d are held, want %d", len(e.chainFX), 1+othersGone+1)
+	}
+	playThrough(e, "bass", "keys")
+	if e.chainFX["keys"][0] == keys {
+		t.Error("an effect that was let go is back")
+	}
+}
+
+// However many chains go at once, the same ones keep their effects.
+func TestOfChainsThatGoAtOnceTheSameAreKept(t *testing.T) {
+	old := UseEffects(halves{})
+	t.Cleanup(func() { UseEffects(old) })
+	const kept = othersGone + 1
+	all := extras(3 * kept)
+	want := all[len(all)-kept:]
+	for range 20 {
+		e := New()
+		playThrough(e, all...)
+		e.SetChainPlugs(nil)
+		if got := slices.Sorted(maps.Keys(e.chainFX)); !slices.Equal(got, want) {
+			t.Fatalf("kept are %v, want %v", got, want)
+		}
+		e.SetChainPlugs(nil) // no change: they are as gone as they were
+		if len(e.chainFX) != kept || !slices.Equal(e.goneFX, want) {
+			t.Fatalf("with nothing changed %d are kept, in the order %v", len(e.chainFX), e.goneFX)
+		}
 	}
 }

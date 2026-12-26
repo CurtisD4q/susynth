@@ -244,6 +244,7 @@ type Engine struct {
 	// built-in effects and ducks on chains, buses, and the sound of the
 	// chains some effect listens to (chainfx.go)
 	chainFX   map[string][]*fxState
+	goneFX    []string // the chains in chainFX that are gone, the one that went first at the front (letEffectsGo)
 	buses     map[string]*bus
 	busPlugs  map[string]string // the bus each effect plug-in was last on (PluginUsers)
 	levels    *levelLog         // each track's level, kept for a render (levels.go)

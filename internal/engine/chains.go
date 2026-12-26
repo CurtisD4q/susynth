@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -364,6 +365,13 @@ type ChainPlug struct {
 // must have been asked for (plugin.Host's Want and WantFX). Until an
 // instrument is ready, and if it will not load, Glicol's own sound plays.
 func (e *Engine) SetChainPlugs(m map[string]ChainPlug) {
+	for _, st := range e.setChainPlugs(m) {
+		st.giveBack() // with the engine's lock let go: what makes the sound does not wait for it
+	}
+}
+
+// setChainPlugs is SetChainPlugs, and gives the effects that are let go.
+func (e *Engine) setChainPlugs(m map[string]ChainPlug) []*fxState {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for name, cp := range e.chainPlugs {
@@ -381,11 +389,31 @@ func (e *Engine) SetChainPlugs(m map[string]ChainPlug) {
 		}
 	}
 	e.chainPlugs = m
-	for name := range e.chainFX {
-		if len(m[name].FX) == 0 {
-			delete(e.chainFX, name) // the chain is gone, or goes through none now: they are let go
+	return e.letEffectsGo()
+}
+
+// othersGone is how many others may go after a chain before its effects are let go: four times the chains with effects of the fullest of 52 sets.
+const othersGone = 16
+
+// letEffectsGo lets go of the effects of the chains that went longest ago,
+// those that more than othersGone others have gone after, and gives them.
+// A chain is gone while there is none of its name, or it goes through no
+// effect. Brought back while its effects are kept, it goes on with them,
+// and what still rings in them is heard. e.mu is held.
+func (e *Engine) letEffectsGo() (let []*fxState) {
+	gone := func(name string) bool { return len(e.chainPlugs[name].FX) == 0 }
+	e.goneFX = slices.DeleteFunc(e.goneFX, func(name string) bool { return !gone(name) })
+	for _, name := range slices.Sorted(maps.Keys(e.chainFX)) { // of those that go at once, the same are kept each time
+		if gone(name) && !slices.Contains(e.goneFX, name) {
+			e.goneFX = append(e.goneFX, name)
 		}
 	}
+	for len(e.goneFX)-1 > othersGone {
+		let = append(let, e.chainFX[e.goneFX[0]]...)
+		delete(e.chainFX, e.goneFX[0])
+		e.goneFX = slices.Delete(e.goneFX, 0, 1)
+	}
+	return let
 }
 
 // PluginUsers are the chains and buses each plug-in is used on, by its
