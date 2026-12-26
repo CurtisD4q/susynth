@@ -148,3 +148,34 @@ func TestSetGainWinsOverSoundFile(t *testing.T) {
 		t.Errorf("the set's gain line wins:\n%s", got)
 	}
 }
+
+// A library file called by another name is so in every line that names it,
+// and nothing else of the sound file changes.
+func TestRenameInASoundFile(t *testing.T) {
+	text := "# states/a.state is the pad\n  state \"A\" states/a.state  \nfile states/a.state 0011223344556677\n// state \"B\" states/a.state\r\nstate \"C\" states/a.state.state\n" +
+		"preset \"D\" lib:presets/D/Deep Sub.fxp\nlead plays D preset lib:presets/D/Deep Sub.fxp\nfile presets/D/Deep Sub.fxp 0011223344556677\npreset \"E\" Deep Sub.fxp\n"
+	got := Rename(text, map[string]string{"states/a.state": "states/a-1.state", "presets/D/Deep Sub.fxp": "presets/D/Deep Sub-2.fxp"})
+	want := "# states/a.state is the pad\n  state \"A\" states/a-1.state  \nfile states/a-1.state 0011223344556677\n// state \"B\" states/a-1.state\r\nstate \"C\" states/a.state.state\n" +
+		"preset \"D\" lib:presets/D/Deep Sub-2.fxp\nlead plays D preset lib:presets/D/Deep Sub-2.fxp\nfile presets/D/Deep Sub-2.fxp 0011223344556677\npreset \"E\" Deep Sub.fxp\n"
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	if Rename(text, nil) != text {
+		t.Error("no names, and it changed")
+	}
+	long := "presets/X/" + strings.Repeat("a", 76) + ".fxp"
+	if n := OtherName(long, []byte("x")); len(n) != len(long) || n == long || !strings.HasSuffix(n, "-2d7116.fxp") {
+		t.Errorf("a long name: %s", n)
+	}
+}
+
+// Two presets of one name can both be kept.
+func TestKeepBesideAnotherOfItsName(t *testing.T) {
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
+	first, _, err := KeepBeside("presets/D/Bass.fxp", []byte("one"))
+	second, print, err2 := KeepBeside("presets/D/Bass.fxp", []byte("two"))
+	again, _, err3 := KeepBeside("presets/D/Bass.fxp", []byte("two"))
+	if err != nil || err2 != nil || err3 != nil || first != "presets/D/Bass.fxp" || second != "presets/D/Bass-"+print[:6]+".fxp" || again != second {
+		t.Errorf("%q %q %q: %v %v %v", first, second, again, err, err2, err3)
+	}
+}

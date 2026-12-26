@@ -82,7 +82,7 @@ func TestASongPackedIsTheSongUnpacked(t *testing.T) {
 
 	// again: the same set is not a second set, and the state saved since stays
 	write(t, filepath.Join(sets, "my song.state"), "saved since")
-	if u, err = p.Unpack(sets, samples); err != nil || u.Set != "my song" || u.Renamed || u.State || len(u.Added) != 0 || read(t, filepath.Join(sets, "my song.state")) != "saved since" {
+	if u, err = p.Unpack(sets, samples); err != nil || u.Set != "my song" || u.Renamed || u.State || strings.Join(u.Own, ",") != "state" || len(u.Added) != 0 || read(t, filepath.Join(sets, "my song.state")) != "saved since" {
 		t.Errorf("unpacked twice: %+v %v", u, err)
 	}
 	// a set of that name that is another: it and its state stay, and the pack's has a number
@@ -201,12 +201,60 @@ func TestPackCarriesTheSound(t *testing.T) {
 	}
 	sets, lib := t.TempDir(), t.TempDir()
 	write(t, filepath.Join(lib, "states", "bell.state"), "mine")
-	added, kept, err := p.UnpackLibrary(lib)
-	if err != nil || len(added) != 1 || added[0] != "presets/Surge XT/Deep Sub.fxp" || len(kept) != 1 || read(t, filepath.Join(lib, "states", "bell.state")) != "mine" {
-		t.Errorf("the library: added %v kept %v %v", added, kept, err)
+	added, beside, err := p.UnpackLibrary(lib)
+	if err != nil || strings.Join(added, ",") != "presets/Surge XT/Deep Sub.fxp,states/bell-44136f.state" || strings.Join(beside, ",") != "states/bell-44136f.state" ||
+		read(t, filepath.Join(lib, "states", "bell.state")) != "mine" || read(t, filepath.Join(lib, "states", "bell-44136f.state")) != "{}" {
+		t.Errorf("the library: added %v beside %v %v", added, beside, err)
 	}
 	u, err := p.Unpack(sets, t.TempDir())
-	if err != nil || !u.Sound || !strings.HasPrefix(read(t, filepath.Join(sets, "s.sound")), "state ") {
+	if err != nil || !u.Sound || read(t, filepath.Join(sets, "s.sound")) != "state \"Dexed\" states/bell-44136f.state\n" {
 		t.Errorf("the sound file: %+v %v", u, err)
+	}
+}
+
+// Opening a pack again changes nothing, though a file of its had to be
+// given another name the first time.
+func TestAPackOpenedTwiceBesideAnotherFile(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "s"+Ext)
+	if _, err := Write(file, Song{Name: "s", Text: "a: sin 440", State: []byte("{}"), Sound: []byte("preset \"Dexed\" lib:presets/Dexed/Bell.syx\n"),
+		Library: map[string][]byte{"presets/Dexed/Bell.syx": []byte("theirs")}}); err != nil {
+		t.Fatal(err)
+	}
+	sets, lib := t.TempDir(), t.TempDir()
+	write(t, filepath.Join(lib, "presets", "Dexed", "Bell.syx"), "mine")
+	for i := range 2 {
+		p, err := Open(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		added, beside, err := p.UnpackLibrary(lib)
+		if err != nil || len(added) != 1-i || len(beside) != 1 {
+			t.Errorf("time %d: added %v beside %v %v", i+1, added, beside, err)
+		}
+		u, err := p.Unpack(sets, t.TempDir())
+		if err != nil || u.Set != "s" || u.Renamed || u.Sound != (i == 0) || len(u.Own) != 0 {
+			t.Errorf("time %d: %+v %v", i+1, u, err)
+		}
+	}
+}
+
+// A state or a sound file left where a set was would give a pack's set of
+// that name its sound: the set has another name.
+func TestASetIsNotPutBesideWhatIsLeftOfAnother(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "s"+Ext)
+	if _, err := Write(file, Song{Name: "s", Text: "a: sin 440", State: []byte("theirs")}); err != nil {
+		t.Fatal(err)
+	}
+	for _, left := range []string{"s.state", "s.sound"} {
+		p, err := Open(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sets := t.TempDir()
+		write(t, filepath.Join(sets, left), "mine")
+		u, err := p.Unpack(sets, t.TempDir())
+		if err != nil || u.Set != "s-2" || !u.Renamed || !u.State || read(t, filepath.Join(sets, left)) != "mine" || read(t, filepath.Join(sets, "s-2.state")) != "theirs" {
+			t.Errorf("beside %s: %+v %v", left, u, err)
+		}
 	}
 }
