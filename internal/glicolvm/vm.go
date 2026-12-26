@@ -371,17 +371,23 @@ func (v *VM) AddSample(name string, left, right []float32, sampleRate int) error
 	raw := unsafe.Slice((*byte)(unsafe.Pointer(&data[0])), 4*len(data)) // wasm is little-endian, as every target of ours is
 	dp, err := v.put(raw)
 	if err != nil {
-		return err
+		return noRoom(name)
 	}
 	defer v.free.Call(v.ctx, uint64(dp), uint64(len(raw)))
 	r, err := v.addSample.Call(v.ctx, uint64(np), uint64(len(name)), uint64(dp), uint64(len(data)), uint64(channels), uint64(sampleRate))
 	if err != nil {
-		return err
+		return noRoom(name)
 	}
 	if r[0] != 0 {
 		return fmt.Errorf("glicol would not take the sample %s", name)
 	}
 	return nil
+}
+
+// noRoom is what an engine that cannot take a sample has met: it keeps
+// every one it was given, for as long as it runs.
+func noRoom(name string) error {
+	return fmt.Errorf("there is no room for the sound \\%s beside those played before it (the engine holds %d MB): use fewer or shorter ones, or start susynth again", name, maxPages>>4)
 }
 
 // floats reads n 32-bit floats from the engine's memory into dst, playing
