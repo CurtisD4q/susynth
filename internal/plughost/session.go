@@ -1092,8 +1092,8 @@ func (p *plug) crashed(gone bool) {
 	if st := p.life.State(); st == plugin.Closed || st == plugin.Found || st == plugin.Loaded {
 		return // it never got as far as playing; load is dealing with it
 	}
-	p.crashes.Add(1)
 	p.life.To(plugin.Crashed)
+	p.crashes.Add(1) // after: once a crash is counted, a plug-in that is ready is back
 	if gone {
 		p.evmu.Lock()
 		p.failed = errors.New("it keeps crashing")
