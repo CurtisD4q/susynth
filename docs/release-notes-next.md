@@ -17,9 +17,18 @@ stay as they are. Two modules have new versions too, each worth taking:
 | [Glicol](https://github.com/CurtisD4q/susynth-glicol-module/releases) | 0.4.2 | A set with `mix ~t..` can be mixed out; two faults in mixing one set into another are mended; limits |
 | [Sonic Pi effects](https://github.com/CurtisD4q/susynth-sonicpi-module/releases) | 0.1.1 | Limits for effects |
 
-Download the module's archive, unpack it, and put it in the old one's place with
-`susynth modules add -replace` and the folder's name. susynth 2.0.1 plays with the older
-versions as well.
+Download each module's archive, and put it in the old one's place:
+
+```
+tar xzf glicol-0.4.2.tar.gz
+susynth modules add -replace glicol
+tar xzf sonicpi-0.1.1.tar.gz
+susynth modules add -replace sonicpi
+susynth modules
+```
+
+The last line should say 0.4.2 and 0.1.1. If susynth is open, close it and start it again.
+susynth 2.0.1 plays with the older versions as well.
 
 ## What is better
 
@@ -34,6 +43,11 @@ versions as well.
   went on rising for as long as susynth was open, though the sound was whole.
 - **An effect plug-in started afresh works again** (`x` on the Plug-ins page). It was refused as
   an instrument.
+- **A song's last moves no longer fall on the set after it.** A song that ends with a fade could
+  silence the next set, minutes later. When a set is mixed into another, the moves of the one that
+  goes out stop where they are.
+- **A render stopped with Ctrl+C leaves nothing behind.** It left a large hidden file beside the
+  one it was to write. If you have stopped renders before, look for files named `.export-…` there.
 - **A set is saved where it came from.** A set opened from a folder of its own, or a file with no
   `.glicol` ending, could be saved over a set of the same name in the sets folder.
 - **An effect that is not there is said again** when you write its line again, and is found if you
