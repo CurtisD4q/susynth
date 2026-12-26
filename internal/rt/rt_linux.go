@@ -55,3 +55,53 @@ func ThreadCPU() time.Duration {
 	}
 	return time.Duration(ts.Nano())
 }
+
+// Queue reads how long a thread has stood ready to run while others had the
+// processors. That is the system's doing, where the rest of the time off a
+// processor can be the program's own waiting: for a lock, or for a helper.
+// The zero Queue is ready to use, by one thread at a time.
+type Queue struct {
+	tid, fd int // the thread fd is of; fd is -1 where the system does not say
+	buf     [96]byte
+}
+
+// Waited is that time for the calling thread since it began, and whether the
+// system says.
+func (q *Queue) Waited() (time.Duration, bool) {
+	if tid := unix.Gettid(); tid != q.tid {
+		q.Close()
+		fd, err := unix.Open("/proc/thread-self/schedstat", unix.O_RDONLY|unix.O_CLOEXEC, 0)
+		if err != nil {
+			fd = -1
+		}
+		q.tid, q.fd = tid, fd
+	}
+	if q.fd < 0 {
+		return 0, false
+	}
+	n, err := unix.Pread(q.fd, q.buf[:], 0)
+	if err != nil || n <= 0 {
+		return 0, false
+	}
+	// "ran waited times", the first two in nanoseconds
+	var ns int64
+	field, digits := 0, 0
+	for _, c := range q.buf[:n] {
+		switch {
+		case c == ' ':
+			field++
+		case field == 1 && c >= '0' && c <= '9':
+			ns = ns*10 + int64(c-'0')
+			digits++
+		}
+	}
+	return time.Duration(ns), field == 2 && digits > 0
+}
+
+// Close lets go of what Waited opened; Waited opens it again.
+func (q *Queue) Close() {
+	if q.tid != 0 && q.fd >= 0 {
+		unix.Close(q.fd)
+	}
+	q.tid = 0
+}
