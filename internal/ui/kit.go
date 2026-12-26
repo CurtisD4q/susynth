@@ -165,14 +165,18 @@ func (a *App) screen(p page) *mint.Screen {
 // canLeave is asked before Mint closes a screen. Only quitting loses the
 // editor: moving between pages keeps the code, so that is not asked about.
 func (a *App) canLeave(c *mint.Ctx) bool {
-	if !a.quit || !a.dirty {
+	if !a.quit {
 		return true
 	}
-	if c.Confirm("Quit without saving?", "The code in the editor has changes that are not saved. ^S saves them.") {
-		return true
+	if a.dirty && !c.Confirm("Quit without saving?", "The code in the editor has changes that are not saved. ^S saves them.") {
+		a.quit = false
+		return false
 	}
-	a.quit = false
-	return false
+	if a.exports.writing() && !c.Confirm("Quit while the export is written?", "The sound that is being exported is not finished: quitting now, there will be no file of it.") {
+		a.quit = false
+		return false
+	}
+	return true
 }
 
 // setPage makes p the page shown, with its lists read afresh.

@@ -2,6 +2,7 @@ package export
 
 import (
 	"bufio"
+	"context"
 	"encoding/binary"
 	"fmt"
 	"io"
@@ -60,10 +61,30 @@ const MaxLimitDB = 8.0
 // loudness with its peaks held under the target's by the master's
 // limiter, and written. The file says what it is (tags), where its format
 // can.
-func WriteTagged(path string, target *Target, tags Tags, render func(write func([]float32) error) error) (Report, error) {
+//
+// ctx is done when the render is stopped. It is watched at every block, of
+// the render and of the mastering after it, which for a long song takes as
+// long again: stopped, nothing is left beside path, what was at path stays,
+// and the error is ErrStopped.
+func WriteTagged(ctx context.Context, path string, target *Target, tags Tags, render func(write func([]float32) error) error) (Report, error) {
 	w, err := CreateTagged(path, tags)
 	if err != nil {
 		return Report{}, err
+	}
+	watch := func(w Writer) {
+		if w, ok := w.(interface{ watch(context.Context) }); ok {
+			w.watch(ctx)
+		}
+	}
+	watch(w)
+	// going is write while the render is not stopped
+	going := func(write func([]float32) error) func([]float32) error {
+		return func(s []float32) error {
+			if ctx.Err() != nil {
+				return ErrStopped
+			}
+			return write(s)
+		}
 	}
 	fail := func(err error) (Report, error) { // what was at path stays
 		w.Discard()
@@ -71,8 +92,11 @@ func WriteTagged(path string, target *Target, tags Tags, render func(write func(
 	}
 	if target == nil {
 		m := loudness.New(true)
-		if err := render(func(s []float32) error { m.Write(s); return w.Write(s) }); err != nil {
+		if err := render(going(func(s []float32) error { m.Write(s); return w.Write(s) })); err != nil {
 			return fail(err)
+		}
+		if ctx.Err() != nil {
+			return fail(ErrStopped)
 		}
 		if err := w.Close(); err != nil {
 			return Report{}, err
@@ -81,7 +105,7 @@ func WriteTagged(path string, target *Target, tags Tags, render func(write func(
 	}
 
 	// the render, kept as it is
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".master-*.f32")
+	tmp, err := os.CreateTemp(filepath.Dir(path), fmt.Sprintf(".master-%d-*.f32", os.Getpid()))
 	if err != nil {
 		return fail(err)
 	}
@@ -90,7 +114,7 @@ func WriteTagged(path string, target *Target, tags Tags, render func(write func(
 	first := loudness.New(true)
 	kept := bufio.NewWriterSize(tmp, 1<<16)
 	var raw []byte
-	err = render(func(s []float32) error {
+	err = render(going(func(s []float32) error {
 		first.Write(s)
 		raw = raw[:0]
 		for _, v := range s {
@@ -98,7 +122,7 @@ func WriteTagged(path string, target *Target, tags Tags, render func(write func(
 		}
 		_, err := kept.Write(raw)
 		return err
-	})
+	}))
 	if err == nil {
 		err = kept.Flush()
 	}
@@ -120,6 +144,9 @@ func WriteTagged(path string, target *Target, tags Tags, render func(write func(
 		buf := make([]byte, 8*4800)
 		block := make([]float32, 0, 2*4800)
 		out := func(block []float32) error {
+			if ctx.Err() != nil {
+				return ErrStopped
+			}
 			for _, v := range block {
 				if math.Abs(float64(v)) > ceiling {
 					rep.Limited = true
@@ -191,8 +218,12 @@ func WriteTagged(path string, target *Target, tags Tags, render func(write func(
 		if w, err = CreateTagged(path, tags); err != nil {
 			return Report{}, err
 		}
+		watch(w)
 		ceiling *= loudness.Gain(target.PeakDB - rep.TruePeak - peakSlack)
 		rep, err = pass(gainDB, ceiling, w.Write)
+	}
+	if err == nil && ctx.Err() != nil {
+		err = ErrStopped
 	}
 	if err != nil {
 		return fail(err)

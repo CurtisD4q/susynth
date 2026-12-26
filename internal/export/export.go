@@ -15,8 +15,10 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/flacenc"
@@ -117,6 +119,7 @@ func CreateTagged(path string, tags Tags) (Writer, error) {
 	if to, err := filepath.EvalSymlinks(path); err == nil {
 		w.path = to // a link stays one: the file it names is written
 	}
+	sweep(filepath.Dir(w.path))
 	old, err := os.Stat(w.path)
 	if err == nil && !old.Mode().IsRegular() { // a device, say: there is nothing to keep, or to put in its place
 		w.format, err = begin(w.path)
@@ -161,6 +164,14 @@ func (w *whole) Write(s []float32) error {
 	return err
 }
 
+// watch has the file made with a stop watched: ctx is done when the render
+// is stopped. Without it an MP3 watches for the signals itself.
+func (w *whole) watch(ctx context.Context) {
+	if f, ok := w.format.(interface{ watch(context.Context) }); ok {
+		f.watch(ctx)
+	}
+}
+
 func (w *whole) Close() error {
 	err := w.named(w.format.Close())
 	if w.bad != nil {
@@ -201,6 +212,42 @@ var ErrStopped = errors.New("stopped: nothing is written")
 
 // Stops are the signals that stop a render.
 var Stops = []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP}
+
+// left is how long a hidden file of a render must have lain untouched to
+// be taken for one that a render left behind: longer than any render goes
+// without writing, and than a folder shared with another computer, whose
+// programs cannot be asked after, could need.
+const left = time.Hour
+
+// sweep takes away the hidden files that renders left in dir when they were
+// ended with no time to clear up (killed, the computer turned off): an hour
+// of sound is a gigabyte of them. One is left where it was written within
+// the hour, or the program that wrote it is still running.
+func sweep(dir string) {
+	for _, pattern := range []string{".export-*", ".master-*"} {
+		found, _ := filepath.Glob(filepath.Join(dir, pattern))
+		for _, file := range found {
+			st, err := os.Lstat(file)
+			if err != nil || !st.Mode().IsRegular() || time.Since(st.ModTime()) < left {
+				continue
+			}
+			if pid, ok := writerOf(filepath.Base(file)); ok && (pid == os.Getpid() || running(pid)) {
+				continue
+			}
+			os.Remove(file)
+		}
+	}
+}
+
+// writerOf is the program that wrote a hidden file, by its number in the
+// file's name (.export-NUMBER-…); not ok for a name without one, as older
+// versions gave.
+func writerOf(name string) (pid int, ok bool) {
+	_, rest, _ := strings.Cut(name, "-")
+	num, _, more := strings.Cut(rest, "-")
+	pid, err := strconv.Atoi(num)
+	return pid, more && err == nil && pid > 0
+}
 
 // flacWriter writes 24-bit FLAC: the samples a WAV of the same sound has.
 type flacWriter struct {
@@ -296,7 +343,10 @@ type mp3Writer struct {
 	tmp, out string
 	tool     string
 	args     []string
+	stop     context.Context // done when the render is stopped; nil: the signals are watched
 }
+
+func (w *mp3Writer) watch(ctx context.Context) { w.stop = ctx }
 
 func newMP3(path string, tags Tags) (format, error) {
 	tool, args, ok := MP3Tool()
@@ -307,7 +357,7 @@ func newMP3(path string, tags Tags) (format, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, err := os.CreateTemp(filepath.Dir(out), ".export-*.wav")
+	f, err := os.CreateTemp(filepath.Dir(out), fmt.Sprintf(".export-%d-*.wav", os.Getpid()))
 	if err != nil {
 		return nil, err
 	}
@@ -336,8 +386,15 @@ func (w *mp3Writer) Close() error {
 	}
 	// a long song takes the tool seconds: stopped then, it is ended, and
 	// neither file is left
-	ctx, done := signal.NotifyContext(context.Background(), Stops...)
-	defer done()
+	ctx := w.stop
+	if ctx == nil {
+		var done func()
+		ctx, done = signal.NotifyContext(context.Background(), Stops...)
+		defer done()
+	}
+	if ctx.Err() != nil {
+		return ErrStopped
+	}
 	if said, err := exec.CommandContext(ctx, w.tool, w.args...).CombinedOutput(); err != nil {
 		os.Remove(w.out)
 		if ctx.Err() != nil {

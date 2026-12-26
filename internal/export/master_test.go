@@ -1,6 +1,7 @@
 package export
 
 import (
+	"context"
 	"math"
 	"os"
 	"path/filepath"
@@ -86,7 +87,7 @@ func TestASongIsMasteredToItsTarget(t *testing.T) {
 		"drums, under a lower ceiling":       {drums(6), Target{-20, -3}, true, true},
 	} {
 		path := filepath.Join(t.TempDir(), "x.flac")
-		rep, err := WriteTagged(path, &c.target, Tags{}, rendering(c.sound))
+		rep, err := WriteTagged(context.Background(), path, &c.target, Tags{}, rendering(c.sound))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -118,7 +119,7 @@ func TestThePeakHoldsWhenTheLoudnessCannotBeReached(t *testing.T) {
 	for i := 0; i < len(click); i += 2 * 4800 {
 		click[i], click[i+1] = 1, -1
 	}
-	rep, err := WriteTagged(path, &Target{-6, -1}, Tags{}, rendering(click))
+	rep, err := WriteTagged(context.Background(), path, &Target{-6, -1}, Tags{}, rendering(click))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +138,7 @@ func TestThePeakHoldsWhenTheLoudnessCannotBeReached(t *testing.T) {
 func TestWithoutATargetNothingIsChanged(t *testing.T) {
 	dir := t.TempDir()
 	s := drums(3)
-	rep, err := WriteTagged(filepath.Join(dir, "a.flac"), nil, Tags{}, rendering(s))
+	rep, err := WriteTagged(context.Background(), filepath.Join(dir, "a.flac"), nil, Tags{}, rendering(s))
 	if err != nil || rep.Mastered || rep.LUFS > -10 || rep.LUFS < -40 || rep.TruePeak > 0.5 {
 		t.Fatalf("%+v %v", rep, err)
 	}
@@ -152,11 +153,11 @@ func TestWithoutATargetNothingIsChanged(t *testing.T) {
 	if !strings.Contains(rep.String(), "LUFS, true peak") || strings.Contains(rep.String(), "mastered") {
 		t.Errorf("%s", rep)
 	}
-	rep, err = WriteTagged(filepath.Join(dir, "c.flac"), &Target{-14, -1}, Tags{}, rendering(make([]float32, 2*engine.SampleRate)))
+	rep, err = WriteTagged(context.Background(), filepath.Join(dir, "c.flac"), &Target{-14, -1}, Tags{}, rendering(make([]float32, 2*engine.SampleRate)))
 	if err != nil || rep.String() != "silence" || rep.GainDB != 0 {
 		t.Errorf("silence: %+v %v", rep, err)
 	}
-	if _, err := WriteTagged(filepath.Join(dir, "d.ogg"), nil, Tags{}, rendering(s)); err == nil {
+	if _, err := WriteTagged(context.Background(), filepath.Join(dir, "d.ogg"), nil, Tags{}, rendering(s)); err == nil {
 		t.Error("an .ogg was written")
 	}
 }

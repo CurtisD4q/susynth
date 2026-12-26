@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -43,5 +44,37 @@ func TestAStoppedRenderLeavesNothing(t *testing.T) {
 		if all, _ := os.ReadDir(dir); len(all) != 1 {
 			t.Errorf("%v: left behind: %v", sig, all)
 		}
+	}
+}
+
+// A command that an agent calls off is told to stop as Ctrl+C tells it, and
+// so has the time to take away what it has written: it is not ended
+// outright, which nothing can catch.
+func TestACommandCalledOffIsToldToStop(t *testing.T) {
+	dir := t.TempDir()
+	self := filepath.Join(dir, "self")
+	told := filepath.Join(dir, "told")
+	script := "#!/bin/sh\ntrap ': > \"" + told + "\"; exit 1' INT\n: > \"" + filepath.Join(dir, "began") + "\"\nwhile :; do sleep 0.05; done\n"
+	if err := os.WriteFile(self, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	d := &songDir{path: dir, self: self}
+	ctx, off := context.WithCancel(context.Background())
+	defer off()
+	go func() {
+		for range 400 {
+			if _, err := os.Stat(filepath.Join(dir, "began")); err == nil {
+				break
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+		off()
+	}()
+	began := time.Now()
+	if _, failed := d.run(ctx, "render"); !failed {
+		t.Error("called off, it is said to have gone well")
+	}
+	if _, err := os.Stat(told); err != nil || time.Since(began) > 4*time.Second {
+		t.Errorf("it was not told to stop (%v), or was waited for until it was ended: %v", err, time.Since(began))
 	}
 }
