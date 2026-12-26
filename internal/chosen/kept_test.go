@@ -32,14 +32,18 @@ func TestTheLanguagesAreThoseThatAreThere(t *testing.T) {
 		}
 	}
 	write(".knock")
-	if !IsSet("door.knock") || !IsSet("door.knock") {
-		t.Error("the module was added, and door.knock is no set")
+	for range 2 { // the second is answered from what was kept
+		if !IsSet("door.knock") {
+			t.Error("the module was added, and door.knock is no set")
+		}
 	}
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}
-	if IsSet("door.knock") || IsSet("door.knock") {
-		t.Error("the module was taken away, and door.knock is a set")
+	for range 2 {
+		if IsSet("door.knock") {
+			t.Error("the module was taken away, and door.knock is a set")
+		}
 	}
 	write(".knock")
 	if !IsSet("door.knock") {
