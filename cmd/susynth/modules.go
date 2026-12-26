@@ -78,6 +78,9 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 			}
 		}
 		tidyCache() // what was compiled for the module as it was
+		if m.Name == chosen.Name && chosen.Asked() {
+			compileAdded(out)
+		}
 		return 0
 	case args[0] == "check" && (len(args) == 2 || len(args) == 3):
 		return checkModule(dir, args[1:], out, errw)
