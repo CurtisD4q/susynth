@@ -120,6 +120,89 @@ func OfStem(stem string) string {
 	return strings.TrimSuffix(stem, noEnding)
 }
 
+// Beside is the file with ext (.state, .sound) kept beside the set in file:
+// its Stem's. A set can have been called something else when its files were
+// written: with only the main language, door.knock.glicol was door.knock, and
+// had door.knock.state. Where the set has none under its name, and has one
+// under that, it is still its own.
+func Beside(file, ext string) string {
+	own := Stem(file) + ext
+	if !there(own) {
+		if was := formerly(file); was != "" && there(was+ext) {
+			return was + ext
+		}
+	}
+	return own
+}
+
+// formerly is the Stem the set in file had, or would have had, before a
+// language was added or taken away; "" where that is no other, or is
+// another set's now.
+func formerly(file string) string {
+	short, ok := strings.CutSuffix(file, Ending)
+	if !ok || short == "" || os.IsPathSeparator(short[len(short)-1]) || filepath.Ext(short) == "" {
+		return ""
+	}
+	was := short
+	if Stem(file) == short {
+		was = file
+	}
+	if there(OfStem(was)) {
+		return ""
+	}
+	return was
+}
+
+// formerOf is the set whose files are kept under stem because it was called
+// that before; "" where there is none.
+func formerOf(stem string) string {
+	for _, file := range []string{stem + Ending, stem} {
+		if there(file) && formerly(file) == stem {
+			return file
+		}
+	}
+	return ""
+}
+
+// OfKept is the set that a file with stem before its ending is kept beside:
+// OfStem's, or where there is no such set the one that was called that.
+func OfKept(stem string) string {
+	file := OfStem(stem)
+	if !there(file) {
+		if was := formerOf(stem); was != "" {
+			return was
+		}
+	}
+	return file
+}
+
+// MakeRoom is called before a set is first written to file. Another that was
+// called what this one will be, and keeps files under that name still, has
+// them under its own from here on: what is kept beside the new set is the
+// new set's. It returns the files with their new names.
+func MakeRoom(file string) (moved []string, err error) {
+	stem := Stem(file)
+	was := formerOf(stem)
+	if there(file) || was == "" || was == file {
+		return nil, nil
+	}
+	for _, ext := range []string{".state", ".sound", ".plugins.json"} {
+		if to := Stem(was) + ext; there(stem+ext) && !there(to) {
+			if err := os.Rename(stem+ext, to); err != nil {
+				return moved, err
+			}
+			moved = append(moved, to)
+		}
+	}
+	return moved, nil
+}
+
+// there says whether a file has something at it.
+func there(file string) bool {
+	_, err := os.Lstat(file)
+	return err == nil
+}
+
 // Find is the file in dir of the set called name. A name kept from before a
 // language was added may now be another's: where there is no such set, and
 // there is one in the main language, it is that.
