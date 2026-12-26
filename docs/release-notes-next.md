@@ -14,7 +14,7 @@ stay as they are. Two modules have new versions too, each worth taking:
 
 | Module | New version | What is new |
 |---|---|---|
-| [Glicol](https://github.com/CurtisD4q/susynth-glicol-module/releases) | 0.4.2 | The keys wait far less at Alt+Enter in a long song; faults in mixing one set into another are mended; limits |
+| [Glicol](https://github.com/CurtisD4q/susynth-glicol-module/releases) | 0.4.2 | The keys wait far less at Alt+Enter in a long song; faults in mixing one set into another are mended; a section begins with its own chord; limits |
 | [Sonic Pi effects](https://github.com/CurtisD4q/susynth-sonicpi-module/releases) | 0.1.1 | Limits for effects |
 
 Download each module's archive, and put it in the old one's place:
@@ -53,6 +53,10 @@ susynth 2.0.1 plays with the older versions as well.
   that it was too much to play.
 - **A pack sounds as it was packed**, where you have files of your own by the same names. A preset
   of yours could play in place of the song's.
+- **A section begins with its own chord.** Two faults could give its first notes the chord of the
+  section before. With `// humanise`, a first note could be played early, and the first notes of
+  the song could be missing: mended in the Glicol module 0.4.2. And where a section has a tempo of
+  its own, a plug-in, a sampled instrument or the voice was given both chords, and held both.
 - **A song whose sections are written by its JavaScript is rendered whole.** It stopped after 30
   seconds.
 - **A render that is stopped leaves nothing behind**: with Ctrl+C, by `kill`, or by closing its

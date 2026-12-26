@@ -1395,7 +1395,8 @@ func (l language) heardIn(code string) func(chain string, at int64) bool {
 
 // RenderNotes is Render that also gives record every note the chains
 // play, block by block: the sample its block starts on (on the engine's
-// clock) and the notes, each with its frame in the block.
+// clock) and the notes, each with its frame in the block. They are all that
+// Glicol played, those too that nothing else is given (feed.oldNotes).
 func RenderNotes(eng *engine.Engine, cacheDir, code string, seconds float64, write func([]float32) error, record func(int64, []engine.ChainNote)) ([]Note, error) {
 	return renderNotes(New(eng, cacheDir), code, seconds, write, record)
 }
@@ -1410,7 +1411,7 @@ func renderNotes(s *Seq, code string, seconds float64, write func([]float32) err
 	eng := s.Eng
 	defer s.Close()
 	s.fetchWaits = true
-	s.feed.record = record
+	s.feed.record, s.feed.whole = record, true
 	eng.SetSFZWait(true) // a render waits for an SFZ instrument's samples
 	defer eng.SetSFZWait(false)
 	<-s.ready
