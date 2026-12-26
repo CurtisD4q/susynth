@@ -139,12 +139,12 @@ func (a *App) goLive(i int) {
 	}
 }
 
-// mayReplaceEditor checks before a set from the list replaces unsaved code:
+// mayReplaceEditor checks before another set replaces unsaved code:
 // a pop-up off the Play page, and on it a second press within 4 seconds.
 func (a *App) mayReplaceEditor() bool {
 	if a.dirty && a.page != pagePlay && a.inMint {
 		// Off the Play page a pop-up asks; on it nothing covers the code.
-		if !mint.Confirm("Unsaved changes", "The editor has changes that are not saved. Discard them and load the next set? (^S saves first.)") {
+		if !mint.Confirm("Unsaved changes", "The editor has changes that are not saved. Discard them and load the other set? (^S saves first.)") {
 			return false
 		}
 	} else if a.dirty && time.Now().After(a.discardUntil) {

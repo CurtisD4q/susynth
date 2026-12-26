@@ -946,6 +946,9 @@ func (a *App) ctrlKey(r rune) {
 		}
 		a.startPrompt("save", "save set as (name or path): ", initial)
 	case 'o':
+		if !a.mayReplaceEditor() {
+			return
+		}
 		a.startPrompt("load", "open (set name or path, Tab completes): ", "")
 		a.say("sets: "+a.listSets()+a.w("   · or a path to a {.ext} file anywhere: ~/songs/groove{.ext}"), false)
 	case 'l':

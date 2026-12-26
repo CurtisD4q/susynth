@@ -197,3 +197,44 @@ func TestTabKeepsLettersWhole(t *testing.T) {
 		t.Errorf("~/ca completes to %q", got)
 	}
 }
+
+// Another set does not replace unsaved changes at one press: ^O says so
+// first, and so does Enter on the Sets page.
+func TestOpeningASetKeepsUnsavedChanges(t *testing.T) {
+	a := testApp()
+	a.ed = newEditor("o: sin 1\n")
+	a.saveSet("groove")
+	a.saveSet("grime")
+	a.ed.SetText("o: sin 2\n")
+	a.dirty = true
+	open := func() {
+		a.handleKey(key{kind: kCtrl, r: 'o'})
+		if a.prompt == nil {
+			return
+		}
+		for _, r := range "groove" {
+			a.promptKey(key{kind: kRune, r: r})
+		}
+		a.promptKey(key{kind: kEnter})
+	}
+	open()
+	if a.ed.Text() != "o: sin 2\n" || !strings.Contains(a.status, "unsaved changes") {
+		t.Fatalf("the first ^O: %q (%s)", a.ed.Text(), a.status)
+	}
+	open()
+	if a.ed.Text() != "o: sin 1\n" || a.dirty {
+		t.Errorf("the second ^O: %q (%s)", a.ed.Text(), a.status)
+	}
+	a.ed.SetText("o: sin 3\n")
+	a.dirty = true
+	a.gotoPage(pageSets)
+	enter := func() { a.pageKey(key{kind: kEnter}) }
+	enter()
+	if a.ed.Text() != "o: sin 3\n" || a.page != pageSets {
+		t.Fatalf("the first Enter on Sets: %q (%s)", a.ed.Text(), a.status)
+	}
+	enter()
+	if a.ed.Text() != "o: sin 1\n" || a.page != pagePlay {
+		t.Errorf("the second Enter on Sets: %q (%s)", a.ed.Text(), a.status)
+	}
+}

@@ -2634,7 +2634,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+e` | run the cursor's chain alone: the other chains play on as they were last run |
 | `^G` | stop; the next run starts from the top of the bar |
 | `^P` | stop, or run the code again |
-| `^R` | record a WAV · `^S` / `^O` save / open a set (`.glicol`): a name, or a path anywhere (Tab completes) |
+| `^R` | record a WAV · `^S` / `^O` save / open a set (`.glicol`): a name, or a path anywhere (Tab completes). With unsaved changes `^O` is asked for twice |
 | `Shift` + arrows | select text (also with Home, End, PgUp, PgDn) · `^A` selects everything |
 | `^C` / `^X` / `^V` | copy / cut / paste the selection (with nothing selected: the whole line) |
 | `^Z` / `^Y` | undo / redo · `^K` deletes the current line |
