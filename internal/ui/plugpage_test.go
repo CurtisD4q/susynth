@@ -53,6 +53,7 @@ func (f *fakePlugs) Save() map[string]plughost.Saved {
 	return map[string]plughost.Saved{"Dexed": {ID: "dexed", Format: "clap", State: []byte("its sound")}}
 }
 func (f *fakePlugs) Keep(saved map[string]plughost.Saved) { f.kept = saved }
+func (f *fakePlugs) Kept(saved map[string]plughost.Saved) { f.kept = saved }
 
 func (f *fakePlugs) Want(name string) { f.wanted = append(f.wanted, name) }
 func (f *fakePlugs) Plugs() []plughost.PlugView {

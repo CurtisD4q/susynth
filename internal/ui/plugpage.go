@@ -43,6 +43,7 @@ type plugSession interface {
 	Wave(name string) []float32
 	Save() map[string]plughost.Saved
 	Keep(saved map[string]plughost.Saved)
+	Kept(saved map[string]plughost.Saved)
 	Close()
 }
 
@@ -393,7 +394,7 @@ func (a *App) keepPlugSounds() {
 	}
 	a.setFavs(a.songFavs)
 	a.plugs.Keep(a.songPlugs)
-	a.plugTouched = false
+	a.plugsUntouched()
 }
 
 // reopen builds the page shown again, when what it lists has changed shape.
@@ -521,7 +522,7 @@ func (a *App) plugKey(k key) {
 		case a.ps.presets && isRune('p'):
 			if p, ok := a.selectedPreset(); ok {
 				a.plugs.Preset(a.ps.plug, p.Name)
-				a.plugTouched, a.dirty = true, true
+				a.touchPlug(a.ps.plug)
 				a.auditionPlug(a.ps.plug)
 			}
 		case a.ps.presets && isRune('k'):

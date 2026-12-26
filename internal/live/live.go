@@ -86,6 +86,7 @@ type Seq struct {
 	named     map[string]bool        // the plug-ins the last run named (presetMu)
 	presets   map[string]string      // by plug-in: the preset the code last loaded (usePlugs)
 	sets      map[string]float64     // by plug-in and control: what the code last set
+	serials   map[string]int64       // by plug-in: which one had those (asked)
 	plugCode  string                 // the code usePlugs last read
 	sfzIDs    map[string]int         // by file: the id its SFZ instrument is loaded under
 	sfzSaid   bool                   // it has said that SFZ samples are read as their notes first play
@@ -1464,6 +1465,49 @@ func (s *Seq) tryAgain(uses []songmodel.PlugUse, host plugin.Host) {
 	}
 }
 
+// asked says that plug-in name has just been asked for. Where that is not
+// the one the code gave a preset and controls to, since that was let go or
+// started afresh, this one is to have them too.
+func (s *Seq) asked(name string, host plugin.Host) {
+	h, ok := host.(interface{ Serial(name string) int64 })
+	if !ok {
+		return
+	}
+	now, k := h.Serial(name), strings.ToLower(name)
+	s.presetMu.Lock()
+	defer s.presetMu.Unlock()
+	if s.serials[k] == now {
+		return
+	}
+	if s.serials == nil {
+		s.serials = map[string]int64{}
+	}
+	s.serials[k] = now
+	maps.DeleteFunc(s.presets, func(n, _ string) bool { return strings.EqualFold(n, name) })
+	maps.DeleteFunc(s.sets, func(c string, _ float64) bool { return strings.HasPrefix(c, k+"\x00") })
+}
+
+// letPlugsGo tells the host which plug-ins the code names, so that it can
+// let the others go in time.
+func (s *Seq) letPlugsGo(code string, host plugin.Host) {
+	h, ok := host.(interface{ Use(names []string) })
+	if !ok {
+		return
+	}
+	var names []string
+	for _, u := range s.in.songOf(code).Plugs {
+		if !u.SFZ && !u.Builtin {
+			names = append(names, u.Name)
+		}
+	}
+	for _, b := range s.in.songOf(code).Buses {
+		if b.Plugin != "" {
+			names = append(names, b.Plugin)
+		}
+	}
+	h.Use(names)
+}
+
 // usePlugs gives the engine the plug-ins the code's comments name
 // (glicol.Plugs), and starts loading them. A comment that names a chain
 // the code does not have is said only when its plug-in is installed: a
@@ -1476,6 +1520,7 @@ func (s *Seq) usePlugs(code string) {
 	s.dropSlices(uses)
 	host := s.Eng.Plugins()
 	s.tryAgain(uses, host)
+	defer s.letPlugsGo(code, host)
 	defer s.setLFOs(code, host)     // after the controls are set: an lfo swings about what a set line gives
 	defer s.setControls(code, host) // once the plug-ins are asked for
 	own := s.ownCode(code)          // what is wrong with a set being mixed out was said as it was run
@@ -1571,6 +1616,7 @@ func (s *Seq) usePlugs(code string) {
 		if u.Effect {
 			if fx, ok := host.(plugin.FXHost); ok {
 				fx.WantFX(u.Name) // loaded even when bypassed, to come back at once
+				s.asked(u.Name, host)
 			}
 			if u.Off {
 				continue
@@ -1579,6 +1625,7 @@ func (s *Seq) usePlugs(code string) {
 			cp.FX = append(cp.FX, engine.ChainFX{Plugin: u.Name, Key: s.in.trackName(u.Key), Line: u.Line})
 		} else {
 			host.Want(u.Name)
+			s.asked(u.Name, host)
 			cp.Instrument, cp.SFZ = u.Name, nil
 		}
 		// a preset loads when the code first asks for it, or another:
@@ -1646,6 +1693,7 @@ func (s *Seq) useBuses(code string, host plugin.Host) {
 				s.note(Note{Kind: "log", Warn: true, Line: b.Line, Text: "bus " + b.Name + ": plug-ins cannot run here, so what is sent to it is not heard"})
 			} else {
 				fx.WantFX(b.Plugin)
+				s.asked(b.Plugin, host)
 			}
 		}
 		defs = append(defs, engine.BusDef{Name: b.Name, FX: b.FX, Plugin: b.Plugin, Opts: b.Opts, Key: s.in.trackName(b.Key)})
@@ -1672,17 +1720,16 @@ func (s *Seq) setControls(code string, host plugin.Host) {
 		// says another value: running it again keeps a knob turned since
 		copies := s.in.songOf(code).Copies
 		for _, ps := range slices.Clone(s.in.songOf(code).PlugSets) {
-			k := strings.ToLower(ps.Plug) + "\x00" + ps.Control
 			s.presetMu.Lock()
-			if v, ok := s.sets[k]; !ok || v != ps.Value {
-				host.Set(ps.Plug, ps.Control, ps.Value, 0)
-				for _, c := range copies[strings.ToLower(ps.Plug)] { // a group line's copies are set as it is
-					host.Set(c, ps.Control, ps.Value, 0)
+			for _, name := range append([]string{ps.Plug}, copies[strings.ToLower(ps.Plug)]...) { // a group line's copies are set as it is
+				k := strings.ToLower(name) + "\x00" + ps.Control
+				if v, ok := s.sets[k]; !ok || v != ps.Value {
+					host.Set(name, ps.Control, ps.Value, 0)
+					if s.sets == nil {
+						s.sets = map[string]float64{}
+					}
+					s.sets[k] = ps.Value
 				}
-				if s.sets == nil {
-					s.sets = map[string]float64{}
-				}
-				s.sets[k] = ps.Value
 			}
 			s.presetMu.Unlock()
 		}

@@ -111,6 +111,7 @@ func (a *App) applyPlugins() {
 	}
 	seq := a.seq
 	s, err := plughost.Open(plughost.SessionConfig{Env: env, Rate: engine.SampleRate, MaxFrames: 4096,
+		Held:    a.plugIsHeld,
 		Effects: func() []string { return modules.EffectNames(engine.EffectNames()) },
 		Log: func(text string, warn bool) {
 			if seq != nil {

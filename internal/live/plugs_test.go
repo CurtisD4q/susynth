@@ -124,3 +124,61 @@ func TestAMissingEffectIsLookedForAgain(t *testing.T) {
 		}
 	}
 }
+
+// lettingHost lets go of a plug-in the moment the code does not name it.
+type lettingHost struct {
+	wantHost
+	here map[string]int64
+	made int64
+	used []string
+}
+
+func (h *lettingHost) Want(name string) {
+	h.wantHost.Want(name)
+	if h.here[strings.ToLower(name)] == 0 {
+		h.made++
+		h.here[strings.ToLower(name)] = h.made
+	}
+}
+func (h *lettingHost) WantFX(name string)       { h.Want(name) }
+func (h *lettingHost) Serial(name string) int64 { return h.here[strings.ToLower(name)] }
+func (h *lettingHost) Use(names []string) {
+	h.used = names
+	for n := range h.here {
+		if !slices.ContainsFunc(names, func(u string) bool { return strings.EqualFold(u, n) }) {
+			delete(h.here, n)
+		}
+	}
+}
+
+// The host is told which plug-ins the code names, and one that was let go
+// and comes back is given its preset and its controls again. One that stayed
+// is not: that would undo what was changed by hand since.
+func TestAPluginThatComesBackAfreshIsSetAgain(t *testing.T) {
+	host := &lettingHost{here: map[string]int64{}}
+	eng := engine.New()
+	eng.SetPlugins(host)
+	s := New(eng, testCache)
+	defer s.Close()
+	<-s.Ready()
+	const chains = "lead: seq 60 >> sawsynth 0.01 0.1 >> mul 0.3\npad: seq 48 >> trisynth 0.1 0.3 >> mul 0.3\n"
+	const bus = "// bus hall through Room\n// pad sends 0.3 to hall\n"
+	const lead = "// lead plays Odin2 preset Bright\n// set \"Odin2\" \"Cutoff\" 0.4\n"
+	for i, step := range []struct {
+		code          string
+		used          []string
+		presets, sets int // in all, after it
+	}{
+		{chains + bus + lead, []string{"Odin2", "Room"}, 1, 1},
+		{chains + bus + lead, []string{"Odin2", "Room"}, 1, 1},
+		{chains + bus, []string{"Room"}, 1, 1},
+		{chains + bus + lead, []string{"Odin2", "Room"}, 2, 2},
+		{chains, nil, 2, 2},
+	} {
+		s.Run(step.code, 0)
+		play(s, 0.1)
+		if !slices.Equal(host.used, step.used) || len(host.presets) != step.presets || len(host.sets) != step.sets {
+			t.Fatalf("step %d: used %q, presets %q, sets %q", i, host.used, host.presets, host.sets)
+		}
+	}
+}

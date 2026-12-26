@@ -114,7 +114,10 @@ func (a *App) saveState(setPath string) bool {
 	os.Remove(plughost.SavedPath(setPath))
 	a.startMix, a.songPlugs, a.songFavs = st.Mix.Tracks, st.Plugins, st.Favourites
 	a.eng.SetStartMix(a.startMix)
-	a.plugTouched = false
+	if a.plugs != nil {
+		a.plugs.Kept(a.songPlugs) // one that is let go, or started afresh, comes back as it was saved
+	}
+	a.plugsUntouched()
 	return true
 }
 
