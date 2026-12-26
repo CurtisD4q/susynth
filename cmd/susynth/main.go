@@ -491,11 +491,8 @@ func check(args []string) int {
 	var sets []string
 	for _, a := range args {
 		if st, err := os.Stat(a); err == nil && st.IsDir() {
-			there, _ := os.ReadDir(a) // in the order of their names
-			for _, e := range there {
-				if chosen.IsSet(e.Name()) {
-					sets = append(sets, filepath.Join(a, e.Name()))
-				}
+			for _, name := range chosen.SetsIn(a) {
+				sets = append(sets, filepath.Join(a, name))
 			}
 			continue
 		}

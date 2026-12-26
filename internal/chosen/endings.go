@@ -120,6 +120,23 @@ func OfStem(stem string) string {
 	return strings.TrimSuffix(stem, noEnding)
 }
 
+// SetsIn are the names of the set files in the folder dir, in their order. A
+// folder that is called as a set would be (songs.knock) is none.
+func SetsIn(dir string) []string {
+	var names []string
+	in, _ := os.ReadDir(dir)
+	for _, e := range in {
+		if !IsSet(e.Name()) || e.IsDir() {
+			continue
+		}
+		if st, err := os.Stat(filepath.Join(dir, e.Name())); err == nil && st.IsDir() { // a link to one
+			continue
+		}
+		names = append(names, e.Name())
+	}
+	return names
+}
+
 // Find is the file in dir of the set called name. A name kept from before a
 // language was added may now be another's: where there is no such set, and
 // there is one in the main language, it is that.
