@@ -61,6 +61,7 @@ func TestNotesThatAreNotThisReleases(t *testing.T) {
 		"no text":           {"# susynth 2.0.0\n\n", "v2.0.0", "no text"},
 		"empty":             {"", "v2.0.0", "missing or empty"},
 		"another download":  {"# susynth 2.0.0\n\nGet susynth-1.9.0.tar.gz.\n", "v2.0.0", "another version"},
+		"a module's":        {"# susynth 2.0.0\n\nGet glicol-0.4.2.tar.gz.\n", "v2.0.0", "Get glicol"},
 		"a link in the dir": {"# susynth 2.0.0\n\nSee [it](design/x.md).\n", "v2.0.0", "lead nowhere"},
 		"a whole link":      {"# susynth 2.0.0\n\nSee [it](https://example.com/x).\n", "v2.0.0", "See [it]"},
 	} {
@@ -69,7 +70,7 @@ func TestNotesThatAreNotThisReleases(t *testing.T) {
 			t.Fatal(err)
 		}
 		out, ok := notes(t, file, c.tag)
-		if want := name == "right" || name == "any version" || name == "a whole link"; ok != want || !strings.Contains(out, c.says) {
+		if want := name == "right" || name == "any version" || name == "a module's" || name == "a whole link"; ok != want || !strings.Contains(out, c.says) {
 			t.Errorf("%s: taken %v: %s", name, ok, out)
 		}
 	}
