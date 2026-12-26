@@ -80,6 +80,11 @@ pack that exists opens as before.
   other. So a set of another language is called by its whole file name: `door.knock` in the lists
   and the settings, `door.knock.state` beside it. Glicol's sets and packs are called what they
   were.
+- **It was not enough (#215, #216).** `door.knock.glicol` was called `door.knock` too, and was
+  saved over it. Now no two files have one name: where what is left without `.glicol` could be
+  another's file, the whole name is used. A test holds some two hundred names against each other. A
+  set that is open is saved to its own file by that file, not by its name, and a language that was
+  asked something stays until susynth is closed.
 - The editor reads such a set with its own reader, loaded when the first is opened. Until step 4
   it does not play it: Alt+Enter, an export and the set list say so, and what plays goes on.
 - The Sets page shows no count of parts for a set whose language is not the one in hand: it does

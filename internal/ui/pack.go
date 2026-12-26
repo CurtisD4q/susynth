@@ -81,7 +81,16 @@ func (a *App) askPack() {
 	if a.setFile != "" {
 		dir = filepath.Dir(a.setFile)
 	}
-	a.startPrompt("pack", "pack the song and what it needs into: ", shortPath(filepath.Join(dir, a.setName+songpack.Ext)))
+	a.startPrompt("pack", "pack the song and what it needs into: ", shortPath(filepath.Join(dir, a.packName())))
+}
+
+// packName is what the set's pack is called when nothing else is said: no
+// two sets' are the same.
+func (a *App) packName() string {
+	if a.setFile != "" && !chosen.IsSet(a.setFile) {
+		return filepath.Base(chosen.Stem(a.setFile)) + songpack.Ext
+	}
+	return a.setName + songpack.Ext
 }
 
 // packSong writes the song in the editor, its state as it is now and the
@@ -94,7 +103,7 @@ func (a *App) packSong(typed string) {
 		return
 	}
 	if st, err := os.Stat(file); err == nil && st.IsDir() {
-		file = filepath.Join(file, a.setName+songpack.Ext)
+		file = filepath.Join(file, a.packName())
 	} else if filepath.Ext(file) != songpack.Ext {
 		file += songpack.Ext
 	}

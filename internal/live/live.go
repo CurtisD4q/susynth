@@ -77,6 +77,7 @@ type Seq struct {
 	// fetchWaits has a run wait for the samples its code asks for from the
 	// web (a render, a check): live, they are fetched beside the playing
 	fetchWaits bool
+	reading    *reading // the sounds a run waits for (soundsFor), under mu
 
 	lfos atomic.Pointer[lfoSet] // the controls that move by themselves (lfo.go)
 
@@ -865,7 +866,11 @@ func (s *Seq) run(id int, code string) {
 	if len(sNotes) > 0 {
 		return
 	}
-	samples, missing := s.samplesWith(glCode, extra)
+	samples, missing, ready := s.soundsFor(id, glCode, extra)
+	if !ready {
+		s.noteAsIs(Note{Kind: "log", Warn: true, RunID: id, Text: "reading the sounds of this set: they are long, and it plays when they are read…"})
+		return
+	}
 	if len(missing) > 0 {
 		for _, m := range missing {
 			m.RunID = id

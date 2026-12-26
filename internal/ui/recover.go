@@ -16,6 +16,7 @@ const codeKind = "susynth.code"
 type keptCode struct {
 	Text string `json:"text"`
 	Set  string `json:"set,omitempty"`
+	File string `json:"file,omitempty"` // the set's file, where it has one
 }
 
 // recovery keeps a copy of the editor's unsaved code, so a crash or a
@@ -38,12 +39,20 @@ func (a *App) recovery(o Options) *mint.Recovery {
 
 // snapshotCode is the editor's code, and whether it has unsaved changes.
 func (a *App) snapshotCode() (recovery.Copy, bool) {
-	b, _ := json.Marshal(keptCode{Text: a.ed.Text(), Set: a.setName})
+	b, _ := json.Marshal(keptCode{Text: a.ed.Text(), Set: a.setName, File: ownPath(a.setFile)})
 	title := "the editor"
 	if a.setName != "" {
 		title = "the set " + a.setName
 	}
 	return recovery.Copy{Kind: codeKind, Title: title, Work: b}, a.dirty
+}
+
+// ownPath is the whole path of a set's file; "" where it has none.
+func ownPath(file string) string {
+	if file == "" {
+		return ""
+	}
+	return absOf(file)
 }
 
 // restoreCode puts recovered code back in the editor, unsaved.
@@ -52,7 +61,11 @@ func (a *App) restoreCode(c recovery.Copy) (*mint.Screen, error) {
 	if err := json.Unmarshal(c.Work, &k); err != nil {
 		return nil, errors.New("the copy is damaged: " + err.Error())
 	}
-	if err := a.speak(chosen.SetFile(k.Set)); err != nil {
+	file := k.File
+	if file == "" {
+		file = chosen.SetFile(k.Set) // a copy an older susynth kept
+	}
+	if err := a.speak(file); err != nil {
 		_ = a.speak("") // its text is worth having all the same
 	}
 	a.ed.SetText(k.Text)
@@ -61,7 +74,13 @@ func (a *App) restoreCode(c recovery.Copy) (*mint.Screen, error) {
 	a.setName, a.dirty = k.Set, true
 	// the copy is of the set it names: a file opened beside it (one named
 	// when the program was started) is not its file
-	if a.setFile != "" && chosen.SetName(a.setFile) != k.Set {
+	switch {
+	case k.File != "" && absOf(a.setFile) != k.File:
+		a.setFile = k.File // ^S saves it where it came from
+		text, _ := readSetFile(k.File)
+		a.markSetOnDisk(text)
+		a.loadSound(false)
+	case k.File == "" && a.setFile != "" && chosen.SetName(a.setFile) != k.Set:
 		a.setFile = ""
 		a.loadSound(false)
 	}

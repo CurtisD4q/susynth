@@ -46,6 +46,9 @@ func setTarget(s string, forOpen bool, ending string) (string, error) {
 	if looksLikePath(s) {
 		return typedPath(s, forOpen, ending)
 	}
+	if forOpen {
+		return setThere(s)
+	}
 	return setPath(s, ending)
 }
 
