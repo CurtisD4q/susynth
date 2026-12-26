@@ -55,9 +55,9 @@ susynth 2.0.1 plays with the older versions as well.
   of yours could play in place of the song's.
 - **A song whose sections are written by its JavaScript is rendered whole.** It stopped after 30
   seconds.
-- **A WAV or FLAC render stopped with Ctrl+C leaves nothing behind.** It left a large hidden file
-  beside the one it was to write. If you have stopped renders before, look for files named
-  `.export-…` there.
+- **A render that is stopped leaves nothing behind**: with Ctrl+C, by `kill`, or by closing its
+  terminal, and for an MP3 also while ffmpeg makes it. It left a large hidden file beside the one
+  it was to write. If you have stopped renders before, look for files named `.export-…` there.
 - **A set is saved where it came from.** A set opened from a folder of its own, or a file with no
   `.glicol` ending, could be saved over a set of the same name in the sets folder.
 - **`susynth hear` lists noise** among the parts of a section.

@@ -16,7 +16,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/CurtisD4q/min-base/safefile"
@@ -992,13 +991,14 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 	return rep, plugs, errs, err
 }
 
-// errStopped ends a render that was stopped with Ctrl+C, or by kill.
-var errStopped = errors.New("stopped: nothing is written")
+// errStopped ends a render that was stopped with Ctrl+C, by kill, or by
+// its terminal being closed.
+var errStopped = export.ErrStopped
 
 // untilStopped is write until Ctrl+C, and then an error, so that what was
 // written so far is taken away. A second Ctrl+C ends the program at once.
 func untilStopped(write func([]float32) error) (until func([]float32) error, done func()) {
-	ctx, done := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, done := signal.NotifyContext(context.Background(), export.Stops...)
 	context.AfterFunc(ctx, done)
 	return func(b []float32) error {
 		if ctx.Err() != nil {
