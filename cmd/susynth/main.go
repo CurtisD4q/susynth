@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/CurtisD4q/min-base/safefile"
@@ -977,6 +978,8 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 	}
 	rep, err = export.WriteTagged(paths.Expand(out), target, tags, func(write func([]float32) error) error {
 		var rerr error
+		write, done := untilStopped(write)
+		defer done()
 		ns, rerr = live.RenderNotes(e, paths.CacheDir(), code, secs, write, note)
 		if rerr == nil && slices.ContainsFunc(ns, func(n live.Note) bool { return n.Kind == "err" || n.Kind == "ask" }) {
 			rerr = errNotPlayed // nothing is written, and a file already there stays
@@ -988,6 +991,22 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 		err = nil // the notes have said why
 	}
 	return rep, plugs, errs, err
+}
+
+// errStopped ends a render that was stopped with Ctrl+C, or by kill.
+var errStopped = errors.New("stopped: nothing is written")
+
+// untilStopped is write until Ctrl+C, and then an error, so that what was
+// written so far is taken away. A second Ctrl+C ends the program at once.
+func untilStopped(write func([]float32) error) (until func([]float32) error, done func()) {
+	ctx, done := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	context.AfterFunc(ctx, done)
+	return func(b []float32) error {
+		if ctx.Err() != nil {
+			return errStopped
+		}
+		return write(b)
+	}, done
 }
 
 // errNotPlayed ends a render of a set that does not play.
@@ -1024,13 +1043,15 @@ func renderRaw(in, code, out string, secs float64) int {
 		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
+	write, done := untilStopped(w.Write)
+	defer done()
 	block := make([]float32, 2*engine.SampleRate/100)
 	frames := 0
 	for left := int(secs * engine.SampleRate); left > 0 && err == nil; {
 		frames += min(left, len(block)/2)
 		n := min(left, len(block)/2)
 		if err = raw.Mix(block[:2*n]); err == nil {
-			err = w.Write(block[:2*n])
+			err = write(block[:2*n])
 		}
 		left -= n
 	}
