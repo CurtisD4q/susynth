@@ -188,8 +188,8 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 			out = fail(fmt.Sprint("the reader stopped: ", p))
 		}
 	}()
-	var ask Question
-	if err := json.Unmarshal(q, &ask); err != nil {
+	ask, err := readQuestion(q)
+	if err != nil {
 		return fail("the question is not read: " + err.Error())
 	}
 	if ask.Effects != nil {
@@ -384,7 +384,7 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 			return fail("this reader does not answer " + fmt.Sprintf("%q", ask.Ask))
 		}
 	}
-	out, err := json.Marshal(a)
+	out, err = writeAnswer(a)
 	if err != nil {
 		return fail("the answer is not written: " + err.Error())
 	}
