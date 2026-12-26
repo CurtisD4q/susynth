@@ -1338,13 +1338,20 @@ func (a *App) finishPrompt(kind, name string) {
 	}
 }
 
-var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._ -]{0,60}$`)
+var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._ -]*$`)
+
+// maxSetName is the most characters a set's name has, its ending aside.
+const maxSetName = 61
 
 // setPath is the file of the set called name in the sets folder: with
 // ending, where the name has no set's ending.
 func setPath(name, ending string) (string, error) {
-	if !nameRe.MatchString(strings.TrimSuffix(name, chosen.Ending)) || strings.Contains(name, "..") {
+	bare := strings.TrimSuffix(name, chosen.Ending)
+	if !nameRe.MatchString(bare) || strings.Contains(name, "..") {
 		return "", errors.New("use letters, digits, - _ . and spaces in set names")
+	}
+	if len(bare) > maxSetName {
+		return "", fmt.Errorf("that name is too long: it has %d characters, and a set's has %d at most", len(bare), maxSetName)
 	}
 	if !chosen.IsSet(name) {
 		name += ending
@@ -1473,12 +1480,9 @@ func (a *App) putSet(p, text string) {
 }
 
 func (a *App) listSets() string {
-	ents, _ := os.ReadDir(paths.SetsDir())
 	var names []string
-	for _, e := range ents {
-		if chosen.IsSet(e.Name()) {
-			names = append(names, chosen.SetName(e.Name()))
-		}
+	for _, file := range chosen.SetsIn(paths.SetsDir()) {
+		names = append(names, chosen.SetName(file))
 	}
 	if len(names) == 0 {
 		return "(none saved yet)"

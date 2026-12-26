@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	mint "github.com/CurtisD4q/min-kit"
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/config"
 	"github.com/CurtisD4q/susynth/internal/engine"
@@ -15,6 +16,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/songpack"
 	"github.com/CurtisD4q/susynth/internal/songstate"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // knockApp is an editor with the example language added, whose sets end in
@@ -223,5 +225,48 @@ func TestASetIsSavedWhereItCameFrom(t *testing.T) {
 			t.Fatal(err)
 		}
 		edit()
+	}
+}
+
+// With nothing playing the Tracks pane shows a line of the set's own
+// language, or why the set is not played; never another language's line.
+func TestTheEmptyTracksPaneSpeaksTheSetsLanguage(t *testing.T) {
+	a := knockApp(t)
+	pane := func() string {
+		rows := paintText(func(p *mint.Paint, _ bool) { a.paintTracks(p, engine.View{}, a.sidePlace()) }, 40, 8)
+		return strings.Join(strings.Fields(strings.Join(rows, " ")), " ") // a long line goes over rows
+	}
+	line := a.example(lang.ExamplePart, "")
+	if got := pane(); line == "" || !strings.Contains(got, line) || !strings.Contains(got, "nothing playing") {
+		t.Errorf("with a Glicol set it does not show %q:\n%s", line, got)
+	}
+	os.WriteFile(in("door.knock"), []byte(knocktest.Set), 0o644)
+	a.loadSet("door.knock")
+	if got := pane(); strings.Contains(got, ">>") || !strings.Contains(got, a.notPlayed.Error()) {
+		t.Errorf("with a set in knock:\n%s", got)
+	}
+}
+
+// What is wrong with a set's name is what is said of it.
+func TestASetsNameThatCannotBe(t *testing.T) {
+	isolate(t)
+	a := testApp()
+	most := strings.Repeat("a", 61)
+	for _, c := range []struct{ name, says string }{
+		{most + "a", "too long: it has 62 characters, and a set's has 61 at most"},
+		{most + "a.glicol", "too long: it has 62 characters"},
+		{"a:b", "use letters, digits"},
+		{most + "a:b", "use letters, digits"},
+		{most, ""},
+	} {
+		a.saveSet(c.name)
+		if a.statusErr != (c.says != "") || !strings.Contains(a.status, c.says) {
+			t.Errorf("%s: it says %q, want %q", c.name, a.status, c.says)
+		}
+	}
+	os.Mkdir(in("songs.glicol"), 0o755) // a folder is no set
+	a.refreshSets()
+	if _, fits := complete("so"); len(a.ps.sets) != 1 || strings.Contains(a.listSets(), "songs") || len(fits) != 0 {
+		t.Errorf("a folder is listed as a set: %v, %s, %v", a.ps.sets, a.listSets(), fits)
 	}
 }
