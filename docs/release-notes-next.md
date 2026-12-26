@@ -14,7 +14,7 @@ stay as they are. Two modules have new versions too, each worth taking:
 
 | Module | New version | What is new |
 |---|---|---|
-| [Glicol](https://github.com/CurtisD4q/susynth-glicol-module/releases) | 0.4.2 | A set with `mix ~t..` can be mixed out; two faults in mixing one set into another are mended; limits |
+| [Glicol](https://github.com/CurtisD4q/susynth-glicol-module/releases) | 0.4.2 | The keys wait far less at Alt+Enter in a long song; faults in mixing one set into another are mended; limits |
 | [Sonic Pi effects](https://github.com/CurtisD4q/susynth-sonicpi-module/releases) | 0.1.1 | Limits for effects |
 
 Download each module's archive, and put it in the old one's place:
@@ -32,13 +32,16 @@ susynth 2.0.1 plays with the older versions as well.
 
 ## What is better
 
+- **Long songs are ready much sooner**, with the Glicol module 0.4.2. In a song of 48 sections and
+  28 chains the keys waited 30 seconds after Alt+Enter, and wait about one now.
 - **Sounds load with less memory.** A long sound, or one at a high rate or of many channels,
   took several times the memory it needed while it loaded. Some that were refused for that
   now load.
 - **A long sound no longer holds the keys up.** It is read while what plays plays on, and the set
   starts when it is there. Sounds too long to play together are refused in words.
 - **Opening another set asks before it drops unsaved changes.** `^O` and Enter on the Sets page
-  did not ask, and the changes were lost.
+  did not ask, and the changes were lost. `^S` with the name of another set asks before it writes
+  over that one.
 - **Dropouts are no longer counted for ever.** After a set had been too big for a moment, the count
   went on rising for as long as susynth was open, though the sound was whole.
 - **An effect plug-in started afresh works again** (`x` on the Plug-ins page). It was refused as
@@ -46,10 +49,18 @@ susynth 2.0.1 plays with the older versions as well.
 - **A song's last moves no longer fall on the set after it.** A song that ends with a fade could
   silence the next set, minutes later. When a set is mixed into another, the moves of the one that
   goes out stop where they are.
-- **A render stopped with Ctrl+C leaves nothing behind.** It left a large hidden file beside the
-  one it was to write. If you have stopped renders before, look for files named `.export-…` there.
+- **Dropouts are not put down to the set where other programs had the processor.** It was told
+  that it was too much to play.
+- **A pack sounds as it was packed**, where you have files of your own by the same names. A preset
+  of yours could play in place of the song's.
+- **A song whose sections are written by its JavaScript is rendered whole.** It stopped after 30
+  seconds.
+- **A WAV or FLAC render stopped with Ctrl+C leaves nothing behind.** It left a large hidden file
+  beside the one it was to write. If you have stopped renders before, look for files named
+  `.export-…` there.
 - **A set is saved where it came from.** A set opened from a folder of its own, or a file with no
   `.glicol` ending, could be saved over a set of the same name in the sets folder.
+- **`susynth hear` lists noise** among the parts of a section.
 - **An effect that is not there is said again** when you write its line again, and is found if you
   have added it since.
 - **An effect that could not be made says why**, with the Sonic Pi module 0.1.1. The effects of
