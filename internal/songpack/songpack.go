@@ -434,11 +434,14 @@ func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 	slices.Sort(u.Added)
 	slices.Sort(u.Had)
 	slices.Sort(u.Kept)
+	if _, err := chosen.MakeRoom(u.SetPath); err != nil {
+		return u, err
+	}
 	if err := safefile.Write(u.SetPath, text, 0o644); err != nil {
 		return u, err
 	}
 	if hasState {
-		statePath := chosen.Stem(u.SetPath) + ".state"
+		statePath := chosen.Beside(u.SetPath, ".state")
 		// a state that is there is the person's own, saved since: it stays
 		if _, err := os.Stat(statePath); errors.Is(err, os.ErrNotExist) {
 			if err := safefile.Write(statePath, state, 0o644); err != nil {
@@ -449,7 +452,7 @@ func (p *Pack) Unpack(setsDir, samplesDir string) (Unpacked, error) {
 		}
 	}
 	if sound, ok := p.files[m.Set+".sound"]; ok {
-		soundPath := chosen.Stem(u.SetPath) + ".sound"
+		soundPath := chosen.Beside(u.SetPath, ".sound")
 		if _, err := os.Stat(soundPath); errors.Is(err, os.ErrNotExist) { // one that is there stays
 			if err := safefile.Write(soundPath, sound, 0o644); err != nil {
 				return u, err

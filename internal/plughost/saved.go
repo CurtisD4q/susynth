@@ -15,7 +15,7 @@ import (
 
 // SavedPath is where the plug-in sounds of the set at setPath are kept.
 func SavedPath(setPath string) string {
-	return chosen.Stem(setPath) + ".plugins.json"
+	return chosen.Beside(setPath, ".plugins.json")
 }
 
 type savedFile struct {
