@@ -51,6 +51,16 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 	t.Fatalf("waited too long for %s", what)
 }
 
+// isBack waits for a plug-in that is to crash, or just has, to be back. Its
+// helper runs again a moment before the crash is dealt with, and it looks
+// ready then: a note given in that moment is lost, as one from before the
+// crash is.
+func isBack(t *testing.T, s *Session, name string) {
+	t.Helper()
+	p := s.plug(name)
+	waitFor(t, "the plug-in to come back", func() bool { return p.crashes.Load() > 0 && s.Status(name) == plugin.Ready })
+}
+
 func peakOf(buf []float32) (p float64) {
 	for _, v := range buf {
 		p = math.Max(p, math.Abs(float64(v)))
@@ -116,7 +126,7 @@ func TestSessionComesBackAfterACrash(t *testing.T) {
 	if s.Status("test synth") == plugin.Failed {
 		t.Fatal("a crash is not a failure")
 	}
-	waitFor(t, "the plug-in to come back", func() bool { return s.Status("test synth") == plugin.Ready })
+	isBack(t, s, "test synth")
 	s.Note("test synth", true, 60, 1, 0)
 	// blocks until its sound is back (a slow machine takes a few), then
 	// its level: the gain the set gave it, put back
@@ -372,8 +382,7 @@ func TestSessionPlaysVST3(t *testing.T) {
 	p.lock <- struct{}{}
 	p.h.Send("crash")
 	<-p.lock
-	waitFor(t, "the crash to be noticed", func() bool { return s.Status("test synth 3") != plugin.Ready })
-	waitFor(t, "the plug-in to come back", func() bool { return s.Status("test synth 3") == plugin.Ready })
+	isBack(t, s, "test synth 3")
 	s.Note("test synth 3", true, 60, 1, 0)
 	// a slow machine may take a while to give the first block after a restart
 	var peak float64
@@ -449,8 +458,7 @@ func TestSessionLoadsAPreset(t *testing.T) {
 	p.lock <- struct{}{}
 	p.h.Send("crash")
 	<-p.lock
-	waitFor(t, "the crash to be noticed", func() bool { return s.Status("test synth 3") != plugin.Ready })
-	waitFor(t, "the plug-in to come back", func() bool { return s.Status("test synth 3") == plugin.Ready })
+	isBack(t, s, "test synth 3")
 	// the first blocks after a restart can come before its sound does (on a
 	// slow machine they did): wait for sound, then look at how loud it is
 	var after float64
@@ -486,8 +494,7 @@ func TestSessionViewAndRestart(t *testing.T) {
 	p.lock <- struct{}{}
 	p.h.Send("crash")
 	<-p.lock
-	waitFor(t, "the crash to be counted", func() bool { return s.Plugs()[0].Crashes == 1 })
-	waitFor(t, "the plug-in to come back", func() bool { return s.Status("test synth") == plugin.Ready })
+	isBack(t, s, "test synth")
 	s.Restart("Test Synth")
 	if st := s.Status("test synth"); st != plugin.Ready {
 		t.Fatalf("after a restart it should be loaded afresh: %v", st)
