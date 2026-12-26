@@ -1197,8 +1197,8 @@ next set in the list. It comes in on the next bar.
    sets can have a `bass`.
    It sounds as it did, in the key and at the level of the section it is in, but for four things:
    both sets play at the new set's tempo (if it names one), a bus that both have is the new set's,
-   the old set's song stops at that section, and a loop written longer than a bar (`speed 0.5`)
-   begins again from its top. A chain the section leaves out stays silent, and is shown muted.
+   the old set's song stops at that section, and what moves slowly and is no `seq` (`sin 0.1`)
+   begins anew. A chain the section leaves out stays silent, and is shown muted.
 2. Bring the new chains in one at a time with `Alt+u` and a track number.
 3. Lower or filter the old chains as you like, or press `Alt+o` to fade the whole old set out
    over 2 bars. It stops when the fade ends.

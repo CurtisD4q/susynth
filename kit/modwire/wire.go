@@ -235,6 +235,9 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 		if _, ok := lang.As[lang.Conductor](r); ok {
 			a.Can = append(a.Can, CanConduct)
 		}
+		if _, ok := lang.As[lang.Turner](r); ok {
+			a.Can = append(a.Can, CanTurn)
+		}
 		if _, ok := lang.As[lang.Expander](r); ok {
 			a.Can = append(a.Can, CanExpand)
 		}
