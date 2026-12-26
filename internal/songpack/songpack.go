@@ -365,6 +365,9 @@ func setOf(z *zip.ReadCloser) string {
 	return m.Set
 }
 
+// SetFile is what the file of the pack's set is called.
+func (p *Pack) SetFile() string { return p.set }
+
 // Unpacked is what unpacking a pack did.
 type Unpacked struct {
 	Set     string   // the name the set has in the sets folder

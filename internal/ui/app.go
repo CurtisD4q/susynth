@@ -104,6 +104,7 @@ type App struct {
 	arr         arrangePane
 	lang        lang.Reader     // the language of the set, when it is not Glicol (lang.go)
 	langMu      sync.RWMutex    // an export reads the language while another set may be opened
+	opening     int             // counts the sets opened and asked for: toLoad's
 	notPlayed   error           // why the sequencer does not play the set; nil: it does
 	ahead       readAhead       // the set as it was last read, to draw (lastread.go)
 	readWait    time.Duration   // how long a drawing waits for it; 0: until it is read
@@ -335,9 +336,14 @@ func (a *App) addTemplates() {
 
 func (a *App) loadInitial(o Options, first bool) {
 	text := a.firstSet()
+	later := "" // a set whose language is not loaded: the screen does not wait for it
 	switch {
 	case o.File != "":
 		if b, err := paths.ReadSet(paths.Expand(o.File)); err == nil {
+			if l := chosen.For(o.File); l != nil && !l.Loaded() && a.uiDo != nil {
+				later = absOf(paths.Expand(o.File))
+				break
+			}
 			if err := a.speak(o.File); err != nil {
 				a.say(filepath.Base(o.File)+" was not opened: "+clean.Line(err.Error()), true)
 				break
@@ -360,6 +366,10 @@ func (a *App) loadInitial(o Options, first bool) {
 		if p := chosen.Find(paths.SetsDir(), a.cfg.Set); !values.Within(paths.SetsDir(), p) {
 			a.say("not loading "+clean.Line(a.cfg.Set)+": it is outside the sets folder", true)
 		} else if b, err := paths.ReadSet(p); err == nil {
+			if l := chosen.For(p); l != nil && !l.Loaded() && a.uiDo != nil {
+				later = absOf(p)
+				break
+			}
 			if err := a.speak(p); err != nil {
 				a.say(filepath.Base(p)+" was not opened: "+clean.Line(err.Error()), true)
 				break
@@ -392,6 +402,9 @@ func (a *App) loadInitial(o Options, first bool) {
 			a.knowState(a.setFile, nil)
 		}
 		a.loadSound(false)
+	}
+	if later != "" {
+		a.loadSetAs(later, begun)
 	}
 }
 
@@ -1437,6 +1450,14 @@ func (a *App) loadSetAs(name string, how opening) {
 	if err == nil {
 		text, err = readSetFile(p)
 	}
+	if err == nil && how == performed {
+		if l := chosen.For(p); l != nil && !l.Loaded() { // it is not loaded to say that
+			err = fmt.Errorf("a set in %s can be read here, and not played", l.Name)
+		}
+	}
+	if err == nil && a.toLoad(p, func() { a.loadSetAs(name, how) }) {
+		return
+	}
 	if err == nil {
 		err = a.speak(p)
 	}
@@ -1466,6 +1487,7 @@ func (a *App) putSet(p, text string) {
 	a.setName, a.dirty = chosen.SetName(p), false
 	a.errs, a.marks = nil, map[int]bool{}
 	a.setFile, a.toMake = p, ""
+	a.opening++
 	a.markSetOnDisk(text)
 }
 
