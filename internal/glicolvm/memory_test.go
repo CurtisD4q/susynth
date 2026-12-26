@@ -37,3 +37,36 @@ func TestAnEnginesMemoryIsHeld(t *testing.T) {
 		t.Error("a set that needs more plays")
 	}
 }
+
+// Samples that fill an engine's memory: the one too many is refused in
+// words, and the engine plays on with those it has.
+func TestNoRoomForASample(t *testing.T) {
+	old := maxPages
+	defer func() { maxPages = old }()
+	maxPages = 1024 // 64 MB
+	v := start(t)
+	long := make([]float32, 2<<20)
+	for i := range long {
+		long[i] = 0.5
+	}
+	var err error
+	n := 0
+	for ; err == nil && n < 20; n++ {
+		err = v.AddSample(fmt.Sprintf("s%d", n), long, nil, 48000)
+	}
+	if err == nil || !strings.Contains(err.Error(), "there is no room for the sound") || strings.Contains(err.Error(), "\n") || n < 3 {
+		t.Fatalf("after %d samples of 8 MB: %v", n, err)
+	}
+	for range 50 { // asked again and again
+		if v.AddSample("more", long, nil, 48000) == nil {
+			t.Fatal("there is room now")
+		}
+	}
+	out := make([]float32, 2*4800)
+	if err := v.Update("o: seq 60 >> sp \\s0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Read(out); err != nil || peak(out) < 0.1 {
+		t.Errorf("it does not play on: peak %v, %v", peak(out), err)
+	}
+}
