@@ -201,6 +201,7 @@ func TestTabKeepsLettersWhole(t *testing.T) {
 // Another set does not replace unsaved changes at one press: ^O says so
 // first, and so does Enter on the Sets page.
 func TestOpeningASetKeepsUnsavedChanges(t *testing.T) {
+	isolate(t)
 	a := testApp()
 	a.ed = newEditor("o: sin 1\n")
 	a.saveSet("groove")
@@ -236,5 +237,82 @@ func TestOpeningASetKeepsUnsavedChanges(t *testing.T) {
 	enter()
 	if a.ed.Text() != "o: sin 1\n" || a.page != pagePlay {
 		t.Errorf("the second Enter on Sets: %q (%s)", a.ed.Text(), a.status)
+	}
+}
+
+// ^S with the name of another set asks before it writes over it, and the
+// set that is open is saved under its own name at once.
+func TestSavingAsAnotherSetAsksFirst(t *testing.T) {
+	home := isolate(t)
+	a := testApp()
+	set := func(name string) string {
+		b, _ := os.ReadFile(filepath.Join(paths.SetsDir(), name+".glicol"))
+		return string(b)
+	}
+	enter := key{kind: kEnter}
+	save := func(as string) {
+		t.Helper()
+		a.handleKey(key{kind: kCtrl, r: 's'})
+		if a.prompt == nil {
+			t.Fatalf("nothing is asked: %s", a.status)
+		}
+		a.prompt.buf = []rune(as)
+		a.handleKey(enter)
+	}
+	saved := func(what, name, want string) {
+		t.Helper()
+		if a.prompt != nil || a.statusErr || !strings.HasPrefix(a.status, "saved ") || set(name) != want {
+			t.Errorf("%s: %s holds %q, asked %v, status %q", what, name, set(name), a.prompt, a.status)
+		}
+	}
+	kept := func(what string) {
+		t.Helper()
+		if a.prompt == nil || !strings.Contains(a.prompt.label, "another set") || set("groove") != "o: sin 1\n" {
+			t.Fatalf("%s: groove holds %q, asked %v, status %q", what, set("groove"), a.prompt, a.status)
+		}
+	}
+	a.ed = newEditor("o: sin 1\n")
+	save("groove")
+	saved("a new name", "groove", "o: sin 1\n")
+	a.ed.SetText("o: sin 2\n")
+	save("grime")
+	saved("another new name", "grime", "o: sin 2\n")
+	a.ed.SetText("o: sin 3\n")
+	save("grime")
+	saved("its own name", "grime", "o: sin 3\n")
+	save(filepath.Join(paths.SetsDir(), "grime.glicol"))
+	saved("its own path", "grime", "o: sin 3\n")
+
+	save("groove")
+	kept("one Enter")
+	a.handleKey(key{kind: kEsc})
+	if a.prompt != nil || set("groove") != "o: sin 1\n" || a.setName != "grime" {
+		t.Errorf("Esc: groove holds %q, %s is open", set("groove"), a.setName)
+	}
+	save("groove") // a question put away is asked again
+	kept("after Esc")
+	if string(a.prompt.buf) != "groove" {
+		t.Errorf("it asks with %q", string(a.prompt.buf))
+	}
+	a.prompt.buf = []rune("groove-2") // and another name can be typed at it
+	a.handleKey(enter)
+	saved("a free name at the question", "groove-2", "o: sin 3\n")
+	kept2 := set("groove")
+	save("groove")
+	kept("from groove-2")
+	a.handleKey(enter)
+	saved("Enter again", "groove", "o: sin 3\n")
+	if kept2 != "o: sin 1\n" || a.setName != "groove" {
+		t.Errorf("%s is open", a.setName)
+	}
+
+	// by its path, which is another way to one's own file too
+	os.Symlink(paths.SetsDir(), filepath.Join(home, "sets"))
+	a.ed.SetText("o: sin 4\n")
+	save("~/sets/groove.glicol")
+	saved("its own file by another path", "groove", "o: sin 4\n")
+	save("~/sets/grime.glicol")
+	if a.prompt == nil || set("grime") != "o: sin 3\n" {
+		t.Errorf("another by its path: %q", set("grime"))
 	}
 }
