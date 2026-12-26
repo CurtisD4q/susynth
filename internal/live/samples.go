@@ -97,7 +97,15 @@ type reading struct {
 	samples []sample
 	missing []Note
 	run     int // the run that ended before they were there (0: none did)
+	// dropped: another set's were asked for before these were begun, and
+	// they were not read
+	dropped bool
+	at      time.Time // when they were read
 }
+
+// readKept is how long sounds that were read, and that no run has taken,
+// are still the ones to play: a file may be another by then.
+var readKept = time.Minute
 
 // soundsWait is how long a run waits for its sounds itself. Those a set
 // has are there in far less; one made to be long can take half a minute.
@@ -117,16 +125,26 @@ func (s *Seq) soundsFor(id int, code string, extra []sample) (samples []sample, 
 	}
 	s.mu.Lock()
 	r := s.reading
-	if r == nil || !slices.Equal(r.names, names) {
-		before := r
+	if r == nil || !slices.Equal(r.names, names) || !r.at.IsZero() && time.Since(r.at) > readKept {
+		before := s.readLast
 		r = &reading{names: names, done: make(chan struct{})}
-		s.reading = r
+		s.reading, s.readLast = r, r
 		go func() {
 			if before != nil {
 				<-before.done // one set's at a time
 			}
-			r.samples, r.missing = s.samplesWith(code, extra)
 			s.mu.Lock()
+			if s.reading != r { // others were asked for meanwhile: these are not read for nothing
+				r.dropped = true
+				close(r.done)
+				s.mu.Unlock()
+				return
+			}
+			s.mu.Unlock()
+			s.reads.Add(1)
+			samples, missing := s.samplesWith(code, extra)
+			s.mu.Lock()
+			r.samples, r.missing, r.at = samples, missing, time.Now()
 			run, wanted := r.run, s.reading == r
 			close(r.done)
 			s.mu.Unlock()
@@ -144,7 +162,12 @@ func (s *Seq) soundsFor(id int, code string, extra []sample) (samples []sample, 
 	defer s.mu.Unlock()
 	select {
 	case <-r.done:
-		s.reading = nil
+		if r.dropped {
+			return nil, nil, false // a later run asked for others: this one is over
+		}
+		if s.reading == r { // not a later run's, which it waits for
+			s.reading = nil
+		}
 		return r.samples, r.missing, true
 	default:
 		r.run = id
