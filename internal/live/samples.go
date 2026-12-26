@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/runner"
@@ -50,6 +51,7 @@ func (in language) findSamples(code string) ([]sample, []Note) { return in.findS
 func (in language) findSamplesWith(code string, extra []sample) ([]sample, []Note) {
 	var out []sample
 	var missing []Note
+	floats := 0
 	for _, use := range in.Samples(code) {
 		if i := slices.IndexFunc(extra, func(e sample) bool { return e.name == use.Name }); i >= 0 {
 			out = append(out, extra[i])
@@ -68,12 +70,86 @@ func (in language) findSamplesWith(code string, extra []sample) ([]sample, []Not
 		if rate <= 0 {
 			rate = engine.SampleRate
 		}
+		n := len(sm.Data) + len(sm.Right)
+		if floats += n; floats+n > maxTogether {
+			// no more are read: an engine has no room to take this one
+			return nil, []Note{{Kind: "err", Line: use.Line, Text: fmt.Sprintf("the sounds this set plays are too long to play together (\\%s is one too many): use fewer, or shorter ones", use.Name)}}
+		}
 		out = append(out, sample{name: use.Name, left: sm.Data, right: sm.Right, rate: rate})
 	}
 	if len(missing) > 0 {
 		return nil, missing
 	}
 	return out, nil
+}
+
+// maxTogether is how many float32 values the sounds of one set may have
+// together, and the one being taken once more: an engine has 512 MB for
+// everything, and takes a copy of each. (A variable so that a test need
+// not read that many.)
+var maxTogether = 512 << 20 / 4
+
+// reading is the sounds of a set being read beside the playing, or read
+// for a run to come.
+type reading struct {
+	names   []string
+	done    chan struct{}
+	samples []sample
+	missing []Note
+	run     int // the run that ended before they were there (0: none did)
+}
+
+// soundsWait is how long a run waits for its sounds itself. Those a set
+// has are there in far less; one made to be long can take half a minute.
+var soundsWait = 400 * time.Millisecond
+
+// soundsFor is samplesWith for a run. Sounds that take long to read are
+// read beside the playing: the run ends here (ready is false), and an
+// "again" note says when to run the code again.
+func (s *Seq) soundsFor(id int, code string, extra []sample) (samples []sample, missing []Note, ready bool) {
+	if s.fetchWaits {
+		samples, missing = s.samplesWith(code, extra)
+		return samples, missing, true
+	}
+	var names []string
+	for _, use := range s.in.Samples(code) {
+		names = append(names, use.Name)
+	}
+	s.mu.Lock()
+	r := s.reading
+	if r == nil || !slices.Equal(r.names, names) {
+		before := r
+		r = &reading{names: names, done: make(chan struct{})}
+		s.reading = r
+		go func() {
+			if before != nil {
+				<-before.done // one set's at a time
+			}
+			r.samples, r.missing = s.samplesWith(code, extra)
+			s.mu.Lock()
+			run, wanted := r.run, s.reading == r
+			close(r.done)
+			s.mu.Unlock()
+			if run != 0 && wanted {
+				s.noteAsIs(Note{Kind: "again", RunID: run})
+			}
+		}()
+	}
+	s.mu.Unlock()
+	select {
+	case <-r.done:
+	case <-time.After(soundsWait):
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	select {
+	case <-r.done:
+		s.reading = nil
+		return r.samples, r.missing, true
+	default:
+		r.run = id
+		return nil, nil, false
+	}
 }
 
 // noSample says there is no sample by that name, and what there is.
