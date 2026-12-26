@@ -100,6 +100,10 @@ func TestASetMixedOutKeepsItsNotes(t *testing.T) {
 		{name: "changes heard at once", on: OnNow, old: song + "// b key +3\n// lead vel 100 50" + lead},
 		{name: "a set mixed in while another goes out", old: "// bpm 120\nfirst: seq 48 >> sawsynth 0.01 0.1",
 			do: map[float64]func(*Seq){1: mix(song + "// b key +3\n// chords C F\n// b chords Gm7\n// pad follows chords" + lead + pad)}},
+		{name: "every chain whose name begins alike", old: "// bpm 120\n~t1: seq 60 62 >> sawsynth 0.01 0.1\n~t2: seq 48 >> sawsynth 0.01 0.1\nlead: seq 72 74 >> sawsynth 0.01 0.1\nout: mix ~t.. >> mul 0.5",
+			in: "// bpm 120\n~m1: sig 0\nnew: mix ~m.."},
+		{name: "letters it picks from, beside a song in another key", old: "// bpm 120\nlead: seq ~m ~m >> sawsynth 0.01 0.1\n~m: choose 60",
+			in: "// bpm 120\n// section x 60 bars: all\n// x key +7\nnew: sig 0"},
 		{name: "run again in another key", old: song + "// b key +3" + lead,
 			do: map[float64]func(*Seq){6: func(s *Seq) { s.Run(song+"// b key +5"+lead, 0) }}},
 	} {
