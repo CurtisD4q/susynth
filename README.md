@@ -18,8 +18,8 @@ of Glicol code (`song.glicol`). In this page `^G` means Ctrl+G.
 
 The module brings **Glicol's own engine** (Glicol 0.13.4, the release glicol.org runs, written in Rust), compiled to WebAssembly,
 which susynth keeps in a sandbox, so a set sounds as it does on glicol.org. Around it is everything
-[susynth-sonicpi](https://github.com/CurtisD4q/susynth-sonicpi), the same kind of instrument
-for Sonic Pi's language, has: a **mixing desk** with a
+[susynth-sonicpi](https://github.com/CurtisD4q/susynth-sonicpi), the older instrument of the same
+kind for Sonic Pi's language (no longer worked on), has: a **mixing desk** with a
 track for every chain, a **piano roll** of every note, **effects** (a second module you can
 add: see below), **CLAP and VST3
 plug-ins**, **SFZ instruments**, **MIDI and OSC**, live **audio input**, a **set list** for a
