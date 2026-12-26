@@ -92,10 +92,10 @@ type nativeSink struct {
 	takenAt      time.Time
 }
 
-func (s *nativeSink) Pulled() (frames, short int64, at time.Time, ok bool) {
+func (s *nativeSink) Pulled() (frames, short, later int64, at time.Time, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.taken, s.short, s.takenAt, !s.takenAt.IsZero()
+	return s.taken, s.short, s.short, s.takenAt, !s.takenAt.IsZero()
 }
 
 func openNative() (Sink, error) {
