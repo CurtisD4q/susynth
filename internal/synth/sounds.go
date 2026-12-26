@@ -58,7 +58,8 @@ var errTooLong = errors.New("too long to load")
 // whose two channels are the same becomes mono, other stereo keeps both, and
 // more channels are mixed to mono.
 type layer struct {
-	rate        int // to bring it to; 0: the file's own
+	rate        int       // to bring it to; 0: the file's own
+	of          cm.Format // the first piece's, which every piece is to have
 	frames      int64
 	left, right *resampler // right: nil while the two are the same
 	l, r        []float32  // the piece, one channel each
@@ -71,6 +72,7 @@ func (y *layer) begin(f cm.Format) error {
 	if y.rate == 0 {
 		y.rate = f.Rate
 	}
+	y.of = f
 	y.left = newResampler(f.Rate, y.rate)
 	return nil
 }
@@ -80,6 +82,12 @@ func (y *layer) add(f cm.Format, in []float32) error {
 		if err := y.begin(f); err != nil {
 			return err
 		}
+	}
+	if f.Channels != y.of.Channels || f.Rate != y.of.Rate {
+		// what was laid out so far was laid out for the first piece's: the
+		// decoders here give one format for a whole file, and one that is
+		// added (pmedia.Use) may not
+		return fmt.Errorf("unsupported sound: it goes from %d Hz and %d channels to %d Hz and %d", y.of.Rate, y.of.Channels, f.Rate, f.Channels)
 	}
 	ch := f.Channels
 	n := len(in) / ch
