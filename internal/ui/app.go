@@ -232,6 +232,7 @@ type App struct {
 	live         int       // set list index currently live, -1 = none
 	discardUntil time.Time // a second go-live inside this window discards unsaved edits
 	saveOver     string    // the file ^S has asked about writing over, and has not yet
+	exports      exports   // the exports of sound being written (export.go)
 
 	recFile string
 	quit    bool
@@ -402,7 +403,8 @@ func (a *App) shutdown() {
 	if a.views != nil {
 		a.views.stop()
 	}
-	a.eng.StopRecording() // a recording still going is finished and kept
+	a.exports.end(3 * time.Second) // what one has written is taken away, and not left hidden
+	a.eng.StopRecording()          // a recording still going is finished and kept
 	a.seqCancel()
 	if a.lnk != nil {
 		a.lnk.Stop()

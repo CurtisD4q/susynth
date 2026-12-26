@@ -974,10 +974,10 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 		ns, err = live.RenderNotes(e, paths.CacheDir(), code, secs, func(b []float32) error { m.Write(b); return nil }, note)
 		return export.Report{LUFS: m.Integrated()}, closePlugins(), sayNotes(w, in, placed(ns)), err
 	}
-	rep, err = export.WriteTagged(paths.Expand(out), target, tags, func(write func([]float32) error) error {
+	ctx, done := stopped()
+	defer done()
+	rep, err = export.WriteTagged(ctx, paths.Expand(out), target, tags, func(write func([]float32) error) error {
 		var rerr error
-		write, done := untilStopped(write)
-		defer done()
 		ns, rerr = live.RenderNotes(e, paths.CacheDir(), code, secs, write, note)
 		if rerr == nil && slices.ContainsFunc(ns, func(n live.Note) bool { return n.Kind == "err" || n.Kind == "ask" }) {
 			rerr = errNotPlayed // nothing is written, and a file already there stays
@@ -995,11 +995,20 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 // its terminal being closed.
 var errStopped = export.ErrStopped
 
-// untilStopped is write until Ctrl+C, and then an error, so that what was
-// written so far is taken away. A second Ctrl+C ends the program at once.
+// stopped is done when the program is told to stop: Ctrl+C, kill, or its
+// terminal closed. A render watches it, and takes away what it has written.
+// That takes it no time; where it has not ended three seconds on, it is
+// held up by something, and the next Ctrl+C ends the program at once.
+func stopped() (ctx context.Context, done func()) {
+	ctx, done = signal.NotifyContext(context.Background(), export.Stops...)
+	context.AfterFunc(ctx, func() { time.AfterFunc(3*time.Second, done) })
+	return ctx, done
+}
+
+// untilStopped is write until the program is told to stop (stopped), and
+// then an error, so that what was written so far is taken away.
 func untilStopped(write func([]float32) error) (until func([]float32) error, done func()) {
-	ctx, done := signal.NotifyContext(context.Background(), export.Stops...)
-	context.AfterFunc(ctx, done)
+	ctx, done := stopped()
 	return func(b []float32) error {
 		if ctx.Err() != nil {
 			return errStopped
