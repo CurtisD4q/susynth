@@ -24,3 +24,10 @@ func SleepUntil(t time.Time) { time.Sleep(time.Until(t)) }
 
 // ThreadCPU is not measured on this system.
 func ThreadCPU() time.Duration { return 0 }
+
+// Queue is how long a thread waited for a processor: not measured on this
+// system.
+type Queue struct{}
+
+func (*Queue) Waited() (time.Duration, bool) { return 0, false }
+func (*Queue) Close()                        {}
