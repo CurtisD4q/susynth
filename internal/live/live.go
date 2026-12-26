@@ -83,6 +83,7 @@ type Seq struct {
 
 	presetMu  sync.Mutex
 	hinted    map[string]bool        // what hint has said (presetMu)
+	named     map[string]bool        // the plug-ins the last run named (presetMu)
 	presets   map[string]string      // by plug-in: the preset the code last loaded (usePlugs)
 	sets      map[string]float64     // by plug-in and control: what the code last set
 	plugCode  string                 // the code usePlugs last read
@@ -1437,6 +1438,31 @@ func renderNotes(s *Seq, code string, seconds float64, write func([]float32) err
 	return notes, err
 }
 
+// tryAgain has the host look afresh for the plug-ins and effects that a
+// line names again, after a run that did not name them, where they failed:
+// one may be here now, and if not it is said again.
+func (s *Seq) tryAgain(uses []songmodel.PlugUse, host plugin.Host) {
+	named := map[string]bool{}
+	for _, u := range uses {
+		if !u.SFZ && !u.Builtin {
+			named[strings.ToLower(u.Name)] = true
+		}
+	}
+	s.presetMu.Lock()
+	before := s.named
+	s.named = named
+	s.presetMu.Unlock()
+	r, ok := host.(interface{ Restart(name string) })
+	if !ok {
+		return
+	}
+	for name := range named {
+		if !before[name] && host.Status(name) == plugin.Failed {
+			r.Restart(name) // nothing, for one not asked for yet
+		}
+	}
+}
+
 // usePlugs gives the engine the plug-ins the code's comments name
 // (glicol.Plugs), and starts loading them. A comment that names a chain
 // the code does not have is said only when its plug-in is installed: a
@@ -1448,6 +1474,7 @@ func (s *Seq) usePlugs(code string) {
 	uses := slices.Clone(s.in.songOf(code).Plugs)
 	s.dropSlices(uses)
 	host := s.Eng.Plugins()
+	s.tryAgain(uses, host)
 	defer s.setLFOs(code, host)     // after the controls are set: an lfo swings about what a set line gives
 	defer s.setControls(code, host) // once the plug-ins are asked for
 	own := s.ownCode(code)          // what is wrong with a set being mixed out was said as it was run
