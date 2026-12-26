@@ -78,3 +78,52 @@ func TestSoundsTooLongTogether(t *testing.T) {
 		t.Errorf("said:\n%s", kinds(notes))
 	}
 }
+
+// Sounds asked for and then not wanted, because the code was run again with
+// others before their turn came, are not read: only those being read when
+// the others were asked for, and the last. And sounds read for a run that
+// does not come, as the playing was stopped, are not kept.
+func TestSoundsNoLongerWantedAreNotRead(t *testing.T) {
+	dir := ownFolders(t)
+	os.MkdirAll(dir, 0o755)
+	// the first takes longer to read than it takes to ask for the others
+	for name, frames := range map[string]int{"long": 400, "longer": 100, "longest": 100} {
+		if err := os.WriteFile(filepath.Join(dir, name+".flac"), longFLAC(frames), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	synth.LoadSamples(dir)
+	was := soundsWait
+	t.Cleanup(func() { soundsWait = was })
+	soundsWait = time.Millisecond
+	s := New(engine.New(), testCache)
+	defer s.Close()
+	<-s.Ready()
+	s.Run("o: saw 110 >> mul 0.2", 0)
+	play(s, 0.2)
+	s.Notes()
+	before := s.reads.Load()
+	s.Run("o: seq 60 >> sp \\long >> mul 0.5", 0)
+	s.Run("o: seq 60 >> sp \\longer >> mul 0.5", 0)
+	id := s.Run("o: seq 60 >> sp \\longest >> mul 0.5", 0)
+	var got []Note
+	for range 1600 {
+		if got = append(got, s.Notes()...); strings.Contains(kinds(got), "again") {
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	if last := got[len(got)-1]; last.Kind != "again" || last.RunID != id || strings.Count(kinds(got), "again") != 1 {
+		t.Fatalf("one again note, for the last run, was expected:\n%s", kinds(got))
+	}
+	if n := s.reads.Load() - before; n != 2 {
+		t.Errorf("sounds were read %d times: twice was expected, the first and the last", n)
+	}
+	s.Stop(true)
+	s.mu.Lock()
+	kept := s.reading
+	s.mu.Unlock()
+	if kept != nil {
+		t.Error("stopped, the sounds that were read are kept")
+	}
+}

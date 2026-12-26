@@ -77,7 +77,9 @@ type Seq struct {
 	// fetchWaits has a run wait for the samples its code asks for from the
 	// web (a render, a check): live, they are fetched beside the playing
 	fetchWaits bool
-	reading    *reading // the sounds a run waits for (soundsFor), under mu
+	reading    *reading     // the sounds a run waits for (soundsFor), under mu
+	readLast   *reading     // the last that was begun, wanted or not: the next waits for it
+	reads      atomic.Int32 // how many times a set's sounds were read beside the playing
 
 	lfos atomic.Pointer[lfoSet] // the controls that move by themselves (lfo.go)
 
@@ -1186,6 +1188,7 @@ func (s *Seq) Stop(hush bool) {
 	s.pending = nil
 	s.startAt = 0
 	s.home, s.busy = nil, 0
+	s.reading = nil // sounds read for a run that does not come are not kept
 	s.mu.Unlock()
 	s.presetMu.Lock()
 	s.voiceOwn = nil // the next playing starts from the first vowel
