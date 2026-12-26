@@ -381,12 +381,14 @@ func (a *App) loadInitial(o Options, first bool) {
 		if st, err := songstate.Read(songstate.Path(a.setFile)); err == nil {
 			left := a.useState(st, opened)
 			a.knowState(a.setFile, st)
-			if left > 0 {
-				a.say(a.setName+"'s state is open"+leftOut(left), false)
+			if said := a.formerNames() + leftOut(left); said != "" {
+				a.say(a.setName+"'s state is open"+said, false)
 			}
 		} else {
 			if !errors.Is(err, os.ErrNotExist) {
 				a.say("the state of "+a.setName+" was not opened: "+err.Error(), true)
+			} else if was := a.formerNames(); was != "" {
+				a.say(a.setName+" is open"+was, false)
 			}
 			a.noState(a.setFile)
 			a.knowState(a.setFile, nil)
@@ -1404,6 +1406,10 @@ func (a *App) saveSet(name string) {
 	if err == nil && a.changedUnseen(p) {
 		return // asked first; ^S after it saves
 	}
+	var moved []string // another set's files, which were kept under this one's name
+	if err == nil {
+		moved, err = chosen.MakeRoom(p)
+	}
 	if err == nil {
 		err = safefile.WriteString(p, a.ed.Text(), 0o644)
 	}
@@ -1422,8 +1428,20 @@ func (a *App) saveSet(name string) {
 	}
 	a.keepTakesLogged()
 	if a.saveState(p) {
-		a.say("saved "+shortPath(p)+" and its state ("+filepath.Base(songstate.Path(p))+")"+a.theirsSaid()+a.unkeptSaid(), false)
+		a.say("saved "+shortPath(p)+" and its state ("+filepath.Base(songstate.Path(p))+")"+a.theirsSaid()+a.unkeptSaid()+movedSaid(moved), false)
 	}
+}
+
+// movedSaid names the files of another set that chosen.MakeRoom moved.
+func movedSaid(moved []string) string {
+	if len(moved) == 0 {
+		return ""
+	}
+	var names []string
+	for _, p := range moved {
+		names = append(names, filepath.Base(p))
+	}
+	return " · another set was called that: its files are now " + andList(names)
 }
 
 func (a *App) loadSet(name string) { a.loadSetAs(name, opened) }

@@ -84,9 +84,10 @@ const (
 	maxLib   = 64 << 20
 )
 
-// Path is the sound file of the set at setPath: beside it, under its name.
+// Path is the sound file of the set at setPath: beside it, under its name,
+// or the one it had (chosen.Beside).
 func Path(setPath string) string {
-	return chosen.Stem(setPath) + Ext
+	return chosen.Beside(setPath, Ext)
 }
 
 // Library is the folder presets and plug-in states are kept in, shared by
