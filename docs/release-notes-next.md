@@ -29,6 +29,9 @@ versions as well.
 - **An effect that could not be made says why**, with the Sonic Pi module 0.1.1. The effects of
   a set may hold 1 GB of memory together, and the songs tried hold 20 MB or less. What does not
   fit is left out, and the rest plays on.
+- **Effects of chains you have taken away no longer pile up in memory.** They did for every new
+  name used in a session. A chain you bring back still goes on with its echo, unless more than 16
+  others have gone since.
 
 ## Limits for files from other people
 
