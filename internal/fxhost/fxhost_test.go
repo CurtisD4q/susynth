@@ -186,7 +186,7 @@ func TestTheSharedMemoryHasNoFile(t *testing.T) {
 		half.Process(out, in)
 	}
 	check("made again")
-	half.free()
+	half.Free()
 	if half.KillDelay() != 0 {
 		t.Error("an effect that was let go lives on")
 	}

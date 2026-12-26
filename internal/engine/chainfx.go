@@ -143,6 +143,18 @@ func (e *Engine) builtinFX(st *fxState, name string, opts map[string]float64, on
 	return st
 }
 
+// giveBack gives st's effect back to where it came from, if that has a use
+// for it: an effect in a module's helper has a thread and memory there, and
+// would keep them until Go found that nothing holds it. No one may hold st.
+func (st *fxState) giveBack() {
+	if st == nil {
+		return
+	}
+	if u, ok := st.proc.(interface{ Free() }); ok {
+		u.Free()
+	}
+}
+
 // runBuiltin puts buf through a built-in effect: the effect hears the
 // sound at the level its DSP was made for (fxLevel), and an equal-power
 // cross-fade (mix) joins the sound to what it makes. key is

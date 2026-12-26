@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/min-tools/helper"
+	"github.com/CurtisD4q/min-tools/run"
 
 	"github.com/CurtisD4q/susynth/kit/beside"
 	"github.com/CurtisD4q/susynth/kit/fx"
@@ -63,6 +64,12 @@ type Host struct {
 // needs memory two programs share.
 func Supported() bool { return beside.CanShare() }
 
+// collectSooner has a helper written in Go look for free memory once it has
+// grown by a quarter; Go itself waits until it has doubled. An effect with
+// a finalizer is freed a round late, and with doubling each round then comes
+// later than the last: the memory would never level off.
+const collectSooner = "GOGC=25"
+
 // Open starts the helper and asks it which effects it has.
 func Open(cfg Config) (*Host, error) {
 	if !Supported() {
@@ -78,6 +85,7 @@ func Open(cfg Config) (*Host, error) {
 	named := make(chan []fxhelp.Named, 1)
 	h, err := helper.Start(helper.Config{
 		Name: cfg.Name, Path: cfg.Path, Protocol: fxhelp.Protocol, Version: fxhelp.Version,
+		Env: append(run.BaseEnv(), collectSooner),
 		OnLine: func(line string) {
 			if text, ok := strings.CutPrefix(line, "say\t"); ok {
 				host.told(text)
@@ -232,16 +240,16 @@ func (host *Host) New(name string, sr float64, o map[string]float64) fx.Unit {
 	}
 	host.full.Store(false)
 	if !u.make() {
-		u.free()
+		u.Free()
 		if host.gone.Load() {
 			return nil
 		}
 		host.notMade(name)
 		return passed{}
 	}
-	// the engine lets an effect go by forgetting it: the helper's half
-	// and the memory go when that is noticed
-	runtime.SetFinalizer(u, (*unit).free)
+	// an effect that is only forgotten, and not given back (Free): the
+	// helper's half and the memory go when that is noticed
+	runtime.SetFinalizer(u, (*unit).Free)
 	return u
 }
 
@@ -414,8 +422,10 @@ func (u *unit) hand(out, in, key []float32) bool {
 	return true
 }
 
-// free lets the helper's effect and its memory go.
-func (u *unit) free() {
+// Free lets the helper's effect and its memory go, for whoever is done with
+// it and does not want to wait until Go finds that nothing holds it. The
+// sound goes by it from then on.
+func (u *unit) Free() {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.freed {
@@ -430,6 +440,6 @@ func (u *unit) free() {
 // memory is given back. An effect of another source is left alone.
 func Free(f fx.Unit) {
 	if u, ok := f.(*unit); ok {
-		u.free()
+		u.Free()
 	}
 }
