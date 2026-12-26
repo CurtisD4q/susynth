@@ -200,6 +200,9 @@ func (a *App) openPack(typed string) {
 		a.say("the pack was not opened: "+withoutPath(err), true)
 		return
 	}
+	if a.toLoad(p.SetFile(), func() { a.openPack(typed) }) {
+		return
+	}
 	if _, err := paths.Ensure(paths.SetsDir()); err != nil {
 		a.say("the pack was not opened: "+withoutPath(err), true)
 		return

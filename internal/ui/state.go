@@ -28,13 +28,15 @@ import (
 // state is taken up, and one with none is asked about), unpacked from a
 // pack (the same, but a pack without a state has none to ask for), or
 // brought in while performing (the master mixer, the settings and the
-// view stay as the performer has them).
+// view stay as the performer has them), or named as susynth was begun
+// (nothing is asked).
 type opening int
 
 const (
 	opened opening = iota
 	unpacked
 	performed
+	begun
 )
 
 // sideNames are the panes beside the code, as a state file names them.
@@ -350,6 +352,9 @@ func (a *App) openStateFile(typed string) {
 	}
 	setFile := songstate.SetPath(p)
 	text, err := readSetFile(setFile)
+	if err == nil && a.toLoad(setFile, func() { a.openStateFile(typed) }) {
+		return
+	}
 	if err == nil {
 		if err := a.speak(setFile); err != nil {
 			a.say(filepath.Base(setFile)+" was not opened: "+err.Error(), true)

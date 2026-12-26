@@ -35,6 +35,7 @@ type Language struct {
 	once   sync.Once
 	reader lang.Reader
 	run    runner.Runner
+	loaded atomic.Bool // load is done, well or not
 	asked  atomic.Bool // it was loaded, and can be asked
 	why    error       // why it cannot be asked anything
 	cannot error       // why it can be read and not played
@@ -147,10 +148,15 @@ func (l *Language) load() {
 	watching(m)
 }
 
+// Loaded says whether Reader answers at once. The first time it may take
+// seconds, for a large language's reader is compiled then.
+func (l *Language) Loaded() bool { return l.Main || l.loaded.Load() }
+
 // Reader is the language's reader, with every ability it answers.
 func (l *Language) Reader() (lang.Reader, error) {
 	l.once.Do(l.load)
 	l.asked.Store(l.why == nil)
+	l.loaded.Store(true)
 	return l.reader, l.why
 }
 
