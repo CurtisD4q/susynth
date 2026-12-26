@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/CurtisD4q/susynth/internal/modengine"
 	"github.com/CurtisD4q/susynth/internal/modhost"
@@ -34,8 +35,9 @@ type Language struct {
 	once   sync.Once
 	reader lang.Reader
 	run    runner.Runner
-	why    error // why it cannot be asked anything
-	cannot error // why it can be read and not played
+	asked  atomic.Bool // it was loaded, and can be asked
+	why    error       // why it cannot be asked anything
+	cannot error       // why it can be read and not played
 }
 
 var (
@@ -44,7 +46,9 @@ var (
 )
 
 // All are the languages there are: the main one, if its module is there,
-// and the others by name. It loads none.
+// and the others by name. One whose module is taken away after it was asked
+// something is there until susynth is closed, for a set in it may be open.
+// It loads none.
 func All() []*Language {
 	shelfMu.Lock()
 	defer shelfMu.Unlock()
@@ -66,6 +70,11 @@ func All() []*Language {
 	for _, f := range modules.Named(modules.Dir()) {
 		if f.Err == nil && f.Kind == modules.KindLanguage && !(in && f.Name == Name) {
 			put(f.Module, f.Name == Name)
+		}
+	}
+	for _, l := range kept {
+		if l.asked.Load() && !l.Main && !slices.Contains(all, l) && filepath.Dir(l.mod.Dir) == filepath.Clean(modules.Dir()) {
+			all = append(all, l)
 		}
 	}
 	slices.SortStableFunc(all, func(a, b *Language) int {
@@ -141,6 +150,7 @@ func (l *Language) load() {
 // Reader is the language's reader, with every ability it answers.
 func (l *Language) Reader() (lang.Reader, error) {
 	l.once.Do(l.load)
+	l.asked.Store(l.why == nil)
 	return l.reader, l.why
 }
 

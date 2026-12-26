@@ -154,6 +154,7 @@ type App struct {
 	dropSaid    engine.DropCause // the cause it last explained, and when
 	dropSaidAt  time.Time
 	setFile     string        // the file the set was read from or saved to, when there is one
+	toMake      string        // the file susynth was started with, which is not there yet: ^S offers it
 	feed        *audio.Feed   // live audio input, when on (outputs.go)
 	inLate      time.Duration // how late live input reaches a recording
 	inLateAt    time.Time
@@ -347,7 +348,7 @@ func (a *App) loadInitial(o Options, first bool) {
 		} else if !errors.Is(err, os.ErrNotExist) {
 			a.say(clean.Line(err.Error()), true)
 		} else {
-			a.setName = chosen.SetName(o.File)
+			a.setName, a.toMake = chosen.SetName(o.File), absOf(paths.Expand(o.File))
 			if err := a.speak(o.File); err != nil {
 				a.say(clean.Line(err.Error()), true)
 			}
@@ -356,7 +357,7 @@ func (a *App) loadInitial(o Options, first bool) {
 	case !first && a.cfg.AutoLoad && a.cfg.Set != "":
 		// The name comes from config.json, which anything could have
 		// written: only read a set that is inside the sets folder.
-		if p := filepath.Join(paths.SetsDir(), chosen.SetFile(a.cfg.Set)); !values.Within(paths.SetsDir(), p) {
+		if p := chosen.Find(paths.SetsDir(), a.cfg.Set); !values.Within(paths.SetsDir(), p) {
 			a.say("not loading "+clean.Line(a.cfg.Set)+": it is outside the sets folder", true)
 		} else if b, err := paths.ReadSet(p); err == nil {
 			if err := a.speak(p); err != nil {
@@ -428,7 +429,7 @@ func (a *App) shutdown() {
 	// the set to open next time, which must be in the sets folder: one
 	// opened from elsewhere is not, and its name could be another set's
 	a.cfg.Set = a.setName
-	if a.setFile != "" && !inSetsFolder(a.setFile) {
+	if p, err := setPath(a.setName, chosen.Ending); a.setFile != "" && (err != nil || p != absOf(a.setFile)) {
 		a.cfg.Set = ""
 	}
 	_ = a.saveCfg()
@@ -943,6 +944,8 @@ func (a *App) ctrlKey(r rune) {
 		initial := a.setName
 		if a.setFile != "" && !inSetsFolder(a.setFile) {
 			initial = shortPath(a.setFile)
+		} else if a.setFile == "" && a.toMake != "" {
+			initial = shortPath(a.toMake)
 		}
 		a.startPrompt("save", "save set as (name or path): ", initial)
 	case 'o':
@@ -1337,8 +1340,7 @@ var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._ -]{0,60}$`)
 // setPath is the file of the set called name in the sets folder: with
 // ending, where the name has no set's ending.
 func setPath(name, ending string) (string, error) {
-	name = strings.TrimSuffix(name, chosen.Ending)
-	if !nameRe.MatchString(name) || strings.Contains(name, "..") {
+	if !nameRe.MatchString(strings.TrimSuffix(name, chosen.Ending)) || strings.Contains(name, "..") {
 		return "", errors.New("use letters, digits, - _ . and spaces in set names")
 	}
 	if !chosen.IsSet(name) {
@@ -1347,8 +1349,47 @@ func setPath(name, ending string) (string, error) {
 	return filepath.Join(paths.SetsDir(), name), nil
 }
 
+// setThere is setPath for a set that is to be there: one listed, or kept in
+// the set list or the settings (chosen.Find).
+func setThere(name string) (string, error) {
+	p, err := setPath(name, chosen.Ending)
+	if err != nil {
+		return "", err
+	}
+	return chosen.Find(filepath.Dir(p), filepath.Base(p)), nil
+}
+
+// ownFile is the file of the set that is open, where typed at ^S is its name
+// or its path: a set that is open keeps its file, whatever it is called and
+// whatever languages come and go meanwhile. "" where it is another.
+func (a *App) ownFile(typed string) string {
+	if a.setFile == "" {
+		return ""
+	}
+	own := absOf(a.setFile)
+	if typed == a.setName && inSetsFolder(own) {
+		return own
+	}
+	if looksLikePath(typed) && absOf(paths.Expand(typed)) == own {
+		return own
+	}
+	return ""
+}
+
+// absOf is a file's whole path, however it was named.
+func absOf(p string) string {
+	if abs, err := filepath.Abs(p); err == nil {
+		return abs
+	}
+	return p
+}
+
 func (a *App) saveSet(name string) {
-	p, err := setTarget(name, false, a.ending())
+	own := a.ownFile(name)
+	p, err := own, error(nil)
+	if own == "" {
+		p, err = setTarget(name, false, a.ending())
+	}
 	if err == nil && !looksLikePath(name) {
 		_, err = paths.Ensure(paths.SetsDir())
 	}
@@ -1368,12 +1409,13 @@ func (a *App) saveSet(name string) {
 		return
 	}
 	a.setName, a.dirty = chosen.SetName(p), false
-	a.setFile = p
+	a.setFile, a.toMake = p, ""
 	a.markSetOnDisk(a.ed.Text())
-	// saved with another ending, it is a set in another language
-	if err := a.speak(p); err != nil {
-		a.say("saved "+shortPath(p)+", and not its state: "+clean.Line(err.Error()), true)
-		return
+	if own == "" { // saved with another ending, it is a set in another language
+		if err := a.speak(p); err != nil {
+			a.say("saved "+shortPath(p)+", and not its state: "+clean.Line(err.Error()), true)
+			return
+		}
 	}
 	a.keepTakesLogged()
 	if a.saveState(p) {
@@ -1423,7 +1465,7 @@ func (a *App) putSet(p, text string) {
 	a.lineEdits, a.runEpoch = nil, nil // lines from the old code no longer apply
 	a.setName, a.dirty = chosen.SetName(p), false
 	a.errs, a.marks = nil, map[int]bool{}
-	a.setFile = p
+	a.setFile, a.toMake = p, ""
 	a.markSetOnDisk(text)
 }
 

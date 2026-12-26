@@ -157,7 +157,9 @@ The editor lists, opens, saves and packs sets by the endings of the languages th
 reads each with its own reader. At Alt+Enter it says that yours is not played. A Glicol set is
 called by its file's name without the ending, `night`; a set in another language by the whole
 name, `door.knock`. So `door.glicol` and `door.knock` are two sets, and what is kept beside them is
-kept apart: `door.state` and `door.knock.state`.
+kept apart: `door.state` and `door.knock.state`. A Glicol set in `door.knock.glicol`
+is then called by its whole name too, with `door.knock.glicol.state`. A module that is taken away
+is used by the susynth that is open until it is closed.
 
 ## A language's reader
 

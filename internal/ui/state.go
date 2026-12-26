@@ -12,6 +12,7 @@ import (
 	mint "github.com/CurtisD4q/min-kit"
 
 	txt "github.com/CurtisD4q/min-base/text"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
@@ -288,7 +289,11 @@ func (a *App) statePathTyped(typed string) (string, error) {
 		if a.setName == "" {
 			return "", fmt.Errorf("%s is a folder: name the state file in it", shortPath(p))
 		}
-		return filepath.Join(p, a.setName+songstate.Ext), nil
+		name := chosen.SetFile(a.setName)
+		if a.setFile != "" {
+			name = filepath.Base(a.setFile)
+		}
+		return songstate.Path(filepath.Join(p, name)), nil
 	}
 	if filepath.Ext(p) == "" {
 		p += songstate.Ext
