@@ -1060,7 +1060,7 @@ or whole steps.
 
 ### 12. Save, record and export
 
-* `^S` saves the set (a `.glicol` file); `^O` opens one. The Sets page lists them.
+* `^S` saves the set (a `.glicol` file), and asks before it writes over another; `^O` opens one. The Sets page lists them.
 * **The song's state.** `^S` also saves what belongs to the song and is not its code, in a
   file beside the set: `mytrack.glicol` has `mytrack.state`. `^O` opens it with the set. The
   set itself is never changed by this, so it still plays anywhere Glicol does.
@@ -2634,7 +2634,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+e` | run the cursor's chain alone: the other chains play on as they were last run |
 | `^G` | stop; the next run starts from the top of the bar |
 | `^P` | stop, or run the code again |
-| `^R` | record a WAV · `^S` / `^O` save / open a set (`.glicol`): a name, or a path anywhere (Tab completes). With unsaved changes `^O` is asked for twice |
+| `^R` | record a WAV · `^S` / `^O` save / open a set (`.glicol`): a name, or a path anywhere (Tab completes). With unsaved changes `^O` is asked for twice, and so is Enter at `^S` with the name of another set |
 | `Shift` + arrows | select text (also with Home, End, PgUp, PgDn) · `^A` selects everything |
 | `^C` / `^X` / `^V` | copy / cut / paste the selection (with nothing selected: the whole line) |
 | `^Z` / `^Y` | undo / redo · `^K` deletes the current line |
