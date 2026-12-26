@@ -104,8 +104,14 @@ func TestASectionAtAnotherTempoIsStruckOnce(t *testing.T) {
 			code := "// bpm " + bpm + "\n// section a 2 bars: all\n// section b 1 bar: all\n// section c 1 bar: all\n// a chords C G\n// b chords F#\n// b tempo " + own +
 				"\n// c chords C\n// pad follows chords\npad: seq 60 >> trisynth 0.01 0.5 >> mul 0.2\n"
 			var got []string
-			for _, n := range collect(t, code, 8) {
-				got = append(got, fmt.Sprintf("%.0f", n.Note))
+			lines, err := Events(engine.New(), testCache, code, 8, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, l := range lines {
+				if f := strings.Fields(l); f[1] == "note" && len(got) < 12 { // the four bars'
+					got = append(got, strings.TrimSuffix(f[3], ".00"))
+				}
 			}
 			if want := "55 60 64 55 59 62 58 61 66 55 60 64"; strings.Join(got, " ") != want {
 				t.Errorf("%s then %s: %s, want %s", bpm, own, got, want)

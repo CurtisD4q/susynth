@@ -71,6 +71,7 @@ type feed struct {
 	// record, when set, is given each block's notes and the sample the
 	// block starts on (a render that collects them)
 	record func(at int64, notes []engine.ChainNote)
+	whole  bool        // record is given every note Glicol played, those of oldNotes too
 	pad    [][]float32 // the chains of a block Glicol starts part-way through
 
 	// lighting the code as it plays: where each heard chain's seq steps
@@ -562,6 +563,10 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 	// Glicol begins afresh part-way through this block: the frames before
 	// are made first, and kept
 	var before map[string][]float32
+	line, old := n+2*engine.OnTheLine, -1 // the frame of this block Glicol is stopped on, and its notes until then
+	if f.again != nil {
+		line = int(min(f.again.at-at, int64(line)))
+	}
 	if r := f.again; r != nil && lead == 0 && r.at < at+int64(n) {
 		f.again = nil
 		if k := int(r.at - at); k > 0 {
@@ -571,12 +576,13 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 					for i, name := range blk.Parts {
 						before[name] = slices.Clone(blk.Sound[i])
 					}
-					f.takeNotes(notPast(blk.Notes, k), 0)
+					f.takeNotes(blk.Notes, 0)
 					f.clock += int64(k)
 				}
 			}
 			lead = k
 		}
+		old = len(f.notes)
 		f.clear, f.bpm, f.bar, f.barOnce = true, r.bpm*4/r.bar, r.bar, false
 		f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = r.code, r.parts, r.samples, nil, r.run, r.back
 		f.codeSteps, f.codeStepsBPM = r.steps, f.bpm
@@ -610,13 +616,17 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 		f.silenced += nn - f.seen
 		f.seen = nn
 	}
-	if r := f.again; r != nil && r.at-at <= int64(n)+engine.OnTheLine { // as this block ends, or just after
-		played = notPast(played, int(r.at-at)-lead)
-	}
 	f.takeNotes(played, lead)
+	if old < 0 { // it goes on through all of this block
+		old = len(f.notes)
+	}
 	f.clock += int64(n - lead)
 	f.clockAt = at + int64(n)
-	if f.record != nil && len(f.notes) > 0 {
+	if f.record != nil && len(f.notes) > 0 && f.whole {
+		f.record(at, f.notes)
+	}
+	f.oldNotes(old, line)
+	if f.record != nil && len(f.notes) > 0 && !f.whole {
 		f.record(at, f.notes)
 	}
 	for i, n := range names {
@@ -637,26 +647,6 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 	return f.names, f.bufs
 }
 
-// notPast is notes without those on the bar line at frame line, which
-// Glicol begins afresh on: they are the first of the bar after it, and it
-// plays that bar's anew, at its own tempo, in its own key and chords. Its
-// clock can come to the line a frame before the engine's does, and what a
-// chain has in place of its synth would be struck twice, by two chords.
-func notPast(notes []lang.Note, line int) []lang.Note {
-	for i, nt := range notes {
-		if nt.Frame+engine.OnTheLine >= line {
-			out := slices.Clone(notes[:i])
-			for _, nt := range notes[i:] {
-				if nt.Frame+engine.OnTheLine < line {
-					out = append(out, nt)
-				}
-			}
-			return out
-		}
-	}
-	return notes
-}
-
 // takeNotes adds the notes of the frames Glicol has just made to the
 // block's, those frames beginning lead frames into it.
 func (f *feed) takeNotes(played []lang.Note, lead int) {
@@ -666,6 +656,20 @@ func (f *feed) takeNotes(played []lang.Note, lead int) {
 		f.light(&cn, nt.Part, f.clock+int64(nt.Frame))
 		f.notes = append(f.notes, cn)
 	}
+}
+
+// oldNotes takes out of the block's first old notes those on the bar line at
+// frame line, which Glicol begins afresh on: they are the first of the bar
+// after it, and it plays that bar's anew, at its own tempo and in its own key
+// and chords. Its clock can come to the line a frame before the engine's
+// does. Its synths are cut there, and what a chain plays in place of one
+// (a plug-in, a sampled instrument, the voice) would hold both notes.
+func (f *feed) oldNotes(old, line int) {
+	i := -1
+	f.notes = slices.DeleteFunc(f.notes, func(cn engine.ChainNote) bool {
+		i++
+		return i < old && cn.Frame+engine.OnTheLine >= line
+	})
 }
 
 // join is the chains of a block of n frames that Glicol began afresh in,
