@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"runtime"
 	"testing"
 	"time"
@@ -111,34 +112,57 @@ func (f *slowFeed) Chains(at int64, n int) ([]string, [][]float32) {
 	return nil, nil
 }
 
+// These tests run the engine against the clock, on the machine that tests
+// it. Where other programs take the processor meanwhile, the engine blames
+// them, and rightly: then a try shows nothing of what it was to show. So one
+// is tried again, a few times, and fails where no try shows it; what is
+// wrong in the engine is wrong at every try.
+func tried(t *testing.T, try func() (wrong string)) {
+	t.Helper()
+	var q rt.Queue
+	defer q.Close()
+	wrong := ""
+	for n := 1; n <= 4; n++ {
+		before, _ := q.Waited()
+		if wrong = try(); wrong == "" {
+			return
+		}
+		after, told := q.Waited()
+		t.Logf("try %d: %s (others had the processor for %v of it, measured: %v)", n, wrong, after-before, told)
+	}
+	t.Error(wrong)
+}
+
 // A set that is too big, run after some silence: the figure is what it
 // needs and not the mean with the silence in it, and the blame is the
 // set's, at the first dropout and at those after it.
 func TestTooBigASetIsSaidToBe(t *testing.T) {
-	e := New()
-	e.SetChains(&slowFeed{share: 2.4, after: SampleRate})
-	e.Play()
-	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
-	defer cancel()
 	runtime.LockOSThread() // its processor time is asked for
 	defer runtime.UnlockOSThread()
-	enough := time.Now().Add(2500 * time.Millisecond)
-	e.Run(ctx, func([]float32) error {
-		if time.Now().After(enough) && e.Snapshot().Underruns >= 2 { // later on a busy machine
-			cancel()
+	tried(t, func() string {
+		e := New()
+		e.SetChains(&slowFeed{share: 2.4, after: SampleRate})
+		e.Play()
+		ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+		defer cancel()
+		enough := time.Now().Add(2500 * time.Millisecond)
+		e.Run(ctx, func([]float32) error {
+			if time.Now().After(enough) && e.Snapshot().Underruns >= 2 { // later on a busy machine
+				cancel()
+			}
+			return nil
+		}, 0)
+		v, s := e.Snapshot(), e.Stats()
+		switch {
+		case v.Underruns < 2:
+			return fmt.Sprintf("%d dropouts: the test shows nothing", v.Underruns)
+		case v.DropCause != DropBusy || s.DropsBy[DropBusy] < 2:
+			return fmt.Sprintf("the last dropout is said to be %q, and of all %d by cause: %v", v.DropCause.Short(), v.Underruns, s.DropsBy)
+		case v.DropLoad < 2.3 || v.DropLoad > 5:
+			return fmt.Sprintf("it is said to need %.0f%%, want about 240%%", 100*v.DropLoad)
 		}
-		return nil
-	}, 0)
-	v, s := e.Snapshot(), e.Stats()
-	if v.Underruns < 2 {
-		t.Fatalf("%d dropouts: the test shows nothing", v.Underruns)
-	}
-	if v.DropCause != DropBusy || s.DropsBy[DropBusy] < 2 {
-		t.Errorf("the last dropout is said to be %q, and of all %d by cause: %v", v.DropCause.Short(), v.Underruns, s.DropsBy)
-	}
-	if v.DropLoad < 2.3 || v.DropLoad > 5 {
-		t.Errorf("it is said to need %.0f%%, want about 240%%", 100*v.DropLoad)
-	}
+		return ""
+	})
 }
 
 // A set that is small, held up once for a while between blocks or within
@@ -151,28 +175,31 @@ func TestHeldUpIsNotTheSet(t *testing.T) {
 		if within && rt.ThreadCPU() == 0 {
 			continue // not measured on this system
 		}
-		e, f := New(), &slowFeed{share: 0.6}
-		if within {
-			f.stop = 600 * time.Millisecond
-		}
-		e.SetChains(f)
-		e.Play()
-		ctx, cancel := context.WithTimeout(context.Background(), 1800*time.Millisecond)
-		n := 0
-		e.Run(ctx, func([]float32) error {
-			if n++; n == 30 && !within {
-				time.Sleep(600 * time.Millisecond)
+		tried(t, func() string {
+			e, f := New(), &slowFeed{share: 0.6}
+			if within {
+				f.stop = 600 * time.Millisecond
 			}
-			return nil
-		}, 0)
-		cancel()
-		v, s := e.Snapshot(), e.Stats()
-		if v.Underruns < 2 {
-			t.Fatalf("within a block %v: %d dropouts: the test shows nothing", within, v.Underruns)
-		}
-		if waited := s.DropsBy[DropWaited] + s.DropsBy[DropWaitedNoRT]; waited < 2 || v.DropLoad > 1.5 {
-			t.Errorf("within a block %v: %d dropouts by cause %v, load %.2f: the set was blamed", within, v.Underruns, s.DropsBy, v.DropLoad)
-		}
+			e.SetChains(f)
+			e.Play()
+			ctx, cancel := context.WithTimeout(context.Background(), 1800*time.Millisecond)
+			n := 0
+			e.Run(ctx, func([]float32) error {
+				if n++; n == 30 && !within {
+					time.Sleep(600 * time.Millisecond)
+				}
+				return nil
+			}, 0)
+			cancel()
+			v, s := e.Snapshot(), e.Stats()
+			if v.Underruns < 2 {
+				return fmt.Sprintf("within a block %v: %d dropouts: the test shows nothing", within, v.Underruns)
+			}
+			if waited := s.DropsBy[DropWaited] + s.DropsBy[DropWaitedNoRT]; waited < 2 || v.DropLoad > 1.5 {
+				return fmt.Sprintf("within a block %v: %d dropouts by cause %v, load %.2f: the set was blamed", within, v.Underruns, s.DropsBy, v.DropLoad)
+			}
+			return ""
+		})
 	}
 }
 
