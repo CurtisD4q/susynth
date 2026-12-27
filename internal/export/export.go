@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -223,30 +224,48 @@ const left = time.Hour
 // ended with no time to clear up (killed, the computer turned off): an hour
 // of sound is a gigabyte of them. One is left where it was written within
 // the hour, or the program that wrote it is still running.
+//
+// Only a file with a name that susynth itself gives, whole, is one of them
+// (ours): a person's own file is never taken for one, whatever it begins
+// with. And the folder is read as it is named, with no sign in its name
+// taken for a pattern.
 func sweep(dir string) {
-	for _, pattern := range []string{".export-*", ".master-*"} {
-		found, _ := filepath.Glob(filepath.Join(dir, pattern))
-		for _, file := range found {
-			st, err := os.Lstat(file)
-			if err != nil || !st.Mode().IsRegular() || time.Since(st.ModTime()) < left {
-				continue
-			}
-			if pid, ok := writerOf(filepath.Base(file)); ok && (pid == os.Getpid() || running(pid)) {
-				continue
-			}
-			os.Remove(file)
+	in, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range in {
+		pid, numbered, is := ours(e.Name())
+		if !is || !e.Type().IsRegular() {
+			continue
 		}
+		if st, err := e.Info(); err != nil || !st.Mode().IsRegular() || time.Since(st.ModTime()) < left {
+			continue
+		}
+		if numbered && (pid == os.Getpid() || running(pid)) {
+			continue
+		}
+		os.Remove(filepath.Join(dir, e.Name()))
 	}
 }
 
-// writerOf is the program that wrote a hidden file, by its number in the
-// file's name (.export-NUMBER-…); not ok for a name without one, as older
-// versions gave.
-func writerOf(name string) (pid int, ok bool) {
-	_, rest, _ := strings.Cut(name, "-")
-	num, _, more := strings.Cut(rest, "-")
-	pid, err := strconv.Atoi(num)
-	return pid, more && err == nil && pid > 0
+// The names of a render's hidden files, whole: the file as it is written
+// (.export-NUMBER-HEX and its kind), the sound an MP3 is made from, and the
+// render a mastering keeps. NUMBER is the program's; 2.0.1 and older gave
+// the last two none.
+var (
+	oursNumbered = regexp.MustCompile(`^\.(?:export-([0-9]{1,10})-[0-9a-f]{1,20}\.(?:wav|flac|mp3)|master-([0-9]{1,10})-[0-9]{1,20}\.f32)$`)
+	oursOlder    = regexp.MustCompile(`^\.(?:export-[0-9]{1,20}\.wav|master-[0-9]{1,20}\.f32)$`)
+)
+
+// ours says whether name is one a render gives a hidden file, and the
+// number of the program that wrote it where the name has one (numbered).
+func ours(name string) (pid int, numbered, is bool) {
+	if m := oursNumbered.FindStringSubmatch(name); m != nil {
+		pid, err := strconv.Atoi(m[1] + m[2])
+		return pid, err == nil && pid > 0, true
+	}
+	return 0, false, oursOlder.MatchString(name)
 }
 
 // flacWriter writes 24-bit FLAC: the samples a WAV of the same sound has.

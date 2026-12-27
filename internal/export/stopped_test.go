@@ -197,17 +197,38 @@ func TestWhatARenderLeftIsTakenAwayByTheNext(t *testing.T) {
 		t.Skip("no number was found that no program has")
 	}
 	files := map[string]bool{ // whether it is to stay
-		fmt.Sprintf(".export-%d-abc.wav", gone):        false,
-		fmt.Sprintf(".export-%d-123.wav", gone):        false,
-		fmt.Sprintf(".master-%d-123.f32", gone):        false,
-		".export-378921465.wav":                        false, // as 2.0.1 and older named them
-		".master-1942644492.f32":                       false,
-		fmt.Sprintf(".export-%d-abc.wav", os.Getpid()): true,
-		fmt.Sprintf(".master-%d-9.f32", os.Getppid()):  true,
-		fmt.Sprintf(".export-%d-new.wav", gone):        true, // written within the hour
-		"song.wav":                                     true,
-		".exported.wav":                                true,
-		fmt.Sprintf(".export-%d-folder", gone):         true,
+		fmt.Sprintf(".export-%d-abc.wav", gone):         false,
+		fmt.Sprintf(".export-%d-1f3e5a7b9c.flac", gone): false,
+		fmt.Sprintf(".export-%d-123.mp3", gone):         false,
+		fmt.Sprintf(".export-%d-123.wav", gone):         false, // the sound an MP3 is made from
+		fmt.Sprintf(".master-%d-123.f32", gone):         false,
+		".export-378921465.wav":                         false, // as 2.0.1 and older named them
+		".master-1942644492.f32":                        false,
+		fmt.Sprintf(".export-%d-abc.wav", os.Getpid()):  true,
+		fmt.Sprintf(".master-%d-9.f32", os.Getppid()):   true,
+		fmt.Sprintf(".export-%d-new.wav", gone):         true, // no name of ours, and written within the hour
+		fmt.Sprintf(".export-%d-aaa.wav.new", gone):     true,
+		fmt.Sprintf(".export-%d-fe.wav", gone):          true, // ours, and written within the hour
+		"song.wav":                                      true,
+		".exported.wav":                                 true,
+		fmt.Sprintf(".export-%d-folder", gone):          true,
+		// a person's own files, which only begin as ours do
+		".master-key":                            true,
+		".master-notes.md":                       true,
+		".master-2.wav":                          true,
+		".master-12.f32.bak":                     true,
+		".export-list.txt":                       true,
+		".export-settings.json":                  true,
+		".export-2024-12-01.csv":                 true,
+		".export-2024.wav.txt":                   true,
+		fmt.Sprintf(".export-%d-abc.txt", gone):  true,
+		fmt.Sprintf(".export-%d-xyz.wav", gone):  true,
+		fmt.Sprintf(".export-%d-abc.wav~", gone): true,
+		fmt.Sprintf("x.export-%d-abc.wav", gone): true,
+		fmt.Sprintf(".Export-%d-abc.wav", gone):  true,
+		fmt.Sprintf(".master-%d-abc.f32", gone):  true,
+		fmt.Sprintf(".master-%d-12.wav", gone):   true,
+		fmt.Sprintf(".export-%d-12.wav\n", gone): true,
 	}
 	for name := range files {
 		p := filepath.Join(dir, name)
@@ -216,7 +237,7 @@ func TestWhatARenderLeftIsTakenAwayByTheNext(t *testing.T) {
 		} else if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(name, "new") {
+		if !strings.Contains(name, "new") && !strings.HasSuffix(name, "-fe.wav") {
 			os.Chtimes(p, old, old)
 		}
 	}
@@ -228,6 +249,54 @@ func TestWhatARenderLeftIsTakenAwayByTheNext(t *testing.T) {
 	for name, stays := range files {
 		if _, err := os.Lstat(filepath.Join(dir, name)); (err == nil) != stays {
 			t.Errorf("%s: there %v, want %v", name, err == nil, stays)
+		}
+	}
+}
+
+// The folder a render goes into is read as it is named: signs in its name
+// are no pattern, so that what lies in another folder is never touched, and
+// what a render left in this one is found.
+func TestTheFolderIsReadAsItIsNamed(t *testing.T) {
+	gone := 0
+	for pid := 4_000_000; pid < 4_100_000 && gone == 0; pid += 7919 {
+		if !running(pid) {
+			gone = pid
+		}
+	}
+	if gone == 0 {
+		t.Skip("no number was found that no program has")
+	}
+	old := time.Now().Add(-2 * time.Hour)
+	left := fmt.Sprintf(".export-%d-abc.wav", gone)
+	for into, beside := range map[string][]string{
+		"mix [ab]": {"mix a", "mix b"},
+		"what?":    {"whatX"},
+		"all*":     {"all of it", "all"},
+		`back\[a]`: {"back[a]", "backa"},
+	} {
+		top := t.TempDir()
+		for _, dir := range append([]string{into}, beside...) {
+			if err := os.Mkdir(filepath.Join(top, dir), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			p := filepath.Join(top, dir, left)
+			if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			os.Chtimes(p, old, old)
+		}
+		w, err := Create(filepath.Join(top, into, "next.wav"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Discard()
+		if _, err := os.Lstat(filepath.Join(top, into, left)); err == nil {
+			t.Errorf("%q: what a render left in it is still there", into)
+		}
+		for _, dir := range beside {
+			if _, err := os.Lstat(filepath.Join(top, dir, left)); err != nil {
+				t.Errorf("a render into %q took a file out of %q", into, dir)
+			}
 		}
 	}
 }
