@@ -51,8 +51,9 @@ type feed struct {
 	sentBar  bool
 	sentAny  bool
 
-	err      error // Glicol itself failed
-	silenced int64 // samples that were not numbers, not yet reported
+	err      error        // Glicol itself failed
+	silenced int64        // samples that were not numbers, not yet reported
+	said     []lang.Event // what the language said as it played, not yet reported
 	seen     int64
 	timing   Timing
 
@@ -566,6 +567,15 @@ func (f *feed) takeErr() error {
 	return err
 }
 
+// takeSaid is what the language said as it played, since the last asking.
+func (f *feed) takeSaid() []lang.Event {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	said := f.said
+	f.said = nil
+	return said
+}
+
 func (f *feed) takeSilenced() int64 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -655,6 +665,9 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 		f.silenced += nn - f.seen
 		f.seen = nn
 	}
+	if said := f.vm.Said(); len(said) > 0 {
+		f.said = append(f.said, said...)
+	}
 	f.takeNotes(played, lead)
 	if old < 0 { // it goes on through all of this block
 		old = len(f.notes)
@@ -691,7 +704,7 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 func (f *feed) takeNotes(played []lang.Note, lead int) {
 	for _, nt := range played {
 		cn := engine.ChainNote{Chain: f.heardAs(nt.Part), Frame: lead + nt.Frame, Note: nt.Pitch, Voice: nt.Voice, Length: nt.Length}
-		cn.Drum, cn.Shown = nt.Drum, nt.Shown
+		cn.Drum, cn.Shown, cn.Level = nt.Drum, nt.Shown, nt.Level
 		f.light(&cn, nt.Part, f.clock+int64(nt.Frame))
 		f.notes = append(f.notes, cn)
 	}

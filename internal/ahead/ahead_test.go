@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -276,7 +278,8 @@ func TestTooManyNotesAndLateOnes(t *testing.T) {
 	for range 20 {
 		p.Render(480)
 	}
-	if said := p.Said(); len(said) != 1 || said[0].Text != "hello" || p.OwnTempo() != 96 {
+	// what the set said, and that notes were left out
+	if said := p.Said(); len(said) != 2 || said[0].Text != "hello" || said[1].Kind != lang.EventMistake || !strings.Contains(said[1].Text, "notes were left out") || p.OwnTempo() != 96 {
 		t.Errorf("said %+v, tempo %g", said, p.OwnTempo())
 	}
 }
@@ -302,4 +305,67 @@ func TestALanguageThatAnswersShortIsAskedAgain(t *testing.T) {
 	if c := p.Counts(); c != (Counts{}) {
 		t.Errorf("%+v", c)
 	}
+}
+
+// A set that a Player of the engine has taken is run beside the thread
+// that calls: Update does not wait for the language, the set plays, and
+// each of its parts has a track of silence for the program's voices.
+func TestASetThatWasTriedIsNotWaitedFor(t *testing.T) {
+	var slow chan struct{}
+	var runs atomic.Int32
+	open := func() (lang.NotePlayer, io.Closer, error) {
+		r := rounds.New()
+		return slowRun{r, slow, &runs}, nil, nil
+	}
+	e := Engine(open, Options{Wait: 5 * time.Second, Parts: func(string) []string { return []string{"lead", "kick"} }})
+	trial, _ := e.Start(lang.Options{SampleRate: rate})
+	heard, _ := e.Start(lang.Options{SampleRate: rate})
+	defer trial.Close()
+	defer heard.Close()
+	if err := trial.Update(song); err != nil {
+		t.Fatal(err)
+	}
+	began := time.Now()
+	if err := heard.Update(song); err != nil || time.Since(began) > 20*time.Millisecond {
+		t.Fatalf("a set that was tried: %v after %v", err, time.Since(began))
+	}
+	blk, err := heard.Render(rate) // a second of it
+	if err != nil || len(blk.Notes) < 4 {
+		t.Fatalf("%d notes in its first second: %v", len(blk.Notes), err)
+	}
+	if !slices.Equal(blk.Parts, []string{"lead", "kick"}) || len(blk.Sound) != 2 || len(blk.Sound[0]) != 2*rate || blk.Sound[0][100] != 0 {
+		t.Errorf("its parts are %v, with %d sounds", blk.Parts, len(blk.Sound))
+	}
+	hp := heard.(*Player)
+	if hp.Taken() != 1 {
+		t.Errorf("it has taken %d sets", hp.Taken())
+	}
+	// started again, it has no set and gives nothing, until it is given one
+	hp.Restart()
+	if blk, _ := heard.Render(rate); len(blk.Notes) != 0 || len(blk.Parts) != 0 {
+		t.Errorf("started again, it gives %d notes and %v", len(blk.Notes), blk.Parts)
+	}
+	if err := heard.Update(song); err != nil {
+		t.Fatal(err)
+	}
+	if blk, _ := heard.Render(rate); len(blk.Notes) < 4 || blk.Notes[0].Frame != 0 {
+		t.Errorf("given its set again, %d notes", len(blk.Notes))
+	}
+	// one the trial has not seen is asked at once, and its mistake is the error
+	var refused *Refused
+	if err := heard.Update("lead:\n  play sixty\n"); !errors.As(err, &refused) {
+		t.Errorf("a set that was not tried: %v", err)
+	}
+}
+
+// slowRun is rounds, whose Run counts.
+type slowRun struct {
+	*rounds.Player
+	slow chan struct{}
+	runs *atomic.Int32
+}
+
+func (s slowRun) Run(r lang.Run) ([]lang.Mistake, error) {
+	s.runs.Add(1)
+	return s.Player.Run(r)
 }

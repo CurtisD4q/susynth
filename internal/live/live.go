@@ -638,6 +638,9 @@ func (s *Seq) tick() {
 	if n := s.feed.takeSilenced(); n > 0 {
 		s.note(Note{Kind: "log", Warn: true, Text: fmt.Sprintf("%s gave %d samples that were not numbers (a note far out of range does it); they were played as silence", s.in().title(), n)})
 	}
+	for _, ev := range s.feed.takeSaid() {
+		s.note(Note{Kind: "log", Warn: ev.Kind == lang.EventMistake, Line: ev.Line, Text: ev.Text})
+	}
 	if n := s.Eng.TakeSFZMissed(); n > 0 && !s.sfzSaid {
 		s.sfzSaid = true
 		s.note(Note{Kind: "log", Text: "SFZ: each sample is read the first time its note is played, so a note's first playing may be missed"})
@@ -1521,6 +1524,11 @@ func renderNotes(s *Seq, code string, seconds float64, write func([]float32) err
 	if err := s.Err(); err != nil {
 		return nil, err
 	}
+	s.feed.mu.Lock()
+	if s.feed.vm != nil {
+		s.feed.vm.Unheard(true) // nobody hears it as it is made: a language asked for its notes is waited for
+	}
+	s.feed.mu.Unlock()
 	s.Run(code, 0)
 	notes := s.Notes()
 	if slices.ContainsFunc(notes, func(n Note) bool { return n.Kind == "err" || n.Kind == "ask" }) {
@@ -1568,6 +1576,10 @@ func (s *Seq) tryAgain(uses []songmodel.PlugUse, host plugin.Host) {
 	}
 }
 
+// ownTone is the tone a part of a language that gives notes plays, where
+// its set names no instrument for it: the words after "tone" in a plays line.
+const ownTone = "triangle decay 900"
+
 // usePlugs gives the engine the plug-ins the code's comments name
 // (glicol.Plugs), and starts loading them. A comment that names a chain
 // the code does not have is said only when its plug-in is installed: a
@@ -1605,7 +1617,8 @@ func (s *Seq) usePlugs(code string) {
 	repeats := s.in().songOf(code).Repeats()
 	s.useBuses(code, host)
 	ducks, sends := slices.Clone(s.in().songOf(code).Ducks), slices.Clone(s.in().songOf(code).Sends)
-	if len(uses) == 0 && len(ducks) == 0 && len(sends) == 0 {
+	notes := s.in().Reader().Describe().Kind == lang.Notes // it gives notes, and the program's voices sound them
+	if len(uses) == 0 && len(ducks) == 0 && len(sends) == 0 && !notes {
 		s.Eng.SetChainPlugs(nil)
 		return
 	}
@@ -1708,6 +1721,20 @@ func (s *Seq) usePlugs(code string) {
 		}
 		s.presetMu.Unlock()
 		m[s.in().trackName(u.Part)] = cp
+	}
+	if notes {
+		// a part the set gives no instrument plays the tone, and every part
+		// plays the samples its notes name as drums
+		for part := range heard {
+			cp := m[s.in().trackName(part)]
+			if cp.SFZ == nil && cp.Instrument == "" {
+				if z, err := synth.ToneSFZ(ownTone); err == nil {
+					cp.SFZ = z
+				}
+			}
+			cp.Drums = true
+			m[s.in().trackName(part)] = cp
+		}
 	}
 	for _, d := range ducks {
 		if !heard[d.Part] || !heard[d.Key] || d.Key == d.Part {
