@@ -14,7 +14,7 @@ import (
 // JavaScript). setBPM becomes a // bpm line at the end, which is the tempo
 // the program reads.
 func WithJS(l runner.Runner, code string) (string, []Note, runner.Places) {
-	code, notes, back, _ := language{l}.withJS(code)
+	code, notes, back, _ := language{Runner: l}.withJS(code)
 	return code, notes, back
 }
 

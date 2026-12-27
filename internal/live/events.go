@@ -93,7 +93,7 @@ func Events(eng *engine.Engine, cacheDir, code string, seconds float64, then str
 			}
 		}
 		if err := s.feed.takeErr(); err != nil {
-			return fmt.Errorf("Glicol itself failed: %s", firstLine(err.Error()))
+			return fmt.Errorf("%s itself failed: %s", s.in().title(), firstLine(err.Error()))
 		}
 		return nil
 	}, func([]float32) error { return nil })

@@ -22,7 +22,7 @@ type sample struct {
 // as a Seq gives the one it plays: for a raw render, or a bench. l is the
 // code's language.
 func AddSamples(l runner.Runner, add runner.AddSample, code string) error {
-	samples, missing := language{l}.findSamples(code)
+	samples, missing := language{Runner: l}.findSamples(code)
 	if len(missing) > 0 {
 		var said []string
 		for _, m := range missing {
@@ -43,7 +43,7 @@ func AddSamples(l runner.Runner, add runner.AddSample, code string) error {
 // them. Each name with no sound is a note for the person, on the line it
 // is first used: all of them, so one run says everything that is missing.
 func (s *Seq) samplesWith(code string, extra []sample) ([]sample, []Note) {
-	return s.in.findSamplesWith(code, extra)
+	return s.in().findSamplesWith(code, extra)
 }
 
 func (in language) findSamples(code string) ([]sample, []Note) { return in.findSamplesWith(code, nil) }
@@ -120,7 +120,7 @@ func (s *Seq) soundsFor(id int, code string, extra []sample) (samples []sample, 
 		return samples, missing, true
 	}
 	var names []string
-	for _, use := range s.in.Samples(code) {
+	for _, use := range s.in().Samples(code) {
 		names = append(names, use.Name)
 	}
 	s.mu.Lock()
