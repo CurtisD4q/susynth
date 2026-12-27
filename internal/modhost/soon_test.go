@@ -54,13 +54,13 @@ func openedFrom(t *testing.T, m modules.Module, s *Coming) (r *Reader, early waz
 func TestAReaderGotReadySoonIsTheOneThatRuns(t *testing.T) {
 	m := summed(t, module(t, "taps", ".taps"))
 	r, early := openedFrom(t, m, Soon(m.Dir, Options{CacheDir: t.TempDir()}))
-	if early == nil || r.rt != early {
+	if early == nil || r.guest.(sandboxed).rt != early {
 		t.Error("the reader was not got ready before it was asked for")
 	}
 	if g, err := r.boot(); err != nil {
 		t.Errorf("it is not started again: %v", err)
 	} else {
-		g.rt.Close(context.Background())
+		g.shut()
 	}
 }
 
@@ -76,7 +76,7 @@ func TestAReaderGotReadyIsHeldToItsModule(t *testing.T) {
 	b, _ := os.ReadFile(name)
 	os.WriteFile(name, append(b[:len(b):len(b)], 0, 3, 1, 'x', 0), 0o644)
 	m = summed(t, m)
-	if r, early := openedFrom(t, m, s); early == nil || r.rt == early {
+	if r, early := openedFrom(t, m, s); early == nil || r.guest.(sandboxed).rt == early {
 		t.Error("a file that is no longer the module's was run")
 	}
 	for i := 0; s.c.in.Err() == nil; i++ { // and it is ended

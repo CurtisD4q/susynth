@@ -80,8 +80,9 @@ func oneLine[T string | []byte](b T) bool {
 	return true
 }
 
-// words is text as one line of plain words, cut where it is too long.
-func words(text string) string {
+// Words is text as one line of plain words, cut where it is too long: what a
+// helper says is shown to a person, and is not to be more than that.
+func Words(text string) string {
 	text = strings.Join(strings.FieldsFunc(text, func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) }), " ")
 	if r := []rune(text); len(r) > mostWords {
 		text = string(r[:mostWords]) + "…"

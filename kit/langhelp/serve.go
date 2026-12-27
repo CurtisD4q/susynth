@@ -110,7 +110,7 @@ func (c *served) run(ctx context.Context, open Open, most time.Duration, cache s
 		if late {
 			err = fmt.Errorf("no answer in %v", most)
 		}
-		c.say("stopped", c.id, n, words(err.Error()))
+		c.say("stopped", c.id, n, Words(err.Error()))
 	}
 	if err == nil {
 		c.say("opened", c.id)

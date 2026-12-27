@@ -114,7 +114,7 @@ func (l *Line) read(out io.Reader, greeted chan struct{}) {
 		return
 	}
 	if sc.Text() != hello() {
-		l.ended(fmt.Errorf("it greets with %q, and not with %q", words(sc.Text()), hello()))
+		l.ended(fmt.Errorf("it greets with %q, and not with %q", Words(sc.Text()), hello()))
 		return
 	}
 	close(greeted)
@@ -144,7 +144,7 @@ func (l *Line) heard(line string) error {
 		r.answer = []byte(f[3])
 	case f[0] == "stopped" && len(f) == 4:
 		n, ok = number(f[2])
-		r.stopped = &Stopped{words(f[3])}
+		r.stopped = &Stopped{Words(f[3])}
 	default:
 		return errors.New("it wrote a line that is none of " + Protocol + "'s")
 	}
