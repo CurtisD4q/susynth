@@ -1,66 +1,56 @@
-# susynth 2.0.1
+# susynth 2.0.2
 
 > **If you come from 1.5.2 or older, read the notes of
 > [2.0.0](https://github.com/CurtisD4q/susynth/releases/tag/v2.0.0) first:** susynth has no
 > language in it since then, and plays nothing until you add the Glicol module.
 
-A small release. It mends faults, and holds files from other people to closer limits. **Every
-set sounds as it did in 2.0.0.**
+A small release. It mends what a review of 2.0.1 found. **Every set sounds as it did in 2.0.1.**
 
-## If you have 2.0.0
+## If you have 2.0.1
 
 Install it over the one you have, in the way you installed that. Your modules, sets and settings
-stay as they are. Two modules have new versions too, each worth taking:
-
-| Module | New version | What is new |
-|---|---|---|
-| [Glicol](https://github.com/CurtisD4q/susynth-glicol-module/releases) | 0.4.2 | A set with `mix ~t..` can be mixed out; two faults in mixing one set into another are mended; limits |
-| [Sonic Pi effects](https://github.com/CurtisD4q/susynth-sonicpi-module/releases) | 0.1.1 | Limits for effects |
-
-Download the module's archive, unpack it, and put it in the old one's place with
-`susynth modules add -replace` and the folder's name. susynth 2.0.1 plays with the older
-versions as well.
+stay as they are, and the modules have no new versions: the Glicol module is 0.4.2 and the Sonic Pi
+module 0.1.1, as with 2.0.1. If you come from 2.0.0, take those two as the notes of
+[2.0.1](https://github.com/CurtisD4q/susynth/releases/tag/v2.0.1) say.
 
 ## What is better
 
-- **Sounds load with less memory.** A long sound, or one at a high rate or of many channels,
-  took several times the memory it needed while it loaded. Some that were refused for that
-  now load.
-- **An effect that could not be made says why**, with the Sonic Pi module 0.1.1. The effects of
-  a set may hold 1 GB of memory together, and the songs tried hold 20 MB or less. What does not
-  fit is left out, and the rest plays on.
-- **Effects of chains you have taken away no longer pile up in memory.** They did for every new
-  name used in a session. A chain you bring back still goes on with its echo, unless more than 16
-  others have gone since.
-
-## Limits for files from other people
-
-Each is far over what music needs, and a file past one is refused with a word on why:
-
-- **Sounds** are read up to the longest that susynth can hold, and no further.
-- **SFZ instruments** may have 16 MB of text and 10,000 `#define` names, and there is a most for
-  their regions and for what the regions share.
-- **A pipe under a set's or a score's name** is refused. The shell's own are read as before:
-  `susynth check <(…)` and `/dev/stdin`.
-- **`susynth modules check NAME SET`** holds its set to the same size as the other commands.
-- **`-json`** writes control characters as `\u` and a number. A program that reads it gets the
-  same text.
-
-## For other languages
-
-Only Glicol can be played, and with only Glicol added nothing here is seen. For someone who
-makes a language module ([docs/modules.md](https://github.com/CurtisD4q/susynth/blob/main/docs/modules.md)):
-
-- **The editor opens, saves and packs sets of any language you have added**, each under its own
-  ending. It reads them, and does not play them yet.
-- **`susynth check`** reads each set in the language of its ending.
-- **`guide`, `chords` and `compose`** take `-lang NAME`.
+- **A render that is stopped leaves nothing behind, in all of its writing.** The notes of 2.0.1
+  said so, and it was not so for a mastered render (`-master`, or a set with a `// master` line).
+  Such a render goes through its sound again to set its loudness, which takes as long again, and
+  stopped then it left two hidden files beside the one it was to write, as large as the sound.
+  The stop is now watched until the file is whole.
+- **Hidden files that a render left are taken away.** A render that is ended with no time to clear
+  up (`kill -9`, the computer turned off) still leaves `.export-…` and `.master-…` files. The next
+  render into that folder takes away those that are an hour old and of no program that is
+  running. That clears what 2.0.1 and older left, too.
+- **Ctrl+C twice.** A second Ctrl+C ended the render in the moment the first took to clear up,
+  and left the files. It now does so only where a render has not stopped three seconds on.
+- **Quitting the editor while it exports** (Alt+X, then `^Q`) asks first. The export is then
+  stopped and what it had written is taken away; it was left as a hidden file.
+- **A render that an agent calls off** (MCP) is told to stop, and clears up. It was ended outright.
+- **Long sounds that are no longer wanted are not read.** Run a set with long sounds, change which
+  it plays and run it again: each run's sounds were read in turn, wanted or not, and the ones that
+  were wanted came last. Sounds that were read and never played are let go when the playing is
+  stopped.
+- **The Sets page and Tab are quicker in a large sets folder.** Every file's language was looked up
+  from the modules' files each time: 3,000 files took a tenth of a second, and take a fifth of
+  that now.
+- **A pack opened beside a set file that cannot be read says so.** It tried 998 other names and
+  then said the folder had too many sets of that name.
+- **A long preset name with letters such as é or ü** could be cut in the middle of a letter when a
+  pack brought a preset of the same name as one of yours.
+- **A sound file whose channels or rate change part-way is refused.** No WAV or FLAC does that; it
+  is for formats added later.
 
 ## What could not be confirmed
 
 - **macOS and Windows.** The program is built for both, and was not run on either. The effects
   are for Linux only.
-- **Listening.** That sets sound the same is taken from comparing them, sample for sample. This
-  version was not listened to for these notes.
-- **A second language's own engine.** The part for other languages was tried with a small test
-  language, which can be read and not played.
+- **Listening.** Nothing here changes a sound, and that sets sound the same is taken from comparing
+  them, sample for sample. This version was not listened to for these notes.
+- **Quitting the editor while it exports** was tried by its parts in tests, and not by hand in a
+  terminal. An editor that is ended by `kill`, or whose terminal is closed, still leaves the
+  export's hidden file, until a render takes it away.
+- **A render called off by an agent** was tried with a stand-in for the render, and not with an
+  agent.

@@ -72,6 +72,18 @@ func TestEscDoesNotClearOrMute(t *testing.T) {
 	}
 }
 
+// With ten tracks or more a first digit may be the whole number: that Enter
+// takes it is shown.
+func TestATrackNumberHalfTyped(t *testing.T) {
+	a := testApp()
+	for _, w := range []string{"mute", "solo", "stop"} {
+		a.awaiting, a.awaitBuf = w, "1"
+		if got, want := a.pendingLabel(), w+" 1… (Enter: that one)"; got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}
+
 func TestMuteAndStopNeedAShownPrefix(t *testing.T) {
 	a := testApp()
 	a.handleKey(key{kind: kRune, r: 'u', alt: true})

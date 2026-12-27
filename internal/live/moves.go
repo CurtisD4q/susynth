@@ -76,6 +76,9 @@ func (s *Seq) playMoves(code string, at float64) {
 	}
 	// the engine keeps its queue in time order
 	slicesSortHits(hits)
+	for i := range hits {
+		hits[i].Move = true
+	}
 	s.Eng.Schedule(hits...)
 }
 

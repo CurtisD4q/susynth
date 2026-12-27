@@ -433,12 +433,16 @@ func (p *plug) load() {
 		s.log(true, "plug-in %q: %v; the set's own sound plays in its place", p.name, err)
 	}
 	info, err := s.find(BaseName(p.name), p.fx) // looks again when it is not known: it may have been installed since
-	if errors.Is(err, errNotHere) {
+	if err != nil {
 		var effects []string
 		if s.cfg.Effects != nil {
 			effects = s.cfg.Effects()
 		}
-		err = errors.New(notHere(s.Found(), p.name, p.fx, effects))
+		if how := busHas(p.name, effects); p.fx && how != "" {
+			err = errors.New(how)
+		} else if errors.Is(err, errNotHere) {
+			err = errors.New(notHere(s.Found(), p.name, p.fx, effects))
+		}
 	}
 	if err != nil {
 		fail(err)
@@ -1920,7 +1924,7 @@ func (s *Session) Restart(name string) {
 		}
 		p.mem.Close()
 	}()
-	s.Want(p.name)
+	s.want(p.name, p.fx)
 	if preset != "" {
 		s.Preset(p.name, preset)
 	}

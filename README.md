@@ -1061,7 +1061,7 @@ or whole steps.
 
 ### 12. Save, record and export
 
-* `^S` saves the set (a `.glicol` file); `^O` opens one. The Sets page lists them.
+* `^S` saves the set (a `.glicol` file), and asks before it writes over another; `^O` opens one. The Sets page lists them.
 * **The song's state.** `^S` also saves what belongs to the song and is not its code, in a
   file beside the set: `mytrack.glicol` has `mytrack.state`. `^O` opens it with the set. The
   set itself is never changed by this, so it still plays anywhere Glicol does.
@@ -1149,11 +1149,14 @@ or whole steps.
   plays from your samples folder (every file of a bank it names, and the address a fetched
   sample came from, so it is not fetched again). `^O` with the pack's path unpacks it: the
   set and its state into the sets folder, the sample files into the samples folder, and
-  the set is opened. Nothing that is there is written over: a set whose name is taken gets
-  a number after its name, and a sample file of yours with the same name and another sound
-  is kept, and named. A pack cannot hold plug-ins, SFZ instruments or what a set records
-  as it plays (`// record`), and Glicol's own samples need no carrying; what it leaves out
-  is listed when it is made and again when it is opened. A pack is a zip file with a list
+  the set is opened. Nothing that is there is written over: a set whose name is taken (by
+  a set, or by a state or a sound file left where one was) gets a number after its name, and
+  a sample file of yours with the same name and another sound is kept, and named. When you
+  have that very set already, the state and the sound file you have beside it are kept, and
+  it says so. A pack cannot hold plug-ins, SFZ instruments, a preset file of your own that
+  the set names and your library does not have (`k` on the plug-in's presets puts it there)
+  or what a set records as it plays (`// record`), and Glicol's own samples need no
+  carrying; what it leaves out is listed when it is made and again when it is opened. A pack is a zip file with a list
   of its files (`pack.json`); one that holds anything else, or is damaged, is not opened.
 * **Template sets.** The sets folder starts with five whole songs to play, read and change,
   each with comments that say what its lines do: `template-house`, `template-techno` (an acid
@@ -2138,8 +2141,9 @@ controls or the mix are not kept. For a script, `check -strict` fails such a set
 `render -strict` renders nothing of it: only what the set and its sound file name is heard.
 
 **Packs carry it.** `Alt+P` packs the sound file and the library files it names with the
-set; opening a pack puts them back, and a library file of yours with the same name and
-other contents is left as it is and listed.
+set; opening a pack puts them back. A library file of yours with the same name and other
+contents is left as it is: the pack's gets a name of its own beside it, with the first of
+its fingerprint (`Bass-1a2b3c.fxp`), and the set's sound file names that one.
 
 ### Effect plug-ins
 
@@ -2635,7 +2639,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+e` | run the cursor's chain alone: the other chains play on as they were last run |
 | `^G` | stop; the next run starts from the top of the bar |
 | `^P` | stop, or run the code again |
-| `^R` | record a WAV · `^S` / `^O` save / open a set (`.glicol`): a name, or a path anywhere (Tab completes) |
+| `^R` | record a WAV · `^S` / `^O` save / open a set (`.glicol`): a name, or a path anywhere (Tab completes). With unsaved changes `^O` is asked for twice, and so is Enter at `^S` with the name of another set |
 | `Shift` + arrows | select text (also with Home, End, PgUp, PgDn) · `^A` selects everything |
 | `^C` / `^X` / `^V` | copy / cut / paste the selection (with nothing selected: the whole line) |
 | `^Z` / `^Y` | undo / redo · `^K` deletes the current line |

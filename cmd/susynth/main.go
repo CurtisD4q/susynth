@@ -491,11 +491,8 @@ func check(args []string) int {
 	var sets []string
 	for _, a := range args {
 		if st, err := os.Stat(a); err == nil && st.IsDir() {
-			there, _ := os.ReadDir(a) // in the order of their names
-			for _, e := range there {
-				if chosen.IsSet(e.Name()) {
-					sets = append(sets, filepath.Join(a, e.Name()))
-				}
+			for _, name := range chosen.SetsIn(a) {
+				sets = append(sets, filepath.Join(a, name))
 			}
 			continue
 		}
@@ -731,11 +728,13 @@ func render(args []string) int {
 	given := false
 	fs.Visit(func(f *flag.Flag) { given = given || f.Name == "seconds" })
 	if !given && !*raw { // a song is rendered whole, with room for what rings on
-		bpm, ok := tempoOf(code)
+		// its JavaScript may write its sections, or say its tempo
+		played, _, _ := live.WithJS(chosen.Runner(), code)
+		bpm, ok := tempoOf(played)
 		if !ok {
 			bpm = 120
 		}
-		if song := songOf(code).Song.Seconds(bpm); song > 0 {
+		if song := songOf(played).Song.Seconds(bpm); song > 0 {
 			*secs = min(math.Ceil(song)+4, 3600)
 		}
 	}
@@ -975,7 +974,9 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 		ns, err = live.RenderNotes(e, paths.CacheDir(), code, secs, func(b []float32) error { m.Write(b); return nil }, note)
 		return export.Report{LUFS: m.Integrated()}, closePlugins(), sayNotes(w, in, placed(ns)), err
 	}
-	rep, err = export.WriteTagged(paths.Expand(out), target, tags, func(write func([]float32) error) error {
+	ctx, done := stopped()
+	defer done()
+	rep, err = export.WriteTagged(ctx, paths.Expand(out), target, tags, func(write func([]float32) error) error {
 		var rerr error
 		ns, rerr = live.RenderNotes(e, paths.CacheDir(), code, secs, write, note)
 		if rerr == nil && slices.ContainsFunc(ns, func(n live.Note) bool { return n.Kind == "err" || n.Kind == "ask" }) {
@@ -988,6 +989,32 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 		err = nil // the notes have said why
 	}
 	return rep, plugs, errs, err
+}
+
+// errStopped ends a render that was stopped with Ctrl+C, by kill, or by
+// its terminal being closed.
+var errStopped = export.ErrStopped
+
+// stopped is done when the program is told to stop: Ctrl+C, kill, or its
+// terminal closed. A render watches it, and takes away what it has written.
+// That takes it no time; where it has not ended three seconds on, it is
+// held up by something, and the next Ctrl+C ends the program at once.
+func stopped() (ctx context.Context, done func()) {
+	ctx, done = signal.NotifyContext(context.Background(), export.Stops...)
+	context.AfterFunc(ctx, func() { time.AfterFunc(3*time.Second, done) })
+	return ctx, done
+}
+
+// untilStopped is write until the program is told to stop (stopped), and
+// then an error, so that what was written so far is taken away.
+func untilStopped(write func([]float32) error) (until func([]float32) error, done func()) {
+	ctx, done := stopped()
+	return func(b []float32) error {
+		if ctx.Err() != nil {
+			return errStopped
+		}
+		return write(b)
+	}, done
 }
 
 // errNotPlayed ends a render of a set that does not play.
@@ -1024,13 +1051,15 @@ func renderRaw(in, code, out string, secs float64) int {
 		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
 	}
+	write, done := untilStopped(w.Write)
+	defer done()
 	block := make([]float32, 2*engine.SampleRate/100)
 	frames := 0
 	for left := int(secs * engine.SampleRate); left > 0 && err == nil; {
 		frames += min(left, len(block)/2)
 		n := min(left, len(block)/2)
 		if err = raw.Mix(block[:2*n]); err == nil {
-			err = w.Write(block[:2*n])
+			err = write(block[:2*n])
 		}
 		left -= n
 	}

@@ -24,6 +24,11 @@ func Unfit(found []plugin.Info, name string, fx bool, effects []string) string {
 		kind = plugin.Effect
 	}
 	info, err := resolveKind(found, BaseName(name), kind)
+	if err != nil && fx {
+		if how := busHas(name, effects); how != "" {
+			return how
+		}
+	}
 	switch {
 	case errors.Is(err, errNotHere):
 		return notHere(found, name, fx, effects)
@@ -33,6 +38,19 @@ func Unfit(found []plugin.Info, name string, fx bool, effects []string) string {
 		return "it is an instrument: a chain plays it (// lead plays NAME); through is for effects"
 	case !fx && info.Kind != plugin.Instrument:
 		return "it is an effect: a chain goes through it (// lead through NAME); plays is for instruments"
+	}
+	return ""
+}
+
+// busHas says how a bus has the effect called name, where that is one of a
+// module's and no plug-in: a chain goes through one without coming here, so
+// it was a bus that asked. "" where it is neither.
+func busHas(name string, effects []string) string {
+	first, options, _ := strings.Cut(key(name), " ")
+	for _, e := range effects {
+		if key(e) == first {
+			return strings.TrimSpace("it is no plug-in, and a bus has it without the word through: // bus NAME " + e + " " + options)
+		}
 	}
 	return ""
 }

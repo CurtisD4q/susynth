@@ -36,6 +36,12 @@ const (
 
 	tickEvery = 10 * time.Millisecond
 	lookAhead = 100 * time.Millisecond
+	// madeUpFor is the most silence, in frames, that the engine makes up
+	// for by keeping that much more ahead. What the output played while
+	// there was no sound is past, and an output holds no more than a
+	// quarter of a second: chasing a longer gap, the engine would wait for
+	// it for ever, and count itself behind.
+	madeUpFor = SampleRate / 10
 	maxVoices = 128
 )
 
@@ -59,6 +65,8 @@ type Hit struct {
 	// FromChain marks a sample a chain's note plays (an SFZ instrument's):
 	// the note is on the roll and sent to the outputs already, as a chain's.
 	FromChain bool
+	// Move marks a change that a move of the set's makes, for DropMoves.
+	Move bool
 
 	voice *Voice // made ahead of time by Schedule, off the render thread (prepare.go)
 }
@@ -156,7 +164,7 @@ type Engine struct {
 	// sinkMiss is how much later than its guess it really plays, in frames
 	heardFrom func() (int64, time.Time, bool)
 	// pulledFrom, when the device pulls from the output (SetPulledFrom)
-	pulledFrom func() (frames, short int64, at time.Time, ok bool)
+	pulledFrom func() (frames, short, later int64, at time.Time, ok bool)
 	byComputer bool // keep the computer's clock all the same (KeepComputerClock)
 	sinkGuess  int64
 	sinkMiss   int64
@@ -189,7 +197,9 @@ type Engine struct {
 	dropLoad           float64       // the share of real time rendering took as it happened
 	tickWork, tickMade time.Duration // render time since Run last looked, and the sound it made
 	tickWait           time.Duration // and how long it waited for the lock
-	tickStop           time.Duration // the longest it was off the processor within a block
+	tickStop           time.Duration // the longest it was off the processor within a block, for want of something else
+	tickQueue          time.Duration // how long it stood ready within its blocks while others had the processor
+	waited             rt.Queue      // which is read from this
 
 	glanced glance // what the screen was last given (glance.go)
 
@@ -614,6 +624,14 @@ func (e *Engine) TrackName(id int) (string, bool) {
 	return t.name, true
 }
 
+// DropMoves takes out the changes that a set's moves would make from sample
+// at on: the set they are of has gone, or has others now.
+func (e *Engine) DropMoves(at int64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.queue = slices.DeleteFunc(e.queue, func(h Hit) bool { return h.Move && h.At >= at })
+}
+
 // SilenceTrack drops a track's queued hits and fades notes it is already playing.
 func (e *Engine) SilenceTrack(name string) bool {
 	e.mu.Lock()
@@ -719,13 +737,26 @@ func (e *Engine) renderInto(mix []float32) []float32 {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	began, cpu := time.Now(), rt.ThreadCPU()
+	var queued time.Duration
+	told := false
+	if e.live {
+		queued, told = e.waited.Waited()
+	}
 	n := len(mix) / 2
 	defer func() {
 		took := time.Since(began)
 		e.noteRender(n, began.Sub(asked), took)
 		if c := rt.ThreadCPU(); cpu > 0 && c > 0 {
-			e.stat.stallMax = max(e.stat.stallMax, took-(c-cpu))
-			e.tickStop = max(e.tickStop, took-(c-cpu))
+			off := took - (c - cpu)
+			e.stat.stallMax = max(e.stat.stallMax, off)
+			if told {
+				if q, ok := e.waited.Waited(); ok {
+					q = max(0, min(q-queued, off))
+					e.tickQueue += q
+					off -= q
+				}
+			}
+			e.tickStop = max(e.tickStop, off)
 		}
 	}()
 	clear(mix)
@@ -1373,6 +1404,7 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 	e.mu.Unlock()
 	var clk devClock
 	var short int64 // frames of silence the output made up for want of sound
+	var lost int64  // of them, those that are not made up for (madeUpFor)
 	// ahead of ordinary programs, where the system allows: what holds the
 	// sound up is mostly this thread waiting its turn for a processor
 	dropRT, rtErr := rt.Realtime(rt.Render)
@@ -1380,6 +1412,7 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 		dropRT()
 		e.mu.Lock()
 		e.rtNow, e.live = false, false // an offline render after this is neither
+		e.waited.Close()
 		e.mu.Unlock()
 	}()
 	e.mu.Lock()
@@ -1412,25 +1445,28 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 		heard := int64(now.Sub(begin).Seconds() * SampleRate)
 		ranDry := false
 		if pulledFrom != nil {
-			if frames, sh, at, ok := pulledFrom(); ok {
+			if frames, sh, later, at, ok := pulledFrom(); ok {
 				if !byComputer {
 					clk.read(frames, at, begin)
 					heard = clk.pos(now, begin)
 				}
 				ranDry, short = written > 0 && sh > short, sh
+				lost = max(0, later-madeUpFor)
 			}
 		}
-		want := heard + int64(ahead.Seconds()*SampleRate)
+		taken := heard - lost // of what is written here
+		want := taken + int64(ahead.Seconds()*SampleRate)
 		e.mu.Lock()
 		m := moment{work: e.tickWork, made: e.tickMade, wait: e.tickWait}
 		if done := looked.Add(m.work + m.wait); done.After(due) {
 			due = done
 		}
 		m.held, looked = max(0, now.Sub(due)), now
+		m.work, m.held = m.work-e.tickQueue, m.held+e.tickQueue
 		m.stopped(e.tickStop, ahead)
-		e.tickWork, e.tickMade, e.tickWait, e.tickStop = 0, 0, 0, 0
+		e.tickWork, e.tickMade, e.tickWait, e.tickStop, e.tickQueue = 0, 0, 0, 0, 0
 		did.add(m)
-		if fell := written > 0 && written < heard; (fell || ranDry) && e.playing { // a gap while nothing plays can't be heard
+		if fell := written > 0 && written < taken; (fell || ranDry) && e.playing { // a gap while nothing plays can't be heard
 			e.underruns++
 			last = dropCauseOf(fell, m, ahead, e.rtNow, last)
 			e.dropCause, e.dropLoad = last, did.load(ahead)
@@ -1443,7 +1479,7 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 		// loop sleep. At real-time priority that would starve everything
 		// else of this processor, so after a second of it the priority
 		// is given back.
-		if written > 0 && written < heard {
+		if written > 0 && written < taken {
 			if behind += every; behind > time.Second && rtErr == nil {
 				dropRT()
 				dropRT, rtErr = func() {}, errFellBehind
@@ -1464,26 +1500,30 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 		}
 		var miss int64
 		var missOK bool
+		from := begin
+		if clk.set {
+			from = clk.begin(begin)
+		}
 		if heardFrom != nil {
 			if h, at, ok := heardFrom(); ok {
 				// how far the speakers are behind the wall clock's run of
 				// frames, against how far the output's guess has them
-				from := begin
-				if clk.set {
-					from = clk.begin(begin)
-				}
 				miss, missOK = int64(at.Sub(from).Seconds()*SampleRate)-h, true
 			}
 		}
 		e.mu.Lock()
 		if clk.set {
 			// the engine's frames are heard by the device's clock
-			e.wallBegin = clk.begin(begin)
+			e.wallBegin = from
 			e.stat.devClock = true
 			e.stat.drift, e.stat.driftOK = clk.drift(now, begin)
 		}
 		if missOK {
 			e.followMiss(miss - e.sinkGuess)
+		}
+		if heardFrom == nil && lost > 0 { // else sinkMiss has it: the output says what is heard
+			heard = taken
+			e.wallBegin = from.Add(time.Duration(lost) * time.Second / SampleRate)
 		}
 		e.lead = written - heard + e.sinkLate + e.sinkMiss
 		if wokeLate > e.stat.wakeMax {
@@ -1514,10 +1554,11 @@ func (e *Engine) SetHeardFrom(f func() (int64, time.Time, bool), guess time.Dura
 
 // SetPulledFrom gives the next Run an output the device pulls from: f
 // says how many frames the device has taken, how many of them were
-// silence made up because the engine had given it none, and when it last
-// took some. The device is then the clock (devclock.go). nil goes back to
-// the computer's clock.
-func (e *Engine) SetPulledFrom(f func() (frames, short int64, at time.Time, ok bool)) {
+// silence made up because the engine had given it none, how much later
+// what the engine makes comes for it, and when it last took some. The
+// device is then the clock (devclock.go). nil goes back to the computer's
+// clock.
+func (e *Engine) SetPulledFrom(f func() (frames, short, later int64, at time.Time, ok bool)) {
 	e.mu.Lock()
 	e.pulledFrom = f
 	e.mu.Unlock()

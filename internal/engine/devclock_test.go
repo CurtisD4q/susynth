@@ -13,6 +13,7 @@ import (
 // from what the engine has written.
 type fakeDevice struct {
 	mu                   sync.Mutex
+	holds                int64 // write waits while more is queued (0: it never does)
 	queued, taken, short int64
 	most                 int64 // the most ever queued
 	at                   time.Time
@@ -20,16 +21,21 @@ type fakeDevice struct {
 
 func (d *fakeDevice) write(b []float32) error {
 	d.mu.Lock()
+	for d.holds > 0 && d.queued > d.holds {
+		d.mu.Unlock()
+		time.Sleep(time.Millisecond)
+		d.mu.Lock()
+	}
 	d.queued += int64(len(b) / 2)
 	d.most = max(d.most, d.queued)
 	d.mu.Unlock()
 	return nil
 }
 
-func (d *fakeDevice) pulled() (frames, short int64, at time.Time, ok bool) {
+func (d *fakeDevice) pulled() (frames, short, later int64, at time.Time, ok bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.taken, d.short, d.at, !d.at.IsZero()
+	return d.taken, d.short, d.short, d.at, !d.at.IsZero()
 }
 
 func (d *fakeDevice) run(ctx context.Context, rate float64) {
@@ -119,5 +125,54 @@ func TestDevClockSmoothsLumps(t *testing.T) {
 	}
 	if d, ok := c.drift(at, begin); !ok || math.Abs(d) > 300 {
 		t.Errorf("drift %.0f parts in a million (known %v), want about none", d, ok)
+	}
+}
+
+// A gap is over when the sound is back: the engine does not chase the time
+// that went by in silence, which an output that holds a quarter of a second
+// never lets it win back. Short of that it plays on, and counts no more
+// dropouts, and the playhead is where the sound is.
+func TestAGapIsOverWhenTheSoundIsBack(t *testing.T) {
+	for _, gap := range []time.Duration{60 * time.Millisecond, 300 * time.Millisecond, 1500 * time.Millisecond} {
+		t.Run(gap.String(), func(t *testing.T) {
+			t.Parallel()
+			e, d := New(), &fakeDevice{holds: SampleRate / 4}
+			e.SetPulledFrom(d.pulled)
+			e.Play()
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			var stall sync.Once
+			begin := time.Now()
+			go d.run(ctx, 1)
+			go e.Run(ctx, func(b []float32) error {
+				if time.Since(begin) > time.Second {
+					stall.Do(func() { time.Sleep(lookAhead + gap) }) // the set is too big for a moment
+				}
+				return d.write(b)
+			}, 0)
+			time.Sleep(time.Second + lookAhead + gap + 700*time.Millisecond)
+			then, _, _, _, _ := d.pulled()
+			_, short, _, _, _ := d.pulled()
+			drops := e.Stats().Underruns
+			if drops == 0 || short == 0 {
+				t.Fatalf("there was no gap: %d dropouts, %d frames short", drops, short)
+			}
+			time.Sleep(2 * time.Second)
+			frames, now, _, _, _ := d.pulled()
+			if more := e.Stats().Underruns - drops; more > 0 || now > short {
+				t.Errorf("the gap was over, and %d more dropouts are counted, %d frames short", more, now-short)
+			}
+			if frames-then < SampleRate {
+				t.Errorf("the device took %d frames in two seconds", frames-then)
+			}
+			d.mu.Lock()
+			e.mu.Lock()
+			off := e.heardNow() - (d.taken - d.short) // how far the playhead is from what has been taken
+			e.mu.Unlock()
+			d.mu.Unlock()
+			if off < -SampleRate/50 || off > madeUpFor+SampleRate/25 {
+				t.Errorf("the playhead is %d ms from the sound", off*1000/SampleRate)
+			}
+		})
 	}
 }

@@ -159,7 +159,13 @@ func (s *pulseSink) Latency() time.Duration {
 
 func (s *pulseSink) Heard() (int64, time.Time, bool) { return s.track.Heard() }
 
-func (s *pulseSink) Pulled() (frames, short int64, at time.Time, ok bool) { return s.track.Pulled() }
+func (s *pulseSink) Pulled() (frames, short, later int64, at time.Time, ok bool) {
+	frames, short, later, at, ok = s.track.Pulled()
+	if s.low {
+		later = 0 // it leaves out what is over, to stay in time
+	}
+	return frames, short, later, at, ok
+}
 
 func (s *pulseSink) Write(frames []float32) error {
 	s.mu.Lock()

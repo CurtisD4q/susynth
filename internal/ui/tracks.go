@@ -7,6 +7,7 @@ import (
 
 	mint "github.com/CurtisD4q/min-kit"
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // Tracks: the loops that are playing, each with its level and its steps.
@@ -46,8 +47,14 @@ func (a *App) paintTracks(p *mint.Paint, v engine.View, pl *place) {
 	th := a.th
 	w, h := p.Size()
 	if len(v.Tracks) == 0 {
-		lines := []string{"nothing playing", a.w("write a {part}, such as"), "o: sin 440 >> mul 0.1", "and press ^E"}
-		if a.seq != nil && a.seq.Waiting() {
+		lines := []string{"nothing playing", a.w("write a {part} and press ^E")}
+		if line := a.example(lang.ExamplePart, ""); line != "" {
+			lines = append([]string{"nothing playing", a.w("write a {part}, such as")}, partWords(line, max(1, w-1))...)
+			lines = append(lines, "and press ^E")
+		}
+		if a.notPlayed != nil {
+			lines = append(lines[:1], partWords(a.notPlayed.Error(), max(1, w-1))...)
+		} else if a.seq != nil && a.seq.Waiting() {
 			lines = []string{"nothing playing", a.seq.Status(), a.w("your code runs when {Lang} is ready")}
 		}
 		row := 1
