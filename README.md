@@ -2549,7 +2549,7 @@ against glicol.org's own sound: see *Verification status*), with these differenc
 * **Samples** are glicol.org's own set, by their names (`sp \808bd`), and your banks. Glicol
   on the web can also load samples dropped on it; here they go in the samples folder. A name
   that code asks for and the set lacks plays the sample it means (`\808hh` plays `\808ch`);
-  `susynth samples` and the Sounds page list them, Glicol's own 54 names first.
+  `susynth samples` and the Sounds page list them, the Glicol module's 53 names first.
 * **Tempo and `speed`:** glicol.org's tempo is always 120, and a `speed` is worked out for it. A
   `// bpm 112` here changes the engine's tempo, and `speed` is relative to that, so leave the
   `// bpm` line out when a `speed` is worked out for 120.

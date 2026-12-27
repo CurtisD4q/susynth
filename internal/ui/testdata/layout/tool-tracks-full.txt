@@ -1,6 +1,6 @@
  1 drums   ██████ 100% MS not in code pad
  • · · ·  · · · ·  · · · ·  ◆ · · ·
- 2 bass    ████▍·  65% MS lp 4.8 kHz pad
+ 2 bass    ████▏·  65% MS lp 4.8 kHz pad
  • · · ·  · · · ·  · · · ·  ◆ · · ·
  3 hats    ······ 100% MS not in code pad
  • · · ·  · · · ·  · · · ·  ◆ · · ·

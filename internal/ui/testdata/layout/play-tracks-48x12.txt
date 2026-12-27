@@ -1,7 +1,7 @@
   code  Alt+Enter run        tracks  6 playing
    1 // bpm 120            │ 1 drums   ███ MS
    2 bass: saw 55          │ •···········◆···
-   3   >> lpf 300.0 1.0    │ 2 bass    ██▎ MS
+   3   >> lpf 300.0 1.0    │ 2 bass    ██▏ MS
    4                       │ •···········◆···
    5   >> mul 0.3          │ 3 hats    ··· MS
    6 // the end            │ •···········◆···
