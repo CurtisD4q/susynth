@@ -1,8 +1,9 @@
 # How susynth would choose a set's language, with no restart
 
 A design for the owner to decide on. Written on 25 December 2026 from susynth at `a05aa4a`. Of
-the five steps the first three are built; what differs from the design is said at the step. Steps 4
-and 5 wait for the owner.
+the five steps the first three are built, and of the fourth what opening and playing a set need;
+what differs from the design is said at the step. The owner decided on 26 December 2026, and the
+answers are at the end.
 
 ## The short of it
 
@@ -100,6 +101,19 @@ at again when a set has no language, or lacks an effect or a sample. A module th
 is then loaded; one that is loaded already is not looked at again until susynth is started.
 *Check:* a set of each language in turn, twenty times, with the race detector on and the memory
 measured: it must settle. A module added while susynth plays is used at the next Alt+Enter.
+*Built, but for what is named last* (`internal/live/another.go`; the editor's part is `tongue` and
+`speak` in `internal/ui/lang.go`).
+- `RunIn` runs a set in a language that is said. The new language's engines are started beside what
+  plays, **and take the set before anything stops**. So a mistake in the new set is marked, and the
+  music goes on. A stop, or a run in the old language, before the new one is ready drops the change.
+- Opening a set changes nothing that plays: running it does. In the set list one key does both.
+- An empty set is in the language last used (`language` in the settings), if it is there still.
+- A language added while its set is open is found when the set is run. Two languages are not mixed:
+  the set list says so and leaves both as they were.
+- The tempo that a set's code sets is the program's clock's too (step 2 had left this).
+- The commands (`render`, `check`, `soak`) still play Glicol alone.
+- *Not built:* a set whose ending no language has is still read as Glicol, and not opened as text
+  with the module to add; effects and samples of a module added meanwhile still need a restart.
 
 **5. Engines asked by neutral names.** The calls get names that are not Glicol's, written down
 for module authors, with a test an author can run. **Glicol's old names must stay accepted**: its
@@ -120,7 +134,9 @@ and the 76 sounds are the same.
 - **A set's memory** (mixer, plug-in sounds) goes by the names of its parts, not by its language,
   so nothing there changes. This was read in the code, not tried.
 
-## What the owner would decide
+## What the owner decided
+
+All as proposed, on 26 December 2026.
 
 1. **The ending alone says the language.** I would say yes.
 2. **What a new, empty set is in when there are several.** I would say the one last used.

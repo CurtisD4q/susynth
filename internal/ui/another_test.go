@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
+	"github.com/CurtisD4q/susynth/internal/knocktest"
 	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/tapstest"
 )
 
@@ -198,4 +200,62 @@ func TestALanguageAddedMeanwhileIsUsed(t *testing.T) {
 	t.Cleanup(chosen.Shelve("lates", []string{".lates"}, tapstest.Runner()))
 	a.eval(true)
 	goes("it plays", func() bool { return a.seq.Language() == "lates" && a.seq.Running() && heard(a) == "lead" })
+}
+
+// A real module that is not played yet: the example that gives
+// its notes ahead of time. It has no engine, so its sets are opened by each
+// road, in turn with a Glicol set, and read; and the music goes on.
+func TestSetsOfAModuleThatIsNotPlayedOpenedInTurn(t *testing.T) {
+	if testing.Short() {
+		t.Skip("a module is built and compiled")
+	}
+	chosen.Start = 10 * time.Minute
+	t.Cleanup(func() { chosen.Start = 0 })
+	a, goes := playingApp(t)
+	if _, err := modules.Add(modules.Dir(), knocktest.Rounds(t), false); err != nil {
+		t.Fatal(err)
+	}
+	const set = "tempo 96\n\nlead:\n  play 60 for 0.5\n  rest 1\n\nkick:\n  hit bd\n  rest 1\n"
+	os.WriteFile(in("canon.rounds"), []byte(set), 0o644)
+	a.loadSet("night")
+	a.eval(true)
+	goes("the first set", func() bool { return a.seq.Running() && heard(a) == "bass" })
+	a.setlist = []string{"night", "canon.rounds"}
+	first := a.lastRunID
+	for turn := range 20 {
+		switch turn % 3 {
+		case 0:
+			a.loadSet("canon.rounds")
+		case 1:
+			a.live = 0
+			a.liveStep(1)
+		case 2:
+			a.openStateFile(in("canon.rounds.state"))
+		}
+		for a.setFile != in("canon.rounds") { // its reader is loaded beside the keys, the first time
+			select {
+			case fn := <-a.uiDo:
+				fn()
+			case <-time.After(5 * time.Minute):
+				t.Fatal("it is not opened")
+			}
+		}
+		if turn == 0 { // the state the third road opens
+			askAndEnter(t, a, ctrlS)
+		}
+		var parts []string
+		for _, p := range a.song().Parts {
+			parts = append(parts, p.Name)
+		}
+		if strings.Join(parts, " ") != "lead kick" || a.tongue().name != "rounds" {
+			t.Fatalf("turn %d: its parts are %q, in %s", turn, parts, a.tongue().name)
+		}
+		if a.eval(true); !a.statusErr || !strings.Contains(a.status, "its sets can be read, and not played") {
+			t.Fatalf("turn %d: run, it says %q", turn, a.status)
+		}
+		a.loadSet("night")
+		if a.eng.Render(4800); !a.seq.Running() || heard(a) != "bass" || a.lastRunID != first || a.statusErr {
+			t.Fatalf("turn %d: the music did not go on: %q, %s", turn, heard(a), a.status)
+		}
+	}
 }

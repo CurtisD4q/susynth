@@ -1191,6 +1191,10 @@ On Sets, choose a set and press `a` to add it to the set list. On Perform, reord
 / `]` and press `Enter` to go live with a set. During a show, `Alt+n` and `Alt+p` move to the
 next and previous set.
 
+A set can be in another language than the one playing, where you have added its module. What
+plays then goes on until that language is ready and has taken the set. It stops, and the new set
+starts. A mistake in the new set is marked, and the music goes on. Two languages are not mixed.
+
 To blend from one set into the next, mix it in instead: `i` on Perform, or `Alt+i` for the
 next set in the list. It comes in on the next bar.
 
