@@ -23,7 +23,7 @@ type Known struct {
 var known = []Known{
 	{
 		Name: "glicol", Kind: KindLanguage, Extensions: []string{".glicol"},
-		Samples: []string{"808bd", "808ch", "808clap", "808ht", "808lt", "808oh", "808sd", "bass3", "bin", "blip", "boip", "bong", "bpblart", "can", "casiohigh", "casiolow", "casionoise", "cb", "closedhh", "clubkick", "crash", "echo", "fat808sub", "giveit", "glass", "guitar", "hit1", "hit2", "hit3", "industrial", "junglesine", "kick1", "kick2", "latibro", "moog", "openhh", "pad", "perc1", "perc2", "pluck", "ride", "rm", "sax", "sid", "snare1", "snare2", "stab", "talk1", "talk2", "tink", "tok", "ufo", "whoosh", "wind"},
+		Samples: []string{"808bd", "808ch", "808clap", "808ht", "808lt", "808oh", "808sd", "bass3", "bin", "blip", "boip", "bong", "bpblart", "can", "casiohigh", "casiolow", "casionoise", "cb", "closedhh", "clubkick", "crash", "echo", "fat808sub", "giveit", "glass", "guitar", "hit1", "hit2", "hit3", "industrial", "junglesine", "kick1", "kick2", "moog", "openhh", "pad", "perc1", "perc2", "pluck", "ride", "rm", "sax", "sid", "snare1", "snare2", "stab", "talk1", "talk2", "tink", "tok", "ufo", "whoosh", "wind"},
 		Source:  "https://github.com/CurtisD4q/susynth-glicol-module",
 	},
 	{

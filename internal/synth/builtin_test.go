@@ -7,8 +7,8 @@ import (
 
 func TestBuiltinSamples(t *testing.T) {
 	names := BuiltinSamples()
-	if len(names) != 54 {
-		t.Errorf("%d built-in samples, want Glicol's 54", len(names))
+	if len(names) != 53 {
+		t.Errorf("%d built-in samples, want the Glicol module's 53", len(names))
 	}
 	sec, ok := SampleSeconds("guitar")
 	if !ok || math.Abs(sec-4.0) > 0.01 {

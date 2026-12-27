@@ -4,8 +4,8 @@
       · ██      · ··      · ··      ● ··      · ··      · ··        │  · ··    │ Low-pass                  off
    0  ● ██      · ··      ● ··      ┃ ··      ● ··      ● ··        │  ● ▆▆    │ Mono                      off
       ┃ ██      ● ··      ┃ ··      ┃ ··      ┃ ··      ┃ ··        │  ┃ ██    │ Swap channels             off
-  -6  ┃ ██      ┃ ▂▂      ┃ ··      ┃ ··      ┃ ··      ┃ ▄▄        │  ┃ ██    │ Limiter                    on
- -12  ┃ ██      ┃ ██      ┃ ··      ┃ ▇▇      ┃ ··      ┃ ██        │  ┃ ██    │ Reset                   Enter
+  -6  ┃ ██      ┃ ··      ┃ ··      ┃ ··      ┃ ··      ┃ ▃▃        │  ┃ ██    │ Limiter                    on
+ -12  ┃ ██      ┃ ▆▆      ┃ ··      ┃ ▇▇      ┃ ··      ┃ ██        │  ┃ ██    │ Reset                   Enter
       ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██        │  ┃ ██    │
       ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██        │  ┃ ██    │ Tab: these ⇄ the strips
       ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██        │  ┃ ██    │
@@ -16,5 +16,5 @@
       ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██        │  ┃ ██    │
  off  ┃ ██      ┃ ██      ┃ ··      ┃ ██      ┃ ··      ┃ ██        │  ┃ ██    │
      0.0 !     -3.7      0.0       +2.3      0.0       0.0          │ 0.0 dB   │
-     m s       m s       M s       m s       m s       m s          │ lim -8.5 │
+     m s       m s       M s       m s       m s       m s          │ lim -8.6 │
      lp open   lp 4.8k   lp open   lp open   lp open   lp open      │ peak 0   │

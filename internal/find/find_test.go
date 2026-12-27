@@ -82,8 +82,8 @@ func TestFinds(t *testing.T) {
 		"clap":               "808clap",
 		"open bright hat":    "808oh",
 		"dark pad":           "pad",
-		"glassy bell":        "tink",
-		"short bright noise": "808sd",
+		"glassy bell":        "glass",
+		"short bright noise": "808ch",
 	} {
 		best, unknown := For(words, all(), 5)
 		if !slices.ContainsFunc(best, func(s Sound) bool { return s.Name == want }) {
