@@ -431,8 +431,9 @@ func (a *App) badges() []mint.Badge {
 	} else {
 		out = append(out, mint.Badge{Text: "rec off", Kind: mint.BadgeIdle, Lead: true})
 	}
-	if a.seq != nil && !a.seq.IsReady() {
-		// Glicol is still starting (compiling, on a first run): code waits for it
+	if a.seq != nil && (!a.seq.IsReady() || a.seq.Waiting()) {
+		// Glicol is still starting (compiling, on a first run): code waits for it.
+		// Or the language of the set just run is, beside what plays
 		out = append(out, mint.Badge{Text: a.seq.Status(), Kind: mint.BadgeWarn})
 	}
 	if v.Underruns > 0 {

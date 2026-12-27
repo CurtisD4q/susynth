@@ -89,7 +89,8 @@ func (a *App) exportSound(typed string) {
 		return
 	}
 	code := a.ed.Text()
-	if ns := a.seq.Check(code); len(ns) > 0 {
+	in := a.tongue()
+	if ns := a.checked(in, code); len(ns) > 0 {
 		a.errs = nil
 		for _, n := range ns {
 			a.errs = append(a.errs, codeErr{Line: n.Line - 1, Text: n.Text})
@@ -127,7 +128,7 @@ func (a *App) exportSound(typed string) {
 			tags.Title, tags.Artist, tags.Album = a.songOf(code).Tags()
 			rep, err := export.WriteTagged(ctx, file, target, tags, func(write func([]float32) error) error {
 				var rerr error
-				ns, rerr = live.Render(e, paths.CacheDir(), code, float64(seconds), write)
+				ns, rerr = live.RenderIn(in.run, e, paths.CacheDir(), code, float64(seconds), write)
 				if rerr == nil && slices.ContainsFunc(ns, func(n live.Note) bool { return n.Kind == "err" || n.Kind == "ask" }) {
 					rerr = errors.New("the set does not play") // nothing is written, and a file already there stays
 				}

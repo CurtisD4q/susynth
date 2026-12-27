@@ -16,7 +16,7 @@ func (a *App) evalAlone() {
 		return
 	}
 	before := ""
-	if a.seq.Running() {
+	if a.seq.Running() && a.sameTongue() {
 		before = a.lastRunText
 	}
 	mover, has := a.partMover()

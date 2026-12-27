@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
@@ -171,6 +172,16 @@ func (a *App) mixIn(i int) {
 		return
 	}
 	name := a.setlist[i]
+	if p, err := setTarget(name, true, chosen.Ending); err == nil {
+		is := chosen.Name
+		if l := chosen.For(p); l != nil {
+			is = l.Name
+		}
+		if plays := a.seq.Language(); is != plays {
+			a.say(fmt.Sprintf("%s is in %s, and what plays is in %s: two languages are not mixed. Alt+n stops the one and starts the other", name, is, plays), true)
+			return
+		}
+	}
 	a.loadSetAs(name, performed)
 	if a.statusErr || a.unplayed() {
 		return

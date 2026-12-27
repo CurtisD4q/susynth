@@ -82,8 +82,12 @@ func TestTheKeysGoOnWhileALanguageIsLoaded(t *testing.T) {
 	t.Run("in the set list", func(t *testing.T) {
 		a := start(t)
 		a.setlist = []string{"door.knock"}
-		if a.goLive(0); a.setFile != in("night.glicol") || !a.statusErr || !strings.Contains(a.status, "can be read here, and not played") {
-			t.Fatalf("%s is open: %s", a.setFile, a.status)
+		a.goLive(0)
+		waits(t, a)
+		ready(t, a)
+		is(t, a) // and it says why it is not played: it has no engine
+		if !a.statusErr || !strings.Contains(a.status, "its sets can be read, and not played") {
+			t.Fatalf("it says %q", a.status)
 		}
 	})
 	t.Run("by its state, and from its pack", func(t *testing.T) {

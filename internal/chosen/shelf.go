@@ -46,6 +46,25 @@ var (
 	kept    = map[string]*Language{} // by the module's folder
 )
 
+var shelved []*Language // Shelve's
+
+// Shelve puts a language on the shelf that is in the program and no module,
+// until the function it gives is called: for tests.
+func Shelve(name string, endings []string, r runner.Runner) (off func()) {
+	l := &Language{Name: name, Extensions: endings, reader: r.Reader(), run: r}
+	l.once.Do(func() {})
+	l.asked.Store(true)
+	l.loaded.Store(true)
+	shelfMu.Lock()
+	defer shelfMu.Unlock()
+	shelved = append(shelved, l)
+	return func() {
+		shelfMu.Lock()
+		defer shelfMu.Unlock()
+		shelved = slices.DeleteFunc(shelved, func(x *Language) bool { return x == l })
+	}
+}
+
 // All are the languages there are: the main one, if its module is there,
 // and the others by name. One whose module is taken away after it was asked
 // something is there until susynth is closed, for a set in it may be open.
@@ -72,6 +91,7 @@ func All() []*Language {
 			put(f.Module, f.Name == Name)
 		}
 	}
+	all = append(all, shelved...)
 	for _, l := range kept {
 		if l.asked.Load() && !l.Main && !slices.Contains(all, l) && filepath.Dir(l.mod.Dir) == filepath.Clean(modules.Dir()) {
 			all = append(all, l)

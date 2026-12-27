@@ -1,9 +1,6 @@
 package ui
 
 import (
-	"github.com/CurtisD4q/min-base/safefile"
-	mint "github.com/CurtisD4q/min-kit"
-
 	"bytes"
 	"fmt"
 	"os"
@@ -12,6 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CurtisD4q/min-base/safefile"
+	mint "github.com/CurtisD4q/min-kit"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/midi"
@@ -124,6 +124,12 @@ func (a *App) goLive(i int) {
 		return
 	}
 	name := a.setlist[i]
+	if p, err := setTarget(name, true, chosen.Ending); err == nil && a.toLoad(p, func() {
+		a.discardUntil = time.Now().Add(time.Minute) // that was asked
+		a.goLive(slices.Index(a.setlist, name))
+	}) {
+		return
+	}
 	a.loadSetAs(name, performed)
 	if a.statusErr {
 		return
@@ -132,10 +138,16 @@ func (a *App) goLive(i int) {
 		return
 	}
 	a.live = i
-	a.seq.Stop(false)
+	if a.tongue().name == a.seq.Language() { // else what plays goes on until its language is ready
+		a.seq.Stop(false)
+	}
 	a.eval(true)
 	if !a.statusErr {
-		a.say(fmt.Sprintf("LIVE %d/%d: %s", i+1, len(a.setlist), name), false)
+		said := fmt.Sprintf("LIVE %d/%d: %s", i+1, len(a.setlist), name)
+		if a.seq.IsReady() && a.seq.Waiting() {
+			said += a.w(", when {Lang} is ready")
+		}
+		a.say(said, false)
 	}
 }
 
@@ -178,6 +190,16 @@ func (a *App) liveStep(d int) {
 
 // ---- MIDI file export ------------------------------------------------------------------
 
+// checked is what the sequencer says is wrong with code, before it is
+// exported. In another language than the one it has it is not asked: the
+// export finds that out, and does not hold the keys up.
+func (a *App) checked(in tongue, code string) []live.Note {
+	if in.name != a.seq.Language() {
+		return nil
+	}
+	return a.seq.Check(code)
+}
+
 // exportMIDI (Alt+x) plays the editor's code in a second, silent Glicol for
 // the given number of seconds and writes the notes its seqs played as a
 // Standard MIDI File in the recordings folder. The music that is playing
@@ -186,7 +208,8 @@ func (a *App) exportMIDI(seconds int) {
 	if a.unplayed() {
 		return
 	}
-	if ns := a.seq.Check(a.ed.Text()); len(ns) > 0 {
+	in := a.tongue()
+	if ns := a.checked(in, a.ed.Text()); len(ns) > 0 {
 		a.errs = nil
 		for _, n := range ns {
 			a.errs = append(a.errs, codeErr{Line: n.Line - 1, Text: n.Text})
@@ -199,7 +222,7 @@ func (a *App) exportMIDI(seconds int) {
 	go func() {
 		msg, isErr := func() (string, bool) {
 			e := engine.New()
-			played, order, ns, err := live.Collect(e, paths.CacheDir(), code, float64(seconds))
+			played, order, ns, err := live.CollectIn(in.run, e, paths.CacheDir(), code, float64(seconds))
 			if err != nil {
 				return "export failed: " + err.Error(), true
 			}

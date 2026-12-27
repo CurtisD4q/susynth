@@ -2,19 +2,19 @@ package ui
 
 import (
 	"encoding/binary"
-	txt "github.com/CurtisD4q/min-base/text"
-	mint "github.com/CurtisD4q/min-kit"
-	"github.com/CurtisD4q/min-media/flac"
-	"io"
-	"slices"
-
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/CurtisD4q/min-base/clean"
+	txt "github.com/CurtisD4q/min-base/text"
+	mint "github.com/CurtisD4q/min-kit"
+	"github.com/CurtisD4q/min-media/flac"
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/instruments"
@@ -126,10 +126,41 @@ func (a *App) partsIn(file, code string) (parts []string, ok bool) {
 	switch l := chosen.For(file); {
 	case l == nil, l.Main:
 		return songmodel.For(builtIn, code).HeardParts(), true
-	case l.Name == a.language().Describe().Name:
+	case l.Name == a.tongue().name:
 		return a.songOf(code).HeardParts(), true
 	}
 	return nil, false
+}
+
+// newSet opens a new set, in the language last used.
+func (a *App) newSet() {
+	l := a.lastLanguage()
+	if a.whenLoaded(l, func(typed bool) {
+		if !typed {
+			a.newSet()
+		}
+	}) {
+		a.say("a new set opens when its language, "+l.Name+", is ready", false)
+		return
+	}
+	if err := a.speakIn(l); err != nil {
+		_ = a.speakIn(nil)
+		defer a.say("the new set is in the main language: "+clean.Line(err.Error()), true)
+	}
+	first := a.firstSet()
+	a.putSet("", first)
+	a.setName = ""
+	a.startMix, a.songPlugs, a.songFavs = nil, nil, nil
+	a.sound, a.soundAt = nil, soundStamp{}
+	a.unkept = nil
+	a.eng.SetStartMix(nil)
+	a.keepPlugSounds()
+	if first != "" {
+		a.say("new set — starter text loaded", false)
+	} else { // a language that brings none
+		a.say(a.w("a new set in {Lang}"), false)
+	}
+	a.gotoPage(pagePlay)
 }
 
 func (a *App) refreshSets() {
@@ -475,16 +506,7 @@ func (a *App) pageKey(k key) {
 		case isRune('s'):
 			a.toggleAskState()
 		case isRune('n'):
-			_ = a.speak("") // a new set is in the main language
-			a.putSet("", a.firstSet())
-			a.setName = ""
-			a.startMix, a.songPlugs, a.songFavs = nil, nil, nil
-			a.sound, a.soundAt = nil, soundStamp{}
-			a.unkept = nil
-			a.eng.SetStartMix(nil)
-			a.keepPlugSounds()
-			a.say("new set — starter text loaded", false)
-			a.gotoPage(pagePlay)
+			a.newSet()
 		case isRune('d') && a.ps.sel < len(a.ps.sets):
 			name := a.ps.sets[a.ps.sel].name
 			if !a.sure(armed, name, "Delete set "+name+"?", "press d again to delete set \""+name+"\"") {
