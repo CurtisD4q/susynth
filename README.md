@@ -113,8 +113,8 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
   compiled to WebAssembly, then run by [wazero](https://github.com/tetratelabs/wazero), a
   pure-Go runtime. Glicol makes every sample of sound; nothing is translated.
 * **Sandboxed.** The engine has no network and no file system. It can only make sound.
-* **Quick to start.** The module's code is compiled for your computer once and kept. The first
-  command that needs it takes a few seconds; after that the editor is on the screen in about a
+* **Quick to start.** The module's code is compiled for your computer once, as you add the
+  module, and kept. That takes a few seconds; after it the editor is on the screen in about a
   third of a second.
 * **Every chain is a track.** Glicol gives each chain with a plain name (`bass: …`) its own
   sound as well as the mix, so each is a track in the mixer, with its level, mute, solo,
@@ -260,7 +260,8 @@ git clone https://github.com/CurtisD4q/susynth-glicol-module
 susynth modules add susynth-glicol-module
 ```
 
-That is all it takes to play. If susynth was open, start it again. Without git, download the
+That is all it takes to play. Adding it ends by compiling it for this computer, which takes a
+few seconds once. If susynth was open, start it again. Without git, download the
 `glicol-….tar.gz` of [its latest release](https://github.com/CurtisD4q/susynth-glicol-module/releases/latest),
 and where you put it:
 

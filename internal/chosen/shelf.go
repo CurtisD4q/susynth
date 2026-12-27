@@ -10,11 +10,13 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/modengine"
 	"github.com/CurtisD4q/susynth/internal/modhost"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
@@ -214,6 +216,31 @@ func (l *Language) load() {
 // Loaded says whether Reader answers at once. The first time it may take
 // seconds, for a large language's reader is compiled then.
 func (l *Language) Loaded() bool { return l.Main || l.loaded.Load() }
+
+// Compile has the files of the language module m compiled for this computer
+// and kept, so that the first set in it waits for nothing: its reader, and
+// its engine where it has one. m may have been added this moment. Nothing
+// of it is left loaded.
+func Compile(m modules.Module) error {
+	l := &Language{Name: m.Name, mod: m}
+	r, err := l.Reader()
+	if err != nil {
+		return err
+	}
+	if c, ok := r.(interface{ Close() error }); ok {
+		defer c.Close()
+	}
+	run, err := l.Runner()
+	if err != nil {
+		return wasmcache.Lost() // it has no engine: it is read, and not played
+	}
+	vm, err := run.Engine().Start(lang.Options{Version: run.VersionOf(""), SampleRate: engine.SampleRate, CacheDir: paths.CacheDir()})
+	if err != nil {
+		return err
+	}
+	vm.Close()
+	return wasmcache.Lost()
+}
 
 // Reader is the language's reader, with every ability it answers.
 func (l *Language) Reader() (lang.Reader, error) {
