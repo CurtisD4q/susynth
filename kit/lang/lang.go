@@ -13,6 +13,9 @@
 //   - an Engine, which plays it: it starts a Player, which is given the
 //     code and gives back each block's sound, or its notes, or both.
 //
+// A language that makes no sound of its own has no Engine: its Reader is
+// also a NotePlayer (ahead.go), which gives its notes ahead of time.
+//
 // # What a language does not do
 //
 // A song's sections, its mix, its plug-ins, its chords and its takes are
