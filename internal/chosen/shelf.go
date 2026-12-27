@@ -216,6 +216,7 @@ func (l *Language) load() {
 // Loaded says whether Reader answers at once. The first time it may take
 // seconds, for a large language's reader is compiled then.
 func (l *Language) Loaded() bool { return l.Main || l.loaded.Load() }
+
 // Compile has the files of the language module m compiled for this computer
 // and kept, so that the first set in it waits for nothing: its reader, and
 // its engine where it has one. m may have been added this moment. Nothing
