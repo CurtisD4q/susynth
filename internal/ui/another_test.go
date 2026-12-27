@@ -179,7 +179,7 @@ func TestANewSetIsInTheLanguageLastUsed(t *testing.T) {
 	b.cfg = a.cfg
 	b.cfg.AutoLoad = false
 	b.loadInitial(Options{}, false)
-	a, b = b, a
+	a = b
 	is("as susynth starts", "taps", ".taps")
 	a.loadSet("night")
 	a.newSet()
