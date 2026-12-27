@@ -232,13 +232,14 @@ type Engine struct {
 
 	// live input (input.go)
 	input       InputFeed
-	chains      ChainFeed // Glicol's chains, as sound (chains.go)
-	ownSound    string    // what a chain's own sound is called (SetOwnSound)
-	chainNames  []string  // the chains of the last block
-	sfzWait     bool      // an SFZ note waits for its samples (a render)
-	sfzMissed   int       // SFZ notes left out while their samples were read
-	sfzRand     uint64    // chance, for instruments that choose samples by it
-	blockChains []string  // this block's chains and their sound, taken before its hits start
+	chains      ChainFeed         // Glicol's chains, as sound (chains.go)
+	ownSound    string            // what a chain's own sound is called (SetOwnSound)
+	chainNames  []string          // the chains of the last block
+	sfzWait     bool              // an SFZ note waits for its samples (a render)
+	drumWords   map[string]string // the sampler's word for each drum a chain's notes have named ("": none)
+	sfzMissed   int               // SFZ notes left out while their samples were read
+	sfzRand     uint64            // chance, for instruments that choose samples by it
+	blockChains []string          // this block's chains and their sound, taken before its hits start
 	blockBufs   [][]float32
 	inBlock     []float32
 

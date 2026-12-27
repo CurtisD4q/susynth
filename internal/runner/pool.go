@@ -259,6 +259,28 @@ func (p *Pool) Pending() int {
 	return 0
 }
 
+// Unheard tells every engine whether its sound is made for a file and not
+// for the ear (Unheard).
+func (p *Pool) Unheard(unheard bool) {
+	for _, player := range p.players {
+		if u, ok := player.(Unheard); ok {
+			u.Unheard(unheard)
+		}
+	}
+}
+
+// Said is what the engines' languages said as they played, and what went
+// wrong, since the last asking (Sayer).
+func (p *Pool) Said() []lang.Event {
+	var said []lang.Event
+	for _, player := range p.players {
+		if s, ok := player.(Sayer); ok {
+			said = append(said, s.Said()...)
+		}
+	}
+	return said
+}
+
 // NotNumbers is how many samples were not numbers and were made
 // silence, of all the engines together (Counter).
 func (p *Pool) NotNumbers() int64 {
