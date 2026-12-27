@@ -189,11 +189,11 @@ func TestASetOfAnotherLanguageHasItsOwnEnding(t *testing.T) {
 	if b.setName != "gate.knock" || b.language().Describe().Name != "knock" {
 		t.Errorf("named as susynth starts it is %q, in %s", b.setName, b.language().Describe().Name)
 	}
-	// a new set is in the main language, and saved as one
+	// a new set is in the language last used, and saved as one
 	b.page = pageSets
 	b.handleKey(key{kind: kRune, r: 'n'})
 	b.saveSet("fresh")
-	if b.lang != nil || b.setFile != in("fresh.glicol") {
+	if b.tongue().name != "knock" || b.setFile != in("fresh.knock") {
 		t.Errorf("a new set is in %s, saved in %s", b.language().Describe().Name, b.setFile)
 	}
 }

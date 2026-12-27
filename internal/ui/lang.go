@@ -1,12 +1,15 @@
 package ui
 
 import (
-	"fmt"
+	"cmp"
+	"path/filepath"
 	"regexp"
 
+	"github.com/CurtisD4q/min-base/clean"
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/presets"
+	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
@@ -25,28 +28,150 @@ func (a *App) language() lang.Reader {
 	return builtIn
 }
 
+// tongue is a language as the editor needs it to have a set played.
+type tongue struct {
+	name string        // chosen.Language's
+	run  runner.Runner // nil: its sets are read, and not played
+}
+
+// tongue is that of the set the editor has open.
+func (a *App) tongue() tongue {
+	a.langMu.RLock()
+	defer a.langMu.RUnlock()
+	if a.lang != nil {
+		return tongue{a.langName, a.langRun}
+	}
+	return tongue{chosen.Name, chosen.Runner()}
+}
+
 // speak makes the language of the set in file, by the file's ending, the
 // one of the set the editor has open: the main one where the ending is of
-// no language. An error leaves it as it was.
-//
-// The sequencer has the main language and no other (live.Seq), so a set in
-// another is read here and not played: notPlayed says why.
+// no language. An error leaves it as it was. It is the language last used
+// from then on.
 func (a *App) speak(file string) error {
+	l := chosen.For(file)
+	if err := a.speakIn(l); err != nil {
+		return err
+	}
+	used := ""
+	if l != nil && !l.Main {
+		used = l.Name
+	}
+	if a.cfg.Language != used {
+		a.cfg.Language = used
+		_ = a.saveCfg() // the next new set is in the main language then
+	}
+	return nil
+}
+
+// speakIn is speak for a language; nil is the main one. One whose module
+// has no engine is read and not played: notPlayed says why.
+func (a *App) speakIn(l *chosen.Language) error {
 	var in lang.Reader
+	var run runner.Runner
 	var not error
-	if l := chosen.For(file); l != nil && !l.Main {
+	name := ""
+	if l != nil && !l.Main {
 		var err error
 		if in, err = l.Reader(); err != nil {
 			return err
 		}
-		if _, not = l.Runner(); not == nil {
-			not = fmt.Errorf("a set in %s can be read here, and not played yet", l.Name)
-		}
+		run, not = l.Runner()
+		name = l.Name
 	}
 	a.langMu.Lock()
 	defer a.langMu.Unlock()
-	a.lang, a.notPlayed = in, not
+	a.lang, a.langName, a.langRun, a.notPlayed = in, name, run, not
 	return nil
+}
+
+// lastLanguage is the language last used, for a new set; nil is the main
+// one, and what it is where the last is not here any more.
+func (a *App) lastLanguage() *chosen.Language {
+	if a.cfg.Language == "" {
+		return nil
+	}
+	l, _ := chosen.Called(a.cfg.Language)
+	return l
+}
+
+// whenLoaded has the language l loaded, where it is not, and then does what
+// waits for it, saying whether something was typed in between. It reports
+// whether that is so: the caller leaves off, and the keys go on meanwhile.
+// Where another set is opened, or asked for, in between, that one stays.
+func (a *App) whenLoaded(l *chosen.Language, then func(typed bool)) bool {
+	if l == nil || l.Loaded() || a.uiDo == nil {
+		return false
+	}
+	a.opening++
+	this, was := a.opening, a.ed.Text()
+	go func() {
+		_, _ = l.Reader() // what is wrong with it is said as the set is opened
+		a.uiDo <- func() {
+			if a.opening == this {
+				then(a.ed.Text() != was)
+			}
+		}
+	}()
+	return true
+}
+
+// toLoad is whenLoaded for the set in file, to be opened by again. What was
+// typed in between is not opened over.
+func (a *App) toLoad(file string, again func()) bool {
+	l, name := chosen.For(file), filepath.Base(file)
+	if !a.whenLoaded(l, func(typed bool) {
+		if typed {
+			a.say(l.Name+" is ready, and "+name+" was not opened over what you typed: ^O opens it", false)
+			return
+		}
+		again()
+	}) {
+		return false
+	}
+	a.say("opening "+name+" when its language, "+l.Name+", is ready: the first time takes a moment", false)
+	return true
+}
+
+// sameTongue says whether the code last run is in the language of the set
+// that is open: what the editor has is not read into the other's.
+func (a *App) sameTongue() bool { return a.lastRunIn == a.tongue().name }
+
+// runAgain gives the code last run again, for what has changed beside it.
+// It reports whether it did: not when nothing plays, or a set in another
+// language than the one that is open.
+func (a *App) runAgain() bool {
+	if a.lastRunText == "" || !a.playing() || !a.sameTongue() {
+		return false
+	}
+	a.give(a.lastRunText, 0, false)
+	return true
+}
+
+// relearn looks whether the set that is open is in another language than it
+// was taken for: its module was added since. It reports whether the run is to
+// wait for that.
+func (a *App) relearn() (wait bool) {
+	file := cmp.Or(a.setFile, a.toMake)
+	if file == "" {
+		return false
+	}
+	l, is := chosen.For(file), chosen.Name
+	if l != nil && !l.Main {
+		is = l.Name
+	}
+	if is == a.tongue().name {
+		return false
+	}
+	if a.whenLoaded(l, func(bool) { a.eval(true) }) {
+		a.say(l.Name+" has been added: the set runs when it is ready", false)
+		return true
+	}
+	if err := a.speak(file); err != nil {
+		a.say(clean.Line(err.Error()), true)
+		return true
+	}
+	return false
 }
 
 // unplayed says, and reports, that the set open is one the sequencer does
@@ -202,8 +327,8 @@ func (a *App) gridHalved(g songmodel.Grid) ([]string, bool) {
 // reading's mistakes.
 func (a *App) mistakesOf(code string) []lang.Mistake {
 	var lacks []lang.Mistake
-	if a.lang == nil { // what it asks for that no added module brings: it is not played
-		lacks = live.Missing(builtIn, code)
+	if a.notPlayed == nil { // what it asks for that no added module brings: it is not played
+		lacks = live.Missing(a.language(), code)
 	}
 	if c, ok := a.language().(lang.Checker); ok {
 		return append(c.Mistakes(code), lacks...)

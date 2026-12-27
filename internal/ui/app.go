@@ -7,11 +7,6 @@
 package ui
 
 import (
-	"github.com/CurtisD4q/min-base/clean"
-	"github.com/CurtisD4q/min-base/safefile"
-	txt "github.com/CurtisD4q/min-base/text"
-	"github.com/CurtisD4q/min-base/values"
-
 	"context"
 	"errors"
 	"fmt"
@@ -26,8 +21,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/CurtisD4q/min-base/clean"
+	"github.com/CurtisD4q/min-base/safefile"
+	txt "github.com/CurtisD4q/min-base/text"
+	"github.com/CurtisD4q/min-base/values"
 	mint "github.com/CurtisD4q/min-kit"
-
 	"github.com/CurtisD4q/susynth/internal/audio"
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/config"
@@ -40,6 +38,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/osc"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/songstate"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
 	"github.com/CurtisD4q/susynth/internal/templates"
@@ -102,8 +101,11 @@ type App struct {
 
 	presetChain string // the chain Alt+Z is to save as a preset
 	arr         arrangePane
-	lang        lang.Reader     // the language of the set, when it is not Glicol (lang.go)
+	lang        lang.Reader // the language of the set, when it is not Glicol (lang.go)
+	langName    string      // and what it is called, with what plays it (tongue)
+	langRun     runner.Runner
 	langMu      sync.RWMutex    // an export reads the language while another set may be opened
+	opening     int             // counts the sets opened and asked for: toLoad's
 	notPlayed   error           // why the sequencer does not play the set; nil: it does
 	ahead       readAhead       // the set as it was last read, to draw (lastread.go)
 	readWait    time.Duration   // how long a drawing waits for it; 0: until it is read
@@ -125,6 +127,7 @@ type App struct {
 
 	lastRunText string // the code last given to Glicol
 	lastRunID   int    // and that run
+	lastRunIn   string // and the language it is in (tongue's name)
 	runsAgain   int    // times it was run again by itself since you ran it
 	eng         *engine.Engine
 	ed          *Editor
@@ -337,9 +340,15 @@ func (a *App) addTemplates() {
 
 func (a *App) loadInitial(o Options, first bool) {
 	text := a.firstSet()
+	later := ""    // a set whose language is not loaded: the screen does not wait for it
+	fresh := false // or a new one, in such a language
 	switch {
 	case o.File != "":
 		if b, err := paths.ReadSet(paths.Expand(o.File)); err == nil {
+			if l := chosen.For(o.File); l != nil && !l.Loaded() && a.uiDo != nil {
+				later = absOf(paths.Expand(o.File))
+				break
+			}
 			if err := a.speak(o.File); err != nil {
 				a.say(filepath.Base(o.File)+" was not opened: "+clean.Line(err.Error()), true)
 				break
@@ -362,11 +371,21 @@ func (a *App) loadInitial(o Options, first bool) {
 		if p := chosen.Find(paths.SetsDir(), a.cfg.Set); !values.Within(paths.SetsDir(), p) {
 			a.say("not loading "+clean.Line(a.cfg.Set)+": it is outside the sets folder", true)
 		} else if b, err := paths.ReadSet(p); err == nil {
+			if l := chosen.For(p); l != nil && !l.Loaded() && a.uiDo != nil {
+				later = absOf(p)
+				break
+			}
 			if err := a.speak(p); err != nil {
 				a.say(filepath.Base(p)+" was not opened: "+clean.Line(err.Error()), true)
 				break
 			}
 			text, a.setName, a.setFile = string(b), a.cfg.Set, p
+		}
+	default: // a new set, in the language last used
+		if l := a.lastLanguage(); l != nil && !l.Loaded() && a.uiDo != nil {
+			fresh = true
+		} else if a.speakIn(l) == nil {
+			text = a.firstSet()
 		}
 	}
 	a.ed = newEditor(text)
@@ -396,6 +415,12 @@ func (a *App) loadInitial(o Options, first bool) {
 			a.knowState(a.setFile, nil)
 		}
 		a.loadSound(false)
+	}
+	switch {
+	case later != "":
+		a.loadSetAs(later, begun)
+	case fresh:
+		a.newSet()
 	}
 }
 
@@ -996,7 +1021,7 @@ func (a *App) eval(all bool) {
 // give gives Glicol code to run: the editor's, or what glicol.Alone makes
 // of it, which has the editor's lines on the editor's line numbers.
 func (a *App) give(code string, cursor int, all bool) {
-	if a.unplayed() {
+	if a.relearn() || a.unplayed() {
 		return
 	}
 	a.errs = nil
@@ -1008,8 +1033,13 @@ func (a *App) give(code string, cursor int, all bool) {
 	}
 	a.runsAgain = 0
 	a.lastRunText = code
-	a.lastRunID = a.seq.Run(a.withSound(code), cursor)
+	in := a.tongue()
+	a.lastRunIn = in.name
+	a.lastRunID = a.seq.RunIn(in.name, in.run, a.withSound(code), cursor)
 	a.runStarted(a.lastRunID)
+	if a.seq.IsReady() && a.seq.Waiting() {
+		a.say(a.w("{Lang} is starting: your code runs, and what plays stops, when it is ready"), false)
+	}
 	if !a.seq.IsReady() {
 		if err := a.seq.Err(); err != nil {
 			return
@@ -1497,6 +1527,9 @@ func (a *App) loadSetAs(name string, how opening) {
 	if err == nil {
 		text, err = readSetFile(p)
 	}
+	if err == nil && a.toLoad(p, func() { a.loadSetAs(name, how) }) {
+		return
+	}
 	if err == nil {
 		err = a.speak(p)
 	}
@@ -1526,6 +1559,7 @@ func (a *App) putSet(p, text string) {
 	a.setName, a.dirty = chosen.SetName(p), false
 	a.errs, a.marks = nil, map[int]bool{}
 	a.setFile, a.toMake = p, ""
+	a.opening++
 	a.markSetOnDisk(text)
 }
 

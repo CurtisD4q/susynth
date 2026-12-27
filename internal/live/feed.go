@@ -20,7 +20,7 @@ import (
 // what it should do with the next block.
 type feed struct {
 	mu sync.Mutex
-	in language // its Seq's
+	in atomic.Pointer[language] // of the sets it plays (Seq.in)
 	// Glicol: one engine, and more beside it on other cores for a set
 	// with more chains than one can play. nil until Glicol has started.
 	vm *runner.Pool
@@ -126,6 +126,13 @@ type feed struct {
 	moving bool
 }
 
+// newFeed is a feed of sets in a language, at a tempo.
+func newFeed(in language, bpm float64) *feed {
+	f := &feed{bpm: bpm, waitBar: true}
+	f.in.Store(&in)
+	return f
+}
+
 // plan is the seqs Glicol plays now: each chain's steps, and the frame of
 // Glicol's clock its count began on. It is not changed once made.
 type plan struct {
@@ -161,14 +168,46 @@ func (f *feed) publishPlan() {
 
 func (f *feed) setVM(vm *runner.Pool) {
 	f.mu.Lock()
-	if f.vm != nil {
-		f.vm.Close()
-	}
+	had := f.vm
 	f.vm, f.sentAny, f.seen, f.err = vm, false, 0, nil
 	if vm != nil {
 		vm.SetInput(f.takeBlock) // called inside Chains, with f.mu held
 	}
 	f.mu.Unlock()
+	if had != nil {
+		had.Close() // the thread that renders does not wait for this
+	}
+}
+
+// take gives the engines there are, and leaves none.
+func (f *feed) take() *runner.Pool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	vm := f.vm
+	f.vm = nil
+	return vm
+}
+
+// lang is the language of the sets it plays.
+func (f *feed) lang() language { return *f.in.Load() }
+
+// speak has it play sets in another language from here on, by the engines
+// vm, and gives those it had. It is not playing, and nothing is kept of what
+// it played: names, and numbers on their way to a part, are the old
+// language's.
+func (f *feed) speak(in language, vm *runner.Pool) (was *runner.Pool) {
+	was = f.take()
+	f.mu.Lock()
+	f.in.Store(&in)
+	f.tracks.Store(nil)
+	f.order, f.strange, f.sends, f.sendErr, f.sendErrs = nil, nil, f.sends[:0], "", 0
+	f.code, f.parts, f.samples, f.rename, f.back, f.codeSteps = nil, nil, nil, nil, nil, nil
+	f.took, f.tookBack, f.tookNext = nil, nil, false
+	f.steps, f.nextSteps, f.anchors, f.renamed, f.barOnce, f.again = nil, nil, nil, nil, false, nil
+	f.publishPlan()
+	f.mu.Unlock()
+	f.setVM(vm)
+	return was
 }
 
 // engines is how many engines there are, and how many have code to play.
@@ -342,7 +381,7 @@ func (f *feed) setCodeRenaming(code runner.Prepared, parts []string, samples []s
 
 // setOrder has the tracks in the order code has its chains.
 func (f *feed) setOrder(code string) {
-	order := f.in.heardOf(code)
+	order := f.lang().heardOf(code)
 	f.learn(order)
 	for i, n := range order {
 		order[i] = f.track(n)
@@ -370,7 +409,7 @@ func (f *feed) learn(parts []string) {
 		if now == nil {
 			now = map[string]string{}
 		}
-		now[n] = f.in.trackName(n)
+		now[n] = f.lang().trackName(n)
 	}
 	if now == nil {
 		return
@@ -884,7 +923,7 @@ func (f *feed) prepare() error {
 		// The trial Glicol has already taken this code, so a refusal here
 		// is not expected; if there is one, what plays carries on.
 		if err := f.vm.UpdateParts(f.parts, add); err != nil {
-			if !f.in.Refused(err) {
+			if !f.lang().Refused(err) {
 				return err
 			}
 		} else {

@@ -35,6 +35,7 @@ type Language struct {
 	once   sync.Once
 	reader lang.Reader
 	run    runner.Runner
+	loaded atomic.Bool // load is done, well or not
 	asked  atomic.Bool // it was loaded, and can be asked
 	why    error       // why it cannot be asked anything
 	cannot error       // why it can be read and not played
@@ -44,6 +45,25 @@ var (
 	shelfMu sync.Mutex
 	kept    = map[string]*Language{} // by the module's folder
 )
+
+var shelved []*Language // Shelve's
+
+// Shelve puts a language on the shelf that is in the program and no module,
+// until the function it gives is called: for tests.
+func Shelve(name string, endings []string, r runner.Runner) (off func()) {
+	l := &Language{Name: name, Extensions: endings, reader: r.Reader(), run: r}
+	l.once.Do(func() {})
+	l.asked.Store(true)
+	l.loaded.Store(true)
+	shelfMu.Lock()
+	defer shelfMu.Unlock()
+	shelved = append(shelved, l)
+	return func() {
+		shelfMu.Lock()
+		defer shelfMu.Unlock()
+		shelved = slices.DeleteFunc(shelved, func(x *Language) bool { return x == l })
+	}
+}
 
 // All are the languages there are: the main one, if its module is there,
 // and the others by name. One whose module is taken away after it was asked
@@ -71,6 +91,7 @@ func All() []*Language {
 			put(f.Module, f.Name == Name)
 		}
 	}
+	all = append(all, shelved...)
 	for _, l := range kept {
 		if l.asked.Load() && !l.Main && !slices.Contains(all, l) && filepath.Dir(l.mod.Dir) == filepath.Clean(modules.Dir()) {
 			all = append(all, l)
@@ -190,10 +211,15 @@ func (l *Language) load() {
 	watching(m)
 }
 
+// Loaded says whether Reader answers at once. The first time it may take
+// seconds, for a large language's reader is compiled then.
+func (l *Language) Loaded() bool { return l.Main || l.loaded.Load() }
+
 // Reader is the language's reader, with every ability it answers.
 func (l *Language) Reader() (lang.Reader, error) {
 	l.once.Do(l.load)
 	l.asked.Store(l.why == nil)
+	l.loaded.Store(true)
 	return l.reader, l.why
 }
 

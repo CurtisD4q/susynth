@@ -20,7 +20,7 @@ func TestTheFeedStartsOnItsSample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &feed{in: main, bpm: 120}
+	f := newFeed(main, 120)
 	f.setVM(vm)
 	defer f.close()
 	f.setCode("o: sig 0.25", nil)
@@ -132,7 +132,7 @@ func TestStepsAreMadeBeforeTheyAreTaken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &feed{in: main, bpm: 120}
+	f := newFeed(main, 120)
 	f.setVM(vm)
 	defer f.close()
 	code := "// bpm 120\n// swing 66\n// humanise 6 level 15\nhat: seq 60 60 60 60 60 60 60 60 >> hh 0.05\nlead: seq 60 _ 64 67 >> sawsynth 0.01 0.1\n"

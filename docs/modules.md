@@ -154,7 +154,9 @@ so. `susynth guide`, `chords` and `compose`, which are given no set, speak Glico
 has no language yet. That is the program as it stands, not a fault in your module.
 
 The editor lists, opens, saves and packs sets by the endings of the languages that are added, and
-reads each with its own reader. At Alt+Enter it says that yours is not played. A Glicol set is
+reads each with its own reader. One that has an engine is played: running its set stops a set in
+another language, once the new one is accepted. One that has none is read, and at Alt+Enter it says
+that it is not played. A Glicol set is
 called by its file's name without the ending, `night`; a set in another language by the whole
 name, `door.knock`. So `door.glicol` and `door.knock` are two sets, and what is kept beside them is
 kept apart: `door.state` and `door.knock.state`. A Glicol set in `door.knock.glicol`
@@ -390,13 +392,13 @@ Three things follow for whoever adds a module:
 
 With Glicol taken out of the program:
 
-- **A set is not played, checked or opened in any language but Glicol.** susynth asks the
-  module named `glicol` for everything (reading, every ability, how a set is made ready for the
-  engine, its JavaScript, its engine file), and the editor and every other command use it for
-  every file. Another language's module reads a set only when asked (`susynth check SET`, `modules check NAME SET`).
+- **Only the editor plays a set in another language than Glicol**, where the module has an engine
+  that answers what Glicol's does. The commands that play (`render`, `soak`, `hear` and the
+  rest) ask the module named `glicol`. `susynth check SET` and `modules check NAME SET` read a set
+  with its own language's reader.
 - **The engine of a new language.** `module.json` may list an `engine` file, and `add` checks
-  and copies it. Only the Glicol module's is loaded, only if it gives its `sha256`, and it is
-  asked what Glicol's engine is asked. (The Glicol module has engine files from its version
+  and copies it. It is loaded only if it gives its `sha256`, and it is asked what Glicol's
+  engine is asked. (The Glicol module has engine files from its version
   0.4.0; with an older one nothing plays.) A
   language of your own cannot be given an engine yet, and this guide does not say how one is
   written.

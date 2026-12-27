@@ -9,53 +9,11 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/runner"
-	"github.com/CurtisD4q/susynth/kit/lang"
-	"github.com/CurtisD4q/susynth/kit/lang/langtest"
+	"github.com/CurtisD4q/susynth/internal/tapstest"
 )
 
-// tapsRunner is the kit's test language as a sequencer runs one. Nothing
-// in a set of it is made ready: it plays as it is written.
-func tapsRunner() runner.Runner {
-	return runner.Conducted(runner.Conduct{Reader: langtest.Taps.Reader, Conductor: plainRoad{}, Engine: langtest.Taps.Engine,
-		Refused: func(err error) (line, col int, text string, ok bool) {
-			if err == nil {
-				return 0, 0, "", false
-			}
-			n, _ := fmt.Sscanf(err.Error(), "line %d:", &line)
-			_, text, _ = strings.Cut(err.Error(), ": ")
-			return line, 0, text, n == 1
-		}})
-}
-
-type plainRoad struct{}
-
-func (plainRoad) VersionOf(string) string                        { return "1" }
-func (plainRoad) OwnSound() string                               { return "tap" }
-func (plainRoad) Explain(_ string, _, _ int, said string) string { return said }
-func (plainRoad) Failed(_, said string) string                   { return said }
-func (plainRoad) Ready(a lang.Asked, _ []lang.Tried) lang.Ready {
-	return lang.Ready{Readied: lang.Readied{Made: true, Code: a.Code, Section: a.Section, At: a.At, Key: a.Key}, Played: a.Code}
-}
-func (plainRoad) Rescore(set, section string, key int, _, at float64, _ lang.Readied, _ float64) lang.Readied {
-	return lang.Readied{Made: true, Code: set, Section: section, At: at, Key: key}
-}
-func (plainRoad) Fresh(_, _ lang.Readied) bool                    { return false }
-func (plainRoad) Begun(p lang.Readied, beat float64) lang.Readied { p.At = beat; return p }
-func (plainRoad) Steps(lang.Readied, float64) []lang.PartSteps    { return nil }
-func (plainRoad) Variant(set string, _ lang.Readied, _ int, _ float64, _ []string, _ int) string {
-	return set
-}
-func (plainRoad) WithOld(code, _ string, _ float64) string { return code }
-func (plainRoad) OldNames(heard []string) []string         { return heard }
-func (plainRoad) OldPart(string) (string, bool)            { return "", false }
-func (plainRoad) Split(code string, engines int, _ []string, _ []int) ([]string, []string, []int) {
-	return append([]string{code}, make([]string, engines-1)...), nil, nil
-}
-func (plainRoad) Samples(string) []lang.SampleUse                 { return nil }
-func (plainRoad) RenameSamples(code string, _, _ []string) string { return code }
-func (plainRoad) Sings(string, string) []string                   { return nil }
-func (plainRoad) Pitches(string, string) []int                    { return nil }
-func (plainRoad) Expands(string) bool                             { return false }
+// tapsRunner is the kit's test language as a sequencer runs one.
+func tapsRunner() runner.Runner { return tapstest.Runner() }
 
 // Two sequencers beside each other each have a language of their own:
 // what one's set says, and its mistakes, are not read in the other's.

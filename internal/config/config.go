@@ -28,6 +28,9 @@ type Config struct {
 	BPM       float64 `json:"bpm"`
 	Set       string  `json:"last_set"`
 
+	// Language is the one the last set opened was in, which a new set is in
+	// too; "" is the main one.
+	Language   string `json:"language,omitempty"`
 	AutoLoad   bool   `json:"auto_load_last_set"` // reopen the last set on start
 	Hints      bool   `json:"show_key_hints"`     // no longer used: kept so older config files still read
 	StartOnBar bool   `json:"start_on_bar"`       // older files: changes waited for the bar
