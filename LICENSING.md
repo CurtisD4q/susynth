@@ -71,7 +71,6 @@ where.
 
 ## What is not settled
 
-- The new samples of the Glicol module are in its repository, and in no release yet.
 - The Sonic Pi language does not run in the helper program yet, as said above.
 - For the vowel table, what is not known of where its figures first came from is in `LICENSES.md`.
 - What else is known to be missing from a repository's lists is in its file `licenses/missing.txt`. A check in each repository
