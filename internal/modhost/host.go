@@ -261,7 +261,7 @@ type compiled struct {
 // be stopped at any moment. The time it has to start runs from here.
 func compile(ctx context.Context, wasm []byte, o Options) *compiled {
 	c := &compiled{cache: o.CacheDir, outer: ctx, limit: o.Start}
-	c.in, c.cancel = context.WithTimeout(ctx, o.Start)
+	c.in, c.cancel = context.WithTimeout(inPlace(ctx), o.Start)
 	for mended := false; ; {
 		cfg := wasmcache.With(wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(maxPages), c.cache)
 		c.rt = wazero.NewRuntimeWithConfig(ctx, cfg)
