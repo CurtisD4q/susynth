@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CurtisD4q/susynth/internal/knocktest"
 	"github.com/CurtisD4q/susynth/internal/modules"
 )
 
@@ -76,4 +77,23 @@ func TestTheEffectsOfAddedModules(t *testing.T) {
 		t.Error("effects from no modules")
 	}
 	none.Close()
+}
+
+// One that is both a language and effects brings its effects as another does.
+func TestTheEffectsOfAModuleThatIsBoth(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "modules")
+	if _, err := modules.Add(dir, knocktest.Both(t), false); err != nil {
+		t.Fatal(err)
+	}
+	m := FromModules(func() string { return dir })
+	t.Cleanup(m.Close)
+	u := m.New("test_half", 48000, nil)
+	if u == nil {
+		t.Fatalf("no effect: %v", m.Notes())
+	}
+	defer Free(u)
+	in, out := []float32{0.8, 0.4}, make([]float32, 2)
+	if u.Process(out, in); out[0] != 0.4 || out[1] != 0.2 {
+		t.Errorf("its sound %v", out)
+	}
 }

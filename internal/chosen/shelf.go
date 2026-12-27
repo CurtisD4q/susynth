@@ -3,14 +3,19 @@ package chosen
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
+	"github.com/CurtisD4q/susynth/internal/ahead"
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/langhost"
 	"github.com/CurtisD4q/susynth/internal/modengine"
 	"github.com/CurtisD4q/susynth/internal/modhost"
 	"github.com/CurtisD4q/susynth/internal/modules"
@@ -37,10 +42,11 @@ type Language struct {
 	once   sync.Once
 	reader lang.Reader
 	run    runner.Runner
-	loaded atomic.Bool // load is done, well or not
-	asked  atomic.Bool // it was loaded, and can be asked
-	why    error       // why it cannot be asked anything
-	cannot error       // why it can be read and not played
+	loaded atomic.Bool    // load is done, well or not
+	asked  atomic.Bool    // it was loaded, and can be asked
+	why    error          // why it cannot be asked anything
+	cannot error          // why it can be read and not played
+	host   *langhost.Host // its module's helper, where that is the language
 }
 
 var (
@@ -89,7 +95,7 @@ func All() []*Language {
 		put(*own, true)
 	}
 	for _, f := range named {
-		if f.Err == nil && f.Kind == modules.KindLanguage && !(in && f.Name == Name) {
+		if f.Err == nil && f.IsLanguage() && !(in && f.Name == Name) {
 			put(f.Module, f.Name == Name)
 		}
 	}
@@ -195,6 +201,12 @@ func (l *Language) load() {
 		fail(err)
 		return
 	}
+	if m.Kind == modules.KindBoth {
+		if err := l.beside(m); err != nil {
+			fail(err)
+		}
+		return
+	}
 	if modengine.Has(m) {
 		if l.run, err = from(m, paths.CacheDir(), nil); err != nil {
 			fail(err)
@@ -210,7 +222,41 @@ func (l *Language) load() {
 		return
 	}
 	l.reader = r.Lang()
-	watching(m)
+	watching(m, "reader")
+}
+
+// answers is how long a language that plays has to answer a question.
+const answers = 2 * time.Second
+
+// beside has the language be the one m runs in its helper: one copy of it reads
+// for the editor, and one more is opened for each set that plays. Its notes are
+// played by the program's own voices.
+func (l *Language) beside(m modules.Module) error {
+	h := langhost.Of(m, note)
+	r, err := modhost.OpenBeside(m, h, modhost.Options{CacheDir: paths.CacheDir(), Start: Start})
+	if err != nil {
+		h.Close()
+		return err
+	}
+	l.host, l.reader = h, r.Lang()
+	watching(m, modules.HelperRole(runtime.GOOS, runtime.GOARCH))
+	if _, err := modhost.Notes(r); err != nil {
+		l.cannot = fmt.Errorf("%w: its sets can be read, and not played", err)
+		return nil
+	}
+	l.run = ahead.Runner(l.reader, func() (lang.NotePlayer, io.Closer, error) {
+		r, err := modhost.OpenBeside(m, h, modhost.Options{CacheDir: paths.CacheDir(), Start: Start, Answer: answers, Once: true})
+		if err != nil {
+			return nil, nil, err
+		}
+		np, err := modhost.Notes(r)
+		if err != nil {
+			r.Close()
+			return nil, nil, err
+		}
+		return np, r, nil
+	}, ahead.Options{Limit: answers})
+	return nil
 }
 
 // Loaded says whether Reader answers at once. The first time it may take
@@ -229,6 +275,9 @@ func Compile(m modules.Module) error {
 	}
 	if c, ok := r.(interface{ Close() error }); ok {
 		defer c.Close()
+	}
+	if l.host != nil {
+		defer l.host.Close()
 	}
 	run, err := l.Runner()
 	if err != nil {

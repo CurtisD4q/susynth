@@ -95,7 +95,7 @@ func (m *Modules) open() fx.Source {
 		// by their manifests first: a language's files are large, and
 		// need not be read to see that it brings no effects
 		for _, f := range modules.Named(m.dir()) {
-			if f.Kind != modules.KindEffects {
+			if !f.HasEffects() {
 				continue
 			}
 			if f.Err != nil { // its program is not run: it may not be the one its module names
