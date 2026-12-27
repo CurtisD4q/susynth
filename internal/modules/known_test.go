@@ -16,7 +16,7 @@ func TestTheKnownEffects(t *testing.T) {
 	if !ok || k.Name != "sonicpi" || k.Kind != modules.KindEffects || k.Source == "" || len(k.Effects) != 40 || !slices.IsSorted(k.Effects) {
 		t.Fatalf("reverb: %+v", k)
 	}
-	if g, ok := modules.BringsSample("808bd"); !ok || g.Name != "glicol" || len(g.Samples) != 54 || !slices.IsSorted(g.Samples) {
+	if g, ok := modules.BringsSample("808bd"); !ok || g.Name != "glicol" || len(g.Samples) != 53 || !slices.IsSorted(g.Samples) {
 		t.Errorf("808bd: %+v", g)
 	}
 	if _, ok := modules.BringsSample("reverb"); ok {

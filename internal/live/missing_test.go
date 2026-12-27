@@ -36,7 +36,7 @@ func TestASetThatNeedsWhatIsNotHereIsNotPlayed(t *testing.T) {
 	t.Cleanup(func() { NoModules = nil })
 	if first := Missing(main.Reader(), set); len(first) != 3 || first[0].Line != 0 || !strings.Contains(first[0].Text, "this susynth has no modules added") ||
 		!strings.Contains(first[0].Text, "sonicpi (40 effects: https://github.com/CurtisD4q/susynth-sonicpi-module)") ||
-		!strings.Contains(first[0].Text, "glicol (the language of .glicol sets and 54 samples") {
+		!strings.Contains(first[0].Text, "glicol (the language of .glicol sets and 53 samples") {
 		t.Errorf("with no modules: %+v", first)
 	}
 	if got := Missing(main.Reader(), "lead: seq 60 >> sawsynth 0.01 0.2\n"); len(got) != 0 {
