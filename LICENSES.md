@@ -6,7 +6,8 @@ Some parts of this repository are not, and are listed here, with the licence eac
 What came from Glicol and from Sonic Pi has left, into the modules, but for one table (see
 "What has left").
 
-This is a list of what is where, not legal advice.
+This is a list of what is where, not legal advice. `LICENSING.md` in the repository is the short
+page for a person who is no lawyer, on susynth and its modules.
 
 | Part | Where | Licence |
 | --- | --- | --- |
@@ -76,7 +77,7 @@ Sonic Pi's and whose filters follow SuperCollider's, were here under GPL-3.0. Th
 in the Sonic Pi module, in a repository of its own
 (https://github.com/CurtisD4q/susynth-sonicpi-module), and run in that module's own
 program beside susynth. None of their code is in this repository, or in a copy of susynth
-built from it, but for one filter of our own (below). susynth's tests fetch that module's source to run with (`internal/fxtest`);
+built from it, but for one filter and one function of our own (below). susynth's tests fetch that module's source to run with (`internal/fxtest`);
 it is not kept here.
 
 Glicol's samples, the ones glicol.org loads, were here with no licence stated for the
@@ -91,7 +92,9 @@ sound that passes, or stands where a copy of it would be sent elsewhere, and cha
 sound. `kit/voice/formants.go` is the table of sung vowels' formants the built-in
 singer is made with. `internal/synth/biquad.go` is a filter written for susynth, in this
 repository, on 22 December 2026. The same code is in `effects/fxfilter.go` in the Sonic Pi
-module, which is our own too: it is under Apache-2.0 here, and GPL-3.0 there.
+module, which is our own too: it is under Apache-2.0 here, and GPL-3.0 there. The same is so of
+`besselI0`, 12 lines of arithmetic: it is in `internal/synth/resample.go` here, since this
+repository's first commit (10 December 2026), and in `effects/effects.go` there.
 
 **Where the table of formants comes from.** The owner's answer (25 December 2026) is to keep the
 table, with the licence of what it is copied from. That is this one file: the rest of the

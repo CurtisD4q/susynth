@@ -2939,6 +2939,9 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 
 ## Licence
 
+[LICENSING.md](https://github.com/CurtisD4q/susynth/blob/main/LICENSING.md) says in one page, for a person
+who is no lawyer, which licence covers which part of susynth and its modules.
+
 Apache 2.0, copyright Curtis D4Q (`LICENSE`, `NOTICE`). `LICENSES.md` lists what in this
 repository is under another licence, and where it is: one table the program holds, the sung
 vowels' formants, is Sonic Pi's, under the Eclipse Public License 2.0. Each module has its own: the Glicol
