@@ -2470,12 +2470,12 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
 susynth takes its languages as modules: each one is added or taken away without building
 susynth again, and susynth itself holds none. One language plays today, Glicol, from the Glicol
 module (https://github.com/CurtisD4q/susynth-glicol-module). susynth can read a set with
-another language's module (`modules check`), and does not play one yet. The effects are the
+another language's module (`modules check`), and none that is given out plays yet. The effects are the
 Sonic Pi module's (https://github.com/CurtisD4q/susynth-sonicpi-module).
 [Add the modules](#add-the-modules) has the commands.
 
 A module is a folder with a `module.json` and the files that names. A language's code is
-a WASM file, which susynth runs inside itself.
+a WASM file, which susynth runs inside itself, or a helper program, which runs beside it.
 
 ```json
 {
@@ -2513,7 +2513,9 @@ so on, each with its `sha256`. The helper makes the effects' sound beside susynt
 plug-in host does for plug-ins, and is started when a set first asks for one of its
 effects. A helper is a program like any other: it is **not** shut in and runs with your
 rights, so add only one you trust. `add` tells you when a module holds one, and
-`modules check NAME` lists its effects. Linux only for now.
+`modules check NAME` lists its effects. Linux only for now. A module can be both a language and
+effects (`"kind": "both"`), in one helper program: its language then runs beside susynth too, and
+shutting its sets in is the helper's to do.
 
 A module can also bring **samples**: one file among its files, listed as `"samples"`, a
 zip archive of FLAC files each named for its sample (`808bd.flac`). They are read when a set
