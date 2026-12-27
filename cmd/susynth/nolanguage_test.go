@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
+	"github.com/CurtisD4q/susynth/internal/knocktest"
 	"github.com/CurtisD4q/susynth/internal/modtest"
 )
 
@@ -83,6 +84,24 @@ func TestASusynthWithNoLanguage(t *testing.T) {
 		t.Errorf("with no room for what is compiled: %d\n%s", code, said)
 	}
 	os.Remove(filepath.Join(dir, "cache"))
+	// a second language is compiled as it is added, too: its reader, for it
+	// has no engine
+	if said, code := run("modules", "add", src); code == 0 {
+		t.Errorf("added twice\n%s", said)
+	}
+	second, none := knocktest.Module(t), len(kept())
+	if said, code := run("modules", "add", second); code != 0 || !strings.Contains(said, "compiled in") || len(kept()) != none+1 {
+		t.Errorf("a second language: %d, %d files compiled\n%s", code, len(kept())-none, said)
+	}
+	doors := filepath.Join(dir, "doors.knock")
+	os.WriteFile(doors, []byte(knocktest.Set), 0o644)
+	compiled = kept()
+	if said, code := run("check", doors); code != 0 || !slices.Equal(kept(), compiled) {
+		t.Errorf("its first set: %d, compiled %q and before it %q\n%s", code, kept(), compiled, said)
+	}
+	if said, code := run("modules", "remove", "knock"); code != 0 {
+		t.Errorf("removing it: %d\n%s", code, said)
+	}
 	reader := filepath.Join(dir, "data", "modules", chosen.Name, "reader.wasm")
 	if err := os.WriteFile(reader, []byte("\x00asm, spoiled"), 0o644); err != nil {
 		t.Fatal(err)

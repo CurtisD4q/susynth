@@ -78,8 +78,8 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 			}
 		}
 		tidyCache() // what was compiled for the module as it was
-		if m.Name == chosen.Name && chosen.Asked() {
-			compileAdded(out)
+		if m.Kind == modules.KindLanguage && (m.Name != chosen.Name || chosen.Asked()) {
+			compileAdded(m, out)
 		}
 		return 0
 	case args[0] == "check" && (len(args) == 2 || len(args) == 3):

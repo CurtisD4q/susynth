@@ -9,11 +9,10 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
-	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/wasmcache"
-	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // warm compiles the language's engine into the cache now, so the first
@@ -46,26 +45,17 @@ func warm(args []string) int {
 	return 0
 }
 
-// compileAdded compiles the language just added, so that the first set does
-// not wait for it. The module is added whatever comes of it: what is not
-// compiled now is at the first start, as before. Through sudo it is left to
-// that, as warmAfterInstall leaves it.
-func compileAdded(out io.Writer) {
+// compileAdded compiles the language m, just added, so that the first set in
+// it does not wait. The module is added whatever comes of it: what is not
+// compiled now is when it is first needed, as before. Through sudo it is left
+// to that, as warmAfterInstall leaves it.
+func compileAdded(m modules.Module, out io.Writer) {
 	if os.Getenv("SUDO_USER") != "" {
 		return
 	}
 	fmt.Fprintln(out, "compiling it for this computer, once: a few seconds, or longer on a slow one. Ctrl+C leaves it to the first start")
 	t := time.Now()
-	// this program may have looked for a language before there was this one
-	run, err := chosen.FromModule(modulesDir(), paths.CacheDir())
-	if err == nil {
-		var vm lang.Player
-		if vm, err = run.Engine().Start(lang.Options{Version: run.VersionOf(""), SampleRate: engine.SampleRate, CacheDir: paths.CacheDir()}); err == nil {
-			vm.Close()
-			err = wasmcache.Lost()
-		}
-	}
-	if err != nil {
+	if err := chosen.Compile(m); err != nil {
 		fmt.Fprintf(out, "it is added, and will be compiled at the first start: that could not be done now (%v)\n", err)
 		return
 	}
