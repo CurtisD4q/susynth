@@ -37,7 +37,7 @@ the copyright line that file gives, where it gives one.
 | github.com/CurtisD4q/min-base | 3be6186620ce (20 Dec 2026) | Apache-2.0 | none filled in | |
 | github.com/CurtisD4q/min-contracts | c2fc7902a318 (20 Dec 2026) | Apache-2.0 | none filled in | |
 | github.com/CurtisD4q/min-kit | 3e9818c668bb (25 Dec 2026) | Apache-2.0 | none filled in | |
-| github.com/CurtisD4q/min-media | a34cd2ee8bb2 (25 Dec 2026) | Apache-2.0 | none filled in | |
+| github.com/CurtisD4q/min-media | 2be61e5a001d (25 Dec 2026) | Apache-2.0 | none filled in | |
 | github.com/CurtisD4q/min-sys | 5ee73b0ff36d (20 Dec 2026) | Apache-2.0 | none filled in | |
 | github.com/CurtisD4q/min-tools | ebbfc69fd79c (20 Dec 2026) | Apache-2.0 | none filled in | |
 | github.com/ebitengine/oto/v3 | v3.5.1 | Apache-2.0 | none filled in; its files say The Oto Authors | `internal/oboe/LICENSE-oboe`: Apache-2.0; 138 files there say The Android Open Source Project. Those files are for Android and are not compiled on Linux |
