@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
@@ -47,6 +48,33 @@ func (a *App) speak(file string) error {
 	defer a.langMu.Unlock()
 	a.lang, a.notPlayed = in, not
 	return nil
+}
+
+// toLoad has the language of the set in file loaded, where it is not, and
+// then does again what needs it. It reports whether that is so: the caller
+// leaves off, and the keys go on meanwhile. What was typed in between is not
+// opened over, and neither is a set that was.
+func (a *App) toLoad(file string, again func()) bool {
+	l := chosen.For(file)
+	if l == nil || l.Loaded() || a.uiDo == nil {
+		return false
+	}
+	a.opening++
+	this, was, name := a.opening, a.ed.Text(), filepath.Base(file)
+	a.say("opening "+name+" when its language, "+l.Name+", is ready: the first time takes a moment", false)
+	go func() {
+		_, _ = l.Reader() // what is wrong with it is said as the set is opened
+		a.uiDo <- func() {
+			switch {
+			case a.opening != this: // another was opened, or asked for
+			case a.ed.Text() != was:
+				a.say(l.Name+" is ready, and "+name+" was not opened over what you typed: ^O opens it", false)
+			default:
+				again()
+			}
+		}
+	}()
+	return true
 }
 
 // unplayed says, and reports, that the set open is one the sequencer does
