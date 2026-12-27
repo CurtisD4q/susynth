@@ -33,6 +33,8 @@ func TestMain(m *testing.M) {
 	for name, pkg := range map[string]string{
 		"taps": "github.com/CurtisD4q/susynth/kit/modguest/tapsmod",
 		"bad":  "./testdata/badmod",
+		// a language that gives its notes ahead of time
+		"rounds": "github.com/CurtisD4q/susynth/kit/example/rounds/module",
 	} {
 		out := filepath.Join(dir, name+".wasm")
 		cmd := exec.Command("go", "build", "-buildmode=c-shared", "-trimpath", "-ldflags=-s -w", "-o", out, pkg)

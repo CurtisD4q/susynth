@@ -1,0 +1,154 @@
+package lang
+
+// NotePlayer is a language that gives notes, and gives them ahead of time:
+// it is a Reader's ability (As), where an Engine's Player makes sound on
+// the thread that renders. The program keeps the time and sounds the
+// notes. The language has no clock: it is told how far to work, works out
+// what plays before then, and answers. So a set rendered as fast as the
+// machine can plays the notes it plays live, and a language that is slow,
+// or stops, holds up nothing but its own notes.
+//
+// It is asked four things: Run this text, give the notes Until a time,
+// this Came in, and Stop. One NotePlayer plays one set: the program opens
+// another for another, apart from the one that reads for the editor.
+//
+// # Time
+//
+// Every time is in seconds, from the start of the set, on the program's
+// clock, and never in beats: each part may have a tempo of its own. A time
+// is worked out from the set alone, and never from how far a question
+// asked: a language that adds up the steps it was asked in is a little out
+// after each.
+//
+// # What has been asked for is settled
+//
+// A set's notes are the same however they are asked for: in one question
+// or a thousand, each asked once or ten times, with any bound on how many
+// come at once. Notes that have been asked for are not taken back, so what
+// is told (Run, Came, Stop) of a time before the furthest asked for
+// happens at the furthest asked for. What is told of a time still to come
+// is kept until then: told early or just in time, it plays the same.
+// Things told of one time happen in the order they were told in, and
+// before the notes at that time.
+//
+// langtest.CheckNotes holds a language to all of this.
+type NotePlayer interface {
+	// Run has code play from r.At on. The mistakes are what is wrong with
+	// it: with one that is not a Warning the code is not taken, and what
+	// plays goes on. An error is a language that cannot answer.
+	Run(r Run) ([]Mistake, error)
+	// Until gives what plays before the time to and has not been given yet,
+	// at most so many events (most; 0: as many as the language gives at
+	// once). It is an error before any code has been taken, so that a
+	// language that was started again is not mistaken for a silent one.
+	Until(to float64, most int) (Given, error)
+	// Came tells of something that came in.
+	Came(c Came) error
+	// Stop ends the part called part at a time, or every part (""). A part
+	// that has ended plays again when code is next Run with it in, as new.
+	Stop(at float64, part string) error
+}
+
+// Run is code to play.
+type Run struct {
+	Code string `json:"-"` // it crosses as a question's code
+	// At is when it is heard from.
+	At float64 `json:"at,omitempty"`
+	// Afresh forgets what played: every part starts at At, as in a language
+	// just opened. Otherwise the code changes what plays, and a part that
+	// is in both goes on as its language has it go on.
+	Afresh bool `json:"afresh,omitempty"`
+	// Tempo is the program's, for a set that says none, in beats a minute.
+	Tempo float64 `json:"tempo,omitempty"`
+	// Samples and Voices are the names the program can play: samples, and
+	// its own instruments. A set may name others, which is worth a Warning.
+	Samples []string `json:"samples,omitempty"`
+	Voices  []string `json:"voices,omitempty"`
+}
+
+// Given is an answer to Until.
+type Given struct {
+	// Events are in the order of their times, none before the last answer's
+	// UpTo and all before the time asked for. Those of one time are in the
+	// order the language has them, the same each time.
+	Events []Event `json:"events,omitempty"`
+	// UpTo is the time every event before which has now been given. Short of
+	// the time asked for, there is more: some events at UpTo itself may
+	// have been given, and the next answer goes on from there. A language
+	// may stop short of its own accord, with much to work out. Every
+	// answer that stops short gives an event or gets further.
+	UpTo float64 `json:"up_to"`
+}
+
+// The kinds of Event. A program leaves out a kind it does not know.
+const (
+	EventNote    = "note"    // a note starts
+	EventTempo   = "tempo"   // the tempo to count bars in, from here on
+	EventSaid    = "said"    // the code said something (Text)
+	EventMistake = "mistake" // something went wrong as it played (Text), and what of the set could go on did
+)
+
+// Event is one thing a language has happen.
+type Event struct {
+	At   float64 `json:"at"`
+	Kind string  `json:"kind"`
+	// Part is the part it is of ("": the set's). Line is the line of the
+	// code it is from (0: nowhere known), and From and To the characters of
+	// that line (To 0: the whole line). They are of the code last taken
+	// when it plays.
+	Part string `json:"part,omitempty"`
+	Line int    `json:"line,omitempty"`
+	From int    `json:"from,omitempty"`
+	To   int    `json:"to,omitempty"`
+
+	// A note's: Voice is what plays it, as the language names it. Drum is
+	// the drum or sample it strikes ("": it plays a pitch), Pitch its MIDI
+	// note, Level how hard it is played, above 0 and up to 1, and Length
+	// how long it is held, in seconds (0 of either: not said). Options are
+	// what else the code says of it, for a voice that knows them.
+	Voice   string   `json:"voice,omitempty"`
+	Drum    string   `json:"drum,omitempty"`
+	Pitch   float64  `json:"pitch,omitempty"`
+	Level   float64  `json:"level,omitempty"`
+	Length  float64  `json:"length,omitempty"`
+	Options []Option `json:"options,omitempty"`
+
+	Tempo float64 `json:"tempo,omitempty"` // a tempo's, in beats a minute
+	Text  string  `json:"text,omitempty"`  // what was said, or went wrong
+}
+
+// Option is a number the code gives a note by name (cutoff 80).
+type Option struct {
+	Name  string  `json:"name"`
+	Value float64 `json:"value"`
+}
+
+// The kinds of thing that Came in.
+const (
+	CameCue     = "cue"     // a named moment, from another program or the person
+	CameNote    = "note"    // a key, from a MIDI device
+	CameControl = "control" // a knob, a fader or a pedal of one
+)
+
+// Came is something that came in from outside, at a time. A language
+// leaves alone what it has no use for, and a kind it does not know.
+type Came struct {
+	At   float64 `json:"at,omitempty"`
+	Kind string  `json:"kind"`
+	// Name is what a cue is called, or the device a key or a knob is on.
+	Name string `json:"name,omitempty"`
+	// Values are what a cue came with.
+	Values []Value `json:"values,omitempty"`
+	// Channel, from 1, and Number are a key's or a knob's: the MIDI note or
+	// the controller. Level is how hard the key was struck, from above 0 to
+	// 1 (0: it was let go), or where the knob is, from 0 to 1.
+	Channel int     `json:"channel,omitempty"`
+	Number  int     `json:"number,omitempty"`
+	Level   float64 `json:"level,omitempty"`
+}
+
+// Value is a number, or a text where Text is not "".
+type Value struct {
+	Number float64 `json:"number,omitempty"`
+	Text   string  `json:"text,omitempty"`
+}
