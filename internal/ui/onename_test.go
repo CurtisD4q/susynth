@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	mint "github.com/CurtisD4q/min-kit"
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/config"
 	"github.com/CurtisD4q/susynth/internal/engine"
@@ -15,6 +16,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/songpack"
 	"github.com/CurtisD4q/susynth/internal/songstate"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // knockApp is an editor with the example language added, whose sets end in
@@ -223,5 +225,95 @@ func TestASetIsSavedWhereItCameFrom(t *testing.T) {
 			t.Fatal(err)
 		}
 		edit()
+	}
+}
+
+// With nothing playing the Tracks pane shows a line of the set's own
+// language, or why the set is not played; never another language's line.
+func TestTheEmptyTracksPaneSpeaksTheSetsLanguage(t *testing.T) {
+	a := knockApp(t)
+	pane := func() string {
+		rows := paintText(func(p *mint.Paint, _ bool) { a.paintTracks(p, engine.View{}, a.sidePlace()) }, 40, 8)
+		return strings.Join(strings.Fields(strings.Join(rows, " ")), " ") // a long line goes over rows
+	}
+	line := a.example(lang.ExamplePart, "")
+	if got := pane(); line == "" || !strings.Contains(got, line) || !strings.Contains(got, "nothing playing") {
+		t.Errorf("with a Glicol set it does not show %q:\n%s", line, got)
+	}
+	os.WriteFile(in("door.knock"), []byte(knocktest.Set), 0o644)
+	a.loadSet("door.knock")
+	if got := pane(); strings.Contains(got, ">>") || !strings.Contains(got, a.notPlayed.Error()) {
+		t.Errorf("with a set in knock:\n%s", got)
+	}
+}
+
+// What is wrong with a set's name is what is said of it.
+func TestASetsNameThatCannotBe(t *testing.T) {
+	isolate(t)
+	a := testApp()
+	most := strings.Repeat("a", 61)
+	for _, c := range []struct{ name, says string }{
+		{most + "a", "too long: it has 62 characters, and a set's has 61 at most"},
+		{most + "a.glicol", "too long: it has 62 characters"},
+		{"a:b", "use letters, digits"},
+		{most + "a:b", "use letters, digits"},
+		{most, ""},
+	} {
+		a.saveSet(c.name)
+		if a.statusErr != (c.says != "") || !strings.Contains(a.status, c.says) {
+			t.Errorf("%s: it says %q, want %q", c.name, a.status, c.says)
+		}
+	}
+	os.Mkdir(in("songs.glicol"), 0o755) // a folder is no set
+	a.refreshSets()
+	if _, fits := complete("so"); len(a.ps.sets) != 1 || strings.Contains(a.listSets(), "songs") || len(fits) != 0 {
+		t.Errorf("a folder is listed as a set: %v, %s, %v", a.ps.sets, a.listSets(), fits)
+	}
+}
+
+// A set saved before a language was added whose ending its name has keeps
+// its mix and its sound file, and says which files they are (#228). A set
+// saved as that name later has its own, and leaves it those.
+func TestASetKeepsItsStateWhenALanguageIsAdded(t *testing.T) {
+	a := knockApp(t)
+	put := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(in(name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const glicol = "// bpm 120\nbass: saw 55 >> mul 0.3\n"
+	put("beat.knock.glicol", glicol)
+	put("beat.knock.state", `{"version":1,"mix":{"master":{"amp":0.4}}}`)
+	put("beat.knock.sound", "mix master drive 0.1\n")
+
+	for _, open := range []func(){func() { a.loadSet("beat.knock") }, func() { a.openStateFile(in("beat.knock.state")) }} {
+		a.eng.SetMixer(engine.MixerSet{"amp": 1})
+		open()
+		if a.setName != "beat.knock.glicol" || a.statusErr || !strings.Contains(a.status, "its state (beat.knock.state and beat.knock.sound, from before its name changed)") {
+			t.Fatalf("%s opened, and it says %s", a.setName, a.status)
+		}
+		if v := a.eng.Mixer().Amp; v != 0.4 {
+			t.Errorf("the level is %v, want the state's 0.4", v)
+		}
+	}
+	askAndEnter(t, a, ctrlS) // it is written where it is
+	if !strings.Contains(a.status, "(beat.knock.state)") || has("beat.knock.glicol.state") != "" {
+		t.Errorf("saved, and it says %s", a.status)
+	}
+
+	was := has("beat.knock.state")
+	put("other.knock", knocktest.Set)
+	a.loadSet("other.knock")
+	a.saveSet("beat.knock")
+	if a.statusErr || !strings.Contains(a.status, "its files are now beat.knock.glicol.state and beat.knock.glicol.sound") {
+		t.Errorf("a knock set saved as beat.knock, and it says %s", a.status)
+	}
+	if has("beat.knock.glicol.state") != was || has("beat.knock.glicol.sound") == "" || has("beat.knock.sound") != "" || has("beat.knock.state") == was {
+		t.Error("the new set has the old one's files")
+	}
+	a.loadSet("beat.knock.glicol")
+	if a.statusErr || strings.Contains(a.status, "before its name") || !strings.Contains(a.status, "with its state") {
+		t.Errorf("opened again, and it says %s", a.status)
 	}
 }

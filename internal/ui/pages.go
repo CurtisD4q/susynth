@@ -134,19 +134,15 @@ func (a *App) partsIn(file, code string) (parts []string, ok bool) {
 
 func (a *App) refreshSets() {
 	a.ps.sets = nil
-	ents, _ := os.ReadDir(paths.SetsDir())
-	for _, e := range ents {
-		if !chosen.IsSet(e.Name()) { // as ^S saves them
-			continue
-		}
-		info, err := e.Info()
+	for _, file := range chosen.SetsIn(paths.SetsDir()) { // as ^S saves them
+		info, err := os.Lstat(filepath.Join(paths.SetsDir(), file))
 		if err != nil {
 			continue
 		}
-		si := setInfo{name: chosen.SetName(e.Name()), mod: info.ModTime()}
-		if b, err := paths.ReadSet(filepath.Join(paths.SetsDir(), e.Name())); err == nil {
+		si := setInfo{name: chosen.SetName(file), mod: info.ModTime()}
+		if b, err := paths.ReadSet(filepath.Join(paths.SetsDir(), file)); err == nil {
 			si.lines = strings.Count(string(b), "\n")
-			parts, ok := a.partsIn(e.Name(), string(b))
+			parts, ok := a.partsIn(file, string(b))
 			if si.tracks = len(parts); !ok {
 				si.tracks = -1
 			}

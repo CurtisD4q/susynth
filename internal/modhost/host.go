@@ -13,6 +13,7 @@
 package modhost
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -370,6 +371,17 @@ func (r *Reader) revive(text [sha256.Size]byte) bool {
 // errStoppedOn is the answer about a text the reader stopped on before.
 var errStoppedOn = errors.New("it stopped on this text before, and is not asked about it again")
 
+// written is a question as it crosses: JSON, with < and > as they are, and
+// not as the six characters each that a web page would need. A set is full
+// of them, and a reader takes its time over each character.
+func written(q modwire.Question) ([]byte, error) {
+	var b bytes.Buffer
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	err := e.Encode(q)
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), err
+}
+
 // ask asks one question. A reader that cannot be asked, or that answers
 // what is not an answer, is closed: what state it is in is not known.
 func (r *Reader) ask(q modwire.Question) (modwire.Answer, error) {
@@ -380,7 +392,7 @@ func (r *Reader) ask(q modwire.Question) (modwire.Answer, error) {
 			q.Effects = []string{}
 		}
 	}
-	b, err := json.Marshal(q)
+	b, err := written(q)
 	if err != nil {
 		return a, err
 	}

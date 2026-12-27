@@ -232,6 +232,8 @@ type App struct {
 	setlist      []string
 	live         int       // set list index currently live, -1 = none
 	discardUntil time.Time // a second go-live inside this window discards unsaved edits
+	saveOver     string    // the file ^S has asked about writing over, and has not yet
+	exports      exports   // the exports of sound being written (export.go)
 
 	recFile string
 	quit    bool
@@ -391,12 +393,14 @@ func (a *App) loadInitial(o Options, first bool) {
 		if st, err := songstate.Read(songstate.Path(a.setFile)); err == nil {
 			left := a.useState(st, opened)
 			a.knowState(a.setFile, st)
-			if left > 0 {
-				a.say(a.setName+"'s state is open"+leftOut(left), false)
+			if said := a.formerNames() + leftOut(left); said != "" {
+				a.say(a.setName+"'s state is open"+said, false)
 			}
 		} else {
 			if !errors.Is(err, os.ErrNotExist) {
 				a.say("the state of "+a.setName+" was not opened: "+err.Error(), true)
+			} else if was := a.formerNames(); was != "" {
+				a.say(a.setName+" is open"+was, false)
 			}
 			a.noState(a.setFile)
 			a.knowState(a.setFile, nil)
@@ -412,7 +416,8 @@ func (a *App) shutdown() {
 	if a.views != nil {
 		a.views.stop()
 	}
-	a.eng.StopRecording() // a recording still going is finished and kept
+	a.exports.end(3 * time.Second) // what one has written is taken away, and not left hidden
+	a.eng.StopRecording()          // a recording still going is finished and kept
 	a.seqCancel()
 	if a.lnk != nil {
 		a.lnk.Stop()
@@ -960,6 +965,7 @@ func (a *App) ctrlKey(r rune) {
 		} else if a.setFile == "" && a.toMake != "" {
 			initial = shortPath(a.toMake)
 		}
+		a.saveOver = ""
 		a.startPrompt("save", "save set as (name or path): ", initial)
 	case 'o':
 		if !a.mayReplaceEditor() {
@@ -1351,13 +1357,20 @@ func (a *App) finishPrompt(kind, name string) {
 	}
 }
 
-var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._ -]{0,60}$`)
+var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._ -]*$`)
+
+// maxSetName is the most characters a set's name has, its ending aside.
+const maxSetName = 61
 
 // setPath is the file of the set called name in the sets folder: with
 // ending, where the name has no set's ending.
 func setPath(name, ending string) (string, error) {
-	if !nameRe.MatchString(strings.TrimSuffix(name, chosen.Ending)) || strings.Contains(name, "..") {
+	bare := strings.TrimSuffix(name, chosen.Ending)
+	if !nameRe.MatchString(bare) || strings.Contains(name, "..") {
 		return "", errors.New("use letters, digits, - _ . and spaces in set names")
+	}
+	if len(bare) > maxSetName {
+		return "", fmt.Errorf("that name is too long: it has %d characters, and a set's has %d at most", len(bare), maxSetName)
 	}
 	if !chosen.IsSet(name) {
 		name += ending
@@ -1414,8 +1427,15 @@ func (a *App) saveSet(name string) {
 			err = fmt.Errorf("there is no folder %s", shortPath(filepath.Dir(p)))
 		}
 	}
+	if err == nil && own == "" && !a.mayWriteOver(name, p) {
+		return
+	}
 	if err == nil && a.changedUnseen(p) {
 		return // asked first; ^S after it saves
+	}
+	var moved []string // another set's files, which were kept under this one's name
+	if err == nil {
+		moved, err = chosen.MakeRoom(p)
 	}
 	if err == nil {
 		err = safefile.WriteString(p, a.ed.Text(), 0o644)
@@ -1435,8 +1455,45 @@ func (a *App) saveSet(name string) {
 	}
 	a.keepTakesLogged()
 	if a.saveState(p) {
-		a.say("saved "+shortPath(p)+" and its state ("+filepath.Base(songstate.Path(p))+")"+a.theirsSaid()+a.unkeptSaid(), false)
+		a.say("saved "+shortPath(p)+" and its state ("+filepath.Base(songstate.Path(p))+")"+a.theirsSaid()+a.unkeptSaid()+movedSaid(moved), false)
 	}
+}
+
+// mayWriteOver checks before a set is saved as typed, in the file p, where
+// another set has that file: a pop-up off the Play page, and on it a second
+// Enter at the same question.
+func (a *App) mayWriteOver(typed, p string) bool {
+	was := a.saveOver
+	a.saveOver = ""
+	there, err := os.Stat(p)
+	if err != nil || !there.Mode().IsRegular() {
+		return true
+	}
+	if own, err := os.Stat(a.setFile); err == nil && os.SameFile(own, there) {
+		return true // the open set's, by another path
+	}
+	name := chosen.SetName(p)
+	if a.page != pagePlay && a.inMint {
+		return mint.Confirm("There is a set called "+name+". Write over it?", "It is another set than the one that is open: its code and its state are lost.")
+	}
+	if was == p {
+		return true
+	}
+	a.saveOver = p
+	a.startPrompt("save", name+" is another set. Enter again writes over it, Esc does not: ", typed)
+	return false
+}
+
+// movedSaid names the files of another set that chosen.MakeRoom moved.
+func movedSaid(moved []string) string {
+	if len(moved) == 0 {
+		return ""
+	}
+	var names []string
+	for _, p := range moved {
+		names = append(names, filepath.Base(p))
+	}
+	return " · another set was called that: its files are now " + andList(names)
 }
 
 func (a *App) loadSet(name string) { a.loadSetAs(name, opened) }
@@ -1495,12 +1552,9 @@ func (a *App) putSet(p, text string) {
 }
 
 func (a *App) listSets() string {
-	ents, _ := os.ReadDir(paths.SetsDir())
 	var names []string
-	for _, e := range ents {
-		if chosen.IsSet(e.Name()) {
-			names = append(names, chosen.SetName(e.Name()))
-		}
+	for _, file := range chosen.SetsIn(paths.SetsDir()) {
+		names = append(names, chosen.SetName(file))
 	}
 	if len(names) == 0 {
 		return "(none saved yet)"

@@ -12,8 +12,9 @@
 #
 # It is refused if the file is missing or empty, if its first line names
 # another version, if it still says it is a draft, if it names a download of
-# another version, and if it has a link that only works inside the
-# repository. The first line is not printed: it is the release's title.
+# susynth's of another version (a module's has a number of its own), and if
+# it has a link that only works inside the repository. The first line is not
+# printed: it is the release's title.
 set -eu
 cd "$(dirname "$0")/.."
 name=susynth
@@ -37,7 +38,7 @@ tail -n +2 "$file" | grep -q '[^[:space:]]' || no "has a title and no text"
 found=$(grep -n -i -E '\(draft\)|^a draft|draft for|nothing (here )?is published|has no number yet' "$file" || :)
 [ -z "$found" ] || no "still speaks of a draft:
 $found"
-found=$(grep -n -o -E '[a-z][a-z-]*-[0-9]+\.[0-9]+\.[0-9]+\.tar\.gz' "$file" | grep -v -F -- "-$version.tar.gz" || :)
+found=$(grep -n -o -E "$name[a-z-]*-[0-9]+\.[0-9]+\.[0-9]+\.tar\.gz" "$file" | grep -v -F -- "-$version.tar.gz" || :)
 [ -z "$found" ] || no "names a download of another version than $version:
 $found"
 found=$(grep -n -o -E '\]\([^)]*\)' "$file" | grep -v -E '\]\((https://|#)' || :)

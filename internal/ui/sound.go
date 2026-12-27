@@ -296,7 +296,8 @@ func (a *App) keepPreset(plug string) {
 	if !p.Internal && p.Location != "" && p.Key == "" {
 		if b, err := os.ReadFile(p.Location); err == nil {
 			lib = "presets/" + soundfile.LibName(plughost.BaseName(plug)) + "/" + soundfile.LibName(filepath.Base(p.Location))
-			if print, err = soundfile.Keep(lib, b); err != nil {
+			// two folders of presets may each have a Bass: both can be kept
+			if lib, print, err = soundfile.KeepBeside(lib, b); err != nil {
 				a.say("not kept: "+withoutPath(err), true)
 				return
 			}

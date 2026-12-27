@@ -77,7 +77,9 @@ type Seq struct {
 	// fetchWaits has a run wait for the samples its code asks for from the
 	// web (a render, a check): live, they are fetched beside the playing
 	fetchWaits bool
-	reading    *reading // the sounds a run waits for (soundsFor), under mu
+	reading    *reading     // the sounds a run waits for (soundsFor), under mu
+	readLast   *reading     // the last that was begun, wanted or not: the next waits for it
+	reads      atomic.Int32 // how many times a set's sounds were read beside the playing
 
 	lfos atomic.Pointer[lfoSet] // the controls that move by themselves (lfo.go)
 
@@ -1031,7 +1033,7 @@ func (s *Seq) run(id int, code string) {
 	}
 	// recordings asked for start on the bar
 	s.startTakes(math.Ceil(startBeat/s.Eng.Bar()-0.05) * s.Eng.Bar())
-	if moves != "" && newMoves {
+	if newMoves {
 		at := s.Eng.Now() + startAhead
 		switch {
 		case !was && s.StartsIn() > 0:
@@ -1041,6 +1043,7 @@ func (s *Seq) run(id int, code string) {
 		case waits == OnBar:
 			at = s.Eng.NextBar(startAhead)
 		}
+		s.Eng.DropMoves(int64(math.Round(at * engine.SampleRate))) // those of the code before, or of the set before
 		s.playMoves(code, at)
 	}
 	last := 1
@@ -1185,6 +1188,7 @@ func (s *Seq) Stop(hush bool) {
 	s.pending = nil
 	s.startAt = 0
 	s.home, s.busy = nil, 0
+	s.reading = nil // sounds read for a run that does not come are not kept
 	s.mu.Unlock()
 	s.presetMu.Lock()
 	s.voiceOwn = nil // the next playing starts from the first vowel
@@ -1394,7 +1398,8 @@ func (l language) heardIn(code string) func(chain string, at int64) bool {
 
 // RenderNotes is Render that also gives record every note the chains
 // play, block by block: the sample its block starts on (on the engine's
-// clock) and the notes, each with its frame in the block.
+// clock) and the notes, each with its frame in the block. They are all that
+// Glicol played, those too that nothing else is given (feed.oldNotes).
 func RenderNotes(eng *engine.Engine, cacheDir, code string, seconds float64, write func([]float32) error, record func(int64, []engine.ChainNote)) ([]Note, error) {
 	return renderNotes(New(eng, cacheDir), code, seconds, write, record)
 }
@@ -1409,7 +1414,7 @@ func renderNotes(s *Seq, code string, seconds float64, write func([]float32) err
 	eng := s.Eng
 	defer s.Close()
 	s.fetchWaits = true
-	s.feed.record = record
+	s.feed.record, s.feed.whole = record, true
 	eng.SetSFZWait(true) // a render waits for an SFZ instrument's samples
 	defer eng.SetSFZWait(false)
 	<-s.ready
@@ -1513,6 +1518,15 @@ func (s *Seq) usePlugs(code string) {
 	}
 	m := map[string]engine.ChainPlug{}
 	files := sfzFiles{seq: s}
+	// sing now the notes the seqs of the voices name, so their first playing is
+	// heard. The language is asked which they are, a chain at a time, and
+	// neither the keys nor the set wait for it
+	var warm []func()
+	defer func() {
+		for _, sing := range warm {
+			go sing()
+		}
+	}()
 	for _, u := range uses {
 		if _, rep := repeats[songmodel.RepeatKey{Line: u.Line, Name: u.Part}]; rep {
 			continue // the plug-in is another line's: said with the mistakes
@@ -1537,8 +1551,10 @@ func (s *Seq) usePlugs(code string) {
 		}
 		if u.SFZ {
 			name := u.Name
-			if words := s.in.Sings(code, u.Part); u.Voice && len(words) > 0 {
-				name = synth.VoiceWords(name, words)
+			if u.Voice {
+				if words := s.in.Sings(code, u.Part); len(words) > 0 {
+					name = synth.VoiceWords(name, words)
+				}
 			}
 			var z *synth.SFZ
 			var err error
@@ -1554,8 +1570,8 @@ func (s *Seq) usePlugs(code string) {
 				s.note(Note{Kind: "log", Warn: true, Line: u.Line, Text: err.Error() + "; Glicol's own sound plays"})
 				continue
 			}
-			if u.Voice || u.Tone { // sing now the notes its seq names, so their first playing is heard
-				go z.Warm(s.in.Pitches(code, u.Part))
+			if u.Voice || u.Tone {
+				warm = append(warm, func() { z.Warm(s.in.Pitches(code, u.Part)) })
 			}
 			cp := m[s.in.trackName(u.Part)]
 			cp.SFZ, cp.Instrument = z, ""

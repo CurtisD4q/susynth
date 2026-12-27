@@ -75,6 +75,8 @@ func TestASetIsInTheLanguageOfItsEnding(t *testing.T) {
 	os.MkdirAll(folder, 0o755)
 	os.WriteFile(filepath.Join(folder, "b.knock"), []byte(knocktest.Set), 0o644)
 	os.WriteFile(filepath.Join(folder, "a.txt"), []byte("no set\n"), 0o644)
+	os.Mkdir(filepath.Join(folder, "d.knock"), 0o755) // folders called as sets are none
+	os.Symlink(dir, filepath.Join(folder, "e.glicol"))
 	for _, name := range []string{"a.glicol", "c.glicol"} {
 		os.WriteFile(filepath.Join(folder, name), []byte("a: sin 440 >> mul 0.1\n"), 0o644)
 	}

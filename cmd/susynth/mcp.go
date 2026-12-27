@@ -118,6 +118,15 @@ func (d *songDir) run(ctx context.Context, args ...string) (string, bool) {
 func (d *songDir) runWith(ctx context.Context, in string, args ...string) (string, bool) {
 	c := exec.CommandContext(ctx, d.self, args...)
 	c.Dir = d.path
+	// called off, it is told to stop as Ctrl+C tells it, so that a render
+	// takes away what it has written; it is ended if it has not stopped
+	// when WaitDelay is over
+	c.Cancel = func() error {
+		if err := c.Process.Signal(os.Interrupt); err != nil {
+			return c.Process.Kill() // a system with no such signal
+		}
+		return nil
+	}
 	c.WaitDelay = 5 * time.Second
 	var b bytes.Buffer
 	c.Stdin = strings.NewReader(in)
