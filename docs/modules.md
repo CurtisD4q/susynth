@@ -183,7 +183,8 @@ is used by the susynth that is open until it is closed.
    `reader.wasm` under `files` as `reader`. Then `susynth modules add FOLDER` and
    `susynth modules check NAME SET`.
 
-`kit/example/knock` is a whole language in one file, and `kit/README.md` lists the kit's
+`kit/example/knock` is a whole language in one file, `kit/example/rounds` is one that also gives
+the notes of its sets, which susynth does not play yet, and `kit/README.md` lists the kit's
 packages and the abilities a reader may answer beyond reading. `kit/lang/lang.go` says what
 each field of a `Description` and a `Reading` is.
 

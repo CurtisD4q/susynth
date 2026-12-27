@@ -150,6 +150,8 @@ type Question struct {
 	// Conduct is what a question of making a set ready for an engine
 	// carries (conduct.go).
 	Conduct *Conduct `json:"conduct,omitempty"`
+	// Play is what a question of playing notes carries (ahead.go).
+	Play *Play `json:"play,omitempty"`
 }
 
 // Answer is the answer to one: Error, or what was asked for.
@@ -172,6 +174,7 @@ type Answer struct {
 	Takes       []lang.KeptTake   `json:"takes,omitempty"`
 	Drums       *lang.DrumNames   `json:"drums,omitempty"`
 	Conducted   *Conducted        `json:"conducted,omitempty"`
+	Given       *lang.Given       `json:"given,omitempty"` // until
 }
 
 // Reply is a reader's answer to the question in q, as JSON: what a
@@ -243,6 +246,9 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 		}
 		if _, ok := lang.As[lang.SetWriter](r); ok {
 			a.Can = append(a.Can, CanSets)
+		}
+		if _, ok := lang.As[lang.NotePlayer](r); ok {
+			a.Can = append(a.Can, CanPlay)
 		}
 	case ask.Ask == AskRead:
 		got := r.Read(ask.Code)
@@ -380,7 +386,9 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	case ask.Ask == AskExample && examples:
 		a.Text = exampler.Example(ask.Label, ask.Name)
 	default:
-		if !conduct(r, ask, &a) {
+		if known, err := play(r, ask, &a); err != nil {
+			return fail(err.Error())
+		} else if !known && !conduct(r, ask, &a) {
 			return fail("this reader does not answer " + fmt.Sprintf("%q", ask.Ask))
 		}
 	}
