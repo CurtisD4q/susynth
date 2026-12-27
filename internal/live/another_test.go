@@ -150,8 +150,25 @@ func TestWhatPlaysGoesOnUntilTheOtherLanguageIsReady(t *testing.T) {
 		t.Errorf("the mistake is said so: %q", last)
 	}
 	still("a set that is refused")
+	// a set of another language is rendered, and its notes are found, in it
+	if got, order, ns, err := CollectIn(taps, engine.New(), testCache, inTaps, 2); err != nil || len(ns) != 1 || len(got) < 2 || got[0].Note != 72 || strings.Join(order, " ") != "lead" {
+		t.Errorf("its notes: %v %v %v %v", got, order, ns, err)
+	}
+	loud := 0.0
+	if _, err := RenderIn(taps, engine.New(), testCache, inTaps, 1,
+		func(b []float32) error {
+			for _, x := range b {
+				loud = max(loud, math.Abs(float64(x)))
+			}
+			return nil
+		}); err != nil || loud < 0.01 {
+		t.Errorf("rendered it is heard at %g (%v)", loud, err)
+	}
 	// a run in the language there is, before the other has started
 	s.RunIn("taps", taps, inTaps, 0)
+	if !s.Waiting() || !strings.HasPrefix(s.Status(), "starting ") {
+		t.Errorf("while it starts it says %q, waiting %v", s.Status(), s.Waiting())
+	}
 	until(t, s, play, s.Run(inGlicol, 0), "ran")
 	for range 50 {
 		time.Sleep(10 * time.Millisecond)

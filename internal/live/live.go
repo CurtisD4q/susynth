@@ -19,6 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/instruments"
 	"github.com/CurtisD4q/susynth/internal/paths"
@@ -493,8 +494,15 @@ func (s *Seq) Err() error {
 	return s.bootErr
 }
 
-// Status says in a few words how far starting Glicol has got.
+// Status says in a few words how far starting Glicol has got, or the
+// language that is to take its place.
 func (s *Seq) Status() string {
+	s.mu.Lock()
+	next := s.next
+	s.mu.Unlock()
+	if next != nil {
+		return "starting " + next.in.title()
+	}
 	select {
 	case <-s.ready:
 		if err := s.Err(); err != nil {
@@ -601,7 +609,8 @@ func (s *Seq) Running() bool {
 	return s.running
 }
 
-// Waiting reports whether a run is queued until Glicol is ready.
+// Waiting reports whether a run is queued until Glicol is ready, or the
+// language it is in.
 func (s *Seq) Waiting() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1418,14 +1427,24 @@ func Render(eng *engine.Engine, cacheDir, code string, seconds float64, write fu
 	return RenderNotes(eng, cacheDir, code, seconds, write, nil)
 }
 
+// RenderIn is Render for a set in the language l.
+func RenderIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, seconds float64, write func([]float32) error) ([]Note, error) {
+	return renderNotes(NewIn(l, eng, cacheDir), code, seconds, write, nil)
+}
+
 // Collect renders code offline for seconds, with no sound kept, and
 // returns every note its chains played, in the order they started, and the
 // heard chains in the order the code has them. In a song, a chain's notes
 // in the sections that leave it out are not among them. Notes are what
 // Glicol refused, as Render gives them.
 func Collect(eng *engine.Engine, cacheDir, code string, seconds float64) ([]engine.Played, []string, []Note, error) {
+	return CollectIn(chosen.Runner(), eng, cacheDir, code, seconds)
+}
+
+// CollectIn is Collect for a set in the language l.
+func CollectIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, seconds float64) ([]engine.Played, []string, []Note, error) {
 	var played []engine.Played
-	s := New(eng, cacheDir)
+	s := NewIn(l, eng, cacheDir)
 	heard := s.in().heardIn(code)
 	notes, err := renderNotes(s, code, seconds, func([]float32) error { return nil }, func(at int64, ns []engine.ChainNote) {
 		for _, n := range ns {
