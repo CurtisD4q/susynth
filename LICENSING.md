@@ -33,7 +33,7 @@ A part's licence does not cover what came from others. These keep theirs:
 | susynth | **13 Go libraries by others and by us**, in `vendor/`, and Go itself | Apache 2.0, MIT or BSD, each as its own file says |
 | susynth's source, not its downloads | 53 sets used as tests | MIT |
 | Glicol module | the same vowel table, in `reader.wasm` | as above |
-| Glicol module | the libraries its engines are built with, in Rust, and those of its two other programs, in Go | mostly MIT and Apache 2.0. One, smartstring, is under MPL 2.0 |
+| Glicol module | the libraries its engines are built with, in Rust, and those of its two other programs, in Go; and what Rust and Go put in themselves | mostly MIT and Apache 2.0. One, smartstring, is under MPL 2.0 |
 | Glicol module | **the 53 samples**, `samples.zip` (from version 0.5.0) | CC0 1.0, each by its maker's own statement: the module's `SAMPLES.md` has a row for each. Versions 0.4.2 and older carried Glicol's own set, from the Dirt-Samples, for which nobody has stated a licence |
 | Sonic Pi module | the designs that the effects were ported from | by each effect: most are under the Eclipse Public License 2.0, as the vowel table is; the module's `THIRD-PARTY.md` has a row for each |
 | Sonic Pi module | the part of susynth that its program is built with (`kit/`), and Go itself | Apache 2.0, and BSD |
@@ -58,9 +58,10 @@ each under its own licence.
   all of it, and what the two have in common.
 - **What this page does not say:** whether the law sees two programs that work together so as one work or as two.
   That is a question for a lawyer.
-- **It is so of the effects, and not of everything in that repository.** Sonic Pi the language is being made there, under
-  GPL 3.0 too, and is not in any download yet. As it is built today it would run inside susynth, in a closed-off space
-  (a sandbox), as Glicol does, and not as a program beside it.
+- **Sonic Pi the language is to run there too. That is decided, and not built yet.** The language is being made in the
+  same repository, under GPL 3.0, and is not in any download. As it is built today it would run inside susynth, in a
+  closed-off space (a sandbox), as Glicol does. On 27 December 2026 the owner decided that it is to run in the
+  module's own helper program, beside susynth, and not inside it.
 
 ## Earlier versions
 
@@ -70,6 +71,7 @@ where.
 
 ## What is not settled
 
+- The Sonic Pi language does not run in the helper program yet, as said above.
 - For the vowel table, what is not known of where its figures first came from is in `LICENSES.md`.
 - What else is known to be missing from a repository's lists is in its file `licenses/missing.txt`. A check in each repository
   fails when something new is given out without an entry.
