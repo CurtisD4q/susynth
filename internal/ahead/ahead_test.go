@@ -1,0 +1,305 @@
+package ahead
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/CurtisD4q/susynth/kit/example/rounds"
+	"github.com/CurtisD4q/susynth/kit/lang"
+)
+
+const rate = 48000
+
+const song = `tempo 120
+
+lead:
+  play 60 for 0.5 level 0.8
+  rest 0.5
+  pick 64 67 71 on piano
+  rest 0.25
+
+kick:
+  hit bd
+  rest 1
+`
+
+func start(t *testing.T, open Open, o Options) *Player {
+	t.Helper()
+	p, err := Engine(open, o).Start(lang.Options{SampleRate: rate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { p.Close() })
+	return p.(*Player)
+}
+
+func theRounds() (lang.NotePlayer, io.Closer, error) { return rounds.New(), nil, nil }
+
+// at is when each note starts, in frames from the start, with what it is.
+func played(t *testing.T, p *Player, seconds float64, block int) []string {
+	t.Helper()
+	var out []string
+	for clock := 0; clock < int(seconds*rate); clock += block {
+		blk, err := p.Render(block)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(blk.Parts) != 0 || len(blk.Sound) != 0 {
+			t.Fatal("a language of notes gives no sound")
+		}
+		for _, n := range blk.Notes {
+			out = append(out, fmt.Sprintf("%d %s %g %s %s %g %g", clock+n.Frame, n.Part, n.Pitch, n.Voice, n.Drum, n.Length, n.Level))
+		}
+	}
+	return out
+}
+
+// The notes a language gives start on their own frames, and are the same
+// whatever the size of the blocks they are asked for in.
+func TestTheNotesStartOnTheirFrames(t *testing.T) {
+	direct := rounds.New()
+	if wrong, err := direct.Run(lang.Run{Code: song, Tempo: 120}); err != nil || len(wrong) != 0 {
+		t.Fatal(wrong, err)
+	}
+	given, err := direct.Until(8, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	for _, ev := range given.Events {
+		if ev.Kind == lang.EventNote {
+			want = append(want, fmt.Sprintf("%d %s %g %s %s %g %g", int(math.Round(ev.At*rate)), ev.Part, ev.Pitch, ev.Voice, ev.Drum, ev.Length, ev.Level))
+		}
+	}
+	if len(want) < 30 {
+		t.Fatalf("the song gives %d notes in 8 seconds", len(want))
+	}
+	for _, block := range []int{64, 480, 1024, 48000} {
+		p := start(t, theRounds, Options{Wait: 5 * time.Second})
+		p.SetTempo(120)
+		if err := p.Update(song); err != nil {
+			t.Fatal(err)
+		}
+		got := played(t, p, 8, block)
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("in blocks of %d: %d notes, want %d\n got %v\nwant %v", block, len(got), len(want), got[:min(6, len(got))], want[:6])
+		}
+		if c := p.Counts(); c != (Counts{}) {
+			t.Errorf("in blocks of %d: %+v", block, c)
+		}
+		if p.OwnTempo() != 120 && block == 64 {
+			t.Logf("the set's own tempo is said as %g", p.OwnTempo())
+		}
+	}
+}
+
+// A set with a mistake in it is refused, with the line, and what plays goes on.
+func TestASetWithAMistakeIsRefused(t *testing.T) {
+	p := start(t, theRounds, Options{Wait: 5 * time.Second})
+	if err := p.Update(song); err != nil {
+		t.Fatal(err)
+	}
+	before := len(played(t, p, 1, 480))
+	var refused *Refused
+	if err := p.Update("lead:\n  play sixty\n"); !errors.As(err, &refused) || refused.Mistakes[0].Line != 2 {
+		t.Fatalf("a mistake on line 2: %v", err)
+	}
+	if after := len(played(t, p, 1, 480)); after == 0 || before == 0 {
+		t.Errorf("%d notes in the second before, %d in the one after: what played has stopped", before, after)
+	}
+}
+
+// stub is a language that does as a test says.
+type stub struct {
+	mu    sync.Mutex
+	until func(to float64, most int) (lang.Given, error)
+	runs  []lang.Run
+}
+
+func (s *stub) Run(r lang.Run) ([]lang.Mistake, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.runs = append(s.runs, r)
+	return nil, nil
+}
+func (s *stub) Until(to float64, most int) (lang.Given, error) { return s.until(to, most) }
+func (s *stub) Came(lang.Came) error                           { return nil }
+func (s *stub) Stop(float64, string) error                     { return nil }
+
+// A language that does not answer does not hold the sound up: every block
+// is made in its time. It is started again and given its set from the
+// moment that has come, and plays on from there.
+func TestALanguageThatHangsDoesNotHoldTheSoundUp(t *testing.T) {
+	hang := make(chan struct{})
+	defer close(hang)
+	var opened atomic.Int32
+	var second *stub
+	open := func() (lang.NotePlayer, io.Closer, error) {
+		if opened.Add(1) == 1 {
+			return &stub{until: func(float64, int) (lang.Given, error) { <-hang; return lang.Given{}, nil }}, nil, nil
+		}
+		next := 0.0
+		s := &stub{}
+		s.until = func(to float64, most int) (lang.Given, error) {
+			var g lang.Given
+			s.mu.Lock()
+			from := s.runs[len(s.runs)-1].At
+			s.mu.Unlock()
+			for next = max(next, math.Ceil(from*10)/10); next < to; next += 0.1 {
+				g.Events = append(g.Events, lang.Event{At: next, Kind: lang.EventNote, Part: "a", Pitch: 60})
+			}
+			g.UpTo = to
+			return g, nil
+		}
+		second = s
+		return s, nil, nil
+	}
+	p := start(t, open, Options{Wait: 2 * time.Millisecond, Limit: 150 * time.Millisecond})
+	if err := p.Update("anything"); err != nil {
+		t.Fatal(err)
+	}
+	const block = 480 // a hundredth of a second
+	var longest time.Duration
+	notes, first := 0, -1
+	for n := 0; n < 150; n++ { // a second and a half of sound, at the speed it is heard
+		began := time.Now()
+		blk, err := p.Render(block)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if took := time.Since(began); took > longest {
+			longest = took
+		}
+		if len(blk.Notes) > 0 && first < 0 {
+			first = n
+		}
+		notes += len(blk.Notes)
+		time.Sleep(10*time.Millisecond - time.Since(began))
+	}
+	// it waits 2 ms for notes at most; the language is given 150 ms to answer. A block
+	// that took nearly that long waited for it (a busy machine is allowed 60)
+	if longest > 60*time.Millisecond {
+		t.Errorf("a block took %v: the sound waited for the language", longest)
+	}
+	t.Logf("the longest block took %v", longest)
+	c := p.Counts()
+	if c.Hung != 1 || c.Stopped || opened.Load() != 2 {
+		t.Errorf("%+v, opened %d times: want hung once, and started again", c, opened.Load())
+	}
+	if notes < 5 {
+		t.Errorf("%d notes after it was started again (the first in block %d)", notes, first)
+	}
+	if second == nil || len(second.runs) != 1 || second.runs[0].Code != "anything" || second.runs[0].At < 0.1 || second.runs[0].At > 0.6 {
+		t.Errorf("started again, it was given %+v: want its set, from the moment that had come", second)
+	}
+}
+
+// One that never answers is left stopped after three times, and that is said.
+func TestALanguageThatNeverAnswersIsStopped(t *testing.T) {
+	hang := make(chan struct{})
+	defer close(hang)
+	open := func() (lang.NotePlayer, io.Closer, error) {
+		return &stub{until: func(float64, int) (lang.Given, error) { <-hang; return lang.Given{}, nil }}, nil, nil
+	}
+	p := start(t, open, Options{Limit: 30 * time.Millisecond})
+	p.Update("anything")
+	for n := 0; n < 100 && !p.Counts().Stopped; n++ {
+		p.Render(480)
+		time.Sleep(10 * time.Millisecond)
+	}
+	c := p.Counts()
+	if !c.Stopped || c.Hung != Hangs {
+		t.Fatalf("%+v", c)
+	}
+	said := p.Said()
+	if len(said) != 1 || said[0].Kind != lang.EventMistake {
+		t.Errorf("it says %+v", said)
+	}
+	if err := p.Update("anything"); err != nil || p.Counts().Stopped { // run again, it is tried again
+		t.Errorf("run again: %v, %+v", err, p.Counts())
+	}
+}
+
+// Too many notes: a block is given no more than MostInBlock, and the rest
+// are left out and counted. A note that comes late is played at once, and
+// one that comes too late is left out.
+func TestTooManyNotesAndLateOnes(t *testing.T) {
+	gave := false
+	s := &stub{}
+	s.until = func(to float64, most int) (lang.Given, error) {
+		g := lang.Given{UpTo: to}
+		if !gave {
+			gave = true
+			for range 1000 {
+				g.Events = append(g.Events, lang.Event{At: 0.005, Kind: lang.EventNote, Part: "a", Pitch: 60})
+			}
+			g.Events = append(g.Events,
+				lang.Event{At: 0.03, Kind: lang.EventNote, Part: "late", Pitch: 61},
+				lang.Event{At: 0.2, Kind: lang.EventSaid, Text: "hello"},
+				lang.Event{At: 0.2, Kind: lang.EventTempo, Tempo: 96})
+		}
+		return g, nil
+	}
+	p := start(t, func() (lang.NotePlayer, io.Closer, error) { return s, nil, nil }, Options{Wait: time.Second})
+	p.Update("anything")
+	blk, _ := p.Render(480) // 0 to 0.01 s
+	if len(blk.Notes) != MostInBlock || p.Counts().LeftOut != 1000-MostInBlock {
+		t.Errorf("%d notes in the block, %+v", len(blk.Notes), p.Counts())
+	}
+	for range 5 { // to 0.06 s, with the note of 0.03 s held back
+		p.mu.Lock()
+		held := p.queue
+		p.queue = nil
+		p.mu.Unlock()
+		p.Render(480)
+		p.mu.Lock()
+		p.queue = held
+		p.mu.Unlock()
+	}
+	blk, _ = p.Render(480)
+	if len(blk.Notes) != 1 || blk.Notes[0].Part != "late" || blk.Notes[0].Frame != 0 || p.Counts().Late != 1 {
+		t.Errorf("a note 30 ms late: %+v, %+v", blk.Notes, p.Counts())
+	}
+	p.mu.Lock()
+	p.queue = append(p.queue, lang.Event{At: 0, Kind: lang.EventNote, Part: "too late", Pitch: 62})
+	p.mu.Unlock()
+	left := p.Counts().LeftOut
+	if blk, _ = p.Render(480); len(blk.Notes) != 0 || p.Counts().LeftOut != left+1 {
+		t.Errorf("a note 70 ms late: %+v, %+v", blk.Notes, p.Counts())
+	}
+	for range 20 {
+		p.Render(480)
+	}
+	if said := p.Said(); len(said) != 1 || said[0].Text != "hello" || p.OwnTempo() != 96 {
+		t.Errorf("said %+v, tempo %g", said, p.OwnTempo())
+	}
+}
+
+// A language that answers short is asked again from where it stopped.
+func TestALanguageThatAnswersShortIsAskedAgain(t *testing.T) {
+	next := 0
+	s := &stub{}
+	s.until = func(to float64, most int) (lang.Given, error) {
+		var g lang.Given
+		for n := 0; n < 3 && float64(next)/100 < to; n++ { // three at a time, however many are asked for
+			g.Events = append(g.Events, lang.Event{At: float64(next) / 100, Kind: lang.EventNote, Part: "a", Pitch: 60})
+			next++
+		}
+		g.UpTo = min(to, float64(next)/100)
+		return g, nil
+	}
+	p := start(t, func() (lang.NotePlayer, io.Closer, error) { return s, nil, nil }, Options{Wait: 5 * time.Second})
+	p.Update("anything")
+	if got := played(t, p, 2, 480); len(got) != 200 {
+		t.Errorf("%d notes of 200", len(got))
+	}
+	if c := p.Counts(); c != (Counts{}) {
+		t.Errorf("%+v", c)
+	}
+}
