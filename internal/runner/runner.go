@@ -135,6 +135,14 @@ type Sayer interface {
 	Said() []lang.Event
 }
 
+// Setter is a Player that is told which set the code it is given from here on
+// is of, by a number: the same for a set that is run again as it is changed,
+// and another for another file. A language that keeps things of a set from one
+// run to the next (its loops, its counts, its place) is a new copy for another.
+type Setter interface {
+	OfSet(set int)
+}
+
 // Unheard is a Player that is told when its sound is made for a file and
 // not for the ear: nothing is lost then by waiting, and one that asks
 // another for its notes waits for them.

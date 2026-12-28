@@ -16,6 +16,7 @@ import (
 type another struct {
 	in   language
 	id   int
+	set  int // OfSet's
 	code string
 }
 
@@ -33,23 +34,23 @@ func (s *Seq) RunIn(name string, l runner.Runner, code string, cursor int) int {
 
 // runNow runs code, a set in the language in: at once where that is the
 // language there is, and else when it has taken its place.
-func (s *Seq) runNow(in language, id int, code string) {
+func (s *Seq) runNow(in language, id, set int, code string) {
 	s.runs.Lock()
 	same := s.in().name == in.name // it is not changed while a run holds runs
 	if same {
-		s.runHeld(id, code)
+		s.runHeld(id, set, code)
 	}
 	s.runs.Unlock()
 	if !same {
-		s.change(in, id, code)
+		s.change(in, id, set, code)
 	}
 }
 
 // change has the language in started for the set code, beside what plays.
 // One that is being started takes this set and no other.
-func (s *Seq) change(in language, id int, code string) {
+func (s *Seq) change(in language, id, set int, code string) {
 	s.mu.Lock()
-	s.next = &another{in, id, code}
+	s.next = &another{in, id, set, code}
 	going := s.changer
 	s.changer = true
 	s.mu.Unlock()
@@ -136,7 +137,7 @@ func (s *Seq) putIn(next *another, beside *Seq) bool {
 	s.version = beside.Version()
 	s.mu.Unlock()
 	s.Eng.SetOwnSound(next.in.OwnSound())
-	s.runHeld(next.id, next.code)
+	s.runHeld(next.id, next.set, next.code)
 	s.mu.Lock()
 	stopped := s.stops != stops
 	s.mu.Unlock()

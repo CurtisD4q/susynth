@@ -17,7 +17,8 @@ var errNotHere = errors.New("it is not installed (susynth plugins lists the ones
 // that has it is of the other kind. "" is a name that fits one. fx is a
 // line that puts a sound through an effect, and effects are the names of
 // the effects that are no plug-ins (the modules'): a name near one of them,
-// or near a plug-in's, is offered.
+// or near a plug-in's, is offered. What it says has places for the words of the
+// set's language, which internal/words fills.
 func Unfit(found []plugin.Info, name string, fx bool, effects []string) string {
 	kind := plugin.Instrument
 	if fx {
@@ -35,9 +36,9 @@ func Unfit(found []plugin.Info, name string, fx bool, effects []string) string {
 	case err != nil:
 		return err.Error()
 	case fx && info.Kind != plugin.Effect:
-		return "it is an instrument: a chain plays it (// lead plays NAME); through is for effects"
+		return "it is an instrument: a {part} plays it ({//} lead plays NAME); through is for effects"
 	case !fx && info.Kind != plugin.Instrument:
-		return "it is an effect: a chain goes through it (// lead through NAME); plays is for instruments"
+		return "it is an effect: a {part} goes through it ({//} lead through NAME); plays is for instruments"
 	}
 	return ""
 }
@@ -49,7 +50,7 @@ func busHas(name string, effects []string) string {
 	first, options, _ := strings.Cut(key(name), " ")
 	for _, e := range effects {
 		if key(e) == first {
-			return strings.TrimSpace("it is no plug-in, and a bus has it without the word through: // bus NAME " + e + " " + options)
+			return strings.TrimSpace("it is no plug-in, and a bus has it without the word through: {//} bus NAME " + e + " " + options)
 		}
 	}
 	return ""

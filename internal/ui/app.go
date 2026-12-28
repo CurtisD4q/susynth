@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -125,10 +126,14 @@ type App struct {
 	noteChain   string // the note Alt+d was pressed on: its chain,
 	noteIndex   int    // and which of the chain's notes it is
 
-	lastRunText string // the code last given to Glicol
-	lastRunID   int    // and that run
-	lastRunIn   string // and the language it is in (tongue's name)
-	runsAgain   int    // times it was run again by itself since you ran it
+	lastRunText string         // the code last given to Glicol
+	lastRunID   int            // and that run
+	lastRunIn   string         // and the language it is in (tongue's name)
+	lastRunSet  int            // and which set it is of (whichSet)
+	which       int            // the set that is open (whichSet)
+	whichFile   map[string]int // the sets opened, by their files
+	whichLast   int            // the last number given
+	runsAgain   int            // times it was run again by itself since you ran it
 	eng         *engine.Engine
 	ed          *Editor
 	th          *Theme
@@ -398,6 +403,7 @@ func (a *App) loadInitial(o Options, first bool) {
 		}
 	}
 	if a.setFile != "" { // the state beside the set: nothing is asked at start-up
+		a.savedAs(a.setFile)
 		a.markSetOnDisk(text)
 		if st, err := songstate.Read(songstate.Path(a.setFile)); err == nil {
 			left := a.useState(st, opened)
@@ -1034,7 +1040,8 @@ func (a *App) give(code string, cursor int, all bool) {
 	a.runsAgain = 0
 	a.lastRunText = code
 	in := a.tongue()
-	a.lastRunIn = in.name
+	a.lastRunIn, a.lastRunSet = in.name, a.which
+	a.seq.OfSet(a.which)
 	a.lastRunID = a.seq.RunIn(in.name, in.run, a.withSound(code), cursor)
 	a.runStarted(a.lastRunID)
 	if a.seq.IsReady() && a.seq.Waiting() {
@@ -1463,6 +1470,7 @@ func (a *App) saveSet(name string) {
 	}
 	a.setName, a.dirty = chosen.SetName(p), false
 	a.setFile, a.toMake = p, ""
+	a.savedAs(p)
 	a.markSetOnDisk(a.ed.Text())
 	if own == "" { // saved with another ending, it is a set in another language
 		if err := a.speak(p); err != nil {
@@ -1559,8 +1567,36 @@ func (a *App) putSet(p, text string) {
 	a.setName, a.dirty = chosen.SetName(p), false
 	a.errs, a.marks = nil, map[int]bool{}
 	a.setFile, a.toMake = p, ""
+	a.whichSet(p)
 	a.opening++
 	a.markSetOnDisk(text)
+}
+
+// whichSet has the set in file be the one that is open: which one that is, by a
+// number, is what the sequencer is told with each run (live.Seq's OfSet). A file
+// opened again is the set it was, so that what plays of it goes on as it is
+// changed; one that has no file is another each time.
+func (a *App) whichSet(file string) {
+	if file != "" {
+		if n, ok := a.whichFile[absOf(file)]; ok {
+			a.which = n
+			return
+		}
+	}
+	a.whichLast++
+	a.which = a.whichLast
+	if file != "" {
+		a.savedAs(file)
+	}
+}
+
+// savedAs has file be that of the set that is open, and no other.
+func (a *App) savedAs(file string) {
+	if a.whichFile == nil {
+		a.whichFile = map[string]int{}
+	}
+	maps.DeleteFunc(a.whichFile, func(_ string, n int) bool { return n == a.which })
+	a.whichFile[absOf(file)] = a.which
 }
 
 func (a *App) listSets() string {

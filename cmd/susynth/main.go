@@ -785,7 +785,8 @@ func render(args []string) int {
 	if *stems {
 		trace = e.TraceLimiter()
 	}
-	rep, plugs, errs, err := renderTo(e, in, code, *out, *secs, target)
+	said := &onceEach{w: stderr} // what is said of the set is as true of its stems
+	rep, plugs, errs, err := renderSaying(said, e, in, code, *out, *secs, target, nil)
 	if err != nil || errs > 0 {
 		if err != nil {
 			fmt.Fprintln(stderr, "susynth:", err)
@@ -834,7 +835,7 @@ func render(args []string) int {
 		se := engine.New()
 		se.OnlyTrack(name)
 		replay := se.ReplayLimiter(trace)
-		if _, _, errs, err := renderTo(se, in, code, file, *secs, nil); err != nil || errs > 0 {
+		if _, _, errs, err := renderSaying(said, se, in, code, file, *secs, nil, nil); err != nil || errs > 0 {
 			if err != nil {
 				fmt.Fprintln(stderr, "susynth:", err)
 			}
@@ -901,6 +902,23 @@ func exportMIDI(args []string) int {
 	}
 	fmt.Fprintln(stdout)
 	return 0
+}
+
+// onceEach writes each line that comes to it once.
+type onceEach struct {
+	w    io.Writer
+	said map[string]bool
+}
+
+func (o *onceEach) Write(b []byte) (int, error) {
+	if o.said[string(b)] {
+		return len(b), nil
+	}
+	if o.said == nil {
+		o.said = map[string]bool{}
+	}
+	o.said[string(b)] = true
+	return o.w.Write(b)
 }
 
 // masterTarget is the loudness a render is mastered to: what -master says
@@ -1253,7 +1271,7 @@ func openPlugins(w io.Writer, e *engine.Engine, setFile string, wanted bool, sou
 		}
 	}
 	saved, _ = sound.Saved(saved) // Check has told of any that were not read
-	done, err := export.Plugins(e, saved, func(text string) { fmt.Fprintln(w, "susynth:", text) })
+	done, err := export.Plugins(e, saved, inWords, func(text string) { fmt.Fprintln(w, "susynth:", text) })
 	if err != nil {
 		fmt.Fprintln(w, inWords("susynth: plug-ins cannot run here, so {Lang}'s own sound plays:"), err)
 	}

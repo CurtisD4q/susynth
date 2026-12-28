@@ -50,6 +50,11 @@ func (t *Trial) Close() {
 // refusal (the Runner's Explain takes it as one) when the engine would
 // not take the code, or could not play it.
 func (t *Trial) Try(code string, play bool, give func(has map[string]bool, add AddSample) error) error {
+	return t.TryOf(0, code, play, give)
+}
+
+// TryOf is Try for code of a set (Setter).
+func (t *Trial) TryOf(set int, code string, play bool, give func(has map[string]bool, add AddSample) error) error {
 	if t == nil {
 		return errors.New("no engine is running")
 	}
@@ -65,6 +70,9 @@ func (t *Trial) Try(code string, play bool, give func(has map[string]bool, add A
 		if err := give(t.has, t.player.AddSample); err != nil {
 			return &Refusal{Text: err.Error()}
 		}
+	}
+	if s, ok := t.player.(Setter); ok {
+		s.OfSet(set)
 	}
 	err := t.player.Update(code)
 	if _, _, refused := t.r.Explain(code, err); err != nil && refused {

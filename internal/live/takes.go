@@ -167,6 +167,11 @@ func (s *Seq) stoodIn(samples []sample) {
 	}
 }
 
+// hereSuffix ends the name an engine has such a sample by. The person is
+// never shown it: a note that plays it has the name the set gives
+// (feed.takeNotes).
+const hereSuffix = "__here"
+
 // come are the samples code names that were not there when it was run
 // before, and are now, and the names they play under. An engine keeps the
 // sample it was given under a name, and that was silence, so each has
@@ -187,7 +192,7 @@ func (s *Seq) come(code string) (names map[string]string, came []sample) {
 		if err != nil || sm == nil || len(sm.Data) == 0 {
 			continue // still not there, or not to be read: said as any other is
 		}
-		as := use.Name + "__here"
+		as := use.Name + hereSuffix
 		names[use.Name] = as
 		rate := sm.Rate
 		if rate <= 0 {
@@ -249,11 +254,11 @@ func (s *Seq) takeRecordings() {
 		st.ver++
 		st.data = &sample{name: name + "__r" + strconv.Itoa(st.ver), left: r.Left, right: r.Right, rate: engine.SampleRate}
 	}
-	code, id, running := s.lastUserCode, s.lastRunID, s.running
+	code, id, set, running := s.lastUserCode, s.lastRunID, s.lastSet, s.running
 	s.quiet = true
 	s.mu.Unlock()
 	if running && code != "" {
-		s.run(id, code)
+		s.run(id, set, code)
 		s.note(Note{Kind: "log", Text: "recorded: the new take plays"})
 	}
 	s.mu.Lock()

@@ -87,6 +87,17 @@ func (in language) findSamplesWith(code string, extra []sample) ([]sample, []Not
 	return out, missing
 }
 
+// withFits is what is missing, with the samples to fit that are not there:
+// each is said once, where it is played.
+func withFits(missing, fits []Note) []Note {
+	for _, n := range fits {
+		if !slices.ContainsFunc(missing, func(m Note) bool { return m.absent == n.absent }) {
+			missing = append(missing, n)
+		}
+	}
+	return missing
+}
+
 // onlyAbsent reports whether all that is missing is samples that are not
 // there: a set plays without those, silent where it names them. Anything
 // else (a file that cannot be read, sounds too long together) refuses it.

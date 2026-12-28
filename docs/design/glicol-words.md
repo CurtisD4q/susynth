@@ -4,6 +4,10 @@
 
 A list only. Nothing in the program was changed to make it.
 
+**Glicol's samples are in neither susynth nor its Glicol module any more** (#290). Four places in the lists
+below spoke of them and are gone: two of `cmd/susynth/main.go` (322 and 331) and both of `cmd/susynth/nosamples.go`.
+They are left in the lists as they were found.
+
 ## What is counted
 
 Every place outside `internal/glicol*`, `glicol/`, tests and comments in the code where the program holds, in text it can show a person, one of: "chain", "seq", "node", "Glicol", `//` or `.glicol`. A place is one line of one text. Each has one of three kinds:

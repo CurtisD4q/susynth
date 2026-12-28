@@ -2,11 +2,13 @@ package synth
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -142,6 +144,7 @@ var (
 		// under: a bank with - in its name, by the name with _ for -, as
 		// glicol.org names a file dropped on it (kick-1.wav is \kick_1)
 		under map[string]string
+		dir   string // the folder they were read from
 	}
 	bankName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,30}$`)
 )
@@ -150,8 +153,78 @@ var (
 // every sub-folder is a bank, and loose .wav files become one-file banks.
 // Bad files are skipped; the first problem is returned alongside the counts.
 func LoadSamples(dir string) (banks, files int, err error) {
-	next := map[string]*Bank{}
-	var firstErr error
+	next, files, firstErr := readBanks(dir, nil)
+	under := map[string]string{}
+	for n := range next {
+		if u := strings.ReplaceAll(n, "-", "_"); u != n && next[u] == nil {
+			under[u] = n
+		}
+	}
+	reg.Lock()
+	// the banks that are no folder's (an instrument's, the voice's, a tone's,
+	// a recording's slices: their names begin with @) are still played by
+	// what was given them, and would be silent without
+	banks = len(next)
+	for n, b := range reg.banks {
+		if strings.HasPrefix(n, "@") && !strings.HasPrefix(n, "@sp.") && next[n] == nil {
+			next[n] = b
+		}
+	}
+	reg.banks, reg.under, reg.dir = next, under, dir
+	reg.Unlock()
+	builtin.Lock()
+	builtin.loaded = nil
+	builtin.Unlock()
+	return banks, files, firstErr
+}
+
+// LookAgain looks in the folder LoadSamples read for a sample that was not
+// there then, by the name a set gives it (\kick, or \kicks_2 for the third of a
+// bank), and has it from then on. The rest of the folder is not read again.
+func LookAgain(name string) {
+	reg.RLock()
+	dir := reg.dir
+	reg.RUnlock()
+	if dir == "" {
+		return
+	}
+	name = strings.ReplaceAll(strings.ToLower(name), "-", "_")
+	bank := name
+	if i := strings.LastIndexByte(name, '_'); i > 0 {
+		if n, err := strconv.Atoi(name[i+1:]); err == nil && n >= 0 {
+			bank = name[:i]
+		}
+	}
+	found, _, _ := readBanks(dir, func(b string) bool {
+		b = strings.ReplaceAll(b, "-", "_")
+		return b == name || b == bank
+	})
+	if len(found) == 0 {
+		return
+	}
+	reg.Lock()
+	defer reg.Unlock()
+	if reg.dir != dir { // another folder was read meanwhile
+		return
+	}
+	// the maps are not changed but made anew: they are read as a set plays
+	banks, under := maps.Clone(reg.banks), maps.Clone(reg.under)
+	for n, b := range found {
+		if old := banks[n]; old != nil && len(old.Samples) >= len(b.Samples) {
+			continue // nothing came to it, and what is read of it is kept
+		}
+		banks[n] = b
+		if u := strings.ReplaceAll(n, "-", "_"); u != n && banks[u] == nil {
+			under[u] = n
+		}
+	}
+	reg.banks, reg.under = banks, under
+}
+
+// readBanks reads the banks of a folder that want asks for by name (nil: all
+// of them): from each file its header alone.
+func readBanks(dir string, want func(bank string) bool) (next map[string]*Bank, files int, firstErr error) {
+	next = map[string]*Bank{}
 	note := func(e error) {
 		if firstErr == nil {
 			firstErr = e
@@ -193,6 +266,7 @@ func LoadSamples(dir string) (banks, files int, err error) {
 		name := glicolFileName(e.Name())
 		full := filepath.Join(dir, e.Name())
 		switch {
+		case want != nil && !want(BankOf(e.Name())):
 		case e.IsDir():
 			if !bankName.MatchString(name) {
 				note(fmt.Errorf("folder %q: bank names use a-z 0-9 _ - only", e.Name()))
@@ -214,28 +288,7 @@ func LoadSamples(dir string) (banks, files int, err error) {
 			}
 		}
 	}
-	under := map[string]string{}
-	for n := range next {
-		if u := strings.ReplaceAll(n, "-", "_"); u != n && next[u] == nil {
-			under[u] = n
-		}
-	}
-	reg.Lock()
-	// the banks that are no folder's (an instrument's, the voice's, a tone's,
-	// a recording's slices: their names begin with @) are still played by
-	// what was given them, and would be silent without
-	banks = len(next)
-	for n, b := range reg.banks {
-		if strings.HasPrefix(n, "@") && !strings.HasPrefix(n, "@sp.") && next[n] == nil {
-			next[n] = b
-		}
-	}
-	reg.banks, reg.under = next, under
-	reg.Unlock()
-	builtin.Lock()
-	builtin.loaded = nil
-	builtin.Unlock()
-	return banks, files, firstErr
+	return next, files, firstErr
 }
 
 // Banks lists loaded sample banks, sorted by name.

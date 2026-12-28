@@ -34,7 +34,7 @@ A part's licence does not cover what came from others. These keep theirs:
 | susynth's source, not its downloads | 53 sets used as tests | MIT |
 | Glicol module | the same vowel table, in `reader.wasm` | as above |
 | Glicol module | the libraries its engines are built with, in Rust, and those of its two other programs, in Go; and what Rust and Go put in themselves | mostly MIT and Apache 2.0. One, smartstring, is under MPL 2.0 |
-| Glicol module | **samples**: none, from version 0.6.0 | Versions 0.4.2 and older carried Glicol's own set, from the Dirt-Samples, for which nobody has stated a licence. The sounds in the module's folder `addons/` are not in its download; the page there has each one's maker and licence |
+| Glicol module | **samples**: none, from version 0.6.0 | Version 0.5.0 carried 53 others by the same names, each under CC0: its [SAMPLES.md](https://github.com/CurtisD4q/susynth-glicol-module/blob/v0.5.0/SAMPLES.md) has each one's maker and source. Versions 0.4.2 and older carried Glicol's own set, from the Dirt-Samples, for which nobody has stated a licence. The sounds in the module's folder `addons/` are not in its download; the page there has each one's maker and licence |
 | Sonic Pi module | the designs that the effects were ported from | by each effect: most are under the Eclipse Public License 2.0, as the vowel table is; the module's `THIRD-PARTY.md` has a row for each |
 | Sonic Pi module | the part of susynth that its program is built with (`kit/`), and Go itself; with the language, wazero too, which is the sandbox a set runs in | Apache 2.0, and BSD |
 

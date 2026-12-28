@@ -347,10 +347,14 @@ func TestASampleThatComesLaterIsHeard(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "late_one.wav"), toneWAV(), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	synth.LoadSamples(dir)
 	s.Run(code, 2)
 	play(s, 1)
 	if l := levels(s)["b"]; l < 0.01 {
 		t.Errorf("the sample is there now, and the chain is at %v:\n%s", l, kinds(s.Notes()))
+	}
+	for _, tr := range s.Eng.Snapshot().Tracks { // and it is called what the set calls it
+		if strings.TrimPrefix(tr.Src, "@sp.") != "late_one" {
+			t.Errorf("track %s says it plays %q", tr.Name, tr.Src)
+		}
 	}
 }

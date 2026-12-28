@@ -86,6 +86,8 @@ type feed struct {
 	nextRun   int
 	nextAt    int64 // the frame of Glicol's clock the next code is taken in on
 	codeRun   int   // the run of the code left for the next block
+	codeSet   int   // and the set it is of
+	set       int   // the set that code left from here on is of (ofSet)
 	// The steps of code are made before the thread that renders needs
 	// them (a language in a module cannot be asked there): with the code
 	// when it is left for the next block, at the tempo the feed has then
@@ -373,6 +375,13 @@ func (f *feed) setWaitBar(wait bool) {
 	f.mu.Unlock()
 }
 
+// ofSet says which set the code that is left from here on is of (runner.Setter).
+func (f *feed) ofSet(set int) {
+	f.mu.Lock()
+	f.set = set
+	f.mu.Unlock()
+}
+
 // setCodeRenaming is setCode for code that renames chains that play now
 // (a set being mixed out): until it is taken in, from's sound is to's.
 // run is the run the code came from, for lighting it as it plays.
@@ -384,7 +393,7 @@ func (f *feed) setCodeRenaming(code runner.Prepared, parts []string, samples []s
 	f.mu.Unlock()
 	steps := stepsBack(code.Steps(bpm), back) // made here, for the thread that renders to take
 	f.mu.Lock()
-	f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = code, parts, samples, rename, run, back
+	f.code, f.parts, f.samples, f.rename, f.codeRun, f.codeSet, f.back = code, parts, samples, rename, run, f.set, back
 	f.codeSteps, f.codeStepsBPM = steps, bpm
 	f.mu.Unlock()
 	f.resteps(true) // the tempo may have changed meanwhile
@@ -483,6 +492,7 @@ type restart struct {
 	run     int
 	back    runner.Places
 	steps   map[string]lang.Steps // the code's steps at bpm, made by restartOn
+	set     int                   // the set the code is of, from ofSet
 }
 
 // restartOn has Glicol begin afresh on sample r.at, to the frame: what it
@@ -496,6 +506,9 @@ func (f *feed) restartOn(r *restart) {
 		r.steps = stepsBack(r.code.Steps(r.bpm*4/r.bar), r.back)
 	}
 	f.mu.Lock()
+	if r != nil {
+		r.set = f.set
+	}
 	f.again = r
 	f.mu.Unlock()
 }
@@ -643,7 +656,7 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 		}
 		old = len(f.notes)
 		f.clear, f.bpm, f.bar, f.barOnce = true, r.bpm*4/r.bar, r.bar, false
-		f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = r.code, r.parts, r.samples, nil, r.run, r.back
+		f.code, f.parts, f.samples, f.rename, f.codeRun, f.codeSet, f.back = r.code, r.parts, r.samples, nil, r.run, r.set, r.back
 		f.codeSteps, f.codeStepsBPM = r.steps, f.bpm
 	}
 	err := f.prepare()
@@ -714,7 +727,7 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 func (f *feed) takeNotes(played []lang.Note, lead int) {
 	for _, nt := range played {
 		cn := engine.ChainNote{Chain: f.heardAs(nt.Part), Frame: lead + nt.Frame, Note: nt.Pitch, Voice: nt.Voice, Length: nt.Length}
-		cn.Drum, cn.Shown, cn.Level = nt.Drum, nt.Shown, nt.Level
+		cn.Drum, cn.Shown, cn.Level = strings.TrimSuffix(nt.Drum, hereSuffix), strings.TrimSuffix(nt.Shown, hereSuffix), nt.Level
 		f.light(&cn, nt.Part, f.clock+int64(nt.Frame))
 		f.notes = append(f.notes, cn)
 	}
@@ -943,6 +956,7 @@ func (f *feed) prepare() error {
 			}
 			return nil
 		}
+		f.vm.OfSet(f.codeSet)
 		// The trial Glicol has already taken this code, so a refusal here
 		// is not expected; if there is one, what plays carries on.
 		if err := f.vm.UpdateParts(f.parts, add); err != nil {

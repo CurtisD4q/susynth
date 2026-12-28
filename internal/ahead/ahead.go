@@ -18,6 +18,11 @@
 //     than Options.Wait. Past Options.Limit it is taken for hung: it is
 //     started again and given its set from the moment that has come, and
 //     after Hangs of those in a row it is left stopped, and that is said.
+//   - A language that answers, and is behind: a set asks for more than it
+//     can work out in the time there is. That is said, past Slow. A set
+//     that is run then is not to wait until the language has worked
+//     through all that the one before still has to come: past Behind it is
+//     given to the language started again, and plays from its moment.
 //
 // Each is counted (Counts), for the program to say.
 package ahead
@@ -48,6 +53,11 @@ const (
 	// did not, before that is forgotten. A set that sleeps and then takes
 	// too long answers in between each time.
 	Settled = 30 * time.Second
+	// Behind is how far behind the moment that has come a language may be
+	// and still go on with a set that is run again, its loops where they are.
+	Behind = 0.5 // seconds
+	// Slow is how far behind it may be before the person is told.
+	Slow = 2.0 // seconds
 )
 
 // Options are how a language is asked.
@@ -174,6 +184,11 @@ type Player struct {
 	need     float64       // the end of the block that is being made, or was last
 	code     string        // the set that plays ("": none yet)
 	next     *string       // a set to run beside the sound's thread (nil: none)
+	set      int           // which set the code given from here on is of (OfSet),
+	codeSet  int           // the code that plays,
+	nextSet  int           // the one that waits to be run,
+	holds    int           // and what np holds,
+	holding  bool          // where it holds one
 	parts    []string      // the parts of the set that plays, each given a track
 	silence  []float32     // their sound
 	sets     int           // how many sets it has taken
@@ -187,6 +202,7 @@ type Player struct {
 	counts   Counts
 	hung     int       // times it did not answer, not yet forgotten
 	hungAt   time.Time // when it last did not answer
+	slowSaid bool      // that it is behind with the set that plays has been said
 	closed   bool
 	wake     chan struct{}
 	done     chan struct{}
@@ -195,16 +211,100 @@ type Player struct {
 
 // reopen starts the language afresh. call is held, or nothing else runs yet.
 func (p *Player) reopen() error {
+	p.put(nil, nil) // first, as it may be busy yet with what it did not answer
+	np, c, err := p.open()
+	if err == nil {
+		p.put(np, c)
+	}
+	return err
+}
+
+// put has np be what is asked, in place of what was, which is let go. call is
+// held, or nothing else runs yet.
+func (p *Player) put(np lang.NotePlayer, c io.Closer) {
 	if p.close != nil {
 		p.close.Close()
 	}
-	np, c, err := p.open()
-	if err != nil {
-		p.np, p.close = nil, nil
-		return err
-	}
 	p.np, p.close = np, c
-	return nil
+	p.mu.Lock()
+	p.holding = false
+	p.mu.Unlock()
+}
+
+// OfSet says which set the code given from here on is of (runner.Setter). The
+// same set run again goes on where it is, by the language's own rule for one
+// that is changed. Another has a copy of the language to itself, and what the
+// one before defined, kept and counted goes with the copy it was in.
+func (p *Player) OfSet(set int) {
+	p.mu.Lock()
+	p.set = set
+	p.mu.Unlock()
+}
+
+// another says whether the copy of the language there is holds another set.
+func (p *Player) another(set int) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.holding && p.holds != set
+}
+
+// lead is how long before a set begins a new copy of the language is given it,
+// where another plays: its first notes are then there in time.
+const lead = 0.1 // seconds
+
+// run has code, of a set, be what plays from the moment that has come: at. It is
+// given to the copy of the language that there is, or, where that holds another
+// set or is too far behind to go on from, to a new one, which takes its place once it has taken the code. An error,
+// or a mistake that is no warning, leaves the copy that there is. call is held.
+func (p *Player) run(code string, set int) (wrong []lang.Mistake, at float64, err error) {
+	if p.np == nil {
+		if err := p.reopen(); err != nil {
+			return nil, 0, err
+		}
+	}
+	p.mu.Lock()
+	behind := 0.0
+	if p.holding && p.code != "" && p.unheard == 0 {
+		behind = p.now() - p.upTo
+	}
+	p.mu.Unlock()
+	another := p.another(set) || behind > Behind
+	np, c := p.np, p.close
+	if another {
+		if np, c, err = p.open(); err != nil {
+			return nil, 0, err
+		}
+	}
+	p.mu.Lock()
+	at = p.now()
+	tempo := p.tempo
+	if another && p.code != "" { // after what has been given of the one before
+		at = max(at+lead, p.upTo)
+	}
+	p.mu.Unlock()
+	wrong, err = within(p.o.Limit, func() ([]lang.Mistake, error) {
+		return np.Run(lang.Run{Code: code, At: at, Tempo: tempo})
+	})
+	taken := err == nil && !slices.ContainsFunc(wrong, func(m lang.Mistake) bool { return !m.Warning })
+	switch {
+	case another && taken:
+		p.put(np, c)
+	case another && c != nil:
+		c.Close()
+	}
+	if taken {
+		p.mu.Lock()
+		p.holds, p.holding = set, true
+		if another {
+			p.upTo = max(p.upTo, at)
+		}
+		if behind > Behind && len(p.said) < saidKept {
+			p.said = append(p.said, lang.Event{At: at, Kind: lang.EventMistake,
+				Text: fmt.Sprintf("the language was %.0f seconds behind with the set before this one, and is started again: this one begins anew", math.Ceil(behind))})
+		}
+		p.mu.Unlock()
+	}
+	return wrong, at, err
 }
 
 // within is what f gives, or ErrHung if it takes longer than the limit.
@@ -244,9 +344,9 @@ func (p *Player) now() float64 { return float64(p.clock) / p.rate }
 // all, that is said (Said), and what played plays on.
 func (p *Player) Update(code string) error {
 	p.mu.Lock()
-	at, tempo := p.now(), p.tempo
+	set := p.set
 	if p.e != nil && p.e.wasTaken(code) {
-		p.next = &code
+		p.next, p.nextSet = &code, set
 		p.hung, p.stopped, p.counts.Stopped = 0, false, false
 		p.mu.Unlock()
 		p.nudge()
@@ -256,17 +356,11 @@ func (p *Player) Update(code string) error {
 	p.call.Lock()
 	defer p.call.Unlock()
 	p.fresh()
-	if p.np == nil {
-		if err := p.reopen(); err != nil {
-			return err
-		}
-	}
-	np := p.np
-	wrong, err := within(p.o.Limit, func() ([]lang.Mistake, error) {
-		return np.Run(lang.Run{Code: code, At: at, Tempo: tempo})
-	})
+	wrong, at, err := p.run(code, set)
 	if errors.Is(err, ErrHung) {
-		p.reopen() // it holds the old set no more: the next Update, or the asking, gives it one
+		if !p.another(set) {
+			p.reopen() // it holds the old set no more: the next Update, or the asking, gives it one
+		}
 		p.mu.Lock()
 		p.counts.Hung++
 		p.mu.Unlock()
@@ -282,7 +376,7 @@ func (p *Player) Update(code string) error {
 		p.e.taken(code)
 	}
 	p.warned(at, wrong)
-	p.took(code)
+	p.took(code, set)
 	p.nudge()
 	return nil
 }
@@ -303,15 +397,16 @@ func (p *Player) warned(at float64, wrong []lang.Mistake) {
 	}
 }
 
-// took has code be the set that plays.
-func (p *Player) took(code string) {
+// took has code, of a set, be what plays.
+func (p *Player) took(code string, set int) {
 	var parts []string
 	if p.o.Parts != nil && code != "" {
 		parts = p.o.Parts(code)
 	}
 	p.mu.Lock()
-	p.code, p.parts, p.hung, p.stopped, p.counts.Stopped = code, parts, 0, false, false
+	p.code, p.codeSet, p.parts, p.hung, p.stopped, p.counts.Stopped = code, set, parts, 0, false, false
 	p.sets++
+	p.slowSaid = false
 	p.mu.Unlock()
 }
 
@@ -366,7 +461,7 @@ func (p *Player) Restart() error {
 // runNext runs the set that waits to be run, if one does. call is held.
 func (p *Player) runNext() {
 	p.mu.Lock()
-	next, at, tempo := p.next, p.now(), p.tempo
+	next, set := p.next, p.nextSet
 	p.next = nil
 	p.mu.Unlock()
 	if next == nil {
@@ -375,12 +470,9 @@ func (p *Player) runNext() {
 	if p.np == nil && p.reopen() != nil {
 		return
 	}
-	np := p.np
-	wrong, err := within(p.o.Limit, func() ([]lang.Mistake, error) {
-		return np.Run(lang.Run{Code: *next, At: at, Tempo: tempo})
-	})
+	wrong, at, err := p.run(*next, set)
 	if err != nil { // it holds a set no more: started again, it is given this one
-		p.took(*next)
+		p.took(*next, set)
 		p.failed(err)
 		return
 	}
@@ -391,7 +483,7 @@ func (p *Player) runNext() {
 		return
 	}
 	p.warned(at, wrong)
-	p.took(*next)
+	p.took(*next, set)
 }
 
 func (p *Player) SetTempo(bpm float64) error {
@@ -471,6 +563,11 @@ func (p *Player) askOnce() (more bool) {
 	}
 	short := given.UpTo < want
 	p.upTo = max(p.upTo, min(given.UpTo, want))
+	if p.now()-p.upTo > Slow && p.unheard == 0 && !p.slowSaid && len(p.said) < saidKept {
+		p.slowSaid = true
+		p.said = append(p.said, lang.Event{At: p.now(), Kind: lang.EventMistake,
+			Text: "the language cannot keep up with this set, so its notes come too late to be heard: it asks for more than there is time to work out. Have its loops do less, and run it again"})
+	}
 	p.came.Broadcast()
 	return short && given.UpTo > 0 && len(given.Events) > 0
 }
@@ -506,6 +603,7 @@ func (p *Player) failed(why error) {
 		return np.Run(lang.Run{Code: code, At: at, Tempo: tempo})
 	})
 	p.mu.Lock()
+	p.holds, p.holding = p.codeSet, true
 	p.upTo = max(p.upTo, at) // what it had given before is played; it goes on from here
 	p.mu.Unlock()
 }

@@ -82,8 +82,9 @@ it is not kept here.
 
 Glicol's samples, the ones glicol.org loads, were here with no licence stated for the
 sounds (they come from the Dirt-Samples, whose repository gives none). They went to the
-Glicol module, and have left that too: from its version 0.6.0 it has no samples. None of them is
-in this repository, or in a copy of susynth built from it. The samples susynth's tests play are
+Glicol module, and have left that too: its version 0.5.0 had 53 others in their place, by the
+same names and under CC0 (its `SAMPLES.md` lists them), and from 0.6.0 it has no samples. None of
+them is in this repository, or in a copy of susynth built from it. The samples susynth's tests play are
 made by sums as the tests run (`internal/testsamples`).
 
 Three things of the effects' stay, as the program's own. `internal/synth/routing.go` records the
@@ -187,7 +188,7 @@ its own and under a licence of its own:
 | --- | --- | --- | --- |
 | The program, our own code | the whole of it, under MIT | susynth | Apache-2.0 |
 | Glicol: the language and its engine | inside the program | the Glicol module | MIT, as Glicol is |
-| Glicol's samples | inside the program | in no part of it: the Glicol module had them up to its version 0.4.2 | not stated by those who made them |
+| Glicol's samples | inside the program | in no part of it: the Glicol module had them up to its version 0.4.2, and in 0.5.0 others by the same names | not stated by those who made them; those of 0.5.0 are under CC0 |
 | The effects, nearly all ported from Sonic Pi's | inside the program | the Sonic Pi module, which runs beside susynth as a program of its own | GPL-3.0 as a whole; that module's `THIRD-PARTY.md` has what each came from, and under which licence |
 | The table of sung vowels' formants, copied from Sonic Pi | inside the program | still in susynth, and in the Glicol module's reader | EPL 2.0, or GPL 2.0 or later with the Classpath Exception |
 

@@ -947,7 +947,8 @@ fill: seq _ _ _ 60 >> sp \tr808_bd_3 >> mul 0.4
   their own.
 * **A sample that is not there is silent.** The rest of the set plays, the log says which
   samples there are none of, each with its line, and nothing else plays in the place of one.
-  `check` counts it as a mistake. Put a file of that name in the samples folder and the set plays it.
+  `check` counts it as a mistake. Put a file of that name in the samples folder and run the set
+  again: it is heard.
 * **Your own:** put `.wav` or `.flac` files in the samples folder (shown on Settings; by
   default `~/.local/share/susynth/samples`). A folder `kit/` becomes `\kit` (its first
   file), `\kit_1`, `\kit_2`, … for the others. A file is named as glicol.org names one dropped

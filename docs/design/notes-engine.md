@@ -182,9 +182,10 @@ costs about 125 MB more (as built, about 30 MB as it is opened).
 ## What makes the sound
 
 **Sonic Pi's synths and samples are the module's.** They exist, as Go, in susynth-sonicpi's
-`internal/synth`: 66 synths that play a pitch, besides the drums, and 206 samples (34 MB). The
+`internal/synth`: 66 synths that play a pitch, besides the drums, and 206 samples (34 MB). (41 of the
+synths and 195 of the samples turned out to have a clear licence, and only those go in.) The
 package imports nothing else of that program, and builds alone. It moves into the module's
-helper. The samples go in `samples.zip`, as Glicol's do, inside the 64 MiB limit.
+helper. The samples go in `samples.zip`, inside the 64 MiB limit.
 
 **Effects are the 40 the module has.** `with_fx` in the code and `# lead through reverb` in a
 comment would use the same code in the same helper. Two things are missing there today:
@@ -275,7 +276,7 @@ Facts, as the files say them. None of this is advice.
 | CRuby | Ruby's licence or 2-clause BSD; parts with notices of their own | A, B, C: in the module's file |
 | ruby.wasm | MIT, with a `NOTICE` for LibYAML, zlib, wasi-libc, OpenSSL and wasi-vfs | A, B, C |
 | Binaryen, used to build the file | Apache 2.0; it is not in the file | A, B, C |
-| susynth-sonicpi's runtime and synths | Apache 2.0, as that repository says | A, B; C the runtime only |
+| susynth-sonicpi's runtime and synths | GPL-3.0, as that repository has said since 25 December 2026 (Apache 2.0 before) | A, B; C the runtime only |
 | the Sonic Pi module | GPL-3.0; its README gives the reason: its filters follow SuperCollider's, which is GPL-3.0 | A, B |
 | Sonic Pi | AGPL 3.0 or later as a whole, and its parts under licences of their own: most of the desktop app's code is under MIT. By its `LICENSE.md` as read on 25 December 2026. Which file the random tables come from was not looked up here | the random tables |
 | Sonic Pi's samples | CC0, as their README says | A, B, C |
@@ -283,8 +284,8 @@ Facts, as the files say them. None of this is advice.
 Three things follow for the owner to weigh:
 
 - The synths follow SuperCollider's formulas as the effects do, and say so in their comments
-  (`native.go`), yet susynth-sonicpi is Apache 2.0. The effects were moved to GPL-3.0 for that
-  reason. The same question is open for the synths.
+  (`native.go`). The effects were moved to GPL-3.0 for that reason, and susynth-sonicpi, with the
+  synths, is under GPL-3.0 as a whole too.
 - In A, GPL code runs only in the helper, a program of its own. (The language is under GPL-3.0 in
   the module, so this holds since the language is in the helper too.) In B it would run inside
   susynth's own process.
