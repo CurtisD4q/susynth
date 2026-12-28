@@ -16,7 +16,7 @@ const killedFor = SampleRate / 100
 
 // keepMaster keeps where the controls that s moves are. e.mu is held.
 func (e *Engine) keepMaster(s MixerSet) {
-	now := MixerSet(e.mixer.set.Controls())
+	now := e.mixer.set.Controls()
 	if e.moved == nil {
 		e.moved = MixerSet{}
 	}
