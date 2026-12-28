@@ -138,8 +138,8 @@ func TestEachSetHasACopyOfItsOwn(t *testing.T) {
 			t.Errorf("tried %v: %d copies are open", tried, s.open)
 		}
 		s.mu.Unlock()
-		if said := fmt.Sprint(p.Counts()); said != "{0 0 0 0 false}" {
-			t.Errorf("tried %v: %s", tried, said)
+		if c := p.Counts(); c != (Counts{}) {
+			t.Errorf("tried %v: %+v", tried, c)
 		}
 	}
 }

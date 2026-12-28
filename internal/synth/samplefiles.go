@@ -2,6 +2,7 @@ package synth
 
 import (
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -14,6 +15,18 @@ func BankOf(rel string) string {
 		first = strings.TrimSuffix(first, filepath.Ext(first))
 	}
 	return glicolFileName(first)
+}
+
+// SampleNames are the samples a note can name and the sampler plays: those a
+// module brings, then the banks of the samples folder. None is listed twice.
+func SampleNames() []string {
+	names := BuiltinSamples()
+	for _, b := range Banks() {
+		if !slices.Contains(names, b.Name) {
+			names = append(names, b.Name)
+		}
+	}
+	return names
 }
 
 // SampleFiles are the files behind the sample a set names (sp \name), as

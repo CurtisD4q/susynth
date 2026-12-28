@@ -44,8 +44,9 @@ func (e *Engine) noteLevels(names []string, bufs [][]float32, notes []ChainNote,
 			continue // nothing is said of this chain's notes: its sound is its own
 		}
 		// an instrument that plays the chain's notes has been told with each
-		// note; Glicol's stand-in for it is not heard
-		if cp := e.chainPlugs[name]; e.chainInstrument(name) != "" || cp.SFZ != nil {
+		// note; Glicol's stand-in for it is not heard. So have the sampler, and
+		// the voices of a language that gives notes
+		if cp := e.chainPlugs[name]; e.chainInstrument(name) != "" || cp.SFZ != nil || cp.Drums {
 			*g = noteGain{}
 			continue
 		}

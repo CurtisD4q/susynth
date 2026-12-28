@@ -21,6 +21,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
@@ -255,7 +256,7 @@ func (l *Language) beside(m modules.Module) error {
 			return nil, nil, err
 		}
 		return np, r, nil
-	}, ahead.Options{Limit: answers})
+	}, ahead.Options{Limit: answers, Samples: synth.SampleNames})
 	return nil
 }
 

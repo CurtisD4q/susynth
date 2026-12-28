@@ -3,7 +3,8 @@
 // sequencer runs one. The language is asked, beside the thread that makes
 // the sound, for the notes of the moments to come; each block is then given
 // those that start in it. The language makes no sound: what plays its notes
-// is the program's.
+// is a source of sound its module brings (Source), and the program's voices
+// and samples for the rest.
 //
 // Three things have a rule here, so that a language cannot cost the rest of
 // the sound anything:
@@ -78,6 +79,15 @@ type Options struct {
 	// for). Each is given in every block, with silence for its sound, so
 	// that it has a track: the program's own voices play its notes there.
 	Parts func(code string) []string
+	// Sound opens what makes the sound of a Player's notes (nil: nothing of
+	// the language's does, and each part has silence, for the program's
+	// voices to be heard on). Where it gives an error that is said, and the
+	// notes are silent.
+	Sound func(o lang.Options) (Source, error)
+	// Samples are the names of the samples the program can play itself (nil:
+	// none are known): a set is told of them as it is run, and a note that
+	// names one is the program's to play, whatever the source has.
+	Samples func() []string
 }
 
 // Open starts the language afresh: once for each Player, and again each
@@ -133,6 +143,12 @@ func (e *engine) Start(o lang.Options) (lang.Player, error) {
 	if err := p.reopen(); err != nil {
 		return nil, err
 	}
+	if e.o.Sound != nil {
+		if p.src, p.noSrc = e.o.Sound(o); p.noSrc != nil {
+			p.src = nil
+			p.said = append(p.said, lang.Event{Kind: lang.EventMistake, Text: "the voices are not here, and what they play is silent: " + p.noSrc.Error()})
+		}
+	}
 	go p.ask()
 	return p, nil
 }
@@ -158,6 +174,7 @@ type Counts struct {
 	LeftOut int // notes left out: too late, or too many
 	Behind  int // blocks whose notes were not there in time
 	Hung    int // times the language did not answer, and was started again
+	Silent  int // blocks the source of sound had no sound ready for
 	Stopped bool
 }
 
@@ -170,6 +187,13 @@ type Player struct {
 	o    Options
 	rate float64
 
+	src   Source // what sounds its notes (nil: nothing of the language's)
+	noSrc error  // why there is none, where there was to be one
+	// order is held as the source is given notes, or told to forget them, so
+	// that none from before come after. It is taken before mu.
+	order sync.Mutex
+	bufs  [][]float32 // the parts' sound; Render's alone
+
 	// call is held while the language is asked anything: its calls come
 	// one at a time.
 	call  sync.Mutex
@@ -179,7 +203,7 @@ type Player struct {
 	mu       sync.Mutex
 	came     *sync.Cond    // an answer came, or none will
 	clock    int64         // frames rendered
-	queue    []lang.Event  // to come, in the order they were given
+	queue    []due         // to come, in the order they were given
 	upTo     float64       // how far the queue is complete
 	need     float64       // the end of the block that is being made, or was last
 	code     string        // the set that plays ("": none yet)
@@ -190,7 +214,6 @@ type Player struct {
 	holds    int           // and what np holds,
 	holding  bool          // where it holds one
 	parts    []string      // the parts of the set that plays, each given a track
-	silence  []float32     // their sound
 	sets     int           // how many sets it has taken
 	unheard  time.Duration // how long a block waits when nobody hears it as it is made (0: it is heard)
 	broke    error         // why the set cannot go on to be made for a file
@@ -207,6 +230,13 @@ type Player struct {
 	wake     chan struct{}
 	done     chan struct{}
 	stopped  bool
+
+	// mu's too, for the source of sound
+	mine    map[string]bool // the program's own samples, as the set was last told
+	leaving []string        // parts the set had, which still sound
+	base    int64           // the frame the source's clock began at
+	era     int             // how many times it has begun again
+	quiet   int             // the blocks without the voices' sound that have been said
 }
 
 // reopen starts the language afresh. call is held, or nothing else runs yet.
@@ -282,9 +312,8 @@ func (p *Player) run(code string, set int) (wrong []lang.Mistake, at float64, er
 		at = max(at+lead, p.upTo)
 	}
 	p.mu.Unlock()
-	wrong, err = within(p.o.Limit, func() ([]lang.Mistake, error) {
-		return np.Run(lang.Run{Code: code, At: at, Tempo: tempo})
-	})
+	run := p.named(lang.Run{Code: code, At: at, Tempo: tempo})
+	wrong, err = within(p.o.Limit, func() ([]lang.Mistake, error) { return np.Run(run) })
 	taken := err == nil && !slices.ContainsFunc(wrong, func(m lang.Mistake) bool { return !m.Warning })
 	switch {
 	case another && taken:
@@ -403,11 +432,23 @@ func (p *Player) took(code string, set int) {
 	if p.o.Parts != nil && code != "" {
 		parts = p.o.Parts(code)
 	}
+	take := func() {
+		for _, part := range p.parts {
+			if p.src != nil && !slices.Contains(parts, part) && !slices.Contains(p.leaving, part) {
+				p.leaving = append(p.leaving, part) // a long note is not cut off (partsNow)
+			}
+		}
+		p.code, p.parts, p.hung, p.stopped, p.counts.Stopped = code, parts, 0, false, false
+		p.sets++
+		p.codeSet, p.slowSaid = set, false
+	}
+	if code == "" { // nothing plays now
+		p.forget(take)
+		return
+	}
 	p.mu.Lock()
-	p.code, p.codeSet, p.parts, p.hung, p.stopped, p.counts.Stopped = code, set, parts, 0, false, false
-	p.sets++
-	p.slowSaid = false
-	p.mu.Unlock()
+	defer p.mu.Unlock()
+	take()
 }
 
 // fresh starts the language afresh if Restart asked for it. call is held.
@@ -450,11 +491,11 @@ func (p *Player) Taken() int {
 // again (lang.Restarter). The language is started afresh before it is
 // next asked: that is not waited for here.
 func (p *Player) Restart() error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.code, p.next, p.parts, p.queue = "", nil, nil, nil
-	p.clock, p.upTo, p.need, p.own = 0, 0, 0, 0
-	p.hung, p.stopped, p.counts.Stopped, p.afresh, p.broke = 0, false, false, true, nil
+	p.forget(func() {
+		p.code, p.next, p.parts, p.queue = "", nil, nil, nil
+		p.clock, p.upTo, p.need, p.own = 0, 0, 0, 0
+		p.hung, p.stopped, p.counts.Stopped, p.afresh, p.broke = 0, false, false, true, nil
+	})
 	return nil
 }
 
@@ -537,7 +578,7 @@ func (p *Player) askOnce() (more bool) {
 	p.mu.Lock()
 	want = max(p.now()+p.o.Ahead, p.need)
 	idle = p.closed || p.stopped || p.code == "" || p.upTo >= want || len(p.queue) >= Kept
-	room := Kept - len(p.queue)
+	room, era := Kept-len(p.queue), p.era
 	p.mu.Unlock()
 	if idle {
 		return false
@@ -552,14 +593,23 @@ func (p *Player) askOnce() (more bool) {
 		return false
 	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
+	if p.era != era { // told to forget it all meanwhile: these are of before
+		p.mu.Unlock()
+		return true
+	}
 	if time.Since(p.hungAt) >= Settled { // a set that hangs again and again is not let begin anew for ever
 		p.hung = 0
 	}
-	p.queue = append(p.queue, given.Events...)
-	if len(p.queue) > Kept {
-		p.counts.LeftOut += len(p.queue) - Kept
-		p.queue = p.queue[:Kept]
+	var sounded []lang.Event
+	for i, ev := range given.Events {
+		if len(p.queue) >= Kept {
+			p.counts.LeftOut += len(given.Events) - i
+			break
+		}
+		d := due{Event: ev, sounded: p.sounds(ev)}
+		if p.queue = append(p.queue, d); d.sounded {
+			sounded = append(sounded, ev)
+		}
 	}
 	short := given.UpTo < want
 	p.upTo = max(p.upTo, min(given.UpTo, want))
@@ -568,7 +618,10 @@ func (p *Player) askOnce() (more bool) {
 		p.said = append(p.said, lang.Event{At: p.now(), Kind: lang.EventMistake,
 			Text: "the language cannot keep up with this set, so its notes come too late to be heard: it asks for more than there is time to work out. Have its loops do less, and run it again"})
 	}
+	upTo := p.upTo
 	p.came.Broadcast()
+	p.mu.Unlock()
+	p.give(sounded, upTo, era)
 	return short && given.UpTo > 0 && len(given.Events) > 0
 }
 
@@ -599,9 +652,8 @@ func (p *Player) failed(why error) {
 		return
 	}
 	np := p.np
-	within(p.o.Limit, func() ([]lang.Mistake, error) { // if this hangs too, the next asking finds it
-		return np.Run(lang.Run{Code: code, At: at, Tempo: tempo})
-	})
+	run := p.named(lang.Run{Code: code, At: at, Tempo: tempo})
+	within(p.o.Limit, func() ([]lang.Mistake, error) { return np.Run(run) }) // if this hangs too, the next asking finds it
 	p.mu.Lock()
 	p.holds, p.holding = p.codeSet, true
 	p.upTo = max(p.upTo, at) // what it had given before is played; it goes on from here
@@ -616,10 +668,24 @@ func leftOut(n int) string {
 	return fmt.Sprintf("%d notes were left out: they came too late, or there were too many at once", n)
 }
 
-// Render gives the notes that start in the next frames. It makes no sound.
+// Render gives the notes that start in the next frames, and the sound the
+// source has made of those that are its.
 func (p *Player) Render(frames int) (lang.Block, error) {
 	p.mu.Lock()
-	defer p.mu.Unlock()
+	from, wait := p.clock-p.base, max(p.o.Wait, p.unheard)
+	blk, err := p.notes(frames)
+	p.mu.Unlock()
+	if err == nil {
+		err = p.sound(&blk, from, frames, wait)
+	}
+	if err != nil {
+		return lang.Block{}, err
+	}
+	return blk, nil
+}
+
+// notes is the next block, but for its sound. p.mu is held.
+func (p *Player) notes(frames int) (lang.Block, error) {
 	from := p.now()
 	to := from + float64(frames)/p.rate
 	p.need = to
@@ -667,27 +733,23 @@ func (p *Player) Render(frames int) (lang.Block, error) {
 			} else {
 				frame = min(frames-1, int(math.Round((ev.At-from)*p.rate)))
 			}
-			blk.Notes = append(blk.Notes, lang.Note{Part: ev.Part, Frame: frame, Pitch: ev.Pitch, Voice: ev.Voice,
+			if ev.sounded && p.noSrc != nil && p.unheard > 0 {
+				p.broke = fmt.Errorf("the voices are not here: %w", p.noSrc)
+				return lang.Block{}, p.broke
+			}
+			blk.Notes = append(blk.Notes, lang.Note{Part: ev.Part, Sounded: ev.sounded, Frame: frame, Pitch: ev.Pitch, Voice: ev.Voice,
 				Drum: ev.Drum, Length: ev.Length, Level: ev.Level, Line: ev.Line, From: ev.From, To: ev.To})
 		case lang.EventTempo:
 			if ev.Tempo > 0 {
 				p.own = ev.Tempo
 			}
 		default: // what it said, and what went wrong
-			p.said = append(p.said, ev)
+			p.said = append(p.said, ev.Event)
 		}
 	}
 	p.queue = keep
 	p.clock += int64(frames)
-	if len(p.parts) > 0 { // a track each, for the program's voices to play their notes on
-		if cap(p.silence) < 2*frames {
-			p.silence = make([]float32, 2*frames)
-		}
-		blk.Parts = p.parts
-		for range p.parts {
-			blk.Sound = append(blk.Sound, p.silence[:2*frames])
-		}
-	}
+	blk.Parts = p.partsNow() // a track each, for the program's voices to play their notes on too
 	return blk, nil
 }
 
@@ -702,6 +764,14 @@ func (p *Player) Said() []lang.Event {
 		p.leftSaid = p.counts.LeftOut
 		said = append(said, lang.Event{At: p.now(), Kind: lang.EventMistake,
 			Text: leftOut(n)})
+	}
+	if n := p.counts.Silent - p.quiet; n >= silentSaid {
+		p.quiet = p.counts.Silent
+		said = append(said, lang.Event{At: p.now(), Kind: lang.EventMistake,
+			Text: "the voices were late, and some of their sound is missing"})
+	}
+	if p.src != nil {
+		said = append(said, p.src.Said()...)
 	}
 	return said
 }
@@ -747,8 +817,14 @@ func (p *Player) Close() error {
 	close(p.done)
 	p.call.Lock()
 	defer p.call.Unlock()
-	if p.close != nil {
-		return p.close.Close()
+	var err error
+	if p.src != nil {
+		p.order.Lock()
+		err = p.src.Close()
+		p.order.Unlock()
 	}
-	return nil
+	if p.close != nil {
+		err = errors.Join(err, p.close.Close())
+	}
+	return err
 }
