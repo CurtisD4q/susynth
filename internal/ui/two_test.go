@@ -190,3 +190,32 @@ func TestSettingsSaysWhyOSCInIsOff(t *testing.T) {
 	a.applyOutputs()
 	is("a port that is none", "off: port 70000 is not a port number")
 }
+
+// A device that is unplugged when susynth starts, and a host that is not
+// found, stay chosen in the settings for the next start.
+func TestWhatIsNotThereStaysInTheSettings(t *testing.T) {
+	a, _ := twoApps(t)
+	dir := t.TempDir()
+	out, in := filepath.Join(dir, "midi-out"), filepath.Join(dir, "midi-in")
+	set := config.Default()
+	set.MidiDev, set.MidiIn = out, in
+	set.OSC, set.OSCAddr = true, "127.0.0.1:no-such-port"
+	set.Save()
+	a.cfg, _ = config.Load()
+	a.applyOutputs()
+	if a.cfg.OSC || a.cfg.MidiDev != "" || a.cfg.MidiIn != "" || strings.Count(a.status, "your setting stays") != 3 {
+		t.Fatalf("on: %+v, says %q", a.cfg, a.status)
+	}
+	a.applyOutputs() // another setting was changed
+	a.saveConfig()
+	if got, _ := config.Load(); !got.OSC || got.MidiDev != out || got.MidiIn != in {
+		t.Errorf("forgotten: %v %q %q", got.OSC, got.MidiDev, got.MidiIn)
+	}
+	// taken off by hand, they are off
+	a.changeSetting(setOSC, -1, false)
+	a.finishPrompt("mididev", "")
+	a.finishPrompt("midiin", "")
+	if got, _ := config.Load(); got.OSC || got.MidiDev != "" || got.MidiIn != "" {
+		t.Errorf("taken off, they are on in the settings: %v %q %q", got.OSC, got.MidiDev, got.MidiIn)
+	}
+}

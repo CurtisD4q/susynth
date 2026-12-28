@@ -1096,7 +1096,9 @@ or whole steps.
     last is kept. A theme or a setting changed in one is seen in the other at its next start.
   * *Recordings* begun in the same second are two files: the second's name ends in `-2`.
   * *OSC in* and a MIDI device named by its path can be had by one at a time. The other says
-    so in its log (`Alt+l`) and goes on without; your setting stays on.
+    so in its log (`Alt+l`) and goes on without; your setting stays on. So it does where a
+    MIDI device is unplugged, or the host of OSC out is not found, when susynth starts: it is
+    used again at the next start that finds it.
 * **Export the sound.** `Alt+X` writes the song's sound to a file, from its first bar, for
   as many seconds as you say (a song of sections that ends is offered at its own length).
   The file's name says the format:
