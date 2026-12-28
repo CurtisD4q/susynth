@@ -2220,9 +2220,9 @@ is not spread left and right, and one voice sings all of a chain's notes. The te
 `##setBPM(…)#`, and each line heard only here (plug-ins, sections, buses) is named. The chain
 has to start `seq … >> sawsynth A D`, with `speed` before it or not.
 
-The `vowel` effect puts the same formants on any sound: `// pad through vowel vowel_sound 3
-voice 4` (vowel 1 to 5 for a e i o u; voice 0 to 4 for soprano, alto, counter-tenor, tenor,
-bass). Surge XT's presets have more vocal sounds: choirs (`// pad plays Surge XT preset OAH
+The `vowel` effect puts a soprano's formants on any sound: `// pad through vowel vowel_sound 3`
+(1 to 5 for a e i o u). `voice` 1 to 4 goes on by so many vowels, as in Sonic Pi, and is not
+another voice: `vowel_sound 3 voice 1` is o, and past u come an alto's. Surge XT's presets have more vocal sounds: choirs (`// pad plays Surge XT preset OAH
 Choir`), vocal leads and talking synths.
 
 ### The built-in tone

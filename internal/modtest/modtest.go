@@ -34,7 +34,7 @@ type Module struct {
 // The modules the tests are run with.
 var (
 	SonicPi = Module{
-		Repo: "https://github.com/CurtisD4q/susynth-sonicpi-module", Commit: "54187c87794138bf6e08683ac08391fb0ca71ad9",
+		Repo: "https://github.com/CurtisD4q/susynth-sonicpi-module", Commit: "21654aed1a859a09b534932ce0c2e5ae88e0502e",
 		Folder: "susynth-sonicpi-module", Has: "effects", Env: "SUSYNTH_TEST_FX_SOURCE",
 	}
 	Glicol = Module{
