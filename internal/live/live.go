@@ -945,11 +945,16 @@ func (s *Seq) runHeld(id int, code string) {
 		return
 	}
 	if len(missing) > 0 {
+		absent := onlyAbsent(missing)
 		for _, m := range missing {
-			m.RunID = id
+			if m.RunID = id; absent { // the set plays, silent where it names them
+				m.Kind, m.Warn = "log", true
+			}
 			s.note(m)
 		}
-		return
+		if !absent {
+			return
+		}
 	}
 	if err := s.try(glCode, samples, true); err != nil {
 		n := s.in().refusal(glCode, err)

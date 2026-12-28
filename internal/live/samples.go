@@ -63,7 +63,10 @@ func (in language) findSamplesWith(code string, extra []sample) ([]sample, []Not
 			continue
 		}
 		if sm == nil || len(sm.Data) == 0 {
+			// there is none: said, and silent where the set plays it, so that the
+			// rest of the set is heard (nothing plays in its place)
 			missing = append(missing, Note{Kind: "err", Line: use.Line, Text: noSample(use.Name)})
+			out = append(out, sample{name: use.Name, left: []float32{0}, rate: engine.SampleRate})
 			continue
 		}
 		rate := sm.Rate
@@ -77,10 +80,25 @@ func (in language) findSamplesWith(code string, extra []sample) ([]sample, []Not
 		}
 		out = append(out, sample{name: use.Name, left: sm.Data, right: sm.Right, rate: rate})
 	}
-	if len(missing) > 0 {
+	if len(missing) > 0 && !onlyAbsent(missing) {
 		return nil, missing
 	}
-	return out, nil
+	return out, missing
+}
+
+// noSampleCalled is how what is said of a sample that is not there begins.
+const noSampleCalled = "there is no sample called \\"
+
+// onlyAbsent reports whether all that is missing is samples that are not
+// there: a set plays without those, silent where it names them. Anything
+// else (a file that cannot be read, sounds too long together) refuses it.
+func onlyAbsent(missing []Note) bool {
+	for _, m := range missing {
+		if !strings.HasPrefix(m.Text, noSampleCalled) {
+			return false
+		}
+	}
+	return len(missing) > 0
 }
 
 // maxTogether is how many float32 values the sounds of one set may have
@@ -177,7 +195,7 @@ func (s *Seq) soundsFor(id int, code string, extra []sample) (samples []sample, 
 
 // noSample says there is no sample by that name, and what there is.
 func noSample(name string) string {
-	msg := fmt.Sprintf("there is no sample called \\%s: the Sounds page lists Glicol's samples (\\808bd, \\808sd, \\guitar…), and a bank in your samples folder is \\bank, or \\bank_2 for its third file", name)
+	msg := fmt.Sprintf(noSampleCalled+"%s: a sample is a file in your samples folder, and a bank there is \\bank, or \\bank_2 for its third file", name)
 	if sonicPiSample(name) {
 		msg += " · \\" + name + " is one of Sonic Pi's samples, which susynth does not carry: put the file in your samples folder to play it"
 	}
