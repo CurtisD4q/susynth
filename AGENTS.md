@@ -30,7 +30,9 @@ alone, a set written from a plan, a set made ready for its engine), which its mo
 Which language that is, the added Glicol module (`SUSYNTH_GLICOL=module:FOLDER` names another),
 is chosen in one place, `internal/chosen`: each `lang.go` asks there. Other languages that were
 added are on its shelf, by their files' endings (`chosen.For`): `susynth check` and the
-editor read their sets, and nothing plays them yet. What ends a set's file, what a set is called
+editor read their sets. The editor plays one that its module runs in a helper program, beside susynth
+(a module of kind `both`: `internal/langhost`, asked by `internal/modhost` as the sandbox is), and that
+gives notes (`internal/ahead`); the commands do not yet. What ends a set's file, what a set is called
 and what is kept beside it are asked of `chosen` too (`endings.go`): write no `.glicol` in code. A module answers in a sandbox
 and may take its time: never ask it on the thread that renders, nor with a lock held.
 Samples are not a language's: the program finds them (`internal/synth`), and a language only

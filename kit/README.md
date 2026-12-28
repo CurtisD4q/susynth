@@ -19,7 +19,7 @@ a module. The rest of susynth is `internal` and is not for a language to use.
 | `kit/fpu` | has the thread that makes sound treat numbers too small to matter as zero, as susynth's own does |
 | `kit/fx` | what the engine asks of an effect, and of where effects come from |
 | `kit/fxhelp` | what an effects helper is built with: a program beside susynth that makes the sound of a module's effects (`fxhelp.Serve(source, os.Stdin, os.Stdout)`) |
-| `kit/langhelp` | what a language is built with that a module runs in its helper, beside susynth and not inside it (`langhelp.Serve(open, os.Stdin, os.Stdout)`), and susynth's end of the same lines. susynth starts no such helper yet |
+| `kit/langhelp` | what a language is built with that a module runs in its helper, beside susynth and not inside it (`langhelp.Serve(open, os.Stdin, os.Stdout)`), and susynth's end of the same lines. Shutting a set in is then the helper's to do: `docs/modules.md`, *A language in a helper* |
 | `kit/audiotest` | measures sound for tests: how clean a tone is, how much it distorts or aliases, whether a change clicks, how a reverb decays, how a filter responds |
 
 `kit/example/knock` is a whole language in one file. `kit/example/rounds` is a small one that
@@ -38,8 +38,9 @@ also plays: it gives notes, ahead of time (below).
 ## What is not here yet
 
 - The engine of a language that makes its own sound, as Glicol does: nothing in the kit builds one.
-- The part of susynth that plays a language that gives notes. The kit has what it will ask
-  (`lang.NotePlayer`); susynth asks it of nothing yet.
+- Voices of a language's own. susynth's voices and samples play the notes of a language that gives
+  notes, and only of one that runs in its module's helper (`kit/langhelp`): a `reader` that gives
+  notes is read, and not played.
 
 ## A language that gives notes
 

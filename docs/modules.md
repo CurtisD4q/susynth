@@ -16,7 +16,8 @@ susynth modules add susynth-glicol-module
 
 If you came to make one, know before you start that Glicol is the one language susynth plays
 today: a module for another can be added, and its reader run with `susynth modules check`, but
-its sets are not played yet ([What is not built yet](#what-is-not-built-yet)).
+its sets are not played yet ([What is not built yet](#what-is-not-built-yet)), unless it runs in a
+helper program of the module's ([A language in a helper](#a-language-in-a-helper)).
 
 This guide was written from the code at commit `8286a06` and brought up to `1ffca1b`
 (24 December 2026), when a language module was built from this guide alone, by someone who
@@ -35,16 +36,20 @@ of music in a language, such as `song.glicol`.
 | What | Listed in `files` as | What it is | Is it run? |
 | --- | --- | --- | --- |
 | A language's reader | `reader` | a WebAssembly file that reads a set's text: its parts, its comments, its samples, what is wrong in it | yes, shut in a sandbox inside susynth |
-| An effects helper | `helper-linux-amd64`, `helper-linux-arm64`, … (one for each kind of computer) | a program that makes the sound of effects, running beside susynth | yes, as a program like any other, **not** shut in |
+| A helper | `helper-linux-amd64`, `helper-linux-arm64`, … (one for each kind of computer) | a program that runs beside susynth and makes the sound of effects, or is that and a language | yes, as a program like any other, **not** shut in |
 | A language's engine | `engine`, and `engine-0-13-5` for another version a set can ask for | a WebAssembly file that plays a set | yes, shut in, but so far only the Glicol module's: see [What is not built yet](#what-is-not-built-yet) |
 | Samples | `samples` | a zip archive of FLAC files, each named for its sample (`808bd.flac`) | no: it is only read |
 
-A module has one `kind`, which is either `language` or `effects`:
+A module has one `kind`, which is `language`, `effects` or `both`:
 
 - a **language** must have a `reader`, and must say the endings of its files (`extensions`);
-- **effects** must have at least one helper program, and may not have `extensions`.
+- **effects** must have at least one helper program, and may not have `extensions`;
+- **both** is a language and effects in one helper program. It must have at least one helper and
+  must say its `extensions`, and it has no `reader`: susynth runs nothing of such a language inside
+  itself. It is of form 2 (`"susynth": 2`), and susynth 2.0.3 and earlier refuse it as written
+  for a later susynth. A module of the other kinds goes on saying `1`, so that they take it.
 
-Either kind may list other files too. The Glicol module is a language that lists a `reader`,
+Any kind may list other files too. The Glicol module is a language that lists a `reader`,
 an `expander` (what runs a set's JavaScript), an `engine`, an `engine-0-13-5` and `samples`.
 
 ## module.json
@@ -67,14 +72,14 @@ an `expander` (what runs a set's JavaScript), an `engine`, an `engine-0-13-5` an
 
 | Field | Needed | What it holds | What susynth accepts |
 | --- | --- | --- | --- |
-| `susynth` | yes | the form `module.json` is written in | `1`. A higher number is refused as written for a later susynth; a missing one is refused |
+| `susynth` | yes | the form `module.json` is written in | `1`, or `2`, which `both` needs. A higher number is refused as written for a later susynth; a missing one is refused |
 | `name` | yes | the module's name, and the name of its folder once added | a small letter, then small letters, digits and `-`, 40 characters at most |
-| `kind` | yes | what the module is | `language` or `effects` |
+| `kind` | yes | what the module is | `language`, `effects` or `both` |
 | `version` | yes | the module's own version | a letter or digit, then letters, digits, `.`, `+` and `-`, 40 characters at most |
 | `about` | no | a line for the person, shown by `susynth modules` | one line, 200 characters at most |
 | `license` | no | the module's licence | one line, 80 characters at most |
 | `source` | no | where the module comes from | one line, 200 characters at most |
-| `extensions` | a language: yes; effects: must be absent | the endings of the language's files | 1 to 8, each a `.` then 1 to 15 small letters or digits |
+| `extensions` | a language, and both: yes; effects: must be absent | the endings of the language's files | 1 to 8, each a `.` then 1 to 15 small letters or digits |
 | `files` | yes | the module's files, by what each is for | 1 to 16 entries |
 
 Each entry of `files` has a key, which says what the file is for, and two fields:
@@ -140,7 +145,7 @@ A module whose folder in the modules folder has another name than the module doe
 as wrong, and is not used.
 
 Listing, adding and removing run nothing that is in a module. `check` does: it loads a
-language's reader into its sandbox, or starts an effects module's helper program. So `add`
+language's reader into its sandbox, or starts a module's helper program. So `add`
 and `susynth modules` say a module is well when its files are the ones `module.json` names.
 Of what is in them `add` looks at one thing: a reader must begin as a WebAssembly file
 does, so a `reader.wasm` that is a text file, or empty, is refused. A WebAssembly file that
@@ -342,7 +347,7 @@ The Sonic Pi module is the one effects module there is; its `build.sh` builds th
 - A module with no helper for this kind of computer is passed over, with a note that says
   so.
 
-**Where it runs.** A helper needs memory two programs can share, which susynth has on Unix
+**Where it runs.** An effects helper needs memory two programs can share, which susynth has on Unix
 systems (Linux, macOS, the BSDs) and not on Windows. The README says Linux only for now, and
 the one effects module there is has helpers for Linux only; this guide's author did not run
 a helper on anything but Linux.
@@ -350,6 +355,48 @@ a helper on anything but Linux.
 **A set that needs an effect that is not here is not played.** susynth says which effect was
 not found, on its line, and which module to add, for the modules it knows of (`glicol` and
 `sonicpi`).
+
+## A language in a helper
+
+A language can run in the module's helper program, beside susynth, and not in the sandbox inside
+it. It is for a language that has to be kept apart from susynth, as Sonic Pi's is, being under
+another licence. Any other is better off as a `reader`: susynth shuts that in by itself.
+
+**Write it.** The helper is one program that is started twice: with no word for its effects, and
+with the word `language` (`langhelp.Arg`) for its language, in a process of its own, so that a
+language that hangs stops no sound. For its language, `main` gives `langhelp.Serve(open,
+os.Stdin, os.Stdout)` a function that opens a copy of it (`kit/langhelp`). Each copy answers the
+questions of `kit/modwire`, as a reader does. `internal/knocktest/testdata/both` in susynth's
+source is a small one.
+
+**Shutting a set in is the helper's to do.** If a set in your language is a program, or can become
+one, run it in a sandbox: with no files, no network and nothing of what the helper was started
+with. The Sonic Pi module's `language/shut` does that, with wazero, and its tests ask for what
+must not be there. susynth cannot see whether a helper does.
+
+**How susynth runs it.**
+
+- The helper is started when a set in the language is first opened, or when `modules check` or
+  `modules add` asks. Its first line is `hello susynth-lang 1`. The module is read and checked
+  again each time it is started.
+- One copy reads for the editor, and one more is opened for each set that plays. Each is asked one
+  question at a time, on one line, and answers on one. `langhelp` sends on no answer that is not
+  one line.
+- It has a minute to open a copy, ten seconds to answer the editor, and two for a set that plays.
+  The helper is to stop a copy that takes longer. If it has said nothing a second after that,
+  susynth ends the whole helper, and starts another when it next asks.
+- A helper that writes a line that is none of `langhelp`'s, or answers what it was not asked, is
+  ended.
+- What it answers is checked as a reader's answers are, and so are the notes it gives: their order
+  and times, their numbers, and that every name is plain.
+- A text that a copy stopped on is not asked about again, and after six stops in ten minutes the
+  language is left for a while, as a reader is. A set that plays is given to a new copy from the
+  moment that has come, and is left stopped after three times in a row.
+- What is compiled for it may be kept in a folder susynth names as it opens a copy, which goes
+  when the module does.
+
+**Its sets are played by the editor**, with susynth's own voices and samples. The commands that
+play do not yet.
 
 ## Samples
 
@@ -373,14 +420,14 @@ The files are read and decoded as sound; nothing in an archive is run.
 
 | | A reader | A helper program | Samples |
 | --- | --- | --- | --- |
-| Is it run? | yes, inside susynth | yes, as its own program | no |
-| Shut in? | **yes**: no files, no network, no arguments, no environment; bounded memory and time | **no**: it runs with the rights of whoever runs susynth, and can do what that person can | nothing to shut in: they are read |
+| Is it run? | yes, inside susynth | yes, as its own program, for its effects and for its language | no |
+| Shut in? | **yes**: no files, no network, no arguments, no environment; bounded memory and time | **no**: it runs with the rights of whoever runs susynth, and can do what that person can. Whether it shuts in the sets of its language is its own doing | nothing to shut in: they are read |
 | Is its file checked? | against its `sha256` where one is given, as it is added and each time it is loaded | against its `sha256`, which it must give, as it is added and each time it is started | against its `sha256` where one is given |
-| Is what it gives checked? | yes: line numbers and words | the sound is taken as it comes | names and sizes |
+| Is what it gives checked? | yes: line numbers and words | the sound is taken as it comes; what its language says is checked as a reader's answers are | names and sizes |
 
 Three things follow for whoever adds a module:
 
-- **Add an effects module only if you trust it.** `add` says so when a module holds a
+- **Add a module that has a helper only if you trust it.** `add` says so when a module holds a
   program: it "will run as it is, with your rights on this computer".
 - **A SHA-256 in `module.json` shows that a file is the one the module names. It does not
   show that the module is safe,** or who made it: whoever writes the files writes the
@@ -393,7 +440,7 @@ Three things follow for whoever adds a module:
 With Glicol taken out of the program:
 
 - **Only the editor plays a set in another language than Glicol**, where the module has an engine
-  that answers what Glicol's does. The commands that play (`render`, `soak`, `hear` and the
+  that answers what Glicol's does, or is a language in a helper that gives notes. The commands that play (`render`, `soak`, `hear` and the
   rest) ask the module named `glicol`. `susynth check SET` and `modules check NAME SET` read a set
   with its own language's reader.
 - **The engine of a new language.** `module.json` may list an `engine` file, and `add` checks
@@ -405,7 +452,9 @@ With Glicol taken out of the program:
 - **A reader that is not written in Go** has no guide. What susynth asks is three exported
   functions and JSON (`kit/modwire`), so another language could answer it, and nobody has
   tried.
-- **Helpers on Windows.** There is no shared memory for them there.
+- **Effects helpers on Windows.** There is no shared memory for them there. A language in a helper
+  needs none, and was not tried there.
+- **The voices of a language in a helper.** Its notes are played by susynth's own.
 - **Fetching.** susynth downloads no module; a person downloads one and adds it from where
   it is.
 - **Signatures, and a list of modules to choose from.** There are none. susynth knows two
@@ -426,7 +475,10 @@ With Glicol taken out of the program:
 | how a reader is loaded, shut in and asked | `internal/modhost/host.go`, `kit/modwire` |
 | writing a reader | `kit/README.md`, `kit/modguest`, `kit/example/knock` |
 | how a helper is started and waited for | `internal/fxhost/fxhost.go`, `internal/fxhost/modules.go` |
-| writing a helper; the lines it talks in | `kit/fxhelp/fxhelp.go`, `kit/beside` |
+| writing an effects helper; the lines it talks in | `kit/fxhelp/fxhelp.go`, `kit/beside` |
+| writing a language for a helper; the lines it talks in | `kit/langhelp/langhelp.go` |
+| how a language's helper is started, ended and asked | `internal/langhost/langhost.go`, `internal/modhost/beside.go` |
+| what is checked of the notes a module gives | `internal/modhost/notes.go` |
 | a set that needs an effect that is not here | `internal/live/missing.go` |
 | samples | `internal/modsamples/modsamples.go` |
 | a module's engine | `internal/modengine/modengine.go` |

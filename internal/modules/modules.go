@@ -1,8 +1,9 @@
 // Package modules keeps what a person has added to susynth: each module a
 // folder in the modules folder, holding a file that says what it is
 // (module.json) and the files that file names. A language is a module:
-// its code is a WASM file, run inside susynth, so that one is added or
-// taken away without building susynth again.
+// its code is a WASM file, run inside susynth, or a program of its own that
+// runs beside it, so that one is added or taken away without building
+// susynth again.
 //
 // The package reads, checks, adds and removes modules. It runs none: a
 // module's files are data here, and nothing in one is run by being
