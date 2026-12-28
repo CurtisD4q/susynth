@@ -102,8 +102,16 @@ is kept, and its last line shown where the helper does not start.
 | `part`, `line`, `from`, `to` | which part, and where in the set. For `wrong` |
 | `id`, `into` | the note's number, if it may be changed, and that of the effect it plays into: below |
 
-A field that the helper does not know, it leaves alone, and so it does a `kind`. **None of this is a
-set's text**: it is names and numbers.
+**An event crosses as it is, and there is more to come.** Each entry of `notes` is one `lang.Event` of the
+language's with its `slot`, whole and in the order the language gave them. A later susynth may
+send other kinds than those here, and other fields. So:
+
+- **A kind that the helper does not know, it passes over,** and plays the rest. It does not refuse the line, say
+  `wrong`, or count it in `late`. Look at `kind` before anything else of an entry.
+- **A field that it does not know, it leaves alone,** in an entry, beside `up_to`, and beside `at`.
+- Neither makes a new version of the protocol: the first line stays `hello susynth-voices 1`. A new *line* would.
+
+**None of this is a set's text**: it is names and numbers.
 
 ### Effects in the code, and what changes
 

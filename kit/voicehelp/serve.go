@@ -304,7 +304,7 @@ func (p *served) take(g Given) {
 			p.notes = append(p.notes, waiting{Note: n})
 			continue
 		default:
-			continue
+			continue // a kind that is not known here is passed over (Note)
 		}
 		if n.Slot < 0 || n.Slot >= Slots {
 			continue
