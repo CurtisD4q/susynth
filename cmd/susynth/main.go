@@ -193,6 +193,9 @@ flags (render):
   -fetch       let the set fetch the samples it asks for from the web (addSampleFiles);
                without it, only from the sites you have allowed in the editor
 
+A set is in the language that has its file's ending: where set.glicol stands above,
+a set in another language you have added (susynth modules) can too.
+
 The code runs in Glicol's own engine (Glicol 0.13.4, compiled to WebAssembly;
 a set with the line // glicol: 0.13.5 is played by that release's instead)
 inside a sandbox: it can make sound and nothing else. A set can ask for a
@@ -217,7 +220,7 @@ func main() {
 	}
 	args := os.Args[1:]
 	tidyModules(stderr) // before anything looks for a module
-	if why := chosen.Why(); why != nil && needsLanguage(args) {
+	if why := chosen.Why(); why != nil && needsLanguage(args) && !anothers(args) {
 		fmt.Fprint(stderr, noLanguage(why))
 		os.Exit(1)
 	}
@@ -405,7 +408,7 @@ func readSet(path string) (string, bool) {
 // withJS is a set's code with its ##...# JavaScript run, as glicol.org runs
 // it, for Glicol on its own: what it says goes to the terminal.
 func withJS(path, code string) string {
-	code, notes, _ := live.WithJS(chosen.Runner(), code)
+	code, notes, _ := live.WithJS(playing, code)
 	printNotes(path, notes)
 	return code
 }
@@ -457,9 +460,9 @@ type checkProblem struct {
 	Text string `json:"text"`
 }
 
-// waitForGlicol waits for Glicol's engine, telling the person when the
-// first start takes a while.
-func waitForGlicol(seq *live.Seq) bool {
+// waitForEngine waits for the engine of the sets' language, telling the person
+// when the first start takes a while.
+func waitForEngine(seq *live.Seq) bool {
 	select {
 	case <-seq.Ready():
 	case <-time.After(2 * time.Second):
@@ -502,12 +505,17 @@ func check(args []string) int {
 		fmt.Fprintln(stderr, inWords("susynth check: no {.ext} files in"), strings.Join(args, " "))
 		return 1
 	}
-	var seq *live.Seq        // started for the first set that it plays
+	seqs := map[string]*live.Seq{} // by the language: each started for the first set it plays
+	defer func() {
+		for _, seq := range seqs {
+			seq.Close()
+		}
+	}()
 	played, onlyRead := 0, 0 // onlyRead: those in a language that is not played
 	var lfos lfoChecker      // loads plug-ins only for a set with lfo lines
 	defer lfos.close()
 	for _, set := range sets {
-		if l, err := speak(set); err != nil || l != nil && !l.Main {
+		if err := speak(set); err != nil || playing == nil {
 			c := checkRead(set, err)
 			found = append(found, c)
 			if c.OK {
@@ -519,10 +527,11 @@ func check(args []string) int {
 			}
 			continue
 		}
+		seq := seqs[languageOf(set)]
 		if seq == nil {
-			seq = live.New(engine.New(), paths.CacheDir())
-			defer seq.Close()
-			if !waitForGlicol(seq) {
+			seq = live.NewIn(playing, engine.New(), paths.CacheDir())
+			seqs[languageOf(set)] = seq
+			if !waitForEngine(seq) {
 				return 1
 			}
 		}
@@ -613,9 +622,15 @@ func check(args []string) int {
 				}
 			}
 			c.OK = !slices.ContainsFunc(c.Problems, func(p checkProblem) bool { return p.Kind == "error" })
-			if c.OK && *listen && silent(code) {
-				c.OK = false
-				c.Problems = append(c.Problems, checkProblem{0, "error", fmt.Sprintf(inWords("{Lang} takes it, but it is silent for %g seconds"), listenSeconds)})
+			if c.OK && *listen {
+				quiet, wrong := silent(code)
+				for _, n := range wrong {
+					add(n.Line, "warning", n.Text)
+				}
+				if quiet {
+					c.OK = false
+					c.Problems = append(c.Problems, checkProblem{0, "error", fmt.Sprintf(inWords("{Lang} takes it, but it is silent for %g seconds"), listenSeconds)})
+				}
 			}
 			if c.OK {
 				c.Chains = songOf(code).HeardParts()
@@ -654,9 +669,16 @@ func check(args []string) int {
 				fmt.Fprintf(stderr, inWords("%s: note: %s; until then {Lang}'s own sound plays\n"), at(line), text)
 			}
 		}
-		if *listen && silent(code) {
-			fmt.Fprintf(stderr, inWords("%s: {Lang} takes it, but it is silent for %g seconds\n"), set, listenSeconds)
-			continue
+		if *listen {
+			quiet, wrong := silent(code)
+			for _, n := range wrong {
+				line, text := place(n.Line, n.Text)
+				fmt.Fprintf(stderr, "%s: warning: %s\n", at(line), text)
+			}
+			if quiet {
+				fmt.Fprintf(stderr, inWords("%s: {Lang} takes it, but it is silent for %g seconds\n"), set, listenSeconds)
+				continue
+			}
 		}
 		played++
 		if len(sets) == 1 {
@@ -708,6 +730,12 @@ func render(args []string) int {
 	if !ok {
 		return 1
 	}
+	if *raw {
+		if err := soundless("write as it is"); err != nil {
+			fmt.Fprintln(stderr, "susynth render -raw:", err)
+			return 1
+		}
+	}
 	if *strict { // a script's render: only what the code names may be heard
 		sound, err := soundfile.For(paths.Expand(in))
 		if err != nil {
@@ -729,7 +757,7 @@ func render(args []string) int {
 	fs.Visit(func(f *flag.Flag) { given = given || f.Name == "seconds" })
 	if !given && !*raw { // a song is rendered whole, with room for what rings on
 		// its JavaScript may write its sections, or say its tempo
-		played, _, _ := live.WithJS(chosen.Runner(), code)
+		played, _, _ := live.WithJS(playing, code)
 		bpm, ok := tempoOf(played)
 		if !ok {
 			bpm = 120
@@ -845,7 +873,7 @@ func exportMIDI(args []string) int {
 		return 1
 	}
 	e := engine.New()
-	played, order, ns, err := live.Collect(e, paths.CacheDir(), code, *secs)
+	played, order, ns, err := live.CollectIn(playing, e, paths.CacheDir(), code, *secs)
 	if printNotes(in, ns) > 0 || err != nil {
 		if err != nil {
 			fmt.Fprintln(stderr, "susynth:", err)
@@ -971,14 +999,14 @@ func renderSaying(w io.Writer, e *engine.Engine, in, code, out string, secs floa
 	tags.Title, tags.Artist, tags.Album = songOf(code).Tags()
 	if out == "" {
 		m := loudness.NewIntegrated()
-		ns, err = live.RenderNotes(e, paths.CacheDir(), code, secs, func(b []float32) error { m.Write(b); return nil }, note)
+		ns, err = live.RenderNotesIn(playing, e, paths.CacheDir(), code, secs, func(b []float32) error { m.Write(b); return nil }, note)
 		return export.Report{LUFS: m.Integrated()}, closePlugins(), sayNotes(w, in, placed(ns)), err
 	}
 	ctx, done := stopped()
 	defer done()
 	rep, err = export.WriteTagged(ctx, paths.Expand(out), target, tags, func(write func([]float32) error) error {
 		var rerr error
-		ns, rerr = live.RenderNotes(e, paths.CacheDir(), code, secs, write, note)
+		ns, rerr = live.RenderNotesIn(playing, e, paths.CacheDir(), code, secs, write, note)
 		if rerr == nil && slices.ContainsFunc(ns, func(n live.Note) bool { return n.Kind == "err" || n.Kind == "ask" }) {
 			rerr = errNotPlayed // nothing is written, and a file already there stays
 		}
@@ -1038,7 +1066,7 @@ func renderRaw(in, code, out string, secs float64) int {
 		fmt.Fprintln(stderr, "susynth: the engine of this set's language does not give its whole sound by itself, so there is nothing raw to write")
 		return 1
 	}
-	if err := live.AddSamples(chosen.Runner(), vm.AddSample, code); err != nil {
+	if err := live.AddSamples(playing, vm.AddSample, code); err != nil {
 		fmt.Fprintf(stderr, "%s: %s\n", in, strings.ReplaceAll(err.Error(), "\n", "\n"+in+": "))
 		return 1
 	}
@@ -1419,14 +1447,18 @@ func instrumentsCmd(args []string) int {
 // listenSeconds is how long check -listen plays each set.
 const listenSeconds = 4.0
 
-// silent plays code for listenSeconds and says whether nothing was heard.
-func silent(code string) bool {
+// silent plays code for listenSeconds and says whether nothing was heard, and
+// what went wrong as it played.
+func silent(code string) (bool, []live.Note) {
 	var peak float32
-	_, err := live.Render(engine.New(), paths.CacheDir(), code, listenSeconds, func(b []float32) error {
+	ns, err := live.RenderIn(playing, engine.New(), paths.CacheDir(), code, listenSeconds, func(b []float32) error {
 		for _, x := range b {
 			peak = max(peak, x, -x)
 		}
 		return nil
 	})
-	return err == nil && peak < 1e-3
+	if err != nil {
+		return false, []live.Note{{Kind: "log", Warn: true, Text: err.Error()}}
+	}
+	return peak < 1e-3, asItPlayed(ns)
 }

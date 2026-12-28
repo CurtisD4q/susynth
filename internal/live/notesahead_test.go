@@ -1,6 +1,7 @@
 package live
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -200,5 +201,107 @@ func TestALanguageThatHangsDoesNotTouchTheSound(t *testing.T) {
 	}
 	if notes-at < 3 || opened < 3 {
 		t.Errorf("run again: %d notes more, opened %d times", notes-at, opened)
+	}
+}
+
+// diesAt is rounds until so many seconds of it have been asked for; then its
+// helper is gone.
+type diesAt struct {
+	*rounds.Player
+	at float64
+}
+
+func (d diesAt) Until(to float64, most int) (lang.Given, error) {
+	if to > d.at {
+		return lang.Given{}, errors.New("the helper is gone")
+	}
+	return d.Player.Until(to, most)
+}
+
+// A language that stops answering as its set is made for a file ends the
+// file, and the reason is given with its place: what is heard goes on
+// without it, and a file would have a hole that nobody is told of.
+func TestALanguageThatStopsEndsARender(t *testing.T) {
+	if _, err := modtest.Glicol.Source(); err != nil {
+		t.Skip(err)
+	}
+	open := func() (lang.NotePlayer, io.Closer, error) { return diesAt{rounds.New(), 2}, nil, nil }
+	frames := 0
+	_, err := RenderIn(ahead.Runner(rounds.New(), open, ahead.Options{}), engine.New(), testCache, roundsSong, 4,
+		func(b []float32) error { frames += len(b) / 2; return nil })
+	if err == nil || !strings.Contains(err.Error(), "the helper is gone, ") || frames < engine.SampleRate || frames > 3*engine.SampleRate {
+		t.Errorf("after %d frames: %v", frames, err)
+	}
+	var hang atomic.Bool
+	free := make(chan struct{})
+	defer close(free)
+	slow := func() (lang.NotePlayer, io.Closer, error) { return hangs{rounds.New(), &hang, free}, nil, nil }
+	frames = 0
+	_, err = RenderIn(ahead.Runner(rounds.New(), slow, ahead.Options{Limit: 200 * time.Millisecond}), engine.New(), testCache, roundsSong, 4,
+		func(b []float32) error {
+			if frames += len(b) / 2; frames > engine.SampleRate {
+				hang.Store(true)
+			}
+			return nil
+		})
+	if err == nil || !strings.Contains(err.Error(), "the language did not answer, ") {
+		t.Errorf("one that does not answer: %v", err)
+	}
+}
+
+// What a set says as it is rendered is told with the render, each thing once,
+// and what went wrong before the rest.
+func TestARenderTellsWhatTheSetSaid(t *testing.T) {
+	if _, err := modtest.Glicol.Source(); err != nil {
+		t.Skip(err)
+	}
+	notes, err := RenderIn(ahead.Runner(rounds.New(), openRounds, ahead.Options{}), engine.New(), testCache,
+		"lead:\n  say here we go\n  rest 1\n", 3, func([]float32) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(slices.DeleteFunc(notes, func(n Note) bool { return n.Text != "here we go" })); n != 1 {
+		t.Errorf("said %d times", n)
+	}
+	var said []lang.Event
+	for i := range 60 {
+		said = append(said, lang.Event{Kind: lang.EventSaid, Text: fmt.Sprint(i)}, lang.Event{Kind: lang.EventSaid, Text: "again"})
+	}
+	said = append(said, lang.Event{Kind: lang.EventMistake, Line: 3, Text: "no such thing"})
+	got := saidOnce(said)
+	if len(got) != mostSaid+1 || !got[0].Warn || got[0].Line != 3 || got[mostSaid].Text != "(and 22 more things the set said)" {
+		t.Errorf("%d told, the first %+v and the last %+v", len(got), got[0], got[len(got)-1])
+	}
+}
+
+// lacking is rounds with a sound that is not there.
+type lacking struct{ *rounds.Player }
+
+func (lacking) Mistakes(string) []lang.Mistake {
+	return []lang.Mistake{{Line: 2, Text: "there is no sample called gong", Warning: true}}
+}
+func (lacking) Hints(string) []lang.Mistake   { return nil }
+func (lacking) Aimless(string) []lang.Mistake { return nil }
+
+// A sound a set names that is not there is an error to whoever checks the
+// set, marked as one it plays with; and a render goes on without it, and says
+// so.
+func TestASoundThatIsNotThereIsAnErrorThatASetPlaysWith(t *testing.T) {
+	if _, err := modtest.Glicol.Source(); err != nil {
+		t.Skip(err)
+	}
+	in := ahead.Runner(lacking{rounds.New()}, openRounds, ahead.Options{})
+	s := NewIn(in, engine.New(), testCache)
+	defer s.Close()
+	const set = "lead:\n  hit gong\n  play 60\n  rest 1\n"
+	want := Note{Kind: "err", Line: 2, Text: "there is no sample called gong", Warn: true}
+	if got := s.Check(set); !slices.Contains(got, want) {
+		t.Errorf("checked: %+v", got)
+	}
+	frames := 0
+	got, err := RenderIn(in, engine.New(), testCache, set, 1, func(b []float32) error { frames += len(b) / 2; return nil })
+	want.Kind = "log"
+	if err != nil || frames != engine.SampleRate || !slices.Contains(got, want) {
+		t.Errorf("rendered %d frames: %v, %+v", frames, err, got)
 	}
 }

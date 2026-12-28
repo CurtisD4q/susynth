@@ -174,6 +174,7 @@ type Player struct {
 	silence  []float32     // their sound
 	sets     int           // how many sets it has taken
 	unheard  time.Duration // how long a block waits when nobody hears it as it is made (0: it is heard)
+	broke    error         // why the set cannot go on to be made for a file
 	leftSaid int           // the notes left out that have been said
 	afresh   bool          // the language is to be started afresh before it is asked again
 	tempo    float64       // the program's, as it was last told
@@ -306,7 +307,9 @@ func (p *Player) fresh() {
 // Unheard tells it whether the sound is made for a file, faster or slower
 // than it is heard, and not for the ear (runner.Unheard). A block then
 // waits for its notes as long as the language may take to give them, so
-// that a file has every note in its place.
+// that a file has every note in its place. Where the language does not give
+// them, Render says so and gives no more: what is heard goes on without
+// them, and a file is not to have a hole in it that nobody is told of.
 func (p *Player) Unheard(unheard bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -334,7 +337,7 @@ func (p *Player) Restart() error {
 	defer p.mu.Unlock()
 	p.code, p.next, p.parts, p.queue = "", nil, nil, nil
 	p.clock, p.upTo, p.need, p.own = 0, 0, 0, 0
-	p.hung, p.stopped, p.counts.Stopped, p.afresh = 0, false, false, true
+	p.hung, p.stopped, p.counts.Stopped, p.afresh, p.broke = 0, false, false, true, nil
 	return nil
 }
 
@@ -356,7 +359,7 @@ func (p *Player) runNext() {
 	})
 	if err != nil { // it holds a set no more: started again, it is given this one
 		p.took(*next)
-		p.failed()
+		p.failed(err)
 		return
 	}
 	if i := slices.IndexFunc(wrong, func(m lang.Mistake) bool { return !m.Warning }); i >= 0 {
@@ -430,7 +433,7 @@ func (p *Player) askOnce() (more bool) {
 	}
 	given, err := within(p.o.Limit, func() (lang.Given, error) { return np.Until(want, room) })
 	if err != nil {
-		p.failed()
+		p.failed(err)
 		return false
 	}
 	p.mu.Lock()
@@ -448,15 +451,18 @@ func (p *Player) askOnce() (more bool) {
 }
 
 // failed is for a language that did not answer, or answered with an error:
-// it is started again and given its set from the moment that has come.
+// it is started again and given its set from the moment that has come. Where
+// the sound is made for a file it is not, and why is what Render says.
 // call is held.
-func (p *Player) failed() {
+func (p *Player) failed(why error) {
 	p.mu.Lock()
 	p.counts.Hung++
 	p.hung++
 	code, at, tempo := p.code, p.now(), p.tempo
 	give := p.hung < Hangs
-	if !give {
+	if p.unheard > 0 {
+		give, p.stopped, p.broke = false, true, fmt.Errorf("%w, %.1f seconds into the set", why, at)
+	} else if !give {
 		p.stopped, p.counts.Stopped = true, true
 		p.said = append(p.said, lang.Event{At: at, Kind: lang.EventMistake,
 			Text: fmt.Sprintf("the language did not answer %d times in a row, and is stopped: run the set again", Hangs)})
@@ -498,7 +504,13 @@ func (p *Player) Render(frames int) (lang.Block, error) {
 		}
 		if p.upTo < to {
 			p.counts.Behind++
+			if p.unheard > 0 && p.broke == nil && !p.closed {
+				p.broke = fmt.Errorf("%w, %.1f seconds into the set", ErrHung, from)
+			}
 		}
+	}
+	if p.broke != nil && p.upTo < to {
+		return lang.Block{}, p.broke
 	}
 	var blk lang.Block
 	keep := p.queue[:0]
