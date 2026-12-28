@@ -4,6 +4,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"time"
 
 	"github.com/CurtisD4q/susynth/internal/plugin"
 	"github.com/CurtisD4q/susynth/kit/fx"
@@ -158,10 +159,11 @@ func (st *fxState) giveBack() {
 // runBuiltin puts buf through a built-in effect: the effect hears the
 // sound at the level its DSP was made for (fxLevel), and an equal-power
 // cross-fade (mix) joins the sound to what it makes. key is
-// the sound it listens to instead (sidechain), or nil.
-func runBuiltin(st *fxState, buf, key []float32) {
+// the sound it listens to instead (sidechain), or nil. gave is how long an
+// effect that runs beside susynth was waited for and did not answer.
+func runBuiltin(st *fxState, buf, key []float32) (gave time.Duration) {
 	if st == nil || st.proc == nil {
-		return
+		return 0
 	}
 	if cap(st.dry) < len(buf) {
 		st.dry, st.wet = make([]float32, len(buf)), make([]float32, len(buf))
@@ -179,6 +181,10 @@ func runBuiltin(st *fxState, buf, key []float32) {
 	for i := range buf {
 		buf[i] = (buf[i]*cd + wet[i]*up*cw) * amp
 	}
+	if u, ok := st.proc.(interface{ Unanswered() time.Duration }); ok {
+		gave = u.Unanswered()
+	}
+	return gave
 }
 
 // runDuck turns buf down as key is loud: the key's level is followed
@@ -289,7 +295,7 @@ func (e *Engine) runChainFX(name string, cp ChainPlug, buf []float32, fx plugin.
 			runDuck(states[i], f.Duck, buf, key)
 		case f.FX != "":
 			states[i] = e.builtinFX(states[i], f.FX, f.Opts, false)
-			runBuiltin(states[i], buf, key)
+			e.tickGave += runBuiltin(states[i], buf, key)
 		}
 	}
 	if e.chainFX == nil {
@@ -340,7 +346,7 @@ func (e *Engine) runBuses(mix []float32, n int, gains map[int]gainRamp, metered 
 				clear(buf) // no effect to hear: the bus is silent
 			}
 		} else {
-			runBuiltin(b.fx, buf, key)
+			e.tickGave += runBuiltin(b.fx, buf, key)
 		}
 		gr := gains[t.id]
 		dry := mix

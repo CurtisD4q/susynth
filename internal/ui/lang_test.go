@@ -121,7 +121,7 @@ func TestTheHelpPageHasTheLanguagesPart(t *testing.T) {
 	for _, l := range page {
 		fmt.Fprintf(h, "%v\x00%s\x00%s\n", l.head, l.key, l.text)
 	}
-	if got := fmt.Sprintf("%d %x", len(page), h.Sum(nil)); got != "164 220edaab153af691db23f7e7fc825d815e65e6a2fc71e69d4f3c1e406c43feb7" {
+	if got := fmt.Sprintf("%d %x", len(page), h.Sum(nil)); got != "164 5a43bfb768ca3948d0cda0091ba62a293028181f1871888a9e97030f1d052e93" {
 		t.Errorf("Glicol's help page is not what it was: %s", got)
 	}
 	has := func(page []helpLine, text string) bool {
@@ -179,7 +179,7 @@ func TestTheSoundsPagesGroupsAreTheLanguages(t *testing.T) {
 	for _, g := range a.soundGroups(a.sounds()) {
 		names = append(names, g.name)
 	}
-	want := "Presets|" + groupOwnPresets + "|Oscillators|Sequences|Synths|Drums|Effects|Mixing|Built-in effects|Buses and ducking|Samples|Aliases|Instruments|Plug-ins|Sample banks"
+	want := "Presets|" + groupOwnPresets + "|Oscillators|Sequences|Synths|Drums|Effects|Mixing|Built-in effects|Buses and ducking|Samples|Instruments|Plug-ins|Sample banks"
 	if got := strings.Join(names, "|"); got != want {
 		t.Errorf("Glicol's groups are\n%s, not\n%s", got, want)
 	}

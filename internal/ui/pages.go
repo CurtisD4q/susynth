@@ -254,9 +254,6 @@ func (a *App) sounds() []soundItem {
 	for _, name := range a.ownSamples() {
 		out = append(out, soundItem{name: name, group: "Samples", desc: sampleDesc(name), example: cat.SampleExample(name)})
 	}
-	for _, p := range synth.SampleAliases() {
-		out = append(out, soundItem{name: p[0], group: "Aliases", desc: "\\" + p[0] + " is not one of the samples: \\" + p[1] + " plays", example: cat.AliasExample(p[0])})
-	}
 	for _, in := range instruments.Catalogue {
 		desc := in.Title + ": " + in.About
 		missing := ""
@@ -322,7 +319,6 @@ var soundGroupsLast = []soundGroup{
 	{"Built-in effects", "the effects the modules you have added bring, put on a {part} by a comment: {//} {PART} through EFFECT option value … (times in beats, frequencies in Hz)"},
 	{"Buses and ducking", "effects {parts} share, and {parts} turned down as others play, by comments"},
 	{"Samples", "the samples the modules you have added bring, each played by its name"},
-	{"Aliases", "names that code asks for and the samples lack, each playing the sample it means (\\808hh plays \\808ch); a bank of the same name in your samples folder plays instead"},
 	{"Instruments", "free sampled instruments for the built-in player: {//} keys plays sfz NAME · susynth instruments install NAME fetches one · and the built-in singer: {//} lead plays voice ah oo"},
 	{"Plug-ins", "CLAP and VST3 plug-ins on this computer: {//} lead plays NAME, or {//} lead through NAME for an effect · the Plug-ins page has their controls"},
 	{"Sample banks", "your WAV folders in the samples folder: \\bank, or \\bank_2 for its third file"},

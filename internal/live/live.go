@@ -52,7 +52,13 @@ type Note struct {
 	Last   int
 	RunID  int
 	When   string // ran: "bar" when the change waits for one
+
+	absent string // the sample there is none of, where that is all that is wrong
 }
+
+// Absent is the sample there is none of, where that is all that a note says:
+// the set plays, silent where it names it. "" for any other note.
+func (n Note) Absent() string { return n.absent }
 
 // Changes say when a run reaches music that is already playing.
 const (
@@ -78,9 +84,10 @@ type Seq struct {
 	// fetchWaits has a run wait for the samples its code asks for from the
 	// web (a render, a check): live, they are fetched beside the playing
 	fetchWaits bool
-	reading    *reading     // the sounds a run waits for (soundsFor), under mu
-	readLast   *reading     // the last that was begun, wanted or not: the next waits for it
-	reads      atomic.Int32 // how many times a set's sounds were read beside the playing
+	stood      map[string]bool // samples there were none of, which the engines have silence for (come), under mu
+	reading    *reading        // the sounds a run waits for (soundsFor), under mu
+	readLast   *reading        // the last that was begun, wanted or not: the next waits for it
+	reads      atomic.Int32    // how many times a set's sounds were read beside the playing
 
 	lfos atomic.Pointer[lfoSet] // the controls that move by themselves (lfo.go)
 
@@ -97,6 +104,7 @@ type Seq struct {
 	cuts      map[string]slicedState // by chain: the slices it plays
 	voiceOwn  map[string]*synth.SFZ  // by chain and words: its voice, with its own turn of the vowels
 	lastMoves string                 // the move comments of the code last run
+	movesSet  int                    // and the set they are of (OfSet)
 	lastCode  string                 // the code last run, as it was given
 	song      *songState             // the song playing (song.go); s.mu guards it
 	// recordings and fitted samples (takes.go); s.mu guards them
@@ -946,11 +954,11 @@ func (s *Seq) runHeld(id, set int, code string) {
 	}
 	// recordings and fitted samples, under the names of their versions
 	glCode, extra, sNotes := s.prepareSamples(code, true)
-	for _, n := range sNotes {
-		n.RunID = id
-		s.note(n)
-	}
-	if len(sNotes) > 0 {
+	if !onlyAbsent(sNotes) {
+		for _, n := range sNotes {
+			n.RunID = id
+			s.note(n)
+		}
 		return
 	}
 	samples, missing, ready := s.soundsFor(id, glCode, extra)
@@ -958,13 +966,18 @@ func (s *Seq) runHeld(id, set int, code string) {
 		s.noteAsIs(Note{Kind: "log", Warn: true, RunID: id, Text: "reading the sounds of this set: they are long, and it plays when they are read…"})
 		return
 	}
-	if len(missing) > 0 {
-		for _, m := range missing {
-			m.RunID = id
-			s.note(m)
+	missing = withFits(missing, sNotes)
+	plays := onlyAbsent(missing) // without those samples: silent where it names them, and each is said
+	for _, m := range missing {
+		if m.RunID = id; plays {
+			m.Kind, m.Warn = "log", true
 		}
+		s.note(m)
+	}
+	if !plays {
 		return
 	}
+	s.stoodIn(samples)
 	if err := s.try(set, glCode, samples, true); err != nil {
 		n := s.in().refusal(glCode, err)
 		n.RunID = id
@@ -1085,8 +1098,9 @@ func (s *Seq) runHeld(id, set int, code string) {
 	// first starts, or when they are new
 	moves := s.in().songOf(code).MovesText()
 	s.mu.Lock()
-	newMoves := !was || moves != s.lastMoves
-	s.lastMoves, s.lastCode = moves, code
+	other := was && set != s.movesSet // its moves are its own, though they read as those of the set before
+	newMoves := !was || other || moves != s.lastMoves
+	s.lastMoves, s.lastCode, s.movesSet = moves, code, set
 	s.mu.Unlock()
 	// the song of sections, if the code is one, from where it starts
 	songAt := s.Eng.Now()
@@ -1129,6 +1143,15 @@ func (s *Seq) runHeld(id, set int, code string) {
 			at = s.Eng.NextBar(startAhead)
 		}
 		s.Eng.DropMoves(int64(math.Round(at * engine.SampleRate))) // those of the code before, or of the set before
+		if other {                                                 // what they did goes with that set: the chains this one has too, but for one mixed in, whose chains are new
+			var both []string
+			if !mixFresh {
+				for _, part := range s.in().heardOf(code) {
+					both = append(both, s.in().trackName(part))
+				}
+			}
+			s.Eng.Schedule(engine.Hit{At: int64(math.Round(at * engine.SampleRate)), EndMoves: &engine.EndMoves{Tracks: both}})
+		}
 		s.playMoves(code, at)
 	}
 	last := 1
@@ -1377,12 +1400,14 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 		}
 	}
 	glCode, extra, sNotes := s.prepareSamples(code, false)
-	if len(sNotes) > 0 {
+	if !onlyAbsent(sNotes) {
 		return append(out, sNotes...), false
 	}
 	samples, missing := s.samplesWith(glCode, extra)
-	if len(missing) > 0 {
-		return append(out, missing...), false
+	missing = withFits(missing, sNotes)
+	out = append(out, missing...)
+	if !onlyAbsent(missing) {
+		return out, false
 	}
 	s.triedSaid() // of what was tried before
 	if err := s.try(set, glCode, samples, true); err != nil {
@@ -1475,6 +1500,24 @@ func RenderIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, second
 	return renderNotes(NewIn(l, eng, cacheDir), code, seconds, write, nil)
 }
 
+// RenderAt is RenderIn at the tempo bpm, where the set names none.
+func RenderAt(l runner.Runner, eng *engine.Engine, cacheDir string, bpm float64, code string, seconds float64, write func([]float32) error) ([]Note, error) {
+	s := NewIn(l, eng, cacheDir)
+	eng.SetBPM(bpm)
+	return renderNotes(s, code, seconds, write, nil)
+}
+
+// Base is the tempo a set is played at that names none: the one there is, or
+// where a section that has a tempo of its own plays, the one it goes back to.
+func (s *Seq) Base() float64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if st := s.song; st != nil && st.own && st.base > 0 {
+		return st.base
+	}
+	return s.Eng.BPM()
+}
+
 // Collect renders code offline for seconds, with no sound kept, and
 // returns every note its chains played, in the order they started, and the
 // heard chains in the order the code has them. In a song, a chain's notes
@@ -1486,9 +1529,15 @@ func Collect(eng *engine.Engine, cacheDir, code string, seconds float64) ([]engi
 
 // CollectIn is Collect for a set in the language l.
 func CollectIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, seconds float64) ([]engine.Played, []string, []Note, error) {
+	return CollectAt(l, eng, cacheDir, DefaultBPM, code, seconds)
+}
+
+// CollectAt is CollectIn at the tempo bpm, where the set names none.
+func CollectAt(l runner.Runner, eng *engine.Engine, cacheDir string, bpm float64, code string, seconds float64) ([]engine.Played, []string, []Note, error) {
 	var played []engine.Played
 	s := NewIn(l, eng, cacheDir)
-	heard := s.in().heardIn(code)
+	eng.SetBPM(bpm)
+	heard := s.in().heardIn(code, bpm)
 	notes, err := renderNotes(s, code, seconds, func([]float32) error { return nil }, func(at int64, ns []engine.ChainNote) {
 		for _, n := range ns {
 			if !heard(n.Chain, at+int64(n.Frame)) {
@@ -1502,11 +1551,11 @@ func CollectIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, secon
 
 // heardIn says whether the song of code has a chain play on a sample of
 // it, played once from the start: true for a set with no sections.
-func (l language) heardIn(code string) func(chain string, at int64) bool {
+func (l language) heardIn(code string, base float64) func(chain string, at int64) bool {
 	song := l.songIn(code)
 	bpm, ok := l.tempoOf(code)
 	if !ok {
-		bpm = DefaultBPM
+		bpm = base
 	}
 	type stretch struct {
 		end    float64

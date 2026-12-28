@@ -1,12 +1,16 @@
 package ui
 
 import (
-	"github.com/CurtisD4q/susynth/kit/lang"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/glicoltest"
 	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/testsamples"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // catalog is the Sounds page Glicol brings.
@@ -25,30 +29,37 @@ func TestEverySoundsExamplePlays(t *testing.T) {
 		t.Skip("starts Glicol for each example")
 	}
 	cache := t.TempDir()
+	// Glicol's examples of a sample play two of the person's own
+	own := t.TempDir()
+	for name, of := range map[string]string{"my_kick": testsamples.Kick, "my_snare": testsamples.Snare} {
+		b, err := testsamples.Set{}.FLAC(of)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(own, name+".flac"), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	synth.LoadSamples(own)
+	t.Cleanup(func() { synth.LoadSamples(filepath.Join(own, "none")) })
 	type shown = struct{ group, name, desc, example string }
 	var glicolNodes []shown
 	for _, n := range catalog(t).Sounds() {
 		glicolNodes = append(glicolNodes, shown{n.Group, n.Name, n.Desc, n.Example})
 	}
 	examples := append([]shown(nil), glicolNodes...)
-	// and two of Sonic Pi's samples, as the Samples group writes them, and
-	// every alias
-	aliases := 0
+	// and two samples, as the Samples group writes them
 	for _, it := range testApp().sounds() {
-		if it.group == "Samples" && (it.name == "guitar" || it.name == "808ch") ||
-			it.group == "Aliases" {
+		if it.group == "Samples" && (it.name == testsamples.Pluck || it.name == testsamples.Hat) {
 			examples = append(examples, struct{ group, name, desc, example string }{it.group, it.name, it.desc, it.example})
-			if it.group == "Aliases" {
-				aliases++
-			}
 		}
 	}
 	builtin := testApp().builtinPresets()
 	for _, p := range builtin { // every preset that comes with the program
 		examples = append(examples, struct{ group, name, desc, example string }{groupPresets, p.Name, p.Desc, p.Example})
 	}
-	if aliases == 0 || len(examples) != len(glicolNodes)+2+aliases+len(builtin) {
-		t.Fatal("the Samples group lacks guitar or 808ch, or there are no aliases")
+	if len(examples) != len(glicolNodes)+2+len(builtin) {
+		t.Fatal("the Samples group lacks the two samples")
 	}
 	for _, n := range examples {
 		var peak float32

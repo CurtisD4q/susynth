@@ -182,6 +182,7 @@ func (e *Engine) AdjustFilter(id, d int) (float64, bool) {
 		return 0, false
 	}
 	t.fstep = max(0, min(FilterSteps, t.fstep-d))
+	delete(t.moved, "filter")
 	e.note(journalTrack(t.name), "filter", num(FilterHz(t.fstep)))
 	return FilterHz(t.fstep), true
 }

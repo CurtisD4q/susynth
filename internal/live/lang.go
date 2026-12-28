@@ -90,8 +90,17 @@ func Starters(l lang.Reader) []lang.Entry {
 // sampleCalled is the sound a name in a set's code means; nil, nil when
 // there is none. Samples are the program's to find, whatever the set's
 // language: the ones a module brings, and the banks in the samples
-// folder. A language only names them (its reading's Samples).
-func sampleCalled(name string) (*synth.Sample, error) { return synth.GlicolSample(name) }
+// folder. A language only names them (its reading's Samples). One that is
+// not there is looked for in the folder once more: it may have been put
+// there since the folder was read.
+func sampleCalled(name string) (*synth.Sample, error) {
+	sm, err := synth.GlicolSample(name)
+	if sm == nil && err == nil {
+		synth.LookAgain(name)
+		sm, err = synth.GlicolSample(name)
+	}
+	return sm, err
+}
 
 // ownSamples are the names of the samples a module brings.
 func ownSamples() []string { return synth.BuiltinSamples() }

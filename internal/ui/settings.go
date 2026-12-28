@@ -13,9 +13,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/CurtisD4q/min-base/clean"
 	txt "github.com/CurtisD4q/min-base/text"
 
 	"github.com/CurtisD4q/susynth/internal/audio"
+	"github.com/CurtisD4q/susynth/internal/config"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/midi"
 	"github.com/CurtisD4q/susynth/internal/osc"
@@ -175,6 +177,9 @@ func (a *App) settingValue(i int) string {
 	case setInternal:
 		return onOff(a.cfg.Internal)
 	case setOSC:
+		if a.heldOff.OSC && !a.cfg.OSC {
+			return "off: host not found"
+		}
 		return onOff(a.cfg.OSC)
 	case setOSCAddr:
 		return a.cfg.OSCAddr
@@ -365,6 +370,9 @@ func (a *App) changeSetting(i, d int, enter bool) {
 		a.applyOutputs()
 	case setOSC:
 		a.cfg.OSC = !a.cfg.OSC
+		if a.heldOff.OSC && d < 0 { // it is on, and its host was not found: ← takes it off
+			a.cfg.OSC, a.heldOff.OSC = false, false
+		}
 		a.applyOutputs()
 	case setOSCAddr:
 		if enter {
@@ -477,6 +485,12 @@ func heldByAnother(err error) bool {
 	return errors.Is(err, syscall.EADDRINUSE) || errors.Is(err, syscall.EBUSY)
 }
 
+// notThere reports whether a device was not opened because it is not there:
+// unplugged, or not yet plugged in.
+func notThere(err error) bool {
+	return errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENXIO) || errors.Is(err, syscall.ENODEV) || errors.Is(err, midi.ErrNoDevices)
+}
+
 // plainWhy is an error without what was being done: "permission denied".
 func plainWhy(err error) string {
 	for e := errors.Unwrap(err); e != nil; e = errors.Unwrap(e) {
@@ -522,12 +536,42 @@ func (a *App) settingHint(i int) string {
 
 // saveCfg saves the settings: as they are here, but for what is off only
 // because another program has it (applyOutputs).
+//
+// Where the file has a mistake in it, somebody edited it while susynth was
+// open. It is kept beside the new one, and that is said once the message of
+// what saved the settings has been.
 func (a *App) saveCfg() error {
 	c := a.cfg
 	c.OSCIn = c.OSCIn || a.heldOff.OSCIn
+	c.OSC = c.OSC || a.heldOff.OSC
 	c.MidiIn = cmp.Or(c.MidiIn, a.heldOff.MidiIn)
 	c.MidiDev = cmp.Or(c.MidiDev, a.heldOff.MidiDev)
-	return c.Save()
+	kept, err := c.Save()
+	if kept != "" && kept != a.cfgKept {
+		a.cfgKept = kept
+		a.later("config.json had a mistake in it: it is kept as "+kept+", and the settings as they are here were saved", true)
+	}
+	return err
+}
+
+// settingsRead says what was wrong with the settings file, if anything was,
+// and keeps the file as it is before anything is saved over it.
+func (a *App) settingsRead() {
+	fault := a.cfg.Fault()
+	if fault == nil {
+		return
+	}
+	said := "config.json could not be read (" + clean.Line(fault.Error()) + "): the settings are the defaults"
+	if !fault.All() {
+		said = "config.json has a mistake in it (" + clean.Line(fault.Error()) + "): " + map[bool]string{true: "that setting is", false: "those settings are"}[len(fault.Settings) == 1] + " at the default"
+	}
+	kept, err := config.Keep()
+	if err != nil {
+		a.say(said+", and nothing will be saved over it: "+withoutPath(err), true)
+		return
+	}
+	a.cfgKept = kept
+	a.say(said+", and the file is kept as "+kept, true)
 }
 
 func (a *App) saveConfig() {
@@ -560,7 +604,9 @@ func (a *App) applyOutputs() {
 	var problems []string
 	// one that is off here only since another program (a second susynth) has
 	// it stays on in the settings: closing this one must not turn it off
-	// for the other
+	// for the other. So does one that is not there now, a device that is
+	// unplugged or a host that is not found: it is tried again at the next start
+	const stays = " (your setting stays, for when it is there)"
 	if a.cfg.OSCIn { // tried again
 		a.heldOff.OSCIn, a.oscInWhy = false, ""
 	}
@@ -577,16 +623,19 @@ func (a *App) applyOutputs() {
 		a.heldOff.MidiIn = ""
 	}
 	if err := a.applyMidiIn(); err != nil {
-		problems = append(problems, "MIDI in: "+err.Error())
-		if heldByAnother(err) {
+		said := "MIDI in: " + err.Error()
+		if heldByAnother(err) || notThere(err) {
 			a.heldOff.MidiIn = a.cfg.MidiIn
+			said += stays
 		}
+		problems = append(problems, said)
 		a.cfg.MidiIn = ""
 	}
 	if a.cfg.OSC {
+		a.heldOff.OSC = false
 		if o, err := openOSC(a.cfg.OSCAddr); err != nil {
-			problems = append(problems, "OSC: "+err.Error())
-			a.cfg.OSC = false
+			problems = append(problems, "OSC: "+err.Error()+stays)
+			a.heldOff.OSC, a.cfg.OSC = true, false
 		} else {
 			next = append(next, o)
 		}
@@ -594,10 +643,12 @@ func (a *App) applyOutputs() {
 	if a.cfg.MidiDev != "" {
 		a.heldOff.MidiDev = ""
 		if o, err := midi.Open(paths.Expand(a.cfg.MidiDev), a.cfg.MidiClock); err != nil {
-			problems = append(problems, "MIDI: "+err.Error())
-			if heldByAnother(err) {
+			said := "MIDI: " + err.Error()
+			if heldByAnother(err) || notThere(err) {
 				a.heldOff.MidiDev = a.cfg.MidiDev
+				said += stays
 			}
+			problems = append(problems, said)
 			a.cfg.MidiDev = ""
 		} else {
 			next = append(next, o)

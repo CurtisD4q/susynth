@@ -49,13 +49,15 @@ func TestVersionLineNamesTheCommitOfABuildFromSource(t *testing.T) {
 	}
 }
 
-// With no module that brings them, `susynth samples` says where a set's
-// own samples come from and how to add them, not that there are 0.
-func TestNoOwnSamplesNamesTheModuleAndItsAddress(t *testing.T) {
-	got := noOwnSamples()
-	for _, want := range []string{"glicol module", "https://github.com/CurtisD4q/susynth-glicol-module", "susynth modules add"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("noOwnSamples() = %q, which does not say %q", got, want)
+// With no module that brings samples, `susynth samples` says where a
+// person's own go and where to get some, and names no module to add.
+func TestNoOwnSamplesSaysWhereSamplesComeFrom(t *testing.T) {
+	for _, want := range []string{"samples folder", "susynth samples packs"} {
+		if !strings.Contains(noOwnSamples, want) {
+			t.Errorf("%q does not say %q", noOwnSamples, want)
 		}
+	}
+	if low := strings.ToLower(noOwnSamples); strings.Contains(low, "glicol") {
+		t.Errorf("%q names Glicol, whose module brings none", noOwnSamples)
 	}
 }
