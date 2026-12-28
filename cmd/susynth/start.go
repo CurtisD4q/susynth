@@ -48,7 +48,7 @@ func startCmd(args []string) int {
 	var said []string
 	low := " " + strings.Join(regexp.MustCompile(`[a-z0-9-]+`).FindAllString(strings.ToLower(idea), -1), " ") + " "
 	for _, w := range plan.Words("") {
-		if w.Kind != "style" && strings.Contains(low, " "+w.Name+" ") {
+		if w.Kind != "style" && !strings.HasPrefix(w.Means, "drum ") && strings.Contains(low, " "+w.Name+" ") {
 			said = append(said, fmt.Sprintf("  %-10s %s, %s", w.Name, w.Kind, w.Means))
 		}
 	}
@@ -57,7 +57,11 @@ func startCmd(args []string) int {
 	}
 	for _, k := range []struct{ kind, head string }{{"sound", "SOUNDS"}, {"word", "WORDS for a sound (words says what each sets)"}} {
 		var all []string
-		for _, w := range plan.Words(k.kind) {
+		words := plan.Words(k.kind)
+		if k.kind == "sound" {
+			words = soundWords()
+		}
+		for _, w := range words {
 			all = append(all, w.Name)
 		}
 		fmt.Fprintln(stdout, "\n"+k.head+": "+strings.Join(all, ", "))
@@ -104,7 +108,7 @@ func statusCmd(args []string) int {
 		fmt.Fprintln(stderr, "susynth status:", err)
 		return 1
 	}
-	p, problems := plan.Read(string(text))
+	p, _, problems := readPlan(string(text))
 	if p.Idea != "" {
 		fmt.Fprintln(stdout, "idea:", p.Idea)
 	}

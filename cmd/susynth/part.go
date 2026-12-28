@@ -68,9 +68,9 @@ func turn(in, name, piece string) error {
 	if strings.TrimSpace(piece) == "" {
 		merged = string(text)
 	}
-	p, problems := plan.Read(merged)
+	p, made, problems := readPlan(merged)
 	problems = plan.ProblemsOf(problems, name)
-	_, before := plan.Read(string(text))
+	_, _, before := readPlan(string(text))
 	problems = slices.DeleteFunc(problems, func(x plan.Problem) bool { // said the last time
 		return x.Kind != "error" && piece != "" && slices.ContainsFunc(before, func(y plan.Problem) bool { return y.What == x.What })
 	})
@@ -93,7 +93,7 @@ func turn(in, name, piece string) error {
 	if err != nil {
 		return err
 	}
-	code, parts, err := writer.AddPart(was, merged, p, name, true)
+	code, parts, err := writer.AddPart(was, made, p, name, true)
 	if err != nil {
 		return err
 	}
