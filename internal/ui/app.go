@@ -304,6 +304,7 @@ func Run(o Options) error {
 	a.rec = a.recovery(o)
 	a.inMint = true
 	mint.ToastDuration = 4 * time.Second
+	a.sayFromStart()
 	mint.SetMouse(!a.cfg.MouseOff) // as it was left (Alt+O, Settings)
 	a.app().Run()
 	return nil
@@ -477,6 +478,32 @@ func (a *App) say(msg string, isErr bool) {
 		kind = "err"
 	}
 	a.addLog(kind, msg, 0)
+}
+
+// sayFromStart shows on the message row what was said before there was a
+// screen: the first thing that went wrong, with how many more the log has, and
+// where nothing did, the last thing said. Until then it is in the log alone.
+func (a *App) sayFromStart() {
+	first, wrong := "", 0
+	for _, l := range a.log {
+		if l.Kind != "err" {
+			continue
+		}
+		if wrong++; wrong == 1 {
+			first = l.Text
+		}
+	}
+	switch {
+	case wrong > 1: // how many comes first: a long line is cut at its end
+		first = fmt.Sprintf("%d things went wrong at the start (Alt+l shows them): %s", wrong, first)
+		fallthrough
+	case wrong == 1:
+		a.status, a.statusErr, a.statusAt = first, true, time.Now()
+		mint.ToastError(first)
+	case a.status != "":
+		a.statusAt = time.Now()
+		mint.Toast(a.status)
+	}
 }
 
 // addLog keeps one session line, and shows an error or a message on the
