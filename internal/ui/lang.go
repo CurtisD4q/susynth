@@ -144,7 +144,10 @@ func (a *App) runAgain() bool {
 	if a.lastRunText == "" || !a.playing() || !a.sameTongue() {
 		return false
 	}
+	open := a.which
+	a.which = a.lastRunSet // which need not be the one that is open
 	a.give(a.lastRunText, 0, false)
+	a.which = open
 	return true
 }
 

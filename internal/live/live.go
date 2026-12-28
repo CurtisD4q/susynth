@@ -108,6 +108,7 @@ type Seq struct {
 	inputLate    time.Duration
 	lastUserCode string // the code last run, as given (before a set mixed out joins it)
 	lastRunID    int
+	lastSet      int  // the set it is of (OfSet)
 	quiet        bool // running again for a recording: no "ran" note
 	midiMaps     []songmodel.MidiMap
 	midiPlays    []string // the chains that play the notes that come in (// midi notes play)
@@ -165,6 +166,8 @@ type Seq struct {
 	running  bool
 	runID    int
 	pending  *pendingRun
+	set      int // the set the runs asked for from here on are of (OfSet)
+	checks   int // counts Check: each is of a set of its own
 	changeOn string
 
 	link      Session       // the Link session followed, if any (link.go)
@@ -176,6 +179,7 @@ type Seq struct {
 
 type pendingRun struct {
 	id   int
+	set  int // OfSet's
 	code string
 	in   language
 }
@@ -305,7 +309,7 @@ func (s *Seq) tempoWith(code string, linked bool) float64 {
 // chain that plays where it is. Each engine's part is tried first: should
 // Glicol refuse one that it takes with the rest, the set stays whole in
 // the first engine.
-func (s *Seq) share(id int, code string, samples []sample, playing bool) []string {
+func (s *Seq) share(id, set int, code string, samples []sample, playing bool) []string {
 	have, _ := s.feed.engines()
 	s.mu.Lock()
 	home := s.home
@@ -322,7 +326,7 @@ func (s *Seq) share(id int, code string, samples []sample, playing bool) []strin
 	}
 	if busy > 1 {
 		for _, p := range parts {
-			if p != "" && s.try(p, samples, false) != nil {
+			if p != "" && s.try(set, p, samples, false) != nil {
 				parts, homes = s.in().Split(code, 1, nil)
 				parts, busy = append(parts, make([]string, have-1)...), 1
 				break
@@ -703,10 +707,20 @@ func (s *Seq) ChangeOn() string {
 // chains that differ.
 func (s *Seq) Run(code string, cursor int) int { return s.runIn(s.in(), code) }
 
+// OfSet says which set the runs asked for from here on are of, by a number: the
+// same for a set that is changed and run again, whose loops then go on where
+// they are, and another for another file, which has a copy of its language to
+// itself. It is 0 until it is told.
+func (s *Seq) OfSet(set int) {
+	s.mu.Lock()
+	s.set = set
+	s.mu.Unlock()
+}
+
 func (s *Seq) runIn(in language, code string) int {
 	s.mu.Lock()
 	s.runID++
-	id := s.runID
+	id, set := s.runID, s.set
 	s.next = nil // this is the set that is to play
 	s.mu.Unlock()
 	if err := s.Err(); err != nil && in.name == s.in().name {
@@ -714,7 +728,7 @@ func (s *Seq) runIn(in language, code string) int {
 		return id
 	} else if err == nil && !s.IsReady() {
 		s.mu.Lock()
-		s.pending = &pendingRun{id, code, in}
+		s.pending = &pendingRun{id, set, code, in}
 		s.mu.Unlock()
 		return id
 	}
@@ -724,7 +738,7 @@ func (s *Seq) runIn(in language, code string) int {
 	if over { // it only rings on: run now, it begins again
 		s.halt(false)
 	}
-	s.runNow(in, id, code)
+	s.runNow(in, id, set, code)
 	return id
 }
 
@@ -739,7 +753,7 @@ func (s *Seq) flushPending() {
 	s.pending = nil
 	s.mu.Unlock()
 	if p != nil {
-		s.runNow(p.in, p.id, p.code)
+		s.runNow(p.in, p.id, p.set, p.code)
 	}
 }
 
@@ -805,16 +819,16 @@ func glicolMessage(addr string, args []string) (send, bool, error) {
 }
 
 // try gives the code, and the samples it names, to the trial Glicol and
-// plays a moment of it. The error is a refusal (Runner.Explain) when Glicol refused
+// plays a moment of it. set is the set it is of (OfSet). The error is a refusal (Runner.Explain) when Glicol refused
 // the code.
-func (s *Seq) try(code string, samples []sample, play bool) error {
+func (s *Seq) try(set int, code string, samples []sample, play bool) error {
 	s.trialMu.Lock()
 	trial := s.trial
 	s.trialMu.Unlock()
 	if trial == nil {
 		return errors.New(s.in().title() + " is not running")
 	}
-	return trial.Try(code, play, func(has map[string]bool, add runner.AddSample) error {
+	return trial.TryOf(set, code, play, func(has map[string]bool, add runner.AddSample) error {
 		for _, sm := range samples {
 			if !has[sm.name] {
 				if err := add(sm.name, sm.left, sm.right, sm.rate); err != nil {
@@ -836,14 +850,14 @@ func (in language) refusal(code string, err error) Note {
 	return n
 }
 
-func (s *Seq) run(id int, code string) {
+func (s *Seq) run(id, set int, code string) {
 	s.runs.Lock()
 	defer s.runs.Unlock()
-	s.runHeld(id, code)
+	s.runHeld(id, set, code)
 }
 
 // runHeld is run with s.runs held.
-func (s *Seq) runHeld(id int, code string) {
+func (s *Seq) runHeld(id, set int, code string) {
 	// ##...# JavaScript, as glicol.org runs it, before anything reads the code
 	asWritten := code
 	code, jsNotes, back, wants := s.in().withJS(code)
@@ -910,7 +924,7 @@ func (s *Seq) runHeld(id int, code string) {
 	}
 	// while a set is mixed in, the one going out plays on beside it
 	s.mu.Lock()
-	s.lastUserCode, s.lastRunID = code, id
+	s.lastUserCode, s.lastRunID, s.lastSet = code, id, set
 	quiet := s.quiet
 	mixOld, mixFresh, linked := s.mixOld, false, s.link != nil
 	if mixOld != "" {
@@ -951,7 +965,7 @@ func (s *Seq) runHeld(id int, code string) {
 		}
 		return
 	}
-	if err := s.try(glCode, samples, true); err != nil {
+	if err := s.try(set, glCode, samples, true); err != nil {
 		n := s.in().refusal(glCode, err)
 		n.RunID = id
 		s.note(n)
@@ -1020,7 +1034,7 @@ func (s *Seq) runHeld(id int, code string) {
 	}
 	buses := s.feed.liveBuses()
 	scored, played, voices := s.in().Prepare(runner.Asked{Set: code, Code: glCode, Section: section, Key: key, BPM: bpmNow, At: at, NextBar: nextBar, Before: before, Buses: buses},
-		func(code string) error { return s.try(code, samples, true) },
+		func(code string) error { return s.try(set, code, samples, true) },
 		func(text string, warn bool) { s.note(Note{Kind: "log", Warn: warn, RunID: id, Text: text}) })
 	key = scored.Key()
 	if link == nil && (says || secBPM > 0 || own) && bpmNow != s.Eng.BPM() {
@@ -1041,7 +1055,8 @@ func (s *Seq) runHeld(id int, code string) {
 	}
 	s.running = true
 	s.mu.Unlock()
-	parts := s.share(id, played, samples, was)
+	parts := s.share(id, set, played, samples, was)
+	s.feed.ofSet(set)
 	if !retimed {
 		s.feed.setCodeRenaming(s.besideOld(scored), parts, samples, rename, id, back)
 	} else { // another time: Glicol begins afresh on a bar line of it
@@ -1324,6 +1339,10 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 	if err := s.Err(); err != nil {
 		return []Note{{Kind: "err", Text: err.Error()}}, false
 	}
+	s.mu.Lock()
+	s.checks++
+	set := -s.checks // it may be any set: it is one of its own
+	s.mu.Unlock()
 	asWritten := code
 	code, out, back, wants := s.in().withJS(code)
 	// the samples it asks for from the web are fetched first, if they may be
@@ -1365,7 +1384,7 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 	if len(missing) > 0 {
 		return append(out, missing...), false
 	}
-	if err := s.try(glCode, samples, true); err != nil {
+	if err := s.try(set, glCode, samples, true); err != nil {
 		return append(out, s.in().refusal(glCode, err)), false
 	}
 	if !all {

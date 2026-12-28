@@ -84,6 +84,7 @@ func (a *App) restoreCode(c recovery.Copy) (*mint.Screen, error) {
 		a.setFile = ""
 		a.loadSound(false)
 	}
+	a.whichSet(a.setFile)
 	a.errs, a.marks = nil, map[int]bool{}
 	a.say("recovered code that was not saved — ^S saves it", false)
 	return nil, nil

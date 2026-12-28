@@ -26,6 +26,8 @@ import (
 type Pool struct {
 	players []lang.Player
 	code    []string // what each engine was last given
+	set     int      // the set that code is of (OfSet)
+	other   []bool   // what each engine was last given is of another set
 	has     []map[string]bool
 
 	work []chan int // to each engine after the first: frames to render
@@ -52,6 +54,7 @@ func Start(e lang.Engine, o lang.Options, n int) (*Pool, error) {
 		p.players = append(p.players, player)
 	}
 	p.code, p.has, p.res = make([]string, len(p.players)), make([]map[string]bool, len(p.players)), make([]result, len(p.players))
+	p.other = make([]bool, len(p.players))
 	p.work = make([]chan int, len(p.players))
 	for i := 1; i < len(p.players); i++ {
 		p.work[i] = make(chan int)
@@ -108,6 +111,7 @@ func each[T any](p *Pool, what string, f func(T) error) error {
 // tempo and the samples (lang.Restarter).
 func (p *Pool) Restart() error {
 	clear(p.code)
+	clear(p.other)
 	return each(p, "start again", lang.Restarter.Restart)
 }
 
@@ -151,6 +155,20 @@ func (p *Pool) SetInput(in func(dst []float32)) {
 	}
 }
 
+// OfSet says which set the code given from here on is of (Setter).
+func (p *Pool) OfSet(set int) {
+	if set == p.set {
+		return
+	}
+	p.set = set
+	for i, player := range p.players {
+		if s, ok := player.(Setter); ok {
+			s.OfSet(set)
+			p.other[i] = p.code[i] != "" // the same code is given again: it is another set's
+		}
+	}
+}
+
 // UpdateParts gives each engine its part of the code (Runner.Split: one
 // part an engine, "" for an engine with none), all to be taken in with
 // the same block. An engine whose part has not changed is left as it is.
@@ -164,7 +182,7 @@ func (p *Pool) UpdateParts(parts []string, give func(part string, has map[string
 		if i < len(parts) {
 			part = parts[i]
 		}
-		if part == p.code[i] {
+		if part == p.code[i] && !p.other[i] {
 			continue
 		}
 		if give != nil && part != "" {
@@ -178,7 +196,7 @@ func (p *Pool) UpdateParts(parts []string, give func(part string, has map[string
 		if err := player.Update(part); err != nil {
 			return err
 		}
-		p.code[i] = part
+		p.code[i], p.other[i] = part, false
 	}
 	return nil
 }
