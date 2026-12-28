@@ -36,7 +36,15 @@ func isLogScroll(k key) bool {
 	return false
 }
 
-// scrollLog moves the log pane. logOff is how many entries above the newest
+// logMost is the furthest back the log goes: its first row.
+func (a *App) logMost() int {
+	if a.logRows > 0 {
+		return a.logRows - 1
+	}
+	return max(0, len(a.log)-1)
+}
+
+// scrollLog moves the log pane. logOff is how many rows above the newest
 // the bottom row shows, so 0 keeps following new lines.
 func (a *App) scrollLog(k key, page int) {
 	if len(a.log) == 0 {
@@ -55,16 +63,17 @@ func (a *App) scrollLog(k key, page int) {
 	case kDown, kPgDn:
 		a.logOff -= step
 	case kHome:
-		a.logOff = len(a.log) - 1
+		a.logOff = a.logMost()
+		if a.logRows > 0 { // as many of the oldest rows as a page has
+			a.logOff = max(0, a.logRows-page)
+		}
 	case kEnd:
 		a.logOff = 0
 	}
 	if a.logOff < 0 {
 		a.logOff = 0
 	}
-	if a.logOff > len(a.log)-1 {
-		a.logOff = len(a.log) - 1
-	}
+	a.logOff = min(a.logOff, a.logMost())
 }
 
 // pendingLabel is the transport hint while a prefix is waiting for its key.

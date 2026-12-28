@@ -204,7 +204,8 @@ type App struct {
 	plugOver    map[string]plugOverride    // what the person changed of a plug-in's layout
 
 	log       []logLine // session log: errors, puts, cues, what you did
-	logOff    int       // lines above the newest; 0 keeps the latest in view
+	logOff    int       // rows above the newest (messages, where Mint breaks them); 0 keeps the latest in view
+	logRows   int       // the rows the whole log takes as last drawn, 0 where Mint breaks them
 	status    string    // the message row; it does not expire
 	statusErr bool
 	statusAt  time.Time

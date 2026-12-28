@@ -247,11 +247,7 @@ func (a *App) paintLog(p *mint.Paint) {
 		p.Text(0, row+1, "errors and messages stay here", mint.RoleMuted)
 		return
 	}
-	if a.logOff > len(a.log)-1 {
-		a.logOff = len(a.log) - 1
-	}
 	w, h := p.Size()
-	log, back := a.log, a.logOff
 	// Where Mint gives each line of the log one row, a line too long for it is
 	// given as several. In its other layouts it does that itself, or has no
 	// room for it.
@@ -260,13 +256,9 @@ func (a *App) paintLog(p *mint.Paint) {
 	if w < 60 {
 		timeW = len("04:05")
 	}
-	if whole { // only those that can be seen
-		log, back = log[:len(log)-back], 0
-		log = log[max(0, len(log)-h):]
-	}
 	var entries []mint.JournalEntry
 	var goesOn []bool // whether each goes on with the one above
-	for _, l := range log {
+	for _, l := range a.log {
 		kind := mint.JournalPlain
 		switch l.Kind {
 		case "err":
@@ -275,7 +267,7 @@ func (a *App) paintLog(p *mint.Paint) {
 			kind = mint.JournalInfo
 		}
 		rows := []string{l.Text}
-		if room := w - timeW - 3; whole && len([]rune(l.Text)) > room {
+		if room := w - timeW - 3; whole && len(l.Text) > room && wide(l.Text) > room {
 			rows = wrapWhole(clean.Line(l.Text), room, 2)
 		}
 		for i, row := range rows {
@@ -283,11 +275,17 @@ func (a *App) paintLog(p *mint.Paint) {
 			goesOn = append(goesOn, i > 0)
 		}
 	}
-	p.Journal(entries, mint.JournalOpts{Back: back, NarrowW: logNarrowW, ShortH: logShortH})
+	a.logRows = 0
+	if whole {
+		a.logRows = len(entries)
+	}
+	a.logOff = min(a.logOff, a.logMost())
+	p.Journal(entries, mint.JournalOpts{Back: a.logOff, NarrowW: logNarrowW, ShortH: logShortH})
 	if !whole {
 		return
 	}
 	// a line that goes on has no time and no mark of its own
+	goesOn = goesOn[:len(goesOn)-a.logOff]
 	for y, on := range goesOn[max(0, len(goesOn)-h):] {
 		if on {
 			p.Text(0, y, strings.Repeat(" ", timeW+2), mint.RoleText)
@@ -440,15 +438,20 @@ func wrapWhole(s string, w, indent int) []string {
 	}
 	for _, word := range strings.Fields(s) {
 		r := []rune(word)
-		if len(cur) > 0 && len(cur)+1+len(r) > room() {
+		if len(cur) > 0 && wide(string(cur))+1+wide(word) > room() {
 			flush()
 		}
-		for len(r) > room() { // longer than a row: broken at its end
+		for wide(string(r)) > room() { // longer than a row: broken at its end
 			if len(cur) > 0 {
 				flush()
 			}
-			cur = append(cur, r[:room()]...)
-			r = r[room():]
+			n, cols := 0, 0 // the letters that fit: some are two columns wide
+			for n < len(r) && (n == 0 || cols+wide(string(r[n])) <= room()) {
+				cols += wide(string(r[n]))
+				n++
+			}
+			cur = append(cur, r[:n]...)
+			r = r[n:]
 			flush()
 		}
 		if len(cur) > 0 {
