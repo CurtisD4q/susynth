@@ -19,6 +19,7 @@ a module. The rest of susynth is `internal` and is not for a language to use.
 | `kit/fpu` | has the thread that makes sound treat numbers too small to matter as zero, as susynth's own does |
 | `kit/fx` | what the engine asks of an effect, and of where effects come from |
 | `kit/fxhelp` | what an effects helper is built with: a program beside susynth that makes the sound of a module's effects (`fxhelp.Serve(source, os.Stdin, os.Stdout)`) |
+| `kit/langhelp` | what a language is built with that a module runs in its helper, beside susynth and not inside it (`langhelp.Serve(open, os.Stdin, os.Stdout)`), and susynth's end of the same lines. susynth starts no such helper yet |
 | `kit/audiotest` | measures sound for tests: how clean a tone is, how much it distorts or aliases, whether a change clicks, how a reverb decays, how a filter responds |
 
 `kit/example/knock` is a whole language in one file. `kit/example/rounds` is a small one that
