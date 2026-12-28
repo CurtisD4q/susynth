@@ -456,3 +456,64 @@ func TestALateHelperKeepsThePartsPlaces(t *testing.T) {
 		t.Errorf("their places: %v", s.slots)
 	}
 }
+
+// A part that is silent for a while, in an effect that goes on, has the same effect
+// when it is heard again: parts that come meanwhile are given places that nobody
+// has. So its sound is the same however few notes are given at a time.
+func TestAPartKeepsItsEffects(t *testing.T) {
+	h, l := host(t)
+	parts := []string{"far"}
+	notes := []lang.Event{{Kind: lang.EventEffect, Part: "far", Voice: "echo", ID: 1}}
+	for i := range 4 {
+		n := note("far", "bell", 0.1+3.3*float64(i), 0.05)
+		n.Into = 1
+		notes = append(notes, n)
+	}
+	for i := range 40 {
+		p := fmt.Sprint("p", i)
+		parts = append(parts, p)
+		notes = append(notes, note(p, "bell", 0.28*float64(i), 0.02))
+	}
+	slices.SortStableFunc(notes, func(a, b lang.Event) int { return cmp.Compare(a.At, b.At) })
+	var first []float32 // with all the notes given at once
+	for turn := range 3 {
+		s := open(t, h)
+		if turn == 0 {
+			s.Give(slices.Clone(notes), 13)
+		}
+		rest := notes
+		var all []float32
+		into := make([][]float32, len(parts))
+		for i := range into {
+			into[i] = make([]float32, 960)
+		}
+		for b := range 1150 {
+			if turn > 0 {
+				upTo := float64(480*(b+1)+200) / rate
+				n := 0
+				for n < len(rest) && rest[n].At < upTo {
+					n++
+				}
+				s.Give(slices.Clone(rest[:n]), upTo)
+				rest = rest[n:]
+			}
+			if s.Render(int64(480*b), 480, parts, into, 10*time.Second) {
+				t.Fatal(b, l)
+			}
+			all = append(all, into[0]...)
+		}
+		s.Close()
+		if first == nil {
+			first = all
+			continue
+		}
+		if i := slices.IndexFunc(all, func(x float32) bool { return x != 0 }); i < 0 {
+			t.Fatal("nothing is heard")
+		}
+		for i := range all {
+			if all[i] != first[i] {
+				t.Fatalf("turn %d: it is %v and not %v at frame %d", turn, all[i], first[i], i/2)
+			}
+		}
+	}
+}
