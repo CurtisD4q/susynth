@@ -59,7 +59,7 @@ usage:
                                             note and where it lights, chains, sections, the log
   susynth soak [flags] set.glicol    play a set live for a while and report how safely:
                                             render time against the time it had, dropouts
-  susynth samples                    list the sample banks found in the samples folder, and the sample aliases
+  susynth samples                    list the sample banks found in the samples folder, and the samples the modules bring
   susynth samples packs              list free sample libraries that can be downloaded
   susynth samples install NAME       download one into the samples folder (tr808, vcsl, vsco)
   susynth devices                    list detected audio outputs and MIDI devices
@@ -336,9 +336,9 @@ func main() {
 			}
 			own := ownSamples()
 			if len(own) == 0 {
-				fmt.Fprintln(stdout, noOwnSamples())
+				fmt.Fprintln(stdout, noOwnSamples)
 			} else {
-				fmt.Fprintf(stdout, "Glicol's own samples, played with no folder (%d): sp \\NAME\n", len(own))
+				fmt.Fprintf(stdout, "samples the modules bring, played with no folder (%d): sp \\NAME\n", len(own))
 			}
 			for i := 0; i < len(own); i += 6 {
 				fmt.Fprint(stdout, " ")
@@ -346,10 +346,6 @@ func main() {
 					fmt.Fprintf(stdout, " %-12s", n)
 				}
 				fmt.Fprintln(stdout)
-			}
-			fmt.Fprintln(stdout, "names that Glicol's samples lack, each playing the sample it means (a bank of the same name plays instead):")
-			for _, p := range synth.SampleAliases() {
-				fmt.Fprintf(stdout, "  \\%-14s %s\n", p[0], p[1])
 			}
 			return
 		case "devices":
@@ -789,7 +785,8 @@ func render(args []string) int {
 	if *stems {
 		trace = e.TraceLimiter()
 	}
-	rep, plugs, errs, err := renderTo(e, in, code, *out, *secs, target)
+	said := &onceEach{w: stderr} // what is said of the set is as true of its stems
+	rep, plugs, errs, err := renderSaying(said, e, in, code, *out, *secs, target, nil)
 	if err != nil || errs > 0 {
 		if err != nil {
 			fmt.Fprintln(stderr, "susynth:", err)
@@ -838,7 +835,7 @@ func render(args []string) int {
 		se := engine.New()
 		se.OnlyTrack(name)
 		replay := se.ReplayLimiter(trace)
-		if _, _, errs, err := renderTo(se, in, code, file, *secs, nil); err != nil || errs > 0 {
+		if _, _, errs, err := renderSaying(said, se, in, code, file, *secs, nil, nil); err != nil || errs > 0 {
 			if err != nil {
 				fmt.Fprintln(stderr, "susynth:", err)
 			}
@@ -905,6 +902,23 @@ func exportMIDI(args []string) int {
 	}
 	fmt.Fprintln(stdout)
 	return 0
+}
+
+// onceEach writes each line that comes to it once.
+type onceEach struct {
+	w    io.Writer
+	said map[string]bool
+}
+
+func (o *onceEach) Write(b []byte) (int, error) {
+	if o.said[string(b)] {
+		return len(b), nil
+	}
+	if o.said == nil {
+		o.said = map[string]bool{}
+	}
+	o.said[string(b)] = true
+	return o.w.Write(b)
 }
 
 // masterTarget is the loudness a render is mastered to: what -master says
@@ -1066,9 +1080,13 @@ func renderRaw(in, code, out string, secs float64) int {
 		fmt.Fprintln(stderr, "susynth: the engine of this set's language does not give its whole sound by itself, so there is nothing raw to write")
 		return 1
 	}
-	if err := live.AddSamples(playing, vm.AddSample, code); err != nil {
+	absent, err := live.AddSamples(playing, vm.AddSample, code)
+	if err != nil {
 		fmt.Fprintf(stderr, "%s: %s\n", in, strings.ReplaceAll(err.Error(), "\n", "\n"+in+": "))
 		return 1
+	}
+	for _, a := range absent {
+		fmt.Fprintf(stderr, "warning: %s: %s\n", in, a)
 	}
 	if err := vm.Update(code); err != nil {
 		sayRefused(in, code, err)

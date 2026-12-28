@@ -6,22 +6,18 @@ import (
 	"strings"
 )
 
-// GlicolSample finds the sound a Glicol sp node names (sp \name): one of
-// Glicol's own samples, which susynth carries (\808bd, \guitar), the first
-// file of a bank in the samples folder (\kicks), or another of its files
-// by number (\kicks_2 is the third). It is read from disk or decoded the
-// first time. It returns nil, nil when there is no such sound.
+// GlicolSample finds the sound a Glicol sp node names (sp \name): a
+// sample a module brings, the first file of a bank in the samples folder
+// (\kicks), or another of its files by number (\kicks_2 is the third). It
+// is read from disk or decoded the first time. It returns nil, nil when
+// there is no such sound: no other plays under the name.
 func GlicolSample(name string) (*Sample, error) {
 	sm, err := glicolSample(name)
 	if sm != nil || err != nil {
 		return sm, err
 	}
-	// a name Glicol's set lacks but code asks for (sp \808hh) plays the sample it means
-	if to, ok := SampleAlias(name); ok {
-		return glicolSample(to)
-	}
 	// glicol.org once numbered a sample's files from 0 (sp \808bd_0 in
-	// Glicol's own node examples); here each of its samples is one file
+	// Glicol's own node examples); here each of a module's samples is one file
 	if base, ok := strings.CutSuffix(name, "_0"); ok {
 		if _, own := builtinInfo()[base]; own {
 			return glicolSample(base)

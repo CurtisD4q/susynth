@@ -7,7 +7,7 @@
 //
 // SUSYNTH_TEST_FX_HELPER names a helper already built, to use as it is;
 // otherwise the module's source is had as internal/modtest has it. The
-// tests are given Glicol's samples too, which are the Glicol module's.
+// tests are given samples of their own too (internal/testsamples).
 //
 // A package's TestMain calls Main. If the helper cannot be had, the
 // package's tests fail and say why: the sound of every set is held by
@@ -30,9 +30,9 @@ import (
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/fxhost"
 	"github.com/CurtisD4q/susynth/internal/glicoltest"
-	"github.com/CurtisD4q/susynth/internal/modsamples"
 	"github.com/CurtisD4q/susynth/internal/modtest"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/testsamples"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
@@ -104,20 +104,14 @@ func Run(m *testing.M) int {
 	defer host.Close()
 	engine.AddEffects(host)
 	songmodel.EffectNames = engine.EffectNames
-	// and Glicol's samples, which are the Glicol module's
-	samples, err := glicolSamples()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "fxtest: these tests need the Glicol module's samples, which could not be had:\n"+strings.TrimSpace(err.Error()))
-		return 1
-	}
-	synth.AddSampleSet(samples)
+	synth.AddSampleSet(testsamples.Set{}) // no module brings a sample: those the tests play are made for them
 	return m.Run()
 }
 
 // Install adds the Sonic Pi module and the Glicol module to the modules
 // folder dir, as a person adds them, for a test that runs the program
-// itself: the program then has their effects and samples as any susynth
-// with them added has.
+// itself: the program then has their effects as any susynth with them
+// added has. It has no samples.
 func Install(dir string) error {
 	glicol, err := modtest.Glicol.Source()
 	if err != nil {
@@ -157,13 +151,4 @@ func Install(dir string) error {
 		return fmt.Errorf("adding the Sonic Pi module: %w", err)
 	}
 	return nil
-}
-
-// glicolSamples is the Glicol module's samples, read.
-func glicolSamples() (*modsamples.Archive, error) {
-	b, err := modtest.GlicolSamples()
-	if err != nil {
-		return nil, err
-	}
-	return modsamples.Read(b)
 }

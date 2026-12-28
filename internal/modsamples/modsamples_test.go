@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CurtisD4q/susynth/internal/modtest"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/testsamples"
 )
 
 func archive(t *testing.T, files map[string]string) []byte {
@@ -72,21 +72,13 @@ func TestAnArchiveOfSamples(t *testing.T) {
 
 // The samples of the added modules are one set, read when first asked
 // for; a module whose archive is not the one it names is passed over, and
-// that is said. The program plays a module's sample as it plays its own.
+// that is said. The program plays a module's sample by its name.
 func TestTheSamplesOfAddedModules(t *testing.T) {
-	zipped, err := modtest.GlicolSamples() // a real file to put in a module of the test's own
+	b, err := testsamples.Set{}.FLAC(testsamples.Kick) // a real sound to put in a module of the test's own
 	if err != nil {
 		t.Fatal(err)
 	}
-	glicol, err := Read(zipped)
-	if err != nil {
-		t.Fatal(err)
-	}
-	borrowed, err := glicol.FLAC("808bd")
-	if err != nil {
-		t.Fatal(err)
-	}
-	real := string(borrowed)
+	real := string(b)
 	dir := filepath.Join(t.TempDir(), "modules")
 	if _, err := modules.Add(dir, module(t, "drums", archive(t, map[string]string{"thump.flac": real, "kick.flac": "first"}), ""), false); err != nil {
 		t.Fatal(err)
@@ -113,7 +105,7 @@ func TestTheSamplesOfAddedModules(t *testing.T) {
 	// the program plays it: a module's sample is known by its name
 	old := synth.UseSampleSets(m)
 	t.Cleanup(func() { synth.UseSampleSets(old...) })
-	if !synth.IsBuiltinSample("thump") || synth.IsBuiltinSample("808bd") {
+	if !synth.IsBuiltinSample("thump") || synth.IsBuiltinSample(testsamples.Kick) {
 		t.Errorf("the program's samples: %v", synth.BuiltinSamples())
 	}
 	if word, err := synth.BuiltinWord("thump"); err != nil || word != "@sp.thump" {

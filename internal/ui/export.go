@@ -160,7 +160,8 @@ func (a *App) exportSound(typed string) {
 			if len(warned) > 0 {
 				msg += " · " + warned[0]
 			}
-			return msg, len(warned) > 0 || (rep.Mastered && !rep.Reached)
+			without := absentFrom(ns)
+			return msg + without, without != "" || len(warned) > 0 || (rep.Mastered && !rep.Reached)
 		}()
 		a.later(msg, isErr)
 	}()

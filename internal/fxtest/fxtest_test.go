@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/fxhost"
+	"github.com/CurtisD4q/susynth/internal/modsamples"
+	"github.com/CurtisD4q/susynth/internal/modtest"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/kit/fpu"
 )
@@ -86,15 +88,18 @@ func TestASilentTailInTheHelperCostsNoMoreThanSound(t *testing.T) {
 	}
 }
 
-// The Glicol module brings the samples susynth says it does: what a set
-// is told to add for a sample that is not here is right.
-func TestTheGlicolModuleBringsWhatSusynthSaysItDoes(t *testing.T) {
-	a, err := glicolSamples()
+// The Glicol module brings no samples, and susynth knows of no module that
+// does: nobody is told to add one for a sample.
+func TestTheGlicolModuleBringsNoSamples(t *testing.T) {
+	src, err := modtest.Glicol.Source()
 	if err != nil {
 		t.Fatal(err)
 	}
-	k, _ := modules.BringsSample("808bd")
-	if got := a.Names(); !slices.Equal(got, k.Samples) {
-		t.Errorf("the module has\n%v\nand susynth says\n%v", got, k.Samples)
+	m, err := modules.Read(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, ok := m.Files[modsamples.Role]; ok {
+		t.Errorf("it brings %+v", f)
 	}
 }

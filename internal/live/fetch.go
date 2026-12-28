@@ -253,7 +253,7 @@ func wanted(wants []runner.Want) (need []runner.Want, notes []Note, stop bool) {
 			notes = append(notes, Note{Kind: "err", Line: w.Line, Text: err.Error()})
 			stop = true
 		case synth.IsBuiltinSample(w.Name):
-			notes = append(notes, Note{Kind: "log", Warn: true, Text: fmt.Sprintf("line %d: \\%s is one of Glicol's own samples, so the one at %s is not fetched", w.Line, w.Name, host)})
+			notes = append(notes, Note{Kind: "log", Warn: true, Text: fmt.Sprintf("line %d: \\%s is a sample a module brings, so the one at %s is not fetched", w.Line, w.Name, host)})
 		case have:
 			// fetched before, or the person's own sample has the name
 			if was := formerly(dir, w.Name); own && was != "" && was != w.URL {

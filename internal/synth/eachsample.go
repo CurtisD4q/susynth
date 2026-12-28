@@ -8,12 +8,12 @@ import (
 // Recorded is a sample a set can play, by the name it plays it by.
 type Recorded struct {
 	Name string // sp \Name
-	Own  bool   // one of Glicol's, which every copy of the program has
+	Own  bool   // a module's
 	Is   string // what file it is and as of when; "" for Own
 	s    *Sample
 }
 
-// Recordings are Glicol's own samples and every file of the samples folder.
+// Recordings are the modules' samples and every file of the samples folder.
 func Recordings() []Recorded {
 	var out []Recorded
 	for _, n := range BuiltinSamples() {

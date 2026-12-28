@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +29,9 @@ func full(n int) string {
 	}
 	return b.String()
 }
+
+// aSample is a sample a set plays.
+var aSample = regexp.MustCompile(`\bsp \\[\w-]+`)
 
 // onCores renders code with that many engines allowed.
 func onCores(t *testing.T, cores int, code string, seconds float64) ([]float32, []Note) {
@@ -60,6 +64,7 @@ func TestSharedAmongEnginesASetSoundsTheSame(t *testing.T) {
 			continue // picks afresh each run
 		}
 		code, _, _ = WithJS(main.Runner, code)
+		code = aSample.ReplaceAllString(code, `sp \test_kick`) // glicol.org's samples are not here, and silence is the same in any engine
 		code = full(4) + code
 		used := map[int]bool{} // the engines the song's own chains are on
 		_, homes := main.Split(code, 4, nil)
