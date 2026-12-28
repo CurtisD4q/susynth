@@ -41,14 +41,15 @@ func (a *App) soundServerGone() {
 	a.say("the sound server has stopped, so nothing is heard: susynth plays on, and joins it again when it is back (Alt+a picks another output)", true)
 	ctx, cancel := context.WithCancel(context.Background())
 	a.rejoin = cancel
+	every, open := rejoinEvery, rejoinSound
 	go func() {
 		for {
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(rejoinEvery):
+			case <-time.After(every):
 			}
-			s, err := rejoinSound(name)
+			s, err := open(name)
 			if err != nil {
 				continue
 			}

@@ -18,7 +18,7 @@ import (
 // A connection that has ended is a server that is gone; a server that is slow, or
 // does not know the stream, is one only when that goes on.
 func TestWhenTheServerIsGone(t *testing.T) {
-	slow, unknown := error(context.DeadlineExceeded), error(proto.Error(5))
+	slow, unknown := context.DeadlineExceeded, proto.Error(5)
 	for _, c := range []struct {
 		errs []error
 		want bool
