@@ -233,7 +233,9 @@ func main() {
 	live.NoModules = func() bool { return len(modules.Named(modulesDir())) == 0 }
 	live.EffectNotes = func() []string { return append(chosen.Notes(), moduleEffects.Notes()...) }
 	live.BrokenEffects = moduleEffects.Broken
-	songmodel.EffectNames = sync.OnceValue(engine.EffectNames) // asked at every key: found once
+	// asked at every key: found once. Those a known module would bring are among
+	// them: a set that names one asks for an effect, and for no plug-in
+	songmodel.EffectNames = sync.OnceValue(func() []string { return modules.EffectNames(engine.EffectNames()) })
 	args, err := takeLang(args)
 	if err != nil {
 		fmt.Fprintln(stderr, "susynth:", err)
@@ -425,6 +427,9 @@ func sayNotes(w io.Writer, path string, ns []live.Note) (errs int) {
 			errs++
 			fmt.Fprintf(w, "%s:%d: %s: -fetch lets this command, or say yes when the editor asks\n", path, n.Line, n.Text)
 		case "log":
+			if n.Warn && n.Text == toldWithout {
+				continue
+			}
 			if n.Warn { // the render scripts count these: what susynth could not play
 				if n.Line > 0 {
 					fmt.Fprintf(w, "warning: %s:%d: %s\n", path, n.Line, n.Text)

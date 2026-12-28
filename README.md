@@ -248,11 +248,13 @@ language in it.
 | a set with an effect in a comment line, `// keys through reverb`, or a bus on one (a bus is one effect that several chains share) | the [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) | `reverb is not found: it is an effect the sonicpi module brings, and that module is not added` |
 
 A set that asks for an effect is not played at all until the Sonic Pi module is there: it would
-not sound as it was written. The starter set the editor opens with, the five template songs,
-`examples/first.glicol`, `examples/glass_circuit.glicol` and the plans in `examples/plans` need
-only the Glicol module. A song made [from a plan](#from-a-plan) (`susynth compose` and `part`)
-needs both where the plan's sounds have effects: words such as `drive`, `high cut` and `reverb`
-are effects.
+not sound as it was written. A set that has the line `// effects: optional` is played without
+them, and says which. The starter set the editor opens with, the five template songs,
+`examples/first.glicol` and `examples/glass_circuit.glicol` need only the Glicol module. A song
+made [from a plan](#from-a-plan) (`susynth compose` and `part`) needs both to sound as the plan
+says: words such as `drive`, `high cut` and `reverb` are effects. With the Glicol module alone it
+is made all the same, with that line in it, and says what it goes without. Add the Sonic Pi
+module, and the same set has its effects.
 
 **The Glicol module** is a folder of files. Nothing in it needs building:
 
@@ -592,8 +594,8 @@ work that used to need a script:
 each track's level too) as JSON.
 
 <a id="from-a-plan"></a>
-**From an idea: a plan.** (With [the Sonic Pi module](#add-the-modules) added, if its
-sounds have effects, as most do.) Before a set there can be a plan: what was asked for, written so that
+**From an idea: a plan.** (A plan's sounds are made with the effects of
+[the Sonic Pi module](#add-the-modules); without it the song is made, and plays without them.) Before a set there can be a plan: what was asked for, written so that
 nothing in it can be read two ways, by you or by an AI agent. `susynth plan song.plan`
 reads one, and says every mistake and everything missing with its line and its fix, and
 `susynth compose song.plan` makes the set.

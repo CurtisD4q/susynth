@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/modules"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 const smallPlan = `tempo: 140
@@ -37,30 +39,25 @@ part lead
 motif m: A4 _ C5 -
 `
 
-// A plan whose sounds need an effects module that is not added is not at
-// fault, and neither is susynth: what to add is said, and nothing is written.
-func TestComposeSaysWhichModuleAPlanNeeds(t *testing.T) {
+// A part whose sound needs an effects module that is not added is written into
+// its set all the same, and the set says, on one line, that it plays without it.
+func TestAPartIsMadeWithoutItsEffects(t *testing.T) {
 	dir := t.TempDir()
-	said, err := os.Create(filepath.Join(dir, "said"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	old, was := engine.UseEffects(nil), os.Stderr
-	os.Stderr = said
-	t.Cleanup(func() { engine.UseEffects(old); os.Stderr = was; _ = said.Close() })
+	old, names := engine.UseEffects(nil), songmodel.EffectNames
+	songmodel.EffectNames = func() []string { return modules.EffectNames(engine.EffectNames()) }
+	t.Cleanup(func() { engine.UseEffects(old); songmodel.EffectNames = names })
 	in := filepath.Join(dir, "small.plan")
 	if err := os.WriteFile(in, []byte(smallPlan), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if composeCmd([]string{in}) == 0 {
-		t.Error("made without its effects")
+	for _, part := range []string{"lead", "bass"} {
+		if code := partCmd([]string{in, part}); code != 0 {
+			t.Fatalf("%s: it ended with %d", part, code)
+		}
 	}
-	b, err := os.ReadFile(said.Name())
-	if got := string(b); err != nil || !strings.Contains(got, "it is an effect the sonicpi module brings") || strings.Contains(got, "a fault here") {
-		t.Errorf("said %q", got)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "small.glicol")); err == nil {
-		t.Error("a set was written")
+	b, err := os.ReadFile(filepath.Join(dir, "small.glicol"))
+	if err != nil || strings.Count(string(b), "\n// effects: optional\n") != 1 || !strings.Contains(string(b), "\nlead: ") || !strings.Contains(string(b), "\nbass: ") {
+		t.Errorf("%v\n%s", err, b)
 	}
 }
 

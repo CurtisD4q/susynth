@@ -97,6 +97,10 @@ func turn(in, name, piece string) error {
 	if err != nil {
 		return err
 	}
+	code, without := withoutEffects(code)
+	if without != "" {
+		sayProblems(in, []plan.Problem{{Kind: "note", What: without}})
+	}
 	for _, l := range strings.Split(was, "\n") {
 		if m := byHand.FindStringSubmatch(l); m != nil && parts[m[1]+m[2]] != nil && !strings.Contains(code, l+"\n") {
 			if with := aboveChain(code, m[1]+m[2], []string{l}); len(mistakesOf(with)) == 0 {
@@ -106,7 +110,7 @@ func turn(in, name, piece string) error {
 			}
 		}
 	}
-	if err := lacksOf(code, parts); err != nil {
+	if err := lacksOf(parts); err != nil {
 		return err
 	}
 	if wrong := mistakesOf(code); len(wrong) > 0 {

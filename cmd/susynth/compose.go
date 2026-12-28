@@ -111,8 +111,15 @@ func composeCmd(args []string) int {
 	if err != nil {
 		return fail(err)
 	}
-	if err := lacksOf(code, parts); err != nil {
+	if err := lacksOf(parts); err != nil {
 		return fail(err)
+	}
+	code, without := withoutEffects(code)
+	if without != "" {
+		rep.Problems = append(rep.Problems, plan.Problem{Kind: "note", What: without})
+		if !*asJSON {
+			sayProblems(in, rep.Problems[len(rep.Problems)-1:])
+		}
 	}
 	if wrong := mistakesOf(code); len(wrong) > 0 {
 		m := wrong[0]

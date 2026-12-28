@@ -85,11 +85,12 @@ func TestAPlansDrumWords(t *testing.T) {
 	}
 }
 
-// Every plan in examples makes a set that is right, where nothing is added but
-// the Glicol module, and there are no samples.
+// Every plan in examples makes a set that plays where nothing is added but the
+// Glicol module, and there are no samples. What it goes without is said once by
+// each command: which effects, and which module has them.
 func TestTheExamplePlansNeedGlicolAlone(t *testing.T) {
 	if testing.Short() {
-		t.Skip("composes and checks each")
+		t.Skip("composes, checks and plays each")
 	}
 	glicol, err := modtest.Glicol.Source()
 	if err != nil {
@@ -99,19 +100,34 @@ func TestTheExamplePlansNeedGlicolAlone(t *testing.T) {
 	if _, err := modules.Add(filepath.Join(dir, "data", "modules"), glicol, false); err != nil {
 		t.Fatal(err)
 	}
+	run := func(args ...string) (string, error) {
+		cmd := exec.Command(os.Args[0], args...)
+		cmd.Env = append(os.Environ(), "SUSYNTH_IS_PROGRAM=1", chosen.Env+"=module", "HOME="+dir,
+			"SUSYNTH_DATA="+filepath.Join(dir, "data"), "SUSYNTH_CACHE="+filepath.Join(dir, "cache"))
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
 	plans, _ := filepath.Glob("../../examples/plans/*.plan")
 	if len(plans) < 2 {
 		t.Fatalf("%d plans", len(plans))
 	}
 	for _, p := range plans {
 		set := filepath.Join(dir, strings.TrimSuffix(filepath.Base(p), ".plan")+".glicol")
-		for _, args := range [][]string{{"compose", "-o", set, p}, {"check", set}} {
-			cmd := exec.Command(os.Args[0], args...)
-			cmd.Env = append(os.Environ(), "SUSYNTH_IS_PROGRAM=1", chosen.Env+"=module", "HOME="+dir,
-				"SUSYNTH_DATA="+filepath.Join(dir, "data"), "SUSYNTH_CACHE="+filepath.Join(dir, "cache"))
-			if out, err := cmd.CombinedOutput(); err != nil || strings.Contains(string(out), "warning") {
+		for _, args := range [][]string{{"compose", "-o", set, p}, {"check", "-listen", set}, {"render", "-seconds", "4", "-stems", set}} {
+			out, err := run(args...)
+			if err != nil || strings.Count(out, "plays without distortion, filter") != 1 || strings.Count(out, "the sonicpi module brings") != 1 ||
+				strings.Count(out, "note: ")+strings.Count(out, "warning: ") != 1 {
 				t.Fatalf("susynth %s: %v\n%s", strings.Join(args, " "), err, out)
 			}
+		}
+		// a set that does not say so is refused, as any other is
+		b, _ := os.ReadFile(set)
+		text := strings.Replace(string(b), "// effects: optional\n", "", 1)
+		if text == string(b) || os.WriteFile(set, []byte(text), 0o644) != nil {
+			t.Fatal("the set does not say that its effects are optional")
+		}
+		if out, err := run("check", set); err == nil || !strings.Contains(out, "is not found: it is an effect the sonicpi module brings") {
+			t.Errorf("without the line: %v\n%s", err, out)
 		}
 	}
 }

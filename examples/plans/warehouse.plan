@@ -1,6 +1,5 @@
 # A song as unlike Night Drive as could be: hard, fast, few notes.
-# Its drums are the ones the set's language has of its own, and no sound has an
-# effect, so it needs no samples and no module but the language's.
+# Its drums are the ones the set's language has of its own, so it needs no samples.
 
 title: Warehouse
 idea: angry techno at 138. short, hard kick on every beat, one line that never changes notes much, snare only after the drop. no chords, no reverb on the kick
@@ -19,12 +18,12 @@ section drop 16 bars like build     (guess: "techno")
   out: kick snare for the last beat (guess: "techno")
 
 part kick
-  sound: kick, punchy, dry          (guess: "short, hard")
+  sound: kick, punchy, dirty, dry   (guess: "short, hard")
   rhythm: X _ X _ X _ X _
 
 part line
   job: bass                         (guess: "one line")
-  sound: saw, attack 1 ms, decay 180 ms   (guess: "angry")
+  sound: saw, squelchy, drive 45%   (guess: "angry")
   range: A1 to A2                   (guess: "techno")
   notes: motif line
   length: 60%                       (guess: "angry")
