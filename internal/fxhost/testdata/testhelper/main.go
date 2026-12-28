@@ -1,11 +1,13 @@
 // Command testhelper is an effects helper for the tests of
 // internal/fxhost: it serves a few effects of its own that halve the
-// sound, follow a sidechain, never answer, or end the program.
+// sound, follow a sidechain, answer late or never, or end or freeze the
+// program.
 package main
 
 import (
 	"os"
 	"slices"
+	"syscall"
 	"time"
 
 	"github.com/CurtisD4q/susynth/kit/fx"
@@ -16,6 +18,7 @@ type own struct {
 	name string
 	gain float64
 	key  []float32
+	late bool // it has been late
 }
 
 func (o *own) Set(opts map[string]float64) {
@@ -29,6 +32,14 @@ func (o *own) Process(out, in []float32) {
 	switch o.name {
 	case "test_crash":
 		os.Exit(3)
+	case "test_freeze": // the whole program, until it is let go on
+		syscall.Kill(os.Getpid(), syscall.SIGSTOP)
+		time.Sleep(50 * time.Millisecond) // it does not stop at once
+	case "test_late": // the first time
+		if !o.late {
+			o.late = true
+			time.Sleep(700 * time.Millisecond)
+		}
 	case "test_hang":
 		time.Sleep(time.Hour)
 	case "test_key": // the sidechain, where there is one; silence where not
@@ -47,7 +58,7 @@ func (o *own) Process(out, in []float32) {
 
 type tests struct{}
 
-var names = []string{"test_crash", "test_half", "test_hang", "test_key"}
+var names = []string{"test_crash", "test_freeze", "test_half", "test_hang", "test_key", "test_late"}
 
 func (tests) Names() []string           { return names }
 func (tests) DefaultMix(string) float64 { return 0.25 }

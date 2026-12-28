@@ -198,6 +198,7 @@ type Engine struct {
 	tickWork, tickMade time.Duration // render time since Run last looked, and the sound it made
 	tickWait           time.Duration // and how long it waited for the lock
 	tickStop           time.Duration // the longest it was off the processor within a block, for want of something else
+	tickGave           time.Duration // how long it waited for effects that did not answer
 	tickQueue          time.Duration // how long it stood ready within its blocks while others had the processor
 	waited             rt.Queue      // which is read from this
 
@@ -1458,14 +1459,14 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 		taken := heard - lost // of what is written here
 		want := taken + int64(ahead.Seconds()*SampleRate)
 		e.mu.Lock()
-		m := moment{work: e.tickWork, made: e.tickMade, wait: e.tickWait}
+		m := moment{work: e.tickWork, made: e.tickMade, wait: e.tickWait, gave: e.tickGave}
 		if done := looked.Add(m.work + m.wait); done.After(due) {
 			due = done
 		}
 		m.held, looked = max(0, now.Sub(due)), now
 		m.work, m.held = m.work-e.tickQueue, m.held+e.tickQueue
 		m.stopped(e.tickStop, ahead)
-		e.tickWork, e.tickMade, e.tickWait, e.tickStop, e.tickQueue = 0, 0, 0, 0, 0
+		e.tickWork, e.tickMade, e.tickWait, e.tickStop, e.tickQueue, e.tickGave = 0, 0, 0, 0, 0, 0
 		did.add(m)
 		if fell := written > 0 && written < taken; (fell || ranDry) && e.playing { // a gap while nothing plays can't be heard
 			e.underruns++
