@@ -199,20 +199,5 @@ func (s *Seq) soundsFor(id int, code string, extra []sample) (samples []sample, 
 
 // NoSample says there is no sample by that name, and what there is.
 func NoSample(name string) string {
-	msg := fmt.Sprintf("there is no sample called \\%s: a sample is a file in your samples folder, and a bank there is \\bank, or \\bank_2 for its third file", name)
-	if sonicPiSample(name) {
-		msg += " · \\" + name + " is one of Sonic Pi's samples, which susynth does not carry: put the file in your samples folder to play it"
-	}
-	return msg
-}
-
-// sonicPiSample reports whether name looks like one of Sonic Pi's
-// samples (bd_haus, loop_amen, drum_snare_hard).
-func sonicPiSample(name string) bool {
-	for _, p := range []string{"ambi_", "bass_", "bd_", "drum_", "elec_", "glitch_", "guit_", "hat_", "loop_", "mehackit_", "misc_", "perc_", "sn_", "tabla_", "vinyl_", "arovane_"} {
-		if strings.HasPrefix(name, p) {
-			return true
-		}
-	}
-	return false
+	return fmt.Sprintf("there is no sample called \\%s: a sample is a file in your samples folder, and a bank there is \\bank, or \\bank_2 for its third file", name)
 }
