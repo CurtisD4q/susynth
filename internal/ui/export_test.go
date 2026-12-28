@@ -192,7 +192,7 @@ func TestAnExportIsAtTheTempoThatIsHeard(t *testing.T) {
 			if got := a.eng.BPM(); got != 90 {
 				t.Fatalf("the section plays at %g", got)
 			}
-			if got := a.exportSeconds(); got != 21 { // 4 bars at 90, 4 at 180, and 4 seconds
+			if got := a.exportSeconds(); got != 20 { // 4 bars at 90, 4 at 180, and 4 seconds
 				t.Errorf("%d seconds are offered", got)
 			}
 		}
