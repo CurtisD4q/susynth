@@ -200,8 +200,11 @@ type Player struct {
 
 // reopen starts the language afresh. call is held, or nothing else runs yet.
 func (p *Player) reopen() error {
+	p.put(nil, nil) // first, as it may be busy yet with what it did not answer
 	np, c, err := p.open()
-	p.put(np, c)
+	if err == nil {
+		p.put(np, c)
+	}
 	return err
 }
 
