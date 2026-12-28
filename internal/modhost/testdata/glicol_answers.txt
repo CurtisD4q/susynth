@@ -449,6 +449,7 @@ ae1abbffdea9e0cf the example of a guide-traps
 055539df4a0b804c the example of a no such kind
 575591cd9426f234 its starter sets
 d7b6457d4f131d57 its drum names
+958686dc64576494 its drums for a plan
 1802f7af479ff696 its site
 1009b0ce1be42b92 a set that varies: for the site
 ba6d403b77660f51 a set that varies: varied

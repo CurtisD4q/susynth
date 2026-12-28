@@ -99,6 +99,7 @@ and susynth then offers a person only what the language can do.
 | `lang.Soloist` | a set as one of its sections alone |
 | `lang.Starter` | the sets it comes with, which susynth puts into a new sets folder |
 | `lang.DrumNamer` | which of its engine's voices are drums, and what each is called: given once, as data, and used for every note |
+| `lang.PlanDrummer` | the drums it has of its own for the plain words of a plan (kick, snare, closed hat), and where to get other sounds. A word it has none for is refused, unless the person has a sample by that name |
 | `lang.SetWriter` | a whole set, or a part, written from a plan (given as it is written: `kit/plan` reads it) or from a song of notes |
 | `lang.SetTeller` | what it says of a set's parts beyond their names: why one is missing, its own words for one, whether a key fits |
 | `lang.Conductor` | how a set is made ready for its engine: the code the engine is given, in a section and a key, its steps, its samples, how it is shared among engines. A step that must be tried on an engine is asked for, and the question asked again with what the engine said |
