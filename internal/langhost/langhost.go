@@ -14,12 +14,14 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/CurtisD4q/min-tools/run"
 
+	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/kit/langhelp"
 )
 
@@ -48,6 +50,23 @@ const greets = 10 * time.Second
 
 // New is the host of a helper, which is not started yet.
 func New(cfg Config) *Host { return &Host{cfg: cfg, turn: make(chan struct{}, 1)} }
+
+// Of is the host of the language of m, a module whose helper is a language
+// (modules.KindBoth). The module is read and checked again each time the helper
+// is started: the program that runs is the one its manifest names then.
+func Of(m modules.Module, log func(text string)) *Host {
+	return New(Config{Name: "the " + m.Name + " module's language", Log: log, Program: func() (string, error) {
+		m, err := modules.Again(m)
+		if err != nil {
+			return "", err
+		}
+		path, ok := m.Helper(runtime.GOOS, runtime.GOARCH)
+		if !ok {
+			return "", fmt.Errorf("it has no program for this kind of computer (%s %s)", runtime.GOOS, runtime.GOARCH)
+		}
+		return path, nil
+	}})
+}
 
 var errClosed = errors.New("it has been closed")
 

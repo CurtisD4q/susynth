@@ -3,9 +3,11 @@ package modhost
 import (
 	"errors"
 	"fmt"
+	"runtime"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/modules"
+	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/CurtisD4q/susynth/kit/langhelp"
 )
 
@@ -21,6 +23,9 @@ type Copies interface {
 // m has been read and checked.
 func OpenBeside(m modules.Module, from Copies, o Options) (*Reader, error) {
 	o = o.bounded()
+	// kept under the helper's sha256, which is another when anything of the
+	// language is
+	o.CacheDir = wasmcache.For(o.CacheDir, m.Dir, m.Files[modules.HelperRole(runtime.GOOS, runtime.GOARCH)].SHA256)
 	r := &Reader{name: m.Name, wait: o.Answer}
 	boot := func() (guest, error) {
 		c, err := from.Open(o.CacheDir, o.Start)

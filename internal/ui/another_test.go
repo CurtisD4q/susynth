@@ -259,3 +259,48 @@ func TestSetsOfAModuleThatIsNotPlayedOpenedInTurn(t *testing.T) {
 		}
 	}
 }
+
+// A module that is both a language and effects, whose language runs in its
+// helper: a set in it is opened and played, in turn with a Glicol set, and a
+// mistake in it leaves the music alone.
+func TestASetOfALanguageInAHelperIsPlayed(t *testing.T) {
+	if testing.Short() {
+		t.Skip("a module is built")
+	}
+	a, goes := playingApp(t)
+	if _, err := modules.Add(modules.Dir(), knocktest.Both(t), false); err != nil {
+		t.Fatal(err)
+	}
+	const set = "tempo 96\n\nlead:\n  play 60 for 0.5\n  rest 1\n\nkick:\n  hit bd\n  rest 1\n"
+	os.WriteFile(in("canon.rounds"), []byte(set), 0o644)
+	os.WriteFile(in("wrong.rounds"), []byte(set+"\nside:\n  what\n"), 0o644)
+	open := func(name string) {
+		t.Helper()
+		a.loadSet(name)
+		for a.setFile != in(name) { // its helper is started beside the keys, the first time
+			select {
+			case fn := <-a.uiDo:
+				fn()
+			case <-time.After(time.Minute):
+				t.Fatalf("%s is not opened: %s", name, a.status)
+			}
+		}
+	}
+	for turn := range 3 {
+		a.loadSet("night")
+		a.eval(true)
+		goes("the set in Glicol", func() bool { return a.seq.Language() == chosen.Name && a.seq.Running() && heard(a) == "bass" })
+		open("canon.rounds")
+		a.eval(true)
+		goes("the set in the helper", func() bool { return a.seq.Language() == "rounds" && a.seq.Running() && heard(a) == "lead kick" })
+		if a.eng.BPM() != 96 || a.statusErr {
+			t.Fatalf("turn %d: at %g: %s", turn, a.eng.BPM(), a.status)
+		}
+		open("wrong.rounds")
+		a.eval(true)
+		goes("a mistake", func() bool { return len(a.errs) > 0 })
+		if a.errs[0].Line != 11 || !a.seq.Running() || heard(a) != "lead kick" {
+			t.Errorf("turn %d: a set with a mistake: %v, and %q plays: %s", turn, a.errs, heard(a), a.status)
+		}
+	}
+}

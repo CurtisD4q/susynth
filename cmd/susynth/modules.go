@@ -15,6 +15,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/fxhost"
+	"github.com/CurtisD4q/susynth/internal/langhost"
 	"github.com/CurtisD4q/susynth/internal/modhost"
 	"github.com/CurtisD4q/susynth/internal/modsamples"
 	"github.com/CurtisD4q/susynth/internal/modules"
@@ -78,7 +79,7 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 			}
 		}
 		tidyCache() // what was compiled for the module as it was
-		if m.Kind == modules.KindLanguage && (m.Name != chosen.Name || chosen.Asked()) {
+		if m.IsLanguage() && (m.Name != chosen.Name || chosen.Asked()) {
 			compileAdded(m, out)
 		}
 		return 0
@@ -117,11 +118,16 @@ func tidyModules(errw io.Writer) {
 }
 
 // whatOf is what a module is of, in a word or two: a language's file
-// endings, or the systems an effects module has a program for.
+// endings, and the systems a module has a helper program for.
 func whatOf(m modules.Manifest) string {
-	if m.Kind != modules.KindEffects {
+	if !m.HasEffects() {
 		return strings.Join(m.Extensions, " ")
 	}
+	return strings.TrimSpace(strings.Join(m.Extensions, " ") + " " + systems(m))
+}
+
+// systems are those a module has a helper program for.
+func systems(m modules.Manifest) string {
 	var systems []string
 	for role := range m.Files {
 		if sys, ok := strings.CutPrefix(role, "helper-"); ok {
@@ -140,7 +146,7 @@ const notRunYet = "a language module's reader reads a set when asked (modules ch
 // person has, having added it.
 func doesNow(m modules.Manifest) string {
 	var has []string
-	if m.Kind == modules.KindEffects {
+	if m.HasEffects() {
 		has = append(has, "sets can go through its effects (modules check "+m.Name+" lists them)")
 	}
 	if _, ok := m.Files[modsamples.Role]; ok {
@@ -151,6 +157,8 @@ func doesNow(m modules.Manifest) string {
 		has = append(has, "susynth reads and plays "+strings.Join(m.Extensions, " ")+" sets with it from now on")
 	case m.Kind == modules.KindLanguage:
 		has = append(has, notRunYet)
+	case m.Kind == modules.KindBoth:
+		has = append(has, "the editor plays "+strings.Join(m.Extensions, " ")+" sets, whose notes susynth's own voices play")
 	}
 	return strings.Join(has, "; ")
 }
@@ -171,7 +179,8 @@ func tidyCache() {
 // checkModule is susynth modules check NAME [SET]: it loads the module's
 // reader into its sandbox and says what the reader says of itself, and,
 // given a set, what it reads in it. This runs the module's code, shut in:
-// it is given no files, no network and nothing of this computer's.
+// it is given no files, no network and nothing of this computer's. A module
+// that has a helper program is asked through that, which is not shut in.
 func checkModule(dir string, args []string, out, errw io.Writer) int {
 	if !modules.GoodName(args[0]) {
 		fmt.Fprintf(errw, "susynth: no module called %s\n", args[0])
@@ -186,10 +195,22 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 		fmt.Fprintf(errw, "susynth: the module in the folder %s calls itself %s, so susynth does not use it: a module's folder has its name\n", args[0], m.Name)
 		return 1
 	}
-	if err == nil && m.Kind == modules.KindEffects {
+	var r *modhost.Reader
+	switch {
+	case err == nil && m.Kind == modules.KindEffects:
 		return checkEffects(m, out, errw)
+	case err == nil && m.Kind == modules.KindBoth:
+		if len(args) == 1 {
+			if code := checkEffects(m, out, errw); code != 0 {
+				return code
+			}
+		}
+		h := langhost.Of(m, nil)
+		defer h.Close()
+		r, err = modhost.OpenBeside(m, h, modhost.Options{CacheDir: moduleCache()})
+	default:
+		r, err = modhost.Open(context.Background(), modules.Module{Dir: filepath.Join(dir, args[0])}, modhost.Options{CacheDir: moduleCache()})
 	}
-	r, err := modhost.Open(context.Background(), modules.Module{Dir: filepath.Join(dir, args[0])}, modhost.Options{CacheDir: moduleCache()})
 	if err != nil {
 		fmt.Fprintf(errw, "susynth: %s: %v\n", args[0], err)
 		return 1
@@ -305,7 +326,7 @@ func listModules(dir string, out io.Writer) int {
 func checkEffects(m modules.Module, out, errw io.Writer) int {
 	path, ok := m.Helper(runtime.GOOS, runtime.GOARCH)
 	if !ok {
-		fmt.Fprintf(errw, "susynth: %s has no effects program for this kind of computer (%s %s); it has: %s\n", m.Name, runtime.GOOS, runtime.GOARCH, whatOf(m.Manifest))
+		fmt.Fprintf(errw, "susynth: %s has no effects program for this kind of computer (%s %s); it has: %s\n", m.Name, runtime.GOOS, runtime.GOARCH, systems(m.Manifest))
 		return 1
 	}
 	h, err := fxhost.Open(fxhost.Config{Path: path, Name: "the " + m.Name + " module's effects"})
@@ -315,7 +336,7 @@ func checkEffects(m modules.Module, out, errw io.Writer) int {
 	}
 	defer h.Close()
 	names := h.Names()
-	fmt.Fprintf(out, "%s %s: %d effects\n%s\n", m.Name, m.Version, len(names), strings.Join(names, " "))
+	fmt.Fprintf(out, "%s %s: %s\n%s\n", m.Name, m.Version, howMany(len(names), "effect"), strings.Join(names, " "))
 	return 0
 }
 
