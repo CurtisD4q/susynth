@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// A module beside the repository, taken in place of the pinned commit, is told of with
-// its own commit, once; and in CI it is an error. So for both modules.
-func TestAModuleBesideIsSaid(t *testing.T) {
+// A module beside the repository is used only where it is the pinned commit as it is. Any other is
+// refused, for both modules, and what is said names the two commits and the variable that has it used.
+func TestAModuleBesideHasToBeThePinnedOne(t *testing.T) {
 	git := func(dir string, args ...string) string {
 		t.Helper()
 		out, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false"}, args...)...).CombinedOutput()
@@ -27,34 +27,29 @@ func TestAModuleBesideIsSaid(t *testing.T) {
 		git(dir, "init", "-q")
 		git(dir, "commit", "-q", "--allow-empty", "-m", "one")
 		head := git(dir, "rev-parse", "HEAD")
-
-		var out strings.Builder
-		for range 2 {
-			if got, err := m.beside(dir, false, &out); got != dir || err != nil {
-				t.Fatalf("%q, %v", got, err)
+		refused := func(what string, ci bool, wants ...string) {
+			t.Helper()
+			err := m.beside(dir, ci)
+			if err == nil {
+				t.Errorf("%s: it is used", what)
+				return
+			}
+			for _, want := range append(wants, dir) {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("%s: %q is not in %q", what, want, err)
+				}
 			}
 		}
-		for _, want := range []string{dir, "at " + head[:12], "not at the pinned " + m.Commit[:12], m.Env} {
-			if strings.Count(out.String(), want) != 1 {
-				t.Errorf("%q is not in it once: %q", want, out.String())
-			}
+		how := m.Env + "=" + dir + " go test"
+		refused("another commit", false, head[:12], m.Commit[:12], how)
+		m.Commit = head
+		if err := m.beside(dir, false); err != nil {
+			t.Errorf("the pinned commit: %v", err)
 		}
-		if strings.Contains(out.String(), "changes") {
-			t.Errorf("it has none: %q", out.String())
-		}
-		if got, err := m.beside(dir, true, &out); got != "" || err == nil || !strings.Contains(err.Error(), head[:12]) {
-			t.Errorf("in CI: %q, %v", got, err)
-		}
-
+		refused("in CI", true, "CI")
 		if err := os.WriteFile(filepath.Join(dir, "new"), nil, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		m.Commit = head
-		said.Delete(dir)
-		out.Reset()
-		m.beside(dir, false, &out)
-		if !strings.Contains(out.String(), "the pinned commit, with changes of its own") {
-			t.Errorf("at the pinned commit, and changed: %q", out.String())
-		}
+		refused("changed", false, "changes of its own", how)
 	}
 }

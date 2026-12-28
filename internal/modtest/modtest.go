@@ -8,9 +8,9 @@
 //
 //	a checkout named in the environment (SUSYNTH_TEST_FX_SOURCE for the
 //	Sonic Pi module, SUSYNTH_TEST_GLICOL_SOURCE for the Glicol module)
-//	a checkout beside this repository, if it is there: the tests then say so on
-//	their standard error, with its commit, and in CI they fail. (go test shows what a
-//	package writes when it fails, or with -v, and not when it passes)
+//	a checkout beside this repository, if it is there: it has to be at the commit
+//	pinned here, with no changes of its own, and in CI there is to be none. Any
+//	other is refused, and the tests fail and say how to have it used
 //	otherwise the module's repository, fetched at the commit pinned here
 //
 // Nothing of a module is kept in this repository.
@@ -18,13 +18,11 @@ package modtest
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 )
 
 // Module is a module made beside susynth, as the tests fetch it.
@@ -62,34 +60,34 @@ func exists(p string) bool {
 	return err == nil
 }
 
-// said is the folders that beside has told of, in this program.
-var said sync.Map
-
-// beside is the checkout beside this repository, which the tests take in place of the
-// pinned commit. It may be an old one, or have changes in it, and the tests are then of
-// another module than the one everybody else tries: so that is said, once. In CI nobody
-// is there to have put it there, and it is an error.
-func (m Module) beside(dir string, ci bool, out io.Writer) (string, error) {
-	at := "which commit it is at cannot be told"
-	if head, err := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output(); err == nil {
-		at = "at " + strings.TrimSpace(string(head))[:12]
-		if at == "at "+m.Commit[:12] {
-			at += ", the pinned commit"
-		} else {
-			at += ", and not at the pinned " + m.Commit[:12]
-		}
+// beside says whether the checkout beside this repository is one the tests may use:
+// the pinned commit, as it is. An old one, or one with changes in it, would have them try
+// another module than everybody else does, and nothing would show it: go test keeps
+// what a package writes to itself where the package passes. So it is an error,
+// unless m.Env names the folder. In CI there is nobody to have put one there.
+func (m Module) beside(dir string, ci bool) error {
+	why := ""
+	head, err := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output()
+	switch at := strings.TrimSpace(string(head)); {
+	case err != nil || len(at) < 12:
+		why = "which commit it is at cannot be told"
+	case at != m.Commit:
+		why = fmt.Sprintf("it is at %s, and not at the pinned %s", at[:12], m.Commit[:12])
+	default:
 		if changed, err := exec.Command("git", "-C", dir, "status", "--porcelain").Output(); err != nil || len(changed) > 0 {
-			at += ", with changes of its own"
+			why = "it is at the pinned commit " + m.Commit[:12] + ", with changes of its own"
 		}
 	}
-	text := fmt.Sprintf("the tests use the module in %s, beside this repository, %s", dir, at)
+	if why == "" && !ci {
+		return nil
+	}
 	if ci {
-		return "", fmt.Errorf("%s: in CI they are to use the pinned commit", text)
+		return fmt.Errorf("a module lies beside this repository, in %s: in CI the tests are to fetch the pinned commit %s", dir, m.Commit[:12])
 	}
-	if _, was := said.LoadOrStore(dir, true); !was {
-		fmt.Fprintf(out, "modtest: %s (%s names another folder)\n", text, m.Env)
-	}
-	return dir, nil
+	return fmt.Errorf(`the module beside this repository, in %s, is not the one the tests are pinned to: %s.
+To test with it all the same:    %s=%s go test ./...
+To test with the pinned commit:  git -C %s checkout %s, with nothing changed in it; or move the folder away, and the commit is fetched`,
+		dir, why, m.Env, dir, dir, m.Commit)
 }
 
 // Source is a checkout of the module.
@@ -99,7 +97,10 @@ func (m Module) Source() (string, error) {
 	}
 	if root, err := Root(); err == nil {
 		if beside := filepath.Join(filepath.Dir(root), m.Folder); exists(filepath.Join(beside, m.Has)) {
-			return m.beside(beside, os.Getenv("CI") != "", os.Stderr)
+			if err := m.beside(beside, os.Getenv("CI") != ""); err != nil {
+				return "", err
+			}
+			return beside, nil
 		}
 	}
 	cache, err := os.UserCacheDir()
