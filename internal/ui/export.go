@@ -113,7 +113,7 @@ func (a *App) exportSound(typed string) {
 			e.SetSnapshots(state.Snapshots) // for the set's // move … snapshot lines
 			var warned []string
 			if a.songOf(code).UsesPlugins() {
-				done, err := export.Plugins(e, state.Plugins, a.w, func(text string) { warned = append(warned, text) })
+				done, err := export.Plugins(e, in.run.Reader(), state.Plugins, a.w, func(text string) { warned = append(warned, text) })
 				if err != nil {
 					warned = append(warned, a.w("plug-ins cannot run for an export here, so {Lang}'s own sound plays for them: ")+err.Error())
 				}
