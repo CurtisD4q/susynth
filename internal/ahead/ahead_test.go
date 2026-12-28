@@ -219,8 +219,8 @@ func TestALanguageThatNeverAnswersIsStopped(t *testing.T) {
 	if !c.Stopped || c.Hung != Hangs {
 		t.Fatalf("%+v", c)
 	}
-	said := p.Said()
-	if len(said) != 1 || said[0].Kind != lang.EventMistake {
+	said := p.Said() // each new start is said, and then that it is stopped
+	if len(said) != Hangs || said[0].Kind != lang.EventMistake || !strings.Contains(said[0].Text, "is started again") || !strings.Contains(said[Hangs-1].Text, "is stopped") {
 		t.Errorf("it says %+v", said)
 	}
 	if err := p.Update("anything"); err != nil || p.Counts().Stopped { // run again, it is tried again
@@ -411,5 +411,47 @@ func TestAWarningOfASetIsSaid(t *testing.T) {
 	}
 	if again := heard.(*Player).Said(); len(again) != 0 {
 		t.Errorf("said a second time: %+v", again)
+	}
+}
+
+// A language that answers, and then does not, each time it is started
+// again (a set that sleeps and then takes too long) is not let begin anew
+// for ever: it is stopped after three times, and each is said.
+func TestALanguageThatHangsAgainAndAgainIsStopped(t *testing.T) {
+	hang := make(chan struct{})
+	defer close(hang)
+	open := func() (lang.NotePlayer, io.Closer, error) {
+		asked := 0
+		s := &stub{}
+		s.until = func(to float64, _ int) (lang.Given, error) {
+			if asked++; asked > 2 { // its first notes come in time
+				<-hang
+			}
+			return lang.Given{UpTo: to, Events: []lang.Event{{At: max(to-0.22, 0), Kind: lang.EventNote, Part: "a", Pitch: 60}}}, nil
+		}
+		return s, nil, nil
+	}
+	p := start(t, open, Options{Limit: 30 * time.Millisecond})
+	p.Update("anything")
+	notes := 0
+	for n := 0; n < 300 && !p.Counts().Stopped; n++ {
+		blk, _ := p.Render(480)
+		notes += len(blk.Notes)
+		time.Sleep(10 * time.Millisecond)
+	}
+	if c := p.Counts(); !c.Stopped || c.Hung != Hangs {
+		t.Fatalf("%+v after %d notes: it goes on beginning anew", c, notes)
+	}
+	if notes == 0 {
+		t.Error("its first notes did not come")
+	}
+	if said := p.Said(); len(said) < Hangs || !strings.Contains(said[len(said)-1].Text, "is stopped") {
+		t.Errorf("it says %+v", said)
+	}
+}
+
+func TestOneNoteWasLeftOut(t *testing.T) {
+	if one, two := leftOut(1), leftOut(2); !strings.HasPrefix(one, "1 note was left out: it came") || !strings.HasPrefix(two, "2 notes were left out: they came") {
+		t.Error(one, two)
 	}
 }
