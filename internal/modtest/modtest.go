@@ -8,7 +8,9 @@
 //
 //	a checkout named in the environment (SUSYNTH_TEST_FX_SOURCE for the
 //	Sonic Pi module, SUSYNTH_TEST_GLICOL_SOURCE for the Glicol module)
-//	a checkout beside this repository, if it is there
+//	a checkout beside this repository, if it is there: the tests then say so on
+//	their standard error, with its commit, and in CI they fail. (go test shows what a
+//	package writes when it fails, or with -v, and not when it passes)
 //	otherwise the module's repository, fetched at the commit pinned here
 //
 // Nothing of a module is kept in this repository.
@@ -16,10 +18,13 @@ package modtest
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"sync"
 )
 
 // Module is a module made beside susynth, as the tests fetch it.
@@ -57,6 +62,36 @@ func exists(p string) bool {
 	return err == nil
 }
 
+// said is the folders that beside has told of, in this program.
+var said sync.Map
+
+// beside is the checkout beside this repository, which the tests take in place of the
+// pinned commit. It may be an old one, or have changes in it, and the tests are then of
+// another module than the one everybody else tries: so that is said, once. In CI nobody
+// is there to have put it there, and it is an error.
+func (m Module) beside(dir string, ci bool, out io.Writer) (string, error) {
+	at := "which commit it is at cannot be told"
+	if head, err := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output(); err == nil {
+		at = "at " + strings.TrimSpace(string(head))[:12]
+		if at == "at "+m.Commit[:12] {
+			at += ", the pinned commit"
+		} else {
+			at += ", and not at the pinned " + m.Commit[:12]
+		}
+		if changed, err := exec.Command("git", "-C", dir, "status", "--porcelain").Output(); err != nil || len(changed) > 0 {
+			at += ", with changes of its own"
+		}
+	}
+	text := fmt.Sprintf("the tests use the module in %s, beside this repository, %s", dir, at)
+	if ci {
+		return "", fmt.Errorf("%s: in CI they are to use the pinned commit", text)
+	}
+	if _, was := said.LoadOrStore(dir, true); !was {
+		fmt.Fprintf(out, "modtest: %s (%s names another folder)\n", text, m.Env)
+	}
+	return dir, nil
+}
+
 // Source is a checkout of the module.
 func (m Module) Source() (string, error) {
 	if dir := os.Getenv(m.Env); dir != "" {
@@ -64,7 +99,7 @@ func (m Module) Source() (string, error) {
 	}
 	if root, err := Root(); err == nil {
 		if beside := filepath.Join(filepath.Dir(root), m.Folder); exists(filepath.Join(beside, m.Has)) {
-			return beside, nil
+			return m.beside(beside, os.Getenv("CI") != "", os.Stderr)
 		}
 	}
 	cache, err := os.UserCacheDir()
