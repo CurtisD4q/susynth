@@ -241,12 +241,12 @@ func (p *served) run(src Source) {
 		if read.Era() == p.era&eraMask {
 			at = max(at, read.Frame())
 		}
-		n := min(p.upTo, at+AheadOf(p.rate)) - p.made
-		if p.steps {
+		n := min(min(p.upTo, at+AheadOf(p.rate))-p.made, Chunk)
+		if p.steps { // to the end of a block of its count: where an effect is cut is not to go by when this runs
 			n -= (p.made + n - p.base) % Block
 		}
 		if n > 0 {
-			p.make(voices, int(min(n, Chunk)))
+			p.make(voices, int(n))
 			continue
 		}
 		p.wait(read)

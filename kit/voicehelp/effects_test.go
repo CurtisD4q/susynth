@@ -66,6 +66,9 @@ func (f *toy) Process(x []float32) {
 		}
 		f.line = append(f.line, x...)
 		f.line = f.line[copy(x, f.line):]
+	case "cuts": // the first frame of each block it is given
+		clear(x)
+		x[0], x[1] = 1, -1
 	case "ramp":
 		for i := 0; i < len(x); i += 2 {
 			x[i], x[i+1] = float32(f.at), -float32(f.at)
@@ -152,6 +155,34 @@ func TestNotesGoThroughTheirEffects(t *testing.T) {
 		}
 		if p.Rings(0, 9500) || p.Rings(1, 9500) {
 			t.Error("what is over is said to ring")
+		}
+	}
+}
+
+// An effect is given its sound in the same blocks each time, whenever the helper gets
+// to them and however much is read at once: a block ends at each 128th frame from the
+// start, and where the effect is changed.
+func TestAnEffectIsCutTheSameEachTime(t *testing.T) {
+	l, _ := talk(t, &fxSteps{})
+	want := []int{100, 1000}
+	for f := Block; f < 24000; f += Block {
+		want = append(want, f)
+	}
+	slices.Sort(want)
+	for _, block := range []int{64, 100, 480, 1000, 4096} {
+		p := open(t, l)
+		p.Give([]Note{effect(1, 0, 0, "cuts"), into(1, 10, 0, 100, 30000, 1), changes(1, 1000, by(1))}, 0.02)
+		for at := 0.1; at < 1.05; at += 0.09 { // the notes are given up to moments that are no block's end
+			p.Give(nil, at)
+		}
+		var at []int
+		for i, v := range heard(t, p, 0, 24000, block, 0)[0][:24000] {
+			if v != 0 {
+				at = append(at, i)
+			}
+		}
+		if !slices.Equal(at, want) {
+			t.Errorf("read %d frames at once: %d blocks and not %d: they begin at %v", block, len(at), len(want), at[:min(len(at), 20)])
 		}
 	}
 }
