@@ -91,7 +91,7 @@ func soundless(what string) error {
 	if language.Describe().Kind != lang.Notes {
 		return nil
 	}
-	return errors.New(inWords("{Lang} gives its notes, and susynth's own voices play them: there is no sound of {Lang}'s own to " + what))
+	return errors.New(inWords("{Lang} gives notes and no sound, and what plays them (its module's voices, or susynth's own) comes after: there is no sound of {Lang}'s own to " + what))
 }
 
 // asItPlayed is what went wrong in a set as it was played, of ns, which its

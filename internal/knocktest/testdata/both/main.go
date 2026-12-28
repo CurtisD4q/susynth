@@ -53,7 +53,9 @@ func (half) Process(out, in []float32) {
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == langhelp.Arg {
-		langhelp.Serve(func(context.Context, string) (langhelp.Language, error) { return language{rounds.New(), new(bool)}, nil }, os.Stdin, os.Stdout)
+		langhelp.Serve(func(context.Context, string) (langhelp.Language, error) {
+			return language{rounds.New(), new(bool)}, nil
+		}, os.Stdin, os.Stdout)
 		return
 	}
 	if len(os.Args) > 1 && os.Args[1] == voicehelp.Arg {
