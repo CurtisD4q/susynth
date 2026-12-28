@@ -276,7 +276,7 @@ func (p *served) take(g Given) {
 	left := 0
 	for _, n := range g.Notes {
 		if n.Slot < 0 || n.Slot >= Slots || n.Kind != lang.EventNote {
-			continue
+			continue // a kind that is not known here is passed over (Note)
 		}
 		if frameOf(n.At, p.rate) < p.made-int64(Late*float64(p.rate)) || len(p.notes) >= MostNotes {
 			left++
