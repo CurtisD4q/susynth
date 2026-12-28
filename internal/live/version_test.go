@@ -30,7 +30,7 @@ func TestASetChoosesItsGlicol(t *testing.T) {
 	}
 	// a Glicol that is not carried is said, and the default plays
 	out, notes, _ = render(t, "// glicol: 0.14.0\n"+envSet, 1)
-	if l, r := sides(out); l < 0.2 || r < 0.2 || len(notes) != 2 || !notes[0].Warn || notes[0].Line != 1 || !strings.Contains(notes[0].Text, "// glicol: 0.14.0: this program carries Glicol 0.13.4 and 0.13.5") {
+	if l, r := sides(out); l < 0.2 || r < 0.2 || len(notes) != 2 || !notes[0].Warn || notes[0].Line != 1 || !strings.Contains(notes[0].Text, "Glicol 0.14.0 is not here: name 0.13.4 or 0.13.5") {
 		t.Errorf("0.14.0: left %v right %v\n%s", l, r, kinds(notes))
 	}
 	// what 0.13.5 fails on is said to be 0.13.5's, with the way out
