@@ -44,6 +44,10 @@ const (
 	// Hangs is how many times in a row a language may not answer before
 	// it is left stopped.
 	Hangs = 3
+	// Settled is how long a language has to have answered since it last
+	// did not, before that is forgotten. A set that sleeps and then takes
+	// too long answers in between each time.
+	Settled = 30 * time.Second
 )
 
 // Options are how a language is asked.
@@ -181,7 +185,8 @@ type Player struct {
 	own      float64       // the set's own, as it last said (0: it has not)
 	said     []lang.Event  // what it said and what went wrong, not yet taken
 	counts   Counts
-	hung     int // in a row
+	hung     int       // times it did not answer, not yet forgotten
+	hungAt   time.Time // when it last did not answer
 	closed   bool
 	wake     chan struct{}
 	done     chan struct{}
@@ -456,7 +461,9 @@ func (p *Player) askOnce() (more bool) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.hung = 0
+	if time.Since(p.hungAt) >= Settled { // a set that hangs again and again is not let begin anew for ever
+		p.hung = 0
+	}
 	p.queue = append(p.queue, given.Events...)
 	if len(p.queue) > Kept {
 		p.counts.LeftOut += len(p.queue) - Kept
@@ -476,6 +483,7 @@ func (p *Player) failed(why error) {
 	p.mu.Lock()
 	p.counts.Hung++
 	p.hung++
+	p.hungAt = time.Now()
 	code, at, tempo := p.code, p.now(), p.tempo
 	give := p.hung < Hangs
 	if p.unheard > 0 {
@@ -483,7 +491,10 @@ func (p *Player) failed(why error) {
 	} else if !give {
 		p.stopped, p.counts.Stopped = true, true
 		p.said = append(p.said, lang.Event{At: at, Kind: lang.EventMistake,
-			Text: fmt.Sprintf("the language did not answer %d times in a row, and is stopped: run the set again", Hangs)})
+			Text: fmt.Sprintf("the language did not answer %d times running, and is stopped: something in the set takes too long. Run the set again when it is mended", Hangs)})
+	} else if len(p.said) < saidKept {
+		p.said = append(p.said, lang.Event{At: at, Kind: lang.EventMistake,
+			Text: "the language did not answer in time, and is started again: the set begins anew"})
 	}
 	p.came.Broadcast()
 	p.mu.Unlock()
@@ -497,6 +508,14 @@ func (p *Player) failed(why error) {
 	p.mu.Lock()
 	p.upTo = max(p.upTo, at) // what it had given before is played; it goes on from here
 	p.mu.Unlock()
+}
+
+// leftOut says that n notes were left out.
+func leftOut(n int) string {
+	if n == 1 {
+		return "1 note was left out: it came too late, or there were too many at once"
+	}
+	return fmt.Sprintf("%d notes were left out: they came too late, or there were too many at once", n)
 }
 
 // Render gives the notes that start in the next frames. It makes no sound.
@@ -584,7 +603,7 @@ func (p *Player) Said() []lang.Event {
 	if n := p.counts.LeftOut - p.leftSaid; n > 0 {
 		p.leftSaid = p.counts.LeftOut
 		said = append(said, lang.Event{At: p.now(), Kind: lang.EventMistake,
-			Text: fmt.Sprintf("%d notes were left out: they came too late, or there were too many at once", n)})
+			Text: leftOut(n)})
 	}
 	return said
 }
