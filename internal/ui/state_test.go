@@ -293,3 +293,51 @@ func TestDeletingASetTakesItsState(t *testing.T) {
 		t.Errorf("a new set: mix %+v, %d undo steps, file %q", a.startMix, len(a.ed.undo), a.setFile)
 	}
 }
+
+// ^S on a set whose state, or whose plug-in sounds of an earlier version,
+// could not be read keeps them beside the set and says where.
+func TestWhatCouldNotBeReadIsKept(t *testing.T) {
+	a := stateApp(t)
+	path := filepath.Join(paths.SetsDir(), "z.glicol")
+	at := func(name string) string { return filepath.Join(paths.SetsDir(), name) }
+	for _, c := range []struct{ name, text, kept string }{
+		{"z.state", `{"version": 99}`, "z.before.state"},
+		{"z.plugins.json", `{"version": 1, "plugins": {`, "z.before.plugins.json"},
+	} {
+		for _, old := range []string{"z.state", "z.plugins.json"} {
+			os.Remove(at(old))
+		}
+		if err := os.WriteFile(path, []byte(a.ed.Text()), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(at(c.name), []byte(c.text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		a.loadSet("z")
+		if !a.statusErr && c.name == "z.state" {
+			t.Errorf("%s: opened, it says %q", c.name, a.status)
+		}
+		a.saveSet("z")
+		if !strings.Contains(a.status, "kept in "+c.kept) {
+			t.Errorf("%s: saved, it says %q", c.name, a.status)
+		}
+		if b, err := os.ReadFile(at(c.kept)); err != nil || string(b) != c.text {
+			t.Errorf("%s: kept %q, %v", c.name, b, err)
+		}
+		if _, err := songstate.Read(at("z.state")); err != nil {
+			t.Errorf("%s: the new state: %v", c.name, err)
+		}
+		a.saveSet("z")
+		if strings.Contains(a.status, "kept in") {
+			t.Errorf("%s: said twice: %q", c.name, a.status)
+		}
+	}
+	// one that was read goes, as before
+	if err := os.WriteFile(at("z.plugins.json"), []byte(`{"version": 1}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.saveSet("z")
+	if _, err := os.Stat(at("z.plugins.json")); err == nil {
+		t.Error("the old file of plug-in sounds is still there")
+	}
+}

@@ -67,6 +67,23 @@ func mergedList[T comparable](was, mine, there []T, instead func(a, b T) bool) [
 	return append(out, added...)
 }
 
+// with is the settings with those named as other has them.
+func (c Config) with(other Config, names []string) Config {
+	f, o := c.fields(), other.fields()
+	for _, name := range names {
+		delete(f, name)
+		if v, ok := o[name]; ok {
+			f[name] = v
+		}
+	}
+	b, _ := json.Marshal(f)
+	var out Config
+	if json.Unmarshal(b, &out) != nil {
+		return c
+	}
+	return out
+}
+
 // fields are the settings by their names in the file.
 func (c Config) fields() map[string]json.RawMessage {
 	b, _ := json.Marshal(c)

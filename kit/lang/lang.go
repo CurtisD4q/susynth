@@ -307,7 +307,10 @@ type Block struct {
 // Shown what the Tracks pane then says ("": the drum's name). Length is
 // how long it sounds in seconds and Level how hard it is played, above 0
 // and up to 1; 0 is not said. Line, From and To are where in the code it
-// is written, to light it as it plays (Line 0: nowhere known).
+// is written, to light it as it plays (Line 0: nowhere known). Sounded is
+// that its sound is in the Block already, or is known not to be: the
+// program sounds it no second time, and shows it and sends it out as it
+// does any other.
 type Note struct {
 	Part           string
 	Frame          int
@@ -316,6 +319,7 @@ type Note struct {
 	Drum, Shown    string
 	Length, Level  float64
 	Line, From, To int
+	Sounded        bool
 }
 
 // Language is both halves of one language.

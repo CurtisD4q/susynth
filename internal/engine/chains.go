@@ -45,6 +45,9 @@ type ChainNote struct {
 	// Tracks pane then says the track last played ("": the drum's name).
 	// The set's language says both: the engine knows no language's voices.
 	Drum, Shown string
+	// Sounded is that the language's own voices made this note's sound,
+	// which is in the chain's: the sampler does not play it as well.
+	Sounded bool
 	// Gate is how long the set says the note is held, in seconds: after
 	// it the chain's own sound is faded out until its next note (0: the
 	// set does not say, and the note rings as its synth has it).
@@ -559,6 +562,11 @@ func (e *Engine) chainsThroughPlugins(names []string, bufs [][]float32, sfz map[
 			for i := range buf {
 				buf[i] = bufs[c][i] * chainScale
 			}
+			if cp.Drums { // and with it the samples the sampler plays of its notes
+				for i, x := range sfz[name] {
+					buf[i] += x
+				}
+			}
 		}
 		if e.playsInstrument(name) {
 			e.recordInstrument(name, buf, n) // a bounce of it: before its effects, as Glicol's is
@@ -671,7 +679,7 @@ func (e *Engine) chainSFZNote(cn ChainNote, spb float64) {
 // yet is read for the next time, and missed this once, as an instrument's
 // is. e.mu is held.
 func (e *Engine) chainDrumNote(cn ChainNote) {
-	if cn.Drum == "" || !e.chainPlugs[cn.Chain].Drums {
+	if cn.Drum == "" || cn.Sounded || !e.chainPlugs[cn.Chain].Drums {
 		return
 	}
 	word, found := e.drumWords[cn.Drum]

@@ -269,7 +269,7 @@ func TestTooManyNotesAndLateOnes(t *testing.T) {
 		t.Errorf("a note 30 ms late: %+v, %+v", blk.Notes, p.Counts())
 	}
 	p.mu.Lock()
-	p.queue = append(p.queue, lang.Event{At: 0, Kind: lang.EventNote, Part: "too late", Pitch: 62})
+	p.queue = append(p.queue, due{Event: lang.Event{At: 0, Kind: lang.EventNote, Part: "too late", Pitch: 62}})
 	p.mu.Unlock()
 	left := p.Counts().LeftOut
 	if blk, _ = p.Render(480); len(blk.Notes) != 0 || p.Counts().LeftOut != left+1 {

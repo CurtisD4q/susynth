@@ -355,11 +355,14 @@ func TestAModuleThatIsBoth(t *testing.T) {
 		`both a language and effects is of form 2 ("susynth": 2)`:     func(m *Manifest) { m.Susynth = 1 },
 		"written for a later susynth (form 3; this one reads form 2)": func(m *Manifest) { m.Susynth = 3 },
 		"says the ending of its files":                                func(m *Manifest) { m.Extensions = nil },
-		"have a helper program for each system":                       func(m *Manifest) { delete(m.Files, "helper-linux-amd64") },
-		"does not give its sha256":                                    func(m *Manifest) { m.Files["helper-linux-amd64"] = File{Name: "helper"} },
-		"words.wasm is not the file its module says it is":            func(m *Manifest) { m.Files["words"] = File{Name: "words.wasm", SHA256: sum("X")} },
-		`and it names a "reader" file too`:                            func(m *Manifest) { m.Files["reader"] = File{Name: "reader.wasm"} },
-		"knows a language, effects, and both":                         func(m *Manifest) { m.Kind = "neither" },
+		"only one that is both a language and effects has voices": func(m *Manifest) {
+			m.Kind, m.Extensions, m.Voices = KindEffects, nil, true
+		},
+		"have a helper program for each system":            func(m *Manifest) { delete(m.Files, "helper-linux-amd64") },
+		"does not give its sha256":                         func(m *Manifest) { m.Files["helper-linux-amd64"] = File{Name: "helper"} },
+		"words.wasm is not the file its module says it is": func(m *Manifest) { m.Files["words"] = File{Name: "words.wasm", SHA256: sum("X")} },
+		`and it names a "reader" file too`:                 func(m *Manifest) { m.Files["reader"] = File{Name: "reader.wasm"} },
+		"knows a language, effects, and both":              func(m *Manifest) { m.Kind = "neither" },
 	} {
 		bad := is()
 		change(&bad)

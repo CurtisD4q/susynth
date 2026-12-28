@@ -582,6 +582,12 @@ func check(args []string) int {
 		for i := range notes {
 			notes[i].Line, notes[i].Text = place(notes[i].Line, notes[i].Text)
 		}
+		// from here on the set is looked at as its JavaScript writes it, and
+		// what is said names the lines as they are in the file
+		if played, _, back := live.Written(playing, code); back != nil {
+			inSet := place
+			code, place = played, func(line int, text string) (int, string) { return inSet(back.Line(line), text) }
+		}
 		// what is learnt for every song, and this song has a line for
 		for _, text := range learntHidden(code) {
 			soundProbs = append(soundProbs, checkProblem{0, "note", text})
