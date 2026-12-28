@@ -8,6 +8,7 @@ package ui
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -74,20 +75,25 @@ type App struct {
 	// what another susynth's saving of the same set's state came to, when
 	// this one last saved it
 	stateTheirs songstate.Theirs
-	heldOff     config.Config // what was switched off here since another has it (applyOutputs)
-	soundSeen   time.Time
-	setAt       soundStamp // the set's file as the editor last had it
-	setNext     soundStamp // and as it was last seen, while it changes
-	setHeld     string     // the text it held
-	setSeen     time.Time
-	diskText    string              // the file's text, while it is asked about
-	unkept      map[string]float64  // plug-in controls turned by hand and not kept (unkeptKey)
-	ab          map[string]*abState // each plug-in's other version (a flips), by its name lowered
-	moves       *movesCache         // the code's moves, for the marks on plug-ins' controls
-	tap         *tapTest            // the output delay's tap test, while it runs (tap.go)
-	ctx         *mint.Ctx           // while a key is being handled: to change page
-	scr         *mint.Screen        // the page shown
-	inMint      bool                // running under Mint: questions are its pop-ups
+	// oldSoundsKept is the file that sounds an earlier version saved, and
+	// that could not be read, were kept in by the last ^S.
+	oldSoundsKept string
+	heldOff       config.Config // what was switched off here since another has it (applyOutputs)
+	// why the devices in heldOff are off: "in use", "not there"
+	midiDevWhy, midiInWhy string
+	soundSeen             time.Time
+	setAt                 soundStamp // the set's file as the editor last had it
+	setNext               soundStamp // and as it was last seen, while it changes
+	setHeld               string     // the text it held
+	setSeen               time.Time
+	diskText              string              // the file's text, while it is asked about
+	unkept                map[string]float64  // plug-in controls turned by hand and not kept (unkeptKey)
+	ab                    map[string]*abState // each plug-in's other version (a flips), by its name lowered
+	moves                 *movesCache         // the code's moves, for the marks on plug-ins' controls
+	tap                   *tapTest            // the output delay's tap test, while it runs (tap.go)
+	ctx                   *mint.Ctx           // while a key is being handled: to change page
+	scr                   *mint.Screen        // the page shown
+	inMint                bool                // running under Mint: questions are its pop-ups
 
 	cfg config.Config
 
@@ -133,6 +139,7 @@ type App struct {
 	which       int            // the set that is open (whichSet)
 	whichFile   map[string]int // the sets opened, by their files
 	whichLast   int            // the last number given
+	whichRan    map[int]string // each set's text as it was last run (textSum)
 	runsAgain   int            // times it was run again by itself since you ran it
 	eng         *engine.Engine
 	ed          *Editor
@@ -246,6 +253,8 @@ type App struct {
 	quit    bool
 	// rec keeps copies of unsaved code; nil when off.
 	rec *mint.Recovery
+
+	cfgKept string // the name a settings file with a mistake in it was kept under, once that was said
 }
 
 // keepASlot has Go run one thing more at a time than there are cores. A
@@ -271,6 +280,7 @@ func Run(o Options) error {
 	a := newApp(cfg)
 	a.version = o.Version
 	a.smoothRoll = true
+	a.settingsRead()
 	a.applyInput()
 	// Glicol starts in the background; the editor is usable straight away
 	a.seq = live.New(a.eng, paths.CacheDir())
@@ -304,6 +314,7 @@ func Run(o Options) error {
 	a.rec = a.recovery(o)
 	a.inMint = true
 	mint.ToastDuration = 4 * time.Second
+	a.sayFromStart()
 	mint.SetMouse(!a.cfg.MouseOff) // as it was left (Alt+O, Settings)
 	a.app().Run()
 	return nil
@@ -329,6 +340,12 @@ func (a *App) addTemplates() {
 	}
 	version, sets := starter.Starters()
 	if a.cfg.Templates >= version {
+		return
+	}
+	if f := a.cfg.Fault(); f != nil && f.All() {
+		// the settings that say they were added could not be read: any
+		// that were deleted since are not to come back
+		a.cfg.Templates = version
 		return
 	}
 	added, err := templates.Install(paths.SetsDir(), sets)
@@ -468,7 +485,13 @@ func (a *App) shutdown() {
 	if p, err := setPath(a.setName, chosen.Ending); a.setFile != "" && (err != nil || p != absOf(a.setFile)) {
 		a.cfg.Set = ""
 	}
-	_ = a.saveCfg()
+	// the message row is gone by now: what is to be said is said under it
+	kept := a.cfgKept
+	if err := a.saveCfg(); err != nil {
+		fmt.Fprintln(os.Stderr, "susynth: the settings were not saved: "+withoutPath(err))
+	} else if a.cfgKept != kept {
+		fmt.Fprintln(os.Stderr, "susynth: config.json had a mistake in it: it is kept as "+a.cfgKept)
+	}
 }
 
 func (a *App) say(msg string, isErr bool) {
@@ -477,6 +500,32 @@ func (a *App) say(msg string, isErr bool) {
 		kind = "err"
 	}
 	a.addLog(kind, msg, 0)
+}
+
+// sayFromStart shows on the message row what was said before there was a
+// screen: the first thing that went wrong, with how many more the log has, and
+// where nothing did, the last thing said. Until then it is in the log alone.
+func (a *App) sayFromStart() {
+	first, wrong := "", 0
+	for _, l := range a.log {
+		if l.Kind != "err" {
+			continue
+		}
+		if wrong++; wrong == 1 {
+			first = l.Text
+		}
+	}
+	switch {
+	case wrong > 1: // how many comes first: a long line is cut at its end
+		first = fmt.Sprintf("%d things went wrong at the start (Alt+l shows them): %s", wrong, first)
+		fallthrough
+	case wrong == 1:
+		a.status, a.statusErr, a.statusAt = first, true, time.Now()
+		mint.ToastError(first)
+	case a.status != "":
+		a.statusAt = time.Now()
+		mint.Toast(a.status)
+	}
 }
 
 // addLog keeps one session line, and shows an error or a message on the
@@ -1041,7 +1090,7 @@ func (a *App) give(code string, cursor int, all bool) {
 	a.lastRunText = code
 	in := a.tongue()
 	a.lastRunIn, a.lastRunSet = in.name, a.which
-	a.seq.OfSet(a.which)
+	a.runsAs(code)
 	a.lastRunID = a.seq.RunIn(in.name, in.run, a.withSound(code), cursor)
 	a.runStarted(a.lastRunID)
 	if a.seq.IsReady() && a.seq.Waiting() {
@@ -1069,15 +1118,20 @@ func (a *App) later(text string, isErr bool) {
 	}
 }
 
+// pollLater shows what later was given.
+func (a *App) pollLater() {
+	for len(a.laterMsgs) > 0 {
+		m := <-a.laterMsgs
+		a.say(m.text, m.isErr)
+	}
+}
+
 // pollSeq shows what Glicol reported since the last frame.
 func (a *App) pollSeq() {
 	a.pollDo()
 	a.pollMidi()
 	a.pollInput()
-	for len(a.laterMsgs) > 0 {
-		m := <-a.laterMsgs
-		a.say(m.text, m.isErr)
-	}
+	a.pollLater()
 	if a.reloadLater.Swap(false) {
 		a.reloadSamples(false)
 	}
@@ -1567,7 +1621,7 @@ func (a *App) putSet(p, text string) {
 	a.setName, a.dirty = chosen.SetName(p), false
 	a.errs, a.marks = nil, map[int]bool{}
 	a.setFile, a.toMake = p, ""
-	a.whichSet(p)
+	a.whichSet(p, text)
 	a.opening++
 	a.markSetOnDisk(text)
 }
@@ -1575,10 +1629,12 @@ func (a *App) putSet(p, text string) {
 // whichSet has the set in file be the one that is open: which one that is, by a
 // number, is what the sequencer is told with each run (live.Seq's OfSet). A file
 // opened again is the set it was, so that what plays of it goes on as it is
-// changed; one that has no file is another each time.
-func (a *App) whichSet(file string) {
+// changed; one whose text is not what was last run of it is another, and so is
+// one that has no file, each time.
+func (a *App) whichSet(file, text string) {
 	if file != "" {
-		if n, ok := a.whichFile[absOf(file)]; ok {
+		n, ok := a.whichFile[absOf(file)]
+		if ran, has := a.whichRan[n]; ok && (!has || ran == textSum(text)) {
 			a.which = n
 			return
 		}
@@ -1588,6 +1644,21 @@ func (a *App) whichSet(file string) {
 	if file != "" {
 		a.savedAs(file)
 	}
+}
+
+// runsAs tells the sequencer which set the text it is to be given now is of.
+func (a *App) runsAs(text string) {
+	if a.whichRan == nil {
+		a.whichRan = map[int]string{}
+	}
+	a.whichRan[a.which] = textSum(text)
+	a.seq.OfSet(a.which)
+}
+
+// textSum is the same for two texts that are one set (sameSet).
+func textSum(text string) string {
+	sum := sha256.Sum256([]byte(setText(text)))
+	return string(sum[:])
 }
 
 // savedAs has file be that of the set that is open, and no other.

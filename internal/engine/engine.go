@@ -58,6 +58,7 @@ type Hit struct {
 
 	Mix      MixerSet  // a change to the master mixer; it makes no sound
 	TrackCtl *TrackCtl // a change to a track's level, filter or mute, from code
+	EndMoves *EndMoves // the set whose moves were made goes here
 	// Plugin makes the hit a note for a plug-in (plugins.go); PluginSet a
 	// change to a plug-in's parameters, which makes no sound.
 	Plugin    *PluginNote
@@ -103,7 +104,8 @@ type track struct {
 	lastHit    int64
 	ended      int64
 	src        string
-	fstep      int // low-pass filter step, 0 = open
+	fstep      int                // low-pass filter step, 0 = open
+	moved      map[string]float64 // where its controls were before the set's moves (movesend.go)
 	filter     trackFilter
 	gain       float32 // gain applied at the end of the last block
 	gainSet    bool    // gain has been applied at least once
@@ -198,6 +200,7 @@ type Engine struct {
 	tickWork, tickMade time.Duration // render time since Run last looked, and the sound it made
 	tickWait           time.Duration // and how long it waited for the lock
 	tickStop           time.Duration // the longest it was off the processor within a block, for want of something else
+	tickGave           time.Duration // how long it waited for effects that did not answer
 	tickQueue          time.Duration // how long it stood ready within its blocks while others had the processor
 	waited             rt.Queue      // which is read from this
 
@@ -236,6 +239,7 @@ type Engine struct {
 	ownSound    string            // what a chain's own sound is called (SetOwnSound)
 	chainNames  []string          // the chains of the last block
 	sfzWait     bool              // an SFZ note waits for its samples (a render)
+	moved       MixerSet          // where the master's controls were before the set's moves (movesend.go)
 	drumWords   map[string]string // the sampler's word for each drum a chain's notes have named ("": none)
 	sfzMissed   int               // SFZ notes left out while their samples were read
 	sfzRand     uint64            // chance, for instruments that choose samples by it
@@ -383,6 +387,8 @@ func (e *Engine) Stop() {
 func (e *Engine) stopLocked() {
 	e.playing = false
 	e.queue = nil
+	e.endMoves(nil)
+	e.mixer.hold = killedFor // what is being cut off is not brought up by it
 	e.tracks = map[string]*track{}
 	e.roll = nil
 	e.lit = nil
@@ -590,6 +596,7 @@ func (e *Engine) ToggleMute(id int) bool {
 	t := e.trackByID(id)
 	if t != nil {
 		t.mute = !t.mute
+		delete(t.moved, "mute")
 		e.note(journalTrack(t.name), "mute", onOff(t.mute))
 	}
 	return t != nil
@@ -669,6 +676,7 @@ func (e *Engine) AdjustLevel(id int, delta float64) (float64, bool) {
 		return 0, false
 	}
 	t.level = math.Max(0, math.Min(1.5, math.Round((t.level+delta)*100)/100))
+	delete(t.moved, "level")
 	e.note(journalTrack(t.name), "level", num(t.level))
 	return t.level, true
 }
@@ -826,6 +834,9 @@ func (e *Engine) startHits(n int) {
 	for _, h := range due {
 		e.noteHit(h.At)
 		if h.TrackCtl != nil {
+			if h.Move {
+				e.keepTrack(*h.TrackCtl)
+			}
 			e.trackCtl(*h.TrackCtl)
 			continue
 		}
@@ -834,7 +845,14 @@ func (e *Engine) startHits(n int) {
 			continue
 		}
 		if h.Mix != nil {
+			if h.Move {
+				e.keepMaster(h.Mix)
+			}
 			e.mixer.set = e.mixer.set.Apply(h.Mix)
+			continue
+		}
+		if h.EndMoves != nil {
+			e.endMoves(h.EndMoves.Tracks)
 			continue
 		}
 		t := e.track(h.Track)
@@ -1458,14 +1476,14 @@ func (e *Engine) Run(ctx context.Context, write func([]float32) error, sinkLaten
 		taken := heard - lost // of what is written here
 		want := taken + int64(ahead.Seconds()*SampleRate)
 		e.mu.Lock()
-		m := moment{work: e.tickWork, made: e.tickMade, wait: e.tickWait}
+		m := moment{work: e.tickWork, made: e.tickMade, wait: e.tickWait, gave: e.tickGave}
 		if done := looked.Add(m.work + m.wait); done.After(due) {
 			due = done
 		}
 		m.held, looked = max(0, now.Sub(due)), now
 		m.work, m.held = m.work-e.tickQueue, m.held+e.tickQueue
 		m.stopped(e.tickStop, ahead)
-		e.tickWork, e.tickMade, e.tickWait, e.tickStop, e.tickQueue = 0, 0, 0, 0, 0
+		e.tickWork, e.tickMade, e.tickWait, e.tickStop, e.tickQueue, e.tickGave = 0, 0, 0, 0, 0, 0
 		did.add(m)
 		if fell := written > 0 && written < taken; (fell || ranDry) && e.playing { // a gap while nothing plays can't be heard
 			e.underruns++

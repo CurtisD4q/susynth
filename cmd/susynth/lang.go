@@ -91,7 +91,7 @@ func soundless(what string) error {
 	if language.Describe().Kind != lang.Notes {
 		return nil
 	}
-	return errors.New(inWords("{Lang} gives its notes, and susynth's own voices play them: there is no sound of {Lang}'s own to " + what))
+	return errors.New(inWords("{Lang} gives notes and no sound, and what plays them (its module's voices, or susynth's own) comes after: there is no sound of {Lang}'s own to " + what))
 }
 
 // asItPlayed is what went wrong in a set as it was played, of ns, which its
@@ -220,11 +220,21 @@ func mistakesOf(code string) []lang.Mistake {
 }
 
 // lacksOf is why a set made from a plan cannot be played here though
-// nothing in the plan is wrong: its sounds are made with an effect or a
-// sample of a module that is not added. nil: it lacks nothing.
-func lacksOf(code string) error {
+// nothing in the plan is wrong: its sounds are made with an effect of a
+// module that is not added, or parts, those made from the plan, play a
+// sample there is none of. nil: it lacks nothing.
+func lacksOf(code string, parts map[string]*plan.Part) error {
+	const not = "nothing is written, as what the plan asks for is not all here: "
 	if lacks := live.Missing(language, code); len(lacks) > 0 {
-		return fmt.Errorf("nothing is written, as what the plan asks for is not all here: %s", lacks[0].Text)
+		return errors.New(not + lacks[0].Text)
+	}
+	loadSamples()
+	for _, chain := range slices.Sorted(maps.Keys(parts)) {
+		if s := parts[chain].Sound; s.Source == "sample" {
+			if files, builtin := synth.SampleFiles(s.Name); len(files) == 0 && !builtin {
+				return errors.New(not + live.NoSample(s.Name))
+			}
+		}
 	}
 	return nil
 }

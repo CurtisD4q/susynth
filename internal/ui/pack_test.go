@@ -13,10 +13,11 @@ import (
 	"github.com/CurtisD4q/susynth/internal/songstate"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/testsamples"
 )
 
 const packedSet = "// bpm 100\n// lead plays Surge XT\n// keys plays sfz piano\n// record \\take 4 beats\n" +
-	"kick: seq 60 _ 60 _ >> sp \\mykick\nsnare: seq _ 60 >> sp \\snares_1\nhat: seq 60 60 >> sp \\808ch\n" +
+	"kick: seq 60 _ 60 _ >> sp \\mykick\nsnare: seq _ 60 >> sp \\snares_1\nhat: seq 60 60 >> sp \\test_hat\n" +
 	"lead: seq 72 _ >> sawsynth 0.01 0.1\nkeys: seq 60 >> sawsynth 0.01 0.1\nloop: seq 60 >> sp \\take\nlost: seq 60 >> sp \\nowhere\n"
 
 // Alt+P packs the song, its state and the sample files it plays into one
@@ -123,10 +124,10 @@ func TestASongIsPackedAndOpenedElsewhere(t *testing.T) {
 func TestAPackSaysWhatItChanges(t *testing.T) {
 	t.Setenv("SUSYNTH_DATA", t.TempDir())
 	defer synth.LoadSamples(filepath.Join(t.TempDir(), "none"))
-	alias := synth.SampleAliases()[0][0]
+	other := testsamples.Kick + "_0" // a module's sample, until the pack brings a file called that
 	from, wav := t.TempDir(), string(squareWAV())
 	song := songpack.Song{Name: "s", Text: "o: seq 60 >> sp \\kit\n", SamplesDir: from}
-	for _, f := range []string{alias + ".wav", "kit/b.wav", "end/z.wav", "fresh.wav"} {
+	for _, f := range []string{other + ".wav", "kit/b.wav", "end/z.wav", "fresh.wav"} {
 		p := filepath.Join(from, filepath.FromSlash(f))
 		os.MkdirAll(filepath.Dir(p), 0o755)
 		os.WriteFile(p, []byte(wav), 0o644)
@@ -145,7 +146,7 @@ func TestAPackSaysWhatItChanges(t *testing.T) {
 	a := testApp()
 	a.cfg = config.Default()
 	a.loadSet(file)
-	if !said(a, `in your other sets too, \`+alias+`, \kit now play other sounds: the pack's samples have those names`) {
+	if !said(a, `in your other sets too, \kit, \`+other+` now play other sounds: the pack's samples have those names`) {
 		t.Errorf("it does not say so: %q", lastSaid(a))
 	}
 	if !said(a, `files of your own come first in \kit, so this set does not sound as it was packed`) {

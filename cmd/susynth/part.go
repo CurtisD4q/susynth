@@ -106,7 +106,7 @@ func turn(in, name, piece string) error {
 			}
 		}
 	}
-	if err := lacksOf(code); err != nil {
+	if err := lacksOf(code, parts); err != nil {
 		return err
 	}
 	if wrong := mistakesOf(code); len(wrong) > 0 {

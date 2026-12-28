@@ -25,7 +25,7 @@ import (
 // A language that gives its notes ahead of time, and no sound (the kit's
 // example, rounds), as the sequencer plays one.
 
-const roundsSong = "tempo 120\n\nlead:\n  play 60 for 0.25 level 0.8\n  rest 0.5\n  play 67 for 0.25\n  rest 0.5\n\nkick:\n  hit 808bd\n  rest 1\n"
+const roundsSong = "tempo 120\n\nlead:\n  play 60 for 0.25 level 0.8\n  rest 0.5\n  play 67 for 0.25\n  rest 0.5\n\nkick:\n  hit test_kick\n  rest 1\n"
 
 func openRounds() (lang.NotePlayer, io.Closer, error) { return rounds.New(), nil, nil }
 
@@ -106,7 +106,7 @@ func TestADrumPlaysItsSample(t *testing.T) {
 		}
 		return peak
 	}
-	if kick := loud("tempo 120\n\nkick:\n  hit 808bd\n  rest 1\n"); kick < 0.05 {
+	if kick := loud("tempo 120\n\nkick:\n  hit test_kick\n  rest 1\n"); kick < 0.05 {
 		t.Errorf("the drum's loudest sample is %g", kick)
 	}
 	if none := loud("tempo 120\n\nkick:\n  hit nosuchdrum\n  rest 1\n"); none != 0 {

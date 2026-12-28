@@ -16,6 +16,8 @@ import (
 	"github.com/CurtisD4q/susynth/internal/plugin"
 	"github.com/CurtisD4q/susynth/internal/plugin/clap"
 	"github.com/CurtisD4q/susynth/internal/plugin/vst3"
+	"github.com/CurtisD4q/susynth/internal/words"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 func testSession(t *testing.T, cfg SessionConfig) (*Session, func() []string) {
@@ -588,7 +590,9 @@ func TestPresetByName(t *testing.T) {
 // how late it is, and its controls are set like an instrument's. A plug-in
 // asked for as the wrong kind is refused with the right word to use.
 func TestEffectPlugin(t *testing.T) {
-	s, said := testSession(t, SessionConfig{Wait: true})
+	s, said := testSession(t, SessionConfig{Wait: true, Words: func(text string) string {
+		return words.In(lang.Description{PartWord: "loop", CommentMark: "#"}, text)
+	}})
 	s.WantFX("Test Gain")
 	if st := s.Status("test gain"); st != plugin.Ready {
 		t.Fatalf("status %v: %v", st, said())
@@ -618,7 +622,7 @@ func TestEffectPlugin(t *testing.T) {
 	s.WantFX("Test Synth")
 	s.Want("Test Gain#2")
 	all := strings.Join(said(), "\n")
-	for _, want := range []string{"it is an instrument: a chain plays it", "it is an effect: a chain goes through it"} {
+	for _, want := range []string{"it is an instrument: a loop plays it (# lead plays NAME)", "it is an effect: a loop goes through it (# lead through NAME)"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q in %s", want, all)
 		}

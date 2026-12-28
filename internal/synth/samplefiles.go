@@ -31,8 +31,8 @@ func SampleNames() []string {
 
 // SampleFiles are the files behind the sample a set names (sp \name), as
 // GlicolSample finds it: every file of its bank in the samples folder (a
-// set may name any of them: \kicks_2), builtin for one of Glicol's own,
-// which the program carries, and neither for a name there is no sample for.
+// set may name any of them: \kicks_2), builtin for one a module
+// brings, and neither for a name there is no sample for.
 func SampleFiles(name string) (files []string, builtin bool) {
 	if IsBuiltinSample(name) {
 		return nil, true
@@ -65,9 +65,6 @@ func SampleFiles(name string) (files []string, builtin bool) {
 				return f, false
 			}
 		}
-	}
-	if to, ok := SampleAlias(name); ok && IsBuiltinSample(to) {
-		return nil, true
 	}
 	if base, ok := strings.CutSuffix(name, "_0"); ok && IsBuiltinSample(base) {
 		return nil, true

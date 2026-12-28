@@ -3,6 +3,7 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -84,6 +85,8 @@ type Config struct {
 	// was is these settings as they were read or last saved: what differs
 	// from it is what was changed here (Save).
 	was *Config
+	// fault is what was wrong with the file they were read from.
+	fault *Fault
 }
 
 // Default returns first-run settings.
@@ -94,56 +97,68 @@ func Default() Config {
 
 func file() string { return filepath.Join(paths.ConfigDir(), "config.json") }
 
-// Load returns the saved config and whether this is the first launch.
+// Load returns the saved config and whether this is the first launch. What
+// was wrong with the file, if anything was, is its Fault.
 func Load() (Config, bool) {
-	c, ok := read()
+	c, err := read()
+	errors.As(err, &c.fault)
 	c.was = c.copied()
-	return c, !ok
+	return c, errors.Is(err, os.ErrNotExist)
 }
 
-// read is the settings in the file, or the first run's and false where it
-// has none.
-func read() (Config, bool) {
-	c := Default()
+// Fault is what is wrong with the settings file these were read from, nil
+// where nothing is.
+func (c Config) Fault() *Fault { return c.fault }
+
+// read is the settings in the file, or the first run's where it has none
+// that can be read. The error is os.ErrNotExist or a *Fault.
+func read() (Config, error) {
 	b, err := os.ReadFile(file())
+	if errors.Is(err, os.ErrNotExist) {
+		return Default(), os.ErrNotExist
+	}
 	if err != nil {
-		return c, false
+		return Default(), &Fault{Why: withoutPath(err)}
 	}
-	if json.Unmarshal(b, &c) != nil {
-		return Default(), false
+	c, fault := parse(b)
+	if fault != nil {
+		return c, fault
 	}
-	if c.BPM < 20 || c.BPM > 400 {
-		c.BPM = 120
-	}
-	if c.FrameHz != 15 && c.FrameHz != 30 && c.FrameHz != 60 {
-		c.FrameHz = 60
-	}
-	if c.ChangeOn != "now" {
-		c.ChangeOn = "bar" // Glicol's own way, and the default
-	}
-	return c, true
+	return c, nil
 }
 
 // Save writes the settings. Another susynth may be open and have saved its
 // own since these were read: what was not changed here stays as the file
 // has it now, so that closing one does not undo what was set in the other.
-func (c Config) Save() error {
+//
+// A file with a mistake in it is not written over before it is kept: kept
+// is the name it has then (Keep), "" where the file had none.
+func (c Config) Save() (kept string, err error) {
 	if _, err := paths.Ensure(paths.ConfigDir()); err != nil {
-		return err
+		return "", err
 	}
 	defer dirlock.Brief(paths.ConfigDir())()
+	there, err := read()
+	readable := err == nil
+	if fault := (*Fault)(nil); errors.As(err, &fault) {
+		if kept, err = Keep(); err != nil {
+			return "", err
+		}
+		readable = !fault.All()
+		there = there.with(c, fault.Settings) // what the file does not say is as it is here
+	}
 	out := c
-	if there, ok := read(); ok && c.was != nil {
+	if readable && c.was != nil {
 		out = merged(*c.was, c, there)
 	}
 	b, _ := json.MarshalIndent(out, "", "  ")
 	if err := safefile.Write(file(), b, 0o644); err != nil {
-		return err
+		return kept, err
 	}
 	if c.was != nil {
 		*c.was = *c.copied()
 	}
-	return nil
+	return kept, nil
 }
 
 // MidiBinding ties a MIDI control (a knob or fader on a controller) to

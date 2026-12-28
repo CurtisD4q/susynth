@@ -16,26 +16,27 @@ type sample struct {
 	name        string
 	left, right []float32
 	rate        int
+	absent      bool // there is no such sample, and this is silence in its place
 }
 
 // AddSamples gives an engine of its own every sample the code names,
 // as a Seq gives the one it plays: for a raw render, or a bench. l is the
-// code's language.
-func AddSamples(l runner.Runner, add runner.AddSample, code string) error {
+// code's language. Samples there are none of are silent, and absent says
+// which, each with its line.
+func AddSamples(l runner.Runner, add runner.AddSample, code string) (absent []string, err error) {
 	samples, missing := language{Runner: l}.findSamples(code)
-	if len(missing) > 0 {
-		var said []string
-		for _, m := range missing {
-			said = append(said, fmt.Sprintf("line %d: %s", m.Line, m.Text))
-		}
-		return errors.New(strings.Join(said, "\n"))
+	for _, m := range missing {
+		absent = append(absent, fmt.Sprintf("line %d: %s", m.Line, m.Text))
+	}
+	if !onlyAbsent(missing) {
+		return nil, errors.New(strings.Join(absent, "\n"))
 	}
 	for _, sm := range samples {
 		if err := add(sm.name, sm.left, sm.right, sm.rate); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return absent, nil
 }
 
 // samplesWith finds every sample the code names (sp \name), with
@@ -63,7 +64,10 @@ func (in language) findSamplesWith(code string, extra []sample) ([]sample, []Not
 			continue
 		}
 		if sm == nil || len(sm.Data) == 0 {
-			missing = append(missing, Note{Kind: "err", Line: use.Line, Text: noSample(use.Name)})
+			// there is none: said, and silent where the set plays it, so that the
+			// rest of the set is heard (nothing plays in its place)
+			missing = append(missing, Note{Kind: "err", Line: use.Line, Text: NoSample(use.Name), absent: use.Name})
+			out = append(out, sample{name: use.Name, left: silenceSample, rate: engine.SampleRate, absent: true})
 			continue
 		}
 		rate := sm.Rate
@@ -77,10 +81,28 @@ func (in language) findSamplesWith(code string, extra []sample) ([]sample, []Not
 		}
 		out = append(out, sample{name: use.Name, left: sm.Data, right: sm.Right, rate: rate})
 	}
-	if len(missing) > 0 {
+	if !onlyAbsent(missing) {
 		return nil, missing
 	}
-	return out, nil
+	return out, missing
+}
+
+// withFits is what is missing, with the samples to fit that are not there:
+// each is said once, where it is played.
+func withFits(missing, fits []Note) []Note {
+	for _, n := range fits {
+		if !slices.ContainsFunc(missing, func(m Note) bool { return m.absent == n.absent }) {
+			missing = append(missing, n)
+		}
+	}
+	return missing
+}
+
+// onlyAbsent reports whether all that is missing is samples that are not
+// there: a set plays without those, silent where it names them. Anything
+// else (a file that cannot be read, sounds too long together) refuses it.
+func onlyAbsent(missing []Note) bool {
+	return !slices.ContainsFunc(missing, func(n Note) bool { return n.absent == "" })
 }
 
 // maxTogether is how many float32 values the sounds of one set may have
@@ -175,9 +197,9 @@ func (s *Seq) soundsFor(id int, code string, extra []sample) (samples []sample, 
 	}
 }
 
-// noSample says there is no sample by that name, and what there is.
-func noSample(name string) string {
-	msg := fmt.Sprintf("there is no sample called \\%s: the Sounds page lists Glicol's samples (\\808bd, \\808sd, \\guitar…), and a bank in your samples folder is \\bank, or \\bank_2 for its third file", name)
+// NoSample says there is no sample by that name, and what there is.
+func NoSample(name string) string {
+	msg := fmt.Sprintf("there is no sample called \\%s: a sample is a file in your samples folder, and a bank there is \\bank, or \\bank_2 for its third file", name)
 	if sonicPiSample(name) {
 		msg += " · \\" + name + " is one of Sonic Pi's samples, which susynth does not carry: put the file in your samples folder to play it"
 	}

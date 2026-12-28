@@ -10,15 +10,15 @@ import (
 	"github.com/CurtisD4q/susynth/internal/journal"
 )
 
-// MovesCode writes the live moves in j made after seq as comments that make
-// them again (see Moves), timed from the bar the first move was in, so
+// MovesCode writes the live moves in j made after seq as comments, which mark
+// begins, that make them again (see Moves), timed from the bar the first move was in, so
 // running them replays them from where the run starts. The moves are a
 // track's level, filter and mute, the master's controls, and plug-in
 // controls, whether made from the keys or a MIDI knob. A control that was
 // swept (many moves close together, as a knob or a held key makes) is
 // written as a glide to where it ended, not as every step on the way. It
 // returns the code and the last move's number, or "" when there are none.
-func MovesCode(j *journal.Journal, after uint64, bpm float64) (string, uint64) {
+func MovesCode(j *journal.Journal, after uint64, bpm float64, mark string) (string, uint64) {
 	if j == nil {
 		return "", after
 	}
@@ -145,13 +145,13 @@ func MovesCode(j *journal.Journal, after uint64, bpm float64) (string, uint64) {
 	})
 	bar := math.Floor(first/4) * 4
 	var b strings.Builder
-	fmt.Fprintf(&b, "// %d live move", n)
+	fmt.Fprintf(&b, "%s %d live move", mark, n)
 	if n != 1 {
 		b.WriteString("s")
 	}
 	b.WriteString(", written with Alt+w: they play again from the bar this runs on\n")
 	for _, l := range lines {
-		fmt.Fprintf(&b, "// move %s %s\n", beats(l.beat-bar), l.text)
+		fmt.Fprintf(&b, "%s move %s %s\n", mark, beats(l.beat-bar), l.text)
 	}
 	_ = bpm // the moves are in beats: they keep their place at another tempo
 	return b.String(), last

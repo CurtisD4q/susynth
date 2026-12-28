@@ -1,7 +1,9 @@
 package songstate
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -35,20 +37,27 @@ type Theirs struct {
 	Left    []string // the parts it changed and this one did not: they stay as it has them
 	Clashed []string // the parts both changed: this one's are saved
 	Kept    string   // the file its state is kept in, when any clashed
+	Unread  string   // the file a state that could not be read is kept in
 }
 
 // Save writes the state to path, as Write does, but for what another
 // susynth has saved there since: a part it changed, and this one did not,
 // stays; where both changed one, this one's is saved, and the other's
-// state is kept beside it. A set saved under another name than it was
-// opened by has nobody else's changes to look for.
+// state is kept beside it. So is a state that is there and cannot be read:
+// a later susynth's, or one with a mistake in it. A set saved under another
+// name than it was opened by has nobody else's changes to look for.
 func (k *Known) Save(s *State, path string) (Theirs, error) {
 	defer dirlock.Brief(filepath.Dir(path))()
 	var t Theirs
 	mine := s.parts()
 	there, err := Read(path)
-	if err != nil { // none, or not one that can be read
+	if err != nil {
 		there = nil
+		if !errors.Is(err, os.ErrNotExist) {
+			if t.Unread, err = KeepAside(path, Ext); err != nil {
+				return Theirs{}, fmt.Errorf("the one there could not be read, nor kept: %w", err)
+			}
+		}
 	}
 	now := there.parts()
 	out := *s
@@ -67,13 +76,13 @@ func (k *Known) Save(s *State, path string) (Theirs, error) {
 		}
 	}
 	if len(t.Clashed) > 0 {
-		if t.Kept, err = keep(path); err != nil {
+		if t.Kept, err = KeepAside(path, Ext); err != nil {
 			return Theirs{}, fmt.Errorf("another susynth had saved its own, and that could not be kept: %w", err)
 		}
 	}
 	if err := out.Write(path); err != nil {
-		if t.Kept != "" {
-			os.Remove(t.Kept) // it is still where it was
+		if was := t.Kept + t.Unread; was != "" { // never both
+			dropCopy(was, path)
 		}
 		return Theirs{}, err
 	}
@@ -81,18 +90,31 @@ func (k *Known) Save(s *State, path string) (Theirs, error) {
 	return t, nil
 }
 
-// keep copies the state at path to a name of its own beside it:
-// song.before.state, song.before-2.state.
-func keep(path string) (string, error) {
+// dropCopy takes away the copy of the state at path that was made before a
+// save that failed, where that state is still there as it was. A save can
+// fail after the new state has taken its place: the copy is then the only one.
+func dropCopy(kept, path string) {
+	was, err := os.ReadFile(kept)
+	if err != nil {
+		return
+	}
+	if now, err := os.ReadFile(path); err == nil && bytes.Equal(now, was) {
+		os.Remove(kept)
+	}
+}
+
+// KeepAside copies the file at path, whose name ends in ext, to a name of
+// its own beside it: song.before.state, song.before-2.state.
+func KeepAside(path, ext string) (string, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return "", err
 	}
-	base := strings.TrimSuffix(path, Ext) + ".before"
-	for n, to := 2, base+Ext; ; n++ {
+	base := strings.TrimSuffix(path, ext) + ".before"
+	for n, to := 2, base+ext; ; n++ {
 		f, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 		if os.IsExist(err) && n < 1000 {
-			to = fmt.Sprintf("%s-%d%s", base, n, Ext)
+			to = fmt.Sprintf("%s-%d%s", base, n, ext)
 			continue
 		}
 		if err != nil {

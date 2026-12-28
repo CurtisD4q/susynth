@@ -350,7 +350,7 @@ func (a *App) drawSidePlugins(f *frame, w, h int) {
 		ps := a.plugSetRows()
 		if len(ps) == 0 {
 			line(1, "the set plays no plug-ins", th.Muted)
-			line(2, `// lead plays NAME plays one;`, th.Muted)
+			line(2, a.w("{//} lead plays NAME plays one;"), th.Muted)
 			line(3, "Alt+m › Plug-ins lists every one installed", th.Muted)
 			return
 		}

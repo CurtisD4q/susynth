@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"runtime"
 	"slices"
@@ -62,7 +63,11 @@ func chainsLoad(cache, chain string, n, cores int, secs float64) (float64, error
 	defer vm.Close()
 	parts, _ := run.Split(code, cores, nil)
 	add := func(part string, _ map[string]bool, add runner.AddSample) error {
-		return live.AddSamples(run, add, part)
+		absent, err := live.AddSamples(run, add, part)
+		if err == nil && len(absent) > 0 { // what silence costs is not what was asked
+			err = errors.New(strings.Join(absent, "\n"))
+		}
+		return err
 	}
 	if err := vm.UpdateParts(parts, add); err != nil {
 		return 0, err

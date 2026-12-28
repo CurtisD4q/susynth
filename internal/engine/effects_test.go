@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/fx"
@@ -211,4 +213,54 @@ func TestOfChainsThatGoAtOnceTheSameAreKept(t *testing.T) {
 			t.Fatalf("with nothing changed %d are kept, in the order %v", len(e.chainFX), e.goneFX)
 		}
 	}
+}
+
+// slow is an effect in a helper that does not answer: it is waited for, and
+// the sound goes by it.
+type slow struct {
+	half
+	most, gave time.Duration
+}
+
+func (s *slow) Process(out, in []float32) {
+	time.Sleep(s.most)
+	s.gave, s.most = s.gave+s.most, 0
+	copy(out, in)
+}
+
+func (s *slow) Unanswered() time.Duration {
+	d := s.gave
+	s.gave = 0
+	return d
+}
+
+type slows struct{ halves }
+
+func (slows) New(string, float64, map[string]float64) fx.Unit {
+	return &slow{most: 700 * time.Millisecond}
+}
+
+// A dropout that comes of waiting for an effect that does not answer is
+// said to, and not to be the system's.
+func TestADropoutOfAnEffectThatHangs(t *testing.T) {
+	old := UseEffects(slows{})
+	defer UseEffects(old)
+	tried(t, func() string {
+		e := New()
+		e.SetChains(&toneFeed{names: []string{"lead"}, level: 0.1})
+		e.SetChainPlugs(map[string]ChainPlug{"lead": {FX: []ChainFX{{FX: "half"}}}})
+		e.Play()
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		e.Run(ctx, func([]float32) error {
+			if e.Snapshot().Underruns >= 1 {
+				cancel()
+			}
+			return nil
+		}, 0)
+		if v := e.Snapshot(); v.DropCause != DropEffect {
+			return fmt.Sprintf("%d dropouts, the last said to be %q", v.Underruns, v.DropCause.Short())
+		}
+		return ""
+	})
 }

@@ -6,10 +6,10 @@
     bass-reese           A reese: a saw and a square together, with a filter that moves slowly.                                                      ▶ preview█
     bass-sub             A deep, round sub bass: a triangle under a low filter.                                                                      ▶ preview█
     bell-glass           Slow glass bells in a long reverb.                                                                                          ▶ preview█
-    drums-808            An 808 beat from Glicol's samples: kick, snare and hats.                                                                    ▶ preview█
-    drums-hats           Off-beat hats, with a quick pair at the end of the bar.                                                                     ▶ preview│
-    drums-kick           A four-to-the-floor kick, from Glicol's own drum synth.                                                                     ▶ preview│
-    drums-snare          A snare on two and four.                                                                                                    ▶ preview│
+    drums-beat           A beat of kick, snare and hats, from Glicol's own drum synths.                                                              ▶ preview█
+    drums-hats           Off-beat hats, with a quick pair at the end of the bar.                                                                     ▶ preview█
+    drums-kick           A four-to-the-floor kick, from Glicol's own drum synth.                                                                     ▶ preview█
+    drums-snare          A snare on two and four.                                                                                                    ▶ preview█
     fx-wash              A wash of high noise that rises and falls like a tide.                                                                      ▶ preview│
     keys-electric        Electric-piano chords: four soft voices, the level wobbling a little.                                                       ▶ preview│
     keys-stab            Chord stabs on the off-beats, as house has them.                                                                            ▶ preview│
@@ -34,8 +34,8 @@
     seq                  one bar of steps: MIDI notes and _ rests; _60 shares a step between a rest and 60                                           ▶ preview│
     choose               picks one of its notes each time a seq plays ~a; a note twice is twice as likely                                            ▶ preview│
     speed                plays a seq faster: 2.0 is two bars in one                                                                                  ▶ preview│
-    sp                   plays a sample for each step of a seq: \name (the Samples group lists them)                                                 ▶ preview│
-    psampler             samples at times in the bar: \name@0.5 is halfway through; the number after is the bars it takes                            ▶ preview│
+    sp                   plays a sample for each step of a seq: \name, a file in your samples folder by its name                                     ▶ preview│
+    psampler             your samples at times in the bar: \name@0.5 is halfway through; the number after is the bars it takes                       ▶ preview│
     pattern              a number that changes at times in the bar, for any node that takes a number: "220@0 330@0.5"(1)                             ▶ preview│
     arrange              plays chains in turn, so many bars each, then from the top                                                                  ▶ preview│
 
