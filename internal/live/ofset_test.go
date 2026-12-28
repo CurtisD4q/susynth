@@ -2,6 +2,7 @@ package live
 
 import (
 	"io"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -57,4 +58,25 @@ func TestAnotherSetHasAnotherCopy(t *testing.T) {
 	more("changed", run(code+"\n\n"), 0)
 	more("one that is checked", func() { s.Check(code) }, 1)
 	more("the set, changed again", run(code), 1) // what tries it has had another since
+}
+
+// The set that Events runs halfway through is another than the one it began with.
+func TestTheSetsOfEvents(t *testing.T) {
+	var opened atomic.Int32
+	open := func() (lang.NotePlayer, io.Closer, error) {
+		opened.Add(1)
+		return rounds.New(), nil, nil
+	}
+	const code = "tempo 120\n\nlead:\n  play 60 for 0.25\n  rest 0.5\n"
+	count := func(then string) int32 {
+		opened.Store(0)
+		out, err := EventsIn(ahead.Runner(rounds.New(), open, ahead.Options{}), engine.New(), testCache, code, 2, then)
+		if err != nil || !strings.Contains(strings.Join(out, "\n"), "note lead 60") {
+			t.Fatal(err, out)
+		}
+		return opened.Load()
+	}
+	if one, two := count(""), count(code+"\nmore:\n  play 40\n  rest 1\n"); two < one+2 {
+		t.Errorf("%d copies are opened for one set, and %d for two", one, two)
+	}
 }

@@ -89,8 +89,12 @@ func (a *App) changedUnseen(p string) bool {
 
 // sameSet reports whether two texts are one set: as the editor keeps it.
 func sameSet(a, b string) bool {
-	norm := func(s string) string { return strings.TrimRight(strings.ReplaceAll(s, "\r\n", "\n"), "\n") }
-	return norm(a) == norm(b)
+	return setText(a) == setText(b)
+}
+
+// setText is a set's text as the editor keeps it.
+func setText(s string) string {
+	return strings.TrimRight(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
 }
 
 // takeSetFromDisk puts the file's text in the editor, as one edit.

@@ -188,7 +188,7 @@ func (a *App) mixIn(i int) {
 	}
 	a.live = i
 	a.errs = nil
-	a.seq.OfSet(a.which)
+	a.runsAs(a.ed.Text())
 	id, err := a.seq.MixIn(a.ed.Text())
 	if err != nil {
 		a.say(err.Error(), true)

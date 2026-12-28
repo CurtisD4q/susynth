@@ -8,6 +8,7 @@ package ui
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -133,6 +134,7 @@ type App struct {
 	which       int            // the set that is open (whichSet)
 	whichFile   map[string]int // the sets opened, by their files
 	whichLast   int            // the last number given
+	whichRan    map[int]string // each set's text as it was last run (textSum)
 	runsAgain   int            // times it was run again by itself since you ran it
 	eng         *engine.Engine
 	ed          *Editor
@@ -1041,7 +1043,7 @@ func (a *App) give(code string, cursor int, all bool) {
 	a.lastRunText = code
 	in := a.tongue()
 	a.lastRunIn, a.lastRunSet = in.name, a.which
-	a.seq.OfSet(a.which)
+	a.runsAs(code)
 	a.lastRunID = a.seq.RunIn(in.name, in.run, a.withSound(code), cursor)
 	a.runStarted(a.lastRunID)
 	if a.seq.IsReady() && a.seq.Waiting() {
@@ -1567,7 +1569,7 @@ func (a *App) putSet(p, text string) {
 	a.setName, a.dirty = chosen.SetName(p), false
 	a.errs, a.marks = nil, map[int]bool{}
 	a.setFile, a.toMake = p, ""
-	a.whichSet(p)
+	a.whichSet(p, text)
 	a.opening++
 	a.markSetOnDisk(text)
 }
@@ -1575,10 +1577,12 @@ func (a *App) putSet(p, text string) {
 // whichSet has the set in file be the one that is open: which one that is, by a
 // number, is what the sequencer is told with each run (live.Seq's OfSet). A file
 // opened again is the set it was, so that what plays of it goes on as it is
-// changed; one that has no file is another each time.
-func (a *App) whichSet(file string) {
+// changed; one whose text is not what was last run of it is another, and so is
+// one that has no file, each time.
+func (a *App) whichSet(file, text string) {
 	if file != "" {
-		if n, ok := a.whichFile[absOf(file)]; ok {
+		n, ok := a.whichFile[absOf(file)]
+		if ran, has := a.whichRan[n]; ok && (!has || ran == textSum(text)) {
 			a.which = n
 			return
 		}
@@ -1588,6 +1592,21 @@ func (a *App) whichSet(file string) {
 	if file != "" {
 		a.savedAs(file)
 	}
+}
+
+// runsAs tells the sequencer which set the text it is to be given now is of.
+func (a *App) runsAs(text string) {
+	if a.whichRan == nil {
+		a.whichRan = map[int]string{}
+	}
+	a.whichRan[a.which] = textSum(text)
+	a.seq.OfSet(a.which)
+}
+
+// textSum is the same for two texts that are one set (sameSet).
+func textSum(text string) string {
+	sum := sha256.Sum256([]byte(setText(text)))
+	return string(sum[:])
 }
 
 // savedAs has file be that of the set that is open, and no other.
