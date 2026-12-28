@@ -233,12 +233,12 @@ func (a *App) exportMIDI(seconds int) {
 		a.say(a.w("cannot export: {Lang} refuses the code (see the line marked)"), true)
 		return
 	}
-	code := a.ed.Text()
+	code, base := a.ed.Text(), a.seq.Base() // the tempo it is heard at, where it names none
 	a.say(fmt.Sprintf("exporting %d seconds of MIDI…", seconds), false)
 	go func() {
 		msg, isErr := func() (string, bool) {
 			e := engine.New()
-			played, order, ns, err := live.CollectIn(in.run, e, paths.CacheDir(), code, float64(seconds))
+			played, order, ns, err := live.CollectAt(in.run, e, paths.CacheDir(), base, code, float64(seconds))
 			if err != nil {
 				return "export failed: " + err.Error(), true
 			}
