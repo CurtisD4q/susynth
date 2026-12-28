@@ -161,7 +161,7 @@ func (a *App) exportSound(typed string) {
 				msg += " · " + warned[0]
 			}
 			without := absentFrom(ns)
-			return msg + without, without != "" || len(warned) > 0 || (rep.Mastered && !rep.Reached)
+			return without + msg, without != "" || len(warned) > 0 || (rep.Mastered && !rep.Reached)
 		}()
 		a.later(msg, isErr)
 	}()
