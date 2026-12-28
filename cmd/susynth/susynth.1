@@ -96,12 +96,10 @@ leave such a comment line out and play the rest;
 .B check
 is stricter, to find it. A warning or a note leaves the set ok. An effect or a sample whose module is
 not added is refused too, with its line and the module to add. Given several sets, or a
-folder (every
-.B .glicol
-file in it), it says so for each one and ends with how many play. With
+folder (every set in it, in each language you have added), it says so for each one and ends with how many play. With
 .BR -listen ,
-each set Glicol takes is also played for a few seconds, and one that is silent
-counts as not playing. With
+each set its language takes is also played for a few seconds, and one that is silent
+counts as not playing; what went wrong as it played is said. With
 .BR -fetch ,
 the sets may fetch the samples they ask for from the web. With
 .BR -json ,
@@ -258,8 +256,15 @@ susynth itself holds no language, no effects and no samples: Glicol and its samp
 Glicol module's, without which no set is played, and the effects the Sonic Pi module's,
 without which a set that asks for one is not played. With none added, \fBmodules\fR says where
 the two are.
-susynth fetches no module itself. Of languages, this version plays Glicol only; it can read a
-set in another (\fBcheck\fR).
+susynth fetches no module itself.
+.IP
+A set is in the language that has its file's ending: where this page says \fIset.glicol\fR, a set in
+any other language you have added can stand, and \fBcheck\fR, \fBrender\fR, \fBexport\fR,
+\fBmidi\fR, \fBevents\fR, \fBsoak\fR, \fBhear\fR and \fBbalance\fR take it. A language may give its
+notes and no sound: susynth's own voices play them then, and it has nothing for \fBrender \-raw\fR
+or \fBbench\fR. A render waits for every note, and writes no file where the language stops giving
+them. What a language cannot do is said. The editor, and a set made of a plan or of notes, need the
+Glicol module.
 .TP
 .BR web " [\fB\-o\fR \fIfile\fR] \fIset.glicol\fR"
 Print the set as glicol.org can play it: each chain that plays the built\-in voice written in Glicol's own nodes (a saw for each vowel through three low\-passes), and the tempo as ##setBPM. What is heard only in susynth (plug\-ins, sections, buses) is named, line by line. The set is left as it is.

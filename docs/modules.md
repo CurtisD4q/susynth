@@ -153,8 +153,9 @@ is not a reader is added and listed without complaint. **Run `modules check NAME
 every `add`**; it is the first thing that runs the reader.
 
 `susynth check SET` reads a set with the reader of the language that has the set's ending, and
-says what is wrong in it. susynth plays no language but Glicol yet: what would play the set says
-so. `susynth guide`, `chords` and `compose`, which are given no set, speak Glicol, or with
+says what is wrong in it. Where the language can be played, `check`, `render`, `export`, `midi`,
+`events`, `soak`, `hear` and `balance` play the set, with the Glicol module added or without it;
+where it can only be read, they say so. `susynth guide`, `chords` and `compose`, which are given no set, speak Glicol, or with
 `-lang NAME` another language you have added. With no Glicol module added, susynth says that it
 has no language yet. That is the program as it stands, not a fault in your module.
 
@@ -395,8 +396,15 @@ must not be there. susynth cannot see whether a helper does.
 - What is compiled for it may be kept in a folder susynth names as it opens a copy, which goes
   when the module does.
 
-**Its sets are played by the editor**, with susynth's own voices and samples. The commands that
-play do not yet.
+**Its sets are played by the editor and by the commands**, with susynth's own voices and samples. As
+a set is made for a file (`render`, `export`, `midi`, `hear`) nothing is late: susynth waits for each
+answer, up to the two seconds. If the helper stops or does not answer, the command ends there, says
+at what second of the set, and writes no file. What the set says as it plays, and what goes wrong in
+it, is told at the end, each thing once. `render -raw` and `bench` are about a language's own sound,
+and say that there is none.
+
+A mistake that `Mistakes` marks as a `Warning` fails `check`, and the set is rendered and exported
+all the same: it is what to give for a sound that is not there.
 
 ## Samples
 
@@ -439,10 +447,10 @@ Three things follow for whoever adds a module:
 
 With Glicol taken out of the program:
 
-- **Only the editor plays a set in another language than Glicol**, where the module has an engine
-  that answers what Glicol's does, or is a language in a helper that gives notes. The commands that play (`render`, `soak`, `hear` and the
-  rest) ask the module named `glicol`. `susynth check SET` and `modules check NAME SET` read a set
-  with its own language's reader.
+- **A set in another language than Glicol is played** where the module has an engine that answers
+  what Glicol's does, or is a language in a helper that gives notes. One whose module has a reader
+  alone is read (`susynth check SET`, `modules check NAME SET`) and not played. The editor does not
+  start without the Glicol module; the commands that play or check a set do.
 - **The engine of a new language.** `module.json` may list an `engine` file, and `add` checks
   and copies it. It is loaded only if it gives its `sha256`, and it is asked what Glicol's
   engine is asked. (The Glicol module has engine files from its version

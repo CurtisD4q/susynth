@@ -180,6 +180,16 @@ func (f *feed) setVM(vm *runner.Pool) {
 	}
 }
 
+// forAFile tells the engines that nobody hears the sound as it is made: a
+// language that is asked for its notes is waited for.
+func (f *feed) forAFile() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.vm != nil {
+		f.vm.Unheard(true)
+	}
+}
+
 // take gives the engines there are, and leaves none.
 func (f *feed) take() *runner.Pool {
 	f.mu.Lock()

@@ -6,7 +6,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/runner"
 )
 
 // Events plays code offline for seconds, as the editor would, and tells
@@ -17,12 +19,18 @@ import (
 // says in the log. With then, that code is run halfway through, as
 // Alt+Enter would.
 func Events(eng *engine.Engine, cacheDir, code string, seconds float64, then string) ([]string, error) {
-	s := New(eng, cacheDir)
+	return EventsIn(chosen.Runner(), eng, cacheDir, code, seconds, then)
+}
+
+// EventsIn is Events for a set in the language l.
+func EventsIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, seconds float64, then string) ([]string, error) {
+	s := NewIn(l, eng, cacheDir)
 	defer s.Close()
 	<-s.ready
 	if err := s.Err(); err != nil {
 		return nil, err
 	}
+	s.feed.forAFile()
 	var out []string
 	add := func(at int64, format string, a ...any) {
 		out = append(out, fmt.Sprintf("%d ", at)+fmt.Sprintf(format, a...))

@@ -2468,9 +2468,10 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
 ## Modules
 
 susynth takes its languages as modules: each one is added or taken away without building
-susynth again, and susynth itself holds none. One language plays today, Glicol, from the Glicol
-module (https://github.com/CurtisD4q/susynth-glicol-module). susynth can read a set with
-another language's module (`modules check`), and none that is given out plays yet. The effects are the
+susynth again, and susynth itself holds none. One language is given out today, Glicol, in the Glicol
+module (https://github.com/CurtisD4q/susynth-glicol-module). A set is in the language that has its
+file's ending, in the editor and in the commands (`check`, `render`, `export`, `midi`, `hear` and the
+rest); one that a language cannot do says so. The effects are the
 Sonic Pi module's (https://github.com/CurtisD4q/susynth-sonicpi-module).
 [Add the modules](#add-the-modules) has the commands.
 

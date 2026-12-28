@@ -4,11 +4,16 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/plan"
@@ -24,31 +29,98 @@ import (
 // one set in hand at a time.
 var language lang.Reader = chosen.Reader()
 
-// speak makes the language of the set in file the one in hand, and gives
-// it: nil where no language says the file's ending is its own, and the
-// main one is then in hand.
-func speak(file string) (*chosen.Language, error) {
+// playing is that language as a sequencer runs it: nil for one that is read
+// and not played.
+var playing runner.Runner = chosen.Runner()
+
+// speak makes the language of the set in file, by the file's ending, the one
+// in hand: the main one where no language says the ending is its own, as in
+// the editor.
+func speak(file string) error {
 	l := chosen.For(file)
-	if l == nil {
-		language = chosen.Reader()
-		return nil, nil
+	if l == nil || l.Main {
+		language, playing = chosen.Reader(), chosen.Runner()
+		if why := chosen.Why(); why != nil {
+			return fmt.Errorf("no language that has been added plays %s: %w", filepath.Base(file), why)
+		}
+		return nil
 	}
+	defer sayStarting(l)()
 	r, err := l.Reader()
 	if err != nil {
-		return l, err
+		return err
 	}
 	language = r
-	return l, nil
+	playing, _ = l.Runner() // why it is not played is for plays to say
+	return nil
 }
 
 // plays is speak for a command that needs the set played: an error for one
 // in a language that the sequencer does not play.
 func plays(file string) error {
-	l, err := speak(file)
-	if err == nil && l != nil && !l.Main {
-		err = fmt.Errorf("%s is a set in %s, which this susynth can read and does not play: susynth check %s says what is wrong in it", file, l.Name, file)
+	err := speak(file)
+	if err == nil && playing == nil {
+		err = fmt.Errorf("%s is a set in %s, which this susynth can read and does not play: susynth check %s says what is wrong in it", file, chosen.For(file).Name, file)
 	}
 	return err
+}
+
+// languageOf is what the language of the set in file is called.
+func languageOf(file string) string {
+	if l := chosen.For(file); l != nil {
+		return l.Name
+	}
+	return chosen.Name
+}
+
+// sayStarting tells the person where a language takes a while to be loaded,
+// as the first time does, until the function it gives is called.
+func sayStarting(l *chosen.Language) (done func()) {
+	if l.Loaded() {
+		return func() {}
+	}
+	t := time.AfterFunc(2*time.Second, func() {
+		fmt.Fprintf(stderr, "starting %s (the first run compiles it, which takes a moment)…\n", l.Name)
+	})
+	return func() { t.Stop() }
+}
+
+// soundless is the error for a command that is about the sound a language's
+// own engine makes, for one that makes none; nil for one that does.
+func soundless(what string) error {
+	if language.Describe().Kind != lang.Notes {
+		return nil
+	}
+	return errors.New(inWords("{Lang} gives its notes, and susynth's own voices play them: there is no sound of {Lang}'s own to " + what))
+}
+
+// asItPlayed is what went wrong in a set as it was played, of ns, which its
+// playing gave: a language that gives its notes runs the set to have them, and
+// some of it can fail then that could not be seen before. Of one that makes
+// its own sound it is nothing: what is wrong there is refused before it plays.
+func asItPlayed(ns []live.Note) []live.Note {
+	if language.Describe().Kind != lang.Notes {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(ns), func(n live.Note) bool { return n.Kind != "log" || !n.Warn })
+}
+
+// anothers reports whether what the program was started with is a command
+// about a set in another language than the main one, or a folder with one in
+// it: it can be done where the main one has not been added. The editor and
+// what writes a set need the main one.
+func anothers(args []string) bool {
+	if len(args) < 2 || !slices.Contains([]string{"check", "render", "export", "midi", "events", "soak", "bench", "hear", "balance", "convert", "vary", "web"}, args[0]) {
+		return false
+	}
+	other := func(file string) bool { l := chosen.For(file); return l != nil && !l.Main }
+	return slices.ContainsFunc(args[1:], func(a string) bool {
+		a = paths.Expand(a)
+		if st, err := os.Stat(a); err == nil && st.IsDir() {
+			return slices.ContainsFunc(chosen.SetsIn(a), other)
+		}
+		return other(a)
+	})
 }
 
 // takesLang are the commands that are given no set, and speak a language:
@@ -112,10 +184,13 @@ func ending() string {
 // mark is what a comment starts with in the sets' language.
 func mark() string { return language.Describe().CommentMark }
 
-// tempoOf is the tempo code asks for in a comment, if it does.
+// tempoOf is the tempo code asks for in a comment, or else the one the code
+// itself sets, if it does: the one it is played at (internal/live).
 func tempoOf(code string) (bpm float64, ok bool) {
-	s := songOf(code)
-	return s.Tempo, s.Tempo != 0
+	if bpm = songOf(code).Tempo; bpm == 0 {
+		bpm = language.Read(code).Tempo
+	}
+	return bpm, bpm != 0
 }
 
 // timeOf is the time signature of code.
@@ -174,7 +249,7 @@ func aimlessOf(code string) []lang.Mistake {
 
 // cannot is the error for what the sets' language has no way to do.
 func cannot(what string) error {
-	return fmt.Errorf("%s has no way to %s", language.Describe().Name, what)
+	return fmt.Errorf("%s has no way to %s", language.Describe().Titled(), what)
 }
 
 // setWriter is the language's way to write sets from a plan or from notes.

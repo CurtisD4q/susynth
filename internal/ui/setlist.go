@@ -190,14 +190,15 @@ func (a *App) liveStep(d int) {
 
 // ---- MIDI file export ------------------------------------------------------------------
 
-// checked is what the sequencer says is wrong with code, before it is
-// exported. In another language than the one it has it is not asked: the
+// checked is what the sequencer says code cannot be played for, before it is
+// exported. A sound that is not there, or what the code says, is no reason
+// not to. In another language than the one it has it is not asked: the
 // export finds that out, and does not hold the keys up.
 func (a *App) checked(in tongue, code string) []live.Note {
 	if in.name != a.seq.Language() {
 		return nil
 	}
-	return a.seq.Check(code)
+	return slices.DeleteFunc(a.seq.Check(code), func(n live.Note) bool { return n.Kind != "err" && n.Kind != "ask" || n.Warn })
 }
 
 // exportMIDI (Alt+x) plays the editor's code in a second, silent Glicol for

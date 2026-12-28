@@ -47,7 +47,7 @@ type Note struct {
 	Line   int
 	Thread string
 	Text   string
-	Warn   bool // log: something could not be played, as against plain news
+	Warn   bool // log: something could not be played, as against plain news; err: the set plays all the same, without it
 	First  int  // ran: first and last line of the code
 	Last   int
 	RunID  int
@@ -1379,7 +1379,7 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 		}
 	}
 	for _, m := range s.in().mistakesOf(code) {
-		out = append(out, Note{Kind: "err", Line: m.Line, Text: m.Text})
+		out = append(out, Note{Kind: "err", Line: m.Line, Text: m.Text, Warn: m.Warning})
 	}
 	return out, true
 }
@@ -1504,7 +1504,12 @@ func (l language) heardIn(code string) func(chain string, at int64) bool {
 // clock) and the notes, each with its frame in the block. They are all that
 // Glicol played, those too that nothing else is given (feed.oldNotes).
 func RenderNotes(eng *engine.Engine, cacheDir, code string, seconds float64, write func([]float32) error, record func(int64, []engine.ChainNote)) ([]Note, error) {
-	return renderNotes(New(eng, cacheDir), code, seconds, write, record)
+	return RenderNotesIn(chosen.Runner(), eng, cacheDir, code, seconds, write, record)
+}
+
+// RenderNotesIn is RenderNotes for a set in the language l.
+func RenderNotesIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, seconds float64, write func([]float32) error, record func(int64, []engine.ChainNote)) ([]Note, error) {
+	return renderNotes(NewIn(l, eng, cacheDir), code, seconds, write, record)
 }
 
 // RenderNotesWith is RenderNotes with the set played by another engine
@@ -1524,11 +1529,7 @@ func renderNotes(s *Seq, code string, seconds float64, write func([]float32) err
 	if err := s.Err(); err != nil {
 		return nil, err
 	}
-	s.feed.mu.Lock()
-	if s.feed.vm != nil {
-		s.feed.vm.Unheard(true) // nobody hears it as it is made: a language asked for its notes is waited for
-	}
-	s.feed.mu.Unlock()
+	s.feed.forAFile()
 	s.Run(code, 0)
 	notes := s.Notes()
 	if slices.ContainsFunc(notes, func(n Note) bool { return n.Kind == "err" || n.Kind == "ask" }) {
@@ -1548,7 +1549,36 @@ func renderNotes(s *Seq, code string, seconds float64, write func([]float32) err
 	if n := s.feed.takeSilenced(); n > 0 {
 		notes = append(notes, Note{Kind: "log", Warn: true, Text: fmt.Sprintf("%s gave %d samples that were not numbers; they were played as silence", s.in().title(), n)})
 	}
-	return notes, err
+	return append(notes, saidOnce(s.feed.takeSaid())...), err
+}
+
+// mostSaid is how many of the things a set said as it was rendered are told.
+const mostSaid = 40
+
+// saidOnce is what a set said as it was rendered, and what went wrong in it,
+// each once: a set says the same at every turn, and nobody was there to read
+// it as it came. What went wrong is all told before the rest is left out.
+func saidOnce(said []lang.Event) (notes []Note) {
+	had := map[Note]bool{}
+	left := 0
+	for _, wrong := range []bool{true, false} {
+		for _, ev := range said {
+			n := Note{Kind: "log", Warn: ev.Kind == lang.EventMistake, Line: ev.Line, Text: ev.Text}
+			if n.Warn != wrong || had[n] {
+				continue
+			}
+			had[n] = true
+			if len(notes) == mostSaid {
+				left++
+				continue
+			}
+			notes = append(notes, n)
+		}
+	}
+	if left > 0 {
+		notes = append(notes, Note{Kind: "log", Text: fmt.Sprintf("(and %d more things the set said)", left)})
+	}
+	return notes
 }
 
 // tryAgain has the host look afresh for the plug-ins and effects that a

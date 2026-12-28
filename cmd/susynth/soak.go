@@ -44,9 +44,9 @@ func soak(args []string) int {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	seq := live.New(e, paths.CacheDir())
+	seq := live.NewIn(playing, e, paths.CacheDir())
 	defer seq.Close()
-	if !waitForGlicol(seq) {
+	if !waitForEngine(seq) {
 		return 1
 	}
 	seq.Start(ctx)
