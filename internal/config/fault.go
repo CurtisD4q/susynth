@@ -55,10 +55,8 @@ func parse(b []byte) (Config, *Fault) {
 			fault = &Fault{Why: notAValue}
 		}
 		fault.Settings = append(fault.Settings, name)
-		if at := bytes.Index(b, []byte(`"`+name+`"`)); at >= 0 {
-			if line := 1 + bytes.Count(b[:at], []byte("\n")); fault.Line == 0 || line < fault.Line {
-				fault.Line = line
-			}
+		if line := keyLine(b, name); line > 0 && (fault.Line == 0 || line < fault.Line) {
+			fault.Line = line
 		}
 	}
 	// the engine's own range (engine.MinBPM): the tempo of the last set is
@@ -78,6 +76,29 @@ func parse(b []byte) (Config, *Fault) {
 		c.ChangeOn = d.ChangeOn // Glicol's own way
 	}
 	return c, fault
+}
+
+// keyLine is the line that the setting called name is on, 0 where it is not
+// there: its key, and no other place that has the word.
+func keyLine(b []byte, name string) (line int) {
+	d := json.NewDecoder(bytes.NewReader(b))
+	if _, err := d.Token(); err != nil { // the brace
+		return 0
+	}
+	for d.More() {
+		k, err := d.Token()
+		if err != nil {
+			return line
+		}
+		if s, ok := k.(string); ok && strings.EqualFold(s, name) { // the last one counts
+			line = 1 + bytes.Count(b[:d.InputOffset()], []byte("\n"))
+		}
+		var value json.RawMessage
+		if d.Decode(&value) != nil {
+			return line
+		}
+	}
+	return line
 }
 
 // notAValue is what is wrong with one setting's value.
