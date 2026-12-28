@@ -211,6 +211,7 @@ type Player struct {
 	set      int           // which set the code given from here on is of (OfSet),
 	codeSet  int           // the code that plays,
 	nextSet  int           // the one that waits to be run,
+	taking   bool          // one that waited is being run now, and does not play yet
 	holds    int           // and what np holds,
 	holding  bool          // where it holds one
 	parts    []string      // the parts of the set that plays, each given a track
@@ -503,11 +504,17 @@ func (p *Player) Restart() error {
 func (p *Player) runNext() {
 	p.mu.Lock()
 	next, set := p.next, p.nextSet
-	p.next = nil
+	p.next, p.taking = nil, next != nil // a block that waits for it waits on
 	p.mu.Unlock()
 	if next == nil {
 		return
 	}
+	defer func() {
+		p.mu.Lock()
+		p.taking = false
+		p.came.Broadcast()
+		p.mu.Unlock()
+	}()
 	if p.np == nil && p.reopen() != nil {
 		return
 	}
@@ -689,7 +696,7 @@ func (p *Player) notes(frames int) (lang.Block, error) {
 	from := p.now()
 	to := from + float64(frames)/p.rate
 	p.need = to
-	if (p.code != "" || p.next != nil) && p.upTo < to && !p.stopped {
+	if (p.code != "" || p.next != nil || p.taking) && p.upTo < to && !p.stopped {
 		p.nudge()
 		if wait := max(p.o.Wait, p.unheard); wait > 0 {
 			until := time.Now().Add(wait)
@@ -698,7 +705,7 @@ func (p *Player) notes(frames int) (lang.Block, error) {
 				p.came.Broadcast()
 				p.mu.Unlock()
 			})
-			for (p.upTo < to || p.next != nil) && !p.stopped && !p.closed && time.Now().Before(until) {
+			for (p.upTo < to || p.next != nil || p.taking) && !p.stopped && !p.closed && time.Now().Before(until) {
 				p.came.Wait()
 			}
 			stop.Stop()
