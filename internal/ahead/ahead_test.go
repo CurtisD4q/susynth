@@ -369,3 +369,47 @@ func (s slowRun) Run(r lang.Run) ([]lang.Mistake, error) {
 	s.runs.Add(1)
 	return s.Player.Run(r)
 }
+
+// warns is a language that takes every set, with a warning.
+type warns struct{ stub }
+
+func (w *warns) Run(lang.Run) ([]lang.Mistake, error) {
+	return []lang.Mistake{{Line: 3, Text: "there is no sample called nosuch", Warning: true}}, nil
+}
+
+// What a language warns of as it takes a set is said, with its line, once
+// for each time the set is taken: the set plays, and the person is told.
+func TestAWarningOfASetIsSaid(t *testing.T) {
+	open := func() (lang.NotePlayer, io.Closer, error) {
+		w := &warns{}
+		w.until = func(to float64, _ int) (lang.Given, error) { return lang.Given{UpTo: to}, nil }
+		return w, nil, nil
+	}
+	e := Engine(open, Options{Wait: time.Second})
+	trial, _ := e.Start(lang.Options{SampleRate: rate})
+	heard, _ := e.Start(lang.Options{SampleRate: rate})
+	defer trial.Close()
+	defer heard.Close()
+	for i := range 1000 { // the trial is asked of every set, and nobody asks what it said
+		if err := trial.Update(fmt.Sprint("set ", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := len(trial.(*Player).Said()); n != saidKept {
+		t.Errorf("the trial keeps %d things said, want %d and no more", n, saidKept)
+	}
+	if err := trial.Update("a set"); err != nil {
+		t.Fatal(err)
+	}
+	if err := heard.Update("a set"); err != nil { // beside the sound's thread, as the trial took it
+		t.Fatal(err)
+	}
+	heard.Render(480)
+	said := heard.(*Player).Said()
+	if len(said) != 1 || said[0].Kind != lang.EventMistake || said[0].Line != 3 || !strings.Contains(said[0].Text, "nosuch") {
+		t.Errorf("said %+v", said)
+	}
+	if again := heard.(*Player).Said(); len(again) != 0 {
+		t.Errorf("said a second time: %+v", again)
+	}
+}
