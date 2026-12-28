@@ -114,6 +114,8 @@ func (p *Player) forget(change func()) {
 	defer p.order.Unlock()
 	p.mu.Lock()
 	change()
+	// a note it has no more is not shown as one that sounds
+	p.queue = slices.DeleteFunc(p.queue, func(d due) bool { return d.sounded })
 	p.base, p.leaving = p.clock, nil
 	p.era++
 	p.mu.Unlock()
