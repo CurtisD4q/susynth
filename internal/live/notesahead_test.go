@@ -17,6 +17,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/ahead/aheadtest"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/modtest"
+	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/example/rounds"
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -111,6 +112,55 @@ func TestADrumPlaysItsSample(t *testing.T) {
 	}
 	if none := loud("tempo 120\n\nkick:\n  hit nosuchdrum\n  rest 1\n"); none != 0 {
 		t.Errorf("a drum there is no sample for sounds: %g", none)
+	}
+}
+
+// struck is rounds, whose samples have a pitch, as a sample in a language may.
+type struck struct{ *rounds.Player }
+
+func (s struck) Until(to float64, most int) (lang.Given, error) {
+	g, err := s.Player.Until(to, most)
+	for i := range g.Events {
+		if g.Events[i].Drum != "" {
+			g.Events[i].Pitch = 60
+		}
+	}
+	return g, err
+}
+
+// The tone that notes play for want of a voice does not play for a sample: where
+// there is no such sample it is silent, and that is said, also by a check.
+func TestTheToneIsNotForASample(t *testing.T) {
+	in := func() runner.Runner {
+		return ahead.Runner(rounds.New(), func() (lang.NotePlayer, io.Closer, error) { return struck{rounds.New()}, nil, nil },
+			ahead.Options{Samples: func() []string { return []string{"another"} }})
+	}
+	loud := func(code string) (peak float64, notes []Note) {
+		notes, err := renderNotes(NewIn(in(), engine.New(), testCache), code, 1, func(b []float32) error {
+			for _, x := range b {
+				peak = max(peak, math.Abs(float64(x)))
+			}
+			return nil
+		}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return peak, notes
+	}
+	told := func(notes []Note) bool {
+		return slices.ContainsFunc(notes, func(n Note) bool { return n.Warn && n.Line == 4 && n.Text == "there is no sample called nosuchdrum" })
+	}
+	const code = "tempo 120\n\nkick:\n  hit nosuchdrum\n  rest 1\n"
+	if peak, notes := loud(code); peak != 0 || !told(notes) {
+		t.Errorf("a sample there is none of is at %g, and it says %+v", peak, notes)
+	}
+	if peak, _ := loud("tempo 120\n\nkick:\n  play 60\n  rest 1\n"); peak < 0.05 {
+		t.Errorf("a note is at %g", peak)
+	}
+	s := NewIn(in(), engine.New(), testCache)
+	defer s.Close()
+	if notes := s.Check(code); !told(notes) {
+		t.Errorf("checked, it says %+v", notes)
 	}
 }
 

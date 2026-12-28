@@ -44,6 +44,20 @@ func (t *Trial) Close() {
 	}
 }
 
+// Said is what the language said of the code it was given, and as it played its
+// moment, since the last asking (Sayer).
+func (t *Trial) Said() []lang.Event {
+	if t == nil {
+		return nil
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if s, ok := t.player.(Sayer); ok {
+		return s.Said()
+	}
+	return nil
+}
+
 // Try gives code to the trial engine, and with play has it play a moment
 // of it. give is asked to add the samples the code names that the trial
 // has not yet: has is its record, which give keeps. The error is a
