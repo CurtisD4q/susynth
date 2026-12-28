@@ -143,3 +143,86 @@ func TestEachSetHasACopyOfItsOwn(t *testing.T) {
 		}
 	}
 }
+
+// behind is a language that works out a set that says "much" at a tenth of the
+// speed it is played at, and any other at once. As in a language that has worked
+// out what plays up to a moment, what it is given to run begins no sooner than it
+// has got to.
+type behind struct {
+	much     bool
+	next     string
+	from, to float64
+}
+
+func (b *behind) Run(r lang.Run) ([]lang.Mistake, error) {
+	if b.next == "" {
+		b.to = r.At
+	}
+	b.next, b.from = r.Code, r.At
+	return nil, nil
+}
+
+func (b *behind) Until(to float64, _ int) (lang.Given, error) {
+	if b.to >= b.from {
+		b.much = strings.Contains(b.next, "much")
+	}
+	if b.much {
+		time.Sleep(10 * time.Millisecond)
+		to = min(to, b.to+0.001)
+	}
+	at := b.to
+	b.to = max(b.to, to)
+	return lang.Given{UpTo: b.to, Events: []lang.Event{{At: at, Kind: lang.EventNote, Part: "a", Pitch: 60}}}, nil
+}
+
+func (b *behind) Came(lang.Came) error       { return nil }
+func (b *behind) Stop(float64, string) error { return nil }
+
+// A set the language cannot keep up with is said, once; and the set run after it,
+// the same one mended, plays from its moment.
+func TestASetAfterOneThatIsTooMuchIsHeard(t *testing.T) {
+	opened := 0
+	p := start(t, func() (lang.NotePlayer, io.Closer, error) { opened++; return &behind{}, nil, nil }, Options{})
+	play := func(code string, seconds int) (late int) {
+		t.Helper()
+		if err := p.Update(code); err != nil {
+			t.Fatal(err)
+		}
+		for range 100 * seconds {
+			blk, err := p.Render(480)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if late++; len(blk.Notes) > 0 {
+				late = 0 // blocks since the last note
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		return late
+	}
+	if late := play("a set", 1); late > 40 || opened != 1 {
+		t.Errorf("a set it keeps up with: no note in the last %d blocks, and it was opened %d times", late, opened)
+	}
+	p.Said()
+	if late := play("too much", 4); late < 100 {
+		t.Fatalf("it keeps up with a set that is too much: a note %d blocks ago", late)
+	}
+	told := 0
+	for _, e := range p.Said() {
+		if strings.HasPrefix(e.Text, "the language cannot keep up with this set") {
+			told++
+		}
+	}
+	if told != 1 {
+		t.Errorf("it was said %d times", told)
+	}
+	if late := play("mended", 1); late > 40 || opened != 2 {
+		t.Errorf("the set after it: no note in the last %d blocks, and it was opened %d times", late, opened)
+	}
+	if said := fmt.Sprint(p.Said()); !strings.Contains(said, "seconds behind with the set before this one, and is started again") {
+		t.Errorf("it says %s", said)
+	}
+	if play("mended", 1); opened != 2 {
+		t.Error("run again, it does not go on where it is")
+	}
+}
