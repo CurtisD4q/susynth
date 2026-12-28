@@ -219,7 +219,7 @@ func adding(path, code string, p *plan.Plan, parts map[string]*plan.Part) (strin
 		}
 		lines, chains, _ := faders(levels, parts)
 		code = aboveChain(code, levels[0].name, lines)
-		h, err := listen(path, code, false, true)
+		h, err := listen(path, code, false, true, nil)
 		if err != nil {
 			return fail(err)
 		}
