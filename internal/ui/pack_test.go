@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"archive/zip"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,7 +57,7 @@ func TestASongIsPackedAndOpenedElsewhere(t *testing.T) {
 	out := t.TempDir()
 	a.prompt.buf = []rune(out) // a folder: the pack takes the set's name in it
 	a.handleKey(key{kind: kEnter})
-	file := filepath.Join(out, "carried"+songpack.Ext)
+	file := filepath.Join(out, "carried.to-share"+songpack.Ext)
 	p, err := songpack.Open(file)
 	if err != nil {
 		t.Fatalf("%v: %q", err, lastSaid(a))
@@ -71,7 +73,7 @@ func TestASongIsPackedAndOpenedElsewhere(t *testing.T) {
 	if strings.Join(n.Plugins, ",") != "Surge XT" || strings.Join(n.SFZ, ",") != "piano" || strings.Join(n.Recordings, ",") != "take" || strings.Join(n.Missing, ",") != "nowhere" {
 		t.Errorf("what it needs: %+v", n)
 	}
-	for _, w := range []string{"packed carried into", "the set, its state and 3 sample files", "the plug-in Surge XT", "the SFZ instrument piano", "\\nowhere, which could not be found"} {
+	for _, w := range []string{"packed carried to give to others", "carried.working.glicolpack", "in each the set, its state and 3 sample files", "the plug-in Surge XT", "the SFZ instrument piano", "\\nowhere, which could not be found"} {
 		if !said(a, w) {
 			t.Errorf("it does not say %q: %q", w, lastSaid(a))
 		}
@@ -98,7 +100,7 @@ func TestASongIsPackedAndOpenedElsewhere(t *testing.T) {
 	if files, _ := synth.SampleFiles("snares_1"); len(files) != 2 {
 		t.Errorf("the samples unpacked are not found: %v", files)
 	}
-	for _, w := range []string{"unpacked carried.glicolpack: the set carried, its state and 3 new sample files", "it also plays, and the pack does not hold: the plug-in Surge XT"} {
+	for _, w := range []string{"unpacked carried.to-share.glicolpack: the set carried, its state and 3 new sample files", "it also plays, and the pack does not hold: the plug-in Surge XT"} {
 		if !said(b, w) {
 			t.Errorf("it does not say %q: %q", w, lastSaid(b))
 		}
@@ -183,6 +185,7 @@ func TestAPackBesideFilesOfItsNames(t *testing.T) {
 	put("sets/theirs.sound", "preset \"Surge XT\" lib:presets/Surge XT/Bass.fxp\nfile presets/Surge XT/Bass.fxp "+soundfile.Fingerprint([]byte("their bass"))+"\nmix lead nothing\n")
 	file := filepath.Join(t.TempDir(), "theirs"+songpack.Ext)
 	a.packSong(file)
+	file = filepath.Join(filepath.Dir(file), "theirs.to-share"+songpack.Ext)
 	if !said(a, "the preset file "+mine) {
 		t.Errorf("a preset file it does not hold: %q", lastSaid(a))
 	}
@@ -213,5 +216,79 @@ func TestAPackBesideFilesOfItsNames(t *testing.T) {
 	b.loadSet(file)
 	if b.setName != "theirs" || get("sets/theirs.sound") != "mix lead level 0.2\n" || !said(b, "with a sound file of your own beside it: that was kept, not the pack's") {
 		t.Errorf("my own sound file: %q %q", b.setName, lastSaid(b))
+	}
+}
+
+// A song is packed twice: to go on with, with its undo history, and to give
+// to others, with nothing anywhere in it of what was typed and taken back.
+func TestAPackToShareHasNothingToUndo(t *testing.T) {
+	a := stateApp(t)
+	const undone, before = "wordtakenback", "wordfrombefore"
+	a.ed.SetText("// " + before + "\nbass: saw 55\n")
+	a.saveSet("s")
+	a.ed.Checkpoint("cut")
+	a.ed.SetText("bass: saw 55\n")
+	a.ed.Checkpoint("type")
+	a.ed.SetText("bass: saw 55\n// " + undone + "\n")
+	a.edited()
+	a.handleKey(key{kind: kCtrl, r: 'z'})
+	if strings.Contains(a.ed.Text(), undone) || len(a.ed.redo) != 1 || len(a.ed.undo) != 1 {
+		t.Fatalf("not taken back: %q, %d to redo", a.ed.Text(), len(a.ed.redo))
+	}
+	a.saveSet("s")
+	out := t.TempDir()
+	// what holds the words: in the file's own bytes, and in each file in it
+	holds := func(file string) (in []string) {
+		t.Helper()
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("%v: %q", err, lastSaid(a))
+		}
+		z, err := zip.OpenReader(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer z.Close()
+		look := map[string]string{"the pack itself": string(raw)}
+		for _, f := range z.File {
+			r, err := f.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, err := io.ReadAll(r)
+			r.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			look[f.Name] = f.Name + f.Comment + string(b)
+		}
+		for name, text := range look {
+			if strings.Contains(text, undone) || strings.Contains(text, before) {
+				in = append(in, name)
+			}
+		}
+		return in
+	}
+	working, toShare := filepath.Join(out, "s.working"+songpack.Ext), filepath.Join(out, "s.to-share"+songpack.Ext)
+	for _, typed := range []string{out, filepath.Join(out, "s"), filepath.Join(out, "s"+songpack.Ext), working, toShare} {
+		a.packSong(typed)
+		if files, _ := filepath.Glob(filepath.Join(out, "*")); a.statusErr || len(files) != 2 {
+			t.Fatalf("%s: %v, %q", typed, files, lastSaid(a))
+		}
+	}
+	if in := holds(working); len(in) != 1 || in[0] != "s.state" {
+		t.Errorf("the working pack has the history in %v, not in its state", in)
+	}
+	if in := holds(toShare); len(in) != 0 {
+		t.Errorf("the pack to share has it in %v", in)
+	}
+	for file, undo := range map[string]bool{working: true, toShare: false} {
+		t.Setenv("SUSYNTH_DATA", t.TempDir())
+		b := testApp()
+		b.cfg = config.Default()
+		b.loadSet(file)
+		if b.setName != "s" || b.ed.Text() != a.ed.Text() || (len(b.ed.undo)+len(b.ed.redo) > 0) != undo {
+			t.Errorf("%s opened %q %q, %d to undo", filepath.Base(file), b.setName, b.ed.Text(), len(b.ed.undo))
+		}
 	}
 }

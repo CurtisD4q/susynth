@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -110,7 +111,7 @@ func (a *App) askPack() {
 		dir = filepath.Dir(a.setFile)
 	}
 	a.presetFiles(a.song()) // has the plug-ins list theirs, by the time there is an answer
-	a.startPrompt("pack", "pack the song and what it needs into: ", shortPath(filepath.Join(dir, a.packName())))
+	a.startPrompt("pack", "pack the song and what it needs, as NAME.working and NAME.to-share: ", shortPath(filepath.Join(dir, a.packName())))
 }
 
 // packName is what the set's pack is called when nothing else is said: no
@@ -122,9 +123,24 @@ func (a *App) packName() string {
 	return a.setName + songpack.Ext
 }
 
+// The two packs of a song: one to go on with, which has the undo history,
+// and one to give to others, in which there is nothing to undo.
+const (
+	packWorking = ".working"
+	packToShare = ".to-share"
+)
+
+// packFiles are the two packs' files, where file is what was typed for
+// them: a name, or that of either.
+func packFiles(file string) (working, toShare string) {
+	file = strings.TrimSuffix(file, songpack.Ext)
+	file = strings.TrimSuffix(strings.TrimSuffix(file, packWorking), packToShare)
+	return file + packWorking + songpack.Ext, file + packToShare + songpack.Ext
+}
+
 // packSong writes the song in the editor, its state as it is now and the
-// sample files it plays into one file (songpack), and says what is in it
-// and what could not be.
+// sample files it plays into two files (songpack): one with the undo
+// history and one without. It says what is in them and what could not be.
 func (a *App) packSong(typed string) {
 	file, err := filepath.Abs(paths.Expand(typed))
 	if err != nil {
@@ -133,9 +149,8 @@ func (a *App) packSong(typed string) {
 	}
 	if st, err := os.Stat(file); err == nil && st.IsDir() {
 		file = filepath.Join(file, a.packName())
-	} else if filepath.Ext(file) != songpack.Ext {
-		file += songpack.Ext
 	}
+	working, toShare := packFiles(file)
 	text := a.ed.Text()
 	out := a.outsideOf(a.songOf(text))
 	out.needs.Presets = a.presetFiles(a.songOf(text))
@@ -143,12 +158,15 @@ func (a *App) packSong(typed string) {
 	if setFile == "" {
 		setFile = filepath.Join(paths.SetsDir(), chosen.SetFile(a.setName))
 	}
-	state, err := a.stateNow(setFile).Bytes()
-	if err != nil {
+	st := a.stateNow(setFile)
+	withHistory, err := st.Bytes()
+	st.Undo, st.Redo = nil, nil
+	final, ferr := st.Bytes()
+	if err = cmp.Or(err, ferr); err != nil {
 		a.say("pack: "+withoutPath(err), true)
 		return
 	}
-	song := songpack.Song{Name: a.setName, Text: text, State: state, SamplesDir: a.samplesDir(), Samples: out.files, Needs: out.needs}
+	song := songpack.Song{Name: a.setName, Text: text, State: withHistory, SamplesDir: a.samplesDir(), Samples: out.files, Needs: out.needs}
 	// its sound file as it is on disk, and the library files that names
 	if b, err := os.ReadFile(soundfile.Path(setFile)); err == nil {
 		song.Sound = b
@@ -156,16 +174,21 @@ func (a *App) packSong(typed string) {
 			song.Library = sf.Carried()
 		}
 	}
-	m, err := songpack.Write(file, song)
-	if err != nil {
+	if _, err := songpack.Write(working, song); err != nil {
 		a.say("the song was not packed: "+withoutPath(err), true)
+		return
+	}
+	song.State = final
+	m, err := songpack.Write(toShare, song)
+	if err != nil {
+		a.say("the pack to share was not written: "+withoutPath(err)+" ("+shortPath(working)+" was, and has your undo history)", true)
 		return
 	}
 	var bytes int64
 	for _, f := range m.Files {
 		bytes += f.Bytes
 	}
-	msg := fmt.Sprintf("packed %s into %s: the set, its state and %s (%s)", a.setName, shortPath(file), txt.Count(len(out.files), "sample file"), size(bytes))
+	msg := fmt.Sprintf("packed %s to give to others, with nothing to undo: %s, and to go on with, with your undo history: %s · in each the set, its state and %s (%s)", a.setName, shortPath(toShare), filepath.Base(working), txt.Count(len(out.files), "sample file"), size(bytes))
 	if a.dirty {
 		msg += ", as the editor has it (not yet saved)"
 	}
