@@ -1,14 +1,14 @@
   code  Alt+Enter run · ^G stop                            log  Alt+↑↓ scroll · Alt+l tracks
    1 // bpm 120                                          │ 00:00 · set loaded
-   2 bass: saw 55                                        │ 00:01 ! line 12: Glicol expected a node…
-   3   >> lpf 300.0 1.0                                  │ 00:02 · Glicol is ready
-   4                                                     │ 00:03 · ran lines 1–20
-   5   >> mul 0.3                                        │ 00:04 · ran lines 1–20
-   6 // the end                                          │ 00:05 · ran lines 1–20
+   2 bass: saw 55                                        │ 00:01 ! line 12: Glicol expected a node
+   3   >> lpf 300.0 1.0                                  │           (such as sin, seq or mul), and
+   4                                                     │           found “lfp”. There is no node
+   5   >> mul 0.3                                        │           called lfp; did you mean lpf?
+   6 // the end                                          │ 00:02 · Glicol is ready
+                                                         │ 00:03 · ran lines 1–20
+                                                         │ 00:04 · ran lines 1–20
+                                                         │ 00:05 · ran lines 1–20
                                                          │ 00:06 · ran lines 1–20
                                                          │ 00:07 · ran lines 1–20
-                                                         │
-                                                         │
-                                                         │
   play  night-drive •  ▶ 120 bpm  bar 1 ○○○●  rec off                                     no audio
 

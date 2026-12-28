@@ -1,13 +1,13 @@
 17:00:00 · set loaded
-17:00:01 ! line 12: Glicol expected a node (such as sin, se…
+17:00:01 ! line 12: Glicol expected a node (such as sin, seq
+             or mul), and found “lfp”. There is no node
+             called lfp; did you mean lpf?
 17:00:02 · Glicol is ready
 17:00:03 · ran lines 1–20
 17:00:04 · ran lines 1–20
 17:00:05 · ran lines 1–20
 17:00:06 · ran lines 1–20
 17:00:07 · ran lines 1–20
-
-
 
 
 
