@@ -431,12 +431,22 @@ func (p *Player) render(from int64, frames int, slots []int, into [][]float32, o
 	return have >= to
 }
 
-// Rings reports whether a slot sounds at a frame or after it, as far as its
-// sound has been made.
+// Rings reports whether a slot sounds at a frame or after it. One that sounds up
+// to the last frame that has been made may go on in the next, so it rings until
+// more is made: whoever reads as fast as it is made, as for a file, or faster, is
+// not told that a held note is over.
 func (p *Player) Rings(slot int, frame int64) bool {
 	p.use.RLock()
 	defer p.use.RUnlock()
-	return p.open && slot >= 0 && slot < Slots && p.ready() >= 0 && p.mem.untilOf(slot) > frame
+	if !p.open || slot < 0 || slot >= Slots {
+		return false
+	}
+	made := p.ready() // before until is read, which the helper writes first
+	if made < 0 {
+		return false
+	}
+	until := p.mem.untilOf(slot)
+	return until > frame || until > 0 && until >= made && !p.stopped.Load()
 }
 
 // Progress says how far the helper has made this era's sound (-1: none of it),

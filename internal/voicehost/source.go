@@ -53,7 +53,7 @@ type source struct {
 	// copy of the above, made anew with each change
 	view atomic.Pointer[view]
 	upTo atomic.Int64 // the frame that all is given before
-	at   atomic.Int64 // how far it has been heard
+	at   atomic.Int64 // the frame that all before has been heard
 	lost atomic.Bool  // it had a player and lost it, with the sound it had
 
 	full   bool // that there are too many parts has been said
@@ -263,7 +263,8 @@ func (s *source) Render(from int64, frames int, parts []string, into [][]float32
 			break
 		}
 	}
-	s.at.Store(to)
+	s.at.Store(from)
+	defer s.at.CompareAndSwap(from, to) // what it has read is over, and not what it reads now; nor if it is begun again meanwhile
 	v, lost, given := s.view.Load(), s.lost.Swap(false), s.upTo.Load() >= to
 	p, begun := v.p, v.begun
 	s.idx = s.idx[:0]
@@ -297,7 +298,11 @@ func (s *source) Rings(part string) bool { return s.view.Load().rings(part, s.at
 // rings reports whether a part sounds at a frame or after it, or has a note to
 // come.
 func (v *view) rings(part string, at int64) bool {
-	if last, ok := v.last[part]; ok && last >= at {
+	yet := at
+	if v.p != nil && !v.p.Stopped() {
+		yet = min(yet, v.p.Made()) // a helper that is late has not begun it, though its moment is past
+	}
+	if last, ok := v.last[part]; ok && last >= yet {
 		return true
 	}
 	slot, ok := v.slots[part]
