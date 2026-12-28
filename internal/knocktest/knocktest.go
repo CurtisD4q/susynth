@@ -30,15 +30,21 @@ func Rounds(t *testing.T) string { t.Helper(); return build(t, "rounds", "module
 // Both is that of a module that is both a language and effects, called rounds
 // as its language is: the same language in the module's helper, and an effect
 // called test_half.
-func Both(t *testing.T) string {
+func Both(t *testing.T) string { t.Helper(); return both(t, "") }
+
+// Voiced is Both with voices of its own for its language's notes, which its
+// manifest says it has: kit/example/rounds/voices.
+func Voiced(t *testing.T) string { t.Helper(); return both(t, `"voices":true,`) }
+
+func both(t *testing.T, more string) string {
 	t.Helper()
 	dir := outside(t, "rounds", filepath.Join("internal", "knocktest", "testdata", "both", "main.go"), "helper", nil)
 	b, err := os.ReadFile(filepath.Join(dir, "helper"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest(t, dir, fmt.Sprintf(`{"susynth":2,"name":"rounds","kind":"both","version":"1","extensions":[".rounds"],"files":{"%s":{"name":"helper","sha256":"%x"}}}`,
-		modules.HelperRole(runtime.GOOS, runtime.GOARCH), sha256.Sum256(b)))
+	manifest(t, dir, fmt.Sprintf(`{"susynth":2,"name":"rounds","kind":"both","version":"1","extensions":[".rounds"],%s"files":{"%s":{"name":"helper","sha256":"%x"}}}`,
+		more, modules.HelperRole(runtime.GOOS, runtime.GOARCH), sha256.Sum256(b)))
 	return dir
 }
 

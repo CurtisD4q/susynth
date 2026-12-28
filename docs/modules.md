@@ -80,6 +80,7 @@ an `expander` (what runs a set's JavaScript), an `engine`, an `engine-0-13-5` an
 | `license` | no | the module's licence | one line, 80 characters at most |
 | `source` | no | where the module comes from | one line, 200 characters at most |
 | `extensions` | a language, and both: yes; effects: must be absent | the endings of the language's files | 1 to 8, each a `.` then 1 to 15 small letters or digits |
+| `voices` | no | that the helper sounds the notes of its language too: see [voices.md](voices.md) | `true` or `false`, and only where `kind` is `both` |
 | `files` | yes | the module's files, by what each is for | 1 to 16 entries |
 
 Each entry of `files` has a key, which says what the file is for, and two fields:
@@ -396,7 +397,13 @@ must not be there. susynth cannot see whether a helper does.
 - What is compiled for it may be kept in a folder susynth names as it opens a copy, which goes
   when the module does.
 
-**Its sets are played by the editor and by the commands**, with susynth's own voices and samples. As
+**Voices of its own.** The helper can sound the language's notes as well, with synths and samples of
+the module's: `module.json` then has `"voices": true`, and the helper is started a third time, with
+the word `voices`. [voices.md](voices.md) has all that it must answer. Where a module has none,
+susynth plays each part with a tone of its own. The person's own samples are susynth's to play
+either way.
+
+**Its sets are played by the editor and by the commands**, with those voices or susynth's own. As
 a set is made for a file (`render`, `export`, `midi`, `hear`) nothing is late: susynth waits for each
 answer, up to the two seconds. If the helper stops or does not answer, the command ends there, says
 at what second of the set, and writes no file. What the set says as it plays, and what goes wrong in

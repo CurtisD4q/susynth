@@ -1,0 +1,187 @@
+# What a module's voices must answer
+
+For whoever writes the voices of a language: the synths and samples that its sets name, played by
+the module's own helper program. susynth's end of this is `internal/voicehost` and
+`internal/ahead`; both ends of the talk are `kit/voicehelp`, and a helper in Go that uses it has
+to write only a `voicehelp.Source`. A small whole one is `kit/example/rounds/voices`, and
+`internal/knocktest/testdata/both` a helper with it. What is written here is what a helper in
+another language has to do, and what one in Go is held to.
+
+## How a module says it has voices
+
+In `module.json`, which is of form 2 and of kind `both`:
+
+```json
+"voices": true,
+```
+
+- **With it**, susynth starts the helper once more, with the one word `voices`, when a set of the
+  language is first played. The program that plays its effects and the one that is its language are
+  processes of their own, so that voices that fail stop neither.
+- **Without it**, susynth plays the language's notes with a tone of its own.
+- With it, **nothing of susynth's stands in for a voice**: where the helper does not start, or has
+  ended for good, its notes are silent and that is said.
+
+susynths from before this refuse a manifest that has the word, as they do any they do not know.
+
+## Which notes are the voices'
+
+A note comes from the language as a `lang.Event`. It strikes a sample where `drum` is not empty, and
+is otherwise played by the voice it names.
+
+1. A part whose set gives it an instrument or a plug-in (`# lead plays Surge XT`) plays that, and
+   the voices' sound of it is not heard.
+2. A note whose `drum` is the name of a **sample of the person's own** (or of one another module
+   brings) is susynth's to play. The helper is not given it, though it may have one of that name.
+3. A note whose `drum`, or `voice` where it has none, is among the names the helper gave is the
+   helper's. It is marked, so that susynth does not sound it too. The roll, MIDI and the outputs
+   show it as any other.
+4. Any other note is silent. To say so is the language's: see below.
+
+**The names must not change while the helper runs**, and a name must always mean the same sound. A
+sound that does not exist is not in the list, and nothing is put in its place.
+
+### What the language is told
+
+When a set is run, `lang.Run` has `samples`: the person's own, those other modules bring, and the
+helper's; and `voices`: the helper's. So the language can tell a name nobody has, and say it at the
+set's line (a mistake that is a `Warning`, or an
+`EventMistake` as the set plays), and can give a note for a sample of the person's own whose name it
+does not know. Both lists are as they were when the set was run.
+
+A language should give **no note** for a sound that does not exist. If it gives one, that is silent.
+
+## The lines
+
+The helper is given one line at a time on its standard input, and answers on its standard output.
+Fields are parted by one tab, a line ends with `\n`, and none is longer than 16 MiB. Standard error
+is kept, and its last line shown where the helper does not start.
+
+| The helper writes | When |
+| --- | --- |
+| `hello susynth-voices 1` | first, before it reads anything, within ten seconds of being started |
+| `names` *NAMES* | once, for `names` |
+| `opened` *ID* | the player is open. The memory's file is removed then, so map it first |
+| `refused` *ID WORDS* | it is not, and why. What is sent for *ID* after that is passed over |
+| `wrong` *ID LINE WORDS* | a note cannot be sounded, or failed. *LINE* is the note's `line` (0: it has none). It is a warning in the log, at that line. Say each thing once until the next `restart`, and no more than 40 |
+| `late` *ID N* | *N* notes were left out, as they came too late |
+| `say` *WORDS* | one line for the person, now and then |
+
+| susynth writes | What the helper does |
+| --- | --- |
+| `names` | answers with what it can sound |
+| `open` *ID RATE PATH* | opens a player: *ID* is a number that is used once, *RATE* the frames a second (48000 now; 8000 to 96000), *PATH* a file of 8,392,704 bytes to map, shared, to read and write |
+| `notes` *ID GIVEN* | takes the notes, and how far all of them are given |
+| `restart` *ID ERA FRAME* | forgets every note and every sound, clears the memory's rings, and has the clock go on at *FRAME* in *ERA* |
+| `close` *ID* | lets the player go. It answers nothing |
+
+- The helper **always reads**, whatever a voice is doing. Lines for one player are done in the order
+  they came. Players are apart from each other, and are made beside each other: there is one for each
+  set that plays, and one that tries sets and is never heard.
+- A line that is none of these ends the helper, on either side. When its input ends, it ends.
+
+*NAMES*, as JSON on one line:
+
+```json
+{"voices":["beep","saw"],"samples":["bd_tek","ambi_choir"]}
+```
+
+*GIVEN*:
+
+```json
+{"up_to":1.25,"notes":[{"slot":0,"at":1.0,"kind":"note","part":":lead","line":4,"voice":"saw","pitch":57.5,"level":0.8,"length":0.5,"options":[{"name":"cutoff","value":80}]},
+                       {"slot":1,"at":1.0,"kind":"note","part":":drums","line":9,"voice":"bd_tek","drum":"bd_tek","options":[{"name":"rate","value":0.5}]}]}
+```
+
+| Field | What it is |
+| --- | --- |
+| `up_to` | every note before this time has now been given. There may be no notes with it |
+| `slot` | where in the memory the note's part sounds, 0 to 63. Several notes share one |
+| `at` | when it starts, in seconds from where the clock is 0. It never waits to be told so: the notes come about a quarter of a second before |
+| `voice`, `drum`, `pitch`, `level`, `length`, `options` | as the language gave them (`lang.Event`). One that is missing was not said, and the voice then has its own; `level` is above 0 and up to 1, `pitch` a MIDI note that need not be whole, `length` in seconds |
+| `part`, `line`, `from`, `to` | which part, and where in the set. For `wrong` |
+
+A field that the helper does not know, it leaves alone. **None of this is a set's text**: it is names
+and numbers.
+
+## The memory
+
+Each player has one piece of memory with the helper, in the byte order of the computer. All of it is
+0 when it is opened.
+
+| At byte | What | Who writes |
+| --- | --- | --- |
+| 0 | `made`, 64 bits: how far every slot's sound is made, as a **mark** | the helper |
+| 8 | `read`, 64 bits: how far susynth has read, as a mark | susynth |
+| 16 | `tick`, 32 bits: 1 more at each change of `made` | the helper |
+| 20 | `turn`, 32 bits: 1 more at each change of `read` | susynth |
+| 64 | `until`, 64 times 64 bits: for each slot, the frame its sound ends at, as far as it is made. It says whether a part still rings | the helper |
+| 4096 | the rings: 64 slots of 16,384 frames each, a frame being two 32-bit floats, left and right | the helper |
+
+**A mark** is an era in its top 24 bits and a frame in the 40 below. The first era is 0 and starts at
+frame 0. `restart` begins another. susynth takes nothing from an era that is not its own, so a mark
+of before says nothing after it.
+
+**A frame's place** in a ring is its number modulo 16,384. Frame *f* is played *f* / *RATE* seconds
+after the clock was 0, and a note at `at` starts on the frame nearest to `at` × *RATE*.
+
+**What the helper does, over and over:**
+
+1. It takes the lines that have come.
+2. It may make sound up to the lesser of `up_to` (as a frame) and `read` + *RATE* / 10. Where `read` is
+   of another era, the *FRAME* of `restart` counts for it. It never makes more: the ring would be
+   written over before it is read.
+3. If there is nothing to make, it sleeps until `turn` changes or a line comes, and at most a few
+   milliseconds, then goes to 1.
+4. It makes at most 480 frames of **every slot that has ever had a note** since the last `restart`,
+   silence too: a part that is over is written with zeros, since the ring is read again and again. A
+   slot that gets its first note is cleared whole first.
+5. It writes `until` for each slot that sounded in those frames, then `made`, then adds 1 to `tick`,
+   and wakes whoever sleeps on `tick`. The marks and counts are written and read as atomic values,
+   in this order.
+
+On Linux both ends sleep on `tick` and `turn` with a futex (shared, not private); elsewhere they look
+again every tenth of a millisecond (`kit/beside`, `Sleep` and `Wake`).
+
+## The sound
+
+- **Level.** 1.0 is full scale at the master with every fader as it begins, as Glicol's own sound is.
+  Write what the voice is to sound like; susynth's fader, effects and master come after it. Its
+  `level`, pan and envelopes are the voice's to do: susynth turns nothing by a note's `level`.
+- **Add** the notes of a slot together. Do not limit or clip the sum.
+- **What is not sound** (NaN, an infinity) must not be written. susynth reads such a value, and any
+  past 65,536, as silence. `voicehelp.Serve` ends a voice that gives one, and says so.
+- **A note that is late.** One whose frame is made already starts at once, at the next frame to be
+  made, if it is no more than 0.05 s late. A later one is left out, and counted in `late`.
+- **Quick to start.** What takes long, such as reading a sample's file, is done as the note comes, on
+  another thread (`voicehelp.Preparer`), and not as it starts. A note comes about 0.15 s before it is
+  made, when a set plays.
+- **The same each time.** The same notes give the same sound, to the bit, whatever the sizes that
+  they are made in, or two renders of a set differ. Where a voice uses chance, it begins from
+  something of the note's.
+- **Numbers too small to matter** are zero on the thread that makes the sound (`kit/fpu`).
+
+## If it hangs or ends
+
+- susynth's thread only copies. What is not in the memory in time is silence, and it goes on.
+- A helper that has sound to make and makes none for 2 seconds is ended. One that ended, or was
+  ended, is started again, is told of each player anew (`open`, then `restart` at the frame that has
+  come) and given the notes from then on, but for those of the 10 ms it was at. What was ringing is
+  lost. That is said, with the reason.
+- After the third time in a minute it is left stopped until everything is stopped (`^G`) and a set is
+  run again.
+- A render to a file waits for the sound, for up to 4 seconds. If it does not come, or the helper
+  ended, the render stops and says at what second of the set.
+
+## Trying it
+
+`voicehelp.Serve(source, os.Stdin, os.Stdout)` with a source of yours, and at the other end
+`voicehelp.Talk` and `Line.Open`: `kit/voicehelp/voicehelp_test.go` does so in one process and holds
+every rule above that it can. With the module in a folder:
+
+```
+susynth modules add FOLDER
+susynth render -seconds 8 -stems set.EXT
+```
+
+writes each part's sound alone, straight from the helper but for the fader.

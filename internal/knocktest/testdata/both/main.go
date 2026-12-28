@@ -1,7 +1,8 @@
 // The helper of a module that is both a language and effects, as someone else
 // would write it: one program that is one or the other, by how it is started.
 // Its language is the kit's example that gives notes, and its one effect,
-// test_half, halves the sound.
+// test_half, halves the sound. It has voices for the notes too (the kit's
+// example of those), which susynth asks for where its module.json says so.
 package main
 
 import (
@@ -9,10 +10,12 @@ import (
 	"os"
 
 	"github.com/CurtisD4q/susynth/kit/example/rounds"
+	"github.com/CurtisD4q/susynth/kit/example/rounds/voices"
 	"github.com/CurtisD4q/susynth/kit/fx"
 	"github.com/CurtisD4q/susynth/kit/fxhelp"
 	"github.com/CurtisD4q/susynth/kit/langhelp"
 	"github.com/CurtisD4q/susynth/kit/modwire"
+	"github.com/CurtisD4q/susynth/kit/voicehelp"
 )
 
 type language struct{ *rounds.Player }
@@ -39,6 +42,10 @@ func (half) Process(out, in []float32) {
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == langhelp.Arg {
 		langhelp.Serve(func(context.Context, string) (langhelp.Language, error) { return language{rounds.New()}, nil }, os.Stdin, os.Stdout)
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == voicehelp.Arg {
+		voicehelp.Serve(voices.Source{}, os.Stdin, os.Stdout)
 		return
 	}
 	fxhelp.Serve(half{}, os.Stdin, os.Stdout)
