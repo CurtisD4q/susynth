@@ -836,6 +836,8 @@ func (e *Engine) startHits(n int) {
 		if h.TrackCtl != nil {
 			if h.Move {
 				e.keepTrack(*h.TrackCtl)
+			} else { // the person's from now on: a kept mix, or a control outside
+				delete(e.track(h.TrackCtl.Name).moved, h.TrackCtl.Op)
 			}
 			e.trackCtl(*h.TrackCtl)
 			continue
