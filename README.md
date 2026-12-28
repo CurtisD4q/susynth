@@ -1087,6 +1087,8 @@ or whole steps.
   changed since. `susynth render` uses the saved mix. Performing from the set list
   takes a set's track mix and plug-in sounds, and leaves the master mixer and settings as
   the performer has them. Nothing is asked when the last set is reopened at start-up.
+  A state that cannot be read (a later susynth wrote it, or it has a mistake in it) is kept
+  in `mytrack.before.state` by the first `^S`, before the new one is written.
 * **Two susynths at once.** You can have two open, in two terminals, on the same set and the
   same settings.
   * *The set:* what one saves the other takes in, or asks about if it has unsaved edits.
