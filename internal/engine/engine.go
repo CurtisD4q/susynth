@@ -847,6 +847,8 @@ func (e *Engine) startHits(n int) {
 		if h.Mix != nil {
 			if h.Move {
 				e.keepMaster(h.Mix)
+			} else {
+				e.handed(h.Mix)
 			}
 			e.mixer.set = e.mixer.set.Apply(h.Mix)
 			continue
