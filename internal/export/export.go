@@ -26,6 +26,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/pcm"
 	"github.com/CurtisD4q/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // Formats are the endings a file to write may have, the first the one
@@ -434,13 +435,14 @@ func (w *mp3Writer) Close() error {
 // done. Without plug-ins (no helper beside the program, or a system they
 // do not run on) it is an error, and Glicol's own sound plays.
 //
-// words puts the words of the set's language into what is said of them
+// in is the set's language, and words puts the words of it into what is said of them
 // (plughost.SessionConfig).
 //
 // What it returns says, as it closes them, what each plug-in did (PluginReport).
-func Plugins(e *engine.Engine, saved map[string]plughost.Saved, words func(string) string, warn func(string)) (done func() []PlugReport, err error) {
+func Plugins(e *engine.Engine, in lang.Reader, saved map[string]plughost.Saved, words func(string) string, warn func(string)) (done func() []PlugReport, err error) {
 	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true, Words: words,
 		Effects: func() []string { return modules.EffectNames(engine.EffectNames()) },
+		Takes:   func() []string { return plughost.Takes(in) },
 		Log: func(text string, isWarn bool) {
 			if isWarn && warn != nil {
 				warn(text)

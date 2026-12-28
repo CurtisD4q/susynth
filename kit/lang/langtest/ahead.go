@@ -275,6 +275,8 @@ func (c *noteCheck) playable() error {
 	}
 	number := func(x float64) bool { return x-x == 0 }
 	notes := 0
+	numbers := map[int64]string{} // what has had each
+	ended := map[int64]bool{}
 	for _, e := range c.whole {
 		wrong := ""
 		switch {
@@ -282,13 +284,27 @@ func (c *noteCheck) playable() error {
 			wrong = "it is of a part the set does not have"
 		case e.Line < 0 || e.Line > lines || e.From < 0 || e.To < 0 || e.To > 0 && e.To < e.From:
 			wrong = "it is of a line the set does not have"
-		case e.Kind == lang.EventNote:
-			notes++
-			for _, o := range e.Options {
-				if o.Name == "" || !number(o.Value) {
-					wrong = "it has an option that is none"
+		case slices.ContainsFunc(e.Options, func(o lang.Option) bool { return o.Name == "" || !number(o.Value) }):
+			wrong = "it has an option that is none"
+		case e.ID < 0 || e.ID >= 1<<40:
+			wrong = "its number is none"
+		case e.Into != 0 && numbers[e.Into] != lang.EventEffect:
+			wrong = "it plays into an effect that has not opened"
+		case e.Kind == lang.EventNote || e.Kind == lang.EventEffect:
+			if e.ID != 0 {
+				if numbers[e.ID] != "" {
+					wrong = "its number is another's"
+					break
 				}
+				numbers[e.ID] = e.Kind
 			}
+			if e.Kind == lang.EventEffect {
+				if e.ID == 0 || e.Voice == "" {
+					wrong = "it is an effect with no number, or no name"
+				}
+				break
+			}
+			notes++
 			switch {
 			case e.Part == "":
 				wrong = "it is of no part"
@@ -296,6 +312,15 @@ func (c *noteCheck) playable() error {
 				wrong = "nothing is said to play it"
 			case !number(e.Pitch) || !(e.Level >= 0 && e.Level <= 1) || !(e.Length >= 0) || !number(e.Length):
 				wrong = "its pitch, level or length is none"
+			}
+		case e.Kind == lang.EventEffectEnd:
+			if numbers[e.ID] != lang.EventEffect || ended[e.ID] {
+				wrong = "it ends an effect that has not opened, or has ended"
+			}
+			ended[e.ID] = true
+		case e.Kind == lang.EventChange:
+			if numbers[e.ID] == "" || len(e.Options) == 0 {
+				wrong = "it changes nothing there is"
 			}
 		case e.Kind == lang.EventTempo:
 			if !(e.Tempo > 0) || !number(e.Tempo) {
@@ -454,7 +479,7 @@ func (c *noteCheck) stopped() error {
 			return fmt.Errorf("before the stop at %v s: %w", end/2, err)
 		}
 		for _, e := range a.got[len(before(a.got)):] {
-			if part == "" || e.Part == part {
+			if (part == "" || e.Part == part) && e.Kind != lang.EventEffectEnd { // what it opened is to end
 				return fmt.Errorf("%q was stopped at %v s, and then: %s", part, end/2, shown(e))
 			}
 		}

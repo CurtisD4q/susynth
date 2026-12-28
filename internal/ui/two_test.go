@@ -206,6 +206,11 @@ func TestWhatIsNotThereStaysInTheSettings(t *testing.T) {
 	if a.cfg.OSC || a.cfg.MidiDev != "" || a.cfg.MidiIn != "" || strings.Count(a.status, "your setting stays") != 3 {
 		t.Fatalf("on: %+v, says %q", a.cfg, a.status)
 	}
+	for _, row := range []int{setMidiDev, setMidiIn} {
+		if got := a.settingValue(row); got != "off: not there" {
+			t.Errorf("the row says %q", got)
+		}
+	}
 	a.applyOutputs() // another setting was changed
 	a.saveConfig()
 	if got, _ := config.Load(); !got.OSC || got.MidiDev != out || got.MidiIn != in {

@@ -39,9 +39,10 @@ type source struct {
 	// turn is held by who gives, starts again or lets go, over all of it: the
 	// lines go in order. It is taken before mu, and never by the thread that
 	// renders (Render and Rings, which wait for no lock).
-	turn  sync.Mutex
-	notes []voicehelp.Note // those to come, for a helper started again; turn's
-	till  float64          // and how far all are given, in seconds; turn's
+	turn    sync.Mutex
+	notes   []voicehelp.Note // those to come, for a helper started again; turn's
+	effects []*effect        // and the effects that are open, in the order they opened; turn's
+	till    float64          // and how far all are given, in seconds; turn's
 
 	mu    sync.Mutex
 	p     *voicehelp.Player
@@ -141,13 +142,16 @@ func (s *source) Give(notes []lang.Event, upTo float64) {
 	// each part's last note, and then a slot for each: all that needs mu
 	last := map[string]int64{}
 	for i := range notes {
+		if notes[i].Kind != lang.EventNote {
+			continue
+		}
 		last[notes[i].Part] = max(last[notes[i].Part], s.frame(notes[i].At))
 	}
 	slots := make(map[string]int, len(last))
 	s.mu.Lock()
 	for i := range notes { // in the order they come, for the slots there are
 		part := notes[i].Part
-		if _, had := slots[part]; had {
+		if _, had := slots[part]; had || notes[i].Kind != lang.EventNote {
 			continue
 		}
 		if slots[part] = s.slot(part); slots[part] >= 0 {
@@ -159,15 +163,23 @@ func (s *source) Give(notes []lang.Event, upTo float64) {
 	}
 	s.show()
 	s.mu.Unlock()
-	s.notes = slices.DeleteFunc(s.notes, func(n voicehelp.Note) bool { return s.frame(n.At) < at })
+	s.gone(at)
 	given := make([]voicehelp.Note, 0, len(notes))
 	for i := range notes {
+		if notes[i].Kind != lang.EventNote { // of every part that plays into it, or whose note it is
+			given = append(given, voicehelp.Note{Slot: -1, Event: notes[i]})
+			continue
+		}
 		if slot := slots[notes[i].Part]; slot >= 0 {
 			given = append(given, voicehelp.Note{Slot: slot, Event: notes[i]})
 		}
 	}
-	if room := mostNotes - len(s.notes); room > 0 {
-		s.notes = append(s.notes, given[:min(room, len(given))]...)
+	room := mostNotes - len(s.notes)
+	for _, n := range given {
+		if n.Kind != lang.EventNote || room > 0 {
+			s.notes = append(s.notes, n)
+			room--
+		}
 	}
 	if p != nil {
 		s.give(p, given, upTo)
@@ -219,7 +231,59 @@ func (s *source) open(l *voicehelp.Line) {
 	s.p = p
 	s.show()
 	s.mu.Unlock()
-	s.give(p, slices.DeleteFunc(slices.Clone(s.notes), func(n voicehelp.Note) bool { return s.frame(n.At) < at }), s.till)
+	s.gone(at)
+	s.give(p, slices.Concat(s.opened(), s.notes), s.till)
+}
+
+// effect is an effect that is open, and what it has been changed to.
+type effect struct {
+	voicehelp.Note
+	now []lang.Option
+	at  float64
+}
+
+// gone lets go of the notes before a frame. The effects opened before it are kept,
+// as they were left, until they end. turn is held.
+func (s *source) gone(frame int64) {
+	s.notes = slices.DeleteFunc(s.notes, func(n voicehelp.Note) bool {
+		if s.frame(n.At) >= frame {
+			return false
+		}
+		switch n.Kind {
+		case lang.EventEffect:
+			s.effects = append(s.effects, &effect{Note: n})
+		case lang.EventEffectEnd:
+			s.effects = slices.DeleteFunc(s.effects, func(e *effect) bool { return e.ID == n.ID })
+		case lang.EventChange:
+			for _, e := range s.effects {
+				if e.ID != n.ID {
+					continue
+				}
+				e.at = n.At
+				for _, o := range n.Options {
+					if i := slices.IndexFunc(e.now, func(x lang.Option) bool { return x.Name == o.Name }); i >= 0 {
+						e.now[i] = o
+					} else {
+						e.now = append(e.now, o)
+					}
+				}
+			}
+		}
+		return true
+	})
+}
+
+// opened is what a helper that is started again is told of the effects that are
+// open: that they opened when they did, and what they were changed to since. turn is
+// held.
+func (s *source) opened() (out []voicehelp.Note) {
+	for _, e := range s.effects {
+		out = append(out, e.Note)
+		if len(e.now) > 0 {
+			out = append(out, voicehelp.Note{Slot: -1, Event: lang.Event{At: e.at, Kind: lang.EventChange, Part: e.Part, Line: e.Line, ID: e.ID, Options: slices.Clone(e.now)}})
+		}
+	}
+	return out
 }
 
 // goOn has the set play on in a helper that was started in the place of one that
@@ -235,7 +299,7 @@ func (s *source) goOn(l *voicehelp.Line) {
 		// the notes it was at as it ended are not given to the next: one of them
 		// may be what ended it
 		past := was.Made() + voicehelp.Chunk
-		s.notes = slices.DeleteFunc(s.notes, func(n voicehelp.Note) bool { return s.frame(n.At) < past })
+		s.gone(past)
 	}
 	s.mu.Lock()
 	s.p = nil
@@ -311,7 +375,7 @@ func (v *view) rings(part string, at int64) bool {
 
 // forget has nothing given. turn and mu are held.
 func (s *source) forget() {
-	s.slots, s.last, s.notes = map[string]int{}, map[string]int64{}, nil
+	s.slots, s.last, s.notes, s.effects = map[string]int{}, map[string]int64{}, nil, nil
 	s.full = false
 	s.till = 0
 	s.upTo.Store(0)

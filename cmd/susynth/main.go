@@ -233,7 +233,9 @@ func main() {
 	live.NoModules = func() bool { return len(modules.Named(modulesDir())) == 0 }
 	live.EffectNotes = func() []string { return append(chosen.Notes(), moduleEffects.Notes()...) }
 	live.BrokenEffects = moduleEffects.Broken
-	songmodel.EffectNames = sync.OnceValue(engine.EffectNames) // asked at every key: found once
+	// asked at every key: found once. Those a known module would bring are among
+	// them: a set that names one asks for an effect, and for no plug-in
+	songmodel.EffectNames = sync.OnceValue(func() []string { return modules.EffectNames(engine.EffectNames()) })
 	args, err := takeLang(args)
 	if err != nil {
 		fmt.Fprintln(stderr, "susynth:", err)
@@ -425,6 +427,9 @@ func sayNotes(w io.Writer, path string, ns []live.Note) (errs int) {
 			errs++
 			fmt.Fprintf(w, "%s:%d: %s: -fetch lets this command, or say yes when the editor asks\n", path, n.Line, n.Text)
 		case "log":
+			if n.Warn && n.Text == toldWithout {
+				continue
+			}
 			if n.Warn { // the render scripts count these: what susynth could not play
 				if n.Line > 0 {
 					fmt.Fprintf(w, "warning: %s:%d: %s\n", path, n.Line, n.Text)
@@ -582,6 +587,12 @@ func check(args []string) int {
 		for i := range notes {
 			notes[i].Line, notes[i].Text = place(notes[i].Line, notes[i].Text)
 		}
+		// from here on the set is looked at as its JavaScript writes it, and
+		// what is said names the lines as they are in the file
+		if played, _, back := live.Written(playing, code); back != nil {
+			inSet := place
+			code, place = played, func(line int, text string) (int, string) { return inSet(back.Line(line), text) }
+		}
 		// what is learnt for every song, and this song has a line for
 		for _, text := range learntHidden(code) {
 			soundProbs = append(soundProbs, checkProblem{0, "note", text})
@@ -619,11 +630,14 @@ func check(args []string) int {
 			}
 			c.OK = !slices.ContainsFunc(c.Problems, func(p checkProblem) bool { return p.Kind == "error" })
 			if c.OK && *listen {
-				quiet, wrong := silent(code)
+				quiet, wrong, err := silent(code)
 				for _, n := range wrong {
 					add(n.Line, "warning", n.Text)
 				}
-				if quiet {
+				if err != nil {
+					c.OK = false
+					c.Problems = append(c.Problems, checkProblem{0, "error", inWords("{Lang} takes it, but it does not play on: ") + err.Error()})
+				} else if quiet {
 					c.OK = false
 					c.Problems = append(c.Problems, checkProblem{0, "error", fmt.Sprintf(inWords("{Lang} takes it, but it is silent for %g seconds"), listenSeconds)})
 				}
@@ -666,10 +680,14 @@ func check(args []string) int {
 			}
 		}
 		if *listen {
-			quiet, wrong := silent(code)
+			quiet, wrong, err := silent(code)
 			for _, n := range wrong {
 				line, text := place(n.Line, n.Text)
 				fmt.Fprintf(stderr, "%s: warning: %s\n", at(line), text)
+			}
+			if err != nil {
+				fmt.Fprintf(stderr, inWords("%s: {Lang} takes it, but it does not play on: %v\n"), set, err)
+				continue
 			}
 			if quiet {
 				fmt.Fprintf(stderr, inWords("%s: {Lang} takes it, but it is silent for %g seconds\n"), set, listenSeconds)
@@ -1271,7 +1289,7 @@ func openPlugins(w io.Writer, e *engine.Engine, setFile string, wanted bool, sou
 		}
 	}
 	saved, _ = sound.Saved(saved) // Check has told of any that were not read
-	done, err := export.Plugins(e, saved, inWords, func(text string) { fmt.Fprintln(w, "susynth:", text) })
+	done, err := export.Plugins(e, language, saved, inWords, func(text string) { fmt.Fprintln(w, "susynth:", text) })
 	if err != nil {
 		fmt.Fprintln(w, inWords("susynth: plug-ins cannot run here, so {Lang}'s own sound plays:"), err)
 	}
@@ -1466,8 +1484,8 @@ func instrumentsCmd(args []string) int {
 const listenSeconds = 4.0
 
 // silent plays code for listenSeconds and says whether nothing was heard, and
-// what went wrong as it played.
-func silent(code string) (bool, []live.Note) {
+// what went wrong as it played. An error is why it did not play for so long.
+func silent(code string) (bool, []live.Note, error) {
 	var peak float32
 	ns, err := live.RenderIn(playing, engine.New(), paths.CacheDir(), code, listenSeconds, func(b []float32) error {
 		for _, x := range b {
@@ -1476,7 +1494,7 @@ func silent(code string) (bool, []live.Note) {
 		return nil
 	})
 	if err != nil {
-		return false, []live.Note{{Kind: "log", Warn: true, Text: err.Error()}}
+		return false, asItPlayed(ns), err
 	}
-	return peak < 1e-3, asItPlayed(ns)
+	return peak < 1e-3, asItPlayed(ns), nil
 }

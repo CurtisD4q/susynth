@@ -1,6 +1,7 @@
 package songstate
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -81,12 +82,25 @@ func (k *Known) Save(s *State, path string) (Theirs, error) {
 	}
 	if err := out.Write(path); err != nil {
 		if was := t.Kept + t.Unread; was != "" { // never both
-			os.Remove(was) // it is still where it was
+			dropCopy(was, path)
 		}
 		return Theirs{}, err
 	}
 	*k = Known{path: path, mine: mine, file: seen}
 	return t, nil
+}
+
+// dropCopy takes away the copy of the state at path that was made before a
+// save that failed, where that state is still there as it was. A save can
+// fail after the new state has taken its place: the copy is then the only one.
+func dropCopy(kept, path string) {
+	was, err := os.ReadFile(kept)
+	if err != nil {
+		return
+	}
+	if now, err := os.ReadFile(path); err == nil && bytes.Equal(now, was) {
+		os.Remove(kept)
+	}
 }
 
 // KeepAside copies the file at path, whose name ends in ext, to a name of

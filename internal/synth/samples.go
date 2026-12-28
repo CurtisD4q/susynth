@@ -178,6 +178,13 @@ func LoadSamples(dir string) (banks, files int, err error) {
 	return banks, files, firstErr
 }
 
+// SamplesFolder is the folder LoadSamples last read, "" where it read none.
+func SamplesFolder() string {
+	reg.RLock()
+	defer reg.RUnlock()
+	return reg.dir
+}
+
 // LookAgain looks in the folder LoadSamples read for a sample that was not
 // there then, by the name a set gives it (\kick, or \kicks_2 for the third of a
 // bank), and has it from then on. The rest of the folder is not read again.

@@ -79,19 +79,21 @@ type App struct {
 	// that could not be read, were kept in by the last ^S.
 	oldSoundsKept string
 	heldOff       config.Config // what was switched off here since another has it (applyOutputs)
-	soundSeen     time.Time
-	setAt         soundStamp // the set's file as the editor last had it
-	setNext       soundStamp // and as it was last seen, while it changes
-	setHeld       string     // the text it held
-	setSeen       time.Time
-	diskText      string              // the file's text, while it is asked about
-	unkept        map[string]float64  // plug-in controls turned by hand and not kept (unkeptKey)
-	ab            map[string]*abState // each plug-in's other version (a flips), by its name lowered
-	moves         *movesCache         // the code's moves, for the marks on plug-ins' controls
-	tap           *tapTest            // the output delay's tap test, while it runs (tap.go)
-	ctx           *mint.Ctx           // while a key is being handled: to change page
-	scr           *mint.Screen        // the page shown
-	inMint        bool                // running under Mint: questions are its pop-ups
+	// why the devices in heldOff are off: "in use", "not there"
+	midiDevWhy, midiInWhy string
+	soundSeen             time.Time
+	setAt                 soundStamp // the set's file as the editor last had it
+	setNext               soundStamp // and as it was last seen, while it changes
+	setHeld               string     // the text it held
+	setSeen               time.Time
+	diskText              string              // the file's text, while it is asked about
+	unkept                map[string]float64  // plug-in controls turned by hand and not kept (unkeptKey)
+	ab                    map[string]*abState // each plug-in's other version (a flips), by its name lowered
+	moves                 *movesCache         // the code's moves, for the marks on plug-ins' controls
+	tap                   *tapTest            // the output delay's tap test, while it runs (tap.go)
+	ctx                   *mint.Ctx           // while a key is being handled: to change page
+	scr                   *mint.Screen        // the page shown
+	inMint                bool                // running under Mint: questions are its pop-ups
 
 	cfg config.Config
 
@@ -147,6 +149,7 @@ type App struct {
 	cancel    context.CancelFunc
 	runDone   chan struct{}
 	audioFail chan error
+	rejoin    context.CancelFunc // ends the waiting for a sound server that has gone (soundserver.go)
 
 	setName string
 	dirty   bool
@@ -590,6 +593,10 @@ func (a *App) runAudio(s audio.Sink) {
 }
 
 func (a *App) stopAudio() {
+	if a.rejoin != nil {
+		a.rejoin()
+		a.rejoin = nil
+	}
 	if a.cancel != nil {
 		a.cancel()
 	}

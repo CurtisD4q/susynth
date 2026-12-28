@@ -298,10 +298,10 @@ func TestWhatIsToComeIsPassedOver(t *testing.T) {
 	p := open(t, l)
 	p.Restart(9600) // so that a time can be past
 	p.l.send("notes", p.id, `{"up_to":1,"more":{"a":[1]},"notes":[`+
-		`{"slot":0,"at":0.2,"kind":"effect","id":7,"into":0,"voice":"reverb","options":[{"name":"mix","value":0.4}],"part":"a","line":2},`+
-		`{"slot":0,"at":0.25,"kind":"note","id":8,"into":7,"voice":"step","level":0.5,"length":0.01,"shape":"round"},`+
-		`{"slot":0,"at":0,"kind":"change","id":8,"options":[{"name":"amp","value":0},{"name":"amp_slide","value":2}]},`+
-		`{"slot":0,"at":0.3,"kind":"effect-end","id":7}]}`)
+		`{"slot":0,"at":0.2,"kind":"weather","of":7,"voice":"rain","options":[{"name":"mix","value":0.4}],"part":"a","line":2},`+
+		`{"slot":0,"at":0.25,"kind":"note","under":7,"voice":"step","level":0.5,"length":0.01,"shape":"round"},`+
+		`{"slot":0,"at":0,"kind":"wind","of":8,"options":[{"name":"amp","value":0},{"name":"amp_slide","value":2}]},`+
+		`{"slot":0,"at":0.3,"kind":"weather-end","of":7}]}`)
 	at, to := edges(heard(t, p, 9600, 24000, 480, 0)[0])
 	if !slices.Equal(at, []int{2400, 2880}) || !slices.Equal(to, []float32{0.5, 0}) {
 		t.Errorf("the note changes at %v to %v", at, to)

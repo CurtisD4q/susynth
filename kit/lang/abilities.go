@@ -79,6 +79,17 @@ type SetWriter interface {
 	ChordsFor(name, label, plays, hits string, chords [][]int) string
 }
 
+// PlanDrummer is a language with drums of its own, for the plain words a plan
+// has for a drum (kick, snare, closed hat). A plan's drum is that, or a
+// sample of the person's own; a word there is neither for is refused.
+type PlanDrummer interface {
+	// PlanDrums are those drums: Name is the word as a plan has it, Desc what
+	// plays it, in the language's words, and Example a line that does. others
+	// says where to get more sounds than the language has, and is ""
+	// where there is nothing to say.
+	PlanDrums() (own []Entry, others string)
+}
+
 // PartOf says which part of a plan (Of) a part of a set is.
 type PartOf struct {
 	Part string `json:"part"`

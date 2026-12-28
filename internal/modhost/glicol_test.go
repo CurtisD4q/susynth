@@ -252,6 +252,12 @@ func askedWhatItHas(t *testing.T, l lang.Reader, src string) *answers {
 		t.Fatalf("drum names: %v", ok)
 	}
 	a.say("its drum names", drums.DrumNames())
+	pd, ok := lang.As[lang.PlanDrummer](l)
+	if !ok {
+		t.Fatal("no drums for a plan")
+	}
+	planned, others := pd.PlanDrums()
+	a.say("its drums for a plan", planned, others)
 	site, ok := lang.As[lang.SiteWriter](l)
 	if !ok {
 		t.Fatal("no site")

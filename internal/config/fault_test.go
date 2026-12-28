@@ -143,3 +143,33 @@ func TestWhatCannotBeKeptIsLeft(t *testing.T) {
 		t.Errorf("kept %q, %v", kept, err)
 	}
 }
+
+// A number out of range and a word that is no choice are mistakes too.
+func TestAValueItCannotHaveIsAMistake(t *testing.T) {
+	for text, name := range map[string]string{
+		"{\"theme\": \"nord\",\n\"bpm\": 4000}":           "bpm",
+		"{\"theme\": \"nord\",\n\"frame_hz\": 45}":        "frame_hz",
+		"{\"theme\": \"nord\",\n\"change_on\": \"beat\"}": "change_on",
+	} {
+		dir, write := folder(t)
+		write(text)
+		c, _ := Load()
+		if f := c.Fault(); f == nil || f.Line != 2 || strings.Join(f.Settings, " ") != name {
+			t.Errorf("%s: fault %+v", name, f)
+		}
+		if d := Default(); c.Theme != "nord" || c.BPM != d.BPM || c.FrameHz != d.FrameHz || c.ChangeOn != d.ChangeOn {
+			t.Errorf("%s: read %+v", name, c)
+		}
+		if kept, err := c.Save(); err != nil || kept != "config.json.1" {
+			t.Errorf("%s: kept %q, %v", name, kept, err)
+		}
+		holds(t, dir, "config.json.1", text)
+	}
+	_, write := folder(t)
+	for _, bpm := range []string{"90", "10", "999"} { // the engine plays them all
+		write(`{"bpm": ` + bpm + `, "frame_hz": 30, "change_on": "now"}`)
+		if c, _ := Load(); c.Fault() != nil || c.ChangeOn != "now" || c.BPM < 10 {
+			t.Errorf("nothing wrong at %s: %v", bpm, c.Fault())
+		}
+	}
+}

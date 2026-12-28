@@ -463,7 +463,7 @@ func (p *Player) Progress() (made int64, wants bool) {
 	if read.Era() == p.era.Load()&eraMask {
 		to = min(p.upTo.Load(), read.Frame()+AheadOf(p.rate))
 	}
-	return have, have < 0 || have < to
+	return have, have < 0 || have+Block <= to // it may end at a block's end
 }
 
 // Made is how far the player's sound has been made.

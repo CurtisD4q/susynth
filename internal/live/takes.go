@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
@@ -167,10 +168,24 @@ func (s *Seq) stoodIn(samples []sample) {
 	}
 }
 
-// hereSuffix ends the name an engine has such a sample by. The person is
-// never shown it: a note that plays it has the name the set gives
-// (feed.takeNotes).
+// hereSuffix ends the name an engine has such a sample by.
 const hereSuffix = "__here"
+
+// setsName is the name a set gives a sample that an engine has by a name of
+// its own: a recording's or a fitted sample's version (take__r2, loop__f1), or one
+// that came later. The person is shown the set's (feed.takeNotes, on the
+// thread that makes the sound).
+func setsName(name string) string {
+	i := strings.LastIndex(name, "__")
+	if i <= 0 {
+		return name
+	}
+	end := name[i+2:]
+	if name[i:] == hereSuffix || len(end) > 1 && (end[0] == 'r' || end[0] == 'f') && strings.Trim(end[1:], "0123456789") == "" {
+		return name[:i]
+	}
+	return name
+}
 
 // come are the samples code names that were not there when it was run
 // before, and are now, and the names they play under. An engine keeps the

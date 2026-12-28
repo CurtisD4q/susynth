@@ -318,6 +318,10 @@ func TestWhatAReaderShowsIsChecked(t *testing.T) {
 	if got := fx.FXNames(); len(got) != 2 || got[0] != "echo" || got[1] != "wide" {
 		t.Errorf("effect names: %q", got)
 	}
+	pd, _ := lang.As[lang.PlanDrummer](l)
+	if own, others := pd.PlanDrums(); len(own) != 1 || own[0] != (lang.Entry{Name: "kick", Desc: "a kick", Example: "k: x"}) || others != "at[31m home here" {
+		t.Errorf("drums for a plan: %+v %q", own, others)
+	}
 	site, _ := lang.As[lang.SiteWriter](l)
 	if got := site.Site(); got != "a[31m.site here" {
 		t.Errorf("site: %q", got)
