@@ -189,11 +189,11 @@ func (s *Seq) takeRecordings() {
 		st.ver++
 		st.data = &sample{name: name + "__r" + strconv.Itoa(st.ver), left: r.Left, right: r.Right, rate: engine.SampleRate}
 	}
-	code, id, running := s.lastUserCode, s.lastRunID, s.running
+	code, id, set, running := s.lastUserCode, s.lastRunID, s.lastSet, s.running
 	s.quiet = true
 	s.mu.Unlock()
 	if running && code != "" {
-		s.run(id, code)
+		s.run(id, set, code)
 		s.note(Note{Kind: "log", Text: "recorded: the new take plays"})
 	}
 	s.mu.Lock()

@@ -304,3 +304,44 @@ func TestASetOfALanguageInAHelperIsPlayed(t *testing.T) {
 		}
 	}
 }
+
+// Which set each run is of: a file opened again is the set it was, whatever was
+// saved or opened between, and what is run again is of the set it was run as.
+func TestWhichSetARunIsOf(t *testing.T) {
+	a, _ := playingApp(t)
+	open := func(name string) int {
+		t.Helper()
+		if a.loadSet(name); a.statusErr {
+			t.Fatal(a.status)
+		}
+		a.eval(true)
+		if a.lastRunSet != a.which {
+			t.Errorf("%s is %d, and is run as %d", name, a.which, a.lastRunSet)
+		}
+		return a.which
+	}
+	night, door := open("night"), open("door.taps")
+	if night == door {
+		t.Error("two sets are one")
+	}
+	if again := open("night"); again != night {
+		t.Error("a file opened again is another set")
+	}
+	a.saveSet("later")
+	if a.statusErr || a.which != night {
+		t.Errorf("saved under another name, it is another set: %s", a.status)
+	}
+	if open("later") != night {
+		t.Error("the file it was saved in is another set")
+	}
+	if a.loadSet("night"); a.which == night {
+		t.Error("the file it was saved in before is the same set")
+	}
+	open("later")
+	if a.loadSet("night"); !a.runAgain() || a.lastRunSet != night || a.which == night {
+		t.Errorf("what plays, run again, is of set %d, and %d is open", a.lastRunSet, a.which)
+	}
+	if a.newSet(); a.which == night || a.which == door {
+		t.Error("a new set is one there was")
+	}
+}
