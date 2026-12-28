@@ -97,6 +97,7 @@ type Seq struct {
 	cuts      map[string]slicedState // by chain: the slices it plays
 	voiceOwn  map[string]*synth.SFZ  // by chain and words: its voice, with its own turn of the vowels
 	lastMoves string                 // the move comments of the code last run
+	movesSet  int                    // and the set they are of (OfSet)
 	lastCode  string                 // the code last run, as it was given
 	song      *songState             // the song playing (song.go); s.mu guards it
 	// recordings and fitted samples (takes.go); s.mu guards them
@@ -1085,8 +1086,9 @@ func (s *Seq) runHeld(id, set int, code string) {
 	// first starts, or when they are new
 	moves := s.in().songOf(code).MovesText()
 	s.mu.Lock()
-	newMoves := !was || moves != s.lastMoves
-	s.lastMoves, s.lastCode = moves, code
+	other := was && set != s.movesSet // its moves are its own, though they read as those of the set before
+	newMoves := !was || other || moves != s.lastMoves
+	s.lastMoves, s.lastCode, s.movesSet = moves, code, set
 	s.mu.Unlock()
 	// the song of sections, if the code is one, from where it starts
 	songAt := s.Eng.Now()
@@ -1129,6 +1131,15 @@ func (s *Seq) runHeld(id, set int, code string) {
 			at = s.Eng.NextBar(startAhead)
 		}
 		s.Eng.DropMoves(int64(math.Round(at * engine.SampleRate))) // those of the code before, or of the set before
+		if other {                                                 // what they did goes with that set: the chains this one has too, but for one mixed in, whose chains are new
+			var both []string
+			if !mixFresh {
+				for _, part := range s.in().heardOf(code) {
+					both = append(both, s.in().trackName(part))
+				}
+			}
+			s.Eng.Schedule(engine.Hit{At: int64(math.Round(at * engine.SampleRate)), EndMoves: &engine.EndMoves{Tracks: both}})
+		}
 		s.playMoves(code, at)
 	}
 	last := 1
