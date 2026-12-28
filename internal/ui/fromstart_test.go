@@ -1,10 +1,15 @@
 package ui
 
-import "testing"
+import (
+	"testing"
+
+	mint "github.com/CurtisD4q/min-kit"
+)
 
 // What was said before there was a screen is on the message row once there is
 // one: what went wrong before anything said since, and how much more there is.
 func TestWhatIsSaidAtStartIsShown(t *testing.T) {
+	t.Cleanup(func() { mint.Toast("") }) // it is the whole program's
 	for _, c := range []struct {
 		said []string // with a ! where it is an error
 		want string
