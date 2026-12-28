@@ -173,7 +173,7 @@ func TestWithoutItsSourceASetIsSilentAndSaidToBe(t *testing.T) {
 			t.Fatal(err)
 		}
 		sound, notes := rendered(t, p, 100)
-		if len(notes) < 3 || !notes[0].Sounded {
+		if len(notes) < 3 || !slices.ContainsFunc(notes, func(n lang.Note) bool { return n.Sounded }) {
 			t.Errorf("%s: its notes are %+v", what, notes)
 		}
 		for part, x := range sound {
@@ -190,9 +190,16 @@ func TestWithoutItsSourceASetIsSilentAndSaidToBe(t *testing.T) {
 	none := func(lang.Options) (ahead.Source, error) { return nil, errors.New("it has no program") }
 	heard(player(t, ahead.Options{Sound: none, Wait: time.Second}), "the voices are not here, and what they play is silent: it has no program")
 	late := &aheadtest.Steps{Voices: []string{"bell"}, Samples: []string{"thud"}}
-	late.Hang(true)
 	late.Say("something of its own")
 	p := player(t, ahead.Options{Sound: late.Open, Wait: 2 * time.Millisecond})
+	if err := p.Update(voiced); err != nil {
+		t.Fatal(err)
+	}
+	for began := false; !began; { // it is not in time once the set has begun: until then the set waits for it
+		_, notes := rendered(t, p, 1)
+		began = len(notes) > 0
+	}
+	late.Hang(true)
 	heard(p, "the voices were late")
 	if p.Counts().Silent != 100 {
 		t.Errorf("%+v", p.Counts())
