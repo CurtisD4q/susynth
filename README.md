@@ -1153,7 +1153,7 @@ or whole steps.
 
 * **Pack a song.** `Alt+P` puts the song and what it needs into a file, twice.
   `mytrack.to-share.glicolpack` is to give to others: it has the song as it is now, and
-  nothing of what you typed and took back. `mytrack.working.glicolpack` is to keep, or to go
+  nothing of what you typed and took back, nor of chains and plug-ins that are gone. `mytrack.working.glicolpack` is to keep, or to go
   on with on another computer: it has your undo history too. In each are
   the set as the editor has it, its state, and the sample files it
   plays from your samples folder (every file of a bank it names, and the address a fetched

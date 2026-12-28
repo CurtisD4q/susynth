@@ -5,13 +5,17 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	txt "github.com/CurtisD4q/min-base/text"
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
+	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/songpack"
 	"github.com/CurtisD4q/susynth/internal/songstate"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
@@ -131,12 +135,105 @@ const (
 )
 
 // packFiles are the two packs' files, where file is what was typed for
-// them: a name, or that of either.
-func packFiles(file string) (working, toShare string) {
+// them: a name, or that of either. name is the set's, for one that has none.
+func packFiles(file, name string) (working, toShare string) {
 	file = strings.TrimSuffix(file, songpack.Ext)
 	file = strings.TrimSuffix(strings.TrimSuffix(file, packWorking), packToShare)
+	if file == "" || os.IsPathSeparator(file[len(file)-1]) { // an ending and no name
+		file += name
+	}
 	return file + packWorking + songpack.Ext, file + packToShare + songpack.Ext
 }
+
+// shared is what a pack to share has of a song's sound file.
+type shared struct {
+	sound   []byte
+	library map[string][]byte
+}
+
+// toShare takes out of a song's state what is not of the song as it is now:
+// what can be undone, chains and plug-ins that are gone, where on this
+// computer a preset is, and where the person was looking and when. It gives
+// the sound file and its library files without the same.
+func (a *App) toShare(st *songstate.State, text, setFile string) (s shared) {
+	set := a.songOf(text)
+	// a name that the set's own text has is no secret of its past
+	words := map[string]bool{}
+	for _, w := range chainName.FindAllString(text, -1) {
+		words[w] = true
+	}
+	has := func(name string) bool { return inSet(set, name) || words[name] }
+	var gone []string
+	lost := func(name string) {
+		if !has(name) && !slices.Contains(gone, name) {
+			gone = append(gone, name)
+		}
+	}
+	for _, e := range slices.Concat(st.Undo, st.Redo) {
+		for l := range strings.Lines(e.Text) {
+			if m := chainHead.FindStringSubmatch(l); m != nil {
+				lost(m[1])
+			}
+		}
+	}
+	mixes := map[string]engine.MixSnapshot{}
+	for name, m := range st.Snapshots {
+		tracks := map[string]engine.TrackMix{}
+		for track, t := range m.Tracks {
+			if inSet(set, track) {
+				tracks[track] = t
+			} else {
+				lost(track)
+			}
+		}
+		m.Tracks = tracks
+		mixes[name] = m
+	}
+	if st.Snapshots != nil {
+		st.Snapshots = mixes
+	}
+
+	// the plug-ins of the set, with those its sound file gives its chains
+	sound, _ := os.ReadFile(soundfile.Path(setFile))
+	every := func(string) bool { return true }
+	whole := text
+	if sf, err := soundfile.Parse(strings.NewReader(soundfile.Share(string(sound), gone, has, every))); err == nil {
+		whole = sf.Merge(text, a.mark())
+	}
+	plugs := a.outsideOf(a.songOf(whole)).needs.Plugins
+	plug := func(name string) bool {
+		return slices.ContainsFunc(plugs, func(p string) bool {
+			return strings.EqualFold(p, name) || strings.EqualFold(plughost.BaseName(p), name)
+		})
+	}
+	if sound != nil {
+		s.sound = []byte(soundfile.Share(string(sound), gone, has, plug))
+		if sf, err := soundfile.Parse(strings.NewReader(string(s.sound))); err == nil {
+			s.library = sf.Carried()
+		}
+	}
+	saved := map[string]plughost.Saved{}
+	for name, v := range st.Plugins {
+		if plug(name) {
+			if strings.ContainsAny(v.Preset, `/\`) && !strings.Contains(text, v.Preset) {
+				v.Preset = "" // where a file is on this computer
+			}
+			saved[name] = v
+		}
+	}
+	favs := map[string][]string{}
+	for name, v := range st.Favourites {
+		if plug(name) {
+			favs[name] = v
+		}
+	}
+	st.Plugins, st.Favourites = saved, favs
+	st.Undo, st.Redo, st.View, st.Saved = nil, nil, nil, time.Time{}
+	return s
+}
+
+// chainName is a word that could be a chain's name.
+var chainName = regexp.MustCompile(`~?[a-z][a-z0-9_]*`)
 
 // packSong writes the song in the editor, its state as it is now and the
 // sample files it plays into two files (songpack): one with the undo
@@ -150,7 +247,7 @@ func (a *App) packSong(typed string) {
 	if st, err := os.Stat(file); err == nil && st.IsDir() {
 		file = filepath.Join(file, a.packName())
 	}
-	working, toShare := packFiles(file)
+	working, toShare := packFiles(file, strings.TrimSuffix(a.packName(), songpack.Ext))
 	text := a.ed.Text()
 	out := a.outsideOf(a.songOf(text))
 	out.needs.Presets = a.presetFiles(a.songOf(text))
@@ -160,7 +257,7 @@ func (a *App) packSong(typed string) {
 	}
 	st := a.stateNow(setFile)
 	withHistory, err := st.Bytes()
-	st.Undo, st.Redo = nil, nil
+	share := a.toShare(st, text, setFile)
 	final, ferr := st.Bytes()
 	if err = cmp.Or(err, ferr); err != nil {
 		a.say("pack: "+withoutPath(err), true)
@@ -178,7 +275,7 @@ func (a *App) packSong(typed string) {
 		a.say("the song was not packed: "+withoutPath(err), true)
 		return
 	}
-	song.State = final
+	song.State, song.Sound, song.Library, song.Undated = final, share.sound, share.library, true
 	m, err := songpack.Write(toShare, song)
 	if err != nil {
 		a.say("the pack to share was not written: "+withoutPath(err)+" ("+shortPath(working)+" was, and has your undo history)", true)

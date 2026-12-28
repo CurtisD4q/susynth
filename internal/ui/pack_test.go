@@ -5,12 +5,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/config"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/songpack"
 	"github.com/CurtisD4q/susynth/internal/songstate"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
@@ -237,37 +239,9 @@ func TestAPackToShareHasNothingToUndo(t *testing.T) {
 	}
 	a.saveSet("s")
 	out := t.TempDir()
-	// what holds the words: in the file's own bytes, and in each file in it
-	holds := func(file string) (in []string) {
+	holds := func(file string) []string {
 		t.Helper()
-		raw, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatalf("%v: %q", err, lastSaid(a))
-		}
-		z, err := zip.OpenReader(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer z.Close()
-		look := map[string]string{"the pack itself": string(raw)}
-		for _, f := range z.File {
-			r, err := f.Open()
-			if err != nil {
-				t.Fatal(err)
-			}
-			b, err := io.ReadAll(r)
-			r.Close()
-			if err != nil {
-				t.Fatal(err)
-			}
-			look[f.Name] = f.Name + f.Comment + string(b)
-		}
-		for name, text := range look {
-			if strings.Contains(text, undone) || strings.Contains(text, before) {
-				in = append(in, name)
-			}
-		}
-		return in
+		return holding(t, file, undone, before)
 	}
 	working, toShare := filepath.Join(out, "s.working"+songpack.Ext), filepath.Join(out, "s.to-share"+songpack.Ext)
 	for _, typed := range []string{out, filepath.Join(out, "s"), filepath.Join(out, "s"+songpack.Ext), working, toShare} {
@@ -290,5 +264,93 @@ func TestAPackToShareHasNothingToUndo(t *testing.T) {
 		if b.setName != "s" || b.ed.Text() != a.ed.Text() || (len(b.ed.undo)+len(b.ed.redo) > 0) != undo {
 			t.Errorf("%s opened %q %q, %d to undo", filepath.Base(file), b.setName, b.ed.Text(), len(b.ed.undo))
 		}
+	}
+}
+
+// holding is where a pack has one of the words: in the file's own bytes, or
+// in a file in it, by its name.
+func holding(t *testing.T, file string, words ...string) (in []string) {
+	t.Helper()
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z, err := zip.OpenReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	look := map[string]string{"the pack itself": string(raw)}
+	for _, f := range z.File {
+		r, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := io.ReadAll(r)
+		r.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		look[f.Name] = f.Name + f.Comment + string(b)
+	}
+	for name, text := range look {
+		if slices.ContainsFunc(words, func(w string) bool { return strings.Contains(text, w) }) {
+			in = append(in, name)
+		}
+	}
+	return in
+}
+
+// Of what was once in a song and is not now, the pack to share has nothing:
+// no chain in a kept mix or in the sound file, no plug-in with its sound,
+// and no folder of the person's. The working pack is whole.
+func TestAPackToShareHasTheSongAsItIsNow(t *testing.T) {
+	a := stateApp(t)
+	a.ed.SetText("// lead plays Surge XT\n// pad plays Dexed preset /home/annasmith/own.syx\nlead: seq 60 >> sawsynth 0.01 0.1\npad: seq 48 >> sawsynth 0.01 0.1\n")
+	a.saveSet("s")
+	a.setSnapshots(map[string]engine.MixSnapshot{"chorus": {Tracks: map[string]engine.TrackMix{"lead": {Level: 0.5}, "secretchain": {Level: 0.2}}}})
+	a.songPlugs = map[string]plughost.Saved{
+		"Surge XT":    {ID: "surge", State: []byte("its sound"), Preset: "/home/hiddenfolder/p.fxp"},
+		"Dexed":       {ID: "dexed", State: []byte("its sound"), Preset: "/home/annasmith/own.syx"},
+		"SecretSynth": {ID: "secretid", State: []byte("its sound"), Preset: "secretpreset"},
+	}
+	a.songFavs = map[string][]string{"Surge XT": {"Cutoff"}, "SecretSynth": {"secretknob"}}
+	a.setFavs(a.songFavs)
+	sound := "mix lead level 0.7\nmix secretchain level 0.4\nsecretchain plays SecretSynth\n# secretchain is loud\n"
+	if err := os.WriteFile(soundfile.Path(a.setFile), []byte(sound), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+	a.packSong(out)
+	working, toShare := filepath.Join(out, "s.working"+songpack.Ext), filepath.Join(out, "s.to-share"+songpack.Ext)
+	for _, word := range []string{"secretchain", "SecretSynth", "secretid", "secretpreset", "secretknob", "hiddenfolder"} {
+		if in := holding(t, toShare, word); len(in) != 0 {
+			t.Errorf("the pack to share has %s in %v", word, in)
+		}
+		if in := holding(t, working, word); len(in) == 0 {
+			t.Errorf("the working pack has lost %s", word)
+		}
+	}
+	// what tells when, and where the person was looking
+	for _, word := range []string{`"saved"`, `"made"`, `"view"`, `"row"`} {
+		if in := holding(t, toShare, word); len(in) != 0 {
+			t.Errorf("the pack to share has %s in %v", word, in)
+		}
+	}
+	// and what the song has is there
+	for _, word := range []string{"chorus", "Surge XT", "Cutoff", "mix lead level 0.7", "/home/annasmith/own.syx"} {
+		if in := holding(t, toShare, word); len(in) == 0 {
+			t.Errorf("the pack to share has lost %s", word)
+		}
+	}
+	if _, ok := a.snapshots["chorus"].Tracks["secretchain"]; !ok {
+		t.Error("packing changed the song's own kept mixes")
+	}
+
+	// a name that is only an ending is the set's
+	out = t.TempDir()
+	a.packSong(filepath.Join(out, songpack.Ext))
+	if files, _ := filepath.Glob(filepath.Join(out, "*")); len(files) != 2 || filepath.Base(files[0]) != "s.to-share"+songpack.Ext {
+		t.Errorf("with no name typed: %v, %q", files, lastSaid(a))
 	}
 }
