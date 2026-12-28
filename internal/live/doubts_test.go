@@ -1,6 +1,7 @@
 package live
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -54,6 +55,28 @@ func TestDoubts(t *testing.T) {
 
 // The sets that come with susynth and the language's own are written as
 // they are meant.
+// A drum the drummer has no hit for is silent all through, and that is said, with
+// how busy he has to be; one he plays, or that has its own pattern, is not doubted.
+func TestADrumTheDrummerDoesNotPlay(t *testing.T) {
+	const parts = "kick: seq 60 >> bd 0.1\nperc: seq 60 >> hh 0.1\nopenhat: seq 60 >> hh 0.2\nkeys: seq 60 >> sawsynth 0.01 0.1\n"
+	for _, c := range []struct{ lines, want string }{
+		{"// drummer dnb, busy 0.5", "1 perc: the drummer gives it no hit, so it is not heard: he plays it in place of its own notes, and dnb has percussion from busy 0.6; 1 openhat: the drummer gives it no hit, so it is not heard: he plays it in place of its own notes, and dnb has an open hat from busy 0.7"},
+		{"// drummer dnb, busy 1", ""},
+		{"// drummer rock, busy 1", "1 perc: the drummer gives it no hit, so it is not heard: he plays it in place of its own notes, and rock has no percussion"},
+		{"// drummer dnb\n// section a 2 bars: perc kick keys\n// section b 2 bars: kick openhat\n// b drummer house", "1 perc: the drummer gives it no hit, so it is not heard: he plays it in place of its own notes, and dnb has percussion from busy 0.6"},
+		{"// drummer dnb\n// section a 2 bars: perc openhat kick keys\n// perc in a: 60 _ 60 _\n// openhat in a: _ 60 _ _", ""},
+		{"", ""},
+	} {
+		var got []string
+		for _, m := range Doubts(main.Reader(), c.lines+"\n"+parts) {
+			got = append(got, fmt.Sprintf("%d %s", m.Line, m.Text))
+		}
+		if strings.Join(got, "; ") != c.want {
+			t.Errorf("%s\n%s\nwant\n%s", c.lines, strings.Join(got, "; "), c.want)
+		}
+	}
+}
+
 func TestTheSetsThatComeAreNotDoubted(t *testing.T) {
 	for _, e := range Starters(main.Reader()) {
 		if got := Doubts(main.Reader(), e.Example); len(got) != 0 {

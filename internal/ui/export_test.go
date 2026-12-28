@@ -215,10 +215,11 @@ func TestASongIsOfferedAtItsLength(t *testing.T) {
 	a := testApp()
 	for text, want := range map[string]int{
 		"a: sin 440": 30,
-		"// bpm 120\n// section a 2 bars: x\n// section b 3 bars: x\nx: sin 440": 14,
-		"// bpm 120\n// section a 2 bars: x\n// song repeat\nx: sin 440":         30,
-		"// section a 4 bars: x\nx: sin 440":                                     12,
-		"// bpm 20\n// section a 999 bars: x\nx: sin 440":                        3600,
+		"// bpm 120\n// section a 2 bars: x\n// section b 3 bars: x\nx: sin 440":                                        14,
+		"// bpm 120\n// section a 2 bars: x\n// song repeat\nx: sin 440":                                                30,
+		"// section a 4 bars: x\nx: sin 440":                                                                            12,
+		"// bpm 20\n// section a 999 bars: x\nx: sin 440":                                                               3600,
+		"##setBPM(240)#\n##return [1, 2, 3].map(i => \"// section s\" + i + \" 4 bars: x\").join(\"\\n\")#\nx: sin 440": 16,
 	} {
 		a.ed.SetText(text)
 		a.eng.SetBPM(120)

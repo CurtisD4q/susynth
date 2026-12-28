@@ -45,13 +45,38 @@ func TestUnfit(t *testing.T) {
 		{"MVerb", false, "it is an effect"},
 		{"Dexed", true, "it is an instrument"},
 	} {
-		got := Unfit(found, c.name, c.fx, effects)
+		got := Unfit(found, c.name, c.fx, effects, nil)
 		if (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
 			t.Errorf("%q (an effect: %v): %q, want %q", c.name, c.fx, got, c.want)
 		}
 	}
 	// with no plug-ins and no modules there is nothing to offer
-	if got := Unfit(nil, "revrb", true, nil); got == "" || strings.Contains(got, "did you mean") {
+	if got := Unfit(nil, "revrb", true, nil, nil); got == "" || strings.Contains(got, "did you mean") {
 		t.Errorf("with nothing here: %q", got)
+	}
+}
+
+// An effect that the set's language does not take is refused on a bus too:
+// it is not offered, however near a name is to it. One that it takes is.
+func TestAnEffectTheLanguageDoesNotTake(t *testing.T) {
+	effects := []string{"ixi_techno", "nbpf", "rbpf", "nrbpf", "reverb"}
+	for name, want := range map[string]string{
+		"ixi_techno":      noEffect,
+		"nbpf":            noEffect,
+		"rbpf":            noEffect,
+		"nrbpf res 0.5":   noEffect,
+		"reverb room 0.5": "it is no plug-in, and a bus has it without the word through: {//} bus NAME reverb room 0.5",
+		"revrb":           noEffect + " (did you mean reverb?)",
+	} {
+		if got := Unfit(nil, name, true, effects, []string{"reverb"}); got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+	if got := Unfit(nil, "ixi_tecno", true, effects, []string{"reverb"}); strings.Contains(got, "ixi_techno") {
+		t.Errorf("a slip for one: %q", got)
+	}
+	// with the module that has them not added, the language takes none
+	if got := Unfit(nil, "reverb", true, effects, []string{}); got != noEffect {
+		t.Errorf("with no module: %q", got)
 	}
 }

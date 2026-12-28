@@ -12,6 +12,7 @@ import (
 
 	"github.com/CurtisD4q/min-base/safefile"
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/live"
 )
 
 // balance sets each chain's level for the job its name says it has: it
@@ -71,9 +72,14 @@ func balance(args []string) int {
 	if !ok {
 		return 1
 	}
+	// its JavaScript may write its chains, and its sections
+	played, notes, _ := live.Written(playing, code)
+	if printNotes(in, notes) > 0 {
+		return 1
+	}
 	if *secs == 0 {
-		set := songOf(code)
-		bpm, ok := tempoOf(code)
+		set := songOf(played)
+		bpm, ok := tempoOf(played)
 		if !ok {
 			bpm = 120
 		}
@@ -82,7 +88,7 @@ func balance(args []string) int {
 		}
 		*secs = min(*secs, 3600)
 	}
-	out, none, err := standing(in, code, *secs, roleOf)
+	out, none, err := standing(in, played, *secs, roleOf)
 	if err != nil {
 		fmt.Fprintln(stderr, "susynth:", err)
 		return 1
