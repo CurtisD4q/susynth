@@ -41,3 +41,22 @@ func TestAStateThatCannotBeReadIsKept(t *testing.T) {
 		t.Error("saved over what could not be kept")
 	}
 }
+
+// After a save that failed the copy goes only where the state it is of is
+// still in its place.
+func TestTheCopyStaysWhereTheStateIsGone(t *testing.T) {
+	dir := t.TempDir()
+	path, kept := filepath.Join(dir, "z.state"), filepath.Join(dir, "z.before.state")
+	for now, stays := range map[string]bool{"old": false, "new": true, "": true} {
+		if os.WriteFile(kept, []byte("old"), 0o644) != nil || os.WriteFile(path, []byte(now), 0o644) != nil {
+			t.Fatal("not written")
+		}
+		if now == "" {
+			os.Remove(path)
+		}
+		dropCopy(kept, path)
+		if _, err := os.Stat(kept); (err == nil) != stays {
+			t.Errorf("with %q in its place: stays %v", now, err == nil)
+		}
+	}
+}

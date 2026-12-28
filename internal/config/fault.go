@@ -42,10 +42,51 @@ func (f *Fault) Error() string {
 }
 
 // parse reads the settings in b. A setting whose value is of the wrong
-// kind is left out, and the others are read.
+// kind, or is one it cannot have, is left out, and the others are read.
 func parse(b []byte) (Config, *Fault) {
-	c := Default()
 	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf")) // some Windows editors begin a file with it
+	c, fault := parseKinds(b)
+	if fault != nil && fault.All() {
+		return c, fault
+	}
+	d := Default()
+	wrong := func(name string) {
+		if fault == nil {
+			fault = &Fault{Why: notAValue}
+		}
+		fault.Settings = append(fault.Settings, name)
+		if at := bytes.Index(b, []byte(`"`+name+`"`)); at >= 0 {
+			if line := 1 + bytes.Count(b[:at], []byte("\n")); fault.Line == 0 || line < fault.Line {
+				fault.Line = line
+			}
+		}
+	}
+	// the engine's own range (engine.MinBPM): the tempo of the last set is
+	// saved when susynth closes, and that is no mistake
+	if c.BPM < 10 || c.BPM > 999 {
+		c.BPM = d.BPM
+		wrong("bpm")
+	}
+	if c.FrameHz != 15 && c.FrameHz != 30 && c.FrameHz != 60 {
+		c.FrameHz = d.FrameHz
+		wrong("frame_hz")
+	}
+	if c.ChangeOn != "now" && c.ChangeOn != "bar" {
+		if c.ChangeOn != "" { // an older susynth's file may say nothing here
+			wrong("change_on")
+		}
+		c.ChangeOn = d.ChangeOn // Glicol's own way
+	}
+	return c, fault
+}
+
+// notAValue is what is wrong with one setting's value.
+const notAValue = "not a value it can have"
+
+// parseKinds is parse, but for the values that are of the right kind and
+// that the setting cannot have.
+func parseKinds(b []byte) (Config, *Fault) {
+	c := Default()
 	if len(bytes.TrimSpace(b)) == 0 {
 		return c, &Fault{Why: "the file is empty"}
 	}
@@ -58,7 +99,7 @@ func parse(b []byte) (Config, *Fault) {
 	if json.Unmarshal(b, &in) != nil {
 		return Default(), fault
 	}
-	fault.Why = "not a value it can have"
+	fault.Why = notAValue
 	for _, name := range slices.Sorted(maps.Keys(in)) {
 		one, _ := json.Marshal(map[string]json.RawMessage{name: in[name]})
 		if json.Unmarshal(one, &Config{}) != nil {

@@ -121,15 +121,6 @@ func read() (Config, error) {
 		return Default(), &Fault{Why: withoutPath(err)}
 	}
 	c, fault := parse(b)
-	if c.BPM < 20 || c.BPM > 400 {
-		c.BPM = 120
-	}
-	if c.FrameHz != 15 && c.FrameHz != 30 && c.FrameHz != 60 {
-		c.FrameHz = 60
-	}
-	if c.ChangeOn != "now" {
-		c.ChangeOn = "bar" // Glicol's own way, and the default
-	}
 	if fault != nil {
 		return c, fault
 	}
