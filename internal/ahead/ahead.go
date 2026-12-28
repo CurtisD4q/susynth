@@ -190,35 +190,37 @@ type Player struct {
 	np    lang.NotePlayer
 	close io.Closer
 
-	mu        sync.Mutex
-	came      *sync.Cond      // an answer came, or none will
-	clock     int64           // frames rendered
-	queue     []due           // to come, in the order they were given
-	upTo      float64         // how far the queue is complete
-	need      float64         // the end of the block that is being made, or was last
-	code      string          // the set that plays ("": none yet)
-	next      *string         // a set to run beside the sound's thread (nil: none)
-	parts     []string        // the parts of the set that plays, each given a track
-	leaving   []string        // parts it had, which still sound
-	own       map[string]bool // the program's own samples, as the set was last told
-	base      int64           // the frame the source's clock began at
-	era       int             // how many times it has begun again
-	quietSaid int             // the blocks without the voices' sound that have been said
-	sets      int             // how many sets it has taken
-	unheard   time.Duration   // how long a block waits when nobody hears it as it is made (0: it is heard)
-	broke     error           // why the set cannot go on to be made for a file
-	leftSaid  int             // the notes left out that have been said
-	afresh    bool            // the language is to be started afresh before it is asked again
-	tempo     float64         // the program's, as it was last told
-	ownTempo  float64         // the set's own, as it last said (0: it has not)
-	said      []lang.Event    // what it said and what went wrong, not yet taken
-	counts    Counts
-	hung      int       // times it did not answer, not yet forgotten
-	hungAt    time.Time // when it last did not answer
-	closed    bool
-	wake      chan struct{}
-	done      chan struct{}
-	stopped   bool
+	mu       sync.Mutex
+	came     *sync.Cond    // an answer came, or none will
+	clock    int64         // frames rendered
+	queue    []due         // to come, in the order they were given
+	upTo     float64       // how far the queue is complete
+	need     float64       // the end of the block that is being made, or was last
+	code     string        // the set that plays ("": none yet)
+	next     *string       // a set to run beside the sound's thread (nil: none)
+	parts    []string      // the parts of the set that plays, each given a track
+	sets     int           // how many sets it has taken
+	unheard  time.Duration // how long a block waits when nobody hears it as it is made (0: it is heard)
+	broke    error         // why the set cannot go on to be made for a file
+	leftSaid int           // the notes left out that have been said
+	afresh   bool          // the language is to be started afresh before it is asked again
+	tempo    float64       // the program's, as it was last told
+	own      float64       // the set's own, as it last said (0: it has not)
+	said     []lang.Event  // what it said and what went wrong, not yet taken
+	counts   Counts
+	hung     int       // times it did not answer, not yet forgotten
+	hungAt   time.Time // when it last did not answer
+	closed   bool
+	wake     chan struct{}
+	done     chan struct{}
+	stopped  bool
+
+	// mu's too, for the source of sound
+	mine    map[string]bool // the program's own samples, as the set was last told
+	leaving []string        // parts the set had, which still sound
+	base    int64           // the frame the source's clock began at
+	era     int             // how many times it has begun again
+	quiet   int             // the blocks without the voices' sound that have been said
 }
 
 // reopen starts the language afresh. call is held, or nothing else runs yet.
@@ -396,7 +398,7 @@ func (p *Player) Taken() int {
 func (p *Player) Restart() error {
 	p.forget(func() {
 		p.code, p.next, p.parts, p.queue = "", nil, nil, nil
-		p.clock, p.upTo, p.need, p.ownTempo = 0, 0, 0, 0
+		p.clock, p.upTo, p.need, p.own = 0, 0, 0, 0
 		p.hung, p.stopped, p.counts.Stopped, p.afresh, p.broke = 0, false, false, true, nil
 	})
 	return nil
@@ -640,7 +642,7 @@ func (p *Player) notes(frames int) (lang.Block, error) {
 				Drum: ev.Drum, Length: ev.Length, Level: ev.Level, Line: ev.Line, From: ev.From, To: ev.To})
 		case lang.EventTempo:
 			if ev.Tempo > 0 {
-				p.ownTempo = ev.Tempo
+				p.own = ev.Tempo
 			}
 		default: // what it said, and what went wrong
 			p.said = append(p.said, ev.Event)
@@ -664,8 +666,8 @@ func (p *Player) Said() []lang.Event {
 		said = append(said, lang.Event{At: p.now(), Kind: lang.EventMistake,
 			Text: leftOut(n)})
 	}
-	if n := p.counts.Silent - p.quietSaid; n >= silentSaid {
-		p.quietSaid = p.counts.Silent
+	if n := p.counts.Silent - p.quiet; n >= silentSaid {
+		p.quiet = p.counts.Silent
 		said = append(said, lang.Event{At: p.now(), Kind: lang.EventMistake,
 			Text: "the voices were late, and some of their sound is missing"})
 	}
@@ -679,7 +681,7 @@ func (p *Player) Said() []lang.Event {
 func (p *Player) OwnTempo() float64 {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.ownTempo
+	return p.own
 }
 
 // Counts are what went other than it should so far.

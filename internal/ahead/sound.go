@@ -62,9 +62,9 @@ func (p *Player) named(r lang.Run) lang.Run {
 		own = p.o.Samples()
 	}
 	p.mu.Lock()
-	p.own = make(map[string]bool, len(own))
+	p.mine = make(map[string]bool, len(own))
 	for _, n := range own {
-		p.own[n] = true
+		p.mine[n] = true
 	}
 	p.mu.Unlock()
 	r.Samples = own
@@ -78,7 +78,7 @@ func (p *Player) named(r lang.Run) lang.Run {
 // sounds reports whether a note is the source's to sound. One that names a
 // sample of the person's own is not: that is the one they mean. p.mu is held.
 func (p *Player) sounds(ev lang.Event) bool {
-	if ev.Kind != lang.EventNote || ev.Drum != "" && p.own[ev.Drum] {
+	if ev.Kind != lang.EventNote || ev.Drum != "" && p.mine[ev.Drum] {
 		return false
 	}
 	if p.src == nil { // it did not open: the note is silent, and nothing stands in for it
