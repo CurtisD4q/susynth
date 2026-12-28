@@ -6,7 +6,6 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/modules"
-	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
@@ -25,10 +24,12 @@ var EffectNotes func() []string
 // start, or is not the one it names).
 var BrokenEffects func() []string
 
-// Missing is what a set asks for that is not here: an effect or a sample
-// that a module brings, where no module that has been added brings it. Each is a
+// Missing is what a set asks for that is not here: an effect that a module
+// brings, where no module that has been added brings it. Each is a
 // mistake on its line that says what was not found and what to add. A set
-// with one is not played: it would not sound as it was written.
+// with one is not played: it would not sound as it was written. (A sample
+// there is none of is not among them: a set plays without it, silent where
+// it names it, and is told so as it is run.)
 func Missing(l lang.Reader, code string) []lang.Mistake {
 	set := songmodel.For(l, code)
 	have := engine.EffectNames()
@@ -69,19 +70,6 @@ func Missing(l lang.Reader, code string) []lang.Mistake {
 			lack(b.Line, b.FX)
 		}
 	}
-	// a sample a module brings, where neither it nor a bank of the
-	// person's own of that name is here
-	for _, name := range set.SampleNames {
-		k, known := modules.BringsSample(name)
-		if !known || synth.IsBuiltinSample(name) {
-			continue
-		}
-		if _, has := synth.SampleSeconds(name); has { // a bank of their own by that name
-			continue
-		}
-		out = append(out, lang.Mistake{Text: `\` + name + " is not found: it is a sample the " + k.Name +
-			" module brings, and that module is not added (susynth modules add; " + k.Source + ")"})
-	}
 	slices.SortStableFunc(out, func(a, b lang.Mistake) int { return a.Line - b.Line })
 	// why those modules' effects are not here is said once, before the lines
 	if unplaced > 0 {
@@ -98,7 +86,7 @@ func Missing(l lang.Reader, code string) []lang.Mistake {
 		for _, k := range modules.KnownModules() {
 			each = append(each, k.Name+" ("+k.Brings()+": "+k.Source+")")
 		}
-		out = append([]lang.Mistake{{Text: "this susynth has no modules added, and effects and samples come from modules: add " +
+		out = append([]lang.Mistake{{Text: "this susynth has no modules added, and effects come from modules: add " +
 			strings.Join(each, " and ") + " with susynth modules add"}}, out...)
 	}
 	return out

@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/CurtisD4q/susynth/internal/testsamples"
 )
 
 // The samples folder is listed from file headers and each file is read the
@@ -16,7 +18,7 @@ func TestSamplesLoadLazily(t *testing.T) {
 	for _, n := range []string{"a", "b", "c"} {
 		monoWAV(t, kit, n)
 	}
-	flacData, err := glicolSamples.FLAC("808bd")
+	flacData, err := testsamples.Set{}.FLAC(testsamples.Kick)
 	if err != nil {
 		t.Fatal(err)
 	}

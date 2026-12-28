@@ -1,15 +1,15 @@
   code  Alt+Enter run · ^G stop · a change lands on the bar      tracks  6 playing · ↑↓ choose · Esc back
-   1 // bpm 120                                                │ 1 drums   ██████ 100% MS not in code pad
+   1 // bpm 120                                                │ 1 drums   ██████ 100% MS not in code test_p…
    2 bass: saw 55                                              │ • · · ·  · · · ·  · · · ·  ◆ · · ·
-   3   >> lpf 300.0 1.0                                        │▸2 bass    ████▏·  65% MS lp 4.8 kHz pad
+   3   >> lpf 300.0 1.0                                        │▸2 bass    ████··  65% MS lp 4.8 kHz test_pad
    4                                                           │ • · · ·  · · · ·  · · · ·  ◆ · · ·
-   5   >> mul 0.3                                              │ 3 hats    ······ 100% MS not in code pad
+   5   >> mul 0.3                                              │ 3 hats    ······ 100% MS not in code test_p…
    6 // the end                                                │ • · · ·  · · · ·  · · · ·  ◆ · · ·
                                                                │ 4 keys    ████▎· 130% MS not in code ◆ Dexed
                                                                │ • · · ·  · · · ·  · · · ·  ◆ · · ·
                                                                │ 5 lead    ······ 100% MS not in code ◌ Surg…
                                                                │ • · · ·  · · · ·  · · · ·  ◆ · · ·
-                                                               │ 6 pad     ████▌· 100% MS not in code ! Vital
+                                                               │ 6 pad     ████▍· 100% MS not in code ! Vital
                                                                │ • · · ·  · · · ·  · · · ·  ◆ · · ·
                                                                │
                                                                │

@@ -1,14 +1,14 @@
- 1 drums   ██████ 100% MS not in code pad
+ 1 drums   ██████ 100% MS not in code test_pad
  • · · ·  · · · ·  · · · ·  ◆ · · ·
- 2 bass    ████▏·  65% MS lp 4.8 kHz pad
+ 2 bass    ████··  65% MS lp 4.8 kHz test_pad
  • · · ·  · · · ·  · · · ·  ◆ · · ·
- 3 hats    ······ 100% MS not in code pad
+ 3 hats    ······ 100% MS not in code test_pad
  • · · ·  · · · ·  · · · ·  ◆ · · ·
  4 keys    ████▎· 130% MS not in code ◆ Dexed
  • · · ·  · · · ·  · · · ·  ◆ · · ·
  5 lead    ······ 100% MS not in code ◌ Surge XT
  • · · ·  · · · ·  · · · ·  ◆ · · ·
- 6 pad     ████▌· 100% MS not in code ! Vital
+ 6 pad     ████▍· 100% MS not in code ! Vital
  • · · ·  · · · ·  · · · ·  ◆ · · ·
 
 

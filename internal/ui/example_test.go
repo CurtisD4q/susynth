@@ -23,8 +23,8 @@ func TestAPanesExampleIsTheLanguages(t *testing.T) {
 		a             *App
 		chain, sample string // what each pane shows of the language's
 	}{
-		{"glicol", testApp(), "bass: seq 36 _ 39 43 >> sawsynth 0.01 0.3", "loop: seq 60 >> sp \\guitar"},
-		{"taps with examples", func() *App { a := testApp(); a.lang = langtest.TapsShown; return a }(), "lead: 60 _ 64 67", "guitar!: x _ x _"},
+		{"glicol", testApp(), "bass: seq 36 _ 39 43 >> sawsynth 0.01 0.3", "loop: seq 60 >> sp \\test_bell"},
+		{"taps with examples", func() *App { a := testApp(); a.lang = langtest.TapsShown; return a }(), "lead: 60 _ 64 67", "test_bell!: x _ x _"},
 		{"taps", func() *App { a := testApp(); a.lang = langtest.Taps.Reader; return a }(), "", ""},
 	} {
 		chain, sample := shown(c.a, 'C'), shown(c.a, 'E')

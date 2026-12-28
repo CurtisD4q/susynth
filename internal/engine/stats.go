@@ -51,10 +51,10 @@ type Stats struct {
 	Drift       float64
 	DriftKnown  bool
 
-	LockWaitMax time.Duration       // the longest a render waited for the engine's lock
-	WakeLateMax time.Duration       // the latest the scheduler woke after its time (live only)
-	Underruns   int                 // times the output had caught up with the render (live only)
-	DropsBy     [DropOutput + 1]int // of them, how many for each cause (DropCause)
+	LockWaitMax time.Duration   // the longest a render waited for the engine's lock
+	WakeLateMax time.Duration   // the latest the scheduler woke after its time (live only)
+	Underruns   int             // times the output had caught up with the render (live only)
+	DropsBy     [dropCauses]int // of them, how many for each cause (DropCause)
 
 	Hits       int64         // notes and other events started
 	LateHits   int64         // of them, those that arrived after their moment
@@ -83,7 +83,7 @@ type statState struct {
 	lockMax    time.Duration
 	wakeMax    time.Duration
 	underBase  int
-	dropsBy    [DropOutput + 1]int
+	dropsBy    [dropCauses]int
 	hits, late int64
 	lateWorst  int64 // frames
 	marginMin  int64 // frames

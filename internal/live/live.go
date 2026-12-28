@@ -52,7 +52,13 @@ type Note struct {
 	Last   int
 	RunID  int
 	When   string // ran: "bar" when the change waits for one
+
+	absent string // the sample there is none of, where that is all that is wrong
 }
+
+// Absent is the sample there is none of, where that is all that a note says:
+// the set plays, silent where it names it. "" for any other note.
+func (n Note) Absent() string { return n.absent }
 
 // Changes say when a run reaches music that is already playing.
 const (
@@ -78,9 +84,10 @@ type Seq struct {
 	// fetchWaits has a run wait for the samples its code asks for from the
 	// web (a render, a check): live, they are fetched beside the playing
 	fetchWaits bool
-	reading    *reading     // the sounds a run waits for (soundsFor), under mu
-	readLast   *reading     // the last that was begun, wanted or not: the next waits for it
-	reads      atomic.Int32 // how many times a set's sounds were read beside the playing
+	stood      map[string]bool // samples there were none of, which the engines have silence for (come), under mu
+	reading    *reading        // the sounds a run waits for (soundsFor), under mu
+	readLast   *reading        // the last that was begun, wanted or not: the next waits for it
+	reads      atomic.Int32    // how many times a set's sounds were read beside the playing
 
 	lfos atomic.Pointer[lfoSet] // the controls that move by themselves (lfo.go)
 
@@ -946,11 +953,11 @@ func (s *Seq) runHeld(id, set int, code string) {
 	}
 	// recordings and fitted samples, under the names of their versions
 	glCode, extra, sNotes := s.prepareSamples(code, true)
-	for _, n := range sNotes {
-		n.RunID = id
-		s.note(n)
-	}
-	if len(sNotes) > 0 {
+	if !onlyAbsent(sNotes) {
+		for _, n := range sNotes {
+			n.RunID = id
+			s.note(n)
+		}
 		return
 	}
 	samples, missing, ready := s.soundsFor(id, glCode, extra)
@@ -958,13 +965,18 @@ func (s *Seq) runHeld(id, set int, code string) {
 		s.noteAsIs(Note{Kind: "log", Warn: true, RunID: id, Text: "reading the sounds of this set: they are long, and it plays when they are read…"})
 		return
 	}
-	if len(missing) > 0 {
-		for _, m := range missing {
-			m.RunID = id
-			s.note(m)
+	missing = withFits(missing, sNotes)
+	plays := onlyAbsent(missing) // without those samples: silent where it names them, and each is said
+	for _, m := range missing {
+		if m.RunID = id; plays {
+			m.Kind, m.Warn = "log", true
 		}
+		s.note(m)
+	}
+	if !plays {
 		return
 	}
+	s.stoodIn(samples)
 	if err := s.try(set, glCode, samples, true); err != nil {
 		n := s.in().refusal(glCode, err)
 		n.RunID = id
@@ -1377,12 +1389,14 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 		}
 	}
 	glCode, extra, sNotes := s.prepareSamples(code, false)
-	if len(sNotes) > 0 {
+	if !onlyAbsent(sNotes) {
 		return append(out, sNotes...), false
 	}
 	samples, missing := s.samplesWith(glCode, extra)
-	if len(missing) > 0 {
-		return append(out, missing...), false
+	missing = withFits(missing, sNotes)
+	out = append(out, missing...)
+	if !onlyAbsent(missing) {
+		return out, false
 	}
 	if err := s.try(set, glCode, samples, true); err != nil {
 		return append(out, s.in().refusal(glCode, err)), false

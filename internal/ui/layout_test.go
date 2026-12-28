@@ -12,6 +12,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/plugin"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/testsamples"
 )
 
 // Layout snapshots: every page drawn as plain text at three sizes, kept in
@@ -235,7 +236,7 @@ func busyDesk(a *App) {
 	for _, n := range []string{"hats", "keys", "lead", "pad"} {
 		e.ThreadStarted(n, true)
 	}
-	pad, err := synth.BuiltinWord("pad") // Glicol's: two seconds, held
+	pad, err := synth.BuiltinWord(testsamples.Pad) // two seconds, held
 	if err != nil {
 		panic(err)
 	}

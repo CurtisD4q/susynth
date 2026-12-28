@@ -119,9 +119,13 @@ func bench(args []string) int {
 	}
 	defer vm.Close()
 	t1 := time.Now()
-	if err := live.AddSamples(playing, vm.AddSample, code); err != nil {
+	absent, err := live.AddSamples(playing, vm.AddSample, code)
+	if err != nil {
 		fmt.Fprintf(stderr, "%s: %s\n", in, strings.ReplaceAll(err.Error(), "\n", "\n"+in+": "))
 		return 1
+	}
+	for _, a := range absent {
+		fmt.Fprintf(stderr, "warning: %s: %s\n", in, a)
 	}
 	samples := time.Since(t1)
 

@@ -34,10 +34,16 @@ func TestDropoutsShowTheirCause(t *testing.T) {
 	if !strings.Contains(a.status, "Low-latency buffer") && !strings.Contains(a.status, "ran dry") {
 		t.Errorf("a new cause was not explained: %q", a.status)
 	}
-	for c := engine.DropBusy; c <= engine.DropOutput; c++ {
+	for c := engine.DropBusy; c <= engine.DropEffect; c++ {
 		if n := len([]rune("sound dropped out: " + a.dropWhy(c, 18.7))); n > 76 {
 			t.Errorf("cause %d: %d characters, past an 80-column status line", c, n)
 		}
+	}
+	// an effect that hangs is not the system's doing, and is not said to be
+	a.dropSaid = engine.DropNone
+	v.Underruns, v.DropCause = 7, engine.DropEffect
+	if a.noteDropouts(v); !strings.Contains(a.status, "an effect did not answer in time") || strings.Contains(a.status, "system") {
+		t.Errorf("an effect that hangs is explained as %q", a.status)
 	}
 	if time.Since(a.dropAt) > time.Second {
 		t.Error("the last dropout's time was not kept")

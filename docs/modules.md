@@ -38,7 +38,7 @@ of music in a language, such as `song.glicol`.
 | A language's reader | `reader` | a WebAssembly file that reads a set's text: its parts, its comments, its samples, what is wrong in it | yes, shut in a sandbox inside susynth |
 | A helper | `helper-linux-amd64`, `helper-linux-arm64`, … (one for each kind of computer) | a program that runs beside susynth and makes the sound of effects, or is that and a language | yes, as a program like any other, **not** shut in |
 | A language's engine | `engine`, and `engine-0-13-5` for another version a set can ask for | a WebAssembly file that plays a set | yes, shut in, but so far only the Glicol module's: see [What is not built yet](#what-is-not-built-yet) |
-| Samples | `samples` | a zip archive of FLAC files, each named for its sample (`808bd.flac`) | no: it is only read |
+| Samples | `samples` | a zip archive of FLAC files, each named for its sample (`kick.flac`) | no: it is only read |
 
 A module has one `kind`, which is `language`, `effects` or `both`:
 
@@ -341,8 +341,9 @@ The Sonic Pi module is the one effects module there is; its `build.sh` builds th
   programs share. A block holds 4,096 frames of stereo sound at most.
 - susynth waits for each block, two seconds at most, so an effect is never late by a block.
 - A helper that stops is started again, and its effects begin again without what was still
-  ringing in them. While it is gone, or if it does not answer in time, the sound goes by
-  unchanged.
+  ringing in them. One that hangs is ended and started again: where an effect does not answer,
+  the helper is asked for its `names`, and has to give them while the effect is waited for.
+  While it is gone, or if an effect does not answer in time, the sound goes by unchanged.
 - When a helper does not make an effect it lists, the sound goes by unchanged and the person
   is told. The source can say why: if it has a `Tell` (`fx.Teller`, in `kit/fx`), it is given
   a function that shows one line of plain words, in the module's name.

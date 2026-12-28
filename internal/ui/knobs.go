@@ -188,7 +188,7 @@ func (a *App) mixIn(i int) {
 	}
 	a.live = i
 	a.errs = nil
-	a.seq.OfSet(a.which)
+	a.runsAs(a.ed.Text())
 	id, err := a.seq.MixIn(a.ed.Text())
 	if err != nil {
 		a.say(err.Error(), true)
@@ -304,7 +304,7 @@ func litSpan(line []rune) (int, int) {
 // writeMoves (Alt+w) adds the live moves made since the last Alt+w to the
 // end of the set, as comments that make them again when it runs.
 func (a *App) writeMoves() {
-	code, last := live.MovesCode(a.eng.Journal(), a.movesUpTo, a.eng.BPM())
+	code, last := live.MovesCode(a.eng.Journal(), a.movesUpTo, a.eng.BPM(), a.mark())
 	if code == "" {
 		a.say("no live moves to write yet: move a fader, a filter, a mute, the master or a plug-in's control first (keys or a learnt knob)", false)
 		return
