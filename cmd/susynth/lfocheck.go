@@ -104,7 +104,7 @@ func (c *lfoChecker) names(code string) []lang.Mistake {
 		if u.fx {
 			then = "; the sound goes by without it"
 		}
-		out = append(out, lang.Mistake{Line: u.line, Text: u.what + ": " + u.name + ": " + why + then})
+		out = append(out, lang.Mistake{Line: u.line, Text: u.what + ": " + u.name + ": " + inWords(why) + then})
 	}
 	return out
 }

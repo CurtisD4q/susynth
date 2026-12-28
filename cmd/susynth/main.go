@@ -1253,7 +1253,7 @@ func openPlugins(w io.Writer, e *engine.Engine, setFile string, wanted bool, sou
 		}
 	}
 	saved, _ = sound.Saved(saved) // Check has told of any that were not read
-	done, err := export.Plugins(e, saved, func(text string) { fmt.Fprintln(w, "susynth:", text) })
+	done, err := export.Plugins(e, saved, inWords, func(text string) { fmt.Fprintln(w, "susynth:", text) })
 	if err != nil {
 		fmt.Fprintln(w, inWords("susynth: plug-ins cannot run here, so {Lang}'s own sound plays:"), err)
 	}
