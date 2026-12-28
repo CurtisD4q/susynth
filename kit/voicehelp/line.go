@@ -439,9 +439,10 @@ func (p *Player) Rings(slot int, frame int64) bool {
 	return p.open && slot >= 0 && slot < Slots && p.ready() >= 0 && p.mem.untilOf(slot) > frame
 }
 
-// Progress says how often the helper has made more, and whether it is to make
-// more now: one that is, and does not, hangs.
-func (p *Player) Progress() (count uint32, wants bool) {
+// Progress says how far the helper has made this era's sound (-1: none of it),
+// and whether it is to make more now: one that is, and gets no further, hangs. What
+// it marks as another era's sound is none.
+func (p *Player) Progress() (made int64, wants bool) {
 	p.use.RLock()
 	defer p.use.RUnlock()
 	if !p.open || p.stopped.Load() {
@@ -452,7 +453,7 @@ func (p *Player) Progress() (count uint32, wants bool) {
 	if read.Era() == p.era.Load()&eraMask {
 		to = min(p.upTo.Load(), read.Frame()+AheadOf(p.rate))
 	}
-	return atomic.LoadUint32(p.mem.tick), have < 0 || have < to
+	return have, have < 0 || have < to
 }
 
 // Made is how far the player's sound has been made.

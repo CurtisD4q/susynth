@@ -323,7 +323,6 @@ func TestAVoiceThatHangs(t *testing.T) {
 	p := open(t, l)
 	p.Give([]Note{note(0, 0.05, 1, 0.5, "hangs")}, 1)
 	into := [][]float32{make([]float32, 960)}
-	var count uint32
 	for i := range 20 {
 		began := time.Now()
 		p.Render(int64(480*i), 480, []int{0}, into, 0)

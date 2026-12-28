@@ -20,7 +20,7 @@ import (
 
 const rate = 48000
 
-var helper string
+var helper, liar string
 
 func TestMain(m *testing.M) {
 	if !beside.CanShare() {
@@ -33,6 +33,12 @@ func TestMain(m *testing.M) {
 	helper = filepath.Join(dir, "helper")
 	if b, err := exec.Command("go", "build", "-o", helper, "./testdata/helper").CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "building the helper: %v\n%s", err, b)
+		os.RemoveAll(dir)
+		os.Exit(1)
+	}
+	liar = filepath.Join(dir, "liar")
+	if b, err := exec.Command("go", "build", "-o", liar, "./testdata/liar").CombinedOutput(); err != nil {
+		fmt.Fprintf(os.Stderr, "building the other helper: %v\n%s", err, b)
 		os.RemoveAll(dir)
 		os.Exit(1)
 	}
@@ -326,4 +332,71 @@ func BenchmarkABlockOfEightParts(b *testing.B) {
 		n++
 	}
 	b.ReportMetric(float64(spent.Nanoseconds())/float64(n/2), "ns/block")
+}
+
+// A helper that marks its sound as another era's, however busily, is one that makes
+// none: it is ended, and that is said. It cannot cut the memory short under
+// susynth, which would end as it reads it.
+func TestAHelperThatMarksAnotherEra(t *testing.T) {
+	l := &logs{}
+	h := New(Config{Name: "the test module's voices", Program: func() (string, error) { return liar, nil }, Log: l.log, Hangs: 200 * time.Millisecond})
+	t.Cleanup(h.Close)
+	s := open(t, h)
+	s.Give([]lang.Event{note("a", "bell", 0, 5)}, 60)
+	peaks, missed, _ := hear(s, 0, 150, "a")
+	if missed == 0 || slices.Max(peaks) > 0 {
+		t.Errorf("%d blocks were missed, and the loudest is %v", missed, slices.Max(peaks))
+	}
+	if said := l.String(); !strings.Contains(said, "they made no sound in 200ms") || strings.Contains(said, "cut short") {
+		t.Errorf("said:\n%s", said)
+	}
+}
+
+// Many notes given at once hold up nobody who renders meanwhile: they are written
+// out for the helper with nothing held that a block needs.
+func TestManyNotesDoNotHoldUpABlock(t *testing.T) {
+	h, _ := host(t)
+	s := open(t, h).(*source)
+	notes := make([]lang.Event, 4000)
+	for i := range notes {
+		notes[i] = note(fmt.Sprint("p", i%20), "bell", 10+float64(i)/100, 0.1)
+		for o := range 20 {
+			notes[i].Options = append(notes[i].Options, lang.Option{Name: fmt.Sprint("option", o), Value: float64(o) / 3})
+		}
+	}
+	s.Give(notes[:1], 1)
+	// whoever gives, or says what went wrong, holds these; a block is made all the same
+	s.turn.Lock()
+	s.mu.Lock()
+	done := make(chan bool)
+	go func() {
+		hear(s, 0, 3, "p1")
+		s.Rings("p1")
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a block waits for one who gives")
+	}
+	s.mu.Unlock()
+	s.turn.Unlock()
+	given := make(chan bool)
+	go func() {
+		for range 5 {
+			s.Give(notes, 60)
+		}
+		close(given)
+	}()
+	for on := true; on; { // and with -race: what the two share is seen whole
+		select {
+		case <-given:
+			on = false
+		default:
+			hear(s, 1440, 1, "p1")
+		}
+	}
+	if !s.Rings("p19") || s.Rings("p20") {
+		t.Error("the parts that have notes are not those that ring")
+	}
 }
