@@ -329,6 +329,52 @@ func BenchmarkABlockOfEightParts(b *testing.B) {
 	b.ReportMetric(float64(spent.Nanoseconds())/float64(n/2), "ns/block")
 }
 
+// The effects that the code has open are open in a helper that is started again,
+// as they were changed since; and what an effect rings on for is heard of a part
+// that is over.
+func TestTheEffectsOfTheCode(t *testing.T) {
+	h, l := host(t)
+	s := open(t, h)
+	in := func(ev lang.Event, id int64) lang.Event { ev.Into = id; return ev }
+	fx := func(id, in int64, name string, at float64, options ...lang.Option) lang.Event {
+		return lang.Event{At: at, Kind: lang.EventEffect, Part: "a", Voice: name, ID: id, Into: in, Options: options, Line: 2}
+	}
+	change := func(id int64, at float64, by float64) lang.Event {
+		return lang.Event{At: at, Kind: lang.EventChange, ID: id, Options: []lang.Option{{Name: "by", Value: by}}}
+	}
+	s.Give([]lang.Event{
+		fx(1, 0, "times", 0, lang.Option{Name: "by", Value: 0.5}),
+		fx(2, 1, "times", 0),
+		fx(3, 0, "times", 0, lang.Option{Name: "by", Value: 0}),
+		in(note("a", "steady", 0, 9), 2),
+		{At: 0.1, Kind: lang.EventEffectEnd, ID: 3},
+		change(2, 0.2, 0.5),
+		note("b", "dies", 0.5, 1),
+		in(note("a", "steady", 1.5, 9), 2),
+		change(1, 2, 1),
+	}, 5)
+	time.Sleep(300 * time.Millisecond)
+	peaks, _, _ := hear(s, 0, 250, "a")
+	for block, want := range map[int]float32{10: 0.25, 30: 0.125, 100: 0, 170: 0.125, 230: 0.25} {
+		if peaks[block] != want {
+			t.Errorf("after %d blocks it is at %v, want %v", block, peaks[block], want)
+		}
+	}
+	if got := l.String(); !strings.Contains(got, "started again") {
+		t.Errorf("said %q", got)
+	}
+	if said := s.Said(); len(said) != 0 {
+		t.Errorf("said %+v", said)
+	}
+	s.Restart()
+	s.Give([]lang.Event{fx(4, 0, "echo", 0), in(note("c", "bell", 0.1, 0.05), 4), {At: 0.2, Kind: lang.EventEffectEnd, ID: 4}}, 3)
+	time.Sleep(300 * time.Millisecond)
+	peaks, _, _ = hear(s, 0, 60, "c")
+	if peaks[12] < 0.1 || peaks[25] != 0 || peaks[37] < 0.05 || !s.Rings("c") {
+		t.Errorf("an echo is at %v, %v, %v, and rings: %v", peaks[12], peaks[25], peaks[37], s.Rings("c"))
+	}
+}
+
 // A held note keeps its part's place in the memory, however fast its sound is
 // read: a file has the same sound each time it is made, and no part has another's.
 func TestAFileIsTheSameEachTime(t *testing.T) {

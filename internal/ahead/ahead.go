@@ -138,7 +138,7 @@ func (e *engine) Start(o lang.Options) (lang.Player, error) {
 	if o.SampleRate <= 0 {
 		return nil, errors.New("ahead: no sample rate")
 	}
-	p := &Player{e: e, open: e.open, o: e.o, rate: float64(o.SampleRate), wake: make(chan struct{}, 1), done: make(chan struct{})}
+	p := &Player{e: e, open: e.open, o: e.o, rate: float64(o.SampleRate), wake: make(chan struct{}, 1), done: make(chan struct{}), effects: map[int64]string{}}
 	p.came = sync.NewCond(&p.mu)
 	if err := p.reopen(); err != nil {
 		return nil, err
@@ -233,11 +233,14 @@ type Player struct {
 	stopped  bool
 
 	// mu's too, for the source of sound
-	mine    map[string]bool // the program's own samples, as the set was last told
-	leaving []string        // parts the set had, which still sound
-	base    int64           // the frame the source's clock began at
-	era     int             // how many times it has begun again
-	quiet   int             // the blocks without the voices' sound that have been said
+	mine    map[string]bool  // the program's own samples, as the set was last told
+	leaving []string         // parts the set had, which still sound
+	base    int64            // the frame the source's clock began at
+	era     int              // how many times it has begun again
+	quiet   int              // the blocks without the voices' sound that have been said
+	copies  int64            // how many copies of the language there have been (numbered)
+	effects map[int64]string // the effects that are open, and the part each is of
+	dried   map[int]bool     // the lines whose notes were said to go by one
 }
 
 // reopen starts the language afresh. call is held, or nothing else runs yet.
@@ -256,6 +259,7 @@ func (p *Player) put(np lang.NotePlayer, c io.Closer) {
 	if p.close != nil {
 		p.close.Close()
 	}
+	p.endAll()
 	p.np, p.close = np, c
 	p.mu.Lock()
 	p.holding = false
@@ -411,6 +415,10 @@ func (p *Player) Update(code string) error {
 	return nil
 }
 
+// past is how much further than a block's end is asked for, in seconds: what makes
+// the sound of effects makes it in steps, of which one may begin before that end.
+const past = 0.01
+
 // saidKept is how much of what a language said is kept for one who has not
 // asked: the trial engine is never asked, and must not gather it for ever.
 const saidKept = 256
@@ -441,7 +449,7 @@ func (p *Player) took(code string, set int) {
 		}
 		p.code, p.parts, p.hung, p.stopped, p.counts.Stopped = code, parts, 0, false, false
 		p.sets++
-		p.codeSet, p.slowSaid = set, false
+		p.codeSet, p.slowSaid, p.dried = set, false, nil
 	}
 	if code == "" { // nothing plays now
 		p.forget(take)
@@ -572,7 +580,7 @@ func (p *Player) ask() {
 // to ask for at once.
 func (p *Player) askOnce() (more bool) {
 	p.mu.Lock()
-	want := max(p.now()+p.o.Ahead, p.need) // a block longer than Ahead is asked for whole
+	want := max(p.now()+p.o.Ahead, p.need+past) // a block longer than Ahead is asked for whole
 	idle := p.next == nil && (p.closed || p.stopped || p.code == "" || p.upTo >= want || len(p.queue) >= Kept)
 	p.mu.Unlock()
 	if idle {
@@ -583,7 +591,7 @@ func (p *Player) askOnce() (more bool) {
 	p.fresh()
 	p.runNext()
 	p.mu.Lock()
-	want = max(p.now()+p.o.Ahead, p.need)
+	want = max(p.now()+p.o.Ahead, p.need+past)
 	idle = p.closed || p.stopped || p.code == "" || p.upTo >= want || len(p.queue) >= Kept
 	room, era := Kept-len(p.queue), p.era
 	p.mu.Unlock()
@@ -608,11 +616,16 @@ func (p *Player) askOnce() (more bool) {
 		p.hung = 0
 	}
 	var sounded []lang.Event
-	for i, ev := range given.Events {
-		if len(p.queue) >= Kept {
-			p.counts.LeftOut += len(given.Events) - i
-			break
+	for _, ev := range given.Events {
+		if ev = p.numbered(ev); beyond(ev) { // never one too many: a note would play into nothing
+			sounded = append(sounded, ev)
+			continue
 		}
+		if len(p.queue) >= Kept {
+			p.counts.LeftOut++
+			continue
+		}
+		p.dry(ev)
 		d := due{Event: ev, sounded: p.sounds(ev)}
 		if p.queue = append(p.queue, d); d.sounded {
 			sounded = append(sounded, ev)
