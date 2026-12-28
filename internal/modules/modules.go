@@ -106,6 +106,9 @@ type Manifest struct {
 	License    string   `json:"license,omitempty"`    // MIT
 	Source     string   `json:"source,omitempty"`     // where it comes from
 	Extensions []string `json:"extensions,omitempty"` // a language's file endings: .glicol
+	// Voices is that the helper of a module of KindBoth sounds the notes of its
+	// language too, when it is started for that (kit/voicehelp).
+	Voices bool `json:"voices,omitempty"`
 	// Files are the module's files, by what each is for: a language's
 	// "reader" reads and edits a set, its "engine" plays one.
 	Files map[string]File `json:"files"`
@@ -154,6 +157,8 @@ func (m Manifest) check() error {
 		return fmt.Errorf("it is a %q, and this susynth knows a language, effects, and both", m.Kind)
 	case m.Kind == KindBoth && m.Susynth < 2:
 		return errors.New(`one that is both a language and effects is of form 2 ("susynth": 2)`)
+	case m.Voices && m.Kind != KindBoth:
+		return errors.New("only one that is both a language and effects has voices, in its helper program")
 	case !goodVersion.MatchString(m.Version):
 		return errors.New("it has no version (such as 1.0.0)")
 	case len(m.About) > 200 || len(m.License) > 80 || len(m.Source) > 200 || strings.ContainsAny(m.About+m.License+m.Source, "\n\r\x1b"):

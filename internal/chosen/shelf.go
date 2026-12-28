@@ -21,6 +21,8 @@ import (
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/voicehost"
 	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
@@ -42,11 +44,12 @@ type Language struct {
 	once   sync.Once
 	reader lang.Reader
 	run    runner.Runner
-	loaded atomic.Bool    // load is done, well or not
-	asked  atomic.Bool    // it was loaded, and can be asked
-	why    error          // why it cannot be asked anything
-	cannot error          // why it can be read and not played
-	host   *langhost.Host // its module's helper, where that is the language
+	loaded atomic.Bool     // load is done, well or not
+	asked  atomic.Bool     // it was loaded, and can be asked
+	why    error           // why it cannot be asked anything
+	cannot error           // why it can be read and not played
+	host   *langhost.Host  // its module's helper, where that is the language
+	voices *voicehost.Host // and where it sounds the language's notes
 }
 
 var (
@@ -230,7 +233,8 @@ const answers = 2 * time.Second
 
 // beside has the language be the one m runs in its helper: one copy of it reads
 // for the editor, and one more is opened for each set that plays. Its notes are
-// played by the program's own voices.
+// played by the module's voices, where it says it has them, and the program's
+// where it does not.
 func (l *Language) beside(m modules.Module) error {
 	h := langhost.Of(m, note)
 	r, err := modhost.OpenBeside(m, h, modhost.Options{CacheDir: paths.CacheDir(), Start: Start})
@@ -244,6 +248,11 @@ func (l *Language) beside(m modules.Module) error {
 		l.cannot = fmt.Errorf("%w: its sets can be read, and not played", err)
 		return nil
 	}
+	o := ahead.Options{Limit: answers, Samples: synth.SampleNames}
+	if m.Voices { // in one more helper, which is started when a set first plays
+		l.voices = voicehost.Of(m, note)
+		o.Sound = l.voices.Open
+	}
 	l.run = ahead.Runner(l.reader, func() (lang.NotePlayer, io.Closer, error) {
 		r, err := modhost.OpenBeside(m, h, modhost.Options{CacheDir: paths.CacheDir(), Start: Start, Answer: answers, Once: true})
 		if err != nil {
@@ -255,7 +264,7 @@ func (l *Language) beside(m modules.Module) error {
 			return nil, nil, err
 		}
 		return np, r, nil
-	}, ahead.Options{Limit: answers})
+	}, o)
 	return nil
 }
 
@@ -278,6 +287,9 @@ func Compile(m modules.Module) error {
 	}
 	if l.host != nil {
 		defer l.host.Close()
+	}
+	if l.voices != nil {
+		defer l.voices.Close()
 	}
 	run, err := l.Runner()
 	if err != nil {

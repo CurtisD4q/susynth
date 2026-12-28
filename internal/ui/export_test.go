@@ -167,15 +167,59 @@ func TestASetWithoutASampleIsExported(t *testing.T) {
 	}
 }
 
+// A set that names no tempo is exported at the one it is heard at, its sound and
+// its notes: where a section with a tempo of its own plays, at the one it goes back to.
+func TestAnExportIsAtTheTempoThatIsHeard(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts Glicol")
+	}
+	a := stateApp(t)
+	t.Setenv("SUSYNTH_CACHE", engineCache)
+	a.seq = live.New(a.eng, engineCache)
+	defer a.seq.Close()
+	<-a.seq.Ready()
+	a.laterMsgs = make(chan laterMsg, 8)
+	a.exportFile = filepath.Join(t.TempDir(), "take.wav")
+	const chain = "tone: seq 60 67 >> sawsynth 0.01 0.1 >> mul 0.4\n"
+	a.seq.Run("// bpm 180\n"+chain, 1)
+	for _, set := range []string{chain, "// section a 4 bars: tone\n// section b 4 bars: tone\n// a tempo 90\n" + chain} {
+		a.seq.Stop(false)
+		a.seq.Run(set, 1)
+		a.eng.Render(4800)
+		a.ed = newEditor(set)
+		a.lineSnap = a.ed.Lines()
+		if strings.Contains(set, "section") {
+			if got := a.eng.BPM(); got != 90 {
+				t.Fatalf("the section plays at %g", got)
+			}
+			if got := a.exportSeconds(); got != 20 { // 4 bars at 90, 4 at 180, and 4 seconds
+				t.Errorf("%d seconds are offered", got)
+			}
+		}
+		for what, export := range map[string]func(){"sound": func() { a.exportSound("20") }, "MIDI": func() { a.exportMIDI(20) }} {
+			export()
+			select {
+			case m := <-a.laterMsgs:
+				if m.isErr || !strings.Contains(m.text, "180 bpm") {
+					t.Errorf("%s of\n%s: %q", what, set, m.text)
+				}
+			case <-time.After(60 * time.Second):
+				t.Fatalf("%s: %q", what, lastSaid(a))
+			}
+		}
+	}
+}
+
 // A song of sections that ends is offered at its own length.
 func TestASongIsOfferedAtItsLength(t *testing.T) {
 	a := testApp()
 	for text, want := range map[string]int{
 		"a: sin 440": 30,
-		"// bpm 120\n// section a 2 bars: x\n// section b 3 bars: x\nx: sin 440": 14,
-		"// bpm 120\n// section a 2 bars: x\n// song repeat\nx: sin 440":         30,
-		"// section a 4 bars: x\nx: sin 440":                                     12,
-		"// bpm 20\n// section a 999 bars: x\nx: sin 440":                        3600,
+		"// bpm 120\n// section a 2 bars: x\n// section b 3 bars: x\nx: sin 440":                                        14,
+		"// bpm 120\n// section a 2 bars: x\n// song repeat\nx: sin 440":                                                30,
+		"// section a 4 bars: x\nx: sin 440":                                                                            12,
+		"// bpm 20\n// section a 999 bars: x\nx: sin 440":                                                               3600,
+		"##setBPM(240)#\n##return [1, 2, 3].map(i => \"// section s\" + i + \" 4 bars: x\").join(\"\\n\")#\nx: sin 440": 16,
 	} {
 		a.ed.SetText(text)
 		a.eng.SetBPM(120)
