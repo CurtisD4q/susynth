@@ -276,9 +276,26 @@ func (p *Player) Update(code string) error {
 	if p.e != nil {
 		p.e.taken(code)
 	}
+	p.warned(at, wrong)
 	p.took(code)
 	p.nudge()
 	return nil
+}
+
+// saidKept is how much of what a language said is kept for one who has not
+// asked: the trial engine is never asked, and must not gather it for ever.
+const saidKept = 256
+
+// warned keeps the warnings a language gave as it took a set, to be said
+// (Said): the set plays, and the person is told what is not right in it.
+func (p *Player) warned(at float64, wrong []lang.Mistake) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, m := range wrong {
+		if m.Warning && len(p.said) < saidKept {
+			p.said = append(p.said, lang.Event{At: at, Kind: lang.EventMistake, Line: m.Line, Text: m.Text})
+		}
+	}
 }
 
 // took has code be the set that plays.
@@ -368,6 +385,7 @@ func (p *Player) runNext() {
 		p.mu.Unlock()
 		return
 	}
+	p.warned(at, wrong)
 	p.took(*next)
 }
 
