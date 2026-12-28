@@ -6,6 +6,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"os"
 
@@ -18,9 +19,20 @@ import (
 	"github.com/CurtisD4q/susynth/kit/voicehelp"
 )
 
-type language struct{ *rounds.Player }
+// A set with the comment "# hangs" is taken, and what it plays is never given.
+type language struct {
+	*rounds.Player
+	hangs *bool
+}
 
-func (l language) Ask(_ context.Context, q []byte) ([]byte, error) {
+func (l language) Ask(ctx context.Context, q []byte) ([]byte, error) {
+	switch {
+	case bytes.Contains(q, []byte(`"ask":"run"`)):
+		*l.hangs = bytes.Contains(q, []byte("# hangs"))
+	case *l.hangs && bytes.Contains(q, []byte(`"ask":"until"`)):
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	return modwire.Reply(l.Player, q), nil
 }
 func (language) Close() {}
@@ -41,7 +53,9 @@ func (half) Process(out, in []float32) {
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == langhelp.Arg {
-		langhelp.Serve(func(context.Context, string) (langhelp.Language, error) { return language{rounds.New()}, nil }, os.Stdin, os.Stdout)
+		langhelp.Serve(func(context.Context, string) (langhelp.Language, error) {
+			return language{rounds.New(), new(bool)}, nil
+		}, os.Stdin, os.Stdout)
 		return
 	}
 	if len(os.Args) > 1 && os.Args[1] == voicehelp.Arg {

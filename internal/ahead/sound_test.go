@@ -221,3 +221,59 @@ func TestWithoutItsSourceASetIsSilentAndSaidToBe(t *testing.T) {
 		}
 	}
 }
+
+// The effects that the code opens, and the changes, go to the source with the
+// notes. Their numbers are its alone:
+// those of a set in another copy of the language are others, and what the copy
+// before had open is ended. A sample of the person's own goes by its effect, and
+// that is said.
+func TestTheEffectsOfTheCodeGoToTheSource(t *testing.T) {
+	src := &aheadtest.Steps{Voices: []string{"bell"}, Samples: []string{"thud"}}
+	p := player(t, ahead.Options{Wait: 5 * time.Second, Sound: src.Open, Samples: func() []string { return []string{"mine"} }})
+	const code = "tempo 120\n\nlead:\n  through echo time 0.5\n  play 60\n  rest 0.5\n  turn level 0.25\n  turn it all time 1\n  hit mine\n  rest 0.5\n"
+	p.OfSet(1)
+	if err := p.Update(code); err != nil {
+		t.Fatal(err)
+	}
+	rendered(t, p, 100)
+	p.OfSet(2)
+	if err := p.Update(code + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	rendered(t, p, 100)
+	open, had := map[int64]bool{}, map[int64]bool{}
+	effects, turns := 0, 0
+	for _, ev := range src.Other() {
+		switch ev.Kind {
+		case lang.EventEffect:
+			if effects++; had[ev.ID] || ev.Voice != "echo" || len(ev.Options) != 1 {
+				t.Errorf("an effect: %+v", ev)
+			}
+			open[ev.ID], had[ev.ID] = true, true
+		case lang.EventEffectEnd:
+			if !open[ev.ID] {
+				t.Errorf("it ends what is not open: %+v", ev)
+			}
+			delete(open, ev.ID)
+		case lang.EventChange:
+			turns++
+		default:
+			t.Errorf("%+v", ev)
+		}
+	}
+	if effects < 4 || turns < 7 || len(open) != 1 {
+		t.Errorf("%d effects opened, %d changes, and %d are open at the end", effects, turns, len(open))
+	}
+	dry := 0
+	for _, ev := range p.Said() {
+		if ev.Line == 9 && ev.Text == "mine is a sample of your own, and plays without the effect it is in" {
+			dry++
+		}
+	}
+	if dry != 2 { // once for each set
+		t.Errorf("it is said %d times", dry)
+	}
+	if c := p.Counts(); c != (ahead.Counts{}) {
+		t.Errorf("%+v", c)
+	}
+}

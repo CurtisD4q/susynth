@@ -110,18 +110,40 @@ func (n *notes) event(e lang.Event) (lang.Event, bool) {
 			out.From, out.To = e.From, e.To
 		}
 	}
+	numbered := func(n int64) bool { return n >= 0 && n < 1<<40 }
+	options := func() {
+		for _, o := range e.Options[:min(len(e.Options), maxOptions)] {
+			if o.Name != "" && name(o.Name) {
+				out.Options = append(out.Options, o)
+			}
+		}
+	}
+	if !numbered(e.ID) || !numbered(e.Into) {
+		return out, false
+	}
 	switch e.Kind {
 	case lang.EventNote:
 		if !name(e.Voice) || !name(e.Drum) || !within(e.Pitch, -maxPitch, maxPitch) || !within(e.Level, 0, 1) || !within(e.Length, 0, maxLength) {
 			return out, false
 		}
 		out.Voice, out.Drum, out.Pitch, out.Level, out.Length = e.Voice, e.Drum, e.Pitch, e.Level, e.Length
-		for _, o := range e.Options[:min(len(e.Options), maxOptions)] {
-			if o.Name != "" && name(o.Name) {
-				out.Options = append(out.Options, o)
-			}
-		}
+		options()
+		out.ID, out.Into = e.ID, e.Into
 		return out, true
+	case lang.EventEffect:
+		if e.ID == 0 || e.Voice == "" || !name(e.Voice) {
+			return out, false
+		}
+		options()
+		out.Voice, out.ID, out.Into = e.Voice, e.ID, e.Into
+		return out, true
+	case lang.EventEffectEnd:
+		out.ID = e.ID
+		return out, e.ID != 0
+	case lang.EventChange:
+		options()
+		out.ID = e.ID
+		return out, e.ID != 0 && len(out.Options) > 0
 	case lang.EventTempo:
 		out.Tempo = e.Tempo
 		return out, within(e.Tempo, n.r.desc.MinTempo, n.r.desc.MaxTempo)

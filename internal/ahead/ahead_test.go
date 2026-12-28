@@ -455,3 +455,55 @@ func TestOneNoteWasLeftOut(t *testing.T) {
 		t.Error(one, two)
 	}
 }
+
+// A language that ends as it is asked, and is started again: what it had given for
+// the moments to come is played, and the new start begins after it, so that no
+// note is there twice and none is missing between.
+func TestANewStartBeginsAfterWhatWasGiven(t *testing.T) {
+	var opened atomic.Int32
+	open := func() (lang.NotePlayer, io.Closer, error) {
+		first := opened.Add(1) == 1
+		s := &stub{}
+		n := 0
+		s.until = func(to float64, _ int) (g lang.Given, err error) {
+			if first && to > 0.5 {
+				return g, errors.New("it ended")
+			}
+			from := s.runs[len(s.runs)-1].At
+			for ; from+float64(n)/100 < to-1e-9; n++ { // a note each hundredth of a second
+				g.Events = append(g.Events, lang.Event{At: from + float64(n)/100, Kind: lang.EventNote, Part: "a", Pitch: 60})
+			}
+			g.UpTo = to
+			return g, nil
+		}
+		return s, nil, nil
+	}
+	p := start(t, open, Options{})
+	p.Update("anything")
+	var at []int
+	for clock := 0; clock < rate; clock += 480 {
+		for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) { // as it is heard
+			p.mu.Lock()
+			given := p.upTo >= p.now()+0.24
+			p.mu.Unlock()
+			if given {
+				break
+			}
+		}
+		blk, _ := p.Render(480)
+		for _, n := range blk.Notes {
+			at = append(at, clock+n.Frame)
+		}
+	}
+	if c := p.Counts(); c.Hung != 1 || opened.Load() != 2 {
+		t.Fatalf("%+v, opened %d times", c, opened.Load())
+	}
+	for i, f := range at {
+		if i > 0 && (f-at[i-1] < 470 || f-at[i-1] > 490) {
+			t.Errorf("a note at frame %d, and the one before it at %d", f, at[i-1])
+		}
+	}
+	if len(at) != 100 {
+		t.Errorf("%d notes in a second, want 100", len(at))
+	}
+}

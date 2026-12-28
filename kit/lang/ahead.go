@@ -56,7 +56,9 @@ type Run struct {
 	At float64 `json:"at,omitempty"`
 	// Afresh forgets what played: every part starts at At, as in a language
 	// just opened. Otherwise the code changes what plays, and a part that
-	// is in both goes on as its language has it go on.
+	// is in both goes on as its language has it go on. The numbers of notes
+	// and effects (Event.ID) then begin again too, and what was open is over,
+	// and is not said to end.
 	Afresh bool `json:"afresh,omitempty"`
 	// Tempo is the program's, for a set that says none, in beats a minute.
 	Tempo float64 `json:"tempo,omitempty"`
@@ -86,7 +88,19 @@ const (
 	EventTempo   = "tempo"   // the tempo to count bars in, from here on
 	EventSaid    = "said"    // the code said something (Text)
 	EventMistake = "mistake" // something went wrong as it played (Text), and what of the set could go on did
+
+	// What the code does with its sound beyond the notes. They are for what
+	// sounds the notes: a language whose notes a program's own voices play
+	// may give them, and they are not heard then.
+	EventEffect    = "effect"     // an effect opens (Voice is its name): notes play into it by its ID
+	EventEffectEnd = "effect-end" // no more plays into the effect ID. It rings on
+	EventChange    = "change"     // Options of the note or the effect ID change, from now on
 )
+
+// Slide ends the name of an option that says over how many seconds the option
+// before it goes to where a change has it: cutoff 80 with cutoff_slide 2. One that
+// a note, an effect or a change gives holds for the changes after it too.
+const Slide = "_slide"
 
 // Event is one thing a language has happen.
 type Event struct {
@@ -112,6 +126,14 @@ type Event struct {
 	Level   float64  `json:"level,omitempty"`
 	Length  float64  `json:"length,omitempty"`
 	Options []Option `json:"options,omitempty"`
+
+	// ID is the number of a note that may be changed, or of an effect: above 0,
+	// below 1<<40, and one that nothing else the player gives has. Of an
+	// effect's end and a change it is whose. Into is the ID of the effect that a
+	// note, or another effect, plays into (0: none), which opened before it in
+	// the order given.
+	ID   int64 `json:"id,omitempty"`
+	Into int64 `json:"into,omitempty"`
 
 	Tempo float64 `json:"tempo,omitempty"` // a tempo's, in beats a minute
 	Text  string  `json:"text,omitempty"`  // what was said, or went wrong

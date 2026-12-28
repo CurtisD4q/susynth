@@ -110,6 +110,10 @@ func everySound() []find.Sound {
 			out = append(out, find.Sound{Name: w.Name, Plan: w.Name, Set: strings.TrimSpace(inWords("{//} NAME plays ") + w.Means), About: w.Like})
 		}
 	}
+	drums, _ := ownDrums()
+	for _, d := range drums {
+		out = append(out, find.Sound{Name: d.Name, Plan: d.Name, Set: d.Desc, About: "a drum of " + language.Describe().Titled() + "'s own"})
+	}
 	for _, i := range instruments.Catalogue {
 		if _, ok := i.Path(); ok {
 			out = append(out, find.Sound{Name: i.Name, Plan: "instrument " + i.Name, Set: inWords("{//} NAME plays sfz ") + i.Name, About: i.About})

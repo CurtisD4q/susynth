@@ -72,6 +72,10 @@ func (bad) FirstSet() string                      { return "" }
 
 func (bad) FXNames() []string { return []string{"echo", "", "two words", "echo", "bell\x07", "wide"} }
 
+func (bad) PlanDrums() ([]lang.Entry, string) {
+	return []lang.Entry{{Name: "kick", Desc: "a\x07 kick", Example: "k: x"}, {Name: ""}, {Name: "a\nword"}}, "at\x1b[31m home\nhere"
+}
+
 func (bad) Site() string { return "a\x1b[31m.site\nhere" }
 func (bad) ForSite(code string) (string, []lang.Mistake) {
 	return code, []lang.Mistake{{Line: 1, Text: "kept"}, {Line: 40, Text: "beyond"}}
