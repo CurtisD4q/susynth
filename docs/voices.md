@@ -101,7 +101,17 @@ is kept, and its last line shown where the helper does not start.
 | `voice`, `drum`, `pitch`, `level`, `length`, `options` | as the language gave them (`lang.Event`). One that is missing was not said, and the voice then has its own; `level` is above 0 and up to 1, `pitch` a MIDI note that need not be whole, `length` in seconds |
 | `part`, `line`, `from`, `to` | which part, and where in the set. For `wrong` |
 
-A field that the helper does not know, it leaves alone. **None of this is a set's text**: it is names
+**An event crosses as it is, and there is more to come.** Each entry of `notes` is one `lang.Event` of the
+language's with its `slot`, whole and in the order the language gave them. Today only those whose `kind` is
+`note` are sent. A later susynth will send other kinds (an effect that opens or ends, a change to what
+sounds) and other fields (a note's own number, the effect it plays into). So:
+
+- **A kind that the helper does not know, it passes over,** and plays the rest. It does not refuse the line, say
+  `wrong`, or count it in `late`. Look at `kind` before anything else of an entry.
+- **A field that it does not know, it leaves alone,** in an entry, beside `up_to`, and beside `at`.
+- Neither makes a new version of the protocol: the first line stays `hello susynth-voices 1`. A new *line* would.
+
+**None of this is a set's text**: it is names
 and numbers.
 
 ## The memory

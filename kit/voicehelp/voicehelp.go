@@ -105,8 +105,12 @@ type Given struct {
 	Notes []Note  `json:"notes,omitempty"`
 }
 
-// Note is a note, and the slot its part's sound goes in. Its Kind is
-// lang.EventNote. A field of an Event that a helper does not know, it leaves.
+// Note is something a language has happen, as the language gave it, and the slot
+// its part's sound goes in. The event crosses as it is: whatever an Event comes
+// to have, a helper is given. Of the kinds there are now lang.EventNote is the
+// one that is sent. A helper passes over a kind it does not know, and a field it
+// does not know, and plays the rest: neither is a mistake, nor counted as late.
+// So new ones need no new Version.
 type Note struct {
 	Slot int `json:"slot"`
 	lang.Event

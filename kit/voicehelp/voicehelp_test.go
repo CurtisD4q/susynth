@@ -290,6 +290,30 @@ func TestNotesThatGoWrong(t *testing.T) {
 	}
 }
 
+// What a later susynth sends is no mistake: an event of a kind that is not known
+// is passed over, however late, and a field that is not known is left alone. The
+// notes beside them play on their frames, and nothing is said.
+func TestWhatIsToComeIsPassedOver(t *testing.T) {
+	l, _ := talk(t, &steps{})
+	p := open(t, l)
+	p.Restart(9600) // so that a time can be past
+	p.l.send("notes", p.id, `{"up_to":1,"more":{"a":[1]},"notes":[`+
+		`{"slot":0,"at":0.2,"kind":"effect","id":7,"into":0,"voice":"reverb","options":[{"name":"mix","value":0.4}],"part":"a","line":2},`+
+		`{"slot":0,"at":0.25,"kind":"note","id":8,"into":7,"voice":"step","level":0.5,"length":0.01,"shape":"round"},`+
+		`{"slot":0,"at":0,"kind":"change","id":8,"options":[{"name":"amp","value":0},{"name":"amp_slide","value":2}]},`+
+		`{"slot":0,"at":0.3,"kind":"effect-end","id":7}]}`)
+	at, to := edges(heard(t, p, 9600, 24000, 480, 0)[0])
+	if !slices.Equal(at, []int{2400, 2880}) || !slices.Equal(to, []float32{0.5, 0}) {
+		t.Errorf("the note changes at %v to %v", at, to)
+	}
+	if err := l.Err(); err != nil {
+		t.Errorf("the helper was ended: %v", err)
+	}
+	if wrong, late := p.Said(); len(wrong) != 0 || late != 0 {
+		t.Errorf("said %v, %d late", wrong, late)
+	}
+}
+
 // A voice that hangs holds nothing up at susynth's end, which can tell. When the
 // helper is ended whoever waits stops waiting.
 func TestAVoiceThatHangs(t *testing.T) {
