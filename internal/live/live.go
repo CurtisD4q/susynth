@@ -1468,6 +1468,24 @@ func RenderIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, second
 	return renderNotes(NewIn(l, eng, cacheDir), code, seconds, write, nil)
 }
 
+// RenderAt is RenderIn at the tempo bpm, where the set names none.
+func RenderAt(l runner.Runner, eng *engine.Engine, cacheDir string, bpm float64, code string, seconds float64, write func([]float32) error) ([]Note, error) {
+	s := NewIn(l, eng, cacheDir)
+	eng.SetBPM(bpm)
+	return renderNotes(s, code, seconds, write, nil)
+}
+
+// Base is the tempo a set is played at that names none: the one there is, or
+// where a section that has a tempo of its own plays, the one it goes back to.
+func (s *Seq) Base() float64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if st := s.song; st != nil && st.own && st.base > 0 {
+		return st.base
+	}
+	return s.Eng.BPM()
+}
+
 // Collect renders code offline for seconds, with no sound kept, and
 // returns every note its chains played, in the order they started, and the
 // heard chains in the order the code has them. In a song, a chain's notes
@@ -1479,9 +1497,15 @@ func Collect(eng *engine.Engine, cacheDir, code string, seconds float64) ([]engi
 
 // CollectIn is Collect for a set in the language l.
 func CollectIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, seconds float64) ([]engine.Played, []string, []Note, error) {
+	return CollectAt(l, eng, cacheDir, DefaultBPM, code, seconds)
+}
+
+// CollectAt is CollectIn at the tempo bpm, where the set names none.
+func CollectAt(l runner.Runner, eng *engine.Engine, cacheDir string, bpm float64, code string, seconds float64) ([]engine.Played, []string, []Note, error) {
 	var played []engine.Played
 	s := NewIn(l, eng, cacheDir)
-	heard := s.in().heardIn(code)
+	eng.SetBPM(bpm)
+	heard := s.in().heardIn(code, bpm)
 	notes, err := renderNotes(s, code, seconds, func([]float32) error { return nil }, func(at int64, ns []engine.ChainNote) {
 		for _, n := range ns {
 			if !heard(n.Chain, at+int64(n.Frame)) {
@@ -1495,11 +1519,11 @@ func CollectIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, secon
 
 // heardIn says whether the song of code has a chain play on a sample of
 // it, played once from the start: true for a set with no sections.
-func (l language) heardIn(code string) func(chain string, at int64) bool {
+func (l language) heardIn(code string, base float64) func(chain string, at int64) bool {
 	song := l.songIn(code)
 	bpm, ok := l.tempoOf(code)
 	if !ok {
-		bpm = DefaultBPM
+		bpm = base
 	}
 	type stretch struct {
 		end    float64
