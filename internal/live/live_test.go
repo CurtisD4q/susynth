@@ -5,10 +5,12 @@ import (
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/synth"
 )
 
 // testCache keeps the compiled engine for every test in the package.
@@ -198,8 +200,8 @@ func TestAChangeWaitsForTheBarAndStopStartsAgain(t *testing.T) {
 	}
 }
 
-func TestSonicPiSamplesPlayInGlicol(t *testing.T) {
-	out, notes, _ := render(t, `kick: seq 60 _ 60 _ >> sp \808bd >> mul 0.8`, 1.5)
+func TestASampleAModuleBringsPlays(t *testing.T) {
+	out, notes, _ := render(t, `kick: seq 60 _ 60 _ >> sp \test_kick >> mul 0.8`, 1.5)
 	for _, n := range notes {
 		if n.Kind == "err" {
 			t.Fatalf("%+v", n)
@@ -214,7 +216,7 @@ func TestSonicPiSamplesPlayInGlicol(t *testing.T) {
 
 func TestAMissingSampleIsNamedOnItsLine(t *testing.T) {
 	_, notes, _ := render(t, "a: sin 440 >> mul 0.1\nb: seq 60 >> sp \\no_such_thing", 0.1)
-	if len(notes) != 1 || notes[0].Kind != "err" || notes[0].Line != 2 || !strings.Contains(notes[0].Text, `\no_such_thing`) {
+	if len(notes) != 2 || !notes[0].Warn || notes[0].Line != 2 || !strings.Contains(notes[0].Text, `\no_such_thing`) || notes[1].Kind != "ran" {
 		t.Fatalf("%+v", notes)
 	}
 }
@@ -278,5 +280,77 @@ func TestTheLimiterHoldsAFilterThatBlowsUp(t *testing.T) {
 	}
 	if p := peak(raw); p > 3 || p < 0.5 {
 		t.Errorf("fixed, Glicol's own sound peaks at %v: want about a saw's", p)
+	}
+}
+
+// A set that names a sample there is none of plays: its other chains are
+// heard, that one is silent, no other sound plays in its place, and it is
+// said once on its line. Checking the set still finds a mistake.
+func TestASetPlaysWithoutASampleThatIsNotThere(t *testing.T) {
+	const code = "a: sin 440 >> mul 0.1\nb: seq 60 60 >> sp \\no_such_thing\nc: seq 60 >> sp \\no_such_thing"
+	s := New(engine.New(), testCache)
+	defer s.Close()
+	<-s.Ready()
+	s.Run(code, 1)
+	play(s, 1)
+	said := 0
+	for _, n := range s.Notes() {
+		if n.Kind == "err" {
+			t.Errorf("refused: %+v", n)
+		}
+		if n.Warn && n.Line == 2 && strings.Contains(n.Text, `there is no sample called \no_such_thing`) {
+			said++
+		}
+	}
+	if l := levels(s); l["a"] < 0.05 || l["b"] != 0 || l["c"] != 0 {
+		t.Errorf("levels: %v", l)
+	}
+	if said != 1 {
+		t.Errorf("said %d times", said)
+	}
+	if n := s.Check(code); len(n) != 1 || n[0].Kind != "err" || n[0].Line != 2 {
+		t.Errorf("checked: %+v", n)
+	}
+	// and one it fits to the tempo
+	_, notes, _ := render(t, "// fit \\no_such_thing 2 beats\na: sin 440 >> mul 0.1\nb: seq 60 >> sp \\no_such_thing", 0.5)
+	warned := 0
+	for _, n := range notes {
+		if n.Kind == "err" {
+			t.Errorf("fitted, refused: %+v", n)
+		}
+		if n.Warn && strings.Contains(n.Text, "no sample called") {
+			warned++
+		}
+	}
+	if warned != 1 {
+		t.Errorf("fitted, said %d times: %+v", warned, notes)
+	}
+}
+
+// A sample that was not there, and is put in the folder while the set
+// plays, is heard when the set is run again as it is: the silence the
+// engine was given for it is not kept.
+func TestASampleThatComesLaterIsHeard(t *testing.T) {
+	dir := ownFolders(t)
+	os.MkdirAll(dir, 0o755)
+	synth.LoadSamples(dir)
+	s := New(engine.New(), testCache)
+	defer s.Close()
+	<-s.Ready()
+	s.SetChangeOn(OnNow)
+	const code = "// bpm 240\nb: seq 60 60 60 60 >> sp \\late_one >> mul 0.5"
+	s.Run(code, 1)
+	play(s, 1)
+	if l := levels(s)["b"]; l != 0 {
+		t.Fatalf("a sample that is not there sounds: %v", l)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "late_one.wav"), toneWAV(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	synth.LoadSamples(dir)
+	s.Run(code, 2)
+	play(s, 1)
+	if l := levels(s)["b"]; l < 0.01 {
+		t.Errorf("the sample is there now, and the chain is at %v:\n%s", l, kinds(s.Notes()))
 	}
 }

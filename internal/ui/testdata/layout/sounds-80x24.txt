@@ -6,7 +6,7 @@
     bass-reese           A reese: a saw and a square together, wit…  ▶ preview│
     bass-sub             A deep, round sub bass: a triangle under …  ▶ preview│
     bell-glass           Slow glass bells in a long reverb.          ▶ preview│
-    drums-808            An 808 beat from Glicol's samples: kick, …  ▶ preview│
+    drums-beat           A beat of kick, snare and hats, from Glic…  ▶ preview│
     drums-hats           Off-beat hats, with a quick pair at the e…  ▶ preview│
     drums-kick           A four-to-the-floor kick, from Glicol's o…  ▶ preview│
     drums-snare          A snare on two and four.                    ▶ preview│

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/testsamples"
 )
 
 // made is a sound at 48000: a tone or hiss, over attack and decay seconds.
@@ -59,7 +60,7 @@ func TestMeasures(t *testing.T) {
 	}
 }
 
-// On Glicol's own samples, whose sounds are known.
+// On the tests' own samples, each made to be what it is called.
 func TestFinds(t *testing.T) {
 	var out []Sound
 	{
@@ -77,26 +78,26 @@ func TestFinds(t *testing.T) {
 	}
 	all := func() []Sound { return slices.Clone(out) }
 	for words, want := range map[string]string{
-		"deep sub":           "fat808sub",
-		"kick, short":        "808bd",
-		"clap":               "808clap",
-		"open bright hat":    "808oh",
-		"dark pad":           "pad",
-		"glassy bell":        "glass",
-		"short bright noise": "808ch",
+		"deep sub":           testsamples.Sub,
+		"kick, short":        testsamples.Kick,
+		"clap":               testsamples.Clap,
+		"open bright hat":    testsamples.OpenHat,
+		"dark pad":           testsamples.Pad,
+		"glassy bell":        testsamples.Bell,
+		"short bright noise": testsamples.Hat,
 	} {
 		best, unknown := For(words, all(), 5)
-		if !slices.ContainsFunc(best, func(s Sound) bool { return s.Name == want }) {
-			t.Errorf("%s: no %s in %v (%v)", words, want, best, unknown)
+		if len(best) == 0 || best[0].Name != want {
+			t.Errorf("%s: %s is not the first of %v (%v)", words, want, best, unknown)
 		}
 	}
 	if best, unknown := For("spooky and lonely", all(), 5); len(best) > 0 || !slices.Equal(unknown, []string{"spooky", "lonely"}) {
 		t.Errorf("made something up: %v %v", best, unknown)
 	}
 	for _, s := range all() {
-		if s.Name == "808ch" {
-			if near := Like(*s.Facts, s.Name, all(), 4); !slices.ContainsFunc(near, func(s Sound) bool { return s.Name == "closedhh" }) {
-				t.Errorf("like 808ch: %v", near)
+		if s.Name == testsamples.Hat {
+			if near := Like(*s.Facts, s.Name, all(), 4); len(near) == 0 || near[0].Name != testsamples.Tick {
+				t.Errorf("like the hat: %v", near)
 			}
 		}
 	}

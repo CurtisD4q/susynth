@@ -14,7 +14,6 @@ type Known struct {
 	Name       string
 	Kind       string
 	Effects    []string // the effects it brings, sorted
-	Samples    []string // the samples it brings, sorted
 	Extensions []string // the file endings of the language it brings
 	Source     string
 }
@@ -42,16 +41,6 @@ func BringsEffect(name string) (Known, bool) {
 	return Known{}, false
 }
 
-// BringsSample is the known module that brings the sample called name.
-func BringsSample(name string) (Known, bool) {
-	for _, k := range known {
-		if slices.Contains(k.Samples, name) {
-			return k, true
-		}
-	}
-	return Known{}, false
-}
-
 // EffectNames are have, the effects that are here, and those the known
 // modules bring: the names a misspelt effect may have been meant for,
 // whether or not its module has been added.
@@ -73,9 +62,6 @@ func (k Known) Brings() string {
 	var what []string
 	if len(k.Extensions) > 0 {
 		what = append(what, "the language of "+strings.Join(k.Extensions, " ")+" sets")
-	}
-	if len(k.Samples) > 0 {
-		what = append(what, fmt.Sprintf("%d samples", len(k.Samples)))
 	}
 	if len(k.Effects) > 0 {
 		what = append(what, fmt.Sprintf("%d effects", len(k.Effects)))

@@ -1,7 +1,8 @@
 // Package modtest gets the tests what susynth no longer holds: the
 // modules made beside it, each in a repository of its own. A set is
-// written with the Sonic Pi module's effects and with Glicol's samples,
-// and a test that plays one needs them.
+// written in the Glicol module's language and with the Sonic Pi module's
+// effects, and a test that plays one needs them. (Neither brings samples:
+// internal/testsamples has the tests'.)
 //
 // Where a module's files come from, in order:
 //
@@ -38,7 +39,7 @@ var (
 	}
 	Glicol = Module{
 		Repo: "https://github.com/CurtisD4q/susynth-glicol-module", Commit: "41c170e844c2360c8541e03385fed8b6c956cf61",
-		Folder: "susynth-glicol-module", Has: "samples.zip", Env: "SUSYNTH_TEST_GLICOL_SOURCE",
+		Folder: "susynth-glicol-module", Has: "glicol", Env: "SUSYNTH_TEST_GLICOL_SOURCE",
 	}
 )
 
@@ -97,15 +98,4 @@ func (m Module) Source() (string, error) {
 		return "", err
 	}
 	return dir, nil
-}
-
-// GlicolSamples is the Glicol module's archive of samples, as its file:
-// the ones glicol.org loads, which a Glicol set is written with
-// (internal/modsamples reads it).
-func GlicolSamples() ([]byte, error) {
-	dir, err := Glicol.Source()
-	if err != nil {
-		return nil, err
-	}
-	return os.ReadFile(filepath.Join(dir, "samples.zip"))
 }

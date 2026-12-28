@@ -13,7 +13,7 @@ func TestPreviewMakesTheExample(t *testing.T) {
 		t.Skip("starts Glicol")
 	}
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	code := "beat: seq 60 _ 60 _ >> sp \\808bd >> mul 0.8"
+	code := "beat: seq 60 _ 60 _ >> sp \\test_kick >> mul 0.8"
 	l, r, err := makePreview(tongue{chosen.Name, chosen.Runner()}, code)
 	if err != nil {
 		t.Fatal(err)

@@ -1,4 +1,4 @@
-// Glicol's own samples, as glicol.org names them, and the one alias (\808hh)
+// Glicol's own samples, as glicol.org names them. No module brings any, so this set is silent, and says so
 a: speed 2.0 >> seq 60 _ 60 _ >> sp \808bd >> mul 0.2
 b: speed 2.0 >> seq _ 60 _ 60 >> sp \808sd >> mul 0.2
 c: speed 4.0 >> seq 60 60 60 60 >> sp \808ch >> mul 0.1

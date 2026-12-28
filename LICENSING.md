@@ -10,7 +10,7 @@ susynth is a program that a person adds modules to. Each part has a repository, 
 | Part | What it is | Licence | Its lists |
 | --- | --- | --- | --- |
 | [susynth](https://github.com/CurtisD4q/susynth) | the program: it plays, mixes and records. It has no language, no effects and no samples in it | [Apache 2.0](https://github.com/CurtisD4q/susynth/blob/main/LICENSE) | [LICENSES.md](https://github.com/CurtisD4q/susynth/blob/main/LICENSES.md), [THIRD-PARTY.md](https://github.com/CurtisD4q/susynth/blob/main/THIRD-PARTY.md) |
-| [the Glicol module](https://github.com/CurtisD4q/susynth-glicol-module) | Glicol: the language, its engine and its samples | [MIT](https://github.com/CurtisD4q/susynth-glicol-module/blob/main/LICENSE), as Glicol is, **but not the samples** (below) | [THIRD-PARTY.md](https://github.com/CurtisD4q/susynth-glicol-module/blob/main/THIRD-PARTY.md), [LICENSE-TEXTS.txt](https://github.com/CurtisD4q/susynth-glicol-module/blob/main/LICENSE-TEXTS.txt) |
+| [the Glicol module](https://github.com/CurtisD4q/susynth-glicol-module) | Glicol: the language and its engine | [MIT](https://github.com/CurtisD4q/susynth-glicol-module/blob/main/LICENSE), as Glicol is | [THIRD-PARTY.md](https://github.com/CurtisD4q/susynth-glicol-module/blob/main/THIRD-PARTY.md), [LICENSE-TEXTS.txt](https://github.com/CurtisD4q/susynth-glicol-module/blob/main/LICENSE-TEXTS.txt) |
 | [the Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) | 40 effects, nearly all ported from Sonic Pi's: reverb, echo, distortion and the rest | [GPL 3.0](https://github.com/CurtisD4q/susynth-sonicpi-module/blob/main/LICENSE) | [THIRD-PARTY.md](https://github.com/CurtisD4q/susynth-sonicpi-module/blob/main/THIRD-PARTY.md), [LICENSE-TEXTS.txt](https://github.com/CurtisD4q/susynth-sonicpi-module/blob/main/LICENSE-TEXTS.txt) |
 
 susynth's downloads hold neither module. A person adds one, and can take it away again.
@@ -34,7 +34,7 @@ A part's licence does not cover what came from others. These keep theirs:
 | susynth's source, not its downloads | 53 sets used as tests | MIT |
 | Glicol module | the same vowel table, in `reader.wasm` | as above |
 | Glicol module | the libraries its engines are built with, in Rust, and those of its two other programs, in Go; and what Rust and Go put in themselves | mostly MIT and Apache 2.0. One, smartstring, is under MPL 2.0 |
-| Glicol module | **the 53 samples**, `samples.zip` (from version 0.5.0) | CC0 1.0, each by its maker's own statement: the module's `SAMPLES.md` has a row for each. Versions 0.4.2 and older carried Glicol's own set, from the Dirt-Samples, for which nobody has stated a licence |
+| Glicol module | **samples**: none, from version 0.6.0 | Versions 0.4.2 and older carried Glicol's own set, from the Dirt-Samples, for which nobody has stated a licence. The sounds in the module's folder `addons/` are not in its download; the page there has each one's maker and licence |
 | Sonic Pi module | the designs that the effects were ported from | by each effect: most are under the Eclipse Public License 2.0, as the vowel table is; the module's `THIRD-PARTY.md` has a row for each |
 | Sonic Pi module | the part of susynth that its program is built with (`kit/`), and Go itself; with the language, wazero too, which is the sandbox a set runs in | Apache 2.0, and BSD |
 

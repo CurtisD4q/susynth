@@ -73,7 +73,7 @@ func TestSoundsTooLongTogether(t *testing.T) {
 	was := maxTogether
 	t.Cleanup(func() { maxTogether = was })
 	maxTogether = 1000
-	_, notes, _ := render(t, "a: seq 60 >> sp \\808bd\nb: seq 60 >> sp \\808sd_0\nc: seq 60 >> sp \\guitar", 0.2)
+	_, notes, _ := render(t, "a: seq 60 >> sp \\test_kick\nb: seq 60 >> sp \\test_snare_0\nc: seq 60 >> sp \\test_string", 0.2)
 	if len(notes) != 1 || notes[0].Kind != "err" || !strings.Contains(notes[0].Text, "too long to play together") {
 		t.Errorf("said:\n%s", kinds(notes))
 	}
