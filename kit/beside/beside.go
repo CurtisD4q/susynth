@@ -40,3 +40,11 @@ func Await(done, status *uint32, seq uint32, until time.Time, gone *atomic.Bool)
 		wordWait(done, d, min(left, 20*time.Millisecond))
 	}
 }
+
+// Sleep waits while the word is still what it was, for so long at most. It may
+// wake for no reason: look at the word again. It is for two programs that hand
+// over more than a block at a time (kit/voicehelp).
+func Sleep(word *uint32, was uint32, most time.Duration) { wordWait(word, was, most) }
+
+// Wake wakes whoever sleeps on the word, which has been changed.
+func Wake(word *uint32) { wordWake(word) }

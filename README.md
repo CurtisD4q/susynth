@@ -1087,6 +1087,8 @@ or whole steps.
   changed since. `susynth render` uses the saved mix. Performing from the set list
   takes a set's track mix and plug-in sounds, and leaves the master mixer and settings as
   the performer has them. Nothing is asked when the last set is reopened at start-up.
+  A state that cannot be read (a later susynth wrote it, or it has a mistake in it) is kept
+  in `mytrack.before.state` by the first `^S`, before the new one is written.
 * **Two susynths at once.** You can have two open, in two terminals, on the same set and the
   same settings.
   * *The set:* what one saves the other takes in, or asks about if it has unsaved edits.
@@ -1099,7 +1101,9 @@ or whole steps.
     last is kept. A theme or a setting changed in one is seen in the other at its next start.
   * *Recordings* begun in the same second are two files: the second's name ends in `-2`.
   * *OSC in* and a MIDI device named by its path can be had by one at a time. The other says
-    so in its log (`Alt+l`) and goes on without; your setting stays on.
+    so in its log (`Alt+l`) and goes on without; your setting stays on. So it does where a
+    MIDI device is unplugged, or the host of OSC out is not found, when susynth starts: it is
+    used again at the next start that finds it.
 * **Export the sound.** `Alt+X` writes the song's sound to a file, from its first bar, for
   as many seconds as you say (a song of sections that ends is offered at its own length).
   The file's name says the format:
@@ -2525,7 +2529,8 @@ effects. A helper is a program like any other: it is **not** shut in and runs wi
 rights, so add only one you trust. `add` tells you when a module holds one, and
 `modules check NAME` lists its effects. Linux only for now. A module can be both a language and
 effects (`"kind": "both"`), in one helper program: its language then runs beside susynth too, and
-shutting its sets in is the helper's to do.
+shutting its sets in is the helper's to do. It can bring the voices that sound the language's
+notes as well (`"voices": true`, [docs/voices.md](docs/voices.md)).
 
 A module can also bring **samples**: one file among its files, listed as `"samples"`, a
 zip archive of FLAC files each named for its sample (`kick.flac`). They are read when a set
@@ -2771,6 +2776,11 @@ keys along the bottom. Every key, for every page, pane and pop-up, is on the Hel
 | Settings, set list, learnt MIDI knobs | `~/.config/susynth/` (macOS: `~/Library/Application Support/susynth/`) | `SUSYNTH_CONFIG` |
 | Glicol's engine, compiled | `~/.cache/susynth/` (macOS: `~/Library/Caches/susynth/`) | `SUSYNTH_CACHE` |
 | A song's state: its mix, plug-in sounds, settings, view and undo history | beside the set: `song.glicol` has `song.state` | |
+
+The settings are in `config.json`, which can be edited by hand. Where it has a mistake, susynth
+says so with the line, and keeps the file as `config.json.1` (or the next free number) before it
+saves its own: a setting with a wrong value is at its default and the others are as you wrote
+them, and with a comma too many or too few all of them are at their defaults.
 
 Deleting the cache is safe: the engine is compiled again on the next launch. What was compiled
 for a module you have since replaced or removed is deleted by susynth itself, once no susynth

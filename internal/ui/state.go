@@ -114,7 +114,7 @@ func (a *App) saveState(setPath string) bool {
 		return false
 	}
 	a.stateTheirs = theirs
-	os.Remove(plughost.SavedPath(setPath))
+	a.oldSoundsKept = letOldSoundsGo(setPath, theirs.Unread != "")
 	a.startMix, a.songPlugs, a.songFavs = st.Mix.Tracks, st.Plugins, st.Favourites
 	a.eng.SetStartMix(a.startMix)
 	if a.plugs != nil {
@@ -122,6 +122,27 @@ func (a *App) saveState(setPath string) bool {
 	}
 	a.plugsUntouched()
 	return true
+}
+
+// letOldSoundsGo takes away the file that earlier versions kept a set's
+// plug-in sounds in, now that they are in its state. Where they are not,
+// since that file could not be read, or was not looked at (unseen), it is
+// kept under a name of its own, which is given.
+func letOldSoundsGo(setPath string, unseen bool) (kept string) {
+	old := plughost.SavedPath(setPath)
+	if _, err := os.Stat(old); err != nil {
+		return ""
+	}
+	if _, err := plughost.ReadSaved(setPath); err != nil || unseen {
+		if kept, err = songstate.KeepAside(old, ".plugins.json"); err != nil {
+			return filepath.Base(old) // where it is
+		}
+	}
+	os.Remove(old)
+	if kept == "" {
+		return ""
+	}
+	return filepath.Base(kept)
 }
 
 // andList is a, b and c.
@@ -133,9 +154,16 @@ func andList(s []string) string {
 }
 
 // theirsSaid says what became of a state another susynth had saved for the
-// set since this one opened it or last saved it; nothing when none had.
+// set since this one opened it or last saved it, and of what was there and
+// could not be read; nothing when there was neither.
 func (a *App) theirsSaid() string {
 	said, t := "", a.stateTheirs
+	if t.Unread != "" {
+		said += " · the state that could not be read is kept in " + filepath.Base(t.Unread)
+	}
+	if a.oldSoundsKept != "" {
+		said += " · the plug-in sounds that were not read are kept in " + a.oldSoundsKept
+	}
 	if t.Kept != "" { // first: a narrow window cuts the end off
 		said += " · another susynth's " + andList(t.Clashed) + " is kept in " + filepath.Base(t.Kept)
 	}

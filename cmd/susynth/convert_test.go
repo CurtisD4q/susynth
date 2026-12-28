@@ -42,7 +42,7 @@ func TestConvertCopiesTheWiring(t *testing.T) {
 		{Channel: 2, Control: 11, Target: "plugin:Kars\x1fRelease"}, // it plays Kars
 		{Channel: 1, Control: 20, Target: "track:lead"},             // the set has cc 20 itself
 	}
-	if err := cfg.Save(); err != nil {
+	if _, err := cfg.Save(); err != nil {
 		t.Fatal(err)
 	}
 	set := filepath.Join(dir, "song.glicol")

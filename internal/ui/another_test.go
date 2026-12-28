@@ -345,3 +345,45 @@ func TestWhichSetARunIsOf(t *testing.T) {
 		t.Error("a new set is one there was")
 	}
 }
+
+// A file is the set it was as long as its text is what was last run, or it is
+// taken in as it plays; opened with another text it is another set.
+func TestAFileWithAnotherTextIsAnotherSet(t *testing.T) {
+	a, _ := playingApp(t)
+	open := func(name string) int {
+		t.Helper()
+		if a.loadSet(name); a.statusErr {
+			t.Fatal(a.status)
+		}
+		return a.which
+	}
+	night := open("night")
+	a.eval(true)
+	if open("night") != night {
+		t.Error("opened again, it is another set")
+	}
+	file := a.setFile
+	write := func(text string) {
+		t.Helper()
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(glicolSet + "// changed\n")
+	a.takeSetFromDisk(glicolSet + "// changed\n")
+	if a.eval(true); a.which != night || open("night") != night {
+		t.Error("changed as it is open, and taken in, it is another set")
+	}
+	if open("door.taps") == night {
+		t.Error("two sets are one")
+	}
+	write(glicolSet + "// changed again\n")
+	again := open("night")
+	if again == night {
+		t.Error("with a text that was not run it is the same set")
+	}
+	a.eval(true)
+	if open("night") != again {
+		t.Error("run, and opened again, it is another set")
+	}
+}

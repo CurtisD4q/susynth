@@ -36,13 +36,16 @@ func (a *App) askExport() {
 // of sections that does not go round is as long as its sections, and a
 // little more for what rings on; anything else is half a minute.
 func (a *App) exportSeconds() int {
-	set := a.song()
+	code, _, _ := live.WithJS(a.tongue().run, a.ed.Text()) // it may write the sections, or say the tempo
+	set := a.songOf(code)
 	if len(set.Song.Sections) == 0 || set.Song.Repeat {
 		return 30
 	}
 	bpm := set.Tempo
 	if bpm == 0 {
-		bpm = a.eng.BPM()
+		if bpm = a.eng.BPM(); a.seq != nil {
+			bpm = a.seq.Base()
+		}
 	}
 	return max(1, min(maxExportSeconds, int(math.Ceil(set.Song.Seconds(bpm)))+4))
 }
@@ -98,6 +101,7 @@ func (a *App) exportSound(typed string) {
 		a.say(a.w("cannot export: {Lang} refuses the code (see the line marked)"), true)
 		return
 	}
+	base := a.seq.Base()      // the tempo it is heard at, where it names none
 	state := a.stateNow(file) // the mix and the plug-ins' sounds, as they are now
 	format := strings.TrimPrefix(strings.ToLower(filepath.Ext(file)), ".")
 	a.say(fmt.Sprintf("exporting %d seconds of sound as %s…", seconds, strings.ToUpper(format)), false)
@@ -113,7 +117,7 @@ func (a *App) exportSound(typed string) {
 			e.SetSnapshots(state.Snapshots) // for the set's // move … snapshot lines
 			var warned []string
 			if a.songOf(code).UsesPlugins() {
-				done, err := export.Plugins(e, state.Plugins, a.w, func(text string) { warned = append(warned, text) })
+				done, err := export.Plugins(e, in.run.Reader(), state.Plugins, a.w, func(text string) { warned = append(warned, text) })
 				if err != nil {
 					warned = append(warned, a.w("plug-ins cannot run for an export here, so {Lang}'s own sound plays for them: ")+err.Error())
 				}
@@ -128,7 +132,7 @@ func (a *App) exportSound(typed string) {
 			tags.Title, tags.Artist, tags.Album = a.songOf(code).Tags()
 			rep, err := export.WriteTagged(ctx, file, target, tags, func(write func([]float32) error) error {
 				var rerr error
-				ns, rerr = live.RenderIn(in.run, e, paths.CacheDir(), code, float64(seconds), write)
+				ns, rerr = live.RenderAt(in.run, e, paths.CacheDir(), base, code, float64(seconds), write)
 				if rerr == nil && slices.ContainsFunc(ns, func(n live.Note) bool { return n.Kind == "err" || n.Kind == "ask" }) {
 					rerr = errors.New("the set does not play") // nothing is written, and a file already there stays
 				}
