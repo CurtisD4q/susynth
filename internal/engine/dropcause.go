@@ -20,6 +20,11 @@ const (
 	// DropOutput: the output ran dry with sound ready for it: its
 	// buffer is smaller than this machine keeps up with
 	DropOutput
+	// DropEffect: an effect that runs beside susynth did not answer, and
+	// was waited for in vain
+	DropEffect
+
+	dropCauses // how many there are
 )
 
 // moment is one look of Run's at how far it has got: what it did since
@@ -28,6 +33,7 @@ type moment struct {
 	work time.Duration // how long it rendered, less what others had of that
 	made time.Duration // how much sound that made
 	wait time.Duration // how long it waited for susynth's own lock
+	gave time.Duration // how long it waited for effects that did not answer
 	// held is how long it was held up: the time that went by past the
 	// moment it was to look, or past the end of its work where that was
 	// later, and the time within it that other programs had the processor.
@@ -59,6 +65,8 @@ func dropCauseOf(fellBehind bool, m moment, ahead time.Duration, realtime bool, 
 	}
 	own := m.work + m.wait
 	switch {
+	case m.gave > ahead/2:
+		return DropEffect // whatever that wait is counted as below
 	case !fellBehind && m.work > ahead/2:
 		return DropBusy // the render kept the output waiting
 	case !fellBehind && m.work+m.held > ahead/2:
@@ -113,5 +121,5 @@ func (e *Engine) Realtime() (on bool, why string, live bool) {
 
 // Short names the cause in a word or two.
 func (c DropCause) Short() string {
-	return [...]string{"", "busy", "waited", "held up", "output"}[c]
+	return [...]string{"", "busy", "waited", "held up", "output", "effect"}[c]
 }

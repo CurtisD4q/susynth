@@ -742,6 +742,7 @@ var dropWord = map[engine.DropCause]string{
 	engine.DropWaitedNoRT: "no real-time priority",
 	engine.DropWaited:     "held up by the system",
 	engine.DropOutput:     "output buffer",
+	engine.DropEffect:     "an effect hung",
 }
 
 // noteDropouts explains a dropout's cause, with its fix, the first time
@@ -783,6 +784,8 @@ func (a *App) dropWhy(c engine.DropCause, load float64) string {
 			return fmt.Sprintf("buffer too small (%d ms) — Settings › Low-latency buffer", audio.LowLatencyBuffer().Milliseconds())
 		}
 		return "the sound server ran dry with sound ready"
+	case engine.DropEffect:
+		return "an effect did not answer in time — the log has more"
 	}
 	return "cause unknown"
 }
