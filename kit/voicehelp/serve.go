@@ -160,19 +160,30 @@ type served struct {
 	base     int64 // the frame the era began at
 	made     int64
 	upTo     int64 // all notes before it are given
-	notes    []Note
-	sounding []sounding
-	used     []int // the slots that have been written since they were last known to be silent
+	notes    []waiting
+	sounding []*sounding
+	graph    *graph // the effects in the set's code
+	steps    bool   // it has one, and so makes its sound in whole blocks (Block)
+	used     []int  // the slots that have been written since they were last known to be silent
 	bufs     [Slots][]float32
 	wrongs   map[string]bool // what has been said of its notes
 }
 
-// sounding is a voice, and the slot it sounds in.
+// waiting is a note, or what else the code has happen, that waits for its moment.
+type waiting struct {
+	Note
+	into *unit // the effect it plays into, of its part
+}
+
+// sounding is a voice, and the slot it sounds in, or the effect.
 type sounding struct {
-	slot int
-	line int
-	name string
-	v    Voice
+	id      int64
+	slot    int
+	into    *unit
+	line    int
+	name    string
+	v       Voice
+	changes []change // of the frames that are being made
 }
 
 func openServed(id string, rate int, path string, say func(...string)) (*served, error) {
@@ -207,6 +218,7 @@ func (p *served) run(src Source) {
 	voices := src.Open(p.rate)
 	early := newEarly(voices)
 	defer early.close()
+	p.graph = newGraph(voices, p.rate, p.wrong)
 	for {
 		p.mu.Lock()
 		lines := p.lines
@@ -229,7 +241,11 @@ func (p *served) run(src Source) {
 		if read.Era() == p.era&eraMask {
 			at = max(at, read.Frame())
 		}
-		if n := min(p.upTo, at+AheadOf(p.rate)) - p.made; n > 0 {
+		n := min(p.upTo, at+AheadOf(p.rate)) - p.made
+		if p.steps {
+			n -= (p.made + n - p.base) % Block
+		}
+		if n > 0 {
 			p.make(voices, int(min(n, Chunk)))
 			continue
 		}
@@ -258,7 +274,8 @@ func (p *served) wait(read Mark) {
 
 func (p *served) restart(t told) {
 	p.era, p.base, p.made, p.upTo = t.era, t.frame, t.frame, t.frame
-	p.notes, p.sounding = nil, nil
+	p.notes, p.sounding, p.steps = nil, nil, false
+	p.graph.forget()
 	clear(p.wrongs)
 	for _, slot := range p.used {
 		clear(p.mem.ring(slot))
@@ -275,14 +292,28 @@ func (p *served) restart(t told) {
 func (p *served) take(g Given) {
 	left := 0
 	for _, n := range g.Notes {
-		if n.Slot < 0 || n.Slot >= Slots || n.Kind != lang.EventNote {
+		switch n.Kind {
+		case lang.EventNote:
+		case lang.EventEffect, lang.EventEffectEnd, lang.EventChange:
+			// one that is late is taken at once: else what is in an effect
+			// would play into nothing, or go on in one for ever
+			if n.Kind == lang.EventEffect {
+				p.graph.open(n.Event, frameOf(n.At, p.rate))
+				p.steps = p.steps || p.graph.makes != nil
+			}
+			p.notes = append(p.notes, waiting{Note: n})
+			continue
+		default:
+			continue
+		}
+		if n.Slot < 0 || n.Slot >= Slots {
 			continue
 		}
 		if frameOf(n.At, p.rate) < p.made-int64(Late*float64(p.rate)) || len(p.notes) >= MostNotes {
 			left++
 			continue
 		}
-		p.notes = append(p.notes, n)
+		p.notes = append(p.notes, waiting{n, p.graph.into(n.Into, n.Slot, frameOf(n.At, p.rate))})
 		if !slices.Contains(p.used, n.Slot) {
 			// nothing of who had it before is left in it: what is made ahead
 			// of now was written with no sound of this part
@@ -304,21 +335,53 @@ func (p *served) make(voices Voices, frames int) {
 		}
 		clear(p.bufs[slot])
 	}
-	sound := func(s sounding, from int) bool {
-		more, wrong := asked(s.v, p.bufs[s.slot][2*from:2*frames])
-		if wrong != "" {
-			clear(p.bufs[s.slot])
-			p.wrong(s.line, s.name+" "+wrong)
-			return false
-		}
-		return more
+	if !p.steps {
+		p.block(voices, 0, frames)
 	}
-	p.sounding = slices.DeleteFunc(p.sounding, func(s sounding) bool { return !sound(s, 0) })
+	for off := 0; p.steps && off < frames; { // to where the next block of its count begins, and block by block
+		n := min(Block-int((p.made+int64(off)-p.base)%Block), frames-off)
+		p.block(voices, off, n)
+		off += n
+	}
+	to := p.made + int64(frames)
+	for _, slot := range p.used {
+		x := p.bufs[slot][:2*frames]
+		p.mem.write(slot, p.made, x)
+		if slices.ContainsFunc(p.sounding, func(s *sounding) bool { return s.slot == slot }) || p.graph.sounds(slot) || slices.ContainsFunc(x, func(v float32) bool { return v != 0 }) {
+			p.mem.setUntil(slot, to)
+		}
+	}
+	p.made = to
+	p.mem.setMade(MarkOf(p.era, to))
+}
+
+// block makes some of the frames that make is at: what is due in them happens, on
+// its frame, then the voices sound, and what plays into an effect goes through it.
+func (p *served) block(voices Voices, off, frames int) {
+	first := p.made + int64(off)
 	keep := p.notes[:0]
 	for _, n := range p.notes {
 		at := frameOf(n.At, p.rate)
-		if at >= p.made+int64(frames) {
+		if at >= first+int64(frames) {
 			keep = append(keep, n)
+			continue
+		}
+		at = max(at, first)
+		switch n.Kind {
+		case lang.EventEffectEnd:
+			p.graph.end(n.ID)
+			continue
+		case lang.EventChange:
+			if n.ID == 0 || len(n.Options) == 0 || p.graph.change(n.ID, at, n.Options) {
+				continue
+			}
+			for _, s := range p.sounding { // one that is over is not changed
+				if s.id == n.ID {
+					s.changes = append(s.changes, change{at, n.Options})
+				}
+			}
+			continue
+		case lang.EventEffect:
 			continue
 		}
 		name := n.Voice
@@ -334,21 +397,59 @@ func (p *served) make(voices Voices, frames int) {
 			p.wrong(n.Line, err.Error())
 			continue
 		}
-		if s := (sounding{n.Slot, n.Line, name, v}); v != nil && sound(s, int(max(0, at-p.made))) {
-			p.sounding = append(p.sounding, s)
+		if v != nil {
+			n.into.begin(at, p.wrong)
+			p.sounding = append(p.sounding, &sounding{id: n.ID, slot: n.Slot, into: n.into, line: n.Line, name: name, v: v, changes: []change{{at: at}}})
 		}
 	}
 	p.notes = keep
-	to := p.made + int64(frames)
-	for _, slot := range p.used {
-		x := p.bufs[slot][:2*frames]
-		p.mem.write(slot, p.made, x)
-		if slices.ContainsFunc(p.sounding, func(s sounding) bool { return s.slot == slot }) || slices.ContainsFunc(x, func(v float32) bool { return v != 0 }) {
-			p.mem.setUntil(slot, to)
+	p.sounding = slices.DeleteFunc(p.sounding, func(s *sounding) bool { return !p.sound(s, first, off, frames) })
+	if !p.steps {
+		return
+	}
+	p.graph.run(first, frames,
+		func(u *unit) bool {
+			return slices.ContainsFunc(p.sounding, func(s *sounding) bool { return s.into == u })
+		},
+		func(u *unit) bool { return slices.ContainsFunc(p.notes, func(n waiting) bool { return n.into == u }) },
+		func(slot int) []float32 { return p.bufs[slot][2*off : 2*(off+frames)] }, p.wrong)
+}
+
+// sound has a voice sound for the frames of a block, from its own first one on,
+// and change on the frames it is told to. It reports whether there is more.
+func (p *served) sound(s *sounding, first int64, off, frames int) (more bool) {
+	out := p.bufs[s.slot][2*off : 2*(off+frames)]
+	if s.into != nil {
+		out = s.into.buf[:2*frames]
+		s.into.busy = first + int64(frames)
+	}
+	from := 0
+	for i := 0; i <= len(s.changes); i++ {
+		to := frames
+		if i < len(s.changes) {
+			to = max(from, int(s.changes[i].at-first))
+		}
+		// what is before its first change, in the block it starts in, is before it starts
+		if to > from && !(i == 0 && len(s.changes) > 0 && s.changes[0].options == nil) {
+			ok, wrong := asked(s.v, out[2*from:2*to])
+			if wrong != "" {
+				clear(out)
+				p.wrong(s.line, s.name+" "+wrong)
+				return false
+			}
+			if !ok {
+				return false
+			}
+		}
+		if from = to; i < len(s.changes) && s.changes[i].options != nil {
+			if wrong := changed(s.v, s.changes[i].options); wrong != "" {
+				p.wrong(s.line, s.name+" "+wrong)
+				return false
+			}
 		}
 	}
-	p.made = to
-	p.mem.setMade(MarkOf(p.era, to))
+	s.changes = s.changes[:0]
+	return true
 }
 
 // started asks for a note's voice, and asked has it go on. A voice that fails is
@@ -375,6 +476,18 @@ func asked(v Voice, out []float32) (more bool, wrong string) {
 		}
 	}
 	return more, ""
+}
+
+func changed(v Voice, options []lang.Option) (wrong string) {
+	defer func() {
+		if why := recover(); why != nil {
+			wrong = fmt.Sprintf("failed as it was changed: %v", why)
+		}
+	}()
+	if c, ok := v.(Changer); ok {
+		c.Change(options)
+	}
+	return ""
 }
 
 // mostWrong is how many things are said of an era's notes, each once.
@@ -413,7 +526,9 @@ func (e *early) add(notes []Note) {
 	}
 	e.mu.Lock()
 	for _, n := range notes {
-		e.notes = append(e.notes, n.Event)
+		if n.Kind == lang.EventNote {
+			e.notes = append(e.notes, n.Event)
+		}
 	}
 	e.mu.Unlock()
 	select {

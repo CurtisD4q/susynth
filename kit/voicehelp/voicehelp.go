@@ -105,8 +105,10 @@ type Given struct {
 	Notes []Note  `json:"notes,omitempty"`
 }
 
-// Note is a note, and the slot its part's sound goes in. Its Kind is
-// lang.EventNote. A field of an Event that a helper does not know, it leaves.
+// Note is a note, and the slot its part's sound goes in: an Event as the language
+// gave it. An effect that opens or ends, and a change (lang.EventEffect and the
+// two after it), are of every part that plays into the effect, or whose note it is,
+// and their Slot is -1. A kind, or a field, that a helper does not know, it leaves.
 type Note struct {
 	Slot int `json:"slot"`
 	lang.Event

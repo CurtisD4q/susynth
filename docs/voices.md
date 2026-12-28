@@ -100,9 +100,46 @@ is kept, and its last line shown where the helper does not start.
 | `at` | when it starts, in seconds from where the clock is 0. It never waits to be told so: the notes come about a quarter of a second before |
 | `voice`, `drum`, `pitch`, `level`, `length`, `options` | as the language gave them (`lang.Event`). One that is missing was not said, and the voice then has its own; `level` is above 0 and up to 1, `pitch` a MIDI note that need not be whole, `length` in seconds |
 | `part`, `line`, `from`, `to` | which part, and where in the set. For `wrong` |
+| `id`, `into` | the note's number, if it may be changed, and that of the effect it plays into: below |
 
-A field that the helper does not know, it leaves alone. **None of this is a set's text**: it is names
-and numbers.
+A field that the helper does not know, it leaves alone, and so it does a `kind`. **None of this is a
+set's text**: it is names and numbers.
+
+### Effects in the code, and what changes
+
+A language may open effects round some of its notes, and change a note or an effect as it sounds
+(Sonic Pi's `with_fx` and `control`). These come among the notes, in the order in which they happen, with
+`slot` -1:
+
+```json
+{"slot":-1,"at":0,"kind":"effect","part":"lead","line":2,"id":7,"voice":"echo","options":[{"name":"phase","value":0.25}]}
+{"slot":0,"at":0,"kind":"note","part":"lead","line":3,"id":8,"into":7,"voice":"saw","pitch":57}
+{"slot":-1,"at":0.5,"kind":"change","id":8,"options":[{"name":"cutoff","value":80},{"name":"cutoff_slide","value":2}]}
+{"slot":-1,"at":4,"kind":"effect-end","id":7}
+```
+
+| `kind` | What it says |
+| --- | --- |
+| `effect` | an effect opens, that notes play into by its `id`. `voice` is its name, and `into` the effect that it lies in |
+| `effect-end` | no more plays into it but notes that have been given. It rings on until it is over |
+| `change` | the `options` of the note or the effect `id` change, from that moment |
+
+- A number is above 0 and below 2 to the 53rd, and is never used again in a player.
+- **`NAME_slide`** is over how many seconds the option `NAME` gets to where a change has it. It holds for the
+  changes after it too.
+- **Each part has an effect of its own.** The code says no more than which effect a note plays into, and an effect
+  may be round several parts. So a part gets one, of the same options, with its first note into it, and a change goes
+  to each part's. An effect that moves by itself is then where it would be, had it run since it opened. What answers to
+  how loud its sound is does not do the same for two parts as for their sum: whoever writes the effects says so.
+- These three are **never left out for being late**: one that is late is done at once.
+- An effect that the helper has not, or that fails, is left out: what plays into it is heard without it, and that
+  is `wrong`, once, at its line.
+- `until` counts what an effect rings on for.
+- A helper that is started again is told of the effects that are open, with the `at` they opened at, and then in one
+  `change` of what they were changed to.
+
+A helper in Go gives its `Voices` a method `Effect` (`voicehelp.Effects`), and a `Voice` a method `Change`
+(`voicehelp.Changer`); `voicehelp.Serve` does the rest.
 
 ## The memory
 
@@ -157,7 +194,9 @@ again every tenth of a millisecond (`kit/beside`, `Sleep` and `Wake`).
   another thread (`voicehelp.Preparer`), and not as it starts. A note comes about 0.15 s before it is
   made, when a set plays.
 - **The same each time.** The same notes give the same sound, to the bit, whatever the sizes that
-  they are made in, or two renders of a set differ. Where a voice uses chance, it begins from
+  they are made in, or two renders of a set differ. `voicehelp.Serve` therefore gives an effect its sound in steps of
+  128 frames, counted from where the era began, once a set has one; it may then have made up to 127 frames less
+  than it might. Where a voice uses chance, it begins from
   something of the note's.
 - **Numbers too small to matter** are zero on the thread that makes the sound (`kit/fpu`).
 

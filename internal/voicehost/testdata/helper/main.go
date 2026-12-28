@@ -50,6 +50,32 @@ func (steady) Make(out []float32) bool {
 	return true
 }
 
+// Effect is the example's, and one of its own: times, the sound times by.
+func (p player) Effect(ev lang.Event, after int64) (voicehelp.Effect, error) {
+	if ev.Voice == "times" {
+		t := &times{by: 1}
+		t.Change(ev.Options)
+		return t, nil
+	}
+	return p.Voices.(voicehelp.Effects).Effect(ev, after)
+}
+
+type times struct{ by float32 }
+
+func (t *times) Rings() float64 { return 0 }
+func (t *times) Change(options []lang.Option) {
+	for _, o := range options {
+		if o.Name == "by" {
+			t.by = float32(o.Value)
+		}
+	}
+}
+func (t *times) Process(x []float32) {
+	for i := range x {
+		x[i] *= t.by
+	}
+}
+
 func main() {
 	if len(os.Args) != 2 || os.Args[1] != voicehelp.Arg {
 		os.Exit(2)

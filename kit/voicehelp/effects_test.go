@@ -1,0 +1,255 @@
+package voicehelp
+
+import (
+	"errors"
+	"math"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/CurtisD4q/susynth/kit/lang"
+)
+
+// fxSteps is steps with effects whose sound is known to the frame.
+type fxSteps struct{ steps }
+
+func (s *fxSteps) Open(int) Voices { return s }
+
+// Effect: times is the sound times by; delay the sound so many frames later; ramp
+// is a sound that is not of what plays into it, but of how long it has been open.
+func (s *fxSteps) Effect(ev lang.Event, after int64) (Effect, error) {
+	switch ev.Voice {
+	case "refused":
+		return nil, errors.New("there is no effect called refused")
+	case "panics":
+		panic("as it is made")
+	}
+	f := &toy{name: ev.Voice, at: after, by: 1}
+	f.Change(ev.Options)
+	return f, nil
+}
+
+type toy struct {
+	name   string
+	by     float32
+	frames int
+	at     int64
+	line   []float32
+}
+
+func (f *toy) Change(options []lang.Option) {
+	for _, o := range options {
+		switch o.Name {
+		case "by":
+			f.by = float32(o.Value)
+		case "frames":
+			f.frames = int(o.Value)
+		case "panic":
+			panic("as it is changed")
+		}
+	}
+}
+
+func (f *toy) Rings() float64 { return float64(f.frames) / rate }
+
+func (f *toy) Process(x []float32) {
+	if len(x) > 2*Block {
+		panic("more than a block")
+	}
+	switch f.name {
+	case "nan":
+		x[0] = float32(math.NaN())
+	case "delay":
+		for len(f.line) < 2*f.frames {
+			f.line = append(f.line, 0)
+		}
+		f.line = append(f.line, x...)
+		f.line = f.line[copy(x, f.line):]
+	case "ramp":
+		for i := 0; i < len(x); i += 2 {
+			x[i], x[i+1] = float32(f.at), -float32(f.at)
+			f.at++
+		}
+	}
+	for i := range x {
+		x[i] *= f.by
+	}
+}
+
+// Change is a voice's: its level is so high from here on.
+func (v *step) Change(options []lang.Option) {
+	for _, o := range options {
+		switch o.Name {
+		case "level":
+			v.high = float32(o.Value)
+		case "panic":
+			panic("as it is changed")
+		}
+	}
+}
+
+func effect(id, into int64, frame int, name string, options ...lang.Option) Note {
+	return Note{Slot: -1, Event: lang.Event{At: float64(frame) / rate, Kind: lang.EventEffect, ID: id, Into: into, Voice: name, Line: 3, Options: options}}
+}
+
+func ends(id int64, frame int) Note {
+	return Note{Slot: -1, Event: lang.Event{At: float64(frame) / rate, Kind: lang.EventEffectEnd, ID: id}}
+}
+
+func changes(id int64, frame int, options ...lang.Option) Note {
+	return Note{Slot: -1, Event: lang.Event{At: float64(frame) / rate, Kind: lang.EventChange, ID: id, Options: options}}
+}
+
+func by(v float64) lang.Option     { return lang.Option{Name: "by", Value: v} }
+func frames(v float64) lang.Option { return lang.Option{Name: "frames", Value: v} }
+
+// into is a note of so many frames, that plays into an effect.
+func into(effect, id int64, slot, frame, length int, level float64) Note {
+	n := note(slot, float64(frame)/rate, float64(length)/rate, level, "step")
+	n.Into, n.ID = effect, id
+	return n
+}
+
+// Notes go through the effects they are in, on their frames, whatever the size of
+// the blocks they are read in: one in another, each changed on its own frame, a
+// part with one of its own of each, and what an effect holds back sounding on
+// after its notes and after the code has ended it.
+func TestNotesGoThroughTheirEffects(t *testing.T) {
+	l, _ := talk(t, &fxSteps{})
+	given := []Note{
+		effect(1, 0, 0, "times", by(0.5)),
+		effect(2, 1, 0, "delay", frames(1000)),
+		into(1, 10, 0, 100, 1000, 0.5),   // 0.25 from 100 to 1100
+		into(2, 11, 0, 2000, 500, 1),     // 0.5 from 3000 to 3500
+		into(0, 12, 0, 5000, 10, 0.125),  // round them
+		into(1, 13, 1, 100, 1000, 0.125), // another part's own
+		ends(2, 2100),
+		changes(1, 3100, by(0.25)), // both parts' own of it: 0.25 from 3100
+		changes(13, 200, lang.Option{Name: "level", Value: 0.25}),
+		changes(12, 5004, lang.Option{Name: "level", Value: 0.5}),
+		into(1, 14, 1, 3000, 200, 1),
+		ends(1, 3300),
+	}
+	slices.SortStableFunc(given, func(a, b Note) int { return int(math.Round((a.At - b.At) * rate)) })
+	for _, block := range []int{64, 480, 4096, 9600} {
+		p := open(t, l)
+		for i, n := range given { // as they come, some at a time
+			p.Give([]Note{n}, given[min(i+1, len(given)-1)].At)
+		}
+		p.Give(nil, 1)
+		got := heard(t, p, 0, 9600, block, 0, 1)
+		at, to := edges(got[0])
+		if !slices.Equal(at, []int{100, 1100, 3000, 3100, 3500, 5000, 5004, 5010}) || !slices.Equal(to, []float32{0.25, 0, 0.5, 0.25, 0, 0.125, 0.5, 0}) {
+			t.Errorf("blocks of %d: the first part changes at %v to %v", block, at, to)
+		}
+		at, to = edges(got[1])
+		if !slices.Equal(at, []int{100, 200, 1100, 3000, 3100, 3200}) || !slices.Equal(to, []float32{0.0625, 0.125, 0, 0.5, 0.25, 0}) {
+			t.Errorf("blocks of %d: the other changes at %v to %v", block, at, to)
+		}
+		if wrong, late := p.Said(); len(wrong) != 0 || late != 0 {
+			t.Errorf("said %v, %d late", wrong, late)
+		}
+		if p.Rings(0, 9500) || p.Rings(1, 9500) {
+			t.Error("what is over is said to ring")
+		}
+	}
+}
+
+// A part's own of an effect is made where the effect has got to, and as it has been
+// changed; and it says how long it may be heard.
+func TestAnEffectIsWhereItHasGotTo(t *testing.T) {
+	l, _ := talk(t, &fxSteps{})
+	p := open(t, l)
+	p.Give([]Note{
+		effect(1, 0, 100, "ramp", by(3)),
+		changes(1, 500, by(2)),
+		into(1, 0, 4, 1100, 10, 1), // 1000 frames after it opened, times 2
+		effect(2, 0, 2000, "delay", frames(20000)),
+		into(2, 0, 5, 2000, 1, 1),
+		ends(2, 2001),
+	}, 1)
+	got := heard(t, p, 0, 9600, 480, 4, 5)
+	if got[0][1099] != 0 || got[0][1100] != 2000 || got[0][1101] != 2002 || got[0][9000] != 2*8900 {
+		t.Errorf("it is at %v, %v, %v and %v", got[0][1099], got[0][1100], got[0][1101], got[0][9000])
+	}
+	if !p.Rings(5, 9500) {
+		t.Error("what is held back is not said to ring")
+	}
+	got = heard(t, p, 9600, 24000, 480, 5)
+	if at, _ := edges(got[0]); !slices.Equal(at, []int{12400, 12401}) {
+		t.Errorf("it is heard at %v", at)
+	}
+	if p.Rings(5, 33600) {
+		t.Error("it rings on when all is over")
+	}
+}
+
+// An effect that is not there, or fails, is left out: what is in it is heard, and
+// that is said once with the line of the effect. Voices that have none say so.
+func TestEffectsThatGoWrong(t *testing.T) {
+	said := func(p *Player, want int) (text []string) {
+		t.Helper()
+		for end := time.Now().Add(5 * time.Second); len(text) < want && time.Now().Before(end); time.Sleep(time.Millisecond) {
+			wrong, _ := p.Said()
+			for _, w := range wrong {
+				if text = append(text, w.Text); w.Line != 3 && w.Line != 7 {
+					t.Errorf("%q is on line %d", w.Text, w.Line)
+				}
+			}
+		}
+		slices.Sort(text)
+		return text
+	}
+	l, _ := talk(t, &fxSteps{})
+	p := open(t, l)
+	var given []Note
+	for i, name := range []string{"refused", "panics", "nan", "times"} {
+		given = append(given, effect(int64(i+1), 0, 0, name), into(int64(i+1), 0, i, 100, 1000, 0.5), into(int64(i+1), 0, i, 2000, 100, 0.5))
+	}
+	given = append(given, into(99, 20, 4, 100, 1000, 0.5), // an effect there is none of
+		changes(4, 500, lang.Option{Name: "panic"}), changes(20, 600, lang.Option{Name: "panic"}), changes(77, 600, by(2)))
+	slices.SortStableFunc(given, func(a, b Note) int { return int(math.Round((a.At - b.At) * rate)) })
+	p.Give(given, 1)
+	got := heard(t, p, 0, 9600, 480, 0, 1, 2, 3, 4)
+	for i, want := range [][]int{{100, 1100, 2000, 2100}, {100, 1100, 2000, 2100}, nil, {100, 1100, 2000, 2100}, {100, 600}} {
+		at, _ := edges(got[i])
+		if want != nil && !slices.Equal(at, want) {
+			t.Errorf("part %d sounds at %v, want %v", i, at, want)
+		}
+		if i == 2 && (len(at) < 2 || !slices.Equal(at[len(at)-2:], []int{2000, 2100})) {
+			t.Errorf("after an effect that gave no sound the next note is at %v", at)
+		}
+	}
+	want := []string{"nan gave what is not sound", "panics failed as it was made: as it is made", "step failed as it was changed: as it is changed",
+		"there is no effect called refused: what is in it", "times failed as it was changed: as it is changed"}
+	text := said(p, len(want))
+	for i, w := range want {
+		if len(text) != len(want) || !strings.HasPrefix(text[i], w) {
+			t.Fatalf("it says %q", text)
+		}
+	}
+
+	// one in another, too deep, and voices that have none
+	p = open(t, l)
+	given = nil
+	for i := range MostDeep + 5 {
+		given = append(given, effect(int64(i+1), int64(i), 0, "times", by(1)))
+	}
+	p.Give(append(given, into(MostDeep+5, 0, 0, 100, 1000, 0.5), ends(MostDeep+3, 200)), 1)
+	if at, to := edges(heard(t, p, 0, 4800, 480, 0)[0]); !slices.Equal(at, []int{100, 1100}) || to[0] != 0.5 {
+		t.Errorf("in very many effects a note is at %v, %v", at, to)
+	}
+	if text := said(p, 1); len(text) != 1 || !strings.Contains(text[0], "more than 32 effects lie in each other") {
+		t.Errorf("it says %q", text)
+	}
+	plain, _ := talk(t, &steps{})
+	p = open(t, plain)
+	p.Give([]Note{effect(1, 0, 0, "times", by(0.5)), into(1, 0, 0, 100, 1000, 0.5)}, 1)
+	if at, to := edges(heard(t, p, 0, 4800, 480, 0)[0]); !slices.Equal(at, []int{100, 1100}) || to[0] != 0.5 {
+		t.Errorf("without effects a note is at %v, %v", at, to)
+	}
+	if text := said(p, 1); len(text) != 1 || !strings.Contains(text[0], "times is not heard") {
+		t.Errorf("it says %q", text)
+	}
+}
