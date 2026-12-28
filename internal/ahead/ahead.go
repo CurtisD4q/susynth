@@ -659,11 +659,14 @@ func (p *Player) failed(why error) {
 		return
 	}
 	np := p.np
+	p.mu.Lock()
+	at = max(p.now(), p.upTo) // what it had given is played: it goes on from there
+	p.mu.Unlock()
 	run := p.named(lang.Run{Code: code, At: at, Tempo: tempo})
 	within(p.o.Limit, func() ([]lang.Mistake, error) { return np.Run(run) }) // if this hangs too, the next asking finds it
 	p.mu.Lock()
 	p.holds, p.holding = p.codeSet, true
-	p.upTo = max(p.upTo, at) // what it had given before is played; it goes on from here
+	p.upTo = max(p.upTo, at)
 	p.mu.Unlock()
 }
 

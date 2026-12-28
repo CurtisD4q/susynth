@@ -623,11 +623,14 @@ func check(args []string) int {
 			}
 			c.OK = !slices.ContainsFunc(c.Problems, func(p checkProblem) bool { return p.Kind == "error" })
 			if c.OK && *listen {
-				quiet, wrong := silent(code)
+				quiet, wrong, err := silent(code)
 				for _, n := range wrong {
 					add(n.Line, "warning", n.Text)
 				}
-				if quiet {
+				if err != nil {
+					c.OK = false
+					c.Problems = append(c.Problems, checkProblem{0, "error", inWords("{Lang} takes it, but it does not play on: ") + err.Error()})
+				} else if quiet {
 					c.OK = false
 					c.Problems = append(c.Problems, checkProblem{0, "error", fmt.Sprintf(inWords("{Lang} takes it, but it is silent for %g seconds"), listenSeconds)})
 				}
@@ -670,10 +673,14 @@ func check(args []string) int {
 			}
 		}
 		if *listen {
-			quiet, wrong := silent(code)
+			quiet, wrong, err := silent(code)
 			for _, n := range wrong {
 				line, text := place(n.Line, n.Text)
 				fmt.Fprintf(stderr, "%s: warning: %s\n", at(line), text)
+			}
+			if err != nil {
+				fmt.Fprintf(stderr, inWords("%s: {Lang} takes it, but it does not play on: %v\n"), set, err)
+				continue
 			}
 			if quiet {
 				fmt.Fprintf(stderr, inWords("%s: {Lang} takes it, but it is silent for %g seconds\n"), set, listenSeconds)
@@ -1448,8 +1455,8 @@ func instrumentsCmd(args []string) int {
 const listenSeconds = 4.0
 
 // silent plays code for listenSeconds and says whether nothing was heard, and
-// what went wrong as it played.
-func silent(code string) (bool, []live.Note) {
+// what went wrong as it played. An error is why it did not play for so long.
+func silent(code string) (bool, []live.Note, error) {
 	var peak float32
 	ns, err := live.RenderIn(playing, engine.New(), paths.CacheDir(), code, listenSeconds, func(b []float32) error {
 		for _, x := range b {
@@ -1458,7 +1465,7 @@ func silent(code string) (bool, []live.Note) {
 		return nil
 	})
 	if err != nil {
-		return false, []live.Note{{Kind: "log", Warn: true, Text: err.Error()}}
+		return false, asItPlayed(ns), err
 	}
-	return peak < 1e-3, asItPlayed(ns)
+	return peak < 1e-3, asItPlayed(ns), nil
 }
