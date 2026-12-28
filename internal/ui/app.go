@@ -149,6 +149,7 @@ type App struct {
 	cancel    context.CancelFunc
 	runDone   chan struct{}
 	audioFail chan error
+	rejoin    context.CancelFunc // ends the waiting for a sound server that has gone (soundserver.go)
 
 	setName string
 	dirty   bool
@@ -592,6 +593,10 @@ func (a *App) runAudio(s audio.Sink) {
 }
 
 func (a *App) stopAudio() {
+	if a.rejoin != nil {
+		a.rejoin()
+		a.rejoin = nil
+	}
 	if a.cancel != nil {
 		a.cancel()
 	}
