@@ -26,6 +26,13 @@ package runner
 
 import "github.com/CurtisD4q/susynth/kit/lang"
 
+// HasVoices reports whether r is a language that gives notes and brings the
+// voices that sound them.
+func HasVoices(r Runner) bool {
+	v, ok := r.(interface{ HasVoices() bool })
+	return ok && v.HasVoices()
+}
+
 // Runner is a language as the sequencer runs it.
 type Runner interface {
 	// Reader is the language's reader: what a set says is asked of the

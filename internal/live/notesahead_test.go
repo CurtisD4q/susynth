@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -12,8 +14,10 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/ahead"
+	"github.com/CurtisD4q/susynth/internal/ahead/aheadtest"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/modtest"
+	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/example/rounds"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
@@ -303,5 +307,79 @@ func TestASoundThatIsNotThereIsAnErrorThatASetPlaysWith(t *testing.T) {
 	want.Kind = "log"
 	if err != nil || frames != engine.SampleRate || !slices.Contains(got, want) {
 		t.Errorf("rendered %d frames: %v, %+v", frames, err, got)
+	}
+}
+
+// A language that brings its own voices: its notes sound as the voices make
+// them, at the level Glicol's own sound has, and nothing of the program's is
+// heard under or beside them: not the tone, nor a sample twice. The person's
+// own sample is played by the sampler on the same track, at its own level, and
+// one that nobody has is silent.
+func TestALanguageWithVoicesOfItsOwn(t *testing.T) {
+	dir := ownFolders(t)
+	os.MkdirAll(dir, 0o755)
+	if err := os.WriteFile(filepath.Join(dir, "mine.wav"), toneWAV(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	synth.LoadSamples(dir)
+	var opened []*aheadtest.Steps // one for each engine: what is heard, and the trial
+	open := func(o lang.Options) (ahead.Source, error) {
+		opened = append(opened, &aheadtest.Steps{Voices: []string{"bell"}, Samples: []string{"thud", "mine"}})
+		return opened[len(opened)-1], nil
+	}
+	in := ahead.Runner(rounds.New(), openRounds, ahead.Options{Sound: open, Samples: synth.SampleNames})
+	play := func(code string) (sound []float32, e *engine.Engine) {
+		t.Helper()
+		e = engine.New()
+		notes, err := RenderIn(in, e, testCache, code, 0.5, func(b []float32) error { sound = append(sound, b...); return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range notes {
+			if n.Kind == "err" {
+				t.Errorf("%+v", n)
+			}
+		}
+		return sound, e
+	}
+	high := func(sound []float32, from, to int) (lo, hi float32) {
+		lo = 9
+		for f := from; f < to; f++ {
+			lo, hi = min(lo, sound[2*f]), max(hi, sound[2*f])
+		}
+		return lo, hi
+	}
+	// a voice, and a sample the module has: a step each, and nothing else
+	for _, line := range []string{"play 60 for 0.5 level 0.5", "hit thud for 0.5 level 0.5"} {
+		sound, _ := play("tempo 120\n\nlead:\n  " + line + "\n  rest 4\n")
+		if lo, hi := high(sound, 2400, 9600); math.Abs(float64(lo)-0.5) > 0.002 || math.Abs(float64(hi)-0.5) > 0.002 {
+			t.Errorf("%s: from %v to %v, and it is 0.5 all through", line, lo, hi)
+		}
+		if lo, hi := high(sound, 14400, 23000); lo != 0 && math.Abs(float64(lo)) > 1e-3 || hi > 1e-3 {
+			t.Errorf("%s: after it, %v to %v", line, lo, hi)
+		}
+	}
+	// the person's own of that name: the sampler plays theirs
+	opened = nil
+	own, _ := play("tempo 120\n\nlead:\n  hit mine for 0.5\n  rest 4\n")
+	if _, hi := high(own, 0, 9600); hi < 0.05 {
+		t.Errorf("the person's own sample is at %v", hi)
+	}
+	if n := len(opened[len(opened)-1].Given()) + len(opened[len(opened)-2].Given()); n != 0 {
+		t.Errorf("the source was given %d notes that are not its", n)
+	}
+	// both on one part, and the soft note does not turn the voice down
+	both, _ := play("tempo 120\n\nlead:\n  play 60 for 0.8 level 0.5\n  hit mine level 0.01\n  rest 4\n")
+	if lo, _ := high(both, 9600, 18000); lo < 0.4 {
+		t.Errorf("the voice is at %v beside a soft sample", lo)
+	}
+	none, _ := play("tempo 120\n\nlead:\n  hit nobodys\n  play 60 on nobodys\n  rest 4\n")
+	if _, hi := high(none, 0, 24000); hi != 0 {
+		t.Errorf("sounds that nothing has are at %v", hi)
+	}
+	// what the set gives an instrument plays that
+	tone, _ := play("tempo 120\n\n# lead plays tone sine\nlead:\n  play 60 for 0.5 level 0.5\n  rest 4\n")
+	if lo, hi := high(tone, 2400, 9600); lo > -0.01 || hi < 0.01 {
+		t.Errorf("a part given an instrument is from %v to %v", lo, hi)
 	}
 }
