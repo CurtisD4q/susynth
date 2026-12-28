@@ -115,7 +115,7 @@ func TestAPortAnotherHasStaysOnInTheSettings(t *testing.T) {
 	defer other.Close()
 	set := config.Default()
 	set.OSCIn, set.OSCInPort = true, other.LocalAddr().(*net.UDPAddr).Port
-	if err := set.Save(); err != nil {
+	if _, err := set.Save(); err != nil {
 		t.Fatal(err)
 	}
 	a.cfg, _ = config.Load()

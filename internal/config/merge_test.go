@@ -18,7 +18,7 @@ func TestTwoSusynthsKeepEachOthersSettings(t *testing.T) {
 	first.OutputDelay = map[string]int{"native": 5, "alsa": 9}
 	save := func(c Config) {
 		t.Helper()
-		if err := c.Save(); err != nil {
+		if _, err := c.Save(); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -64,7 +64,7 @@ func TestTwoSusynthsKeepEachOthersSettings(t *testing.T) {
 func TestSettingsSavedAtTheSameMoment(t *testing.T) {
 	t.Setenv("SUSYNTH_CONFIG", t.TempDir())
 	for range 20 {
-		if err := Default().Save(); err != nil {
+		if _, err := Default().Save(); err != nil {
 			t.Fatal(err)
 		}
 		a, _ := Load()
@@ -98,7 +98,7 @@ func TestSavedAlone(t *testing.T) {
 		} else {
 			os.Remove(filepath.Join(dir, "config.json"))
 		}
-		if err := c.Save(); err != nil {
+		if _, err := c.Save(); err != nil {
 			t.Fatal(err)
 		}
 		if got, first := Load(); first || got.Theme != "large" || got.BPM != 120 || !got.AutoLoad {

@@ -2763,6 +2763,11 @@ keys along the bottom. Every key, for every page, pane and pop-up, is on the Hel
 | Glicol's engine, compiled | `~/.cache/susynth/` (macOS: `~/Library/Caches/susynth/`) | `SUSYNTH_CACHE` |
 | A song's state: its mix, plug-in sounds, settings, view and undo history | beside the set: `song.glicol` has `song.state` | |
 
+The settings are in `config.json`, which can be edited by hand. Where it has a mistake, susynth
+says so with the line, and keeps the file as `config.json.1` (or the next free number) before it
+saves its own: a setting with a wrong value is at its default and the others are as you wrote
+them, and with a comma too many or too few all of them are at their defaults.
+
 Deleting the cache is safe: the engine is compiled again on the next launch. What was compiled
 for a module you have since replaced or removed is deleted by susynth itself, once no susynth
 that is open uses it.

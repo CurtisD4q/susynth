@@ -246,6 +246,8 @@ type App struct {
 	quit    bool
 	// rec keeps copies of unsaved code; nil when off.
 	rec *mint.Recovery
+
+	cfgKept string // the name a settings file with a mistake in it was kept under, once that was said
 }
 
 // keepASlot has Go run one thing more at a time than there are cores. A
@@ -271,6 +273,7 @@ func Run(o Options) error {
 	a := newApp(cfg)
 	a.version = o.Version
 	a.smoothRoll = true
+	a.settingsRead()
 	a.applyInput()
 	// Glicol starts in the background; the editor is usable straight away
 	a.seq = live.New(a.eng, paths.CacheDir())
@@ -329,6 +332,12 @@ func (a *App) addTemplates() {
 	}
 	version, sets := starter.Starters()
 	if a.cfg.Templates >= version {
+		return
+	}
+	if f := a.cfg.Fault(); f != nil && f.All() {
+		// the settings that say they were added could not be read: any
+		// that were deleted since are not to come back
+		a.cfg.Templates = version
 		return
 	}
 	added, err := templates.Install(paths.SetsDir(), sets)
@@ -468,7 +477,13 @@ func (a *App) shutdown() {
 	if p, err := setPath(a.setName, chosen.Ending); a.setFile != "" && (err != nil || p != absOf(a.setFile)) {
 		a.cfg.Set = ""
 	}
-	_ = a.saveCfg()
+	// the message row is gone by now: what is to be said is said under it
+	kept := a.cfgKept
+	if err := a.saveCfg(); err != nil {
+		fmt.Fprintln(os.Stderr, "susynth: the settings were not saved: "+withoutPath(err))
+	} else if a.cfgKept != kept {
+		fmt.Fprintln(os.Stderr, "susynth: config.json had a mistake in it: it is kept as "+a.cfgKept)
+	}
 }
 
 func (a *App) say(msg string, isErr bool) {
@@ -1069,15 +1084,20 @@ func (a *App) later(text string, isErr bool) {
 	}
 }
 
+// pollLater shows what later was given.
+func (a *App) pollLater() {
+	for len(a.laterMsgs) > 0 {
+		m := <-a.laterMsgs
+		a.say(m.text, m.isErr)
+	}
+}
+
 // pollSeq shows what Glicol reported since the last frame.
 func (a *App) pollSeq() {
 	a.pollDo()
 	a.pollMidi()
 	a.pollInput()
-	for len(a.laterMsgs) > 0 {
-		m := <-a.laterMsgs
-		a.say(m.text, m.isErr)
-	}
+	a.pollLater()
 	if a.reloadLater.Swap(false) {
 		a.reloadSamples(false)
 	}
