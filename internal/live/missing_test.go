@@ -36,7 +36,7 @@ func TestASetThatNeedsWhatIsNotHereIsNotPlayed(t *testing.T) {
 	t.Cleanup(func() { NoModules = nil })
 	if first := Missing(main.Reader(), set); len(first) != 3 || first[0].Line != 0 || !strings.Contains(first[0].Text, "this susynth has no modules added") ||
 		!strings.Contains(first[0].Text, "sonicpi (40 effects: https://github.com/CurtisD4q/susynth-sonicpi-module)") ||
-		!strings.Contains(first[0].Text, "glicol (the language of .glicol sets and 53 samples") {
+		!strings.Contains(first[0].Text, "glicol (the language of .glicol sets: ") {
 		t.Errorf("with no modules: %+v", first)
 	}
 	if got := Missing(main.Reader(), "lead: seq 60 >> sawsynth 0.01 0.2\n"); len(got) != 0 {
@@ -54,17 +54,10 @@ func TestASetThatNeedsWhatIsNotHereIsNotPlayed(t *testing.T) {
 	if got := Missing(main.Reader(), "// lead through sfizz\nlead: seq 60 >> sawsynth 0.01 0.2\n"); len(got) != 0 {
 		t.Errorf("a plug-in: %+v", got)
 	}
-	// a sample the Glicol module brings, with no samples but a person's own
-	const drums = "kick: seq 60 _ 60 _ >> sp \\808bd\n"
-	if got := Missing(main.Reader(), drums); len(got) != 0 {
-		t.Errorf("with the samples here: %+v", got)
-	}
-	oldSets := synth.UseSampleSets()
-	t.Cleanup(func() { synth.UseSampleSets(oldSets...) })
-	if got := Missing(main.Reader(), drums); len(got) != 1 || !strings.Contains(got[0].Text, `\808bd is not found: it is a sample the glicol module brings`) {
+	// a sample there is none of is not of a module: a set that names one plays
+	if got := Missing(main.Reader(), "kick: seq 60 _ 60 _ >> sp \\nosuch\n"); len(got) != 0 {
 		t.Errorf("a sample that is not here: %+v", got)
 	}
-	synth.UseSampleSets(oldSets...)
 	var out int
 	notes, err := Render(engine.New(), t.TempDir(), set, 1, func(b []float32) error { out += len(b); return nil })
 	if err != nil {

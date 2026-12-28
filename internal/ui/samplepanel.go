@@ -165,6 +165,18 @@ func (a *App) sampleSound(r smpRow) *synth.Sample {
 
 var waveBlocks = []rune(" ▁▂▃▄▅▆▇█")
 
+// aSample is the name of a sample there is, for a line that shows how one
+// is played, or a made-up one where there is none yet.
+func (a *App) aSample() string {
+	if banks := synth.Banks(); len(banks) > 0 {
+		return banks[0].Name
+	}
+	if own := a.ownSamples(); len(own) > 0 {
+		return own[0]
+	}
+	return "mysample"
+}
+
 func (a *App) drawSamples(f *frame, w, h int) {
 	th := a.th
 	set := a.song()
@@ -172,7 +184,7 @@ func (a *App) drawSamples(f *frame, w, h int) {
 	accent := style{fg: th.Pane.fg, bg: th.Base.bg, bold: true}
 	if len(rows) == 0 {
 		f.text(0, 1, "SAMPLES", accent, w)
-		line := a.example(lang.ExampleSample, "guitar")
+		line := a.example(lang.ExampleSample, a.aSample())
 		if line == "" {
 			f.text(0, 3, "The set plays no samples yet.", th.Muted, w)
 			f.text(0, 4, "r here records one as the set plays.", th.Muted, w)

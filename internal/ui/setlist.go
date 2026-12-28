@@ -198,7 +198,22 @@ func (a *App) checked(in tongue, code string) []live.Note {
 	if in.name != a.seq.Language() {
 		return nil
 	}
-	return slices.DeleteFunc(a.seq.Check(code), func(n live.Note) bool { return n.Kind != "err" && n.Kind != "ask" || n.Warn })
+	return slices.DeleteFunc(a.seq.Check(code), func(n live.Note) bool { return n.Kind != "err" && n.Kind != "ask" || n.Warn || n.Absent() != "" })
+}
+
+// absentFrom says which samples a set was played without, there being none
+// by those names: "" where it had them all.
+func absentFrom(ns []live.Note) string {
+	var names []string
+	for _, n := range ns {
+		if s := n.Absent(); s != "" && !slices.Contains(names, `\`+s) {
+			names = append(names, `\`+s)
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return " · without " + strings.Join(names, ", ") + ": there is no sample of that name here"
 }
 
 // exportMIDI (Alt+x) plays the editor's code in a second, silent Glicol for
@@ -218,12 +233,12 @@ func (a *App) exportMIDI(seconds int) {
 		a.say(a.w("cannot export: {Lang} refuses the code (see the line marked)"), true)
 		return
 	}
-	code := a.ed.Text()
+	code, base := a.ed.Text(), a.seq.Base() // the tempo it is heard at, where it names none
 	a.say(fmt.Sprintf("exporting %d seconds of MIDI…", seconds), false)
 	go func() {
 		msg, isErr := func() (string, bool) {
 			e := engine.New()
-			played, order, ns, err := live.CollectIn(in.run, e, paths.CacheDir(), code, float64(seconds))
+			played, order, ns, err := live.CollectAt(in.run, e, paths.CacheDir(), base, code, float64(seconds))
 			if err != nil {
 				return "export failed: " + err.Error(), true
 			}
@@ -232,6 +247,7 @@ func (a *App) exportMIDI(seconds int) {
 					return "export stopped: " + n.Text, true
 				}
 			}
+			without := absentFrom(ns)
 			bpm := e.BPM()
 			notes, names, skipped := midi.FromPlayed(played, bpm, order)
 			if len(notes) == 0 {
@@ -254,7 +270,7 @@ func (a *App) exportMIDI(seconds int) {
 			if skipped > 0 {
 				msg += fmt.Sprintf(", %d sample hit(s) left out", skipped)
 			}
-			return msg, false
+			return msg + without, without != ""
 		}()
 		a.later(msg, isErr)
 	}()

@@ -16,8 +16,8 @@ import (
 // happens on: the chains heard whenever they change, every note (its
 // chain, MIDI note, what plays it, how long it sounds, and where in the
 // code it lights), a song's sections as they start, and what the set
-// says in the log. With then, that code is run halfway through, as
-// Alt+Enter would.
+// says in the log. With then, that set is run halfway through, as when it
+// is opened and Alt+Enter runs it.
 func Events(eng *engine.Engine, cacheDir, code string, seconds float64, then string) ([]string, error) {
 	return EventsIn(chosen.Runner(), eng, cacheDir, code, seconds, then)
 }
@@ -71,6 +71,7 @@ func EventsIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, second
 		}
 		said = len(notes)
 	}
+	s.OfSet(1)
 	s.Run(code, 1)
 	tell(0)
 	var chains []string
@@ -80,6 +81,7 @@ func EventsIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, second
 		s.tick()
 		at := eng.Rendered()
 		if then != "" && until >= half {
+			s.OfSet(2)
 			s.Run(then, 2)
 			then = ""
 		}

@@ -220,11 +220,21 @@ func mistakesOf(code string) []lang.Mistake {
 }
 
 // lacksOf is why a set made from a plan cannot be played here though
-// nothing in the plan is wrong: its sounds are made with an effect or a
-// sample of a module that is not added. nil: it lacks nothing.
-func lacksOf(code string) error {
+// nothing in the plan is wrong: its sounds are made with an effect of a
+// module that is not added, or parts, those made from the plan, play a
+// sample there is none of. nil: it lacks nothing.
+func lacksOf(code string, parts map[string]*plan.Part) error {
+	const not = "nothing is written, as what the plan asks for is not all here: "
 	if lacks := live.Missing(language, code); len(lacks) > 0 {
-		return fmt.Errorf("nothing is written, as what the plan asks for is not all here: %s", lacks[0].Text)
+		return errors.New(not + lacks[0].Text)
+	}
+	loadSamples()
+	for _, chain := range slices.Sorted(maps.Keys(parts)) {
+		if s := parts[chain].Sound; s.Source == "sample" {
+			if files, builtin := synth.SampleFiles(s.Name); len(files) == 0 && !builtin {
+				return errors.New(not + live.NoSample(s.Name))
+			}
+		}
 	}
 	return nil
 }

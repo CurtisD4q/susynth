@@ -82,7 +82,7 @@ func TestTheSoundOfEverySetIsTheSameFromTheModuleGivenOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, role := range []string{"reader", "expander", "engine", "engine-0-13-5", "samples"} {
+	for _, role := range []string{"reader", "expander", "engine", "engine-0-13-5"} {
 		if m.Files[role].SHA256 == "" {
 			t.Fatalf("the module at %s gives no sha256 for its %s", modtest.Glicol.Commit[:12], role)
 		}

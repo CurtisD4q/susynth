@@ -8,6 +8,9 @@ import (
 // AllDevices is the MIDI input setting that means every device there is.
 const AllDevices = "all"
 
+// ErrNoDevices is OpenAll's when there is nothing to listen to.
+var ErrNoDevices = errors.New("no MIDI devices found (and no ALSA sequencer to wait for one on)")
+
 // All is MIDI coming in from every device at once.
 type All struct {
 	seq *seqIn
@@ -40,7 +43,7 @@ func OpenAll(got func(port string, m Message)) (*All, error) {
 		if len(errs) > 0 {
 			return nil, errors.Join(errs...)
 		}
-		return nil, errors.New("no MIDI devices found (and no ALSA sequencer to wait for one on)")
+		return nil, ErrNoDevices
 	}
 	return a, nil
 }

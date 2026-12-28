@@ -41,6 +41,9 @@ type SessionConfig struct {
 	// Log, optional, hears what the person should know: a plug-in not
 	// found, a crash, a parameter that does not exist.
 	Log func(text string, warn bool)
+	// Words, optional, puts the words of the set's language into what is said
+	// (internal/words): its word for a part, and its comment mark.
+	Words func(text string) string
 	// Effects, optional, gives the names of the effects that are no
 	// plug-ins: a name no plug-in has may be a slip for one of them.
 	Effects func() []string
@@ -183,6 +186,14 @@ func NewSession(cfg SessionConfig) *Session {
 		cfg.Late = 40 * time.Millisecond
 	}
 	return &Session{cfg: cfg, plugs: map[string]*plug{}, said: map[string]bool{}}
+}
+
+// inWords is an error in the words of the set's language.
+func (s *Session) inWords(text string) error {
+	if s.cfg.Words != nil {
+		text = s.cfg.Words(text)
+	}
+	return errors.New(text)
 }
 
 func (s *Session) log(warn bool, format string, a ...any) {
@@ -439,9 +450,9 @@ func (p *plug) load() {
 			effects = s.cfg.Effects()
 		}
 		if how := busHas(p.name, effects); p.fx && how != "" {
-			err = errors.New(how)
+			err = s.inWords(how)
 		} else if errors.Is(err, errNotHere) {
-			err = errors.New(notHere(s.Found(), p.name, p.fx, effects))
+			err = s.inWords(notHere(s.Found(), p.name, p.fx, effects))
 		}
 	}
 	if err != nil {
@@ -450,10 +461,10 @@ func (p *plug) load() {
 	}
 	switch {
 	case p.fx && info.Kind != plugin.Effect:
-		fail(errors.New("it is an instrument: a chain plays it (// lead plays NAME); through is for effects"))
+		fail(s.inWords("it is an instrument: a {part} plays it ({//} lead plays NAME); through is for effects"))
 		return
 	case !p.fx && info.Kind != plugin.Instrument:
-		fail(errors.New("it is an effect: a chain goes through it (// lead through NAME); plays is for instruments"))
+		fail(s.inWords("it is an effect: a {part} goes through it ({//} lead through NAME); plays is for instruments"))
 		return
 	}
 	p.info = info
@@ -1103,7 +1114,7 @@ func (p *plug) crashed(gone bool) {
 		p.failed = errors.New("it keeps crashing")
 		p.evmu.Unlock()
 		p.life.To(plugin.Closed)
-		p.s.log(true, "plug-in %s keeps crashing and has been stopped; Glicol's own sound plays in its place", p.info.Name)
+		p.s.log(true, "plug-in %s keeps crashing and has been stopped; the set's own sound plays in its place", p.info.Name)
 		return
 	}
 	go func() {

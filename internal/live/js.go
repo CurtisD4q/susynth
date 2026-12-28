@@ -41,7 +41,7 @@ func lineBack(back runner.Places, line int) int {
 	return back.Line(line)
 }
 
-// sampleNames are the samples s() picks from: Glicol's, then your banks.
+// sampleNames are the samples s() picks from: the modules', then your banks.
 func sampleNames() []string {
 	names := ownSamples()
 	for _, b := range synth.Banks() {

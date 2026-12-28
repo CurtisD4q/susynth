@@ -184,11 +184,11 @@ func TestWhatIsNotFetched(t *testing.T) {
 		t.Error("a site that was not allowed was asked, by being sent on to")
 	}
 
-	// Glicol's own samples keep their names, and the person's own sample wins
+	// a module's samples keep their names, and the person's own sample wins
 	n := asked.Load()
-	_, notes, _ := render(t, "// ##addSampleFiles(\"808bd\", \""+site.URL+"/kick.wav\")#\no: seq 60 >> sp \\808bd", 0.5)
-	if len(notes) != 2 || !notes[0].Warn || !strings.Contains(notes[0].Text, "one of Glicol's own") {
-		t.Errorf("a Glicol sample's name:\n%s", kinds(notes))
+	_, notes, _ := render(t, "// ##addSampleFiles(\"test_kick\", \""+site.URL+"/kick.wav\")#\no: seq 60 >> sp \\test_kick", 0.5)
+	if len(notes) != 2 || !notes[0].Warn || !strings.Contains(notes[0].Text, "a sample a module brings") {
+		t.Errorf("a module's sample's name:\n%s", kinds(notes))
 	}
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "mine.wav"), toneWAV(), 0o644)
