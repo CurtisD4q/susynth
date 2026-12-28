@@ -198,13 +198,18 @@ func (s Song) view(sec Section) View {
 				}
 			}
 		}
-		bins := s.bins(p, sec)
+		bins, own := s.bins(p, sec), 0.0
 		n = max(n, len(bins))
 		for _, b := range bins {
 			for k := range b {
 				sum[k] += b[k]
-				total += b[k]
+				own += b[k]
 			}
+		}
+		total += own
+		// noise, or a tone that is only there, has no notes and is heard
+		if !p.Bus && len(p.Notes) == 0 && db(own/float64(max(len(bins), 1))) > quiet {
+			v.Parts = append(v.Parts, p.Name)
 		}
 	}
 	if v.Bars > 0 {

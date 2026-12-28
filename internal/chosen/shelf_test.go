@@ -9,6 +9,8 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/knocktest"
 	"github.com/CurtisD4q/susynth/internal/modules"
+	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // The shelf has every language added, each found by its files' ending and
@@ -74,5 +76,75 @@ func TestTheShelf(t *testing.T) {
 	}
 	if _, err := For("b.zz").Reader(); err == nil || !strings.HasPrefix(err.Error(), "the zz module cannot be used: ") {
 		t.Errorf("one with no reader: %v", err)
+	}
+}
+
+// A language that its module runs in a helper is on the shelf as another is,
+// and is played: its notes come from a copy of it in the helper.
+func TestALanguageInAHelperIsOnTheShelf(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv(Env, "")
+	t.Setenv("SUSYNTH_DATA", data)
+	t.Setenv("SUSYNTH_CACHE", filepath.Join(data, "cache"))
+	m, err := modules.Add(modules.Dir(), knocktest.Both(t), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Compile(m); err != nil {
+		t.Fatalf("as it is added: %v", err)
+	}
+	l := For("a.rounds")
+	if l == nil {
+		t.Fatal("it is not on the shelf")
+	}
+	r, err := l.Reader()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(l.host.Close)
+	const set = "tempo 120\nlead:\n play 60 for 0.1\n rest 0.5"
+	if got := r.Read(set); len(got.Parts) != 1 || got.Parts[0].Name != "lead" || len(got.Mistakes) != 0 {
+		t.Errorf("read: %+v", got)
+	}
+	run, err := l.Runner()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := run.Engine().Start(lang.Options{SampleRate: 48000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	if err := p.Update("lead:\n nothing such"); err == nil {
+		t.Error("a set with a mistake is taken")
+	} else if line, text, ok := run.Explain("", err); !ok || line != 2 || text == "" {
+		t.Errorf("a set with a mistake: line %d %q (%v)", line, text, err)
+	}
+	if err := p.Update(set); err != nil {
+		t.Fatal(err)
+	}
+	p.(runner.Unheard).Unheard(true)
+	notes := 0
+	for range 400 { // four seconds
+		b, err := p.Render(480)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range b.Notes {
+			if n.Part != "lead" || n.Pitch != 60 {
+				t.Fatalf("%+v", n)
+			}
+			notes++
+		}
+	}
+	if notes != 16 && notes != 15 { // one each quarter of a second
+		t.Errorf("%d notes in four seconds", notes)
+	}
+	// its module is taken away: what is loaded goes on, and that is said
+	if err := modules.Remove(modules.Dir(), "rounds"); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Read(set + "\n"); len(got.Parts) != 1 {
+		t.Errorf("read when its module is gone: %+v", got)
 	}
 }

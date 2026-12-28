@@ -69,21 +69,33 @@ var (
 
 	watchMu sync.Mutex
 	watches = map[string]*modules.Watch{} // of each language that was loaded, by its module's name
+	noted   []string                      // what was said of the languages' helpers, and not yet asked for
 )
 
-// watching has Notes tell of what becomes of m, whose reader is loaded.
-func watching(m modules.Module) {
+// watching has Notes tell of what becomes of m, whose file role reads its sets
+// and is loaded.
+func watching(m modules.Module, role string) {
 	watchMu.Lock()
 	defer watchMu.Unlock()
-	watches[m.Name] = modules.NewWatch(m, "reader")
+	watches[m.Name] = modules.NewWatch(m, role)
+}
+
+// note keeps something said of a language's helper for Notes: the last few.
+func note(text string) {
+	watchMu.Lock()
+	defer watchMu.Unlock()
+	if noted = append(noted, text); len(noted) > 8 {
+		noted = noted[1:]
+	}
 }
 
 // Notes is what to say of the languages' modules since it was last asked:
 // that another has been put in the place of one, or it was removed, while
-// it is in use.
+// it is in use; and that the helper of one stopped.
 func Notes() (said []string) {
 	watchMu.Lock()
 	defer watchMu.Unlock()
+	said, noted = noted, nil
 	for _, name := range slices.Sorted(maps.Keys(watches)) {
 		if s := watches[name].Changed(); s != "" {
 			said = append(said, s)
@@ -197,7 +209,7 @@ func from(m modules.Module, cache string, coming *modhost.Coming) (runner.Runner
 		return nil, fmt.Errorf("the %s module's reader does not say how its sets are made ready for its engine: it is a reader only", m.Name)
 	}
 	d := l.Describe()
-	watching(m)
+	watching(m, "reader")
 	plays := glicolrun.EngineFrom(l, func(version string) ([]byte, error) {
 		return modengine.Load(m, modengine.Role(version, d.Version))
 	}, func(version, cache string) string {

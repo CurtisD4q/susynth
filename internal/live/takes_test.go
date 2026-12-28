@@ -57,7 +57,7 @@ func TestFitASample(t *testing.T) {
 	s := New(engine.New(), testCache)
 	defer s.Close()
 	<-s.Ready()
-	code := "// fit \\guitar 2 beats\nb: seq 60 >> sp \\guitar"
+	code := "// fit \\test_string 2 beats\nb: seq 60 >> sp \\test_string"
 	s.Eng.SetBPM(120)
 	gl, extra, notes := s.prepareSamples(code, false)
 	if len(notes) > 0 || len(extra) != 1 {
@@ -178,13 +178,13 @@ func TestABounceIsOnTheBeat(t *testing.T) {
 // a chain plays them as notes.
 func TestRetimeAndSliceABounce(t *testing.T) {
 	for line, want := range map[string]string{
-		"// fit \\guitar to 16ths":               "say how many beats",
-		"// fit \\guitar 4 beats to 5ths":        "a fit line is",
-		"// a plays 99 slices of \\guitar":       "up to 64 slices",
-		"// fit \\guitar 2 beats to 8ths at 50%": "",
-		"// a plays slices of \\guitar":          "",
+		"// fit \\test_string to 16ths":               "say how many beats",
+		"// fit \\test_string 4 beats to 5ths":        "a fit line is",
+		"// a plays 99 slices of \\test_string":       "up to 64 slices",
+		"// fit \\test_string 2 beats to 8ths at 50%": "",
+		"// a plays slices of \\test_string":          "",
 	} {
-		ms := glicoltest.Mistakes(line + "\na: seq 60 >> sp \\guitar")
+		ms := glicoltest.Mistakes(line + "\na: seq 60 >> sp \\test_string")
 		if (want == "") != (len(ms) == 0) || want != "" && !strings.Contains(ms[0].Text, want) {
 			t.Errorf("%s: %+v", line, ms)
 		}
@@ -194,7 +194,7 @@ func TestRetimeAndSliceABounce(t *testing.T) {
 	defer s.Close()
 	<-s.Ready()
 	s.SetChangeOn(OnNow)
-	s.Run("// bpm 120\n// record \\hit 2 beats from lead\n// fit \\hit to 8ths\n// chop plays slices of \\hit\nlead: seq 60 _ 67 72 >> sawsynth 0.001 0.08 >> mul 0.3\nchop: seq 60 61 >> sp \\808bd >> mul 1\n", 1)
+	s.Run("// bpm 120\n// record \\hit 2 beats from lead\n// fit \\hit to 8ths\n// chop plays slices of \\hit\nlead: seq 60 _ 67 72 >> sawsynth 0.001 0.08 >> mul 0.3\nchop: seq 60 61 >> sp \\test_kick >> mul 1\n", 1)
 	play(s, 2.2)
 	said := ""
 	for _, n := range s.Notes() {
@@ -208,7 +208,7 @@ func TestRetimeAndSliceABounce(t *testing.T) {
 	if !strings.Contains(said, "\\hit in ") || !strings.Contains(said, "begin at beats 0") {
 		t.Errorf("said %q", said)
 	}
-	if n := s.Check("// a plays slices of \\nosuch\na: seq 60 >> sp \\808bd"); len(n) == 0 || !strings.Contains(n[0].Text, "no sample") {
+	if n := s.Check("// a plays slices of \\nosuch\na: seq 60 >> sp \\test_kick"); len(n) == 0 || !strings.Contains(n[0].Text, "no sample") {
 		t.Errorf("slices of a sample not there: %+v", n)
 	}
 }

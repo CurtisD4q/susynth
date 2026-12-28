@@ -113,6 +113,9 @@ func (a *App) heardSet() *songmodel.Set { return a.songOf(a.withSound(a.ed.Text(
 // that line is: a line the sound file added is the sound file's, by its
 // own number, and is no line of the editor's (0).
 func (a *App) placed(line int, text string) (int, string) {
+	if !a.sameTongue() {
+		return line, text
+	}
 	if w := a.sound.Where(a.lastRunText, a.mark(), line); w > 0 {
 		return 0, fmt.Sprintf("%s: line %d: %s", filepath.Base(a.sound.Path), w, text)
 	}
@@ -137,8 +140,7 @@ func (a *App) pollSound(now time.Time) {
 	if had != nil && a.sound == nil && !ok { // taken away: its mix goes with it
 		a.unmixSound(had)
 	}
-	if a.lastRunText != "" && a.playing() {
-		a.give(a.lastRunText, 0, false)
+	if a.runAgain() {
 		a.say("the sound file changed: it is heard on the next bar", false)
 	}
 }
@@ -296,7 +298,8 @@ func (a *App) keepPreset(plug string) {
 	if !p.Internal && p.Location != "" && p.Key == "" {
 		if b, err := os.ReadFile(p.Location); err == nil {
 			lib = "presets/" + soundfile.LibName(plughost.BaseName(plug)) + "/" + soundfile.LibName(filepath.Base(p.Location))
-			if print, err = soundfile.Keep(lib, b); err != nil {
+			// two folders of presets may each have a Bass: both can be kept
+			if lib, print, err = soundfile.KeepBeside(lib, b); err != nil {
 				a.say("not kept: "+withoutPath(err), true)
 				return
 			}
@@ -319,9 +322,7 @@ func (a *App) keepPreset(plug string) {
 		where = "its file is in the library"
 	}
 	a.say(fmt.Sprintf("%s: preset %s kept in %s (%s)", plug, p.Name, filepath.Base(soundfile.Path(a.setFile)), where), false)
-	if a.lastRunText != "" && a.playing() {
-		a.give(a.lastRunText, 0, false)
-	}
+	a.runAgain()
 }
 
 // keepMixInSound keeps the mix as it stands in the sound file: the master's

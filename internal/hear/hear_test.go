@@ -126,3 +126,16 @@ func TestABassOnlyFelt(t *testing.T) {
 		}
 	}
 }
+
+// Noise has no notes: a section that has only that is not empty, and one
+// with it and one without are not the same.
+func TestAPartWithNoNotesIsThere(t *testing.T) {
+	wind := steady("wind", nil, 0, 0, 0, .01)
+	for i := range 160 { // the second section alone
+		wind.Bands[i] = [synth.BandCount]float64{}
+	}
+	r := Listen(song(wind, steady("still", nil), Part{Name: "hall", Bus: true, Bands: steady("", nil, .01).Bands}))
+	if a, b := r.Sections[0], r.Sections[1]; len(a.Parts) != 0 || strings.Join(b.Parts, " ") != "wind" || b.Notes != 0 {
+		t.Errorf("%+v %+v", a, b)
+	}
+}

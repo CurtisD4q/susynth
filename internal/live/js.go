@@ -14,7 +14,7 @@ import (
 // JavaScript). setBPM becomes a // bpm line at the end, which is the tempo
 // the program reads.
 func WithJS(l runner.Runner, code string) (string, []Note, runner.Places) {
-	code, notes, back, _ := language{l}.withJS(code)
+	code, notes, back, _ := language{Runner: l}.withJS(code)
 	return code, notes, back
 }
 
@@ -41,7 +41,7 @@ func lineBack(back runner.Places, line int) int {
 	return back.Line(line)
 }
 
-// sampleNames are the samples s() picks from: Glicol's, then your banks.
+// sampleNames are the samples s() picks from: the modules', then your banks.
 func sampleNames() []string {
 	names := ownSamples()
 	for _, b := range synth.Banks() {

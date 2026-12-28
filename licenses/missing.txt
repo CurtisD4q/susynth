@@ -1,0 +1,9 @@
+# What a release archive holds that has no entry in the lists of licences here
+# (THIRD-PARTY.md, LICENSES.md, LICENSE-TEXTS.txt). given_out_test.go reads it.
+#
+# A line here is not an entry, and does not say that a thing may be given out. It
+# says that nobody has written down its licence yet, so that the test can fail
+# on anything new. Nothing is added here to make the test pass: write the entry, or
+# leave the thing out. When something gets its entry, or goes, its line goes too.
+#
+# WHAT | what is known of it

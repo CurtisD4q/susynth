@@ -632,7 +632,7 @@ func (d *plugDraw) control(x, y, w, i int, on bool) {
 	// itself. As much of that as there is room for, the last first to go.
 	var marks []string
 	if d.coded != nil && d.coded(i) {
-		marks = append(marks, "//")
+		marks = append(marks, a.mark())
 	}
 	if lm := a.lfoMark(d.name, p.Name); lm != "" {
 		marks = append(marks, lm)

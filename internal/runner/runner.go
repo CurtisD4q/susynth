@@ -127,6 +127,29 @@ type Counter interface {
 	NotNumbers() int64
 }
 
+// Sayer is a Player whose language says things as it plays, beside its
+// sound and its notes: what a set has it say, and what went wrong (a
+// lang.EventSaid or a lang.EventMistake each). Said gives those since the
+// last asking; it is asked by the thread that renders, and must not wait.
+type Sayer interface {
+	Said() []lang.Event
+}
+
+// Setter is a Player that is told which set the code it is given from here on
+// is of, by a number: the same for a set that is run again as it is changed,
+// and another for another file. A language that keeps things of a set from one
+// run to the next (its loops, its counts, its place) is a new copy for another.
+type Setter interface {
+	OfSet(set int)
+}
+
+// Unheard is a Player that is told when its sound is made for a file and
+// not for the ear: nothing is lost then by waiting, and one that asks
+// another for its notes waits for them.
+type Unheard interface {
+	Unheard(unheard bool)
+}
+
 // Mixer is a Player that gives its whole sound as one, as its engine
 // makes it, with nothing of the program in the way: Mix fills dst with the
 // next frames, left and right in turn. It takes the place of Render for

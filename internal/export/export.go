@@ -6,14 +6,20 @@ package export
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"math/rand/v2"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/flacenc"
@@ -114,6 +120,7 @@ func CreateTagged(path string, tags Tags) (Writer, error) {
 	if to, err := filepath.EvalSymlinks(path); err == nil {
 		w.path = to // a link stays one: the file it names is written
 	}
+	sweep(filepath.Dir(w.path))
 	old, err := os.Stat(w.path)
 	if err == nil && !old.Mode().IsRegular() { // a device, say: there is nothing to keep, or to put in its place
 		w.format, err = begin(w.path)
@@ -158,6 +165,14 @@ func (w *whole) Write(s []float32) error {
 	return err
 }
 
+// watch has the file made with a stop watched: ctx is done when the render
+// is stopped. Without it an MP3 watches for the signals itself.
+func (w *whole) watch(ctx context.Context) {
+	if f, ok := w.format.(interface{ watch(context.Context) }); ok {
+		f.watch(ctx)
+	}
+}
+
 func (w *whole) Close() error {
 	err := w.named(w.format.Close())
 	if w.bad != nil {
@@ -182,7 +197,75 @@ func (w *whole) Discard() {
 	if w.bad == nil {
 		w.bad = errors.New("not kept")
 	}
+	if d, ok := w.format.(interface{ discard() }); ok {
+		d.discard() // nothing is made of what is thrown away
+		if w.part != "" {
+			os.Remove(w.part)
+		}
+		return
+	}
 	w.Close()
+}
+
+// ErrStopped ends a render that was stopped with Ctrl+C, by kill, or by
+// its terminal being closed.
+var ErrStopped = errors.New("stopped: nothing is written")
+
+// Stops are the signals that stop a render.
+var Stops = []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP}
+
+// left is how long a hidden file of a render must have lain untouched to
+// be taken for one that a render left behind: longer than any render goes
+// without writing, and than a folder shared with another computer, whose
+// programs cannot be asked after, could need.
+const left = time.Hour
+
+// sweep takes away the hidden files that renders left in dir when they were
+// ended with no time to clear up (killed, the computer turned off): an hour
+// of sound is a gigabyte of them. One is left where it was written within
+// the hour, or the program that wrote it is still running.
+//
+// Only a file with a name that susynth itself gives, whole, is one of them
+// (ours): a person's own file is never taken for one, whatever it begins
+// with. And the folder is read as it is named, with no sign in its name
+// taken for a pattern.
+func sweep(dir string) {
+	in, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range in {
+		pid, numbered, is := ours(e.Name())
+		if !is || !e.Type().IsRegular() {
+			continue
+		}
+		if st, err := e.Info(); err != nil || !st.Mode().IsRegular() || time.Since(st.ModTime()) < left {
+			continue
+		}
+		if numbered && (pid == os.Getpid() || running(pid)) {
+			continue
+		}
+		os.Remove(filepath.Join(dir, e.Name()))
+	}
+}
+
+// The names of a render's hidden files, whole: the file as it is written
+// (.export-NUMBER-HEX and its kind), the sound an MP3 is made from, and the
+// render a mastering keeps. NUMBER is the program's; 2.0.1 and older gave
+// the last two none.
+var (
+	oursNumbered = regexp.MustCompile(`^\.(?:export-([0-9]{1,10})-[0-9a-f]{1,20}\.(?:wav|flac|mp3)|master-([0-9]{1,10})-[0-9]{1,20}\.f32)$`)
+	oursOlder    = regexp.MustCompile(`^\.(?:export-[0-9]{1,20}\.wav|master-[0-9]{1,20}\.f32)$`)
+)
+
+// ours says whether name is one a render gives a hidden file, and the
+// number of the program that wrote it where the name has one (numbered).
+func ours(name string) (pid int, numbered, is bool) {
+	if m := oursNumbered.FindStringSubmatch(name); m != nil {
+		pid, err := strconv.Atoi(m[1] + m[2])
+		return pid, err == nil && pid > 0, true
+	}
+	return 0, false, oursOlder.MatchString(name)
 }
 
 // flacWriter writes 24-bit FLAC: the samples a WAV of the same sound has.
@@ -279,7 +362,10 @@ type mp3Writer struct {
 	tmp, out string
 	tool     string
 	args     []string
+	stop     context.Context // done when the render is stopped; nil: the signals are watched
 }
+
+func (w *mp3Writer) watch(ctx context.Context) { w.stop = ctx }
 
 func newMP3(path string, tags Tags) (format, error) {
 	tool, args, ok := MP3Tool()
@@ -290,7 +376,7 @@ func newMP3(path string, tags Tags) (format, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, err := os.CreateTemp(filepath.Dir(out), ".export-*.wav")
+	f, err := os.CreateTemp(filepath.Dir(out), fmt.Sprintf(".export-%d-*.wav", os.Getpid()))
 	if err != nil {
 		return nil, err
 	}
@@ -306,13 +392,33 @@ func newMP3(path string, tags Tags) (format, error) {
 
 func (w *mp3Writer) Write(s []float32) error { return w.wav.Write(s) }
 
+// discard takes the WAV away, and makes no MP3 of it.
+func (w *mp3Writer) discard() {
+	w.wav.Close()
+	os.Remove(w.tmp)
+}
+
 func (w *mp3Writer) Close() error {
 	defer os.Remove(w.tmp)
 	if err := w.wav.Close(); err != nil {
 		return err
 	}
-	if said, err := exec.Command(w.tool, w.args...).CombinedOutput(); err != nil {
+	// a long song takes the tool seconds: stopped then, it is ended, and
+	// neither file is left
+	ctx := w.stop
+	if ctx == nil {
+		var done func()
+		ctx, done = signal.NotifyContext(context.Background(), Stops...)
+		defer done()
+	}
+	if ctx.Err() != nil {
+		return ErrStopped
+	}
+	if said, err := exec.CommandContext(ctx, w.tool, w.args...).CombinedOutput(); err != nil {
 		os.Remove(w.out)
+		if ctx.Err() != nil {
+			return ErrStopped
+		}
 		why := strings.TrimSpace(string(said))
 		if i := strings.IndexByte(why, '\n'); i >= 0 {
 			why = why[:i]
@@ -328,9 +434,12 @@ func (w *mp3Writer) Close() error {
 // done. Without plug-ins (no helper beside the program, or a system they
 // do not run on) it is an error, and Glicol's own sound plays.
 //
+// words puts the words of the set's language into what is said of them
+// (plughost.SessionConfig).
+//
 // What it returns says, as it closes them, what each plug-in did (PluginReport).
-func Plugins(e *engine.Engine, saved map[string]plughost.Saved, warn func(string)) (done func() []PlugReport, err error) {
-	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true,
+func Plugins(e *engine.Engine, saved map[string]plughost.Saved, words func(string) string, warn func(string)) (done func() []PlugReport, err error) {
+	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true, Words: words,
 		Effects: func() []string { return modules.EffectNames(engine.EffectNames()) },
 		Log: func(text string, isWarn bool) {
 			if isWarn && warn != nil {

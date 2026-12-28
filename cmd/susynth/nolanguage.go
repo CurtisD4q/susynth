@@ -44,6 +44,9 @@ func noLanguage(why error) string {
 	if broken {
 		add = "add -replace"
 		fmt.Fprintf(&b, "susynth cannot use the %s module you added: %v\nPut a good one in its place:\n\n", chosen.Name, why)
+	} else if others := besideMain(); len(others) > 0 {
+		fmt.Fprintf(&b, "susynth can check, render, export, hear and soak sets in %s. For the editor, for a %s set, and to have a set written, it needs the %s module too.\n",
+			strings.Join(others, ", "), chosen.Ending, chosen.Name)
 	} else {
 		b.WriteString("susynth has no language yet, so it cannot play a set. Each live-coding language is a module that you add.\n")
 	}
@@ -58,4 +61,15 @@ func noLanguage(why error) string {
 	}
 	b.WriteString("\nThen start susynth again. susynth modules lists what else can be added.\n")
 	return b.String()
+}
+
+// besideMain are the names of the languages that have been added beside the
+// main one.
+func besideMain() (names []string) {
+	for _, l := range chosen.All() {
+		if !l.Main {
+			names = append(names, l.Name)
+		}
+	}
+	return names
 }

@@ -7,15 +7,11 @@
 package ui
 
 import (
-	"github.com/CurtisD4q/min-base/clean"
-	"github.com/CurtisD4q/min-base/safefile"
-	txt "github.com/CurtisD4q/min-base/text"
-	"github.com/CurtisD4q/min-base/values"
-
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -26,8 +22,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/CurtisD4q/min-base/clean"
+	"github.com/CurtisD4q/min-base/safefile"
+	txt "github.com/CurtisD4q/min-base/text"
+	"github.com/CurtisD4q/min-base/values"
 	mint "github.com/CurtisD4q/min-kit"
-
 	"github.com/CurtisD4q/susynth/internal/audio"
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/config"
@@ -40,6 +39,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/osc"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
+	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/songstate"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
 	"github.com/CurtisD4q/susynth/internal/templates"
@@ -102,8 +102,11 @@ type App struct {
 
 	presetChain string // the chain Alt+Z is to save as a preset
 	arr         arrangePane
-	lang        lang.Reader     // the language of the set, when it is not Glicol (lang.go)
+	lang        lang.Reader // the language of the set, when it is not Glicol (lang.go)
+	langName    string      // and what it is called, with what plays it (tongue)
+	langRun     runner.Runner
 	langMu      sync.RWMutex    // an export reads the language while another set may be opened
+	opening     int             // counts the sets opened and asked for: toLoad's
 	notPlayed   error           // why the sequencer does not play the set; nil: it does
 	ahead       readAhead       // the set as it was last read, to draw (lastread.go)
 	readWait    time.Duration   // how long a drawing waits for it; 0: until it is read
@@ -123,9 +126,14 @@ type App struct {
 	noteChain   string // the note Alt+d was pressed on: its chain,
 	noteIndex   int    // and which of the chain's notes it is
 
-	lastRunText string // the code last given to Glicol
-	lastRunID   int    // and that run
-	runsAgain   int    // times it was run again by itself since you ran it
+	lastRunText string         // the code last given to Glicol
+	lastRunID   int            // and that run
+	lastRunIn   string         // and the language it is in (tongue's name)
+	lastRunSet  int            // and which set it is of (whichSet)
+	which       int            // the set that is open (whichSet)
+	whichFile   map[string]int // the sets opened, by their files
+	whichLast   int            // the last number given
+	runsAgain   int            // times it was run again by itself since you ran it
 	eng         *engine.Engine
 	ed          *Editor
 	th          *Theme
@@ -233,6 +241,8 @@ type App struct {
 	setlist      []string
 	live         int       // set list index currently live, -1 = none
 	discardUntil time.Time // a second go-live inside this window discards unsaved edits
+	saveOver     string    // the file ^S has asked about writing over, and has not yet
+	exports      exports   // the exports of sound being written (export.go)
 
 	recFile string
 	quit    bool
@@ -337,9 +347,15 @@ func (a *App) addTemplates() {
 
 func (a *App) loadInitial(o Options, first bool) {
 	text := a.firstSet()
+	later := ""    // a set whose language is not loaded: the screen does not wait for it
+	fresh := false // or a new one, in such a language
 	switch {
 	case o.File != "":
 		if b, err := paths.ReadSet(paths.Expand(o.File)); err == nil {
+			if l := chosen.For(o.File); l != nil && !l.Loaded() && a.uiDo != nil {
+				later = absOf(paths.Expand(o.File))
+				break
+			}
 			if err := a.speak(o.File); err != nil {
 				a.say(filepath.Base(o.File)+" was not opened: "+clean.Line(err.Error()), true)
 				break
@@ -362,11 +378,21 @@ func (a *App) loadInitial(o Options, first bool) {
 		if p := chosen.Find(paths.SetsDir(), a.cfg.Set); !values.Within(paths.SetsDir(), p) {
 			a.say("not loading "+clean.Line(a.cfg.Set)+": it is outside the sets folder", true)
 		} else if b, err := paths.ReadSet(p); err == nil {
+			if l := chosen.For(p); l != nil && !l.Loaded() && a.uiDo != nil {
+				later = absOf(p)
+				break
+			}
 			if err := a.speak(p); err != nil {
 				a.say(filepath.Base(p)+" was not opened: "+clean.Line(err.Error()), true)
 				break
 			}
 			text, a.setName, a.setFile = string(b), a.cfg.Set, p
+		}
+	default: // a new set, in the language last used
+		if l := a.lastLanguage(); l != nil && !l.Loaded() && a.uiDo != nil {
+			fresh = true
+		} else if a.speakIn(l) == nil {
+			text = a.firstSet()
 		}
 	}
 	a.ed = newEditor(text)
@@ -379,21 +405,30 @@ func (a *App) loadInitial(o Options, first bool) {
 		}
 	}
 	if a.setFile != "" { // the state beside the set: nothing is asked at start-up
+		a.savedAs(a.setFile)
 		a.markSetOnDisk(text)
 		if st, err := songstate.Read(songstate.Path(a.setFile)); err == nil {
 			left := a.useState(st, opened)
 			a.knowState(a.setFile, st)
-			if left > 0 {
-				a.say(a.setName+"'s state is open"+leftOut(left), false)
+			if said := a.formerNames() + leftOut(left); said != "" {
+				a.say(a.setName+"'s state is open"+said, false)
 			}
 		} else {
 			if !errors.Is(err, os.ErrNotExist) {
 				a.say("the state of "+a.setName+" was not opened: "+err.Error(), true)
+			} else if was := a.formerNames(); was != "" {
+				a.say(a.setName+" is open"+was, false)
 			}
 			a.noState(a.setFile)
 			a.knowState(a.setFile, nil)
 		}
 		a.loadSound(false)
+	}
+	switch {
+	case later != "":
+		a.loadSetAs(later, begun)
+	case fresh:
+		a.newSet()
 	}
 }
 
@@ -401,7 +436,8 @@ func (a *App) shutdown() {
 	if a.views != nil {
 		a.views.stop()
 	}
-	a.eng.StopRecording() // a recording still going is finished and kept
+	a.exports.end(3 * time.Second) // what one has written is taken away, and not left hidden
+	a.eng.StopRecording()          // a recording still going is finished and kept
 	a.seqCancel()
 	if a.lnk != nil {
 		a.lnk.Stop()
@@ -949,6 +985,7 @@ func (a *App) ctrlKey(r rune) {
 		} else if a.setFile == "" && a.toMake != "" {
 			initial = shortPath(a.toMake)
 		}
+		a.saveOver = ""
 		a.startPrompt("save", "save set as (name or path): ", initial)
 	case 'o':
 		if !a.mayReplaceEditor() {
@@ -992,7 +1029,7 @@ func (a *App) eval(all bool) {
 // give gives Glicol code to run: the editor's, or what glicol.Alone makes
 // of it, which has the editor's lines on the editor's line numbers.
 func (a *App) give(code string, cursor int, all bool) {
-	if a.unplayed() {
+	if a.relearn() || a.unplayed() {
 		return
 	}
 	a.errs = nil
@@ -1004,8 +1041,14 @@ func (a *App) give(code string, cursor int, all bool) {
 	}
 	a.runsAgain = 0
 	a.lastRunText = code
-	a.lastRunID = a.seq.Run(a.withSound(code), cursor)
+	in := a.tongue()
+	a.lastRunIn, a.lastRunSet = in.name, a.which
+	a.seq.OfSet(a.which)
+	a.lastRunID = a.seq.RunIn(in.name, in.run, a.withSound(code), cursor)
 	a.runStarted(a.lastRunID)
+	if a.seq.IsReady() && a.seq.Waiting() {
+		a.say(a.w("{Lang} is starting: your code runs, and what plays stops, when it is ready"), false)
+	}
 	if !a.seq.IsReady() {
 		if err := a.seq.Err(); err != nil {
 			return
@@ -1340,13 +1383,20 @@ func (a *App) finishPrompt(kind, name string) {
 	}
 }
 
-var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._ -]{0,60}$`)
+var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._ -]*$`)
+
+// maxSetName is the most characters a set's name has, its ending aside.
+const maxSetName = 61
 
 // setPath is the file of the set called name in the sets folder: with
 // ending, where the name has no set's ending.
 func setPath(name, ending string) (string, error) {
-	if !nameRe.MatchString(strings.TrimSuffix(name, chosen.Ending)) || strings.Contains(name, "..") {
+	bare := strings.TrimSuffix(name, chosen.Ending)
+	if !nameRe.MatchString(bare) || strings.Contains(name, "..") {
 		return "", errors.New("use letters, digits, - _ . and spaces in set names")
+	}
+	if len(bare) > maxSetName {
+		return "", fmt.Errorf("that name is too long: it has %d characters, and a set's has %d at most", len(bare), maxSetName)
 	}
 	if !chosen.IsSet(name) {
 		name += ending
@@ -1403,8 +1453,15 @@ func (a *App) saveSet(name string) {
 			err = fmt.Errorf("there is no folder %s", shortPath(filepath.Dir(p)))
 		}
 	}
+	if err == nil && own == "" && !a.mayWriteOver(name, p) {
+		return
+	}
 	if err == nil && a.changedUnseen(p) {
 		return // asked first; ^S after it saves
+	}
+	var moved []string // another set's files, which were kept under this one's name
+	if err == nil {
+		moved, err = chosen.MakeRoom(p)
 	}
 	if err == nil {
 		err = safefile.WriteString(p, a.ed.Text(), 0o644)
@@ -1415,6 +1472,7 @@ func (a *App) saveSet(name string) {
 	}
 	a.setName, a.dirty = chosen.SetName(p), false
 	a.setFile, a.toMake = p, ""
+	a.savedAs(p)
 	a.markSetOnDisk(a.ed.Text())
 	if own == "" { // saved with another ending, it is a set in another language
 		if err := a.speak(p); err != nil {
@@ -1424,8 +1482,45 @@ func (a *App) saveSet(name string) {
 	}
 	a.keepTakesLogged()
 	if a.saveState(p) {
-		a.say("saved "+shortPath(p)+" and its state ("+filepath.Base(songstate.Path(p))+")"+a.theirsSaid()+a.unkeptSaid(), false)
+		a.say("saved "+shortPath(p)+" and its state ("+filepath.Base(songstate.Path(p))+")"+a.theirsSaid()+a.unkeptSaid()+movedSaid(moved), false)
 	}
+}
+
+// mayWriteOver checks before a set is saved as typed, in the file p, where
+// another set has that file: a pop-up off the Play page, and on it a second
+// Enter at the same question.
+func (a *App) mayWriteOver(typed, p string) bool {
+	was := a.saveOver
+	a.saveOver = ""
+	there, err := os.Stat(p)
+	if err != nil || !there.Mode().IsRegular() {
+		return true
+	}
+	if own, err := os.Stat(a.setFile); err == nil && os.SameFile(own, there) {
+		return true // the open set's, by another path
+	}
+	name := chosen.SetName(p)
+	if a.page != pagePlay && a.inMint {
+		return mint.Confirm("There is a set called "+name+". Write over it?", "It is another set than the one that is open: its code and its state are lost.")
+	}
+	if was == p {
+		return true
+	}
+	a.saveOver = p
+	a.startPrompt("save", name+" is another set. Enter again writes over it, Esc does not: ", typed)
+	return false
+}
+
+// movedSaid names the files of another set that chosen.MakeRoom moved.
+func movedSaid(moved []string) string {
+	if len(moved) == 0 {
+		return ""
+	}
+	var names []string
+	for _, p := range moved {
+		names = append(names, filepath.Base(p))
+	}
+	return " · another set was called that: its files are now " + andList(names)
 }
 
 func (a *App) loadSet(name string) { a.loadSetAs(name, opened) }
@@ -1441,6 +1536,9 @@ func (a *App) loadSetAs(name string, how opening) {
 	var text string
 	if err == nil {
 		text, err = readSetFile(p)
+	}
+	if err == nil && a.toLoad(p, func() { a.loadSetAs(name, how) }) {
+		return
 	}
 	if err == nil {
 		err = a.speak(p)
@@ -1471,16 +1569,42 @@ func (a *App) putSet(p, text string) {
 	a.setName, a.dirty = chosen.SetName(p), false
 	a.errs, a.marks = nil, map[int]bool{}
 	a.setFile, a.toMake = p, ""
+	a.whichSet(p)
+	a.opening++
 	a.markSetOnDisk(text)
 }
 
-func (a *App) listSets() string {
-	ents, _ := os.ReadDir(paths.SetsDir())
-	var names []string
-	for _, e := range ents {
-		if chosen.IsSet(e.Name()) {
-			names = append(names, chosen.SetName(e.Name()))
+// whichSet has the set in file be the one that is open: which one that is, by a
+// number, is what the sequencer is told with each run (live.Seq's OfSet). A file
+// opened again is the set it was, so that what plays of it goes on as it is
+// changed; one that has no file is another each time.
+func (a *App) whichSet(file string) {
+	if file != "" {
+		if n, ok := a.whichFile[absOf(file)]; ok {
+			a.which = n
+			return
 		}
+	}
+	a.whichLast++
+	a.which = a.whichLast
+	if file != "" {
+		a.savedAs(file)
+	}
+}
+
+// savedAs has file be that of the set that is open, and no other.
+func (a *App) savedAs(file string) {
+	if a.whichFile == nil {
+		a.whichFile = map[string]int{}
+	}
+	maps.DeleteFunc(a.whichFile, func(_ string, n int) bool { return n == a.which })
+	a.whichFile[absOf(file)] = a.which
+}
+
+func (a *App) listSets() string {
+	var names []string
+	for _, file := range chosen.SetsIn(paths.SetsDir()) {
+		names = append(names, chosen.SetName(file))
 	}
 	if len(names) == 0 {
 		return "(none saved yet)"

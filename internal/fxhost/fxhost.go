@@ -8,8 +8,10 @@
 // The sound that comes back is the helper's, bit for bit, and is waited
 // for: an effect is never late by a block. A helper that stops is started
 // again, and its effects are made again as they were, without what was
-// still ringing in them. While it is gone, or if it does not answer in
-// time, the sound goes by unchanged.
+// still ringing in them. So is one that hangs, which is ended first: where
+// an effect does not answer, the helper itself is asked something, and one
+// that does not answer that either hangs. While it is gone, or if an effect
+// does not answer in time, the sound goes by unchanged.
 package fxhost
 
 import (
@@ -45,8 +47,15 @@ type Config struct {
 // Host is a running effects helper, as a source of effects.
 type Host struct {
 	cfg   Config
-	h     *helper.Helper
+	run   helper.Config // how it is started, and started again
+	h     atomic.Pointer[helper.Helper]
 	names []fxhelp.Named
+
+	mu     sync.Mutex    // held as gone and gen change with the helper, and as it is closed
+	closed bool          // no helper is started any more
+	asking atomic.Bool   // whether it answers at all is being asked (ask)
+	pong   chan struct{} // it answered
+	hung   []time.Time   // when it was ended for hanging, of late; ask's alone
 
 	gone atomic.Bool   // the helper is not running now
 	gen  atomic.Uint32 // how many times it has been started
@@ -81,9 +90,9 @@ func Open(cfg Config) (*Host, error) {
 	if cfg.Name == "" {
 		cfg.Name = "effects helper"
 	}
-	host := &Host{cfg: cfg, stop: make(chan struct{})}
+	host := &Host{cfg: cfg, stop: make(chan struct{}), pong: make(chan struct{}, 1)}
 	named := make(chan []fxhelp.Named, 1)
-	h, err := helper.Start(helper.Config{
+	host.run = helper.Config{
 		Name: cfg.Name, Path: cfg.Path, Protocol: fxhelp.Protocol, Version: fxhelp.Version,
 		Env: append(run.BaseEnv(), collectSooner),
 		OnLine: func(line string) {
@@ -97,23 +106,27 @@ func Open(cfg Config) (*Host, error) {
 					case named <- got:
 					default:
 					}
+					select {
+					case host.pong <- struct{}{}:
+					default:
+					}
 				}
 			}
 		},
 		OnRestart: func(int, string) {
-			host.gen.Add(1) // every effect is made again when it next has sound
-			host.gone.Store(false)
+			host.back()
 			host.log(true, cfg.Name+" stopped and was started again: its effects begin again")
 		},
 		OnFail: func(why string) {
 			host.gone.Store(true)
 			host.log(true, cfg.Name+" stopped and is not started again ("+why+"): the sound goes by its effects unchanged")
 		},
-	})
+	}
+	h, err := helper.Start(host.run)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", cfg.Name, err)
 	}
-	host.h = h
+	host.h.Store(h)
 	if err := h.Send("names"); err != nil {
 		h.Stop(time.Second)
 		return nil, err
@@ -163,6 +176,82 @@ func (host *Host) notMade(name string) {
 	host.log(true, fmt.Sprintf("%s: %s is one of its effects and it did not make it, and the sound goes by it unchanged", host.cfg.Name, name))
 }
 
+// back is for when a helper has been started again: every effect is made
+// again when it next has sound.
+func (host *Host) back() {
+	host.mu.Lock()
+	defer host.mu.Unlock()
+	host.gen.Add(1)
+	host.gone.Store(host.closed)
+}
+
+// mostHung is how often a helper may hang within a minute and be started
+// again, as one that stops may stop.
+const mostHung = 3
+
+// ask finds out, beside the sound, whether the helper hangs or only one of
+// its effects does. One that hangs is ended and started again: it would
+// not end by itself, and none of its effects would be heard again.
+func (host *Host) ask() {
+	if host.gone.Load() || host.asking.Swap(true) {
+		return
+	}
+	go func() {
+		defer host.asking.Store(false)
+		h := host.h.Load()
+		select { // what it answered before
+		case <-host.pong:
+		default:
+		}
+		if h.Send("names") != nil {
+			return // it has stopped, and is started again for that
+		}
+		select {
+		case <-host.pong:
+			return // it is one effect: the others are heard
+		case <-host.stop:
+			return
+		case <-time.After(host.cfg.Wait * 2 / 5):
+		}
+		if h.State() == helper.Running {
+			host.startAgain(h)
+		}
+	}()
+}
+
+// startAgain ends h, which hangs, and starts another in its place.
+func (host *Host) startAgain(h *helper.Helper) {
+	host.gone.Store(true) // whoever waits for it waits no longer
+	h.Stop(0)
+	host.hung = slices.DeleteFunc(host.hung, func(at time.Time) bool { return time.Since(at) > time.Minute })
+	if len(host.hung) >= mostHung {
+		host.log(true, host.cfg.Name+" did not answer, again and again: the program is ended and not started again, and the sound goes by unchanged")
+		return
+	}
+	host.hung = append(host.hung, time.Now())
+	host.mu.Lock()
+	closed := host.closed
+	host.mu.Unlock()
+	if closed {
+		return
+	}
+	next, err := helper.Start(host.run)
+	if err != nil {
+		host.log(true, host.cfg.Name+" did not answer: the program was ended and does not start again ("+err.Error()+"), and the sound goes by unchanged")
+		return
+	}
+	host.mu.Lock()
+	host.h.Store(next)
+	closed = host.closed
+	host.mu.Unlock()
+	if closed {
+		next.Stop(0)
+		return
+	}
+	host.back()
+	host.log(true, host.cfg.Name+" did not answer: the program was ended and started again, and its effects begin again")
+}
+
 // watch notices a helper that has stopped, so that no block waits its
 // whole time for one that cannot answer.
 func (host *Host) watch() {
@@ -173,9 +262,11 @@ func (host *Host) watch() {
 		case <-host.stop:
 			return
 		case <-t.C:
-			if host.h.State() != helper.Running {
+			host.mu.Lock() // or it could say so of a helper that is back by now
+			if host.h.Load().State() != helper.Running {
 				host.gone.Store(true)
 			}
+			host.mu.Unlock()
 		}
 	}
 }
@@ -191,8 +282,12 @@ func (host *Host) log(warn bool, text string) {
 func (host *Host) Close() {
 	host.once.Do(func() {
 		close(host.stop)
+		host.mu.Lock()
+		host.closed = true
 		host.gone.Store(true)
-		host.h.Stop(2 * time.Second)
+		h := host.h.Load()
+		host.mu.Unlock()
+		h.Stop(2 * time.Second)
 	})
 }
 
@@ -239,7 +334,9 @@ func (host *Host) New(name string, sr float64, o map[string]float64) fx.Unit {
 		return nil
 	}
 	host.full.Store(false)
-	if !u.make() {
+	// one the helper only did not answer for may be there yet, or is made by
+	// the helper that is started in its place
+	if !u.make() && u.gave == 0 {
 		u.Free()
 		if host.gone.Load() {
 			return nil
@@ -274,8 +371,10 @@ type unit struct {
 	mem   fxhelp.Mem
 	block uint32
 	gen   uint32
-	lost  bool // the helper has not got it: the sound goes by
-	bad   bool // it gave what is not sound: it is not asked again, even by a helper started again
+	lost  bool          // the helper has not got it: the sound goes by
+	late  bool          // lost, as it did not answer in time: it is back once it does
+	gave  time.Duration // how long was waited for answers that did not come (Unanswered)
+	bad   bool          // it gave what is not sound: it is not asked again, even by a helper started again
 	key   []float32
 	freed bool
 }
@@ -307,13 +406,48 @@ func (u *unit) make() bool {
 	u.block = 1
 	atomic.StoreUint32(u.mem.Done, 0)
 	line := fmt.Sprintf("new\t%d\t%s\t%s\t%s\t%s", u.id, u.name, fmtFloat(u.sr), u.reg.Path, fxhelp.Options(u.opts))
-	if u.host.gone.Load() || u.host.h.Send(line) != nil {
+	u.late = false
+	if u.host.gone.Load() || u.host.h.Load().Send(line) != nil {
 		u.lost = true
 		return false
 	}
-	done, how := beside.Await(u.mem.Done, u.mem.Status, 1, time.Now().Add(5*time.Second), &u.host.gone)
-	u.lost = !done || how != fxhelp.OK
+	done, how := u.await(1, 5*time.Second)
+	u.lost, u.late = !done || how != fxhelp.OK, !done && !u.host.gone.Load()
+	if u.late {
+		u.sayLate()
+	}
 	return !u.lost
+}
+
+// await waits for the helper to finish a block, for so long at most, and has
+// it asked whether it hangs where that takes long. It is called with u.mu
+// held, or before u is shared.
+func (u *unit) await(block uint32, most time.Duration) (done bool, how uint32) {
+	began := time.Now()
+	soon := min(u.host.cfg.Wait/2, most)
+	done, how = beside.Await(u.mem.Done, u.mem.Status, block, began.Add(soon), &u.host.gone)
+	if !done && !u.host.gone.Load() {
+		u.host.ask()
+		done, how = beside.Await(u.mem.Done, u.mem.Status, block, began.Add(most), &u.host.gone)
+	}
+	if !done {
+		u.gave += time.Since(began)
+	}
+	return done, how
+}
+
+func (u *unit) sayLate() {
+	u.host.log(true, fmt.Sprintf("%s: %s did not answer in time, and the sound goes by it unchanged", u.host.cfg.Name, u.name))
+}
+
+// Unanswered is how long was waited, since it was last asked, for answers
+// that did not come: the sound may have dropped out for it.
+func (u *unit) Unanswered() time.Duration {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	d := u.gave
+	u.gave = 0
+	return d
 }
 
 func fmtFloat(v float64) string {
@@ -330,7 +464,7 @@ func (u *unit) Set(o map[string]float64) {
 	if u.freed || u.lost || u.gen != u.host.gen.Load() {
 		return // it is made again, with these, when it next has sound
 	}
-	u.host.h.Send(fmt.Sprintf("set\t%d\t%s\t%s", u.id, u.name, fxhelp.Options(o)))
+	u.host.h.Load().Send(fmt.Sprintf("set\t%d\t%s\t%s", u.id, u.name, fxhelp.Options(o)))
 }
 
 // SetKey gives the effect its sidechain for the next block.
@@ -382,6 +516,12 @@ func (u *unit) hand(out, in, key []float32) bool {
 		}
 		u.make()
 	}
+	if u.late && atomic.LoadUint32(u.mem.Done) == u.block { // it answered after all
+		u.late = false
+		if u.lost = atomic.LoadUint32(u.mem.Status) != fxhelp.OK; !u.lost { // with what it was given meanwhile
+			u.host.h.Load().Send(fmt.Sprintf("set\t%d\t%s\t%s", u.id, u.name, fxhelp.Options(u.opts)))
+		}
+	}
 	if u.lost {
 		return false
 	}
@@ -395,14 +535,14 @@ func (u *unit) hand(out, in, key []float32) bool {
 	if u.block == 0 { // the count came round: 0 is no block, and 1 is the making
 		u.block = 2
 	}
-	if u.host.h.Send(fmt.Sprintf("tick\t%d\t%d\t%d\t%s", u.id, len(in)/2, u.block, keyed)) != nil {
+	if u.host.h.Load().Send(fmt.Sprintf("tick\t%d\t%d\t%d\t%s", u.id, len(in)/2, u.block, keyed)) != nil {
 		return false
 	}
-	done, how := beside.Await(u.mem.Done, u.mem.Status, u.block, time.Now().Add(u.host.cfg.Wait), &u.host.gone)
+	done, how := u.await(u.block, u.host.cfg.Wait)
 	if !done {
 		if !u.host.gone.Load() {
-			u.lost = true // it did not answer in time: it is not waited for again
-			u.host.log(true, fmt.Sprintf("%s: %s did not answer in time, and the sound goes by it unchanged", u.host.cfg.Name, u.name))
+			u.lost, u.late = true, true // it did not answer in time: it is not waited for again
+			u.sayLate()
 		}
 		return false
 	}
@@ -432,7 +572,7 @@ func (u *unit) Free() {
 		return
 	}
 	u.freed = true
-	u.host.h.Send(fmt.Sprintf("free\t%d", u.id))
+	u.host.h.Load().Send(fmt.Sprintf("free\t%d", u.id))
 	u.reg.Close()
 }
 

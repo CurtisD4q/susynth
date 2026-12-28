@@ -2,19 +2,19 @@ package ui
 
 import (
 	"encoding/binary"
-	txt "github.com/CurtisD4q/min-base/text"
-	mint "github.com/CurtisD4q/min-kit"
-	"github.com/CurtisD4q/min-media/flac"
-	"io"
-	"slices"
-
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/CurtisD4q/min-base/clean"
+	txt "github.com/CurtisD4q/min-base/text"
+	mint "github.com/CurtisD4q/min-kit"
+	"github.com/CurtisD4q/min-media/flac"
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/instruments"
@@ -126,27 +126,54 @@ func (a *App) partsIn(file, code string) (parts []string, ok bool) {
 	switch l := chosen.For(file); {
 	case l == nil, l.Main:
 		return songmodel.For(builtIn, code).HeardParts(), true
-	case l.Name == a.language().Describe().Name:
+	case l.Name == a.tongue().name:
 		return a.songOf(code).HeardParts(), true
 	}
 	return nil, false
 }
 
+// newSet opens a new set, in the language last used.
+func (a *App) newSet() {
+	l := a.lastLanguage()
+	if a.whenLoaded(l, func(typed bool) {
+		if !typed {
+			a.newSet()
+		}
+	}) {
+		a.say("a new set opens when its language, "+l.Name+", is ready", false)
+		return
+	}
+	if err := a.speakIn(l); err != nil {
+		_ = a.speakIn(nil)
+		defer a.say("the new set is in the main language: "+clean.Line(err.Error()), true)
+	}
+	first := a.firstSet()
+	a.putSet("", first)
+	a.setName = ""
+	a.startMix, a.songPlugs, a.songFavs = nil, nil, nil
+	a.sound, a.soundAt = nil, soundStamp{}
+	a.unkept = nil
+	a.eng.SetStartMix(nil)
+	a.keepPlugSounds()
+	if first != "" {
+		a.say("new set — starter text loaded", false)
+	} else { // a language that brings none
+		a.say(a.w("a new set in {Lang}"), false)
+	}
+	a.gotoPage(pagePlay)
+}
+
 func (a *App) refreshSets() {
 	a.ps.sets = nil
-	ents, _ := os.ReadDir(paths.SetsDir())
-	for _, e := range ents {
-		if !chosen.IsSet(e.Name()) { // as ^S saves them
-			continue
-		}
-		info, err := e.Info()
+	for _, file := range chosen.SetsIn(paths.SetsDir()) { // as ^S saves them
+		info, err := os.Lstat(filepath.Join(paths.SetsDir(), file))
 		if err != nil {
 			continue
 		}
-		si := setInfo{name: chosen.SetName(e.Name()), mod: info.ModTime()}
-		if b, err := paths.ReadSet(filepath.Join(paths.SetsDir(), e.Name())); err == nil {
+		si := setInfo{name: chosen.SetName(file), mod: info.ModTime()}
+		if b, err := paths.ReadSet(filepath.Join(paths.SetsDir(), file)); err == nil {
 			si.lines = strings.Count(string(b), "\n")
-			parts, ok := a.partsIn(e.Name(), string(b))
+			parts, ok := a.partsIn(file, string(b))
 			if si.tracks = len(parts); !ok {
 				si.tracks = -1
 			}
@@ -227,9 +254,6 @@ func (a *App) sounds() []soundItem {
 	for _, name := range a.ownSamples() {
 		out = append(out, soundItem{name: name, group: "Samples", desc: sampleDesc(name), example: cat.SampleExample(name)})
 	}
-	for _, p := range synth.SampleAliases() {
-		out = append(out, soundItem{name: p[0], group: "Aliases", desc: "\\" + p[0] + " is not one of the samples: \\" + p[1] + " plays", example: cat.AliasExample(p[0])})
-	}
 	for _, in := range instruments.Catalogue {
 		desc := in.Title + ": " + in.About
 		missing := ""
@@ -295,7 +319,6 @@ var soundGroupsLast = []soundGroup{
 	{"Built-in effects", "the effects the modules you have added bring, put on a {part} by a comment: {//} {PART} through EFFECT option value … (times in beats, frequencies in Hz)"},
 	{"Buses and ducking", "effects {parts} share, and {parts} turned down as others play, by comments"},
 	{"Samples", "the samples the modules you have added bring, each played by its name"},
-	{"Aliases", "names that code asks for and the samples lack, each playing the sample it means (\\808hh plays \\808ch); a bank of the same name in your samples folder plays instead"},
 	{"Instruments", "free sampled instruments for the built-in player: {//} keys plays sfz NAME · susynth instruments install NAME fetches one · and the built-in singer: {//} lead plays voice ah oo"},
 	{"Plug-ins", "CLAP and VST3 plug-ins on this computer: {//} lead plays NAME, or {//} lead through NAME for an effect · the Plug-ins page has their controls"},
 	{"Sample banks", "your WAV folders in the samples folder: \\bank, or \\bank_2 for its third file"},
@@ -479,16 +502,7 @@ func (a *App) pageKey(k key) {
 		case isRune('s'):
 			a.toggleAskState()
 		case isRune('n'):
-			_ = a.speak("") // a new set is in the main language
-			a.putSet("", a.firstSet())
-			a.setName = ""
-			a.startMix, a.songPlugs, a.songFavs = nil, nil, nil
-			a.sound, a.soundAt = nil, soundStamp{}
-			a.unkept = nil
-			a.eng.SetStartMix(nil)
-			a.keepPlugSounds()
-			a.say("new set — starter text loaded", false)
-			a.gotoPage(pagePlay)
+			a.newSet()
 		case isRune('d') && a.ps.sel < len(a.ps.sets):
 			name := a.ps.sets[a.ps.sel].name
 			if !a.sure(armed, name, "Delete set "+name+"?", "press d again to delete set \""+name+"\"") {

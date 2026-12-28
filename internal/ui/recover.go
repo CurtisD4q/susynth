@@ -66,7 +66,7 @@ func (a *App) restoreCode(c recovery.Copy) (*mint.Screen, error) {
 		file = chosen.SetFile(k.Set) // a copy an older susynth kept
 	}
 	if err := a.speak(file); err != nil {
-		_ = a.speak("") // its text is worth having all the same
+		_ = a.speakIn(nil) // its text is worth having all the same
 	}
 	a.ed.SetText(k.Text)
 	a.lineSnap = a.ed.Lines()
@@ -84,6 +84,7 @@ func (a *App) restoreCode(c recovery.Copy) (*mint.Screen, error) {
 		a.setFile = ""
 		a.loadSound(false)
 	}
+	a.whichSet(a.setFile)
 	a.errs, a.marks = nil, map[int]bool{}
 	a.say("recovered code that was not saved — ^S saves it", false)
 	return nil, nil

@@ -28,7 +28,7 @@ func TestEvents(t *testing.T) {
 // A set's ##...# JavaScript moves its code about as it runs; what lights
 // up, and the line a refusal names, is still where it is written.
 func TestJavaScriptKeepsPlaces(t *testing.T) {
-	code := "##\nwindow.n = 60;\nreturn \"\"\n#\nkick: seq ##n# _ ##n# _ >> sp \\808bd >> mul 0.5\n"
+	code := "##\nwindow.n = 60;\nreturn \"\"\n#\nkick: seq ##n# _ ##n# _ >> sp \\test_kick >> mul 0.5\n"
 	lines, err := Events(engine.New(), testCache, code, 1, "")
 	if err != nil {
 		t.Fatal(err)

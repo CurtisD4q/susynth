@@ -5,6 +5,7 @@ import (
 	"math"
 	"sync"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
@@ -29,20 +30,20 @@ var previews struct {
 
 // makePreview renders code for its preview: two bars at its tempo, the
 // end faded out.
-func makePreview(code string) ([]float32, []float32, error) {
+func makePreview(in tongue, code string) ([]float32, []float32, error) {
 	previews.Lock()
-	if p, ok := previews.made[code]; ok {
+	if p, ok := previews.made[in.name+"\x00"+code]; ok {
 		previews.Unlock()
 		return p[0], p[1], nil
 	}
 	previews.Unlock()
 	bpm := 120.0
-	if b := songmodel.For(builtIn, code).Tempo; b != 0 {
+	if b := songmodel.For(in.run.Reader(), code).Tempo; b != 0 {
 		bpm = b
 	}
 	secs := math.Min(previewMax, previewBars*float64(engine.BeatsPerCycle)*60/bpm)
 	var l, r []float32
-	notes, err := live.Render(engine.New(), paths.CacheDir(), code, secs, func(b []float32) error {
+	notes, err := live.RenderIn(in.run, engine.New(), paths.CacheDir(), code, secs, func(b []float32) error {
 		for i := 0; i+1 < len(b); i += 2 {
 			l, r = append(l, b[i]), append(r, b[i+1])
 		}
@@ -66,7 +67,7 @@ func makePreview(code string) ([]float32, []float32, error) {
 	if previews.made == nil {
 		previews.made = map[string][2][]float32{}
 	}
-	previews.made[code] = [2][]float32{l, r}
+	previews.made[in.name+"\x00"+code] = [2][]float32{l, r}
 	previews.Unlock()
 	return l, r, nil
 }
@@ -79,9 +80,12 @@ func (a *App) previewSound(it soundItem) {
 		return
 	}
 	a.say("▶ "+it.name+"…", false)
-	eng := a.eng
+	eng, in := a.eng, a.tongue()
+	if in.run == nil { // its sets are not played
+		in = tongue{chosen.Name, chosen.Runner()}
+	}
 	go func() {
-		l, r, err := makePreview(it.example)
+		l, r, err := makePreview(in, it.example)
 		if err != nil {
 			a.later(it.name+": "+err.Error(), true)
 			return

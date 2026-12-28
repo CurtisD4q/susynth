@@ -54,8 +54,8 @@ you have added the Glicol module with the two commands above.
 of the **Sonic Pi module**, and a set with one is not played until that module is added.
 [Add the modules](#add-the-modules) says how: it is a small download. Songs made [from a
 plan](#from-a-plan), by you or by an AI agent, need it too, since their sounds are made with
-effects. Everything else a Glicol set can ask for comes with the Glicol module: its nodes, its
-samples (`sp \808bd`) and its JavaScript.
+effects. Glicol's nodes and its JavaScript come with the Glicol module. No module brings samples: a
+set plays those in [your samples folder](#9-play-samples).
 
 The set below needs the Glicol module and no other. Its line `// lead plays Surge XT` gives the lead to a plug-in if
 you have it ([plug-ins](#plug-ins-and-instruments)); without it, the lead plays Glicol's own
@@ -113,8 +113,8 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
   compiled to WebAssembly, then run by [wazero](https://github.com/tetratelabs/wazero), a
   pure-Go runtime. Glicol makes every sample of sound; nothing is translated.
 * **Sandboxed.** The engine has no network and no file system. It can only make sound.
-* **Quick to start.** The module's code is compiled for your computer once and kept. The first
-  command that needs it takes a few seconds; after that the editor is on the screen in about a
+* **Quick to start.** The module's code is compiled for your computer once, as you add the
+  module, and kept. That takes a few seconds; after it the editor is on the screen in about a
   third of a second.
 * **Every chain is a track.** Glicol gives each chain with a plain name (`bass: …`) its own
   sound as well as the mix, so each is a track in the mixer, with its level, mute, solo,
@@ -205,7 +205,7 @@ To **run** a prebuilt binary:
 | Operating system | Yes | Linux (x86-64 or ARM64): where susynth is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
-| A language | **Yes, to play anything** | The Glicol module, about 36 MB: [add the modules](#add-the-modules). It has Glicol's engine, its nodes and its samples. git fetches it, or you download it. |
+| A language | **Yes, to play anything** | The Glicol module, about 36 MB: [add the modules](#add-the-modules). It has Glicol's engine and its nodes. git fetches it, or you download it. |
 | Disk space | Yes | About 28 MB for the program and its helper, about 36 MB for the Glicol module, and about 40 MB of cache: the module's files compiled for this computer, made the first time they are used. A set with JavaScript in it (`##...#`) adds about 75 MB to that, once. |
 | Rust, a browser, Glicol itself | No | Glicol's engine is in the module, already built. No other music software is needed. |
 | Effects (reverb, echo, the filters…) | To play a set that uses them (`// keys through reverb`) | The Sonic Pi module. Linux only, a download of about 2 MB: [add the modules](#add-the-modules). |
@@ -260,7 +260,8 @@ git clone https://github.com/CurtisD4q/susynth-glicol-module
 susynth modules add susynth-glicol-module
 ```
 
-That is all it takes to play. If susynth was open, start it again. Without git, download the
+That is all it takes to play. Adding it ends by compiling it for this computer, which takes a
+few seconds once. If susynth was open, start it again. Without git, download the
 `glicol-….tar.gz` of [its latest release](https://github.com/CurtisD4q/susynth-glicol-module/releases/latest),
 and where you put it:
 
@@ -320,7 +321,7 @@ susynth render -stems set.glicol         # ... and a WAV for each chain, lined u
 susynth midi -seconds 30 set.glicol      # export a Standard MIDI File
 susynth check set.glicol                 # say every mistake in it, with its line
 susynth check songs/                      # ... for every set in a folder, and how many play
-susynth samples                          # your sample banks, and Glicol's samples
+susynth samples                          # your sample banks, and samples a module brings
 susynth guide                            # how to make a song from a shell, start to finish
 susynth balance -w set.glicol            # each chain to the level of its job (kick, bass, pad...)
 susynth chords -plays "sfz piano" "Am F C G"   # chains that play chords, ready to paste
@@ -372,8 +373,7 @@ through them, and `Esc` goes back to Play.
 Press `Alt+Enter`. The kick, hats, bass and lead start together, on the bar. Press `^G` to
 stop everything.
 
-The starter set is made of Glicol's own nodes, so the Glicol module is all it needs. So do the
-samples of step 9. Effects need [the Sonic Pi module](#add-the-modules) too: add it now if you
+The starter set is made of Glicol's own nodes, so the Glicol module is all it needs. Effects need [the Sonic Pi module](#add-the-modules) too: add it now if you
 have not, and the rest of this guide plays as written.
 
 While it plays, the code lights up: as each note starts, the `seq` step that played it turns
@@ -662,9 +662,9 @@ The same number and plan roll the same song, and the number gives the drummer hi
 playing it.
 
 **A sound by what it is like.** `susynth find short metallic hit` measures every sample there
-is (Glicol's own and your samples folder) and gives the best fits, with how to name each in a plan
+is (your samples folder, and what modules bring) and gives the best fits, with how to name each in a plan
 and in a set, how long it is, where its sound sits and what note it has. `find deep kick, not noisy`
-takes a word back; `find -like 808bd` gives the nearest to one. A word it does not understand is
+takes a word back; `find -like mykick` gives the nearest to one. A word it does not understand is
 said, not guessed at.
 
 **Straight from an AI program (MCP).** `susynth mcp` gives an agent all of this as tools:
@@ -933,19 +933,22 @@ between computers or sent to someone.
 
 ### 9. Play samples
 
-`sp` plays a sample on each step of the `seq` before it:
+`sp` plays a sample on each step of the `seq` before it. After `susynth samples install tr808`:
 
 ```
-drums: seq 60 _ 60 _ >> sp \808bd >> mul 0.6
-riff: seq 60 >> sp \guitar
+drums: seq 60 _ 60 _ >> sp \tr808_bd >> mul 0.6
+fill: seq _ _ _ 60 >> sp \tr808_bd_3 >> mul 0.4
 ```
 
-* **Glicol's own samples** come with the Glicol module, by the names glicol.org gives them, so
-  code from there plays the same here: `\808bd`, `\808sd`, `\808ch`, `\clubkick`,
-  `\guitar`, `\moog`, `\pad` and the rest (54 of them; the Sounds page lists them all).
-* **Aliases:** a few names that code asks for and Glicol's set lacks play the sample they
-  mean (`\808hh` plays `\808ch`). Any other name that is not in the set is refused, and a folder
-  of that name in the samples folder plays.
+* **No samples come with susynth or with its modules.** Glicol's own (`\808bd`, `\guitar` and the
+  rest that glicol.org loads) have no licence stated for them, so the Glicol module does not
+  have them. Its repository has some by other makers as an
+  [add-on](https://github.com/CurtisD4q/susynth-glicol-module/tree/main/addons), under names of
+  their own.
+* **A sample that is not there is silent.** The rest of the set plays, the log says which
+  samples there are none of, each with its line, and nothing else plays in the place of one.
+  `check` counts it as a mistake. Put a file of that name in the samples folder and run the set
+  again: it is heard.
 * **Your own:** put `.wav` or `.flac` files in the samples folder (shown on Settings; by
   default `~/.local/share/susynth/samples`). A folder `kit/` becomes `\kit` (its first
   file), `\kit_1`, `\kit_2`, … for the others. A file is named as glicol.org names one dropped
@@ -999,7 +1002,7 @@ round again:
 chop: seq 60 62 61 _65 >> sp \giveit
 ```
 
-`// chop plays 8 slices of \guitar` cuts so many equal ones instead, which suits a sample that
+`// chop plays 8 slices of \vocal` cuts so many equal ones instead, which suits a sample that
 is one long sound.
 
 The log says how many slices there are, and on which beats they lie in the sample. A sample
@@ -1008,7 +1011,7 @@ keep the tempo. Slices are notes like any others: patterns, `X in SECTION` lines
 export work on them.
 
 Files at any sample rate are converted to 48 kHz once, when they load. A sample the code
-names that cannot be found is said, with its line, before anything is heard.
+names that cannot be found is said, with its line, and is silent.
 
 ### 10. Watch the piano roll
 
@@ -1046,7 +1049,8 @@ or whole steps.
   glicol.org:
   `pan 0.3` is given to Glicol as `pan ~zpan1`, with a `~zpan1: sig 0.3` chain added after your
   last line, so every line and every heard chain stays as you wrote it.)
-* **Samples that are missing** are all named at once, each with its line.
+* **Samples that are missing** are all named at once, each with its line, and the set plays
+  without them.
 * **A note far out of range** makes Glicol give samples that are not numbers. They are played
   as silence, and the log counts them.
 * **A comment that nearly says something** (`// bmp 120`, `// secton intro 4 bars: all`) is
@@ -1060,7 +1064,7 @@ or whole steps.
 
 ### 12. Save, record and export
 
-* `^S` saves the set (a `.glicol` file); `^O` opens one. The Sets page lists them.
+* `^S` saves the set (a `.glicol` file), and asks before it writes over another; `^O` opens one. The Sets page lists them.
 * **The song's state.** `^S` also saves what belongs to the song and is not its code, in a
   file beside the set: `mytrack.glicol` has `mytrack.state`. `^O` opens it with the set. The
   set itself is never changed by this, so it still plays anywhere Glicol does.
@@ -1148,11 +1152,14 @@ or whole steps.
   plays from your samples folder (every file of a bank it names, and the address a fetched
   sample came from, so it is not fetched again). `^O` with the pack's path unpacks it: the
   set and its state into the sets folder, the sample files into the samples folder, and
-  the set is opened. Nothing that is there is written over: a set whose name is taken gets
-  a number after its name, and a sample file of yours with the same name and another sound
-  is kept, and named. A pack cannot hold plug-ins, SFZ instruments or what a set records
-  as it plays (`// record`), and Glicol's own samples need no carrying; what it leaves out
-  is listed when it is made and again when it is opened. A pack is a zip file with a list
+  the set is opened. Nothing that is there is written over: a set whose name is taken (by
+  a set, or by a state or a sound file left where one was) gets a number after its name, and
+  a sample file of yours with the same name and another sound is kept, and named. When you
+  have that very set already, the state and the sound file you have beside it are kept, and
+  it says so. A pack cannot hold plug-ins, SFZ instruments, a preset file of your own that
+  the set names and your library does not have (`k` on the plug-in's presets puts it there)
+  or what a set records as it plays (`// record`), and a sample a module brings
+  needs no carrying; what it leaves out is listed when it is made and again when it is opened. A pack is a zip file with a list
   of its files (`pack.json`); one that holds anything else, or is damaged, is not opened.
 * **Template sets.** The sets folder starts with five whole songs to play, read and change,
   each with comments that say what its lines do: `template-house`, `template-techno` (an acid
@@ -1187,6 +1194,10 @@ or whole steps.
 On Sets, choose a set and press `a` to add it to the set list. On Perform, reorder with `[`
 / `]` and press `Enter` to go live with a set. During a show, `Alt+n` and `Alt+p` move to the
 next and previous set.
+
+A set can be in another language than the one playing, where you have added its module. What
+plays then goes on until that language is ready and has taken the set. It stops, and the new set
+starts. A mistake in the new set is marked, and the music goes on. Two languages are not mixed.
 
 To blend from one set into the next, mix it in instead: `i` on Perform, or `Alt+i` for the
 next set in the list. It comes in on the next bar.
@@ -2143,15 +2154,16 @@ controls or the mix are not kept. For a script, `check -strict` fails such a set
 `render -strict` renders nothing of it: only what the set and its sound file name is heard.
 
 **Packs carry it.** `Alt+P` packs the sound file and the library files it names with the
-set; opening a pack puts them back, and a library file of yours with the same name and
-other contents is left as it is and listed.
+set; opening a pack puts them back. A library file of yours with the same name and other
+contents is left as it is: the pack's gets a name of its own beside it, with the first of
+its fingerprint (`Bass-1a2b3c.fxp`), and the set's sound file names that one.
 
 ### Effect plug-ins
 
 ```
 // drums through Dragonfly Hall Reverb
 // drums through Compressor Stereo          (more lines: more effects, in order)
-drums: seq 60 _ 60 _ >> sp \808sd
+drums: seq 60 _ 60 _ >> sn 0.1
 ```
 
 The chain's sound, whatever plays it (Glicol, a plug-in or an SFZ instrument), goes through
@@ -2465,14 +2477,15 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
 ## Modules
 
 susynth takes its languages as modules: each one is added or taken away without building
-susynth again, and susynth itself holds none. One language plays today, Glicol, from the Glicol
-module (https://github.com/CurtisD4q/susynth-glicol-module). susynth can read a set with
-another language's module (`modules check`), and does not play one yet. The effects are the
+susynth again, and susynth itself holds none. One language is given out today, Glicol, in the Glicol
+module (https://github.com/CurtisD4q/susynth-glicol-module). A set is in the language that has its
+file's ending, in the editor and in the commands (`check`, `render`, `export`, `midi`, `hear` and the
+rest); one that a language cannot do says so. The effects are the
 Sonic Pi module's (https://github.com/CurtisD4q/susynth-sonicpi-module).
 [Add the modules](#add-the-modules) has the commands.
 
 A module is a folder with a `module.json` and the files that names. A language's code is
-a WASM file, which susynth runs inside itself.
+a WASM file, which susynth runs inside itself, or a helper program, which runs beside it.
 
 ```json
 {
@@ -2510,11 +2523,13 @@ so on, each with its `sha256`. The helper makes the effects' sound beside susynt
 plug-in host does for plug-ins, and is started when a set first asks for one of its
 effects. A helper is a program like any other: it is **not** shut in and runs with your
 rights, so add only one you trust. `add` tells you when a module holds one, and
-`modules check NAME` lists its effects. Linux only for now.
+`modules check NAME` lists its effects. Linux only for now. A module can be both a language and
+effects (`"kind": "both"`), in one helper program: its language then runs beside susynth too, and
+shutting its sets in is the helper's to do.
 
 A module can also bring **samples**: one file among its files, listed as `"samples"`, a
-zip archive of FLAC files each named for its sample (`808bd.flac`). They are read when a set
-first asks for one, and play as the program's own do. They are data: nothing in them is run.
+zip archive of FLAC files each named for its sample (`kick.flac`). They are read when a set
+first asks for one. They are data: nothing in them is run.
 
 A set that asks for an effect a module brings, when that module is not added, is **not
 played**: susynth says which effect was not found, on its line, and which module to add.
@@ -2543,10 +2558,10 @@ against glicol.org's own sound: see *Verification status*), with these differenc
 * **Tempo** is a comment, `// bpm 140`, or glicol.org's `##setBPM(140)#`.
 * **Comments that mean something here**, all ignored by Glicol itself: `// bpm`, the plug-in
   and instrument lines (`plays`, `through`, `set`) and `// move`.
-* **Samples** are glicol.org's own set, by their names (`sp \808bd`), and your banks. Glicol
-  on the web can also load samples dropped on it; here they go in the samples folder. A name
-  that code asks for and the set lacks plays the sample it means (`\808hh` plays `\808ch`);
-  `susynth samples` and the Sounds page list them, Glicol's own 54 names first.
+* **Samples** are your own: files and banks in the samples folder, where samples that glicol.org
+  has dropped on it go too. glicol.org's own set (`sp \808bd`) is not here (see
+  [Play samples](#9-play-samples)): a chain that plays one is silent, and the log says so.
+  `susynth samples` and the Sounds page list what there is.
 * **Tempo and `speed`:** glicol.org's tempo is always 120, and a `speed` is worked out for it. A
   `// bpm 112` here changes the engine's tempo, and `speed` is relative to that, so leave the
   `// bpm` line out when a `speed` is worked out for 120.
@@ -2557,8 +2572,8 @@ against glicol.org's own sound: see *Verification status*), with these differenc
   order, comments included; one with no value, or that fails, is left out (a failure is a
   warning in the log, as it is in glicol.org's console). glicol.org's helpers are there:
   `setBPM(66)` sets the tempo (it becomes a `// bpm 66` line; the last `// bpm` line counts),
-  `s()`, `s(42)`, `s(0, 20)` and `s("in")` pick a sample's name (from Glicol's samples in
-  glicol.org's own order, which is alphabetical, then your banks), `r()` is `Math.random()`,
+  `s()`, `s(42)`, `s(0, 20)` and `s("in")` pick a sample's name (from those a module
+  brings, then your banks, each in alphabetical order), `r()` is `Math.random()`,
   `allSamples()`, `showAllSamples()`, `allNodes()`, `showAllNodes()`, `sampleBuffers` and
   `d()` answer as they do there, and `help()`, `table()`, `trackAmp()` and the rest of its
   console helpers are taken quietly (`trackAmp` sets nothing on glicol.org either).
@@ -2640,7 +2655,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+e` | run the cursor's chain alone: the other chains play on as they were last run |
 | `^G` | stop; the next run starts from the top of the bar |
 | `^P` | stop, or run the code again |
-| `^R` | record a WAV · `^S` / `^O` save / open a set (`.glicol`): a name, or a path anywhere (Tab completes). With unsaved changes `^O` is asked for twice |
+| `^R` | record a WAV · `^S` / `^O` save / open a set (`.glicol`): a name, or a path anywhere (Tab completes). With unsaved changes `^O` is asked for twice, and so is Enter at `^S` with the name of another set |
 | `Shift` + arrows | select text (also with Home, End, PgUp, PgDn) · `^A` selects everything |
 | `^C` / `^X` / `^V` | copy / cut / paste the selection (with nothing selected: the whole line) |
 | `^Z` / `^Y` | undo / redo · `^K` deletes the current line |
@@ -2831,9 +2846,9 @@ A command that writes into the set makes a rewrite of it and gives it to `App.re
 Every Alt key, those made and those kept for what is planned, is in
 `internal/ui/keymap.go`, and a test holds the code to it.
 
-**The sound written down.** `internal/live/testdata/sound.txt` has, for 76 sets (the compat
+**The sound written down.** `internal/live/testdata/sound.txt` has, for 77 sets (the compat
 programs, the template sets, the examples, and sets that use every kind of comment, the
-groove, and sections with their own tempo, key and level), a
+groove, samples, and sections with their own tempo, key and level), a
 hash of the samples, a hash of the notes and the level of each side in each half second.
 `TestTheSoundOfEverySetIsAsItWas` fails when any of them changes. After a change that is
 meant to change the sound, on amd64 (and where a new Glicol module, built with a newer Rust,
@@ -2878,16 +2893,18 @@ Verified in a sandbox, by tests that run Glicol's real engine:
   terminal (tmux), by the reports a terminal sends written to the program's input: a drag
   selecting code, the right button's menu, Copy chosen in it, and the Mixer's `m`, `s` and
   wheel (the mouse screenshots were taken so);
-* the sound of 76 sets, to the sample, against what is written down
+* the sound of 77 sets, to the sample, against what is written down
   (`internal/live/testdata/sound.txt`);
 * a corpus of glicol.org-style programs (`internal/live/testdata/compat`): each of `ok/` plays
-  with no refusal and under full scale, each of `refused/` is refused for the reason it says.
+  with no refusal and under full scale, each of `refused/` is refused for the reason it says, and
+  each of `missing/` plays without the samples it says there are none of.
   Among them are all 22 programs of glicol.org's tour and demo pages, as the site has them;
 * the sound of those 22 against glicol.org's own: each recorded from the site's engine in a
   browser (taken off the speakers) and measured beside this program's render, for level,
   loudness over time, spectrum and stereo. Level agrees within 0.1 dB and spectrum within
   0.5 dB, apart from the two that pick their samples and pitches at random; that measure is
-  how 0.13.5's silent right side under `mul ~env` was found.
+  how 0.13.5's silent right side under `mul ~env` was found. It was made when glicol.org's samples
+  were in the program; the six of the 22 that name one are now silent where they do.
 
 The screenshots were taken from the program running in a terminal, with free CLAP plug-ins
 from Ubuntu's packages (Dragonfly Reverb, LSP, DISTRHO's Nekobi and Kars) loaded and playing,
@@ -2936,10 +2953,12 @@ VST3 and commercial plug-ins, the bass and drum instruments, and listening.
 
 ## Licence
 
+[LICENSING.md](https://github.com/CurtisD4q/susynth/blob/main/LICENSING.md) says in one page, for a person
+who is no lawyer, which licence covers which part of susynth and its modules.
+
 Apache 2.0, copyright Curtis D4Q (`LICENSE`, `NOTICE`). `LICENSES.md` lists what in this
 repository is under another licence, and where it is: one table the program holds, the sung
 vowels' formants, is Sonic Pi's, under the Eclipse Public License 2.0. Each module has its own: the Glicol
-module (Glicol's engine, our Glicol code and Glicol's samples) is MIT, with no licence stated
-for the sounds; the Sonic Pi module (the effects) is GPL-3.0 and a program of its own. Versions up to 1.5.2
+module (Glicol's engine and our Glicol code) is MIT; the Sonic Pi module (the effects) is GPL-3.0 and a program of its own. Versions up to 1.5.2
 had all of these inside one program, released under MIT: what is our own in them stays under MIT,
 and what came from others is under its own licence.

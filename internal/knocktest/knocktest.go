@@ -1,9 +1,11 @@
-// Package knocktest gives the tests a second language: the kit's example,
-// kit/example/knock, built as a module the way someone else would build it,
-// in a Go module outside this one and with no network.
+// Package knocktest gives the tests a second language: one of the kit's
+// examples, kit/example/knock or kit/example/rounds, built as a module the way
+// someone else would build it, in a Go module outside this one and with no
+// network.
 package knocktest
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"os/exec"
@@ -19,22 +21,60 @@ const Set = "# two doors\nfront: x . x .\nback:  . x . x\n"
 
 // Module is the folder of the module, called knock, whose sets end in
 // .knock.
-func Module(t *testing.T) string {
+func Module(t *testing.T) string { t.Helper(); return build(t, "knock", "main.go") }
+
+// Rounds is that of the example that gives its notes ahead of time, called
+// rounds, whose sets end in .rounds.
+func Rounds(t *testing.T) string { t.Helper(); return build(t, "rounds", "module", "main.go") }
+
+// Both is that of a module that is both a language and effects, called rounds
+// as its language is: the same language in the module's helper, and an effect
+// called test_half.
+func Both(t *testing.T) string {
 	t.Helper()
-	_, here, _, _ := runtime.Caller(0)
-	root := filepath.Dir(filepath.Dir(filepath.Dir(here)))
-	src, err := os.ReadFile(filepath.Join(root, "kit", "example", "knock", "main.go"))
+	dir := outside(t, "rounds", filepath.Join("internal", "knocktest", "testdata", "both", "main.go"), "helper", nil)
+	b, err := os.ReadFile(filepath.Join(dir, "helper"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	theirs := filepath.Join(t.TempDir(), "knock-language")
-	dir := filepath.Join(t.TempDir(), "knock")
-	gomod := fmt.Sprintf("module example.org/knock\n\ngo 1.26\n\nrequire github.com/CurtisD4q/susynth v0.0.0\n\nreplace github.com/CurtisD4q/susynth => %s\n", root)
-	manifest := `{"susynth":1,"name":"knock","kind":"language","version":"1","extensions":[".knock"],"files":{"reader":{"name":"reader.wasm"}}}`
+	manifest(t, dir, fmt.Sprintf(`{"susynth":2,"name":"rounds","kind":"both","version":"1","extensions":[".rounds"],"files":{"%s":{"name":"helper","sha256":"%x"}}}`,
+		modules.HelperRole(runtime.GOOS, runtime.GOARCH), sha256.Sum256(b)))
+	return dir
+}
+
+func build(t *testing.T, name string, main ...string) string {
+	t.Helper()
+	dir := outside(t, name, filepath.Join(append([]string{"kit", "example", name}, main...)...), "reader.wasm", []string{"GOOS=wasip1", "GOARCH=wasm"}, "-buildmode=c-shared")
+	manifest(t, dir, fmt.Sprintf(`{"susynth":1,"name":"%s","kind":"language","version":"1","extensions":[".%s"],"files":{"reader":{"name":"reader.wasm"}}}`, name, name))
+	return dir
+}
+
+func manifest(t *testing.T, dir, says string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, modules.ManifestFile), []byte(says), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// outside builds the program main, a file of susynth's, in a Go module outside
+// it, as the file out of a new folder called name.
+func outside(t *testing.T, name, main, out string, env []string, flags ...string) string {
+	t.Helper()
+	_, here, _, _ := runtime.Caller(0)
+	root := filepath.Dir(filepath.Dir(filepath.Dir(here)))
+	src, err := os.ReadFile(filepath.Join(root, main))
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs := filepath.Join(t.TempDir(), name+"-language")
+	dir := filepath.Join(t.TempDir(), name)
+	gomod := fmt.Sprintf("module example.org/%s\n\ngo 1.26\n\nrequire github.com/CurtisD4q/susynth v0.0.0\n\nreplace github.com/CurtisD4q/susynth => %s\n", name, root)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	for file, b := range map[string][]byte{
-		filepath.Join(theirs, "main.go"):         src,
-		filepath.Join(theirs, "go.mod"):          []byte(gomod),
-		filepath.Join(dir, modules.ManifestFile): []byte(manifest),
+		filepath.Join(theirs, "main.go"): src,
+		filepath.Join(theirs, "go.mod"):  []byte(gomod),
 	} {
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 			t.Fatal(err)
@@ -43,9 +83,9 @@ func Module(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command("go", "build", "-buildmode=c-shared", "-o", filepath.Join(dir, "reader.wasm"), ".")
+	cmd := exec.Command("go", append(append([]string{"build"}, flags...), "-o", filepath.Join(dir, out), ".")...)
 	cmd.Dir = theirs
-	cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0", "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off")
+	cmd.Env = append(append(os.Environ(), "CGO_ENABLED=0", "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off"), env...)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("building a language outside susynth: %v\n%s", err, out)
 	}

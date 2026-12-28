@@ -1,0 +1,2 @@
+// missing: nosuchsample
+a: seq 60 >> sp \nosuchsample >> mul 0.2

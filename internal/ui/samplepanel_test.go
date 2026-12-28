@@ -12,14 +12,14 @@ import (
 // the tempo, move its hits to the beat, slice it and record another.
 func TestSamplePanelWritesTheSet(t *testing.T) {
 	a := testApp()
-	a.ed = newEditor("// a loop\n// bpm 120\n// record \\take 4 beats from chop\nloop: seq 60 >> sp \\guitar\nchop: seq 60 61 62 63 >> sp \\808bd\n")
+	a.ed = newEditor("// a loop\n// bpm 120\n// record \\take 4 beats from chop\nloop: seq 60 >> sp \\test_string\nchop: seq 60 61 62 63 >> sp \\test_kick\n")
 	a.lineSnap = a.ed.Lines()
 	a.handleKey(key{kind: kRune, r: 'E', alt: true})
 	if a.side != sideSample || !a.tp.focus {
 		t.Fatalf("side %v focus %v", a.side, a.tp.focus)
 	}
 	shown := strings.Join(a.drawText(120, 32), "\n")
-	for _, w := range []string{"◼ \\guitar", "beats at 120 bpm", "IN THE SET", "\\808bd", "\\take", "recorded 4 beats", "as it is"} {
+	for _, w := range []string{"◼ \\test_string", "beats at 120 bpm", "IN THE SET", "\\test_kick", "\\take", "recorded 4 beats", "as it is"} {
 		if !strings.Contains(shown, w) {
 			t.Errorf("no %q in\n%s", w, shown)
 		}
@@ -31,7 +31,7 @@ func TestSamplePanelWritesTheSet(t *testing.T) {
 		}
 	}
 	press(a, rk('f'))
-	if !strings.Contains(a.ed.Text(), "// fit \\guitar ") || !strings.Contains(a.ed.Text(), " beats\n") {
+	if !strings.Contains(a.ed.Text(), "// fit \\test_string ") || !strings.Contains(a.ed.Text(), " beats\n") {
 		t.Fatalf("f: %s", a.ed.Text())
 	}
 	was := a.ed.Text()
@@ -56,7 +56,7 @@ func TestSamplePanelWritesTheSet(t *testing.T) {
 	a.cp.window = true // no menu: the first chain offered
 	press(a, rk('s'))
 	a.cp.window = false
-	if !strings.Contains(a.ed.Text(), " plays slices of \\guitar\n") {
+	if !strings.Contains(a.ed.Text(), " plays slices of \\test_string\n") {
 		t.Errorf("s:\n%s\nsaid %q", a.ed.Text(), lastSaid(a))
 	}
 }

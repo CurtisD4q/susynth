@@ -3,18 +3,25 @@ package chosen
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
+	"github.com/CurtisD4q/susynth/internal/ahead"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/langhost"
 	"github.com/CurtisD4q/susynth/internal/modengine"
 	"github.com/CurtisD4q/susynth/internal/modhost"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
@@ -35,15 +42,36 @@ type Language struct {
 	once   sync.Once
 	reader lang.Reader
 	run    runner.Runner
-	asked  atomic.Bool // it was loaded, and can be asked
-	why    error       // why it cannot be asked anything
-	cannot error       // why it can be read and not played
+	loaded atomic.Bool    // load is done, well or not
+	asked  atomic.Bool    // it was loaded, and can be asked
+	why    error          // why it cannot be asked anything
+	cannot error          // why it can be read and not played
+	host   *langhost.Host // its module's helper, where that is the language
 }
 
 var (
 	shelfMu sync.Mutex
 	kept    = map[string]*Language{} // by the module's folder
 )
+
+var shelved []*Language // Shelve's
+
+// Shelve puts a language on the shelf that is in the program and no module,
+// until the function it gives is called: for tests.
+func Shelve(name string, endings []string, r runner.Runner) (off func()) {
+	l := &Language{Name: name, Extensions: endings, reader: r.Reader(), run: r}
+	l.once.Do(func() {})
+	l.asked.Store(true)
+	l.loaded.Store(true)
+	shelfMu.Lock()
+	defer shelfMu.Unlock()
+	shelved = append(shelved, l)
+	return func() {
+		shelfMu.Lock()
+		defer shelfMu.Unlock()
+		shelved = slices.DeleteFunc(shelved, func(x *Language) bool { return x == l })
+	}
+}
 
 // All are the languages there are: the main one, if its module is there,
 // and the others by name. One whose module is taken away after it was asked
@@ -62,16 +90,16 @@ func All() []*Language {
 		all = append(all, l)
 	}
 	folder, in := strings.CutPrefix(os.Getenv(Env), "module:")
-	if in {
-		if m, err := modules.ReadManifest(folder); err == nil {
-			put(m, true)
-		}
+	own, named := manifests(folder, in)
+	if own != nil {
+		put(*own, true)
 	}
-	for _, f := range modules.Named(modules.Dir()) {
-		if f.Err == nil && f.Kind == modules.KindLanguage && !(in && f.Name == Name) {
+	for _, f := range named {
+		if f.Err == nil && f.IsLanguage() && !(in && f.Name == Name) {
 			put(f.Module, f.Name == Name)
 		}
 	}
+	all = append(all, shelved...)
 	for _, l := range kept {
 		if l.asked.Load() && !l.Main && !slices.Contains(all, l) && filepath.Dir(l.mod.Dir) == filepath.Clean(modules.Dir()) {
 			all = append(all, l)
@@ -87,6 +115,50 @@ func All() []*Language {
 		return strings.Compare(a.Name, b.Name)
 	})
 	return all
+}
+
+// The manifests as they were last read, and what they were read from (seen):
+// a file's language is asked for at every name in a folder, and reading every
+// manifest for each took a tenth of a second for a folder of 3,000 files.
+var (
+	seen       string
+	seenOwn    *modules.Module
+	seenModule []modules.Found
+)
+
+// manifests are the manifest of the module in folder, if in says there is
+// one, and those of the modules that are added. They are read again when a
+// module has come or gone, or a manifest is another file than it was.
+// shelfMu is held.
+func manifests(folder string, in bool) (own *modules.Module, named []modules.Found) {
+	dir := modules.Dir()
+	var now strings.Builder
+	stamp := func(module string) {
+		now.WriteString(module)
+		if st, err := os.Stat(filepath.Join(module, modules.ManifestFile)); err == nil {
+			fmt.Fprintf(&now, "\x00%d\x00%d", st.ModTime().UnixNano(), st.Size())
+		}
+		now.WriteByte('\n')
+	}
+	if in {
+		stamp(folder)
+	}
+	now.WriteString(dir + "\n")
+	if ents, err := os.ReadDir(dir); err == nil {
+		for _, e := range ents {
+			stamp(filepath.Join(dir, e.Name()))
+		}
+	}
+	if s := now.String(); s != seen || seen == "" {
+		seen, seenOwn = s, nil
+		if in {
+			if m, err := modules.ReadManifest(folder); err == nil {
+				seenOwn = &m
+			}
+		}
+		seenModule = modules.Named(dir)
+	}
+	return seenOwn, seenModule
 }
 
 // For is the language of the set in file, by the file's ending; nil where
@@ -129,6 +201,12 @@ func (l *Language) load() {
 		fail(err)
 		return
 	}
+	if m.Kind == modules.KindBoth {
+		if err := l.beside(m); err != nil {
+			fail(err)
+		}
+		return
+	}
 	if modengine.Has(m) {
 		if l.run, err = from(m, paths.CacheDir(), nil); err != nil {
 			fail(err)
@@ -144,13 +222,80 @@ func (l *Language) load() {
 		return
 	}
 	l.reader = r.Lang()
-	watching(m)
+	watching(m, "reader")
+}
+
+// answers is how long a language that plays has to answer a question.
+const answers = 2 * time.Second
+
+// beside has the language be the one m runs in its helper: one copy of it reads
+// for the editor, and one more is opened for each set that plays. Its notes are
+// played by the program's own voices.
+func (l *Language) beside(m modules.Module) error {
+	h := langhost.Of(m, note)
+	r, err := modhost.OpenBeside(m, h, modhost.Options{CacheDir: paths.CacheDir(), Start: Start})
+	if err != nil {
+		h.Close()
+		return err
+	}
+	l.host, l.reader = h, r.Lang()
+	watching(m, modules.HelperRole(runtime.GOOS, runtime.GOARCH))
+	if _, err := modhost.Notes(r); err != nil {
+		l.cannot = fmt.Errorf("%w: its sets can be read, and not played", err)
+		return nil
+	}
+	l.run = ahead.Runner(l.reader, func() (lang.NotePlayer, io.Closer, error) {
+		r, err := modhost.OpenBeside(m, h, modhost.Options{CacheDir: paths.CacheDir(), Start: Start, Answer: answers, Once: true})
+		if err != nil {
+			return nil, nil, err
+		}
+		np, err := modhost.Notes(r)
+		if err != nil {
+			r.Close()
+			return nil, nil, err
+		}
+		return np, r, nil
+	}, ahead.Options{Limit: answers})
+	return nil
+}
+
+// Loaded says whether Reader answers at once. The first time it may take
+// seconds, for a large language's reader is compiled then.
+func (l *Language) Loaded() bool { return l.Main || l.loaded.Load() }
+
+// Compile has the files of the language module m compiled for this computer
+// and kept, so that the first set in it waits for nothing: its reader, and
+// its engine where it has one. m may have been added this moment. Nothing
+// of it is left loaded.
+func Compile(m modules.Module) error {
+	l := &Language{Name: m.Name, mod: m}
+	r, err := l.Reader()
+	if err != nil {
+		return err
+	}
+	if c, ok := r.(interface{ Close() error }); ok {
+		defer c.Close()
+	}
+	if l.host != nil {
+		defer l.host.Close()
+	}
+	run, err := l.Runner()
+	if err != nil {
+		return wasmcache.Lost() // it has no engine: it is read, and not played
+	}
+	vm, err := run.Engine().Start(lang.Options{Version: run.VersionOf(""), SampleRate: engine.SampleRate, CacheDir: paths.CacheDir()})
+	if err != nil {
+		return err
+	}
+	vm.Close()
+	return wasmcache.Lost()
 }
 
 // Reader is the language's reader, with every ability it answers.
 func (l *Language) Reader() (lang.Reader, error) {
 	l.once.Do(l.load)
 	l.asked.Store(l.why == nil)
+	l.loaded.Store(true)
 	return l.reader, l.why
 }
 

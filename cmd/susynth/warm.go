@@ -3,11 +3,14 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"time"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/wasmcache"
 )
@@ -40,6 +43,23 @@ func warm(args []string) int {
 	}
 	fmt.Fprintf(stdout, inWords("{Lang} is ready (%.1f s); it is kept in %s.\n"), took, paths.CacheDir())
 	return 0
+}
+
+// compileAdded compiles the language m, just added, so that the first set in
+// it does not wait. The module is added whatever comes of it: what is not
+// compiled now is when it is first needed, as before. Through sudo it is left
+// to that, as warmAfterInstall leaves it.
+func compileAdded(m modules.Module, out io.Writer) {
+	if os.Getenv("SUDO_USER") != "" {
+		return
+	}
+	fmt.Fprintln(out, "compiling it for this computer, once: a few seconds, or longer on a slow one. Ctrl+C leaves it to the first start")
+	t := time.Now()
+	if err := chosen.Compile(m); err != nil {
+		fmt.Fprintf(out, "it is added, and will be compiled at the first start: that could not be done now (%v)\n", err)
+		return
+	}
+	fmt.Fprintf(out, "compiled in %.1f s\n", time.Since(t).Seconds())
 }
 
 // warmAfterInstall runs warm once `susynth install` has put susynth in

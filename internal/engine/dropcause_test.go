@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"fmt"
+	"runtime"
 	"testing"
 	"time"
 
@@ -29,6 +31,16 @@ func TestDropCauses(t *testing.T) {
 		{"still catching up with what the system took", true, moment{work: 550 * ms, made: 1100 * ms}, true, DropWaited, DropWaited},
 		{"still catching up with a moment of its own", true, moment{work: 550 * ms, made: 1100 * ms}, true, DropBusy, DropBusy},
 		{"held up before, and too big now", true, moment{work: 240 * ms, made: 100 * ms}, true, DropWaited, DropBusy},
+		{"others had the processor for part of each block", true, moment{work: 60 * ms, made: 100 * ms, held: 45 * ms}, false, DropNone, DropWaitedNoRT},
+		{"the same, once a set that was too big is taken out", true, moment{work: 60 * ms, made: 100 * ms, held: 45 * ms}, true, DropBusy, DropWaited},
+		{"they had it a little, while it catches up with its own", true, moment{work: 60 * ms, made: 100 * ms, held: 20 * ms}, true, DropBusy, DropBusy},
+		{"too big, and others had the processor too", true, moment{work: 110 * ms, made: 100 * ms, held: 90 * ms}, false, DropNone, DropBusy},
+		{"far too big, and others had it for longer still", true, moment{work: 240 * ms, made: 100 * ms, held: 600 * ms}, false, DropNone, DropBusy},
+		{"held up, and slow to start again", true, moment{work: 12 * ms, made: 10 * ms, held: 600 * ms}, false, DropNone, DropWaitedNoRT},
+		{"others kept the output waiting", false, moment{work: 20 * ms, made: 30 * ms, held: 50 * ms}, false, DropNone, DropWaitedNoRT},
+		{"an effect did not answer, which looks like being held up", true, moment{work: 6 * ms, made: 10 * ms, held: 2000 * ms, gave: 2000 * ms}, true, DropNone, DropEffect},
+		{"the same, and the output ran dry", false, moment{work: 6 * ms, made: 10 * ms, held: 200 * ms, gave: 200 * ms}, false, DropNone, DropEffect},
+		{"still catching up with that", true, moment{work: 550 * ms, made: 1100 * ms}, true, DropEffect, DropEffect},
 		{"it waited for its own lock", true, moment{work: ms, made: 10 * ms, wait: 130 * ms}, true, DropNone, DropBusy},
 	} {
 		if got := dropCauseOf(c.fell, c.m, 60*ms, c.rt, c.last); got != c.want {
@@ -75,8 +87,9 @@ func TestAStopWithinABlockIsTheSystems(t *testing.T) {
 	}
 }
 
-// slowFeed takes share of the time its sound lasts to make it, from
-// frame after on: before that, next to none.
+// slowFeed takes share of the time its sound lasts to make it, of the
+// processor's time where that is measured, from frame after on: before that,
+// next to none.
 type slowFeed struct {
 	share float64
 	after int64
@@ -89,64 +102,107 @@ func (f *slowFeed) Chains(at int64, n int) ([]string, [][]float32) {
 		f.stop = 0
 	}
 	if at >= f.after {
-		for t := time.Now(); time.Since(t).Seconds() < f.share*float64(n)/SampleRate; {
+		took := func() func() time.Duration {
+			if cpu := rt.ThreadCPU(); cpu > 0 {
+				return func() time.Duration { return rt.ThreadCPU() - cpu }
+			}
+			t := time.Now()
+			return func() time.Duration { return time.Since(t) }
+		}()
+		for took().Seconds() < f.share*float64(n)/SampleRate {
 		}
 	}
 	return nil, nil
+}
+
+// These tests run the engine against the clock, on the machine that tests
+// it. Where other programs take the processor meanwhile, the engine blames
+// them, and rightly: then a try shows nothing of what it was to show. So one
+// is tried again, a few times, and fails where no try shows it; what is
+// wrong in the engine is wrong at every try.
+func tried(t *testing.T, try func() (wrong string)) {
+	t.Helper()
+	var q rt.Queue
+	defer q.Close()
+	wrong := ""
+	for n := 1; n <= 4; n++ {
+		before, _ := q.Waited()
+		if wrong = try(); wrong == "" {
+			return
+		}
+		after, told := q.Waited()
+		t.Logf("try %d: %s (others had the processor for %v of it, measured: %v)", n, wrong, after-before, told)
+	}
+	t.Error(wrong)
 }
 
 // A set that is too big, run after some silence: the figure is what it
 // needs and not the mean with the silence in it, and the blame is the
 // set's, at the first dropout and at those after it.
 func TestTooBigASetIsSaidToBe(t *testing.T) {
-	e := New()
-	e.SetChains(&slowFeed{share: 2.4, after: SampleRate})
-	e.Play()
-	ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
-	defer cancel()
-	e.Run(ctx, func([]float32) error { return nil }, 0)
-	v, s := e.Snapshot(), e.Stats()
-	if v.Underruns < 2 {
-		t.Fatalf("%d dropouts: the test shows nothing", v.Underruns)
-	}
-	if v.DropCause != DropBusy || s.DropsBy[DropBusy] < 2 {
-		t.Errorf("the last dropout is said to be %q, and of all %d by cause: %v", v.DropCause.Short(), v.Underruns, s.DropsBy)
-	}
-	if v.DropLoad < 2.3 || v.DropLoad > 5 {
-		t.Errorf("it is said to need %.0f%%, want about 240%%", 100*v.DropLoad)
-	}
+	runtime.LockOSThread() // its processor time is asked for
+	defer runtime.UnlockOSThread()
+	tried(t, func() string {
+		e := New()
+		e.SetChains(&slowFeed{share: 2.4, after: SampleRate})
+		e.Play()
+		ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+		defer cancel()
+		enough := time.Now().Add(2500 * time.Millisecond)
+		e.Run(ctx, func([]float32) error {
+			if time.Now().After(enough) && e.Snapshot().Underruns >= 2 { // later on a busy machine
+				cancel()
+			}
+			return nil
+		}, 0)
+		v, s := e.Snapshot(), e.Stats()
+		switch {
+		case v.Underruns < 2:
+			return fmt.Sprintf("%d dropouts: the test shows nothing", v.Underruns)
+		case v.DropCause != DropBusy || s.DropsBy[DropBusy] < 2:
+			return fmt.Sprintf("the last dropout is said to be %q, and of all %d by cause: %v", v.DropCause.Short(), v.Underruns, s.DropsBy)
+		case v.DropLoad < 2.3 || v.DropLoad > 5:
+			return fmt.Sprintf("it is said to need %.0f%%, want about 240%%", 100*v.DropLoad)
+		}
+		return ""
+	})
 }
 
 // A set that is small, held up once for a while between blocks or within
 // one: that is not the set's doing, nor are the dropouts while it catches
 // up.
 func TestHeldUpIsNotTheSet(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	for _, within := range []bool{false, true} {
 		if within && rt.ThreadCPU() == 0 {
 			continue // not measured on this system
 		}
-		e, f := New(), &slowFeed{share: 0.6}
-		if within {
-			f.stop = 600 * time.Millisecond
-		}
-		e.SetChains(f)
-		e.Play()
-		ctx, cancel := context.WithTimeout(context.Background(), 1800*time.Millisecond)
-		n := 0
-		e.Run(ctx, func([]float32) error {
-			if n++; n == 30 && !within {
-				time.Sleep(600 * time.Millisecond)
+		tried(t, func() string {
+			e, f := New(), &slowFeed{share: 0.6}
+			if within {
+				f.stop = 600 * time.Millisecond
 			}
-			return nil
-		}, 0)
-		cancel()
-		v, s := e.Snapshot(), e.Stats()
-		if v.Underruns < 2 {
-			t.Fatalf("within a block %v: %d dropouts: the test shows nothing", within, v.Underruns)
-		}
-		if waited := s.DropsBy[DropWaited] + s.DropsBy[DropWaitedNoRT]; waited < 2 || v.DropLoad > 1.5 {
-			t.Errorf("within a block %v: %d dropouts by cause %v, load %.2f: the set was blamed", within, v.Underruns, s.DropsBy, v.DropLoad)
-		}
+			e.SetChains(f)
+			e.Play()
+			ctx, cancel := context.WithTimeout(context.Background(), 1800*time.Millisecond)
+			n := 0
+			e.Run(ctx, func([]float32) error {
+				if n++; n == 30 && !within {
+					time.Sleep(600 * time.Millisecond)
+				}
+				return nil
+			}, 0)
+			cancel()
+			v, s := e.Snapshot(), e.Stats()
+			if v.Underruns < 2 {
+				return fmt.Sprintf("within a block %v: %d dropouts: the test shows nothing", within, v.Underruns)
+			}
+			if waited := s.DropsBy[DropWaited] + s.DropsBy[DropWaitedNoRT]; waited < 2 || v.DropLoad > 1.5 {
+				return fmt.Sprintf("within a block %v: %d dropouts by cause %v, load %.2f: the set was blamed", within, v.Underruns, s.DropsBy, v.DropLoad)
+			}
+			return ""
+		})
 	}
 }
 

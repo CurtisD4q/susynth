@@ -1,6 +1,7 @@
 package export
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -33,7 +34,7 @@ func TestAFileThatIsThereStaysUntilTheNewOneIsWhole(t *testing.T) {
 		}
 		for _, target := range []*Target{nil, {LUFS: -14, PeakDB: -1}} {
 			stop := errors.New("stopped")
-			if _, err := WriteTagged(path, target, Tags{}, func(write func([]float32) error) error {
+			if _, err := WriteTagged(context.Background(), path, target, Tags{}, func(write func([]float32) error) error {
 				for range 200 {
 					if err := write(block); err != nil {
 						return err
@@ -57,7 +58,7 @@ func TestAFileThatIsThereStaysUntilTheNewOneIsWhole(t *testing.T) {
 		w.Discard()
 		whole("a render not kept", "the old song")
 
-		if _, err := WriteTagged(path, nil, Tags{}, func(write func([]float32) error) error { return write(block) }); err != nil {
+		if _, err := WriteTagged(context.Background(), path, nil, Tags{}, func(write func([]float32) error) error { return write(block) }); err != nil {
 			t.Fatal(err)
 		}
 		if b, _ := os.ReadFile(path); len(b) < 40 || strings.HasPrefix(string(b), "the old") {
@@ -80,7 +81,7 @@ func TestALinkAndADeviceAreNotReplaced(t *testing.T) {
 	}
 	write := func(path string) {
 		t.Helper()
-		if _, err := WriteTagged(path, nil, Tags{}, func(w func([]float32) error) error { return w(make([]float32, 960)) }); err != nil {
+		if _, err := WriteTagged(context.Background(), path, nil, Tags{}, func(w func([]float32) error) error { return w(make([]float32, 960)) }); err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
 	}

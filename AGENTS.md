@@ -30,7 +30,9 @@ alone, a set written from a plan, a set made ready for its engine), which its mo
 Which language that is, the added Glicol module (`SUSYNTH_GLICOL=module:FOLDER` names another),
 is chosen in one place, `internal/chosen`: each `lang.go` asks there. Other languages that were
 added are on its shelf, by their files' endings (`chosen.For`): `susynth check` and the
-editor read their sets, and nothing plays them yet. What ends a set's file, what a set is called
+editor read their sets. The editor plays one that its module runs in a helper program, beside susynth
+(a module of kind `both`: `internal/langhost`, asked by `internal/modhost` as the sandbox is), and that
+gives notes (`internal/ahead`); the commands do not yet. What ends a set's file, what a set is called
 and what is kept beside it are asked of `chosen` too (`endings.go`): write no `.glicol` in code. A module answers in a sandbox
 and may take its time: never ask it on the thread that renders, nor with a lock held.
 Samples are not a language's: the program finds them (`internal/synth`), and a language only
@@ -50,9 +52,9 @@ reverb`) are the Sonic Pi module's, in `CurtisD4q/susynth-sonicpi-module`, and r
 helper program; the engine takes them from a source (`kit/fx`, `internal/engine/effects.go`). Do not
 add an effect's code here. A test that plays a set through an effect gets the module's helper from
 `internal/fxtest` (its package's `TestMain` calls `fxtest.Main`), which builds it from the module's
-source at the commit pinned there, against the kit in this tree. Glicol's samples (`sp \808bd`)
-are not here either: they are the Glicol module's (`CurtisD4q/susynth-glicol-module`), and
-`fxtest.Main` gives a package's tests those too. `internal/modtest` is where the pinned commits are.
+source at the commit pinned there, against the kit in this tree. No module brings samples, and
+no sound plays under the name of another: a sample there is none of is silent, and said. A test
+that needs a sample plays one of `internal/testsamples`, which `fxtest.Main` gives a package's tests too. `internal/modtest` is where the pinned commits are.
 
 `kit/` is public: a language in a repository of its own imports it and is built into a module
 (`kit/README.md`). The song model (`kit/songmodel`) is part of it: what it gives a language

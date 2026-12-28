@@ -37,7 +37,8 @@ SECTIONS
     enter: keys bar 5                     in from there; the rest from bar 1
     out: kick keys for the last 2 beats   a rest before what comes next
     bass rhythm: R _ R _ 5 _ R _          any line of a part, for this section only
-  section chorus 8 bars like verse        the same, but for what it says
+  section chorus 8 bars like verse        the same, but for what it says; enter and out are
+                                          each section's own
 
 PARTS
   part bass                               its name says its job, or: job: bass
@@ -55,7 +56,7 @@ PARTS
   A drum (kick, snare, hat...) needs a sound (a sample, or noise) and a rhythm, or
   a drummer.
   A part with notes needs a sound, a range, its notes, and how long they last.
-  Installed sounds: plugin "Surge XT" preset "Brass", sample 808bd, instrument piano
+  Installed sounds: plugin "Surge XT" preset "Brass", sample mykick, instrument piano
 
 MOTIFS
   motif hook: C5 _ Eb5 F5 | _ _ Eb5 -     a tune: notes, _ rests, - holds

@@ -18,11 +18,14 @@ import (
 // What a set says that the song model knows (its song, its plug-ins, its
 // moves, its takes) is asked of the song model for the set in this
 // language.
-type language struct{ runner.Runner }
+type language struct {
+	runner.Runner
+	name string // what its module is called: two are the same language where this is the same
+}
 
 // mainLanguage is the language a sequencer has when none is said (New):
 // the main one of those added (internal/chosen), which is Glicol's.
-func mainLanguage() language { return language{chosen.Runner()} }
+func mainLanguage() language { return language{chosen.Runner(), chosen.Name} }
 
 // songOf is the set code makes, as the song model knows it.
 func (in language) songOf(code string) *songmodel.Set { return songmodel.For(in.Reader(), code) }
@@ -39,11 +42,17 @@ func (in language) heardSetOf(code string) map[string]bool {
 	return out
 }
 
-// tempoOf is the tempo code asks for in a comment, if it does.
+// tempoOf is the tempo code asks for in a comment, or else the one the code
+// itself sets, if it does.
 func (in language) tempoOf(code string) (bpm float64, ok bool) {
-	s := in.songOf(code)
-	return s.Tempo, s.Tempo != 0
+	if bpm = in.songOf(code).Tempo; bpm == 0 {
+		bpm = in.Reader().Read(code).Tempo
+	}
+	return bpm, bpm != 0
 }
+
+// title is what the language calls itself: Glicol.
+func (in language) title() string { return in.Reader().Describe().Titled() }
 
 // mistakesOf are what code says that cannot be done, and hintsOf what is
 // done but not as it may seem, as the language checks them.
@@ -81,8 +90,17 @@ func Starters(l lang.Reader) []lang.Entry {
 // sampleCalled is the sound a name in a set's code means; nil, nil when
 // there is none. Samples are the program's to find, whatever the set's
 // language: the ones a module brings, and the banks in the samples
-// folder. A language only names them (its reading's Samples).
-func sampleCalled(name string) (*synth.Sample, error) { return synth.GlicolSample(name) }
+// folder. A language only names them (its reading's Samples). One that is
+// not there is looked for in the folder once more: it may have been put
+// there since the folder was read.
+func sampleCalled(name string) (*synth.Sample, error) {
+	sm, err := synth.GlicolSample(name)
+	if sm == nil && err == nil {
+		synth.LookAgain(name)
+		sm, err = synth.GlicolSample(name)
+	}
+	return sm, err
+}
 
 // ownSamples are the names of the samples a module brings.
 func ownSamples() []string { return synth.BuiltinSamples() }

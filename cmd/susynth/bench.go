@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
@@ -21,7 +20,7 @@ import (
 // of the sequencer or the mixer around it, at a tempo: the engine that
 // plays code, from the module when the language is the added module's.
 func startEngine(code string, bpm float64, cache string) (lang.Player, error) {
-	run := chosen.Runner()
+	run := playing
 	p, err := run.Engine().Start(lang.Options{Version: run.VersionOf(code), SampleRate: engine.SampleRate, CacheDir: cache})
 	if err != nil {
 		return nil, err
@@ -36,7 +35,7 @@ func startEngine(code string, bpm float64, cache string) (lang.Player, error) {
 // sayRefused says why an engine did not take in's code, on its line when
 // that is known.
 func sayRefused(in, code string, err error) {
-	line, text, ok := chosen.Runner().Explain(code, err)
+	line, text, ok := playing.Explain(code, err)
 	switch {
 	case ok && line > 0:
 		fmt.Fprintf(stderr, "%s:%d: %s\n", in, line, text)
@@ -88,6 +87,10 @@ func bench(args []string) int {
 	if !ok {
 		return 1
 	}
+	if err := soundless("time (susynth soak says how a set keeps up as it plays)"); err != nil {
+		fmt.Fprintln(stderr, "susynth bench:", err)
+		return 1
+	}
 	code = withJS(in, code)
 	cache := paths.CacheDir()
 	if *cold {
@@ -116,9 +119,13 @@ func bench(args []string) int {
 	}
 	defer vm.Close()
 	t1 := time.Now()
-	if err := live.AddSamples(chosen.Runner(), vm.AddSample, code); err != nil {
+	absent, err := live.AddSamples(playing, vm.AddSample, code)
+	if err != nil {
 		fmt.Fprintf(stderr, "%s: %s\n", in, strings.ReplaceAll(err.Error(), "\n", "\n"+in+": "))
 		return 1
+	}
+	for _, a := range absent {
+		fmt.Fprintf(stderr, "warning: %s: %s\n", in, a)
 	}
 	samples := time.Since(t1)
 

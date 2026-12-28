@@ -27,6 +27,10 @@ func events(args []string) int {
 	}
 	then := ""
 	if *thenPath != "" {
+		if was, now := languageOf(in), languageOf(*thenPath); was != now {
+			fmt.Fprintf(stderr, "susynth events: %s is a set in %s, and %s one in %s: -then runs a set in the language that is playing\n", in, was, *thenPath, now)
+			return 1
+		}
 		if then, ok = readSet(*thenPath); !ok {
 			return 1
 		}
@@ -34,7 +38,7 @@ func events(args []string) int {
 	e := engine.New()
 	closePlugins := openPlugins(stderr, e, paths.Expand(in), songOf(code).UsesPlugins() || songOf(then).UsesPlugins(), nil)
 	defer closePlugins()
-	lines, err := live.Events(e, paths.CacheDir(), code, *secs, then)
+	lines, err := live.EventsIn(playing, e, paths.CacheDir(), code, *secs, then)
 	for _, l := range lines {
 		fmt.Fprintln(stdout, l)
 	}

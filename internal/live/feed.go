@@ -20,7 +20,7 @@ import (
 // what it should do with the next block.
 type feed struct {
 	mu sync.Mutex
-	in language // its Seq's
+	in atomic.Pointer[language] // of the sets it plays (Seq.in)
 	// Glicol: one engine, and more beside it on other cores for a set
 	// with more chains than one can play. nil until Glicol has started.
 	vm *runner.Pool
@@ -51,8 +51,9 @@ type feed struct {
 	sentBar  bool
 	sentAny  bool
 
-	err      error // Glicol itself failed
-	silenced int64 // samples that were not numbers, not yet reported
+	err      error        // Glicol itself failed
+	silenced int64        // samples that were not numbers, not yet reported
+	said     []lang.Event // what the language said as it played, not yet reported
 	seen     int64
 	timing   Timing
 
@@ -71,6 +72,7 @@ type feed struct {
 	// record, when set, is given each block's notes and the sample the
 	// block starts on (a render that collects them)
 	record func(at int64, notes []engine.ChainNote)
+	whole  bool        // record is given every note Glicol played, those of oldNotes too
 	pad    [][]float32 // the chains of a block Glicol starts part-way through
 
 	// lighting the code as it plays: where each heard chain's seq steps
@@ -84,6 +86,8 @@ type feed struct {
 	nextRun   int
 	nextAt    int64 // the frame of Glicol's clock the next code is taken in on
 	codeRun   int   // the run of the code left for the next block
+	codeSet   int   // and the set it is of
+	set       int   // the set that code left from here on is of (ofSet)
 	// The steps of code are made before the thread that renders needs
 	// them (a language in a module cannot be asked there): with the code
 	// when it is left for the next block, at the tempo the feed has then
@@ -125,6 +129,13 @@ type feed struct {
 	moving bool
 }
 
+// newFeed is a feed of sets in a language, at a tempo.
+func newFeed(in language, bpm float64) *feed {
+	f := &feed{bpm: bpm, waitBar: true}
+	f.in.Store(&in)
+	return f
+}
+
 // plan is the seqs Glicol plays now: each chain's steps, and the frame of
 // Glicol's clock its count began on. It is not changed once made.
 type plan struct {
@@ -160,14 +171,56 @@ func (f *feed) publishPlan() {
 
 func (f *feed) setVM(vm *runner.Pool) {
 	f.mu.Lock()
-	if f.vm != nil {
-		f.vm.Close()
-	}
+	had := f.vm
 	f.vm, f.sentAny, f.seen, f.err = vm, false, 0, nil
 	if vm != nil {
 		vm.SetInput(f.takeBlock) // called inside Chains, with f.mu held
 	}
 	f.mu.Unlock()
+	if had != nil {
+		had.Close() // the thread that renders does not wait for this
+	}
+}
+
+// forAFile tells the engines that nobody hears the sound as it is made: a
+// language that is asked for its notes is waited for.
+func (f *feed) forAFile() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.vm != nil {
+		f.vm.Unheard(true)
+	}
+}
+
+// take gives the engines there are, and leaves none.
+func (f *feed) take() *runner.Pool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	vm := f.vm
+	f.vm = nil
+	return vm
+}
+
+// lang is the language of the sets it plays.
+func (f *feed) lang() language { return *f.in.Load() }
+
+// speak has it play sets in another language from here on, by the engines
+// vm, and gives those it had. It is not playing, and nothing is kept of what
+// it played: names, and numbers on their way to a part, are the old
+// language's.
+func (f *feed) speak(in language, vm *runner.Pool) (was *runner.Pool) {
+	was = f.take()
+	f.mu.Lock()
+	f.in.Store(&in)
+	f.tracks.Store(nil)
+	f.order, f.strange, f.sends, f.sendErr, f.sendErrs = nil, nil, f.sends[:0], "", 0
+	f.code, f.parts, f.samples, f.rename, f.back, f.codeSteps = nil, nil, nil, nil, nil, nil
+	f.took, f.tookBack, f.tookNext = nil, nil, false
+	f.steps, f.nextSteps, f.anchors, f.renamed, f.barOnce, f.again = nil, nil, nil, nil, false, nil
+	f.publishPlan()
+	f.mu.Unlock()
+	f.setVM(vm)
+	return was
 }
 
 // engines is how many engines there are, and how many have code to play.
@@ -322,6 +375,13 @@ func (f *feed) setWaitBar(wait bool) {
 	f.mu.Unlock()
 }
 
+// ofSet says which set the code that is left from here on is of (runner.Setter).
+func (f *feed) ofSet(set int) {
+	f.mu.Lock()
+	f.set = set
+	f.mu.Unlock()
+}
+
 // setCodeRenaming is setCode for code that renames chains that play now
 // (a set being mixed out): until it is taken in, from's sound is to's.
 // run is the run the code came from, for lighting it as it plays.
@@ -333,7 +393,7 @@ func (f *feed) setCodeRenaming(code runner.Prepared, parts []string, samples []s
 	f.mu.Unlock()
 	steps := stepsBack(code.Steps(bpm), back) // made here, for the thread that renders to take
 	f.mu.Lock()
-	f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = code, parts, samples, rename, run, back
+	f.code, f.parts, f.samples, f.rename, f.codeRun, f.codeSet, f.back = code, parts, samples, rename, run, f.set, back
 	f.codeSteps, f.codeStepsBPM = steps, bpm
 	f.mu.Unlock()
 	f.resteps(true) // the tempo may have changed meanwhile
@@ -341,7 +401,7 @@ func (f *feed) setCodeRenaming(code runner.Prepared, parts []string, samples []s
 
 // setOrder has the tracks in the order code has its chains.
 func (f *feed) setOrder(code string) {
-	order := f.in.heardOf(code)
+	order := f.lang().heardOf(code)
 	f.learn(order)
 	for i, n := range order {
 		order[i] = f.track(n)
@@ -369,7 +429,7 @@ func (f *feed) learn(parts []string) {
 		if now == nil {
 			now = map[string]string{}
 		}
-		now[n] = f.in.trackName(n)
+		now[n] = f.lang().trackName(n)
 	}
 	if now == nil {
 		return
@@ -432,6 +492,7 @@ type restart struct {
 	run     int
 	back    runner.Places
 	steps   map[string]lang.Steps // the code's steps at bpm, made by restartOn
+	set     int                   // the set the code is of, from ofSet
 }
 
 // restartOn has Glicol begin afresh on sample r.at, to the frame: what it
@@ -445,6 +506,9 @@ func (f *feed) restartOn(r *restart) {
 		r.steps = stepsBack(r.code.Steps(r.bpm*4/r.bar), r.back)
 	}
 	f.mu.Lock()
+	if r != nil {
+		r.set = f.set
+	}
 	f.again = r
 	f.mu.Unlock()
 }
@@ -526,6 +590,15 @@ func (f *feed) takeErr() error {
 	return err
 }
 
+// takeSaid is what the language said as it played, since the last asking.
+func (f *feed) takeSaid() []lang.Event {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	said := f.said
+	f.said = nil
+	return said
+}
+
 func (f *feed) takeSilenced() int64 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -562,6 +635,10 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 	// Glicol begins afresh part-way through this block: the frames before
 	// are made first, and kept
 	var before map[string][]float32
+	line, old := n+2*engine.OnTheLine, -1 // the frame of this block Glicol is stopped on, and its notes until then
+	if f.again != nil {
+		line = int(min(f.again.at-at, int64(line)))
+	}
 	if r := f.again; r != nil && lead == 0 && r.at < at+int64(n) {
 		f.again = nil
 		if k := int(r.at - at); k > 0 {
@@ -577,8 +654,9 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 			}
 			lead = k
 		}
+		old = len(f.notes)
 		f.clear, f.bpm, f.bar, f.barOnce = true, r.bpm*4/r.bar, r.bar, false
-		f.code, f.parts, f.samples, f.rename, f.codeRun, f.back = r.code, r.parts, r.samples, nil, r.run, r.back
+		f.code, f.parts, f.samples, f.rename, f.codeRun, f.codeSet, f.back = r.code, r.parts, r.samples, nil, r.run, r.set, r.back
 		f.codeSteps, f.codeStepsBPM = r.steps, f.bpm
 	}
 	err := f.prepare()
@@ -610,10 +688,20 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 		f.silenced += nn - f.seen
 		f.seen = nn
 	}
+	if said := f.vm.Said(); len(said) > 0 {
+		f.said = append(f.said, said...)
+	}
 	f.takeNotes(played, lead)
+	if old < 0 { // it goes on through all of this block
+		old = len(f.notes)
+	}
 	f.clock += int64(n - lead)
 	f.clockAt = at + int64(n)
-	if f.record != nil && len(f.notes) > 0 {
+	if f.record != nil && len(f.notes) > 0 && f.whole {
+		f.record(at, f.notes)
+	}
+	f.oldNotes(old, line)
+	if f.record != nil && len(f.notes) > 0 && !f.whole {
 		f.record(at, f.notes)
 	}
 	for i, n := range names {
@@ -639,10 +727,24 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 func (f *feed) takeNotes(played []lang.Note, lead int) {
 	for _, nt := range played {
 		cn := engine.ChainNote{Chain: f.heardAs(nt.Part), Frame: lead + nt.Frame, Note: nt.Pitch, Voice: nt.Voice, Length: nt.Length}
-		cn.Drum, cn.Shown = nt.Drum, nt.Shown
+		cn.Drum, cn.Shown, cn.Level = strings.TrimSuffix(nt.Drum, hereSuffix), strings.TrimSuffix(nt.Shown, hereSuffix), nt.Level
 		f.light(&cn, nt.Part, f.clock+int64(nt.Frame))
 		f.notes = append(f.notes, cn)
 	}
+}
+
+// oldNotes takes out of the block's first old notes those on the bar line at
+// frame line, which Glicol begins afresh on: they are the first of the bar
+// after it, and it plays that bar's anew, at its own tempo and in its own key
+// and chords. Its clock can come to the line a frame before the engine's
+// does. Its synths are cut there, and what a chain plays in place of one
+// (a plug-in, a sampled instrument, the voice) would hold both notes.
+func (f *feed) oldNotes(old, line int) {
+	i := -1
+	f.notes = slices.DeleteFunc(f.notes, func(cn engine.ChainNote) bool {
+		i++
+		return i < old && cn.Frame+engine.OnTheLine >= line
+	})
 }
 
 // join is the chains of a block of n frames that Glicol began afresh in,
@@ -854,10 +956,11 @@ func (f *feed) prepare() error {
 			}
 			return nil
 		}
+		f.vm.OfSet(f.codeSet)
 		// The trial Glicol has already taken this code, so a refusal here
 		// is not expected; if there is one, what plays carries on.
 		if err := f.vm.UpdateParts(f.parts, add); err != nil {
-			if !f.in.Refused(err) {
+			if !f.lang().Refused(err) {
 				return err
 			}
 		} else {
