@@ -2523,7 +2523,8 @@ effects. A helper is a program like any other: it is **not** shut in and runs wi
 rights, so add only one you trust. `add` tells you when a module holds one, and
 `modules check NAME` lists its effects. Linux only for now. A module can be both a language and
 effects (`"kind": "both"`), in one helper program: its language then runs beside susynth too, and
-shutting its sets in is the helper's to do.
+shutting its sets in is the helper's to do. It can bring the voices that sound the language's
+notes as well (`"voices": true`, [docs/voices.md](docs/voices.md)).
 
 A module can also bring **samples**: one file among its files, listed as `"samples"`, a
 zip archive of FLAC files each named for its sample (`kick.flac`). They are read when a set

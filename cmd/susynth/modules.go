@@ -158,7 +158,11 @@ func doesNow(m modules.Manifest) string {
 	case m.Kind == modules.KindLanguage:
 		has = append(has, notRunYet)
 	case m.Kind == modules.KindBoth:
-		has = append(has, "susynth plays "+strings.Join(m.Extensions, " ")+" sets from now on, with its own voices")
+		whose := "with its own voices"
+		if m.Voices {
+			whose = "with the module's voices"
+		}
+		has = append(has, "susynth plays "+strings.Join(m.Extensions, " ")+" sets from now on, "+whose)
 	}
 	return strings.Join(has, "; ")
 }

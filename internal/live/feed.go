@@ -728,6 +728,7 @@ func (f *feed) takeNotes(played []lang.Note, lead int) {
 	for _, nt := range played {
 		cn := engine.ChainNote{Chain: f.heardAs(nt.Part), Frame: lead + nt.Frame, Note: nt.Pitch, Voice: nt.Voice, Length: nt.Length}
 		cn.Drum, cn.Shown, cn.Level = strings.TrimSuffix(nt.Drum, hereSuffix), strings.TrimSuffix(nt.Shown, hereSuffix), nt.Level
+		cn.Sounded = nt.Sounded
 		f.light(&cn, nt.Part, f.clock+int64(nt.Frame))
 		f.notes = append(f.notes, cn)
 	}

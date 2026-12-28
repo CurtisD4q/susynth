@@ -112,10 +112,11 @@ func (e *Engine) recordInput(in []float32, n int) {
 }
 
 // playsInstrument says whether chain's own sound is an instrument's: a
-// plug-in that is ready, or an SFZ instrument. A bounce of it records the
-// instrument, as the chain is heard, and not the Glicol synth under it.
+// plug-in that is ready, or an SFZ instrument, or the sampler that plays
+// some of its notes. A bounce of it records the instrument, as the chain is
+// heard, and not the Glicol synth under it.
 func (e *Engine) playsInstrument(chain string) bool {
-	return e.chainInstrument(chain) != "" || e.chainPlugs[chain].SFZ != nil
+	return e.chainInstrument(chain) != "" || e.chainPlugs[chain].SFZ != nil || e.chainPlugs[chain].Drums
 }
 
 // recordInstrument gives the bounces of chain this block of its

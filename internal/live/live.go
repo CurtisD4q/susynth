@@ -1786,11 +1786,13 @@ func (s *Seq) usePlugs(code string) {
 		m[s.in().trackName(u.Part)] = cp
 	}
 	if notes {
-		// a part the set gives no instrument plays the tone, and every part
-		// plays the samples its notes name as drums
+		// a part the set gives no instrument plays the tone, where the
+		// language brings no voices of its own, and every part plays the
+		// samples its notes name as drums, but for those that are sounded
+		own := runner.HasVoices(s.in().Runner)
 		for part := range heard {
 			cp := m[s.in().trackName(part)]
-			if cp.SFZ == nil && cp.Instrument == "" {
+			if cp.SFZ == nil && cp.Instrument == "" && !own {
 				if z, err := synth.ToneSFZ(ownTone); err == nil {
 					cp.SFZ = z
 				}

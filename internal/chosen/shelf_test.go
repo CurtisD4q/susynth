@@ -148,3 +148,71 @@ func TestALanguageInAHelperIsOnTheShelf(t *testing.T) {
 		t.Errorf("read when its module is gone: %+v", got)
 	}
 }
+
+// A module that says it has voices sounds the notes of its language itself, in
+// one more helper: what a part sounds like is the module's, but for a sample of
+// the person's own. What nothing has is silent, and the set is told.
+func TestAModulesOwnVoices(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv(Env, "")
+	t.Setenv("SUSYNTH_DATA", data)
+	t.Setenv("SUSYNTH_CACHE", filepath.Join(data, "cache"))
+	m, err := modules.Add(modules.Dir(), knocktest.Voiced(t), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Compile(m); err != nil {
+		t.Fatalf("as it is added: %v", err)
+	}
+	run, err := For("a.rounds").Runner()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l := For("a.rounds"); l.host.Close(); l.voices.Close() })
+	if !runner.HasVoices(run) {
+		t.Error("it is not known to have voices")
+	}
+	p, err := run.Engine().Start(lang.Options{SampleRate: 48000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	p.(runner.Unheard).Unheard(true)
+	if err := p.Update("tempo 120\nlead:\n play 60 on organ for 0.5 level 0.8 pan -1\n rest 1\nkick:\n hit thud\n rest 2\nodd:\n hit nothing\n rest 4"); err != nil {
+		t.Fatal(err)
+	}
+	loudest := map[string][2]float32{}
+	sounded := map[string]bool{}
+	for range 100 { // a second: the lead twice, and between
+		b, err := p.Render(480)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, part := range b.Parts {
+			peak := loudest[part]
+			for j, x := range b.Sound[i] {
+				peak[j%2] = max(peak[j%2], x, -x)
+			}
+			loudest[part] = peak
+		}
+		for _, n := range b.Notes {
+			sounded[n.Part] = n.Sounded
+		}
+	}
+	if x := loudest["lead"]; x[0] < 0.5 || x[1] != 0 {
+		t.Errorf("the lead, on the left alone, is at %v", x)
+	}
+	if x := loudest["kick"]; x[0] < 0.1 || x[0] != x[1] {
+		t.Errorf("the kick is at %v", x)
+	}
+	if x := loudest["odd"]; x[0] != 0 || len(loudest) != 3 {
+		t.Errorf("a sample that is not there is at %v; the parts are %v", x, loudest)
+	}
+	if !sounded["lead"] || !sounded["kick"] || sounded["odd"] {
+		t.Errorf("sounded: %v", sounded)
+	}
+	said := p.(interface{ Said() []lang.Event }).Said()
+	if len(said) != 1 || said[0].Line != 9 || said[0].Text != "there is no sample called nothing" {
+		t.Errorf("the set was told %+v", said)
+	}
+}
