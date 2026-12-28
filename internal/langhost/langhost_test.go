@@ -297,7 +297,7 @@ func TestASetThatStopsTheHelperAsItPlays(t *testing.T) {
 				time.Sleep(10 * time.Millisecond)
 			}
 			said := p.Said()
-			if c := p.Counts(); c.Hung != 3 || !c.Stopped || len(said) == 0 || !strings.Contains(said[len(said)-1].Text, "3 times in a row") {
+			if c := p.Counts(); c.Hung != 3 || !c.Stopped || len(said) == 0 || !strings.Contains(said[len(said)-1].Text, "3 times running, and is stopped") {
 				t.Errorf("%+v, and it said %+v", c, said)
 			}
 			if longest > 100*time.Millisecond {
