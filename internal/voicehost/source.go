@@ -29,7 +29,7 @@ type source struct {
 	last   map[string]int64 // the frame each part's last note starts at
 	notes  []voicehelp.Note // those to come, for a helper started again
 	upTo   float64
-	at     int64 // how far it has been heard
+	at     int64 // the frame that all before has been heard
 	full   bool  // that there are too many parts has been said
 	said   []lang.Event
 	idx    []int // Render's own
@@ -196,7 +196,14 @@ func (s *source) Render(from int64, frames int, parts []string, into [][]float32
 	p, lost, given := s.p, s.lost, s.frame(s.upTo) >= to
 	begun := s.begun
 	s.lost = false
-	s.at = to
+	s.at = from
+	defer func() { // what it has read is over, and not what it reads now
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.at == from { // and not begun again meanwhile
+			s.at = to
+		}
+	}()
 	s.idx = s.idx[:0]
 	for _, part := range parts {
 		slot, ok := s.slots[part]
@@ -228,7 +235,11 @@ func (s *source) givenTo(frame int64) bool {
 
 // rings reports whether a part sounds, or has a note to come. s.mu is held.
 func (s *source) rings(part string) bool {
-	if last, ok := s.last[part]; ok && last >= s.at {
+	yet := s.at
+	if s.p != nil && !s.p.Stopped() {
+		yet = min(yet, s.p.Made()) // a helper that is late has not begun it, though its moment is past
+	}
+	if last, ok := s.last[part]; ok && last >= yet {
 		return true
 	}
 	slot, ok := s.slots[part]
