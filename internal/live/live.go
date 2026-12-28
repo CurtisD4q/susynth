@@ -1409,12 +1409,14 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 	if !onlyAbsent(missing) {
 		return out, false
 	}
+	s.triedSaid() // of what was tried before
 	if err := s.try(set, glCode, samples, true); err != nil {
 		return append(out, s.in().refusal(glCode, err)), false
 	}
 	if !all {
 		return out, true
 	}
+	warned := s.triedSaid()
 	for _, u := range slices.Clone(s.in().songOf(code).Plugs) {
 		if u.Slices != nil {
 			if _, _, err := s.sliced(u.Slices.Of); err != nil {
@@ -1425,7 +1427,26 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 	for _, m := range s.in().mistakesOf(code) {
 		out = append(out, Note{Kind: "err", Line: m.Line, Text: m.Text, Warn: m.Warning})
 	}
+	for _, n := range warned {
+		if !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
 	return out, true
+}
+
+// triedSaid is what the language said, with its line, of the set that was tried
+// last: a sample there is no sound of, say, which only the set as it is run is told.
+func (s *Seq) triedSaid() (notes []Note) {
+	s.trialMu.Lock()
+	trial := s.trial
+	s.trialMu.Unlock()
+	for _, ev := range trial.Said() {
+		if ev.Kind == lang.EventMistake && ev.Line > 0 {
+			notes = append(notes, Note{Kind: "err", Line: ev.Line, Text: ev.Text, Warn: true})
+		}
+	}
+	return notes
 }
 
 // hint says in the log what the code does that may not be what it seems
@@ -1829,7 +1850,7 @@ func (s *Seq) usePlugs(code string) {
 			cp := m[s.in().trackName(part)]
 			if cp.SFZ == nil && cp.Instrument == "" && !own {
 				if z, err := synth.ToneSFZ(ownTone); err == nil {
-					cp.SFZ = z
+					cp.SFZ, cp.Tone = z, true
 				}
 			}
 			cp.Drums = true
