@@ -193,6 +193,8 @@ again every tenth of a millisecond (`kit/beside`, `Sleep` and `Wake`).
 - **Level.** 1.0 is full scale at the master with every fader as it begins, as Glicol's own sound is.
   Write what the voice is to sound like; susynth's fader, effects and master come after it. Its
   `level`, pan and envelopes are the voice's to do: susynth turns nothing by a note's `level`.
+- **What comes last in a part** (a mixer's level or filters) is done to the slot's sum, after the effects: a helper in
+  Go gives its `Voices` a method `Part` (`voicehelp.Parts`), and each part has one of its own from `Serve`.
 - **Add** the notes of a slot together. Do not limit or clip the sum.
 - **What is not sound** (NaN, an infinity) must not be written. susynth reads such a value, and any
   past 65,536, as silence. `voicehelp.Serve` ends a voice that gives one, and says so.
