@@ -36,7 +36,8 @@ func (a *App) askExport() {
 // of sections that does not go round is as long as its sections, and a
 // little more for what rings on; anything else is half a minute.
 func (a *App) exportSeconds() int {
-	set := a.song()
+	code, _, _ := live.WithJS(a.tongue().run, a.ed.Text()) // it may write the sections, or say the tempo
+	set := a.songOf(code)
 	if len(set.Song.Sections) == 0 || set.Song.Repeat {
 		return 30
 	}
