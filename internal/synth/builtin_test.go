@@ -2,20 +2,23 @@ package synth
 
 import (
 	"math"
+	"slices"
 	"testing"
+
+	"github.com/CurtisD4q/susynth/internal/testsamples"
 )
 
 func TestBuiltinSamples(t *testing.T) {
 	names := BuiltinSamples()
-	if len(names) != 53 {
-		t.Errorf("%d built-in samples, want the Glicol module's 53", len(names))
+	if want := (testsamples.Set{}).Names(); !slices.Equal(names, want) {
+		t.Errorf("the modules' samples: %v, want %v", names, want)
 	}
-	sec, ok := SampleSeconds("guitar")
+	sec, ok := SampleSeconds(testsamples.Pluck)
 	if !ok || math.Abs(sec-4.0) > 0.01 {
-		t.Errorf("guitar is %v s (%v), Glicol's file is 4.0", sec, ok)
+		t.Errorf("it is %v s (%v), its file is 4.0", sec, ok)
 	}
-	w, err := builtinKey("guitar")
-	if err != nil || w != "@sp.guitar" {
+	w, err := builtinKey(testsamples.Pluck)
+	if err != nil || w != "@sp."+testsamples.Pluck {
 		t.Fatalf("%q %v", w, err)
 	}
 	v, err := New(w, 48000, 0, 0, Params{Gain: 1, Speed: 1}, 1)
@@ -36,7 +39,7 @@ func TestBuiltinSamples(t *testing.T) {
 // and its first non-silent frame.
 func playLen(t *testing.T, p Params) (int, float32) {
 	t.Helper()
-	v, err := New("@sp.guitar", 48000, 0, 0, p, 1)
+	v, err := New("@sp."+testsamples.Pluck, 48000, 0, 0, p, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +56,7 @@ func playLen(t *testing.T, p Params) (int, float32) {
 }
 
 func TestSampleOptions(t *testing.T) {
-	if _, err := GlicolSample("guitar"); err != nil {
+	if _, err := GlicolSample(testsamples.Pluck); err != nil {
 		t.Fatal(err)
 	}
 	full, fwd := playLen(t, Params{Gain: 1, Speed: 1})

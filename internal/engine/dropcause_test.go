@@ -38,6 +38,9 @@ func TestDropCauses(t *testing.T) {
 		{"far too big, and others had it for longer still", true, moment{work: 240 * ms, made: 100 * ms, held: 600 * ms}, false, DropNone, DropBusy},
 		{"held up, and slow to start again", true, moment{work: 12 * ms, made: 10 * ms, held: 600 * ms}, false, DropNone, DropWaitedNoRT},
 		{"others kept the output waiting", false, moment{work: 20 * ms, made: 30 * ms, held: 50 * ms}, false, DropNone, DropWaitedNoRT},
+		{"an effect did not answer, which looks like being held up", true, moment{work: 6 * ms, made: 10 * ms, held: 2000 * ms, gave: 2000 * ms}, true, DropNone, DropEffect},
+		{"the same, and the output ran dry", false, moment{work: 6 * ms, made: 10 * ms, held: 200 * ms, gave: 200 * ms}, false, DropNone, DropEffect},
+		{"still catching up with that", true, moment{work: 550 * ms, made: 1100 * ms}, true, DropEffect, DropEffect},
 		{"it waited for its own lock", true, moment{work: ms, made: 10 * ms, wait: 130 * ms}, true, DropNone, DropBusy},
 	} {
 		if got := dropCauseOf(c.fell, c.m, 60*ms, c.rt, c.last); got != c.want {

@@ -79,7 +79,7 @@ func mouseApp(t *testing.T, code string) *App {
 
 // A click puts the cursor where it lands, and gives the keys to the code.
 func TestAClickPutsTheCursorThere(t *testing.T) {
-	a := mouseApp(t, "drums: seq 60 _ 60 _ >> sp \\808bd\nbass: saw 55 >> mul 0.3\n")
+	a := mouseApp(t, "drums: seq 60 _ 60 _ >> sp \\test_kick\nbass: saw 55 >> mul 0.3\n")
 	a.tp.focus = true
 	row, col := screenAt(t, a, "saw 55")
 	if !mpress(a, 0, row, col+4) {
@@ -97,7 +97,7 @@ func TestAClickPutsTheCursorThere(t *testing.T) {
 // A double click selects a word, a triple click the line, and a drag what
 // it passes over.
 func TestClicksAndADragSelect(t *testing.T) {
-	a := mouseApp(t, "drums: seq 60 _ 60 _ >> sp \\808bd\nbass: saw 55 >> mul 0.3\n")
+	a := mouseApp(t, "drums: seq 60 _ 60 _ >> sp \\test_kick\nbass: saw 55 >> mul 0.3\n")
 	row, col := screenAt(t, a, "saw 55")
 	mpress(a, 0, row, col+1)
 	mpress(a, 0, row, col+1)

@@ -111,7 +111,7 @@ func composeCmd(args []string) int {
 	if err != nil {
 		return fail(err)
 	}
-	if err := lacksOf(code); err != nil {
+	if err := lacksOf(code, parts); err != nil {
 		return fail(err)
 	}
 	if wrong := mistakesOf(code); len(wrong) > 0 {
