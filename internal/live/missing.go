@@ -51,7 +51,7 @@ func lacks(l lang.Reader, code string) (out []lack, broken []string) {
 		// bring: it is refused with the module here too, and the language says
 		// what to write (// bus b lpf in Glicol)
 		if own == nil {
-			own = plughost.Ask(l).Says
+			own = plughost.Ask(l, have).Says
 			if own == nil {
 				own = func(string) string { return "" }
 			}
