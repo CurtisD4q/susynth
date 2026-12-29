@@ -194,6 +194,27 @@ func TestTheTemplatesAreBroughtUpToDate(t *testing.T) {
 	if !strings.Contains(a.status, "as you had not changed them: template-house.") || a.statusErr {
 		t.Errorf("it says %q", a.status)
 	}
+	// one with a mix beside it was worked on, though its text is as it was: it is not
+	// touched, and today's is put next to it, under a name that nothing has
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
+	os.MkdirAll(paths.SetsDir(), 0o755)
+	os.WriteFile(in("template-house.glicol"), was, 0o644)
+	os.WriteFile(in("template-house.state"), []byte("{}"), 0o644)
+	os.WriteFile(in("template-house-2.sound"), []byte("mine"), 0o644) // kept by a set that is gone
+	c := testApp()
+	c.cfg.Templates = version
+	c.addTemplates()
+	if read("template-house.glicol") != string(was) || read("template-house.state") != "{}" || read("template-house-2.glicol") != "" || read("template-house-3.glicol") != today["template-house.glicol"] {
+		t.Errorf("the house that was worked on is\n%s\nand the one beside it\n%s", read("template-house.glicol"), read("template-house-3.glicol"))
+	}
+	if !strings.Contains(c.status, "new beside the ones you worked on, which are left as they are: template-house-3. The drums") || !strings.Contains(c.status, "samples that are no longer there") {
+		t.Errorf("it says %q", c.status)
+	}
+	c.status = ""
+	c.addTemplates()
+	if read("template-house-4.glicol") != "" || c.status != "" {
+		t.Errorf("a second time: it says %q", c.status)
+	}
 	os.WriteFile(in("template-house.glicol"), was, 0o644) // put back by the person
 	b := testApp()
 	b.cfg = a.cfg

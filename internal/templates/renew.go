@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/CurtisD4q/min-base/safefile"
 
@@ -30,11 +32,13 @@ var released = map[string][]string{
 const Renewal = 1
 
 // Renew writes today's text over each of sets that is in the sets folder dir as a
-// release wrote it, byte for byte, and says which those were. One that was changed
-// or deleted is left as it is, and so is what is kept beside it. has is whether
-// sets are later than those released: with an older language they are not, and
-// there is nothing to give yet.
-func Renew(dir string, sets []lang.Entry) (renewed []string, has bool, err error) {
+// release wrote it, byte for byte, and says which those were. One that somebody has
+// worked on, though its text is that still (worked: it has a mix, or a sound, kept
+// beside it), is left wholly alone, and today's is put beside it under a free name:
+// beside are those names. One that was changed or deleted is left as it is. has is
+// whether sets are later than those released: with an older language they are not,
+// and there is nothing to give yet.
+func Renew(dir string, sets []lang.Entry, worked func(file string) bool) (renewed, beside []string, has bool, err error) {
 	for _, set := range sets {
 		was := released[set.Name]
 		if len(was) == 0 || !goodName.MatchString(set.Name) || len(set.Example) > MaxSize || isOne(was, []byte(set.Example)) {
@@ -54,12 +58,43 @@ func Renew(dir string, sets []lang.Entry) (renewed []string, has bool, err error
 		if err != nil || !isOne(was, b) {
 			continue
 		}
-		if err := safefile.WriteString(p, set.Example, 0o644); err != nil {
-			return renewed, has, err
+		if !worked(p) {
+			if err := safefile.WriteString(p, set.Example, 0o644); err != nil {
+				return renewed, beside, has, err
+			}
+			renewed = append(renewed, set.Name)
+			continue
 		}
-		renewed = append(renewed, set.Name)
+		name, there := free(dir, set, worked)
+		if there { // it was given it before, and something after that went wrong
+			continue
+		}
+		if err := safefile.WriteString(filepath.Join(dir, name), set.Example, 0o644); err != nil {
+			return renewed, beside, has, err
+		}
+		beside = append(beside, name)
 	}
-	return renewed, has, nil
+	return renewed, beside, has, nil
+}
+
+// free is a name for set beside the one of its name: template-house-2.glicol, or the
+// next number that no file has and nothing is kept under. there is that one of them
+// holds its text already.
+func free(dir string, set lang.Entry, worked func(file string) bool) (name string, there bool) {
+	ext := filepath.Ext(set.Name)
+	for n := 2; ; n++ {
+		name = strings.TrimSuffix(set.Name, ext) + "-" + strconv.Itoa(n) + ext
+		p := filepath.Join(dir, name)
+		if _, err := os.Lstat(p); err == nil {
+			if b, err := os.ReadFile(p); err == nil && string(b) == set.Example {
+				return name, true
+			}
+			continue
+		}
+		if !worked(p) {
+			return name, false
+		}
+	}
 }
 
 func isOne(sums []string, text []byte) bool {

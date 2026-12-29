@@ -152,6 +152,15 @@ func Beside(file, ext string) string {
 	return own
 }
 
+// keptIn are the endings of the files kept beside a set.
+var keptIn = []string{".state", ".sound", ".plugins.json"}
+
+// Keeps reports whether anything is kept beside the set in file: then somebody has
+// worked on it, though its text may be as it was.
+func Keeps(file string) bool {
+	return slices.ContainsFunc(keptIn, func(ext string) bool { return there(Beside(file, ext)) })
+}
+
 // formerly is the Stem the set in file had, or would have had, before a
 // language was added or taken away; "" where that is no other, or is
 // another set's now.
@@ -203,7 +212,7 @@ func MakeRoom(file string) (moved []string, err error) {
 	if there(file) || was == "" || was == file {
 		return nil, nil
 	}
-	for _, ext := range []string{".state", ".sound", ".plugins.json"} {
+	for _, ext := range keptIn {
 		if to := Stem(was) + ext; there(stem+ext) && !there(to) {
 			if err := os.Rename(stem+ext, to); err != nil {
 				return moved, err

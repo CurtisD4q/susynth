@@ -366,13 +366,14 @@ func (a *App) addTemplates() {
 }
 
 // renewTemplates gives the template sets that nobody changed since an earlier
-// release wrote them today's text, once, and says so. The samples that four of
-// them had their drums from are gone.
+// release wrote them today's text, once, and says so. One with a mix or a sound of
+// the person's beside it stays as it is, and has today's put next to it. The samples
+// that four of them had their drums from are gone.
 func (a *App) renewTemplates(sets []lang.Entry) {
 	if a.cfg.Renewed >= templates.Renewal {
 		return
 	}
-	renewed, has, err := templates.Renew(paths.SetsDir(), sets)
+	renewed, beside, has, err := templates.Renew(paths.SetsDir(), sets, chosen.Keeps)
 	if err != nil {
 		a.say("the template sets were not brought up to date: "+withoutPath(err), true)
 		return
@@ -382,12 +383,22 @@ func (a *App) renewTemplates(sets []lang.Entry) {
 	}
 	a.cfg.Renewed = templates.Renewal
 	_ = a.saveCfg()
-	if len(renewed) > 0 {
+	named := func(files []string) string {
 		var names []string
-		for _, n := range renewed {
+		for _, n := range files {
 			names = append(names, chosen.SetName(n))
 		}
-		a.say("brought up to date, as you had not changed them: "+andList(names)+". Their drums are Glicol's own synths now: the samples they had are gone", false)
+		return andList(names)
+	}
+	var says []string
+	if len(renewed) > 0 {
+		says = append(says, "brought up to date, as you had not changed them: "+named(renewed))
+	}
+	if len(beside) > 0 {
+		says = append(says, "new beside the ones you worked on, which are left as they are: "+named(beside))
+	}
+	if len(says) > 0 {
+		a.say(strings.Join(says, "; ")+". The drums of the ones from before came from samples that are no longer there: these have Glicol's own synths", false)
 	}
 }
 
