@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"errors"
 	"path/filepath"
 	"regexp"
 
@@ -74,6 +75,12 @@ func (a *App) speakIn(l *chosen.Language) error {
 	var run runner.Runner
 	var not error
 	name := ""
+	if why := chosen.Why(); why != nil && l != nil && l.Main {
+		return errors.New(l.Name + " cannot be used, or was added since susynth was started: then start susynth again (" + why.Error() + ")")
+	}
+	if l == nil {
+		l = chosen.Else()
+	}
 	if l != nil && !l.Main {
 		var err error
 		if in, err = l.Reader(); err != nil {
@@ -88,14 +95,16 @@ func (a *App) speakIn(l *chosen.Language) error {
 	return nil
 }
 
-// lastLanguage is the language last used, for a new set; nil is the main
-// one, and what it is where the last is not here any more.
+// lastLanguage is the language last used, for a new set. Where that is not here
+// any more it is the main one, which is nil, or where that is not here the first
+// there is.
 func (a *App) lastLanguage() *chosen.Language {
-	if a.cfg.Language == "" {
-		return nil
+	if a.cfg.Language != "" {
+		if l, err := chosen.Called(a.cfg.Language); err == nil {
+			return l
+		}
 	}
-	l, _ := chosen.Called(a.cfg.Language)
-	return l
+	return chosen.Else()
 }
 
 // whenLoaded has the language l loaded, where it is not, and then does what

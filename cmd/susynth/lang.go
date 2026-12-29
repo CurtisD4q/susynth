@@ -117,8 +117,7 @@ func asItPlayed(ns []live.Note) []live.Note {
 
 // anothers reports whether what the program was started with is a command
 // about a set in another language than the main one, or a folder with one in
-// it: it can be done where the main one has not been added. The editor and
-// what writes a set need the main one.
+// it: it can be done where the main one has not been added. What writes a set needs the main one.
 func anothers(args []string) bool {
 	if len(args) < 2 || !slices.Contains([]string{"check", "render", "export", "midi", "events", "soak", "bench", "hear", "balance", "convert", "vary", "web"}, args[0]) {
 		return false
