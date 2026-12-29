@@ -394,7 +394,9 @@ removes() {
 		made "$n/.local/share/susynth/modules/$m/module.json"
 		person "$n" "$n/.local/bin/susynth" modules remove $m
 	done
-	[ -z "$(find "$n/.local/share/susynth/modules" -mindepth 1 2>/dev/null)" ] || no "something is left in the modules folder"
+	# .had is susynth's own: it says which module played which ending, for who opens such a set later.
+	left=$(find "$n/.local/share/susynth/modules" -mindepth 1 ! -name .had 2>/dev/null)
+	[ -z "$left" ] || no "something is left in the modules folder: $left"
 	no_language "$n"
 }
 uninstalls() {
