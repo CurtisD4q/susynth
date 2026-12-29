@@ -1,6 +1,6 @@
 # The module interface, version 1
 
-A design to decide on. Nothing in it is built. Written on 29 December 2026 from susynth at `418abf9`, by
+A design to decide on. Nothing in it is built. Written on 29 December 2026 from susynth at `e95d07f`, by
 reading `kit/lang`, `kit/modwire`, `kit/voicehelp`, `kit/fxhelp`, `kit/langhelp`, `internal/modules`,
 `docs/modules.md` and `docs/voices.md` as somebody would who wants to write a module for ORCA, for Csound, or
 a bridge to TidalCycles. No such module was written: what is said of those three is read, not tried.
@@ -10,12 +10,14 @@ a bridge to TidalCycles. No such module was written: what is said of those three
 - **What crosses can be frozen, and the Go packages need not be.** A module holds the kit it was built with.
   What two sides built years apart must agree on is `module.json`, the JSON questions, the helper's lines and the
   shared memory. That is the interface.
-- **Eleven things are to be put right first.** Four matter most: a name for a text value (`Option`), a comment that
+- **Twelve things are to be put right first.** Four matter most: a name for a text value (`Option`), a comment that
   has an end, a word for the interface that both sides say, and a clear statement that the engine and some twenty
   abilities are not in version 1.
 - **The good news:** the part a new language needs is small, and already nobody's own: `describe`, `read`,
   `mistakes`, the four questions of notes, and the voices. Notes, effects and changes can already grow
   without a new version.
+- **Two things are being added before the freeze:** a set that sends MIDI and OSC. **One is left room for** and not
+  built: a language that plays what comes in as it comes.
 - **Csound and Tidal fit as languages of notes in a helper.** ORCA does too, but cannot show its grid
   change as it plays. A language whose engine makes its own sound does not fit in version 1.
 
@@ -43,7 +45,16 @@ a bridge to TidalCycles. No such module was written: what is said of those three
 | **8** | **Two styles of names in one JSON.** Events are `at`, `up_to`; readings, mistakes, edits, grids and descriptions are `Line`, `Text`, `MinTempo`, only because Go wrote them so. A module in another language has to know which is which. Name all in small letters | tags on some 20 structs. Go reads either case, so modules made before go on being read. One that is not in Go and reads capitals in a *question* has to change; Sonic Pi's should be looked at | high: it is every field at once |
 | **9** | **What each end does with what it does not know is not the same.** Voices pass over an unknown kind and field, and end at an unknown line. The effects' helper passes over an unknown line. `kit/langhelp` ends. Write one rule (below) and hold all three to it | small | middle |
 | **10** | **0 is "not said" for some numbers, and a value for others.** `level` 0 is not said for a note and "let go" for a key that came in; `pitch` 0 is a real MIDI note and is left out as if not said. Say it field by field in the docs, and decide `pitch` | a page of docs, perhaps one field | middle |
-| **11** | **The docs and the code disagree.** `voices.md` says that a number (`id`) is below 2 to the 53rd; `kit/lang` and susynth's check hold it below 2 to the 40th, and leave out the event otherwise. `modules.md` says under "not built yet" that susynth's own voices play such a language, and further up that the module's may | words | a module written from the page loses notes without a word |
+| **11** | **What a language will not take is asked by a trick.** Glicol leaves some effects of the Sonic Pi module out, as it has its own (`ixi_techno`: use `wobble`). `// bus b ixi_techno` without that module tells the person to add it, and with it says that there is no such effect. susynth could tell already: it gives `fx-names` every effect it knows of, and those that do not come back are not taken. It does not look there. The reason is got by checking a made-up set (`// bus asked ixi_techno`) and reading the mistake. Add one question: names in, and for each whether it is taken, and if not a word on what to use | a question under a name of its own in `Can`, and the check in susynth. Without the question susynth can stop the wrong advice today | low, but the trick would be frozen with the rest: a module's mistake for that made-up line is part of the interface as long as susynth reads it |
+| **12** | **The docs and the code disagree.** `voices.md` says that a number (`id`) is below 2 to the 53rd; `kit/lang` and susynth's check hold it below 2 to the 40th, and leave out the event otherwise. `modules.md` says under "not built yet" that susynth's own voices play such a language, and further up that the module's may | words | a module written from the page loses notes without a word |
+
+**Other questions of the kind in 11.** I looked for more places where susynth guesses what a language would say:
+
+- *A drum's or a voice's name*: `drum-names` and `sounds` say it.
+- *A sound left out of the module*: `Mistake.Absent`, since #330. It is a good example of how a field is added: it is left out
+  where it is not set, an older module goes on as it was, and only the language can say it.
+- *The options of an effect*: from susynth's own list (below).
+- *Which commands a language can do*: from `Can`, and that holds.
 
 **Smaller, and worth doing in the same go:**
 
@@ -56,6 +67,36 @@ a bridge to TidalCycles. No such module was written: what is said of those three
   `names` carry them. A field, cheap later as well.
 - `new` is refused with no reason (`Refused`), and an effect cannot say how long it holds sound back.
 - The effects that susynth knows are sent with every question (`Question.Effects`). Once, when it changes, is enough.
+
+## What is added before the freeze: sending
+
+The Sound builder is building it. Two kinds of event, `midi` and `osc`, beside `note` and the rest. A susynth that does
+not know them passes over them whole.
+
+| Field | In | What it is |
+| --- | --- | --- |
+| `port` | both | where the set would have it go: a MIDI port's name, or `host:port`. It is a wish: the program decides, and says at the event's line when it does not send. (Not `to`, which an event has already: a place in the line) |
+| `bytes` | `midi` | one whole message, 1 to 3 numbers, the channel in the first. No system exclusive |
+| `text` | `osc` | the address, which begins with `/` |
+| `values` | `osc` | its arguments: `lang.Value`, with a `type` |
+
+What belongs in the interface, and not only in the program: the message leaves as what sounds at `at` is heard; one that is late is
+left out, but the end of a note never is; susynth ends the notes it began when a set stops, so a language need not; a render sends nothing.
+A `type` that somebody does not know leaves out the whole event, so that others can be added.
+
+If `type` and `text` are how a value that is no number is written there, an option (1) should be written the same way.
+
+## What is left room for: playing what comes in
+
+A key or a knob reaches a language today by `came`, and what it plays in answer is heard up to a quarter of a second late: notes are
+asked for that far ahead, and what was asked for is not taken back. That is no fault for a cue, and is too late for a
+keyboard. It is not to be built now. These keep the way open, and cost nothing:
+
+- **The answer to `came` is empty, and may one day hold events**, to be heard at once. Say now that susynth passes over whatever is in it.
+- **How far ahead a language is asked is susynth's to choose**, and may be less one day. A language must not count on a quarter of a second. `CheckNotes`
+  asks in pieces of many sizes already.
+- **Sound that comes in** has no way to a module's voices. It would be one more ring in the shared memory. So: say that the memory is *at
+  least* so many bytes, and that bytes 576 to 4095 of its first page are 0 and not to be used.
 
 ## What version 1 is, and what it is not
 
@@ -166,6 +207,6 @@ fetch the modules at pinned commits.
 5. **Whether somebody outside writes a module from the page alone** before the freeze, as was done for the reader in December.
    I recommend that, with ORCA: it is small, and it is the one that is least like the two there are.
 
-**In what order:** 11, 9 and 10 are words and rules, and can go first. Then 1, 2, 5, 7 and 8 in one change of what crosses, with the
-frozen examples. 6 and 4 are each a piece of work in the program. The two modules follow. The trial comes last, and
+**In what order:** 12, 9 and 10 are words and rules, and can go first. Then 1, 2, 5, 7 and 8 in one change of what crosses, with the
+frozen examples. 11 is a question and a check. 6 and 4 are each a piece of work in the program. The two modules follow. The trial comes last, and
 then the freeze.
