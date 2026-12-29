@@ -13,7 +13,8 @@ trips agents up, and what tends to work in each style. If you have its tools ove
 shorter, and made for one song.
 
 **Working on susynth's own code?** It is Go 1.26 with everything vendored: `make build`,
-`go test ./...`, `golangci-lint run ./...`. A change must not alter how a set that exists sounds:
+`go test ./... ./kit/...`, `golangci-lint run ./...` (and again in `kit`, which is a Go module of its own: `go.work` joins the two, and
+`./...` at the top passes it by; what is added to `vendor/` is put there with `go work vendor`). A change must not alter how a set that exists sounds:
 `internal/live/testdata/sound.txt` holds that, and is not recorded again without its owner's word.
 New features belong in the layers that know no language (`kit/score`, `kit/plan`,
 `internal/hear`, `internal/roll`, `internal/find`, `internal/mcp`). susynth holds no language: what writes

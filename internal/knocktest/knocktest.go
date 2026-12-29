@@ -87,7 +87,7 @@ func outside(t *testing.T, name, main, out string, env []string, flags ...string
 	}
 	theirs := filepath.Join(t.TempDir(), name+"-language")
 	dir := filepath.Join(t.TempDir(), name)
-	gomod := fmt.Sprintf("module example.org/%s\n\ngo 1.26\n\nrequire github.com/CurtisD4q/susynth v0.0.0\n\nreplace github.com/CurtisD4q/susynth => %s\n", name, root)
+	gomod := fmt.Sprintf("module example.org/%s\n\ngo 1.26\n\nrequire github.com/CurtisD4q/susynth/kit v0.0.0\n\nreplace github.com/CurtisD4q/susynth/kit => %s\n", name, filepath.Join(root, "kit"))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

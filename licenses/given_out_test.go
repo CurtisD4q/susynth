@@ -143,6 +143,9 @@ func (l *lists) archive(t *testing.T, files map[string][]byte, programs []string
 			t.Fatalf("%s: %v", p, err)
 		}
 		for _, d := range info.Deps {
+			if d.Path == info.Main.Path+"/kit" { // susynth's own, and a Go module of its own
+				continue
+			}
 			if d.Replace != nil {
 				d = d.Replace
 			}
@@ -217,6 +220,9 @@ func (l *lists) compiled(t *testing.T, files map[string][]byte, target string, p
 					continue
 				}
 				text := readFile(t, filepath.Join(root, file))
+				if at == "kit" && text == string(files[e.Name()]) { // susynth's own, again
+					continue
+				}
 				carried := l.hasText(text)
 				if rest, ok := strings.CutPrefix(file, "vendor/"); ok {
 					carried = carried || string(files["THIRD_PARTY/"+rest]) == text

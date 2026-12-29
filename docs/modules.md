@@ -202,12 +202,12 @@ is used by the susynth that is open until it is closed.
 
 **Write it.** In a repository of your own, with Go 1.26 or newer:
 
-1. `go mod init example.org/taps`, then `go get github.com/CurtisD4q/susynth@main`.
-   **The `@main` is needed.** Without it Go takes release 1.5.2, which is from before the kit
-   and before the program's address changed, and stops with `module declares its path as:
-   github.com/susynth/susynth-glicol`. Go takes no release of susynth from 2.0.0 on by its
-   number, since the program's address does not end in `/v2`. The download is the whole of
-   susynth, since the kit is a folder of it: about 9 MB, and 15 MB unpacked.
+1. `go mod init example.org/taps`, then `go get github.com/CurtisD4q/susynth/kit@v1`.
+   The kit is a Go module of its own, with versions of its own (`kit/v1.0.0` came with susynth 2.1.0). It
+   needs nothing but Go's own library, and is a quarter of a megabyte. **A module from before that** has
+   `github.com/CurtisD4q/susynth` in its `go.mod`: take that line out (`go mod edit
+   -droprequire=github.com/CurtisD4q/susynth`) and get the kit. The imports stay as they are. With both, Go
+   finds each package twice and stops with `ambiguous import`.
 2. Write a type with `Describe` and `Read` (a `lang.Reader`, from `kit/lang`), and a `main`
    package that serves it: `func init() { modguest.Serve(myReader{}) }` and an empty
    `func main() {}`.
@@ -233,8 +233,8 @@ you can copy as your `main.go`; it calls itself `knock` and reads `.knock` files
 ```sh
 mkdir knock && cd knock
 go mod init example.org/knock
-go get github.com/CurtisD4q/susynth@main
-cp "$(go list -m -f '{{.Dir}}' github.com/CurtisD4q/susynth)/kit/example/knock/main.go" .
+go get github.com/CurtisD4q/susynth/kit@v1
+cp "$(go list -m -f '{{.Dir}}' github.com/CurtisD4q/susynth/kit)/example/knock/main.go" .
 chmod u+w main.go
 GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o reader.wasm .   # about 4 MB
 
@@ -501,8 +501,6 @@ With Glicol taken out of the program:
 - **Signatures, and a list of modules to choose from.** There are none. susynth knows two
   modules by name (`glicol`, `sonicpi`), only so that it can say which to add when a set
   needs one.
-- **Versions of the kit.** The kit's packages can still change and have no version of their
-  own. A reader built against another form of questions is refused, not misread.
 
 ## Where each part comes from
 

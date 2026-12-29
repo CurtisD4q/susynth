@@ -29,8 +29,9 @@ them.
 
 ## A language in four steps
 
-1. In a repository of your own: `go mod init`, then `go get github.com/CurtisD4q/susynth@main`
-   (with `@main` until a release holds the kit: the releases before it are not at this address).
+1. In a repository of your own: `go mod init`, then `go get github.com/CurtisD4q/susynth/kit@v1`.
+   The kit is a Go module of its own (`kit/go.mod`), needs nothing but Go's own library, and has versions of its own
+   (`kit/v1.0.0` and so on). `docs/modules.md` says what to change in a module from before that.
 2. Write a type with `Describe` and `Read` (a `lang.Reader`), and a `main` package that
    serves it: `func init() { modguest.Serve(myReader{}) }` and an empty `func main() {}`.
 3. Build it: `GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o reader.wasm .`
