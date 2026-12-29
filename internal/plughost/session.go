@@ -47,6 +47,9 @@ type SessionConfig struct {
 	// Effects, optional, gives the names of the effects that are no
 	// plug-ins: a name no plug-in has may be a slip for one of them.
 	Effects func() []string
+	// Takes, optional, gives those of them that the set's language takes by
+	// name (Takes), nil where it does not say.
+	Takes func() []string
 	// NoShm passes audio as text lines even where memory can be shared.
 	NoShm bool
 }
@@ -445,14 +448,17 @@ func (p *plug) load() {
 	}
 	info, err := s.find(BaseName(p.name), p.fx) // looks again when it is not known: it may have been installed since
 	if err != nil {
-		var effects []string
+		var effects, takes []string
 		if s.cfg.Effects != nil {
 			effects = s.cfg.Effects()
 		}
-		if how := busHas(p.name, effects); p.fx && how != "" {
+		if s.cfg.Takes != nil {
+			takes = s.cfg.Takes()
+		}
+		if how := BusHas(p.name, effects, takes); p.fx && how != "" {
 			err = s.inWords(how)
 		} else if errors.Is(err, errNotHere) {
-			err = s.inWords(notHere(s.Found(), p.name, p.fx, effects))
+			err = s.inWords(notHere(s.Found(), p.name, p.fx, effects, takes))
 		}
 	}
 	if err != nil {

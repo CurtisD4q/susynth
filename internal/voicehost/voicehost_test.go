@@ -1,6 +1,7 @@
 package voicehost
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -326,4 +327,132 @@ func BenchmarkABlockOfEightParts(b *testing.B) {
 		n++
 	}
 	b.ReportMetric(float64(spent.Nanoseconds())/float64(n/2), "ns/block")
+}
+
+// The effects that the code has open are open in a helper that is started again,
+// as they were changed since; and what an effect rings on for is heard of a part
+// that is over.
+func TestTheEffectsOfTheCode(t *testing.T) {
+	h, l := host(t)
+	s := open(t, h)
+	in := func(ev lang.Event, id int64) lang.Event { ev.Into = id; return ev }
+	fx := func(id, in int64, name string, at float64, options ...lang.Option) lang.Event {
+		return lang.Event{At: at, Kind: lang.EventEffect, Part: "a", Voice: name, ID: id, Into: in, Options: options, Line: 2}
+	}
+	change := func(id int64, at float64, by float64) lang.Event {
+		return lang.Event{At: at, Kind: lang.EventChange, ID: id, Options: []lang.Option{{Name: "by", Value: by}}}
+	}
+	s.Give([]lang.Event{
+		fx(1, 0, "times", 0, lang.Option{Name: "by", Value: 0.5}),
+		fx(2, 1, "times", 0),
+		fx(3, 0, "times", 0, lang.Option{Name: "by", Value: 0}),
+		in(note("a", "steady", 0, 9), 2),
+		{At: 0.1, Kind: lang.EventEffectEnd, ID: 3},
+		change(2, 0.2, 0.5),
+		note("b", "dies", 0.5, 1),
+		in(note("a", "steady", 1.5, 9), 2),
+		change(1, 2, 1),
+	}, 5)
+	time.Sleep(300 * time.Millisecond)
+	peaks, _, _ := hear(s, 0, 250, "a")
+	for block, want := range map[int]float32{10: 0.25, 30: 0.125, 100: 0, 170: 0.125, 230: 0.25} {
+		if peaks[block] != want {
+			t.Errorf("after %d blocks it is at %v, want %v", block, peaks[block], want)
+		}
+	}
+	if got := l.String(); !strings.Contains(got, "started again") {
+		t.Errorf("said %q", got)
+	}
+	if said := s.Said(); len(said) != 0 {
+		t.Errorf("said %+v", said)
+	}
+	s.Restart()
+	s.Give([]lang.Event{fx(4, 0, "echo", 0), in(note("c", "bell", 0.1, 0.05), 4), {At: 0.2, Kind: lang.EventEffectEnd, ID: 4}}, 3)
+	time.Sleep(300 * time.Millisecond)
+	peaks, _, _ = hear(s, 0, 60, "c")
+	if peaks[12] < 0.1 || peaks[25] != 0 || peaks[37] < 0.05 || !s.Rings("c") {
+		t.Errorf("an echo is at %v, %v, %v, and rings: %v", peaks[12], peaks[25], peaks[37], s.Rings("c"))
+	}
+}
+
+// A held note keeps its part's place in the memory, however fast its sound is
+// read: a file has the same sound each time it is made, and no part has another's.
+func TestAFileIsTheSameEachTime(t *testing.T) {
+	h, l := host(t)
+	parts := []string{"held", "long"}
+	notes := []lang.Event{note("held", "steady", 0, 0), note("long", "steady", 0.3, 0)}
+	for i := range 80 {
+		part := fmt.Sprint("short", i%40)
+		if i < 40 {
+			parts = append(parts, part)
+		}
+		notes = append(notes, note(part, "bell", 0.05*float64(i), 0.02))
+	}
+	slices.SortStableFunc(notes, func(a, b lang.Event) int { return cmp.Compare(a.At, b.At) })
+	var first [][]float32
+	for turn := range 6 {
+		s := open(t, h)
+		asked := make(chan int)
+		go func() { // each block's notes as it is asked for, as a language that is no quicker gives them
+			rest := notes
+			for b := range asked {
+				upTo := float64(480*(b+1)) / rate
+				n := 0
+				for n < len(rest) && rest[n].At < upTo {
+					n++
+				}
+				s.Give(slices.Clone(rest[:n]), upTo)
+				rest = rest[n:]
+			}
+		}()
+		all := make([][]float32, len(parts))
+		into := make([][]float32, len(parts))
+		for i := range into {
+			into[i] = make([]float32, 960)
+		}
+		for b := range 420 {
+			asked <- b
+			if s.Render(int64(480*b), 480, parts, into, 10*time.Second) {
+				t.Fatalf("block %d is not there: %s", b, l)
+			}
+			for i := range parts {
+				all[i] = append(all[i], into[i]...)
+			}
+		}
+		close(asked)
+		s.Close()
+		if i := slices.IndexFunc(all[0], func(x float32) bool { return x != 0.5 }); i >= 0 {
+			t.Fatalf("turn %d: the held note is at %v at frame %d", turn, all[0][i], i/2)
+		}
+		if first == nil {
+			first = all
+			continue
+		}
+		for i := range all {
+			if !slices.Equal(all[i], first[i]) {
+				t.Fatalf("turn %d: part %s is not as it was", turn, parts[i])
+			}
+		}
+	}
+}
+
+// Nor does a part lose its place as it is heard live, where the helper is late:
+// neither one that sounds, nor one whose note it has not begun.
+func TestALateHelperKeepsThePartsPlaces(t *testing.T) {
+	h, _ := host(t)
+	s := open(t, h).(*source)
+	s.Give([]lang.Event{note("held", "steady", 0, 0), note("later", "steady", 1, 0)}, 2)
+	hear(s, 0, 20, "held")
+	into := [][]float32{make([]float32, 960), make([]float32, 960)}
+	far := int64(3 * rate) // past all that has been made
+	s.Render(far, 480, []string{"held", "later"}, into, 0)
+	if !s.Rings("held") || !s.Rings("later") || s.Rings("nobody") {
+		t.Errorf("held rings: %v, later: %v, nobody: %v", s.Rings("held"), s.Rings("later"), s.Rings("nobody"))
+	}
+	s.Give([]lang.Event{note("new", "bell", 3.2, 0.1)}, 4)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if a, b, c := s.slots["held"], s.slots["later"], s.slots["new"]; len(s.slots) != 3 || a == b || b == c || a == c {
+		t.Errorf("their places: %v", s.slots)
+	}
 }

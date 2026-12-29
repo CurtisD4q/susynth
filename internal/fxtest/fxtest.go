@@ -18,6 +18,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"os"
@@ -53,21 +54,58 @@ func Helper() (path, dir string, err error) {
 	if dir, err = os.MkdirTemp("", "susynth-fxtest-"); err != nil {
 		return "", "", err
 	}
-	// the module's own go.mod names a susynth by its version; the helper
-	// is built against the kit in this tree, so that the two speak alike
-	mod := filepath.Join(dir, "go.mod")
-	text := "module github.com/CurtisD4q/susynth-sonicpi-module\n\ngo 1.26.0\n\nrequire github.com/CurtisD4q/susynth v0.0.0\n\nreplace github.com/CurtisD4q/susynth => " + repo + "\n"
-	if err := os.WriteFile(mod, []byte(text), 0o644); err != nil {
-		return "", dir, err
-	}
 	path = filepath.Join(dir, "susynth-sonicpi-fx")
-	cmd := exec.Command("go", "build", "-modfile="+mod, "-o", path, "./cmd/susynth-sonicpi-fx")
-	cmd.Dir = src
-	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off", "CGO_ENABLED=0")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return "", dir, fmt.Errorf("building the Sonic Pi module's helper from %s: %v\n%s", src, err, out)
+	if err := build(src, repo, dir, path); err != nil {
+		return "", dir, fmt.Errorf("building the Sonic Pi module's helper from %s: %w", src, err)
 	}
 	return path, dir, nil
+}
+
+// build builds the helper from the module's source, with dir to work in. What it is made of is what the
+// module's own go.mod and go.sum name, but for susynth: that is the kit in this tree, so that the two
+// speak alike. Where this tree names a later version of something, that is the one, as in any build.
+//
+// It is done in two steps. What is needed is fetched into Go's cache, if it is not there; then the
+// helper is built from the cache, with the network off, and each part held to the sums in the two
+// go.sum files as they are in the repositories: a part that neither names is refused.
+func build(src, repo, dir, out string) error {
+	mod, err := os.ReadFile(filepath.Join(src, "go.mod"))
+	if err != nil {
+		return err
+	}
+	var sums []byte
+	for _, of := range []string{src, repo} {
+		b, err := os.ReadFile(filepath.Join(of, "go.sum"))
+		if err != nil {
+			return err
+		}
+		sums = append(append(sums, b...), '\n')
+	}
+	name, sum := filepath.Join(dir, "go.mod"), filepath.Join(dir, "go.sum")
+	if err := errors.Join(os.WriteFile(name, mod, 0o644), os.WriteFile(sum, sums, 0o644)); err != nil {
+		return err
+	}
+	run := func(env []string, args ...string) error {
+		cmd := exec.Command("go", args...)
+		cmd.Dir = src
+		cmd.Env = append(append(os.Environ(), "GOFLAGS=", "GOWORK=off", "CGO_ENABLED=0"), env...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("go %s: %v\n%s", args[0], err, out)
+		}
+		return nil
+	}
+	const helper = "./cmd/susynth-sonicpi-fx"
+	if err := run(nil, "mod", "edit", "-replace=github.com/CurtisD4q/susynth="+repo, name); err != nil {
+		return err
+	}
+	if err := run(nil, "list", "-modfile="+name, "-mod=mod", "-deps", helper); err != nil {
+		return err
+	}
+	// the first step may have added sums of its own
+	if err := os.WriteFile(sum, sums, 0o644); err != nil {
+		return err
+	}
+	return run([]string{"GOPROXY=off"}, "build", "-modfile="+name, "-mod=readonly", "-o", out, helper)
 }
 
 // Main runs a package's tests with the Glicol module as the language

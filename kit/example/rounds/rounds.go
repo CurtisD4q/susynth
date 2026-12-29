@@ -30,6 +30,11 @@
 // key (hear key) or a knob (hear knob); play it is then the number it came
 // with. say writes a line.
 //
+// through opens an effect, by its name and with options as a note has them, that
+// what the round plays from there on plays into; dry ends it, and so does another
+// through. turn changes the round's last note as it sounds, and turn it all the
+// effect: turn level 0.2 level_slide 1.
+//
 // Each round has a time of its own, which rest moves on, and the round
 // furthest behind always goes next. Nothing here looks at a clock.
 package rounds
@@ -55,6 +60,7 @@ type Player struct {
 	it     float64 // the number that last came in
 	rounds []*round
 	out    []lang.Event
+	given  int64 // the last number given to a note or an effect
 }
 
 // told is something that happens at a time.
@@ -71,7 +77,9 @@ type round struct {
 	at      float64
 	next    int
 	chance  uint64
-	waiting bool // at a hear
+	waiting bool  // at a hear
+	last    int64 // the number of its last note
+	effect  int64 // and of the effect it plays into (0: none)
 }
 
 // New is a language with nothing played yet.
@@ -89,6 +97,9 @@ func (*Player) Describe() lang.Description {
 			{Text: "rest", Group: "time", About: "rest 1: wait a beat"},
 			{Text: "hear", Group: "time", About: "hear go: wait until go comes in"},
 			{Text: "say", Group: "time", About: "say hello: write a line"},
+			{Text: "through", Group: "sound", About: "through tremble depth 0.5: an effect, from here on"},
+			{Text: "dry", Group: "sound", About: "dry: no effect, from here on"},
+			{Text: "turn", Group: "sound", About: "turn level 0.2 level_slide 1: change the last note (turn it all: the effect)"},
 			{Text: "tempo", Group: "time", About: "tempo 96: beats a minute"},
 		},
 		Cannot: []string{"make sound of its own: its notes play the program's voices"},
@@ -98,8 +109,8 @@ func (*Player) Describe() lang.Description {
 // line is a line of a round.
 type line struct {
 	n       int    // its number
-	word    string // play, pick, hit, rest, hear, say
-	text    string // what hit, hear and say are of
+	word    string // play, pick, hit, rest, hear, say, through, dry, turn
+	text    string // what hit, hear, say and through are of
 	pitches []float64
 	it      bool // play it
 	beats   float64
@@ -156,6 +167,19 @@ func readLine(n int, words []string) (l line, wrong string) {
 			return l, "hit is a sample's name: hit bd"
 		}
 		l.text, rest = rest[0], rest[1:]
+	case "through":
+		if len(rest) == 0 {
+			return l, "through is an effect's name: through tremble"
+		}
+		l.text, rest = rest[0], rest[1:]
+	case "dry":
+	case "turn":
+		if len(rest) > 1 && rest[0] == "it" && rest[1] == "all" {
+			l.it, rest = true, rest[2:]
+		}
+		if len(rest) == 0 {
+			return l, "turn is what to change and to what: turn level 0.2"
+		}
 	case "play", "pick":
 		if l.word == "play" && len(rest) > 0 && rest[0] == "it" {
 			l.it, rest = true, rest[1:]
@@ -172,11 +196,15 @@ func readLine(n int, words []string) (l line, wrong string) {
 			return l, fmt.Sprintf("%s is a note's number, from 0 to %d: %s 60", l.word, maxPitch, l.word)
 		}
 	default:
-		return l, l.word + " is not a word of rounds (play, pick, hit, rest, hear, say)"
+		return l, l.word + " is not a word of rounds (play, pick, hit, rest, hear, say, through, dry, turn)"
 	}
 	for ; len(rest) >= 2; rest = rest[2:] {
 		var ok bool
-		switch w := rest[0]; w {
+		w := rest[0]
+		if l.word == "through" || l.word == "turn" {
+			w = "" // each is an option there
+		}
+		switch w {
 		case "for":
 			if l.beats, ok = number(rest[1], shortest, longest); !ok {
 				return l, fmt.Sprintf("for is a number of beats, from %v to %v", shortest, longest)
@@ -190,9 +218,9 @@ func readLine(n int, words []string) (l line, wrong string) {
 		default:
 			v, ok := number(rest[1], -math.MaxFloat64, math.MaxFloat64)
 			if !ok {
-				return l, w + " is to have a number after it"
+				return l, rest[0] + " is to have a number after it"
 			}
-			l.options = append(l.options, lang.Option{Name: w, Value: v})
+			l.options = append(l.options, lang.Option{Name: rest[0], Value: v})
 		}
 	}
 	if len(rest) > 0 {
@@ -318,7 +346,7 @@ func (p *Player) tell(at float64, do func(float64)) {
 // among the numbers it picks by.
 func (p *Player) take(s set, afresh bool, now float64) {
 	if afresh {
-		p.rounds, p.it, p.tempo = nil, 0, 0
+		p.rounds, p.it, p.tempo, p.given = nil, 0, 0, 0
 	}
 	if p.tempo != s.tempo {
 		p.tempo = s.tempo
@@ -338,6 +366,25 @@ func (p *Player) take(s set, afresh bool, now float64) {
 		}
 		p.rounds = append(p.rounds, r)
 	}
+	for _, r := range was {
+		if !slices.Contains(p.rounds, r) {
+			p.dry(r, now, 0)
+		}
+	}
+}
+
+// dry ends the effect a round plays into, if it does.
+func (p *Player) dry(r *round, at float64, line int) {
+	if r.effect != 0 {
+		p.out = append(p.out, lang.Event{At: at, Kind: lang.EventEffectEnd, Part: r.name, Line: line, ID: r.effect})
+		r.effect = 0
+	}
+}
+
+// number is one that nothing has had.
+func (p *Player) number() int64 {
+	p.given++
+	return p.given
 }
 
 // seed is where a round's numbers start: from its name, so that a set
@@ -391,8 +438,14 @@ func (r *round) goOn() { r.next = (r.next + 1) % len(r.lines) }
 
 // Stop ends a round, or all of them.
 func (p *Player) Stop(at float64, part string) error {
-	p.tell(at, func(float64) {
-		p.rounds = slices.DeleteFunc(p.rounds, func(r *round) bool { return part == "" || r.name == part })
+	p.tell(at, func(at float64) {
+		p.rounds = slices.DeleteFunc(p.rounds, func(r *round) bool {
+			gone := part == "" || r.name == part
+			if gone {
+				p.dry(r, at, 0)
+			}
+			return gone
+		})
 	})
 	return nil
 }
@@ -414,7 +467,21 @@ func (p *Player) Until(to float64, most int) (lang.Given, error) {
 		most = maxEvents
 	}
 	p.asked = max(p.asked, to)
-	p.out = nil
+	give := func(upTo float64) (lang.Given, error) {
+		g := lang.Given{Events: p.out, UpTo: upTo}
+		p.out = nil
+		// a line may have two things happen: what is one too many is kept
+		for i, e := range g.Events {
+			if i == most || e.At >= to {
+				g.Events, p.out, g.UpTo = g.Events[:i], g.Events[i:], min(e.At, to)
+				break
+			}
+		}
+		return g, nil
+	}
+	if len(p.out) >= most || len(p.out) > 0 && p.out[0].At >= to {
+		return give(p.out[len(p.out)-1].At)
+	}
 	from := 0.0 // where this answer starts
 	for played := 0; ; played++ {
 		var r *round // the furthest behind; of two, the first in the set
@@ -428,12 +495,12 @@ func (p *Player) Until(to float64, most int) (lang.Given, error) {
 			r, now = nil, p.told[0].at
 		}
 		if now >= to {
-			return lang.Given{Events: p.out, UpTo: to}, nil
+			return give(to)
 		}
 		if played == 0 {
 			from = now
 		} else if len(p.out) >= most || played >= maxLines && now > from {
-			return lang.Given{Events: p.out, UpTo: now}, nil
+			return give(now)
 		}
 		if r == nil {
 			t := p.told[0]
@@ -460,6 +527,23 @@ func (p *Player) play(r *round) {
 	case "hear":
 		r.waiting = true
 		return
+	case "through":
+		p.dry(r, r.at, l.n)
+		r.effect = p.number()
+		e = lang.Event{At: r.at, Kind: lang.EventEffect, Part: r.name, Line: l.n, Voice: l.text, ID: r.effect, Options: l.options}
+	case "dry":
+		p.dry(r, r.at, l.n)
+		r.goOn()
+		return
+	case "turn":
+		e = lang.Event{At: r.at, Kind: lang.EventChange, Part: r.name, Line: l.n, ID: r.last, Options: l.options}
+		if l.it {
+			e.ID = r.effect
+		}
+		if e.ID == 0 { // nothing has played yet
+			r.goOn()
+			return
+		}
 	case "say":
 		e = lang.Event{At: r.at, Kind: lang.EventSaid, Part: r.name, Line: l.n, Text: l.text}
 	case "hit":
@@ -472,6 +556,12 @@ func (p *Player) play(r *round) {
 			}
 		} else if !(p.it >= 0 && p.it <= maxPitch) {
 			e = lang.Event{At: r.at, Kind: lang.EventMistake, Part: r.name, Line: l.n, Text: fmt.Sprintf("%v is no note's number", p.it)}
+		}
+	}
+	if e.Kind == lang.EventNote {
+		if e.Into = r.effect; slices.ContainsFunc(r.lines, func(l line) bool { return l.word == "turn" }) {
+			r.last = p.number() // only what may be changed needs a number
+			e.ID = r.last
 		}
 	}
 	p.out = append(p.out, e)

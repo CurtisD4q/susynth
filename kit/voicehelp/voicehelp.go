@@ -107,10 +107,11 @@ type Given struct {
 
 // Note is something a language has happen, as the language gave it, and the slot
 // its part's sound goes in. The event crosses as it is: whatever an Event comes
-// to have, a helper is given. Of the kinds there are now lang.EventNote is the
-// one that is sent. A helper passes over a kind it does not know, and a field it
-// does not know, and plays the rest: neither is a mistake, nor counted as late.
-// So new ones need no new Version.
+// to have, a helper is given. A note is sent, and an effect that opens or ends and
+// a change (lang.EventEffect and the two after it): these are of every part that
+// plays into the effect, or whose note it is, and their Slot is -1. A helper
+// passes over a kind it does not know, and a field it does not know, and plays the
+// rest: neither is a mistake, nor counted as late. So new ones need no new Version.
 type Note struct {
 	Slot int `json:"slot"`
 	lang.Event

@@ -44,7 +44,7 @@ func planCmd(args []string) int {
 		fmt.Fprintln(stderr, "susynth plan:", err)
 		return 1
 	}
-	p, problems := plan.Read(string(text))
+	p, _, problems := readPlan(string(text))
 	failed := plan.Failed(problems)
 	code := 0
 	if failed {
@@ -118,6 +118,22 @@ func planWords(name string, asJSON bool) int {
 		}
 		last = w.Kind
 		fmt.Fprintf(stdout, "  %-12s %s: %s\n", w.Name, w.Means, w.Like)
+	}
+	if name == "" || strings.HasPrefix(words[0].Means, "drum ") {
+		own, others := ownDrums()
+		var has []string
+		for _, e := range own {
+			has = append(has, e.Name+" ("+e.Desc+")")
+		}
+		fmt.Fprintln(stdout, "DRUMS: a drum word plays a sample of yours that has its name (808 kick: 808_kick.wav), or else")
+		if title := language.Describe().Titled(); len(has) > 0 {
+			fmt.Fprintf(stdout, "%s's own: %s. Any other word needs the sample\n", title, strings.Join(has, ", "))
+		} else {
+			fmt.Fprintf(stdout, "the language's own, and %s has none: each needs the sample\n", title)
+		}
+		if others != "" {
+			fmt.Fprintln(stdout, "  community sounds: "+others)
+		}
 	}
 	if name == "" {
 		fmt.Fprintln(stdout, "SETTINGS, for any sound, always with their unit")
