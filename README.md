@@ -1241,8 +1241,7 @@ A file that ends in `.rb` is a set in [Sonic Pi](https://sonic-pi.net)'s languag
 `live_loop`. The [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) reads it and plays it, from its version 0.2.0 on, with
 Sonic Pi's synths, samples and effects. Sonic Pi itself is not needed. Linux only, for now.
 
-**Add the modules.** The Sonic Pi module plays `.rb` sets: [how to add it](#add-the-modules). The editor needs the Glicol module too;
-`check`, `render` and `export` do not.
+**Add the modules.** The Sonic Pi module plays `.rb` sets: [how to add it](#add-the-modules).
 
 **A first loop.** Put this in a file called `first.rb`, and open it with `susynth first.rb`:
 
@@ -1268,7 +1267,7 @@ end
 * `live_loop :drums do … end` goes round for ever, and has a name. Each is a **track**, with its own fader, meter and steps.
 * `play :e3` is a note: a name, or a number (`play 52`). `sample :bd_tek` is a recording. What follows, as `release: 0.2`, says how.
 * `sleep 1` waits a beat. Without one, everything in a loop sounds at once, and a loop with none at all is stopped.
-* `use_bpm 100` is the tempo. 60 if you do not say, as in Sonic Pi.
+* `use_bpm 100` is the tempo. It is 120 if you do not say, as in Sonic Pi since 5.1. Before, it was 60: put `use_bpm 60` at the top of an older set that names none, or it plays twice as fast.
 
 [Sonic Pi's tutorial](https://sonic-pi.net/tutorial.html) teaches the language from the beginning, and what it teaches plays here but for what is named below.
 
@@ -1354,8 +1353,10 @@ plays an instrument goes by the comments' effects, and not by a `with_fx`.
   Sonic Pi's. [The module's page](https://github.com/CurtisD4q/susynth-sonicpi-module/blob/main/language/README.md#random-numbers) says how.
 * **Each loop has an effect of its own.** Two loops in one `with_fx` go through one each, since each is a track. It sounds the same but for the effects that go by loudness,
   such as `:distortion` and `:compressor`, and the set tells you of those.
-* **Not there yet:** `onset:` plays the whole sample, `stretch_mode:` is silent, and `live_audio` does nothing. Each is said.
-* **A set is shut in.** It has no files, no network and no programs, so `run_file` and samples by a path do not work.
+* **Not there yet:** `onset:` plays the whole sample, `stretch_mode:` is silent, and `live_audio` and `use_bpm :midi` do nothing. Each is said.
+* **An option that is out of its range** (`pan: 2`) ends the loop in Sonic Pi. Here it plays on, and the set tells you, once.
+* **A set is shut in.** It has no files, no network and no programs, so `run_file` does not work. A sample by its path, as `sample "~/loops/break.wav"`, is
+  the one named `break` in your samples folder; if there is none it is silent, and that is said.
 
 [The module's page](https://github.com/CurtisD4q/susynth-sonicpi-module/blob/main/language/README.md) has the whole list.
 
