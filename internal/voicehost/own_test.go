@@ -245,6 +245,23 @@ func TestANewSampleTakesTheRoomOfOldOnes(t *testing.T) {
 	}
 }
 
+// Who waits for a sample that cannot be had is told so before the wait is over, however long the telling takes.
+func TestWhatIsSaidOfASampleIsSaidBeforeTheWaitIsOver(t *testing.T) {
+	l := &logs{}
+	h := New(Config{Name: "the test module's voices", Program: func() (string, error) { return helper, nil }, Hangs: 300 * time.Millisecond,
+		Samples: &drawer{level: map[string]float32{"bad": -1}}, Log: func(text string) {
+			time.Sleep(100 * time.Millisecond)
+			l.log(text)
+		}})
+	t.Cleanup(h.Close)
+	k := open(t, h).(ahead.Keeper)
+	k.Own([]string{"bad"})
+	k.Ready([]string{"bad"}, long)
+	if text := l.String(); !strings.Contains(text, "the sample bad cannot be read") {
+		t.Errorf("once it is waited for it says %q", text)
+	}
+}
+
 // Past the most there may be, the number is the reason, in one line for all.
 func TestMoreSamplesThanThereMayBe(t *testing.T) {
 	d := &drawer{level: map[string]float32{}, long: 10}
