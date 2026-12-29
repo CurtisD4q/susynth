@@ -113,6 +113,11 @@ Asked at every key: be quick, never fail, and give the same answer for the same 
 Asked with `code` as `read` is, of a language that has `check` in `can`. Each is answered with `{"mistakes":[…]}`: what cannot be done, what is done but
 not as it may seem, and lines that are aimed at nothing.
 
+### `fx-names`
+
+Asked of one that has `fx-names` in `can`: `{"names":["echo","reverb"]}`, those of the effects in `effects` that a set can name in a comment (`# bus space reverb room 0.9`, `# lead through
+echo`). A language that has no such ability has them all.
+
 ### `takes-fx`
 
 Asked of one that has `takes-fx` in `can`: which effects a set can name, and what to write in the place of one that it cannot.
