@@ -185,7 +185,10 @@ func (s *source) Give(notes []lang.Event, upTo float64) {
 		}
 	}
 	if names := struck(given); len(names) > 0 {
-		s.h.own.ready(s.h.now(), names)
+		s.h.own.ready(s.h.now(), names, true)
+		if none := s.h.own.silent(names); none != nil {
+			given = slices.DeleteFunc(given, func(n voicehelp.Note) bool { return n.Own && none[n.Drum] })
+		}
 	}
 	if p != nil {
 		s.give(p, given, upTo)
@@ -238,7 +241,7 @@ func (s *source) open(l *voicehelp.Line) {
 	s.show()
 	s.mu.Unlock()
 	s.gone(at)
-	s.h.own.ready(l, struck(s.notes)) // one that was started again has none of them
+	s.h.own.ready(l, struck(s.notes), true) // one that was started again has none of them
 	s.give(p, slices.Concat(s.opened(), s.notes), s.till)
 }
 

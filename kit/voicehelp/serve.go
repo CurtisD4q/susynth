@@ -525,7 +525,7 @@ func (p *served) started(voices Voices, n Note) (v Voice, err error) {
 	}
 	s := p.handed.get(n.Drum)
 	if s == nil {
-		return nil, fmt.Errorf("the sample %s is not read yet, and is silent until it is", n.Drum)
+		return nil, nil // it is on its way, or is not coming: susynth, which reads it, says so
 	}
 	return to.Sample(n.Event, s)
 }
