@@ -124,7 +124,7 @@ func (a *App) placed(line int, text string) (int, string) {
 
 // pollSound takes up a sound file that has changed on disk (a script
 // wrote it, or an editor): if the set is playing, it is run again, so the
-// change is heard on the next bar.
+// change is heard (heardWhen).
 func (a *App) pollSound(now time.Time) {
 	if a.setFile == "" || now.Sub(a.soundSeen) < soundEvery {
 		return
@@ -141,7 +141,7 @@ func (a *App) pollSound(now time.Time) {
 		a.unmixSound(had)
 	}
 	if a.runAgain() {
-		a.say("the sound file changed: it is heard on the next bar", false)
+		a.say("the sound file changed: it is heard "+a.heardWhen(), false)
 	}
 }
 
