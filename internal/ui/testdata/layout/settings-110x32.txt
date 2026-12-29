@@ -15,15 +15,15 @@
     OSC → SuperDirt                                                                                  ‹ off ›█
     OSC address                                                                                        ‹ — ›█
     OSC in                                                                                           ‹ off ›█
+    OSC from sets                                                                                    ‹ off ›█
     MIDI output                                                                                      ‹ off ›█
     MIDI clock                                                                                       ‹ off ›█
     MIDI input                                                                                       ‹ off ›█
-    MIDI learn                                                                            ‹ nothing learnt ›█
+    MIDI learn                                                                            ‹ nothing learnt ›│
     Plug-ins                                                                                         ‹ off ›│
     Look for plug-ins                                                                              ‹ Enter ›│
     Samples                                                                             ‹ 0 banks, 0 files ›│
     Fetch samples from                                                           ‹ nowhere yet: a set asks ›│
-    Glicol cores                                                                                    ‹ auto ›│
 
   default-dark, large (projector), contrast (washed-out projectors), pages painted on any terminal
   (light: silver, sand, cream, peach, meadow, lavender, ice, sky; dark: plum, denim, moss), or another

@@ -335,6 +335,10 @@ func (a *App) poll(s *mint.Screen) bool {
 	changed := func() bool { // something was said, or the set was changed for the person
 		return !a.statusAt.Equal(said) || a.editN != edits
 	}
+	if a.inMint && !a.signals { // the screen is up
+		a.signals = true
+		a.takeSignals()
+	}
 	a.pollAudio()
 	a.pollDrag()
 	a.pollKeyMenu()

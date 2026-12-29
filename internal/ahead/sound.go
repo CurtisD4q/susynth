@@ -72,6 +72,7 @@ const silentSaid = 10
 type due struct {
 	lang.Event
 	sounded bool // the source has it, or it is one that nothing can sound
+	owed    bool // it is the end of a note that the set sent
 }
 
 // named is what a set that is run now is told it can name. call is held.
@@ -158,6 +159,7 @@ func (p *Player) endAll() {
 		ends = append(ends, lang.Event{At: at, Kind: lang.EventEffectEnd, Part: part, ID: id})
 	}
 	clear(p.effects)
+	p.owe()
 	p.copies++
 	era := p.era
 	p.mu.Unlock()
@@ -217,6 +219,7 @@ func (p *Player) forget(change func()) {
 	p.base, p.leaving, p.gave = p.clock, nil, p.now()
 	p.era++
 	clear(p.effects)
+	clear(p.on)
 	p.mu.Unlock()
 	if p.src != nil {
 		p.src.Restart()
