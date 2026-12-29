@@ -41,9 +41,16 @@ func (p player) Start(ev lang.Event) (voicehelp.Voice, error) {
 	return p.Voices.Start(ev)
 }
 
-// Sample sounds what it was handed as it is, whatever its rate.
-func (p player) Sample(_ lang.Event, s *voicehelp.Sound) (voicehelp.Voice, error) {
-	return &tape{left: s.Left}, nil
+// Sample sounds what it was handed as it is, whatever its rate, and of it as many frames as
+// the option frames says: a word that is nobody's but this helper's.
+func (p player) Sample(ev lang.Event, s *voicehelp.Sound) (voicehelp.Voice, error) {
+	t := &tape{left: s.Left}
+	for _, o := range ev.Options {
+		if o.Name == "frames" {
+			t.left = t.left[:min(len(t.left), int(o.Value))]
+		}
+	}
+	return t, nil
 }
 
 type tape struct{ left []float32 }

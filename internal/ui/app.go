@@ -319,6 +319,7 @@ func Run(o Options) error {
 	a.rec = a.recovery(o)
 	a.inMint = true
 	mint.ToastDuration = 4 * time.Second
+	a.sayReadAs()
 	a.sayFromStart()
 	mint.SetMouse(!a.cfg.MouseOff) // as it was left (Alt+O, Settings)
 	a.app().Run()
@@ -483,11 +484,6 @@ func (a *App) loadInitial(o Options, first bool) {
 		}
 		a.loadSound(false)
 	}
-	if file := cmp.Or(a.setFile, a.toMake); file != "" { // later is told as it is opened
-		if as := chosen.ReadAs(file); as != "" && !a.statusErr {
-			a.say(cmp.Or(a.status, a.setName+" is open")+" ("+as+")", false)
-		}
-	}
 	switch {
 	case later != "":
 		a.loadSetAs(later, begun)
@@ -556,6 +552,16 @@ func (a *App) say(msg string, isErr bool) {
 		kind = "err"
 	}
 	a.addLog(kind, msg, 0)
+}
+
+// sayReadAs says of the set that susynth was started with, there or yet to be made, that
+// its ending is no language's: last of what is said at the start, and by itself.
+func (a *App) sayReadAs() {
+	if file := cmp.Or(a.setFile, a.toMake); file != "" {
+		if as := chosen.ReadAs(file); as != "" {
+			a.say(filepath.Base(file)+" is open: "+as, false)
+		}
+	}
 }
 
 // sayFromStart shows on the message row what was said before there was a
