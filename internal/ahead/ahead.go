@@ -793,7 +793,7 @@ func (p *Player) failed(why error) {
 	p.counts.Hung++
 	p.hung++
 	p.hungAt = time.Now()
-	code, at, tempo, era := p.code, p.now(), p.tempo, p.era
+	code, at, era := p.code, p.now(), p.era
 	give := p.hung < Hangs
 	if p.unheard > 0 {
 		give, p.stopped, p.broke = false, true, fmt.Errorf("%w, %.1f seconds into the set", why, at)
@@ -821,7 +821,7 @@ func (p *Player) failed(why error) {
 	p.mu.Lock()
 	at = max(p.now(), p.upTo) // what it had given is played: it goes on from there
 	beat := p.beatOf(at)
-	tempo = p.tempo
+	tempo := p.tempo
 	p.mu.Unlock()
 	run := p.named(lang.Run{Code: code, At: at, Beat: beat, Tempo: tempo})
 	within(p.done, p.o.Limit+runner.Longer(len(code)), func() ([]lang.Mistake, error) { return np.Run(run) }) // if this hangs too, the next asking finds it
