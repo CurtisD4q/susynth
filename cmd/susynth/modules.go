@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -321,6 +322,12 @@ func afresh(np lang.NotePlayer, code string, least, most float64) string {
 			}
 			upTo = g.UpTo
 		}
+		for i := range got { // from its beginning; and those of one moment in one order
+			got[i].At = math.Round((got[i].At-at)*1e6) / 1e6
+		}
+		slices.SortStableFunc(got, func(a, b lang.Event) int {
+			return cmp.Or(cmp.Compare(a.At, b.At), cmp.Compare(a.Part, b.Part), cmp.Compare(a.Line, b.Line), cmp.Compare(a.Pitch, b.Pitch), cmp.Compare(a.Voice, b.Voice))
+		})
 		return got, nil
 	}
 	first, err := notes(0)
@@ -336,8 +343,8 @@ func afresh(np lang.NotePlayer, code string, least, most float64) string {
 	}
 	for i, a := range first {
 		b := again[i]
-		if math.Abs(b.At-seconds-a.At) > 1e-6 || a.Part != b.Part || a.Voice != b.Voice || a.Drum != b.Drum || a.Pitch != b.Pitch {
-			return fmt.Sprintf("note %d is %s%s %g at %.3f s, and was %s%s %g at %.3f s", i+1, b.Voice, b.Drum, b.Pitch, b.At-seconds, a.Voice, a.Drum, a.Pitch, a.At)
+		if math.Abs(b.At-a.At) > 2e-6 || a.Part != b.Part || a.Voice != b.Voice || a.Drum != b.Drum || a.Pitch != b.Pitch {
+			return fmt.Sprintf("note %d is %s%s %g at %.3f s, and was %s%s %g at %.3f s", i+1, b.Voice, b.Drum, b.Pitch, b.At, a.Voice, a.Drum, a.Pitch, a.At)
 		}
 	}
 	return ""

@@ -75,8 +75,8 @@ func TestTheExamplesOfThePage(t *testing.T) {
 	}
 	const floats = 3 * 8 * fxhelp.MaxFrames
 	for _, want := range []string{
-		"at least " + number(fxhelp.MemSize) + " bytes", "| " + number(floats) + " | 4 | `done`", "| " + number(floats+4) + " | 4 | `status`", "| " + number(floats+8) + " | 8 |",
-		"| " + number(floats+16) + " | " + number(fxhelp.MemSize-floats-16) + " | nothing yet", number(fxhelp.MaxFrames) + " frames of two 32-bit floats",
+		"at least " + number(fxhelp.MemSize) + " bytes", "| " + number(floats) + " | 4 | `done`", "| " + number(floats+4) + " | 4 | `status`",
+		"| " + number(floats+8) + " | " + number(fxhelp.MemSize-floats-8) + " | nothing yet", number(fxhelp.MaxFrames) + " frames of two 32-bit floats",
 		fmt.Sprintf("hello %s %d", fxhelp.Protocol, fxhelp.Version), fmt.Sprintf("hello %s %d", langhelp.Protocol, langhelp.Version),
 		fmt.Sprintf(`"wire": %d`, modwire.Wire), modwire.InterfaceEnv, modwire.KnowsEnv,
 	} {
