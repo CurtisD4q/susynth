@@ -412,7 +412,9 @@ it, is told at the end, each thing once. `render -raw` and `bench` are about a l
 and say that there is none.
 
 A mistake that `Mistakes` marks as a `Warning` fails `check`, and the set is rendered and exported
-all the same: it is what to give for a sound that is not there.
+all the same: it is what to give for a sound that is not there. Where the sound is the language's own
+and is left out of the module, mark it `Absent` too: `check` then warns of it, and the set passes, as
+nothing in it is wrong.
 
 ## Samples
 

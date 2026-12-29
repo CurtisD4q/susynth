@@ -18,6 +18,7 @@ type source struct{ voices.Source }
 func (s source) Names() voicehelp.Names {
 	n := s.Source.Names()
 	n.Voices = append(n.Voices, "dies", "hangs", "freezes", "steady")
+	n.Own = true
 	return n
 }
 
@@ -38,6 +39,23 @@ func (p player) Start(ev lang.Event) (voicehelp.Voice, error) {
 		return steady{}, nil
 	}
 	return p.Voices.Start(ev)
+}
+
+// Sample sounds what it was handed as it is, whatever its rate.
+func (p player) Sample(_ lang.Event, s *voicehelp.Sound) (voicehelp.Voice, error) {
+	return &tape{left: s.Left}, nil
+}
+
+type tape struct{ left []float32 }
+
+func (t *tape) Make(out []float32) bool {
+	n := min(len(out)/2, len(t.left))
+	for i, v := range t.left[:n] {
+		out[2*i] += v
+		out[2*i+1] += v
+	}
+	t.left = t.left[n:]
+	return len(t.left) > 0
 }
 
 // steady sounds for ever, always the same.
