@@ -218,7 +218,7 @@ fetch the modules at pinned commits.
 | 3 | The engine, `conduct` and `expand` are not in version 1. An `engine` of any other module than Glicol's is refused in plain words |
 | 4 | Yes. A language of notes in the sandbox is played, with the voices that susynth has. A `both` may have no effects |
 | 5 | Yes, with `needs` |
-| 6 | Yes, if it is under a day's work. If not it is kept out of version 1 in plain words: a language needs a comment to the line's end |
+| 6 | Yes, if it is under a day's work. If not it is kept out of version 1 in plain words: a language needs a comment to the line's end. **Kept out**: some 50 places in 25 files write or strip a comment, and there is no language to try them with. It would not be enough for ORCA, whose grid a line put in moves. Later it costs less than this page thought, as a module that has an end says `needs`: an older susynth does not take it |
 | 7 | Yes |
 | 8 | Yes: all in small letters. What there is now is read in either case |
 | 9, 10, 12 | Yes |
