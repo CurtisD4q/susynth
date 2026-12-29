@@ -22,7 +22,7 @@ func TestTheDocsSayWhatNoughtMeans(t *testing.T) {
 	_, table, _ := strings.Cut(string(page), "### What 0 means")
 	table, _, _ = strings.Cut(table, "\n#")
 	said := map[string]bool{}
-	for _, row := range regexp.MustCompile("(?m)^\\| (.*?) \\| (.*?) \\| .+ \\|$").FindAllStringSubmatch(table, -1) {
+	for _, row := range regexp.MustCompile(`(?m)^\| (.*?) \| (.*?) \| .+ \|$`).FindAllStringSubmatch(table, -1) {
 		for _, thing := range strings.Split(row[1], ", ") {
 			for _, name := range strings.Split(row[2], ", ") {
 				said[thing+" "+strings.Trim(name, "`")] = false
