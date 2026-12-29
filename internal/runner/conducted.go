@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"context"
 	"math/rand/v2"
 
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -211,7 +212,42 @@ func (r conducted) RenameSamples(code string, names map[string]string) string {
 func (r conducted) Sings(code, part string) []string { return r.c.Conductor.Sings(code, part) }
 func (r conducted) Pitches(code, part string) []int  { return r.c.Conductor.Pitches(code, part) }
 
+// StoppedExpander is a lang.Expander whose programs can be stopped before they are done.
+type StoppedExpander interface {
+	ExpandUntil(ctx context.Context, code string, samples []string, seed int64) lang.Expanded
+}
+
+// ExpandUntil is a Runner's Expand, for one that can stop a set's programs where ctx ends first: the
+// code is then as it was given.
+func ExpandUntil(ctx context.Context, r Runner, code string, samples []string) (string, []Said, Places, []Want) {
+	if c, ok := inner(r).(conducted); ok {
+		return c.expandUntil(ctx, code, samples)
+	}
+	return r.Expand(code, samples)
+}
+
+// HasPrograms reports whether a set may have programs of its own, which Expand runs.
+func HasPrograms(r Runner, code string) bool {
+	c, ok := inner(r).(conducted)
+	return !ok || c.c.Conductor.Expands(code)
+}
+
+// inner is a Runner without the engine it was given (WithEngine).
+func inner(r Runner) Runner {
+	for {
+		w, ok := r.(withEngine)
+		if !ok {
+			return r
+		}
+		r = w.Runner
+	}
+}
+
 func (r conducted) Expand(code string, samples []string) (string, []Said, Places, []Want) {
+	return r.expandUntil(context.Background(), code, samples)
+}
+
+func (r conducted) expandUntil(ctx context.Context, code string, samples []string) (string, []Said, Places, []Want) {
 	if !r.c.Conductor.Expands(code) {
 		return code, nil, nil, nil
 	}
@@ -231,7 +267,12 @@ func (r conducted) Expand(code string, samples []string) (string, []Said, Places
 	if r.c.Seed != nil {
 		seed = r.c.Seed()
 	}
-	got := x.Expand(code, samples, seed)
+	var got lang.Expanded
+	if u, ok := x.(StoppedExpander); ok {
+		got = u.ExpandUntil(ctx, code, samples, seed)
+	} else {
+		got = x.Expand(code, samples, seed)
+	}
 	var said []Said
 	for _, s := range got.Said {
 		said = append(said, Said{Line: s.Line, Warn: s.Warn, Text: s.Text})

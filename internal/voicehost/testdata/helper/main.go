@@ -68,6 +68,8 @@ func (steady) Make(out []float32) bool {
 	return true
 }
 
+func (steady) Skip(int) bool { return true }
+
 // Effect is the example's, and one of its own: times, the sound times by.
 func (p player) Effect(ev lang.Event, after int64) (voicehelp.Effect, error) {
 	if ev.Voice == "times" {

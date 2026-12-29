@@ -322,6 +322,8 @@ func (c *noteCheck) playable() error {
 			if numbers[e.ID] == "" || len(e.Options) == 0 {
 				wrong = "it changes nothing there is"
 			}
+		case e.Sends():
+			wrong = e.SentWrong()
 		case e.Kind == lang.EventTempo:
 			if !(e.Tempo > 0) || !number(e.Tempo) {
 				wrong = "it is no tempo"
@@ -479,7 +481,7 @@ func (c *noteCheck) stopped() error {
 			return fmt.Errorf("before the stop at %v s: %w", end/2, err)
 		}
 		for _, e := range a.got[len(before(a.got)):] {
-			if (part == "" || e.Part == part) && e.Kind != lang.EventEffectEnd { // what it opened is to end
+			if _, _, off := e.NoteOff(); (part == "" || e.Part == part) && e.Kind != lang.EventEffectEnd && !off { // what it opened is to end
 				return fmt.Errorf("%q was stopped at %v s, and then: %s", part, end/2, shown(e))
 			}
 		}

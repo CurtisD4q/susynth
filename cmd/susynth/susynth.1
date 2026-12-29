@@ -146,9 +146,10 @@ that cannot be made.
 .TP
 .BI "compose [\-o OUT.glicol] [\-over] [\-json] " song.plan
 Make the set a plan says: every note as patterns, every sound as a line, and each part at the
-level its job sits at in a mix. Most sounds a plan names are made with effects, so this and
+level its job sits at in a mix. The set is written in Glicol, and most sounds a plan names are made
+with effects, so this and
 .B part
-need the Sonic Pi module. The same plan makes the same set. A set that is there is not
+need two modules, the Glicol module and the Sonic Pi module. The same plan makes the same set. A set that is there is not
 written over, unless
 .B \-over
 says so, and then it is kept beside the new one as song.1.glicol. With
@@ -252,10 +253,10 @@ sound beside susynth; it is started when a set first asks for one of its effects
 a helper is a program like any other and runs with your rights: \fBadd\fR says so, and refuses one
 whose file is not the one its module names. For such a module \fBcheck\fR lists its effects.
 A module can also bring samples, as one archive that is only read.
-susynth itself holds no language, no effects and no samples: Glicol and its samples are the
-Glicol module's, without which no set is played, and the effects the Sonic Pi module's,
-without which a set that asks for one is not played. With none added, \fBmodules\fR says where
-the two are.
+susynth itself holds no language, no effects and no samples: Glicol is the Glicol module's,
+without which no Glicol set is played, and Sonic Pi, its sounds and the effects are the
+Sonic Pi module's, without which no Sonic Pi set is played, nor any set that asks for an effect.
+With none added, \fBmodules\fR says where the two are.
 susynth fetches no module itself.
 .IP
 A set is in the language that has its file's ending: where this page says \fIset.glicol\fR, a set in
@@ -1081,6 +1082,12 @@ The notes Glicol's
 nodes play can go out as they are heard: to a MIDI output (one channel for each
 track, drums on channel 10) and to SuperDirt as OSC. With the internal synth off
 (Settings), only they play.
+.PP
+A set in Sonic Pi can send MIDI and OSC itself. MIDI goes to the MIDI output in
+Settings alone. OSC goes nowhere until
+.B OSC from sets
+is turned on in Settings: then to this computer, and to one more address if it is
+given there.
 .PP
 With
 .B OSC in
