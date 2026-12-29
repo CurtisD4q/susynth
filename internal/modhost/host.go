@@ -592,6 +592,8 @@ func describe(d lang.Description, m modules.Manifest) (lang.Description, error) 
 		return d, errors.New("its word for where notes are written is not a plain word")
 	case !(d.MinTempo > 0 && d.MaxTempo >= d.MinTempo && d.MaxTempo <= 100000):
 		return d, errors.New("the tempos it plays are not a range")
+	case d.StartTempo != 0 && !(d.StartTempo >= d.MinTempo && d.StartTempo <= d.MaxTempo):
+		return d, errors.New("the tempo that a set of it starts at is none that it plays")
 	case len(d.Words) > 5000 || len(d.Cannot) > 200 || len(d.Versions) > 200 || len(d.Groups) > 200:
 		return d, errors.New("it says more of itself than is read")
 	}

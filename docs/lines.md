@@ -41,6 +41,7 @@ other, and for some it is "not said". This is each number that crosses:
 | Of | Field | 0, or not there |
 | --- | --- | --- |
 | a description | `min_tempo`, `max_tempo` | not allowed: susynth refuses the language |
+| a description | `start_tempo` | not said: a set that names no tempo starts at susynth's |
 | a reading | `tempo` | the set names none |
 | a part | `first`, `last` | not allowed: a line is counted from 1 |
 | a comment | `line` | not allowed |
@@ -156,6 +157,7 @@ language can name one. (In `fx-names` and `takes-fx` those are among them that a
 | `comment_mark` | yes | what starts a comment that runs to the line's end: 1 to 4 characters, no space |
 | `part_word` | yes | what a part is called: one word, 24 bytes at most |
 | `min_tempo`, `max_tempo` | yes | the beats a minute it plays: above 0, and up to 100,000 |
+| `start_tempo` | no | what a set starts at that names no tempo, in its code or in a `bpm` line of susynth's: from `min_tempo` to `max_tempo`. None: susynth's own |
 | `title` | no | its name for a person, 40 bytes at most |
 | `words` | no | for the Sounds page: `text`, `group`, `about`; 5,000 at most |
 | `groups` | no | the groups that `words` are listed in, in the order to show them: `name`, and `about`, a line on it |
