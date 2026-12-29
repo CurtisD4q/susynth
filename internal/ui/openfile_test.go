@@ -316,3 +316,27 @@ func TestSavingAsAnotherSetAsksFirst(t *testing.T) {
 		t.Errorf("another by its path: %q", set("grime"))
 	}
 }
+
+// A set in a language that is not added is not opened as another's: the person is
+// told which module plays it. One whose ending is nobody's is opened as before,
+// with what it is read as.
+func TestASetWhoseLanguageIsNotHere(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
+	ruby, text := filepath.Join(dir, "song.rb"), filepath.Join(dir, "song.txt")
+	for _, p := range []string{ruby, text} {
+		if err := os.WriteFile(p, []byte("o: seq 60 >> bd 0.2\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := layoutApp(t, "default", pagePlay)
+	was := a.ed.Text()
+	a.loadSet(ruby)
+	if a.ed.Text() != was || !a.statusErr || !strings.Contains(a.status, "song.rb is a Sonic Pi set, and the sonicpi module, which plays .rb sets, is not added. To add it") {
+		t.Errorf("it says %q, with %q in the editor", a.status, a.ed.Text())
+	}
+	a.loadSet(text)
+	if a.ed.Text() == was || !strings.Contains(a.status, "no language here has .txt sets: it is read as Glicol") {
+		t.Errorf("it says %q, with %q in the editor", a.status, a.ed.Text())
+	}
+}

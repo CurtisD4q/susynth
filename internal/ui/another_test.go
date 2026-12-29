@@ -205,9 +205,8 @@ func TestALanguageAddedMeanwhileIsUsed(t *testing.T) {
 	goes("it plays", func() bool { return a.seq.Language() == "lates" && a.seq.Running() && heard(a) == "lead" })
 }
 
-// A real module that is not played yet: the example that gives
-// its notes ahead of time. It has no engine, so its sets are opened by each
-// road, in turn with a Glicol set, and read; and the music goes on.
+// A real module that is not played: the example whose language gives no
+// notes. Its sets are opened by each road, in turn with a Glicol set, and read; and the music goes on.
 func TestSetsOfAModuleThatIsNotPlayedOpenedInTurn(t *testing.T) {
 	if testing.Short() {
 		t.Skip("a module is built and compiled")
@@ -215,27 +214,26 @@ func TestSetsOfAModuleThatIsNotPlayedOpenedInTurn(t *testing.T) {
 	chosen.Start = 10 * time.Minute
 	t.Cleanup(func() { chosen.Start = 0 })
 	a, goes := playingApp(t)
-	if _, err := modules.Add(modules.Dir(), knocktest.Rounds(t), false); err != nil {
+	if _, err := modules.Add(modules.Dir(), knocktest.Module(t), false); err != nil {
 		t.Fatal(err)
 	}
-	const set = "tempo 96\n\nlead:\n  play 60 for 0.5\n  rest 1\n\nkick:\n  hit bd\n  rest 1\n"
-	os.WriteFile(in("canon.rounds"), []byte(set), 0o644)
+	os.WriteFile(in("doors.knock"), []byte(knocktest.Set), 0o644)
 	a.loadSet("night")
 	a.eval(true)
 	goes("the first set", func() bool { return a.seq.Running() && heard(a) == "bass" })
-	a.setlist = []string{"night", "canon.rounds"}
+	a.setlist = []string{"night", "doors.knock"}
 	first := a.lastRunID
 	for turn := range 20 {
 		switch turn % 3 {
 		case 0:
-			a.loadSet("canon.rounds")
+			a.loadSet("doors.knock")
 		case 1:
 			a.live = 0
 			a.liveStep(1)
 		case 2:
-			a.openStateFile(in("canon.rounds.state"))
+			a.openStateFile(in("doors.knock.state"))
 		}
-		for a.setFile != in("canon.rounds") { // its reader is loaded beside the keys, the first time
+		for a.setFile != in("doors.knock") { // its reader is loaded beside the keys, the first time
 			select {
 			case fn := <-a.uiDo:
 				fn()
@@ -250,7 +248,7 @@ func TestSetsOfAModuleThatIsNotPlayedOpenedInTurn(t *testing.T) {
 		for _, p := range a.song().Parts {
 			parts = append(parts, p.Name)
 		}
-		if strings.Join(parts, " ") != "lead kick" || a.tongue().name != "rounds" {
+		if strings.Join(parts, " ") != "front back" || a.tongue().name != "knock" {
 			t.Fatalf("turn %d: its parts are %q, in %s", turn, parts, a.tongue().name)
 		}
 		if a.eval(true); !a.statusErr || !strings.Contains(a.status, "its sets can be read, and not played") {

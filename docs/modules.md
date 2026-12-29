@@ -532,8 +532,8 @@ Three things follow for whoever adds a module:
 With Glicol taken out of the program:
 
 - **A set in another language than Glicol is played** where the language gives notes, in the sandbox or in a helper. One that gives none
-  is read (`susynth check SET`, `modules check NAME SET`) and not played. The editor does not
-  start without the Glicol module; the commands that play or check a set do.
+  is read (`susynth check SET`, `modules check NAME SET`) and not played. The editor
+  starts with whichever language is there; what writes a set (`compose`, `start`) needs the Glicol module.
 - **The engine of a new language.** There is none: a module of another name than `glicol` that lists an `engine` is refused. What an
   engine is asked is Glicol's own, and no part of [the interface](#the-interface-and-its-number).
 - **A reader that is not written in Go** has no guide. What susynth asks is three exported
