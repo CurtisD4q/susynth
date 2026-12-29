@@ -343,6 +343,7 @@ func (a *App) addTemplates() {
 		return
 	}
 	version, sets := starter.Starters()
+	a.renewTemplates(sets)
 	if a.cfg.Templates >= version {
 		return
 	}
@@ -361,6 +362,32 @@ func (a *App) addTemplates() {
 	_ = a.saveCfg()
 	if len(added) > 0 {
 		a.say(fmt.Sprintf("%d template sets are in your sets folder: ^O opens one (template-house, …), and the Sets page lists them", len(added)), false)
+	}
+}
+
+// renewTemplates gives the template sets that nobody changed since an earlier
+// release wrote them today's text, once, and says so. The samples that four of
+// them had their drums from are gone.
+func (a *App) renewTemplates(sets []lang.Entry) {
+	if a.cfg.Renewed >= templates.Renewal {
+		return
+	}
+	renewed, has, err := templates.Renew(paths.SetsDir(), sets)
+	if err != nil {
+		a.say("the template sets were not brought up to date: "+withoutPath(err), true)
+		return
+	}
+	if !has { // the language that is here has only the ones released before
+		return
+	}
+	a.cfg.Renewed = templates.Renewal
+	_ = a.saveCfg()
+	if len(renewed) > 0 {
+		var names []string
+		for _, n := range renewed {
+			names = append(names, chosen.SetName(n))
+		}
+		a.say("brought up to date, as you had not changed them: "+andList(names)+". Their drums are Glicol's own synths now: the samples they had are gone", false)
 	}
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // engineCache keeps the compiled engines for the tests that start Glicol.
@@ -153,5 +154,51 @@ func TestTheSetsFolderIsGivenTheTemplatesOnce(t *testing.T) {
 	a.addTemplates()
 	if again, _ := filepath.Glob(filepath.Join(paths.SetsDir(), "template-*.glicol")); len(again) != 4 {
 		t.Errorf("a deleted template came back: %d", len(again))
+	}
+}
+
+// Template sets that are as an earlier release wrote them are given today's text,
+// once, and that is said. One that was changed, or deleted, is left alone.
+func TestTheTemplatesAreBroughtUpToDate(t *testing.T) {
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
+	t.Setenv("SUSYNTH_CONFIG", t.TempDir())
+	starter, ok := lang.As[lang.Starter](builtIn)
+	if !ok {
+		t.Fatal("the language has no starter sets")
+	}
+	version, sets := starter.Starters()
+	today := map[string]string{}
+	for _, s := range sets {
+		today[s.Name] = s.Example
+	}
+	in := func(name string) string { return filepath.Join(paths.SetsDir(), name) }
+	read := func(name string) string { b, _ := os.ReadFile(in(name)); return string(b) }
+	was, err := os.ReadFile("testdata/template-house-1.5.2.glicol")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if today["template-house.glicol"] == string(was) {
+		t.Fatal("the module's own is as it was in 1.5.2")
+	}
+	os.MkdirAll(paths.SetsDir(), 0o755)
+	os.WriteFile(in("template-house.glicol"), was, 0o644)
+	mine := string(was) + "// mine\n"
+	os.WriteFile(in("template-techno.glicol"), []byte(mine), 0o644)
+
+	a := testApp()
+	a.cfg.Templates = version
+	a.addTemplates()
+	if read("template-house.glicol") != today["template-house.glicol"] || read("template-techno.glicol") != mine || read("template-dnb.glicol") != "" {
+		t.Errorf("the house is\n%s\nthe techno, changed, is\n%s\nand the dnb, deleted, is %q", read("template-house.glicol"), read("template-techno.glicol"), read("template-dnb.glicol"))
+	}
+	if !strings.Contains(a.status, "as you had not changed them: template-house.") || a.statusErr {
+		t.Errorf("it says %q", a.status)
+	}
+	os.WriteFile(in("template-house.glicol"), was, 0o644) // put back by the person
+	b := testApp()
+	b.cfg = a.cfg
+	b.addTemplates()
+	if read("template-house.glicol") != string(was) {
+		t.Error("it is done a second time")
 	}
 }
