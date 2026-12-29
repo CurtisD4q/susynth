@@ -668,7 +668,14 @@ func (s *Seq) tick() {
 	}
 	if n := s.Eng.TakeSFZMissed(); n > 0 && !s.sfzSaid {
 		s.sfzSaid = true
-		s.note(Note{Kind: "log", Text: "SFZ: each sample is read the first time its note is played, so a note's first playing may be missed"})
+		text := "each sample is read the first time it is played, so its first playing may be missed"
+		s.mu.Lock()
+		code := s.lastUserCode
+		s.mu.Unlock()
+		if slices.ContainsFunc(s.in().songOf(code).Plugs, func(u songmodel.PlugUse) bool { return u.SFZ }) {
+			text = "SFZ: each sample is read the first time its note is played, so a note's first playing may be missed"
+		}
+		s.note(Note{Kind: "log", Text: text})
 	}
 	if why, n := s.feed.takeSendErr(); n > 0 {
 		if n > 1 {
@@ -1740,6 +1747,11 @@ func renderNotes(s *Seq, code string, seconds float64, write func([]float32) err
 		}
 		return nil
 	}, write)
+	if err == nil { // it failed in the very last of it
+		if ferr := s.feed.takeErr(); ferr != nil {
+			err = fmt.Errorf("%s itself failed: %s", s.in().title(), firstLine(ferr.Error()))
+		}
+	}
 	if n := s.feed.takeSilenced(); n > 0 {
 		notes = append(notes, Note{Kind: "log", Warn: true, Text: fmt.Sprintf("%s gave %d samples that were not numbers; they were played as silence", s.in().title(), n)})
 	}
@@ -1846,6 +1858,14 @@ func (s *Seq) letPlugsGo(code string, host plugin.Host) {
 // ownTone is the tone a part of a language that gives notes plays, where
 // its set names no instrument for it: the words after "tone" in a plays line.
 const ownTone = "triangle decay 900"
+
+// everyKey are the MIDI notes, for the tone to be made ready at all of them.
+var everyKey = func() (keys []int) {
+	for k := range 128 {
+		keys = append(keys, k)
+	}
+	return keys
+}()
 
 // usePlugs gives the engine the plug-ins the code's comments name
 // (glicol.Plugs), and starts loading them. A comment that names a chain
@@ -1996,12 +2016,16 @@ func (s *Seq) usePlugs(code string) {
 		// a part the set gives no instrument plays the tone, where the
 		// language brings no voices of its own, and every part plays the
 		// samples its notes name as drums, but for those that are sounded
-		own := runner.HasVoices(s.in().Runner)
+		own, toneWarm := runner.HasVoices(s.in().Runner), false
 		for part := range heard {
 			cp := m[s.in().trackName(part)]
 			if cp.SFZ == nil && cp.Instrument == "" && !own {
 				if z, err := synth.ToneSFZ(ownTone); err == nil {
 					cp.SFZ, cp.Tone = z, true
+					if !toneWarm {
+						toneWarm = true
+						warm = append(warm, func() { z.Warm(everyKey) }) // which notes it gives nobody knows before
+					}
 				}
 			}
 			cp.Drums = true

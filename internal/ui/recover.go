@@ -7,6 +7,7 @@ import (
 	"github.com/CurtisD4q/min-base/recovery"
 	mint "github.com/CurtisD4q/min-kit"
 	"github.com/CurtisD4q/susynth/internal/chosen"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // codeKind is what susynth's recovery copies are called.
@@ -25,7 +26,11 @@ func (a *App) recovery(o Options) *mint.Recovery {
 	if o.NoRecovery {
 		return nil
 	}
-	store, err := recovery.Open("susynth", "")
+	open := func() (*recovery.Store, error) { return recovery.Open("susynth", "") }
+	if dir := paths.RecoveryDir(); dir != "" {
+		open = func() (*recovery.Store, error) { return recovery.OpenDir(dir, "susynth", "") }
+	}
+	store, err := open()
 	if err != nil {
 		a.say("recovery copies are off: "+withoutPath(err), true)
 		return nil
@@ -34,6 +39,18 @@ func (a *App) recovery(o Options) *mint.Recovery {
 		Store:   store,
 		Work:    &mint.Work{Snapshot: a.snapshotCode},
 		Restore: map[string]func(recovery.Copy) (*mint.Screen, error){codeKind: a.restoreCode},
+	}
+}
+
+// sayAskedFirst says that a set given on the command line, which is opened once its
+// language is ready, waits for the question about unsaved work: nothing else goes on
+// while that is on the screen.
+func (a *App) sayAskedFirst() {
+	if a.rec == nil || a.loading == "" {
+		return
+	}
+	if found, _ := a.rec.Store.List(); len(found) > 0 {
+		a.say(a.loading+" opens once you have answered the question about unsaved work", false)
 	}
 }
 

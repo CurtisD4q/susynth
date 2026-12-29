@@ -133,6 +133,7 @@ func (a *App) whenLoaded(l *chosen.Language, then func(typed bool)) bool {
 func (a *App) toLoad(file string, again func()) bool {
 	l, name := chosen.For(file), filepath.Base(file)
 	if !a.whenLoaded(l, func(typed bool) {
+		a.loading = ""
 		if typed {
 			a.say(l.Name+" is ready, and "+name+" was not opened over what you typed: ^O opens it", false)
 			return
@@ -141,6 +142,7 @@ func (a *App) toLoad(file string, again func()) bool {
 	}) {
 		return false
 	}
+	a.loading = name
 	a.say("opening "+name+" when its language, "+l.Name+", is ready: the first time takes a moment", false)
 	return true
 }
