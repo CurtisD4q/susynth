@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/lang/langtest"
 )
 
@@ -104,5 +105,31 @@ func TestLookAndMidiOfAnotherLanguage(t *testing.T) {
 	}
 	if got := set.PartComments("tune"); len(got) != 0 {
 		t.Errorf("tune has %v comments above it", got)
+	}
+}
+
+// The tempo of a set in a language that gives its notes: its code's own, a bpm line's, what such a set starts
+// at, and the program's (0), in that order. A section has none of its own, and its line is there yet.
+func TestTheTempoOfALanguageOfNotes(t *testing.T) {
+	const lines = "# bpm 90\n# section a 4 bars: lead\n# a tempo 140\nlead"
+	comments := []lang.Comment{{Line: 1, Text: "bpm 90"}, {Line: 2, Text: "section a 4 bars: lead"}, {Line: 3, Text: "a tempo 140"}}
+	for _, c := range []struct {
+		what        string
+		kind        lang.Kind
+		code, start float64
+		comments    []lang.Comment
+		want, sec   float64
+	}{
+		{"the code's", lang.Notes, 60, 120, comments, 60, 0},
+		{"the line's", lang.Notes, 0, 120, comments, 90, 0},
+		{"what it starts at", lang.Notes, 0, 120, comments[1:], 120, 0},
+		{"the program's", lang.Notes, 0, 0, comments[1:], 0, 0},
+		{"a language of sound", lang.Sound, 60, 120, comments, 90, 140},
+	} {
+		s := SetOf(lines, lang.Reading{Parts: []lang.Part{{Name: "lead", First: 4, Last: 4, Heard: true}}, Comments: c.comments, Tempo: c.code},
+			lang.Description{Kind: c.kind, CommentMark: "#", PartWord: "part", StartTempo: c.start}, nil)
+		if s.Tempo != c.want || len(s.Song.Sections) != 1 || s.Song.Sections[0].Tempo != c.sec || s.Song.Sections[0].TempoLine != 3 {
+			t.Errorf("%s: %v, and %+v", c.what, s.Tempo, s.Song.Sections)
+		}
 	}
 }

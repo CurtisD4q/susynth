@@ -12,6 +12,7 @@ answer.description.min_tempo float64
 answer.description.name string
 answer.description.notes_word string
 answer.description.part_word string
+answer.description.start_tempo float64, omitempty
 answer.description.title string
 answer.description.version string
 answer.description.versions slice

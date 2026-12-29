@@ -88,10 +88,13 @@ type Description struct {
 	// about it. A group it does not name is shown after these, with none.
 	Groups []Group `json:"groups"`
 	// MinTempo and MaxTempo are the tempos it can play, in beats a minute.
-	MinTempo float64  `json:"min_tempo"`
-	MaxTempo float64  `json:"max_tempo"`
-	Words    []Word   `json:"words"`  // what the editor completes and explains
-	Cannot   []string `json:"cannot"` // what it cannot do, said for the person
+	MinTempo float64 `json:"min_tempo"`
+	MaxTempo float64 `json:"max_tempo"`
+	// StartTempo is the tempo of a set that names none, in its code or in a line of the
+	// program's (# bpm 90). 0: the program's own.
+	StartTempo float64  `json:"start_tempo,omitempty"`
+	Words      []Word   `json:"words"`  // what the editor completes and explains
+	Cannot     []string `json:"cannot"` // what it cannot do, said for the person
 }
 
 // UnmarshalJSON reads a Description as modules before interface 1 wrote it too:
