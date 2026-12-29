@@ -250,6 +250,7 @@ type App struct {
 	outs         []engineOutput
 	setlist      []string
 	live         int       // set list index currently live, -1 = none
+	signals      bool      // takeSignals was called
 	discardUntil time.Time // a second go-live inside this window discards unsaved edits
 	saveOver     string    // the file ^S has asked about writing over, and has not yet
 	exports      exports   // the exports of sound being written (export.go)
@@ -507,8 +508,15 @@ func (a *App) shutdown() {
 	if a.views != nil {
 		a.views.stop()
 	}
+	// First what must not be missed and takes no time, for a signal gives all of this
+	// a second or so (signals.go), and an export or a language that is starting can take longer.
+	a.eng.SetOutputs(nil) // the notes that are held on a MIDI output end
+	for _, o := range a.outs {
+		o.Close()
+	}
+	a.eng.StopRecording() // a recording still going is finished and kept
+	a.keepSettings()
 	a.exports.end(3 * time.Second) // what one has written is taken away, and not left hidden
-	a.eng.StopRecording()          // a recording still going is finished and kept
 	a.seqCancel()
 	if a.lnk != nil {
 		a.lnk.Stop()
@@ -528,11 +536,11 @@ func (a *App) shutdown() {
 		a.midiIn.Close()
 	}
 	a.seq.Close()
-	a.eng.SetOutputs(nil)
-	for _, o := range a.outs {
-		o.Close()
-	}
 	a.stopAudio()
+}
+
+// keepSettings writes the settings as susynth ends.
+func (a *App) keepSettings() {
 	a.cfg.Theme = a.th.Name
 	a.cfg.BPM = a.eng.BPM()
 	// the set to open next time, which must be in the sets folder: one
@@ -1420,6 +1428,22 @@ func (a *App) finishPrompt(kind, name string) {
 			return
 		}
 		a.cfg.OSCAddr = name
+		a.applyOutputs()
+		a.saveConfig()
+		return
+	case "oscsets":
+		if name = strings.TrimSpace(name); name != "" {
+			if _, err := setsAddr(name); err != nil {
+				a.say(err.Error(), true)
+				return
+			}
+		}
+		a.cfg.OSCSetsTo = name
+		if name != "" {
+			a.cfg.OSCSets = oscAddress
+		} else if a.cfg.OSCSets == oscAddress {
+			a.cfg.OSCSets = oscHere
+		}
 		a.applyOutputs()
 		a.saveConfig()
 		return

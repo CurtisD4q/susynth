@@ -366,6 +366,8 @@ func TestAPackToShareKeepsWhatJavaScriptWrites(t *testing.T) {
 	}{
 		"it runs":  {`##return [1,2].map(i => "v" + i + ": saw " + (55 * i) + " >> mul 0.1").join("\n")#`, false},
 		"it fails": {`##return nothing.like("v" + 1)#`, true},
+		// the failure is the reason, and not what was said before it, nor of the next script
+		"it warns, and fails": {`##warn("look out"); return nothing.like("v" + 1)#` + "\n" + `##return nothing.at.all#`, true},
 		// a warning is no failure
 		"it warns":  {`##warn("look out"); return [1,2].map(i => "v" + i + ": saw " + (55 * i) + " >> mul 0.1").join("\n")#`, false},
 		"no sample": {`##return [1,2].map(i => "v" + i + ": saw " + (55 * i) + " >> mul 0.1").join("\n") + "\nz: seq 60 >> sp \\" + s("zzz")#`, false},

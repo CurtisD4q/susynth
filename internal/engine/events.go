@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // Kind says what an Event is.
@@ -15,6 +16,7 @@ const (
 	KindStart             // transport started at At
 	KindStop              // transport stopped at At
 	KindPanic             // silence everything now (hush)
+	KindSent              // a message the set sends itself (Sent)
 )
 
 // Event is what external outputs (OSC, MIDI) receive. Times are wall-clock,
@@ -28,6 +30,10 @@ type Event struct {
 	Params synth.Params
 	Dur    time.Duration
 	BPM    float64
+	Sent   lang.Event // a KindSent's: lang.EventMIDI or lang.EventOSC
+	// OwnMIDI is that the set this note is of sends MIDI itself: what goes to a MIDI
+	// device is then what it says, and not its other notes as well.
+	OwnMIDI bool
 }
 
 // Output receives events. Emit is called with the engine lock held, so it

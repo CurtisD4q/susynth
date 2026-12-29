@@ -301,6 +301,13 @@ type Block struct {
 	Parts []string
 	Sound [][]float32
 	Notes []Note
+	Sent  []Sent // what the parts send out of the program, in order
+}
+
+// Sent is a message a part sends (EventMIDI, EventOSC), and the frame of the block it goes on.
+type Sent struct {
+	Frame int
+	Event Event
 }
 
 // Note is a note a part played: the frame of the block it starts on, its

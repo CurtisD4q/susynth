@@ -179,6 +179,24 @@ Where the effects of a player may hold only so much memory, `Voices` says how mu
 An `Effect` that has a `Release` (`voicehelp.Releaser`) is told when it is done with, so that what it holds can be used
 for the next: a set may open effects for hours.
 
+## What a set sends
+
+A language may have the program send messages of its own, with two more kinds of `lang.Event`. They are not given to the helper that
+sounds the notes: susynth sends them, or does not.
+
+| Kind | What is in it |
+| --- | --- |
+| `midi` | `bytes`: one whole message as numbers, the status first: one to a channel, or clock, start, continue or stop. `port`: the MIDI port the code names, if it names one |
+| `osc` | `text`: the address, which starts with `/`. `values`: up to 64 arguments. `port`: `"host:port"`, or nothing for `127.0.0.1:4560` |
+
+A value is `{"number":0.5}`, sent as a 32-bit float, or `{"text":"go"}`; or it says its `type`: `int` (`number` is whole, 32 bits),
+`text` (it may be empty), `true` or `false`. A type that susynth does not know leaves the whole event out.
+
+- `port` is a wish. The person says where a set may send to, and the set is told, at its line, what does not go.
+- The end of a note is an event of its own, with its own time. susynth ends what a set began and did not end, when the set is stopped or
+  replaced, and never leaves out the end of a note for being late.
+- `lang.Event.SentWrong` says why an event is no message, and susynth asks it of every one.
+
 ## The memory
 
 Each player has one piece of memory with the helper, in the byte order of the computer. All of it is
@@ -230,7 +248,10 @@ again every tenth of a millisecond (`kit/beside`, `Sleep` and `Wake`).
   past 65,536, as silence. `voicehelp.Serve` ends a voice that gives one, and says so.
 - **A helper that is late.** Where `read` has gone past what is made, what is past is not made: go on from *RATE* / 10
   after `read`, with silence before it, leave out the notes whose moment has gone, and count them in `late`. A helper that
-  worked through the past first would stay late for as long as that takes. `voicehelp.Serve` does this.
+  worked through the past first would stay late for as long as that takes. One of which there is still
+  half a second to come, and as much as has passed, is better begun part-way than missed: a pad, or a long
+  loop. Write `until` for each slot that goes on, or whose note has yet to start, before `made`: else its part seems to be
+  over, and the slot may be given to another. `voicehelp.Serve` does all this, for voices that have a method `Skip` (`Skipper`).
 - **A note that is late.** One whose frame is made already starts at once, at the next frame to be
   made, if it is no more than 0.05 s late. A later one is left out, and counted in `late`.
 - **Quick to start.** What takes long, such as reading a sample's file, is done as the note comes, on
