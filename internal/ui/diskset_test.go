@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/songstate"
 	"os"
 	"path/filepath"
 	"strings"
@@ -180,6 +181,15 @@ func TestASetFromAnotherSystemIsOpened(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(file); string(b) != raw {
 		t.Errorf("opened, the file is %q", b)
+	}
+	// its history, as an earlier susynth kept it, is its own
+	st := &songstate.State{Set: "w.glicol", TextHash: songstate.Hash(raw), Undo: []songstate.Edit{{Text: "a: saw 55\n"}}}
+	if err := st.Write(songstate.Path(file)); err != nil {
+		t.Fatal(err)
+	}
+	a.loadSet("w")
+	if len(a.ed.undo) != 1 {
+		t.Errorf("its history has %d steps", len(a.ed.undo))
 	}
 	a.saveSet("w")
 	if b, _ := os.ReadFile(file); string(b) != tidy {
