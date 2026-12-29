@@ -399,3 +399,46 @@ func TestAPackToShareKeepsWhatJavaScriptWrites(t *testing.T) {
 		})
 	}
 }
+
+// A sample that only the set's JavaScript names goes into both packs. Where the
+// script cannot be run, it is said that some may be missing.
+func TestSamplesThatOnlyJavaScriptNamesArePacked(t *testing.T) {
+	defer synth.LoadSamples(filepath.Join(t.TempDir(), "none"))
+	for name, c := range map[string]struct {
+		js   string
+		lost bool
+	}{
+		"it runs":  {`##"k: seq 60 >> sp \\my" + "kick"#`, false},
+		"it fails": {`##return nothing.like("mykick")#`, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := stateApp(t)
+			t.Setenv("SUSYNTH_CACHE", engineCache)
+			for _, f := range []string{"mykick.wav", "plain.wav", "unused.wav"} {
+				os.MkdirAll(paths.SamplesDir(), 0o755)
+				os.WriteFile(filepath.Join(paths.SamplesDir(), f), squareWAV(), 0o644)
+			}
+			synth.LoadSamples(paths.SamplesDir())
+			a.ed.SetText("// bpm 120\n" + c.js + "\np: seq 60 >> sp \\plain\n")
+			a.saveSet("s")
+			out := t.TempDir()
+			a.packSong(out)
+			for _, pack := range []string{"s.working", "s.to-share"} {
+				p, err := songpack.Open(filepath.Join(out, pack+songpack.Ext))
+				if err != nil {
+					t.Fatalf("%v: %q", err, lastSaid(a))
+				}
+				want := "mykick.wav plain.wav"
+				if c.lost {
+					want = "plain.wav"
+				}
+				if got := strings.Join(p.SampleFiles(), " "); got != want {
+					t.Errorf("%s holds %s, not %s", pack, got, want)
+				}
+			}
+			if said(a, "samples that it names may be missing from both") != c.lost {
+				t.Errorf("it says %q", lastSaid(a))
+			}
+		})
+	}
+}
