@@ -3,6 +3,7 @@ package live
 import (
 	"io"
 	"math"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -97,5 +98,29 @@ func TestTheBeatIsThatOfTheBars(t *testing.T) {
 	last := runs[len(runs)-1]
 	if want := eng.BeatAt(int64(math.Round(last.At * engine.SampleRate))); last.At < 1.9 || last.Tempo != 90 || math.Abs(last.Beat-want) > 1e-3 || math.Abs(last.Beat-last.At*1.5) < 0.1 {
 		t.Errorf("given %+v, and the bars are at %v then", last, want)
+	}
+}
+
+// What is written of a set's notes (a MIDI file, a score) is of the seconds asked for: a note that
+// begins as they end is not among it, in a language of notes and in Glicol.
+func TestTheNotesEndWhereTheyAreToldTo(t *testing.T) {
+	at := func(played []engine.Played, err error) (at []int64) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range played {
+			at = append(at, (n.At+engine.OnTheLine)/1000)
+		}
+		return at
+	}
+	want := []int64{0, 24, 48, 72}
+	played, _, _, err := CollectIn(ahead.Runner(rounds.New(), openRounds, ahead.Options{}), engine.New(), testCache, "tempo 120\nlead:\n  play 60 for 0.1\n  rest 1\n", 2)
+	if got := at(played, err); !slices.Equal(got, want) {
+		t.Errorf("a language of notes: thousands of samples %v, want %v", got, want)
+	}
+	played, _, _, err = Collect(engine.New(), testCache, "a: seq 60 60 60 60 >> bd 0.1\n", 2)
+	if got := at(played, err); !slices.Equal(got, want) {
+		t.Errorf("Glicol: thousands of samples %v, want %v", got, want)
 	}
 }

@@ -33,6 +33,8 @@ type Sample struct {
 	// played: until then path is set, Data is nil and frames/fileRate
 	// come from the file's header.
 	path     string
+	size     int64 // of the file, as its header was read,
+	mod      int64 // and when it was last changed
 	frames   int64
 	mono     bool // its file says that it has one side
 	fileRate int
@@ -154,25 +156,16 @@ var (
 // every sub-folder is a bank, and loose .wav files become one-file banks.
 // Bad files are skipped; the first problem is returned alongside the counts.
 func LoadSamples(dir string) (banks, files int, err error) {
-	next, files, firstErr := readBanks(dir, nil)
-	under := map[string]string{}
-	for n := range next {
-		if u := strings.ReplaceAll(n, "-", "_"); u != n && next[u] == nil {
-			under[u] = n
-		}
-	}
-	reg.Lock()
-	// the banks that are no folder's (an instrument's, the voice's, a tone's,
-	// a recording's slices: their names begin with @) are still played by
-	// what was given them, and would be silent without
+	look.Lock()
+	defer look.Unlock()
+	look.seen = foldersOf(dir) // before it is read: what comes meanwhile is found the next time
+	next, files, firstErr := readBanks(dir, nil, nil)
 	banks = len(next)
-	for n, b := range reg.banks {
-		if strings.HasPrefix(n, "@") && !strings.HasPrefix(n, "@sp.") && next[n] == nil {
-			next[n] = b
-		}
-	}
+	reg.Lock()
+	under := joined(next)
 	reg.banks, reg.under, reg.dir = next, under, dir
 	reg.Unlock()
+	samplesRead.Add(1)
 	builtin.Lock()
 	builtin.loaded = nil
 	builtin.Unlock()
@@ -206,7 +199,7 @@ func LookAgain(name string) {
 	found, _, _ := readBanks(dir, func(b string) bool {
 		b = strings.ReplaceAll(b, "-", "_")
 		return b == name || b == bank
-	})
+	}, nil)
 	if len(found) == 0 {
 		return
 	}
@@ -231,7 +224,8 @@ func LookAgain(name string) {
 
 // readBanks reads the banks of a folder that want asks for by name (nil: all
 // of them): from each file its header alone.
-func readBanks(dir string, want func(bank string) bool) (next map[string]*Bank, files int, firstErr error) {
+// had is what is known of a file already, where it has not changed (nil: nothing is).
+func readBanks(dir string, want func(bank string) bool, had func(path string, info os.FileInfo) *Sample) (next map[string]*Bank, files int, firstErr error) {
 	next = map[string]*Bank{}
 	note := func(e error) {
 		if firstErr == nil {
@@ -253,12 +247,18 @@ func readBanks(dir string, want func(bank string) bool) (next map[string]*Bank, 
 			note(fmt.Errorf("more than %d sample files, the rest skipped", maxSampleFiles))
 			return
 		}
-		rate, frames, sides, e := soundHeader(path)
-		if e != nil {
-			note(fmt.Errorf("%s: %w", filepath.Base(path), e))
-			return
+		var s *Sample
+		if had != nil {
+			s = had(path, info)
 		}
-		s := &Sample{Name: filepath.Base(path), path: path, fileRate: rate, frames: frames, mono: sides == 1}
+		if s == nil {
+			rate, frames, sides, e := soundHeader(path)
+			if e != nil {
+				note(fmt.Errorf("%s: %w", filepath.Base(path), e))
+				return
+			}
+			s = &Sample{Name: filepath.Base(path), path: path, size: info.Size(), mod: info.ModTime().UnixNano(), fileRate: rate, frames: frames, mono: sides == 1}
+		}
 		if next[bank] == nil {
 			next[bank] = &Bank{Name: bank}
 		}

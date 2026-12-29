@@ -277,7 +277,7 @@ For a language that has `play` in `can`. susynth keeps the time; the language ha
 **`run`**: play `code` from `at` on.
 
 - The answer has the set's `mistakes`. With one that is no `warning` the code is **not taken**, and what plays goes on.
-- `afresh` true (susynth 2.1.0 does not send it; a later one may, and `modules check NAME SET` tries it once): forget all that played; each part starts at `at`, and `id`s may begin from 1 again. Else the code *changes* what plays: a part that is in both goes on, as your
+- `afresh` true (susynth 2.1.0 does not send it; a later one may, and `modules check NAME SET` tries it once): forget all that played; each part starts at `at`, whatever `beat` is (to place them by `beat` is for a set that is not `afresh`), and `id`s may begin from 1 again. Else the code *changes* what plays: a part that is in both goes on, as your
   language has it.
 - **`tempo` is the tempo to play at, always**, in beats a minute. It is the one that `read` gave, where the set names one in your language's own words; else that of susynth's line `# bpm`; else the `start_tempo` of your
   description; else the one that susynth is at (120 at first). Where the set says one in its own words and another in `# bpm`, `check` says at that line that it does nothing. A section's own tempo (`# verse tempo 90`) does nothing in a language of
@@ -291,6 +291,8 @@ For a language that has `play` in `can`. susynth keeps the time; the language ha
 
   10 s at 113 are 18.83 beats, and the bars go on from there at 90. The sixth bar begins at beat 20, which is at 10 + (20 - 18.8333) × 60 / 90 = 10.7778 s, and the seventh 2.6667 s after that. (By `at` and `tempo` alone the set would be at beat 15, and its parts would be out of
   step with the bars.) The two are the same whether this copy has played the set so far or was started a moment ago.
+  **Where the tempo has not moved, leave your beat 0 where it is**: `at` - `beat` × 60 / `tempo` is then not always the same number to the last bit, and a note at the furthest that you were asked for would be given twice, or lost. Move it only if it would move by more than a
+  millionth of a second.
 - **An `at` above 0 means that the set has been playing since 0**, whether this copy was there or not: work out from `beat` where each part is by then, and go on from there. Give nothing from before `at`. It is so in every case: for a change
   as it plays, for a copy that was started after another stopped, for a set run while another plays, and for `susynth events -then`. A copy that begins at its own start in place of this is out of step with the bars from then on.
 - **`at` is when the change was made**, and no bar line as a rule. You have mostly been asked for a little more than that by then (a quarter of a second at the least, as a rule), and what you gave stays: the change is heard from the furthest that you were asked for,
