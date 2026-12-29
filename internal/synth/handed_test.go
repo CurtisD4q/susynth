@@ -23,6 +23,9 @@ func TestASampleIsReadAsItsFileIs(t *testing.T) {
 	if got := SampleBytes("mine"); got != 3000*8 {
 		t.Errorf("it is %d bytes", got)
 	}
+	if got := SampleLengths([]string{"mine", "nosuch"}); math.Abs(got["mine"]-3000./22050) > 1e-9 || got["nosuch"] != 0 {
+		t.Errorf("they last %v", got)
+	}
 	was, ok := SampleStamp("mine")
 	rate, left, right, err := ReadSample("mine")
 	if !ok || err != nil || rate != 22050 || len(left) != 3000 || len(right) != 3000 {
@@ -37,6 +40,9 @@ func TestASampleIsReadAsItsFileIs(t *testing.T) {
 	writeWAV(t, path, 48000, 1, 1000, tone(0.5))
 	if now, _ := SampleStamp("mine"); now == was {
 		t.Error("another file has the same stamp")
+	}
+	if got := SampleLengths([]string{"mine"}); math.Abs(got["mine"]-1000./48000) > 1e-9 {
+		t.Errorf("the file there is now lasts %v", got)
 	}
 	if rate, left, right, err = ReadSample("mine"); err != nil || rate != 48000 || len(left) != 1000 || right != nil {
 		t.Errorf("what is there now is not read: %d, %d frames, %v", rate, len(left), err)

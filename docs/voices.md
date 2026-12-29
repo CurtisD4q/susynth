@@ -50,6 +50,7 @@ helper's; and `voices`: the helper's. So the language can tell a name nobody has
 set's line (a mistake that is a `Warning`, or an
 `EventMistake` as the set plays), and can give a note for a sample of the person's own whose name it
 does not know. Both lists are as they were when the set was run.
+`lengths` has how many seconds each of the person's own lasts, as its file is then (0: the file does not say).
 
 A language should give **no note** for a sound that does not exist. If it gives one, that is silent.
 

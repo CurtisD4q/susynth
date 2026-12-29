@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sync"
 )
 
 // A sample as it is in its file, for voices that are not this program's to play (internal/voicehost). None of
@@ -37,6 +38,59 @@ func SampleBytes(name string) int64 {
 		return s.frames * 8
 	}
 	return 0
+}
+
+// lengths are what files said of themselves, by the sample's path.
+var lengths struct {
+	sync.Mutex
+	of map[string]length
+}
+
+type length struct {
+	stamp   string
+	seconds float64
+}
+
+// mostLooked is how many samples are looked at for whether their files have changed; where there are more, each
+// is as long as when its folder was read.
+const mostLooked = 2000
+
+// SampleLengths are how many seconds samples last at their own speed, as their files are now: a file that
+// has changed since it was last looked at has its header read again. 0 is one whose file does not say.
+func SampleLengths(names []string) map[string]float64 {
+	out := make(map[string]float64, len(names))
+	for _, n := range names {
+		out[n] = 0
+		if s := findSample(n, 0); !IsBuiltinSample(n) && s != nil && s.path != "" {
+			if out[n] = s.Seconds(); len(names) <= mostLooked {
+				out[n] = fileSeconds(n, s.path)
+			}
+		} else if x, ok := SampleSeconds(n); ok {
+			out[n] = x
+		}
+	}
+	return out
+}
+
+func fileSeconds(name, path string) float64 {
+	stamp, ok := SampleStamp(name)
+	if !ok {
+		return 0
+	}
+	lengths.Lock()
+	defer lengths.Unlock()
+	if at := lengths.of[path]; at.stamp == stamp {
+		return at.seconds
+	}
+	at := length{stamp: stamp}
+	if rate, frames, err := audioHeader(path); err == nil && rate > 0 {
+		at.seconds = float64(frames) / float64(rate)
+	}
+	if lengths.of == nil {
+		lengths.of = map[string]length{}
+	}
+	lengths.of[path] = at
+	return at.seconds
 }
 
 // ReadSample reads a sample's file, whatever is in memory of it: what it is now. It is at

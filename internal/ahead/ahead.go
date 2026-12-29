@@ -92,6 +92,8 @@ type Options struct {
 	// none are known): a set is told of them as it is run, and a note that
 	// names one is the program's to play, whatever the source has.
 	Samples func() []string
+	// Lengths are how many seconds those last (nil: a set is told of none).
+	Lengths func(names []string) map[string]float64
 	// Uses are the samples a set names in so many words (nil: what its reader finds): those
 	// of the person's own are made ready as it is run, for a source that sounds them.
 	Uses func(code string) []string

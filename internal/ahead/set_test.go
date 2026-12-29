@@ -276,3 +276,29 @@ func TestASetRunAfterItBeganAgain(t *testing.T) {
 		t.Errorf("it has taken %d sets", n)
 	}
 }
+
+// told keeps what it was run with.
+type told struct {
+	onShelf
+	last lang.Run
+}
+
+func (t *told) Run(r lang.Run) ([]lang.Mistake, error) { t.last = r; return nil, nil }
+
+// A set is told how long the person's own samples are, each time it is run.
+func TestASetIsToldHowLongTheirSamplesAre(t *testing.T) {
+	l, long := &told{onShelf: onShelf{s: &shelf{}}}, 2.0
+	p := start(t, func() (lang.NotePlayer, io.Closer, error) { return l, nil, nil }, Options{
+		Samples: func() []string { return []string{"mine"} },
+		Lengths: func(names []string) map[string]float64 { return map[string]float64{names[0]: long} },
+	})
+	for _, want := range []float64{2, 3} {
+		long = want
+		if err := p.Update("a set"); err != nil {
+			t.Fatal(err)
+		}
+		if got := l.last.Lengths["mine"]; got != want || !strings.Contains(fmt.Sprint(l.last.Samples), "mine") {
+			t.Errorf("it is told %v of %v, and is to be told %v", got, l.last.Samples, want)
+		}
+	}
+}
