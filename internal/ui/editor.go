@@ -2,6 +2,8 @@ package ui
 
 import (
 	"strings"
+
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // Editor is a small multi-line text editor (runes) with a selection and undo.
@@ -28,8 +30,7 @@ func newEditor(text string) *Editor {
 }
 
 func (e *Editor) SetText(s string) {
-	s = strings.ReplaceAll(s, "\r\n", "\n")
-	s = strings.TrimRight(s, "\n")
+	s = strings.TrimRight(paths.SetText(s), "\n")
 	e.lines = nil
 	for _, l := range strings.Split(s, "\n") {
 		e.lines = append(e.lines, []rune(l))
@@ -67,6 +68,9 @@ func (e *Editor) Insert(r rune) {
 	l = append(l, 0)
 	copy(l[e.col+1:], l[e.col:])
 	l[e.col] = r
+	if r == '\u00a0' || r == '\u202f' { // a space with a key held, on many keyboards
+		l = []rune(paths.SetText(string(l)))
+	}
 	e.lines[e.row] = l
 	e.col++
 	e.want = e.col
@@ -315,12 +319,11 @@ func (e *Editor) DeleteSelection() bool {
 }
 
 // InsertText inserts text (which may span lines) at the cursor, replacing
-// any selection. Tabs become two spaces and Windows line ends are tidied.
+// any selection. Tabs become two spaces, and it is tidied as a
+// set that is read is (paths.SetText).
 func (e *Editor) InsertText(s string) {
 	e.DeleteSelection()
-	s = strings.ReplaceAll(s, "\r\n", "\n")
-	s = strings.ReplaceAll(s, "\r", "\n")
-	s = strings.ReplaceAll(s, "\t", "  ")
+	s = strings.ReplaceAll(paths.SetText(s), "\t", "  ")
 	parts := strings.Split(s, "\n")
 	l := e.lines[e.row]
 	head := append([]rune(nil), l[:e.col]...)

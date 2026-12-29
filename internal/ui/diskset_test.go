@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/paths"
 	"os"
 	"path/filepath"
 	"strings"
@@ -161,5 +162,35 @@ func TestSavingOverAChangedFileAsks(t *testing.T) {
 	a.pollSet(time.Now().Add(time.Hour))
 	if !strings.HasPrefix(a.ed.Text(), "xya:") {
 		t.Errorf("half a file was taken in: %q", a.ed.Text())
+	}
+}
+
+// A set with Windows' line ends, a byte order mark and a no-break space opens as one with neither, with nothing to save,
+// and its file is as it was until the person saves it. What is pasted or typed is tidied the same way.
+func TestASetFromAnotherSystemIsOpened(t *testing.T) {
+	a := stateApp(t)
+	file := filepath.Join(paths.SetsDir(), "w.glicol")
+	const raw, tidy = "\ufeff// bpm 120\r\no:\u00a0sin 440 >> mul 0.1\r\n", "// bpm 120\no: sin 440 >> mul 0.1\n"
+	if err := os.WriteFile(file, []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.loadSet("w")
+	if got := a.ed.Text(); got != tidy || a.dirty {
+		t.Errorf("it opens as %q, with something to save: %v", got, a.dirty)
+	}
+	if b, _ := os.ReadFile(file); string(b) != raw {
+		t.Errorf("opened, the file is %q", b)
+	}
+	a.saveSet("w")
+	if b, _ := os.ReadFile(file); string(b) != tidy {
+		t.Errorf("saved, it is %q", b)
+	}
+	e := newEditor("")
+	e.InsertText("\ufeffa:\u00a0sin 440\rb: saw 55")
+	for _, r := range "\u00a0>>\u00a0mul 0.1" {
+		e.Insert(r)
+	}
+	if got := e.Text(); got != "a: sin 440\nb: saw 55 >> mul 0.1\n" {
+		t.Errorf("pasted and typed it is %q", got)
 	}
 }

@@ -35,7 +35,7 @@ func partCmd(args []string) int {
 	if from := fl.Arg(2); from == "-" {
 		var b []byte
 		b, err = io.ReadAll(io.LimitReader(os.Stdin, 1<<20))
-		piece = string(b)
+		piece = paths.SetText(string(b))
 	} else if from != "" {
 		var b []byte
 		b, err = paths.ReadSet(paths.Expand(from))
