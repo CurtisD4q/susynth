@@ -19,6 +19,8 @@ import (
 // with the vowel "a" a quarter as loud.
 type source struct{ voices.Source }
 
+func (source) Tell(say func(string)) { say("voices are here") }
+
 func (s source) Names() voicehelp.Names {
 	n := s.Source.Names()
 	n.Own = true
@@ -74,6 +76,8 @@ func (o *own) Make(out []float32) bool {
 // effects are the module's for any set: test_gain, and test_key, which gives the sound it
 // listens to.
 type effects struct{}
+
+func (effects) Tell(say func(string)) { say("effects are here") }
 
 func (effects) Names() []string { return []string{"test_gain", "test_key"} }
 func (effects) DefaultMix(name string) float64 {

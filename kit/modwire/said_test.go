@@ -57,6 +57,53 @@ func TestWhatCameIn(t *testing.T) {
 	}
 }
 
+// kept is asked with a take kept.
+type kept struct {
+	*asked
+	lang.TakeKeeper
+}
+
+func (kept) Describe() lang.Description {
+	return lang.Description{Name: "kept", CommentMark: "//", PartWord: "chain", NotesWord: "seq", MinTempo: 20, MaxTempo: 400}
+}
+func (kept) KeptTakes(string, string) ([]lang.KeptTake, int) {
+	return []lang.KeptTake{{N: 1, Notes: "<60>", Line: 2, VelLine: 3, LenLine: 4}}, 1
+}
+
+// susynth 2.0.x says no interface, and finds the names of before; a later one is not given them.
+func TestWhatIsForAnOlderSusynth(t *testing.T) {
+	// as 2.0.3 has them (kit/lang there), with no word of what they are called in JSON
+	var was struct {
+		Description struct {
+			Name, CommentMark, PartWord, NotesWord string
+			MinTempo, MaxTempo                     float64
+		}
+		Takes []struct {
+			N, Line, VelLine, LenLine int
+			Notes                     string
+		}
+	}
+	for _, q := range []string{`{"ask":"describe"}`, `{"ask":"kept-takes","part":"a"}`} {
+		out := Reply(kept{asked: &asked{}}, []byte(q))
+		if err := json.Unmarshal(out, &was); err != nil || strings.Contains(string(out), "\n") {
+			t.Fatalf("%s: %v", out, err)
+		}
+		var a Answer
+		if err := json.Unmarshal(out, &a); err != nil || a.Description != nil && a.Description.CommentMark != "//" || a.Takes != nil && a.Takes[0].LenLine != 4 {
+			t.Errorf("it is read now as %+v (%v)", a, err)
+		}
+	}
+	if d := was.Description; d.Name != "kept" || d.CommentMark != "//" || d.PartWord != "chain" || d.NotesWord != "seq" || d.MinTempo != 20 || d.MaxTempo != 400 {
+		t.Errorf("2.0.x reads %+v", d)
+	}
+	if len(was.Takes) != 1 || was.Takes[0].VelLine != 3 || was.Takes[0].LenLine != 4 || was.Takes[0].Notes != "<60>" {
+		t.Errorf("2.0.x reads the takes %+v", was.Takes)
+	}
+	if out := string(Reply(kept{asked: &asked{}}, []byte(`{"ask":"describe","interface":1}`))); strings.Contains(out, "CommentMark") {
+		t.Errorf("a later susynth is given %s", out)
+	}
+}
+
 // The lowest key is a pitch, and is written.
 func TestTheLowestKeyIsWritten(t *testing.T) {
 	for want, e := range map[string]lang.Event{

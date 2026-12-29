@@ -600,11 +600,16 @@ func (s *Seq) note(n Note) {
 // noteAsIs is note for what names a line of the code as it is written.
 func (s *Seq) noteAsIs(n Note) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.keepNote(n)
+}
+
+// keepNote is noteAsIs with mu held.
+func (s *Seq) keepNote(n Note) {
 	s.notes = append(s.notes, n)
 	if len(s.notes) > 200 {
 		s.notes = s.notes[len(s.notes)-200:]
 	}
-	s.mu.Unlock()
 }
 
 // Say adds a message for the person from outside the code that is running.
@@ -1054,7 +1059,6 @@ func (s *Seq) runHeld(id, set int, x scripted) {
 	}
 	samples, missing, ready := s.soundsFor(id, glCode, extra)
 	if !ready {
-		s.noteAsIs(Note{Kind: "log", Warn: true, RunID: id, Text: "reading the sounds of this set: they are long, and it plays when they are read…"})
 		return
 	}
 	missing = withFits(missing, sNotes)
