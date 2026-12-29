@@ -439,7 +439,11 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 			return fail("this reader does not answer " + fmt.Sprintf("%q", ask.Ask))
 		}
 	}
-	out, err = writeAnswer(a)
+	if ask.Ask == AskDescribe && ask.Interface == 0 || len(a.Takes) > 0 { // who says no interface is 2.0.x; and of the takes it is not known who asks
+		out, err = writeOlder(a)
+	} else {
+		out, err = writeAnswer(a)
+	}
 	if err != nil {
 		return fail("the answer is not written: " + err.Error())
 	}
