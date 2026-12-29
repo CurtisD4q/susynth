@@ -236,7 +236,7 @@ func keepFetched(dir string, w runner.Want, ext string, b []byte) error {
 // here, because the person must first say a site may be fetched from (an
 // "ask" note, one for each site) or an address is not one.
 func wanted(wants []runner.Want) (need []runner.Want, notes []Note, stop bool) {
-	dir := paths.SamplesDir()
+	dir := samplesFolder()
 	asked := map[string]int{} // a site's note, by its place in notes
 	names := map[string][]string{}
 	for i, w := range wants {
@@ -296,10 +296,19 @@ func someOf(names []string) string {
 	}
 }
 
+// samplesFolder is the folder a set's own samples are in: the one that was read,
+// which is the person's choice in Settings, and else the one there is by default.
+func samplesFolder() string {
+	if dir := synth.SamplesFolder(); dir != "" {
+		return dir
+	}
+	return paths.SamplesDir()
+}
+
 // fetchAll fetches samples into the samples folder and reads the folder
 // again. ok is false when one could not be fetched.
 func fetchAll(need []runner.Want) (notes []Note, ok bool) {
-	dir := paths.SamplesDir()
+	dir := samplesFolder()
 	ok = true
 	ctx, cancel := context.WithTimeout(context.Background(), maxFetchTime)
 	defer cancel()

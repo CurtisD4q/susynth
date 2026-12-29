@@ -248,10 +248,13 @@ language in it.
 | a set with an effect in a comment line, `// keys through reverb`, or a bus on one (a bus is one effect that several chains share) | the [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) | `reverb is not found: it is an effect the sonicpi module brings, and that module is not added` |
 
 A set that asks for an effect is not played at all until the Sonic Pi module is there: it would
-not sound as it was written. The starter set the editor opens with, the five template songs,
+not sound as it was written. A set that has the line `// effects: optional` is played without
+them, and says which. The starter set the editor opens with, the five template songs,
 `examples/first.glicol` and `examples/glass_circuit.glicol` need only the Glicol module. A song
-made [from a plan](#from-a-plan) (`susynth compose` and `part`, and the plans in
-`examples/plans`) needs both: words such as `drive`, `high cut` and `reverb` are effects.
+made [from a plan](#from-a-plan) (`susynth compose` and `part`) needs both to sound as the plan
+says: words such as `drive`, `high cut` and `reverb` are effects. With the Glicol module alone it
+is made all the same, with that line in it, and says what it goes without. Add the Sonic Pi
+module, and the same set has its effects.
 
 **The Glicol module** is a folder of files. Nothing in it needs building:
 
@@ -591,8 +594,8 @@ work that used to need a script:
 each track's level too) as JSON.
 
 <a id="from-a-plan"></a>
-**From an idea: a plan.** (With [the Sonic Pi module](#add-the-modules) added: a plan's sounds
-are made with its effects.) Before a set there can be a plan: what was asked for, written so that
+**From an idea: a plan.** (A plan's sounds are made with the effects of
+[the Sonic Pi module](#add-the-modules); without it the song is made, and plays without them.) Before a set there can be a plan: what was asked for, written so that
 nothing in it can be read two ways, by you or by an AI agent. `susynth plan song.plan`
 reads one, and says every mistake and everything missing with its line and its fix, and
 `susynth compose song.plan` makes the set.
@@ -620,6 +623,11 @@ part bass
   attack of 2 ms, a decay of 1.2 s, a low cut at 500 Hz and 30% of it sent to a large reverb.
   `susynth plan words` lists them all; a number said beside a word wins over it, and two
   words that disagree are a mistake.
+* **A drum is a word too:** `kick`, `snare`, `closed hat`. It plays a sample of yours that has the
+  word's name (`clap.wav`, or `808_kick.wav` for `808 kick`), and where there is none the drum the
+  set's language has of its own: in Glicol `kick` is `bd`, `snare` is `sn` and the hats are `hh`. A
+  word that there is neither for, such as `clap` or `808 kick`, is refused, with what to do. Nothing
+  else plays in its place.
 * **What can be checked is checked:** a range without a note its chords ask for, a tune outside
   its part's range, a part the plan said to avoid.
 * **`compose` does just what the plan says,** and the same plan always makes the same set. Every
@@ -2227,9 +2235,9 @@ is not spread left and right, and one voice sings all of a chain's notes. The te
 `##setBPM(…)#`, and each line heard only here (plug-ins, sections, buses) is named. The chain
 has to start `seq … >> sawsynth A D`, with `speed` before it or not.
 
-The `vowel` effect puts the same formants on any sound: `// pad through vowel vowel_sound 3
-voice 4` (vowel 1 to 5 for a e i o u; voice 0 to 4 for soprano, alto, counter-tenor, tenor,
-bass). Surge XT's presets have more vocal sounds: choirs (`// pad plays Surge XT preset OAH
+The `vowel` effect puts a soprano's formants on any sound: `// pad through vowel vowel_sound 3`
+(1 to 5 for a e i o u). `voice` 1 to 4 goes on by so many vowels, as in Sonic Pi, and is not
+another voice: `vowel_sound 3 voice 1` is o, and past u come an alto's. Surge XT's presets have more vocal sounds: choirs (`// pad plays Surge XT preset OAH
 Choir`), vocal leads and talking synths.
 
 ### The built-in tone

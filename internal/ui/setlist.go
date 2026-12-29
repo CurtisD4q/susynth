@@ -213,7 +213,7 @@ func absentFrom(ns []live.Note) string {
 	if len(names) == 0 {
 		return ""
 	}
-	return " · without " + strings.Join(names, ", ") + ": there is no sample of that name here"
+	return "without " + strings.Join(names, ", ") + " (there is no such sample here) · "
 }
 
 // exportMIDI (Alt+x) plays the editor's code in a second, silent Glicol for
@@ -270,7 +270,7 @@ func (a *App) exportMIDI(seconds int) {
 			if skipped > 0 {
 				msg += fmt.Sprintf(", %d sample hit(s) left out", skipped)
 			}
-			return msg + without, without != ""
+			return without + msg, without != ""
 		}()
 		a.later(msg, isErr)
 	}()

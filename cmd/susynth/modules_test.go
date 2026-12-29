@@ -130,7 +130,7 @@ func TestAModuleThatIsBothAtTheTerminal(t *testing.T) {
 	}{
 		{[]string{"add", knocktest.Both(t)}, 0, []string{"added rounds 1 (.rounds " + system + ")", "with your rights on this computer", "sets can go through its effects", "susynth plays .rounds sets", "compiled in "}},
 		{nil, 0, []string{"both", ".rounds " + system}},
-		{[]string{"check", "rounds"}, 0, []string{"rounds 1: 1 effect\ntest_half", "rounds 1: a language of notes, files .rounds", "it knows 7 words"}},
+		{[]string{"check", "rounds"}, 0, []string{"rounds 1: 1 effect\ntest_half", "rounds 1: a language of notes, files .rounds", "it knows 10 words"}},
 		{[]string{"check", "rounds", set}, 0, []string{"1 part", "tempo 120", "lead"}},
 		{[]string{"check", "rounds", wrong}, 1, []string{"mistake, line 2"}},
 		{[]string{"remove", "rounds"}, 0, []string{"removed rounds"}},

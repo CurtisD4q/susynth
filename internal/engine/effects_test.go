@@ -264,3 +264,39 @@ func TestADropoutOfAnEffectThatHangs(t *testing.T) {
 		return ""
 	})
 }
+
+// shifts is a source that has a pitch_shift, and keeps what it was made with.
+type shifts struct {
+	halves
+	made []map[string]float64
+}
+
+func (s *shifts) New(_ string, _ float64, o map[string]float64) fx.Unit {
+	s.made = append(s.made, maps.Clone(o))
+	return &half{}
+}
+
+// A render gives an effect the options that the code has, and no others: so it sounds
+// as it does live.
+func TestARenderGivesAnEffectWhatIsHeardLive(t *testing.T) {
+	src := &shifts{}
+	old := UseEffects(src)
+	t.Cleanup(func() { UseEffects(old) })
+	e := New()
+	o := map[string]float64{"pitch": 7}
+	e.builtinFX(nil, "pitch_shift", o, false)
+	asked := false
+	err := e.RenderOffline(0.05, func(float64) error {
+		if !asked {
+			asked = true
+			e.builtinFX(nil, "pitch_shift", o, false)
+		}
+		return nil
+	}, func([]float32) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(src.made) != 2 || !maps.Equal(src.made[0], o) || !maps.Equal(src.made[1], o) {
+		t.Errorf("live, and in a render: %v", src.made)
+	}
+}

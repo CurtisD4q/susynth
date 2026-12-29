@@ -105,8 +105,11 @@ func TestSetsOfTwoLanguagesOpenedInTurn(t *testing.T) {
 	for turn := range 20 {
 		r := roads[turn%len(roads)]
 		r.taps()
-		if a.seq.Language() == chosen.Name && (heard(a) != "bass" || !a.seq.Running()) {
-			t.Fatalf("turn %d: what plays stops before the other is ready: %q", turn, heard(a))
+		// one look at each, and then whether the other was still to take its place: it
+		// may do so between two looks
+		plays, running := heard(a), a.seq.Running()
+		if a.seq.Waiting() && (plays != "bass" || !running) {
+			t.Fatalf("turn %d: what plays stops before the other is ready: %q, running %v", turn, plays, running)
 		}
 		goes("the set in taps", func() bool { return a.seq.Language() == tapstest.Name && a.seq.Running() && heard(a) == "lead" })
 		if a.eng.BPM() != 90 || a.statusErr || a.language().Describe().Name != "taps" {

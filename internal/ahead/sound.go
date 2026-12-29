@@ -1,6 +1,7 @@
 package ahead
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"time"
@@ -21,8 +22,10 @@ type Source interface {
 	// Sounds reports whether it makes this note's sound. It depends on the
 	// names alone, so the same note always has the same answer.
 	Sounds(ev lang.Event) bool
-	// Give hands it notes it sounds, in the order the language gave them.
-	// Every such note before upTo has now been given. notes is its to keep.
+	// Give hands it notes it sounds, in the order the language gave them, and
+	// among them the effects the code opens and ends, and the changes
+	// (lang.EventEffect and the two after it): all of those, whoever's note a
+	// change is. Every one before upTo has now been given. notes is its to keep.
 	Give(notes []lang.Event, upTo float64)
 	// Render writes each part's sound for the frames from the clock's frame
 	// "from" on: stereo, one sample of each side in turn, 2*frames long,
@@ -87,6 +90,64 @@ func (p *Player) sounds(ev lang.Event) bool {
 	return p.src.Sounds(ev)
 }
 
+// beyond reports whether an event is for what sounds the notes, and for nothing
+// else here.
+func beyond(ev lang.Event) bool {
+	return ev.Kind == lang.EventEffect || ev.Kind == lang.EventEffectEnd || ev.Kind == lang.EventChange
+}
+
+// numbered is an event with its numbers made this Player's own: each copy of the
+// language counts from 1, and what one opened may ring on under the next. An
+// effect that opens is known until it ends (endAll). p.mu is held.
+func (p *Player) numbered(ev lang.Event) lang.Event {
+	if ev.ID > 0 {
+		ev.ID += p.copies << 40
+	}
+	if ev.Into > 0 {
+		ev.Into += p.copies << 40
+	}
+	switch ev.Kind {
+	case lang.EventEffect:
+		p.effects[ev.ID] = ev.Part
+	case lang.EventEffectEnd:
+		delete(p.effects, ev.ID)
+	}
+	return ev
+}
+
+// endAll ends the effects that a copy of the language opened, as it is let go: it
+// will not say so. What it gave plays into them yet. call is held.
+func (p *Player) endAll() {
+	p.mu.Lock()
+	var ends []lang.Event
+	at := max(p.now(), p.upTo)
+	for id, part := range p.effects {
+		ends = append(ends, lang.Event{At: at, Kind: lang.EventEffectEnd, Part: part, ID: id})
+	}
+	clear(p.effects)
+	p.copies++
+	era := p.era
+	p.mu.Unlock()
+	if len(ends) > 0 {
+		slices.SortFunc(ends, func(a, b lang.Event) int { return cmp.Compare(a.ID, b.ID) })
+		p.give(ends, at, era)
+	}
+}
+
+// dry says that a note goes by the effect that it is in, once for its line: a
+// sample of the person's own is sounded here, and not by the source. p.mu is held.
+func (p *Player) dry(ev lang.Event) {
+	if ev.Kind != lang.EventNote || ev.Into == 0 || p.src == nil || !p.mine[ev.Drum] || p.dried[ev.Line] || len(p.said) >= saidKept {
+		return
+	}
+	if p.dried == nil {
+		p.dried = map[int]bool{}
+	}
+	p.dried[ev.Line] = true
+	p.said = append(p.said, lang.Event{At: ev.At, Kind: lang.EventMistake, Line: ev.Line,
+		Text: ev.Drum + " is a sample of your own, and plays without the effect it is in"})
+}
+
 // give hands the source the notes that are its, unless the clock was started
 // again since era. p.mu is not held.
 func (p *Player) give(notes []lang.Event, upTo float64, era int) {
@@ -118,6 +179,7 @@ func (p *Player) forget(change func()) {
 	p.queue = slices.DeleteFunc(p.queue, func(d due) bool { return d.sounded })
 	p.base, p.leaving = p.clock, nil
 	p.era++
+	clear(p.effects)
 	p.mu.Unlock()
 	if p.src != nil {
 		p.src.Restart()

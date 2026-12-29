@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"github.com/CurtisD4q/min-base/clean"
 	mint "github.com/CurtisD4q/min-kit"
 	"regexp"
 	"strconv"
@@ -249,8 +250,23 @@ func (a *App) paintLog(p *mint.Paint) {
 	if a.logOff > len(a.log)-1 {
 		a.logOff = len(a.log) - 1
 	}
-	entries := make([]mint.JournalEntry, len(a.log))
-	for i, l := range a.log {
+	w, h := p.Size()
+	log, back := a.log, a.logOff
+	// Where Mint gives each line of the log one row, a line too long for it is
+	// given as several. In its other layouts it does that itself, or has no
+	// room for it.
+	whole := p.Fit(logNarrowW, logShortH) == mint.SizeFull
+	timeW := len("15:04:05")
+	if w < 60 {
+		timeW = len("04:05")
+	}
+	if whole { // only those that can be seen
+		log, back = log[:len(log)-back], 0
+		log = log[max(0, len(log)-h):]
+	}
+	var entries []mint.JournalEntry
+	var goesOn []bool // whether each goes on with the one above
+	for _, l := range log {
 		kind := mint.JournalPlain
 		switch l.Kind {
 		case "err":
@@ -258,9 +274,25 @@ func (a *App) paintLog(p *mint.Paint) {
 		case "info":
 			kind = mint.JournalInfo
 		}
-		entries[i] = mint.JournalEntry{At: l.At, Kind: kind, Text: l.Text}
+		rows := []string{l.Text}
+		if room := w - timeW - 3; whole && len([]rune(l.Text)) > room {
+			rows = wrapWhole(clean.Line(l.Text), room, 2)
+		}
+		for i, row := range rows {
+			entries = append(entries, mint.JournalEntry{At: l.At, Kind: kind, Text: row})
+			goesOn = append(goesOn, i > 0)
+		}
 	}
-	p.Journal(entries, mint.JournalOpts{Back: a.logOff, NarrowW: logNarrowW, ShortH: logShortH})
+	p.Journal(entries, mint.JournalOpts{Back: back, NarrowW: logNarrowW, ShortH: logShortH})
+	if !whole {
+		return
+	}
+	// a line that goes on has no time and no mark of its own
+	for y, on := range goesOn[max(0, len(goesOn)-h):] {
+		if on {
+			p.Text(0, y, strings.Repeat(" ", timeW+2), mint.RoleText)
+		}
+	}
 }
 
 // soundName shows what a track last played in readable form.

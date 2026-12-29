@@ -71,5 +71,27 @@ beat:
 			{At: 8, Kind: lang.CameNote, Number: 50, Level: 1},
 		},
 	},
+	{
+		Name: "effects and changes",
+		Code: `tempo 120
+lead:
+  through tremble depth 0.5 rate 4
+  play 60 for 2
+  rest 0.5
+  turn level 0.2 level_slide 0.5
+  turn it all depth 0
+  rest 0.5
+  dry
+  play 62
+  rest 0.25
+kick:
+  turn level 1
+  hit bd
+  through echo time 0.25
+  rest 1
+`,
+		Change: "kick:\n  through hall\n  hit bd\n  rest 0.75\n  through echo\n  hit bd\n  rest 0.25",
+		Wrong:  "lead:\n  through",
+	},
 	{Name: "a great many", Code: "tempo 300\nflood:\n  pick 60 61 62\n  rest 0.004", Seconds: 1},
 }

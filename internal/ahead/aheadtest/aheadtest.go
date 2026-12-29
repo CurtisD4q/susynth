@@ -22,6 +22,7 @@ type Steps struct {
 
 	mu    sync.Mutex
 	notes []lang.Event
+	other []lang.Event // the effects of the code, and the changes
 	upTo  float64
 	late  bool // it makes nothing in time
 	said  []lang.Event
@@ -64,7 +65,21 @@ func (s *Steps) Sounds(ev lang.Event) bool {
 func (s *Steps) Give(notes []lang.Event, upTo float64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.notes, s.upTo = append(s.notes, notes...), upTo
+	for _, ev := range notes {
+		if ev.Kind == lang.EventNote {
+			s.notes = append(s.notes, ev)
+		} else {
+			s.other = append(s.other, ev)
+		}
+	}
+	s.upTo = upTo
+}
+
+// Other is what it was given beside the notes. It makes nothing of it.
+func (s *Steps) Other() []lang.Event {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.other)
 }
 
 // span is the frames a note sounds in, and how high it is.

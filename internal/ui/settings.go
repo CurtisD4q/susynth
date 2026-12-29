@@ -191,7 +191,7 @@ func (a *App) settingValue(i int) string {
 		return fmt.Sprintf("on, port %d", a.cfg.OSCInPort)
 	case setMidiDev:
 		if a.cfg.MidiDev == "" {
-			return "off"
+			return heldOr(a.heldOff.MidiDev, a.midiDevWhy)
 		}
 		return a.cfg.MidiDev
 	case setMidiClock:
@@ -199,7 +199,7 @@ func (a *App) settingValue(i int) string {
 	case setMidiIn:
 		switch {
 		case a.cfg.MidiIn == "":
-			return "off"
+			return heldOr(a.heldOff.MidiIn, a.midiInWhy)
 		case a.cfg.MidiIn == midi.AllDevices && a.midiPorts != nil:
 			ports := a.midiPorts()
 			if len(ports) == 0 {
@@ -491,6 +491,23 @@ func notThere(err error) bool {
 	return errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENXIO) || errors.Is(err, syscall.ENODEV) || errors.Is(err, midi.ErrNoDevices)
 }
 
+// whyHeld says in a word why a device that is chosen is off, for its row.
+func whyHeld(err error) string {
+	if heldByAnother(err) {
+		return "in use"
+	}
+	return "not there"
+}
+
+// heldOr is what the row of a device that is off says: why, where one is
+// chosen (held).
+func heldOr(held, why string) string {
+	if held == "" {
+		return "off"
+	}
+	return "off: " + why
+}
+
 // plainWhy is an error without what was being done: "permission denied".
 func plainWhy(err error) string {
 	for e := errors.Unwrap(err); e != nil; e = errors.Unwrap(e) {
@@ -625,7 +642,7 @@ func (a *App) applyOutputs() {
 	if err := a.applyMidiIn(); err != nil {
 		said := "MIDI in: " + err.Error()
 		if heldByAnother(err) || notThere(err) {
-			a.heldOff.MidiIn = a.cfg.MidiIn
+			a.heldOff.MidiIn, a.midiInWhy = a.cfg.MidiIn, whyHeld(err)
 			said += stays
 		}
 		problems = append(problems, said)
@@ -645,7 +662,7 @@ func (a *App) applyOutputs() {
 		if o, err := midi.Open(paths.Expand(a.cfg.MidiDev), a.cfg.MidiClock); err != nil {
 			said := "MIDI: " + err.Error()
 			if heldByAnother(err) || notThere(err) {
-				a.heldOff.MidiDev = a.cfg.MidiDev
+				a.heldOff.MidiDev, a.midiDevWhy = a.cfg.MidiDev, whyHeld(err)
 				said += stays
 			}
 			problems = append(problems, said)
