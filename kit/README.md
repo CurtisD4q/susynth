@@ -41,9 +41,7 @@ them.
 ## What is not here yet
 
 - The engine of a language that makes its own sound, as Glicol does: nothing in the kit builds one.
-- A `reader` that gives notes is read, and not played: only a language that runs in its module's
-  helper is (`kit/langhelp`). susynth's voices and samples play its notes, or voices of the module's
-  own (`kit/voicehelp`).
+- Anything for another language than Go. `docs/lines.md` has all that crosses, for who writes it by hand.
 
 ## A language that gives notes
 

@@ -14,10 +14,11 @@ git clone https://github.com/CurtisD4q/susynth-glicol-module
 susynth modules add susynth-glicol-module
 ```
 
-If you came to make one, know before you start that Glicol is the one language susynth plays
-today: a module for another can be added, and its reader run with `susynth modules check`, but
-its sets are not played yet ([What is not built yet](#what-is-not-built-yet)), unless it runs in a
-helper program of the module's ([A language in a helper](#a-language-in-a-helper)).
+If you came to make one, know before you start that a language of yours gives **notes**, and
+susynth, or voices that the module brings ([voices.md](voices.md)), make the sound of them. It can be a
+WebAssembly file that susynth shuts in ([A language's reader](#a-languages-reader)), or run in a program beside susynth ([A language in a
+helper](#a-language-in-a-helper)). Only Glicol makes its own sound inside susynth. To write a module in another language than Go,
+[lines.md](lines.md) has every line and byte that crosses.
 
 This guide was written from the code at commit `8286a06` and brought up to `1ffca1b`
 (24 December 2026), when a language module was built from this guide alone, by someone who
@@ -81,6 +82,7 @@ an `expander` (what runs a set's JavaScript), an `engine`, an `engine-0-13-5` an
 | `source` | no | where the module comes from | one line, 200 characters at most |
 | `extensions` | a language, and both: yes; effects: must be absent | the endings of the language's files | 1 to 8, each a `.` then 1 to 15 small letters or digits |
 | `voices` | no | that the helper sounds the notes of its language too: see [voices.md](voices.md) | `true` or `false`, and only where `kind` is `both` |
+| `needs-also` | no | words for what was added to that interface later, which the module cannot do without | a list of words, each of small letters, digits and `-`. One that this susynth does not know refuses the module as needing a later one |
 | `needs` | no | the least [interface](#the-interface-and-its-number) susynth has to have for it | a number from 1. One that needs more than this susynth has is refused as needing a later one |
 | `files` | yes | the module's files, by what each is for | 1 to 16 entries |
 
@@ -130,8 +132,9 @@ built to it are kept as files in `internal/frozen`, with a set and what it gave:
   standard output; what it has to say to its maker goes to standard error.
 - **A language needs a comment that runs to the end of its line** (`comment_mark`: `//`, `#`, `--`). susynth keeps a song's sections, its mix and its
   takes in such lines of a set, and writes them itself, each a line of its own. One whose comments need an end mark (`(* … *)`, `#…#`), or whose
-  lines may not be added to, does not fit interface 1: do not name half a comment as the mark, or susynth writes lines that break the set. An
-  end mark can be added later, and a language that has one then says `"needs": 2`, so that no susynth from before takes it.
+  lines may not be added to, does not fit interface 1: do not name half a comment as the mark, or susynth writes lines that break the set.
+- **What is added to the interface later has a word.** susynth says the words that it knows, and there is none yet. A module that cannot do without one has it in `"needs-also": ["…"]`,
+  and a susynth that does not know it refuses the module as needing a later one. **A module that says no `needs` is of interface 1.**
 - **The answer to `came` is empty.** One day it may hold something. Whatever is in it now, susynth passes over.
 - **How far ahead a language is asked** is susynth's to choose, and may change. Do not count on a quarter of a second.
 
@@ -231,7 +234,7 @@ is used by the susynth that is open until it is closed.
    `susynth modules check NAME SET`.
 
 `kit/example/knock` is a whole language in one file, `kit/example/rounds` is one that also gives
-the notes of its sets, which susynth does not play yet, and `kit/README.md` lists the kit's
+the notes of its sets, and so is played, and `kit/README.md` lists the kit's
 packages and the abilities a reader may answer beyond reading. `kit/lang/lang.go` says what
 each field of a `Description` and a `Reading` is.
 
@@ -341,7 +344,7 @@ asks it questions as JSON (`kit/modwire`). A reader says which form of questions
 - it is given no files, no network, no arguments and no environment; it is given a clock and
   nothing else;
 - its memory is bounded at 512 MB;
-- it has one minute to load and ten seconds to answer a question;
+- it has twenty minutes to be compiled, the first time, which on a computer of today takes seconds; then two minutes to start, and ten seconds to answer a question;
 - one answer may be 32 MB at most;
 - what it answers is checked before the program sees it: a line it names that the text does
   not have is left out, and what it says in words is kept to one line of plain characters,
@@ -424,7 +427,7 @@ must not be there. susynth cannot see whether a helper does.
 - One copy reads for the editor, and one more is opened for each set that plays. Each is asked one
   question at a time, on one line, and answers on one. `langhelp` sends on no answer that is not
   one line.
-- It has a minute to open a copy, ten seconds to answer the editor, and two for a set that plays.
+- It has twenty minutes to open a copy, as the first time may compile it on a slow computer; then ten seconds to answer the editor, and two for a set that plays.
   The helper is to stop a copy that takes longer. If it has said nothing a second after that,
   susynth ends the whole helper, and starts another when it next asks.
 - A helper that writes a line that is none of `langhelp`'s, or answers what it was not asked, is
@@ -496,15 +499,13 @@ Three things follow for whoever adds a module:
 
 With Glicol taken out of the program:
 
-- **A set in another language than Glicol is played** where the module has an engine that answers
-  what Glicol's does, or is a language in a helper that gives notes. One whose module has a reader
-  alone is read (`susynth check SET`, `modules check NAME SET`) and not played. The editor
+- **A set in another language than Glicol is played** where the language gives notes (`play`), in a reader or in
+  a helper. One that gives none is read (`susynth check SET`, `modules check NAME SET`) and not played. The editor
   starts with whichever language is there; what writes a set (`compose`, `start`) needs the Glicol module.
 - **The engine of a new language.** There is none: a module of another name than `glicol` that lists an `engine` is refused. What an
   engine is asked is Glicol's own, and no part of [the interface](#the-interface-and-its-number).
-- **A reader that is not written in Go** has no guide. What susynth asks is three exported
-  functions and JSON (`kit/modwire`), so another language could answer it, and nobody has
-  tried.
+- **A module that is not written in Go.** [lines.md](lines.md) has all that it needs, and nobody has written one
+  from it yet.
 - **Effects helpers on Windows.** There is no shared memory for them there. A language in a helper
   needs none, and was not tried there.
 - **Fetching.** susynth downloads no module; a person downloads one and adds it from where

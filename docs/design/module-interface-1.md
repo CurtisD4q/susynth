@@ -147,6 +147,9 @@ event. What it should be: the module is taken and does less, and it is refused o
 words "needs a later susynth" and the least one that will do. For that, `module.json` gets `"needs"`: the interface it
 needs.
 
+**What is added has a word** (decided after a maker's reading of the pages). The number goes up for a break only, so it cannot say that something was added. susynth says
+the words that it knows (`knows` in `describe`, `SUSYNTH_KNOWS` to a helper), and a module that cannot do without one says that in `needs-also`.
+
 **A newer susynth with an older module.** It must play as it did. So susynth goes on speaking interface 1 when there is
 a 2, for as long as is promised. I suggest two years, and never less than until the known modules have moved.
 
@@ -155,7 +158,8 @@ a 2, for as long as is promised. I suggest two years, and never less than until 
 1. It is optional, and *not said* means exactly what it meant before.
 2. Whoever does not know it can pass over it, and what results is less and never wrong. If it would be wrong (as
    with 1), it is a new kind of event or a new ability, which is passed over whole.
-3. An unknown field, kind or ability is passed over in silence; an unknown *line* ends the talk. All three helpers alike.
+3. An unknown field, kind or ability is passed over in silence; an unknown *line* ends the talk. All three helpers alike. A new line is sent only
+   to a helper that says it takes it: in `names`, or a language in `can`.
 4. No field changes its meaning, and no name is used again.
 5. It is in the docs with the susynth it came with, and in the frozen examples below.
 
@@ -218,7 +222,7 @@ fetch the modules at pinned commits.
 | 3 | The engine, `conduct` and `expand` are not in version 1. An `engine` of any other module than Glicol's is refused in plain words |
 | 4 | Yes. A language of notes in the sandbox is played, with the voices that susynth has. A `both` may have no effects |
 | 5 | Yes, with `needs` |
-| 6 | Yes, if it is under a day's work. If not it is kept out of version 1 in plain words: a language needs a comment to the line's end. **Kept out**: some 50 places in 25 files write or strip a comment, and there is no language to try them with. It would not be enough for ORCA, whose grid a line put in moves. Later it costs less than this page thought, as a module that has an end says `needs`: an older susynth does not take it |
+| 6 | Yes, if it is under a day's work. If not it is kept out of version 1 in plain words: a language needs a comment to the line's end. **Kept out**: some 50 places in 25 files write or strip a comment, and there is no language to try them with. It would not be enough for ORCA, whose grid a line put in moves. Later it costs less than this page thought, as a module that has an end says a word for it (`needs-also`): an older susynth does not take it |
 | 7 | Yes |
 | 8 | Yes: all in small letters. What there is now is read in either case |
 | 9, 10, 12 | Yes |

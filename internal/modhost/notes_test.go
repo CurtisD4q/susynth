@@ -3,6 +3,7 @@ package modhost
 import (
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -169,5 +170,21 @@ func TestWhichEffectsAModuleTakes(t *testing.T) {
 	want := []lang.Taken{{Name: "ixi", Instead: "use wobble [31m"}, {Name: "echo", Taken: true}, {Name: "reverb", Taken: true}}
 	if got := l.TakesEffects([]string{"ixi", "echo", "reverb"}); !slices.Equal(got, want) {
 		t.Errorf("%+v, want %+v", got, want)
+	}
+}
+
+// The bounds are those that a maker of modules reads of.
+func TestTheBoundsAreOnThePage(t *testing.T) {
+	b, err := os.ReadFile("../../docs/lines.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"| `pitch` | -1,000 to 1,000 |", "| `length` | 0 to 86,400 s |", " | 400 bytes, of", "| `options` | 200 of a note", "0 to 2^40 - 1;", "more than 8,192, or", "| `beats` | 0 to 1,000,"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("the page does not say %q", want)
+		}
+	}
+	if maxPitch != 1000 || maxLength != 86400 || maxText != 400 || maxOptions != 200 || maxID != 1<<40 || maxGiven != 8192 || maxBar != 1000 {
+		t.Error("a bound is another, and docs/lines.md has it as it was")
 	}
 }
