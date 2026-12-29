@@ -71,7 +71,8 @@ type Description struct {
 	// Extensions are the endings of its files, each with its dot (.glicol):
 	// a set's language is chosen by them.
 	Extensions []string `json:"extensions"`
-	// CommentMark starts a comment that runs to its line's end (//, #, --).
+	// CommentMark starts a comment that runs to its line's end (//, #, --). A
+	// language that has none of these does not fit: the program writes such lines.
 	CommentMark string `json:"comment_mark"`
 	// PartWord is what it calls a part (chain, loop), for what is said to
 	// the person of a set in it.

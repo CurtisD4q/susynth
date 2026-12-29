@@ -128,6 +128,10 @@ built to it are kept as files in `internal/frozen`, with a set and what it gave:
   field, kind of event, kind of `came` or ability is passed over in silence, and the rest is done. An unknown **line**, or one with too few or too many
   parts, ends the talk: the helper ends, or susynth ends it, says why, and starts it again. So a helper writes nothing else to its
   standard output; what it has to say to its maker goes to standard error.
+- **A language needs a comment that runs to the end of its line** (`comment_mark`: `//`, `#`, `--`). susynth keeps a song's sections, its mix and its
+  takes in such lines of a set, and writes them itself, each a line of its own. One whose comments need an end mark (`(* … *)`, `#…#`), or whose
+  lines may not be added to, does not fit interface 1: do not name half a comment as the mark, or susynth writes lines that break the set. An
+  end mark can be added later, and a language that has one then says `"needs": 2`, so that no susynth from before takes it.
 - **The answer to `came` is empty.** One day it may hold something. Whatever is in it now, susynth passes over.
 - **How far ahead a language is asked** is susynth's to choose, and may change. Do not count on a quarter of a second.
 
