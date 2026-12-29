@@ -32,7 +32,8 @@ func TestASusynthWithNoLanguage(t *testing.T) {
 	for _, args := range [][]string{{}, {first}, {"check", first}, {"check", "-json", first}, {"render", "-o", out, first}, {"midi", first},
 		{"events", first}, {"soak", first}, {"bench", first}, {"warm"}, {"chords", first}, {"start"}, {"a-command-added-later"}} {
 		said, code := run(args...)
-		if code != 1 || !strings.Contains(said, "susynth has no language yet") || !strings.Contains(said, "susynth modules add susynth-glicol-module") {
+		if code != 1 || !strings.Contains(said, "susynth has no language yet") || !strings.Contains(said, "susynth modules add susynth-glicol-module") ||
+			!strings.Contains(said, "Sonic Pi: the language of .rb sets") || !strings.Contains(said, "susynth modules add sonicpi") {
 			t.Errorf("susynth %s: %d\n%s", strings.Join(args, " "), code, said)
 		}
 	}

@@ -27,6 +27,7 @@ type Line struct {
 	why    error      // what ended it
 	last   uint32     // the number last given to a copy
 	copies map[uint32]*Copy
+	left   map[uint32]*time.Timer // those closed as the helper was at their question: when it is to have ended with it
 }
 
 // Stopped is a copy of the language that is no more, though its helper goes on:
@@ -45,7 +46,7 @@ var ErrClosed = errors.New("it has been closed")
 // which may take it so long (most). in is its input and out its output; kill
 // ends the program, at once and whatever it is doing, and is called once.
 func Talk(in io.WriteCloser, out io.Reader, kill func(), most time.Duration) (*Line, error) {
-	l := &Line{out: make(chan string), gone: make(chan struct{}), copies: map[uint32]*Copy{}}
+	l := &Line{out: make(chan string), gone: make(chan struct{}), copies: map[uint32]*Copy{}, left: map[uint32]*time.Timer{}}
 	l.end = func() {
 		kill()
 		in.Close()
@@ -156,6 +157,10 @@ func (l *Line) heard(line string) error {
 	defer l.mu.Unlock()
 	c := l.copies[id]
 	if c == nil && id > 0 && id <= l.last {
+		if t := l.left[id]; t != nil {
+			t.Stop()
+			delete(l.left, id)
+		}
 		return nil // it was closed before it answered
 	}
 	if c == nil || !c.waits || c.n != n || n == 0 && f[0] == "answer" {
@@ -183,8 +188,9 @@ type Copy struct {
 	once   sync.Once
 
 	// l.mu's
-	n     uint32 // the question last asked
-	waits bool   // for its answer
+	n     uint32    // the question last asked
+	waits bool      // for its answer
+	due   time.Time // when that has to be there; zero until the helper has the question
 	dead  *Stopped
 }
 
@@ -231,7 +237,7 @@ func (c *Copy) Ask(question []byte, most time.Duration) ([]byte, error) {
 		return nil, c.dead
 	}
 	c.n++
-	c.waits = true
+	c.waits, c.due = true, time.Time{}
 	n := c.n
 	c.l.mu.Unlock()
 	return c.ask([]string{"ask", c.name(), strconv.FormatUint(uint64(n), 10), ms(most), string(question)}, most)
@@ -240,13 +246,16 @@ func (c *Copy) Ask(question []byte, most time.Duration) ([]byte, error) {
 // ask writes a line and waits for what it gets. A helper that has not answered
 // Grace after it was to have is ended.
 func (c *Copy) ask(fields []string, most time.Duration) ([]byte, error) {
-	t := time.NewTimer(most + Grace)
+	t, due := time.NewTimer(most+Grace), time.Now().Add(most+Grace)
 	defer t.Stop()
 	out, line := c.l.out, strings.Join(fields, "\t")+"\n"
 	for {
 		select {
 		case out <- line:
 			out = nil // it is being written
+			c.l.mu.Lock()
+			c.due = due
+			c.l.mu.Unlock()
 		case r := <-c.reply:
 			if r.stopped != nil {
 				c.l.mu.Lock()
@@ -272,6 +281,12 @@ func (c *Copy) Close() {
 		close(c.closed)
 		c.l.mu.Lock()
 		delete(c.l.copies, c.id)
+		if c.waits && !c.due.IsZero() {
+			// nobody waits for the answer any more, but a helper that never
+			// gives it has stopped, and is ended for those who ask after
+			l := c.l
+			l.left[c.id] = time.AfterFunc(time.Until(c.due), func() { l.ended(errors.New("it did not answer in time")) })
+		}
 		c.l.mu.Unlock()
 		go func() {
 			// after a question that is being asked, and none is asked after:
