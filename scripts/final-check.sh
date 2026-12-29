@@ -10,6 +10,10 @@
 # VERSIONS  the versions to be tagged, in the same order. Without it they are
 #           the ones the release notes name, and then notes written for the
 #           wrong version cannot be found out: give it before a release.
+# NOTES     a file with susynth's notes, where docs/release-notes-next.md does not
+#           have them yet
+# SETS      only the sets of the updates whose names have this in them (a regular
+#           expression: 'own/|first'), for a quick look. It is no final check
 # KEEP=1    keep the working folder; it is kept after a failure in any case
 # PREVIOUS  the release before, of susynth, the Glicol module and the Sonic Pi
 #           module (default "2.0.3 0.4.2 0.1.1")
@@ -64,6 +68,12 @@ x86_64 | aarch64) ;;
 *) echo "final-check: no release is made for $(uname -m)" >&2; exit 2 ;;
 esac
 from=${FROM:-https://github.com/CurtisD4q}
+notes=${NOTES:-}
+unset NOTES # the modules' own release-notes.sh go by it too
+if [ -n "$notes" ]; then
+	[ -s "$notes" ] || { echo "final-check: there are no notes in $notes" >&2; exit 2; }
+	notes=$(cd "$(dirname "$notes")" && pwd)/$(basename "$notes")
+fi
 secs=${SECONDS_OF_EACH:-8}
 old=1.5.2
 # shellcheck disable=SC2086 # three words
@@ -144,7 +154,7 @@ building() {
 # title FILE: the version in the notes' first line
 title() { sed -n '1s/^# .* \([0-9][0-9A-Za-z.-]*\)$/\1/p' "$1"; }
 # shellcheck disable=SC2086 # three words
-set -- ${VERSIONS:-$(title "$su/docs/release-notes-next.md") $(title "$gl/RELEASE-NOTES.md") $(title "$sp/RELEASE-NOTES.md")}
+set -- ${VERSIONS:-$(title "${notes:-$su/docs/release-notes-next.md}") $(title "$gl/RELEASE-NOTES.md") $(title "$sp/RELEASE-NOTES.md")}
 [ $# = 3 ] || { echo "final-check: three versions are needed, for example VERSIONS=\"2.0.0 0.4.1 0.1.0\"" >&2; rm -rf "$work"; exit 2; }
 sv=${1#v} gv=${2#v} pv=${3#v}
 echo "to be released: susynth $sv, Glicol module $gv, Sonic Pi module $pv${VERSIONS:+ (as given)}"
@@ -404,7 +414,7 @@ sets_to() {
 renders() {
 	rm -rf "$4"
 	mkdir -p "$4"
-	(cd "$3" && find . -name '*.glicol' | sort) | while read -r f; do
+	(cd "$3" && find . -name '*.glicol' | sort | grep -E -e "${SETS:-.}" -e '^\./own/') | while read -r f; do
 		o=$4/$(echo "${f#./}" | tr / ,).wav
 		person "$1" "$2" render -seconds "$secs" -o "$o" "$3/${f#./}" >"$o.said" 2>&1 || rm -f "$o"
 	done
@@ -557,7 +567,7 @@ mine() {
 not_mine() { mine | cmp -s - "$work/mine" || no "susynth's folders in $HOME changed meanwhile: was susynth open?"; }
 mine >"$work/mine"
 
-step "notes of susynth $sv" sh "$su/scripts/release-notes.sh" "v$sv"
+step "notes of susynth $sv${notes:+, from $notes}" env ${notes:+NOTES="$notes"} sh "$su/scripts/release-notes.sh" "v$sv"
 step "notes of the Glicol module $gv" sh "$gl/release-notes.sh" "v$gv"
 step "notes of the Sonic Pi module $pv" sh "$sp/release-notes.sh" "v$pv"
 step "make susynth's archives" make_susynth
@@ -600,6 +610,7 @@ if [ $((failed + skipped)) != 0 ]; then
 	echo "final check: FAILED. Of $steps steps, $failed failed and $skipped could not be tried. What was made is in $work"
 	exit 1
 fi
+[ -z "${SETS:-}" ] || echo "only the sets with $SETS in their names were rendered after the updates: this is no final check"
 if [ -n "${KEEP:-}" ]; then
 	echo "final check: all $steps steps passed. What was made is in $work"
 else
