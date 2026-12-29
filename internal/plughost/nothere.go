@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/near"
@@ -90,12 +91,15 @@ func Ask(in lang.Reader, here []string) Buses {
 		}
 		return ""
 	}
-	b.Says = func(name string) string {
-		// what it says of a word that is nobody's is no help with this one
+	// what it says of a word that is nobody's is no help with another. It is asked once
+	before := sync.OnceValue(func() string {
 		const nobodys = "zqxjk"
-		text := said(name)
 		none, _, _ := strings.Cut(said(nobodys), nobodys)
-		if none != "" && strings.HasPrefix(text, none+name) {
+		return none
+	})
+	b.Says = func(name string) string {
+		text := said(name)
+		if none := before(); none != "" && strings.HasPrefix(text, none+name) {
 			return ""
 		}
 		return text

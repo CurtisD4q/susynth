@@ -43,6 +43,7 @@ func lacks(l lang.Reader, code string) (out []lack, broken []string) {
 		broken = BrokenEffects()
 	}
 	var own func(name string) string
+	owns := map[string]bool{} // each effect is asked of once, however many lines name it
 	add := func(line int, name string) {
 		if slices.Contains(have, name) {
 			return
@@ -56,7 +57,10 @@ func lacks(l lang.Reader, code string) (out []lack, broken []string) {
 				own = func(string) string { return "" }
 			}
 		}
-		if own(name) != "" {
+		if _, asked := owns[name]; !asked {
+			owns[name] = own(name) != ""
+		}
+		if owns[name] {
 			return
 		}
 		k, known := modules.BringsEffect(name)

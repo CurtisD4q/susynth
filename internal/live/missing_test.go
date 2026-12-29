@@ -9,6 +9,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/fx"
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
@@ -156,6 +157,38 @@ func TestASetPlaysWithoutItsOptionalEffects(t *testing.T) {
 	}
 	if got := Without(main.Reader(), strings.Replace(code, ": optional", ": optionally", 1)); got != "" {
 		t.Errorf("another line is taken for it: %q", got)
+	}
+}
+
+// counted counts how often a language is asked for a set's mistakes.
+type counted struct {
+	lang.Reader
+	n *int
+}
+
+func (a counted) Abilities() []any {
+	if in, ok := a.Reader.(lang.Abler); ok {
+		return in.Abilities()
+	}
+	return []any{a.Reader}
+}
+func (a counted) Mistakes(code string) []lang.Mistake {
+	*a.n++
+	c, _ := lang.As[lang.Checker](a.Reader)
+	return c.Mistakes(code)
+}
+func (counted) Hints(string) []lang.Mistake   { return nil }
+func (counted) Aimless(string) []lang.Mistake { return nil }
+
+// The language is asked once of each effect that is not here, and once of a word that is nobody's.
+func TestTheLanguageIsAskedOnceOfAnEffect(t *testing.T) {
+	old, oldNames := engine.UseEffects(fx.Join(synth.Routing{})), songmodel.EffectNames
+	songmodel.EffectNames = func() []string { return modules.EffectNames(engine.EffectNames()) }
+	t.Cleanup(func() { engine.UseEffects(old); songmodel.EffectNames = oldNames })
+	n := 0
+	lacks(counted{main.Reader(), &n}, "// a through reverb\n// b through reverb\n// b through echo\n// bus c reverb\na: sin 440 >> mul 0.1\nb: sin 220 >> mul 0.1\n")
+	if n != 3 {
+		t.Errorf("asked %d times of two effects", n)
 	}
 }
 
