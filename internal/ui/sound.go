@@ -332,8 +332,9 @@ func (a *App) keepMixInSound() {
 	if a.sound != nil {
 		maps.Copy(tracks, a.sound.Tracks) // chains not playing now stay as the file has them
 	}
-	maps.Copy(tracks, a.eng.TrackMixes())
-	master := a.eng.Mixer().Controls()
+	mix := a.eng.HandMix() // what a move did is the set's own
+	maps.Copy(tracks, mix.Tracks)
+	master := mix.Master
 	if a.editSound(func(text string) (string, error) { return soundfile.PutMix(text, master, tracks), nil }) {
 		a.say("the mix is kept in "+filepath.Base(soundfile.Path(a.setFile))+" · k keeps it under a name to go back to", false)
 	}
@@ -386,8 +387,8 @@ func (a *App) mixUnkept() bool {
 	if a.sound != nil {
 		master, tracks = a.sound.Master, a.sound.Tracks
 	}
-	def := engine.DefaultMixer.Controls()
-	for c, v := range a.eng.Mixer().Controls() {
+	mix, def := a.eng.HandMix(), engine.DefaultMixer.Controls()
+	for c, v := range mix.Master {
 		want := def[c]
 		if hv, ok := master[c]; ok {
 			want = hv
@@ -396,7 +397,7 @@ func (a *App) mixUnkept() bool {
 			return true
 		}
 	}
-	for name, t := range a.eng.TrackMixes() {
+	for name, t := range mix.Tracks {
 		want := engine.TrackMix{Level: 1}
 		if ht, ok := tracks[name]; ok {
 			want = ht

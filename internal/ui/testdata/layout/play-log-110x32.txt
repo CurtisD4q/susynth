@@ -1,9 +1,9 @@
   code  Alt+Enter run · ^G stop · a change lands on the bar      log  Alt+↑↓ scroll · Alt+l tracks
    1 // bpm 120                                                │ 00:00 · ran lines 1–6
-   2 bass: saw 55                                              │ 00:00 ! Glicol expected a node (such as sin…
-   3   >> lpf 300.0 1.0                                        │
-   4                                                           │
-   5   >> mul 0.3                                              │
+   2 bass: saw 55                                              │ 00:00 ! Glicol expected a node (such as sin,
+   3   >> lpf 300.0 1.0                                        │           seq or mul), and found “lfp”.
+   4                                                           │           There is no node called lfp; did
+   5   >> mul 0.3                                              │           you mean lpf?
    6 // the end                                                │
                                                                │
                                                                │

@@ -53,13 +53,14 @@ func (a *App) stateNow(setPath string) *songstate.State {
 	set := a.songOf(text)
 	tracks := map[string]engine.TrackMix{}
 	maps.Copy(tracks, a.startMix)
-	maps.Copy(tracks, a.eng.TrackMixes())
+	mix := a.eng.HandMix() // what a move did is the set's, and not kept beside it
+	maps.Copy(tracks, mix.Tracks)
 	for name := range tracks {
 		if !inSet(set, name) {
 			delete(tracks, name)
 		}
 	}
-	st.Mix = &songstate.Mix{Master: a.eng.Mixer().Controls(), Tracks: tracks}
+	st.Mix = &songstate.Mix{Master: mix.Master, Tracks: tracks}
 	st.Snapshots = a.snapshots
 	st.Settings = &songstate.Settings{BPM: a.cfg.BPM, ChangeOn: a.changeOn()}
 	st.View = &songstate.View{Row: a.ed.row, Col: a.ed.col, Top: a.ed.top, Left: a.ed.left, Side: sideNames[a.side], CodeOnly: a.cfg.CodeOnly}
@@ -70,7 +71,13 @@ func (a *App) stateNow(setPath string) *songstate.State {
 	st.Plugins = a.songPlugs
 	if a.plugs != nil {
 		// one never touched by hand is what the code makes it: nothing to keep
+		away := a.plugs.Away() // asked first: one that is ready meanwhile is in both, and what it gives counts
 		if saved := a.plugs.Save(); a.plugTouched {
+			for name, was := range away {
+				if _, now := saved[name]; !now {
+					saved[name] = was
+				}
+			}
 			st.Plugins = saved
 		}
 	}

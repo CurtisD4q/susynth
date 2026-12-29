@@ -462,7 +462,7 @@ func (p *Player) Progress() (count uint32, wants bool) {
 	if read.Era() == p.era.Load()&eraMask {
 		to = min(p.upTo.Load(), read.Frame()+AheadOf(p.rate))
 	}
-	return atomic.LoadUint32(p.mem.tick), have < 0 || have < to
+	return atomic.LoadUint32(p.mem.tick), have < 0 || have+Block <= to // it may end at a block's end
 }
 
 // Made is how far the player's sound has been made.

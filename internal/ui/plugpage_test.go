@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
 
@@ -22,6 +23,7 @@ type fakePlugs struct {
 	sets       []string
 	presets    []string
 	kept       map[string]plughost.Saved
+	away       map[string]plughost.Saved // let go, with a saved sound
 	feats      []string
 	shapes     map[uint32]plugin.Shape
 	pages      []plugin.Page
@@ -54,6 +56,7 @@ func (f *fakePlugs) Save() map[string]plughost.Saved {
 }
 func (f *fakePlugs) Keep(saved map[string]plughost.Saved) { f.kept = saved }
 func (f *fakePlugs) Kept(saved map[string]plughost.Saved) { f.kept = saved }
+func (f *fakePlugs) Away() map[string]plughost.Saved      { return maps.Clone(f.away) }
 
 func (f *fakePlugs) Want(name string) { f.wanted = append(f.wanted, name) }
 func (f *fakePlugs) Plugs() []plughost.PlugView {

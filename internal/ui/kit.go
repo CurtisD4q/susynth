@@ -335,12 +335,7 @@ func (a *App) poll(s *mint.Screen) bool {
 	changed := func() bool { // something was said, or the set was changed for the person
 		return !a.statusAt.Equal(said) || a.editN != edits
 	}
-	select {
-	case err := <-a.audioFail:
-		a.say("audio output stopped ("+err.Error()+") — switched to silent; Alt+a picks another", true)
-		a.startAudio("none")
-	default:
-	}
+	a.pollAudio()
 	a.pollDrag()
 	a.pollKeyMenu()
 	a.pollSeq()

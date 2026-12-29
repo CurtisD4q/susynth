@@ -3,6 +3,8 @@ package ui
 import (
 	"testing"
 	"time"
+
+	"github.com/CurtisD4q/susynth/internal/plughost"
 )
 
 // A plug-in is held, and so not let go, while its window is open or its
@@ -46,4 +48,20 @@ func TestWhichPluginsAreHeld(t *testing.T) {
 	a.ed.SetText("o: sin 1\n")
 	a.saveSet("held")
 	is("saved", "Dexed", false)
+}
+
+// The sound of a plug-in that was let go stays in the state each time the set is
+// saved, though another's was changed by hand.
+func TestASavedSoundStaysAsItsPluginIsLetGo(t *testing.T) {
+	a, f := plugApp(t)
+	f.away = map[string]plughost.Saved{"Vital": {ID: "vital", Format: "clap", State: []byte("saved before")}}
+	for range 2 {
+		a.touchPlug("Dexed")
+		st := a.stateNow("song.glicol")
+		if string(st.Plugins["Vital"].State) != "saved before" || string(st.Plugins["Dexed"].State) != "its sound" {
+			t.Fatalf("the state has %v", st.Plugins)
+		}
+		a.songPlugs = st.Plugins
+		a.plugsUntouched()
+	}
 }

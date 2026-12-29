@@ -68,9 +68,9 @@ func turn(in, name, piece string) error {
 	if strings.TrimSpace(piece) == "" {
 		merged = string(text)
 	}
-	p, problems := plan.Read(merged)
+	p, made, problems := readPlan(merged)
 	problems = plan.ProblemsOf(problems, name)
-	_, before := plan.Read(string(text))
+	_, _, before := readPlan(string(text))
 	problems = slices.DeleteFunc(problems, func(x plan.Problem) bool { // said the last time
 		return x.Kind != "error" && piece != "" && slices.ContainsFunc(before, func(y plan.Problem) bool { return y.What == x.What })
 	})
@@ -93,9 +93,13 @@ func turn(in, name, piece string) error {
 	if err != nil {
 		return err
 	}
-	code, parts, err := writer.AddPart(was, merged, p, name, true)
+	code, parts, err := writer.AddPart(was, made, p, name, true)
 	if err != nil {
 		return err
+	}
+	code, without := withoutEffects(code)
+	if without != "" {
+		sayProblems(in, []plan.Problem{{Kind: "note", What: without}})
 	}
 	for _, l := range strings.Split(was, "\n") {
 		if m := byHand.FindStringSubmatch(l); m != nil && parts[m[1]+m[2]] != nil && !strings.Contains(code, l+"\n") {
@@ -106,7 +110,7 @@ func turn(in, name, piece string) error {
 			}
 		}
 	}
-	if err := lacksOf(code, parts); err != nil {
+	if err := lacksOf(parts); err != nil {
 		return err
 	}
 	if wrong := mistakesOf(code); len(wrong) > 0 {
@@ -219,7 +223,7 @@ func adding(path, code string, p *plan.Plan, parts map[string]*plan.Part) (strin
 		}
 		lines, chains, _ := faders(levels, parts)
 		code = aboveChain(code, levels[0].name, lines)
-		h, err := listen(path, code, false, true)
+		h, err := listen(path, code, false, true, nil)
 		if err != nil {
 			return fail(err)
 		}

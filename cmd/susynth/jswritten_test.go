@@ -45,10 +45,26 @@ func TestTheToolsSeeWhatJavaScriptWrites(t *testing.T) {
 		}
 	}
 	has(run(check), "ok: 3 chain(s) heard", "s.glicol:9: warning: // kick pan 0.5 is not read")
+	// what nothing reads is said once, at its line in the file, the first
+	// time it is heard and the next, when the sections are remembered
+	const unread = "s.glicol:9: // kick pan 0.5 is not read"
+	for range 2 {
+		if said := run(hearCmd); strings.Count(said, "kick pan 0.5 is not read") != 1 || !strings.Contains(said, unread) {
+			t.Errorf("hear says of a line that nothing reads:\n%s", said)
+		}
+	}
 	has(run(hearCmd), "\ns0 ", "\ns1 ", "\ns2 ", "bass keys kick")
 	has(run(hearCmd, "-section", "s1"), "\ns1 ")
 	has(run(balance), "bass ", "keys ", "kick ")
 	has(run(balance, "-w"), "wrote 3 level lines")
 	b, _ := os.ReadFile(in)
+	// the same of a song that its author wrote out
+	plain := "// bpm 240\n// section a 1 bars: kick\n// section b 1 bars: kick\nkick: seq 60 60 >> bd 0.1\n// kick pan 0.5\n"
+	if err := os.WriteFile(in, []byte(plain), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if said := run(hearCmd); strings.Count(said, "s.glicol:5: // kick pan 0.5 is not read") != 1 {
+		t.Errorf("hear says of a song written out:\n%s", said)
+	}
 	has(string(b), "return t\n#\n", "// bass level ", "return [\"bass\", \"keys\"].map")
 }

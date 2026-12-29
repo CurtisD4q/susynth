@@ -57,6 +57,10 @@ func (s *Session) letGo() {
 	mine := func(p *plug) bool { return slices.Contains(let, p) }
 	for _, p := range let {
 		delete(s.plugs, key(p.name))
+		if s.went == nil {
+			s.went = map[string]string{}
+		}
+		s.went[key(p.name)] = p.name
 	}
 	s.gone = slices.DeleteFunc(s.gone, mine)
 	s.order = slices.DeleteFunc(slices.Clone(s.order), mine) // others may be going through the old one
@@ -104,4 +108,24 @@ func (s *Session) Kept(saved map[string]Saved) {
 	for name, v := range saved {
 		s.kept[key(name)] = v
 	}
+}
+
+// Away is the sounds saved with the set of the plug-ins that Save has nothing of:
+// those let go, and those that do not play at the moment. A set that is saved
+// again keeps them, for when they come back.
+func (s *Session) Away() map[string]Saved {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[string]Saved{}
+	for k, name := range s.went {
+		if v, ok := s.kept[k]; ok && s.plugs[k] == nil {
+			out[name] = v
+		}
+	}
+	for _, p := range s.order {
+		if v, ok := s.kept[key(p.name)]; ok && !p.life.State().Sounding() {
+			out[p.name] = v
+		}
+	}
+	return out
 }

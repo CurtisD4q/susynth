@@ -2,6 +2,7 @@ package plughost
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -132,8 +133,20 @@ func TestALetGoPluginComesBackAsItWasSaved(t *testing.T) {
 	if s.Status("Test Synth") != plugin.Failed {
 		t.Fatal("it should have been let go")
 	}
+	for range 2 { // and the set is saved again meanwhile, as the editor does
+		away := s.Away()
+		all := s.Save()
+		maps.Copy(all, away)
+		if len(away) != 1 || len(away["Test Synth"].State) == 0 {
+			t.Fatalf("away: %v", away)
+		}
+		s.Kept(all)
+	}
 	s.Want("Test Synth")
 	s.Use([]string{"Test Synth"})
+	if len(s.Away()) != 0 {
+		t.Error("it is back, and is still away")
+	}
 	if p := peakPlaying(s, "Test Synth"); p < 0.29 || p > 0.31 {
 		t.Errorf("peak %v, want the 0.3 it was saved with", p)
 	}

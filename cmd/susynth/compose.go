@@ -77,7 +77,7 @@ func composeCmd(args []string) int {
 	if err != nil {
 		return fail(err)
 	}
-	p, problems := plan.Read(string(text))
+	p, made, problems := readPlan(string(text))
 	if *part != "" {
 		problems = plan.ProblemsOf(problems, *part) // the rest may be unfinished
 	}
@@ -95,7 +95,7 @@ func composeCmd(args []string) int {
 		return fail(err)
 	}
 	if *part == "" {
-		code, parts, err = writer.FromPlan(string(text), p)
+		code, parts, err = writer.FromPlan(made, p)
 	} else {
 		was := ""
 		if there {
@@ -104,15 +104,22 @@ func composeCmd(args []string) int {
 				return fail(fmt.Errorf("%s was not read", *out))
 			}
 		}
-		if code, parts, err = writer.AddPart(was, string(text), p, *part, *over); err != nil && !*over && strings.Contains(err.Error(), "already") {
+		if code, parts, err = writer.AddPart(was, made, p, *part, *over); err != nil && !*over && strings.Contains(err.Error(), "already") {
 			err = fmt.Errorf("%w (-over)", err)
 		}
 	}
 	if err != nil {
 		return fail(err)
 	}
-	if err := lacksOf(code, parts); err != nil {
+	if err := lacksOf(parts); err != nil {
 		return fail(err)
+	}
+	code, without := withoutEffects(code)
+	if without != "" {
+		rep.Problems = append(rep.Problems, plan.Problem{Kind: "note", What: without})
+		if !*asJSON {
+			sayProblems(in, rep.Problems[len(rep.Problems)-1:])
+		}
 	}
 	if wrong := mistakesOf(code); len(wrong) > 0 {
 		m := wrong[0]

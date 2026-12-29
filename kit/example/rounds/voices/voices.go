@@ -1,7 +1,8 @@
 // Package voices is what sounds the notes of the kit's example language that
 // gives notes (kit/example/rounds), as a module's helper has it: two synths and
 // two samples, made by sums. It is an example of a voicehelp.Source, and what
-// susynth's tests prove the whole road with.
+// susynth's tests prove the whole road with. It has two effects for the code to
+// open (voicehelp.Effects): tremble and echo.
 package voices
 
 import (
@@ -99,6 +100,72 @@ func (p *player) Start(ev lang.Event) (voicehelp.Voice, error) {
 	return t, nil
 }
 
+// Effect makes an effect the code opens. A tremble is where it would be had it
+// run since then.
+func (p *player) Effect(ev lang.Event, after int64) (voicehelp.Effect, error) {
+	switch ev.Voice {
+	case "tremble":
+		t := &tremble{rate: p.rate, depth: 0.5, speed: 4, at: after}
+		t.Change(ev.Options)
+		return t, nil
+	case "echo":
+		e := &echo{time: 0.25, rate: p.rate}
+		for _, o := range ev.Options {
+			if o.Name == "time" {
+				e.time = max(0.01, min(2, o.Value))
+			}
+		}
+		e.line = make([]float32, 2*int(e.time*p.rate))
+		return e, nil
+	}
+	return nil, fmt.Errorf("the effect %s does not exist", ev.Voice)
+}
+
+// tremble turns the sound down and up, speed times a second, by depth.
+type tremble struct {
+	rate, depth, speed float64
+	at                 int64
+}
+
+func (t *tremble) Rings() float64 { return 0 }
+
+func (t *tremble) Change(options []lang.Option) {
+	for _, o := range options {
+		switch o.Name {
+		case "depth":
+			t.depth = max(0, min(1, o.Value))
+		case "rate":
+			t.speed = o.Value
+		}
+	}
+}
+
+func (t *tremble) Process(x []float32) {
+	for i := 0; i < len(x); i += 2 {
+		by := float32(1 - t.depth*(0.5-0.5*math.Cos(2*math.Pi*t.speed*float64(t.at)/t.rate)))
+		x[i], x[i+1] = x[i]*by, x[i+1]*by
+		t.at++
+	}
+}
+
+// echo is the sound, and again half as loud each time after so many seconds.
+type echo struct {
+	time, rate float64
+	line       []float32
+	at         int
+}
+
+func (e *echo) Rings() float64       { return 10 * e.time } // 60 dB
+func (e *echo) Change([]lang.Option) {}
+
+func (e *echo) Process(x []float32) {
+	for i := range x {
+		x[i] += e.line[e.at] / 2
+		e.line[e.at] = x[i]
+		e.at = (e.at + 1) % len(e.line)
+	}
+}
+
 // recording is a sample as it plays.
 type recording struct {
 	x     []float32
@@ -122,6 +189,23 @@ type tone struct {
 	level, decay        float64
 	pan, rate           float64
 	held, at            int
+	sliding             int // for so many frames yet the level moves by move
+	move                float64
+}
+
+// Change turns a note up or down as it sounds, over level_slide seconds.
+func (t *tone) Change(options []lang.Option) {
+	to, slide := t.level, 0.0
+	for _, o := range options {
+		switch o.Name {
+		case "level":
+			to = max(0, min(1, o.Value))
+		case "level" + lang.Slide:
+			slide = o.Value
+		}
+	}
+	t.sliding = max(1, int(slide*t.rate))
+	t.move = (to - t.level) / float64(t.sliding)
 }
 
 func (t *tone) Make(out []float32) (more bool) {
@@ -141,6 +225,10 @@ func (t *tone) Make(out []float32) (more bool) {
 		out[i+1] += float32(x * min(1, 1+t.pan))
 		t.phase += t.step
 		t.level *= t.decay
+		if t.sliding > 0 {
+			t.level += t.move
+			t.sliding--
+		}
 		t.at++
 	}
 	return true

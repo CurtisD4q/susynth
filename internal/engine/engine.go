@@ -15,7 +15,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/journal"
@@ -175,9 +174,8 @@ type Engine struct {
 	stat statState // what it measures about itself (stats.go)
 
 	// the block's work shared out over the cores (pool.go)
-	rtNow         bool        // the render is at real-time priority: so are its helpers
-	live          bool        // Run is rendering to a device
-	offline       atomic.Bool // RenderOffline is rendering: effects may take their time (fxOptions)
+	rtNow         bool // the render is at real-time priority: so are its helpers
+	live          bool // Run is rendering to a device
 	share         Share
 	renderN       int
 	vbufs         [][]float32 // each voice's sound for the block
@@ -836,6 +834,8 @@ func (e *Engine) startHits(n int) {
 		if h.TrackCtl != nil {
 			if h.Move {
 				e.keepTrack(*h.TrackCtl)
+			} else { // the person's from now on: a kept mix, or a control outside
+				delete(e.track(h.TrackCtl.Name).moved, h.TrackCtl.Op)
 			}
 			e.trackCtl(*h.TrackCtl)
 			continue
@@ -847,6 +847,8 @@ func (e *Engine) startHits(n int) {
 		if h.Mix != nil {
 			if h.Move {
 				e.keepMaster(h.Mix)
+			} else {
+				e.handed(h.Mix)
 			}
 			e.mixer.set = e.mixer.set.Apply(h.Mix)
 			continue
@@ -1709,8 +1711,6 @@ func (e *Engine) RunAhead() time.Duration {
 // run in lockstep with rendering.
 func (e *Engine) RenderOffline(seconds float64, feed func(until float64) error, write func([]float32) error) error {
 	defer noDenormals()()
-	e.offline.Store(true)
-	defer e.offline.Store(false)
 	e.Play()
 	// the limiter delays everything by its look-ahead; a file starts that
 	// much later, so each sound lands on its own sample

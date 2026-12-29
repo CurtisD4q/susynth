@@ -149,6 +149,7 @@ type App struct {
 	cancel    context.CancelFunc
 	runDone   chan struct{}
 	audioFail chan error
+	rejoin    context.CancelFunc // ends the waiting for a sound server that has gone (soundserver.go)
 
 	setName string
 	dirty   bool
@@ -209,8 +210,9 @@ type App struct {
 	status    string    // the message row; it does not expire
 	statusErr bool
 	statusAt  time.Time
-	warned    string // what the last run said could not be done (warnRow)
-	editN     int    // how many times the code has been changed: what poll draws for
+	starting  time.Time // until then, or a key, what went wrong at the start stays on the message row
+	warned    string    // what the last run said could not be done (warnRow)
+	editN     int       // how many times the code has been changed: what poll draws for
 
 	prompt   *prompt
 	awaiting string // "mute", "solo" or "stop" while a track number is expected; "view" while a page's number is (Alt+v)
@@ -508,6 +510,7 @@ func (a *App) say(msg string, isErr bool) {
 // screen: the first thing that went wrong, with how many more the log has, and
 // where nothing did, the last thing said. Until then it is in the log alone.
 func (a *App) sayFromStart() {
+	a.starting = time.Now().Add(startSaid)
 	first, wrong := "", 0
 	for _, l := range a.log {
 		if l.Kind != "err" {
@@ -530,6 +533,10 @@ func (a *App) sayFromStart() {
 	}
 }
 
+// startSaid is how long what goes wrong still belongs to the start: an output that
+// does not open says so a moment after the screen is there.
+const startSaid = 10 * time.Second
+
 // addLog keeps one session line, and shows an error or a message on the
 // message row.
 func (a *App) addLog(kind, text string, line int) {
@@ -538,6 +545,14 @@ func (a *App) addLog(kind, text string, line int) {
 	}
 	if len(a.log) > 400 {
 		a.log = append([]logLine(nil), a.log[len(a.log)-400:]...)
+	}
+	if a.statusErr && time.Now().Before(a.starting) {
+		if kind == "err" { // counted in, and what was said first still is
+			until := a.starting
+			a.sayFromStart()
+			a.starting = until
+		}
+		return
 	}
 	a.status, a.statusErr, a.statusAt = text, kind == "err", time.Now()
 	if a.inMint && (kind == "info" || kind == "err") {
@@ -594,6 +609,10 @@ func (a *App) runAudio(s audio.Sink) {
 }
 
 func (a *App) stopAudio() {
+	if a.rejoin != nil {
+		a.rejoin()
+		a.rejoin = nil
+	}
 	if a.cancel != nil {
 		a.cancel()
 	}
@@ -637,6 +656,7 @@ func (a *App) trackOnCursor() (int, string, bool) {
 }
 
 func (a *App) handleKey(k key) {
+	a.starting = time.Time{}
 	if a.tap != nil {
 		a.tapKey(k)
 		return

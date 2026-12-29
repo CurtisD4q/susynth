@@ -55,6 +55,10 @@ add an effect's code here. A test that plays a set through an effect gets the mo
 source at the commit pinned there, against the kit in this tree. No module brings samples, and
 no sound plays under the name of another: a sample there is none of is silent, and said. A test
 that needs a sample plays one of `internal/testsamples`, which `fxtest.Main` gives a package's tests too. `internal/modtest` is where the pinned commits are.
+A checkout of a module that lies beside this repository (`../susynth-sonicpi-module`,
+`../susynth-glicol-module`) is used only at the pinned commit and with nothing changed in it. Any other is refused,
+and the tests fail. To test with it, name it: `SUSYNTH_TEST_FX_SOURCE=$PWD/../susynth-sonicpi-module go test ./...`, the whole path
+(`SUSYNTH_TEST_GLICOL_SOURCE` for the Glicol module).
 
 `kit/` is public: a language in a repository of its own imports it and is built into a module
 (`kit/README.md`). The song model (`kit/songmodel`) is part of it: what it gives a language

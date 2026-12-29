@@ -355,6 +355,10 @@ type ChainPlug struct {
 	// SFZ, when set, is an instrument the built-in player plays the
 	// chain's notes on (// keys plays sfz piano), in place of a plug-in.
 	SFZ *synth.SFZ
+	// Tone says that SFZ is the program's tone, which a language's notes play
+	// for want of a voice. It does not stand in for a sample: a note that names
+	// a drum is that sample, or silent.
+	Tone bool
 	// Effects are the effect plug-ins it goes through (by name); FX is
 	// every effect, plug-in or built-in, in order (chainfx.go).
 	Effects []string
@@ -619,7 +623,7 @@ func (e *Engine) TakeSFZMissed() int {
 // join this block's queue, which starts next. e.mu is held.
 func (e *Engine) chainSFZNote(cn ChainNote, spb float64) {
 	cp := e.chainPlugs[cn.Chain]
-	if cp.SFZ == nil || cn.Note <= 0 {
+	if cp.SFZ == nil || cn.Note <= 0 || cp.Tone && cn.Drum != "" {
 		return
 	}
 	vel := cp.Velocity

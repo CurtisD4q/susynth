@@ -44,6 +44,7 @@ type plugSession interface {
 	Save() map[string]plughost.Saved
 	Keep(saved map[string]plughost.Saved)
 	Kept(saved map[string]plughost.Saved)
+	Away() map[string]plughost.Saved
 	Close()
 }
 

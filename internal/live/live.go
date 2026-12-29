@@ -923,6 +923,9 @@ func (s *Seq) runHeld(id, set int, code string) {
 		}
 		return
 	}
+	if text := Without(s.in().Reader(), code); text != "" && s.firstHint(text) {
+		s.noteAsIs(Note{Kind: "log", Warn: true, RunID: id, Text: text})
+	}
 	// the Glicol it asks for
 	if !s.versionFor(id, code) {
 		return
@@ -1395,6 +1398,9 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 		}
 		return out, false
 	}
+	if text := Without(s.in().Reader(), code); text != "" {
+		out = append(out, Note{Kind: "log", Warn: true, Text: text})
+	}
 	if want := s.in().VersionOf(code); want != s.Version() {
 		if err := s.useVersion(want); err != nil {
 			return append(out, Note{Kind: "err", Text: err.Error()}), false
@@ -1410,12 +1416,14 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 	if !onlyAbsent(missing) {
 		return out, false
 	}
+	s.triedSaid() // of what was tried before
 	if err := s.try(set, glCode, samples, true); err != nil {
 		return append(out, s.in().refusal(glCode, err)), false
 	}
 	if !all {
 		return out, true
 	}
+	warned := s.triedSaid()
 	for _, u := range slices.Clone(s.in().songOf(code).Plugs) {
 		if u.Slices != nil {
 			if _, _, err := s.sliced(u.Slices.Of); err != nil {
@@ -1426,7 +1434,26 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 	for _, m := range s.in().mistakesOf(code) {
 		out = append(out, Note{Kind: "err", Line: m.Line, Text: m.Text, Warn: m.Warning})
 	}
+	for _, n := range warned {
+		if !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
 	return out, true
+}
+
+// triedSaid is what the language said, with its line, of the set that was tried
+// last: a sample there is no sound of, say, which only the set as it is run is told.
+func (s *Seq) triedSaid() (notes []Note) {
+	s.trialMu.Lock()
+	trial := s.trial
+	s.trialMu.Unlock()
+	for _, ev := range trial.Said() {
+		if ev.Kind == lang.EventMistake && ev.Line > 0 {
+			notes = append(notes, Note{Kind: "err", Line: ev.Line, Text: ev.Text, Warn: true})
+		}
+	}
+	return notes
 }
 
 // hint says in the log what the code does that may not be what it seems
@@ -1455,17 +1482,24 @@ func (s *Seq) hint(code string, host plugin.Host) {
 		if missing(h.Text) {
 			continue
 		}
-		s.presetMu.Lock()
-		said := s.hinted[h.Text]
-		if s.hinted == nil {
-			s.hinted = map[string]bool{}
-		}
-		s.hinted[h.Text] = true
-		s.presetMu.Unlock()
-		if !said {
+		if s.firstHint(h.Text) {
 			s.note(Note{Kind: "hint", Line: h.Line, Text: h.Text})
 		}
 	}
+}
+
+// firstHint reports whether text has not been said yet, and has it be said.
+func (s *Seq) firstHint(text string) bool {
+	s.presetMu.Lock()
+	defer s.presetMu.Unlock()
+	if s.hinted[text] {
+		return false
+	}
+	if s.hinted == nil {
+		s.hinted = map[string]bool{}
+	}
+	s.hinted[text] = true
+	return true
 }
 
 // Render plays code through the engine without a sound device: seconds of
@@ -1798,7 +1832,7 @@ func (s *Seq) usePlugs(code string) {
 			continue
 		}
 		if u.Builtin {
-			if u.Bad == "" && !u.Off {
+			if u.Bad == "" && !u.Off && slices.Contains(engine.EffectNames(), u.Name) { // one not here: Without says so
 				cp := m[s.in().trackName(u.Part)]
 				cp.FX = append(cp.FX, engine.ChainFX{FX: u.Name, Opts: u.Opts, Key: s.in().trackName(u.Key), Line: u.Line})
 				m[s.in().trackName(u.Part)] = cp
@@ -1876,7 +1910,7 @@ func (s *Seq) usePlugs(code string) {
 			cp := m[s.in().trackName(part)]
 			if cp.SFZ == nil && cp.Instrument == "" && !own {
 				if z, err := synth.ToneSFZ(ownTone); err == nil {
-					cp.SFZ = z
+					cp.SFZ, cp.Tone = z, true
 				}
 			}
 			cp.Drums = true
@@ -1921,6 +1955,9 @@ func (s *Seq) useBuses(code string, host plugin.Host) {
 	for _, b := range slices.Clone(s.in().songOf(code).Buses) {
 		if heard[b.Name] || b.Bad != "" {
 			continue // a mistake, said already
+		}
+		if b.FX != "" && !slices.Contains(engine.EffectNames(), b.FX) {
+			continue // the set plays without it (Without): nothing comes from the bus
 		}
 		if _, rep := repeats[songmodel.RepeatKey{Line: b.Line, Name: b.Name}]; rep {
 			// its plug-in is another line's: the bus is kept, silent (no
