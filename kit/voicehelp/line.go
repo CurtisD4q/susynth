@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,6 +47,9 @@ const mostUnread = 2 * MostLine
 
 // ErrGone is in every error of a helper that has ended, or was ended.
 var ErrGone = errors.New("the helper is gone")
+
+// errNumbers ends a helper that has been given every number below 1<<32: none is used twice.
+var errNumbers = errors.New("it has had all the numbers there are")
 
 // Talk talks with a helper that has just been started, once it has greeted and
 // said its names, which may take it so long (most). in is its input and out its
@@ -316,6 +320,12 @@ func (l *Line) Open(rate int) (*Player, error) {
 		defer l.mu.Unlock()
 		reg.Close()
 		return nil, l.why
+	}
+	if l.last == math.MaxUint32 { // the next helper counts from 1 again
+		l.mu.Unlock()
+		reg.Close()
+		l.End(errNumbers)
+		return nil, ErrGone
 	}
 	l.last++
 	p.id = strconv.FormatUint(l.last, 10)

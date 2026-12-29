@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// docs/modules.md says of each number that crosses what 0 means, as JSON does not tell 0 from
+// docs/lines.md says of each number that crosses what 0 means, as JSON does not tell 0 from
 // one that is not said: each number of the interface has its row, by what it is of.
 func TestTheDocsSayWhatNoughtMeans(t *testing.T) {
 	of := []struct{ path, of string }{ // the first that is a part of the path
@@ -15,7 +15,7 @@ func TestTheDocsSayWhatNoughtMeans(t *testing.T) {
 		{"reading.", "a reading"}, {"notes[].slot", "a note of the voices"}, {"events[].", "an event"}, {"notes[].", "an event"}, {"given.", "what is given"}, {"voices: notes.", "what is given"},
 		{"came.", "what came in"}, {"run.", "code to run"}, {"effects: ", "an effect's name"}, {"answer.", "an answer"}, {"question.", "a question"},
 	}
-	page, err := os.ReadFile("../../docs/modules.md")
+	page, err := os.ReadFile("../../docs/lines.md")
 	if err != nil {
 		t.Fatal(err)
 	}

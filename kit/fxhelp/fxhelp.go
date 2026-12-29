@@ -19,7 +19,7 @@
 //
 // Fields are parted by tabs. new and tick are answered in the effect's
 // memory: the number of the block finished (new is block 1) and how it
-// went, with how long the effect lives on after its sound is gone.
+// went.
 //
 // A line that is none of these ends the talk, on either side, as it does with
 // the lines of a language (kit/langhelp) and of voices (kit/voicehelp). A
@@ -38,7 +38,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"unicode"
 	"unsafe"
 
@@ -71,7 +70,6 @@ const MemSize = 3*8*MaxFrames + 64
 type Mem struct {
 	In, Key, Out []float32 // MaxFrames of interleaved stereo each
 	Done, Status *uint32   // the block finished, and how it went
-	kill         *uint64   // KillDelay, as a float64's bits
 }
 
 // MemOf lays an effect's memory out over a region of MemSize bytes.
@@ -83,15 +81,9 @@ func MemOf(r *beside.Region) (Mem, error) {
 	words := unsafe.Pointer(&r.Data[3*8*MaxFrames])
 	return Mem{
 		In: fl[:2*MaxFrames], Key: fl[2*MaxFrames : 4*MaxFrames], Out: fl[4*MaxFrames : 6*MaxFrames],
-		Done: (*uint32)(words), Status: (*uint32)(unsafe.Add(words, 4)), kill: (*uint64)(unsafe.Add(words, 8)),
+		Done: (*uint32)(words), Status: (*uint32)(unsafe.Add(words, 4)),
 	}, nil
 }
-
-// KillDelay is how long the effect lives on after its sound is gone, in
-// seconds, as the helper last said.
-func (m Mem) KillDelay() float64 { return math.Float64frombits(atomic.LoadUint64(m.kill)) }
-
-func (m Mem) setKillDelay(s float64) { atomic.StoreUint64(m.kill, math.Float64bits(s)) }
 
 // Named is an effect's name and its mix unless a set says, as names lists
 // them.
@@ -168,13 +160,11 @@ func (s *served) run(src fx.Source) {
 				beside.Finish(mem.Done, mem.Status, j.block, Refused)
 				continue
 			}
-			mem.setKillDelay(unit.KillDelay())
 			beside.Finish(mem.Done, mem.Status, j.block, OK)
 		case "set":
 			if unit != nil {
 				src.FromHz(j.name, j.opts)
 				unit.Set(j.opts)
-				mem.setKillDelay(unit.KillDelay())
 			}
 		case "tick":
 			if reg == nil {
@@ -192,7 +182,6 @@ func (s *served) run(src fx.Source) {
 				}
 			}
 			unit.Process(mem.Out[:2*j.frames], mem.In[:2*j.frames])
-			mem.setKillDelay(unit.KillDelay())
 			beside.Finish(mem.Done, mem.Status, j.block, OK)
 		}
 	}

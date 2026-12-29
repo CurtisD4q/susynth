@@ -48,9 +48,9 @@ const (
 // anew.
 var sums = map[string]string{
 	"reader.wasm.gz":        "ba77d84a4e2bc541dab25e39a44631f46c3c5fd73d5243d30accb6f053254498",
-	"helper-linux-amd64.gz": "16fd637becbb0c2e6e92a6c81c15d7ce803877872abc935fe171be576c7ec36e",
+	"helper-linux-amd64.gz": "a5ee83d524e4786523b95acf4683bf42ed4b6b51d181a1c1eaf841f66adad73e",
 	"reader-gave.txt":       "b8b4ca1cff55520888cc51c66c68838f02a70f29badc27cb7361551e41349ff5",
-	"helper-gave.txt":       "38041fb76cbfcbcf917a7efe9262c8d766eaae57531f2fb4b83844ac176c398b",
+	"helper-gave.txt":       "e2889207701a0886c912fe3e18f3eb882b93cda3c4e4b4830d9315e8b0e70f4e",
 }
 
 var writing = os.Getenv("WRITE_INTERFACE") != ""
