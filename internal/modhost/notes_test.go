@@ -61,7 +61,7 @@ func TestTheNotesAModuleGives(t *testing.T) {
 		n := open()
 		next = `{"given":{"up_to":1,"events":[` + x.events + `]}}`
 		g, err := n.Until(1, 0)
-		if got := strings.ReplaceAll(fmt.Sprintf("%+v", g.Events), " Port: Bytes:[] Values:[]}", "}"); err != nil || got != x.want || g.UpTo != 1 {
+		if got := strings.ReplaceAll(fmt.Sprintf("%+v", g.Events), " Absent:false Port: Bytes:[] Values:[]}", "}"); err != nil || got != x.want || g.UpTo != 1 {
 			t.Errorf("%s: %s (%v), want %s", what, got, err, x.want)
 		}
 	}
