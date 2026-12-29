@@ -89,6 +89,7 @@ type opened struct {
 	in      *opened // the effect it lies in; nil: none
 	deep    int
 	by      bool // it lies too deep, and what plays into it goes by it
+	closed  bool // its end has been given, though it may be to come: no note after that is in it
 	ended   bool
 	killed  bool
 	changes int                    // how often it has been changed
@@ -238,6 +239,9 @@ func (g *graph) open(ev lang.Event, at int64) {
 		return
 	}
 	e := &opened{ev: ev, at: at, in: g.effects[ev.Into], units: map[int]*unit{}}
+	if e.in != nil && e.in.closed {
+		e.in = nil
+	}
 	if e.in != nil {
 		e.deep = e.in.deep + 1
 	}
@@ -249,12 +253,22 @@ func (g *graph) open(ev lang.Event, at int64) {
 }
 
 // into is the part's own of an effect, for a note that starts at a frame: it is
-// made where there is none yet. nil is no effect.
+// made where there is none yet. nil is no effect: also for a note that comes after the
+// effect's end, whether what played into it is still there as the note is given or not.
 func (g *graph) into(id int64, slot int, at int64) *unit {
-	if id == 0 {
+	e := g.effects[id]
+	if id == 0 || e == nil || e.closed {
 		return nil
 	}
-	return g.unit(g.effects[id], slot, at)
+	return g.unit(e, slot, at)
+}
+
+// close has no note that is given from here on play into an effect. Its end is told of with
+// the notes, in the order of their times, and may come long before its moment.
+func (g *graph) close(id int64) {
+	if e := g.effects[id]; e != nil {
+		e.closed = true
+	}
 }
 
 func (g *graph) unit(e *opened, slot int, at int64) *unit {

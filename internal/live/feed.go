@@ -309,7 +309,19 @@ func (f *feed) close() {
 	f.mu.Unlock()
 }
 
+// barFor is the bar that the tempo given to the language goes by. Glicol counts in bars
+// of four beats, and is given a tempo that makes one as long as the set's bar. A language
+// of notes is given the tempo as it is written: only susynth's own bars are of another
+// length.
+func (f *feed) barFor(bar float64) float64 {
+	if in := f.lang(); in.Runner != nil && in.Reader().Describe().Kind == lang.Notes {
+		return 4
+	}
+	return bar
+}
+
 func (f *feed) setBPM(bpm, bar float64) {
+	bar = f.barFor(bar)
 	f.mu.Lock()
 	was := f.bpm
 	f.bpm, f.bar = bpm*4/bar, bar
@@ -510,6 +522,9 @@ type restart struct {
 // and a tempo changed as it plays leaves its seqs part-way through a bar).
 // nil takes back one not yet made.
 func (f *feed) restartOn(r *restart) {
+	if r != nil {
+		r.bar = f.barFor(r.bar)
+	}
 	if r != nil && r.code != nil {
 		r.steps = stepsBack(r.code.Steps(r.bpm*4/r.bar), r.back)
 	}

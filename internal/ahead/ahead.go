@@ -173,7 +173,13 @@ func (r *Refused) Error() string {
 	if len(r.Mistakes) == 0 {
 		return "refused"
 	}
-	m := r.Mistakes[0]
+	m, more := r.Mistakes[0], len(r.Mistakes)-1
+	if i := slices.IndexFunc(r.Mistakes, func(m lang.Mistake) bool { return !m.Warning }); i >= 0 {
+		m = r.Mistakes[i] // what it was refused for, and not a warning before it
+	}
+	if more > 0 {
+		return fmt.Sprintf("line %d: %s (and %d more)", m.Line, m.Text, more)
+	}
 	return fmt.Sprintf("line %d: %s", m.Line, m.Text)
 }
 
@@ -772,7 +778,7 @@ func (p *Player) failed(why error) {
 			Text: fmt.Sprintf("the language did not answer %d times running, and is stopped: something in the set takes too long. Run the set again when it is mended", Hangs)})
 	} else if len(p.said) < saidKept {
 		p.said = append(p.said, lang.Event{At: at, Kind: lang.EventMistake,
-			Text: "the language did not answer in time, and is started again: the set begins anew"})
+			Text: "the language did not answer in time, and is started again: the set is given to it from here on"})
 	}
 	if give && !p.holdTo.IsZero() { // it has not begun, and is given as long again
 		p.hold()

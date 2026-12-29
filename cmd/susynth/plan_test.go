@@ -119,6 +119,10 @@ func TestTheExamplePlansNeedGlicolAlone(t *testing.T) {
 				strings.Count(out, "note: ")+strings.Count(out, "warning: ") != 1 {
 				t.Fatalf("susynth %s: %v\n%s", strings.Join(args, " "), err, out)
 			}
+			// and what to do for its levels, where they are set
+			if strings.Contains(out, "make the set again with susynth compose -over") != (args[0] == "compose") {
+				t.Errorf("susynth %s says of its levels:\n%s", args[0], out)
+			}
 		}
 		// a set that does not say so is refused, as any other is
 		b, _ := os.ReadFile(set)

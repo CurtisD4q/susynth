@@ -138,6 +138,13 @@ func TestASetPlaysWithoutItsOptionalEffects(t *testing.T) {
 	if a, b := sound(code), sound(plain); len(a) == 0 || !slices.Equal(a, b) {
 		t.Error("it does not sound as the set does with no effects")
 	}
+	// written without its space it is the same line, and of other words it is none
+	l := main.Reader()
+	for line, want := range map[string]bool{"// effects:optional": true, "//effects:  optional since then": true, "// effects: optionally": false, "// effects: none": false} {
+		if got := Without(l, line+"\n// a through reverb\n"+plain) != ""; got != want {
+			t.Errorf("%s: %v", line, got)
+		}
+	}
 	s := New(engine.New(), testCache)
 	defer s.Close()
 	<-s.Ready()

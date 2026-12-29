@@ -57,6 +57,16 @@ func Doubts(l lang.Reader, code string) []lang.Mistake {
 			say(line, "%s: %s", name, why)
 		}
 	}
+	var told []lang.Mistake // what the language says of these lines itself
+	if c, ok := lang.As[lang.Checker](l); ok && l.Describe().Kind == lang.Notes {
+		told = append(c.Mistakes(code), c.Aimless(code)...)
+	}
+	for _, m := range slips(l, s, code) {
+		if !slices.ContainsFunc(told, func(o lang.Mistake) bool { return o.Line == m.Line }) &&
+			!slices.ContainsFunc(out, func(o lang.Mistake) bool { return o.Line == m.Line && o.Text == m.Text }) {
+			out = append(out, m)
+		}
+	}
 	slices.SortStableFunc(out, func(a, b lang.Mistake) int { return a.Line - b.Line })
 	return out
 }

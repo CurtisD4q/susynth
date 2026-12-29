@@ -11,6 +11,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/modwire"
+	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
 // says is a guest that answers what it is told to.
@@ -186,5 +187,81 @@ func TestTheBoundsAreOnThePage(t *testing.T) {
 	}
 	if maxPitch != 1000 || maxLength != 86400 || maxText != 400 || maxOptions != 200 || maxID != 1<<40 || maxGiven != 8192 || maxBar != 1000 {
 		t.Error("a bound is another, and docs/lines.md has it as it was")
+	}
+}
+
+// A time that was written with fewer places than it was asked in is the one it is meant to
+// be, where it is less than half a frame from it: what plays is not refused for it, no note
+// is lost, and none is given twice.
+func TestATimeThatIsNearlyRight(t *testing.T) {
+	var next string
+	r := &Reader{name: "it", guest: says{&next}, plays: true, desc: lang.Description{MinTempo: 30, MaxTempo: 300}}
+	n, err := Notes(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next = `{}`
+	if _, err := n.Run(lang.Run{Code: "one"}); err != nil {
+		t.Fatal(err)
+	}
+	for i, x := range []struct {
+		to     float64
+		most   int
+		answer string
+		upTo   float64
+		notes  []float64
+	}{
+		{0.45999999999999996, 0, `{"given":{"up_to":0.46,"events":[{"at":0,"kind":"note"},{"at":0.46,"kind":"note"}]}}`, 0.45999999999999996, []float64{0, 0.4599999999999999}},
+		{0.7300000000000001, 0, `{"given":{"up_to":0.73,"events":[{"at":0.45999,"kind":"note"}]}}`, 0.7300000000000001, []float64{0.45999999999999996}},
+		{1, 1, `{"given":{"up_to":0.999999,"events":[{"at":0.8,"kind":"note"}]}}`, 0.999999, []float64{0.8}}, // it stopped at most: there may be more
+		{1, 0, `{"given":{"up_to":0.99999}}`, 1, nil},
+		{2, 1, `{"given":{"up_to":0.999995,"events":[{"at":1,"kind":"said"}]}}`, 1, nil},
+	} {
+		next = x.answer
+		g, err := n.Until(x.to, x.most)
+		var notes []float64
+		for _, e := range g.Events {
+			if e.Kind == lang.EventMistake {
+				t.Errorf("%d: %s", i, e.Text)
+			} else if e.Kind == lang.EventNote {
+				notes = append(notes, e.At)
+			}
+		}
+		if err != nil || g.UpTo != x.upTo || !slices.Equal(notes, x.notes) {
+			t.Errorf("%d: up to %v, notes at %v (%v): want %v and %v", i, g.UpTo, notes, err, x.upTo, x.notes)
+		}
+	}
+	next = `{"given":{"up_to":3.0001}}`
+	if _, err := n.Until(3, 0); err == nil {
+		t.Error("a time that is a few frames past what was asked for is taken")
+	}
+}
+
+// asks is a guest that keeps what it is asked.
+type asks struct{ q *string }
+
+func (a asks) answer(q []byte, _ time.Duration) ([]byte, error) {
+	*a.q = string(q)
+	return []byte(`{}`), nil
+}
+func (a asks) quit()       {}
+func (a asks) shut() error { return nil }
+
+// A language of notes is told of the effects there are, and not of those that a module would
+// bring which is not added; which of all of them its comments may name is asked with all.
+func TestTheEffectsALanguageIsToldOf(t *testing.T) {
+	was := songmodel.EffectNames
+	songmodel.EffectNames = func() []string { return []string{"bounce", "reverb"} }
+	EffectsHere = func() []string { return []string{"bounce"} }
+	defer func() { songmodel.EffectNames, EffectsHere = was, nil }()
+	var q string
+	r := &Reader{name: "it", guest: asks{&q}, desc: lang.Description{Kind: lang.Notes}}
+	r.ask(modwire.Question{Ask: modwire.AskRead, Code: "x"})
+	if !strings.Contains(q, `"effects":["bounce"]`) {
+		t.Errorf("reading: %s", q)
+	}
+	r.ask(modwire.Question{Ask: modwire.AskFXNames})
+	if !strings.Contains(q, `"effects":["bounce","reverb"]`) {
+		t.Errorf("asked which it can name: %s", q)
 	}
 }

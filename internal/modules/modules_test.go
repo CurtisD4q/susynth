@@ -209,8 +209,14 @@ func TestModulesAreAddedListedAndRemoved(t *testing.T) {
 			t.Error("removing a link took what it led to")
 		}
 	}
+	if name := Had(dir, ".taps"); name != "" {
+		t.Errorf("%s had .taps before it was taken away", name)
+	}
 	if err := Remove(dir, "taps"); err != nil || len(List(dir)) != 2 {
 		t.Errorf("remove: %v %+v", err, List(dir))
+	}
+	if had, none := Had(dir, ".TAPS"), Had(dir, ".glicol"); had != "taps" || none != "" {
+		t.Errorf("who had .taps: %q, and .glicol: %q", had, none)
 	}
 }
 

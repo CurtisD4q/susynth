@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -321,8 +322,49 @@ func Remove(dir, name string) error {
 	if err != nil || (!st.IsDir() && st.Mode()&fs.ModeSymlink == 0) {
 		return errors.New("no such module")
 	}
+	m, _ := ReadManifest(p)
 	if st.Mode()&fs.ModeSymlink != 0 {
-		return os.Remove(p)
+		err = os.Remove(p)
+	} else {
+		err = cannotWrite(dir, discard(dir, p))
 	}
-	return cannotWrite(dir, discard(dir, p))
+	if err == nil {
+		remember(dir, name, m.Extensions)
+	}
+	return err
+}
+
+// had is the file, in the modules folder, that says which module had an ending that
+// was taken away: a line of each, the ending and the name.
+const had = ".had"
+
+// remember notes that the module called name had these endings, the last word on each.
+// It is for a message alone: where it cannot be written, that says less.
+func remember(dir, name string, exts []string) {
+	if len(exts) == 0 {
+		return
+	}
+	var out []string
+	b, _ := os.ReadFile(filepath.Join(dir, had))
+	for _, l := range strings.Split(string(b), "\n") {
+		if e, n, ok := strings.Cut(l, "\t"); ok && n != "" && !slices.Contains(exts, e) {
+			out = append(out, l)
+		}
+	}
+	for _, e := range exts {
+		out = append(out, e+"\t"+name)
+	}
+	_ = os.WriteFile(filepath.Join(dir, had), []byte(strings.Join(out[max(0, len(out)-100):], "\n")+"\n"), 0o644)
+}
+
+// Had is the name of the module that had the sets that end in ext, and was taken
+// away; "" where susynth does not know of one.
+func Had(dir, ext string) string {
+	b, _ := os.ReadFile(filepath.Join(dir, had))
+	for _, l := range strings.Split(string(b), "\n") {
+		if e, n, ok := strings.Cut(l, "\t"); ok && strings.EqualFold(e, ext) && GoodName(n) {
+			return n
+		}
+	}
+	return ""
 }

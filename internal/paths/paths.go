@@ -78,6 +78,20 @@ func DataDir() string {
 	return under(Expand("~/.local/share"))
 }
 
+// RecoveryDir is where copies of unsaved work are kept for whoever has a data folder
+// of their own (SUSYNTH_DATA): in it, so that two who keep their things apart are not
+// offered each other's. "" where none is said: they are then where a program's state is.
+func RecoveryDir() string {
+	d := env("DATA")
+	if d == "" {
+		return ""
+	}
+	if a, err := filepath.Abs(Expand(d)); err == nil {
+		return filepath.Join(a, "recovery")
+	}
+	return ""
+}
+
 // SetsDir holds saved sets (.glicol files).
 func SetsDir() string { return filepath.Join(DataDir(), "sets") }
 

@@ -156,16 +156,22 @@ type shared struct {
 	lost string
 }
 
+// written is a set's text as its JavaScript writes it, which may put names
+// together; lost is what was said of a script that could not be run, or that it is
+// still at work: the screen waits for it no longer than for a pack.
+func (a *App) written(text string) (out, lost string) {
+	if in := a.tongue(); in.run != nil {
+		return a.scripted(in, text, packPatience)
+	}
+	return text, ""
+}
+
 // toShare takes out of a song's state what is not of the song as it is now:
 // what can be undone, chains and plug-ins that are gone, where on this
 // computer a preset is, and where the person was looking and when. It gives
 // the sound file and its library files without the same.
-func (a *App) toShare(st *songstate.State, text, setFile string) (s shared) {
-	// the set as its JavaScript writes it, which may put chains' names together
-	written := text
-	if run := a.tongue().run; run != nil {
-		written, s.lost = a.scripted(a.tongue(), text, packPatience)
-	}
+func (a *App) toShare(st *songstate.State, text, written, unrun, setFile string) (s shared) {
+	s.lost = unrun
 	set := a.songOf(written)
 	// a name that the set's own text has is no secret of its past
 	words := map[string]bool{}
@@ -260,15 +266,20 @@ func (a *App) packSong(typed string) {
 	}
 	working, toShare := packFiles(file, strings.TrimSuffix(a.packName(), songpack.Ext))
 	text := a.ed.Text()
-	out := a.outsideOf(a.songOf(text))
-	out.needs.Presets = a.presetFiles(a.songOf(text))
+	// what it plays is asked of it as its JavaScript writes it, which may
+	// name samples and plug-ins that the text does not
+	written, lost := a.written(text)
+	set := a.songOf(written)
+	out := a.outsideOf(set)
+	out.needs.Presets = a.presetFiles(set)
 	setFile := a.setFile
 	if setFile == "" {
 		setFile = filepath.Join(paths.SetsDir(), chosen.SetFile(a.setName))
 	}
 	st := a.stateNow(setFile)
+	st.Uses = out.uses()
 	withHistory, err := st.Bytes()
-	share := a.toShare(st, text, setFile)
+	share := a.toShare(st, text, written, lost, setFile)
 	final, ferr := st.Bytes()
 	if err = cmp.Or(err, ferr); err != nil {
 		a.say("pack: "+withoutPath(err), true)
@@ -301,7 +312,7 @@ func (a *App) packSong(typed string) {
 		msg += ", as the editor has it (not yet saved)"
 	}
 	if share.lost != "" {
-		msg += " · chains and plug-ins that are gone may still be named in the pack to share, as it is not known what the set's JavaScript was to write (" + clean.Line(share.lost) + ")"
+		msg += " · it is not known what the set's JavaScript was to write (" + clean.Line(share.lost) + "): samples that it names may be missing from both, and chains and plug-ins that are gone may still be named in the pack to share"
 	}
 	a.say(msg+needsSaid(m.Needs, "not in it, for whoever opens it to have"), len(m.Needs.Missing) > 0 || share.lost != "")
 }

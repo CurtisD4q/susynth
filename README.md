@@ -260,7 +260,9 @@ them, and says which. The starter set the editor opens with, the five template s
 made [from a plan](#from-a-plan) (`susynth compose` and `part`) needs both to sound as the plan
 says: words such as `drive`, `high cut` and `reverb` are effects. With the Glicol module alone it
 is made all the same, with that line in it, and says what it goes without. Add the Sonic Pi
-module, and the same set has its effects.
+module, and the same set has its effects. Its levels were set without them, though, so make it
+again then: `susynth compose -over song.plan` (the set that was there is kept beside it).
+`susynth balance -w` puts right only the parts whose names say their job, such as `kick`.
 
 **The Glicol module** is a folder of files. Nothing in it needs building:
 
@@ -2937,6 +2939,7 @@ keys along the bottom. Every key, for every page, pane and pop-up, is on the Hel
 | Sets, recordings, samples, instruments, your presets, the library and the modules you added | `~/.local/share/susynth/` | `SUSYNTH_DATA` |
 | Settings, set list, learnt MIDI knobs | `~/.config/susynth/` (macOS: `~/Library/Application Support/susynth/`) | `SUSYNTH_CONFIG` |
 | Glicol's engine, compiled | `~/.cache/susynth/` (macOS: `~/Library/Caches/susynth/`) | `SUSYNTH_CACHE` |
+| Copies of work that was not saved, offered at the next start | `~/.local/state/susynth/recovery/` | `SUSYNTH_DATA`: in its `recovery` folder, where that is set |
 | A song's state: its mix, plug-in sounds, settings, view and undo history | beside the set: `song.glicol` has `song.state` | |
 
 The settings are in `config.json`, which can be edited by hand. Where it has a mistake, susynth

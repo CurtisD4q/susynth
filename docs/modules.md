@@ -45,7 +45,7 @@ A module has one `kind`, which is `language`, `effects` or `both`:
 
 - a **language** must have a `reader`, and must say the endings of its files (`extensions`);
 - **effects** must have at least one helper program, and may not have `extensions`;
-- **both** is a language and effects in one helper program. It must have at least one helper and
+- **both** is what a language with a voice of its own is, with or without effects: a language and effects in one helper program. It must have at least one helper and
   must say its `extensions`, and it has no `reader`: susynth runs nothing of such a language inside
   itself. It is of form 2 (`"susynth": 2`), and susynth 2.0.3 and earlier refuse it as written
   for a later susynth. A module of the other kinds goes on saying `1`, so that they take it.

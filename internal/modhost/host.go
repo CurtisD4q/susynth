@@ -484,12 +484,22 @@ func written(q modwire.Question) ([]byte, error) {
 	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), err
 }
 
+// EffectsHere are the names of the effects there are, of the modules that are added
+// (nil: songmodel.EffectNames are all known).
+var EffectsHere func() []string
+
 // ask asks one question. A reader that cannot be asked, or that answers
 // what is not an answer, is closed: what state it is in is not known.
 func (r *Reader) ask(q modwire.Question) (modwire.Answer, error) {
 	var a modwire.Answer
 	if songmodel.EffectNames != nil { // the reader reads with the effects the program has
 		q.Effects = songmodel.EffectNames()
+		// those are the ones too that a module would bring that is not added, for a set that
+		// names one in a comment to be told so. What a language of notes itself can name are
+		// those there are
+		if EffectsHere != nil && r.desc.Kind == lang.Notes && q.Ask != modwire.AskFXNames && q.Ask != modwire.AskTakesFX {
+			q.Effects = EffectsHere()
+		}
 		if q.Effects == nil {
 			q.Effects = []string{}
 		}
