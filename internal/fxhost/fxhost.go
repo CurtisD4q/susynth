@@ -349,6 +349,15 @@ func (host *Host) Close() {
 	})
 }
 
+// number is one for a new effect, from 1 and below 1<<32.
+func (host *Host) number() uint32 {
+	for {
+		if n := host.next.Add(1); n != 0 {
+			return n
+		}
+	}
+}
+
 // Names are the effects the helper has, sorted.
 func (host *Host) Names() []string {
 	out := make([]string, len(host.names))
@@ -391,7 +400,7 @@ func (host *Host) New(name string, sr float64, o map[string]float64) fx.Unit {
 	if !slices.Contains(host.Names(), name) {
 		return nil
 	}
-	u := &unit{host: host, id: host.next.Add(1), name: name, sr: sr, opts: map[string]float64{}}
+	u := &unit{host: host, id: host.number(), name: name, sr: sr, opts: map[string]float64{}}
 	for k, v := range o {
 		u.opts[k] = v
 	}
@@ -542,15 +551,8 @@ func (u *unit) SetKey(key []float32) {
 	u.mu.Unlock()
 }
 
-// KillDelay is how long the effect lives on after its sound is gone.
-func (u *unit) KillDelay() float64 {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	if u.freed {
-		return 0
-	}
-	return u.mem.KillDelay()
-}
+// KillDelay is 0: a helper does not say how long an effect sounds on.
+func (u *unit) KillDelay() float64 { return 0 }
 
 // Process writes the helper's sound for in to out. Where the helper does
 // not answer, out is in: the sound goes by unchanged.

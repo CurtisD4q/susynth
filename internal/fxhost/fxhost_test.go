@@ -91,9 +91,6 @@ func TestAnEffectOfAHelper(t *testing.T) {
 		t.Fatal("not made")
 	}
 	defer Free(u)
-	if u.KillDelay() != 2.5 {
-		t.Errorf("it lives on %v s", u.KillDelay())
-	}
 	in := []float32{0.8, -0.4, 0.2, 0}
 	out := make([]float32, 4)
 	u.Process(out, in)
@@ -102,8 +99,8 @@ func TestAnEffectOfAHelper(t *testing.T) {
 	}
 	u.Set(map[string]float64{"gain": 2})
 	u.Process(out, in)
-	if out[0] != 1.6 || u.KillDelay() != 20 {
-		t.Errorf("after set: %v, lives on %v", out, u.KillDelay())
+	if out[0] != 1.6 {
+		t.Errorf("after set: %v", out)
 	}
 	// more sound than one block holds is handed over in pieces
 	long := make([]float32, 2*(2*fxhelp.MaxFrames+100))

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -291,7 +292,55 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 	if wrong > 0 {
 		return 1
 	}
+	if np, err := modhost.Notes(r); err == nil {
+		if why := afresh(np, code, d.MinTempo, d.MaxTempo); why != "" {
+			fmt.Fprintf(out, "  warning: run afresh (\"afresh\": true) it does not begin as it did at first: %s\n", why)
+		}
+	}
 	return 0
+}
+
+// afresh plays two seconds of a set, and then has it begin afresh, and says what is not
+// as it was the first time ("": nothing). susynth asks for that nowhere yet, so that a maker of a
+// language would not find out.
+func afresh(np lang.NotePlayer, code string, least, most float64) string {
+	const seconds = 2.0
+	notes := func(at float64) (got []lang.Event, err error) {
+		if _, err := np.Run(lang.Run{Code: code, At: at, Afresh: at > 0, Tempo: max(least, min(most, 120))}); err != nil {
+			return nil, err
+		}
+		for n, upTo := 0, at; upTo < at+seconds && n < 1000; n++ {
+			g, err := np.Until(at+seconds, 1000)
+			if err != nil {
+				return nil, err
+			}
+			for _, e := range g.Events {
+				if e.Kind == lang.EventNote {
+					got = append(got, e)
+				}
+			}
+			upTo = g.UpTo
+		}
+		return got, nil
+	}
+	first, err := notes(0)
+	if err != nil {
+		return err.Error()
+	}
+	again, err := notes(seconds)
+	if err != nil {
+		return err.Error()
+	}
+	if len(first) != len(again) {
+		return fmt.Sprintf("%d notes in %g seconds, and %d at first", len(again), seconds, len(first))
+	}
+	for i, a := range first {
+		b := again[i]
+		if math.Abs(b.At-seconds-a.At) > 1e-6 || a.Part != b.Part || a.Voice != b.Voice || a.Drum != b.Drum || a.Pitch != b.Pitch {
+			return fmt.Sprintf("note %d is %s%s %g at %.3f s, and was %s%s %g at %.3f s", i+1, b.Voice, b.Drum, b.Pitch, b.At-seconds, a.Voice, a.Drum, a.Pitch, a.At)
+		}
+	}
+	return ""
 }
 
 func listModules(dir string, out io.Writer) int {

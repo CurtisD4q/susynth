@@ -469,3 +469,18 @@ func TestALongNoteThatBeganInAGap(t *testing.T) {
 		t.Errorf("%d are late", late)
 	}
 }
+
+// The numbers of players and samples are below 1<<32, and none is used twice: a helper that
+// has had them all is ended, and another counts from 1.
+func TestTheNumbersEnd(t *testing.T) {
+	l, _ := talk(t, &steps{})
+	l.mu.Lock()
+	l.last = math.MaxUint32 - 1
+	l.mu.Unlock()
+	if p := open(t, l); p.id != "4294967295" {
+		t.Errorf("the last is %s", p.id)
+	}
+	if _, err := l.Open(rate); !errors.Is(err, ErrGone) || l.Err() == nil {
+		t.Errorf("one more: %v, and the helper is ended for %v", err, l.Err())
+	}
+}

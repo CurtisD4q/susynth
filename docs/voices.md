@@ -107,7 +107,7 @@ With `"own":true` beside them it sounds samples of the person's own too (below).
 | `up_to` | every note before this time has now been given. There may be no notes with it |
 | `slot` | where in the memory the note's part sounds, 0 to 63. Several notes share one |
 | `at` | when it starts, in seconds from where the clock is 0. It never waits to be told so: the notes come about a quarter of a second before |
-| `voice`, `drum`, `pitch`, `level`, `length`, `options` | as the language gave them (`lang.Event`). A note without `drum` always has a `pitch`, and **0 is one**, the lowest key. [What 0 means](modules.md#what-0-means) in other fields is on that page. Any other that is missing was not said, and the voice then has its own; `level` is above 0 and up to 1, `pitch` a MIDI note that need not be whole, `length` in seconds |
+| `voice`, `drum`, `pitch`, `level`, `length`, `options` | as the language gave them (`lang.Event`). A note without `drum` always has a `pitch`, and **0 is one**, the lowest key. [What 0 means](lines.md#what-0-means) in other fields is on that page. Any other that is missing was not said, and the voice then has its own; `level` is above 0 and up to 1, `pitch` a MIDI note that need not be whole, `length` in seconds |
 | `own` | with true, `drum` is a sample that was handed over, whatever the helper has by that name |
 | `part`, `line`, `from`, `to` | which part, and where in the set. For `wrong` |
 | `id`, `into` | the note's number, if it may be changed, and that of the effect it plays into: below |
@@ -260,14 +260,13 @@ again every tenth of a millisecond (`kit/beside`, `Sleep` and `Wake`).
 - **Add** the notes of a slot together. Do not limit or clip the sum.
 - **What is not sound** (NaN, an infinity) must not be written. susynth reads such a value, and any
   past 65,536, as silence. `voicehelp.Serve` ends a voice that gives one, and says so.
+- **A note is late** when its frame was made more than 0.05 s ago, or has been read past. One that is less late starts at once, from its beginning, and is not counted. **You may leave out every late
+  note, and count it in `late`. You may instead begin one part-way that has half a second or more to come; it is then not counted.** `voicehelp.Serve` begins those of which as much is to come as has passed: a pad,
+  or a long loop, for voices that have a method `Skip` (`Skipper`).
 - **A helper that is late.** Where `read` has gone past what is made, what is past is not made: go on from *RATE* / 10
-  after `read`, with silence before it, leave out the notes whose moment has gone, and count them in `late`. A helper that
-  worked through the past first would stay late for as long as that takes. One of which there is still
-  half a second to come, and as much as has passed, is better begun part-way than missed: a pad, or a long
-  loop. Write `until` for each slot that goes on, or whose note has yet to start, before `made`: else its part seems to be
-  over, and the slot may be given to another. `voicehelp.Serve` does all this, for voices that have a method `Skip` (`Skipper`).
-- **A note that is late.** One whose frame is made already starts at once, at the next frame to be
-  made, if it is no more than 0.05 s late. A later one is left out, and counted in `late`.
+  after `read`, with silence before it. A helper that
+  worked through the past first would stay late for as long as that takes. Write `until` for each slot that goes on, or whose note has yet to start, before `made`: else its part seems to be
+  over, and the slot may be given to another. `voicehelp.Serve` does this.
 - **Quick to start.** What takes long, such as reading a sample's file, is done as the note comes, on
   another thread (`voicehelp.Preparer`), and not as it starts. A note comes about 0.15 s before it is
   made, when a set plays.

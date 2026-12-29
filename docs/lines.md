@@ -25,7 +25,50 @@ those of a module's voices, which are in [voices.md](voices.md).
   a character is a Unicode code point: not a byte, and not a UTF-16 unit. `to` 0 is the whole line. In `é = play 60` the word `play` is from 4 to 8.
 - **Times are seconds from the start of the set**, never beats.
 - **A part is named letter for letter as `read` named it**, in every event and every question. If your sets write `:lead` or `lead:`, choose one form (`lead` in the examples here) and use it in both.
-- An *ID* in a line is a number from 1. It goes up, and none is used again as long as the helper runs. After it was started again they may begin anew.
+- An *ID* in a line is a number from 1, below 2^32. It goes up, and none is used again as long as the helper runs. After it was started again they may begin anew.
+- **What you may not count on**: how susynth's own tone sounds, how long it waits for something, how often it starts a thing again, and what else is in a helper's environment may change without a new interface. Promised, as the least
+  there will be, are two seconds for an answer of a set that plays and for a block of an effect, and ten seconds for one that reads for the editor.
+- **susynth writes lines of comment into a set**, each a line of its own that begins with the `comment_mark`, and may put one between any two lines of it: a song's sections, its mix, its takes. The set is to
+  play as before with them in it.
+
+### What 0 means
+
+JSON leaves a number out where it is 0, so a field that is not there and one that is 0 are the same. For some that is a value like any
+other, and for some it is "not said". This is each number that crosses:
+
+| Of | Field | 0, or not there |
+| --- | --- | --- |
+| a description | `min_tempo`, `max_tempo` | not allowed: susynth refuses the language |
+| a reading | `tempo` | the set names none |
+| a part | `first`, `last` | not allowed: a line is counted from 1 |
+| a comment | `line` | not allowed |
+| a mistake | `line` | it is of the whole set |
+| a mistake, an event | `from`, `to` | `from` is a place, counted from 0. `to` 0: the whole line |
+| an event | `at` | a time: the start of the set |
+| an event | `line` | nobody knows where in the set |
+| an event | `pitch` | **a value: the MIDI note 0.** A note that a voice plays always has its pitch, and there is no "not said". That of a note with a `drum` is not read |
+| an event | `level` | not said: the note is as loud as the voice has it. A note that is to be silent is left out, or is given a level just above 0 |
+| an event | `length` | not said: the voice's own length, and a sample to its end |
+| an event | `id` | the note is never changed. Not allowed of an effect, its end and a change |
+| an event | `into` | into no effect |
+| an event | `tempo` | not allowed of a tempo; no other kind has it |
+| an event | `beats` | not said: the bar goes on as it was |
+| an option | `value` | a value. What is not said is an option that is not there |
+| what is given | `up_to` | a time: nothing has been given yet |
+| code to run | `at` | a time |
+| code to run | `tempo` | the program says none |
+| code to run | `lengths` | each is of a sample whose file does not say how long it is |
+| a question | `at`, `to` | a time |
+| a question | `most` | as many events as you like to give at once |
+| what came in | `at` | a time |
+| what came in | `channel` | it has none: it is a cue |
+| what came in | `number` | a value: the MIDI note 0, or the controller 0. A cue has none |
+| what came in | `level` | a value: a key was let go, or a knob is at its lowest |
+| a value | `number` | the number 0, where its `type` says that it is a number |
+| a question, an answer | `interface` | from before it was said: read it as 1 |
+| an answer | `wire` | not allowed: susynth refuses the language |
+| a note of the voices | `slot` | a value: the first |
+| an effect's name | `mix` | a value: nothing of the effect is heard |
 
 ### What a helper is
 
@@ -122,7 +165,7 @@ Asked at every key: be quick, never fail, and give the same answer for the same 
 - `parts`: each voice of the set, its first and last line, and whether it is `heard` (it then has a track).
 - `comments`: those with a line to themselves, `text` without the mark. **susynth keeps a song's sections, mix and takes in them**: leave none out.
 - `tempo`: that the set says; 0 for none. `samples`: those it names, each once. `input`: it plays the audio input.
-- `mistakes`: `line`, `from`, `to`, `text`, and `warning` for one that the set still plays with. `absent`, beside `warning`: the sound is the
+- `mistakes`: `line`, `from`, `to`, `text`, and `warning` for one that the set still plays with: `susynth check` fails it all the same, and it is rendered. `absent`, beside `warning`: the sound is the
   language's own, and is not in this module; the set is then no worse for it.
 
 ### `mistakes`, `hints`, `aimless`
@@ -178,9 +221,10 @@ For a language that has `play` in `can`. susynth keeps the time; the language ha
 **`run`**: play `code` from `at` on.
 
 - The answer has the set's `mistakes`. With one that is no `warning` the code is **not taken**, and what plays goes on.
-- `afresh` true: forget all that played; each part starts at `at`, and `id`s may begin from 1 again. Else the code *changes* what plays: a part that is in both goes on, as your
+- `afresh` true (susynth 2.1.0 does not send it; a later one may, and `modules check NAME SET` tries it once): forget all that played; each part starts at `at`, and `id`s may begin from 1 again. Else the code *changes* what plays: a part that is in both goes on, as your
   language has it.
-- `tempo` is susynth's, for a set that says none. `samples` and `voices` are the names that can be sounded: a set that names another gets a `warning`.
+- `tempo` is susynth's, for a set that says none. `samples` and `voices` are the names that can be sounded: a set that names another gets a `warning`. **Where
+  `voices` is not there, say nothing of a voice**: what plays the notes has none by name, and a warning fails `susynth check`. The same goes for `samples`.
   `lengths` are the seconds that the first of `samples`, the person's own, last (0: not known).
 
 **`until`**: give what plays before `to`, and was not given yet.
@@ -361,13 +405,12 @@ does nothing gives what it got. Several parts on a bus may add up to more than 1
 | 65,536 | 32,768 | the sound out, the same way | the helper |
 | 98,304 | 4 | `done`, 32 bits: the block that is finished | the helper |
 | 98,308 | 4 | `status`, 32 bits: 0 it went well; 1 there is no such effect, or it could not be done | the helper |
-| 98,312 | 8 | a 64-bit float: for how many seconds the effect sounds on after its input is silent. susynth goes by it nowhere yet; write it all the same | the helper |
-| 98,320 | 48 | nothing yet. They stay 0, and are not to be used | nobody |
+| 98,312 | 56 | nothing yet. They stay 0, and are not to be used | nobody |
 
 For each block:
 
 1. susynth writes the sound in, and the sidechain if there is one, and then the line `tick`.
-2. The helper reads *FRAMES* frames, writes as many out, and the seconds if they changed.
+2. The helper reads *FRAMES* frames, and writes as many out.
 3. It writes `status`, then `done` with the number of the block, both as atomic values in this order, and **wakes whoever sleeps on `done`**: on Linux with a futex, shared and not
    private. Elsewhere there is nothing to wake, and susynth looks again and again.
 
