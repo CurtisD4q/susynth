@@ -246,7 +246,7 @@ Asked of one that has `takes-fx` in `can`: which effects a set can name, and wha
 For a language that has `play` in `can`. susynth keeps the time; the language has no clock, and is told how far to work.
 
 ```json
-{"ask":"run","code":"tempo 120\nlead:\n  play 60 for 0.5 level 0.8\n  rest 1\n","play":{"run":{"at":0,"tempo":100,"samples":["bd"],"voices":["bell"]}}}
+{"ask":"run","code":"tempo 120\nlead:\n  play 60 for 0.5 level 0.8\n  rest 1\n","play":{"run":{"at":0,"tempo":120,"samples":["bd"],"voices":["bell"]}}}
 ```
 ```json
 {}
@@ -352,7 +352,7 @@ Each has `at` and `kind`, and may have `part`, and `line`, `from` and `to`: wher
 **Whether a note is in an effect goes by the events' order, which is that of their times**, and not by when they arrive: a note that comes after the `effect-end` is played without the effect, though it still rings, and one that comes
 before it is in it to its own end. An effect opened after that end, `into` it, lies in none. Give no note `into` an effect that has ended: `langtest.CheckNotes` refuses it.
 
-**susynth 2.1.0 takes a `tempo` event and does nothing with it or its `beats` yet**: bars are counted by the set's own `bpm` and `time` lines. Give them all the same: a later one may count by them.
+**susynth 2.1.0 takes a `tempo` event and does nothing with it or its `beats` yet**: bars are counted by the tempo that `run` had, and the set's `time` line. Give them all the same: a later one may count by them.
 
 **How a note is changed as it sounds.** A `change` has the note's `id` and `options`, and these are names that your language and what plays its notes agree on: susynth has none of its own, for the pitch and the level neither. The kit's
 example says `level` and `level_slide`; Sonic Pi says `note`, `amp`, `note_slide`. `pitch` and `level` of the event itself are not looked at in a `change`.
