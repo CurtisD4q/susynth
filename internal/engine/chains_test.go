@@ -654,7 +654,7 @@ type twoSend struct {
 
 func (f *twoSend) Sent() []ChainSent { sent := f.sent; f.sent = nil; return sent }
 
-// The end of a note goes out for a note that did: a chain that is muted ends what it had begun, and not what it was
+// The end of a note goes out for a note that did: a chain that is muted ends what it holds, at once and once, and not what it was
 // kept from beginning, now or when it is heard again, as another chain may hold that key.
 func TestTheEndOfANoteThatWasNotSent(t *testing.T) {
 	e := New()
@@ -678,8 +678,9 @@ func TestTheEndOfANoteThatWasNotSent(t *testing.T) {
 		want string
 	}{
 		{false, []ChainSent{on("a", 60), on("b", 62)}, "a144 60 b144 62"},
-		{true, []ChainSent{on("a", 62), off("a", 60)}, "a128 60"}, // what it had begun ends
-		{true, []ChainSent{off("a", 62), off("a", 70)}, ""},       // and b's 62 is not cut
+		{true, nil, "a128 60"},                              // what it holds ends as it is muted
+		{true, []ChainSent{on("a", 62), off("a", 60)}, ""},  // and not again
+		{true, []ChainSent{off("a", 62), off("a", 70)}, ""}, // and b's 62 is not cut
 		{true, []ChainSent{on("a", 64)}, ""},
 		{false, []ChainSent{off("a", 64), off("b", 62)}, "b128 62"},
 		{false, []ChainSent{off("a", 71)}, "a128 71"}, // the end of a note that another loop began, as a set may have it

@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -14,6 +15,9 @@ var endSignals = []os.Signal{syscall.SIGTERM, syscall.SIGHUP}
 
 // endsWithin is how long the program may take to end after one.
 const endsWithin = 1500 * time.Millisecond
+
+// askedFor is how long the screen's thread has to begin on it.
+const askedFor = 300 * time.Millisecond
 
 // takeSignals has susynth end as ^Q ends it when it is told to: the notes that are held on a MIDI output are let go, a recording
 // is finished and the settings are kept. Nothing is asked: what is not saved is offered at the next start,
@@ -40,16 +44,30 @@ func (a *App) endOn(ch <-chan os.Signal, exit func(code int)) {
 		code = 128 + int(n) // as a shell has it
 	}
 	a.seq.Stop(false) // first: nothing sounds, and no note is left held, whatever else takes its time
-	done := make(chan struct{})
+	done, late := make(chan struct{}), time.NewTimer(endsWithin)
+	defer late.Stop()
+	var taken atomic.Bool
 	select {
-	case a.uiDo <- func() { a.shutdown(); close(done) }: // on the screen's thread, whose things these are
+	case a.uiDo <- func() { // on the screen's thread, whose things these are
+		if taken.CompareAndSwap(false, true) {
+			a.shutdown()
+			close(done)
+		}
+	}:
 	default:
 	}
-	late := time.NewTimer(endsWithin)
-	defer late.Stop()
+	// A question that waits for its answer holds that thread ("Quit without saving?"), as may
+	// something that is stuck. What must not be missed is then done from here.
 	select {
 	case <-done:
-	case <-late.C:
+	case <-time.After(askedFor):
+		if taken.CompareAndSwap(false, true) {
+			go func() { a.endFirst(); close(done) }()
+		}
+		select {
+		case <-done:
+		case <-late.C:
+		}
 	}
 	exit(code)
 }
