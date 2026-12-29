@@ -339,4 +339,10 @@ func TestASetWhoseLanguageIsNotHere(t *testing.T) {
 	if a.ed.Text() == was || !strings.Contains(a.status, "no language here has .txt sets: it is read as Glicol") {
 		t.Errorf("it says %q, with %q in the editor", a.status, a.ed.Text())
 	}
+	// and as it is named at the start
+	b := layoutApp(t, "default", pagePlay)
+	b.loadInitial(Options{File: text}, false)
+	if !strings.Contains(b.status, "is open (no language here has .txt sets: it is read as Glicol)") || b.ed.Text() == was {
+		t.Errorf("at the start it says %q", b.status)
+	}
 }
