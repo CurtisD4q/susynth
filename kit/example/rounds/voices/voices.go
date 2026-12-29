@@ -93,7 +93,7 @@ func (p *player) Start(ev lang.Event) (voicehelp.Voice, error) {
 	// what the code says of a note beyond that: here, where it is between the
 	// sides
 	for _, o := range ev.Options {
-		if o.Name == "pan" {
+		if _, ok := o.Number(); ok && o.Name == "pan" {
 			t.pan = max(-1, min(1, o.Value))
 		}
 	}
@@ -111,7 +111,7 @@ func (p *player) Effect(ev lang.Event, after int64) (voicehelp.Effect, error) {
 	case "echo":
 		e := &echo{time: 0.25, rate: p.rate}
 		for _, o := range ev.Options {
-			if o.Name == "time" {
+			if _, ok := o.Number(); ok && o.Name == "time" {
 				e.time = max(0.01, min(2, o.Value))
 			}
 		}
@@ -131,6 +131,9 @@ func (t *tremble) Rings() float64 { return 0 }
 
 func (t *tremble) Change(options []lang.Option) {
 	for _, o := range options {
+		if _, ok := o.Number(); !ok {
+			continue // a text, or a kind that is not known here
+		}
 		switch o.Name {
 		case "depth":
 			t.depth = max(0, min(1, o.Value))
@@ -197,6 +200,9 @@ type tone struct {
 func (t *tone) Change(options []lang.Option) {
 	to, slide := t.level, 0.0
 	for _, o := range options {
+		if _, ok := o.Number(); !ok {
+			continue // a text, or a kind that is not known here
+		}
 		switch o.Name {
 		case "level":
 			to = max(0, min(1, o.Value))

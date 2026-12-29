@@ -39,7 +39,11 @@ func OpenBeside(m modules.Module, from Copies, o Options) (*Reader, error) {
 		return nil, fmt.Errorf("the %s module's language is not loaded: %w", m.Name, err)
 	}
 	var err error
+	began := time.Now()
 	if r.guest, err = boot(); err != nil {
+		if time.Since(began) >= o.Start {
+			err = fmt.Errorf("it was not ready in %v: %w", o.Start, ErrSlow)
+		}
 		return fail(err)
 	}
 	if err := r.introduced(m.Manifest, true); err != nil {

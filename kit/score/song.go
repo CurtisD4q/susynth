@@ -52,17 +52,18 @@ func BarBeats(num, den int) float64 { return float64(num) * 4 / float64(den) }
 // Its lines from section on are those a set has as comments, and mean what
 // they mean there; # begins a comment.
 type Doc struct {
-	BPM      float64
-	Num, Den int
-	Parts    []DocPart
-	Lines    []string
+	BPM   float64   `json:"bpm"`
+	Num   int       `json:"num"`
+	Den   int       `json:"den"`
+	Parts []DocPart `json:"parts"`
+	Lines []string  `json:"lines"`
 }
 
 // DocPart is a part a Doc names.
 type DocPart struct {
-	Name    string
-	Program int // from 0; -1: not said
-	Drum    int // the General MIDI note of the drum it is; 0: none
+	Name    string `json:"name"`
+	Program int    `json:"program"` // from 0; -1: not said
+	Drum    int    `json:"drum"`    // the General MIDI note of the drum it is; 0: none
 }
 
 // Ext ends the name of a file with a Doc in it.

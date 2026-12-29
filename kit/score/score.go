@@ -60,26 +60,27 @@ func Comments(lines []string, mark string) []Line {
 
 // Note is one note of a part.
 type Note struct {
-	At    float64 // in beats from the part's start
-	Len   float64 // beats it is held; 0: as its instrument has it
-	Pitch int     // a MIDI note; 0 with a Ref
+	At    float64 `json:"at"`    // in beats from the part's start
+	Len   float64 `json:"len"`   // beats it is held; 0: as its instrument has it
+	Pitch int     `json:"pitch"` // a MIDI note; 0 with a Ref
 	// Ref is what the language picks the pitch with as it plays, where
 	// the note is not written as a number (Glicol's ~a). It is carried,
 	// and cannot be moved.
-	Ref string
+	Ref string `json:"ref"`
 	// Hit is which of the part's notes in turn this is, from 0: the notes
 	// of a chord are one hit. Voice is which note of the chord.
-	Hit, Voice int
-	Level      float64 // how hard it is played, above 0 and up to 1; 0: it is not said
-	Word       string  // what it sings, for an instrument that has words
-	From       int     // the pitch it slides from; 0: it does not
-	Glide      float64 // beats the slide takes
+	Hit   int     `json:"hit"`
+	Voice int     `json:"voice"`
+	Level float64 `json:"level"` // how hard it is played, above 0 and up to 1; 0: it is not said
+	Word  string  `json:"word"`  // what it sings, for an instrument that has words
+	From  int     `json:"from"`  // the pitch it slides from; 0: it does not
+	Glide float64 `json:"glide"` // beats the slide takes
 }
 
 // Part is notes that go round every so many beats.
 type Part struct {
-	Beats float64
-	Notes []Note
+	Beats float64 `json:"beats"`
+	Notes []Note  `json:"notes"`
 }
 
 // BeatsPerBar is a bar's beats in 4/4, and MaxBars the longest a part goes before
