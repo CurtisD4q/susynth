@@ -116,6 +116,10 @@ func composeCmd(args []string) int {
 	}
 	code, without := withoutEffects(code)
 	if without != "" {
+		if *part == "" {
+			// balance -w is not enough: a part whose name says no job stays as it is
+			without += ". Its levels are set without them: with the module added, make the set again with susynth compose -over"
+		}
 		rep.Problems = append(rep.Problems, plan.Problem{Kind: "note", What: without})
 		if !*asJSON {
 			sayProblems(in, rep.Problems[len(rep.Problems)-1:])
