@@ -66,6 +66,8 @@ What else differs from Sonic Pi is on [the language's page](https://github.com/C
 - **A song's first beat** was cut off now and then when it was started from silence.
 - **A set saved on Windows**, or with characters nobody can see from a web page, is read by every command as the editor reads it.
 - **A MIDI file or a score of so many seconds** no longer has a note in it that begins just as the time ends.
+- **A slow disk no longer makes a gap in the sound while you record.** The recording is written beside the sound, and one that cannot keep up says where it is silent.
+- **On a computer with a single processor** the sound could stop for a second now and then.
 - **A terminal that is closed** ends held MIDI notes and keeps a recording whole.
 - **An effects helper that hangs** is started again.
 

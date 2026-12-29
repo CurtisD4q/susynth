@@ -4,6 +4,8 @@
 package rt
 
 import (
+	"errors"
+	"runtime"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -18,13 +20,29 @@ const (
 	Helper = 9
 )
 
+// processors is how many this program may run on, by the system's word as it began
+// (a variable so that a test can say).
+var processors = runtime.NumCPU()
+
+// errOneProcessor is why a computer with one processor, or a susynth tied to one, gets no
+// real-time priority. Go's own runtime has a thread wait, busy, for another in places (as a
+// thread comes back from the kernel while garbage is collected). Ahead of all the rest on the only
+// processor, it waits for one that never gets a turn, until the system takes the processor from it
+// after 0.95 s: a second without sound.
+var errOneProcessor = errors.New("there is one processor, which the rest of susynth needs too")
+
 // Realtime asks the system to run the calling thread (which must be locked
 // to its goroutine) ahead of ordinary programs at priority, so the screen,
 // Glicol or another program cannot hold the sound up. restore puts the
 // thread back.
 // The system refuses unless susynth is allowed real-time priority (see
 // the README: "Real-time priority").
+//
+// It is not asked for on one processor (processors): see errOneProcessor.
 func Realtime(priority int) (restore func(), err error) {
+	if processors < 2 {
+		return func() {}, errOneProcessor
+	}
 	a := &unix.SchedAttr{Size: unix.SizeofSchedAttr, Policy: unix.SCHED_FIFO,
 		Flags: unix.SCHED_FLAG_RESET_ON_FORK, Priority: uint32(priority)}
 	if err := unix.SchedSetAttr(0, a, 0); err != nil {
