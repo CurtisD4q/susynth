@@ -220,7 +220,7 @@ func main() {
 	}
 	args := os.Args[1:]
 	tidyModules(stderr) // before anything looks for a module
-	if why := chosen.Why(); why != nil && needsLanguage(args) && !anothers(args) {
+	if why := chosen.Why(); why != nil && needsLanguage(args) && !anothers(args) && !(opensEditor(args) && chosen.Else() != nil) {
 		fmt.Fprint(stderr, noLanguage(why))
 		os.Exit(1)
 	}

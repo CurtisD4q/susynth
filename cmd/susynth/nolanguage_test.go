@@ -46,6 +46,23 @@ func TestASusynthWithNoLanguage(t *testing.T) {
 		}
 	}
 
+	// with another language than Glicol the editor opens, for a set of either's:
+	// here it gets as far as to find that there is no terminal
+	if said, code := run("modules", "add", knocktest.Both(t)); code != 0 {
+		t.Fatalf("adding another language: %d\n%s", code, said)
+	}
+	for _, args := range [][]string{{}, {"song.rounds"}, {first}} {
+		if said, code := run(args...); code != 1 || !strings.Contains(said, "susynth needs an interactive terminal") {
+			t.Errorf("susynth %s: %d\n%s", strings.Join(args, " "), code, said)
+		}
+	}
+	if said, code := run("start"); code != 1 || !strings.Contains(said, "susynth plays sets in rounds. For a .glicol set, and for this command, it needs the glicol module too") {
+		t.Errorf("a command that writes a set: %d\n%s", code, said)
+	}
+	if said, code := run("modules", "remove", "rounds"); code != 0 {
+		t.Fatalf("removing it: %d\n%s", code, said)
+	}
+
 	src, err := modtest.Glicol.Source()
 	if err != nil {
 		t.Fatal(err)
