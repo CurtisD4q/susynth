@@ -8,7 +8,7 @@ interface, and not the makers.** Where they have to guess, or ask, the page is w
 | What | **ORCA**, a language of notes | **a small one**: a language of the maker's own, one voice, one effect |
 | Why | its sets are grids of single letters, and it thinks in frames: unlike the two languages there are | all three helpers, and both pieces of shared memory, by hand |
 | Written in | any language but Go | any language but Go and Python |
-| Given | `docs/modules.md`, `docs/lines.md`, `docs/voices.md` | `docs/lines.md` and `docs/voices.md` |
+| Given | `docs/modules.md`, `docs/lines.md`, `docs/voices.md` | the same |
 
 Not in Go, so that the pages are tried and not the kit; and not in Python for B, as a small module in Python was written by who wrote the page.
 
@@ -20,8 +20,9 @@ below, answers what they ask, and writes both down. The makers are not told what
 ## What both are given
 
 1. The program: the release candidate of susynth 2.1.0 as a person gets it, for Linux, and the README's part on how a person plays and mixes a set.
-2. The pages in the table, as files. B is given a `module.json` too, as `lines.md` does not teach that.
-3. The web, for ORCA itself and for the language they write in.
+2. The pages in the table, as files.
+3. The points 1 to 12 below that are theirs, as they stand, without the table of kinds of finding: they are to know what will be run.
+4. The web, for ORCA itself and for the language they write in.
 
 **Not given**: susynth's repository, its tests or its kit, `docs/design`, the source of any other module, or a word on how it could be done. The pages name files of susynth's source in places: opening one is
 allowed, and is a finding.
@@ -51,7 +52,7 @@ their own code from what the language is documented to do, and copy no code and 
 > Write a module for susynth that is a language, its voice and an effect. The language is yours, as small as you like: a set has two parts at least, notes with a pitch, a level and a length, one option of a note that the voice goes by, and one that changes it as
 > it sounds. The effect has an option that is a time, which a set gives in beats. Take any language but Go and Python. Use nothing of susynth's kit.
 
-The maker writes three sets: one with the two parts, one with the change, one with the effect on a bus.
+The maker writes three sets: one with the two parts, one with the change, one with the effect on a bus. **Their README says how loud the voice is at level 1**, as a peak in dB of full scale with every fader as it begins, **and by what rule a lower level is quieter**.
 
 ## What counts as passed
 
@@ -63,7 +64,7 @@ The keeper runs each of these, on a computer that has not had the module, and wr
 2. `susynth check` says ok for each, and names the line of a mistake put in on purpose.
 3. `susynth render` writes each, with sound in it, and **the same file twice**.
 4. In the editor, over a minute: a set plays; something in it is changed and that is heard with the rest going on; it is stopped and played again.
-5. With a section, a level in the mix and an effect of another module asked for in susynth's own way, the set still plays its notes, and is read again after it was saved and opened.
+5. With a section, a level in the mix and an effect of the Sonic Pi module asked for in susynth's own way (the keeper has that module on their computer; the makers are not given its source), the set still plays its notes, and is read again after it was saved and opened.
 6. A set that is none of its language, an empty one, and one of 1 MB give a mistake or silence, and susynth goes on.
 7. With the module taken away, the set is not lost, and susynth says what is missing.
 
@@ -74,9 +75,9 @@ The keeper runs each of these, on a computer that has not had the module, and wr
 
 **For B**
 
-10. A note's pitch, level and length are what the set says: measured in the file, the pitch to a hundredth of a semitone, the level to 0.5 dB, the start and the length to 5 ms.
+10. A note's pitch, level and length are what the set says: measured in the file, the pitch to a hundredth of a semitone, the level to 0.5 dB of what the README says of it, the start and the length to 5 ms.
 11. The change is heard at its moment, and the effect's time is right at 60 and at 120 beats a minute, to 5 ms.
-12. Killed as it plays (`kill -9`, each of its processes in turn), it is started again and heard again, and susynth does not stop.
+12. Killed as it plays (`kill -9`, each of its processes in turn, **with a minute between**, as susynth lets one be that stops again and again), it is started again and heard again, and susynth does not stop.
 
 **The pages were enough.** The trial is passed if no finding is of the first kind.
 
