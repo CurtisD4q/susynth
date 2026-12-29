@@ -30,6 +30,8 @@ those of a module's voices, which are in [voices.md](voices.md).
 - An *ID* in a line is a number from 1, below 2^32. It goes up, and none is used again as long as the helper runs. After it was started again they may begin anew.
 - **What you may not count on**: how susynth's own tone sounds, how long it waits for something, how often it starts a thing again, and what else is in a helper's environment may change without a new interface. Promised, as the least
   there will be, are two seconds for an answer of a set that plays and for a block of an effect, and ten seconds for one that reads for the editor.
+- **A part that a person is to mix has a name of small letters, digits and `_`, and begins with a letter.** `# lead level 0.5` is read of such a name, and of no other. `all` is taken (every part), and so are `bus`, `title`, `artist` and `album`,
+  as lines that begin with them say something else; a part and a bus cannot have one name. For the other words of susynth's lines (`master`, `song`, `bpm`) you need not care. How many parts a set has is not bounded where susynth sounds them; with voices of your own it is 64.
 - **susynth writes lines of comment into a set**, each a line of its own that begins with the `comment_mark`, and may put one between any two lines of it: a song's sections, its mix, its takes. The set is to
   play as before with them in it.
 
@@ -59,6 +61,7 @@ other, and for some it is "not said". This is each number that crosses:
 | an option | `value` | a value. What is not said is an option that is not there |
 | what is given | `up_to` | a time: nothing has been given yet |
 | code to run | `at` | a time |
+| code to run | `beat` | a beat: the set's start. It is always written |
 | code to run | `tempo` | the program says none |
 | code to run | `lengths` | each is of a sample whose file does not say how long it is |
 | a question | `at`, `to` | a time |
@@ -108,7 +111,8 @@ added to an interface later has a *word*: susynth says those it knows as `"knows
 | **A language with a voice of its own**, or with effects | `both`, with `"voices": true` for a voice | a helper, and no `reader` | the row above, then [voices.md](voices.md), then [effects](#effects-the-lines-and-the-memory). With no effects the helper still answers `names` with `[]` |
 | Effects alone | `effects` | a helper | [effects](#effects-the-lines-and-the-memory) |
 
-Make `describe` and `read` first: `susynth modules check NAME SET` shows what comes of them. Then `run` and `until`: `susynth events SET` prints each note. A voice comes last.
+Make `describe` and `read` first: `susynth modules check NAME SET` shows what comes of them. Then `run` and `until`: `susynth events SET` prints each note: first the
+frame that it begins on, of 48,000 a second, then its part, its pitch and the rest. It prints what your language gives, also for a part that a section of the song leaves out, which is then not heard. A voice comes last.
 
 ## A reader: three functions
 
@@ -214,7 +218,7 @@ not as it may seem, and lines that are aimed at nothing.
 - **`mistakes`** is for what takes too long to find at every key. **`susynth check` then asks it in place of `read`'s**, so it has those too.
 
 **susynth's own lines are susynth's to check**, whatever you can: a section, a level, a bus, a send or a duck that names what is not there, a word that is a letter out, and a line that does
-[nothing for your language](#which-of-susynths-lines-reach-a-language-of-notes). `susynth check` warns of each at its line, and the set passes.
+[nothing for your language](#which-of-susynths-lines-reach-a-language-of-notes). `susynth check` warns of each at its line, and the set passes, with status 0. (Glicol says these itself, some of them as mistakes, and then the set does not pass.)
 
 ### Which of susynth's lines reach a language of notes
 
@@ -246,7 +250,7 @@ Asked of one that has `takes-fx` in `can`: which effects a set can name, and wha
 For a language that has `play` in `can`. susynth keeps the time; the language has no clock, and is told how far to work.
 
 ```json
-{"ask":"run","code":"tempo 120\nlead:\n  play 60 for 0.5 level 0.8\n  rest 1\n","play":{"run":{"at":0,"tempo":120,"samples":["bd"],"voices":["bell"]}}}
+{"ask":"run","code":"tempo 120\nlead:\n  play 60 for 0.5 level 0.8\n  rest 1\n","play":{"run":{"at":0,"beat":0,"tempo":120,"samples":["bd"],"voices":["bell"]}}}
 ```
 ```json
 {}
@@ -278,10 +282,19 @@ For a language that has `play` in `can`. susynth keeps the time; the language ha
 - **`tempo` is the tempo to play at, always**, in beats a minute. It is the one that `read` gave, where the set names one in your language's own words; else that of susynth's line `# bpm`; else the `start_tempo` of your
   description; else the one that susynth is at (120 at first). Where the set says one in its own words and another in `# bpm`, `check` says at that line that it does nothing. A section's own tempo (`# verse tempo 90`) does nothing in a language of
   notes in susynth 2.1.0, and `check` says so: the bars and the notes go on at the set's.
-- **An `at` above 0 means that the set has been playing since 0**, whether this copy was there or not: work out where each part is by then, and go on from there. Give nothing from before `at`. It is so in every case: for a change
+- **`beat` is where susynth's bars are at `at`**: the beat, a quarter note, counted from 0 at the set's start. **Place your parts by it, and not by `at` and `tempo`**: a beat *b* is at `at` + (*b* - `beat`) × 60 / `tempo` seconds. As long as the
+  tempo has not changed that is the same thing; once it has, `at` × `tempo` / 60 is some other beat, and a copy that has just been started cannot know it. An example, in bars of four beats: a set at 113 is changed to 90 after 10 seconds.
+
+```json
+{"ask":"run","code":"tempo 90\nlead:\n  play 60\n  rest 4\n","play":{"run":{"at":10,"beat":18.833333333333332,"tempo":90}}}
+```
+
+  10 s at 113 are 18.83 beats, and the bars go on from there at 90. The sixth bar begins at beat 20, which is at 10 + (20 - 18.8333) × 60 / 90 = 10.7778 s, and the seventh 2.6667 s after that. (By `at` and `tempo` alone the set would be at beat 15, and its parts would be out of
+  step with the bars.) The two are the same whether this copy has played the set so far or was started a moment ago.
+- **An `at` above 0 means that the set has been playing since 0**, whether this copy was there or not: work out from `beat` where each part is by then, and go on from there. Give nothing from before `at`. It is so in every case: for a change
   as it plays, for a copy that was started after another stopped, for a set run while another plays, and for `susynth events -then`. A copy that begins at its own start in place of this is out of step with the bars from then on.
-- **A change is not held for the bar**: `at` is the earliest moment, the furthest that you were asked for, and no bar line as a rule. When a part takes the change up is yours: at once, on its next beat, or when it comes round. Over the code of a
-  language of notes the editor does not say that a change lands on the bar.
+- **`at` is when the change was made**, and no bar line as a rule. You have mostly been asked for a little more than that by then (a quarter of a second at the least, as a rule), and what you gave stays: the change is heard from the furthest that you were asked for,
+  though `beat` is that of `at`. When a part takes the change up is yours: at once, on its next beat, or when it comes round. The editor says over your sets that a change is heard as your language takes it, whatever the person has chosen in Settings.
 - `samples` and `voices` are the names that can be sounded: a set that names another gets a `warning`. **Where
   `voices` is not there, say nothing of a voice**: what plays the notes has none by name, and a warning fails `susynth check`. The same goes for `samples`.
   `lengths` are the seconds that the first of `samples`, the person's own, last (0: not known).

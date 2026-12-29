@@ -126,6 +126,19 @@ func (p *Pool) SetTempo(bpm float64) error {
 	return each(p, "", func(player lang.Player) error { return player.SetTempo(bpm) })
 }
 
+// BeatTaker is a player that is told which beat the program's bars are at.
+type BeatTaker interface{ BeatIs(beat float64) }
+
+// BeatIs tells the engines that want to know which beat the bars are at, at the first of the
+// frames that are rendered next.
+func (p *Pool) BeatIs(beat float64) {
+	for _, player := range p.players {
+		if b, ok := player.(BeatTaker); ok {
+			b.BeatIs(beat)
+		}
+	}
+}
+
 // HandNote plays a note by hand in every engine: the part that plays the
 // notes is in one of them (lang.HandPlayer).
 func (p *Pool) HandNote(pitch, level float64) bool {

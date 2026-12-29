@@ -311,7 +311,18 @@ func (p *Player) Run(r lang.Run) ([]lang.Mistake, error) {
 		}
 	}
 	p.taken = true
-	p.tell(r.At, func(at float64) { p.take(s, r.Afresh, at) })
+	p.tell(r.At, func(at float64) {
+		// a round that is new begins on a beat of susynth's bars, which are at r.Beat at r.At.
+		// That is not r.At by the tempo, where the tempo has changed since the start
+		first := at
+		if !r.Afresh {
+			beat := r.Beat + (at-r.At)*s.tempo/60
+			if next := math.Ceil(beat - 1e-6); next > beat {
+				first += (next - beat) * 60 / s.tempo
+			}
+		}
+		p.take(s, r.Afresh, at, first)
+	})
 	// what it names and is not there: it plays, and that is not heard
 	var warn []lang.Mistake
 	for _, name := range s.names {
@@ -343,8 +354,8 @@ func (p *Player) tell(at float64, do func(float64)) {
 
 // take has s play from now on. A round in both goes on: at the line it was
 // at, counted from its top, as the new text has it, and with its place
-// among the numbers it picks by.
-func (p *Player) take(s set, afresh bool, now float64) {
+// among the numbers it picks by. One that is new begins at first.
+func (p *Player) take(s set, afresh bool, now, first float64) {
 	if afresh {
 		p.rounds, p.it, p.tempo, p.given = nil, 0, 0, 0
 	}
@@ -355,7 +366,7 @@ func (p *Player) take(s set, afresh bool, now float64) {
 	was := p.rounds
 	p.rounds = nil
 	for _, name := range s.names {
-		r := &round{name: name, at: now, chance: seed(name)}
+		r := &round{name: name, at: first, chance: seed(name)}
 		if i := slices.IndexFunc(was, func(r *round) bool { return r.name == name }); i >= 0 {
 			if r = was[i]; r.waiting {
 				r.waiting, r.at = false, now // hear is read again: it may be for something else now

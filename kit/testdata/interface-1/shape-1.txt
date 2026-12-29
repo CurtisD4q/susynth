@@ -109,6 +109,7 @@ question.play.most int, omitempty
 question.play.run ptr, omitempty
 question.play.run.afresh bool, omitempty
 question.play.run.at float64, omitempty
+question.play.run.beat float64
 question.play.run.lengths slice, omitempty
 question.play.run.samples slice, omitempty
 question.play.run.tempo float64, omitempty

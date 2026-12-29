@@ -131,6 +131,10 @@ func (e *Engine) SetOwnSound(name string) {
 // down by outScale).
 const chainScale = 1 / outScale
 
+// BeatTaker is a ChainFeed that is told, before each block is asked of it, which beat the bars are
+// at at its first frame, and the tempo.
+type BeatTaker interface{ TakeBeat(beat, bpm float64) }
+
 // SetChains connects the chains' sound (nil: none).
 func (e *Engine) SetChains(f ChainFeed) {
 	e.mu.Lock()
@@ -144,6 +148,9 @@ func (e *Engine) SetChains(f ChainFeed) {
 func (e *Engine) takeChains(n int, in []float32) (names []string, bufs [][]float32) {
 	if it, ok := e.chains.(InputTaker); ok {
 		it.TakeInput(in)
+	}
+	if bt, ok := e.chains.(BeatTaker); ok {
+		bt.TakeBeat(e.beatAt(e.samples), e.bpm)
 	}
 	if e.chains != nil {
 		names, bufs = e.chains.Chains(e.samples, n)

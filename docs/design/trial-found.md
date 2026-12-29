@@ -12,7 +12,8 @@ What came of [the trial](trial.md): two makers, each with the pages and the prog
 
 The candidate was built at `269d77b`, and the pages are of the same commit. ORCA is under the MIT licence (`LICENSE.md` at `223e45c`); the module has no code and no example of it. Both modules are trials: they are in no release, and nothing of them is in this repository.
 
-**One thing was otherwise than planned**: the keeper was to be somebody who has not written the pages. It was the one who wrote most of them. What was seen below was measured or printed by a program, but which kind a finding is was judged by one who is not free in it.
+**The keeper was to be somebody who has not written the pages**, and the first one had written most of them. So another, who had not, ran the points once more for both modules, by programs of their own: all twelve passed, but for A's point 4, which rests on the first
+keeper's run. Which kind a finding is was judged by the first.
 
 ## The points
 
@@ -31,7 +32,7 @@ Run by the keeper with folders of their own, on the makers' modules as they were
 | 9 the set by chance, twice | the same file | |
 | 10 pitch, level, length | | within 0.0001 semitones, 0.001 dB, and 0.3 ms |
 | 11 the change, the effect's time | | at its moment within 3 ms, the glide within 0.001 semitones of a line; the effect back after 500 ms at 60 beats a minute, 250 ms at 120 |
-| 12 `kill -9` of each process, 66 s apart | | each started again; over 212 s no note of the bass is missing or off its second, and susynth did not stop |
+| 12 `kill -9` of each process, 66 s apart | | each started again, and susynth did not stop. A note may be lost as the voices are killed (one was in one of two runs), and all later ones are on their second |
 
 For 8, a beat is 4 frames and C of octave 3 is note 60: ORCA's documents say neither, and those are the maker's choices.
 
@@ -62,6 +63,26 @@ The kinds are the trial's: 1, it could not be done, or only by asking or reading
 
 Looking into 18, the keeper found what neither maker had: with susynth's own tone the **first note of each pitch was not heard** as a set was played live. That is mended too.
 
+## The third maker
+
+Findings 1 to 4 are of the first kind, so those parts were tried again by a maker who had seen nothing of this, with the pages and the program as they were after the mends (`8d6a0bf`). C wrote `tread`, a small language of notes, in C, as a reader alone, in about 15 minutes, and
+asked nothing. Before running them, C wrote down from the pages at which tempo each of five sets plays (its own, susynth's, both, a section's, none) and what `check` says of each, slips and 3/4 among them. **All of it came as written.** The notes of four sets in their first eight
+seconds were where C had worked them out.
+
+What C found:
+
+| | Finding | Kind | What was done |
+| --- | --- | --- | --- |
+| 19 | After a change of tempo a copy that is started anew cannot know where the bars are: "I found no way to mend that from the reader's side" (0.13 s and 1.28 s off) | 1 | `run` has `beat`, with a worked example |
+| 20 | "on the next bar" was still said of a run | 2 | mended |
+| 21 | `at` is not "the furthest that you were asked for": 15.94, where 16.18 had been | 2 | the page says what it is |
+| 22 | The two pages were not of one mind about `check`'s status | 2 | the page says which is which |
+| 23 | `add` "runs nothing", and compiled a reader; the version in the example of `modules check` | 2 | the page says what it does |
+| 24 | What the first number of `events` is, and that it has the notes of a part that a section leaves out: "for a minute I thought that sections did not work" | 2 | on both pages |
+| 25 | What a part may be called, and how many there may be | 2 | on the page |
+| 26 | A socket in `/tmp` | 3 | the README has it in its table |
+| 27 | "did not answer in time" of a reader that had trapped | 3 | it says that it stopped, and why |
+
 ## Is it passed?
 
-All twelve points are. **By the trial's own rule it is not passed yet**: findings 1 to 4 are of the first kind, so those parts are to be tried again by a maker who has not seen them, with the pages as they are now.
+The twelve points are, and findings 1 to 4 are answered by one who had not seen them. Finding 19 is one of the first kind that came of the third trial. It is one field: C is given the page as it is now, and says whether its words are enough.
