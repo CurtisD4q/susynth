@@ -65,6 +65,7 @@ type noteCheck struct {
 	whole []lang.Event // in one piece
 
 	opened, questions int
+	tempos            map[string]float64 // of the codes it has run
 }
 
 // happens is something told of a time.
@@ -82,9 +83,28 @@ type way struct {
 	early  bool // everything is told at the start, and not just in time
 }
 
-func (c *noteCheck) run(code string, at float64, afresh bool) happens {
-	return happens{at, func(p lang.NotePlayer, at float64) error {
-		mistakes, err := p.Run(lang.Run{Code: code, At: at, Afresh: afresh, Tempo: 120})
+// tempoOf is the tempo that a program gives the code: its own, or the one there is.
+func (c *noteCheck) tempoOf(code string) float64 {
+	if c.tempos == nil {
+		c.tempos = map[string]float64{}
+	}
+	if _, known := c.tempos[code]; !known {
+		if r, _, shut, err := c.player(); err == nil {
+			c.tempos[code] = r.Read(code).Tempo
+			shut()
+		}
+	}
+	if t := c.tempos[code]; t > 0 {
+		return t
+	}
+	return 120
+}
+
+func (c *noteCheck) run(code string, when float64, afresh bool) happens {
+	return happens{when, func(p lang.NotePlayer, at float64) error {
+		// the bars went at the song's tempo until then, and go on at the code's
+		was, tempo := c.tempoOf(c.song.Code), c.tempoOf(code)
+		mistakes, err := p.Run(lang.Run{Code: code, At: at, Beat: (when*was + (at-when)*tempo) / 60, Afresh: afresh, Tempo: tempo})
 		if err != nil {
 			return err
 		}
@@ -491,26 +511,36 @@ func (c *noteCheck) stopped() error {
 	return nil
 }
 
-// afresh: a set run afresh plays as in a language just opened.
+// afresh: a set run afresh plays as one that begins at 0, from its moment on. (One that a
+// language just opened is given in the middle has been playing since 0, and is no measure.)
 func (c *noteCheck) afresh() error {
-	end := c.song.Seconds
+	half := c.song.Seconds / 2
 	first := c.song.Change
 	if first == "" {
 		first = c.song.Code
 	}
-	want, err := c.play(way{}, c.run(c.song.Code, end/2, false))
+	want, err := c.play(way{}, c.run(c.song.Code, 0, false))
 	if err != nil {
 		return err
 	}
-	got, err := c.play(way{}, c.run(first, 0, false), c.run(c.song.Code, end/2, true))
+	got, err := c.play(way{}, c.run(first, 0, false), c.run(c.song.Code, half, true))
 	if err != nil {
 		return err
 	}
-	i := slices.IndexFunc(got, func(e lang.Event) bool { return e.At >= end/2 })
+	// from its beginning, to a millionth of a second: the times are not the same numbers
+	from := func(events []lang.Event, at float64) (out []lang.Event) {
+		for _, e := range events {
+			if e.At = math.Round((e.At-at)*1e6) / 1e6; e.At >= 0 && e.At < half-1e-5 {
+				out = append(out, e)
+			}
+		}
+		return out
+	}
+	i := slices.IndexFunc(got, func(e lang.Event) bool { return e.At >= half })
 	if i < 0 {
 		i = len(got)
 	}
-	return differ(got[i:], want)
+	return differ(from(got[i:], half), from(want, 0))
 }
 
 // wrong: a set with a mistake in it is not taken, and changes nothing.
@@ -529,7 +559,7 @@ func (c *noteCheck) wrong() error {
 		return err
 	}
 	defer shut2()
-	mistakes, err := a.p.Run(lang.Run{Code: c.song.Wrong, At: end / 2, Tempo: 120})
+	mistakes, err := a.p.Run(lang.Run{Code: c.song.Wrong, At: end / 2, Beat: end / 2 * c.tempoOf(c.song.Code) / 60, Tempo: c.tempoOf(c.song.Wrong)})
 	if err != nil {
 		return err
 	}

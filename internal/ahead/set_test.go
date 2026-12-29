@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 	"sync"
 	"testing"
@@ -340,4 +341,61 @@ func TestALongSetIsGivenLonger(t *testing.T) {
 	if c := p.Counts(); heard < 20 || c.Hung != 1 {
 		t.Errorf("%d notes, and it was taken for hung %d times", heard, c.Hung)
 	}
+}
+
+// Each copy of a language is told where the program's bars are at the moment it is given a set, from the
+// set's start: through a change of tempo that is not the time by the tempo, and a copy that is
+// started anew could not know it.
+func TestASetIsToldTheBeat(t *testing.T) {
+	var copies []*stub
+	open := func() (lang.NotePlayer, io.Closer, error) {
+		s := &stub{until: func(to float64, _ int) (lang.Given, error) { return lang.Given{UpTo: to}, nil }}
+		copies = append(copies, s)
+		return s, nil, nil
+	}
+	p := start(t, open, Options{Wait: 5 * time.Second})
+	defer p.Close()
+	beat, bpm := 40.0, 113.0 // the bars had begun before the set did
+	render := func(blocks int) {
+		for range blocks {
+			p.BeatIs(beat)
+			if _, err := p.Render(480); err != nil {
+				t.Fatal(err)
+			}
+			beat += 0.01 * bpm / 60
+		}
+	}
+	p.BeatIs(beat)
+	p.SetTempo(bpm)
+	give := func(set int, code string) lang.Run {
+		t.Helper()
+		p.OfSet(set)
+		if err := p.Update(code); err != nil {
+			t.Fatal(err)
+		}
+		last := copies[len(copies)-1]
+		last.mu.Lock()
+		defer last.mu.Unlock()
+		return last.runs[len(last.runs)-1]
+	}
+	is := func(what string, r lang.Run, want float64) {
+		t.Helper()
+		if math.Abs(r.Beat-want) > 1e-9 {
+			t.Errorf("%s: given at %g s it is told of beat %v, want %v", what, r.At, r.Beat, want)
+		}
+	}
+	is("the first", give(1, "one"), 0)
+	render(1000) // ten seconds
+	bpm = 90
+	p.BeatIs(beat)
+	p.SetTempo(bpm)
+	r := give(1, "one, changed")
+	is("changed to 90", r, 10*113.0/60+(r.At-10)*90/60)
+	render(200)
+	before := len(copies)
+	r = give(2, "two")
+	if len(copies) == before || r.At <= 12 {
+		t.Fatalf("another set has no copy of its own, or not from a time to come: %+v", r)
+	}
+	is("another set, two seconds on", r, 10*113.0/60+(r.At-10)*90/60)
 }

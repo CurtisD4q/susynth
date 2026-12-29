@@ -1618,7 +1618,8 @@ and the sound goes by without it.
 that names a chain the set does not have) does not stop the music: the editor and `render` leave
 that line out and play the rest. `check` is there to find mistakes, so it says the line and ends
 with status 1. What it calls a warning or a note, such as `revrb` above, is said and the set is
-still `ok`.
+still `ok`. In a Sonic Pi set, or one in any other language that gives its notes itself, such a comment is
+a warning too: the set is `ok`.
 
 It also says when a comment nearly says something and so does nothing: a word misspelt or
 in capitals (`// bmp 120`, `// Section intro 4 bars: all`, `// pad send 0.3 to hall`: did
@@ -2940,6 +2941,7 @@ keys along the bottom. Every key, for every page, pane and pop-up, is on the Hel
 | Settings, set list, learnt MIDI knobs | `~/.config/susynth/` (macOS: `~/Library/Application Support/susynth/`) | `SUSYNTH_CONFIG` |
 | Glicol's engine, compiled | `~/.cache/susynth/` (macOS: `~/Library/Caches/susynth/`) | `SUSYNTH_CACHE` |
 | Copies of work that was not saved, offered at the next start | `~/.local/state/susynth/recovery/` | `SUSYNTH_DATA`: in its `recovery` folder, where that is set |
+| The socket by which a `susynth view` window reaches the one that plays, while it runs | `$XDG_RUNTIME_DIR/susynth/`, or `/tmp/susynth-` and your user's number | `XDG_RUNTIME_DIR` |
 | A song's state: its mix, plug-in sounds, settings, view and undo history | beside the set: `song.glicol` has `song.state` | |
 
 The settings are in `config.json`, which can be edited by hand. Where it has a mistake, susynth
@@ -2972,7 +2974,8 @@ susynth's tests fetch that module at a commit written in `internal/modtest`.
 
 `susynth events set.glicol` says what the whole program does with a set, with no sound:
 every note with where it lights in the code, the chains as they change, a song's sections and
-what the log says, each on the sample it happens on. It is 8 seconds of the set, or `-seconds 4`: what comes before they are over, and not a note that begins as they end (`-then other.glicol` runs a change
+what the log says, each on the sample it happens on, of 48,000 a second. A chain that a section leaves out is
+told of too, though it is not heard. It is 8 seconds of the set, or `-seconds 4`: what comes before they are over, and not a note that begins as they end (`-then other.glicol` runs a change
 halfway, as `Alt+Enter` would):
 
 ```

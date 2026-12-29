@@ -184,13 +184,12 @@ susynth and open it again.
 A module whose folder in the modules folder has another name than the module does is listed
 as wrong, and is not used.
 
-Listing, adding and removing run nothing that is in a module. `check` does: it loads a
-language's reader into its sandbox, or starts a module's helper program. So `add`
-and `susynth modules` say a module is well when its files are the ones `module.json` names.
-Of what is in them `add` looks at one thing: a reader must begin as a WebAssembly file
-does, so a `reader.wasm` that is a text file, or empty, is refused. A WebAssembly file that
-is not a reader is added and listed without complaint. **Run `modules check NAME` after
-every `add`**; it is the first thing that runs the reader.
+Listing and removing run nothing that is in a module, and `add` refuses one by its files alone: they have to be
+the ones `module.json` names, and a reader must begin as a WebAssembly file does, so a `reader.wasm`
+that is a text file, or empty, is refused. **Once a language is in its place `add` compiles its reader**, so
+that the first set need not wait for it, and opens it to do so: where that does not go, as with a WebAssembly file that is
+no reader, the module is added all the same, and `add` says why it cannot be used. **Run `modules check NAME` after
+every `add`**: it says all that the reader says of itself, or starts a module's helper program.
 
 `susynth check SET` reads a set with the reader of the language that has the set's ending, and
 says what is wrong in it. Where the language can be played, `check`, `render`, `export`, `midi`,
@@ -281,10 +280,10 @@ susynth modules check knock two.knock
 added knock 0.1.0 (.knock) to /home/you/.local/share/susynth/modules/knock
 susynth reads .knock sets from now on, and plays them if the language gives their notes
 
-knock 1: a language of notes, files .knock, comments #, a part is a door
+knock 0.1.0: a language of notes, files .knock, comments #, a part is a door
 its reader reads a set; it knows 2 words
 
-knock 1: a language of notes, files .knock, comments #, a part is a door
+knock 0.1.0: a language of notes, files .knock, comments #, a part is a door
 its reader reads a set; it knows 2 words
 two.knock: 2 parts, 1 comment line, 0 samples
   front                line 2
@@ -296,7 +295,7 @@ status 1. After a change, build again, copy `reader.wasm` into `module/`, write 
 SHA-256 into `module.json`, and `susynth modules add -replace module`. `susynth modules
 remove knock` takes it away.
 
-The first `modules check` of a reader takes a second or two, while susynth compiles it; after
+`modules add` takes a second or two more for a language, while susynth compiles its reader; after
 that it is quick. What it compiled is kept in susynth's cache
 (`~/.cache/susynth/glicol/compiled`), about 15 MB for a reader, in a folder named by the
 sha256 of the file. When you have replaced or removed the module, susynth deletes that folder,
@@ -305,7 +304,7 @@ unless another susynth is open and still uses it: then it goes the next time one
 ### When it goes wrong
 
 Each of these was done on purpose, at `1ffca1b` and again at `81ad0ee`. `add` finds the first
-group; the rest are found only by `modules check NAME`, since `add` runs nothing. In `add`'s
+group and refuses; the rest are said by `modules check NAME`, and by `add` where they show as the reader is compiled. In `add`'s
 messages, the words in brackets at the end, `(such as glicol)`, give an example of a good one
 and not something found in your module. `check` begins each of its messages with the module
 it is about, `the knock module's reader is not loaded:`, which the table leaves out.

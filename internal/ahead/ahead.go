@@ -40,6 +40,7 @@ import (
 	"io"
 	"math"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -239,6 +240,9 @@ type Player struct {
 	leftSaid int           // the notes left out that have been said
 	afresh   bool          // the language is to be started afresh before it is asked again
 	tempo    float64       // the program's, as it was last told
+	beat     float64       // the beat of the program's bars at beatAt,
+	beatAt   int64         // a frame of the clock,
+	beat0    float64       // and at the clock's 0
 	own      float64       // the set's own, as it last said (0: it has not)
 	said     []lang.Event  // what it said and what went wrong, not yet taken
 	counts   Counts
@@ -376,8 +380,9 @@ func (p *Player) run(code string, set, era int) (wrong []lang.Mistake, at float6
 	if another && p.code != "" { // after what has been given of the one before
 		at = max(at+lead, p.upTo)
 	}
+	beat := p.beatOf(at)
 	p.mu.Unlock()
-	run := p.named(lang.Run{Code: code, At: at, Tempo: tempo})
+	run := p.named(lang.Run{Code: code, At: at, Beat: beat, Tempo: tempo})
 	wrong, err = within(p.done, p.o.Limit+runner.Longer(len(code)), func() ([]lang.Mistake, error) { return np.Run(run) })
 	taken := err == nil && !slices.ContainsFunc(wrong, func(m lang.Mistake) bool { return !m.Warning })
 	switch {
@@ -595,6 +600,7 @@ func (p *Player) Restart() error {
 	p.forget(func() {
 		p.code, p.next, p.parts, p.queue = "", nil, nil, nil
 		p.clock, p.upTo, p.need, p.own, p.holdTo = 0, 0, 0, 0, time.Time{}
+		p.beat, p.beatAt, p.beat0 = 0, 0, 0
 		p.hung, p.stopped, p.counts.Stopped, p.afresh, p.broke = 0, false, false, true, nil
 	})
 	return nil
@@ -639,9 +645,28 @@ func (p *Player) runNext() {
 
 func (p *Player) SetTempo(bpm float64) error {
 	p.mu.Lock()
+	p.beat, p.beatAt = p.beatOf(p.now())+p.beat0, p.clock
 	p.tempo = bpm
 	p.mu.Unlock()
 	return nil
+}
+
+// BeatIs says which beat the program's bars are at, at the first of the frames that are
+// rendered next (runner.BeatTaker). They are the program's to count: through a change of tempo they go on
+// from where they were.
+func (p *Player) BeatIs(beat float64) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.clock == 0 { // the set begins here, or is waited for yet
+		p.beat0 = beat
+	}
+	p.beat, p.beatAt = beat, p.clock
+}
+
+// beatOf is the beat of the program's bars at a time, from the set's start, at the tempo
+// there is. p.mu is held.
+func (p *Player) beatOf(at float64) float64 {
+	return p.beat - p.beat0 + (at-float64(p.beatAt)/p.rate)*p.tempo/60
 }
 
 // AddSample is not for a language that makes no sound: the program plays
@@ -777,8 +802,12 @@ func (p *Player) failed(why error) {
 		p.said = append(p.said, lang.Event{At: at, Kind: lang.EventMistake,
 			Text: fmt.Sprintf("the language did not answer %d times running, and is stopped: something in the set takes too long. Run the set again when it is mended", Hangs)})
 	} else if len(p.said) < saidKept {
+		what := "did not answer in time"
+		if !errors.Is(why, ErrHung) {
+			what = "stopped (" + strings.TrimSpace(strings.SplitN(why.Error(), "\n", 2)[0]) + ")"
+		}
 		p.said = append(p.said, lang.Event{At: at, Kind: lang.EventMistake,
-			Text: "the language did not answer in time, and is started again: the set is given to it from here on"})
+			Text: "the language " + what + ", and is started again: the set is given to it from here on"})
 	}
 	if give && !p.holdTo.IsZero() { // it has not begun, and is given as long again
 		p.hold()
@@ -791,8 +820,10 @@ func (p *Player) failed(why error) {
 	np := p.np
 	p.mu.Lock()
 	at = max(p.now(), p.upTo) // what it had given is played: it goes on from there
+	beat := p.beatOf(at)
+	tempo = p.tempo
 	p.mu.Unlock()
-	run := p.named(lang.Run{Code: code, At: at, Tempo: tempo})
+	run := p.named(lang.Run{Code: code, At: at, Beat: beat, Tempo: tempo})
 	within(p.done, p.o.Limit+runner.Longer(len(code)), func() ([]lang.Mistake, error) { return np.Run(run) }) // if this hangs too, the next asking finds it
 	p.mu.Lock()
 	defer p.mu.Unlock()
