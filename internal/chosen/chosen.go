@@ -217,6 +217,7 @@ func from(m modules.Module, cache string, coming *modhost.Coming) (runner.Runner
 		return wasmcache.For(cache, m.Dir, m.Files[modengine.Role(version, d.Version)].SHA256)
 	})
 	x := &expander{m: m, cache: cache}
+	x.load = x.loaded
 	return runner.Conducted(runner.Conduct{
 		Reader: l, Conductor: conductor, Expander: x.get, Engine: plays, Refused: glicolrun.Refused,
 		Seed: func() int64 {
@@ -241,13 +242,25 @@ type expander struct {
 	mu    sync.Mutex
 	idle  *opened
 	ready bool // it has been opened before: it is compiled
-	ended []endless
+	// coming is the opening that is under way, if one is, and load opens the file (loaded; a test has its own).
+	coming *opening
+	load   func() (*opened, error)
+	ended  []endless
 }
 
 // opened is the file as it is open.
 type opened struct {
-	r *modhost.Reader
+	r interface { // a modhost.Reader
+		Stopped() error
+		Close() error
+	}
 	x lang.Expander
+}
+
+// opening is an opening of the file: done is closed when it is over, and err is why it could not be.
+type opening struct {
+	done chan struct{}
+	err  error
 }
 
 // endless is a set whose programs had to be stopped, and what was said of it.
@@ -269,14 +282,56 @@ func (x *expander) get() (lang.Expander, error) {
 	return x, nil
 }
 
-func (x *expander) open() (*opened, error) {
-	x.mu.Lock()
-	o := x.idle
-	x.idle = nil
-	x.mu.Unlock()
-	if o != nil {
-		return o, nil
+// open gives the file as it is open: the one that is idle, or a new one. It is opened once at a time, and whoever
+// asks meanwhile waits for that: the first time it is compiled, which takes half a minute and some 150 MB. Where ctx ends
+// first there is none.
+func (x *expander) open(ctx context.Context) (*opened, error) {
+	for {
+		if ctx.Err() != nil {
+			return nil, context.Cause(ctx)
+		}
+		x.mu.Lock()
+		if o := x.idle; o != nil {
+			x.idle = nil
+			x.mu.Unlock()
+			return o, nil
+		}
+		c := x.coming
+		if c == nil {
+			c = &opening{done: make(chan struct{})}
+			x.coming = c
+			go x.bring(c)
+		}
+		x.mu.Unlock()
+		select {
+		case <-c.done:
+			if c.err != nil {
+				return nil, c.err
+			}
+		case <-ctx.Done():
+		}
 	}
+}
+
+// bring opens the file, and leaves it for the first who asks.
+func (x *expander) bring(c *opening) {
+	o, err := x.load()
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	c.err, x.coming = err, nil
+	if err == nil {
+		x.ready = true
+		if x.idle == nil {
+			x.idle = o
+		} else { // one that ran a program meanwhile is back
+			go o.r.Close()
+		}
+	}
+	close(c.done)
+}
+
+// loaded opens the file.
+func (x *expander) loaded() (*opened, error) {
 	// it is large (a JavaScript engine): the first time, before it is
 	// kept compiled, it may take a while on a slow machine
 	r, err := modhost.OpenRole(context.Background(), x.m, "expander", modhost.Options{CacheDir: x.cache, Start: expanderStart})
@@ -288,9 +343,6 @@ func (x *expander) open() (*opened, error) {
 		r.Close()
 		return nil, fmt.Errorf("the %s module's expander does not run a set's programs", x.m.Name)
 	}
-	x.mu.Lock()
-	x.ready = true
-	x.mu.Unlock()
 	return &opened{r, got}, nil
 }
 
@@ -321,7 +373,7 @@ func (x *expander) ExpandUntil(ctx context.Context, code string, samples []strin
 	fail := func(why error) lang.Expanded {
 		return lang.Expanded{Code: code, Said: []lang.ExpandSaid{{Warn: true, Text: "the set's own program is not run: " + why.Error()}}}
 	}
-	o, err := x.open()
+	o, err := x.open(ctx)
 	if err != nil {
 		return fail(err)
 	}
