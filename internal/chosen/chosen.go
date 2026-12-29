@@ -240,6 +240,7 @@ type expander struct {
 	cache string
 	mu    sync.Mutex
 	idle  *opened
+	ready bool // it has been opened before: it is compiled
 	ended []endless
 }
 
@@ -287,7 +288,18 @@ func (x *expander) open() (*opened, error) {
 		r.Close()
 		return nil, fmt.Errorf("the %s module's expander does not run a set's programs", x.m.Name)
 	}
+	x.mu.Lock()
+	x.ready = true
+	x.mu.Unlock()
 	return &opened{r, got}, nil
+}
+
+// Ready reports whether it has been open: the first time after the module was added it is compiled, which
+// can take half a minute (runner.ProgramsReady).
+func (x *expander) Ready() bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return x.ready
 }
 
 // Expand is lang.Expander.

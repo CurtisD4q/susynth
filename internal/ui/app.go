@@ -249,7 +249,8 @@ type App struct {
 
 	outs         []engineOutput
 	setlist      []string
-	live         int       // set list index currently live, -1 = none
+	live         int // set list index currently live, -1 = none
+	scripts      scripts
 	signals      bool      // takeSignals was called
 	discardUntil time.Time // a second go-live inside this window discards unsaved edits
 	saveOver     string    // the file ^S has asked about writing over, and has not yet
@@ -1160,6 +1161,9 @@ func (a *App) eval(all bool) {
 // milliseconds unless something is wrong with it.
 const scriptPatience = 80 * time.Millisecond
 
+// packPatience is that for a pack, which is asked for by hand and now and then.
+const packPatience = 2 * time.Second
+
 // give gives Glicol code to run: the editor's, or what glicol.Alone makes
 // of it, which has the editor's lines on the editor's line numbers.
 func (a *App) give(code string, cursor int, all bool) {
@@ -1252,6 +1256,8 @@ func (a *App) pollSeq() {
 			text := codeErr{Line: n.Line - 1, Text: n.Text}.String()
 			a.log = append(a.log, logLine{At: time.Now(), Kind: "log", Text: text, Line: n.Line})
 			warned = append(warned, text)
+		case "info": // what the person waits for, on the message row
+			a.addLog("info", n.Text, 0)
 		case "hint": // the code does something not as it may seem
 			n.Line, n.Text = a.placed(n.Line, n.Text)
 			a.addLog("log", n.Text, n.Line)

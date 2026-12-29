@@ -68,3 +68,27 @@ func TestEndlessJavaScriptIsWaitedForOnce(t *testing.T) {
 		t.Errorf("it says %q", first[0].Text)
 	}
 }
+
+// Where the set's JavaScript keeps a run waiting, that is said for the message row, and nothing is where it does not.
+func TestAWaitForJavaScriptIsSaid(t *testing.T) {
+	s, play, _ := inTurn(t)
+	until(t, s, play, s.Run("o: seq ##59# >> sawsynth 0.01 0.1\n", 1), "ran")
+	said := func() (got []string) {
+		for _, n := range s.Notes() {
+			if n.Kind == "info" {
+				got = append(got, n.Text)
+			}
+		}
+		return got
+	}
+	s.SetPatience(time.Minute)
+	s.Run("o: seq ##60# >> sawsynth 0.01 0.1\n", 1)
+	if got := said(); len(got) != 0 {
+		t.Errorf("it says %q", got)
+	}
+	s.SetPatience(50 * time.Millisecond)
+	s.Run(endless, 1)
+	if got := said(); len(got) != 1 || !strings.Contains(got[0], "JavaScript is at work") {
+		t.Errorf("it says %q", got)
+	}
+}

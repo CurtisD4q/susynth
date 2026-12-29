@@ -15,7 +15,6 @@ import (
 	txt "github.com/CurtisD4q/min-base/text"
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/songstate"
@@ -117,14 +116,14 @@ func inSet(set *songmodel.Set, name string) bool {
 // chainsOf tells whether a name is a track of the set of text, as its
 // JavaScript writes it: a script may put a chain's name together. The script
 // is run only for a name that the text as it is typed does not have. Where it
-// cannot be run nobody knows which chains there are, and each is taken to be one.
+// cannot be run, or is not done in a moment, nobody knows which chains there are, and each is taken to be one.
 func (a *App) chainsOf(set *songmodel.Set, text string) func(name string) bool {
 	written := sync.OnceValues(func() (*songmodel.Set, bool) {
 		run := a.tongue().run
 		if run == nil {
 			return set, true
 		}
-		out, lost := live.Scripted(run, text)
+		out, lost := a.scripted(a.tongue(), text, scriptPatience)
 		return a.songOf(out), lost == ""
 	})
 	return func(name string) bool {
