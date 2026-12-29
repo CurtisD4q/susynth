@@ -47,8 +47,8 @@ const (
 // interface 1 first, none of them is ever changed. Until then WRITE_INTERFACE=1 builds them
 // anew.
 var sums = map[string]string{
-	"reader.wasm.gz":        "962d3db548cc2e09fda61b2f0d23b0a1970da86b06b2d5221ca6a9600f5e1769",
-	"helper-linux-amd64.gz": "0c461c73b279158c84c03626c9a0db1b1412163c3f8b4ae918f1c6378a05b355",
+	"reader.wasm.gz":        "ba77d84a4e2bc541dab25e39a44631f46c3c5fd73d5243d30accb6f053254498",
+	"helper-linux-amd64.gz": "16fd637becbb0c2e6e92a6c81c15d7ce803877872abc935fe171be576c7ec36e",
 	"reader-gave.txt":       "b8b4ca1cff55520888cc51c66c68838f02a70f29badc27cb7361551e41349ff5",
 	"helper-gave.txt":       "38041fb76cbfcbcf917a7efe9262c8d766eaae57531f2fb4b83844ac176c398b",
 }

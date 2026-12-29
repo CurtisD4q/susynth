@@ -81,7 +81,7 @@ usage:
                                             modules add [-replace] FOLDER adds one from a folder with a
                                             module.json, modules remove NAME takes one away, modules
                                             folder says where they are, and modules check NAME [SET]
-                                            runs one's reader, shut in, on a set (not played with yet)
+                                            runs one's reader, shut in, on a set
   susynth web [-o FILE] set.glicol   the set as glicol.org plays it: its tempo and its voices
                                             in Glicol's own words, and what is heard only here
   susynth convert set.glicol         write the set's sound file (set.sound: its mix and plug-in

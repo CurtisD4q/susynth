@@ -98,8 +98,8 @@ With `"own":true` beside them it sounds samples of the person's own too (below).
 *GIVEN*:
 
 ```json
-{"up_to":1.25,"notes":[{"slot":0,"at":1.0,"kind":"note","part":":lead","line":4,"voice":"saw","pitch":57.5,"level":0.8,"length":0.5,"options":[{"name":"cutoff","value":80}]},
-                       {"slot":1,"at":1.0,"kind":"note","part":":drums","line":9,"voice":"bd_tek","drum":"bd_tek","options":[{"name":"rate","value":0.5}]}]}
+{"up_to":1.25,"notes":[{"slot":0,"at":1.0,"kind":"note","part":"lead","line":4,"voice":"saw","pitch":57.5,"level":0.8,"length":0.5,"options":[{"name":"cutoff","value":80}]},
+                       {"slot":1,"at":1.0,"kind":"note","part":"drums","line":9,"voice":"bd_tek","drum":"bd_tek","options":[{"name":"rate","value":0.5}]}]}
 ```
 
 | Field | What it is |
@@ -107,7 +107,7 @@ With `"own":true` beside them it sounds samples of the person's own too (below).
 | `up_to` | every note before this time has now been given. There may be no notes with it |
 | `slot` | where in the memory the note's part sounds, 0 to 63. Several notes share one |
 | `at` | when it starts, in seconds from where the clock is 0. It never waits to be told so: the notes come about a quarter of a second before |
-| `voice`, `drum`, `pitch`, `level`, `length`, `options` | as the language gave them (`lang.Event`). A note without `drum` always has a `pitch`, and **0 is one**, the lowest key. Any other that is missing was not said, and the voice then has its own; `level` is above 0 and up to 1, `pitch` a MIDI note that need not be whole, `length` in seconds |
+| `voice`, `drum`, `pitch`, `level`, `length`, `options` | as the language gave them (`lang.Event`). A note without `drum` always has a `pitch`, and **0 is one**, the lowest key. [What 0 means](modules.md#what-0-means) in other fields is on that page. Any other that is missing was not said, and the voice then has its own; `level` is above 0 and up to 1, `pitch` a MIDI note that need not be whole, `length` in seconds |
 | `own` | with true, `drum` is a sample that was handed over, whatever the helper has by that name |
 | `part`, `line`, `from`, `to` | which part, and where in the set. For `wrong` |
 | `id`, `into` | the note's number, if it may be changed, and that of the effect it plays into: below |
@@ -223,13 +223,19 @@ longer one.
 frame 0. `restart` begins another. susynth takes nothing from an era that is not its own, so a mark
 of before says nothing after it.
 
+`until` is a plain frame, with no era, and **0 where nothing has sounded** since the last `restart`.
+
+**After `restart` *ID ERA FRAME***, in this order: forget every note, sound and effect; write zeros in the ring of each slot that has been used; write 0 in all of `until`; write `made` as the mark of *ERA* (its lowest
+24 bits) and *FRAME*; add 1 to `tick`, and wake. The clock is the same: `at` 1.5 is still the frame 1.5 × *RATE*, and *FRAME* may be any, 0 among them. Until `read` has a mark of the new era, *FRAME* counts for it. Before the first
+`restart` the era is 0 and the frame 0, as the memory is when it is opened.
+
 **A frame's place** in a ring is its number modulo 16,384. Frame *f* is played *f* / *RATE* seconds
 after the clock was 0, and a note at `at` starts on the frame nearest to `at` × *RATE*.
 
 **What the helper does, over and over:**
 
 1. It takes the lines that have come.
-2. It may make sound up to the lesser of `up_to` (as a frame) and `read` + *RATE* / 10. Where `read` is
+2. It may make sound up to the lesser of `up_to` (× *RATE*, rounded to the nearest frame, as `at` is) and `read` + *RATE* / 10. Where `read` is
    of another era, the *FRAME* of `restart` counts for it. It never makes more: the ring would be
    written over before it is read.
 3. If there is nothing to make, it sleeps until `turn` changes or a line comes, and at most a few

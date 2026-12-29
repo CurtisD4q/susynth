@@ -97,3 +97,23 @@ func TestTheEffectsOfAModuleThatIsBoth(t *testing.T) {
 		t.Errorf("its sound %v", out)
 	}
 }
+
+// One that is a language with no effects says so with an empty list, whichever way its language writes one,
+// and nothing is said of it.
+func TestAModuleThatIsBothMayHaveNoEffects(t *testing.T) {
+	for _, list := range []string{"[]", "null"} {
+		helper := filepath.Join(t.TempDir(), "helper")
+		if err := os.WriteFile(helper, []byte("#!/bin/sh\necho 'hello susynth-fx 1'\nwhile read -r line; do\n  [ \"$line\" = names ] && printf 'names\\t"+list+"\\n'\ndone\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		var said []string
+		h, err := Open(Config{Path: helper, Name: "it", Log: func(_ bool, text string) { said = append(said, text) }})
+		if err != nil {
+			t.Fatalf("%s: %v", list, err)
+		}
+		if names := h.Names(); len(names) != 0 || len(said) != 0 {
+			t.Errorf("%s: %q %q", list, names, said)
+		}
+		h.Close()
+	}
+}

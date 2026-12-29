@@ -133,6 +133,7 @@ func (m *Modules) open() fx.Source {
 
 func (m *Modules) Names() []string                       { return m.open().Names() }
 func (m *Modules) DefaultMix(name string) float64        { return m.open().DefaultMix(name) }
+func (m *Modules) Times(name string) ([]string, bool)    { return fx.TimesOf(m.open(), name), true }
 func (m *Modules) FromHz(n string, o map[string]float64) { m.open().FromHz(n, o) }
 func (m *Modules) New(name string, sr float64, o map[string]float64) fx.Unit {
 	return m.open().New(name, sr, o)
