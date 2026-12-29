@@ -61,9 +61,10 @@ func TestASetIsInTheLanguageOfItsEnding(t *testing.T) {
 	}
 	ruby := filepath.Join(dir, "song.rb")
 	os.WriteFile(ruby, []byte("live_loop :a do\n  play 60\n  sleep 1\nend\n"), 0o644)
-	const plays = "song.rb is a Sonic Pi set, and the sonicpi module, which plays .rb sets, is not added. To add it"
+	const plays = "is a Sonic Pi set, and the sonicpi module, which plays .rb sets, is not added. To add it"
 	for _, c := range []string{"check", "render", "midi", "events"} {
-		if said := is(1, plays, c, ruby); strings.Contains(said, "Glicol expected") || !strings.Contains(said, "susynth modules add sonicpi") {
+		said := is(1, plays, c, ruby) // and which set it is, once
+		if strings.Count(said, "song.rb") != 1 || strings.Contains(said, "Glicol expected") || !strings.Contains(said, "susynth modules add sonicpi") {
 			t.Errorf("%s says\n%s", c, said)
 		}
 	}

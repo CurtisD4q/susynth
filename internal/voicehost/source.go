@@ -45,6 +45,7 @@ type source struct {
 	till    float64          // and how far all are given, in seconds; turn's
 
 	file     bool            // it is made for a file (ForAFile); turn's
+	began    map[int]float64 // when a note began last in each slot, of such a set; turn's
 	unroomed map[string]bool // the samples that were said to be silent in this run; turn's
 	loading  atomic.Bool     // a sample is waited for, for a file
 

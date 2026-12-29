@@ -163,3 +163,30 @@ func TestAVeryLongRecordingIsNotSaidToBeShort(t *testing.T) {
 		}
 	}
 }
+
+// A recording that is cut off, as the computer goes out, has a header that says what the file holds, to within a second.
+func TestARecordingThatIsCutOffIsWhole(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.wav")
+	w, err := NewWavWriter(path, 48000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 250 { // two and a half seconds
+		if err := w.Write(make([]float32, 960)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, err := os.ReadFile(path) // and never closed
+	if err != nil {
+		t.Fatal(err)
+	}
+	if said := int(binary.LittleEndian.Uint32(b[40:])); said != 2*48000*wavBytesPerFrame || said > len(b)-wavHeader {
+		t.Errorf("the header says %d bytes, of %d", said, len(b)-wavHeader)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if n := heldFrames(t, path); n != 120000 {
+		t.Errorf("%d frames", n)
+	}
+}

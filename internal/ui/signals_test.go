@@ -1,7 +1,11 @@
 package ui
 
 import (
+	"encoding/binary"
+	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"testing"
@@ -9,6 +13,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/live"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // closes is an output that remembers whether it was closed.
@@ -22,7 +27,7 @@ func (c *closes) Close() error      { c.mu.Lock(); c.closed = true; c.mu.Unlock(
 func (c *closes) was() bool         { c.mu.Lock(); defer c.mu.Unlock(); return c.closed }
 
 // A signal ends the program as quitting does: the outputs are closed, which lets go of their notes, and then
-// it is gone. That is so where something else takes long to end. With the screen's thread held up by something else it ends all the same, and not much later.
+// it is gone. That is so where something else takes long to end. With the screen's thread held up, by a question that waits for its answer, say, the same is kept.
 func TestASignalEndsAsQuittingDoes(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
@@ -34,6 +39,15 @@ func TestASignalEndsAsQuittingDoes(t *testing.T) {
 		out := &closes{}
 		a.outs = []engine.Output{out}
 		a.eng.SetOutputs(a.outs)
+		wav, bpm := filepath.Join(t.TempDir(), "a.wav"), 91
+		if stuck {
+			bpm = 93
+		}
+		a.eng.SetBPM(float64(bpm))
+		if err := a.eng.StartRecording(wav); err != nil {
+			t.Fatal(err)
+		}
+		a.eng.Render(48000)
 		if !stuck {
 			go func() { (<-a.uiDo)() }()
 		}
@@ -49,11 +63,27 @@ func TestASignalEndsAsQuittingDoes(t *testing.T) {
 		case <-time.After(endsWithin + 5*time.Second):
 			t.Fatal("it does not end")
 		}
-		if !stuck && !out.was() {
-			t.Error("the output is not closed")
+		if !out.was() {
+			t.Errorf("stuck %v: the output is not closed", stuck)
 		}
-		if time.Since(begin) < endsWithin {
+		if n := framesOf(t, wav); n != 48000 {
+			t.Errorf("stuck %v: the recording's header says %d frames", stuck, n)
+		}
+		if b, err := os.ReadFile(filepath.Join(paths.ConfigDir(), "config.json")); err != nil || !strings.Contains(string(b), fmt.Sprintf(`"bpm": %d`, bpm)) {
+			t.Errorf("stuck %v: the settings are not kept: %v %s", stuck, err, b)
+		}
+		if !stuck && time.Since(begin) < endsWithin {
 			t.Error("what is slow was not waited for")
 		}
 	}
+}
+
+// framesOf is how many frames a recording's header says it has.
+func framesOf(t *testing.T, wav string) int {
+	t.Helper()
+	b, err := os.ReadFile(wav)
+	if err != nil || len(b) < 44 {
+		t.Fatal(err, len(b))
+	}
+	return int(binary.LittleEndian.Uint32(b[40:])) / 6
 }

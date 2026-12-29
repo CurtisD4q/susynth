@@ -940,7 +940,11 @@ func (s *Seq) withScript(in language, id int, code string, then func(x scripted,
 	case x := <-done:
 		then(x, wanted)
 	case <-soon.C:
-		s.noteAsIs(Note{Kind: "log", RunID: id, Text: "the set's own JavaScript is at work: the set is run when that is done, and what plays goes on"})
+		text := "the set's own JavaScript is at work: the set is run when that is done, and what plays goes on"
+		if !runner.ProgramsReady(in.Runner) {
+			text = "getting JavaScript ready, which can take half a minute the first time: the set is run when that is done, and what plays goes on"
+		}
+		s.noteAsIs(Note{Kind: "info", RunID: id, Text: text})
 		go func() {
 			if x := <-done; wanted() {
 				then(x, wanted)

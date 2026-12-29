@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	mint "github.com/CurtisD4q/min-kit"
@@ -51,12 +52,13 @@ func (a *App) stateNow(setPath string) *songstate.State {
 
 	// the mix: where the song's tracks begin, and where those playing are now
 	set := a.songOf(text)
+	has := a.chainsOf(set, text)
 	tracks := map[string]engine.TrackMix{}
 	maps.Copy(tracks, a.startMix)
 	mix := a.eng.HandMix() // what a move did is the set's, and not kept beside it
 	maps.Copy(tracks, mix.Tracks)
 	for name := range tracks {
-		if !inSet(set, name) {
+		if !has(name) {
 			delete(tracks, name)
 		}
 	}
@@ -109,6 +111,28 @@ func inSet(set *songmodel.Set, name string) bool {
 		}
 	}
 	return false
+}
+
+// chainsOf tells whether a name is a track of the set of text, as its
+// JavaScript writes it: a script may put a chain's name together. The script
+// is run only for a name that the text as it is typed does not have. Where it
+// cannot be run, or is not done in a moment, nobody knows which chains there are, and each is taken to be one.
+func (a *App) chainsOf(set *songmodel.Set, text string) func(name string) bool {
+	written := sync.OnceValues(func() (*songmodel.Set, bool) {
+		run := a.tongue().run
+		if run == nil {
+			return set, true
+		}
+		out, lost := a.scripted(a.tongue(), text, scriptPatience)
+		return a.songOf(out), lost == ""
+	})
+	return func(name string) bool {
+		if inSet(set, name) {
+			return true
+		}
+		as, known := written()
+		return !known || inSet(as, name)
+	}
 }
 
 // saveState keeps the song's state beside the set at setPath. The file
@@ -212,8 +236,9 @@ func (a *App) useState(st *songstate.State, how opening) (left int) {
 	a.startMix = nil
 	a.setSnapshots(st.Snapshots)
 	if st.Mix != nil {
+		has := a.chainsOf(set, text)
 		for name, m := range st.Mix.Tracks {
-			if !inSet(set, name) {
+			if !has(name) {
 				left++
 				continue
 			}

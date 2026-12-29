@@ -4,11 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"sync"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/voicehelp"
 )
 
@@ -64,8 +66,10 @@ type one struct {
 	looked chan struct{} // closed when its file has been looked at; nil: it is not being
 	used   time.Time
 	struck bool // by a note
-	file   bool // by one of a set that is made for a file: last and lasts are of the set's own time
+	file   bool // by one of a set that is made for a file: last, ends and slots are of the set's own time
 	last   float64
+	ends   float64   // when the last of those notes is over, as far as they say
+	slots  []int     // where they sound
 	lasts  float64   // how long it sounds at its own speed, in seconds
 	heard  time.Time // when a note of a set that is heard struck it last
 	why    string    // what was said of why it is not there, or not as its file is
@@ -322,15 +326,53 @@ func (o *own) room(l *voicehelp.Line, x *one, size int) (had int, err error) {
 	}
 }
 
-// after is how long after a sample is over, by its own length, another may have its room: the notes that strike
-// it have begun by then, and what sounds it has it still.
+// after is how long after a note that strikes a sample is over another may have the sample's room: the notes that
+// strike it have begun by then, and what sounds it has it still, whatever is let go.
 const after = 0.05 // seconds
+
+// piece is how many seconds a note sounds of a sample that lasts so long at its own speed, by those of its options
+// that say so in the words that Sonic Pi has for it, and its slices and stretches come as: start and finish, from 0 to 1 of
+// it, rate, and the times of its envelope where it says how long it is held. It goes by no others, and need not be right: what is
+// let go too early sounds on, and only takes more memory than it is to.
+func piece(options []lang.Option, lasts float64) float64 {
+	said := func(name string, is float64) float64 {
+		for _, o := range options {
+			if o.Name == name {
+				is = o.Value
+			}
+		}
+		return is
+	}
+	part := func(x float64) float64 { return max(0, min(1, x)) }
+	lasts *= math.Abs(part(said("finish", 1)) - part(said("start", 0)))
+	if rate := math.Abs(said("rate", 1)); rate > 0 {
+		lasts /= rate
+	}
+	if held := said("sustain", -1); held >= 0 {
+		lasts = min(lasts, held+max(0, said("attack", 0))+max(0, said("decay", 0))+max(0, said("release", 0)))
+	}
+	return lasts
+}
+
+// sounds has a note of a set that is made for a file strike the sample. mu is held.
+func (x *one) sounds(n voicehelp.Note) {
+	if !x.file || n.At >= x.ends {
+		x.slots = nil
+	}
+	x.file, x.last, x.used = true, n.At, time.Now()
+	x.ends = max(x.ends, n.At+piece(n.Options, x.lasts))
+	if !slices.Contains(x.slots, n.Slot) {
+		x.slots = append(x.slots, n.Slot)
+	}
+}
 
 // strike has a sample there for a note at a time of a set that is made for a file, and waits for it. What there is
 // room for goes by the set's own time alone, as it is to be the same each time that the file is made: a sample is in use from
-// a note that strikes it for as long as it lasts, and any other gives its room up. made waits until the
-// sound is made as far as a time. why is what to say where the note is silent: "" where the helper is gone.
-func (o *own) strike(l *voicehelp.Line, name string, at float64, made func(to float64)) (heard bool, why string) {
+// a note that strikes it for as long as that sounds (piece), or until where it sounds is silent, and any other gives its
+// room up. made waits until the sound is made as far as a time, and over reports whether a slot is silent then. why is
+// what to say where the note is silent: "" where the helper is gone.
+func (o *own) strike(l *voicehelp.Line, n voicehelp.Note, made func(to float64), over func(slot int, at float64) bool) (heard bool, why string) {
+	name, at := n.Drum, n.At
 	if l == nil {
 		return false, ""
 	}
@@ -355,19 +397,19 @@ func (o *own) strike(l *voicehelp.Line, name string, at float64, made func(to fl
 	var none noRoom
 	switch {
 	case x.size > 0:
-		x.file, x.last, x.used = true, at, time.Now()
+		x.sounds(n)
 		o.mu.Unlock()
 		return true, ""
 	case x.stamp != "" && x.why != "": // it cannot be read
 		defer o.mu.Unlock()
 		return false, x.why
 	}
-	x.busy, x.file = make(chan struct{}), true
+	x.busy, x.file, x.ends, x.slots = make(chan struct{}), true, 0, nil
 	o.mu.Unlock()
 	made(at)
 	o.turn <- struct{}{}
 	o.bringIn(l, name, x, func(size int) (int, error) {
-		had, err := o.roomAt(l, x, size, at)
+		had, err := o.roomAt(l, x, size, at, over)
 		if err == nil {
 			o.mu.Lock()
 			x.last, x.used = at, time.Now()
@@ -380,6 +422,7 @@ func (o *own) strike(l *voicehelp.Line, name string, at float64, made func(to fl
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if x.size > 0 {
+		x.sounds(n)
 		return true, ""
 	}
 	x.file = false
@@ -390,11 +433,16 @@ func (o *own) strike(l *voicehelp.Line, name string, at float64, made func(to fl
 }
 
 // roomAt is room at a time of a set that is made for a file. The turn is held.
-func (o *own) roomAt(l *voicehelp.Line, x *one, size int, at float64) (had int, err error) {
+func (o *own) roomAt(l *voicehelp.Line, x *one, size int, at float64, over func(slot int, at float64) bool) (had int, err error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.line != l {
 		return 0, voicehelp.ErrGone
+	}
+	for _, y := range o.have { // what does not sound any more, though its notes say that it may
+		if y.file && y.size > 0 && at < y.ends+after && !slices.ContainsFunc(y.slots, func(slot int) bool { return !over(slot, at) }) {
+			y.ends = at - after
+		}
 	}
 	for {
 		held, n := size, 1 // with those that are in use
@@ -407,7 +455,7 @@ func (o *own) roomAt(l *voicehelp.Line, x *one, size int, at float64) (had int, 
 			}
 			all, many = all+y.size, many+1
 			switch {
-			case y.file && at < y.last+y.lasts+after, y.busy != nil, !y.heard.IsZero() && time.Since(y.heard) <= played:
+			case y.file && at < y.ends+after, y.busy != nil, !y.heard.IsZero() && time.Since(y.heard) <= played:
 				held, n = held+y.size, n+1
 			case oldest == "" || y.last < o.have[oldest].last:
 				oldest = name
@@ -445,7 +493,7 @@ func (s *source) ForAFile(file bool) {
 	if s.file && !file {
 		s.h.own.done()
 	}
-	s.file, s.unroomed = file, nil
+	s.file, s.unroomed, s.began = file, nil, map[int]float64{}
 }
 
 // giveForAFile is the last of Give for a set that is made for a file: a note that strikes a sample of the person's own
@@ -454,6 +502,12 @@ func (s *source) giveForAFile(notes []voicehelp.Note, upTo float64) {
 	s.loading.Store(true)
 	defer s.loading.Store(false)
 	from := 0
+	// over reports whether a slot is silent at a time, by what has been made: not where a note began in it just before, as
+	// it may have been made or not
+	over := func(slot int, at float64) bool {
+		p, frame := s.player(), s.frame(at)-voicehelp.Block
+		return p != nil && s.frame(s.began[slot]) < frame && !p.Rings(slot, frame-1)
+	}
 	hand := func(to int, upTo float64) {
 		some := notes[from:to]
 		from = to
@@ -462,13 +516,20 @@ func (s *source) giveForAFile(notes []voicehelp.Note, upTo float64) {
 	}
 	for i := 0; i < len(notes); i++ {
 		n := notes[i]
-		if !n.Own {
+		if n.Slot < 0 { // it changes something, in whatever slots
 			continue
 		}
-		heard, why := s.h.own.strike(s.h.now(), n.Drum, n.At, func(at float64) {
+		if !n.Own {
+			s.began[n.Slot] = n.At
+			continue
+		}
+		heard, why := s.h.own.strike(s.h.now(), n, func(at float64) {
 			hand(i, at)
 			s.madeTo(s.frame(at) - voicehelp.Block)
-		})
+		}, over)
+		if heard {
+			s.began[n.Slot] = n.At
+		}
 		if heard {
 			continue
 		}
