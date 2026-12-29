@@ -114,6 +114,45 @@ func TestTheSourceMakesTheSoundOfItsNotes(t *testing.T) {
 	}
 }
 
+// takes is a source that sounds the person's own samples but one that is too long.
+type takes struct {
+	*aheadtest.Steps
+	ready []string
+	waits time.Duration
+}
+
+func (*takes) Own(names []string) map[string]bool { return map[string]bool{"mine": true, "bell": true} }
+func (s *takes) Ready(names []string, wait time.Duration) {
+	s.ready, s.waits = append(s.ready, names...), max(s.waits, wait)
+}
+
+// A source that sounds the person's own samples is given their notes too, and has them made ready as the set
+// is run. A file waits for them.
+func TestTheSourceSoundsTheirOwnSamples(t *testing.T) {
+	src := &takes{Steps: &aheadtest.Steps{Voices: []string{"bell"}, Samples: []string{"thud", "mine"}}}
+	p := player(t, ahead.Options{Wait: 5 * time.Second, Samples: func() []string { return []string{"mine", "long"} },
+		Uses: func(code string) []string { return rounds.New().Read(code).Samples },
+		Sound: func(o lang.Options) (ahead.Source, error) {
+			_, err := src.Open(o)
+			return src, err
+		}})
+	p.Unheard(true)
+	if err := p.Update(voiced + "  hit long for 0.25\n"); err != nil {
+		t.Fatal(err)
+	}
+	_, notes := rendered(t, p, 100)
+	marks := map[string]bool{}
+	for _, n := range notes {
+		marks[n.Voice+n.Drum] = n.Sounded
+	}
+	if !marks["minemine"] || marks["longlong"] {
+		t.Errorf("sounded: %v", marks)
+	}
+	if !slices.Contains(src.ready, "mine") || src.waits == 0 {
+		t.Errorf("made ready are %v, and it waits %v", src.ready, src.waits)
+	}
+}
+
 // A part that is taken out of the set sounds until its long note is over, and
 // is then gone. A set with nothing in it ends everything at once, and so does
 // starting again; the clock then begins anew, for the source too.

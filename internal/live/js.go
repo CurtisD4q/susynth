@@ -6,6 +6,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // WithJS runs the JavaScript that code written for glicol.org carries
@@ -17,6 +18,27 @@ import (
 func WithJS(l runner.Runner, code string) (string, []Note, runner.Places) {
 	code, notes, back, _ := language{Runner: l}.withJS(code)
 	return code, notes, back
+}
+
+// Scripted is code as its JavaScript writes it, for whoever asks which chains
+// there are. lost is what was said of the first script that wrote nothing where
+// something was wrong: what chains it was to write is not known. "" is that each
+// was run, whatever else was said: one that found no sample by a name, say.
+func Scripted(l runner.Runner, code string) (out, lost string) {
+	out, said, back, _ := l.Expand(code, sampleNames())
+	moved, ran := back.(lang.Moved)
+	for _, n := range said {
+		if !n.Warn {
+			continue
+		}
+		if !ran { // none was run
+			return out, n.Text
+		}
+		if slices.ContainsFunc(moved.Pieces, func(p lang.MovedPiece) bool { return p.In0.Line == n.Line && p.Out0 == p.Out1 }) {
+			return out, fmt.Sprintf("line %d: %s", n.Line, n.Text)
+		}
+	}
+	return out, ""
 }
 
 // Written is code as its JavaScript writes it, where that writes parts or
