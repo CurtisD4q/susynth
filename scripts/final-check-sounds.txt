@@ -2,3 +2,4 @@
 # final-check.sh: the set as that names it, and why. A set that sounds other than
 # it did and is not here fails the check, and so does one that is here and sounds
 # the same. The next release begins with an empty list.
+own,effect  through reverb, whose echoes come round one sample later since the Sonic Pi module 0.2.0, as in Sonic Pi

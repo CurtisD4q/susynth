@@ -495,8 +495,10 @@ the_same() {
 goes_back() {
 	made "$work/tmp/after"
 	does_install "$b" "$was"
-	adds "$b" "$work/dist/glicol-$was_glicol.tar.gz" glicol "$was_glicol" -replace
+	# the Sonic Pi module first: while the new one is there 2.0.3 cannot read it, and
+	# its susynth modules ends with 1
 	adds "$b" "$work/dist/sonicpi-$was_sonicpi.tar.gz" sonicpi "$was_sonicpi" -replace
+	adds "$b" "$work/dist/glicol-$was_glicol.tar.gz" glicol "$was_glicol" -replace
 	(cd "$theirs" && sha256sum --quiet -c "$work/before-files") || no "a set or a sample is not as it was"
 	renders "$b" "$exe" "$theirs/sets" "$work/tmp/back"
 	cd "$work/tmp/before"
