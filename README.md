@@ -3057,6 +3057,8 @@ run with the ordinary tests: `go test ./kit/music -fuzz FuzzWhatIsTyped`, `./int
 set can have says where in the editor it is changed without typing it, or why it is typed
 (`internal/ui/controls.go`), and a test fails for one that does not.
 
+On a computer with a single processor it is not asked for: the rest of susynth needs that one too.
+
 ### Verification status
 
 Verified in a sandbox, by tests that run Glicol's real engine:
