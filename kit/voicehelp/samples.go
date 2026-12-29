@@ -40,6 +40,9 @@ const (
 	MostSamples, MostHeld = 1024, 256 << 20
 )
 
+// ErrNoSound is of a recording that has not a frame.
+var ErrNoSound = errors.New("there is no sound in it")
+
 // Size is how many bytes it is as it crosses.
 func (s *Sound) Size() int { return 4 * (len(s.Left) + len(s.Right)) }
 
@@ -48,7 +51,7 @@ func (s *Sound) check() error {
 	case s.Rate < 1000 || s.Rate > 384000:
 		return fmt.Errorf("it has %d frames a second", s.Rate)
 	case len(s.Left) == 0:
-		return errors.New("there is no sound in it")
+		return ErrNoSound
 	case s.Right != nil && len(s.Right) != len(s.Left):
 		return errors.New("its sides are not as long as each other")
 	case s.Size() > MostSample:

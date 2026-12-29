@@ -555,6 +555,9 @@ func (p *Player) Unheard(unheard bool) {
 	if p.unheard = 0; unheard {
 		p.unheard, p.holdTo = 2*p.o.Limit, time.Time{}
 	}
+	if f, ok := p.src.(FileMaker); ok {
+		f.ForAFile(unheard)
+	}
 }
 
 // waits is how long a block waits for its notes, and for its sound. p.mu is held.
