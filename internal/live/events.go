@@ -12,7 +12,7 @@ import (
 )
 
 // Events plays code offline for seconds, as the editor would, and tells
-// what happens, a line each, with the sample of the engine's clock it
+// what happens before they are over, a line each, with the sample of the engine's clock it
 // happens on: the chains heard whenever they change, every note (its
 // chain, MIDI note, what plays it, how long it sounds, and where in the
 // code it lights), a song's sections as they start, and what the set
@@ -32,7 +32,11 @@ func EventsIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, second
 	}
 	s.feed.forAFile()
 	var out []string
+	end := int64(seconds * engine.SampleRate)
 	add := func(at int64, format string, a ...any) {
+		if at >= end { // the sound is made a little further, for the limiter to look ahead
+			return
+		}
 		out = append(out, fmt.Sprintf("%d ", at)+fmt.Sprintf(format, a...))
 	}
 	s.feed.mu.Lock()
@@ -107,7 +111,12 @@ func EventsIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, second
 		}
 		return nil
 	}, func([]float32) error { return nil })
-	tell(eng.Rendered())
+	if err == nil { // it failed in the very last of it
+		if ferr := s.feed.takeErr(); ferr != nil {
+			err = fmt.Errorf("%s itself failed: %s", s.in().title(), firstLine(ferr.Error()))
+		}
+	}
+	tell(min(eng.Rendered(), end-1)) // what was said last is told, whenever it came
 	slices.SortStableFunc(out, func(a, b string) int {
 		var x, y int64
 		fmt.Sscan(a, &x)

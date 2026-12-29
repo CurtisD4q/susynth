@@ -2970,7 +2970,7 @@ susynth's tests fetch that module at a commit written in `internal/modtest`.
 
 `susynth events set.glicol` says what the whole program does with a set, with no sound:
 every note with where it lights in the code, the chains as they change, a song's sections and
-what the log says, each on the sample it happens on (`-then other.glicol` runs a change
+what the log says, each on the sample it happens on. It is 8 seconds of the set, or `-seconds 4`: what comes before they are over, and not a note that begins as they end (`-then other.glicol` runs a change
 halfway, as `Alt+Enter` would):
 
 ```

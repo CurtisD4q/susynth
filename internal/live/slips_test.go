@@ -49,6 +49,10 @@ func TestTheSlipsInALanguageOfNotes(t *testing.T) {
 		"# pattern riff: 60 _ 63 _":        "does nothing here",
 		"# verse key +3":                   "does nothing here",
 		"# record \\riff 4 beats from low": "does nothing here",
+		"# lead vel 0.5":                   "is not read: such a line does nothing in a language",
+		"# lead follows bass":              "is not read: such a line does nothing in a language",
+		"# lead follows the bass here":     "",
+		"# lead slide down slowly":         "",
 		"tempo 90 # its own":               "", // no line of susynth's
 		"# bpm 120":                        "",
 		"# time 3/4":                       "",

@@ -217,7 +217,16 @@ func nearly(s *songmodel.Set, text string) string {
 		return ""
 	}
 	if s.Hears(f[0]) {
+		number := len(f) > 2 && numbered.MatchString(f[2])
 		switch f[1] {
+		case "swing", "humanise", "humanize", "vel", "len", "slide", "strum":
+			if number {
+				return "such a line does nothing in a language that gives its notes itself"
+			}
+		case "follows":
+			if len(f) == 3 {
+				return "such a line does nothing in a language that gives its notes itself"
+			}
 		case "sends":
 			return in("write MARK " + f[0] + " sends 0.3 to BUS")
 		case "ducks":

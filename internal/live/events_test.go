@@ -4,7 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CurtisD4q/susynth/internal/ahead"
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/kit/example/rounds"
 )
 
 // Events tells what a set does: its chains, each note and where it lights,
@@ -42,5 +44,22 @@ func TestJavaScriptKeepsPlaces(t *testing.T) {
 	ns := s.Check("##\nwindow.n = 1;\nreturn \"\"\n#\na: sin ##n*220# >> nosuch 3\n")
 	if len(ns) == 0 || ns[0].Line != 5 {
 		t.Errorf("the refusal names line %v, want 5", ns)
+	}
+}
+
+// What is told is of the seconds asked for: a note that begins as they end is not among it.
+func TestEventsEndWhereTheyAreToldTo(t *testing.T) {
+	lines, err := EventsIn(ahead.Runner(rounds.New(), openRounds, ahead.Options{}), engine.New(), testCache, "tempo 120\nlead:\n  play 60 for 0.1\n  rest 1\n", 2, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var notes []string
+	for _, l := range lines {
+		if at, what, _ := strings.Cut(l, " "); strings.HasPrefix(what, "note ") {
+			notes = append(notes, at)
+		}
+	}
+	if strings.Join(notes, " ") != "0 24000 48000 72000" {
+		t.Errorf("in two seconds there are notes at %v", notes)
 	}
 }
