@@ -1,6 +1,7 @@
 # The module interface, version 1
 
-A design to decide on. Nothing in it is built. Written on 29 December 2026 from susynth at `e95d07f`, by
+**Decided on 29 December 2026; [what was decided](#what-was-decided) is at the end.** Nothing in it was built when it was
+written, on that day, from susynth at `e95d07f`, by
 reading `kit/lang`, `kit/modwire`, `kit/voicehelp`, `kit/fxhelp`, `kit/langhelp`, `internal/modules`,
 `docs/modules.md` and `docs/voices.md` as somebody would who wants to write a module for ORCA, for Csound, or
 a bridge to TidalCycles. No such module was written: what is said of those three is read, not tried.
@@ -97,6 +98,17 @@ keyboard. It is not to be built now. These keep the way open, and cost nothing:
   asks in pieces of many sizes already.
 - **Sound that comes in** has no way to a module's voices. It would be one more ring in the shared memory. So: say that the memory is *at
   least* so many bytes, and that bytes 576 to 4095 of its first page are 0 and not to be used.
+
+## What is left room for: what is worked out from a sound
+
+Sonic Pi's `onset:` starts a sample at the third or the fifth beat that is heard in it. Where those are is worked out from the sound, which the
+voices' helper has and the language has not, and the language has to know before the note is due. Nothing goes that way today. It is not to be built
+now. What keeps the way open:
+
+- **`names`, the helper's answer, is an object, and may one day hold more** than `voices` and `samples`: facts about a sample, by
+  its name. Each end passes over a field there that it does not know.
+- **`run` may one day hold them for the language**, beside `samples` and `voices`, which are lists of names and stay so.
+- What takes long to work out can come later, in a question of its own in `Can`, or a kind of `came`: a language passes over a kind that it does not know.
 
 ## What version 1 is, and what it is not
 
@@ -197,16 +209,25 @@ fetch the modules at pinned commits.
 **susynth's own, and a language has to live with it:** 64 parts sounding at once, 256 notes together, notes a quarter of a second ahead,
 48,000 frames a second, comments as the place for a song's own lines.
 
-## What to decide
+## What was decided
 
-1. **Whether a sandboxed language of notes is played** (4). It is the shortest road for ORCA, and the safest for the person.
-   I recommend it: without it, everybody who writes a small language has to give out a program that is not shut in.
-2. **Whether text options cross** (1). I recommend yes, and before anything else.
-3. **How long interface 1 is kept** once there is a 2. I suggest two years.
-4. **The kit as a Go module of its own.** I recommend it, with the freeze.
-5. **Whether somebody outside writes a module from the page alone** before the freeze, as was done for the reader in December.
-   I recommend that, with ORCA: it is small, and it is the one that is least like the two there are.
+| | |
+| --- | --- |
+| 1 | Yes. An option's text is written as a value of MIDI and OSC is: `type` and `text` |
+| 2 | Yes |
+| 3 | The engine, `conduct` and `expand` are not in version 1. An `engine` of any other module than Glicol's is refused in plain words |
+| 4 | Yes. A language of notes in the sandbox is played, with the voices that susynth has. A `both` may have no effects |
+| 5 | Yes, with `needs` |
+| 6 | Yes, if it is under a day's work. If not it is kept out of version 1 in plain words: a language needs a comment to the line's end |
+| 7 | Yes |
+| 8 | Yes: all in small letters. What there is now is read in either case |
+| 9, 10, 12 | Yes |
+| 11 | Yes: the question |
+| `kill` | Written down as it is |
+| The memory | At least so many bytes, and those named above kept 0 |
+| `came` | Whatever is in its answer is passed over |
 
-**In what order:** 12, 9 and 10 are words and rules, and can go first. Then 1, 2, 5, 7 and 8 in one change of what crosses, with the
-frozen examples. 11 is a question and a check. 6 and 4 are each a piece of work in the program. The two modules follow. The trial comes last, and
-then the freeze.
+- **Interface 1 is kept for two years** once there is a 2.
+- **The kit becomes a Go module of its own** with the freeze, and CI runs its tests too.
+- **All of it is in susynth 2.1.0** and in the two modules that go with it, as an older susynth stays as strict as it is for ever.
+- **The trial comes before the release.** Somebody who has not read susynth writes a language for ORCA from the page alone.
