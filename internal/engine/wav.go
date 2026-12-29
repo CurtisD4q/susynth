@@ -16,7 +16,7 @@ import (
 )
 
 // WavWriter streams stereo 24-bit PCM to a WAV file (dithered from the
-// engine's float output) and patches the header on Close. 24 bits keep
+// engine's float output) and patches the header each second and on Close. 24 bits keep
 // everything the engine makes: the floor sits ~144 dB down.
 type WavWriter struct {
 	f      wavFile
@@ -25,6 +25,7 @@ type WavWriter struct {
 	enc    *pcm.Encoder
 	sr     int
 	frames int64
+	told   int64 // the frames that the header in the file was last told of
 	buf    []byte
 }
 
@@ -92,7 +93,17 @@ func (w *WavWriter) Write(s []float32) error {
 		return err
 	}
 	w.frames += int64(len(s) / 2)
-	return nil
+	if w.frames-w.told < int64(w.sr) {
+		return nil
+	}
+	// Once a second the file is made whole as far as it is: were susynth or the computer to end now,
+	// it would be played up to here.
+	w.told = w.frames
+	if err := w.w.Flush(); err != nil {
+		return err
+	}
+	_, err := w.f.WriteAt(w.header(), 0)
+	return err
 }
 
 // Frames returns the number of stereo frames written so far; after a

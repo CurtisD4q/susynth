@@ -510,12 +510,7 @@ func (a *App) shutdown() {
 	}
 	// First what must not be missed and takes no time, for a signal gives all of this
 	// a second or so (signals.go), and an export or a language that is starting can take longer.
-	a.eng.SetOutputs(nil) // the notes that are held on a MIDI output end
-	for _, o := range a.outs {
-		o.Close()
-	}
-	a.eng.StopRecording() // a recording still going is finished and kept
-	a.keepSettings()
+	a.endFirst()
 	a.exports.end(3 * time.Second) // what one has written is taken away, and not left hidden
 	a.seqCancel()
 	if a.lnk != nil {
@@ -537,6 +532,16 @@ func (a *App) shutdown() {
 	}
 	a.seq.Close()
 	a.stopAudio()
+}
+
+// endFirst is what must not be missed as susynth ends, and takes no time.
+func (a *App) endFirst() {
+	a.eng.SetOutputs(nil) // the notes that are held on a MIDI output end
+	for _, o := range a.outs {
+		o.Close()
+	}
+	a.eng.StopRecording() // a recording still going is finished and kept
+	a.keepSettings()
 }
 
 // keepSettings writes the settings as susynth ends.

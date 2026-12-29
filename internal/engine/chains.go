@@ -185,6 +185,7 @@ func (e *Engine) takeChains(n int, in []float32) (names []string, bufs [][]float
 		e.noteLevels(names, bufs, notes, n)
 	}
 	if sf, ok := e.chains.(SentFeed); ok {
+		e.endMuted()
 		e.sendOut(sf.Sent())
 	}
 	// notes played by hand: on the chains that are heard, from this block
@@ -339,8 +340,8 @@ type sentKey struct {
 }
 
 // sendOut gives the outputs what the chains send, at the moment that what sounds then is
-// heard. A chain that is muted, or left out of a song's section, sends nothing but the
-// ends of the notes that it had sent; and the end of a note that it did not send for that is
+// heard. A chain that is muted, or left out of a song's section, sends nothing, and the
+// notes that it holds have been ended (endMuted); the end of a note that it did not send for that is
 // not sent later either: another chain may play that key. e.mu is held.
 func (e *Engine) sendOut(sent []ChainSent) {
 	for _, s := range sent {
@@ -350,8 +351,7 @@ func (e *Engine) sendOut(sent []ChainSent) {
 		}
 		still := false
 		if slices.Contains(e.chainNames, s.Chain) {
-			on := e.samples + int64(s.Frame)
-			still = !audible(e.track(s.Chain), e.anySolo()) || e.gatedAt(s.Chain, on+OnTheLine) && e.gatedAt(s.Chain, on+noteEarly)
+			still = e.silentAt(s.Chain, e.samples+int64(s.Frame))
 		}
 		if ch, key, ok := s.Event.NoteOn(); ok {
 			if e.sentNotes == nil {
@@ -370,6 +370,27 @@ func (e *Engine) sendOut(sent []ChainSent) {
 			continue
 		}
 		e.emit(Event{Kind: KindSent, At: at, BPM: e.bpm, Sent: s.Event})
+	}
+}
+
+// silentAt reports whether a chain is muted, or left out, for what starts at a frame. e.mu is held.
+func (e *Engine) silentAt(chain string, at int64) bool {
+	return !audible(e.track(chain), e.anySolo()) || e.gatedAt(chain, at+OnTheLine) && e.gatedAt(chain, at+noteEarly)
+}
+
+// endMuted ends the MIDI notes that a chain sent and holds, once it is muted or left out: a mute is
+// silence. The ends that the set sends for them later are then not sent: another chain may play those
+// keys by then. e.mu is held.
+func (e *Engine) endMuted() {
+	at := e.wallAt(e.samples)
+	if len(e.outputs) == 0 || at.IsZero() {
+		return
+	}
+	for k, sent := range e.sentNotes {
+		if sent && slices.Contains(e.chainNames, k.chain) && e.silentAt(k.chain, e.samples) {
+			e.sentNotes[k] = false
+			e.emit(Event{Kind: KindSent, At: at, BPM: e.bpm, Sent: lang.Event{Kind: lang.EventMIDI, Part: k.chain, Text: k.chain, Bytes: []int{0x80 | k.channel, k.key, 0}}})
+		}
 	}
 }
 
