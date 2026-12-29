@@ -61,7 +61,7 @@ is kept, and its last line shown where the helper does not start.
 | --- | --- |
 | `hello susynth-voices 1` | first, before it reads anything, within ten seconds of being started |
 | `names` *NAMES* | once, for `names` |
-| `opened` *ID* | the player is open. The memory's file is removed then, so map it first |
+| `opened` *ID* | the player is open. *PATH* opens nothing from then on, so map it first |
 | `refused` *ID WORDS* | it is not, and why. What is sent for *ID* after that is passed over |
 | `wrong` *ID LINE WORDS* | a note cannot be sounded, or failed. *LINE* is the note's `line` (0: it has none). It is a warning in the log, at that line. Say each thing once until the next `restart`, and no more than 40 |
 | `late` *ID N* | *N* notes were left out, as they came too late |
@@ -70,7 +70,7 @@ is kept, and its last line shown where the helper does not start.
 | susynth writes | What the helper does |
 | --- | --- |
 | `names` | answers with what it can sound |
-| `open` *ID RATE PATH* | opens a player: *ID* is a number that is used once, *RATE* the frames a second (48000 now; 8000 to 96000), *PATH* a file of 8,392,704 bytes to map, shared, to read and write |
+| `open` *ID RATE PATH* | opens a player: *ID* is a number that is used once, *RATE* the frames a second (48000 now; 8000 to 96000), *PATH* a file of 8,392,704 bytes to open and to map, shared, to read and write. On Linux it is susynth's own open file (`/proc/…/fd/…`), sealed: it cannot be made shorter or longer |
 | `notes` *ID GIVEN* | takes the notes, and how far all of them are given |
 | `restart` *ID ERA FRAME* | forgets every note and every sound, clears the memory's rings, and has the clock go on at *FRAME* in *ERA* |
 | `close` *ID* | lets the player go. It answers nothing |
