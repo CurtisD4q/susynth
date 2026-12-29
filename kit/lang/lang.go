@@ -134,11 +134,14 @@ type Comment struct {
 
 // Mistake is something wrong in the text: its line, from 1 (0: the whole
 // set), the characters it is at (To 0: the whole line), and what to say.
-// Warning is one the set still plays with.
+// Warning is one the set still plays with. Absent is a Warning that is no fault
+// of the set's: it names a sound of the language's own that is left out here,
+// and not one that nobody has. A check warns of it, and the set passes.
 type Mistake struct {
 	Line, From, To int
 	Text           string
 	Warning        bool
+	Absent         bool `json:",omitempty"`
 }
 
 // Reader is the half of a language that reads text. Read is asked often,

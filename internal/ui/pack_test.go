@@ -366,6 +366,9 @@ func TestAPackToShareKeepsWhatJavaScriptWrites(t *testing.T) {
 	}{
 		"it runs":  {`##return [1,2].map(i => "v" + i + ": saw " + (55 * i) + " >> mul 0.1").join("\n")#`, false},
 		"it fails": {`##return nothing.like("v" + 1)#`, true},
+		// a warning is no failure
+		"it warns":  {`##warn("look out"); return [1,2].map(i => "v" + i + ": saw " + (55 * i) + " >> mul 0.1").join("\n")#`, false},
+		"no sample": {`##return [1,2].map(i => "v" + i + ": saw " + (55 * i) + " >> mul 0.1").join("\n") + "\nz: seq 60 >> sp \\" + s("zzz")#`, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			a := stateApp(t)
@@ -388,7 +391,7 @@ func TestAPackToShareKeepsWhatJavaScriptWrites(t *testing.T) {
 			if gone := len(holding(t, toShare, "secretchain")) == 0; gone == c.unsure {
 				t.Errorf("a chain that is gone is left out: %v", gone)
 			}
-			if said(a, "JavaScript could not be run") != c.unsure {
+			if said(a, "it is not known what the set's JavaScript was to write (line 2: JavaScript failed") != c.unsure {
 				t.Errorf("it says %q", lastSaid(a))
 			}
 		})
