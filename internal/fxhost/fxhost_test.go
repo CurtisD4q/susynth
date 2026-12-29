@@ -76,7 +76,7 @@ func open(t *testing.T, wait time.Duration) (*Host, *logs) {
 func TestAnEffectOfAHelper(t *testing.T) {
 	h, _ := open(t, 0)
 	names := h.Names()
-	if len(names) != 6 || names[0] != "test_crash" || names[4] != "test_key" || h.DefaultMix("test_half") != 0.25 || h.DefaultMix("nothing") != 1 {
+	if len(names) != 7 || names[0] != "test_crash" || names[4] != "test_key" || h.DefaultMix("test_half") != 0.25 || h.DefaultMix("nothing") != 1 {
 		t.Fatalf("names: %v", names)
 	}
 	if h.New("nothing", 48000, nil) != nil {
@@ -157,6 +157,28 @@ func TestAHelperThatStopsIsStartedAgain(t *testing.T) {
 	}
 	if !l.has("stopped and was started again") {
 		t.Errorf("nothing was said: %v", l.lines)
+	}
+}
+
+// A helper that writes a line that is none of the protocol's is ended and started
+// again, as one of a language or of voices is, and the person is told why.
+func TestAHelperThatWritesAnotherLineIsStartedAgain(t *testing.T) {
+	h, l := open(t, 0)
+	half := h.New("test_half", 48000, map[string]float64{"gain": 3})
+	in, out := []float32{0.5, 0.25}, make([]float32, 2)
+	h.New("test_line", 48000, nil).Process(out, in)
+	for until := time.Now().Add(20 * time.Second); !l.has("the test effects wrote a line that is none of susynth-fx's: the program was ended and started again"); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(until) {
+			t.Fatalf("said %q", l.lines)
+		}
+	}
+	for until := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if half.Process(out, in); out[0] == 1.5 {
+			break
+		}
+		if time.Now().After(until) {
+			t.Fatalf("the effect was not made again: %v", out)
+		}
 	}
 }
 

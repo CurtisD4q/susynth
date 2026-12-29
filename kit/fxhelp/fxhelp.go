@@ -19,11 +19,17 @@
 // Fields are parted by tabs. new and tick are answered in the effect's
 // memory: the number of the block finished (new is block 1) and how it
 // went, with how long the effect lives on after its sound is gone.
+//
+// A line that is none of these ends the talk, on either side, as it does with
+// the lines of a language (kit/langhelp) and of voices (kit/voicehelp). A
+// field in the JSON that is not known, and an option that is no number, are
+// left alone.
 package fxhelp
 
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -212,22 +218,27 @@ func Serve(src fx.Source, in io.Reader, out io.Writer) error {
 			rate, err := strconv.ParseFloat(f[3], 64)
 			opts, ok := options(f[5])
 			if err != nil || !ok || units[f[1]] != nil {
-				continue
+				return errors.New("a line that makes nothing")
 			}
 			u := &served{jobs: make(chan job, 64)}
 			units[f[1]] = u
 			go u.run(src)
 			u.jobs <- job{what: "new", name: f[2], rate: rate, path: f[4], opts: opts, block: 1}
 		case f[0] == "set" && len(f) == 4:
-			if u, opts := units[f[1]], f[3]; u != nil {
-				if o, ok := options(opts); ok {
-					u.jobs <- job{what: "set", name: f[2], opts: o}
-				}
+			o, ok := options(f[3])
+			if !ok {
+				return errors.New("a line that sets nothing")
+			}
+			if u := units[f[1]]; u != nil {
+				u.jobs <- job{what: "set", name: f[2], opts: o}
 			}
 		case f[0] == "tick" && len(f) == 5:
 			frames, err1 := strconv.Atoi(f[2])
 			block, err2 := strconv.ParseUint(f[3], 10, 32)
-			if u := units[f[1]]; u != nil && err1 == nil && err2 == nil {
+			if err1 != nil || err2 != nil {
+				return errors.New("a line that asks for no block")
+			}
+			if u := units[f[1]]; u != nil {
 				u.jobs <- job{what: "tick", frames: frames, block: uint32(block), keyed: f[4] == "1"}
 			}
 		case f[0] == "free" && len(f) == 2:
@@ -235,6 +246,8 @@ func Serve(src fx.Source, in io.Reader, out io.Writer) error {
 				close(u.jobs)
 				delete(units, f[1])
 			}
+		default:
+			return errors.New("a line that is none of " + Protocol + "'s")
 		}
 	}
 	return sc.Err()
@@ -255,11 +268,18 @@ func Words(text string) string {
 	return text
 }
 
-// options reads an effect's options from JSON.
+// options reads an effect's options from JSON. One that is no number is of a
+// kind that is not known here, and is left out.
 func options(s string) (map[string]float64, bool) {
-	o := map[string]float64{}
-	if err := json.Unmarshal([]byte(s), &o); err != nil {
+	var all map[string]any
+	if err := json.Unmarshal([]byte(s), &all); err != nil {
 		return nil, false
+	}
+	o := make(map[string]float64, len(all))
+	for name, v := range all {
+		if x, ok := v.(float64); ok {
+			o[name] = x
+		}
 	}
 	return o, true
 }

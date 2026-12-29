@@ -81,6 +81,7 @@ an `expander` (what runs a set's JavaScript), an `engine`, an `engine-0-13-5` an
 | `source` | no | where the module comes from | one line, 200 characters at most |
 | `extensions` | a language, and both: yes; effects: must be absent | the endings of the language's files | 1 to 8, each a `.` then 1 to 15 small letters or digits |
 | `voices` | no | that the helper sounds the notes of its language too: see [voices.md](voices.md) | `true` or `false`, and only where `kind` is `both` |
+| `needs` | no | the least [interface](#the-interface-and-its-number) susynth has to have for it | a number from 1. One that needs more than this susynth has is refused as needing a later one |
 | `files` | yes | the module's files, by what each is for | 1 to 16 entries |
 
 Each entry of `files` has a key, which says what the file is for, and two fields:
@@ -90,8 +91,6 @@ Each entry of `files` has a key, which says what the file is for, and two fields
 | the key (`reader`, `helper-linux-amd64`, `samples`) | a small letter, then small letters, digits and `-`, 40 characters at most |
 | `name` | the file's name in the module's folder: letters, digits, `.`, `_` and `-`, 80 characters at most, starting with a letter or digit, with no `..` in it, and not `module.json`. No folders. Two entries may not name the same file, whatever the case of its letters |
 | `sha256` | the SHA-256 of the file, 64 small hex digits (`sha256sum reader.wasm` prints it; capital letters are refused). **Needed for a helper program, and for an engine if it is to be loaded.** For any other file it may be left out; where it is given, it is checked |
-
-| `needs` | no | the least [interface](#the-interface-and-its-number) susynth has to have for it | a number from 1. One that needs more than this susynth has is refused as needing a later one |
 
 **A field susynth does not know** does not stop the module: a later susynth may know it. `modules add` and `susynth
 modules` say which it is, as it may be a slip. One that begins with `x-` is yours, and nothing is said of it. In `files`, whose
@@ -124,6 +123,12 @@ to mean something else, and never for what is added. How something is added, and
   its `value` as a number.
 - **Which effects a language takes** by name it says itself, if it answers `takes-fx` (`lang.EffectTaker`): for each name whether it is taken, and if not what
   to write instead. susynth then does not tell a person to add a module that would not help.
+- **What is not known** is treated alike by susynth and by all three helpers (`kit/fxhelp`, `kit/langhelp`, `kit/voicehelp`). An unknown
+  field, kind of event, kind of `came` or ability is passed over in silence, and the rest is done. An unknown **line**, or one with too few or too many
+  parts, ends the talk: the helper ends, or susynth ends it, says why, and starts it again. So a helper writes nothing else to its
+  standard output; what it has to say to its maker goes to standard error.
+- **The answer to `came` is empty.** One day it may hold something. Whatever is in it now, susynth passes over.
+- **How far ahead a language is asked** is susynth's to choose, and may change. Do not count on a quarter of a second.
 
 An `engine` is no part of it: what an engine is asked is Glicol's own, and a module of another name that lists one is refused.
 
@@ -423,8 +428,8 @@ must not be there. susynth cannot see whether a helper does.
 **Voices of its own.** The helper can sound the language's notes as well, with synths and samples of
 the module's: `module.json` then has `"voices": true`, and the helper is started a third time, with
 the word `voices`. [voices.md](voices.md) has all that it must answer. Where a module has none,
-susynth plays each part with a tone of its own. The person's own samples are susynth's to play
-either way.
+susynth plays each part with a tone of its own. The person's own samples are susynth's to play,
+unless the voices say that they sound them (`own`).
 
 **Its sets are played by the editor and by the commands**, with those voices or susynth's own. As
 a set is made for a file (`render`, `export`, `midi`, `hear`) nothing is late: susynth waits for each
@@ -490,7 +495,6 @@ With Glicol taken out of the program:
   tried.
 - **Effects helpers on Windows.** There is no shared memory for them there. A language in a helper
   needs none, and was not tried there.
-- **The voices of a language in a helper.** Its notes are played by susynth's own.
 - **Fetching.** susynth downloads no module; a person downloads one and adds it from where
   it is.
 - **Signatures, and a list of modules to choose from.** There are none. susynth knows two

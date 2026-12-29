@@ -75,7 +75,7 @@ is kept, and its last line shown where the helper does not start.
 | susynth writes | What the helper does |
 | --- | --- |
 | `names` | answers with what it can sound |
-| `open` *ID RATE PATH* | opens a player: *ID* is a number that is used once, *RATE* the frames a second (48000 now; 8000 to 96000), *PATH* a file of 8,392,704 bytes to open and to map, shared, to read and write. On Linux it is susynth's own open file (`/proc/…/fd/…`), sealed: it cannot be made shorter or longer |
+| `open` *ID RATE PATH* | opens a player: *ID* is a number that is used once, *RATE* the frames a second (48000 now; 8000 to 96000), *PATH* a file of at least 8,392,704 bytes to open and to map, shared, to read and write. On Linux it is susynth's own open file (`/proc/…/fd/…`), sealed: it cannot be made shorter or longer |
 | `notes` *ID GIVEN* | takes the notes, and how far all of them are given |
 | `restart` *ID ERA FRAME* | forgets every note and every sound, clears the memory's rings, and has the clock go on at *FRAME* in *ERA* |
 | `close` *ID* | lets the player go. It answers nothing |
@@ -158,13 +158,17 @@ A language may open effects round some of its notes, and change a note or an eff
 | `effect-end` | no more plays into it but notes that have been given. It rings on until it is over |
 | `change` | the `options` of the note or the effect `id` change, from that moment |
 
-- A number is above 0 and below 2 to the 53rd, and is never used again in a player.
+- A number is above 0 and below 2 to the 40th (1,099,511,627,776), and is never used again in a player. susynth leaves out
+  an event with another, without a word.
 - **`NAME_slide`** is over how many seconds the option `NAME` gets to where a change has it. It holds for the
   changes after it too.
 - **Each part has an effect of its own.** The code says no more than which effect a note plays into, and an effect
   may be round several parts. So a part gets one, of the same options, with its first note into it, and a change goes
   to each part's. An effect that moves by itself is then where it would be, had it run since it opened. What answers to
   how loud its sound is does not do the same for two parts as for their sum: whoever writes the effects says so.
+- **`kill`**, in a `change` of an effect, ends it at once where it is not 0: what plays into it is not heard from then on, and
+  neither is what it rings on for. It cannot be taken back, and an effect needs no option of that name for it. In a `change` of a note it is an
+  option as any other, and the voice's to do.
 - These three are **never left out for being late**: one that is late is done at once.
 - An effect that the helper has not, or that fails, is left out: what plays into it is heard without it, and that
   is `wrong`, once, at its line.
@@ -180,7 +184,8 @@ Where the effects of a player may hold only so much memory, `Voices` says how mu
 ## The memory
 
 Each player has one piece of memory with the helper, in the byte order of the computer. All of it is
-0 when it is opened.
+0 when it is opened. It is **at least** 8,392,704 bytes: a later susynth may put more behind the rings, so do not refuse a
+longer one.
 
 | At byte | What | Who writes |
 | --- | --- | --- |
@@ -189,6 +194,7 @@ Each player has one piece of memory with the helper, in the byte order of the co
 | 16 | `tick`, 32 bits: 1 more at each change of `made` | the helper |
 | 20 | `turn`, 32 bits: 1 more at each change of `read` | susynth |
 | 64 | `until`, 64 times 64 bits: for each slot, the frame its sound ends at, as far as it is made. It says whether a part still rings | the helper |
+| 576 | nothing yet, up to 4096. These stay 0, and are not to be used: a later susynth may give them a meaning | nobody |
 | 4096 | the rings: 64 slots of 16,384 frames each, a frame being two 32-bit floats, left and right | the helper |
 
 **A mark** is an era in its top 24 bits and a frame in the 40 below. The first era is 0 and starts at
