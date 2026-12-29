@@ -37,6 +37,11 @@ func TestWarmSaysWhatWasKept(t *testing.T) {
 	if len(kept) == 0 {
 		t.Fatal("nothing was kept")
 	}
+	if raceOn {
+		// each case compiles the engine anew, in a program that has the detector
+		// too: half a minute each. The others are run without it
+		return
+	}
 	for _, f := range kept {
 		if err := os.Truncate(f, 1000); err != nil {
 			t.Fatal(err)
