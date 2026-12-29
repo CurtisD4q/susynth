@@ -487,7 +487,7 @@ func (g *graph) run(block int64, frames int, playing, coming func(*unit) bool, p
 		}
 		u.quiet = float64(to-u.busy) >= rings*float64(g.rate)
 		inner := slices.ContainsFunc(g.units, func(x *unit) bool { return x.in == u && !x.gone })
-		if u.gone = u.quiet && !inner && (u.of.ended || u.of.killed); u.gone {
+		if u.gone = u.quiet && !inner && (u.of.killed || u.of.ended && !g.holds(u.of)); u.gone {
 			delete(u.of.units, u.slot)
 			u.room.move(nil)
 			u.letGo()
@@ -505,6 +505,28 @@ func (g *graph) run(block int64, frames int, playing, coming func(*unit) bool, p
 			delete(g.effects, id)
 		}
 	}
+}
+
+// holds reports whether an effect that is open lies in e, so that a note may play
+// into e yet. It is not to go by whether that note has been given already: e
+// would be made anew for it, without what it held.
+func (g *graph) holds(e *opened) bool {
+	for _, x := range g.effects {
+		if !x.ended && !x.killed && x.lies(e) {
+			return true
+		}
+	}
+	return false
+}
+
+// lies reports whether e lies in another, at any depth.
+func (e *opened) lies(in *opened) bool {
+	for e = e.in; e != nil; e = e.in {
+		if e == in {
+			return true
+		}
+	}
+	return false
 }
 
 func (u *unit) rings(wrong func(int, string)) float64 {
