@@ -89,6 +89,10 @@ func Serve(src Source, in io.Reader, out io.Writer) error {
 		t.Tell(func(text string) { say("say", Words(text)) })
 	}
 	players := map[string]*served{}
+	sounds := &shelf{}
+	samples := make(chan []string, 256)
+	defer close(samples)
+	go sounds.takes(samples, say)
 	defer func() {
 		for _, p := range players {
 			p.tell(told{what: "close"})
@@ -121,6 +125,7 @@ func Serve(src Source, in io.Reader, out io.Writer) error {
 				say("refused", f[1], Words(err.Error()))
 				continue
 			}
+			p.handed = sounds
 			players[f[1]] = p
 			say("opened", f[1])
 			go p.run(src)
@@ -146,6 +151,12 @@ func Serve(src Source, in io.Reader, out io.Writer) error {
 				p.tell(told{what: "close"})
 				delete(players, f[1])
 			}
+		case f[0] == "sample" || f[0] == "unsample":
+			line := sampleLine(sc.Text())
+			if line == nil {
+				return errors.New("a line that is of no sample")
+			}
+			samples <- line
 		default:
 			return errors.New("a line that is none of " + Protocol + "'s")
 		}
@@ -163,11 +174,12 @@ type told struct {
 
 // served is a player in the helper.
 type served struct {
-	id   string
-	rate int
-	reg  *beside.Region
-	mem  Mem
-	say  func(fields ...string)
+	id     string
+	rate   int
+	reg    *beside.Region
+	mem    Mem
+	say    func(fields ...string)
+	handed *shelf // the samples that are not the helper's own
 
 	mu    sync.Mutex
 	lines []told
@@ -436,7 +448,7 @@ func (p *served) block(voices Voices, off, frames int) {
 			p.wrong(n.Line, fmt.Sprintf("more than %d notes sound together, and the rest are left out", MostVoices))
 			continue
 		}
-		v, err := started(voices, n.Event)
+		v, err := p.started(voices, n.Note)
 		if err != nil {
 			p.wrong(n.Line, err.Error())
 			continue
@@ -498,13 +510,24 @@ func (p *served) sound(s *sounding, first int64, off, frames int) (more bool) {
 
 // started asks for a note's voice, and asked has it go on. A voice that fails is
 // one note that is not heard, and not the end of the helper.
-func started(voices Voices, ev lang.Event) (v Voice, err error) {
+func (p *served) started(voices Voices, n Note) (v Voice, err error) {
 	defer func() {
 		if why := recover(); why != nil {
 			v, err = nil, fmt.Errorf("a note failed as it started: %v", why)
 		}
 	}()
-	return voices.Start(ev)
+	if !n.Own {
+		return voices.Start(n.Event)
+	}
+	to, ok := voices.(Sampler)
+	if !ok {
+		return nil, errors.New("these voices play no samples but their own")
+	}
+	s := p.handed.get(n.Drum)
+	if s == nil {
+		return nil, fmt.Errorf("the sample %s is not read yet, and is silent until it is", n.Drum)
+	}
+	return to.Sample(n.Event, s)
 }
 
 func asked(v Voice, out []float32) (more bool, wrong string) {
@@ -570,7 +593,7 @@ func (e *early) add(notes []Note) {
 	}
 	e.mu.Lock()
 	for _, n := range notes {
-		if n.Kind == lang.EventNote {
+		if n.Kind == lang.EventNote && !n.Own {
 			e.notes = append(e.notes, n.Event)
 		}
 	}

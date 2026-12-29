@@ -57,7 +57,8 @@ type source struct {
 	at   atomic.Int64 // the frame that all before has been heard
 	lost atomic.Bool  // it had a player and lost it, with the sound it had
 
-	full   bool // that there are too many parts has been said
+	full   bool            // that there are too many parts has been said
+	own    map[string]bool // the samples of the person's own that the helper sounds
 	said   []lang.Event
 	idx    []int // Render's own
 	closed bool
@@ -66,6 +67,7 @@ type source struct {
 var _ interface {
 	ahead.Source
 	ahead.Named
+	ahead.Keeper
 } = (*source)(nil)
 
 // mostNotes is the most notes kept for a helper started again.
@@ -161,6 +163,7 @@ func (s *source) Give(notes []lang.Event, upTo float64) {
 			break
 		}
 	}
+	own := s.own
 	s.show()
 	s.mu.Unlock()
 	s.gone(at)
@@ -171,7 +174,7 @@ func (s *source) Give(notes []lang.Event, upTo float64) {
 			continue
 		}
 		if slot := slots[notes[i].Part]; slot >= 0 {
-			given = append(given, voicehelp.Note{Slot: slot, Event: notes[i]})
+			given = append(given, voicehelp.Note{Slot: slot, Own: own[notes[i].Drum], Event: notes[i]})
 		}
 	}
 	room := mostNotes - len(s.notes)
@@ -180,6 +183,9 @@ func (s *source) Give(notes []lang.Event, upTo float64) {
 			s.notes = append(s.notes, n)
 			room--
 		}
+	}
+	if names := struck(given); len(names) > 0 {
+		s.h.own.ready(s.h.now(), names)
 	}
 	if p != nil {
 		s.give(p, given, upTo)
@@ -232,6 +238,7 @@ func (s *source) open(l *voicehelp.Line) {
 	s.show()
 	s.mu.Unlock()
 	s.gone(at)
+	s.h.own.ready(l, struck(s.notes)) // one that was started again has none of them
 	s.give(p, slices.Concat(s.opened(), s.notes), s.till)
 }
 
