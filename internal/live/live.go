@@ -1537,7 +1537,11 @@ func (s *Seq) triedSaid() (notes []Note) {
 	s.trialMu.Unlock()
 	for _, ev := range trial.Said() {
 		if ev.Kind == lang.EventMistake && ev.Line > 0 {
-			notes = append(notes, Note{Kind: "err", Line: ev.Line, Text: ev.Text, Warn: true})
+			n := Note{Kind: "err", Line: ev.Line, Text: ev.Text, Warn: true}
+			if ev.Absent {
+				n.Kind = "log" // the set passes
+			}
+			notes = append(notes, n)
 		}
 	}
 	return notes

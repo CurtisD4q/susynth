@@ -158,6 +158,10 @@ type Event struct {
 
 	Text string `json:"text,omitempty"` // what was said, or went wrong, or an OSC address
 
+	// Absent is Mistake.Absent, of a mistake that was said as the set was taken. It is the
+	// program's own note, and a language gives none.
+	Absent bool `json:"-"`
+
 	// Port is where the code would have what it sends go: a MIDI port by its name, or
 	// for OSC a "host:port" ("": it does not say). It is a wish, and the program decides.
 	Port   string  `json:"port,omitempty"`

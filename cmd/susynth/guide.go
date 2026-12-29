@@ -2,7 +2,6 @@ package main
 
 import (
 	_ "embed"
-	"strings"
 
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
@@ -24,11 +23,10 @@ var mixingText string
 func guideSet() string   { return exampleOf(lang.ExampleGuideSet, "") }
 func guideTraps() string { return exampleOf(lang.ExampleGuideTraps, "") }
 
-// guideSample says whose samples susynth samples lists, and how the
-// language's code names one.
+// guideSample says what susynth samples lists, and how the language's code
+// names one.
 func guideSample() string {
-	name := language.Describe().Name
-	said := strings.ToUpper(name[:1]) + name[1:] + "'s own samples"
+	said := "your sample banks"
 	if word := exampleOf(lang.ExampleSampleWord, "NAME"); word != "" {
 		said += " (" + word + ")"
 	}
@@ -106,7 +104,7 @@ A SET
   {//} lead vel 100 60 80                   each note's level; lead len 2 its length, in steps
 `) + guideSet() + inWords(`
 FINDING NAMES
-  susynth samples                  `) + guideSample() + inWords(` and your banks
+  susynth samples                  `) + guideSample() + inWords(`, and the Sonic Pi module's, for .rb sets
   susynth instruments              sampled instruments to install (piano, rhodes, bass...)
   susynth plugins                  the CLAP and VST3 plug-ins found
   susynth plugins "Nekobi"         one plug-in's controls, their ranges, and its presets

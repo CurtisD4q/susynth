@@ -39,7 +39,7 @@ of music in a language, such as `song.glicol`.
 | A language's reader | `reader` | a WebAssembly file that reads a set's text: its parts, its comments, its samples, what is wrong in it | yes, shut in a sandbox inside susynth |
 | A helper | `helper-linux-amd64`, `helper-linux-arm64`, … (one for each kind of computer) | a program that runs beside susynth and makes the sound of effects, or is that and a language | yes, as a program like any other, **not** shut in |
 | A language's engine | `engine`, and `engine-0-13-5` for another version a set can ask for | a WebAssembly file that plays a set | yes, shut in, but so far only the Glicol module's: see [What is not built yet](#what-is-not-built-yet) |
-| Samples | `samples` | a zip archive of FLAC files, each named for its sample (`kick.flac`) | no: it is only read |
+| Samples | `samples`, or a key that ends in it | a zip archive of FLAC files, each named for its sample (`kick.flac`); `susynth samples` lists a language's by name | no: it is only read |
 
 A module has one `kind`, which is `language`, `effects` or `both`:
 

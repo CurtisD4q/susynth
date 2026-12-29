@@ -502,7 +502,7 @@ func (p *Player) warned(at float64, wrong []lang.Mistake) {
 	defer p.mu.Unlock()
 	for _, m := range wrong {
 		if m.Warning && len(p.said) < saidKept {
-			p.said = append(p.said, lang.Event{At: at, Kind: lang.EventMistake, Line: m.Line, Text: m.Text})
+			p.said = append(p.said, lang.Event{At: at, Kind: lang.EventMistake, Line: m.Line, Text: m.Text, Absent: m.Absent})
 		}
 	}
 }

@@ -68,7 +68,7 @@ func TestTheNotesAModuleGives(t *testing.T) {
 		g, err := n.Until(1, 0)
 		// what is said of them is for TestWhatIsLeftOutIsSaid
 		g.Events = slices.DeleteFunc(g.Events, func(e lang.Event) bool { return strings.Contains(e.Text, " left out: ") })
-		if got := strings.ReplaceAll(fmt.Sprintf("%+v", g.Events), " Port: Bytes:[] Values:[]}", "}"); err != nil || got != x.want || g.UpTo != 1 {
+		if got := strings.ReplaceAll(fmt.Sprintf("%+v", g.Events), " Absent:false Port: Bytes:[] Values:[]}", "}"); err != nil || got != x.want || g.UpTo != 1 {
 			t.Errorf("%s: %s (%v), want %s", what, got, err, x.want)
 		}
 	}
