@@ -36,6 +36,7 @@ type toy struct {
 	frames int
 	at     int64
 	line   []float32
+	sum    [2]float32
 }
 
 func (f *toy) Change(options []lang.Option) {
@@ -69,6 +70,11 @@ func (f *toy) Process(x []float32) {
 	case "cuts": // the first frame of each block it is given
 		clear(x)
 		x[0], x[1] = 1, -1
+	case "sums": // all that has played into it
+		for i := range x {
+			f.sum[i%2] += x[i]
+			x[i] = f.sum[i%2]
+		}
 	case "ramp":
 		for i := 0; i < len(x); i += 2 {
 			x[i], x[i+1] = float32(f.at), -float32(f.at)
@@ -184,6 +190,40 @@ func TestAnEffectIsCutTheSameEachTime(t *testing.T) {
 		if !slices.Equal(at, want) {
 			t.Errorf("read %d frames at once: %d blocks and not %d: they begin at %v", block, len(at), len(want), at[:min(len(at), 20)])
 		}
+	}
+}
+
+// An effect that has ended is kept for as long as one in it is open: a note may play
+// into that yet, whether it has been given by then or not.
+func TestAnEffectIsKeptForTheOnesInIt(t *testing.T) {
+	l, _ := talk(t, &fxSteps{})
+	given := []Note{
+		effect(1, 0, 0, "sums"),
+		effect(2, 1, 0, "times"),
+		effect(3, 2, 0, "times"),
+		into(1, 10, 0, 100, 2, 0.25),
+		ends(1, 200),
+		ends(2, 300),
+		into(3, 11, 0, 20000, 2, 0.25),
+		ends(3, 20100),
+	}
+	var ways [2][]float32
+	for way := range ways {
+		p := open(t, l)
+		if way == 0 {
+			p.Give(given, 1)
+			ways[way] = heard(t, p, 0, 24000, 480, 0)[0]
+			continue
+		}
+		p.Give(given[:6], given[6].At)
+		first := heard(t, p, 0, 14400, 480, 0)[0]
+		p.Give(given[6:], 1)
+		ways[way] = append(first, heard(t, p, 14400, 9600, 480, 0)[0]...)
+	}
+	if !slices.Equal(ways[0], ways[1]) {
+		a, x := edges(ways[0])
+		b, y := edges(ways[1])
+		t.Errorf("given at once it changes at %v to %v, and in two pieces at %v to %v", a, x, b, y)
 	}
 }
 
