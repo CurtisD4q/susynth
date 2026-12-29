@@ -162,6 +162,25 @@ func anothers(args []string) bool {
 	})
 }
 
+// ofNone reports whether what the program was started with is a command about a set
+// that is there, with an ending that none of the languages here has, and there is
+// one: it is told which endings there are (chosen.NotHere), and not of a language
+// that it did not ask for.
+func ofNone(args []string) bool {
+	if len(args) < 2 || chosen.Else() == nil || !slices.Contains([]string{"check", "render", "export", "events", "soak", "bench", "balance"}, args[0]) {
+		return false
+	}
+	for i, a := range args[1:] {
+		if strings.HasPrefix(a, "-") || strings.HasPrefix(args[i], "-") && !strings.Contains(args[i], "=") { // a flag, or what may be its value
+			continue
+		}
+		if st, err := os.Stat(paths.Expand(a)); err == nil && st.Mode().IsRegular() && !strings.EqualFold(filepath.Ext(a), chosen.Ending) && chosen.NotHere(a) != nil {
+			return true
+		}
+	}
+	return false
+}
+
 // takesLang are the commands that are given no set, and speak a language:
 // -lang NAME says which, where there is more than the main one.
 var takesLang = []string{"guide", "chords", "compose"}

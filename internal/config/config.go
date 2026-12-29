@@ -61,6 +61,10 @@ type Config struct {
 	// Templates is the templates.Version whose sets the sets folder has
 	// been given: they are added once, so one deleted stays deleted.
 	Templates int `json:"templates,omitempty"`
+	// Renewed is the templates.Renewal the sets folder has had: those of
+	// the template sets that are still as an earlier release wrote them are
+	// given today's text once.
+	Renewed int `json:"templates_renewed,omitempty"`
 	// FetchHosts are the sites sets may fetch samples from: a set written
 	// for glicol.org can ask for one (addSampleFiles), and is asked about
 	// the first time for each site.

@@ -190,17 +190,27 @@ func readAudio(path string) (*Sample, error) {
 
 // audioHeader reads a file's sample rate and length without decoding it.
 func audioHeader(path string) (rate int, frames int64, err error) {
+	rate, frames, _, err = soundHeader(path)
+	return rate, frames, err
+}
+
+// soundHeader is audioHeader, with how many sides the sound has: 1 or 2.
+func soundHeader(path string) (rate int, frames int64, sides int, err error) {
 	in, err := sounds.Info(path)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	if in.Format.Rate < 1000 || in.Format.Rate > maxSampleRate {
-		return 0, 0, fmt.Errorf("unsupported sound (%d Hz)", in.Format.Rate)
+		return 0, 0, 0, fmt.Errorf("unsupported sound (%d Hz)", in.Format.Rate)
 	}
 	if in.Frames < 0 {
 		in.Frames = 0 // unknown until it is read
 	}
-	return in.Format.Rate, in.Frames, nil
+	sides = 2
+	if in.Format.Channels == 1 {
+		sides = 1
+	}
+	return in.Format.Rate, in.Frames, sides, nil
 }
 
 // ParseWAV decodes WAV data (8, 16, 24 and 32-bit PCM, 32 and 64-bit

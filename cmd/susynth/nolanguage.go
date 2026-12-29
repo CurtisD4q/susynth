@@ -60,8 +60,14 @@ func noLanguage(why error) string {
 		if !k.IsLanguage() || (broken || len(besideMain()) > 0) && k.Name != chosen.Name {
 			continue
 		}
+		add := add
 		if !broken {
-			fmt.Fprintf(&b, "\n%s: %s (%s)\n\n", k.Title, k.Brings(), k.Size())
+			fmt.Fprintf(&b, "\n%s: %s (%s)\n", k.Title, k.Brings(), k.Size())
+			if _, err := os.Stat(filepath.Join(modulesDir(), k.Name)); err == nil { // one from before it had its language
+				add = "add -replace"
+				b.WriteString("The one you have does not play sets: a later one, put in its place, does.\n")
+			}
+			b.WriteString("\n")
 		}
 		b.WriteString(strings.ReplaceAll(k.HowTo("  "), "susynth modules add ", "susynth modules "+add+" "))
 	}

@@ -23,6 +23,7 @@ type drawer struct {
 	slow  chan struct{} // where there is one, each reading waits for it
 	far   string        // the names of those whose files take long to look at
 	long  int           // how many frames they have; 0: a second
+	none  string        // one that has none
 }
 
 func (d *drawer) Fits(name string) bool { return name != "huge" }
@@ -46,6 +47,9 @@ func (d *drawer) Read(name string) (*voicehelp.Sound, error) {
 	}
 	if v < 0 {
 		return nil, errors.New("it is damaged")
+	}
+	if name == d.none {
+		return &voicehelp.Sound{Rate: rate}, nil
 	}
 	return &voicehelp.Sound{Rate: rate, Left: slices.Repeat([]float32{v}, cmp.Or(d.long, rate))}, nil
 }
@@ -273,5 +277,146 @@ func TestAHelperThatTakesNoSample(t *testing.T) {
 	}
 	if took > long/2 || !strings.Contains(l.String(), "they did not take a sample in 100ms") {
 		t.Errorf("after %v it says %q", took, l)
+	}
+}
+
+// forAFile makes so many seconds of a set for a file: its notes are given a quarter of a second ahead of what is
+// read, as ahead.Player does. It gives the loudest of each 10 ms of a part, and what was said.
+func forAFile(t *testing.T, h *Host, names []string, notes []lang.Event, seconds float64, part string) (peaks []float32, said []lang.Event) {
+	t.Helper()
+	s := open(t, h).(*source)
+	defer s.Close()
+	s.ForAFile(true)
+	s.Own(names)
+	s.Ready(names, long)
+	given, read := make(chan float64, 1), make(chan float64, 1<<16)
+	go func() {
+		defer close(given)
+		for up, i := 0.0, 0; up < seconds; {
+			for now := range read {
+				if up < now+0.25 {
+					break
+				}
+			}
+			up += 0.25
+			j := i
+			for j < len(notes) && notes[j].At < up {
+				j++
+			}
+			s.Give(slices.Clone(notes[i:j]), up)
+			i = j
+		}
+	}()
+	const n = 480
+	into := [][]float32{make([]float32, 2*n)}
+	for f := int64(0); float64(f) < (seconds-0.5)*rate; f += n {
+		read <- float64(f) / rate
+		if s.Render(f, n, []string{part}, into, 4*time.Second) {
+			t.Fatalf("missed at %.2f s: %+v", float64(f)/rate, s.Said())
+		}
+		peaks = append(peaks, slices.Max(into[0]))
+	}
+	for range 200 {
+		read <- seconds
+	}
+	<-given
+	return peaks, s.Said()
+}
+
+// A file has every sample that there is room for by the set's own time, however fast it is made: more than there may
+// be at once, one after another, are all heard.
+func TestAFileHasMoreSamplesThanThereMayBeAtOnce(t *testing.T) {
+	d := &drawer{level: map[string]float32{}, long: 480}
+	var names []string
+	var notes []lang.Event
+	for i := range voicehelp.MostSamples + 60 {
+		name := fmt.Sprintf("s%d", i)
+		names, d.level[name] = append(names, name), 0.5
+		notes = append(notes, strike("a", name, float64(i)*0.08))
+	}
+	h, l := ownHost(t, d)
+	peaks, said := forAFile(t, h, names, notes, float64(len(notes))*0.08+1, "a")
+	silent := 0
+	for i := range notes {
+		if peaks[i*8] < 0.4 {
+			silent++
+		}
+	}
+	if silent > 0 || len(said) > 0 || strings.Contains(l.String(), "silent") {
+		t.Errorf("%d of %d are silent; it is said %+v, and %q", silent, len(notes), said, l)
+	}
+}
+
+// Those that sound together and are more than there is room for are named, and are the same each time.
+func TestAFileNamesTheSamplesThereIsNoRoomFor(t *testing.T) {
+	d := &drawer{level: map[string]float32{}, long: 61 << 20 / 4}
+	names := []string{"a", "b", "c", "d", "e", "f"}
+	var notes []lang.Event
+	for i := range 12 {
+		name := names[i%6]
+		d.level[name] = 0.1
+		ev := strike(name, name, float64(i)*0.2)
+		ev.Line = i%6 + 1
+		notes = append(notes, ev)
+	}
+	h, _ := ownHost(t, d)
+	tried := open(t, h).(ahead.Keeper) // the set is tried first, which has some there already
+	tried.Own(names)
+	tried.Ready(names[:2], long)
+	for n := range 3 {
+		var got []string
+		_, said := forAFile(t, h, names, notes, 4, "a")
+		for _, ev := range said {
+			got = append(got, fmt.Sprint(ev.Line, " ", ev.Text))
+		}
+		const why = " is silent where there is no room for it: the samples that sound then take all the room there is for them, 256 MB"
+		if want := []string{"5 the sample e" + why, "6 the sample f" + why}; !slices.Equal(got, want) {
+			t.Errorf("render %d: it is said %q", n, got)
+		}
+	}
+}
+
+// Making a file waits for as long as a sample is being read, which may be longer than notes are waited for.
+func TestAFileWaitsForASampleThatIsSlowToRead(t *testing.T) {
+	d := &drawer{level: map[string]float32{"a": 0.5}, slow: make(chan struct{})}
+	h, _ := ownHost(t, d)
+	s := open(t, h).(*source)
+	s.ForAFile(true)
+	s.Own([]string{"a"})
+	go s.Give([]lang.Event{strike("a", "a", 0)}, 1)
+	time.AfterFunc(700*time.Millisecond, func() { close(d.slow) })
+	into := [][]float32{make([]float32, 960)}
+	began := time.Now()
+	for !s.loading.Load() && time.Since(began) < long {
+		time.Sleep(time.Millisecond)
+	}
+	if s.Render(0, 480, []string{"a"}, into, 200*time.Millisecond) || into[0][500] < 0.4 {
+		t.Errorf("after %v it is missed, or silent: %v", time.Since(began), into[0][500])
+	}
+}
+
+// What cannot be had is said, at its line: one that is damaged, one with nothing in it. And a helper that takes no
+// sample ends the file, with what it did.
+func TestAFileSaysWhatFailed(t *testing.T) {
+	d := &drawer{level: map[string]float32{"bad": -1, "none": 0.5}}
+	h, _ := ownHost(t, d)
+	d.none = "none"
+	bad, none := strike("a", "bad", 0.1), strike("a", "none", 0.2)
+	bad.Line, none.Line = 3, 4
+	_, said := forAFile(t, h, []string{"bad", "none"}, []lang.Event{bad, none, strike("a", "bad", 0.3)}, 1, "a")
+	if got, want := fmt.Sprintln(len(said), said[0].Line, said[0].Text, said[1].Line, said[1].Text), "2 3 the sample bad cannot be read, and is silent: it is damaged 4 the sample none has no sound in it, and is silent"; strings.Join(strings.Fields(got), " ") != want {
+		t.Errorf("it is said %q", got)
+	}
+
+	h = New(Config{Name: "the test module's voices", Program: func() (string, error) { return liar, nil }, Log: func(string) {}, Samples: &drawer{level: map[string]float32{"a": 1}}})
+	t.Cleanup(h.Close)
+	h.own.takes = 300 * time.Millisecond
+	s := open(t, h).(*source)
+	s.ForAFile(true)
+	s.Own([]string{"a"})
+	go s.Give([]lang.Event{strike("a", "a", 0)}, 1)
+	time.Sleep(50 * time.Millisecond)
+	if !s.Render(0, 480, []string{"a"}, [][]float32{make([]float32, 960)}, 100*time.Millisecond) || s.Stopped() != "they did not take a sample in 300ms" {
+		t.Errorf("a helper that takes none: %q", s.Stopped())
 	}
 }

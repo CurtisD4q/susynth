@@ -22,14 +22,14 @@ func (c *closes) Close() error      { c.mu.Lock(); c.closed = true; c.mu.Unlock(
 func (c *closes) was() bool         { c.mu.Lock(); defer c.mu.Unlock(); return c.closed }
 
 // A signal ends the program as quitting does: the outputs are closed, which lets go of their notes, and then
-// it is gone. With the screen's thread held up by something else it ends all the same, and not much later.
+// it is gone. That is so where something else takes long to end. With the screen's thread held up by something else it ends all the same, and not much later.
 func TestASignalEndsAsQuittingDoes(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	for _, stuck := range []bool{false, true} {
 		a := testApp()
 		a.seq = live.New(a.eng, engineCache)
-		a.seqCancel = func() {}
+		a.seqCancel = func() { time.Sleep(endsWithin + time.Second) } // slow to end
 		a.uiDo = make(chan func(), 1)
 		out := &closes{}
 		a.outs = []engine.Output{out}
@@ -52,8 +52,8 @@ func TestASignalEndsAsQuittingDoes(t *testing.T) {
 		if !stuck && !out.was() {
 			t.Error("the output is not closed")
 		}
-		if stuck && time.Since(begin) < endsWithin {
-			t.Error("the screen's thread was not waited for")
+		if time.Since(begin) < endsWithin {
+			t.Error("what is slow was not waited for")
 		}
 	}
 }
