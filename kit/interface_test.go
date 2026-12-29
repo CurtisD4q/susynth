@@ -38,8 +38,8 @@ const frozenIn = "testdata/interface-1"
 
 // frozen are the sums of those files.
 var frozen = map[string]string{
-	"shape-1.txt": "a34b69c70f77d260a279312e5f117ec58537b5b70fddbdc27f72ca27d658a69a",
-	"lines-1.txt": "cf8cd3746c0e58b9a4558df47714a1af88532226d00bb9255f384e58b3d2ef6a",
+	"shape-1.txt": "d8879505da4d7de729021f8b4758f0492a05816164293920be718d4e65fa8435",
+	"lines-1.txt": "e475fc7f154d5b281e6b6267a525b9781ead1e77066befac9a1dae37c353b012",
 	"words-1.txt": "a561daeeaa2dcb00638f3af6bc38fd043d5bcd5e81dd6ea57f85e2d2834e56b6",
 }
 

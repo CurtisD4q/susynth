@@ -44,7 +44,7 @@ func TestModulesAreAddedListedAndRemovedAtTheTerminal(t *testing.T) {
 		t.Fatalf("add given the file: %d %q", code, errw)
 	}
 	os.WriteFile(filepath.Join(src, "reader.wasm"), []byte("\x00asmR"), 0o644)
-	if code, out, errw := run("add", src); code != 0 || !strings.Contains(out, "added taps 0.1.0 (.taps) to "+filepath.Join(dir, "taps")) || !strings.Contains(out, "does not play a set in a module's language yet") {
+	if code, out, errw := run("add", src); code != 0 || !strings.Contains(out, "added taps 0.1.0 (.taps) to "+filepath.Join(dir, "taps")) || !strings.Contains(out, "susynth reads .taps sets from now on, and plays them if the language gives their notes") {
 		t.Fatalf("add: %d %q %q", code, out, errw)
 	}
 	if code, _, errw := run("add", src); code != 1 || !strings.Contains(errw, "modules add -replace") {
