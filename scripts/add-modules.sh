@@ -37,8 +37,8 @@ sonicpi=$tmp/susynth-sonicpi-module
 (cd "$sonicpi" && ./build.sh)
 if ! "$susynth" modules add "$sonicpi/dist/sonicpi" 2>"$tmp/said"; then
 	cat "$tmp/said" >&2
-	# what one says that does not know a module with voices; anything else is a fault
-	grep -q 'unknown field "voices"' "$tmp/said" || exit 1
+	# what one says of a module.json that is newer than it is; anything else is a fault
+	grep -q 'unknown field' "$tmp/said" || exit 1
 	echo "add-modules: this susynth is older than the module: its effects alone are added"
 	(cd "$sonicpi" && ./build.sh effects)
 	"$susynth" modules add "$sonicpi/dist/effects/sonicpi"
