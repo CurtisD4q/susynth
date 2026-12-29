@@ -158,3 +158,26 @@ func TestASetPlaysWithoutItsOptionalEffects(t *testing.T) {
 		t.Errorf("another line is taken for it: %q", got)
 	}
 }
+
+// Of an effect that the language would refuse with every module here, no module
+// is said to bring it: what the language has to say of it is said instead.
+func TestAnEffectThatIsTheLanguagesOwnIsNoModules(t *testing.T) {
+	old, oldNames := engine.UseEffects(fx.Join(synth.Routing{})), songmodel.EffectNames
+	songmodel.EffectNames = engine.EffectNames
+	t.Cleanup(func() { engine.UseEffects(old); songmodel.EffectNames = oldNames })
+	const code = "// bus b lpf\n// a sends 0.3 to b\n// a through hpf\na: sin 440 >> mul 0.1\n"
+	if got := Missing(main.Reader(), code); len(got) != 0 {
+		t.Errorf("said to be a module's: %+v", got)
+	}
+	var said string
+	notes, err := Render(engine.New(), testCache, code, 0.2, func([]float32) error { return nil })
+	for _, n := range notes {
+		said += n.Kind + ": " + n.Text + "\n"
+	}
+	if err != nil || !strings.Contains(said, "lpf is Glicol's own node") || strings.Contains(said, "module") {
+		t.Errorf("%v, says:\n%s", err, said)
+	}
+	if got := Missing(main.Reader(), "// bus c reverb\n"+code); len(got) != 1 || !strings.Contains(got[0].Text, "the sonicpi module brings") {
+		t.Errorf("one that a module does bring: %+v", got)
+	}
+}

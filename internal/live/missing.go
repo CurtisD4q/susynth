@@ -6,6 +6,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/modules"
+	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
@@ -41,8 +42,21 @@ func lacks(l lang.Reader, code string) (out []lack, broken []string) {
 	if BrokenEffects != nil {
 		broken = BrokenEffects()
 	}
+	var own func(name string) string
 	add := func(line int, name string) {
 		if slices.Contains(have, name) {
+			return
+		}
+		// one that the language has its own answer to is not a module's to
+		// bring: it is refused with the module here too, and the language says
+		// what to write (// bus b lpf in Glicol)
+		if own == nil {
+			own = plughost.Ask(l).Says
+			if own == nil {
+				own = func(string) string { return "" }
+			}
+		}
+		if own(name) != "" {
 			return
 		}
 		k, known := modules.BringsEffect(name)
