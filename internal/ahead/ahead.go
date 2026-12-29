@@ -92,6 +92,9 @@ type Options struct {
 	// none are known): a set is told of them as it is run, and a note that
 	// names one is the program's to play, whatever the source has.
 	Samples func() []string
+	// Uses are the samples a set names in so many words (nil: what its reader finds): those
+	// of the person's own are made ready as it is run, for a source that sounds them.
+	Uses func(code string) []string
 }
 
 // Open starts the language afresh: once for each Player, and again each
@@ -238,6 +241,7 @@ type Player struct {
 
 	// mu's too, for the source of sound
 	mine    map[string]bool  // the program's own samples, as the set was last told
+	theirs  map[string]bool  // and those of them that the source sounds
 	leaving []string         // parts the set had, which still sound
 	base    int64            // the frame the source's clock began at
 	era     int              // how many times it has begun again
@@ -702,9 +706,20 @@ func (p *Player) askOnce() (more bool) {
 		p.said = append(p.said, lang.Event{At: p.now(), Kind: lang.EventMistake,
 			Text: "the language cannot keep up with this set, so its notes come too late to be heard: it asks for more than there is time to work out. Have its loops do less, and run it again"})
 	}
-	upTo := p.upTo
+	upTo, unheard := p.upTo, p.unheard
+	var struck []string // of the person's own, for a file, which waits for them
+	if unheard > 0 {
+		for _, ev := range sounded {
+			if p.theirs[ev.Drum] && !slices.Contains(struck, ev.Drum) {
+				struck = append(struck, ev.Drum)
+			}
+		}
+	}
 	p.came.Broadcast()
 	p.mu.Unlock()
+	if len(struck) > 0 {
+		p.src.(Keeper).Ready(struck, unheard)
+	}
 	p.give(sounded, upTo, era)
 	return short && given.UpTo > 0 && len(given.Events) > 0
 }

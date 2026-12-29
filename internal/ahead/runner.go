@@ -22,6 +22,9 @@ func Runner(reader lang.Reader, open Open, o Options) runner.Runner {
 			return names
 		}
 	}
+	if o.Uses == nil {
+		o.Uses = func(code string) []string { return reader.Read(code).Samples }
+	}
 	return runner.Conducted(runner.Conduct{
 		Reader:    reader,
 		Conductor: runner.Plain{Version: reader.Describe().Version},

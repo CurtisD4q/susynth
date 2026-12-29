@@ -100,7 +100,7 @@ func TestAGlicolSetNamedAsAnothersIsItsOwn(t *testing.T) {
 			if st, err := songstate.Read(songstate.Path(in(file))); err != nil || st.Mix.Master["volume"] != volume {
 				t.Errorf("the state of %s: %+v, %v", file, st, err)
 			}
-			if p, err := songpack.Open(in(file + songpack.Ext)); err != nil || p.Manifest.Files[0].Name != file {
+			if p, err := songpack.Open(in(file + ".to-share" + songpack.Ext)); err != nil || p.Manifest.Files[0].Name != file {
 				t.Errorf("the pack of %s: %+v, %v", file, p, err)
 			}
 		}
@@ -113,7 +113,7 @@ func TestAGlicolSetNamedAsAnothersIsItsOwn(t *testing.T) {
 		}
 		// and from its pack, beside both
 		os.WriteFile(in(mine), []byte(glicol), 0o644)
-		if a.loadSet(in(mine + songpack.Ext)); a.statusErr || a.ed.Text() != glicol+"// mine\n" || a.setFile == in(mine) || a.lang != nil {
+		if a.loadSet(in(mine + ".working" + songpack.Ext)); a.statusErr || a.ed.Text() != glicol+"// mine\n" || a.setFile == in(mine) || a.lang != nil {
 			t.Errorf("unpacked as %s: %s", a.setFile, a.status)
 		}
 		if has(other) != knocktest.Set || has(mine) != glicol {
