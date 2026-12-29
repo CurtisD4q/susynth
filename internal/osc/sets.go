@@ -19,6 +19,9 @@ const linkPort = 20808
 
 // Rules say where what sets send may go.
 type Rules struct {
+	// On is that OSC may go anywhere at all. A set may be somebody else's, and a program
+	// that listens on this computer may do as it is told: so it is off until the person turns it on.
+	On bool
 	// Allowed is an address that OSC may go to beside this computer: a number, and never a
 	// name, so that none is looked up (not valid: none is).
 	Allowed netip.Addr
@@ -40,6 +43,7 @@ type Sets struct {
 	done  chan struct{}
 
 	said  map[string]bool // since the last stop
+	off   bool            // that it is off has been said since
 	ports map[int]looked
 	conns map[bool]*net.UDPConn // to this computer, by whether the address is IPv6
 	other *net.UDPConn          // to the allowed address,
@@ -112,6 +116,7 @@ func (s *Sets) loop() {
 			case ev.Kind == engine.KindPanic:
 				queue = nil
 				clear(s.said)
+				s.off = false
 			case ev.Sent.Kind == lang.EventMIDI:
 				if !s.rules.MIDI {
 					s.say(0, "the set sends MIDI, and there is no MIDI output: choose one in Settings to hear it")
@@ -188,6 +193,13 @@ func (s *Sets) marked(port int) bool {
 func (s *Sets) send(ev lang.Event) (why string) {
 	if wrong := ev.SentWrong(); wrong != "" {
 		return wrong + ". It is not sent"
+	}
+	if !s.rules.On {
+		if s.off {
+			return ""
+		}
+		s.off = true // once, whatever lines there are
+		return "the set sends OSC, which is off: turn on OSC from sets in Settings to have it go to programs on this computer"
 	}
 	at, why := s.to(ev.Port)
 	if why != "" {

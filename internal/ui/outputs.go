@@ -40,12 +40,18 @@ func setsAddr(s string) (netip.Addr, error) {
 	return at, nil
 }
 
+// Where the OSC of sets may go (config.OSCSets); "" is nowhere.
+const oscHere, oscAddress = "here", "address"
+
 // openSets is the output for what sets send themselves: it sends their OSC, and says what
 // of it, or of their MIDI, goes nowhere.
 func (a *App) openSets() engine.Output {
-	allowed, _ := setsAddr(a.cfg.OSCSets)
+	allowed := netip.Addr{}
+	if a.cfg.OSCSets == oscAddress {
+		allowed, _ = setsAddr(a.cfg.OSCSetsTo)
+	}
 	seq := a.seq
-	return osc.OpenSets(osc.Rules{Allowed: allowed, Ports: []int{a.cfg.OSCInPort}, MIDI: a.cfg.MidiDev != "", Say: func(line int, text string) {
+	return osc.OpenSets(osc.Rules{On: a.cfg.OSCSets == oscHere || a.cfg.OSCSets == oscAddress, Allowed: allowed, Ports: []int{a.cfg.OSCInPort}, MIDI: a.cfg.MidiDev != "", Say: func(line int, text string) {
 		if seq != nil {
 			seq.SayAt(line, text, true)
 		}

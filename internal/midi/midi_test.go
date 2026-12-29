@@ -169,6 +169,7 @@ func TestLiveOutSendsWhatASetSends(t *testing.T) {
 	sent(0, 0x92, 60, 100)
 	sent(1, 0x92, 61, 100)
 	sent(2, 0x92, 61, 0)
+	sent(2, 0x92, 60, 80)  // another loop holds the key too: a stop ends it once
 	sent(3, 0xF0, 1, 0xF7) // looked at here too
 	sent(3, 0xF8)
 	o.Emit(engine.Event{Kind: engine.KindSent, At: now, Sent: lang.Event{Kind: lang.EventOSC, Text: "/a"}})
@@ -180,7 +181,7 @@ func TestLiveOutSendsWhatASetSends(t *testing.T) {
 	time.Sleep(30 * time.Millisecond)
 	o.Close()
 	got, _ := os.ReadFile(path)
-	want := []byte{0x92, 60, 100, 0x92, 61, 100, 0x92, 61, 0, 0xF8, 0x82, 60, 0, 0xB0, 123, 0}
+	want := []byte{0x92, 60, 100, 0x92, 61, 100, 0x92, 61, 0, 0x92, 60, 80, 0xF8, 0x82, 60, 0, 0xB0, 123, 0}
 	if !bytes.HasPrefix(got, want) || bytes.Count(got, []byte{0x82, 60, 0}) != 1 {
 		t.Errorf("got % x, want % x first", got, want)
 	}

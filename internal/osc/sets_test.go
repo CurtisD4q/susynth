@@ -56,7 +56,7 @@ func TestWhatASetSendsArrives(t *testing.T) {
 	here := c.LocalAddr().String()
 	var mu sync.Mutex
 	var said []string
-	s := OpenSets(Rules{Say: func(line int, text string) {
+	s := OpenSets(Rules{On: true, Say: func(line int, text string) {
 		mu.Lock()
 		said = append(said, fmt.Sprint(line, " ", text))
 		mu.Unlock()
@@ -100,6 +100,29 @@ func TestWhatASetSendsArrives(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	if len(said) != 2 || !strings.HasPrefix(said[0], "4 OSC to 192.0.2.1 is not sent") || !strings.Contains(said[1], "there is no MIDI output") {
+		t.Errorf("said %q", said)
+	}
+}
+
+// Until the person turns it on nothing goes out, this computer or not, and that is said once, at the first line that
+// would have sent.
+func TestOSCIsOffToBeginWith(t *testing.T) {
+	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	var said []string
+	s := OpenSets(Rules{Say: func(line int, text string) { said = append(said, fmt.Sprint(line, " ", text)) }})
+	for i := range 5 {
+		s.Emit(engine.Event{Kind: engine.KindSent, At: time.Now(), Sent: lang.Event{Kind: lang.EventOSC, Line: 4 + i, Port: c.LocalAddr().String(), Text: "/a"}})
+	}
+	c.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
+	if n, err := c.Read(make([]byte, 100)); err == nil {
+		t.Errorf("%d bytes come", n)
+	}
+	s.Close()
+	if len(said) != 1 || !strings.HasPrefix(said[0], "4 the set sends OSC, which is off") {
 		t.Errorf("said %q", said)
 	}
 }

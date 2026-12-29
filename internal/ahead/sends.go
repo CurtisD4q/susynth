@@ -15,10 +15,16 @@ const MostSent = 1000
 
 // sending is what a Player knows of what its set sends.
 type sending struct {
-	on       map[[2]int]string // the MIDI notes that were begun, by channel and key, and the part each is of
-	second   int64             // the second of the set that sent is of
-	sent     map[string]int    // how many messages of each kind went in it
-	sentSaid map[string]bool   // what was said of them, since the set was run
+	on       map[keyOf]bool  // the MIDI notes that were begun and not ended
+	second   int64           // the second of the set that sent is of
+	sent     map[string]int  // how many messages of each kind went in it
+	sentSaid map[string]bool // what was said of them, since the set was run
+}
+
+// keyOf is a MIDI note of a part: two parts may hold one key.
+type keyOf struct {
+	part         string
+	channel, key int
 }
 
 // saidOfSent says something of what the set sends, once for each line of the set. p.mu is held.
@@ -42,12 +48,13 @@ func (p *Player) sends(d *due) bool {
 	}
 	if ch, key, ok := d.NoteOn(); ok {
 		if p.on == nil {
-			p.on = map[[2]int]string{}
+			p.on = map[keyOf]bool{}
 		}
-		p.on[[2]int{ch, key}] = d.Part
+		p.on[keyOf{d.Part, ch, key}] = true
 	} else if ch, key, ok := d.NoteOff(); ok {
-		_, d.owed = p.on[[2]int{ch, key}]
-		delete(p.on, [2]int{ch, key})
+		k := keyOf{d.Part, ch, key}
+		d.owed = p.on[k]
+		delete(p.on, k)
 	}
 	return true
 }
@@ -56,13 +63,15 @@ func (p *Player) sends(d *due) bool {
 // them will not say so. p.mu is held.
 func (p *Player) owe() {
 	at := max(p.now(), p.upTo)
-	keys := make([][2]int, 0, len(p.on))
+	keys := make([]keyOf, 0, len(p.on))
 	for k := range p.on {
 		keys = append(keys, k)
 	}
-	slices.SortFunc(keys, func(a, b [2]int) int { return cmp.Or(a[0]-b[0], a[1]-b[1]) })
+	slices.SortFunc(keys, func(a, b keyOf) int {
+		return cmp.Or(a.channel-b.channel, a.key-b.key, cmp.Compare(a.part, b.part))
+	})
 	for _, k := range keys {
-		p.queue = append(p.queue, due{owed: true, Event: lang.Event{At: at, Kind: lang.EventMIDI, Part: p.on[k], Bytes: []int{0x80 | k[0], k[1], 0}}})
+		p.queue = append(p.queue, due{owed: true, Event: lang.Event{At: at, Kind: lang.EventMIDI, Part: k.part, Bytes: []int{0x80 | k.channel, k.key, 0}}})
 	}
 	clear(p.on)
 }

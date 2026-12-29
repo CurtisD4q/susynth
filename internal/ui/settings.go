@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -95,7 +96,7 @@ var settingRows = [numSettings]settingRow{
 	setOSC:         {"OSC → SuperDirt", "send every note [[{Lang}'s {notes}s play||the set plays]] to SuperDirt, as /dirt/play bundles over UDP"},
 	setOSCAddr:     {"OSC address", "Enter to edit host:port (SuperDirt default 127.0.0.1:57120)"},
 	setOSCIn:       {"OSC in", "take OSC messages from this computer: /glicol/amp 0.5 sets the first number of ~amp as it plays · Enter to set the port (8000 unless you change it)"},
-	setOSCSets:     {"OSC from sets", "where the OSC that a set sends itself (osc, osc_send) may go beside this computer: one address, such as 192.168.1.20 · a set may be somebody else's, so it reaches nothing else · Enter to edit, empty = this computer only"},
+	setOSCSets:     {"OSC from sets", "whether the OSC that a set sends itself (osc, osc_send) goes out: off, to programs on this computer, or to one more address too · a set may be somebody else's, and a program that listens may do as it is told, so it is off until you turn it on · Enter gives the address, e.g. 192.168.1.20"},
 	setMidiDev:     {"MIDI output", "where the notes [[{Lang}'s {notes}s play||the set plays]], and MIDI clock, go: one channel per track, drums on 10 · ←→ cycle detected devices · Enter to type a device path, e.g. /dev/snd/midiC1D0"},
 	setMidiClock:   {"MIDI clock", "send clock, start and stop to the MIDI output, so external gear follows the tempo"},
 	setMidiIn:      {"MIDI input", "knobs for MIDI learn, and for {//} midi comments in the set · ←→ all devices, one, or off · Enter to type a path"},
@@ -192,7 +193,13 @@ func (a *App) settingValue(i int) string {
 		}
 		return fmt.Sprintf("on, port %d", a.cfg.OSCInPort)
 	case setOSCSets:
-		return cmp.Or(a.cfg.OSCSets, "this computer only")
+		switch a.cfg.OSCSets {
+		case oscHere:
+			return "this computer"
+		case oscAddress:
+			return "this computer and " + a.cfg.OSCSetsTo
+		}
+		return "off"
 	case setMidiDev:
 		if a.cfg.MidiDev == "" {
 			return heldOr(a.heldOff.MidiDev, a.midiDevWhy)
@@ -402,9 +409,16 @@ func (a *App) changeSetting(i, d int, enter bool) {
 		a.applyOutputs()
 	case setOSCSets:
 		if enter {
-			a.startPrompt("oscsets", "sets may send OSC to (an address such as 192.168.1.20, empty = this computer only): ", a.cfg.OSCSets)
+			a.startPrompt("oscsets", "sets may send OSC to this computer and to (an address such as 192.168.1.20): ", a.cfg.OSCSetsTo)
+			return
 		}
-		return
+		ways := []string{"", oscHere}
+		if a.cfg.OSCSetsTo != "" {
+			ways = append(ways, oscAddress)
+		}
+		i := max(0, slices.Index(ways, a.cfg.OSCSets))
+		a.cfg.OSCSets = ways[((i+d)%len(ways)+len(ways))%len(ways)]
+		a.applyOutputs()
 	case setMidiDev:
 		if enter {
 			a.startPrompt("mididev", "MIDI device path (empty = off): ", a.cfg.MidiDev)

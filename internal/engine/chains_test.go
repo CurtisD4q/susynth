@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -611,13 +612,13 @@ func (f *sentFeed) Sent() []ChainSent {
 	}
 }
 
-// What a chain sends goes to the outputs at the moment it is heard. Muted, a chain sends the ends of its notes alone;
+// What a chain sends goes to the outputs at the moment it is heard. Muted, a chain sends nothing;
 // and a render, which has no clock, sends nothing.
 func TestAChainSendsAtItsMoment(t *testing.T) {
 	for _, c := range []struct {
 		live, mute bool
 		want       int
-	}{{true, false, 2}, {true, true, 1}, {false, false, 0}} {
+	}{{true, false, 2}, {true, true, 0}, {false, false, 0}} {
 		e := New()
 		rec := &recorder{}
 		e.SetOutputs([]Output{rec})
@@ -641,6 +642,60 @@ func TestAChainSendsAtItsMoment(t *testing.T) {
 		}
 		if len(got) != c.want || len(got) > 0 && got[len(got)-1].Round(time.Microsecond) != (500*time.Second/SampleRate).Round(time.Microsecond) {
 			t.Errorf("%+v: sent at %v", c, got)
+		}
+	}
+}
+
+// twoSend are two chains that send what a test says, in the block to come.
+type twoSend struct {
+	toneFeed
+	sent []ChainSent
+}
+
+func (f *twoSend) Sent() []ChainSent { sent := f.sent; f.sent = nil; return sent }
+
+// The end of a note goes out for a note that did: a chain that is muted ends what it had begun, and not what it was
+// kept from beginning, now or when it is heard again, as another chain may hold that key.
+func TestTheEndOfANoteThatWasNotSent(t *testing.T) {
+	e := New()
+	rec := &recorder{}
+	e.SetOutputs([]Output{rec})
+	f := &twoSend{toneFeed: toneFeed{names: []string{"a", "b"}, level: 0.1}}
+	e.SetChains(f)
+	e.wallBegin = time.Now()
+	e.Play()
+	e.Render(480)
+	mute := func(on bool) { e.track("a").mute = on }
+	on := func(chain string, key int) ChainSent {
+		return ChainSent{Chain: chain, Event: lang.Event{Kind: lang.EventMIDI, Text: chain, Bytes: []int{0x90, key, 100}}}
+	}
+	off := func(chain string, key int) ChainSent {
+		return ChainSent{Chain: chain, Event: lang.Event{Kind: lang.EventMIDI, Text: chain, Bytes: []int{0x80, key, 0}}}
+	}
+	for i, c := range []struct {
+		mute bool
+		sent []ChainSent
+		want string
+	}{
+		{false, []ChainSent{on("a", 60), on("b", 62)}, "a144 60 b144 62"},
+		{true, []ChainSent{on("a", 62), off("a", 60)}, "a128 60"}, // what it had begun ends
+		{true, []ChainSent{off("a", 62), off("a", 70)}, ""},       // and b's 62 is not cut
+		{true, []ChainSent{on("a", 64)}, ""},
+		{false, []ChainSent{off("a", 64), off("b", 62)}, "b128 62"},
+		{false, []ChainSent{off("a", 71)}, "a128 71"}, // the end of a note that another loop began, as a set may have it
+	} {
+		mute(c.mute)
+		rec.evs = nil
+		f.sent = c.sent
+		e.Render(480)
+		var got []string
+		for _, ev := range rec.evs {
+			if ev.Kind == KindSent {
+				got = append(got, fmt.Sprintf("%s%d %d", ev.Sent.Text, ev.Sent.Bytes[0], ev.Sent.Bytes[1]))
+			}
+		}
+		if s := strings.Join(got, " "); s != c.want {
+			t.Errorf("%d: sent %q, want %q", i, s, c.want)
 		}
 	}
 }

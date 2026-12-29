@@ -92,6 +92,39 @@ func TestTheNotesOfASetThatIsGoneAreEnded(t *testing.T) {
 	}
 }
 
+// Two loops hold one key as the set goes: each note is ended, once.
+func TestTwoLoopsThatHoldOneKey(t *testing.T) {
+	b := midi(0.02, 0x90, 60, 100)
+	b.Part = "b"
+	end := midi(0.03, 0x80, 60, 0) // a's, and b holds it on
+	for _, c := range []struct {
+		events []lang.Event
+		want   []string
+	}{
+		{[]lang.Event{midi(0.01, 0x90, 60, 100), b}, []string{"a [128 60 0]", "b [128 60 0]"}},
+		{[]lang.Event{midi(0.01, 0x90, 60, 100), b, end}, []string{"b [128 60 0]"}},
+	} {
+		p := start(t, once(c.events...), Options{Wait: time.Second})
+		p.OfSet(1)
+		p.Update("one")
+		sentBy(t, p, 5)
+		p.Update("")
+		var got []string
+		for range 60 {
+			blk, err := p.Render(480)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, s := range blk.Sent {
+				got = append(got, fmt.Sprint(s.Event.Part, " ", s.Event.Bytes))
+			}
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%q, want %q", got, c.want)
+		}
+	}
+}
+
 // More than so many in a second are left out, but for the ends of notes, and that is said once.
 func TestASetSendsNoMoreThanSoMuch(t *testing.T) {
 	var evs []lang.Event

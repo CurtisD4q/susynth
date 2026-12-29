@@ -15,7 +15,7 @@
     OSC → SuperDirt                                                                                  ‹ off ›█
     OSC address                                                                                        ‹ — ›█
     OSC in                                                                                           ‹ off ›█
-    OSC from sets                                                                     ‹ this computer only ›█
+    OSC from sets                                                                                    ‹ off ›█
     MIDI output                                                                                      ‹ off ›█
     MIDI clock                                                                                       ‹ off ›█
     MIDI input                                                                                       ‹ off ›█

@@ -45,9 +45,10 @@ type Config struct {
 	OSC      bool   `json:"osc_enabled"`    // send notes to SuperDirt
 	OSCAddr  string `json:"osc_addr"`       // host:port
 	OSCIn    bool   `json:"osc_in"`         // take OSC messages in: /glicol sets numbers in the code
-	// OSCSets is an address beside this computer that sets may send OSC to, as a number
-	// ("": none).
+	// OSCSets is where the OSC that sets send themselves may go: "" nowhere, "here" to
+	// this computer, "address" to that and to OSCSetsTo, which is an address as a number.
 	OSCSets    string `json:"osc_from_sets,omitempty"`
+	OSCSetsTo  string `json:"osc_from_sets_to,omitempty"`
 	PluginDirs string `json:"plugin_dirs"` // extra folders of CLAP plug-ins, as in a PATH
 	OSCInPort  int    `json:"osc_in_port"` // the port they come in on
 	// Cores is how many cores Glicol may play a set on: a set with more

@@ -63,7 +63,7 @@ type feed struct {
 	// what the set sends in those frames, the MIDI notes it has begun and not ended, by
 	// channel and key, with the chain each is of, and whether it has sent any MIDI
 	sent    []engine.ChainSent
-	held    map[[2]int]string
+	held    map[heldNote]bool
 	ownMIDI bool
 	lead    int  // the frame of the block that what is made next begins on
 	owes    bool // what began those is gone: they are to be ended
@@ -738,6 +738,12 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 	return f.names, f.bufs
 }
 
+// heldNote is a MIDI note that a chain began.
+type heldNote struct {
+	chain        string
+	channel, key int
+}
+
 // takeSent adds what the set sends in the frames that were just made, which begin lead frames
 // into the block. f.mu is held.
 func (f *feed) takeSent(sent []lang.Sent, lead int) {
@@ -748,11 +754,11 @@ func (f *feed) takeSent(sent []lang.Sent, lead int) {
 		chain := f.heardAs(s.Event.Part)
 		if ch, key, ok := s.Event.NoteOn(); ok {
 			if f.held == nil {
-				f.held = map[[2]int]string{}
+				f.held = map[heldNote]bool{}
 			}
-			f.held[[2]int{ch, key}] = chain
+			f.held[heldNote{chain, ch, key}] = true
 		} else if ch, key, ok := s.Event.NoteOff(); ok {
-			delete(f.held, [2]int{ch, key})
+			delete(f.held, heldNote{chain, ch, key})
 		}
 		f.sent = append(f.sent, engine.ChainSent{Chain: chain, Frame: lead + s.Frame, Event: s.Event})
 	}
@@ -765,8 +771,8 @@ func (f *feed) payOwed(frame int) {
 		return
 	}
 	f.owes = false
-	for k, chain := range f.held {
-		f.sent = append(f.sent, engine.ChainSent{Chain: chain, Frame: frame, Event: lang.Event{Kind: lang.EventMIDI, Bytes: []int{0x80 | k[0], k[1], 0}}})
+	for k := range f.held {
+		f.sent = append(f.sent, engine.ChainSent{Chain: k.chain, Frame: frame, Event: lang.Event{Kind: lang.EventMIDI, Bytes: []int{0x80 | k.channel, k.key, 0}}})
 	}
 	clear(f.held)
 }

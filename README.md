@@ -2401,7 +2401,8 @@ else's, so you say where it goes:
   log says so. From a set's first MIDI message on, its other notes (`play`) are not sent to that output as
   well, and susynth sends no clock of its own once the set sends one. System exclusive messages (sysex) are
   not sent, as they can change what an instrument has stored.
-* **OSC** goes to programs on this computer. *OSC from sets* in Settings takes one more address, as a
+* **OSC** goes nowhere until you turn on *OSC from sets* in Settings: a program that listens may do as it is
+  told, and write files, say. Then it goes to programs on this computer, and to one more address if you give it, as a
   number (`192.168.1.20`); names are not looked up. It never goes to the port that susynth takes
   OSC in on, or to Link's.
 * No more than 1,000 messages of each kind go in a second. What is left out, and why, is in the log with its line.

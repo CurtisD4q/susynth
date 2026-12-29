@@ -332,20 +332,42 @@ func chainStep(cn ChainNote) (byte, string) {
 	return "ccdeeffggabb"[((n%12)+12)%12], strconv.Itoa(n)
 }
 
+// sentKey is a MIDI note that a chain sent, or did not get to send.
+type sentKey struct {
+	chain        string
+	channel, key int
+}
+
 // sendOut gives the outputs what the chains send, at the moment that what sounds then is
 // heard. A chain that is muted, or left out of a song's section, sends nothing but the
-// ends of its notes. e.mu is held.
+// ends of the notes that it had sent; and the end of a note that it did not send for that is
+// not sent later either: another chain may play that key. e.mu is held.
 func (e *Engine) sendOut(sent []ChainSent) {
 	for _, s := range sent {
 		at := e.wallAt(e.samples + int64(s.Frame))
 		if len(e.outputs) == 0 || at.IsZero() {
 			return
 		}
-		if _, _, off := s.Event.NoteOff(); !off && slices.Contains(e.chainNames, s.Chain) {
+		still := false
+		if slices.Contains(e.chainNames, s.Chain) {
 			on := e.samples + int64(s.Frame)
-			if !audible(e.track(s.Chain), e.anySolo()) || e.gatedAt(s.Chain, on+OnTheLine) && e.gatedAt(s.Chain, on+noteEarly) {
-				continue
+			still = !audible(e.track(s.Chain), e.anySolo()) || e.gatedAt(s.Chain, on+OnTheLine) && e.gatedAt(s.Chain, on+noteEarly)
+		}
+		if ch, key, ok := s.Event.NoteOn(); ok {
+			if e.sentNotes == nil {
+				e.sentNotes = map[sentKey]bool{}
 			}
+			e.sentNotes[sentKey{s.Chain, ch, key}] = !still
+		} else if ch, key, ok := s.Event.NoteOff(); ok {
+			k := sentKey{s.Chain, ch, key}
+			sent, known := e.sentNotes[k]
+			delete(e.sentNotes, k)
+			if known {
+				still = !sent
+			}
+		}
+		if still {
+			continue
 		}
 		e.emit(Event{Kind: KindSent, At: at, BPM: e.bpm, Sent: s.Event})
 	}

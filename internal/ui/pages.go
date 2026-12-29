@@ -726,7 +726,7 @@ var helpLines = []helpLine{
 	{text: "The notes {Lang}'s {notes}s play can go out too, as they are heard: to a MIDI output (one channel", plain: "The notes the set plays can go out too, as they are heard: to a MIDI output (one channel"},
 	{text: "a track, drums on 10) and to SuperDirt over OSC. Turn the Internal synth off for those alone."},
 	{text: "A Sonic Pi set can send MIDI and OSC itself: MIDI to that output alone, and OSC to this"},
-	{text: "computer, or to the one address you allow. All of this is in Settings."},
+	{text: "computer or one address, once you have turned that on. All of this is in Settings."},
 	{text: ""},
 	{head: true, text: "HOW IT RUNS"},
 	{text: "Your code runs in {Lang}'s own engine inside a sandbox"},
