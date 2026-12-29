@@ -1432,10 +1432,14 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 		}
 	}
 	for _, m := range s.in().mistakesOf(code) {
-		out = append(out, Note{Kind: "err", Line: m.Line, Text: m.Text, Warn: m.Warning})
+		n := Note{Kind: "err", Line: m.Line, Text: m.Text, Warn: m.Warning}
+		if m.Warning && m.Absent {
+			n.Kind = "log"
+		}
+		out = append(out, n)
 	}
 	for _, n := range warned {
-		if !slices.Contains(out, n) {
+		if !slices.ContainsFunc(out, func(had Note) bool { return had.Line == n.Line && had.Text == n.Text }) {
 			out = append(out, n)
 		}
 	}

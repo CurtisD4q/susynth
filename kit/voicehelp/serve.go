@@ -44,6 +44,14 @@ type Voice interface {
 	Make(out []float32) (more bool)
 }
 
+// Skipper is a Voice that can go on some frames without making them: what sounds when the helper
+// was held up is then where it would be, and ends when it would. more is as Make's. One that cannot
+// goes on from where it was, and ends as much later as was not made.
+type Skipper interface {
+	Voice
+	Skip(frames int) (more bool)
+}
+
 // Preparer is Voices that are told of each note as it comes, about a tenth of a
 // second or more before it starts, on a thread of its own: to read a sample's
 // file, say, that Start is to find in memory.
@@ -89,6 +97,10 @@ func Serve(src Source, in io.Reader, out io.Writer) error {
 		t.Tell(func(text string) { say("say", Words(text)) })
 	}
 	players := map[string]*served{}
+	sounds := &shelf{}
+	samples := make(chan []string, 256)
+	defer close(samples)
+	go sounds.takes(samples, say)
 	defer func() {
 		for _, p := range players {
 			p.tell(told{what: "close"})
@@ -121,6 +133,7 @@ func Serve(src Source, in io.Reader, out io.Writer) error {
 				say("refused", f[1], Words(err.Error()))
 				continue
 			}
+			p.handed = sounds
 			players[f[1]] = p
 			say("opened", f[1])
 			go p.run(src)
@@ -146,6 +159,12 @@ func Serve(src Source, in io.Reader, out io.Writer) error {
 				p.tell(told{what: "close"})
 				delete(players, f[1])
 			}
+		case f[0] == "sample" || f[0] == "unsample":
+			line := sampleLine(sc.Text())
+			if line == nil {
+				return errors.New("a line that is of no sample")
+			}
+			samples <- line
 		default:
 			return errors.New("a line that is none of " + Protocol + "'s")
 		}
@@ -163,11 +182,12 @@ type told struct {
 
 // served is a player in the helper.
 type served struct {
-	id   string
-	rate int
-	reg  *beside.Region
-	mem  Mem
-	say  func(fields ...string)
+	id     string
+	rate   int
+	reg    *beside.Region
+	mem    Mem
+	say    func(fields ...string)
+	handed *shelf // the samples that are not the helper's own
 
 	mu    sync.Mutex
 	lines []told
@@ -259,6 +279,9 @@ func (p *served) run(src Source) {
 		if read.Era() == p.era&eraMask {
 			at = max(at, read.Frame())
 		}
+		if at > p.made {
+			p.skip(at)
+		}
 		n := min(min(p.upTo, at+AheadOf(p.rate))-p.made, Chunk)
 		if p.steps { // to the end of a block of its count: where an effect is cut is not to go by when this runs
 			n -= (p.made + n - p.base) % Block
@@ -269,6 +292,59 @@ func (p *served) run(src Source) {
 		}
 		p.wait(read)
 	}
+}
+
+// skip is for a helper that was held up, and is behind where susynth reads: what is past is
+// not made, as nobody hears it, and to make it first would keep all that comes late for as
+// long as that takes. It goes on as far ahead of susynth as it is to be: nearer, a busy
+// computer has it late again and again. The
+// notes whose moment is past are left out, and that is said; what sounds is taken on (Skipper); and what changes or
+// ends an effect is done.
+func (p *served) skip(read int64) {
+	to := min(read+AheadOf(p.rate), p.upTo) // notes that are not given yet are still to come
+	if p.steps {
+		to -= (to - p.base) % Block
+	}
+	if to <= p.made {
+		return
+	}
+	for _, slot := range p.used { // the ring has what was there one round before
+		var none [2 * Chunk]float32
+		for at := max(p.made, to-RingFrames); at < to; at += Chunk {
+			p.mem.write(slot, at, none[:2*min(Chunk, to-at)])
+		}
+	}
+	left := 0
+	p.notes = slices.DeleteFunc(p.notes, func(n waiting) bool {
+		late := n.Kind == lang.EventNote && frameOf(n.At, p.rate) < to-int64(Late*float64(p.rate))
+		if late {
+			left++
+		}
+		return late
+	})
+	if left > 0 {
+		p.say("late", p.id, strconv.Itoa(left))
+	}
+	gap := int(min(to-p.made, math.MaxInt32))
+	p.sounding = slices.DeleteFunc(p.sounding, func(s *sounding) bool { return !p.skipped(s, gap) })
+	p.graph.skip(gap, p.wrong)
+	p.made = to
+	p.mem.setMade(MarkOf(p.era, to))
+}
+
+// skipped takes a voice on, where it can be, and reports whether it sounds yet.
+func (p *served) skipped(s *sounding, frames int) (more bool) {
+	v, ok := s.v.(Skipper)
+	if !ok {
+		return true
+	}
+	defer func() {
+		if why := recover(); why != nil {
+			p.wrong(s.line, fmt.Sprintf("%s failed: %v", s.name, why))
+			more = false
+		}
+	}()
+	return v.Skip(frames)
 }
 
 // wait sleeps until susynth has read on, or a line may have come.
@@ -436,13 +512,13 @@ func (p *served) block(voices Voices, off, frames int) {
 			p.wrong(n.Line, fmt.Sprintf("more than %d notes sound together, and the rest are left out", MostVoices))
 			continue
 		}
-		v, err := started(voices, n.Event)
+		v, err := p.started(voices, n.Note)
 		if err != nil {
 			p.wrong(n.Line, err.Error())
 			continue
 		}
 		if v != nil {
-			n.into.begin(at, p.wrong)
+			p.graph.begin(n.into, at, p.wrong)
 			p.sounding = append(p.sounding, &sounding{id: n.ID, slot: n.Slot, into: n.into, line: n.Line, name: name, v: v, changes: []change{{at: at}}})
 		}
 	}
@@ -498,13 +574,24 @@ func (p *served) sound(s *sounding, first int64, off, frames int) (more bool) {
 
 // started asks for a note's voice, and asked has it go on. A voice that fails is
 // one note that is not heard, and not the end of the helper.
-func started(voices Voices, ev lang.Event) (v Voice, err error) {
+func (p *served) started(voices Voices, n Note) (v Voice, err error) {
 	defer func() {
 		if why := recover(); why != nil {
 			v, err = nil, fmt.Errorf("a note failed as it started: %v", why)
 		}
 	}()
-	return voices.Start(ev)
+	if !n.Own {
+		return voices.Start(n.Event)
+	}
+	to, ok := voices.(Sampler)
+	if !ok {
+		return nil, errors.New("these voices play no samples but their own")
+	}
+	s := p.handed.get(n.Drum)
+	if s == nil {
+		return nil, nil // it is on its way, or is not coming: susynth, which reads it, says so
+	}
+	return to.Sample(n.Event, s)
 }
 
 func asked(v Voice, out []float32) (more bool, wrong string) {
@@ -570,7 +657,7 @@ func (e *early) add(notes []Note) {
 	}
 	e.mu.Lock()
 	for _, n := range notes {
-		if n.Kind == lang.EventNote {
+		if n.Kind == lang.EventNote && !n.Own {
 			e.notes = append(e.notes, n.Event)
 		}
 	}

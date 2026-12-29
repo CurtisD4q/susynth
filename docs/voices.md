@@ -32,7 +32,9 @@ is otherwise played by the voice it names.
 1. A part whose set gives it an instrument or a plug-in (`# lead plays Surge XT`) plays that, and
    the voices' sound of it is not heard.
 2. A note whose `drum` is the name of a **sample of the person's own** (or of one another module
-   brings) is susynth's to play. The helper is not given it, though it may have one of that name.
+   brings) means that one, though the helper may have one of the name. Voices that say they sound such samples
+   (`own`: *The person's own samples*) are handed it, and given its notes with `own` true. To others it is not given:
+   susynth plays it, with no effect of the code's round it.
 3. A note whose `drum`, or `voice` where it has none, is among the names the helper gave is the
    helper's. It is marked, so that susynth does not sound it too. The roll, MIDI and the outputs
    show it as any other.
@@ -48,6 +50,7 @@ helper's; and `voices`: the helper's. So the language can tell a name nobody has
 set's line (a mistake that is a `Warning`, or an
 `EventMistake` as the set plays), and can give a note for a sample of the person's own whose name it
 does not know. Both lists are as they were when the set was run.
+The person's own are the first of `samples`, and `lengths` has how many seconds each of them lasts, as its file is then (0: the file does not say).
 
 A language should give **no note** for a sound that does not exist. If it gives one, that is silent.
 
@@ -65,6 +68,8 @@ is kept, and its last line shown where the helper does not start.
 | `refused` *ID WORDS* | it is not, and why. What is sent for *ID* after that is passed over |
 | `wrong` *ID LINE WORDS* | a note cannot be sounded, or failed. *LINE* is the note's `line` (0: it has none). It is a warning in the log, at that line. Say each thing once until the next `restart`, and no more than 40 |
 | `late` *ID N* | *N* notes were left out, as they came too late |
+| `took` *ID* | the sample is read, and *PATH* is not needed any more |
+| `untaken` *ID WORDS* | it is not, and why. The one it had by that name, if any, is kept |
 | `say` *WORDS* | one line for the person, now and then |
 
 | susynth writes | What the helper does |
@@ -74,6 +79,8 @@ is kept, and its last line shown where the helper does not start.
 | `notes` *ID GIVEN* | takes the notes, and how far all of them are given |
 | `restart` *ID ERA FRAME* | forgets every note and every sound, clears the memory's rings, and has the clock go on at *FRAME* in *ERA* |
 | `close` *ID* | lets the player go. It answers nothing |
+| `sample` *ID NAME RATE SIDES FRAMES PATH* | has a sample of the person's own by *NAME*, in the place of the one it had by it. Only a helper that said `own` is told |
+| `unsample` *NAME* | forgets it. It answers nothing. Notes that sound it go on |
 
 - The helper **always reads**, whatever a voice is doing. Lines for one player are done in the order
   they came. Players are apart from each other, and are made beside each other: there is one for each
@@ -85,6 +92,8 @@ is kept, and its last line shown where the helper does not start.
 ```json
 {"voices":["beep","saw"],"samples":["bd_tek","ambi_choir"]}
 ```
+
+With `"own":true` beside them it sounds samples of the person's own too (below). A susynth from before that leaves it alone.
 
 *GIVEN*:
 
@@ -99,6 +108,7 @@ is kept, and its last line shown where the helper does not start.
 | `slot` | where in the memory the note's part sounds, 0 to 63. Several notes share one |
 | `at` | when it starts, in seconds from where the clock is 0. It never waits to be told so: the notes come about a quarter of a second before |
 | `voice`, `drum`, `pitch`, `level`, `length`, `options` | as the language gave them (`lang.Event`). One that is missing was not said, and the voice then has its own; `level` is above 0 and up to 1, `pitch` a MIDI note that need not be whole, `length` in seconds |
+| `own` | with true, `drum` is a sample that was handed over, whatever the helper has by that name |
 | `part`, `line`, `from`, `to` | which part, and where in the set. For `wrong` |
 | `id`, `into` | the note's number, if it may be changed, and that of the effect it plays into: below |
 
@@ -112,6 +122,22 @@ send other kinds than those here, and other fields. So:
 - Neither makes a new version of the protocol: the first line stays `hello susynth-voices 1`. A new *line* would.
 
 **None of this is a set's text**: it is names and numbers.
+
+### The person's own samples
+
+A helper opens no file of the person's. susynth reads it, and hands over what is in it: *FRAMES* 32-bit floats of the left
+side and, where *SIDES* is 2, as many of the right after them, in the byte order of the computer, at *RATE* frames a second, as the file has
+them. On Linux *PATH* is susynth's own open file, sealed: nobody can write to it. Open it to read, and copy it.
+
+- One is no more than 64 MB, and those a helper has are no more than 256 MB and 1,024 together. susynth lets go
+  (`unsample`) of those struck longest ago. One that is too long stays susynth's to play.
+- They come as a set that names them is run, or as the first note strikes one. **A note may come before its sample**, which
+  takes a moment to read: it is silent, and the next are heard. The helper says nothing of it: susynth does, which knows why. Who makes a
+  file waits.
+- A file that has changed is handed over again when a set is run. A note that sounds goes on with what it had.
+- A helper that is started again is handed those that are struck, anew.
+
+A helper in Go gives its `Voices` a method `Sample` (`voicehelp.Sampler`) and says `Own` in its `Names`; `Serve` does the rest.
 
 ### Effects in the code, and what changes
 
@@ -148,6 +174,10 @@ A language may open effects round some of its notes, and change a note or an eff
 
 A helper in Go gives its `Voices` a method `Effect` (`voicehelp.Effects`), and a `Voice` a method `Change`
 (`voicehelp.Changer`); `voicehelp.Serve` does the rest.
+Where the effects of a player may hold only so much memory, `Voices` says how much each holds and how much all may
+(`voicehelp.Sized`). Which are left out then goes by the frame each begins on, so a set is the same each time.
+An `Effect` that has a `Release` (`voicehelp.Releaser`) is told when it is done with, so that what it holds can be used
+for the next: a set may open effects for hours.
 
 ## The memory
 
@@ -198,6 +228,9 @@ again every tenth of a millisecond (`kit/beside`, `Sleep` and `Wake`).
 - **Add** the notes of a slot together. Do not limit or clip the sum.
 - **What is not sound** (NaN, an infinity) must not be written. susynth reads such a value, and any
   past 65,536, as silence. `voicehelp.Serve` ends a voice that gives one, and says so.
+- **A helper that is late.** Where `read` has gone past what is made, what is past is not made: go on from *RATE* / 10
+  after `read`, with silence before it, leave out the notes whose moment has gone, and count them in `late`. A helper that
+  worked through the past first would stay late for as long as that takes. `voicehelp.Serve` does this.
 - **A note that is late.** One whose frame is made already starts at once, at the next frame to be
   made, if it is no more than 0.05 s late. A later one is left out, and counted in `late`.
 - **Quick to start.** What takes long, such as reading a sample's file, is done as the note comes, on

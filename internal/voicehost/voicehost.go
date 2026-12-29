@@ -41,6 +41,9 @@ type Config struct {
 	// Hangs is how long it may be to make sound, and make none, before it is
 	// taken for hung (0: two seconds).
 	Hangs time.Duration
+	// Samples are the person's own, for voices that sound them (nil: those that a set of
+	// susynth's can name).
+	Samples Samples
 }
 
 const (
@@ -55,6 +58,7 @@ const (
 // Host is a module's voices: running, to be started, or left stopped.
 type Host struct {
 	cfg  Config
+	own  *own
 	turn sync.Mutex // held by who starts it, and by who ends it for hanging
 
 	mu      sync.Mutex // never held as it is started or ended
@@ -71,7 +75,12 @@ func New(cfg Config) *Host {
 	if cfg.Hangs <= 0 {
 		cfg.Hangs = 2 * time.Second
 	}
-	return &Host{cfg: cfg, sources: map[*source]bool{}}
+	if cfg.Samples == nil {
+		cfg.Samples = folder{}
+	}
+	h := &Host{cfg: cfg, sources: map[*source]bool{}}
+	h.own = newOwn(cfg.Samples, h.log)
+	return h
 }
 
 // Of is the host of the voices of m, a module that has them (Manifest.Voices).
@@ -260,6 +269,11 @@ func (h *Host) again(why error) {
 	}
 	h.mu.Unlock()
 	h.log(h.cfg.Name + " stopped, and were started again: what was ringing is lost (" + reason(why) + ")")
+	for _, s := range h.all() {
+		s.mu.Lock()
+		s.why = reason(why)
+		s.mu.Unlock()
+	}
 	h.goOn(l)
 }
 

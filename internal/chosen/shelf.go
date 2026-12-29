@@ -170,11 +170,17 @@ func manifests(folder string, in bool) (own *modules.Module, named []modules.Fou
 func For(file string) *Language {
 	ext := filepath.Ext(file)
 	for _, l := range All() {
-		if ext != "" && slices.Contains(l.Extensions, ext) {
+		if ext != "" && has(l.Extensions, ext) {
 			return l
 		}
 	}
 	return nil
+}
+
+// has says whether ext is one of a language's endings, in small letters or not:
+// b.RB is a Sonic Pi set as b.rb is.
+func has(endings []string, ext string) bool {
+	return slices.ContainsFunc(endings, func(e string) bool { return strings.EqualFold(e, ext) })
 }
 
 // Called is the language called name, or an error that says which there
@@ -253,7 +259,7 @@ func (l *Language) beside(m modules.Module) error {
 		l.cannot = fmt.Errorf("%w: its sets can be read, and not played", err)
 		return nil
 	}
-	o := ahead.Options{Limit: answers, Samples: synth.SampleNames}
+	o := ahead.Options{Limit: answers, Samples: synth.SampleNames, Lengths: synth.SampleLengths}
 	if m.Voices { // in one more helper, which is started when a set first plays
 		l.voices = voicehost.Of(m, note)
 		o.Sound = l.voices.Open

@@ -2,6 +2,7 @@ package voicehelp
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -26,6 +27,30 @@ type Effects interface {
 	// goes by it, and the person is told.
 	Effect(ev lang.Event, after int64) (Effect, error)
 }
+
+// Sized is Effects that may hold only so much memory, all of a player's together.
+// Which are left out, where a set asks for more, goes by the frame each begins on
+// and the order of the notes there, and by nothing else: so a set sounds the same
+// each time.
+type Sized interface {
+	Effects
+	// Holds is how many bytes the effect that ev opens holds, for one part. It is asked again
+	// with the options as they are, for one that is changed: it may hold more then.
+	Holds(ev lang.Event) int64
+	// Most is how many all of a player's may hold, and what a person can do who has asked for more, as a sentence.
+	Most() (bytes int64, advice string)
+}
+
+// Releaser is an Effect that is told when it is done with: it is not asked anything after
+// that, and what it holds can be used for another. It is told on the thread that makes the
+// sound, or, for one that was never heard, on another.
+type Releaser interface {
+	Effect
+	Release()
+}
+
+// An Effect can have a method Skip(frames int) too, as a Skipper has: options that slide, and what
+// moves by itself, are then in time after a while that was not made.
 
 // Effect is an effect as it runs, for one part. It is asked on the thread that
 // makes the sound, for no more than Block frames at once.
@@ -73,12 +98,13 @@ type opened struct {
 
 // unit is a part's own of an effect.
 type unit struct {
-	of    *opened
-	slot  int
-	in    *unit // nil: it sounds in the part itself
-	made  chan struct{}
-	fx    Effect // set as made is closed; nil: what plays into it goes by it
-	wrong string // why
+	of   *opened
+	slot int
+	in   *unit          // nil: it sounds in the part itself
+	make func() *making // begins to make it, on a thread of its own
+	made *making        // nil: that has not begun
+	fx   Effect         // set as it begins; nil: what plays into it goes by it
+	room room           // Sized: what it holds, and whether that is counted yet
 
 	begun   bool // something has played into it
 	quiet   bool // nothing does now, and it has rung out
@@ -87,6 +113,13 @@ type unit struct {
 	busy    int64 // the end of the last frames something may have played into it
 	buf     [2 * Block]float32
 	changes []change // of the frames that are being made
+}
+
+// making is an effect that is being made.
+type making struct {
+	done  chan struct{}
+	fx    Effect // set as done is closed
+	wrong string // why there is none
 }
 
 // change is options that change, at a frame.
@@ -102,16 +135,95 @@ type graph struct {
 	rate    int
 	effects map[int64]*opened
 	units   []*unit // the deepest first; of those as deep, in the order they were asked for
+	sized   Sized   // nil: they may hold what they like
+	most    int64
+	advice  string
+	held    int64 // by those that have begun
+	early   int64 // by those that are made ahead of their time, as there is room now
 	wrong   func(line int, text string)
 }
 
 func newGraph(v Voices, rate int, wrong func(int, string)) *graph {
 	makes, _ := v.(Effects)
-	return &graph{makes: makes, rate: rate, wrong: wrong, effects: map[int64]*opened{}}
+	g := &graph{makes: makes, rate: rate, wrong: wrong, effects: map[int64]*opened{}}
+	if g.sized, _ = v.(Sized); g.sized != nil {
+		g.most, g.advice = g.sized.Most()
+	}
+	return g
+}
+
+// room is a unit's part of what they may hold.
+type room struct {
+	bytes int64
+	of    *int64 // held, or early, of the graph; nil: it is counted in neither
+}
+
+// move has a room counted in another place, or in none (nil).
+func (r *room) move(to *int64) {
+	if r.of != nil {
+		*r.of -= r.bytes
+	}
+	if r.of = to; to != nil {
+		*to += r.bytes
+	}
+}
+
+// ahead is the part of what the effects may hold, over it, for those that are made before their
+// moment, of which some may turn out to have no room.
+const ahead = 4
+
+// fits reports whether a unit can be made before its moment.
+func (g *graph) fits(u *unit) bool {
+	return u.room.bytes <= g.most+g.most/ahead-g.held-g.early
+}
+
+// bytes is how many bytes a unit's effect holds with its options as they are now, and those given
+// too. It is never said to hold less than it did.
+func (g *graph) bytes(u *unit, more ...lang.Option) int64 {
+	ev := u.of.ev
+	ev.Options = slices.Clone(ev.Options)
+	for _, name := range sorted(u.of.now) {
+		ev.Options = append(ev.Options, lang.Option{Name: name, Value: u.of.now[name]})
+	}
+	ev.Options = append(ev.Options, more...)
+	return max(u.room.bytes, g.sized.Holds(ev))
+}
+
+// skip has the effects that run be where they are so many frames on, where they can.
+func (g *graph) skip(frames int, wrong func(int, string)) {
+	for _, u := range g.units {
+		if s, ok := u.fx.(interface{ Skip(frames int) }); ok && u.begun {
+			func() {
+				defer u.failed("taken on", wrong)
+				s.Skip(frames)
+			}()
+		}
+	}
+}
+
+// letGo is for a unit that is done with.
+func (u *unit) letGo() {
+	if r, ok := u.fx.(Releaser); ok {
+		r.Release()
+	}
+	u.fx = nil
+	if m := u.made; m != nil { // it was not heard, and may be being made yet
+		u.made = nil
+		go func() {
+			<-m.done
+			if r, ok := m.fx.(Releaser); ok {
+				r.Release()
+			}
+		}()
+	}
 }
 
 func (g *graph) forget() {
+	for _, u := range g.units {
+		u.letGo()
+	}
 	clear(g.effects)
+	g.held, g.early = 0, 0
 	g.units = nil
 }
 
@@ -159,7 +271,7 @@ func (g *graph) unit(e *opened, slot int, at int64) *unit {
 		g.wrong(e.ev.Line, fmt.Sprintf("more than %d effects at once, and the rest are left out", MostEffects))
 		return g.unit(e.in, slot, at)
 	}
-	u := &unit{of: e, slot: slot, in: g.unit(e.in, slot, at), made: make(chan struct{})}
+	u := &unit{of: e, slot: slot, in: g.unit(e.in, slot, at)}
 	e.units[slot] = u
 	i := slices.IndexFunc(g.units, func(x *unit) bool { return x.of.deep < e.deep })
 	if i < 0 {
@@ -167,21 +279,51 @@ func (g *graph) unit(e *opened, slot int, at int64) *unit {
 	}
 	g.units = slices.Insert(g.units, i, u)
 	ev, after, makes := e.ev, max(0, at-e.at), g.makes
-	go func() {
-		defer close(u.made)
-		defer func() {
-			if why := recover(); why != nil {
-				u.fx, u.wrong = nil, fmt.Sprintf("%s failed as it was made: %v", ev.Voice, why)
+	u.make = func() *making {
+		m := &making{done: make(chan struct{})}
+		go func() {
+			defer close(m.done)
+			defer func() {
+				if why := recover(); why != nil {
+					m.fx, m.wrong = nil, fmt.Sprintf("%s failed as it was made: %v", ev.Voice, why)
+				}
+			}()
+			fx, err := makes.Effect(ev, after)
+			if err != nil {
+				m.wrong = err.Error()
+				return
 			}
+			m.fx = fx
 		}()
-		fx, err := makes.Effect(ev, after)
-		if err != nil {
-			u.wrong = err.Error()
-			return
+		return m
+	}
+	if g.sized != nil {
+		if u.room.bytes = max(0, g.sized.Holds(ev)); !g.fits(u) {
+			return u // it is made when there is room (run), or as it begins
 		}
-		u.fx = fx
-	}()
+		u.room.move(&g.early)
+	}
+	u.made = u.make()
 	return u
+}
+
+// place finds room for a unit as it begins, and reports whether there is any.
+func (g *graph) place(u *unit) bool {
+	if g.sized == nil {
+		return true
+	}
+	if u.of.changes > 0 {
+		was := u.room.of
+		u.room.move(nil)
+		u.room.bytes = g.bytes(u)
+		u.room.move(was)
+	}
+	if u.room.bytes > g.most-g.held {
+		u.room.move(nil)
+		return false
+	}
+	u.room.move(&g.held)
+	return true
 }
 
 // change has an effect change at a frame, in every part that has one, and reports
@@ -194,6 +336,23 @@ func (g *graph) change(id, at int64, options []lang.Option) bool {
 	if e.now == nil {
 		e.now = map[string]float64{}
 	}
+	var full []*unit // those that would hold more, for which there is no room
+	if g.sized != nil {
+		for _, slot := range slices.Sorted(maps.Keys(e.units)) {
+			u := e.units[slot]
+			if !u.begun || u.room.of == nil {
+				continue
+			}
+			to := g.bytes(u, options...)
+			if to-u.room.bytes > g.most-g.held {
+				full = append(full, u)
+				g.wrong(e.ev.Line, fmt.Sprintf("there is no room for what the effect :%s is changed to: a set's effects may hold %d MB, and it stays as it was. %s", e.ev.Voice, g.most>>20, g.advice))
+				continue
+			}
+			g.held += to - u.room.bytes
+			u.room.bytes = to
+		}
+	}
 	e.changes++
 	for _, o := range options {
 		if o.Name == "kill" && o.Value != 0 {
@@ -202,7 +361,7 @@ func (g *graph) change(id, at int64, options []lang.Option) bool {
 		e.now[o.Name] = o.Value
 	}
 	for _, u := range e.units {
-		if u.begun {
+		if u.begun && !slices.Contains(full, u) {
 			u.changes = append(u.changes, change{at, options})
 		}
 	}
@@ -216,12 +375,23 @@ func (g *graph) end(id int64) {
 }
 
 // begin has a unit, and those it lies in, run from a frame on, where they do not.
-func (u *unit) begin(at int64, wrong func(int, string)) {
+func (g *graph) begin(u *unit, at int64, wrong func(int, string)) {
 	for ; u != nil && !u.begun; u = u.in {
-		<-u.made
+		why := ""
+		if g.place(u) {
+			if u.made == nil {
+				u.made = u.make()
+			}
+			<-u.made.done
+			u.fx, why = u.made.fx, u.made.wrong
+		} else {
+			u.letGo()
+			why = fmt.Sprintf("there is no room for the effect :%s: a set's effects may hold %d MB. %s", u.of.ev.Voice, g.most>>20, g.advice)
+		}
+		u.made, u.make = nil, nil
 		u.begun, u.from, u.busy = true, at, at
-		if u.wrong != "" {
-			wrong(u.of.ev.Line, u.wrong+": what is in it plays without it")
+		if why != "" {
+			wrong(u.of.ev.Line, why+": what is in it plays without it")
 		}
 		if u.fx != nil && u.of.changes > 0 { // what was changed before anything played into it
 			var now, slides []lang.Option // where they are, and then how long the next change of each takes
@@ -332,16 +502,46 @@ func (g *graph) run(block int64, frames int, playing, coming func(*unit) bool, p
 		}
 		u.quiet = float64(to-u.busy) >= rings*float64(g.rate)
 		inner := slices.ContainsFunc(g.units, func(x *unit) bool { return x.in == u && !x.gone })
-		if u.gone = u.quiet && !inner && (u.of.ended || u.of.killed); u.gone {
+		if u.gone = u.quiet && !inner && (u.of.killed || u.of.ended && !g.holds(u.of)); u.gone {
 			delete(u.of.units, u.slot)
+			u.room.move(nil)
+			u.letGo()
 		}
 	}
 	g.units = slices.DeleteFunc(g.units, func(u *unit) bool { return u.gone })
+	for _, u := range g.units { // what had no room before its moment may have it now
+		if g.sized != nil && u.make != nil && u.made == nil && g.fits(u) {
+			u.room.move(&g.early)
+			u.made = u.make()
+		}
+	}
 	for id, e := range g.effects {
 		if e.ended && len(e.units) == 0 {
 			delete(g.effects, id)
 		}
 	}
+}
+
+// holds reports whether an effect that is open lies in e, so that a note may play
+// into e yet. It is not to go by whether that note has been given already: e
+// would be made anew for it, without what it held.
+func (g *graph) holds(e *opened) bool {
+	for _, x := range g.effects {
+		if !x.ended && !x.killed && x.lies(e) {
+			return true
+		}
+	}
+	return false
+}
+
+// lies reports whether e lies in another, at any depth.
+func (e *opened) lies(in *opened) bool {
+	for e = e.in; e != nil; e = e.in {
+		if e == in {
+			return true
+		}
+	}
+	return false
 }
 
 func (u *unit) rings(wrong func(int, string)) float64 {

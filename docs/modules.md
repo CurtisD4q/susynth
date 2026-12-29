@@ -412,7 +412,9 @@ it, is told at the end, each thing once. `render -raw` and `bench` are about a l
 and say that there is none.
 
 A mistake that `Mistakes` marks as a `Warning` fails `check`, and the set is rendered and exported
-all the same: it is what to give for a sound that is not there.
+all the same: it is what to give for a sound that is not there. Where the sound is the language's own
+and is left out of the module, mark it `Absent` too: `check` then warns of it, and the set passes, as
+nothing in it is wrong.
 
 ## Samples
 
@@ -457,8 +459,8 @@ With Glicol taken out of the program:
 
 - **A set in another language than Glicol is played** where the module has an engine that answers
   what Glicol's does, or is a language in a helper that gives notes. One whose module has a reader
-  alone is read (`susynth check SET`, `modules check NAME SET`) and not played. The editor does not
-  start without the Glicol module; the commands that play or check a set do.
+  alone is read (`susynth check SET`, `modules check NAME SET`) and not played. The editor
+  starts with whichever language is there; what writes a set (`compose`, `start`) needs the Glicol module.
 - **The engine of a new language.** `module.json` may list an `engine` file, and `add` checks
   and copies it. It is loaded only if it gives its `sha256`, and it is asked what Glicol's
   engine is asked. (The Glicol module has engine files from its version
