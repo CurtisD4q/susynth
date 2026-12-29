@@ -23,6 +23,9 @@ type another struct {
 // Language is the name of the language it plays sets in (RunIn's).
 func (s *Seq) Language() string { return s.in().name }
 
+// Title is that name as its makers write it.
+func (s *Seq) Title() string { return s.in().title() }
+
 // RunIn is Run for a set in the language called name, l. Where that is
 // another than the one there is, it is started beside what plays; what plays
 // stops when the new language has taken the set, and the set is run. One it

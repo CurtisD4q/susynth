@@ -168,20 +168,13 @@ func (a *App) mixIn(i int) {
 		a.goLive(i)
 		return
 	}
+	if a.mixRefused(a.setlist[i]) {
+		return
+	}
 	if !a.mayReplaceEditor() {
 		return
 	}
 	name := a.setlist[i]
-	if p, err := setTarget(name, true, chosen.Ending); err == nil {
-		is := chosen.Name
-		if l := chosen.For(p); l != nil {
-			is = l.Name
-		}
-		if plays := a.seq.Language(); is != plays {
-			a.say(fmt.Sprintf("%s is in %s, and what plays is in %s: two languages are not mixed. Alt+n stops the one and starts the other", name, is, plays), true)
-			return
-		}
-	}
 	a.loadSetAs(name, performed)
 	if a.statusErr || a.unplayed() {
 		return
@@ -198,6 +191,29 @@ func (a *App) mixIn(i int) {
 	a.say(fmt.Sprintf("MIXING IN %d/%d: %s, muted — Alt+u brings parts in, Alt+o fades the old set",
 		i+1, len(a.setlist), name), false)
 }
+
+// mixRefused says why the set called name can't be mixed into what plays, and reports whether that is so:
+// nothing has been touched yet, and what plays goes on.
+func (a *App) mixRefused(name string) bool {
+	is, plays := chosen.Name, a.seq.Language()
+	if p, err := setTarget(name, true, chosen.Ending); err != nil {
+		is = plays // opening it says what is wrong
+	} else if l := chosen.For(p); l != nil {
+		is = l.Name
+	}
+	switch {
+	case is != plays:
+		a.say(fmt.Sprintf("%s is in %s, and what plays is in %s: two languages are not mixed. Alt+n stops the one and starts the other", name, is, plays), true)
+	case !a.seq.Mixes():
+		a.say("a "+a.seq.Title()+" set can't be mixed in yet: Alt+n, or Enter on Perform, starts it", true)
+	default:
+		return false
+	}
+	return true
+}
+
+// mixes is whether a set can be mixed into what plays, as far as the language of that goes.
+func (a *App) mixes() bool { return a.seq == nil || !a.seq.Running() || a.seq.Mixes() }
 
 // mixStep mixes in the next (+1) or previous (-1) set in the list.
 func (a *App) mixStep(d int) {
@@ -219,6 +235,10 @@ func (a *App) mixStep(d int) {
 // fadeOld fades the old set out over two bars; it stops when the fade ends.
 func (a *App) fadeOld() {
 	if !a.eng.HasOld() {
+		if !a.mixes() {
+			a.say("no old set is playing: a "+a.seq.Title()+" set can't be mixed in yet", false)
+			return
+		}
 		a.say("no old set is playing (Alt+i mixes in the next set)", false)
 		return
 	}

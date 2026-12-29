@@ -83,6 +83,7 @@ type scripted struct {
 	notes           []Note
 	back            runner.Places
 	wants           []runner.Want
+	stopped         func() bool // the sound was stopped since the run was asked for (nil: whoever asked is waiting)
 }
 
 // scripted runs a set's JavaScript, until ctx ends at the latest: what came of it is then of no use.
@@ -96,7 +97,7 @@ func (in language) scripted(ctx context.Context, code string) scripted {
 		}
 		notes = append(notes, Note{Kind: "log", Warn: n.Warn, Text: text})
 	}
-	return scripted{code, out, notes, back, wants}
+	return scripted{asWritten: code, code: out, notes: notes, back: back, wants: wants}
 }
 
 // lineBack is the line a line of the running code was written on: back
