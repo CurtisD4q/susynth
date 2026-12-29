@@ -148,6 +148,8 @@ A language may open effects round some of its notes, and change a note or an eff
 
 A helper in Go gives its `Voices` a method `Effect` (`voicehelp.Effects`), and a `Voice` a method `Change`
 (`voicehelp.Changer`); `voicehelp.Serve` does the rest.
+Where the effects of a player may hold only so much memory, `Voices` says how much each holds and how much all may
+(`voicehelp.Sized`). Which are left out then goes by the frame each begins on, so a set is the same each time.
 
 ## The memory
 

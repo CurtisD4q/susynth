@@ -442,7 +442,7 @@ func (p *served) block(voices Voices, off, frames int) {
 			continue
 		}
 		if v != nil {
-			n.into.begin(at, p.wrong)
+			p.graph.begin(n.into, at, p.wrong)
 			p.sounding = append(p.sounding, &sounding{id: n.ID, slot: n.Slot, into: n.into, line: n.Line, name: name, v: v, changes: []change{{at: at}}})
 		}
 	}
