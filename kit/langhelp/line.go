@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 	"sync"
@@ -38,6 +39,9 @@ func (s *Stopped) Error() string { return s.Why }
 
 // ErrGone is in every error of a helper that has ended, or was ended.
 var ErrGone = errors.New("the helper is gone")
+
+// errNumbers ends a helper that has been given every number below 1<<32: none is used twice.
+var errNumbers = errors.New("it has had all the numbers there are")
 
 // ErrClosed is the answer of a copy that has been closed.
 var ErrClosed = errors.New("it has been closed")
@@ -203,6 +207,11 @@ func (l *Line) Open(cache string, most time.Duration) (*Copy, error) {
 	}
 	c := &Copy{l: l, turn: make(chan struct{}, 1), reply: make(chan reply, 1), closed: make(chan struct{}), waits: true}
 	l.mu.Lock()
+	if l.last == math.MaxUint32 { // the next helper counts from 1 again
+		l.mu.Unlock()
+		l.ended(errNumbers)
+		return nil, ErrGone
+	}
 	l.last++
 	c.id = l.last
 	l.copies[c.id] = c

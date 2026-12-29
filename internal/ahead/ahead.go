@@ -502,7 +502,7 @@ func (p *Player) warned(at float64, wrong []lang.Mistake) {
 	defer p.mu.Unlock()
 	for _, m := range wrong {
 		if m.Warning && len(p.said) < saidKept {
-			p.said = append(p.said, lang.Event{At: at, Kind: lang.EventMistake, Line: m.Line, Text: m.Text})
+			p.said = append(p.said, lang.Event{At: at, Kind: lang.EventMistake, Line: m.Line, Text: m.Text, Absent: m.Absent})
 		}
 	}
 }
@@ -919,6 +919,9 @@ func (p *Player) notes(frames int) (lang.Block, error) {
 	return blk, nil
 }
 
+// VoicesLate is said for as long as the voices do not keep up, several times a second.
+const VoicesLate = "the voices were late, and some of their sound is missing"
+
 // Said gives what the set said and what went wrong as it played, since
 // the last asking.
 func (p *Player) Said() []lang.Event {
@@ -934,7 +937,7 @@ func (p *Player) Said() []lang.Event {
 	if n := p.counts.Silent - p.quiet; n >= silentSaid {
 		p.quiet = p.counts.Silent
 		said = append(said, lang.Event{At: p.now(), Kind: lang.EventMistake,
-			Text: "the voices were late, and some of their sound is missing"})
+			Text: VoicesLate})
 	}
 	if p.src != nil {
 		said = append(said, p.src.Said()...)

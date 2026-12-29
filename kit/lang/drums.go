@@ -12,15 +12,18 @@ import "strings"
 type DrumNames struct {
 	// Names are the voices that are a drum by their own name (bd): the
 	// drum is called that, and shown as that.
-	Names []string
+	Names []string `json:"names"`
 	// Prefixes are the voices that are a drum by what follows a prefix
 	// (sp:808bd is the sample 808bd).
-	Prefixes []DrumPrefix
+	Prefixes []DrumPrefix `json:"prefixes"`
 }
 
 // DrumPrefix is a prefix that makes a voice a drum: the drum is what
 // follows it, and is shown as Shown and that ("@sp." and 808bd).
-type DrumPrefix struct{ Prefix, Shown string }
+type DrumPrefix struct {
+	Prefix string `json:"prefix"`
+	Shown  string `json:"shown"`
+}
 
 // DrumNamer is a language that says which of its engine's voices are
 // drums.

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -106,6 +107,12 @@ func (l *Line) Hand(name string, s *Sound, done func(error)) error {
 		defer l.mu.Unlock()
 		mem.Close()
 		return l.why
+	}
+	if l.last == math.MaxUint32 { // the next helper counts from 1 again
+		l.mu.Unlock()
+		mem.Close()
+		l.End(errNumbers)
+		return ErrGone
 	}
 	l.last++
 	id := strconv.FormatUint(l.last, 10)

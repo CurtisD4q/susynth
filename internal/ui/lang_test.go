@@ -3,7 +3,10 @@ package ui
 import (
 	"crypto/sha256"
 	"fmt"
+	"github.com/CurtisD4q/susynth/internal/ahead"
 	"github.com/CurtisD4q/susynth/internal/presets"
+	"github.com/CurtisD4q/susynth/kit/example/rounds"
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"os"
 	"path/filepath"
 	"strings"
@@ -139,7 +142,7 @@ func TestTheHelpPageHasTheLanguagesPart(t *testing.T) {
 	}
 	a.lang = langtest.Taps.Reader
 	none := a.helpPage()
-	if has(none, "THE LANGUAGE") || has(none, "sawsynth") || len(none) != len(helpLines)-1 {
+	if has(none, "THE LANGUAGE") || has(none, "sawsynth") || len(none) != len(helpLines)-2 || has(none, "Alt+e ") { // nor can it run a line alone
 		t.Errorf("the page of a language that says nothing of itself: %d lines", len(none))
 	}
 	// The program's own lines are in the language's words: its word for a
@@ -158,7 +161,7 @@ func TestTheHelpPageHasTheLanguagesPart(t *testing.T) {
 			t.Errorf("Glicol's words on the page of a set in taps: %q", both)
 		}
 	}
-	if !has(none, "run the cursor's line alone") || !has(none, "# lead vel") || !has(none, "a path to a .taps file") || !has(none, "Code taps cannot play") || !has(none, "its notes as steps") {
+	if !has(none, "# lead vel") || !has(none, "a path to a .taps file") || !has(none, "Code taps cannot play") || !has(none, "its notes as steps") {
 		t.Errorf("the page of a set in taps is not in its words")
 	}
 	// no line of Glicol is written into the program's own page
@@ -229,5 +232,51 @@ func TestTheEditorSpeaksTheSetsLanguage(t *testing.T) {
 	a.lang = langtest.Taps.Reader
 	if s := a.w(settingRows[setPlugins].hint); !strings.Contains(s, "for a line's notes (# lead plays NAME)") {
 		t.Errorf("the plug-ins setting, in taps: %q", s)
+	}
+}
+
+// worded is rounds with a word for where a part's notes are written, as Sonic Pi has.
+type worded struct{ *rounds.Player }
+
+func (w worded) Describe() lang.Description {
+	d := w.Player.Describe()
+	d.NotesWord = "play"
+	return d
+}
+
+// A language that gives its notes ahead of time has itself when a change is heard, whatever words it
+// has: nothing over such a set, in Settings or on the help page speaks of the bar, and where it cannot run a part alone
+// Alt+e is not promised.
+func TestWhenAChangeIsHeardIsSaidAsItIs(t *testing.T) {
+	a := testApp()
+	says := func(in string, bar, alone bool) {
+		t.Helper()
+		page := ""
+		for _, l := range a.helpPage() {
+			page += l.key + " " + l.text + "\n"
+		}
+		for _, s := range []struct {
+			what string
+			got  bool
+		}{{"the heading", strings.Contains(a.screen(pagePlay).TopInfo(), "on the bar")}, {"Settings", strings.Contains(a.settingHint(setChangeOn), "next bar")},
+			{"the help page", strings.Contains(page, "A change is heard from the next bar")}} {
+			if s.got != bar {
+				t.Errorf("%s: %s speaks of the bar: %v", in, s.what, s.got)
+			}
+		}
+		if got := strings.Contains(page, "Alt+e "); got != alone {
+			t.Errorf("%s: the help page has Alt+e: %v", in, got)
+		}
+	}
+	says("Glicol", true, true)
+	a.lang, a.langName = worded{rounds.New()}, "rounds"
+	a.langRun = ahead.Runner(a.lang, nil, ahead.Options{})
+	says("a language of notes", false, false)
+	if s := a.settingHint(setChangeOn); s != "when a change is heard is "+a.lang.Describe().Titled()+"'s own to say: for its sets this makes no difference" {
+		t.Error(s)
+	}
+	a.lang, a.langRun, a.cfg.ChangeOn = nil, nil, "now"
+	if s := a.screen(pagePlay).TopInfo(); strings.Contains(s, "bar") {
+		t.Errorf("at once: %s", s)
 	}
 }

@@ -67,6 +67,42 @@ func TestLongSoundsAreReadBesideThePlaying(t *testing.T) {
 	}
 }
 
+// That a set's sounds are being read is said before it is said that they are there, however
+// quickly that is: else the person is left with "it plays when they are read" of a set that plays.
+func TestReadingIsSaidBeforeItIsDone(t *testing.T) {
+	dir := ownFolders(t)
+	os.MkdirAll(dir, 0o755)
+	if err := os.WriteFile(filepath.Join(dir, "long.flac"), longFLAC(1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	synth.LoadSamples(dir)
+	was := soundsWait
+	t.Cleanup(func() { soundsWait = was })
+	s := New(engine.New(), testCache)
+	defer s.Close()
+	<-s.Ready()
+	code, waited := "o: seq 60 >> sp \\long >> mul 0.5", 0
+	for turn := range 1500 {
+		soundsWait = time.Duration(turn%50) * 10 * time.Microsecond // about as long as reading it takes
+		_, _, ready := s.soundsFor(turn+1, code, nil)
+		if ready {
+			s.Notes()
+			continue
+		}
+		waited++
+		var got []Note
+		for end := time.Now().Add(20 * time.Second); !strings.Contains(kinds(got), "again") && time.Now().Before(end); time.Sleep(20 * time.Microsecond) {
+			got = append(got, s.Notes()...)
+		}
+		if len(got) != 2 || !strings.Contains(got[0].Text, "reading the sounds") || got[1].Kind != "again" {
+			t.Fatalf("turn %d: it is said\n%s", turn, kinds(got))
+		}
+	}
+	if waited < 20 {
+		t.Errorf("only %d of the runs did not wait for their sounds", waited)
+	}
+}
+
 // Sounds that no engine could hold together are refused in words, and no
 // more of them are read than show it.
 func TestSoundsTooLongTogether(t *testing.T) {

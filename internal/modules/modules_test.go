@@ -44,7 +44,7 @@ func taps() Manifest {
 	return Manifest{
 		Susynth: 1, Name: "taps", Kind: KindLanguage, Version: "0.1.0", About: "Knocks on a door.",
 		License: "MIT", Source: "https://example.org/taps", Extensions: []string{".taps"},
-		Files: map[string]File{"reader": {Name: "reader.wasm", SHA256: sum("\x00asmREADER")}, "engine": {Name: "engine.wasm"}},
+		Files: map[string]File{"reader": {Name: "reader.wasm", SHA256: sum("\x00asmREADER")}, "extra": {Name: "engine.wasm"}},
 	}
 }
 
@@ -53,7 +53,7 @@ var tapsFiles = map[string]string{"reader.wasm": "\x00asmREADER", "engine.wasm":
 func TestAModuleIsReadAndChecked(t *testing.T) {
 	dir := write(t, filepath.Join(t.TempDir(), "taps"), taps(), tapsFiles)
 	m, err := Read(dir)
-	if err != nil || m.Name != "taps" || m.Dir != dir || m.Files["engine"].Name != "engine.wasm" {
+	if err != nil || m.Name != "taps" || m.Dir != dir || m.Files["extra"].Name != "engine.wasm" {
 		t.Fatalf("%+v %v", m, err)
 	}
 	for why, change := range map[string]func(*Manifest){
@@ -69,12 +69,12 @@ func TestAModuleIsReadAndChecked(t *testing.T) {
 		"ending of its files":                 func(m *Manifest) { m.Extensions = nil },
 		"not a file ending":                   func(m *Manifest) { m.Extensions = []string{"taps"} },
 		`"reader" file`:                       func(m *Manifest) { delete(m.Files, "reader") },
-		"plain file name":                     func(m *Manifest) { m.Files["engine"] = File{Name: "../engine.wasm"} },
-		"not a plain file name":               func(m *Manifest) { m.Files["engine"] = File{Name: "sub/engine.wasm"} },
-		"a plain file name":                   func(m *Manifest) { m.Files["engine"] = File{Name: "Module.JSON"} },
-		"named twice":                         func(m *Manifest) { m.Files["engine"] = File{Name: "READER.wasm"} },
-		"hex digits":                          func(m *Manifest) { m.Files["engine"] = File{Name: "engine.wasm", SHA256: "abc"} },
-		"sha256 differs":                      func(m *Manifest) { m.Files["engine"] = File{Name: "engine.wasm", SHA256: sum("OTHER")} },
+		"plain file name":                     func(m *Manifest) { m.Files["extra"] = File{Name: "../engine.wasm"} },
+		"not a plain file name":               func(m *Manifest) { m.Files["extra"] = File{Name: "sub/engine.wasm"} },
+		"a plain file name":                   func(m *Manifest) { m.Files["extra"] = File{Name: "Module.JSON"} },
+		"named twice":                         func(m *Manifest) { m.Files["extra"] = File{Name: "READER.wasm"} },
+		"hex digits":                          func(m *Manifest) { m.Files["extra"] = File{Name: "engine.wasm", SHA256: "abc"} },
+		"sha256 differs":                      func(m *Manifest) { m.Files["extra"] = File{Name: "engine.wasm", SHA256: sum("OTHER")} },
 		"it has no":                           func(m *Manifest) { m.Files["extra"] = File{Name: "missing.wasm"} },
 		"what a file is for":                  func(m *Manifest) { m.Files["Bad Role"] = File{Name: "engine2.wasm"} },
 	} {
@@ -88,7 +88,10 @@ func TestAModuleIsReadAndChecked(t *testing.T) {
 	// what is not JSON, says more than is known, or is not there
 	for why, text := range map[string]string{
 		"not read":  "{",
-		"is not re": `{"susynth":1,"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}},"run":"rm -rf"}`,
+		"is not re": `{"susynth":1,"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm","run":"rm -rf"}}}`,
+		"it needs a later susynth (it needs interface 99, and this one has 1)":                `{"susynth":1,"needs":99,"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}}}`,
+		"it needs a later susynth (it needs comment-end, sung, which this one does not know)": `{"susynth":1,"needs-also":["comment-end","sung"],"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}}}`,
+		"what it needs also": `{"susynth":1,"needs-also":["a\u001b[31m"],"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}}}`,
 	} {
 		if _, err := Read(write(t, filepath.Join(t.TempDir(), "taps"), text, tapsFiles)); err == nil || !strings.Contains(err.Error(), why) {
 			t.Errorf("%s: %v", why, err)
@@ -148,7 +151,7 @@ func TestModulesAreAddedListedAndRemoved(t *testing.T) {
 	// a newer one takes its place, whole
 	newer := taps()
 	newer.Version = "0.2.0"
-	delete(newer.Files, "engine")
+	delete(newer.Files, "extra")
 	src2 := write(t, filepath.Join(t.TempDir(), "taps"), newer, map[string]string{"reader.wasm": "\x00asmREADER"})
 	if m, err := Add(dir, src2, true); err != nil || m.Version != "0.2.0" {
 		t.Fatal(m, err)
@@ -376,5 +379,21 @@ func TestAModuleThatIsBoth(t *testing.T) {
 		if err := one.check(); err != nil || !one.IsLanguage() || one.HasEffects() {
 			t.Errorf("a language of form %d: %v", form, err)
 		}
+	}
+}
+
+// A word that this susynth does not know does not stop a module: a later one may
+// know it. The person is told, but for a word that is the module's own.
+func TestAModuleThatSaysMore(t *testing.T) {
+	const text = `{"susynth":1,"needs":1,"colour":"red","x-made-by":"hand","Shape":{"a":1},"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}}}`
+	m, err := Read(write(t, filepath.Join(t.TempDir(), "taps"), text, tapsFiles))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := m.Said(), `module.json says "Shape", "colour", which this susynth does not know: a later one may do more with this module`; got != want || m.Needs != 1 {
+		t.Errorf("it is said %q, and it needs %d", got, m.Needs)
+	}
+	if m, err := Read(write(t, filepath.Join(t.TempDir(), "taps"), strings.Replace(text, `"colour":"red","x-made-by":"hand","Shape":{"a":1},`, `"x-made-by":"hand",`, 1), tapsFiles)); err != nil || m.Said() != "" {
+		t.Errorf("of a word of its own it is said %q (%v)", m.Said(), err)
 	}
 }

@@ -81,7 +81,7 @@ usage:
                                             modules add [-replace] FOLDER adds one from a folder with a
                                             module.json, modules remove NAME takes one away, modules
                                             folder says where they are, and modules check NAME [SET]
-                                            runs one's reader, shut in, on a set (not played with yet)
+                                            runs one's reader, shut in, on a set
   susynth web [-o FILE] set.glicol   the set as glicol.org plays it: its tempo and its voices
                                             in Glicol's own words, and what is heard only here
   susynth convert set.glicol         write the set's sound file (set.sound: its mix and plug-in
@@ -336,19 +336,20 @@ func main() {
 			for _, b := range banks {
 				fmt.Fprintf(stdout, "  %-16s %d file(s), %.1fs\n", b.Name, len(b.Samples), b.Seconds())
 			}
-			own := ownSamples()
+			own, sets := ownSamples(), modules.SampleSets(modulesDir())
+			for _, s := range sets {
+				fmt.Fprintf(stdout, "samples of the %s module, for its own %s sets (%d):\n", s.Module, strings.Join(s.Extensions, " "), len(s.Names))
+				inColumns(stdout, s.Names)
+			}
+			if len(own) == 0 && len(sets) > 0 {
+				return
+			}
 			if len(own) == 0 {
 				fmt.Fprintln(stdout, noOwnSamples)
 			} else {
 				fmt.Fprintf(stdout, "samples the modules bring, played with no folder (%d): sp \\NAME\n", len(own))
 			}
-			for i := 0; i < len(own); i += 6 {
-				fmt.Fprint(stdout, " ")
-				for _, n := range own[i:min(i+6, len(own))] {
-					fmt.Fprintf(stdout, " %-12s", n)
-				}
-				fmt.Fprintln(stdout)
-			}
+			inColumns(stdout, own)
 			return
 		case "devices":
 			fmt.Fprintln(stdout, "audio outputs:", audio.Available())
@@ -498,7 +499,7 @@ func check(args []string) int {
 			in, not := chosen.ToCheck(a)
 			sets = append(sets, in...)
 			for _, file := range not {
-				fmt.Fprintf(stderr, "%s: note: not checked: %v\n", file, chosen.NotHere(file))
+				fmt.Fprintf(stderr, "%s: note: not checked: %s\n", file, notNamed(file, chosen.NotHere(file)))
 			}
 			continue
 		}

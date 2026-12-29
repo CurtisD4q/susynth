@@ -1,6 +1,11 @@
 package engine
 
-import "math"
+import (
+	"math"
+	"slices"
+
+	"github.com/CurtisD4q/susynth/kit/fx"
+)
 
 // The built-in effects' options, as a chain's or a bus's comment gives
 // them (chainfx.go): times in beats, made seconds here.
@@ -12,13 +17,14 @@ func opt(o map[string]float64, k string, d float64) float64 {
 	return d
 }
 
-// scaleBeats gives the effect its options as the code has them, its times in seconds. A render
-// and what is heard live are given the same: nothing is added here for either.
-func scaleBeats(o map[string]float64, bpm float64) map[string]float64 {
+// scaleBeats gives the effect called name its options as the code has them, its times in seconds: which
+// those are its source says (fx.TimesOf). A render and what is heard live are given the same: nothing is added
+// here for either.
+func scaleBeats(name string, o map[string]float64, bpm float64) map[string]float64 {
+	times := fx.TimesOf(effects, name)
 	out := make(map[string]float64, len(o))
 	for k, v := range o {
-		switch k {
-		case "phase", "decay", "max_phase", "attack", "release":
+		if slices.Contains(times, k) {
 			v = v * 60 / bpm
 		}
 		out[k] = v

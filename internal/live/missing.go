@@ -46,6 +46,9 @@ func lacks(l lang.Reader, code string) (out []lack, broken []string) {
 			return
 		}
 		k, known := modules.BringsEffect(name)
+		if known && refuses(l, name) {
+			return // to add the module would not help: the language says what is wrong
+		}
 		its := known && slices.ContainsFunc(broken, func(why string) bool { return strings.Contains(why, "the "+k.Name+" module") })
 		// an effect that is not known, while an added module's effects are not
 		// here: it may be one of that module's, and susynth cannot know
@@ -68,18 +71,43 @@ func lacks(l lang.Reader, code string) (out []lack, broken []string) {
 	return out, broken
 }
 
+// refuses reports whether the language l does not take the effect called name, though
+// the module that brings it be added: it has something of its own for it.
+func refuses(l lang.Reader, name string) bool {
+	if t, ok := lang.As[lang.EffectTaker](l); ok {
+		got := t.TakesEffects([]string{name})
+		return len(got) == 1 && !got[0].Taken
+	}
+	// one that is not asked so is given every effect susynth knows of, and gives
+	// back those that it takes
+	fx, ok := lang.As[lang.FXNamer](l)
+	if !ok || songmodel.EffectNames == nil || !slices.Contains(songmodel.EffectNames(), name) {
+		return false
+	}
+	names := fx.FXNames()
+	return len(names) > 0 && !slices.Contains(names, name)
+}
+
 // OptionalEffects is the comment line, after the language's comment mark, by
 // which a set says that it is to be played without the effects that are not
 // here. A set made from a plan has it where one of its effects was not here
 // (compose): the plan is made, and heard. Any other set is not played then.
-const OptionalEffects = "effects: optional"
+const (
+	OptionalEffects = optionalVerb + " " + optionalWord
+	optionalVerb    = "effects:"
+	optionalWord    = "optional"
+)
 
 func optional(l lang.Reader, code string) bool {
 	mark := l.Describe().CommentMark
 	for line := range strings.Lines(code) {
 		if t, ok := strings.CutPrefix(strings.TrimSpace(line), mark); ok && mark != "" {
-			if rest, ok := strings.CutPrefix(strings.TrimSpace(t), OptionalEffects); ok && (rest == "" || rest[0] == ' ') {
-				return true
+			// the space after the colon may be left out
+			verb, rest, _ := strings.Cut(strings.TrimSpace(t), ":")
+			if verb+":" == optionalVerb {
+				if w := strings.Fields(rest); len(w) > 0 && w[0] == optionalWord {
+					return true
+				}
 			}
 		}
 	}

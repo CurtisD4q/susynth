@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
@@ -63,6 +64,9 @@ func play(r lang.Reader, ask Question, a *Answer) (known bool, err error) {
 	case AskCame:
 		if q.Came == nil {
 			return true, errors.New("nothing is said to have come in")
+		}
+		if slices.ContainsFunc(q.Came.Values, func(v lang.Value) bool { return !v.Known() }) {
+			return true, nil // it would be read as what it is not
 		}
 		err = p.Came(*q.Came)
 	case AskStop:

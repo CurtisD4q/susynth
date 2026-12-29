@@ -1,0 +1,31 @@
+a language: susynth: ask 4
+a language: susynth: close 1
+a language: susynth: open 3
+a language: the helper: answer 3
+a language: the helper: hello susynth-lang 1
+a language: the helper: opened 1
+a language: the helper: stopped 3
+effects: susynth: free 1
+effects: susynth: names 0
+effects: susynth: new 5
+effects: susynth: set 3
+effects: susynth: tick 4
+effects: the helper: hello susynth-fx 1
+effects: the helper: names 1
+effects: the helper: say 1
+voices: susynth: close 1
+voices: susynth: names 0
+voices: susynth: notes 2
+voices: susynth: open 3
+voices: susynth: restart 3
+voices: susynth: sample 6
+voices: susynth: unsample 1
+voices: the helper: hello susynth-voices 1
+voices: the helper: late 2
+voices: the helper: names 1
+voices: the helper: opened 1
+voices: the helper: refused 2
+voices: the helper: say 1
+voices: the helper: took 1
+voices: the helper: untaken 2
+voices: the helper: wrong 3

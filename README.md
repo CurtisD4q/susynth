@@ -5,15 +5,17 @@ A terminal instrument for live-coding music. You write code in an editor pane, p
 Rust, no browser and no external player programs.
 
 **Add a language first.** A fresh susynth plays nothing: each live-coding language is a
-**module**, a folder you add once. There is one today, **[Glicol](https://glicol.org)**, whose
-code is chains of nodes. With susynth [installed](#install), these two commands add it:
+**module**, a folder you add once. There are two today: **[Glicol](https://glicol.org)**, whose
+code is chains of nodes, and **[Sonic Pi](https://sonic-pi.net)**, whose code is Ruby, on Linux only
+([its module](#add-the-modules)). With susynth [installed](#install), these two commands add Glicol:
 
 ```
 git clone https://github.com/CurtisD4q/susynth-glicol-module
 susynth modules add susynth-glicol-module
 ```
 
-The rest of this page is about playing Glicol, with that module added. A **set** is one file
+The rest of this page is about playing Glicol, with that module added, but for [Play a Sonic Pi
+set](#play-a-sonic-pi-set). A **set** is one file
 of Glicol code (`song.glicol`). In this page `^G` means Ctrl+G.
 
 The module brings **Glicol's own engine** (Glicol 0.13.4, the release glicol.org runs, written in Rust), compiled to WebAssembly,
@@ -52,10 +54,10 @@ you have added the Glicol module with the two commands above.
 
 **The effects are a module too.** A comment such as `// keys through reverb` asks for an effect
 of the **Sonic Pi module**, and a set with one is not played until that module is added.
-[Add the modules](#add-the-modules) says how: it is a small download. Songs made [from a
+[Add the modules](#add-the-modules) says how: it is a download of about 63 MB, for Linux only. Songs made [from a
 plan](#from-a-plan), by you or by an AI agent, need it too, since their sounds are made with
-effects. Glicol's nodes and its JavaScript come with the Glicol module. No module brings samples: a
-set plays those in [your samples folder](#9-play-samples).
+effects. Glicol's nodes and its JavaScript come with the Glicol module. It brings no samples: a `.glicol`
+set plays those in [your samples folder](#9-play-samples). The Sonic Pi module has 195, for its own `.rb` sets.
 
 The set below needs the Glicol module and no other. Its line `// lead plays Surge XT` gives the lead to a plug-in if
 you have it ([plug-ins](#plug-ins-and-instruments)); without it, the lead plays Glicol's own
@@ -84,12 +86,13 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 * [Install](#install): [prerequisites](#prerequisites), [build from source](#build-from-source), [add the modules](#add-the-modules), [quick start](#quick-start)
 * [Guide: play live](#guide-play-live): from your first chain to performing a set list, with chords, patterns, slides, the drummer, swing, each note's level, MIDI files, samples and slices, presets, export and packing a song
 * [Ask an AI agent for a song](#ask-an-ai-agent-for-a-song): a prompt to fill in
+* [Play a Sonic Pi set](#play-a-sonic-pi-set): `.rb` files, for who knows Sonic Pi and who does not
 * [Mix](#mix): choosing tracks, [a track's notes as steps](#edit-a-tracks-notes-as-steps), the Mixer, keeping mixes, live moves and automation as code, the Sonic Pi module's effects, send buses, sidechain and ducking, songs in sections, [the panels](#the-panels), the arrangement, delay compensation
 * [Play by hand](#play-by-hand): the MIDI device, what its keys play, recording takes, how soon a key is heard, pads and faders, scripts
 * [Use more than one monitor](#use-more-than-one-monitor): Tracks, the piano roll, the Mixer, the log, the MIDI device or a panel in windows of their own
 * [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments, the built-in singer and tone
 * [Play with others](#play-with-others): Link, MIDI out and MIDI learn, live audio input and bounces, OSC and scripts
-* [Modules](#modules): what you add to susynth and take away again: Glicol and the effects today ([add the modules](#add-the-modules)), other languages later
+* [Modules](#modules): what you add to susynth and take away again: the languages, Glicol and Sonic Pi, and the effects, which come with Sonic Pi ([add the modules](#add-the-modules))
 * [Glicol here](#glicol-here): the language, what differs from glicol.org, samples
 * [Keys](#keys), and [the mouse](#the-mouse): click, drag to select, the wheel, right-click menus
 * [Reference](#reference): where things are kept, build, tools, libraries, verification status, known gaps
@@ -204,13 +207,13 @@ To **run** a prebuilt binary:
 
 | What | Needed? | Details |
 |---|---|---|
-| Operating system | Yes | Linux (x86-64 or ARM64): where susynth is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
+| Operating system | Yes | Linux. It is developed and tested on x86-64. There are builds for Linux on ARM64 and for macOS (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
-| A language | **Yes, to play anything** | The Glicol module, about 36 MB: [add the modules](#add-the-modules). It has Glicol's engine and its nodes. git fetches it, or you download it. |
-| Disk space | Yes | About 28 MB for the program and its helper, about 36 MB for the Glicol module, and about 40 MB of cache: the module's files compiled for this computer, made the first time they are used. A set with JavaScript in it (`##...#`) adds about 75 MB to that, once. |
+| A language | **Yes, to play anything** | One of the two, or both: [add the modules](#add-the-modules). Glicol, for `.glicol` sets, is about 36 MB, and git fetches it, or you download it. Sonic Pi, for `.rb` sets, is a download of about 63 MB, for Linux only. |
+| Disk space | Yes | About 28 MB for the program and its helper, about 36 MB for the Glicol module, and about 40 MB of cache: the module's files compiled for this computer, made the first time they are used. A set with JavaScript in it (`##...#`) adds about 75 MB to that, once. The Sonic Pi module takes about 90 MB, and about 79 MB of cache. |
 | Rust, a browser, Glicol itself | No | Glicol's engine is in the module, already built. No other music software is needed. |
-| Effects (reverb, echo, the filters…) | To play a set that uses them (`// keys through reverb`) | The Sonic Pi module. Linux only, a download of about 2 MB: [add the modules](#add-the-modules). |
+| Effects (reverb, echo, the filters…) | To play a set that uses them (`// keys through reverb`) | The Sonic Pi module, which has Sonic Pi the language too, with its synths and samples. Linux only, a download of about 63 MB, and 90 MB installed: [add the modules](#add-the-modules). |
 | Your own samples | Optional | `.wav` or `.flac` files in the samples folder. |
 | Plug-ins | Optional | CLAP plug-ins (Linux, macOS) and VST3 plug-ins (Linux). |
 | MIDI devices | Optional | Linux: a controller in for MIDI learn; a raw device (for example `/dev/snd/midiC1D0`) for MIDI out. |
@@ -257,7 +260,9 @@ them, and says which. The starter set the editor opens with, the five template s
 made [from a plan](#from-a-plan) (`susynth compose` and `part`) needs both to sound as the plan
 says: words such as `drive`, `high cut` and `reverb` are effects. With the Glicol module alone it
 is made all the same, with that line in it, and says what it goes without. Add the Sonic Pi
-module, and the same set has its effects.
+module, and the same set has its effects. Its levels were set without them, though, so make it
+again then: `susynth compose -over song.plan` (the set that was there is kept beside it).
+`susynth balance -w` puts right only the parts whose names say their job, such as `kick`.
 
 **The Glicol module** is a folder of files. Nothing in it needs building:
 
@@ -276,7 +281,9 @@ tar xzf glicol-*.tar.gz
 susynth modules add glicol
 ```
 
-**The Sonic Pi module** is a program, for Linux only. Download the `sonicpi-….tar.gz` of
+**The Sonic Pi module** is a program, for Linux only. It has the language, for sets in files that end in
+`.rb`, with 42 synths and 195 samples of Sonic Pi's, and 40 effects, which sets in any language can use. It
+is a download of about 63 MB, and 90 MB installed. Download the `sonicpi-….tar.gz` of
 [its latest release](https://github.com/CurtisD4q/susynth-sonicpi-module/releases/latest), and
 where you put it:
 
@@ -308,7 +315,7 @@ susynth modules check sonicpi    # its 40 effects, by name
 ```
 
 After `add`, the folders you cloned can be deleted. `susynth modules remove NAME` takes a
-module away. The editor opens with either language, and plays the sets of those that are there.
+module away, and sets in its language do not play until it is added again. The editor opens with either language, and plays the sets of those that are there.
 `susynth check` and `susynth render` both refuse a set whose
 module is missing, and name the module to add.
 
@@ -321,13 +328,13 @@ example out of the source you cloned: `cp susynth/examples/first.glicol set.glic
 ```
 susynth                                  # open the live editor
 susynth set.glicol                       # ... with a set
-susynth modules                          # the modules you have added: Glicol, the effects
+susynth modules                          # the modules you have added: Glicol, Sonic Pi
 susynth render -seconds 30 set.glicol    # render a WAV, no sound device needed
 susynth render -stems set.glicol         # ... and a WAV for each chain, lined up
 susynth midi -seconds 30 set.glicol      # export a Standard MIDI File
 susynth check set.glicol                 # say every mistake in it, with its line
 susynth check songs/                      # ... for every set in a folder, and how many play
-susynth samples                          # your sample banks, and samples a module brings
+susynth samples                          # your sample banks, and the Sonic Pi module's samples, for .rb sets
 susynth guide                            # how to make a song from a shell, start to finish
 susynth balance -w set.glicol            # each chain to the level of its job (kick, bass, pad...)
 susynth chords -plays "sfz piano" "Am F C G"   # chains that play chords, ready to paste
@@ -1234,6 +1241,130 @@ next set in the list. It comes in on the next bar.
    over 2 bars. It stops when the fade ends.
 
 ![night-swim mixed in beside harbour-lights: the old set's tracks are marked as such, and the new drums and clap have been brought in while its pad and bass wait, muted](screenshots/mixin.png)
+
+## Play a Sonic Pi set
+
+A file that ends in `.rb` is a set in [Sonic Pi](https://sonic-pi.net)'s language: Ruby, with words such as `play`, `sleep` and
+`live_loop`. The [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) plays it, from its version 0.2.0 on, with
+Sonic Pi's synths, samples and effects: [how to add it](#add-the-modules). Sonic Pi itself is not needed. Linux only, for now.
+
+**A first loop.** Put this in a file called `first.rb`, and open it with `susynth first.rb`:
+
+```ruby
+use_bpm 100
+
+live_loop :drums do
+  sample :bd_tek
+  sleep 1
+end
+
+live_loop :tune do
+  use_synth :tb303
+  play :e3, release: 0.2, cutoff: 90
+  sleep 0.5
+  play :g3, release: 0.2, cutoff: 80
+  sleep 0.5
+end
+```
+
+`Alt+Enter` plays it and `^G` stops it (not `Alt+r` and `Alt+s`, as in Sonic Pi). If you have not met Sonic Pi:
+
+* `live_loop :drums do … end` goes round for ever, and has a name. Each is a **track**, with its own fader, meter and steps. What plays outside a loop is the track `main`.
+* `play :e3` is a note: a name, or a number (`play 52`). `sample :bd_tek` is a recording. What follows, as `release: 0.2`, says how.
+* `sleep 1` waits a beat. Without one, everything in a loop sounds at once, and a loop with none at all is stopped.
+* `use_bpm 100` is the tempo. It is 120 if you do not say, as in Sonic Pi since 5.1. Before, it was 60: a set that was written for an older Sonic Pi and names no tempo wants `use_bpm 60` at its top, or it plays twice as fast.
+
+[Sonic Pi's tutorial](https://sonic-pi.net/tutorial.html) teaches the language from the beginning, and what it teaches plays here but for what is named below. Some of the
+sounds it uses most, such as `:loop_amen` and `:bd_haus`, are among those that are left out: they are silent here. A sample of your own by that name plays instead.
+
+**Change it while it plays.** Edit a line and press `Alt+Enter` again. As in Sonic Pi, a loop you changed plays the round it is in to its end, and the next round is the
+new one; the others play on, and a loop that is new begins when the run comes to it. **Changes heard** in Settings makes no difference to that. If the new version has a mistake, you read why, with its line, and the one that worked
+plays on. Otherwise than in Sonic Pi, a loop you take out of the set stops, and what plays outside a loop begins again. A synth or an effect that you change *above* a loop is heard when the loop begins anew, and you are told so.
+
+**Effects** go round what they are for. They can lie in each other, and `control` changes one, or a note, as it sounds:
+
+```ruby
+use_bpm 90
+
+with_fx :reverb, room: 0.8, mix: 0.4 do
+  live_loop :pad do
+    with_fx :slicer, phase: 0.25 do
+      s = synth :saw, note: :a2, sustain: 6, release: 2, cutoff: 60
+      control s, cutoff: 100, cutoff_slide: 6
+      sleep 8
+    end
+  end
+
+  live_loop :bells do
+    play scale(:a4, :minor_pentatonic).choose, release: 0.5, amp: 0.6
+    sleep 0.5
+  end
+end
+```
+
+**Your own samples** are played by their file's name. Put `break.wav` in [the samples folder](#9-play-samples), and:
+
+```ruby
+use_bpm 120
+
+live_loop :chopped do
+  sample :break, beat_stretch: 4, slice: rand_i(16), release: 0.05
+  sleep 0.25
+end
+```
+
+`beat_stretch: 4` fits it to four beats, and `slice:` plays one of sixteen pieces of it.
+
+**The desk, in comments.** What this page says of comment lines holds for a `.rb` set too, with `#` for `//` and *loop* for *chain*. They are
+susynth's own, and Sonic Pi passes over them:
+
+```ruby
+use_bpm 100
+
+live_loop :drums do
+  sample :bd_tek
+  sleep 1
+end
+
+live_loop :keys do
+  play_chord chord(:c4, :major7), release: 1.5
+  sleep 2
+end
+
+# drums level 0.9
+# keys through echo phase 0.75 mix 0.3
+# keys ducks under drums 0.5
+# bus hall reverb room 0.9
+# keys sends 0.4 to hall
+# move 16 level drums 0.4 over 8
+# keys plays sfz piano
+```
+
+The last line gives the loop's notes to an [SFZ instrument](#sfz-instruments-without-a-plug-in) (`susynth instruments install piano` fetches it);
+`# keys plays Surge XT` gives them to [a plug-in](#play-instrument-plug-ins). Until it is there, Sonic Pi's own synth plays, and that is said. A loop that
+plays an instrument goes by the comments' effects, and not by a `with_fx`.
+
+**From the shell,** as for any set: `susynth check first.rb` says what is wrong in it, `susynth render -seconds 30 first.rb` makes a WAV, and with
+`-stems` one for each loop. `check` names each sound that is left out, and passes: the set plays without it.
+
+**MIDI and OSC.** MIDI (`midi :e3`) goes to the output chosen in Settings, whatever port the set names. OSC (`osc "/go", 1`) is off until you turn on *OSC from sets* in Settings. A render sends neither.
+
+**What is not as in Sonic Pi**
+
+* **Some sounds are left out,** because no clear licence was found for them: 22 synths, among them `:blade`, `:hoover`, `:tech_saws`, `:kalimba`, `:rhodey` and the
+  `:sc808_` drums, and 11 samples, among them `:bd_haus`, `:loop_amen` and `:loop_breakbeat`. Such a one is silent, nothing plays in its place, and the
+  set tells you, at its line. A sample can be your own: a file by its name in the samples folder plays instead.
+* **Chance falls otherwise.** `rrand`, `choose` and `shuffle` give the same each time, as in Sonic Pi, but not the same as Sonic Pi: its tables of random numbers name no
+  licence, so the module has its own. If Sonic Pi is installed on this computer, or lies in the folder `sonicpi-tables`, its own tables play, and the notes are
+  Sonic Pi's. [The module's page](https://github.com/CurtisD4q/susynth-sonicpi-module/blob/main/language/README.md#random-numbers) says how.
+* **Each loop has an effect of its own.** Two loops in one `with_fx` go through one each, since each is a track. It sounds the same but for the effects that go by loudness,
+  such as `:distortion` and `:compressor`, and the set tells you of those.
+* **Not there yet:** `onset:` plays the whole sample, `stretch_mode:` is silent, and `live_audio` and `use_bpm :midi` do nothing. Each is said.
+* **An option that is out of its range** (`pan: 2`) ends the loop in Sonic Pi. Here it plays on, and the set tells you, once.
+* **A set is shut in.** It has no files, no network and no programs, so `run_file` does not work. A sample by its path, as `sample "~/loops/break.wav"`, is
+  the one named `break` in your samples folder; if there is none it is silent, and that is said.
+
+[The module's page](https://github.com/CurtisD4q/susynth-sonicpi-module/blob/main/language/README.md) has the whole list.
 
 ## Mix
 
@@ -2514,11 +2645,11 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
 ## Modules
 
 susynth takes its languages as modules: each one is added or taken away without building
-susynth again, and susynth itself holds none. One language is given out today, Glicol, in the Glicol
-module (https://github.com/CurtisD4q/susynth-glicol-module). A set is in the language that has its
+susynth again, and susynth itself holds none. Two are given out today: Glicol, in the Glicol
+module (https://github.com/CurtisD4q/susynth-glicol-module), and Sonic Pi, in the Sonic Pi module
+(https://github.com/CurtisD4q/susynth-sonicpi-module), which has the effects as well. A set is in the language that has its
 file's ending, in the editor and in the commands (`check`, `render`, `export`, `midi`, `hear` and the
-rest); one that a language cannot do says so. The effects are the
-Sonic Pi module's (https://github.com/CurtisD4q/susynth-sonicpi-module).
+rest); one that a language cannot do says so.
 [Add the modules](#add-the-modules) has the commands.
 
 A module is a folder with a `module.json` and the files that names. A language's code is
@@ -3002,6 +3133,6 @@ who is no lawyer, which licence covers which part of susynth and its modules.
 Apache 2.0, copyright Curtis D4Q (`LICENSE`, `NOTICE`). `LICENSES.md` lists what in this
 repository is under another licence, and where it is: one table the program holds, the sung
 vowels' formants, is Sonic Pi's, under the Eclipse Public License 2.0. Each module has its own: the Glicol
-module (Glicol's engine and our Glicol code) is MIT; the Sonic Pi module (the effects) is GPL-3.0 and a program of its own. Versions up to 1.5.2
+module (Glicol's engine and our Glicol code) is MIT; the Sonic Pi module (the language, its synths and samples, and the effects) is GPL-3.0 and a program of its own. Versions up to 1.5.2
 had all of these inside one program, released under MIT: what is our own in them stays under MIT,
 and what came from others is under its own licence.

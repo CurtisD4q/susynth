@@ -1,10 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -69,6 +71,9 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 			return 1
 		}
 		fmt.Fprintf(out, "added %s %s (%s) to %s\n", m.Name, m.Version, whatOf(m.Manifest), m.Dir)
+		if s := m.Said(); s != "" {
+			fmt.Fprintln(out, s)
+		}
 		if m.Runs() {
 			fmt.Fprintf(out, "%s holds a program that susynth will run as it is, with your rights on this computer: it is not shut in as a language's reader is. modules remove %s takes it away.\n", m.Name, m.Name)
 		}
@@ -138,10 +143,6 @@ func systems(m modules.Manifest) string {
 	return strings.Join(systems, " ")
 }
 
-// notRunYet says where the program is: modules are kept, and none is
-// played with until the program can run one.
-const notRunYet = "a language module's reader reads a set when asked (modules check NAME SET); this susynth does not play a set in a module's language yet"
-
 // doesNow says what the program does with a module from now on: what a
 // person has, having added it.
 func doesNow(m modules.Manifest) string {
@@ -156,7 +157,7 @@ func doesNow(m modules.Manifest) string {
 	case m.Kind == modules.KindLanguage && m.Name == chosen.Name && chosen.Asked():
 		has = append(has, "susynth reads and plays "+strings.Join(m.Extensions, " ")+" sets with it from now on")
 	case m.Kind == modules.KindLanguage:
-		has = append(has, notRunYet)
+		has = append(has, "susynth reads "+strings.Join(m.Extensions, " ")+" sets from now on, and plays them if the language gives their notes")
 	case m.Kind == modules.KindBoth:
 		whose := "with its own voices"
 		if m.Voices {
@@ -222,6 +223,10 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 	defer r.Close()
 	l := r.Lang()
 	d := l.Describe()
+	version := d.Version
+	if m.Version != "" {
+		version = m.Version // one module, one version: a build that is no release's says so
+	}
 	can := []string{"reads a set"}
 	checker, checks := l.(lang.Checker)
 	if checks {
@@ -230,7 +235,7 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 	if _, ok := l.(lang.PartWriter); ok {
 		can = append(can, "writes notes as code")
 	}
-	fmt.Fprintf(out, "%s %s: a language of %s, files %s, comments %s, a part is a %s\n", d.Name, d.Version, d.Kind, strings.Join(d.Extensions, " "), d.CommentMark, d.PartWord)
+	fmt.Fprintf(out, "%s %s: a language of %s, files %s, comments %s, a part is a %s\n", d.Name, version, d.Kind, strings.Join(d.Extensions, " "), d.CommentMark, d.PartWord)
 	fmt.Fprintf(out, "its reader %s; it knows %d words\n", strings.Join(can, ", "), len(d.Words))
 	if more := r.Can(); len(more) > 0 {
 		fmt.Fprintf(out, "for the editor it also answers: %s\n", strings.Join(more, ", "))
@@ -292,7 +297,61 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 	if wrong > 0 {
 		return 1
 	}
+	if np, err := modhost.Notes(r); err == nil {
+		if why := afresh(np, code, d.MinTempo, d.MaxTempo); why != "" {
+			fmt.Fprintf(out, "  warning: a later susynth may ask for a set to begin afresh (\"afresh\": true in run), and this one does not begin as it did at first: %s\n", why)
+		}
+	}
 	return 0
+}
+
+// afresh plays two seconds of a set, and then has it begin afresh, and says what is not
+// as it was the first time ("": nothing). susynth asks for that nowhere yet, so that a maker of a
+// language would not find out.
+func afresh(np lang.NotePlayer, code string, least, most float64) string {
+	const seconds = 2.0
+	notes := func(at float64) (got []lang.Event, err error) {
+		if _, err := np.Run(lang.Run{Code: code, At: at, Afresh: at > 0, Tempo: max(least, min(most, 120))}); err != nil {
+			return nil, err
+		}
+		for n, upTo := 0, at; upTo < at+seconds && n < 1000; n++ {
+			g, err := np.Until(at+seconds, 1000)
+			if err != nil {
+				return nil, err
+			}
+			for _, e := range g.Events {
+				if e.Kind == lang.EventNote {
+					got = append(got, e)
+				}
+			}
+			upTo = g.UpTo
+		}
+		for i := range got { // from its beginning; and those of one moment in one order
+			got[i].At = math.Round((got[i].At-at)*1e6) / 1e6
+		}
+		slices.SortStableFunc(got, func(a, b lang.Event) int {
+			return cmp.Or(cmp.Compare(a.At, b.At), cmp.Compare(a.Part, b.Part), cmp.Compare(a.Line, b.Line), cmp.Compare(a.Pitch, b.Pitch), cmp.Compare(a.Voice, b.Voice))
+		})
+		return got, nil
+	}
+	first, err := notes(0)
+	if err != nil {
+		return err.Error()
+	}
+	again, err := notes(seconds)
+	if err != nil {
+		return err.Error()
+	}
+	if len(first) != len(again) {
+		return fmt.Sprintf("%d notes in %g seconds, and %d at first", len(again), seconds, len(first))
+	}
+	for i, a := range first {
+		b := again[i]
+		if math.Abs(b.At-a.At) > 2e-6 || a.Part != b.Part || a.Voice != b.Voice || a.Drum != b.Drum || a.Pitch != b.Pitch {
+			return fmt.Sprintf("note %d is %s%s %g at %.3f s, and was %s%s %g at %.3f s", i+1, b.Voice, b.Drum, b.Pitch, b.At, a.Voice, a.Drum, a.Pitch, a.At)
+		}
+	}
+	return ""
 }
 
 func listModules(dir string, out io.Writer) int {
@@ -313,6 +372,9 @@ func listModules(dir string, out io.Writer) int {
 			continue
 		}
 		fmt.Fprintf(out, "%-16s %-10s %-9s %-16s %s\n", f.Name, f.Version, f.Kind, whatOf(f.Manifest), f.About)
+		if s := f.Said(); s != "" {
+			fmt.Fprintf(out, "%-16s %s\n", "", s)
+		}
 	}
 	if _, clashes := modules.Languages(dir); len(clashes) > 0 {
 		for _, c := range clashes {

@@ -1,6 +1,10 @@
 package ui
 
-import "time"
+import (
+	"fmt"
+	"strings"
+	"time"
+)
 
 // sidePane is what the right-hand pane shows on the Play page.
 type sidePane int
@@ -25,7 +29,34 @@ type logLine struct {
 	At   time.Time
 	Kind string // "err", "log", "info"
 	Text string
-	Line int // 1-based source line, 0 if none
+	Line int              // 1-based source line, 0 if none
+	rows map[int][]string // Text in rows, by their columns (in)
+	// of what is said again and again, how often it was, and when last (saidAgain)
+	times int
+	last  time.Time
+}
+
+// againAfter is how long a thing that is said again and again has to be quiet, for it to
+// have a row of its own when it is said next.
+const againAfter = 10 * time.Second
+
+// saidAgain has text in one row for as long as it goes on, with how often it was said, so that
+// what else there is to read stays in view. It is true where the text is new.
+func (a *App) saidAgain(text string, now time.Time) bool {
+	for i := len(a.log) - 1; i >= 0; i-- {
+		l := &a.log[i]
+		if l.times == 0 || !strings.HasPrefix(l.Text, text) {
+			continue
+		}
+		if now.Sub(l.last) >= againAfter {
+			break
+		}
+		l.times, l.last, l.rows = l.times+1, now, nil
+		l.Text = fmt.Sprintf("%s (%d times)", text, l.times)
+		return false
+	}
+	a.log = append(a.log, logLine{At: now, Kind: "log", Text: text, times: 1, last: now})
+	return true
 }
 
 func isLogScroll(k key) bool {
@@ -36,7 +67,15 @@ func isLogScroll(k key) bool {
 	return false
 }
 
-// scrollLog moves the log pane. logOff is how many entries above the newest
+// logMost is the furthest back the log goes: its first row.
+func (a *App) logMost() int {
+	if a.logRows > 0 {
+		return a.logRows - 1
+	}
+	return max(0, len(a.log)-1)
+}
+
+// scrollLog moves the log pane. logOff is how many rows above the newest
 // the bottom row shows, so 0 keeps following new lines.
 func (a *App) scrollLog(k key, page int) {
 	if len(a.log) == 0 {
@@ -55,16 +94,17 @@ func (a *App) scrollLog(k key, page int) {
 	case kDown, kPgDn:
 		a.logOff -= step
 	case kHome:
-		a.logOff = len(a.log) - 1
+		a.logOff = a.logMost()
+		if a.logRows > 0 { // as many of the oldest rows as a page has
+			a.logOff = max(0, a.logRows-page)
+		}
 	case kEnd:
 		a.logOff = 0
 	}
 	if a.logOff < 0 {
 		a.logOff = 0
 	}
-	if a.logOff > len(a.log)-1 {
-		a.logOff = len(a.log) - 1
-	}
+	a.logOff = min(a.logOff, a.logMost())
 }
 
 // pendingLabel is the transport hint while a prefix is waiting for its key.

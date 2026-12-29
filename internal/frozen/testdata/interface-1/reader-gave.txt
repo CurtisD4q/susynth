@@ -1,0 +1,115 @@
+of itself: {"name":"rounds","kind":"notes","version":"1","versions":null,"extensions":[".rounds"],"comment_mark":"#","part_word":"round","title":"","notes_word":"","groups":null,"min_tempo":30,"max_tempo":300,"words":[{"text":"play","group":"notes","about":"play 60 for 0.5 level 0.8: a note"},{"text":"pick","group":"notes","about":"pick 60 64 67: one of these, by chance"},{"text":"hit","group":"notes","about":"hit bd: a sample"},{"text":"rest","group":"time","about":"rest 1: wait a beat"},{"text":"hear","group":"time","about":"hear go: wait until go comes in"},{"text":"say","group":"time","about":"say hello: write a line"},{"text":"through","group":"sound","about":"through tremble depth 0.5: an effect, from here on"},{"text":"dry","group":"sound","about":"dry: no effect, from here on"},{"text":"turn","group":"sound","about":"turn level 0.2 level_slide 1: change the last note (turn it all: the effect)"},{"text":"tempo","group":"time","about":"tempo 96: beats a minute"}],"cannot":["make sound of its own: its notes play the program's voices"]}
+reads: {"parts":[{"name":"lead","first":4,"last":11,"heard":true},{"name":"kick","first":12,"last":14,"heard":true},{"name":"mine","first":15,"last":17,"heard":true},{"name":"wet","first":18,"last":29,"heard":true},{"name":"answer","first":30,"last":33,"heard":true},{"name":"out","first":34,"last":39,"heard":true},{"name":"odd","first":40,"last":43,"heard":true}],"comments":[{"line":1,"text":"all of it"}],"tempo":120,"samples":["thud","mine","nothing"],"input":false,"mistakes":null}
+reads wrong: {"parts":[{"name":"lead","first":2,"last":4,"heard":true}],"comments":null,"tempo":0,"samples":null,"input":false,"mistakes":[{"line":1,"from":0,"to":0,"text":"tempo is a number from 30 to 300","warning":false},{"line":4,"from":0,"to":0,"text":"rest is a number of beats, from 0.0001 to 1000","warning":false}]}
+run: [{"line":41,"from":0,"to":0,"text":"there is no sample called nothing","warning":true},{"line":42,"from":0,"to":0,"text":"there is no voice called nobody","warning":true}]
+gives: {"at":0,"kind":"tempo","tempo":120}
+gives: {"at":0,"kind":"note","part":"lead","line":5,"voice":"organ","pitch":60,"level":0.8,"length":0.25,"options":[{"name":"vowel","value":0,"type":"text","text":"a"}],"id":1}
+gives: {"at":0,"kind":"note","part":"kick","line":13,"voice":"thud","drum":"thud","level":0.9}
+gives: {"at":0,"kind":"note","part":"mine","line":16,"voice":"mine","drum":"mine","level":0.5}
+gives: {"at":0,"kind":"effect","part":"wet","line":19,"voice":"tremble","options":[{"name":"depth","value":0.8},{"name":"rate","value":3}],"id":2}
+gives: {"at":0,"kind":"note","part":"wet","line":20,"voice":"organ","pitch":72,"length":0.5,"id":3,"into":2}
+gives: {"at":0,"kind":"midi","part":"out","line":35,"port":"a synth","bytes":[144,60,100]}
+gives: {"at":0,"kind":"osc","part":"out","line":36,"text":"/trigger/kick","port":"127.0.0.1:9000","values":[{"number":1.5},{"text":"loud","type":"text"},{"number":3,"type":"int"},{"type":"true"}]}
+gives: {"at":0,"kind":"note","part":"odd","line":41,"voice":"nothing","drum":"nothing"}
+gives: {"at":0,"kind":"note","part":"odd","line":42,"voice":"nobody","pitch":60}
+gives: {"at":0.25,"kind":"note","part":"lead","line":7,"voice":"organ","pitch":60,"level":0.8,"length":0.25,"options":[{"name":"vowel","value":0,"type":"text","text":"o"}],"id":4}
+gives: {"at":0.25,"kind":"change","part":"wet","line":22,"options":[{"name":"depth","value":0.2}],"id":2}
+gives: {"at":0.25,"kind":"midi","part":"out","line":38,"port":"a synth","bytes":[128,60,0]}
+gives: {"at":0.5,"kind":"note","part":"lead","line":9,"voice":"bell","pitch":64,"level":0.6,"length":0.5,"options":[{"name":"pan","value":-0.5}],"id":5}
+gives: {"at":0.5,"kind":"change","part":"lead","line":10,"options":[{"name":"level","value":0.1},{"name":"level_slide","value":0.4}],"id":5}
+gives: {"at":0.5,"kind":"note","part":"kick","line":13,"voice":"thud","drum":"thud","level":0.9}
+gives: {"at":0.5,"kind":"effect-end","part":"wet","line":24,"id":2}
+gives: {"at":0.5,"kind":"effect","part":"wet","line":24,"voice":"echo","options":[{"name":"time","value":0.2}],"id":6}
+gives: {"at":0.5,"kind":"note","part":"wet","line":25,"voice":"bell","pitch":48,"id":7,"into":6}
+given until 1
+gives: {"at":1,"kind":"note","part":"lead","line":5,"voice":"organ","pitch":60,"level":0.8,"length":0.25,"options":[{"name":"vowel","value":0,"type":"text","text":"a"}],"id":8}
+gives: {"at":1,"kind":"note","part":"kick","line":13,"voice":"thud","drum":"thud","level":0.9}
+gives: {"at":1,"kind":"note","part":"mine","line":16,"voice":"mine","drum":"mine","level":0.5}
+gives: {"at":1,"kind":"change","part":"wet","line":27,"options":[{"name":"kill","value":1}],"id":6}
+gives: {"at":1,"kind":"midi","part":"out","line":35,"port":"a synth","bytes":[144,60,100]}
+gives: {"at":1,"kind":"osc","part":"out","line":36,"text":"/trigger/kick","port":"127.0.0.1:9000","values":[{"number":1.5},{"text":"loud","type":"text"},{"number":3,"type":"int"},{"type":"true"}]}
+gives: {"at":1.2,"kind":"note","part":"answer","line":32,"voice":"organ","pitch":72,"level":0.7}
+gives: {"at":1.2,"kind":"said","part":"answer","line":33,"text":"you called"}
+gives: {"at":1.25,"kind":"note","part":"lead","line":7,"voice":"organ","pitch":60,"level":0.8,"length":0.25,"options":[{"name":"vowel","value":0,"type":"text","text":"o"}],"id":9}
+gives: {"at":1.25,"kind":"midi","part":"out","line":38,"port":"a synth","bytes":[128,60,0]}
+gives: {"at":1.5,"kind":"note","part":"lead","line":9,"voice":"bell","pitch":71,"level":0.6,"length":0.5,"options":[{"name":"pan","value":-0.5}],"id":10}
+gives: {"at":1.5,"kind":"change","part":"lead","line":10,"options":[{"name":"level","value":0.1},{"name":"level_slide","value":0.4}],"id":10}
+gives: {"at":1.5,"kind":"note","part":"kick","line":13,"voice":"thud","drum":"thud","level":0.9}
+gives: {"at":1.5,"kind":"effect-end","part":"wet","line":29,"id":6}
+gives: {"at":1.5,"kind":"effect","part":"wet","line":19,"voice":"tremble","options":[{"name":"depth","value":0.8},{"name":"rate","value":3}],"id":11}
+gives: {"at":1.5,"kind":"note","part":"wet","line":20,"voice":"organ","pitch":72,"length":0.5,"id":12,"into":11}
+gives: {"at":1.75,"kind":"change","part":"wet","line":22,"options":[{"name":"depth","value":0.2}],"id":11}
+gives: {"at":2,"kind":"note","part":"lead","line":5,"voice":"organ","pitch":60,"level":0.8,"length":0.25,"options":[{"name":"vowel","value":0,"type":"text","text":"a"}],"id":13}
+gives: {"at":2,"kind":"note","part":"kick","line":13,"voice":"thud","drum":"thud","level":0.9}
+gives: {"at":2,"kind":"note","part":"mine","line":16,"voice":"mine","drum":"mine","level":0.5}
+gives: {"at":2,"kind":"effect-end","part":"wet","line":24,"id":11}
+gives: {"at":2,"kind":"effect","part":"wet","line":24,"voice":"echo","options":[{"name":"time","value":0.2}],"id":14}
+gives: {"at":2,"kind":"note","part":"wet","line":25,"voice":"bell","pitch":48,"id":15,"into":14}
+gives: {"at":2,"kind":"midi","part":"out","line":35,"port":"a synth","bytes":[144,60,100]}
+gives: {"at":2,"kind":"osc","part":"out","line":36,"text":"/trigger/kick","port":"127.0.0.1:9000","values":[{"number":1.5},{"text":"loud","type":"text"},{"number":3,"type":"int"},{"type":"true"}]}
+gives: {"at":2,"kind":"note","part":"odd","line":41,"voice":"nothing","drum":"nothing"}
+gives: {"at":2,"kind":"note","part":"odd","line":42,"voice":"nobody","pitch":60}
+gives: {"at":2.25,"kind":"note","part":"lead","line":7,"voice":"organ","pitch":60,"level":0.8,"length":0.25,"options":[{"name":"vowel","value":0,"type":"text","text":"o"}],"id":16}
+gives: {"at":2.25,"kind":"midi","part":"out","line":38,"port":"a synth","bytes":[128,60,0]}
+gives: {"at":2.5,"kind":"note","part":"lead","line":9,"voice":"bell","pitch":67,"level":0.6,"length":0.5,"options":[{"name":"pan","value":-0.5}],"id":17}
+gives: {"at":2.5,"kind":"change","part":"lead","line":10,"options":[{"name":"level","value":0.1},{"name":"level_slide","value":0.4}],"id":17}
+gives: {"at":2.5,"kind":"note","part":"kick","line":13,"voice":"thud","drum":"thud","level":0.9}
+gives: {"at":2.5,"kind":"change","part":"wet","line":27,"options":[{"name":"kill","value":1}],"id":14}
+given until 2.6
+run wrong: [{"line":1,"from":0,"to":0,"text":"tempo is a number from 30 to 300","warning":false},{"line":4,"from":0,"to":0,"text":"rest is a number of beats, from 0.0001 to 1000","warning":false}]
+run changed: [{"line":41,"from":0,"to":0,"text":"there is no sample called nothing","warning":true},{"line":42,"from":0,"to":0,"text":"there is no voice called nobody","warning":true}]
+gives: {"at":3,"kind":"tempo","tempo":90}
+gives: {"at":3,"kind":"note","part":"lead","line":5,"voice":"organ","pitch":60,"level":0.8,"length":0.3333333333333333,"options":[{"name":"vowel","value":0,"type":"text","text":"a"}],"id":18}
+gives: {"at":3,"kind":"note","part":"kick","line":13,"voice":"tick","drum":"tick"}
+gives: {"at":3,"kind":"note","part":"mine","line":16,"voice":"mine","drum":"mine","level":0.5}
+gives: {"at":3,"kind":"effect-end","part":"wet","line":29,"id":14}
+gives: {"at":3,"kind":"effect","part":"wet","line":19,"voice":"tremble","options":[{"name":"depth","value":0.8},{"name":"rate","value":3}],"id":19}
+gives: {"at":3,"kind":"note","part":"wet","line":20,"voice":"organ","pitch":72,"length":0.6666666666666666,"id":20,"into":19}
+gives: {"at":3,"kind":"midi","part":"out","line":35,"port":"a synth","bytes":[144,60,100]}
+gives: {"at":3,"kind":"osc","part":"out","line":36,"text":"/trigger/kick","port":"127.0.0.1:9000","values":[{"number":1.5},{"text":"loud","type":"text"},{"number":3,"type":"int"},{"type":"true"}]}
+gives: {"at":3.3333333333333335,"kind":"note","part":"lead","line":7,"voice":"organ","pitch":60,"level":0.8,"length":0.3333333333333333,"options":[{"name":"vowel","value":0,"type":"text","text":"o"}],"id":21}
+gives: {"at":3.3333333333333335,"kind":"change","part":"wet","line":22,"options":[{"name":"depth","value":0.2}],"id":19}
+gives: {"at":3.3333333333333335,"kind":"midi","part":"out","line":38,"port":"a synth","bytes":[128,60,0]}
+gives: {"at":3.6666666666666665,"kind":"note","part":"kick","line":13,"voice":"tick","drum":"tick"}
+gives: {"at":3.666666666666667,"kind":"note","part":"lead","line":9,"voice":"bell","pitch":64,"level":0.6,"length":0.6666666666666666,"options":[{"name":"pan","value":-0.5}],"id":22}
+gives: {"at":3.666666666666667,"kind":"change","part":"lead","line":10,"options":[{"name":"level","value":0.1},{"name":"level_slide","value":0.4}],"id":22}
+gives: {"at":3.666666666666667,"kind":"effect-end","part":"wet","line":24,"id":19}
+gives: {"at":3.666666666666667,"kind":"effect","part":"wet","line":24,"voice":"echo","options":[{"name":"time","value":0.2}],"id":23}
+gives: {"at":3.666666666666667,"kind":"note","part":"wet","line":25,"voice":"bell","pitch":48,"id":24,"into":23}
+given until 4
+gives: {"at":4,"kind":"note","part":"odd","line":41,"voice":"nothing","drum":"nothing"}
+gives: {"at":4,"kind":"note","part":"odd","line":42,"voice":"nobody","pitch":60}
+gives: {"at":4.333333333333333,"kind":"note","part":"kick","line":13,"voice":"tick","drum":"tick"}
+gives: {"at":4.333333333333333,"kind":"note","part":"mine","line":16,"voice":"mine","drum":"mine","level":0.5}
+gives: {"at":4.333333333333334,"kind":"change","part":"wet","line":27,"options":[{"name":"kill","value":1}],"id":23}
+gives: {"at":4.333333333333334,"kind":"midi","part":"out","line":35,"port":"a synth","bytes":[144,60,100]}
+gives: {"at":4.333333333333334,"kind":"osc","part":"out","line":36,"text":"/trigger/kick","port":"127.0.0.1:9000","values":[{"number":1.5},{"text":"loud","type":"text"},{"number":3,"type":"int"},{"type":"true"}]}
+gives: {"at":4.666666666666667,"kind":"midi","part":"out","line":38,"port":"a synth","bytes":[128,60,0]}
+gives: {"at":5,"kind":"note","part":"kick","line":13,"voice":"tick","drum":"tick"}
+gives: {"at":5.000000000000001,"kind":"effect-end","part":"wet","line":29,"id":23}
+gives: {"at":5.000000000000001,"kind":"effect","part":"wet","line":19,"voice":"tremble","options":[{"name":"depth","value":0.8},{"name":"rate","value":3}],"id":25}
+gives: {"at":5.000000000000001,"kind":"note","part":"wet","line":20,"voice":"organ","pitch":72,"length":0.6666666666666666,"id":26,"into":25}
+gives: {"at":5.333333333333334,"kind":"change","part":"wet","line":22,"options":[{"name":"depth","value":0.2}],"id":25}
+gives: {"at":5.666666666666666,"kind":"note","part":"mine","line":16,"voice":"mine","drum":"mine","level":0.5}
+gives: {"at":5.666666666666667,"kind":"note","part":"kick","line":13,"voice":"tick","drum":"tick"}
+gives: {"at":5.666666666666667,"kind":"effect-end","part":"wet","line":24,"id":25}
+gives: {"at":5.666666666666667,"kind":"effect","part":"wet","line":24,"voice":"echo","options":[{"name":"time","value":0.2}],"id":27}
+gives: {"at":5.666666666666667,"kind":"note","part":"wet","line":25,"voice":"bell","pitch":48,"id":28,"into":27}
+gives: {"at":5.666666666666667,"kind":"midi","part":"out","line":35,"port":"a synth","bytes":[144,60,100]}
+gives: {"at":5.666666666666667,"kind":"osc","part":"out","line":36,"text":"/trigger/kick","port":"127.0.0.1:9000","values":[{"number":1.5},{"text":"loud","type":"text"},{"number":3,"type":"int"},{"type":"true"}]}
+given until 6
+run afresh: [{"line":41,"from":0,"to":0,"text":"there is no sample called nothing","warning":true},{"line":42,"from":0,"to":0,"text":"there is no voice called nobody","warning":true}]
+gives: {"at":6,"kind":"tempo","tempo":120}
+gives: {"at":6,"kind":"note","part":"lead","line":5,"voice":"organ","pitch":60,"level":0.8,"length":0.25,"options":[{"name":"vowel","value":0,"type":"text","text":"a"}],"id":1}
+gives: {"at":6,"kind":"note","part":"kick","line":13,"voice":"thud","drum":"thud","level":0.9}
+gives: {"at":6,"kind":"note","part":"mine","line":16,"voice":"mine","drum":"mine","level":0.5}
+gives: {"at":6,"kind":"effect","part":"wet","line":19,"voice":"tremble","options":[{"name":"depth","value":0.8},{"name":"rate","value":3}],"id":2}
+gives: {"at":6,"kind":"note","part":"wet","line":20,"voice":"organ","pitch":72,"length":0.5,"id":3,"into":2}
+gives: {"at":6,"kind":"midi","part":"out","line":35,"port":"a synth","bytes":[144,60,100]}
+gives: {"at":6,"kind":"osc","part":"out","line":36,"text":"/trigger/kick","port":"127.0.0.1:9000","values":[{"number":1.5},{"text":"loud","type":"text"},{"number":3,"type":"int"},{"type":"true"}]}
+gives: {"at":6,"kind":"note","part":"odd","line":41,"voice":"nothing","drum":"nothing"}
+gives: {"at":6,"kind":"note","part":"odd","line":42,"voice":"nobody","pitch":60}
+gives: {"at":6.25,"kind":"note","part":"lead","line":7,"voice":"organ","pitch":60,"level":0.8,"length":0.25,"options":[{"name":"vowel","value":0,"type":"text","text":"o"}],"id":4}
+gives: {"at":6.25,"kind":"change","part":"wet","line":22,"options":[{"name":"depth","value":0.2}],"id":2}
+gives: {"at":6.25,"kind":"midi","part":"out","line":38,"port":"a synth","bytes":[128,60,0]}
+given until 6.5

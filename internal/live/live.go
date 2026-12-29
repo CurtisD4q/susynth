@@ -600,11 +600,16 @@ func (s *Seq) note(n Note) {
 // noteAsIs is note for what names a line of the code as it is written.
 func (s *Seq) noteAsIs(n Note) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.keepNote(n)
+}
+
+// keepNote is noteAsIs with mu held.
+func (s *Seq) keepNote(n Note) {
 	s.notes = append(s.notes, n)
 	if len(s.notes) > 200 {
 		s.notes = s.notes[len(s.notes)-200:]
 	}
-	s.mu.Unlock()
 }
 
 // Say adds a message for the person from outside the code that is running.
@@ -933,7 +938,11 @@ func (s *Seq) withScript(in language, id int, code string, then func(x scripted,
 	case x := <-done:
 		then(x, wanted)
 	case <-soon.C:
-		s.noteAsIs(Note{Kind: "log", RunID: id, Text: "the set's own JavaScript is at work: the set is run when that is done, and what plays goes on"})
+		text := "the set's own JavaScript is at work: the set is run when that is done, and what plays goes on"
+		if !runner.ProgramsReady(in.Runner) {
+			text = "getting JavaScript ready, which can take half a minute the first time: the set is run when that is done, and what plays goes on"
+		}
+		s.noteAsIs(Note{Kind: "info", RunID: id, Text: text})
 		go func() {
 			if x := <-done; wanted() {
 				then(x, wanted)
@@ -1043,7 +1052,6 @@ func (s *Seq) runHeld(id, set int, x scripted) {
 	}
 	samples, missing, ready := s.soundsFor(id, glCode, extra)
 	if !ready {
-		s.noteAsIs(Note{Kind: "log", Warn: true, RunID: id, Text: "reading the sounds of this set: they are long, and it plays when they are read…"})
 		return
 	}
 	missing = withFits(missing, sNotes)
@@ -1537,7 +1545,11 @@ func (s *Seq) triedSaid() (notes []Note) {
 	s.trialMu.Unlock()
 	for _, ev := range trial.Said() {
 		if ev.Kind == lang.EventMistake && ev.Line > 0 {
-			notes = append(notes, Note{Kind: "err", Line: ev.Line, Text: ev.Text, Warn: true})
+			n := Note{Kind: "err", Line: ev.Line, Text: ev.Text, Warn: true}
+			if ev.Absent {
+				n.Kind = "log" // the set passes
+			}
+			notes = append(notes, n)
 		}
 	}
 	return notes
