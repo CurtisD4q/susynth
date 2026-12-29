@@ -72,8 +72,8 @@ func TestTheCommandsTakeASetOfAnyLanguage(t *testing.T) {
 	is(1, "takes it, but it does not play on: rounds itself failed: the language did not answer, 0.0 seconds into the set", "check", "-listen", hangs)
 	is(1, `"ok": false`, "check", "-listen", "-json", hangs)
 	is(1, "1 of 2 sets play", "check", song, first)
-	is(1, "sets in rounds. For the editor", "render", first)
-	is(1, "sets in rounds. For the editor", song) // the editor
+	is(1, "susynth plays sets in rounds. For a .glicol set, and for this command", "render", first)
+	is(1, "needs an interactive terminal", song) // the editor
 
 	// a render, and its stems
 	type written struct {
