@@ -142,11 +142,16 @@ type Seq struct {
 	// held while a set is run, and ticks while the ticks do their work, so
 	// that neither is half-way through a set as its language goes; ticks
 	// is taken before runs.
-	next    *another // s.mu guards these three
+	next    *another // s.mu guards these four
 	changer bool     // changeOver is at work
+	beside  *Seq     // and the language it has started, until that takes its place
 	stops   int      // counts Stop
 	runs    sync.Mutex
-	ticks   sync.Mutex
+	// script ends the JavaScript of the set that was last run, or is being tried, where that is
+	// still at work: a run after it, or a Stop, does not wait for it. s.mu's
+	script   context.CancelFunc
+	patience time.Duration
+	ticks    sync.Mutex
 
 	// version is the Glicol that plays (glicol.Versions): a set can ask
 	// for another (// glicol: 0.13.5), and it is started then. changing is
@@ -533,6 +538,8 @@ func (s *Seq) Close() {
 	s.mu.Lock()
 	s.next = nil // a language that is being started is let go by what starts it
 	s.mu.Unlock()
+	s.endScript()
+	s.endBeside()
 	s.runs.Lock()
 	defer s.runs.Unlock()
 	s.Eng.SetChains(nil)
@@ -737,6 +744,7 @@ func (s *Seq) runIn(in language, code string) int {
 	id, set := s.runID, s.set
 	s.next = nil // this is the set that is to play
 	s.mu.Unlock()
+	s.endBeside()
 	if err := s.Err(); err != nil && in.name == s.in().name {
 		s.note(Note{Kind: "err", Text: err.Error()})
 		return id
@@ -865,16 +873,79 @@ func (in language) refusal(code string, err error) Note {
 }
 
 func (s *Seq) run(id, set int, code string) {
+	x := s.in().scripted(context.Background(), code) // it has been run before
 	s.runs.Lock()
 	defer s.runs.Unlock()
-	s.runHeld(id, set, code)
+	s.runHeld(id, set, x)
 }
 
-// runHeld is run with s.runs held.
-func (s *Seq) runHeld(id, set int, code string) {
+// SetPatience says how long a run waits for a set's own JavaScript before it goes on without
+// it: what plays plays on, and the set is run when that is done, unless another is run, or the sound
+// stopped, before (0: it waits until it is done, as whoever has no screen to draw may).
+func (s *Seq) SetPatience(most time.Duration) {
+	s.mu.Lock()
+	s.patience = most
+	s.mu.Unlock()
+}
+
+// newScript ends the JavaScript that is at work for a run before, and is what that of the one to come ends with.
+func (s *Seq) newScript() context.Context {
+	ctx, end := context.WithCancel(context.Background())
+	s.mu.Lock()
+	was := s.script
+	s.script = end
+	s.mu.Unlock()
+	if was != nil {
+		was()
+	}
+	return ctx
+}
+
+// endScript ends the JavaScript that is at work, if any is.
+func (s *Seq) endScript() {
+	s.mu.Lock()
+	was := s.script
+	s.script = nil
+	s.mu.Unlock()
+	if was != nil {
+		was()
+	}
+}
+
+// withScript gives then the set with its JavaScript run: at once where that is done within the time there
+// is for it (SetPatience), and else on another thread, when it is. Where another set was run meanwhile, or the
+// sound was stopped, it is not called.
+func (s *Seq) withScript(in language, id int, code string, then func(x scripted, wanted func() bool)) {
+	ctx := s.newScript()
+	wanted := func() bool { return ctx.Err() == nil }
+	s.mu.Lock()
+	patience := s.patience
+	s.mu.Unlock()
+	if patience <= 0 || !runner.HasPrograms(in.Runner, code) {
+		then(in.scripted(ctx, code), wanted)
+		return
+	}
+	done := make(chan scripted, 1)
+	go func() { done <- in.scripted(ctx, code) }()
+	soon := time.NewTimer(patience)
+	defer soon.Stop()
+	select {
+	case x := <-done:
+		then(x, wanted)
+	case <-soon.C:
+		s.noteAsIs(Note{Kind: "log", RunID: id, Text: "the set's own JavaScript is at work: the set is run when that is done, and what plays goes on"})
+		go func() {
+			if x := <-done; wanted() {
+				then(x, wanted)
+			}
+		}()
+	}
+}
+
+// runHeld runs a set whose JavaScript has been run, with s.runs held.
+func (s *Seq) runHeld(id, set int, x scripted) {
 	// ##...# JavaScript, as glicol.org runs it, before anything reads the code
-	asWritten := code
-	code, jsNotes, back, wants := s.in().withJS(code)
+	asWritten, code, jsNotes, back, wants := x.asWritten, x.code, x.notes, x.back, x.wants
 	s.mu.Lock()
 	s.back = back // what is said of this code is said where it was written (note)
 	s.mu.Unlock()
@@ -1305,6 +1376,8 @@ func (s *Seq) Stop(hush bool) {
 	s.next = nil
 	s.stops++
 	s.mu.Unlock()
+	s.endScript()
+	s.endBeside()
 	s.halt(hush)
 }
 
@@ -1376,7 +1449,12 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 	set := -s.checks // it may be any set: it is one of its own
 	s.mu.Unlock()
 	asWritten := code
-	code, out, back, wants := s.in().withJS(code)
+	until := context.Background()
+	if !all { // whoever asks may have no use for it any more (endBeside)
+		until = s.newScript()
+	}
+	x := s.in().scripted(until, code)
+	code, out, back, wants := x.code, x.notes, x.back, x.wants
 	// the samples it asks for from the web are fetched first, if they may be
 	need, first, stop := wanted(wants)
 	if !stop && len(need) > 0 {
