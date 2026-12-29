@@ -8,7 +8,8 @@
 // do, and hand each block of sound over in memory they share (kit/beside):
 //
 //	hello susynth-fx 1                     the helper's first line
-//	names                                  -> names <TAB> JSON: [{"name","mix"}]
+//	names                                  -> names <TAB> JSON: [{"name","mix"}],
+//	                                       or {"effects":[{"name","mix"}]}
 //	new  ID NAME RATE PATH JSON-OPTIONS    make an effect; PATH is its memory
 //	set  ID NAME JSON-OPTIONS              change its options
 //	tick ID FRAMES BLOCK KEYED             process a block
@@ -18,19 +19,25 @@
 //
 // Fields are parted by tabs. new and tick are answered in the effect's
 // memory: the number of the block finished (new is block 1) and how it
-// went, with how long the effect lives on after its sound is gone.
+// went.
+//
+// A line that is none of these ends the talk, on either side, as it does with
+// the lines of a language (kit/langhelp) and of voices (kit/voicehelp). A
+// field in the JSON that is not known, and an option that is no number, are
+// left alone.
 package fxhelp
 
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"unicode"
 	"unsafe"
 
@@ -63,7 +70,6 @@ const MemSize = 3*8*MaxFrames + 64
 type Mem struct {
 	In, Key, Out []float32 // MaxFrames of interleaved stereo each
 	Done, Status *uint32   // the block finished, and how it went
-	kill         *uint64   // KillDelay, as a float64's bits
 }
 
 // MemOf lays an effect's memory out over a region of MemSize bytes.
@@ -75,21 +81,23 @@ func MemOf(r *beside.Region) (Mem, error) {
 	words := unsafe.Pointer(&r.Data[3*8*MaxFrames])
 	return Mem{
 		In: fl[:2*MaxFrames], Key: fl[2*MaxFrames : 4*MaxFrames], Out: fl[4*MaxFrames : 6*MaxFrames],
-		Done: (*uint32)(words), Status: (*uint32)(unsafe.Add(words, 4)), kill: (*uint64)(unsafe.Add(words, 8)),
+		Done: (*uint32)(words), Status: (*uint32)(unsafe.Add(words, 4)),
 	}, nil
 }
-
-// KillDelay is how long the effect lives on after its sound is gone, in
-// seconds, as the helper last said.
-func (m Mem) KillDelay() float64 { return math.Float64frombits(atomic.LoadUint64(m.kill)) }
-
-func (m Mem) setKillDelay(s float64) { atomic.StoreUint64(m.kill, math.Float64bits(s)) }
 
 // Named is an effect's name and its mix unless a set says, as names lists
 // them.
 type Named struct {
 	Name string  `json:"name"`
 	Mix  float64 `json:"mix"`
+	// Times are the options that are times (fx.Timed): nil is not said, and fx.BeatTimes
+	// hold, while an empty list says that there are none.
+	Times *[]string `json:"times,omitempty"`
+}
+
+// Is reports whether it says the same.
+func (n Named) Is(m Named) bool {
+	return n.Name == m.Name && n.Mix == m.Mix && (n.Times == nil) == (m.Times == nil) && (n.Times == nil || slices.Equal(*n.Times, *m.Times))
 }
 
 // job is one line for an effect, done in the order the lines came.
@@ -132,6 +140,11 @@ func (s *served) run(src fx.Source) {
 			reg.Close()
 		}
 	}()
+	defer func() {
+		if r, ok := unit.(fx.Releaser); ok {
+			r.Release()
+		}
+	}()
 	for j := range s.jobs {
 		switch j.what {
 		case "new":
@@ -147,13 +160,11 @@ func (s *served) run(src fx.Source) {
 				beside.Finish(mem.Done, mem.Status, j.block, Refused)
 				continue
 			}
-			mem.setKillDelay(unit.KillDelay())
 			beside.Finish(mem.Done, mem.Status, j.block, OK)
 		case "set":
 			if unit != nil {
 				src.FromHz(j.name, j.opts)
 				unit.Set(j.opts)
-				mem.setKillDelay(unit.KillDelay())
 			}
 		case "tick":
 			if reg == nil {
@@ -171,10 +182,25 @@ func (s *served) run(src fx.Source) {
 				}
 			}
 			unit.Process(mem.Out[:2*j.frames], mem.In[:2*j.frames])
-			mem.setKillDelay(unit.KillDelay())
 			beside.Finish(mem.Done, mem.Status, j.block, OK)
 		}
 	}
+}
+
+// Names is what a helper answers names with: a list, or an object with it in, which has
+// room for more. A line that is added here is sent only to a helper that says in it that
+// it takes that. Serve writes the list yet, which every susynth reads.
+type Names struct {
+	Effects []Named `json:"effects"`
+}
+
+// ReadNames reads either.
+func ReadNames(b []byte) (Names, error) {
+	var n Names
+	if strings.HasPrefix(strings.TrimSpace(string(b)), "{") {
+		return n, json.Unmarshal(b, &n)
+	}
+	return n, json.Unmarshal(b, &n.Effects)
 }
 
 // Serve answers susynth from in on out with the effects of src, until in
@@ -204,7 +230,14 @@ func Serve(src fx.Source, in io.Reader, out io.Writer) error {
 		case f[0] == "names" && len(f) == 1:
 			var list []Named
 			for _, n := range src.Names() {
-				list = append(list, Named{Name: n, Mix: src.DefaultMix(n)})
+				is := Named{Name: n, Mix: src.DefaultMix(n)}
+				if t, ok := src.(fx.Timed); ok {
+					if times, said := t.Times(n); said {
+						times = append([]string{}, times...) // none is a list too
+						is.Times = &times
+					}
+				}
+				list = append(list, is)
 			}
 			b, _ := json.Marshal(list)
 			say("names\t" + string(b))
@@ -212,22 +245,27 @@ func Serve(src fx.Source, in io.Reader, out io.Writer) error {
 			rate, err := strconv.ParseFloat(f[3], 64)
 			opts, ok := options(f[5])
 			if err != nil || !ok || units[f[1]] != nil {
-				continue
+				return errors.New("a line that makes nothing")
 			}
 			u := &served{jobs: make(chan job, 64)}
 			units[f[1]] = u
 			go u.run(src)
 			u.jobs <- job{what: "new", name: f[2], rate: rate, path: f[4], opts: opts, block: 1}
 		case f[0] == "set" && len(f) == 4:
-			if u, opts := units[f[1]], f[3]; u != nil {
-				if o, ok := options(opts); ok {
-					u.jobs <- job{what: "set", name: f[2], opts: o}
-				}
+			o, ok := options(f[3])
+			if !ok {
+				return errors.New("a line that sets nothing")
+			}
+			if u := units[f[1]]; u != nil {
+				u.jobs <- job{what: "set", name: f[2], opts: o}
 			}
 		case f[0] == "tick" && len(f) == 5:
 			frames, err1 := strconv.Atoi(f[2])
 			block, err2 := strconv.ParseUint(f[3], 10, 32)
-			if u := units[f[1]]; u != nil && err1 == nil && err2 == nil {
+			if err1 != nil || err2 != nil {
+				return errors.New("a line that asks for no block")
+			}
+			if u := units[f[1]]; u != nil {
 				u.jobs <- job{what: "tick", frames: frames, block: uint32(block), keyed: f[4] == "1"}
 			}
 		case f[0] == "free" && len(f) == 2:
@@ -235,6 +273,8 @@ func Serve(src fx.Source, in io.Reader, out io.Writer) error {
 				close(u.jobs)
 				delete(units, f[1])
 			}
+		default:
+			return errors.New("a line that is none of " + Protocol + "'s")
 		}
 	}
 	return sc.Err()
@@ -255,11 +295,18 @@ func Words(text string) string {
 	return text
 }
 
-// options reads an effect's options from JSON.
+// options reads an effect's options from JSON. One that is no number is of a
+// kind that is not known here, and is left out.
 func options(s string) (map[string]float64, bool) {
-	o := map[string]float64{}
-	if err := json.Unmarshal([]byte(s), &o); err != nil {
+	var all map[string]any
+	if err := json.Unmarshal([]byte(s), &all); err != nil {
 		return nil, false
+	}
+	o := make(map[string]float64, len(all))
+	for name, v := range all {
+		if x, ok := v.(float64); ok {
+			o[name] = x
+		}
 	}
 	return o, true
 }

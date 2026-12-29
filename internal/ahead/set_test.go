@@ -1,6 +1,7 @@
 package ahead
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -274,5 +275,69 @@ func TestASetRunAfterItBeganAgain(t *testing.T) {
 	}
 	if n := p.Taken(); n != 2 {
 		t.Errorf("it has taken %d sets", n)
+	}
+}
+
+// told keeps what it was run with.
+type told struct {
+	onShelf
+	last lang.Run
+}
+
+func (t *told) Run(r lang.Run) ([]lang.Mistake, error) { t.last = r; return nil, nil }
+
+// A set is told how long the person's own samples are, each time it is run.
+func TestASetIsToldHowLongTheirSamplesAre(t *testing.T) {
+	l, long := &told{onShelf: onShelf{s: &shelf{}}}, 2.0
+	p := start(t, func() (lang.NotePlayer, io.Closer, error) { return l, nil, nil }, Options{
+		Samples: func() []string { return []string{"mine"} },
+		Lengths: func([]string) []float64 { return []float64{long} },
+	})
+	for _, want := range []float64{2, 3} {
+		long = want
+		if err := p.Update(fmt.Sprint("a set of ", want)); err != nil {
+			t.Fatal(err)
+		}
+		if fmt.Sprint(l.last.Samples, l.last.Lengths) != fmt.Sprintf("[mine] [%v]", want) {
+			t.Errorf("it is told %v of %v, and is to be told %v", l.last.Lengths, l.last.Samples, want)
+		}
+	}
+}
+
+// slowToRead takes a while over each set, and over its first notes.
+type slowToRead struct{ onShelf }
+
+func (s *slowToRead) Run(r lang.Run) ([]lang.Mistake, error) {
+	time.Sleep(150 * time.Millisecond)
+	return s.onShelf.Run(r)
+}
+
+func (s *slowToRead) Until(to float64, most int) (lang.Given, error) {
+	if s.n == 0 {
+		time.Sleep(150 * time.Millisecond)
+	}
+	return s.onShelf.Until(to, most)
+}
+
+// A set that is only long is given as much longer: it is not refused, and plays.
+func TestALongSetIsGivenLonger(t *testing.T) {
+	open := func() (lang.NotePlayer, io.Closer, error) { return &slowToRead{onShelf{s: &shelf{}}}, nil, nil }
+	p := start(t, open, Options{Limit: 100 * time.Millisecond})
+	if err := p.Update("a set"); !errors.Is(err, ErrHung) {
+		t.Fatalf("a short one that takes long: %v", err)
+	}
+	if err := p.Update(strings.Repeat("a long set\n", 2000)); err != nil {
+		t.Fatal(err)
+	}
+	heard := 0
+	for end := time.Now().Add(5 * time.Second); heard < 20 && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		blk, err := p.Render(480)
+		if err != nil {
+			t.Fatal(err)
+		}
+		heard += len(blk.Notes)
+	}
+	if c := p.Counts(); heard < 20 || c.Hung != 1 {
+		t.Errorf("%d notes, and it was taken for hung %d times", heard, c.Hung)
 	}
 }

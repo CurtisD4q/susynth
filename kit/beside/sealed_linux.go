@@ -18,6 +18,7 @@ const (
 	mfdCloexec, mfdSealing                   = 1, 2
 	fAddSeals, fGetSeals                     = 1033, 1034
 	sealSeal, sealShrink, sealGrow, allSeals = 1, 2, 4, sealSeal | sealShrink | sealGrow
+	sealWrite                                = 8
 )
 
 // memfdCreate is the number of the system's call for one, by processor; package
@@ -25,13 +26,44 @@ const (
 var memfdCreate = map[string]uintptr{"amd64": 319, "arm64": 279, "riscv64": 279, "loong64": 279, "386": 356, "arm": 385, "ppc64le": 360, "s390x": 350}[runtime.GOARCH]
 
 // keepsSize reports whether f is sealed as sealed has it.
-func keepsSize(f *os.File) bool {
-	seals, _, e := syscall.Syscall(syscall.SYS_FCNTL, f.Fd(), fGetSeals, 0)
-	return e == 0 && seals&allSeals == allSeals
+func keepsSize(f *os.File) bool { return has(f, allSeals) }
+
+// unchanging reports whether f is sealed as sealAll has it.
+func unchanging(f *os.File) bool { return has(f, allSeals|sealWrite) }
+
+func has(f *os.File, seals uintptr) bool {
+	there, _, e := syscall.Syscall(syscall.SYS_FCNTL, f.Fd(), fGetSeals, 0)
+	return e == 0 && there&seals == seals
 }
+
+func seal(f *os.File, seals uintptr) error {
+	if _, _, e := syscall.Syscall(syscall.SYS_FCNTL, f.Fd(), fAddSeals, seals); e != 0 {
+		return e
+	}
+	return nil
+}
+
+// sealAll has no program write to a file of unnamed's any more, nor change its size.
+func sealAll(f *os.File) error { return seal(f, allSeals|sealWrite) }
 
 // sealed is a file of size bytes that no program can make shorter or longer.
 func sealed(name string, size int) (*os.File, error) {
+	f, err := unnamed(name)
+	if err != nil {
+		return nil, err
+	}
+	if err = f.Truncate(int64(size)); err == nil {
+		err = seal(f, allSeals)
+	}
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+// unnamed is a file in memory, empty and not sealed yet.
+func unnamed(name string) (*os.File, error) {
 	if memfdCreate == 0 {
 		return nil, syscall.ENOSYS
 	}
@@ -44,14 +76,6 @@ func sealed(name string, size int) (*os.File, error) {
 		return nil, e
 	}
 	f := os.NewFile(fd, fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), fd))
-	if err := f.Truncate(int64(size)); err != nil {
-		f.Close()
-		return nil, err
-	}
-	if _, _, e := syscall.Syscall(syscall.SYS_FCNTL, fd, fAddSeals, allSeals); e != 0 {
-		f.Close()
-		return nil, e
-	}
 	if _, err := os.Stat(f.Name()); err != nil { // no /proc: the other program could not open it
 		f.Close()
 		return nil, err

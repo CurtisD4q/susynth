@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"sync"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/modules"
@@ -38,7 +39,11 @@ func OpenBeside(m modules.Module, from Copies, o Options) (*Reader, error) {
 		return nil, fmt.Errorf("the %s module's language is not loaded: %w", m.Name, err)
 	}
 	var err error
+	began := time.Now()
 	if r.guest, err = boot(); err != nil {
+		if time.Since(began) >= o.Start {
+			err = fmt.Errorf("it was not ready in %v: %w", o.Start, ErrSlow)
+		}
 		return fail(err)
 	}
 	if err := r.introduced(m.Manifest, true); err != nil {
@@ -55,17 +60,42 @@ func OpenBeside(m modules.Module, from Copies, o Options) (*Reader, error) {
 type beside struct {
 	from Copies
 	o    Options
+
+	mu   sync.Mutex // held over nothing that waits
 	c    *langhelp.Copy
+	over bool
+}
+
+func (b *beside) quit() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.over = true
+	b.c.Close() // which ends the question it is at
 }
 
 func (b *beside) shut() error {
-	b.c.Close()
+	b.copyNow().Close()
 	return nil
+}
+
+func (b *beside) copyNow() *langhelp.Copy {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.c
+}
+
+// put has c be the copy that is asked, and closes it if this has quit.
+func (b *beside) put(c *langhelp.Copy) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.c = c; b.over {
+		c.Close()
+	}
 }
 
 func (b *beside) answer(question []byte, most time.Duration) ([]byte, error) {
 	began := time.Now()
-	out, err := b.c.Ask(question, most)
+	out, err := b.copyNow().Ask(question, most)
 	if err == nil || b.o.Once || !errors.Is(err, langhelp.ErrGone) || time.Since(began) >= most {
 		return out, err
 	}
@@ -77,6 +107,6 @@ func (b *beside) answer(question []byte, most time.Duration) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	b.c = c
+	b.put(c)
 	return c.Ask(question, most)
 }

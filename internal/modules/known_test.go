@@ -13,7 +13,7 @@ import (
 // itself has.)
 func TestTheKnownEffects(t *testing.T) {
 	k, ok := modules.BringsEffect("reverb")
-	if !ok || k.Name != "sonicpi" || k.Kind != modules.KindEffects || k.Source == "" || len(k.Effects) != 40 || !slices.IsSorted(k.Effects) {
+	if !ok || k.Name != "sonicpi" || k.Kind != modules.KindBoth || k.Source == "" || len(k.Effects) != 40 || !slices.IsSorted(k.Effects) {
 		t.Fatalf("reverb: %+v", k)
 	}
 	for _, not := range []string{"record", "sound_out", "sfizz", ""} {

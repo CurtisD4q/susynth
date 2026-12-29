@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
@@ -27,21 +28,39 @@ import (
 // one (internal/chosen) until a set of another is read (speak), or another
 // is asked for by a command that is given no set (takeLang). A command has
 // one set in hand at a time.
-var language lang.Reader = chosen.Reader()
+var language = mainLanguage()
+
+// mainLanguage loads the main one, as the program starts, and tells who waits for it.
+func mainLanguage() lang.Reader {
+	if needsLanguage(os.Args[1:]) {
+		defer slowly(chosen.Name)()
+	}
+	return chosen.Reader()
+}
 
 // playing is that language as a sequencer runs it: nil for one that is read
 // and not played.
 var playing runner.Runner = chosen.Runner()
+
+// saidAs are the files that were said to be read as another language's.
+var saidAs = map[string]bool{}
 
 // speak makes the language of the set in file, by the file's ending, the one
 // in hand: the main one where no language says the ending is its own, as in
 // the editor.
 func speak(file string) error {
 	l := chosen.For(file)
+	if err := chosen.NotHere(file); err != nil {
+		return err
+	}
 	if l == nil || l.Main {
 		language, playing = chosen.Reader(), chosen.Runner()
 		if why := chosen.Why(); why != nil {
 			return fmt.Errorf("no language that has been added plays %s: %w", filepath.Base(file), why)
+		}
+		if as := chosen.ReadAs(file); as != "" && !saidAs[file] {
+			saidAs[file] = true
+			fmt.Fprintf(stderr, "%s: note: %s\n", file, as)
 		}
 		return nil
 	}
@@ -79,10 +98,31 @@ func sayStarting(l *chosen.Language) (done func()) {
 	if l.Loaded() {
 		return func() {}
 	}
-	t := time.AfterFunc(2*time.Second, func() {
-		fmt.Fprintf(stderr, "starting %s (the first run compiles it, which takes a moment)…\n", l.Name)
-	})
-	return func() { t.Stop() }
+	return slowly(l.Name)
+}
+
+// slowly tells the person that a language is being got ready, where that takes a
+// while, and that it is at it yet every half minute, until the function it gives is
+// called.
+func slowly(name string) (done func()) {
+	over := make(chan struct{})
+	go func() {
+		began, wait := time.Now(), 2*time.Second
+		for {
+			select {
+			case <-over:
+				return
+			case <-time.After(wait):
+			}
+			if wait == 2*time.Second {
+				fmt.Fprintf(stderr, "starting %s (the first run compiles it, which takes a moment)…\n", name)
+			} else {
+				fmt.Fprintf(stderr, "still compiling %s, for %d s now: it is done once, and takes longer on a slow or a busy computer…\n", name, int(time.Since(began).Seconds()))
+			}
+			wait = 30 * time.Second
+		}
+	}()
+	return sync.OnceFunc(func() { close(over) })
 }
 
 // soundless is the error for a command that is about the sound a language's
@@ -107,8 +147,7 @@ func asItPlayed(ns []live.Note) []live.Note {
 
 // anothers reports whether what the program was started with is a command
 // about a set in another language than the main one, or a folder with one in
-// it: it can be done where the main one has not been added. The editor and
-// what writes a set need the main one.
+// it: it can be done where the main one has not been added. What writes a set needs the main one.
 func anothers(args []string) bool {
 	if len(args) < 2 || !slices.Contains([]string{"check", "render", "export", "midi", "events", "soak", "bench", "hear", "balance", "convert", "vary", "web"}, args[0]) {
 		return false
@@ -121,6 +160,25 @@ func anothers(args []string) bool {
 		}
 		return other(a)
 	})
+}
+
+// ofNone reports whether what the program was started with is a command about a set
+// that is there, with an ending that none of the languages here has, and there is
+// one: it is told which endings there are (chosen.NotHere), and not of a language
+// that it did not ask for.
+func ofNone(args []string) bool {
+	if len(args) < 2 || chosen.Else() == nil || !slices.Contains([]string{"check", "render", "export", "events", "soak", "bench", "balance"}, args[0]) {
+		return false
+	}
+	for i, a := range args[1:] {
+		if strings.HasPrefix(a, "-") || strings.HasPrefix(args[i], "-") && !strings.Contains(args[i], "=") { // a flag, or what may be its value
+			continue
+		}
+		if st, err := os.Stat(paths.Expand(a)); err == nil && st.Mode().IsRegular() && !strings.EqualFold(filepath.Ext(a), chosen.Ending) && chosen.NotHere(a) != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // takesLang are the commands that are given no set, and speak a language:

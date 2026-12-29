@@ -30,6 +30,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -45,7 +46,7 @@ import (
 // Options are what a reader is opened with.
 type Options struct {
 	CacheDir string        // a folder for the reader compiled to machine code; "": none
-	Start    time.Duration // how long it may take to load; 0: a minute
+	Start    time.Duration // how long it may take to be made ready, which its first time compiles it; 0: twenty minutes
 	Answer   time.Duration // how long it may take to answer; 0: ten seconds
 	// Checked says that the module was read this moment, and every file of
 	// it checked (modules.Read, modules.List): Open does not do it again.
@@ -60,13 +61,26 @@ type Options struct {
 
 func (o Options) bounded() Options {
 	if o.Start <= 0 {
-		o.Start = time.Minute
+		o.Start = compiles
 	}
 	if o.Answer <= 0 {
 		o.Answer = 10 * time.Second
 	}
 	return o
 }
+
+// compiles is how long a module's file may take to be compiled and started. It is
+// long, as nothing of what a cut off compiling has done is kept: on a slow or a busy
+// computer, one that is given too little never gets there, however often it is tried.
+// A file that is ready starts in far less (starts), or it hangs.
+const (
+	compiles = 20 * time.Minute
+	starts   = 2 * time.Minute
+)
+
+// ErrSlow is in the error of a module that was not ready in time: it may be the next
+// time, as nothing is known to be wrong with it.
+var ErrSlow = errors.New("this computer may be slow, or busy with something else: it is tried again the next time")
 
 // The bounds on a reader.
 const (
@@ -80,7 +94,16 @@ const (
 // (lang.Checker, lang.PartWriter, lang.Catalog and the rest).
 type Reader struct {
 	name string
-	wait time.Duration
+	wait time.Duration // how long it may take to answer, but for a long set (runner.Longer)
+	ran  int           // how long the set is that it was last run with, in bytes; mu's
+
+	// for Close, which does not wait for mu, held over a question: what is
+	// asked, or was last, and that nothing more is to be
+	now struct {
+		sync.Mutex
+		asked  guest
+		closed bool
+	}
 
 	mu    sync.Mutex
 	guest guest
@@ -113,6 +136,9 @@ type guest interface {
 	// answer is the bytes it answers a question's with, in most at the most.
 	// An error is one that is asked nothing more.
 	answer(question []byte, most time.Duration) ([]byte, error)
+	// quit has a question that is being answered, and every one after, end at
+	// once with an error. It is called beside answer, by one who does not wait.
+	quit()
 	shut() error
 }
 
@@ -121,12 +147,19 @@ type sandboxed struct {
 	rt                wazero.Runtime
 	mod               api.Module
 	alloc, call, free api.Function
+	asked             context.Context // over once it has quit
+	over              context.CancelFunc
 }
 
-func (g sandboxed) shut() error { return g.rt.Close(context.Background()) }
+func (g sandboxed) quit() { g.over() }
+
+func (g sandboxed) shut() error {
+	g.over()
+	return g.rt.Close(context.Background())
+}
 
 func (g sandboxed) answer(question []byte, most time.Duration) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), most)
+	ctx, cancel := context.WithTimeout(g.asked, most)
 	defer cancel()
 	got, err := g.alloc.Call(ctx, uint64(len(question)))
 	if err != nil {
@@ -137,7 +170,9 @@ func (g sandboxed) answer(question []byte, most time.Duration) ([]byte, error) {
 	}
 	got, err = g.call.Call(ctx, got[0], uint64(len(question)))
 	if err != nil {
-		if ctx.Err() != nil {
+		if g.asked.Err() != nil {
+			err = errClosed
+		} else if ctx.Err() != nil {
 			err = fmt.Errorf("no answer in %v", most)
 		}
 		return nil, err
@@ -269,7 +304,7 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 
 // introduced has what was just started say what it is and what it can do.
 func (r *Reader) introduced(m modules.Manifest, reader bool) error {
-	a, err := r.ask(modwire.Question{Ask: modwire.AskDescribe})
+	a, err := r.ask(modwire.Question{Ask: modwire.AskDescribe, Interface: modwire.Interface, Knows: modwire.Knows()})
 	switch {
 	case err != nil:
 		return err
@@ -348,10 +383,15 @@ func (c *compiled) close() {
 func (c *compiled) run(name string) (guest, error) {
 	defer c.cancel()
 	g := sandboxed{rt: c.rt}
+	g.asked, g.over = context.WithCancel(context.Background())
+	in, done := context.WithTimeout(c.in, starts)
+	defer done()
 	fail := func(err error) (guest, error) {
 		g.rt.Close(context.Background())
-		if c.in.Err() != nil && c.outer.Err() == nil {
-			err = fmt.Errorf("it did not start in %v", c.limit)
+		if c.outer.Err() == nil && c.in.Err() != nil {
+			err = fmt.Errorf("it was not ready in %v: %w", c.limit, ErrSlow)
+		} else if c.outer.Err() == nil && in.Err() != nil {
+			err = fmt.Errorf("it did not start in %v", min(c.limit, starts))
 		}
 		return nil, firstLine(err)
 	}
@@ -362,7 +402,7 @@ func (c *compiled) run(name string) (guest, error) {
 	// a clock, which a language's runtime needs to run at all
 	mc := wazero.NewModuleConfig().WithName(name).WithStartFunctions("_initialize").WithSysNanotime().WithSysWalltime()
 	var err error
-	if g.mod, err = g.rt.InstantiateModule(c.in, c.mod, mc); err != nil {
+	if g.mod, err = g.rt.InstantiateModule(in, c.mod, mc); err != nil {
 		return fail(err)
 	}
 	if g.mod.ExportedFunction("_initialize") == nil {
@@ -393,9 +433,15 @@ func (r *Reader) Stopped() error {
 	return r.dead
 }
 
-// Close stops the reader. Every question after is answered as of a reader
-// that has stopped.
+// Close stops the reader, and does not wait for a question it is at. Every
+// question after is answered as of a reader that has stopped.
 func (r *Reader) Close() error {
+	r.now.Lock()
+	r.now.closed = true
+	if r.now.asked != nil {
+		r.now.asked.quit()
+	}
+	r.now.Unlock()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.dead == nil || r.boot != nil {
@@ -420,6 +466,9 @@ func (r *Reader) revive(text [sha256.Size]byte) bool {
 	r.guest, r.dead = g, nil
 	return true
 }
+
+// errClosed is the answer to a question that Close did not wait for.
+var errClosed = errors.New("it was closed as it was asked")
 
 // errStoppedOn is the answer about a text the reader stopped on before.
 var errStoppedOn = errors.New("it stopped on this text before, and is not asked about it again")
@@ -470,7 +519,15 @@ func (r *Reader) ask(q modwire.Question) (modwire.Answer, error) {
 		r.guest.shut()
 		return a, r.dead
 	}
-	out, err := r.guest.answer(b, r.wait)
+	r.now.Lock()
+	if r.now.asked = r.guest; r.now.closed {
+		r.guest.quit()
+	}
+	r.now.Unlock()
+	if q.Ask == modwire.AskRun { // the first notes of a long set take longer too: Ruby, say, compiles it then
+		r.ran = len(q.Code)
+	}
+	out, err := r.guest.answer(b, r.wait+runner.Longer(max(len(q.Code), r.ran)))
 	if err != nil {
 		return stop(err)
 	}

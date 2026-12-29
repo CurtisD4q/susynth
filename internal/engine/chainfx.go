@@ -133,11 +133,11 @@ func (e *Engine) builtinFX(st *fxState, name string, opts map[string]float64, on
 	}
 	if st != nil && st.name == name && st.proc != nil {
 		if !maps.Equal(st.opts, o) {
-			st.proc.Set(scaleBeats(o, e.bpm))
+			st.proc.Set(scaleBeats(name, o, e.bpm))
 			st.opts = o
 		}
 	} else {
-		st = &fxState{name: name, opts: o, proc: effects.New(name, SampleRate, scaleBeats(o, e.bpm))}
+		st = &fxState{name: name, opts: o, proc: effects.New(name, SampleRate, scaleBeats(name, o, e.bpm))}
 	}
 	st.mix = clampF(opt(o, "mix", effects.DefaultMix(name)), 0, 1)
 	st.amp = opt(o, "amp", 1)

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -37,6 +38,7 @@ type Line struct {
 	size    int        // how many bytes they are
 	last    uint64
 	players map[string]*Player
+	handed  map[string]handed // recordings that it has not said it has
 }
 
 // mostUnread is how many bytes of lines are kept for a helper that does not
@@ -45,6 +47,9 @@ const mostUnread = 2 * MostLine
 
 // ErrGone is in every error of a helper that has ended, or was ended.
 var ErrGone = errors.New("the helper is gone")
+
+// errNumbers ends a helper that has been given every number below 1<<32: none is used twice.
+var errNumbers = errors.New("it has had all the numbers there are")
 
 // Talk talks with a helper that has just been started, once it has greeted and
 // said its names, which may take it so long (most). in is its input and out its
@@ -82,6 +87,10 @@ func (l *Line) ended(why error) {
 	for _, p := range l.players {
 		players = append(players, p)
 	}
+	handed := l.handed
+	if first {
+		l.handed = nil
+	}
 	l.mu.Unlock()
 	if !first {
 		return
@@ -91,7 +100,13 @@ func (l *Line) ended(why error) {
 		p.stopped.Store(true)
 		p.nudge()
 	}
-	go l.end() // which may wait for the system
+	go func() {
+		l.end() // which may wait for the system
+		for _, h := range handed {
+			h.mem.CloseLater()
+			h.done(l.Err())
+		}
+	}()
 }
 
 // End ends the helper, and why is the reason it then gives (Err). It does not
@@ -213,6 +228,10 @@ func (l *Line) heard(line string) error {
 		return nil
 	case len(f) < 2:
 		return errors.New("it wrote a line that is none of " + Protocol + "'s")
+	case f[0] == "took" && len(f) == 2:
+		return l.heardOf(f[1], nil)
+	case f[0] == "untaken" && len(f) >= 3:
+		return l.heardOf(f[1], errors.New(Words(strings.Join(f[2:], " "))))
 	}
 	l.mu.Lock()
 	p, last := l.players[f[1]], l.last
@@ -301,6 +320,12 @@ func (l *Line) Open(rate int) (*Player, error) {
 		defer l.mu.Unlock()
 		reg.Close()
 		return nil, l.why
+	}
+	if l.last == math.MaxUint32 { // the next helper counts from 1 again
+		l.mu.Unlock()
+		reg.Close()
+		l.End(errNumbers)
+		return nil, ErrGone
 	}
 	l.last++
 	p.id = strconv.FormatUint(l.last, 10)

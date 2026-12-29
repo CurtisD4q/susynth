@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"errors"
 	"path/filepath"
 	"regexp"
 
@@ -50,6 +51,9 @@ func (a *App) tongue() tongue {
 // from then on.
 func (a *App) speak(file string) error {
 	l := chosen.For(file)
+	if err := chosen.NotHere(file); err != nil {
+		return err
+	}
 	if err := a.speakIn(l); err != nil {
 		return err
 	}
@@ -71,6 +75,12 @@ func (a *App) speakIn(l *chosen.Language) error {
 	var run runner.Runner
 	var not error
 	name := ""
+	if why := chosen.Why(); why != nil && l != nil && l.Main {
+		return errors.New(l.Name + " cannot be used, or was added since susynth was started: then start susynth again (" + why.Error() + ")")
+	}
+	if l == nil {
+		l = chosen.Else()
+	}
 	if l != nil && !l.Main {
 		var err error
 		if in, err = l.Reader(); err != nil {
@@ -85,14 +95,16 @@ func (a *App) speakIn(l *chosen.Language) error {
 	return nil
 }
 
-// lastLanguage is the language last used, for a new set; nil is the main
-// one, and what it is where the last is not here any more.
+// lastLanguage is the language last used, for a new set. Where that is not here
+// any more it is the main one, which is nil, or where that is not here the first
+// there is.
 func (a *App) lastLanguage() *chosen.Language {
-	if a.cfg.Language == "" {
-		return nil
+	if a.cfg.Language != "" {
+		if l, err := chosen.Called(a.cfg.Language); err == nil {
+			return l
+		}
 	}
-	l, _ := chosen.Called(a.cfg.Language)
-	return l
+	return chosen.Else()
 }
 
 // whenLoaded has the language l loaded, where it is not, and then does what
@@ -224,6 +236,10 @@ func (a *App) mark() string { return a.language().Describe().CommentMark }
 // a live_loop in Sonic Pi. The panes that name no language say it in what
 // they tell the person.
 func (a *App) partWord() string { return a.language().Describe().PartWord }
+
+// changesItself is whether the set's language gives its notes ahead of time, and so has
+// itself when a change is heard: the next bar and Settings are for one with an engine.
+func (a *App) changesItself() bool { return runner.GivesNotes(a.tongue().run) }
 
 // w is a line of the program's in the words of the set's language: {part}
 // {parts} {Part} {PART} its word for a part, {Lang} its name, {//} its

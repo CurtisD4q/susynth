@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,6 +28,7 @@ type Line struct {
 	why    error      // what ended it
 	last   uint32     // the number last given to a copy
 	copies map[uint32]*Copy
+	left   map[uint32]*time.Timer // those closed as the helper was at their question: when it is to have ended with it
 }
 
 // Stopped is a copy of the language that is no more, though its helper goes on:
@@ -38,6 +40,9 @@ func (s *Stopped) Error() string { return s.Why }
 // ErrGone is in every error of a helper that has ended, or was ended.
 var ErrGone = errors.New("the helper is gone")
 
+// errNumbers ends a helper that has been given every number below 1<<32: none is used twice.
+var errNumbers = errors.New("it has had all the numbers there are")
+
 // ErrClosed is the answer of a copy that has been closed.
 var ErrClosed = errors.New("it has been closed")
 
@@ -45,7 +50,7 @@ var ErrClosed = errors.New("it has been closed")
 // which may take it so long (most). in is its input and out its output; kill
 // ends the program, at once and whatever it is doing, and is called once.
 func Talk(in io.WriteCloser, out io.Reader, kill func(), most time.Duration) (*Line, error) {
-	l := &Line{out: make(chan string), gone: make(chan struct{}), copies: map[uint32]*Copy{}}
+	l := &Line{out: make(chan string), gone: make(chan struct{}), copies: map[uint32]*Copy{}, left: map[uint32]*time.Timer{}}
 	l.end = func() {
 		kill()
 		in.Close()
@@ -156,6 +161,10 @@ func (l *Line) heard(line string) error {
 	defer l.mu.Unlock()
 	c := l.copies[id]
 	if c == nil && id > 0 && id <= l.last {
+		if t := l.left[id]; t != nil {
+			t.Stop()
+			delete(l.left, id)
+		}
 		return nil // it was closed before it answered
 	}
 	if c == nil || !c.waits || c.n != n || n == 0 && f[0] == "answer" {
@@ -183,8 +192,9 @@ type Copy struct {
 	once   sync.Once
 
 	// l.mu's
-	n     uint32 // the question last asked
-	waits bool   // for its answer
+	n     uint32    // the question last asked
+	waits bool      // for its answer
+	due   time.Time // when that has to be there; zero until the helper has the question
 	dead  *Stopped
 }
 
@@ -197,6 +207,11 @@ func (l *Line) Open(cache string, most time.Duration) (*Copy, error) {
 	}
 	c := &Copy{l: l, turn: make(chan struct{}, 1), reply: make(chan reply, 1), closed: make(chan struct{}), waits: true}
 	l.mu.Lock()
+	if l.last == math.MaxUint32 { // the next helper counts from 1 again
+		l.mu.Unlock()
+		l.ended(errNumbers)
+		return nil, ErrGone
+	}
 	l.last++
 	c.id = l.last
 	l.copies[c.id] = c
@@ -231,7 +246,7 @@ func (c *Copy) Ask(question []byte, most time.Duration) ([]byte, error) {
 		return nil, c.dead
 	}
 	c.n++
-	c.waits = true
+	c.waits, c.due = true, time.Time{}
 	n := c.n
 	c.l.mu.Unlock()
 	return c.ask([]string{"ask", c.name(), strconv.FormatUint(uint64(n), 10), ms(most), string(question)}, most)
@@ -240,13 +255,16 @@ func (c *Copy) Ask(question []byte, most time.Duration) ([]byte, error) {
 // ask writes a line and waits for what it gets. A helper that has not answered
 // Grace after it was to have is ended.
 func (c *Copy) ask(fields []string, most time.Duration) ([]byte, error) {
-	t := time.NewTimer(most + Grace)
+	t, due := time.NewTimer(most+Grace), time.Now().Add(most+Grace)
 	defer t.Stop()
 	out, line := c.l.out, strings.Join(fields, "\t")+"\n"
 	for {
 		select {
 		case out <- line:
 			out = nil // it is being written
+			c.l.mu.Lock()
+			c.due = due
+			c.l.mu.Unlock()
 		case r := <-c.reply:
 			if r.stopped != nil {
 				c.l.mu.Lock()
@@ -272,6 +290,12 @@ func (c *Copy) Close() {
 		close(c.closed)
 		c.l.mu.Lock()
 		delete(c.l.copies, c.id)
+		if c.waits && !c.due.IsZero() {
+			// nobody waits for the answer any more, but a helper that never
+			// gives it has stopped, and is ended for those who ask after
+			l := c.l
+			l.left[c.id] = time.AfterFunc(time.Until(c.due), func() { l.ended(errors.New("it did not answer in time")) })
+		}
 		c.l.mu.Unlock()
 		go func() {
 			// after a question that is being asked, and none is asked after:

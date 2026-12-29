@@ -332,7 +332,8 @@ func TestARenderTellsWhatTheSetSaid(t *testing.T) {
 type lacking struct{ *rounds.Player }
 
 func (lacking) Mistakes(string) []lang.Mistake {
-	return []lang.Mistake{{Line: 2, Text: "there is no sample called gong", Warning: true}}
+	return []lang.Mistake{{Line: 2, Text: "there is no sample called gong", Warning: true},
+		{Line: 3, Text: "the voice bell is left out here", Warning: true, Absent: true}}
 }
 func (lacking) Hints(string) []lang.Mistake   { return nil }
 func (lacking) Aimless(string) []lang.Mistake { return nil }
@@ -352,11 +353,46 @@ func TestASoundThatIsNotThereIsAnErrorThatASetPlaysWith(t *testing.T) {
 	if got := s.Check(set); !slices.Contains(got, want) {
 		t.Errorf("checked: %+v", got)
 	}
+	// one of the language's own that is left out is a warning
+	if left := (Note{Kind: "log", Line: 3, Text: "the voice bell is left out here", Warn: true}); !slices.Contains(s.Check(set), left) {
+		t.Errorf("checked: %+v", s.Check(set))
+	}
 	frames := 0
 	got, err := RenderIn(in, engine.New(), testCache, set, 1, func(b []float32) error { frames += len(b) / 2; return nil })
 	want.Kind = "log"
 	if err != nil || frames != engine.SampleRate || !slices.Contains(got, want) {
 		t.Errorf("rendered %d frames: %v, %+v", frames, err, got)
+	}
+}
+
+// told is a language that says what is left out as it takes a set, and not when it is asked of its text: only
+// then does it know what the program can play.
+type told struct{ lang.NotePlayer }
+
+func (p told) Run(r lang.Run) ([]lang.Mistake, error) {
+	m, err := p.NotePlayer.Run(r)
+	return append(m, lang.Mistake{Line: 2, Text: "the sample gong is left out here", Warning: true, Absent: true}), err
+}
+
+// A set that names a sound the language leaves out passes, and the sound is named, also where that is said as the set is taken.
+func TestASoundLeftOutThatIsToldAsASetIsTaken(t *testing.T) {
+	if _, err := modtest.Glicol.Source(); err != nil {
+		t.Skip(err)
+	}
+	in := ahead.Runner(rounds.New(), func() (lang.NotePlayer, io.Closer, error) {
+		p, c, err := openRounds()
+		return told{p}, c, err
+	}, ahead.Options{})
+	s := NewIn(in, engine.New(), testCache)
+	defer s.Close()
+	got := s.Check("lead:\n  hit gong\n  play 60\n  rest 1\n")
+	if !slices.Contains(got, Note{Kind: "log", Line: 2, Text: "the sample gong is left out here", Warn: true}) {
+		t.Errorf("checked: %+v", got)
+	}
+	for _, n := range got {
+		if n.Kind == "err" {
+			t.Errorf("it does not pass: %+v", n)
+		}
 	}
 }
 

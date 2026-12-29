@@ -17,6 +17,11 @@
 //	notes   ID GIVEN             notes to sound, and how far they are all given
 //	restart ID ERA FRAME         forget all of it: ERA begins, at FRAME
 //	close   ID                   it is done with
+//	sample  ID NAME RATE SIDES FRAMES PATH
+//	                             a sample of the person's own, in the memory at
+//	                             PATH, by a name (only to one whose NAMES say Own)
+//	                               -> took ID, or untaken ID WORDS
+//	unsample NAME                it is not played any more
 //
 // and what the helper says unasked:
 //
@@ -42,9 +47,11 @@
 package voicehelp
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"unicode"
@@ -96,6 +103,9 @@ func AheadOf(rate int) int64 { return int64(rate) / 10 }
 type Names struct {
 	Voices  []string `json:"voices,omitempty"`
 	Samples []string `json:"samples,omitempty"`
+	// Own is that it sounds samples that it is handed too: those of the person who
+	// plays (Sampler).
+	Own bool `json:"own,omitempty"`
 }
 
 // Given are notes to sound, in the order the language gave them. Every note
@@ -114,7 +124,23 @@ type Given struct {
 // rest: neither is a mistake, nor counted as late. So new ones need no new Version.
 type Note struct {
 	Slot int `json:"slot"`
+	// Own is that its Drum is a sample the helper was handed, and not one of its own by
+	// that name.
+	Own bool `json:"own,omitempty"`
 	lang.Event
+}
+
+// MarshalJSON writes the event as it writes itself (lang.Event), with what is beside it.
+func (n Note) MarshalJSON() ([]byte, error) {
+	ev, err := json.Marshal(n.Event)
+	if err != nil {
+		return nil, err
+	}
+	b := append(append(make([]byte, 0, len(ev)+24), `{"slot":`...), strconv.Itoa(n.Slot)...)
+	if n.Own {
+		b = append(b, `,"own":true`...)
+	}
+	return append(append(b, ','), ev[1:]...), nil // an event has its time and kind at the least
 }
 
 // The memory: a page of marks, then the slots' rings, one after another, each

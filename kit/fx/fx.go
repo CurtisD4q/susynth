@@ -29,6 +29,12 @@ type Keyed interface {
 	SetKey(key []float32)
 }
 
+// Releaser is a Unit that is told when it is done with: it is asked nothing after that,
+// and what it holds can be used for another.
+type Releaser interface {
+	Release()
+}
+
 // Source makes effects.
 type Source interface {
 	// New is the effect called name at sample rate sr with options o, or
@@ -41,6 +47,27 @@ type Source interface {
 	// FromHz turns the options a set gives in Hz into what the effect
 	// called name takes, in place.
 	FromHz(name string, o map[string]float64)
+}
+
+// Timed is a Source that says which options of an effect are times. A set gives those in
+// beats, and the effect is given them in seconds; any other it is given as the set has it.
+type Timed interface {
+	// Times are those of the effect called name; said is false where the source does
+	// not know, and BeatTimes hold.
+	Times(name string) (options []string, said bool)
+}
+
+// BeatTimes are the options that are times of an effect whose source does not say.
+var BeatTimes = []string{"phase", "decay", "max_phase", "attack", "release"}
+
+// TimesOf are the options of an effect of s that are times.
+func TimesOf(s Source, name string) []string {
+	if t, ok := s.(Timed); ok {
+		if options, said := t.Times(name); said {
+			return options
+		}
+	}
+	return BeatTimes
 }
 
 // Teller is a Source that has something to say, now and then, to the person
@@ -81,6 +108,8 @@ func (j joined) New(name string, sr float64, o map[string]float64) Unit {
 }
 func (j joined) DefaultMix(name string) float64           { return j.of(name).DefaultMix(name) }
 func (j joined) FromHz(name string, o map[string]float64) { j.of(name).FromHz(name, o) }
+
+func (j joined) Times(name string) ([]string, bool) { return TimesOf(j.of(name), name), true }
 
 func (j joined) Names() []string {
 	var out []string

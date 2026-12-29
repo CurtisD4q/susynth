@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"context"
 	"math/rand/v2"
 
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -31,6 +32,9 @@ type Conduct struct {
 	// Voices is that a language which gives notes brings voices that sound
 	// them: nothing of the program's stands in for one.
 	Voices bool
+	// Notes is that it gives its notes ahead of time, and has itself when a change
+	// of the set is heard (Player.WaitForBar is nothing to it).
+	Notes bool
 }
 
 // Conducted is a language as the sequencer runs it, from what it answers
@@ -79,6 +83,7 @@ func (p readied) Steps(bpm float64) map[string]lang.Steps {
 
 func (r conducted) Reader() lang.Reader          { return r.c.Reader }
 func (r conducted) Engine() lang.Engine          { return r.c.Engine }
+func (r conducted) GivesNotes() bool             { return r.c.Notes }
 func (r conducted) HasVoices() bool              { return r.c.Voices }
 func (r conducted) OwnSound() string             { return r.c.Conductor.OwnSound() }
 func (r conducted) VersionOf(code string) string { return r.c.Conductor.VersionOf(code) }
@@ -211,7 +216,57 @@ func (r conducted) RenameSamples(code string, names map[string]string) string {
 func (r conducted) Sings(code, part string) []string { return r.c.Conductor.Sings(code, part) }
 func (r conducted) Pitches(code, part string) []int  { return r.c.Conductor.Pitches(code, part) }
 
+// StoppedExpander is a lang.Expander whose programs can be stopped before they are done.
+type StoppedExpander interface {
+	ExpandUntil(ctx context.Context, code string, samples []string, seed int64) lang.Expanded
+}
+
+// ExpandUntil is a Runner's Expand, for one that can stop a set's programs where ctx ends first: the
+// code is then as it was given.
+func ExpandUntil(ctx context.Context, r Runner, code string, samples []string) (string, []Said, Places, []Want) {
+	if c, ok := inner(r).(conducted); ok {
+		return c.expandUntil(ctx, code, samples)
+	}
+	return r.Expand(code, samples)
+}
+
+// HasPrograms reports whether a set may have programs of its own, which Expand runs.
+func HasPrograms(r Runner, code string) bool {
+	c, ok := inner(r).(conducted)
+	return !ok || c.c.Conductor.Expands(code)
+}
+
+// ProgramsReady reports whether what runs a set's own programs is there to be used at once. The first time, it may have to
+// be compiled. One that does not say is taken to be.
+func ProgramsReady(r Runner) bool {
+	c, ok := inner(r).(conducted)
+	if !ok || c.c.Expander == nil {
+		return true
+	}
+	x, err := c.c.Expander()
+	if err != nil {
+		return true
+	}
+	y, ok := x.(interface{ Ready() bool })
+	return !ok || y.Ready()
+}
+
+// inner is a Runner without the engine it was given (WithEngine).
+func inner(r Runner) Runner {
+	for {
+		w, ok := r.(withEngine)
+		if !ok {
+			return r
+		}
+		r = w.Runner
+	}
+}
+
 func (r conducted) Expand(code string, samples []string) (string, []Said, Places, []Want) {
+	return r.expandUntil(context.Background(), code, samples)
+}
+
+func (r conducted) expandUntil(ctx context.Context, code string, samples []string) (string, []Said, Places, []Want) {
 	if !r.c.Conductor.Expands(code) {
 		return code, nil, nil, nil
 	}
@@ -231,7 +286,12 @@ func (r conducted) Expand(code string, samples []string) (string, []Said, Places
 	if r.c.Seed != nil {
 		seed = r.c.Seed()
 	}
-	got := x.Expand(code, samples, seed)
+	var got lang.Expanded
+	if u, ok := x.(StoppedExpander); ok {
+		got = u.ExpandUntil(ctx, code, samples, seed)
+	} else {
+		got = x.Expand(code, samples, seed)
+	}
 	var said []Said
 	for _, s := range got.Said {
 		said = append(said, Said{Line: s.Line, Warn: s.Warn, Text: s.Text})

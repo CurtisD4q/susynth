@@ -9,6 +9,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/fx"
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
@@ -37,8 +38,8 @@ func TestASetThatNeedsWhatIsNotHereIsNotPlayed(t *testing.T) {
 	NoModules = func() bool { return true }
 	t.Cleanup(func() { NoModules = nil })
 	if first := Missing(main.Reader(), set); len(first) != 3 || first[0].Line != 0 || !strings.Contains(first[0].Text, "this susynth has no modules added") ||
-		!strings.Contains(first[0].Text, "sonicpi (40 effects: https://github.com/CurtisD4q/susynth-sonicpi-module)") ||
-		!strings.Contains(first[0].Text, "glicol (the language of .glicol sets: ") {
+		!strings.Contains(first[0].Text, "sonicpi (the language of .rb sets, its synths and samples, 40 effects: https://github.com/CurtisD4q/susynth-sonicpi-module)") ||
+		!strings.Contains(first[0].Text, "glicol (the language of .glicol sets, its synths, and starter songs: ") {
 		t.Errorf("with no modules: %+v", first)
 	}
 	if got := Missing(main.Reader(), "lead: seq 60 >> sawsynth 0.01 0.2\n"); len(got) != 0 {
@@ -157,4 +158,36 @@ func TestASetPlaysWithoutItsOptionalEffects(t *testing.T) {
 	if got := Without(main.Reader(), strings.Replace(code, ": optional", ": optionally", 1)); got != "" {
 		t.Errorf("another line is taken for it: %q", got)
 	}
+}
+
+// An effect that the language has something of its own for is not said to be missing:
+// with the module that brings it the set would be refused all the same. The checker
+// says what is wrong, with the module and without it.
+func TestAnEffectTheLanguageWouldRefuse(t *testing.T) {
+	main := mainLanguage()
+	old, oldNames := engine.UseEffects(fx.Join(synth.Routing{})), songmodel.EffectNames
+	songmodel.EffectNames = func() []string { return modules.EffectNames(engine.EffectNames()) }
+	t.Cleanup(func() { engine.UseEffects(old); songmodel.EffectNames = oldNames })
+	got := Missing(main.Reader(), "// bus a reverb\n// bus b ixi_techno\n// bus c nbpf\nk: seq 60 >> bd 0.2\n")
+	if len(got) != 1 || got[0].Line != 1 {
+		t.Errorf("missing: %+v", got)
+	}
+	for name, want := range map[string]bool{"reverb": false, "ixi_techno": true} {
+		if refuses(main.Reader(), name) != want {
+			t.Errorf("%s: refused %v", name, !want)
+		}
+		if refuses(taker{main.Reader()}, name) == want {
+			t.Errorf("%s: a language that is asked is not listened to", name)
+		}
+	}
+}
+
+// taker is a language that takes ixi_techno, and no reverb.
+type taker struct{ lang.Reader }
+
+func (taker) TakesEffects(names []string) (out []lang.Taken) {
+	for _, n := range names {
+		out = append(out, lang.Taken{Name: n, Taken: n != "reverb"})
+	}
+	return out
 }

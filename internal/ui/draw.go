@@ -5,6 +5,7 @@ import (
 	"github.com/CurtisD4q/min-base/clean"
 	mint "github.com/CurtisD4q/min-kit"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -247,11 +248,7 @@ func (a *App) paintLog(p *mint.Paint) {
 		p.Text(0, row+1, "errors and messages stay here", mint.RoleMuted)
 		return
 	}
-	if a.logOff > len(a.log)-1 {
-		a.logOff = len(a.log) - 1
-	}
 	w, h := p.Size()
-	log, back := a.log, a.logOff
 	// Where Mint gives each line of the log one row, a line too long for it is
 	// given as several. In its other layouts it does that itself, or has no
 	// room for it.
@@ -260,39 +257,75 @@ func (a *App) paintLog(p *mint.Paint) {
 	if w < 60 {
 		timeW = len("04:05")
 	}
-	if whole { // only those that can be seen
-		log, back = log[:len(log)-back], 0
-		log = log[max(0, len(log)-h):]
-	}
-	var entries []mint.JournalEntry
-	var goesOn []bool // whether each goes on with the one above
-	for _, l := range log {
-		kind := mint.JournalPlain
-		switch l.Kind {
-		case "err":
-			kind = mint.JournalError
-		case "info":
-			kind = mint.JournalInfo
-		}
-		rows := []string{l.Text}
-		if room := w - timeW - 3; whole && len([]rune(l.Text)) > room {
-			rows = wrapWhole(clean.Line(l.Text), room, 2)
-		}
-		for i, row := range rows {
-			entries = append(entries, mint.JournalEntry{At: l.At, Kind: kind, Text: row})
-			goesOn = append(goesOn, i > 0)
-		}
-	}
-	p.Journal(entries, mint.JournalOpts{Back: back, NarrowW: logNarrowW, ShortH: logShortH})
 	if !whole {
+		entries := make([]mint.JournalEntry, len(a.log))
+		for i, l := range a.log {
+			entries[i] = l.entry(l.Text)
+		}
+		a.logRows = 0
+		a.logOff = min(a.logOff, a.logMost())
+		p.Journal(entries, mint.JournalOpts{Back: a.logOff, NarrowW: logNarrowW, ShortH: logShortH})
 		return
 	}
+	room := w - timeW - 3
+	a.logRows = 0
+	for i := range a.log {
+		a.logRows += len(a.log[i].in(room))
+	}
+	a.logOff = min(a.logOff, a.logMost())
+	// the rows that can be seen, from the last up
+	var entries []mint.JournalEntry
+	var goesOn []bool // whether each goes on with the one above
+	under := a.logOff // rows that are below the pane
+	for i := len(a.log) - 1; i >= 0 && len(entries) < h; i-- {
+		rows := a.log[i].in(room)
+		for j := len(rows) - 1; j >= 0 && len(entries) < h; j-- {
+			if under > 0 {
+				under--
+				continue
+			}
+			entries, goesOn = append(entries, a.log[i].entry(rows[j])), append(goesOn, j > 0)
+		}
+	}
+	slices.Reverse(entries)
+	slices.Reverse(goesOn)
+	p.Journal(entries, mint.JournalOpts{NarrowW: logNarrowW, ShortH: logShortH})
 	// a line that goes on has no time and no mark of its own
-	for y, on := range goesOn[max(0, len(goesOn)-h):] {
+	for y, on := range goesOn {
 		if on {
 			p.Text(0, y, strings.Repeat(" ", timeW+2), mint.RoleText)
 		}
 	}
+}
+
+// entry is a row of a message as Mint draws it.
+func (l *logLine) entry(row string) mint.JournalEntry {
+	kind := mint.JournalPlain
+	switch l.Kind {
+	case "err":
+		kind = mint.JournalError
+	case "info":
+		kind = mint.JournalInfo
+	}
+	return mint.JournalEntry{At: l.At, Kind: kind, Text: row}
+}
+
+// in is a message in rows of so many columns. They are kept with it, for each
+// width a pane or a window has, so that each message is broken once and what
+// is said after it breaks none again.
+func (l *logLine) in(room int) []string {
+	if rows, ok := l.rows[room]; ok {
+		return rows
+	}
+	rows := []string{l.Text}
+	if len(l.Text) > room && wide(l.Text) > room {
+		rows = wrapWhole(clean.Line(l.Text), room, 2)
+	}
+	if l.rows == nil || len(l.rows) > 4 { // no more widths than are open at once
+		l.rows = map[int][]string{}
+	}
+	l.rows[room] = rows
+	return rows
 }
 
 // soundName shows what a track last played in readable form.
@@ -424,7 +457,7 @@ func refusalRows(errs []codeErr, w, most, room int) []string {
 // row is broken where the row ends.
 func wrapWhole(s string, w, indent int) []string {
 	var rows []string
-	cur := []rune{}
+	cur, cols := []rune{}, 0 // the row being filled, and its columns
 	room := func() int {
 		if len(rows) == 0 {
 			return w
@@ -436,25 +469,32 @@ func wrapWhole(s string, w, indent int) []string {
 			cur = append([]rune(strings.Repeat(" ", indent)), cur...)
 		}
 		rows = append(rows, string(cur))
-		cur = cur[:0:0]
+		cur, cols = cur[:0:0], 0
 	}
 	for _, word := range strings.Fields(s) {
 		r := []rune(word)
-		if len(cur) > 0 && len(cur)+1+len(r) > room() {
+		if len(cur) > 0 && cols+1+wide(word) > room() {
 			flush()
 		}
-		for len(r) > room() { // longer than a row: broken at its end
+		for wide(string(r)) > room() { // longer than a row: broken at its end
 			if len(cur) > 0 {
 				flush()
 			}
-			cur = append(cur, r[:room()]...)
-			r = r[room():]
+			n, took := 0, 0 // the letters that fit: some are two columns wide
+			for n < len(r) && (n == 0 || took+wide(string(r[n])) <= room()) {
+				took += wide(string(r[n]))
+				n++
+			}
+			cur = append(cur, r[:n]...)
+			r = r[n:]
 			flush()
 		}
 		if len(cur) > 0 {
 			cur = append(cur, ' ')
+			cols++
 		}
 		cur = append(cur, r...)
+		cols += wide(string(r))
 	}
 	if len(cur) > 0 {
 		flush()

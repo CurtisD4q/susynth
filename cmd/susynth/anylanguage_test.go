@@ -72,8 +72,23 @@ func TestTheCommandsTakeASetOfAnyLanguage(t *testing.T) {
 	is(1, "takes it, but it does not play on: rounds itself failed: the language did not answer, 0.0 seconds into the set", "check", "-listen", hangs)
 	is(1, `"ok": false`, "check", "-listen", "-json", hangs)
 	is(1, "1 of 2 sets play", "check", song, first)
-	is(1, "sets in rounds. For the editor", "render", first)
-	is(1, "sets in rounds. For the editor", song) // the editor
+	is(1, "susynth plays sets in rounds. For a .glicol set, and for this command", "render", first)
+	is(0, "ok: 2 round(s) heard", "check", set("loud.ROUNDS", text)) // a disk from elsewhere
+	if said := is(1, "odd.zz: no language here has .zz sets: there is .rounds", "check", set("odd.zz", text)); strings.Count(said, "odd.zz") != 1 {
+		t.Errorf("it is named twice: %s", said)
+	}
+	is(1, "susynth needs an interactive terminal", in("odd.zz")) // the editor says it
+	is(1, "odd.zz: no language here has .zz sets: there is .rounds", "render", "-o", in("x.wav"), in("odd.zz"))
+	// in a folder, what is not checked is said; and not that all is well with it
+	os.Mkdir(in("sets"), 0o755)
+	set("sets/a.rounds", text)
+	set("sets/b.ROUNDS", text)
+	set("sets/c.RB", "play 60\n")
+	set("sets/notes.txt", "not a set\n")
+	if said := is(0, "2 of 2 sets play", "check", in("sets")); !strings.Contains(said, "c.RB: note: not checked: it is a Sonic Pi set, and the sonicpi module, which plays .rb sets, is not added") || strings.Contains(said, "notes.txt") {
+		t.Errorf("a folder: %s", said)
+	}
+	is(1, "needs an interactive terminal", song) // the editor
 
 	// a render, and its stems
 	type written struct {

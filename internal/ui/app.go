@@ -7,6 +7,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -206,7 +207,8 @@ type App struct {
 	plugOver    map[string]plugOverride         // what the person changed of a plug-in's layout
 
 	log       []logLine // session log: errors, puts, cues, what you did
-	logOff    int       // lines above the newest; 0 keeps the latest in view
+	logOff    int       // rows above the newest (messages, where Mint breaks them); 0 keeps the latest in view
+	logRows   int       // the rows the whole log takes as last drawn, 0 where Mint breaks them
 	status    string    // the message row; it does not expire
 	statusErr bool
 	statusAt  time.Time
@@ -248,7 +250,9 @@ type App struct {
 
 	outs         []engineOutput
 	setlist      []string
-	live         int       // set list index currently live, -1 = none
+	live         int // set list index currently live, -1 = none
+	scripts      scripts
+	signals      bool      // takeSignals was called
 	discardUntil time.Time // a second go-live inside this window discards unsaved edits
 	saveOver     string    // the file ^S has asked about writing over, and has not yet
 	exports      exports   // the exports of sound being written (export.go)
@@ -290,6 +294,7 @@ func Run(o Options) error {
 	a.seq = live.New(a.eng, paths.CacheDir())
 	a.seq.SetChangeOn(cfg.ChangeOn)
 	a.seq.SetCores(cfg.Cores)
+	a.seq.SetPatience(scriptPatience)
 	sctx, scancel := context.WithCancel(context.Background())
 	a.seqCancel = scancel
 	a.seq.Start(sctx)
@@ -318,6 +323,7 @@ func Run(o Options) error {
 	a.rec = a.recovery(o)
 	a.inMint = true
 	mint.ToastDuration = 4 * time.Second
+	a.sayReadAs()
 	a.sayFromStart()
 	mint.SetMouse(!a.cfg.MouseOff) // as it was left (Alt+O, Settings)
 	a.app().Run()
@@ -343,6 +349,7 @@ func (a *App) addTemplates() {
 		return
 	}
 	version, sets := starter.Starters()
+	a.renewTemplates(sets)
 	if a.cfg.Templates >= version {
 		return
 	}
@@ -361,6 +368,43 @@ func (a *App) addTemplates() {
 	_ = a.saveCfg()
 	if len(added) > 0 {
 		a.say(fmt.Sprintf("%d template sets are in your sets folder: ^O opens one (template-house, …), and the Sets page lists them", len(added)), false)
+	}
+}
+
+// renewTemplates gives the template sets that nobody changed since an earlier
+// release wrote them today's text, once, and says so. One with a mix or a sound of
+// the person's beside it stays as it is, and has today's put next to it. The samples
+// that four of them had their drums from are gone.
+func (a *App) renewTemplates(sets []lang.Entry) {
+	if a.cfg.Renewed >= templates.Renewal {
+		return
+	}
+	renewed, beside, has, err := templates.Renew(paths.SetsDir(), sets, chosen.Keeps)
+	if err != nil {
+		a.say("the template sets were not brought up to date: "+withoutPath(err), true)
+		return
+	}
+	if !has { // the language that is here has only the ones released before
+		return
+	}
+	a.cfg.Renewed = templates.Renewal
+	_ = a.saveCfg()
+	named := func(files []string) string {
+		var names []string
+		for _, n := range files {
+			names = append(names, chosen.SetName(n))
+		}
+		return andList(names)
+	}
+	var says []string
+	if len(renewed) > 0 {
+		says = append(says, "brought up to date, as you had not changed them: "+named(renewed))
+	}
+	if len(beside) > 0 {
+		says = append(says, "new beside the ones you worked on, which are left as they are: "+named(beside))
+	}
+	if len(says) > 0 {
+		a.say(strings.Join(says, "; ")+". The drums of the ones from before came from samples that are no longer there: these have Glicol's own synths", false)
 	}
 }
 
@@ -387,6 +431,7 @@ func (a *App) loadInitial(o Options, first bool) {
 		} else {
 			a.setName, a.toMake = chosen.SetName(o.File), absOf(paths.Expand(o.File))
 			if err := a.speak(o.File); err != nil {
+				a.setName, a.toMake = "", ""
 				a.say(clean.Line(err.Error()), true)
 			}
 			text = a.firstSet()
@@ -448,6 +493,13 @@ func (a *App) loadInitial(o Options, first bool) {
 		a.loadSetAs(later, begun)
 	case fresh:
 		a.newSet()
+	case a.lang == nil && chosen.Else() != nil:
+		// the set asked for was not opened, and there is no main language: what
+		// is typed is in the one there is. What was said stays to be read
+		l := a.lastLanguage()
+		if !a.whenLoaded(l, func(bool) { _ = a.speakIn(l) }) {
+			_ = a.speakIn(l)
+		}
 	}
 }
 
@@ -455,8 +507,10 @@ func (a *App) shutdown() {
 	if a.views != nil {
 		a.views.stop()
 	}
+	// First what must not be missed and takes no time, for a signal gives all of this
+	// a second or so (signals.go), and an export or a language that is starting can take longer.
+	a.endFirst()
 	a.exports.end(3 * time.Second) // what one has written is taken away, and not left hidden
-	a.eng.StopRecording()          // a recording still going is finished and kept
 	a.seqCancel()
 	if a.lnk != nil {
 		a.lnk.Stop()
@@ -476,11 +530,21 @@ func (a *App) shutdown() {
 		a.midiIn.Close()
 	}
 	a.seq.Close()
-	a.eng.SetOutputs(nil)
+	a.stopAudio()
+}
+
+// endFirst is what must not be missed as susynth ends, and takes no time.
+func (a *App) endFirst() {
+	a.eng.SetOutputs(nil) // the notes that are held on a MIDI output end
 	for _, o := range a.outs {
 		o.Close()
 	}
-	a.stopAudio()
+	a.eng.StopRecording() // a recording still going is finished and kept
+	a.keepSettings()
+}
+
+// keepSettings writes the settings as susynth ends.
+func (a *App) keepSettings() {
 	a.cfg.Theme = a.th.Name
 	a.cfg.BPM = a.eng.BPM()
 	// the set to open next time, which must be in the sets folder: one
@@ -504,6 +568,16 @@ func (a *App) say(msg string, isErr bool) {
 		kind = "err"
 	}
 	a.addLog(kind, msg, 0)
+}
+
+// sayReadAs says of the set that susynth was started with, there or yet to be made, that
+// its ending is no language's: last of what is said at the start, and by itself.
+func (a *App) sayReadAs() {
+	if file := cmp.Or(a.setFile, a.toMake); file != "" {
+		if as := chosen.ReadAs(file); as != "" {
+			a.say(filepath.Base(file)+" is open: "+as, false)
+		}
+	}
 }
 
 // sayFromStart shows on the message row what was said before there was a
@@ -1095,6 +1169,13 @@ func (a *App) eval(all bool) {
 	a.give(a.ed.Text(), cursor, all)
 }
 
+// scriptPatience is how long the keys and the screen wait for a set's own JavaScript, which is done in a few
+// milliseconds unless something is wrong with it.
+const scriptPatience = 80 * time.Millisecond
+
+// packPatience is that for a pack, which is asked for by hand and now and then.
+const packPatience = 2 * time.Second
+
 // give gives Glicol code to run: the editor's, or what glicol.Alone makes
 // of it, which has the editor's lines on the editor's line numbers.
 func (a *App) give(code string, cursor int, all bool) {
@@ -1187,6 +1268,8 @@ func (a *App) pollSeq() {
 			text := codeErr{Line: n.Line - 1, Text: n.Text}.String()
 			a.log = append(a.log, logLine{At: time.Now(), Kind: "log", Text: text, Line: n.Line})
 			warned = append(warned, text)
+		case "info": // what the person waits for, on the message row
+			a.addLog("info", n.Text, 0)
 		case "hint": // the code does something not as it may seem
 			n.Line, n.Text = a.placed(n.Line, n.Text)
 			a.addLog("log", n.Text, n.Line)
@@ -1368,6 +1451,22 @@ func (a *App) finishPrompt(kind, name string) {
 			return
 		}
 		a.cfg.OSCAddr = name
+		a.applyOutputs()
+		a.saveConfig()
+		return
+	case "oscsets":
+		if name = strings.TrimSpace(name); name != "" {
+			if _, err := setsAddr(name); err != nil {
+				a.say(err.Error(), true)
+				return
+			}
+		}
+		a.cfg.OSCSetsTo = name
+		if name != "" {
+			a.cfg.OSCSets = oscAddress
+		} else if a.cfg.OSCSets == oscAddress {
+			a.cfg.OSCSets = oscHere
+		}
 		a.applyOutputs()
 		a.saveConfig()
 		return
@@ -1629,6 +1728,9 @@ func (a *App) loadSetAs(name string, how opening) {
 	from := ""
 	if !inSetsFolder(p) {
 		from = " from " + shortPath(filepath.Dir(p))
+	}
+	if as := chosen.ReadAs(p); as != "" {
+		from += " (" + as + ")"
 	}
 	a.openState(p, "loaded "+a.setName+from, how)
 	a.loadSound(false)

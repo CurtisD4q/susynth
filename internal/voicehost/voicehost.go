@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -26,6 +27,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/ahead"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/modwire"
 	"github.com/CurtisD4q/susynth/kit/voicehelp"
 )
 
@@ -41,11 +43,14 @@ type Config struct {
 	// Hangs is how long it may be to make sound, and make none, before it is
 	// taken for hung (0: two seconds).
 	Hangs time.Duration
+	// Samples are the person's own, for voices that sound them (nil: those that a set of
+	// susynth's can name).
+	Samples Samples
 }
 
 const (
 	// greets is how long a helper has to greet and to say what it can sound.
-	greets = 10 * time.Second
+	greets = time.Minute
 	// often is how many times in a minute it may end before it is left stopped.
 	often = 3
 	// look is how often it is looked at.
@@ -55,6 +60,7 @@ const (
 // Host is a module's voices: running, to be started, or left stopped.
 type Host struct {
 	cfg  Config
+	own  *own
 	turn sync.Mutex // held by who starts it, and by who ends it for hanging
 
 	mu      sync.Mutex // never held as it is started or ended
@@ -71,7 +77,12 @@ func New(cfg Config) *Host {
 	if cfg.Hangs <= 0 {
 		cfg.Hangs = 2 * time.Second
 	}
-	return &Host{cfg: cfg, sources: map[*source]bool{}}
+	if cfg.Samples == nil {
+		cfg.Samples = folder{}
+	}
+	h := &Host{cfg: cfg, sources: map[*source]bool{}}
+	h.own = newOwn(cfg.Samples, h.log)
+	return h
 }
 
 // Of is the host of the voices of m, a module that has them (Manifest.Voices).
@@ -155,7 +166,7 @@ func (h *Host) start() (*voicehelp.Line, error) {
 		return nil, err
 	}
 	cmd := exec.Command(path, voicehelp.Arg)
-	cmd.Env = run.BaseEnv()
+	cmd.Env = append(run.BaseEnv(), modwire.InterfaceEnv+"="+strconv.Itoa(modwire.Interface), modwire.KnowsEnv+"="+strings.Join(modwire.Knows(), " "))
 	last := &tail{}
 	cmd.Stderr = last
 	cmd.WaitDelay = 2 * time.Second // should another program hold its output open
@@ -260,6 +271,11 @@ func (h *Host) again(why error) {
 	}
 	h.mu.Unlock()
 	h.log(h.cfg.Name + " stopped, and were started again: what was ringing is lost (" + reason(why) + ")")
+	for _, s := range h.all() {
+		s.mu.Lock()
+		s.why = reason(why)
+		s.mu.Unlock()
+	}
 	h.goOn(l)
 }
 
