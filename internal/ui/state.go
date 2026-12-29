@@ -71,7 +71,13 @@ func (a *App) stateNow(setPath string) *songstate.State {
 	st.Plugins = a.songPlugs
 	if a.plugs != nil {
 		// one never touched by hand is what the code makes it: nothing to keep
+		away := a.plugs.Away() // asked first: one that is ready meanwhile is in both, and what it gives counts
 		if saved := a.plugs.Save(); a.plugTouched {
+			for name, was := range away {
+				if _, now := saved[name]; !now {
+					saved[name] = was
+				}
+			}
 			st.Plugins = saved
 		}
 	}
@@ -118,7 +124,10 @@ func (a *App) saveState(setPath string) bool {
 	a.oldSoundsKept = letOldSoundsGo(setPath, theirs.Unread != "")
 	a.startMix, a.songPlugs, a.songFavs = st.Mix.Tracks, st.Plugins, st.Favourites
 	a.eng.SetStartMix(a.startMix)
-	a.plugTouched = false
+	if a.plugs != nil {
+		a.plugs.Kept(a.songPlugs) // one that is let go, or started afresh, comes back as it was saved
+	}
+	a.plugsUntouched()
 	return true
 }
 
