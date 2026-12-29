@@ -134,7 +134,7 @@ var readKept = time.Minute
 var soundsWait = 400 * time.Millisecond
 
 // soundsFor is samplesWith for a run. Sounds that take long to read are
-// read beside the playing: the run ends here (ready is false), and an
+// read beside the playing: that is said, the run ends here (ready is false), and an
 // "again" note says when to run the code again.
 func (s *Seq) soundsFor(id int, code string, extra []sample) (samples []sample, missing []Note, ready bool) {
 	if s.fetchWaits {
@@ -193,6 +193,8 @@ func (s *Seq) soundsFor(id int, code string, extra []sample) (samples []sample, 
 		return r.samples, r.missing, true
 	default:
 		r.run = id
+		// said with mu held: they may be there the next moment, and "again" is to come after
+		s.keepNote(Note{Kind: "log", Warn: true, RunID: id, Text: "reading the sounds of this set: they are long, and it plays when they are read…"})
 		return nil, nil, false
 	}
 }
