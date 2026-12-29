@@ -13,6 +13,7 @@ import (
 // The bounds on the notes a module gives.
 const (
 	maxGiven   = 8192  // the events of one answer
+	maxBar     = 1000  // the beats of a bar
 	maxOptions = 200   // the options of one note
 	maxPitch   = 1000  // a pitch, and as far below 0
 	maxLength  = 86400 // how long a note is held, in seconds
@@ -113,9 +114,20 @@ func (n *notes) event(e lang.Event) (lang.Event, bool) {
 	numbered := func(n int64) bool { return n >= 0 && n < 1<<40 }
 	options := func() {
 		for _, o := range e.Options[:min(len(e.Options), maxOptions)] {
-			if o.Name != "" && name(o.Name) {
-				out.Options = append(out.Options, o)
+			if o.Name == "" || !name(o.Name) {
+				continue
 			}
+			switch o.Type {
+			case "":
+				o.Text = ""
+			case lang.OptionText:
+				if o.Value = 0; !name(o.Text) {
+					continue
+				}
+			default: // one that is not known here is no number
+				continue
+			}
+			out.Options = append(out.Options, o)
 		}
 	}
 	if !numbered(e.ID) || !numbered(e.Into) {
@@ -145,7 +157,9 @@ func (n *notes) event(e lang.Event) (lang.Event, bool) {
 		out.ID = e.ID
 		return out, e.ID != 0 && len(out.Options) > 0
 	case lang.EventTempo:
-		out.Tempo = e.Tempo
+		if out.Tempo = e.Tempo; within(e.Beats, 0, maxBar) {
+			out.Beats = e.Beats
+		}
 		return out, within(e.Tempo, n.r.desc.MinTempo, n.r.desc.MaxTempo)
 	case lang.EventSaid, lang.EventMistake:
 		out.Text = plainText(e.Text)

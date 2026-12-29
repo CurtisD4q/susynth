@@ -93,7 +93,7 @@ func (p *player) Start(ev lang.Event) (voicehelp.Voice, error) {
 	// what the code says of a note beyond that: here, where it is between the
 	// sides
 	for _, o := range ev.Options {
-		if o.Name == "pan" {
+		if _, ok := o.Number(); ok && o.Name == "pan" {
 			t.pan = max(-1, min(1, o.Value))
 		}
 	}
@@ -111,7 +111,7 @@ func (p *player) Effect(ev lang.Event, after int64) (voicehelp.Effect, error) {
 	case "echo":
 		e := &echo{time: 0.25, rate: p.rate}
 		for _, o := range ev.Options {
-			if o.Name == "time" {
+			if _, ok := o.Number(); ok && o.Name == "time" {
 				e.time = max(0.01, min(2, o.Value))
 			}
 		}

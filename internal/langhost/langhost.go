@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/kit/langhelp"
+	"github.com/CurtisD4q/susynth/kit/modwire"
 )
 
 // Config says how to run a language's helper.
@@ -122,7 +124,7 @@ func (h *Host) start() (*langhelp.Line, error) {
 		return nil, err
 	}
 	cmd := exec.Command(path, langhelp.Arg)
-	cmd.Env = run.BaseEnv()
+	cmd.Env = append(run.BaseEnv(), modwire.InterfaceEnv+"="+strconv.Itoa(modwire.Interface))
 	last := &tail{}
 	cmd.Stderr = last
 	cmd.WaitDelay = 2 * time.Second // should another program hold its output open

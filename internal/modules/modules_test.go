@@ -88,7 +88,8 @@ func TestAModuleIsReadAndChecked(t *testing.T) {
 	// what is not JSON, says more than is known, or is not there
 	for why, text := range map[string]string{
 		"not read":  "{",
-		"is not re": `{"susynth":1,"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}},"run":"rm -rf"}`,
+		"is not re": `{"susynth":1,"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm","run":"rm -rf"}}}`,
+		"it needs a later susynth (it needs interface 99, and this one has 1)": `{"susynth":1,"needs":99,"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}}}`,
 	} {
 		if _, err := Read(write(t, filepath.Join(t.TempDir(), "taps"), text, tapsFiles)); err == nil || !strings.Contains(err.Error(), why) {
 			t.Errorf("%s: %v", why, err)
@@ -376,5 +377,21 @@ func TestAModuleThatIsBoth(t *testing.T) {
 		if err := one.check(); err != nil || !one.IsLanguage() || one.HasEffects() {
 			t.Errorf("a language of form %d: %v", form, err)
 		}
+	}
+}
+
+// A word that this susynth does not know does not stop a module: a later one may
+// know it. The person is told, but for a word that is the module's own.
+func TestAModuleThatSaysMore(t *testing.T) {
+	const text = `{"susynth":1,"needs":1,"colour":"red","x-made-by":"hand","Shape":{"a":1},"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}}}`
+	m, err := Read(write(t, filepath.Join(t.TempDir(), "taps"), text, tapsFiles))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := m.Said(), `module.json says "Shape", "colour", which this susynth does not know: a later one may do more with this module`; got != want || m.Needs != 1 {
+		t.Errorf("it is said %q, and it needs %d", got, m.Needs)
+	}
+	if m, err := Read(write(t, filepath.Join(t.TempDir(), "taps"), strings.Replace(text, `"colour":"red","x-made-by":"hand","Shape":{"a":1},`, `"x-made-by":"hand",`, 1), tapsFiles)); err != nil || m.Said() != "" {
+		t.Errorf("of a word of its own it is said %q (%v)", m.Said(), err)
 	}
 }

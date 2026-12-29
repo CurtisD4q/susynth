@@ -1,0 +1,36 @@
+an effect's memory: 98368 bytes, 4096 frames
+effects greet: hello susynth-fx 1
+environment SUSYNTH_INTERFACE
+interface 1
+lang CameControl "control"
+lang CameCue "cue"
+lang CameNote "note"
+lang EventChange "change"
+lang EventEffect "effect"
+lang EventEffectEnd "effect-end"
+lang EventMistake "mistake"
+lang EventNote "note"
+lang EventSaid "said"
+lang EventTempo "tempo"
+lang OptionText "text"
+lang Slide "_slide"
+language, started with language, greets: hello susynth-lang 1
+modwire AskAimless "aimless"
+modwire AskCame "came"
+modwire AskDescribe "describe"
+modwire AskHints "hints"
+modwire AskMistakes "mistakes"
+modwire AskRead "read"
+modwire AskRun "run"
+modwire AskStop "stop"
+modwire AskUntil "until"
+modwire CanCheck "check"
+modwire CanPlay "play"
+voicehelp madeAt 0
+voicehelp readAt 8
+voicehelp tickAt 16
+voicehelp turnAt 20
+voicehelp untilAt 64
+voices' memory: 8392704 bytes at least, 64 slots of 16384 frames
+voices, started with voices, greet: hello susynth-voices 1
+wire 1

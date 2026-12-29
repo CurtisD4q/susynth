@@ -29,6 +29,17 @@ import (
 // that answers in another.
 const Wire = 1
 
+// Interface is the number of all that a module and susynth agree on: module.json,
+// the questions here, and the lines and memory of a module's helper. It goes up when
+// something in it is taken away or comes to mean something else, and never for what is
+// added. Each side says its own as susynth asks a language what it is, and a helper is
+// told by the environment variable InterfaceEnv. docs/design/module-interface-1.md
+// has what may be added, and how.
+const Interface = 1
+
+// InterfaceEnv is where a module's helper finds susynth's Interface.
+const InterfaceEnv = "SUSYNTH_INTERFACE"
+
 // The questions.
 const (
 	AskDescribe  = "describe"   // lang.Reader.Describe, and what else it answers
@@ -47,6 +58,7 @@ const (
 	AskFirstSet          = "first-set"          // lang.Catalog.FirstSet
 	AskPresets           = "presets"            // lang.Shelf.Presets
 	AskFXNames           = "fx-names"           // lang.FXNamer.FXNames
+	AskTakesFX           = "takes-fx"           // lang.EffectTaker.TakesEffects: of names
 	AskSite              = "site"               // lang.SiteWriter.Site
 	AskForSite           = "for-site"           // lang.SiteWriter.ForSite
 	AskVaries            = "varies"             // lang.Varier.Varies
@@ -94,6 +106,7 @@ const (
 	CanCatalog = "catalog"  // lang.Catalog: sounds, the four examples and first-set
 	CanShelf   = "shelf"    // lang.Shelf: presets
 	CanFXNames = "fx-names" // lang.FXNamer
+	CanTakesFX = "takes-fx" // lang.EffectTaker
 	CanSite    = "site"     // lang.SiteWriter: site and for-site
 	CanVary    = "vary"     // lang.Varier: varies and vary
 	CanExample = "example"  // lang.Exampler
@@ -116,6 +129,8 @@ const (
 // other name in Name, a line and a column in Line and Col, and so on.
 type Question struct {
 	Ask string `json:"ask"`
+	// Interface is susynth's (describe). 0: one from before it was said.
+	Interface int `json:"interface,omitempty"`
 	// Effects are the effects the program has to name, its own and those
 	// its modules bring, where it has said (songmodel.EffectNames): a
 	// reader that tells an effect from a plug-in by its name reads with
@@ -148,7 +163,7 @@ type Question struct {
 	Effect bool            `json:"effect,omitempty"` // plug-example
 	Plug   string          `json:"plug,omitempty"`   // plug-example
 	Preset string          `json:"preset,omitempty"` // plug-example
-	Names  []string        `json:"names,omitempty"`  // only-of: the parts to keep
+	Names  []string        `json:"names,omitempty"`  // only-of: the parts to keep; takes-fx
 
 	// Conduct is what a question of making a set ready for an engine
 	// carries (conduct.go).
@@ -160,8 +175,9 @@ type Question struct {
 // Answer is the answer to one: Error, or what was asked for.
 type Answer struct {
 	Error       string            `json:"error,omitempty"`
-	Wire        int               `json:"wire,omitempty"` // with a description
-	Can         []string          `json:"can,omitempty"`  // with a description
+	Wire        int               `json:"wire,omitempty"`      // with a description
+	Interface   int               `json:"interface,omitempty"` // with a description: the module's
+	Can         []string          `json:"can,omitempty"`       // with a description
 	Description *lang.Description `json:"description,omitempty"`
 	Reading     *lang.Reading     `json:"reading,omitempty"`
 	Mistakes    []lang.Mistake    `json:"mistakes,omitempty"`
@@ -175,6 +191,7 @@ type Answer struct {
 	Counts      []int             `json:"counts,omitempty"` // the numbers a call gives, in its order
 	Ints        []int             `json:"ints,omitempty"`   // take-code: how hard each note is played
 	Takes       []lang.KeptTake   `json:"takes,omitempty"`
+	Taken       []lang.Taken      `json:"taken,omitempty"` // takes-fx
 	Drums       *lang.DrumNames   `json:"drums,omitempty"`
 	Conducted   *Conducted        `json:"conducted,omitempty"`
 	Given       *lang.Given       `json:"given,omitempty"` // until
@@ -222,8 +239,11 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	var a Answer
 	switch {
 	case ask.Ask == AskDescribe:
+		if t, ok := lang.As[lang.AskedBy](r); ok {
+			t.AskedBy(max(ask.Interface, 1))
+		}
 		d := r.Describe()
-		a.Wire, a.Description = Wire, &d
+		a.Wire, a.Interface, a.Description = Wire, Interface, &d
 		if checks {
 			a.Can = append(a.Can, CanCheck)
 		}
@@ -250,6 +270,9 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 		}
 		if _, ok := lang.As[lang.SetWriter](r); ok {
 			a.Can = append(a.Can, CanSets)
+		}
+		if _, ok := lang.As[lang.EffectTaker](r); ok {
+			a.Can = append(a.Can, CanTakesFX)
 		}
 		if _, ok := lang.As[lang.NotePlayer](r); ok {
 			a.Can = append(a.Can, CanPlay)
@@ -392,7 +415,9 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	case ask.Ask == AskExample && examples:
 		a.Text = exampler.Example(ask.Label, ask.Name)
 	default:
-		if known, err := play(r, ask, &a); err != nil {
+		if t, ok := lang.As[lang.EffectTaker](r); ok && ask.Ask == AskTakesFX {
+			a.Taken = t.TakesEffects(ask.Names)
+		} else if known, err := play(r, ask, &a); err != nil {
 			return fail(err.Error())
 		} else if !known && !conduct(r, ask, &a) {
 			return fail("this reader does not answer " + fmt.Sprintf("%q", ask.Ask))

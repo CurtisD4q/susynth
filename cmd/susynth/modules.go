@@ -69,6 +69,9 @@ func modulesCmd(args []string, out, errw io.Writer) int {
 			return 1
 		}
 		fmt.Fprintf(out, "added %s %s (%s) to %s\n", m.Name, m.Version, whatOf(m.Manifest), m.Dir)
+		if s := m.Said(); s != "" {
+			fmt.Fprintln(out, s)
+		}
 		if m.Runs() {
 			fmt.Fprintf(out, "%s holds a program that susynth will run as it is, with your rights on this computer: it is not shut in as a language's reader is. modules remove %s takes it away.\n", m.Name, m.Name)
 		}
@@ -313,6 +316,9 @@ func listModules(dir string, out io.Writer) int {
 			continue
 		}
 		fmt.Fprintf(out, "%-16s %-10s %-9s %-16s %s\n", f.Name, f.Version, f.Kind, whatOf(f.Manifest), f.About)
+		if s := f.Said(); s != "" {
+			fmt.Fprintf(out, "%-16s %s\n", "", s)
+		}
 	}
 	if _, clashes := modules.Languages(dir); len(clashes) > 0 {
 		for _, c := range clashes {

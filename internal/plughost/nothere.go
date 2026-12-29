@@ -75,6 +75,16 @@ func Ask(in lang.Reader, here []string) Buses {
 		return b
 	}
 	b.Takes = append([]string{}, fx.FXNames()...)
+	if t, ok := lang.As[lang.EffectTaker](in); ok {
+		b.Says = func(name string) string {
+			if got := t.TakesEffects([]string{name}); len(got) == 1 && !got[0].Taken {
+				return got[0].Instead
+			}
+			return ""
+		}
+		return b
+	}
+	// a language from before it could be asked: what it says of a set that names one
 	c, ok := in.(lang.Checker)
 	if !ok {
 		return b

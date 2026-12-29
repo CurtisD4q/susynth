@@ -78,9 +78,9 @@ type opened struct {
 	by      bool // it lies too deep, and what plays into it goes by it
 	ended   bool
 	killed  bool
-	changes int                // how often it has been changed
-	now     map[string]float64 // and what those left its options at
-	units   map[int]*unit      // by slot
+	changes int                    // how often it has been changed
+	now     map[string]lang.Option // and what those left its options at
+	units   map[int]*unit          // by slot
 }
 
 // unit is a part's own of an effect.
@@ -262,14 +262,14 @@ func (g *graph) change(id, at int64, options []lang.Option) bool {
 		return false
 	}
 	if e.now == nil {
-		e.now = map[string]float64{}
+		e.now = map[string]lang.Option{}
 	}
 	e.changes++
 	for _, o := range options {
-		if o.Name == "kill" && o.Value != 0 {
+		if x, ok := o.Number(); ok && o.Name == "kill" && x != 0 {
 			e.killed = true
 		}
-		e.now[o.Name] = o.Value
+		e.now[o.Name] = o
 	}
 	for _, u := range e.units {
 		if u.begun {
@@ -306,7 +306,7 @@ func (g *graph) begin(u *unit, at int64, wrong func(int, string)) {
 		if u.fx != nil && u.of.changes > 0 { // what was changed before anything played into it
 			var now, slides []lang.Option // where they are, and then how long the next change of each takes
 			for _, name := range sorted(u.of.now) {
-				o := lang.Option{Name: name, Value: u.of.now[name]}
+				o := u.of.now[name]
 				if strings.HasSuffix(name, lang.Slide) {
 					slides = append(slides, o)
 				} else {
@@ -322,7 +322,7 @@ func (g *graph) begin(u *unit, at int64, wrong func(int, string)) {
 	}
 }
 
-func sorted(m map[string]float64) []string {
+func sorted(m map[string]lang.Option) []string {
 	names := make([]string, 0, len(m))
 	for n := range m {
 		names = append(names, n)

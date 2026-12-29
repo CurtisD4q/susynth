@@ -269,7 +269,7 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 
 // introduced has what was just started say what it is and what it can do.
 func (r *Reader) introduced(m modules.Manifest, reader bool) error {
-	a, err := r.ask(modwire.Question{Ask: modwire.AskDescribe})
+	a, err := r.ask(modwire.Question{Ask: modwire.AskDescribe, Interface: modwire.Interface})
 	switch {
 	case err != nil:
 		return err

@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -26,6 +27,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/ahead"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/kit/lang"
+	"github.com/CurtisD4q/susynth/kit/modwire"
 	"github.com/CurtisD4q/susynth/kit/voicehelp"
 )
 
@@ -164,7 +166,7 @@ func (h *Host) start() (*voicehelp.Line, error) {
 		return nil, err
 	}
 	cmd := exec.Command(path, voicehelp.Arg)
-	cmd.Env = run.BaseEnv()
+	cmd.Env = append(run.BaseEnv(), modwire.InterfaceEnv+"="+strconv.Itoa(modwire.Interface))
 	last := &tail{}
 	cmd.Stderr = last
 	cmd.WaitDelay = 2 * time.Second // should another program hold its output open

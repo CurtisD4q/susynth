@@ -135,15 +135,30 @@ type Event struct {
 	ID   int64 `json:"id,omitempty"`
 	Into int64 `json:"into,omitempty"`
 
-	Tempo float64 `json:"tempo,omitempty"` // a tempo's, in beats a minute
-	Text  string  `json:"text,omitempty"`  // what was said, or went wrong
+	// A tempo's: in beats a minute, and Beats how many of them a bar has from
+	// here on (0: not said, and it goes on as it was).
+	Tempo float64 `json:"tempo,omitempty"`
+	Beats float64 `json:"beats,omitempty"`
+
+	Text string `json:"text,omitempty"` // what was said, or went wrong
 }
 
-// Option is a number the code gives a note by name (cutoff 80).
+// Option is what the code gives a note by name: a number (cutoff 80), or a text
+// (vowel a). Who does not know its Type leaves the option out, and does not read
+// it as a number.
 type Option struct {
 	Name  string  `json:"name"`
 	Value float64 `json:"value"`
+	// Type is "" for a number, which is Value, and OptionText for a text, Text.
+	Type string `json:"type,omitempty"`
+	Text string `json:"text,omitempty"`
 }
+
+// OptionText is the Type of an Option that is a text.
+const OptionText = "text"
+
+// Number is the option's number, and whether it is one.
+func (o Option) Number() (float64, bool) { return o.Value, o.Type == "" }
 
 // The kinds of thing that Came in.
 const (

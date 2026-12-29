@@ -11,6 +11,7 @@
 package modules
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -18,13 +19,19 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/kit/modwire"
 )
 
 // Format is the form of module.json this susynth reads. A module says the
@@ -112,6 +119,21 @@ type Manifest struct {
 	// Files are the module's files, by what each is for: a language's
 	// "reader" reads and edits a set, its "engine" plays one.
 	Files map[string]File `json:"files"`
+	// Needs is the interface (modwire.Interface) it needs susynth to have; 0:
+	// any.
+	Needs int `json:"needs,omitempty"`
+	// Unknown are the other words it has, which this susynth does not know,
+	// but for those that begin with x-: they are the module's own.
+	Unknown []string `json:"-"`
+}
+
+// Said is what to tell the person of a manifest that can be used: which words of
+// it this susynth does not know. "" where there are none.
+func (m Manifest) Said() string {
+	if len(m.Unknown) == 0 {
+		return ""
+	}
+	return ManifestFile + " says " + strings.Join(m.Unknown, ", ") + ", which this susynth does not know: a later one may do more with this module"
 }
 
 // File is one file of a module: its name in the module's folder, and, if
@@ -151,6 +173,10 @@ func (m Manifest) check() error {
 		return errors.New(`it does not say which form it is written in ("susynth": 1)`)
 	case m.Susynth > Format:
 		return fmt.Errorf("it is written for a later susynth (form %d; this one reads form %d)", m.Susynth, Format)
+	case m.Needs < 0:
+		return errors.New("the interface it needs is not a number from 1")
+	case m.Needs > modwire.Interface:
+		return fmt.Errorf("it needs a later susynth (it needs interface %d, and this one has %d)", m.Needs, modwire.Interface)
 	case !GoodName(m.Name):
 		return errors.New("its name is not small letters, digits and -, forty at most (such as glicol)")
 	case !m.IsLanguage() && !m.HasEffects():
@@ -244,9 +270,7 @@ func ReadManifest(dir string) (Module, error) {
 	if err != nil {
 		return m, err
 	}
-	dec := json.NewDecoder(strings.NewReader(string(b)))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&m.Manifest); err != nil {
+	if err := m.Manifest.read(b); err != nil {
 		var syn *json.SyntaxError
 		if errors.As(err, &syn) {
 			at := min(max(int(syn.Offset), 0), len(b))
@@ -255,6 +279,52 @@ func ReadManifest(dir string) (Module, error) {
 		return m, fmt.Errorf("%s is not read: %v", ManifestFile, err)
 	}
 	return m, m.Manifest.check()
+}
+
+// read reads a manifest. A word that is not known is kept (Unknown), so that a later
+// one can say more; but not in files, as programs are run on the word of that.
+func (m *Manifest) read(b []byte) error {
+	if err := json.NewDecoder(bytes.NewReader(b)).Decode(m); err != nil {
+		return err
+	}
+	var all map[string]json.RawMessage
+	if err := json.NewDecoder(bytes.NewReader(b)).Decode(&all); err != nil {
+		return err
+	}
+	known := map[string]bool{}
+	for i, t := 0, reflect.TypeOf(*m); i < t.NumField(); i++ {
+		name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
+		known[name] = name != "-"
+	}
+	for _, name := range slices.Sorted(maps.Keys(all)) {
+		switch is := strings.ToLower(name); {
+		case is == "files":
+			dec := json.NewDecoder(bytes.NewReader(all[name]))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&map[string]File{}); err != nil {
+				return err
+			}
+		case !known[is] && !strings.HasPrefix(is, "x-"):
+			if name = shown(name); len(m.Unknown) < 8 {
+				m.Unknown = append(m.Unknown, name)
+			}
+		}
+	}
+	return nil
+}
+
+// shown is a word of a manifest as it can be shown.
+func shown(s string) string {
+	s = strings.Map(func(c rune) rune {
+		if unicode.IsPrint(c) {
+			return c
+		}
+		return -1
+	}, s)
+	if r := []rune(s); len(r) > 40 {
+		s = string(r[:40]) + "…"
+	}
+	return strconv.Quote(s)
 }
 
 // Needs reports whether the module in dir names a file with this sha256

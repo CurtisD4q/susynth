@@ -21,6 +21,7 @@ import (
 	"math"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -32,6 +33,7 @@ import (
 	"github.com/CurtisD4q/susynth/kit/beside"
 	"github.com/CurtisD4q/susynth/kit/fx"
 	"github.com/CurtisD4q/susynth/kit/fxhelp"
+	"github.com/CurtisD4q/susynth/kit/modwire"
 )
 
 var shareMem = beside.Share // a test has none to give
@@ -94,7 +96,7 @@ func Open(cfg Config) (*Host, error) {
 	named := make(chan []fxhelp.Named, 1)
 	host.run = helper.Config{
 		Name: cfg.Name, Path: cfg.Path, Protocol: fxhelp.Protocol, Version: fxhelp.Version,
-		Env: append(run.BaseEnv(), collectSooner),
+		Env: append(run.BaseEnv(), collectSooner, modwire.InterfaceEnv+"="+strconv.Itoa(modwire.Interface)),
 		OnLine: func(line string) {
 			if text, ok := strings.CutPrefix(line, "say\t"); ok {
 				host.told(text)
