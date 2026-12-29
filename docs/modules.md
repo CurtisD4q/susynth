@@ -459,8 +459,8 @@ With Glicol taken out of the program:
 
 - **A set in another language than Glicol is played** where the module has an engine that answers
   what Glicol's does, or is a language in a helper that gives notes. One whose module has a reader
-  alone is read (`susynth check SET`, `modules check NAME SET`) and not played. The editor does not
-  start without the Glicol module; the commands that play or check a set do.
+  alone is read (`susynth check SET`, `modules check NAME SET`) and not played. The editor
+  starts with whichever language is there; what writes a set (`compose`, `start`) needs the Glicol module.
 - **The engine of a new language.** `module.json` may list an `engine` file, and `add` checks
   and copies it. It is loaded only if it gives its `sha256`, and it is asked what Glicol's
   engine is asked. (The Glicol module has engine files from its version
