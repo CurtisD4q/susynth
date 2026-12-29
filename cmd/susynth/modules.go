@@ -222,6 +222,10 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 	defer r.Close()
 	l := r.Lang()
 	d := l.Describe()
+	version := d.Version
+	if m.Version != "" {
+		version = m.Version // one module, one version: a build that is no release's says so
+	}
 	can := []string{"reads a set"}
 	checker, checks := l.(lang.Checker)
 	if checks {
@@ -230,7 +234,7 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 	if _, ok := l.(lang.PartWriter); ok {
 		can = append(can, "writes notes as code")
 	}
-	fmt.Fprintf(out, "%s %s: a language of %s, files %s, comments %s, a part is a %s\n", d.Name, d.Version, d.Kind, strings.Join(d.Extensions, " "), d.CommentMark, d.PartWord)
+	fmt.Fprintf(out, "%s %s: a language of %s, files %s, comments %s, a part is a %s\n", d.Name, version, d.Kind, strings.Join(d.Extensions, " "), d.CommentMark, d.PartWord)
 	fmt.Fprintf(out, "its reader %s; it knows %d words\n", strings.Join(can, ", "), len(d.Words))
 	if more := r.Can(); len(more) > 0 {
 		fmt.Fprintf(out, "for the editor it also answers: %s\n", strings.Join(more, ", "))

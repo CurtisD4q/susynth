@@ -53,10 +53,10 @@ you have added the Glicol module with the two commands above.
 
 **The effects are a module too.** A comment such as `// keys through reverb` asks for an effect
 of the **Sonic Pi module**, and a set with one is not played until that module is added.
-[Add the modules](#add-the-modules) says how: it is a small download. Songs made [from a
+[Add the modules](#add-the-modules) says how: it is a download of about 63 MB, for Linux only. Songs made [from a
 plan](#from-a-plan), by you or by an AI agent, need it too, since their sounds are made with
-effects. Glicol's nodes and its JavaScript come with the Glicol module. No module brings samples: a
-set plays those in [your samples folder](#9-play-samples).
+effects. Glicol's nodes and its JavaScript come with the Glicol module. It brings no samples: a `.glicol`
+set plays those in [your samples folder](#9-play-samples). The Sonic Pi module has 195, for its own `.rb` sets.
 
 The set below needs the Glicol module and no other. Its line `// lead plays Surge XT` gives the lead to a plug-in if
 you have it ([plug-ins](#plug-ins-and-instruments)); without it, the lead plays Glicol's own
@@ -203,13 +203,13 @@ To **run** a prebuilt binary:
 
 | What | Needed? | Details |
 |---|---|---|
-| Operating system | Yes | Linux (x86-64 or ARM64): where susynth is developed and tested. There are macOS builds (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
+| Operating system | Yes | Linux. It is developed and tested on x86-64. There are builds for Linux on ARM64 and for macOS (Intel and Apple Silicon), which are not tested. On Windows only `render`, `check` and `midi` work; the live editor needs a Unix terminal. |
 | Terminal | Yes | UTF-8 with 256 colours (almost any modern terminal), at least 60 × 12; 120 × 32 or larger is comfortable. |
 | Sound | Recommended | Linux: PulseAudio or PipeWire, or ALSA (`libasound.so.2`, on nearly every desktop). macOS: nothing extra. Without sound it runs silent and can still record. |
-| A language | **Yes, to play anything** | The Glicol module, about 36 MB: [add the modules](#add-the-modules). It has Glicol's engine and its nodes. git fetches it, or you download it. |
-| Disk space | Yes | About 28 MB for the program and its helper, about 36 MB for the Glicol module, and about 40 MB of cache: the module's files compiled for this computer, made the first time they are used. A set with JavaScript in it (`##...#`) adds about 75 MB to that, once. |
+| A language | **Yes, to play anything** | One of the two, or both: [add the modules](#add-the-modules). Glicol, for `.glicol` sets, is about 36 MB, and git fetches it, or you download it. Sonic Pi, for `.rb` sets, is a download of about 63 MB, for Linux only. |
+| Disk space | Yes | About 28 MB for the program and its helper, about 36 MB for the Glicol module, and about 40 MB of cache: the module's files compiled for this computer, made the first time they are used. A set with JavaScript in it (`##...#`) adds about 75 MB to that, once. The Sonic Pi module takes about 90 MB, and about 79 MB of cache. |
 | Rust, a browser, Glicol itself | No | Glicol's engine is in the module, already built. No other music software is needed. |
-| Effects (reverb, echo, the filters…) | To play a set that uses them (`// keys through reverb`) | The Sonic Pi module, which has Sonic Pi the language too, with its synths and samples. Linux only, a download of about 63 MB, and 86 MB installed: [add the modules](#add-the-modules). |
+| Effects (reverb, echo, the filters…) | To play a set that uses them (`// keys through reverb`) | The Sonic Pi module, which has Sonic Pi the language too, with its synths and samples. Linux only, a download of about 63 MB, and 90 MB installed: [add the modules](#add-the-modules). |
 | Your own samples | Optional | `.wav` or `.flac` files in the samples folder. |
 | Plug-ins | Optional | CLAP plug-ins (Linux, macOS) and VST3 plug-ins (Linux). |
 | MIDI devices | Optional | Linux: a controller in for MIDI learn; a raw device (for example `/dev/snd/midiC1D0`) for MIDI out. |
@@ -277,7 +277,7 @@ susynth modules add glicol
 
 **The Sonic Pi module** is a program, for Linux only. It has the language, for sets in files that end in
 `.rb`, with 42 synths and 195 samples of Sonic Pi's, and 40 effects, which sets in any language can use. It
-is a download of about 63 MB, and 86 MB installed. Download the `sonicpi-….tar.gz` of
+is a download of about 63 MB, and 90 MB installed. Download the `sonicpi-….tar.gz` of
 [its latest release](https://github.com/CurtisD4q/susynth-sonicpi-module/releases/latest), and
 where you put it:
 
@@ -286,8 +286,8 @@ tar xzf sonicpi-*.tar.gz
 susynth modules add sonicpi
 ```
 
-Or build it, with Go 1.26 or newer, Node.js and the internet (the build fetches susynth's public
-packages, Ruby and the samples):
+Or build it, with Go 1.26 or newer, Node.js 22 and the internet (the build fetches susynth's
+public packages, Ruby and the samples):
 
 ```
 git clone https://github.com/CurtisD4q/susynth-sonicpi-module
@@ -309,7 +309,7 @@ susynth modules check sonicpi    # its 40 effects, by name
 ```
 
 After `add`, the folders you cloned can be deleted. `susynth modules remove NAME` takes a
-module away. The editor opens with either language, and plays the sets of those that are there.
+module away, and sets in its language do not play until it is added again. The editor opens with either language, and plays the sets of those that are there.
 `susynth check` and `susynth render` both refuse a set whose
 module is missing, and name the module to add.
 
@@ -322,13 +322,13 @@ example out of the source you cloned: `cp susynth/examples/first.glicol set.glic
 ```
 susynth                                  # open the live editor
 susynth set.glicol                       # ... with a set
-susynth modules                          # the modules you have added: Glicol, the effects
+susynth modules                          # the modules you have added: Glicol, Sonic Pi
 susynth render -seconds 30 set.glicol    # render a WAV, no sound device needed
 susynth render -stems set.glicol         # ... and a WAV for each chain, lined up
 susynth midi -seconds 30 set.glicol      # export a Standard MIDI File
 susynth check set.glicol                 # say every mistake in it, with its line
 susynth check songs/                      # ... for every set in a folder, and how many play
-susynth samples                          # your sample banks, and samples a module brings
+susynth samples                          # your sample banks, and the Sonic Pi module's samples, for .rb sets
 susynth guide                            # how to make a song from a shell, start to finish
 susynth balance -w set.glicol            # each chain to the level of its job (kick, bass, pad...)
 susynth chords -plays "sfz piano" "Am F C G"   # chains that play chords, ready to paste

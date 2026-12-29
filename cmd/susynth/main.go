@@ -336,19 +336,20 @@ func main() {
 			for _, b := range banks {
 				fmt.Fprintf(stdout, "  %-16s %d file(s), %.1fs\n", b.Name, len(b.Samples), b.Seconds())
 			}
-			own := ownSamples()
+			own, sets := ownSamples(), modules.SampleSets(modulesDir())
+			for _, s := range sets {
+				fmt.Fprintf(stdout, "samples of the %s module, for its own %s sets (%d):\n", s.Module, strings.Join(s.Extensions, " "), len(s.Names))
+				inColumns(stdout, s.Names)
+			}
+			if len(own) == 0 && len(sets) > 0 {
+				return
+			}
 			if len(own) == 0 {
 				fmt.Fprintln(stdout, noOwnSamples)
 			} else {
 				fmt.Fprintf(stdout, "samples the modules bring, played with no folder (%d): sp \\NAME\n", len(own))
 			}
-			for i := 0; i < len(own); i += 6 {
-				fmt.Fprint(stdout, " ")
-				for _, n := range own[i:min(i+6, len(own))] {
-					fmt.Fprintf(stdout, " %-12s", n)
-				}
-				fmt.Fprintln(stdout)
-			}
+			inColumns(stdout, own)
 			return
 		case "devices":
 			fmt.Fprintln(stdout, "audio outputs:", audio.Available())

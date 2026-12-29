@@ -103,7 +103,7 @@ A SET
   {//} lead vel 100 60 80                   each note's level; lead len 2 its length, in steps
 `) + guideSet() + inWords(`
 FINDING NAMES
-  susynth samples                  `) + guideSample() + inWords(`, and samples a module brings
+  susynth samples                  `) + guideSample() + inWords(`, and the Sonic Pi module's, for .rb sets
   susynth instruments              sampled instruments to install (piano, rhodes, bass...)
   susynth plugins                  the CLAP and VST3 plug-ins found
   susynth plugins "Nekobi"         one plug-in's controls, their ranges, and its presets
