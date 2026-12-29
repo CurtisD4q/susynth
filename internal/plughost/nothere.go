@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/near"
 	"github.com/CurtisD4q/susynth/internal/plugin"
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -19,23 +20,23 @@ var errNotHere = errors.New("it is not installed (susynth plugins lists the ones
 // that has it is of the other kind. "" is a name that fits one. fx is a
 // line that puts a sound through an effect, and effects are the names of
 // the effects that are no plug-ins (the modules'): a name near one of them,
-// or near a plug-in's, is offered. takes are those that the set's language
-// takes by name (Takes), nil where it does not say. What it says has places for the words of the
-// set's language, which internal/words fills.
-func Unfit(found []plugin.Info, name string, fx bool, effects, takes []string) string {
+// or near a plug-in's, is offered. bus is what the set's language says of
+// effects (Ask). What it says has places for the words of the set's language,
+// which internal/words fills.
+func Unfit(found []plugin.Info, name string, fx bool, effects []string, bus Buses) string {
 	kind := plugin.Instrument
 	if fx {
 		kind = plugin.Effect
 	}
 	info, err := resolveKind(found, BaseName(name), kind)
 	if err != nil && fx {
-		if how := BusHas(name, effects, takes); how != "" {
+		if how := BusHas(name, effects, bus); how != "" {
 			return how
 		}
 	}
 	switch {
 	case errors.Is(err, errNotHere):
-		return notHere(found, name, fx, effects, takes)
+		return notHere(found, name, fx, effects, bus.Takes)
 	case err != nil:
 		return err.Error()
 	case fx && info.Kind != plugin.Effect:
@@ -50,14 +51,49 @@ func Unfit(found []plugin.Info, name string, fx bool, effects, takes []string) s
 // does not take.
 const noEffect = "no effect or plug-in here has that name"
 
-// Takes are the effects that a set in the language in may name, nil where
-// the language does not say.
-func Takes(in lang.Reader) []string {
+// Buses is what a language says of the effects of a bus.
+type Buses struct {
+	// Takes are those it takes by name, nil where it does not say, and
+	// empty where no module that is here has any.
+	Takes []string
+	// Says is what it has to say of one it does not take, "" for nothing
+	// but that there is none of that name. nil is nothing of any.
+	Says func(name string) string
+}
+
+// Ask asks the language in what it says of the effects of a bus.
+func Ask(in lang.Reader) Buses {
 	fx, ok := lang.As[lang.FXNamer](in)
 	if !ok {
-		return nil
+		return Buses{}
 	}
-	return append([]string{}, fx.FXNames()...)
+	b := Buses{Takes: append([]string{}, fx.FXNames()...)}
+	c, ok := in.(lang.Checker)
+	if !ok {
+		return b
+	}
+	said := func(name string) string {
+		for _, m := range c.Mistakes(in.Describe().CommentMark + " bus asked " + name + "\n") {
+			if m.Line == 1 {
+				if at, text, ok := strings.Cut(m.Text, ": "); ok && strings.Contains(at, "asked") {
+					return text // without the bus's name
+				}
+				return m.Text
+			}
+		}
+		return ""
+	}
+	b.Says = func(name string) string {
+		// what it says of a word that is nobody's is no help with this one
+		const nobodys = "zqxjk"
+		text := said(name)
+		none, _, _ := strings.Cut(said(nobodys), nobodys)
+		if none != "" && strings.HasPrefix(text, none+name) {
+			return ""
+		}
+		return text
+	}
+	return b
 }
 
 // Offered are the effects to offer for a name that is a slip for one: not
@@ -73,12 +109,22 @@ func Offered(effects, takes []string) []string {
 // BusHas says how a bus has the effect called name, where that is one of a
 // module's and no plug-in: a chain goes through one without coming here, so
 // it was a bus that asked. "" where it is neither.
-// One the language does not take is refused there too: there is no such effect.
-func BusHas(name string, effects, takes []string) string {
+// Of one the language does not take it says what the language does, or that
+// there is no such effect; and where the module that brings it is not here,
+// which that is.
+func BusHas(name string, effects []string, bus Buses) string {
 	first, options, _ := strings.Cut(key(name), " ")
 	for _, e := range effects {
 		if key(e) == first {
-			if takes != nil && !slices.Contains(takes, e) {
+			if bus.Takes != nil && !slices.Contains(bus.Takes, e) {
+				if bus.Says != nil {
+					if own := bus.Says(e); own != "" {
+						return own
+					}
+				}
+				if k, ok := modules.BringsEffect(e); ok && len(bus.Takes) == 0 {
+					return "it is an effect the " + k.Name + " module brings, and that module's effects are not here (susynth modules add; " + k.Source + ")"
+				}
 				return noEffect
 			}
 			return strings.TrimSpace("it is no plug-in, and a bus has it without the word through: {//} bus NAME " + e + " " + options)

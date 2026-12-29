@@ -112,11 +112,11 @@ func TestAPlugInThatCannotBeLookedForIsNotSaidToBeMissing(t *testing.T) {
 // Glicol takes there is said to: it refuses ixi_techno and nbpf on a bus too.
 func TestABusIsOfferedOnlyWhatItTakes(t *testing.T) {
 	c := lfoChecker{s: &found{}, opened: true}
-	got := c.names("// bus a through reverb\n// bus b through ixi_techno\n// bus c through nbpf\nlead: saw 110\n")
-	if len(got) != 3 || !strings.Contains(got[0].Text, "// bus NAME reverb") {
+	got := c.names("// bus a through reverb\n// bus b through ixi_techno\n// bus c through nbpf\n// bus d through lpf\nlead: saw 110\n")
+	if len(got) != 4 || !strings.HasPrefix(got[3].Text, "bus d: lpf: lpf is Glicol's own node") || !strings.Contains(got[3].Text, ">> lpf ") || !strings.Contains(got[0].Text, "// bus NAME reverb") {
 		t.Fatalf("%+v", got)
 	}
-	for _, m := range got[1:] {
+	for _, m := range got[1:3] {
 		if !strings.HasSuffix(m.Text, ": no effect or plug-in here has that name; the sound goes by without it") {
 			t.Errorf("%q", m.Text)
 		}
