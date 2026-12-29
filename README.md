@@ -254,7 +254,9 @@ them, and says which. The starter set the editor opens with, the five template s
 made [from a plan](#from-a-plan) (`susynth compose` and `part`) needs both to sound as the plan
 says: words such as `drive`, `high cut` and `reverb` are effects. With the Glicol module alone it
 is made all the same, with that line in it, and says what it goes without. Add the Sonic Pi
-module, and the same set has its effects.
+module, and the same set has its effects. Its levels were set without them, though, so make it
+again then: `susynth compose -over song.plan` (the set that was there is kept beside it).
+`susynth balance -w` puts right only the parts whose names say their job, such as `kick`.
 
 **The Glicol module** is a folder of files. Nothing in it needs building:
 

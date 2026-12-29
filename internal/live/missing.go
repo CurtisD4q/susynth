@@ -72,14 +72,22 @@ func lacks(l lang.Reader, code string) (out []lack, broken []string) {
 // which a set says that it is to be played without the effects that are not
 // here. A set made from a plan has it where one of its effects was not here
 // (compose): the plan is made, and heard. Any other set is not played then.
-const OptionalEffects = "effects: optional"
+const (
+	OptionalEffects = optionalVerb + " " + optionalWord
+	optionalVerb    = "effects:"
+	optionalWord    = "optional"
+)
 
 func optional(l lang.Reader, code string) bool {
 	mark := l.Describe().CommentMark
 	for line := range strings.Lines(code) {
 		if t, ok := strings.CutPrefix(strings.TrimSpace(line), mark); ok && mark != "" {
-			if rest, ok := strings.CutPrefix(strings.TrimSpace(t), OptionalEffects); ok && (rest == "" || rest[0] == ' ') {
-				return true
+			// the space after the colon may be left out
+			verb, rest, _ := strings.Cut(strings.TrimSpace(t), ":")
+			if verb+":" == optionalVerb {
+				if w := strings.Fields(rest); len(w) > 0 && w[0] == optionalWord {
+					return true
+				}
 			}
 		}
 	}
