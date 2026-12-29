@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/synth"
@@ -55,6 +56,45 @@ func Unscripted(l runner.Runner, code string) string {
 		return code
 	}
 	return script.ReplaceAllString(code, "")
+}
+
+// ownWord is a word by which a script means to write nothing, or says so itself.
+var ownWord = regexp.MustCompile(`\b(return|warn)\b`)
+
+// WroteNothing are the scripts of code that wrote nothing and said nothing, where their text
+// has no return and no warn: each is a hint, at the line it begins on, for a script that forgets
+// its return is silent. One that asked for a sample from the web did something.
+func WroteNothing(l runner.Runner, code string) (hints []lang.Mistake) {
+	if l == nil {
+		return nil
+	}
+	_, said, back, wants := l.Expand(code, sampleNames())
+	moved, _ := back.(lang.Moved)
+	for _, p := range moved.Pieces {
+		line := p.In0.Line
+		text := strings.Trim(between(moved.Lines, p.In0, p.In1), "# \t\r\n")
+		if p.Out0 != p.Out1 || text == "" || ownWord.MatchString(text) ||
+			slices.ContainsFunc(said, func(s runner.Said) bool { return s.Line == line }) ||
+			slices.ContainsFunc(wants, func(w runner.Want) bool { return w.Line == line }) {
+			continue
+		}
+		hints = append(hints, lang.Mistake{Line: line, Text: "this script wrote nothing: is a `return` missing?"})
+	}
+	return hints
+}
+
+// between is what is written from one place up to another.
+func between(lines []string, from, to lang.Pos) string {
+	if from.Line < 1 || to.Line > len(lines) || from.Line > to.Line {
+		return ""
+	}
+	part := slices.Clone(lines[from.Line-1 : to.Line])
+	last := len(part) - 1
+	end := []rune(part[last])
+	part[last] = string(end[:min(to.Col, len(end))])
+	begin := []rune(part[0])
+	part[0] = string(begin[min(from.Col, len(begin)):])
+	return strings.Join(part, "\n")
 }
 
 // Written is code as its JavaScript writes it, where that writes parts or

@@ -217,17 +217,18 @@ func TestANewSampleTakesTheRoomOfOldOnes(t *testing.T) {
 	d := &drawer{level: map[string]float32{"a": 0.1, "b": 0.2, "c": 0.3, "d": 0.4, "e": 0.5}, long: 61 << 20 / 4, far: "abcd"}
 	h, l := ownHost(t, d)
 	k := open(t, h).(ahead.Keeper)
+	const most = time.Minute // each sample is 61 MB: on a busy computer all of them can take longer than long
 	all, old := []string{"a", "b", "c", "d", "e"}, []string{"a", "b", "c", "d"}
 	for n := range 5 {
 		k.Own(all)
-		k.Ready(old, long)
+		k.Ready(old, most)
 		h.own.mu.Lock()
 		for _, x := range h.own.have { // half a minute and more goes by
 			x.used = x.used.Add(-played - time.Second)
 		}
 		h.own.mu.Unlock()
 		k.Own(all)
-		k.Ready([]string{"e"}, long)
+		k.Ready([]string{"e"}, most)
 		h.own.mu.Lock()
 		x := h.own.have["e"]
 		there := x != nil && x.size > 0
@@ -240,10 +241,27 @@ func TestANewSampleTakesTheRoomOfOldOnes(t *testing.T) {
 	}
 	// where all of them play there is none, and that is said once in a run
 	k.Own(all)
-	k.Ready(all, long)
-	k.Ready(all, long)
+	k.Ready(all, most)
+	k.Ready(all, most)
 	if text := l.String(); strings.Count(text, "take all the room there is for them, 256 MB") != 1 {
 		t.Errorf("it says %q", text)
+	}
+}
+
+// Who waits for a sample that cannot be had is told so before the wait is over, however long the telling takes.
+func TestWhatIsSaidOfASampleIsSaidBeforeTheWaitIsOver(t *testing.T) {
+	l := &logs{}
+	h := New(Config{Name: "the test module's voices", Program: func() (string, error) { return helper, nil }, Hangs: 300 * time.Millisecond,
+		Samples: &drawer{level: map[string]float32{"bad": -1}}, Log: func(text string) {
+			time.Sleep(100 * time.Millisecond)
+			l.log(text)
+		}})
+	t.Cleanup(h.Close)
+	k := open(t, h).(ahead.Keeper)
+	k.Own([]string{"bad"})
+	k.Ready([]string{"bad"}, long)
+	if text := l.String(); !strings.Contains(text, "the sample bad cannot be read") {
+		t.Errorf("once it is waited for it says %q", text)
 	}
 }
 

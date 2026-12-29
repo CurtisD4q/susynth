@@ -240,7 +240,7 @@ type worded struct{ *rounds.Player }
 
 func (w worded) Describe() lang.Description {
 	d := w.Player.Describe()
-	d.NotesWord = "play"
+	d.NotesWord, d.PartWord, d.Title = "play", "loop", "Loops"
 	return d
 }
 
@@ -264,6 +264,9 @@ func TestWhenAChangeIsHeardIsSaidAsItIs(t *testing.T) {
 				t.Errorf("%s: %s speaks of the bar: %v", in, s.what, s.got)
 			}
 		}
+		if got := strings.Contains(page, "it is heard on the next bar"); got != bar {
+			t.Errorf("%s: a nudge is on the bar, by the help page: %v", in, got)
+		}
 		if got := strings.Contains(page, "Alt+e "); got != alone {
 			t.Errorf("%s: the help page has Alt+e: %v", in, got)
 		}
@@ -274,6 +277,12 @@ func TestWhenAChangeIsHeardIsSaidAsItIs(t *testing.T) {
 	says("a language of notes", false, false)
 	if s := a.settingHint(setChangeOn); s != "when a change is heard is "+a.lang.Describe().Titled()+"'s own to say: for its sets this makes no difference" {
 		t.Error(s)
+	}
+	if s := a.heardWhen(); s != "from each loop's next round" {
+		t.Errorf("a change is heard %q", s)
+	}
+	if a.cannot("vary a part"); a.status != "Loops has no way to vary a part" {
+		t.Error(a.status)
 	}
 	a.lang, a.langRun, a.cfg.ChangeOn = nil, nil, "now"
 	if s := a.screen(pagePlay).TopInfo(); strings.Contains(s, "bar") {

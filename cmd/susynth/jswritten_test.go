@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -67,4 +68,51 @@ func TestTheToolsSeeWhatJavaScriptWrites(t *testing.T) {
 		t.Errorf("hear says of a song written out:\n%s", said)
 	}
 	has(string(b), "return t\n#\n", "// bass level ", "return [\"bass\", \"keys\"].map")
+}
+
+// A script that writes nothing and says nothing may have forgotten its return: check hints at it, where
+// it begins, and the set plays. One that means to write nothing, or tells of it, is let be.
+func TestCheckHintsAtAScriptThatWroteNothing(t *testing.T) {
+	const hint = "this script wrote nothing: is a `return` missing?"
+	const plays = "\na: sin 440 >> mul 0.1\n"
+	for what, c := range map[string]struct {
+		js   string
+		line int // of the hint; 0: there is none
+	}{
+		"it forgets its return":      {"b: seq 60 >> bd 0.1 // é\n##\nvar x = [1, 2].map(i => i * 2);\nx.join(\"\\n\");\n#", 3},
+		"the second of two":          {"##return \"// one\"#\n##var x = 1; x + 1;#", 3},
+		"it returns nothing":         {"##var x = 1; return \"\";#", 0},
+		"it warns":                   {"##if (false) warn(\"no\"); 1;#", 0},
+		"it logs":                    {"##log(\"here\");#", 0},
+		"it sets the tempo":          {"##setBPM(90);#", 0},
+		"it is empty":                {"## #", 0},
+		"it writes":                  {"##\"// two\"#", 0},
+		"there is none":              {"", 0},
+		"it fails, and that is said": {"##nothing.like(1);#", 0},
+	} {
+		in := filepath.Join(t.TempDir(), "s.glicol")
+		if err := os.WriteFile(in, []byte("// bpm 120\n"+c.js+plays), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for _, json := range []bool{true, false} {
+			r, w, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			args, out, errs := []string{in}, os.Stdout, os.Stderr
+			want := fmt.Sprintf("%s:%d: note: %s", in, c.line, hint)
+			if json {
+				args, want = []string{"-json", in}, fmt.Sprintf(`"line": %d,`, c.line)
+			}
+			os.Stdout, os.Stderr = w, w
+			code := check(args)
+			os.Stdout, os.Stderr = out, errs
+			w.Close()
+			b, _ := io.ReadAll(r)
+			said := string(b)
+			if n := strings.Count(said, hint); code != 0 || (c.line > 0) != (n == 1) || c.line > 0 && !strings.Contains(said, want) {
+				t.Errorf("%s: it ended with %d, and says:\n%s", what, code, said)
+			}
+		}
+	}
 }

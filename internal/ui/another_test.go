@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -294,6 +295,14 @@ func TestASetOfALanguageInAHelperIsPlayed(t *testing.T) {
 		open("canon.rounds")
 		a.eval(true)
 		goes("the set in the helper", func() bool { return a.seq.Language() == "rounds" && a.seq.Running() && heard(a) == "lead kick" })
+		if last := a.log[len(a.log)-1].Text; strings.Contains(last, "running lines") && strings.Contains(last, "next bar") {
+			t.Errorf("turn %d: it begins at once, and is said to begin otherwise: %q", turn, last)
+		}
+		if a.eval(true); turn == 0 {
+			goes("the same set again", func() bool {
+				return slices.ContainsFunc(a.log, func(l logLine) bool { return strings.HasSuffix(l.Text, " as rounds takes it") })
+			})
+		}
 		if a.eng.BPM() != 96 || a.statusErr {
 			t.Fatalf("turn %d: at %g: %s", turn, a.eng.BPM(), a.status)
 		}
