@@ -15,6 +15,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/songpack"
@@ -269,7 +270,11 @@ func (a *App) packSong(typed string) {
 	// what it plays is asked of it as its JavaScript writes it, which may
 	// name samples and plug-ins that the text does not
 	written, lost := a.written(text)
-	set := a.songOf(written)
+	asked := written
+	if lost != "" && written == text { // as it stands: no script has been run
+		asked = live.Unscripted(a.tongue().run, text)
+	}
+	set := a.songOf(asked)
 	out := a.outsideOf(set)
 	out.needs.Presets = a.presetFiles(set)
 	setFile := a.setFile
