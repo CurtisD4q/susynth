@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"github.com/CurtisD4q/susynth/internal/ahead"
-	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/presets"
 	"github.com/CurtisD4q/susynth/kit/example/rounds"
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -273,9 +272,6 @@ func TestWhenAChangeIsHeardIsSaidAsItIs(t *testing.T) {
 	a.lang, a.langName = worded{rounds.New()}, "rounds"
 	a.langRun = ahead.Runner(a.lang, nil, ahead.Options{})
 	says("a language of notes", false, false)
-	if s := a.runningSays(live.Note{First: 1, Last: 4, When: live.OnBar}); s != "running lines 1–4, as each round takes it up" {
-		t.Errorf("a change is said to be heard: %s", s)
-	}
 	if s := a.settingHint(setChangeOn); s != "when a change is heard is "+a.lang.Describe().Titled()+"'s own to say: for its sets this makes no difference" {
 		t.Error(s)
 	}

@@ -120,25 +120,8 @@ func (a *App) nudge(dir int, big bool) {
 	a.say(msg, false)
 }
 
-// runningSays is what is said of a set that was run: which lines, and when they are heard
-// where that is not at once.
-func (a *App) runningSays(n live.Note) string {
-	msg := fmt.Sprintf("running lines %d–%d", n.First, n.Last)
-	switch {
-	case n.When == "":
-	case a.changesItself():
-		msg += ", " + a.heardWhen()
-	default:
-		msg += " on the next " + n.When
-	}
-	return msg
-}
-
 // heardWhen says when a change will be heard.
 func (a *App) heardWhen() string {
-	if a.changesItself() {
-		return a.w("as each {part} takes it up")
-	}
 	if a.seq.ChangeOn() == "now" {
 		return "at once"
 	}
