@@ -263,12 +263,14 @@ func (o *own) bringIn(l *voicehelp.Line, name string, x *one, room func(size int
 		x.stamp, x.why = stamp, ""
 		x.lasts = float64(len(sound.Left)) / float64(max(1, sound.Rate))
 	}
+	if said != "" { // before those who wait for the sample go on: what they then look for is there
+		o.mu.Unlock()
+		o.log(said)
+		o.mu.Lock()
+	}
 	close(x.busy)
 	x.busy = nil
 	o.mu.Unlock()
-	if said != "" {
-		o.log(said)
-	}
 }
 
 // hand gives the helper a sample, and waits until it has it. One that does not take it in time
