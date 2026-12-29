@@ -449,6 +449,13 @@ func (a *App) loadInitial(o Options, first bool) {
 		a.loadSetAs(later, begun)
 	case fresh:
 		a.newSet()
+	case a.lang == nil && chosen.Else() != nil:
+		// the set asked for was not opened, and there is no main language: what
+		// is typed is in the one there is. What was said stays to be read
+		l := a.lastLanguage()
+		if !a.whenLoaded(l, func(bool) { _ = a.speakIn(l) }) {
+			_ = a.speakIn(l)
+		}
 	}
 }
 

@@ -306,7 +306,7 @@ susynth modules check sonicpi    # its 40 effects, by name
 ```
 
 After `add`, the folders you cloned can be deleted. `susynth modules remove NAME` takes a
-module away; take `glicol` away and susynth plays nothing until it is added again.
+module away. The editor opens with either language, and plays the sets of those that are there.
 `susynth check` and `susynth render` both refuse a set whose
 module is missing, and name the module to add.
 
