@@ -29,6 +29,12 @@ type Keyed interface {
 	SetKey(key []float32)
 }
 
+// Releaser is a Unit that is told when it is done with: it is asked nothing after that,
+// and what it holds can be used for another.
+type Releaser interface {
+	Release()
+}
+
 // Source makes effects.
 type Source interface {
 	// New is the effect called name at sample rate sr with options o, or
