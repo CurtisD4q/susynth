@@ -146,7 +146,7 @@ func TestARecordingHasTheSameBytes(t *testing.T) {
 func TestAStoreThatIsFull(t *testing.T) {
 	aSmallStore(t, 1)
 	var disk sync.Mutex
-	onASlowDisk(t, func() { disk.Lock(); disk.Unlock() }) //nolint:staticcheck // it waits for the disk
+	onASlowDisk(t, func() { disk.Lock(); defer disk.Unlock() }) // it waits for the disk
 	path := filepath.Join(t.TempDir(), "take.wav")
 	w, err := NewWavWriter(path, SampleRate)
 	if err != nil {
