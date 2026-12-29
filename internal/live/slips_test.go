@@ -126,23 +126,25 @@ func TestARenderThatFailsAtItsVeryEnd(t *testing.T) {
 	if _, err := modtest.Glicol.Source(); err != nil {
 		t.Skip(err)
 	}
-	open := func() (lang.NotePlayer, io.Closer, error) { return shortOf{rounds.New(), 0.999}, nil, nil }
+	open := func() (lang.NotePlayer, io.Closer, error) { return &shortOf{Player: rounds.New(), at: 0.995}, nil, nil }
 	_, err := RenderIn(ahead.Runner(rounds.New(), open, ahead.Options{}), engine.New(), testCache, roundsSong, 1-float64(engine.Latency())/engine.SampleRate, func([]float32) error { return nil })
 	if err == nil || !strings.Contains(err.Error(), "it is gone, ") {
 		t.Errorf("it ends with %v", err)
 	}
 }
 
-// shortOf is rounds, which gives what plays up to a time and fails after it.
+// shortOf is rounds, which gives what plays up to a time, and fails when it is asked for more.
 type shortOf struct {
 	*rounds.Player
-	at float64
+	at   float64
+	gave bool
 }
 
-func (s shortOf) Until(to float64, most int) (lang.Given, error) {
-	g, err := s.Player.Until(min(to, s.at), most)
-	if to > s.at && len(g.Events) == 0 {
-		return g, errors.New("it is gone")
+func (s *shortOf) Until(to float64, most int) (lang.Given, error) {
+	if to > s.at && s.gave {
+		return lang.Given{}, errors.New("it is gone")
 	}
+	g, err := s.Player.Until(min(to, s.at), most)
+	s.gave = g.UpTo >= s.at
 	return g, err
 }
