@@ -41,7 +41,7 @@ var (
 		Folder: "susynth-sonicpi-module", Has: "effects", Env: "SUSYNTH_TEST_FX_SOURCE",
 	}
 	Glicol = Module{
-		Repo: "https://github.com/CurtisD4q/susynth-glicol-module", Commit: "6cdc4753160cd79f24f0799ae46058ab3b455db9",
+		Repo: "https://github.com/CurtisD4q/susynth-glicol-module", Commit: "d52adb554d2df3b81f7ba70446b5023465581747",
 		Folder: "susynth-glicol-module", Has: "glicol", Env: "SUSYNTH_TEST_GLICOL_SOURCE",
 	}
 )
