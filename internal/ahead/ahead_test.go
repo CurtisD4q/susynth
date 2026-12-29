@@ -135,8 +135,8 @@ func (s *stub) Came(lang.Came) error                           { return nil }
 func (s *stub) Stop(float64, string) error                     { return nil }
 
 // A language that does not answer does not hold the sound up: every block
-// is made in its time. It is started again and given its set from the
-// moment that has come, and plays on from there.
+// is made in its time. It is started again and given its set, which
+// begins when its first notes are there.
 func TestALanguageThatHangsDoesNotHoldTheSoundUp(t *testing.T) {
 	hang := make(chan struct{})
 	defer close(hang)
@@ -197,8 +197,8 @@ func TestALanguageThatHangsDoesNotHoldTheSoundUp(t *testing.T) {
 	if notes < 5 {
 		t.Errorf("%d notes after it was started again (the first in block %d)", notes, first)
 	}
-	if second == nil || len(second.runs) != 1 || second.runs[0].Code != "anything" || second.runs[0].At < 0.1 || second.runs[0].At > 0.6 {
-		t.Errorf("started again, it was given %+v: want its set, from the moment that had come", second)
+	if second == nil || len(second.runs) != 1 || second.runs[0].Code != "anything" || second.runs[0].At != 0 {
+		t.Errorf("started again, it was given %+v: want its set, from its start, as nothing of it had been heard", second)
 	}
 }
 
