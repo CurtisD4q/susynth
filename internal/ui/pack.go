@@ -15,7 +15,6 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/songpack"
@@ -165,7 +164,7 @@ func (a *App) toShare(st *songstate.State, text, setFile string) (s shared) {
 	// the set as its JavaScript writes it, which may put chains' names together
 	written := text
 	if run := a.tongue().run; run != nil {
-		written, s.lost = live.Scripted(run, text)
+		written, s.lost = a.scripted(a.tongue(), text, packPatience)
 	}
 	set := a.songOf(written)
 	// a name that the set's own text has is no secret of its past

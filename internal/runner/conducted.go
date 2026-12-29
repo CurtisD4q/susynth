@@ -236,6 +236,21 @@ func HasPrograms(r Runner, code string) bool {
 	return !ok || c.c.Conductor.Expands(code)
 }
 
+// ProgramsReady reports whether what runs a set's own programs is there to be used at once. The first time, it may have to
+// be compiled. One that does not say is taken to be.
+func ProgramsReady(r Runner) bool {
+	c, ok := inner(r).(conducted)
+	if !ok || c.c.Expander == nil {
+		return true
+	}
+	x, err := c.c.Expander()
+	if err != nil {
+		return true
+	}
+	y, ok := x.(interface{ Ready() bool })
+	return !ok || y.Ready()
+}
+
 // inner is a Runner without the engine it was given (WithEngine).
 func inner(r Runner) Runner {
 	for {
