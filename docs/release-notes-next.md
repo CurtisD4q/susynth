@@ -12,12 +12,13 @@ Sonic Pi set: with tracks, a mix, effects, recording and export, as a Glicol set
 
 1. **Update susynth first**, in the way you installed it. Your sets, mixes, settings and modules stay as they are, and
    2.1.0 plays with the modules you have.
-2. **Then the modules**, if you want what is new in them:
-   - Sonic Pi 0.2.0, for `.rb` sets: `susynth modules add -replace sonicpi`. It is a download of 63 MB, and takes about 90 MB
-     once added and 79 MB more compiled for your computer.
-   - [Glicol 0.6.0](https://github.com/CurtisD4q/susynth-glicol-module/releases/tag/v0.6.0): `susynth modules add -replace glicol`.
+2. **Then the modules**, if you want what is new in them. susynth does not download them itself: get each file from its release,
+   and type the lines in the folder where you put it.
+   - [Sonic Pi 0.2.0](https://github.com/CurtisD4q/susynth-sonicpi-module/releases/tag/v0.2.0), for `.rb` sets, on Linux only: `tar xzf sonicpi-0.2.0.tar.gz`, then
+     `susynth modules add -replace sonicpi`. It is a download of 63 MB, and takes about 90 MB once added and 79 MB more compiled for your computer.
+   - [Glicol 0.6.0](https://github.com/CurtisD4q/susynth-glicol-module/releases/tag/v0.6.0): `tar xzf glicol-0.6.0.tar.gz`, then `susynth modules add -replace glicol`.
      **It has no samples any more** (`\808bd` and the rest), as nobody states a licence for them. A set that names one
-     plays on, silent there. If your sets use them, read its notes first, or stay with 0.5.0, which works with 2.1.0 too.
+     plays on, silent there, and `susynth check` counts it as a mistake. If your sets use them, read its notes first, or stay with 0.5.0, which works with 2.1.0 too.
 
 Both modules' notes say which sounds have changed: 27 of the Sonic Pi module's 40 effects sound different from before, as they are now made as Sonic Pi makes them.
 
@@ -25,8 +26,10 @@ Both modules' notes say which sounds have changed: 27 of the Sonic Pi module's 4
 one played samples that are gone. One that you changed stays as it is. So does one that you mixed or gave a plug-in, and the new one is put
 beside it, as `template-house-2.glicol`, say.
 
-**To go back to 2.0.3**, put the modules back first, while 2.1.0 is still there: Sonic Pi 0.1.1, and Glicol 0.5.0.
-2.0.3 does not read a newer Sonic Pi module, and says `json: unknown field "voices"`.
+**To go back to 2.0.3**, put the older modules back first, while 2.1.0 is still there: download [Sonic Pi 0.1.1](https://github.com/CurtisD4q/susynth-sonicpi-module/releases/tag/v0.1.1) and
+[Glicol 0.5.0](https://github.com/CurtisD4q/susynth-glicol-module/releases/tag/v0.5.0), unpack each, and type `susynth modules add -replace sonicpi` and
+`susynth modules add -replace glicol`. 2.0.3 cannot use Sonic Pi 0.2.0 (it says `json: unknown field "voices"`), and sets with effects do not play there with it. Glicol 0.6.0
+plays in 2.0.3, but not the sets that name its old samples.
 
 ## Sonic Pi sets
 
@@ -66,8 +69,7 @@ What else differs from Sonic Pi is on [the language's page](https://github.com/C
 - **A terminal that is closed** ends held MIDI notes and keeps a recording whole.
 - **An effects helper that hangs** is started again.
 
-Your `.glicol` sets sound as they did in 2.0.3, with the modules that you had. Samples in one channel, of 32 to 64 MB once they are read, play at the same level as others in
-a `.rb` set.
+Your `.glicol` sets sound as they did in 2.0.3, with the modules that you had.
 
 ## If you write a module
 
