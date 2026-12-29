@@ -23,7 +23,8 @@ func TestModulesAreAddedListedAndRemovedAtTheTerminal(t *testing.T) {
 		code := modulesCmd(args, &out, &errw)
 		return code, out.String(), errw.String()
 	}
-	if code, out, _ := run(); code != 0 || !strings.Contains(out, "no modules in "+dir) || !strings.Contains(out, "sonicpi  40 effects") || !strings.Contains(out, "susynth-glicol-module") {
+	if code, out, _ := run(); code != 0 || !strings.Contains(out, "no modules in "+dir) || !strings.Contains(out, "susynth-glicol-module") ||
+		!strings.Contains(out, "sonicpi  Sonic Pi: the language of .rb sets, its synths and samples, 40 effects\n           a download of about 63 MB, 90 MB when it is added; Linux only") {
 		t.Errorf("none: %d %q", code, out)
 	}
 	if code, out, _ := run("folder"); code != 0 || out != dir+"\n" {

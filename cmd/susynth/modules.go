@@ -304,7 +304,7 @@ func listModules(dir string, out io.Writer) int {
 		fmt.Fprintf(out, "no modules in %s\nmodules add FOLDER adds one: a folder with a module.json and the files it names\n", dir)
 		fmt.Fprintln(out, "susynth itself has no language, no effects and no samples: they come from modules. The ones made beside it:")
 		for _, k := range modules.KnownModules() {
-			fmt.Fprintf(out, "  %-8s %s\n           %s\n", k.Name, k.Brings(), k.Source)
+			fmt.Fprintf(out, "\n  %-8s %s: %s\n           %s\n           %s\n", k.Name, k.Title, k.Brings(), k.Size(), k.Source)
 		}
 		return 0
 	}
@@ -323,6 +323,11 @@ func listModules(dir string, out io.Writer) int {
 	if _, clashes := modules.Languages(dir); len(clashes) > 0 {
 		for _, c := range clashes {
 			fmt.Fprintln(out, c)
+		}
+	}
+	for _, k := range modules.KnownModules() {
+		if !slices.ContainsFunc(found, func(f modules.Found) bool { return f.Name == k.Name }) {
+			fmt.Fprintf(out, "\nnot added: %s, for %s. %s\n", k.Name, k.Brings(), k.Line("add"))
 		}
 	}
 	if bad > 0 {

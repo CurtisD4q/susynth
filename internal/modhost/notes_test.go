@@ -16,6 +16,7 @@ import (
 type says struct{ next *string }
 
 func (s says) answer([]byte, time.Duration) ([]byte, error) { return []byte(*s.next), nil }
+func (s says) quit()                                        {}
 func (s says) shut() error                                  { return nil }
 
 // What a module gives to play is held to what can be.
