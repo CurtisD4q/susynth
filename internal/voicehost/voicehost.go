@@ -269,6 +269,11 @@ func (h *Host) again(why error) {
 	}
 	h.mu.Unlock()
 	h.log(h.cfg.Name + " stopped, and were started again: what was ringing is lost (" + reason(why) + ")")
+	for _, s := range h.all() {
+		s.mu.Lock()
+		s.why = reason(why)
+		s.mu.Unlock()
+	}
 	h.goOn(l)
 }
 
