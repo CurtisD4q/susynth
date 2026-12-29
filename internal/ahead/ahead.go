@@ -360,7 +360,7 @@ func (p *Player) run(code string, set, era int) (wrong []lang.Mistake, at float6
 	}
 	p.mu.Unlock()
 	run := p.named(lang.Run{Code: code, At: at, Tempo: tempo})
-	wrong, err = within(p.o.Limit, func() ([]lang.Mistake, error) { return np.Run(run) })
+	wrong, err = within(p.done, p.o.Limit, func() ([]lang.Mistake, error) { return np.Run(run) })
 	taken := err == nil && !slices.ContainsFunc(wrong, func(m lang.Mistake) bool { return !m.Warning })
 	switch {
 	case another && taken:
@@ -390,8 +390,9 @@ func (p *Player) run(code string, set, era int) (wrong []lang.Mistake, at float6
 
 // within is what f gives, or ErrHung if it takes longer than the limit.
 // What still runs then is left to end by itself: the language it asks is
-// let go.
-func within[T any](limit time.Duration, f func() (T, error)) (T, error) {
+// let go. So it is where done is closed, which is the Player's end: nobody waits
+// for a language then.
+func within[T any](done <-chan struct{}, limit time.Duration, f func() (T, error)) (T, error) {
 	type answer struct {
 		v   T
 		err error
@@ -407,9 +408,10 @@ func within[T any](limit time.Duration, f func() (T, error)) (T, error) {
 	case a := <-got:
 		return a.v, a.err
 	case <-t.C:
-		var none T
-		return none, ErrHung
+	case <-done:
 	}
+	var none T
+	return none, ErrHung
 }
 
 func (p *Player) now() float64 { return float64(p.clock) / p.rate }
@@ -665,7 +667,7 @@ func (p *Player) askOnce() (more bool) {
 	if np == nil {
 		return false
 	}
-	given, err := within(p.o.Limit, func() (lang.Given, error) { return np.Until(want, room) })
+	given, err := within(p.done, p.o.Limit, func() (lang.Given, error) { return np.Until(want, room) })
 	p.mu.Lock()
 	if p.era != era { // told to forget it all meanwhile: these are of before
 		p.mu.Unlock()
@@ -715,6 +717,10 @@ func (p *Player) askOnce() (more bool) {
 // call is held.
 func (p *Player) failed(why error) {
 	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return
+	}
 	p.counts.Hung++
 	p.hung++
 	p.hungAt = time.Now()
@@ -743,7 +749,7 @@ func (p *Player) failed(why error) {
 	at = max(p.now(), p.upTo) // what it had given is played: it goes on from there
 	p.mu.Unlock()
 	run := p.named(lang.Run{Code: code, At: at, Tempo: tempo})
-	within(p.o.Limit, func() ([]lang.Mistake, error) { return np.Run(run) }) // if this hangs too, the next asking finds it
+	within(p.done, p.o.Limit, func() ([]lang.Mistake, error) { return np.Run(run) }) // if this hangs too, the next asking finds it
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.era != era { // told to begin again meanwhile
@@ -921,7 +927,7 @@ func (p *Player) Came(c lang.Came) error {
 	if np == nil {
 		return ErrHung
 	}
-	_, err := within(p.o.Limit, func() (struct{}, error) { return struct{}{}, np.Came(c) })
+	_, err := within(p.done, p.o.Limit, func() (struct{}, error) { return struct{}{}, np.Came(c) })
 	return err
 }
 
