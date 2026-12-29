@@ -55,6 +55,9 @@ type Options struct {
 	// Once is for one that is not started again here when it stops: who
 	// plays with it opens another, and gives that its set
 	Once bool
+	// Until ends the question being answered as it ends, and with it the file that
+	// answers, as one that took too long does; nil: nothing does
+	Until context.Context
 	// Coming is the reader on its way, from Soon; nil: it is loaded now
 	Coming *Coming
 }
@@ -123,12 +126,13 @@ type sandboxed struct {
 	rt                wazero.Runtime
 	mod               api.Module
 	alloc, call, free api.Function
+	until             context.Context // Options.Until
 }
 
 func (g sandboxed) shut() error { return g.rt.Close(context.Background()) }
 
 func (g sandboxed) answer(question []byte, most time.Duration) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), most)
+	ctx, cancel := context.WithTimeout(g.until, most)
 	defer cancel()
 	got, err := g.alloc.Call(ctx, uint64(len(question)))
 	if err != nil {
@@ -259,6 +263,11 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 	if r.guest, err = c.run(m.Name); err != nil {
 		return fail(err)
 	}
+	if o.Until != nil {
+		g := r.guest.(sandboxed)
+		g.until = o.Until
+		r.guest = g
+	}
 	if err := r.introduced(m.Manifest, role == "reader"); err != nil {
 		r.guest.shut()
 		return fail(err)
@@ -349,7 +358,7 @@ func (c *compiled) close() {
 // run starts it.
 func (c *compiled) run(name string) (guest, error) {
 	defer c.cancel()
-	g := sandboxed{rt: c.rt}
+	g := sandboxed{rt: c.rt, until: context.Background()}
 	fail := func(err error) (guest, error) {
 		g.rt.Close(context.Background())
 		if c.in.Err() != nil && c.outer.Err() == nil {

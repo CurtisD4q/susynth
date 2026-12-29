@@ -1,6 +1,7 @@
 package live
 
 import (
+	"context"
 	"fmt"
 	"slices"
 
@@ -69,7 +70,22 @@ func Written(l runner.Runner, code string) (played string, notes []Note, back ru
 
 // withJS is WithJS, and the samples the JavaScript asked for from the web.
 func (in language) withJS(code string) (string, []Note, runner.Places, []runner.Want) {
-	out, said, back, wants := in.Expand(code, sampleNames())
+	x := in.scripted(context.Background(), code)
+	return x.code, x.notes, x.back, x.wants
+}
+
+// scripted is a set with its JavaScript run: asWritten is the set, code what that made of it, and the
+// rest what came of it (withJS).
+type scripted struct {
+	asWritten, code string
+	notes           []Note
+	back            runner.Places
+	wants           []runner.Want
+}
+
+// scripted runs a set's JavaScript, until ctx ends at the latest: what came of it is then of no use.
+func (in language) scripted(ctx context.Context, code string) scripted {
+	out, said, back, wants := runner.ExpandUntil(ctx, in.Runner, code, sampleNames())
 	var notes []Note
 	for _, n := range said {
 		text := n.Text
@@ -78,7 +94,7 @@ func (in language) withJS(code string) (string, []Note, runner.Places, []runner.
 		}
 		notes = append(notes, Note{Kind: "log", Warn: n.Warn, Text: text})
 	}
-	return out, notes, back, wants
+	return scripted{code, out, notes, back, wants}
 }
 
 // lineBack is the line a line of the running code was written on: back

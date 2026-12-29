@@ -290,6 +290,7 @@ func Run(o Options) error {
 	a.seq = live.New(a.eng, paths.CacheDir())
 	a.seq.SetChangeOn(cfg.ChangeOn)
 	a.seq.SetCores(cfg.Cores)
+	a.seq.SetPatience(scriptPatience)
 	sctx, scancel := context.WithCancel(context.Background())
 	a.seqCancel = scancel
 	a.seq.Start(sctx)
@@ -1094,6 +1095,10 @@ func (a *App) eval(all bool) {
 	}
 	a.give(a.ed.Text(), cursor, all)
 }
+
+// scriptPatience is how long the keys and the screen wait for a set's own JavaScript, which is done in a few
+// milliseconds unless something is wrong with it.
+const scriptPatience = 80 * time.Millisecond
 
 // give gives Glicol code to run: the editor's, or what glicol.Alone makes
 // of it, which has the editor's lines on the editor's line numbers.
