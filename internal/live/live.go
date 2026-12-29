@@ -1747,11 +1747,29 @@ func RenderNotesWith(plays lang.Engine, eng *engine.Engine, cacheDir, code strin
 	return renderNotes(NewWith(eng, cacheDir, plays), code, seconds, write, record)
 }
 
+// before gives record the notes that begin before a sample, and not one on it: a set is made
+// a little further than it is asked for, for the limiter to look ahead, and a note that begins as
+// the time is over is the next bar's. nil: nil.
+func before(end int64, record func(int64, []engine.ChainNote)) func(int64, []engine.ChainNote) {
+	if record == nil {
+		return nil
+	}
+	return func(at int64, ns []engine.ChainNote) {
+		over := func(n engine.ChainNote) bool { return at+int64(n.Frame)+engine.OnTheLine >= end }
+		if slices.ContainsFunc(ns, over) {
+			if ns = slices.DeleteFunc(slices.Clone(ns), over); len(ns) == 0 {
+				return
+			}
+		}
+		record(at, ns)
+	}
+}
+
 func renderNotes(s *Seq, code string, seconds float64, write func([]float32) error, record func(int64, []engine.ChainNote)) ([]Note, error) {
 	eng := s.Eng
 	defer s.Close()
 	s.fetchWaits = true
-	s.feed.record, s.feed.whole = record, true
+	s.feed.record, s.feed.whole = before(int64(math.Round(seconds*engine.SampleRate)), record), true
 	eng.SetSFZWait(true) // a render waits for an SFZ instrument's samples
 	defer eng.SetSFZWait(false)
 	<-s.ready
