@@ -98,18 +98,23 @@ func (s *source) slot(part string) int {
 	if i, ok := s.slots[part]; ok {
 		return i
 	}
-	used, now := [voicehelp.Slots]bool{}, view{p: s.p, slots: s.slots, last: s.last}
-	for p, i := range s.slots {
-		if now.rings(p, s.at.Load()) {
+	// one that nobody has had comes first. A part that is silent keeps its own while
+	// there is another: an effect in it may sound on, too low to be said to, and
+	// when it is over is not to go by when a note happened to be given
+	now := view{p: s.p, slots: s.slots, last: s.last}
+	for turn := range 2 {
+		used := [voicehelp.Slots]bool{}
+		for _, i := range s.slots {
 			used[i] = true
-		} else {
-			delete(s.slots, p) // it is over, and gets one again with its next note
 		}
-	}
-	for i, u := range used {
-		if !u {
+		if i := slices.Index(used[:], false); i >= 0 {
 			s.slots[part] = i
 			return i
+		}
+		for p := range s.slots {
+			if turn == 0 && !now.rings(p, s.at.Load()) {
+				delete(s.slots, p) // it is over, and gets one again with its next note
+			}
 		}
 	}
 	if !s.full {
