@@ -104,3 +104,17 @@ func (k Known) Size() string {
 func (k Known) HowTo(indent string) string {
 	return indent + strings.Join(k.Get, "\n"+indent) + "\n"
 }
+
+// Line is how to add it in one line, where add is the word for it: add, or add
+// -replace for one that takes the place of another.
+func (k Known) Line(add string) string {
+	var how []string
+	for _, l := range k.Get {
+		if words, ok := strings.CutPrefix(l, "# "); ok {
+			words, _, _ = strings.Cut(words, ", then ")
+			l = words
+		}
+		how = append(how, strings.Replace(l, "susynth modules add ", "susynth modules "+add+" ", 1))
+	}
+	return "To add it (" + k.Size() + "): " + strings.Join(how, "; ")
+}

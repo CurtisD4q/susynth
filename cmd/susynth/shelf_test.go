@@ -55,7 +55,19 @@ func TestASetIsInTheLanguageOfItsEnding(t *testing.T) {
 		t.Fatal(err)
 	}
 	alone, guide := is(0, "ok: ", "check", first), is(0, "susynth guide", "guide")
-	is(1, "Glicol expected", "check", doors) // no language has the ending: it is read as Glicol
+	// no language has the ending: it is read as Glicol, and that is said
+	if said := is(1, "Glicol expected", "check", doors); strings.Count(said, "no language here has .knock sets: it is read as Glicol") != 1 {
+		t.Errorf("of a set in no language's file it says\n%s", said)
+	}
+	ruby := filepath.Join(dir, "song.rb")
+	os.WriteFile(ruby, []byte("live_loop :a do\n  play 60\n  sleep 1\nend\n"), 0o644)
+	const plays = "song.rb is a Sonic Pi set, and the sonicpi module, which plays .rb sets, is not added. To add it"
+	for _, c := range []string{"check", "render", "midi", "events"} {
+		if said := is(1, plays, c, ruby); strings.Contains(said, "Glicol expected") || !strings.Contains(said, "susynth modules add sonicpi") {
+			t.Errorf("%s says\n%s", c, said)
+		}
+	}
+	is(0, "not added: sonicpi, for the language of .rb sets", "modules")
 	is(2, "there is no language called knock: there is glicol", "guide", "-lang", "knock")
 
 	if _, err := modules.Add(filepath.Join(dir, "data", "modules"), knocktest.Module(t), false); err != nil {

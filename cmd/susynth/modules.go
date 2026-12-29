@@ -325,6 +325,11 @@ func listModules(dir string, out io.Writer) int {
 			fmt.Fprintln(out, c)
 		}
 	}
+	for _, k := range modules.KnownModules() {
+		if !slices.ContainsFunc(found, func(f modules.Found) bool { return f.Name == k.Name }) {
+			fmt.Fprintf(out, "\nnot added: %s, for %s. %s\n", k.Name, k.Brings(), k.Line("add"))
+		}
+	}
 	if bad > 0 {
 		return 1
 	}
