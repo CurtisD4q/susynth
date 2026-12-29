@@ -845,9 +845,11 @@ Export the sound to FLAC, MP3 (by ffmpeg or lame) or WAV, mastered to the set's
 .B // master
 loudness when it names one.
 .B Alt+P
-packs the song, its state and the samples it plays into one
-.I .glicolpack
-file.
+packs the song, its state and the samples it plays into two files:
+.I NAME.to-share.glicolpack
+to give to others, with nothing to undo in it, and
+.I NAME.working.glicolpack
+to go on with, which has the undo history.
 .SH THE MIDI DEVICE
 .B Alt+K
 lists the MIDI devices in a pop-up, and a number puts that one beside the

@@ -57,13 +57,8 @@ func Share(name string, size int) (*Region, error) {
 	if size <= 0 || size > MaxRegion {
 		return nil, fmt.Errorf("a shared region of %d bytes is not allowed", size)
 	}
-	var clean strings.Builder
-	for _, r := range name {
-		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
-			clean.WriteRune(r)
-		}
-	}
-	if f, err := sealed(clean.String(), size); err == nil {
+	name = clean(name)
+	if f, err := sealed(name, size); err == nil {
 		data, err := mapFile(f, size)
 		if err != nil {
 			f.Close()
@@ -71,7 +66,7 @@ func Share(name string, size int) (*Region, error) {
 		}
 		return &Region{Path: f.Name(), Data: data, owner: true, file: f}, nil
 	}
-	f, err := os.CreateTemp(shareDir(), clean.String()+"-*.shm") // made 0600: this account only
+	f, err := os.CreateTemp(shareDir(), name+"-*.shm") // made 0600: this account only
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +104,7 @@ func Open(path string, size int) (*Region, error) {
 	if !fi.Mode().IsRegular() || fi.Size() < int64(size) {
 		return nil, fmt.Errorf("%s does not hold %d bytes", path, size)
 	}
-	if strings.HasPrefix(path, "/proc/") && !keepsSize(f) {
+	if isProc(path) && !keepsSize(f) {
 		return nil, fmt.Errorf("%s is no region of memory", path)
 	}
 	data, err := mapFile(f, size)
@@ -163,3 +158,16 @@ func Float32s(b []byte) []float32 {
 	}
 	return unsafe.Slice((*float32)(unsafe.Pointer(&b[0])), len(b)/4)
 }
+
+// clean is what of a name can be in a file's.
+func clean(name string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
+			return r
+		}
+		return -1
+	}, name)
+}
+
+// isProc reports whether a path is another program's open file.
+func isProc(path string) bool { return strings.HasPrefix(path, "/proc/") }

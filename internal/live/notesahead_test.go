@@ -332,7 +332,8 @@ func TestARenderTellsWhatTheSetSaid(t *testing.T) {
 type lacking struct{ *rounds.Player }
 
 func (lacking) Mistakes(string) []lang.Mistake {
-	return []lang.Mistake{{Line: 2, Text: "there is no sample called gong", Warning: true}}
+	return []lang.Mistake{{Line: 2, Text: "there is no sample called gong", Warning: true},
+		{Line: 3, Text: "the voice bell is left out here", Warning: true, Absent: true}}
 }
 func (lacking) Hints(string) []lang.Mistake   { return nil }
 func (lacking) Aimless(string) []lang.Mistake { return nil }
@@ -351,6 +352,10 @@ func TestASoundThatIsNotThereIsAnErrorThatASetPlaysWith(t *testing.T) {
 	want := Note{Kind: "err", Line: 2, Text: "there is no sample called gong", Warn: true}
 	if got := s.Check(set); !slices.Contains(got, want) {
 		t.Errorf("checked: %+v", got)
+	}
+	// one of the language's own that is left out is a warning
+	if left := (Note{Kind: "log", Line: 3, Text: "the voice bell is left out here", Warn: true}); !slices.Contains(s.Check(set), left) {
+		t.Errorf("checked: %+v", s.Check(set))
 	}
 	frames := 0
 	got, err := RenderIn(in, engine.New(), testCache, set, 1, func(b []float32) error { frames += len(b) / 2; return nil })
