@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CurtisD4q/min-base/clean"
 	txt "github.com/CurtisD4q/min-base/text"
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
@@ -150,9 +151,10 @@ func packFiles(file, name string) (working, toShare string) {
 type shared struct {
 	sound   []byte
 	library map[string][]byte
-	// unsure is that the set's JavaScript could not be run: which chains it
-	// has is not known then, and nothing said of a chain or a plug-in is left out.
-	unsure bool
+	// lost is what was said of a script of the set's that could not be run:
+	// which chains it has is not known then, and nothing said of a chain or a
+	// plug-in is left out. "" is that each was.
+	lost string
 }
 
 // toShare takes out of a song's state what is not of the song as it is now:
@@ -163,9 +165,7 @@ func (a *App) toShare(st *songstate.State, text, setFile string) (s shared) {
 	// the set as its JavaScript writes it, which may put chains' names together
 	written := text
 	if run := a.tongue().run; run != nil {
-		var notes []live.Note
-		written, notes, _ = live.WithJS(run, text)
-		s.unsure = slices.ContainsFunc(notes, func(n live.Note) bool { return n.Warn })
+		written, s.lost = live.Scripted(run, text)
 	}
 	set := a.songOf(written)
 	// a name that the set's own text has is no secret of its past
@@ -173,7 +173,7 @@ func (a *App) toShare(st *songstate.State, text, setFile string) (s shared) {
 	for _, w := range chainName.FindAllString(text+"\n"+written, -1) {
 		words[w] = true
 	}
-	chain := func(name string) bool { return s.unsure || inSet(set, name) }
+	chain := func(name string) bool { return s.lost != "" || inSet(set, name) }
 	has := func(name string) bool { return chain(name) || words[name] }
 	var gone []string
 	lost := func(name string) {
@@ -214,7 +214,7 @@ func (a *App) toShare(st *songstate.State, text, setFile string) (s shared) {
 	}
 	plugs := a.outsideOf(a.songOf(whole)).needs.Plugins
 	plug := func(name string) bool {
-		return s.unsure || slices.ContainsFunc(plugs, func(p string) bool {
+		return s.lost != "" || slices.ContainsFunc(plugs, func(p string) bool {
 			return strings.EqualFold(p, name) || strings.EqualFold(plughost.BaseName(p), name)
 		})
 	}
@@ -301,10 +301,10 @@ func (a *App) packSong(typed string) {
 	if a.dirty {
 		msg += ", as the editor has it (not yet saved)"
 	}
-	if share.unsure {
-		msg += " · the set's JavaScript could not be run, so chains and plug-ins that are gone may still be named in the pack to share"
+	if share.lost != "" {
+		msg += " · chains and plug-ins that are gone may still be named in the pack to share, as it is not known what the set's JavaScript was to write (" + clean.Line(share.lost) + ")"
 	}
-	a.say(msg+needsSaid(m.Needs, "not in it, for whoever opens it to have"), len(m.Needs.Missing) > 0 || share.unsure)
+	a.say(msg+needsSaid(m.Needs, "not in it, for whoever opens it to have"), len(m.Needs.Missing) > 0 || share.lost != "")
 }
 
 // size says a number of bytes in words.
