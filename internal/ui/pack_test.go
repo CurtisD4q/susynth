@@ -354,3 +354,43 @@ func TestAPackToShareHasTheSongAsItIsNow(t *testing.T) {
 		t.Errorf("with no name typed: %v, %q", files, lastSaid(a))
 	}
 }
+
+// The chains of a set are those its JavaScript writes: what the sound file and
+// a kept mix say of them is in the pack to share. Where the script fails it
+// cannot be known which there are, so all is kept, and that is said.
+func TestAPackToShareKeepsWhatJavaScriptWrites(t *testing.T) {
+	const sound = "mix v1 level 0.3\nmix v2 mute\nv1 plays Surge XT\nset \"Surge XT\" \"Cutoff\" 0.4\n"
+	for name, c := range map[string]struct {
+		js     string
+		unsure bool
+	}{
+		"it runs":  {`##return [1,2].map(i => "v" + i + ": saw " + (55 * i) + " >> mul 0.1").join("\n")#`, false},
+		"it fails": {`##return nothing.like("v" + 1)#`, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := stateApp(t)
+			t.Setenv("SUSYNTH_CACHE", engineCache)
+			a.ed.SetText("// bpm 120\n" + c.js + "\no: sin 440 >> mul 0.1\n")
+			a.saveSet("s")
+			a.setSnapshots(map[string]engine.MixSnapshot{"chorus": {Tracks: map[string]engine.TrackMix{"v1": {Level: 0.5}, "secretchain": {Level: 0.2}}}})
+			a.songPlugs = map[string]plughost.Saved{"Surge XT": {ID: "surgeid", State: []byte("its sound")}}
+			if err := os.WriteFile(soundfile.Path(a.setFile), []byte(sound+"mix secretchain level 0.1\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			out := t.TempDir()
+			a.packSong(out)
+			toShare := filepath.Join(out, "s.to-share"+songpack.Ext)
+			for _, line := range append(strings.Split(strings.TrimSpace(sound), "\n"), "surgeid", `"v1"`) {
+				if len(holding(t, toShare, line)) == 0 {
+					t.Errorf("the pack to share has lost %s", line)
+				}
+			}
+			if gone := len(holding(t, toShare, "secretchain")) == 0; gone == c.unsure {
+				t.Errorf("a chain that is gone is left out: %v", gone)
+			}
+			if said(a, "JavaScript could not be run") != c.unsure {
+				t.Errorf("it says %q", lastSaid(a))
+			}
+		})
+	}
+}

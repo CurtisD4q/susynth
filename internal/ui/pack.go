@@ -14,6 +14,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/songpack"
@@ -149,6 +150,9 @@ func packFiles(file, name string) (working, toShare string) {
 type shared struct {
 	sound   []byte
 	library map[string][]byte
+	// unsure is that the set's JavaScript could not be run: which chains it
+	// has is not known then, and nothing said of a chain or a plug-in is left out.
+	unsure bool
 }
 
 // toShare takes out of a song's state what is not of the song as it is now:
@@ -156,13 +160,21 @@ type shared struct {
 // computer a preset is, and where the person was looking and when. It gives
 // the sound file and its library files without the same.
 func (a *App) toShare(st *songstate.State, text, setFile string) (s shared) {
-	set := a.songOf(text)
+	// the set as its JavaScript writes it, which may put chains' names together
+	written := text
+	if run := a.tongue().run; run != nil {
+		var notes []live.Note
+		written, notes, _ = live.WithJS(run, text)
+		s.unsure = slices.ContainsFunc(notes, func(n live.Note) bool { return n.Warn })
+	}
+	set := a.songOf(written)
 	// a name that the set's own text has is no secret of its past
 	words := map[string]bool{}
-	for _, w := range chainName.FindAllString(text, -1) {
+	for _, w := range chainName.FindAllString(text+"\n"+written, -1) {
 		words[w] = true
 	}
-	has := func(name string) bool { return inSet(set, name) || words[name] }
+	chain := func(name string) bool { return s.unsure || inSet(set, name) }
+	has := func(name string) bool { return chain(name) || words[name] }
 	var gone []string
 	lost := func(name string) {
 		if !has(name) && !slices.Contains(gone, name) {
@@ -180,7 +192,7 @@ func (a *App) toShare(st *songstate.State, text, setFile string) (s shared) {
 	for name, m := range st.Snapshots {
 		tracks := map[string]engine.TrackMix{}
 		for track, t := range m.Tracks {
-			if inSet(set, track) {
+			if chain(track) {
 				tracks[track] = t
 			} else {
 				lost(track)
@@ -196,13 +208,13 @@ func (a *App) toShare(st *songstate.State, text, setFile string) (s shared) {
 	// the plug-ins of the set, with those its sound file gives its chains
 	sound, _ := os.ReadFile(soundfile.Path(setFile))
 	every := func(string) bool { return true }
-	whole := text
+	whole := written
 	if sf, err := soundfile.Parse(strings.NewReader(soundfile.Share(string(sound), gone, has, every))); err == nil {
-		whole = sf.Merge(text, a.mark())
+		whole = sf.Merge(written, a.mark())
 	}
 	plugs := a.outsideOf(a.songOf(whole)).needs.Plugins
 	plug := func(name string) bool {
-		return slices.ContainsFunc(plugs, func(p string) bool {
+		return s.unsure || slices.ContainsFunc(plugs, func(p string) bool {
 			return strings.EqualFold(p, name) || strings.EqualFold(plughost.BaseName(p), name)
 		})
 	}
@@ -215,7 +227,7 @@ func (a *App) toShare(st *songstate.State, text, setFile string) (s shared) {
 	saved := map[string]plughost.Saved{}
 	for name, v := range st.Plugins {
 		if plug(name) {
-			if strings.ContainsAny(v.Preset, `/\`) && !strings.Contains(text, v.Preset) {
+			if strings.ContainsAny(v.Preset, `/\`) && !strings.Contains(text, v.Preset) && !strings.Contains(written, v.Preset) {
 				v.Preset = "" // where a file is on this computer
 			}
 			saved[name] = v
@@ -289,7 +301,10 @@ func (a *App) packSong(typed string) {
 	if a.dirty {
 		msg += ", as the editor has it (not yet saved)"
 	}
-	a.say(msg+needsSaid(m.Needs, "not in it, for whoever opens it to have"), len(m.Needs.Missing) > 0)
+	if share.unsure {
+		msg += " · the set's JavaScript could not be run, so chains and plug-ins that are gone may still be named in the pack to share"
+	}
+	a.say(msg+needsSaid(m.Needs, "not in it, for whoever opens it to have"), len(m.Needs.Missing) > 0 || share.unsure)
 }
 
 // size says a number of bytes in words.

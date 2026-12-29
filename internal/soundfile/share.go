@@ -15,8 +15,12 @@ var (
 // Share is a sound file's text to give to others: without the lines that
 // speak of a chain (chain) or a plug-in (plug) that the set does not have,
 // and without the comments that name one. gone are the chains known to have
-// been in the set and not to be in it any more.
+// been in the set and not to be in it any more. A text that cannot be read is
+// given as it is.
 func Share(text string, gone []string, chain, plug func(string) bool) string {
+	if _, err := Parse(strings.NewReader(text)); err != nil {
+		return text
+	}
 	out := map[string]bool{} // names that may not be in it
 	for _, g := range gone {
 		out[strings.TrimPrefix(g, "~")] = true
@@ -117,7 +121,7 @@ func namesOne(l string, names map[string]bool) bool {
 func withoutOld(text string) string {
 	sf, err := Parse(strings.NewReader(text))
 	if err != nil {
-		return ""
+		return text
 	}
 	used := map[string]bool{}
 	for _, u := range sf.Uses() {

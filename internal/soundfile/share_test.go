@@ -47,6 +47,10 @@ midi cc 74 level lead
 	if got := Share(text, nil, in("lead", "kick"), in("Surge XT", "MVerb")); got != want {
 		t.Errorf("shared:\n%s\nwant:\n%s", got, want)
 	}
+	// one that cannot be read is given as it is
+	if odd := "mix gone level 0.2\n" + strings.Repeat("x", 2<<20); Share(odd, nil, in(), in()) != odd {
+		t.Error("a sound file that cannot be read was changed")
+	}
 	// a chain that only the song's past tells of
 	if got := Share("# like bygone\nlead ducks bygone 0.5\nmix lead level 1", []string{"bygone"}, in("lead"), in()); strings.Contains(got, "bygone") || !strings.Contains(got, "mix lead") {
 		t.Errorf("a chain that is gone: %q", got)
