@@ -28,7 +28,7 @@ func TestASampleIsReadAsItsFileIs(t *testing.T) {
 	if !ok || err != nil || rate != 22050 || len(left) != 3000 || len(right) != 3000 {
 		t.Fatalf("%v %v: %d frames a second, %d and %d frames", ok, err, rate, len(left), len(right))
 	}
-	if want := 0.25 * math.Sin(100./9); math.Abs(float64(left[100])-want) > 1e-3 || math.Abs(float64(right[100])-2*want) > 1e-3 {
+	if want := 0.25 * math.Sin(100./9) * 30000 / 32768; math.Abs(float64(left[100])-want) > 1e-3 || math.Abs(float64(right[100])-2*want) > 1e-3 {
 		t.Errorf("frame 100 is %v and %v, and is to be %v", left[100], right[100], want)
 	}
 	if again, _ := SampleStamp("mine"); again != was {
