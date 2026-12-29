@@ -19,7 +19,7 @@ Sonic Pi set: with tracks, a mix, effects, recording and export, as a Glicol set
      **It has no samples any more** (`\808bd` and the rest), as nobody states a licence for them. A set that names one
      plays on, silent there. If your sets use them, read its notes first, or stay with 0.5.0, which works with 2.1.0 too.
 
-Both modules' notes say which sounds have changed: 26 of the Sonic Pi module's effects are now made as Sonic Pi makes them.
+Both modules' notes say which sounds have changed: 27 of the Sonic Pi module's 40 effects sound different from before, as they are now made as Sonic Pi makes them.
 
 **The starter sets.** With Glicol 0.6.0, a starter set that you never changed is replaced by its new version, as the old
 one played samples that are gone. One that you changed stays as it is. So does one that you mixed or gave a plug-in, and the new one is put
@@ -38,7 +38,9 @@ beside it, as `template-house-2.glicol`, say.
   at the line. A file of your own by that name plays instead.
 - **MIDI and OSC:** a set's notes go to the MIDI output that you choose in Settings. OSC is off until you turn on *OSC from sets* there, since a
   set from someone else could send commands to other programs on your computer.
-- **Not there yet:** `onset:`, `live_audio` and the rest of live input. A set that asks for them is told.
+- **`# bpm 90`** sets the tempo of a set whose code names none. Where the code names one, the code's is played.
+- **Not there yet:** `onset:`, `live_audio` and the rest of live input, a tempo of a section's own, and mixing one set into another (`Alt+i`). susynth says so where a
+  set or you ask for them. Glicol sets have both of the last two.
 
 What else differs from Sonic Pi is on [the language's page](https://github.com/CurtisD4q/susynth-sonicpi-module/blob/main/language/README.md).
 
