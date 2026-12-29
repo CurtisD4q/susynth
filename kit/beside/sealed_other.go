@@ -7,8 +7,11 @@ import (
 	"os"
 )
 
-func keepsSize(*os.File) bool { return false }
+func keepsSize(*os.File) bool  { return false }
+func unchanging(*os.File) bool { return false }
+func sealAll(*os.File) error   { return errNoSeals }
 
-func sealed(string, int) (*os.File, error) {
-	return nil, errors.New("this system has no memory that is sealed at its size")
-}
+var errNoSeals = errors.New("this system has no memory that is sealed")
+
+func sealed(string, int) (*os.File, error) { return nil, errNoSeals }
+func unnamed(string) (*os.File, error)     { return nil, errNoSeals }

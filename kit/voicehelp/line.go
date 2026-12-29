@@ -37,6 +37,7 @@ type Line struct {
 	size    int        // how many bytes they are
 	last    uint64
 	players map[string]*Player
+	handed  map[string]handed // recordings that it has not said it has
 }
 
 // mostUnread is how many bytes of lines are kept for a helper that does not
@@ -82,6 +83,10 @@ func (l *Line) ended(why error) {
 	for _, p := range l.players {
 		players = append(players, p)
 	}
+	handed := l.handed
+	if first {
+		l.handed = nil
+	}
 	l.mu.Unlock()
 	if !first {
 		return
@@ -91,7 +96,13 @@ func (l *Line) ended(why error) {
 		p.stopped.Store(true)
 		p.nudge()
 	}
-	go l.end() // which may wait for the system
+	go func() {
+		l.end() // which may wait for the system
+		for _, h := range handed {
+			h.mem.CloseLater()
+			h.done(l.Err())
+		}
+	}()
 }
 
 // End ends the helper, and why is the reason it then gives (Err). It does not
@@ -213,6 +224,10 @@ func (l *Line) heard(line string) error {
 		return nil
 	case len(f) < 2:
 		return errors.New("it wrote a line that is none of " + Protocol + "'s")
+	case f[0] == "took" && len(f) == 2:
+		return l.heardOf(f[1], nil)
+	case f[0] == "untaken" && len(f) >= 3:
+		return l.heardOf(f[1], errors.New(Words(strings.Join(f[2:], " "))))
 	}
 	l.mu.Lock()
 	p, last := l.players[f[1]], l.last
