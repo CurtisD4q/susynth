@@ -275,3 +275,99 @@ func TestAHelperThatTakesNoSample(t *testing.T) {
 		t.Errorf("after %v it says %q", took, l)
 	}
 }
+
+// forAFile makes so many seconds of a set for a file: its notes are given a quarter of a second ahead of what is
+// read, as ahead.Player does. It gives the loudest of each 10 ms of a part, and what was said.
+func forAFile(t *testing.T, h *Host, names []string, notes []lang.Event, seconds float64, part string) (peaks []float32, said []lang.Event) {
+	t.Helper()
+	s := open(t, h).(*source)
+	defer s.Close()
+	s.ForAFile(true)
+	s.Own(names)
+	s.Ready(names, long)
+	given, read := make(chan float64, 1), make(chan float64, 1<<16)
+	go func() {
+		defer close(given)
+		for up, i := 0.0, 0; up < seconds; {
+			for now := range read {
+				if up < now+0.25 {
+					break
+				}
+			}
+			up += 0.25
+			j := i
+			for j < len(notes) && notes[j].At < up {
+				j++
+			}
+			s.Give(slices.Clone(notes[i:j]), up)
+			i = j
+		}
+	}()
+	const n = 480
+	into := [][]float32{make([]float32, 2*n)}
+	for f := int64(0); float64(f) < (seconds-0.5)*rate; f += n {
+		read <- float64(f) / rate
+		if s.Render(f, n, []string{part}, into, 4*time.Second) {
+			t.Fatalf("missed at %.2f s: %+v", float64(f)/rate, s.Said())
+		}
+		peaks = append(peaks, slices.Max(into[0]))
+	}
+	for range 200 {
+		read <- seconds
+	}
+	<-given
+	return peaks, s.Said()
+}
+
+// A file has every sample that there is room for by the set's own time, however fast it is made: more than there may
+// be at once, one after another, are all heard.
+func TestAFileHasMoreSamplesThanThereMayBeAtOnce(t *testing.T) {
+	d := &drawer{level: map[string]float32{}, long: 480}
+	var names []string
+	var notes []lang.Event
+	for i := range voicehelp.MostSamples + 60 {
+		name := fmt.Sprintf("s%d", i)
+		names, d.level[name] = append(names, name), 0.5
+		notes = append(notes, strike("a", name, float64(i)*0.08))
+	}
+	h, l := ownHost(t, d)
+	peaks, said := forAFile(t, h, names, notes, float64(len(notes))*0.08+1, "a")
+	silent := 0
+	for i := range notes {
+		if peaks[i*8] < 0.4 {
+			silent++
+		}
+	}
+	if silent > 0 || len(said) > 0 || strings.Contains(l.String(), "silent") {
+		t.Errorf("%d of %d are silent; it is said %+v, and %q", silent, len(notes), said, l)
+	}
+}
+
+// Those that sound together and are more than there is room for are named, and are the same each time.
+func TestAFileNamesTheSamplesThereIsNoRoomFor(t *testing.T) {
+	d := &drawer{level: map[string]float32{}, long: 61 << 20 / 4}
+	names := []string{"a", "b", "c", "d", "e", "f"}
+	var notes []lang.Event
+	for i := range 12 {
+		name := names[i%6]
+		d.level[name] = 0.1
+		ev := strike(name, name, float64(i)*0.2)
+		ev.Line = i%6 + 1
+		notes = append(notes, ev)
+	}
+	h, _ := ownHost(t, d)
+	tried := open(t, h).(ahead.Keeper) // the set is tried first, which has some there already
+	tried.Own(names)
+	tried.Ready(names[:2], long)
+	for n := range 3 {
+		var got []string
+		_, said := forAFile(t, h, names, notes, 4, "a")
+		for _, ev := range said {
+			got = append(got, fmt.Sprint(ev.Line, " ", ev.Text))
+		}
+		const why = " is silent where there is no room for it: the samples that sound then take all the room there is for them, 256 MB"
+		if want := []string{"5 the sample e" + why, "6 the sample f" + why}; !slices.Equal(got, want) {
+			t.Errorf("render %d: it is said %q", n, got)
+		}
+	}
+}

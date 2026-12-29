@@ -58,6 +58,12 @@ type Keeper interface {
 	Ready(names []string, wait time.Duration)
 }
 
+// FileMaker is a Source that is told whether its sound is made for a file, before a set is run: it
+// then has all that a note needs before the note is due, and takes the time for it.
+type FileMaker interface {
+	ForAFile(file bool)
+}
+
 // silentSaid is how many blocks of the voices' sound are missed before that is
 // said: a set that starts, or changes, may miss a few.
 const silentSaid = 10

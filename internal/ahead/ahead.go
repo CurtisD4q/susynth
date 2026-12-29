@@ -549,6 +549,9 @@ func (p *Player) Unheard(unheard bool) {
 	if p.unheard = 0; unheard {
 		p.unheard, p.holdTo = 2*p.o.Limit, time.Time{}
 	}
+	if f, ok := p.src.(FileMaker); ok {
+		f.ForAFile(unheard)
+	}
 }
 
 // WaitForBar is taken and not used: when a change of the set is heard is
