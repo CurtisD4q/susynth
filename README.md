@@ -2937,6 +2937,7 @@ keys along the bottom. Every key, for every page, pane and pop-up, is on the Hel
 | Sets, recordings, samples, instruments, your presets, the library and the modules you added | `~/.local/share/susynth/` | `SUSYNTH_DATA` |
 | Settings, set list, learnt MIDI knobs | `~/.config/susynth/` (macOS: `~/Library/Application Support/susynth/`) | `SUSYNTH_CONFIG` |
 | Glicol's engine, compiled | `~/.cache/susynth/` (macOS: `~/Library/Caches/susynth/`) | `SUSYNTH_CACHE` |
+| Copies of work that was not saved, offered at the next start | `~/.local/state/susynth/recovery/` | `SUSYNTH_DATA`: in its `recovery` folder, where that is set |
 | A song's state: its mix, plug-in sounds, settings, view and undo history | beside the set: `song.glicol` has `song.state` | |
 
 The settings are in `config.json`, which can be edited by hand. Where it has a mistake, susynth

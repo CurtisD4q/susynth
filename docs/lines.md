@@ -5,6 +5,7 @@ the kit does. With Go, `kit/README.md` and [modules.md](modules.md) are enough. 
 those of a module's voices, which are in [voices.md](voices.md).
 
 - [Rules for all of it](#rules-for-all-of-it)
+- [Where to begin](#where-to-begin)
 - [A reader: three functions](#a-reader-three-functions)
 - [The questions](#the-questions)
 - [Playing: run, until, came, stop](#playing-run-until-came-stop)
@@ -23,7 +24,8 @@ those of a module's voices, which are in [voices.md](voices.md).
   a type that you do not know is left out. A `came` or an event that has a *value* of such a type is left out whole. Never read one as a number.
 - **Lines count from 1.** 0 is none, or the whole set. **`from` and `to` count characters of the line from 0**, `to` being just after the last one, and
   a character is a Unicode code point: not a byte, and not a UTF-16 unit. `to` 0 is the whole line. In `é = play 60` the word `play` is from 4 to 8.
-- **Times are seconds from the start of the set**, never beats.
+- **Times are seconds from the start of the set**, never beats, and 64-bit floats. Write one with all its places (17 digits will do; `%g` in C and some JSON writers give fewer), or give back the
+  number that you were given. susynth takes a time that is less than half a frame off, a hundred-thousandth of a second, for the one that it is meant to be.
 - **A part is named letter for letter as `read` named it**, in every event and every question. If your sets write `:lead` or `lead:`, choose one form (`lead` in the examples here) and use it in both.
 - An *ID* in a line is a number from 1, below 2^32. It goes up, and none is used again as long as the helper runs. After it was started again they may begin anew.
 - **What you may not count on**: how susynth's own tone sounds, how long it waits for something, how often it starts a thing again, and what else is in a helper's environment may change without a new interface. Promised, as the least
@@ -96,6 +98,17 @@ added to an interface later has a *word*: susynth says those it knows as `"knows
 
 **A new line is sent only to who said that it takes it**: a language in what it can (`can`), voices and effects in their answer to `names`.
 
+## Where to begin
+
+| What you make | `kind` | Files | Read |
+| --- | --- | --- | --- |
+| A language whose notes susynth sounds, with a tone, samples or the person's instruments | `language` | a `reader` | [a reader](#a-reader-three-functions), [the questions](#the-questions), [playing](#playing-run-until-came-stop), [the events](#the-events) |
+| The same, in a program that runs beside susynth | `both` | a helper | the questions, playing and the events, and [a language in a helper](#a-language-in-a-helper-the-lines) |
+| **A language with a voice of its own**, or with effects | `both`, with `"voices": true` for a voice | a helper, and no `reader` | the row above, then [voices.md](voices.md), then [effects](#effects-the-lines-and-the-memory). With no effects the helper still answers `names` with `[]` |
+| Effects alone | `effects` | a helper | [effects](#effects-the-lines-and-the-memory) |
+
+Make `describe` and `read` first: `susynth modules check NAME SET` shows what comes of them. Then `run` and `until`: `susynth events SET` prints each note. A voice comes last.
+
 ## A reader: three functions
 
 A reader is a WebAssembly file (`"reader"` in `module.json`), built as a library, a WASI *reactor*. It has a memory of its own,
@@ -112,14 +125,16 @@ exported as `memory`, of 512 MB at most, and exports:
   `susynth_free` the *answer's* place. The question's memory is yours to let go once you have read it.
 - It may import `wasi_snapshot_preview1` and nothing else. There are clocks; there are no files, arguments, environment, network or output.
 - An answer is 32 MB at most, and is to come within ten seconds; two for a set that plays. Its first start, which compiles it, may take far longer.
+- **Without Go**, in C with no library, as an example, with `clang` and `wasm-ld` (it imports nothing, which is fine):
+  `clang --target=wasm32 -O2 -nostdlib -Wl,--no-entry -Wl,--export=_initialize -Wl,--export=susynth_alloc -Wl,--export=susynth_call -Wl,--export=susynth_free -o reader.wasm reader.c`
 - One that traps, or takes too long, is stopped, and started again for the next question about another text. **The new one may be asked anything first**: `describe` is not asked again of one that reads for the editor. One
-  that plays a set is asked `describe`, and then `run` with the set and an `at` of now.
+  that plays a set is asked `describe`, and then `run` with the set and an `at` of now: see `run`.
 - An instance is asked one question at a time. One reads for the editor, and each set that plays has one of its own.
 
 ## The questions
 
-`ask` says which it is. A question may have `effects`, a list of the names of all effects there are: look at it if a set in your
-language can name one. **An answer that cannot be given is `{"error":"why"}`**, in words for a person.
+`ask` says which it is. A set (`code`) is 1 MB at most. A question may have `effects`, the names of the effects that there are, of all modules that are added: look at it if a set in your
+language can name one. (In `fx-names` and `takes-fx` those are among them that a module would bring which susynth knows of and which is not added.) **An answer that cannot be given is `{"error":"why"}`**, in words for a person.
 
 ### `describe`
 
@@ -148,8 +163,24 @@ language can name one. **An answer that cannot be given is `{"error":"why"}`**, 
 | `versions` | no | the versions a set can ask for. For Glicol's engines: leave it out |
 | `notes_word` | no | what the language calls the place where a part's notes are written, for the editor's words. None: "notes" |
 
-`can` has the abilities beyond reading. `check` and `play` are promised; the others that `kit/modwire` has may be replaced one day, each under another
-name.
+`can` has the abilities beyond reading. `check` and `play` are promised, and `fx-names` and `takes-fx` are below. The others may be replaced one day, each under another
+name; what they ask is in `kit/modwire`. **Leave out what you do not need**: a person then does without what is named here, and is told so where they ask for it.
+
+| In `can` | What a person has by it |
+| --- | --- |
+| `check` | more said by `susynth check`: [below](#mistakes-hints-aimless) |
+| `play` | the sets are played |
+| `solo` | one part alone (Alt+E), and what plays round it as it was |
+| `steps`, `notes` | the grid of steps, and notes typed, moved and transposed in the editor |
+| `write` | a part's notes shown, and written, as steps |
+| `takes` | what is played by hand on a MIDI device is written into the set |
+| `parts` | a part lifted out of a set into a preset, and put into another |
+| `catalog`, `shelf`, `drums`, `example`, `help` | the Sounds page: the language's sounds, presets, drums and examples, and its words explained |
+| `starters` | sets that come with the language |
+| `vary` | `every N:` lines |
+| `plan-drums`, `sets` | `susynth compose` writes sets in it |
+| `site` | the set as the language's own web page takes it |
+| `conduct`, `expand`, `tell` | Glicol's, for an engine that makes the sound itself |
 
 ### `read`
 
@@ -164,7 +195,8 @@ Asked at every key: be quick, never fail, and give the same answer for the same 
 
 - `parts`: each voice of the set, its first and last line, and whether it is `heard` (it then has a track).
 - `comments`: those with a line to themselves, `text` without the mark. **susynth keeps a song's sections, mix and takes in them**: leave none out.
-- `tempo`: that the set says; 0 for none. `samples`: those it names, each once. `input`: it plays the audio input.
+- Parts may share lines, and lie in each other's: `first` and `last` are for showing where a part is.
+- `tempo`: that the set says; 0 for none. **Where it says so is the language's own to read, `# bpm 120` among it**, if you want that line to be one of your sets': susynth reads it too, and has the last word ([`run`](#playing-run-until-came-stop)). `samples`: those it names, each once. `input`: it plays the audio input.
 - `mistakes`: `line`, `from`, `to`, `text`, and `warning` for one that the set still plays with: `susynth check` fails it all the same, and it is rendered. `absent`, beside `warning`: the sound is the
   language's own, and is not in this module; the set is then no worse for it.
 
@@ -172,6 +204,24 @@ Asked at every key: be quick, never fail, and give the same answer for the same 
 
 Asked with `code` as `read` is, of a language that has `check` in `can`. Each is answered with `{"mistakes":[…]}`: what cannot be done, what is done but
 not as it may seem, and lines that are aimed at nothing.
+
+**Which to use.** Most languages need none of these:
+
+- **`read`** has what is wrong with the text. The editor shows it as it is typed, and `susynth check` says all of it.
+- **`run`** says whether the set is taken, with what only it can know: which samples and voices there are. Where it refuses a set, the first reason is told, and how many more there are.
+- **`mistakes`** is for what takes too long to find at every key. **`susynth check` then asks it in place of `read`'s**, so it has those too.
+
+**susynth's own lines are susynth's to check**, whatever you can: a section, a level, a bus, a send or a duck that names what is not there, a word that is a letter out, and a line that does
+[nothing for your language](#which-of-susynths-lines-reach-a-language-of-notes). `susynth check` warns of each at its line, and the set passes.
+
+### Which of susynth's lines reach a language of notes
+
+They are lines of comment in the set. You do nothing for any of these: susynth does them with the notes and the sound of your parts.
+
+| | |
+| --- | --- |
+| Heard | `bpm`, `time` (how long susynth's bars are; your tempo is not changed by it), `section`, `song repeat`, a section's `tempo` and `level`; a part's `level`, `gain`, `through`, `sends`, `ducks`, `plays` (an instrument, where you have no voice); `bus`, `move`, `set`, `lfo`, `master`, `midi` (levels, filters, sections, a plug-in, and `midi notes play`) |
+| Do nothing, and `check` says so | `swing`, `humanise`, a part's `vel`, `len`, `slide`, `arp`, `strum`, `follows`, `drummer`, `sings`; `chords`, `pattern`, `PART in SECTION:`; a section's `key`; `record`, `fit`; `midi … sets` |
 
 ### `fx-names`
 
@@ -223,7 +273,13 @@ For a language that has `play` in `can`. susynth keeps the time; the language ha
 - The answer has the set's `mistakes`. With one that is no `warning` the code is **not taken**, and what plays goes on.
 - `afresh` true (susynth 2.1.0 does not send it; a later one may, and `modules check NAME SET` tries it once): forget all that played; each part starts at `at`, and `id`s may begin from 1 again. Else the code *changes* what plays: a part that is in both goes on, as your
   language has it.
-- `tempo` is susynth's, for a set that says none. `samples` and `voices` are the names that can be sounded: a set that names another gets a `warning`. **Where
+- **`tempo` is the tempo to play at, always**, in beats a minute: the set's own, as `read` gave it or as susynth's line `# bpm` has it, or that of the section that plays, or the one that susynth is at (120 at first). Where the set says one tempo in its own words and
+  another in `# bpm`, the one in `run` is the one, and `check` tells the person that they differ. (A section with a tempo of its own is begun as a new set is, with `at` 0.)
+- **An `at` above 0 means that the set has been playing since 0**, whether this copy was there or not: work out where each part is by then, and go on from there. Give nothing from before `at`. It is so in every case: for a change
+  as it plays, for a copy that was started after another stopped, for a set run while another plays, and for `susynth events -then`. A copy that begins at its own start in place of this is out of step with the bars from then on.
+- **A change is not held for the bar**: `at` is the earliest moment, the furthest that you were asked for, and no bar line as a rule. When a part takes the change up is yours: at once, on its next beat, or when it comes round. Over the code of a
+  language of notes the editor does not say that a change lands on the bar.
+- `samples` and `voices` are the names that can be sounded: a set that names another gets a `warning`. **Where
   `voices` is not there, say nothing of a voice**: what plays the notes has none by name, and a warning fails `susynth check`. The same goes for `samples`.
   `lengths` are the seconds that the first of `samples`, the person's own, last (0: not known).
 
@@ -231,6 +287,7 @@ For a language that has `play` in `can`. susynth keeps the time; the language ha
 
 - **Every event before `up_to` has now been given.** It is `to` when that is all; less when you stopped at `most`, and you are asked again. `most` 0, or left
   out: as many as you like, up to 8,192.
+- A note whose time you round up may come to lie at `to` or past it, and is lost, as is one rounded down below what was asked for before. Hold times as whole numbers of something small, or as the floats they are.
 - Events are in the order of their times, none before the last answer's `up_to`, all before `to`. Those of one time are in an order that is the
   same each time.
 - Before any code was taken it is an error (`{"error":"no set has been run"}`), so that a language that was started again is not taken for a silent one.
@@ -289,6 +346,11 @@ Each has `at` and `kind`, and may have `part`, and `line`, `from` and `to`: wher
 | `id` | a number of a note that may be changed, or of an effect: from 1, **below 2 to the 40th**, and never given twice until a `run` that is `afresh` |
 | `into` | the `id` of the effect that it plays into |
 
+**Whether a note is in an effect goes by the events' order, which is that of their times**, and not by when they arrive: a note that comes after the `effect-end` is played without the effect, though it still rings, and one that comes
+before it is in it to its own end. An effect opened after that end, `into` it, lies in none. Give no note `into` an effect that has ended: `langtest.CheckNotes` refuses it.
+
+**susynth 2.1.0 takes a `tempo` event and does nothing with it or its `beats` yet**: bars are counted by the set's own `bpm` and `time` lines. Give them all the same: a later one may count by them.
+
 **How a note is changed as it sounds.** A `change` has the note's `id` and `options`, and these are names that your language and what plays its notes agree on: susynth has none of its own, for the pitch and the level neither. The kit's
 example says `level` and `level_slide`; Sonic Pi says `note`, `amp`, `note_slide`. `pitch` and `level` of the event itself are not looked at in a `change`.
 
@@ -320,7 +382,8 @@ and one is above 0 and up to 1".
 | `at` | not before the event before it, not after `up_to`, and before `to` |
 | a message sent | 1,000 of each kind in a second; 1,024 bytes of text; 64 values; no system exclusive MIDI |
 
-**The whole answer is refused**, and the set stops with an error, where it has more events than `most`, or more than 8,192, or an `up_to` past `to` or before the last one. A `part`, `line`,
+**The whole answer is refused**, and the set stops with an error, where it has more events than `most`, or more than 8,192, or an `up_to` past `to` or before the last one, by half a frame or more. A render then ends with that error, and
+leaves no file. A part that `read` did not name has no track, and its notes are heard; name in `read` each part that you can foresee. A `part`, `line`,
 `from` or `to` that cannot be is taken off, and its event plays; a kind that susynth does not know is left out in silence.
 
 ## A language in a helper: the lines
