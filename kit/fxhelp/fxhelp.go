@@ -139,6 +139,11 @@ func (s *served) run(src fx.Source) {
 			reg.Close()
 		}
 	}()
+	defer func() {
+		if r, ok := unit.(fx.Releaser); ok {
+			r.Release()
+		}
+	}()
 	for j := range s.jobs {
 		switch j.what {
 		case "new":
