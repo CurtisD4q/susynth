@@ -44,7 +44,7 @@ func taps() Manifest {
 	return Manifest{
 		Susynth: 1, Name: "taps", Kind: KindLanguage, Version: "0.1.0", About: "Knocks on a door.",
 		License: "MIT", Source: "https://example.org/taps", Extensions: []string{".taps"},
-		Files: map[string]File{"reader": {Name: "reader.wasm", SHA256: sum("\x00asmREADER")}, "engine": {Name: "engine.wasm"}},
+		Files: map[string]File{"reader": {Name: "reader.wasm", SHA256: sum("\x00asmREADER")}, "extra": {Name: "engine.wasm"}},
 	}
 }
 
@@ -53,7 +53,7 @@ var tapsFiles = map[string]string{"reader.wasm": "\x00asmREADER", "engine.wasm":
 func TestAModuleIsReadAndChecked(t *testing.T) {
 	dir := write(t, filepath.Join(t.TempDir(), "taps"), taps(), tapsFiles)
 	m, err := Read(dir)
-	if err != nil || m.Name != "taps" || m.Dir != dir || m.Files["engine"].Name != "engine.wasm" {
+	if err != nil || m.Name != "taps" || m.Dir != dir || m.Files["extra"].Name != "engine.wasm" {
 		t.Fatalf("%+v %v", m, err)
 	}
 	for why, change := range map[string]func(*Manifest){
@@ -69,12 +69,12 @@ func TestAModuleIsReadAndChecked(t *testing.T) {
 		"ending of its files":                 func(m *Manifest) { m.Extensions = nil },
 		"not a file ending":                   func(m *Manifest) { m.Extensions = []string{"taps"} },
 		`"reader" file`:                       func(m *Manifest) { delete(m.Files, "reader") },
-		"plain file name":                     func(m *Manifest) { m.Files["engine"] = File{Name: "../engine.wasm"} },
-		"not a plain file name":               func(m *Manifest) { m.Files["engine"] = File{Name: "sub/engine.wasm"} },
-		"a plain file name":                   func(m *Manifest) { m.Files["engine"] = File{Name: "Module.JSON"} },
-		"named twice":                         func(m *Manifest) { m.Files["engine"] = File{Name: "READER.wasm"} },
-		"hex digits":                          func(m *Manifest) { m.Files["engine"] = File{Name: "engine.wasm", SHA256: "abc"} },
-		"sha256 differs":                      func(m *Manifest) { m.Files["engine"] = File{Name: "engine.wasm", SHA256: sum("OTHER")} },
+		"plain file name":                     func(m *Manifest) { m.Files["extra"] = File{Name: "../engine.wasm"} },
+		"not a plain file name":               func(m *Manifest) { m.Files["extra"] = File{Name: "sub/engine.wasm"} },
+		"a plain file name":                   func(m *Manifest) { m.Files["extra"] = File{Name: "Module.JSON"} },
+		"named twice":                         func(m *Manifest) { m.Files["extra"] = File{Name: "READER.wasm"} },
+		"hex digits":                          func(m *Manifest) { m.Files["extra"] = File{Name: "engine.wasm", SHA256: "abc"} },
+		"sha256 differs":                      func(m *Manifest) { m.Files["extra"] = File{Name: "engine.wasm", SHA256: sum("OTHER")} },
 		"it has no":                           func(m *Manifest) { m.Files["extra"] = File{Name: "missing.wasm"} },
 		"what a file is for":                  func(m *Manifest) { m.Files["Bad Role"] = File{Name: "engine2.wasm"} },
 	} {
@@ -149,7 +149,7 @@ func TestModulesAreAddedListedAndRemoved(t *testing.T) {
 	// a newer one takes its place, whole
 	newer := taps()
 	newer.Version = "0.2.0"
-	delete(newer.Files, "engine")
+	delete(newer.Files, "extra")
 	src2 := write(t, filepath.Join(t.TempDir(), "taps"), newer, map[string]string{"reader.wasm": "\x00asmREADER"})
 	if m, err := Add(dir, src2, true); err != nil || m.Version != "0.2.0" {
 		t.Fatal(m, err)

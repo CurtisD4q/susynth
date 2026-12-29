@@ -158,6 +158,10 @@ var (
 	goodSum     = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
+// engined is the one module whose engine susynth plays: what an engine is asked is
+// Glicol's, and no part of the interface that a module of another can go by.
+const engined = "glicol"
+
 // GoodName reports whether name can be a module's: a small letter, then
 // small letters, digits and -, forty at most, so that it is a folder's
 // name anywhere.
@@ -223,6 +227,8 @@ func (m Manifest) check() error {
 			return fmt.Errorf("%q is not a plain file name", f.Name)
 		case f.SHA256 != "" && !goodSum.MatchString(f.SHA256):
 			return fmt.Errorf("the sha256 of %s is not 64 small hex digits", f.Name)
+		case (role == "engine" || strings.HasPrefix(role, "engine-")) && m.Name != engined:
+			return errors.New("it names an engine, and only the Glicol module has one that susynth can play: what an engine is asked is Glicol's own. Another language gives its notes, and the module's voices or susynth's sound them (docs/modules.md)")
 		case isHelper(role) && f.SHA256 == "":
 			// a program that is run as it is must be the one its module names
 			return fmt.Errorf("%s is a program, and its module does not give its sha256", f.Name)

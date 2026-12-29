@@ -91,7 +91,11 @@ Each entry of `files` has a key, which says what the file is for, and two fields
 | `name` | the file's name in the module's folder: letters, digits, `.`, `_` and `-`, 80 characters at most, starting with a letter or digit, with no `..` in it, and not `module.json`. No folders. Two entries may not name the same file, whatever the case of its letters |
 | `sha256` | the SHA-256 of the file, 64 small hex digits (`sha256sum reader.wasm` prints it; capital letters are refused). **Needed for a helper program, and for an engine if it is to be loaded.** For any other file it may be left out; where it is given, it is checked |
 
-A field susynth does not know is refused: `module.json` may hold only the fields above.
+| `needs` | no | the least [interface](#the-interface-and-its-number) susynth has to have for it | a number from 1. One that needs more than this susynth has is refused as needing a later one |
+
+**A field susynth does not know** does not stop the module: a later susynth may know it. `modules add` and `susynth
+modules` say which it is, as it may be a slip. One that begins with `x-` is yours, and nothing is said of it. In `files`, whose
+programs are run, only `name` and `sha256` are taken.
 
 **Sizes.** `module.json` may be 64 KiB at most, and each file 64 MiB at most. Every file must
 be a plain file: a link, a folder or a device is refused.
@@ -104,6 +108,24 @@ first by name has it, and `susynth modules` says so. Sets are played with the mo
 reader gives in its `Describe`, and the folder in the modules folder (which `add` names for
 you). The reader's `Extensions` must each be among `extensions` in `module.json` too. `add`
 does not look inside the reader, so a disagreement shows only at `modules check NAME`.
+
+## The interface and its number
+
+All that a module and susynth agree on is one interface with one number, now **1**: `module.json`, the questions
+of `kit/modwire`, and the lines and the memory of a helper. The number goes up when something in it is taken away or comes
+to mean something else, and never for what is added. How something is added, and what each side does with what it does not know, is in
+[the interface's page](design/module-interface-1.md). What it was as it was given out is written down in `kit/testdata/interface-1`.
+
+- **susynth says its number**: `"interface": 1` in the `describe` question, and the environment variable `SUSYNTH_INTERFACE=1` to a helper.
+- **A language says its own** in its answer to `describe`, as `"interface": 1`. In Go, `kit/modwire` does it, and a reader that wants to know
+  susynth's has a method `AskedBy(number int)` (`lang.AskedBy`).
+- **Names in JSON are in small letters**, with `_` between words. Modules from before wrote some with capitals (`CommentMark`); those are read as well.
+- **An option may be a text**: `{"name": "vowel", "value": 0, "type": "text", "text": "a"}`. One whose `type` you do not know, leave out; do not read
+  its `value` as a number.
+- **Which effects a language takes** by name it says itself, if it answers `takes-fx` (`lang.EffectTaker`): for each name whether it is taken, and if not what
+  to write instead. susynth then does not tell a person to add a module that would not help.
+
+An `engine` is no part of it: what an engine is asked is Glicol's own, and a module of another name that lists one is refused.
 
 ## The commands
 
@@ -273,7 +295,7 @@ it is about, `the knock module's reader is not loaded:`, which the table leaves 
 | an ending without its dot | `"knock" is not a file ending (one is a dot and letters, such as .glicol)` | `".knock"` |
 | a file in a folder (`"bin/reader.wasm"`) | `"bin/reader.wasm" is not a plain file name` | the file beside `module.json`, named without a folder |
 | the file is a link | `reader.wasm is not a plain file` | copy it, do not link it |
-| a field of your own in `module.json` | `module.json is not read: json: unknown field "author"` | take it out |
+| a field of your own in `module.json` | nothing is refused; `modules add` says `module.json says "author", which this susynth does not know: a later one may do more with this module` | begin its name with `x-`, or take it out |
 | a comma too many, or other broken JSON | `module.json is not JSON at line 7: invalid character ']' looking for beginning of value` | the line is given; `python3 -m json.tool module.json` finds it too |
 | gave `add` the `module.json` and not its folder | `it is a file: give the folder that holds module.json` | give the folder |
 | added it twice | `you have a module called knock already: modules add -replace FOLDER puts this one in its place` | `-replace` |
@@ -461,12 +483,8 @@ With Glicol taken out of the program:
   what Glicol's does, or is a language in a helper that gives notes. One whose module has a reader
   alone is read (`susynth check SET`, `modules check NAME SET`) and not played. The editor does not
   start without the Glicol module; the commands that play or check a set do.
-- **The engine of a new language.** `module.json` may list an `engine` file, and `add` checks
-  and copies it. It is loaded only if it gives its `sha256`, and it is asked what Glicol's
-  engine is asked. (The Glicol module has engine files from its version
-  0.4.0; with an older one nothing plays.) A
-  language of your own cannot be given an engine yet, and this guide does not say how one is
-  written.
+- **The engine of a new language.** There is none: a module of another name than `glicol` that lists an `engine` is refused. What an
+  engine is asked is Glicol's own, and no part of [the interface](#the-interface-and-its-number).
 - **A reader that is not written in Go** has no guide. What susynth asks is three exported
   functions and JSON (`kit/modwire`), so another language could answer it, and nobody has
   tried.
