@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -42,6 +43,7 @@ const (
 	setOSC
 	setOSCAddr
 	setOSCIn
+	setOSCSets
 	setMidiDev
 	setMidiClock
 	setMidiIn
@@ -94,6 +96,7 @@ var settingRows = [numSettings]settingRow{
 	setOSC:         {"OSC → SuperDirt", "send every note [[{Lang}'s {notes}s play||the set plays]] to SuperDirt, as /dirt/play bundles over UDP"},
 	setOSCAddr:     {"OSC address", "Enter to edit host:port (SuperDirt default 127.0.0.1:57120)"},
 	setOSCIn:       {"OSC in", "take OSC messages from this computer: /glicol/amp 0.5 sets the first number of ~amp as it plays · Enter to set the port (8000 unless you change it)"},
+	setOSCSets:     {"OSC from sets", "whether the OSC that a set sends itself (osc, osc_send) goes out: off, to programs on this computer, or to one more address too · a set may be somebody else's, and a program that listens may do as it is told, so it is off until you turn it on · Enter gives the address, e.g. 192.168.1.20"},
 	setMidiDev:     {"MIDI output", "where the notes [[{Lang}'s {notes}s play||the set plays]], and MIDI clock, go: one channel per track, drums on 10 · ←→ cycle detected devices · Enter to type a device path, e.g. /dev/snd/midiC1D0"},
 	setMidiClock:   {"MIDI clock", "send clock, start and stop to the MIDI output, so external gear follows the tempo"},
 	setMidiIn:      {"MIDI input", "knobs for MIDI learn, and for {//} midi comments in the set · ←→ all devices, one, or off · Enter to type a path"},
@@ -189,6 +192,14 @@ func (a *App) settingValue(i int) string {
 			return short
 		}
 		return fmt.Sprintf("on, port %d", a.cfg.OSCInPort)
+	case setOSCSets:
+		switch a.cfg.OSCSets {
+		case oscHere:
+			return "this computer"
+		case oscAddress:
+			return "this computer and " + a.cfg.OSCSetsTo
+		}
+		return "off"
 	case setMidiDev:
 		if a.cfg.MidiDev == "" {
 			return heldOr(a.heldOff.MidiDev, a.midiDevWhy)
@@ -276,6 +287,9 @@ func (a *App) settingValue(i int) string {
 	}
 	return ""
 }
+
+// changesItself says when a change is heard of a language that has that itself.
+const changesItself = "when a change is heard is {Lang}'s own to say: for its sets this makes no difference"
 
 // changeOn is when changes are heard: bar (the default, Glicol's way) or
 // now.
@@ -395,6 +409,18 @@ func (a *App) changeSetting(i, d int, enter bool) {
 			return
 		}
 		a.cfg.OSCIn = !a.cfg.OSCIn
+		a.applyOutputs()
+	case setOSCSets:
+		if enter {
+			a.startPrompt("oscsets", "sets may send OSC to this computer and to (an address such as 192.168.1.20): ", a.cfg.OSCSetsTo)
+			return
+		}
+		ways := []string{"", oscHere}
+		if a.cfg.OSCSetsTo != "" {
+			ways = append(ways, oscAddress)
+		}
+		i := max(0, slices.Index(ways, a.cfg.OSCSets))
+		a.cfg.OSCSets = ways[((i+d)%len(ways)+len(ways))%len(ways)]
 		a.applyOutputs()
 	case setMidiDev:
 		if enter {
@@ -543,6 +569,9 @@ func (a *App) oscInOff() (short, why string) {
 // settingHint is the line below the settings, about the row i.
 func (a *App) settingHint(i int) string {
 	hint := a.w(settingRows[i].hint)
+	if i == setChangeOn && a.changesItself() {
+		return a.w(changesItself)
+	}
 	if i == setOSCIn && !a.cfg.OSCIn {
 		if _, why := a.oscInOff(); why != "" {
 			return why + " · " + hint
@@ -671,6 +700,7 @@ func (a *App) applyOutputs() {
 			next = append(next, o)
 		}
 	}
+	next = append(next, a.openSets())
 	old := a.outs
 	a.outs = next
 	a.eng.SetOutputs(next)

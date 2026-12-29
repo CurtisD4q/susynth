@@ -6,7 +6,6 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/modules"
-	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
@@ -42,28 +41,14 @@ func lacks(l lang.Reader, code string) (out []lack, broken []string) {
 	if BrokenEffects != nil {
 		broken = BrokenEffects()
 	}
-	var own func(name string) string
-	owns := map[string]bool{} // each effect is asked of once, however many lines name it
 	add := func(line int, name string) {
 		if slices.Contains(have, name) {
 			return
 		}
-		// one that the language has its own answer to is not a module's to
-		// bring: it is refused with the module here too, and the language says
-		// what to write (// bus b lpf in Glicol)
-		if own == nil {
-			own = plughost.Ask(l, have).Says
-			if own == nil {
-				own = func(string) string { return "" }
-			}
-		}
-		if _, asked := owns[name]; !asked {
-			owns[name] = own(name) != ""
-		}
-		if owns[name] {
-			return
-		}
 		k, known := modules.BringsEffect(name)
+		if known && refuses(l, name) {
+			return // to add the module would not help: the language says what is wrong
+		}
 		its := known && slices.ContainsFunc(broken, func(why string) bool { return strings.Contains(why, "the "+k.Name+" module") })
 		// an effect that is not known, while an added module's effects are not
 		// here: it may be one of that module's, and susynth cannot know
@@ -84,6 +69,23 @@ func lacks(l lang.Reader, code string) (out []lack, broken []string) {
 	}
 	slices.SortStableFunc(out, func(a, b lack) int { return a.line - b.line })
 	return out, broken
+}
+
+// refuses reports whether the language l does not take the effect called name, though
+// the module that brings it be added: it has something of its own for it.
+func refuses(l lang.Reader, name string) bool {
+	if t, ok := lang.As[lang.EffectTaker](l); ok {
+		got := t.TakesEffects([]string{name})
+		return len(got) == 1 && !got[0].Taken
+	}
+	// one that is not asked so is given every effect susynth knows of, and gives
+	// back those that it takes
+	fx, ok := lang.As[lang.FXNamer](l)
+	if !ok || songmodel.EffectNames == nil || !slices.Contains(songmodel.EffectNames(), name) {
+		return false
+	}
+	names := fx.FXNames()
+	return len(names) > 0 && !slices.Contains(names, name)
 }
 
 // OptionalEffects is the comment line, after the language's comment mark, by

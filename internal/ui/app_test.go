@@ -21,6 +21,7 @@ func testApp() *App {
 		page:  pagePlay,
 		ps:    pageState{closed: map[string]bool{}},
 	}
+	a.scripts.wait = time.Minute // what a test's set writes is known, however slow the computer is
 	a.lineSnap = a.ed.Lines()
 	a.eng.Play()
 	a.eng.ThreadStarted("drums", true)

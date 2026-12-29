@@ -219,6 +219,7 @@ type Engine struct {
 	wallBegin      time.Time
 	samplesAtBegin int64
 	startPending   bool
+	sentNotes      map[sentKey]bool // the MIDI notes that chains began themselves, and whether each went out
 	outputDelay    time.Duration
 	lastClock      int64
 
@@ -397,6 +398,7 @@ func (e *Engine) stopLocked() {
 	e.pluginQuiet()
 	e.plugLast = nil
 	e.bends = nil
+	e.sentNotes = nil // the outputs end them (KindPanic)
 	if len(e.outputs) > 0 {
 		e.emit(Event{Kind: KindStop, At: time.Now()})
 		e.emit(Event{Kind: KindPanic, At: time.Now()})

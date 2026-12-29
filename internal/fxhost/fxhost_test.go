@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -76,8 +77,11 @@ func open(t *testing.T, wait time.Duration) (*Host, *logs) {
 func TestAnEffectOfAHelper(t *testing.T) {
 	h, _ := open(t, 0)
 	names := h.Names()
-	if len(names) != 6 || names[0] != "test_crash" || names[4] != "test_key" || h.DefaultMix("test_half") != 0.25 || h.DefaultMix("nothing") != 1 {
+	if len(names) != 7 || names[0] != "test_crash" || names[4] != "test_key" || h.DefaultMix("test_half") != 0.25 || h.DefaultMix("nothing") != 1 {
 		t.Fatalf("names: %v", names)
+	}
+	if half, key := fx.TimesOf(h, "test_half"), fx.TimesOf(h, "test_key"); !slices.Equal(half, []string{"hold"}) || !slices.Equal(key, fx.BeatTimes) {
+		t.Errorf("the times of test_half are %q, and of test_key %q", half, key)
 	}
 	if h.New("nothing", 48000, nil) != nil {
 		t.Fatal("an effect the helper has not was made")
@@ -87,9 +91,6 @@ func TestAnEffectOfAHelper(t *testing.T) {
 		t.Fatal("not made")
 	}
 	defer Free(u)
-	if u.KillDelay() != 2.5 {
-		t.Errorf("it lives on %v s", u.KillDelay())
-	}
 	in := []float32{0.8, -0.4, 0.2, 0}
 	out := make([]float32, 4)
 	u.Process(out, in)
@@ -98,8 +99,8 @@ func TestAnEffectOfAHelper(t *testing.T) {
 	}
 	u.Set(map[string]float64{"gain": 2})
 	u.Process(out, in)
-	if out[0] != 1.6 || u.KillDelay() != 20 {
-		t.Errorf("after set: %v, lives on %v", out, u.KillDelay())
+	if out[0] != 1.6 {
+		t.Errorf("after set: %v", out)
 	}
 	// more sound than one block holds is handed over in pieces
 	long := make([]float32, 2*(2*fxhelp.MaxFrames+100))
@@ -157,6 +158,28 @@ func TestAHelperThatStopsIsStartedAgain(t *testing.T) {
 	}
 	if !l.has("stopped and was started again") {
 		t.Errorf("nothing was said: %v", l.lines)
+	}
+}
+
+// A helper that writes a line that is none of the protocol's is ended and started
+// again, as one of a language or of voices is, and the person is told why.
+func TestAHelperThatWritesAnotherLineIsStartedAgain(t *testing.T) {
+	h, l := open(t, 0)
+	half := h.New("test_half", 48000, map[string]float64{"gain": 3})
+	in, out := []float32{0.5, 0.25}, make([]float32, 2)
+	h.New("test_line", 48000, nil).Process(out, in)
+	for until := time.Now().Add(20 * time.Second); !l.has("the test effects wrote a line that is none of susynth-fx's: the program was ended and started again"); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(until) {
+			t.Fatalf("said %q", l.lines)
+		}
+	}
+	for until := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if half.Process(out, in); out[0] == 1.5 {
+			break
+		}
+		if time.Now().After(until) {
+			t.Fatalf("the effect was not made again: %v", out)
+		}
 	}
 }
 

@@ -341,3 +341,48 @@ func TestWhatCouldNotBeReadIsKept(t *testing.T) {
 		t.Error("the old file of plug-in sounds is still there")
 	}
 }
+
+// A chain whose name a script puts together has its place in the mix kept by
+// ^S and given back by ^O. One that is gone has not, unless the script cannot
+// be run: what was there is kept then.
+func TestTheMixOfWhatJavaScriptWritesIsKept(t *testing.T) {
+	for name, c := range map[string]struct {
+		js  string
+		all bool
+	}{
+		"it runs":  {`##return [1,2].map(i => "v" + i + ": saw " + (55 * i) + " >> mul 0.1").join("\n")#`, false},
+		"it fails": {`##return nothing.like("v" + 1)#`, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := stateApp(t)
+			t.Setenv("SUSYNTH_CACHE", engineCache)
+			a.ed.SetText("// bpm 120\n" + c.js + "\no: sin 440 >> mul 0.1\n")
+			a.eng.ThreadStarted("v1", true) // as the set playing has it
+			a.startMix = map[string]engine.TrackMix{"o": {Level: 0.9}, "secretchain": {Level: 0.2}}
+			for _, tr := range a.eng.Snapshot().Tracks {
+				if tr.Name == "v1" {
+					a.eng.AdjustLevel(tr.ID, -0.7) // by hand
+				}
+			}
+			a.saveSet("s")
+			st, err := songstate.Read(songstate.Path(a.setFile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved := st.Mix.Tracks["v1"].Level
+			if _, there := st.Mix.Tracks["secretchain"]; saved < 0.25 || saved > 0.35 || there != c.all {
+				t.Errorf("saved: %+v", st.Mix.Tracks)
+			}
+			b := testApp()
+			b.cfg = config.Default()
+			b.loadSet("s")
+			if got := b.startMix["v1"].Level; got != saved || b.startMix["o"].Level != 0.9 {
+				t.Errorf("opened again, v1 begins at %g, of %+v: %q", got, b.startMix, b.status)
+			}
+			b.saveSet("s") // saved again without having been played
+			if st, _ := songstate.Read(songstate.Path(b.setFile)); st.Mix.Tracks["v1"].Level != saved {
+				t.Errorf("saved again: %+v", st.Mix.Tracks)
+			}
+		})
+	}
+}

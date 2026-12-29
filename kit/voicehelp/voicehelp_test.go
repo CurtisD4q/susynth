@@ -386,3 +386,101 @@ func FuzzServe(f *testing.F) {
 		_ = Serve(&steps{}, strings.NewReader(lines), io.Discard)
 	})
 }
+
+// ramps are notes that say where they are: each frame is its number, in thousands. A "stiff" one cannot be begun part-way.
+type ramps struct{}
+
+type ramp struct{ at, end int }
+
+type stiff struct{ r *ramp }
+
+func (ramps) Names() Names    { return Names{Voices: []string{"ramp", "stiff"}} }
+func (ramps) Open(int) Voices { return ramps{} }
+func (ramps) Start(ev lang.Event) (Voice, error) {
+	r := &ramp{end: int(math.Round(ev.Length * rate))}
+	if ev.Voice == "stiff" {
+		return stiff{r}, nil
+	}
+	return r, nil
+}
+
+func (r *ramp) Skip(frames int) bool { r.at += frames; return r.at < r.end }
+func (r *ramp) Make(out []float32) bool {
+	for i := 0; i+1 < len(out) && r.at < r.end; i += 2 {
+		out[i], out[i+1] = float32(r.at)/1000, -float32(r.at)/1000
+		r.at++
+	}
+	return r.at < r.end
+}
+func (s stiff) Make(out []float32) bool { return s.r.Make(out) }
+
+// Where the helper is held up as a long note begins, the note is heard from where it would be by then, and ends when it
+// would. One that is nearly over, or is short, is left out and counted, as is one that cannot be begun part-way.
+func TestALongNoteThatBeganInAGap(t *testing.T) {
+	l, _ := talk(t, ramps{})
+	p := open(t, l)
+	p.Give([]Note{
+		note(0, 1, 6, 1, "ramp"),     // four seconds of it to come
+		note(1, 1, 2.3, 1, "ramp"),   // less than has passed
+		note(2, 2.8, 0.6, 1, "ramp"), // short
+		note(3, 1, 6, 1, "stiff"),
+		note(4, 3.07, 0.2, 1, "ramp"), // no more than a little late
+	}, 9)
+	at := int64(3 * rate)
+	into := make([][]float32, 5)
+	for i := range into {
+		into[i] = make([]float32, 960)
+	}
+	slots := []int{0, 1, 2, 3, 4}
+	p.Render(at, 480, slots, into, 0) // the helper is at 0, or not much after it
+	for end := time.Now().Add(5 * time.Second); p.ready() < at+480 && time.Now().Before(end); time.Sleep(time.Millisecond) {
+	}
+	if !p.Rings(0, at) || !p.Rings(4, at) || p.Rings(1, at+48000) || p.Rings(2, at+48000) || p.Rings(3, at+48000) {
+		t.Errorf("rings: %v, %v, %v, %v, %v", p.Rings(0, at), p.Rings(1, at), p.Rings(2, at), p.Rings(3, at), p.Rings(4, at))
+	}
+	got := heard(t, p, at, 5*rate, 480, slots...)
+	first := slices.IndexFunc(got[0], func(v float32) bool { return v != 0 })
+	if first < 0 || first > rate/2 {
+		t.Fatalf("the long note is heard from %d", first)
+	}
+	for i, v := range got[0] {
+		want := float32(0)
+		if n := 2*rate + i; i >= first && n < 6*rate {
+			want = float32(n) / 1000
+		}
+		if v != want {
+			t.Fatalf("frame %d of the long note is %v, want %v", i, v, want)
+		}
+	}
+	for i := 1; i < 4; i++ {
+		if n := slices.IndexFunc(got[i], func(v float32) bool { return v != 0 }); n >= 0 {
+			t.Errorf("note %d is heard at %d", i, n)
+		}
+	}
+	if !slices.Contains(got[4], 9) {
+		t.Error("the note that was a little late is not heard whole")
+	}
+	late := 0
+	for end := time.Now().Add(5 * time.Second); late < 3 && time.Now().Before(end); time.Sleep(time.Millisecond) {
+		_, n := p.Said()
+		late += n
+	}
+	if late != 3 {
+		t.Errorf("%d are late", late)
+	}
+}
+
+// The numbers of players and samples are below 1<<32, and none is used twice: a helper that
+// has had them all is ended, and another counts from 1.
+func TestTheNumbersEnd(t *testing.T) {
+	l, _ := talk(t, &steps{})
+	l.mu.Lock()
+	l.last = math.MaxUint32 - 1
+	l.mu.Unlock()
+	if p := open(t, l); p.id != "4294967295" {
+		t.Errorf("the last is %s", p.id)
+	}
+	if _, err := l.Open(rate); !errors.Is(err, ErrGone) || l.Err() == nil {
+		t.Errorf("one more: %v, and the helper is ended for %v", err, l.Err())
+	}
+}

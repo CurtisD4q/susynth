@@ -237,6 +237,10 @@ func (a *App) mark() string { return a.language().Describe().CommentMark }
 // they tell the person.
 func (a *App) partWord() string { return a.language().Describe().PartWord }
 
+// changesItself is whether the set's language gives its notes ahead of time, and so has
+// itself when a change is heard: the next bar and Settings are for one with an engine.
+func (a *App) changesItself() bool { return runner.GivesNotes(a.tongue().run) }
+
 // w is a line of the program's in the words of the set's language: {part}
 // {parts} {Part} {PART} its word for a part, {Lang} its name, {//} its
 // comment mark, {.ext} its files' ending (helpWords).

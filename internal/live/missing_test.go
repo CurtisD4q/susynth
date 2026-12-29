@@ -160,43 +160,11 @@ func TestASetPlaysWithoutItsOptionalEffects(t *testing.T) {
 	}
 }
 
-// counted counts how often a language is asked for a set's mistakes.
-type counted struct {
-	lang.Reader
-	n *int
-}
-
-func (a counted) Abilities() []any {
-	if in, ok := a.Reader.(lang.Abler); ok {
-		return in.Abilities()
-	}
-	return []any{a.Reader}
-}
-func (a counted) Mistakes(code string) []lang.Mistake {
-	*a.n++
-	c, _ := lang.As[lang.Checker](a.Reader)
-	return c.Mistakes(code)
-}
-func (counted) Hints(string) []lang.Mistake   { return nil }
-func (counted) Aimless(string) []lang.Mistake { return nil }
-
-// The language is asked once of each effect that is not here, and once of a word that is nobody's.
-func TestTheLanguageIsAskedOnceOfAnEffect(t *testing.T) {
-	old, oldNames := engine.UseEffects(fx.Join(synth.Routing{})), songmodel.EffectNames
-	songmodel.EffectNames = func() []string { return modules.EffectNames(engine.EffectNames()) }
-	t.Cleanup(func() { engine.UseEffects(old); songmodel.EffectNames = oldNames })
-	n := 0
-	lacks(counted{main.Reader(), &n}, "// a through reverb\n// b through reverb\n// b through echo\n// bus c reverb\na: sin 440 >> mul 0.1\nb: sin 220 >> mul 0.1\n")
-	if n != 3 {
-		t.Errorf("asked %d times of two effects", n)
-	}
-}
-
 // Of an effect that the language would refuse with every module here, no module
 // is said to bring it: what the language has to say of it is said instead.
 func TestAnEffectThatIsTheLanguagesOwnIsNoModules(t *testing.T) {
 	old, oldNames := engine.UseEffects(fx.Join(synth.Routing{})), songmodel.EffectNames
-	songmodel.EffectNames = engine.EffectNames
+	songmodel.EffectNames = func() []string { return modules.EffectNames(engine.EffectNames()) }
 	t.Cleanup(func() { engine.UseEffects(old); songmodel.EffectNames = oldNames })
 	const code = "// bus b lpf\n// a sends 0.3 to b\n// a through hpf\na: sin 440 >> mul 0.1\n"
 	if got := Missing(main.Reader(), code); len(got) != 0 {
@@ -213,4 +181,36 @@ func TestAnEffectThatIsTheLanguagesOwnIsNoModules(t *testing.T) {
 	if got := Missing(main.Reader(), "// bus c reverb\n"+code); len(got) != 1 || !strings.Contains(got[0].Text, "the sonicpi module brings") {
 		t.Errorf("one that a module does bring: %+v", got)
 	}
+}
+
+// An effect that the language has something of its own for is not said to be missing:
+// with the module that brings it the set would be refused all the same. The checker
+// says what is wrong, with the module and without it.
+func TestAnEffectTheLanguageWouldRefuse(t *testing.T) {
+	main := mainLanguage()
+	old, oldNames := engine.UseEffects(fx.Join(synth.Routing{})), songmodel.EffectNames
+	songmodel.EffectNames = func() []string { return modules.EffectNames(engine.EffectNames()) }
+	t.Cleanup(func() { engine.UseEffects(old); songmodel.EffectNames = oldNames })
+	got := Missing(main.Reader(), "// bus a reverb\n// bus b ixi_techno\n// bus c nbpf\nk: seq 60 >> bd 0.2\n")
+	if len(got) != 1 || got[0].Line != 1 {
+		t.Errorf("missing: %+v", got)
+	}
+	for name, want := range map[string]bool{"reverb": false, "ixi_techno": true} {
+		if refuses(main.Reader(), name) != want {
+			t.Errorf("%s: refused %v", name, !want)
+		}
+		if refuses(taker{main.Reader()}, name) == want {
+			t.Errorf("%s: a language that is asked is not listened to", name)
+		}
+	}
+}
+
+// taker is a language that takes ixi_techno, and no reverb.
+type taker struct{ lang.Reader }
+
+func (taker) TakesEffects(names []string) (out []lang.Taken) {
+	for _, n := range names {
+		out = append(out, lang.Taken{Name: n, Taken: n != "reverb"})
+	}
+	return out
 }

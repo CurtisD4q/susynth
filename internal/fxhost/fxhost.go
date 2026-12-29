@@ -15,12 +15,12 @@
 package fxhost
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -32,6 +32,7 @@ import (
 	"github.com/CurtisD4q/susynth/kit/beside"
 	"github.com/CurtisD4q/susynth/kit/fx"
 	"github.com/CurtisD4q/susynth/kit/fxhelp"
+	"github.com/CurtisD4q/susynth/kit/modwire"
 )
 
 var shareMem = beside.Share // a test has none to give
@@ -55,7 +56,8 @@ type Host struct {
 	closed bool          // no helper is started any more
 	asking atomic.Bool   // whether it answers at all is being asked (ask)
 	pong   chan struct{} // it answered
-	hung   []time.Time   // when it was ended for hanging, of late; ask's alone
+	odd    chan struct{} // it wrote a line that is none of fxhelp's
+	hung   []time.Time   // when it was ended for going wrong, of late; of who holds asking
 
 	gone atomic.Bool   // the helper is not running now
 	gen  atomic.Uint32 // how many times it has been started
@@ -90,26 +92,37 @@ func Open(cfg Config) (*Host, error) {
 	if cfg.Name == "" {
 		cfg.Name = "effects helper"
 	}
-	host := &Host{cfg: cfg, stop: make(chan struct{}), pong: make(chan struct{}, 1)}
+	host := &Host{cfg: cfg, stop: make(chan struct{}), pong: make(chan struct{}, 1), odd: make(chan struct{}, 1)}
 	named := make(chan []fxhelp.Named, 1)
 	host.run = helper.Config{
-		Name: cfg.Name, Path: cfg.Path, Protocol: fxhelp.Protocol, Version: fxhelp.Version,
-		Env: append(run.BaseEnv(), collectSooner),
+		StartTimeout: greets,
+		Name:         cfg.Name, Path: cfg.Path, Protocol: fxhelp.Protocol, Version: fxhelp.Version,
+		Env: append(run.BaseEnv(), collectSooner, modwire.InterfaceEnv+"="+strconv.Itoa(modwire.Interface), modwire.KnowsEnv+"="+strings.Join(modwire.Knows(), " ")),
 		OnLine: func(line string) {
-			if text, ok := strings.CutPrefix(line, "say\t"); ok {
-				host.told(text)
+			var got fxhelp.Names
+			text, says := strings.CutPrefix(line, "say\t")
+			list, names := strings.CutPrefix(line, "names\t")
+			if names {
+				var err error
+				got, err = fxhelp.ReadNames([]byte(list))
+				names = err == nil
 			}
-			if list, ok := strings.CutPrefix(line, "names\t"); ok {
-				var got []fxhelp.Named
-				if json.Unmarshal([]byte(list), &got) == nil {
-					select {
-					case named <- got:
-					default:
-					}
-					select {
-					case host.pong <- struct{}{}:
-					default:
-					}
+			switch {
+			case says:
+				host.told(text)
+			case names:
+				select {
+				case named <- got.Effects:
+				default:
+				}
+				select {
+				case host.pong <- struct{}{}:
+				default:
+				}
+			default:
+				select {
+				case host.odd <- struct{}{}:
+				default:
 				}
 			}
 		},
@@ -133,7 +146,10 @@ func Open(cfg Config) (*Host, error) {
 	}
 	select {
 	case host.names = <-named:
-	case <-time.After(10 * time.Second):
+	case <-host.odd:
+		h.Stop(time.Second)
+		return nil, fmt.Errorf("%s %s", cfg.Name, wroteOdd)
+	case <-time.After(greets):
 		h.Stop(time.Second)
 		return nil, fmt.Errorf("%s did not say which effects it has", cfg.Name)
 	}
@@ -185,9 +201,19 @@ func (host *Host) back() {
 	host.gone.Store(host.closed)
 }
 
-// mostHung is how often a helper may hang within a minute and be started
+// mostHung is how often a helper may go wrong within a minute and be started
 // again, as one that stops may stop.
 const mostHung = 3
+
+// greets is how long a helper has to greet, and then to say which effects it has: far
+// more than it needs, as it may be started beside much else.
+const greets = time.Minute
+
+// What a helper is ended for.
+const (
+	noAnswer = "did not answer"
+	wroteOdd = "wrote a line that is none of " + fxhelp.Protocol + "'s"
+)
 
 // ask finds out, beside the sound, whether the helper hangs or only one of
 // its effects does. One that hangs is ended and started again: it would
@@ -214,18 +240,36 @@ func (host *Host) ask() {
 		case <-time.After(host.cfg.Wait * 2 / 5):
 		}
 		if h.State() == helper.Running {
-			host.startAgain(h)
+			host.startAgain(h, noAnswer)
 		}
 	}()
 }
 
-// startAgain ends h, which hangs, and starts another in its place.
-func (host *Host) startAgain(h *helper.Helper) {
+// heardOdd ends a helper that wrote a line that is none of fxhelp's, as those of
+// a language and of voices are ended, and starts another. It reports false where
+// it is being asked whether it answers: then this is to be tried again.
+func (host *Host) heardOdd() bool {
+	if host.asking.Swap(true) {
+		return false
+	}
+	go func() {
+		defer host.asking.Store(false)
+		if h := host.h.Load(); h.State() == helper.Running {
+			host.startAgain(h, wroteOdd)
+		}
+		host.heard() // it may have written more of them
+	}()
+	return true
+}
+
+// startAgain ends h, which went wrong in the way that why says, and starts
+// another in its place. It is called with asking held.
+func (host *Host) startAgain(h *helper.Helper, why string) {
 	host.gone.Store(true) // whoever waits for it waits no longer
 	h.Stop(0)
 	host.hung = slices.DeleteFunc(host.hung, func(at time.Time) bool { return time.Since(at) > time.Minute })
 	if len(host.hung) >= mostHung {
-		host.log(true, host.cfg.Name+" did not answer, again and again: the program is ended and not started again, and the sound goes by unchanged")
+		host.log(true, host.cfg.Name+" "+why+", again and again: the program is ended and not started again, and the sound goes by unchanged")
 		return
 	}
 	host.hung = append(host.hung, time.Now())
@@ -237,7 +281,7 @@ func (host *Host) startAgain(h *helper.Helper) {
 	}
 	next, err := helper.Start(host.run)
 	if err != nil {
-		host.log(true, host.cfg.Name+" did not answer: the program was ended and does not start again ("+err.Error()+"), and the sound goes by unchanged")
+		host.log(true, host.cfg.Name+" "+why+": the program was ended and does not start again ("+err.Error()+"), and the sound goes by unchanged")
 		return
 	}
 	host.mu.Lock()
@@ -249,7 +293,7 @@ func (host *Host) startAgain(h *helper.Helper) {
 		return
 	}
 	host.back()
-	host.log(true, host.cfg.Name+" did not answer: the program was ended and started again, and its effects begin again")
+	host.log(true, host.cfg.Name+" "+why+": the program was ended and started again, and its effects begin again")
 }
 
 // watch notices a helper that has stopped, so that no block waits its
@@ -257,6 +301,7 @@ func (host *Host) startAgain(h *helper.Helper) {
 func (host *Host) watch() {
 	t := time.NewTicker(5 * time.Millisecond)
 	defer t.Stop()
+	odd := false
 	for {
 		select {
 		case <-host.stop:
@@ -267,7 +312,20 @@ func (host *Host) watch() {
 				host.gone.Store(true)
 			}
 			host.mu.Unlock()
+			if odd = odd || host.heard(); odd {
+				odd = !host.heardOdd()
+			}
 		}
+	}
+}
+
+// heard reports whether the helper wrote a line that is none of fxhelp's.
+func (host *Host) heard() bool {
+	select {
+	case <-host.odd:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -291,6 +349,15 @@ func (host *Host) Close() {
 	})
 }
 
+// number is one for a new effect, from 1 and below 1<<32.
+func (host *Host) number() uint32 {
+	for {
+		if n := host.next.Add(1); n != 0 {
+			return n
+		}
+	}
+}
+
 // Names are the effects the helper has, sorted.
 func (host *Host) Names() []string {
 	out := make([]string, len(host.names))
@@ -310,6 +377,16 @@ func (host *Host) DefaultMix(name string) float64 {
 	return 1
 }
 
+// Times are the options of name that the helper said are times (fx.Timed).
+func (host *Host) Times(name string) (options []string, said bool) {
+	for _, n := range host.names {
+		if n.Name == name && n.Times != nil {
+			return *n.Times, true
+		}
+	}
+	return nil, false
+}
+
 // FromHz leaves the options as the set gave them: the helper turns them
 // into what its effects take, when it is given them.
 func (host *Host) FromHz(string, map[string]float64) {}
@@ -323,7 +400,7 @@ func (host *Host) New(name string, sr float64, o map[string]float64) fx.Unit {
 	if !slices.Contains(host.Names(), name) {
 		return nil
 	}
-	u := &unit{host: host, id: host.next.Add(1), name: name, sr: sr, opts: map[string]float64{}}
+	u := &unit{host: host, id: host.number(), name: name, sr: sr, opts: map[string]float64{}}
 	for k, v := range o {
 		u.opts[k] = v
 	}
@@ -474,15 +551,8 @@ func (u *unit) SetKey(key []float32) {
 	u.mu.Unlock()
 }
 
-// KillDelay is how long the effect lives on after its sound is gone.
-func (u *unit) KillDelay() float64 {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	if u.freed {
-		return 0
-	}
-	return u.mem.KillDelay()
-}
+// KillDelay is 0: a helper does not say how long an effect sounds on.
+func (u *unit) KillDelay() float64 { return 0 }
 
 // Process writes the helper's sound for in to out. Where the helper does
 // not answer, out is in: the sound goes by unchanged.

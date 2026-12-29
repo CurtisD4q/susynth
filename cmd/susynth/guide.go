@@ -2,7 +2,6 @@ package main
 
 import (
 	_ "embed"
-	"strings"
 
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
@@ -24,11 +23,10 @@ var mixingText string
 func guideSet() string   { return exampleOf(lang.ExampleGuideSet, "") }
 func guideTraps() string { return exampleOf(lang.ExampleGuideTraps, "") }
 
-// guideSample says whose samples susynth samples lists, and how the
-// language's code names one.
+// guideSample says what susynth samples lists, and how the language's code
+// names one.
 func guideSample() string {
-	name := language.Describe().Name
-	said := strings.ToUpper(name[:1]) + name[1:] + "'s own samples"
+	said := "your sample banks"
 	if word := exampleOf(lang.ExampleSampleWord, "NAME"); word != "" {
 		said += " (" + word + ")"
 	}
@@ -55,8 +53,9 @@ FROM AN IDEA
   susynth guide agents             all of this for an AI agent, turn by turn
   susynth guide mixing             a clear mix in five steps, for a beginner
 
-  A plan's sounds are made with effects, so compose and part need the Sonic Pi module:
-  susynth modules says which modules are here, and where to get one that is not.
+  The set is written in {Lang} and its sounds are made with effects, so compose and
+  part need two modules, {Lang} and Sonic Pi. susynth modules says which modules are
+  here, and where to get one that is not.
 
 THE STEPS
   1. Write the set: comments at the top say the song, {parts} below make the sound.
@@ -105,7 +104,7 @@ A SET
   {//} lead vel 100 60 80                   each note's level; lead len 2 its length, in steps
 `) + guideSet() + inWords(`
 FINDING NAMES
-  susynth samples                  `) + guideSample() + inWords(` and your banks
+  susynth samples                  `) + guideSample() + inWords(`, and the Sonic Pi module's, for .rb sets
   susynth instruments              sampled instruments to install (piano, rhodes, bass...)
   susynth plugins                  the CLAP and VST3 plug-ins found
   susynth plugins "Nekobi"         one plug-in's controls, their ranges, and its presets

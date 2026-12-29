@@ -411,8 +411,10 @@ func (a *App) codeMenu() []menuItem {
 	}
 	items = append(items, item("Select all  ^A", ctrlOf('a')), item("Undo  ^Z", ctrlOf('z')))
 	if a.loopOnCursor() != "" {
+		if _, ok := a.partMover(); ok {
+			items = append(items, item(a.w("This {part} alone  Alt+e"), altOf('e')))
+		}
 		items = append(items,
-			item(a.w("This {part} alone  Alt+e"), altOf('e')),
 			item(a.w("Solo this {part}  Alt+S"), altOf('S')),
 			item("Its level up  Alt+=", altOf('=')),
 			item("Its level down  Alt+-", altOf('-')),

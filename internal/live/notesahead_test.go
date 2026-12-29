@@ -365,6 +365,37 @@ func TestASoundThatIsNotThereIsAnErrorThatASetPlaysWith(t *testing.T) {
 	}
 }
 
+// told is a language that says what is left out as it takes a set, and not when it is asked of its text: only
+// then does it know what the program can play.
+type told struct{ lang.NotePlayer }
+
+func (p told) Run(r lang.Run) ([]lang.Mistake, error) {
+	m, err := p.NotePlayer.Run(r)
+	return append(m, lang.Mistake{Line: 2, Text: "the sample gong is left out here", Warning: true, Absent: true}), err
+}
+
+// A set that names a sound the language leaves out passes, and the sound is named, also where that is said as the set is taken.
+func TestASoundLeftOutThatIsToldAsASetIsTaken(t *testing.T) {
+	if _, err := modtest.Glicol.Source(); err != nil {
+		t.Skip(err)
+	}
+	in := ahead.Runner(rounds.New(), func() (lang.NotePlayer, io.Closer, error) {
+		p, c, err := openRounds()
+		return told{p}, c, err
+	}, ahead.Options{})
+	s := NewIn(in, engine.New(), testCache)
+	defer s.Close()
+	got := s.Check("lead:\n  hit gong\n  play 60\n  rest 1\n")
+	if !slices.Contains(got, Note{Kind: "log", Line: 2, Text: "the sample gong is left out here", Warn: true}) {
+		t.Errorf("checked: %+v", got)
+	}
+	for _, n := range got {
+		if n.Kind == "err" {
+			t.Errorf("it does not pass: %+v", n)
+		}
+	}
+}
+
 // A language that brings its own voices: its notes sound as the voices make
 // them, at the level Glicol's own sound has, and nothing of the program's is
 // heard under or beside them: not the tone, nor a sample twice. The person's

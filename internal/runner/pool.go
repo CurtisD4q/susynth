@@ -255,15 +255,17 @@ func (p *Pool) Render(n int) (lang.Block, error) {
 	}
 	p.wg.Wait()
 	b := &p.block
-	b.Parts, b.Sound, b.Notes = b.Parts[:0], b.Sound[:0], b.Notes[:0]
+	b.Parts, b.Sound, b.Notes, b.Sent = b.Parts[:0], b.Sound[:0], b.Notes[:0], b.Sent[:0]
 	for _, r := range p.res {
 		if r.err != nil {
 			return lang.Block{}, r.err
 		}
 		b.Parts, b.Sound, b.Notes = append(b.Parts, r.block.Parts...), append(b.Sound, r.block.Sound...), append(b.Notes, r.block.Notes...)
+		b.Sent = append(b.Sent, r.block.Sent...)
 	}
 	if len(p.players) > 1 {
 		slices.SortStableFunc(b.Notes, func(x, y lang.Note) int { return x.Frame - y.Frame })
+		slices.SortStableFunc(b.Sent, func(x, y lang.Sent) int { return x.Frame - y.Frame })
 	}
 	return *b, nil
 }

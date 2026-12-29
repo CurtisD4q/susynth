@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/near"
@@ -76,6 +75,16 @@ func Ask(in lang.Reader, here []string) Buses {
 		return b
 	}
 	b.Takes = append([]string{}, fx.FXNames()...)
+	if t, ok := lang.As[lang.EffectTaker](in); ok {
+		b.Says = func(name string) string {
+			if got := t.TakesEffects([]string{name}); len(got) == 1 && !got[0].Taken {
+				return got[0].Instead
+			}
+			return ""
+		}
+		return b
+	}
+	// a language from before it could be asked: what it says of a set that names one
 	c, ok := in.(lang.Checker)
 	if !ok {
 		return b
@@ -91,15 +100,12 @@ func Ask(in lang.Reader, here []string) Buses {
 		}
 		return ""
 	}
-	// what it says of a word that is nobody's is no help with another. It is asked once
-	before := sync.OnceValue(func() string {
-		const nobodys = "zqxjk"
-		none, _, _ := strings.Cut(said(nobodys), nobodys)
-		return none
-	})
 	b.Says = func(name string) string {
+		// what it says of a word that is nobody's is no help with this one
+		const nobodys = "zqxjk"
 		text := said(name)
-		if none := before(); none != "" && strings.HasPrefix(text, none+name) {
+		none, _, _ := strings.Cut(said(nobodys), nobodys)
+		if none != "" && strings.HasPrefix(text, none+name) {
 			return ""
 		}
 		return text
