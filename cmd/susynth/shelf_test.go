@@ -17,7 +17,7 @@ import (
 
 // slowStart is what a command says where compiling its engine takes long:
 // it depends on the machine.
-var slowStart = regexp.MustCompile(`(?m)^starting .*\n`)
+var slowStart = regexp.MustCompile(`(?m)^(starting|still compiling) .*\n`)
 
 // With two languages added, a set is in the one that has its file's
 // ending: check reads a set of each, in its own words. What plays a set

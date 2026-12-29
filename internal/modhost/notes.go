@@ -1,8 +1,10 @@
 package modhost
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -10,12 +12,14 @@ import (
 	"github.com/CurtisD4q/susynth/kit/modwire"
 )
 
-// The bounds on the notes a module gives.
+// The bounds on the notes a module gives. docs/modules.md has them.
 const (
-	maxGiven   = 8192  // the events of one answer
-	maxOptions = 200   // the options of one note
-	maxPitch   = 1000  // a pitch, and as far below 0
-	maxLength  = 86400 // how long a note is held, in seconds
+	maxGiven   = 8192    // the events of one answer
+	maxBar     = 1000    // the beats of a bar
+	maxOptions = 200     // the options of one note
+	maxPitch   = 1000    // a pitch, and as far below 0
+	maxLength  = 86400   // how long a note is held, in seconds
+	maxID      = 1 << 40 // the number of a note or an effect is below it
 )
 
 // Notes is a module's reader as what plays a set (lang.NotePlayer). It is of a
@@ -23,9 +27,10 @@ const (
 // is asked depends on what it was asked before.
 //
 // What it gives is held to what can be, as a reading is. An event that is not
-// in its time, or is of no kind susynth knows, or has a name that is no plain
-// word, is left out; an answer that goes back, or gives more than was asked for,
-// is an error.
+// in its time, or has a name that is no plain word, or a number that cannot be, is
+// left out, and that is said in its place, once for each reason since the set was
+// run. One of no kind susynth knows is left out in silence. An answer that goes
+// back, or gives more than was asked for, is an error.
 func Notes(r *Reader) (lang.NotePlayer, error) {
 	if !r.plays {
 		return nil, fmt.Errorf("the %s module's language gives no notes", r.name)
@@ -40,6 +45,7 @@ type notes struct {
 	// the lines of the one that plays until then
 	text, was []string
 	from      float64
+	said      map[string]bool // why something was left out, since the set was run
 }
 
 func (n *notes) Run(run lang.Run) ([]lang.Mistake, error) {
@@ -54,7 +60,7 @@ func (n *notes) Run(run lang.Run) ([]lang.Mistake, error) {
 		wrong = append(wrong, lang.Mistake{Text: "the " + n.r.name + " module's language refuses the set, and does not say where"})
 	}
 	if !refuses(wrong) {
-		n.text, n.was, n.from = text, n.text, max(run.At, n.upTo)
+		n.text, n.was, n.from, n.said = text, n.text, max(run.At, n.upTo), nil
 	}
 	return wrong, nil
 }
@@ -83,78 +89,176 @@ func (n *notes) Until(to float64, most int) (lang.Given, error) {
 	out, last := lang.Given{UpTo: a.Given.UpTo}, n.upTo
 	for _, e := range a.Given.Events {
 		// at UpTo itself there may be more to come (lang.Given)
-		if e.At < last || e.At > a.Given.UpTo || e.At >= to {
-			continue
+		got, ok, why := e, false, reason{}
+		switch {
+		case e.At < last:
+			why = because("it is given after one of a later time")
+		case e.At > a.Given.UpTo || e.At >= to:
+			why = because("it is of a time past what is given (up_to), or was asked for (to)")
+		default:
+			got, ok, why = n.event(e)
+			last = e.At
 		}
-		if e, ok := n.event(e); ok {
-			out.Events, last = append(out.Events, e), e.At
+		if why.kind != "" && slices.Contains(knownKinds, e.Kind) && !n.said[why.kind] {
+			if n.said == nil {
+				n.said = map[string]bool{}
+			}
+			n.said[why.kind] = true
+			what := "a note is left out"
+			switch {
+			case ok:
+				what = "some of a note's options are left out"
+			case e.Kind != lang.EventNote:
+				what = "an event (" + e.Kind + ") is left out"
+			}
+			said := lang.Event{At: last, Kind: lang.EventMistake, Text: what + ": " + why.text}
+			if text := n.textAt(last); e.Line >= 1 && e.Line <= len(text) {
+				said.Line = e.Line
+			}
+			out.Events = append(out.Events, said)
+		}
+		if ok {
+			out.Events = append(out.Events, got)
 		}
 	}
 	n.upTo = max(n.upTo, out.UpTo)
 	return out, nil
 }
 
-// event is an event with what of it can be, and whether it is one.
-func (n *notes) event(e lang.Event) (lang.Event, bool) {
+// reason is why something is left out: the kind of reason it is, which is said once, and
+// as it is said the first time, with the number that was wrong.
+type reason struct{ kind, text string }
+
+func because(format string, a ...any) reason {
+	kind := format
+	if format == "%s" {
+		kind = fmt.Sprint(a...)
+	}
+	return reason{kind, fmt.Sprintf(format, a...)}
+}
+
+// knownKinds are the kinds of event susynth does something with.
+var knownKinds = []string{lang.EventNote, lang.EventTempo, lang.EventSaid, lang.EventMistake, lang.EventEffect,
+	lang.EventEffectEnd, lang.EventChange, lang.EventMIDI, lang.EventOSC}
+
+// textAt are the lines of the set that is heard at a time.
+func (n *notes) textAt(at float64) []string {
+	if at < n.from {
+		return n.was
+	}
+	return n.text
+}
+
+// event is an event with what of it can be, whether it is one, and why it, or some of
+// it, is not taken (none: all is, or it is of a kind that is not known).
+func (n *notes) event(e lang.Event) (_ lang.Event, ok bool, why reason) {
 	out := lang.Event{At: e.At, Kind: e.Kind}
 	if name(e.Part) {
 		out.Part = e.Part
 	}
-	text := n.text
-	if e.At < n.from {
-		text = n.was
-	}
+	text := n.textAt(e.At)
 	if e.Line >= 1 && e.Line <= len(text) {
 		out.Line = e.Line
 		if width := utf8.RuneCountInString(text[e.Line-1]); e.From >= 0 && e.From < e.To && e.To <= width {
 			out.From, out.To = e.From, e.To
 		}
 	}
-	numbered := func(n int64) bool { return n >= 0 && n < 1<<40 }
+	left := func(format string, a ...any) (lang.Event, bool, reason) { return out, false, because(format, a...) }
+	named := func(what, s string) string {
+		switch {
+		case len(s) > maxText:
+			return fmt.Sprintf("%s is longer than %d bytes", what, maxText)
+		case !name(s):
+			return what + " has characters that are not plain ones"
+		}
+		return ""
+	}
+	numbered := func(n int64) bool { return n >= 0 && n < maxID }
 	options := func() {
+		if len(e.Options) > maxOptions {
+			why = because("it has %d options, and %d are the most", len(e.Options), maxOptions)
+		}
 		for _, o := range e.Options[:min(len(e.Options), maxOptions)] {
-			if o.Name != "" && name(o.Name) {
-				out.Options = append(out.Options, o)
+			if o.Name == "" {
+				why = because("an option has no name")
+				continue
+			} else if wrong := named("an option's name", o.Name); wrong != "" {
+				why = because("%s", wrong)
+				continue
 			}
+			if o.Type == "" && o.Text != "" { // as in a cue's values
+				o.Type = lang.OptionText
+			}
+			switch o.Type {
+			case "":
+			case lang.OptionText:
+				if wrong := named("the text of the option "+o.Name, o.Text); wrong != "" {
+					why = because("%s", wrong)
+					continue
+				}
+				o.Value = 0
+			default: // one that is not known here is no number
+				continue
+			}
+			out.Options = append(out.Options, o)
 		}
 	}
 	if !numbered(e.ID) || !numbered(e.Into) {
-		return out, false
+		return left("its id or into is not from 1 to 2 to the 40th less 1")
 	}
 	switch e.Kind {
 	case lang.EventNote:
-		if !name(e.Voice) || !name(e.Drum) || !within(e.Pitch, -maxPitch, maxPitch) || !within(e.Level, 0, 1) || !within(e.Length, 0, maxLength) {
-			return out, false
+		if wrong := cmp.Or(named("its voice", e.Voice), named("its drum", e.Drum)); wrong != "" {
+			return left("%s", wrong)
+		}
+		switch {
+		case !within(e.Pitch, -maxPitch, maxPitch):
+			return left("its pitch is %g, and one is from -%d to %d", e.Pitch, maxPitch, maxPitch)
+		case !within(e.Level, 0, 1):
+			return left("its level is %g, and one is above 0 and up to 1", e.Level)
+		case !within(e.Length, 0, maxLength):
+			return left("its length is %g s, and one is from 0 to %d", e.Length, maxLength)
 		}
 		out.Voice, out.Drum, out.Pitch, out.Level, out.Length = e.Voice, e.Drum, e.Pitch, e.Level, e.Length
 		options()
 		out.ID, out.Into = e.ID, e.Into
-		return out, true
+		return out, true, why
 	case lang.EventEffect:
-		if e.ID == 0 || e.Voice == "" || !name(e.Voice) {
-			return out, false
+		if e.ID == 0 || e.Voice == "" {
+			return left("it has no id, or no name (voice)")
+		} else if wrong := named("its name (voice)", e.Voice); wrong != "" {
+			return left("%s", wrong)
 		}
 		options()
 		out.Voice, out.ID, out.Into = e.Voice, e.ID, e.Into
-		return out, true
+		return out, true, why
 	case lang.EventEffectEnd:
-		out.ID = e.ID
-		return out, e.ID != 0
+		if out.ID = e.ID; e.ID == 0 {
+			return left("it has no id")
+		}
+		return out, true, reason{}
 	case lang.EventChange:
 		options()
-		out.ID = e.ID
-		return out, e.ID != 0 && len(out.Options) > 0
+		if out.ID = e.ID; e.ID == 0 {
+			return left("it has no id")
+		}
+		return out, len(out.Options) > 0, why // with none that is known it changes nothing
 	case lang.EventMIDI, lang.EventOSC: // whoever plays it looks at what is in it (lang.Event.SentWrong)
 		out.Port, out.Text, out.Bytes, out.Values = plainText(e.Port), e.Text, e.Bytes, e.Values
-		return out, true
+		return out, true, why
 	case lang.EventTempo:
-		out.Tempo = e.Tempo
-		return out, within(e.Tempo, n.r.desc.MinTempo, n.r.desc.MaxTempo)
+		if out.Tempo = e.Tempo; within(e.Beats, 0, maxBar) {
+			out.Beats = e.Beats
+		}
+		if least, most := n.r.desc.MinTempo, n.r.desc.MaxTempo; !within(e.Tempo, least, most) {
+			return left("its tempo is %g, and the language says it has them from %g to %g", e.Tempo, least, most)
+		}
+		return out, true, reason{}
 	case lang.EventSaid, lang.EventMistake:
 		out.Text = plainText(e.Text)
-		return out, true
+		return out, true, why
 	}
-	return out, false
+	return out, false, reason{}
 }
 
 // name reports whether s is no name, or one that can be: plain, and not longer

@@ -112,3 +112,26 @@ func FuzzReadQuestion(f *testing.F) {
 		}
 	})
 }
+
+// What a module from before interface 1 answers is read as what it answers now: its
+// names began with capitals.
+func TestTheNamesFromBeforeAreRead(t *testing.T) {
+	const was = `{"wire":1,"description":{"Name":"taps","Kind":"notes","CommentMark":"#","PartWord":"door","NotesWord":"knocks","MinTempo":20,"MaxTempo":400,"Words":[{"Text":"x","Group":"g"}]},` +
+		`"reading":{"Parts":[{"Name":"a","First":1,"Last":2,"Heard":true}],"Mistakes":[{"Line":3,"From":1,"To":2,"Text":"no","Warning":true,"Absent":true}]},` +
+		`"edits":[{"First":1,"Last":2,"Lines":["x"]}],"takes":[{"N":2,"Notes":"60","Line":4,"VelLine":5,"LenLine":6}]}`
+	want := Answer{Wire: 1, Description: &lang.Description{Name: "taps", Kind: lang.Notes, CommentMark: "#", PartWord: "door", NotesWord: "knocks", MinTempo: 20, MaxTempo: 400, Words: []lang.Word{{Text: "x", Group: "g"}}},
+		Reading: &lang.Reading{Parts: []lang.Part{{Name: "a", First: 1, Last: 2, Heard: true}}, Mistakes: []lang.Mistake{{Line: 3, From: 1, To: 2, Text: "no", Warning: true, Absent: true}}},
+		Edits:   []lang.Edit{{First: 1, Last: 2, Lines: []string{"x"}}}, Takes: []lang.KeptTake{{N: 2, Notes: "60", Line: 4, VelLine: 5, LenLine: 6}}}
+	var got Answer
+	if err := json.Unmarshal([]byte(was), &got); err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("read as %+v, %+v (%v)", got, got.Description, err)
+	}
+	b, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var again Answer
+	if err := json.Unmarshal(b, &again); err != nil || !reflect.DeepEqual(again, want) || strings.Contains(string(b), "CommentMark") {
+		t.Errorf("as it is now it is %s (%v)", b, err)
+	}
+}

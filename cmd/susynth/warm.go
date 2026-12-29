@@ -55,7 +55,10 @@ func compileAdded(m modules.Module, out io.Writer) {
 	}
 	fmt.Fprintln(out, "compiling it for this computer, once: a few seconds, or longer on a slow one. Ctrl+C leaves it to the first start")
 	t := time.Now()
-	if err := chosen.Compile(m); err != nil {
+	done := slowly(m.Name)
+	err := chosen.Compile(m)
+	done()
+	if err != nil {
 		fmt.Fprintf(out, "it is added, and will be compiled at the first start: that could not be done now (%v)\n", err)
 		return
 	}

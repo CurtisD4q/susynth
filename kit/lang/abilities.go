@@ -10,11 +10,20 @@ package lang
 // that changes a set gives the change back as line edits (Edit), numbered
 // as that text has its lines.
 
-import "github.com/CurtisD4q/susynth/kit/score"
+import (
+	"encoding/json"
+
+	"github.com/CurtisD4q/susynth/kit/score"
+)
 
 // Entry is one thing a language has to show: its name, the group it is
 // listed in, what it is, and code that plays it as it is.
-type Entry struct{ Name, Group, Desc, Example string }
+type Entry struct {
+	Name    string `json:"name"`
+	Group   string `json:"group"`
+	Desc    string `json:"desc"`
+	Example string `json:"example"`
+}
 
 // Catalog is a language that shows a person what it has before they have
 // written any: its own words with an example of each, the code that plays
@@ -41,6 +50,29 @@ type Shelf interface {
 // the others).
 type FXNamer interface {
 	FXNames() []string
+}
+
+// EffectTaker is a language that says which effects it takes by name, of those it
+// is asked about, whether or not the module that brings them is added: it may have
+// words of its own for some. A language without it is asked for its FXNames.
+type EffectTaker interface {
+	// TakesEffects gives an answer for each of names, in their order.
+	TakesEffects(names []string) []Taken
+}
+
+// Taken says whether an effect is one that a set can name, and, where it is not,
+// what to write instead, in the language's words ("": nothing to say).
+type Taken struct {
+	Name    string `json:"name"`
+	Taken   bool   `json:"taken"`
+	Instead string `json:"instead,omitempty"`
+}
+
+// AskedBy is a language that is told which interface the susynth has that asks it
+// (modwire.Interface), and what it knows beyond that (modwire.Knows), as it is asked
+// what it is.
+type AskedBy interface {
+	AskedBy(number int, knows []string)
 }
 
 // SetTeller is a language with more to say of a set's parts than their
@@ -115,28 +147,30 @@ type Varier interface {
 
 // GridCell is one step.
 type GridCell struct {
-	Text   string
-	Note   int  // 0: a rest, or not a single note
-	Locked bool // more than one note, or a ~chain: changed in the code
+	Text   string `json:"text"`
+	Note   int    `json:"note"`   // 0: a rest, or not a single note
+	Locked bool   `json:"locked"` // more than one note, or a ~chain: changed in the code
 	// Index is which of the chain's notes it is, from 0 (-1: a rest):
 	// what its vel, len and slide lines count by.
-	Index        int
-	Level, Beats float64 // as the set's vel and len lines say; 0: they do not
-	Slides       bool
+	Index  int     `json:"index"`
+	Level  float64 `json:"level"`
+	Beats  float64 `json:"beats"` // as the set's vel and len lines say; 0: they do not
+	Slides bool    `json:"slides"`
 	// Line, From and To are where the cell is written: its line, from 1,
 	// and its characters, in runes from 0.
-	Line     int
-	From, To int
+	Line int `json:"line"`
+	From int `json:"from"`
+	To   int `json:"to"`
 }
 
 // Grid is a part's steps.
 type Grid struct {
-	Part  string
-	Cells []GridCell
-	Speed float64 // times round in a bar
-	Drum  bool    // its notes are hits: one is as good as another
+	Part  string     `json:"part"`
+	Cells []GridCell `json:"cells"`
+	Speed float64    `json:"speed"` // times round in a bar
+	Drum  bool       `json:"drum"`  // its notes are hits: one is as good as another
 	// Why says why the steps cannot be changed here ("": they can).
-	Why string
+	Why string `json:"why"`
 }
 
 // Words are the grid's steps as the code has them.
@@ -193,17 +227,38 @@ type NoteWriter interface {
 // HandNote is a note played by hand: when, in beats from the bar the take
 // began on, which, and how hard (1 to 127).
 type HandNote struct {
-	Beat           float64
-	Note, Velocity int
+	Beat     float64 `json:"beat"`
+	Note     int     `json:"note"`
+	Velocity int     `json:"velocity"`
 }
 
 // KeptTake is a take kept in the set: its number, its notes as code (what
 // its language writes them as), what it says of their levels and
 // lengths, and the lines these are on (0: not said).
 type KeptTake struct {
-	N                      int
-	Notes, Vel, Len        string
-	Line, VelLine, LenLine int
+	N       int    `json:"n"`
+	Notes   string `json:"notes"`
+	Vel     string `json:"vel"`
+	Len     string `json:"len"`
+	Line    int    `json:"line"`
+	VelLine int    `json:"vel_line"`
+	LenLine int    `json:"len_line"`
+}
+
+// UnmarshalJSON reads a KeptTake as modules before interface 1 wrote it too: VelLine,
+// where it is vel_line now.
+func (k *KeptTake) UnmarshalJSON(b []byte) error {
+	type plain KeptTake
+	var was struct{ VelLine, LenLine int }
+	if err := json.Unmarshal(b, &was); err != nil {
+		return err
+	}
+	p := plain{VelLine: was.VelLine, LenLine: was.LenLine}
+	if err := json.Unmarshal(b, &p); err != nil {
+		return err
+	}
+	*k = KeptTake(p)
+	return nil
 }
 
 // TakeKeeper is a language that writes what is played by hand as a part's

@@ -103,10 +103,15 @@ func For(l lang.Reader, code string) *Set {
 		return m.SongSet(code)
 	}
 	// which names are built-in effects is the language's to say, of
-	// those the program has
+	// those the program has. One that does not say has them all
 	var isFX func(string) bool
+	var names []string
 	if f, ok := lang.As[lang.FXNamer](l); ok {
-		names := f.FXNames()
+		names = f.FXNames()
+	} else if EffectNames != nil {
+		names = EffectNames()
+	}
+	if names != nil {
 		isFX = func(name string) bool { return slices.Contains(names, name) }
 	}
 	s := SetOf(code, l.Read(code), l.Describe(), isFX)

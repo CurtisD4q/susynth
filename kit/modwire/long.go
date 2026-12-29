@@ -149,43 +149,43 @@ func writeSteps(parts []lang.PartSteps) (_ []byte, ok bool) {
 	}
 	count := func(name string, x int) { b = strconv.AppendInt(append(b, name...), int64(x), 10) }
 	span := func(s lang.Span) {
-		count(`{"Line":`, s.Line)
-		count(`,"From":`, s.From)
-		count(`,"To":`, s.To)
-		b = append(appendText(append(b, `,"Text":`...), s.Text), '}')
+		count(`{"line":`, s.Line)
+		count(`,"from":`, s.From)
+		count(`,"to":`, s.To)
+		b = append(appendText(append(b, `,"text":`...), s.Text), '}')
 	}
 	for i, p := range parts {
 		if i > 0 {
 			b = append(b, ',')
 		}
 		b = appendText(append(b, `{"part":`...), p.Part)
-		b = append(b, `,"steps":{"Name":`...)
+		b = append(b, `,"steps":{"name":`...)
 		span(p.Steps.Name)
-		number(`,"Speed":`, p.Steps.Speed)
-		count(`,"Fresh":`, p.Steps.Fresh)
+		number(`,"speed":`, p.Steps.Speed)
+		count(`,"fresh":`, p.Steps.Fresh)
 		if p.Steps.Steps == nil {
-			b = append(b, `,"Steps":null}}`...)
+			b = append(b, `,"steps":null}}`...)
 			continue
 		}
-		b = append(b, `,"Steps":[`...)
+		b = append(b, `,"steps":[`...)
 		for k, s := range p.Steps.Steps {
 			if k > 0 {
 				b = append(b, ',')
 			}
-			number(`{"At":`, s.At)
-			count(`,"Note":`, s.Note)
-			b = append(b, `,"Span":`...)
+			number(`{"at":`, s.At)
+			count(`,"note":`, s.Note)
+			b = append(b, `,"span":`...)
 			span(s.Span)
-			number(`,"Level":`, s.Level)
-			number(`,"Beats":`, s.Beats)
+			number(`,"level":`, s.Level)
+			number(`,"beats":`, s.Beats)
 			if s.Word != "" {
-				b = appendText(append(b, `,"Word":`...), s.Word)
+				b = appendText(append(b, `,"word":`...), s.Word)
 			}
 			if s.From != 0 {
-				count(`,"From":`, s.From)
+				count(`,"from":`, s.From)
 			}
 			if s.Glide != 0 {
-				number(`,"Glide":`, s.Glide)
+				number(`,"glide":`, s.Glide)
 			}
 			b = append(b, '}')
 		}

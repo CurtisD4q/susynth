@@ -42,6 +42,8 @@ func (o *own) Process(out, in []float32) {
 		}
 	case "test_hang":
 		time.Sleep(time.Hour)
+	case "test_line": // what is none of the lines
+		os.Stdout.WriteString("so far so good\n")
 	case "test_key": // the sidechain, where there is one; silence where not
 		for i := range out {
 			out[i] = 0
@@ -58,10 +60,13 @@ func (o *own) Process(out, in []float32) {
 
 type tests struct{}
 
-var names = []string{"test_crash", "test_freeze", "test_half", "test_hang", "test_key", "test_late"}
+var names = []string{"test_crash", "test_freeze", "test_half", "test_hang", "test_key", "test_late", "test_line"}
 
 func (tests) Names() []string           { return names }
 func (tests) DefaultMix(string) float64 { return 0.25 }
+func (tests) Times(name string) ([]string, bool) {
+	return []string{"hold"}, name == "test_half"
+}
 func (tests) FromHz(_ string, o map[string]float64) {
 	if hz, ok := o["hz"]; ok { // a made-up rule, to see it is the helper that applies it
 		delete(o, "hz")
