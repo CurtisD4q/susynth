@@ -290,15 +290,15 @@ func TestASetIsToldHowLongTheirSamplesAre(t *testing.T) {
 	l, long := &told{onShelf: onShelf{s: &shelf{}}}, 2.0
 	p := start(t, func() (lang.NotePlayer, io.Closer, error) { return l, nil, nil }, Options{
 		Samples: func() []string { return []string{"mine"} },
-		Lengths: func(names []string) map[string]float64 { return map[string]float64{names[0]: long} },
+		Lengths: func([]string) []float64 { return []float64{long} },
 	})
 	for _, want := range []float64{2, 3} {
 		long = want
 		if err := p.Update(fmt.Sprint("a set of ", want)); err != nil {
 			t.Fatal(err)
 		}
-		if got := l.last.Lengths["mine"]; got != want || !strings.Contains(fmt.Sprint(l.last.Samples), "mine") {
-			t.Errorf("it is told %v of %v, and is to be told %v", got, l.last.Samples, want)
+		if fmt.Sprint(l.last.Samples, l.last.Lengths) != fmt.Sprintf("[mine] [%v]", want) {
+			t.Errorf("it is told %v of %v, and is to be told %v", l.last.Lengths, l.last.Samples, want)
 		}
 	}
 }

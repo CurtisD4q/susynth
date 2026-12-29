@@ -66,10 +66,10 @@ type Run struct {
 	// its own instruments. A set may name others, which is worth a Warning.
 	Samples []string `json:"samples,omitempty"`
 	Voices  []string `json:"voices,omitempty"`
-	// Lengths are how many seconds the person's own samples among Samples last, as their
-	// files are now; 0 is one whose file does not say. One that has the name of a sample of the
-	// language's own is the one that is meant. A Player made before this has none.
-	Lengths map[string]float64 `json:"lengths,omitempty"`
+	// Lengths are how many seconds the first of Samples last, one after another: those are the
+	// person's own, as their files are now. 0 is one whose file does not say. One that has the
+	// name of a sample of the language's own is the one that is meant.
+	Lengths []float64 `json:"lengths,omitempty"`
 }
 
 // Given is an answer to Until.

@@ -23,7 +23,7 @@ func TestASampleIsReadAsItsFileIs(t *testing.T) {
 	if got := SampleBytes("mine"); got != 3000*8 {
 		t.Errorf("it is %d bytes", got)
 	}
-	if got := SampleLengths([]string{"mine", "nosuch"}); math.Abs(got["mine"]-3000./22050) > 1e-9 || got["nosuch"] != 0 {
+	if got := SampleLengths([]string{"mine", "nosuch"}); math.Abs(got[0]-3000./22050) > 1e-9 || got[1] != 0 {
 		t.Errorf("they last %v", got)
 	}
 	was, ok := SampleStamp("mine")
@@ -41,7 +41,7 @@ func TestASampleIsReadAsItsFileIs(t *testing.T) {
 	if now, _ := SampleStamp("mine"); now == was {
 		t.Error("another file has the same stamp")
 	}
-	if got := SampleLengths([]string{"mine"}); math.Abs(got["mine"]-1000./48000) > 1e-9 {
+	if got := SampleLengths([]string{"mine"}); math.Abs(got[0]-1000./48000) > 1e-9 {
 		t.Errorf("the file there is now lasts %v", got)
 	}
 	if rate, left, right, err = ReadSample("mine"); err != nil || rate != 48000 || len(left) != 1000 || right != nil {
