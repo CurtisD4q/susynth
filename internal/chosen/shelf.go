@@ -292,7 +292,14 @@ func (l *Language) play(r *modhost.Reader, sound func(lang.Options) (ahead.Sourc
 			return nil, nil, err
 		}
 		return np, r, nil
-	}, ahead.Options{Limit: answers, Samples: synth.SampleNames, Lengths: synth.SampleLengths, Sound: sound})
+	}, ahead.Options{Limit: answers, Samples: samplesNow, SamplesAre: synth.SamplesRead, Lengths: synth.SampleLengths, Sound: sound})
+}
+
+// samplesNow are the names of the samples there are as a set is run: with those that were put in the samples
+// folder since, and without those that were taken out of it.
+func samplesNow() []string {
+	synth.LookAtFolder()
+	return synth.SampleNames()
 }
 
 // Loaded says whether Reader answers at once. The first time it may take

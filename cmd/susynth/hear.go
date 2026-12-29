@@ -139,11 +139,11 @@ func playThrough(w io.Writer, in, code string) (out heard, err error) {
 	e.KeepBands()
 	var notes []engine.ChainNote
 	var at []int64
-	rep, plugs, errs, err := renderSaying(w, e, in, code, "", secs, nil, func(from int64, ns []engine.ChainNote) {
+	rep, plugs, errs, err := renderSaying(w, e, in, code, "", secs, nil, live.Before(secs, func(from int64, ns []engine.ChainNote) {
 		for _, n := range ns {
 			notes, at = append(notes, n), append(at, from+int64(n.Frame))
 		}
-	})
+	}))
 	if err != nil {
 		return out, err
 	}

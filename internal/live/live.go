@@ -877,6 +877,9 @@ func (s *Seq) try(set int, code string, samples []sample, play bool) error {
 	if trial == nil {
 		return errors.New(s.in().title() + " is not running")
 	}
+	if runner.GivesNotes(s.in().Runner) { // before the set is given to what plays it, with nobody waiting for the disk there
+		synth.LookAtFolder()
+	}
 	return trial.TryOf(set, code, play, func(has map[string]bool, add runner.AddSample) error {
 		for _, sm := range samples {
 			if !has[sm.name] {
@@ -1700,14 +1703,14 @@ func CollectAt(l runner.Runner, eng *engine.Engine, cacheDir string, bpm float64
 	s := NewIn(l, eng, cacheDir)
 	eng.SetBPM(bpm)
 	heard := s.in().heardIn(code, bpm)
-	notes, err := renderNotes(s, code, seconds, func([]float32) error { return nil }, func(at int64, ns []engine.ChainNote) {
+	notes, err := renderNotes(s, code, seconds, func([]float32) error { return nil }, Before(seconds, func(at int64, ns []engine.ChainNote) {
 		for _, n := range ns {
 			if !heard(n.Chain, at+int64(n.Frame)) {
 				continue
 			}
 			played = append(played, engine.Played{Chain: n.Chain, At: at + int64(n.Frame), Note: n.Note, Voice: n.Voice, Length: n.Length, Level: n.Level, Drum: n.Drum})
 		}
-	})
+	}))
 	return played, s.in().heardOf(code), notes, err
 }
 
@@ -1767,6 +1770,22 @@ func RenderNotesIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, s
 // of the language than its own (NewWith).
 func RenderNotesWith(plays lang.Engine, eng *engine.Engine, cacheDir, code string, seconds float64, write func([]float32) error, record func(int64, []engine.ChainNote)) ([]Note, error) {
 	return renderNotes(NewWith(eng, cacheDir, plays), code, seconds, write, record)
+}
+
+// Before is record (RenderNotes') for the notes that begin before so many seconds, and not one on
+// their end: a set is made a little further than it is asked for, for the limiter to look ahead, and
+// a note that begins as the time is over is the next bar's.
+func Before(seconds float64, record func(int64, []engine.ChainNote)) func(int64, []engine.ChainNote) {
+	end := int64(math.Round(seconds * engine.SampleRate))
+	return func(at int64, ns []engine.ChainNote) {
+		over := func(n engine.ChainNote) bool { return at+int64(n.Frame)+engine.OnTheLine >= end }
+		if slices.ContainsFunc(ns, over) {
+			if ns = slices.DeleteFunc(slices.Clone(ns), over); len(ns) == 0 {
+				return
+			}
+		}
+		record(at, ns)
+	}
 }
 
 func renderNotes(s *Seq, code string, seconds float64, write func([]float32) error, record func(int64, []engine.ChainNote)) ([]Note, error) {

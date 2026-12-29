@@ -126,6 +126,10 @@ func (p *Pool) SetTempo(bpm float64) error {
 	return each(p, "", func(player lang.Player) error { return player.SetTempo(bpm) })
 }
 
+// Staler is a player that may have to be given the code it has once more, as something
+// beside it is another now: the samples it was told of.
+type Staler interface{ Stale() bool }
+
 // BeatTaker is a player that is told which beat the program's bars are at.
 type BeatTaker interface{ BeatIs(beat float64) }
 
@@ -195,7 +199,7 @@ func (p *Pool) UpdateParts(parts []string, give func(part string, has map[string
 		if i < len(parts) {
 			part = parts[i]
 		}
-		if part == p.code[i] && !p.other[i] {
+		if s, ok := player.(Staler); part == p.code[i] && !p.other[i] && (part == "" || !ok || !s.Stale()) {
 			continue
 		}
 		if give != nil && part != "" {

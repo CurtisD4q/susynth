@@ -96,6 +96,9 @@ type Options struct {
 	// none are known): a set is told of them as it is run, and a note that
 	// names one is the program's to play, whatever the source has.
 	Samples func() []string
+	// SamplesAre is another number when those samples may be others than they were, so that a set
+	// that has not changed is to be run again for them (nil: it never is).
+	SamplesAre func() int64
 	// Lengths are how many seconds those last (nil: a set is told of none).
 	Lengths func(names []string) []float64
 	// Uses are the samples a set names in so many words (nil: what its reader finds): those
@@ -256,6 +259,7 @@ type Player struct {
 
 	// mu's too, for the source of sound
 	mine    map[string]bool  // the program's own samples, as the set was last told
+	samples int64            // which those were (Options.SamplesAre)
 	theirs  map[string]bool  // and those of them that the source sounds
 	leaving []string         // parts the set had, which still sound
 	base    int64            // the frame the source's clock began at
@@ -325,6 +329,17 @@ func (p *Player) put(np lang.NotePlayer, c io.Closer) {
 	p.mu.Lock()
 	p.holding = false
 	p.mu.Unlock()
+}
+
+// Stale is whether the set that plays was told of other samples than there are now (runner.Staler).
+func (p *Player) Stale() bool {
+	if p.o.SamplesAre == nil {
+		return false
+	}
+	now := p.o.SamplesAre()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.code != "" && p.samples != now
 }
 
 // OfSet says which set the code given from here on is of (runner.Setter). The
