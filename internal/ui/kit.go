@@ -525,6 +525,9 @@ func (a *App) hints(p page) string {
 	case pageHelp:
 		return "↑↓ PgUp PgDn scroll   Tab Layout   ⏎ show or open   m pages   ^Q quit"
 	case pagePerform:
+		if !a.mixes() {
+			return "⏎ go live   Alt+n/p next/previous   [ ] move   d remove   m pages"
+		}
 		return "⏎ go live   i mix in   Alt+n/p next/previous   [ ] move   d remove   m pages"
 	}
 	return transport

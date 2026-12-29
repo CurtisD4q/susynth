@@ -46,6 +46,18 @@ func Scripted(l runner.Runner, code string) (out, lost string) {
 	return out, lost
 }
 
+// script is one of a set's scripts, as glicol.org finds them.
+var script = regexp.MustCompile(`(?s)##.*?#`)
+
+// Unscripted is code without the text of its scripts, for whoever asks what a set names while it is not known
+// what they write: a name in a script's own text may be a piece of one that it puts together.
+func Unscripted(l runner.Runner, code string) string {
+	if l == nil || !runner.HasPrograms(l, code) {
+		return code
+	}
+	return script.ReplaceAllString(code, "")
+}
+
 // ownWord is a word by which a script means to write nothing, or says so itself.
 var ownWord = regexp.MustCompile(`\b(return|warn)\b`)
 
@@ -124,6 +136,7 @@ type scripted struct {
 	notes           []Note
 	back            runner.Places
 	wants           []runner.Want
+	stopped         func() bool // the sound was stopped since the run was asked for (nil: whoever asked is waiting)
 }
 
 // scripted runs a set's JavaScript, until ctx ends at the latest: what came of it is then of no use.
@@ -137,7 +150,7 @@ func (in language) scripted(ctx context.Context, code string) scripted {
 		}
 		notes = append(notes, Note{Kind: "log", Warn: n.Warn, Text: text})
 	}
-	return scripted{code, out, notes, back, wants}
+	return scripted{asWritten: code, code: out, notes: notes, back: back, wants: wants}
 }
 
 // lineBack is the line a line of the running code was written on: back
