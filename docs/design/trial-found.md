@@ -24,7 +24,7 @@ Run by the keeper with folders of their own, on the makers' modules as they were
 | 2 `check` is ok, and names a mistake's line | line 7 of a set with a letter that is none, and of one with an operator that was left out | line 6, a misspelt option |
 | 3 `render`, the same twice | the same bytes for each, with sound | the same; one set eight times |
 | 4 the editor, for a minute | played, a note put two octaves up while the other channel kept its 0.375 s from note to note, stopped, played again | the tune put up an octave, the bass went on each second |
-| 5 a section, a level, an effect of the Sonic Pi module, saved and opened again | the same 33 notes in 8 s, 7.8 dB quieter by the level, the effect heard; read again | the same notes; read again |
+| 5 a section, a level, an effect of the Sonic Pi module, saved and opened again | the same 33 notes in 8 s, 4.4 dB quieter by the level 0.6, the effect heard; read again | the same notes; read again |
 | 6 no set of its own, an empty one, 1 MB | a mistake at line 1; silence; a mistake at the line where the grid is too large | a mistake at line 1; silence; over 1 MB is refused by susynth, just under it plays |
 | 7 the module taken away | the set is the same file; susynth names the ending and the module (after the mend) | the same |
 | 8 the notes by hand | sets 1 to 3: 8, 19 and 16 notes in four seconds, each at its frame and pitch | |
