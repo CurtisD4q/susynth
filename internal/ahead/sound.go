@@ -78,10 +78,15 @@ type due struct {
 // named is what a set that is run now is told it can name. call is held.
 func (p *Player) named(r lang.Run) lang.Run {
 	var own []string
+	are := int64(0)
 	if p.o.Samples != nil {
 		own = p.o.Samples()
 	}
+	if p.o.SamplesAre != nil {
+		are = p.o.SamplesAre()
+	}
 	p.mu.Lock()
+	p.samples = are
 	p.mine = make(map[string]bool, len(own))
 	for _, n := range own {
 		p.mine[n] = true

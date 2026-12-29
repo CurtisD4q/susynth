@@ -85,4 +85,5 @@ What C found:
 
 ## Is it passed?
 
-The twelve points are, and findings 1 to 4 are answered by one who had not seen them. Finding 19 is one of the first kind that came of the third trial. It is one field: C is given the page as it is now, and says whether its words are enough.
+The twelve points are, and findings 1 to 4 are answered by one who had not seen them. Finding 19 is one of the first kind that came of the third trial. It is one field, so C was given the page as it was then, and put it in from its words alone: right the first time, in five
+minutes. After a change from 113 to 90 a copy that is started again is on susynth's bars, where it had been 1.28 s off. Two things C had to settle alone, and the page has them now: that `afresh` starts the parts at `at` whatever `beat` is, and that beat 0 stays where it is while the tempo has not moved.
