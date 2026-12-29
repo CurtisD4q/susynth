@@ -241,7 +241,7 @@ cd ..
 ```
 
 `~/.local/bin` has to be on your PATH for `susynth` to be found. After `make install` the
-cloned folder can be deleted; the example sets this page plays (`examples/`) are in it, so keep
+cloned folder can be deleted; there are two more sets in it (`examples/`), so keep
 them if you want them. Then [add the Glicol module](#add-the-modules): what is built has no
 language in it.
 
@@ -255,8 +255,8 @@ language in it.
 
 A set that asks for an effect is not played at all until the Sonic Pi module is there: it would
 not sound as it was written. A set that has the line `// effects: optional` is played without
-them, and says which. The starter set the editor opens with, the five template songs,
-`examples/first.glicol` and `examples/glass_circuit.glicol` need only the Glicol module. A song
+them, and says which. The starter set the editor opens with and the five template songs need
+only the Glicol module, and so do the two sets in the source's `examples/`. A song
 made [from a plan](#from-a-plan) (`susynth compose` and `part`) needs both to sound as the plan
 says: words such as `drive`, `high cut` and `reverb` are effects. With the Glicol module alone it
 is made all the same, with that line in it, and says what it goes without. Add the Sonic Pi
@@ -322,8 +322,14 @@ module is missing, and name the module to add.
 ### Quick start
 
 With [the Glicol module added](#add-the-modules). A set that uses an effect needs the Sonic Pi
-module as well. `set.glicol` here stands for a set of yours. To have one to try these on, copy an
-example out of the source you cloned: `cp susynth/examples/first.glicol set.glicol`.
+module as well. `set.glicol` here stands for a set of yours. To have one to try these on:
+
+1. Run `susynth set.glicol`. There is no such file yet, so the editor opens with a starter set in it.
+2. Press `^S`, and `Enter` to save it as `set.glicol`, in the folder you are in.
+3. Press `^Q` to be back at the shell.
+
+Starting the editor also puts five template songs, such as `template-house.glicol`, into your sets folder,
+`~/.local/share/susynth/sets`.
 
 ```
 susynth                                  # open the live editor
@@ -333,7 +339,7 @@ susynth render -seconds 30 set.glicol    # render a WAV, no sound device needed
 susynth render -stems set.glicol         # ... and a WAV for each chain, lined up
 susynth midi -seconds 30 set.glicol      # export a Standard MIDI File
 susynth check set.glicol                 # say every mistake in it, with its line
-susynth check songs/                      # ... for every set in a folder, and how many play
+susynth check ~/.local/share/susynth/sets   # ... for every set in a folder, and how many play
 susynth samples                          # your sample banks, and the Sonic Pi module's samples, for .rb sets
 susynth guide                            # how to make a song from a shell, start to finish
 susynth balance -w set.glicol            # each chain to the level of its job (kick, bass, pad...)

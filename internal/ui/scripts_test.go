@@ -65,7 +65,7 @@ func TestAPackWaitsForNoScriptForLong(t *testing.T) {
 		os.WriteFile(filepath.Join(paths.SamplesDir(), f), squareWAV(), 0o644)
 	}
 	synth.LoadSamples(paths.SamplesDir())
-	const rest = "\np: seq 60 >> sp \\plain\n"
+	const rest = "\np: seq 60 >> sp \\plain\nq: seq 60 >> sp \\nosuch\n"
 	code := "// bpm 120\n##\"k: seq 60 >> sp \\\\my\" + \"kick\"#" + rest
 	a.ed.SetText(code)
 	r := &scriptRun{in: a.tongue().name, code: code, done: make(chan struct{})}
@@ -93,6 +93,10 @@ func TestAPackWaitsForNoScriptForLong(t *testing.T) {
 		}
 		if text := lastSaid(a); strings.Contains(text, scriptBusy) == sure || strings.Contains(text, "samples that it names may be missing from both") == sure {
 			t.Errorf("it says %q", lastSaid(a))
+		}
+		// \my is a piece of the script's own text, and no sample that anybody named
+		if text := lastSaid(a); !strings.Contains(text, "the sample \\nosuch, which could not be found") {
+			t.Errorf("of what is not there it says %q", text)
 		}
 	}
 	pack("plain.wav", false)
