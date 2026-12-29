@@ -6,7 +6,11 @@
 #
 #	scripts/add-modules.sh [SUSYNTH]
 #
-# It needs git, Go and the internet, and Linux.
+# The Sonic Pi module is added whole: the language, its synths and samples, and the
+# effects. A susynth from before 2.1.0 takes no such module, and is given its
+# effects alone.
+#
+# It needs git, Go, Node.js and the internet, and Linux.
 set -eu
 susynth=${1:-susynth}
 pins=$(dirname "$0")/../internal/modtest/modtest.go
@@ -29,6 +33,16 @@ fetch() { # fetch NAME: the module's repository at its pinned commit, in $tmp/NA
 fetch susynth-glicol-module
 "$susynth" modules add "$tmp/susynth-glicol-module"
 fetch susynth-sonicpi-module
-(cd "$tmp/susynth-sonicpi-module" && ./build.sh)
-"$susynth" modules add "$tmp/susynth-sonicpi-module/dist/sonicpi"
+sonicpi=$tmp/susynth-sonicpi-module
+(cd "$sonicpi" && ./build.sh)
+if ! "$susynth" modules add "$sonicpi/dist/sonicpi" 2>"$tmp/said"; then
+	cat "$tmp/said" >&2
+	# what one says of a module.json that is newer than it is; anything else is a fault
+	grep -q 'unknown field' "$tmp/said" || exit 1
+	echo "add-modules: this susynth is older than the module: its effects alone are added"
+	(cd "$sonicpi" && ./build.sh effects)
+	"$susynth" modules add "$sonicpi/dist/effects/sonicpi"
+else
+	cat "$tmp/said" >&2
+fi
 "$susynth" modules
